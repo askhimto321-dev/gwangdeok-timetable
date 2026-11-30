@@ -94,6 +94,24 @@ test("비밀번호 바꾸기: 현재 비밀번호 확인 · 공개 목록엔 평
   assert.equal((await post(login, "/api/auth/login", { id: "lee", pw: "newpw" })).status, 401);
 });
 
+test("비밀번호 바꾸기: 계정 목록이 나눠 저장돼 있어도 새 비밀번호로 로그인(예전 비밀번호는 안 됨)", async () => {
+  store.clear();
+  const big = { admin: [{ id: "boss", pw: "a1" }], teacher: [{ id: "park", pw: "old1" }, { id: "choi", pw: "c1", adminPermissions: [] }] };
+  const putChunked = value => { const b64 = Buffer.from(JSON.stringify(value), "utf8").toString("base64"); store.set("kd_timetable_kv/kd_accounts__chunk__b1__0000", { data: b64, index: 0, batchId: "b1", key: "kd_accounts" }); store.set("kd_timetable_kv/kd_accounts", { chunked: true, chunks: 1, batchId: "b1" }); };
+  putChunked(big);
+  const readList = async () => (await import("../netlify/lib/kv.mjs")).readKv("kd_accounts");
+  const { session } = await (await post(login, "/api/auth/login", { id: "park", pw: "old1" })).json();
+  assert.equal((await readList()).teacher[0].pw, HASHED_PW);
+  assert.equal((await post(password, "/api/auth/password", { session, current: "old1", next: "new22" })).status, 200);
+  assert.equal((await post(login, "/api/auth/login", { id: "park", pw: "new22" })).status, 200);
+  assert.equal((await post(login, "/api/auth/login", { id: "park", pw: "old1" })).status, 401);
+  // 관리자 권한이 있는 선생님(관리자 역할로 로그인)도 바꿀 수 있어요
+  const s2 = (await (await post(login, "/api/auth/login", { id: "choi", pw: "c1" })).json()).session;
+  assert.equal((await post(password, "/api/auth/password", { session: s2, current: "c1", next: "c2c2" })).status, 200);
+  assert.equal((await post(login, "/api/auth/login", { id: "choi", pw: "c2c2" })).status, 200);
+  assert.equal((await post(login, "/api/auth/login", { id: "choi", pw: "c1" })).status, 401);
+});
+
 test("구글: 연결 전엔 로그인 안 됨 → 연결 → 구글로 로그인 → 끊기", async () => {
   seed();
   idTokens.set("g1", { uid: "guid1", email: "kim@school.kr", firebase: { sign_in_provider: "google.com" } });
