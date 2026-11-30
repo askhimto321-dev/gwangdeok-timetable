@@ -77,17 +77,29 @@ export async function storePasswordHash(kind, id, plain, { replaceVisible = true
   const { db } = admin();
   await db.collection(AUTH).doc(`pw__${kind}__${idKey(id)}`).set({ hash: hashPassword(plain), kind, at: new Date().toISOString() });
   if (!replaceVisible) return;
+  await markVisibleHashed(kind, id, plain);
+}
+// 계정 목록에서 그 계정의 평문 비밀번호(plain과 같을 때만)를 '암호화됨' 표시로 바꿉니다.
+// 목록이 커서 나눠 저장된 경우에도 바꿔요(예전엔 건너뛰어, 남은 평문이 새 비밀번호보다 먼저 맞춰지는 일이 있었음).
+export async function markVisibleHashed(kind, id, plain) {
+  const { db } = admin();
   const ref = db.collection(KV).doc("kd_accounts");
+  let chunked = false;
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const data = snap.data();
-    if (data.chunked || typeof data.value !== "string") return; // 분할 저장된 큰 목록은 건드리지 않음
+    if (data.chunked || typeof data.value !== "string") { chunked = !!data.chunked; return; }
     const next = markHashed(JSON.parse(data.value), kind, id, plain);
     if (!next) return;
     const value = JSON.stringify(next);
     tx.set(ref, { value, chunked: false, byteLength: Buffer.byteLength(value), updatedAt: new Date().toISOString() });
   });
+  if (!chunked) return;
+  const { readKv, writeKv } = await import("./kv.mjs");
+  const current = await readKv("kd_accounts", null);
+  const next = current && markHashed(current, kind, id, plain);
+  if (next) await writeKv("kd_accounts", next);
 }
 export async function loadPasswordHash(kind, id) {
   const snap = await admin().db.collection(AUTH).doc(`pw__${kind}__${idKey(id)}`).get();

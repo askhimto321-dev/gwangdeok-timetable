@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-11-30-a",
+    date: "2026-11-30",
+    title: "비밀번호 변경 오류 수정",
+    items: [
+      { audience: "staff", text: "'내 정보'에서 비밀번호를 바꿔도 예전 비밀번호로만 로그인되던 문제를 고쳤어요. 바꾸지 못했던 선생님은 한 번 더 바꿔 주세요." },
+    ],
+  },
+  {
     id: "2026-11-28-a",
     date: "2026-11-28",
     title: "교과세특 요청문 v2",
