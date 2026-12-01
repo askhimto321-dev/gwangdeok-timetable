@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-02-a",
+    date: "2026-12-02",
+    title: "상단 메뉴 한 줄로",
+    items: [
+      { audience: "all", text: "상단 메뉴가 두 줄로 깨지지 않게 한 줄로 정리했어요. '내 정보·과목'과 '로그아웃'은 오른쪽 위 '내 계정' 버튼 안에 있어요." },
+    ],
+  },
+  {
     id: "2026-12-01-b",
     date: "2026-12-01",
     title: "로그인 화면 다듬기",

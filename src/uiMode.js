@@ -2821,6 +2821,10 @@ const SHARED_NEW_CSS = `
   /* 위쪽 찾기 칸 */
   .kdn-nav-find{display:inline-flex;align-items:center;gap:8px;min-width:230px;min-height:40px;padding:0 10px 0 12px;border-radius:12px;border:1.5px solid var(--kdn-control-line,var(--kdn-line));background:var(--kdn-surface);color:var(--kdn-muted);font:inherit;font-size:14px;font-weight:700;cursor:text}
   .kdn-nav-find span{flex:1;text-align:left}
+  @media (min-width:1025px){.kdn-nav-inner{flex-wrap:nowrap!important}.kdn-nav-tabs{flex-wrap:nowrap!important;min-width:0}.kdn-nav-actions{flex-wrap:nowrap!important;flex:none}}
+  @media (max-width:1024px) and (min-width:761px){.kdn-nav-inner{flex-wrap:wrap!important;row-gap:0!important;padding-top:8px!important}.kdn-nav-tabs{order:3;flex:1 1 100%!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}.kdn-nav-tabs>button{white-space:nowrap;flex:none;padding-top:12px!important;padding-bottom:10px!important}}
+  @media (max-width:1500px) and (min-width:761px){.kdn-nav-actions .kdn-mode-long,.kdn-nav-actions .kdn-nav-label{display:none}.kdn-nav-find{min-width:0!important}.kdn-nav-find kbd{display:none}}
+  @media (max-width:1180px) and (min-width:761px){.kdn-nav-find span{display:none}.kdn-nav-tabs>button{padding-left:8px!important;padding-right:8px!important;font-size:14px!important}}
   .kdn-nav-find:hover{border-color:var(--kdn-accent)}
   @media (max-width:760px){.kdn-nav-find{min-width:0}.kdn-nav-find span,.kdn-nav-find kbd{display:none}}
   /* 휴대폰 아래 탭: 진한 떠 있는 탭(지금 화면은 흰 글씨 + 주황 점) */
