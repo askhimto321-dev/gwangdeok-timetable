@@ -223,6 +223,7 @@ export async function readStorage(key, fallback, options = {}) {
 async function writeStorageRaw(key, value) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   if (failedReadKeys.has(key)) return { ok: false, error: "자료를 불러오지 못한 상태에서는 저장할 수 없습니다. 새로고침 후 다시 시도해주세요." };
+  if (backgroundKeys.has(key)) return { ok: false, error: "자료를 아직 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요." };
   let previousManifest = null;
   try {
     const serialized = JSON.stringify(value);
@@ -813,3 +814,9 @@ export function getFirebaseAuth() { return auth; }
 export function resetAnonymousAuth() { anonymousAuthPromise = null; }
 // 로그인 전에 권한이 없어 못 읽은 자료가 있으면, 로그인 뒤에는 다시 읽고 저장할 수 있게 표시를 지웁니다.
 export function resetReadFailures() { failedReadKeys.clear(); }
+// 로그인 뒤 첫 화면을 빨리 띄우려고 나중에 받는 큰 자료: 다 받기 전에는 그 자료를 저장하지 않아요(빈 값으로 덮어쓰기 방지).
+const backgroundKeys = new Set();
+export function readStorageInBackground(key, fallback) {
+  backgroundKeys.add(key);
+  return readStorage(key, fallback).finally(() => backgroundKeys.delete(key));
+}
