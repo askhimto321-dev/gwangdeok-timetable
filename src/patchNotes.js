@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-01-a",
+    date: "2026-12-01",
+    title: "관리자 권한 선생님 학년 선택",
+    items: [
+      { audience: "staff", text: "관리자 권한이 있는 선생님 계정에서 성적·진학, 시간표, 선생님 ZONE의 다른 학년이 열리지 않던 문제를 고쳤어요." },
+    ],
+  },
+  {
     id: "2026-11-30-a",
     date: "2026-11-30",
     title: "비밀번호 변경 오류 수정",

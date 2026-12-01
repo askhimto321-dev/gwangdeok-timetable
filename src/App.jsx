@@ -1691,8 +1691,9 @@ export default function App() {
     [db.enrollments, db.roster, db.timetables, abbrevMaps],
   );
 
-  const teacherGradeAccessList = useMemo(() => teacherGradeAccess(loggedInTeacher), [loggedInTeacher]);
-  const teacherTimetableAccessList = useMemo(() => teacherTimetableAccess(loggedInTeacher), [loggedInTeacher]);
+  // 관리자 역할이 함께 켜진 선생님(관리자 권한 선생님)은 모든 학년을 봐요.
+  const teacherGradeAccessList = useMemo(() => (loggedInAdmin ? [...GRADES] : teacherGradeAccess(loggedInTeacher)), [loggedInTeacher, loggedInAdmin]);
+  const teacherTimetableAccessList = useMemo(() => (loggedInAdmin ? [...GRADES] : teacherTimetableAccess(loggedInTeacher)), [loggedInTeacher, loggedInAdmin]);
   const departmentGradeAccessList = useMemo(() => departmentGradeAccess(loggedInDepartment), [loggedInDepartment]);
   const departmentTimetableAccessList = useMemo(() => departmentTimetableAccess(loggedInDepartment), [loggedInDepartment]);
   const staffGradeAccessList = loggedInTeacher ? teacherGradeAccessList : departmentGradeAccessList;
@@ -7989,7 +7990,7 @@ const styles = {
   scopeGroup: { display: "flex", alignItems: "center", gap: 8 },
   scopeLabel: { fontSize: 11.5, color: "#a39d8c", fontWeight: 700 },
   scopeBtnRow: { display: "flex", gap: 4 },
-  scopeBtn: { border: `1px solid ${COLORS.line}`, background: "#fff", padding: "4px 10px", borderRadius: 14, fontSize: 11.5, cursor: "pointer", fontWeight: 700, color: "#8a8578" },
+  scopeBtn: { borderWidth: 1, borderStyle: "solid", borderColor: COLORS.line, background: "#fff", padding: "4px 10px", borderRadius: 14, fontSize: 11.5, cursor: "pointer", fontWeight: 700, color: "#8a8578" },
   scopeBtnActive: { background: COLORS.ink, color: "#fff", borderColor: COLORS.ink },
   scopeBtnDisabled: { opacity: 0.4, cursor: "not-allowed" },
   brand: { display: "flex", alignItems: "center", gap: 10 },
