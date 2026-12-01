@@ -12,7 +12,7 @@ import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
 import { parseQuickTodo } from "./teacherPlanner.js";
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES } from "./viewPrefs.js";
-import { Moon, Sun, ChevronDown, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal } from "lucide-react";
+import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
@@ -3452,12 +3452,12 @@ function UiModeSwitch({ compact = false }) {
 
 const newUiNavStyles = {
   wrap: { position: "sticky", top: 0, zIndex: 40, background: "var(--kdn-bg)", borderBottom: "1px solid var(--kdn-line)" },
-  inner: { maxWidth: 1280, margin: "0 auto", padding: "0 24px", minHeight: 68, display: "flex", alignItems: "center", gap: 28, flexWrap: "wrap" },
+  inner: { maxWidth: 1280, margin: "0 auto", padding: "0 24px", minHeight: 64, display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" },
   brand: { display: "flex", alignItems: "center", gap: 11, color: "var(--kdn-ink)", background: "none", border: 0, padding: 0, cursor: "default" },
   logo: { width: 38, height: 38, borderRadius: 13, background: "var(--kdn-accent)", color: "var(--kdn-accent-ink)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 16 },
   tabs: { display: "flex", gap: 2, flex: 1, flexWrap: "wrap", alignItems: "stretch" },
   // borderBottom 축약형과 borderBottomColor를 섞으면 탭 전환 때 React가 색만 지워 흰 밑줄이 남으므로 각각 지정합니다.
-  tab: { background: "none", border: 0, borderBottomWidth: 3, borderBottomStyle: "solid", borderBottomColor: "transparent", padding: "22px 12px 19px", fontSize: 15.5, fontWeight: 800, color: "var(--kdn-ink-soft)", cursor: "pointer" },
+  tab: { background: "none", border: 0, borderBottomWidth: 3, borderBottomStyle: "solid", borderBottomColor: "transparent", padding: "20px 11px 17px", fontSize: 15, whiteSpace: "nowrap", fontWeight: 800, color: "var(--kdn-ink-soft)", cursor: "pointer" },
   tabActive: { color: "var(--kdn-accent)", borderBottomColor: "var(--kdn-accent)" },
   actions: { display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", flexWrap: "wrap" },
   ghost: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 38, padding: "0 13px", borderRadius: 12, border: "1px solid var(--kdn-line)", background: "transparent", color: "var(--kdn-ink)", fontSize: 13, fontWeight: 800, cursor: "pointer" },
@@ -3491,14 +3491,34 @@ function NewUiMegaNav({ active, onSwitch, onLogout, onEditProfile, showAdmin, sh
           <SaveStatus />
           <UiModeMenu />
           {accountSwitcher}
-          {onEditProfile && <button type="button" style={newUiNavStyles.ghost} onClick={onEditProfile} title="내 정보 · 담당 과목 · 비밀번호">내 정보·과목</button>}
-          <button type="button" style={newUiNavStyles.ghost} onClick={onLogout}>로그아웃</button>
+          <AccountMenu onEditProfile={onEditProfile} onLogout={onLogout} />
           {/* 눈에 보이는 찾기 칸: 누르면 Ctrl+K 찾기 창이 열립니다(학생·메뉴·할 일). */}
           {primaryAction && <button type="button" className="kdn-nav-find" onClick={() => fireOverlay("kd:search")} aria-label="학생·메뉴 찾기 (Ctrl+K)"><Search size={16} /><span>학생·메뉴 찾기</span><kbd>Ctrl K</kbd></button>}
         </div>
       </div>
     </nav>
   );
+}
+
+// 상단 '내 계정' 메뉴: 내 정보·과목, 로그아웃을 한 버튼에 묶어 상단 메뉴가 한 줄에 들어가게 해요.
+function AccountMenu({ onEditProfile, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = event => { if (ref.current && !ref.current.contains(event.target)) setOpen(false); };
+    const escape = event => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
+  }, [open]);
+  const item = { display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 42, padding: "0 12px", border: 0, borderRadius: 11, cursor: "pointer", background: "transparent", color: "var(--kdn-ink)", fontSize: 14, fontWeight: 800, textAlign: "left" };
+  return <div ref={ref} className="no-print kdn-account-menu" style={{ position: "relative" }}>
+    <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)} style={newUiNavStyles.ghost} title="내 정보 · 로그아웃"><UserRound size={16} /><span className="kdn-nav-label">내 계정</span><ChevronDown size={15} /></button>
+    {open && <div role="menu" aria-label="내 계정" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 60, width: 220, padding: 6, borderRadius: 14, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)", boxShadow: "0 18px 40px rgba(0,0,0,.3)" }}>
+      {onEditProfile && <button type="button" data-kdn-bare role="menuitem" style={item} onClick={() => { setOpen(false); onEditProfile(); }}><UserCog size={16} /> 내 정보·과목·비밀번호</button>}
+      <button type="button" data-kdn-bare role="menuitem" style={{ ...item, color: "#dc2626" }} onClick={() => { setOpen(false); onLogout?.(); }}><LogOut size={16} /> 로그아웃</button>
+    </div>}
+  </div>;
 }
 
 // 새 UI 상단 오른쪽 톱니바퀴: 화면 모드(기존 / 다크 / 라이트)를 고르는 작은 메뉴.
