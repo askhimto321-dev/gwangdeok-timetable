@@ -14,7 +14,7 @@ import { parseQuickTodo } from "./teacherPlanner.js";
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES } from "./viewPrefs.js";
 import { Moon, Sun, ChevronDown, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
-import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection } from "./storage.js";
+import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
 import { TILE_TONES } from "./counselVisuals.jsx";
 
@@ -1279,7 +1279,7 @@ export default function App() {
     resetReadFailures();
     setLoadDone(0);
     const track = promise => Promise.resolve(promise).finally(() => setLoadDone(n => n + 1));
-    const [roster, enrollments, timetables, meta, abbrev1, abbrev2, abbrev3, accts, roomNames, announcements, materials, feedback, staffNotices, siteAnnouncements, teacherGradeWorkspaces, minimumAchievementSettings, minimumAchievementAttendance, gradeDepartmentData, academicCalendar, teacherSignups] = await Promise.all([
+    const [roster, enrollments, timetables, meta, abbrev1, abbrev2, abbrev3, accts, roomNames, announcements, materials, feedback, staffNotices, siteAnnouncements, teacherGradeWorkspaces, minimumAchievementSettings, minimumAchievementAttendance, academicCalendar, teacherSignups] = await Promise.all([
       track(readStorage("kd_roster", {})),
       track(readStorage("kd_enroll", {})),
       track(readStorage("kd_tt", {})),
@@ -1297,11 +1297,12 @@ export default function App() {
       track(readStorage("kd_teacher_grade_workspaces", {})),
       track(readStorage("kd_minimum_achievement_settings", {})),
       track(readStorage("kd_minimum_achievement_attendance", {})),
-      track(readStorage("kd_grade_department_data", {})),
       track(readStorage("kd_academic_calendar", {})),
       track(readStorage("kd_teacher_signups", [])),
     ]);
-    setDb({ roster, enrollments, timetables, meta, roomNames, announcements, materials, feedback, staffNotices, siteAnnouncements, teacherGradeWorkspaces, minimumAchievementSettings, minimumAchievementAttendance, gradeDepartmentData, academicCalendar: academicCalendar || {} });
+    setDb({ roster, enrollments, timetables, meta, roomNames, announcements, materials, feedback, staffNotices, siteAnnouncements, teacherGradeWorkspaces, minimumAchievementSettings, minimumAchievementAttendance, gradeDepartmentData: {}, academicCalendar: academicCalendar || {} });
+    // 학년부 자료(큼)는 첫 화면 뒤에 받아요. 다 받기 전에는 저장하지 않아요(storage.js readStorageInBackground).
+    readStorageInBackground("kd_grade_department_data", {}).then(value => setDb(prev => ({ ...prev, gradeDepartmentData: value || {} })));
     setAbbrevMaps({ "1": abbrev1, "2": abbrev2, "3": abbrev3 });
     const normalizedAccounts = { admin: [], classView: [], departments: [], teacher: [], teacherPending: [], monitors: [], students: [], ...(accts || {}) };
     // 서버가 받은 가입 신청(kd_teacher_signups)을 승인 대기 목록에 합칩니다(이미 계정이 된 아이디는 뺌).
@@ -1409,13 +1410,14 @@ export default function App() {
   // 경합을 줄이고, 로그인 직후 필요한 순간에 한 번만 불러옵니다.
   useEffect(() => {
     const authenticated = Boolean(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor || classAuthed || loggedInStudent);
-    if (loading || !authenticated || gdb) return undefined;
+    // 첫 화면 자료(dataLoaded)를 다 받은 뒤에 불러와 로그인 직후 화면이 먼저 뜨게 해요.
+    if (loading || !authenticated || gdb || !dataLoaded) return undefined;
     let active = true;
     loadGradesData()
       .then(value => { if (active) setGdb(value); })
       .catch(() => { /* 화면의 로딩 상태를 유지하고 다음 인증 변화 때 재시도합니다. */ });
     return () => { active = false; };
-  }, [loading, loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor, classAuthed, loggedInStudent, gdb]);
+  }, [loading, loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor, classAuthed, loggedInStudent, gdb, dataLoaded]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -4061,7 +4063,7 @@ const megaNavStyles = {
 };
 
 // 로그인 뒤 자료 불러오기 화면: 몇 개를 받았는지 막대로 보여 줘요(멈춘 게 아니라는 걸 알 수 있게).
-const LOAD_KEYS_TOTAL = 20;
+const LOAD_KEYS_TOTAL = 19;
 function LoadingScreen({ done = 0, total = LOAD_KEYS_TOTAL }) {
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return <div className="kd-loading" style={styles.loadingScreen} role="status" aria-live="polite">
