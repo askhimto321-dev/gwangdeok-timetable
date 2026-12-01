@@ -2284,6 +2284,7 @@ export default function App() {
         teacherTools={teacherTools}
         activeTool={activeSection === "grades" ? teacherTool : ""}
         onTool={openTeacherTool}
+        hideViewTabs={activeSection === "timetable"}
       />}
       {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && <WorkspaceEmptyState allRosters={db.roster} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div style={{ display: activeSection === "grades" ? "block" : "none" }}>
@@ -2851,6 +2852,7 @@ function StaffStudentWorkspaceBar({
   teacherTools = [],
   activeTool = "",
   onTool,
+  hideViewTabs = false,
 }) {
   const allowedGradeKey = useMemo(() => (allowedGrades || []).map(String).sort().join("|"), [allowedGrades]);
   const mergedStudents = useMemo(() => {
@@ -2944,7 +2946,7 @@ function StaffStudentWorkspaceBar({
             <button type="button" data-kdn-bare aria-label="학생 선택 해제" title="학생 선택 해제" onClick={() => { setDraftQuery(""); setQueryEditing(false); onQueryChange?.(""); onSelect?.(null); }} style={newBar.selectedClear}><X size={14} /></button>
           </div> : null}
         </div>
-        <div role="tablist" aria-label="학생 화면" style={newBar.tabs}>
+        {!hideViewTabs && <div role="tablist" aria-label="학생 화면" style={newBar.tabs}>
           {/* 학생 조회 / 진학 상담을 색이 다른 묶음(알약 모양 그룹)으로 나눠, 어떤 탭이 어느 일에 속하는지 한눈에 보이게 합니다. */}
           {STUDENT_WORKSPACE_GROUPS.map(group => {
             const tone = group.label === "진학 상담" ? newBar.groupCounsel : newBar.groupLookup;
@@ -2962,7 +2964,7 @@ function StaffStudentWorkspaceBar({
             <span style={{ ...newBar.groupLabel, color: newBar.groupTeacher.label }}><BarChart3 size={15} aria-hidden="true" />교사용 분석</span>
             {teacherTools.map(tool => <button key={tool.key} data-kdn-bare type="button" role="tab" aria-selected={activeTool === tool.key} onClick={() => onTool?.(tool.key)} style={{ ...newBar.tab, ...(activeTool === tool.key ? { ...newBar.tabActive, color: newBar.groupTeacher.label } : {}) }}>{tool.label}</button>)}
           </div>}
-        </div>
+        </div>}
       </div>
     </div>;
   }
@@ -4101,12 +4103,13 @@ function TopBar({ tab, setTab, grade, setGrade, semester, setSemester, meta, onB
     {canViewStudentTools && <NavBtn active={tab === "classPrint"} onClick={() => setTab("classPrint")} icon={<Users size={15} />} label="학급별 조회" />}
     {canViewStudentTools && <NavBtn active={tab === "subjectGroup"} onClick={() => setTab("subjectGroup")} icon={<ClipboardList size={15} />} label="이동수업반별 명단" />}
   </nav>;
+  // 선생님 화면(compact)은 위 학생 작업 줄에 학년 선택이 있어 여기서는 학기만 둬요(학년 선택이 두 군데 생기지 않게).
   const scopes = <>
-    <ScopeGroup label="학년">{GRADES.map(g => {
+    {!compact && <ScopeGroup label="학년">{GRADES.map(g => {
       const permissionDisabled = Array.isArray(allowedGrades) && !allowedGrades.map(String).includes(String(g));
       const disabled = DISABLED_GRADES.includes(g) || permissionDisabled;
       return <ScopeBtn key={g} active={grade === g} disabled={disabled} onClick={() => setGrade(g)}>{g}학년{DISABLED_GRADES.includes(g) ? " (준비중)" : permissionDisabled ? " (권한없음)" : ""}</ScopeBtn>;
-    })}</ScopeGroup>
+    })}</ScopeGroup>}
     <SemesterScope semester={semester} setSemester={setSemester} />
   </>;
   if (compact) return (
