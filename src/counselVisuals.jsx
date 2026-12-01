@@ -140,7 +140,6 @@ export function SupportPlanSlots({ items, onOpen }) {
 const s = {
   // 시안 A
   profile: { display: "flex", flexDirection: "column", gap: 14, paddingRight: 24, borderRight: "1px solid #eceef2", minWidth: 0 },
-  eyebrow: { fontSize: 12.5, fontWeight: 600, color: "#b23e0c", letterSpacing: ".04em" },
   plainChip: { display: "inline-flex", alignItems: "center", minHeight: 26, padding: "0 10px", borderRadius: 999, border: "1px solid #dfe2e8", color: "#3a4150", fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums" },
   infoRows: { display: "grid", gap: 6, fontSize: 13.5, color: "#5d6574" },
   infoRow: { display: "flex", justifyContent: "space-between", gap: 10 },
