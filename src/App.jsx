@@ -3589,7 +3589,8 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
     <main className={`kdn-dash-tight${exam ? " is-exam" : ""}`} style={{ ...dash.page, paddingTop: exam ? 22 : 36, paddingBottom: 28 }}>
       {exam && <DashboardExamStrip exam={exam} now={now} onStart={examZone[0].onClick} />}
       {!student && onOpenRecords && <RecordDeadlineStrip now={now} onOpen={onOpenRecords} />}
-      <section style={dash.hero}>
+      {!student && <StaffToday name={name} roleLabel={roleLabel} now={now} semester={semester} academicCalendar={academicCalendar} openStudent={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView} />}
+      {student && <section style={dash.hero}>
         <div style={dash.heroText}>
           <h1 style={dash.h1}>
             <span style={{ display: "block" }}>{headline[0]}</span>
@@ -3616,7 +3617,7 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
               : <DashboardStudentCard student={openStudent} onSearch={() => onNavigate("grades", { focusSearch: true })} onOpenStudentView={onOpenStudentView} />}
           </div>
         </div>
-      </section>
+      </section>}
       {shortcuts.length > 0 && <section aria-labelledby="kdn-dash-shortcuts" style={{ ...dash.shortcuts, marginTop: exam ? 16 : 28, gap: 12 }}>
         <h2 id="kdn-dash-shortcuts" style={dash.h2}>바로가기{exam && <small className="kdn-dash-zone-note">시험 기간이라 성적 메뉴를 앞으로 꺼냈어요</small>}</h2>
         <div style={exam ? { ...dash.grid, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" } : dash.grid}>
@@ -3642,6 +3643,48 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
       </section>}
     </main>
   );
+}
+
+// 선생님 홈 위쪽: 큰 홍보 문구 대신 '오늘' 정보(인사·시각·수업 상태 / 다가오는 일정 / 학생 바로 찾기)를 한 줄 카드로.
+function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStudent, onNavigate, onOpenStudentView }) {
+  const slot = lessonSlotAt(now);
+  const status = slot ? (slot.state === "now" ? `${slot.period}교시 수업 중` : `다음 ${slot.period}교시 ${clockText(slot.start)}`) : (now.getDay() === 0 || now.getDay() === 6 ? "주말" : "오늘 수업 끝");
+  const events = upcomingAcademicEvents(academicCalendar, now, 5);
+  const md = time => { const d = new Date(time); return `${d.getMonth() + 1}.${d.getDate()}(${WEEKDAY_KO[d.getDay()]})`; };
+  const hour = now.getHours();
+  const hello = hour < 11 ? "좋은 아침이에요" : hour < 17 ? "오늘도 힘내세요" : "오늘도 수고 많으셨어요";
+  return <section className="kdn-today" aria-label="오늘">
+    <style>{`.kdn-today{display:grid;grid-template-columns:1.05fr 1.25fr 1fr;gap:14px;margin-top:6px}
+.kdn-today>div{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px;border-radius:20px;background:var(--kdn-surface);border:1px solid var(--kdn-line)}
+.kdn-today .k{font-size:12.5px;font-weight:800;color:var(--kdn-muted);letter-spacing:.02em}
+.kdn-today .hi b{font-size:22px;line-height:1.3;color:var(--kdn-ink)}.kdn-today .hi .clock{font-size:40px;font-weight:900;letter-spacing:-.02em;color:var(--kdn-ink);font-variant-numeric:tabular-nums;line-height:1}
+.kdn-today .hi .clock small{font-size:16px;color:var(--kdn-muted);margin-left:4px}
+.kdn-today .chips{display:flex;flex-wrap:wrap;gap:6px}.kdn-today .chips em{font-style:normal;padding:3px 10px;border-radius:99px;background:var(--kdn-surface-2);border:1px solid var(--kdn-line);font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft)}.kdn-today .chips em.on{background:var(--kdn-accent);border-color:transparent;color:var(--kdn-accent-ink,#fff)}
+.kdn-today .ev ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.kdn-today .ev li{display:grid;grid-template-columns:78px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--kdn-surface-2)}
+.kdn-today .ev li .dt{font-size:12.5px;font-weight:800;color:var(--kdn-muted);font-variant-numeric:tabular-nums}.kdn-today .ev li b{font-size:14px;color:var(--kdn-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kdn-today .ev li em{font-style:normal;font-size:12px;font-weight:900;padding:2px 8px;border-radius:99px;background:var(--kdn-surface);color:var(--kdn-ink-soft);border:1px solid var(--kdn-line)}
+.kdn-today .ev li em.soon{background:color-mix(in srgb,#d97706 18%,transparent);color:#f59e0b;border-color:transparent}.kdn-today .ev li em.now{background:color-mix(in srgb,#16a34a 20%,transparent);color:#22c55e;border-color:transparent}
+.kdn-today .ev .none{font-size:13.5px;color:var(--kdn-muted)}
+.kdn-today .lnk{margin-top:auto;align-self:flex-start;border:0;background:none;padding:0;color:var(--kdn-accent);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+@media (max-width:1100px){.kdn-today{grid-template-columns:1fr 1fr}.kdn-today>div:last-child{grid-column:1/-1}}`}</style>
+    <div className="hi">
+      <span className="k">{now.getFullYear()}. {now.getMonth() + 1}. {now.getDate()}. {WEEKDAY_KO[now.getDay()]}요일</span>
+      <span className="clock">{twoDigits(now.getHours())}:{twoDigits(now.getMinutes())}<small>{twoDigits(now.getSeconds())}</small></span>
+      <b>{name ? `${name} 선생님, ` : ""}{hello}</b>
+      <span className="chips"><em className="on">{semester === "sem2" ? "2학기" : "1학기"}</em><em>{status}</em>{roleLabel && <em>{roleLabel}</em>}</span>
+    </div>
+    <div className="ev">
+      <span className="k">다가오는 일정</span>
+      {events.length ? <ul>{events.map(event => <li key={`${event.date}-${event.label}`}><span className="dt">{md(event.start)}</span><b title={event.label}>{event.label}</b><em className={event.ongoing ? "now" : event.days <= 7 ? "soon" : ""}>{event.ongoing ? "진행 중" : event.days === 0 ? "D-DAY" : `D-${event.days}`}</em></li>)}</ul>
+        : <span className="none">45일 안에 등록된 학사일정이 없어요.</span>}
+      <button type="button" data-kdn-bare className="lnk" onClick={() => fireOverlay("kd:calendar")}>학사일정 달력 열기 ›</button>
+    </div>
+    <div className="st">
+      <DashboardStudentCard student={openStudent} onSearch={() => onNavigate("grades", { focusSearch: true })} onOpenStudentView={onOpenStudentView} />
+      <button type="button" data-kdn-bare className="lnk" onClick={() => onOpenStudentView("susiNaviBeta")}>2027 수시 NAVI 열기 ›</button>
+    </div>
+  </section>;
 }
 
 const WEEK_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
