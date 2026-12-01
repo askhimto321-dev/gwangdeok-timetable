@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-02-d",
+    date: "2026-12-02",
+    title: "색과 글씨 다듬기",
+    items: [
+      { audience: "all", text: "마감·주의 안내는 노란색으로, 주황색은 주요 버튼과 선택된 항목에만 쓰게 정리했어요. 아주 작던 설명 글씨는 조금 키웠어요." },
+    ],
+  },
+  {
     id: "2026-12-02-c",
     date: "2026-12-02",
     title: "선생님 홈을 '오늘' 중심으로",
