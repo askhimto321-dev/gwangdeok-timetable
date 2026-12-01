@@ -3020,6 +3020,15 @@ const SHARED_NEW_CSS = `
   .kdn-recdl li i{justify-self:start;font-style:normal;font-size:12px;font-weight:800;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
   .kdn-recdl li.is-next{background:#17181d}.kdn-recdl li.is-next span{color:#cfccc5}.kdn-recdl li.is-next b{color:#fff}.kdn-recdl li.is-next i{color:#ff9a5c}
   .kdn-recdl li.is-done{opacity:.5}.kdn-recdl li.is-done b{text-decoration:line-through}
+  /* 마감·주의는 노랑(앰버), 주요 버튼·선택만 주황: 주황이 모든 곳에 쓰여 무엇이 중요한지 흐려지지 않게 */
+  .kdn-recdl{border-left-color:#f59e0b!important}
+  .kdn-recdl .t em{background:color-mix(in srgb,#f59e0b 18%,transparent)!important;color:#b45309!important}
+  [data-kd-ui="dark"] .kdn-recdl .t em{color:#fbbf24!important}
+  .kdn-recdl li.is-next{background:color-mix(in srgb,#f59e0b 14%,var(--kdn-surface))!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#f59e0b 55%,transparent)}
+  .kdn-recdl li.is-next span{color:var(--kdn-ink-soft)!important}.kdn-recdl li.is-next b{color:var(--kdn-ink)!important}.kdn-recdl li.is-next i{color:#d97706!important}
+  [data-kd-ui="dark"] .kdn-recdl li.is-next i{color:#fbbf24!important}
+  /* 작은 글씨 최소 크기(설명·칩): 너무 작아 읽기 어려운 글씨를 12px 아래로 내려가지 않게 */
+  [data-kd-ui] small{font-size:max(12px,.86em)}
   .kdn-recdl button{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border:0;border-radius:12px;background:#ff7a3d;color:#1b1006;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
   .kdn-recdl.is-near{border-left-color:#ea580c}.kdn-recdl.is-hot{border-left-color:#dc2626;background:color-mix(in srgb,#dc2626 5%,var(--kdn-surface))}.kdn-recdl.is-hot .t em{background:#dc2626;color:#fff}
   [data-kd-ui="dark"] .kdn-recdl li.is-next{background:#f4f3f0}[data-kd-ui="dark"] .kdn-recdl li.is-next b{color:#17181d}[data-kd-ui="dark"] .kdn-recdl li.is-next span{color:#5b606b}[data-kd-ui="dark"] .kdn-recdl li.is-next i{color:#c2410c}
