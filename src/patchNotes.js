@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-01-b",
+    date: "2026-12-01",
+    title: "로그인 화면 다듬기",
+    items: [
+      { audience: "all", text: "로그인 뒤 자료를 불러오는 동안 진행 막대를 보여 줘요. 학교 안내와 업데이트 안내가 겹쳐 뜨지 않고 차례로 떠요." },
+    ],
+  },
+  {
     id: "2026-12-01-a",
     date: "2026-12-01",
     title: "관리자 권한 선생님 학년 선택",
