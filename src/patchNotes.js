@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-02-c",
+    date: "2026-12-02",
+    title: "선생님 홈을 '오늘' 중심으로",
+    items: [
+      { audience: "staff", text: "선생님 홈 위쪽의 큰 소개 문구를 빼고, 오늘 날짜·시각·수업 상태, 다가오는 학사일정(최대 5개), 학생 바로 찾기를 한눈에 보이게 했어요." },
+    ],
+  },
+  {
     id: "2026-12-02-b",
     date: "2026-12-02",
     title: "시간표 화면 정리",
