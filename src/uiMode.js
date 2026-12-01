@@ -3029,6 +3029,8 @@ const SHARED_NEW_CSS = `
   [data-kd-ui="dark"] .kdn-recdl li.is-next i{color:#fbbf24!important}
   /* 작은 글씨 최소 크기(설명·칩): 너무 작아 읽기 어려운 글씨를 12px 아래로 내려가지 않게 */
   [data-kd-ui] small{font-size:max(12px,.86em)}
+  /* 휴대폰: 아래 탭바가 있으면 위쪽 메뉴 줄은 숨겨요(같은 메뉴가 두 번 나오지 않게, 머리글을 낮게) */
+  @media (max-width:760px){body:has(.kdn-tabbar) .kdn-nav-tabs{display:none!important}body:has(.kdn-tabbar) .kdn-nav-inner{padding-bottom:10px!important}.kdn-nav-actions .kd-as-btn{font-size:0!important;gap:0!important;padding:0 10px!important}.kdn-nav-actions .kd-as-btn svg{width:16px;height:16px}body:has(.kdn-tabbar) .kdn-nav-inner{flex-wrap:nowrap!important;justify-content:space-between}.kdn-nav-actions .kdn-nav-label,.kdn-nav-actions .kdn-mode-short{display:none!important}.kdn-nav-actions button{padding-left:9px!important;padding-right:9px!important}.kdn-nav-actions svg.lucide-chevron-down{display:none}}
   .kdn-recdl button{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border:0;border-radius:12px;background:#ff7a3d;color:#1b1006;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
   .kdn-recdl.is-near{border-left-color:#ea580c}.kdn-recdl.is-hot{border-left-color:#dc2626;background:color-mix(in srgb,#dc2626 5%,var(--kdn-surface))}.kdn-recdl.is-hot .t em{background:#dc2626;color:#fff}
   [data-kd-ui="dark"] .kdn-recdl li.is-next{background:#f4f3f0}[data-kd-ui="dark"] .kdn-recdl li.is-next b{color:#17181d}[data-kd-ui="dark"] .kdn-recdl li.is-next span{color:#5b606b}[data-kd-ui="dark"] .kdn-recdl li.is-next i{color:#c2410c}

@@ -25,6 +25,7 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState(null);
   const [usable, setUsable] = useState([]);
+  const [invite, setInvite] = useState(false); // 처음 보는 사람: 화면을 가리지 않는 '둘러보기' 제안만 먼저
   const cardRef = useRef(null);
 
   const begin = useCallback(() => {
@@ -39,16 +40,18 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
     return true;
   }, [steps, id]);
 
-  // 처음 보는 사람: 탭이 실제로 화면에 보일 때까지 기다렸다가 한 번 시작합니다(숨긴 채로 미리 그려 둔 탭 대비).
+  // 처음 보는 사람: 탭이 실제로 화면에 보이면 화면 아래에 '사용법 둘러보기' 제안을 띄워요(자동으로 화면을 가리지 않게).
   useEffect(() => {
     if (!autoStart || wasSeen(id)) return undefined;
     let timer = window.setTimeout(function tick() {
-      if (wasSeen(id) || begin()) return;
+      if (wasSeen(id)) return;
+      if (!window.__kdTourActive && !window.__kdTourInvite && (!steps[0]?.target || findTarget(steps[0]))) { window.__kdTourInvite = id; setInvite(true); return; }
       timer = window.setTimeout(tick, 1000);
     }, delay);
     return () => window.clearTimeout(timer);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (window.__kdTourActive === id) window.__kdTourActive = ""; }, [id]);
+  useEffect(() => () => { if (window.__kdTourActive === id) window.__kdTourActive = ""; if (window.__kdTourInvite === id) window.__kdTourInvite = ""; }, [id]);
+  const closeInvite = start => { setInvite(false); if (window.__kdTourInvite === id) window.__kdTourInvite = ""; if (start) begin(); else markSeen(id); };
   useEffect(() => { if (startToken) begin(); }, [startToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = active ? usable[index] : null;
@@ -94,6 +97,12 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
   }, [active, close, next, prev]);
   useEffect(() => { if (active) cardRef.current?.focus({ preventScroll: true }); }, [active, index]);
 
+  if (!active && invite) return createPortal(<div className="kd-tour-invite" role="dialog" aria-label="사용법 안내">
+    <style>{TOUR_CSS}</style>
+    <span>처음이세요? 이 화면 사용법을 짧게 안내해 드려요.</span>
+    <button type="button" data-kdn-bare className="go" onClick={() => closeInvite(true)}>둘러보기</button>
+    <button type="button" data-kdn-bare className="no" onClick={() => closeInvite(false)}>괜찮아요</button>
+  </div>, document.body);
   if (!active || !step) return null;
   // 말풍선 위치: 대상 아래 공간이 넉넉하면 아래, 아니면 위. 대상이 없으면 가운데.
   const vw = window.innerWidth, vh = window.innerHeight;
@@ -151,6 +160,11 @@ const TOUR_CSS = `
 .kd-tour-body{margin:0;font-size:14px;line-height:1.55;color:var(--kdn-ink-soft,#3a4150);word-break:keep-all}
 .kd-tour-foot{display:flex;align-items:center;gap:8px;margin-top:4px}
 .kd-tour-dots{display:flex;gap:5px;margin-right:auto}
+.kd-tour-invite{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:10px 12px 10px 16px;border-radius:14px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);border:1px solid var(--kdn-line,#e5e7eb);box-shadow:0 14px 36px rgba(0,0,0,.28);font-size:14px;font-weight:700}
+.kd-tour-invite span{flex:1;min-width:0}
+.kd-tour-invite button{height:34px;padding:0 14px;border-radius:10px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.kd-tour-invite .go{background:var(--kdn-accent,#ea580c);color:var(--kdn-accent-ink,#fff)}.kd-tour-invite .no{background:transparent;color:var(--kdn-muted,#6b7280)}
+@media (max-width:760px){.kd-tour-invite{bottom:calc(92px + env(safe-area-inset-bottom));font-size:13px}}
 .kd-tour-dots i{width:7px;height:7px;border-radius:99px;background:var(--kdn-line,#dfe2e8);transition:width .25s}
 .kd-tour-dots i.is-done{background:#fdba74}
 .kd-tour-dots i.is-on{width:18px;background:#ea580c}
