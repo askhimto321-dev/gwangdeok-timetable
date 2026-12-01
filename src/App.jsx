@@ -1209,6 +1209,7 @@ export default function App() {
   const [semester, setSemester] = useState(() => semesterForDate());
   // 업데이트 안내 팝업이 닫힌 뒤에 다른 안내 팝업(모의고사·성적 확인)을 띄웁니다.
   const [patchPopupDone, setPatchPopupDone] = useState(false);
+  const [siteNoticeOpen, setSiteNoticeOpen] = useState(false); // 학교 안내 창이 떠 있으면 업데이트 안내는 그 뒤에
   const [db, setDb] = useState(EMPTY_DB);
   const [gdb, setGdb] = useState(null); // 성적 데이터 (lazily loaded when first needed)
   const [abbrevMaps, setAbbrevMaps] = useState({});
@@ -1276,27 +1277,29 @@ export default function App() {
   // 앱 자료 불러오기: 로그인(서버가 확인한 계정)한 뒤에만 부릅니다. 로그인 전 화면은 자료를 읽지 않아요.
   const loadAppData = useCallback(async () => {
     resetReadFailures();
+    setLoadDone(0);
+    const track = promise => Promise.resolve(promise).finally(() => setLoadDone(n => n + 1));
     const [roster, enrollments, timetables, meta, abbrev1, abbrev2, abbrev3, accts, roomNames, announcements, materials, feedback, staffNotices, siteAnnouncements, teacherGradeWorkspaces, minimumAchievementSettings, minimumAchievementAttendance, gradeDepartmentData, academicCalendar, teacherSignups] = await Promise.all([
-      readStorage("kd_roster", {}),
-      readStorage("kd_enroll", {}),
-      readStorage("kd_tt", {}),
-      readStorage("kd_meta", {}),
-      readStorage("kd_abbrev_1", {}),
-      readStorage("kd_abbrev_2", {}),
-      readStorage("kd_abbrev_3", {}),
-      readAccountsList({ admin: [], classView: [], departments: [], teacher: [], teacherPending: [], monitors: [], students: [] }),
-      readStorage("kd_rooms", {}),
-      readStorage("kd_notices", {}),
-      readStorage("kd_materials", {}),
-      readStorage("kd_feedback", []),
-      readStorage("kd_staff_notices", []),
-      readStorage("kd_site_announcements", []),
-      readStorage("kd_teacher_grade_workspaces", {}),
-      readStorage("kd_minimum_achievement_settings", {}),
-      readStorage("kd_minimum_achievement_attendance", {}),
-      readStorage("kd_grade_department_data", {}),
-      readStorage("kd_academic_calendar", {}),
-      readStorage("kd_teacher_signups", []),
+      track(readStorage("kd_roster", {})),
+      track(readStorage("kd_enroll", {})),
+      track(readStorage("kd_tt", {})),
+      track(readStorage("kd_meta", {})),
+      track(readStorage("kd_abbrev_1", {})),
+      track(readStorage("kd_abbrev_2", {})),
+      track(readStorage("kd_abbrev_3", {})),
+      track(readAccountsList({ admin: [], classView: [], departments: [], teacher: [], teacherPending: [], monitors: [], students: [] })),
+      track(readStorage("kd_rooms", {})),
+      track(readStorage("kd_notices", {})),
+      track(readStorage("kd_materials", {})),
+      track(readStorage("kd_feedback", [])),
+      track(readStorage("kd_staff_notices", [])),
+      track(readStorage("kd_site_announcements", [])),
+      track(readStorage("kd_teacher_grade_workspaces", {})),
+      track(readStorage("kd_minimum_achievement_settings", {})),
+      track(readStorage("kd_minimum_achievement_attendance", {})),
+      track(readStorage("kd_grade_department_data", {})),
+      track(readStorage("kd_academic_calendar", {})),
+      track(readStorage("kd_teacher_signups", [])),
     ]);
     setDb({ roster, enrollments, timetables, meta, roomNames, announcements, materials, feedback, staffNotices, siteAnnouncements, teacherGradeWorkspaces, minimumAchievementSettings, minimumAchievementAttendance, gradeDepartmentData, academicCalendar: academicCalendar || {} });
     setAbbrevMaps({ "1": abbrev1, "2": abbrev2, "3": abbrev3 });
@@ -1310,6 +1313,7 @@ export default function App() {
     return normalizedAccounts;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [loadDone, setLoadDone] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -1949,7 +1953,7 @@ export default function App() {
     setTeacherZoneRequest({ mode: "handover", at: Date.now() });
     switchSectionRef.current("teacherZone");
   }, [loading, dataLoaded, handoverLinkStaff]);
-  if (loading || (anyLoggedIn && !dataLoaded)) return <div style={styles.loadingScreen}><Loader2 className="spin" size={24} /><div style={styles.loadingText}>로딩 중입니다. 잠시만 기다려주세요.</div></div>;
+  if (loading || (anyLoggedIn && !dataLoaded)) return <LoadingScreen done={loadDone} total={LOAD_KEYS_TOTAL} />;
 
   // 관리자 계정 전환(보기 모드): 비밀번호 없이 다른 계정 화면으로 들어갑니다. 메모리에만 두고
   // 로그인 기록(kd_session)은 관리자 그대로 둬서, 새로고침하면 관리자 화면으로 돌아옵니다.
@@ -2246,7 +2250,7 @@ export default function App() {
         {staffWorkspaceEnabled && <CommandPalette students={paletteStudents} menus={paletteMenus} recentSids={readRecentStudents()} onClearRecent={() => forgetRecentStudents()} onPickStudent={(sid, view = "grades") => { updateSelectedStudentSid(sid); changeStudentWorkspaceView(view); }}
           parseTodo={canSeeTeacherZone ? parseQuickTodo : undefined} onQuickTodo={canSeeTeacherZone ? draft => { setTeacherZoneRequest({ mode: "planner", draft, at: Date.now() }); switchSection("teacherZone"); } : undefined} />}
         <AcademicCalendarModal calendar={db.academicCalendar || {}} userKey={overlayUserKey} canEditSchool={!!loggedInAdmin} onOpenSchoolEditor={() => switchSection("admin")} />
-        {overlayUserKey && <PatchNotesPopup userKey={overlayUserKey} audience={loggedInStudent ? "student" : "staff"} onDone={() => setPatchPopupDone(true)} />}
+        {overlayUserKey && !siteNoticeOpen && <PatchNotesPopup userKey={overlayUserKey} audience={loggedInStudent ? "student" : "staff"} onDone={() => setPatchPopupDone(true)} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && !loggedInAdmin && canUseMockAnalysis && gdb?.mockData && <MockUploadPopup mockData={gdb.mockData} userKey={overlayUserKey}
           onOpen={latest => { const year = new Date().getFullYear(); const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = ["1", "2"].filter(g => loggedInAdmin || (loggedInDepartment && (!departmentGradeAccess(loggedInDepartment).length || departmentGradeAccess(loggedInDepartment).includes(g))) || (loggedInTeacher && teacherRoleGrade(loggedInTeacher) === g && ["homeroom", "gradeHead"].includes(normalizedTeacherRole(loggedInTeacher)))); return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
@@ -2260,7 +2264,7 @@ export default function App() {
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={accounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
       <MegaNav accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={switchSection} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
-      <SiteAnnouncementModal announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
+      <SiteAnnouncementModal onActiveChange={setSiteNoticeOpen} announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <StaffStudentWorkspaceBar
         allRosters={db.roster}
@@ -4055,6 +4059,18 @@ const megaNavStyles = {
   accountActions: { display:"flex",alignItems:"center",gap:7,marginLeft:"auto" },
   profileButton: { display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #d6deea",background:"#fff",padding:"8px 11px",borderRadius:10,color:"#52627a",fontSize:11.5,fontWeight:900,cursor:"pointer" },
 };
+
+// 로그인 뒤 자료 불러오기 화면: 몇 개를 받았는지 막대로 보여 줘요(멈춘 게 아니라는 걸 알 수 있게).
+const LOAD_KEYS_TOTAL = 20;
+function LoadingScreen({ done = 0, total = LOAD_KEYS_TOTAL }) {
+  const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  return <div className="kd-loading" style={styles.loadingScreen} role="status" aria-live="polite">
+    <style>{`.kd-loading .bar{width:min(280px,70vw);height:6px;border-radius:99px;background:var(--kdn-surface-2,#eceae4);overflow:hidden}.kd-loading .bar i{display:block;height:100%;border-radius:99px;background:var(--kdn-accent,#ea580c);transition:width .3s ease}.kd-loading small{font-size:12.5px;color:var(--kdn-muted,#8a8578)}`}</style>
+    <Loader2 className="spin" size={24} />
+    <div style={styles.loadingText}>{done > 0 ? "학교 자료를 불러오는 중이에요" : "로딩 중입니다. 잠시만 기다려주세요."}</div>
+    {done > 0 && <><div className="bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div><small>{done} / {total}</small></>}
+  </div>;
+}
 
 function TopBar({ tab, setTab, grade, setGrade, semester, setSemester, meta, onBackToSections, canViewStudentTools = true, allowedGrades = null, compact = false }) {
   const navigation = <nav style={{ ...styles.nav, ...(compact ? styles.navCompact : {}) }}>
@@ -5910,13 +5926,15 @@ function siteAnnouncementAudience(item, viewer){
   return false;
 }
 function announcementDismissKey(viewer){return `kd_site_announcement_dismissed_${viewer?.role||"user"}_${viewer?.id||viewer?.name||"anonymous"}`}
-function SiteAnnouncementModal({announcements=[],viewer}){
+function SiteAnnouncementModal({announcements=[],viewer,onActiveChange}){
   const [sessionClosed,setSessionClosed]=useState([]);
   const viewerKey=`${viewer?.role||""}:${viewer?.id||viewer?.name||""}`;
   useEffect(()=>setSessionClosed([]),[viewerKey]);
   const dismissed=useMemo(()=>{if(!viewer)return new Set();try{return new Set(JSON.parse(localStorage.getItem(announcementDismissKey(viewer))||"[]"))}catch{return new Set()}},[viewerKey]);
   const active=useMemo(()=>(announcements||[]).filter(item=>siteAnnouncementAudience(item,viewer)).filter(item=>!dismissed.has(item.id)&&!sessionClosed.includes(item.id)).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))),[announcements,viewer,dismissed,sessionClosed]);
   const item=active[0];
+  const showing=!!(item&&viewer);
+  useEffect(()=>{onActiveChange?.(showing)},[showing]); // eslint-disable-line react-hooks/exhaustive-deps
   if(!item||!viewer)return null;
   const close=()=>setSessionClosed(current=>[...current,item.id]);
   const never=()=>{const next=new Set(dismissed);next.add(item.id);try{localStorage.setItem(announcementDismissKey(viewer),JSON.stringify(Array.from(next)))}catch{}setSessionClosed(current=>[...current,item.id])};

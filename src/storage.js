@@ -177,7 +177,12 @@ export async function restoreBackup(key, entry) {
 
 const failedReadKeys = new Set();
 
+// 불러오기 기록(자료 이름·크기·걸린 시간만, 내용 없음): 로그인 속도 점검용 — 개발자 도구에서 window.__kdLoadStats
+function noteLoad(key, started, data) {
+  try { (window.__kdLoadStats ||= {})[key] = { bytes: Number(data?.byteLength) || (typeof data?.value === "string" ? data.value.length : 0), chunks: Number(data?.chunks) || 0, ms: Math.round(performance.now() - started) }; } catch { /* 기록은 편의 기능 */ }
+}
 export async function readStorage(key, fallback, options = {}) {
+  const started = typeof performance !== "undefined" ? performance.now() : 0;
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   try {
     const data = await readManifest(key);
@@ -186,6 +191,7 @@ export async function readStorage(key, fallback, options = {}) {
       if (typeof data.value !== "string") throw new Error("저장 데이터 형식을 확인할 수 없습니다.");
       const value = JSON.parse(data.value);
       failedReadKeys.delete(key);
+      noteLoad(key, started, data);
       return value;
     }
 
@@ -204,6 +210,7 @@ export async function readStorage(key, fallback, options = {}) {
     parts.forEach(bytes => { merged.set(bytes, offset); offset += bytes.length; });
     const value = JSON.parse(new TextDecoder().decode(merged));
     failedReadKeys.delete(key);
+    noteLoad(key, started, data);
     return value;
   } catch (error) {
     console.error("storage read failed", key, error);
