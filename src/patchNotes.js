@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-02-b",
+    date: "2026-12-02",
+    title: "시간표 화면 정리",
+    items: [
+      { audience: "staff", text: "시간표 화면에서 성적·진학용 탭 줄과 겹치던 학년 선택을 빼서 조작 줄이 두 줄로 줄었어요. 학년은 맨 위 한 곳에서만 골라요." },
+    ],
+  },
+  {
     id: "2026-12-02-a",
     date: "2026-12-02",
     title: "상단 메뉴 한 줄로",
