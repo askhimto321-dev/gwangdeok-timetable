@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-02-y",
+    date: "2026-12-02",
+    title: "선생님 ZONE 메뉴 구분선·홈 카드",
+    items: [
+      { audience: "staff", text: "선생님 ZONE 메뉴의 탭 사이에 구분선을 넣고, 묶음 상자가 남는 폭을 고르게 채워 오른쪽에 빈 공간이 남지 않아요. 홈의 바로가기 카드는 넓은 화면에서 한 줄에 4개씩 놓고 높이를 줄였어요." },
+    ],
+  },
+  {
     id: "2026-12-02-x",
     date: "2026-12-02",
     title: "선생님 ZONE 메뉴 새 디자인",
