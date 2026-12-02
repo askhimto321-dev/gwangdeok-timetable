@@ -2339,6 +2339,7 @@ export default function App() {
       ) : activeSection === "minimumAchievement" ? (
         <div style={styles.body}>
           <DeferredPanel label="최소성취수준 화면을 불러오는 중입니다."><MinimumAchievement
+            weeklyOf={sid => { const r = buildPersonalTimetable(sid); return r?.grid ? Object.fromEntries(DAYS.map(d => [d, (r.grid[d] || []).map(c => (c ? (c.displaySubject || c.subject || c.raw || "") : ""))])) : null; }}
             db={db} persist={persist} showToast={showToast} grade={grade} roster={roster} allRosters={db.roster}
             actor={loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin}
             accessRole={loggedInAdmin ? "admin" : loggedInDepartment ? "department" : loggedInMonitor ? "monitor" : (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead") ? "gradeHead" : "teacher"}

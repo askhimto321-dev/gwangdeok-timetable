@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect } from "../src/preventAttendance.js";
+
+test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
+  const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
+  const { students } = parseSubjectStatusSheets([{ name: "2학년 04반 7번_학생", rows }]);
+  assert.deepEqual(Object.keys(students), ["20407"]);
+  assert.equal(students["20407"].subjects[0].credit, 64);
+  // 이름만 있는 시트는 이름으로 학번을 찾음
+  const byName = parseSubjectStatusSheets([{ name: "가나다 2학기 현황", rows: [["과목명", "담당과목T", "총 수업시수", "현재 수업시수", "출석시수", "결과시수"], ["국어", "T", 65, 54, 37, 17]] }], { resolveName: n => (n === "가나다" ? "20101" : "") });
+  assert.equal(byName.students["20101"].subjects[0].teacher, "T");
+});
+
+test("이수 기준: 학점당 시수의 2/3 올림, 안전 카운트 = 출석 + 남은 수업 − 필요", () => {
+  const row = { subject: "국어", total: 65, credit: 64, cur: 54, att: 37, res: 17 };
+  const days = schoolDays("2026-12-02", "2026-12-31", offDaysFrom({ events: [{ date: "2026-12-25", label: "성탄절" }] }));
+  const r = subjectStatus({ row, days, today: "2026-12-01" });
+  assert.equal(r.need, 43); assert.equal(r.future, 11); assert.equal(r.safe, 5); assert.equal(r.status, "possible");
+  // 시간표: 화·목 1교시. 12/3(목) 결석, 12/8(화) 1교시 지각 → 2시간 결과
+  const weekly = { 화: ["국어"], 목: ["국어"] };
+  const r2 = subjectStatus({ row, days, today: "2026-12-08", weekly, absences: { "2026-12-03": { kind: "미인정결석" }, "2026-12-08": { kind: "미인정지각", periods: [1] } } });
+  assert.equal(r2.res, 17 + 2); assert.equal(r2.att, 37); assert.equal(r2.done, 2);
+  // 출석인정은 출석
+  assert.equal(absenceEffect({ kind: "출석인정결석" }).whole, false);
+  // 남은 수업이 모자라면 미도달 확정
+  const bad = subjectStatus({ row: { ...row, att: 30 }, days, today: "2026-12-01" });
+  assert.equal(bad.status, "fail"); assert.equal(bad.short, 2);
+  // 인정 시수(프로그램·추가학습)를 더하면 다시 가능
+  assert.equal(subjectStatus({ row: { ...row, att: 30 }, days, today: "2026-12-01", extra: 3 }).status, "possible");
+});
+
+test("개인별 출결 현황 읽기: 쪽마다 머리글, 교시", () => {
+  const rows = [[], ["", "기간:", "", "2026.08.14.", "", "-", "2026.12.01."], ["학년", "학   과", "반", "번호", "성명", "출결일자", "출결구분", "결과교시", "사유"],
+    [2, "일반학과", "04", 7, "학생", "2026.10.16.(금)", "미인정지각", "조회,1교시,2교시", "태만"], ["", "", "", "", "", "2026.10.26.(월)", "미인정결석", "", "태만"],
+    ["학년", "학   과", "반", "번호", "성명", "출결일자", "출결구분", "결과교시", "사유"], [2, "일반학과", "04", 7, "학생", "2026.11.16.(월)", "출석인정결석", "", ""]];
+  const { from, to, absences } = parseAttendanceRows(rows);
+  assert.equal(from, "2026-08-14"); assert.equal(to, "2026-12-01");
+  assert.deepEqual(absences["20407"]["2026-10-16"].periods, [1, 2]);
+  assert.equal(Object.keys(absences["20407"]).length, 3);
+});
+
+test("프로그램 시수: 과목 표시는 그 과목만, 없으면 모든 과목", () => {
+  const rows = [["", "", "정서적 지원 프로그램"], ["학번", "학생명", "상담프로그램", "학습코칭 프로그램", "학습멘토링\n(과목별 교과보충)"], ["20407", "학생", "", 5, "2(영어) /\n3(미적분Ⅰ)"]];
+  const p = parseProgramRows(rows)["20407"];
+  assert.equal(p.general, 5); assert.equal(p.subj["영어"], 2);
+  assert.equal(programHours(p, "영어Ⅱ"), 7); assert.equal(programHours(p, "미적분Ⅰ"), 8); assert.equal(programHours(p, "국어"), 5);
+  assert.ok(sameSubject("미적1", "미적분Ⅰ")); assert.ok(!sameSubject("영어", "국어"));
+  assert.equal(sessionHours([{ method: "보충과제", hours: 1, attend: { a: true } }, { method: "온라인 콘텐츠", hours: 2, attend: { a: true, b: true } }], "a").total, 3);
+});
