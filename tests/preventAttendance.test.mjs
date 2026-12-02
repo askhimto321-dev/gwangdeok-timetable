@@ -48,3 +48,14 @@ test("프로그램 시수: 과목 표시는 그 과목만, 없으면 모든 과�
   assert.ok(sameSubject("미적1", "미적분Ⅰ")); assert.ok(!sameSubject("영어", "국어"));
   assert.equal(sessionHours([{ method: "보충과제", hours: 1, attend: { a: true } }, { method: "온라인 콘텐츠", hours: 2, attend: { a: true, b: true } }], "a").total, 3);
 });
+
+import { pickSessionDates, guidanceText } from "../src/preventAttendance.js";
+test("추가학습 날짜 자동 고르기: 결석한 날·쓴 날 빼고, 순서대로·무작위", () => {
+  const days = ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08"];
+  const absences = { a: { "2026-12-03": { kind: "미인정결석" } }, b: { "2026-12-04": { kind: "질병결석" } } };
+  assert.deepEqual(pickSessionDates({ days, sids: ["a", "b"], absences, used: ["2026-12-02"], count: 2 }), ["2026-12-07", "2026-12-08"]);
+  assert.equal(pickSessionDates({ days, sids: ["a", "b"], absences, need: "any", count: 9 }).length, 5);
+  const r = pickSessionDates({ days, sids: ["a"], absences, count: 3, mode: "random", seed: 7 });
+  assert.equal(r.length, 3); assert.ok(!r.includes("2026-12-03"));
+  assert.match(guidanceText({ status: "possible", future: 11, safe: 5 }), /6회 이상/);
+});
