@@ -85,7 +85,7 @@ export function absenceEffect(entry) {
   if (!entry) return { whole: false, periods: [] };
   const kind = txt(entry.kind);
   if (!kind || /출석인정|등교|출석$/.test(kind)) return { whole: false, periods: [] };
-  if (/결석/.test(kind)) return { whole: true, periods: [] };
+  if (/결석|출석정지/.test(kind)) return { whole: true, periods: [] };
   return { whole: false, periods: (entry.periods || []).filter(Number.isFinite) };
 }
 
@@ -157,7 +157,7 @@ export function subjectStatus({ row, days = [], today, absences = {}, weekly = n
   let remaining = Math.max(0, total - (Number(row.cur) || 0));
   const useTT = weekly && Object.values(weekly).some(list => (list || []).some(s => s && sameSubject(s, row.subject)));
   const even = days.length ? remaining / days.length : 0;
-  let carry = 0; let future = 0; let futureDays = 0; let done = 0;
+  let carry = 0; let future = 0; let futureDays = 0; let done = 0; let planned = 0;
   days.forEach(iso => {
     if (remaining <= 0) return;
     let per; let pers = [];
@@ -165,10 +165,11 @@ export function subjectStatus({ row, days = [], today, absences = {}, weekly = n
     per = Math.min(per, remaining);
     if (!per) return;
     remaining -= per;
-    if (iso > today) { future += per; futureDays += 1; return; }
-    done += per;
     const eff = absenceEffect(absences[iso]);
     const missed = eff.whole ? per : useTT ? pers.filter(p => eff.periods.includes(p)).length : 0;
+    // 앞으로의 날: 미리 적어 둔 결석(출석정지 등)은 남은 수업에서 빼요
+    if (iso > today) { const m = Math.min(per, missed); future += per - m; planned += m; futureDays += 1; return; }
+    done += per;
     att += per - Math.min(per, missed); res += Math.min(per, missed);
   });
   // 시간표로 센 수업이 총 수업시수보다 적으면 남은 만큼을 앞으로의 수업으로 봐요
@@ -177,7 +178,7 @@ export function subjectStatus({ row, days = [], today, absences = {}, weekly = n
   const best = have + future;
   const status = have >= need ? "ok" : best >= need ? "possible" : "fail";
   // slack(안전 카운트): 앞으로 결석해도 되는 시수. 0보다 작으면 미도달 확정(short = 모자란 시수)
-  return { total, need, needHours: need, att, res, done, future, futureDays, extra, best, status, slack: Math.max(0, best - need), short: Math.max(0, need - best), safe: best - need };
+  return { total, need, needHours: need, att, res, done, future, futureDays, planned, extra, best, status, slack: Math.max(0, best - need), short: Math.max(0, need - best), safe: best - need };
 }
 
 // 추가학습 출석부에서 그 학생·과목이 인정받은 시수(방법별)
