@@ -239,3 +239,17 @@ test("과목 바꾼 학생 점검: 자기 말고 그 반에 같은 과목·그�
   assert.equal(studentCourseCheck(p, "s").ok, false);
   assert.equal(studentCourseCheck(p, "t").ok, true);
 });
+
+test("반편성 파일 다시 올리기: 홈페이지에서 고친 것이 새 파일에 반영됐는지 비교", async () => {
+  const { placementVersionDiff } = await import("../src/classPlacement.js");
+  const s = (cls, orig, sj, sj0) => ({ name: "", cls, orig, sj, ...(sj0 ? { sj0 } : {}) });
+  const A = [{ sem: 1, n: "물리", g: "B" }], B = [{ sem: 1, n: "화학", g: "C" }];
+  const prev = { fileName: "v1.xlsx", students: { a: s(5, 3, A), b: s(4, 2, A), c: s(1, 1, B, A), d: s(1, 1, B, A), e: s(2, 2, A), gone: s(1, 1, A) } };
+  const file = { students: { a: { cls: 5, sj: A }, b: { cls: 2, sj: A }, c: { cls: 1, sj: B }, d: { cls: 1, sj: A }, e: { cls: 6, sj: B }, z: { cls: 3, sj: A } } };
+  const d = placementVersionDiff(prev, file, { fileName: "v2.xlsx" });
+  assert.deepEqual(d.moveReq.map(x => [x.id, x.ok]), [["a", true], ["b", false]]);
+  assert.deepEqual(d.subjReq.map(x => [x.id, x.ok]), [["c", true], ["d", false]]);
+  assert.deepEqual(d.fileMoves.map(x => [x.id, x.from, x.to]), [["e", 2, 6]]);
+  assert.equal(d.fileSubj[0].changes[0].in[0], "화학(C)");
+  assert.deepEqual(d.added.map(x => x.id), ["z"]); assert.deepEqual(d.removed.map(x => x.id), ["gone"]);
+});
