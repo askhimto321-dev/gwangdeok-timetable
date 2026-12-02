@@ -438,6 +438,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
   const [undo, setUndo] = useState([]); // 저장·지우기 전 이 학생의 예방지도 상태(되돌리기용)
   const [view, setView] = useState("table");
   const [exKey, setExKey] = useState("");
+  const [openKey, setOpenKey] = useState("");
   useEffect(() => { setPicked(null); setPlan(null); setUndo([]); }, [sid, sem]);
   const rows = (info[sid]?.list || []).map(({ row, st }) => { const key = keyOfSubj(row.subject); const max = maxFor(key, row); const prog = progFor(data.programs?.[sid], row.subject, max); const got = sessionHours(data.sessions?.[key] || [], sid).total; const saved = (data.sessions?.[key] || []).filter(s => s.attend?.[sid]);
     const cap = Math.floor((max * linkRate) / 100); const goal = opt.target === "max" ? max : cap;
@@ -561,17 +562,33 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
         <div className="kpa-key" role="note"><span className="t">표 보는 법</span><span className="c strong">막대는 출석이 아니에요 · 미도달 판정은 수업 출석만으로 세요</span><span className="c"><i className="k1" />교수부 프로그램 (공통 시수는 운영 기준의 50%까지)</span><span className="c"><i className="k2" />저장된 예방지도</span><span className="c"><i className="k3" />이번에 넣을 시수</span><span className="c full"><i className="k0" />막대가 꽉 차면 다 채운 것 ({opt.target === "max" ? "운영 기준 학점 × 3" : `최대 인정 = 운영 기준의 ${linkRate}%`})</span></div>
         <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>상태</th><th className="h-need">필요 시수</th><th className="h-att">출석 시수</th><th className="c-bar">예방지도 인정 시수</th><th>더 넣을 시수</th><th>학기 말 추가학습</th><th>지우기</th></tr></thead>
           <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const left = Math.max(0, r.max - Math.min(r.cap, done)); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
-            return <tr key={r.key} className={pick.has(r.key) ? "picked" : "unpicked"}>
+            const isOpen = openKey === r.key;
+            const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
+            const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2), genUsed = Math.min(gen, genCap);
+            return <React.Fragment key={r.key}><tr className={`${pick.has(r.key) ? "picked" : "unpicked"}${isOpen ? " open" : ""}`}>
             <td title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 받은 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
             <th className="c-name">{r.row.subject}</th>
             <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
             <td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td>
-            <td className="c-bar"><div className="fill1" title={`교수부 ${r.prog} + 저장된 예방지도 ${r.got}${np ? ` + 이번 ${np}` : ""} / ${opt.target === "max" ? "운영 기준" : "최대 인정"} ${r.goal}시수`}>
+            <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title={`교수부 ${r.prog} + 저장된 예방지도 ${r.got}${np ? ` + 이번 ${np}` : ""} / ${opt.target === "max" ? "운영 기준" : "최대 인정"} ${r.goal}시수`}>
               <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
-              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span></div></td>
+              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span><ChevronRight size={16} className="chev" /></button></td>
             <td className={more ? "room" : "muted"}>{more ? <b>{more}</b> : "다 채움"}</td>
             <td>{left ? <b>{left}</b> : <span className="muted">0</span>}</td>
-            <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>; })}</tbody></table></div>
+            <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
+            {isOpen && <tr className="kpa-why"><td colSpan={9}><div className="why">
+              <div className="col"><b className="h"><i className="k1" />교수부 프로그램 <em>{r.prog}시수 인정</em></b>
+                {items.length ? <ul>{items.map((it, n) => <li key={n}><span>{it.program}</span><small>{it.subject ? `${it.subject} 과목` : "공통(모든 과목)"}</small><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
+                {gen > genUsed && <p className="cut">공통 시수 {gen}시간 중 <b>{genUsed}시수</b>만 인정했어요. 정서지원 같은 공통 프로그램은 운영 기준({r.max}시수)의 50%까지만 셉니다(지침 권장).</p>}</div>
+              <div className="col"><b className="h"><i className="k2" />예방지도 출석부 <em>{r.got}시수</em></b>
+                {r.saved.length ? <ul>{r.saved.slice().sort((a, b) => a.date.localeCompare(b.date)).map(sv => <li key={sv.id || sv.date}><span>{md(sv.date)}</span><small>{sv.method}</small><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
+                {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b>를 더 넣으려는 중이에요(아직 저장 전).</p>}</div>
+              <div className="col sum"><b className="h">정리</b>
+                <p>예방지도 인정 <b>{Math.min(done, r.cap)}</b> / 최대 {r.cap}시수 (운영 기준 {r.max} × {linkRate}%)</p>
+                <p>미도달이면 학기 말 추가학습 <b>{left}시수</b>만 운영 (이수: {Math.ceil((r.max * 2) / 3)}시수 참여, 인정분 포함)</p>
+                <p className="dim">이 시수는 출석이 아니에요. 미도달 판정은 수업 출석({r.st.att}/{r.st.need})으로만 해요.</p></div>
+            </div></td></tr>}
+            </React.Fragment>; })}</tbody></table></div>
         <div className="kpa-key2" role="note"><b>학기 말 추가학습</b><span>미도달이 되면 학기 말에 운영해야 하는 시수예요.</span><span className="f">운영 기준(학점 × 3) − 예방지도로 인정된 시수</span></div>
       </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>주황 칩을 누르면 그 날짜를 빼요</span>}<span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 예방지도가 없어요. '과목 표'에서 과목을 고르고 '미리보기'를 눌러 보세요.</p>}
@@ -992,6 +1009,19 @@ const CSS = `
 .kpa-key2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:11px 14px;border-radius:12px;border:1px solid color-mix(in srgb,#ea8a0c 40%,var(--kl));background:color-mix(in srgb,#f59e0b 8%,var(--ks));font-size:14px;color:var(--ki)}
 .kpa-key2 b{font-size:14px}.kpa-key2 .f{padding:3px 10px;border-radius:8px;background:var(--ks);border:1px solid var(--kl);font-weight:800;font-size:13.5px}
 @media (max-width:640px){.kpa-key .c.full{margin-left:0}}
+.kpa .kpa-st.book3 .fill1.btn{width:100%;border:0;background:transparent;padding:4px 2px;border-radius:9px;cursor:pointer;font:inherit;color:inherit}.kpa .kpa-st.book3 .fill1.btn:hover{background:var(--ks2)}
+.kpa .kpa-st.book3 .fill1 .chev{flex:none;color:var(--km);transition:transform .15s}.kpa .kpa-st.book3 .fill1[aria-expanded="true"] .chev{transform:rotate(90deg);color:var(--ka)}
+.kpa .kpa-st.book3 tr.open :is(th,td){background:color-mix(in srgb,var(--ka) 5%,transparent)!important}
+.kpa .kpa-st.book3 tr.kpa-why td{padding:0!important;height:auto;text-align:left!important;background:var(--ks2)!important}
+.kpa .kpa-st.book3 tr.kpa-why td,.kpa .kpa-why .why *{white-space:normal!important;overflow-wrap:anywhere}
+.kpa .kpa-why .h em,.kpa .kpa-why li b{white-space:nowrap!important}
+.kpa .kpa-why .why{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 16px}
+.kpa .kpa-why .col{display:grid;align-content:start;gap:8px;padding:12px 14px;border-radius:12px;background:var(--ks);border:1px solid var(--kl);font-size:13.5px;text-align:left}
+.kpa .kpa-why .h{display:flex;align-items:center;gap:7px;font-size:14px}.kpa .kpa-why .h em{margin-left:auto;font-style:normal;font-weight:800;color:var(--ka)}.kpa .kpa-why .h i{width:12px;height:12px;border-radius:4px}.kpa .kpa-why i.k1{background:var(--seg1)}.kpa .kpa-why i.k2{background:#16a34a}
+.kpa .kpa-why ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kpa .kpa-why li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--ks2)}
+.kpa .kpa-why li small{font-size:12px;color:var(--kis)}.kpa .kpa-why li b{font-size:13.5px}
+.kpa .kpa-why p{margin:0;line-height:1.6;color:var(--ki)}.kpa .kpa-why p.none,.kpa .kpa-why p.dim{color:var(--kis)}.kpa .kpa-why p.cut{padding:8px 10px;border-radius:8px;background:var(--mid-bg);font-size:13px}
+@media (max-width:1000px){.kpa .kpa-why .why{grid-template-columns:1fr}}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
