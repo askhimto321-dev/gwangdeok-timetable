@@ -193,7 +193,7 @@ function StatusStep({ data, ids, sids, label, info, failN, riskN, leftDays, year
   const f = info[focus];
   const cards = ids.map(sid => ({ sid, list: info[sid].list }));
   const okN = list => list.filter(x => x.st.status === "ok").length;
-  const head = first => <thead><tr><th className="c-name">{first}</th><th>상태</th><th>결석 여유<small>시간</small></th><th>남은 수업</th><th>출석 / 필요</th><th>인정 시수<small>교수부·추가학습(참고)</small></th>{first === "학생" && <th />}</tr></thead>;
+  const head = first => <thead><tr><th className="c-name">{first}</th><th>상태</th><th>결석 여유<small>시간</small></th><th>필요 시수<small>2/3 이상</small></th><th>출석 시수<small>지금까지</small></th><th>남은 수업</th><th>인정 시수<small>교수부·추가학습(참고)</small></th>{first === "학생" && <th />}</tr></thead>;
   const okRow = (n, what, cols) => n > 0 && <tr className="kpa-okrow"><td colSpan={cols}><button type="button" data-kdn-bare onClick={() => setShowOk(v => !v)}>{showOk ? `충족 ${what} 접기` : `충족 ${n}${what === "과목" ? "과목" : "명"} 더 보기`}</button></td></tr>;
   return <>
     <div className="kpa-sum">
@@ -211,8 +211,8 @@ function StatusStep({ data, ids, sids, label, info, failN, riskN, leftDays, year
           <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("attend")}><CalendarDays size={15} /> 출결 입력</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => go("book")}><ClipboardCheck size={15} /> 이 학생 추가학습 출석부</button></span></header>
         {f.list[0] && f.list[0].st.status !== "ok" && <p className={`kpa-guide ${kc(f.list[0].st)}`}><b>{f.list[0].row.subject}</b> · {guidanceText(f.list[0].st)}</p>}
         <div className="kpa-tw"><table className="kpa-st">{head("과목")}
-          <tbody>{f.list.filter(x => showOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={kc(st)}><th className="c-name">{row.subject}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em></td><td className="big"><b>{safeText(st)}</b></td><td>{st.future}</td><td>{st.att} / {st.need}</td><td className="muted">{credText(st)}</td></tr>)}
-            {okRow(okN(f.list), "과목", 6)}</tbody></table></div>
+          <tbody>{f.list.filter(x => showOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={kc(st)}><th className="c-name">{row.subject}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em></td><td className="big"><b>{safeText(st)}</b></td><td>{st.need}</td><td><b>{st.att}</b></td><td>{st.future}</td><td className="muted">{credText(st)}</td></tr>)}
+            {okRow(okN(f.list), "과목", 7)}</tbody></table></div>
       </section> : <p className="kpa-none">왼쪽에서 학생을 골라 주세요.</p>}
     </div> : <div className="kpa-split">
       <aside className="kpa-side"><ul className="kpa-list">{subjStats.map(x => <li key={x.s}><button type="button" data-kdn-bare className={cur?.s === x.s ? "on" : ""} aria-pressed={cur?.s === x.s} onClick={() => { setSubj(x.s); setShowOk(false); }}>
@@ -220,10 +220,10 @@ function StatusStep({ data, ids, sids, label, info, failN, riskN, leftDays, year
       {cur && <section className="kpa-detail">
         <header><b>{cur.s}</b><em className="tag">수강 {cur.rows.length}명</em>{cur.fail > 0 && <em className="tag k-bad">미도달 확정 {cur.fail}명</em>}{cur.risk > 0 && <em className="tag k-mid">위험 {cur.risk}명</em>}{!cur.fail && !cur.risk && <em className="tag k-ok">모두 안정</em>}</header>
         <div className="kpa-tw"><table className="kpa-st">{head("학생")}
-          <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={kc(st)}><th className="c-name">{label(sid)}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em></td><td className="big"><b>{safeText(st)}</b></td><td>{st.future}</td><td>{st.att} / {st.need}</td><td className="muted">{credText(st)}</td>
+          <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={kc(st)}><th className="c-name">{label(sid)}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em></td><td className="big"><b>{safeText(st)}</b></td><td>{st.need}</td><td><b>{st.att}</b></td><td>{st.future}</td><td className="muted">{credText(st)}</td>
             <td><button type="button" data-kdn-bare className="kpa-link" onClick={() => { setFocus(sid); setView("student"); setShowOk(false); }}>학생 보기 <ArrowRight size={13} /></button></td></tr>)}
-            {okRow(okN(cur.rows), "학생", 7)}
-            {!cur.rows.some(x => x.st.status !== "ok") && !showOk && <tr><td colSpan={7} className="muted">위험한 학생이 없어요.</td></tr>}</tbody></table></div>
+            {okRow(okN(cur.rows), "학생", 8)}
+            {!cur.rows.some(x => x.st.status !== "ok") && !showOk && <tr><td colSpan={8} className="muted">위험한 학생이 없어요.</td></tr>}</tbody></table></div>
       </section>}
     </div>}
   </>;
@@ -404,12 +404,12 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
       </div>
       <p className="kpa-note">결석한 날·휴업일·오늘 이후 날짜는 쓰지 않아요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 한 날에 과목이 몰리지 않게 나눠요. 뽑은 날짜는 아래 달력에서 확인하고 저장해요.</p>
       <div className="kpa-quick"><span>과목 고르기</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button></div>
-      <div className="kpa-tw"><table className="kpa-st book"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>상태</th><th>운영 기준<small>학점 × 3시수</small></th><th>교수부 인정</th><th>받은 추가학습</th><th>더 채울 수</th><th>이번에 넣을</th><th>지우기</th></tr></thead>
+      <div className="kpa-tw"><table className="kpa-st book"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>상태</th><th>필요 시수</th><th>출석 시수</th><th>운영 기준<small>학점 × 3시수</small></th><th>이수 참여<small>운영의 2/3</small></th><th>교수부 인정</th><th>받은 추가학습</th><th>더 채울 수</th><th>이번에 넣을</th><th>지우기</th></tr></thead>
         <tbody>{rows.map(r => { const np = planBy(r.key); return <tr key={r.key} className={pick.has(r.key) ? "picked" : "unpicked"}>
           <td><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
           <th className="c-name">{r.row.subject}</th>
           <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
-          <td>{r.max}</td><td>{r.prog}</td><td><b>{r.got}</b></td><td className={r.room ? "room" : "muted"}>{r.room}</td>
+          <td>{r.st.need}</td><td><b>{r.st.att}</b></td><td>{r.max}</td><td>{Math.ceil((r.max * 2) / 3)}</td><td>{r.prog}</td><td><b>{r.got}</b></td><td className={r.room ? "room" : "muted"}>{r.room}</td>
           <td>{np ? <b className="plus">+{np}</b> : <span className="muted">–</span>}</td>
           <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>; })}</tbody></table></div>
       {plan && <div className="kpa-preview">
@@ -420,7 +420,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
       <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "달력으로 보기" : "저장된 추가학습 달력"}</b><span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 추가학습이 없어요. 과목을 고르고 '날짜 뽑기'를 눌러 보세요.</p>}
       </div>
-      <p className="kpa-note">지침: 추가학습은 과목 출석률 2/3 미만 학생에게 1학점당 3시수 이상(4학점이면 12시수) 운영하고, 운영 시수의 2/3 이상 참여하면 이수로 인정해요. 정서지원 프로그램 시수는 여러 과목에 겹쳐 인정할 수 있어요. 운영 기준 시수는 '과목별 출석부 보기'에서 과목마다 바꿀 수 있어요.</p>
+      <p className="kpa-note">지침: 추가학습은 과목 출석률 2/3 미만 학생에게 부족한 시간과 상관없이 1학점당 3시수 이상(4학점이면 12시수) 운영하고, 운영 시수의 2/3 이상(12시수면 8시수) 참여하면 이수로 인정해요. 정서지원 프로그램 시수는 여러 과목에 겹쳐 인정할 수 있어요. 운영 기준 시수는 '과목별 출석부 보기'에서 과목마다 바꿀 수 있어요.</p>
     </section> : <p className="kpa-none">왼쪽에서 학생을 골라 주세요.</p>}
   </div>;
 }
