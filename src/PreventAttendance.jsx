@@ -2,7 +2,7 @@
 // 단계: ① 자료 올리기(나이스 과목별 이수 현황·개인별 출결 현황·학생별 프로그램 시수) → ② 현황(학생별 카드)
 // → ③ 출결 입력(남은 등교일 표·달력) → ④ 예방지도 출석부(연계 인정 한도만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Lightbulb, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, guidanceText, pickSessionDates } from "./preventAttendance.js";
@@ -86,7 +86,7 @@ export default function PreventAttendance({ roster = {}, academicCalendar = {}, 
     </div>
     {flowOpen && <FlowGuide cur={cur} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
     <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => setStep(k)}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
-    <p className="kpa-hint" role="note"><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계에서 할 일</b>{STEP_HINT[cur](linkRate)}</p>
+    <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
     {cur === "upload" && <UploadStep {...common} resolveName={resolveName} />}
     {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
@@ -106,20 +106,25 @@ const STEP_HINT = {
 function FlowGuide({ cur, linkRate, setRate, onClose }) {
   const ex = Math.floor((12 * linkRate) / 100);
   const stage = cur === "book" ? 0 : cur === "upload" ? -1 : 1;
+  const lanes = [
+    { n: 1, when: "학기 중", title: "예방지도", tone: "g", here: "④ 단계", rows: [["대상", <>미도달 <u>예상</u> 학생 (희망·동의)</>], ["방법", "정서지원(교수부 프로그램) · 보충과제 · 온라인 콘텐츠"], ["기록", "예방지도 출석부"]] },
+    { n: 2, when: "학기 말", title: "이수 판정", tone: "b", here: "②·③ 단계", rows: [["출석률", "수업 출석 ≥ 학점 × 16회의 2/3 (출석인정 결석 포함)"], ["성취율", "40% 이상"], ["미리 보기", "이 탭에서 날마다 다시 계산"]] },
+    { n: 3, when: "학기 말 ~ 다음 학기 전", title: "보충지도 · 추가학습", tone: "o", here: "", rows: [["보충지도", "성취율 40% 미달"], ["추가학습", "출석률 2/3 미달"], ["운영", "학점 × 3시수, 그중 2/3 이상 참여하면 이수"]] },
+  ];
   return <section className="kpa-flow" aria-label="최성보 흐름">
-    <header><b>한눈에 보는 흐름</b><small>교육부 지침 · 우리 학교 연계 비율 {linkRate}%</small><button type="button" data-kdn-bare className="kpa-x" onClick={onClose}><X size={14} /> 접기</button></header>
-    <div className="lanes">
-      <div className={`lane l1${stage === 0 ? " on" : ""}`}><span className="when">학기 중</span><b>① 예방지도</b>
-        <ul><li><em>대상</em> 미도달 <u>예상</u> 학생(희망·동의)</li><li><em>방법</em> 정서지원(교수부 프로그램)·보충과제·온라인 콘텐츠</li><li><em>기록</em> 예방지도 출석부 <span className="here">④ 단계</span></li></ul></div>
-      <ArrowRight className="arr" size={20} />
-      <div className={`lane l2${stage === 1 ? " on" : ""}`}><span className="when">학기 말</span><b>② 이수 판정</b>
-        <ul><li><em>출석률</em> 수업 출석 ≥ 학점 × 16회의 2/3 (출석인정 결석 포함)</li><li><em>성취율</em> 40% 이상</li><li><em>미리 보기</em> <span className="here">②·③ 단계</span></li></ul></div>
-      <ArrowRight className="arr" size={20} />
-      <div className="lane l3"><span className="when">학기 말 ~ 다음 학기 전</span><b>③ 보충지도 · 추가학습</b>
-        <ul><li><em>보충지도</em> 성취율 40% 미달</li><li><em>추가학습</em> 출석률 2/3 미달</li><li><em>운영</em> 학점 × 3시수, 그중 2/3 이상 참여하면 이수</li>
-          <li><em>연계</em> 예방지도 참여 시수 중 <label className="rate"><input type="number" min="0" max="100" value={linkRate} onChange={e => setRate(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} aria-label="연계 인정 비율" />%</label>까지 인정</li></ul></div>
+    <header><b>한눈에 보는 흐름</b><span className="src">교육부 지침 기준</span><button type="button" data-kdn-bare className="kpa-x" onClick={onClose}><X size={14} /> 접기</button></header>
+    <ol className="lanes">{lanes.map((l, i) => <li key={l.n} className={`lane t-${l.tone}${stage === i ? " on" : ""}`}>
+      <div className="lh"><i>{l.n}</i><span><small>{l.when}</small><b>{l.title}</b></span>{l.here && <em className="here">{l.here}</em>}</div>
+      <dl>{l.rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>
+    </li>)}</ol>
+    <div className="link">
+      <div className="lt"><b>예방지도 → 추가학습 연계</b><span>예방지도에 실제 참여한 시수 중 운영 기준의 <label className="rate"><input type="number" min="0" max="100" value={linkRate} onChange={e => setRate(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} aria-label="연계 인정 비율" /><em>%</em></label>까지 추가학습 시수로 인정 <small>(우리 학교 기준 · 학업성적관리위원회 심의)</small></span></div>
+      <div className="calc" aria-label="4학점 과목 예시"><span className="cap">예) 4학점 과목</span>
+        <span className="box"><small>운영 기준</small><b>12</b><small>시수</small></span><span className="op">→</span>
+        <span className="box g"><small>예방지도 인정</small><b>{ex}</b><small>시수 ({linkRate}%)</small></span><span className="op">→</span>
+        <span className="box o"><small>학기 말 추가학습</small><b>{12 - ex}</b><small>시수만 운영</small></span>
+        <span className="foot">이수: 12시수의 2/3인 <b>8시수</b> 참여 (인정분 포함)</span></div>
     </div>
-    <p className="ex">예) 4학점 과목: 운영 기준 12시수 → 예방지도에 {ex}시수 이상 참여했다면 {ex}시수 인정 → 미도달이면 학기 말 추가학습 {12 - ex}시수 운영(이수는 12시수의 2/3인 8시수 참여, 인정분 포함).</p>
   </section>;
 }
 
@@ -717,25 +722,34 @@ const CSS = `
 .kpa-pcal .chip.saved{background:var(--ks2);color:var(--kis);border:1px solid var(--kl)}.kpa-pcal .chip.new{background:var(--ka);color:#fff;cursor:pointer}.kpa-pcal .chip.new:hover{text-decoration:line-through}
 .kpa-more{justify-self:start;border:0;background:transparent;color:var(--ka);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:2px 0}
 .kpa-opts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;padding:12px;border-radius:12px;background:var(--ks2)}
-.kpa-note{margin:0;font-size:12px;line-height:1.55;color:var(--km)}
+.kpa-note{margin:0;font-size:12.5px;line-height:1.65;color:var(--km)}
 .kpa-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpa-quick span{font-size:12px;font-weight:700;color:var(--km);margin-right:2px}
 .kpa-quick button{height:28px;padding:0 10px;border-radius:99px;border:1px solid var(--kl);background:var(--ks);color:var(--kis);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.kpa-quick button:hover{border-color:var(--ka);color:var(--ka)}
 @media (max-width:900px){.kpa-split{grid-template-columns:1fr}.kpa-side{position:static;max-height:300px}.kpa-detail .acts{margin-left:0;width:100%}}
-.kpa-hint{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;border-left:4px solid var(--ka);background:color-mix(in srgb,var(--ka) 7%,var(--ks));font-size:13px;line-height:1.55;color:var(--kis)}.kpa-hint b{color:var(--ka);font-size:13px;white-space:nowrap}
-.kpa-flow{display:grid;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);background:var(--ks)}
-.kpa-flow>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}.kpa-flow>header b{font-size:16px}.kpa-flow>header small{font-size:12px;color:var(--km)}.kpa-flow>header .kpa-x{margin-left:auto}
-.kpa-flow .lanes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
-.kpa-flow .arr{align-self:center;color:var(--km)}
-.kpa-flow .lane{display:grid;align-content:start;gap:6px;padding:12px 14px;border-radius:12px;border:1px solid var(--kl);background:var(--ks2)}
-.kpa-flow .lane .when{font-size:11.5px;font-weight:800;color:var(--km)}.kpa-flow .lane>b{font-size:15px}
-.kpa-flow .l1{border-top:4px solid #16a34a}.kpa-flow .l2{border-top:4px solid var(--info)}.kpa-flow .l3{border-top:4px solid #f59e0b}
-.kpa-flow .lane.on{background:color-mix(in srgb,var(--ka) 8%,var(--ks));border-color:var(--ka);box-shadow:0 0 0 2px color-mix(in srgb,var(--ka) 25%,transparent)}
-.kpa-flow ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12.5px;line-height:1.5;color:var(--kis)}.kpa-flow li em{font-style:normal;font-weight:800;color:var(--ki);margin-right:6px}.kpa-flow u{text-decoration-color:var(--ka);text-underline-offset:2px}
-.kpa-flow .here{display:inline-block;margin-left:4px;padding:0 7px;border-radius:99px;background:var(--ka);color:#fff;font-size:11px;font-weight:800}
-.kpa-flow .rate{display:inline-flex;align-items:center;gap:2px;font-weight:800;color:var(--ka)}.kpa-flow .rate input{width:54px;height:26px;padding:0 4px;text-align:center;font-weight:800}
-.kpa-flow .ex{margin:0;font-size:12.5px;color:var(--kis);padding:8px 10px;border-radius:9px;background:var(--ks2)}
+.kpa{word-break:keep-all;overflow-wrap:anywhere}
+.kpa-hint{margin:0;display:flex;align-items:flex-start;gap:8px 10px;padding:11px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ka) 28%,var(--kl));background:var(--kdn-accent-soft,color-mix(in srgb,var(--ka) 8%,var(--ks)));font-size:13.5px;line-height:1.6;color:var(--ki)}
+.kpa-hint>svg{flex:none;margin-top:2px;color:var(--ka)}.kpa-hint>b{flex:none;padding:1px 9px;border-radius:99px;background:var(--ka);color:#fff;font-size:12px;line-height:1.7;white-space:nowrap}.kpa-hint>span{min-width:0}
+.kpa-flow{display:grid;gap:12px;padding:16px 18px;border-radius:16px;border:1px solid var(--kl);background:var(--ks)}
+.kpa-flow>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.kpa-flow>header b{font-size:16px;letter-spacing:-.01em}.kpa-flow>header .src{font-size:12px;font-weight:700;color:var(--km);padding:2px 8px;border-radius:99px;background:var(--ks2)}.kpa-flow>header .kpa-x{margin-left:auto}
+.kpa-flow .lanes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:none}
+.kpa-flow .lane{position:relative;display:grid;align-content:start;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);background:var(--ks2)}
+.kpa-flow .lane:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:8px;border-top:2px solid var(--km);border-right:2px solid var(--km);transform:translateY(-50%) rotate(45deg);opacity:.6}
+.kpa-flow .lane{--lc:var(--km)}.kpa-flow .lane.t-g{--lc:#16a34a}.kpa-flow .lane.t-b{--lc:var(--info)}.kpa-flow .lane.t-o{--lc:#ea8a0c}
+.kpa-flow .lh{display:flex;align-items:center;gap:10px}.kpa-flow .lh i{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-family:var(--kdn-num-font,inherit);font-weight:900;font-size:15px;color:#fff;background:var(--lc)}
+.kpa-flow .lh span{display:grid;gap:1px;min-width:0}.kpa-flow .lh small{font-size:11.5px;font-weight:700;color:var(--lc)}.kpa-flow .lh b{font-size:15.5px;letter-spacing:-.01em;color:var(--ki)}
+.kpa-flow .here{margin-left:auto;align-self:flex-start;font-style:normal;padding:2px 8px;border-radius:99px;background:var(--ks);border:1px solid var(--kl);color:var(--kis);font-size:11px;font-weight:800;white-space:nowrap}
+.kpa-flow .lane.on{background:var(--ks);border-color:var(--lc);box-shadow:0 0 0 3px color-mix(in srgb,var(--lc) 18%,transparent)}.kpa-flow .lane.on .here{background:var(--lc);border-color:var(--lc);color:#fff}
+.kpa-flow dl{margin:0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 8px;font-size:12.5px;line-height:1.55}
+.kpa-flow dt{font-weight:800;color:var(--ki)}.kpa-flow dd{margin:0;color:var(--kis)}.kpa-flow u{text-decoration-color:var(--ka);text-decoration-thickness:2px;text-underline-offset:3px}
+.kpa-flow .link{display:grid;gap:10px;padding:12px 14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--ka) 45%,var(--kl));background:var(--kdn-accent-soft,color-mix(in srgb,var(--ka) 6%,var(--ks)))}
+.kpa-flow .lt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:13px;color:var(--kis);line-height:1.6}.kpa-flow .lt>b{font-size:14px;color:var(--kdn-accent-text,var(--ka))}.kpa-flow .lt small{color:var(--km);font-size:12px}
+.kpa-flow .rate{display:inline-flex;align-items:center;gap:2px;margin:0 2px;vertical-align:middle}.kpa-flow .rate input{width:56px;height:28px;padding:0 4px;text-align:center;font-family:var(--kdn-num-font,inherit);font-size:14px;font-weight:800;color:var(--ka)}.kpa-flow .rate em{font-style:normal;font-weight:800;color:var(--ka)}
+.kpa-flow .calc{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kpa-flow .calc .cap{font-size:12px;font-weight:800;color:var(--km);margin-right:2px}
+.kpa-flow .calc .box{display:inline-flex;align-items:baseline;gap:4px;padding:6px 12px;border-radius:10px;background:var(--ks);border:1px solid var(--kl);font-size:12px;color:var(--kis)}
+.kpa-flow .calc .box b{font-family:var(--kdn-num-font,inherit);font-size:18px;line-height:1;color:var(--ki)}.kpa-flow .calc .box.g b{color:#16a34a}.kpa-flow .calc .box.o b{color:#ea8a0c}
+.kpa-flow .calc .op{color:var(--km);font-weight:800}.kpa-flow .calc .foot{flex-basis:100%;font-size:12.5px;color:var(--kis)}.kpa-flow .calc .foot b{color:var(--ki)}
 .kpa-title .kpa-link{margin-left:6px;font-size:12.5px}
-@media (max-width:900px){.kpa-flow .lanes{grid-template-columns:1fr}.kpa-flow .arr{transform:rotate(90deg);justify-self:center}}
+@media (max-width:900px){.kpa-flow .lanes{grid-template-columns:1fr}.kpa-flow .lane:not(:last-child)::after{right:50%;top:auto;bottom:-9px;transform:translateX(50%) rotate(135deg)}}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
@@ -744,6 +758,7 @@ const CSS = `
   .kpa-row .fld{flex:1 1 140px}.kpa-row .fld select,.kpa-row .fld input{width:100%!important}.kpa-row .hint{padding-bottom:0}
   .kpa-next{padding-right:0}.kpa-next button{width:100%;justify-content:center}
   .kpa .kpa-st .hs,.kpa .kpa-st .hi{display:none}.kpa .kpa-st :is(th,td){padding:8px 6px}
+  .kpa-hint{flex-wrap:wrap}.kpa-hint>span{flex-basis:100%}
   .kpa-cal-main{padding:10px}.kpa-cal-main .day{min-height:44px;padding:4px 5px}.kpa-cal-main .day small{font-size:10px}
 }
 `;
