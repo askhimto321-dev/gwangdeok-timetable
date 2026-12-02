@@ -522,3 +522,31 @@ export function mergePlacementFile(placement, file, extra = {}, { keepMoves = tr
   const subjChanges = keepSubjOpt ? (placement.subjChanges || []).filter(c => students[c.sid]?.sj0) : [];
   return { value: { ...placement, ...extra, students, moves, subjChanges, classOb: file.classOb || placement.classOb || {}, rooms: file.rooms || null }, stats };
 }
+
+// ── 반편성 파일을 다시 올릴 때: 이전 버전과 새 파일 비교 ──
+// 홈페이지에서 고친 것(반 이동·과목 변경)이 새 엑셀에 반영됐는지, 엑셀에서만 바뀐 것은 무엇인지 기록해요.
+const sjKeyOf = list => JSON.stringify((list || []).map(x => `${x.sem}|${x.n}|${x.g}`).sort());
+const sjLabel = x => `${x.n}(${x.g})`;
+// 학기마다 빠진 과목 → 들어온 과목 짝
+export function subjectChanges(from = [], to = []) {
+  const k = x => `${x.sem}|${x.n}|${x.g}`; const a = new Set(from.map(k)), b = new Set(to.map(k));
+  const sems = Array.from(new Set([...from, ...to].map(x => x.sem))).sort();
+  return sems.map(sem => ({ sem, out: from.filter(x => x.sem === sem && !b.has(k(x))).map(sjLabel), in: to.filter(x => x.sem === sem && !a.has(k(x))).map(sjLabel) })).filter(c => c.out.length || c.in.length);
+}
+export function placementVersionDiff(prev, file, { by = "", at = new Date().toISOString(), fileName = "" } = {}) {
+  const moveReq = [], subjReq = [], fileMoves = [], fileSubj = [], added = [];
+  const P = prev?.students || {};
+  Object.entries(file?.students || {}).forEach(([id, n]) => {
+    const x = P[id];
+    if (!x) { added.push({ id, name: n.name || "", cls: Number(n.cls) }); return; }
+    const name = n.name || x.name || "";
+    if (Number(x.cls) !== Number(x.orig)) moveReq.push({ id, name, prevFile: Number(x.orig), want: Number(x.cls), file: Number(n.cls), ok: Number(n.cls) === Number(x.cls) });
+    else if (Number(n.cls) !== Number(x.orig)) fileMoves.push({ id, name, from: Number(x.orig), to: Number(n.cls) });
+    const base = x.sj0 || x.sj || [];
+    if (x.sj0 && sjKeyOf(x.sj) !== sjKeyOf(x.sj0)) subjReq.push({ id, name, cls: Number(n.cls), want: x.sj || [], ask: subjectChanges(base, x.sj), file: subjectChanges(base, n.sj), ok: sjKeyOf(n.sj) === sjKeyOf(x.sj) });
+    else if (sjKeyOf(base) !== sjKeyOf(n.sj)) fileSubj.push({ id, name, cls: Number(n.cls), changes: subjectChanges(base, n.sj) });
+  });
+  const removed = Object.entries(P).filter(([id]) => !file?.students?.[id]).map(([id, x]) => ({ id, name: x.name || "", cls: Number(x.cls) }));
+  return { id: `v${Date.now().toString(36)}`, at, by, fileName, prevFileName: prev?.fileName || "", prevAt: prev?.at || "", moveReq, subjReq, fileMoves, fileSubj, added, removed };
+}
+export const sameSubjects = (a, b) => sjKeyOf(a) === sjKeyOf(b);

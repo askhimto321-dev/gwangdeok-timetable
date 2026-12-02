@@ -3,14 +3,14 @@
 // ③ 선생님들이 학생·반에 검토 표시를 남기고 ④ 이동 결과를 한눈에 보고 엑셀로 받아요.
 // 보기·검토 표시·이동: 반편성 탭을 볼 수 있는 교직원(이동은 기록되고 되돌릴 수 있음) / 파일 올리기·지우기: 관리자·부서·학년부장
 import React from "react";
-import { AlertTriangle, BarChart3, BookOpen, CalendarCheck, ClipboardList, ListChecks, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ListChecks, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { LEVEL_INFO, SEPARATION_LEVELS, separationKey, separationPairs, togetherPairs } from "./classSeparation.js";
 import { printPlacement } from "./placementPrint.js";
 import PlacementSubjects from "./PlacementSubjects.jsx";
 import { subjectDiff } from "./classPlacement.js";
-import { courseCheck, courseIssueText, sectionMembers, mergePlacementFile, studentCourseCheck } from "./classPlacement.js";
+import { courseCheck, courseIssueText, sectionMembers, mergePlacementFile, studentCourseCheck, placementVersionDiff, sameSubjects } from "./classPlacement.js";
 import { placementKey, placementReviewKey, parsePlacementFile, normalizePlacement, bySidOf, movableClasses, swapCandidates, applyMove, undoMove, classSummary, checkPairs, studentResults, STUDENT_FLAGS, CLASS_CHECKS } from "./classPlacement.js";
 
 // 3학년 공통 과목(교육과정 편성표 기준). 음악·미술 감상과 비평은 앞 절반 반이 1학기 음악·2학기 미술, 뒤 절반 반은 반대로 엇갈려요.
@@ -101,6 +101,10 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   };
   const save = async () => {
     if (!preview) return;
+    // 이전 버전과 비교 기록(최근 5개): 홈페이지에서 고친 반·과목이 새 파일에 반영됐는지
+    const diff = placement?.students ? placementVersionDiff(placement, preview, { by: me.name, fileName: preview.fileName }) : null;
+    const versions = diff ? [diff, ...(placement.versions || [])].slice(0, 5) : placement?.versions || [];
+    const diffMsg = diff ? ` · 홈페이지 요청 반영: 반 ${diff.moveReq.filter(x => x.ok).length}/${diff.moveReq.length} · 과목 ${diff.subjReq.filter(x => x.ok).length}/${diff.subjReq.length} ('파일 비교' 탭)` : "";
     // 같은 학생들의 반편성 파일(고쳐서 다시 올림)이면: 새 파일 반·과목을 기준으로 바꾸고, 옮긴 반·바꾼 과목은 살릴 수 있어요
     if (placement?.students && preview.kind === "program") {
       const ids = Object.keys(preview.students); const both = ids.filter(id => placement.students[id]).length;
@@ -109,20 +113,20 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
         const st = mergePlacementFile(placement, preview, extra).stats;
         const keepMoves = st.keptMoves ? window.confirm(`엑셀과 다른 반으로 옮긴 학생이 ${st.keptMoves}명 있어요.\n옮긴 반을 그대로 둘까요?\n(취소: 엑셀 반대로)`) : true;
         const keepSubj = st.keptSubj ? window.confirm(`선생님이 과목·그룹을 바꿔 엑셀과 다른 학생이 ${st.keptSubj}명 있어요.\n바꾼 과목·그룹을 그대로 둘까요?\n(취소: 엑셀 과목·그룹대로)`) : true;
-        const merged = mergePlacementFile(placement, preview, extra, { keepMoves, keepSubj }).value;
+        const merged = { ...mergePlacementFile(placement, preview, extra, { keepMoves, keepSubj }).value, versions };
         const result = await writeStorage(placementKey(year, grade), merged);
         if (result?.ok === false) { showToast("저장하지 못했어요.", "error"); return; }
-        setPlacement(merged); setPreview(null);
-        showToast(`새 파일을 반영했어요. 엑셀에서 반 바뀜 ${st.cls}명 · 과목 바뀜 ${st.subj}명${st.keptMoves ? (keepMoves ? ` · 옮긴 반 ${st.keptMoves}명 유지` : " · 옮긴 반은 엑셀대로") : ""}${st.keptSubj ? (keepSubj ? ` · 바꾼 과목 ${st.keptSubj}명 유지` : " · 과목·그룹은 엑셀대로") : ""}`, "success");
+        setPlacement(merged); setPreview(null); if (diff) setView("ver");
+        showToast(`새 파일을 반영했어요. 엑셀에서 반 바뀜 ${st.cls}명 · 과목 바뀜 ${st.subj}명${diffMsg}${st.keptMoves ? (keepMoves ? ` · 옮긴 반 ${st.keptMoves}명 유지` : " · 옮긴 반은 엑셀대로") : ""}${st.keptSubj ? (keepSubj ? ` · 바꾼 과목 ${st.keptSubj}명 유지` : " · 과목·그룹은 엑셀대로") : ""}`, "success");
         return;
       }
     }
     if ((placement?.moves?.length || placement?.subjChanges?.length) && !window.confirm(`옮긴 기록 ${placement.moves?.length || 0}건 · 과목 바꾼 기록 ${placement.subjChanges?.length || 0}건이 있어요. 새 파일 그대로 바꾸면 기록이 지워져요. 바꿀까요?`)) return;
-    const value = { students: preview.students, classOb: preview.classOb || {}, rooms: preview.rooms || null, moves: [], fileName: preview.fileName, kind: preview.kind, at: new Date().toISOString(), by: me.name, stats: { students: preview.stats.students, hasCan: !!preview.stats.hasCan, unmatched: (preview.stats.unmatched || []).slice(0, 60) } };
+    const value = { versions, students: preview.students, classOb: preview.classOb || {}, rooms: preview.rooms || null, moves: [], fileName: preview.fileName, kind: preview.kind, at: new Date().toISOString(), by: me.name, stats: { students: preview.stats.students, hasCan: !!preview.stats.hasCan, unmatched: (preview.stats.unmatched || []).slice(0, 60) } };
     const result = await writeStorage(placementKey(year, grade), value);
     if (result?.ok === false) { showToast("저장하지 못했어요.", "error"); return; }
-    setPlacement(value); setPreview(null); setTab(0);
-    showToast(`반편성 결과를 반영했어요. 학생 ${preview.stats.students}명`, "success");
+    setPlacement(value); setPreview(null); setTab(0); if (diff) setView("ver");
+    showToast(`반편성 결과를 반영했어요. 학생 ${preview.stats.students}명${diffMsg}`, "success");
   };
   const clear = async () => { if (!window.confirm("올린 반편성 결과와 이동 기록을 지울까요? 선생님들이 남긴 검토 표시는 남아요.")) return; await writeStorage(placementKey(year, grade), null); setPlacement(null); };
   // 이동: 저장된 최신 자료 위에 적용(다른 선생님이 동시에 옮겨도 덮어쓰지 않게)
@@ -404,10 +408,11 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
       <div className="ft"><button type="button" className="kpl-btn" onClick={() => { setAlertSeen(v => ({ ...v, [groupAlert.sig]: true })); setGroupAlert(null); }}>이 반은 그만 알리기</button><button type="button" className="kpl-btn pri" onClick={() => setGroupAlert(null)}>확인</button></div>
     </div></div>}
     <div className="kpl-views" role="tablist">
-      {[["sep", "분리희망 입력", `${pairs.length}쌍`], ["roster", "반별 명단", `${classes.length}개 반`], ["stats", "반별 현황", "그래프"], ["moves", "이동 결과", `${changedIds.length}명 바뀜`], ["sj", "선택과목", (() => { const n = Object.values(placement.students).filter(x => x.sj0 && subjectDiff(x).length).length; return n ? `${n}명 바꿈` : "보기·바꾸기"; })()], ...(placement.rooms ? [["tt", "시간표 검증", ttBadN ? `문제 ${ttBadN}개 반` : "모두 가능"]] : []), ["check", "분리희망 확인", count("same") ? `미반영 ${count("same")}` : "모두 반영"]].map(([k, l, sub]) => { const Ic = { sj: BookOpen, sep: ClipboardList, roster: Users, stats: BarChart3, moves: ArrowLeftRight, tt: CalendarCheck, check: ShieldCheck }[k] || ListChecks; return <button key={k} type="button" data-kdn-bare role="tab" aria-selected={curView === k} className={`vt-${k}${curView === k ? " on" : ""}${(k === "check" && count("same")) || (k === "tt" && ttBadN) ? " alert" : ""}`} onClick={() => { setView(k); if (k === "roster" && !allView) openClassAlert(curTab); }}><Ic size={16} className="vi" /><b>{l}</b><span>{sub}</span></button>; })}
+      {[["sep", "분리희망 입력", `${pairs.length}쌍`], ["roster", "반별 명단", `${classes.length}개 반`], ["stats", "반별 현황", "그래프"], ["moves", "이동 결과", `${changedIds.length}명 바뀜`], ["sj", "선택과목", (() => { const n = Object.values(placement.students).filter(x => x.sj0 && subjectDiff(x).length).length; return n ? `${n}명 바꿈` : "보기·바꾸기"; })()], ...(placement.rooms ? [["tt", "시간표 검증", ttBadN ? `문제 ${ttBadN}개 반` : "모두 가능"]] : []), ...(placement.versions?.length ? [["ver", "파일 비교", (() => { const v = placement.versions[0]; const miss = v.moveReq.filter(x => !x.ok).length + v.subjReq.filter(x => !x.ok).length; return miss ? `엑셀 미반영 ${miss}` : "모두 반영"; })()]] : []), ["check", "분리희망 확인", count("same") ? `미반영 ${count("same")}` : "모두 반영"]].map(([k, l, sub]) => { const Ic = { sj: BookOpen, sep: ClipboardList, roster: Users, stats: BarChart3, moves: ArrowLeftRight, tt: CalendarCheck, check: ShieldCheck, ver: GitCompare }[k] || ListChecks; return <button key={k} type="button" data-kdn-bare role="tab" aria-selected={curView === k} className={`vt-${k}${curView === k ? " on" : ""}${(k === "check" && count("same")) || (k === "tt" && ttBadN) || (k === "ver" && /미반영/.test(sub)) ? " alert" : ""}`} onClick={() => { setView(k); if (k === "roster" && !allView) openClassAlert(curTab); }}><Ic size={16} className="vi" /><b>{l}</b><span>{sub}</span></button>; })}
     </div>
 
     {curView === "sep" && separation}
+    {curView === "ver" && placement.versions?.length > 0 && <VersionCompare placement={placement} nameOf={nameOf} canMove={canMove} commit={commit} me={me} />}
     {curView === "sj" && <PlacementSubjects placement={placement} roster={roster} canEdit={canMove} commit={commit} me={me} homeroomClass={homeroomClass} />}
     {curView === "roster" && (() => {
       const q = find.trim();
@@ -675,6 +680,52 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   </div>;
 }
 
+// 반편성 파일 비교: 다시 올린 파일과 이전 버전 사이에 무엇이 반영됐는지
+function VersionCompare({ placement, nameOf, canMove, commit, me }) {
+  const [vi, setVi] = React.useState(0);
+  const [onlyMiss, setOnlyMiss] = React.useState(false);
+  const v = placement.versions[Math.min(vi, placement.versions.length - 1)];
+  const cur = id => placement.students[id];
+  const moveNow = x => (cur(x.id) ? Number(cur(x.id).cls) === x.want : false);
+  const subjNow = x => (cur(x.id) ? sameSubjects(cur(x.id).sj, x.want) : false);
+  const chText = list => (list || []).map(c => `${c.sem}학기 ${c.out.join("·") || "-"} → ${c.in.join("·") || "-"}`).join(" / ") || "변화 없음";
+  const reqRows = [
+    ...v.moveReq.map(x => ({ ...x, kind: "반", ask: `${x.prevFile}반 → ${x.want}반`, inFile: `${x.file}반`, now: moveNow(x) })),
+    ...v.subjReq.map(x => ({ ...x, kind: "과목", ask: chText(x.ask), inFile: x.ok ? "요청과 같음" : x.file?.length ? chText(x.file) : "이전 엑셀과 같음(요청 빠짐)", now: subjNow(x) })),
+  ].sort((a, b) => Number(a.ok) - Number(b.ok) || Number(a.now) - Number(b.now) || String(a.name).localeCompare(String(b.name), "ko"));
+  const shown = onlyMiss ? reqRows.filter(r => !r.ok) : reqRows;
+  const okN = reqRows.filter(r => r.ok).length, keptN = reqRows.filter(r => !r.ok && r.now).length, missN = reqRows.filter(r => !r.ok && !r.now).length;
+  const reapply = async r => {
+    const at = new Date().toISOString();
+    if (r.kind === "반") await commit(p => { const st = { ...p.students }; const x = st[r.id]; if (!x) return p; const from = Number(x.cls); st[r.id] = { ...x, cls: r.want }; return { ...p, students: st, moves: [...(p.moves || []), { id: `m${Date.now().toString(36)}`, sid: r.id, from, to: r.want, swap: "", by: me.name, at, note: "이전 버전 요청 다시 적용" }] }; }, `${nameOf(r.id)} 학생을 ${r.want}반으로 다시 옮겼어요.`);
+    else await commit(p => { const st = { ...p.students }; const x = st[r.id]; if (!x) return p; st[r.id] = { ...x, sj0: x.sj0 || x.sj, sj: r.want }; return { ...p, students: st }; }, `${nameOf(r.id)} 학생의 바꾼 과목을 다시 적용했어요.`);
+  };
+  return <div className="kpl-ver">
+    <div className="vh"><div><b>파일 비교</b><small>{v.prevFileName || "이전 파일"} → <b>{v.fileName || "새 파일"}</b> · {fmt(v.at)} {v.by} 올림</small></div>
+      {placement.versions.length > 1 && <label>비교 기록 <select value={vi} onChange={e => setVi(Number(e.target.value))}>{placement.versions.map((x, i) => <option key={x.id} value={i}>{fmt(x.at)} · {x.fileName || "파일"}</option>)}</select></label>}</div>
+    <div className="kpl-sum ver">
+      <div className="good"><small>홈페이지 요청 → 새 파일에 반영</small><b>{okN}<span>/{reqRows.length}</span></b></div>
+      <div className={missN ? "bad" : ""}><small>새 파일에 없고 지금도 빠짐</small><b>{missN}</b></div>
+      <div className={keptN ? "chg" : ""}><small>새 파일엔 없지만 홈페이지에서 유지 중</small><b>{keptN}</b></div>
+      <div><small>엑셀에서만 바뀜 · 새 학생 · 빠진 학생</small><b className="sm">반 {v.fileMoves.length} · 과목 {v.fileSubj.length} · +{v.added.length} · −{v.removed.length}</b></div>
+    </div>
+    <div className="hd2"><h4 className="kpl-h">홈페이지에서 고친 것 <small>이전 버전에서 옮긴 반·바꾼 과목이 새 엑셀에 들어갔는지</small></h4><label className="ck"><input type="checkbox" checked={onlyMiss} onChange={e => setOnlyMiss(e.target.checked)} /> 새 파일에 반영 안 된 것만</label></div>
+    {shown.length ? <table className="kpl-pairs kpl-vt"><thead><tr><th>학생</th><th className="c">구반-번호</th><th className="c">종류</th><th>요청한 내용</th><th>새 파일</th><th className="c">결과</th><th className="c">조치</th></tr></thead><tbody>
+      {shown.map(r => <tr key={`${r.kind}${r.id}`} className={r.ok ? "ok" : r.now ? "kept" : "miss"}>
+        <td><b>{r.name || nameOf(r.id)}</b></td><td className="c">{oldLabel(r.id)}</td><td className="c"><span className={`kd ${r.kind === "반" ? "c1" : "c2"}`}>{r.kind}</span></td>
+        <td>{r.ask}</td><td>{r.inFile}</td>
+        <td className="c">{r.ok ? <span className="st good">반영됨</span> : r.now ? <span className="st chg">홈페이지에서 유지</span> : <span className="st bad">미반영</span>}</td>
+        <td className="c">{!r.ok && !r.now && canMove && cur(r.id) ? <button type="button" data-kdn-bare className="undo" onClick={() => window.confirm(`${r.name || nameOf(r.id)} 학생에게 이전 요청(${r.ask})을 다시 적용할까요?`) && reapply(r)}><RotateCcw size={13} /> 다시 적용</button> : <small>-</small>}</td></tr>)}
+    </tbody></table> : <p className="kpl-nil">{reqRows.length ? "새 파일에 모두 반영됐어요." : "이전 버전에서 홈페이지로 고친 반·과목이 없었어요."}</p>}
+    {(v.fileMoves.length > 0 || v.fileSubj.length > 0) && <><h4 className="kpl-h">엑셀에서만 바뀐 것 <small>홈페이지 요청 없이 새 파일에서 달라진 학생</small></h4>
+      <table className="kpl-pairs kpl-vt"><thead><tr><th>학생</th><th className="c">구반-번호</th><th className="c">종류</th><th>바뀐 내용</th></tr></thead><tbody>
+        {v.fileMoves.map(x => <tr key={`m${x.id}`}><td><b>{x.name || nameOf(x.id)}</b></td><td className="c">{oldLabel(x.id)}</td><td className="c"><span className="kd c1">반</span></td><td>{x.from}반 → <b>{x.to}반</b></td></tr>)}
+        {v.fileSubj.map(x => <tr key={`s${x.id}`}><td><b>{x.name || nameOf(x.id)}</b></td><td className="c">{oldLabel(x.id)}</td><td className="c"><span className="kd c2">과목</span></td><td>{chText(x.changes)}</td></tr>)}
+      </tbody></table></>}
+    {(v.added.length > 0 || v.removed.length > 0) && <div className="kpl-vchips">{v.added.length > 0 && <div><b>새로 들어온 학생 {v.added.length}명</b>{v.added.map(x => <span key={x.id}>{x.name || nameOf(x.id)} <small>{oldLabel(x.id)} → {x.cls}반</small></span>)}</div>}{v.removed.length > 0 && <div><b>빠진 학생 {v.removed.length}명</b>{v.removed.map(x => <span key={x.id} className="rm">{x.name || x.id} <small>{oldLabel(x.id)}</small></span>)}</div>}</div>}
+  </div>;
+}
+
 // 조합 우려 상대 고르기: 이름·구반-번호로 찾아 추가, 같은 새 반이면 경고
 function ComboPicker({ sid, placement, combos, mine, theirsMine = [], nameOf, onAdd, onRemove }) {
   const [q, setQ] = React.useState("");
@@ -798,6 +849,13 @@ const CSS = `
 .kpl-views button.on{border-color:var(--kdn-accent,#2563eb);color:var(--kdn-ink,#111827);box-shadow:inset 0 -3px 0 var(--kdn-accent,#2563eb)}
 @media (max-width:560px){.kpl-views button{flex-direction:column;gap:2px}}
 .kpl-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpl-ver{display:grid;gap:12px}.kpl-ver .vh{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}.kpl-ver .vh>div{display:grid;gap:2px}.kpl-ver .vh>div>b{font-size:17px}.kpl-ver .vh small{font-size:13px;color:var(--kdn-muted,#64748b)}.kpl-ver .vh label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--kdn-muted,#64748b)}
+.kpl-sum.ver b span{font-size:15px;color:var(--kdn-muted,#64748b);font-weight:700}
+.kpl-ver .hd2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}.kpl-ver .hd2 .kpl-h{margin:0}.kpl-ver .ck{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+.kpl-vt tr.miss td{background:color-mix(in srgb,#dc2626 7%,transparent)}.kpl-vt tr.kept td{background:color-mix(in srgb,#f59e0b 8%,transparent)}
+.kpl-vt .kd{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:800}.kpl-vt .kd.c1{background:#dbeafe;color:#1d4ed8}.kpl-vt .kd.c2{background:#ede9fe;color:#6d28d9}
+.kpl-vt .st{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}.kpl-vt .st.good{background:#dcfce7;color:#15803d}.kpl-vt .st.bad{background:#fee2e2;color:#b91c1c}.kpl-vt .st.chg{background:#fef3c7;color:#92400e}
+.kpl-vchips{display:grid;gap:8px}.kpl-vchips>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpl-vchips b{font-size:13px;margin-right:4px}.kpl-vchips span{padding:2px 9px;border-radius:99px;background:var(--kdn-surface-2,#f1f5f9);font-size:12.5px;font-weight:700}.kpl-vchips span small{color:var(--kdn-muted,#64748b);font-weight:600}.kpl-vchips span.rm{text-decoration:line-through;text-decoration-color:#dc2626}
 .kpl-sum>div{display:grid;gap:2px;padding:14px 16px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);border-top:4px solid #94a3b8}
 .kpl-sum small{font-size:12.5px;font-weight:700;color:var(--kdn-muted,#64748b)}.kpl-sum b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.kpl-sum b.sm{font-size:20px}
 .kpl-sum .good{border-top-color:#16a34a}.kpl-sum .good b{color:#15803d}.kpl-sum .bad{border-top-color:#dc2626}.kpl-sum .bad b{color:#b91c1c}.kpl-sum .mute{border-top-color:#cbd5e1}
@@ -1169,7 +1227,7 @@ const CSS = `
 .kpl-combo .find{height:38px!important;border-color:var(--kdn-line,#dfe4ec)!important;color:var(--kdn-muted,#64748b)!important}
 .kpl-combo .hits .nil{margin:0;font-size:13px;color:var(--kdn-muted,#64748b)}
 
-.kpl-views.four{grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpl-views:has(> :nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.four{grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.five{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-width:900px){.kpl-views.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kpl-grid th.fh{white-space:normal!important;line-height:1.25;min-width:58px}
 .kpl-ttv{display:grid;gap:12px}
