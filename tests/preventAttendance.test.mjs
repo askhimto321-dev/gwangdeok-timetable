@@ -23,6 +23,10 @@ test("이수 기준: 학점당 시수의 2/3 올림, 안전 카운트 = 출석 +
   assert.equal(r2.res, 17 + 2); assert.equal(r2.att, 37); assert.equal(r2.done, 2);
   // 출석인정은 출석
   assert.equal(absenceEffect({ kind: "출석인정결석" }).whole, false);
+  // 앞으로의 날에 미리 적은 출석정지는 남은 수업에서 빠져요(12/10 목 1시간)
+  const r3 = subjectStatus({ row, days, today: "2026-12-08", weekly, absences: { "2026-12-10": { kind: "출석정지" } } });
+  const r4 = subjectStatus({ row, days, today: "2026-12-08", weekly });
+  assert.equal(r3.planned, 1); assert.equal(r4.future - r3.future, 1); assert.equal(absenceEffect({ kind: "출석정지" }).whole, true);
   // 남은 수업이 모자라면 미도달 확정
   const bad = subjectStatus({ row: { ...row, att: 30 }, days, today: "2026-12-01" });
   assert.equal(bad.status, "fail"); assert.equal(bad.short, 2);
