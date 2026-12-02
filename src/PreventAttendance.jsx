@@ -1,6 +1,6 @@
 // 최성보 '출결·추가학습': 출석 2/3 이수 기준까지 과목별 여유(안전 카운트)를 날마다 세고, 추가학습(예방지도) 출석부를 만들어요.
 // 단계: ① 자료 올리기(나이스 과목별 이수 현황·개인별 출결 현황·학생별 프로그램 시수) → ② 현황(학생별 카드)
-// → ③ 출결 입력(남은 등교일 표·달력) → ④ 추가학습 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
+// → ③ 출결 입력(남은 등교일 표·달력) → ④ 추가학습 출석부(운영 기준 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
@@ -52,7 +52,7 @@ export default function PreventAttendance({ roster = {}, academicCalendar = {}, 
     const sess = sessionHours(sessionsFor(row.subject), sid).total;
     const prog = programHours(data.programs?.[sid], row.subject);
     const abs = Object.fromEntries(Object.entries(data.absences?.[sid] || {}).filter(([d]) => d > data.baseDate));
-    return { ...subjectStatus({ row, days, today, absences: abs, weekly: weeklyCache[sid], extra: prog + sess }), sess, prog };
+    return { ...subjectStatus({ row, days, today, absences: abs, weekly: weeklyCache[sid], extra: 0 }), sess, prog };
   };
   const subjects = useMemo(() => { const set = []; sids.forEach(sid => (data.students[sid].subjects || []).forEach(r => { if (!set.some(s => sameSubject(s, r.subject))) set.push(r.subject); })); return set.sort((a, b) => a.localeCompare(b, "ko")); }, [data?.students, sids]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -142,9 +142,9 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
       <div className="kpa-tw"><table className="kpa-table"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th /></tr></thead>
         <tbody>{sids.length ? sids.map(sid => { const s = data.students[sid]; const abs = Object.values(data.absences?.[sid] || {}); const p = data.programs?.[sid];
           return <tr key={sid}><th>{label(sid)}</th>
-            <td><span className="pill ok"><Check size={12} /> {s.subjects.length}과목</span></td>
-            <td>{abs.length ? <span className="pill ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill no">없음</span>}</td>
-            <td>{p ? <span className="pill ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill no">없음(0시간)</span>}</td>
+            <td><span className="pill k-ok"><Check size={12} /> {s.subjects.length}과목</span></td>
+            <td>{abs.length ? <span className="pill k-ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill k-no">없음</span>}</td>
+            <td>{p ? <span className="pill k-ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill k-no">없음(0시간)</span>}</td>
             <td><button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?`)) save(v => { const st = { ...v.students }; delete st[sid]; return { ...v, students: st }; }); }}><X size={13} /> 빼기</button></td></tr>; })
           : <tr><td colSpan={5} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table></div>
     </div>
@@ -152,9 +152,11 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
 }
 
 // ── 공통: 학생 고르기(위험한 순서) ──
+// 상태 표시는 행·칩 모두 'k-' 접두사 클래스로 써요(사이트 전체의 .ok/.bad 같은 클래스와 겹치지 않게).
 const rankOf = st => (st.status === "fail" ? -1000 - st.short : st.status === "ok" ? 1000 : st.safe);
-const TAG = { bad: "미도달 확정", mid: "위험", fine: "여유", ok: "충족" };
-const safeText = st => (st.status === "fail" ? `${st.short}시간 부족` : st.status === "ok" ? "충족" : `${st.safe}시간`);
+const kc = st => `k-${toneOf(st)}`;
+const tagText = st => (st.status === "fail" ? `미도달 · ${st.short}시간 부족` : st.status === "ok" ? "충족" : st.safe <= 2 ? `위험 · 여유 ${st.safe}` : `여유 ${st.safe}`);
+const safeText = st => (st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "–" : `${st.safe}`);
 function FilterSelect({ flt, setFlt, subjects, info, ids }) {
   const count = s => ids.filter(sid => info[sid].list.some(x => sameSubject(x.row.subject, s) && x.st.status !== "ok")).length;
   return <label className="fld kpa-flt"><span>학생 보기</span><select value={flt} onChange={e => setFlt(e.target.value)}>
@@ -162,19 +164,25 @@ function FilterSelect({ flt, setFlt, subjects, info, ids }) {
     <optgroup label="과목별 (수강 학생)">{subjects.map(s => { const n = count(s); return <option key={s} value={`s:${s}`}>{s}{n ? ` · 주의 ${n}명` : ""}</option>; })}</optgroup>
   </select></label>;
 }
+function Worst({ st }) {
+  if (!st) return null;
+  return <span className={`worst ${kc(st)}`}>{st.status === "fail" ? <><small>부족</small>{st.short}</> : st.status === "ok" ? <small>충족</small> : <><small>여유</small>{st.safe}</>}</span>;
+}
 function StudentList({ ids, info, label, focus, setFocus }) {
   if (!ids.length) return <p className="kpa-none">조건에 맞는 학생이 없어요.</p>;
   return <ul className="kpa-list">{ids.map(sid => { const f = info[sid];
     return <li key={sid}><button type="button" data-kdn-bare className={focus === sid ? "on" : ""} aria-pressed={focus === sid} onClick={() => setFocus(sid)}>
-      <b>{label(sid)}</b>
-      <span className="chips">{f.fail > 0 && <em className="bad">미도달 {f.fail}</em>}{f.risk > 0 && <em className="mid">위험 {f.risk}</em>}{!f.fail && !f.risk && <em className="ok">안정</em>}</span>
+      <span className="nm"><b>{label(sid)}</b><span className="chips">{f.fail > 0 && <em className="k-bad">미도달 {f.fail}</em>}{f.risk > 0 && <em className="k-mid">위험 {f.risk}</em>}{!f.fail && !f.risk && <em className="k-ok">안정</em>}</span></span>
+      <Worst st={f.list[0]?.st} />
     </button></li>; })}</ul>;
 }
 function Seg({ value, onChange, items }) {
   return <div className="kpa-seg" role="tablist">{items.map(([k, l]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={value === k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>)}</div>;
 }
+const credText = (st) => (st.prog || st.sess ? `${st.prog + st.sess}` : "0");
 
 // ── ② 현황: 학생별(학생 → 과목) · 과목별(과목 → 학생) ──
+// 미도달·결석 여유는 수업 출석만으로 세요. 교수부 프로그램·추가학습 인정 시수는 참고로 따로 보여 줘요.
 function StatusStep({ data, ids, sids, label, info, failN, riskN, leftDays, year, sem, nameOf, focus, setFocus, flt, setFlt, subjects, go }) {
   const [view, setView] = useState("student");
   const [showOk, setShowOk] = useState(false);
@@ -184,33 +192,38 @@ function StatusStep({ data, ids, sids, label, info, failN, riskN, leftDays, year
   const cur = subjStats.find(x => x.s === subj) || subjStats[0];
   const f = info[focus];
   const cards = ids.map(sid => ({ sid, list: info[sid].list }));
+  const okN = list => list.filter(x => x.st.status === "ok").length;
+  const head = first => <thead><tr><th className="c-name">{first}</th><th>상태</th><th>결석 여유<small>시간</small></th><th>남은 수업</th><th>출석 / 필요</th><th>인정 시수<small>교수부·추가학습(참고)</small></th>{first === "학생" && <th />}</tr></thead>;
+  const okRow = (n, what, cols) => n > 0 && <tr className="kpa-okrow"><td colSpan={cols}><button type="button" data-kdn-bare onClick={() => setShowOk(v => !v)}>{showOk ? `충족 ${what} 접기` : `충족 ${n}${what === "과목" ? "과목" : "명"} 더 보기`}</button></td></tr>;
   return <>
     <div className="kpa-sum">
-      <div className={`s${failN ? " bad" : ""}`}><b>{failN}</b><span>미도달 확정 과목</span></div>
-      <div className={`s${riskN ? " mid" : ""}`}><b>{riskN}</b><span>위험(결석 여유 2시간 이하)</span></div>
+      <div className={`s${failN ? " is-bad" : ""}`}><b>{failN}</b><span>미도달 확정 과목</span></div>
+      <div className={`s${riskN ? " is-mid" : ""}`}><b>{riskN}</b><span>위험(결석 여유 2시간 이하)</span></div>
       <div className="s"><b>{leftDays}</b><span>남은 등교일</span></div>
       <div className="tools"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => printGuides({ cards, label, nameOf, year, sem })}><Printer size={15} /> 학생별 안내문 인쇄{ids.length !== sids.length ? ` (${ids.length}명)` : ""}</button></div>
     </div>
-    <div className="kpa-bar"><Seg value={view} onChange={setView} items={[["student", "학생별로 보기"], ["subject", "과목별로 보기"]]} />
-      <small>결석 여유 = 앞으로 결석해도 되는 시간. 학점당 시수의 2/3(올림) 이상 출석해야 하고, 교수부 프로그램·추가학습 인정 시수를 더해서 세요.</small></div>
+    <div className="kpa-bar"><Seg value={view} onChange={v => { setView(v); setShowOk(false); }} items={[["student", "학생별로 보기"], ["subject", "과목별로 보기"]]} />
+      <small>결석 여유 = 앞으로 결석해도 되는 시간. <b>수업 출석만으로</b> 학점당 시수의 2/3(올림) 이상인지 세요. 교수부·추가학습 인정 시수는 참고로만 보여 줘요.</small></div>
     {view === "student" ? <div className="kpa-split">
       <aside className="kpa-side"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
       {f ? <section className="kpa-detail">
-        <header><b>{label(focus)}</b>{f.fail > 0 && <em className="tag bad">미도달 확정 {f.fail}과목</em>}{f.risk > 0 && <em className="tag mid">위험 {f.risk}과목</em>}{!f.fail && !f.risk && <em className="tag ok">안정</em>}
+        <header><b>{label(focus)}</b>{f.fail > 0 && <em className="tag k-bad">미도달 확정 {f.fail}과목</em>}{f.risk > 0 && <em className="tag k-mid">위험 {f.risk}과목</em>}{!f.fail && !f.risk && <em className="tag k-ok">안정</em>}
           <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("attend")}><CalendarDays size={15} /> 출결 입력</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => go("book")}><ClipboardCheck size={15} /> 이 학생 추가학습 출석부</button></span></header>
-        {f.list[0] && f.list[0].st.status !== "ok" && <p className={`kpa-guide ${toneOf(f.list[0].st)}`}><b>{f.list[0].row.subject}</b> · {guidanceText(f.list[0].st)}</p>}
-        <div className="kpa-tw"><table className="kpa-st"><thead><tr><th>과목</th><th className="hs">상태</th><th className="r">결석 여유</th><th className="r">남은 수업</th><th className="r">출석 / 필요</th><th className="r hi">인정 시수</th></tr></thead>
-          <tbody>{f.list.filter(x => showOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={toneOf(st)}><th>{row.subject}</th><td className="hs"><em className={`tag ${toneOf(st)}`}>{TAG[toneOf(st)]}</em></td><td className="r big"><b>{safeText(st)}</b></td><td className="r">{st.future}</td><td className="r">{st.att + st.extra} / {st.need}</td><td className="r hi">{st.prog || st.sess ? `${st.prog + st.sess} (교수부 ${st.prog}·추가 ${st.sess})` : "0"}</td></tr>)}</tbody></table></div>
-        {f.list.some(x => x.st.status === "ok") && <button type="button" data-kdn-bare className="kpa-more" onClick={() => setShowOk(v => !v)}>{showOk ? "충족 과목 접기" : `충족 ${f.list.filter(x => x.st.status === "ok").length}과목 더 보기`}</button>}
+        {f.list[0] && f.list[0].st.status !== "ok" && <p className={`kpa-guide ${kc(f.list[0].st)}`}><b>{f.list[0].row.subject}</b> · {guidanceText(f.list[0].st)}</p>}
+        <div className="kpa-tw"><table className="kpa-st">{head("과목")}
+          <tbody>{f.list.filter(x => showOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={kc(st)}><th className="c-name">{row.subject}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em></td><td className="big"><b>{safeText(st)}</b></td><td>{st.future}</td><td>{st.att} / {st.need}</td><td className="muted">{credText(st)}</td></tr>)}
+            {okRow(okN(f.list), "과목", 6)}</tbody></table></div>
       </section> : <p className="kpa-none">왼쪽에서 학생을 골라 주세요.</p>}
     </div> : <div className="kpa-split">
-      <aside className="kpa-side"><ul className="kpa-list">{subjStats.map(x => <li key={x.s}><button type="button" data-kdn-bare className={cur?.s === x.s ? "on" : ""} aria-pressed={cur?.s === x.s} onClick={() => setSubj(x.s)}><b>{x.s}</b><span className="chips">{x.fail > 0 && <em className="bad">미도달 {x.fail}</em>}{x.risk > 0 && <em className="mid">위험 {x.risk}</em>}<em>{x.rows.length}명</em></span></button></li>)}</ul></aside>
+      <aside className="kpa-side"><ul className="kpa-list">{subjStats.map(x => <li key={x.s}><button type="button" data-kdn-bare className={cur?.s === x.s ? "on" : ""} aria-pressed={cur?.s === x.s} onClick={() => { setSubj(x.s); setShowOk(false); }}>
+        <span className="nm"><b>{x.s}</b><span className="chips">{x.fail > 0 && <em className="k-bad">미도달 {x.fail}</em>}{x.risk > 0 && <em className="k-mid">위험 {x.risk}</em>}<em>수강 {x.rows.length}명</em></span></span><Worst st={x.rows[0]?.st} /></button></li>)}</ul></aside>
       {cur && <section className="kpa-detail">
-        <header><b>{cur.s}</b><em className="tag">수강 {cur.rows.length}명</em>{cur.fail > 0 && <em className="tag bad">미도달 확정 {cur.fail}</em>}{cur.risk > 0 && <em className="tag mid">위험 {cur.risk}</em>}</header>
-        <div className="kpa-tw"><table className="kpa-st"><thead><tr><th>학생</th><th className="hs">상태</th><th className="r">결석 여유</th><th className="r">남은 수업</th><th className="r">출석 / 필요</th><th className="r hi">인정 시수</th><th /></tr></thead>
-          <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={toneOf(st)}><th>{label(sid)}</th><td className="hs"><em className={`tag ${toneOf(st)}`}>{TAG[toneOf(st)]}</em></td><td className="r big"><b>{safeText(st)}</b></td><td className="r">{st.future}</td><td className="r">{st.att + st.extra} / {st.need}</td><td className="r hi">{st.prog + st.sess}</td>
-            <td className="r"><button type="button" data-kdn-bare className="kpa-x" onClick={() => { setFocus(sid); setView("student"); }}>학생 보기 <ArrowRight size={13} /></button></td></tr>)}</tbody></table></div>
-        {cur.rows.some(x => x.st.status === "ok") && <button type="button" data-kdn-bare className="kpa-more" onClick={() => setShowOk(v => !v)}>{showOk ? "충족 학생 접기" : `충족 ${cur.rows.filter(x => x.st.status === "ok").length}명 더 보기`}</button>}
+        <header><b>{cur.s}</b><em className="tag">수강 {cur.rows.length}명</em>{cur.fail > 0 && <em className="tag k-bad">미도달 확정 {cur.fail}명</em>}{cur.risk > 0 && <em className="tag k-mid">위험 {cur.risk}명</em>}{!cur.fail && !cur.risk && <em className="tag k-ok">모두 안정</em>}</header>
+        <div className="kpa-tw"><table className="kpa-st">{head("학생")}
+          <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={kc(st)}><th className="c-name">{label(sid)}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em></td><td className="big"><b>{safeText(st)}</b></td><td>{st.future}</td><td>{st.att} / {st.need}</td><td className="muted">{credText(st)}</td>
+            <td><button type="button" data-kdn-bare className="kpa-link" onClick={() => { setFocus(sid); setView("student"); setShowOk(false); }}>학생 보기 <ArrowRight size={13} /></button></td></tr>)}
+            {okRow(okN(cur.rows), "학생", 7)}
+            {!cur.rows.some(x => x.st.status !== "ok") && !showOk && <tr><td colSpan={7} className="muted">위험한 학생이 없어요.</td></tr>}</tbody></table></div>
       </section>}
     </div>}
   </>;
@@ -288,88 +301,126 @@ function BookStep(props) {
   const [view, setView] = useState("student");
   return <>
     <div className="kpa-bar"><Seg value={view} onChange={setView} items={[["student", "학생별로 만들기"], ["subject", "과목별 출석부 보기"]]} />
-      <small>{view === "student" ? "학생을 고르면 과목마다 최대 인정 시수에서 교수부 프로그램 시수와 이미 받은 추가학습을 빼고, 남은 만큼 그 학생이 등교한 날로 채워요." : "과목 하나의 출석부를 표로 보고 고쳐요. 인쇄도 여기서 해요."}</small></div>
+      <small>{view === "student" ? "학생을 고르면 과목마다 운영 기준 시수(학점 × 3)에서 교수부 프로그램 시수와 이미 받은 추가학습을 빼고, 남은 만큼 그 학생이 등교한 날로 채워요." : "과목 하나의 출석부를 표로 보고 고쳐요. 인쇄도 여기서 해요."}</small></div>
     {view === "student" ? <StudentBook {...props} /> : <SubjectBook {...props} />}
   </>;
 }
 const shuffled = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+// 학기 기간: 1학기 3월 초~6월 말, 2학기 8월 개학~12월
+const semRange = (year, sem) => (String(sem) === "1" ? [`${year}-03-01`, `${year}-06-30`] : [`${year}-08-01`, `${year}-12-31`]);
+const shortSubj = s => String(s || "").replace(/\s+/g, "").slice(0, 3);
+// 날짜별 과목 칩을 달마다 월~금 칸에 보여 줘요. 새로 넣을(new) 칩은 눌러서 뺄 수 있어요.
+function PlanCalendar({ items, from, to, off, absent, onRemove }) {
+  const byDate = {}; items.forEach(it => { (byDate[it.date] = byDate[it.date] || []).push(it); });
+  const dates = Object.keys(byDate).sort();
+  const start = [from, dates[0]].filter(Boolean).sort()[0]; const end = [to, dates[dates.length - 1]].filter(Boolean).sort().pop();
+  if (!start || !end) return null;
+  const months = []; for (let d = new Date(dateOf(start).getFullYear(), dateOf(start).getMonth(), 1); isoOf(d) <= end; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(new Date(d));
+  return <div className="kpa-pcal">{months.map(m => { const cells = []; const first = new Date(m); const lead = (first.getDay() + 6) % 7; for (let i = 0; i < Math.min(lead, 5); i++) cells.push(null);
+    for (let d = new Date(m); d.getMonth() === m.getMonth(); d.setDate(d.getDate() + 1)) { const w = d.getDay(); if (w !== 0 && w !== 6) cells.push(isoOf(d)); }
+    const n = items.filter(it => it.date.startsWith(isoOf(m).slice(0, 7))).length;
+    return <div key={isoOf(m)} className="mo"><div className="mh"><b>{m.getMonth() + 1}월</b>{n > 0 && <small>{n}시간</small>}</div>
+      <div className="g">{["월", "화", "수", "목", "금"].map(w => <span key={w} className="wd">{w}</span>)}
+        {cells.map((iso, i) => { if (!iso) return <span key={`e${i}`} />; const out = iso < from || iso > to; const list = byDate[iso] || [];
+          return <div key={iso} className={`c${off.has(iso) ? " off" : ""}${absent(iso) ? " abs" : ""}${out ? " out" : ""}`}><i>{dateOf(iso).getDate()}</i>
+            {list.map((it, k) => <button key={k} type="button" data-kdn-bare className={`chip ${it.kind}`} title={`${it.subject} · ${it.method}${it.kind === "new" ? " (눌러서 빼기)" : " (저장됨)"}`} disabled={it.kind !== "new" || !onRemove} onClick={() => onRemove?.(it)}>{shortSubj(it.subject)}</button>)}</div>; })}</div></div>; })}</div>;
+}
 function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFocus, flt, setFlt, subjects, days, off, today, year, sem, showToast }) {
   const sid = focus;
   const keyOfSubj = s => subjects.find(x => sameSubject(x, s)) || s;
   const maxFor = (key, row) => Number(data.maxHours?.[key]) || creditOf(row) * 3;
-  const rows = (info[sid]?.list || []).map(({ row, st }) => { const key = keyOfSubj(row.subject); const max = maxFor(key, row); const prog = programHours(data.programs?.[sid], row.subject); const got = sessionHours(data.sessions?.[key] || [], sid).total; const dates = (data.sessions?.[key] || []).filter(s => s.attend?.[sid]).map(s => s.date).sort();
-    return { key, row, st, max, prog, got, room: Math.max(0, max - prog - got), dates }; });
-  const defPick = () => new Set(rows.filter(r => r.room > 0 && r.st.status !== "ok").map(r => r.key));
-  const [picked, setPicked] = useState(null);
-  useEffect(() => { setPicked(null); }, [sid]);
-  const pick = picked || defPick();
-  const setPick = fn => setPicked(fn(new Set(pick)));
+  const [rFrom, rTo] = semRange(year, sem);
   const [opt, setOpt] = useState({ mode: "random", method: "번갈아", from: "", to: "" });
+  const from = opt.from || rFrom; const to = [opt.to || rTo, today].sort()[0];
+  const [plan, setPlan] = useState(null);
+  const [picked, setPicked] = useState(null);
+  useEffect(() => { setPicked(null); setPlan(null); }, [sid, sem]);
+  const rows = (info[sid]?.list || []).map(({ row, st }) => { const key = keyOfSubj(row.subject); const max = maxFor(key, row); const prog = programHours(data.programs?.[sid], row.subject); const got = sessionHours(data.sessions?.[key] || [], sid).total; const saved = (data.sessions?.[key] || []).filter(s => s.attend?.[sid]);
+    return { key, row, st, max, prog, got, room: Math.max(0, max - prog - got), saved }; });
+  const defPick = () => new Set(rows.filter(r => r.room > 0 && (r.st.status === "fail" || (r.st.status === "possible" && r.st.safe <= 2))).map(r => r.key));
+  const pick = picked || defPick();
+  const setPick = fn => { setPicked(fn(new Set(pick))); setPlan(null); };
   const absentOn = iso => absenceEffect(data.absences?.[sid]?.[iso]).whole;
   const p = data.programs?.[sid];
-  const fill = () => {
+  const totalRoom = rows.filter(r => pick.has(r.key)).reduce((a, r) => a + r.room, 0);
+  const planBy = key => (plan?.items || []).filter(it => it.key === key).length;
+  const makePlan = () => {
     const chosen = rows.filter(r => pick.has(r.key) && r.room > 0);
-    if (!chosen.length) { showToast("채울 과목이 없어요. 과목을 고르거나 최대 인정 시수를 확인해 주세요.", "error"); return; }
-    const inRange = iso => iso <= today && (!opt.from || iso >= opt.from) && (!opt.to || iso <= opt.to);
-    const excel = data.attFrom && data.baseDate ? schoolDays(data.attFrom, data.baseDate, off).filter(inRange) : [];
-    const later = days.filter(inRange);
-    const order = a => (opt.mode === "random" ? shuffled(a) : a);
-    const pool = [...order(excel).map((d, i) => ({ d, g: 0, i })), ...order(later).map((d, i) => ({ d, g: 1, i }))].filter(x => !absentOn(x.d));
-    if (!pool.length) { showToast("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요(오늘 이후 날짜는 쓰지 않아요).", "error"); return; }
+    if (!chosen.length) { showToast("채울 과목이 없어요. 과목을 고르거나 운영 기준 시수를 확인해 주세요.", "error"); return; }
+    if (from > to) { showToast("기간을 확인해 주세요. 오늘 이후 날짜는 쓰지 않아요.", "error"); return; }
+    // 우선순위: 나이스 출결 파일 기간(결석을 아는 날) → 기준일 이후 오늘까지 → 그 밖의 학기 날짜
+    const grp = d => (data.attFrom && data.baseDate && d >= data.attFrom && d <= data.baseDate ? 0 : data.baseDate && d > data.baseDate ? 1 : 2);
+    const base = schoolDays(from, to, off).filter(d => !absentOn(d));
+    const order = opt.mode === "random" ? shuffled(base) : base;
+    const pool = order.map((d, i) => ({ d, g: grp(d), i }));
+    if (!pool.length) { showToast("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요.", "error"); return; }
     const methods = opt.method === "번갈아" ? PREVENT_METHODS.filter(m => m !== "정서지원") : [opt.method];
-    let added = 0; const short = [];
+    const load = {}; rows.forEach(r => r.saved.forEach(s => { load[s.date] = (load[s.date] || 0) + 1; }));
+    const items = []; const short = [];
+    chosen.forEach(({ key, row, room, saved }) => {
+      const mine = new Set(saved.map(s => s.date)); let mi = saved.length, got = 0;
+      for (let k = 0; k < room; k++) {
+        const x = pool.filter(y => !mine.has(y.d)).sort((a, b) => a.g - b.g || (load[a.d] || 0) - (load[b.d] || 0) || a.i - b.i)[0];
+        if (!x) break; mine.add(x.d); load[x.d] = (load[x.d] || 0) + 1; got++;
+        items.push({ key, subject: row.subject, date: x.d, method: methods[mi % methods.length], kind: "new" }); mi++;
+      }
+      if (got < room) short.push(row.subject);
+    });
+    setPlan({ items, short });
+  };
+  const applyPlan = () => {
+    const items = plan?.items || []; if (!items.length) return;
     save(v => {
       const sessions = { ...(v.sessions || {}) };
-      const load = {}; Object.values(sessions).forEach(l => l.forEach(s => { if (s.attend?.[sid]) load[s.date] = (load[s.date] || 0) + 1; }));
-      chosen.forEach(({ key, row, room }) => {
-        const list = (sessions[key] || []).map(s => ({ ...s }));
-        const mine = new Set(list.filter(s => s.attend?.[sid]).map(s => s.date)); let mi = mine.size; let got = 0;
-        for (let k = 0; k < room; k++) {
-          const x = pool.filter(y => !mine.has(y.d)).sort((a, b) => a.g - b.g || (load[a.d] || 0) - (load[b.d] || 0) || a.i - b.i)[0];
-          if (!x) break;
-          mine.add(x.d); load[x.d] = (load[x.d] || 0) + 1; got++;
-          const ex = list.find(s => s.date === x.d && (Number(s.hours) || 1) === 1);
-          if (ex) ex.attend = { ...(ex.attend || {}), [sid]: true };
-          else list.push({ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date: x.d, method: methods[mi % methods.length], hours: 1, attend: { [sid]: true }, auto: true });
-          mi++;
-        }
-        added += got; if (got < room) short.push(row.subject);
-        sessions[key] = list.sort((a, b) => a.date.localeCompare(b.date));
-      });
+      items.forEach(it => { const list = (sessions[it.key] || []).map(s => ({ ...s })); const ex = list.find(s => s.date === it.date && (Number(s.hours) || 1) === 1);
+        if (ex) ex.attend = { ...(ex.attend || {}), [sid]: true };
+        else list.push({ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date: it.date, method: it.method, hours: 1, attend: { [sid]: true }, auto: true });
+        sessions[it.key] = list.sort((a, b) => a.date.localeCompare(b.date)); });
       return { ...v, sessions };
-    }).then(ok => { if (ok) showToast(`${chosen.length}과목에 ${added}시간을 등교한 날로 채웠어요.${short.length ? ` (등교일이 모자란 과목: ${short.join(", ")})` : ""}`, "success"); });
+    }).then(ok => { if (ok) { showToast(`${new Set(items.map(i => i.key)).size}과목 ${items.length}시간을 저장했어요.`, "success"); setPlan(null); } });
   };
   const clear = key => { if (!window.confirm(`${label(sid)} 학생의 ${key} 추가학습을 지울까요?`)) return; save(v => { const list = (v.sessions?.[key] || []).map(s => { const a = { ...(s.attend || {}) }; delete a[sid]; return { ...s, attend: a }; }).filter(s => Object.values(s.attend).some(Boolean)); return { ...v, sessions: { ...(v.sessions || {}), [key]: list } }; }); };
   const printMine = () => {
-    const keys = rows.filter(r => r.dates.length && (pick.has(r.key) || !picked)).map(r => r.key);
-    if (!keys.length) { showToast("인쇄할 출석부가 없어요. 먼저 채워 주세요.", "error"); return; }
+    const keys = rows.filter(r => r.saved.length).map(r => r.key);
+    if (!keys.length) { showToast("인쇄할 출석부가 없어요. 먼저 채워서 저장해 주세요.", "error"); return; }
     printBooks(keys.map(key => { const sessions = (data.sessions?.[key] || []).filter(s => Object.values(s.attend || {}).some(Boolean)); const takers = sids.filter(x => sessions.some(s => s.attend?.[x])); const row = rows.find(r => r.key === key).row;
       return { year, sem, subject: key, teacher: data.teachers?.[key] || row.teacher || "", sessions, takers, nameOf, data, credit: creditOf(row) }; }), `${label(sid)} 추가학습 출석부`);
   };
-  const totalRoom = rows.filter(r => pick.has(r.key)).reduce((a, r) => a + r.room, 0);
+  const savedItems = rows.flatMap(r => r.saved.map(s => ({ key: r.key, subject: r.row.subject, date: s.date, method: s.method, kind: "saved" })));
+  const removeItem = it => setPlan(pl => ({ ...pl, items: pl.items.filter(x => x !== it) }));
   return <div className="kpa-split">
     <aside className="kpa-side"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
     {sid && info[sid] ? <section className="kpa-detail">
       <header><b>{label(sid)}</b><em className="tag">교수부 인정 {p ? `공통 ${p.general}시간${Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}시간`).join(", ")}` : ""}` : "없음"}</em>
         <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={printMine}><Printer size={15} /> 이 학생 과목 출석부 인쇄</button></span></header>
       <div className="kpa-opts">
-        <label className="fld"><span>날짜 고르기</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="random">무작위</option><option value="order">앞에서부터 순서대로</option></select></label>
-        <label className="fld"><span>운영방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
-        <label className="fld"><span>기간 시작</span><input type="date" max={today} value={opt.from} onChange={e => setOpt(o => ({ ...o, from: e.target.value }))} /></label>
-        <label className="fld"><span>기간 끝</span><input type="date" max={today} value={opt.to} onChange={e => setOpt(o => ({ ...o, to: e.target.value }))} /></label>
-        <button type="button" data-kdn-bare className="kpa-btn pri" disabled={!totalRoom} onClick={fill}><Wand2 size={15} /> 고른 과목 {totalRoom}시간 채우기</button>
+        <label className="fld"><span>날짜 고르기</span><select value={opt.mode} onChange={e => { setOpt(o => ({ ...o, mode: e.target.value })); setPlan(null); }}><option value="random">무작위</option><option value="order">앞에서부터 순서대로</option></select></label>
+        <label className="fld"><span>운영방법</span><select value={opt.method} onChange={e => { setOpt(o => ({ ...o, method: e.target.value })); setPlan(null); }}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+        <label className="fld"><span>기간 ({sem}학기)</span><span className="rng"><input type="date" min={rFrom} max={[rTo, today].sort()[0]} value={from} onChange={e => { setOpt(o => ({ ...o, from: e.target.value })); setPlan(null); }} /><em>~</em><input type="date" min={rFrom} max={[rTo, today].sort()[0]} value={to} onChange={e => { setOpt(o => ({ ...o, to: e.target.value })); setPlan(null); }} /></span></label>
+        <div className="fld"><span>빠른 기간</span><span className="rng">
+          <button type="button" data-kdn-bare className="kpa-chip" onClick={() => { setOpt(o => ({ ...o, from: "", to: "" })); setPlan(null); }}>학기 전체</button>
+          {data.attFrom && data.baseDate && <button type="button" data-kdn-bare className="kpa-chip" onClick={() => { setOpt(o => ({ ...o, from: [data.attFrom, rFrom].sort().pop(), to: data.baseDate })); setPlan(null); }}>나이스 파일 기간</button>}</span></div>
+        <button type="button" data-kdn-bare className="kpa-btn pri" disabled={!totalRoom} onClick={makePlan}><Wand2 size={15} /> {plan ? "다시 뽑기" : `날짜 뽑기 (${totalRoom}시간)`}</button>
       </div>
-      <p className="kpa-note">결석한 날과 오늘 이후 날짜는 쓰지 않아요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 한 날에 여러 과목이 몰리지 않게 나눠요.</p>
-      <div className="kpa-quick"><span>과목 고르기</span><button type="button" data-kdn-bare onClick={() => setPicked(defPick())}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key)))}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => setPicked(new Set())}>모두 해제</button></div>
-      <div className="kpa-tw"><table className="kpa-st book"><thead><tr><th /><th>과목</th><th>상태</th><th className="r">최대 인정</th><th className="r">교수부</th><th className="r">추가학습</th><th className="r">더 채울 수</th><th>추가학습 날짜</th><th /></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.key} className={pick.has(r.key) ? "picked" : ""}>
+      <p className="kpa-note">결석한 날·휴업일·오늘 이후 날짜는 쓰지 않아요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 한 날에 과목이 몰리지 않게 나눠요. 뽑은 날짜는 아래 달력에서 확인하고 저장해요.</p>
+      <div className="kpa-quick"><span>과목 고르기</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button></div>
+      <div className="kpa-tw"><table className="kpa-st book"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>상태</th><th>운영 기준<small>학점 × 3시수</small></th><th>교수부 인정</th><th>받은 추가학습</th><th>더 채울 수</th><th>이번에 넣을</th><th>지우기</th></tr></thead>
+        <tbody>{rows.map(r => { const np = planBy(r.key); return <tr key={r.key} className={pick.has(r.key) ? "picked" : "unpicked"}>
           <td><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
-          <th>{r.row.subject}</th>
-          <td><em className={`tag ${toneOf(r.st)}`}>{r.st.status === "ok" ? "충족" : r.st.status === "fail" ? `미도달 · ${r.st.short}시간 부족` : `${TAG[toneOf(r.st)]} · 여유 ${r.st.safe}`}</em></td>
-          <td className="r">{r.max}</td><td className="r">{r.prog}</td><td className="r"><b>{r.got}</b></td><td className={`r${r.room ? " room" : ""}`}>{r.room}</td>
-          <td className="dates">{r.dates.length ? r.dates.map(d => <span key={d}>{md(d)}</span>) : <small className="muted">없음</small>}</td>
-          <td className="r">{r.dates.length > 0 && <button type="button" data-kdn-bare className="kpa-x" onClick={() => clear(r.key)}><Trash2 size={13} /> 지우기</button>}</td></tr>)}</tbody></table></div>
-      <p className="kpa-note">최대 인정 시수는 '과목별 출석부 보기'에서 과목마다 바꿀 수 있어요(기본 학점 × 3).</p>
+          <th className="c-name">{r.row.subject}</th>
+          <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
+          <td>{r.max}</td><td>{r.prog}</td><td><b>{r.got}</b></td><td className={r.room ? "room" : "muted"}>{r.room}</td>
+          <td>{np ? <b className="plus">+{np}</b> : <span className="muted">–</span>}</td>
+          <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>; })}</tbody></table></div>
+      {plan && <div className="kpa-preview">
+        <div className="ph"><b>미리보기</b><span>{new Set(plan.items.map(i => i.key)).size}과목 · {plan.items.length}시간 · {md(from)}~{md(to)}</span>{plan.short.length > 0 && <em className="tag k-mid">등교일이 모자란 과목: {plan.short.join(", ")}</em>}
+          <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => setPlan(null)}>취소</button><button type="button" data-kdn-bare className="kpa-btn" onClick={makePlan}><Shuffle size={15} /> 다시 뽑기</button><button type="button" data-kdn-bare className="kpa-btn pri" disabled={!plan.items.length} onClick={applyPlan}><Check size={15} /> 이대로 저장</button></span></div>
+        <small className="kpa-note">주황 칩이 새로 넣을 날짜예요. 칩을 누르면 그 날짜를 빼요. 회색 칩은 이미 저장된 날짜예요.</small>
+      </div>}
+      <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "달력으로 보기" : "저장된 추가학습 달력"}</b><span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
+        {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 추가학습이 없어요. 과목을 고르고 '날짜 뽑기'를 눌러 보세요.</p>}
+      </div>
+      <p className="kpa-note">지침: 추가학습은 과목 출석률 2/3 미만 학생에게 1학점당 3시수 이상(4학점이면 12시수) 운영하고, 운영 시수의 2/3 이상 참여하면 이수로 인정해요. 정서지원 프로그램 시수는 여러 과목에 겹쳐 인정할 수 있어요. 운영 기준 시수는 '과목별 출석부 보기'에서 과목마다 바꿀 수 있어요.</p>
     </section> : <p className="kpa-none">왼쪽에서 학생을 골라 주세요.</p>}
   </div>;
 }
@@ -392,7 +443,7 @@ function SubjectBook({ data, save, sids, label, nameOf, statusOf, days, off, tod
   const room = sid => Math.max(0, maxH - programHours(data.programs?.[sid], subject) - sessionHours(sessions, sid).total);
   const autoFill = () => {
     const need = Math.max(0, ...takers.map(room));
-    if (!need) { window.alert("모든 학생이 최대 인정 시수를 이미 채웠어요."); return; }
+    if (!need) { window.alert("모든 학생이 운영 기준 시수를 이미 채웠어요."); return; }
     // 미래 날짜는 쓰지 않아요. 먼저 나이스 출결 파일 기간 안에서 고르고, 모자라면 기준일 다음 날~오늘에서 더 골라요.
     const inRange = iso => iso <= today && (!opt.from || iso >= opt.from) && (!opt.to || iso <= opt.to);
     const excelDays = data.attFrom && data.baseDate ? schoolDays(data.attFrom, data.baseDate, off).filter(inRange) : [];
@@ -416,13 +467,13 @@ function SubjectBook({ data, save, sids, label, nameOf, statusOf, days, off, tod
       <div className="kpa-row">
         <label className="fld"><span>과목</span><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
         <label className="fld"><span>담당교사</span><input value={teacher} placeholder="이름" onChange={e => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: e.target.value } }))} /></label>
-        <label className="fld"><span>최대 인정 시수</span><input type="number" min="0" value={maxH} onChange={e => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(e.target.value) || 0 } }))} style={{ width: 80 }} /></label>
+        <label className="fld"><span>운영 기준 시수</span><input type="number" min="0" value={maxH} onChange={e => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(e.target.value) || 0 } }))} style={{ width: 80 }} /></label>
         <small className="hint">기본은 {credit}학점 × 3 = {credit * 3}시간이에요. 학교 기준에 맞게 바꿔 주세요(프로그램 시수 포함).</small>
         <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
       </div>
     </div>
     <div className="kpa-auto">
-      <div className="t"><Wand2 size={17} /><b>최대 인정 시수만큼 자동 채우기</b><small>학생마다 남은 인정 시수(최대 − 프로그램 − 받은 추가학습)만큼, 결석하지 않은 등교일에 1시간씩 채워요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 오늘 이후 날짜는 넣지 않아요.</small></div>
+      <div className="t"><Wand2 size={17} /><b>운영 기준 시수만큼 자동 채우기</b><small>학생마다 남은 시수(운영 기준 − 프로그램 − 받은 추가학습)만큼, 결석하지 않은 등교일에 1시간씩 채워요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 오늘 이후 날짜는 넣지 않아요.</small></div>
       <div className="kpa-row">
         <label className="fld"><span>날짜 고르기</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="order">앞에서부터 순서대로</option><option value="random">무작위</option></select></label>
         <label className="fld"><span>운영방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
@@ -514,13 +565,13 @@ const CSS = `
 .kpa .kpa-table th,.kpa .kpa-table td{padding:10px 12px;border:0;border-top:1px solid var(--kl);text-align:left;background:transparent;vertical-align:middle;font-weight:500}
 .kpa .kpa-table thead th{border-top:0;font-size:12px;font-weight:700;color:var(--km);background:var(--ks2)}
 .kpa .kpa-table tbody th{font-weight:800;white-space:nowrap}.kpa .kpa-table :is(th,td){text-align:left!important}.kpa .kpa-table td:last-child{width:1%;text-align:right!important}.kpa .kpa-table .empty{text-align:center;color:var(--km)}
-.kpa .pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}.kpa .pill.ok{background:var(--good-bg);color:var(--good)}.kpa .pill.no{background:var(--ks2);color:var(--km)}
+.kpa .pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}.kpa .pill.k-ok{background:var(--good-bg);color:var(--good)}.kpa .pill.k-no{background:var(--ks2);color:var(--km)}
 .kpa-x{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--km);cursor:pointer;font:inherit;font-size:13px;white-space:nowrap}.kpa-x:hover{color:var(--bad)}
 .kpa-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--kl);background:var(--ks);color:var(--ki);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.kpa-btn:hover{border-color:var(--ka)}
 .kpa-btn.pri{background:var(--ka);border-color:var(--ka);color:#fff}.kpa-btn:disabled{opacity:.45;cursor:not-allowed}
 .kpa-sum{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.kpa-sum .s{display:grid;gap:2px;min-width:120px;padding:10px 14px;border-radius:12px;background:var(--ks);border:1px solid var(--kl)}
 .kpa-sum .s b{font-size:24px;line-height:1.15}.kpa-sum .s span{font-size:12px;color:var(--km);font-weight:700}
-.kpa-sum .s.bad{border-color:color-mix(in srgb,var(--bad) 35%,var(--kl))}.kpa-sum .s.bad b{color:var(--bad)}.kpa-sum .s.mid{border-color:color-mix(in srgb,var(--mid) 35%,var(--kl))}.kpa-sum .s.mid b{color:var(--mid)}
+.kpa-sum .s.is-bad{border-color:color-mix(in srgb,var(--bad) 35%,var(--kl))}.kpa-sum .s.is-bad b{color:var(--bad)}.kpa-sum .s.is-mid{border-color:color-mix(in srgb,var(--mid) 35%,var(--kl))}.kpa-sum .s.is-mid b{color:var(--mid)}
 .kpa-sum .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.kpa .ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--kis)}
 .kpa-stu{border:1px solid var(--kl);border-radius:14px;background:var(--ks);padding:14px 16px;display:grid;gap:10px}
 .kpa-stu header{display:flex;align-items:center;gap:8px}.kpa-stu header b{font-size:16px}.kpa-stu header em{font-style:normal;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
@@ -595,22 +646,40 @@ const CSS = `
 .kpa-list button{width:100%;display:grid;gap:4px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:var(--ki);font:inherit;text-align:left;cursor:pointer}
 .kpa-list button:hover{background:var(--ks2)}.kpa-list button.on{background:color-mix(in srgb,var(--ka) 10%,var(--ks));box-shadow:inset 3px 0 0 var(--ka)}
 .kpa-list b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpa-list .chips{display:flex;flex-wrap:wrap;gap:4px}
-.kpa-list em{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--ks2);color:var(--km)}.kpa-list em.bad{background:var(--bad-bg);color:var(--bad)}.kpa-list em.mid{background:var(--mid-bg);color:var(--mid)}.kpa-list em.ok{background:var(--good-bg);color:var(--good)}
 .kpa-none{margin:0;padding:16px;font-size:13px;color:var(--km);text-align:center}
 .kpa-detail{display:grid;gap:12px;padding:16px;border:1px solid var(--kl);border-radius:14px;background:var(--ks);min-width:0}
 .kpa-detail>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kpa-detail>header>b{font-size:18px;letter-spacing:-.01em}.kpa-detail .acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
-.kpa .tag{display:inline-flex;align-items:center;font-style:normal;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--ks2);color:var(--kis);white-space:nowrap}
-.kpa .tag.bad{background:var(--bad-bg);color:var(--bad)}.kpa .tag.mid{background:var(--mid-bg);color:var(--mid)}.kpa .tag.fine{background:color-mix(in srgb,var(--info) 10%,var(--ks));color:var(--info)}.kpa .tag.ok{background:var(--good-bg);color:var(--good)}
-.kpa-guide{margin:0;padding:10px 12px;border-radius:10px;font-size:13px;background:var(--ks2);color:var(--kis)}.kpa-guide.bad{background:var(--bad-bg)}.kpa-guide.mid{background:var(--mid-bg)}.kpa-guide b{color:var(--ki)}
-.kpa .kpa-st{width:100%;border-collapse:collapse;font-size:13px}
-.kpa .kpa-st :is(th,td){padding:9px 10px;border:0;border-bottom:1px solid var(--kl);text-align:left!important;background:transparent;vertical-align:middle;font-weight:500;white-space:nowrap}
-.kpa .kpa-st thead th{font-size:12px;font-weight:700;color:var(--km);background:var(--ks2)}.kpa .kpa-st tbody th{font-weight:700;color:var(--ki)}
-.kpa .kpa-st .r{text-align:right!important}.kpa .kpa-st td.big b{font-size:15px}
-.kpa .kpa-st tr.bad td.big b{color:var(--bad)}.kpa .kpa-st tr.mid td.big b{color:var(--mid)}.kpa .kpa-st tr.fine td.big b{color:var(--info)}.kpa .kpa-st tr.ok td.big b{color:var(--good)}
-.kpa .kpa-st tbody tr.bad{background:color-mix(in srgb,var(--bad) 6%,transparent)}.kpa .kpa-st tbody tr.mid{background:color-mix(in srgb,var(--mid) 6%,transparent)}
-.kpa .kpa-st tbody :is(th,td){background:transparent!important}.kpa .kpa-st.book tr:not(.picked) td,.kpa .kpa-st.book tr:not(.picked) th{opacity:.55}.kpa .kpa-st.book tr:not(.picked) td:first-child{opacity:1}.kpa .kpa-st td.room{color:var(--ka);font-weight:800}
-.kpa .kpa-st .muted{color:var(--km);font-size:12px}
-.kpa .kpa-st td.dates{white-space:normal;min-width:200px}.kpa .kpa-st td.dates span{display:inline-block;margin:1px 3px 1px 0;padding:1px 7px;border-radius:6px;background:var(--ks2);font-size:12px;font-weight:600}
+.kpa .tag{display:inline-flex;align-items:center;font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--ks2);color:var(--kis);white-space:nowrap;line-height:1.3}
+.kpa :is(.tag,.kpa-list em).k-bad{background:var(--bad-bg);color:var(--bad)}.kpa :is(.tag,.kpa-list em).k-mid{background:var(--mid-bg);color:var(--mid)}.kpa :is(.tag,.kpa-list em).k-fine{background:color-mix(in srgb,var(--info) 10%,var(--ks));color:var(--info)}.kpa :is(.tag,.kpa-list em).k-ok{background:var(--good-bg);color:var(--good)}
+.kpa-list button{grid-template-columns:minmax(0,1fr) auto;align-items:center}.kpa-list .nm{display:grid;gap:4px;min-width:0}
+.kpa-list em{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--ks2);color:var(--km)}
+.kpa .worst{display:grid;justify-items:end;line-height:1.1;font-size:18px;font-weight:800;min-width:38px}.kpa .worst small{font-size:10.5px;font-weight:700;color:var(--km)}
+.kpa .worst.k-bad{color:var(--bad)}.kpa .worst.k-mid{color:var(--mid)}.kpa .worst.k-fine{color:var(--info)}.kpa .worst.k-ok small{color:var(--good)}
+.kpa-guide{margin:0;padding:10px 12px;border-radius:10px;font-size:13px;background:var(--ks2);color:var(--kis)}.kpa-guide.k-bad{background:var(--bad-bg)}.kpa-guide.k-mid{background:var(--mid-bg)}.kpa-guide b{color:var(--ki)}
+.kpa .kpa-st{width:100%;border-collapse:collapse;font-size:13px;table-layout:auto}
+.kpa .kpa-st :is(th,td){height:44px;padding:8px 10px;border:1px solid var(--kl)!important;text-align:center!important;vertical-align:middle!important;background:transparent!important;font-weight:500;white-space:nowrap;line-height:1.35}
+.kpa .kpa-st thead th{height:auto;padding:9px 10px;font-size:12px;font-weight:700;color:var(--kis);background:var(--ks2)!important}.kpa .kpa-st thead th small{display:block;font-size:10.5px;font-weight:600;color:var(--km)}
+.kpa .kpa-st tbody th{font-weight:700;color:var(--ki)}.kpa .kpa-st .c-name{min-width:120px}
+.kpa .kpa-st td.big b{font-size:16px}.kpa .kpa-st tr.k-bad td.big b{color:var(--bad)}.kpa .kpa-st tr.k-mid td.big b{color:var(--mid)}.kpa .kpa-st tr.k-fine td.big b{color:var(--info)}.kpa .kpa-st tr.k-ok td.big b{color:var(--good)}
+.kpa .kpa-st tbody tr.k-bad :is(th,td){background:color-mix(in srgb,var(--bad) 6%,transparent)!important}.kpa .kpa-st tbody tr.k-mid :is(th,td){background:color-mix(in srgb,var(--mid) 7%,transparent)!important}
+.kpa .kpa-st .muted{color:var(--km)}.kpa .kpa-st td.room{color:var(--ka);font-weight:800}.kpa .kpa-st b.plus{color:var(--ka)}
+.kpa .kpa-st.book tr.unpicked :is(th,td):not(:first-child){color:var(--km)}.kpa .kpa-st.book tr.unpicked .tag{opacity:.6}
+.kpa .kpa-st tr.kpa-okrow td{height:auto;padding:0}.kpa .kpa-st tr.kpa-okrow button{width:100%;height:38px;border:0;background:var(--ks2);color:var(--ka);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.kpa .kpa-link{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ka);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.kpa .rng{display:flex;align-items:center;gap:6px}.kpa .rng em{font-style:normal;color:var(--km)}
+.kpa .kpa-chip{height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--kl);background:var(--ks);color:var(--kis);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}.kpa .kpa-chip:hover{border-color:var(--ka);color:var(--ka)}
+.kpa-preview{display:grid;gap:8px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--ka);background:color-mix(in srgb,var(--ka) 6%,var(--ks))}
+.kpa :is(.kpa-preview,.kpa-cal-wrap) .ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.kpa .ph>b{font-size:15px}.kpa .ph>span:not(.acts):not(.lg){font-size:13px;color:var(--kis)}.kpa .ph .acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.kpa-cal-wrap{display:grid;gap:10px}.kpa .lg{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;color:var(--kis)}.kpa .lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:-5px}
+.kpa .lg i.new{background:var(--ka)}.kpa .lg i.saved{background:var(--km)}.kpa .lg i.abs{background:var(--bad-bg);border:1px solid var(--bad)}.kpa .lg i.off{background:var(--ks2);border:1px solid var(--kl)}
+.kpa-pcal{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.kpa-pcal .mo{border:1px solid var(--kl);border-radius:12px;padding:8px;background:var(--ks)}.kpa-pcal .mh{display:flex;align-items:baseline;gap:8px;margin:0 2px 6px}.kpa-pcal .mh b{font-size:14px}.kpa-pcal .mh small{font-size:12px;color:var(--ka);font-weight:700}
+.kpa-pcal .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.kpa-pcal .wd{text-align:center;font-size:11px;font-weight:700;color:var(--km)}
+.kpa-pcal .c{min-height:48px;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:3px;border-radius:7px;border:1px solid var(--kl);background:var(--ks)}
+.kpa-pcal .c i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--km);line-height:1.2}
+.kpa-pcal .c.off{background:var(--ks2);border-color:transparent}.kpa-pcal .c.abs{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}.kpa-pcal .c.abs i{color:var(--bad)}.kpa-pcal .c.out{opacity:.45}
+.kpa-pcal .chip{display:block;width:100%;border:0;border-radius:5px;padding:1px 2px;font:inherit;font-size:10.5px;letter-spacing:-.03em;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpa-pcal .chip.saved{background:var(--ks2);color:var(--kis);border:1px solid var(--kl)}.kpa-pcal .chip.new{background:var(--ka);color:#fff;cursor:pointer}.kpa-pcal .chip.new:hover{text-decoration:line-through}
 .kpa-more{justify-self:start;border:0;background:transparent;color:var(--ka);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:2px 0}
 .kpa-opts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;padding:12px;border-radius:12px;background:var(--ks2)}
 .kpa-note{margin:0;font-size:12px;line-height:1.55;color:var(--km)}
