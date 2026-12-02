@@ -1,18 +1,19 @@
 // 최성보 '출결·추가학습': 출석 2/3 이수 기준까지 과목별 여유(안전 카운트)를 날마다 세고, 추가학습(예방지도) 출석부를 만들어요.
-// 1) 담임이 나이스 '과목별 이수 현황'·'개인별 출결 현황'을 기준일에 내려받아 올림 → 2) 그 다음 날부터 출결은 여기서 입력
-// 3) 현황표에서 남은 등교일·여유·미도달 확정을 한눈에 → 4) 결석하지 않은 날로 추가학습 출석부를 만들고 인쇄
+// 단계: ① 자료 올리기(나이스 과목별 이수 현황·개인별 출결 현황·학생별 프로그램 시수) → ② 현황(학생별 카드)
+// → ③ 출결 입력(남은 등교일 표·달력) → ④ 추가학습 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Plus, Printer, Trash2, Upload, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, guidanceText, pickSessionDates } from "./preventAttendance.js";
 
 const semesterNow = (d = new Date()) => (d.getMonth() + 1 >= 3 && d.getMonth() + 1 <= 7 ? "1" : "2");
 const keyOf = (year, sem) => `kd_min_prevent_v1:${year}:${sem}`;
-const EMPTY = { baseDate: "", endDate: "", offDays: [], students: {}, absences: {}, programs: {}, sessions: {}, teachers: {} };
+const EMPTY = { baseDate: "", endDate: "", offDays: [], students: {}, absences: {}, programs: {}, sessions: {}, teachers: {}, maxHours: {}, uploads: {} };
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const md = iso => { const d = dateOf(iso); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
-const STATUS = { ok: ["충족", "ok"], possible: ["가능", "mid"], fail: ["미도달 확정", "bad"] };
+const creditOf = row => Math.max(1, Math.round((Number(row?.credit) || Number(row?.total) || 16) / 16));
+const toneOf = st => (st.status === "fail" ? "bad" : st.status === "ok" ? "ok" : st.safe <= 2 ? "mid" : "fine");
 
 async function readSheets(file) {
   const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
@@ -20,167 +21,308 @@ async function readSheets(file) {
   return wb.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" }) }));
 }
 
-export default function PreventAttendance({ roster = {}, academicCalendar = {}, weeklyOf = null, actor = null, showToast = () => {}, grade = "2" }) {
+export default function PreventAttendance({ roster = {}, academicCalendar = {}, weeklyOf = null, actor = null, showToast = () => {} }) {
   const year = schoolYearOf(); const [sem, setSem] = useState(semesterNow());
   const key = keyOf(year, sem);
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState("table");
-  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState("");
   const today = isoOf(new Date());
-  useEffect(() => { let on = true; setData(null); readStorage(key, EMPTY).then(v => { if (on) setData({ ...EMPTY, ...(v || {}) }); }); return () => { on = false; }; }, [key]);
+  useEffect(() => { let on = true; setData(null); readStorage(key, EMPTY).then(v => { if (!on) return; const d = { ...EMPTY, ...(v || {}) }; setData(d); setStep(s => s || (Object.keys(d.students || {}).length ? "status" : "upload")); }); return () => { on = false; }; }, [key]);
   const save = async (fn, msg) => {
     const result = await updateStorage(key, EMPTY, cur => fn({ ...EMPTY, ...(cur || {}) }));
     if (result?.ok === false) { showToast(result.error || "저장하지 못했어요.", "error"); return false; }
     setData({ ...EMPTY, ...(result?.value || {}) }); if (msg) showToast(msg, "success"); return true;
   };
   const by = actor?.name || actor?.id || "교사";
-
-  // 이름 → 학번(학년 전체 명단에서 이름이 하나뿐일 때)
   const resolveName = useMemo(() => { const map = new Map(); Object.entries(roster || {}).forEach(([sid, s]) => { const n = String(s?.name || "").trim(); if (!n) return; map.set(n, map.has(n) ? "" : sid); }); return n => map.get(String(n || "").trim()) || ""; }, [roster]);
 
-  // 등교일·쉬는 날
   const off = useMemo(() => offDaysFrom(academicCalendar, data?.offDays || []), [academicCalendar, data?.offDays]);
-  const endGuess = useMemo(() => { const ev = (academicCalendar?.events || []).filter(e => /방학식|종업식|겨울\s*방학|여름\s*방학/.test(e.label || "")).map(e => e.date).filter(d => d > (data?.baseDate || today)).sort()[0]; return ev ? isoOf(new Date(dateOf(ev).getTime() - 0)) : ""; }, [academicCalendar, data?.baseDate, today]);
+  const endGuess = useMemo(() => (academicCalendar?.events || []).filter(e => /방학식|종업식/.test(e.label || "")).map(e => e.date).filter(d => d > (data?.baseDate || today)).sort()[0] || "", [academicCalendar, data?.baseDate, today]);
   const endDate = data?.endDate || endGuess;
   const days = useMemo(() => { if (!data?.baseDate || !endDate) return []; const d = dateOf(data.baseDate); d.setDate(d.getDate() + 1); return schoolDays(isoOf(d), endDate, off); }, [data?.baseDate, endDate, off]);
-  const leftDays = days.filter(d => d > today).length;
-
+  const leftDays = days.filter(d => d >= today).length;
   const sids = useMemo(() => Object.keys(data?.students || {}).sort(), [data?.students]);
   const weeklyCache = useMemo(() => { const out = {}; if (weeklyOf) sids.forEach(sid => { try { out[sid] = weeklyOf(sid); } catch { out[sid] = null; } }); return out; }, [weeklyOf, sids]);
+  const sessionsFor = subject => Object.entries(data?.sessions || {}).filter(([s]) => sameSubject(s, subject)).flatMap(([, list]) => list);
   const statusOf = (sid, row) => {
-    const sess = sessionHours(Object.entries(data.sessions || {}).filter(([subject]) => sameSubject(subject, row.subject)).flatMap(([, list]) => list), sid).total;
-    const extra = programHours(data.programs?.[sid], row.subject) + sess;
+    const sess = sessionHours(sessionsFor(row.subject), sid).total;
+    const prog = programHours(data.programs?.[sid], row.subject);
     const abs = Object.fromEntries(Object.entries(data.absences?.[sid] || {}).filter(([d]) => d > data.baseDate));
-    return { ...subjectStatus({ row, days, today, absences: abs, weekly: weeklyCache[sid], extra }), sess, prog: programHours(data.programs?.[sid], row.subject) };
+    return { ...subjectStatus({ row, days, today, absences: abs, weekly: weeklyCache[sid], extra: prog + sess }), sess, prog };
   };
   const subjects = useMemo(() => { const set = []; sids.forEach(sid => (data.students[sid].subjects || []).forEach(r => { if (!set.some(s => sameSubject(s, r.subject))) set.push(r.subject); })); return set.sort((a, b) => a.localeCompare(b, "ko")); }, [data?.students, sids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <div className="kpa"><style>{CSS}</style><p className="nil"><Loader2 size={15} className="spin" /> 불러오는 중이에요.</p></div>;
   const nameOf = sid => data.students[sid]?.name || roster?.[sid]?.name || sid;
   const label = sid => `${Number(sid.slice(1, 3))}-${Number(sid.slice(3, 5))} ${nameOf(sid)}`;
+  const all = sids.flatMap(sid => (data.students[sid].subjects || []).map(row => statusOf(sid, row)));
+  const failN = all.filter(s => s.status === "fail").length, riskN = all.filter(s => s.status === "possible" && s.safe <= 2).length;
+  const sessN = Object.values(data.sessions || {}).reduce((a, l) => a + l.length, 0);
+  const cur = step || (sids.length ? "status" : "upload");
+  const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "추가학습 출석부", `차시 ${sessN}개`]];
+  const next = { upload: "status", status: "attend", attend: "book" }[cur];
+  const common = { data, save, sids, label, nameOf, statusOf, days, off, today, subjects, endDate, by, showToast, year, sem };
 
   return <div className="kpa"><style>{CSS}</style>
-    <div className="top">
-      <div className="kpi"><small>학기</small><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></div>
-      <div className="kpi"><small>나이스 기준일</small><b>{data.baseDate ? md(data.baseDate) : "올린 자료 없음"}</b></div>
-      <div className="kpi"><small>학기 끝(마지막 수업일)</small><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></div>
-      <div className="kpi big"><small>남은 등교일</small><b>{endDate ? `${leftDays}일` : "학기 끝을 정해 주세요"}</b></div>
-      <div className="kpi"><small>대상 학생</small><b>{sids.length}명</b></div>
+    <div className="kpa-head">
+      <div className="kpa-title"><b>출결·추가학습</b><span>출석 2/3 이수 기준까지 남은 여유를 세고, 등교한 날로 추가학습 출석부를 만들어요.</span></div>
+      <div className="kpa-meta">
+        <label><span>학기</span><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></label>
+        <label><span>마지막 수업일</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></label>
+        <div className="big"><span>남은 등교일</span><b>{endDate ? `${leftDays}일` : "-"}</b></div>
+      </div>
     </div>
-    <div className="tabs" role="tablist">{[["table", "현황표"], ["calendar", "출결 입력·달력"], ["sessions", "추가학습 출석부"], ["upload", "자료 올리기"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {!sids.length && tab !== "upload" && <p className="nil">아직 대상 학생이 없어요. '자료 올리기'에서 나이스 '과목별 이수 현황' 파일을 올려 주세요.</p>}
-    {tab === "table" && sids.length > 0 && <StatusTable sids={sids} subjects={subjects} data={data} statusOf={statusOf} label={label} leftDays={leftDays} />}
-    {tab === "calendar" && sids.length > 0 && <AttendanceInput sids={sids} data={data} days={days} off={off} today={today} label={label} save={save} by={by} />}
-    {tab === "sessions" && sids.length > 0 && <SessionBook sids={sids} subjects={subjects} data={data} days={days} off={off} today={today} label={label} nameOf={nameOf} save={save} statusOf={statusOf} year={year} sem={sem} />}
-    {tab === "upload" && <UploadPane data={data} save={save} busy={busy} setBusy={setBusy} resolveName={resolveName} showToast={showToast} label={label} by={by} />}
+    <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => setStep(k)}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
+    {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
+    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} />}
+    {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
+    {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
+    {cur === "book" && sids.length > 0 && <BookStep {...common} sessionsFor={sessionsFor} />}
+    {next && (cur === "upload" ? sids.length > 0 : true) && <div className="kpa-next"><button type="button" data-kdn-bare onClick={() => setStep(next)}>다음: {STEPS.find(s => s[0] === next)[1]} <ArrowRight size={15} /></button></div>}
   </div>;
 }
 
-// ── 현황표: 학생 × 과목, 칸마다 안전 카운트(앞으로 결석해도 되는 시수) ──
-function StatusTable({ sids, subjects, data, statusOf, label, leftDays }) {
+// ── ① 자료 올리기: 파일 3종 + 학생별 반영 상태표 ──
+function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const stamp = kind => ({ [kind]: { at: new Date().toISOString(), by } });
+  const run = async (files, kind) => {
+    setBusy(kind); const notes = [];
+    try {
+      for (const file of files) {
+        const sheets = await readSheets(file);
+        if (kind === "status") {
+          const r = parseSubjectStatusSheets(sheets, { resolveName }); const n = Object.keys(r.students).length;
+          if (!n) { notes.push(`${file.name}: 과목별 이수 현황(머리글 '과목명'·'총 수업시수')을 찾지 못했어요.`); continue; }
+          await save(v => ({ ...v, students: { ...v.students, ...Object.fromEntries(Object.entries(r.students).map(([sid, s]) => [sid, { ...s, uploadedAt: new Date().toISOString() }])) }, uploads: { ...v.uploads, ...stamp("status") } }));
+          notes.push(`${file.name}: 학생 ${n}명${r.unmatched.length ? ` (이름으로 못 찾은 시트 ${r.unmatched.length}개)` : ""}`);
+        } else if (kind === "att") {
+          let n = 0;
+          for (const sh of sheets) {
+            const r = parseAttendanceRows(sh.rows, { resolveName }); const ids = Object.keys(r.absences); if (!ids.length) continue; n += ids.length;
+            await save(v => { const abs = { ...(v.absences || {}) }; const att = { ...(v.attBase || {}) }; ids.forEach(sid => { const kept = Object.fromEntries(Object.entries(abs[sid] || {}).filter(([d, e]) => e.src === "web" && d > (r.to || ""))); abs[sid] = { ...Object.fromEntries(Object.entries(r.absences[sid]).map(([d, e]) => [d, { ...e, src: "neis" }])), ...kept }; att[sid] = r.to || ""; }); return { ...v, absences: abs, attBase: att, baseDate: r.to && r.to > (v.baseDate || "") ? r.to : v.baseDate, attFrom: r.from && (!v.attFrom || r.from < v.attFrom) ? r.from : v.attFrom, uploads: { ...v.uploads, ...stamp("att") } }; });
+          }
+          notes.push(n ? `${file.name}: 학생 ${n}명 출결` : `${file.name}: 출결 현황(머리글 '출결일자'·'출결구분')을 찾지 못했어요.`);
+        } else {
+          const r = parseProgramRows(sheets[0]?.rows || []); const n = Object.keys(r).length;
+          if (!n) { notes.push(`${file.name}: 학번·프로그램 열을 찾지 못했어요.`); continue; }
+          await save(v => ({ ...v, programs: r, uploads: { ...v.uploads, ...stamp("prog") } }));
+          notes.push(`${file.name}: 학생 ${n}명 프로그램 시수`);
+        }
+      }
+    } catch (e) { notes.push(`읽지 못했어요: ${e.message}`); }
+    setBusy(""); setMsg(notes.join(" · ")); if (notes.length) showToast(notes[notes.length - 1], "success");
+  };
+  const up = data.uploads || {};
+  const card = (kind, n, title, desc, done) => <label className={`kpa-up${done ? " done" : ""}`}>
+    <span className="no">{done ? <Check size={16} /> : n}</span>
+    <span className="tx"><b>{title}</b><small>{desc}</small>{done && <em>반영됨 · {new Date(up[kind]?.at || 0).toLocaleDateString("ko-KR")} {up[kind]?.by || ""}</em>}</span>
+    <span className="bt">{busy === kind ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} 파일 고르기</span>
+    <input type="file" accept=".xlsx,.xls" multiple hidden disabled={!!busy} onChange={e => { const f = Array.from(e.target.files || []); e.target.value = ""; if (f.length) run(f, kind); }} />
+  </label>;
+  return <>
+    <div className="kpa-ups">
+      {card("status", 1, "과목별 이수 현황", "나이스에서 학생마다 내려받은 파일. 여러 개를 한 번에 골라도 돼요. 이 학생들이 대상이에요.", sids.length > 0)}
+      {card("att", 2, "개인별 출결 현황", "나이스 '개인별 출결 현황'. 기간 끝날이 기준일이 되고, 그다음 날부터는 ③ 출결 입력에서 이어서 적어요.", !!data.baseDate)}
+      {card("prog", 3, "학생별 프로그램 시수", "교수부 파일. 괄호 안 과목은 그 과목에만, 과목이 없는 시수는 모든 과목에 인정 시수로 더해요.", Object.keys(data.programs || {}).length > 0)}
+    </div>
+    {msg && <p className="kpa-msg">{msg}</p>}
+    <div className="kpa-card">
+      <div className="kpa-card-h"><b>반영 상태</b><small>학생마다 세 자료가 들어갔는지 확인해요</small></div>
+      <table className="kpa-table"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th /></tr></thead>
+        <tbody>{sids.length ? sids.map(sid => { const s = data.students[sid]; const abs = Object.values(data.absences?.[sid] || {}); const p = data.programs?.[sid];
+          return <tr key={sid}><th>{label(sid)}</th>
+            <td><span className="pill ok"><Check size={12} /> {s.subjects.length}과목</span></td>
+            <td>{abs.length ? <span className="pill ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill no">없음</span>}</td>
+            <td>{p ? <span className="pill ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill no">없음(0시간)</span>}</td>
+            <td><button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?`)) save(v => { const st = { ...v.students }; delete st[sid]; return { ...v, students: st }; }); }}><X size={13} /> 빼기</button></td></tr>; })
+          : <tr><td colSpan={5} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table>
+    </div>
+  </>;
+}
+
+// ── ② 현황: 학생마다 카드, 과목은 위험한 순서로 ──
+function StatusStep({ data, sids, label, statusOf, failN, riskN, leftDays, year, sem, nameOf }) {
   const [onlyRisk, setOnlyRisk] = useState(false);
-  const cells = sids.map(sid => ({ sid, list: subjects.map(subject => { const row = (data.students[sid].subjects || []).find(r => sameSubject(r.subject, subject)); return row ? { row, st: statusOf(sid, row) } : null; }) }));
-  const all = cells.flatMap(c => c.list.filter(Boolean));
-  const fail = all.filter(c => c.st.status === "fail").length, risk = all.filter(c => c.st.status === "possible" && c.st.safe <= 2).length;
-  const rows = onlyRisk ? cells.filter(c => c.list.some(x => x && (x.st.status === "fail" || x.st.safe <= 2))) : cells;
+  const cards = sids.map(sid => { const list = (data.students[sid].subjects || []).map(row => ({ row, st: statusOf(sid, row) })).sort((a, b) => (a.st.status === "fail" ? -1000 + a.st.safe : a.st.status === "ok" ? 1000 : a.st.safe) - (b.st.status === "fail" ? -1000 + b.st.safe : b.st.status === "ok" ? 1000 : b.st.safe)); return { sid, list, fail: list.filter(x => x.st.status === "fail").length, risk: list.filter(x => x.st.status === "possible" && x.st.safe <= 2).length }; })
+    .filter(c => !onlyRisk || c.fail || c.risk);
   return <>
-    <div className="sum"><span className="bad">미도달 확정 <b>{fail}</b>과목</span><span className="mid">위험(여유 2시간 이하) <b>{risk}</b>과목</span><span>남은 등교일 <b>{leftDays}</b>일</span>
-      <label className="ck"><input type="checkbox" checked={onlyRisk} onChange={e => setOnlyRisk(e.target.checked)} /> 위험한 학생만</label>
-      <small>칸의 큰 숫자 = 앞으로 결석해도 되는 시수(안전 카운트). 학점당 시수의 2/3 이상(올림) 출석, 프로그램·추가학습 인정 시수 포함</small></div>
-    <div className="grid-wrap"><table className="grid">
-      <thead><tr><th className="st">학생</th>{subjects.map(s => <th key={s}>{s}</th>)}</tr></thead>
-      <tbody>{rows.map(({ sid, list }) => <tr key={sid}><th className="st">{label(sid)}</th>{list.map((c, i) => !c ? <td key={i} className="c-na">-</td> : (() => { const { st } = c; const tone = st.status === "fail" ? "c-bad" : st.status === "ok" ? "c-ok" : st.safe <= 2 ? "c-mid" : "c-fine";
-        return <td key={i} className={tone} title={`필요 출석 ${st.need}시간 · 현재 출석 ${st.att} · 남은 수업 ${st.future}\n인정 시수 ${st.extra} (프로그램 ${st.prog} · 추가학습 ${st.sess})`}>
-          <b>{st.status === "fail" ? `-${st.short}` : st.status === "ok" ? "충족" : st.safe}</b>
-          <small>{st.status === "fail" ? "미도달 확정" : st.status === "ok" ? `출석 ${st.att + st.extra}/${st.need}` : `${st.att + st.extra}/${st.need} · 남은 ${st.future}`}</small></td>; })())}</tr>)}</tbody>
-    </table></div>
+    <div className="kpa-sum">
+      <div className="s bad"><b>{failN}</b><span>미도달 확정 과목</span></div>
+      <div className="s mid"><b>{riskN}</b><span>위험(결석 여유 2시간 이하)</span></div>
+      <div className="s"><b>{leftDays}</b><span>남은 등교일</span></div>
+      <div className="tools"><label className="ck"><input type="checkbox" checked={onlyRisk} onChange={e => setOnlyRisk(e.target.checked)} /> 위험한 학생만</label>
+        <button type="button" data-kdn-bare className="kpa-btn" onClick={() => printGuides({ cards, label, nameOf, year, sem })}><Printer size={15} /> 학생별 안내문 인쇄</button></div>
+    </div>
+    <p className="kpa-help">큰 숫자는 <b>앞으로 결석해도 되는 시수</b>예요. 학점당 시수의 2/3 이상(올림) 출석해야 하고, 프로그램·추가학습 인정 시수를 더해서 세요.</p>
+    {cards.map(({ sid, list, fail, risk }) => <section key={sid} className="kpa-stu">
+      <header><b>{label(sid)}</b>{fail > 0 && <em className="bad">미도달 확정 {fail}</em>}{risk > 0 && <em className="mid">위험 {risk}</em>}{!fail && !risk && <em className="ok">안정</em>}</header>
+      <div className="tiles">{list.map(({ row, st }) => <div key={row.subject} className={`tile ${toneOf(st)}`} title={guidanceText(st)}>
+        <span className="sj">{row.subject}</span>
+        <b>{st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b>
+        <small>{st.status === "fail" ? "미도달 확정" : st.status === "ok" ? `출석 ${st.att + st.extra}/${st.need}` : `결석 여유 · 남은 수업 ${st.future}`}</small>
+        <span className="bar"><i style={{ width: `${Math.min(100, ((st.att + st.extra) / Math.max(1, st.need)) * 100)}%` }} /></span>
+        <small className="sub">출석 {st.att}{st.extra ? ` + 인정 ${st.extra}` : ""} / 필요 {st.need}</small>
+      </div>)}</div>
+    </section>)}
   </>;
 }
+function printGuides({ cards, label, year, sem }) {
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const w = window.open("", "_blank"); if (!w) return;
+  const body = cards.map(({ sid, list }) => `<section><h1>${esc(label(sid))} · ${year}학년도 ${sem}학기 과목별 출석 이수 현황</h1><p class="d">${new Date().toLocaleDateString("ko-KR")} 기준</p>
+  <table><thead><tr><th>과목명</th><th>총 수업시수</th><th>필요 출석</th><th>출석(인정 포함)</th><th>남은 수업</th><th>결석 여유</th><th>안내</th></tr></thead><tbody>${list.map(({ row, st }) => `<tr class="${toneOf(st)}"><td>${esc(row.subject)}</td><td>${row.total}${row.credit ? `(${row.credit})` : ""}</td><td>${st.need}</td><td>${st.att + st.extra}</td><td>${st.future}</td><td><b>${st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td><td class="g">${esc(guidanceText(st))}</td></tr>`).join("")}</tbody></table></section>`).join("");
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>학생별 출석 이수 안내</title><style>@page{size:A4;margin:14mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:12px}section{page-break-after:always}h1{font-size:17px;margin:0 0 4px}.d{margin:0 0 10px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:6px 5px;text-align:center}th{background:#eee}td.g{text-align:left}tr.bad td{background:#fde2e2}tr.mid td{background:#fff3d6}tr.ok td{background:#e6f6ea}</style></head><body>${body}<script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.close();
+}
 
-// ── 출결 입력: 날짜를 고르고 학생마다 등교·결석·지각/조퇴(교시), 아래에 학생별 달력 ──
-function AttendanceInput({ sids, data, days, off, today, label, save, by }) {
-  const editable = days.filter(d => d <= today);
-  const [date, setDate] = useState(editable[editable.length - 1] || days[0] || today);
+// ── ③ 출결 입력: 남은 등교일 표(학생 × 날짜) + 고른 학생 큰 달력 ──
+const CYCLE = [null, { kind: "미인정결석" }, { kind: "질병결석" }, { kind: "출석인정결석" }];
+function AttendStep({ data, save, sids, label, days, off, today, by }) {
   const [sel, setSel] = useState(sids[0]);
-  const set = (sid, entry) => save(v => { const abs = { ...(v.absences || {}) }; const mine = { ...(abs[sid] || {}) }; if (entry) mine[date] = { ...entry, by, at: new Date().toISOString(), src: "web" }; else delete mine[date]; abs[sid] = mine; return { ...v, absences: abs }; });
-  const allowed = days.includes(date);
+  const [pick, setPick] = useState(null); // { sid, iso }
+  const setEntry = (sid, iso, entry) => save(v => { const abs = { ...(v.absences || {}) }; const mine = { ...(abs[sid] || {}) }; if (entry) mine[iso] = { ...entry, by, at: new Date().toISOString(), src: "web" }; else delete mine[iso]; abs[sid] = mine; return { ...v, absences: abs }; });
+  const cycle = (sid, iso) => { const e = data.absences?.[sid]?.[iso]; const i = e ? CYCLE.findIndex(c => c && c.kind === e.kind) : 0; const nextE = CYCLE[(Math.max(0, i) + 1) % CYCLE.length]; setEntry(sid, iso, nextE ? { ...nextE, periods: [] } : null); };
+  const weeks = []; days.forEach(iso => { const d = dateOf(iso); const monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoOf(monday); const w = weeks.find(x => x.k === k); if (w) w.days.push(iso); else weeks.push({ k, days: [iso] }); });
+  const mark = e => { if (!e) return ""; const eff = absenceEffect(e); if (/출석인정/.test(e.kind || "")) return "인"; if (eff.whole) return /질병/.test(e.kind) ? "병" : "결"; if (eff.periods.length) return `${eff.periods[0]}~${eff.periods[eff.periods.length - 1]}`; return ""; };
+  const cls = e => { if (!e) return ""; const eff = absenceEffect(e); return /출석인정/.test(e.kind || "") ? "ack" : eff.whole ? "abs" : eff.periods.length ? "part" : ""; };
   return <>
-    <div className="row"><label className="fld"><span>날짜</span><input type="date" value={date} min={days[0]} max={today} onChange={e => setDate(e.target.value)} /></label>
-      <span className="hint">{!allowed ? (date <= data.baseDate ? "나이스 기준일까지는 올린 출결을 그대로 써요." : off.has(date) || [0, 6].includes(dateOf(date).getDay()) ? "등교일이 아니에요(주말·휴업일)." : "학기 끝 뒤예요.") : `${md(date)} 출결 · 기본은 등교예요. 결석·지각만 표시해 주세요.`}</span></div>
-    {allowed && <table className="list"><tbody>{sids.map(sid => { const e = data.absences?.[sid]?.[date]; const eff = absenceEffect(e); const state = !e ? "in" : eff.whole ? "abs" : eff.periods.length ? "part" : "in";
-      return <tr key={sid}><th>{label(sid)}</th><td>
-        <button type="button" data-kdn-bare className={state === "in" ? "on in" : ""} onClick={() => set(sid, null)}>등교</button>
-        <button type="button" data-kdn-bare className={state === "abs" ? "on abs" : ""} onClick={() => set(sid, { kind: "미인정결석", periods: [] })}>결석</button>
-        <select value={e && !eff.whole ? (e.periods || []).join(",") : ""} onChange={ev => set(sid, ev.target.value ? { kind: "지각·조퇴", periods: ev.target.value.split(",").map(Number) } : null)} className={state === "part" ? "on part" : ""}>
-          <option value="">지각·조퇴(교시)</option>{[[1], [1, 2], [1, 2, 3], [1, 2, 3, 4], [5, 6, 7], [6, 7], [7], [4, 5, 6, 7]].map(p => <option key={p.join()} value={p.join()}>{p.length > 1 ? `${p[0]}~${p[p.length - 1]}교시` : `${p[0]}교시`}</option>)}</select>
-        {e?.kind && /결석/.test(e.kind) && <select value={e.kind} onChange={ev => set(sid, { kind: ev.target.value, periods: [] })}>{["미인정결석", "질병결석", "기타결석", "출석인정결석"].map(k => <option key={k}>{k}</option>)}</select>}
-      </td></tr>; })}</tbody></table>}
-    <div className="row"><label className="fld"><span>학생 달력</span><select value={sel} onChange={e => setSel(e.target.value)}>{sids.map(sid => <option key={sid} value={sid}>{label(sid)}</option>)}</select></label>
-      <span className="legend"><i className="abs" />결석 <i className="part" />지각·조퇴 <i className="ok" />출석인정 <i className="off" />쉬는 날</span></div>
-    <MonthCalendar absences={data.absences?.[sel] || {}} base={data.baseDate} days={days} off={off} today={today} />
+    <p className="kpa-help">기준일 다음 날부터 마지막 수업일까지의 <b>등교일</b>이에요. 칸을 누를 때마다 <b>등교 → 미인정결석 → 질병결석 → 출석인정 → 등교</b> 순서로 바뀌어요. 지각·조퇴는 아래 달력에서 날짜를 눌러 교시를 골라요. 앞으로의 날은 미리 적을 수 없어요.</p>
+    <div className="kpa-card scroll">
+      <table className="kpa-att"><thead>
+        <tr><th rowSpan={2} className="st">학생</th>{weeks.map(w => <th key={w.k} colSpan={w.days.length} className="wk">{md(w.days[0]).split("(")[0]} 주</th>)}<th rowSpan={2}>결석</th></tr>
+        <tr>{days.map(iso => <th key={iso} className={iso === today ? "today" : ""}>{dateOf(iso).getDate()}<small>{WD[dateOf(iso).getDay()]}</small></th>)}</tr></thead>
+        <tbody>{sids.map(sid => { const abs = data.absences?.[sid] || {}; const n = days.filter(iso => absenceEffect(abs[iso]).whole && !/출석인정/.test(abs[iso]?.kind || "")).length;
+          return <tr key={sid}><th className="st"><button type="button" data-kdn-bare className={sel === sid ? "on" : ""} onClick={() => setSel(sid)}>{label(sid)}</button></th>
+            {days.map(iso => { const e = abs[iso]; const future = iso > today; return <td key={iso} className={`${cls(e)}${future ? " fut" : ""}${iso === today ? " today" : ""}`}><button type="button" data-kdn-bare disabled={future} title={`${md(iso)} ${e?.kind || (future ? "아직" : "등교")}`} onClick={() => cycle(sid, iso)}>{mark(e) || (future ? "" : "·")}</button></td>; })}
+            <td className="n"><b>{n}</b></td></tr>; })}</tbody></table>
+    </div>
+    <div className="kpa-legend"><span><i className="abs" />결석(결·병)</span><span><i className="part" />지각·조퇴(교시)</span><span><i className="ack" />출석인정</span><span><i className="fut" />앞으로</span></div>
+    <BigCalendar sid={sel} sids={sids} setSel={setSel} label={label} data={data} days={days} off={off} today={today} onPick={iso => setPick({ sid: sel, iso })} />
+    {pick && <DayEditor pick={pick} label={label} entry={data.absences?.[pick.sid]?.[pick.iso]} onClose={() => setPick(null)} onSave={entry => { setEntry(pick.sid, pick.iso, entry); setPick(null); }} />}
   </>;
 }
-function MonthCalendar({ absences, base, days, off, today }) {
-  const dates = Object.keys(absences).sort();
-  const start = dates[0] && dates[0] < base ? dates[0] : base || today; const end = days[days.length - 1] || today;
-  const months = []; for (let d = new Date(dateOf(start).getFullYear(), dateOf(start).getMonth(), 1); d <= dateOf(end); d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
-  const daySet = new Set(days);
-  return <div className="months">{months.map(m => { const first = new Date(m); const cells = []; for (let i = 0; i < first.getDay(); i++) cells.push(null); for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) cells.push(isoOf(d));
-    return <div key={m.toISOString()} className="month"><b>{m.getMonth() + 1}월</b><div className="mg">{WD.map(w => <span key={w} className="wd">{w}</span>)}{cells.map((iso, i) => { if (!iso) return <span key={i} />; const e = absences[iso]; const eff = absenceEffect(e); const w = dateOf(iso).getDay();
-      const cls = e ? (eff.whole ? "abs" : eff.periods.length ? "part" : "ok") : (w === 0 || w === 6 || off.has(iso)) ? "off" : iso > today ? "fut" : iso <= base || daySet.has(iso) ? "in" : "";
-      return <span key={iso} className={`d ${cls}${iso === today ? " today" : ""}${iso === base ? " base" : ""}`} title={e ? `${md(iso)} ${e.kind}${e.periods?.length ? ` (${e.periods.join(",")}교시)` : ""}${e.reason ? ` · ${e.reason}` : ""}` : md(iso)}>{dateOf(iso).getDate()}</span>; })}</div></div>; })}</div>;
+function BigCalendar({ sid, sids, setSel, label, data, days, off, today, onPick }) {
+  const abs = data.absences?.[sid] || {};
+  const [month, setMonth] = useState(() => { const d = dateOf(today); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const editable = new Set(days.filter(d => d <= today));
+  const cells = []; for (let i = 0; i < month.getDay(); i++) cells.push(null); for (let d = new Date(month); d.getMonth() === month.getMonth(); d.setDate(d.getDate() + 1)) cells.push(isoOf(d));
+  const list = Object.entries(abs).filter(([, e]) => absenceEffect(e).whole || absenceEffect(e).periods.length || /출석인정/.test(e.kind || "")).sort(([a], [b]) => b.localeCompare(a));
+  const monthAbs = list.filter(([iso]) => iso.startsWith(isoOf(month).slice(0, 7)));
+  return <div className="kpa-cal">
+    <div className="kpa-cal-main">
+      <div className="h"><select value={sid} onChange={e => setSel(e.target.value)}>{sids.map(s => <option key={s} value={s}>{label(s)}</option>)}</select>
+        <span className="nav"><button type="button" data-kdn-bare onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={16} /></button><b>{month.getFullYear()}년 {month.getMonth() + 1}월</b><button type="button" data-kdn-bare onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={16} /></button></span>
+        <small>이번 달 결석·지각 {monthAbs.length}건</small></div>
+      <div className="g">{WD.map(w => <span key={w} className="wd">{w}</span>)}{cells.map((iso, i) => { if (!iso) return <span key={i} />; const e = abs[iso]; const eff = absenceEffect(e); const w = dateOf(iso).getDay(); const isOff = w === 0 || w === 6 || off.has(iso);
+        const c = e ? (/출석인정/.test(e.kind || "") ? "ack" : eff.whole ? "abs" : eff.periods.length ? "part" : "") : isOff ? "off" : iso > today ? "fut" : "";
+        return <button key={iso} type="button" data-kdn-bare disabled={!editable.has(iso)} className={`day ${c}${iso === today ? " today" : ""}${iso === data.baseDate ? " base" : ""}`} onClick={() => onPick(iso)} title={e ? `${e.kind}${e.reason ? ` · ${e.reason}` : ""}` : ""}>
+          <b>{dateOf(iso).getDate()}</b><small>{e ? (eff.periods.length && !eff.whole ? `${e.kind?.replace(/지각|조퇴|결과/, m => m) || ""} ${eff.periods.join(",")}교시` : e.kind) : isOff ? "쉬는 날" : iso === data.baseDate ? "나이스 기준일" : ""}</small></button>; })}</div>
+    </div>
+    <aside className="kpa-cal-side"><b>결석·지각 기록 {list.length}건</b><ul>{list.slice(0, 40).map(([iso, e]) => <li key={iso}><span>{md(iso)}</span><em className={/출석인정/.test(e.kind || "") ? "ack" : absenceEffect(e).whole ? "abs" : "part"}>{e.kind}{absenceEffect(e).periods.length && !absenceEffect(e).whole ? ` ${absenceEffect(e).periods.join(",")}교시` : ""}</em><small>{e.src === "web" ? "홈페이지" : "나이스"}</small></li>)}</ul></aside>
+  </div>;
+}
+function DayEditor({ pick, label, entry, onClose, onSave }) {
+  const [kind, setKind] = useState(entry?.kind || "등교");
+  const [periods, setPeriods] = useState(entry?.periods || []);
+  const partial = /지각|조퇴|결과/.test(kind);
+  return <div className="kpa-modal" role="dialog" aria-label="출결 고치기" onClick={e => { if (e.target === e.currentTarget) onClose(); }}><div className="box">
+    <header><b>{label(pick.sid)} · {md(pick.iso)}</b><button type="button" data-kdn-bare onClick={onClose}><X size={16} /></button></header>
+    <div className="opts">{["등교", "미인정결석", "질병결석", "기타결석", "출석인정결석", "미인정지각", "질병지각", "미인정조퇴", "질병조퇴", "미인정결과"].map(k => <button key={k} type="button" data-kdn-bare className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{k}</button>)}</div>
+    {partial && <div className="per"><span>빠진 교시</span>{[1, 2, 3, 4, 5, 6, 7].map(p => <button key={p} type="button" data-kdn-bare className={periods.includes(p) ? "on" : ""} onClick={() => setPeriods(v => (v.includes(p) ? v.filter(x => x !== p) : [...v, p].sort()))}>{p}</button>)}</div>}
+    <footer><button type="button" data-kdn-bare className="kpa-btn" onClick={onClose}>취소</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => onSave(kind === "등교" ? null : { kind, periods: partial ? periods : [] })}>저장</button></footer>
+  </div></div>;
 }
 
-// ── 추가학습 출석부: 과목·학생을 고르고 차시(날짜·운영방법·시수)를 더해 참여를 표시, 결석한 날은 고를 수 없어요 ──
-function SessionBook({ sids, subjects, data, days, off, today, label, nameOf, save, statusOf, year, sem }) {
+// ── ④ 추가학습 출석부: 과목별 최대 인정 시수만큼 등교한 날로 자동 채우기, 직접 더하기, 인쇄 ──
+function BookStep({ data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
   const [subject, setSubject] = useState(subjects[0] || "");
   const takers = sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject)));
+  const rowOf = sid => (data.students[sid].subjects || []).find(r => sameSubject(r.subject, subject));
   const sessions = data.sessions?.[subject] || [];
+  const credit = creditOf(rowOf(takers[0]));
+  const maxH = Number(data.maxHours?.[subject]) || credit * 3;
+  const [opt, setOpt] = useState({ mode: "order", method: "번갈아", from: "", to: "" });
   const [form, setForm] = useState({ date: today, method: PREVENT_METHODS[0], hours: 1 });
-  const absentOn = (sid, iso) => { const eff = absenceEffect(data.absences?.[sid]?.[iso]); return eff.whole; };
+  const absentOn = (sid, iso) => absenceEffect(data.absences?.[sid]?.[iso]).whole;
   const isSchool = iso => { const w = dateOf(iso).getDay(); return w !== 0 && w !== 6 && !off.has(iso); };
   const setSessions = fn => save(v => ({ ...v, sessions: { ...(v.sessions || {}), [subject]: fn(v.sessions?.[subject] || []) } }));
-  const add = () => { if (!isSchool(form.date)) return; const attend = Object.fromEntries(takers.filter(sid => !absentOn(sid, form.date)).map(sid => [sid, true])); setSessions(list => [...list, { id: `s${Date.now().toString(36)}`, ...form, hours: Number(form.hours) || 1, attend }].sort((a, b) => a.date.localeCompare(b.date))); };
+  const teacher = data.teachers?.[subject] || rowOf(takers[0])?.teacher || "";
+  // 학생마다 더 인정받을 수 있는 시수: 최대 − 프로그램 − 이미 받은 추가학습
+  const room = sid => Math.max(0, maxH - programHours(data.programs?.[sid], subject) - sessionHours(sessions, sid).total);
+  const autoFill = () => {
+    const need = Math.max(0, ...takers.map(room));
+    if (!need) { window.alert("모든 학생이 최대 인정 시수를 이미 채웠어요."); return; }
+    // 미래 날짜는 쓰지 않아요. 먼저 나이스 출결 파일 기간 안에서 고르고, 모자라면 기준일 다음 날~오늘에서 더 골라요.
+    const inRange = iso => iso <= today && (!opt.from || iso >= opt.from) && (!opt.to || iso <= opt.to);
+    const excelDays = data.attFrom && data.baseDate ? schoolDays(data.attFrom, data.baseDate, off).filter(inRange) : [];
+    const laterDays = days.filter(inRange);
+    const used = sessions.map(s => s.date); const seed = Date.now() % 100000;
+    const first = pickSessionDates({ days: excelDays, sids: takers, absences: data.absences, used, count: need, mode: opt.mode, need: "any", seed });
+    const second = first.length < need ? pickSessionDates({ days: laterDays, sids: takers, absences: data.absences, used: [...used, ...first], count: need - first.length, mode: opt.mode, need: "any", seed: seed + 7 }) : [];
+    const dates = [...first, ...second].sort();
+    if (!dates.length) { window.alert("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요(오늘 이후 날짜는 쓰지 않아요)."); return; }
+    const methods = opt.method === "번갈아" ? PREVENT_METHODS.filter(m => m !== "정서지원") : [opt.method];
+    const left = Object.fromEntries(takers.map(sid => [sid, room(sid)]));
+    const added = dates.map((iso, i) => { const attend = {}; takers.forEach(sid => { if (left[sid] > 0 && !absentOn(sid, iso)) { attend[sid] = true; left[sid] -= 1; } }); return { id: `s${Date.now().toString(36)}${i}`, date: iso, method: methods[i % methods.length], hours: 1, attend, auto: true }; }).filter(s => Object.keys(s.attend).length);
+    setSessions(list => [...list, ...added].sort((a, b) => a.date.localeCompare(b.date)));
+    window.setTimeout(() => window.alert(`${added.length}차시를 등교한 날로 채웠어요.${dates.length < need ? ` (등교일이 모자라 ${need}차시 중 ${dates.length}차시만)` : ""}`), 50);
+  };
+  const add = () => { if (!isSchool(form.date) || form.date > today) return; const attend = Object.fromEntries(takers.filter(sid => !absentOn(sid, form.date)).map(sid => [sid, true])); setSessions(list => [...list, { id: `s${Date.now().toString(36)}`, ...form, hours: Number(form.hours) || 1, attend }].sort((a, b) => a.date.localeCompare(b.date))); };
   const toggle = (id, sid) => setSessions(list => list.map(s => (s.id === id ? { ...s, attend: { ...s.attend, [sid]: !s.attend?.[sid] } } : s)));
-  const remove = id => { if (window.confirm("이 차시를 지울까요?")) setSessions(list => list.filter(s => s.id !== id)); };
-  const teacher = data.teachers?.[subject] || (data.students[takers[0]]?.subjects || []).find(r => sameSubject(r.subject, subject))?.teacher || "";
-  const formAbsent = takers.filter(sid => absentOn(sid, form.date));
+  const remove = id => setSessions(list => list.filter(s => s.id !== id));
   return <>
-    <div className="row">
-      <label className="fld"><span>과목</span><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
-      <label className="fld"><span>담당교사</span><input value={teacher} placeholder="이름" onChange={e => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: e.target.value } }))} /></label>
-      <button type="button" data-kdn-bare className="pbtn" onClick={() => printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
+    <div className="kpa-card">
+      <div className="kpa-row">
+        <label className="fld"><span>과목</span><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
+        <label className="fld"><span>담당교사</span><input value={teacher} placeholder="이름" onChange={e => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: e.target.value } }))} /></label>
+        <label className="fld"><span>최대 인정 시수</span><input type="number" min="0" value={maxH} onChange={e => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(e.target.value) || 0 } }))} style={{ width: 80 }} /></label>
+        <small className="hint">기본은 {credit}학점 × 3 = {credit * 3}시간이에요. 학교 기준에 맞게 바꿔 주세요(프로그램 시수 포함).</small>
+        <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
+      </div>
     </div>
-    <div className="add">
-      <b>차시 더하기</b>
-      <label className="fld"><span>날짜</span><input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></label>
+    <div className="kpa-auto">
+      <div className="t"><Wand2 size={17} /><b>최대 인정 시수만큼 자동 채우기</b><small>학생마다 남은 인정 시수(최대 − 프로그램 − 받은 추가학습)만큼, 결석하지 않은 등교일에 1시간씩 채워요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 오늘 이후 날짜는 넣지 않아요.</small></div>
+      <div className="kpa-row">
+        <label className="fld"><span>날짜 고르기</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="order">앞에서부터 순서대로</option><option value="random">무작위</option></select></label>
+        <label className="fld"><span>운영방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+        <label className="fld"><span>기간 시작</span><input type="date" value={opt.from} onChange={e => setOpt(o => ({ ...o, from: e.target.value }))} /></label>
+        <label className="fld"><span>기간 끝</span><input type="date" value={opt.to} onChange={e => setOpt(o => ({ ...o, to: e.target.value }))} /></label>
+        <button type="button" data-kdn-bare className="kpa-btn pri" onClick={autoFill}>{opt.mode === "random" ? <Shuffle size={15} /> : <CalendarDays size={15} />} 자동 채우기</button>
+      </div>
+    </div>
+    <div className="kpa-row add">
+      <b>직접 더하기</b>
+      <label className="fld"><span>날짜</span><input type="date" max={today} value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></label>
       <label className="fld"><span>운영방법</span><select value={form.method} onChange={e => setForm(f => ({ ...f, method: e.target.value }))}>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
       <label className="fld"><span>시수</span><input type="number" min="1" max="8" value={form.hours} onChange={e => setForm(f => ({ ...f, hours: e.target.value }))} style={{ width: 64 }} /></label>
-      <button type="button" data-kdn-bare className="pbtn pri" disabled={!isSchool(form.date)} onClick={add}><Plus size={15} /> 더하기</button>
-      <small>{!isSchool(form.date) ? "등교일이 아니에요." : formAbsent.length ? `이날 결석한 학생(${formAbsent.map(nameOf).join(", ")})은 빼고 더해요.` : "이날 모든 학생이 등교했어요."}</small>
+      <button type="button" data-kdn-bare className="kpa-btn" disabled={!isSchool(form.date) || form.date > today} onClick={add}><Plus size={15} /> 더하기</button>
+      {sessions.length > 0 && <button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${subject} 차시 ${sessions.length}개를 모두 지울까요?`)) setSessions(() => []); }}><Trash2 size={13} /> 모두 지우기</button>}
     </div>
-    <div className="grid-wrap"><table className="grid book">
-      <thead><tr><th className="st">학생</th>{sessions.map((s, i) => <th key={s.id}><span>{i + 1}차시</span><small>{md(s.date)} · {s.method} · {s.hours}h</small><button type="button" data-kdn-bare className="x" onClick={() => remove(s.id)} title="차시 지우기"><Trash2 size={12} /></button></th>)}<th>추가학습</th><th>프로그램</th><th>현황</th></tr></thead>
-      <tbody>{takers.map(sid => { const row = (data.students[sid].subjects || []).find(r => sameSubject(r.subject, subject)); const st = statusOf(sid, row); const h = sessionHours(sessions, sid);
-        return <tr key={sid}><th className="st">{label(sid)}</th>{sessions.map(s => { const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "c-na" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={14} /> : ""}</button>}</td>; })}
-          <td><b>{h.total}</b></td><td>{st.prog}</td><td className={st.status === "fail" ? "c-bad" : st.status === "ok" ? "c-ok" : st.safe <= 2 ? "c-mid" : "c-fine"}><b>{st.status === "fail" ? `-${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td></tr>; })}</tbody>
-    </table></div>
+    <div className="kpa-card scroll">
+      <table className="kpa-book"><thead><tr><th className="st">학생</th>{sessions.map((s, i) => <th key={s.id}><b>{i + 1}</b><small>{md(s.date)}</small><small>{s.method}{s.hours > 1 ? ` ${s.hours}h` : ""}</small><button type="button" data-kdn-bare className="del" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th>추가학습</th><th>프로그램</th><th>남은 인정</th><th>현황</th></tr></thead>
+        <tbody>{takers.map(sid => { const st = statusOf(sid, rowOf(sid)); const h = sessionHours(sessions, sid);
+          return <tr key={sid}><th className="st">{label(sid)}</th>{sessions.map(s => { const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
+            <td><b>{h.total}</b></td><td>{programHours(data.programs?.[sid], subject)}</td><td>{room(sid)}</td><td className={`st-${toneOf(st)}`}><b>{st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td></tr>; })}</tbody></table>
+      {!sessions.length && <p className="empty"><ClipboardCheck size={16} /> 아직 차시가 없어요. 위의 '자동 채우기'를 눌러 보세요.</p>}
+    </div>
   </>;
 }
 
-function printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data }) {
+function printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const credit = (data.students[takers[0]]?.subjects || []).find(r => sameSubject(r.subject, subject))?.credit;
   const n = Math.max(12, sessions.length);
   const col = i => sessions[i];
+  const sumBy = m => sessions.filter(s => s.method === m).reduce((a, s) => a + (Number(s.hours) || 0), 0);
   const rowsHtml = takers.map((sid, k) => `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? (col(i).attend?.[sid] ? col(i).hours : (absenceEffect(data.absences?.[sid]?.[col(i).date]).whole ? "결" : "0")) : ""}</td>`).join("")}<td><b>${sessionHours(sessions, sid).total}</b></td></tr>`).join("");
   const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = programHours(data.programs?.[sid], subject); return `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td><td>${prog + h["정서지원"]}</td><td>${h["보충과제"]}</td><td>${h["온라인 콘텐츠"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
   const w = window.open("", "_blank"); if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(subject)} 추가학습 출석부</title><style>
   @page{size:A4 landscape;margin:12mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px}.t{text-align:right;margin:0 0 10px;font-size:13px}
-  table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee}.nm{min-width:60px}.k{width:auto}.info td,.info th{padding:6px}.pb{page-break-before:always}</style></head><body>
+  table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee}.nm{min-width:60px}.info td,.info th{padding:6px}.pb{page-break-before:always}</style></head><body>
   <h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 추가학습 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
-  <table class="info"><tr><th>학점</th><th>구분</th><th>정서적 지원 프로그램(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th></tr><tr><td>${credit ? Math.round(credit / 16) || "" : ""}</td><th>시수</th><td>${sessions.filter(s => s.method === "정서지원").reduce((a, s) => a + s.hours, 0) || ""}</td><td>${sessions.filter(s => s.method === "보충과제").reduce((a, s) => a + s.hours, 0) || ""}</td><td>${sessions.filter(s => s.method === "온라인 콘텐츠").reduce((a, s) => a + s.hours, 0) || ""}</td></tr></table>
+  <table class="info"><tr><th>학점</th><th>구분</th><th>정서적 지원 프로그램(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th></tr><tr><td>${credit || ""}</td><th>시수</th><td>${sumBy("정서지원") || ""}</td><td>${sumBy("보충과제") || ""}</td><td>${sumBy("온라인 콘텐츠") || ""}</td></tr></table>
   <table><thead><tr><th rowspan="4">순번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th colspan="${n}">차시</th><th rowspan="4">총계</th></tr>
   <tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join("")}</tr>
   <tr>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? esc(col(i).method) : ""}</td>`).join("")}</tr>
@@ -192,92 +334,88 @@ function printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data
   w.document.close();
 }
 
-// ── 자료 올리기: 과목별 이수 현황(학생마다 시트) · 개인별 출결 현황 · 학생별 프로그램 시수 ──
-function UploadPane({ data, save, busy, setBusy, resolveName, showToast, label, by }) {
-  const [msg, setMsg] = useState([]);
-  const run = async (files, kind) => {
-    setBusy(true); const notes = [];
-    try {
-      for (const file of files) {
-        const sheets = await readSheets(file);
-        if (kind === "status") {
-          const r = parseSubjectStatusSheets(sheets, { resolveName });
-          const n = Object.keys(r.students).length;
-          if (!n) { notes.push(`${file.name}: 과목별 이수 현황을 찾지 못했어요(머리글 '과목명'·'총 수업시수').`); continue; }
-          await save(v => ({ ...v, students: { ...v.students, ...r.students } }));
-          notes.push(`${file.name}: 학생 ${n}명 과목 현황을 넣었어요.${r.unmatched.length ? ` 이름으로 못 찾은 시트 ${r.unmatched.length}개` : ""}`);
-        } else if (kind === "att") {
-          let total = 0; let base = "";
-          for (const sh of sheets) {
-            const r = parseAttendanceRows(sh.rows, { resolveName });
-            const ids = Object.keys(r.absences); if (!ids.length) continue;
-            total += ids.length; base = r.to > base ? r.to : base;
-            await save(v => { const abs = { ...(v.absences || {}) }; ids.forEach(sid => { const kept = Object.fromEntries(Object.entries(abs[sid] || {}).filter(([d, e]) => e.src === "web" && d > (r.to || ""))); abs[sid] = { ...Object.fromEntries(Object.entries(r.absences[sid]).map(([d, e]) => [d, { ...e, src: "neis" }])), ...kept }; }); return { ...v, absences: abs, baseDate: r.to && r.to > (v.baseDate || "") ? r.to : v.baseDate }; });
-          }
-          notes.push(total ? `${file.name}: 학생 ${total}명 출결을 넣었어요. 나이스 기준일 ${base || "-"}` : `${file.name}: 출결 현황(머리글 '출결일자'·'출결구분')을 찾지 못했어요.`);
-        } else {
-          const r = parseProgramRows(sheets[0]?.rows || []);
-          const n = Object.keys(r).length;
-          await save(v => ({ ...v, programs: r }));
-          notes.push(`${file.name}: 학생 ${n}명 프로그램 시수를 넣었어요(대상 학생만 계산에 써요).`);
-        }
-      }
-    } catch (e) { notes.push(`읽지 못했어요: ${e.message}`); }
-    setBusy(false); setMsg(notes); showToast(notes[notes.length - 1] || "", "success");
-  };
-  const box = (kind, title, desc) => <label className="up"><Upload size={18} /><b>{title}</b><small>{desc}</small><input type="file" accept=".xlsx,.xls" multiple hidden disabled={busy} onChange={e => { const f = Array.from(e.target.files || []); e.target.value = ""; if (f.length) run(f, kind); }} /></label>;
-  return <>
-    <div className="ups">
-      {box("status", "1. 과목별 이수 현황", "나이스에서 학생마다 내려받은 파일(시트 이름 '2학년 04반 7번_이름'). 여러 개 한 번에 가능. 이 학생들이 대상이 돼요.")}
-      {box("att", "2. 개인별 출결 현황", "나이스 '개인별 출결 현황'(기간 끝날 = 기준일). 기준일 다음 날부터는 '출결 입력'에서 입력해요.")}
-      {box("prog", "3. 학생별 프로그램 시수", "교수부 파일. 괄호 안 과목은 그 과목에만, 과목이 없는 시수는 모든 과목에 인정 시수로 더해요.")}
-    </div>
-    {busy && <p className="nil"><Loader2 size={15} className="spin" /> 읽는 중이에요.</p>}
-    {msg.length > 0 && <ul className="msg">{msg.map((m, i) => <li key={i}>{m}</li>)}</ul>}
-    <div className="row"><b>대상 학생</b><small>나이스 기준일 {data.baseDate ? md(data.baseDate) : "-"} · 올린 사람 {by}</small></div>
-    <table className="list"><tbody>{Object.keys(data.students).sort().map(sid => <tr key={sid}><th>{label(sid)}</th><td>과목 {data.students[sid].subjects.length}개 · 출결 {Object.keys(data.absences?.[sid] || {}).length}건 · 프로그램 {data.programs?.[sid] ? `${data.programs[sid].general}+과목별` : "-"}</td><td><button type="button" data-kdn-bare className="x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?`)) save(v => { const st = { ...v.students }; delete st[sid]; return { ...v, students: st }; }); }}><X size={14} /> 빼기</button></td></tr>)}</tbody></table>
-  </>;
-}
-
 const CSS = `
-.kpa{display:grid;gap:12px}
-.kpa .nil{display:flex;align-items:center;gap:8px;margin:0;padding:16px;border-radius:12px;background:var(--kdn-surface-2,#f3f4f6);color:var(--kdn-ink-soft,#4b5563);font-size:14px}
-.kpa .top{display:flex;flex-wrap:wrap;gap:10px}
-.kpa .kpi{display:grid;gap:3px;padding:10px 14px;border-radius:14px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e7eb);min-width:140px}
-.kpa .kpi small{font-size:12px;font-weight:800;color:var(--kdn-muted,#6b7280)}.kpa .kpi b{font-size:16px;color:var(--kdn-ink,#111827)}.kpa .kpi.big b{font-size:22px;color:var(--kdn-accent,#ea580c)}
-.kpa .kpi select,.kpa .kpi input,.kpa .fld input,.kpa .fld select,.kpa td select{height:32px;border-radius:9px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;padding:0 8px}
-.kpa .tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--kdn-surface-2,#f1f3f6);border:1px solid var(--kdn-line,#e5e7eb);width:max-content;max-width:100%;overflow-x:auto}
-.kpa .tabs button{height:36px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--kdn-ink-soft,#4b5563);font:inherit;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap}.kpa .tabs button.on{background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);box-shadow:0 1px 3px rgba(15,23,42,.14)}
-.kpa .sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13.5px;color:var(--kdn-ink-soft,#4b5563)}.kpa .sum span b{font-size:17px}.kpa .sum .bad b{color:#dc2626}.kpa .sum .mid b{color:#d97706}.kpa .sum small{flex-basis:100%;color:var(--kdn-muted,#6b7280)}.kpa .ck{display:inline-flex;gap:6px;align-items:center;font-weight:700}
-.kpa .grid-wrap{overflow:auto;border:1px solid var(--kdn-line,#d1d5db);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kpa .grid{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
-.kpa .grid th,.kpa .grid td{border-bottom:1px solid var(--kdn-line,#e5e7eb);border-left:1px solid var(--kdn-line,#e5e7eb);padding:7px 8px;text-align:center;white-space:nowrap}
-.kpa .grid thead th{position:sticky;top:0;background:var(--kdn-surface-2,#f3f4f6);font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft,#374151)}
-.kpa .grid th.st{position:sticky;left:0;z-index:1;text-align:left;background:var(--kdn-surface,#fff);border-left:0}.kpa .grid thead th.st{z-index:2;background:var(--kdn-surface-2,#f3f4f6)}
-.kpa .grid td b{display:block;font-size:17px;line-height:1.1}.kpa .grid td small{display:block;font-size:11.5px;color:var(--kdn-muted,#6b7280);margin-top:2px}
-.kpa .grid td.c-ok{background:color-mix(in srgb,#16a34a 10%,transparent)}.kpa .grid td.c-ok b{color:#16a34a;font-size:14px}
-.kpa .grid td.c-fine b{color:var(--kdn-ink,#111827)}
-.kpa .grid td.c-mid{background:color-mix(in srgb,#f59e0b 16%,transparent)}.kpa .grid td.c-mid b{color:#d97706}
-.kpa .grid td.c-bad{background:color-mix(in srgb,#dc2626 14%,transparent)}.kpa .grid td.c-bad b{color:#dc2626}
-.kpa .grid td.c-na{color:var(--kdn-muted,#9ca3af)}
-.kpa .grid.book th span{display:block}.kpa .grid.book th small{display:block;font-weight:700;color:var(--kdn-muted,#6b7280)}
-.kpa .grid .chk{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--kdn-line,#cbd5e1);background:var(--kdn-surface,#fff);color:#fff;cursor:pointer;display:inline-grid;place-items:center}.kpa .grid .chk.on{background:#16a34a;border-color:#16a34a}
-.kpa .x{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--kdn-muted,#6b7280);cursor:pointer;font:inherit;font-size:12.5px}
-.kpa .row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}
-.kpa .fld{display:grid;gap:4px;font-size:12px;font-weight:800;color:var(--kdn-muted,#6b7280)}
-.kpa .hint{font-size:13px;color:var(--kdn-ink-soft,#4b5563);padding-bottom:6px}
-.kpa .list{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e7eb);border-radius:12px;overflow:hidden}
-.kpa .list th{text-align:left;padding:8px 12px;white-space:nowrap;width:1%}.kpa .list td{padding:6px 8px;border-top:1px solid var(--kdn-line,#eef0f3)}.kpa .list tr:first-child td{border-top:0}
-.kpa .list td>button{height:32px;padding:0 12px;margin-right:4px;border-radius:9px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
-.kpa .list .on.in{background:#16a34a;border-color:#16a34a;color:#fff}.kpa .list .on.abs{background:#dc2626;border-color:#dc2626;color:#fff}.kpa .list select.on.part{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 14%,var(--kdn-surface,#fff))}
-.kpa .legend{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--kdn-muted,#6b7280);padding-bottom:6px}.kpa .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:3px;vertical-align:-1px}
-.kpa .legend .abs,.kpa .d.abs{background:#dc2626;color:#fff}.kpa .legend .part,.kpa .d.part{background:#f59e0b;color:#111}.kpa .legend .ok,.kpa .d.ok{background:#60a5fa;color:#fff}.kpa .legend .off{background:var(--kdn-surface-2,#e5e7eb)}
-.kpa .months{display:flex;flex-wrap:wrap;gap:12px}.kpa .month{padding:10px;border-radius:12px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e7eb)}.kpa .month>b{display:block;margin-bottom:6px;font-size:14px}
-.kpa .mg{display:grid;grid-template-columns:repeat(7,30px);gap:3px}.kpa .mg .wd{font-size:11px;text-align:center;color:var(--kdn-muted,#6b7280)}
-.kpa .d{height:28px;border-radius:7px;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--kdn-ink,#111827);background:var(--kdn-surface-2,#f3f4f6)}.kpa .d.off{opacity:.35}.kpa .d.fut{background:transparent;border:1px dashed var(--kdn-line,#d1d5db)}.kpa .d.today{outline:2px solid var(--kdn-accent,#ea580c)}.kpa .d.base{box-shadow:inset 0 -3px 0 var(--kdn-ink,#111827)}
-.kpa .add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:12px;border-radius:14px;background:var(--kdn-surface-2,#f6f7f9);border:1px solid var(--kdn-line,#e5e7eb)}.kpa .add>b{align-self:center}.kpa .add small{flex-basis:100%;color:var(--kdn-ink-soft,#4b5563)}
-.kpa .pbtn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}.kpa .pbtn.pri{background:var(--kdn-accent,#ea580c);border-color:transparent;color:var(--kdn-accent-ink,#fff)}.kpa .pbtn:disabled{opacity:.45;cursor:not-allowed}
-.kpa .ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.kpa .up{display:grid;gap:6px;padding:14px;border-radius:14px;border:1.5px dashed var(--kdn-line,#cbd5e1);background:var(--kdn-surface,#fff);cursor:pointer}.kpa .up:hover{border-color:var(--kdn-accent,#ea580c)}.kpa .up b{font-size:15px}.kpa .up small{font-size:12.5px;color:var(--kdn-ink-soft,#4b5563);line-height:1.5}
-.kpa .msg{margin:0;padding:10px 14px 10px 28px;border-radius:12px;background:var(--kdn-surface-2,#f3f4f6);font-size:13px}
+.kpa{display:grid;gap:14px;font-size:14px;color:var(--kdn-ink,#111827)}
+.kpa .nil{display:flex;align-items:center;gap:8px;margin:0;padding:16px;border-radius:12px;background:var(--kdn-surface-2,#f3f4f6);color:var(--kdn-ink-soft,#4b5563)}
+.kpa-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.kpa-title{display:grid;gap:4px}.kpa-title b{font-size:20px;letter-spacing:-.01em}.kpa-title span{font-size:13.5px;color:var(--kdn-ink-soft,#4b5563)}
+.kpa-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.kpa-meta label,.kpa-meta .big{display:grid;gap:3px;padding:8px 12px;border-radius:12px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e7eb)}
+.kpa-meta span{font-size:11.5px;font-weight:800;color:var(--kdn-muted,#6b7280)}.kpa-meta .big b{font-size:22px;line-height:1.1;color:var(--kdn-accent,#ea580c)}
+.kpa select,.kpa input[type=date],.kpa input[type=number],.kpa input:not([type]){height:34px;border-radius:9px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;padding:0 8px}
+.kpa-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--kdn-line,#e5e7eb);border-radius:16px;overflow:hidden;background:var(--kdn-surface,#fff)}
+.kpa-steps button{position:relative;display:flex;align-items:center;gap:10px;padding:12px 16px;border:0;border-left:1px solid var(--kdn-line,#e5e7eb);background:transparent;color:var(--kdn-ink-soft,#4b5563);font:inherit;text-align:left;cursor:pointer}
+.kpa-steps button:first-child{border-left:0}.kpa-steps button:hover{background:var(--kdn-surface-2,#f8fafc)}
+.kpa-steps i{flex:none;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13px;background:var(--kdn-surface-2,#eef0f3);color:var(--kdn-ink-soft,#4b5563)}
+.kpa-steps span{display:grid;gap:2px;min-width:0}.kpa-steps b{font-size:14.5px;color:var(--kdn-ink,#111827)}.kpa-steps small{font-size:12px;color:var(--kdn-muted,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpa-steps button.on{background:color-mix(in srgb,var(--kdn-accent,#ea580c) 9%,var(--kdn-surface,#fff));box-shadow:inset 0 -3px 0 var(--kdn-accent,#ea580c)}.kpa-steps button.on i{background:var(--kdn-accent,#ea580c);color:#fff}
+@media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kdn-line,#e5e7eb)}}
+.kpa-next{display:flex;justify-content:flex-end}.kpa-next button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:11px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.kpa-help{margin:0;font-size:13px;line-height:1.6;color:var(--kdn-ink-soft,#4b5563)}
+.kpa-card{border:1px solid var(--kdn-line,#e5e7eb);border-radius:14px;background:var(--kdn-surface,#fff);padding:12px 14px}.kpa-card.scroll{overflow:auto;padding:0}
+.kpa-card-h{display:flex;gap:10px;align-items:baseline;margin-bottom:8px}.kpa-card-h small{color:var(--kdn-muted,#6b7280);font-size:12.5px}
+.kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.kpa-up{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;padding:14px;border-radius:14px;border:1.5px dashed var(--kdn-line,#cbd5e1);background:var(--kdn-surface,#fff);cursor:pointer}
+.kpa-up:hover{border-color:var(--kdn-accent,#ea580c)}.kpa-up .no{grid-row:span 2;width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font-weight:900;background:var(--kdn-surface-2,#eef0f3)}
+.kpa-up .tx{display:grid;gap:4px}.kpa-up .tx b{font-size:15px}.kpa-up .tx small{font-size:12.5px;line-height:1.5;color:var(--kdn-ink-soft,#4b5563)}.kpa-up .tx em{font-style:normal;font-size:12px;font-weight:800;color:#15803d}
+.kpa-up .bt{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:9px;background:var(--kdn-surface-2,#f3f4f6);font-size:13px;font-weight:800}
+.kpa-up.done{border-style:solid;border-color:color-mix(in srgb,#16a34a 45%,transparent)}.kpa-up.done .no{background:#16a34a;color:#fff}
+.kpa-msg{margin:0;padding:8px 12px;border-radius:10px;background:var(--kdn-surface-2,#f3f4f6);font-size:13px}
+.kpa-table{width:100%;border-collapse:collapse;font-size:13.5px}.kpa-table th,.kpa-table td{padding:8px 10px;border-top:1px solid var(--kdn-line,#eef0f3);text-align:left}.kpa-table thead th{border-top:0;font-size:12.5px;color:var(--kdn-muted,#6b7280);background:var(--kdn-surface-2,#f8fafc)}.kpa-table .empty{text-align:center;color:var(--kdn-muted,#6b7280)}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:800}.pill.ok{background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}.pill.no{background:color-mix(in srgb,#dc2626 12%,transparent);color:#b91c1c}
+.kpa-x{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--kdn-muted,#6b7280);cursor:pointer;font:inherit;font-size:12.5px}
+.kpa-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}.kpa-btn.pri{background:var(--kdn-accent,#ea580c);border-color:transparent;color:#fff}.kpa-btn:disabled{opacity:.45;cursor:not-allowed}
+.kpa-sum{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.kpa-sum .s{display:grid;gap:2px;min-width:130px;padding:10px 14px;border-radius:12px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e7eb)}.kpa-sum .s b{font-size:24px;line-height:1.1}.kpa-sum .s span{font-size:12.5px;color:var(--kdn-muted,#6b7280);font-weight:700}
+.kpa-sum .s.bad b{color:#dc2626}.kpa-sum .s.mid b{color:#d97706}.kpa-sum .tools{margin-left:auto;display:flex;gap:10px;align-items:center}.ck{display:inline-flex;gap:6px;align-items:center;font-size:13.5px;font-weight:700}
+.kpa-stu{border:1px solid var(--kdn-line,#e5e7eb);border-radius:16px;background:var(--kdn-surface,#fff);padding:12px 14px}
+.kpa-stu header{display:flex;align-items:center;gap:8px;margin-bottom:10px}.kpa-stu header b{font-size:16px}.kpa-stu header em{font-style:normal;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:800}
+.kpa-stu header em.bad{background:#fee2e2;color:#b91c1c}.kpa-stu header em.mid{background:#fef3c7;color:#92400e}.kpa-stu header em.ok{background:#dcfce7;color:#15803d}
+.kpa-stu .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.kpa-stu .tile{display:grid;gap:2px;padding:10px 12px;border-radius:12px;border:1px solid var(--kdn-line,#e5e7eb);background:var(--kdn-surface,#fff);box-shadow:inset 4px 0 0 var(--c,#94a3b8)}
+.kpa-stu .tile .sj{font-size:13px;font-weight:800;color:var(--kdn-ink-soft,#374151);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpa-stu .tile b{font-size:26px;line-height:1.1;color:var(--c,#111827)}.kpa-stu .tile small{font-size:12px;color:var(--kdn-muted,#6b7280)}.kpa-stu .tile .sub{font-size:11.5px}
+.kpa-stu .tile .bar{height:5px;border-radius:99px;background:var(--kdn-surface-2,#eef0f3);overflow:hidden;margin:3px 0}.kpa-stu .tile .bar i{display:block;height:100%;background:var(--c,#94a3b8)}
+.kpa-stu .tile.ok{--c:#16a34a;background:color-mix(in srgb,#16a34a 6%,var(--kdn-surface,#fff))}.kpa-stu .tile.ok b{font-size:18px}
+.kpa-stu .tile.fine{--c:#2563eb}.kpa-stu .tile.mid{--c:#d97706;background:color-mix(in srgb,#f59e0b 8%,var(--kdn-surface,#fff))}.kpa-stu .tile.bad{--c:#dc2626;background:color-mix(in srgb,#dc2626 8%,var(--kdn-surface,#fff))}
+.kpa-att{border-collapse:separate;border-spacing:0;font-size:12.5px}
+.kpa-att th,.kpa-att td{border-bottom:1px solid var(--kdn-line,#e5e7eb);border-left:1px solid var(--kdn-line,#eef0f3);text-align:center;padding:0}
+.kpa-att thead th{background:var(--kdn-surface-2,#f3f4f6);padding:4px 3px;font-weight:800;color:var(--kdn-ink-soft,#374151);min-width:30px}.kpa-att thead th small{display:block;font-size:10.5px;color:var(--kdn-muted,#6b7280);font-weight:700}.kpa-att thead th.wk{font-size:11.5px;border-left:2px solid var(--kdn-line,#cbd5e1)}
+.kpa-att th.st{position:sticky;left:0;z-index:1;background:var(--kdn-surface,#fff);text-align:left;border-left:0;padding:0 6px;white-space:nowrap}.kpa-att thead th.st{background:var(--kdn-surface-2,#f3f4f6)}
+.kpa-att th.st button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:800;color:var(--kdn-ink,#111827);cursor:pointer;padding:6px 4px;border-radius:7px}.kpa-att th.st button.on{background:color-mix(in srgb,var(--kdn-accent,#ea580c) 14%,transparent)}
+.kpa-att td button{width:30px;height:32px;border:0;background:transparent;font:inherit;font-size:12px;font-weight:800;color:var(--kdn-muted,#9ca3af);cursor:pointer}
+.kpa-att td.abs button{background:#dc2626;color:#fff}.kpa-att td.part button{background:#f59e0b;color:#111}.kpa-att td.ack button{background:#60a5fa;color:#fff}.kpa-att td.fut button{background:repeating-linear-gradient(135deg,transparent 0 4px,color-mix(in srgb,var(--kdn-ink,#111) 5%,transparent) 4px 8px);cursor:default}
+.kpa-att .today{box-shadow:inset 0 0 0 2px var(--kdn-accent,#ea580c)}.kpa-att td.n{padding:0 8px}.kpa-att td.n b{color:#dc2626}
+.kpa-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--kdn-ink-soft,#4b5563)}.kpa-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-1px}.kpa-legend .abs{background:#dc2626}.kpa-legend .part{background:#f59e0b}.kpa-legend .ack{background:#60a5fa}.kpa-legend .fut{background:repeating-linear-gradient(135deg,transparent 0 3px,#cbd5e1 3px 6px);border:1px solid #cbd5e1}
+.kpa-cal{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px}@media (max-width:900px){.kpa-cal{grid-template-columns:1fr}}
+.kpa-cal-main{border:1px solid var(--kdn-line,#e5e7eb);border-radius:16px;background:var(--kdn-surface,#fff);padding:12px}
+.kpa-cal-main .h{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}.kpa-cal-main .h small{margin-left:auto;color:var(--kdn-muted,#6b7280)}
+.kpa-cal-main .nav{display:inline-flex;align-items:center;gap:6px}.kpa-cal-main .nav b{min-width:96px;text-align:center;font-size:15px}.kpa-cal-main .nav button{width:30px;height:30px;border-radius:8px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);cursor:pointer;display:grid;place-items:center}
+.kpa-cal-main .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.kpa-cal-main .wd{text-align:center;font-size:12px;font-weight:800;color:var(--kdn-muted,#6b7280);padding:2px 0}
+.kpa-cal-main .day{min-height:62px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 7px;border-radius:10px;border:1px solid var(--kdn-line,#eef0f3);background:var(--kdn-surface-2,#f8fafc);font:inherit;text-align:left;color:var(--kdn-ink,#111827);cursor:pointer}
+.kpa-cal-main .day:disabled{cursor:default}.kpa-cal-main .day b{font-size:14px}.kpa-cal-main .day small{font-size:11px;font-weight:700;line-height:1.25}
+.kpa-cal-main .day.off{background:transparent;color:var(--kdn-muted,#9ca3af)}.kpa-cal-main .day.fut{background:transparent;border-style:dashed}
+.kpa-cal-main .day.abs{background:#dc2626;border-color:#dc2626;color:#fff}.kpa-cal-main .day.part{background:#fef3c7;border-color:#f59e0b;color:#92400e}.kpa-cal-main .day.ack{background:#dbeafe;border-color:#60a5fa;color:#1d4ed8}
+.kpa-cal-main .day.today{outline:2px solid var(--kdn-accent,#ea580c);outline-offset:1px}.kpa-cal-main .day.base{box-shadow:inset 0 -3px 0 var(--kdn-ink,#111827)}
+.kpa-cal-side{border:1px solid var(--kdn-line,#e5e7eb);border-radius:16px;background:var(--kdn-surface,#fff);padding:12px;max-height:480px;overflow:auto}.kpa-cal-side ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.kpa-cal-side li{display:grid;grid-template-columns:64px 1fr auto;gap:6px;align-items:center;font-size:12.5px;padding:5px 6px;border-radius:8px;background:var(--kdn-surface-2,#f8fafc)}.kpa-cal-side em{font-style:normal;font-weight:800}.kpa-cal-side em.abs{color:#dc2626}.kpa-cal-side em.part{color:#d97706}.kpa-cal-side em.ack{color:#2563eb}.kpa-cal-side small{color:var(--kdn-muted,#9ca3af);font-size:11px}
+.kpa-modal{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(15,18,26,.45);padding:16px}
+.kpa-modal .box{width:min(460px,100%);display:grid;gap:12px;padding:16px;border-radius:16px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.kpa-modal header{display:flex;justify-content:space-between;align-items:center}.kpa-modal header button{border:0;background:transparent;color:var(--kdn-muted,#6b7280);cursor:pointer}
+.kpa-modal .opts{display:flex;flex-wrap:wrap;gap:6px}.kpa-modal .opts button,.kpa-modal .per button{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.kpa-modal .opts button.on,.kpa-modal .per button.on{background:var(--kdn-ink,#111827);color:var(--kdn-surface,#fff)}.kpa-modal .per{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.kpa-modal .per span{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#6b7280)}
+.kpa-modal footer{display:flex;justify-content:flex-end;gap:8px}
+.kpa-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}.kpa-row .hint{color:var(--kdn-muted,#6b7280);font-size:12.5px;padding-bottom:9px}
+.kpa-row.add{padding:10px 12px;border-radius:12px;background:var(--kdn-surface-2,#f6f7f9)}.kpa-row.add>b{align-self:center;font-size:13.5px}
+.fld{display:grid;gap:4px;font-size:12px;font-weight:800;color:var(--kdn-muted,#6b7280)}
+.kpa-auto{display:grid;gap:10px;padding:14px;border-radius:14px;border:1.5px solid color-mix(in srgb,var(--kdn-accent,#ea580c) 40%,transparent);background:color-mix(in srgb,var(--kdn-accent,#ea580c) 6%,var(--kdn-surface,#fff))}
+.kpa-auto .t{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.kpa-auto .t b{font-size:15px}.kpa-auto .t small{flex-basis:100%;font-size:12.5px;color:var(--kdn-ink-soft,#4b5563)}
+.kpa-book{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.kpa-book th,.kpa-book td{border-bottom:1px solid var(--kdn-line,#e5e7eb);border-left:1px solid var(--kdn-line,#eef0f3);padding:5px 6px;text-align:center;white-space:nowrap}
+.kpa-book thead th{position:relative;background:var(--kdn-surface-2,#f3f4f6);font-weight:800;color:var(--kdn-ink-soft,#374151)}.kpa-book thead th small{display:block;font-size:10.5px;font-weight:700;color:var(--kdn-muted,#6b7280)}
+.kpa-book thead th .del{position:absolute;top:2px;right:2px;border:0;background:transparent;color:var(--kdn-muted,#9ca3af);cursor:pointer;padding:0}
+.kpa-book th.st{position:sticky;left:0;z-index:1;background:var(--kdn-surface,#fff);text-align:left;border-left:0}.kpa-book thead th.st{background:var(--kdn-surface-2,#f3f4f6)}
+.kpa-book .chk{width:26px;height:26px;border-radius:7px;border:1.5px solid var(--kdn-line,#cbd5e1);background:var(--kdn-surface,#fff);color:#fff;cursor:pointer;display:inline-grid;place-items:center}.kpa-book .chk.on{background:#16a34a;border-color:#16a34a}
+.kpa-book td.absd{background:color-mix(in srgb,#dc2626 10%,transparent);color:#b91c1c;font-weight:800}
+.kpa-book td.st-bad b{color:#dc2626}.kpa-book td.st-mid b{color:#d97706}.kpa-book td.st-ok b{color:#16a34a}
+.kpa .empty{display:flex;align-items:center;gap:8px;justify-content:center;margin:0;padding:18px;color:var(--kdn-muted,#6b7280)}
 `;

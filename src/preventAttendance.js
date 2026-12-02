@@ -192,3 +192,24 @@ export function programHours(prog, subject) {
   const subj = Object.entries(prog.subj || {}).filter(([name]) => sameSubject(name, subject)).reduce((a, [, h]) => a + h, 0);
   return (prog.general || 0) + subj;
 }
+
+// 학생 안내 문구(구글 시트 '비고'와 같은 말)
+export function guidanceText(st) {
+  if (!st) return "";
+  if (st.status === "ok") return "출석 이수 기준을 이미 채웠어요";
+  if (st.status === "fail") return `미도달 확정이에요(${st.short}시간 모자라요). 추가학습으로 채워야 해요`;
+  return `수업은 ${st.future}회 남았고, ${st.safe + 1}회 이상 결석하면 미도달이에요`;
+}
+
+// 추가학습 날짜 자동 고르기: 등교일 가운데 고른 학생이 모두(또는 한 명이라도) 결석하지 않은 날, 이미 쓴 날은 빼고
+// mode: 'order'(앞에서부터) | 'random' · need: 'all'(모두 등교한 날만) | 'any'
+export function pickSessionDates({ days = [], sids = [], absences = {}, used = [], count = 1, mode = "order", need = "all", seed = 1 }) {
+  const usedSet = new Set(used);
+  const present = (sid, iso) => !absenceEffect(absences?.[sid]?.[iso]).whole;
+  const ok = days.filter(iso => !usedSet.has(iso) && (need === "all" ? sids.every(sid => present(sid, iso)) : sids.some(sid => present(sid, iso))));
+  if (mode !== "random") return ok.slice(0, count);
+  let a = seed >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pool = ok.slice(); const out = [];
+  while (pool.length && out.length < count) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  return out.sort();
+}
