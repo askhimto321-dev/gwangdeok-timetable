@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-02-w",
+    date: "2026-12-02",
+    title: "선생님 ZONE 메뉴 되돌림",
+    items: [
+      { audience: "staff", text: "선생님 ZONE 위쪽 메뉴를 바꾸기 전 모양(묶음별 색 상자·아이콘)으로 되돌렸어요." },
+    ],
+  },
+  {
     id: "2026-12-02-v",
     date: "2026-12-02",
     title: "선생님 ZONE 메뉴 묶음 다시",
