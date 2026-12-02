@@ -3422,8 +3422,8 @@ const teacherZoneWorkspaceStyles = {
   modeGroup: { display: "grid", gap: 4 },
   modeGroupLabel: { fontSize: 11, fontWeight: 800, color: "var(--kdn-muted, #9ca3af)", letterSpacing: ".02em", paddingLeft: 6, lineHeight: 1.2 },
   modeRow: { display: "flex", gap: 0, flexWrap: "nowrap", padding: 3, borderRadius: 12, background: "var(--kdn-surface-2, #f3f4f6)", border: "1px solid var(--kdn-line, #e5e7eb)" },
-  modeButton: { display: "inline-flex", alignItems: "center", gap: 5, border: 0, borderRadius: 9, padding: "6px 9px", color: "var(--kdn-ink-soft, #374151)", background: "transparent", fontFamily: '"KDRound","Pretendard","SUIT","Noto Sans KR","Malgun Gothic",sans-serif', fontSize: 13.5, whiteSpace: "nowrap", fontWeight: 800, cursor: "pointer", lineHeight: 1.3 },
-  modeButtonActive: { color: "var(--kdn-accent-text, #c2410c)", background: "var(--kdn-surface, #ffffff)", boxShadow: "0 1px 3px rgba(15,23,42,.14), inset 0 -2px 0 var(--kdn-accent, #ea580c)" },
+  modeButton: { display: "inline-flex", alignItems: "center", gap: 5, border: 0, borderRadius: 9, padding: "6px 9px", color: "var(--kdn-ink-soft, #374151)", fontFamily: '"KDRound","Pretendard","SUIT","Noto Sans KR","Malgun Gothic",sans-serif', fontSize: 13.5, whiteSpace: "nowrap", fontWeight: 800, cursor: "pointer", lineHeight: 1.3 },
+  modeButtonActive: { color: "var(--kdn-accent-text, #c2410c)", background: "var(--kdn-accent-soft, #fff0e6)", fontWeight: 800 },
   gradeGroup: { display: "grid", gap: 4, marginLeft: "auto" },
 };
 

@@ -108,8 +108,8 @@ function FlowGuide({ cur, linkRate, setRate, onClose }) {
   const ex = Math.floor((12 * linkRate) / 100);
   const stage = cur === "book" ? 0 : cur === "upload" ? -1 : 1;
   const lanes = [
-    { n: 1, when: "학기 중", title: "예방지도", tone: "g", here: "④ 단계", rows: [["대상", <>미도달 <u>예상</u> 학생 (희망·동의)</>], ["방법", "정서지원(교수부 프로그램) · 보충과제 · 온라인 콘텐츠"], ["기록", "예방지도 출석부"]] },
-    { n: 2, when: "학기 말", title: "이수 판정", tone: "b", here: "②·③ 단계", rows: [["출석률", "수업 출석 ≥ 학점 × 16회의 2/3 (출석인정 결석 포함)"], ["성취율", "40% 이상"], ["미리 보기", "이 탭에서 날마다 다시 계산"]] },
+    { n: 1, when: "학기 중", title: "예방지도", tone: "g", here: "4단계에서", rows: [["대상", <>미도달 <u>예상</u> 학생 (희망·동의)</>], ["방법", "정서지원(교수부 프로그램) · 보충과제 · 온라인 콘텐츠"], ["기록", "예방지도 출석부"]] },
+    { n: 2, when: "학기 말", title: "이수 판정", tone: "b", here: "2·3단계에서", rows: [["출석률", "수업 출석 ≥ 학점 × 16회의 2/3 (출석인정 결석 포함)"], ["성취율", "40% 이상"], ["미리 보기", "이 탭에서 날마다 다시 계산"]] },
     { n: 3, when: "학기 말 ~ 다음 학기 전", title: "보충지도 · 추가학습", tone: "o", here: "", rows: [["보충지도", "성취율 40% 미달"], ["추가학습", "출석률 2/3 미달"], ["운영", "학점 × 3시수, 그중 2/3 이상 참여하면 이수"]] },
   ];
   return <section className="kpa-flow" aria-label="최성보 흐름">
@@ -556,7 +556,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
 
       {view === "table" ? <>
         <div className="kpa-quick"><span>과목 고르기</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button></div>
-        <p className="kpa-read"><b>표 읽는 법</b> 막대가 끝까지 차면 예방지도를 {opt.target === "max" ? "운영 기준(학점 × 3)" : `최대로 인정받는 만큼(운영 기준의 ${linkRate}%)`} 다 채운 거예요. <span className="k1">회색</span> 교수부 프로그램 · <span className="k2">초록</span> 저장된 예방지도 · <span className="k3">주황</span> 이번에 넣을 시수</p>
+        <div className="kpa-key" role="note"><span className="t">표 보는 법</span><span className="c"><i className="k1" />교수부 프로그램</span><span className="c"><i className="k2" />저장된 예방지도</span><span className="c"><i className="k3" />이번에 넣을 시수</span><span className="c full"><i className="k0" />막대가 꽉 차면 다 채운 것 ({opt.target === "max" ? "운영 기준 학점 × 3" : `최대 인정 = 운영 기준의 ${linkRate}%`})</span></div>
         <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>상태</th><th className="h-need">필요 시수</th><th className="h-att">출석 시수</th><th className="c-bar">예방지도 채움</th><th>더 넣을 시수</th><th>학기 말 추가학습</th><th>지우기</th></tr></thead>
           <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const left = Math.max(0, r.max - Math.min(r.cap, done)); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
             return <tr key={r.key} className={pick.has(r.key) ? "picked" : "unpicked"}>
@@ -570,11 +570,10 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
             <td className={more ? "room" : "muted"}>{more ? <b>{more}</b> : "다 채움"}</td>
             <td>{left ? <b>{left}</b> : <span className="muted">0</span>}</td>
             <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>; })}</tbody></table></div>
-        <p className="kpa-read"><b>학기 말 추가학습</b> 미도달이 되면 학기 말에 운영해야 하는 시수예요 (운영 기준 학점 × 3 − 예방지도로 인정된 시수).</p>
+        <div className="kpa-key2" role="note"><b>학기 말 추가학습</b><span>미도달이 되면 학기 말에 운영해야 하는 시수예요.</span><span className="f">운영 기준(학점 × 3) − 예방지도로 인정된 시수</span></div>
       </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>주황 칩을 누르면 그 날짜를 빼요</span>}<span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 예방지도가 없어요. '과목 표'에서 과목을 고르고 '미리보기'를 눌러 보세요.</p>}
       </div>}
-      <p className="kpa-note">결석한 날·휴업일·오늘 이후 날짜는 쓰지 않고, 나이스 출결 파일 기간 날짜를 먼저 써요. 미도달이면 학기 말에 학점 × 3시수를 운영하고 2/3 이상 참여하면 이수예요(예방지도는 {linkRate}%까지 인정).</p>
     </section> : <p className="kpa-none">왼쪽에서 학생을 골라 주세요.</p>}
   </div>;
 }
@@ -975,6 +974,22 @@ const CSS = `
 .kpa .kpa-st.book3 .track .s1{background:var(--seg1)}.kpa .kpa-st.book3 .track .s2{background:#16a34a}.kpa .kpa-st.book3 .track .s3{background:var(--ka)}
 .kpa .kpa-st.book3 .num{min-width:52px;text-align:right;font-family:var(--kdn-num-font,inherit);font-size:14px;color:var(--kis);white-space:nowrap}.kpa .kpa-st.book3 .num b{color:var(--ki)}
 .kpa .kpa-st.book3 td.room b{color:var(--ka);font-size:18px}.kpa .kpa-st.book3 td.muted{color:var(--km);font-size:13px}
+.kpa .kpa-seg button.on,.kpa .kpa-seg button.on:hover{background:var(--ka)!important;color:#fff!important;box-shadow:0 1px 3px color-mix(in srgb,var(--ka) 45%,transparent)!important}
+.kpa .kpa-seg button:not(.on):hover{background:color-mix(in srgb,var(--ki) 6%,transparent);color:var(--ki)}
+.kpa .kpa-tb .kpa-seg{border:1px solid var(--kl)}
+.kpa-flow dl{font-size:13.5px!important;grid-template-columns:72px minmax(0,1fr)!important;gap:7px 10px!important}.kpa-flow dd{color:var(--ki)!important}.kpa-flow dt{color:var(--kis)!important}
+.kpa-flow .lh small{font-size:12.5px!important}.kpa-flow .lh b{font-size:16.5px!important}
+.kpa-flow .here{font-size:12px!important;padding:3px 10px!important}
+.kpa-flow .lt{font-size:14px!important;color:var(--ki)!important}.kpa-flow .lt small{font-size:12.5px!important}.kpa-flow .calc .box{font-size:13px!important}.kpa-flow .calc .foot{font-size:13.5px!important;color:var(--ki)!important}
+.kpa-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 12px;border-radius:12px;background:var(--ks2);border:1px solid var(--kl)}
+.kpa-key .t{font-size:13.5px;font-weight:900;color:var(--ki);margin-right:4px}
+.kpa-key .c{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;background:var(--ks);border:1px solid var(--kl);font-size:13.5px;font-weight:700;color:var(--ki)}
+.kpa-key .c i{width:14px;height:14px;border-radius:4px}.kpa-key i.k1{background:var(--seg1)}.kpa-key i.k2{background:#16a34a}.kpa-key i.k3{background:var(--ka)}
+.kpa-key i.k0{width:26px!important;height:10px!important;border-radius:99px!important;background:linear-gradient(90deg,var(--seg1) 0 40%,#16a34a 40% 70%,var(--ka) 70%)}
+.kpa-key .c.full{margin-left:auto}
+.kpa-key2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:11px 14px;border-radius:12px;border:1px solid color-mix(in srgb,#ea8a0c 40%,var(--kl));background:color-mix(in srgb,#f59e0b 8%,var(--ks));font-size:14px;color:var(--ki)}
+.kpa-key2 b{font-size:14px}.kpa-key2 .f{padding:3px 10px;border-radius:8px;background:var(--ks);border:1px solid var(--kl);font-weight:800;font-size:13.5px}
+@media (max-width:640px){.kpa-key .c.full{margin-left:0}}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
