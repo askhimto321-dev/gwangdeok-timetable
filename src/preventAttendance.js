@@ -1,0 +1,194 @@
+// 최성보 '출결·추가학습': 나이스 과목별 이수 현황·개인별 출결 현황을 기준일에 올리고, 그 뒤 출결은 홈페이지에서 입력해
+// 과목마다 출석 2/3 기준까지 얼마나 남았는지(여유·미도달 확정·부족 시수)를 계산하고, 추가학습(예방지도) 출석부를 만듭니다.
+// 순수 함수만 둡니다(node 테스트).
+
+export const PREVENT_METHODS = ["보충과제", "정서지원", "온라인 콘텐츠"];
+export const ABSENT_KINDS = ["질병", "미인정", "기타"]; // 출석인정은 출석으로 봐요
+const pad2 = n => String(n).padStart(2, "0");
+export const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const dateOf = iso => new Date(`${iso}T00:00:00`);
+const txt = v => String(v ?? "").trim();
+const num = v => { const m = String(v ?? "").match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+
+// 과목 이름 맞추기(시간표 줄임말 ↔ 나이스 이름): 띄어쓰기·로마 숫자를 맞추고, 앞부분이 같거나 글자 순서가 들어 있으면 같다고 봐요.
+export const normSubject = s => txt(s).replace(/\s+/g, "").replace(/Ⅰ|Ⅰ/g, "1").replace(/Ⅱ/g, "2").replace(/Ⅲ/g, "3").replace(/[·.()]/g, "");
+export function sameSubject(a, b) {
+  const x = normSubject(a), y = normSubject(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length >= 2 && long.startsWith(short)) return true;
+  // 줄임말: 짧은 쪽 글자가 긴 쪽에 순서대로 들어 있고 첫 글자가 같음(예: 미적1 ↔ 미적분1, 독작 ↔ 독서와작문)
+  if (short.length < 2 || short[0] !== long[0]) return false;
+  let i = 0; for (const ch of long) if (ch === short[i]) i += 1;
+  return i === short.length;
+}
+
+// ── 1) 나이스 '과목별 이수 현황'(학생마다 시트: '2학년 04반 7번_이름') ──
+// 돌려주는 값: { students: { 학번: { name, grade, cls, no, subjects: [{ subject, total, credit, cur, att, res }] } } }
+// 시트 이름에 학년·반·번호가 없으면(예: '홍길동 2학기 현황') 이름으로 학번을 찾아요(resolveName(이름) → 학번).
+export function parseSubjectStatusSheets(sheets = [], { resolveName = null } = {}) {
+  const students = {}; const unmatched = [];
+  sheets.forEach(({ name = "", rows = [] }) => {
+    let m = String(name).match(/(\d)\s*학년\s*0?(\d{1,2})\s*반\s*0?(\d{1,2})\s*번\s*[_\s-]*(.*)$/);
+    const hi = rows.findIndex(r => (r || []).some(c => txt(c).replace(/\s/g, "") === "과목명") && (r || []).some(c => /총\s*수업\s*시수/.test(txt(c))));
+    if (hi < 0) return;
+    if (!m) {
+      const who = txt(name).split(/\s+/)[0];
+      const sid = resolveName ? resolveName(who) : "";
+      if (!sid) { if (who && !/학기/.test(who)) unmatched.push(who); return; }
+      m = [null, sid[0], sid.slice(1, 3), sid.slice(3, 5), who];
+    }
+    const h = rows[hi].map(c => txt(c).replace(/\s/g, ""));
+    const col = re => h.findIndex(c => re.test(c));
+    const c = { subject: col(/^과목명$/), teacher: col(/^담당/), total: col(/^총수업시수/), cur: col(/^현재수업시수$/), att: col(/^출석시수$/), res: col(/^결과시수$/) };
+    if (c.subject < 0 || c.total < 0) return;
+    const sid = `${m[1]}${pad2(m[2])}${pad2(m[3])}`;
+    const subjects = rows.slice(hi + 1).map(r => {
+      const subject = txt(r?.[c.subject]); if (!subject) return null;
+      const totalText = txt(r[c.total]); const total = num(totalText); if (total == null) return null;
+      const credit = num((totalText.match(/\(([^)]*)\)/) || [])[1]);
+      return { subject, total, credit, teacher: c.teacher >= 0 ? txt(r[c.teacher]) : "", cur: num(r[c.cur]) ?? 0, att: num(r[c.att]) ?? 0, res: num(r[c.res]) ?? 0 };
+    }).filter(Boolean);
+    if (subjects.length) students[sid] = { name: txt(m[4]), grade: m[1], cls: Number(m[2]), no: Number(m[3]), subjects };
+  });
+  return { students, unmatched };
+}
+
+// ── 2) 나이스 '개인별 출결 현황' ──
+// 학생 정보 줄(학년·반·번호·성명) 아래로 날짜별 출결이 이어지고, 쪽마다 머리글이 다시 나와요.
+// 돌려주는 값: { from, to, absences: { 학번: { 'YYYY-MM-DD': { kind, periods, reason } } } }
+export function parseAttendanceRows(rows = [], { grade = "", resolveName = null } = {}) {
+  const out = {}; let from = "", to = "";
+  let col = null; let current = null;
+  const isoFromText = s => { const m = txt(s).match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/); return m ? `${m[1]}-${pad2(m[2])}-${pad2(m[3])}` : ""; };
+  rows.forEach(r => {
+    const cells = (r || []).map(txt);
+    const flat = cells.join(" ");
+    if (/기간/.test(flat)) { const ds = cells.map(isoFromText).filter(Boolean); if (ds.length >= 2) { from = ds[0]; to = ds[ds.length - 1]; } }
+    const norm = cells.map(c => c.replace(/\s/g, ""));
+    if (norm.includes("출결일자") && norm.includes("출결구분")) { col = { grade: norm.indexOf("학년"), cls: norm.indexOf("반"), no: norm.indexOf("번호"), name: norm.indexOf("성명"), date: norm.indexOf("출결일자"), kind: norm.indexOf("출결구분"), periods: norm.indexOf("결과교시"), reason: norm.indexOf("출결구분") + 2 }; return; }
+    if (!col) return;
+    const g = col.grade >= 0 ? num(cells[col.grade]) : null, cl = col.cls >= 0 ? num(cells[col.cls]) : null, no = col.no >= 0 ? num(cells[col.no]) : null;
+    if (g && cl && no) current = `${g || grade}${pad2(cl)}${pad2(no)}`;
+    else if (col.grade < 0 && col.name >= 0 && cells[col.name] && resolveName) { const sid = resolveName(cells[col.name]); current = sid || null; }
+    const date = isoFromText(cells[col.date]);
+    if (!current || !date) return;
+    const kind = cells[col.kind];
+    const periods = (cells[col.periods] || "").split(/[,，]/).map(p => p.replace(/\(.*?\)/g, "").trim()).filter(p => /\d+\s*교시/.test(p)).map(p => num(p));
+    (out[current] ||= {})[date] = { kind, periods, reason: cells[col.reason] || "" };
+  });
+  return { from, to, absences: out };
+}
+// 출결 구분 → 결석으로 셀지: 출석인정은 출석, 결석은 하루 전체, 지각·조퇴·결과는 적힌 교시만
+export function absenceEffect(entry) {
+  if (!entry) return { whole: false, periods: [] };
+  const kind = txt(entry.kind);
+  if (!kind || /출석인정|등교|출석$/.test(kind)) return { whole: false, periods: [] };
+  if (/결석/.test(kind)) return { whole: true, periods: [] };
+  return { whole: false, periods: (entry.periods || []).filter(Number.isFinite) };
+}
+
+// ── 3) 교수부 '학생별 프로그램 시수' ──
+// 칸 값: '5' 또는 '2(한국사) / 5(공통수학)'. 과목이 적힌 시수는 그 과목에만, 없는 시수는 모든 과목에 인정(정서적 지원 등 학년 공통).
+// 돌려주는 값: { 학번: { general, subj: { 과목: 시수 }, items: [{ program, hours, subject }] } }
+export function parseProgramRows(rows = []) {
+  const out = {};
+  const hi = rows.findIndex(r => (r || []).some(c => /학생명|성명|이름/.test(txt(c))) && (r || []).some(c => /프로그램|멘토링|코칭/.test(txt(c))));
+  if (hi < 0) return out;
+  const head = rows[hi].map(c => txt(c).replace(/\s+/g, " "));
+  const sidCol = rows.slice(hi + 1, hi + 6).reduce((found, r) => (found >= 0 ? found : (r || []).findIndex(c => /^\d{5}$/.test(txt(c)))), -1);
+  const nameCol = head.findIndex(c => /학생명|성명|이름/.test(c));
+  if (sidCol < 0) return out;
+  const progCols = head.map((label, i) => ({ label, i })).filter(({ label, i }) => i !== sidCol && i !== nameCol && label && !/비고|합계|총계/.test(label));
+  rows.slice(hi + 1).forEach(r => {
+    const sid = txt(r?.[sidCol]); if (!/^\d{5}$/.test(sid)) return;
+    progCols.forEach(({ label, i }) => {
+      const cell = txt(r[i]); if (!cell) return;
+      cell.split(/[\/\n]/).map(part => part.trim()).filter(Boolean).forEach(part => {
+        const hours = num(part); if (!hours) return;
+        const subject = (part.match(/\(([^)]+)\)/) || [])[1]?.trim() || "";
+        const item = (out[sid] ||= { general: 0, subj: {}, items: [] });
+        item.items.push({ program: label.split(" (")[0].replace(/\n/g, " "), hours, subject });
+        if (subject) item.subj[subject] = (item.subj[subject] || 0) + hours; else item.general += hours;
+      });
+    });
+  });
+  return out;
+}
+
+// ── 4) 등교일: 평일 중 학사일정의 쉬는 날(방학·휴업·공휴일 등)과 직접 고른 쉬는 날을 뺀 날 ──
+const OFF_RE = /방학|휴업|공휴일|대체\s*휴일|재량|개교\s*기념|휴교|연휴|설날|추석|성탄|크리스마스|신정|어린이날|현충일|광복절|개천절|한글날|삼일절|선거/;
+export function offDaysFrom(calendar = {}, extra = []) {
+  const set = new Set(extra || []);
+  (calendar?.events || []).forEach(ev => {
+    if (!OFF_RE.test(txt(ev.label)) || !ev.date) return;
+    const s = dateOf(ev.date), e = ev.endDate ? dateOf(ev.endDate) : s;
+    for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) set.add(isoOf(d));
+  });
+  return set;
+}
+export function schoolDays(fromIso, toIso, off = new Set()) {
+  const out = []; if (!fromIso || !toIso) return out;
+  for (let d = dateOf(fromIso); d <= dateOf(toIso); d.setDate(d.getDate() + 1)) {
+    const w = d.getDay(); const iso = isoOf(d);
+    if (w !== 0 && w !== 6 && !off.has(iso)) out.push(iso);
+  }
+  return out;
+}
+
+// ── 5) 하루 과목 수업 수: 시간표(요일별 교시 과목)가 있으면 그대로, 없으면 남은 수업을 남은 등교일에 고르게 ──
+// weekly: { 월: ['국어', '수학', ...], ... }
+const DAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
+export function periodsOf(weekly, subject, iso) {
+  const list = weekly?.[DAY_KO[dateOf(iso).getDay()]] || [];
+  return list.map((s, i) => (s && sameSubject(s, subject) ? i + 1 : 0)).filter(Boolean);
+}
+
+// ── 6) 한 학생·한 과목 현황 ──
+// row: 업로드한 과목 줄 · days: 기준일 다음 날부터 학기 끝까지 등교일 · today · absences: { 날짜: 출결 } · weekly: 시간표
+// extra: 인정 시수(프로그램 + 추가학습 출석부)
+// 돌려주는 값: { need, att, res, done, future, futureDays, extra, best, status: 'ok'|'possible'|'fail', slack, short }
+export function subjectStatus({ row, days = [], today, absences = {}, weekly = null, extra = 0 }) {
+  const total = Number(row.total) || 0;
+  // 이수 기준: 학점당 시수(나이스 '총 수업시수(학점당시수)'의 괄호 안)의 2/3 이상, 올림 — 나이스 '이수기준 충족 여부'와 같은 계산
+  const need = Math.ceil(((Number(row.credit) || total) * 2) / 3 - 1e-9);
+  let att = Number(row.att) || 0, res = Number(row.res) || 0;
+  let remaining = Math.max(0, total - (Number(row.cur) || 0));
+  const useTT = weekly && Object.values(weekly).some(list => (list || []).some(s => s && sameSubject(s, row.subject)));
+  const even = days.length ? remaining / days.length : 0;
+  let carry = 0; let future = 0; let futureDays = 0; let done = 0;
+  days.forEach(iso => {
+    if (remaining <= 0) return;
+    let per; let pers = [];
+    if (useTT) { pers = periodsOf(weekly, row.subject, iso); per = pers.length; } else { carry += even; per = Math.floor(carry + 1e-9); carry -= per; }
+    per = Math.min(per, remaining);
+    if (!per) return;
+    remaining -= per;
+    if (iso > today) { future += per; futureDays += 1; return; }
+    done += per;
+    const eff = absenceEffect(absences[iso]);
+    const missed = eff.whole ? per : useTT ? pers.filter(p => eff.periods.includes(p)).length : 0;
+    att += per - Math.min(per, missed); res += Math.min(per, missed);
+  });
+  // 시간표로 센 수업이 총 수업시수보다 적으면 남은 만큼을 앞으로의 수업으로 봐요
+  future += remaining;
+  const have = att + extra;
+  const best = have + future;
+  const status = have >= need ? "ok" : best >= need ? "possible" : "fail";
+  // slack(안전 카운트): 앞으로 결석해도 되는 시수. 0보다 작으면 미도달 확정(short = 모자란 시수)
+  return { total, need, needHours: need, att, res, done, future, futureDays, extra, best, status, slack: Math.max(0, best - need), short: Math.max(0, need - best), safe: best - need };
+}
+
+// 추가학습 출석부에서 그 학생·과목이 인정받은 시수(방법별)
+export function sessionHours(sessions = [], sid) {
+  const by = { 보충과제: 0, 정서지원: 0, "온라인 콘텐츠": 0 };
+  sessions.forEach(s => { if (s?.attend?.[sid]) by[s.method] = (by[s.method] || 0) + (Number(s.hours) || 0); });
+  return { ...by, total: Object.values(by).reduce((a, b) => a + b, 0) };
+}
+// 프로그램 인정 시수(그 과목): 과목이 정해지지 않은 시수 + 그 과목 시수
+export function programHours(prog, subject) {
+  if (!prog) return 0;
+  const subj = Object.entries(prog.subj || {}).filter(([name]) => sameSubject(name, subject)).reduce((a, [, h]) => a + h, 0);
+  return (prog.general || 0) + subj;
+}
