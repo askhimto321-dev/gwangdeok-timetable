@@ -557,18 +557,22 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
 
       {view === "table" ? <>
         <div className="kpa-quick"><span>과목 고르기</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
-          <span className="kpa-legend2"><span><i className="s1" />교수부</span><span><i className="s2" />받은 예방지도</span><span><i className="s3" />이번에 넣을</span><span><i className="cap" />연계 한도</span></span></div>
-        <div className="kpa-tw"><table className="kpa-st book2"><thead><tr><th>고르기</th><th className="c-name">과목<small><span className="c-need">필요</span> · <span className="c-att">출석</span> 시수</small></th><th>상태</th><th className="c-bar">예방지도 채우기<small>교수부 + 받은 + 이번 / {opt.target === "max" ? "운영 기준" : "연계 한도"}</small></th><th>더 채울</th><th>학기 말 추가학습<small>미도달이면 / 운영 기준</small></th><th>지우기</th></tr></thead>
+          <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />받은 예방지도</span><span><i className="s3" />이번에 넣을</span><span><i className="s4" />더 채울 수 있는 칸</span><span><i className="cap" />연계 한도</span></span></div>
+        <div className="kpa-tw"><table className="kpa-st book2"><thead><tr><th>고르기</th><th className="c-name">과목<small><span className="c-need">필요</span> · <span className="c-att">출석</span> 시수</small></th><th>상태</th><th className="c-bar">예방지도 인정 시수<small>막대 끝 = 운영 기준(학점 × 3) · 세로줄 = 연계 한도 {linkRate}%</small></th><th>더 채울<small>이번에 넣을 수 있는</small></th><th>학기 말 추가학습<small>미도달이면 운영할 시수</small></th><th>지우기</th></tr></thead>
           <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const w = v => `${(Math.min(v, r.max) / maxCol) * 100}%`; const left = Math.max(0, r.max - Math.min(r.cap, done));
             return <tr key={r.key} className={pick.has(r.key) ? "picked" : "unpicked"}>
-            <td><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
+            <td title={!r.room ? `이미 ${opt.target === "max" ? "운영 기준" : "연계 한도"}(${r.goal}시수)를 채웠어요 (교수부 ${r.prog} + 받은 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
             <th className="c-name">{r.row.subject}<small><span className="c-need">필요 <b>{r.st.need}</b></span> · <span className="c-att">출석 <b>{r.st.att}</b></span></small></th>
             <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
-            <td className="c-bar"><div className="fill" title={`교수부 ${r.prog} + 받은 예방지도 ${r.got} + 이번 ${np} / 연계 한도 ${r.cap} · 운영 기준 ${r.max}`}>
-              <div className="track" style={{ width: w(r.max) }}><i className="s1" style={{ width: `${(Math.min(r.prog, r.max) / r.max) * 100}%` }} /><i className="s2" style={{ width: `${(Math.min(r.got, Math.max(0, r.max - r.prog)) / r.max) * 100}%` }} /><i className="s3" style={{ width: `${(Math.min(np, Math.max(0, r.max - r.prog - r.got)) / r.max) * 100}%` }} /><b className="capmark" style={{ left: `${(r.cap / r.max) * 100}%` }} /></div>
-              <span className="nums"><span className="s1">{r.prog}</span>+<span className="s2">{r.got}</span>{np > 0 && <>+<span className="s3">{np}</span></>}<em>/</em><b>{r.goal}</b></span></div></td>
-            <td className={r.room - np > 0 ? "room" : "muted"}>{Math.max(0, r.room - np)}</td>
-            <td><b>{left}</b><span className="muted"> / {r.max}</span></td>
+            <td className="c-bar">{(() => { const pct = v => `${(Math.max(0, Math.min(v, r.max)) / r.max) * 100}%`; const used = Math.min(r.max, r.prog + r.got + np); const rem = Math.max(0, r.goal - (r.prog + r.got + np));
+              return <div className="fill" title={`교수부 ${r.prog} + 받은 예방지도 ${r.got} + 이번 ${np} · 연계 한도 ${r.cap} · 운영 기준 ${r.max}`}>
+                <div className="bar-row"><div className="track" style={{ width: w(r.max) }}>
+                  <i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, r.max - r.prog)) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, r.max - r.prog - r.got))) }} /><i className="s4" style={{ width: pct(Math.min(rem, Math.max(0, r.max - used))) }} />
+                  <b className="capmark" style={{ left: pct(r.cap) }}><span>한도 {r.cap}</span></b></div><span className="end">운영 {r.max}</span></div>
+                <span className="labs"><span className="l1">교수부 <b>{r.prog}</b></span><span className="l2">받은 <b>{r.got}</b></span>{np > 0 && <span className="l3">이번 <b>+{np}</b></span>}{rem > 0 && <span className="l4">더 채울 <b>{rem}</b></span>}</span>
+              </div>; })()}</td>
+            <td className={r.room - np > 0 ? "room" : "muted"}><b>{Math.max(0, r.room - np)}</b><small>시수</small></td>
+            <td><b>{left}</b><small>시수 운영</small></td>
             <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>; })}</tbody></table></div>
       </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>주황 칩을 누르면 그 날짜를 빼요</span>}<span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 예방지도가 없어요. '과목 표'에서 과목을 고르고 '미리보기'를 눌러 보세요.</p>}
@@ -941,6 +945,25 @@ const CSS = `
 .kpa .kpa-wk td span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kpa .kpa-wk td.has{background:color-mix(in srgb,var(--info) 8%,var(--ks));font-weight:700;color:var(--ki)}.kpa .kpa-wk td.other{color:var(--km)}
 .kpa .kpa-wk select{width:100%;height:28px;font-size:12px;padding:0 4px}
 .kpa-week .cnt{display:flex;flex-wrap:wrap;gap:6px}.kpa-week .cnt span{padding:2px 9px;border-radius:99px;background:var(--ks2);font-size:12px;color:var(--kis)}.kpa-week .cnt span b{color:var(--ki)}.kpa-week .cnt span.zero{background:var(--mid-bg);color:var(--mid)}
+.kpa .kpa-st.book2 .c-bar{min-width:300px}
+.kpa .kpa-st.book2 .fill{gap:5px;padding:18px 0 2px}
+.kpa{--seg1:color-mix(in srgb,var(--kis) 50%,var(--ks))}
+.kpa .kpa-st.book2 .track{background:color-mix(in srgb,var(--km) 16%,var(--ks))!important}
+.kpa .kpa-st.book2 .track .s1,.kpa .kpa-legend2 i.s1,.kpa .kpa-st.book2 .labs .l1::before{background:var(--seg1)!important}.kpa .kpa-st.book2 .labs .l1{color:var(--kis)!important}
+.kpa .kpa-st.book2 .bar-row{display:flex;align-items:center;gap:8px;width:100%}
+.kpa .kpa-st.book2 .track{height:14px}.kpa .kpa-st.book2 .track i{flex:none}
+.kpa .kpa-st.book2 .track .s4,.kpa-legend2 i.s4{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ka) 35%,transparent) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ka) 45%,transparent)}
+.kpa .kpa-st.book2 .capmark{top:-4px;bottom:-4px;width:3px;margin-left:-1.5px}
+.kpa .kpa-st.book2 .capmark span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:1px;padding:0 5px;border-radius:5px;background:var(--ki);color:var(--ks);font-size:10.5px;font-weight:800;line-height:1.5;white-space:nowrap}
+.kpa .kpa-st.book2 .end{font-size:11px;font-weight:800;color:var(--km);white-space:nowrap}
+.kpa .kpa-st.book2 .labs{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;font-weight:700}
+.kpa .kpa-st.book2 .labs span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.kpa .kpa-st.book2 .labs .l1{color:#475569}.kpa .kpa-st.book2 .labs .l1::before{background:#94a3b8}
+.kpa .kpa-st.book2 .labs .l2{color:#15803d}.kpa .kpa-st.book2 .labs .l2::before{background:#16a34a}
+.kpa .kpa-st.book2 .labs .l3{color:var(--ka)}.kpa .kpa-st.book2 .labs .l3::before{background:var(--ka)}
+.kpa .kpa-st.book2 .labs .l4{color:var(--kdn-accent-text,var(--ka))}.kpa .kpa-st.book2 .labs .l4::before{background:repeating-linear-gradient(135deg,var(--ka) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--ka)}
+[data-kd-ui="dark"] .kpa .kpa-st.book2 .labs .l1{color:#cbd5e1}[data-kd-ui="dark"] .kpa .kpa-st.book2 .labs .l2{color:#4ade80}
+.kpa .kpa-st.book2 td small{display:block;font-size:11px;font-weight:600;color:var(--km)}.kpa .kpa-st.book2 td.room b{font-size:16px}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
