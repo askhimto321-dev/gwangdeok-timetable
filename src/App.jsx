@@ -46,6 +46,7 @@ const RecordWriter = lazy(() => import("./RecordWriter.jsx"));
 const Handover = lazy(() => import("./Handover.jsx"));
 const ClassPlacement = lazy(() => import("./ClassPlacement.jsx"));
 const PlacementNotice = lazy(() => import("./PlacementNotice.jsx"));
+const PreventNotice = lazy(() => import("./PreventNotice.jsx"));
 import InstallPrompt from "./InstallPrompt.jsx";
 import { serverLogin, exchangeTicket, googleAuth, kakaoAuth, signOutAccount, takeAuthReturn, KAKAO_ERRORS, changePassword, verifySession, isLocalDev, submitTeacherSignup, saveAccountsOnServer, syncPublicAccounts, finishPasswordSealing } from "./authClient.js";
 import { HASHED_PW, isHashedPw, randomInitialPassword } from "./accountSecret.js";
@@ -2256,6 +2257,7 @@ export default function App() {
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && !loggedInAdmin && canUseMockAnalysis && gdb?.mockData && <MockUploadPopup mockData={gdb.mockData} userKey={overlayUserKey}
           onOpen={latest => { const year = new Date().getFullYear(); const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = ["1", "2"].filter(g => loggedInAdmin || (loggedInDepartment && (!departmentGradeAccess(loggedInDepartment).length || departmentGradeAccess(loggedInDepartment).includes(g))) || (loggedInTeacher && teacherRoleGrade(loggedInTeacher) === g && ["homeroom", "gradeHead"].includes(normalizedTeacherRole(loggedInTeacher)))); return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
+        {patchPopupDone && loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={() => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
           homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
