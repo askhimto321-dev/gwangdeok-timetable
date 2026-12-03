@@ -498,9 +498,15 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
   const hasUnits = units.length > 0;
   const groupStart = new Set(groups.slice(1).map(g => g.items[0].id));
   if (!sessions.length) return <div className="ls-card"><div className="ls-note">아직 도장 칸이 없어요. ‘오늘 수업 시작’을 누르거나, 설정에서 차시(1차시, 2차시…)나 단원별 칸(이차곡선1, 이차곡선2…)을 미리 만들 수 있어요.</div><button type="button" data-kdn-bare className="ls-chip" disabled={readOnly} onClick={() => onOpenSettings("plan")}><Settings2 size={14} />도장 칸 만들기</button></div>;
-  return <div className="ls-card">
-    <div className="ls-bar"><label className="ls-check"><input type="checkbox" checked={showTime} onChange={e => setShowTime(e.target.checked)} />찍은 날짜 보기</label>
-      <span className="ls-legend"><i className="is-stamp" />도장 <i className="is-absent" />결석 <i className="is-late" />늦게</span>{bulkButton}</div>
+  const rated = meta.students.map(st => stampStats(book, st.sid)).filter(x => x.held);
+  const avg = rated.length ? Math.round(rated.reduce((a, x) => a + x.rate, 0) / rated.length) : null;
+  const full = rated.filter(x => x.rate >= 100).length;
+  return <div className="ls-card ls-boardcard">
+    <header className="ls-bhead">
+      <div className="t"><h2>도장판</h2><p>학생 {meta.students.length}명 · 도장 칸 {sessions.length}개{avg !== null ? <> · 평균 도장률 <b>{avg}%</b> · 모두 찍은 학생 <b>{full}명</b></> : ""}</p></div>
+      <div className="tools"><span className="ls-legend" aria-label="표시 설명"><span><i className="is-stamp" />도장</span><span><i className="is-absent">결</i>결석</span><span><i className="is-late" />늦게 찍음</span></span>
+        <label className="ls-check"><input type="checkbox" checked={showTime} onChange={e => setShowTime(e.target.checked)} />찍은 날짜 보기</label>{bulkButton}</div>
+    </header>
     {allUnits.length > 0 && <div className="ls-ufilter" role="group" aria-label="단원만 보기">
       <button type="button" data-kdn-bare className={!filterOn ? "is-on" : ""} onClick={() => setUnitFilter("")}>전체 <small>{allSessions.length}</small></button>
       {allUnits.map(u => <button key={u} type="button" data-kdn-bare className={filterOn && unitFilter === u ? "is-on" : ""} onClick={() => setUnitFilter(u)}>{u} <small>{allSessions.filter(x => unitGroup(x.unit) === u).length}</small></button>)}
@@ -510,19 +516,19 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
       <thead>
         {hasUnits && <tr className="ls-unitrow"><th className="sticky c1" rowSpan={2}>이름</th>{groups.map((g, gi) => <th key={gi} colSpan={g.items.length} className="ls-unit">{g.unit || "단원 없음"}</th>)}<th colSpan={units.length + 1} className="ls-unit sum">단원별 도장</th></tr>}
         <tr>{!hasUnits && <th className="sticky c1">이름</th>}
-        {sessions.map((s, i) => <th key={s.id} className={`${s.date === today ? "is-today" : ""} ${current?.id === s.id ? "is-cur" : ""} ${groupStart.has(s.id) ? "gstart" : ""}`}><button type="button" data-kdn-bare onClick={() => onPick(s.id)} title={`${sessionName(s, i)} 명단 보기`}>{s.label || s.unit ? <span className="lbl">{sessionName(s, i)}</span> : (Number(s.no) || i + 1)}<small className={sessionClosed(book, s.id) ? "cl" : ""}>{sessionClosed(book, s.id) ? "마감 " : ""}{meta.students.filter(st => markOf(book.marks?.[s.id]?.[st.sid]) === "stamp").length}/{meta.students.length}</small></button></th>)}
+        {sessions.map((s, i) => <th key={s.id} className={`${s.date === today ? "is-today" : ""} ${current?.id === s.id ? "is-cur" : ""} ${groupStart.has(s.id) ? "gstart" : ""}`}><button type="button" data-kdn-bare onClick={() => onPick(s.id)} title={`${sessionName(s, i)} 명단 보기`}><span className="lbl">{s.label || s.unit ? sessionName(s, i) : `${Number(s.no) || i + 1}차시`}</span>{s.date && <span className="dt">{s.date === today ? "오늘" : shortDay(s.date)}</span>}<small className={sessionClosed(book, s.id) ? "cl" : ""}>{sessionClosed(book, s.id) ? "마감 · " : ""}{meta.students.filter(st => markOf(book.marks?.[s.id]?.[st.sid]) === "stamp").length}/{meta.students.length}</small></button></th>)}
         {hasUnits && units.map(u => <th key={u} className="usum">{u}</th>)}
         <th>도장률</th></tr></thead>
       <tbody>{meta.students.map((st, ri) => { const stat = stampStats(book, st.sid); return <tr key={st.sid} className={ri % 2 ? "odd" : ""}>
-        <td className="sticky c1"><b>{st.name}</b><small>{seatOf(meta, st)}</small></td>
+        <td className="sticky c1"><span className="no">{seatOf(meta, st)}</span><b>{st.name}</b></td>
         {sessions.map((s, i) => { const value = book.marks?.[s.id]?.[st.sid]; const state = markOf(value); const late = isLate(s, value); return <td key={s.id} className={`ls-bcell ${groupStart.has(s.id) ? "gstart" : ""}`}>
           <button type="button" data-kdn-bare className={`${state ? `is-${state}` : ""} ${late ? "is-late" : ""}`} disabled={readOnly || sessionClosed(book, s.id)} onClick={() => tap(s, st.sid)} title={markTitle(st, s, value, i)} aria-label={markTitle(st, s, value, i)}>
             {state === "stamp" ? "●" : state === "absent" ? "결" : ""}{showTime && state && markAt(value) ? <small>{shortDay(stampDay(markAt(value)))}</small> : null}
           </button></td>; })}
         {hasUnits && units.map(u => { const items = sessions.filter(s => unitGroup(s.unit) === u); const got = items.filter(s => markOf(book.marks?.[s.id]?.[st.sid]) === "stamp").length; return <td key={u} className={`usum ${got === items.length ? "full" : ""}`}>{got}<small>/{items.length}</small></td>; })}
-        <td className="rate">{stat.held ? `${Math.round(stat.rate)}%` : "-"}</td>
+        <td className={`rate${stat.held && stat.rate < 50 ? " low" : ""}${stat.held && stat.rate >= 100 ? " full" : ""}`}>{stat.held ? <><b>{Math.round(stat.rate)}%</b><span className="bar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round(stat.rate))}%` }} /></span></> : "–"}</td>
       </tr>; })}</tbody></table></div>
-    <p className="ls-foot">위쪽 칸 이름을 누르면 그 칸 명단으로 · 칸을 누를 때마다 도장(●) → 결석 → 비움 · 칸 추가·이름·단원은 ⚙ 설정 › 도장 칸</p>
+    <p className="ls-foot ls-bfoot">칸을 누를 때마다 <b>도장 → 결석 → 비움</b> 순서로 바뀌어요. 위쪽 차시 이름을 누르면 그 차시 명단으로 가요.</p>
   </div>;
 }
 
@@ -1230,4 +1236,57 @@ const LS_CSS = `
   .ls-legend{margin-left:0}
 }
 @media (prefers-reduced-motion: reduce){.ls-seal,.ls-sheet-box,.ls-sheet-back{animation:none}}
+/* 도장판 v3(design-taste-frontend 규칙): 글자 13px 이상, 중립색 + 도장만 강조색, 가는 구분선, 줄 높이 44px */
+.ls .ls-boardcard{gap:16px;padding:20px 20px 16px;border-radius:16px}
+.ls-bhead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.ls-bhead .t h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--kdn-ink,#1f2430)}
+.ls-bhead .t p{margin:4px 0 0;font-size:14px;color:var(--kdn-ink-soft,#3a4150)}.ls-bhead .t p b{color:var(--kdn-ink,#1f2430);font-weight:800}
+.ls-bhead .tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.ls .ls-bhead .tools .ls-bulk{width:auto!important;flex:none!important;height:40px}
+.ls .ls-bhead .ls-legend{margin:0;display:inline-flex;gap:14px;font-size:13px!important;color:var(--kdn-ink-soft,#3a4150)!important}
+.ls .ls-bhead .ls-legend>span{display:inline-flex;align-items:center;gap:6px}
+.ls .ls-bhead .ls-legend i{display:inline-grid;place-items:center;width:16px;height:16px;border:0;border-radius:99px;font-style:normal}
+.ls .ls-bhead .ls-legend i.is-stamp{background:var(--kdn-accent,#cf4a12)}
+.ls .ls-bhead .ls-legend i.is-absent{width:auto;height:20px;padding:0 6px;border-radius:6px;background:var(--kdn-surface-2,#eef1f4);font-size:12px;font-weight:700;color:var(--kdn-ink-soft,#3a4150)}
+.ls .ls-bhead .ls-legend i.is-late{border:2px dashed var(--kdn-accent,#cf4a12);background:transparent}
+.ls .ls-bhead .ls-check{font-size:13.5px;font-weight:600;color:var(--kdn-ink,#1f2430)}
+.ls .ls-boardcard .ls-board-wrap{max-height:calc(100vh - 260px);border:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 12%,transparent);border-radius:12px}
+.ls .ls-board{width:100%!important;border-collapse:separate;border-spacing:0}
+.ls .ls-board th,.ls .ls-board td{border-bottom:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 10%,transparent)!important}
+.ls .ls-board thead th{height:64px;padding:8px 6px;background:var(--kdn-surface-2,#f4f5f7);font-size:13px;color:var(--kdn-ink-soft,#3a4150);vertical-align:middle;border-bottom:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 16%,transparent)!important}
+.ls .ls-board thead th button{display:grid;gap:2px;justify-items:center;min-width:56px;max-width:96px;margin:0 auto;padding:4px 6px;border-radius:8px;transition:background .15s}
+.ls .ls-board thead th button:hover{background:color-mix(in srgb,var(--kdn-ink,#1f2430) 6%,transparent)}
+.ls .ls-board thead th .lbl{display:block;max-width:90px!important;font-size:14px!important;font-weight:800;color:var(--kdn-ink,#1f2430);white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+.ls .ls-board thead th .dt{font-size:13px;font-weight:600;color:var(--kdn-ink-soft,#3a4150)}
+.ls .ls-board thead th button small{font-size:13px!important;font-weight:600!important;color:var(--kdn-muted,#5d6574)!important;font-variant-numeric:tabular-nums}
+.ls .ls-board thead th button small.cl{color:var(--kdn-accent-text,#b23e0c)!important}
+.ls .ls-board th.is-today{background:color-mix(in srgb,var(--kdn-accent,#cf4a12) 8%,var(--kdn-surface-2,#f4f5f7))}
+.ls .ls-board th.is-today .dt{color:var(--kdn-accent-text,#b23e0c);font-weight:800}
+.ls .ls-board th.is-cur{box-shadow:inset 0 -3px 0 var(--kdn-accent,#cf4a12)}.ls .ls-board th.is-cur button{color:inherit}
+.ls .ls-board tbody tr.odd td{background:var(--kdn-surface,#fff)}
+.ls .ls-board tbody tr:hover td{background:color-mix(in srgb,var(--kdn-ink,#1f2430) 3.5%,var(--kdn-surface,#fff))}
+.ls .ls-board .sticky.c1{width:168px;min-width:150px;max-width:200px;padding:0 14px!important}
+.ls .ls-board td.sticky{display:table-cell}
+.ls .ls-board td.sticky .no{display:inline-block;min-width:26px;margin-right:8px;font-size:13px;font-weight:600;color:var(--kdn-muted,#5d6574);font-variant-numeric:tabular-nums}
+.ls .ls-board td.sticky b{display:inline;font-size:15px;font-weight:700;color:var(--kdn-ink,#1f2430)}
+.ls .ls-board thead th.sticky{text-align:left;padding-left:14px!important;font-size:13px;font-weight:700}
+.ls .ls-board tbody td{height:48px}
+.ls .ls-bcell{padding:0 4px!important;text-align:center}
+.ls .ls-bcell button{width:40px!important;height:40px!important;border-radius:99px!important;transition:transform .12s ease,background .15s}
+.ls .ls-bcell button::before{width:10px;height:10px;border:1.5px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 28%,transparent)}
+.ls .ls-bcell button.is-stamp::before{width:24px;height:24px;box-shadow:none}
+.ls .ls-bcell button:not(:disabled):hover{background:color-mix(in srgb,var(--kdn-ink,#1f2430) 6%,transparent)!important}
+.ls .ls-bcell button:not(:disabled):active{transform:scale(.94)}
+.ls .ls-bcell button.is-absent{height:26px!important;padding:0 8px!important;border-radius:6px!important;font-size:13px!important;font-weight:700!important;color:var(--kdn-ink-soft,#3a4150)!important}
+.ls .ls-bcell button small{font-size:11px!important;bottom:-3px;color:var(--kdn-ink-soft,#3a4150)}
+.ls .ls-board td.rate{min-width:120px;padding:0 14px!important;text-align:left}
+.ls .ls-board td.rate b{display:inline-block;min-width:44px;font-size:14px;font-weight:800;color:var(--kdn-ink,#1f2430);font-variant-numeric:tabular-nums}
+.ls .ls-board td.rate .bar{display:inline-block;vertical-align:middle;width:56px;height:6px;margin-left:6px;border-radius:99px;background:color-mix(in srgb,var(--kdn-ink,#1f2430) 10%,transparent);overflow:hidden}
+.ls .ls-board td.rate .bar i{display:block;height:100%;border-radius:99px;background:var(--kdn-accent,#cf4a12)}
+.ls .ls-board td.rate.low b{color:#b42318}.ls .ls-board td.rate.low .bar i{background:#d92d20}
+.ls .ls-board thead th:last-child{text-align:left;padding-left:14px}
+.ls .ls-bfoot{font-size:13.5px!important;color:var(--kdn-ink-soft,#3a4150)!important}.ls .ls-bfoot b{color:var(--kdn-ink,#1f2430)}
+@media (prefers-reduced-motion:reduce){.ls .ls-bcell button,.ls .ls-board thead th button{transition:none}.ls .ls-bcell button:not(:disabled):active{transform:none}}
+@media (max-width:720px){.ls .ls-boardcard{padding:14px 12px}.ls .ls-board .sticky.c1{width:120px;min-width:110px}.ls .ls-board td.rate .bar{display:none}.ls .ls-board td.rate{min-width:64px}}
+
 `;
