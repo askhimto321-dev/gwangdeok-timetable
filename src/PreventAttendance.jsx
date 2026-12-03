@@ -684,7 +684,7 @@ function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, academicCalendar
         <label className="fld"><span>담당교사</span><CommitInput value={teacher} placeholder="선생님 이름" onCommit={val => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: val.trim() } }))} /></label>
         <label className="fld"><span>운영 기준 시수</span><CommitInput type="number" min="0" value={String(maxH)} onCommit={val => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(val) || 0 } }))} style={{ width: 80 }} /></label>
         <span className="kpa-chip-info">{credit}학점 × 3 = <b>{credit * 3}시수</b> 운영 · 예방지도 최대 <b>{cap}시수</b> 인정({linkRate}%)</span>
-        <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
+        <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers: takers.filter(sid => sessions.some(x => x.attend?.[sid])), nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
       </div>
     </div>
     <div className="kpa-tbsum"><span className="t">채우기 설정</span>
@@ -729,9 +729,9 @@ function bookHtml({ year, sem, subject, teacher, sessions, takers, nameOf, data,
   const n = Math.max(12, sessions.length);
   const col = i => sessions[i];
   const sumBy = m => sessions.filter(s => s.method === m).reduce((a, s) => a + (Number(s.hours) || 0), 0);
-  const rowsHtml = takers.map((sid, k) => `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? (col(i).attend?.[sid] ? col(i).hours : (absenceEffect(data.absences?.[sid]?.[col(i).date]).whole ? "결" : "0")) : ""}</td>`).join("")}<td><b>${sessionHours(sessions, sid).total}</b></td></tr>`).join("");
+  const rowsHtml = takers.map((sid, k) => `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? (col(i).attend?.[sid] ? col(i).hours : (absenceEffect(data.absences?.[sid]?.[col(i).date]).whole ? "/" : "0")) : ""}</td>`).join("")}<td><b>${sessionHours(sessions, sid).total}</b></td></tr>`).join("");
   const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = progFor(data.programs?.[sid], subject, Number(data.maxHours?.[subject]) || (credit || 1) * 3); return `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td><td>${prog + h["정서지원"]}</td><td>${h["보충과제"]}</td><td>${h["온라인 콘텐츠"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
-  return `<h1${first ? "" : ' class="pb"'}>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
+  return `<section class="pg"><h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
   <table class="info"><tr><th>학점</th><th>구분</th><th>정서적 지원 프로그램(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th></tr><tr><td>${credit || ""}</td><th>시수</th><td>${sumBy("정서지원")}</td><td>${sumBy("보충과제")}</td><td>${sumBy("온라인 콘텐츠")}</td></tr></table>
   <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm">${Array.from({ length: n }, () => "<col>").join("")}<col class="c-tot"></colgroup><thead><tr><th rowspan="4">순번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th colspan="${n}">차시</th><th rowspan="4">총계</th></tr>
   <tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join("")}</tr>
@@ -739,16 +739,17 @@ function bookHtml({ year, sem, subject, teacher, sessions, takers, nameOf, data,
   <tr>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? md(col(i).date).replace(/\(.*\)/, "") : ""}</td>`).join("")}</tr>
   <tr><th colspan="3">운영시수(참여시간)</th>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? col(i).hours : ""}</td>`).join("")}<td></td></tr></thead><tbody>${rowsHtml}</tbody></table>
   <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>
-  <h1 class="pb">${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
+  </section><section class="pg"><h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
   <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>정서적 지원 프로그램<br>(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>
-  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
+  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div></section>`;
 }
 function printBooks(list, title) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const w = window.open("", "_blank"); if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
   @page{size:A4 landscape;margin:12mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px}.t{text-align:right;margin:0 0 10px;font-size:13px}
-  table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee;font-weight:700}.info td,.info th{padding:6px;font-size:12px}.pb{page-break-before:always}
+  table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee;font-weight:700}.info td,.info th{padding:6px;font-size:12px}.pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
+  @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:1100px;margin:0 auto 20px;padding:22px 26px;box-shadow:0 2px 10px rgba(0,0,0,.12)}}
   table.bk{table-layout:fixed}table.bk col.c-no{width:34px}table.bk col.c-sid{width:58px}table.bk col.c-nm{width:96px}table.bk col.c-tot{width:46px}
   table.bk thead td{font-size:10.5px;word-break:keep-all}table.bk tbody td{height:30px;font-size:12px}table.bk td.nm{text-align:left;padding-left:8px}
   tbody tr:nth-child(even) td{background:#fafafa}.sign{display:flex;justify-content:space-between;margin:4px 2px 0;font-size:12.5px}
