@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays, periodsOf } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -26,6 +26,10 @@ test("이수 기준: 학점당 시수의 2/3 올림, 안전 카운트 = 출석 +
   // 앞으로의 날에 미리 적은 출석정지는 남은 수업에서 빠져요(12/10 목 1시간)
   const r3 = subjectStatus({ row, days, today: "2026-12-08", weekly, absences: { "2026-12-10": { kind: "출석정지" } } });
   const r4 = subjectStatus({ row, days, today: "2026-12-08", weekly });
+  // 날짜별 시간표 변경: 12/3(목)에 국어가 다른 과목으로 바뀌었으면 그날 결석해도 국어 결과는 없어요
+  const sw = subjectStatus({ row, days, today: "2026-12-08", weekly, dayTT: { "2026-12-03": ["체육"] }, absences: { "2026-12-03": { kind: "미인정결석" }, "2026-12-08": { kind: "미인정지각", periods: [1] } } });
+  assert.equal(sw.res, 17 + 1);
+  assert.deepEqual(periodsOf(weekly, "국어", "2026-12-04", { "2026-12-04": ["수학", "국어"] }), [2]);
   assert.equal(r3.planned, 1); assert.equal(r4.future - r3.future, 1); assert.equal(absenceEffect({ kind: "출석정지" }).whole, true);
   // 남은 수업이 모자라면 미도달 확정
   const bad = subjectStatus({ row: { ...row, att: 30 }, days, today: "2026-12-01" });

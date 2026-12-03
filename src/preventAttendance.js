@@ -144,8 +144,9 @@ export function schoolDays(fromIso, toIso, off = new Set()) {
 // ── 5) 하루 과목 수업 수: 시간표(요일별 교시 과목)가 있으면 그대로, 없으면 남은 수업을 남은 등교일에 고르게 ──
 // weekly: { 월: ['국어', '수학', ...], ... }
 const DAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
-export function periodsOf(weekly, subject, iso) {
-  const list = weekly?.[DAY_KO[dateOf(iso).getDay()]] || [];
+// dayTT: 날짜별로 바뀐 시간표({ "2026-12-05": ["국어", "수학", ...] }). 있으면 그날은 요일 시간표 대신 써요.
+export function periodsOf(weekly, subject, iso, dayTT = null) {
+  const list = (Array.isArray(dayTT?.[iso]) ? dayTT[iso] : null) || weekly?.[DAY_KO[dateOf(iso).getDay()]] || [];
   return list.map((s, i) => (s && sameSubject(s, subject) ? i + 1 : 0)).filter(Boolean);
 }
 
@@ -153,19 +154,20 @@ export function periodsOf(weekly, subject, iso) {
 // row: 업로드한 과목 줄 · days: 기준일 다음 날부터 학기 끝까지 등교일 · today · absences: { 날짜: 출결 } · weekly: 시간표
 // extra: 인정 시수(프로그램 + 추가학습 출석부)
 // 돌려주는 값: { need, att, res, done, future, futureDays, extra, best, status: 'ok'|'possible'|'fail', slack, short }
-export function subjectStatus({ row, days = [], today, absences = {}, weekly = null, extra = 0 }) {
+export function subjectStatus({ row, days = [], today, absences = {}, weekly = null, extra = 0, dayTT = null }) {
   const total = Number(row.total) || 0;
   // 이수 기준: 학점당 시수(나이스 '총 수업시수(학점당시수)'의 괄호 안)의 2/3 이상, 올림 — 나이스 '이수기준 충족 여부'와 같은 계산
   const need = Math.ceil(((Number(row.credit) || total) * 2) / 3 - 1e-9);
   let att = Number(row.att) || 0, res = Number(row.res) || 0;
   let remaining = Math.max(0, total - (Number(row.cur) || 0));
-  const useTT = weekly && Object.values(weekly).some(list => (list || []).some(s => s && sameSubject(s, row.subject)));
+  const has = obj => !!obj && Object.values(obj).some(list => (list || []).some(s => s && sameSubject(s, row.subject)));
+  const useTT = has(weekly) || has(dayTT);
   const even = days.length ? remaining / days.length : 0;
   let carry = 0; let future = 0; let futureDays = 0; let done = 0; let planned = 0;
   days.forEach(iso => {
     if (remaining <= 0) return;
     let per; let pers = [];
-    if (useTT) { pers = periodsOf(weekly, row.subject, iso); per = pers.length; } else { carry += even; per = Math.floor(carry + 1e-9); carry -= per; }
+    if (useTT) { pers = periodsOf(weekly, row.subject, iso, dayTT); per = pers.length; } else { carry += even; per = Math.floor(carry + 1e-9); carry -= per; }
     per = Math.min(per, remaining);
     if (!per) return;
     remaining -= per;
