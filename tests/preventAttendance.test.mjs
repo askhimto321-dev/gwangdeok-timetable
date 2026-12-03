@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays, periodsOf } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays, periodsOf, evenPick } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -59,6 +59,11 @@ test("프로그램 시수: 과목 표시는 그 과목만, 없으면 모든 과�
   assert.equal(sessionHours([{ method: "보충과제", date: "2026-10-12", to: "2026-10-16", hours: 4, attend: { a: 2, b: true } }], "a").total, 2);
   assert.deepEqual(spreadDays(["d1", "d2", "d3", "d4", "d5"], 2), ["d2", "d4"]);
   assert.deepEqual(spreadDays(["d1", "d2"], 3), ["d1", "d2"]);
+  // 날짜 고르게: 8월~12월 중 4개를 뽑으면 앞쪽에만 몰리지 않아요
+  const sem = schoolDays("2026-08-13", "2026-12-18");
+  const ev = pickSessionDates({ days: sem, sids: ["a"], count: 4, mode: "spread" });
+  assert.equal(ev.length, 4); assert.ok(ev[0] < "2026-09-15" && ev[3] > "2026-11-15");
+  assert.deepEqual(evenPick(["a", "b", "c", "d"], 2), ["b", "d"]);
   assert.equal(eh["정서지원"], 4); assert.equal(eh["학습멘토링"], 1); assert.equal(eh.total, 5);
 });
 

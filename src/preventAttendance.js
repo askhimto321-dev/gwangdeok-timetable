@@ -219,10 +219,20 @@ export function guidanceText(st) {
 
 // 추가학습 날짜 자동 고르기: 등교일 가운데 고른 학생이 모두(또는 한 명이라도) 결석하지 않은 날, 이미 쓴 날은 빼고
 // mode: 'order'(앞에서부터) | 'random' · need: 'all'(모두 등교한 날만) | 'any'
+// 목록에서 n개를 고르게 뽑아요(처음·끝에 몰리지 않게 구간 가운데를 골라요)
+export function evenPick(list = [], n = 0, shift = 0.5) {
+  if (n <= 0 || !list.length) return [];
+  if (n >= list.length) return list.slice();
+  const out = []; const used = new Set();
+  for (let k = 0; k < n; k++) { let t = Math.min(list.length - 1, Math.floor(((k + shift) * list.length) / n)); while (used.has(t) && t < list.length - 1) t++; while (used.has(t) && t > 0) t--; used.add(t); out.push(list[t]); }
+  return out.sort();
+}
 export function pickSessionDates({ days = [], sids = [], absences = {}, used = [], count = 1, mode = "order", need = "all", seed = 1 }) {
   const usedSet = new Set(used);
   const present = (sid, iso) => !absenceEffect(absences?.[sid]?.[iso]).whole;
   const ok = days.filter(iso => !usedSet.has(iso) && (need === "all" ? sids.every(sid => present(sid, iso)) : sids.some(sid => present(sid, iso))));
+  // spread: 기간 전체에 고르게(앞 날짜에 몰리지 않게) 골라요
+  if (mode === "spread") return evenPick(ok, count);
   if (mode !== "random") return ok.slice(0, count);
   let a = seed >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pool = ok.slice(); const out = [];
