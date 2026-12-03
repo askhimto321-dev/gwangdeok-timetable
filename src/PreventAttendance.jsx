@@ -619,7 +619,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
 }
 
 // 과목별 출석부: 과목 하나의 차시 × 학생 표
-function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
+function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, academicCalendar = {}, showToast = () => {}, data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
   const [subject, setSubject] = useState(subjects[0] || "");
   const [chosen, setChosen] = useState(null);
   useEffect(() => { setChosen(null); }, [subject]);
@@ -628,7 +628,15 @@ function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, data, save, sids
   const sessions = data.sessions?.[subject] || [];
   const credit = creditOf(rowOf(takers[0]));
   const maxH = Number(data.maxHours?.[subject]) || credit * 3;
+  // 기간: 학사일정의 학기 시작일 ~ 오늘(오늘 이후는 쓰지 않아요)
+  const [rFrom, rTo] = semRange(year, sem, academicCalendar);
   const [opt, setOpt] = useState({ mode: "order", method: "번갈아", from: "", to: "" });
+  const from = opt.from || rFrom; const to = [opt.to || rTo, today].sort()[0];
+  const [tbOpen, setTbOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [sview, setSview] = useState("table");
+  const [lastAdded, setLastAdded] = useState([]);
+  useEffect(() => { setLastAdded([]); }, [subject]);
   const [form, setForm] = useState({ date: today, method: PREVENT_METHODS[0], hours: 1 });
   const absentOn = (sid, iso) => absenceEffect(data.absences?.[sid]?.[iso]).whole;
   const isSchool = iso => { const w = dateOf(iso).getDay(); return w !== 0 && w !== 6 && !off.has(iso); };
@@ -643,25 +651,22 @@ function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, data, save, sids
   const targets = takers.filter(sid => pickSet.has(sid));
   const togglePick = sid => setChosen(() => { const n = new Set(pickSet); if (n.has(sid)) n.delete(sid); else n.add(sid); return n; });
   const autoFill = () => {
-    if (!targets.length) { window.alert("예방지도를 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸)."); return; }
+    if (!targets.length) { showToast("예방지도를 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸).", "error"); return; }
     const need = Math.max(0, ...targets.map(room));
-    if (!need) { window.alert("고른 학생은 모두 최대 인정 시수를 이미 채웠어요."); return; }
-    // 미래 날짜는 쓰지 않아요. 먼저 나이스 출결 파일 기간 안에서 고르고, 모자라면 기준일 다음 날~오늘에서 더 골라요.
-    const inRange = iso => iso <= today && (!opt.from || iso >= opt.from) && (!opt.to || iso <= opt.to);
-    const excelDays = data.attFrom && data.baseDate ? schoolDays(data.attFrom, data.baseDate, off).filter(inRange) : [];
-    const laterDays = days.filter(inRange);
+    if (!need) { showToast("고른 학생은 모두 최대 인정 시수를 이미 채웠어요.", "error"); return; }
+    // 기간(학기 시작~오늘) 안의 등교일을 앞 날짜부터(또는 무작위로) 골라요. 결석한 날은 빼요.
+    if (from > to) { showToast("기간을 확인해 주세요. 오늘 이후 날짜는 쓰지 않아요.", "error"); return; }
     const used = sessions.map(s => s.date); const seed = Date.now() % 100000;
-    const first = pickSessionDates({ days: excelDays, sids: targets, absences: data.absences, used, count: need, mode: opt.mode, need: "any", seed });
-    const second = first.length < need ? pickSessionDates({ days: laterDays, sids: targets, absences: data.absences, used: [...used, ...first], count: need - first.length, mode: opt.mode, need: "any", seed: seed + 7 }) : [];
-    const dates = [...first, ...second].sort();
-    if (!dates.length) { window.alert("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요(오늘 이후 날짜는 쓰지 않아요)."); return; }
+    const dates = pickSessionDates({ days: schoolDays(from, to, off), sids: targets, absences: data.absences, used, count: need, mode: opt.mode, need: "any", seed });
+    if (!dates.length) { showToast("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요(오늘 이후 날짜는 쓰지 않아요).", "error"); return; }
     const methods = opt.method === "번갈아" ? PREVENT_METHODS.filter(m => m !== "정서지원") : [opt.method];
     const left = Object.fromEntries(targets.map(sid => [sid, room(sid)]));
     const added = dates.map((iso, i) => { const attend = {}; targets.forEach(sid => { if (left[sid] > 0 && !absentOn(sid, iso)) { attend[sid] = true; left[sid] -= 1; } }); return { id: `s${Date.now().toString(36)}${i}`, date: iso, method: methods[i % methods.length], hours: 1, attend, auto: true }; }).filter(s => Object.keys(s.attend).length);
     setSessions(list => [...list, ...added].sort((a, b) => a.date.localeCompare(b.date)));
-    window.setTimeout(() => window.alert(`${added.length}차시를 등교한 날로 채웠어요.${dates.length < need ? ` (등교일이 모자라 ${need}차시 중 ${dates.length}차시만)` : ""}`), 50);
+    setLastAdded(added.map(x => x.id)); setSview("cal");
+    showToast(`${added.length}차시를 등교한 날로 채웠어요.${dates.length < need ? ` (등교일이 모자라 ${need}차시 중 ${dates.length}차시만)` : ""} 달력에서 주황으로 보여요.`, "success");
   };
-  const add = () => { if (!isSchool(form.date) || form.date > today) return; if (!targets.length) { window.alert("차시에 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸)."); return; } const attend = Object.fromEntries(targets.filter(sid => !absentOn(sid, form.date)).map(sid => [sid, true])); setSessions(list => [...list, { id: `s${Date.now().toString(36)}`, ...form, hours: Number(form.hours) || 1, attend }].sort((a, b) => a.date.localeCompare(b.date))); };
+  const add = () => { if (!isSchool(form.date) || form.date > today) return; if (!targets.length) { showToast("차시에 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸).", "error"); return; } const attend = Object.fromEntries(targets.filter(sid => !absentOn(sid, form.date)).map(sid => [sid, true])); setSessions(list => [...list, { id: `s${Date.now().toString(36)}`, ...form, hours: Number(form.hours) || 1, attend }].sort((a, b) => a.date.localeCompare(b.date))); };
   const toggle = (id, sid) => setSessions(list => list.map(s => (s.id === id ? { ...s, attend: { ...s.attend, [sid]: !s.attend?.[sid] } } : s)));
   const remove = id => setSessions(list => list.filter(s => s.id !== id));
   return <>
@@ -674,32 +679,40 @@ function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, data, save, sids
         <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
       </div>
     </div>
-    <div className="kpa-auto">
-      <div className="t"><Wand2 size={17} /><b>최대 인정 시수만큼 자동 채우기</b><small>학생마다 남은 시수(최대 인정 {cap} − 프로그램 − 받은 예방지도)만큼, 결석하지 않은 등교일에 1시간씩 채워요. 나이스 출결 파일 기간{data.attFrom && data.baseDate ? `(${md(data.attFrom)}~${md(data.baseDate)})` : ""} 안의 날짜를 먼저 쓰고, 오늘 이후 날짜는 넣지 않아요.</small></div>
-      <div className="kpa-row">
-        <label className="fld"><span>날짜 고르기</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="order">앞에서부터 순서대로</option><option value="random">무작위</option></select></label>
-        <label className="fld"><span>운영방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
-        <label className="fld"><span>기간 시작</span><input type="date" value={opt.from} onChange={e => setOpt(o => ({ ...o, from: e.target.value }))} /></label>
-        <label className="fld"><span>기간 끝</span><input type="date" value={opt.to} onChange={e => setOpt(o => ({ ...o, to: e.target.value }))} /></label>
-        <button type="button" data-kdn-bare className="kpa-btn pri" onClick={autoFill}>{opt.mode === "random" ? <Shuffle size={15} /> : <CalendarDays size={15} />} 자동 채우기</button>
-      </div>
+    <div className="kpa-tbsum"><span className="t">채우기 설정</span>
+      <span className="c">{opt.mode === "order" ? "앞 날짜부터" : "무작위"}</span><span className="c">{md(from)} ~ {md(to)}</span><span className="c">{opt.method === "번갈아" ? "보충과제·온라인 번갈아" : opt.method}</span><span className="c">학생마다 최대 인정 {cap}시수까지</span>
+      <button type="button" data-kdn-bare className="kpa-btn" aria-expanded={tbOpen} onClick={() => setTbOpen(v => !v)}>{tbOpen ? "설정 접기" : "설정 바꾸기"}</button></div>
+    {tbOpen && <div className="kpa-tb" role="group" aria-label="채우기 설정">
+      <label><span>날짜</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="order">앞 날짜부터</option><option value="random">무작위</option></select></label>
+      <label className="per"><span>기간</span><input type="date" min={rFrom} max={today} value={from} onChange={e => setOpt(o => ({ ...o, from: e.target.value }))} /><em>~</em><input type="date" min={rFrom} max={today} value={to} onChange={e => setOpt(o => ({ ...o, to: e.target.value }))} /><button type="button" data-kdn-bare className="kpa-chip" onClick={() => setOpt(o => ({ ...o, from: "", to: "" }))}>학기 전체</button></label>
+      <label><span>방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+    </div>}
+    <div className="kpa-bar2">
+      <div className="kpa-utabs" role="tablist">{[["table", `출석부 표 · ${sessions.length}차시`], ["cal", `달력${lastAdded.length ? ` · 새로 ${lastAdded.length}` : ""}`]].map(([k, l]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={sview === k} className={sview === k ? "on" : ""} onClick={() => setSview(k)}>{l}</button>)}</div>
+      <span className="acts">
+        <button type="button" data-kdn-bare className="kpa-btn pri" onClick={autoFill}><Wand2 size={15} /> 고른 학생 자동 채우기</button>
+        <button type="button" data-kdn-bare className={`kpa-btn${addOpen ? " on" : ""}`} aria-expanded={addOpen} onClick={() => setAddOpen(v => !v)}><Plus size={15} /> 직접 더하기</button>
+      </span>
     </div>
-    <div className="kpa-row add">
+    {addOpen && <div className="kpa-row add">
       <b>직접 더하기</b>
       <label className="fld"><span>날짜</span><input type="date" max={today} value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></label>
       <label className="fld"><span>운영방법</span><select value={form.method} onChange={e => setForm(f => ({ ...f, method: e.target.value }))}>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
       <label className="fld"><span>시수</span><input type="number" min="1" max="8" value={form.hours} onChange={e => setForm(f => ({ ...f, hours: e.target.value }))} style={{ width: 64 }} /></label>
       <button type="button" data-kdn-bare className="kpa-btn" disabled={!isSchool(form.date) || form.date > today} onClick={add}><Plus size={15} /> 더하기</button>
       {sessions.length > 0 && <button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${subject} 차시 ${sessions.length}개를 모두 지울까요?`)) setSessions(() => []); }}><Trash2 size={13} /> 모두 지우기</button>}
-    </div>
+    </div>}
+    {lastAdded.length > 0 && <p className="kpa-pv"><b>방금 채운 날짜</b>{sessions.filter(x => lastAdded.includes(x.id)).map(x => md(x.date)).join(", ")}<button type="button" data-kdn-bare className="kpa-x" onClick={() => setLastAdded([])}><X size={13} /> 표시 지우기</button></p>}
     <div className="kpa-quick"><span>예방지도 넣을 학생 <b className="cnt">{targets.length}명</b></span><button type="button" data-kdn-bare onClick={() => setChosen(new Set(riskSids()))}>위험·미도달 학생</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set(takers.filter(sid => room(sid) > 0)))}>채울 수 있는 학생 모두</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set())}>모두 해제</button><span className="hintx">자동 채우기·직접 더하기는 고른 학생에게만 들어가요. 이름을 누르면 그 학생의 '학생별로 만들기'로 가요.</span></div>
-    <div className="kpa-card scroll">
+    {sview === "cal" ? <div className="kpa-cal-wrap"><div className="ph"><b>{subject} 예방지도 달력</b><span>칩 = 그날 차시에 들어간 학생 수</span><span className="lg"><i className="new" />방금 채운<i className="saved" />저장됨<i className="off" />휴업일</span></div>
+      {sessions.length ? <PlanCalendar items={sessions.map(x => ({ key: x.id, subject: `${Object.values(x.attend || {}).filter(Boolean).length}명`, date: x.date, method: x.method, kind: lastAdded.includes(x.id) ? "new" : "saved" }))} from={from} to={to} off={off} absent={() => false} onRemove={null} /> : <p className="kpa-none">아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
+    </div> : <div className="kpa-card scroll">
       <table className="kpa-book"><thead><tr><th className="st"><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.map((s, i) => <th key={s.id}><b>{i + 1}</b><small>{md(s.date)}</small><small>{s.method}{s.hours > 1 ? ` ${s.hours}h` : ""}</small><button type="button" data-kdn-bare className="del" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th>예방지도</th><th>교수부</th><th>더 넣을</th><th>결석 여유</th></tr></thead>
         <tbody>{takers.map(sid => { const st = statusOf(sid, rowOf(sid)); const h = sessionHours(sessions, sid);
           return <tr key={sid} className={pickSet.has(sid) ? "pk-on" : ""}><th className="st"><label className="pk"><input type="checkbox" aria-label={`${label(sid)} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} /><button type="button" data-kdn-bare className="nm" onClick={() => onOpenStudent(sid)} title="이 학생의 '학생별로 만들기'로 가기">{label(sid)}</button></label></th>{sessions.map(s => { const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
             <td><b>{h.total}</b></td><td>{progFor(data.programs?.[sid], subject, maxH)}</td><td>{room(sid)}</td><td className={`st-${toneOf(st)}`}><b>{st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td></tr>; })}</tbody></table>
-      {!sessions.length && <p className="empty"><ClipboardCheck size={16} /> 아직 차시가 없어요. 위의 '자동 채우기'를 눌러 보세요.</p>}
-    </div>
+      {!sessions.length && <p className="empty"><ClipboardCheck size={16} /> 아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
+    </div>}
   </>;
 }
 
@@ -1102,7 +1115,7 @@ const CSS = `
 .kpa .kpa-book th.st .pk{display:flex;align-items:center;gap:8px}
 .kpa .kpa-book th.st .pk .nm{border:0;background:transparent;padding:4px 2px;font:inherit;font-weight:800;color:var(--ki);cursor:pointer;text-decoration:underline;text-decoration-color:var(--kl);text-underline-offset:3px}.kpa .kpa-book th.st .pk .nm:hover{color:var(--ka);text-decoration-color:var(--ka)}
 .kpa .kpa-book tr.pk-on th.st,.kpa .kpa-book tr.pk-on td{background:color-mix(in srgb,var(--ka) 5%,var(--ks))}
-.kpa .kpa-quick .cnt{margin-left:4px;color:var(--ka)}.kpa .kpa-quick .hintx{flex-basis:100%;font-size:12.5px;color:var(--kis)}
+.kpa .kpa-quick .cnt{margin-left:4px;color:var(--ka)}.kpa .kpa-btn.on{border-color:var(--ki);background:var(--ks2)}.kpa .kpa-pv .kpa-x{margin-left:auto}.kpa .kpa-quick .hintx{flex-basis:100%;font-size:12.5px;color:var(--kis)}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
