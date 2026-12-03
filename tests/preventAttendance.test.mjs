@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -52,6 +52,9 @@ test("프로그램 시수: 과목 표시는 그 과목만, 없으면 모든 과�
   assert.ok(sameSubject("미적1", "미적분Ⅰ")); assert.ok(!sameSubject("영어", "국어"));
   assert.equal(sessionHours([{ method: "보충과제", hours: 1, attend: { a: true } }, { method: "온라인 콘텐츠", hours: 2, attend: { a: true, b: true } }], "a").total, 3);
   const eh = sessionHours([{ method: "상담 프로그램", hours: 1, attend: { a: true } }, { method: "두드림학교", hours: 2, attend: { a: true } }, { method: "정서지원", hours: 1, attend: { a: true } }, { method: "학습멘토링", hours: 1, attend: { a: true } }], "a");
+  assert.equal(sessionHours([{ method: "보충과제", date: "2026-10-12", to: "2026-10-16", hours: 4, attend: { a: 2, b: true } }], "a").total, 2);
+  assert.deepEqual(spreadDays(["d1", "d2", "d3", "d4", "d5"], 2), ["d2", "d4"]);
+  assert.deepEqual(spreadDays(["d1", "d2"], 3), ["d1", "d2"]);
   assert.equal(eh["정서지원"], 4); assert.equal(eh["학습멘토링"], 1); assert.equal(eh.total, 5);
 });
 

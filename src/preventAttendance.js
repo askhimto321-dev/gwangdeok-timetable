@@ -186,9 +186,18 @@ export function subjectStatus({ row, days = [], today, absences = {}, weekly = n
 }
 
 // 추가학습 출석부에서 그 학생·과목이 인정받은 시수(방법별)
+// 한 학생이 그 차시에서 받은 시수: 하루 차시는 attend가 true면 차시 시수, 기간 차시(to가 있는)는 학생마다 적힌 시수(숫자)
+export const attendHours = (s, sid) => { const a = s?.attend?.[sid]; if (!a) return 0; return a === true ? (Number(s.hours) || 0) : (Number(a) || 0); };
+// 기간 차시: 학생이 참여한 날을 기간 안 등교일(결석한 날 뺀)에 고르게 나눠 정해요. 시수가 날 수보다 많으면 하루에 여러 시수예요.
+export function spreadDays(days = [], n = 0) {
+  if (n <= 0 || !days.length) return [];
+  if (n >= days.length) return days.slice();
+  const out = []; for (let i = 0; i < n; i++) out.push(days[Math.floor(((i + 0.5) * days.length) / n)]);
+  return [...new Set(out)];
+}
 export function sessionHours(sessions = [], sid) {
   const by = { 보충과제: 0, 정서지원: 0, 학습멘토링: 0, "기초학력 연계": 0, "온라인 콘텐츠": 0 };
-  sessions.forEach(s => { if (s?.attend?.[sid]) { const g = methodGroup(s.method); by[g] = (by[g] || 0) + (Number(s.hours) || 0); } });
+  sessions.forEach(s => { const h = attendHours(s, sid); if (h) { const g = methodGroup(s.method); by[g] = (by[g] || 0) + h; } });
   return { ...by, total: Object.values(by).reduce((a, b) => a + b, 0) };
 }
 // 프로그램 인정 시수(그 과목): 과목이 정해지지 않은 시수 + 그 과목 시수
