@@ -3,7 +3,7 @@
 // → ③ 출결 입력(남은 등교일 표·달력) → ④ 예방지도 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
@@ -123,7 +123,8 @@ export default function PreventAttendance({ grade = "2", roster = {}, academics 
   return <div className="kpa"><style>{CSS}</style>
     {tour && <Tour steps={tourSteps} onClose={endTour} />}
     <div className="kpa-head">
-      <div className="kpa-title"><b>출결·예방지도·추가학습</b><span>학기 중 예방지도로 미도달을 막고, 미도달이 돼도 학기 말 추가학습 이수를 쉽게 해요. <button type="button" data-kdn-bare className="kpa-link" onClick={() => setFlowOpen(v => !v)}>{flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button><button type="button" data-kdn-bare className="kpa-link kpa-tour-btn" onClick={() => setTour({ step: cur, ui })}><Compass size={14} /> 둘러보기</button></span></div>
+      <div className="kpa-title"><b>출결·예방지도·추가학습</b><span>학기 중 예방지도로 미도달을 막고, 미도달이 돼도 학기 말 추가학습 이수를 쉽게 해요. </span>
+        <span className="kpa-pills"><button type="button" data-kdn-bare className={`kpa-pill${flowOpen ? " on" : ""}`} aria-expanded={flowOpen} onClick={() => setFlowOpen(v => !v)}><BookOpen size={15} /> {flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button><button type="button" data-kdn-bare className="kpa-pill kpa-tour-btn" onClick={() => setTour({ step: cur, ui })}><Compass size={15} /> 둘러보기</button></span></div>
       <div className="kpa-meta">
         <label><span>학기</span><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></label>
         <label><span>마지막 수업일</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></label>
@@ -259,9 +260,12 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
     setBusy(""); setMsg(notes.join(" · "));
   };
   const up = data.uploads || {};
+  // 반영 표시: 무엇이 들어갔는지 + 올린 날·사람(기록이 있을 때만)
+  const doneText = kind => { const at = up[kind]?.at ? new Date(up[kind].at) : null; const when = at && at.getFullYear() > 2000 ? ` · ${at.getMonth() + 1}/${at.getDate()} 올림` : ""; const who = up[kind]?.by ? ` · ${up[kind].by}` : "";
+    const what = kind === "status" ? `학생 ${sids.length}명 반영됨` : kind === "att" ? `${md(data.baseDate)}까지 출결 반영됨` : `학생 ${Object.keys(data.programs || {}).length}명 반영됨`; return `${what}${when}${who}`; };
   const card = (kind, n, title, desc, done) => <label className={`kpa-up${done ? " done" : ""}`}>
     <span className="no">{done ? <Check size={16} /> : n}</span>
-    <span className="tx"><b>{title}</b><small>{desc}</small>{done && <em>반영됨 · {new Date(up[kind]?.at || 0).toLocaleDateString("ko-KR")} {up[kind]?.by || ""}</em>}</span>
+    <span className="tx"><b>{title}</b><small>{desc}</small>{done && <em>{doneText(kind)}</em>}</span>
     <span className="bt">{busy === kind ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} 파일 고르기</span>
     <input type="file" accept=".xlsx,.xls" multiple hidden disabled={!!busy} onChange={e => { const f = Array.from(e.target.files || []); e.target.value = ""; if (f.length) run(f, kind); }} />
   </label>;
@@ -355,14 +359,11 @@ function StatusStep({ ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids
   const head = first => <thead><tr><th className="c-name">{first}</th><th>상태{hasAcad ? " (출결)" : ""}</th>{hasAcad && <th>학업성취율<small>공통과목 40%</small></th>}<th title="앞으로 더 결석해도 이수 기준을 지킬 수 있는 시간">결석 가능<small>시간</small></th><th className="h-need" title="학점 × 16회의 2/3(올림)">이수 기준 출석</th><th className="h-att" title="지금까지 수업에 출석한 시간(출석인정 포함)">현재 출석</th><th>남은 수업</th><th title="교수부 프로그램 + 예방지도 출석부. 이수 판정에는 넣지 않아요">예방지도<small>참고</small></th>{first === "학생" && <th />}</tr></thead>;
   const okRow = (n, what, cols) => n > 0 && <tr className="kpa-okrow"><td colSpan={cols}><button type="button" data-kdn-bare onClick={() => setShowOk(v => !v)}>{showOk ? `충족 ${what} 접기` : `충족 ${n}${what === "과목" ? "과목" : "명"} 더 보기`}</button></td></tr>;
   return <>
-    <div className="kpa-sum">
-      <div className={`s${failN ? " is-bad" : ""}`}><b>{failN}</b><span>미도달 확정 과목</span></div>
-      <div className={`s${riskN ? " is-mid" : ""}`}><b>{riskN}</b><span>위험 (결석 가능 2시간 이하)</span></div>
-      <div className="s"><b>{leftDays}</b><span>남은 등교일</span></div>
+    <div className="kpa-sum2">
+      <div className="kpa-utabs" role="tablist">{[["student", "학생별로 보기", User], ["subject", "과목별로 보기", BookOpen]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => { setView(k); setShowOk(false); }}><Ic size={16} />{l}</button>)}</div>
+      <span className="stats"><span className={`st${failN ? " bad" : ""}`}><i />미도달 확정 <b>{failN}</b>과목</span><span className={`st${riskN ? " mid" : ""}`} title="결석 가능 시간이 2시간 이하"><i />위험 <b>{riskN}</b>과목</span></span>
       <div className="tools"><NoticeButton sids={sids} info={info} label={label} by={by} year={year} sem={sem} showToast={showToast} /><button type="button" data-kdn-bare className="kpa-btn" onClick={() => printGuides({ cards, label, nameOf, year, sem })}><Printer size={15} /> 학생별 안내문 인쇄{ids.length !== sids.length ? ` (${ids.length}명)` : ""}</button></div>
     </div>
-    <div className="kpa-bar"><Seg value={view} onChange={v => { setView(v); setShowOk(false); }} items={[["student", "학생별로 보기"], ["subject", "과목별로 보기"]]} />
-</div>
     {view === "student" ? <div className="kpa-split">
       <aside className="kpa-side"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
       {f ? <section className="kpa-detail">
@@ -702,9 +703,24 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
 
 // 과목별 출석부: 과목 하나의 차시 × 학생 표
 // 입력이 끝났을 때(칸을 벗어나거나 Enter) 한 번만 저장해요. 한글 입력이 끊기지 않게 글자마다 저장하지 않아요.
+// 차시가 많아 표가 넘칠 때: 몇 번째 차시까지 보이는지 알려 주고 앞뒤로 넘겨요(학생 이름·합계 칸은 고정)
+function ColPager({ boxRef, n }) {
+  const [st, setSt] = useState({ over: false, a: 1, b: n });
+  useEffect(() => {
+    const el = boxRef.current; if (!el) return undefined;
+    const calc = () => { const cols = [...el.querySelectorAll("thead th.sx")]; const L = el.getBoundingClientRect().left + (el.querySelector("th.st")?.offsetWidth || 0); const R = el.getBoundingClientRect().right - 248; const vis = cols.map((c, k) => { const r = c.getBoundingClientRect(); return r.left >= L - 2 && r.right <= R + 2 ? k + 1 : 0; }).filter(Boolean); setSt({ over: el.scrollWidth > el.clientWidth + 2, a: vis[0] || 1, b: vis[vis.length - 1] || n }); };
+    calc(); el.addEventListener("scroll", calc); window.addEventListener("resize", calc);
+    return () => { el.removeEventListener("scroll", calc); window.removeEventListener("resize", calc); };
+  }, [boxRef, n]);
+  if (!st.over) return null;
+  const go = d => { const el = boxRef.current; if (el) el.scrollBy({ left: d * 78 * 5, behavior: "smooth" }); };
+  return <div className="kpa-pager"><span><b>{st.a}–{st.b}</b>차시 보는 중 · 전체 {n}차시</span><button type="button" data-kdn-bare className="kpa-btn" disabled={st.a <= 1} onClick={() => go(-1)} aria-label="앞 차시 보기"><ChevronLeft size={15} /> 앞</button><button type="button" data-kdn-bare className="kpa-btn" disabled={st.b >= n} onClick={() => go(1)} aria-label="뒤 차시 보기">뒤 <ChevronRight size={15} /></button></div>;
+}
 // 운영 방법 고르기: 학교 출석부 양식 순서(보충과제 · 정서적 지원 프로그램 · 학습멘토링 · 기초학력 연계)
-function MethodOptions({ cur = "", alt = false }) {
-  return <>{alt && <option value="번갈아">보충과제·온라인 번갈아</option>}<option>보충과제</option><optgroup label="정서적 지원 프로그램">{EMO_METHODS.map(m => <option key={m}>{m}</option>)}</optgroup><option>학습멘토링</option><option value="기초학력 연계">기초학력 연계(향상도 검사)</option><option>온라인 콘텐츠</option>{cur && cur !== "번갈아" && !PREVENT_METHODS.includes(cur) && <option>{cur}</option>}</>;
+const SHORT_M = { 보충과제: "보충과제", "상담 프로그램": "상담", "학습코칭 프로그램": "학습코칭", 두드림학교: "두드림", 학습멘토링: "멘토링", "기초학력 연계": "기초학력", "온라인 콘텐츠": "온라인", 정서지원: "정서지원" };
+function MethodOptions({ cur = "", alt = false, short = false }) {
+  const o = (m, long) => <option key={m} value={m}>{short ? SHORT_M[m] || m : long || m}</option>;
+  return <>{alt && <option value="번갈아">보충과제·온라인 번갈아</option>}{o("보충과제")}<optgroup label="정서적 지원 프로그램">{EMO_METHODS.map(m => o(m))}</optgroup>{o("학습멘토링")}{o("기초학력 연계", "기초학력 연계(향상도 검사)")}{o("온라인 콘텐츠")}{cur && cur !== "번갈아" && !PREVENT_METHODS.includes(cur) && o(cur)}</>;
 }
 function CommitInput({ value = "", onCommit, ...rest }) {
   const [draft, setDraft] = useState(value);
@@ -720,6 +736,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   const subject = subjects.find(x => x === ui.bsub) || subjects[0] || ""; const setSubject = v => setUi({ bsub: v });
   const [bulkM, setBulkM] = useState(PREVENT_METHODS[0]);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const bookRef = useRef(null);
   const [undoM, setUndoM] = useState(null);
   useEffect(() => { setUndoM(null); }, [subject]);
   const [chosen, setChosen] = useState(null);
@@ -829,13 +846,15 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     <div className="kpa-quick"><span>예방지도 넣을 학생 <b className="cnt">{targets.length}명</b></span><button type="button" data-kdn-bare onClick={() => setChosen(new Set(riskSids()))}>위험·미도달 학생</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set(takers.filter(sid => room(sid) > 0)))}>채울 수 있는 학생 모두</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set())}>모두 해제</button></div>
     {sview === "cal" ? <div className="kpa-cal-wrap"><div className="ph"><b>{subject} 예방지도 달력</b><span>칩 = 그날 차시에 들어간 학생 수</span><span className="lg"><i className="new" />방금 채운<i className="saved" />저장됨<i className="off" />휴업일</span></div>
       {sessions.length ? <PlanCalendar items={sessions.map(x => ({ key: x.id, subject: `${Object.values(x.attend || {}).filter(Boolean).length}명`, date: x.date, method: x.method, kind: lastAdded.includes(x.id) ? "new" : "saved" }))} from={from} to={to} off={off} absent={() => false} onRemove={null} /> : <p className="kpa-none">아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
-    </div> : <div className="kpa-card scroll">
-      <table className="kpa-book"><thead><tr><th className="st"><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.map((s, i) => <th key={s.id}><b>{i + 1}</b><small>{s.to ? spanLabel(s) : md(s.date)}</small><select className="mth" aria-label={`${i + 1}차시 운영 방법`} title="눌러서 이 차시 방법 바꾸기" value={s.method} onChange={e => setMethod([s.id], e.target.value)}><MethodOptions cur={s.method} /></select>{(s.hours > 1 || s.to) && <small>{s.to ? `기간 · 최대 ${s.hours}시수` : `${s.hours}h`}</small>}<button type="button" data-kdn-bare className="del" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th>예방지도</th><th>교수부<br />프로그램</th><th title="최대 인정까지 남은 시수">더 넣을 수<br />있는 시수</th><th title="앞으로 더 결석해도 되는 시간">결석<br />가능</th></tr></thead>
+    </div> : <div className="kpa-bookwrap">
+      <ColPager boxRef={bookRef} n={sessions.length} />
+      <div className="kpa-card scroll" ref={bookRef}>
+      <table className="kpa-book"><thead><tr><th className="st"><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.map((s, i) => <th key={s.id} className="sx"><b>{i + 1}</b><small>{s.to ? spanLabel(s) : md(s.date)}</small><select className="mth" aria-label={`${i + 1}차시 운영 방법`} title="눌러서 이 차시 방법 바꾸기" value={s.method} onChange={e => setMethod([s.id], e.target.value)}><MethodOptions cur={s.method} short /></select>{(s.hours > 1 || s.to) && <small>{s.to ? `기간 · 최대 ${s.hours}시수` : `${s.hours}h`}</small>}<button type="button" data-kdn-bare className="del" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th className="rs r3">예방지도</th><th className="rs r2">교수부<br />프로그램</th><th className="rs r1" title="최대 인정까지 남은 시수">더 넣을<br />수 있는</th><th className="rs r0" title="앞으로 더 결석해도 되는 시간">결석<br />가능</th></tr></thead>
         <tbody>{takers.map(sid => { const st = statusOf(sid, rowOf(sid)); const h = sessionHours(sessions, sid);
           return <tr key={sid} className={pickSet.has(sid) ? "pk-on" : ""}><th className="st"><label className="pk"><input type="checkbox" aria-label={`${label(sid)} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} /><button type="button" data-kdn-bare className="nm" onClick={() => onOpenStudent(sid)} title="이 학생의 '학생별로 만들기'로 가기">{label(sid)}</button></label></th>{sessions.map(s => { if (s.to) { const n = Number(attendHours(s, sid)) || 0; return <td key={s.id}><button type="button" data-kdn-bare className={`chk num${n ? " on" : ""}`} title="눌러서 시수 바꾸기" onClick={() => bump(s.id, sid)}>{n || ""}</button>{n > 0 && <small className="days">{(s.on?.[sid] || []).map(d => `${Number(d.slice(8))}일`).join(" ")}</small>}</td>; } const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
-            <td><b>{h.total}</b></td><td>{progFor(data.programs?.[sid], subject, maxH)}</td><td>{room(sid)}</td><td className={`st-${toneOf(st)}`}><b>{st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td></tr>; })}</tbody></table>
+            <td className="rs r3"><b>{h.total}</b></td><td className="rs r2">{progFor(data.programs?.[sid], subject, maxH)}</td><td className="rs r1">{room(sid)}</td><td className={`rs r0 st-${toneOf(st)}`}><b>{st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td></tr>; })}</tbody></table>
       {!sessions.length && <p className="empty"><ClipboardCheck size={16} /> 아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
-    </div>}
+    </div></div>}
   </>;
 }
 
@@ -1303,6 +1322,41 @@ const CSS = `
 .kpa .kpa-tour-btn{display:inline-flex;align-items:center;gap:4px;margin-left:10px}
 .kpa .kpa-hint{border-color:var(--kl)!important;background:var(--ks)!important;color:var(--kis)}
 .kpa .kpa-hint>b{background:color-mix(in srgb,var(--ka) 12%,var(--ks))!important;color:var(--ka)!important}
+/* 읽기 쉬운 대비: 흐린 회색 글씨를 한 단계 진하게 */
+.kpa{--kis:color-mix(in srgb,var(--kdn-ink,#111827) 84%,var(--kdn-surface,#fff));--km:color-mix(in srgb,var(--kdn-ink,#111827) 68%,var(--kdn-surface,#fff))}
+.kpa .kpa-title span{font-size:13.5px;color:var(--kis)}
+.kpa-title .kpa-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.kpa .kpa-pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--kl);background:var(--ks);color:var(--ki);font:inherit;font-size:13px;font-weight:800;cursor:pointer;transition:border-color .15s,background .15s}
+.kpa .kpa-pill svg{color:var(--ka)}.kpa .kpa-pill:hover{border-color:var(--ka);background:color-mix(in srgb,var(--ka) 6%,var(--ks))}.kpa .kpa-pill.on{border-color:var(--ka);background:color-mix(in srgb,var(--ka) 10%,var(--ks));color:var(--ka)}
+.kpa .kpa-tour-btn{margin-left:0}
+/* 학기·마지막 수업일·남은 등교일: 한 덩어리 카드 */
+.kpa .kpa-meta{display:flex!important;flex-wrap:nowrap;gap:0!important;border:1px solid var(--kl);border-radius:14px;background:var(--ks);overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.kpa .kpa-meta label,.kpa .kpa-meta .big{display:grid;gap:2px;align-content:center;padding:9px 18px!important;border:0!important;border-radius:0!important;background:transparent!important;min-width:0}
+.kpa .kpa-meta>*+*{border-left:1px solid var(--kl)!important}
+.kpa .kpa-meta label:hover{background:var(--ks2)!important}
+.kpa .kpa-meta span{font-size:12px;font-weight:800;color:var(--km);letter-spacing:.01em}
+.kpa .kpa-meta select,.kpa .kpa-meta input{height:28px!important;padding:0 2px!important;border:0!important;background:transparent!important;box-shadow:none!important;font:inherit;font-size:15px!important;font-weight:800!important;color:var(--ki)!important;cursor:pointer}
+.kpa .kpa-meta .big{background:color-mix(in srgb,var(--ka) 6%,var(--ks))!important;text-align:right}.kpa .kpa-meta .big b{font-size:22px!important;line-height:28px!important;color:var(--ka)}
+/* 현황: 보기 탭 + 숫자 + 도구를 한 줄로 */
+.kpa-sum2{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;border-bottom:1px solid var(--kl)}
+.kpa-sum2 .kpa-utabs{border-bottom:0!important}
+.kpa-sum2 .stats{display:inline-flex;gap:8px;flex-wrap:wrap}
+.kpa-sum2 .st{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:var(--ks2);font-size:13px;font-weight:700;color:var(--kis)}
+.kpa-sum2 .st i{width:8px;height:8px;border-radius:99px;background:var(--km)}.kpa-sum2 .st b{font-size:15px;color:var(--ki)}
+.kpa-sum2 .st.bad{background:var(--bad-bg);color:var(--bad)}.kpa-sum2 .st.bad i{background:var(--bad)}.kpa-sum2 .st.bad b{color:var(--bad)}
+.kpa-sum2 .st.mid{background:var(--mid-bg);color:var(--mid)}.kpa-sum2 .st.mid i{background:var(--mid)}.kpa-sum2 .st.mid b{color:var(--mid)}
+.kpa-sum2 .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;padding-bottom:6px}
+/* 과목별 출석부 표: 차시 칸 폭 고정, 학생 이름(왼쪽)과 합계(오른쪽)는 고정해서 가운데만 넘겨 봐요 */
+.kpa .kpa-book{width:max-content;min-width:100%}
+.kpa .kpa-book th.sx{width:78px;min-width:78px;max-width:78px;white-space:normal}
+.kpa .kpa-book th.sx select.mth{width:100%;font-size:11.5px}
+.kpa .kpa-book .rs{position:sticky;z-index:1;width:62px;min-width:62px;max-width:62px;padding-left:4px;padding-right:4px;white-space:normal;line-height:1.3}
+.kpa .kpa-book .r0{right:0}.kpa .kpa-book .r1{right:62px}.kpa .kpa-book .r2{right:124px}.kpa .kpa-book .r3{right:186px;box-shadow:-8px 0 10px -8px rgba(15,23,42,.22)}
+.kpa .kpa-book thead .rs{z-index:2}.kpa .kpa-book thead th.st{position:sticky!important;left:0;z-index:3}
+.kpa .kpa-book th.st{box-shadow:8px 0 10px -8px rgba(15,23,42,.18)}
+.kpa .kpa-card.scroll{scrollbar-width:thin}
+.kpa-bookwrap{display:grid;gap:8px;min-width:0}
+.kpa-pager{display:flex;align-items:center;justify-content:flex-end;gap:6px}.kpa-pager span{margin-right:6px;font-size:13px;color:var(--kis)}.kpa-pager span b{color:var(--ki);margin-right:2px}.kpa-pager .kpa-btn{height:30px;padding:0 10px}
 .kpa-back{display:flex;margin:-6px 0 -4px}
 .kpa-back button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 10px;border:1px solid var(--kl);border-radius:999px;background:var(--ks);color:var(--ki);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .kpa-back button span{font-weight:600;color:var(--kis);padding-left:8px;border-left:1px solid var(--kl)}

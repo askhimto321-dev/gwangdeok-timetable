@@ -3274,7 +3274,8 @@ function PatchNotesPopup({ userKey, audience, onDone }) {
   useEffect(() => { if (!notes.length || closed) onDone?.(); }, [notes.length, closed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!userKey || !notes.length || closed) return null;
   const confirm = () => {
-    const next = Array.from(new Set([...(Array.isArray(seen) ? seen : []), ...notes.map(note => note.id)])).slice(-40);
+    // 본 안내 id는 넉넉히 기억해요. 하루에 안내가 많으면(40개 넘게) 일부를 잊어서 팝업이 닫히지 않던 문제를 막아요.
+    const next = Array.from(new Set([...(Array.isArray(seen) ? seen : []), ...notes.map(note => note.id)])).slice(-Math.max(200, notes.length));
     try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 닫힘 */ }
     setSeen(next);
   };
