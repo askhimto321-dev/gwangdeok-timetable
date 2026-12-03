@@ -577,7 +577,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
         <div className="kpa-combo-top">
           <p className="kpa-rule"><b>1</b> 지금 출석으로 이수 판정 <span className="sep">|</span> <b className="g">2</b> 미도달이 되면 학기 말에 <strong>학점 × 3시수</strong> 추가학습을 그대로 운영하고, 예방지도 인정 시수는 이수에 필요한 참여(2/3)에 미리 들어가요.</p>
           <div className="kpa-quick"><span>예방지도 넣을 과목</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
-            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />저장된 예방지도</span><span><i className="s3" />이번에 넣을</span></span></div>
+            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />저장된 예방지도</span><span><i className="s3" />새로 넣을 예방지도 (저장 전)</span></span></div>
         </div>
         <div className="kpa-tw"><table className="kpa-st book3 combo"><thead>
           <tr className="band"><th rowSpan={2} className="c-name">과목</th><th colSpan={hasAcad ? 5 : 4} className="b1">① 지금 출석 · 이수 판정 <small>수업 출석{hasAcad ? "·성취율" : ""}만</small></th><th colSpan={7} className="b2 g2s">② 예방지도 · 미도달 대비 <small>출석과 별개</small></th></tr>
