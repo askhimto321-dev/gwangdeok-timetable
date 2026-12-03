@@ -408,6 +408,12 @@ const CYCLE = [null, { kind: "미인정결석" }, { kind: "질병결석" }, { ki
 function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label, days, off, today, by, focus, setFocus, showToast, weeklyCache = {} }) {
   const sel = focus, setSel = setFocus;
   const [pick, setPick] = useState(null); // { sid, iso }
+  // 고른 날: 오늘이 아닌 날을 눌러도 표·달력·요일별 시간표에 어느 날을 보고 있는지 표시해요
+  const [selDay, setSelDay] = useState("");
+  // 표를 열면 오늘(또는 고른 날) 칸이 보이도록 가로로 옮겨 줘요
+  const attRef = useRef(null);
+  useEffect(() => { const box = attRef.current; if (!box) return; const th = box.querySelector("thead th.sel") || box.querySelector("thead th.today"); if (!th) return; const st = box.querySelector("th.st"); const left = th.offsetLeft - (st?.offsetWidth || 0) - 120; if (left > box.scrollLeft + box.clientWidth - 200 || left < box.scrollLeft) box.scrollTo({ left: Math.max(0, left), behavior: "smooth" }); }, [selDay, days.length]);
+  const openDay = (sid, iso) => { setSelDay(iso); setPick({ sid, iso }); };
   const setEntry = (sid, iso, entry) => save(v => { const abs = { ...(v.absences || {}) }; const mine = { ...(abs[sid] || {}) }; if (entry) mine[iso] = { ...entry, by, at: new Date().toISOString(), src: "web" }; else delete mine[iso]; abs[sid] = mine; return { ...v, absences: abs }; });
   // 날짜별 시간표 변경(교체·보강 등): 그 학생(원하면 같은 반 모두)의 그날 시간표를 따로 저장해요
   const baseOf = sid => data.weekly?.[sid] || weeklyCache[sid] || {};
@@ -426,18 +432,18 @@ function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label,
   return <>
     <p className="kpa-help">기준일 다음 날부터 마지막 수업일까지의 <b>등교일</b>이에요. 칸을 누를 때마다 <b>등교 → 미인정결석 → 질병결석 → 출석인정 → 등교</b> 순서로 바뀌어요. 지각·조퇴와 <b>시간표 변경(교체·보강)</b>은 아래 달력에서 날짜를 눌러 적어요. 앞으로의 날에는 출석정지 같은 예정된 결석도 미리 적을 수 있어요.</p>
     <div className="kpa-bar"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><small>{ids.length}명 보는 중 · 학생 이름을 누르면 아래 달력이 그 학생으로 바뀌어요.</small></div>
-    <div className="kpa-card scroll">
+    <div className="kpa-card scroll" ref={attRef}>
       <table className="kpa-att"><thead>
         <tr><th rowSpan={2} className="st">학생</th>{weeks.map(w => <th key={w.k} colSpan={w.days.length} className="wk">{md(w.days[0]).split("(")[0]} 주</th>)}<th rowSpan={2}>결석</th></tr>
-        <tr>{days.map(iso => <th key={iso} className={iso === today ? "today" : ""}>{dateOf(iso).getDate()}<small>{WD[dateOf(iso).getDay()]}</small></th>)}</tr></thead>
+        <tr>{days.map(iso => <th key={iso} className={`${iso === today ? "today" : ""}${iso === selDay ? " sel" : ""}`}>{dateOf(iso).getDate()}<small>{iso === today ? "오늘" : WD[dateOf(iso).getDay()]}</small></th>)}</tr></thead>
         <tbody>{ids.map(sid => { const abs = data.absences?.[sid] || {}; const n = days.filter(iso => absenceEffect(abs[iso]).whole && !/출석인정/.test(abs[iso]?.kind || "")).length;
           return <tr key={sid}><th className="st"><button type="button" data-kdn-bare className={sel === sid ? "on" : ""} onClick={() => setSel(sid)}>{label(sid)}</button></th>
-            {days.map(iso => { const e = abs[iso]; const future = iso > today; return <td key={iso} className={`${cls(e)}${future ? (e ? " plan" : " fut") : ""}${iso === today ? " today" : ""}`}><button type="button" data-kdn-bare title={`${md(iso)} ${e?.kind || (future ? "앞으로의 날 · 눌러서 출석정지 등 미리 적기" : "등교")}`} onClick={() => (future ? setPick({ sid, iso }) : cycle(sid, iso))}>{mark(e) || (future ? "" : "·")}</button></td>; })}
+            {days.map(iso => { const e = abs[iso]; const future = iso > today; return <td key={iso} className={`${cls(e)}${future ? (e ? " plan" : " fut") : ""}${iso === today ? " today" : ""}${iso === selDay ? " sel" : ""}`}><button type="button" data-kdn-bare title={`${md(iso)} ${e?.kind || (future ? "앞으로의 날 · 눌러서 출석정지 등 미리 적기" : "등교")}`} onClick={() => { setSelDay(iso); if (sel !== sid) setSel(sid); if (future) openDay(sid, iso); else cycle(sid, iso); }}>{mark(e) || (future ? "" : "·")}</button></td>; })}
             <td className="n"><b>{n}</b></td></tr>; })}</tbody></table>
     </div>
     <div className="kpa-legend"><span><i className="abs" />결석(결·병)</span><span><i className="part" />지각·조퇴(교시)</span><span><i className="ack" />출석인정</span><span><i className="plan" />미리 적은 결석</span><span><i className="fut" />앞으로</span></div>
-    <BigCalendar sid={sel} sids={ids.includes(sel) ? ids : [sel, ...ids]} setSel={setSel} label={label} data={data} days={days} off={off} today={today} onPick={iso => setPick({ sid: sel, iso })} showToast={showToast} />
-    <WeeklyEditor sid={sel} label={label} data={data} save={save} base={weeklyCache[sel]} />
+    <BigCalendar sid={sel} sids={ids.includes(sel) ? ids : [sel, ...ids]} setSel={setSel} label={label} data={data} days={days} off={off} today={today} selDay={selDay} onPick={iso => openDay(sel, iso)} showToast={showToast} />
+    <WeeklyEditor sid={sel} label={label} data={data} save={save} base={weeklyCache[sel]} selDay={selDay} today={today} onClearDay={() => setSelDay("")} />
     {pick && <DayEditor pick={pick} today={today} baseDate={data.baseDate} label={label} entry={data.absences?.[pick.sid]?.[pick.iso]}
       dayList={dayListOf(pick.sid, pick.iso)} origList={baseOf(pick.sid)[WD[dateOf(pick.iso).getDay()]] || []} subs={(data.students[pick.sid]?.subjects || []).map(r => r.subject)} classN={sids.filter(x => x !== pick.sid && x.slice(0, 3) === pick.sid.slice(0, 3)).length}
       onClose={() => setPick(null)} onSave={async (entry, tt) => { const p0 = pick; setPick(null); await setEntry(p0.sid, p0.iso, entry); if (tt) await saveDayTT(p0.sid, p0.iso, tt.list, tt.withClass); }} />}
@@ -445,9 +451,11 @@ function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label,
 }
 // 요일별 시간표: 학생별 시간표에서 가져오고, 바꾸면 이 학생만 따로 저장해요(남은 수업 세기에 써요).
 const DAYS5 = ["월", "화", "수", "목", "금"];
-function WeeklyEditor({ sid, label, data, save, base }) {
+function WeeklyEditor({ sid, label, data, save, base, selDay = "", today = "", onClearDay = () => {} }) {
   const [edit, setEdit] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
+  const selWd = selDay ? WD[dateOf(selDay).getDay()] : today ? WD[dateOf(today).getDay()] : "";
+  const dayChanged = selDay && Array.isArray(data.dayTT?.[sid]?.[selDay]) ? data.dayTT[sid][selDay] : null;
   const own = data.weekly?.[sid]; const cur = own || base || {};
   const subs = (data.students[sid]?.subjects || []).map(r => r.subject);
   const maxP = Math.max(7, ...DAYS5.map(d => (cur[d] || []).length));
@@ -459,14 +467,15 @@ function WeeklyEditor({ sid, label, data, save, base }) {
   return <section className="kpa-week">
     <header><b>요일별 시간표</b><span>{label(sid)}</span><em className={`tag${own ? " k-mid" : ""}`}>{own ? "직접 고친 시간표" : base ? "학생별 시간표" : "시간표 없음"}</em>
       <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" aria-expanded={open} onClick={() => { setOpen(v => !v); setEdit(false); }}>{open ? "시간표 접기" : "시간표 펼치기"}</button>{open && <>{own && <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { if (window.confirm("학생별 시간표로 되돌릴까요?")) reset(); }}><RotateCcw size={14} /> 학생별 시간표로</button>}<button type="button" data-kdn-bare className={`kpa-btn${edit ? " pri" : ""}`} onClick={() => setEdit(v => !v)}>{edit ? <><Check size={14} /> 다 고쳤어요</> : "시간표 고치기"}</button></>}</span></header>
-    {open && <div className="kpa-tw"><table className="kpa-wk"><thead><tr><th>교시</th>{DAYS5.map(d => <th key={d}>{d}</th>)}</tr></thead>
+    {open && <div className="kpa-tw"><table className="kpa-wk"><thead><tr><th>교시</th>{DAYS5.map(d => <th key={d} className={d === selWd ? "sel" : ""}>{d}{d === selWd && <small>{selDay ? `${md(selDay).split("(")[0]} 고름` : "오늘"}</small>}</th>)}</tr></thead>
       <tbody>{Array.from({ length: maxP }, (_, i) => <tr key={i}><th>{i + 1}</th>{DAYS5.map(d => { const v = (cur[d] || [])[i] || ""; const m = match(v);
-        return <td key={d} className={m ? "has" : v ? "other" : ""}>{edit ? <select value={m || v} onChange={e => setCell(d, i, e.target.value)} aria-label={`${d} ${i + 1}교시`}><option value="">(빈칸)</option>{!m && v && <option value={v}>{v}</option>}{subs.map(x => <option key={x} value={x}>{x}</option>)}</select> : <span title={v}>{v || "–"}</span>}</td>; })}</tr>)}</tbody></table></div>}
-    <div className="cnt">{subs.map(x => <span key={x} className={count(x) ? "" : "zero"}>{x} <b>주 {count(x)}</b></span>)}</div>
+        return <td key={d} className={`${m ? "has" : v ? "other" : ""}${d === selWd ? " sel" : ""}`}>{edit ? <select value={m || v} onChange={e => setCell(d, i, e.target.value)} aria-label={`${d} ${i + 1}교시`}><option value="">(빈칸)</option>{!m && v && <option value={v}>{v}</option>}{subs.map(x => <option key={x} value={x}>{x}</option>)}</select> : <span title={v}>{v || "–"}</span>}</td>; })}</tr>)}</tbody></table></div>}
+    {selDay && <p className="kpa-selday"><CalendarDays size={14} /><b>{md(selDay)}</b>을(를) 고른 상태예요{dayChanged ? <> · <em>이날은 시간표가 바뀌었어요: {dayChanged.map((x, i) => x ? `${i + 1}교시 ${x}` : "").filter(Boolean).join(", ")}</em></> : ""}<button type="button" data-kdn-bare className="kpa-x" onClick={onClearDay}><X size={13} /> 고른 날 지우기</button></p>}
+    <div className="cnt"><span className="lb">주당 수업</span>{subs.map(x => <span key={x} className={count(x) ? "" : "zero"}><em>{x}</em><b>{count(x)}<small>시간</small></b></span>)}</div>
     {none.length > 0 && <small className="kpa-note">시간표에 없는 과목: {none.join(", ")}</small>}
   </section>;
 }
-function BigCalendar({ sid, sids, setSel, label, data, days, off, today, onPick, showToast = () => {} }) {
+function BigCalendar({ sid, sids, setSel, label, data, days, off, today, onPick, selDay = "", showToast = () => {} }) {
   const abs = data.absences?.[sid] || {};
   const [month, setMonth] = useState(() => { const d = dateOf(today); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const cells = []; for (let i = 0; i < month.getDay(); i++) cells.push(null); for (let d = new Date(month); d.getMonth() === month.getMonth(); d.setDate(d.getDate() + 1)) cells.push(isoOf(d));
@@ -479,8 +488,8 @@ function BigCalendar({ sid, sids, setSel, label, data, days, off, today, onPick,
         <small>이번 달 결석·지각 {monthAbs.length}건</small></div>
       <div className="g">{WD.map((w, i) => <span key={w} className={`wd${i === 0 || i === 6 ? " we" : ""}`}>{w}</span>)}{cells.map((iso, i) => { if (!iso) return <span key={i} />; const e = abs[iso]; const eff = absenceEffect(e); const w = dateOf(iso).getDay(); const weekend = w === 0 || w === 6; const isOff = weekend || off.has(iso);
         const c = e ? (/출석인정/.test(e.kind || "") ? "ack" : eff.whole ? "abs" : eff.periods.length ? "part" : "") : isOff ? "off" : iso > today ? "fut" : "";
-        return <button key={iso} type="button" data-kdn-bare aria-disabled={isOff || undefined} onClick={() => (isOff ? showToast(weekend ? "주말이에요." : "휴업일이에요.", "error") : onPick(iso))} className={`day ${c}${weekend ? " wkend" : ""}${iso === today ? " today" : ""}${iso === data.baseDate ? " base" : ""}`} title={e ? `${e.kind}${e.reason ? ` · ${e.reason}` : ""}` : ""}>
-          <b>{dateOf(iso).getDate()}</b>{data.dayTT?.[sid]?.[iso] && <i className="ttm" title="이날 시간표가 바뀌었어요">시간표 변경</i>}<small>{e ? (eff.periods.length && !eff.whole ? `${e.kind?.replace(/지각|조퇴|결과/, m => m) || ""} ${eff.periods.join(",")}교시` : e.kind) : isOff && !weekend ? "휴업일" : iso === data.baseDate ? "나이스 기준일" : ""}</small></button>; })}</div>
+        return <button key={iso} type="button" data-kdn-bare aria-disabled={isOff || undefined} onClick={() => (isOff ? showToast(weekend ? "주말이에요." : "휴업일이에요.", "error") : onPick(iso))} className={`day ${c}${weekend ? " wkend" : ""}${iso === today ? " today" : ""}${iso === selDay ? " sel" : ""}${iso === data.baseDate ? " base" : ""}`} title={e ? `${e.kind}${e.reason ? ` · ${e.reason}` : ""}` : ""}>
+          <b>{dateOf(iso).getDate()}{iso === today && <em className="tdy">오늘</em>}</b>{data.dayTT?.[sid]?.[iso] && <i className="ttm" title="이날 시간표가 바뀌었어요">시간표 변경</i>}<small>{e ? (eff.periods.length && !eff.whole ? `${e.kind?.replace(/지각|조퇴|결과/, m => m) || ""} ${eff.periods.join(",")}교시` : e.kind) : isOff && !weekend ? "휴업일" : iso === data.baseDate ? "나이스 기준일" : ""}</small></button>; })}</div>
     </div>
     <aside className="kpa-cal-side"><b>결석·지각 기록 {list.length}건</b><ul>{list.slice(0, 40).map(([iso, e]) => <li key={iso}><span>{md(iso)}</span><em className={/출석인정/.test(e.kind || "") ? "ack" : absenceEffect(e).whole ? "abs" : "part"}>{e.kind}{absenceEffect(e).periods.length && !absenceEffect(e).whole ? ` ${absenceEffect(e).periods.join(",")}교시` : ""}</em><small>{e.src === "web" ? "홈페이지" : "나이스"}</small></li>)}</ul></aside>
   </div>;
@@ -1400,6 +1409,21 @@ const CSS = `
 .kpa-modal .per button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:46px;height:44px!important;line-height:1.15}.kpa-modal .per button small{font-size:10.5px;font-weight:600;opacity:.85}
 .kpa-cal-main .day .ttm{font-style:normal;font-size:10.5px;font-weight:800;padding:0 5px;border-radius:5px;background:color-mix(in srgb,var(--info) 14%,var(--ks));color:var(--info)}
 .kpa-modal .box{max-height:calc(100vh - 40px);overflow:auto}
+/* 오늘과 고른 날 구분: 오늘은 '오늘' 표시, 고른 날은 진한 테두리와 옅은 배경 */
+.kpa-cal-main .day.today{box-shadow:none!important}.kpa-cal-main .day .tdy{display:inline-block;height:17px;line-height:17px;margin-left:6px;padding:0 7px;border-radius:99px;background:var(--ka);color:#fff;font-style:normal;font-size:10.5px;font-weight:800;vertical-align:1px}
+.kpa-cal-main .day.sel{box-shadow:0 0 0 2.5px var(--ki)!important;background:color-mix(in srgb,var(--ki) 6%,var(--ks))}
+.kpa .kpa-att .today{box-shadow:none!important}.kpa .kpa-att th.today small{color:var(--ka);font-weight:800}
+.kpa .kpa-att th.sel{background:var(--ki)!important;color:var(--ks)!important}.kpa .kpa-att th.sel small{color:var(--ks)!important}
+.kpa .kpa-att td.sel{box-shadow:inset 2px 0 0 var(--ki),inset -2px 0 0 var(--ki)}
+.kpa .kpa-wk th.sel{background:var(--ki)!important;color:var(--ks)!important}.kpa .kpa-wk th.sel small{display:block;font-size:10.5px;font-weight:700;opacity:.85}
+.kpa .kpa-wk td.sel{box-shadow:inset 2px 0 0 var(--ki),inset -2px 0 0 var(--ki)}
+.kpa-selday{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:8px 12px;border-radius:10px;background:var(--ks2);font-size:13px;color:var(--kis)}.kpa-selday b{color:var(--ki)}.kpa-selday em{font-style:normal;color:var(--info);font-weight:700}.kpa-selday .kpa-x{margin-left:auto}
+.kpa-week .cnt{gap:8px!important;align-items:center}.kpa-week .cnt .lb{padding:0!important;background:transparent!important;font-size:12.5px!important;font-weight:800;color:var(--km)!important}
+.kpa-week .cnt span:not(.lb){display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px!important;border-radius:10px!important;border:1px solid var(--kl);background:var(--ks)!important;font-size:13.5px!important;color:var(--ki)!important}
+.kpa-week .cnt span em{font-style:normal;font-weight:700}
+.kpa-week .cnt span b{display:inline-flex;align-items:baseline;gap:1px;min-width:34px;justify-content:center;padding:2px 8px;border-radius:7px;background:color-mix(in srgb,var(--info) 12%,var(--ks));color:var(--info)!important;font-size:15px;font-weight:900}
+.kpa-week .cnt span b small{font-size:10.5px;font-weight:700}
+.kpa-week .cnt span.zero{border-color:var(--mid)}.kpa-week .cnt span.zero b{background:var(--mid-bg);color:var(--mid)!important}
 .kpa-back{display:flex;margin:-6px 0 -4px}
 .kpa-back button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 10px;border:1px solid var(--kl);border-radius:999px;background:var(--ks);color:var(--ki);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .kpa-back button span{font-weight:600;color:var(--kis);padding-left:8px;border-left:1px solid var(--kl)}
