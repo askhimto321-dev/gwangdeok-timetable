@@ -619,6 +619,14 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
 }
 
 // 과목별 출석부: 과목 하나의 차시 × 학생 표
+// 입력이 끝났을 때(칸을 벗어나거나 Enter) 한 번만 저장해요. 한글 입력이 끊기지 않게 글자마다 저장하지 않아요.
+function CommitInput({ value = "", onCommit, ...rest }) {
+  const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+  const commit = () => { setEditing(false); if (String(draft) !== String(value)) onCommit(String(draft)); };
+  return <input {...rest} value={draft} onFocus={() => setEditing(true)} onChange={e => { setEditing(true); setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.currentTarget.blur(); } }} />;
+}
 function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, academicCalendar = {}, showToast = () => {}, data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
   const [subject, setSubject] = useState(subjects[0] || "");
   const [chosen, setChosen] = useState(null);
@@ -673,9 +681,9 @@ function SubjectBook({ linkRate = 60, onOpenStudent = () => {}, academicCalendar
     <div className="kpa-card">
       <div className="kpa-row">
         <label className="fld"><span>과목</span><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
-        <label className="fld"><span>담당교사</span><input value={teacher} placeholder="이름" onChange={e => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: e.target.value } }))} /></label>
-        <label className="fld"><span>운영 기준 시수</span><input type="number" min="0" value={maxH} onChange={e => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(e.target.value) || 0 } }))} style={{ width: 80 }} /></label>
-        <small className="hint">기본은 {credit}학점 × 3 = {credit * 3}시수예요. 예방지도는 그 {linkRate}%인 {cap}시수까지 인정돼요(교수부 프로그램 포함).</small>
+        <label className="fld"><span>담당교사</span><CommitInput value={teacher} placeholder="선생님 이름" onCommit={val => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: val.trim() } }))} /></label>
+        <label className="fld"><span>운영 기준 시수</span><CommitInput type="number" min="0" value={String(maxH)} onCommit={val => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(val) || 0 } }))} style={{ width: 80 }} /></label>
+        <span className="kpa-chip-info">{credit}학점 × 3 = <b>{credit * 3}시수</b> 운영 · 예방지도 최대 <b>{cap}시수</b> 인정({linkRate}%)</span>
         <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
       </div>
     </div>
@@ -724,21 +732,27 @@ function bookHtml({ year, sem, subject, teacher, sessions, takers, nameOf, data,
   const rowsHtml = takers.map((sid, k) => `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? (col(i).attend?.[sid] ? col(i).hours : (absenceEffect(data.absences?.[sid]?.[col(i).date]).whole ? "결" : "0")) : ""}</td>`).join("")}<td><b>${sessionHours(sessions, sid).total}</b></td></tr>`).join("");
   const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = progFor(data.programs?.[sid], subject, Number(data.maxHours?.[subject]) || (credit || 1) * 3); return `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td><td>${prog + h["정서지원"]}</td><td>${h["보충과제"]}</td><td>${h["온라인 콘텐츠"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
   return `<h1${first ? "" : ' class="pb"'}>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
-  <table class="info"><tr><th>학점</th><th>구분</th><th>정서적 지원 프로그램(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th></tr><tr><td>${credit || ""}</td><th>시수</th><td>${sumBy("정서지원") || ""}</td><td>${sumBy("보충과제") || ""}</td><td>${sumBy("온라인 콘텐츠") || ""}</td></tr></table>
-  <table><thead><tr><th rowspan="4">순번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th colspan="${n}">차시</th><th rowspan="4">총계</th></tr>
+  <table class="info"><tr><th>학점</th><th>구분</th><th>정서적 지원 프로그램(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th></tr><tr><td>${credit || ""}</td><th>시수</th><td>${sumBy("정서지원")}</td><td>${sumBy("보충과제")}</td><td>${sumBy("온라인 콘텐츠")}</td></tr></table>
+  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm">${Array.from({ length: n }, () => "<col>").join("")}<col class="c-tot"></colgroup><thead><tr><th rowspan="4">순번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th colspan="${n}">차시</th><th rowspan="4">총계</th></tr>
   <tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join("")}</tr>
   <tr>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? esc(col(i).method) : ""}</td>`).join("")}</tr>
   <tr>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? md(col(i).date).replace(/\(.*\)/, "") : ""}</td>`).join("")}</tr>
   <tr><th colspan="3">운영시수(참여시간)</th>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? col(i).hours : ""}</td>`).join("")}<td></td></tr></thead><tbody>${rowsHtml}</tbody></table>
+  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>
   <h1 class="pb">${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
-  <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>정서적 지원 프로그램<br>(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>`;
+  <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>정서적 지원 프로그램<br>(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>
+  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
 }
 function printBooks(list, title) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const w = window.open("", "_blank"); if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
   @page{size:A4 landscape;margin:12mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px}.t{text-align:right;margin:0 0 10px;font-size:13px}
-  table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee}.nm{min-width:60px}.info td,.info th{padding:6px}.pb{page-break-before:always}</style></head><body>
+  table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee;font-weight:700}.info td,.info th{padding:6px;font-size:12px}.pb{page-break-before:always}
+  table.bk{table-layout:fixed}table.bk col.c-no{width:34px}table.bk col.c-sid{width:58px}table.bk col.c-nm{width:96px}table.bk col.c-tot{width:46px}
+  table.bk thead td{font-size:10.5px;word-break:keep-all}table.bk tbody td{height:30px;font-size:12px}table.bk td.nm{text-align:left;padding-left:8px}
+  tbody tr:nth-child(even) td{background:#fafafa}.sign{display:flex;justify-content:space-between;margin:4px 2px 0;font-size:12.5px}
+  h1{letter-spacing:-.01em}.t{font-size:13.5px}</style></head><body>
   ${list.map((b, i) => bookHtml(b, i === 0)).join("")}
   <script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
@@ -1115,7 +1129,7 @@ const CSS = `
 .kpa .kpa-book th.st .pk{display:flex;align-items:center;gap:8px}
 .kpa .kpa-book th.st .pk .nm{border:0;background:transparent;padding:4px 2px;font:inherit;font-weight:800;color:var(--ki);cursor:pointer;text-decoration:underline;text-decoration-color:var(--kl);text-underline-offset:3px}.kpa .kpa-book th.st .pk .nm:hover{color:var(--ka);text-decoration-color:var(--ka)}
 .kpa .kpa-book tr.pk-on th.st,.kpa .kpa-book tr.pk-on td{background:color-mix(in srgb,var(--ka) 5%,var(--ks))}
-.kpa .kpa-quick .cnt{margin-left:4px;color:var(--ka)}.kpa .kpa-btn.on{border-color:var(--ki);background:var(--ks2)}.kpa .kpa-pv .kpa-x{margin-left:auto}.kpa .kpa-quick .hintx{flex-basis:100%;font-size:12.5px;color:var(--kis)}
+.kpa .kpa-quick .cnt{margin-left:4px;color:var(--ka)}.kpa .kpa-chip-info{align-self:center;padding:6px 12px;border-radius:10px;background:var(--ks2);border:1px solid var(--kl);font-size:13px;color:var(--ki)}.kpa .kpa-chip-info b{color:var(--ka)}.kpa .kpa-btn.on{border-color:var(--ki);background:var(--ks2)}.kpa .kpa-pv .kpa-x{margin-left:auto}.kpa .kpa-quick .hintx{flex-basis:100%;font-size:12.5px;color:var(--kis)}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
