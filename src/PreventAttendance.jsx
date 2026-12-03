@@ -80,7 +80,7 @@ export default function PreventAttendance({ roster = {}, academicCalendar = {}, 
 
   return <div className="kpa"><style>{CSS}</style>
     <div className="kpa-head">
-      <div className="kpa-title"><b>출결·예방지도·추가학습</b><span>학기 중 예방지도로 미도달을 막고, 학기 말 추가학습 시수를 줄여요. <button type="button" data-kdn-bare className="kpa-link" onClick={() => setFlowOpen(v => !v)}>{flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button></span></div>
+      <div className="kpa-title"><b>출결·예방지도·추가학습</b><span>학기 중 예방지도로 미도달을 막고, 미도달이 돼도 학기 말 추가학습 이수를 쉽게 해요. <button type="button" data-kdn-bare className="kpa-link" onClick={() => setFlowOpen(v => !v)}>{flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button></span></div>
       <div className="kpa-meta">
         <label><span>학기</span><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></label>
         <label><span>마지막 수업일</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></label>
@@ -104,7 +104,7 @@ const STEP_HINT = {
   upload: () => "나이스에서 받은 '과목별 이수 현황'·'개인별 출결 현황'과 교수부 프로그램 시수 파일을 올려요. 올린 학생들이 대상이에요.",
   status: () => "학기 말 이수 판정(수업 출석이 학점 × 16회의 2/3 이상)을 지금 미리 계산해요. 위험·미도달 학생이 예방지도 대상이에요.",
   attend: () => "나이스 기준일 다음 날부터의 결석·지각을 이어서 적어요. 적는 대로 판정이 바로 바뀌어요.",
-  book: r => `학기 중 예방지도 출석부를 만들어요. 예방지도에 실제로 참여한 시수 중 운영 기준(학점 × 3시수)의 ${r}%까지 학기 말 추가학습 시수로 인정돼요.`,
+  book: r => `학기 중 예방지도 출석부를 만들어요. 예방지도에 실제로 참여한 시수 중 운영 기준(학점 × 3시수)의 ${r}%까지 학기 말 추가학습 참여 시수로 인정돼요.`,
 };
 function FlowGuide({ cur, linkRate, setRate, onClose }) {
   const ex = Math.floor((12 * linkRate) / 100);
@@ -121,12 +121,13 @@ function FlowGuide({ cur, linkRate, setRate, onClose }) {
       <dl>{l.rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>
     </li>)}</ol>
     <div className="link">
-      <div className="lt"><b>예방지도를 추가학습으로 인정</b><span>예방지도에 실제 참여한 시수 중 운영 기준의 <label className="rate"><input type="number" min="0" max="100" value={linkRate} onChange={e => setRate(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} aria-label="연계 인정 비율" /><em>%</em></label>까지 추가학습 시수로 인정 <small>(우리 학교 기준 · 학업성적관리위원회 심의)</small></span></div>
+      <div className="lt"><b>예방지도를 추가학습으로 인정</b><span>예방지도에 실제 참여한 시수 중 운영 기준의 <label className="rate"><input type="number" min="0" max="100" value={linkRate} onChange={e => setRate(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} aria-label="연계 인정 비율" /><em>%</em></label>까지 추가학습 참여 시수로 인정 <small>(우리 학교 기준 · 학업성적관리위원회 심의)</small></span></div>
       <div className="calc" aria-label="4학점 과목 예시"><span className="cap">예) 4학점 과목</span>
         <span className="box"><small>운영 기준</small><b>12</b><small>시수</small></span><span className="op">→</span>
-        <span className="box g"><small>예방지도 인정</small><b>{ex}</b><small>시수 ({linkRate}%)</small></span><span className="op">→</span>
-        <span className="box o"><small>학기 말 추가학습</small><b>{12 - ex}</b><small>시수만 운영</small></span>
-        <span className="foot">이수: 12시수의 2/3인 <b>8시수</b> 참여 (인정분 포함)</span></div>
+        <span className="box"><small>이수에 필요한 참여</small><b>8</b><small>시수 (2/3)</small></span><span className="op">−</span>
+        <span className="box g"><small>예방지도 인정</small><b>{Math.min(ex, 8)}</b><small>시수 ({linkRate}%까지)</small></span><span className="op">=</span>
+        <span className="box o"><small>학기 말에 더 참여</small><b>{Math.max(0, 8 - ex)}</b><small>시수</small></span>
+        <span className="foot">미도달이면 학기 말 추가학습은 <b>12시수 그대로 운영</b>하고, 예방지도 인정분은 참여한 것으로 쳐요.</span></div>
     </div>
   </section>;
 }
@@ -521,7 +522,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
         <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={printMine}><Printer size={15} /> 이 학생 출석부 인쇄</button></span></header>
 
       <details className="kpa-formula2">
-        <summary><b>계산 방법</b><span>더 채울 = <em className="k">최대 인정</em>(운영 기준 × {linkRate}%) − <em className="s1">교수부</em> − <em className="s2">받은 예방지도</em></span><span className="dim">· 미도달이면 학기 말 추가학습 = 운영 기준 − 인정분</span><u>예시로 풀어 보기</u></summary>
+        <summary><b>계산 방법</b><span>더 채울 = <em className="k">최대 인정</em>(운영 기준 × {linkRate}%) − <em className="s1">교수부</em> − <em className="s2">받은 예방지도</em></span><span className="dim">· 미도달이면 학기 말 추가학습은 학점 × 3시수 그대로, 인정분은 참여로 쳐요</span><u>예시로 풀어 보기</u></summary>
         <div className="kpa-eq">
           <div className="exsel"><span>예시 과목</span><select value={ex?.key || ""} onChange={e => setExKey(e.target.value)}>{rows.map(r => <option key={r.key} value={r.key}>{r.row.subject}</option>)}</select>{ex && <small>{creditOf(ex.row)}학점 · 이 학생 숫자로 계산했어요</small>}</div>
           {ex && <ol>
@@ -529,8 +530,8 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
               <div className="eq"><EqV l="운영 기준" v={ex.max} sub="학점 × 3" /><em>×</em><EqV l="인정 비율" v={`${linkRate}%`} /><em>=</em><EqV l="최대 인정" v={ex.cap} tone="k" /></div></li>
             <li><i>2</i><div className="tt"><b>더 채울 시수</b><small>이번에 예방지도 출석부에 넣을 수 있는 시수</small></div>
               <div className="eq"><EqV l={opt.target === "max" ? "운영 기준" : "최대 인정"} v={ex.goal} tone="k" /><em>−</em><EqV l="교수부 프로그램" v={ex.prog} tone="s1" /><em>−</em><EqV l="받은 예방지도" v={ex.got} tone="s2" /><em>=</em><EqV l="더 채울" v={ex.room} tone="s3" /></div></li>
-            <li><i>3</i><div className="tt"><b>미도달이면 학기 말 추가학습</b><small>이수: {ex.max}시수의 2/3인 {Math.ceil((ex.max * 2) / 3)}시수 참여 (인정분 포함)</small></div>
-              <div className="eq"><EqV l="운영 기준" v={ex.max} /><em>−</em><EqV l="인정된 예방지도" v={Math.min(ex.cap, ex.prog + ex.got)} sub={`최대 ${ex.cap}`} tone="k" /><em>=</em><EqV l="학기 말 운영" v={Math.max(0, ex.max - Math.min(ex.cap, ex.prog + ex.got))} tone="o" /></div></li>
+            <li><i>3</i><div className="tt"><b>미도달이면 학기 말에 더 참여할 시수</b><small>학기 말 추가학습은 {ex.max}시수 그대로 운영해요</small></div>
+              <div className="eq"><EqV l="이수 참여(2/3)" v={Math.ceil((ex.max * 2) / 3)} /><em>−</em><EqV l="인정된 예방지도" v={Math.min(ex.cap, ex.prog + ex.got)} sub={`최대 ${ex.cap}`} tone="k" /><em>=</em><EqV l="더 참여" v={Math.max(0, Math.ceil((ex.max * 2) / 3) - Math.min(ex.cap, ex.prog + ex.got))} tone="o" /></div></li>
           </ol>}
         </div>
       </details>
@@ -558,38 +559,44 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
       {plan && <p className={`kpa-pv${plan.short.length ? " warn" : ""}`}><b>미리보기 · 아직 저장 전</b>{new Set(plan.items.map(i => i.key)).size}과목 {nPlan}시수 · {md(from)}~{md(to)} · {opt.overlap === "allow" ? "겹침 허용" : "하루 1과목"}{plan.short.length > 0 && <> · 날짜 모자람: {plan.short.join(", ")}</>}</p>}
 
       {view === "table" ? <>
-        <div className="kpa-quick"><span>과목 고르기</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button></div>
-        <div className="kpa-key" role="note"><span className="t">표 보는 법</span><span className="c strong">막대는 출석이 아니에요 · 미도달 판정은 수업 출석만으로 세요</span><span className="c"><i className="k1" />교수부 프로그램 (공통 시수는 운영 기준의 50%까지)</span><span className="c"><i className="k2" />저장된 예방지도</span><span className="c"><i className="k3" />이번에 넣을 시수</span><span className="c full"><i className="k0" />막대가 꽉 차면 다 채운 것 ({opt.target === "max" ? "운영 기준 학점 × 3" : `최대 인정 = 운영 기준의 ${linkRate}%`})</span></div>
-        <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>상태</th><th className="h-need">필요 시수</th><th className="h-att">출석 시수</th><th className="c-bar">예방지도 인정 시수</th><th>더 넣을 시수</th><th>학기 말 추가학습</th><th>지우기</th></tr></thead>
-          <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const left = Math.max(0, r.max - Math.min(r.cap, done)); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
-            const isOpen = openKey === r.key;
-            const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
-            const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2), genUsed = Math.min(gen, genCap);
-            return <React.Fragment key={r.key}><tr className={`${pick.has(r.key) ? "picked" : "unpicked"}${isOpen ? " open" : ""}`}>
-            <td title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 받은 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
-            <th className="c-name">{r.row.subject}</th>
-            <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
-            <td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td>
-            <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title={`교수부 ${r.prog} + 저장된 예방지도 ${r.got}${np ? ` + 이번 ${np}` : ""} / ${opt.target === "max" ? "운영 기준" : "최대 인정"} ${r.goal}시수`}>
-              <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
-              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span><ChevronRight size={16} className="chev" /></button></td>
-            <td className={more ? "room" : "muted"}>{more ? <b>{more}</b> : "다 채움"}</td>
-            <td>{left ? <b>{left}</b> : <span className="muted">0</span>}</td>
-            <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
-            {isOpen && <tr className="kpa-why"><td colSpan={9}><div className="why">
-              <div className="col"><b className="h"><i className="k1" />교수부 프로그램 <em>{r.prog}시수 인정</em></b>
-                {items.length ? <ul>{items.map((it, n) => <li key={n}><span>{it.program}</span><small>{it.subject ? `${it.subject} 과목` : "공통(모든 과목)"}</small><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
-                {gen > genUsed && <p className="cut">공통 시수 {gen}시간 중 <b>{genUsed}시수</b>만 인정했어요. 정서지원 같은 공통 프로그램은 운영 기준({r.max}시수)의 50%까지만 셉니다(지침 권장).</p>}</div>
-              <div className="col"><b className="h"><i className="k2" />예방지도 출석부 <em>{r.got}시수</em></b>
-                {r.saved.length ? <ul>{r.saved.slice().sort((a, b) => a.date.localeCompare(b.date)).map(sv => <li key={sv.id || sv.date}><span>{md(sv.date)}</span><small>{sv.method}</small><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
-                {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b>를 더 넣으려는 중이에요(아직 저장 전).</p>}</div>
-              <div className="col sum"><b className="h">정리</b>
-                <p>예방지도 인정 <b>{Math.min(done, r.cap)}</b> / 최대 {r.cap}시수 (운영 기준 {r.max} × {linkRate}%)</p>
-                <p>미도달이면 학기 말 추가학습 <b>{left}시수</b>만 운영 (이수: {Math.ceil((r.max * 2) / 3)}시수 참여, 인정분 포함)</p>
-                <p className="dim">이 시수는 출석이 아니에요. 미도달 판정은 수업 출석({r.st.att}/{r.st.need})으로만 해요.</p></div>
-            </div></td></tr>}
-            </React.Fragment>; })}</tbody></table></div>
-        <div className="kpa-key2" role="note"><b>학기 말 추가학습</b><span>미도달이 되면 학기 말에 운영해야 하는 시수예요.</span><span className="f">운영 기준(학점 × 3) − 예방지도로 인정된 시수</span></div>
+        <section className="kpa-pane att">
+          <header><b>① 지금 출석 · 이수 판정</b><em>수업 출석만으로 판정</em><span>필요 시수(학점 × 16회의 2/3) 이상 출석하면 이수예요. 예방지도는 여기에 들어가지 않아요.</span></header>
+          <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th className="c-name">과목</th><th>상태</th><th className="h-need">필요 시수</th><th className="h-att">출석 시수</th><th>남은 수업</th><th>결석 여유</th></tr></thead>
+            <tbody>{rows.map(r => <tr key={r.key} className={kc(r.st)}><th className="c-name">{r.row.subject}</th><td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td><td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td><td>{r.st.future}</td><td className="big"><b>{safeText(r.st)}</b></td></tr>)}</tbody></table></div>
+        </section>
+        <section className="kpa-pane prev">
+          <header><b>② 예방지도 · 미도달이 될 때를 대비</b><em>출석과 별개</em><span>미도달이 되면 학기 말에 <b>학점 × 3시수</b> 추가학습을 그대로 운영해요. 예방지도로 인정된 시수는 이수에 필요한 참여(운영의 2/3)에 미리 들어가요.</span></header>
+          <div className="kpa-quick"><span>예방지도 넣을 과목</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
+            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />저장된 예방지도</span><span><i className="s3" />이번에 넣을</span></span></div>
+          <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>학기 말 운영<br />(학점 × 3)</th><th>이수에 필요한<br />참여(2/3)</th><th className="c-bar">예방지도 인정 시수 (최대 {linkRate}%)</th><th>학기 말에<br />더 참여할 시수</th><th>더 넣을<br />예방지도</th><th>지우기</th></tr></thead>
+            <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const credited = Math.min(r.cap, done); const need2 = Math.ceil((r.max * 2) / 3); const still = Math.max(0, need2 - credited); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
+              const isOpen = openKey === r.key;
+              const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
+              const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2), genUsed = Math.min(gen, genCap);
+              return <React.Fragment key={r.key}><tr className={`${pick.has(r.key) ? "picked" : "unpicked"}${isOpen ? " open" : ""}`}>
+              <td title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 저장된 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
+              <th className="c-name">{r.row.subject}</th>
+              <td><b>{r.max}</b></td><td>{need2}</td>
+              <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title="눌러서 무엇이 인정됐는지 보기">
+                <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
+                <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span><ChevronRight size={16} className="chev" /></button></td>
+              <td className={still ? "" : "muted"}>{still ? <b>{still}</b> : "0"}</td>
+              <td className={more ? "room" : "muted"}>{more ? <b>{more}</b> : "다 채움"}</td>
+              <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
+              {isOpen && <tr className="kpa-why"><td colSpan={8}><div className="why">
+                <div className="col"><b className="h"><i className="k1" />교수부 프로그램 <em>{r.prog}시수 인정</em></b>
+                  {items.length ? <ul>{items.map((it, n) => <li key={n}><span>{it.program}</span><small>{it.subject ? `${it.subject} 과목` : "공통(모든 과목)"}</small><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
+                  {gen > genUsed && <p className="cut">공통 시수 {gen}시간 중 <b>{genUsed}시수</b>만 인정했어요. 정서지원 같은 공통 프로그램은 운영 기준({r.max}시수)의 50%까지만 셉니다(지침 권장).</p>}</div>
+                <div className="col"><b className="h"><i className="k2" />예방지도 출석부 <em>{r.got}시수</em></b>
+                  {r.saved.length ? <ul>{r.saved.slice().sort((x, y) => x.date.localeCompare(y.date)).map(sv => <li key={sv.id || sv.date}><span>{md(sv.date)}</span><small>{sv.method}</small><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
+                  {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b>를 더 넣으려는 중이에요(아직 저장 전).</p>}</div>
+                <div className="col sum"><b className="h">미도달이 되면</b>
+                  <p>학기 말 추가학습 <b>{r.max}시수</b>를 운영하고, 그중 <b>{need2}시수</b> 이상 참여하면 이수예요.</p>
+                  <p>예방지도 <b>{credited}시수</b>가 그 참여에 미리 들어가서, 학기 말에는 <b>{still}시수</b>만 더 참여하면 돼요.</p>
+                  <p className="dim">예방지도는 출석이 아니에요. 지금 미도달인지는 위 ① 표(출석 {r.st.att}/{r.st.need})로 봐요.</p></div>
+              </div></td></tr>}
+              </React.Fragment>; })}</tbody></table></div>
+        </section>
       </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>주황 칩을 누르면 그 날짜를 빼요</span>}<span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 예방지도가 없어요. '과목 표'에서 과목을 고르고 '미리보기'를 눌러 보세요.</p>}
       </div>}
@@ -1022,6 +1029,11 @@ const CSS = `
 .kpa .kpa-why li small{font-size:12px;color:var(--kis)}.kpa .kpa-why li b{font-size:13.5px}
 .kpa .kpa-why p{margin:0;line-height:1.6;color:var(--ki)}.kpa .kpa-why p.none,.kpa .kpa-why p.dim{color:var(--kis)}.kpa .kpa-why p.cut{padding:8px 10px;border-radius:8px;background:var(--mid-bg);font-size:13px}
 @media (max-width:1000px){.kpa .kpa-why .why{grid-template-columns:1fr}}
+.kpa-pane{display:grid;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);background:var(--ks);border-top:4px solid var(--pc)}
+.kpa-pane.att{--pc:var(--info)}.kpa-pane.prev{--pc:#16a34a}
+.kpa-pane>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.kpa-pane>header>b{font-size:16px}.kpa-pane>header>em{font-style:normal;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:800;background:color-mix(in srgb,var(--pc) 12%,var(--ks));color:color-mix(in srgb,var(--pc) 80%,var(--ki))}
+.kpa-pane>header>span{flex-basis:100%;font-size:13.5px;line-height:1.6;color:var(--ki)}
+.kpa-pane .kpa-st.book3 thead th{line-height:1.35}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
