@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-03-u",
+    date: "2026-12-03",
+    title: "첫 화면 새 디자인",
+    items: [
+      { audience: "all", text: "로그인 첫 화면을 새로 꾸몄어요. 학교 사진 느낌의 배경 위에 소개 글과 로그인 창을 두고, 메뉴 소개는 오른쪽 위 '이용 안내'에서 볼 수 있어요." },
+    ],
+  },
+  {
     id: "2026-12-03-t",
     date: "2026-12-03",
     title: "과목별 출석부 칸 정리·초기화 반영",
