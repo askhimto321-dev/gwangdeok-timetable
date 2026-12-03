@@ -164,6 +164,8 @@ export default function MinimumAchievement({weeklyOf=null,db={},persist,actor,ac
   const allRows=useMemo(()=>allWorkspaces.flatMap(workspace=>analyzeWorkspace(
     workspace,mergedRoster,db.minimumAchievementSettings?.[workspace.id]||{},attendanceDraft?.[workspace.id]||{}
   )),[allWorkspaces,mergedRoster,db.minimumAchievementSettings,attendanceDraft]);
+  // 출결·예방지도 탭에 넘길 학생별 공통과목 학업성취율(40%) 판정
+  const academicsBySid=useMemo(()=>{const out={};allRows.forEach(row=>{(out[row.sid]=out[row.sid]||[]).push({subject:row.subject,courseType:row.courseType,status:row.academicStatus,label:row.academicLabel,score:row.complete&&Number.isFinite(row.officialScore)?row.officialScore:null})});return out},[allRows]);
   const classes=useMemo(()=>Array.from(new Set(allRows.map(row=>row.classNumber).filter(Boolean))).sort((a,b)=>a-b),[allRows]);
   const scopedRows=useMemo(()=>allRows.filter(row=>{
     if(isHomeroom&&String(row.classNumber)!==String(homeroomClass))return false;
@@ -294,7 +296,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},persist,actor,ac
       <div style={ui.moduleTabs}><button type="button" onClick={()=>setPanelMode("prevent")} style={{...ui.moduleTab,...(panelMode==="prevent"?ui.moduleTabActive:{})}}><CalendarCheck size={14}/> 출결·예방지도</button><button type="button" onClick={()=>setPanelMode("status")} style={{...ui.moduleTab,...(panelMode==="status"?ui.moduleTabActive:{})}}><ShieldCheck size={14}/> 현황 확인</button><button type="button" onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>{onOpenGradeCalc&&<button type="button" className="minimum-open-gradecalc" title="선생님 ZONE 성적 산출로 이동" onClick={onOpenGradeCalc} style={{...ui.moduleTab,marginLeft:6}}><FileSpreadsheet size={14}/> 성적 산출 ↗</button>}</div>
       <div style={ui.gradeTabs}><span>학년</span>{gradeTabs.map(value=><button key={value} type="button" onClick={()=>setGrade?.(value)} style={{...ui.gradeTab,...(String(grade)===value?ui.gradeTabActive:{})}}>{value}학년</button>)}</div>
     </div>
-    {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance grade={grade} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
+    {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance grade={grade} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
     {panelMode==="status"&&<>
     {isNewUi()&&!!allWorkspaces.length&&<div className="kdn-search-steps kdn-substeps no-minimum-dashboard-print" role="tablist" aria-label="최성보 현황 페이지" style={{margin:"4px 0 14px"}}>
       {[["overview","요약 · 주의 대상",`주의·미도달 ${attentionRows.length}건`],["detail","학생별 최종 확인",`${visibleRows.length}건`],...(canManageAttendance?[["attendance","출결 일괄 반영","학급별 출결 처리"]]:[])].map(([key,label,note],index)=><button key={key} type="button" role="tab" aria-selected={minPage===key} className={minPage===key?"is-active":""} onClick={()=>setMinPage(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}
