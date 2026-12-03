@@ -6,7 +6,7 @@
 // - 저장: 바꾸기마다 기기에 먼저 적어 두고(저장 대기) 서버에 보냅니다. 연결이 끊겨도 기기에 남아 있다가 자동으로 다시 보냅니다.
 //   서버는 도장부마다 kd_stamps__{학년-학기-과목-반}(같은 반 선생님끼리 함께 씀), 덮어쓸 때마다 자동 백업.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus } from "lucide-react";
+import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { sessionClosed, sessionClosingRevision, withClosingVersions, closingRevision, canApplyOp, CHECK_STATES, checkLabel, parseSlotLines, templateOp, unitGroup, bigUnitName, looksSwapped, slotName, slotGroups, booksForAssignment, emptyBook, normalizeBook, sessionsAsc, sessionHeld, stampStats, stampScore, stampMax, itemScore, itemMax, totalFor, totalMax, nextMark, markOf, markAt, markBy, applyOp, nextSessionFor, periodAt, localIso, presetPortfolio, PERIOD_TIMES, MATH_UNITS, ITEM_TEMPLATES } from "./lessonStamps.js";
 
@@ -74,6 +74,7 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
   const readOnly = !!meta?.readOnly;
   useEffect(() => { if (meta) try { localStorage.setItem(`kd_stamps_last_${teacher?.id || "t"}`, meta.id); } catch { /* 기억 못 해도 됨 */ } }, [meta?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // 탭 3개: 도장(오늘 수업·도장판) · 채점 · 현황(학생별)
+  const [closeOpen, setCloseOpen] = useState(false);
   const [tab, setTab] = useState(() => { try { const saved = localStorage.getItem("kd_stamps_tab2"); return ["stamp", "score", "status"].includes(saved) ? saved : "stamp"; } catch { return "stamp"; } });
   useEffect(() => { try { localStorage.setItem("kd_stamps_tab2", tab); } catch { /* 무시 */ } }, [tab]);
   const [sessionId, setSessionId] = useState("");
@@ -270,15 +271,13 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
       <button type="button" data-kdn-bare className="ls-gear" onClick={() => openSettings("")} aria-label="설정"><Settings2 size={17} /><span>설정</span></button>
     </div>
     {readOnly && <div className="ls-note is-info"><b>조회 전용</b> · {meta.subject} {meta.label.split(" · ")[0]} ({meta.owners.join("·")} 선생님 담당). 함께 기록하려면 내 정보에서 이 반을 담당 과목에 넣으면 같은 도장부를 함께 써요. <button type="button" data-kdn-bare onClick={() => setPickedId(books[0]?.id || "")}>내 반으로</button></div>}
-    {!readOnly && coTeachers[meta.id]?.length > 0 && <div className="ls-note">이 반은 <b>{coTeachers[meta.id].join("·")} 선생님</b>과 함께 쓰는 도장부예요. 누가 찍든 같은 기록에 모이고, 도장마다 찍은 선생님이 남아요.</div>}
-    {book && <div className={`ls-closing ${book.closure?.closed ? "is-closed" : ""}`} role="status">
-      <div><b>{book.closure?.closed ? "도장 마감 완료 · 수정 잠금" : "도장 기록 중"}</b>
-        <small>{book.closure?.closed ? `이 반의 기록은 마감 해제 후 수정할 수 있어요. ${book.closure.by || ""} · ${stampTime(book.closure.at)}` : "반·분반별로 마감하며, 마감 후에도 조회·내보내기는 가능합니다."}</small></div>
-      {!readOnly && <button type="button" data-kdn-bare className="ls-chip" disabled={closing || !!pending.length || save.offline} onClick={() => toggleClosing()}>{closing ? "저장 중…" : book.closure?.closed ? "전체 마감 해제" : "전체 마감"}</button>}
-    </div>}
-    {book && <ClosingScopes key={meta.id} book={book} readOnly={readOnly} busy={closing || !!pending.length || save.offline} onChange={toggleClosing} />}
     <div className="ls-nav">
       <div className="ls-tabs3" role="tablist">{[["stamp", "도장 찍기", <Stamp size={16} key="i" />], ["score", "채점", <Sparkles size={16} key="i" />], ["status", "현황", <List size={16} key="i" />]].map(([key, label, icon]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>{icon}<span>{label}</span></button>)}</div>
+      {book && <div className="ls-navr">
+        {!readOnly && coTeachers[meta.id]?.length > 0 && <span className="ls-pill" title={`이 반은 ${coTeachers[meta.id].join("·")} 선생님과 함께 쓰는 도장부예요. 누가 찍든 같은 기록에 모이고, 도장마다 찍은 선생님이 남아요.`}><Users size={14} /> 공동 도장부 · {coTeachers[meta.id].join("·")}</span>}
+        <span className={`ls-pill ${book.closure?.closed ? "is-closed" : "is-open"}`}><i />{book.closure?.closed ? "전체 마감 · 수정 잠금" : "기록 중"}{!book.closure?.closed && Object.values(book.sessionClosures || {}).some(x => x.closed) ? ` · 차시 마감 ${Object.values(book.sessionClosures || {}).filter(x => x.closed).length}/${Object.keys(book.sessions || {}).length}` : ""}</span>
+        <button type="button" data-kdn-bare className={`ls-chip ls-closebtn${closeOpen ? " is-on" : ""}`} aria-expanded={closeOpen} onClick={() => setCloseOpen(v => !v)}><Lock size={14} /> 마감 관리</button>
+      </div>}
       <div className={`ls-save is-${saveTone}`} role="status" title={save.error || ""}>
         {waiting ? (save.state === "error"
           ? <><CloudOff size={14} /><span>저장 대기 {waiting}건</span><button type="button" data-kdn-bare onClick={() => flush()}>다시</button></>
@@ -287,6 +286,14 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
           : <><Cloud size={14} /><span>{save.at ? `저장됨 ${stampTime(save.at).split(" ")[1]}` : "자동 저장"}</span></>}
       </div>
     </div>
+    {book && closeOpen && <div className="ls-closepanel">
+      <div className={`ls-closing ${book.closure?.closed ? "is-closed" : ""}`} role="status">
+        <div><b>{book.closure?.closed ? "전체 마감 완료 · 수정 잠금" : "반 전체 마감"}</b>
+          <small>{book.closure?.closed ? `마감 해제 후 수정할 수 있어요. ${book.closure.by || ""} · ${stampTime(book.closure.at)}` : "반·분반 단위로 마감해요. 마감 후에도 조회·내보내기는 돼요."}</small></div>
+        {!readOnly && <button type="button" data-kdn-bare className="ls-chip" disabled={closing || !!pending.length || save.offline} onClick={() => toggleClosing()}>{closing ? "저장 중…" : book.closure?.closed ? "전체 마감 해제" : "전체 마감"}</button>}
+      </div>
+      <ClosingScopes key={meta.id} book={book} readOnly={readOnly} busy={closing || !!pending.length || save.offline} onChange={toggleClosing} />
+    </div>}
     {book && !locked && !Object.keys(book.sessions || {}).length && (() => { const src = siblings.map(x => ({ x, copy: readLocal(copyKey(x.id), null) })).find(item => item.copy && Object.keys(item.copy.sessions || {}).length); return src ? <div className="ls-note is-info">이 반은 아직 도장 칸이 없어요. <b>{src.x.label.split(" · ")[0]}</b> 양식({Object.keys(src.copy.sessions).length}칸·채점 기준)을 그대로 불러올까요? <button type="button" data-kdn-bare onClick={() => { act(templateOp(normalizeBook(src.copy, { id: src.x.id }), { at: new Date().toISOString(), by: who })); showToast?.("양식을 불러왔어요.", "success"); }}>불러오기</button></div> : null; })()}
     {waiting > 0 && save.state === "error" && <div className="ls-note is-warn">연결이 안 돼서 이 기기에 {waiting}건을 보관 중이에요. 연결되면 자동으로 저장돼요(창을 닫아도 다음에 열면 이어서 저장).</div>}
     {!book ? <div className="ls-note">불러오는 중…</div>
@@ -860,6 +867,17 @@ function SettingsBody({ readOnly, book, meta, act, who, section, showToast, onDo
 
 const LS_CSS = `
 .ls-scope-close{border:1px solid #cbd5e1;background:#fff;border-radius:14px;padding:14px 16px;margin:10px 0}
+.ls-navr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.ls-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:99px;border:1px solid var(--kdn-line,#dfe2e8);background:var(--kdn-surface,#fff);font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft,#3a4150);white-space:nowrap}
+.ls-pill i{width:8px;height:8px;border-radius:99px;background:#16a34a}.ls-pill.is-closed{background:var(--kdn-accent-soft,#fff0e6);border-color:color-mix(in srgb,var(--kdn-accent,#cf4a12) 40%,var(--kdn-line,#dfe2e8));color:var(--kdn-accent-text,#b23e0c)}.ls-pill.is-closed i{background:#ea580c}
+.ls-closebtn{min-height:30px!important;height:30px;margin-left:0!important}.ls-closebtn.is-on{border-color:var(--kdn-accent,#cf4a12)!important;color:var(--kdn-accent-text,#b23e0c)!important;background:var(--kdn-accent-soft,#fff0e6)!important}
+.ls-closepanel{display:grid;gap:8px;padding:12px;margin:8px 0 4px;border-radius:14px;border:1px solid var(--kdn-line,#dfe2e8);background:var(--kdn-surface-2,#f6f8fb)}
+.ls-closepanel .ls-closing,.ls-closepanel .ls-scope-close{margin:0;background:var(--kdn-surface,#fff)!important;border:1px solid var(--kdn-line,#dfe2e8)!important;color:var(--kdn-ink,#1f2430)!important}
+.ls-closepanel .ls-closing small,.ls-closepanel .ls-scope-close .ls-mini,.ls-closepanel .ls-scope-title span{color:var(--kdn-muted,#5d6574)!important}
+.ls-closepanel .ls-closing.is-closed{background:var(--kdn-accent-soft,#fff0e6)!important;border-color:color-mix(in srgb,var(--kdn-accent,#cf4a12) 40%,var(--kdn-line,#dfe2e8))!important;color:var(--kdn-accent-text,#b23e0c)!important}
+.ls-closepanel .ls-scope-state{color:#15803d!important}.ls-closepanel .ls-scope-state.is-closed{color:var(--kdn-accent-text,#b23e0c)!important}
+.ls-pill i{display:inline-block;flex:none}
+.ls-closepanel .ls-scope-close .ls-mini{font-size:12.5px}
 .ls-scope-title,.ls-scope-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ls-scope-title{justify-content:space-between;margin-bottom:10px}.ls-scope-title span{font-size:12px;color:#64748b}
 .ls-scope-target{flex:1;min-width:180px;max-width:100%}.ls-scope-state{font-size:12px;font-weight:700;color:#0f766e}.ls-scope-state.is-closed{color:#9a3412}
 .ls-scope-controls button:disabled{opacity:.45;cursor:default}.ls-scope-close .ls-mini{margin:10px 0 0;line-height:1.6}
