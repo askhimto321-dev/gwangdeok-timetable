@@ -510,10 +510,10 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
       <thead>
         {hasUnits && <tr className="ls-unitrow"><th className="sticky c1" rowSpan={2}>이름</th>{groups.map((g, gi) => <th key={gi} colSpan={g.items.length} className="ls-unit">{g.unit || "단원 없음"}</th>)}<th colSpan={units.length + 1} className="ls-unit sum">단원별 도장</th></tr>}
         <tr>{!hasUnits && <th className="sticky c1">이름</th>}
-        {sessions.map((s, i) => <th key={s.id} className={`${s.date === today ? "is-today" : ""} ${current?.id === s.id ? "is-cur" : ""} ${groupStart.has(s.id) ? "gstart" : ""}`}><button type="button" data-kdn-bare onClick={() => onPick(s.id)} title={`${sessionName(s, i)} 명단 보기`}>{s.label || s.unit ? <span className="lbl">{sessionName(s, i)}</span> : (Number(s.no) || i + 1)}<small>{sessionClosed(book, s.id) ? "마감 · " : ""}{s.date ? shortDay(s.date) : "—"}</small></button></th>)}
+        {sessions.map((s, i) => <th key={s.id} className={`${s.date === today ? "is-today" : ""} ${current?.id === s.id ? "is-cur" : ""} ${groupStart.has(s.id) ? "gstart" : ""}`}><button type="button" data-kdn-bare onClick={() => onPick(s.id)} title={`${sessionName(s, i)} 명단 보기`}>{s.label || s.unit ? <span className="lbl">{sessionName(s, i)}</span> : (Number(s.no) || i + 1)}<small className={sessionClosed(book, s.id) ? "cl" : ""}>{sessionClosed(book, s.id) ? "마감 " : ""}{meta.students.filter(st => markOf(book.marks?.[s.id]?.[st.sid]) === "stamp").length}/{meta.students.length}</small></button></th>)}
         {hasUnits && units.map(u => <th key={u} className="usum">{u}</th>)}
         <th>도장률</th></tr></thead>
-      <tbody>{meta.students.map(st => { const stat = stampStats(book, st.sid); return <tr key={st.sid}>
+      <tbody>{meta.students.map((st, ri) => { const stat = stampStats(book, st.sid); return <tr key={st.sid} className={ri % 2 ? "odd" : ""}>
         <td className="sticky c1"><b>{st.name}</b><small>{seatOf(meta, st)}</small></td>
         {sessions.map((s, i) => { const value = book.marks?.[s.id]?.[st.sid]; const state = markOf(value); const late = isLate(s, value); return <td key={s.id} className={`ls-bcell ${groupStart.has(s.id) ? "gstart" : ""}`}>
           <button type="button" data-kdn-bare className={`${state ? `is-${state}` : ""} ${late ? "is-late" : ""}`} disabled={readOnly || sessionClosed(book, s.id)} onClick={() => tap(s, st.sid)} title={markTitle(st, s, value, i)} aria-label={markTitle(st, s, value, i)}>
@@ -969,7 +969,7 @@ const LS_CSS = `
 .ls-preview{display:grid;gap:6px;margin:8px 0 10px}.ls-preview small{font-size:12px;color:var(--kdn-muted,#5d6574)}
 .ls-preview>div{display:flex;flex-wrap:wrap;gap:5px;max-height:120px;overflow:auto}
 .ls-preview span{padding:3px 9px;border-radius:999px;background:var(--kdn-surface-2,#f3f4f6);font-size:12.5px;font-weight:700}
-.ls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--kdn-ink,#1f2430);max-width:1280px}
+.ls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--kdn-ink,#1f2430);width:100%}
 .ls *{box-sizing:border-box}
 .ls-empty{display:grid;justify-items:center;gap:6px;padding:40px 20px;text-align:center;border:1px dashed var(--kdn-line,#dfe2e8);border-radius:18px;color:var(--kdn-muted,#5d6574)}
 .ls-empty b{font-size:16px;color:var(--kdn-ink,#1f2430)}
@@ -1075,6 +1075,26 @@ const LS_CSS = `
 .ls-abs{font-style:normal;font-size:13px;font-weight:850;color:var(--kdn-muted,#5d6574)}
 .ls-empty-dot{display:inline-block;width:26px;height:26px;border:2px dashed var(--kdn-control-line,#cfd5df);border-radius:99px}
 /* 도장판 표 */
+/* 도장판 표 v2: 상자 테두리 없이 점으로, 칸 이름은 두 줄, 줄무늬 */
+.ls-board th button{min-width:58px;max-width:72px;padding:2px 0}
+.ls-board th .lbl{max-width:70px!important;white-space:normal!important;overflow:hidden;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;font-size:12.5px!important;font-weight:800;word-break:keep-all}
+.ls-board th button small{font-size:10.5px!important;font-weight:700}.ls-board th button small.cl{color:var(--kdn-accent-text,#b23e0c)!important}
+.ls-board tbody tr.odd td{background:color-mix(in srgb,var(--kdn-ink,#1f2430) 2.5%,var(--kdn-surface,#fff))}
+.ls-board tbody tr:hover td{background:color-mix(in srgb,var(--kdn-accent,#cf4a12) 6%,var(--kdn-surface,#fff))}
+.ls-board td,.ls-board th{border-bottom-color:color-mix(in srgb,var(--kdn-line,#dfe2e8) 70%,transparent)!important}
+.ls-bcell{padding:2px 0!important}
+.ls-bcell button{width:34px!important;height:34px!important;border:0!important;border-radius:99px!important;background:transparent!important;position:relative}
+.ls-bcell button::before{content:"";width:12px;height:12px;border-radius:99px;border:1.5px solid color-mix(in srgb,var(--kdn-muted,#5d6574) 45%,transparent);box-sizing:border-box}
+.ls-bcell button.is-stamp::before{width:22px;height:22px;border:0;background:var(--kdn-accent,#cf4a12);box-shadow:0 1px 2px color-mix(in srgb,var(--kdn-accent,#cf4a12) 45%,transparent)}
+.ls-bcell button.is-stamp{font-size:0!important;color:transparent!important}
+.ls-bcell button.is-absent::before{display:none}.ls-bcell button.is-absent{width:auto!important;padding:0 7px!important;height:24px!important;border-radius:7px!important;background:var(--kdn-surface-2,#eef1f4)!important;color:var(--kdn-muted,#5d6574)!important;font-size:12px!important}
+.ls-bcell button.is-late.is-stamp::before{background:transparent;border:2.5px dashed var(--kdn-accent,#cf4a12)}
+.ls-bcell button:not(:disabled):hover::before{border-color:var(--kdn-accent,#cf4a12)}
+.ls-bcell button small{position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);font-size:9px!important}
+.ls-bcell button:disabled{cursor:default;opacity:.85}
+.ls-legend i.is-stamp{border-radius:99px!important}
+.ls-board{width:auto!important;min-width:0}.ls-board .sticky.c1{width:132px;min-width:132px;max-width:160px}.ls-board td.sticky b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ls-board td.rate,.ls-board th:last-child{min-width:64px}
+
 .ls-legend{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:var(--kdn-muted,#5d6574)}
 .ls-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;border:1.5px solid var(--kdn-control-line,#cfd5df)}
 .ls-legend i.is-stamp{background:#ea580c;border-color:#ea580c}.ls-legend i.is-absent{background:var(--kdn-surface-2,#eef1f4)}.ls-legend i.is-late{border-color:#c2410c;border-style:dashed}
