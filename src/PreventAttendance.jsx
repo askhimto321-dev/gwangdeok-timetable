@@ -574,44 +574,43 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
       {plan && <p className={`kpa-pv${plan.short.length ? " warn" : ""}`}><b>미리보기 · 아직 저장 전</b>{new Set(plan.items.map(i => i.key)).size}과목 {nPlan}시수 · {md(from)}~{md(to)} · {opt.overlap === "allow" ? "겹침 허용" : "하루 1과목"}{plan.short.length > 0 && <> · 날짜 모자람: {plan.short.join(", ")}</>}</p>}
 
       {view === "table" ? <>
-        <section className="kpa-pane att">
-          <header><b>① 지금 출석{hasAcad ? " · 성적" : ""} · 이수 판정</b><em>수업 출석{hasAcad ? "·성취율" : ""}만으로 판정</em><span>필요 시수(학점 × 16회의 2/3) 이상 출석하면 출석 기준을 채워요.{hasAcad ? " 1학년 공통과목은 학업성취율 40% 이상도 함께 채워야 이수예요(미도달이면 보충지도)." : ""} 예방지도는 여기에 들어가지 않아요.</span></header>
-          <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th className="c-name">과목</th><th>출결 상태</th><th className="h-need">필요 시수</th><th className="h-att">출석 시수</th><th>남은 수업</th><th>결석 여유</th>{hasAcad && <th>학업성취율 (공통 40%)</th>}</tr></thead>
-            <tbody>{rows.map(r => <tr key={r.key} className={kc(r.st)}><th className="c-name">{r.row.subject}</th><td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td><td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td><td>{r.st.future}</td><td className="big"><b>{safeText(r.st)}</b></td>{hasAcad && <AcadCell a={acadOf(sid, r.row.subject)} />}</tr>)}</tbody></table></div>
-        </section>
-        <section className="kpa-pane prev">
-          <header><b>② 예방지도 · 미도달이 될 때를 대비</b><em>출석과 별개</em><span>미도달이 되면 학기 말에 <b>학점 × 3시수</b> 추가학습을 그대로 운영해요. 예방지도로 인정된 시수는 이수에 필요한 참여(운영의 2/3)에 미리 들어가요.</span></header>
+        <div className="kpa-combo-top">
+          <p className="kpa-rule"><b>1</b> 지금 출석으로 이수 판정 <span className="sep">|</span> <b className="g">2</b> 미도달이 되면 학기 말에 <strong>학점 × 3시수</strong> 추가학습을 그대로 운영하고, 예방지도 인정 시수는 이수에 필요한 참여(2/3)에 미리 들어가요.</p>
           <div className="kpa-quick"><span>예방지도 넣을 과목</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
             <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />저장된 예방지도</span><span><i className="s3" />이번에 넣을</span></span></div>
-          <div className="kpa-tw"><table className="kpa-st book3"><thead><tr><th>고르기</th><th className="c-name">과목</th><th>학기 말 운영<br />(학점 × 3)</th><th>이수에 필요한<br />참여(2/3)</th><th className="c-bar">예방지도 인정 시수 (최대 {linkRate}%)</th><th>학기 말에<br />더 참여할 시수</th><th>더 넣을<br />예방지도</th><th>지우기</th></tr></thead>
-            <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const credited = Math.min(r.cap, done); const need2 = Math.ceil((r.max * 2) / 3); const still = Math.max(0, need2 - credited); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
-              const isOpen = openKey === r.key;
-              const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
-              const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2), genUsed = Math.min(gen, genCap);
-              return <React.Fragment key={r.key}><tr className={`${pick.has(r.key) ? "picked" : "unpicked"}${isOpen ? " open" : ""}`}>
-              <td title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 저장된 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
-              <th className="c-name">{r.row.subject}</th>
-              <td><b>{r.max}</b></td><td>{need2}</td>
-              <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title="눌러서 무엇이 인정됐는지 보기">
-                <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
-                <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span><ChevronRight size={16} className="chev" /></button></td>
-              <td className={still ? "" : "muted"}>{still ? <b>{still}</b> : "0"}</td>
-              <td className={more ? "room" : "muted"}>{more ? <b>{more}</b> : "다 채움"}</td>
-              <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
-              {isOpen && <tr className="kpa-why"><td colSpan={8}><div className="why">
-                <div className="col"><b className="h"><i className="k1" />교수부 프로그램 <em>{r.prog}시수 인정</em></b>
-                  {items.length ? <ul>{items.map((it, n) => <li key={n}><span>{it.program}</span><small>{it.subject ? `${it.subject} 과목` : "공통(모든 과목)"}</small><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
-                  {gen > genUsed && <p className="cut">공통 시수 {gen}시간 중 <b>{genUsed}시수</b>만 인정했어요. 정서지원 같은 공통 프로그램은 운영 기준({r.max}시수)의 50%까지만 셉니다(지침 권장).</p>}</div>
-                <div className="col"><b className="h"><i className="k2" />예방지도 출석부 <em>{r.got}시수</em></b>
-                  {r.saved.length ? <ul>{r.saved.slice().sort((x, y) => x.date.localeCompare(y.date)).map(sv => <li key={sv.id || sv.date}><span>{md(sv.date)}</span><small>{sv.method}</small><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
-                  {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b>를 더 넣으려는 중이에요(아직 저장 전).</p>}</div>
-                <div className="col sum"><b className="h">미도달이 되면</b>
-                  <p>학기 말 추가학습 <b>{r.max}시수</b>를 운영하고, 그중 <b>{need2}시수</b> 이상 참여하면 이수예요.</p>
-                  <p>예방지도 <b>{credited}시수</b>가 그 참여에 미리 들어가서, 학기 말에는 <b>{still}시수</b>만 더 참여하면 돼요.</p>
-                  <p className="dim">예방지도는 출석이 아니에요. 지금 미도달인지는 위 ① 표(출석 {r.st.att}/{r.st.need})로 봐요.</p></div>
-              </div></td></tr>}
-              </React.Fragment>; })}</tbody></table></div>
-        </section>
+        </div>
+        <div className="kpa-tw"><table className="kpa-st book3 combo"><thead>
+          <tr className="band"><th rowSpan={2} className="c-name">과목</th><th colSpan={hasAcad ? 5 : 4} className="b1">① 지금 출석 · 이수 판정 <small>수업 출석{hasAcad ? "·성취율" : ""}만</small></th><th colSpan={7} className="b2 g2s">② 예방지도 · 미도달 대비 <small>출석과 별개</small></th></tr>
+          <tr><th>출결 상태</th><th className="h-need">필요</th><th className="h-att">출석</th><th>결석 여유</th>{hasAcad && <th>성취율(40%)</th>}<th className="g2s">고르기</th><th>학기 말<br />운영</th><th>이수<br />참여</th><th className="c-bar">예방지도 인정 (최대 {linkRate}%)</th><th>학기 말<br />더 참여</th><th>더 넣을<br />예방지도</th><th>지우기</th></tr></thead>
+          <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const credited = Math.min(r.cap, done); const need2 = Math.ceil((r.max * 2) / 3); const still = Math.max(0, need2 - credited); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
+            const isOpen = openKey === r.key;
+            const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
+            const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2), genUsed = Math.min(gen, genCap);
+            return <React.Fragment key={r.key}><tr className={`${kc(r.st)}${pick.has(r.key) ? " picked" : " unpicked"}${isOpen ? " open" : ""}`}>
+            <th className="c-name">{r.row.subject}</th>
+            <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
+            <td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td><td className="big"><b>{safeText(r.st)}</b></td>
+            {hasAcad && <AcadCell a={acadOf(sid, r.row.subject)} />}
+            <td className="g2s" title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 저장된 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
+            <td><b>{r.max}</b></td><td>{need2}</td>
+            <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title="눌러서 무엇이 인정됐는지 보기">
+              <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
+              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span><ChevronRight size={16} className="chev" /></button></td>
+            <td>{still ? <b>{still}</b> : <span className="kpa-done"><Check size={13} /> 없음</span>}</td>
+            <td>{more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
+            <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
+            {isOpen && <tr className="kpa-why"><td colSpan={hasAcad ? 13 : 12}><div className="why">
+              <div className="col"><div className="h"><i className="k1" /><b>교수부 프로그램</b><em>{r.prog}시수 인정</em></div>
+                {items.length ? <ul>{items.map((it, n) => <li key={n}><span className="nm">{it.program}</span><span className={`ty${it.subject ? " s" : ""}`}>{it.subject ? `${it.subject}만` : "모든 과목"}</span><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
+                {gen > genUsed && <p className="cut">공통 {gen}시간 중 <b>{genUsed}시수</b>만 인정 · 공통 프로그램은 운영 기준의 50%까지(지침 권장)</p>}</div>
+              <div className="col"><div className="h"><i className="k2" /><b>예방지도 출석부</b><em>{r.got}시수</em></div>
+                {r.saved.length ? <ul>{r.saved.slice().sort((x, y) => x.date.localeCompare(y.date)).map(sv => <li key={sv.id || sv.date}><span className="nm">{md(sv.date)}</span><span className="ty">{sv.method}</span><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
+                {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b> 넣는 중(저장 전)</p>}</div>
+              <div className="col sum"><div className="h"><b>미도달이 되면</b></div>
+                <dl className="calc"><dt>학기 말 추가학습 운영</dt><dd>{r.max}시수</dd><dt>이수에 필요한 참여 (2/3)</dt><dd>{need2}시수</dd><dt className="minus">예방지도로 미리 인정</dt><dd className="minus">− {credited}시수</dd><dt className="res">학기 말에 더 참여</dt><dd className="res">{still}시수</dd></dl>
+                <p className="dim">예방지도는 출석이 아니에요 · 지금 출석 {r.st.att}/{r.st.need} (① 칸)</p></div>
+            </div></td></tr>}
+            </React.Fragment>; })}</tbody></table></div>
       </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>주황 칩을 누르면 그 날짜를 빼요</span>}<span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 예방지도가 없어요. '과목 표'에서 과목을 고르고 '미리보기'를 눌러 보세요.</p>}
       </div>}
@@ -1060,6 +1059,37 @@ const CSS = `
 .kpa-utabs{display:flex;gap:4px;border-bottom:1px solid var(--kl)}
 .kpa-utabs button{height:38px;padding:0 14px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--kis);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
 .kpa-utabs button:hover{color:var(--ki)}.kpa-utabs button.on{color:var(--ki);border-bottom-color:var(--ki)}
+.kpa-combo-top{display:grid;gap:8px}
+.kpa .kpa-rule{margin:0;font-size:13.5px;line-height:1.6;color:var(--ki)}.kpa .kpa-rule>b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--info);color:#fff;font-size:12px;vertical-align:1px}.kpa .kpa-rule>b.g{background:#16a34a}.kpa .kpa-rule .sep{color:var(--km);margin:0 6px}
+.kpa .kpa-st.combo :is(th,td){height:40px;padding:5px 8px}
+.kpa .kpa-st.combo thead tr.band th{height:36px;font-size:13.5px;color:#fff!important}
+.kpa .kpa-st.combo thead tr.band th small{display:inline;margin-left:6px;font-size:11.5px;opacity:.9;color:#fff!important}
+.kpa .kpa-st.combo thead tr.band th.c-name{background:var(--ks2)!important;color:var(--kis)!important}
+.kpa .kpa-st.combo thead tr.band th.b1{background:var(--info)!important}.kpa .kpa-st.combo thead tr.band th.b2{background:#16a34a!important}
+.kpa .kpa-st.combo .g2s{border-left:3px solid #16a34a!important}
+.kpa .kpa-st.combo .c-bar{min-width:170px}
+.kpa .kpa-st.combo b.room-n{color:var(--ka);font-size:16px}
+.kpa .kpa-done{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:var(--good-bg);color:var(--good);font-size:12.5px;font-weight:800;white-space:nowrap}
+.kpa-bigtabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-bottom:0!important}
+.kpa-bigtabs button{border:1.5px solid var(--kl)!important;border-radius:14px!important;margin:0!important;background:var(--ks)!important;padding:12px 16px!important}
+.kpa-bigtabs button:hover{border-color:color-mix(in srgb,var(--ka) 45%,var(--kl))!important}
+.kpa-bigtabs button.on{border-color:var(--ka)!important;background:color-mix(in srgb,var(--ka) 7%,var(--ks))!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ka) 14%,transparent)}
+.kpa-bigtabs button.on b{color:var(--kdn-accent-text,var(--ka))!important}
+.kpa-utabs{display:inline-flex!important;gap:2px!important;padding:3px;border:1px solid var(--kl)!important;border-radius:11px;background:var(--ks2)}
+.kpa-utabs button{height:34px!important;border-radius:8px;border-bottom:0!important;margin:0!important;padding:0 16px!important}
+.kpa-utabs button.on{background:var(--ki)!important;color:var(--ks)!important;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.kpa .kpa-why .col{gap:10px!important;padding:14px 16px!important;font-size:14px!important}
+.kpa .kpa-why .h{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--kl)}.kpa .kpa-why .h b{font-size:15px}.kpa .kpa-why .h em{margin-left:auto;font-style:normal;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--ka) 12%,var(--ks));color:var(--kdn-accent-text,var(--ka));font-size:13px;font-weight:800}
+.kpa .kpa-why li{grid-template-columns:minmax(0,1fr) auto 64px!important;padding:8px 10px!important}
+.kpa .kpa-why li .nm{font-size:14px;font-weight:700;color:var(--ki)}
+.kpa .kpa-why li .ty{padding:2px 9px;border-radius:99px;background:var(--ks);border:1px solid var(--kl);font-size:12.5px;font-weight:700;color:var(--kis);white-space:nowrap}.kpa .kpa-why li .ty.s{border-color:color-mix(in srgb,var(--info) 40%,var(--kl));color:var(--info)}
+.kpa .kpa-why li b{text-align:right;font-size:15px!important}
+.kpa .kpa-why p.cut{font-size:13px!important}
+.kpa .kpa-why dl.calc{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:14px}
+.kpa .kpa-why dl.calc dt{color:var(--kis)}.kpa .kpa-why dl.calc dd{margin:0;text-align:right;font-weight:800;color:var(--ki);white-space:nowrap}
+.kpa .kpa-why dl.calc .minus{color:#15803d}
+.kpa .kpa-why dl.calc dt.res,.kpa .kpa-why dl.calc dd.res{padding-top:8px;border-top:1.5px solid var(--ki);font-size:15px;color:var(--ki)}.kpa .kpa-why dl.calc dd.res{color:var(--ka);font-size:17px}
+.kpa .kpa-why p.dim{font-size:12.5px!important}
 @media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
