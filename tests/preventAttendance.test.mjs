@@ -51,6 +51,8 @@ test("프로그램 시수: 과목 표시는 그 과목만, 없으면 모든 과�
   assert.equal(programHours(p, "영어Ⅱ"), 7); assert.equal(programHours(p, "미적분Ⅰ"), 8); assert.equal(programHours(p, "국어"), 5);
   assert.ok(sameSubject("미적1", "미적분Ⅰ")); assert.ok(!sameSubject("영어", "국어"));
   assert.equal(sessionHours([{ method: "보충과제", hours: 1, attend: { a: true } }, { method: "온라인 콘텐츠", hours: 2, attend: { a: true, b: true } }], "a").total, 3);
+  const eh = sessionHours([{ method: "상담 프로그램", hours: 1, attend: { a: true } }, { method: "두드림학교", hours: 2, attend: { a: true } }, { method: "정서지원", hours: 1, attend: { a: true } }, { method: "학습멘토링", hours: 1, attend: { a: true } }], "a");
+  assert.equal(eh["정서지원"], 4); assert.equal(eh["학습멘토링"], 1); assert.equal(eh.total, 5);
 });
 
 import { pickSessionDates, guidanceText } from "../src/preventAttendance.js";
