@@ -2583,7 +2583,7 @@ function AssignmentsEditor({ assignments, setAssignments, db, scopeKey, semester
 }
 
 const ROLE_LABEL = { admin: "관리자", teacher: "선생님", department: "부서", monitor: "교과부장", classView: "학급별조회" };
-function UnifiedLoginGate({ label, attemptLogin, showToast, satisfies, hint }) {
+function UnifiedLoginGate({ label, attemptLogin, showToast, satisfies, hint, variant = "" }) {
   const [id, setId] = useState(() => { try { return localStorage.getItem("kd_saved_login_id") || ""; } catch { return ""; } });
   const [pw, setPw] = useState(""), [err, setErr] = useState("");
   const [rememberId, setRememberId] = useState(() => { try { return !!localStorage.getItem("kd_saved_login_id"); } catch { return false; } });
@@ -2610,6 +2610,21 @@ function UnifiedLoginGate({ label, attemptLogin, showToast, satisfies, hint }) {
       showToast(`${ROLE_LABEL[role]} 계정으로 로그인되었습니다. 해당 메뉴에서 이용해주세요.`, "info");
     }
   };
+  if (variant === "photo") {
+    // 첫 화면(사진 배경)용: 칸 이름을 위에 두는 단정한 로그인 카드
+    return (
+      <form className="kdl-form" onSubmit={e => { e.preventDefault(); submit(); }}>
+        <h2>로그인</h2>
+        <p className="kdl-lead">학생 · 선생님 모두 학교 계정 하나로 들어와요.</p>
+        <label className="kdl-field"><span>아이디</span><input value={id} onChange={e => setId(e.target.value)} placeholder="아이디 입력" autoComplete="username" /></label>
+        <label className="kdl-field"><span>비밀번호</span><input value={pw} onChange={e => setPw(e.target.value)} placeholder="비밀번호 입력" type="password" autoComplete="current-password" /></label>
+        <label className="kdl-check"><input type="checkbox" checked={rememberId} onChange={e => setRememberId(e.target.checked)} /> 아이디 저장</label>
+        {err && <div className="kdl-err" role="alert">{err}</div>}
+        <button type="submit" data-kdn-bare className="kdl-go" disabled={busy}>{busy ? <Loader2 size={16} className="spin" /> : null}로그인 <ArrowRight size={17} /></button>
+        <SocialLoginButtons onPick={social} disabled={busy} />
+      </form>
+    );
+  }
   return (
     <div style={styles.loginBox}>
       <Lock size={22} color="#8a8578" />
@@ -3888,7 +3903,7 @@ const dash = {
 };
 
 // 로그인 전 화면: 로그인 창 아래 '선생님 가입 신청'으로 가입(담당 과목 선택 포함) 화면을 바로 엽니다.
-function LoginOrSignup({ attemptLogin, showToast, renderSignup }) {
+function LoginOrSignup({ attemptLogin, showToast, renderSignup, variant = "" }) {
   const [signup, setSignup] = useState(false);
   if (signup && renderSignup) {
     return (
@@ -3900,66 +3915,100 @@ function LoginOrSignup({ attemptLogin, showToast, renderSignup }) {
   }
   return (
     <div>
-      <UnifiedLoginGate label={SITE_TITLE} attemptLogin={attemptLogin} showToast={showToast} satisfies={() => true} hint={null} />
-      {renderSignup && <button type="button" className="kd-signup-link" onClick={() => setSignup(true)}>선생님 계정이 없나요? <b>가입 신청 →</b></button>}
+      <UnifiedLoginGate label={SITE_TITLE} attemptLogin={attemptLogin} showToast={showToast} satisfies={() => true} hint={null} variant={variant} />
+      {renderSignup && <button type="button" className="kd-signup-link" onClick={() => setSignup(true)}>{variant === "photo" ? <>학교 계정이 없으신가요? <b>선생님 계정 신청 →</b></> : <>선생님 계정이 없나요? <b>가입 신청 →</b></>}</button>}
     </div>
   );
 }
 
+// 첫 화면: 학교 사진 배경 + 왼쪽 소개 글 + 오른쪽 로그인 카드.
+// 배경 사진은 public/login-bg.webp(없으면 따뜻한 햇살 색 배경)로, 사진을 바꾸려면 그 파일만 바꾸면 돼요.
 function NewUiLanding({ attemptLogin, showToast, renderSignup }) {
+  const [guide, setGuide] = useState(false);
+  useEffect(() => { if (!guide) return undefined; const esc = e => { if (e.key === "Escape") setGuide(false); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [guide]);
   return (
-    <div style={{ minHeight: "100vh", background: "var(--kdn-bg)", color: "var(--kdn-ink)", fontFamily: "'Pretendard','KDRound','Apple SD Gothic Neo',sans-serif" }}>
-      <style>{globalCss}</style>
-      <header style={{ borderBottom: "1px solid var(--kdn-line)" }}>
-        <div className="kdn-nav-inner" style={{ ...newUiNavStyles.inner, gap: 16 }}>
-          <div style={newUiNavStyles.brand}>
-            <span style={newUiNavStyles.logo}>KD</span>
-            <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
-              <span style={{ fontWeight: 900, fontSize: 19, letterSpacing: ".02em" }}>KDTIME</span>
-              <span className="kdn-brand-sub" style={{ fontSize: 11.5, color: "var(--kdn-muted)", fontWeight: 700 }}>{SITE_TITLE}</span>
-            </span>
-          </div>
-          <div style={{ marginLeft: "auto" }}><UiModeMenu /></div>
-        </div>
+    <div className="kdl" style={{ fontFamily: "'Pretendard','KDRound','Apple SD Gothic Neo',sans-serif" }}>
+      <style>{globalCss}{LANDING_CSS}</style>
+      <div className="kdl-bg" aria-hidden="true" />
+      <header className="kdl-top">
+        <div className="kdl-brand"><span className="kdl-logo">KD</span><b>KDTIME</b><i /><span>광덕고등학교</span></div>
+        <div className="kdl-tools"><button type="button" data-kdn-bare className="kdl-guide-btn" onClick={() => setGuide(true)}>이용 안내</button><i /><div className="kdl-mode"><UiModeMenu /></div></div>
       </header>
-      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 24px 64px", display: "flex", flexWrap: "wrap", gap: 40, alignItems: "center" }}>
-        <section style={{ flex: "1 1 440px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
-          <h1 style={{ margin: 0, fontSize: "clamp(38px, 6vw, 62px)", lineHeight: 1.2, fontWeight: 900, letterSpacing: "-.02em" }}>
-            <span style={{ display: "block" }}>오늘은 몇 교시,</span>
-            <span style={{ display: "block", color: "var(--kdn-accent)" }}>어느 교실로</span>
-            <span style={{ display: "block", color: "var(--kdn-accent)" }}>가야 할까?</span>
-          </h1>
-          <p style={{ margin: 0, fontSize: 18, lineHeight: 1.7, color: "var(--kdn-ink-soft)" }}>이동수업 시간표와 학급 공지, 성적·진학 상담 자료를<br/>한 계정으로 모아 봅니다.</p>
-          <p style={{ margin: 0, fontSize: 14, color: "var(--kdn-muted)", fontWeight: 700 }}>학생 · 선생님 · 관리자 모두 같은 로그인 창을 씁니다.</p>
+      <main className="kdl-main">
+        <section className="kdl-copy">
+          <p className="kdl-kicker">GWANGDEOK HIGH SCHOOL</p>
+          <h1>오늘의 수업부터,<br />내일의 진로까지.</h1>
+          <p className="kdl-sub">이동수업 시간표와 학급 공지,<br />성적·진학 상담 자료를 한곳에서 확인해요.</p>
         </section>
-        <section aria-label="로그인" style={{ flex: "1 1 360px", maxWidth: 460, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <LandingHeroArt />
-          <div style={{ marginTop: -70, position: "relative", padding: "0 14px" }}>
-            <LoginOrSignup attemptLogin={attemptLogin} showToast={showToast} renderSignup={renderSignup} />
-          </div>
-        </section>
-        <section aria-labelledby="kdn-features" style={{ flex: "1 1 100%", display: "grid", gap: 16, marginTop: 12 }}>
-          <h2 id="kdn-features" style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>KDTIME에서 할 수 있는 일</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 14 }}>
-            {LANDING_FEATURES.map(item => (
-              <article key={item.title} style={{ display: "grid", gap: 10, padding: 20, borderRadius: 20, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)" }}>
-                <span style={{ width: 44, height: 44, borderRadius: 14, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "var(--kdn-accent-soft)", color: "var(--kdn-accent-text)" }}>{item.icon}</span>
-                <b style={{ fontSize: 17, fontWeight: 900 }}>{item.title}</b>
-                <span style={{ fontSize: 14, lineHeight: 1.6, color: "var(--kdn-ink-soft)" }}>{item.text}</span>
-              </article>
-            ))}
-          </div>
+        <section className="kdl-card" aria-label="로그인">
+          <LoginOrSignup attemptLogin={attemptLogin} showToast={showToast} renderSignup={renderSignup} variant="photo" />
         </section>
       </main>
-      <footer style={{ borderTop: "1px solid var(--kdn-line)" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 24px", display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontSize: 13, fontWeight: 700, color: "var(--kdn-muted)" }}>
-          <span>광덕고등학교 · KDTIME {SITE_TITLE.includes("BETA") ? "[BETA]" : ""}</span>
-          <span>로그인 문제는 담임 선생님 또는 관리자에게 문의해주세요.</span>
-        </div>
+      <footer className="kdl-foot">
+        <span>광덕고등학교 · KDTIME{SITE_TITLE.includes("BETA") ? " [BETA]" : ""}</span>
+        <span>이동수업 시간표 · 성적·진학 · 학급 공지 · 선생님 ZONE</span>
       </footer>
+      {guide && <div className="kdl-modal" role="dialog" aria-modal="true" aria-label="이용 안내" onClick={e => { if (e.target === e.currentTarget) setGuide(false); }}>
+        <div className="kdl-sheet">
+          <header><b>KDTIME 이용 안내</b><button type="button" data-kdn-bare onClick={() => setGuide(false)} aria-label="닫기"><X size={18} /></button></header>
+          <ul>{LANDING_FEATURES.map(item => <li key={item.title}><span className="ic">{item.icon}</span><span><b>{item.title}</b><small>{item.text}</small></span></li>)}</ul>
+          <p>학생 · 선생님 · 관리자 모두 같은 로그인 창을 써요. 로그인이 안 되면 담임 선생님이나 관리자에게 문의해 주세요.</p>
+        </div>
+      </div>}
     </div>
   );
 }
+const LANDING_CSS = `
+.kdl *,.kdl *::before,.kdl *::after{box-sizing:border-box}
+.kdl-field input{width:100%;min-width:0}.kdl .kd-social-row>*{min-width:0}
+.kdl{position:relative;min-height:100vh;display:flex;flex-direction:column;color:#fff;isolation:isolate;overflow:hidden}
+.kdl-bg{position:absolute;inset:0;z-index:-1;background-color:#3b2c20;
+  background-image:linear-gradient(90deg,rgba(18,14,10,.78) 0%,rgba(18,14,10,.52) 38%,rgba(18,14,10,.12) 70%,rgba(18,14,10,.05) 100%),url(/login-bg.webp),
+  repeating-linear-gradient(115deg,rgba(255,226,170,.0) 0 70px,rgba(255,226,170,.10) 70px 110px,rgba(255,226,170,0) 110px 190px),
+  radial-gradient(120% 90% at 78% 30%,#d9a066 0%,#8a5a34 38%,#3b2c20 75%);
+  background-size:cover,cover,auto,cover;background-position:center,center,center,center;background-repeat:no-repeat,no-repeat,repeat,no-repeat}
+.kdl-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px clamp(18px,3vw,40px)}
+.kdl-brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;color:rgba(255,255,255,.92)}
+.kdl-logo{width:40px;height:40px;border-radius:6px;background:#c2410c;color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;letter-spacing:.02em}
+.kdl-brand b{font-size:22px;font-weight:700;letter-spacing:.08em;color:#fff}
+.kdl-brand i,.kdl-tools i{width:1px;height:18px;background:rgba(255,255,255,.5)}
+.kdl-tools{display:flex;align-items:center;gap:14px}
+.kdl-guide-btn{border:0;background:transparent;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;padding:6px 4px}.kdl-guide-btn:hover{text-decoration:underline;text-underline-offset:4px}
+.kdl-mode{color:var(--kdn-ink)}
+.kdl-mode>div>button[aria-haspopup]{background:rgba(0,0,0,.22)!important;border-color:rgba(255,255,255,.55)!important;color:#fff!important}
+.kdl-mode>div>button[aria-haspopup] svg{color:#fff!important}
+.kdl-main{flex:1;display:flex;align-items:center;justify-content:space-between;gap:40px;padding:24px clamp(18px,4.5vw,72px) 40px;flex-wrap:wrap}
+.kdl-copy{flex:1 1 420px;max-width:620px;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.kdl-kicker{margin:0 0 18px;font-size:15px;font-weight:600;letter-spacing:.22em;color:rgba(255,255,255,.9)}
+.kdl-copy h1{margin:0 0 22px;font-family:'Noto Serif KR','Nanum Myeongjo',serif;font-weight:600;font-size:clamp(40px,5vw,66px);line-height:1.22;letter-spacing:-.02em;color:#fff;word-break:keep-all}
+.kdl-sub{margin:0;font-size:clamp(16px,1.4vw,19px);line-height:1.7;color:rgba(255,255,255,.92);word-break:keep-all}
+.kdl-card{flex:0 1 460px;width:100%;max-width:460px;margin-right:clamp(0px,4vw,60px);padding:40px 40px 30px;border-radius:12px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2430);box-shadow:0 24px 60px rgba(0,0,0,.28);text-shadow:none}
+.kdl-form{display:grid;gap:0}
+.kdl-form h2{margin:0;font-size:34px;font-weight:800;letter-spacing:-.03em}
+.kdl-lead{margin:8px 0 26px;font-size:15.5px;color:var(--kdn-ink-soft,#3a4150)}
+.kdl-field{display:grid;gap:8px;margin-bottom:18px}.kdl-field span{font-size:15px;font-weight:800}
+.kdl-field input{height:48px;padding:0 16px;border-radius:6px;border:1px solid var(--kdn-control-line,#c3c9d3);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2430);font:inherit;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s}
+.kdl-field input:focus{border-color:#c2410c;box-shadow:0 0 0 3px rgba(194,65,12,.16)}
+.kdl-check{display:flex;align-items:center;gap:9px;margin:2px 0 20px;font-size:15px;cursor:pointer;color:var(--kdn-ink,#1f2430)}.kdl-check input{width:18px;height:18px;accent-color:#c2410c}
+.kdl-err{margin:-8px 0 14px;font-size:13.5px;font-weight:700;color:#b3261e}
+.kdl-go{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border:0;border-radius:6px;background:#c2410c;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;transition:background .15s}.kdl-go:hover{background:#a8360a}.kdl-go:disabled{opacity:.7;cursor:wait}
+.kdl .kd-social{margin-top:20px;gap:14px}.kdl .kd-social-or{font-size:14px}
+.kdl .kd-social-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kdl .kd-social-btn{height:50px!important;border-radius:6px!important;border:1px solid var(--kdn-control-line,#c3c9d3)!important;background:var(--kdn-surface,#fff)!important;color:var(--kdn-ink,#1f2430)!important;font-size:15.5px!important;font-weight:600!important}
+.kdl .kd-social-btn:hover{border-color:var(--kdn-ink,#1f2430)!important}
+.kdl .kd-social-note{display:none}
+.kdl .kd-signup-link{margin:18px 0 0;padding:0;text-align:left;font-size:14.5px;color:var(--kdn-ink-soft,#3a4150)}.kdl .kd-signup-link b{color:#c2410c;text-decoration:underline;text-underline-offset:4px;font-weight:700}
+.kdl-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px clamp(18px,3vw,40px) 24px;font-size:15px;font-weight:500;color:rgba(255,255,255,.9);text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.kdl-modal{position:fixed;inset:0;z-index:50;background:rgba(10,8,6,.5);display:grid;place-items:center;padding:20px}
+.kdl-sheet{width:min(560px,100%);padding:24px;border-radius:14px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2430);box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.kdl-sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.kdl-sheet header b{font-size:19px}.kdl-sheet header button{border:0;background:transparent;color:inherit;cursor:pointer;padding:4px}
+.kdl-sheet ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}.kdl-sheet li{display:flex;gap:12px;align-items:flex-start}
+.kdl-sheet .ic{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--kdn-accent-soft,#fff0e6);color:var(--kdn-accent-text,#b23e0c)}
+.kdl-sheet li b{display:block;font-size:15.5px}.kdl-sheet li small{display:block;font-size:14px;line-height:1.55;color:var(--kdn-ink-soft,#3a4150)}
+.kdl-sheet p{margin:16px 0 0;font-size:13.5px;color:var(--kdn-muted,#5d6574)}
+@media (max-width:860px){.kdl-main{padding-top:8px;gap:26px}.kdl-copy{flex-basis:100%}.kdl-card{margin:0 auto;padding:28px 22px 22px}.kdl-brand>span:last-child,.kdl-brand>i{display:none}.kdl-foot span:last-child{display:none}
+  .kdl-bg{background-image:linear-gradient(180deg,rgba(18,14,10,.75) 0%,rgba(18,14,10,.45) 50%,rgba(18,14,10,.6) 100%),url(/login-bg.webp),repeating-linear-gradient(115deg,rgba(255,226,170,0) 0 70px,rgba(255,226,170,.10) 70px 110px,rgba(255,226,170,0) 110px 190px),radial-gradient(120% 90% at 78% 30%,#d9a066 0%,#8a5a34 38%,#3b2c20 75%)}}
+`;
 
 const LANDING_FEATURES = [
   { title: "이동수업 시간표", text: "학생별 · 학급별 · 이동수업반별 시간표와 명단을 바로 조회해요.", icon: <Calendar size={22} /> },
@@ -4076,17 +4125,6 @@ const LANDING_HERO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" h
 <rect x="286" y="128" width="22" height="18" rx="4" fill="#4a4e78"/><rect x="318" y="128" width="22" height="18" rx="4" fill="#ff9a5c"/><rect x="286" y="158" width="22" height="18" rx="4" fill="#ff9a5c"/><rect x="318" y="158" width="22" height="18" rx="4" fill="#4a4e78"/>
 <rect x="218" y="166" width="24" height="32" rx="10" fill="#1f2238"/></svg>`;
 
-// 로그인 화면 오른쪽 그림. public/kdtime-hero.jpg 파일을 넣으면 그 사진이 대신 보입니다(권장 1600×800).
-function LandingHeroArt() {
-  const [photoOk, setPhotoOk] = useState(true);
-  return (
-    <div aria-hidden="true" style={{ height: 230, borderRadius: 26, overflow: "hidden", background: "var(--kdn-hero-art)", position: "relative" }}>
-      {photoOk
-        ? <img src="/kdtime-hero.jpg" alt="" onError={() => setPhotoOk(false)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-        : <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: LANDING_HERO_SVG }} />}
-    </div>
-  );
-}
 
 function ClassicMegaNav({ active, onSwitch, onLogout, onEditProfile, showAdmin, showTeacherZone, showMinimumAchievement, accountSwitcher = null }) {
   const items = [
