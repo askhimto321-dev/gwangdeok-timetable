@@ -1,3 +1,6 @@
 node_modules/
 dist/
 netlify/lib/buildEnv.generated.mjs
+
+# taste-skill(design-taste-frontend) 작업 기록·검사 결과
+.taste-skill/
