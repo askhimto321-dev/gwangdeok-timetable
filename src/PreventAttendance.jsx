@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Bell, CalendarDays, Table2, User, Lightbulb, Rot
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, guidanceText, pickSessionDates } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, methodGroup, guidanceText, pickSessionDates } from "./preventAttendance.js";
 
 const semesterNow = (d = new Date()) => (d.getMonth() + 1 >= 3 && d.getMonth() + 1 <= 7 ? "1" : "2");
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
@@ -457,12 +457,13 @@ function PlanCalendar({ items, from, to, off, absent, onRemove }) {
             {list.map((it, k) => <button key={k} type="button" data-kdn-bare className={`chip ${it.kind}`} title={`${it.subject} · ${it.method}${it.kind === "new" ? " (눌러서 빼기)" : " (저장됨)"}`} disabled={it.kind !== "new" || !onRemove} onClick={() => onRemove?.(it)}>{shortSubj(it.subject)}</button>)}</div>; })}</div></div>; })}</div>;
 }
 function EqV({ l, v, sub, tone = "" }) { return <span className={`v ${tone}`}><small>{l}</small><b>{v}</b>{sub && <small className="sub">{sub}</small>}</span>; }
-function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFocus, flt, setFlt, subjects, days, off, today, year, sem, showToast, linkRate, academicCalendar, acadOf = () => null, hasAcad = false }) {
+function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, nameOf, info, focus, setFocus, flt, setFlt, subjects, days, off, today, year, sem, showToast, linkRate, academicCalendar, acadOf = () => null, hasAcad = false }) {
   const sid = focus;
   const keyOfSubj = s => subjects.find(x => sameSubject(x, s)) || s;
   const maxFor = (key, row) => Number(data.maxHours?.[key]) || creditOf(row) * 3;
   const range = semRange(year, sem, academicCalendar); const [rFrom, rTo] = range;
-  const [opt, setOpt] = useState({ mode: "order", method: "번갈아", from: "", to: "", target: "cap", overlap: "allow" });
+  const [opt, setOpt] = useState(() => ({ mode: "order", method: "보충과제", from: "", to: "", target: "cap", overlap: "allow", ...(ui.sopt || {}) }));
+  useEffect(() => { setUi({ sopt: opt }); }, [opt]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = patch => { setOpt(o => ({ ...o, ...patch })); setPlan(null); };
   const from = opt.from || rFrom; const to = [opt.to || rTo, today].sort()[0];
   const [plan, setPlan] = useState(null);
@@ -493,7 +494,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
     const order = opt.mode === "random" ? shuffled(base) : base;
     const pool = order.map((d, i) => ({ d, g: grp(d), i }));
     if (!pool.length) { showToast("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요.", "error"); return; }
-    const methods = opt.method === "번갈아" ? PREVENT_METHODS.filter(m => m !== "정서지원") : [opt.method];
+    const methods = opt.method === "번갈아" ? ["보충과제", "온라인 콘텐츠"] : [opt.method];
     const load = {}; rows.forEach(r => r.saved.forEach(s => { load[s.date] = (load[s.date] || 0) + 1; }));
     const items = []; const short = [];
     chosen.forEach(({ key, row, room, saved }) => {
@@ -572,7 +573,7 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
         <label className="ci per"><span>기간</span><input type="date" min={rFrom} max={[rTo, today].sort()[0]} value={from} onChange={e => setO({ from: e.target.value })} title={range[2] ? `학사일정 개학일 ${md(rFrom)}` : "학사일정에 개학일이 없어 기본값을 써요"} /><em>~</em><input type="date" min={rFrom} max={[rTo, today].sort()[0]} value={to} onChange={e => setO({ to: e.target.value })} /><button type="button" data-kdn-bare className="mini" onClick={() => setO({ from: "", to: "" })} title="학기 시작일 ~ 오늘">학기 전체</button></label>
         <label className="ci"><span>같은 날</span><select value={opt.overlap} onChange={e => setO({ overlap: e.target.value })}><option value="allow">겹침 허용</option><option value="deny">하루 1과목</option></select></label>
         <label className="ci"><span>채울 시수</span><select value={opt.target} onChange={e => { setO({ target: e.target.value }); setPicked(null); }}><option value="cap">최대 인정 {linkRate}%까지</option><option value="max">운영 기준 전체</option></select></label>
-        <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setO({ method: e.target.value })}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+        <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setO({ method: e.target.value })}><MethodOptions alt cur={opt.method} /></select></label>
         {opt.target === "max" && <small className="warn">운영 기준 전체를 채워도 추가학습 인정은 {linkRate}%까지예요.</small>}
       </div>
 
@@ -634,11 +635,18 @@ function StudentBook({ data, save, sids, ids, label, nameOf, info, focus, setFoc
 
 // 과목별 출석부: 과목 하나의 차시 × 학생 표
 // 입력이 끝났을 때(칸을 벗어나거나 Enter) 한 번만 저장해요. 한글 입력이 끊기지 않게 글자마다 저장하지 않아요.
+// 운영 방법 고르기: 학교 출석부 양식 순서(보충과제 · 정서적 지원 프로그램 · 학습멘토링 · 기초학력 연계)
+function MethodOptions({ cur = "", alt = false }) {
+  return <>{alt && <option value="번갈아">보충과제·온라인 번갈아</option>}<option>보충과제</option><optgroup label="정서적 지원 프로그램">{EMO_METHODS.map(m => <option key={m}>{m}</option>)}</optgroup><option>학습멘토링</option><option value="기초학력 연계">기초학력 연계(향상도 검사)</option><option>온라인 콘텐츠</option>{cur && cur !== "번갈아" && !PREVENT_METHODS.includes(cur) && <option>{cur}</option>}</>;
+}
 function CommitInput({ value = "", onCommit, ...rest }) {
   const [draft, setDraft] = useState(value);
   const [editing, setEditing] = useState(false);
   useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
   const commit = () => { setEditing(false); if (String(draft) !== String(value)) onCommit(String(draft)); };
+  // 고치는 중에 다른 탭·화면으로 넘어가도 적은 내용이 저장되게 해요
+  const live = useRef({}); live.current = { draft, value, editing, onCommit };
+  useEffect(() => () => { const x = live.current; if (x.editing && String(x.draft) !== String(x.value)) x.onCommit(String(x.draft)); }, []);
   return <input {...rest} value={draft} onFocus={() => setEditing(true)} onChange={e => { setEditing(true); setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.currentTarget.blur(); } }} />;
 }
 function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent = () => {}, academicCalendar = {}, showToast = () => {}, data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
@@ -655,7 +663,8 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   const maxH = Number(data.maxHours?.[subject]) || credit * 3;
   // 기간: 학사일정의 학기 시작일 ~ 오늘(오늘 이후는 쓰지 않아요)
   const [rFrom, rTo] = semRange(year, sem, academicCalendar);
-  const [opt, setOpt] = useState({ mode: "order", method: "번갈아", from: "", to: "" });
+  const [opt, setOpt] = useState(() => ({ mode: "order", method: "보충과제", from: "", to: "", ...(ui.bopt || {}) }));
+  useEffect(() => { setUi({ bopt: opt }); }, [opt]); // eslint-disable-line react-hooks/exhaustive-deps
   const from = opt.from || rFrom; const to = [opt.to || rTo, today].sort()[0];
   const [addOpen, setAddOpen] = useState(false);
   const [sview, setSview] = useState("table");
@@ -684,7 +693,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     const used = sessions.map(s => s.date); const seed = Date.now() % 100000;
     const dates = pickSessionDates({ days: schoolDays(from, to, off), sids: targets, absences: data.absences, used, count: need, mode: opt.mode, need: "any", seed });
     if (!dates.length) { showToast("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요(오늘 이후 날짜는 쓰지 않아요).", "error"); return; }
-    const methods = opt.method === "번갈아" ? PREVENT_METHODS.filter(m => m !== "정서지원") : [opt.method];
+    const methods = opt.method === "번갈아" ? ["보충과제", "온라인 콘텐츠"] : [opt.method];
     const left = Object.fromEntries(targets.map(sid => [sid, room(sid)]));
     const added = dates.map((iso, i) => { const attend = {}; targets.forEach(sid => { if (left[sid] > 0 && !absentOn(sid, iso)) { attend[sid] = true; left[sid] -= 1; } }); return { id: `s${Date.now().toString(36)}${i}`, date: iso, method: methods[i % methods.length], hours: 1, attend, auto: true }; }).filter(s => Object.keys(s.attend).length);
     setSessions(list => [...list, ...added].sort((a, b) => a.date.localeCompare(b.date)));
@@ -707,7 +716,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     <div className="kpa-tbin" role="group" aria-label="채우기 설정"><span className="t">채우기 설정</span>
       <label className="ci"><span>날짜</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="order">앞 날짜부터</option><option value="random">무작위</option></select></label>
       <label className="ci per"><span>기간</span><input type="date" min={rFrom} max={today} value={from} onChange={e => setOpt(o => ({ ...o, from: e.target.value }))} /><em>~</em><input type="date" min={rFrom} max={today} value={to} onChange={e => setOpt(o => ({ ...o, to: e.target.value }))} /><button type="button" data-kdn-bare className="mini" onClick={() => setOpt(o => ({ ...o, from: "", to: "" }))} title="학기 시작일 ~ 오늘">학기 전체</button></label>
-      <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><option value="번갈아">보충과제·온라인 번갈아</option>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+      <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><MethodOptions alt cur={opt.method} /></select></label>
       <span className="ci info">학생마다 최대 인정 <b>{cap}시수</b>까지</span>
     </div>
     <div className="kpa-bar2">
@@ -720,15 +729,15 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     {addOpen && <div className="kpa-row add">
       <b>직접 더하기</b>
       <label className="fld"><span>날짜</span><input type="date" max={today} value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></label>
-      <label className="fld"><span>운영방법</span><select value={form.method} onChange={e => setForm(f => ({ ...f, method: e.target.value }))}>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+      <label className="fld"><span>운영방법</span><select value={form.method} onChange={e => setForm(f => ({ ...f, method: e.target.value }))}><MethodOptions /></select></label>
       <label className="fld"><span>시수</span><input type="number" min="1" max="8" value={form.hours} onChange={e => setForm(f => ({ ...f, hours: e.target.value }))} style={{ width: 64 }} /></label>
       <button type="button" data-kdn-bare className="kpa-btn" disabled={!isSchool(form.date) || form.date > today} onClick={add}><Plus size={15} /> 더하기</button>
       {sessions.length > 0 && <button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${subject} 차시 ${sessions.length}개를 모두 지울까요?`)) setSessions(() => []); }}><Trash2 size={13} /> 모두 지우기</button>}
     </div>}
     {lastAdded.length > 0 && <p className="kpa-pv"><b>방금 채운 날짜</b>{sessions.filter(x => lastAdded.includes(x.id)).map(x => md(x.date)).join(", ")}<button type="button" data-kdn-bare className="kpa-x" onClick={() => setLastAdded([])}><X size={13} /> 표시 지우기</button></p>}
     {sessions.length > 0 && <div className="kpa-tbin kpa-bulk"><span className="t">방법 한꺼번에</span>
-      <span className="mix">{PREVENT_METHODS.map(m => { const c = sessions.filter(x => x.method === m).length; return c ? <em key={m}>{m} <b>{c}</b></em> : null; })}</span>
-      <label className="ci"><span>모든 차시를</span><select value={bulkM} onChange={e => setBulkM(e.target.value)}>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+      <span className="mix">{[...new Set(sessions.map(x => x.method))].map(m => <em key={m}>{m} <b>{sessions.filter(x => x.method === m).length}</b></em>)}</span>
+      <label className="ci"><span>모든 차시를</span><select value={bulkM} onChange={e => setBulkM(e.target.value)}><MethodOptions /></select></label>
       <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={sessions.every(x => x.method === bulkM) || undefined} onClick={() => { if (sessions.every(x => x.method === bulkM)) { showToast(`이미 모든 차시가 ${bulkM}이에요.`, "error"); return; } setUndoM(Object.fromEntries(sessions.map(x => [x.id, x.method]))); setMethod(sessions.map(x => x.id), bulkM, `${sessions.length}개 차시를 모두 '${bulkM}'(으)로 바꿨어요.`); }}><Check size={14} /> 모두 바꾸기</button>
       {undoM && <button type="button" data-kdn-bare className="kpa-x" onClick={() => { const m = undoM; setUndoM(null); save(v => ({ ...v, sessions: { ...(v.sessions || {}), [subject]: (v.sessions?.[subject] || []).map(x => m[x.id] ? { ...x, method: m[x.id] } : x) } }), "방법을 바꾸기 전으로 되돌렸어요."); }}><RotateCcw size={13} /> 되돌리기</button>}
       <small>표 머리의 방법을 눌러 한 차시씩 바꿀 수도 있어요.</small>
@@ -737,7 +746,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     {sview === "cal" ? <div className="kpa-cal-wrap"><div className="ph"><b>{subject} 예방지도 달력</b><span>칩 = 그날 차시에 들어간 학생 수</span><span className="lg"><i className="new" />방금 채운<i className="saved" />저장됨<i className="off" />휴업일</span></div>
       {sessions.length ? <PlanCalendar items={sessions.map(x => ({ key: x.id, subject: `${Object.values(x.attend || {}).filter(Boolean).length}명`, date: x.date, method: x.method, kind: lastAdded.includes(x.id) ? "new" : "saved" }))} from={from} to={to} off={off} absent={() => false} onRemove={null} /> : <p className="kpa-none">아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
     </div> : <div className="kpa-card scroll">
-      <table className="kpa-book"><thead><tr><th className="st"><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.map((s, i) => <th key={s.id}><b>{i + 1}</b><small>{md(s.date)}</small><select className="mth" aria-label={`${i + 1}차시 운영 방법`} title="눌러서 이 차시 방법 바꾸기" value={s.method} onChange={e => setMethod([s.id], e.target.value)}>{PREVENT_METHODS.map(m => <option key={m}>{m}</option>)}</select>{s.hours > 1 && <small>{s.hours}h</small>}<button type="button" data-kdn-bare className="del" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th>예방지도</th><th>교수부</th><th>더 넣을</th><th>결석 여유</th></tr></thead>
+      <table className="kpa-book"><thead><tr><th className="st"><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.map((s, i) => <th key={s.id}><b>{i + 1}</b><small>{md(s.date)}</small><select className="mth" aria-label={`${i + 1}차시 운영 방법`} title="눌러서 이 차시 방법 바꾸기" value={s.method} onChange={e => setMethod([s.id], e.target.value)}><MethodOptions cur={s.method} /></select>{s.hours > 1 && <small>{s.hours}h</small>}<button type="button" data-kdn-bare className="del" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th>예방지도</th><th>교수부</th><th>더 넣을</th><th>결석 여유</th></tr></thead>
         <tbody>{takers.map(sid => { const st = statusOf(sid, rowOf(sid)); const h = sessionHours(sessions, sid);
           return <tr key={sid} className={pickSet.has(sid) ? "pk-on" : ""}><th className="st"><label className="pk"><input type="checkbox" aria-label={`${label(sid)} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} /><button type="button" data-kdn-bare className="nm" onClick={() => onOpenStudent(sid)} title="이 학생의 '학생별로 만들기'로 가기">{label(sid)}</button></label></th>{sessions.map(s => { const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
             <td><b>{h.total}</b></td><td>{progFor(data.programs?.[sid], subject, maxH)}</td><td>{room(sid)}</td><td className={`st-${toneOf(st)}`}><b>{st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td></tr>; })}</tbody></table>
@@ -746,37 +755,59 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   </>;
 }
 
-function bookHtml({ year, sem, subject, teacher, sessions, takers, nameOf, data, credit }, first) {
+// 인쇄 양식(학교 예방지도 출석부): 위 운영 표 → 차시 표(학생마다 2줄: 위 참여시수 / 아래 칸, 참여하지 않은 차시는 두 줄을 합쳐 0·결석은 /) → 다음 쪽 총괄표
+const GROUP_RANK = { 보충과제: 0, "온라인 콘텐츠": 1, 정서지원: 2, 학습멘토링: 3, "기초학력 연계": 4 };
+function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, data, credit }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const n = Math.max(12, sessions.length);
+  const sessions = raw.slice().sort((a, b) => ((GROUP_RANK[methodGroup(a.method)] ?? 9) - (GROUP_RANK[methodGroup(b.method)] ?? 9)) || String(a.date).localeCompare(String(b.date)));
+  const n = Math.max(15, sessions.length);
   const col = i => sessions[i];
-  const sumBy = m => sessions.filter(s => s.method === m).reduce((a, s) => a + (Number(s.hours) || 0), 0);
-  const rowsHtml = takers.map((sid, k) => `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? (col(i).attend?.[sid] ? col(i).hours : (absenceEffect(data.absences?.[sid]?.[col(i).date]).whole ? "/" : "0")) : ""}</td>`).join("")}<td><b>${sessionHours(sessions, sid).total}</b></td></tr>`).join("");
-  const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = progFor(data.programs?.[sid], subject, Number(data.maxHours?.[subject]) || (credit || 1) * 3); return `<tr><td>${k + 1}</td><td>${sid}</td><td class="nm">${esc(nameOf(sid))}</td><td>${prog + h["정서지원"]}</td><td>${h["보충과제"]}</td><td>${h["온라인 콘텐츠"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
+  const cols = Array.from({ length: n }, (_, i) => i);
+  const online = sessions.some(s => s.method === "온라인 콘텐츠");
+  const sumBy = g => sessions.filter(s => methodGroup(s.method) === g).reduce((a, s) => a + (Number(s.hours) || 0), 0);
+  const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
+  const slots = [...takers, ...Array.from({ length: Math.max(0, 6 - takers.length) }, () => "")];
+  const rowsHtml = slots.map((sid, k) => {
+    const top = [], bot = [];
+    cols.forEach(i => {
+      const s = col(i);
+      if (!s || !sid) { top.push("<td></td>"); bot.push('<td class="lo"></td>'); return; }
+      if (s.attend?.[sid]) { top.push(`<td>${esc(s.hours)}</td>`); bot.push('<td class="lo"></td>'); return; }
+      top.push(`<td rowspan="2" class="no">${absenceEffect(data.absences?.[sid]?.[s.date]).whole ? "/" : "0"}</td>`);
+    });
+    const tot = sid ? `<b>${sessionHours(sessions, sid).total}</b>` : "";
+    return `<tr class="hi"><td rowspan="2">${k + 1}</td><td rowspan="2">${sid ? esc(sid) : ""}</td><td rowspan="2" class="nm">${sid ? esc(nameOf(sid)) : ""}</td><td rowspan="2" class="lb"></td>${top.join("")}<td rowspan="2">${tot}</td></tr><tr class="lo">${bot.join("")}</tr>`;
+  }).join("");
+  const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = progFor(data.programs?.[sid], subject, Number(data.maxHours?.[subject]) || (credit || 1) * 3); return `<tr><td>${k + 1}</td><td>${esc(sid)}</td><td class="nm">${esc(nameOf(sid))}</td><td>${h["보충과제"]}</td>${online ? `<td>${h["온라인 콘텐츠"]}</td>` : ""}<td>${prog + h["정서지원"]}</td><td>${h["학습멘토링"]}</td><td>${h["기초학력 연계"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
   return `<section class="pg"><h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
-  <table class="info"><tr><th>학점</th><th>구분</th><th>정서적 지원 프로그램(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th></tr><tr><td>${credit || ""}</td><th>시수</th><td>${sumBy("정서지원")}</td><td>${sumBy("보충과제")}</td><td>${sumBy("온라인 콘텐츠")}</td></tr></table>
-  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm">${Array.from({ length: n }, () => "<col>").join("")}<col class="c-tot"></colgroup><thead><tr><th rowspan="4">순번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th colspan="${n}">차시</th><th rowspan="4">총계</th></tr>
-  <tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join("")}</tr>
-  <tr>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? esc(col(i).method) : ""}</td>`).join("")}</tr>
-  <tr>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? md(col(i).date).replace(/\(.*\)/, "") : ""}</td>`).join("")}</tr>
-  <tr><th colspan="3">운영시수(참여시간)</th>${Array.from({ length: n }, (_, i) => `<td>${col(i) ? col(i).hours : ""}</td>`).join("")}<td></td></tr></thead><tbody>${rowsHtml}</tbody></table>
-  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>
-  </section><section class="pg"><h1 class="sum">${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
-  <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>정서적 지원 프로그램<br>(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>
-  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div></section>`;
+  <table class="info"><tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="3">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
+  <tr><th>상담 프로그램</th><th>학습코칭 프로그램</th><th>두드림학교</th></tr>
+  <tr><td>${credit || ""}</td><td>시수</td><td>${sumBy("보충과제")}</td>${online ? `<td>${sumBy("온라인 콘텐츠")}</td>` : ""}<td colspan="5">학생 선택에 따라 다름</td></tr></table>
+  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cols.map(() => "<col>").join("")}<col class="c-tot"></colgroup>
+  <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${cols.map(i => `<th>${i + 1}</th>`).join("")}<th rowspan="4">총계</th></tr>
+  <tr><th class="lb">운영방법</th>${cols.map(i => `<td class="mt">${col(i) ? esc(col(i).method) : ""}</td>`).join("")}</tr>
+  <tr><th class="lb">날짜</th>${cols.map(i => `<td>${col(i) ? md(col(i).date).replace(/\(.*\)/, "") : ""}</td>`).join("")}</tr>
+  <tr><th class="lb">운영시수<br>(참여시간)</th>${cols.map(i => `<td>${col(i) ? esc(col(i).hours) : ""}</td>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table>
+  ${sign}</section><section class="pg sumpg"><h1 class="sum">${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
+  <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>보충 과제</th>${online ? "<th>온라인 콘텐츠</th>" : ""}<th>정서적지원</th><th>학습멘토링</th><th>기초학력<br>연계</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>
+  ${sign}</section>`;
 }
 function printBooks(list, title) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const w = window.open("", "_blank"); if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-  @page{size:A4 landscape;margin:12mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px}.t{text-align:right;margin:0 0 10px;font-size:13px}
-  table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{background:#eee;font-weight:700}.info td,.info th{padding:6px;font-size:12px}.pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
+  @page{size:A4 landscape;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px;letter-spacing:-.01em}.t{text-align:right;margin:0 0 10px;font-size:13.5px}
+  table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{font-weight:700}
+  .info{width:auto;min-width:72%}.info th{background:#dcefe8;padding:5px 10px;font-size:12px}.info td{padding:5px 10px;font-size:12px}
+  .pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
   @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:1100px;margin:0 auto 20px;padding:22px 26px;box-shadow:0 2px 10px rgba(0,0,0,.12)}}
-  table.bk{table-layout:fixed}table.bk col.c-no{width:34px}table.bk col.c-sid{width:58px}table.bk col.c-nm{width:96px}table.bk col.c-tot{width:46px}
-  table.bk thead td{font-size:10.5px;word-break:keep-all}table.bk tbody td{height:30px;font-size:12px}table.bk td.nm{text-align:left;padding-left:8px}
-  tbody tr:nth-child(even) td{background:#fafafa}.sign{display:flex;justify-content:space-between;margin:4px 2px 0;font-size:12.5px}
-  h1{letter-spacing:-.01em}.t{font-size:13.5px}h1.sum{margin:4px 0 22px}</style></head><body>
-  ${list.map((b, i) => bookHtml(b, i === 0)).join("")}
+  table.bk{table-layout:fixed}table.bk col.c-no{width:28px}table.bk col.c-sid{width:56px}table.bk col.c-nm{width:80px}table.bk col.c-lb{width:62px}table.bk col.c-tot{width:44px}
+  table.bk thead th{background:#dcefe8}table.bk thead th.lb{font-size:10.5px;font-weight:700;line-height:1.25}table.bk thead td{font-size:10px;word-break:keep-all;line-height:1.2}table.bk thead td.mt{font-size:9.5px}
+  table.bk tbody td{font-size:12px}table.bk tr.hi td{height:22px}table.bk tr.lo td{height:16px;border-top:1px dotted #999}table.bk tbody td.no{color:#555;vertical-align:middle}
+  table.bk td.nm{text-align:left;padding-left:8px}table.bk td.lb{background:#fafafa}
+  .sumpg thead th{background:#fbe4dc}.sumpg td.nm{text-align:left;padding-left:10px}.sumpg tbody tr:nth-child(even) td{background:#fafafa}
+  .sign{display:flex;justify-content:space-between;margin:4px 2px 0;font-size:12.5px}h1.sum{margin:4px 0 22px}</style></head><body>
+  ${list.map(b => bookHtml(b)).join("")}
   <script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }

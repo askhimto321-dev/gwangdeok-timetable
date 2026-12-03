@@ -2,7 +2,11 @@
 // 과목마다 출석 2/3 기준까지 얼마나 남았는지(여유·미도달 확정·부족 시수)를 계산하고, 추가학습(예방지도) 출석부를 만듭니다.
 // 순수 함수만 둡니다(node 테스트).
 
-export const PREVENT_METHODS = ["보충과제", "정서지원", "온라인 콘텐츠"];
+// 예방지도 운영 방법(학교 출석부 양식): 보충과제 · 정서적 지원(상담·학습코칭·두드림학교) · 학습멘토링 · 기초학력 연계 (+ 온라인 콘텐츠)
+export const EMO_METHODS = ["상담 프로그램", "학습코칭 프로그램", "두드림학교"];
+export const PREVENT_METHODS = ["보충과제", ...EMO_METHODS, "학습멘토링", "기초학력 연계", "온라인 콘텐츠"];
+// 방법 → 묶음(총괄표 칸): 예전 '정서지원'과 세 정서 프로그램은 '정서지원'으로 모아요
+export const methodGroup = m => (m === "정서지원" || EMO_METHODS.includes(m) ? "정서지원" : m);
 export const ABSENT_KINDS = ["질병", "미인정", "기타"]; // 출석인정은 출석으로 봐요
 const pad2 = n => String(n).padStart(2, "0");
 export const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -183,8 +187,8 @@ export function subjectStatus({ row, days = [], today, absences = {}, weekly = n
 
 // 추가학습 출석부에서 그 학생·과목이 인정받은 시수(방법별)
 export function sessionHours(sessions = [], sid) {
-  const by = { 보충과제: 0, 정서지원: 0, "온라인 콘텐츠": 0 };
-  sessions.forEach(s => { if (s?.attend?.[sid]) by[s.method] = (by[s.method] || 0) + (Number(s.hours) || 0); });
+  const by = { 보충과제: 0, 정서지원: 0, 학습멘토링: 0, "기초학력 연계": 0, "온라인 콘텐츠": 0 };
+  sessions.forEach(s => { if (s?.attend?.[sid]) { const g = methodGroup(s.method); by[g] = (by[g] || 0) + (Number(s.hours) || 0); } });
   return { ...by, total: Object.values(by).reduce((a, b) => a + b, 0) };
 }
 // 프로그램 인정 시수(그 과목): 과목이 정해지지 않은 시수 + 그 과목 시수
