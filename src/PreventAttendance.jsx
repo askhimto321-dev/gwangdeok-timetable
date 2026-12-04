@@ -1099,46 +1099,58 @@ function printStudentReport({ who, sid, year, sem, rows, p, linkRate, baseDate }
   const tone = st => st.status === "fail" ? "bad" : st.status === "ok" ? "ok" : st.safe <= 2 ? "mid" : "fine";
   const tag = st => st.status === "fail" ? `미도달 · ${st.short}시간 부족` : st.status === "ok" ? "충족" : st.safe <= 2 ? "위험" : "안정";
   const calc = r => { const need2 = Math.ceil((r.max * 2) / 3); const credited = Math.min(r.cap, r.prog + r.got); return { need2, credited, still: Math.max(0, need2 - credited), room: Math.max(0, r.cap - r.prog - r.got) }; };
-  const sum = rows.map(r => { const c = calc(r); return `<tr class="${tone(r.st)}"><th>${esc(r.row.subject)}</th><td><span class="tag ${tone(r.st)}">${tag(r.st)}</span></td><td>${r.st.need}</td><td>${r.st.att}</td><td><b>${r.st.status === "fail" ? `${r.st.short} 부족` : r.st.status === "ok" ? "–" : r.st.safe}</b></td><td>${r.max}</td><td>${c.need2}</td><td>${c.credited} / ${r.cap}</td><td><b>${c.still}</b></td><td>${c.room || "다 채움"}</td></tr>`; }).join("");
+  const sum = rows.map(r => { const c = calc(r); return `<tr class="${tone(r.st)}"><th>${esc(r.row.subject)}</th><td><span class="tag ${tone(r.st)}">${tag(r.st)}</span></td><td>${r.st.need}</td><td>${r.st.att}</td><td class="k">${r.st.status === "fail" ? `${r.st.short} 부족` : r.st.status === "ok" ? "–" : r.st.safe}</td><td class="gs">${r.max}</td><td>${c.need2}</td><td>${c.credited} / ${r.cap}</td><td class="hot">${c.still}</td><td class="${c.room ? "" : "dim"}">${c.room || "다 채움"}</td></tr>`; }).join("");
   const blocks = rows.map(r => { const c = calc(r); const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject)); const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2);
-    return `<section class="subj"><h2>${esc(r.row.subject)} <span class="tag ${tone(r.st)}">${tag(r.st)}</span><small>${r.st.att} / ${r.st.need} 출석 · 추가학습 ${r.max}시수 · 최대 인정 ${r.cap}시수(${linkRate}%)</small></h2>
+    return `<section class="subj ${tone(r.st)}"><h2>${esc(r.row.subject)} <span class="tag ${tone(r.st)}">${tag(r.st)}</span><small>출석 <b>${r.st.att} / ${r.st.need}</b> · 추가학습 <b>${r.max}시수</b> · 최대 인정 <b>${r.cap}시수</b>(${linkRate}%)</small></h2>
     <div class="g3">
       <div class="box"><h3><i class="k1"></i>교수부 프로그램<em>${r.prog}시수 인정</em></h3>${items.length ? `<ul>${items.map(it => `<li><span>${esc(it.program)}</span><small>${it.subject ? `${esc(it.subject)}만` : "모든 과목"}</small><b>${it.hours}시간</b></li>`).join("")}</ul>` : `<p class="none">교수부 프로그램 없음</p>`}${gen > Math.min(gen, genCap) ? `<p class="cut">공통 ${gen}시간 중 ${Math.min(gen, genCap)}시수만 인정 (추가학습 시수의 50%까지)</p>` : ""}</div>
       <div class="box"><h3><i class="k2"></i>예방지도 출석부<em>${r.got}시수</em></h3>${r.saved.length ? `<ul>${r.saved.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map(sv => `<li><span>${md2(sv.date)}${sv.to ? `~${md2(sv.to)}` : ""}</span><small>${esc(sv.method)}</small><b>${attendHours(sv, sid) || (Number(sv.hours) || 1)}시간</b></li>`).join("")}</ul>` : `<p class="none">아직 적은 예방지도 없음</p>`}</div>
-      <div class="box sumbox"><h3>미도달이 되면</h3><dl><dt>추가학습 시수</dt><dd>${r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>${c.need2}시수</dd><dt class="minus">미리 인정</dt><dd class="minus">− ${c.credited}시수</dd><dt class="res">추가학습 참여</dt><dd class="res">${c.still}시수</dd></dl></div>
+      <div class="box sumbox"><h3><i class="k3"></i>미도달이 되면</h3><dl><dt>추가학습 시수</dt><dd>${r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>${c.need2}시수</dd><dt class="minus">미리 인정</dt><dd class="minus">− ${c.credited}시수</dd><dt class="res">추가학습 참여</dt><dd class="res">${c.still}시수</dd></dl></div>
     </div></section>`; }).join("");
   const w = printFrame(); if (!w) return;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(who)} 예방지도·추가학습 현황</title><style>
-  @page{size:A4 portrait;margin:12mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1f2430;font-size:11.5px;line-height:1.45}
-  header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:8px;border-bottom:2px solid #1f2430;margin-bottom:10px}
-  header h1{margin:0;font-size:18px;letter-spacing:-.02em}header .who{font-size:15px;font-weight:800;margin-top:2px}header .meta{text-align:right;font-size:11px;color:#4b5263}
-  table.sum{width:100%;border-collapse:collapse;margin-bottom:12px;font-variant-numeric:tabular-nums}
-  table.sum th,table.sum td{border:1px solid #c9ced8;padding:5px 4px;text-align:center}table.sum thead th{background:#eef0f4;font-size:10.5px;font-weight:700}
-  table.sum tbody th{text-align:left;padding-left:8px;font-weight:700;white-space:nowrap}
-  table.sum .b1{background:#e7efff}table.sum .b2{background:#e6f5ea}
-  .tag{display:inline-block;white-space:nowrap;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:700;background:#eef0f4;color:#374151}
-  table.sum thead th{word-break:keep-all}
-  .tag.bad{background:#fde3e1;color:#b42318}.tag.mid{background:#fdf0d5;color:#b45309}.tag.ok{background:#e3f4e8;color:#15803d}.tag.fine{background:#e7efff;color:#1d4ed8}
-  section.subj{break-inside:avoid;page-break-inside:avoid;margin-bottom:10px;border:1px solid #d6dae2;border-radius:8px;padding:8px 10px}
-  section.subj h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-size:13.5px}section.subj h2 small{margin-left:auto;font-size:10.5px;font-weight:500;color:#4b5263}
-  .g3{display:grid;grid-template-columns:1.1fr 1.1fr 1fr;gap:6px}
-  .box{border:1px solid #e1e4ea;border-radius:6px;padding:6px 8px;background:#fff}.sumbox{background:#f7f8fa}
-  .box h3{display:flex;align-items:center;gap:5px;margin:0 0 4px;font-size:11.5px}.box h3 em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:700;color:#b23e0c;background:#fff0e6;padding:0 6px;border-radius:99px}
-  .box h3 i{width:8px;height:8px;border-radius:2px;display:inline-block}.box h3 i.k1{background:#8a8f99}.box h3 i.k2{background:#16a34a}
-  .box ul{list-style:none;margin:0;padding:0}.box li{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:2px 0;border-bottom:1px dashed #e1e4ea}.box li:last-child{border-bottom:0}
-  .box li small{font-size:10px;color:#4b5263;border:1px solid #d6dae2;border-radius:99px;padding:0 5px}.box li b{font-variant-numeric:tabular-nums}
-  .box .none{margin:0;color:#6b7280}.box .cut{margin:4px 0 0;padding:4px 6px;border-radius:4px;background:#fff5e8;font-size:10.5px}
-  dl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:0}dt{color:#374151}dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  dt.minus,dd.minus{color:#15803d}dt.res{font-weight:800;border-top:1px solid #c9ced8;padding-top:3px}dd.res{color:#b23e0c;font-size:13px;border-top:1px solid #c9ced8;padding-top:3px}
-  footer{margin-top:6px;font-size:10px;color:#6b7280}
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(who)} 예방지도·추가학습 현황</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css"><style>
+  @page{size:A4 portrait;margin:11mm 10mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#15181f;font-size:12px;line-height:1.5;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:9px;border-bottom:2.5px solid #15181f;margin-bottom:12px}
+  header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.03em}header .who{display:inline-block;margin-top:5px;padding:2px 10px;border-radius:6px;background:#15181f;color:#fff;font-size:14px;font-weight:700}
+  header .meta{text-align:right;font-size:11px;line-height:1.6;color:#4b5263}header .meta b{color:#15181f;font-weight:700}
+  table.sum{width:100%;border-collapse:collapse;margin-bottom:14px;border:2px solid #15181f}
+  table.sum th,table.sum td{border:1px solid #c3c8d1;padding:5px 4px;text-align:center;vertical-align:middle}
+  table.sum thead th{font-size:11px;font-weight:700;line-height:1.3;word-break:keep-all;color:#2a2f3a}
+  table.sum thead tr:first-child th{font-size:12px;font-weight:800;padding:6px 4px}
+  table.sum thead th.c0{background:#e4e7ec;color:#15181f;font-size:12px}
+  table.sum .b1{background:#e6edfb}table.sum thead tr:first-child .b1{background:#cfdcf7;color:#173a8a}
+  table.sum .b2{background:#fdeee2}table.sum thead tr:first-child .b2{background:#f9d9c2;color:#8a3510}
+  table.sum thead tr:last-child th{border-bottom:2px solid #15181f}
+  table.sum .gs{border-left:2px solid #15181f}
+  table.sum tbody th{text-align:left;padding-left:9px;font-weight:700;font-size:12.5px;white-space:nowrap;background:#fafbfc}
+  table.sum tbody td{font-size:12.5px}table.sum tbody tr:nth-child(even) td{background:#f7f8fa}
+  table.sum tbody tr.bad th,table.sum tbody tr.mid th{box-shadow:inset 3px 0 0 var(--tc)}tr.bad{--tc:#c4271b}tr.mid{--tc:#d97706}
+  table.sum td.k{font-weight:800;color:#15181f}table.sum td.hot{font-weight:800;color:#b23e0c}table.sum td.dim{color:#6b7280}
+  .tag{display:inline-block;white-space:nowrap;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;line-height:1.5;border:1px solid transparent}
+  .tag.bad{background:#fde3e1;color:#a61b10;border-color:#f3a7a0}.tag.mid{background:#fdf0d5;color:#9a4a06;border-color:#f2c77c}.tag.ok{background:#e3f4e8;color:#13703a;border-color:#9fd7b1}.tag.fine{background:#e6edfb;color:#1b45b5;border-color:#a9bff0}
+  section.subj{break-inside:avoid;page-break-inside:avoid;margin-bottom:11px;border:1px solid #c3c8d1;border-radius:8px;overflow:hidden}
+  section.subj h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:7px 11px;font-size:14px;font-weight:800;background:#f1f3f6;border-bottom:1px solid #c3c8d1;box-shadow:inset 4px 0 0 var(--tc,#8a8f99)}
+  section.subj.bad h2{--tc:#c4271b}section.subj.mid h2{--tc:#d97706}section.subj.ok h2{--tc:#16a34a}section.subj.fine h2{--tc:#2f5fd0}
+  section.subj h2 small{margin-left:auto;font-size:11px;font-weight:500;color:#3d4350}section.subj h2 small b{color:#15181f;font-weight:700}
+  .g3{display:grid;grid-template-columns:1.1fr 1.1fr 1fr;gap:0}
+  .box{padding:8px 11px 9px;background:#fff;border-left:1px solid #dde1e7}.box:first-child{border-left:0}.sumbox{background:#fff8f2}
+  .box h3{display:flex;align-items:center;gap:6px;margin:0 0 5px;padding-bottom:5px;border-bottom:1px solid #15181f;font-size:12px;font-weight:800}
+  .box h3 em{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:800;color:#15181f}
+  .box h3 i{width:9px;height:9px;border-radius:2px;display:inline-block}.box h3 i.k1{background:#2f5fd0}.box h3 i.k2{background:#16a34a}.box h3 i.k3{background:#d9570f}
+  .box ul{list-style:none;margin:0;padding:0}.box li{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #eceef2}.box li:last-child{border-bottom:0}
+  .box li small{font-size:10.5px;color:#3d4350;background:#f1f3f6;border-radius:4px;padding:0 5px}.box li b{font-weight:700}
+  .box .none{margin:0;color:#6b7280}.box .cut{margin:6px 0 0;padding:4px 7px;border-left:2px solid #d97706;background:#fdf6ea;font-size:11px;color:#5b3a07}
+  dl{display:grid;grid-template-columns:1fr auto;gap:3px 0;margin:0}dt{color:#3d4350}dd{margin:0;padding-left:8px;text-align:right;font-weight:700}
+  dt.minus,dd.minus{color:#13703a}dt.res,dd.res{margin-top:2px;padding-top:5px;border-top:1.5px solid #15181f;font-weight:800}dd.res{color:#b23e0c;font-size:14px}
+  footer{margin-top:8px;padding-top:6px;border-top:1px solid #c3c8d1;font-size:10.5px;color:#4b5263}
   </style></head><body>
-  <header><div><h1>${year}학년도 ${sem}학기 예방지도 · 추가학습 현황</h1><div class="who">${esc(who)}</div></div><div class="meta">나이스 기준일 ${md2(baseDate)}<br>출력일 ${new Date().toLocaleDateString("ko-KR")}${p ? `<br>교수부 공통 ${Number(p.general) || 0}시간` : ""}</div></header>
-  <table class="sum"><thead><tr><th rowspan="2">과목</th><th colspan="4" class="b1">지금 이수 판정 (수업 출석)</th><th colspan="5" class="b2">미도달 대비 · 예방지도</th></tr>
-  <tr><th class="b1">상태</th><th class="b1">이수 기준 출석</th><th class="b1">현재 출석</th><th class="b1">결석 가능</th><th class="b2">추가학습 시수</th><th class="b2">이수 기준 참여</th><th class="b2">미리 인정 (최대 ${linkRate}%)</th><th class="b2">미도달 시 추가학습 참여</th><th class="b2">더 넣을 수 있는 시수</th></tr></thead><tbody>${sum}</tbody></table>
+  <header><div><h1>${year}학년도 ${sem}학기 예방지도 · 추가학습 현황</h1><div class="who">${esc(who)}</div></div><div class="meta">나이스 기준일 <b>${md2(baseDate)}</b><br>출력일 ${new Date().toLocaleDateString("ko-KR")}${p ? `<br>교수부 공통 <b>${Number(p.general) || 0}시간</b>` : ""}</div></header>
+  <table class="sum"><thead><tr><th rowspan="2" class="c0">과목</th><th colspan="4" class="b1">지금 이수 판정 (수업 출석)</th><th colspan="5" class="b2 gs">미도달 대비 · 예방지도</th></tr>
+  <tr><th class="b1">상태</th><th class="b1">이수 기준 출석</th><th class="b1">현재 출석</th><th class="b1">결석 가능</th><th class="b2 gs">추가학습 시수</th><th class="b2">이수 기준 참여</th><th class="b2">미리 인정 (최대 ${linkRate}%)</th><th class="b2">미도달 시 추가학습 참여</th><th class="b2">더 넣을 수 있는 시수</th></tr></thead><tbody>${sum}</tbody></table>
   ${blocks}
   <footer>예방지도는 출석이 아니에요. 미도달이 되면 추가학습은 학점 × 3시수를 운영하고, 예방지도·교수부 프로그램 인정분(추가학습 시수의 ${linkRate}%까지)을 참여한 것으로 봐요.</footer>
-  <script>window.onload=()=>window.print()</script></body></html>`);
+  <script>window.onload=()=>{const go=()=>window.print();(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]):Promise.resolve()).then(go)}</script></body></html>`);
   w.document.close();
 }
 // 인쇄: 새 탭을 열지 않고 보이지 않는 틀에 그려서 인쇄 창만 띄워요(탭이 하나 더 남던 문제)
