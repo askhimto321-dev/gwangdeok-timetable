@@ -89,3 +89,12 @@ test("담당 교사 엑셀: 학생별·과목별·시트 이름 학생", () => {
   const c = parseTeacherSheets([{ name: "가나다 2학기 현황", rows: [["과목명", "담당과목T"], ["독서와 작문", "김"]] }], { resolveName, subjects });
   assert.deepEqual(c.perStudent, { "독서와 작문": { "20101": "김" } });
 });
+
+test("programByMethod: 교수부 프로그램을 운영방법 칸으로 나누고 합계는 인정 시수와 같아요", async () => {
+  const { programByMethod } = await import("../src/preventAttendance.js");
+  const prog = { general: 5, subj: { "미적분Ⅰ": 2 }, items: [{ program: "학습코칭 프로그램", hours: 5, subject: "" }, { program: "상담 프로그램", hours: 2, subject: "미적분Ⅰ" }] };
+  assert.deepEqual(programByMethod(prog, "미적분 I", 3), { "학습코칭 프로그램": 1, "상담 프로그램": 2 });
+  assert.deepEqual(programByMethod(prog, "영어", 12), { "학습코칭 프로그램": 5 });
+  assert.deepEqual(programByMethod({ general: 4, subj: {} }, "영어", 12), { 정서지원: 4 });
+  assert.deepEqual(programByMethod(null, "영어", 12), {});
+});
