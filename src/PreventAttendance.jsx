@@ -1114,7 +1114,7 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
       const h = attendHours(s, sid);
       if (s.to && h) { top.push(`<td>${h}</td>`); bot.push(`<td class="lo dy">${(s.on?.[sid] || []).map(d => `${Number(d.slice(8))}일`).join(" ")}</td>`); return; }
       if (h) { top.push(`<td rowspan="2">${h}</td>`); return; }
-      top.push(`<td rowspan="2" class="no">${!s.to && absenceEffect(data.absences?.[sid]?.[s.date]).whole ? "/" : "0"}</td>`);
+      top.push('<td rowspan="2" class="no">0</td>'); // 참여하지 않은 차시는 결석한 날이어도 0
     });
     const agg = ["emo", "men", "base"].map(key => `<td rowspan="2" class="ag">${sid ? per[sid][key] : ""}</td>`).join("");
     const tot = sid ? `<b>${per[sid].total}</b>` : "";
