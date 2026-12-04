@@ -8,7 +8,7 @@ import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, programSessions, pickSessionDates } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
 
 const semesterNow = (d = new Date()) => (d.getMonth() + 1 >= 3 && d.getMonth() + 1 <= 7 ? "1" : "2");
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
@@ -236,28 +236,6 @@ function FlowGuide({ cur, linkRate, setRate, onClose }) {
 }
 
 // ── ① 자료 올리기: 파일 3종 + 학생별 반영 상태표 ──
-// 교수부 프로그램 날짜(학습코칭 등): 모든 과목 출석부에 차시로 들어가요. 들은 학생은 자기 시수만큼 이른 날짜부터 참여로 적혀요.
-function ProgDates({ data, save, sids }) {
-  const [draft, setDraft] = useState({});
-  const names = useMemo(() => { const m = new Map(); sids.forEach(sid => (data.programs?.[sid]?.items || []).forEach(it => { const n = String(it.program || "").trim(); if (!n) return; const e = m.get(n) || { n: 0, max: 0, per: {} }; e.per[sid] = (e.per[sid] || 0) + (Number(it.hours) || 0); m.set(n, e); }));
-    return [...m.entries()].map(([name, e]) => ({ name, n: Object.keys(e.per).length, max: Math.max(0, ...Object.values(e.per)) })); }, [data.programs, sids]);
-  if (!names.length) return null;
-  const list = name => (data.progDates?.[name] || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const put = (name, fn) => save(v => { const pd = { ...(v.progDates || {}) }; const next = fn((pd[name] || []).slice()); if (next.length) pd[name] = next; else delete pd[name]; return { ...v, progDates: pd }; });
-  const add = name => { const d = draft[name] || {}; if (!d.date) return; const hours = Math.max(1, Math.min(8, Number(d.hours) || 1)); put(name, l => [...l.filter(x => x.date !== d.date), { date: d.date, hours }]); setDraft(o => ({ ...o, [name]: { ...d, date: "" } })); };
-  const md3 = iso => { const t = new Date(`${iso}T00:00:00`); return `${t.getMonth() + 1}/${t.getDate()}(${"일월화수목금토"[t.getDay()]})`; };
-  return <div className="kpa-card kpa-pd">
-    <div className="kpa-card-h"><b>교수부 프로그램 날짜</b><small>날짜를 넣으면 모든 과목 예방지도 출석부에 차시로 들어가요. 들은 학생은 자기 시수만큼 이른 날짜부터 참여로 적혀요.</small></div>
-    <ul>{names.map(({ name, n, max }) => { const l = list(name); const sum = l.reduce((a, x) => a + (Number(x.hours) || 0), 0); const d = draft[name] || {};
-      return <li key={name}>
-        <div className="nm"><b>{name}</b><small>학생 {n}명 · 1인 최대 {max}시간</small>{sum < max && <em>날짜 시수 {sum} / {max}</em>}</div>
-        <div className="ds">{l.length ? l.map(x => <span key={x.date} className="d">{md3(x.date)} · {x.hours}시간<button type="button" data-kdn-bare aria-label={`${md3(x.date)} 빼기`} onClick={() => put(name, a => a.filter(y => y.date !== x.date))}><X size={13} /></button></span>) : <span className="none">아직 넣은 날짜가 없어요</span>}</div>
-        <div className="add"><input type="date" aria-label={`${name} 날짜`} value={d.date || ""} onChange={e => setDraft(o => ({ ...o, [name]: { ...d, date: e.target.value } }))} onKeyDown={e => { if (e.key === "Enter") add(name); }} />
-          <label><input type="number" min={1} max={8} aria-label="시간" value={d.hours || 1} onChange={e => setDraft(o => ({ ...o, [name]: { ...d, hours: e.target.value } }))} />시간</label>
-          <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={!d.date || undefined} onClick={() => add(name)}><Plus size={15} /> 날짜 넣기</button></div>
-      </li>; })}</ul>
-  </div>;
-}
 function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -306,7 +284,6 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
       {card("prog", 3, "학생별 프로그램 시수", "교수부 파일. 괄호 안 과목은 그 과목에만, 과목이 없는 시수는 모든 과목에 인정 시수로 더해요.", Object.keys(data.programs || {}).length > 0)}
     </div>
     {msg && <p className="kpa-msg">{msg}</p>}
-    <ProgDates data={data} save={save} sids={sids} />
     <div className="kpa-card">
       <div className="kpa-card-h"><b>반영 상태</b><small>학생마다 세 자료가 들어갔는지 확인해요</small></div>
       <div className="kpa-tw"><table className="kpa-table"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th /></tr></thead>
@@ -1077,17 +1054,23 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
 const GROUP_RANK = { 보충과제: 0, "온라인 콘텐츠": 1, 정서지원: 2, 학습멘토링: 3, "기초학력 연계": 4 };
 function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, data, credit }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  // 차시는 날짜 오름차순. 교수부 프로그램 날짜(학습코칭 등, 모든 과목 공통)도 차시로 함께 넣어요
-  const sessions = [...raw, ...programSessions(data.progDates, data.programs, subject, takers)].sort((a, b) => String(a.date).localeCompare(String(b.date)) || ((GROUP_RANK[methodGroup(a.method)] ?? 9) - (GROUP_RANK[methodGroup(b.method)] ?? 9)));
-  const n = Math.max(15, sessions.length);
+  // 원본 양식: 날짜 차시(보충과제·온라인)는 앞 칸에 날짜 오름차순, 정서적지원·학습멘토링·기초학력은 마지막 세 칸에 학생마다 시수(숫자)만
+  const AGG = ["정서지원", "학습멘토링", "기초학력 연계"];
+  const sessions = raw.filter(s => !AGG.includes(methodGroup(s.method))).sort((a, b) => String(a.date).localeCompare(String(b.date)) || ((GROUP_RANK[methodGroup(a.method)] ?? 9) - (GROUP_RANK[methodGroup(b.method)] ?? 9)));
+  const n = Math.max(12, sessions.length);
   const col = i => sessions[i];
   const cols = Array.from({ length: n }, (_, i) => i);
-  const online = sessions.some(s => s.method === "온라인 콘텐츠");
-  // 운영 표: 시수는 학생마다 달라서 숫자 대신 '학생마다 상이함'(원본 양식). 예전에 '정서지원'으로만 적은 차시가 있으면 그 칸을 따로 둬요
-  // 총괄표의 교수부 프로그램 인정 시수(과목 없는 시수는 추가학습 시수의 60%까지)
+  const online = raw.some(s => s.method === "온라인 콘텐츠");
+  // 교수부 프로그램 인정 시수(과목 없는 시수는 추가학습 시수의 60%까지)도 그 칸에 더해요
   const maxH = Number(Object.entries(data.maxHours || {}).find(([k]) => sameSubject(k, subject))?.[1]) || (credit || 1) * 3;
   const progM = Object.fromEntries(takers.map(sid => [sid, programByMethod(data.programs?.[sid], subject, maxH)]));
-  const legacyEmo = raw.some(s => s.method === "정서지원") || takers.some(sid => progM[sid]["정서지원"]);
+  const per = Object.fromEntries(takers.map(sid => { const h = sessionHours(raw, sid); const pm = progM[sid]; const g = m => pm[m] || 0; const prog = Object.values(pm).reduce((x, v) => x + v, 0);
+    return [sid, { h, sup: h["보충과제"] + g("보충과제"), emo: h["정서지원"] + g("상담 프로그램") + g("학습코칭 프로그램") + g("두드림학교") + g("정서지원"), men: h["학습멘토링"] + g("학습멘토링"), base: h["기초학력 연계"] + g("기초학력 연계"), total: h.total + prog }]; }));
+  const aggSessions = raw.filter(s => AGG.includes(methodGroup(s.method)));
+  const allDates = raw.flatMap(s => [s.date, s.to]).filter(Boolean).sort();
+  const aggRange = allDates.length ? spanLabel({ date: allDates[0], to: allDates[allDates.length - 1] !== allDates[0] ? allDates[allDates.length - 1] : "" }) : "";
+  const topOf = k => { const v = Math.max(0, ...takers.map(sid => per[sid][k])); return v || ""; };
+  const supOp = sessions.filter(s => s.method === "보충과제").reduce((x, s) => x + (Number(s.hours) || 0), 0), onOp = sessions.filter(s => s.method === "온라인 콘텐츠").reduce((x, s) => x + (Number(s.hours) || 0), 0);
   const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
   const slots = [...takers, ...Array.from({ length: Math.max(0, 6 - takers.length) }, () => "")];
   const rowsHtml = slots.map((sid, k) => {
@@ -1100,20 +1083,21 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
       if (h) { top.push(`<td rowspan="2">${h}</td>`); return; }
       top.push(`<td rowspan="2" class="no">${!s.to && absenceEffect(data.absences?.[sid]?.[s.date]).whole ? "/" : "0"}</td>`);
     });
-    const tot = sid ? `<b>${sessionHours(sessions, sid).total}</b>` : "";
-    return `<tr class="hi"><td rowspan="2">${k + 1}</td><td rowspan="2">${sid ? esc(sid) : ""}</td><td class="nm">${sid ? esc(nameOf(sid)) : ""}</td><td rowspan="2" class="lb"></td>${top.join("")}<td rowspan="2">${tot}</td></tr><tr class="lo"><td class="sg"></td>${bot.join("")}</tr>`;
+    const agg = ["emo", "men", "base"].map(key => `<td rowspan="2" class="ag">${sid ? per[sid][key] : ""}</td>`).join("");
+    const tot = sid ? `<b>${per[sid].total}</b>` : "";
+    return `<tr class="hi"><td rowspan="2">${k + 1}</td><td rowspan="2">${sid ? esc(sid) : ""}</td><td class="nm">${sid ? esc(nameOf(sid)) : ""}</td><td rowspan="2" class="lb"></td>${top.join("")}${agg}<td rowspan="2">${tot}</td></tr><tr class="lo"><td class="sg"></td>${bot.join("")}</tr>`;
   }).join("");
-  const sum = takers.map((sid, k) => { const h = sessionHours(raw, sid); const pm = progM[sid]; const g = m => pm[m] || 0; const prog = Object.values(pm).reduce((a, v) => a + v, 0); return `<tr><td>${k + 1}</td><td>${esc(sid)}</td><td class="nm">${esc(nameOf(sid))}</td><td>${h["보충과제"] + g("보충과제")}</td>${online ? `<td>${h["온라인 콘텐츠"]}</td>` : ""}<td>${h["정서지원"] + g("상담 프로그램") + g("학습코칭 프로그램") + g("두드림학교") + g("정서지원")}</td><td>${h["학습멘토링"] + g("학습멘토링")}</td><td>${h["기초학력 연계"] + g("기초학력 연계")}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
+  const sum = takers.map((sid, k) => { const r = per[sid]; return `<tr><td>${k + 1}</td><td>${esc(sid)}</td><td class="nm">${esc(nameOf(sid))}</td><td>${r.sup}</td>${online ? `<td>${r.h["온라인 콘텐츠"]}</td>` : ""}<td>${r.emo}</td><td>${r.men}</td><td>${r.base}</td><td><b>${r.total}</b></td></tr>`; }).join("");
   return `<section class="pg"><h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
-  <table class="info"><colgroup><col class="i-cr"><col class="i-kd"><col>${online ? "<col>" : ""}<col><col><col>${legacyEmo ? "<col>" : ""}<col><col class="i-wide"></colgroup>
-  <tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="${legacyEmo ? 4 : 3}">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
-  <tr><th>상담 프로그램</th><th>학습코칭 프로그램</th><th>두드림학교</th>${legacyEmo ? "<th>정서지원(구분 없음)</th>" : ""}</tr>
-  <tr><td>${credit || ""}</td><td>시수</td><td colspan="${6 + (online ? 1 : 0) + (legacyEmo ? 1 : 0)}" class="vary">학생마다 상이함</td></tr></table>
-  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cols.map(() => "<col>").join("")}<col class="c-tot"></colgroup>
-  <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${cols.map(i => `<th>${i + 1}</th>`).join("")}<th rowspan="4">총계</th></tr>
-  <tr><th class="lb">운영방법</th>${cols.map(i => `<td class="mt">${col(i) ? esc(col(i).method) : ""}</td>`).join("")}</tr>
-  <tr><th class="lb">날짜</th>${cols.map(i => `<td>${col(i) ? spanLabel(col(i)) : ""}</td>`).join("")}</tr>
-  <tr><th class="lb">운영시수<br>(참여시간)</th>${cols.map(i => `<td>${col(i) ? esc(col(i).hours) : ""}</td>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table>
+  <table class="info"><colgroup><col class="i-cr"><col class="i-kd"><col>${online ? "<col>" : ""}<col><col><col><col><col class="i-wide"></colgroup>
+  <tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="3">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
+  <tr><th>상담 프로그램</th><th>학습코칭 프로그램</th><th>두드림학교</th></tr>
+  <tr><td>${credit || ""}</td><td>시수</td><td>${supOp}</td>${online ? `<td>${onOp}</td>` : ""}<td colspan="5" class="vary">학생 선택에 따라 다름</td></tr></table>
+  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cols.map(() => "<col>").join("")}<col><col><col><col class="c-tot"></colgroup>
+  <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${cols.map(i => `<th>${i + 1}</th>`).join("")}${[1, 2, 3].map(j => `<th>${n + j}</th>`).join("")}<th rowspan="4">총계</th></tr>
+  <tr><th class="lb">운영방법</th>${cols.map(i => `<td class="mt">${col(i) ? esc(col(i).method) : ""}</td>`).join("")}<td class="mt">정서적지원</td><td class="mt">학습멘토링</td><td class="mt">기초학력</td></tr>
+  <tr><th class="lb">날짜</th>${cols.map(i => `<td>${col(i) ? spanLabel(col(i)) : ""}</td>`).join("")}<td colspan="3">${aggRange}</td></tr>
+  <tr><th class="lb">운영시수<br>(참여시간)</th>${cols.map(i => `<td>${col(i) ? esc(col(i).hours) : ""}</td>`).join("")}<td>개별</td><td>${topOf("men")}</td><td>${topOf("base")}</td></tr></thead><tbody>${rowsHtml}</tbody></table>
   ${sign}</section><section class="pg sumpg"><h1 class="sum">${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
   <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>보충 과제</th>${online ? "<th>온라인 콘텐츠</th>" : ""}<th>정서적지원</th><th>학습멘토링</th><th>기초학력<br>연계</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>
   ${sign}</section>`;
@@ -1199,7 +1183,7 @@ function printBooks(list, title) {
   @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:1100px;margin:0 auto 20px;padding:22px 26px;box-shadow:0 2px 10px rgba(0,0,0,.12)}}
   table.bk{table-layout:fixed}table.bk col.c-no{width:28px}table.bk col.c-sid{width:56px}table.bk col.c-nm{width:80px}table.bk col.c-lb{width:62px}table.bk col.c-tot{width:44px}
   table.bk thead th{background:#dcefe8}table.bk thead th.lb{font-size:10.5px;font-weight:700;line-height:1.25}table.bk thead td{font-size:10px;word-break:keep-all;line-height:1.2}table.bk thead td.mt{font-size:9.5px}
-  table.bk tbody td{font-size:12px}table.bk tr.hi td{height:22px}table.bk tr.lo td{height:20px;border-top:1px dotted #999}table.bk tbody td.no{color:#555;vertical-align:middle}
+  table.bk tbody td{font-size:12px}table.bk tr.hi td{height:22px}table.bk tr.lo td{height:20px;border-top:1px dotted #999}table.bk tbody td.no{color:#555;vertical-align:middle}table.bk tbody td.ag{font-weight:700;background:#f6fbf9}
   table.bk tr.hi td.nm{text-align:left;padding:3px 8px 0;vertical-align:top;height:22px}table.bk tr.lo td.sg{height:20px;border-top:1px dotted #bbb}table.bk td.dy{font-size:10px;letter-spacing:-.02em;white-space:nowrap}table.bk td.lb{background:#fafafa}
   .sumpg thead th{background:#fbe4dc}.sumpg td.nm{text-align:left;padding-left:10px}.sumpg tbody tr:nth-child(even) td{background:#fafafa}
   .sign{display:flex;justify-content:space-between;margin:4px 2px 0;font-size:12.5px}h1.sum{margin:4px 0 22px}</style></head><body>
@@ -1233,13 +1217,6 @@ const CSS = `
 .kpa-help{margin:0;font-size:13px;line-height:1.6;color:var(--kis)}.kpa-help b{color:var(--ki)}
 .kpa-card{border:1px solid var(--kl);border-radius:14px;background:var(--ks);padding:14px 16px}.kpa-card.scroll{overflow:auto;padding:0}
 .kpa-card-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:10px}.kpa-card-h b{font-size:16px}.kpa-card-h small{color:var(--km);font-size:13px}
-.kpa-pd ul{list-style:none;margin:0;padding:0}.kpa-pd li{display:grid;grid-template-columns:minmax(160px,220px) 1fr auto;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--kl)}.kpa-pd li:first-child{border-top:0;padding-top:4px}
-.kpa-pd .nm{display:grid;gap:2px}.kpa-pd .nm b{font-size:15px}.kpa-pd .nm small{font-size:13px;color:var(--km)}.kpa-pd .nm em{justify-self:start;font-style:normal;font-size:13px;font-weight:700;color:var(--ka)}
-.kpa-pd .ds{display:flex;flex-wrap:wrap;gap:6px}.kpa-pd .ds .none{font-size:13px;color:var(--km)}
-.kpa-pd .d{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 10px;border:1px solid var(--kl);border-radius:99px;background:var(--ks2);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
-.kpa-pd .d button{display:inline-grid;place-items:center;width:22px;height:22px;border:0;border-radius:99px;background:transparent;color:var(--km);cursor:pointer;transition:background .15s,color .15s}.kpa-pd .d button:hover{background:color-mix(in srgb,var(--ki) 10%,transparent);color:var(--ki)}.kpa-pd .d button:active{transform:scale(.92)}
-.kpa-pd .add{display:flex;align-items:center;gap:8px}.kpa-pd .add input{height:36px;padding:0 8px;border:1px solid var(--kl);border-radius:10px;background:var(--ks);color:var(--ki);font:inherit;font-size:14px}.kpa-pd .add input[type=number]{width:56px;margin-right:4px}.kpa-pd .add label{display:inline-flex;align-items:center;font-size:13px;color:var(--kis)}
-@media(max-width:860px){.kpa-pd li{grid-template-columns:1fr}}
 .kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .kpa-up{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:14px 16px;border-radius:14px;border:1.5px dashed var(--kl);background:var(--ks);cursor:pointer;transition:border-color .15s}
 .kpa-up:hover{border-color:var(--ka)}.kpa-up .no{grid-row:span 2;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--ks2);color:var(--kis)}
