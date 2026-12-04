@@ -997,7 +997,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
             const gen = Number(p?.general) || 0, genCap = progGenCap(r.max), genUsed = Math.min(gen, genCap);
             return <React.Fragment key={r.key}><tr className={`${kc(r.st)}${pick.has(r.key) ? " picked" : " unpicked"}${isOpen ? " open" : ""}`}>
             <th className="c-name">{r.row.subject}</th>
-            <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
+            <td><em className={`tag ${kc(r.st)}`} title={tagText(r.st)}>{r.st.status === "fail" ? "미도달" : tagText(r.st)}</em></td>
             <td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td><td className="big"><b>{safeText(r.st)}</b></td>
             {hasAcad && <AcadCell a={acadOf(sid, r.row.subject)} />}
             <td className="g2s" title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 저장된 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
@@ -1009,7 +1009,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
               <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}<small className="ovn">{done > r.goal ? `+${done - r.goal}` : ""}</small></span><ChevronRight size={16} className="chev" /></button></td>
             <td>{still ? <b>{still}</b> : <span className="kpa-done"><Check size={13} /> 없음</span>}</td>
             <td>{more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
-            <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개 지우기</button> : <span className="muted">–</span>}</td></tr>
+            <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" aria-label={`${r.row.subject} 예방지도 ${r.saved.length}개 지우기`} title={`${r.saved.length}개 지우기`} onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
             {isOpen && <tr className="kpa-why"><td colSpan={hasAcad ? 13 : 12}><div className="why">
               <div className="col"><div className="h"><i className="k1" /><b>교수부 프로그램</b><em>{r.prog}시수 인정</em></div>
                 {items.length ? <ul>{items.map((it, n) => <li key={n}><span className="nm">{it.program}</span><span className={`ty${it.subject ? " s" : ""}`}>{it.subject ? `${it.subject}만` : "모든 과목"}</span><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
@@ -1568,7 +1568,7 @@ const CSS = `
 .kpa-note{margin:0;font-size:12.5px;line-height:1.65;color:var(--km)}
 .kpa-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpa-quick span{font-size:12px;font-weight:700;color:var(--km);margin-right:2px}
 .kpa-quick button{height:28px;padding:0 10px;border-radius:99px;border:1px solid var(--kl);background:var(--ks);color:var(--kis);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.kpa-quick button:hover{border-color:var(--ka);color:var(--ka)}
-@media (max-width:900px){.kpa-split{grid-template-columns:1fr}.kpa-side{position:static;max-height:300px}.kpa-detail .acts{margin-left:0;width:100%}}
+@media (max-width:1180px){.kpa-split{grid-template-columns:1fr}.kpa-side{position:static;max-height:300px}.kpa-detail .acts{margin-left:0;width:100%}}
 .kpa{word-break:keep-all;overflow-wrap:anywhere}
 .kpa-hint{margin:0;display:flex;align-items:flex-start;gap:8px 10px;padding:11px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ka) 28%,var(--kl));background:var(--kdn-accent-soft,color-mix(in srgb,var(--ka) 8%,var(--ks)));font-size:13.5px;line-height:1.6;color:var(--ki)}
 .kpa-hint>svg{flex:none;margin-top:2px;color:var(--ka)}.kpa-hint>b{flex:none;padding:1px 9px;border-radius:99px;background:var(--ka);color:#fff;font-size:12px;line-height:1.7;white-space:nowrap}.kpa-hint>span{min-width:0}
@@ -1763,6 +1763,12 @@ const CSS = `
 .kpa .kpa-st.combo .c-bar{min-width:150px}
 .kpa .kpa-st.combo :is(th,td){padding-left:8px!important;padding-right:8px!important}
 .kpa .kpa-st.combo b.room-n{color:var(--ka);font-size:16px}
+/* 학생별 표가 가로 스크롤 없이 들어가게: 머리글·과목명 줄바꿈, 좁은 여백, 막대는 칸 너비만큼(같은 칸이라 모든 줄 길이는 같아요) */
+.kpa .kpa-st.combo :is(th,td){padding-left:5px!important;padding-right:5px!important}
+.kpa .kpa-st.combo thead th{white-space:normal;word-break:keep-all;overflow-wrap:normal;min-width:44px}
+.kpa .kpa-st.combo .c-name{white-space:normal;word-break:keep-all;min-width:72px;max-width:112px}
+.kpa .kpa-st.combo .c-bar{min-width:0;width:150px}.kpa .kpa-st.book3.combo .fill1{gap:5px}
+.kpa .kpa-st.book3.combo .fill1 .track{flex:1 1 auto;width:auto;min-width:56px}.kpa .kpa-st.book3.combo .num{min-width:56px}
 .kpa .kpa-done{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:var(--good-bg);color:var(--good);font-size:12.5px;font-weight:800;white-space:nowrap}
 .kpa-bigtabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-bottom:0!important}
 .kpa-bigtabs button{border:1.5px solid var(--kl)!important;border-radius:14px!important;margin:0!important;background:var(--ks)!important;padding:12px 16px!important}
