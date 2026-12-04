@@ -1104,7 +1104,7 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   const aggRange = Number(sem) === 2 ? "9/1~11/30" : allDates.length ? spanLabel({ date: allDates[0], to: allDates[allDates.length - 1] !== allDates[0] ? allDates[allDates.length - 1] : "" }) : "";
   const topOf = k => { const v = Math.max(0, ...takers.map(sid => per[sid][k])); return v || ""; };
   const supOp = sessions.filter(s => s.method === "보충과제").reduce((x, s) => x + (Number(s.hours) || 0), 0), onOp = sessions.filter(s => s.method === "온라인 콘텐츠").reduce((x, s) => x + (Number(s.hours) || 0), 0);
-  const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
+  const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span></div>`; // 출석부 아래는 출력일만(담당교사 확인 줄은 빼요)
   const slots = [...takers, ...Array.from({ length: Math.max(0, 6 - takers.length) }, () => "")];
   const rowsHtml = slots.map((sid, k) => {
     const top = [], bot = [];

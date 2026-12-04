@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-04-r",
+    date: "2026-12-04",
+    title: "출석부 아래 담당교사 확인 줄 뺌",
+    items: [
+      { audience: "staff", text: "예방지도 출석부 인쇄에서 아래쪽 ‘담당교사 확인 (서명)’ 줄을 뺐어요. 출력일만 나와요." },
+    ],
+  },
+  {
     id: "2026-12-04-q",
     date: "2026-12-04",
     title: "출석부: 참여하지 않은 차시는 0",
