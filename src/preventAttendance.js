@@ -15,7 +15,8 @@ const txt = v => String(v ?? "").trim();
 const num = v => { const m = String(v ?? "").match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
 
 // 과목 이름 맞추기(시간표 줄임말 ↔ 나이스 이름): 띄어쓰기·로마 숫자를 맞추고, 앞부분이 같거나 글자 순서가 들어 있으면 같다고 봐요.
-export const normSubject = s => txt(s).replace(/\s+/g, "").replace(/Ⅰ|Ⅰ/g, "1").replace(/Ⅱ/g, "2").replace(/Ⅲ/g, "3").replace(/[·.()]/g, "");
+// 로마 숫자: Ⅰ/Ⅱ/Ⅲ 와 한글 뒤에 붙은 라틴 I/II/III(미적분 I, 영어II)를 같은 과목으로 봐요
+export const normSubject = s => txt(s).replace(/\s+/g, "").replace(/Ⅰ|Ⅰ/g, "1").replace(/Ⅱ/g, "2").replace(/Ⅲ/g, "3").replace(/(?<=[가-힣])III(?![A-Za-z])/g, "3").replace(/(?<=[가-힣])II(?![A-Za-z])/g, "2").replace(/(?<=[가-힣])I(?![A-Za-z])/g, "1").replace(/[·.()]/g, "");
 export function sameSubject(a, b) {
   const x = normSubject(a), y = normSubject(b);
   if (!x || !y) return false;
@@ -238,4 +239,36 @@ export function pickSessionDates({ days = [], sids = [], absences = {}, used = [
   const pool = ok.slice(); const out = [];
   while (pool.length && out.length < count) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
   return out.sort();
+}
+
+// 담당 교사 엑셀 읽기
+// - 학번(또는 이름) 칸이 있으면 학생별: { 과목: { 학번: 교사 } }
+// - 학번·이름 칸이 없으면 과목별 기본 담당교사: { 과목: 교사 } (나이스 '과목명 / 담당과목T' 모양 그대로)
+//   단, 시트 이름에 학생 이름·학번이 있으면(학생마다 한 시트) 그 학생 것으로 읽어요.
+export function parseTeacherSheets(sheets = [], { resolveName = null, subjects = [] } = {}) {
+  const perStudent = {}, perSubject = {}, unknown = new Set(), skipped = [];
+  const canon = s => subjects.find(x => sameSubject(x, s)) || "";
+  sheets.forEach(({ name = "", rows = [] }) => {
+    const hi = rows.findIndex(r => (r || []).some(c => /과목/.test(txt(c))) && (r || []).some(c => /담당|교사/.test(txt(c))));
+    if (hi < 0) return;
+    const head = rows[hi].map(txt);
+    const at = re => head.findIndex(c => re.test(c));
+    const cSub = at(/^과목/), cT = at(/담당|교사/), cSid = at(/학번/), cName = at(/^(이름|성명|학생)/);
+    const sheetSid = (() => { const m = String(name).match(/\b(\d{5})\b/); if (m) return m[1]; const first = String(name).trim().split(/[\s_\-·(]/)[0]; return resolveName && first ? resolveName(first) || "" : ""; })();
+    rows.slice(hi + 1).forEach(r => {
+      const sub = txt(r?.[cSub]); const t = txt(r?.[cT]);
+      if (!sub) return;
+      const key = canon(sub);
+      if (!key) { unknown.add(sub); return; }
+      let sid = cSid >= 0 ? String(txt(r[cSid])).replace(/\D/g, "") : "";
+      if (!sid && cName >= 0 && resolveName) sid = resolveName(txt(r[cName])) || "";
+      if (!sid && cSid < 0 && cName < 0) sid = sheetSid;
+      if (cSid >= 0 || cName >= 0) {
+        if (!sid) { skipped.push(`${txt(r[cName]) || txt(r[cSid]) || "?"} · ${sub}`); return; }
+        (perStudent[key] ||= {})[sid] = t;
+      } else if (sid) (perStudent[key] ||= {})[sid] = t;
+      else perSubject[key] = t;
+    });
+  });
+  return { perStudent, perSubject, unknown: [...unknown], skipped };
 }

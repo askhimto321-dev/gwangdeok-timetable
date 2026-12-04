@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays, periodsOf, evenPick } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -76,4 +76,16 @@ test("추가학습 날짜 자동 고르기: 결석한 날·쓴 날 빼고, 순�
   const r = pickSessionDates({ days, sids: ["a"], absences, count: 3, mode: "random", seed: 7 });
   assert.equal(r.length, 3); assert.ok(!r.includes("2026-12-03"));
   assert.match(guidanceText({ status: "possible", future: 11, safe: 5 }), /6회 이상/);
+});
+
+test("담당 교사 엑셀: 학생별·과목별·시트 이름 학생", () => {
+  const subjects = ["독서와 작문", "미적분Ⅰ"];
+  const resolveName = n => ({ 가나다: "20101", 라마바: "20102" })[n] || "";
+  const a = parseTeacherSheets([{ name: "학생별", rows: [["학번", "이름", "과목명", "담당교사"], ["20101", "가나다", "독서와 작문", "김"], ["", "라마바", "미적분 I", "이"], ["", "없는사람", "미적분Ⅰ", "박"], ["20101", "가나다", "체육", "최"]] }], { resolveName, subjects });
+  assert.deepEqual(a.perStudent, { "독서와 작문": { "20101": "김" }, "미적분Ⅰ": { "20102": "이" } });
+  assert.deepEqual(a.unknown, ["체육"]); assert.equal(a.skipped.length, 1);
+  const b = parseTeacherSheets([{ name: "Sheet1", rows: [["과목명", "담당과목T"], ["독서와 작문", "김"], ["미적분 I", "이"]] }], { resolveName, subjects });
+  assert.deepEqual(b.perSubject, { "독서와 작문": "김", "미적분Ⅰ": "이" });
+  const c = parseTeacherSheets([{ name: "가나다 2학기 현황", rows: [["과목명", "담당과목T"], ["독서와 작문", "김"]] }], { resolveName, subjects });
+  assert.deepEqual(c.perStudent, { "독서와 작문": { "20101": "김" } });
 });
