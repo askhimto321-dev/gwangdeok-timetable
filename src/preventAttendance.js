@@ -210,14 +210,17 @@ export function programHours(prog, subject) {
   return (prog.general || 0) + subj;
 }
 
+// 과목 없이 적힌 교수부 공통 프로그램 시수는 추가학습 시수의 60%까지 인정해요
+export const PROG_GEN_RATE = 60;
+export const progGenCap = max => Math.floor(((Number(max) || 0) * PROG_GEN_RATE) / 100);
 // 교수부 프로그램 인정 시수를 출석부 운영방법 칸별로 나눠요(이름으로 칸을 찾고, 모르는 이름은 '정서지원').
-// 과목 없는 시수는 추가학습 시수의 절반까지만, 과목이 정해진 시수는 모두 인정해요(합계 = 화면의 교수부 인정 시수).
+// 과목 없는 시수는 추가학습 시수의 60%까지만, 과목이 정해진 시수는 모두 인정해요(합계 = 화면의 교수부 인정 시수).
 export const programMethod = name => { const n = String(name || ""); return /코칭/.test(n) ? "학습코칭 프로그램" : /상담/.test(n) ? "상담 프로그램" : /두드림/.test(n) ? "두드림학교" : /멘토/.test(n) ? "학습멘토링" : /기초\s*학력/.test(n) ? "기초학력 연계" : /보충/.test(n) ? "보충과제" : "정서지원"; };
 export function programByMethod(prog, subject, max) {
   const by = {}; if (!prog) return by;
   const add = (m, h) => { if (h > 0) by[m] = (by[m] || 0) + h; };
   const items = Array.isArray(prog.items) ? prog.items : [];
-  const gen = Number(prog.general) || 0; let room = Math.min(gen, Math.floor((Number(max) || 0) / 2)), genSeen = 0;
+  const gen = Number(prog.general) || 0; let room = Math.min(gen, progGenCap(max)), genSeen = 0;
   items.filter(it => !it.subject).forEach(it => { const h = Math.min(room, Number(it.hours) || 0); genSeen += Number(it.hours) || 0; room -= h; add(programMethod(it.program), h); });
   if (genSeen < gen) add("정서지원", Math.min(room, gen - genSeen));
   const subjItems = items.filter(it => it.subject && sameSubject(it.subject, subject));

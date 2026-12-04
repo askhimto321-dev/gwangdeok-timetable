@@ -8,7 +8,7 @@ import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, programSessions, pickSessionDates } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, programSessions, pickSessionDates } from "./preventAttendance.js";
 
 const semesterNow = (d = new Date()) => (d.getMonth() + 1 >= 3 && d.getMonth() + 1 <= 7 ? "1" : "2");
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
@@ -17,8 +17,8 @@ const EMPTY = { baseDate: "", endDate: "", offDays: [], students: {}, absences: 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const md = iso => { const d = dateOf(iso); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
 const creditOf = row => Math.max(1, Math.round((Number(row?.credit) || Number(row?.total) || 16) / 16));
-// 교수부 프로그램 인정 시수: 과목 없이 적힌 공통(정서지원) 시수는 지침 권장대로 운영 기준의 50%까지만, 과목이 적힌 시수는 그대로
-const progFor = (prog, subject, max) => { const all = programHours(prog, subject); const gen = Number(prog?.general) || 0; return Math.min(gen, Math.floor((Number(max) || 0) / 2)) + Math.max(0, all - gen); };
+// 교수부 프로그램 인정 시수: 과목 없이 적힌 공통(정서지원) 시수는 추가학습 시수의 60%까지만, 과목이 적힌 시수는 그대로
+const progFor = (prog, subject, max) => { const all = programHours(prog, subject); const gen = Number(prog?.general) || 0; return Math.min(gen, progGenCap(max)) + Math.max(0, all - gen); };
 const ACAD = { reached: ["k-ok", "도달"], fail: ["k-bad", "미도달 → 보충지도"], risk: ["k-mid", "주의"], check: ["", "확인 필요"] };
 function AcadCell({ a }) {
   if (!a) return <td className="muted">–</td>;
@@ -876,7 +876,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
           <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const credited = Math.min(r.cap, done); const need2 = Math.ceil((r.max * 2) / 3); const still = Math.max(0, need2 - credited); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
             const isOpen = openKey === r.key;
             const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
-            const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2), genUsed = Math.min(gen, genCap);
+            const gen = Number(p?.general) || 0, genCap = progGenCap(r.max), genUsed = Math.min(gen, genCap);
             return <React.Fragment key={r.key}><tr className={`${kc(r.st)}${pick.has(r.key) ? " picked" : " unpicked"}${isOpen ? " open" : ""}`}>
             <th className="c-name">{r.row.subject}</th>
             <td><em className={`tag ${kc(r.st)}`}>{tagText(r.st)}</em></td>
@@ -893,7 +893,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
             {isOpen && <tr className="kpa-why"><td colSpan={hasAcad ? 13 : 12}><div className="why">
               <div className="col"><div className="h"><i className="k1" /><b>교수부 프로그램</b><em>{r.prog}시수 인정</em></div>
                 {items.length ? <ul>{items.map((it, n) => <li key={n}><span className="nm">{it.program}</span><span className={`ty${it.subject ? " s" : ""}`}>{it.subject ? `${it.subject}만` : "모든 과목"}</span><b>{it.hours}시간</b></li>)}</ul> : <p className="none">교수부 파일에 이 학생 프로그램이 없어요.</p>}
-                {gen > genUsed && <p className="cut">공통 {gen}시간 중 <b>{genUsed}시수</b>만 인정 · 공통 프로그램은 추가학습 시수의 50%까지(지침 권장)</p>}</div>
+                {gen > genUsed && <p className="cut">공통 {gen}시간 중 <b>{genUsed}시수</b>만 인정 · 공통 프로그램은 추가학습 시수의 {PROG_GEN_RATE}%까지</p>}</div>
               <div className="col"><div className="h"><i className="k2" /><b>예방지도 출석부</b><em>{r.got}시수</em></div>
                 {r.saved.length ? <ul>{r.saved.slice().sort((x, y) => x.date.localeCompare(y.date)).map(sv => <li key={sv.id || sv.date}><span className="nm">{md(sv.date)}</span><span className="ty">{sv.method}</span><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
                 {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b> 넣는 중(저장 전)</p>}</div>
@@ -1084,7 +1084,7 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   const cols = Array.from({ length: n }, (_, i) => i);
   const online = sessions.some(s => s.method === "온라인 콘텐츠");
   // 운영 표: 시수는 학생마다 달라서 숫자 대신 '학생마다 상이함'(원본 양식). 예전에 '정서지원'으로만 적은 차시가 있으면 그 칸을 따로 둬요
-  // 총괄표의 교수부 프로그램 인정 시수(과목 없는 시수는 추가학습 시수의 절반까지)
+  // 총괄표의 교수부 프로그램 인정 시수(과목 없는 시수는 추가학습 시수의 60%까지)
   const maxH = Number(Object.entries(data.maxHours || {}).find(([k]) => sameSubject(k, subject))?.[1]) || (credit || 1) * 3;
   const progM = Object.fromEntries(takers.map(sid => [sid, programByMethod(data.programs?.[sid], subject, maxH)]));
   const legacyEmo = raw.some(s => s.method === "정서지원") || takers.some(sid => progM[sid]["정서지원"]);
@@ -1126,10 +1126,10 @@ function printStudentReport({ who, sid, year, sem, rows, p, linkRate, baseDate }
   const tag = st => st.status === "fail" ? `미도달 · ${st.short}시간 부족` : st.status === "ok" ? "충족" : st.safe <= 2 ? "위험" : "안정";
   const calc = r => { const need2 = Math.ceil((r.max * 2) / 3); const credited = Math.min(r.cap, r.prog + r.got); return { need2, credited, still: Math.max(0, need2 - credited), room: Math.max(0, r.cap - r.prog - r.got) }; };
   const sum = rows.map(r => { const c = calc(r); return `<tr class="${tone(r.st)}"><th>${esc(r.row.subject)}</th><td><span class="tag ${tone(r.st)}">${tag(r.st)}</span></td><td>${r.st.need}</td><td>${r.st.att}</td><td class="k">${r.st.status === "fail" ? `${r.st.short} 부족` : r.st.status === "ok" ? "–" : r.st.safe}</td><td class="gs">${r.max}</td><td>${c.need2}</td><td>${c.credited} / ${r.cap}</td><td class="hot">${c.still}</td><td class="${c.room ? "" : "dim"}">${c.room || "다 채움"}</td></tr>`; }).join("");
-  const blocks = rows.map(r => { const c = calc(r); const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject)); const gen = Number(p?.general) || 0, genCap = Math.floor(r.max / 2);
+  const blocks = rows.map(r => { const c = calc(r); const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject)); const gen = Number(p?.general) || 0, genCap = progGenCap(r.max);
     return `<section class="subj ${tone(r.st)}"><h2>${esc(r.row.subject)} <span class="tag ${tone(r.st)}">${tag(r.st)}</span><small>출석 <b>${r.st.att} / ${r.st.need}</b> · 추가학습 <b>${r.max}시수</b> · 최대 인정 <b>${r.cap}시수</b>(${linkRate}%)</small></h2>
     <div class="g3">
-      <div class="box"><h3><i class="k1"></i>교수부 프로그램<em>${r.prog}시수 인정</em></h3>${items.length ? `<ul>${items.map(it => `<li><span>${esc(it.program)}</span><small>${it.subject ? `${esc(it.subject)}만` : "모든 과목"}</small><b>${it.hours}시간</b></li>`).join("")}</ul>` : `<p class="none">교수부 프로그램 없음</p>`}${gen > Math.min(gen, genCap) ? `<p class="cut">공통 ${gen}시간 중 ${Math.min(gen, genCap)}시수만 인정 (추가학습 시수의 50%까지)</p>` : ""}</div>
+      <div class="box"><h3><i class="k1"></i>교수부 프로그램<em>${r.prog}시수 인정</em></h3>${items.length ? `<ul>${items.map(it => `<li><span>${esc(it.program)}</span><small>${it.subject ? `${esc(it.subject)}만` : "모든 과목"}</small><b>${it.hours}시간</b></li>`).join("")}</ul>` : `<p class="none">교수부 프로그램 없음</p>`}${gen > Math.min(gen, genCap) ? `<p class="cut">공통 ${gen}시간 중 ${Math.min(gen, genCap)}시수만 인정 (추가학습 시수의 ${PROG_GEN_RATE}%까지)</p>` : ""}</div>
       <div class="box"><h3><i class="k2"></i>예방지도 출석부<em>${r.got}시수</em></h3>${r.saved.length ? `<ul>${r.saved.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map(sv => `<li><span>${md2(sv.date)}${sv.to ? `~${md2(sv.to)}` : ""}</span><small>${esc(sv.method)}</small><b>${attendHours(sv, sid) || (Number(sv.hours) || 1)}시간</b></li>`).join("")}</ul>` : `<p class="none">아직 적은 예방지도 없음</p>`}</div>
       <div class="box sumbox"><h3><i class="k3"></i>미도달이 되면</h3><dl><dt>추가학습 시수</dt><dd>${r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>${c.need2}시수</dd><dt class="minus">미리 인정</dt><dd class="minus">− ${c.credited}시수</dd><dt class="res">추가학습 참여</dt><dd class="res">${c.still}시수</dd></dl></div>
     </div></section>`; }).join("");

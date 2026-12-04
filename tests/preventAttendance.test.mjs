@@ -108,3 +108,9 @@ test("programSessions: 교수부 프로그램 날짜를 출석부 차시로, 학
   assert.deepEqual(out.map(s => s.attend), [{ a: 1, b: 1 }, { a: 1, b: 1 }, { b: 1 }]);
   assert.deepEqual(programSessions({ X: [{ date: "2026-09-01" }] }, programs, "영어", ["a"]), []);
 });
+
+test("교수부 공통 프로그램 시수는 추가학습 시수의 60%까지", async () => {
+  const { programByMethod, progGenCap } = await import("../src/preventAttendance.js");
+  assert.equal(progGenCap(12), 7); assert.equal(progGenCap(9), 5); assert.equal(progGenCap(10), 6);
+  assert.deepEqual(programByMethod({ general: 10, subj: {}, items: [{ program: "학습코칭 프로그램", hours: 10, subject: "" }] }, "영어", 12), { "학습코칭 프로그램": 7 });
+});
