@@ -366,7 +366,7 @@ function StatusStep({ ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids
   const okRow = (n, what, cols) => n > 0 && <tr className="kpa-okrow"><td colSpan={cols}><button type="button" data-kdn-bare onClick={() => setShowOk(v => !v)}>{showOk ? `충족 ${what} 접기` : `충족 ${n}${what === "과목" ? "과목" : "명"} 더 보기`}</button></td></tr>;
   return <>
     <div className="kpa-sum2">
-      <div className="kpa-utabs" role="tablist">{[["student", "학생별로 보기", User], ["subject", "과목별로 보기", BookOpen]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => { setView(k); setShowOk(false); }}><Ic size={16} />{l}</button>)}</div>
+      <div className="kpa-utabs" role="tablist">{[["student", "학생별로 보기", User], ["subject", "과목별로 보기", BookOpen]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => { setView(k); setShowOk(false); }}><Ic size={18} /><span>{l}</span></button>)}</div>
       <span className="stats"><span className={`st${failN ? " bad" : ""}`}><i />미도달 확정 <b>{failN}</b>과목</span><span className={`st${riskN ? " mid" : ""}`} title="결석 가능 시간이 2시간 이하"><i />위험 <b>{riskN}</b>과목</span></span>
       <div className="tools"><NoticeButton sids={sids} info={info} label={label} by={by} year={year} sem={sem} showToast={showToast} /><button type="button" data-kdn-bare className="kpa-btn" onClick={() => printGuides({ cards, label, nameOf, year, sem })}><Printer size={15} /> 학생별 안내문 인쇄{ids.length !== sids.length ? ` (${ids.length}명)` : ""}</button></div>
     </div>
@@ -702,7 +702,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
       </div>
 
       <div className="kpa-bar2">
-        <div className="kpa-utabs" role="tablist">{[["table", "과목 표", Table2], ["cal", `달력${nPlan ? ` · 미리보기 ${nPlan}` : savedItems.length ? ` · ${savedItems.length}` : ""}`, CalendarDays]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={16} />{l}</button>)}</div>
+        <div className="kpa-utabs" role="tablist">{[["table", "과목 표", Table2, ""], ["cal", "달력", CalendarDays, nPlan ? `미리보기 ${nPlan}` : savedItems.length ? `${savedItems.length}` : ""]].map(([k, l, Ic, n]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={18} /><span>{l}</span>{n && <em>{n}</em>}</button>)}</div>
         <span className="acts">
           <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={!totalRoom || undefined} onClick={() => { if (!totalRoom) { showToast(opt.target === "cap" ? "고른 과목에 더 채울 시수가 없어요. 표에서 과목을 체크하거나 '채울 시수'를 '추가학습 시수 전체'로 바꿔 보세요." : "고른 과목에 더 채울 시수가 없어요. 표에서 과목을 체크해 주세요.", "error"); return; } makePlan(); setView("cal"); }}><Wand2 size={15} /> {plan ? "다시 뽑기" : `미리보기 ${totalRoom}시수`}</button>
           <button type="button" data-kdn-bare className="kpa-btn pri" aria-disabled={!nPlan || undefined} onClick={() => { if (nPlan) { applyPlan(); return; } if (!totalRoom) { showToast("저장할 날짜가 없어요. 표에서 과목을 체크해 주세요.", "error"); return; } makePlan(); setView("cal"); showToast("먼저 미리보기를 만들었어요. 달력에서 날짜를 확인하고 '저장하기'를 한 번 더 눌러 주세요.", "success"); }}><Check size={15} /> 저장하기{nPlan ? ` ${nPlan}` : ""}</button>
@@ -876,7 +876,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
       <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><MethodOptions alt cur={opt.method} /></select></label>
     </div>
     <div className="kpa-bar2">
-      <div className="kpa-utabs" role="tablist">{[["table", `출석부 표 · ${sessions.length}차시`, Table2], ["cal", `달력${lastAdded.length ? ` · 새로 ${lastAdded.length}` : ""}`, CalendarDays]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={sview === k} className={sview === k ? "on" : ""} onClick={() => setSview(k)}><Ic size={16} />{l}</button>)}</div>
+      <div className="kpa-utabs" role="tablist">{[["table", "출석부 표", Table2, `${sessions.length}차시`], ["cal", "달력", CalendarDays, lastAdded.length ? `새로 ${lastAdded.length}` : ""]].map(([k, l, Ic, n]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={sview === k} className={sview === k ? "on" : ""} onClick={() => setSview(k)}><Ic size={18} /><span>{l}</span>{n && <em>{n}</em>}</button>)}</div>
       <span className="acts">
         <button type="button" data-kdn-bare className="kpa-btn pri" onClick={autoFill}><Wand2 size={15} /> 고른 학생 자동 채우기</button>
         <button type="button" data-kdn-bare className={`kpa-btn${addOpen ? " on" : ""}`} aria-expanded={addOpen} onClick={() => setAddOpen(v => !v)}><Plus size={15} /> 직접 더하기</button>
@@ -1462,6 +1462,17 @@ const CSS = `
 .kpa-week .cnt span b{display:inline-flex;align-items:baseline;gap:1px;min-width:34px;justify-content:center;padding:2px 8px;border-radius:7px;background:color-mix(in srgb,var(--info) 12%,var(--ks));color:var(--info)!important;font-size:15px;font-weight:900}
 .kpa-week .cnt span b small{font-size:10.5px;font-weight:700}
 .kpa-week .cnt span.zero{border-color:var(--mid)}.kpa-week .cnt span.zero b{background:var(--mid-bg);color:var(--mid)!important}
+/* 보기 탭(과목 표/달력 등) v3: 크게, 회색 바탕 안에서 고른 탭은 흰 카드로 떠 보이게(design-taste-frontend: 대비로 강조) */
+.kpa .kpa-utabs{display:inline-flex!important;gap:4px!important;padding:4px!important;border:1px solid color-mix(in srgb,var(--ki) 10%,transparent)!important;border-radius:14px!important;background:var(--ks2)!important}
+.kpa .kpa-sum2 .kpa-utabs{border:1px solid color-mix(in srgb,var(--ki) 10%,transparent)!important;margin-bottom:8px}
+.kpa .kpa-utabs button{display:inline-flex!important;align-items:center;gap:8px;height:44px!important;padding:0 20px!important;margin:0!important;border:0!important;border-radius:10px!important;background:transparent!important;color:var(--kis)!important;font-size:15.5px!important;font-weight:700!important;box-shadow:none!important;transition:background .15s,color .15s,transform .12s}
+.kpa .kpa-utabs button:hover{color:var(--ki)!important;background:color-mix(in srgb,var(--ki) 5%,transparent)!important}
+.kpa .kpa-utabs button:active{transform:scale(.97)}
+.kpa .kpa-utabs button.on{background:var(--ks)!important;color:var(--ki)!important;font-weight:800!important;box-shadow:0 1px 3px rgba(20,24,33,.12),0 0 0 1px color-mix(in srgb,var(--ki) 8%,transparent)!important}
+.kpa .kpa-utabs button.on svg{color:var(--ka)}
+.kpa .kpa-utabs button em{font-style:normal;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ki) 8%,transparent);font-size:13px;font-weight:700;color:var(--kis);font-variant-numeric:tabular-nums}
+.kpa .kpa-utabs button.on em{background:color-mix(in srgb,var(--ka) 14%,var(--ks));color:var(--ka)}
+@media (prefers-reduced-motion:reduce){.kpa .kpa-utabs button{transition:none}}
 .kpa-back{display:flex;margin:-6px 0 -4px}
 .kpa-back button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 10px;border:1px solid var(--kl);border-radius:999px;background:var(--ks);color:var(--ki);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .kpa-back button span{font-weight:600;color:var(--kis);padding-left:8px;border-left:1px solid var(--kl)}
