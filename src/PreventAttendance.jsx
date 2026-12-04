@@ -538,6 +538,12 @@ function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, nameOf
   const known = [...new Set([...Object.values(data.teacherOf || {}).flatMap(m => Object.values(m || {})), ...Object.values(data.teachers || {}), ...[...SITE_TEACHERS.values()].flatMap(v => v.split("·")), ...sids.flatMap(sid => (data.students[sid].subjects || []).map(r => r.teacher))].map(x => String(x || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
+  // 과목별: 학생을 먼저 골라 두고(체크) 그 학생들에게만 담당 교사 넣기
+  const [openSub, setOpenSub] = useState("");
+  const [picked, setPicked] = useState(() => new Set());
+  const openPick = x => { setOpenSub(o => (o === x ? "" : x)); setPicked(new Set()); };
+  const togglePick = sid => setPicked(prev => { const n = new Set(prev); if (n.has(sid)) n.delete(sid); else n.add(sid); return n; });
+  const setPickedTo = (subject, name) => { const list = [...picked]; if (!list.length) return; save(v => { const tm = { ...(v.teacherOf || {}) }; const m = { ...(tm[subject] || {}) }; list.forEach(sid => { if (name.trim()) m[sid] = name.trim(); else delete m[sid]; }); tm[subject] = m; return { ...v, teacherOf: tm }; }, name.trim() ? `${subject} · 고른 ${list.length}명을 ${name.trim()} 선생님으로 적었어요.` : `${subject} · 고른 ${list.length}명의 직접 적은 이름을 지웠어요.`); setPicked(new Set()); };
   const setSubjectTeacher = (subject, name) => save(v => { const t = { ...(v.teachers || {}) }; Object.keys(t).filter(k => sameSubject(k, subject)).forEach(k => { delete t[k]; }); if (name.trim()) t[subject] = name.trim(); return { ...v, teachers: t }; });
   const setOne = (subject, sid, name) => save(v => { const tm = { ...(v.teacherOf || {}) }; const m = { ...(tm[subject] || {}) }; if (name.trim()) m[sid] = name.trim(); else delete m[sid]; tm[subject] = m; return { ...v, teacherOf: tm }; });
   // 엑셀 양식: '과목별'(과목명·담당교사명) + '학생별'(학번·이름·과목명·담당교사명), 지금 값으로 채워서
@@ -574,12 +580,21 @@ function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, nameOf
     </div>
     <p className="kpa-tt-note">홈페이지 반 설정(선생님 계정의 담당 과목·반)이 있으면 그 선생님이 먼저 들어가요. 바꾸려면 <b>과목별</b>로 과목 전체를, <b>학생별</b>로 학생 한 명씩 적으면 돼요. 인쇄할 때 같은 교사는 한 부, 다른 교사는 교사마다 따로 나와요.</p>
     <datalist id="kpa-tt-names">{known.map(n => <option key={n} value={n} />)}</datalist>
-    {mode === "subject" ? <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="l">과목명</th><th className="l">담당교사명</th><th className="n">학생</th><th className="l">지금 나뉘는 교사</th></tr></thead>
-      <tbody>{subjects.map(x => { const g = summary(x); const st = subjectTeacher(data, x); const inh = !st && g.length === 1 ? g[0].teacher : ""; return <tr key={x}>
-        <td className="l"><b>{x}</b></td>
-        <td className="l"><TeacherPicker value={st} names={known} placeholder={inh || (g.length > 1 ? "학생마다 다름" : "선생님 고르기")} inherited={!!inh} label={`${x} 담당교사`} onPick={name => setSubjectTeacher(x, name)} /></td>
-        <td className="n">{takersOf(x).length}명</td>
-        <td className="l"><span className="grp">{g.map(t => <span key={t.teacher || "_"} className={t.teacher ? "" : "none"}><b>{t.teacher || "없음"}</b>{t.sids.length}</span>)}</span></td></tr>; })}</tbody></table></div>
+    {mode === "subject" ? <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="l">과목명</th><th className="l">과목 전체 담당교사명</th><th className="n">학생</th><th className="l">지금 나뉘는 교사</th><th className="l act">학생마다 다르면</th></tr></thead>
+      <tbody>{subjects.flatMap(x => { const g = summary(x); const st = subjectTeacher(data, x); const inh = !st && g.length === 1 ? g[0].teacher : ""; const open = openSub === x; const list = takersOf(x);
+        const row = <tr key={x} className={open ? "is-open" : ""}>
+          <td className="l"><b>{x}</b></td>
+          <td className="l"><TeacherPicker value={st} names={known} placeholder={inh || (g.length > 1 ? "학생마다 다름" : "선생님 고르기")} inherited={!!inh} label={`${x} 과목 전체 담당교사`} onPick={name => setSubjectTeacher(x, name)} /></td>
+          <td className="n">{list.length}명</td>
+          <td className="l"><span className="grp">{g.map(t => <span key={t.teacher || "_"} className={t.teacher ? "" : "none"}><b>{t.teacher || "없음"}</b>{t.sids.length}</span>)}</span></td>
+          <td className="l act"><button type="button" data-kdn-bare className={`kpa-btn${open ? " on" : ""}`} aria-expanded={open} onClick={() => openPick(x)}><Users size={15} /> {open ? "닫기" : "학생 골라 넣기"}</button></td></tr>;
+        if (!open) return [row];
+        return [row, <tr key={`${x}-pick`} className="kpa-tt-pickrow"><td colSpan={5}><div className="kpa-tt-pick">
+          <div className="step"><i>1</i><b>학생 고르기</b><span className="q"><button type="button" data-kdn-bare onClick={() => setPicked(new Set(list))}>모두</button><button type="button" data-kdn-bare onClick={() => setPicked(new Set(list.filter(sid => !teacherOfMap(data, x)[sid])))}>아직 직접 적지 않은 학생</button><button type="button" data-kdn-bare onClick={() => setPicked(new Set())}>모두 해제</button></span></div>
+          <div className="chips" role="group" aria-label={`${x} 학생 고르기`}>{list.map(sid => { const on = picked.has(sid); const t = teacherFor(data, x, sid); return <label key={sid} className={`chip${on ? " on" : ""}`}><input type="checkbox" checked={on} onChange={() => togglePick(sid)} /><span className="nm">{label(sid)}</span><small>{t || "교사 없음"}</small></label>; })}</div>
+          <div className="step"><i>2</i><b>고른 <em>{picked.size}명</em>에게 담당 교사 넣기</b>
+            <div className="apply"><TeacherPicker value="" names={known} placeholder={picked.size ? "선생님 고르기" : "먼저 학생을 골라 주세요"} label={`${x} 고른 학생 담당교사`} onPick={name => { if (!picked.size) { showToast("먼저 위에서 학생을 골라 주세요.", "error"); return; } setPickedTo(x, name); }} /></div></div>
+        </div></td></tr>]; })}</tbody></table></div>
     : <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="l">과목명</th><th className="l">학생</th><th className="l">담당교사명</th><th className="l src">어디서 왔나</th></tr></thead>
       <tbody>{subjects.flatMap(x => { const list = takersOf(x); const own = teacherOfMap(data, x); return list.map((sid, i) => <tr key={`${x}|${sid}`} className={i === 0 ? "first" : ""}>
         {i === 0 && <td className="l subj" rowSpan={list.length}><b>{x}</b><small>{list.length}명</small></td>}
@@ -1664,6 +1679,24 @@ const CSS = `
 .kpa .kpa-tt-table .grp{display:flex;flex-wrap:wrap;gap:6px}.kpa .kpa-tt-table .grp span{display:inline-flex;gap:6px;align-items:center;height:28px;padding:0 10px;border-radius:99px;border:1px solid color-mix(in srgb,var(--ki) 12%,transparent);font-size:13px;color:var(--kis)}.kpa .kpa-tt-table .grp span b{color:var(--ki)}.kpa .kpa-tt-table .grp span.none{border-style:dashed;color:var(--mid)}
 .kpa .kpa-tt-table td.subj{vertical-align:top;padding-top:14px;width:180px;background:var(--ks)}.kpa .kpa-tt-table td.subj small{display:block;margin-top:2px;font-size:13px;color:var(--kis)}
 .kpa .kpa-tt-table tr.first td{border-top:2px solid color-mix(in srgb,var(--ki) 16%,transparent)}
+.kpa .kpa-tt-table .act{width:170px}
+.kpa .kpa-tt-table tr.is-open td{background:color-mix(in srgb,var(--ka) 4%,var(--ks))}
+.kpa .kpa-tt-table tr.kpa-tt-pickrow td{padding:0!important;height:auto!important;background:var(--ks2)}
+.kpa .kpa-tt-pick{text-align:left!important}
+.kpa-tt-pick{display:grid;gap:12px;padding:14px 16px 16px;border-left:3px solid var(--ka)}
+.kpa-tt-pick .step{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.kpa-tt-pick .step>i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:99px;background:var(--ki);color:var(--ks);font-style:normal;font-size:12px;font-weight:800}
+.kpa-tt-pick .step>b{font-size:14.5px;color:var(--ki)}.kpa-tt-pick .step>b em{font-style:normal;color:var(--ka)}
+.kpa-tt-pick .q{display:inline-flex;gap:6px;margin-left:4px}
+.kpa-tt-pick .q button{height:30px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);border-radius:99px;background:var(--ks);color:var(--kis);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:border-color .15s,transform .12s}
+.kpa-tt-pick .q button:hover{border-color:var(--ki);color:var(--ki)}.kpa-tt-pick .q button:active{transform:scale(.97)}
+.kpa-tt-pick .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.kpa-tt-pick .chip{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 10px;border:1px solid color-mix(in srgb,var(--ki) 12%,transparent);border-radius:10px;background:var(--ks);cursor:pointer;transition:border-color .15s,background .15s}
+.kpa-tt-pick .chip input{grid-row:span 2;width:18px;height:18px;accent-color:var(--ka)}
+.kpa-tt-pick .chip .nm{font-size:14px;font-weight:700;color:var(--ki)}.kpa-tt-pick .chip small{font-size:13px;color:var(--kis)}
+.kpa-tt-pick .chip:hover{border-color:color-mix(in srgb,var(--ki) 30%,transparent)}
+.kpa-tt-pick .chip.on{border-color:var(--ka);background:color-mix(in srgb,var(--ka) 8%,var(--ks))}
+.kpa-tt-pick .apply{min-width:240px}
 .kpa-tt-x{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 14px;border-radius:12px;background:var(--ks2);border:1px solid color-mix(in srgb,var(--ki) 8%,transparent)}
 .kpa-tt-x>span{flex:1 1 320px;font-size:14px;color:var(--kis)}.kpa-tt-x>span b{color:var(--ki);margin-right:6px}
 .kpa-tp{position:relative;display:inline-block;width:100%;max-width:300px}
