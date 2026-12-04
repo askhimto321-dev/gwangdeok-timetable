@@ -523,11 +523,25 @@ function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onS
 }
 
 // ── ④ 추가학습 출석부: 학생별(학생 → 과목마다 남은 인정 시수만큼) · 과목별(기존 표) ──
+// 한 번에 내려받기: 모든 탭에서 보여요(현황 보고서 모음 · 과목별 총괄표 모음)
+function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, linkRate = 60, showToast = () => {} }) {
+  const none = () => showToast("예방지도에 참여한 학생이 없어서 총괄표가 없어요.", "error");
+  const reports = () => { if (!sids.length) { showToast("대상 학생이 없어요. ① 자료 올리기에서 먼저 올려 주세요.", "error"); return; }
+    printReports(sids.map(sid => reportHtml({ who: label(sid), sid, year, sem, rows: reportRowsFor({ data, sid, info, subjects, linkRate }), p: data.programs?.[sid], linkRate, baseDate: data.baseDate })), `${year}학년도 ${sem}학기 예방지도·추가학습 현황 (${sids.length}명)`); };
+  const sums = () => summaryList({ data, subjects, sids, nameOf });
+  return <div className="kpa-bulk" role="group" aria-label="한 번에 내려받기"><b>한 번에 내려받기</b>
+    <span className="grp"><span className="lb">현황 보고서 모음</span><button type="button" data-kdn-bare className="kpa-btn" onClick={reports}><Download size={15} /> PDF ({sids.length}명)</button></span>
+    <span className="grp"><span className="lb">과목별 총괄표 모음</span>
+      <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); }}><Printer size={15} /> 인쇄·PDF</button>
+      <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { none(); return; } downloadSummaries(list, { year, sem }).then(() => showToast(`과목 ${list.length}개 총괄표를 엑셀로 받았어요.`, "success")).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error")); }}><Download size={15} /> 엑셀</button></span>
+  </div>;
+}
 function BookStep(props) {
   const view = ["subject", "teachers"].includes(props.ui?.book) ? props.ui.book : "student";
   const setView = v => { if (v !== view) props.nav({ ui: { book: v } }); };
   return <>
     <div className="kpa-bigtabs is-3" role="tablist">{[["student", "학생별로 만들기", "학생 한 명을 골라 과목마다 예방지도 날짜를 채워요", User], ["subject", "과목별 출석부", "과목 하나의 출석부를 보고 고치고 인쇄해요", ClipboardCheck], ["teachers", "담당 교사", "학생마다 담당 교사를 적어 교사별로 출석부를 나눠요", Users]].map(([k, l, d, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={20} className="ic" /><span><b>{l}</b><small>{d}</small></span></button>)}</div>
+    <BulkBar {...props} />
     <div className="kpa-pane" key={view}>{view === "student" ? <StudentBook {...props} /> : view === "teachers" ? <TeacherTab {...props} /> : <SubjectBook {...props} onOpenStudent={sid => props.nav({ focus: sid, ui: { book: "student" } }, { top: true })} />}</div>
   </>;
 }
@@ -997,10 +1011,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
         <label className="fld"><span>기본 담당교사</span><CommitInput value={teacher} placeholder="선생님 이름" onCommit={val => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: val.trim() } }))} /></label>
         <label className="fld"><span>추가학습 시수</span><CommitInput type="number" min="0" value={String(maxH)} onCommit={val => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(val) || 0 } }))} style={{ width: 80 }} /></label>
         <span className="kpa-chip-info">{credit}학점 × 3 = <b>{credit * 3}시수</b> · 최대 인정 <b>{cap}시수</b>({linkRate}%)</span>
-        <span className="kpa-acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const books = teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); if (!books.length) { showToast("예방지도에 참여한 학생이 없어서 인쇄할 출석부가 없어요.", "error"); return; } printBooks(books, `${subject} 예방지도 출석부`); }}><Printer size={15} /> 출석부 인쇄{tGroups.length > 1 ? ` (교사 ${tGroups.length}명 · ${tGroups.length}부)` : ""}</button>
-          <span className="kpa-sumgrp" role="group" aria-label="과목별 총괄표 모음"><b>과목별 총괄표 모음</b>
-            <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = summaryList({ data, subjects, sids, nameOf }); if (!list.length) { showToast("예방지도에 참여한 학생이 없어서 총괄표가 없어요.", "error"); return; } printSummaries(list, { year, sem }); }}><Printer size={15} /> 인쇄·PDF</button>
-            <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = summaryList({ data, subjects, sids, nameOf }); if (!list.length) { showToast("예방지도에 참여한 학생이 없어서 총괄표가 없어요.", "error"); return; } downloadSummaries(list, { year, sem }).then(() => showToast(`과목 ${list.length}개 총괄표를 엑셀로 받았어요.`, "success")).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error")); }}><Download size={15} /> 엑셀</button></span></span>
+        <span className="kpa-acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const books = teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); if (!books.length) { showToast("예방지도에 참여한 학생이 없어서 인쇄할 출석부가 없어요.", "error"); return; } printBooks(books, `${subject} 예방지도 출석부`); }}><Printer size={15} /> 출석부 인쇄{tGroups.length > 1 ? ` (교사 ${tGroups.length}명 · ${tGroups.length}부)` : ""}</button></span>
       </div>
     </div>
     <div className="kpa-tbin" role="group" aria-label="채우기 설정"><span className="t">채우기 설정</span>
@@ -1106,7 +1117,7 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   ${sign}</section>`;
 }
 // 학생 한 명 현황 보고서(A4 세로): 과목 요약 표 + 과목마다 교수부 프로그램 · 예방지도 출석부 · 미도달이 되면
-function printStudentReport({ who, sid, year, sem, rows, p, linkRate, baseDate }) {
+function reportHtml({ who, sid, year, sem, rows, p, linkRate, baseDate }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const md2 = iso => { if (!iso) return "-"; const d = new Date(`${iso}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`; };
   const tone = st => st.status === "fail" ? "bad" : st.status === "ok" ? "ok" : st.safe <= 2 ? "mid" : "fine";
@@ -1120,8 +1131,15 @@ function printStudentReport({ who, sid, year, sem, rows, p, linkRate, baseDate }
       <div class="box"><h3><i class="k2"></i>예방지도 출석부<em>${r.got}시수</em></h3>${r.saved.length ? `<ul>${r.saved.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map(sv => `<li><span>${md2(sv.date)}${sv.to ? `~${md2(sv.to)}` : ""}</span><small>${esc(sv.method)}</small><b>${attendHours(sv, sid) || (Number(sv.hours) || 1)}시간</b></li>`).join("")}</ul>` : `<p class="none">아직 적은 예방지도 없음</p>`}</div>
       <div class="box sumbox"><h3><i class="k3"></i>미도달이 되면</h3><dl><dt>추가학습 시수</dt><dd>${r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>${c.need2}시수</dd><dt class="minus">미리 인정</dt><dd class="minus">− ${c.credited}시수</dd><dt class="res">추가학습 참여</dt><dd class="res">${c.still}시수</dd></dl></div>
     </div></section>`; }).join("");
-  const w = printFrame(); if (!w) return;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(who)} 예방지도·추가학습 현황</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css"><style>
+  return `<article class="rp">
+  <header><div><h1>${year}학년도 ${sem}학기 예방지도 · 추가학습 현황</h1><div class="who">${esc(who)}</div></div><div class="meta">나이스 기준일 <b>${md2(baseDate)}</b><br>출력일 ${new Date().toLocaleDateString("ko-KR")}${p ? `<br>교수부 공통 <b>${Number(p.general) || 0}시간</b>` : ""}</div></header>
+  <table class="sum"><thead><tr><th rowspan="2" class="c0">과목</th><th colspan="4" class="b1">지금 이수 판정 (수업 출석)</th><th colspan="5" class="b2 gs">미도달 대비 · 예방지도</th></tr>
+  <tr><th class="b1">상태</th><th class="b1">이수 기준 출석</th><th class="b1">현재 출석</th><th class="b1">결석 가능</th><th class="b2 gs">추가학습 시수</th><th class="b2">이수 기준 참여</th><th class="b2">미리 인정 (최대 ${linkRate}%)</th><th class="b2">미도달 시 추가학습 참여</th><th class="b2">더 넣을 수 있는 시수</th></tr></thead><tbody>${sum}</tbody></table>
+  ${blocks}
+  <footer>예방지도는 출석이 아니에요. 미도달이 되면 추가학습은 학점 × 3시수를 운영하고, 예방지도·교수부 프로그램 인정분(추가학습 시수의 ${linkRate}%까지)을 참여한 것으로 봐요.</footer>
+  </article>`;
+}
+const REPORT_CSS = `
   @page{size:A4 portrait;margin:11mm 10mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#15181f;font-size:12px;line-height:1.5;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
   header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:9px;border-bottom:2.5px solid #15181f;margin-bottom:12px}
@@ -1157,14 +1175,23 @@ function printStudentReport({ who, sid, year, sem, rows, p, linkRate, baseDate }
   dl{display:grid;grid-template-columns:1fr auto;gap:3px 0;margin:0}dt{color:#3d4350}dd{margin:0;padding-left:8px;text-align:right;font-weight:700}
   dt.minus,dd.minus{color:#13703a}dt.res,dd.res{margin-top:2px;padding-top:5px;border-top:1.5px solid #15181f;font-weight:800}dd.res{color:#b23e0c;font-size:14px}
   footer{margin-top:8px;padding-top:6px;border-top:1px solid #c3c8d1;font-size:10.5px;color:#4b5263}
-  </style></head><body>
-  <header><div><h1>${year}학년도 ${sem}학기 예방지도 · 추가학습 현황</h1><div class="who">${esc(who)}</div></div><div class="meta">나이스 기준일 <b>${md2(baseDate)}</b><br>출력일 ${new Date().toLocaleDateString("ko-KR")}${p ? `<br>교수부 공통 <b>${Number(p.general) || 0}시간</b>` : ""}</div></header>
-  <table class="sum"><thead><tr><th rowspan="2" class="c0">과목</th><th colspan="4" class="b1">지금 이수 판정 (수업 출석)</th><th colspan="5" class="b2 gs">미도달 대비 · 예방지도</th></tr>
-  <tr><th class="b1">상태</th><th class="b1">이수 기준 출석</th><th class="b1">현재 출석</th><th class="b1">결석 가능</th><th class="b2 gs">추가학습 시수</th><th class="b2">이수 기준 참여</th><th class="b2">미리 인정 (최대 ${linkRate}%)</th><th class="b2">미도달 시 추가학습 참여</th><th class="b2">더 넣을 수 있는 시수</th></tr></thead><tbody>${sum}</tbody></table>
-  ${blocks}
-  <footer>예방지도는 출석이 아니에요. 미도달이 되면 추가학습은 학점 × 3시수를 운영하고, 예방지도·교수부 프로그램 인정분(추가학습 시수의 ${linkRate}%까지)을 참여한 것으로 봐요.</footer>
+  .rp{break-after:page;page-break-after:always}.rp:last-child{break-after:auto;page-break-after:auto}
+  @media screen{body{background:#e5e7eb;padding:16px}.rp{background:#fff;max-width:800px;margin:0 auto 20px;padding:20px 22px}}
+`;
+// 현황 보고서 인쇄: 한 명이든 여러 명이든 한 파일로(학생마다 새 쪽)
+function printReports(pages, title) {
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const w = printFrame(); if (!w) return;
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css"><style>${REPORT_CSS}</style></head><body>${pages.join("")}
   <script>window.onload=()=>{const go=()=>window.print();(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]):Promise.resolve()).then(go)}</script></body></html>`);
   w.document.close();
+}
+const printStudentReport = args => printReports([reportHtml(args)], `${args.who} 예방지도·추가학습 현황`);
+// 현황 보고서에 쓰는 학생 한 명의 과목 줄(학생별로 만들기 화면과 같은 계산)
+function reportRowsFor({ data, sid, info, subjects, linkRate }) {
+  const keyOfSubj = s => subjects.find(x => sameSubject(x, s)) || s;
+  return (info[sid]?.list || []).map(({ row, st }) => { const key = keyOfSubj(row.subject); const max = Number(data.maxHours?.[key]) || creditOf(row) * 3; const prog = progFor(data.programs?.[sid], row.subject, max); const ss = subjSessions(data.sessions, key);
+    const cap = Math.floor((max * linkRate) / 100); return { key, row, st, max, cap, goal: cap, prog, got: sessionHours(ss, sid).total, room: Math.max(0, cap - prog - sessionHours(ss, sid).total), saved: ss.filter(x => x.attend?.[sid]) }; });
 }
 // 인쇄: 새 탭을 열지 않고 보이지 않는 틀에 그려서 인쇄 창만 띄워요(탭이 하나 더 남던 문제)
 function printFrame() {
@@ -1254,7 +1281,9 @@ const CSS = `
 .kpa-card{border:1px solid var(--kl);border-radius:14px;background:var(--ks);padding:14px 16px}.kpa-card.scroll{overflow:auto;padding:0}
 .kpa-card-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:10px}.kpa-card-h b{font-size:16px}.kpa-card-h small{color:var(--km);font-size:13px}
 .kpa-acts{margin-left:auto;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
-.kpa-sumgrp{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border:1px solid var(--kl);border-radius:12px;background:var(--ks2)}.kpa-sumgrp>b{font-size:13px;font-weight:700;color:var(--kis);margin-right:2px}
+.kpa-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px 8px 14px;border:1px solid var(--kl);border-radius:12px;background:var(--ks)}.kpa-bulk>b{font-size:14px;margin-right:auto}
+.kpa-bulk .grp{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:10px;background:var(--ks2)}.kpa-bulk .lb{font-size:13px;font-weight:700;color:var(--kis);margin-right:2px}
+@media(max-width:720px){.kpa-bulk>b{width:100%}}
 .kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .kpa-up{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:14px 16px;border-radius:14px;border:1.5px dashed var(--kl);background:var(--ks);cursor:pointer;transition:border-color .15s}
 .kpa-up:hover{border-color:var(--ka)}.kpa-up .no{grid-row:span 2;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--ks2);color:var(--kis)}
