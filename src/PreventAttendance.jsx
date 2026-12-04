@@ -929,7 +929,9 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   const col = i => sessions[i];
   const cols = Array.from({ length: n }, (_, i) => i);
   const online = sessions.some(s => s.method === "온라인 콘텐츠");
-  const sumBy = g => sessions.filter(s => methodGroup(s.method) === g).reduce((a, s) => a + (Number(s.hours) || 0), 0);
+  // 운영 표: 방법마다 운영한 시수(차시 시수의 합). 예전에 '정서지원'으로만 적은 차시는 따로 한 칸
+  const sumM = m => sessions.filter(s => s.method === m).reduce((a, s) => a + (Number(s.hours) || 0), 0);
+  const legacyEmo = sumM("정서지원");
   const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
   const slots = [...takers, ...Array.from({ length: Math.max(0, 6 - takers.length) }, () => "")];
   const rowsHtml = slots.map((sid, k) => {
@@ -947,9 +949,10 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   }).join("");
   const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = progFor(data.programs?.[sid], subject, Number(data.maxHours?.[subject]) || (credit || 1) * 3); return `<tr><td>${k + 1}</td><td>${esc(sid)}</td><td class="nm">${esc(nameOf(sid))}</td><td>${h["보충과제"]}</td>${online ? `<td>${h["온라인 콘텐츠"]}</td>` : ""}<td>${prog + h["정서지원"]}</td><td>${h["학습멘토링"]}</td><td>${h["기초학력 연계"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
   return `<section class="pg"><h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
-  <table class="info"><tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="3">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
-  <tr><th>상담 프로그램</th><th>학습코칭 프로그램</th><th>두드림학교</th></tr>
-  <tr><td>${credit || ""}</td><td>시수</td><td>${sumBy("보충과제")}</td>${online ? `<td>${sumBy("온라인 콘텐츠")}</td>` : ""}<td colspan="5">학생 선택에 따라 다름</td></tr></table>
+  <table class="info"><colgroup><col class="i-cr"><col class="i-kd"><col>${online ? "<col>" : ""}<col><col><col>${legacyEmo ? "<col>" : ""}<col><col class="i-wide"></colgroup>
+  <tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="${legacyEmo ? 4 : 3}">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
+  <tr><th>상담 프로그램</th><th>학습코칭 프로그램</th><th>두드림학교</th>${legacyEmo ? "<th>정서지원(구분 없음)</th>" : ""}</tr>
+  <tr><td>${credit || ""}</td><td>시수</td><td>${sumM("보충과제")}</td>${online ? `<td>${sumM("온라인 콘텐츠")}</td>` : ""}<td>${sumM("상담 프로그램")}</td><td>${sumM("학습코칭 프로그램")}</td><td>${sumM("두드림학교")}</td>${legacyEmo ? `<td>${legacyEmo}</td>` : ""}<td>${sumM("학습멘토링")}</td><td>${sumM("기초학력 연계")}</td></tr></table>
   <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cols.map(() => "<col>").join("")}<col class="c-tot"></colgroup>
   <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${cols.map(i => `<th>${i + 1}</th>`).join("")}<th rowspan="4">총계</th></tr>
   <tr><th class="lb">운영방법</th>${cols.map(i => `<td class="mt">${col(i) ? esc(col(i).method) : ""}</td>`).join("")}</tr>
@@ -965,7 +968,7 @@ function printBooks(list, title) {
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
   @page{size:A4 landscape;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px;letter-spacing:-.01em}.t{text-align:right;margin:0 0 10px;font-size:13.5px}
   table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{font-weight:700}
-  .info{width:auto;min-width:72%}.info th{background:#dcefe8;padding:5px 10px;font-size:12px}.info td{padding:5px 10px;font-size:12px}
+  .info{width:100%;table-layout:fixed}.info th{background:#dcefe8;padding:6px 8px;font-size:13px;word-break:keep-all;line-height:1.3}.info td{padding:7px 8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}.info col.i-cr,.info col.i-kd{width:7%}.info col.i-wide{width:15%}
   .pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
   @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:1100px;margin:0 auto 20px;padding:22px 26px;box-shadow:0 2px 10px rgba(0,0,0,.12)}}
   table.bk{table-layout:fixed}table.bk col.c-no{width:28px}table.bk col.c-sid{width:56px}table.bk col.c-nm{width:80px}table.bk col.c-lb{width:62px}table.bk col.c-tot{width:44px}
