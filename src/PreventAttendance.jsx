@@ -986,7 +986,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
         <div className="kpa-combo-top">
           
           <div className="kpa-quick"><span>예방지도 넣을 과목</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>위험·미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
-            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />적은 예방지도</span><span><i className="s3" />새로 넣을 예방지도 (저장 전)</span></span></div>
+            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />적은 예방지도</span><span><i className="s3" />새로 넣을 예방지도 (저장 전)</span><span><i className="ov" />한도 초과 (인정 안 됨)</span></span></div>
         </div>
         <div className="kpa-tw"><table className="kpa-st book3 combo"><thead>
           <tr className="band"><th rowSpan={2} className="c-name">과목</th><th colSpan={hasAcad ? 5 : 4} className="b1">① 지금 이수 판정 <small>수업 출석{hasAcad ? "·성취율" : ""}만</small></th><th colSpan={7} className="b2 g2s">② 미도달 대비 · 예방지도 <small>판정과 별개</small></th></tr>
@@ -1003,8 +1003,10 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
             <td className="g2s" title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 저장된 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
             <td><b>{r.max}</b></td><td>{need2}</td>
             <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title="눌러서 무엇이 인정됐는지 보기">
-              <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
-              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span>{done > r.cap && <em className="over" title={`참여 ${done}시수 중 최대 ${r.cap}시수까지만 인정돼요. ${done - r.cap}시수는 인정 한도를 넘었어요.`}>+{done - r.cap} 초과</em>}<ChevronRight size={16} className="chev" /></button></td>
+              {/* 막대 길이는 모든 줄이 같아요. 한도(목표)를 넘으면 전체를 '참여 합계' 기준으로 줄이고, 넘친 만큼을 빨간 조각으로 붙여요(세로선 = 한도) */}
+              {(() => { const over = Math.max(0, done - r.goal); const tot = Math.max(goal, done); const w = v => `${(Math.max(0, v) / tot) * 100}%`; const a = Math.min(r.prog, r.goal), b2 = Math.min(r.got, Math.max(0, r.goal - r.prog)), c3 = Math.min(np, Math.max(0, r.goal - r.prog - r.got));
+                return <div className={`track${over ? " is-over" : ""}`} title={over ? `참여 ${done}시수 중 최대 ${r.goal}시수까지만 인정돼요. ${over}시수는 한도를 넘었어요.` : undefined}><i className="s1" style={{ width: w(a) }} /><i className="s2" style={{ width: w(b2) }} /><i className="s3" style={{ width: w(c3) }} />{over > 0 && <><i className="ov" style={{ marginLeft: `calc(${w(r.goal)} - ${w(a + b2 + c3)})`, width: w(over) }} /><span className="cap" style={{ left: w(r.goal) }} /></>}</div>; })()}
+              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}<small className="ovn">{done > r.goal ? `+${done - r.goal}` : ""}</small></span><ChevronRight size={16} className="chev" /></button></td>
             <td>{still ? <b>{still}</b> : <span className="kpa-done"><Check size={13} /> 없음</span>}</td>
             <td>{more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
             <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개 지우기</button> : <span className="muted">–</span>}</td></tr>
@@ -1432,7 +1434,8 @@ const CSS = `
 .kpa .kpa-wz-table td.l,.kpa .kpa-wz-table th.l{text-align:left!important}.kpa-wz-table td.l .tag{margin:2px 4px 2px 0}.kpa-wz-table .muted{font-size:13px;color:var(--km)}
 .kpa .kpa-seg button small{font-size:11px;font-weight:600;color:var(--km)}.kpa .kpa-seg button.on small{color:inherit;opacity:.85}
 .kpa-wz-table tr.t-add th{box-shadow:inset 3px 0 0 var(--bad)}.kpa-wz-table tr.t-prev th{box-shadow:inset 3px 0 0 var(--mid)}
-.kpa .c-bar em.over{flex:none;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--mid-bg);color:var(--mid);font-style:normal;font-size:12px;font-weight:800;white-space:nowrap}
+.kpa-legend2 i.ov{background:var(--bad)}.kpa .kpa-st.book3 .fill1 .track{flex:none;width:150px}.kpa .kpa-st.book3 .track .ov{background:var(--bad)}.kpa .kpa-st.book3 .track .cap{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ki);border-radius:1px}.kpa .kpa-st.book3 .track.is-over{overflow:visible}
+.kpa .kpa-st.book3 .num{min-width:78px;text-align:left}.kpa .kpa-st.book3 .num small.ovn{display:inline-block;min-width:22px;margin-left:5px;font-size:12px;font-weight:800;color:var(--bad)}
 .kpa .calc dt.dim,.kpa .calc dd.dim{color:var(--km);font-weight:500}.kpa .calc dt.over,.kpa .calc dd.over{color:var(--mid)}
 .kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .kpa-up{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:14px 16px;border-radius:14px;border:1.5px dashed var(--kl);background:var(--ks);cursor:pointer;transition:border-color .15s}
