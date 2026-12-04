@@ -573,27 +573,35 @@ function StatusTab({ wide, book, meta, onOpenStudent }) {
   const shown = rows.slice().sort((a, b) => sort === "rate" ? a.s.rate - b.s.rate : sort === "score" ? b.total - a.total : 0);
   const max = totalMax(book);
   const held = sessionsAsc(book).filter(s => sessionHeld(book, s)).length;
+  const rated = rows.filter(r => r.s.held);
+  const avg = rated.length ? Math.round(rated.reduce((a, r) => a + r.s.rate, 0) / rated.length) : null;
+  const fullN = rows.filter(r => max && r.total >= max).length;
+  const lowN = rated.filter(r => r.s.rate < 50).length;
   return <div className="ls-status">
-    <div className="ls-card ls-filters">
-      <b className="ls-count">학생 {rows.length}명</b>
-      <select className="ls-select" value={sort} onChange={e => setSort(e.target.value)} aria-label="정렬"><option value="seat">번호순</option><option value="rate">도장률 낮은 순</option><option value="score">점수 높은 순</option></select>
-      <span className="ls-mini">수업 {held}회 · 만점 {max}점</span>
-    </div>
-    {wide ? <div className="ls-card ls-tcard"><div className="ls-table-wrap"><table className="ls-table ls-ptable">
-      <thead><tr><th>번호</th><th>학번</th><th className="l">이름</th><th>도장</th><th>결석</th><th>미도장</th><th>도장률</th><th>점수</th></tr></thead>
-      <tbody>{shown.map(r => <tr key={r.sid} className="clickable" onClick={() => onOpenStudent(r.sid)}>
+    <section className="ls-card ls-sthead" aria-label="도장 현황 요약">
+      <div className="t"><h2>도장 현황</h2><p>학생 {rows.length}명 · 수업 {held}회 · 만점 {max}점</p></div>
+      <dl className="kpis">
+        <div><dt>평균 도장률</dt><dd>{avg === null ? "–" : `${avg}%`}</dd></div>
+        <div><dt>만점 학생</dt><dd>{fullN}<small>명</small></dd></div>
+        <div className={lowN ? "warn" : ""}><dt>도장률 50% 미만</dt><dd>{lowN}<small>명</small></dd></div>
+      </dl>
+      <div className="ls-sortseg" role="group" aria-label="정렬">{[["seat", "번호순"], ["rate", "도장률 낮은 순"], ["score", "점수 높은 순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={sort === k} className={sort === k ? "is-on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
+    </section>
+    {wide ? <div className="ls-card ls-tcard"><div className="ls-table-wrap"><table className="ls-table ls-ptable ls-ptable2">
+      <thead><tr><th className="c-no">번호</th><th className="c-sid">학번</th><th className="l c-nm">이름</th><th className="c-n">도장</th><th className="c-n">결석</th><th className="c-n">미도장</th><th className="l c-rate">도장률</th><th className="r c-tot">점수</th></tr></thead>
+      <tbody>{shown.map(r => { const low = r.s.held && r.s.rate < 50; return <tr key={r.sid} className={`clickable${low ? " is-low" : ""}`} tabIndex={0} onClick={() => onOpenStudent(r.sid)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenStudent(r.sid); } }} aria-label={`${r.name} 자세히 보기`}>
         <td className="dim">{seatOf(meta, r)}</td><td className="dim">{r.sid}</td><td className="l"><b>{r.name}</b></td>
-        <td>{r.s.stamps}</td><td>{r.s.absent || ""}</td><td>{r.s.missed || ""}</td>
-        <td><span className="ls-rate inline"><i style={{ width: `${Math.min(100, r.s.rate)}%` }} /></span>{Math.round(r.s.rate)}%</td>
-        <td className="tot">{r.total}<small>/{max}</small></td>
-      </tr>)}</tbody></table></div></div>
+        <td className="num">{r.s.stamps}</td><td className={`num${r.s.absent ? "" : " zero"}`}>{r.s.absent || "–"}</td><td className={`num${r.s.missed ? " miss" : " zero"}`}>{r.s.missed || "–"}</td>
+        <td className="l"><span className="rt"><span className="ls-rate inline"><i style={{ width: `${Math.min(100, r.s.rate)}%` }} /></span><b>{r.s.held ? `${Math.round(r.s.rate)}%` : "–"}</b></span></td>
+        <td className="r tot"><b>{r.total}</b><small> / {max}</small></td>
+      </tr>; })}</tbody></table></div></div>
     : <ul className="ls-srows">{shown.map(r => <li key={r.sid}><button type="button" data-kdn-bare className="ls-srow" onClick={() => onOpenStudent(r.sid)}>
       <span className="no">{seatOf(meta, r)}</span>
       <span className="nm"><b>{r.name}</b><small>도장 {r.s.stamps} · 결석 {r.s.absent}{r.s.missed ? ` · 미도장 ${r.s.missed}` : ""}</small></span>
       <span className="rt"><span className="ls-rate"><i style={{ width: `${Math.min(100, r.s.rate)}%` }} /></span><small>{Math.round(r.s.rate)}%</small></span>
       <span className="sc"><b>{r.total}</b><small>/{max}</small></span>
     </button></li>)}</ul>}
-    <p className="ls-foot">학생을 누르면 차시별 도장(찍은 때)과 점수를 보고 고칠 수 있어요. 엑셀 내보내기는 ⚙ 설정에 있어요.</p>
+    <p className="ls-foot ls-bfoot">줄을 누르면 그 학생의 차시별 도장과 점수를 보고 고칠 수 있어요. 엑셀 내보내기는 설정에 있어요.</p>
   </div>;
 }
 
@@ -1288,5 +1296,42 @@ const LS_CSS = `
 .ls .ls-bfoot{font-size:13.5px!important;color:var(--kdn-ink-soft,#3a4150)!important}.ls .ls-bfoot b{color:var(--kdn-ink,#1f2430)}
 @media (prefers-reduced-motion:reduce){.ls .ls-bcell button,.ls .ls-board thead th button{transition:none}.ls .ls-bcell button:not(:disabled):active{transform:none}}
 @media (max-width:720px){.ls .ls-boardcard{padding:14px 12px}.ls .ls-board .sticky.c1{width:120px;min-width:110px}.ls .ls-board td.rate .bar{display:none}.ls .ls-board td.rate{min-width:64px}}
+
+/* 현황 v2(design-taste-frontend): 요약 + 정렬 버튼 + 칸마다 구분선 표 */
+.ls .ls-sthead{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:18px 20px}
+.ls .ls-sthead .t h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--kdn-ink,#1f2430)}
+.ls .ls-sthead .t p{margin:4px 0 0;font-size:14px;color:var(--kdn-ink-soft,#3a4150)}
+.ls .ls-sthead .kpis{display:flex;margin:0;gap:0;border:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 12%,transparent);border-radius:12px;overflow:hidden}
+.ls .ls-sthead .kpis>div{padding:8px 18px;min-width:120px}.ls .ls-sthead .kpis>div+div{border-left:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 12%,transparent)}
+.ls .ls-sthead .kpis dt{font-size:13px;font-weight:600;color:var(--kdn-ink-soft,#3a4150)}
+.ls .ls-sthead .kpis dd{margin:2px 0 0;font-size:22px;font-weight:800;color:var(--kdn-ink,#1f2430);font-variant-numeric:tabular-nums}.ls .ls-sthead .kpis dd small{font-size:14px;font-weight:700;margin-left:2px}
+.ls .ls-sthead .kpis>div.warn dd{color:#b42318}
+.ls .ls-sortseg{display:inline-flex;margin-left:auto;padding:3px;border-radius:10px;background:var(--kdn-surface-2,#f1f3f6);border:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 8%,transparent)}
+.ls .ls-sortseg button{height:36px;padding:0 14px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#3a4150);cursor:pointer;transition:background .15s,color .15s,transform .12s}
+.ls .ls-sortseg button:hover{color:var(--kdn-ink,#1f2430)}.ls .ls-sortseg button:active{transform:scale(.97)}
+.ls .ls-sortseg button.is-on{background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2430);box-shadow:0 1px 2px rgba(20,24,33,.12)}
+.ls .ls-ptable2 :is(th,td){border-bottom:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 10%,transparent)!important;padding:0 14px;height:46px;font-size:14px;text-align:center!important}
+.ls .ls-ptable2 :is(th,td)+:is(th,td){border-left:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 10%,transparent)!important}
+.ls .ls-ptable2 thead th{height:42px;background:var(--kdn-surface-2,#f4f5f7);font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#3a4150);border-bottom:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 18%,transparent)!important;position:sticky;top:0;z-index:1}
+.ls .ls-ptable2 :is(th,td).l{text-align:left!important}.ls .ls-ptable2 :is(th,td).r{text-align:right!important}
+.ls .ls-ptable2 .c-no{width:64px}.ls .ls-ptable2 .c-sid{width:96px}.ls .ls-ptable2 .c-n{width:84px}.ls .ls-ptable2 .c-rate{width:240px}.ls .ls-ptable2 .c-tot{width:110px}
+.ls .ls-ptable2 tbody tr:nth-child(even) td{background:transparent}
+.ls .ls-ptable2 td.dim{color:var(--kdn-ink-soft,#3a4150);font-variant-numeric:tabular-nums}
+.ls .ls-ptable2 td b{font-weight:700;color:var(--kdn-ink,#1f2430)}
+.ls .ls-ptable2 td.num{font-weight:700;font-variant-numeric:tabular-nums;color:var(--kdn-ink,#1f2430)}
+.ls .ls-ptable2 td.num.zero{color:var(--kdn-muted,#5d6574);font-weight:500}.ls .ls-ptable2 td.num.miss{color:#b45309}
+.ls .ls-ptable2 .rt{display:inline-flex;align-items:center;gap:10px}
+.ls .ls-ptable2 .rt .ls-rate{width:120px;height:6px;margin:0;border-radius:99px;background:color-mix(in srgb,var(--kdn-ink,#1f2430) 10%,transparent)}
+.ls .ls-ptable2 .rt .ls-rate i{background:var(--kdn-accent,#cf4a12);border-radius:99px}
+.ls .ls-ptable2 .rt b{min-width:44px;font-variant-numeric:tabular-nums}
+.ls .ls-ptable2 tr.is-low .rt .ls-rate i{background:#d92d20}.ls .ls-ptable2 tr.is-low .rt b{color:#b42318}
+.ls .ls-ptable2 td.tot b{font-size:16px;font-weight:800;color:var(--kdn-ink,#1f2430);font-variant-numeric:tabular-nums}.ls .ls-ptable2 td.tot small{font-size:13px;color:var(--kdn-muted,#5d6574)}
+.ls .ls-ptable2 tr.is-low td.tot b{color:#b42318}
+.ls .ls-ptable2 tbody tr{cursor:pointer;transition:background .15s}.ls .ls-ptable2 tbody tr:hover td{background:color-mix(in srgb,var(--kdn-ink,#1f2430) 3.5%,var(--kdn-surface,#fff))}
+.ls .ls-ptable2 tbody tr:focus-visible{outline:2px solid var(--kdn-accent,#cf4a12);outline-offset:-2px}
+/* 다른 도장부 표(채점 등)에도 칸 구분선 */
+.ls .ls-table:not(.ls-board):not(.ls-ptable2) :is(th,td)+:is(th,td){border-left:1px solid color-mix(in srgb,var(--kdn-ink,#1f2430) 10%,transparent)}
+@media (prefers-reduced-motion:reduce){.ls .ls-sortseg button,.ls .ls-ptable2 tbody tr{transition:none}}
+@media (max-width:900px){.ls .ls-sortseg{margin-left:0}.ls .ls-sthead .kpis>div{min-width:0;padding:8px 12px}}
 
 `;
