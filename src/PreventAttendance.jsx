@@ -8,7 +8,7 @@ import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, pickSessionDates } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, pickSessionDates } from "./preventAttendance.js";
 
 const semesterNow = (d = new Date()) => (d.getMonth() + 1 >= 3 && d.getMonth() + 1 <= 7 ? "1" : "2");
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
@@ -1060,7 +1060,11 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   const cols = Array.from({ length: n }, (_, i) => i);
   const online = sessions.some(s => s.method === "온라인 콘텐츠");
   // 운영 표: 방법마다 운영한 시수(차시 시수의 합). 예전에 '정서지원'으로만 적은 차시는 따로 한 칸
-  const sumM = m => sessions.filter(s => s.method === m).reduce((a, s) => a + (Number(s.hours) || 0), 0);
+  // 교수부 프로그램(학습코칭 등)도 그 칸에 더해요: 학생마다 인정 시수가 다를 수 있어 들은 학생 중 가장 큰 값
+  const maxH = Number(Object.entries(data.maxHours || {}).find(([k]) => sameSubject(k, subject))?.[1]) || (credit || 1) * 3;
+  const progM = Object.fromEntries(takers.map(sid => [sid, programByMethod(data.programs?.[sid], subject, maxH)]));
+  const progTop = m => Math.max(0, ...takers.map(sid => progM[sid][m] || 0));
+  const sumM = m => sessions.filter(s => s.method === m).reduce((a, s) => a + (Number(s.hours) || 0), 0) + progTop(m);
   const legacyEmo = sumM("정서지원");
   const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
   const slots = [...takers, ...Array.from({ length: Math.max(0, 6 - takers.length) }, () => "")];
@@ -1077,7 +1081,7 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
     const tot = sid ? `<b>${sessionHours(sessions, sid).total}</b>` : "";
     return `<tr class="hi"><td rowspan="2">${k + 1}</td><td rowspan="2">${sid ? esc(sid) : ""}</td><td class="nm">${sid ? esc(nameOf(sid)) : ""}</td><td rowspan="2" class="lb"></td>${top.join("")}<td rowspan="2">${tot}</td></tr><tr class="lo"><td class="sg"></td>${bot.join("")}</tr>`;
   }).join("");
-  const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const prog = progFor(data.programs?.[sid], subject, Number(data.maxHours?.[subject]) || (credit || 1) * 3); return `<tr><td>${k + 1}</td><td>${esc(sid)}</td><td class="nm">${esc(nameOf(sid))}</td><td>${h["보충과제"]}</td>${online ? `<td>${h["온라인 콘텐츠"]}</td>` : ""}<td>${prog + h["정서지원"]}</td><td>${h["학습멘토링"]}</td><td>${h["기초학력 연계"]}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
+  const sum = takers.map((sid, k) => { const h = sessionHours(sessions, sid); const pm = progM[sid]; const g = m => pm[m] || 0; const prog = Object.values(pm).reduce((a, v) => a + v, 0); return `<tr><td>${k + 1}</td><td>${esc(sid)}</td><td class="nm">${esc(nameOf(sid))}</td><td>${h["보충과제"] + g("보충과제")}</td>${online ? `<td>${h["온라인 콘텐츠"]}</td>` : ""}<td>${h["정서지원"] + g("상담 프로그램") + g("학습코칭 프로그램") + g("두드림학교") + g("정서지원")}</td><td>${h["학습멘토링"] + g("학습멘토링")}</td><td>${h["기초학력 연계"] + g("기초학력 연계")}</td><td><b>${prog + h.total}</b></td></tr>`; }).join("");
   return `<section class="pg"><h1>${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 출석부</h1><p class="t">담당교사 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (인)</p>
   <table class="info"><colgroup><col class="i-cr"><col class="i-kd"><col>${online ? "<col>" : ""}<col><col><col>${legacyEmo ? "<col>" : ""}<col><col class="i-wide"></colgroup>
   <tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="${legacyEmo ? 4 : 3}">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
