@@ -3637,7 +3637,7 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
           </div>
         </div>
       </section>}
-      {shortcuts.length > 0 && <section aria-labelledby="kdn-dash-shortcuts" style={{ ...dash.shortcuts, marginTop: exam ? 16 : 28, gap: 12 }}>
+      {shortcuts.length > 0 && <section aria-labelledby="kdn-dash-shortcuts" className={student ? "" : "kdh-shortcuts"} style={{ ...dash.shortcuts, marginTop: exam ? 16 : 28, gap: 12 }}>
         <h2 id="kdn-dash-shortcuts" style={dash.h2}>바로가기{exam && <small className="kdn-dash-zone-note">시험 기간이라 성적 메뉴를 앞으로 꺼냈어요</small>}</h2>
         <div style={exam ? { ...dash.grid, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" } : dash.grid}>
           {exam && <div className="kdn-dash-zone">
@@ -3664,47 +3664,110 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
   );
 }
 
-// 선생님 홈 위쪽: 큰 홍보 문구 대신 '오늘' 정보(인사·시각·수업 상태 / 다가오는 일정 / 학생 바로 찾기)를 한 줄 카드로.
+// 선생님 홈 위쪽(design-taste-frontend): 학교 사진 위 큰 시계 + 지금 교시 진행 막대, 아래 '다가오는 일정' 표와 '학생 바로 찾기'.
+// 사진은 public/school-corridor.webp(Wikimedia Commons "Habu Elementary School 1st Building Corridor", Sanjo, CC BY-SA 4.0 — 아래 한 줄 출처, 광덕고 사진으로 바꿀 자리). 사진은 아주 천천히 다가오고(30초), 멈춤 버튼과 '움직임 줄이기' 설정을 따라요.
 function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStudent, onNavigate, onOpenStudentView }) {
   const slot = lessonSlotAt(now);
   const status = slot ? (slot.state === "now" ? `${slot.period}교시 수업 중` : `다음 ${slot.period}교시 ${clockText(slot.start)}`) : (now.getDay() === 0 || now.getDay() === 6 ? "주말" : "오늘 수업 끝");
+  const mins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const progress = slot && slot.state === "now" ? Math.min(100, Math.max(0, ((mins - slot.start) / LESSON_MINUTES) * 100)) : null;
+  const left = slot && slot.state === "now" ? Math.max(0, Math.ceil(slot.start + LESSON_MINUTES - mins)) : null;
   const events = upcomingAcademicEvents(academicCalendar, now, 5);
   const md = time => { const d = new Date(time); return `${d.getMonth() + 1}.${d.getDate()}(${WEEKDAY_KO[d.getDay()]})`; };
   const hour = now.getHours();
   const hello = hour < 11 ? "좋은 아침이에요" : hour < 17 ? "오늘도 힘내세요" : "오늘도 수고 많으셨어요";
-  return <section className="kdn-today" aria-label="오늘">
-    <style>{`.kdn-today{display:grid;grid-template-columns:1.05fr 1.25fr 1fr;gap:14px;margin-top:6px}
-.kdn-today>div{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px;border-radius:20px;background:var(--kdn-surface);border:1px solid var(--kdn-line)}
-.kdn-today .k{font-size:12.5px;font-weight:800;color:var(--kdn-muted);letter-spacing:.02em}
-.kdn-today .hi b{font-size:22px;line-height:1.3;color:var(--kdn-ink)}.kdn-today .hi .clock{font-size:40px;font-weight:900;letter-spacing:-.02em;color:var(--kdn-ink);font-variant-numeric:tabular-nums;line-height:1}
-.kdn-today .hi .clock small{font-size:16px;color:var(--kdn-muted);margin-left:4px}
-.kdn-today .chips{display:flex;flex-wrap:wrap;gap:6px}.kdn-today .chips em{font-style:normal;padding:3px 10px;border-radius:99px;background:var(--kdn-surface-2);border:1px solid var(--kdn-line);font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft)}.kdn-today .chips em.on{background:var(--kdn-accent);border-color:transparent;color:var(--kdn-accent-ink,#fff)}
-.kdn-today .ev ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.kdn-today .ev li{display:grid;grid-template-columns:78px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--kdn-surface-2)}
-.kdn-today .ev li .dt{font-size:12.5px;font-weight:800;color:var(--kdn-muted);font-variant-numeric:tabular-nums}.kdn-today .ev li b{font-size:14px;color:var(--kdn-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kdn-today .ev li em{font-style:normal;font-size:12px;font-weight:900;padding:2px 8px;border-radius:99px;background:var(--kdn-surface);color:var(--kdn-ink-soft);border:1px solid var(--kdn-line)}
-.kdn-today .ev li em.soon{background:color-mix(in srgb,#d97706 18%,transparent);color:#f59e0b;border-color:transparent}.kdn-today .ev li em.now{background:color-mix(in srgb,#16a34a 20%,transparent);color:#22c55e;border-color:transparent}
-.kdn-today .ev .none{font-size:13.5px;color:var(--kdn-muted)}
-.kdn-today .lnk{margin-top:auto;align-self:flex-start;border:0;background:none;padding:0;color:var(--kdn-accent);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
-@media (max-width:1100px){.kdn-today{grid-template-columns:1fr 1fr}.kdn-today>div:last-child{grid-column:1/-1}}`}</style>
-    <div className="hi">
-      <span className="k">{now.getFullYear()}. {now.getMonth() + 1}. {now.getDate()}. {WEEKDAY_KO[now.getDay()]}요일</span>
-      <span className="clock">{twoDigits(now.getHours())}:{twoDigits(now.getMinutes())}<small>{twoDigits(now.getSeconds())}</small></span>
-      <b>{name ? `${name} 선생님, ` : ""}{hello}</b>
-      <span className="chips"><em className="on">{semester === "sem2" ? "2학기" : "1학기"}</em><em>{status}</em>{roleLabel && <em>{roleLabel}</em>}</span>
+  const [still, setStill] = useState(() => { try { return localStorage.getItem("kd_home_still") === "1"; } catch { return false; } });
+  const toggleStill = () => setStill(v => { const nv = !v; try { localStorage.setItem("kd_home_still", nv ? "1" : "0"); } catch { /* 이 기기에만 */ } return nv; });
+  return <section className="kdh" aria-label="오늘">
+    <style>{STAFF_HOME_CSS}</style>
+    <div className={`kdh-hero${still ? " is-still" : ""}`} data-enter>
+      <div className="kdh-photo" aria-hidden="true"><img src="/school-corridor.webp" srcSet="/school-corridor-1280.webp 1280w, /school-corridor.webp 2560w" sizes="(max-width: 900px) 100vw, 1240px" alt="" decoding="async" onError={e => { e.currentTarget.style.display = "none"; }} /></div>
+      <div className="kdh-panel">
+        <span className="date">{now.getFullYear()}년 {now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAY_KO[now.getDay()]}요일</span>
+        <span className="clock" aria-label={`지금 ${now.getHours()}시 ${now.getMinutes()}분`}>{twoDigits(now.getHours())}<i>:</i>{twoDigits(now.getMinutes())}<small>{twoDigits(now.getSeconds())}</small></span>
+        <p className="hi">{name ? `${name} 선생님, ` : ""}{hello}</p>
+        <div className="now">
+          <span className="st"><b>{semester === "sem2" ? "2학기" : "1학기"}</b><em>{status}</em>{left !== null && <em>{left}분 남음</em>}{roleLabel && <em className="role">{roleLabel}</em>}</span>
+          {progress !== null && <span className="bar" role="progressbar" aria-label={`${slot.period}교시 진행`} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${progress}%` }} /></span>}
+        </div>
+      </div>
+      <button type="button" data-kdn-bare className="kdh-pause" onClick={toggleStill} aria-pressed={still} aria-label={still ? "배경 사진 움직임 다시 켜기" : "배경 사진 움직임 멈추기"} title={still ? "움직임 켜기" : "움직임 멈추기"}>{still ? "▶" : "❚❚"}</button>
     </div>
-    <div className="ev">
-      <span className="k">다가오는 일정</span>
-      {events.length ? <ul>{events.map(event => <li key={`${event.date}-${event.label}`}><span className="dt">{md(event.start)}</span><b title={event.label}>{event.label}</b><em className={event.ongoing ? "now" : event.days <= 7 ? "soon" : ""}>{event.ongoing ? "진행 중" : event.days === 0 ? "D-DAY" : `D-${event.days}`}</em></li>)}</ul>
-        : <span className="none">45일 안에 등록된 학사일정이 없어요.</span>}
-      <button type="button" data-kdn-bare className="lnk" onClick={() => fireOverlay("kd:calendar")}>학사일정 달력 열기 ›</button>
+    <div className="kdh-row">
+      <section className="kdh-card kdh-ev" aria-labelledby="kdh-ev-h">
+        <header><h2 id="kdh-ev-h">다가오는 일정</h2><button type="button" data-kdn-bare className="kdh-link" onClick={() => fireOverlay("kd:calendar")}>학사일정 달력 열기 <ArrowRight size={15} /></button></header>
+        {events.length ? <table className="kdh-table"><thead><tr><th scope="col">날짜</th><th scope="col">일정</th><th scope="col" className="r">남은 날</th></tr></thead>
+          <tbody>{events.map(event => <tr key={`${event.date}-${event.label}`}><td className="dt">{md(event.start)}</td><td className="nm" title={event.label}>{event.label}</td><td className="r"><em className={event.ongoing ? "now" : event.days <= 7 ? "soon" : ""}>{event.ongoing ? "진행 중" : `D-${event.days}`}</em></td></tr>)}</tbody></table>
+          : <p className="none">45일 안에 등록된 학사일정이 없어요.</p>}
+      </section>
+      <section className="kdh-card kdh-st" aria-label="학생 바로 찾기">
+        <DashboardStudentCard student={openStudent} onSearch={() => onNavigate("grades", { focusSearch: true })} onOpenStudentView={onOpenStudentView} />
+        <button type="button" data-kdn-bare className="kdh-link" onClick={() => onOpenStudentView("susiNaviBeta")}>2027 수시 NAVI 열기 <ArrowRight size={15} /></button>
+      </section>
     </div>
-    <div className="st">
-      <DashboardStudentCard student={openStudent} onSearch={() => onNavigate("grades", { focusSearch: true })} onOpenStudentView={onOpenStudentView} />
-      <button type="button" data-kdn-bare className="lnk" onClick={() => onOpenStudentView("susiNaviBeta")}>2027 수시 NAVI 열기 ›</button>
-    </div>
+    <p className="kdh-credit">{PHOTO_CREDIT}</p>
   </section>;
 }
+const PHOTO_CREDIT = "배경 사진: Sanjo, Wikimedia Commons, CC BY-SA 4.0";
+const STAFF_HOME_CSS = `
+.kdh-credit{margin:0;font-size:13px;color:var(--kdn-muted);text-align:left}
+.kdh{display:grid;gap:16px;margin-top:6px;--kdh-k:18 16 14;--kdh-w:255 255 255}
+.kdh-hero{position:relative;min-height:340px;border-radius:20px;overflow:hidden;isolation:isolate;background:rgb(var(--kdh-k));display:flex;align-items:flex-end}
+.kdh-photo{position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 120% at 80% 10%,#5b4a3a 0%,#2a2622 70%)}
+.kdh-photo img{width:100%;height:100%;object-fit:cover;object-position:center 55%;transform-origin:50% 55%;animation:kdh-drift 30s ease-in-out infinite alternate}
+.kdh-hero.is-still .kdh-photo img{animation:none}
+@keyframes kdh-drift{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,0)}}
+.kdh-hero[data-enter] .kdh-panel{animation:kdh-in .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes kdh-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.kdh-panel{margin:24px;padding:22px 26px 20px;min-width:min(420px,calc(100% - 48px));border-radius:14px;background:rgb(var(--kdh-k) / .88);color:rgb(var(--kdh-w));display:grid;gap:6px}
+.kdh-panel .date{font-size:14px;font-weight:600;color:rgb(var(--kdh-w) / .82)}
+.kdh-panel .clock{color:rgb(var(--kdh-w));font-size:clamp(56px,6vw,84px);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kdh-panel .clock i{font-style:normal;animation:kdh-blink 2s steps(1) infinite}
+.kdh-panel .clock small{margin-left:8px;font-size:22px;font-weight:700;color:rgb(var(--kdh-w) / .62)}
+@keyframes kdh-blink{50%{opacity:.35}}
+.kdh-panel .hi{margin:6px 0 0;font-size:19px;font-weight:700;color:rgb(var(--kdh-w))}
+.kdh-panel .now{display:grid;gap:10px;margin-top:6px}
+.kdh-panel .st{display:flex;flex-wrap:wrap;gap:6px}
+.kdh-panel .st b,.kdh-panel .st em{font-style:normal;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:700;background:rgb(var(--kdh-w) / .14);color:rgb(var(--kdh-w))}
+.kdh-panel .st b{background:var(--kdn-accent,#cf4a12)}
+.kdh-panel .bar{display:block;height:4px;border-radius:99px;background:rgb(var(--kdh-w) / .2);overflow:hidden}
+.kdh-panel .bar i{display:block;height:100%;border-radius:99px;background:rgb(var(--kdh-w));transition:width 1s linear}
+.kdh-pause{position:absolute;right:16px;bottom:16px;width:40px;height:40px;border-radius:99px;border:0;background:rgb(var(--kdh-k) / .62);color:rgb(var(--kdh-w));font-size:12px;cursor:pointer;transition:background .15s,transform .12s}
+.kdh-pause:hover{background:rgb(var(--kdh-k) / .86)}.kdh-pause:active{transform:scale(.94)}
+.kdh-row{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.kdh-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px 22px;border-radius:16px;background:var(--kdn-surface);border:1px solid var(--kdn-line)}
+.kdh-card header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kdh-card h2{margin:0;font-size:17px;font-weight:800;color:var(--kdn-ink)}
+.kdh-link{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;border:0;background:none;padding:0;color:var(--kdn-accent-text,var(--kdn-accent));font:inherit;font-size:14px;font-weight:700;cursor:pointer;background-image:linear-gradient(currentColor,currentColor);background-size:0 1.5px;background-position:0 100%;background-repeat:no-repeat;transition:background-size .2s}
+.kdh-link:hover{background-size:100% 1.5px}
+.kdh-st .kdh-link{margin-top:auto}
+.kdh-table{width:100%;border-collapse:collapse;font-size:15px}
+.kdh .kdh-table th{padding:0 12px 8px;text-align:left!important;font-size:13px;font-weight:600;color:var(--kdn-muted);border-bottom:1px solid color-mix(in srgb,var(--kdn-ink) 16%,transparent)}
+.kdh .kdh-table td{text-align:left!important;padding:11px 12px;border-bottom:1px solid color-mix(in srgb,var(--kdn-ink) 10%,transparent);color:var(--kdn-ink)}
+.kdh-table tr:last-child td{border-bottom:0}
+.kdh-table th+th,.kdh-table td+td{border-left:1px solid color-mix(in srgb,var(--kdn-ink) 10%,transparent)}
+.kdh-table td.dt{width:96px;font-size:14px;font-weight:600;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kdh-table td.nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:0}
+.kdh .kdh-table .r{width:92px;text-align:right!important}
+.kdh-table td em{font-style:normal;font-size:13px;font-weight:800;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
+.kdh-table td em.soon{color:#b45309}.kdh-table td em.now{color:#15803d}
+[data-kd-ui="dark"] .kdh-table td em.soon{color:#fbbf24}[data-kd-ui="dark"] .kdh-table td em.now{color:#4ade80}
+.kdh-table tbody tr{transition:background .15s}.kdh-table tbody tr:hover{background:color-mix(in srgb,var(--kdn-ink) 3%,transparent)}
+.kdh .none{margin:0;font-size:15px;color:var(--kdn-ink-soft)}
+/* 바로가기: 만화 그림 빼고 글자 중심 카드(마우스 올리면 2px 떠오름) */
+.kdh-shortcuts h2{font-size:20px!important;font-weight:800!important}
+.kdh-shortcuts .kdn-sc{min-height:0!important;padding:18px 20px!important;border-radius:16px!important;gap:6px!important;background:var(--kdn-surface)!important;border:1px solid var(--kdn-line)!important;box-shadow:none!important;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease!important}
+.kdh-shortcuts .kdn-sc:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--kdn-ink) 28%,var(--kdn-line))!important;box-shadow:0 6px 18px rgba(20,24,33,.08)!important}
+.kdh-shortcuts .kdn-sc:active{transform:translateY(0) scale(.99)}
+.kdh-shortcuts .kdn-sc-illo{display:none!important}
+.kdh-shortcuts .kdn-sc-title{font-size:17px!important;font-weight:800!important;color:var(--kdn-ink)!important}
+.kdh-shortcuts .kdn-sc-desc{font-size:14px!important;line-height:1.5!important;color:var(--kdn-ink-soft)!important;max-width:none!important}
+.kdh-shortcuts .kdn-sc-arrow{transition:transform .18s ease}.kdh-shortcuts .kdn-sc:hover .kdn-sc-arrow{transform:translateX(3px)}
+@media (prefers-reduced-motion:reduce){.kdh-shortcuts .kdn-sc,.kdh-shortcuts .kdn-sc-arrow{transition:none!important}.kdh-shortcuts .kdn-sc:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.kdh-photo img,.kdh-panel .clock i,.kdh-hero[data-enter] .kdh-panel{animation:none}.kdh-panel .bar i{transition:none}}
+@media (max-width:1100px){.kdh-row{grid-template-columns:1fr}}
+@media (max-width:640px){.kdh-hero{min-height:280px}.kdh-panel{margin:12px;padding:16px 18px;min-width:0;width:calc(100% - 24px)}}
+`;
 
 const WEEK_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 function MobileDashboard({ onOpenRecords = null, student, name, lesson, openStudent, onNavigate, onOpenStudentView, shortcuts = [], exam, examZone = [], now, academicCalendar }) {
@@ -3922,7 +3985,7 @@ function LoginOrSignup({ attemptLogin, showToast, renderSignup, variant = "" }) 
 }
 
 // 첫 화면: 학교 사진 배경 + 왼쪽 소개 글 + 오른쪽 로그인 카드.
-// 배경 사진은 public/login-bg.webp(없으면 따뜻한 햇살 색 배경)로, 사진을 바꾸려면 그 파일만 바꾸면 돼요.
+// 배경 사진은 public/school-corridor.webp(없으면 따뜻한 햇살 색 배경). 학교 사진으로 바꾸려면 그 파일과 PHOTO_CREDIT만 바꾸면 돼요.
 function NewUiLanding({ attemptLogin, showToast, renderSignup }) {
   const [guide, setGuide] = useState(false);
   useEffect(() => { if (!guide) return undefined; const esc = e => { if (e.key === "Escape") setGuide(false); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [guide]);
@@ -3945,7 +4008,7 @@ function NewUiLanding({ attemptLogin, showToast, renderSignup }) {
         </section>
       </main>
       <footer className="kdl-foot">
-        <span>광덕고등학교 · KDTIME{SITE_TITLE.includes("BETA") ? " [BETA]" : ""}</span>
+        <span>광덕고등학교 · KDTIME{SITE_TITLE.includes("BETA") ? " [BETA]" : ""} · {PHOTO_CREDIT}</span>
         <span>이동수업 시간표 · 성적·진학 · 학급 공지 · 선생님 ZONE</span>
       </footer>
       {guide && <div className="kdl-modal" role="dialog" aria-modal="true" aria-label="이용 안내" onClick={e => { if (e.target === e.currentTarget) setGuide(false); }}>
@@ -3963,7 +4026,7 @@ const LANDING_CSS = `
 .kdl-field input{width:100%;min-width:0}.kdl .kd-social-row>*{min-width:0}
 .kdl{position:relative;min-height:100vh;display:flex;flex-direction:column;color:#fff;isolation:isolate;overflow:hidden}
 .kdl-bg{position:absolute;inset:0;z-index:-1;background-color:#3b2c20;
-  background-image:linear-gradient(90deg,rgba(18,14,10,.78) 0%,rgba(18,14,10,.52) 38%,rgba(18,14,10,.12) 70%,rgba(18,14,10,.05) 100%),url(/login-bg.webp),
+  background-image:linear-gradient(90deg,rgba(18,14,10,.78) 0%,rgba(18,14,10,.52) 38%,rgba(18,14,10,.12) 70%,rgba(18,14,10,.05) 100%),url(/school-corridor.webp),
   repeating-linear-gradient(115deg,rgba(255,226,170,.0) 0 70px,rgba(255,226,170,.10) 70px 110px,rgba(255,226,170,0) 110px 190px),
   radial-gradient(120% 90% at 78% 30%,#d9a066 0%,#8a5a34 38%,#3b2c20 75%);
   background-size:cover,cover,auto,cover;background-position:center,center,center,center;background-repeat:no-repeat,no-repeat,repeat,no-repeat}
@@ -4007,7 +4070,7 @@ const LANDING_CSS = `
 .kdl-sheet li b{display:block;font-size:15.5px}.kdl-sheet li small{display:block;font-size:14px;line-height:1.55;color:var(--kdn-ink-soft,#3a4150)}
 .kdl-sheet p{margin:16px 0 0;font-size:13.5px;color:var(--kdn-muted,#5d6574)}
 @media (max-width:860px){.kdl-main{padding-top:8px;gap:26px}.kdl-copy{flex-basis:100%}.kdl-card{margin:0 auto;padding:28px 22px 22px}.kdl-brand>span:last-child,.kdl-brand>i{display:none}.kdl-foot span:last-child{display:none}
-  .kdl-bg{background-image:linear-gradient(180deg,rgba(18,14,10,.75) 0%,rgba(18,14,10,.45) 50%,rgba(18,14,10,.6) 100%),url(/login-bg.webp),repeating-linear-gradient(115deg,rgba(255,226,170,0) 0 70px,rgba(255,226,170,.10) 70px 110px,rgba(255,226,170,0) 110px 190px),radial-gradient(120% 90% at 78% 30%,#d9a066 0%,#8a5a34 38%,#3b2c20 75%)}}
+  .kdl-bg{background-image:linear-gradient(180deg,rgba(18,14,10,.75) 0%,rgba(18,14,10,.45) 50%,rgba(18,14,10,.6) 100%),url(/school-corridor-1280.webp),repeating-linear-gradient(115deg,rgba(255,226,170,0) 0 70px,rgba(255,226,170,.10) 70px 110px,rgba(255,226,170,0) 110px 190px),radial-gradient(120% 90% at 78% 30%,#d9a066 0%,#8a5a34 38%,#3b2c20 75%)}}
 `;
 
 const LANDING_FEATURES = [
