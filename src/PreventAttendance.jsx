@@ -3,7 +3,7 @@
 // → ③ 출결 입력(남은 등교일 표·달력) → ④ 예방지도 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, BookOpen, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Users, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
@@ -522,14 +522,40 @@ function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onS
 
 // ── ④ 추가학습 출석부: 학생별(학생 → 과목마다 남은 인정 시수만큼) · 과목별(기존 표) ──
 function BookStep(props) {
-  const view = props.ui?.book === "subject" ? "subject" : "student";
+  const view = ["subject", "teachers"].includes(props.ui?.book) ? props.ui.book : "student";
   const setView = v => { if (v !== view) props.nav({ ui: { book: v } }); };
   return <>
-    <div className="kpa-bigtabs" role="tablist">{[["student", "학생별로 만들기", "학생 한 명을 골라 과목마다 예방지도 날짜를 채워요", User], ["subject", "과목별 출석부", "과목 하나의 출석부를 보고 고치고 인쇄해요", ClipboardCheck]].map(([k, l, d, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={20} className="ic" /><span><b>{l}</b><small>{d}</small></span></button>)}</div>
-    <div className="kpa-bar" hidden>
-      <small>{view === "student" ? `학생을 고르면 과목마다 최대 인정 시수(추가학습 시수의 ${props.linkRate}%)에서 교수부 프로그램과 이미 적은 예방지도를 빼고, 남은 만큼 그 학생이 등교한 날로 채워요.` : "과목 하나의 예방지도 출석부를 표로 보고 고쳐요. 인쇄도 여기서 해요."}</small></div>
-    <div className="kpa-pane" key={view}>{view === "student" ? <StudentBook {...props} /> : <SubjectBook {...props} onOpenStudent={sid => props.nav({ focus: sid, ui: { book: "student" } }, { top: true })} />}</div>
+    <div className="kpa-bigtabs is-3" role="tablist">{[["student", "학생별로 만들기", "학생 한 명을 골라 과목마다 예방지도 날짜를 채워요", User], ["subject", "과목별 출석부", "과목 하나의 출석부를 보고 고치고 인쇄해요", ClipboardCheck], ["teachers", "담당 교사", "학생마다 담당 교사를 적어 교사별로 출석부를 나눠요", Users]].map(([k, l, d, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={20} className="ic" /><span><b>{l}</b><small>{d}</small></span></button>)}</div>
+    <div className="kpa-pane" key={view}>{view === "student" ? <StudentBook {...props} /> : view === "teachers" ? <TeacherTab {...props} /> : <SubjectBook {...props} onOpenStudent={sid => props.nav({ focus: sid, ui: { book: "student" } }, { top: true })} />}</div>
   </>;
+}
+// 담당 교사 탭: 과목마다 학생별 담당 교사를 적어요. 인쇄할 때 같은 교사는 한 출석부로, 다른 교사는 교사마다 따로 나와요.
+function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, subjects }) {
+  const subject = subjects.find(x => x === ui.tsub) || subjects[0] || "";
+  const takers = sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject)));
+  const groups = groupByTeacher(data, subject, takers);
+  const sess = subjSessions(data.sessions, subject);
+  const printN = groupByTeacher(data, subject, takers.filter(sid => sess.some(x => x.attend?.[sid]))).length;
+  const own = teacherOfMap(data, subject);
+  const known = [...new Set([...Object.values(data.teacherOf || {}).flatMap(m => Object.values(m || {})), ...Object.values(data.teachers || {}), ...sids.flatMap(sid => (data.students[sid].subjects || []).map(r => r.teacher))].map(x => String(x || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+  const [all, setAll] = useState("");
+  const setOne = (sid, name) => save(v => { const tm = { ...(v.teacherOf || {}) }; const m = { ...(tm[subject] || {}) }; if (name.trim()) m[sid] = name.trim(); else delete m[sid]; tm[subject] = m; return { ...v, teacherOf: tm }; });
+  const setAllTo = name => save(v => { const tm = { ...(v.teacherOf || {}) }; tm[subject] = Object.fromEntries(takers.map(sid => [sid, name.trim()]).filter(([, n]) => n)); return { ...v, teacherOf: tm }; }, name.trim() ? `${subject} 학생 ${takers.length}명을 모두 ${name.trim()} 선생님으로 적었어요.` : "직접 적은 담당 교사를 모두 지웠어요.");
+  const source = sid => own[sid] ? "직접 적음" : Object.entries(data.teachers || {}).some(([k, t]) => sameSubject(k, subject) && t) ? "과목 기본" : fileTeacher(data, subject, sid) ? "나이스 파일" : "";
+  if (!subject) return <p className="kpa-none">과목이 없어요. ① 자료 올리기에서 이수 현황 파일을 올려 주세요.</p>;
+  return <section className="kpa-card kpa-tt">
+    <header className="kpa-tt-h">
+      <label className="fld"><span>과목</span><select value={subject} onChange={e => setUi({ tsub: e.target.value })}>{subjects.map(x => <option key={x}>{x}</option>)}</select></label>
+      <div className="grp" aria-label="교사별 인원">{groups.map(g => <span key={g.teacher || "_"} className={g.teacher ? "" : "none"}><b>{g.teacher || "담당 교사 없음"}</b>{g.sids.length}명</span>)}</div>
+      <div className="all"><label className="fld"><span>모든 학생을 한 교사로</span><input value={all} list="kpa-tt-names" onChange={e => setAll(e.target.value)} placeholder="선생님 이름" /></label><button type="button" data-kdn-bare className="kpa-btn" onClick={() => setAllTo(all)}><Check size={15} /> 모두 적기</button></div>
+    </header>
+    <p className="kpa-tt-note">인쇄하면 <b>같은 교사</b>의 학생은 출석부·총괄표 한 부에, <b>교사가 다르면</b> 교사마다 따로 나와요. {printN ? <>지금 이 과목은 예방지도에 참여한 학생 기준 <b>{printN}부</b>로 나뉘어요.</> : "아직 이 과목 예방지도에 참여한 학생이 없어요."}</p>
+    <datalist id="kpa-tt-names">{known.map(n => <option key={n} value={n} />)}</datalist>
+    <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="no">번호</th><th className="l">학생</th><th className="l">담당 교사</th><th className="l src">어디서 왔나</th></tr></thead>
+      <tbody>{takers.map((sid, i) => <tr key={sid}><td className="no">{i + 1}</td><td className="l"><b>{label(sid)}</b></td>
+        <td className="l"><CommitInput value={own[sid] || ""} list="kpa-tt-names" placeholder={teacherFor(data, subject, sid) || "선생님 이름"} aria-label={`${label(sid)} 담당 교사`} onCommit={val => setOne(sid, val)} /></td>
+        <td className="l src">{source(sid) || "–"}</td></tr>)}</tbody></table></div>
+  </section>;
 }
 const shuffled = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 // 학기 기간: 1학기 3월 초~6월 말, 2학기 8월 개학~12월
@@ -547,6 +573,14 @@ const semRange = (year, sem, cal) => {
 const mdS = iso => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 const spanLabel = s => (s.to ? `${mdS(s.date)}~${s.to.slice(5, 7) === s.date.slice(5, 7) ? Number(s.to.slice(8, 10)) : mdS(s.to)}` : mdS(s.date));
 // 같은 과목이 다른 표기(예: 미적분I / 미적분Ⅰ)로 따로 저장돼 있어도 한 과목으로 모아 읽고, 쓸 때는 한 이름으로 합쳐요
+// 학생마다 담당 교사: 담당 교사 탭에서 적은 이름 → 과목 기본 담당교사 → 나이스 파일의 담당 교사
+const teacherOfMap = (data, subject) => Object.entries(data.teacherOf || {}).filter(([k]) => sameSubject(k, subject)).reduce((a, [, m]) => ({ ...a, ...(m || {}) }), {});
+const fileTeacher = (data, subject, sid) => ((data.students?.[sid]?.subjects || []).find(r => sameSubject(r.subject, subject)) || {}).teacher || "";
+const teacherFor = (data, subject, sid) => String(teacherOfMap(data, subject)[sid] || Object.entries(data.teachers || {}).find(([k]) => sameSubject(k, subject))?.[1] || fileTeacher(data, subject, sid) || "").trim();
+// 교사별로 묶기: 같은 교사면 한 묶음(한 출석부), 다르면 교사마다 따로
+const groupByTeacher = (data, subject, sidList) => { const g = new Map(); sidList.forEach(sid => { const t = teacherFor(data, subject, sid); if (!g.has(t)) g.set(t, []); g.get(t).push(sid); }); return [...g.entries()].map(([teacher, list]) => ({ teacher, sids: list })).sort((a, b) => (a.teacher ? 0 : 1) - (b.teacher ? 0 : 1) || a.teacher.localeCompare(b.teacher, "ko")); };
+// 인쇄할 출석부 묶음: 교사마다 그 교사 학생이 들은 차시만
+const teacherBooks = ({ data, subject, sessions, sids: list, base }) => groupByTeacher(data, subject, list).map(g => { const ss = sessions.filter(s => g.sids.some(x => s.attend?.[x])); return { ...base, subject, teacher: g.teacher, sessions: ss, takers: g.sids.filter(x => ss.some(s => s.attend?.[x])) }; }).filter(b => b.takers.length);
 const subjKeys = (sessions, subject) => Object.keys(sessions || {}).filter(k => sameSubject(k, subject));
 const subjSessions = (sessions, subject) => subjKeys(sessions, subject).flatMap(k => sessions[k] || []).sort((a, b) => String(a.date).localeCompare(String(b.date)));
 const withSubjSessions = (v, subject, fn) => { const ss = { ...(v.sessions || {}) }; const cur = subjSessions(ss, subject); subjKeys(ss, subject).forEach(k => { delete ss[k]; }); ss[subject] = fn(cur); return { ...v, sessions: ss }; };
@@ -664,8 +698,9 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
   const printMine = () => {
     const keys = rows.filter(r => r.saved.length).map(r => r.key);
     if (!keys.length) { showToast("인쇄할 출석부가 없어요. 먼저 채워서 저장해 주세요.", "error"); return; }
-    printBooks(keys.map(key => { const sessions = subjSessions(data.sessions, key).filter(s => Object.values(s.attend || {}).some(Boolean)); const takers = sids.filter(x => sessions.some(s => s.attend?.[x])); const row = rows.find(r => r.key === key).row;
-      return { year, sem, subject: key, teacher: data.teachers?.[key] || row.teacher || "", sessions, takers, nameOf, data, credit: creditOf(row) }; }), `${label(sid)} 예방지도 출석부`);
+    // 학생별 출석부: 이 학생이 들은 차시만, 이 학생 한 명만(같은 날 다른 학생이 함께 들어도 넣지 않아요)
+    printBooks(keys.map(key => { const sessions = subjSessions(data.sessions, key).filter(s => s.attend?.[sid]); const row = rows.find(r => r.key === key).row;
+      return { year, sem, subject: key, teacher: teacherFor(data, key, sid), sessions, takers: [sid], nameOf, data, credit: creditOf(row) }; }), `${label(sid)} 예방지도 출석부`);
   };
   const savedItems = rows.flatMap(r => r.saved.map(s => ({ key: r.key, subject: r.row.subject, date: s.date, method: s.method, kind: "saved" })));
   const removeItem = it => setPlan(pl => ({ ...pl, items: pl.items.filter(x => x !== it) }));
@@ -819,12 +854,14 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   const setSessions = fn => save(v => withSubjSessions(v, subject, fn));
   const setMethod = (idList, m, msg) => { const set = new Set(idList); save(v => withSubjSessions(v, subject, l => l.map(x => set.has(x.id) ? { ...x, method: m } : x)), msg); };
   const teacher = data.teachers?.[subject] || rowOf(takers[0])?.teacher || "";
+  const tGroups = groupByTeacher(data, subject, takers.filter(sid => sessions.some(x => x.attend?.[sid])));
   // 학생마다 더 인정받을 수 있는 시수: 최대 인정(운영 기준 × 비율) − 프로그램 − 이미 받은 예방지도
   const cap = Math.floor((maxH * linkRate) / 100);
   const room = sid => Math.max(0, cap - progFor(data.programs?.[sid], subject, maxH) - sessionHours(sessions, sid).total);
   // 예방지도를 넣을 학생: 처음엔 이 과목에서 위험·미도달이면서 더 넣을 시수가 있는 학생
   const riskSids = () => takers.filter(sid => { const st = statusOf(sid, rowOf(sid)); return room(sid) > 0 && (st.status === "fail" || (st.status === "possible" && st.safe <= 2)); });
-  const pickSet = chosen || new Set(riskSids());
+  // 처음엔 아무도 고르지 않아요(고른 학생만 들어가게). 위험·미도달 학생은 위 버튼으로 한 번에 고를 수 있어요.
+  const pickSet = chosen || new Set();
   const targets = takers.filter(sid => pickSet.has(sid));
   const togglePick = sid => setChosen(() => { const n = new Set(pickSet); if (n.has(sid)) n.delete(sid); else n.add(sid); return n; });
   const autoFill = () => {
@@ -864,10 +901,10 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     <div className="kpa-card">
       <div className="kpa-row">
         <label className="fld"><span>과목</span><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
-        <label className="fld"><span>담당교사</span><CommitInput value={teacher} placeholder="선생님 이름" onCommit={val => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: val.trim() } }))} /></label>
+        <label className="fld"><span>기본 담당교사</span><CommitInput value={teacher} placeholder="선생님 이름" onCommit={val => save(v => ({ ...v, teachers: { ...(v.teachers || {}), [subject]: val.trim() } }))} /></label>
         <label className="fld"><span>추가학습 시수</span><CommitInput type="number" min="0" value={String(maxH)} onCommit={val => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(val) || 0 } }))} style={{ width: 80 }} /></label>
         <span className="kpa-chip-info">{credit}학점 × 3 = <b>{credit * 3}시수</b> · 최대 인정 <b>{cap}시수</b>({linkRate}%)</span>
-        <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => printBook({ year, sem, subject, teacher, sessions, takers: takers.filter(sid => sessions.some(x => x.attend?.[sid])), nameOf, data, credit })}><Printer size={15} /> 출석부·총괄표 인쇄</button>
+        <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => { const books = teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); if (!books.length) { showToast("예방지도에 참여한 학생이 없어서 인쇄할 출석부가 없어요.", "error"); return; } printBooks(books, `${subject} 예방지도 출석부`); }}><Printer size={15} /> 출석부·총괄표 인쇄{tGroups.length > 1 ? ` (교사 ${tGroups.length}명 · ${tGroups.length}부)` : ""}</button>
       </div>
     </div>
     <div className="kpa-tbin" role="group" aria-label="채우기 설정"><span className="t">채우기 설정</span>
@@ -981,7 +1018,6 @@ function printBooks(list, title) {
   <script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
-const printBook = b => printBooks([b], `${b.subject} 예방지도 출석부`);
 
 const CSS = `
 .kpa{--ka:var(--kdn-accent,#ea580c);--kl:var(--kdn-line,#e5e7eb);--ks:var(--kdn-surface,#fff);--ks2:var(--kdn-surface-2,#f4f5f7);--ki:var(--kdn-ink,#111827);--kis:var(--kdn-ink-soft,#4b5563);--km:var(--kdn-muted,#6b7280);
@@ -1473,6 +1509,24 @@ const CSS = `
 .kpa .kpa-utabs button em{font-style:normal;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ki) 8%,transparent);font-size:13px;font-weight:700;color:var(--kis);font-variant-numeric:tabular-nums}
 .kpa .kpa-utabs button.on em{background:color-mix(in srgb,var(--ka) 14%,var(--ks));color:var(--ka)}
 @media (prefers-reduced-motion:reduce){.kpa .kpa-utabs button{transition:none}}
+/* 담당 교사 탭 */
+.kpa .kpa-bigtabs.is-3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.kpa-tt{display:grid;gap:14px}
+.kpa-tt-h{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 20px}
+.kpa-tt-h .grp{display:flex;flex-wrap:wrap;gap:6px;align-self:center}
+.kpa-tt-h .grp span{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;border:1px solid color-mix(in srgb,var(--ki) 12%,transparent);background:var(--ks);font-size:13.5px;color:var(--kis);font-variant-numeric:tabular-nums}
+.kpa-tt-h .grp span b{color:var(--ki);font-weight:800}.kpa-tt-h .grp span.none{border-style:dashed;color:var(--mid)}.kpa-tt-h .grp span.none b{color:var(--mid)}
+.kpa-tt-h .all{display:flex;align-items:flex-end;gap:8px;margin-left:auto}
+.kpa-tt-note{margin:0;font-size:14px;color:var(--kis)}.kpa-tt-note b{color:var(--ki)}
+.kpa .kpa-tt-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px}
+.kpa .kpa-tt-table :is(th,td){height:48px;padding:0 14px;border-bottom:1px solid color-mix(in srgb,var(--ki) 10%,transparent)!important;text-align:center!important}
+.kpa .kpa-tt-table :is(th,td)+:is(th,td){border-left:1px solid color-mix(in srgb,var(--ki) 10%,transparent)!important}
+.kpa .kpa-tt-table thead th{height:42px;background:var(--ks2);font-size:13px;font-weight:700;color:var(--kis)}
+.kpa .kpa-tt-table :is(th,td).l{text-align:left!important}.kpa .kpa-tt-table .no{width:64px;color:var(--kis)}.kpa .kpa-tt-table .src{width:140px;font-size:13.5px;color:var(--kis)}
+.kpa .kpa-tt-table input{width:100%;max-width:280px;height:36px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);color:var(--ki);font:inherit;font-size:14.5px}
+.kpa .kpa-tt-table input:focus{outline:2px solid var(--ka);outline-offset:0;border-color:transparent}
+.kpa .kpa-tt-table input::placeholder{color:var(--km)}
+.kpa .kpa-tt-table tbody tr:hover td{background:color-mix(in srgb,var(--ki) 3%,transparent)}
 .kpa-back{display:flex;margin:-6px 0 -4px}
 .kpa-back button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 10px;border:1px solid var(--kl);border-radius:999px;background:var(--ks);color:var(--ki);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .kpa-back button span{font-weight:600;color:var(--kis);padding-left:8px;border-left:1px solid var(--kl)}
