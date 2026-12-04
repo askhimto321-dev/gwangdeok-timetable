@@ -98,3 +98,13 @@ test("programByMethod: 교수부 프로그램을 운영방법 칸으로 나누�
   assert.deepEqual(programByMethod({ general: 4, subj: {} }, "영어", 12), { 정서지원: 4 });
   assert.deepEqual(programByMethod(null, "영어", 12), {});
 });
+
+test("programSessions: 교수부 프로그램 날짜를 출석부 차시로, 학생 시수만큼 이른 날짜부터", async () => {
+  const { programSessions } = await import("../src/preventAttendance.js");
+  const programs = { a: { items: [{ program: "학습코칭 프로그램", hours: 2, subject: "" }] }, b: { items: [{ program: "학습코칭 프로그램", hours: 3, subject: "" }] }, c: { items: [] } };
+  const out = programSessions({ "학습코칭 프로그램": [{ date: "2026-10-05", hours: 1 }, { date: "2026-09-01", hours: 1 }, { date: "2026-11-02", hours: 1 }] }, programs, "영어", ["a", "b", "c"]);
+  assert.deepEqual(out.map(s => s.date), ["2026-09-01", "2026-10-05", "2026-11-02"]);
+  assert.equal(out[0].method, "학습코칭 프로그램");
+  assert.deepEqual(out.map(s => s.attend), [{ a: 1, b: 1 }, { a: 1, b: 1 }, { b: 1 }]);
+  assert.deepEqual(programSessions({ X: [{ date: "2026-09-01" }] }, programs, "영어", ["a"]), []);
+});
