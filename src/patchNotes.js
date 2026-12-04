@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-04-q",
+    date: "2026-12-04",
+    title: "출석부: 참여하지 않은 차시는 0",
+    items: [
+      { audience: "staff", text: "예방지도 출석부 인쇄에서 보충과제 등 참여하지 않은 차시는 결석한 날이어도 ‘/’ 대신 0으로 나와요." },
+    ],
+  },
+  {
     id: "2026-12-04-p",
     date: "2026-12-04",
     title: "교사별 출석부 일괄 인쇄",
