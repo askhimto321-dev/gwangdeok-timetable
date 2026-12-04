@@ -1175,13 +1175,13 @@ function printFrame() {
   const w = f.contentWindow; w.document.open();
   return w;
 }
-// 과목별 총괄표 모음(별도 파일): 과목마다 한 장, 그 과목 담당 교사가 여럿이어도 한 표에 모아요
+// 과목별 총괄표 모음(별도 파일): 과목마다 한 장(원본 양식: 순번·학번·이름·보충 과제·정서적지원·학습멘토링·기초학력 연계·총계)
 function summaryList({ data, subjects, sids, nameOf }) {
   return subjects.map(subject => {
     const sessions = subjSessions(data.sessions, subject);
     const inSubj = sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject)));
     const credit = creditOf((data.students[inSubj[0]]?.subjects || []).find(r => sameSubject(r.subject, subject)));
-    const rows = inSubj.map(sid => ({ sid, name: nameOf(sid), teacher: teacherFor(data, subject, sid), ...partOf({ data, subject, sessions, sid, credit }) })).filter(r => r.total > 0);
+    const rows = inSubj.map(sid => ({ sid, name: nameOf(sid), ...partOf({ data, subject, sessions, sid, credit }) })).filter(r => r.total > 0);
     return { subject, credit, online: sessions.some(s => s.method === "온라인 콘텐츠"), rows };
   }).filter(x => x.rows.length);
 }
@@ -1189,9 +1189,9 @@ function printSummaries(list, { year, sem }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const w = printFrame(); if (!w) return;
   const page = x => `<section class="pg sumpg"><h1 class="sum">${year}학년도 ${sem}학기 ( ${esc(x.subject)} ) 예방지도 참여시수 총괄표</h1>
-  <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>담당교사</th><th>보충 과제</th>${x.online ? "<th>온라인 콘텐츠</th>" : ""}<th>정서적지원</th><th>학습멘토링</th><th>기초학력<br>연계</th><th>총계</th></tr></thead>
-  <tbody>${x.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${esc(r.sid)}</td><td class="nm">${esc(r.name)}</td><td>${esc(r.teacher)}</td><td>${r.sup}</td>${x.online ? `<td>${r.on}</td>` : ""}<td>${r.emo}</td><td>${r.men}</td><td>${r.base}</td><td><b>${r.total}</b></td></tr>`).join("")}</tbody></table>
-  <div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>학생 ${x.rows.length}명</span></div></section>`;
+  <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>보충 과제</th>${x.online ? "<th>온라인 콘텐츠</th>" : ""}<th>정서적지원</th><th>학습멘토링</th><th>기초학력<br>연계</th><th>총계</th></tr></thead>
+  <tbody>${x.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${esc(r.sid)}</td><td class="nm">${esc(r.name)}</td><td>${r.sup}</td>${x.online ? `<td>${r.on}</td>` : ""}<td>${r.emo}</td><td>${r.men}</td><td>${r.base}</td><td><b>${r.total}</b></td></tr>`).join("")}</tbody></table>
+</section>`;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${year}학년도 ${sem}학기 예방지도 참여시수 총괄표(과목별)</title><style>${BOOK_CSS}</style></head><body>${list.map(page).join("")}<script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
@@ -1199,9 +1199,9 @@ async function downloadSummaries(list, { year, sem }) {
   const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
   const wb = XLSX.utils.book_new(); const used = new Set();
   list.forEach(x => {
-    const head = ["순번", "학번", "이름", "담당교사", "보충과제", ...(x.online ? ["온라인 콘텐츠"] : []), "정서적지원", "학습멘토링", "기초학력 연계", "총계"];
-    const aoa = [[`${year}학년도 ${sem}학기 ( ${x.subject} ) 예방지도 참여시수 총괄표`], [], head, ...x.rows.map((r, k) => [k + 1, r.sid, r.name, r.teacher, r.sup, ...(x.online ? [r.on] : []), r.emo, r.men, r.base, r.total])];
-    const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = head.map((h, i) => ({ wch: i === 2 || i === 3 ? 12 : i === 1 ? 9 : 8 })); ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
+    const head = ["순번", "학번", "이름", "보충 과제", ...(x.online ? ["온라인 콘텐츠"] : []), "정서적지원", "학습멘토링", "기초학력 연계", "총계"];
+    const aoa = [[`${year}학년도 ${sem}학기 ( ${x.subject} ) 예방지도 참여시수 총괄표`], [], head, ...x.rows.map((r, k) => [k + 1, r.sid, r.name, r.sup, ...(x.online ? [r.on] : []), r.emo, r.men, r.base, r.total])];
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = head.map((h, i) => ({ wch: i === 2 ? 12 : i === 1 ? 9 : 10 })); ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
     let name = String(x.subject).replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "과목"; let n = 2; while (used.has(name)) name = `${name.slice(0, 28)}(${n++})`; used.add(name);
     XLSX.utils.book_append_sheet(wb, ws, name);
   });
