@@ -524,13 +524,29 @@ function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onS
 
 // ── ④ 추가학습 출석부: 학생별(학생 → 과목마다 남은 인정 시수만큼) · 과목별(기존 표) ──
 // 한 번에 내려받기: 모든 탭에서 보여요(현황 보고서 모음 · 과목별 총괄표 모음)
+// 모든 과목의 출석부(교사마다 따로)를 교사 이름 → 과목 순으로
+function allTeacherBooks({ data, subjects, sids, nameOf, year, sem }) {
+  return subjects.flatMap(subject => { const sessions = subjSessions(data.sessions, subject); const takers = sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject)));
+    const credit = creditOf((data.students[takers[0]]?.subjects || []).find(r => sameSubject(r.subject, subject)));
+    return teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); })
+    .sort((a, b) => (!a.teacher) - (!b.teacher) || String(a.teacher).localeCompare(String(b.teacher), "ko") || a.subject.localeCompare(b.subject, "ko"));
+}
 function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, linkRate = 60, showToast = () => {} }) {
+  const [who, setWho] = useState("");
+  const books = useMemo(() => allTeacherBooks({ data, subjects, sids, nameOf, year, sem }), [data, subjects, sids, nameOf, year, sem]);
+  const teachers = [...new Set(books.map(b => b.teacher || ""))];
+  const NONE = "\u0000";
+  const printTeacher = () => { const list = who === "" ? books : books.filter(b => (b.teacher || NONE) === who); if (!list.length) { showToast("인쇄할 출석부가 없어요. 예방지도에 참여한 학생이 있는 과목만 나와요.", "error"); return; }
+    printBooks(list, who === "" ? `${year}학년도 ${sem}학기 예방지도 출석부 (교사별 ${list.length}부)` : `${who === NONE ? "담당교사 미정" : who} 예방지도 출석부`); };
   const none = () => showToast("예방지도에 참여한 학생이 없어서 총괄표가 없어요.", "error");
   const reports = () => { if (!sids.length) { showToast("대상 학생이 없어요. ① 자료 올리기에서 먼저 올려 주세요.", "error"); return; }
     printReports(sids.map(sid => reportHtml({ who: label(sid), sid, year, sem, rows: reportRowsFor({ data, sid, info, subjects, linkRate }), p: data.programs?.[sid], linkRate, baseDate: data.baseDate })), `${year}학년도 ${sem}학기 예방지도·추가학습 현황 (${sids.length}명)`); };
   const sums = () => summaryList({ data, subjects, sids, nameOf });
   return <div className="kpa-bulk" role="group" aria-label="한 번에 내려받기"><b>한 번에 내려받기</b>
     <span className="grp"><span className="lb">현황 보고서 모음</span><button type="button" data-kdn-bare className="kpa-btn" onClick={reports}><Download size={15} /> PDF ({sids.length}명)</button></span>
+    <span className="grp"><span className="lb">교사별 출석부</span>
+      <select aria-label="교사 고르기" value={who} onChange={e => setWho(e.target.value)}><option value="">전체 교사 ({books.length}부)</option>{teachers.map(t => <option key={t || NONE} value={t || NONE}>{t || "담당교사 미정"} ({books.filter(b => (b.teacher || "") === t).length}부)</option>)}</select>
+      <button type="button" data-kdn-bare className="kpa-btn" onClick={printTeacher}><Printer size={15} /> 인쇄</button></span>
     <span className="grp"><span className="lb">과목별 총괄표 모음</span>
       <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); }}><Printer size={15} /> 인쇄·PDF</button>
       <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { none(); return; } downloadSummaries(list, { year, sem }).then(() => showToast(`과목 ${list.length}개 총괄표를 엑셀로 받았어요.`, "success")).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error")); }}><Download size={15} /> 엑셀</button></span>
@@ -1282,7 +1298,7 @@ const CSS = `
 .kpa-card-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:10px}.kpa-card-h b{font-size:16px}.kpa-card-h small{color:var(--km);font-size:13px}
 .kpa-acts{margin-left:auto;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
 .kpa-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px 8px 14px;border:1px solid var(--kl);border-radius:12px;background:var(--ks)}.kpa-bulk>b{font-size:14px;margin-right:auto}
-.kpa-bulk .grp{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:10px;background:var(--ks2)}.kpa-bulk .lb{font-size:13px;font-weight:700;color:var(--kis);margin-right:2px}
+.kpa-bulk .grp{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:10px;background:var(--ks2)}.kpa-bulk .lb{font-size:13px;font-weight:700;color:var(--kis);margin-right:2px}.kpa-bulk select{height:36px;max-width:200px;padding:0 8px;border:1px solid var(--kl);border-radius:10px;background:var(--ks);color:var(--ki);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.kpa-bulk select:hover{border-color:var(--kis)}
 @media(max-width:720px){.kpa-bulk>b{width:100%}}
 .kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .kpa-up{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:14px 16px;border-radius:14px;border:1.5px dashed var(--kl);background:var(--ks);cursor:pointer;transition:border-color .15s}
