@@ -607,7 +607,39 @@ function allTeacherBooks({ data, subjects, sids, nameOf, year, sem }) {
     return teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); })
     .sort((a, b) => (!a.teacher) - (!b.teacher) || String(a.teacher).localeCompare(String(b.teacher), "ko") || a.subject.localeCompare(b.subject, "ko"));
 }
-function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, linkRate = 60, showToast = () => {} }) {
+// 최성보 담당 교사 명단: 출석부 한 부마다 한 줄(교사 이름은 합쳐서), 직인·확인 칸은 비워 두고 출석부를 받은 뒤 표시해요
+function teacherListRows(books) { const by = new Map(); books.forEach(b => { const t = b.teacher || "담당교사 미정"; if (!by.has(t)) by.set(t, []); by.get(t).push({ subject: b.subject, n: b.takers.length }); }); return [...by.entries()].map(([teacher, list]) => ({ teacher, list })); }
+function printTeacherList(books, { year, sem, grade }) {
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const groups = teacherListRows(books); let no = 0;
+  const body = groups.map((g, gi) => g.list.map((x, k) => `<tr class="${k === g.list.length - 1 ? "end" : ""}">${k === 0 ? `<td rowspan="${g.list.length}">${gi + 1}</td><td rowspan="${g.list.length}" class="t">${esc(g.teacher)}</td>` : ""}<td class="s">${esc(x.subject)}</td><td>${x.n}명</td><td class="box"></td><td class="box"><span class="ck"></span></td><td></td></tr>`).join("")).join("");
+  no = books.length;
+  const w = printFrame(); if (!w) return;
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${year}학년도 ${sem}학기 ${grade}학년 최성보 담당 교사 명단</title><style>
+  @page{size:A4 portrait;margin:14mm 12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:13px}
+  h1{text-align:center;font-size:20px;margin:0 0 4px}.sub{text-align:center;margin:0 0 14px;font-size:13px;color:#333}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;padding:6px 6px;text-align:center;vertical-align:middle}
+  thead th{background:#dcefe8;font-weight:700;white-space:nowrap}col.no{width:52px}col.n{width:72px}col.st{width:84px}col.ck{width:64px}col.t{width:110px}col.memo{width:120px}
+  td.t{font-weight:700}td.s{text-align:left;padding-left:10px}tr td{height:30px}tr.end td{border-bottom:1.6px solid #111}
+  .ck{display:inline-block;width:16px;height:16px;border:1.5px solid #333;border-radius:3px;vertical-align:middle}
+  .foot{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#333}
+  @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:800px;margin:0 auto;padding:22px 26px}}</style></head><body><div class="pg">
+  <h1>${year}학년도 ${sem}학기 ${grade}학년 최소성취수준 보장지도 담당 교사 명단</h1><p class="sub">예방지도 출석부 ${no}부 · 교사 ${groups.length}명</p>
+  <table><colgroup><col class="no"><col class="t"><col><col class="n"><col class="st"><col class="ck"><col class="memo"></colgroup>
+  <thead><tr><th>순번</th><th>담당교사</th><th>과목</th><th>학생 수</th><th>직인</th><th>확인</th><th>비고</th></tr></thead><tbody>${body}</tbody></table>
+  <div class="foot"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>출석부를 받고 직인을 확인한 뒤 확인 칸에 표시해요.</span></div></div>
+  <script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.close();
+}
+async function downloadTeacherList(books, { year, sem, grade }) {
+  const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
+  const groups = teacherListRows(books); const head = ["순번", "담당교사", "과목", "학생 수", "직인", "확인", "비고"];
+  const rows = []; const merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
+  groups.forEach((g, gi) => { const r0 = 3 + rows.length; g.list.forEach((x, k) => rows.push([k === 0 ? gi + 1 : "", k === 0 ? g.teacher : "", x.subject, x.n, "", "", ""])); if (g.list.length > 1) { merges.push({ s: { r: r0, c: 0 }, e: { r: r0 + g.list.length - 1, c: 0 } }, { s: { r: r0, c: 1 }, e: { r: r0 + g.list.length - 1, c: 1 } }); } });
+  const ws = XLSX.utils.aoa_to_sheet([[`${year}학년도 ${sem}학기 ${grade}학년 최소성취수준 보장지도 담당 교사 명단`], [], head, ...rows]); ws["!cols"] = [6, 12, 18, 8, 10, 8, 16].map(wch => ({ wch })); ws["!merges"] = merges;
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "담당 교사 명단"); XLSX.writeFile(wb, `${year}-${sem}학기_${grade}학년_최성보_담당교사_명단.xlsx`);
+}
+function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade = "2", linkRate = 60, showToast = () => {} }) {
   const [who, setWho] = useState("");
   const books = useMemo(() => allTeacherBooks({ data, subjects, sids, nameOf, year, sem }), [data, subjects, sids, nameOf, year, sem]);
   const teachers = [...new Set(books.map(b => b.teacher || ""))];
@@ -623,6 +655,9 @@ function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, linkRat
     <span className="grp"><span className="lb">교사별 출석부</span>
       <select aria-label="교사 고르기" value={who} onChange={e => setWho(e.target.value)}><option value="">전체 교사 ({books.length}부)</option>{teachers.map(t => <option key={t || NONE} value={t || NONE}>{t || "담당교사 미정"} ({books.filter(b => (b.teacher || "") === t).length}부)</option>)}</select>
       <button type="button" data-kdn-bare className="kpa-btn" onClick={printTeacher}><Printer size={15} /> 인쇄</button></span>
+    <span className="grp"><span className="lb">담당 교사 명단</span>
+      <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { if (!books.length) { showToast("출석부가 없어서 명단을 만들 수 없어요. 예방지도에 참여한 학생이 있는 과목만 나와요.", "error"); return; } printTeacherList(books, { year, sem, grade }); }}><Printer size={15} /> 인쇄·PDF</button>
+      <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { if (!books.length) { showToast("출석부가 없어서 명단을 만들 수 없어요.", "error"); return; } downloadTeacherList(books, { year, sem, grade }).then(() => showToast("담당 교사 명단을 엑셀로 받았어요.", "success")).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error")); }}><Download size={15} /> 엑셀</button></span>
     <span className="grp"><span className="lb">과목별 총괄표 모음</span>
       <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); }}><Printer size={15} /> 인쇄·PDF</button>
       <button type="button" data-kdn-bare className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { none(); return; } downloadSummaries(list, { year, sem }).then(() => showToast(`과목 ${list.length}개 총괄표를 엑셀로 받았어요.`, "success")).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error")); }}><Download size={15} /> 엑셀</button></span>
@@ -921,7 +956,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
             <li><i>2</i><div className="tt"><b>더 넣을 수 있는 예방지도</b><small>이번에 출석부에 넣을 수 있는 시수</small></div>
               <div className="eq"><EqV l={opt.target === "max" ? "추가학습 시수" : "최대 인정"} v={ex.goal} tone="k" /><em>−</em><EqV l="교수부 프로그램" v={ex.prog} tone="s1" /><em>−</em><EqV l="적은 예방지도" v={ex.got} tone="s2" /><em>=</em><EqV l="더 넣을 수 있음" v={ex.room} tone="s3" /></div></li>
             <li><i>3</i><div className="tt"><b>미도달 시 추가학습 참여</b><small>미도달이 되면 추가학습은 {ex.max}시수를 그대로 운영해요</small></div>
-              <div className="eq"><EqV l="이수 기준 참여(2/3)" v={Math.ceil((ex.max * 2) / 3)} /><em>−</em><EqV l="미리 인정" v={Math.min(ex.cap, ex.prog + ex.got)} sub={`최대 ${ex.cap}`} tone="k" /><em>=</em><EqV l="추가학습 참여" v={Math.max(0, Math.ceil((ex.max * 2) / 3) - Math.min(ex.cap, ex.prog + ex.got))} tone="o" /></div></li>
+              <div className="eq"><EqV l="이수 기준 참여(2/3)" v={Math.ceil((ex.max * 2) / 3)} /><em>−</em><EqV l="미리 인정" v={Math.min(ex.cap, ex.prog + ex.got)} sub={`최대 ${ex.cap}${ex.prog + ex.got > ex.cap ? ` · ${ex.prog + ex.got - ex.cap} 초과` : ""}`} tone="k" /><em>=</em><EqV l="추가학습 참여" v={Math.max(0, Math.ceil((ex.max * 2) / 3) - Math.min(ex.cap, ex.prog + ex.got))} tone="o" /></div></li>
           </ol>}
         </div>
       </details>
@@ -969,7 +1004,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
             <td><b>{r.max}</b></td><td>{need2}</td>
             <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title="눌러서 무엇이 인정됐는지 보기">
               <div className="track"><i className="s1" style={{ width: pct(r.prog) }} /><i className="s2" style={{ width: pct(Math.min(r.got, Math.max(0, goal - r.prog))) }} /><i className="s3" style={{ width: pct(Math.min(np, Math.max(0, goal - r.prog - r.got))) }} /></div>
-              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span><ChevronRight size={16} className="chev" /></button></td>
+              <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}</span>{done > r.cap && <em className="over" title={`참여 ${done}시수 중 최대 ${r.cap}시수까지만 인정돼요. ${done - r.cap}시수는 인정 한도를 넘었어요.`}>+{done - r.cap} 초과</em>}<ChevronRight size={16} className="chev" /></button></td>
             <td>{still ? <b>{still}</b> : <span className="kpa-done"><Check size={13} /> 없음</span>}</td>
             <td>{more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
             <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개 지우기</button> : <span className="muted">–</span>}</td></tr>
@@ -981,7 +1016,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
                 {r.saved.length ? <ul>{r.saved.slice().sort((x, y) => x.date.localeCompare(y.date)).map(sv => <li key={sv.id || sv.date}><span className="nm">{md(sv.date)}</span><span className="ty">{sv.method}</span><b>{Number(sv.hours) || 1}시간</b></li>)}</ul> : <p className="none">아직 적은 예방지도가 없어요.</p>}
                 {np > 0 && <p className="cut">미리보기에서 <b>+{np}시수</b> 넣는 중(저장 전)</p>}</div>
               <div className="col sum"><div className="h"><b>미도달이 되면</b></div>
-                <dl className="calc"><dt>추가학습 시수</dt><dd>{r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>{need2}시수</dd><dt className="minus">미리 인정</dt><dd className="minus">− {credited}시수</dd><dt className="res">추가학습 참여</dt><dd className="res">{still}시수</dd></dl>
+                <dl className="calc"><dt>추가학습 시수</dt><dd>{r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>{need2}시수</dd>{done > r.cap && <><dt className="dim" title="교수부 프로그램 + 예방지도">참여 합계 ({r.prog}+{r.got + np})</dt><dd className="dim">{done}시수</dd><dt className="over">한도 초과 · 인정 안 됨</dt><dd className="over">{done - r.cap}시수</dd></>}<dt className="minus">미리 인정 (최대 {r.cap})</dt><dd className="minus">− {credited}시수</dd><dt className="res">추가학습 참여</dt><dd className="res">{still}시수</dd></dl>
                 <p className="dim">예방지도는 출석이 아니에요 · 지금 출석 {r.st.att}/{r.st.need} (① 칸)</p></div>
             </div></td></tr>}
             </React.Fragment>; })}</tbody></table></div>
@@ -1214,21 +1249,21 @@ function reportHtml({ who, sid, year, sem, rows, p, linkRate, baseDate }) {
   const md2 = iso => { if (!iso) return "-"; const d = new Date(`${iso}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`; };
   const tone = st => st.status === "fail" ? "bad" : st.status === "ok" ? "ok" : st.safe <= 2 ? "mid" : "fine";
   const tag = st => st.status === "fail" ? `미도달 · ${st.short}시간 부족` : st.status === "ok" ? "충족" : st.safe <= 2 ? "위험" : "안정";
-  const calc = r => { const need2 = Math.ceil((r.max * 2) / 3); const credited = Math.min(r.cap, r.prog + r.got); return { need2, credited, still: Math.max(0, need2 - credited), room: Math.max(0, r.cap - r.prog - r.got) }; };
-  const sum = rows.map(r => { const c = calc(r); return `<tr class="${tone(r.st)}"><th>${esc(r.row.subject)}</th><td><span class="tag ${tone(r.st)}">${tag(r.st)}</span></td><td>${r.st.need}</td><td>${r.st.att}</td><td class="k">${r.st.status === "fail" ? `${r.st.short} 부족` : r.st.status === "ok" ? "–" : r.st.safe}</td><td class="gs">${r.max}</td><td>${c.need2}</td><td>${c.credited} / ${r.cap}</td><td class="hot">${c.still}</td><td class="${c.room ? "" : "dim"}">${c.room || "다 채움"}</td></tr>`; }).join("");
+  const calc = r => { const need2 = Math.ceil((r.max * 2) / 3); const done = r.prog + r.got; const credited = Math.min(r.cap, done); return { need2, done, over: Math.max(0, done - r.cap), credited, still: Math.max(0, need2 - credited), room: Math.max(0, r.cap - r.prog - r.got) }; };
+  const sum = rows.map(r => { const c = calc(r); return `<tr class="${tone(r.st)}"><th>${esc(r.row.subject)}</th><td><span class="tag ${tone(r.st)}">${tag(r.st)}</span></td><td>${r.st.need}</td><td>${r.st.att}</td><td class="k">${r.st.status === "fail" ? `${r.st.short} 부족` : r.st.status === "ok" ? "–" : r.st.safe}</td><td class="gs">${r.max}</td><td>${c.need2}</td><td>${c.credited} / ${r.cap}${c.over ? `<small class="ov">+${c.over} 초과</small>` : ""}</td><td class="hot">${c.still}</td><td class="${c.room ? "" : "dim"}">${c.room || "다 채움"}</td></tr>`; }).join("");
   const blocks = rows.map(r => { const c = calc(r); const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject)); const gen = Number(p?.general) || 0, genCap = progGenCap(r.max);
     return `<section class="subj ${tone(r.st)}"><h2>${esc(r.row.subject)} <span class="tag ${tone(r.st)}">${tag(r.st)}</span><small>출석 <b>${r.st.att} / ${r.st.need}</b> · 추가학습 <b>${r.max}시수</b> · 최대 인정 <b>${r.cap}시수</b>(${linkRate}%)</small></h2>
     <div class="g3">
       <div class="box"><h3><i class="k1"></i>교수부 프로그램<em>${r.prog}시수 인정</em></h3>${items.length ? `<ul>${items.map(it => `<li><span>${esc(it.program)}</span><small>${it.subject ? `${esc(it.subject)}만` : "모든 과목"}</small><b>${it.hours}시간</b></li>`).join("")}</ul>` : `<p class="none">교수부 프로그램 없음</p>`}${gen > Math.min(gen, genCap) ? `<p class="cut">공통 ${gen}시간 중 ${Math.min(gen, genCap)}시수만 인정 (추가학습 시수의 ${PROG_GEN_RATE}%까지)</p>` : ""}</div>
       <div class="box"><h3><i class="k2"></i>예방지도 출석부<em>${r.got}시수</em></h3>${r.saved.length ? `<ul>${r.saved.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map(sv => `<li><span>${md2(sv.date)}${sv.to ? `~${md2(sv.to)}` : ""}</span><small>${esc(sv.method)}</small><b>${attendHours(sv, sid) || (Number(sv.hours) || 1)}시간</b></li>`).join("")}</ul>` : `<p class="none">아직 적은 예방지도 없음</p>`}</div>
-      <div class="box sumbox"><h3><i class="k3"></i>미도달이 되면</h3><dl><dt>추가학습 시수</dt><dd>${r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>${c.need2}시수</dd><dt class="minus">미리 인정</dt><dd class="minus">− ${c.credited}시수</dd><dt class="res">추가학습 참여</dt><dd class="res">${c.still}시수</dd></dl></div>
+      <div class="box sumbox"><h3><i class="k3"></i>미도달이 되면</h3><dl><dt>추가학습 시수</dt><dd>${r.max}시수</dd><dt>이수 기준 참여 (2/3)</dt><dd>${c.need2}시수</dd>${c.over ? `<dt class="dim">참여 합계 (${r.prog}+${r.got})</dt><dd class="dim">${c.done}시수</dd><dt class="ov">한도 초과 · 인정 안 됨</dt><dd class="ov">${c.over}시수</dd>` : ""}<dt class="minus">미리 인정 (최대 ${r.cap})</dt><dd class="minus">− ${c.credited}시수</dd><dt class="res">추가학습 참여</dt><dd class="res">${c.still}시수</dd></dl></div>
     </div></section>`; }).join("");
   return `<article class="rp">
   <header><div><h1>${year}학년도 ${sem}학기 예방지도 · 추가학습 현황</h1><div class="who">${esc(who)}</div></div><div class="meta">나이스 기준일 <b>${md2(baseDate)}</b><br>출력일 ${new Date().toLocaleDateString("ko-KR")}${p ? `<br>교수부 공통 <b>${Number(p.general) || 0}시간</b>` : ""}</div></header>
   <table class="sum"><thead><tr><th rowspan="2" class="c0">과목</th><th colspan="4" class="b1">지금 이수 판정 (수업 출석)</th><th colspan="5" class="b2 gs">미도달 대비 · 예방지도</th></tr>
   <tr><th class="b1">상태</th><th class="b1">이수 기준 출석</th><th class="b1">현재 출석</th><th class="b1">결석 가능</th><th class="b2 gs">추가학습 시수</th><th class="b2">이수 기준 참여</th><th class="b2">미리 인정 (최대 ${linkRate}%)</th><th class="b2">미도달 시 추가학습 참여</th><th class="b2">더 넣을 수 있는 시수</th></tr></thead><tbody>${sum}</tbody></table>
   ${blocks}
-  <footer>예방지도는 출석이 아니에요. 미도달이 되면 추가학습은 학점 × 3시수를 운영하고, 예방지도·교수부 프로그램 인정분(추가학습 시수의 ${linkRate}%까지)을 참여한 것으로 봐요.</footer>
+  <footer>미리 인정 = 교수부 프로그램 + 예방지도, 최대 인정(추가학습 시수의 ${linkRate}%)까지만 세요. 넘는 시수는 ‘초과’로 따로 적고 인정하지 않아요. 예방지도는 출석이 아니에요. 미도달이 되면 추가학습은 학점 × 3시수를 운영하고, 예방지도·교수부 프로그램 인정분(추가학습 시수의 ${linkRate}%까지)을 참여한 것으로 봐요.</footer>
   </article>`;
 }
 const REPORT_CSS = `
@@ -1267,6 +1302,7 @@ const REPORT_CSS = `
   dl{display:grid;grid-template-columns:1fr auto;gap:3px 0;margin:0}dt{color:#3d4350}dd{margin:0;padding-left:8px;text-align:right;font-weight:700}
   dt.minus,dd.minus{color:#13703a}dt.res,dd.res{margin-top:2px;padding-top:5px;border-top:1.5px solid #15181f;font-weight:800}dd.res{color:#b23e0c;font-size:14px}
   footer{margin-top:8px;padding-top:6px;border-top:1px solid #c3c8d1;font-size:10.5px;color:#4b5263}
+  table.sum small.ov{display:block;margin-top:1px;font-size:10px;font-weight:700;color:#9a4a06}dt.dim,dd.dim{color:#6b7280;font-weight:500}dt.ov,dd.ov{color:#9a4a06}
   .rp{break-after:page;page-break-after:always}.rp:last-child{break-after:auto;page-break-after:auto}
   @media screen{body{background:#e5e7eb;padding:16px}.rp{background:#fff;max-width:800px;margin:0 auto 20px;padding:20px 22px}}
 `;
@@ -1396,6 +1432,8 @@ const CSS = `
 .kpa .kpa-wz-table td.l,.kpa .kpa-wz-table th.l{text-align:left!important}.kpa-wz-table td.l .tag{margin:2px 4px 2px 0}.kpa-wz-table .muted{font-size:13px;color:var(--km)}
 .kpa .kpa-seg button small{font-size:11px;font-weight:600;color:var(--km)}.kpa .kpa-seg button.on small{color:inherit;opacity:.85}
 .kpa-wz-table tr.t-add th{box-shadow:inset 3px 0 0 var(--bad)}.kpa-wz-table tr.t-prev th{box-shadow:inset 3px 0 0 var(--mid)}
+.kpa .c-bar em.over{flex:none;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--mid-bg);color:var(--mid);font-style:normal;font-size:12px;font-weight:800;white-space:nowrap}
+.kpa .calc dt.dim,.kpa .calc dd.dim{color:var(--km);font-weight:500}.kpa .calc dt.over,.kpa .calc dd.over{color:var(--mid)}
 .kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .kpa-up{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:14px 16px;border-radius:14px;border:1.5px dashed var(--kl);background:var(--ks);cursor:pointer;transition:border-color .15s}
 .kpa-up:hover{border-color:var(--ka)}.kpa-up .no{grid-row:span 2;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--ks2);color:var(--kis)}
