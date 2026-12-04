@@ -228,6 +228,21 @@ export function programByMethod(prog, subject, max) {
   return by;
 }
 
+// 교수부 프로그램 날짜(모든 과목 공통) → 출석부 차시. 그 프로그램을 들은 학생은 자기 시수만큼 이른 날짜부터 참여로 적어요.
+// progDates: { 프로그램 이름: [{ date, hours }] }, programs: { 학번: { items: [{ program, hours, subject }] } }
+export function programSessions(progDates, programs, subject, sids = []) {
+  const out = [];
+  Object.entries(progDates || {}).forEach(([name, list]) => {
+    const dates = (list || []).filter(d => d?.date).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!dates.length) return;
+    const left = {}; sids.forEach(sid => { const h = (programs?.[sid]?.items || []).filter(it => it.program === name && (!it.subject || sameSubject(it.subject, subject))).reduce((a, it) => a + (Number(it.hours) || 0), 0); if (h > 0) left[sid] = h; });
+    if (!Object.keys(left).length) return;
+    dates.forEach(d => { const hrs = Number(d.hours) || 1; const attend = {}; Object.keys(left).forEach(sid => { const h = Math.min(hrs, left[sid]); if (h > 0) { attend[sid] = h; left[sid] -= h; } });
+      out.push({ id: `prog:${name}:${d.date}`, date: d.date, method: programMethod(name), program: name, hours: hrs, attend, prog: true }); });
+  });
+  return out;
+}
+
 // 학생 안내 문구(구글 시트 '비고'와 같은 말)
 export function guidanceText(st) {
   if (!st) return "";
