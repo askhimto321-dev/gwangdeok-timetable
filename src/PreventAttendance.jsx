@@ -1066,9 +1066,9 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   const progM = Object.fromEntries(takers.map(sid => [sid, programByMethod(data.programs?.[sid], subject, maxH)]));
   const per = Object.fromEntries(takers.map(sid => { const h = sessionHours(raw, sid); const pm = progM[sid]; const g = m => pm[m] || 0; const prog = Object.values(pm).reduce((x, v) => x + v, 0);
     return [sid, { h, sup: h["보충과제"] + g("보충과제"), emo: h["정서지원"] + g("상담 프로그램") + g("학습코칭 프로그램") + g("두드림학교") + g("정서지원"), men: h["학습멘토링"] + g("학습멘토링"), base: h["기초학력 연계"] + g("기초학력 연계"), total: h.total + prog }]; }));
-  const aggSessions = raw.filter(s => AGG.includes(methodGroup(s.method)));
   const allDates = raw.flatMap(s => [s.date, s.to]).filter(Boolean).sort();
-  const aggRange = allDates.length ? spanLabel({ date: allDates[0], to: allDates[allDates.length - 1] !== allDates[0] ? allDates[allDates.length - 1] : "" }) : "";
+  // 정서적지원·학습멘토링·기초학력 기간: 2학기는 9/1~11/30, 그 밖에는 적은 차시의 처음~끝
+  const aggRange = Number(sem) === 2 ? "9/1~11/30" : allDates.length ? spanLabel({ date: allDates[0], to: allDates[allDates.length - 1] !== allDates[0] ? allDates[allDates.length - 1] : "" }) : "";
   const topOf = k => { const v = Math.max(0, ...takers.map(sid => per[sid][k])); return v || ""; };
   const supOp = sessions.filter(s => s.method === "보충과제").reduce((x, s) => x + (Number(s.hours) || 0), 0), onOp = sessions.filter(s => s.method === "온라인 콘텐츠").reduce((x, s) => x + (Number(s.hours) || 0), 0);
   const sign = `<div class="sign"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>담당교사 확인 : ${esc(teacher) || "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"} (서명)</span></div>`;
@@ -1093,10 +1093,10 @@ function bookHtml({ year, sem, subject, teacher, sessions: raw, takers, nameOf, 
   <tr><th rowspan="2">학점</th><th rowspan="2">구분</th><th rowspan="2">보충과제</th>${online ? '<th rowspan="2">온라인 콘텐츠</th>' : ""}<th colspan="3">정서적지원 프로그램</th><th rowspan="2">학습멘토링</th><th rowspan="2">기초학력 연계<br>(향상도 검사 실시)</th></tr>
   <tr><th>상담 프로그램</th><th>학습코칭 프로그램</th><th>두드림학교</th></tr>
   <tr><td>${credit || ""}</td><td>시수</td><td>${supOp}</td>${online ? `<td>${onOp}</td>` : ""}<td colspan="5" class="vary">학생 선택에 따라 다름</td></tr></table>
-  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cols.map(() => "<col>").join("")}<col><col><col><col class="c-tot"></colgroup>
+  <table class="bk"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cols.map(() => "<col>").join("")}<col class="c-ag"><col class="c-ag"><col class="c-ag"><col class="c-tot"></colgroup>
   <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${cols.map(i => `<th>${i + 1}</th>`).join("")}${[1, 2, 3].map(j => `<th>${n + j}</th>`).join("")}<th rowspan="4">총계</th></tr>
-  <tr><th class="lb">운영방법</th>${cols.map(i => `<td class="mt">${col(i) ? esc(col(i).method) : ""}</td>`).join("")}<td class="mt">정서적지원</td><td class="mt">학습멘토링</td><td class="mt">기초학력</td></tr>
-  <tr><th class="lb">날짜</th>${cols.map(i => `<td>${col(i) ? spanLabel(col(i)) : ""}</td>`).join("")}<td colspan="3">${aggRange}</td></tr>
+  <tr><th class="lb">운영방법</th>${cols.map(i => `<td class="mt">${col(i) ? esc(col(i).method) : ""}</td>`).join("")}<td class="mt ag">정서적지원</td><td class="mt ag">학습멘토링</td><td class="mt ag">기초학력</td></tr>
+  <tr><th class="lb">날짜</th>${cols.map(i => `<td>${col(i) ? spanLabel(col(i)) : ""}</td>`).join("")}<td colspan="3" class="pd">${aggRange}</td></tr>
   <tr><th class="lb">운영시수<br>(참여시간)</th>${cols.map(i => `<td>${col(i) ? esc(col(i).hours) : ""}</td>`).join("")}<td>개별</td><td>${topOf("men")}</td><td>${topOf("base")}</td></tr></thead><tbody>${rowsHtml}</tbody></table>
   ${sign}</section><section class="pg sumpg"><h1 class="sum">${year}학년도 ${sem}학기 ( ${esc(subject)} ) 예방지도 참여시수 총괄표</h1>
   <table><thead><tr><th>순번</th><th>학번</th><th>이름</th><th>보충 과제</th>${online ? "<th>온라인 콘텐츠</th>" : ""}<th>정서적지원</th><th>학습멘토링</th><th>기초학력<br>연계</th><th>총계</th></tr></thead><tbody>${sum}</tbody></table>
@@ -1181,8 +1181,8 @@ function printBooks(list, title) {
   .info{width:100%;table-layout:fixed}.info th{background:#dcefe8;padding:6px 8px;font-size:13px;word-break:keep-all;line-height:1.3}.info td{padding:7px 8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}.info col.i-cr,.info col.i-kd{width:7%}.info col.i-wide{width:15%}
   .pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
   @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:1100px;margin:0 auto 20px;padding:22px 26px;box-shadow:0 2px 10px rgba(0,0,0,.12)}}
-  table.bk{table-layout:fixed}table.bk col.c-no{width:28px}table.bk col.c-sid{width:56px}table.bk col.c-nm{width:80px}table.bk col.c-lb{width:62px}table.bk col.c-tot{width:44px}
-  table.bk thead th{background:#dcefe8}table.bk thead th.lb{font-size:10.5px;font-weight:700;line-height:1.25}table.bk thead td{font-size:10px;word-break:keep-all;line-height:1.2}table.bk thead td.mt{font-size:9.5px}
+  table.bk{table-layout:fixed}table.bk col.c-no{width:28px}table.bk col.c-sid{width:56px}table.bk col.c-nm{width:80px}table.bk col.c-lb{width:62px}table.bk col.c-tot{width:44px}table.bk col.c-ag{width:60px}
+  table.bk thead th{background:#dcefe8}table.bk thead th.lb{font-size:10.5px;font-weight:700;line-height:1.25}table.bk thead td{font-size:10px;word-break:keep-all;line-height:1.2}table.bk thead td.mt{font-size:9.5px}table.bk thead th,table.bk thead td{vertical-align:middle;text-align:center;color:#111}table.bk thead td.mt.ag{font-size:10.5px;font-weight:700;white-space:nowrap;letter-spacing:-.03em}table.bk thead td.pd{font-size:11px;font-weight:700}
   table.bk tbody td{font-size:12px}table.bk tr.hi td{height:22px}table.bk tr.lo td{height:20px;border-top:1px dotted #999}table.bk tbody td.no{color:#555;vertical-align:middle}table.bk tbody td.ag{font-weight:700;background:#f6fbf9}
   table.bk tr.hi td.nm{text-align:left;padding:3px 8px 0;vertical-align:top;height:22px}table.bk tr.lo td.sg{height:20px;border-top:1px dotted #bbb}table.bk td.dy{font-size:10px;letter-spacing:-.02em;white-space:nowrap}table.bk td.lb{background:#fafafa}
   .sumpg thead th{background:#fbe4dc}.sumpg td.nm{text-align:left;padding-left:10px}.sumpg tbody tr:nth-child(even) td{background:#fafafa}
