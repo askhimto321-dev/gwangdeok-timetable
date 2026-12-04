@@ -97,7 +97,9 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
   const cur = step || (sids.length ? "status" : "upload");
   const linkRate = Number.isFinite(Number(data.linkRate)) && data.linkRate !== "" && data.linkRate != null ? Number(data.linkRate) : 60;
   const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`]];
-  const next = { upload: "status", status: "attend", attend: "book" }[cur];
+  // 1학년: 현황 보기 다음에 반별 분류(성적 미도달·예상 → 추가학습, 출결 미도달·위험 → 예방지도)
+  if (String(grade) === "1") STEPS.splice(2, 0, ["sort", "반별 분류", sortNote(sids, info, acadOf)]);
+  const next = (String(grade) === "1" ? { upload: "status", status: "sort", sort: "attend", attend: "book" } : { upload: "status", status: "attend", attend: "book" })[cur];
   const snap = () => ({ step: cur, focus: fsid, ui, y: window.scrollY || 0 });
   const nav = ({ step: st, focus: fc, ui: u } = {}, { top = false } = {}) => {
     setHist(h => [...h.slice(-19), snap()]);
@@ -141,6 +143,7 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
     <div className="kpa-pane" key={cur}>
     {cur === "upload" && <UploadStep {...common} resolveName={resolveName} />}
     {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
+    {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
     {cur === "book" && sids.length > 0 && <BookStep {...common} sessionsFor={sessionsFor} />}
     </div>
@@ -148,6 +151,75 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
   </div>;
 }
 
+// ── 1학년 반별 분류(단계 마법사): ① 반 고르기 → ② 분류 확인 → ③ 학생별 처리
+// 성적(공통과목 학업성취율 40%) 미도달·미도달 예상이면 출결과 관계없이 추가학습, 그 밖에 출결 미도달·위험이면 예방지도
+const ACAD_LOW = a => a && (a.status === "fail" || a.status === "risk");
+const TRACKS = [["add", "추가학습"], ["prev", "예방지도"], ["none", "제외"]];
+function sortItems(sids, info, acadOf, track = {}) {
+  const out = [];
+  sids.forEach(sid => (info[sid]?.list || []).forEach(({ row, st }) => {
+    const a = acadOf(sid, row.subject); const byAcad = ACAD_LOW(a); const byAtt = needsBook(st);
+    if (!byAcad && !byAtt) return;
+    const auto = byAcad ? "add" : "prev"; const set = track[sid]?.[row.subject];
+    out.push({ sid, row, st, a, byAcad, byAtt, auto, track: TRACKS.some(t => t[0] === set) ? set : auto });
+  }));
+  return out;
+}
+const classOf = sid => Number(String(sid).slice(1, 3)) || 0;
+function sortNote(sids, info, acadOf) { const it = sortItems(sids, info, acadOf); return sids.length ? `추가학습 ${it.filter(x => x.auto === "add").length} · 예방지도 ${it.filter(x => x.auto === "prev").length}` : "자료를 먼저 올려요"; }
+function SortStep({ ui = {}, setUi = () => {}, nav = () => {}, data, save, sids, info, label, nameOf, acadOf, year, sem, showToast = () => {} }) {
+  const items = sortItems(sids, info, acadOf, data.track1);
+  const classes = [...new Set(sids.map(classOf))].sort((a, b) => a - b);
+  const cls = classes.includes(Number(ui.wcls)) ? Number(ui.wcls) : 0;
+  const wz = cls ? (ui.wz === "do" ? "do" : "see") : "pick";
+  const go = (w, c = cls) => setUi({ wz: w, wcls: c });
+  const inCls = items.filter(x => classOf(x.sid) === cls);
+  const stuN = c => sids.filter(sid => classOf(sid) === c).length;
+  const attTxt = st => (st.status === "fail" ? `출결 미도달 · ${st.short}시간 부족` : `출결 위험 · 결석 가능 ${st.safe}시간`);
+  const acadTxt = a => (a.status === "fail" ? "성적 미도달" : "성적 미도달 예상") + (a.score != null ? ` · ${Math.round(a.score * 10) / 10}%` : "") + (a.status === "risk" && a.label ? ` · ${a.label}` : "");
+  const setTrack = (x, t) => save(v => { const all = { ...(v.track1 || {}) }; const m = { ...(all[x.sid] || {}) }; if (t === x.auto) delete m[x.row.subject]; else m[x.row.subject] = t; if (Object.keys(m).length) all[x.sid] = m; else delete all[x.sid]; return { ...v, track1: all }; });
+  const addList = list => list.filter(x => x.track === "add");
+  const downloadAdd = async list => {
+    const rows = addList(list); if (!rows.length) { showToast("추가학습 대상이 없어요.", "error"); return; }
+    const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
+    const head = ["반", "번호", "학번", "이름", "과목", "학점", "추가학습 시수", "근거", "학업성취율", "출결"];
+    const aoa = [[`${year}학년도 ${sem}학기 1학년 추가학습 대상${cls ? ` (${cls}반)` : ""}`], [], head, ...rows.map(x => [classOf(x.sid), Number(String(x.sid).slice(3, 5)), x.sid, nameOf(x.sid), x.row.subject, creditOf(x.row), creditOf(x.row) * 3, x.byAcad ? (x.a.status === "fail" ? "성적 미도달" : "성적 미도달 예상") : "출결", x.a?.score != null ? Math.round(x.a.score * 10) / 10 : "", x.byAtt ? attTxt(x.st) : "도달"])];
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = head.map((h, i) => ({ wch: [4, 4, 8, 10, 14, 5, 9, 14, 9, 22][i] })); ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "추가학습 대상"); XLSX.writeFile(wb, `${year}-${sem}학기_1학년_추가학습대상${cls ? `_${cls}반` : "_전체"}.xlsx`);
+    showToast(`추가학습 대상 ${rows.length}건을 엑셀로 받았어요.`, "success");
+  };
+  const wzSteps = [["pick", "반 고르기", cls ? `${cls}반` : "반을 골라요"], ["see", "분류 확인", cls ? `추가학습 ${inCls.filter(x => x.auto === "add").length} · 예방지도 ${inCls.filter(x => x.auto === "prev").length}` : "-"], ["do", "학생별 처리", cls ? `${inCls.length}건` : "-"]];
+  return <div className="kpa-wz">
+    <ol className="kpa-wz-steps">{wzSteps.map(([k, l, n], i) => <li key={k}><button type="button" data-kdn-bare aria-current={wz === k ? "step" : undefined} className={wz === k ? "on" : ""} disabled={k !== "pick" && !cls} onClick={() => go(k)}><i>{i + 1}</i><span><b>{l}</b><small>{n}</small></span></button></li>)}</ol>
+    {wz === "pick" && <section className="kpa-card">
+      <div className="kpa-card-h"><b>반 고르기</b><small>반마다 추가학습·예방지도로 나눌 학생 수예요. 반을 누르면 다음 단계로 가요.</small><button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => downloadAdd(items).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error"))}><Download size={15} /> 전체 반 추가학습 대상 엑셀</button></div>
+      <div className="kpa-wz-cls">{classes.map(c => { const l = items.filter(x => classOf(x.sid) === c); const nA = new Set(l.filter(x => x.track === "add").map(x => x.sid)).size, nP = new Set(l.filter(x => x.track === "prev").map(x => x.sid)).size;
+        return <button key={c} type="button" data-kdn-bare onClick={() => go("see", c)}><b>{c}반</b><small>학생 {stuN(c)}명</small><span className="ct"><em className="a">추가학습 {nA}명</em><em className="p">예방지도 {nP}명</em></span></button>; })}</div>
+    </section>}
+    {wz === "see" && <section className="kpa-card">
+      <div className="kpa-card-h"><b>{cls}반 분류 확인</b><small>성적 미도달·예상이면 출결과 관계없이 추가학습이에요. 그 밖에 출결 미도달·위험이면 예방지도예요.</small></div>
+      <div className="kpa-wz-two">
+        <div className="col a"><h4>추가학습 <small>성적 미도달 · 미도달 예상</small><em>{inCls.filter(x => x.auto === "add").length}건</em></h4>
+          {inCls.filter(x => x.auto === "add").length ? <ul>{inCls.filter(x => x.auto === "add").map(x => <li key={x.sid + x.row.subject}><b>{label(x.sid)}</b><span>{x.row.subject}</span><small>{acadTxt(x.a)}{x.byAtt ? ` · ${attTxt(x.st)}` : ""}</small></li>)}</ul> : <p className="none">성적으로 추가학습할 학생이 없어요.</p>}</div>
+        <div className="col p"><h4>예방지도 <small>출결 미도달 · 위험</small><em>{inCls.filter(x => x.auto === "prev").length}건</em></h4>
+          {inCls.filter(x => x.auto === "prev").length ? <ul>{inCls.filter(x => x.auto === "prev").map(x => <li key={x.sid + x.row.subject}><b>{label(x.sid)}</b><span>{x.row.subject}</span><small>{attTxt(x.st)}</small></li>)}</ul> : <p className="none">출결로 예방지도할 학생이 없어요.</p>}</div>
+      </div>
+      <div className="kpa-wz-nav"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("pick", 0)}><ArrowLeft size={15} /> 반 다시 고르기</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => go("do")}>학생별 처리 <ArrowRight size={15} /></button></div>
+    </section>}
+    {wz === "do" && <section className="kpa-card">
+      <div className="kpa-card-h"><b>{cls}반 학생별 처리</b><small>처리를 바꾸면 바로 저장돼요. 예방지도는 ‘출석부 채우기’로 그 학생의 예방지도 출석부로 가요.</small>
+        <button type="button" data-kdn-bare className="kpa-btn" style={{ marginLeft: "auto" }} onClick={() => downloadAdd(inCls).catch(e => showToast(`엑셀을 만들지 못했어요: ${e.message}`, "error"))}><Download size={15} /> {cls}반 추가학습 대상 엑셀</button></div>
+      {inCls.length ? <div className="kpa-tw"><table className="kpa-table kpa-wz-table"><thead><tr><th>학생</th><th>과목</th><th className="l">근거</th><th>처리</th><th>다음 할 일</th></tr></thead>
+        <tbody>{inCls.map(x => <tr key={x.sid + x.row.subject} className={`t-${x.track}`}>
+          <th>{label(x.sid)}</th><td>{x.row.subject}</td>
+          <td className="l">{x.byAcad && <em className="tag k-bad">{acadTxt(x.a)}</em>}{x.byAtt && <em className={`tag ${x.st.status === "fail" ? "k-bad" : "k-mid"}`}>{attTxt(x.st)}</em>}</td>
+          <td><span className="kpa-seg" role="radiogroup" aria-label={`${label(x.sid)} ${x.row.subject} 처리`}>{TRACKS.map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={x.track === k} className={x.track === k ? "on" : ""} onClick={() => setTrack(x, k)}>{l}{k === x.auto ? <small> 기본</small> : null}</button>)}</span></td>
+          <td>{x.track === "prev" ? <button type="button" data-kdn-bare className="kpa-btn" onClick={() => nav({ step: "book", focus: x.sid, ui: { book: "student" } }, { top: true })}>출석부 채우기 <ArrowRight size={14} /></button> : x.track === "add" ? <span className="muted">추가학습 {creditOf(x.row) * 3}시수</span> : <span className="muted">-</span>}</td></tr>)}</tbody></table></div>
+        : <p className="kpa-none">{cls}반은 성적·출결 미도달이나 위험한 학생이 없어요.</p>}
+      <div className="kpa-wz-nav"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("see")}><ArrowLeft size={15} /> 분류 확인</button>{classes.indexOf(cls) < classes.length - 1 && <button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => go("see", classes[classes.indexOf(cls) + 1])}>다음 반 ({classes[classes.indexOf(cls) + 1]}반) <ArrowRight size={15} /></button>}</div>
+    </section>}
+  </div>;
+}
 const TOUR_KEY = "kd_kpa_tour_v1";
 function Tour({ steps, onClose }) {
   const [i, setI] = useState(0);
@@ -206,6 +278,7 @@ function Tour({ steps, onClose }) {
 const STEP_HINT = {
   upload: () => "나이스에서 받은 '과목별 이수 현황'·'개인별 출결 현황'과 교수부 프로그램 시수 파일을 올려요. 올린 학생들이 대상이에요.",
   status: () => "학기 말 이수 판정(수업 출석이 학점 × 16회의 2/3 이상)을 지금 미리 계산해요. 위험·미도달 학생이 예방지도 대상이에요.",
+  sort: () => "반을 고르면 성적 미도달·예상 학생은 추가학습, 출결 미도달·위험 학생은 예방지도로 나눠요. 성적 미도달이면 출결과 관계없이 추가학습이에요.",
   attend: () => "나이스 기준일 다음 날부터의 결석·지각을 이어서 적어요. 적는 대로 판정이 바로 바뀌어요.",
   book: r => `학기 중 예방지도 출석부를 만들어요. 예방지도에 참여한 시수는 추가학습 시수(학점 × 3)의 ${r}%까지 추가학습에 참여한 것으로 인정돼요.`,
 };
@@ -302,6 +375,9 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
 // 상태 표시는 행·칩 모두 'k-' 접두사 클래스로 써요(사이트 전체의 .ok/.bad 같은 클래스와 겹치지 않게).
 const rankOf = st => (st.status === "fail" ? -1000 - st.short : st.status === "ok" ? 1000 : st.safe);
 const kc = st => `k-${toneOf(st)}`;
+// 예방지도 대상(미도달·위험) 과목은 교수부 프로그램(학습코칭 등)만으로 인정 시수가 다 찼어도 출석부가 있어야 해서, 적은 예방지도가 없으면 최소 1시수는 넣어요
+const needsBook = st => st?.status === "fail" || (st?.status === "possible" && st.safe <= 2);
+const minOne = (st, got) => (needsBook(st) && !got ? 1 : 0);
 const tagText = st => (st.status === "fail" ? `미도달 · ${st.short}시간 부족` : st.status === "ok" ? "충족" : st.safe <= 2 ? "위험" : "안정");
 const safeText = st => (st.status === "fail" ? `${st.short} 부족` : st.status === "ok" ? "–" : `${st.safe}`);
 function FilterSelect({ flt, setFlt, subjects, info, ids }) {
@@ -743,8 +819,8 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
   useEffect(() => { setPicked(null); setPlan(null); setUndo([]); }, [sid, sem]);
   const rows = (info[sid]?.list || []).map(({ row, st }) => { const key = keyOfSubj(row.subject); const max = maxFor(key, row); const prog = progFor(data.programs?.[sid], row.subject, max); const got = sessionHours(subjSessions(data.sessions, key), sid).total; const saved = subjSessions(data.sessions, key).filter(s => s.attend?.[sid]);
     const cap = Math.floor((max * linkRate) / 100); const goal = opt.target === "max" ? max : cap;
-    return { key, row, st, max, cap, goal, prog, got, room: Math.max(0, goal - prog - got), saved }; });
-  const defPick = () => new Set(rows.filter(r => r.room > 0 && (r.st.status === "fail" || (r.st.status === "possible" && r.st.safe <= 2))).map(r => r.key));
+    return { key, row, st, max, cap, goal, prog, got, room: Math.max(minOne(st, got), goal - prog - got), saved }; });
+  const defPick = () => new Set(rows.filter(r => r.room > 0 && needsBook(r.st)).map(r => r.key));
   const pick = picked || defPick();
   const setPick = fn => { setPicked(fn(new Set(pick))); setPlan(null); };
   const absentOn = iso => absenceEffect(data.absences?.[sid]?.[iso]).whole;
@@ -980,9 +1056,9 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   const tGroups = groupByTeacher(data, subject, takers.filter(sid => sessions.some(x => x.attend?.[sid])));
   // 학생마다 더 인정받을 수 있는 시수: 최대 인정(운영 기준 × 비율) − 프로그램 − 이미 받은 예방지도
   const cap = Math.floor((maxH * linkRate) / 100);
-  const room = sid => Math.max(0, cap - progFor(data.programs?.[sid], subject, maxH) - sessionHours(sessions, sid).total);
+  const room = sid => { const got = sessionHours(sessions, sid).total; return Math.max(minOne(statusOf(sid, rowOf(sid)), got), cap - progFor(data.programs?.[sid], subject, maxH) - got); };
   // 예방지도를 넣을 학생: 처음엔 이 과목에서 위험·미도달이면서 더 넣을 시수가 있는 학생
-  const riskSids = () => takers.filter(sid => { const st = statusOf(sid, rowOf(sid)); return room(sid) > 0 && (st.status === "fail" || (st.status === "possible" && st.safe <= 2)); });
+  const riskSids = () => takers.filter(sid => { const st = statusOf(sid, rowOf(sid)); return room(sid) > 0 && needsBook(st); });
   // 처음엔 아무도 고르지 않아요(고른 학생만 들어가게). 위험·미도달 학생은 위 버튼으로 한 번에 고를 수 있어요.
   const pickSet = chosen || new Set();
   const targets = takers.filter(sid => pickSet.has(sid));
@@ -1300,6 +1376,26 @@ const CSS = `
 .kpa-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px 8px 14px;border:1px solid var(--kl);border-radius:12px;background:var(--ks)}.kpa-bulk>b{font-size:14px;margin-right:auto}
 .kpa-bulk .grp{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:10px;background:var(--ks2)}.kpa-bulk .lb{font-size:13px;font-weight:700;color:var(--kis);margin-right:2px}.kpa-bulk select{height:36px;max-width:200px;padding:0 8px;border:1px solid var(--kl);border-radius:10px;background:var(--ks);color:var(--ki);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.kpa-bulk select:hover{border-color:var(--kis)}
 @media(max-width:720px){.kpa-bulk>b{width:100%}}
+.kpa-wz{display:grid;gap:12px}
+.kpa-wz-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.kpa-wz-steps button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:1px solid var(--kl);border-radius:12px;background:var(--ks);color:var(--kis);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .12s}
+.kpa-wz-steps button:hover:not(:disabled){border-color:var(--kis)}.kpa-wz-steps button:active:not(:disabled){transform:scale(.99)}.kpa-wz-steps button:disabled{opacity:.5;cursor:default}
+.kpa-wz-steps i{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:99px;background:var(--ks2);font-style:normal;font-size:13px;font-weight:800;color:var(--kis)}
+.kpa-wz-steps span{display:grid;gap:1px}.kpa-wz-steps b{font-size:15px;color:var(--ki)}.kpa-wz-steps small{font-size:13px;color:var(--km)}
+.kpa-wz-steps button.on{border-color:var(--ka);background:color-mix(in srgb,var(--ka) 6%,var(--ks))}.kpa-wz-steps button.on i{background:var(--ka);color:#fff}
+.kpa-wz-cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.kpa-wz-cls button{display:grid;gap:4px;justify-items:start;padding:12px 14px;border:1px solid var(--kl);border-radius:12px;background:var(--ks);color:var(--ki);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,transform .12s}
+.kpa-wz-cls button:hover{border-color:var(--ka)}.kpa-wz-cls button:active{transform:scale(.98)}.kpa-wz-cls b{font-size:18px}.kpa-wz-cls small{font-size:13px;color:var(--km)}
+.kpa-wz-cls .ct{display:flex;flex-wrap:wrap;gap:4px}.kpa-wz-cls em{font-style:normal;font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--ks2);color:var(--kis)}.kpa-wz-cls em.a{background:var(--bad-bg);color:var(--bad)}.kpa-wz-cls em.p{background:var(--mid-bg);color:var(--mid)}
+.kpa-wz-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:820px){.kpa-wz-two,.kpa-wz-steps{grid-template-columns:1fr}}
+.kpa-wz-two .col{border:1px solid var(--kl);border-radius:12px;padding:12px 14px;border-top:3px solid var(--mid)}.kpa-wz-two .col.a{border-top-color:var(--bad)}
+.kpa-wz-two h4{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:16px}.kpa-wz-two h4 small{font-size:13px;font-weight:500;color:var(--km)}.kpa-wz-two h4 em{margin-left:auto;font-style:normal;font-size:14px;font-weight:800}
+.kpa-wz-two ul{list-style:none;margin:0;padding:0}.kpa-wz-two li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid var(--kl)}.kpa-wz-two li:first-child{border-top:0}
+.kpa-wz-two li b{font-size:14px}.kpa-wz-two li span{font-size:14px;color:var(--kis)}.kpa-wz-two li small{grid-column:1/-1;font-size:13px;color:var(--km)}.kpa-wz-two .none{margin:0;font-size:14px;color:var(--km)}
+.kpa-wz-nav{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.kpa .kpa-wz-table td.l,.kpa .kpa-wz-table th.l{text-align:left!important}.kpa-wz-table td.l .tag{margin:2px 4px 2px 0}.kpa-wz-table .muted{font-size:13px;color:var(--km)}
+.kpa .kpa-seg button small{font-size:11px;font-weight:600;color:var(--km)}.kpa .kpa-seg button.on small{color:inherit;opacity:.85}
+.kpa-wz-table tr.t-add th{box-shadow:inset 3px 0 0 var(--bad)}.kpa-wz-table tr.t-prev th{box-shadow:inset 3px 0 0 var(--mid)}
 .kpa-ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .kpa-up{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:14px 16px;border-radius:14px;border:1.5px dashed var(--kl);background:var(--ks);cursor:pointer;transition:border-color .15s}
 .kpa-up:hover{border-color:var(--ka)}.kpa-up .no{grid-row:span 2;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--ks2);color:var(--kis)}
