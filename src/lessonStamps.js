@@ -105,9 +105,12 @@ export function sessionsAsc(book) {
   return list.sort((a, b) => (allNumbered ? Number(a.no) - Number(b.no) : dateKey(a).localeCompare(dateKey(b)) || (Number(a.no) || 0) - (Number(b.no) || 0)) || a.id.localeCompare(b.id));
 }
 // 이미 한 수업인지: 날짜가 오늘 이전이거나, 날짜가 없어도 도장·결석이 하나라도 있으면
+// 수업을 한 차시: 날짜가 오늘 이전이거나, 날짜와 상관없이 이미 도장·결석이 찍힌 차시
+// (미리 만든 칸의 날짜가 앞으로인데 도장을 찍으면, 도장은 보이는데 도장률에서 빠져 비율이 틀리던 문제)
 export function sessionHeld(book, session, today = localIso()) {
-  if (session.date) return session.date <= today;
-  return Object.keys(book?.marks?.[session.id] || {}).length > 0;
+  const marked = Object.keys(book?.marks?.[session.id] || {}).length > 0;
+  if (marked) return true;
+  return session.date ? session.date <= today : false;
 }
 export function stampStats(book, sid, today = localIso()) {
   const sessions = sessionsAsc(book).filter(s => sessionHeld(book, s, today));

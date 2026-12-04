@@ -74,6 +74,12 @@ test("차시 미리 만들기 · 도장 시각 기록 · 같은 바꾸기를 두
   assert.equal(markAt(book.marks.n1["20101"]), "2026-10-21T09:12:00Z");
   assert.equal(stampStats(book, "20101").held, 1);
   assert.equal(stampStats(book, "20101").stamps, 1);
+  // 날짜가 앞으로인 칸이라도 도장을 찍었으면 한 수업으로 세서 도장률이 맞아요(5개 찍었는데 75%로 나오던 문제)
+  const fut = emptyBook();
+  ["a", "b", "c", "d", "e"].forEach((id, k) => { fut.sessions[id] = { no: k + 1, date: k < 3 ? "2026-10-0" + (k + 1) : "2099-01-0" + k }; fut.marks[id] = { "20101": { m: "stamp", at: "2026-10-01T00:00:00Z" } }; });
+  fut.sessions.f = { no: 6, date: "2099-02-01" };
+  assert.equal(stampStats(fut, "20101", "2026-12-04").held, 5);
+  assert.equal(Math.round(stampStats(fut, "20101", "2026-12-04").rate), 100);
   // 예전 글자 형식도 그대로 읽힘
   book.marks.n2 = { "20101": "absent" };
   assert.equal(stampStats(book, "20101").absent, 1);
