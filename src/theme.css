@@ -99,3 +99,34 @@
 .kd-evidence-row:last-of-type{border-bottom:0}
 .kd-evidence-row b{font-size:12px;font-weight:750;color:var(--kd-ink-muted);font-family:inherit}
 .kd-evidence-row span{font-size:13px;font-weight:800;color:var(--kd-ink);text-align:right}
+
+/* ── 업무 화면 정리(design-taste-frontend 규칙): 성적 산출 · 최소성취수준 ──
+   한 화면에 채운(주황) 버튼은 다음 단계 하나만, 나머지는 테두리 버튼 · 글자 13px 이상 ·
+   중립 바탕 + 가는 구분선 · 표는 칸마다 세로 구분선 · 마우스 올림/눌림 반응 */
+.teacher-grade-analyzer,.minimum-achievement{--tz-line:color-mix(in srgb,var(--kdn-ink,#1f2430) 11%,transparent);--tz-line2:color-mix(in srgb,var(--kdn-ink,#1f2430) 18%,transparent)}
+/* 작은 글씨 바닥 13px */
+.teacher-grade-analyzer [style*="font-size: 10"],.teacher-grade-analyzer [style*="font-size: 11"],.teacher-grade-analyzer [style*="font-size: 12"],
+.minimum-achievement [style*="font-size: 10"],.minimum-achievement [style*="font-size: 11"],.minimum-achievement [style*="font-size: 12"]{font-size:13px!important}
+/* 저장 상태 줄: 노란 바탕 대신 중립 바탕 + 왼쪽 강조선, 버튼은 테두리형 */
+.teacher-grade-analyzer .kdn-save-bar{background:var(--kdn-surface,#fff)!important;border:1px solid var(--tz-line2)!important;border-left:3px solid var(--kdn-accent,#cf4a12)!important;box-shadow:none!important}
+.teacher-grade-analyzer .kdn-save-bar>button{background:var(--kdn-surface,#fff)!important;color:var(--kdn-ink,#1f2430)!important;border:1px solid var(--tz-line2)!important;box-shadow:none!important}
+/* 파일 올리기 칸: 점선 → 가는 실선, '파일 선택'은 테두리 버튼(채운 버튼은 '다음 단계' 하나) */
+.teacher-grade-analyzer .teacher-grade-analyzer-upload{border:1px solid var(--tz-line2)!important;background:var(--kdn-surface,#fff)!important;box-shadow:none!important;transition:border-color .15s}
+.teacher-grade-analyzer .teacher-grade-analyzer-upload:hover{border-color:color-mix(in srgb,var(--kdn-ink,#1f2430) 34%,transparent)!important}
+.teacher-grade-analyzer .teacher-grade-analyzer-upload button{background:var(--kdn-surface,#fff)!important;color:var(--kdn-ink,#1f2430)!important;border:1px solid var(--tz-line2)!important;box-shadow:none!important}
+.teacher-grade-analyzer .teacher-grade-analyzer-upload button:hover{border-color:var(--kdn-ink,#1f2430)!important}
+/* 안내 묶음: 분홍 바탕 대신 중립 */
+.teacher-grade-analyzer .kdn-up-guide{background:var(--kdn-surface-2,#f4f5f7)!important;border:1px solid var(--tz-line)!important}
+.teacher-grade-analyzer .kdn-up-guide-tips li{background:var(--kdn-surface,#fff)!important;border:1px solid var(--tz-line)!important;box-shadow:none!important}
+/* 버튼 반응: 마우스 올림·눌림 */
+.teacher-grade-analyzer button:not(:disabled),.minimum-achievement button:not(:disabled){transition:transform .12s ease,border-color .15s ease,background-color .15s ease}
+.teacher-grade-analyzer button:not(:disabled):active,.minimum-achievement button:not(:disabled):active{transform:scale(.97)}
+/* 표: 가로·세로 가는 구분선, 머리 줄 회색 바탕, 숫자 고정폭 */
+.teacher-grade-analyzer table.teacher-grade-result-table,.teacher-grade-analyzer table.grade-cutoff-table,.teacher-grade-analyzer .kdn-fc-items table,.teacher-grade-analyzer .kdn-fc-list table,.minimum-achievement table{border-collapse:separate!important;border-spacing:0!important;font-variant-numeric:tabular-nums}
+.teacher-grade-analyzer table.teacher-grade-result-table :is(th,td),.teacher-grade-analyzer table.grade-cutoff-table :is(th,td),.teacher-grade-analyzer .kdn-fc-items table :is(th,td),.teacher-grade-analyzer .kdn-fc-list table :is(th,td),.minimum-achievement table :is(th,td){border:0!important;border-bottom:1px solid var(--tz-line)!important;font-size:14px}
+.teacher-grade-analyzer table.teacher-grade-result-table :is(th,td)+:is(th,td),.teacher-grade-analyzer table.grade-cutoff-table :is(th,td)+:is(th,td),.teacher-grade-analyzer .kdn-fc-items table :is(th,td)+:is(th,td),.teacher-grade-analyzer .kdn-fc-list table :is(th,td)+:is(th,td),.minimum-achievement table :is(th,td)+:is(th,td){border-left:1px solid var(--tz-line)!important}
+.teacher-grade-analyzer table.teacher-grade-result-table thead th,.teacher-grade-analyzer table.grade-cutoff-table thead th,.teacher-grade-analyzer .kdn-fc-items table thead th,.teacher-grade-analyzer .kdn-fc-list table thead th,.minimum-achievement table thead th{background:var(--kdn-surface-2,#f4f5f7)!important;font-size:13px!important;font-weight:700!important;color:var(--kdn-ink-soft,#3a4150)!important;border-bottom:1px solid var(--tz-line2)!important}
+.teacher-grade-analyzer table.teacher-grade-result-table tbody tr:hover td,.minimum-achievement table tbody tr:hover td{background:color-mix(in srgb,var(--kdn-ink,#1f2430) 3%,transparent)}
+/* 최성보 기준 안내 두 칸 · 빈 화면: 중립 바탕 */
+.minimum-achievement .minimum-hero{background:transparent!important}
+@media (prefers-reduced-motion:reduce){.teacher-grade-analyzer button,.minimum-achievement button{transition:none!important}.teacher-grade-analyzer button:active,.minimum-achievement button:active{transform:none!important}}
