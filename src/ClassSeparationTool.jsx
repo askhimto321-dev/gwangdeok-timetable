@@ -6,6 +6,7 @@ import React from "react";
 import { Download, Plus, Save, Trash2, Users, X, Loader2, Search, ArrowLeftRight, ArrowRight, Printer, Upload } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
+import { enrollmentKey, withdrawnSet, omitSids } from "./classPlacement.js";
 import { MAX_TARGETS, SEPARATION_LEVELS, INPUT_LEVELS, TOGETHER_LEVEL, LEVEL_INFO, REASON_PRESETS, CUSTOM_REASON, SEPARATION_COL_WIDTHS, levelRank, separationKey, normalizeTargets, searchStudents, separationRows, separationHeader, separationPairs, reverseTargets, parseSeparationSheet } from "./classSeparation.js";
 
 const emptyData = () => ({ entries: {} });
@@ -72,7 +73,7 @@ const CSS = `
 .kcs-tabs button.has span{background:#f59e0b;color:#fff}
 .kcs-tabs .dot{position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:99px;background:#ef4444}
 .kcs-recv{display:grid;gap:12px}.kcs-recv .kcs-note b{color:var(--kdn-ink,#111827)}
-.kcs-recv-card{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,2fr) auto;gap:10px 18px;align-items:center;padding:16px 18px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);border-left:5px solid var(--c,#94a3b8);background:var(--kdn-surface,#fff)}
+.kcs-recv-card{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,2fr) auto;gap:10px 18px;align-items:center;padding:16px 18px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);border:1px solid color-mix(in srgb,var(--c,#94a3b8) 45%,var(--kdn-line,#e2e8f0));background:var(--kdn-surface,#fff)}
 .kcs-recv-card.tone-must{--c:#dc2626}.kcs-recv-card.tone-high{--c:#ea580c}.kcs-recv-card.tone-mid{--c:#ca8a04}.kcs-recv-card.tone-low{--c:#94a3b8}
 .kcs-recv-card .who{display:grid;gap:2px}.kcs-recv-card .who b{font-size:16px;font-weight:800}.kcs-recv-card .who small{font-size:13px;color:var(--kdn-muted,#64748b)}
 .kcs-recv-card .what{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:14.5px}
@@ -250,8 +251,12 @@ function SeparationPrintDialog({ classes, defaultClasses, canOverview, onClose, 
 
 const LevelPill = ({ level }) => <span className={`kcs-pill t-${toneOf(level)}`}>{level}</span>;
 
-export default function ClassSeparationTool({ grade: GRADE = "2", roster = {}, homeroomClass = "", canViewAll = false, canEditAll = false, actor = null, showToast }) {
+export default function ClassSeparationTool({ grade: GRADE = "2", roster: rosterIn = {}, homeroomClass = "", canViewAll = false, canEditAll = false, actor = null, showToast }) {
   const year = schoolYearOf();
+  // 학적 변동(자퇴·유예·전출)으로 반편성에서 뺀 학생은 분리희망 입력 명단에서도 숨겨요(반편성 '학적 변동' 탭에서 되돌릴 수 있어요)
+  const [gone, setGone] = React.useState(() => new Set());
+  React.useEffect(() => { let on = true; readStorage(enrollmentKey(year, GRADE), { entries: {} }).then(v => { if (on) setGone(withdrawnSet(v)); }).catch(() => {}); return () => { on = false; }; }, [year, GRADE]);
+  const roster = React.useMemo(() => omitSids(rosterIn, gone) || {}, [rosterIn, gone]);
   const ownClass = Number(homeroomClass) || 0;
   const classes = React.useMemo(() => Array.from(new Set(Object.values(roster || {}).map(classOf).filter(Boolean))).sort((a, b) => a - b), [roster]);
   // 반 탭은 담임이면 자기 반만, 자료는 양쪽 확인을 위해 모든 반을 불러옵니다.

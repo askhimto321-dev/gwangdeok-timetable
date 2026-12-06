@@ -253,3 +253,16 @@ test("반편성 파일 다시 올리기: 홈페이지에서 고친 것이 새 �
   assert.equal(d.fileSubj[0].changes[0].in[0], "화학(C)");
   assert.deepEqual(d.added.map(x => x.id), ["z"]); assert.deepEqual(d.removed.map(x => x.id), ["gone"]);
 });
+
+test("학적 변동: 뺀 학생은 화면용 반편성·명단에서만 숨고 원본은 그대로", async () => {
+  const { hideWithdrawn, omitSids, withdrawnSet, enrollmentKey } = await import("../src/classPlacement.js");
+  const placement = { students: { "20101": { cls: 1 }, "20102": { cls: 2 } }, moves: [] };
+  const gone = withdrawnSet({ entries: { "20102": { kind: "자퇴" } } });
+  const shown = hideWithdrawn(placement, gone);
+  assert.deepEqual(Object.keys(shown.students), ["20101"]);
+  assert.deepEqual(Object.keys(placement.students), ["20101", "20102"]);
+  assert.equal(hideWithdrawn(placement, new Set()), placement);
+  assert.deepEqual(Object.keys(omitSids({ a: 1, "20102": 2 }, gone)), ["a"]);
+  assert.equal(enrollmentKey(2026, "2"), "kd_class_placement_enroll_v1:2026");
+  assert.equal(enrollmentKey(2026, "1"), "kd_class_placement_enroll_v1:2026:g1");
+});
