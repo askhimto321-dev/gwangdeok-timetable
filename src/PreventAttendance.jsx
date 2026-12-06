@@ -737,7 +737,7 @@ function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, nameOf
         <div className="kpa-tw2-prog"><b>담당 교사 정한 과목 {doneN} / {subjects.length}</b><span className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={subjects.length} aria-valuenow={doneN} aria-label="담당 교사 정한 과목"><i style={{ width: `${subjects.length ? Math.round(doneN / subjects.length * 100) : 0}%` }} /></span></div>
         <div className="kpa-tw2-body">
           <ul className="kpa-tw2-list" role="listbox" aria-label="과목">{subjects.map(x => { const t = stat(x); return <li key={x}><button type="button" data-kdn-bare role="option" aria-selected={x === cur} className={x === cur ? "on" : ""} onClick={() => { setOpenSub(x); setPicked(new Set()); }}>
-            <span className={`ic ${t.kind}`} aria-hidden="true">{t.kind === "ok" ? <Check size={13} strokeWidth={3} /> : t.kind === "mix" ? "÷" : ""}</span>
+            <span className={`ic ${t.kind}`} aria-hidden="true">{t.kind === "ok" ? <Check size={13} strokeWidth={3} /> : t.kind === "mix" ? <Users size={12} strokeWidth={2.4} /> : null}</span>
             <span className="tx"><b>{x}</b><small>{takersOf(x).length}명 · {t.text}</small></span></button></li>; })}</ul>
           <div className="kpa-tw2-panel">
             <div className="hd"><b>{cur}</b><span>{list.length}명</span><span className="nav"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go(ci - 1)} aria-label="이전 과목"><ArrowLeft size={15} /> 이전</button><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go(ci + 1)} aria-label="다음 과목">다음 과목 <ArrowRight size={15} /></button></span></div>
@@ -1443,7 +1443,7 @@ const CSS = `
 .kpa-wz-cls button:hover{border-color:var(--ka)}.kpa-wz-cls button:active{transform:scale(.98)}.kpa-wz-cls b{font-size:18px}.kpa-wz-cls small{font-size:13px;color:var(--km)}
 .kpa-wz-cls .ct{display:flex;flex-wrap:wrap;gap:4px}.kpa-wz-cls em{font-style:normal;font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--ks2);color:var(--kis)}.kpa-wz-cls em.a{background:var(--bad-bg);color:var(--bad)}.kpa-wz-cls em.p{background:var(--mid-bg);color:var(--mid)}
 .kpa-wz-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:820px){.kpa-wz-two,.kpa-wz-steps{grid-template-columns:1fr}}
-.kpa-wz-two .col{border:1px solid var(--kl);border-radius:12px;padding:12px 14px;border-top:3px solid var(--mid)}.kpa-wz-two .col.a{border-top-color:var(--bad)}
+.kpa-wz-two .col{border:1px solid var(--kl);border-radius:12px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--mid) 45%,var(--kl))}.kpa-wz-two .col.a{border-top-color:var(--bad)}
 .kpa-wz-two h4{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:16px}.kpa-wz-two h4 small{font-size:13px;font-weight:500;color:var(--km)}.kpa-wz-two h4 em{margin-left:auto;font-style:normal;font-size:14px;font-weight:800}
 .kpa-wz-two ul{list-style:none;margin:0;padding:0}.kpa-wz-two li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid var(--kl)}.kpa-wz-two li:first-child{border-top:0}
 .kpa-wz-two li b{font-size:14px}.kpa-wz-two li span{font-size:14px;color:var(--kis)}.kpa-wz-two li small{grid-column:1/-1;font-size:13px;color:var(--km)}.kpa-wz-two .none{margin:0;font-size:14px;color:var(--km)}
@@ -1525,7 +1525,7 @@ const CSS = `
 .kpa-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}.kpa-row .hint{color:var(--km);font-size:12px;padding-bottom:9px;flex:1 1 220px}
 .kpa-row.add{padding:12px 16px;border-radius:12px;border:1px solid var(--kl);background:var(--ks2)}.kpa-row.add>b{align-self:center;font-size:14px;margin-right:4px}
 .kpa .fld{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--km)}
-.kpa-auto{display:grid;gap:12px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);border-left:4px solid var(--ka);background:var(--ks)}
+.kpa-auto{display:grid;gap:12px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);border:1px solid color-mix(in srgb,var(--ka) 45%,var(--kl));background:var(--ks)}
 .kpa-auto .t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--ka)}.kpa-auto .t b{font-size:16px;color:var(--ki)}.kpa-auto .t small{flex-basis:100%;font-size:13px;line-height:1.55;color:var(--kis)}
 .kpa .kpa-book{border-collapse:separate;border-spacing:0;font-size:12px}
 .kpa .kpa-book th,.kpa .kpa-book td{border:0;border-bottom:1px solid var(--kl);border-left:1px solid var(--kl);padding:6px 8px;text-align:center;white-space:nowrap;background:var(--ks)}
@@ -1547,7 +1547,7 @@ const CSS = `
 .kpa-tw2-body{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:14px;align-items:start}
 .kpa-tw2-list{display:grid;gap:4px;margin:0;padding:6px;list-style:none;border:1px solid var(--kl);border-radius:14px;background:var(--ks);max-height:560px;overflow-y:auto}
 .kpa-tw2-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 10px;border:0;border-radius:10px;background:transparent;font:inherit;text-align:left;cursor:pointer;color:var(--ki);transition:background .15s}
-.kpa-tw2-list button:hover{background:var(--ks2)}.kpa-tw2-list button.on{background:color-mix(in srgb,var(--ka) 10%,var(--ks));box-shadow:inset 3px 0 0 var(--ka)}
+.kpa-tw2-list button:hover{background:var(--ks2)}.kpa-tw2-list button.on{background:color-mix(in srgb,var(--ka) 10%,var(--ks));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ka) 45%,var(--kl))}
 .kpa-tw2-list .ic{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:1.5px dashed var(--kl);font-size:13px;font-weight:800;color:var(--km)}
 .kpa-tw2-list .ic.ok{border:0;background:color-mix(in srgb,#16a34a 16%,transparent);color:#15803d}.kpa-tw2-list .ic.mix{border:0;background:color-mix(in srgb,#2563eb 14%,transparent);color:#1d4ed8}
 .kpa-tw2-list .tx{display:grid;min-width:0;line-height:1.3}.kpa-tw2-list .tx b{font-size:14.5px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}.kpa-tw2-list .tx small{font-size:13px;color:var(--kis);word-break:keep-all}
@@ -1779,7 +1779,7 @@ const CSS = `
 .kpa .kpa-why li small{font-size:12px;color:var(--kis)}.kpa .kpa-why li b{font-size:13.5px}
 .kpa .kpa-why p{margin:0;line-height:1.6;color:var(--ki)}.kpa .kpa-why p.none,.kpa .kpa-why p.dim{color:var(--kis)}.kpa .kpa-why p.cut{padding:8px 10px;border-radius:8px;background:var(--mid-bg);font-size:13px}
 @media (max-width:1000px){.kpa .kpa-why .why{grid-template-columns:1fr}}
-.kpa-pane{display:grid;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);background:var(--ks);border-top:4px solid var(--pc)}
+.kpa-pane{display:grid;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid var(--kl);background:var(--ks);border:1px solid color-mix(in srgb,var(--pc) 45%,var(--kl))}
 .kpa-pane.att{--pc:var(--info)}.kpa-pane.prev{--pc:#16a34a}
 .kpa-pane>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.kpa-pane>header>b{font-size:16px}.kpa-pane>header>em{font-style:normal;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:800;background:color-mix(in srgb,var(--pc) 12%,var(--ks));color:color-mix(in srgb,var(--pc) 80%,var(--ki))}
 .kpa-pane>header>span{flex-basis:100%;font-size:13.5px;line-height:1.6;color:var(--ki)}

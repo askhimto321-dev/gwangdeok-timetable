@@ -299,7 +299,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         {key:"status",label:"현황 확인",icon:<ShieldCheck size={18}/>,active:panelMode==="status",onClick:()=>setPanelMode("status")},
         {key:"data",label:"데이터 관리",icon:<Database size={18}/>,active:panelMode==="data",onClick:()=>setPanelMode("data")},
       ]},
-      {label:"바로가기",items:[onOpenGradeCalc&&{key:"calc",label:"성적 산출",title:"선생님 ZONE 성적 산출로 이동",icon:<FileSpreadsheet size={18}/>,onClick:onOpenGradeCalc}]},
+      {label:"바로가기",items:[onOpenGradeCalc&&{key:"calc",label:"성적 산출",external:"선생님 ZONE",icon:<FileSpreadsheet size={18}/>,onClick:onOpenGradeCalc}]},
     ]} footer={gradeTabs.length>1?<div className="kdr-scope"><span className="kdr-h">보는 학년</span><div className="kdr-sel"><select aria-label="보는 학년" value={String(grade)} onChange={event=>setGrade?.(event.target.value)}>{gradeTabs.map(value=><option key={value} value={value}>{value}학년</option>)}</select></div></div>:null}/>}
     <div className="no-minimum-dashboard-print minimum-module-toolbar" style={ui.moduleToolbar}>
       <div style={ui.moduleTabs}><button type="button" onClick={()=>setPanelMode("prevent")} style={{...ui.moduleTab,...(panelMode==="prevent"?ui.moduleTabActive:{})}}><CalendarCheck size={14}/> 출결·예방지도</button><button type="button" onClick={()=>setPanelMode("status")} style={{...ui.moduleTab,...(panelMode==="status"?ui.moduleTabActive:{})}}><ShieldCheck size={14}/> 현황 확인</button><button type="button" onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>{onOpenGradeCalc&&<button type="button" className="minimum-open-gradecalc" title="선생님 ZONE 성적 산출로 이동" onClick={onOpenGradeCalc} style={{...ui.moduleTab,marginLeft:6}}><FileSpreadsheet size={14}/> 성적 산출 ↗</button>}</div>
@@ -347,6 +347,17 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         </div>
       </section>}
 
+      {isNewUi()&&!!attentionRows.length&&(()=>{
+        // 한눈에 보기: 과목 × 반 색 칸(미도달은 빨강, 주의는 주황 · 많을수록 진하게). 칸을 누르면 그 과목·반 학생 확인으로.
+        const subs=[...new Map(attentionRows.map(row=>[row.workspaceId,row.subject])).entries()];
+        const cls=[...new Set(attentionRows.map(row=>row.classNumber).filter(Boolean))].sort((a,b)=>a-b);
+        const cell=(ws,c)=>{const list=attentionRows.filter(row=>row.workspaceId===ws&&String(row.classNumber)===String(c));return {fail:list.filter(row=>row.overallStatus==="fail").length,risk:list.filter(row=>row.overallStatus==="risk").length}};
+        const max=Math.max(1,...subs.flatMap(([ws])=>cls.map(c=>{const v=cell(ws,c);return v.fail+v.risk})));
+        return <section className={`kdm-heat no-minimum-dashboard-print${mOff("overview")}`} aria-label="과목·반별 주의·미도달">
+          <div className="hd"><b>어디가 급한가요</b><span className="lg"><i className="f"/>미도달<i className="r"/>주의 · 진할수록 많아요</span></div>
+          <div className="tw"><table><thead><tr><th scope="col">과목</th>{cls.map(c=><th key={c} scope="col">{c}반</th>)}<th scope="col">합계</th></tr></thead>
+            <tbody>{subs.map(([ws,name])=>{let tf=0,tr=0;return <tr key={ws}><th scope="row">{name}</th>{cls.map(c=>{const v=cell(ws,c);tf+=v.fail;tr+=v.risk;const n=v.fail+v.risk;return <td key={c}>{n?<button type="button" className={v.fail?"f":"r"} style={{"--a":(0.14+0.41*n/max).toFixed(2)}} title={`${name} ${c}반 · 미도달 ${v.fail} · 주의 ${v.risk}`} onClick={()=>{setSubjectFilter(ws);setClassFilter(String(c));setStatusFilter("attention");setMinPage?.("detail")}}>{v.fail?<b>{v.fail}</b>:null}{v.risk?<em>{v.risk}</em>:null}</button>:<span className="z">·</span>}</td>})}<td className="sum"><b>{tf}</b> · {tr}</td></tr>})}</tbody></table></div>
+        </section>})()}
       {!!attentionRows.length&&<section className={`minimum-attention-panel${mOff("overview")}`} style={ui.attentionPanel}>
         <div style={ui.attentionHead}><div className="minimum-attention-title"><span><ShieldAlert size={17}/></span><div><b>{isHomeroom?`${homeroomClass}반`:"학년 전체"} 주의·미도달</b><small>주의 대상자와 미도달 학생을 과목별로 우선 확인합니다.</small></div></div><strong>{attentionRows.length}건</strong></div>
         <div className="minimum-attention-list" style={ui.attentionList}>{previewRows.map(row=><div key={`${row.workspaceId}-${row.sid}`} className={`minimum-attention-chip is-${row.overallStatus}`} style={{...ui.attentionChip,...(row.overallStatus==="fail"?ui.attentionChipFail:{})}}><span>{row.classNumber}반 {row.number}번</span><b>{row.name||row.sid}</b><small>{row.subject}</small><em>{row.overall}</em></div>)}</div>

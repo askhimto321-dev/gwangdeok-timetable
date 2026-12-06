@@ -13,6 +13,7 @@
   - 새 화면을 만들거나 모양 방향을 잡을 때: `frontend-design`(Anthropic)도 함께 참고한다.
   - 외부 스킬은 Emil Kowalski(MIT)·Impeccable(Apache 2.0)·frontend-design(Anthropic, Apache 2.0)·task-observer(Eoghan Henn, CC BY 4.0) 원본을 그대로 넣었고, 각 폴더에 라이선스가 있다.
   - 홈페이지를 개선할 때는 위 스킬들을 계속 활용한다.
+  - 모든 디자인 작업은 시작할 때 맞는 스킬을 먼저 불러온다(impeccable craft-floor·detect, design-taste-frontend, 움직임은 emil-design-eng·review-animations, 화면 전환·밀림은 fix-layout-shift, 긴 자료는 break-ui). 커밋 전에 `.claude/skills/impeccable/scripts/impeccable detect --json --changed`를 돌려 지적을 고친다.
 
 ## 도구 연결
 - 브라우저 자동화: 저장소의 `.mcp.json`에 Playwright MCP(`@playwright/mcp`)가 있다. 클라우드 환경의 Chromium(`/opt/pw-browsers/chromium`)을 쓰고, 다른 컴퓨터에서는 `PLAYWRIGHT_MCP_EXECUTABLE_PATH` 환경변수로 브라우저 경로를 바꾼다.

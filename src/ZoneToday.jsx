@@ -31,6 +31,8 @@ export function cellText(cell) {
   return m ? `${m[3]} · 이동${m[1]}` : raw;
 }
 const DAY_KEYS = ["월", "화", "수", "목", "금"];
+// 칸에는 줄임말만(괄호 안 풀이는 마우스를 올리면 보여요): "미창22(미술창작)" → "미창22"
+const shortName = text => String(text || "").replace(/\s*\([^)]*\)\s*$/, "") || String(text || "");
 
 // 담임 학급의 이번 주 시간표(오늘 열·지금 교시 강조)
 export function ClassWeekCard({ grid, label = "", now = new Date() }) {
@@ -45,7 +47,7 @@ export function ClassWeekCard({ grid, label = "", now = new Date() }) {
         const on = day === today && state.kind === "class" && state.cur.no === slot.no;
         const raw = String((grid[day] || [])[slot.no - 1] || "").trim();
         const mv = raw.match(/^([A-Z])(?:\((\d+)\))?_(.+)$/);
-        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`} title={cellText(raw) || undefined}>{!raw ? <span className="none">–</span> : mv ? <><span className="s">{mv[3]}</span><small>이동{mv[1]}</small></> : <span className="s">{raw}</span>}</td>;
+        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`} title={cellText(raw) || undefined}>{!raw ? <span className="none">–</span> : <><span className="s">{shortName(mv ? mv[3] : raw)}</span>{mv && <small title={`이동수업 ${mv[1]}반 묶음`}>{mv[1]}</small>}</>}</td>;
       })}</tr>)}</tbody>
     </table></div>
   </section>;
@@ -61,7 +63,7 @@ function Ring({ left, total, label, short = "분" }) {
   </div>;
 }
 
-export default function ZoneTodayBand({ chips = null, grid = null }) {
+export default function ZoneTodayBand({ chips = null, grid = null, stripSubjects = true }) {
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(id); }, []);
   const state = schoolDayState(now);
@@ -105,7 +107,7 @@ export default function ZoneTodayBand({ chips = null, grid = null }) {
         const done = !weekend && m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
         return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined}>
           <i>{done ? <Check size={13} strokeWidth={3} aria-label="끝남" /> : slot.no}</i>
-          <b title={subj(slot.no) || undefined}>{subjShort(slot.no) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
+          <b title={subj(slot.no) || undefined}>{(stripSubjects && shortName(subjShort(slot.no))) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
         </li>;
       })}
     </ol>}

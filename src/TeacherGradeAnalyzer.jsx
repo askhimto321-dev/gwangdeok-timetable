@@ -4,6 +4,7 @@ import { inferSubjectType } from "./gradeEngine.js";
 import SubjectPicker from "./SubjectPicker.jsx";
 import {
   AlertTriangle,
+  Lock,
   BarChart3,
   Check,
   ChevronDown,
@@ -1704,7 +1705,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         <span className="dot" aria-hidden="true" />
         <b>{context.subject} · {hasGradeData ? `개인 임시본 자동 저장${autoSave.local ? ` ${clockOf(autoSave.local)}` : ""}` : "성적 파일을 올리면 개인 임시본에 자동 저장돼요"}</b>
         {sharedHere
-          ? <span>학교 공동본 {autoSave.syncing ? "반영 중…" : `자동 반영${autoSave.shared ? ` ${clockOf(autoSave.shared)}` : " 켜짐"}`} · 같은 과목 선생님과 동시에 작업해도 항목별로 합쳐져요</span>
+          ? <span title="같은 과목 선생님과 동시에 작업해도 항목별로 합쳐져요">학교 공동본 {autoSave.syncing ? "반영 중…" : `자동 반영${autoSave.shared ? ` ${clockOf(autoSave.shared)}` : " 켜짐"}`}</span>
           : <span>아직 나만 볼 수 있어요. 2단계 끝에서 <strong>산출 기준 저장 → 학교 공동 저장</strong>을 마쳐야 결과 확인으로 넘어가요.</span>}
         {coEditors.length > 0 && <span className="kdn-save-co">👥 함께 작업 중: {coEditors.map(item => `${item.name}${/선생님$/.test(item.name) ? "" : " 선생님"}`).join(", ")}</span>}
         {remoteNote && <span className="kdn-save-note">↻ {remoteNote}</span>}
@@ -1730,7 +1731,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             return <div key={tab.id} className={`tg-ws-tab${on ? " is-on" : ""}`} role="tab" aria-selected={on}>
               <button type="button" data-kdn-bare className="tg-ws-open" onClick={() => loadWorkspaceSelection(tab.local ? `local:${tab.id}` : `shared:${tab.id}`)} title={`${tab.subject} · ${tab.year || "-"}학년도 ${tab.semester || "-"}학기${editor ? ` · 마지막 수정 ${editor}` : ""}`}>
                 <b>{tab.subject || "과목 미정"}</b>
-                <small>{tab.year || "-"} · {tab.semester || "-"}학기{when ? ` · ${when}` : ""}{editor ? ` · ${editor}` : ""}</small>
+                <small>{when ? `${when} 수정` : `${tab.semester || "-"}학기`}</small>
               </button>
               <span className="tg-ws-badges">
                 {tab.local && <span className="tg-ws-badge is-local">개인<button type="button" data-kdn-bare aria-label={`${tab.subject} 개인 임시본 삭제`} title="개인 임시본 삭제" onClick={() => deleteLocalWorkspaceById(tab.local)}>×</button></span>}
@@ -1756,7 +1757,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
       {newUi && <div className="kdn-search-steps kdn-calc-steps" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
         {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · 수행 ${performance.length}반`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
-          <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? "🔒" : step < calcStep ? "✓" : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
+          <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? <Lock size={14} strokeWidth={2.4} aria-label="잠김" /> : step < calcStep ? <Check size={15} strokeWidth={3} aria-label="끝남" /> : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
         ))}
       </div>}
       <div style={{display: !newUi || calcStep === 1 ? "contents" : "none"}}>
@@ -1942,7 +1943,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {newUi && activeView !== "minimum" && resultLook === "lookup" && <ResultStudentLookup rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} cutoffs={gradeDistribution} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} gradeSystem={settings.gradeSystem} onEdit={readOnlyWorkspace ? null : openStudentEditor} />}
           {activeView !== "minimum" && (!newUi || resultLook === "dashboard") && <div style={ui.summaryGrid}>
-            <div style={ui.summaryPanel}><div style={ui.summaryTitle}><BarChart3 size={16} /> {settings.gradeSystem}등급제 등급컷{newUi && <small className="kdn-cutcards-hint">인원 = 실제 배정 · 막대의 검은 선 = 기준 인원(수강자 × 비율, 반올림)</small>}</div>{newUi ? <GradeCutCards rows={gradeDistribution} total={completeActiveRows.length}/> : <GradeCutoffTable rows={gradeDistribution} total={completeActiveRows.length}/>}<p style={ui.quotaNote}>누적 인원은 수강자수×등급 비율을 반올림하며, 경계에 동점자가 걸리면 해당 동점자 전체를 다음 등급으로 넘깁니다.</p></div>
+            <div style={ui.summaryPanel}><div style={ui.summaryTitle}><BarChart3 size={16} /> {settings.gradeSystem}등급제 등급컷{newUi && <small className="kdn-cutcards-hint">막대 길이 = 실제 인원 · 기준 = 수강자 × 비율(반올림)</small>}</div>{newUi ? <GradeCutCards rows={gradeDistribution} total={completeActiveRows.length}/> : <GradeCutoffTable rows={gradeDistribution} total={completeActiveRows.length}/>}<p style={ui.quotaNote}>누적 인원은 수강자수×등급 비율을 반올림하며, 경계에 동점자가 걸리면 해당 동점자 전체를 다음 등급으로 넘깁니다.</p></div>
             {activeView === "combined" && <div style={ui.summaryPanel}><div style={ui.summaryTitle}><PieChart size={16} /> 성취도 분포</div><AchievementDonut rows={achievementDistribution} total={completeActiveRows.length} mode={settings.achievementMode} settings={settings}/></div>}
           </div>}
 
@@ -2114,16 +2115,21 @@ const FORECAST_CSS = `.kdn-fc{display:grid;gap:12px}
 .kdn-fc-h{margin:6px 0 0;font-size:14px}
 .kdn-fc-list{border:1px solid var(--kdn-line,#e5e7eb);border-radius:12px;padding:0 12px}.kdn-fc-list summary{padding:10px 0;cursor:pointer;font-weight:800;font-size:13.5px}.kdn-fc-list table{margin-bottom:12px}`;
 function GradeCutCards({ rows, total }) {
-  return <div className={`kdn-cutcards${rows.length > 5 ? " is-9" : ""}`}>{rows.map((item, index) => {
-    const span = Math.max(1, item.count || 0, item.target || 0);
-    const diff = (item.count || 0) - (item.target || 0);
-    return <div key={item.grade} className="kdn-cutcard" style={{ "--c": CUT_CARD_COLORS[Math.min(index, CUT_CARD_COLORS.length - 1)] }}>
-      <div className="top"><span className="g">{item.grade}등급</span><b className="people" title="실제 인원">{item.count}<em>명</em></b></div>
-      <div className="cut"><small>{index === rows.length - 1 ? "최저점" : "등급컷"}</small><b className="v">{item.min == null ? "-" : formatScore(item.min, 2)}</b></div>
-      <div className="meter" title={`실제 ${item.count}명 · 기준 ${item.target}명`}><i style={{ width: `${((item.count || 0) / span) * 100}%` }} /><em style={{ left: `${((item.target || 0) / span) * 100}%` }} /></div>
-      <div className="cnt"><span>기준 {item.target}명{diff ? <b className={diff > 0 ? "over" : "under"}> ({diff > 0 ? "+" : ""}{diff})</b> : null}</span><span>{total ? ((item.count / total) * 100).toFixed(1) : "0.0"}%</span></div>
-    </div>;
-  })}</div>;
+  // 등급 분포 막대 하나(길이 = 실제 인원) + 아래 등급마다 컷 · 인원 · 기준 · 비율을 같은 폭 칸에
+  const sum = rows.reduce((n, item) => n + (item.count || 0), 0) || 1;
+  const color = index => CUT_CARD_COLORS[Math.min(index, CUT_CARD_COLORS.length - 1)];
+  return <div className={`kdn-gdist${rows.length > 5 ? " is-9" : ""}`}>
+    <div className="bar" role="img" aria-label={rows.map(item => `${item.grade}등급 ${item.count}명`).join(", ")}>{rows.map((item, index) => <span key={item.grade} style={{ flexGrow: Math.max(item.count || 0, 0.0001), background: color(index) }} title={`${item.grade}등급 ${item.count}명 · ${total ? ((item.count / total) * 100).toFixed(1) : "0.0"}%`}>{(item.count || 0) / sum > 0.06 ? <><b>{item.grade}</b><em>{item.count}명</em></> : null}</span>)}</div>
+    <div className="cols">{rows.map((item, index) => {
+      const diff = (item.count || 0) - (item.target || 0);
+      return <div key={item.grade} className="col" style={{ "--c": color(index) }}>
+        <span className="g"><i aria-hidden="true" />{item.grade}등급</span>
+        <b className="v">{item.min == null ? "-" : formatScore(item.min, 2)}<small>{index === rows.length - 1 ? "최저점" : "이상"}</small></b>
+        <span className="n"><b>{item.count}</b>명 · 기준 {item.target}{diff ? <em className={diff > 0 ? "over" : "under"}> {diff > 0 ? "+" : ""}{diff}</em> : null}</span>
+        <span className="p">{total ? ((item.count / total) * 100).toFixed(1) : "0.0"}%</span>
+      </div>;
+    })}</div>
+  </div>;
 }
 function GradeCutoffTable({ rows, total }) {
   return <div className="grade-cutoff-table-wrap"><table className="grade-cutoff-table"><thead><tr><th>등급</th><th>기준 인원</th><th>실제 인원</th><th>비율</th><th>등급컷</th></tr></thead><tbody>{rows.map(item=><tr key={item.grade}><td><span style={{...ui.gradePill,...(item.grade===1?ui.gradePillFirst:{})}}>{item.grade}등급</span></td><td>{item.target}명</td><td><b>{item.count}명</b></td><td>{total?((item.count/total)*100).toFixed(1):"0.0"}%</td><td><strong className="grade-cutoff-text">{item.min==null?"-":formatScore(item.min,2)}</strong></td></tr>)}</tbody></table></div>;
