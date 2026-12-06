@@ -1687,7 +1687,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       {isNewUi() && <p className="kdm-pc-note">성적 산출은 표가 넓어서 PC나 휴대폰 가로 화면을 권장해요. 결과 확인은 휴대폰에서도 할 수 있어요.</p>}
       <div className="teacher-grade-hero" style={ui.hero}>
         <div className="teacher-grade-hero-copy">
-          <div style={ui.eyebrow}>선생님 ZONE · 성적 산출</div>
+          {!newUi && <div style={ui.eyebrow}>선생님 ZONE · 성적 산출</div>}
           <h2 style={ui.heroTitle}>성적 산출</h2>
           {newUi ? moduleTabs : <p style={ui.heroDescription}>지필·수행 성적을 검증하고 학기말 결과를 확인합니다.</p>}
         </div>
@@ -1756,7 +1756,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
       {newUi && <div className="kdn-search-steps kdn-calc-steps" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
         {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · 수행 ${performance.length}반`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
-          <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? "🔒" : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
+          <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? "🔒" : step < calcStep ? "✓" : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
         ))}
       </div>}
       <div style={{display: !newUi || calcStep === 1 ? "contents" : "none"}}>
@@ -2197,7 +2197,15 @@ function PlannedSplitEditor({ item, readOnly, onToggle, onSplit }) {
   </div></div>;
 }
 function UploadCard({ title, description, count, detail, inputRef, onFiles, busy, readOnly }) {
-  return <div className="teacher-grade-analyzer-upload" style={ui.uploadCard}><div style={ui.uploadIcon}><Upload size={19} /></div><div style={{ minWidth: 0, flex: 1 }}><div style={ui.uploadTitle}>{title}<span>{count}개</span></div><p>{description}</p><small title={detail}>{detail}</small></div><input ref={inputRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={event => onFiles(event.target.files)} /><button type="button" disabled={busy || readOnly} style={ui.primaryButton} onClick={() => inputRef.current?.click()}><Upload size={14} /> 파일 선택</button></div>;
+  // 파일을 카드 위로 끌어다 놓아도 올라가요(누르는 버튼은 그대로).
+  const [drag, setDrag] = useState(false);
+  const canDrop = !busy && !readOnly;
+  const dropProps = canDrop ? {
+    onDragOver: event => { event.preventDefault(); if (!drag) setDrag(true); },
+    onDragLeave: event => { if (!event.currentTarget.contains(event.relatedTarget)) setDrag(false); },
+    onDrop: event => { event.preventDefault(); setDrag(false); if (event.dataTransfer?.files?.length) onFiles(event.dataTransfer.files); },
+  } : {};
+  return <div className={`teacher-grade-analyzer-upload${drag ? " is-drag" : ""}`} data-drop-hint={canDrop ? "여기에 놓으면 올라가요" : undefined} style={ui.uploadCard} {...dropProps}><div style={ui.uploadIcon}><Upload size={19} /></div><div style={{ minWidth: 0, flex: 1 }}><div style={ui.uploadTitle}>{title}<span>{count}개</span></div><p>{description}</p><small title={detail}>{detail}</small></div><input ref={inputRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={event => onFiles(event.target.files)} /><button type="button" disabled={busy || readOnly} style={ui.primaryButton} onClick={() => inputRef.current?.click()}><Upload size={14} /> 파일 선택</button></div>;
 }
 function Toggle({ value, options, onChange, disabled = false }) {
   return <div style={ui.toggle}>{options.map(option => <button key={option.value} type="button" disabled={disabled} onClick={() => onChange(option.value)} style={{ ...ui.toggleButton, ...(value === option.value ? ui.toggleButtonActive : {}) }}>{option.label}</button>)}</div>;

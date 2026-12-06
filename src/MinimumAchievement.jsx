@@ -19,6 +19,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { isNewUi } from "./uiMode.js";
+import WorkRail from "./WorkRail.jsx";
 
 // 새 UI: 현재 환산 점수를 막대로, 이수 기준 40%를 흰 세로선으로 보여줍니다(화면 전용).
 // 회색 바탕은 아직 실시·입력되지 않은 평가 비율(100 - 반영된 비율)입니다.
@@ -292,6 +293,14 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
       <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{grade}학년 최성보 현황</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
       <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button><button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button></div>
     </header>
+    {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[
+      {label:"최소성취수준",items:[
+        {key:"prevent",label:"출결·예방지도",icon:<CalendarCheck size={18}/>,active:panelMode==="prevent",onClick:()=>setPanelMode("prevent"),badge:new Date()<=new Date("2026-12-18T23:59:59")?{kind:"new",title:"예방지도 출석부가 새로 바뀌었어요"}:null},
+        {key:"status",label:"현황 확인",icon:<ShieldCheck size={18}/>,active:panelMode==="status",onClick:()=>setPanelMode("status")},
+        {key:"data",label:"데이터 관리",icon:<Database size={18}/>,active:panelMode==="data",onClick:()=>setPanelMode("data")},
+      ]},
+      {label:"바로가기",items:[onOpenGradeCalc&&{key:"calc",label:"성적 산출",title:"선생님 ZONE 성적 산출로 이동",icon:<FileSpreadsheet size={18}/>,onClick:onOpenGradeCalc}]},
+    ]} footer={gradeTabs.length>1?<div className="kdr-scope"><span className="kdr-h">보는 학년</span><div className="kdr-sel"><select aria-label="보는 학년" value={String(grade)} onChange={event=>setGrade?.(event.target.value)}>{gradeTabs.map(value=><option key={value} value={value}>{value}학년</option>)}</select></div></div>:null}/>}
     <div className="no-minimum-dashboard-print minimum-module-toolbar" style={ui.moduleToolbar}>
       <div style={ui.moduleTabs}><button type="button" onClick={()=>setPanelMode("prevent")} style={{...ui.moduleTab,...(panelMode==="prevent"?ui.moduleTabActive:{})}}><CalendarCheck size={14}/> 출결·예방지도</button><button type="button" onClick={()=>setPanelMode("status")} style={{...ui.moduleTab,...(panelMode==="status"?ui.moduleTabActive:{})}}><ShieldCheck size={14}/> 현황 확인</button><button type="button" onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>{onOpenGradeCalc&&<button type="button" className="minimum-open-gradecalc" title="선생님 ZONE 성적 산출로 이동" onClick={onOpenGradeCalc} style={{...ui.moduleTab,marginLeft:6}}><FileSpreadsheet size={14}/> 성적 산출 ↗</button>}</div>
       <div style={ui.gradeTabs}><span>학년</span>{gradeTabs.map(value=><button key={value} type="button" onClick={()=>setGrade?.(value)} style={{...ui.gradeTab,...(String(grade)===value?ui.gradeTabActive:{})}}>{value}학년</button>)}</div>

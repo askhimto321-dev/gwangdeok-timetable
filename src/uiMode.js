@@ -3513,13 +3513,16 @@ const SHARED_NEW_CSS = `
   @media (min-width:761px){
     .kdn-app:has(.kdr-rail){--kdr-w:212px;padding-left:var(--kdr-w)!important}
     .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * var(--kdr-w))}
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){padding-left:var(--kdr-w)!important}
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * var(--kdr-w))}
+    /* 오른쪽 패널이 켜진 넓은 화면: 왼쪽도 같은 폭(296px)을 비워 가운데 내용이 위쪽 메뉴와 같은 한가운데에 오게 합니다. */
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){padding-left:296px!important}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:-296px}
     .kdn-app:has(.kdr-rail) .kdn-rail.is-left{display:none!important}
     .kdr-rail{display:block;position:fixed;left:0;top:var(--kdr-top,68px);bottom:0;z-index:31;width:var(--kdr-w,212px);background:#23262e;color:#d6d9df;border-right:1px solid #1b1d23;box-sizing:border-box}
     .kdn-app:has(.kdr-rail) .kd-tz-toolbar,.kdn-app:has(.kdr-rail) .kdn-wtabs,.kdn-app:has(.kdr-rail) .kdn-admin-layout>.kdn-admin-nav{display:none!important}
     .kdn-app:has(.kdr-rail) .kdn-work-bar>div{padding-bottom:12px!important}
   }
+  /* 오른쪽 패널이 없는 넓은 화면: 오른쪽도 메뉴 폭만큼 비워 내용이 화면 한가운데에 오게(내용 최대 폭은 그대로) */
+  @media (min-width:1500px){:root:not([data-kd-rails="on"]) .kdn-app:has(.kdr-rail){padding-right:var(--kdr-w)!important}:root:not([data-kd-rails="on"]) .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-right:calc(-1 * var(--kdr-w))}}
   @media (min-width:761px) and (max-width:1200px){.kdn-app:has(.kdr-rail){--kdr-w:200px}.kdr-item{gap:9px;padding:0 10px;font-size:14.5px}.kdr-b{padding:0 6px}}
   :root[data-kd-ui="dark"] .kdr-rail{background:#0d0e12;border-right-color:#22242b}
   .kdr-scroll{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:16px 0 20px 10px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#454a55 transparent}
@@ -3553,8 +3556,8 @@ const SHARED_NEW_CSS = `
   :root[data-kd-ui="dark"] .kdr-foot{border-top-color:#25272e}
   .kdr-scope .kdr-h{margin:0 0 8px}
   .kdr-sel{display:flex;gap:6px}
-  .kdr-sel select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border-radius:9px;border:1px solid #454a55;background:#2c3039;color:#f1f2f4;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-  :root[data-kd-ui="dark"] .kdr-sel select{background:#17181d;border-color:#30333b}
+  .kdr-rail .kdr-sel select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border-radius:9px!important;border:1px solid #454a55!important;background-color:#2c3039!important;color:#f1f2f4!important;font:inherit;font-size:14px!important;font-weight:700;cursor:pointer;box-shadow:none!important}
+  :root[data-kd-ui="dark"] .kdr-rail .kdr-sel select{background-color:#17181d!important;border-color:#30333b!important}
   .kdr-sel select:focus-visible{outline:2px solid var(--kdr-sec);outline-offset:1px}
   .kdr-legend{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:9px 14px;margin:18px 10px 0 0;padding:16px 10px 0;border-top:1px solid #343843;font-size:13px;font-weight:600;color:#b9bec7}
   :root[data-kd-ui="dark"] .kdr-legend{border-top-color:#25272e}
@@ -3607,7 +3610,28 @@ const SHARED_NEW_CSS = `
   .kdz-tile .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media (max-width:1100px){.kdz-periods{gap:6px}.kdz-periods li{padding:9px 9px 10px}.kdz-periods b{font-size:14.5px}}
   @media (max-width:760px){.kdz-cards{grid-template-columns:1fr}.kdz-periods{grid-template-columns:repeat(4,minmax(0,1fr))}.kdz-now b{font-size:19px}.kdz-chips{margin-left:0}}
-  @media (prefers-reduced-motion: reduce){.kdz-tag.is-live i{animation:none}.kdz-ring .fg,.kdz-tile{transition:none}.kdz-tile:hover{transform:none}}`;
+  @media (prefers-reduced-motion: reduce){.kdz-tag.is-live i{animation:none}.kdz-ring .fg,.kdz-tile{transition:none}.kdz-tile:hover{transform:none}}
+  /* ===== 성적 산출 · 최소성취수준 다듬기 ===== */
+  .kdn-app:has(.kdr-rail) .minimum-module-toolbar{display:none!important}
+  @media (max-width:760px){.kdn-app .minimum-module-toolbar{display:flex!important}}
+  .kdn-app .teacher-grade-hero h2,.kdn-app .minimum-hero h2{font-size:24px!important;font-weight:800!important}
+  /* 단계: 따로 떨어진 상자 대신 한 줄로 이어진 진행 막대(지난 단계는 ✓, 지금 단계는 아래 굵은 선) */
+  .kdn-app .kdn-calc-steps{gap:0!important;border:1px solid var(--kdn-line);border-radius:14px;background:var(--kdn-surface);overflow:hidden}
+  .kdn-app .kdn-calc-steps button{position:relative;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:14px 18px 15px!important;transition:background-color .15s ease}
+  .kdn-app .kdn-calc-steps button+button{border-left:1px solid var(--kdn-line)!important}
+  .kdn-app .kdn-calc-steps button:hover{background:var(--kdn-surface-2)!important}
+  .kdn-app .kdn-calc-steps button.is-active{background:var(--kdn-accent-soft)!important}
+  .kdn-app .kdn-calc-steps button.is-active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--kdn-accent)}
+  .kdn-app .kdn-calc-steps button.is-done>span{background:color-mix(in srgb,#16a34a 16%,transparent);color:#15803d}
+  :root[data-kd-ui="dark"] .kdn-app .kdn-calc-steps button.is-done>span{color:#86efac}
+  .kdn-app .kdn-calc-steps button.is-done>b{color:var(--kdn-ink-soft)}
+  .kdn-app .kdn-calc-steps button>b{font-size:15.5px}
+  /* 파일 올리기 칸: 점선 끌어다 놓기 영역 */
+  .kdn-app .teacher-grade-analyzer-upload{position:relative;border:1.5px dashed var(--kdn-control-line,var(--kdn-line))!important;background:color-mix(in srgb,var(--kdn-accent) 3%,var(--kdn-surface))!important;transition:border-color .15s ease,background-color .15s ease}
+  .kdn-app .teacher-grade-analyzer-upload:hover{border-color:var(--kdn-accent)!important}
+  .kdn-app .teacher-grade-analyzer-upload.is-drag{border-color:var(--kdn-accent)!important;background:var(--kdn-accent-soft)!important}
+  .kdn-app .teacher-grade-analyzer-upload.is-drag::after{content:attr(data-drop-hint);position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:color-mix(in srgb,var(--kdn-accent-soft) 92%,transparent);color:var(--kdn-accent-text);font-size:16px;font-weight:800;pointer-events:none}
+  @media (prefers-reduced-motion: reduce){.kdn-app .kdn-calc-steps button,.kdn-app .teacher-grade-analyzer-upload{transition:none}}`;
 
 export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (typeof document === "undefined") return;

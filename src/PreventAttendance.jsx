@@ -607,36 +607,36 @@ function allTeacherBooks({ data, subjects, sids, nameOf, year, sem }) {
     return teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); })
     .sort((a, b) => (!a.teacher) - (!b.teacher) || String(a.teacher).localeCompare(String(b.teacher), "ko") || a.subject.localeCompare(b.subject, "ko"));
 }
-// 최성보 담당 교사 명단: 출석부 한 부마다 한 줄(교사 이름은 합쳐서), 직인·확인 칸은 비워 두고 출석부를 받은 뒤 표시해요
+// 최성보 담당 교사 명단: 출석부 한 부마다 한 줄(교사 이름은 합쳐서), 확인 칸은 비워 두고 출석부를 받은 뒤 표시해요
 function teacherListRows(books) { const by = new Map(); books.forEach(b => { const t = b.teacher || "담당교사 미정"; if (!by.has(t)) by.set(t, []); by.get(t).push({ subject: b.subject, n: b.takers.length }); }); return [...by.entries()].map(([teacher, list]) => ({ teacher, list })); }
 function printTeacherList(books, { year, sem, grade }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const groups = teacherListRows(books); let no = 0;
-  const body = groups.map((g, gi) => g.list.map((x, k) => `<tr class="${k === g.list.length - 1 ? "end" : ""}">${k === 0 ? `<td rowspan="${g.list.length}">${gi + 1}</td><td rowspan="${g.list.length}" class="t">${esc(g.teacher)}</td>` : ""}<td class="s">${esc(x.subject)}</td><td>${x.n}명</td><td class="box"></td><td class="box"><span class="ck"></span></td><td></td></tr>`).join("")).join("");
+  const body = groups.map((g, gi) => g.list.map((x, k) => `<tr class="${k === g.list.length - 1 ? "end" : ""}">${k === 0 ? `<td rowspan="${g.list.length}">${gi + 1}</td><td rowspan="${g.list.length}" class="t">${esc(g.teacher)}</td>` : ""}<td class="s">${esc(x.subject)}</td><td>${x.n}명</td><td class="box"><span class="ck"></span></td><td></td></tr>`).join("")).join("");
   no = books.length;
   const w = printFrame(); if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${year}학년도 ${sem}학기 ${grade}학년 최성보 담당 교사 명단</title><style>
   @page{size:A4 portrait;margin:14mm 12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:13px}
   h1{text-align:center;font-size:20px;margin:0 0 4px}.sub{text-align:center;margin:0 0 14px;font-size:13px;color:#333}
   table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;padding:6px 6px;text-align:center;vertical-align:middle}
-  thead th{background:#dcefe8;font-weight:700;white-space:nowrap}col.no{width:52px}col.n{width:72px}col.st{width:84px}col.ck{width:64px}col.t{width:110px}col.memo{width:120px}
+  thead th{background:#dcefe8;font-weight:700;white-space:nowrap}col.no{width:52px}col.n{width:72px}col.st{width:84px}col.ck{width:72px}col.t{width:110px}col.memo{width:120px}
   td.t{font-weight:700}td.s{text-align:left;padding-left:10px}tr td{height:30px}tr.end td{border-bottom:1.6px solid #111}
   .ck{display:inline-block;width:16px;height:16px;border:1.5px solid #333;border-radius:3px;vertical-align:middle}
   .foot{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#333}
   @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:800px;margin:0 auto;padding:22px 26px}}</style></head><body><div class="pg">
   <h1>${year}학년도 ${sem}학기 ${grade}학년 최소성취수준 보장지도 담당 교사 명단</h1><p class="sub">예방지도 출석부 ${no}부 · 교사 ${groups.length}명</p>
-  <table><colgroup><col class="no"><col class="t"><col><col class="n"><col class="st"><col class="ck"><col class="memo"></colgroup>
-  <thead><tr><th>순번</th><th>담당교사</th><th>과목</th><th>학생 수</th><th>직인</th><th>확인</th><th>비고</th></tr></thead><tbody>${body}</tbody></table>
-  <div class="foot"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>출석부를 받고 직인을 확인한 뒤 확인 칸에 표시해요.</span></div></div>
+  <table><colgroup><col class="no"><col class="t"><col><col class="n"><col class="ck"><col class="memo"></colgroup>
+  <thead><tr><th>순번</th><th>담당교사</th><th>과목</th><th>학생 수</th><th>확인</th><th>비고</th></tr></thead><tbody>${body}</tbody></table>
+  <div class="foot"><span>출력일 ${new Date().toLocaleDateString("ko-KR")}</span><span>출석부를 받은 뒤 확인 칸에 표시해요.</span></div></div>
   <script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
 async function downloadTeacherList(books, { year, sem, grade }) {
   const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
-  const groups = teacherListRows(books); const head = ["순번", "담당교사", "과목", "학생 수", "직인", "확인", "비고"];
+  const groups = teacherListRows(books); const head = ["순번", "담당교사", "과목", "학생 수", "확인", "비고"];
   const rows = []; const merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
-  groups.forEach((g, gi) => { const r0 = 3 + rows.length; g.list.forEach((x, k) => rows.push([k === 0 ? gi + 1 : "", k === 0 ? g.teacher : "", x.subject, x.n, "", "", ""])); if (g.list.length > 1) { merges.push({ s: { r: r0, c: 0 }, e: { r: r0 + g.list.length - 1, c: 0 } }, { s: { r: r0, c: 1 }, e: { r: r0 + g.list.length - 1, c: 1 } }); } });
-  const ws = XLSX.utils.aoa_to_sheet([[`${year}학년도 ${sem}학기 ${grade}학년 최소성취수준 보장지도 담당 교사 명단`], [], head, ...rows]); ws["!cols"] = [6, 12, 18, 8, 10, 8, 16].map(wch => ({ wch })); ws["!merges"] = merges;
+  groups.forEach((g, gi) => { const r0 = 3 + rows.length; g.list.forEach((x, k) => rows.push([k === 0 ? gi + 1 : "", k === 0 ? g.teacher : "", x.subject, x.n, "", ""])); if (g.list.length > 1) { merges.push({ s: { r: r0, c: 0 }, e: { r: r0 + g.list.length - 1, c: 0 } }, { s: { r: r0, c: 1 }, e: { r: r0 + g.list.length - 1, c: 1 } }); } });
+  const ws = XLSX.utils.aoa_to_sheet([[`${year}학년도 ${sem}학기 ${grade}학년 최소성취수준 보장지도 담당 교사 명단`], [], head, ...rows]); ws["!cols"] = [6, 12, 18, 8, 8, 18].map(wch => ({ wch })); ws["!merges"] = merges;
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "담당 교사 명단"); XLSX.writeFile(wb, `${year}-${sem}학기_${grade}학년_최성보_담당교사_명단.xlsx`);
 }
 function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade = "2", linkRate = 60, showToast = () => {} }) {
@@ -662,7 +662,7 @@ function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade =
     {open && <div className="kpa-dl-menu" role="menu" aria-label="한 번에 내려받기">
       <div className="it"><div className="tx"><b>현황 보고서 모음</b><small>대상 학생 {sids.length}명 · 학생마다 새 쪽</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(reports)}><Download size={15} /> PDF</button></div></div>
       <div className="it"><div className="tx"><b>교사별 출석부</b><small>교사 이름 · 과목 순서로 {books.length}부</small></div><div className="bt"><select aria-label="교사 고르기" value={who} onChange={e => setWho(e.target.value)}><option value="">전체 교사 ({books.length}부)</option>{teachers.map(t => <option key={t || NONE} value={t || NONE}>{t || "담당교사 미정"} ({books.filter(b => (b.teacher || "") === t).length}부)</option>)}</select><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(printTeacher)}><Printer size={15} /> 인쇄</button></div></div>
-      <div className="it"><div className="tx"><b>담당 교사 명단</b><small>직인·확인 칸이 있는 표</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => (books.length ? printTeacherList(books, { year, sem, grade }) : noBooks()))}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={books.length ? xl(() => downloadTeacherList(books, { year, sem, grade }), "담당 교사 명단을 엑셀로 받았어요.") : run(noBooks)}><Download size={15} /> 엑셀</button></div></div>
+      <div className="it"><div className="tx"><b>담당 교사 명단</b><small>확인 칸이 있는 표</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => (books.length ? printTeacherList(books, { year, sem, grade }) : noBooks()))}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={books.length ? xl(() => downloadTeacherList(books, { year, sem, grade }), "담당 교사 명단을 엑셀로 받았어요.") : run(noBooks)}><Download size={15} /> 엑셀</button></div></div>
       <div className="it"><div className="tx"><b>과목별 총괄표 모음</b><small>과목마다 한 장 · 엑셀은 과목마다 시트</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); })}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } xl(() => downloadSummaries(list, { year, sem }), `과목 ${list.length}개 총괄표를 엑셀로 받았어요.`)(); }}><Download size={15} /> 엑셀</button></div></div>
     </div>}
   </div>;
@@ -1529,6 +1529,7 @@ const CSS = `
 .kpa .kpa-book td.absd{background:var(--bad-bg);color:var(--bad);font-weight:700}
 .kpa .kpa-book td.st-bad b{color:var(--bad)}.kpa .kpa-book td.st-mid b{color:var(--mid)}.kpa .kpa-book td.st-ok b{color:var(--good)}
 .kpa .empty{display:flex;align-items:center;gap:8px;justify-content:center;margin:0;padding:18px;color:var(--km);font-size:13px}
+.kpa .kpa-table td.empty{display:table-cell;width:auto!important;text-align:center!important;padding:22px;font-size:14px}
 .kpa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.kpa-bar>small{flex:1 1 280px;font-size:13px;color:var(--kis);line-height:1.5}
 .kpa-seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--ks2);border:1px solid var(--kl)}
 .kpa-seg button{height:34px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--kis);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.kpa-seg button.on{background:var(--ks);color:var(--ki);box-shadow:0 1px 3px rgba(0,0,0,.12)}
