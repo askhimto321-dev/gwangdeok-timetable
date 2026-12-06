@@ -3733,8 +3733,8 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
   return (
     <main className={`kdn-dash-tight${exam ? " is-exam" : ""}`} style={{ ...dash.page, paddingTop: exam ? 22 : 36, paddingBottom: 28 }}>
       {exam && <DashboardExamStrip exam={exam} now={now} onStart={examZone[0].onClick} />}
-      {!student && onOpenRecords && <RecordDeadlineStrip now={now} onOpen={onOpenRecords} />}
       {!student && <StaffToday name={name} roleLabel={roleLabel} now={now} semester={semester} academicCalendar={academicCalendar} openStudent={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView} />}
+      {!student && onOpenRecords && <div className="kdb-after"><RecordDeadlineStrip now={now} onOpen={onOpenRecords} /></div>}
       {student && <section style={dash.hero}>
         <div style={dash.heroText}>
           <h1 style={dash.h1}>
@@ -3804,34 +3804,46 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
   const hello = hour < 11 ? "좋은 아침이에요" : hour < 17 ? "오늘도 힘내세요" : "오늘도 수고 많으셨어요";
   const [still, setStill] = useState(() => { try { return localStorage.getItem("kd_home_still") === "1"; } catch { return false; } });
   const toggleStill = () => setStill(v => { const nv = !v; try { localStorage.setItem("kd_home_still", nv ? "1" : "0"); } catch { /* 이 기기에만 */ } return nv; });
-  return <section className="kdh" aria-label="오늘">
-    <style>{STAFF_HOME_CSS}</style>
-    <div className={`kdh-hero${still ? " is-still" : ""}`} data-enter>
-      <div className="kdh-photo" aria-hidden="true"><img src="/school-corridor.webp" srcSet="/school-corridor-1280.webp 1280w, /school-corridor.webp 2560w" sizes="(max-width: 900px) 100vw, 1240px" alt="" decoding="async" onError={e => { e.currentTarget.style.display = "none"; }} /></div>
-      <div className="kdh-panel">
-        <span className="date">{now.getFullYear()}년 {now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAY_KO[now.getDay()]}요일</span>
-        <span className="clock" aria-label={`지금 ${now.getHours()}시 ${now.getMinutes()}분`}>{twoDigits(now.getHours())}<i>:</i>{twoDigits(now.getMinutes())}<small>{twoDigits(now.getSeconds())}</small></span>
-        <p className="hi">{name ? `${name} 선생님, ` : ""}{hello}</p>
-        <div className="now">
-          <span className="st"><b>{semester === "sem2" ? "2학기" : "1학기"}</b><em>{status}</em>{left !== null && <em>{left}분 남음</em>}{roleLabel && <em className="role">{roleLabel}</em>}</span>
-          {progress !== null && <span className="bar" role="progressbar" aria-label={`${slot.period}교시 진행`} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${progress}%` }} /></span>}
+  // 칠판(학교의 진짜 사물)을 머리로: 큰 시계 + 하루 교시 띠(시간 비례, 지금 위치 표시) + 바로 찾기. 사진·그라데이션 없이.
+  const DAY_START = 8 * 60 + 40, DAY_END = 16 * 60 + 20;
+  const pos = m => `${Math.min(100, Math.max(0, ((m - DAY_START) / (DAY_END - DAY_START)) * 100))}%`;
+  const PERIODS = [["08:40", 1], ["09:40", 2], ["10:40", 3], ["11:40", 4], ["13:30", 5], ["14:30", 6], ["15:30", 7]].map(([t, no]) => { const [h, m] = t.split(":").map(Number); return { no, t, start: h * 60 + m }; });
+  const weekend = now.getDay() === 0 || now.getDay() === 6;
+  const nowPos = !weekend && mins >= DAY_START && mins <= DAY_END ? pos(mins) : null;
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { const id = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(id); }, []);
+  const md2 = time => { const d = new Date(time); return { m: d.getMonth() + 1, d: d.getDate(), w: WEEKDAY_KO[d.getDay()] }; };
+  return <section className="kdb" aria-label="오늘">
+    <div className="kdb-board">
+      <div className="kdb-top">
+        <p className="kdb-date">{now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAY_KO[now.getDay()]}요일<span>{semester === "sem2" ? "2학기" : "1학기"}</span>{roleLabel && <span>{roleLabel}</span>}</p>
+        <button type="button" data-kdn-bare className="kdb-find" onClick={() => fireOverlay("kd:search")}><Search size={17} aria-hidden="true" /><span>학생이나 메뉴 찾기</span><kbd>Ctrl K</kbd></button>
+      </div>
+      <div className="kdb-mid">
+        <span className="kdb-clock" aria-label={`지금 ${now.getHours()}시 ${now.getMinutes()}분`}>{twoDigits(now.getHours())}<i>:</i>{twoDigits(now.getMinutes())}</span>
+        <div className="kdb-say">
+          <b>{weekend ? "오늘은 수업이 없어요" : status}</b>
+          <span>{left !== null ? `${left}분 남았어요` : name ? `${name} 선생님, ${hello}` : hello}</span>
         </div>
       </div>
-      <button type="button" data-kdn-bare className="kdh-pause" onClick={toggleStill} aria-pressed={still} aria-label={still ? "배경 사진 움직임 다시 켜기" : "배경 사진 움직임 멈추기"} title={still ? "움직임 켜기" : "움직임 멈추기"}>{still ? "▶" : "❚❚"}</button>
+      <div className={`kdb-rail${drawn ? " is-drawn" : ""}${weekend ? " is-off" : ""}`} aria-hidden="true">
+        <div className="track"><i className="fill" style={{ width: nowPos || (mins > DAY_END && !weekend ? "100%" : "0%") }} />{PERIODS.map(p => <span key={p.no} className={`blk${slot && slot.period === p.no && slot.state === "now" ? " on" : ""}${!weekend && mins >= p.start + LESSON_MINUTES ? " done" : ""}`} style={{ left: pos(p.start), width: `calc(${pos(p.start + LESSON_MINUTES)} - ${pos(p.start)})` }} />)}{nowPos && <em className="now" style={{ left: nowPos }} />}</div>
+        <div className="lbl">{PERIODS.map(p => <span key={p.no} style={{ left: pos(p.start) }}><b>{p.no}교시</b>{p.t}</span>)}<span className="lunch" style={{ left: pos(12 * 60 + 30) }}>점심</span></div>
+      </div>
     </div>
-    <div className="kdh-row">
-      <section className="kdh-card kdh-ev" aria-labelledby="kdh-ev-h">
-        <header><h2 id="kdh-ev-h">다가오는 일정</h2><button type="button" data-kdn-bare className="kdh-link" onClick={() => fireOverlay("kd:calendar")}>학사일정 달력 열기 <ArrowRight size={15} /></button></header>
-        {events.length ? <table className="kdh-table"><thead><tr><th scope="col">날짜</th><th scope="col">일정</th><th scope="col" className="r">남은 날</th></tr></thead>
-          <tbody>{events.map(event => <tr key={`${event.date}-${event.label}`}><td className="dt">{md(event.start)}</td><td className="nm" title={event.label}>{event.label}</td><td className="r"><em className={event.ongoing ? "now" : event.days <= 7 ? "soon" : ""}>{event.ongoing ? "진행 중" : `D-${event.days}`}</em></td></tr>)}</tbody></table>
+    <div className="kdb-row">
+      <section className="kdb-card" aria-labelledby="kdb-ev-h">
+        <header><h2 id="kdb-ev-h">다가오는 일정</h2><button type="button" data-kdn-bare className="kdb-link" onClick={() => fireOverlay("kd:calendar")}>학사일정 달력 <ArrowRight size={15} /></button></header>
+        {events.length ? <ul className="kdb-ev">{events.map(event => { const t = md2(event.start); return <li key={`${event.date}-${event.label}`} className={/시험|고사|평가/.test(event.label) ? "is-exam" : ""}>
+          <span className="d"><small>{t.m}월</small><b>{t.d}</b></span><span className="l"><b>{event.label}</b><small>{t.w}요일{event.ongoing ? " · 진행 중" : ""}</small></span>
+          <em className={event.ongoing ? "now" : event.days <= 7 ? "soon" : ""}>{event.ongoing ? "진행 중" : event.days === 0 ? "오늘" : `D-${event.days}`}</em></li>; })}</ul>
           : <p className="none">45일 안에 등록된 학사일정이 없어요.</p>}
       </section>
-      <section className="kdh-card kdh-st" aria-label="학생 바로 찾기">
+      <section className="kdb-card kdb-st" aria-label="학생 바로 찾기">
         <DashboardStudentCard student={openStudent} onSearch={() => onNavigate("grades", { focusSearch: true })} onOpenStudentView={onOpenStudentView} />
-        <button type="button" data-kdn-bare className="kdh-link" onClick={() => onOpenStudentView("susiNaviBeta")}>2027 수시 NAVI 열기 <ArrowRight size={15} /></button>
+        <button type="button" data-kdn-bare className="kdb-link" onClick={() => onOpenStudentView("susiNaviBeta")}>2027 수시 NAVI <ArrowRight size={15} /></button>
       </section>
     </div>
-    <p className="kdh-credit">{PHOTO_CREDIT}</p>
   </section>;
 }
 const PHOTO_CREDIT = "배경 사진: Sanjo, Wikimedia Commons, CC BY-SA 4.0";
@@ -6622,8 +6634,8 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
     <div style={styles.card}>
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>주요 일정</div>
       <p style={{ ...styles.pMuted, marginTop: 0 }}>중간·기말고사, 수능, 방학식 등을 넣으면 대시보드 시계에 가장 가까운 일정이 D-day로 표시됩니다(60일 이내).</p>
-      <div style={{ display: "grid", gap: 8 }}>
-        {events.map(event => <div key={event.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div className="kda-evlist" style={{ display: "grid", gap: 8 }}>
+        {events.map(event => <div key={event.id} className="kda-ev" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <input type="date" value={event.date || ""} onChange={e => setEvents(list => list.map(item => item.id === event.id ? { ...item, date: e.target.value } : item))} style={{ ...input, flex: "0 0 170px", width: 170 }} aria-label="일정 날짜" />
           <span style={{ fontSize: 13, color: "#5d6574" }}>~</span>
           <input type="date" value={event.endDate || ""} min={event.date || undefined} onChange={e => setEvents(list => list.map(item => item.id === event.id ? { ...item, endDate: e.target.value } : item))} style={{ ...input, flex: "0 0 170px", width: 170 }} aria-label="종료일(선택)" title="여러 날 일정이면 종료일" />
@@ -7710,7 +7722,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
         </div>
         {!teachers.length && <div style={{ fontSize: 12, color: "#a39d8c", marginBottom: 8 }}>등록된 선생님 계정이 없습니다.</div>}
         {!!teachers.length && !visibleTeachers.length && <div style={accountConsole.empty}>검색 조건에 맞는 선생님이 없습니다.</div>}
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+        <div className="kda-tlist" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
           {visibleTeachers.map(({ teacher, index }) => {
             const role = normalizedTeacherRole(teacher);
             const roleGrade = teacherRoleGrade(teacher);

@@ -3844,6 +3844,68 @@ const SHARED_NEW_CSS = `
   .kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *){font-size:13px!important}
   /* 진한 그라데이션 머리 → 단색(글자 대비는 그대로) */
   .kdn-app .cg-hero{background:#1d1f26!important}
+  /* 관리자 긴 목록: 선생님 계정은 두 칸(펼친 카드는 한 줄 전체), 학사일정은 넓으면 두 칸 */
+  @media (min-width:1100px){
+    .kdn-app .kda-tlist{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+    .kdn-app .kda-tlist>details[open]{grid-column:1/-1}
+    .kdn-app .kda-evlist{grid-template-columns:repeat(auto-fill,minmax(560px,1fr));column-gap:20px!important}
+    .kdn-app .kda-ev{flex-wrap:nowrap!important;padding:4px 0;border-bottom:1px solid var(--kdn-line)}
+    .kdn-app .kda-ev input[type=date]{flex:0 0 150px!important;width:150px!important}
+  }
+  @media screen{.kdn-app .class-print-layout-control,.kdn-app .class-print-layout-control *{font-size:13px!important}}
+  /* ===== 홈(로그인 뒤 첫 화면): 칠판 머리 · 하루 교시 띠 (다크 색 변환을 피하려고 공통 CSS에 둠) ===== */
+
+.kdb{display:grid;gap:16px;margin-top:6px}
+.kdb-after{margin-top:16px}
+.kdb-board{--ch:#f3f2ec;--ch2:#c5d2ca;--bd:#1f3a31;--bd2:#2a4a3f;position:relative;display:grid;gap:22px;padding:22px 28px 20px;border-radius:20px;background:var(--bd);color:var(--ch);box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 10px 28px rgba(16,34,27,.18)}
+:root[data-kd-ui="dark"] .kdb-board{--bd:#18302a;--bd2:#224038}
+.kdb-top{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.kdb-date{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:16px;font-weight:700;color:var(--ch)}
+.kdb-date span{padding:2px 10px;border-radius:99px;background:var(--bd2);font-size:13.5px;font-weight:700;color:var(--ch2)}
+.kdb-find{display:inline-flex;align-items:center;gap:10px;margin-left:auto;min-width:min(340px,100%);height:44px;padding:0 10px 0 14px;border-radius:12px;border:1px solid rgba(243,242,236,.22);background:rgba(243,242,236,.08);color:var(--ch);font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+.kdb-find:hover{background:rgba(243,242,236,.14);border-color:rgba(243,242,236,.4)}.kdb-find:active{transform:scale(.99)}
+.kdb-find:focus-visible{outline:2px solid #ffb089;outline-offset:2px}
+.kdb-find span{flex:1;text-align:left;color:var(--ch2)}
+.kdb-find kbd{padding:2px 7px;border-radius:6px;border:1px solid rgba(243,242,236,.25);background:transparent;font-family:inherit;font-size:13px;font-weight:700;line-height:1.4;color:var(--ch2)}
+.kdb-mid{display:flex;align-items:flex-end;gap:14px 28px;flex-wrap:wrap}
+.kdb-clock{font-size:clamp(64px,7vw,96px);font-weight:700;line-height:.9;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--ch)}
+.kdb-clock i{font-style:normal;opacity:.55;margin:0 .02em}
+.kdb-say{display:grid;gap:4px;padding-bottom:6px}
+.kdb-say b{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.kdb-say span{font-size:16px;color:var(--ch2)}
+.kdb-rail{position:relative;padding-bottom:34px}
+.kdb-rail .track{position:relative;height:10px;border-radius:99px;background:rgba(243,242,236,.12)}
+.kdb-rail .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:rgba(243,242,236,.34);transform-origin:left;transform:scaleX(0);transition:transform .9s cubic-bezier(.23,1,.32,1)}
+.kdb-rail.is-drawn .fill{transform:scaleX(1)}
+.kdb-board .kdb-rail .blk{position:absolute;top:-3px;height:16px;border-radius:5px;border:1.5px solid rgba(243,242,236,.38)!important;background:var(--bd)!important}
+.kdb-board .kdb-rail .blk.done{background:rgba(243,242,236,.3)!important;border-color:transparent!important}
+.kdb-board .kdb-rail .blk.on{background:#ff8a4c!important;border-color:#ff8a4c!important;box-shadow:0 0 0 3px rgba(255,138,76,.25)}
+.kdb-rail .now{position:absolute;top:-8px;width:2px;height:26px;margin-left:-1px;border-radius:2px;background:#ffb089}
+.kdb-rail .lbl{position:absolute;left:0;right:0;top:20px;height:20px}
+.kdb-rail .lbl span{position:absolute;display:flex;gap:5px;white-space:nowrap;font-size:13px;color:var(--ch2);font-variant-numeric:tabular-nums}
+.kdb-rail .lbl b{font-weight:800;color:var(--ch)}
+.kdb-rail .lbl .lunch{transform:translateX(-50%);color:rgba(243,242,236,.5)}
+.kdb-rail.is-off{opacity:.55}
+.kdb-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+.kdb-card{display:grid;gap:10px;padding:16px 18px;border-radius:16px;border:1px solid var(--kdn-line);background:var(--kdn-surface)}
+.kdb-card header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kdb-card h2{margin:0;font-size:17px;font-weight:800;color:var(--kdn-ink)}
+.kdb-link{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 0;font:inherit;font-size:14px;font-weight:700;color:var(--kdn-accent-text);cursor:pointer}
+.kdb-link:hover{text-decoration:underline;text-underline-offset:3px}
+.kdb-ev{display:grid;margin:0;padding:0;list-style:none}
+.kdb-ev li{display:flex;align-items:center;gap:14px;padding:9px 0;border-top:1px solid var(--kdn-line)}.kdb-ev li:first-child{border-top:0}
+.kdb-ev .d{display:grid;justify-items:center;flex:none;width:52px;padding:5px 0 6px;border-radius:12px;border:1px solid var(--kdn-line);line-height:1.1}
+.kdb-ev .d small{font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}.kdb-ev .d b{font-size:20px;font-weight:800;color:var(--kdn-ink);font-variant-numeric:tabular-nums}
+.kdb-ev li.is-exam .d{border-color:transparent;background:var(--kdn-accent-soft)}.kdb-ev li.is-exam .d b,.kdb-ev li.is-exam .d small{color:var(--kdn-accent-text)}
+.kdb-ev .l{display:grid;flex:1;min-width:0;line-height:1.3}.kdb-ev .l b{font-size:15px;font-weight:700;color:var(--kdn-ink);word-break:keep-all}.kdb-ev .l small{font-size:13px;color:var(--kdn-ink-soft)}
+.kdb-ev em{flex:none;padding:2px 9px;border-radius:99px;background:var(--kdn-surface-2);font-style:normal;font-size:13px;font-weight:800;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
+.kdb-ev em.soon{background:#fdecea;color:#b42318}.kdb-ev em.now{background:var(--kdn-accent);color:var(--kdn-accent-ink)}
+:root[data-kd-ui="dark"] .kdb-ev em.soon{background:#3a1b1a;color:#fca5a5}
+.kdb-ev+*,.kdb .none{margin:0;color:var(--kdn-muted);font-size:14px}
+.kdb-st{align-content:start}
+@media (max-width:900px){.kdb-row{grid-template-columns:minmax(0,1fr)}.kdb-board{padding:18px}.kdb-rail .lbl span:not(.lunch) b+*{display:none}}
+@media (prefers-reduced-motion: reduce){.kdb-rail .fill{transition:none;transform:none}.kdb-find{transition:none}}
+
   /* 성적 산출 위쪽: 저장 줄 · 과목 작업 상자를 얇게 */
   .kdn-app .kdn-save-bar{padding:7px 12px!important;font-size:13.5px!important;gap:6px 12px!important;border-radius:10px!important}
   .kdn-app .teacher-grade-workspace-browser{padding:10px 14px!important;gap:8px 12px!important}
