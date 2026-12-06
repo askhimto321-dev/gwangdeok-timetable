@@ -3,7 +3,7 @@
 // - 메뉴 옆 표시 4가지: 새 알림 수(cnt) · 마감(D-n) · 최근 작업(시계) · 새로 바뀐 기능(N). 맨 아래에 뜻을 적어 둡니다.
 // - 넓은 화면(761px 이상)에서만 보이고, 폰에서는 원래 위쪽 탭을 그대로 씁니다(CSS).
 import React from "react";
-import { Clock } from "lucide-react";
+import { ArrowUpRight, Clock } from "lucide-react";
 
 export function RailBadge({ badge }) {
   if (!badge) return null;
@@ -39,6 +39,12 @@ function useRailTop() {
   }, []);
 }
 
+// 메뉴를 바꾸면 새 화면을 맨 위부터 보여 줘요(이전 화면의 스크롤 위치에서 시작하지 않게).
+function openItem(item) {
+  item.onClick?.();
+  if (typeof window !== "undefined" && window.scrollY > 0) window.scrollTo({ top: 0, behavior: "auto" });
+}
+
 export default function WorkRail({ label = "메뉴", groups = [], footer = null, legend = true }) {
   useRailTop();
   const shown = groups.map(group => ({ ...group, items: (group.items || []).filter(Boolean) })).filter(group => group.items.length);
@@ -47,10 +53,11 @@ export default function WorkRail({ label = "메뉴", groups = [], footer = null,
     <div className="kdr-scroll">
       {shown.map((group, index) => <div key={group.label || `g${index}`} className={`kdr-group${group.label ? "" : " is-plain"}`} role="group" aria-label={group.label || undefined}>
         {group.label && <h4 className="kdr-h">{group.label}</h4>}
-        {group.items.map(item => <button key={item.key} type="button" data-kdn-bare className="kdr-item" aria-current={item.active ? "page" : undefined}
-          title={item.title || item.label} onClick={item.onClick} onMouseEnter={item.onHover} onFocus={item.onHover}>
+        {group.items.map(item => <button key={item.key} type="button" data-kdn-bare className={`kdr-item${item.external ? " is-ext" : ""}`} aria-current={item.active ? "page" : undefined}
+          title={item.title || (item.external ? `${item.label} · ${item.external}(으)로 이동` : item.label)} onClick={() => openItem(item)} onMouseEnter={item.onHover} onFocus={item.onHover}>
           <span className="kdr-ic" aria-hidden="true">{item.icon}</span>
           <span className="kdr-tx">{item.label}</span>
+          {item.external && !item.badge ? <ArrowUpRight className="kdr-ext" size={14} aria-label="다른 메뉴로 이동" /> : null}
           <RailBadge badge={item.badge} />
         </button>)}
       </div>)}

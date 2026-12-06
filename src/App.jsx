@@ -40,6 +40,10 @@ const plannerOwnerOf = ({ loggedInTeacher, loggedInDepartment, loggedInMonitor, 
 const MockAnalysisPanel = lazy(() => loadGradesModule().then(module => ({ default: module.MockAnalysisDashboard })));
 const AdminStudentAccounts = lazy(() => loadGradesModule().then(module => ({ default: module.AdminStudentAccounts })));
 const TeacherGradeAnalyzer = lazy(() => import("./TeacherGradeAnalyzer.jsx"));
+// 메뉴에 마우스를 올리거나(키보드로 가면) 그 화면 코드를 미리 받아 둬서, 누를 때 '불러오는 중'이 길게 뜨지 않게 해요.
+const WORK_CHUNKS = { grades: () => import("./TeacherGradeAnalyzer.jsx"), stamps: () => import("./LessonStamps.jsx"), contacts: () => import("./GradeDepartmentTools.jsx"), placement: () => import("./ClassPlacement.jsx"), records: () => import("./RecordWriter.jsx"), handover: () => import("./Handover.jsx"), minimum: () => import("./MinimumAchievement.jsx"), admissionCases: () => import("./AdmissionCases.jsx") };
+const prefetchedWork = new Set();
+function prefetchWork(key) { if (!WORK_CHUNKS[key] || prefetchedWork.has(key)) return; prefetchedWork.add(key); WORK_CHUNKS[key]().catch(() => prefetchedWork.delete(key)); }
 const MinimumAchievement = lazy(() => import("./MinimumAchievement.jsx"));
 const GradeDepartmentTools = lazy(() => import("./GradeDepartmentTools.jsx"));
 const AdminBackup = lazy(() => import("./AdminBackup.jsx"));
@@ -2290,7 +2294,7 @@ export default function App() {
         onTool={openTeacherTool}
         hideViewTabs={activeSection === "timetable"}
       />}
-      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && <WorkspaceEmptyState allRosters={db.roster} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
+      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && <WorkspaceEmptyState allRosters={db.roster} homeroom={loggedInTeacher?.homeroomClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: loggedInTeacher.homeroomClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div style={{ display: activeSection === "grades" ? "block" : "none" }}>
         <DeferredPanel label="성적·진학 화면을 불러오는 중입니다."><GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
@@ -2941,7 +2945,7 @@ function StaffStudentWorkspaceBar({
     const viewIcon = { grades: <FileText size={18} />, timetable: <ClockIcon size={18} />, admission: <Compass size={18} />, consultation: <Star size={18} />, susiNaviBeta: <Sparkles size={18} />, admissionCases: <Trophy size={18} /> };
     const toolIcon = { gradeCompare: <Users size={18} />, mockAnalysis: <BarChart3 size={18} />, classGrades: <Layers size={18} />, class: <KeyRound size={18} /> };
     const gradesRail = hideViewTabs ? null : <WorkRail label="성적·진학 메뉴" groups={[
-      ...STUDENT_WORKSPACE_GROUPS.map(group => ({ label: group.label, items: group.views.map(key => ({ key, label: labelFor(key), icon: viewIcon[key], active: !activeTool && activeView === key, onClick: () => onViewChange(key), onHover: key === "susiNaviBeta" ? preloadSusiNaviSafely : undefined })) })),
+      ...STUDENT_WORKSPACE_GROUPS.map(group => ({ label: group.label, items: group.views.map(key => ({ key, label: labelFor(key), icon: viewIcon[key], active: !activeTool && activeView === key, external: key === "timetable" ? "시간표 메뉴" : undefined, onClick: () => onViewChange(key), onHover: key === "susiNaviBeta" ? preloadSusiNaviSafely : key === "admissionCases" ? () => prefetchWork("admissionCases") : undefined })) })),
       { label: "교사용 분석", items: teacherTools.map(tool => ({ key: tool.key, label: tool.label, icon: toolIcon[tool.key] || <BarChart3 size={18} />, active: activeTool === tool.key, onClick: () => onTool?.(tool.key) })) },
     ]} />;
     return <>{gradesRail}<div className="no-print kdn-work-bar" style={newBar.wrap}>
@@ -3034,11 +3038,18 @@ function StaffStudentWorkspaceBar({
 }
 
 // 새 UI: 학생을 아직 고르지 않았을 때 빈 화면 대신 보여주는 안내 + 최근 학생 바로 열기.
-function WorkspaceEmptyState({ allRosters, onSelect }) {
+function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null }) {
   const recent = useMemo(() => {
     const lookup = sid => Object.values(allRosters || {}).map(scopeRoster => scopeRoster?.[sid]).find(Boolean);
     return readRecentStudents().map(sid => ({ sid, ...(lookup(sid) || {}) })).filter(student => student.name).slice(0, 6);
   }, [allRosters]);
+  // 담임이면 우리 반 학생을 바로 고를 수 있게(번호순)
+  const classmates = useMemo(() => {
+    if (!homeroom?.cls) return [];
+    const scope = Object.entries(allRosters || {}).filter(([key]) => key.startsWith(`${homeroom.grade}-`)).map(([, value]) => value || {});
+    const merged = Object.assign({}, ...scope);
+    return Object.entries(merged).map(([sid, info]) => ({ sid, ...(info || {}) })).filter(st => String(Number(st.class)) === String(Number(homeroom.cls)) && st.name).sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+  }, [allRosters, homeroom?.grade, homeroom?.cls]);
   return <section className="no-print" style={{ maxWidth: 1240, margin: "28px auto 8px", padding: "0 24px" }}>
     <div style={{ display: "grid", gap: 16, padding: "28px 28px", borderRadius: 24, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)" }}>
       <div className="kdn-empty-head" style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
@@ -3049,6 +3060,10 @@ function WorkspaceEmptyState({ allRosters, onSelect }) {
         </div>
         <button type="button" className="kdn-empty-cta" onClick={() => { const el = document.getElementById("kdn-student-search"); if (el) { el.focus(); el.select?.(); } }} style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 46, padding: "0 20px", borderRadius: 12, border: 0, background: "var(--kdn-accent)", color: "var(--kdn-accent-ink)", font: "inherit", fontSize: 15, fontWeight: 800, cursor: "pointer", flex: "none" }}><Search size={17} />학생 검색하기</button>
       </div>
+      {classmates.length > 0 && <div className="kdn-classmates">
+        <span className="hd">우리 반 · {homeroom.grade}학년 {Number(homeroom.cls)}반 {classmates.length}명</span>
+        <div className="list">{classmates.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.sid} ${st.name}`}><em>{st.number}</em>{st.name}</button>)}</div>
+      </div>}
       {recent.length > 0 && <div style={{ display: "grid", gap: 10 }}>
         <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--kdn-muted)" }}>최근에 연 학생</span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
@@ -3225,22 +3240,29 @@ function TeacherZoneWorkspace({
         : loggedInDepartment
           ? <div style={styles.warnBanner}><AlertTriangle size={14} /> 부서 계정은 성적 자료와 최성보 현황을 열람할 수 있습니다. 과목 공지 작성은 담당 교사 계정에서 진행해주세요.</div>
           : <div style={styles.warnBanner}><AlertTriangle size={14} /> 공지 관리 권한이 없습니다.</div>;
+  // 홈이 뜬 뒤 한가할 때 자주 여는 업무 화면 코드를 미리 받아 둬요(메뉴를 눌렀을 때 바로 열리게).
+  useEffect(() => {
+    if (!isNewUi()) return undefined;
+    const run = () => ["grades", "records", "stamps", "minimum"].forEach(prefetchWork);
+    const id = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(run, { timeout: 4000 }) : window.setTimeout(run, 2500);
+    return () => (typeof window.cancelIdleCallback === "function" ? window.cancelIdleCallback(id) : window.clearTimeout(id));
+  }, []);
   const zoneRail = isNewUi() ? <WorkRail label="선생님 ZONE 메뉴" groups={[
     { label: "", items: [{ key: "home", label: "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: () => setWorkspaceMode("home") }] },
     { label: "수업·평가", items: [
-      { key: "grades", label: "성적 산출", icon: <FileSpreadsheet size={18} />, active: workspaceMode === "grades", onClick: () => setWorkspaceMode("grades"), badge: zoneBadge("grades") },
-      onOpenMinimum && { key: "minimum", label: "최소성취수준", title: "최소성취수준 화면으로 이동", icon: <ShieldCheck size={18} />, onClick: onOpenMinimum, badge: zoneBadge("minimum") },
-      (activeTeacher || loggedInAdmin) && { key: "stamps", label: "수업 포트폴리오", icon: <ClipboardList size={18} />, active: workspaceMode === "stamps", onClick: () => setWorkspaceMode("stamps"), badge: zoneBadge("stamps") },
+      { key: "grades", label: "성적 산출", icon: <FileSpreadsheet size={18} />, active: workspaceMode === "grades", onClick: () => setWorkspaceMode("grades"), onHover: () => prefetchWork("grades"), badge: zoneBadge("grades") },
+      onOpenMinimum && { key: "minimum", label: "최소성취수준", external: "최소성취수준 메뉴", icon: <ShieldCheck size={18} />, onClick: onOpenMinimum, onHover: () => prefetchWork("minimum"), badge: zoneBadge("minimum") },
+      (activeTeacher || loggedInAdmin) && { key: "stamps", label: "수업 포트폴리오", icon: <ClipboardList size={18} />, active: workspaceMode === "stamps", onClick: () => setWorkspaceMode("stamps"), onHover: () => prefetchWork("stamps"), badge: zoneBadge("stamps") },
       canUseMock && { key: "mock", label: "모의고사 분석", icon: <BarChart3 size={18} />, active: workspaceMode === "mock", onClick: () => setWorkspaceMode("mock"), badge: zoneBadge("mock") },
       canUseNotice && { key: "notice", label: "공지·수업자료", icon: <Megaphone size={18} />, active: workspaceMode === "notice", onClick: () => setWorkspaceMode("notice"), badge: zoneBadge("notice") },
     ] },
     { label: "학생·학년", items: [
-      canUseGradeDepartmentTools && { key: "contacts", label: "학생 비상연락망", icon: <Users size={18} />, active: workspaceMode === "contacts", onClick: () => setWorkspaceMode("contacts"), badge: zoneBadge("contacts") },
-      separationEligible && { key: "placement", label: "반편성·분리희망", icon: <LayoutGrid size={18} />, active: ["placement", "separation"].includes(workspaceMode), onClick: () => openWorkspaceMode("placement"), badge: zoneBadge("placement") },
+      canUseGradeDepartmentTools && { key: "contacts", label: "학생 비상연락망", icon: <Users size={18} />, active: workspaceMode === "contacts", onClick: () => setWorkspaceMode("contacts"), onHover: () => prefetchWork("contacts"), badge: zoneBadge("contacts") },
+      separationEligible && { key: "placement", label: "반편성·분리희망", icon: <LayoutGrid size={18} />, active: ["placement", "separation"].includes(workspaceMode), onClick: () => openWorkspaceMode("placement"), onHover: () => prefetchWork("placement"), badge: zoneBadge("placement") },
     ] },
     { label: "내 업무", items: [
-      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 업무", icon: <BookOpen size={18} />, active: workspaceMode === "records", onClick: () => setWorkspaceMode("records"), badge: zoneBadge("records") },
-      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), badge: zoneBadge("handover") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 업무", icon: <BookOpen size={18} />, active: workspaceMode === "records", onClick: () => setWorkspaceMode("records"), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), onHover: () => prefetchWork("handover"), badge: zoneBadge("handover") },
       plannerOwner && { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, active: workspaceMode === "planner", onClick: () => setWorkspaceMode("planner"), badge: zoneBadge("planner") },
     ] },
   ]} footer={<div className="kdr-scope"><span className="kdr-h">보는 학년·학기</span><div className="kdr-sel">
@@ -3479,7 +3501,7 @@ function TeacherZoneHome({ homeroomGrid = null, homeroomLabel = "", zoneBadge = 
       </article>)}
     </section>}
     <div className="kdz-main">
-      <ZoneTodayBand grid={homeroomGrid} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+      <ZoneTodayBand grid={homeroomGrid} stripSubjects={false} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
       {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} /> : null}
 {!homeroomGrid && <>
       <section className="kdz-card kdz-todo" aria-label="할 일과 마감">
@@ -6453,7 +6475,12 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   ];
   const todos = cards.filter(card => card.todo);
   return <div className="kdn-ah">
-    <section className="kdn-ah-hero"><div><small>통합 관리 · {grade}학년 {semLabel}</small><b>{todos.length ? `오늘 확인할 일이 ${todos.length}개 있어요` : "확인할 일이 없어요"}</b>{todos.length > 0 && <div className="todo">{todos.map(card => <button key={card.title} type="button" data-kdn-bare onClick={() => onOpen(card.key)}>{card.title} · {card.value} ›</button>)}</div>}</div></section>
+    {/* 확인할 일: 진한 띠 대신 할 일 목록처럼 한 줄씩(무엇이 · 얼마나 · 바로 가기) */}
+    <section className="kdz-card kdz-todo kdn-ah-todo" aria-label="오늘 확인할 일">
+      <h3 className="kdz-h">오늘 확인할 일 <small>{todos.length ? `${todos.length}개 · ${grade}학년 ${semLabel}` : `${grade}학년 ${semLabel}`}</small></h3>
+      <ul>{todos.length ? todos.map(card => <li key={card.title}><span className="kdr-b dd hot">확인</span><span className="tx"><b>{card.title}</b><small>{card.value}{card.sub ? ` · ${card.sub}` : ""}</small></span><button type="button" data-kdn-bare className="go" onClick={() => onOpen(card.key)}>열기 <ArrowRight size={14} /></button></li>)
+        : <li className="is-quiet"><span className="kdr-b dd">완료</span><span className="tx"><b>지금 확인할 일이 없어요</b><small>시간표·성적·계정이 모두 반영돼 있어요</small></span></li>}</ul>
+    </section>
     {["데이터", "사람·권한", "소통·설정"].map(group => <section key={group} className="kdn-ah-group"><h3>{group}</h3><div className="kdn-ah-cards">{cards.filter(card => card.group === group).map(card => <button key={card.title} type="button" data-kdn-bare className={`kdn-ah-card is-${card.tone}${card.todo ? " is-todo" : ""}`} onClick={() => onOpen(card.key)}>
       <span className="ic">{card.icon}</span><span className="tt">{card.title}</span>{card.todo && <span className="flag">확인 필요</span>}
       <b className="v">{card.value}</b><small>{card.sub}</small>
@@ -6465,8 +6492,8 @@ function AdminConsole(props) {
   const [sub, setSub] = useState(() => (isNewUi() ? "home" : "timetable"));
   return (
     <div className="kdr-page" style={styles.body}>
-      <h1 style={styles.h1}>통합 관리자</h1>
-      <p style={styles.pMuted}>시간표·성적 데이터와 계정·접근 권한을 한 곳에서 관리합니다.</p>
+      <h1 className="kdr-hide-wide" style={styles.h1}>통합 관리자</h1>
+      <p className="kdr-hide-wide" style={styles.pMuted}>시간표·성적 데이터와 계정·접근 권한을 한 곳에서 관리합니다.</p>
       <div className="admin-scope-sticky" style={styles.adminScopePanel}>
         <div style={styles.adminScopeIdentity}><Calendar size={16} /><div><b style={{ display: "block", fontSize: 11 }}>관리 범위</b><span style={{ display: "block", marginTop: 2, fontSize: 9.5, color: "#8a8578" }}>아래 선택은 모든 관리자 메뉴에 공통 적용됩니다.</span></div></div>
         <ScopeGroup label="학년">{GRADES.map(g => <ScopeBtn key={g} active={props.grade === g} disabled={DISABLED_GRADES.includes(g)} onClick={() => props.setGrade(g)}>{g}학년{DISABLED_GRADES.includes(g) ? " (준비중)" : ""}</ScopeBtn>)}</ScopeGroup>
