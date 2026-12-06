@@ -3724,6 +3724,7 @@ const SHARED_NEW_CSS = `
   .kdz-clock{margin-left:10px;padding:2px 9px;border-radius:8px;background:var(--kdn-surface-2);font-size:15px;font-weight:800;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums;vertical-align:middle}
   .kdz-home .kdz-cards{border:0;border-radius:0;border-top:1px solid var(--kdn-line);border-bottom:1px solid var(--kdn-line);padding:4px 0}
   .kdz-home .kdz-now{padding-left:0}
+  .kdz-home .kdz-cards:last-child{border-bottom:0;padding-bottom:0}
   .kdz-home .kdz-periods b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .kdz-live{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
   .kdz-live-card{display:grid;gap:8px;padding:14px 18px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--kdn-accent) 35%,var(--kdn-line));background:linear-gradient(0deg,var(--kdn-surface),var(--kdn-surface)) padding-box;background:color-mix(in srgb,var(--kdn-accent) 7%,var(--kdn-surface))}
