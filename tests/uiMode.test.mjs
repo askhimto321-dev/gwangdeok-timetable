@@ -79,6 +79,8 @@ test("새 UI 가독성: 작은 글자만 한 단계 키운다", async () => {
   assert.equal(readableFontSize("10px"), "11.5px");
   assert.equal(readableFontSize("1.2em"), "1.2em");
   assert.equal(mapStyleObject({ fontSize: 10 }, "dark").fontSize, 11.5);
+  assert.equal(mapStyleObject({ fontSize: 12 }, "dark").fontSize, 13);
+  assert.equal(mapStyleObject({ fontSize: 11.5 }, "light").fontSize, 13);
   assert.equal(mapStyleObject({ fontSize: 10 }, "classic").fontSize, 10);
 });
 

@@ -277,7 +277,9 @@ export function mapStyleObject(style, mode = ACTIVE_MODE) {
   if (cached) return cached;
   const shaped = softenType(mode === "light" ? lightCardShadow(style) : style);
   const result = mapStyleColors(shaped, mode);
-  const size = readableFontSize(result.fontSize);
+  // 화면 글자는 13px 아래로 내려가지 않게(11~12.5px 이름표·설명). 10px 안팎의 인쇄용 아주 작은 글자는 한 단계만 키워요.
+  const raw = typeof result.fontSize === "number" ? result.fontSize : null;
+  const size = raw != null && raw >= 11 && raw < 13 ? 13 : readableFontSize(result.fontSize);
   const width = wideMaxWidth(result.maxWidth);
   const finalStyle = size !== result.fontSize || width !== result.maxWidth ? { ...result, fontSize: size, maxWidth: width } : result;
   styleCache.set(style, finalStyle);
@@ -431,15 +433,26 @@ export function mapElementProps(type, props, mode = ACTIVE_MODE) {
 /* ---------- 문서 전체 적용 (main.jsx에서 1회 호출) ---------- */
 
 const processedSheets = new WeakSet();
-function mapRules(rules, mode) {
+// 화면 글자 하한(13px): 인쇄용 규칙(@media print, 인쇄·용지 선택자)은 A4 배치가 깨지지 않게 그대로 둬요.
+const PRINT_SELECTOR = /print|sheet|pdf|paper/i;
+export function screenFontFloor(value) {
+  const px = typeof value === "string" && /^\d+(\.\d+)?px$/.test(value.trim()) ? parseFloat(value) : null;
+  return px != null && px > 0 && px < 13 ? "13px" : value;
+}
+// 공통 새 UI CSS 안의 11~12.5px 글자도 13px로(인쇄·용지 규칙은 그대로)
+function floorSharedFonts(css) {
+  return css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel, body) => (PRINT_SELECTOR.test(sel) ? all : `${sel}{${body.replace(/font-size:\s*(\d+(?:\.\d+)?)px/g, (m, n) => (Number(n) >= 11 && Number(n) < 13 ? "font-size:13px" : m))}}`));
+}
+function mapRules(rules, mode, inPrint = false) {
   for (const rule of Array.from(rules || [])) {
-    if (rule.cssRules && !rule.style) { mapRules(rule.cssRules, mode); continue; }
+    if (rule.cssRules && !rule.style) { mapRules(rule.cssRules, mode, inPrint || /print/i.test(rule.conditionText || rule.media?.mediaText || "")); continue; }
     const style = rule.style;
     if (!style) continue;
+    const printish = inPrint || PRINT_SELECTOR.test(rule.selectorText || "");
     for (let i = 0; i < style.length; i++) {
       const name = style[i];
       const value = style.getPropertyValue(name);
-      const next = name === "font-family" ? mapFontFamily(value, mode) : name === "font-size" ? readableFontSize(value) : (roleForProperty(name) ? mapColorsInValue(value, roleForProperty(name), mode) : value);
+      const next = name === "font-family" ? mapFontFamily(value, mode) : name === "font-size" ? (printish ? readableFontSize(value) : screenFontFloor(readableFontSize(value))) : (roleForProperty(name) ? mapColorsInValue(value, roleForProperty(name), mode) : value);
       if (next !== value) style.setProperty(name, next, style.getPropertyPriority(name));
     }
   }
@@ -3764,7 +3777,7 @@ const SHARED_NEW_CSS = `
   @media (max-width:760px){.kdz-home .kdz-cards{grid-template-columns:1fr}.kdz-home .kdz-next{border-left:0;border-top:1px solid var(--kdn-line);padding-left:0}.kdz-home .kdz-periods{grid-template-columns:repeat(4,minmax(0,1fr))}}
   @media (max-width:760px){.kdz-week thead th:first-child{width:52px}.kdz-week tbody th small{display:none}}
   .kdz-todo .tx b,.kdz-events .l{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere}
-  @media (min-width:1300px) and (max-width:1500px){.kdz-side .kdz-todo li{flex-wrap:wrap;row-gap:6px}.kdz-side .kdz-todo .tx{flex-basis:calc(100% - 60px)}.kdz-side .kdz-todo .go{margin-left:58px}}
+
   /* 세로로 길어지지 않게: 칸마다 한 줄, 좁으면 두 칸 배치를 한 칸으로 */
   .kdz-week td{white-space:nowrap;font-size:13.5px;padding:7px 4px}
   .kdz-week td .s{display:inline}
@@ -3777,25 +3790,60 @@ const SHARED_NEW_CSS = `
   .kdz-home .kdz-periods b{white-space:nowrap}
   @media (max-width:1300px){.kdz-home{grid-template-columns:minmax(0,1fr)!important}.kdz-side{grid-template-columns:repeat(2,minmax(0,1fr))}.kdz-side>.kdz-launch{grid-row:span 2}}
   @media (max-width:900px){.kdz-side{grid-template-columns:minmax(0,1fr)}.kdz-side>.kdz-launch{grid-row:auto}.kdz-home .kdz-periods{grid-template-columns:repeat(4,minmax(0,1fr))}.kdz-week thead th:first-child{width:60px}.kdz-week tbody th small{display:none}}
-  /* ===== 성적 산출: 등급 분포 막대 하나 + 등급별 칸 ===== */
-  .kdn-gdist{display:grid;gap:10px}
-  .kdn-gdist .bar{display:flex;height:46px;border-radius:12px;overflow:hidden;background:var(--kdn-surface-2)}
-  .kdn-gdist .bar span{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;color:#fff;font-size:14px;white-space:nowrap;transition:filter .15s ease}
-  .kdn-gdist .bar span:hover{filter:brightness(1.08)}
-  .kdn-gdist .bar b{font-weight:800}.kdn-gdist .bar em{font-style:normal;font-weight:600;opacity:.92}
-  .kdn-gdist .cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--kdn-line);border-radius:12px;overflow:hidden}
-  .kdn-gdist.is-9 .cols{grid-template-columns:repeat(9,minmax(0,1fr))}
-  .kdn-gdist .col{display:grid;gap:2px;padding:10px 12px;border-left:1px solid var(--kdn-line);background:var(--kdn-surface)}
+  /* ===== 성적 산출 등급 분포(dataviz 규칙): 순서 있는 값 → 한 색 진하게→옅게, 막대 16px · 2px 틈 · 바깥 끝만 둥글게, 범례 표 ===== */
+  .kdn-gdist{--g0:#7c2d12;--g1:#b8430f;--g2:#e8691f;--g3:#f4a065;--g4:#fbd2b0;display:grid;gap:14px}
+  :root[data-kd-ui="dark"] .kdn-gdist{--g0:#ffb089;--g1:#f58a4e;--g2:#d9621f;--g3:#a8481a;--g4:#6e3416}
+  .kdn-gdist .bar{display:flex;gap:2px;height:16px}
+  .kdn-gdist .bar span{min-width:3px;border-radius:0;background:var(--c);transition:opacity .15s ease}
+  .kdn-gdist .bar span:first-child{border-radius:4px 0 0 4px}.kdn-gdist .bar span:last-child{border-radius:0 4px 4px 0}
+  .kdn-gdist .c0{--c:var(--g0)}.kdn-gdist .c1{--c:var(--g1)}.kdn-gdist .c2{--c:var(--g2)}.kdn-gdist .c3{--c:var(--g3)}.kdn-gdist .c4{--c:var(--g4)}.kdn-gdist .c5{--c:var(--g5)}.kdn-gdist .c6{--c:var(--g6)}.kdn-gdist .c7{--c:var(--g7)}.kdn-gdist .c8{--c:var(--g8)}
+  .kdn-gdist.is-9{--g0:#6b230d;--g1:#8f2f0e;--g2:#b8430f;--g3:#d9581a;--g4:#e8752e;--g5:#f19357;--g6:#f6b07f;--g7:#f9c9a6;--g8:#fce0cb}
+  :root[data-kd-ui="dark"] .kdn-gdist.is-9{--g0:#ffc7a6;--g1:#ffb089;--g2:#f8975f;--g3:#ef7c3c;--g4:#d9621f;--g5:#b9501a;--g6:#984116;--g7:#783313;--g8:#5a2710}
+  .kdn-gdist .bar span.is-dim{opacity:.35}
+  .kdn-gdist .legend{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border-top:1px solid var(--kdn-line)}
+  .kdn-gdist .col{display:grid;align-content:start;gap:1px;padding:10px 12px 4px;border-left:1px solid var(--kdn-line);border-radius:8px;transition:background-color .15s ease}
   .kdn-gdist .col:first-child{border-left:0}
-  .kdn-gdist .g{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:800;color:var(--kdn-ink-soft)}.kdn-gdist .g i{width:10px;height:10px;border-radius:3px;background:var(--c)}
-  .kdn-gdist .v{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--kdn-ink);font-variant-numeric:tabular-nums}.kdn-gdist .v small{margin-left:4px;font-size:13px;font-weight:600;color:var(--kdn-ink-soft)}
-  .kdn-gdist .n{font-size:13.5px;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}.kdn-gdist .n b{color:var(--kdn-ink)}
-  .kdn-gdist .n em{font-style:normal;font-weight:800}.kdn-gdist .n em.over{color:#b42318}.kdn-gdist .n em.under{color:#1d4ed8}
-  :root[data-kd-ui="dark"] .kdn-gdist .n em.over{color:#fca5a5}:root[data-kd-ui="dark"] .kdn-gdist .n em.under{color:#93c5fd}
-  .kdn-gdist .p{font-size:13px;font-weight:700;color:var(--kdn-muted);font-variant-numeric:tabular-nums}
-  .kdn-gdist.is-9 .v{font-size:17px}.kdn-gdist.is-9 .col{padding:8px}
-  @media (max-width:900px){.kdn-gdist .cols,.kdn-gdist.is-9 .cols{grid-template-columns:repeat(3,minmax(0,1fr))}.kdn-gdist .col{border-top:1px solid var(--kdn-line)}}
-  @media (prefers-reduced-motion: reduce){.kdn-gdist .bar span{transition:none}}
+  .kdn-gdist .col.is-hover{background:var(--kdn-surface-2)}
+  .kdn-gdist .g{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdn-gdist .g i{width:10px;height:10px;border-radius:3px;background:var(--c);box-shadow:0 0 0 1px color-mix(in srgb,var(--kdn-ink) 10%,transparent)}
+  .kdn-gdist .v{margin-top:4px;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.1;color:var(--kdn-ink);font-variant-numeric:tabular-nums}
+  .kdn-gdist .cap{font-size:13px;color:var(--kdn-muted)}
+  .kdn-gdist .n{margin-top:6px;font-size:13.5px;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}.kdn-gdist .n b{color:var(--kdn-ink)}
+  .kdn-gdist .t{font-size:13px;color:var(--kdn-muted);font-variant-numeric:tabular-nums}
+  .kdn-gdist .t em{font-style:normal;font-weight:800}.kdn-gdist .t em.over{color:#b42318}.kdn-gdist .t em.under{color:#1d4ed8}
+  :root[data-kd-ui="dark"] .kdn-gdist .t em.over{color:#fca5a5}:root[data-kd-ui="dark"] .kdn-gdist .t em.under{color:#93c5fd}
+  .kdn-gdist.is-9 .v{font-size:16px}.kdn-gdist.is-9 .col{padding:8px 6px 4px}
+  @media (max-width:900px){.kdn-gdist .legend{grid-template-columns:repeat(3,minmax(0,1fr))}.kdn-gdist .col{border-top:1px solid var(--kdn-line)}}
+  @media (prefers-reduced-motion: reduce){.kdn-gdist .bar span,.kdn-gdist .col{transition:none}}
+  /* ===== 선생님 ZONE 홈 v4: 우리 반 시간표는 맨 아래 전체 폭 · 과목 이름 전체 · 교시 띠 두 줄까지 ===== */
+  .kdz-home>.kdz-week{grid-column:1/-1}
+  .kdz-week table{font-size:14px}
+  .kdz-week td{white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3;padding:9px 8px!important;height:52px}
+  .kdz-week td .s{display:inline}
+  .kdz-week thead th:first-child{width:104px}
+  .kdz-home .kdz-periods li{min-height:78px;align-content:start}
+  .kdz-home .kdz-periods b{white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25;font-size:14px}
+  /* 다가오는 학사일정: 달력 날짜 칩 + 일정 이름 + 남은 날 */
+  .kdz-events li{gap:14px;padding:10px 0}
+  .kdz-events .d{width:54px;padding:6px 0 7px;border-radius:12px;border:1px solid var(--kdn-line);background:var(--kdn-surface);gap:1px;flex-direction:column}
+  .kdz-events .d small{order:-1;font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdz-events .d b{font-size:20px;line-height:1}
+  .kdz-events li.is-exam .d{border-color:transparent;background:var(--kdn-accent-soft)}
+  .kdz-events li.is-exam .d b,.kdz-events li.is-exam .d small{color:var(--kdn-accent-text)}
+  .kdz-events .l{display:grid;font-size:15px;font-weight:700;line-height:1.3}.kdz-events .l small{font-size:13px;font-weight:500;color:var(--kdn-ink-soft)}
+  /* 학급별 조회: 화면에는 고른 학생 한 장만(인쇄는 반 전체) */
+  @media screen{.kdn-app .class-print-root>.class-print-sheet:not(.is-preview){display:none}}
+  .kdc-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin:12px 0 4px}
+  .kdc-pick button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--kdn-line);background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:14.5px;font-weight:700;text-align:left;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+  .kdc-pick button:hover{border-color:var(--kdn-accent)}
+  .kdc-pick button[aria-pressed=true]{background:var(--kdn-accent-soft);border-color:color-mix(in srgb,var(--kdn-accent) 45%,var(--kdn-line));color:var(--kdn-accent-text)}
+  .kdc-pick em{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--kdn-surface-2);font-style:normal;font-size:13px;font-weight:800;color:var(--kdn-ink-soft)}
+  /* 상담: 위 학생 요약·지원 구성 줄과 겹치는 숫자 칸은 숨기고 연결 단추만 한 줄로 */
+  @media (min-width:761px){.kdn-app .kd-consult-linkhub.is-compact .kd-consult-linkhub-stats,.kdn-app .kd-consult-linkhub-stats{display:none!important}.kdn-app .kd-consult-linkhub{padding:8px 12px!important;min-height:0!important}}
+  /* 화면 안에 직접 적힌(인라인) 작은 글자도 13px로(인쇄 영역은 그대로) */
+  .kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *){font-size:13px!important}
+  /* 진한 그라데이션 머리 → 단색(글자 대비는 그대로) */
+  .kdn-app .cg-hero{background:#1d1f26!important}
   /* 성적 산출 위쪽: 저장 줄 · 과목 작업 상자를 얇게 */
   .kdn-app .kdn-save-bar{padding:7px 12px!important;font-size:13.5px!important;gap:6px 12px!important;border-radius:10px!important}
   .kdn-app .teacher-grade-workspace-browser{padding:10px 14px!important;gap:8px 12px!important}
@@ -3860,7 +3908,7 @@ export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (!document.getElementById("kd-ui-mode-base")) {
     const base = document.createElement("style");
     base.id = "kd-ui-mode-base";
-    base.textContent = (BASE_CSS[mode] || "") + SHARED_NEW_CSS;
+    base.textContent = (BASE_CSS[mode] || "") + floorSharedFonts(SHARED_NEW_CSS);
     document.head.appendChild(base);
   }
   const sweep = () => { for (const sheet of Array.from(document.styleSheets)) mapSheet(sheet, mode); };
@@ -3872,4 +3920,24 @@ export function applyUiModeToDocument(mode = ACTIVE_MODE) {
       if (node.nodeName === "STYLE" || node.nodeName === "LINK") mapSheet(node.sheet, mode);
     }
   }).observe(document.head, { childList: true });
+  // 화면 안에서 붙는 <style>(각 화면이 직접 넣는 CSS)도 글자 하한(13px)만 맞춰요. 색은 건드리지 않아요.
+  const floorStyle = el => { if (el?.sheet && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } } };
+  Array.from(document.body?.getElementsByTagName("style") || []).forEach(floorStyle);
+  if (document.body) new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeName === "STYLE") floorStyle(node);
+      else if (node.nodeType === 1 && node.getElementsByTagName) Array.from(node.getElementsByTagName("style")).forEach(floorStyle);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}
+const floored = new WeakSet();
+function floorRules(rules, inPrint = false) {
+  for (const rule of Array.from(rules || [])) {
+    if (rule.cssRules && !rule.style) { floorRules(rule.cssRules, inPrint || /print/i.test(rule.conditionText || rule.media?.mediaText || "")); continue; }
+    const style = rule.style;
+    if (!style || inPrint || PRINT_SELECTOR.test(rule.selectorText || "")) continue;
+    const value = style.getPropertyValue("font-size");
+    const next = value ? screenFontFloor(value) : value;
+    if (next && next !== value) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));
+  }
 }

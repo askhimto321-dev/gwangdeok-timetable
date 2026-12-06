@@ -33,9 +33,18 @@ export function cellText(cell) {
 const DAY_KEYS = ["월", "화", "수", "목", "금"];
 // 칸에는 줄임말만(괄호 안 풀이는 마우스를 올리면 보여요): "미창22(미술창작)" → "미창22"
 const shortName = text => String(text || "").replace(/\s*\([^)]*\)\s*$/, "") || String(text || "");
+// 시간표 줄임말 → 과목 이름(관리자의 줄임말 표 기준). 표에 없으면 괄호 안 풀이, 그것도 없으면 줄임말 그대로.
+export function fullSubject(abbrev, names = {}) {
+  const raw = String(abbrev || "").trim();
+  if (!raw) return "";
+  const paren = raw.match(/\(([^)]+)\)\s*$/);
+  const key = raw.replace(/\s*\([^)]*\)\s*$/, "");
+  return names[raw] || names[key] || names[key.replace(/\s+/g, "")] || (paren ? paren[1] : key);
+}
+const moveOf = raw => String(raw || "").trim().match(/^([A-Z])(?:\((\d+)\))?_(.+)$/);
 
 // 담임 학급의 이번 주 시간표(오늘 열·지금 교시 강조)
-export function ClassWeekCard({ grid, label = "", now = new Date() }) {
+export function ClassWeekCard({ grid, label = "", names = {}, now = new Date() }) {
   if (!grid || !DAY_KEYS.some(day => (grid[day] || []).some(Boolean))) return null;
   const today = WEEK[now.getDay()];
   const state = schoolDayState(now);
@@ -46,8 +55,9 @@ export function ClassWeekCard({ grid, label = "", now = new Date() }) {
       <tbody>{SLOTS.map(slot => <tr key={slot.no}><th scope="row"><b>{slot.no}</b><small>{slot.from}</small></th>{DAY_KEYS.map(day => {
         const on = day === today && state.kind === "class" && state.cur.no === slot.no;
         const raw = String((grid[day] || [])[slot.no - 1] || "").trim();
-        const mv = raw.match(/^([A-Z])(?:\((\d+)\))?_(.+)$/);
-        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`} title={cellText(raw) || undefined}>{!raw ? <span className="none">–</span> : <><span className="s">{shortName(mv ? mv[3] : raw)}</span>{mv && <small title={`이동수업 ${mv[1]}반 묶음`}>{mv[1]}</small>}</>}</td>;
+        const mv = moveOf(raw);
+        const name = fullSubject(mv ? mv[3] : raw, names);
+        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`} title={raw ? `${name}${mv ? ` · 이동수업 ${mv[1]}` : ""}` : undefined}>{!raw ? <span className="none">–</span> : <><span className="s">{name}</span>{mv && <small aria-label={`이동수업 ${mv[1]}`}>{mv[1]}</small>}</>}</td>;
       })}</tr>)}</tbody>
     </table></div>
   </section>;
@@ -63,7 +73,7 @@ function Ring({ left, total, label, short = "분" }) {
   </div>;
 }
 
-export default function ZoneTodayBand({ chips = null, grid = null, stripSubjects = true }) {
+export default function ZoneTodayBand({ chips = null, grid = null, names = {} }) {
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(id); }, []);
   const state = schoolDayState(now);
@@ -72,7 +82,7 @@ export default function ZoneTodayBand({ chips = null, grid = null, stripSubjects
   const weekend = state.kind === "weekend";
   // 담임이면 그 학급 오늘(주말엔 월요일) 과목을 교시 띠·지금 카드에 같이 보여 줘요.
   const dayKey = weekend ? "월" : WEEK[now.getDay()];
-  const subj = no => cellText(grid?.[dayKey]?.[no - 1]);
+  const subj = no => { const raw = grid?.[dayKey]?.[no - 1]; if (!raw) return ""; const mv = moveOf(raw); return fullSubject(mv ? mv[3] : raw, names); };
   // 교시 띠 칸은 좁아서 과목 이름만(이동수업 묶음 글자는 빼요)
   const subjShort = no => String(grid?.[dayKey]?.[no - 1] || "").trim().replace(/^[A-Z](?:\(\d+\))?_/, "");
   const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -107,7 +117,7 @@ export default function ZoneTodayBand({ chips = null, grid = null, stripSubjects
         const done = !weekend && m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
         return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined}>
           <i>{done ? <Check size={13} strokeWidth={3} aria-label="끝남" /> : slot.no}</i>
-          <b title={subj(slot.no) || undefined}>{(stripSubjects && shortName(subjShort(slot.no))) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
+          <b title={subj(slot.no) || undefined}>{subj(slot.no) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
         </li>;
       })}
     </ol>}
