@@ -6,6 +6,7 @@ import React from "react";
 import { Download, Plus, Save, Trash2, Users, X, Loader2, Search, ArrowLeftRight, ArrowRight, Printer, Upload } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
+import { enrollmentKey, withdrawnSet, omitSids } from "./classPlacement.js";
 import { MAX_TARGETS, SEPARATION_LEVELS, INPUT_LEVELS, TOGETHER_LEVEL, LEVEL_INFO, REASON_PRESETS, CUSTOM_REASON, SEPARATION_COL_WIDTHS, levelRank, separationKey, normalizeTargets, searchStudents, separationRows, separationHeader, separationPairs, reverseTargets, parseSeparationSheet } from "./classSeparation.js";
 
 const emptyData = () => ({ entries: {} });
@@ -250,8 +251,12 @@ function SeparationPrintDialog({ classes, defaultClasses, canOverview, onClose, 
 
 const LevelPill = ({ level }) => <span className={`kcs-pill t-${toneOf(level)}`}>{level}</span>;
 
-export default function ClassSeparationTool({ grade: GRADE = "2", roster = {}, homeroomClass = "", canViewAll = false, canEditAll = false, actor = null, showToast }) {
+export default function ClassSeparationTool({ grade: GRADE = "2", roster: rosterIn = {}, homeroomClass = "", canViewAll = false, canEditAll = false, actor = null, showToast }) {
   const year = schoolYearOf();
+  // 학적 변동(자퇴·유예·전출)으로 반편성에서 뺀 학생은 분리희망 입력 명단에서도 숨겨요(반편성 '학적 변동' 탭에서 되돌릴 수 있어요)
+  const [gone, setGone] = React.useState(() => new Set());
+  React.useEffect(() => { let on = true; readStorage(enrollmentKey(year, GRADE), { entries: {} }).then(v => { if (on) setGone(withdrawnSet(v)); }).catch(() => {}); return () => { on = false; }; }, [year, GRADE]);
+  const roster = React.useMemo(() => omitSids(rosterIn, gone) || {}, [rosterIn, gone]);
   const ownClass = Number(homeroomClass) || 0;
   const classes = React.useMemo(() => Array.from(new Set(Object.values(roster || {}).map(classOf).filter(Boolean))).sort((a, b) => a - b), [roster]);
   // 반 탭은 담임이면 자기 반만, 자료는 양쪽 확인을 위해 모든 반을 불러옵니다.

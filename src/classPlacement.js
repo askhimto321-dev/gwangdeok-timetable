@@ -6,6 +6,20 @@
 // 학년(지금 학년)마다 따로 저장: 2학년(→3학년)은 예전 키를 그대로 써요.
 export const placementKey = (year, grade = "2") => `kd_class_placement_v1:${Number(year)}${String(grade) === "2" ? "" : `:g${grade}`}`;
 export const placementReviewKey = (year, grade = "2") => `kd_class_placement_review_v1:${Number(year)}${String(grade) === "2" ? "" : `:g${grade}`}`;
+// 학적 변동(자퇴·유예·전출 등): 반편성 명단·분리희망에서 뺄 학생. 지우지 않고 숨겨서 언제든 되돌릴 수 있어요.
+export const enrollmentKey = (year, grade = "2") => `kd_class_placement_enroll_v1:${Number(year)}${String(grade) === "2" ? "" : `:g${grade}`}`;
+export const ENROLL_KINDS = ["자퇴", "유예", "전출", "면제", "기타"];
+export function withdrawnSet(enroll) { return new Set(Object.keys(enroll?.entries || {})); }
+// 반편성 결과에서 학적 변동 학생을 뺀 화면용 사본(저장된 자료는 그대로)
+export function hideWithdrawn(placement, gone) {
+  if (!placement?.students || !gone?.size) return placement;
+  const students = Object.fromEntries(Object.entries(placement.students).filter(([sid]) => !gone.has(sid)));
+  return { ...placement, students };
+}
+export function omitSids(map, gone) {
+  if (!map || !gone?.size) return map;
+  return Object.fromEntries(Object.entries(map).filter(([sid]) => !gone.has(sid)));
+}
 
 // 학생 표시(검토할 때 쓰는 말)
 export const STUDENT_FLAGS = [
