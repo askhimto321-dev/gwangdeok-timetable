@@ -2327,6 +2327,7 @@ export default function App() {
         />
       ) : activeSection === "teacherZone" ? (
         <TeacherZoneWorkspace
+          subjectNames={abbrevForSemester(abbrevMaps[String((loggedInTeacher && teacherRoleGrade(loggedInTeacher)) || grade)] || {}, semester)}
           onModeChange={setTeacherZoneMode}
           modeRequest={teacherZoneRequest}
           gdb={gdb}
@@ -3149,6 +3150,7 @@ export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0
   return null;
 }
 function TeacherZoneWorkspace({
+  subjectNames = {},
   onModeChange, modeRequest, onOpenMinimum, onEditProfile, gdb, canUseMock = false, mockGradeOptions = [],
   loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor,
   viewedTeacher, setViewedTeacher, db, persist, showToast, accounts, persistAccounts,
@@ -3310,7 +3312,7 @@ function TeacherZoneWorkspace({
         </div>
       </div>
     </div>
-    {workspaceMode === "home" && <TeacherZoneHome homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
+    {workspaceMode === "home" && <TeacherZoneHome subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
       <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={`tga-${grade}-${semester}`} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
@@ -3445,7 +3447,7 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
     </div>
   </div>;
 }
-function TeacherZoneHome({ homeroomGrid = null, homeroomLabel = "", zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
+function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel = "", zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
   const { all: plannerAll } = usePlannerData(plannerOwner || "");
   const myResults = myGradeWorkspaces(workspaces, activeTeacher, grade, semester, isAdmin).slice(0, 8);
   const exam = examPeriodFromCalendar(calendar);
@@ -3491,6 +3493,10 @@ function TeacherZoneHome({ homeroomGrid = null, homeroomLabel = "", zoneBadge = 
     }
   }
   const events = (() => { const map = schoolEventsByDate(calendar); const out = []; for (let i = 0; i <= 21 && out.length < 4; i += 1) { const key = plannerShiftKey(plannerDateKey(nowDate), i); (map[key] || []).forEach(label => { if (!out.some(e => e.label === label)) out.push({ key, label, left: i }); }); } return out.slice(0, 4); })();
+  const eventsCard = events.length > 0 && <section className="kdz-card kdz-events" aria-label="다가오는 학사일정">
+        <h3 className="kdz-h">다가오는 학사일정</h3>
+        <ul>{events.map(event => <li key={`${event.key}-${event.label}`} className={/시험|고사|평가/.test(event.label) ? "is-exam" : ""}><span className="d"><b>{Number(event.key.slice(8))}</b><small>{Number(event.key.slice(5, 7))}월</small></span><span className="l">{event.label}<small>{"일월화수목금토"[new Date(`${event.key}T00:00:00`).getDay()]}요일</small></span><span className={`kdr-b dd${event.left <= 3 ? " hot" : ""}`}>{event.left === 0 ? "오늘" : `D-${event.left}`}</span></li>)}</ul>
+      </section>;
   return <div className={`kdz-home${exam ? " is-exam" : ""}${homeroomGrid ? " has-week" : ""}`}>
     {ongoing.length > 0 && <section className="kdz-live" aria-label="지금 진행 중인 업무">
       {ongoing.map(work => <article key={work.key} className="kdz-live-card">
@@ -3501,8 +3507,8 @@ function TeacherZoneHome({ homeroomGrid = null, homeroomLabel = "", zoneBadge = 
       </article>)}
     </section>}
     <div className="kdz-main">
-      <ZoneTodayBand grid={homeroomGrid} stripSubjects={false} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
-      {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} /> : null}
+      <ZoneTodayBand grid={homeroomGrid} names={subjectNames} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+      {homeroomGrid && eventsCard}
 {!homeroomGrid && <>
       <section className="kdz-card kdz-todo" aria-label="할 일과 마감">
         <h3 className="kdz-h">할 일 · 마감</h3>
@@ -3545,11 +3551,9 @@ function TeacherZoneHome({ homeroomGrid = null, homeroomLabel = "", zoneBadge = 
           return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare className="kdz-app" onClick={() => onOpenMinimum?.()} title="최소성취수준"><span className="ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="nm">최소성취수준</span><RailBadge badge={zoneBadge("minimum")} /></button>] : [tile];
         })}</div>
       </section>
-      {events.length > 0 && <section className="kdz-card kdz-events" aria-label="다가오는 학사일정">
-        <h3 className="kdz-h">다가오는 학사일정</h3>
-        <ul>{events.map(event => <li key={`${event.key}-${event.label}`}><span className="d"><b>{Number(event.key.slice(8))}</b><small>{Number(event.key.slice(5, 7))}월 · {"일월화수목금토"[new Date(`${event.key}T00:00:00`).getDay()]}</small></span><span className="l">{event.label}</span><span className={`kdr-b dd${event.left <= 3 ? " hot" : ""}`}>{event.left === 0 ? "오늘" : `D-${event.left}`}</span></li>)}</ul>
-      </section>}
+      {!homeroomGrid && eventsCard}
     </aside>
+    {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}
   </div>;
 }
 
@@ -4606,6 +4610,8 @@ function ClassPrintView({ roster, build, hasAnyData, onLogout }) {
   const [sel, setSel] = useState(null);
   const [printPerPage, setPrintPerPage] = useState(1);
   const [printPaper, setPrintPaper] = useState("A4");
+  // 화면에서는 고른 학생 한 명만 미리 보여 주고(세로로 수십 장 쌓이지 않게), 인쇄할 때는 반 전체가 나와요.
+  const [previewSid, setPreviewSid] = useState("");
   useEffect(() => { if (classes.length && (sel === null || !classes.includes(sel))) setSel(classes[0]); }, [classes]); // eslint-disable-line
   const students = useMemo(() => Object.entries(roster).filter(([, s]) => s.class === sel).sort((a, b) => a[1].number - b[1].number), [roster, sel]);
   const printableStudents = useMemo(() => students.map(([id]) => ({ id, result: build(id) })).filter(item => item.result), [students, build]);
@@ -4641,8 +4647,9 @@ function ClassPrintView({ roster, build, hasAnyData, onLogout }) {
           </div>
           <button type="button" style={styles.printBtn} onClick={() => printTimetableDocument(printPaper)}><Printer size={14} /> {sel}반 전체 인쇄</button>
         </div>}
+        {sel != null && isNewUi() && printableStudents.length > 0 && <div className="kdc-pick" role="group" aria-label="미리 볼 학생">{printableStudents.map(item => { const info = roster[item.id] || {}; const on = (previewSid || printableStudents[0].id) === item.id; return <button key={item.id} type="button" data-kdn-bare aria-pressed={on} onClick={() => setPreviewSid(item.id)}><em>{info.number}</em>{info.name || item.id}</button>; })}</div>}
       </div>
-      <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}`}>
+      <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}${isNewUi() && page.some(item => item.id === (previewSid && printableStudents.some(x => x.id === previewSid) ? previewSid : printableStudents[0]?.id)) ? " is-preview" : ""}`}>
         {page.map(item => <div key={item.id} className="class-print-slot"><TimetableCard result={item.result} sid={item.id} /></div>)}
         {printPerPage===2 && page.length===1 && <div className="class-print-slot is-empty" aria-hidden="true"/>}
       </section>)}</div>

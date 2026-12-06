@@ -1895,7 +1895,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
       <div style={{display: !newUi || calcStep === 3 ? "contents" : "none"}}>
       <section className={activeView === "minimum" ? "minimum-print-area" : ""} style={ui.section}>
-        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
+        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
         {newUi ? <div className="kdn-rs-tabs" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}
@@ -2115,18 +2115,23 @@ const FORECAST_CSS = `.kdn-fc{display:grid;gap:12px}
 .kdn-fc-h{margin:6px 0 0;font-size:14px}
 .kdn-fc-list{border:1px solid var(--kdn-line,#e5e7eb);border-radius:12px;padding:0 12px}.kdn-fc-list summary{padding:10px 0;cursor:pointer;font-weight:800;font-size:13.5px}.kdn-fc-list table{margin-bottom:12px}`;
 function GradeCutCards({ rows, total }) {
-  // 등급 분포 막대 하나(길이 = 실제 인원) + 아래 등급마다 컷 · 인원 · 기준 · 비율을 같은 폭 칸에
+  // 등급 분포: 등급은 순서가 있는 값이라 한 색(주황)을 진하게→옅게(1등급이 가장 진함). 얇은 막대 + 2px 틈 + 아래 범례 표.
   const sum = rows.reduce((n, item) => n + (item.count || 0), 0) || 1;
-  const color = index => CUT_CARD_COLORS[Math.min(index, CUT_CARD_COLORS.length - 1)];
-  return <div className={`kdn-gdist${rows.length > 5 ? " is-9" : ""}`}>
-    <div className="bar" role="img" aria-label={rows.map(item => `${item.grade}등급 ${item.count}명`).join(", ")}>{rows.map((item, index) => <span key={item.grade} style={{ flexGrow: Math.max(item.count || 0, 0.0001), background: color(index) }} title={`${item.grade}등급 ${item.count}명 · ${total ? ((item.count / total) * 100).toFixed(1) : "0.0"}%`}>{(item.count || 0) / sum > 0.06 ? <><b>{item.grade}</b><em>{item.count}명</em></> : null}</span>)}</div>
-    <div className="cols">{rows.map((item, index) => {
+  const [hover, setHover] = useState(-1);
+  const pct = item => (total ? (item.count / total) * 100 : 0);
+  return <div className={`kdn-gdist${rows.length > 5 ? " is-9" : ""}`} style={{ "--n": rows.length }}>
+    <div className="bar" role="img" aria-label={rows.map(item => `${item.grade}등급 ${item.count}명`).join(", ")} onMouseLeave={() => setHover(-1)}>
+      {rows.map((item, index) => <span key={item.grade} className={`c${Math.min(index, 8)}${hover === index ? " is-hover" : hover >= 0 ? " is-dim" : ""}`} style={{ flexGrow: Math.max(item.count || 0, sum * 0.004) }}
+        onMouseEnter={() => setHover(index)} title={`${item.grade}등급 · ${item.count}명(${pct(item).toFixed(1)}%) · ${index === rows.length - 1 ? "최저점" : "등급컷"} ${item.min == null ? "-" : formatScore(item.min, 2)}`} />)}
+    </div>
+    <div className="legend" onMouseLeave={() => setHover(-1)}>{rows.map((item, index) => {
       const diff = (item.count || 0) - (item.target || 0);
-      return <div key={item.grade} className="col" style={{ "--c": color(index) }}>
+      return <div key={item.grade} className={`col c${Math.min(index, 8)}${hover === index ? " is-hover" : ""}`} onMouseEnter={() => setHover(index)}>
         <span className="g"><i aria-hidden="true" />{item.grade}등급</span>
-        <b className="v">{item.min == null ? "-" : formatScore(item.min, 2)}<small>{index === rows.length - 1 ? "최저점" : "이상"}</small></b>
-        <span className="n"><b>{item.count}</b>명 · 기준 {item.target}{diff ? <em className={diff > 0 ? "over" : "under"}> {diff > 0 ? "+" : ""}{diff}</em> : null}</span>
-        <span className="p">{total ? ((item.count / total) * 100).toFixed(1) : "0.0"}%</span>
+        <b className="v">{item.min == null ? "-" : formatScore(item.min, 2)}</b>
+        <span className="cap">{index === rows.length - 1 ? "최저점" : "점 이상"}</span>
+        <span className="n"><b>{item.count}명</b> · {pct(item).toFixed(1)}%</span>
+        <span className="t">기준 {item.target}{diff ? <em className={diff > 0 ? "over" : "under"}> {diff > 0 ? "+" : ""}{diff}</em> : null}</span>
       </div>;
     })}</div>
   </div>;
@@ -2500,7 +2505,7 @@ const ui = {
   distributionRow: { display: "grid", gap: 4, alignContent:"center", minHeight:76, border:"1px solid #e6ebf1", borderRadius: 11, padding: "9px 10px", background: "#f8fafc", fontSize: 11.5 },
   gradePill: { width: "fit-content", borderRadius: 999, padding: "4px 8px", color: "#315d90", background: "#e9f2fc", fontSize: 10.5, fontWeight: 950 },
   gradePillFirst:{color:"#ffd85a",background:"#26231f",border:"1px solid #26231f"},
-  quotaNote:{margin:"10px 0 0",color:"#7b8797",fontSize:10.5,lineHeight:1.5},
+  quotaNote:{margin:"10px 0 0",color:"var(--kdn-muted,#5d6574)",fontSize:13,lineHeight:1.5},
   failPill: { color: "#a33b35", background: "#fdeceb" },
   riskPanel: { marginBottom:12, border:"1px solid #efc8c3", borderRadius:14, padding:12, background:"linear-gradient(135deg,#fff8f6,#fffdf9)" },
   riskPanelHead: { display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", color:"#8f453a" },

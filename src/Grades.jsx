@@ -6372,13 +6372,18 @@ function CounselSurveyCard({ entry, onOpenSusiNavi, onOpenAdmission }) {
   const when = entry?.submittedAt ? new Date(entry.submittedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
   const groups = SURVEY_GROUPS.map(group => [group, SURVEY_FIELDS.filter(([key, , , g]) => g === group && key !== "sid" && key !== "name" && answers[key])]).filter(([, list]) => list.length);
   const GROUP_LABEL = { 기본: "진로 목표", 희망: "희망 학과·대학", 지원: "지원 범위·계획", 학습: "학습·학교생활", 상담: "이번 상담에서" };
+  // 펼치면 묶음을 탭으로 하나씩(세로로 길게 쌓지 않게). 인쇄할 때는 모두 나와요(print CSS).
+  const [groupTab, setGroupTab] = useState(0);
+  const shownGroup = Math.min(groupTab, Math.max(0, groups.length - 1));
   return <section className="kd-survey counseling-print-survey">
     <div className="kd-survey-head">
       <b>진학상담 사전 설문</b><span>{when ? `${when} 제출` : "제출"}</span>
       {choice && <span className="kd-survey-links">{(choice.university || choice.department) && onOpenSusiNavi && <button type="button" data-kdn-bare onClick={() => onOpenSusiNavi(choice.university, choice.department)}>희망 대학 NAVI ›</button>}{choice.university && onOpenAdmission && <button type="button" data-kdn-bare onClick={() => onOpenAdmission(choice.university)}>대학 탐색 ›</button>}</span>}
-      <button type="button" data-kdn-bare className="kd-survey-toggle no-print" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "접기" : "펼치기"}</button>
+      <button type="button" data-kdn-bare className="kd-survey-toggle no-print" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "접기" : `답 ${groups.reduce((n, [, list]) => n + list.length, 0)}개 펼치기`}</button>
     </div>
-    {<div className="kd-survey-grid" hidden={!open}>{groups.map(([group, list]) => <div key={group} className="kd-survey-group">
+    {!open && choice && (choice.university || choice.department) && <p className="kd-survey-sum no-print"><em>1지망</em><b>{[choice.university, choice.department].filter(Boolean).join(" ")}</b></p>}
+    {open && groups.length > 1 && <div className="kd-survey-tabs no-print" role="tablist" aria-label="설문 묶음">{groups.map(([group, list], index) => <button key={group} type="button" data-kdn-bare role="tab" aria-selected={index === shownGroup} onClick={() => setGroupTab(index)}>{GROUP_LABEL[group] || group}<span>{list.length}</span></button>)}</div>}
+    {<div className="kd-survey-grid" hidden={!open}>{groups.map(([group, list], index) => <div key={group} className={`kd-survey-group${index === shownGroup ? " is-on" : ""}`}>
       <small>{GROUP_LABEL[group] || group}</small>
       <dl>{list.map(([key, label]) => <React.Fragment key={key}><dt>{label}</dt><dd>{answers[key]}</dd></React.Fragment>)}</dl>
     </div>)}</div>}
@@ -6388,16 +6393,22 @@ const SURVEY_CSS = `
 .kd-survey{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--kdn-line,#dfe2e8);border-radius:16px;background:var(--kdn-surface,#fff)}
 .kd-survey-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
 .kd-survey-head>b{font-size:15px;font-weight:900;color:var(--kdn-ink,#1f2430)}
-.kd-survey-head>span{font-size:12.5px;color:var(--kdn-muted,#5d6574)}
+.kd-survey-head>span{font-size:13px;color:var(--kdn-muted,#5d6574)}
 .kd-survey-links{display:inline-flex;gap:6px}
-.kd-survey-links button,.kd-survey-toggle{height:28px;padding:0 10px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:8px;background:var(--kdn-surface-2,#f6f8fb);color:var(--kdn-ink,#1f2430);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.kd-survey-links button,.kd-survey-toggle{height:28px;padding:0 10px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:8px;background:var(--kdn-surface-2,#f6f8fb);color:var(--kdn-ink,#1f2430);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .kd-survey-toggle{margin-left:auto}
 .kd-survey-grid{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .kd-survey-grid[hidden]{display:none}
 .kd-survey-group{display:grid;align-content:start;gap:6px;padding:10px 12px;border-radius:12px;background:var(--kdn-surface-2,#f6f8fb)}
-.kd-survey-group>small{font-size:12px;font-weight:850;color:var(--kdn-muted,#5d6574)}
+.kd-survey-group>small{font-size:13px;font-weight:800;color:var(--kdn-muted,#5d6574)}
 .kd-survey-group dl{display:grid;align-content:start;grid-template-columns:110px 1fr;gap:5px 10px;margin:0}
-.kd-survey-group dt{font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft,#3a4150)}
+.kd-survey-group dt{font-size:13.5px;font-weight:700;color:var(--kdn-ink-soft,#3a4150)}
+.kd-survey-sum{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}.kd-survey-sum em{font-style:normal;padding:2px 8px;border-radius:99px;background:var(--kdn-accent-soft,#fff0e6);color:var(--kdn-accent-text,#b23e0c);font-size:13px;font-weight:800}.kd-survey-sum b{font-weight:800;color:var(--kdn-ink,#1f2430)}
+.kd-survey-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:var(--kdn-surface-2,#f6f8fb);border:1px solid var(--kdn-line,#dfe2e8);justify-self:start}
+.kd-survey-tabs button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#3a4150);cursor:pointer}
+.kd-survey-tabs button span{font-size:13px;color:var(--kdn-muted,#5d6574)}
+.kd-survey-tabs button[aria-selected=true]{background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2430);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+@media screen{.kd-survey-grid{grid-template-columns:minmax(0,1fr)!important}.kd-survey-group:not(.is-on){display:none}.kd-survey-group{background:transparent;padding:4px 0}.kd-survey-group>small{display:none}.kd-survey-group dl{grid-template-columns:160px minmax(0,1fr);gap:0}.kd-survey-group dt,.kd-survey-group dd{padding:8px 0;border-bottom:1px solid var(--kdn-line,#dfe2e8)}.kd-survey-group dd{font-size:15px}}
 .kd-survey-group dd{margin:0;font-size:13.5px;color:var(--kdn-ink,#1f2430);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .kd-survey-none,.kd-survey-msg{display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px dashed var(--kdn-line,#dfe2e8);border-radius:12px;font-size:13px;color:var(--kdn-muted,#5d6574)}
 .kd-survey-msg button{margin-left:auto;border:0;background:transparent;color:inherit;cursor:pointer}
