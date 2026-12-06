@@ -3451,7 +3451,52 @@ const SHARED_NEW_CSS = `
     .kdn-brand-sub{display:none}
     .kdn-nav-clock-date,.kdn-nav-clock-period{display:none}
     .kdn-mode-long{display:none}.kdn-mode-short{display:inline}
-  }`;
+  }
+  /* 학생 화면 탭(성적·진학): 한 줄 탭 + 묶음 사이 가는 세로선, 마우스 올림·눌림 반응 */
+  .kdn-wgroup{align-items:center!important}
+  .kdn-wgroup>span{align-self:center}
+  .kdn-wtab{transition:color .15s ease,box-shadow .2s ease,background-color .15s ease}
+  .kdn-wtab:hover{color:var(--kdn-ink)!important;background:color-mix(in srgb,var(--kdn-ink) 4%,transparent)!important}
+  .kdn-wtab[aria-selected="true"]:hover{background:transparent!important}
+  .kdn-wtab:active{background:color-mix(in srgb,var(--kdn-ink) 8%,transparent)!important}
+  .kdn-wtab:focus-visible{outline:2px solid var(--kdn-accent);outline-offset:-2px;border-radius:6px}
+  .kdn-empty-cta{transition:transform .12s ease,filter .15s ease}.kdn-empty-cta:hover{filter:brightness(1.06)}.kdn-empty-cta:active{transform:scale(.97)}
+  /* 관리자 홈 카드: 카드마다 다른 색 대신 중립색 하나, '확인 필요'만 강조색 띠로 구분 */
+  .kdn-ah-card,.kdn-ah-card[class*="is-"]{--a:var(--kdn-ink-soft);border-top:1px solid var(--kdn-line)!important;border-radius:14px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .kdn-ah-card:hover{border-color:color-mix(in srgb,var(--kdn-ink) 22%,var(--kdn-line))!important}
+  .kdn-ah-card:active{transform:translateY(0) scale(.99)}
+  .kdn-ah-card .ic{background:var(--kdn-surface-2)!important;color:var(--kdn-ink-soft)!important;border:1px solid var(--kdn-line)}
+  .kdn-ah-card small{font-size:13px}
+  .kdn-ah-card .bar i{background:var(--kdn-accent)!important}
+  .kdn-ah-card.is-todo{box-shadow:inset 3px 0 0 var(--kdn-accent)!important}
+  .kdn-ah-card.is-todo:hover{box-shadow:inset 3px 0 0 var(--kdn-accent),0 10px 22px rgba(31,36,48,.1)!important}
+  .kdn-ah-card .flag{background:color-mix(in srgb,var(--kdn-accent) 12%,var(--kdn-surface))!important;color:var(--kdn-accent-text,var(--kdn-accent))!important;font-size:12px}
+  .kdn-ah-card.is-todo .ic{color:var(--kdn-accent)!important}
+  /* 선생님 ZONE 위쪽 업무 탭: 성적·진학과 같은 밑줄 탭(묶음 색·상자·세로선 없이, 묶음 이름은 회색 작은 글씨) */
+  .kd-tz-group,.kd-tz-group[data-tone]{--g:var(--kdn-line)!important}
+  .kd-tz-toolbar{gap:8px 28px!important;padding:12px 16px 0!important;align-items:flex-end!important}
+  .kd-tz-group[data-tone]:not([data-tone="home"]) .kd-tz-label::before{display:none!important}
+  .kd-tz-label{font-size:13px!important;font-weight:700!important;color:var(--kdn-muted)!important;padding-left:2px!important}
+  .kd-tz-row,.kd-tz-group[data-tone="home"] .kd-tz-row{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;gap:4px!important}
+  .kd-tz-group[data-tone] .kd-tz-tab+.kd-tz-tab::before{display:none!important}
+  .kd-tz-tab{min-height:44px!important;padding:0 10px!important;border-radius:0!important;font-size:15px!important;font-weight:650!important;background:transparent!important;box-shadow:inset 0 -2px 0 transparent!important;transition:color .15s ease,box-shadow .2s ease,background-color .15s ease}
+  .kd-tz-tab:not([aria-current]):hover{background:color-mix(in srgb,var(--kdn-ink) 4%,transparent)!important;color:var(--kdn-ink)!important}
+  .kd-tz-tab:active{background:color-mix(in srgb,var(--kdn-ink) 8%,transparent)!important}
+  .kd-tz-tab[aria-current="page"]{background:transparent!important;color:var(--kdn-ink)!important;font-weight:800!important;box-shadow:inset 0 -2px 0 var(--kdn-accent)!important}
+  .kd-tz-scope{padding-bottom:8px}
+  @media (max-width:1400px){.kd-tz-tab{padding:0 8px!important;font-size:14.5px!important}.kd-tz-toolbar{gap:8px 20px!important}}
+  /* 선생님 ZONE 카드: 장식 그림 대신 제목 앞 작은 아이콘 칩, 마우스 올리면 2px 떠요 */
+  .kdn-tz2-card .kdn-sc-head{justify-content:flex-start;align-items:center}.kdn-tz2-card .kdn-tz2-tag{margin-left:auto}
+  .kdn-tz2-ic{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:var(--kdn-surface-2);border:1px solid var(--kdn-line);color:var(--kdn-ink-soft)}
+  .kdn-tz2-ic svg{width:18px;height:18px}
+  .kdn-tz2-card.is-last .kdn-tz2-ic{color:var(--kdn-accent)}
+  .kdn-tz2-card .kdn-sc-desc{padding-right:0!important}
+  .kdn-tz2-card{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}.kdn-tz2-card:hover{transform:translateY(-2px)}.kdn-tz2-card:active{transform:translateY(0) scale(.99)}
+  /* 담당 과목 안내 띠: 파란색 대신 중립 바탕 + 강조색 버튼 하나 */
+  .kdn-tz2-nosubj{background:var(--kdn-surface)!important;border:1px solid var(--kdn-line)!important;box-shadow:inset 3px 0 0 var(--kdn-accent)}
+  .kdn-tz2-nosubj span{font-size:14px!important}
+  .kdn-tz2-nosubj button{background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;transition:transform .12s ease,filter .15s ease}.kdn-tz2-nosubj button:hover{filter:brightness(1.06)}.kdn-tz2-nosubj button:active{transform:scale(.97)}
+  @media (prefers-reduced-motion: reduce){.kdn-wtab,.kdn-empty-cta,.kdn-ah-card,.kd-tz-tab,.kdn-tz2-card,.kdn-tz2-nosubj button{transition:none}.kdn-ah-card:hover,.kdn-tz2-card:hover{transform:none}}`;
 
 export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (typeof document === "undefined") return;

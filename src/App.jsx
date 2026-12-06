@@ -2967,20 +2967,19 @@ function StaffStudentWorkspaceBar({
         {!hideViewTabs && <div role="tablist" aria-label="학생 화면" style={newBar.tabs}>
           {/* 학생 조회 / 진학 상담을 색이 다른 묶음(알약 모양 그룹)으로 나눠, 어떤 탭이 어느 일에 속하는지 한눈에 보이게 합니다. */}
           {STUDENT_WORKSPACE_GROUPS.map(group => {
-            const tone = group.label === "진학 상담" ? newBar.groupCounsel : newBar.groupLookup;
-            return <div key={group.label} role="presentation" style={{ ...newBar.group, background: tone.bg, borderColor: tone.border }}>
-              <span style={{ ...newBar.groupLabel, color: tone.label }}>{group.label === "진학 상담" ? <GraduationCap size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}{group.label}</span>
+            return <div key={group.label} role="presentation" className="kdn-wgroup" style={newBar.group}>
+              <span style={newBar.groupLabel}>{group.label === "진학 상담" ? <GraduationCap size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}{group.label}</span>
               {group.views.map(key => {
                 const active = !activeTool && activeView === key;
                 const preload = key === "susiNaviBeta" ? preloadSusiNaviSafely : undefined;
-                return <button key={key} data-kdn-bare type="button" role="tab" aria-selected={active} onMouseEnter={preload} onFocus={preload} onClick={() => onViewChange(key)} style={{ ...newBar.tab, ...(active ? { ...newBar.tabActive, color: tone.label } : {}) }}>{labelFor(key)}</button>;
+                return <button key={key} data-kdn-bare type="button" role="tab" aria-selected={active} onMouseEnter={preload} onFocus={preload} onClick={() => onViewChange(key)} className="kdn-wtab" style={{ ...newBar.tab, ...(active ? newBar.tabActive : {}) }}>{labelFor(key)}</button>;
               })}
             </div>;
           })}
           {/* 교사용 분석: 학생을 고르지 않아도 쓰는 도구라 학생 탭과 다른 색 묶음으로 따로 둡니다. */}
-          {teacherTools.length > 0 && <div role="presentation" style={{ ...newBar.group, background: newBar.groupTeacher.bg, borderColor: newBar.groupTeacher.border }}>
-            <span style={{ ...newBar.groupLabel, color: newBar.groupTeacher.label }}><BarChart3 size={15} aria-hidden="true" />교사용 분석</span>
-            {teacherTools.map(tool => <button key={tool.key} data-kdn-bare type="button" role="tab" aria-selected={activeTool === tool.key} onClick={() => onTool?.(tool.key)} style={{ ...newBar.tab, ...(activeTool === tool.key ? { ...newBar.tabActive, color: newBar.groupTeacher.label } : {}) }}>{tool.label}</button>)}
+          {teacherTools.length > 0 && <div role="presentation" className="kdn-wgroup" style={newBar.group}>
+            <span style={newBar.groupLabel}><BarChart3 size={15} aria-hidden="true" />교사용 분석</span>
+            {teacherTools.map(tool => <button key={tool.key} data-kdn-bare type="button" role="tab" aria-selected={activeTool === tool.key} onClick={() => onTool?.(tool.key)} className="kdn-wtab" style={{ ...newBar.tab, ...(activeTool === tool.key ? newBar.tabActive : {}) }}>{tool.label}</button>)}
           </div>}
         </div>}
       </div>
@@ -3033,9 +3032,13 @@ function WorkspaceEmptyState({ allRosters, onSelect }) {
   }, [allRosters]);
   return <section className="no-print" style={{ maxWidth: 1240, margin: "28px auto 8px", padding: "0 24px" }}>
     <div style={{ display: "grid", gap: 16, padding: "28px 28px", borderRadius: 24, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)" }}>
-      <div style={{ display: "grid", gap: 6 }}>
-        <b style={{ fontSize: 22, fontWeight: 800, color: "var(--kdn-ink)" }}>먼저 학생을 찾아주세요</b>
-        <span style={{ fontSize: 15.5, lineHeight: 1.6, color: "var(--kdn-ink-soft)" }}>위 검색창에 이름·학번을 입력하거나 키보드 <b style={{ color: "var(--kdn-ink)" }}>/</b> 키를 누르면 바로 검색할 수 있어요. 학생을 고르면 아래 화면들이 그 학생 기준으로 열립니다.</span>
+      <div className="kdn-empty-head" style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+        <span aria-hidden="true" style={{ width: 52, height: 52, flex: "none", borderRadius: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "var(--kdn-surface-2)", border: "1px solid var(--kdn-line)", color: "var(--kdn-accent)" }}><Search size={24} /></span>
+        <div style={{ display: "grid", gap: 4, flex: "1 1 320px", minWidth: 0 }}>
+          <b style={{ fontSize: 22, fontWeight: 800, color: "var(--kdn-ink)", letterSpacing: "-.01em" }}>먼저 학생을 찾아주세요</b>
+          <span style={{ fontSize: 16, lineHeight: 1.6, color: "var(--kdn-ink-soft)" }}>이름이나 학번(반-번호도 돼요)을 검색하면 위 탭의 화면이 그 학생 기준으로 열려요. 어디서든 <kbd style={{ padding: "1px 7px", borderRadius: 6, border: "1px solid var(--kdn-line)", fontFamily: "inherit", fontSize: 13.5, fontWeight: 800, color: "var(--kdn-ink)" }}>/</kbd> 키를 누르면 검색창으로 가요.</span>
+        </div>
+        <button type="button" className="kdn-empty-cta" onClick={() => { const el = document.getElementById("kdn-student-search"); if (el) { el.focus(); el.select?.(); } }} style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 46, padding: "0 20px", borderRadius: 12, border: 0, background: "var(--kdn-accent)", color: "var(--kdn-accent-ink)", font: "inherit", fontSize: 15, fontWeight: 800, cursor: "pointer", flex: "none" }}><Search size={17} />학생 검색하기</button>
       </div>
       {recent.length > 0 && <div style={{ display: "grid", gap: 10 }}>
         <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--kdn-muted)" }}>최근에 연 학생</span>
@@ -3068,7 +3071,7 @@ function rememberRecentStudent(sid) {
 
 const newBar = {
   wrap: { position: "sticky", top: 68, zIndex: 35, background: "var(--kdn-bg)", borderBottom: "1px solid var(--kdn-line)" },
-  inner: { maxWidth: 1240, margin: "0 auto", padding: "14px 24px 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 },
+  inner: { maxWidth: 1240, margin: "0 auto", padding: "14px 24px 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 },
   topRow: { display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" },
   gradePick: { display: "inline-flex", alignItems: "center", gap: 4, minHeight: 46, padding: "0 5px 0 12px", borderRadius: 14, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)" },
   gradePickLabel: { fontSize: 12.5, fontWeight: 800, color: "var(--kdn-muted)", marginRight: 4 },
@@ -3090,14 +3093,15 @@ const newBar = {
   selectedSid: { fontSize: 13.5, fontWeight: 600, color: "var(--kdn-ink-soft)", fontVariantNumeric: "tabular-nums" },
   selectedMeta: { fontSize: 13, fontWeight: 500, color: "var(--kdn-muted)", paddingLeft: 8, borderLeft: "1px solid var(--kdn-line)" },
   selectedClear: { width: 30, height: 30, marginLeft: "auto", border: 0, borderRadius: 999, background: "transparent", color: "var(--kdn-muted)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flex: "none" },
-  tabs: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", rowGap: 8, paddingBottom: 12 },
-  group: { flex: "none", display: "flex", alignItems: "center", gap: 2, padding: 4, borderRadius: 14, borderWidth: 1, borderStyle: "solid", maxWidth: "100%", boxSizing: "border-box", overflowX: "auto", scrollbarWidth: "none" },
+  // 학생 화면 탭: 묶음마다 색 상자를 씌우지 않고, 넉넉한 간격과 회색 작은 묶음 이름으로만 나눈 탭(고른 탭은 강조색 밑줄 하나). 줄이 넘어가도 어색하지 않아요.
+  tabs: { display: "flex", alignItems: "stretch", columnGap: 28, flexWrap: "wrap", rowGap: 0, marginBottom: -1 },
+  group: { flex: "none", display: "flex", alignItems: "stretch", gap: 2, padding: 0, maxWidth: "100%", boxSizing: "border-box", overflowX: "auto", scrollbarWidth: "none" },
   groupLookup: { bg: "var(--kdn-surface-2)", border: "var(--kdn-line)", label: "#1c4aa8" },
   groupCounsel: { bg: "var(--kdn-surface-2)", border: "var(--kdn-line)", label: "#ad3b0a" },
   groupTeacher: { bg: "var(--kdn-surface-2)", border: "var(--kdn-line)", label: "#17663a" },
-  groupLabel: { display: "inline-flex", alignItems: "center", gap: 5, padding: "0 10px 0 8px", fontSize: 13, fontWeight: 800, whiteSpace: "nowrap" },
-  tab: { flex: "none", minHeight: 36, padding: "0 12px", border: 0, borderRadius: 10, background: "transparent", color: "var(--kdn-ink-soft)", fontSize: 14.5, fontWeight: 700, cursor: "pointer" },
-  tabActive: { background: "var(--kdn-surface)", fontWeight: 850, boxShadow: "0 1px 3px rgba(20,24,33,.14), 0 0 0 1px rgba(20,24,33,.06)" },
+  groupLabel: { display: "inline-flex", alignItems: "center", gap: 5, padding: "0 8px 0 0", fontSize: 13, fontWeight: 700, color: "var(--kdn-muted)", whiteSpace: "nowrap" },
+  tab: { flex: "none", minHeight: 44, padding: "0 12px", border: 0, borderRadius: 0, background: "transparent", color: "var(--kdn-ink-soft)", fontSize: 15, fontWeight: 650, cursor: "pointer", boxShadow: "inset 0 -2px 0 transparent" },
+  tabActive: { color: "var(--kdn-ink)", fontWeight: 800, boxShadow: "inset 0 -2px 0 var(--kdn-accent)" },
 };
 
 // 선생님 ZONE 안의 업무 이름(경로 표시용)
@@ -3383,7 +3387,7 @@ function TeacherZoneHome({ plannerOwner = "", onOpenPlanner, calendar, actor, ac
   const last = cards.find(card => card.key === lastMode);
   const today = new Date();
   const todayLabel = `${today.getMonth() + 1}월 ${today.getDate()}일 ${"일월화수목금토"[today.getDay()]}요일`;
-  // 카드: 대시보드 바로가기(F안)와 같은 흰 카드 + 제목·태그 한 줄 + 한 줄 설명 + 둥근 도형 그림. 카드 전체가 버튼입니다.
+  // 카드: 흰 카드 + 아이콘·제목·태그 한 줄 + 한 줄 설명 + 바로가기. 장식 그림은 빼고(업무 화면은 중립색 + 강조색 하나) 카드 전체가 버튼입니다.
   const SHORT = { grades: ["학기말 성적 계산 · 최소성취수준 점검", "classGrades", "il-classGrades"], stamps: ["차시별 도장·포트폴리오 채점·최성보", "grades", "il-grades"], notice: ["학생에게 공지·수업자료 보내기", "notice", "il-grades"], contacts: ["반별 비상연락망 확인", "contacts", "il-timetable"], mock: ["회차별 등급 분포 · 반별 평균", "classGrades", "il-classGrades"], records: ["진로 활동 배정 · 소감문 정리", "records", "il-teacherZone"], handover: ["업무 타임라인 · 자료 · 코멘트 남기기", "folder", "il-admin"], separation: ["반편성 분리희망학생 입력", "contacts", "il-minimumAchievement"], placement: ["새 반 명단 · 이동 · 분리희망 확인", "contacts", "il-timetable"], gradeData: ["업무 파일을 학교 자료로 반영", "folder", "il-admin"], minimum: ["주의·미도달 학생 확인", "minimum", "il-minimumAchievement"] };
   const stepIndex = exam ? (exam.phase === "before" ? 0 : exam.phase === "today" ? 1 : 2) : -1;
   const tip = exam ? (exam.phase === "before" ? "시험 전 · 반영비율과 산출 기준을 미리 확인해 두세요." : exam.phase === "today" ? "시험 기간 · 결시자 인정점 입력을 준비하세요." : "시험 후 · 지필 파일을 올려 등급과 학기말 성적을 산출하세요.") : "";
@@ -3405,10 +3409,9 @@ function TeacherZoneHome({ plannerOwner = "", onOpenPlanner, calendar, actor, ac
       {resultGroups.map(([g, list]) => <div key={g} className="kdn-tz2-quick-row"><small>{g}학년</small>{list.slice(0, 8).map(ws => <button key={ws.id} type="button" data-kdn-bare onClick={() => onOpenGrade?.(3, ws.id, g)} title={`${g}학년 ${ws.subject} 결과 확인으로 바로 가기`}>{ws.subject}<ArrowRight size={13} /></button>)}</div>)}
     </section>}
     <div className="kdn-tz2-grid">{cards.map(card => { // 반편성 분리희망 기간이 끝나 강조 띠 없이 일반 카드로
-      const [short, illo, palette] = SHORT[card.key] || [card.text, "grades", "il-admin"];
+      const [short, , palette] = SHORT[card.key] || [card.text, "grades", "il-admin"];
       const isLast = card.key === lastMode;
       if (exam && card.key === "grades") return <section key={card.key} className={`kdn-tz2-feature ${palette}`}>
-        <span className="kdn-sc-illo is-feature" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SHORTCUT_ILLOS.zone }} />
         <div className="hd"><em className="badge">{exam.label} {exam.dLabel}</em><b>성적 산출</b></div>
         <p>{tip}</p>
         {/* 단계를 누르면 성적 산출의 그 단계로 바로 갑니다(결과 확인은 최근 내 과목을 열어서). */}
@@ -3416,16 +3419,14 @@ function TeacherZoneHome({ plannerOwner = "", onOpenPlanner, calendar, actor, ac
         <button type="button" className="go" onClick={() => onOpen("grades")}>성적 산출 열기 <ArrowRight size={16} /></button>
       </section>;
       if (card.key === "grades" && onOpenMinimum) return <div key={card.key} className={`kdn-sc kdn-tz2-card kdn-tz2-duo ${palette}${isLast ? " is-last" : ""}`}>
-        <span className="kdn-sc-head"><b className="kdn-sc-title">{card.title}</b><span className="kdn-tz2-tag">{isLast ? "최근 작업" : card.tag}</span></span>
+        <span className="kdn-sc-head"><span className="kdn-tz2-ic" aria-hidden="true">{card.icon}</span><b className="kdn-sc-title">{card.title}</b><span className="kdn-tz2-tag">{isLast ? "최근 작업" : card.tag}</span></span>
         <span className="kdn-sc-desc">{short}</span>
         <span className="kdn-tz2-duo-acts"><button type="button" data-kdn-bare onClick={() => onOpen("grades")}>성적 산출 <ArrowRight size={15} /></button><button type="button" data-kdn-bare className="sub" onClick={() => onOpenMinimum?.()}>최성보 현황 <ArrowRight size={15} /></button></span>
-        <span className="kdn-sc-illo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SHORTCUT_ILLOS[illo] }} />
       </div>;
       return <button key={card.key} type="button" onClick={() => openCard(card)} className={`kdn-sc kdn-tz2-card ${palette}${isLast ? " is-last" : ""}`}>
-        <span className="kdn-sc-head"><b className="kdn-sc-title">{card.title}</b><span className="kdn-tz2-tag">{isLast ? "최근 작업" : card.tag}</span></span>
+        <span className="kdn-sc-head"><span className="kdn-tz2-ic" aria-hidden="true">{card.icon}</span><b className="kdn-sc-title">{card.title}</b><span className="kdn-tz2-tag">{isLast ? "최근 작업" : card.tag}</span></span>
         <span className="kdn-sc-desc">{short}</span>
         <span className="kdn-tz2-go">{card.primary.replace(/ ?[↗›]$/, "")} <ArrowRight size={15} /></span>
-        <span className="kdn-sc-illo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SHORTCUT_ILLOS[illo] }} />
       </button>;
     })}</div>
   </div>;
