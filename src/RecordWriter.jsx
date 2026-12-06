@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
 const ReadOnlyContext = createContext(false);
-import { CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
+import { CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { booksForAssignment } from "./lessonStamps.js";
@@ -1472,7 +1472,8 @@ function ActivityManager({ activities, onChange, sources = [], onImport, onApply
     </div>
     <div className="list">{live.map((act, index) => <span key={act.id} className="chip" style={{ "--c": ACT_COLORS[index % ACT_COLORS.length] }}>
       <i />
-      <input value={act.name} aria-label="활동 이름" size={Math.max(4, Array.from(act.name).reduce((n, ch) => n + (ch.charCodeAt(0) > 0x7f ? 2 : 1), 0) + 1)} onChange={event => onChange(activities.map(item => item.id === act.id ? { ...item, name: event.target.value } : item))} />
+      <input value={act.name} aria-label="활동 이름(눌러서 바꾸기)" title="눌러서 이름 바꾸기" onBlur={event => { if (!event.target.value.trim()) onChange(activities.map(item => item.id === act.id ? { ...item, name: "이름 없는 활동" } : item)); }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} size={Math.max(4, Array.from(act.name).reduce((n, ch) => n + (ch.charCodeAt(0) > 0x7f ? 2 : 1), 0) + 1)} onChange={event => onChange(activities.map(item => item.id === act.id ? { ...item, name: event.target.value } : item))} />
+      <button type="button" data-kdn-bare className="ren" title="이름 바꾸기" aria-label={`${act.name} 이름 바꾸기`} onClick={event => { const input = event.currentTarget.parentElement?.querySelector("input"); if (input) { input.focus(); input.select(); } }}><Pencil size={12} /></button>
       {onStandards && <button type="button" data-kdn-bare className={`std${standardsCount(act) ? " has" : ""}`} title="이 활동의 성취기준 고르기" onClick={() => onStandards(act.id)}><ListChecks size={12} />{standardsCount(act) ? standardsCount(act) : ""}</button>}
       <button type="button" data-kdn-bare title="앞으로" disabled={index === 0} onClick={() => { const order = live.map(a => a.id); [order[index - 1], order[index]] = [order[index], order[index - 1]]; onChange([...order.map(id => activities.find(a => a.id === id)), ...hidden]); }}><ChevronLeft size={13} /></button>
       <button type="button" data-kdn-bare title="숨기기(쓴 글은 지워지지 않아요)" onClick={() => onChange(activities.map(item => item.id === act.id ? { ...item, removed: true } : item))}><Trash2 size={12} /></button>
@@ -1942,7 +1943,10 @@ const CSS = `
 .krw-acts .list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .krw-acts .chip{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:99px;background:var(--kdn-surface-2,#f3f2ef);border:1px solid var(--kdn-line,#e2dfd8)}
 .krw-acts .chip>i{width:8px;height:8px;border-radius:99px;background:var(--c);margin-right:4px}
-.krw-acts .chip input{min-width:4em;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:700;color:var(--kdn-ink,#17181d);outline:0}
+.krw-acts .chip input{min-width:4em;border:0;border-bottom:1px dashed transparent;border-radius:0;background:transparent;font:inherit;font-size:13.5px;font-weight:700;color:var(--kdn-ink,#17181d);outline:0;cursor:text;transition:border-color .15s}
+.krw-acts .chip input:hover{border-bottom-color:var(--kdn-muted,#8a8f99)}
+.krw-acts .chip input:focus{border-bottom-color:transparent;border-radius:6px;background:var(--kdn-surface,#fff);box-shadow:0 0 0 2px var(--kdn-accent,#ea580c);padding:0 4px}
+.krw-acts .chip button.ren:hover{color:var(--kdn-ink,#17181d)}
 .krw-acts .chip button,.krw-acts .hidden button{display:inline-grid;place-items:center;min-width:26px;height:26px;border:0;border-radius:99px;background:transparent;color:var(--kdn-muted,#8a8f99);font:inherit;cursor:pointer}
 .krw-acts .add{display:inline-flex;gap:4px}.krw-acts .add input{min-height:34px;padding:0 12px;border-radius:99px;border:1.5px dashed var(--kdn-line,#d8d5ce);background:transparent;font:inherit;font-size:13px;color:inherit}
 .krw-acts .add button{display:inline-flex;align-items:center;gap:3px;min-height:34px;padding:0 14px;border:0;border-radius:99px;background:#17181d;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
