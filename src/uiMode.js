@@ -3752,7 +3752,20 @@ const SHARED_NEW_CSS = `
   @media (max-width:1180px){.kdz-side{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
   @media (prefers-reduced-motion: reduce){.kdz-live-card .bar i,.kdz-live-card .go{transition:none}}
   /* 시간표: 넓은 화면은 왼쪽 메뉴, 위쪽 탭 줄 숨김 */
-  @media (min-width:761px){.kdn-app:has(.kdr-rail) .kdr-tt-bar,.kdn-app:has(.kdr-rail) .kdr-legacy-nav{display:none!important}}`;
+  @media (min-width:761px){.kdn-app:has(.kdr-rail) .kdr-tt-bar,.kdn-app:has(.kdr-rail) .kdr-legacy-nav{display:none!important}}
+  /* 말줄임(…) 없애기: 학급 시간표·교시 띠는 줄을 바꿔 다 보이게, 좁은 카드에서는 칸을 접어요 */
+  .kdz-week td{white-space:normal;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3;font-size:13.5px;padding:6px 4px}
+  .kdz-week td .s{display:block}.kdz-week td small{display:block;font-size:13px;font-weight:600;color:var(--kdn-ink-soft)}
+  .kdz-week td.is-now small{color:inherit}
+  .kdz-home .kdz-periods{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+  .kdz-home .kdz-periods b{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25;font-size:14px}
+  .kdz-today{container-type:inline-size}
+  @container (max-width:600px){.kdz-home .kdz-cards{grid-template-columns:1fr}.kdz-home .kdz-next{border-left:0;border-top:1px solid var(--kdn-line);padding-left:0}.kdz-home .kdz-periods{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .kdz-week{container-type:inline-size}
+  @container (max-width:520px){.kdz-week thead th:first-child{width:52px}.kdz-week tbody th small{display:none}}
+  .kdz-todo .tx b,.kdz-events .l{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere}
+  .kdz-todo{container-type:inline-size}
+  @container (max-width:440px){.kdz-todo li{flex-wrap:wrap;row-gap:6px}.kdz-todo .tx{flex-basis:calc(100% - 60px)}.kdz-todo .go{margin-left:58px}}`;
 
 export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (typeof document === "undefined") return;

@@ -43,8 +43,9 @@ export function ClassWeekCard({ grid, label = "", now = new Date() }) {
       <thead><tr><th scope="col">교시</th>{DAY_KEYS.map(day => <th key={day} scope="col" className={day === today ? "is-today" : ""}>{day}{day === today ? " · 오늘" : ""}</th>)}</tr></thead>
       <tbody>{SLOTS.map(slot => <tr key={slot.no}><th scope="row"><b>{slot.no}</b><small>{slot.from}</small></th>{DAY_KEYS.map(day => {
         const on = day === today && state.kind === "class" && state.cur.no === slot.no;
-        const text = cellText((grid[day] || [])[slot.no - 1]);
-        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`}>{text || <span className="none">–</span>}</td>;
+        const raw = String((grid[day] || [])[slot.no - 1] || "").trim();
+        const mv = raw.match(/^([A-Z])(?:\((\d+)\))?_(.+)$/);
+        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`} title={cellText(raw) || undefined}>{!raw ? <span className="none">–</span> : mv ? <><span className="s">{mv[3]}</span><small>이동{mv[1]}</small></> : <span className="s">{raw}</span>}</td>;
       })}</tr>)}</tbody>
     </table></div>
   </section>;
@@ -70,6 +71,8 @@ export default function ZoneTodayBand({ chips = null, grid = null }) {
   // 담임이면 그 학급 오늘(주말엔 월요일) 과목을 교시 띠·지금 카드에 같이 보여 줘요.
   const dayKey = weekend ? "월" : WEEK[now.getDay()];
   const subj = no => cellText(grid?.[dayKey]?.[no - 1]);
+  // 교시 띠 칸은 좁아서 과목 이름만(이동수업 묶음 글자는 빼요)
+  const subjShort = no => String(grid?.[dayKey]?.[no - 1] || "").trim().replace(/^[A-Z](?:\(\d+\))?_/, "");
   const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   let main = null, side = null;
   if (state.kind === "class") {
@@ -102,7 +105,7 @@ export default function ZoneTodayBand({ chips = null, grid = null }) {
         const done = !weekend && m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
         return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined}>
           <i>{done ? <Check size={13} strokeWidth={3} aria-label="끝남" /> : slot.no}</i>
-          <b>{subj(slot.no) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{subj(slot.no) ? `${slot.no}교시 · ` : ""}{slot.from}</small>
+          <b title={subj(slot.no) || undefined}>{subjShort(slot.no) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
         </li>;
       })}
     </ol>}

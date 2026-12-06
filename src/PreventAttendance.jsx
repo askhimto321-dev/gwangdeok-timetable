@@ -1550,7 +1550,7 @@ const CSS = `
 .kpa-tw2-list button:hover{background:var(--ks2)}.kpa-tw2-list button.on{background:color-mix(in srgb,var(--ka) 10%,var(--ks));box-shadow:inset 3px 0 0 var(--ka)}
 .kpa-tw2-list .ic{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:1.5px dashed var(--kl);font-size:13px;font-weight:800;color:var(--km)}
 .kpa-tw2-list .ic.ok{border:0;background:color-mix(in srgb,#16a34a 16%,transparent);color:#15803d}.kpa-tw2-list .ic.mix{border:0;background:color-mix(in srgb,#2563eb 14%,transparent);color:#1d4ed8}
-.kpa-tw2-list .tx{display:grid;min-width:0;line-height:1.3}.kpa-tw2-list .tx b{font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kpa-tw2-list .tx small{font-size:13px;color:var(--kis);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpa-tw2-list .tx{display:grid;min-width:0;line-height:1.3}.kpa-tw2-list .tx b{font-size:14.5px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}.kpa-tw2-list .tx small{font-size:13px;color:var(--kis);word-break:keep-all}
 .kpa-tw2-panel{display:grid;gap:12px;padding:16px 18px;border:1px solid var(--kl);border-radius:14px;background:var(--ks)}
 .kpa-tw2-panel .hd{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--kl)}.kpa-tw2-panel .hd>b{font-size:18px;font-weight:800;color:var(--ki)}.kpa-tw2-panel .hd>span{font-size:13.5px;font-weight:700;color:var(--kis)}
 .kpa-tw2-panel .hd .nav{display:flex;gap:6px;margin-left:auto}
@@ -1559,7 +1559,7 @@ const CSS = `
 .kpa-tw2-panel .pick1{padding-left:34px;max-width:420px}
 .kpa-tw2-stu{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin:0 0 0 34px;padding:0;list-style:none}
 .kpa-tw2-stu li{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,150px);align-items:center;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--kl);border-radius:10px;background:var(--ks2)}
-.kpa-tw2-stu .nm{font-size:14px;font-weight:700;color:var(--ki);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpa-tw2-stu .nm{font-size:14px;font-weight:700;color:var(--ki);word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:900px){.kpa-tw2-body{grid-template-columns:1fr}.kpa-tw2-list{max-height:240px}.kpa-tw2-panel .pick1,.kpa-tw2-stu{padding-left:0;margin-left:0}}
 @media (prefers-reduced-motion: reduce){.kpa-tw2-prog .bar i,.kpa-tw2-list button{transition:none}}
 .kpa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.kpa-bar>small{flex:1 1 280px;font-size:13px;color:var(--kis);line-height:1.5}
