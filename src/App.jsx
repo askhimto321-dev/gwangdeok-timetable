@@ -10,7 +10,7 @@ import { activePatchNotes } from "./patchNotes.js";
 import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarImport.js";
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
-import { parseQuickTodo, todayItems as plannerTodayItems } from "./teacherPlanner.js";
+import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, shiftKey as plannerShiftKey, dateKey as plannerDateKey } from "./teacherPlanner.js";
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES } from "./viewPrefs.js";
 import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
@@ -33,7 +33,7 @@ const ClassGradeOverviewPanel = lazy(() => loadGradesModule().then(module => ({ 
 const ClassSeparationTool = lazy(() => import("./ClassSeparationTool.jsx"));
 import TeacherPlanner, { PlannerHomeStrip, PlannerReminders, usePlannerData } from "./TeacherPlanner.jsx";
 import WorkRail, { RailBadge } from "./WorkRail.jsx";
-import ZoneTodayBand from "./ZoneToday.jsx";
+import ZoneTodayBand, { ClassWeekCard } from "./ZoneToday.jsx";
 import SideRails from "./SideRails.jsx";
 // 내 일정 주인 키: 로그인한 본인(관리자가 다른 선생님 화면을 볼 때도 본인 것)
 const plannerOwnerOf = ({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) => { const user = loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin; return user ? `${loggedInTeacher ? "teacher" : loggedInDepartment ? "dept" : loggedInMonitor ? "monitor" : "admin"}.${user.id || user.name || ""}` : ""; };
@@ -3117,6 +3117,8 @@ const newBar = {
 const TEACHER_ZONE_MODE_LABELS = { home: "홈", grades: "성적 산출", stamps: "수업 포트폴리오", mock: "모의고사 분석", notice: "공지·수업자료", contacts: "학생 비상연락망", separation: "분리희망학생", records: "생기부 업무", planner: "내 일정", handover: "업무 인수인계", placement: "반편성 · 분리희망" };
 // 선생님 ZONE 메뉴 표시. 새로 바뀐 기능(N)은 적어 둔 날짜까지만 보여 줍니다.
 const ZONE_RAIL_NEW = { minimum: "2026-12-18" };
+// 최성보 예방지도·추가학습 진행 기간(이번 학기: 학기 시작 ~ 마지막 수업일)
+const MINIMUM_WORK = { from: "2026-08-13", to: "2027-01-06" };
 const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 function recordDeadlineNext(now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -3210,6 +3212,9 @@ function TeacherZoneWorkspace({
   const { all: plannerAll } = usePlannerData(isNewUi() ? plannerOwner : "");
   const plannerPending = useMemo(() => (plannerAll ? plannerTodayItems(plannerAll).filter(item => !item.done).length : 0), [plannerAll]);
   const zoneExam = examPeriodFromCalendar(db?.academicCalendar);
+  // 담임이면 그 학급 시간표(홈의 교시 띠 과목 · 이번 주 시간표에 씀)
+  const homeroomGrid = activeTeacher?.homeroomClass ? (db?.timetables?.[`${teacherRoleGrade(activeTeacher) || grade}-${semester}`] || {})[String(Number(activeTeacher.homeroomClass))] || null : null;
+  const homeroomLabel = activeTeacher?.homeroomClass ? `${teacherRoleGrade(activeTeacher) || grade}학년 ${Number(activeTeacher.homeroomClass)}반` : "";
   const zoneBadge = key => zoneRailBadge(key, { exam: zoneExam, lastMode: lastWorkMode, current: workspaceMode, plannerPending });
   const noticeContent = loggedInMonitor
     ? <MonitorZoneView monitor={loggedInMonitor} db={db} persist={persist} showToast={showToast} scopeKey={scopeKey} onLogout={onMonitorLogout} />
@@ -3283,7 +3288,7 @@ function TeacherZoneWorkspace({
         </div>
       </div>
     </div>
-    {workspaceMode === "home" && <TeacherZoneHome zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
+    {workspaceMode === "home" && <TeacherZoneHome homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
       <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={`tga-${grade}-${semester}`} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
@@ -3418,7 +3423,7 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
     </div>
   </div>;
 }
-function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
+function TeacherZoneHome({ homeroomGrid = null, homeroomLabel = "", zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
   const { all: plannerAll } = usePlannerData(plannerOwner || "");
   const myResults = myGradeWorkspaces(workspaces, activeTeacher, grade, semester, isAdmin).slice(0, 8);
   const exam = examPeriodFromCalendar(calendar);
@@ -3447,9 +3452,36 @@ function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlan
   const todays = plannerAll ? plannerTodayItems(plannerAll).filter(item => !item.done) : [];
   const needSubject = !!(onEditProfile && activeTeacher && !(activeTeacher.assignments || []).some(item => item?.subject));
   const dd = left => (left === 0 ? "오늘" : `D-${left}`);
-  return <div className={`kdz-home${exam ? " is-exam" : ""}`}>
+  // 지금 한창 진행 중인 업무(생기부 제출 기간 · 최성보 예방지도 학기)는 맨 위에 진행 막대로 강조합니다.
+  const dayMs = 86400000;
+  const fmt = d => `${d.getMonth() + 1}.${d.getDate()}`;
+  const ongoing = [];
+  const recStart = new Date(`${RECORD_DEADLINES[0].date}T00:00:00`), recEnd = new Date(`${RECORD_DEADLINES[RECORD_DEADLINES.length - 1].date}T00:00:00`);
+  if (todayStart >= recStart.getTime() - 7 * dayMs && todayStart <= recEnd.getTime()) {
+    const toStart = Math.round((recStart.getTime() - todayStart) / dayMs), toEnd = Math.round((recEnd.getTime() - todayStart) / dayMs);
+    ongoing.push({ key: "records", title: "생기부 제출", range: `${fmt(recStart)} – ${fmt(recEnd)}`, left: toStart > 0 ? toStart : toEnd, badge: toStart > 0 ? `시작 D-${toStart}` : toEnd === 0 ? "오늘 마감" : `마감 D-${toEnd}`, pct: toStart > 0 ? 0 : Math.round(Math.min(1, (todayStart - recStart.getTime()) / Math.max(dayMs, recEnd.getTime() - recStart.getTime())) * 100), note: toStart > 0 ? `${toStart}일 뒤 제출이 시작돼요` : "담임·교과 기록을 마감 전에 제출해요", cta: "생기부 업무", open: () => onOpen("records") });
+  }
+  if (onOpenMinimum) {
+    const mFrom = new Date(`${MINIMUM_WORK.from}T00:00:00`), mTo = new Date(`${MINIMUM_WORK.to}T00:00:00`);
+    if (todayStart >= mFrom.getTime() && todayStart <= mTo.getTime()) {
+      const toEnd = Math.round((mTo.getTime() - todayStart) / dayMs);
+      ongoing.push({ key: "minimum", title: "최성보 예방지도 · 추가학습", range: `${fmt(mFrom)} – ${fmt(mTo)}`, left: toEnd, badge: toEnd === 0 ? "오늘 마감" : `학기 말 D-${toEnd}`, pct: Math.round(((todayStart - mFrom.getTime()) / Math.max(dayMs, mTo.getTime() - mFrom.getTime())) * 100), note: "출결 입력 · 예방지도 출석부를 학기 말까지 채워요", cta: "최소성취수준", open: () => onOpenMinimum?.() });
+    }
+  }
+  const events = (() => { const map = schoolEventsByDate(calendar); const out = []; for (let i = 0; i <= 21 && out.length < 4; i += 1) { const key = plannerShiftKey(plannerDateKey(nowDate), i); (map[key] || []).forEach(label => { if (!out.some(e => e.label === label)) out.push({ key, label, left: i }); }); } return out.slice(0, 4); })();
+  return <div className={`kdz-home${exam ? " is-exam" : ""}${homeroomGrid ? " has-week" : ""}`}>
+    {ongoing.length > 0 && <section className="kdz-live" aria-label="지금 진행 중인 업무">
+      {ongoing.map(work => <article key={work.key} className="kdz-live-card">
+        <div className="top"><span className="kdz-tag is-live"><i aria-hidden="true" />진행 중</span><span className="range">{work.range}</span><span className={`kdr-b dd${work.left <= 3 ? " hot" : ""}`}>{work.badge}</span></div>
+        <b className="t">{work.title}</b>
+        <span className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={work.pct} aria-label={`${work.title} 진행`}><i style={{ width: `${work.pct}%` }} /></span>
+        <div className="bot"><small>{work.note}</small><button type="button" data-kdn-bare className="go" onClick={work.open}>{work.cta} <ArrowRight size={14} /></button></div>
+      </article>)}
+    </section>}
     <div className="kdz-main">
-      <ZoneTodayBand chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+      <ZoneTodayBand grid={homeroomGrid} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+      {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} /> : null}
+{!homeroomGrid && <>
       <section className="kdz-card kdz-todo" aria-label="할 일과 마감">
         <h3 className="kdz-h">할 일 · 마감</h3>
         <ul>
@@ -3461,6 +3493,7 @@ function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlan
           {!deadlines.length && !plannerOwner && !needSubject && <li className="is-quiet"><span className="tx"><b>지금 급한 일이 없어요</b></span></li>}
         </ul>
       </section>
+      </>}
       {exam && cards.some(card => card.key === "grades") && <section className={`kdn-tz2-feature ${(SHORT.grades || [])[2] || "il-admin"}`}>
         <div className="hd"><em className="badge">{exam.label} {exam.dLabel}</em><b>성적 산출</b></div>
         <p>{tip}</p>
@@ -3468,14 +3501,32 @@ function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlan
         <button type="button" className="go" onClick={() => onOpen("grades")}>성적 산출 열기 <ArrowRight size={16} /></button>
       </section>}
     </div>
-    {/* 바로가기: 앱 서랍처럼 아이콘 위 · 이름 아래 격자. 표시(마감·알림·최근·새 기능)는 오른쪽 위 모서리에. */}
-    <aside className="kdz-card kdz-launch" aria-label="바로가기">
-      <h3 className="kdz-h">바로가기</h3>
-      <div className="kdz-grid">{cards.flatMap(card => {
-        const label = card.key === "grades" ? "성적 산출" : card.title.replace(/\s*·\s*/g, "·");
-        const tile = <button key={card.key} type="button" data-kdn-bare className="kdz-app" onClick={() => openCard(card)} title={label}><span className="ic" aria-hidden="true">{card.icon}</span><span className="nm">{label}</span><RailBadge badge={zoneBadge(card.key)} /></button>;
-        return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare className="kdz-app" onClick={() => onOpenMinimum?.()} title="최소성취수준"><span className="ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="nm">최소성취수준</span><RailBadge badge={zoneBadge("minimum")} /></button>] : [tile];
-      })}</div>
+    <aside className="kdz-side">
+      {homeroomGrid ? <>
+        <section className="kdz-card kdz-todo" aria-label="할 일과 마감">
+          <h3 className="kdz-h">할 일 · 마감</h3>
+          <ul>
+            {deadlines.map(item => <li key={item.key}><span className={`kdr-b dd${item.left <= 3 ? " hot" : ""}`}>{dd(item.left)}</span><span className="tx"><b>{item.label}</b><small>{item.d.getMonth() + 1}.{item.d.getDate()}({"일월화수목금토"[item.d.getDay()]})</small></span><button type="button" data-kdn-bare className="go" onClick={() => onOpen("records")}>생기부 업무 <ArrowRight size={14} /></button></li>)}
+            {plannerOwner && (todays.length
+              ? todays.slice(0, 3).map(item => <li key={item.occKey || item.id}><span className="kdr-b cnt-soft">일정</span><span className="tx"><b>{item.title}</b><small>{item.overdue ? "지난 일정" : "오늘"}</small></span><button type="button" data-kdn-bare className="go" onClick={onOpenPlanner}>내 일정 <ArrowRight size={14} /></button></li>)
+              : <li className="is-quiet"><span className="kdr-b cnt-soft">일정</span><span className="tx"><b>오늘 일정이 없어요</b><small>회의·마감을 적어 두면 2일 전에 알려 드려요</small></span><button type="button" data-kdn-bare className="go" onClick={onOpenPlanner}>일정 적기 <ArrowRight size={14} /></button></li>)}
+            {needSubject && <li><span className="kdr-b dd hot">설정</span><span className="tx"><b>담당 과목이 아직 없어요</b><small>고르면 성적 산출·공지 대상이 자동으로 정해져요</small></span><button type="button" data-kdn-bare className="go" onClick={onEditProfile}>담당 과목 고르기 <ArrowRight size={14} /></button></li>}
+            {!deadlines.length && !plannerOwner && !needSubject && <li className="is-quiet"><span className="tx"><b>지금 급한 일이 없어요</b></span></li>}
+          </ul>
+        </section>
+      </> : null}
+      <section className="kdz-card kdz-launch" aria-label="바로가기">
+        <h3 className="kdz-h">바로가기</h3>
+        <div className="kdz-grid">{cards.flatMap(card => {
+          const label = card.key === "grades" ? "성적 산출" : card.title.replace(/\s*·\s*/g, "·");
+          const tile = <button key={card.key} type="button" data-kdn-bare className="kdz-app" onClick={() => openCard(card)} title={label}><span className="ic" aria-hidden="true">{card.icon}</span><span className="nm">{label}</span><RailBadge badge={zoneBadge(card.key)} /></button>;
+          return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare className="kdz-app" onClick={() => onOpenMinimum?.()} title="최소성취수준"><span className="ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="nm">최소성취수준</span><RailBadge badge={zoneBadge("minimum")} /></button>] : [tile];
+        })}</div>
+      </section>
+      {events.length > 0 && <section className="kdz-card kdz-events" aria-label="다가오는 학사일정">
+        <h3 className="kdz-h">다가오는 학사일정</h3>
+        <ul>{events.map(event => <li key={`${event.key}-${event.label}`}><span className="d"><b>{Number(event.key.slice(8))}</b><small>{Number(event.key.slice(5, 7))}월 · {"일월화수목금토"[new Date(`${event.key}T00:00:00`).getDay()]}</small></span><span className="l">{event.label}</span><span className={`kdr-b dd${event.left <= 3 ? " hot" : ""}`}>{event.left === 0 ? "오늘" : `D-${event.left}`}</span></li>)}</ul>
+      </section>}
     </aside>
   </div>;
 }
@@ -4294,7 +4345,13 @@ function LoadingScreen({ done = 0, total = LOAD_KEYS_TOTAL }) {
 }
 
 function TopBar({ tab, setTab, grade, setGrade, semester, setSemester, meta, onBackToSections, canViewStudentTools = true, allowedGrades = null, compact = false }) {
-  const navigation = <nav style={{ ...styles.nav, ...(compact ? styles.navCompact : {}) }}>
+  // 새 UI 넓은 화면: 시간표도 다른 업무 화면처럼 왼쪽 메뉴로(위쪽 탭은 폰에서만).
+  const ttRail = isNewUi() && canViewStudentTools ? <WorkRail label="시간표 메뉴" groups={[{ label: "시간표 조회", items: [
+    { key: "student", label: "학생 조회", icon: <Search size={18} />, active: tab === "student", onClick: () => setTab("student") },
+    { key: "classPrint", label: "학급별 조회", icon: <Users size={18} />, active: tab === "classPrint", onClick: () => setTab("classPrint") },
+    { key: "subjectGroup", label: "이동수업반별 명단", icon: <ClipboardList size={18} />, active: tab === "subjectGroup", onClick: () => setTab("subjectGroup") },
+  ] }]} footer={<div className="kdr-scope"><span className="kdr-h">보는 학기</span><div className="kdr-sel"><select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select></div></div>} /> : null;
+  const navigation = <nav className="kdr-legacy-nav" style={{ ...styles.nav, ...(compact ? styles.navCompact : {}) }}>
     {onBackToSections && <NavBtn active={false} onClick={onBackToSections} icon={<ArrowRight size={15} style={{ transform: "rotate(180deg)" }} />} label="메뉴로" />}
     {canViewStudentTools && <NavBtn active={tab === "student"} onClick={() => setTab("student")} icon={<Search size={15} />} label="학생 조회" />}
     {canViewStudentTools && <NavBtn active={tab === "classPrint"} onClick={() => setTab("classPrint")} icon={<Users size={15} />} label="학급별 조회" />}
@@ -4309,14 +4366,14 @@ function TopBar({ tab, setTab, grade, setGrade, semester, setSemester, meta, onB
     })}</ScopeGroup>}
     <SemesterScope semester={semester} setSemester={setSemester} />
   </>;
-  if (compact) return (
-    <div style={{ ...styles.topbar, ...styles.topbarCompact }} className="no-print">
+  if (compact) return (<>{ttRail}
+    <div style={{ ...styles.topbar, ...styles.topbarCompact }} className="no-print kdr-tt-bar">
       <div style={styles.compactToolbarSingle}>
         <div style={styles.compactMenuGroup}>{navigation}</div>
         <span style={styles.compactToolbarDivider} />
         <div style={styles.compactScopeGroup}>{scopes}</div>
       </div>
-    </div>
+    </div></>
   );
   return (
     <div style={styles.topbar} className="no-print">

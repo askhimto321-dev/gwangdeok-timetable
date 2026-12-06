@@ -725,21 +725,29 @@ function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, nameOf
     </div>
     <p className="kpa-tt-note">홈페이지 반 설정(선생님 계정의 담당 과목·반)이 있으면 그 선생님이 먼저 들어가요. 바꾸려면 <b>과목별</b>로 과목 전체를, <b>학생별</b>로 학생 한 명씩 적으면 돼요. 인쇄할 때 같은 교사는 한 부, 다른 교사는 교사마다 따로 나와요.</p>
     <datalist id="kpa-tt-names">{known.map(n => <option key={n} value={n} />)}</datalist>
-    {mode === "subject" ? <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="l">과목명</th><th className="l">과목 전체 담당교사명</th><th className="n">학생</th><th className="l">지금 나뉘는 교사</th><th className="l act">학생마다 다르면</th></tr></thead>
-      <tbody>{subjects.flatMap(x => { const g = summary(x); const st = subjectTeacher(data, x); const inh = !st && g.length === 1 ? g[0].teacher : ""; const open = openSub === x; const list = takersOf(x);
-        const row = <tr key={x} className={open ? "is-open" : ""}>
-          <td className="l"><b>{x}</b></td>
-          <td className="l"><TeacherPicker value={st} names={known} placeholder={inh || (g.length > 1 ? "학생마다 다름" : "선생님 고르기")} inherited={!!inh} label={`${x} 과목 전체 담당교사`} onPick={name => setSubjectTeacher(x, name)} /></td>
-          <td className="n">{list.length}명</td>
-          <td className="l"><span className="grp">{g.map(t => <span key={t.teacher || "_"} className={t.teacher ? "" : "none"}><b>{t.teacher || "없음"}</b>{t.sids.length}</span>)}</span></td>
-          <td className="l act"><button type="button" data-kdn-bare className={`kpa-btn${open ? " on" : ""}`} aria-expanded={open} onClick={() => openPick(x)}><Users size={15} /> {open ? "닫기" : "학생 골라 넣기"}</button></td></tr>;
-        if (!open) return [row];
-        return [row, <tr key={`${x}-pick`} className="kpa-tt-pickrow"><td colSpan={5}><div className="kpa-tt-pick">
-          <div className="step"><i>1</i><b>학생 고르기</b><span className="q"><button type="button" data-kdn-bare onClick={() => setPicked(new Set(list))}>모두</button><button type="button" data-kdn-bare onClick={() => setPicked(new Set(list.filter(sid => !teacherOfMap(data, x)[sid])))}>아직 직접 적지 않은 학생</button><button type="button" data-kdn-bare onClick={() => setPicked(new Set())}>모두 해제</button></span></div>
-          <div className="chips" role="group" aria-label={`${x} 학생 고르기`}>{list.map(sid => { const on = picked.has(sid); const t = teacherFor(data, x, sid); return <label key={sid} className={`chip${on ? " on" : ""}`}><input type="checkbox" checked={on} onChange={() => togglePick(sid)} /><span className="nm">{label(sid)}</span><small>{t || "교사 없음"}</small></label>; })}</div>
-          <div className="step"><i>2</i><b>고른 <em>{picked.size}명</em>에게 담당 교사 넣기</b>
-            <div className="apply"><TeacherPicker value="" names={known} placeholder={picked.size ? "선생님 고르기" : "먼저 학생을 골라 주세요"} label={`${x} 고른 학생 담당교사`} onPick={name => { if (!picked.size) { showToast("먼저 위에서 학생을 골라 주세요.", "error"); return; } setPickedTo(x, name); }} /></div></div>
-        </div></td></tr>]; })}</tbody></table></div>
+    {mode === "subject" ? (() => {
+      // 과목별: 왼쪽 과목 목록(상태 표시) → 오른쪽에서 ① 과목 전체 담당 교사 ② 필요하면 학생마다 다르게 → 다음 과목
+      const stat = x => { const g = summary(x); const named = g.filter(t => t.teacher); if (g.length === 1 && g[0].teacher) return { kind: "ok", text: g[0].teacher }; if (named.length > 1 || (named.length && g.length > 1)) return { kind: "mix", text: `${g.length}명으로 나뉨` }; return { kind: "none", text: "아직 없음" }; };
+      const doneN = subjects.filter(x => stat(x).kind !== "none").length;
+      const cur = subjects.includes(openSub) ? openSub : (subjects.find(x => stat(x).kind === "none") || subjects[0]);
+      const ci = subjects.indexOf(cur);
+      const list = takersOf(cur); const st = subjectTeacher(data, cur); const g = summary(cur); const inh = !st && g.length === 1 ? g[0].teacher : ""; const own = teacherOfMap(data, cur);
+      const go = i => { const x = subjects[(i + subjects.length) % subjects.length]; setOpenSub(x); setPicked(new Set()); };
+      return <div className="kpa-tw2">
+        <div className="kpa-tw2-prog"><b>담당 교사 정한 과목 {doneN} / {subjects.length}</b><span className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={subjects.length} aria-valuenow={doneN} aria-label="담당 교사 정한 과목"><i style={{ width: `${subjects.length ? Math.round(doneN / subjects.length * 100) : 0}%` }} /></span></div>
+        <div className="kpa-tw2-body">
+          <ul className="kpa-tw2-list" role="listbox" aria-label="과목">{subjects.map(x => { const t = stat(x); return <li key={x}><button type="button" data-kdn-bare role="option" aria-selected={x === cur} className={x === cur ? "on" : ""} onClick={() => { setOpenSub(x); setPicked(new Set()); }}>
+            <span className={`ic ${t.kind}`} aria-hidden="true">{t.kind === "ok" ? <Check size={13} strokeWidth={3} /> : t.kind === "mix" ? "÷" : ""}</span>
+            <span className="tx"><b>{x}</b><small>{takersOf(x).length}명 · {t.text}</small></span></button></li>; })}</ul>
+          <div className="kpa-tw2-panel">
+            <div className="hd"><b>{cur}</b><span>{list.length}명</span><span className="nav"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go(ci - 1)} aria-label="이전 과목"><ArrowLeft size={15} /> 이전</button><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go(ci + 1)} aria-label="다음 과목">다음 과목 <ArrowRight size={15} /></button></span></div>
+            <div className="st"><i>1</i><div><b>과목 전체 담당 교사</b><small>대부분 한 선생님이면 여기서 한 번에 정해요</small></div></div>
+            <div className="pick1"><TeacherPicker value={st} names={known} placeholder={inh || (g.length > 1 ? "학생마다 다름" : "선생님 고르기")} inherited={!!inh} label={`${cur} 과목 전체 담당교사`} onPick={name => setSubjectTeacher(cur, name)} /></div>
+            <div className="st"><i>2</i><div><b>학생마다 다르면</b><small>다른 선생님 학생만 골라 바꿔요 · 지금 {g.map(t => `${t.teacher || "없음"} ${t.sids.length}`).join(" · ")}</small></div></div>
+            <ul className="kpa-tw2-stu">{list.map(sid => <li key={sid}><span className="nm">{label(sid)}</span><TeacherPicker value={own[sid] || ""} names={known} placeholder={teacherFor(data, cur, sid) || "선생님 고르기"} inherited={!own[sid] && !!teacherFor(data, cur, sid)} label={`${label(sid)} ${cur} 담당교사`} onPick={name => setOne(cur, sid, name)} /></li>)}</ul>
+          </div>
+        </div>
+      </div>; })()
     : <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="l">과목명</th><th className="l">학생</th><th className="l">담당교사명</th><th className="l src">어디서 왔나</th></tr></thead>
       <tbody>{subjects.flatMap(x => { const list = takersOf(x); const own = teacherOfMap(data, x); return list.map((sid, i) => <tr key={`${x}|${sid}`} className={i === 0 ? "first" : ""}>
         {i === 0 && <td className="l subj" rowSpan={list.length}><b>{x}</b><small>{list.length}명</small></td>}
@@ -1530,6 +1538,30 @@ const CSS = `
 .kpa .kpa-book td.st-bad b{color:var(--bad)}.kpa .kpa-book td.st-mid b{color:var(--mid)}.kpa .kpa-book td.st-ok b{color:var(--good)}
 .kpa .empty{display:flex;align-items:center;gap:8px;justify-content:center;margin:0;padding:18px;color:var(--km);font-size:13px}
 .kpa .kpa-table td.empty{display:table-cell;width:auto!important;text-align:center!important;padding:22px;font-size:14px}
+/* 채우기 설정: 줄이 바뀌어도 둘째 줄이 첫 칸과 같은 왼쪽 선에서 시작하게('채우기' 이름은 왼쪽 고정 칸) */
+@media (min-width:641px){.kpa .kpa-tbin{position:relative;padding-left:84px!important}.kpa .kpa-tbin .t{position:absolute;left:16px;top:35px;margin:0;line-height:38px}.kpa .kpa-sbh .kpa-tbin{padding-left:84px!important}.kpa .kpa-sbh .kpa-tbin .t{top:35px}}
+/* 담당 교사(과목별): 왼쪽 과목 목록 + 오른쪽 단계 패널 */
+.kpa-tw2{display:grid;gap:12px}
+.kpa-tw2-prog{display:flex;align-items:center;gap:14px}.kpa-tw2-prog b{flex:none;font-size:14px;font-weight:800;color:var(--ki)}
+.kpa-tw2-prog .bar{flex:1 1 auto;height:8px;border-radius:99px;background:var(--ks2);overflow:hidden}.kpa-tw2-prog .bar i{display:block;height:100%;border-radius:99px;background:var(--ka);transition:width .4s ease}
+.kpa-tw2-body{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:14px;align-items:start}
+.kpa-tw2-list{display:grid;gap:4px;margin:0;padding:6px;list-style:none;border:1px solid var(--kl);border-radius:14px;background:var(--ks);max-height:560px;overflow-y:auto}
+.kpa-tw2-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 10px;border:0;border-radius:10px;background:transparent;font:inherit;text-align:left;cursor:pointer;color:var(--ki);transition:background .15s}
+.kpa-tw2-list button:hover{background:var(--ks2)}.kpa-tw2-list button.on{background:color-mix(in srgb,var(--ka) 10%,var(--ks));box-shadow:inset 3px 0 0 var(--ka)}
+.kpa-tw2-list .ic{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:1.5px dashed var(--kl);font-size:13px;font-weight:800;color:var(--km)}
+.kpa-tw2-list .ic.ok{border:0;background:color-mix(in srgb,#16a34a 16%,transparent);color:#15803d}.kpa-tw2-list .ic.mix{border:0;background:color-mix(in srgb,#2563eb 14%,transparent);color:#1d4ed8}
+.kpa-tw2-list .tx{display:grid;min-width:0;line-height:1.3}.kpa-tw2-list .tx b{font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kpa-tw2-list .tx small{font-size:13px;color:var(--kis);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpa-tw2-panel{display:grid;gap:12px;padding:16px 18px;border:1px solid var(--kl);border-radius:14px;background:var(--ks)}
+.kpa-tw2-panel .hd{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--kl)}.kpa-tw2-panel .hd>b{font-size:18px;font-weight:800;color:var(--ki)}.kpa-tw2-panel .hd>span{font-size:13.5px;font-weight:700;color:var(--kis)}
+.kpa-tw2-panel .hd .nav{display:flex;gap:6px;margin-left:auto}
+.kpa-tw2-panel .st{display:flex;align-items:flex-start;gap:10px}.kpa-tw2-panel .st i{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--ka);color:#fff;font-style:normal;font-size:13px;font-weight:800}
+.kpa-tw2-panel .st div{display:grid;line-height:1.35}.kpa-tw2-panel .st b{font-size:15px;color:var(--ki)}.kpa-tw2-panel .st small{font-size:13px;color:var(--kis)}
+.kpa-tw2-panel .pick1{padding-left:34px;max-width:420px}
+.kpa-tw2-stu{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin:0 0 0 34px;padding:0;list-style:none}
+.kpa-tw2-stu li{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,150px);align-items:center;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--kl);border-radius:10px;background:var(--ks2)}
+.kpa-tw2-stu .nm{font-size:14px;font-weight:700;color:var(--ki);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:900px){.kpa-tw2-body{grid-template-columns:1fr}.kpa-tw2-list{max-height:240px}.kpa-tw2-panel .pick1,.kpa-tw2-stu{padding-left:0;margin-left:0}}
+@media (prefers-reduced-motion: reduce){.kpa-tw2-prog .bar i,.kpa-tw2-list button{transition:none}}
 .kpa-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.kpa-bar>small{flex:1 1 280px;font-size:13px;color:var(--kis);line-height:1.5}
 .kpa-seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--ks2);border:1px solid var(--kl)}
 .kpa-seg button{height:34px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--kis);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.kpa-seg button.on{background:var(--ks);color:var(--ki);box-shadow:0 1px 3px rgba(0,0,0,.12)}

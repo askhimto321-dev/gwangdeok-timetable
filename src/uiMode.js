@@ -3701,7 +3701,58 @@ const SHARED_NEW_CSS = `
   .kdz-app .kdr-b.cnt{background:var(--kdn-accent);color:var(--kdn-accent-ink)}
   @media (max-width:1180px){.kdz-home{grid-template-columns:minmax(0,1fr)}.kdz-launch{position:static}.kdz-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
   @media (max-width:760px){.kdz-home .kdz-next{border-left:0;border-top:1px solid var(--kdn-line)}}
-  @media (prefers-reduced-motion: reduce){.kdz-app,.kdz-todo .go{transition:none}.kdz-app:hover{transform:none}}`;
+  @media (prefers-reduced-motion: reduce){.kdz-app,.kdz-todo .go{transition:none}.kdz-app:hover{transform:none}}
+  /* ===== 선생님 ZONE 홈 v3: 진행 중 업무 강조 · 담임 학급 시간표 · 학사일정 (빈 아래쪽을 쓸모 있는 정보로) ===== */
+  .kdz-home{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr)}
+  .kdz-home>.kdz-live{grid-column:1/-1}
+  .kdz-side{display:grid;gap:16px;min-width:0;align-content:start}
+  .kdz-side .kdz-launch{position:static}
+  .kdz-clock{margin-left:10px;padding:2px 9px;border-radius:8px;background:var(--kdn-surface-2);font-size:15px;font-weight:800;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums;vertical-align:middle}
+  .kdz-home .kdz-cards{border:0;border-radius:0;border-top:1px solid var(--kdn-line);border-bottom:1px solid var(--kdn-line);padding:4px 0}
+  .kdz-home .kdz-now{padding-left:0}
+  .kdz-home .kdz-periods b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kdz-live{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+  .kdz-live-card{display:grid;gap:8px;padding:14px 18px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--kdn-accent) 35%,var(--kdn-line));background:linear-gradient(0deg,var(--kdn-surface),var(--kdn-surface)) padding-box;background:color-mix(in srgb,var(--kdn-accent) 7%,var(--kdn-surface))}
+  .kdz-live-card .top{display:flex;align-items:center;gap:10px}
+  .kdz-live-card .range{font-size:13.5px;font-weight:700;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
+  .kdz-live-card .top .kdr-b{margin-left:auto;padding:0 9px}
+  .kdz-live-card .kdr-b.dd{background:var(--kdn-surface);color:var(--kdn-ink-soft);border:1px solid var(--kdn-line)}
+  .kdz-live-card .kdr-b.dd.hot{background:#fdecea;color:#b42318;border-color:transparent}
+  :root[data-kd-ui="dark"] .kdz-live-card .kdr-b.dd.hot{background:#3a1b1a;color:#fca5a5}
+  .kdz-live-card .t{font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--kdn-ink)}
+  .kdz-live-card .bar{display:block;height:8px;border-radius:99px;background:color-mix(in srgb,var(--kdn-accent) 16%,var(--kdn-surface-2));overflow:hidden}
+  .kdz-live-card .bar i{display:block;height:100%;min-width:8px;border-radius:99px;background:var(--kdn-accent);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .kdz-live-card .bot{display:flex;align-items:center;gap:12px}
+  .kdz-live-card .bot small{flex:1 1 auto;min-width:0;font-size:13.5px;color:var(--kdn-ink-soft)}
+  .kdz-live-card .go{display:inline-flex;align-items:center;gap:4px;flex:none;height:34px;padding:0 14px;border-radius:10px;border:0;background:var(--kdn-accent);color:var(--kdn-accent-ink);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;transition:filter .15s ease,transform .12s ease}
+  .kdz-live-card .go:hover{filter:brightness(1.06)}.kdz-live-card .go:active{transform:scale(.97)}
+  /* 담임 학급 이번 주 시간표 */
+  .kdz-h small{margin-left:4px;font-size:13px;font-weight:600;color:var(--kdn-ink-soft)}
+  .kdz-week-tw{border:1px solid var(--kdn-line);border-radius:12px;overflow:hidden}
+  .kdz-week table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+  .kdz-week th,.kdz-week td{padding:7px 6px;border-right:1px solid var(--kdn-line);border-bottom:1px solid var(--kdn-line);text-align:center;vertical-align:middle}
+  .kdz-week tr>*:last-child{border-right:0}.kdz-week tbody tr:last-child>*{border-bottom:0}
+  .kdz-week thead th{background:var(--kdn-surface-2);font-size:13.5px;font-weight:800;color:var(--kdn-ink-soft)}
+  .kdz-week thead th:first-child{width:72px}
+  .kdz-week tbody th{background:var(--kdn-surface-2);font-weight:700}
+  .kdz-week tbody th b{display:block;font-size:14px;color:var(--kdn-ink)}.kdz-week tbody th small{font-size:13px;font-weight:500;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
+  .kdz-week td{font-weight:600;color:var(--kdn-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kdz-week .none{color:var(--kdn-muted)}
+  .kdz-week th.is-today{color:var(--kdn-accent-text);background:var(--kdn-accent-soft)}
+  .kdz-week td.is-today{background:color-mix(in srgb,var(--kdn-accent) 5%,var(--kdn-surface))}
+  .kdz-week td.is-now{background:var(--kdn-accent-soft);box-shadow:inset 0 0 0 2px var(--kdn-accent);color:var(--kdn-accent-text);font-weight:800}
+  /* 다가오는 학사일정 */
+  .kdz-events ul{display:grid;margin:0;padding:0;list-style:none}
+  .kdz-events li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--kdn-line)}.kdz-events li:first-child{border-top:0}
+  .kdz-events .d{display:grid;justify-items:center;flex:none;width:52px;line-height:1.15}
+  .kdz-events .d b{font-size:18px;font-weight:800;color:var(--kdn-ink);font-variant-numeric:tabular-nums}.kdz-events .d small{font-size:13px;color:var(--kdn-ink-soft)}
+  .kdz-events .l{flex:1 1 auto;min-width:0;font-size:15px;font-weight:700;color:var(--kdn-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kdz-events .kdr-b.dd{background:var(--kdn-surface-2);color:var(--kdn-ink-soft)}.kdz-events .kdr-b.dd.hot{background:#fdecea;color:#b42318}
+  :root[data-kd-ui="dark"] .kdz-events .kdr-b.dd.hot{background:#3a1b1a;color:#fca5a5}
+  @media (max-width:1180px){.kdz-side{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
+  @media (prefers-reduced-motion: reduce){.kdz-live-card .bar i,.kdz-live-card .go{transition:none}}
+  /* 시간표: 넓은 화면은 왼쪽 메뉴, 위쪽 탭 줄 숨김 */
+  @media (min-width:761px){.kdn-app:has(.kdr-rail) .kdr-tt-bar,.kdn-app:has(.kdr-rail) .kdr-legacy-nav{display:none!important}}`;
 
 export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (typeof document === "undefined") return;
