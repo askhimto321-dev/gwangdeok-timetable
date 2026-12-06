@@ -73,7 +73,7 @@ const CSS = `
 .kcs-tabs button.has span{background:#f59e0b;color:#fff}
 .kcs-tabs .dot{position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:99px;background:#ef4444}
 .kcs-recv{display:grid;gap:12px}.kcs-recv .kcs-note b{color:var(--kdn-ink,#111827)}
-.kcs-recv-card{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,2fr) auto;gap:10px 18px;align-items:center;padding:16px 18px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);border-left:5px solid var(--c,#94a3b8);background:var(--kdn-surface,#fff)}
+.kcs-recv-card{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,2fr) auto;gap:10px 18px;align-items:center;padding:16px 18px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);border:1px solid color-mix(in srgb,var(--c,#94a3b8) 45%,var(--kdn-line,#e2e8f0));background:var(--kdn-surface,#fff)}
 .kcs-recv-card.tone-must{--c:#dc2626}.kcs-recv-card.tone-high{--c:#ea580c}.kcs-recv-card.tone-mid{--c:#ca8a04}.kcs-recv-card.tone-low{--c:#94a3b8}
 .kcs-recv-card .who{display:grid;gap:2px}.kcs-recv-card .who b{font-size:16px;font-weight:800}.kcs-recv-card .who small{font-size:13px;color:var(--kdn-muted,#64748b)}
 .kcs-recv-card .what{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:14.5px}
