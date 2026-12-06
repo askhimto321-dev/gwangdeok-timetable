@@ -1830,7 +1830,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
 
 const CSS = `
 .krw{display:grid;gap:14px;color:var(--kdn-ink,#17181d)}
-.krw-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px;padding:16px 18px;border-radius:22px;background:linear-gradient(135deg,#1c1d24,#2b2621);color:#fff;position:relative;overflow:hidden}
+.krw-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px;padding:16px 18px;border-radius:16px;background:#1d1f26;color:#fff;position:relative;overflow:hidden}
 .krw-head::before{content:"";position:absolute;right:-60px;top:-90px;width:260px;height:260px;border-radius:99px;background:radial-gradient(circle,rgba(255,122,61,.35),rgba(255,122,61,0) 70%);pointer-events:none}
 .krw-head>*{position:relative}
 .krw-head .t{display:grid;gap:2px}.krw-head .t b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:#fff}.krw-head .t small{font-size:13px;color:#cfccc5}
