@@ -4,3 +4,7 @@ netlify/lib/buildEnv.generated.mjs
 
 # taste-skill(design-taste-frontend) 작업 기록·검사 결과
 .taste-skill/
+
+# task-observer 작업 기록(개인정보가 섞일 수 있어 올리지 않아요)
+.task-observer/
+skill-observations/
