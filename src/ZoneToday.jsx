@@ -23,13 +23,13 @@ export function schoolDayState(now = new Date()) {
   return { kind: next.start - prev.end >= 40 ? "lunch" : "break", next, left: next.start - m, total: next.start - prev.end };
 }
 
-function Ring({ left, total, label }) {
+function Ring({ left, total, label, short = "분" }) {
   const ratio = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
   const [shown, setShown] = React.useState(0);
   React.useEffect(() => { const id = requestAnimationFrame(() => setShown(ratio)); return () => cancelAnimationFrame(id); }, [ratio]);
-  return <div className="kdz-ring" role="img" aria-label={`${label} ${left}분`}>
+  return <div className="kdz-ring" role="img" aria-label={`${left}${label}`}>
     <svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="36" className="bg" /><circle cx="42" cy="42" r="36" className="fg" pathLength="100" style={{ strokeDasharray: `${Math.round(shown * 100)} 100` }} /></svg>
-    <span><b>{left}</b><small>{label}</small></span>
+    <span aria-hidden="true"><b>{left}</b><small>{short}</small></span>
   </div>;
 }
 
@@ -69,7 +69,7 @@ export default function ZoneTodayBand({ chips = null }) {
         const done = m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
         return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined}>
           <i>{done ? <Check size={13} strokeWidth={3} aria-label="끝남" /> : slot.no}</i>
-          <b>{slot.no}교시</b><small>{slot.from} – {slot.to}</small>
+          <b>{slot.no}교시</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
         </li>;
       })}
     </ol>}

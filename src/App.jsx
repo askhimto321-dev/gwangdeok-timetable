@@ -2341,7 +2341,7 @@ export default function App() {
           onMonitorLogout={() => { setLoggedInMonitor(null); saveSession({ monitorId: null }); }}
         />
       ) : activeSection === "minimumAchievement" ? (
-        <div style={styles.body}>
+        <div className="kdr-page" style={styles.body}>
           <DeferredPanel label="최소성취수준 화면을 불러오는 중입니다."><MinimumAchievement
             weeklyOf={sid => { const r = buildPersonalTimetable(sid); return r?.grid ? Object.fromEntries(DAYS.map(d => [d, (r.grid[d] || []).map(c => (c ? (c.displaySubject || c.subject || c.raw || "") : ""))])) : null; }}
             db={db} persist={persist} showToast={showToast} grade={grade} roster={roster} allRosters={db.roster} accounts={accounts}
@@ -3242,7 +3242,7 @@ function TeacherZoneWorkspace({
     <select aria-label="보는 학년" value={String(grade)} onChange={event => setGrade(event.target.value)}>{visibleGrades.map(item => <option key={item} value={item}>{item}학년</option>)}</select>
     {setSemester && <select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select>}
   </div></div>} /> : null;
-  return <div style={styles.body}>
+  return <div className="kdr-page" style={styles.body}>
     {zoneRail}
     <div className="no-print kd-tz-toolbar" style={teacherZoneWorkspaceStyles.toolbar}>
       <div className="kd-tz-tabs" style={teacherZoneWorkspaceStyles.modeTabs}>
@@ -3419,8 +3419,8 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
   </div>;
 }
 function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
+  const { all: plannerAll } = usePlannerData(plannerOwner || "");
   const myResults = myGradeWorkspaces(workspaces, activeTeacher, grade, semester, isAdmin).slice(0, 8);
-  const resultGroups = groupByGrade(myGradeWorkspaces(workspaces, activeTeacher, null, semester, isAdmin));
   const exam = examPeriodFromCalendar(calendar);
   const homeroom = activeTeacher?.homeroomClass ? `${grade}학년 ${activeTeacher.homeroomClass}반 담임` : isAdmin ? "관리자" : `${grade}학년`;
   const cards = [
@@ -3440,34 +3440,43 @@ function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlan
   const stepIndex = exam ? (exam.phase === "before" ? 0 : exam.phase === "today" ? 1 : 2) : -1;
   const tip = exam ? (exam.phase === "before" ? "시험 전 · 반영비율과 산출 기준을 미리 확인해 두세요." : exam.phase === "today" ? "시험 기간 · 결시자 인정점 입력을 준비하세요." : "시험 후 · 지필 파일을 올려 등급과 학기말 성적을 산출하세요.") : "";
   const openCard = card => (card.key === "minimum" ? onOpenMinimum?.() : onOpen(card.key));
-  return <div className={`kdn-tz2${exam ? " is-exam" : ""}`}>
-    <ZoneTodayBand chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
-    <RecordDeadlineStrip now={new Date()} onOpen={() => onOpen("records")} />
-    {plannerOwner && <PlannerHomeStrip owner={plannerOwner} onOpen={onOpenPlanner} />}
-    {onEditProfile && activeTeacher && !(activeTeacher.assignments || []).some(item => item?.subject) && <section className="kdn-tz2-nosubj">
-      <div><b>담당 과목이 아직 없어요</b><span>수업하는 과목을 고르면 성적 산출·공지 대상이 자동으로 정해지고, 같은 과목 선생님과 성적을 함께 작업할 수 있어요.</span></div>
-      <button type="button" onClick={onEditProfile}>담당 과목 고르기 →</button>
-    </section>}
-    {resultGroups.length > 0 && <section className="kdn-tz2-quick" aria-label="최근 작업 과목 결과 바로 보기">
-      <b>최근 작업 과목</b>
-      {resultGroups.map(([g, list]) => <div key={g} className="kdn-tz2-quick-row"><small>{g}학년</small>{list.slice(0, 8).map(ws => <button key={ws.id} type="button" data-kdn-bare onClick={() => onOpenGrade?.(3, ws.id, g)} title={`${g}학년 ${ws.subject} 결과 확인으로 바로 가기`}>{ws.subject}<ArrowRight size={13} /></button>)}</div>)}
-    </section>}
-    {exam && cards.some(card => card.key === "grades") && <section className={`kdn-tz2-feature ${(SHORT.grades || [])[2] || "il-admin"}`}>
-      <div className="hd"><em className="badge">{exam.label} {exam.dLabel}</em><b>성적 산출</b></div>
-      <p>{tip}</p>
-      {/* 단계를 누르면 성적 산출의 그 단계로 바로 갑니다(결과 확인은 최근 내 과목을 열어서). */}
-      <ol className="kdn-tz2-steps">{[["산출 기준 확인", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 업로드", () => onOpenGrade?.(1)], ["등급·결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")], ["최성보 점검", () => (onOpenMinimum ? onOpenMinimum() : onOpenGrade?.(3, myResults[0]?.id || ""))]].map(([label, go], index) => <li key={label} className={index === stepIndex ? "is-on" : index < stepIndex ? "is-done" : ""}><button type="button" data-kdn-bare onClick={go}><i>{index + 1}</i>{label}</button></li>)}</ol>
-      <button type="button" className="go" onClick={() => onOpen("grades")}>성적 산출 열기 <ArrowRight size={16} /></button>
-    </section>}
-    {/* 바로가기: 아이콘 · 이름 · 표시(마감·알림·최근·새 기능)를 한 줄에. 설명 글은 빼서 한눈에 보이게 합니다. */}
-    <section className="kdz-quick" aria-label="바로가기">
+  // 할 일·마감: 생기부 마감 · 오늘 일정 · 담당 과목 안내를 한 카드의 줄로 모읍니다(따로 띠를 여러 개 쌓지 않게).
+  const nowDate = new Date();
+  const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime();
+  const deadlines = RECORD_DEADLINES.map(item => { const d = new Date(`${item.date}T00:00:00`); return { ...item, d, left: Math.round((d.getTime() - todayStart) / 86400000) }; }).filter(item => item.left >= 0 && item.left <= 30);
+  const todays = plannerAll ? plannerTodayItems(plannerAll).filter(item => !item.done) : [];
+  const needSubject = !!(onEditProfile && activeTeacher && !(activeTeacher.assignments || []).some(item => item?.subject));
+  const dd = left => (left === 0 ? "오늘" : `D-${left}`);
+  return <div className={`kdz-home${exam ? " is-exam" : ""}`}>
+    <div className="kdz-main">
+      <ZoneTodayBand chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+      <section className="kdz-card kdz-todo" aria-label="할 일과 마감">
+        <h3 className="kdz-h">할 일 · 마감</h3>
+        <ul>
+          {deadlines.map(item => <li key={item.key}><span className={`kdr-b dd${item.left <= 3 ? " hot" : ""}`}>{dd(item.left)}</span><span className="tx"><b>{item.label}</b><small>{item.d.getMonth() + 1}.{item.d.getDate()}({"일월화수목금토"[item.d.getDay()]})</small></span><button type="button" data-kdn-bare className="go" onClick={() => onOpen("records")}>생기부 업무 <ArrowRight size={14} /></button></li>)}
+          {plannerOwner && (todays.length
+            ? todays.slice(0, 3).map(item => <li key={item.occKey || item.id}><span className="kdr-b cnt-soft">일정</span><span className="tx"><b>{item.title}</b><small>{item.overdue ? "지난 일정" : "오늘"}</small></span><button type="button" data-kdn-bare className="go" onClick={onOpenPlanner}>내 일정 <ArrowRight size={14} /></button></li>)
+            : <li className="is-quiet"><span className="kdr-b cnt-soft">일정</span><span className="tx"><b>오늘 일정이 없어요</b><small>회의·마감을 적어 두면 2일 전에 알려 드려요</small></span><button type="button" data-kdn-bare className="go" onClick={onOpenPlanner}>일정 적기 <ArrowRight size={14} /></button></li>)}
+          {needSubject && <li><span className="kdr-b dd hot">설정</span><span className="tx"><b>담당 과목이 아직 없어요</b><small>고르면 성적 산출·공지 대상이 자동으로 정해져요</small></span><button type="button" data-kdn-bare className="go" onClick={onEditProfile}>담당 과목 고르기 <ArrowRight size={14} /></button></li>}
+          {!deadlines.length && !plannerOwner && !needSubject && <li className="is-quiet"><span className="tx"><b>지금 급한 일이 없어요</b></span></li>}
+        </ul>
+      </section>
+      {exam && cards.some(card => card.key === "grades") && <section className={`kdn-tz2-feature ${(SHORT.grades || [])[2] || "il-admin"}`}>
+        <div className="hd"><em className="badge">{exam.label} {exam.dLabel}</em><b>성적 산출</b></div>
+        <p>{tip}</p>
+        <ol className="kdn-tz2-steps">{[["산출 기준 확인", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 업로드", () => onOpenGrade?.(1)], ["등급·결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")], ["최성보 점검", () => (onOpenMinimum ? onOpenMinimum() : onOpenGrade?.(3, myResults[0]?.id || ""))]].map(([label, go], index) => <li key={label} className={index === stepIndex ? "is-on" : index < stepIndex ? "is-done" : ""}><button type="button" data-kdn-bare onClick={go}><i>{index + 1}</i>{label}</button></li>)}</ol>
+        <button type="button" className="go" onClick={() => onOpen("grades")}>성적 산출 열기 <ArrowRight size={16} /></button>
+      </section>}
+    </div>
+    {/* 바로가기: 앱 서랍처럼 아이콘 위 · 이름 아래 격자. 표시(마감·알림·최근·새 기능)는 오른쪽 위 모서리에. */}
+    <aside className="kdz-card kdz-launch" aria-label="바로가기">
       <h3 className="kdz-h">바로가기</h3>
-      <div className="kdz-tiles">{cards.flatMap(card => {
+      <div className="kdz-grid">{cards.flatMap(card => {
         const label = card.key === "grades" ? "성적 산출" : card.title.replace(/\s*·\s*/g, "·");
-        const tile = <button key={card.key} type="button" data-kdn-bare className="kdz-tile" onClick={() => openCard(card)}><span className="ic" aria-hidden="true">{card.icon}</span><span className="nm">{label}</span><RailBadge badge={zoneBadge(card.key)} /></button>;
-        return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare className="kdz-tile" onClick={() => onOpenMinimum?.()}><span className="ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="nm">최소성취수준</span><RailBadge badge={zoneBadge("minimum")} /></button>] : [tile];
+        const tile = <button key={card.key} type="button" data-kdn-bare className="kdz-app" onClick={() => openCard(card)} title={label}><span className="ic" aria-hidden="true">{card.icon}</span><span className="nm">{label}</span><RailBadge badge={zoneBadge(card.key)} /></button>;
+        return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare className="kdz-app" onClick={() => onOpenMinimum?.()} title="최소성취수준"><span className="ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="nm">최소성취수준</span><RailBadge badge={zoneBadge("minimum")} /></button>] : [tile];
       })}</div>
-    </section>
+    </aside>
   </div>;
 }
 
@@ -6398,7 +6407,7 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
 function AdminConsole(props) {
   const [sub, setSub] = useState(() => (isNewUi() ? "home" : "timetable"));
   return (
-    <div style={styles.body}>
+    <div className="kdr-page" style={styles.body}>
       <h1 style={styles.h1}>통합 관리자</h1>
       <p style={styles.pMuted}>시간표·성적 데이터와 계정·접근 권한을 한 곳에서 관리합니다.</p>
       <div className="admin-scope-sticky" style={styles.adminScopePanel}>
