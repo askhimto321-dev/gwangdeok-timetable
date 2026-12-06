@@ -23,6 +23,33 @@ export function schoolDayState(now = new Date()) {
   return { kind: next.start - prev.end >= 40 ? "lunch" : "break", next, left: next.start - m, total: next.start - prev.end };
 }
 
+// 학급 시간표 칸 글자: 이동수업("A_확통")은 과목 + 반 묶음으로 보여 줘요.
+export function cellText(cell) {
+  const raw = String(cell || "").trim();
+  if (!raw) return "";
+  const m = raw.match(/^([A-Z])(?:\((\d+)\))?_(.+)$/);
+  return m ? `${m[3]} · 이동${m[1]}` : raw;
+}
+const DAY_KEYS = ["월", "화", "수", "목", "금"];
+
+// 담임 학급의 이번 주 시간표(오늘 열·지금 교시 강조)
+export function ClassWeekCard({ grid, label = "", now = new Date() }) {
+  if (!grid || !DAY_KEYS.some(day => (grid[day] || []).some(Boolean))) return null;
+  const today = WEEK[now.getDay()];
+  const state = schoolDayState(now);
+  return <section className="kdz-card kdz-week" aria-label={`${label} 이번 주 시간표`}>
+    <h3 className="kdz-h">{label} 시간표<small>이번 주</small></h3>
+    <div className="kdz-week-tw"><table>
+      <thead><tr><th scope="col">교시</th>{DAY_KEYS.map(day => <th key={day} scope="col" className={day === today ? "is-today" : ""}>{day}{day === today ? " · 오늘" : ""}</th>)}</tr></thead>
+      <tbody>{SLOTS.map(slot => <tr key={slot.no}><th scope="row"><b>{slot.no}</b><small>{slot.from}</small></th>{DAY_KEYS.map(day => {
+        const on = day === today && state.kind === "class" && state.cur.no === slot.no;
+        const text = cellText((grid[day] || [])[slot.no - 1]);
+        return <td key={day} className={`${day === today ? "is-today" : ""}${on ? " is-now" : ""}`}>{text || <span className="none">–</span>}</td>;
+      })}</tr>)}</tbody>
+    </table></div>
+  </section>;
+}
+
 function Ring({ left, total, label, short = "분" }) {
   const ratio = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
   const [shown, setShown] = React.useState(0);
@@ -33,16 +60,21 @@ function Ring({ left, total, label, short = "분" }) {
   </div>;
 }
 
-export default function ZoneTodayBand({ chips = null }) {
+export default function ZoneTodayBand({ chips = null, grid = null }) {
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(id); }, []);
   const state = schoolDayState(now);
   const title = `${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEK[now.getDay()]}요일`;
   const m = now.getHours() * 60 + now.getMinutes();
+  const weekend = state.kind === "weekend";
+  // 담임이면 그 학급 오늘(주말엔 월요일) 과목을 교시 띠·지금 카드에 같이 보여 줘요.
+  const dayKey = weekend ? "월" : WEEK[now.getDay()];
+  const subj = no => cellText(grid?.[dayKey]?.[no - 1]);
+  const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   let main = null, side = null;
   if (state.kind === "class") {
-    main = { tag: `지금 · ${state.cur.no}교시`, live: true, title: `${state.cur.no}교시 수업 중`, sub: `${state.cur.from} – ${state.cur.to}`, ring: [state.left, state.total, "분 남음"] };
-    side = state.next ? { tag: `다음 · ${state.next.no}교시`, title: `${state.next.from} 시작`, sub: state.next.no === 5 ? "점심시간 뒤" : `${state.next.start - state.cur.end}분 쉬고 시작` } : { tag: "다음", title: "오늘 마지막 교시", sub: `${state.cur.to}에 끝나요` };
+    main = { tag: `지금 · ${state.cur.no}교시`, live: true, title: subj(state.cur.no) ? `${state.cur.no}교시 · ${subj(state.cur.no)}` : `${state.cur.no}교시 수업 중`, sub: `${state.cur.from} – ${state.cur.to}`, ring: [state.left, state.total, "분 남음"] };
+    side = state.next ? { tag: `다음 · ${state.next.no}교시`, title: subj(state.next.no) ? `${subj(state.next.no)} · ${state.next.from}` : `${state.next.from} 시작`, sub: state.next.no === 5 ? "점심시간 뒤" : `${state.next.start - state.cur.end}분 쉬고 시작` } : { tag: "다음", title: "오늘 마지막 교시", sub: `${state.cur.to}에 끝나요` };
   } else if (state.kind === "break" || state.kind === "lunch") {
     main = { tag: state.kind === "lunch" ? "점심시간" : "쉬는 시간", title: `다음은 ${state.next.no}교시`, sub: `${state.next.from} – ${state.next.to}`, ring: [state.left, state.total, "분 뒤 시작"] };
     side = { tag: "오늘 남은 수업", title: `${SLOTS.length - state.next.no + 1}개 교시`, sub: `${SLOTS[SLOTS.length - 1].to}에 끝나요` };
@@ -53,10 +85,11 @@ export default function ZoneTodayBand({ chips = null }) {
     main = { tag: "방과 후", title: "오늘 수업이 끝났어요", sub: `${SLOTS[SLOTS.length - 1].to}에 7교시가 끝났어요` };
     side = { tag: "내일", title: `1교시 ${SLOTS[0].from}`, sub: now.getDay() === 5 ? "다음 주 월요일" : `${WEEK[(now.getDay() + 1) % 7]}요일` };
   } else {
-    main = { tag: "주말", title: "오늘은 수업이 없어요", sub: "월요일 1교시 08:40" };
+    main = { tag: "주말", title: "오늘은 수업이 없어요", sub: "푹 쉬세요" };
+    side = { tag: "다음 수업일", title: `월요일 1교시 ${SLOTS[0].from}`, sub: subj(1) ? `1교시 ${subj(1)}` : `${SLOTS.length}개 교시` };
   }
   return <section className="kdz-today" aria-label="오늘">
-    <header className="kdz-head"><h2>{title}</h2>{chips && <span className="kdz-chips">{chips}</span>}</header>
+    <header className="kdz-head"><h2>{title}<time className="kdz-clock" dateTime={now.toISOString()}>{clock}</time></h2>{chips && <span className="kdz-chips">{chips}</span>}</header>
     <div className={`kdz-cards${side ? "" : " is-one"}`}>
       <div className="kdz-now">
         <div className="tx"><span className={`kdz-tag${main.live ? " is-live" : ""}`}>{main.live && <i aria-hidden="true" />}{main.tag}</span><b>{main.title}</b><span className="sub">{main.sub}</span></div>
@@ -64,12 +97,12 @@ export default function ZoneTodayBand({ chips = null }) {
       </div>
       {side && <div className="kdz-next"><span className="kdz-tag is-quiet">{side.tag}</span><b>{side.title}</b><span className="sub">{side.sub}</span></div>}
     </div>
-    {state.kind !== "weekend" && <ol className="kdz-periods" aria-label="오늘 교시">
+    {<ol className="kdz-periods" aria-label={weekend ? "월요일 교시" : "오늘 교시"}>
       {SLOTS.map(slot => {
-        const done = m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
+        const done = !weekend && m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
         return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined}>
           <i>{done ? <Check size={13} strokeWidth={3} aria-label="끝남" /> : slot.no}</i>
-          <b>{slot.no}교시</b><small title={`${slot.from} – ${slot.to}`}>{slot.from}</small>
+          <b>{subj(slot.no) || `${slot.no}교시`}</b><small title={`${slot.from} – ${slot.to}`}>{subj(slot.no) ? `${slot.no}교시 · ` : ""}{slot.from}</small>
         </li>;
       })}
     </ol>}
