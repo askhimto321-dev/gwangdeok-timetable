@@ -10,9 +10,9 @@ import { activePatchNotes } from "./patchNotes.js";
 import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarImport.js";
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
-import { parseQuickTodo } from "./teacherPlanner.js";
+import { parseQuickTodo, todayItems as plannerTodayItems } from "./teacherPlanner.js";
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES } from "./viewPrefs.js";
-import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal } from "lucide-react";
+import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
@@ -31,7 +31,9 @@ const GradesSection = lazy(() => loadGradesModule().then(module => ({ default: m
 const AdminGradesUpload = lazy(() => loadGradesModule().then(module => ({ default: module.AdminGradesUpload })));
 const ClassGradeOverviewPanel = lazy(() => loadGradesModule().then(module => ({ default: module.ClassGradeOverview })));
 const ClassSeparationTool = lazy(() => import("./ClassSeparationTool.jsx"));
-import TeacherPlanner, { PlannerHomeStrip, PlannerReminders } from "./TeacherPlanner.jsx";
+import TeacherPlanner, { PlannerHomeStrip, PlannerReminders, usePlannerData } from "./TeacherPlanner.jsx";
+import WorkRail, { RailBadge } from "./WorkRail.jsx";
+import ZoneTodayBand from "./ZoneToday.jsx";
 import SideRails from "./SideRails.jsx";
 // 내 일정 주인 키: 로그인한 본인(관리자가 다른 선생님 화면을 볼 때도 본인 것)
 const plannerOwnerOf = ({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) => { const user = loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin; return user ? `${loggedInTeacher ? "teacher" : loggedInDepartment ? "dept" : loggedInMonitor ? "monitor" : "admin"}.${user.id || user.name || ""}` : ""; };
@@ -2225,7 +2227,7 @@ export default function App() {
   }
 
   return (
-    <div className="kdn-app" style={styles.app}>
+    <div className="kdn-app" data-kd-sec={isNewUi() ? activeSection : undefined} style={styles.app}>
       <style>{globalCss}</style>
       <InstallPrompt />
       {isNewUi() ? <>
@@ -2935,7 +2937,14 @@ function StaffStudentWorkspaceBar({
   const pickStudent = sid => { setDraftQuery(String(sid)); setQueryEditing(false); onQueryChange?.(String(sid)); onSelect?.(String(sid)); };
   if (newUi) {
     const selected = selectedSid ? studentBySid.get(String(selectedSid)) : null;
-    return <div className="no-print kdn-work-bar" style={newBar.wrap}>
+    // 넓은 화면: 학생 화면 탭은 왼쪽 메뉴로(위쪽 줄에는 학년·검색·고른 학생만). 폰에서는 위쪽 탭 그대로.
+    const viewIcon = { grades: <FileText size={18} />, timetable: <ClockIcon size={18} />, admission: <Compass size={18} />, consultation: <Star size={18} />, susiNaviBeta: <Sparkles size={18} />, admissionCases: <Trophy size={18} /> };
+    const toolIcon = { gradeCompare: <Users size={18} />, mockAnalysis: <BarChart3 size={18} />, classGrades: <Layers size={18} />, class: <KeyRound size={18} /> };
+    const gradesRail = hideViewTabs ? null : <WorkRail label="성적·진학 메뉴" groups={[
+      ...STUDENT_WORKSPACE_GROUPS.map(group => ({ label: group.label, items: group.views.map(key => ({ key, label: labelFor(key), icon: viewIcon[key], active: !activeTool && activeView === key, onClick: () => onViewChange(key), onHover: key === "susiNaviBeta" ? preloadSusiNaviSafely : undefined })) })),
+      { label: "교사용 분석", items: teacherTools.map(tool => ({ key: tool.key, label: tool.label, icon: toolIcon[tool.key] || <BarChart3 size={18} />, active: activeTool === tool.key, onClick: () => onTool?.(tool.key) })) },
+    ]} />;
+    return <>{gradesRail}<div className="no-print kdn-work-bar" style={newBar.wrap}>
       <div style={newBar.inner}>
         <div style={newBar.topRow}>
           {/* 학년 선택: 반별 성적·모의고사 분석·학생 비교 등 학년 단위 화면이 이 학년을 봅니다. */}
@@ -2964,7 +2973,7 @@ function StaffStudentWorkspaceBar({
             <button type="button" data-kdn-bare aria-label="학생 선택 해제" title="학생 선택 해제" onClick={() => { setDraftQuery(""); setQueryEditing(false); onQueryChange?.(""); onSelect?.(null); }} style={newBar.selectedClear}><X size={14} /></button>
           </div> : null}
         </div>
-        {!hideViewTabs && <div role="tablist" aria-label="학생 화면" style={newBar.tabs}>
+        {!hideViewTabs && <div role="tablist" aria-label="학생 화면" className="kdn-wtabs" style={newBar.tabs}>
           {/* 학생 조회 / 진학 상담을 색이 다른 묶음(알약 모양 그룹)으로 나눠, 어떤 탭이 어느 일에 속하는지 한눈에 보이게 합니다. */}
           {STUDENT_WORKSPACE_GROUPS.map(group => {
             return <div key={group.label} role="presentation" className="kdn-wgroup" style={newBar.group}>
@@ -2983,7 +2992,7 @@ function StaffStudentWorkspaceBar({
           </div>}
         </div>}
       </div>
-    </div>;
+    </div></>;
   }
   return <div className="no-print" style={styles.workspaceBarWrap}>
     <div style={styles.workspaceBarInner}>
@@ -3036,7 +3045,7 @@ function WorkspaceEmptyState({ allRosters, onSelect }) {
         <span aria-hidden="true" style={{ width: 52, height: 52, flex: "none", borderRadius: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "var(--kdn-surface-2)", border: "1px solid var(--kdn-line)", color: "var(--kdn-accent)" }}><Search size={24} /></span>
         <div style={{ display: "grid", gap: 4, flex: "1 1 320px", minWidth: 0 }}>
           <b style={{ fontSize: 22, fontWeight: 800, color: "var(--kdn-ink)", letterSpacing: "-.01em" }}>먼저 학생을 찾아주세요</b>
-          <span style={{ fontSize: 16, lineHeight: 1.6, color: "var(--kdn-ink-soft)" }}>이름이나 학번(반-번호도 돼요)을 검색하면 위 탭의 화면이 그 학생 기준으로 열려요. 어디서든 <kbd style={{ padding: "1px 7px", borderRadius: 6, border: "1px solid var(--kdn-line)", fontFamily: "inherit", fontSize: 13.5, fontWeight: 800, color: "var(--kdn-ink)" }}>/</kbd> 키를 누르면 검색창으로 가요.</span>
+          <span style={{ fontSize: 16, lineHeight: 1.6, color: "var(--kdn-ink-soft)" }}>이름이나 학번(반-번호도 돼요)을 검색하면 메뉴의 화면이 그 학생 기준으로 열려요. 어디서든 <kbd style={{ padding: "1px 7px", borderRadius: 6, border: "1px solid var(--kdn-line)", fontFamily: "inherit", fontSize: 13.5, fontWeight: 800, color: "var(--kdn-ink)" }}>/</kbd> 키를 누르면 검색창으로 가요.</span>
         </div>
         <button type="button" className="kdn-empty-cta" onClick={() => { const el = document.getElementById("kdn-student-search"); if (el) { el.focus(); el.select?.(); } }} style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 46, padding: "0 20px", borderRadius: 12, border: 0, background: "var(--kdn-accent)", color: "var(--kdn-accent-ink)", font: "inherit", fontSize: 15, fontWeight: 800, cursor: "pointer", flex: "none" }}><Search size={17} />학생 검색하기</button>
       </div>
@@ -3106,6 +3115,22 @@ const newBar = {
 
 // 선생님 ZONE 안의 업무 이름(경로 표시용)
 const TEACHER_ZONE_MODE_LABELS = { home: "홈", grades: "성적 산출", stamps: "수업 포트폴리오", mock: "모의고사 분석", notice: "공지·수업자료", contacts: "학생 비상연락망", separation: "분리희망학생", records: "생기부 업무", planner: "내 일정", handover: "업무 인수인계", placement: "반편성 · 분리희망" };
+// 선생님 ZONE 메뉴 표시. 새로 바뀐 기능(N)은 적어 둔 날짜까지만 보여 줍니다.
+const ZONE_RAIL_NEW = { minimum: "2026-12-18" };
+const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+function recordDeadlineNext(now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return RECORD_DEADLINES.map(item => ({ ...item, left: Math.round((new Date(`${item.date}T00:00:00`).getTime() - today) / 86400000) })).find(item => item.left >= 0) || null;
+}
+export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0, now = new Date() } = {}) {
+  if (key === "grades" && exam && exam.d >= 0 && exam.d <= 30) return { kind: "dday", value: exam.d === 0 ? "오늘" : exam.dLabel, title: `${exam.label} ${exam.dLabel}` };
+  if (key === "records") { const next = recordDeadlineNext(now); if (next && next.left <= 30) return { kind: "dday", value: next.left === 0 ? "오늘" : `D-${next.left}`, title: `${next.label}` }; }
+  if (key === "planner" && plannerPending > 0) return { kind: "cnt", value: plannerPending, title: `오늘 할 일 ${plannerPending}건` };
+  const until = ZONE_RAIL_NEW[key];
+  if (until && localDateKey(now) <= until) return { kind: "new", title: "새로 바뀐 기능이 있어요" };
+  if (key === lastMode && key !== current) return { kind: "recent", title: "최근에 하던 작업" };
+  return null;
+}
 function TeacherZoneWorkspace({
   onModeChange, modeRequest, onOpenMinimum, onEditProfile, gdb, canUseMock = false, mockGradeOptions = [],
   loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor,
@@ -3181,6 +3206,11 @@ function TeacherZoneWorkspace({
   }, [allRosters, roster]);
   const hasSubjectAssignments = !!(activeTeacher?.assignments || []).some(item => String(item?.subject || "").trim());
   const visibleGrades = ((loggedInAdmin || loggedInDepartment || loggedInMonitor || hasSubjectAssignments) ? GRADES : (allowedGrades?.length ? allowedGrades : [grade])).map(String).filter(item => GRADES.includes(item));
+  // 왼쪽 메뉴 표시: 마감(D-n) · 새 알림 수 · 최근 작업 · 새로 바뀐 기능
+  const { all: plannerAll } = usePlannerData(isNewUi() ? plannerOwner : "");
+  const plannerPending = useMemo(() => (plannerAll ? plannerTodayItems(plannerAll).filter(item => !item.done).length : 0), [plannerAll]);
+  const zoneExam = examPeriodFromCalendar(db?.academicCalendar);
+  const zoneBadge = key => zoneRailBadge(key, { exam: zoneExam, lastMode: lastWorkMode, current: workspaceMode, plannerPending });
   const noticeContent = loggedInMonitor
     ? <MonitorZoneView monitor={loggedInMonitor} db={db} persist={persist} showToast={showToast} scopeKey={scopeKey} onLogout={onMonitorLogout} />
     : activeTeacher
@@ -3190,7 +3220,30 @@ function TeacherZoneWorkspace({
         : loggedInDepartment
           ? <div style={styles.warnBanner}><AlertTriangle size={14} /> 부서 계정은 성적 자료와 최성보 현황을 열람할 수 있습니다. 과목 공지 작성은 담당 교사 계정에서 진행해주세요.</div>
           : <div style={styles.warnBanner}><AlertTriangle size={14} /> 공지 관리 권한이 없습니다.</div>;
+  const zoneRail = isNewUi() ? <WorkRail label="선생님 ZONE 메뉴" groups={[
+    { label: "", items: [{ key: "home", label: "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: () => setWorkspaceMode("home") }] },
+    { label: "수업·평가", items: [
+      { key: "grades", label: "성적 산출", icon: <FileSpreadsheet size={18} />, active: workspaceMode === "grades", onClick: () => setWorkspaceMode("grades"), badge: zoneBadge("grades") },
+      onOpenMinimum && { key: "minimum", label: "최소성취수준", title: "최소성취수준 화면으로 이동", icon: <ShieldCheck size={18} />, onClick: onOpenMinimum, badge: zoneBadge("minimum") },
+      (activeTeacher || loggedInAdmin) && { key: "stamps", label: "수업 포트폴리오", icon: <ClipboardList size={18} />, active: workspaceMode === "stamps", onClick: () => setWorkspaceMode("stamps"), badge: zoneBadge("stamps") },
+      canUseMock && { key: "mock", label: "모의고사 분석", icon: <BarChart3 size={18} />, active: workspaceMode === "mock", onClick: () => setWorkspaceMode("mock"), badge: zoneBadge("mock") },
+      canUseNotice && { key: "notice", label: "공지·수업자료", icon: <Megaphone size={18} />, active: workspaceMode === "notice", onClick: () => setWorkspaceMode("notice"), badge: zoneBadge("notice") },
+    ] },
+    { label: "학생·학년", items: [
+      canUseGradeDepartmentTools && { key: "contacts", label: "학생 비상연락망", icon: <Users size={18} />, active: workspaceMode === "contacts", onClick: () => setWorkspaceMode("contacts"), badge: zoneBadge("contacts") },
+      separationEligible && { key: "placement", label: "반편성·분리희망", icon: <LayoutGrid size={18} />, active: ["placement", "separation"].includes(workspaceMode), onClick: () => openWorkspaceMode("placement"), badge: zoneBadge("placement") },
+    ] },
+    { label: "내 업무", items: [
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 업무", icon: <BookOpen size={18} />, active: workspaceMode === "records", onClick: () => setWorkspaceMode("records"), badge: zoneBadge("records") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), badge: zoneBadge("handover") },
+      plannerOwner && { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, active: workspaceMode === "planner", onClick: () => setWorkspaceMode("planner"), badge: zoneBadge("planner") },
+    ] },
+  ]} footer={<div className="kdr-scope"><span className="kdr-h">보는 학년·학기</span><div className="kdr-sel">
+    <select aria-label="보는 학년" value={String(grade)} onChange={event => setGrade(event.target.value)}>{visibleGrades.map(item => <option key={item} value={item}>{item}학년</option>)}</select>
+    {setSemester && <select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select>}
+  </div></div>} /> : null;
   return <div style={styles.body}>
+    {zoneRail}
     <div className="no-print kd-tz-toolbar" style={teacherZoneWorkspaceStyles.toolbar}>
       <div className="kd-tz-tabs" style={teacherZoneWorkspaceStyles.modeTabs}>
         {isNewUi() && <div className="kd-tz-group" data-tone="home" style={teacherZoneWorkspaceStyles.modeGroup}><small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>&nbsp;</small><div className="kd-tz-row" style={teacherZoneWorkspaceStyles.modeRow}>
@@ -3230,7 +3283,7 @@ function TeacherZoneWorkspace({
         </div>
       </div>
     </div>
-    {workspaceMode === "home" && <TeacherZoneHome plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
+    {workspaceMode === "home" && <TeacherZoneHome zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
       <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={`tga-${grade}-${semester}`} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
@@ -3365,12 +3418,10 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
     </div>
   </div>;
 }
-function TeacherZoneHome({ plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
+function TeacherZoneHome({ zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
   const myResults = myGradeWorkspaces(workspaces, activeTeacher, grade, semester, isAdmin).slice(0, 8);
   const resultGroups = groupByGrade(myGradeWorkspaces(workspaces, activeTeacher, null, semester, isAdmin));
   const exam = examPeriodFromCalendar(calendar);
-  const rawName = String(activeTeacher?.name || actor?.name || "").trim();
-  const callName = !rawName || /선생님$/.test(rawName) ? "선생님" : `${rawName} 선생님`;
   const homeroom = activeTeacher?.homeroomClass ? `${grade}학년 ${activeTeacher.homeroomClass}반 담임` : isAdmin ? "관리자" : `${grade}학년`;
   const cards = [
     { key: "grades", icon: <FileSpreadsheet size={20} />, tone: "#c2410c", soft: "#fff0e6", title: "성적 산출 · 최성보", tag: "학기말", text: "NEIS 지필·수행 파일을 올려 반영비율대로 학기말 성적을 계산합니다.", points: ["① 파일 업로드 → ② 산출 기준 → ③ 결과 확인", "개인 임시 저장 · 학교 공동 저장"], primary: "성적 산출 열기", show: true },
@@ -3384,20 +3435,13 @@ function TeacherZoneHome({ plannerOwner = "", onOpenPlanner, calendar, actor, ac
   ].filter(card => card.show);
   // 정기시험 기간: 성적 산출을 맨 앞(크게), 최성보 현황을 바로 옆에 둡니다.
   if (exam) { const rank = key => key === "grades" ? 0 : key === "minimum" ? 1 : 2; cards.sort((a, b) => rank(a.key) - rank(b.key)); }
-  const last = cards.find(card => card.key === lastMode);
-  const today = new Date();
-  const todayLabel = `${today.getMonth() + 1}월 ${today.getDate()}일 ${"일월화수목금토"[today.getDay()]}요일`;
   // 카드: 흰 카드 + 아이콘·제목·태그 한 줄 + 한 줄 설명 + 바로가기. 장식 그림은 빼고(업무 화면은 중립색 + 강조색 하나) 카드 전체가 버튼입니다.
   const SHORT = { grades: ["학기말 성적 계산 · 최소성취수준 점검", "classGrades", "il-classGrades"], stamps: ["차시별 도장·포트폴리오 채점·최성보", "grades", "il-grades"], notice: ["학생에게 공지·수업자료 보내기", "notice", "il-grades"], contacts: ["반별 비상연락망 확인", "contacts", "il-timetable"], mock: ["회차별 등급 분포 · 반별 평균", "classGrades", "il-classGrades"], records: ["진로 활동 배정 · 소감문 정리", "records", "il-teacherZone"], handover: ["업무 타임라인 · 자료 · 코멘트 남기기", "folder", "il-admin"], separation: ["반편성 분리희망학생 입력", "contacts", "il-minimumAchievement"], placement: ["새 반 명단 · 이동 · 분리희망 확인", "contacts", "il-timetable"], gradeData: ["업무 파일을 학교 자료로 반영", "folder", "il-admin"], minimum: ["주의·미도달 학생 확인", "minimum", "il-minimumAchievement"] };
   const stepIndex = exam ? (exam.phase === "before" ? 0 : exam.phase === "today" ? 1 : 2) : -1;
   const tip = exam ? (exam.phase === "before" ? "시험 전 · 반영비율과 산출 기준을 미리 확인해 두세요." : exam.phase === "today" ? "시험 기간 · 결시자 인정점 입력을 준비하세요." : "시험 후 · 지필 파일을 올려 등급과 학기말 성적을 산출하세요.") : "";
   const openCard = card => (card.key === "minimum" ? onOpenMinimum?.() : onOpen(card.key));
   return <div className={`kdn-tz2${exam ? " is-exam" : ""}`}>
-    <section className="kdn-tz2-hero">
-      <div className="tx"><small>선생님 ZONE · {homeroom}</small><b>{callName}, {exam ? `${exam.label} ${exam.phase === "after" ? "성적 처리 기간이에요." : "기간이 다가와요."}` : last ? `지난번 하던 '${last.title}'부터 이어서 할까요?` : "오늘 어떤 업무를 할까요?"}</b></div>
-      <span className="chips"><em>{todayLabel}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</span>
-      {!exam && last && <button type="button" onClick={() => onOpen(last.key)}>{last.title} 이어서 하기 →</button>}
-    </section>
+    <ZoneTodayBand chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
     <RecordDeadlineStrip now={new Date()} onOpen={() => onOpen("records")} />
     {plannerOwner && <PlannerHomeStrip owner={plannerOwner} onOpen={onOpenPlanner} />}
     {onEditProfile && activeTeacher && !(activeTeacher.assignments || []).some(item => item?.subject) && <section className="kdn-tz2-nosubj">
@@ -3408,27 +3452,22 @@ function TeacherZoneHome({ plannerOwner = "", onOpenPlanner, calendar, actor, ac
       <b>최근 작업 과목</b>
       {resultGroups.map(([g, list]) => <div key={g} className="kdn-tz2-quick-row"><small>{g}학년</small>{list.slice(0, 8).map(ws => <button key={ws.id} type="button" data-kdn-bare onClick={() => onOpenGrade?.(3, ws.id, g)} title={`${g}학년 ${ws.subject} 결과 확인으로 바로 가기`}>{ws.subject}<ArrowRight size={13} /></button>)}</div>)}
     </section>}
-    <div className="kdn-tz2-grid">{cards.map(card => { // 반편성 분리희망 기간이 끝나 강조 띠 없이 일반 카드로
-      const [short, , palette] = SHORT[card.key] || [card.text, "grades", "il-admin"];
-      const isLast = card.key === lastMode;
-      if (exam && card.key === "grades") return <section key={card.key} className={`kdn-tz2-feature ${palette}`}>
-        <div className="hd"><em className="badge">{exam.label} {exam.dLabel}</em><b>성적 산출</b></div>
-        <p>{tip}</p>
-        {/* 단계를 누르면 성적 산출의 그 단계로 바로 갑니다(결과 확인은 최근 내 과목을 열어서). */}
-        <ol className="kdn-tz2-steps">{[["산출 기준 확인", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 업로드", () => onOpenGrade?.(1)], ["등급·결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")], ["최성보 점검", () => (onOpenMinimum ? onOpenMinimum() : onOpenGrade?.(3, myResults[0]?.id || ""))]].map(([label, go], index) => <li key={label} className={index === stepIndex ? "is-on" : index < stepIndex ? "is-done" : ""}><button type="button" data-kdn-bare onClick={go}><i>{index + 1}</i>{label}</button></li>)}</ol>
-        <button type="button" className="go" onClick={() => onOpen("grades")}>성적 산출 열기 <ArrowRight size={16} /></button>
-      </section>;
-      if (card.key === "grades" && onOpenMinimum) return <div key={card.key} className={`kdn-sc kdn-tz2-card kdn-tz2-duo ${palette}${isLast ? " is-last" : ""}`}>
-        <span className="kdn-sc-head"><span className="kdn-tz2-ic" aria-hidden="true">{card.icon}</span><b className="kdn-sc-title">{card.title}</b><span className="kdn-tz2-tag">{isLast ? "최근 작업" : card.tag}</span></span>
-        <span className="kdn-sc-desc">{short}</span>
-        <span className="kdn-tz2-duo-acts"><button type="button" data-kdn-bare onClick={() => onOpen("grades")}>성적 산출 <ArrowRight size={15} /></button><button type="button" data-kdn-bare className="sub" onClick={() => onOpenMinimum?.()}>최성보 현황 <ArrowRight size={15} /></button></span>
-      </div>;
-      return <button key={card.key} type="button" onClick={() => openCard(card)} className={`kdn-sc kdn-tz2-card ${palette}${isLast ? " is-last" : ""}`}>
-        <span className="kdn-sc-head"><span className="kdn-tz2-ic" aria-hidden="true">{card.icon}</span><b className="kdn-sc-title">{card.title}</b><span className="kdn-tz2-tag">{isLast ? "최근 작업" : card.tag}</span></span>
-        <span className="kdn-sc-desc">{short}</span>
-        <span className="kdn-tz2-go">{card.primary.replace(/ ?[↗›]$/, "")} <ArrowRight size={15} /></span>
-      </button>;
-    })}</div>
+    {exam && cards.some(card => card.key === "grades") && <section className={`kdn-tz2-feature ${(SHORT.grades || [])[2] || "il-admin"}`}>
+      <div className="hd"><em className="badge">{exam.label} {exam.dLabel}</em><b>성적 산출</b></div>
+      <p>{tip}</p>
+      {/* 단계를 누르면 성적 산출의 그 단계로 바로 갑니다(결과 확인은 최근 내 과목을 열어서). */}
+      <ol className="kdn-tz2-steps">{[["산출 기준 확인", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 업로드", () => onOpenGrade?.(1)], ["등급·결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")], ["최성보 점검", () => (onOpenMinimum ? onOpenMinimum() : onOpenGrade?.(3, myResults[0]?.id || ""))]].map(([label, go], index) => <li key={label} className={index === stepIndex ? "is-on" : index < stepIndex ? "is-done" : ""}><button type="button" data-kdn-bare onClick={go}><i>{index + 1}</i>{label}</button></li>)}</ol>
+      <button type="button" className="go" onClick={() => onOpen("grades")}>성적 산출 열기 <ArrowRight size={16} /></button>
+    </section>}
+    {/* 바로가기: 아이콘 · 이름 · 표시(마감·알림·최근·새 기능)를 한 줄에. 설명 글은 빼서 한눈에 보이게 합니다. */}
+    <section className="kdz-quick" aria-label="바로가기">
+      <h3 className="kdz-h">바로가기</h3>
+      <div className="kdz-tiles">{cards.flatMap(card => {
+        const label = card.key === "grades" ? "성적 산출" : card.title.replace(/\s*·\s*/g, "·");
+        const tile = <button key={card.key} type="button" data-kdn-bare className="kdz-tile" onClick={() => openCard(card)}><span className="ic" aria-hidden="true">{card.icon}</span><span className="nm">{label}</span><RailBadge badge={zoneBadge(card.key)} /></button>;
+        return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare className="kdz-tile" onClick={() => onOpenMinimum?.()}><span className="ic" aria-hidden="true"><ShieldCheck size={20} /></span><span className="nm">최소성취수준</span><RailBadge badge={zoneBadge("minimum")} /></button>] : [tile];
+      })}</div>
+    </section>
   </div>;
 }
 
@@ -6368,6 +6407,23 @@ function AdminConsole(props) {
         <SemesterScope semester={props.semester} setSemester={props.setSemester} />
         <div style={styles.adminScopeCaption}><span>현재</span><strong>{props.grade}학년 · {props.semester === "sem1" ? "1학기" : "2학기"}</strong></div>
       </div>
+      {isNewUi() && <WorkRail label="관리자 메뉴" groups={[
+        { label: "", items: [{ key: "home", label: "관리 홈", icon: <HomeIcon size={18} />, active: sub === "home", onClick: () => setSub("home") }] },
+        { label: "데이터", items: [
+          { key: "timetable", label: "시간표 관리", icon: <ClipboardList size={18} />, active: sub === "timetable", onClick: () => setSub("timetable") },
+          { key: "grades", label: "성적 데이터", icon: <FileSpreadsheet size={18} />, active: sub === "grades", onClick: () => setSub("grades") },
+          { key: "classGrades", label: "반별 성적", icon: <BarChart3 size={18} />, active: sub === "classGrades", onClick: () => setSub("classGrades") },
+        ] },
+        { label: "사람·권한", items: [{ key: "accounts", label: "계정 관리", icon: <Lock size={18} />, active: sub === "accounts", onClick: () => setSub("accounts") }] },
+        { label: "소통·설정", items: [
+          { key: "staffNotices", label: "교직원 공지", icon: <Megaphone size={18} />, active: sub === "staffNotices", onClick: () => setSub("staffNotices") },
+          { key: "academicCalendar", label: "학사일정", icon: <Calendar size={18} />, active: sub === "academicCalendar", onClick: () => setSub("academicCalendar") },
+          { key: "siteAnnouncements", label: "전체 공지 팝업", icon: <BellRing size={18} />, active: sub === "siteAnnouncements", onClick: () => setSub("siteAnnouncements") },
+          { key: "susiNaviBeta", label: "수시NAVI Beta", icon: <BookOpen size={18} />, active: sub === "susiNaviBeta", onClick: () => setSub("susiNaviBeta") },
+          { key: "feedback", label: "건의·버그", icon: <Bug size={18} />, active: sub === "feedback", onClick: () => setSub("feedback") },
+          { key: "backup", label: "백업·복원", icon: <Archive size={18} />, active: sub === "backup", onClick: () => setSub("backup") },
+        ] },
+      ]} />}
       <div className="kdn-admin-layout">
       <div className="kdn-admin-nav" style={styles.adminTabs}>
         {isNewUi() && <button onClick={() => setSub("home")} style={{ ...styles.adminTabBtn, ...(sub === "home" ? styles.adminTabBtnActive : {}) }}><LayoutGrid size={14} /> 관리 홈</button>}
