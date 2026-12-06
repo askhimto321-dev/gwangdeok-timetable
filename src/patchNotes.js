@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-07-g",
+    date: "2026-12-07",
+    title: "선생님 ZONE 홈 교시 띠 정리",
+    items: [
+      { audience: "staff", text: "담임 선생님은 홈 아래에 우리 반 이번 주 시간표가 있어서, 위쪽 ‘오늘’ 카드의 1~7교시 띠를 뺐어요. 지금·다음 교시는 그대로 보여요." },
+    ],
+  },
+  {
     id: "2026-12-07-f",
     date: "2026-12-07",
     title: "반편성 · 학적 변동 학생 빼기",

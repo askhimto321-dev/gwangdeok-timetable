@@ -73,7 +73,7 @@ function Ring({ left, total, label, short = "분" }) {
   </div>;
 }
 
-export default function ZoneTodayBand({ chips = null, grid = null, names = {} }) {
+export default function ZoneTodayBand({ chips = null, grid = null, names = {}, showPeriods = true }) {
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(id); }, []);
   const state = schoolDayState(now);
@@ -112,7 +112,7 @@ export default function ZoneTodayBand({ chips = null, grid = null, names = {} })
       </div>
       {side && <div className="kdz-next"><span className="kdz-tag is-quiet">{side.tag}</span><b>{side.title}</b><span className="sub">{side.sub}</span></div>}
     </div>
-    {<ol className="kdz-periods" aria-label={weekend ? "월요일 교시" : "오늘 교시"}>
+    {showPeriods && <ol className="kdz-periods" aria-label={weekend ? "월요일 교시" : "오늘 교시"}>
       {SLOTS.map(slot => {
         const done = !weekend && m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
         return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined}>

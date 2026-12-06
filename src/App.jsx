@@ -3507,7 +3507,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
       </article>)}
     </section>}
     <div className="kdz-main">
-      <ZoneTodayBand grid={homeroomGrid} names={subjectNames} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+      <ZoneTodayBand grid={homeroomGrid} names={subjectNames} showPeriods={!homeroomGrid} chips={<><em>{homeroom}</em><em>{grade}학년 작업</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
       {homeroomGrid && eventsCard}
 {!homeroomGrid && <>
       <section className="kdz-card kdz-todo" aria-label="할 일과 마감">
