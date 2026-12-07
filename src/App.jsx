@@ -5086,11 +5086,11 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
       {(zoneMode === "homeroom" || zoneMode === "subject") && sel && !onSelectPage && (
         <>
           <div style={{ ...styles.card, padding: 0, overflow: "hidden" }}>
-            <div style={styles.teacherComposerHeader}>
+            <div className="kdn-ntc-head" style={styles.teacherComposerHeader}>
               <div>
-                <span style={styles.teacherComposerEyebrow}>2단계 · 공지 작성</span>
-                <div style={styles.teacherComposerTitle}>{sel.label}</div>
-                <div style={styles.teacherComposerDescription}>공지·과제·수업자료를 하나의 게시글로 등록합니다.</div>
+                <span className="kdn-hide-new" style={styles.teacherComposerEyebrow}>2단계 · 공지 작성</span>
+                <div style={styles.teacherComposerTitle}>{isNewUi() && <span className="kdn-ntc-to">받는 사람</span>}{sel.label}</div>
+                <div className="kdn-hide-new" style={styles.teacherComposerDescription}>공지·과제·수업자료를 하나의 게시글로 등록합니다.</div>
               </div>
               <span style={styles.teacherComposerTargetBadge}>{sel.kind === "subject" ? "전체 수강생" : "학급 전체"}</span>
             </div>
@@ -5099,7 +5099,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
               <section style={styles.teacherComposerMain}>
                 <div style={styles.teacherFieldLabel}>공지 종류</div>
                 <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-                  {categories.map(item => <button key={item} type="button" onClick={() => setCategory(item)} style={{ ...styles.classChip, ...(category === item ? styles.classChipActive : {}) }}>{item}</button>)}
+                  {categories.map((item, index) => <button key={item} type="button" className={`kdn-kind k${index}`} aria-pressed={category === item} onClick={() => setCategory(item)} style={{ ...styles.classChip, ...(category === item ? styles.classChipActive : {}) }}>{item}</button>)}
                 </div>
                 <label style={styles.teacherFormField}>
                   <span>제목 <span className="kd-opt">선택</span></span>
@@ -5112,6 +5112,14 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
               </section>
 
               <aside className="teacher-composer-aside" style={styles.teacherComposerAside}>
+                {isNewUi() && <div className="kdn-ntc-prev" aria-label="학생 화면 미리보기">
+                  <small>학생 화면 미리보기</small>
+                  <div className="post"><header><span className={`k k${Math.max(0, categories.indexOf(category))}`}>{category}</span><span>{sel.label}{dueDate ? ` · 마감 ${dueDate.slice(5).replace("-", ".")}` : ""}</span></header>
+                    <b>{title || "제목 없이 올리면 종류 이름으로 보여요"}</b>
+                    <p>{text ? (text.length > 140 ? `${text.slice(0, 140)}…` : text) : "내용을 쓰면 여기에 보여요"}</p>
+                    {(noticeFiles.length > 0 || noticeLinks.trim()) && <footer>{noticeFiles.length > 0 && <span><Paperclip size={12} /> 파일 {noticeFiles.length}개</span>}{noticeLinks.trim() && <span><Link2 size={12} /> 링크 {noticeLinks.split(/\n+/).filter(Boolean).length}개</span>}</footer>}
+                  </div>
+                </div>}
                 <div style={styles.teacherAsideSection}>
                   <div style={styles.teacherFieldLabel}>게시 설정</div>
                   <label style={styles.teacherFormField}>
@@ -5137,8 +5145,8 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                   <textarea value={noticeLinks} onChange={event => setNoticeLinks(event.target.value)} rows={3} style={{ ...styles.textareaInput, minHeight: 78 }} placeholder="Google Drive, YouTube, 학습자료 링크" />
                 </label>
 
-                <div style={styles.teacherUploadGuide}>
-                  <div>8MB 이하 파일은 Firestore에 바로 저장합니다. 큰 파일만 Firebase Storage를 사용합니다.</div>
+                <div className="kdn-ntc-diag" style={styles.teacherUploadGuide}>
+                  <div className="kdn-hide-new">8MB 이하 파일은 Firestore에 바로 저장합니다. 큰 파일만 Firebase Storage를 사용합니다.</div>
                   {attachmentDiagnostic && <span style={{ color: attachmentDiagnostic.ok ? "#24613a" : "#a13e38", fontWeight: 850 }}>{attachmentDiagnostic.ok ? `Storage 정상 · ${attachmentDiagnostic.bucket || "확인됨"}` : `Storage 실패 · ${attachmentDiagnostic.code || attachmentDiagnostic.error || "원인 미상"}`}</span>}
                   <button type="button" style={{ ...styles.secondaryBtn, width: "100%", justifyContent: "center" }} onClick={runAttachmentDiagnostic} disabled={diagnosingAttachment}>{diagnosingAttachment ? <Loader2 size={13} className="spin" /> : <Upload size={13} />} 첨부 연결 진단</button>
                 </div>
@@ -5146,7 +5154,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
             </div>
 
             <div style={styles.teacherComposerFooter}>
-              <div style={styles.teacherComposerFooterText}>제목·내용·기한은 선택 항목입니다. 파일이나 링크만으로도 등록할 수 있습니다.</div>
+              <div className="kdn-hide-new" style={styles.teacherComposerFooterText}>제목·내용·기한은 선택 항목입니다. 파일이나 링크만으로도 등록할 수 있습니다.</div>
               <button style={{ ...styles.primaryBtn, minWidth: saving ? 220 : 132, justifyContent: "center" }} onClick={addNotice} disabled={saving}>{saving ? <Loader2 size={14} className="spin" /> : <Save size={14} />} {saving ? (savingStage || "저장 중") : "게시글 등록"}</button>
             </div>
           </div>

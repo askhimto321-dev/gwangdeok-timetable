@@ -6,12 +6,16 @@
 ## 디자인 작업
 - 화면 모양·배치·색·글자·버튼처럼 디자인이 들어가는 작업은 반드시 `design-taste-frontend` 스킬(`.claude/skills/design-taste-frontend`)을 불러와 그 규칙대로 한다.
 - 로그인 첫 화면처럼 소개용 페이지는 스킬 전체(히어로, 섹션, 사진, 검사 게이트)를 따른다.
+- 업무 화면의 표(사용자가 여러 번 요청한 규칙): 칸마다 1px 테두리, 머리줄은 내용의 뜻 색으로 옅게 칠하고, 칸 안은 모두 가운데 정렬 + 숫자는 고정폭 숫자. 이름·값·입력칸이 짝지어 나열되는 곳(반영비율 등)은 줄 나열이 아니라 표로 만든다. 선택지가 두세 개인 고르기는 내용 너비만큼만 차지하게(가로로 늘이지 않기).
+- 글자 줄이기(사용자 규칙): 숫자·제목 밑에 뜻풀이(예: "(1등급 최저 점수)", "점 이상", "막대 = 실제 인원…")를 덧붙이지 않는다. 꼭 필요한 설명은 마우스를 올리면 나오는 풀이(title)나 한 곳의 짧은 안내로만. 카드 머리에 부제 문장을 붙이지 않는다.
+- 뜻 색(성적 화면): 지필=파랑, 수행=초록, 환산·결과·등급=주황, 최성보=청록, 주의=호박색. 흰 바탕+검정+회색만으로 화면을 채우지 않는다.
 - 로그인 뒤 업무 화면(표, 탭, 입력)은 스킬의 `references/system.md`·`copy.md`·`motion.md` 규칙(글자 13px 이상·읽는 글은 16px, 대비, 중립색 + 강조색 하나, 가는 구분선, 버튼 하나의 모양, 눌림·마우스 올림 반응, 움직임 줄이기 설정 존중)을 적용한다.
 - 함께 쓰는 디자인 스킬(기본 규칙은 위 `design-taste-frontend`가 우선):
   - 움직임(애니메이션·전환·드래그)을 만들거나 고칠 때: `emil-design-eng`, 만든 뒤 `review-animations`로 점검. 필요하면 `animate`·`choreograph`·`animation-performance`·`remove-animations`.
   - 화면을 다듬거나 점검할 때: `impeccable`(audit·critique·polish 등). 레이아웃이 밀리면 `fix-layout-shift`, 긴 이름·빈 값 등 극단 데이터 확인은 `break-ui`.
   - 새 화면을 만들거나 모양 방향을 잡을 때: `frontend-design`(Anthropic)도 함께 참고한다.
-  - 외부 스킬은 Emil Kowalski(MIT)·Impeccable(Apache 2.0)·frontend-design(Anthropic, Apache 2.0)·task-observer(Eoghan Henn, CC BY 4.0) 원본을 그대로 넣었고, 각 폴더에 라이선스가 있다.
+  - 구글 Stitch 스킬(`.claude/skills/stitch-*`, Google Labs stitch-skills, Apache 2.0): 디자인 시스템(DESIGN.md) 뽑기·시안 만들기·코드→디자인 변환에 쓴다. Stitch 서버(MCP)를 쓰는 스킬은 사용자가 자기 Stitch API 키로 MCP를 직접 연결해야 하고, 키는 저장소에 넣지 않는다. 키 없이도 쓸 수 있는 것: `stitch-extract-design-md`, `stitch-taste-design`, `stitch-enhance-prompt`, `stitch-design-md`(읽기 위주).
+  - 외부 스킬은 Emil Kowalski(MIT)·Impeccable(Apache 2.0)·frontend-design(Anthropic, Apache 2.0)·task-observer(Eoghan Henn, CC BY 4.0)·Google Stitch(Apache 2.0) 원본을 그대로 넣었고, 각 폴더에 라이선스가 있다.
   - 홈페이지를 개선할 때는 위 스킬들을 계속 활용한다.
   - 모든 디자인 작업은 시작할 때 맞는 스킬을 먼저 불러온다(impeccable craft-floor·detect, design-taste-frontend, 움직임은 emil-design-eng·review-animations, 화면 전환·밀림은 fix-layout-shift, 긴 자료는 break-ui). 커밋 전에 `.claude/skills/impeccable/scripts/impeccable detect --json --changed`를 돌려 지적을 고친다.
 

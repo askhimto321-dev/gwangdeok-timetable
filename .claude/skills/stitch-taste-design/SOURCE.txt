@@ -1,0 +1,2 @@
+Source: https://github.com/google-labs-code/stitch-skills (commit 7a82e1be1659aa5c1f3d99fdb5b4b34f4664e71a), plugins/stitch-utilities/skills/taste-design
+Copied unchanged. Apache License 2.0 (LICENSE in this folder).
