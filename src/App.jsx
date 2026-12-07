@@ -5068,11 +5068,11 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                   {categories.map(item => <button key={item} type="button" onClick={() => setCategory(item)} style={{ ...styles.classChip, ...(category === item ? styles.classChipActive : {}) }}>{item}</button>)}
                 </div>
                 <label style={styles.teacherFormField}>
-                  <span>제목 <small>선택</small></span>
+                  <span>제목 <span className="kd-opt">선택</span></span>
                   <input value={title} onChange={event => setTitle(event.target.value)} placeholder="학생이 바로 이해할 수 있는 제목" style={{ ...styles.loginInput, maxWidth: "none", marginBottom: 0 }} />
                 </label>
                 <label style={styles.teacherFormField}>
-                  <span>내용 <small>선택</small></span>
+                  <span>내용 <span className="kd-opt">선택</span></span>
                   <textarea value={text} onChange={event => setText(event.target.value)} rows={7} style={{ ...styles.textareaInput, minHeight: 170 }} placeholder={sel.kind === "homeroom" ? "학급 공지 내용을 작성하세요." : "수업 안내, 준비물, 과제 또는 자료 설명을 작성하세요."} />
                 </label>
               </section>
@@ -5081,7 +5081,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                 <div style={styles.teacherAsideSection}>
                   <div style={styles.teacherFieldLabel}>게시 설정</div>
                   <label style={styles.teacherFormField}>
-                    <span>마감일자 <small>선택</small></span>
+                    <span>마감일자 <span className="kd-opt">선택</span></span>
                     <input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 8 }} />
                   </label>
                 </div>
@@ -5099,7 +5099,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                 </div>
 
                 <label style={{ ...styles.teacherFormField, ...styles.teacherAsideSection }}>
-                  <span><Link2 size={12} /> 링크 첨부 <small>한 줄에 하나</small></span>
+                  <span><Link2 size={12} /> 링크 첨부 <span className="kd-opt">한 줄에 하나</span></span>
                   <textarea value={noticeLinks} onChange={event => setNoticeLinks(event.target.value)} rows={3} style={{ ...styles.textareaInput, minHeight: 78 }} placeholder="Google Drive, YouTube, 학습자료 링크" />
                 </label>
 
@@ -5572,7 +5572,7 @@ function NowLessonCard({ grid, slot }) {
     <section className="no-print" aria-label={slot.state === "now" ? "지금 수업" : "다음 수업"} style={nowCardStyles.wrap}>
       <div style={nowCardStyles.main}>
         <span style={nowCardStyles.kicker}>{slot.state === "now" ? "지금 수업" : "다음 수업"} · {slot.day}요일 {slot.period}교시 {clockText(slot.start)}–{clockText(slot.start + LESSON_MINUTES)}</span>
-        <b style={nowCardStyles.subject}>{cell ? cell.subject : "수업 없음"}</b>
+        <b style={nowCardStyles.subject}>{cell ? (cell.displaySubject || cell.subject) : "수업 없음"}</b>
         {place && <span style={nowCardStyles.place}>{place}</span>}
       </div>
       {next && <div style={nowCardStyles.next}><span>다음</span><b>{next.period}교시 · {next.c.displaySubject || next.c.subject}</b></div>}
@@ -5692,7 +5692,7 @@ function LiveLessonCard({ grid, slot }) {
   const place = !cell ? "" : cell.type === "move" ? [cell.roomLabel, cell.group && `이동수업 ${cell.group}`].filter(Boolean).join(" · ") : (cell.location || "우리 반 교실");
   return <section className="kdn-ttl">
     <div className="k"><span className={slot.state === "now" ? "live" : "next"}>{slot.state === "now" ? "● 지금" : "다음 수업"}</span><small>{slot.period}교시 · {clockText(slot.start)}–{clockText(slot.start + LESSON_MINUTES)}</small></div>
-    <b>{cell ? cell.subject : "수업 없음"}</b>
+    <b>{cell ? (cell.displaySubject || cell.subject) : "수업 없음"}</b>
     {place && <span className="pl">📍 {place}</span>}
     {slot.state === "now" && <div className="bar"><i style={{ width: `${Math.min(100, (elapsed / LESSON_MINUTES) * 100)}%` }} /></div>}
     <div className="ft"><span>{slot.state === "now" ? `${elapsed}분 지남` : "시작까지"}</span><b>{left}분 {slot.state === "now" ? "남음" : ""}</b></div>
@@ -8380,7 +8380,7 @@ const styles = {
   cardTitle: { fontSize: 17, fontWeight: 700 },
   cardSub: { fontSize: 13, color: "#8a8578", fontWeight: 500, marginLeft: 6 },
   cardMeta: { fontSize: 12, color: "#a39d8c", marginTop: 2 },
-  printBtn: { display: "flex", alignItems: "center", gap: 6, border: `1px solid ${COLORS.line}`, background: "#fff", padding: "7px 13px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", fontWeight: 700 },
+  printBtn: { display: "flex", alignItems: "center", gap: 6, border: `1px solid ${COLORS.line}`, background: "#fff", padding: "7px 13px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 700 },
   printBar: { display: "flex", justifyContent: "space-between", alignItems: "center", margin: "12px 0" },
   table: { width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: 12.8, marginTop: 14 },
   editTable: { width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: 12.5, marginTop: 10 },
@@ -8423,11 +8423,11 @@ const styles = {
   statLabel: { fontSize: 11, color: "#8a8578", marginTop: 2 },
   infoBox: { background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 10, padding: 14, marginBottom: 14 },
   uploadBox: { display: "flex", flexDirection: "column", alignItems: "center", background: "#fff", border: `1.5px dashed ${COLORS.line}`, borderRadius: 12, padding: "28px 18px", marginBottom: 14 },
-  uploadBtn: { display: "flex", alignItems: "center", gap: 6, border: "none", background: COLORS.accent, color: "#fff", padding: "8px 16px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", fontWeight: 700 },
+  uploadBtn: { display: "flex", alignItems: "center", gap: 6, border: "none", background: COLORS.accent, color: "#fff", padding: "8px 16px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 700 },
   previewBox: { background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 10, padding: 14, marginBottom: 14 },
-  primaryBtn: { display: "flex", alignItems: "center", gap: 6, border: "none", background: COLORS.accent, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", fontWeight: 700 },
-  secondaryBtn: { border: `1px solid ${COLORS.line}`, background: "#fff", color: COLORS.ink, padding: "8px 14px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", fontWeight: 700 },
-  dangerBtn: { display: "flex", alignItems: "center", gap: 6, border: "1px solid #e0b0a8", background: "#fdf1ee", color: "#a3402b", padding: "8px 14px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", fontWeight: 700, marginTop: 8 },
+  primaryBtn: { display: "flex", alignItems: "center", gap: 6, border: "none", background: COLORS.accent, color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 700 },
+  secondaryBtn: { border: `1px solid ${COLORS.line}`, background: "#fff", color: COLORS.ink, padding: "8px 14px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 700 },
+  dangerBtn: { display: "flex", alignItems: "center", gap: 6, border: "1px solid #e0b0a8", background: "#fdf1ee", color: "#a3402b", padding: "8px 14px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 700, marginTop: 8 },
   iconBtn: { border: "none", background: "transparent", cursor: "pointer", padding: 4, display: "flex", color: "#a39d8c" },
   pasteBox: { background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 10, padding: 14, marginBottom: 14 },
   noticeBox: { background: "#fff8e6", border: "1px solid #f0dca0", borderRadius: 8, padding: "10px 14px" },
@@ -8493,7 +8493,7 @@ const styles = {
   teacherComposerAside: { padding: 16, minWidth: 0, background: "#fbfaf6", borderLeft: `1px solid ${COLORS.line}`, display: "flex", flexDirection: "column", gap: 12 },
   teacherAsideSection: { paddingBottom: 12, borderBottom: `1px solid ${COLORS.line}` },
   teacherFieldLabel: { fontSize: 10.5, color: "#645e53", fontWeight: 950, marginBottom: 7 },
-  teacherFormField: { display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 10.5, color: "#645e53", fontWeight: 900 },
+  teacherFormField: { display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 13, color: "#645e53", fontWeight: 900 },
   teacherUploadGuide: { display: "flex", flexDirection: "column", gap: 7, padding: "9px 10px", borderRadius: 9, background: "#f3f1eb", color: "#746d61", fontSize: 9.7, lineHeight: 1.45 },
   teacherComposerFooter: { position: "sticky", bottom: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "11px 16px", background: "rgba(255,255,255,.96)", borderTop: `1px solid ${COLORS.line}`, backdropFilter: "blur(10px)" },
   teacherComposerFooterText: { fontSize: 10.5, color: "#8a8578", lineHeight: 1.45 },

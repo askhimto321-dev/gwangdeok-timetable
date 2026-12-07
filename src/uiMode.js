@@ -434,14 +434,16 @@ export function mapElementProps(type, props, mode = ACTIVE_MODE) {
 
 const processedSheets = new WeakSet();
 // 화면 글자 하한(13px): 인쇄용 규칙(@media print, 인쇄·용지 선택자)은 A4 배치가 깨지지 않게 그대로 둬요.
-const PRINT_SELECTOR = /print|sheet|pdf|paper/i;
+const PRINT_WORDS = /print|sheet|pdf|paper/i;
+// '.no-print'(화면 전용 표시)는 인쇄용이 아니에요: 그 낱말을 빼고 인쇄·용지 선택자인지 봐요.
+const PRINT_SELECTOR = { test: sel => PRINT_WORDS.test(String(sel || "").replace(/no-print/gi, "")) };
 export function screenFontFloor(value) {
   const px = typeof value === "string" && /^\d+(\.\d+)?px$/.test(value.trim()) ? parseFloat(value) : null;
   return px != null && px > 0 && px < 13 ? "13px" : value;
 }
 // 공통 새 UI CSS 안의 11~12.5px 글자도 13px로(인쇄·용지 규칙은 그대로)
 function floorSharedFonts(css) {
-  return css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel, body) => (PRINT_SELECTOR.test(sel) ? all : `${sel}{${body.replace(/font-size:\s*(\d+(?:\.\d+)?)px/g, (m, n) => (Number(n) >= 11 && Number(n) < 13 ? "font-size:13px" : m))}}`));
+  return css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel, body) => (PRINT_SELECTOR.test(sel.replace(/\/\*[\s\S]*?\*\//g, "")) ? all : `${sel}{${body.replace(/font-size:\s*(\d+(?:\.\d+)?)px/g, (m, n) => (Number(n) >= 11 && Number(n) < 13 ? "font-size:13px" : m))}}`));
 }
 function mapRules(rules, mode, inPrint = false) {
   for (const rule of Array.from(rules || [])) {
@@ -1718,8 +1720,8 @@ const SHARED_NEW_CSS = `
   .kd-consult-side button{justify-self:start;min-height:30px;padding:0 10px;border-radius:8px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
   .kd-consult-side .links{display:flex;gap:6px;flex-wrap:wrap}
   .kd-consult-todo{display:grid;gap:8px;padding:14px;border-radius:16px;background:var(--kdn-surface);border:1px solid var(--kdn-line)}
-  .kd-consult-todo>b{font-size:14.5px;color:var(--kdn-ink)}.kd-consult-todo>b small{font-size:12px;font-weight:700;color:var(--kdn-accent-text);margin-left:6px}
-  .kd-consult-todo>small{font-size:12.5px;color:var(--kdn-muted)}.kd-consult-todo .err{color:#b91c1c}
+  .kd-consult-todo>b{font-size:14.5px;color:var(--kdn-ink)}.kd-consult-todo>b small{font-size:13px;font-weight:700;color:var(--kdn-accent-text);margin-left:6px}
+  .kd-consult-todo>small{font-size:13px;color:var(--kdn-muted)}.kd-consult-todo .err{color:#b91c1c}
   .kd-consult-todo ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
   .kd-consult-todo li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:var(--kdn-surface-2)}
   .kd-consult-todo li label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:13.5px;color:var(--kdn-ink);cursor:pointer}
@@ -3846,7 +3848,7 @@ const SHARED_NEW_CSS = `
   /* 상담: 위 학생 요약·지원 구성 줄과 겹치는 숫자 칸은 숨기고 연결 단추만 한 줄로 */
   @media (min-width:761px){.kdn-app .kd-consult-linkhub.is-compact .kd-consult-linkhub-stats,.kdn-app .kd-consult-linkhub-stats{display:none!important}.kdn-app .kd-consult-linkhub{padding:8px 12px!important;min-height:0!important}}
   /* 화면 안에 직접 적힌(인라인) 작은 글자도 13px로(인쇄 영역은 그대로) */
-  .kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print"] *){font-size:13px!important}
+  @media screen{.kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *){font-size:13px!important}}
   /* 진한 그라데이션 머리 → 단색(글자 대비는 그대로) */
   .kdn-app .cg-hero{background:#1d1f26!important}
   /* 관리자 긴 목록: 선생님 계정은 두 칸(펼친 카드는 한 줄 전체), 학사일정은 넓으면 두 칸 */
@@ -3911,6 +3913,12 @@ const SHARED_NEW_CSS = `
 @media (max-width:900px){.kdb-row{grid-template-columns:minmax(0,1fr)}.kdb-board{padding:18px}.kdb-rail .lbl span:not(.lunch) b+*{display:none}}
 @media (prefers-reduced-motion: reduce){.kdb-rail .fill{transition:none;transform:none}.kdb-find{transition:none}}
 
+  /* 글자 하한: 크기를 정하지 않은 <small>(브라우저 기본 '조금 작게' ≈ 12px)도 13px 이상. 클래스로 크기를 정한 곳은 그대로(:where로 우선순위 0) */
+  :where(.kdn-app) small:where(:not(#print-area *, .class-print-root *, .print-only *)){font-size:max(13px,.8em)}
+  /* 입력 칸 이름 옆 '선택' 같은 짧은 보조말: 같은 줄에 */
+  .kdn-app .kd-opt{display:inline;margin-left:6px;font-size:13px;font-weight:700;color:var(--kdn-muted)}
+  /* 상담: 왼쪽 메뉴가 있는 넓은 화면에서는 '대학 탐색·NAVI·광덕고 사례' 바로가기 줄이 메뉴와 겹쳐서 숨겨요(수시 지원 구성은 위쪽 학생 카드에 있어요) */
+  @media (min-width:761px){.kdn-app:has(.kdr-rail) .kd-consult-linkhub{display:none!important}}
   /* 성적 산출 위쪽: 저장 줄 · 과목 작업 상자를 얇게 */
   .kdn-app .kdn-save-bar{padding:7px 12px!important;font-size:13.5px!important;gap:6px 12px!important;border-radius:10px!important}
   .kdn-app .teacher-grade-workspace-browser{padding:10px 14px!important;gap:8px 12px!important}
