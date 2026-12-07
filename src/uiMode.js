@@ -3950,6 +3950,89 @@ const SHARED_NEW_CSS = `
   .kdn-app .kd-opt{display:inline;margin-left:6px;font-size:13px;font-weight:700;color:var(--kdn-muted)}
   /* 상담: 왼쪽 메뉴가 있는 넓은 화면에서는 '대학 탐색·NAVI·광덕고 사례' 바로가기 줄이 메뉴와 겹쳐서 숨겨요(수시 지원 구성은 위쪽 학생 카드에 있어요) */
   @media (min-width:761px){.kdn-app:has(.kdr-rail) .kd-consult-linkhub{display:none!important}}
+  /* ── 성적 산출 결과 다시 짜기(2): 요약 카드 · 등급/성취도 사다리 · 버튼 체계 ── */
+  .kdn-app .teacher-grade-analyzer{--kdg-ease:cubic-bezier(.23,1,.32,1)}
+  /* 버튼 하나의 모양: 높이 40 · 둥글기 10 · 테두리 1px, 누르면 살짝 작아짐(0.97), 마우스 올리면 바탕색 */
+  .kdn-app .teacher-grade-analyzer :is(.kdn-rs-tabs button,.kdn-rs-looks button,.student-score-edit-launch,.student-row-edit,.kdn-step-next button,.kdn-step-prev){transition:transform .16s var(--kdg-ease),background-color .15s ease,border-color .15s ease,color .15s ease}
+  .kdn-app .teacher-grade-analyzer :is(.kdn-rs-tabs button,.kdn-rs-looks button,.student-score-edit-launch,.student-row-edit):active{transform:scale(.97)}
+  .kdn-app .kdn-rs-head{border-bottom:0!important;margin:0 0 12px!important;align-items:center!important}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs{display:flex;gap:6px!important}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button{min-height:40px!important;padding:0 16px!important;border-radius:10px!important;border:1px solid var(--kdn-line)!important;background:var(--kdn-surface)!important;color:var(--kdn-ink-soft)!important;font-size:15px!important;font-weight:700!important;box-shadow:none!important}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button:hover{background:var(--kdn-surface-2)!important;color:var(--kdn-ink)!important}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button[aria-selected="true"]{background:var(--kdn-ink)!important;border-color:var(--kdn-ink)!important;color:var(--kdn-surface)!important;box-shadow:none!important}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button.is-min[aria-selected="true"]{background:#15803d!important;border-color:#15803d!important}
+  .kdn-app .kdn-rs-head .kdn-rs-looks{margin:0!important;padding:4px!important;gap:2px!important;border-radius:12px!important;background:var(--kdn-surface-2)!important}
+  .kdn-app .kdn-rs-head .kdn-rs-looks button{display:inline-flex;align-items:center;gap:6px;min-height:34px!important;padding:0 12px!important;border-radius:9px!important;font-size:14px!important;font-weight:700!important;color:var(--kdn-ink-soft)!important}
+  .kdn-app .kdn-rs-head .kdn-rs-looks button:hover{color:var(--kdn-ink)!important}
+  .kdn-app .kdn-rs-head .kdn-rs-looks button.is-on{background:var(--kdn-surface)!important;color:var(--kdn-ink)!important;box-shadow:0 1px 3px rgba(16,24,40,.14)!important}
+  .kdn-app .kdn-rs-head .kdn-rs-looks button svg{color:var(--kdn-muted)}.kdn-app .kdn-rs-head .kdn-rs-looks button.is-on svg{color:var(--kdn-accent)}
+  /* 요약 카드: 한 상자 안에 칸 4~5개, 칸 사이 가는 선, 산출 진행·평균은 작은 막대 */
+  .kdg-sum{margin:0 0 12px;border:1px solid var(--kdn-line);border-radius:14px;background:var(--kdn-surface);overflow:hidden}
+  .kdg-sum-tiles{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+  .kdg-tile{display:grid;align-content:start;gap:4px;padding:14px 18px;border-left:1px solid var(--kdn-line)}
+  .kdg-tile:first-child{border-left:0;background:var(--kdn-surface-2)}
+  .kdg-tile .k{font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdg-tile .v{font-size:30px;font-weight:800;line-height:1.05;letter-spacing:-.02em;color:var(--kdn-ink);font-variant-numeric:tabular-nums}
+  .kdg-tile .v small{margin-left:3px;font-size:15px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdg-tile .s{font-size:13px;color:var(--kdn-muted)}
+  .kdg-tile .meter{display:block;height:6px;margin:4px 0 2px;border-radius:3px;background:var(--kdn-line);overflow:hidden}
+  .kdg-tile .meter i{display:block;height:100%;border-radius:3px;background:var(--kdn-ink-soft)}
+  .kdg-tile.is-go .meter i{background:var(--kdn-accent)}.kdg-tile.is-ok .meter i{background:#15803d}
+  .kdg-tile.is-warn{background:#fff7e6}.kdg-tile.is-warn .v{color:#9a5b00}
+  :root[data-kd-ui="dark"] .kdg-tile.is-warn{background:#33270f}:root[data-kd-ui="dark"] .kdg-tile.is-warn .v{color:#f2c58a}
+  .kdg-sum-notes{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:10px 18px;list-style:none;border-top:1px solid var(--kdn-line);background:#fffaf0;font-size:14px;color:#7a4a00}
+  .kdg-sum-notes li{display:inline-flex;align-items:center;gap:6px}
+  :root[data-kd-ui="dark"] .kdg-sum-notes{background:#2b2114;color:#f2c58a}
+  @media (max-width:900px){.kdg-sum-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.kdg-tile{border-top:1px solid var(--kdn-line)}}
+  /* 등급 · 성취도 카드 두 개를 나란히(같은 높이) */
+  .kdg-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;margin:0 0 12px;align-items:stretch}
+  .kdg-grid.is-written{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}
+  .kdg-sum.is-stack{margin:0;display:grid}
+  .kdg-sum.is-stack .kdg-sum-tiles{grid-template-columns:repeat(2,minmax(0,1fr));height:100%}
+  .kdg-sum.is-stack .kdg-tile{border-top:1px solid var(--kdn-line);align-content:center}
+  .kdg-sum.is-stack .kdg-tile:nth-child(-n+2){border-top:0}
+  .kdg-sum.is-stack .kdg-tile:nth-child(odd){border-left:0}
+  .kdg-sum.is-stack .kdg-tile:first-child{background:var(--kdn-surface-2)}
+  .kdg-card{display:grid;align-content:start;gap:8px;padding:14px 16px;border:1px solid var(--kdn-line);border-radius:14px;background:var(--kdn-surface)}
+  .kdg-card>header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+  .kdg-card h3{margin:0;font-size:16px;font-weight:800;color:var(--kdn-ink)}
+  .kdg-card>header span{font-size:13px;color:var(--kdn-muted)}
+  .kdg-ladder{--g0:#7c2d12;--g1:#b8430f;--g2:#e8691f;--g3:#f4a065;--g4:#fbd2b0;--a0:#1f4e8c;--a1:#3a6fb0;--a2:#6b93c8;--a3:#97b4dc;--a4:#c3d4ec;display:grid}
+  .kdg-ladder.is-9{--g0:#6b230d;--g1:#8f2f0e;--g2:#b8430f;--g3:#d9581a;--g4:#e8752e;--g5:#f19357;--g6:#f6b07f;--g7:#f9c9a6;--g8:#fce0cb}
+  .kdg-ladder .hd,.kdg-ladder .row{display:grid;grid-template-columns:74px minmax(0,1fr) 96px 62px 64px;align-items:center;gap:12px}
+  .kdg-ladder.is-ach .hd,.kdg-ladder.is-ach .row{grid-template-columns:74px minmax(0,1fr) 62px}
+  .kdg-ladder .hd{padding:0 0 6px;border-bottom:1px solid var(--kdn-line);font-size:13px;font-weight:700;color:var(--kdn-muted)}
+  .kdg-ladder .hd span:nth-child(n+3){text-align:right}
+  .kdg-ladder .row{min-height:38px;border-bottom:1px solid var(--kdn-line);font-size:14px;color:var(--kdn-ink)}
+  .kdg-ladder .row:last-of-type{border-bottom:0}
+  .kdg-ladder .row:hover{background:var(--kdn-surface-2)}
+  .kdg-ladder .g{display:inline-flex;align-items:center;gap:7px;font-weight:800}
+  .kdg-ladder .g i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+  .kdg-ladder .bar{display:flex;align-items:center;gap:8px;min-width:0}
+  .kdg-ladder .bar i{height:14px;border-radius:0 4px 4px 0;background:var(--c);transition:width .5s var(--kdg-ease,ease)}
+  .kdg-ladder .bar b{flex:none;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+  .kdg-ladder .cut{text-align:right;white-space:nowrap}.kdg-ladder .cut b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}.kdg-ladder .cut small{margin-left:4px;font-size:13px;color:var(--kdn-muted)}
+  .kdg-ladder .pct,.kdg-ladder .tg{text-align:right;font-variant-numeric:tabular-nums;color:var(--kdn-ink-soft);white-space:nowrap}
+  .kdg-ladder .tg em{margin-left:4px;font-style:normal;font-weight:800}.kdg-ladder .tg em.over{color:#b42318}.kdg-ladder .tg em.under{color:#1f4e8c}
+  .kdg-ladder .c0{--c:var(--g0)}.kdg-ladder .c1{--c:var(--g1)}.kdg-ladder .c2{--c:var(--g2)}.kdg-ladder .c3{--c:var(--g3)}.kdg-ladder .c4{--c:var(--g4)}.kdg-ladder .c5{--c:var(--g5)}.kdg-ladder .c6{--c:var(--g6)}.kdg-ladder .c7{--c:var(--g7)}.kdg-ladder .c8{--c:var(--g8)}
+  .kdg-ladder .a0{--c:var(--a0)}.kdg-ladder .a1{--c:var(--a1)}.kdg-ladder .a2{--c:var(--a2)}.kdg-ladder .a3{--c:var(--a3)}.kdg-ladder .a4{--c:var(--a4)}.kdg-ladder .ax{--c:#b42318}
+  .kdg-ladder .foot{margin:8px 0 0;font-size:13px;color:var(--kdn-muted)}
+  :root[data-kd-ui="dark"] .kdg-ladder{--g0:#ffb089;--g1:#f58a4e;--g2:#d9621f;--g3:#a8481a;--g4:#6e3416;--a0:#a9c4ef;--a1:#7fa3dc;--a2:#5b84c4;--a3:#3e67a3;--a4:#2c4b7a}
+  .kdg-empty{display:grid;justify-items:center;gap:4px;padding:28px 12px;border:1px dashed var(--kdn-line);border-radius:12px;text-align:center;color:var(--kdn-muted);font-size:14px}
+  .kdg-empty b{font-size:15px;color:var(--kdn-ink)}
+  @media (max-width:1100px){.kdg-grid{grid-template-columns:minmax(0,1fr)}}
+  @media (prefers-reduced-motion:reduce){.kdg-ladder .bar i{transition:none}.kdn-app .teacher-grade-analyzer :is(.kdn-rs-tabs button,.kdn-rs-looks button,.student-score-edit-launch,.student-row-edit):active{transform:none}}
+  /* 표 위 도구 줄: 검색 칸·고르기·버튼을 같은 높이(40)로 한 줄 */
+  .kdn-app .teacher-result-toolbar{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important;padding:10px!important;margin:0 0 10px!important;border:1px solid var(--kdn-line)!important;border-radius:14px!important;background:var(--kdn-surface-2)!important}
+  .kdn-app .teacher-result-toolbar>div:first-child{flex:1 1 260px!important;min-height:40px!important;height:40px;padding:0 12px!important;border-radius:10px!important;border:1px solid var(--kdn-line)!important;background:var(--kdn-surface)!important;box-shadow:none!important}
+  .kdn-app .teacher-result-toolbar>div:first-child small{display:none!important}
+  .kdn-app .teacher-result-toolbar>div:first-child>span{background:transparent!important;width:auto!important;height:auto!important;color:var(--kdn-muted)!important}
+  .kdn-app .teacher-result-toolbar select{height:40px!important;min-height:40px!important;border-radius:10px!important;border:1px solid var(--kdn-line)!important;background-color:var(--kdn-surface)!important;font-size:14px!important;font-weight:700!important}
+  .kdn-app .teacher-result-toolbar .student-score-edit-launch{min-height:40px!important;padding:0 16px!important;border-radius:10px!important;border:1px solid var(--kdn-accent)!important;background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;font-size:14px!important;font-weight:800!important}
+  .kdn-app .teacher-result-toolbar .student-score-edit-launch:hover{filter:brightness(1.06)}
+  .kdn-app .teacher-result-toolbar>span:last-child{font-size:13px!important;color:var(--kdn-muted)!important;margin-left:4px}
+  .kdn-app .teacher-grade-analyzer .student-row-edit{min-height:30px!important;padding:0 12px!important;border-radius:8px!important;border:1px solid var(--kdn-line)!important;background:var(--kdn-surface)!important;font-size:13px!important;font-weight:700!important;color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .student-row-edit:hover{background:var(--kdn-surface-2)!important}
   /* 성적 산출 결과 표: 한 학생 한 줄(반복 글자 줄이고 칸 여백 줄임) */
   .kdn-app .teacher-grade-analyzer .teacher-grade-result-table th{font-size:13px;padding:8px 8px}
   .kdn-app .teacher-grade-analyzer .teacher-grade-result-table td{font-size:14px;padding:6px 8px}
