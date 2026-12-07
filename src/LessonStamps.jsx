@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
+import DetailHero from "./DetailHero.jsx";
 import { sessionClosed, sessionClosingRevision, withClosingVersions, closingRevision, canApplyOp, CHECK_STATES, checkLabel, parseSlotLines, templateOp, unitGroup, bigUnitName, looksSwapped, slotName, slotGroups, booksForAssignment, emptyBook, normalizeBook, sessionsAsc, sessionHeld, stampStats, stampScore, stampMax, itemScore, itemMax, totalFor, totalMax, nextMark, markOf, markAt, markBy, applyOp, nextSessionFor, periodAt, localIso, presetPortfolio, PERIOD_TIMES, MATH_UNITS, ITEM_TEMPLATES } from "./lessonStamps.js";
 
 const storeKey = id => `kd_stamps__${id}`;
@@ -270,6 +271,10 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
       </div>
       <button type="button" data-kdn-bare className="ls-gear" onClick={() => openSettings("")} aria-label="설정"><Settings2 size={17} /><span>설정</span></button>
     </div>
+    {book && meta && (() => { const all = sessionsAsc(book); const held = all.filter(x => sessionHeld(book, x)); const n = meta.students.length; const slots = held.length * n; const stamped = held.reduce((t, x) => t + Object.values(book.marks?.[x.id] || {}).filter(v => markOf(v) === "stamp").length, 0); const pct = slots ? Math.round((stamped / slots) * 100) : 0;
+      return <DetailHero compact className="is-row" tone="g" chip={meta.label.split(" · ")[0]} chipIcon={<Stamp aria-hidden="true" />} title={`${meta.subject} 수업 포트폴리오`} sub={book.closure?.closed ? "전체 마감 · 수정 잠금" : readOnly ? "조회 전용" : "도장 찍기 · 채점 · 현황"}
+        ring={{ value: pct, label: `${pct}%`, small: "도장", aria: `지난 차시 ${held.length}개 · 도장 ${stamped}/${slots}` }}
+        stats={[["학생", `${n}명`], ["지난 차시", `${held.length}/${all.length}`], ["도장", `${stamped}개`], ["채점 항목", `${(book.items || []).length}개`]]} />; })()}
     {readOnly && <div className="ls-note is-info"><b>조회 전용</b> · {meta.subject} {meta.label.split(" · ")[0]} ({meta.owners.join("·")} 선생님 담당). 함께 기록하려면 내 정보에서 이 반을 담당 과목에 넣으면 같은 도장부를 함께 써요. <button type="button" data-kdn-bare onClick={() => setPickedId(books[0]?.id || "")}>내 반으로</button></div>}
     <div className="ls-nav">
       <div className="ls-tabs3" role="tablist">{[["stamp", "도장 찍기", <Stamp size={16} key="i" />], ["score", "채점", <Sparkles size={16} key="i" />], ["status", "현황", <List size={16} key="i" />]].map(([key, label, icon]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>{icon}<span>{label}</span></button>)}</div>
@@ -908,7 +913,7 @@ const LS_CSS = `
 .ls-swapcard>div{flex:1 1 220px;display:grid;gap:3px}.ls-swapcard b{font-size:14.5px;color:var(--kdn-accent-text,#c2410c)}.ls-swapcard span{font-size:13px;color:var(--kdn-ink-soft,#3a404c)}
 .ls-movebar{position:sticky;top:44px;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:#1f2430;color:#fff;box-shadow:0 6px 18px rgba(15,23,42,.18)}
 .ls-movebar .hint{font-size:12.5px;color:#cbd2dc}.ls-movebar .ls-chip{margin-left:auto;color:var(--kdn-ink,#1f2430)}
-.ls-gcard{border:1px solid var(--kdn-line,#dfe2e8);border-left:4px solid #ea580c;border-radius:12px;padding:8px 10px 10px;background:var(--kdn-surface,#fff)}
+.ls-gcard{border:1px solid color-mix(in srgb,#ea580c 30%,var(--kdn-line,#dfe2e8));border-radius:12px;padding:8px 10px 10px;background:var(--kdn-surface,#fff)}
 .ls-gcard-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .ls-gcard-h .tag{flex:none;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,#ea580c 14%,transparent);color:var(--kdn-accent-text,#c2410c);font-size:11.5px;font-weight:850}
 .ls-gname{flex:1;min-width:0;height:36px;padding:0 10px;border:1px dashed transparent;border-radius:9px;background:transparent;color:var(--kdn-ink,#1f2430);font:inherit;font-size:15.5px;font-weight:850}

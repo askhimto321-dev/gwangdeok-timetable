@@ -9,6 +9,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, Sparkles, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
+import DetailHero from "./DetailHero.jsx";
 import { HANDOVER_KEY, normalizeHandover, normalizeTask, emptyTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, deptMembers } from "./handover.js";
 
 const KIND_ICON = { sheet: FileSpreadsheet, doc: FileText, slide: Presentation, form: ClipboardList, drive: FolderOpen, design: Palette, video: Film, web: Globe };
@@ -151,10 +152,10 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
           canEditOf={canEditDuty} teachers={teachers} actor={actor} showToast={showToast} onMeta={onMeta} editDuty={editDuty} onOpen={open} onClose={() => setDutyId("")} initialMonth={openMonth} />
           : <>
             {isTeacher && myId && <MyMonth data={data} myId={myId} onOpen={open} />}
-            <div className="kho-guide">
-              <b>업무를 골라 주세요</b>
-              <p>맡은 담당에서 <em>내 담당으로</em>를 누르고, 업무를 열어 <em>고치기</em>로 정리해요. <CheckCircle2 size={14} className="gk" /> 표시는 정리된 업무, 숫자는 끝낸 단계/전체 단계예요.</p>
-            </div>
+            {(() => { const duties = roles.flatMap(r => r.duties); const filledN = duties.filter(d => { const m = data.meta?.[d.id]; return m && (m.steps || m.files || m.filled); }).length; const owned = roles.filter(r => r.ownerId).length; const pct = duties.length ? Math.round((filledN / duties.length) * 100) : 0;
+              return <DetailHero tone="g" chip={dept?.name || "업무 인수인계"} chipIcon={<FolderOpen aria-hidden="true" />} title="업무를 골라 주세요" sub="왼쪽에서 업무를 누르면 타임라인 · 자료 · 코멘트가 열려요"
+                ring={{ value: pct, label: `${pct}%`, small: "정리", aria: `세부 업무 ${duties.length}개 중 ${filledN}개 정리` }}
+                stats={[["담당", `${roles.length}개`], ["담당자 정함", `${owned}/${roles.length}`], ["세부 업무", `${duties.length}개`], ["정리됨", `${filledN}개`]]} />; })()}
           </>}
       </main>
     </div>
@@ -349,7 +350,7 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
     <section className="kho-head">
       <button type="button" data-kdn-bare className="back" onClick={onClose}>← 목록</button>
       <div className="row">
-        <h2>{duty.text}</h2>
+        <span className="kho-crumb">{dept?.name} · {roleNo(data, role)}</span>
         <div className="acts">
           <span className="share-wrap"><button type="button" data-kdn-bare className="kho-ghost" onClick={() => setShareOpen(v => !v)}><Share2 size={14} /> 공유</button>
             {shareOpen && <SharePop duty={duty} canEdit={canEdit} teachers={teachers} onClose={() => setShareOpen(false)} showToast={showToast}
@@ -361,8 +362,10 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
           <button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={16} /></button>
         </div>
       </div>
-      <div className="chips"><em className="d">{dept?.name}</em><em>{roleNo(data, role)}</em><em className={role.ownerName ? "o" : "o nil"}>{role.ownerName ? `${role.ownerName} 선생님` : "담당 미정"}</em>{duty.editors.length ? <em>함께 고침 {duty.editors.map(e => e.name).join(", ")}</em> : null}</div>
-      {task.steps.length > 0 && (() => { const d = task.steps.filter(x => x.done).length; const pct = Math.round((d / task.steps.length) * 100); return <div className="kho-prog" title={`${task.steps.length}단계 중 ${d}단계 끝냄`}><span><i style={{ width: `${pct}%` }} /></span><b>{d}/{task.steps.length}단계</b><small>{pct}%</small></div>; })()}
+      {(() => { const n = task.steps.length; const d = task.steps.filter(x => x.done).length; const pct = n ? Math.round((d / n) * 100) : 0;
+        return <DetailHero compact tone="g" chip={roleNo(data, role)} chipIcon={<ClipboardList aria-hidden="true" />} title={duty.text} sub={`${role.ownerName ? `${role.ownerName} 선생님` : "담당 미정"}${duty.editors.length ? ` · 함께 고침 ${duty.editors.map(e => e.name).join(", ")}` : ""}`}
+          ring={{ value: pct, label: n ? `${d}/${n}` : "0", small: "단계", aria: `${n}단계 중 ${d}단계 끝냄` }}
+          stats={[["단계", `${n}개`], ["끝냄", `${d}개`], ["자료", `${fileCount}개`], ["코멘트", `${task.comments.length}개`]]} />; })()}
       <div className="meta">{editing ? (state === "saving" ? "저장 중…" : state === "dirty" ? "고치는 중 · 자동 저장" : state === "saved" ? "저장됨" : "적으면 자동 저장돼요") : task.updatedAt ? `${fmtAt(task.updatedAt)} ${task.updatedBy || ""} 수정` : "아직 정리 전"}</div>
     </section>
 
@@ -640,6 +643,9 @@ const CSS = `
 .kho-head .back{display:none;justify-self:start;margin-bottom:4px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:var(--kdn-ink-soft,#3d4048);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .kho-head .crumb{font-size:12.5px;font-weight:700;color:var(--kdn-muted,#8a8f99)}
 .kho-head .row{display:flex;align-items:flex-start;gap:10px}
+.kho-head .kho-crumb{flex:1;min-width:0;align-self:center;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#3d4048)}
+.kho-head .kdhx{margin:6px 0 0}
+.kho-main>.kdhx{margin:0}
 .kho-head h2{flex:1;min-width:0;margin:0;font-size:21px;font-weight:800;line-height:1.35;letter-spacing:-.02em;word-break:keep-all}
 .kho-head .acts{display:flex;align-items:center;gap:6px;flex:none}
 .kho-head .x{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--kdn-muted,#8a8f99);cursor:pointer}.kho-head .x:hover{background:var(--kho-soft)}
@@ -760,7 +766,7 @@ const CSS = `
 .kho-tl .mo.s1{background:var(--kho-s1)}.kho-tl .mo.s2{background:var(--kho-s2)}
 .kho-tl>li.s1::before{background:color-mix(in srgb,var(--kho-s1) 30%,transparent)}.kho-tl>li.s2::before{background:color-mix(in srgb,var(--kho-s2) 30%,transparent)}
 .kho-tl .steps{gap:8px}
-.kho-step:not(.edit){padding:10px 12px;border-radius:12px;background:var(--kho-soft);border-left:3px solid var(--kdn-line,#d9d6cf)}
+.kho-step:not(.edit){padding:10px 12px;border-radius:12px;background:var(--kho-soft);border:1px solid var(--kdn-line,#e7e5e0)}
 .kho-tl>li.s1 .kho-step:not(.edit){background:var(--kho-s1-soft);border-left-color:color-mix(in srgb,var(--kho-s1) 55%,transparent)}
 .kho-tl>li.s2 .kho-step:not(.edit){background:var(--kho-s2-soft);border-left-color:color-mix(in srgb,var(--kho-s2) 55%,transparent)}
 .kho-step.done:not(.edit){background:color-mix(in srgb,#16a34a 8%,var(--kdn-surface,#fff))!important;border-left-color:#16a34a!important}
@@ -948,7 +954,7 @@ const CSS = `
 .kho-chips .ren input{width:200px;max-width:52vw;height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--kho-acc);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#17181d);font:inherit;font-size:13px}
 .kho-chips .ren button{display:grid;place-items:center;width:26px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--kdn-muted,#8a8f99);cursor:pointer}.kho-chips .ren button.ok{color:#15803d}
 /* 담당자 배정 */
-.kho-assign{display:grid;gap:12px;padding:18px 20px;border-radius:16px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#ebe9e4);border-left:5px solid #2563eb}
+.kho-assign{display:grid;gap:12px;padding:18px 20px;border-radius:16px;background:var(--kdn-surface,#fff);border:1px solid #bfd0f5;box-shadow:inset 0 3px 0 #2563eb}
 .kho-assign>header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .kho-assign>header>div{flex:1 1 260px;display:grid;gap:2px}.kho-assign>header b{display:inline-flex;align-items:center;gap:6px;font-size:18px}.kho-assign>header small{font-size:12.5px;color:var(--kdn-muted,#8a8f99)}
 .kho-assign .srch{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--kdn-line,#e2dfd8);color:var(--kdn-muted,#8a8f99)}.kho-assign .srch input{border:0;outline:0;background:transparent;font:inherit;font-size:13.5px;color:var(--kdn-ink,#17181d);width:170px}

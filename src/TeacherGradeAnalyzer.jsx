@@ -1,4 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import DetailHero from "./DetailHero.jsx";
 import { officialSubjectName, curriculumSubjects, curriculumApplies } from "./curriculum.js";
 import { inferSubjectType } from "./gradeEngine.js";
 import SubjectPicker from "./SubjectPicker.jsx";
@@ -1786,6 +1787,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         {newUi && <TourButton onClick={() => setTourToken(Date.now())} />}
       </div>
 
+      {newUi && context && (() => { const done = (sortedWritten.length || performance.length ? 1 : 0) + (gatePassed ? 1 : 0) + (gatePassed && activeRows.length ? 1 : 0); const pct = Math.round((done / 3) * 100);
+        return <DetailHero compact className="is-row tg-hero" tone="r" chip={`${context.year}학년도 ${context.semester}학기 · ${context.grade}학년`} chipIcon={<FileSpreadsheet aria-hidden="true" />} title={`${context.subject} 성적 산출`} sub={readOnlyWorkspace ? "보기 전용" : "개인 임시 저장 · 학교 공동 저장"}
+          ring={{ value: pct, label: `${done}/3`, small: "단계", aria: `3단계 중 ${done}단계 끝냄` }}
+          stats={[["지필", `${sortedWritten.length}개`], ["수행", `${performance.length}반`], ["반영비율", `${weightTotal.total}%`, Math.abs(weightTotal.total - 100) >= 1e-9], ["학생", `${activeRows.length}명`]]} />; })()}
       {newUi && <div className="kdn-search-steps kdn-calc-steps" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
         {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · 수행 ${performance.length}반`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
           <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? <Lock size={14} strokeWidth={2.4} aria-label="잠김" /> : step < calcStep ? <Check size={15} strokeWidth={3} aria-label="끝남" /> : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>

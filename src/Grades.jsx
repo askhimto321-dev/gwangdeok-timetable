@@ -4,6 +4,7 @@ import { MOCK_MONTH_KEYS, MOCK_MONTH_LABELS, MOCK_SUBJECTS as MOCK_SUBJECT_LIST,
 import { ArrowRight, Search, Upload, FileSpreadsheet, Loader2, Save, FileText, ExternalLink, Trash2, BookOpen, Archive, MapPin, Printer, BarChart3, UsersRound, TrendingUp, GraduationCap, CircleAlert, CheckCircle2, Star, MessageSquare, Paperclip, Download, X, ArrowLeft } from "lucide-react";
 import { readStorage, updateStorage, uploadAdmissionDocument, readAdmissionDocument, deleteAdmissionPdf, diagnoseStorageConnection, diagnoseAdmissionFileBackends, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import SupportPlanButton, { useSupportPlanCount } from "./SupportPlanButton.jsx";
+import DetailHero from "./DetailHero.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
 import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 import MinimumCatalogAdmin from './MinimumCatalogAdmin.jsx';
@@ -1305,12 +1306,10 @@ function ClassGradeKpis({ metricLabel = "전교과",  rows, graded, avg, gradeMe
   const topCount = graded.filter(row => row.overall.primary < 2).length;
   const gap = avg != null && gradeMean != null ? gradeMean - avg : null;
   const label = (icon, bg, fg, text) => <span className="cg-kpi-l"><i style={{ background: bg, color: fg }}>{icon}</i>{text}</span>;
-  return <div className="cg-kpis" data-tour="cg-kpis">
-    <div className="cg-kpi">{label(<UsersRound size={15} />, "#e0ecff", "#1d4ed8", "학생 수")}<span className="cg-kpi-v">{rows.length}<small>명</small></span><span className="cg-kpi-n">성적이 있는 학생 {graded.length}명</span></div>
-    <div className="cg-kpi">{label(<BarChart3 size={15} />, "#fff0e6", "#c2410c", `반 평균 · ${metricLabel}`)}<span className="cg-kpi-v">{avg == null ? "-" : avg.toFixed(2)}</span><span className="cg-kpi-n">{gap == null ? `${scale}등급제` : <>학년 평균 {gradeMean.toFixed(2)}<span className={`cg-pill ${changeTone(gap)}`}>{changeMark(gap)} {Math.abs(gap).toFixed(2)}</span></>}</span></div>
-    <div className="cg-kpi">{label(<TrendingUp size={15} />, "#e7f6ec", "#15803d", scale === 5 ? "1등급대 학생" : "1~2등급 학생")}<span className="cg-kpi-v">{topCount}<small>명</small></span><span className="cg-kpi-n">{graded.length ? `반의 ${Math.round(topCount / graded.length * 100)}% · 누적 ${metricLabel} 기준` : `누적 ${metricLabel} 기준`}</span></div>
-    <div className="cg-kpi">{label(<TrendingUp size={15} />, "#fff4d6", "#a16207", "직전 학기보다")}<div className="cg-split"><span style={{ background: "#e7f6ec", color: "#15803d" }}><b>▲ {up}</b><small>좋아진 학생</small></span><span style={{ background: "#fdecec", color: "#c0262d" }}><b>▼ {down}</b><small>낮아진 학생</small></span></div></div>
-  </div>;
+  const pct = graded.length ? Math.round((topCount / graded.length) * 100) : 0;
+  return <div data-tour="cg-kpis"><DetailHero compact className="is-row" tone="r" chip={`${scale}등급제 · 누적 ${metricLabel}`} chipIcon={<BarChart3 aria-hidden="true" />} title={`반 평균 ${avg == null ? "-" : avg.toFixed(2)}등급`} sub={gap == null ? `성적이 있는 학생 ${graded.length}명` : `학년 평균 ${gradeMean.toFixed(2)} · ${gap > 0 ? `${gap.toFixed(2)} 좋음` : gap < 0 ? `${Math.abs(gap).toFixed(2)} 낮음` : "같음"}`}
+    ring={{ value: pct, label: `${pct}%`, small: scale === 5 ? "1등급대" : "1~2등급", aria: `${graded.length}명 중 ${topCount}명` }}
+    stats={[["학생", `${rows.length}명`], [scale === 5 ? "1등급대" : "1~2등급", `${topCount}명`], ["▲ 좋아짐", `${up}명`], ["▼ 낮아짐", `${down}명`, down > 0]]} /></div>;
 }
 // 반 성적 › 정기시험 '전 과목 보기': 한 정기시험에서 공동 저장된 과목을 학생별로 나란히(원점수·참고 등급) 보여 주고,
 // 과목 등급의 단순 평균으로 반 안 순위를 매깁니다(정기시험 파일에는 학점이 없어 가중하지 않음).
@@ -2206,9 +2205,12 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
           <nav className="mk-tabs" role="tablist">
             {viewTabs.map(item => <button key={item.key} type="button" data-kdn-bare role="tab" aria-selected={analysisView === item.key} onClick={() => setAnalysisView(item.key)}>{item.label}</button>)}
           </nav>
-          <div className="mk-stats">{stats.map(item => <span key={item.label} className={item.warn ? "warn" : undefined}>{item.label} <b>{item.value}</b></span>)}</div>
         </div>
       </section>
+      {(() => { const all = presentRows.length + absentRows.length; const rate = all ? Math.round((presentRows.length / all) * 100) : 0;
+        return <DetailHero compact className="is-row" tone="p" chip={`${entryYear}년 입학생 · ${currentGrade}학년`} chipIcon={<BarChart3 aria-hidden="true" />} title={`${MOCK_MONTH_LABELS[mockKey] || ""} 모의고사`} sub={`회차 ${available.length}개 중 ${available.indexOf(mockKey) + 1}번째`}
+          ring={{ value: rate, label: `${rate}%`, small: "응시", aria: `${all}명 중 ${presentRows.length}명 응시` }}
+          stats={stats.map(item => [item.label, item.value, !!item.warn])} />; })()}
 
       {analysisView === "summary" && <div className="mk-sum">
         <MockGradeTable rows={rows} cuts={cohortRecord(gdb.mockData, entryYear, mockKey)?.cuts || {}} mode={summaryMode} onMode={setSummaryMode} onPick={openSubject} />
@@ -6551,10 +6553,14 @@ export function StudentConsultationView({
     {newUi && <div className="kd-consult-modes no-print" role="group" aria-label="화면 구성" data-tour="cs-layout">{CONSULT_LAYOUTS.map(([key,label,hint])=><button key={key} type="button" data-kdn-bare className={consultLayout===key?"is-on":""} aria-pressed={consultLayout===key} onClick={()=>setConsultLayout(key)}><b>{label}</b><small>{hint}</small></button>)}</div>}
     <div className="counseling-print-root" style={{display:"grid",gap:14}}>
     <div className="counseling-print-student-banner"><StudentIdentityBanner sid={sid} name={identity.name} grade={identity.grade} classNumber={identity.classNumber} number={identity.number} entryYear={identity.entryYear} gradeSystem={identity.gradeSystem} viewType="favorites" /></div>
+    {newUi && (() => { const plans = Number(supportPlanCount) || 0; const last = notes.map(n => String(n?.date || n?.createdAt || "").slice(0, 10)).filter(Boolean).sort().pop() || "";
+      return <div className="no-print"><DetailHero compact className="is-row" tone="w" chip="관심대학 · 상담" chipIcon={<MessageSquare aria-hidden="true" />} title={`${identity.name || "학생"} 상담`} sub={last ? `마지막 상담 ${last.slice(5).replace("-", ".")}` : "아직 상담 기록이 없어요"}
+        ring={{ value: Math.round((plans / 6) * 100), label: supportPlanCount == null ? "-" : `${plans}/6`, small: "지원 구성", aria: `수시 지원 구성 ${plans}/6` }}
+        stats={[["관심 항목", `${favorites.length}개`], ["지원 구성", supportPlanCount == null ? "확인 필요" : `${plans}/6`], ["상담 기록", `${notes.length}건`]]} /></div>; })()}
     {/* 목록+상세 보기에서도 상담 연결(대학 탐색·NAVI·지원 구성·광덕고 사례)은 보이게 하고 설명 글만 줄입니다. */}
     <div className={`kd-consult-linkhub no-print${layout!=="classic"?" is-compact":""}`} style={consultationView.linkHub} data-tour="cs-links">
       <div style={consultationView.linkHubCopy} className={layout!=="classic"?"kdn-hide-new":undefined}><span>상담 연결</span><b>관심 대학과 NAVI·광덕고 사례를 함께 확인하세요.</b><small>대학 탐색에서 저장한 관심 항목은 아래 카드에 모이고, 같은 대학을 NAVI와 광덕고 실제 사례로 바로 이어서 볼 수 있습니다.</small></div>
-      <div className="kd-consult-linkhub-stats" style={consultationView.linkHubStats}><span><small>관심 항목</small><b>{favorites.length}개</b></span><span><small>지원 구성</small><b>{supportPlanCount == null ? "확인 필요" : `${supportPlanCount}/6`}</b></span><span><small>상담 기록</small><b>{notes.length}건</b></span></div>
+      <div className={`kd-consult-linkhub-stats${newUi ? " kdn-hide-new" : ""}`} style={consultationView.linkHubStats}><span><small>관심 항목</small><b>{favorites.length}개</b></span><span><small>지원 구성</small><b>{supportPlanCount == null ? "확인 필요" : `${supportPlanCount}/6`}</b></span><span><small>상담 기록</small><b>{notes.length}건</b></span></div>
       <div style={consultationView.linkHubActions}>{onOpenAdmission&&<button type="button" onClick={()=>onOpenAdmission("")} style={consultationView.linkHubButton}><GraduationCap size={13}/>대학 탐색</button>}{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi("","")} style={consultationView.linkHubButton}><BookOpen size={13}/>NAVI 분석</button>}{onOpenSupportPlan&&<SupportPlanButton onClick={onOpenSupportPlan} count={supportPlanCount}/>}{onOpenCases&&<button type="button" onClick={()=>onOpenCases("","","")} style={consultationView.linkHubButton}><BarChart3 size={13}/>광덕고 사례</button>}</div>
     </div>
     {survey && canEdit ? <CounselSurveyCard entry={survey} onOpenSusiNavi={onOpenSusiNavi} onOpenAdmission={onOpenAdmission} />
@@ -9384,7 +9390,6 @@ const specialNoteStyle = {
     padding: "5px 6px",
     borderRadius: 7,
     background: "#faf8f2",
-    borderLeft: "3px solid #cdbf9f",
     color: "#514b42",
     fontSize: 9.5,
     lineHeight: 1.5,

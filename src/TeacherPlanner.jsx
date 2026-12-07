@@ -6,6 +6,7 @@
 import React from "react";
 import { Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
+import DetailHero from "./DetailHero.jsx";
 import { plannerKey, normalizeItem, normalizeItems, normalizeAssign, assignedFor, ASSIGN_KEY, expandOccurrences, plannerAlerts, popupItems, todayItems, toggleDoneIn, dLabel, monthCells, schoolEventsByDate, dateKey, shiftKey, dayNo, REMIND_OPTIONS, REPEAT_OPTIONS, PLANNER_COLORS, googleCalendarUrl, plannerIcs } from "./teacherPlanner.js";
 
 const COLOR_HEX = { orange: "#ea580c", blue: "#2563eb", green: "#16a34a", purple: "#7c3aed", red: "#dc2626" };
@@ -323,8 +324,11 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
         <p className="kdp-legend"><span className="sch">학사일정</span><span className="me" style={{ "--c": COLOR_HEX.orange }}>내 일정</span><span className="me" style={{ "--c": SHARED_COLOR }}>받은 일정</span><span className="me done" style={{ "--c": COLOR_HEX.green }}>✓ 끝냄</span><small>날짜를 두 번 누르면 바로 추가</small></p>
       </section>
       <section className="kdp-day">
-        <div className="kdp-day-hd"><b>{selDate.getMonth() + 1}월 {selDate.getDate()}일 {WEEK[selDate.getDay()]}요일</b>{selected === todayKey && <em>오늘</em>}<span className="sp" /><button type="button" className="kdp-btn sm" onClick={() => newItem(selected)}><Plus size={14} />이 날 추가</button></div>
-        {daySchool.length > 0 && <div className="kdp-school">{daySchool.map((label, i) => <span key={i}><CalendarDays size={13} />{label}</span>)}</div>}
+        {(() => { const doneN = dayItems.filter(item => item.done).length; const pct = dayItems.length ? Math.round((doneN / dayItems.length) * 100) : 0; const diff = dayNo(selected) - dayNo(todayKey);
+          return <DetailHero compact tone={selected === todayKey ? "r" : diff < 0 ? "k" : "w"} chip={selected === todayKey ? "오늘" : dLabel(diff)} chipIcon={<CalendarDays aria-hidden="true" />} title={`${selDate.getMonth() + 1}월 ${selDate.getDate()}일 ${WEEK[selDate.getDay()]}요일`} sub={daySchool.length ? daySchool.join(" · ") : ""}
+            ring={{ value: pct, label: dayItems.length ? `${doneN}/${dayItems.length}` : "0", small: "끝냄", aria: `일정 ${dayItems.length}개 중 ${doneN}개 끝냄` }}
+            stats={[["내 일정", `${dayItems.length}개`], ["끝냄", `${doneN}개`], ["남음", `${dayItems.length - doneN}개`, dayItems.length - doneN > 0 && diff <= 0]]}
+            action={{ label: "이 날 일정 추가", onClick: () => newItem(selected) }} />; })()}
         {dayItems.length ? <div className="kdp-list">{dayItems.map(item => <div key={item.occKey} className="kdp-day-item"><ItemRow item={item} onToggle={toggleDone} onOpen={editItem} /><a className="gcal" href={googleCalendarUrl(item)} target="_blank" rel="noopener noreferrer" title="구글 캘린더에 추가"><ExternalLink size={12} />구글 캘린더</a></div>)}</div> : <div className="kdp-empty">이 날 일정이 없어요.</div>}
       </section>
     </div>}
