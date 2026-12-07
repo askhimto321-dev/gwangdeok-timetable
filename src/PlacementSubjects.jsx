@@ -94,8 +94,8 @@ export default function PlacementSubjects({ placement, roster = {}, canEdit = fa
     </details>
     {cur && <SubjectEditor issues={badMap.get(edit) || []} sid={edit} x={cur} name={nameOf(edit)} placement={placement} catalog={catalog} sems={sems} canEdit={canEdit} onClose={() => setEdit("")}
       onApplySet={async (sem, sj) => { await commit(p => applySubjectSet(p, { sid: edit, sem, sj, by: me.name }), `${nameOf(edit)} 학생 ${sem}학기 과목을 다시 골랐어요.`); }}
-      onApply={async (sem, from, to, g, ox, sj, cls) => { await commit(p => { let q = applySubjectChange(p, { sid: edit, sem, from, to, g, ox, sj, by: me.name }); if (cls && Number(cls) !== Number(q.students[edit]?.cls)) q = applyMove(q, { sid: edit, to: cls, by: me.name }); return q; }, `${nameOf(edit)} 학생 ${sem}학기 '${from}' → '${to}'(으)로 바꿨어요${cls && Number(cls) !== Number(students[edit]?.cls) ? ` · ${cls}반으로 옮김(그룹 자동 배정)` : ""}.`); }}
-      onMoveOnly={async cls => { await commit(p => applyMove(p, { sid: edit, to: cls, by: me.name }), `${nameOf(edit)} 학생을 ${cls}반으로 옮기고 과목 그룹을 그 반 시간표에 맞게 다시 짰어요.`); }}
+      onApply={async (sem, from, to, g, ox, sj, cls) => { await commit(p => { let q = applySubjectChange(p, { sid: edit, sem, from, to, g, ox, sj, by: me.name }); if (cls && Number(cls) !== Number(q.students[edit]?.cls)) q = applyMove(q, { sid: edit, to: cls, by: me.name, swapOb: true }); return q; }, `${nameOf(edit)} 학생 ${sem}학기 '${from}' → '${to}'(으)로 바꿨어요${cls && Number(cls) !== Number(students[edit]?.cls) ? ` · ${cls}반으로 옮김(그룹 자동 배정)` : ""}.`); }}
+      onMoveOnly={async cls => { await commit(p => applyMove(p, { sid: edit, to: cls, by: me.name, swapOb: true }), `${nameOf(edit)} 학생을 ${cls}반으로 옮기고 과목 그룹을 그 반 시간표에 맞게 다시 짰어요.`); }}
       onReset={async () => { if (!window.confirm(`${nameOf(edit)} 학생 과목을 처음 엑셀대로 되돌릴까요?`)) return; await commit(p => resetSubjects(p, edit), `${nameOf(edit)} 학생 과목을 처음대로 되돌렸어요.`); }} />}
   </section>;
 }
@@ -111,7 +111,7 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
   React.useEffect(() => { setPick({}); setReset({}); setManual({}); }, [sid, x]);
   React.useEffect(() => { setToCls(Number(x.cls)); }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
   const allCls = React.useMemo(() => Array.from(new Set(Object.values(placement?.students || {}).map(t => Number(t.cls)))).sort((a, b) => a - b), [placement]);
-  const clsOk = React.useMemo(() => Object.fromEntries(allCls.map(c => [c, c === Number(x.cls) ? null : rearrangeForClass(placement, sid, x.sj || [], c)])), [allCls, placement, sid, x]);
+  const clsOk = React.useMemo(() => Object.fromEntries(allCls.map(c => [c, c === Number(x.cls) ? null : rearrangeForClass(placement, sid, x.sj || [], c, { swapOb: true })])), [allCls, placement, sid, x]);
   const moving = Number(toCls) !== Number(x.cls);
   const moveOnly = moving ? clsOk[toCls] : null;
   const diff = subjectDiff(x);
@@ -125,16 +125,16 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
       {L.map(l => { const here = sj.filter(t => String(t.sem) === sem && t.g === l); return <div key={l} className={`gc${blocked.includes(l) ? " bl" : ""}`} title={blocked.includes(l) ? `${x.cls}반은 ${l} 시간에 원반 수업` : ""}><i>{l}</i>{here.length ? here.map(t => <b key={t.n} data-k={subjectArea(t.n)} className={mark.has(t.n) ? "chg" : ""}>{t.n}{t.ox ? <small>원반 대신</small> : null}</b>) : <em>{blocked.includes(l) ? "원반 시간" : "-"}</em>}</div>; })}</div>; };
   return <div className="kps-modal" role="dialog" aria-modal="true" aria-label={`${name} 선택과목`} onClick={e => { if (e.target === e.currentTarget) onClose(); }}><style>{CSS}</style><div className="box">
     <header><b>{name}</b><span className="mono">{oldLabel(sid)} → {x.cls}반</span>{diff.length > 0 && <em>바꿈 {diff.length}</em>}<button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={16} /></button></header>
-    {canEdit && allCls.length > 1 && <div className="tocls"><label><span>옮길 반</span><select value={toCls} onChange={e => { setToCls(Number(e.target.value)); setPick({}); }}>{allCls.map(c => <option key={c} value={c}>{c === Number(x.cls) ? `${c}반 (지금)` : `${c}반${clsOk[c]?.check ? (clsOk[c].check.ok ? " · 지금 과목으로 가능" : " · 과목 바꿔야 함") : ""}`}</option>)}</select></label>
+    {canEdit && allCls.length > 1 && <div className="tocls"><label><span>옮길 반</span><select value={toCls} onChange={e => { setToCls(Number(e.target.value)); setPick({}); }}>{allCls.map(c => <option key={c} value={c}>{c === Number(x.cls) ? `${c}반 (지금)` : `${c}반${clsOk[c]?.check ? (clsOk[c].check.ok ? (clsOk[c].swapped?.length ? " · 원반 과목 바꾸면 가능" : " · 지금 과목으로 가능") : " · 과목 바꿔야 함") : ""}`}</option>)}</select></label>
       {moving && <span className="tc-note">과목을 바꾸면 {toCls}반 시간표에 맞게 A~E 그룹을 자동으로 짜고, 바꾸면서 {toCls}반으로 함께 옮겨요.</span>}</div>}
-    {canEdit && moving && moveOnly && <div className={`res ${!moveOnly.check || moveOnly.check.ok ? "ok" : "bad"}`}><div className="rh"><b>{!moveOnly.check || moveOnly.check.ok ? `지금 과목 그대로 ${toCls}반으로 옮길 수 있어요` : `지금 과목으로는 ${toCls}반 시간표가 맞지 않아요`}</b>{moveOnly.check && !moveOnly.check.ok && <span>{moveOnly.check.issues.map(courseIssueText).join(" · ")} — 아래에서 과목을 바꿔 보세요</span>}</div>
-      {(!moveOnly.check || moveOnly.check.ok) && <>{sems.map(sem => (x.sj || []).some(t => String(t.sem) === sem) && <div key={sem} className="mv-sem"><small>{sem}학기 · {toCls}반 배치</small>{grid(sem, moveOnly.sj)}</div>)}<div className="rf"><button type="button" data-kdn-bare className="go" disabled={busy} onClick={async () => { setBusy(true); await onMoveOnly(toCls); setBusy(false); onClose(); }}>{toCls}반으로 옮기기</button></div></>}
+    {canEdit && moving && moveOnly && <div className={`res ${!moveOnly.check || moveOnly.check.ok ? "ok" : "bad"}`}><div className="rh"><b>{!moveOnly.check || moveOnly.check.ok ? (moveOnly.swapped?.length ? `원반 과목만 ${toCls}반 것으로 바꾸면 옮길 수 있어요` : `지금 과목 그대로 ${toCls}반으로 옮길 수 있어요`) : `지금 과목으로는 ${toCls}반 시간표가 맞지 않아요`}</b>{moveOnly.swapped?.length > 0 && (!moveOnly.check || moveOnly.check.ok) && <span>원반 과목 바뀜: {moveOnly.swapped.map(w => `${w.sem}학기 ${w.from} → ${w.to}`).join(", ")}</span>}{moveOnly.check && !moveOnly.check.ok && <span>{moveOnly.check.issues.map(courseIssueText).join(" · ")} — 아래에서 과목을 바꿔 보세요</span>}</div>
+      {(!moveOnly.check || moveOnly.check.ok) && <>{sems.map(sem => (x.sj || []).some(t => String(t.sem) === sem) && <div key={sem} className="mv-sem"><small>{sem}학기 · {toCls}반 배치</small>{grid(sem, moveOnly.sj, new Set((moveOnly.swapped || []).map(w => w.to)))}</div>)}<div className="rf"><button type="button" data-kdn-bare className="go" disabled={busy} onClick={async () => { setBusy(true); await onMoveOnly(toCls); setBusy(false); onClose(); }}>{toCls}반으로 옮기기</button></div></>}
     </div>}
     <p className="lead">{canEdit ? `'그룹 직접 넣기'로 A, B, C…마다 과목을 직접 고르거나, '과목 다시 고르기'(그룹 자동 배정), 한 과목씩 바꾸기 중 편한 방법을 써요.` : "선택과목을 볼 수 있어요."}</p>
     {sems.map(sem => { const mine = (x.sj || []).filter(t => String(t.sem) === sem); if (!mine.length) return null;
       const pk = pick[sem] || {}; const from = pk.from || ""; const to = pk.to || "";
       const fromItem = mine.find(t => t.n === from);
-      const obc = fromItem && (fromItem.g === "원반" || fromItem.ox) ? (rm?.ob?.[x.cls]?.[sem] || []) : [];
+      const obc = fromItem && (fromItem.g === "원반" || fromItem.ox || moving) ? (rm?.ob?.[toCls]?.[sem] || []) : [];
       const taken = new Set(mine.map(t => t.n));
       const cands = from ? Array.from(new Set([...Object.keys(catalog[sem] || {}), ...obc])).filter(n => !taken.has(n)).sort((a, b) => a.localeCompare(b, "ko")).map(n => [n, trySubjectChange(placement, sid, sem, from, n, toCls)]) : [];
       const r = to ? cands.find(([n]) => n === to)?.[1] : null;
@@ -183,8 +183,8 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
         {!rs && !mn && fromItem && (fromItem.g === "원반" || fromItem.ox) && !to && <p className="hint">원반 과목은 {x.cls}반 원반 시간({blockedOf(sem).join("·") || "-"} 그룹)에 다른 반에서 열리는 수업으로만 바꿀 수 있어요.</p>}
         {!rs && !mn && r && <div className={`res ${okOf(r) ? "ok" : "bad"}`}>
           <div className="rh"><b>{okOf(r) ? `바꾼 뒤 ${toCls}반 시간표${moving ? ` (${x.cls}반 → ${toCls}반)` : ""}` : "시간표가 맞지 않아요"}</b>
-            <span>{okOf(r) ? <>{to} → {r.g === "원반" ? "원반" : `${r.g} 그룹${r.ox ? " (원반 대신)" : ""}`}{r.moved?.length ? ` · 함께 옮김: ${r.moved.map(m => `${m.n} ${m.from}→${m.to}`).join(", ")}` : ""}</> : r.check.issues.map(courseIssueText).join(" · ")}</span></div>
-          {okOf(r) && r.sj && grid(sem, r.sj, new Set([to, ...(r.moved || []).map(m => m.n)]))}
+            <span>{okOf(r) ? <>{to} → {r.g === "원반" ? "원반" : `${r.g} 그룹${r.ox ? " (원반 대신)" : ""}`}{r.moved?.length ? ` · 함께 옮김: ${r.moved.map(m => `${m.n} ${m.from}→${m.to}`).join(", ")}` : ""}{r.swapped?.length ? ` · 원반 과목 바뀜: ${r.swapped.map(w => `${w.from} → ${w.to}`).join(", ")}` : ""}</> : r.check.issues.map(courseIssueText).join(" · ")}</span></div>
+          {okOf(r) && r.sj && grid(sem, r.sj, new Set([to, ...(r.moved || []).map(m => m.n), ...(r.swapped || []).map(w => w.to)]))}
           <div className="rf"><button type="button" data-kdn-bare className={okOf(r) ? "go" : "go warn"} disabled={busy} onClick={async () => { if (!okOf(r) && !window.confirm(`${toCls}반에서 시간표가 맞지 않아요.\n${r.check.issues.map(courseIssueText).join("\n")}\n그래도 바꿀까요?`)) return; setBusy(true); await onApply(sem, from, to, r.g, !!r.ox, okOf(r) ? r.sj : null, moving ? toCls : null); setBusy(false); setPick(p => ({ ...p, [sem]: {} })); if (moving) onClose(); }}>{okOf(r) ? (moving ? `바꾸고 ${toCls}반으로 옮기기` : "이대로 바꾸기") : "그래도 바꾸기"}</button></div>
         </div>}
       </div>; })}
