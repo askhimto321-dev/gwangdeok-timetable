@@ -5,6 +5,17 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-08-a",
+    date: "2026-12-08",
+    title: "선생님 ZONE 홈 · 등급컷 표 · 결과 인쇄",
+    items: [
+      { audience: "staff", text: "선생님 ZONE 홈 맨 위에 시간대 교실 사진, 큰 시계, 오늘 1~7교시 줄과 하루 진행선이 생겼어요." },
+      { audience: "staff", text: "내 업무 판: 왼쪽에서 진행 중 · 학사일정 · 할 일을 고르고, 가운데 목록(중요도 · 꼬리표 · 마감일)에서 업무를 누르면 오른쪽에 자세히 나와요." },
+      { audience: "staff", text: "성적 산출 결과의 등급컷이 칸마다 구분선이 있는 표로 바뀌고, 등급컷 열은 남색으로 따로 강조했어요." },
+      { audience: "staff", text: "성적 산출 결과 화면 어디서든 오른쪽 위 ‘인쇄·PDF’로 지금 보는 결과를 인쇄할 수 있어요." },
+    ],
+  },
+  {
     id: "2026-12-07-v",
     date: "2026-12-07",
     title: "선생님 ZONE 홈 다시 꾸미기",

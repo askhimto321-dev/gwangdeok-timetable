@@ -123,3 +123,46 @@ export default function ZoneTodayBand({ chips = null, grid = null, names = {}, s
     </ol>}
   </section>;
 }
+
+// 선생님 ZONE 홈 맨 위(사진판): 시간대 사진 + 큰 시계 + 지금 상태 + 1~7교시 줄 + 하루 진행선.
+// 사진은 천천히 확대되고(움직임 줄이기 설정이면 멈춤), 지금 교시 칸은 남은 시간만큼 채워져요.
+export function ZoneHero({ chips = null, grid = null, names = {}, credit = "" }) {
+  const [now, setNow] = React.useState(() => new Date());
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 30000); const r = requestAnimationFrame(() => setReady(true)); return () => { window.clearInterval(id); cancelAnimationFrame(r); }; }, []);
+  const state = schoolDayState(now);
+  const m = now.getHours() * 60 + now.getMinutes();
+  const weekend = state.kind === "weekend";
+  const dayKey = weekend ? "월" : WEEK[now.getDay()];
+  const subj = no => { const raw = grid?.[dayKey]?.[no - 1]; if (!raw) return ""; const mv = moveOf(raw); return fullSubject(mv ? mv[3] : raw, names); };
+  const first = SLOTS[0], last = SLOTS[SLOTS.length - 1];
+  const photo = weekend || state.kind === "after" ? "after" : state.kind === "before" ? "morning" : "class";
+  const dayPct = weekend ? 0 : Math.max(0, Math.min(100, ((m - first.start) / (last.end - first.start)) * 100));
+  const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  let tag = "", line = "", live = false;
+  if (state.kind === "class") { live = true; tag = `${state.cur.no}교시`; line = subj(state.cur.no) ? `${subj(state.cur.no)} · ${state.left}분 남음` : `${state.left}분 남음`; }
+  else if (state.kind === "break" || state.kind === "lunch") { tag = state.kind === "lunch" ? "점심시간" : "쉬는 시간"; line = `${state.next.no}교시${subj(state.next.no) ? ` ${subj(state.next.no)}` : ""} · ${state.left}분 뒤`; }
+  else if (state.kind === "before") { tag = "수업 전"; line = `1교시 ${first.from} 시작`; }
+  else if (state.kind === "after") { tag = "방과 후"; line = `오늘 수업이 끝났어요 · 내일 1교시 ${first.from}`; }
+  else { tag = "주말"; line = `월요일 1교시 ${first.from}`; }
+  return <section className={`kdh5${ready ? " is-ready" : ""}`} aria-label="오늘">
+    <img className="ph" src={`/home/${photo}.jpg`} srcSet={`/home/${photo}-960.jpg 960w, /home/${photo}.jpg 1280w`} sizes="(max-width: 900px) 100vw, 1280px" alt="" aria-hidden="true" decoding="async" />
+    <div className="sh" aria-hidden="true" />
+    <div className="tx">
+      <span className="dt">{now.getMonth() + 1}월 {now.getDate()}일 {WEEK[now.getDay()]}요일</span>
+      <time className="clk" dateTime={now.toISOString()}>{clock}</time>
+      <span className="st"><em className={live ? "is-live" : ""}>{live && <i aria-hidden="true" />}{tag}</em>{line}</span>
+      {chips && <span className="chips">{chips}</span>}
+    </div>
+    <ol className="tl" aria-label={weekend ? "월요일 교시" : "오늘 교시"}>{SLOTS.map(slot => {
+      const done = !weekend && m >= slot.end, on = state.kind === "class" && state.cur.no === slot.no;
+      const fill = on ? Math.round(((m - slot.start) / (slot.end - slot.start)) * 100) : done ? 100 : 0;
+      return <li key={slot.no} className={done ? "is-done" : on ? "is-on" : ""} aria-current={on ? "time" : undefined} style={{ "--f": `${ready ? fill : 0}%` }}>
+        <span className="n">{done ? <Check size={12} strokeWidth={3} aria-label="끝남" /> : slot.no}</span>
+        <b title={subj(slot.no) || undefined}>{subj(slot.no) || `${slot.no}교시`}</b><small>{slot.from}</small>
+      </li>;
+    })}</ol>
+    <div className="dp" aria-hidden="true"><i style={{ width: `${ready ? dayPct : 0}%` }} /></div>
+    {credit && <small className="cr">{credit}</small>}
+  </section>;
+}
