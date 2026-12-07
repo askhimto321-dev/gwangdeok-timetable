@@ -3555,19 +3555,26 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
           {!todoCount && <li className="empty-li"><p className="empty">오늘 할 일이 없어요{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>적기</button>}</p></li>}
         </ul>}
       </div>
-      {tab === "work" && selItem && (() => { const [cat] = WORK_META[selItem.key] || ["업무"]; const p = progressOf(selItem); return <article key={selItem.key} className={`kh-det t-${selItem.tone}`} aria-label={`${selItem.title} 자세히`}>
-        <span className="crumb">{cat} · {homeroom}</span>
-        <h2>{selItem.title}</h2>
-        <dl>
-          <dt>마감</dt><dd className={selItem.left <= 7 ? "u" : ""}>{dueOf(selItem.left)} · {selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`}</dd>
-          <dt>{selItem.steps ? "시험" : "기간"}</dt><dd>{selItem.range}</dd>
-          {selItem.steps ? <><dt>단계</dt><dd>{Math.max(0, stepIndex) + 1} / 3</dd></> : <><dt>진행</dt><dd><span className="bar"><i style={{ width: `${Math.max(3, p)}%` }} /></span>{p}%</dd></>}
-        </dl>
+      {tab === "work" && selItem && (() => { const [cat, Icon] = WORK_META[selItem.key] || ["업무", ClipboardList]; const p = progressOf(selItem); const [from, to] = String(selItem.range || "").split(/\s*–\s*/); const R = 34, C = 2 * Math.PI * R; return <article key={selItem.key} className={`kh-det t-${selItem.tone}`} aria-label={`${selItem.title} 자세히`}>
+        <div className="hero">
+          <div className="tx"><span className="chip"><Icon size={14} aria-hidden="true" />{cat}</span><h2>{selItem.title}</h2><span className="who2">{homeroom}</span></div>
+          <svg className="ring" viewBox="0 0 84 84" role="img" aria-label={`${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%`}><circle cx="42" cy="42" r={R} className="bg" /><circle cx="42" cy="42" r={R} className="fg" style={{ strokeDasharray: `${(p / 100) * C} ${C}` }} /><text x="42" y="47" textAnchor="middle">{selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`}</text></svg>
+        </div>
+        {selItem.pct != null && to ? <div className="tline" aria-label={`${from}부터 ${to}까지 · 오늘 ${p}%`}>
+          <div className="trk"><i style={{ width: `${Math.max(2, p)}%` }} /><b style={{ left: `${Math.max(2, Math.min(98, p))}%` }}>오늘</b></div>
+          <div className="ends"><span>{from}</span><span className={selItem.left <= 7 ? "u" : ""}>{to} 마감</span></div>
+        </div> : null}
+        <div className="stats">
+          <div><small>마감</small><b className={selItem.left <= 7 ? "u" : ""}>{dueOf(selItem.left)}</b></div>
+          <div><small>{selItem.steps ? "단계" : "진행"}</small><b>{selItem.steps ? `${Math.max(0, stepIndex) + 1} / 3` : `${p}%`}</b></div>
+          <div><small>남은 날</small><b>{selItem.left}일</b></div>
+        </div>
         {selItem.steps && <div className="sub">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={11} strokeWidth={3} /> : null}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}
-        <button type="button" data-kdn-bare className="go" onClick={selItem.open}>{selItem.cta} 열기</button>
+        <button type="button" data-kdn-bare className="go" onClick={selItem.open}>{selItem.cta} 열기<ArrowRight size={16} aria-hidden="true" /></button>
       </article>; })()}
     </section>
     {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}
+    <p className="kdz5-credit">{HOME_PHOTO_CREDIT}</p>
   </div>;
 }
 

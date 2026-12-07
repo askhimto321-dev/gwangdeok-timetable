@@ -163,6 +163,5 @@ export function ZoneHero({ chips = null, grid = null, names = {}, credit = "" })
       </li>;
     })}</ol>
     <div className="dp" aria-hidden="true"><i style={{ width: `${ready ? dayPct : 0}%` }} /></div>
-    {credit && <small className="cr">{credit}</small>}
   </section>;
 }

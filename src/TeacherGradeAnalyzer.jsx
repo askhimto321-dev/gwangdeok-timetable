@@ -1983,7 +1983,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} cutoffs={gradeDistribution} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} gradeSystem={settings.gradeSystem} onEdit={readOnlyWorkspace ? null : openStudentEditor} />}
           {newUi && activeView !== "minimum" && resultLook === "dashboard" && <div className={`kdg-grid${activeView === "combined" ? "" : " is-written"}`}>
             <section className="kdg-card" aria-label="등급 분포"><header><h3>{settings.gradeSystem}등급제 등급컷</h3></header><GradeLadder rows={gradeDistribution} total={completeActiveRows.length} gradeSystem={settings.gradeSystem} /></section>
-            {activeView !== "combined" && <ResultSummaryCard stacked title={selectedWritten?.title || "지필평가"} stats={activeStats} eligible={eligibleActiveRows.length} excluded={activeRows.length - eligibleActiveRows.length} maxScore={Number(selectedWritten?.maxScore) || 100} digits={1} />}
+            {activeView !== "combined" && <ResultSummaryCard stacked rows={completeActiveRows} nine={Number(settings.gradeSystem) === 9} title={selectedWritten?.title || "지필평가"} stats={activeStats} eligible={eligibleActiveRows.length} excluded={activeRows.length - eligibleActiveRows.length} maxScore={Number(selectedWritten?.maxScore) || 100} digits={1} />}
             {activeView === "combined" && <section className="kdg-card" aria-label="성취도 분포"><header><h3>성취도 분포</h3><span>{settings.achievementMode === "fixed" ? "고정분할" : "추정분할"}</span></header><AchievementLadder rows={achievementDistribution} total={completeActiveRows.length} mode={settings.achievementMode} settings={settings} /></section>}
           </div>}
           {activeView !== "minimum" && !newUi && <div style={ui.summaryGrid}>
@@ -2101,7 +2101,7 @@ function ForecastHistogram({ scores = [], now = [], cuts = [], gradeSystem = 5 }
   const a = count(scores), b = count(now);
   const mx = Math.max(1, ...a, ...b);
   const nine = Number(gradeSystem) === 9;
-  const C = nine ? ["#6b230d", "#8f2f0e", "#b8430f", "#d9581a", "#e8752e", "#f19357", "#f6b07f", "#f9c9a6", "#fce0cb"] : ["#7c2d12", "#b8430f", "#e8691f", "#f4a065", "#f9c9a6"];
+  const C = nine ? ["#9a3412", "#c2410c", "#e0611a", "#ea7a1a", "#f2921f", "#f5a623", "#f7bd3e", "#f7cf5a", "#f3e6b0"] : ["#c2410c", "#ea7a1a", "#f5a623", "#f7cf5a", "#f3e6b0"];
   const light = k => k >= C.length - 2;
   const edges = [100, ...cuts, 0];
   const gradeOf = v => { const k = cuts.findIndex(c => v >= c); return k < 0 ? cuts.length : k; };
@@ -2222,7 +2222,7 @@ const FORECAST_CSS = `.kdn-fc{display:grid;gap:12px}
 .kdn-fc-h{margin:6px 0 0;font-size:14px}
 .kdn-fc-list{border:1px solid var(--kdn-line,#e5e7eb);border-radius:12px;padding:0 12px}.kdn-fc-list summary{padding:10px 0;cursor:pointer;font-weight:800;font-size:13.5px}.kdn-fc-list table{margin-bottom:12px}`;
 // ── 결과 요약 카드(새 UI): 산출 진행 · 평균 · 최고 · 최저를 한 상자에, 빠진 파일·비율 경고도 상자 안 한 줄로 ──
-function ResultSummaryCard({ stacked = false, title, stats, eligible, excluded = 0, pending = 0, maxScore = 100, digits = 1, notes = [] }) {
+function ResultSummaryCard({ stacked = false, rows = [], nine = false, title, stats, eligible, excluded = 0, pending = 0, maxScore = 100, digits = 1, notes = [] }) {
   const done = eligible ? Math.round((stats.count / eligible) * 100) : 0;
   const avgPct = stats.count ? Math.max(0, Math.min(100, (Number(stats.average) / maxScore) * 100)) : 0;
   const tiles = [
@@ -2236,16 +2236,36 @@ function ResultSummaryCard({ stacked = false, title, stats, eligible, excluded =
     // 지필 결과 옆 '점수 요약': 큰 평균 + 0~만점 막대 위 최저·평균·최고 점 + 산출 인원 한 줄(칸 나누기 없이 여유 있게)
     const at = v => `${Math.max(0, Math.min(100, (Number(v) / maxScore) * 100))}%`;
     const has = stats.count > 0;
+    // 점수 분포(10칸): 막대 색은 그 칸에 가장 많은 등급의 색, 막대 위 숫자는 인원
+    const dist = (() => {
+      const vals = rows.map(row => Number(row.score)).filter(Number.isFinite).sort((x, y) => x - y);
+      const n = vals.length;
+      const median = n ? (n % 2 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2) : null;
+      const mean = n ? vals.reduce((t, v) => t + v, 0) / n : 0;
+      const sd = n ? Math.sqrt(vals.reduce((t, v) => t + (v - mean) ** 2, 0) / n) : null;
+      const bins = Array.from({ length: 10 }, (_, k) => ({ k, n: 0, g: {} }));
+      rows.forEach(row => { const v = Number(row.score); if (!Number.isFinite(v)) return; const k = Math.max(0, Math.min(9, Math.floor((v / maxScore) * 10))); bins[k].n += 1; const g = Number(row.grade); if (g) bins[k].g[g] = (bins[k].g[g] || 0) + 1; });
+      bins.forEach(bin => { const top = Object.entries(bin.g).sort((x, y) => y[1] - x[1])[0]; bin.grade = top ? Number(top[0]) : 0; });
+      return { median, sd, bins, max: Math.max(1, ...bins.map(bin => bin.n)) };
+    })();
+    const step = maxScore / 10;
     return <section className="kdg-card kdg-sum2" aria-label={`${title} 점수 요약`}>
       <header><h3>점수 요약</h3></header>
-      <div className="avg"><span>평균</span><b>{has ? formatScore(stats.average, 1) : "-"}</b><em>/ {maxScore}</em></div>
-      <div className="range" role="img" aria-label={has ? `최저 ${formatScore(stats.min, digits)}, 평균 ${formatScore(stats.average, 1)}, 최고 ${formatScore(stats.max, digits)}` : "점수 없음"}>
-        <i className="trk" />
-        {has && <><i className="span" style={{ left: at(stats.min), width: `calc(${at(stats.max)} - ${at(stats.min)})` }} /><i className="pt lo" style={{ left: at(stats.min) }} /><i className="pt av" style={{ left: at(stats.average) }} /><i className="pt hi" style={{ left: at(stats.max) }} />
-          <b className="lb lo" style={{ left: at(stats.min) }}>{formatScore(stats.min, digits)}</b><b className="lb hi" style={{ left: at(stats.max) }}>{formatScore(stats.max, digits)}</b></>}
-        <span className="ax"><span>0</span><span>{maxScore}</span></span>
-      </div>
-      <dl className="mini"><div><dt>최저</dt><dd>{has ? formatScore(stats.min, digits) : "-"}</dd></div><div><dt>최고</dt><dd>{has ? formatScore(stats.max, digits) : "-"}</dd></div><div><dt>산출</dt><dd>{stats.count}<small>/{eligible}명</small></dd></div></dl>
+      <table className="kdg-sumt">
+        <tbody>
+          <tr className="lbl"><th scope="col" className="av">평균</th><th scope="col">중앙값</th><th scope="col">표준편차</th></tr>
+          <tr><td className="av">{has ? formatScore(stats.average, 1) : "-"}</td><td>{has ? formatScore(dist.median, 1) : "-"}</td><td>{has ? formatScore(dist.sd, 1) : "-"}</td></tr>
+          <tr className="lbl"><th scope="col">최저</th><th scope="col">최고</th><th scope="col">산출</th></tr>
+          <tr><td>{has ? formatScore(stats.min, digits) : "-"}</td><td>{has ? formatScore(stats.max, digits) : "-"}</td><td title={`대상 ${eligible}명 중 ${stats.count}명 산출`}>{stats.count}<small>/{eligible}명</small></td></tr>
+        </tbody>
+      </table>
+      {has && rows.length > 0 && <div className={`kdg-hist${nine ? " is-9" : ""}`} role="img" aria-label={`점수 분포: ${dist.bins.map(bin => `${formatScore(bin.k * step, 0)}점대 ${bin.n}명`).join(", ")}`}>
+        {dist.bins.map(bin => <div key={bin.k} className={`b g${bin.grade || 0}`} title={`${formatScore(bin.k * step, 0)}~${formatScore((bin.k + 1) * step, 0)}점 · ${bin.n}명${bin.grade ? ` · 주로 ${bin.grade}등급` : ""}`}>
+          <span className="c">{bin.n || ""}</span><i style={{ height: `${(bin.n / dist.max) * 100}%` }} /><small>{formatScore(bin.k * step, 0)}</small>
+        </div>)}
+        <span className={`avl${Number(stats.average) / maxScore > 0.7 ? " r" : ""}`} style={{ left: `${Math.max(0, Math.min(100, (Number(stats.average) / maxScore) * 100))}%` }} aria-hidden="true"><b>평균 {formatScore(stats.average, 1)}</b></span>
+        <small className="end">{maxScore}</small>
+      </div>}
     </section>;
   }
   return <section className={`kdg-sum${stacked ? " is-stack" : ""}`} aria-label={`${title} 요약`}>
