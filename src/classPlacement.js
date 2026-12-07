@@ -208,7 +208,7 @@ export function sectionMembers(placement) {
 }
 
 // 반을 옮겼을 때 시간표: 새 반 원반 과목은 원반으로, 나머지 과목은 그룹(A~E · F~I)마다 하나씩 겹치지 않게.
-// 과목·그룹은 그 반에 같은 과목·그룹을 듣는 학생이 있어야 들을 수 있어요(아무도 없으면 수강 불가). 원래 그룹을 먼저 써요.
+// 과목·그룹은 그 반이 참여하는 그룹 시간에 그 과목 수업이 열려 있으면 들을 수 있어요(그 반에 같은 수업 듣는 학생이 없어도 돼요). 원래 그룹, 같은 반 학생이 있는 그룹을 먼저 써요.
 // 돌려주는 값: null(정보 없음) 또는 { ok, issues: [{ sem, n, kind: "ob" | "none" | "clash" }], plan: [{ sem, n, from, to }], tt: { 학기: { letters, by: {그룹: 과목}, ob: [원반 과목], lost: [못 넣은 과목] } } }
 export function courseCheck(placement, sid, to, members = null) {
   const rm = placement?.rooms; const s = placement?.students?.[sid];
@@ -233,7 +233,7 @@ export function courseCheck(placement, sid, to, members = null) {
     const avail = L.filter(l => !blocked.includes(l));
     mine.filter(x => obc.includes(x.n) && x.g !== "원반").forEach(x => plan.push({ sem, n: x.n, from: x.g, to: "원반" }));
     const todo = mine.filter(x => !obc.includes(x.n) && !(x.ox && !obc.includes(x.n)));
-    const opts = todo.map(x => { const o = avail.filter(l => cnt(sem, x.n, l) > 0); return o.includes(x.g) ? [x.g, ...o.filter(l => l !== x.g)] : o; });
+    const opts = todo.map(x => { const o = avail.filter(l => cnt(sem, x.n, l) > 0 || sec.has(`${sem}|${x.n}|${l}`)).sort((a, b) => (cnt(sem, x.n, b) > 0) - (cnt(sem, x.n, a) > 0)); return o.includes(x.g) ? [x.g, ...o.filter(l => l !== x.g)] : o; });
     // 고를 수 있는 그룹이 적은 과목부터 채워요
     const order = todo.map((x, i) => i).sort((a, b) => opts[a].length - opts[b].length);
     let best = null;
@@ -252,7 +252,7 @@ export function courseCheck(placement, sid, to, members = null) {
   });
   return { ok: !issues.length, issues, plan, tt };
 }
-export const courseIssueText = i => (i.kind === "noslot" ? `${i.sem}학기 '${i.n}': ${i.to ? `${i.to}반 ` : ""}원반 시간에 열리는 수업이 없음` : i.kind === "ob" ? `${i.sem}학기 원반 '${i.n}' 안 고름` : i.kind === "none" ? `${i.sem}학기 '${i.n}': ${i.to ? `${i.to}반에 ` : ""}같은 과목·그룹 듣는 학생 없음` : `${i.sem}학기 '${i.n}': 다른 과목과 시간이 겹침`);
+export const courseIssueText = i => (i.kind === "noslot" ? `${i.sem}학기 '${i.n}': ${i.to ? `${i.to}반 ` : ""}원반 시간에 열리는 수업이 없음` : i.kind === "ob" ? `${i.sem}학기 원반 '${i.n}' 안 고름` : i.kind === "none" ? `${i.sem}학기 '${i.n}': ${i.to ? `${i.to}반이 ` : ""}듣는 그룹 시간에 열리는 수업 없음` : `${i.sem}학기 '${i.n}': 다른 과목과 시간이 겹침`);
 
 // '시수배당표' 시트: 학기마다 반별 시수 → 반마다 그 학기 공통(반 전체가 듣는) 과목
 // selective: 선택 과목 이름(강의실배정의 과목) — 이 과목들은 빼요. 돌려주는 값: { 학기: { 반: [과목] } }
@@ -332,8 +332,31 @@ export function rearrangeForClass(placement, sid, sj, cls, { swapOb = false } = 
       if (!st.missing.length) { const g = L.find(k => !blocked.includes(k) && sec.has(`${sem}|${x.n}|${k}`)); if (g) return { sem: x.sem, n: x.n, g }; }
       return x;
     });
+    // 새 반이 빠지는 그룹(원반 시간)에 듣던 일반 과목: 그 시간에 그 수업이 열려 있으면 '원반 대신'으로
+    sj = sj.map(x => {
+      const sem = String(x.sem); const obT = rm.ob?.[to]?.[sem] || [];
+      if (x.g === "원반" || x.ox || obT.includes(x.n)) return x;
+      const L = rm.letters[sem] || []; const blocked = L.filter(l => !(rm.part?.[sem]?.[l] || []).map(Number).includes(to));
+      if (!blocked.includes(x.g) || !sec.has(`${sem}|${x.n}|${x.g}`)) return x;
+      const st = (bySem[sem] ||= { used: new Set(sj.filter(y => String(y.sem) === sem && y.ox && !obT.includes(y.n)).map(y => y.g)), missing: obT.filter(n => !sj.some(y => String(y.sem) === sem && y.n === n)) });
+      if (!st.missing.length || st.used.has(x.g)) return x;
+      st.used.add(x.g); st.missing.shift(); return { ...x, ox: true };
+    });
   }
-  const check = courseCheck({ ...placement, students: { ...placement.students, [sid]: { ...s, sj } } }, sid, to, sectionMembers(rest));
+  const mem = sectionMembers(rest);
+  const run = list => courseCheck({ ...placement, students: { ...placement.students, [sid]: { ...s, sj: list } } }, sid, to, mem);
+  let check = run(sj);
+  // 그래도 새 반 원반 과목이 비고 자리를 못 찾은 과목이 있으면(swapOb): 그 과목 대신 새 반 원반 과목을 들어요
+  if (check && swapOb && rm?.letters) {
+    let changed = false;
+    Object.entries(check.tt || {}).forEach(([sem, t]) => {
+      const obT = rm.ob?.[to]?.[sem] || [];
+      const missing = check.issues.filter(i => String(i.sem) === sem && i.kind === "ob").map(i => i.n);
+      const lost = [...(t.lost || []), ...check.issues.filter(i => String(i.sem) === sem && i.kind === "noslot").map(i => i.n)];
+      lost.forEach(n => { if (!missing.length || obT.includes(n)) return; const m = missing.shift(); swapped.push({ sem, from: n, to: m }); changed = true; sj = sj.map(x => (String(x.sem) === sem && x.n === n ? { sem: x.sem, n: m, g: "원반" } : x)); });
+    });
+    if (changed) check = run(sj);
+  }
   if (!check) return { check: null, sj, swapped };
   const next = sj.map(x => {
     const t = check.tt?.[String(x.sem)]; if (!t) return x;
@@ -502,7 +525,7 @@ export function arrangeSubjectSet(placement, sid, sem, names = []) {
   return { ok: check.ok, check, sj: [...keep, ...final], issues: check.issues.filter(i => String(i.sem) === sem) };
 }
 // 그룹마다 직접 고르기: pick = { letters: { 그룹: 과목 }, ob: [원반 과목] }. 고른 그대로 두고 칸마다 되는지만 봐요.
-// 그 반이 참여하는 그룹: 그 반에 같은 과목·그룹을 듣는 다른 학생이 있어야 해요. 원반 시간 그룹: 그 시간에 그 과목 수업이 열려 있으면 '원반 대신'.
+// 그 반이 참여하는 그룹: 그 그룹 시간에 그 과목 수업이 열려 있으면 돼요(같은 반 학생이 없어도). 원반 시간 그룹: 그 시간에 그 과목 수업이 열려 있으면 '원반 대신'.
 // 돌려주는 값: { ok, sj, cells: { 그룹: { ok, why, ox } }, issues: [글] }
 export function checkManualGroups(placement, sid, sem, pick = {}) {
   const s = placement?.students?.[sid]; if (!s) return null;
@@ -525,8 +548,7 @@ export function checkManualGroups(placement, sid, sem, pick = {}) {
     if (!sec.has(`${sem}|${n}|${l}`)) { cells[l] = { ok: false, why: `${l} 그룹에 열리지 않는 과목` }; issues.push(`'${n}'은 ${l} 그룹에 열리지 않아요`); list.push({ sem, n, g: l }); return; }
     if (blocked.includes(l)) { cells[l] = { ok: true, ox: true }; list.push({ sem, n, g: l, ox: true }); return; }
     const c = mem.get(`${sem}|${n}|${l}`)?.get(cls) || 0;
-    if (!c) { cells[l] = { ok: false, why: `${cls}반에 ${l} 그룹 '${n}' 듣는 학생 없음` }; issues.push(`${cls}반에 ${l} 그룹 '${n}'을 듣는 학생이 없어요`); }
-    else cells[l] = { ok: true, n: c };
+    cells[l] = { ok: true, n: c };
     list.push({ sem, n, g: l });
   });
   const oxN = list.filter(x => x.ox).length; const missOb = obc.filter(n => !ob.includes(n)).length;

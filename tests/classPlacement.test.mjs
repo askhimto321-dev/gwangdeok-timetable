@@ -54,7 +54,7 @@ test("반편성 프로그램 시트: 구반·구번호·원반·배정가능학�
 });
 
 import { parseRoomSheet, courseCheck } from "../src/classPlacement.js";
-test("시간표: 그룹마다 한 과목씩, 새 반에 같은 과목·그룹 듣는 학생이 있어야 수강 가능", () => {
+test("시간표: 그룹마다 한 과목씩, 새 반이 듣는 그룹 시간에 그 수업이 열려 있으면 수강 가능", () => {
   const room = parseRoomSheet([
     [], ["연번", "선택구분", "운영학기", "과목", "동시그룹", "세부그룹", "1", "2", "합계"],
     [1, "선택1", "1학기", "화학", "A", 1, 5, 5, 10],
@@ -81,16 +81,18 @@ test("시간표: 그룹마다 한 과목씩, 새 반에 같은 과목·그룹 �
   assert.equal(b.ok, true);
   assert.deepEqual(b.tt[1].by, { A: "물리" });
   assert.deepEqual(b.plan.map(x => `${x.n}:${x.from}>${x.to}`).sort(), ["물리:B>A", "지리:A>원반"]);
-  // 2반에서 물리 A를 듣던 학생이 다른 반으로 가면, 2반에 물리 A 듣는 학생이 없어 s2는 수강 불가
+  // 2반에서 물리 A를 듣던 학생이 다른 반으로 가도, 물리 A 수업이 열려 있으니 s2는 들을 수 있어요(다른 반 학생과 함께)
   placement.students.t2 = { ...placement.students.t2, cls: 1 };
-  const c = courseCheck(placement, "s2", 2);
+  assert.equal(courseCheck(placement, "s2", 2).ok, true);
+  // 그 그룹 시간에 아예 안 열리는 과목은 수강 불가
+  const c = courseCheck({ ...placement, students: { ...placement.students, s3: { cls: 1, orig: 1, sj: [{ sem: "1", n: "생명", g: "A" }] } } }, "s3", 2);
   assert.equal(c.ok, false);
-  assert.equal(c.issues[0].kind, "none");
+  assert.ok(c.issues.some(i => i.kind === "none" && i.n === "생명"));
   assert.ok(courseCheck(placement, "s1", 1).ok);
 });
 
 import { subjectCatalog, trySubjectChange, applySubjectChange, resetSubjects, subjectDiff } from "../src/classPlacement.js";
-test("선택과목 바꾸기: 그 반에 같은 과목·그룹 듣는 다른 학생이 있어야 하고, 기록·되돌리기", () => {
+test("선택과목 바꾸기: 그 그룹 시간에 열리는 수업이면 같은 반 학생이 없어도 되고, 기록·되돌리기", () => {
   const room = parseRoomSheet([
     [], ["연번", "선택구분", "운영학기", "과목", "동시그룹", "세부그룹", "1", "2", "합계"],
     [1, "선택1", "1학기", "화학", "A", 1, 5, 5, 10],
@@ -107,12 +109,11 @@ test("선택과목 바꾸기: 그 반에 같은 과목·그룹 듣는 다른 학
   // s1 물리 → 지구: 1반에 지구 B 듣는 학생(s2)이 있어 가능
   const ok = trySubjectChange(p, "s1", "1", "물리", "지구");
   assert.equal(ok.g, "B"); assert.equal(ok.check.ok, true);
-  // s1 화학 → 생명: 생명 A는 1반 학생이 아무도 안 들어 수강 불가
-  const bad = trySubjectChange(p, "s1", "1", "화학", "생명");
-  assert.equal(bad.check.ok, false);
-  // s2 지구 → 물리 후 s1이 지구로 가면: 1반 지구 B 학생이 없어 불가(자기 자신은 세지 않음)
+  // s1 화학 → 생명: 1반 학생은 없지만 생명 A 수업이 열려 있어 가능(2반 학생과 함께)
+  const also = trySubjectChange(p, "s1", "1", "화학", "생명");
+  assert.equal(also.check.ok, true);
   const q = applySubjectChange(p, { sid: "s2", sem: "1", from: "지구", to: "물리", g: "B", by: "t" });
-  assert.equal(trySubjectChange(q, "s1", "1", "물리", "지구").check.ok, false);
+  assert.equal(trySubjectChange(q, "s1", "1", "물리", "지구").check.ok, true);
   assert.deepEqual(subjectDiff(q.students.s2), [{ sem: "1", from: "지구", to: "물리" }]);
   assert.equal(q.subjChanges.length, 1);
   const r = resetSubjects(q, "s2");
@@ -202,8 +203,10 @@ test("선택과목 그룹 직접 고르기: 칸마다 확인", () => {
   } };
   const ok = checkManualGroups(p, "s", "1", { letters: { A: "물리", B: "지구" }, ob: [] });
   assert.equal(ok.ok, true); assert.equal(ok.cells.B.ox, true);
-  const bad = checkManualGroups(p, "s", "1", { letters: { A: "화학" }, ob: ["윤리"] });
-  assert.equal(bad.ok, false); assert.equal(bad.cells.A.ok, false); // 2반에 화학 A 듣는 다른 학생 없음
+  const also = checkManualGroups(p, "s", "1", { letters: { A: "화학" }, ob: ["윤리"] });
+  assert.equal(also.ok, true); // 2반에 화학 A 듣는 다른 학생은 없지만 수업이 열려 있어요
+  const bad = checkManualGroups(p, "s", "1", { letters: { A: "지구" }, ob: ["윤리"] });
+  assert.equal(bad.ok, false); assert.equal(bad.cells.A.ok, false); // 지구는 A에 안 열림
 });
 
 import { mergePlacementFile, studentCourseCheck } from "../src/classPlacement.js";
@@ -233,11 +236,13 @@ test("반편성 파일 다시 올리기: 새 파일 반·과목 반영, 옮긴 �
   const fresh = mergePlacementFile(old, file, {}, { keepMoves: false, keepSubj: false }).value;
   assert.equal(fresh.students.b.cls, 1); assert.equal(fresh.students.c.sj[0].n, "화학"); assert.equal(fresh.students.c.sj0, undefined); assert.equal(fresh.moves.length, 0);
 });
-test("과목 바꾼 학생 점검: 자기 말고 그 반에 같은 과목·그룹 듣는 학생이 없으면 수강 불가", () => {
+test("과목 바꾼 학생 점검: 그 그룹 시간에 열리는 수업이면 같은 반 학생이 없어도 가능", () => {
   const room = parseRoomSheet([[], ["연번", "선택구분", "운영학기", "과목", "동시그룹", "세부그룹", "1", "합계"], [1, "s", "1학기", "화학", "A", 1, 5, 5], [2, "s", "1학기", "물리", "A", 1, 5, 5]]);
   const p = { rooms: room, students: { s: { cls: 1, orig: 1, sj: [{ sem: "1", n: "물리", g: "A" }], sj0: [{ sem: "1", n: "화학", g: "A" }] }, t: { cls: 1, orig: 1, sj: [{ sem: "1", n: "화학", g: "A" }] }, u: { cls: 1, orig: 1, sj: [{ sem: "1", n: "화학", g: "A" }] } } };
-  assert.equal(studentCourseCheck(p, "s").ok, false);
+  assert.equal(studentCourseCheck(p, "s").ok, true);
   assert.equal(studentCourseCheck(p, "t").ok, true);
+  const p2 = { ...p, students: { ...p.students, s: { ...p.students.s, sj: [{ sem: "1", n: "지구", g: "A" }] } } };
+  assert.equal(studentCourseCheck(p2, "s").ok, false, "열리지 않는 과목");
 });
 
 test("반편성 파일 다시 올리기: 홈페이지에서 고친 것이 새 파일에 반영됐는지 비교", async () => {
@@ -269,7 +274,7 @@ test("학적 변동: 뺀 학생은 화면용 반편성·명단에서만 숨고 �
 
 test("과목을 바꾼 학생: 엑셀 배정가능학급 대신 시간표로 갈 반을 찾고, 옮길 때 그룹을 그 반에 맞게 다시 짠다", async () => {
   const { movableClasses, rearrangeForClass, applyMove, undoMove, trySubjectChange } = await import("../src/classPlacement.js");
-  const rooms = { letters: { "1": ["A", "B"] }, part: { "1": { A: [1, 9], B: [1, 9] } }, sections: ["1|수학|A", "1|수학|B", "1|미적|B", "1|지리|A", "1|지리|B"], ob: {} };
+  const rooms = { letters: { "1": ["A", "B"] }, part: { "1": { A: [1, 9], B: [1, 9] } }, sections: ["1|수학|B", "1|미적|B", "1|지리|A"], ob: {} };
   const placement = { rooms, moves: [], students: {
     s1: { cls: 1, orig: 1, can: [1, 2], sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }], sj0: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "미적", g: "B" }] },
     m1: { cls: 1, orig: 1, sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }] },
@@ -302,7 +307,8 @@ test("원반 과목이 있는 학생을 다른 반으로: 원반 대신 수업�
   // 사문이 9반 원반 시간(C)에 열리지 않음 → 이동만 하면 막히고, swapOb면 9반 원반 과목(정치)으로
   assert.equal(rearrangeForClass(placement, "s1", students.s1.sj, 9).check.ok, false);
   const r = rearrangeForClass(placement, "s1", students.s1.sj, 9, { swapOb: true });
-  assert.equal(r.check.ok, false, "미적은 9반 A에 듣는 학생이 없어요");
+  assert.equal(r.check.ok, true, "미적 A 수업이 열려 있으면 9반 학생이 없어도 돼요");
+  assert.deepEqual(r.swapped, [{ sem: "1", from: "사문", to: "정치" }]);
   // 미적 → 한지로 바꾸면서 9반으로: 사문은 원반으로 남지 않고 정치로 바뀌어 조합이 나와요
   const t = trySubjectChange(placement, "s1", "1", "미적", "한지", 9);
   assert.equal(t.check.ok, true);
@@ -326,7 +332,7 @@ test("원반 과목이 있는 학생을 다른 반으로: 원반 대신 수업�
 
 test("이미 옮긴 학생: 처음 반 원반·그룹이 남아 있으면 지금 반에 맞게 다시 짠다", async () => {
   const { realignToClass, misalignedStudents, applyRealign } = await import("../src/classPlacement.js");
-  const rooms = { letters: { "1": ["A", "B", "C"] }, part: { "1": { A: [4, 9], B: [4, 9], C: [5] } }, sections: ["1|수학|A", "1|수학|B", "1|지리|B", "1|지리|A", "1|한지|A"], ob: { 4: { "1": ["사문"] }, 9: { "1": ["정치"] } } };
+  const rooms = { letters: { "1": ["A", "B", "C"] }, part: { "1": { A: [4, 9], B: [4, 9], C: [5] } }, sections: ["1|수학|B", "1|지리|A", "1|한지|A"], ob: { 4: { "1": ["사문"] }, 9: { "1": ["정치"] } } };
   const students = {
     s1: { cls: 9, orig: 4, sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }, { sem: "1", n: "사문", g: "원반" }] },
     n9: { cls: 9, orig: 9, sj: [{ sem: "1", n: "수학", g: "B" }, { sem: "1", n: "지리", g: "A" }, { sem: "1", n: "정치", g: "원반" }] },
@@ -339,4 +345,20 @@ test("이미 옮긴 학생: 처음 반 원반·그룹이 남아 있으면 지금
   const q = applyRealign(placement, { sid: "s1", sj: r.sj, by: "t" });
   assert.equal(misalignedStudents(q).length, 0);
   assert.ok(q.students.s1.sj0, "처음 과목은 남겨 둬요");
+});
+
+test("옮긴 학생: 새 반 원반 시간에 듣던 과목은 원반 대신으로, 자리가 없는 과목은 새 반 원반 과목으로 채운다", async () => {
+  const { realignToClass } = await import("../src/classPlacement.js");
+  // 6반은 원반 없이 A~C를 다 들어요. 9반은 C가 원반 시간(유전).
+  const rooms = { letters: { "1": ["A", "B", "C"] }, part: { "1": { A: [6, 9], B: [6, 9], C: [6] } }, sections: ["1|전자|A", "1|화학|B", "1|심리|C", "1|심리|A"], ob: { 9: { "1": ["유전"] } } };
+  const s1 = { cls: 9, orig: 6, sj: [{ sem: "1", n: "전자", g: "A" }, { sem: "1", n: "화학", g: "B" }, { sem: "1", n: "심리", g: "C" }] };
+  const r = realignToClass({ rooms, students: { s1 } }, "s1");
+  assert.equal(r.check.ok, true);
+  assert.deepEqual(r.sj.map(x => `${x.n}${x.g}${x.ox ? "*" : ""}`).sort(), ["심리C*", "전자A", "화학B"], "C 시간 심리 수업이 열려 있으니 원반 대신");
+  // C 시간 심리 수업이 없으면: 심리는 A로 가려 해도 전자와 겹쳐 자리가 없으니 유전(원반)으로
+  const rooms2 = { ...rooms, sections: ["1|전자|A", "1|화학|B", "1|심리|A"] };
+  const r2 = realignToClass({ rooms: rooms2, students: { s1 } }, "s1");
+  assert.equal(r2.check.ok, true);
+  assert.deepEqual(r2.sj.map(x => `${x.n}${x.g}`).sort(), ["유전원반", "전자A", "화학B"]);
+  assert.deepEqual(r2.swapped, [{ sem: "1", from: "심리", to: "유전" }]);
 });
