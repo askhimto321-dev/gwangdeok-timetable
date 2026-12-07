@@ -5,6 +5,15 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-07-v",
+    date: "2026-12-07",
+    title: "선생님 ZONE 홈 다시 꾸미기",
+    items: [
+      { audience: "staff", text: "진행 중인 업무를 한 판에 모았어요. 왼쪽 목록에서 고르면 오른쪽에 남은 날, 기간, 진행, 단계와 여는 단추가 나와요." },
+      { audience: "staff", text: "다가오는 일정은 달력 날짜 칸, 할 일은 초록 네모, 담임 시간표는 청록 머리로 영역마다 색과 모양을 달리했어요. 시간표 제목과 표 사이도 띄웠어요." },
+    ],
+  },
+  {
     id: "2026-12-07-u",
     date: "2026-12-07",
     title: "선생님 ZONE 홈 새 배치",
