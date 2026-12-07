@@ -2113,7 +2113,7 @@ function ForecastHistogram({ scores = [], now = [], cuts = [], gradeSystem = 5 }
       {b.map((n, i) => n ? <rect key={`b${i}`} x={i * bw + 2} y={y(n)} width={Math.max(1, bw - 4)} height={H - y(n)} rx="3" fill="#d7dce5" /> : null)}
       {a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" fill={C[Math.min(gradeOf(i * 5 + 2.5), C.length - 1)]}><title>{`${i * 5}~${i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
       {zones.map(z => { const ww = z.x1 - z.x0; if (ww < 6) return null; const k = Math.min(z.k, C.length - 1); const ink = light(k) ? "#5a2a0d" : "#fff"; const lab = z.k < cuts.length ? `${cuts[z.k].toFixed(1)}↑` : `${(cuts[cuts.length - 1] ?? 0).toFixed(1)}↓`;
-        return <g key={`z${z.k}`}><rect x={z.x0 + 1} y="0" width={ww - 2} height="38" rx="8" fill={C[k]} /><text x={(z.x0 + z.x1) / 2} y="16" textAnchor="middle" fontSize="13" fontWeight="800" fill={ink}>{z.k + 1}등급</text>{ww > 46 && <text x={(z.x0 + z.x1) / 2} y="31" textAnchor="middle" fontSize="12.5" fontWeight="600" fill={ink}>{lab}</text>}</g>; })}
+        return <g key={`z${z.k}`}><rect x={z.x0 + 1} y="0" width={ww - 2} height="38" rx="8" fill={C[k]} /><text x={(z.x0 + z.x1) / 2} y="16" textAnchor="middle" fontSize="13" fontWeight="700" fill={ink}>{z.k + 1}등급</text>{ww > 46 && <text x={(z.x0 + z.x1) / 2} y="31" textAnchor="middle" fontSize="12.5" fontWeight="600" fill={ink}>{lab}</text>}</g>; })}
       <line x1="0" x2={w} y1={H} y2={H} stroke="var(--kdn-control-line,#c9d0db)" />
       {[0, 20, 40, 60, 80, 100].map(t => <text key={t} x={(t / 100) * w} y={H + 18} textAnchor={t === 0 ? "start" : t === 100 ? "end" : "middle"} fontSize="12.5" fill="var(--kdn-muted,#5f6878)">{t}</text>)}
     </svg>

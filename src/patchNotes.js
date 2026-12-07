@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-07-t",
+    date: "2026-12-07",
+    title: "글자 뭉개짐 줄이기",
+    items: [
+      { audience: "all", text: "작은 글자에 너무 굵은 굵기가 걸려 획이 붙어 보이던 것을 고쳤어요. 아주 굵은 글자(800·900)는 한 단계 가는 Bold로 그리고, 16px보다 작은 글자는 자간을 좁히지 않아요." },
+    ],
+  },
+  {
     id: "2026-12-07-s",
     date: "2026-12-07",
     title: "선생님 ZONE 홈 · 성적 산출 결과 다듬기",
