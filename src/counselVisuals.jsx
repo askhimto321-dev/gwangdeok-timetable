@@ -87,7 +87,7 @@ function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount,
         <div className="kdn-sumb-actions">{onOpenPlan && <button type="button" className="kdn-sumb-cta" onClick={onOpenPlan}>수시 지원 구성 열기</button>}</div>
       </div>
       <div className="kdn-sumb-scale">
-        <div className="kdn-sumb-scale-head"><span>9등급으로 바꾼 위치 · {methodText}</span><span>1이 가장 좋아요</span></div>
+        <div className="kdn-sumb-scale-head"><span>9등급으로 바꾼 위치 · {methodText}</span></div>
         {/* 눈금(다시): 1~9를 8칸 둥근 띠로, 지금 값은 동그라미 + 말풍선, 예상 범위는 주황 테두리 띠, 기존 환산은 속 빈 원. 숫자는 띠 아래에만 */}
         <div className="kdn-gauge" role="img" aria-label={`9등급 환산 ${ok(grade9) ? fmt(grade9) : "없음"}${range ? `, 예상 ${range[0].toFixed(2)}에서 ${range[1].toFixed(2)}` : ""}${ok(legacy) ? `, 기존 환산 ${fmt(legacy)}` : ""}`}>
           <div className="trk" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className={ok(grade9) && Number(grade9) >= i + 1 && Number(grade9) < i + 2 ? "in" : ""} />)}</div>

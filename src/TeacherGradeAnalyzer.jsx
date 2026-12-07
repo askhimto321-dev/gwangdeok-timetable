@@ -2176,7 +2176,7 @@ function GradeForecast({ rows = [], written = [], areas = [], plannedWritten = [
     {Math.abs((weightTotal.total || 0) - 100) > 1e-9 && <p className="kdn-fc-warn">반영비율 합계가 {weightTotal.total}%예요. 2단계에서 예정 시험·수행 영역까지 넣어 100%로 맞추면 더 정확해요.</p>}
     {!items.length ? <p className="kdn-fc-warn">반영비율이 있는 시험·수행 영역이 없어요. 2단계에서 정기시험·수행평가 영역(예정 포함)과 비율을 넣어 주세요.</p> : <div className="fc-grid">
       <section className="fc-card fc-as" aria-label="가정">
-        <header><h3>가정</h3><span>점수가 아직 없는 시험·영역</span></header>
+        <header><h3>가정</h3></header>
         {items.map(item => { const c = conf(item.key); const n = result.filter(row => overwrite || asNumber(scoreOf(row, item)) == null).length; const kind = item.kind === "w" || item.kind === "pw" ? "w" : "p";
           return <div key={item.key} className={`fc-item is-${kind}`}>
             <div className="t"><b>{item.title}</b><em>{item.weight}% · 만점 {item.max}</em></div>
@@ -2194,7 +2194,7 @@ function GradeForecast({ rows = [], written = [], areas = [], plannedWritten = [
         </footer>
       </section>
       <section className="fc-card fc-main" aria-label="예상 결과">
-        <header><h3>예상 학기말 점수 분포</h3><span>저장하지 않아요</span></header>
+        <header><h3>예상 학기말 점수 분포</h3></header>
         <ForecastHistogram scores={result.map(row => row.fTotal)} now={now} cuts={cuts} gradeSystem={settings.gradeSystem} />
         <div className="fc-cuts" style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
           <span title={index < cutRows.length - 1 ? `${item.grade}등급이 되는 가장 낮은 점수` : "가장 낮은 점수"}>{index < cutRows.length - 1 ? `${item.grade}등급 컷` : "최저점"}</span>
