@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-08-e",
+    date: "2026-12-08",
+    title: "머리 띠 모양: HUD 계열 4가지",
+    items: [
+      { audience: "all", text: "‘머리 띠 모양’을 HUD 청록 · HUD 뜻 색 · HUD 앰버 · HUD 라이트 · 터미널로 정리했어요. 숫자는 미래 느낌 글꼴(Rajdhani)로 보여 줘요." },
+    ],
+  },
+  {
     id: "2026-12-08-d",
     date: "2026-12-08",
     title: "머리 띠 모양 고르기(미래 도시 시안)",
