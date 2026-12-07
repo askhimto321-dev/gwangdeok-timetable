@@ -12,6 +12,8 @@ import { booksForAssignment } from "./lessonStamps.js";
 import { loadExamples, exampleGroupFor, examplesFor, EXAMPLE_GROUPS } from "./sehtukExamples.js";
 import { loadStandards, matchStandardSubject, resolveStandardSubject, findStandards, standardLine } from "./standards2022.js";
 import TourGuide from "./TourGuide.jsx";
+import DetailHero from "./DetailHero.jsx";
+import { recordWindow } from "./recordDeadlines.js";
 import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, parseCheckSheet, parseEventSheets, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
 
 const DRAFT_PREFIX = "kd_rec_pending_v1:";
@@ -1805,7 +1807,12 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
   return <ReadOnlyContext.Provider value={readOnly}><div className={`krw${readOnly ? " is-readonly" : ""}`}>
     <style>{CSS}</style>
     {readOnly && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
-    <header className="krw-head">
+    {(() => { const w = recordWindow(); const before = w.toStart > 0, after = w.toEnd < 0; const label = before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`;
+      return <DetailHero tone="w" chip={`${grade}학년 · ${semester === "sem2" ? "2학기" : "1학기"}`} chipIcon={<FileText aria-hidden="true" />} title="생기부 업무" sub="칸마다 자동 저장 · 나이스 바이트 · 2026 기재요령 점검"
+        ring={{ value: before ? 0 : after ? 100 : w.pct, label, small: before ? "제출 시작" : after ? "제출 마감" : "마감까지", aria: `생기부 제출 ${w.from}부터 ${w.to}까지` }}
+        line={{ from: `${w.from} 제출 시작`, to: `${w.to} 마감`, pct: before ? 0 : after ? 100 : w.pct, hot: !before && !after && w.toEnd <= 3, mark: before ? false : "오늘" }}
+        stats={[["담임 반", `${canHomeroom ? classOptions.length : 0}개`], ["과세특 반", `${books.length}개`], ["제출 마감", w.to, !after && w.toEnd <= 3]]} />; })()}
+    <header className="krw-head is-hero">
       <div className="t"><b>생기부 업무 <span className="krw-scope-pill">{grade}학년 · {semester === "sem2" ? "2학기" : "1학기"}</span></b><small>칸마다 자동 저장 · 나이스 바이트 계산 · 2026 기재요령 점검 · 학년·학기는 위쪽에서 바꿔요</small></div>
       <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={`t-${key}`} onClick={() => pick(setTab, "kd_rec_tab_v1")(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
     </header>
@@ -1836,6 +1843,8 @@ const CSS = `
 .krw-head .t{display:grid;gap:2px}.krw-head .t b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:#fff}.krw-head .t small{font-size:13px;color:#cfccc5}
 .krw-scope-pill{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.14);color:#ffd8bf;font-size:12.5px;font-weight:800;vertical-align:3px}
 .krw-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(255,255,255,.08)}
+.krw-head.is-hero{padding:6px}.krw-head.is-hero::before,.krw-head.is-hero .t{display:none}.krw-head.is-hero .krw-tabs{flex:1}.krw-head.is-hero .krw-tabs button{flex:1}
+.krw>.kdhx{margin:0 0 10px}
 .krw-tabs button{display:grid;gap:1px;justify-items:start;padding:9px 18px;border:0;border-radius:12px;background:transparent;font:inherit;color:#cfccc5;cursor:pointer;text-align:left}
 .krw-tabs button b{font-size:15px;font-weight:800}.krw-tabs button small{font-size:11.5px;opacity:.85}
 .krw-tabs button[aria-selected="true"]{background:#fff;color:#17181d;box-shadow:0 4px 14px rgba(0,0,0,.25)}

@@ -4443,10 +4443,18 @@ const SHARED_NEW_CSS = `
   .kh-det .stats b.u{color:#e5484d}
   .kh-det .go{justify-self:stretch;justify-content:center;gap:8px;height:44px;border-radius:11px;background:var(--t);font-size:15px}
   .kh-det .go:hover{filter:brightness(.93)}
+  /* 밝은 화면도 어두운 화면처럼: 뜻 색으로 진하게 채운 머리 띠 + 흰 글자 + 흰 고리 */
+  .kh-det .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--t) 88%,#0b1220),color-mix(in srgb,var(--t) 62%,#0b1220));border-bottom:0;color:#fff}
+  .kh-det .hero h2{color:#fff}
+  .kh-det .hero .who2{color:rgba(255,255,255,.78)}
+  .kh-det .chip{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+  .kh-det .ring .bg{stroke:rgba(255,255,255,.2)}
+  .kh-det .ring .fg{stroke:#fff}
+  .kh-det .ring text{fill:#fff}
   :root[data-kd-ui="dark"] .kh-det .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--t) 22%,#14171c),#14171c)}
   :root[data-kd-ui="dark"] .kh-det .ring .bg{stroke:color-mix(in srgb,var(--t) 20%,#14171c)}
   :root[data-kd-ui="dark"] .kh-det .tline .trk{background:#232933}
-  :root[data-kd-ui="dark"] .kh-det .chip{color:#14171c}
+  :root[data-kd-ui="dark"] .kh-det .chip{background:var(--t);color:#14171c;box-shadow:none}:root[data-kd-ui="dark"] .kh-det .ring .fg{stroke:var(--t)}:root[data-kd-ui="dark"] .kh-det .ring text{fill:var(--t)}
   @media (prefers-reduced-motion:reduce){.kh-det .ring .fg{transition:none}}
   :root[data-kd-ui="dark"] .kh{--k-ink:#eef1f5;--k-soft:#c3cad4;--k-mute:#97a1ae;--k-line:#2c323b;--k-bg:#181c22;--k-sel:#1f2836;background:#14171c;box-shadow:none}
   :root[data-kd-ui="dark"] .kh-list,:root[data-kd-ui="dark"] .kh-det,:root[data-kd-ui="dark"] .kh-det .sub button{background:#14171c}

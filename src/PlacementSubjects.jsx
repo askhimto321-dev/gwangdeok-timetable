@@ -3,6 +3,7 @@
 import React from "react";
 import { BookOpen, Check, History, RotateCcw, Search, X } from "lucide-react";
 import { SUBJECT_AREAS, subjectArea } from "./curriculum.js";
+import DetailHero from "./DetailHero.jsx";
 import { rearrangeForClass, applyMove, realignToClass, misalignedStudents, applyRealign } from "./classPlacement.js";
 import { subjectCatalog, studentCourseCheck, sectionMembers, checkManualGroups, arrangeSubjectSet, applySubjectSet, trySubjectChange, applySubjectChange, resetSubjects, subjectDiff, courseIssueText } from "./classPlacement.js";
 
@@ -130,6 +131,10 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
       {L.map(l => { const here = sj.filter(t => String(t.sem) === sem && t.g === l); return <div key={l} className={`gc${blocked.includes(l) ? " bl" : ""}`} title={blocked.includes(l) ? `${x.cls}반은 ${l} 시간에 원반 수업` : ""}><i>{l}</i>{here.length ? here.map(t => <b key={t.n} data-k={subjectArea(t.n)} className={mark.has(t.n) ? "chg" : ""}>{t.n}{t.ox ? <small>원반 대신</small> : null}</b>) : <em>{blocked.includes(l) ? "원반 시간" : "-"}</em>}</div>; })}</div>; };
   return <div className="kps-modal" role="dialog" aria-modal="true" aria-label={`${name} 선택과목`} onClick={e => { if (e.target === e.currentTarget) onClose(); }}><style>{CSS}</style><div className="box">
     <header><b>{name}</b><span className="mono">{oldLabel(sid)} → {x.cls}반</span>{diff.length > 0 && <em>바꿈 {diff.length}</em>}<button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={16} /></button></header>
+    {(() => { const all = x.sj || []; const placed = all.filter(t => t.g).length; const ob = all.filter(t => t.g === "원반").length; const pct = all.length ? Math.round((placed / all.length) * 100) : 0;
+      return <DetailHero compact tone={Number(x.orig) !== Number(x.cls) ? "a" : "w"} chip={`${oldLabel(sid)} → ${x.cls}반`} chipIcon={<BookOpen aria-hidden="true" />} title={`${name} 선택과목`} sub={Number(x.orig) !== Number(x.cls) ? `${x.orig}반에서 옮김` : "처음 반 그대로"}
+        ring={{ value: pct, label: `${placed}/${all.length}`, small: "배치", aria: `과목 ${all.length}개 중 ${placed}개 배치` }}
+        stats={[["과목", `${all.length}개`], ["원반", `${ob}개`], ["A~E", `${placed - ob}개`], ["바꿈", `${diff.length}개`, diff.length > 0]]} />; })()}
     {canEdit && allCls.length > 1 && <div className="tocls"><label><span>옮길 반</span><select value={toCls} onChange={e => { setToCls(Number(e.target.value)); setPick({}); }}>{allCls.map(c => <option key={c} value={c}>{c === Number(x.cls) ? `${c}반 (지금)` : `${c}반${clsOk[c]?.check ? (clsOk[c].check.ok ? (clsOk[c].swapped?.length ? " · 원반 과목 바꾸면 가능" : " · 지금 과목으로 가능") : " · 과목 바꿔야 함") : ""}`}</option>)}</select></label>
       {moving && <span className="tc-note">과목을 바꾸면 {toCls}반 시간표에 맞게 A~E 그룹을 자동으로 짜고, 바꾸면서 {toCls}반으로 함께 옮겨요.</span>}</div>}
     {canEdit && !moving && realign && <div className={`res ${realign.check.ok ? "ok" : "bad"}`}><div className="rh"><b>{x.cls}반 시간표에 맞게 원반·A~E를 다시 짤 수 있어요</b><span>{Number(x.orig) !== Number(x.cls) ? `처음 ${x.orig}반 배치가 그대로 남아 있어요. ` : ""}{realign.swapped.length ? `원반 과목: ${realign.swapped.map(w => (w.from ? `${w.sem}학기 ${w.from} → ${w.to}` : `${w.sem}학기 ${w.to} 추가`)).join(", ")}` : ""}{!realign.check.ok ? ` · 남은 문제: ${realign.check.issues.map(courseIssueText).join(" · ")}` : ""}</span></div>

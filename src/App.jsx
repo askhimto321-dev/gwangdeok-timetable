@@ -34,6 +34,8 @@ const ClassSeparationTool = lazy(() => import("./ClassSeparationTool.jsx"));
 import TeacherPlanner, { PlannerHomeStrip, PlannerReminders, usePlannerData } from "./TeacherPlanner.jsx";
 import WorkRail, { RailBadge } from "./WorkRail.jsx";
 import ZoneTodayBand, { ClassWeekCard, ZoneHero } from "./ZoneToday.jsx";
+import { RECORD_DEADLINES } from "./recordDeadlines.js";
+import DetailHero from "./DetailHero.jsx";
 import SideRails from "./SideRails.jsx";
 // 내 일정 주인 키: 로그인한 본인(관리자가 다른 선생님 화면을 볼 때도 본인 것)
 const plannerOwnerOf = ({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) => { const user = loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin; return user ? `${loggedInTeacher ? "teacher" : loggedInDepartment ? "dept" : loggedInMonitor ? "monitor" : "admin"}.${user.id || user.name || ""}` : ""; };
@@ -4015,7 +4017,6 @@ const SHORTCUT_ILLOS = (() => {
 })();
 
 // 생기부 마감 띠: 입력 완료·제출 날짜와 D-day. 제출일이 지나면 저절로 사라집니다(날짜는 해마다 여기서 바꿔요).
-const RECORD_DEADLINES = [{ key: "submitStart", label: "생기부 제출 시작", date: "2026-12-07" }, { key: "submitEnd", label: "생기부 제출 마감", date: "2026-12-14" }];
 function RecordDeadlineStrip({ now = new Date(), onOpen }) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const items = RECORD_DEADLINES.map(item => { const d = new Date(`${item.date}T00:00:00`); return { ...item, d, left: Math.round((d.getTime() - today) / 86400000) }; });
@@ -5221,6 +5222,10 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
               <button type="button" style={styles.primaryBtn} onClick={() => setZoneMode(subjectTargets.length ? "subject" : homeroomTargets.length ? "homeroom" : "personal")}><Save size={13} /> 새 공지 작성</button>
             </div>
           </div>
+          {isNewUi() && authoredNotices.length > 0 && (() => { const todayIso = new Date().toISOString().slice(0, 10); const withDue = authoredNotices.filter(item => item.notice.dueDate); const open = withDue.filter(item => String(item.notice.dueDate) >= todayIso).length; const past = withDue.length - open; const pct = withDue.length ? Math.round((open / withDue.length) * 100) : 0; const attach = authoredNotices.filter(item => (item.notice.attachments || item.notice.files || []).length || item.notice.link).length;
+            return <DetailHero compact className="is-row" tone="a" chip={`${teacher.name} 선생님`} chipIcon={<Megaphone aria-hidden="true" />} title={`내가 올린 공지 ${authoredNotices.length}건`} sub="학년·학기 · 대상과 관계없이 모아 보여요"
+              ring={{ value: pct, label: `${open}건`, small: "마감 남음", aria: `마감이 있는 공지 ${withDue.length}건 중 ${open}건 진행 중` }}
+              stats={[["전체", `${authoredNotices.length}건`], ["마감 남음", `${open}건`], ["마감 지남", `${past}건`], ["첨부·링크", `${attach}건`]]} />; })()}
           {authoredNotices.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {authoredNotices.map(item => {
@@ -5746,20 +5751,18 @@ function MobileDayTimetable({ grid, slot, homeroomLabel }) {
   </div>);
 }
 function LiveLessonCard({ grid, slot }) {
-  if (!slot) return <section className="kdn-ttl is-off"><small>오늘 수업</small><b>지금은 수업 시간이 아니에요</b><span>주말이거나 오늘 수업이 끝났어요.</span></section>;
+  if (!slot) return <DetailHero compact className="kdn-ttl-x" tone="k" chip="오늘 수업" chipIcon={<ClockIcon aria-hidden="true" />} title="지금은 수업 시간이 아니에요" sub="주말이거나 오늘 수업이 끝났어요" />;
   const cell = grid?.[slot.day]?.[slot.pi];
   const now = new Date();
   const minutes = now.getHours() * 60 + now.getMinutes();
   const elapsed = slot.state === "now" ? Math.max(0, minutes - slot.start) : 0;
   const left = slot.state === "now" ? Math.max(0, LESSON_MINUTES - elapsed) : Math.max(0, slot.start - minutes);
   const place = !cell ? "" : cell.type === "move" ? [cell.roomLabel, cell.group && `이동수업 ${cell.group}`].filter(Boolean).join(" · ") : (cell.location || "우리 반 교실");
-  return <section className="kdn-ttl">
-    <div className="k"><span className={slot.state === "now" ? "live" : "next"}>{slot.state === "now" ? "● 지금" : "다음 수업"}</span><small>{slot.period}교시 · {clockText(slot.start)}–{clockText(slot.start + LESSON_MINUTES)}</small></div>
-    <b>{cell ? (cell.displaySubject || cell.subject) : "수업 없음"}</b>
-    {place && <span className="pl">📍 {place}</span>}
-    {slot.state === "now" && <div className="bar"><i style={{ width: `${Math.min(100, (elapsed / LESSON_MINUTES) * 100)}%` }} /></div>}
-    <div className="ft"><span>{slot.state === "now" ? `${elapsed}분 지남` : "시작까지"}</span><b>{left}분 {slot.state === "now" ? "남음" : ""}</b></div>
-  </section>;
+  const pct = slot.state === "now" ? Math.round(Math.min(100, (elapsed / LESSON_MINUTES) * 100)) : 0;
+  return <DetailHero compact className="kdn-ttl-x" tone={slot.state === "now" ? "r" : "w"} chip={slot.state === "now" ? "지금" : "다음 수업"} chipIcon={<ClockIcon aria-hidden="true" />} title={cell ? (cell.displaySubject || cell.subject) : "수업 없음"} sub={place}
+    ring={{ value: slot.state === "now" ? pct : 0, label: `${left}분`, small: slot.state === "now" ? "남음" : "뒤 시작", aria: slot.state === "now" ? `${left}분 남음` : `${left}분 뒤 시작` }}
+    line={slot.state === "now" ? { from: clockText(slot.start), to: clockText(slot.start + LESSON_MINUTES), pct, mark: "지금" } : null}
+    stats={[["교시", `${slot.period}교시`], ["시작", clockText(slot.start)], ["끝", clockText(slot.start + LESSON_MINUTES)]]} />;
 }
 function TodayRoute({ grid, slot, homeroomLabel }) {
   const dayIdx = slot ? DAYS.indexOf(slot.day) : new Date().getDay() - 1;
@@ -6556,8 +6559,11 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
     { group: "소통·설정", key: "feedback", icon: <Bug size={20} />, tone: openFeedback ? "red" : "green", title: "건의·버그", value: openFeedback ? `미처리 ${openFeedback}` : "모두 처리", sub: `전체 ${(db.feedback || []).length}건`, todo: openFeedback > 0 },
   ];
   const todos = cards.filter(card => card.todo);
+  const readyPct = Math.round(((cards.length - todos.length) / cards.length) * 100);
   return <div className="kdn-ah">
-    {/* 확인할 일: 진한 띠 대신 할 일 목록처럼 한 줄씩(무엇이 · 얼마나 · 바로 가기) */}
+    <DetailHero compact className="is-row" tone={todos.length ? "a" : "g"} chip={`${grade}학년 ${semLabel}`} chipIcon={<Settings aria-hidden="true" />} title={todos.length ? `확인할 일 ${todos.length}개` : "모두 준비됐어요"} sub="시간표 · 성적 · 대입 사례 · 계정 · 건의를 모아 봐요"
+      ring={{ value: readyPct, label: `${readyPct}%`, small: "준비", aria: `${cards.length}개 항목 중 ${cards.length - todos.length}개 준비됨` }}
+      stats={[["시간표 연결", classes.length ? `${linked}/${classes.length}` : "-", classes.length > 0 && linked < classes.length], ["성적", gradeStudents ? `${gradeStudents}명` : "없음", !gradeStudents], ["승인 대기", `${pending}명`, pending > 0], ["건의 미처리", `${openFeedback}건`, openFeedback > 0]]} />
     <section className="kdz-card kdz-todo kdn-ah-todo" aria-label="오늘 확인할 일">
       <h3 className="kdz-h">오늘 확인할 일 <small>{todos.length ? `${todos.length}개 · ${grade}학년 ${semLabel}` : `${grade}학년 ${semLabel}`}</small></h3>
       <ul>{todos.length ? todos.map(card => <li key={card.title}><span className="kdr-b dd hot">확인</span><span className="tx"><b>{card.title}</b><small>{card.value}{card.sub ? ` · ${card.sub}` : ""}</small></span><button type="button" data-kdn-bare className="go" onClick={() => onOpen(card.key)}>열기 <ArrowRight size={14} /></button></li>)
@@ -6675,7 +6681,14 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
   };
   const field = { display: "grid", gap: 6, fontSize: 13, fontWeight: 700, color: "#3a4150" };
   const input = { ...styles.cellInput, width: "auto", textAlign: "left", border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: "8px 10px", fontSize: 14 };
+  const calToday = new Date(); calToday.setHours(0, 0, 0, 0);
+  const upcoming = events.filter(event => event.date).map(event => ({ ...event, d: Math.round((new Date(`${event.date}T00:00:00`) - calToday) / 86400000) })).filter(event => event.d >= 0).sort((a, b) => a.d - b.d);
+  const nextCal = upcoming[0];
+  const semStartIso = sem2Start && new Date(`${sem2Start}T00:00:00`) <= calToday ? sem2Start : sem1Start;
   return <div style={{ display: "grid", gap: 16 }}>
+    {isNewUi() && <DetailHero compact className="is-row" tone="g" chip="학사일정" chipIcon={<Calendar aria-hidden="true" />} title={nextCal ? nextCal.label : "다가오는 일정이 없어요"} sub={nextCal ? `${Number(nextCal.date.slice(5, 7))}월 ${Number(nextCal.date.slice(8))}일${nextCal.endDate ? ` – ${Number(nextCal.endDate.slice(5, 7))}월 ${Number(nextCal.endDate.slice(8))}일` : ""}` : "아래에서 일정을 더해 주세요"}
+      ring={nextCal ? { value: Math.max(0, 100 - Math.min(100, nextCal.d * 100 / 30)), label: nextCal.d === 0 ? "D-DAY" : `D-${nextCal.d}`, small: "30일 안", aria: `${nextCal.label}까지 ${nextCal.d}일` } : null}
+      stats={[["전체 일정", `${events.length}개`], ["30일 안", `${upcoming.filter(event => event.d <= 30).length}개`], ["학기 시작", semStartIso ? `${Number(semStartIso.slice(5, 7))}.${Number(semStartIso.slice(8))}` : "-"]]} />}
     <div style={{ ...styles.card, border: `1.5px dashed ${COLORS.line}` }}>
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>학사일정 파일로 불러오기</div>
       <p style={{ ...styles.pMuted, marginTop: 0 }}>엑셀(.xlsx)·CSV 첫 시트에 <b>날짜 · 종료일 · 일정 · 구분</b> 열이 있으면 일정 목록을 한 번에 바꿉니다. 여러 날 일정(정기시험 등)은 종료일을 넣으면 기간 전체가 반영되고, '개학식' 일정으로 학기 기준일도 채워집니다. 불러온 뒤 확인하고 저장하세요.</p>

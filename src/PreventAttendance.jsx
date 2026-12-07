@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
+import DetailHero from "./DetailHero.jsx";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
@@ -135,6 +136,11 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
         <div className="big"><span>남은 등교일</span><b>{endDate ? `${leftDays}일` : "-"}</b></div>
       </div>
     </div>
+    {sids.length > 0 && (() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
+      return <DetailHero tone="m" chip={`${grade}학년 최성보`} chipIcon={<ClipboardCheck aria-hidden="true" />} title="출결 · 예방지도 · 추가학습" sub={data.baseDate ? `출결 기준일 ${md(data.baseDate)}` : ""}
+        ring={endDate ? { value: pct, label: `${leftDays}일`, small: "등교일 남음", aria: `학기 ${pct}% 지남 · 남은 등교일 ${leftDays}일` } : null}
+        line={startIso && endDate ? { from: md(startIso), to: `${md(endDate)} 마지막 수업`, pct, hot: leftDays <= 10 } : null}
+        stats={[["학생", `${sids.length}명`], ["미도달", `${failN}건`, failN > 0], ["위험", `${riskN}건`, riskN > 0], ["예방지도 차시", `${sessN}개`]]} />; })()}
     {flowOpen && <FlowGuide cur={cur} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
     <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
     {prev && <div className="kpa-back"><button type="button" data-kdn-bare onClick={back} title="바로 전에 보던 화면으로 돌아가요"><ArrowLeft size={15} /> 이전 화면<span>{placeOf(prev)}</span></button></div>}

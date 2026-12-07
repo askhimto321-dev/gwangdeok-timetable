@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { isNewUi } from "./uiMode.js";
 import WorkRail from "./WorkRail.jsx";
+import DetailHero from "./DetailHero.jsx";
 
 // 새 UI: 현재 환산 점수를 막대로, 이수 기준 40%를 흰 세로선으로 보여줍니다(화면 전용).
 // 회색 바탕은 아직 실시·입력되지 않은 평가 비율(100 - 반영된 비율)입니다.
@@ -307,6 +308,10 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     </div>
     {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance grade={grade} siteDb={db} accounts={accounts} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
     {panelMode==="status"&&<>
+    {isNewUi()&&!!allWorkspaces.length&&(()=>{const failN=scopedRows.filter(row=>row.overallStatus==="fail").length;const riskN=scopedRows.filter(row=>row.overallStatus==="risk").length;const okPct=scopedRows.length?Math.round(((scopedRows.length-failN-riskN)/scopedRows.length)*100):0;const students=new Set(scopedRows.map(row=>row.sid)).size;
+      return <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년 전체`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"
+        ring={{value:okPct,label:`${okPct}%`,small:"충족",aria:`판정 ${scopedRows.length}건 중 ${okPct}% 충족`}}
+        stats={[["과목",`${allWorkspaces.length}개`],["학생",`${students}명`],["주의",`${riskN}건`,riskN>0],["미도달",`${failN}건`,failN>0]]}/>;})()}
     {isNewUi()&&!!allWorkspaces.length&&<div className="kdn-search-steps kdn-substeps no-minimum-dashboard-print" role="tablist" aria-label="최성보 현황 페이지" style={{margin:"4px 0 14px"}}>
       {[["overview","요약 · 주의 대상",`주의·미도달 ${attentionRows.length}건`],["detail","학생별 최종 확인",`${visibleRows.length}건`],...(canManageAttendance?[["attendance","출결 일괄 반영","학급별 출결 처리"]]:[])].map(([key,label,note],index)=><button key={key} type="button" role="tab" aria-selected={minPage===key} className={minPage===key?"is-active":""} onClick={()=>setMinPage(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}
     </div>}
