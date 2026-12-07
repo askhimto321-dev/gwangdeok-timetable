@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-07-h",
+    date: "2026-12-07",
+    title: "넓은 화면 가운데 맞춤",
+    items: [
+      { audience: "staff", text: "넓은 모니터(1500px 이상)에서 업무 화면이 왼쪽 메뉴 쪽으로 붙어 보이던 것을 고쳤어요. 이제 왼쪽 메뉴와 화면 오른쪽 끝(오른쪽 패널이 있으면 그 패널) 사이 한가운데에 놓여요." },
+    ],
+  },
+  {
     id: "2026-12-07-g",
     date: "2026-12-07",
     title: "선생님 ZONE 홈 교시 띠 정리",

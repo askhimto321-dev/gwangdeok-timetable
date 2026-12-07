@@ -3526,16 +3526,15 @@ const SHARED_NEW_CSS = `
   @media (min-width:761px){
     .kdn-app:has(.kdr-rail){--kdr-w:212px;padding-left:var(--kdr-w)!important}
     .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * var(--kdr-w))}
-    /* 오른쪽 패널이 켜진 넓은 화면: 왼쪽도 같은 폭(296px)을 비워 가운데 내용이 위쪽 메뉴와 같은 한가운데에 오게 합니다. */
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){padding-left:296px!important}
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:-296px}
+    /* 오른쪽 패널이 켜진 넓은 화면: 왼쪽 메뉴와 오른쪽 패널 사이 한가운데(양쪽 틈 같게) */
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){padding-left:calc(var(--kdr-w) + 16px)!important}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * (var(--kdr-w) + 16px))}
     .kdn-app:has(.kdr-rail) .kdn-rail.is-left{display:none!important}
     .kdr-rail{display:block;position:fixed;left:0;top:var(--kdr-top,68px);bottom:0;z-index:31;width:var(--kdr-w,212px);background:#23262e;color:#d6d9df;border-right:1px solid #1b1d23;box-sizing:border-box}
     .kdn-app:has(.kdr-rail) .kd-tz-toolbar,.kdn-app:has(.kdr-rail) .kdn-wtabs,.kdn-app:has(.kdr-rail) .kdn-admin-layout>.kdn-admin-nav{display:none!important}
     .kdn-app:has(.kdr-rail) .kdn-work-bar>div{padding-bottom:12px!important}
   }
-  /* 오른쪽 패널이 없는 넓은 화면: 오른쪽도 메뉴 폭만큼 비워 내용이 화면 한가운데에 오게(내용 최대 폭은 그대로) */
-  @media (min-width:1500px){:root:not([data-kd-rails="on"]) .kdn-app:has(.kdr-rail){padding-right:var(--kdr-w)!important}:root:not([data-kd-rails="on"]) .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-right:calc(-1 * var(--kdr-w))}}
+  /* 오른쪽 패널이 없을 때는 메뉴 오른쪽 남은 공간의 한가운데에 내용을 둬요(오른쪽에 메뉴 폭만큼 비우면 왼쪽으로 쏠려 보여서 뺌) */
   @media (min-width:761px) and (max-width:1200px){.kdn-app:has(.kdr-rail){--kdr-w:200px}.kdr-item{gap:9px;padding:0 10px;font-size:14.5px}.kdr-b{padding:0 6px}}
   :root[data-kd-ui="dark"] .kdr-rail{background:#0d0e12;border-right-color:#22242b}
   .kdr-scroll{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:16px 0 20px 10px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#454a55 transparent}
