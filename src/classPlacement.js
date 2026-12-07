@@ -356,6 +356,18 @@ export function rearrangeForClass(placement, sid, sj, cls, { swapOb = false } = 
       lost.forEach(n => { if (!missing.length || obT.includes(n)) return; const m = missing.shift(); swapped.push({ sem, from: n, to: m }); changed = true; sj = sj.map(x => (String(x.sem) === sem && x.n === n ? { sem: x.sem, n: m, g: "원반" } : x)); });
     });
     if (changed) check = run(sj);
+    // 원반 시간이 비어 있으면(그 시간에 듣는 과목이 없음): 새 반 원반 과목을 더해요
+    let added = false;
+    Object.keys(rm.letters).forEach(sem => {
+      const obT = rm.ob?.[to]?.[sem] || []; if (!obT.length) return;
+      const L = rm.letters[sem] || []; const blocked = L.filter(l => !(rm.part?.[sem]?.[l] || []).map(Number).includes(to));
+      const mine = sj.filter(x => String(x.sem) === sem); if (!mine.length) return;
+      const slots = (L.length - blocked.length) + obT.length;
+      const missing = obT.filter(n => !mine.some(x => x.n === n));
+      let room = slots - mine.length;
+      missing.forEach(m => { if (room <= 0) return; room -= 1; swapped.push({ sem, from: "", to: m }); sj = [...sj, { sem, n: m, g: "원반" }]; added = true; });
+    });
+    if (added) check = run(sj);
   }
   if (!check) return { check: null, sj, swapped };
   const next = sj.map(x => {
@@ -378,7 +390,7 @@ export function realignToClass(placement, sid, { swapOb = true } = {}) {
 }
 // 반을 옮긴 학생 중 다시 짤 것이 있는 학생: [[학번, realignToClass 결과]]
 export function misalignedStudents(placement) {
-  return Object.entries(placement?.students || {}).filter(([, x]) => Number(x.cls) !== Number(x.orig)).map(([id]) => [id, realignToClass(placement, id)]).filter(([, r]) => r);
+  return Object.entries(placement?.students || {}).filter(([, x]) => Number(x.cls) !== Number(x.orig) || x.sj0).map(([id]) => [id, realignToClass(placement, id)]).filter(([, r]) => r);
 }
 // 다시 짠 배치 저장(기록: 반에 맞게 다시 배치)
 export function applyRealign(placement, { sid, sj, by = "", at = new Date().toISOString() }) {
