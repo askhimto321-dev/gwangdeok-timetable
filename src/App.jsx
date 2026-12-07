@@ -3567,7 +3567,6 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
         </DetailHero></div>; })()}
     </section>
     {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}
-    <p className="kdz5-credit">{HOME_PHOTO_CREDIT}</p>
   </div>;
 }
 
@@ -3778,7 +3777,15 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
           </div>
         </div>
       </section>}
-      {shortcuts.length > 0 && <section aria-labelledby="kdn-dash-shortcuts" className={student ? "" : "kdh-shortcuts"} style={{ ...dash.shortcuts, marginTop: exam ? 16 : 28, gap: 12 }}>
+      {shortcuts.length > 0 && !student && <section aria-labelledby="kdn-dash-shortcuts" className="kdhx t-k kdb-p kdb-dock">
+        <div className="hero"><div className="tx"><span className="chip"><LayoutGrid aria-hidden="true" />메뉴</span><h3 id="kdn-dash-shortcuts">바로가기</h3></div>{exam && <span className="kdb-dock-tag">{exam.phase === "after" ? "성적 처리 기간" : "시험 기간"}</span>}</div>
+        <div className="body">
+          {exam && examZone.length > 0 && <div className="kdb-tiles is-zone" style={{ "--n": Math.min(examZone.length, 4) }}>{examZone.map((item, index) => <button key={item.key} type="button" data-kdn-bare className="kdb-tile" onClick={item.onClick}><span className="no">{String(index + 1).padStart(2, "0")}</span><b>{item.title}</b><small>{item.text}</small><ArrowRight size={16} className="ar" aria-hidden="true" /></button>)}</div>}
+          <div className="kdb-tiles" style={{ "--n": listedShortcuts.length <= 6 ? listedShortcuts.length : Math.ceil(listedShortcuts.length / 2) }}>{listedShortcuts.map((item, index) => <button key={item.key} type="button" data-kdn-bare className="kdb-tile" onClick={item.onClick} title={item.text}>
+            <span className="no">{String((exam ? examZone.length : 0) + index + 1).padStart(2, "0")}</span>{item.icon && <span className="ic" aria-hidden="true">{item.icon}</span>}<b>{item.title}</b><small>{(item.chips || [item.text]).join(" · ")}</small><ArrowRight size={16} className="ar" aria-hidden="true" /></button>)}</div>
+        </div>
+      </section>}
+      {shortcuts.length > 0 && student && <section aria-labelledby="kdn-dash-shortcuts" className={student ? "" : "kdh-shortcuts"} style={{ ...dash.shortcuts, marginTop: exam ? 16 : 28, gap: 12 }}>
         <h2 id="kdn-dash-shortcuts" style={dash.h2}>바로가기{exam && <small className="kdn-dash-zone-note">시험 기간이라 성적 메뉴를 앞으로 꺼냈어요</small>}</h2>
         <div style={exam ? { ...dash.grid, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" } : dash.grid}>
           {exam && <div className="kdn-dash-zone">
@@ -3831,7 +3838,7 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
   // 시간대마다 교실 사진(수업 전 아침 교실 · 수업 시간 밝은 교실 · 방과 후 의자 올린 교실). public/home/ — 광덕고 사진으로 바꿀 자리
   const photo = weekend || mins >= DAY_END ? "after" : mins < DAY_START ? "morning" : "class";
   return <section className="kdb" aria-label="오늘">
-    <div className="kdb-board is-photo">
+    <div className="kdb-board is-photo" title={HOME_PHOTO_CREDIT}>
       <img className="kdb-photo" src={`/home/${photo}.jpg`} srcSet={`/home/${photo}-960.jpg 960w, /home/${photo}.jpg 1280w`} sizes="(max-width: 900px) 100vw, 1280px" alt="" aria-hidden="true" decoding="async" />
       <i className="kdb-shade" aria-hidden="true" />
       <div className="kdb-top">
@@ -3850,21 +3857,23 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
         <div className="lbl">{PERIODS.map(p => <span key={p.no} style={{ left: pos(p.start) }}><b>{p.no}교시</b>{p.t}</span>)}<span className="lunch" style={{ left: pos(12 * 60 + 30) }}>점심</span></div>
       </div>
     </div>
-    <div className="kdb-row">
-      <section className="kdb-card" aria-labelledby="kdb-ev-h">
-        <header><h2 id="kdb-ev-h">다가오는 일정</h2><button type="button" data-kdn-bare className="kdb-link" onClick={() => fireOverlay("kd:calendar")}>학사일정 달력 <ArrowRight size={15} /></button></header>
-        {events.length ? <ul className="kdb-ev">{events.map(event => { const t = md2(event.start); return <li key={`${event.date}-${event.label}`} className={/시험|고사|평가/.test(event.label) ? "is-exam" : ""}>
-          <span className="d"><small>{t.m}월</small><b>{t.d}</b></span><span className="l"><b>{event.label}</b><small>{t.w}요일{event.ongoing ? " · 진행 중" : ""}</small></span>
-          <em className={event.ongoing ? "now" : event.days <= 7 ? "soon" : ""}>{event.ongoing ? "진행 중" : event.days === 0 ? "오늘" : `D-${event.days}`}</em></li>; })}</ul>
-          : <p className="none">45일 안에 등록된 학사일정이 없어요.</p>}
+    <div className="kdb-row is-hud">
+      <section className="kdhx t-w kdb-p kdb-tl" aria-labelledby="kdb-ev-h">
+        <div className="hero"><div className="tx"><span className="chip"><Calendar aria-hidden="true" />학사일정</span><h3 id="kdb-ev-h">다가오는 일정</h3></div><button type="button" data-kdn-bare className="kdb-hlink" onClick={() => fireOverlay("kd:calendar")}>달력 <ArrowRight size={14} /></button></div>
+        <div className="body">{events.length ? <ol className="kdb-tline">{events.map(event => { const t = md2(event.start); const hot = event.ongoing || event.days <= 7; return <li key={`${event.date}-${event.label}`} className={`${/시험|고사|평가/.test(event.label) ? "is-exam" : ""}${hot ? " is-hot" : ""}`}>
+          <i className="node" aria-hidden="true" /><span className="dt"><b>{t.m}.{t.d}</b><small>{t.w}</small></span><span className="lb">{event.label}</span>
+          <em>{event.ongoing ? "진행 중" : event.days === 0 ? "오늘" : `D-${event.days}`}</em></li>; })}</ol>
+          : <p className="none">45일 안에 등록된 학사일정이 없어요.</p>}</div>
       </section>
       <HomeDueCard now={now} exam={exam} onExam={onExam} onOpenRecords={onOpenRecords} />
-      <section className="kdb-card kdb-st" aria-label="학생 바로 찾기">
-        <DashboardStudentCard student={openStudent} onSearch={() => onNavigate("grades", { focusSearch: true })} onOpenStudentView={onOpenStudentView} />
-        <button type="button" data-kdn-bare className="kdb-link" onClick={() => onOpenStudentView("susiNaviBeta")}>2027 수시 NAVI <ArrowRight size={15} /></button>
+      <section className="kdhx t-g kdb-p kdb-find2" aria-label="학생 바로 찾기">
+        <div className="hero"><div className="tx"><span className="chip"><Search aria-hidden="true" />학생 찾기</span><h3>{openStudent ? (openStudent.name || "이름 미등록") : "학생 바로 찾기"}</h3>{openStudent && <span className="sub">{[openStudent.sid, openStudent.classLabel].filter(Boolean).join(" · ")}</span>}</div></div>
+        <div className="body">
+          <button type="button" data-kdn-bare className="kdb-console" onClick={() => onNavigate("grades", { focusSearch: true })}><span className="pr">›</span><span className="ph">학번이나 이름 검색</span><kbd>Enter</kbd></button>
+          <div className="kdb-qlinks">{(openStudent ? [["grades", "성적 리포트"], ["consultation", "관심대학 · 상담"], ["susiNaviBeta", "NAVI 분석"], ["timetable", "개인 시간표"]] : [["susiNaviBeta", "2027 수시 NAVI"]]).map(([view, label]) => <button key={view} type="button" data-kdn-bare onClick={() => onOpenStudentView(view)}>{label}<ArrowRight size={14} aria-hidden="true" /></button>)}</div>
+        </div>
       </section>
     </div>
-    <p className="kdb-credit">{HOME_PHOTO_CREDIT}</p>
   </section>;
 }
 const PHOTO_CREDIT = "배경 사진: Sanjo, Wikimedia Commons, CC BY-SA 4.0";
@@ -3883,19 +3892,20 @@ function HomeDueCard({ now, exam, onExam, onOpenRecords }) {
   if (!exam && !recs.length) return null;
   const dLabel = left => left === 0 ? "오늘" : `D-${left}`;
   const examTitle = !exam ? "" : exam.phase === "before" ? exam.label : exam.phase === "today" ? `${exam.label} · 시험 중` : `${exam.label} · 성적 처리`;
-  return <section className="kdb-card kdb-due" aria-label="시험과 마감">
-    {exam && <div className="ex">
-      <span className="dd"><b>{exam.phase === "after" ? "끝" : exam.dLabel === "D-day" ? "D-DAY" : exam.dLabel}</b><small>시험</small></span>
-      <div className="tx"><b>{examTitle}</b><span>{range}</span>
-        <span className="days" aria-hidden="true">{days.map(day => <i key={day.t} className={day.state} />)}</span></div>
-    </div>}
-    {exam && onExam && <button type="button" data-kdn-bare className="kdb-go" onClick={onExam}>성적 산출 열기 <ArrowRight size={15} /></button>}
-    {recs.length > 0 && <>
-      <h2>생기부 마감</h2>
-      <ul className="rc">{recs.slice(0, 2).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{fmt(item.d.getTime())}</small></span><em>{dLabel(item.left)}</em></li>)}</ul>
-      <button type="button" data-kdn-bare className="kdb-link" onClick={onOpenRecords}>생기부 업무 열기 <ArrowRight size={15} /></button>
-    </>}
-  </section>;
+  const doneDays = days.filter(day => day.state === "done").length;
+  const exPct = days.length ? Math.round(((doneDays + (days.some(day => day.state === "today") ? 0.5 : 0)) / days.length) * 100) : 0;
+  const recNext = recs[0];
+  const recList = recs.length > 0 && <ul className="kdb-rc">{recs.slice(0, 2).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{fmt(item.d.getTime())}</small></span><em>{dLabel(item.left)}</em></li>)}</ul>;
+  if (!exam) return <DetailHero className="kdb-p" tone="w" chip="생기부" chipIcon={<FileText aria-hidden="true" />} title={recNext.label} sub={fmt(recNext.d.getTime())}
+    ring={{ value: Math.max(0, 100 - recNext.left * 10), label: dLabel(recNext.left), aria: `${recNext.label}까지 ${recNext.left}일` }}
+    action={{ label: "생기부 업무 열기", onClick: onOpenRecords }}>{recList}</DetailHero>;
+  return <DetailHero className="kdb-p" tone="r" chip={exam.phase === "after" ? "성적 처리" : "정기시험"} chipIcon={<FileSpreadsheet aria-hidden="true" />} title={examTitle} sub={range}
+    ring={{ value: exam.phase === "before" ? Math.max(4, 100 - (exam.d || 0) * 7) : exam.phase === "today" ? exPct : 100, label: exam.phase === "after" ? "끝" : exam.dLabel === "D-day" ? "D-DAY" : exam.dLabel, aria: `${exam.label} ${exam.dLabel}` }}
+    line={days.length > 1 ? { from: fmt(days[0].t), to: fmt(days[days.length - 1].t), pct: exam.phase === "after" ? 100 : exPct, mark: exam.phase === "today" ? "오늘" : false } : null}
+    stats={[["시험 일수", `${days.length}일`], ...(recNext ? [["생기부 마감", dLabel(recNext.left), recNext.left <= 3]] : [])]}
+    action={onExam ? { label: "성적 산출 열기", onClick: onExam } : null}>
+    {recList}{recList && <button type="button" data-kdn-bare className="kdb-hlink is-body" onClick={onOpenRecords}>생기부 업무 열기 <ArrowRight size={14} /></button>}
+  </DetailHero>;
 }
 const STAFF_HOME_CSS = `
 .kdh-credit{margin:0;font-size:13px;color:var(--kdn-muted);text-align:left}

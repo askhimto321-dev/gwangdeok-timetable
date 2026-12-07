@@ -145,7 +145,7 @@ export function ZoneHero({ chips = null, grid = null, names = {}, credit = "" })
   else if (state.kind === "before") { tag = "수업 전"; line = `1교시 ${first.from} 시작`; }
   else if (state.kind === "after") { tag = "방과 후"; line = `오늘 수업이 끝났어요 · 내일 1교시 ${first.from}`; }
   else { tag = "주말"; line = `월요일 1교시 ${first.from}`; }
-  return <section className={`kdh5${ready ? " is-ready" : ""}`} aria-label="오늘">
+  return <section className={`kdh5${ready ? " is-ready" : ""}`} aria-label="오늘" title={credit || undefined}>
     <img className="ph" src={`/home/${photo}.jpg`} srcSet={`/home/${photo}-960.jpg 960w, /home/${photo}.jpg 1280w`} sizes="(max-width: 900px) 100vw, 1280px" alt="" aria-hidden="true" decoding="async" />
     <div className="sh" aria-hidden="true" />
     <div className="tx">
