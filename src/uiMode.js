@@ -3529,6 +3529,11 @@ const SHARED_NEW_CSS = `
     /* 오른쪽 패널이 켜진 넓은 화면: 왼쪽 메뉴와 오른쪽 패널 사이 한가운데(양쪽 틈 같게) */
     :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){padding-left:calc(var(--kdr-w) + 16px)!important}
     :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * (var(--kdr-w) + 16px))}
+    /* 왼쪽 메뉴 오른쪽 공간에서 [내용 + 오른쪽 패널]을 한 덩어리로 가운데에: 내용 왼쪽 틈 = 패널 오른쪽 틈, 내용과 패널 사이는 24px.
+       --kdr-x = (화면 - 메뉴 - 내용 최대 1440 - 패널 260 - 사이 4 - 패널 바깥 20) / 2, 0 이상 */
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){--kdr-x:max(0px,calc((100vw - var(--kdr-w) - 1724px) / 2));padding-left:calc(var(--kdr-w) + var(--kdr-x))!important;padding-right:calc(284px + var(--kdr-x))!important}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * (var(--kdr-w) + var(--kdr-x)));margin-right:calc(-1 * (284px + var(--kdr-x)))}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail) .kdn-rail.is-right{right:calc(20px + var(--kdr-x))}
     .kdn-app:has(.kdr-rail) .kdn-rail.is-left{display:none!important}
     .kdr-rail{display:block;position:fixed;left:0;top:var(--kdr-top,68px);bottom:0;z-index:31;width:var(--kdr-w,212px);background:#23262e;color:#d6d9df;border-right:1px solid #1b1d23;box-sizing:border-box}
     .kdn-app:has(.kdr-rail) .kd-tz-toolbar,.kdn-app:has(.kdr-rail) .kdn-wtabs,.kdn-app:has(.kdr-rail) .kdn-admin-layout>.kdn-admin-nav{display:none!important}

@@ -317,7 +317,7 @@ export function rearrangeForClass(placement, sid, sj, cls, { swapOb = false } = 
   const s = placement?.students?.[sid]; if (!s || !Array.isArray(sj)) return { check: null, sj, swapped: [] };
   const rest = { ...placement, students: Object.fromEntries(Object.entries(placement.students).filter(([id]) => id !== sid)) };
   const rm = placement.rooms; const to = Number(cls); const swapped = [];
-  if (rm?.letters && to !== Number(s.cls)) {
+  if (rm?.letters) {
     const sec = new Set(rm.sections || []);
     const bySem = {};
     sj = sj.map(x => {
@@ -345,6 +345,25 @@ export function rearrangeForClass(placement, sid, sj, cls, { swapOb = false } = 
   });
   return { check, sj: next, swapped };
 }
+// 이미 옮긴 학생: 과목 그룹(원반·A~E)이 아직 처음 반 배치 그대로면 지금 반 시간표에 맞게 다시 짠 결과
+// 돌려주는 값: null(바꿀 것 없음) 또는 { sj, swapped, check }
+export function realignToClass(placement, sid, { swapOb = true } = {}) {
+  const s = placement?.students?.[sid]; if (!s || !Array.isArray(s.sj) || !placement.rooms?.letters) return null;
+  const r = rearrangeForClass(placement, sid, s.sj, Number(s.cls), { swapOb });
+  if (!r.check || JSON.stringify(r.sj) === JSON.stringify(s.sj)) return null;
+  return { sj: r.sj, swapped: r.swapped || [], check: r.check };
+}
+// 반을 옮긴 학생 중 다시 짤 것이 있는 학생: [[학번, realignToClass 결과]]
+export function misalignedStudents(placement) {
+  return Object.entries(placement?.students || {}).filter(([, x]) => Number(x.cls) !== Number(x.orig)).map(([id]) => [id, realignToClass(placement, id)]).filter(([, r]) => r);
+}
+// 다시 짠 배치 저장(기록: 반에 맞게 다시 배치)
+export function applyRealign(placement, { sid, sj, by = "", at = new Date().toISOString() }) {
+  const s = placement?.students?.[sid]; if (!s || !Array.isArray(sj)) return placement;
+  const id = `sc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const sems = Array.from(new Set(sj.map(x => String(x.sem))));
+  return { ...placement, students: { ...placement.students, [sid]: { ...s, sj, sj0: s.sj0 || s.sj } }, subjChanges: [...(placement.subjChanges || []), { id, sid, sem: sems.join("·"), from: { n: `${s.orig}반 배치`, g: "그대로" }, to: { n: `${s.cls}반에 맞게`, g: "자동" }, by, at }] };
+}
 // 맞바꿀 수 있는 학생: 대상 반 학생 중 우리 반으로 올 수 있는 학생(같은 성별 먼저)
 export function swapCandidates(placement, sid, to) {
   const s = placement?.students?.[sid]; if (!s) return [];
@@ -356,7 +375,7 @@ export function applyMove(placement, { sid, to, swap = "", by = "", at = new Dat
   const students = { ...placement.students }; const s = students[sid]; if (!s) return placement;
   const from = Number(s.cls); to = Number(to); if (from === to) return placement;
   // 새 반 시간표에 맞게 과목 그룹을 다시 배정(맞지 않으면 그룹은 그대로 두고 반만 옮겨요). 되돌릴 때를 위해 이전 그룹을 기록해요.
-  const regroup = (id, cls) => { const x = students[id]; if (!Array.isArray(x?.sj) || !placement.rooms?.letters) return null; const r = rearrangeForClass(placement, id, x.sj, cls, { swapOb: swapOb && id === sid }); return r.check?.ok && JSON.stringify(r.sj) !== JSON.stringify(x.sj) ? { before: x.sj, sj: r.sj } : null; };
+  const regroup = (id, cls) => { const x = students[id]; if (!Array.isArray(x?.sj) || !placement.rooms?.letters) return null; const r = rearrangeForClass(placement, id, x.sj, cls, { swapOb: swapOb && id === sid }); return r.check && JSON.stringify(r.sj) !== JSON.stringify(x.sj) ? { before: x.sj, sj: r.sj } : null; };
   const g1 = regroup(sid, to); const g2 = swap && students[swap] ? regroup(swap, from) : null;
   students[sid] = { ...s, cls: to, ...(g1 ? { sj: g1.sj } : {}) };
   if (swap && students[swap]) students[swap] = { ...students[swap], cls: from, ...(g2 ? { sj: g2.sj } : {}) };

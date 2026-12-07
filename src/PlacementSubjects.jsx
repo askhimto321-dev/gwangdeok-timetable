@@ -3,7 +3,7 @@
 import React from "react";
 import { BookOpen, Check, History, RotateCcw, Search, X } from "lucide-react";
 import { SUBJECT_AREAS, subjectArea } from "./curriculum.js";
-import { rearrangeForClass, applyMove } from "./classPlacement.js";
+import { rearrangeForClass, applyMove, realignToClass, misalignedStudents, applyRealign } from "./classPlacement.js";
 import { subjectCatalog, studentCourseCheck, sectionMembers, checkManualGroups, arrangeSubjectSet, applySubjectSet, trySubjectChange, applySubjectChange, resetSubjects, subjectDiff, courseIssueText } from "./classPlacement.js";
 
 // 과목 색: 2022 개정 교육과정 교과(군)별(curriculum.js subjectArea)
@@ -29,6 +29,8 @@ export default function PlacementSubjects({ placement, roster = {}, canEdit = fa
   const changedIds = Object.keys(students).filter(sid => students[sid].sj0 && subjectDiff(students[sid]).length);
   // 수강 불가: 과목을 바꿨거나 반을 옮긴 학생 중 지금 반 시간표가 안 맞는 학생
   const badMap = React.useMemo(() => { const m = new Map(); if (!placement?.rooms) return m; Object.entries(placement.students || {}).forEach(([id, x]) => { if (!x.sj0 && Number(x.cls) === Number(x.orig)) return; const k = studentCourseCheck(placement, id); if (k && !k.ok) m.set(id, k.issues); }); return m; }, [placement]);
+  // 반을 옮겼는데 원반·A~E 배치가 처음 반 그대로인 학생
+  const mis = React.useMemo(() => (placement?.rooms ? misalignedStudents(placement) : []), [placement]);
   const logs = placement?.subjChanges || [];
 
   if (!hasSj) return <section className="kps"><style>{CSS}</style><p className="kps-nil"><BookOpen size={16} /> 이 반편성 파일에는 학생별 과목 정보가 없어요. 과목 열이 있는 반편성 프로그램 파일('학생배정현황' 시트)을 '다시 올리기'로 올려 주세요.</p></section>;
@@ -71,6 +73,7 @@ export default function PlacementSubjects({ placement, roster = {}, canEdit = fa
       <label className="sel wide"><span>과목</span><select value={subj} onChange={e => setSubj(e.target.value)}><option value="">전체</option>{subjOptions.map(k => { const [sem, n] = k.split("|"); return <option key={k} value={k}>{sem}학기 {n} ({counts[k].n}명)</option>; })}</select></label>
       <button type="button" data-kdn-bare className={`tg${onlyChanged ? " on" : ""}`} aria-pressed={onlyChanged} onClick={() => setOnlyChanged(v => !v)}>{onlyChanged && <Check size={13} />}바꾼 학생 <b>{changedIds.length}</b></button>
       {canEdit && Object.values(students).some(x => x.sj0) && <button type="button" data-kdn-bare className="tg rsall" onClick={async () => { const ids = Object.keys(students).filter(id => students[id].sj0); if (!window.confirm(`과목·그룹을 바꾼 학생 ${ids.length}명을 모두 올린 엑셀(${placement.fileName || "반편성 파일"})대로 되돌릴까요?`)) return; await commit(p => Object.keys(p.students).filter(id => p.students[id].sj0).reduce((acc, id) => resetSubjects(acc, id), p), `${ids.length}명 과목을 엑셀대로 되돌렸어요.`); }}><RotateCcw size={13} /> 모두 엑셀대로</button>}
+      {canEdit && mis.length > 0 && <button type="button" data-kdn-bare className="tg re" title="반을 옮겼는데 원반·A~E 그룹이 처음 반 배치 그대로인 학생" onClick={async () => { if (!window.confirm(`반을 옮긴 학생 ${mis.length}명의 원반·A~E 배치를 지금 반 시간표에 맞게 다시 짤까요?\n지금 반 원반 시간에 원래 원반 과목 수업이 없으면 지금 반 원반 과목으로 바뀌어요.`)) return; await commit(p => misalignedStudents(p).reduce((acc, [id, r]) => applyRealign(acc, { sid: id, sj: r.sj, by: me.name }), p), `${mis.length}명 원반·A~E 배치를 지금 반에 맞게 다시 짰어요.`); }}>옮긴 학생 배치 다시 짜기 <b>{mis.length}</b></button>}
       {badMap.size > 0 && <button type="button" data-kdn-bare className={`tg bad${onlyBad ? " on" : ""}`} aria-pressed={onlyBad} onClick={() => setOnlyBad(v => !v)}>{onlyBad && <Check size={13} />}수강 불가 <b>{badMap.size}</b></button>}
       {(q || cls || old || subj || onlyChanged || onlyBad) ? <button type="button" data-kdn-bare className="clr" onClick={() => { setQ(""); setCls(0); setOld(0); setSubj(""); setOnlyChanged(false); setOnlyBad(false); }}>모두 지우기</button> : null}
     </div>
@@ -96,11 +99,12 @@ export default function PlacementSubjects({ placement, roster = {}, canEdit = fa
       onApplySet={async (sem, sj) => { await commit(p => applySubjectSet(p, { sid: edit, sem, sj, by: me.name }), `${nameOf(edit)} 학생 ${sem}학기 과목을 다시 골랐어요.`); }}
       onApply={async (sem, from, to, g, ox, sj, cls) => { await commit(p => { let q = applySubjectChange(p, { sid: edit, sem, from, to, g, ox, sj, by: me.name }); if (cls && Number(cls) !== Number(q.students[edit]?.cls)) q = applyMove(q, { sid: edit, to: cls, by: me.name, swapOb: true }); return q; }, `${nameOf(edit)} 학생 ${sem}학기 '${from}' → '${to}'(으)로 바꿨어요${cls && Number(cls) !== Number(students[edit]?.cls) ? ` · ${cls}반으로 옮김(그룹 자동 배정)` : ""}.`); }}
       onMoveOnly={async cls => { await commit(p => applyMove(p, { sid: edit, to: cls, by: me.name, swapOb: true }), `${nameOf(edit)} 학생을 ${cls}반으로 옮기고 과목 그룹을 그 반 시간표에 맞게 다시 짰어요.`); }}
+      onRealign={async sj => { await commit(p => applyRealign(p, { sid: edit, sj, by: me.name }), `${nameOf(edit)} 학생 원반·A~E 배치를 ${students[edit]?.cls}반에 맞게 다시 짰어요.`); }}
       onReset={async () => { if (!window.confirm(`${nameOf(edit)} 학생 과목을 처음 엑셀대로 되돌릴까요?`)) return; await commit(p => resetSubjects(p, edit), `${nameOf(edit)} 학생 과목을 처음대로 되돌렸어요.`); }} />}
   </section>;
 }
 
-function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, canEdit, onClose, onApply, onApplySet, onReset, onMoveOnly }) {
+function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, canEdit, onClose, onApply, onApplySet, onReset, onMoveOnly, onRealign }) {
   const [pick, setPick] = React.useState({}); // { 학기: { from, to } }
   const [reset, setReset] = React.useState({}); // { 학기: [고른 과목] } — 과목 다시 고르기
   const [manual, setManual] = React.useState({}); // { 학기: { letters: {그룹: 과목}, ob: [원반 과목] } } — 그룹 직접 넣기
@@ -113,6 +117,7 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
   const allCls = React.useMemo(() => Array.from(new Set(Object.values(placement?.students || {}).map(t => Number(t.cls)))).sort((a, b) => a - b), [placement]);
   const clsOk = React.useMemo(() => Object.fromEntries(allCls.map(c => [c, c === Number(x.cls) ? null : rearrangeForClass(placement, sid, x.sj || [], c, { swapOb: true })])), [allCls, placement, sid, x]);
   const moving = Number(toCls) !== Number(x.cls);
+  const realign = React.useMemo(() => realignToClass(placement, sid), [placement, sid]);
   const moveOnly = moving ? clsOk[toCls] : null;
   const diff = subjectDiff(x);
   const rm = placement?.rooms;
@@ -127,6 +132,9 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
     <header><b>{name}</b><span className="mono">{oldLabel(sid)} → {x.cls}반</span>{diff.length > 0 && <em>바꿈 {diff.length}</em>}<button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={16} /></button></header>
     {canEdit && allCls.length > 1 && <div className="tocls"><label><span>옮길 반</span><select value={toCls} onChange={e => { setToCls(Number(e.target.value)); setPick({}); }}>{allCls.map(c => <option key={c} value={c}>{c === Number(x.cls) ? `${c}반 (지금)` : `${c}반${clsOk[c]?.check ? (clsOk[c].check.ok ? (clsOk[c].swapped?.length ? " · 원반 과목 바꾸면 가능" : " · 지금 과목으로 가능") : " · 과목 바꿔야 함") : ""}`}</option>)}</select></label>
       {moving && <span className="tc-note">과목을 바꾸면 {toCls}반 시간표에 맞게 A~E 그룹을 자동으로 짜고, 바꾸면서 {toCls}반으로 함께 옮겨요.</span>}</div>}
+    {canEdit && !moving && realign && <div className={`res ${realign.check.ok ? "ok" : "bad"}`}><div className="rh"><b>{x.cls}반 시간표에 맞게 원반·A~E를 다시 짤 수 있어요</b><span>{Number(x.orig) !== Number(x.cls) ? `처음 ${x.orig}반 배치가 그대로 남아 있어요. ` : ""}{realign.swapped.length ? `원반 과목 바뀜: ${realign.swapped.map(w => `${w.sem}학기 ${w.from} → ${w.to}`).join(", ")}` : ""}{!realign.check.ok ? ` · 남은 문제: ${realign.check.issues.map(courseIssueText).join(" · ")}` : ""}</span></div>
+      {sems.map(sem => (x.sj || []).some(t => String(t.sem) === sem) && <div key={sem} className="mv-sem"><small>{sem}학기 · {x.cls}반 배치</small>{grid(sem, realign.sj, new Set([...realign.swapped.map(w => w.to), ...realign.sj.filter(t => { const was = (x.sj || []).find(y => String(y.sem) === String(t.sem) && y.n === t.n); return !was || was.g !== t.g || !!was.ox !== !!t.ox; }).map(t => t.n)]))}</div>)}
+      <div className="rf"><button type="button" data-kdn-bare className="go" disabled={busy} onClick={async () => { setBusy(true); await onRealign(realign.sj); setBusy(false); }}>이대로 다시 배치</button></div></div>}
     {canEdit && moving && moveOnly && <div className={`res ${!moveOnly.check || moveOnly.check.ok ? "ok" : "bad"}`}><div className="rh"><b>{!moveOnly.check || moveOnly.check.ok ? (moveOnly.swapped?.length ? `원반 과목만 ${toCls}반 것으로 바꾸면 옮길 수 있어요` : `지금 과목 그대로 ${toCls}반으로 옮길 수 있어요`) : `지금 과목으로는 ${toCls}반 시간표가 맞지 않아요`}</b>{moveOnly.swapped?.length > 0 && (!moveOnly.check || moveOnly.check.ok) && <span>원반 과목 바뀜: {moveOnly.swapped.map(w => `${w.sem}학기 ${w.from} → ${w.to}`).join(", ")}</span>}{moveOnly.check && !moveOnly.check.ok && <span>{moveOnly.check.issues.map(courseIssueText).join(" · ")} — 아래에서 과목을 바꿔 보세요</span>}</div>
       {(!moveOnly.check || moveOnly.check.ok) && <>{sems.map(sem => (x.sj || []).some(t => String(t.sem) === sem) && <div key={sem} className="mv-sem"><small>{sem}학기 · {toCls}반 배치</small>{grid(sem, moveOnly.sj, new Set((moveOnly.swapped || []).map(w => w.to)))}</div>)}<div className="rf"><button type="button" data-kdn-bare className="go" disabled={busy} onClick={async () => { setBusy(true); await onMoveOnly(toCls); setBusy(false); onClose(); }}>{toCls}반으로 옮기기</button></div></>}
     </div>}
@@ -207,6 +215,7 @@ const CSS = `
 .kps-tools .sel select{height:32px;border:0!important;background:transparent!important;font:inherit;font-size:13.5px;font-weight:800;color:var(--kdn-ink,#111827);cursor:pointer;max-width:240px;box-shadow:none!important}
 .kps-tools .tg{display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
 .kps-tools .tg b{min-width:18px;padding:0 6px;border-radius:99px;background:var(--kdn-surface-2,#f3f4f6);font-size:12px;text-align:center}
+.kps-tools .tg.re{color:var(--kdn-accent,#c2410c);border-color:color-mix(in srgb,var(--kdn-accent,#c2410c) 45%,transparent)}.kps-tools .tg.re b{background:color-mix(in srgb,var(--kdn-accent,#c2410c) 14%,transparent);padding:1px 7px;border-radius:999px}
 .kps-tools .tg.bad{color:#b91c1c;border-color:#fca5a5}.kps-tools .tg.bad b{background:#fee2e2;color:#b91c1c}.kps-tools .tg.bad.on{background:#fef2f2}
 .kps-grid tr.badr td.nm{box-shadow:inset 3px 0 0 #dc2626}.kps-grid .nm em.bad{background:#fee2e2;color:#b91c1c}
 .kps-tools .tg.rsall{color:#5b21b6}.kps-sum .src{padding:1px 8px;border-radius:99px;background:var(--kdn-surface-2,#f3f4f6);font-size:12px;color:var(--kdn-ink-soft,#4b5563)}
