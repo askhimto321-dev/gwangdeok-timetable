@@ -281,7 +281,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   return <div className="kdp">
     <style dangerouslySetInnerHTML={{ __html: CSS }} />
     <section className="kdp-head">
-      <div className="t"><b>내 일정</b><small>학사일정 위에 나만의 일정을 적고, 링크·파일도 붙여 두세요. 다른 선생님 화면에는 나오지 않아요(학생 개인정보는 적지 마세요){canAssign ? " · '일정 보내기'로 고른 선생님들 달력에 일정을 넣을 수 있어요" : ""}.</small></div>
+      <div className="t"><b>내 일정</b><small>나만 보는 일정이에요. 링크·파일도 붙일 수 있어요(학생 개인정보는 적지 마세요).</small></div>
       <div className="acts">
         {perm === "default" && <button type="button" className="kdp-btn" onClick={askPermission}><Bell size={15} />브라우저 알림 켜기</button>}
         {perm === "granted" && <span className="kdp-perm"><BellRing size={14} />브라우저 알림 켜짐</span>}
@@ -341,9 +341,9 @@ const CSS = `
 .kdp-btn.pri{background:var(--kdn-accent,#ea580c);border-color:var(--kdn-accent,#ea580c);color:#fff}.kdp-btn.sm{min-height:32px;padding:0 10px;font-size:13px}.kdp-btn.del{color:#b91c1c}.kdp-btn:disabled{opacity:.5;cursor:default}
 .kdp-perm{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,#16a34a 13%,transparent);color:#15803d;font-size:12.5px;font-weight:800}
 .kdp-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.kdp-stats div{display:grid;gap:2px;padding:12px 16px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);border-left:4px solid var(--kdn-line,#cbd5e1)}
+.kdp-stats div{display:grid;gap:2px;padding:12px 16px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff)}
 .kdp-stats small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b)}.kdp-stats b{font-size:24px;font-weight:850;line-height:1.1}
-.kdp-stats .hot{border-left-color:#ea580c}.kdp-stats .hot b{color:#ea580c}.kdp-stats .late{border-left-color:#dc2626}.kdp-stats .late b{color:#dc2626}.kdp-stats .recv{border-left-color:#7c3aed}.kdp-stats .recv b{color:#7c3aed}
+.kdp-stats .hot{border-color:color-mix(in srgb,#ea580c 45%,var(--kdn-line,#e2e8f0))}.kdp-stats .hot b{color:#ea580c}.kdp-stats .late{border-color:color-mix(in srgb,#dc2626 45%,var(--kdn-line,#e2e8f0))}.kdp-stats .late b{color:#dc2626}.kdp-stats .recv{border-color:color-mix(in srgb,#7c3aed 45%,var(--kdn-line,#e2e8f0))}.kdp-stats .recv b{color:#7c3aed}
 .kdp-views{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--kdn-surface-2,#f1f5f9);border:1px solid var(--kdn-line,#e2e8f0);justify-self:start}
 .kdp-views button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--kdn-muted,#64748b);cursor:pointer}
 .kdp-views button[aria-selected="true"]{background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);box-shadow:0 1px 4px rgba(15,23,42,.14)}.kdp-views small{padding:0 7px;border-radius:99px;background:var(--kdn-surface-2,#e2e8f0);font-size:12px}
@@ -368,7 +368,7 @@ const CSS = `
 .kdp-school{display:flex;flex-wrap:wrap;gap:6px}.kdp-school span{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;background:var(--kdn-surface-2,#f1f5f9);font-size:12.5px;font-weight:700}
 .kdp-list{display:grid;gap:8px}
 .kdp-day-item{display:grid;gap:4px}.kdp-day-item .gcal{justify-self:end;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--kdn-muted,#64748b);text-decoration:none}
-.kdp-item{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;padding:11px 13px;border-radius:12px;border:1px solid var(--kdn-line,#e2e8f0);border-left:4px solid var(--c);background:var(--kdn-surface,#fff)}
+.kdp-item{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;padding:11px 13px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--kdn-line,#e2e8f0));background:color-mix(in srgb,var(--c) 6%,var(--kdn-surface,#fff))}
 .kdp-item.compact{padding:8px 10px;gap:8px}
 .kdp-item .chk{display:grid;place-items:center;width:24px;height:24px;margin-top:1px;border-radius:7px;border:2px solid var(--c);background:transparent;color:#fff;cursor:pointer}.kdp-item .chk[aria-pressed="true"]{background:var(--c)}
 .kdp-item .body{display:grid;gap:4px;min-width:0}
@@ -382,7 +382,7 @@ const CSS = `
 .kdp-agenda .grp{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--kdn-line,#e2e8f0)}.kdp-agenda .grp:last-child{border-bottom:0;padding-bottom:0}
 .kdp-agenda .gh{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kdp-agenda .gh b{font-size:15px;font-weight:850}.kdp-agenda .gh em{font-style:normal;padding:1px 9px;border-radius:99px;background:color-mix(in srgb,#2563eb 13%,transparent);color:#1d4ed8;font-size:12px;font-weight:800}
 .kdp-agenda .grp.today .gh em{background:#ea580c;color:#fff}.kdp-agenda .grp.late .gh em{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b91c1c}
-.kdp-sent{display:grid;gap:8px;padding:14px 16px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);border-left:4px solid #7c3aed}
+.kdp-sent{display:grid;gap:8px;padding:14px 16px;border-radius:14px;border:1px solid color-mix(in srgb,#7c3aed 40%,var(--kdn-line,#e2e8f0));background:color-mix(in srgb,#7c3aed 5%,var(--kdn-surface,#fff))}
 .kdp-sent .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kdp-sent .top b{font-size:15px;font-weight:850}.kdp-sent .top em{font-style:normal;font-size:12.5px;color:var(--kdn-muted,#64748b)}.kdp-sent .sp{flex:1}
 .kdp-sent .prog{display:flex;align-items:center;gap:10px}.kdp-sent .prog span{flex:1;height:8px;border-radius:99px;background:var(--kdn-surface-2,#eef2f7);overflow:hidden}.kdp-sent .prog i{display:block;height:100%;background:#16a34a;border-radius:99px}.kdp-sent .prog small{font-size:12.5px;font-weight:800}
 .kdp-sent .who{display:flex;flex-wrap:wrap;gap:5px}.kdp-sent .who em{display:inline-flex;align-items:center;gap:3px;padding:2px 9px;border-radius:99px;background:var(--kdn-surface-2,#f1f5f9);font-style:normal;font-size:12.5px;font-weight:700;color:var(--kdn-muted,#64748b)}.kdp-sent .who em.ok{background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}

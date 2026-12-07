@@ -29,7 +29,7 @@
 .kd-consultation-ui .kd-consult-toolbar p{margin:4px 0 0;font-size:12px;color:#617287}
 .kd-consultation-ui .kd-consult-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 14px;border:1px solid #b9cfe4;border-radius:10px;background:#eef5fc;color:#285980;font-size:13px;font-weight:800;cursor:pointer}
 .kd-consultation-ui .kd-consult-action[aria-pressed=true]{background:#315f86;color:#fff;border-color:#315f86}
-.kd-consultation-ui .kd-consult-action.is-print{background:linear-gradient(135deg,#a83b16,#8d2d0f);border-color:#9a3412;color:#fff;box-shadow:0 4px 10px #8e2e1620}
+.kd-consultation-ui .kd-consult-action.is-print{background:var(--kdn-surface,#fff);border-color:var(--kdn-accent,#c2410c);color:var(--kdn-accent-text,#9a3412);box-shadow:none}
 .kd-consultation-ui button:focus-visible,.kd-consultation-ui summary:focus-visible{outline:3px solid #7eabd2;outline-offset:3px}
 .kd-consultation-ui .kd-consult-linkhub{grid-template-columns:minmax(0,1fr)!important;background:#f6f9fc!important;padding:16px!important}
 .kd-consultation-ui .kd-consult-linkhub-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%}
@@ -68,7 +68,7 @@
 .kd-consultation-ui .favorite-print-track-line{padding-left:0;color:#506781;font-size:12px}
 .kd-consultation-ui .favorite-print-track-line>b{font-weight:800;color:#315f86}
 .kd-consultation-ui .favorite-print-items{counter-reset:departments;gap:9px!important}
-.kd-consultation-ui .favorite-print-item{border:1px solid #d6e2ee!important;border-left:4px solid #5b91c0!important;border-radius:10px!important;background:#fff!important}
+.kd-consultation-ui .favorite-print-item{border:1px solid #d6e2ee!important;border-radius:10px!important;background:#fff!important}
 .kd-consultation-ui .favorite-print-item-detail[open]>summary{background:#f4f8fd}
 .kd-consultation-ui .favorite-print-item-navi-cuts{display:inline-flex!important;margin:0!important}
 .kd-consultation-ui .favorite-print-course-preview{display:flex;flex-basis:100%;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0 0 20px;min-width:0}
@@ -79,7 +79,7 @@
 .kd-consultation-ui .favorite-print-item-body .kd-counsel-facts{margin-top:10px}
 .kd-consultation-ui .favorite-school-hint{margin:12px 0 0;padding:11px;border-radius:8px;background:#f5f8fb;color:#526a80;font-size:12px;line-height:1.5}
 .kd-consultation-ui .favorite-print-card button{min-height:32px;font-size:12px!important}
-.kd-consultation-ui .counseling-print-note{border:1px solid #d6e1ec!important;border-left:3px solid #315f86!important;border-radius:10px!important;background:#f8fbff!important;padding:14px!important}
+.kd-consultation-ui .counseling-print-note{border:1px solid #d6e1ec!important;border-radius:10px!important;background:#f8fbff!important;padding:14px!important}
 .kd-consultation-ui .counseling-print-note-text{font-size:14px!important;line-height:1.7!important;overflow-wrap:anywhere}
 .kd-consultation-ui textarea{font-size:14px!important;line-height:1.6!important;min-height:120px}
 .kd-consultation-ui .counseling-print-option-modal{max-height:90vh;overflow:auto}
