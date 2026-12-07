@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-08-f",
+    date: "2026-12-08",
+    title: "머리 띠 기본 모양: HUD 청록",
+    items: [
+      { audience: "all", text: "머리 띠 기본 모양이 HUD 청록으로 바뀌었어요. 밝은 화면용 HUD 청사진 · HUD 실버 · HUD 아이스도 생겼어요(화면 모드 메뉴 › 머리 띠 모양)." },
+    ],
+  },
+  {
     id: "2026-12-08-e",
     date: "2026-12-08",
     title: "머리 띠 모양: HUD 계열 4가지",

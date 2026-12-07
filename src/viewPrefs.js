@@ -4,15 +4,15 @@ const KEY = "kd_view_prefs_v1";
 export const FONT_SCALES = [["normal", "보통", "본문 14px"], ["large", "크게", "본문 15~16px"], ["xlarge", "아주 크게", "본문 17~18px"]];
 export const DENSITIES = [["normal", "보통", "읽기 편하게"], ["compact", "촘촘", "한 화면에 많이"]];
 // 머리 띠(DetailHero) 모양: 기본 띠 + 미래 도시(FUI·사이버펑크) 시안들
-export const HERO_STYLES = [["band", "기본 띠"], ["hud", "HUD 청록"], ["hud-tone", "HUD 뜻 색"], ["hud-amber", "HUD 앰버"], ["hud-light", "HUD 라이트"], ["terminal", "터미널"]];
-export const DEFAULT_VIEW_PREFS = { font: "normal", density: "normal", contrast: false, hero: "band" };
+export const HERO_STYLES = [["hud", "HUD 청록"], ["hud-print", "HUD 청사진"], ["hud-silver", "HUD 실버"], ["hud-ice", "HUD 아이스"], ["hud-tone", "HUD 뜻 색"], ["hud-amber", "HUD 앰버"], ["band", "기본 띠"], ["terminal", "터미널"]];
+export const DEFAULT_VIEW_PREFS = { font: "normal", density: "normal", contrast: false, hero: "hud" };
 
 export function normalizeViewPrefs(value = {}) {
   return {
     font: FONT_SCALES.some(([key]) => key === value?.font) ? value.font : "normal",
     density: DENSITIES.some(([key]) => key === value?.density) ? value.density : "normal",
     contrast: !!value?.contrast,
-    hero: HERO_STYLES.some(([key]) => key === value?.hero) ? value.hero : "band",
+    hero: HERO_STYLES.some(([key]) => key === value?.hero) ? value.hero : "hud",
   };
 }
 export function readViewPrefs() {
