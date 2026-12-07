@@ -17,6 +17,13 @@
 @font-face{font-family:'KDRound';font-weight:700;font-style:normal;font-display:swap;
   src:url('https://cdn.jsdelivr.net/gh/fonts-archive/GmarketSans/GmarketSansBold.woff2') format('woff2');}
 
+/* 아주 굵은 글자(800·900)는 Pretendard Bold(700) 파일로 그려요: 윈도우 화면에서 ExtraBold·Black 한글이 작은 크기에서 획이 붙어 뭉개져 보여서.
+   (index.html의 Pretendard 정적 CSS보다 뒤에 오는 같은 이름·굵기 선언이 이겨요) */
+@font-face{font-family:'Pretendard';font-weight:800;font-style:normal;font-display:swap;
+  src:url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/woff2/Pretendard-Bold.woff2') format('woff2');}
+@font-face{font-family:'Pretendard';font-weight:900;font-style:normal;font-display:swap;
+  src:url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/woff2/Pretendard-Bold.woff2') format('woff2');}
+
 :root{
   --kd-ink:#1f2f42;
   --kd-ink-soft:#45586d;

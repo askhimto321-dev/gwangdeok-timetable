@@ -281,7 +281,13 @@ export function mapStyleObject(style, mode = ACTIVE_MODE) {
   const raw = typeof result.fontSize === "number" ? result.fontSize : null;
   const size = raw != null && raw >= 11 && raw < 13 ? 13 : readableFontSize(result.fontSize);
   const width = wideMaxWidth(result.maxWidth);
-  const finalStyle = size !== result.fontSize || width !== result.maxWidth ? { ...result, fontSize: size, maxWidth: width } : result;
+  // 작은 글자(16px 미만)는 굵기 700까지 · 자간 좁히기 없음: 윈도우 화면에서 아주 굵은 작은 한글이 뭉개져 보여서
+  const px = typeof size === "number" ? size : (typeof size === "string" && /^\d+(\.\d+)?px$/.test(size) ? parseFloat(size) : null);
+  const small = px != null && px < 16;
+  const weight = small && Number(result.fontWeight) > 700 ? 700 : result.fontWeight;
+  const spacing = small && typeof result.letterSpacing === "string" && /^-/.test(result.letterSpacing.trim()) ? "normal" : result.letterSpacing;
+  const changed = size !== result.fontSize || width !== result.maxWidth || weight !== result.fontWeight || spacing !== result.letterSpacing;
+  const finalStyle = changed ? { ...result, fontSize: size, maxWidth: width, ...(weight !== result.fontWeight ? { fontWeight: weight } : {}), ...(spacing !== result.letterSpacing ? { letterSpacing: spacing } : {}) } : result;
   styleCache.set(style, finalStyle);
   return finalStyle;
 }
@@ -442,6 +448,25 @@ export function screenFontFloor(value) {
   return px != null && px > 0 && px < 13 ? "13px" : value;
 }
 // 공통 새 UI CSS 안의 11~12.5px 글자도 13px로(인쇄·용지 규칙은 그대로)
+// 규칙 하나: 16px 미만 글자에 800 이상 굵기 → 700, 음수 자간 → normal (인쇄용 규칙은 그대로)
+function crispSmallText(style) {
+  if (!style) return;
+  const fs = style.getPropertyValue("font-size");
+  const px = /^\d+(\.\d+)?px$/.test((fs || "").trim()) ? parseFloat(fs) : null;
+  if (px == null || px >= 16) return;
+  const w = Number(style.getPropertyValue("font-weight"));
+  if (w > 700) style.setProperty("font-weight", "700", style.getPropertyPriority("font-weight"));
+  const ls = style.getPropertyValue("letter-spacing");
+  if (ls && /^-/.test(ls.trim())) style.setProperty("letter-spacing", "normal", style.getPropertyPriority("letter-spacing"));
+}
+function crispSharedText(css) {
+  return css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel, body) => {
+    if (PRINT_SELECTOR.test(sel.replace(/\/\*[\s\S]*?\*\//g, ""))) return all;
+    const m = body.match(/font-size:\s*(\d+(?:\.\d+)?)px/);
+    if (!m || Number(m[1]) >= 16) return all;
+    return `${sel}{${body.replace(/font-weight:\s*(\d{3})/g, (x, n) => (Number(n) > 700 ? "font-weight:700" : x)).replace(/letter-spacing:\s*-[^;!}]*/g, "letter-spacing:normal")}}`;
+  });
+}
 function floorSharedFonts(css) {
   return css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel, body) => (PRINT_SELECTOR.test(sel.replace(/\/\*[\s\S]*?\*\//g, "")) ? all : `${sel}{${body.replace(/font-size:\s*(\d+(?:\.\d+)?)px/g, (m, n) => (Number(n) >= 11 && Number(n) < 13 ? "font-size:13px" : m))}}`));
 }
@@ -457,6 +482,7 @@ function mapRules(rules, mode, inPrint = false) {
       const next = name === "font-family" ? mapFontFamily(value, mode) : name === "font-size" ? (printish ? readableFontSize(value) : screenFontFloor(readableFontSize(value))) : (roleForProperty(name) ? mapColorsInValue(value, roleForProperty(name), mode) : value);
       if (next !== value) style.setProperty(name, next, style.getPropertyPriority(name));
     }
+    if (!printish && mode !== "classic") crispSmallText(style);
   }
 }
 function mapSheet(sheet, mode) {
@@ -4462,7 +4488,7 @@ export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (!document.getElementById("kd-ui-mode-base")) {
     const base = document.createElement("style");
     base.id = "kd-ui-mode-base";
-    base.textContent = (BASE_CSS[mode] || "") + floorSharedFonts(SHARED_NEW_CSS);
+    base.textContent = (BASE_CSS[mode] || "") + crispSharedText(floorSharedFonts(SHARED_NEW_CSS));
     document.head.appendChild(base);
   }
   const sweep = () => { for (const sheet of Array.from(document.styleSheets)) mapSheet(sheet, mode); };
@@ -4493,5 +4519,6 @@ function floorRules(rules, inPrint = false) {
     const value = style.getPropertyValue("font-size");
     const next = value ? screenFontFloor(value) : value;
     if (next && next !== value) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));
+    crispSmallText(style);
   }
 }
