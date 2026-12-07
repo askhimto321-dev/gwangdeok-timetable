@@ -425,6 +425,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [tourToken, setTourToken] = useState(0);
   // 새 UI 과목 바: 과목 이름을 누르면 저장된 과목·새 과목 고르기가 펼쳐져요(바깥 누르기·Esc로 닫기)
   const [subjOpen, setSubjOpen] = useState(false);
+  // 결과 종류·보기 방식을 바꿀 때: 탭 줄은 그대로 두고 아래 내용만 짧게 나타나게(0.18초, 움직임 줄이기 설정이면 안 움직임)
+  const rsHeadRef = useRef(null);
   const subjBarRef = useRef(null);
   useEffect(() => {
     if (!subjOpen) return undefined;
@@ -435,6 +437,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   }, [subjOpen]);
   // 결과 확인 보기: 대시보드(A, 기본) · 학생 목록+상세(B) · 분포 차트(C). 고른 보기는 이 브라우저에 기억합니다.
   const [resultLook, setResultLookState] = useState(() => { try { const saved = localStorage.getItem("kd_grade_result_look"); return ["dashboard", "list", "chart", "classes", "lookup"].includes(saved) ? saved : "dashboard"; } catch { return "dashboard"; } });
+  useEffect(() => {
+    const head = rsHeadRef.current; if (!head || typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let el = head.nextElementSibling; const list = [];
+    while (el && list.length < 6) { list.push(el); el = el.nextElementSibling; }
+    list.forEach(node => node.animate?.([{ opacity: 0.35, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.23,1,.32,1)" }));
+  }, [activeView, resultLook]);
   const setResultLook = value => { setResultLookState(value); try { localStorage.setItem("kd_grade_result_look", value); } catch { /* 저장 실패해도 화면 전환은 됨 */ } };
   const [dataSubjectFilter, setDataSubjectFilter] = useState("all");
   const [dataClassFilter, setDataClassFilter] = useState("all");
@@ -1919,14 +1928,15 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
       <div style={{display: !newUi || calcStep === 3 ? "contents" : "none"}}>
       <section className={activeView === "minimum" ? "minimum-print-area" : ""} style={ui.section}>
-        <div className={newUi && activeView !== "minimum" ? "kdn-hide-new" : undefined} style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
+        <div className={newUi ? "kdn-hide-new" : undefined} style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
-        {newUi ? <div className="kdn-rs-head"><div className="kdn-rs-tabs" role="tablist" aria-label="결과 종류">
+        {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}><div className="kdn-rs-tabs" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "combined"} onClick={() => setActiveView("combined")}>학기말 성적</button>
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "minimum"} className="is-min" onClick={() => setActiveView("minimum")}><ShieldCheck size={14}/> 최성보</button>
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "forecast"} className="is-fc" onClick={() => setActiveView("forecast")}><BarChart3 size={14}/> 예상 결과</button>
         </div>
+          {activeView === "minimum" && <button type="button" className="no-minimum-print kdn-rs-print" onClick={printMinimum}><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button>}
           {activeView !== "minimum" && activeView !== "forecast" && activeRows.length > 0 && <div className="kdn-view-switch kdn-rs-looks" role="group" aria-label="결과 보기 방식">
             {[["dashboard", "요약", LayoutDashboard], ["lookup", "학생 조회", Search], ["list", "목록", List], ["chart", "분포", BarChart3], ["classes", "반별", Columns3]].map(([key, label, Icon]) => <button key={key} type="button" data-kdn-bare aria-pressed={resultLook === key} className={resultLook === key ? "is-on" : ""} onClick={() => setResultLook(key)}><Icon size={15} aria-hidden="true" />{label}</button>)}
           </div>}
@@ -2166,19 +2176,19 @@ function GradeForecast({ rows = [], written = [], areas = [], plannedWritten = [
     {Math.abs((weightTotal.total || 0) - 100) > 1e-9 && <p className="kdn-fc-warn">반영비율 합계가 {weightTotal.total}%예요. 2단계에서 예정 시험·수행 영역까지 넣어 100%로 맞추면 더 정확해요.</p>}
     {!items.length ? <p className="kdn-fc-warn">반영비율이 있는 시험·수행 영역이 없어요. 2단계에서 정기시험·수행평가 영역(예정 포함)과 비율을 넣어 주세요.</p> : <div className="fc-grid">
       <section className="fc-card fc-as" aria-label="가정">
-        <header><h3>가정</h3></header>
+        <header><h3>가정</h3><span>점수가 아직 없는 시험·영역</span></header>
         {items.map(item => { const c = conf(item.key); const n = result.filter(row => overwrite || asNumber(scoreOf(row, item)) == null).length; const kind = item.kind === "w" || item.kind === "pw" ? "w" : "p";
           return <div key={item.key} className={`fc-item is-${kind}`}>
             <div className="t"><b>{item.title}</b><em>{item.weight}% · 만점 {item.max}</em></div>
             {n ? <>
-              <div className="m"><select value={c.mode} onChange={e => setConf(item.key, { mode: e.target.value })} aria-label={`${item.title} 채우는 방법`}>{real.length > 0 && <option value="keep">학생마다 지금까지 비율대로</option>}<option value="rand">평균·표준편차로 뽑기</option></select><small>{n}명 채움</small></div>
-              {c.mode === "keep" ? <label className="r"><span>더하거나 빼기 <b>{Number(c.adj) > 0 ? "+" : ""}{Number(c.adj) || 0}점</b></span><input type="range" min="-30" max="30" step="1" value={c.adj} onChange={e => setConf(item.key, { adj: e.target.value })} aria-label={`${item.title} 점수 더하거나 빼기(100점 기준)`} /></label>
+              <div className="m"><span className="fc-seg" role="group" aria-label={`${item.title} 채우는 방법`}>{real.length > 0 && <button type="button" data-kdn-bare aria-pressed={c.mode === "keep"} onClick={() => setConf(item.key, { mode: "keep" })}>지금 비율대로</button>}<button type="button" data-kdn-bare aria-pressed={c.mode === "rand"} onClick={() => setConf(item.key, { mode: "rand" })}>평균·편차</button></span><small title="가상 점수를 넣을 학생">{n}명</small></div>
+              {c.mode === "keep" ? <label className="r"><input type="range" min="-30" max="30" step="1" value={c.adj} style={{ "--v": `${((Number(c.adj) || 0) + 30) / 60 * 100}%` }} onChange={e => setConf(item.key, { adj: e.target.value })} aria-label={`${item.title} 점수 더하거나 빼기(100점 기준)`} /><b className={Number(c.adj) > 0 ? "up" : Number(c.adj) < 0 ? "dn" : ""}>{Number(c.adj) > 0 ? "+" : ""}{Number(c.adj) || 0}점</b></label>
                 : <div className="r2"><label>평균 <input type="number" value={c.mean} onChange={e => setConf(item.key, { mean: e.target.value })} />점</label><label>표준편차 <input type="number" value={c.sd} onChange={e => setConf(item.key, { sd: e.target.value })} /></label></div>}
             </> : <small className="ok">실제 점수 사용</small>}
           </div>; })}
         <footer>
           {!real.length && <label>가상 학생 수 <input type="number" min="1" max="600" value={fakeN} onChange={e => setFakeN(e.target.value)} /></label>}
-          {real.length > 0 && <label className="ck"><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} /> 이미 있는 점수도 바꿔 보기</label>}
+          {real.length > 0 && <button type="button" data-kdn-bare role="switch" aria-checked={overwrite} className="fc-sw" onClick={() => setOverwrite(v => !v)}><i aria-hidden="true" />있는 점수도 바꾸기</button>}
           <button type="button" data-kdn-bare onClick={() => setSeed(v => v + 1)}><RotateCcw size={13} /> 다시 뽑기</button>
           <button type="button" data-kdn-bare onClick={() => setCfg({})}>가정 초기화</button>
         </footer>
@@ -2222,6 +2232,22 @@ function ResultSummaryCard({ stacked = false, title, stats, eligible, excluded =
     { k: "최저", v: stats.count ? formatScore(stats.min, digits) : "-", sub: "", bar: stats.count ? Math.max(0, Math.min(100, (Number(stats.min) / maxScore) * 100)) : 0 },
     ...(pending ? [{ k: "미처리", v: pending, unit: "명", sub: "", tone: "warn" }] : []),
   ];
+  if (stacked) {
+    // 지필 결과 옆 '점수 요약': 큰 평균 + 0~만점 막대 위 최저·평균·최고 점 + 산출 인원 한 줄(칸 나누기 없이 여유 있게)
+    const at = v => `${Math.max(0, Math.min(100, (Number(v) / maxScore) * 100))}%`;
+    const has = stats.count > 0;
+    return <section className="kdg-card kdg-sum2" aria-label={`${title} 점수 요약`}>
+      <header><h3>점수 요약</h3></header>
+      <div className="avg"><span>평균</span><b>{has ? formatScore(stats.average, 1) : "-"}</b><em>/ {maxScore}</em></div>
+      <div className="range" role="img" aria-label={has ? `최저 ${formatScore(stats.min, digits)}, 평균 ${formatScore(stats.average, 1)}, 최고 ${formatScore(stats.max, digits)}` : "점수 없음"}>
+        <i className="trk" />
+        {has && <><i className="span" style={{ left: at(stats.min), width: `calc(${at(stats.max)} - ${at(stats.min)})` }} /><i className="pt lo" style={{ left: at(stats.min) }} /><i className="pt av" style={{ left: at(stats.average) }} /><i className="pt hi" style={{ left: at(stats.max) }} />
+          <b className="lb lo" style={{ left: at(stats.min) }}>{formatScore(stats.min, digits)}</b><b className="lb hi" style={{ left: at(stats.max) }}>{formatScore(stats.max, digits)}</b></>}
+        <span className="ax"><span>0</span><span>{maxScore}</span></span>
+      </div>
+      <dl className="mini"><div><dt>최저</dt><dd>{has ? formatScore(stats.min, digits) : "-"}</dd></div><div><dt>최고</dt><dd>{has ? formatScore(stats.max, digits) : "-"}</dd></div><div><dt>산출</dt><dd>{stats.count}<small>/{eligible}명</small></dd></div></dl>
+    </section>;
+  }
   return <section className={`kdg-sum${stacked ? " is-stack" : ""}`} aria-label={`${title} 요약`}>
     <div className="kdg-sum-tiles" style={{ "--n": tiles.length }}>
       {tiles.map(t => <div key={t.k} className={`kdg-tile${t.tone ? ` is-${t.tone}` : ""}`}>
