@@ -1927,19 +1927,19 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       </div>
 
       <div style={{display: !newUi || calcStep === 3 ? "contents" : "none"}}>
-      <section className={activeView === "minimum" ? "minimum-print-area" : ""} style={ui.section}>
+      <section className="minimum-print-area" style={ui.section}>
         <div className={newUi ? "kdn-hide-new" : undefined} style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
-        {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}><div className="kdn-rs-tabs" role="tablist" aria-label="결과 종류">
+        {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}><div className="kdn-rs-tabs no-minimum-print" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "combined"} onClick={() => setActiveView("combined")}>학기말 성적</button>
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "minimum"} className="is-min" onClick={() => setActiveView("minimum")}><ShieldCheck size={14}/> 최성보</button>
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "forecast"} className="is-fc" onClick={() => setActiveView("forecast")}><BarChart3 size={14}/> 예상 결과</button>
         </div>
-          {activeView === "minimum" && <button type="button" className="no-minimum-print kdn-rs-print" onClick={printMinimum}><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button>}
-          {activeView !== "minimum" && activeView !== "forecast" && activeRows.length > 0 && <div className="kdn-view-switch kdn-rs-looks" role="group" aria-label="결과 보기 방식">
+          {activeView !== "minimum" && activeView !== "forecast" && activeRows.length > 0 && <div className="kdn-view-switch kdn-rs-looks no-minimum-print" role="group" aria-label="결과 보기 방식">
             {[["dashboard", "요약", LayoutDashboard], ["lookup", "학생 조회", Search], ["list", "목록", List], ["chart", "분포", BarChart3], ["classes", "반별", Columns3]].map(([key, label, Icon]) => <button key={key} type="button" data-kdn-bare aria-pressed={resultLook === key} className={resultLook === key ? "is-on" : ""} onClick={() => setResultLook(key)}><Icon size={15} aria-hidden="true" />{label}</button>)}
           </div>}
+          <button type="button" className="no-minimum-print kdn-rs-print" onClick={printMinimum} title="지금 보는 결과 화면을 인쇄하거나 PDF로 저장해요"><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button>
         </div> : <div style={ui.resultTabs}>
           {sortedWritten.map(item => <button key={item.id} type="button" onClick={() => setActiveView(item.id)} style={{ ...ui.resultTab, ...(activeView === item.id ? ui.resultTabActive : {}) }}>{item.title}</button>)}
           <button type="button" onClick={() => setActiveView("combined")} style={{ ...ui.resultTab, ...(activeView === "combined" ? ui.resultTabActive : {}) }}>학기말 성적</button>
@@ -2272,9 +2272,9 @@ function GradeLadder({ rows, total, gradeSystem = 5 }) {
       const w = ((item.count || 0) / max) * 100;
       const last = index === rows.length - 1;
       return <div key={item.grade} className={`row c${Math.min(index, 8)}`} role="row" title={`${item.grade}등급 ${item.count}명 · 기준 ${item.target}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""}`}>
-        <span className="gd" role="cell" aria-label={`${item.grade}등급`}>{item.grade}</span>
-        <span className="track" role="cell"><i style={{ width: `${Math.max(1.5, w)}%` }} /><u style={{ left: `${((item.target || 0) / max) * 100}%` }} aria-hidden="true" />
-          <b className={w > 62 ? "in" : ""} style={w > 62 ? { right: `calc(${100 - w}% + 8px)` } : { left: `calc(${w}% + 8px)` }}>{item.count}명 · {pct.toFixed(1)}%</b></span>
+        <span className="gc" role="cell"><span className="gd" aria-label={`${item.grade}등급`}>{item.grade}</span></span>
+        <span className="tc" role="cell"><span className="track"><i style={{ width: `${Math.max(1.5, w)}%` }} /><u style={{ left: `${((item.target || 0) / max) * 100}%` }} aria-hidden="true" />
+          <b className={w > 62 ? "in" : ""} style={w > 62 ? { right: `calc(${100 - w}% + 8px)` } : { left: `calc(${w}% + 8px)` }}>{item.count}명 · {pct.toFixed(1)}%</b></span></span>
         <span className="tg" role="cell" title={`기준 인원(수강자 × 비율) ${item.target}명`}>{item.target}명{diff ? <em className={diff > 0 ? "over" : "under"}>{diff > 0 ? "+" : "−"}{Math.abs(diff)}</em> : null}</span>
         <span className="cut" role="cell" title={last ? "최저점" : `${item.grade}등급 컷`}><b>{item.min == null ? "-" : formatScore(item.min, 2)}</b></span>
       </div>;
@@ -2583,7 +2583,7 @@ const gradeAnalyzerCss = `
 .teacher-grade-analyzer .teacher-grade-result-table .student-id-cell,.teacher-grade-analyzer .teacher-grade-result-table .student-name-cell,.teacher-grade-analyzer .teacher-grade-result-table .student-class-cell,.teacher-grade-analyzer .teacher-grade-result-table .student-number-cell{text-align:center!important}
 @media(max-width:760px){.teacher-grade-analyzer .achievement-cut-guide{grid-template-columns:1fr}.teacher-grade-analyzer .achievement-cut-guide>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.teacher-grade-analyzer .achievement-cut-guide span{justify-content:space-between}}
 @media print{
-  body.print-teacher-minimum *{visibility:hidden!important}
+  body.print-teacher-minimum *{visibility:hidden!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.print-teacher-minimum .teacher-grade-analyzer .minimum-print-area,body.print-teacher-minimum .teacher-grade-analyzer .minimum-print-area *{visibility:visible!important}
   body.print-teacher-minimum .teacher-grade-analyzer .minimum-print-area{position:absolute;inset:0;width:100%;border:0!important;box-shadow:none!important;padding:0!important}
   body.print-teacher-minimum .teacher-grade-analyzer .no-minimum-print{display:none!important}
