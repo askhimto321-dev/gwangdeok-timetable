@@ -362,3 +362,15 @@ test("옮긴 학생: 새 반 원반 시간에 듣던 과목은 원반 대신으�
   assert.deepEqual(r2.sj.map(x => `${x.n}${x.g}`).sort(), ["유전원반", "전자A", "화학B"]);
   assert.deepEqual(r2.swapped, [{ sem: "1", from: "심리", to: "유전" }]);
 });
+
+test("옮긴 학생: 원반 시간에 듣는 과목이 없으면 새 반 원반 과목을 더한다", async () => {
+  const { realignToClass, misalignedStudents } = await import("../src/classPlacement.js");
+  const rooms = { letters: { "1": ["A", "B", "C", "D"] }, part: { "1": { A: [6, 9], B: [6, 9], C: [6], D: [6, 9] } }, sections: ["1|한지|A", "1|심리|B", "1|화학|D"], ob: { 9: { "1": ["유전"] } } };
+  const s1 = { cls: 9, orig: 6, sj: [{ sem: "1", n: "한지", g: "A" }, { sem: "1", n: "심리", g: "B" }, { sem: "1", n: "화학", g: "D" }] };
+  const p = { rooms, students: { s1 } };
+  const r = realignToClass(p, "s1");
+  assert.equal(r.check.ok, true);
+  assert.deepEqual(r.sj.map(x => `${x.n}${x.g}`).sort(), ["심리B", "유전원반", "한지A", "화학D"]);
+  assert.deepEqual(r.swapped, [{ sem: "1", from: "", to: "유전" }]);
+  assert.equal(misalignedStudents(p).length, 1);
+});
