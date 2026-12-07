@@ -1895,13 +1895,17 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
       <div style={{display: !newUi || calcStep === 3 ? "contents" : "none"}}>
       <section className={activeView === "minimum" ? "minimum-print-area" : ""} style={ui.section}>
-        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
+        <div className={newUi && activeView !== "minimum" ? "kdn-hide-new" : undefined} style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{activeView === "minimum"&&<button type="button" className="no-minimum-print" style={ui.printButton} onClick={printMinimum}><Printer size={14}/> 인쇄·PDF</button>}</div>
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
-        {newUi ? <div className="kdn-rs-tabs" role="tablist" aria-label="결과 종류">
+        {newUi ? <div className="kdn-rs-head"><div className="kdn-rs-tabs" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "combined"} onClick={() => setActiveView("combined")}>학기말 성적</button>
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "minimum"} className="is-min" onClick={() => setActiveView("minimum")}><ShieldCheck size={14}/> 최성보</button>
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "forecast"} className="is-fc" onClick={() => setActiveView("forecast")}><BarChart3 size={14}/> 예상 결과</button>
+        </div>
+          {activeView !== "minimum" && activeView !== "forecast" && activeRows.length > 0 && <div className="kdn-view-switch kdn-rs-looks" role="group" aria-label="결과 보기 방식">
+            {[["dashboard", "대시보드"], ["lookup", "학생 조회"], ["list", "목록 + 상세"], ["chart", "분포"], ["classes", "반별 비교"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={resultLook === key} className={resultLook === key ? "is-on" : ""} onClick={() => setResultLook(key)}>{label}</button>)}
+          </div>}
         </div> : <div style={ui.resultTabs}>
           {sortedWritten.map(item => <button key={item.id} type="button" onClick={() => setActiveView(item.id)} style={{ ...ui.resultTab, ...(activeView === item.id ? ui.resultTabActive : {}) }}>{item.title}</button>)}
           <button type="button" onClick={() => setActiveView("combined")} style={{ ...ui.resultTab, ...(activeView === "combined" ? ui.resultTabActive : {}) }}>학기말 성적</button>
@@ -1913,14 +1917,11 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {activeView === "combined" && (plannedWritten.length > 0 || plannedPerformance.length > 0) && <div style={ui.warningBanner}><AlertTriangle size={16}/><span>{[...plannedWritten.map(item=>item.title),...plannedPerformance.map(item=>item.name)].filter(Boolean).join(", ")} 성적 파일이 아직 등록되지 않았습니다. 예정 반영비율은 최성보 계산과 사전 점검에 먼저 적용됩니다.</span></div>}
           {newUi && activeView !== "minimum" ? <div className="kdn-rs-bar">
             <div className="kdn-rs-stats">
-              <span>산출 <b>{activeStats.count}</b>명<small> / 대상 {eligibleActiveRows.length}{activeRows.length > eligibleActiveRows.length ? ` · 자퇴·전출 ${activeRows.length - eligibleActiveRows.length} 제외` : ""}</small></span>
-              <span>평균 <b>{formatScore(activeStats.average, 1)}</b></span>
-              <span>최고 <b>{formatScore(activeStats.max, activeView === "combined" ? 2 : 1)}</b></span>
-              <span>최저 <b>{formatScore(activeStats.min, activeView === "combined" ? 2 : 1)}</b></span>
-              {activeView === "combined" && eligibleActiveRows.some(row => !row.complete) && <span className="is-warn">미처리 <b>{eligibleActiveRows.filter(row => !row.complete).length}</b>명</span>}
-            </div>
-            <div className="kdn-view-switch is-left" role="group" aria-label="결과 보기 방식">
-              {[["dashboard", "대시보드"], ["lookup", "학생 조회"], ["list", "학생 목록 + 상세"], ["chart", "분포 차트"], ["classes", "반별 비교"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={resultLook === key} className={resultLook === key ? "is-on" : ""} onClick={() => setResultLook(key)}>{label}</button>)}
+              <span><small>산출</small><b>{activeStats.count}<i>명</i></b><em>대상 {eligibleActiveRows.length}명{activeRows.length > eligibleActiveRows.length ? ` · 자퇴·전출 ${activeRows.length - eligibleActiveRows.length} 제외` : ""}</em></span>
+              <span><small>평균</small><b>{formatScore(activeStats.average, 1)}</b></span>
+              <span><small>최고</small><b>{formatScore(activeStats.max, activeView === "combined" ? 2 : 1)}</b></span>
+              <span><small>최저</small><b>{formatScore(activeStats.min, activeView === "combined" ? 2 : 1)}</b></span>
+              {activeView === "combined" && eligibleActiveRows.some(row => !row.complete) && <span className="is-warn"><small>미처리</small><b>{eligibleActiveRows.filter(row => !row.complete).length}<i>명</i></b></span>}
             </div>
           </div> : <div style={ui.metricGrid}>
             {activeView === "minimum" ? <>
@@ -2140,7 +2141,8 @@ function GradeCutoffTable({ rows, total }) {
   return <div className="grade-cutoff-table-wrap"><table className="grade-cutoff-table"><thead><tr><th>등급</th><th>기준 인원</th><th>실제 인원</th><th>비율</th><th>등급컷</th></tr></thead><tbody>{rows.map(item=><tr key={item.grade}><td><span style={{...ui.gradePill,...(item.grade===1?ui.gradePillFirst:{})}}>{item.grade}등급</span></td><td>{item.target}명</td><td><b>{item.count}명</b></td><td>{total?((item.count/total)*100).toFixed(1):"0.0"}%</td><td><strong className="grade-cutoff-text">{item.min==null?"-":formatScore(item.min,2)}</strong></td></tr>)}</tbody></table></div>;
 }
 function AchievementDonut({ rows, total, mode, settings }) {
-  const colors=["#3568a3","#6c7fba","#7b69a8","#d59b49","#d87362","#9b4b43"];
+  // 성취도는 순서가 있는 값이라 한 색(파랑)의 진하기로: A 가장 진하게 → E 가장 옅게, 미도달은 경고 빨강
+  const colors=["#1f4e8c","#3a6fb0","#6b93c8","#97b4dc","#c3d4ec","#b42318"];
   let cursor=0;
   const stops=rows.map((item,index)=>{const start=cursor;const size=total?item.count/total*100:0;cursor+=size;return `${colors[index%colors.length]} ${start}% ${cursor}%`});
   // 성취도가 정해진 학생이 없으면(추정분할 컷 미입력 등) 회색 원 + 안내. 일부만 정해졌으면 나머지는 회색으로 남깁니다.

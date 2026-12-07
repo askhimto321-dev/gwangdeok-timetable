@@ -3893,7 +3893,38 @@ const SHARED_NEW_CSS = `
 .kdb-rail .lbl b{font-weight:800;color:var(--ch)}
 .kdb-rail .lbl .lunch{transform:translateX(-50%);color:rgba(243,242,236,.5)}
 .kdb-rail.is-off{opacity:.55}
-.kdb-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+.kdb-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(280px,.9fr);gap:16px;align-items:start}
+.kdb-row:not(:has(.kdb-due)){grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr)}
+/* 메인 위쪽: 시간대별 교실 사진 위에 날짜·시계·교시 띠(사진 왼쪽은 어둡게 덮어 글자 대비 확보) */
+.kdb-board.is-photo{--bd:rgba(14,16,20,.5);--bd2:rgba(255,255,255,.16);--ch2:#e4e7ec;min-height:380px;overflow:hidden;isolation:isolate;align-content:space-between;background:#16181d;box-shadow:0 10px 28px rgba(16,18,24,.16)}
+.kdb-board.is-photo>.kdb-photo{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:center 60%}
+.kdb-board.is-photo>.kdb-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(12,14,18,.86) 0%,rgba(12,14,18,.62) 40%,rgba(12,14,18,.12) 75%,rgba(12,14,18,0) 100%),linear-gradient(0deg,rgba(12,14,18,.55) 0%,rgba(12,14,18,0) 38%)}
+.kdb-board.is-photo .kdb-find{background:rgba(12,14,18,.55);border-color:rgba(255,255,255,.28)}
+.kdb-board.is-photo .kdb-find:hover{background:rgba(12,14,18,.72)}
+.kdb-board.is-photo .kdb-clock{font-size:clamp(72px,8.5vw,120px);font-weight:800}
+.kdb-board.is-photo .kdb-rail .track{background:rgba(255,255,255,.18)}
+.kdb-credit{margin:0;font-size:13px;color:var(--kdn-muted)}
+.kdb-due{align-content:start}
+.kdb-due h2{font-size:16px!important;margin-top:4px!important}
+.kdb-due .ex{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.kdb-due .dd{display:grid;place-items:center;width:72px;height:72px;border-radius:14px;background:var(--kdn-accent);color:var(--kdn-accent-ink);line-height:1.05}
+.kdb-due .dd b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.kdb-due .dd small{font-size:13px;font-weight:700}
+.kdb-due .tx{display:grid;gap:2px}
+.kdb-due .tx b{font-size:16px;font-weight:800;color:var(--kdn-ink);word-break:keep-all}
+.kdb-due .tx>span{font-size:14px;color:var(--kdn-ink-soft)}
+.kdb-due .days{display:flex;gap:4px;margin-top:6px}
+.kdb-due .days i{flex:1;height:6px;border-radius:3px;background:var(--kdn-line)}
+.kdb-due .days i.done{background:var(--kdn-muted)}
+.kdb-due .days i.today{background:var(--kdn-accent)}
+.kdb-go{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--kdn-accent);color:var(--kdn-accent-ink);font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:transform .12s ease,filter .15s ease}
+.kdb-go:hover{filter:brightness(1.06)}.kdb-go:active{transform:scale(.98)}
+.kdb-due .rc{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.kdb-due .rc li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;background:var(--kdn-surface-2);font-size:14px;font-weight:700;color:var(--kdn-ink)}
+.kdb-due .rc li small{display:block;font-size:13px;font-weight:500;color:var(--kdn-ink-soft)}
+.kdb-due .rc em{font-style:normal;font-size:13px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--kdn-surface);color:var(--kdn-ink-soft);white-space:nowrap}
+.kdb-due .rc li.hot em{background:var(--kdn-accent);color:var(--kdn-accent-ink)}
+@media (max-width:1180px){.kdb-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kdb-row>.kdb-st{grid-column:1/-1}}
 .kdb-card{display:grid;gap:10px;padding:16px 18px;border-radius:16px;border:1px solid var(--kdn-line);background:var(--kdn-surface)}
 .kdb-card header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .kdb-card h2{margin:0;font-size:17px;font-weight:800;color:var(--kdn-ink)}
@@ -3910,7 +3941,7 @@ const SHARED_NEW_CSS = `
 :root[data-kd-ui="dark"] .kdb-ev em.soon{background:#3a1b1a;color:#fca5a5}
 .kdb-ev+*,.kdb .none{margin:0;color:var(--kdn-muted);font-size:14px}
 .kdb-st{align-content:start}
-@media (max-width:900px){.kdb-row{grid-template-columns:minmax(0,1fr)}.kdb-board{padding:18px}.kdb-rail .lbl span:not(.lunch) b+*{display:none}}
+@media (max-width:900px){.kdb-row,.kdb-row:not(:has(.kdb-due)){grid-template-columns:minmax(0,1fr)}.kdb-board{padding:18px}.kdb-rail .lbl span:not(.lunch) b+*{display:none}}
 @media (prefers-reduced-motion: reduce){.kdb-rail .fill{transition:none;transform:none}.kdb-find{transition:none}}
 
   /* 글자 하한: 크기를 정하지 않은 <small>(브라우저 기본 '조금 작게' ≈ 12px)도 13px 이상. 클래스로 크기를 정한 곳은 그대로(:where로 우선순위 0) */
@@ -3919,6 +3950,39 @@ const SHARED_NEW_CSS = `
   .kdn-app .kd-opt{display:inline;margin-left:6px;font-size:13px;font-weight:700;color:var(--kdn-muted)}
   /* 상담: 왼쪽 메뉴가 있는 넓은 화면에서는 '대학 탐색·NAVI·광덕고 사례' 바로가기 줄이 메뉴와 겹쳐서 숨겨요(수시 지원 구성은 위쪽 학생 카드에 있어요) */
   @media (min-width:761px){.kdn-app:has(.kdr-rail) .kd-consult-linkhub{display:none!important}}
+  /* 성적 산출 결과(다시 디자인): 결과 종류는 밑줄 탭, 보기 방식은 같은 줄 오른쪽 · 요약 숫자는 상자 없이 크게 */
+  .kdn-rs-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin:0 0 14px;border-bottom:1px solid var(--kdn-line)}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs{display:flex;gap:4px;padding:0;margin:0;border-radius:0;background:transparent}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button{position:relative;min-height:44px;padding:0 14px;border-radius:0;background:transparent!important;color:var(--kdn-ink-soft);font-size:15px;font-weight:700}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button:hover{color:var(--kdn-ink)}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button[aria-selected="true"]{color:var(--kdn-ink);font-weight:800;box-shadow:inset 0 -3px 0 var(--kdn-accent)}
+  .kdn-app .kdn-rs-head .kdn-rs-tabs button.is-min[aria-selected="true"]{box-shadow:inset 0 -3px 0 #15803d}
+  .kdn-app .kdn-rs-head .kdn-rs-looks{margin:0 0 8px!important;gap:2px;padding:3px;border-radius:10px;background:var(--kdn-surface-2)}
+  .kdn-app .kdn-rs-head .kdn-rs-looks button{min-height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent}
+  .kdn-app .kdn-rs-head .kdn-rs-looks button.is-on{background:var(--kdn-surface);color:var(--kdn-ink);border:0;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+  .kdn-app .kdn-rs-bar{margin:0 0 14px}
+  .kdn-app .kdn-rs-stats{gap:8px 28px}
+  .kdn-app .kdn-rs-stats>span{display:grid;gap:0;padding:0;background:transparent;font-size:13px;color:var(--kdn-muted);line-height:1.25}
+  .kdn-app .kdn-rs-stats>span b{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--kdn-ink)}
+  .kdn-app .kdn-rs-stats>span small{font-size:13px;font-weight:700}
+  .kdn-app .kdn-rs-stats>span b i{font-style:normal;font-size:15px;font-weight:700;margin-left:2px;color:var(--kdn-ink-soft)}
+  .kdn-app .kdn-rs-stats>span em{font-style:normal;font-size:13px;color:var(--kdn-muted)}
+  .kdn-app .kdn-rs-stats>span.is-warn{padding:0;background:transparent;color:#8a5a0b}
+  /* 과목 작업 줄: 공동 작업 표시는 제목 옆, 저장된 과목은 이름·날짜만(지우기 ×는 마우스를 올리거나 키보드로 고를 때) */
+  .kdn-app .teacher-grade-workspace-browser{background:var(--kdn-surface)!important;border-color:var(--kdn-line)!important;box-shadow:none!important}
+  .kdn-app .teacher-grade-workspace-browser>div:first-child{order:0}
+  .kdn-app .teacher-grade-workspace-browser>span{order:1;font-size:13px!important;padding:4px 10px!important}
+  .kdn-app .teacher-grade-workspace-browser>.tg-ws-tabs{order:5}
+  .kdn-app .teacher-grade-analyzer .tg-ws-tabs{border-top:1px solid var(--kdn-line);gap:8px}
+  .kdn-app .teacher-grade-analyzer .tg-ws-tab{min-height:44px;padding:4px 8px 4px 4px;border-radius:10px;background:var(--kdn-surface);box-shadow:none}
+  .kdn-app .teacher-grade-analyzer .tg-ws-tab.is-on{background:var(--kdn-accent-soft);box-shadow:none}
+  .kdn-app .teacher-grade-analyzer .tg-ws-open b{font-size:14.5px;font-weight:800}
+  .kdn-app .teacher-grade-analyzer .tg-ws-badge{height:22px;padding:0 6px;font-size:13px;font-weight:700;background:transparent!important;gap:4px}
+  .kdn-app .teacher-grade-analyzer .tg-ws-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .kdn-app .teacher-grade-analyzer .tg-ws-badge button{width:20px;height:20px;opacity:0;font-size:14px;transition:opacity .15s ease}
+  .kdn-app .teacher-grade-analyzer .tg-ws-tab:hover .tg-ws-badge button,.kdn-app .teacher-grade-analyzer .tg-ws-badge button:focus-visible{opacity:.75}
+  .kdn-app .teacher-grade-analyzer .tg-ws-tabs-label{font-size:13px;font-weight:700}
+  @media (hover:none){.kdn-app .teacher-grade-analyzer .tg-ws-badge button{opacity:.6}}
   /* 성적 산출 위쪽: 저장 줄 · 과목 작업 상자를 얇게 */
   .kdn-app .kdn-save-bar{padding:7px 12px!important;font-size:13.5px!important;gap:6px 12px!important;border-radius:10px!important}
   .kdn-app .teacher-grade-workspace-browser{padding:10px 14px!important;gap:8px 12px!important}
