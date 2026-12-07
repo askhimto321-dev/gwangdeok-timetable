@@ -290,7 +290,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   return <div className="minimum-achievement minimum-dashboard-print-area" style={ui.root}>
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
-      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip">{grade}학년 최성보</small></>:`${grade}학년 최성보 현황`}</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
+      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
       <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button><button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button></div>
     </header>
     {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[

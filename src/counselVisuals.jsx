@@ -87,16 +87,16 @@ function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount,
         <div className="kdn-sumb-actions">{onOpenPlan && <button type="button" className="kdn-sumb-cta" onClick={onOpenPlan}>수시 지원 구성 열기</button>}</div>
       </div>
       <div className="kdn-sumb-scale">
-        <div className="kdn-sumb-scale-head"><span>9등급 기준 위치 · {methodText}{range && ` · 예상 ${range[0].toFixed(2)} – ${range[1].toFixed(2)}`}</span>{ok(legacy) && <span>회색 선: 기존 환산 {fmt(legacy)}</span>}</div>
-        <div className="kdn-sumb-track" aria-hidden="true">
-          <i className="bar" />
-          {/* 눈금: 정수 등급은 긴 선, 0.5는 짧은 선 — 숫자와 같은 위치(1~9를 8칸으로) */}
-          {Array.from({ length: 17 }, (_, i) => 1 + i * 0.5).map(v => <i key={v} className={`tick${Number.isInteger(v) ? " major" : ""}`} style={{ left: pos(v) }} />)}
-          {range && <i className="band" style={{ left: pos(range[0]), width: `calc(${pos(range[1])} - ${pos(range[0])})` }} />}
-          {ok(legacy) && <i className="ghost" style={{ left: pos(legacy) }} />}
-          {ok(grade9) && <><i className="mark" style={{ left: pos(grade9) }} /><b className={`tip${Number(grade9) < 1.4 ? " is-start" : Number(grade9) > 8.6 ? " is-end" : ""}`} style={{ left: pos(grade9) }}>{fmt(grade9)}</b></>}
+        <div className="kdn-sumb-scale-head"><span>9등급으로 바꾼 위치 · {methodText}</span><span>1이 가장 좋아요</span></div>
+        {/* 눈금(다시): 1~9를 8칸 둥근 띠로, 지금 값은 동그라미 + 말풍선, 예상 범위는 주황 테두리 띠, 기존 환산은 속 빈 원. 숫자는 띠 아래에만 */}
+        <div className="kdn-gauge" role="img" aria-label={`9등급 환산 ${ok(grade9) ? fmt(grade9) : "없음"}${range ? `, 예상 ${range[0].toFixed(2)}에서 ${range[1].toFixed(2)}` : ""}${ok(legacy) ? `, 기존 환산 ${fmt(legacy)}` : ""}`}>
+          <div className="trk" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className={ok(grade9) && Number(grade9) >= i + 1 && Number(grade9) < i + 2 ? "in" : ""} />)}</div>
+          {range && <i className="rng" style={{ left: pos(range[0]), width: `calc(${pos(range[1])} - ${pos(range[0])})` }} aria-hidden="true" />}
+          {ok(legacy) && <i className="old" style={{ left: pos(legacy) }} aria-hidden="true" />}
+          {ok(grade9) && <><i className="knob" style={{ left: pos(grade9) }} aria-hidden="true" /><b className={`bub${Number(grade9) < 1.4 ? " is-start" : Number(grade9) > 8.6 ? " is-end" : ""}`} style={{ left: pos(grade9) }} aria-hidden="true">{fmt(grade9)}</b></>}
+          <div className="nums" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <span key={i} className={ok(grade9) && Math.floor(Number(grade9)) === i + 1 ? "in" : ""} style={{ left: pos(i + 1) }}>{i + 1}</span>)}</div>
         </div>
-        <div className="kdn-sumb-axis" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <span key={i} style={{ left: pos(i + 1) }}>{i + 1}</span>)}</div>
+        <div className="kdn-gauge-key">{ok(grade9) && <span><i className="k-now" />지금 {fmt(grade9)}</span>}{range && <span><i className="k-rng" />예상 범위 {range[0].toFixed(2)}~{range[1].toFixed(2)}</span>}{ok(legacy) && <span><i className="k-old" />기존 환산 {fmt(legacy)}</span>}</div>
       </div>
       <div className="kdn-sumb-stats">
         <div><span>전교과 내신</span><b>{fmt(total)}<small>{isFiveScale ? " 5등급제" : " 등급"}</small></b></div>
