@@ -266,3 +266,26 @@ test("학적 변동: 뺀 학생은 화면용 반편성·명단에서만 숨고 �
   assert.equal(enrollmentKey(2026, "2"), "kd_class_placement_enroll_v1:2026");
   assert.equal(enrollmentKey(2026, "1"), "kd_class_placement_enroll_v1:2026:g1");
 });
+
+test("과목을 바꾼 학생: 엑셀 배정가능학급 대신 시간표로 갈 반을 찾고, 옮길 때 그룹을 그 반에 맞게 다시 짠다", async () => {
+  const { movableClasses, rearrangeForClass, applyMove, undoMove, trySubjectChange } = await import("../src/classPlacement.js");
+  const rooms = { letters: { "1": ["A", "B"] }, part: { "1": { A: [1, 9], B: [1, 9] } }, sections: ["1|수학|A", "1|수학|B", "1|미적|B", "1|지리|A", "1|지리|B"], ob: {} };
+  const placement = { rooms, moves: [], students: {
+    s1: { cls: 1, orig: 1, can: [1, 2], sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }], sj0: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "미적", g: "B" }] },
+    m1: { cls: 1, orig: 1, sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }] },
+    n9: { cls: 9, orig: 9, sj: [{ sem: "1", n: "수학", g: "B" }, { sem: "1", n: "지리", g: "A" }] },
+  } };
+  assert.ok(movableClasses(placement, "s1").includes(9), "과목을 바꾸면 처음 배정가능학급(1·2반)에 없던 반도 후보");
+  const r = rearrangeForClass(placement, "s1", placement.students.s1.sj, 9);
+  assert.equal(r.check.ok, true);
+  assert.deepEqual(r.sj.map(x => `${x.n}${x.g}`).sort(), ["수학B", "지리A"]);
+  const moved = applyMove(placement, { sid: "s1", to: 9, by: "t" });
+  assert.equal(moved.students.s1.cls, 9);
+  assert.deepEqual(moved.students.s1.sj.map(x => `${x.n}${x.g}`).sort(), ["수학B", "지리A"]);
+  const back = undoMove(moved, moved.moves[0].id);
+  assert.deepEqual(back.students.s1.sj.map(x => `${x.n}${x.g}`).sort(), ["수학A", "지리B"], "되돌리면 원래 그룹");
+  // 바꾸면서 옮기기: 9반 기준으로 그룹을 다시 짬
+  const t = trySubjectChange({ ...placement, students: { ...placement.students, s1: { ...placement.students.s1, sj: placement.students.s1.sj0 } } }, "s1", "1", "미적", "지리", 9);
+  assert.equal(t.check.ok, true);
+  assert.deepEqual(t.sj.map(x => `${x.n}${x.g}`).sort(), ["수학B", "지리A"]);
+});
