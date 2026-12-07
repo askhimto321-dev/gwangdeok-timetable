@@ -1,5 +1,5 @@
 // 반편성 '선택과목' 탭: 학생마다 학기별 선택과목(그룹)을 보고, 바꿀 수 있어요.
-// 바꿀 때는 그 학생의 반에서 시간표가 되는지(같은 과목·그룹을 듣는 다른 학생이 있는지, 그룹이 겹치지 않는지) 먼저 보여 줘요.
+// 바꿀 때는 그 학생의 반에서 시간표가 되는지(그 반 그룹 시간에 과목 수업이 열리는지, 그룹이 겹치지 않는지) 먼저 보여 줘요.
 import React from "react";
 import { BookOpen, Check, History, RotateCcw, Search, X } from "lucide-react";
 import { SUBJECT_AREAS, subjectArea } from "./curriculum.js";
@@ -161,12 +161,12 @@ function SubjectEditor({ issues = [], sid, x, name, placement, catalog, sems, ca
           {canEdit && !rs && <button type="button" data-kdn-bare className={`rsb${mn ? " on" : ""}${mn ? "" : " sec"}`} onClick={() => setManual(v => { const n = { ...v }; if (mn) delete n[sem]; else n[sem] = { letters: Object.fromEntries(mine.filter(t => t.g !== "원반").map(t => [t.g, t.n])), ob: mine.filter(t => t.g === "원반").map(t => t.n) }; return n; })}>{mn ? "직접 넣기 취소" : "그룹 직접 넣기"}</button>}</h5>
         {!mn && grid(sem, x.sj || [], new Set(diff.filter(d => d.sem === sem).map(d => d.to)))}
         {mn && <div className="manual">
-          <p className="rp-h"><b>그룹마다 과목을 직접 골라요</b><span>○ 이 반에서 들을 수 있음 · ✕ 이 반에 그 그룹 듣는 학생 없음</span><button type="button" data-kdn-bare onClick={() => setManual(v => ({ ...v, [sem]: { letters: {}, ob: [] } }))}>모두 비우기</button></p>
+          <p className="rp-h"><b>그룹마다 과목을 직접 골라요</b><span>○ 그 그룹 시간에 열리는 수업 · ✕ 그 그룹에 안 열림</span><button type="button" data-kdn-bare onClick={() => setManual(v => ({ ...v, [sem]: { letters: {}, ob: [] } }))}>모두 비우기</button></p>
           <div className="mgrid">
             {obAll.length > 0 && <div className="mc ob"><i>원반</i>{obAll.map(n => <label key={n} className="obck"><input type="checkbox" checked={(mn.ob || []).includes(n)} onChange={() => toggleOb(n)} /><span data-k={subjectArea(n)}>{n}</span></label>)}</div>}
             {lettersOf(sem).map(l => { const bl = blockedOf(sem).includes(l); const opts = Object.keys(catalog[sem] || {}).filter(n => (catalog[sem][n] || []).includes(l)).sort((a, b) => a.localeCompare(b, "ko")); const cur = mn.letters?.[l] || ""; const cell = mr?.cells?.[l];
               return <div key={l} className={`mc${bl ? " bl" : ""}${cell && !cell.ok ? " bad" : ""}`}><i>{l}{bl && <small>원반 시간</small>}</i>
-                <select value={cur} onChange={e => setCell(l, e.target.value)}><option value="">{bl ? "원반 수업" : "비움"}</option>{opts.map(n => { const okN = bl || (memOthers.get(`${sem}|${n}|${l}`)?.get(Number(x.cls)) || 0) > 0; return <option key={n} value={n}>{okN ? "○" : "✕"} {n}</option>; })}</select>
+                <select value={cur} onChange={e => setCell(l, e.target.value)}><option value="">{bl ? "원반 수업" : "비움"}</option>{opts.map(n => { const okN = bl || (catalog[sem]?.[n] || []).includes(l) || (memOthers.get(`${sem}|${n}|${l}`)?.get(Number(x.cls)) || 0) > 0; return <option key={n} value={n}>{okN ? "○" : "✕"} {n}</option>; })}</select>
                 {cur && <b data-k={subjectArea(cur)}>{cur}{cell?.ox ? <small>원반 대신</small> : null}</b>}
                 {cell && !cell.ok && <em>{cell.why}</em>}
               </div>; })}
