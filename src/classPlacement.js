@@ -305,7 +305,26 @@ export const bySidOf = placement => Object.fromEntries(Object.entries(placement?
 export function movableClasses(placement, sid) {
   const s = placement?.students?.[sid]; if (!s) return [];
   const all = Array.from(new Set(Object.values(placement.students).map(x => Number(x.cls)))).sort((a, b) => a - b);
-  return (s.can || all).filter(c => c !== Number(s.cls));
+  // 과목을 바꾼 학생은 엑셀의 '배정가능학급'(처음 과목 기준)이 맞지 않아요: 시간표 정보가 있으면 모든 반을 후보로 두고 시간표 점검으로 걸러요.
+  const stale = !!s.sj0 && !!placement.rooms?.letters;
+  return ((stale ? null : s.can) || all).filter(c => c !== Number(s.cls));
+}
+// 반을 옮길 때 과목 그룹(A~E 등)을 그 반 시간표에 맞게 다시 배정해요: 새 반 원반 과목은 원반, 나머지는 그 반이 참여하는 그룹에, 원반 시간이면 '원반 대신'.
+// 돌려주는 값: { check, sj } — 시간표 정보가 없으면 check는 null이고 sj는 그대로
+export function rearrangeForClass(placement, sid, sj, cls) {
+  const s = placement?.students?.[sid]; if (!s || !Array.isArray(sj)) return { check: null, sj };
+  const rest = { ...placement, students: Object.fromEntries(Object.entries(placement.students).filter(([id]) => id !== sid)) };
+  const check = courseCheck({ ...placement, students: { ...placement.students, [sid]: { ...s, sj } } }, sid, Number(cls), sectionMembers(rest));
+  if (!check) return { check: null, sj };
+  const next = sj.map(x => {
+    const t = check.tt?.[String(x.sem)]; if (!t) return x;
+    const { ox: _ox, ...base } = x;
+    if ((t.ob || []).includes(x.n)) return { ...base, g: "원반" };
+    const l = Object.keys(t.by || {}).find(k => t.by[k] === x.n);
+    if (!l) return x;
+    return (t.blocked || []).includes(l) ? { ...base, g: l, ox: true } : { ...base, g: l };
+  });
+  return { check, sj: next };
 }
 // 맞바꿀 수 있는 학생: 대상 반 학생 중 우리 반으로 올 수 있는 학생(같은 성별 먼저)
 export function swapCandidates(placement, sid, to) {
@@ -317,17 +336,20 @@ export function swapCandidates(placement, sid, to) {
 export function applyMove(placement, { sid, to, swap = "", by = "", at = new Date().toISOString() }) {
   const students = { ...placement.students }; const s = students[sid]; if (!s) return placement;
   const from = Number(s.cls); to = Number(to); if (from === to) return placement;
-  students[sid] = { ...s, cls: to };
-  if (swap && students[swap]) students[swap] = { ...students[swap], cls: from };
+  // 새 반 시간표에 맞게 과목 그룹을 다시 배정(맞지 않으면 그룹은 그대로 두고 반만 옮겨요). 되돌릴 때를 위해 이전 그룹을 기록해요.
+  const regroup = (id, cls) => { const x = students[id]; if (!Array.isArray(x?.sj) || !placement.rooms?.letters) return null; const r = rearrangeForClass(placement, id, x.sj, cls); return r.check?.ok && JSON.stringify(r.sj) !== JSON.stringify(x.sj) ? { before: x.sj, sj: r.sj } : null; };
+  const g1 = regroup(sid, to); const g2 = swap && students[swap] ? regroup(swap, from) : null;
+  students[sid] = { ...s, cls: to, ...(g1 ? { sj: g1.sj } : {}) };
+  if (swap && students[swap]) students[swap] = { ...students[swap], cls: from, ...(g2 ? { sj: g2.sj } : {}) };
   const id = `mv${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  return { ...placement, students, moves: [...(placement.moves || []), { id, sid, from, to, swap: swap || "", by, at }] };
+  return { ...placement, students, moves: [...(placement.moves || []), { id, sid, from, to, swap: swap || "", by, at, ...(g1 ? { sjBefore: g1.before } : {}), ...(g2 ? { swapSjBefore: g2.before } : {}) }] };
 }
 // 이동 되돌리기(그 이동만 되돌림: 학생을 원래 반으로, 맞바꾼 학생도)
 export function undoMove(placement, moveId) {
   const mv = (placement.moves || []).find(m => m.id === moveId); if (!mv) return placement;
   const students = { ...placement.students };
-  if (students[mv.sid]) students[mv.sid] = { ...students[mv.sid], cls: mv.from };
-  if (mv.swap && students[mv.swap]) students[mv.swap] = { ...students[mv.swap], cls: mv.to };
+  if (students[mv.sid]) students[mv.sid] = { ...students[mv.sid], cls: mv.from, ...(mv.sjBefore ? { sj: mv.sjBefore } : {}) };
+  if (mv.swap && students[mv.swap]) students[mv.swap] = { ...students[mv.swap], cls: mv.to, ...(mv.swapSjBefore ? { sj: mv.swapSjBefore } : {}) };
   return { ...placement, students, moves: placement.moves.filter(m => m.id !== moveId) };
 }
 // 반별 요약: 인원·남녀·처음 대비 들어옴/나감
@@ -354,9 +376,20 @@ export function subjectCatalog(placement) {
 }
 // 한 학생의 과목 하나를 바꿨을 때: 그룹을 정하고 그 반에서 시간표가 되는지 확인해요(그 학생은 빼고 센 반 인원 기준).
 // 돌려주는 값: { g, check } — check는 courseCheck 결과(정보가 없으면 null)
-export function trySubjectChange(placement, sid, sem, from, to) {
+export function trySubjectChange(placement, sid, sem, from, to, cls = null) {
   const s = placement?.students?.[sid]; if (!s || !Array.isArray(s.sj)) return null;
   const old = s.sj.find(x => String(x.sem) === String(sem) && x.n === from); if (!old) return null;
+  // 다른 반으로 옮기면서 바꾸기: 그 반 시간표 기준으로 모든 과목 그룹(A~E 등)을 다시 짜요
+  if (cls != null && Number(cls) !== Number(s.cls)) {
+    const letters = subjectCatalog(placement)[String(sem)]?.[to] || [];
+    const obT = placement.rooms?.ob?.[Number(cls)]?.[String(sem)] || [];
+    if (!letters.length && !obT.includes(to)) return { g: "", check: null, sj: null };
+    const sj0 = s.sj.map(x => { if (x !== old) return x; const { ox: _o, ...base } = x; return { ...base, n: to, g: obT.includes(to) ? "원반" : letters[0] }; });
+    const r = rearrangeForClass(placement, sid, sj0, cls);
+    const now = r.sj.find(x => String(x.sem) === String(sem) && x.n === to);
+    const moved = r.sj.filter((x, i) => x.n !== to && s.sj[i] && s.sj[i].n === x.n && s.sj[i].g !== x.g).map((x, i) => ({ n: x.n, from: s.sj.find(y => y.sem === x.sem && y.n === x.n)?.g, to: x.g }));
+    return { g: now?.g || "", ox: !!now?.ox, check: r.check, sj: r.sj, moved, cls: Number(cls) };
+  }
   if (old.g === "원반" || old.ox) return tryOutOfHomeroom(placement, sid, sem, from, to);
   const letters = subjectCatalog(placement)[String(sem)]?.[to] || [];
   if (!letters.length) return { g: "", check: null, sj: null };
