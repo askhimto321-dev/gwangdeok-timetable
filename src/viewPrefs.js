@@ -3,13 +3,16 @@
 const KEY = "kd_view_prefs_v1";
 export const FONT_SCALES = [["normal", "보통", "본문 14px"], ["large", "크게", "본문 15~16px"], ["xlarge", "아주 크게", "본문 17~18px"]];
 export const DENSITIES = [["normal", "보통", "읽기 편하게"], ["compact", "촘촘", "한 화면에 많이"]];
-export const DEFAULT_VIEW_PREFS = { font: "normal", density: "normal", contrast: false };
+// 머리 띠(DetailHero) 모양: 기본 띠 + 미래 도시(FUI·사이버펑크) 시안들
+export const HERO_STYLES = [["band", "기본 띠"], ["hud", "HUD 홀로그램"], ["cyber", "사이버펑크 네온"], ["terminal", "터미널"], ["synth", "신스웨이브"], ["glass", "홀로 글라스"]];
+export const DEFAULT_VIEW_PREFS = { font: "normal", density: "normal", contrast: false, hero: "band" };
 
 export function normalizeViewPrefs(value = {}) {
   return {
     font: FONT_SCALES.some(([key]) => key === value?.font) ? value.font : "normal",
     density: DENSITIES.some(([key]) => key === value?.density) ? value.density : "normal",
     contrast: !!value?.contrast,
+    hero: HERO_STYLES.some(([key]) => key === value?.hero) ? value.hero : "band",
   };
 }
 export function readViewPrefs() {
@@ -21,6 +24,7 @@ export function applyViewPrefs(prefs = readViewPrefs()) {
   root.dataset.kdFont = prefs.font;
   root.dataset.kdDensity = prefs.density;
   if (prefs.contrast) root.dataset.kdContrast = "high"; else delete root.dataset.kdContrast;
+  if (prefs.hero && prefs.hero !== "band") root.dataset.kdHero = prefs.hero; else delete root.dataset.kdHero;
 }
 export function saveViewPrefs(next) {
   const prefs = normalizeViewPrefs(next);

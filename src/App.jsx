@@ -11,7 +11,7 @@ import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarI
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
 import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, shiftKey as plannerShiftKey, dateKey as plannerDateKey } from "./teacherPlanner.js";
-import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES } from "./viewPrefs.js";
+import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES } from "./viewPrefs.js";
 import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
@@ -3557,23 +3557,14 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
           {!todoCount && <li className="empty-li"><p className="empty">오늘 할 일이 없어요{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>적기</button>}</p></li>}
         </ul>}
       </div>
-      {tab === "work" && selItem && (() => { const [cat, Icon] = WORK_META[selItem.key] || ["업무", ClipboardList]; const p = progressOf(selItem); const [from, to] = String(selItem.range || "").split(/\s*–\s*/); const R = 34, C = 2 * Math.PI * R; return <article key={selItem.key} className={`kh-det t-${selItem.tone}`} aria-label={`${selItem.title} 자세히`}>
-        <div className="hero">
-          <div className="tx"><span className="chip"><Icon size={14} aria-hidden="true" />{cat}</span><h2>{selItem.title}</h2><span className="who2">{homeroom}</span></div>
-          <svg className="ring" viewBox="0 0 84 84" role="img" aria-label={`${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%`}><circle cx="42" cy="42" r={R} className="bg" /><circle cx="42" cy="42" r={R} className="fg" style={{ strokeDasharray: `${(p / 100) * C} ${C}` }} /><text x="42" y="47" textAnchor="middle">{selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`}</text></svg>
-        </div>
-        {selItem.pct != null && to ? <div className="tline" aria-label={`${from}부터 ${to}까지 · 오늘 ${p}%`}>
-          <div className="trk"><i style={{ width: `${Math.max(2, p)}%` }} /><b style={{ left: `${Math.max(2, Math.min(98, p))}%` }}>오늘</b></div>
-          <div className="ends"><span>{from}</span><span className={selItem.left <= 7 ? "u" : ""}>{to} 마감</span></div>
-        </div> : null}
-        <div className="stats">
-          <div><small>마감</small><b className={selItem.left <= 7 ? "u" : ""}>{dueOf(selItem.left)}</b></div>
-          <div><small>{selItem.steps ? "단계" : "진행"}</small><b>{selItem.steps ? `${Math.max(0, stepIndex) + 1} / 3` : `${p}%`}</b></div>
-          <div><small>남은 날</small><b>{selItem.left}일</b></div>
-        </div>
-        {selItem.steps && <div className="sub">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={11} strokeWidth={3} /> : null}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}
-        <button type="button" data-kdn-bare className="go" onClick={selItem.open}>{selItem.cta} 열기<ArrowRight size={16} aria-hidden="true" /></button>
-      </article>; })()}
+      {tab === "work" && selItem && (() => { const [cat, Icon] = WORK_META[selItem.key] || ["업무", ClipboardList]; const p = progressOf(selItem); const [from, to] = String(selItem.range || "").split(/\s*–\s*/);
+        return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={homeroom}
+          ring={{ value: p, label: selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`, aria: `${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%` }}
+          line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7 } : null}
+          stats={[["마감", dueOf(selItem.left), selItem.left <= 7], [selItem.steps ? "단계" : "진행", selItem.steps ? `${Math.max(0, stepIndex) + 1} / 3` : `${p}%`], ["남은 날", `${selItem.left}일`]]}
+          action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>
+          {selItem.steps && <div className="kh-steps">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={11} strokeWidth={3} /> : null}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}
+        </DetailHero></div>; })()}
     </section>
     {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}
     <p className="kdz5-credit">{HOME_PHOTO_CREDIT}</p>
@@ -3726,6 +3717,8 @@ function UiModeMenu() {
           <div className="seg">{FONT_SCALES.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.font === key} onClick={() => setPref({ font: key })} className={`f-${key}`}>{label}</button>)}</div>
           <div className="hd">표 줄 간격</div>
           <div className="seg">{DENSITIES.map(([key, label, hint]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.density === key} title={hint} onClick={() => setPref({ density: key })}>{label}</button>)}</div>
+          <div className="hd">머리 띠 모양</div>
+          <div className="seg is-grid">{HERO_STYLES.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.hero === key} onClick={() => setPref({ hero: key })}>{label}</button>)}</div>
           <button type="button" data-kdn-bare role="switch" aria-checked={prefs.contrast} className="sw" onClick={() => setPref({ contrast: !prefs.contrast })}><span>글자 대비 높이기</span><i aria-hidden="true" /></button>
           <small>이 기기에만 저장돼요 · 인쇄물은 그대로예요</small>
         </div>
