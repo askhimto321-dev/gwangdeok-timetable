@@ -323,3 +323,20 @@ test("원반 과목이 있는 학생을 다른 반으로: 원반 대신 수업�
   assert.deepEqual(mv.students.s1.sj.map(x => `${x.n}${x.g}`).sort(), ["정치원반", "지리B", "한지A"]);
   assert.equal(applyMove(sw, { sid: "s1", to: 9, by: "t" }).students.s1.sj.some(x => x.n === "사문"), true, "다른 이동 화면은 과목을 몰래 바꾸지 않아요");
 });
+
+test("이미 옮긴 학생: 처음 반 원반·그룹이 남아 있으면 지금 반에 맞게 다시 짠다", async () => {
+  const { realignToClass, misalignedStudents, applyRealign } = await import("../src/classPlacement.js");
+  const rooms = { letters: { "1": ["A", "B", "C"] }, part: { "1": { A: [4, 9], B: [4, 9], C: [5] } }, sections: ["1|수학|A", "1|수학|B", "1|지리|B", "1|지리|A", "1|한지|A"], ob: { 4: { "1": ["사문"] }, 9: { "1": ["정치"] } } };
+  const students = {
+    s1: { cls: 9, orig: 4, sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }, { sem: "1", n: "사문", g: "원반" }] },
+    n9: { cls: 9, orig: 9, sj: [{ sem: "1", n: "수학", g: "B" }, { sem: "1", n: "지리", g: "A" }, { sem: "1", n: "정치", g: "원반" }] },
+  };
+  const placement = { rooms, moves: [], students };
+  const r = realignToClass(placement, "s1");
+  assert.equal(r.check.ok, true);
+  assert.deepEqual(r.sj.map(x => `${x.n}${x.g}`).sort(), ["수학B", "정치원반", "지리A"]);
+  assert.equal(misalignedStudents(placement).length, 1);
+  const q = applyRealign(placement, { sid: "s1", sj: r.sj, by: "t" });
+  assert.equal(misalignedStudents(q).length, 0);
+  assert.ok(q.students.s1.sj0, "처음 과목은 남겨 둬요");
+});
