@@ -3531,11 +3531,11 @@ const SHARED_NEW_CSS = `
     /* 오른쪽 패널이 켜진 넓은 화면: 왼쪽 메뉴와 오른쪽 패널 사이 한가운데(양쪽 틈 같게) */
     :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){padding-left:calc(var(--kdr-w) + 16px)!important}
     :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * (var(--kdr-w) + 16px))}
-    /* 왼쪽 메뉴 오른쪽 공간에서 [내용 + 오른쪽 패널]을 한 덩어리로 가운데에: 내용 왼쪽 틈 = 패널 오른쪽 틈, 내용과 패널 사이는 24px.
+    /* 왼쪽 메뉴 오른쪽 공간에서 [내용 + 오른쪽 패널]을 조금 오른쪽으로: 남는 틈을 왼쪽 8 : 오른쪽 2로 나눠요(내용과 패널 사이 24px).
        --kdr-x = (화면 - 메뉴 - 내용 최대 1440 - 패널 260 - 사이 4 - 패널 바깥 20) / 2, 0 이상 */
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){--kdr-x:max(0px,calc((100vw - var(--kdr-w) - 1724px) / 2));padding-left:calc(var(--kdr-w) + var(--kdr-x))!important;padding-right:calc(284px + var(--kdr-x))!important}
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * (var(--kdr-w) + var(--kdr-x)));margin-right:calc(-1 * (284px + var(--kdr-x)))}
-    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail) .kdn-rail.is-right{right:calc(20px + var(--kdr-x))}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail){--kdr-x:max(0px,calc((100vw - var(--kdr-w) - 1724px) / 2));padding-left:calc(var(--kdr-w) + var(--kdr-x) * 1.6)!important;padding-right:calc(284px + var(--kdr-x) * .4)!important}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{margin-left:calc(-1 * (var(--kdr-w) + var(--kdr-x) * 1.6));margin-right:calc(-1 * (284px + var(--kdr-x) * .4))}
+    :root[data-kd-rails="on"] .kdn-app:has(.kdr-rail) .kdn-rail.is-right{right:calc(20px + var(--kdr-x) * .4)}
     .kdn-app:has(.kdr-rail) .kdn-rail.is-left{display:none!important}
     .kdr-rail{display:block;position:fixed;left:0;top:var(--kdr-top,68px);bottom:0;z-index:31;width:var(--kdr-w,212px);background:#23262e;color:#d6d9df;border-right:1px solid #1b1d23;box-sizing:border-box}
     .kdn-app:has(.kdr-rail) .kd-tz-toolbar,.kdn-app:has(.kdr-rail) .kdn-wtabs,.kdn-app:has(.kdr-rail) .kdn-admin-layout>.kdn-admin-nav{display:none!important}
@@ -3950,6 +3950,35 @@ const SHARED_NEW_CSS = `
   .kdn-app .kd-opt{display:inline;margin-left:6px;font-size:13px;font-weight:700;color:var(--kdn-muted)}
   /* 상담: 왼쪽 메뉴가 있는 넓은 화면에서는 '대학 탐색·NAVI·광덕고 사례' 바로가기 줄이 메뉴와 겹쳐서 숨겨요(수시 지원 구성은 위쪽 학생 카드에 있어요) */
   @media (min-width:761px){.kdn-app:has(.kdr-rail) .kd-consult-linkhub{display:none!important}}
+  /* 성적 산출 결과 표: 한 학생 한 줄(반복 글자 줄이고 칸 여백 줄임) */
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table th{font-size:13px;padding:8px 8px}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table td{font-size:14px;padding:6px 8px}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell small{display:inline-block!important;margin:0 0 0 6px!important;padding:1px 6px;border-radius:99px;font-size:13px!important;vertical-align:1px}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table .performance-score-cell .none{color:var(--kdn-muted)}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table .student-row-edit{min-height:30px;padding:0 10px}
+  /* 동점자 문항 점수: 접힌 요약 한 줄, 열면 한 학생 한 줄 표 */
+  .kdn-tie{margin:0 0 14px;border:1px solid var(--kdn-line);border-radius:14px;background:var(--kdn-surface)}
+  .kdn-tie>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 16px;cursor:pointer;list-style:none}
+  .kdn-tie>summary::-webkit-details-marker{display:none}
+  .kdn-tie>summary span{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:800;color:var(--kdn-ink)}
+  .kdn-tie>summary span svg{color:#b45309}
+  .kdn-tie>summary em{font-style:normal;font-size:14px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdn-tie>summary small{margin-left:auto;font-size:13px;color:var(--kdn-muted)}
+  .kdn-tie>summary::after{content:"열기";font-size:13px;font-weight:700;color:var(--kdn-accent-text)}
+  .kdn-tie[open]>summary::after{content:"접기"}
+  .kdn-tie-body{padding:0 16px 14px}
+  .kdn-tie-body>p{margin:0 0 10px;font-size:14px;color:var(--kdn-ink-soft)}
+  .kdn-tie-scroll{overflow-x:auto}
+  .kdn-tie-table{width:100%;border-collapse:collapse;font-size:14px}
+  .kdn-tie-table thead th{padding:8px 6px;font-size:13px;font-weight:700;color:var(--kdn-muted);text-align:left;border-bottom:1px solid var(--kdn-line);white-space:nowrap}
+  .kdn-tie-table tbody{border-top:1px solid var(--kdn-line)}
+  .kdn-tie-table tbody th{width:96px;padding:8px 6px;text-align:left;vertical-align:top;font-weight:400;background:var(--kdn-surface-2)}
+  .kdn-tie-table tbody th b{display:block;font-size:15px;font-weight:800;color:var(--kdn-ink)}
+  .kdn-tie-table tbody th small,.kdn-tie-table .who small{display:block;font-size:13px;color:var(--kdn-muted)}
+  .kdn-tie-table td{padding:5px 6px;vertical-align:middle}
+  .kdn-tie-table .who b{font-weight:700;color:var(--kdn-ink)}
+  .kdn-tie-table .num input{width:58px;height:34px;padding:0 6px;border-radius:8px;border:1px solid var(--kdn-control-line,#cfd5df);background:var(--kdn-surface);font:inherit;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+  .kdn-tie-table select{height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--kdn-control-line,#cfd5df);background:var(--kdn-surface);font:inherit;font-size:14px}
   /* 성적 산출 결과(다시 디자인): 결과 종류는 밑줄 탭, 보기 방식은 같은 줄 오른쪽 · 요약 숫자는 상자 없이 크게 */
   .kdn-rs-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin:0 0 14px;border-bottom:1px solid var(--kdn-line)}
   .kdn-app .kdn-rs-head .kdn-rs-tabs{display:flex;gap:4px;padding:0;margin:0;border-radius:0;background:transparent}
@@ -4027,7 +4056,15 @@ const SHARED_NEW_CSS = `
     .kdn-app .kdn-sumb-cta{min-height:38px!important;padding:0 14px!important;font-size:14px!important}
     .kdn-app .kdn-sumb-scale{gap:4px!important;align-self:center}
     .kdn-app .kdn-sumb-scale-head{font-size:13px!important}
-    .kdn-app .kdn-sumb-track{height:38px!important}.kdn-app .kdn-sumb-track .bar{top:18px!important;height:8px!important;background:#3a3d47!important}
+    .kdn-app .kdn-sumb-track{height:44px!important}.kdn-app .kdn-sumb-track .bar{top:28px!important;height:8px!important;background:#3a3d47!important}
+    /* 9등급 눈금 다시: 값 글자는 막대 위 자기 줄, 눈금선은 빼고 숫자만 막대 아래(겹침 없음) */
+    .kdn-app .kdn-sumb-track .tick{display:none!important}
+    .kdn-app .kdn-sumb-track .tip{top:0!important;font-size:18px!important;line-height:22px}
+    .kdn-app .kdn-sumb-track .mark{top:24px!important;height:16px!important;width:4px!important;box-shadow:0 0 0 2px #1d1f26,0 0 0 4px #ff7a3d!important}
+    .kdn-app .kdn-sumb-track .band{top:25px!important;height:14px!important}
+    .kdn-app .kdn-sumb-track .ghost{top:25px!important;height:14px!important;width:2px!important;background:#c3c7cf!important}
+    .kdn-app .kdn-sumb-axis{height:18px;margin-top:2px!important;font-size:13px!important;color:#b9bec8!important}
+    .kdn-app .kdn-sumb-axis span:first-child{transform:none!important}.kdn-app .kdn-sumb-axis span:last-child{transform:translateX(-100%)!important}
     .kdn-app .kdn-sumb-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:0!important;align-self:center;border:1px solid #33363f;border-radius:12px;overflow:hidden;padding:0!important;margin:0!important}
     .kdn-app .kdn-sumb-stats>div{padding:8px 12px!important;border-left:1px solid #33363f;border-top:0!important}
     .kdn-app .kdn-sumb-stats>div:first-child{border-left:0}
