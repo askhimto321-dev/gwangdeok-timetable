@@ -3506,55 +3506,63 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
       steps: [["산출 기준", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 올리기", () => onOpenGrade?.(1)], ["결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")]] }] : []),
   ];
   const todoDeadlines = ongoing.some(item => item.key === "records") ? [] : deadlines;
-  const agendaEmpty = !todoDeadlines.length && !(plannerOwner) && !needSubject && !events.length;
   // 선생님 ZONE 홈(E·H 섞음): 왼쪽 업무 목록(세로) · 가운데 오늘 띠 → 진행 중(고르면 오른쪽에 단계) · 할 일·일정 → 담임 시간표.
   const selItem = work.find(item => item.key === zoneSel) || work[0] || null;
-  const pie = item => item.steps ? Math.round(((Math.max(0, stepIndex) + 1) / 3) * 100) : item.pct || 0;
   const appTiles = cards.flatMap(card => {
     const label = card.key === "grades" ? "성적 산출" : card.title.replace(/\s*·\s*/g, "·");
     const badge = zoneBadge(card.key);
     const tile = <button key={card.key} type="button" data-kdn-bare onClick={() => openCard(card)}><span className="ic" aria-hidden="true">{React.cloneElement(card.icon, { size: 17 })}</span><span className="nm">{label}</span>{badge ? <RailBadge badge={badge} /> : null}</button>;
     return card.key === "grades" && onOpenMinimum ? [tile, <button key="minimum" type="button" data-kdn-bare onClick={() => onOpenMinimum?.()}><span className="ic" aria-hidden="true"><ShieldCheck size={17} /></span><span className="nm">최소성취수준</span>{zoneBadge("minimum") ? <RailBadge badge={zoneBadge("minimum")} /> : null}</button>] : [tile];
   });
-  return <div className={`kdz3${exam ? " is-exam" : ""}`}>
-    <nav className="kdz3-side" aria-label="업무"><h3>업무</h3>{appTiles}</nav>
-    <div className="kdz3-main">
-      <ZoneTodayBand grid={homeroomGrid} names={subjectNames} showPeriods={!homeroomGrid} chips={<><em>{homeroom}</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
-      <div className={`kdz3-row${selItem ? "" : " is-one"}`}>
-        <section className="kdz3-list" aria-label="진행 중인 업무와 할 일">
-          {work.length > 0 && <>
-            <h3 className="gh">진행 중<span>{work.length}</span></h3>
-            <ul className="work">{work.map(item => <li key={item.key} className={`t-${item.tone}`}>
-              <button type="button" data-kdn-bare aria-pressed={selItem?.key === item.key} onClick={() => setZoneSel(item.key)}>
-                <span className="pie" aria-hidden="true" style={{ "--p": `${pie(item)}%` }} />
-                <span className="tx"><b>{item.title}</b><small>{item.range}</small></span>
-                <span className={`dd${item.left <= 3 ? " hot" : ""}`}>{item.badge}</span>
-              </button>
-            </li>)}</ul>
-          </>}
-          <h3 className="gh">할 일 · 일정{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>내 일정 <ArrowRight size={14} aria-hidden="true" /></button>}</h3>
-          <ul className="todo">
-            {needSubject && <li className="is-hot"><i className="bx" aria-hidden="true" /><span className="tx">담당 과목 고르기</span><button type="button" data-kdn-bare className="lk" onClick={onEditProfile}>고르기</button></li>}
-            {todoDeadlines.map(item => <li key={item.key} className={item.left <= 3 ? "is-hot" : ""}><i className="bx" aria-hidden="true" /><span className="tx">{item.label}</span><span className="when">{dd(item.left)}</span></li>)}
-            {plannerOwner && todays.slice(0, 3).map(item => <li key={item.occKey || item.id} className={item.overdue ? "is-hot" : ""}><i className="bx" aria-hidden="true" /><span className="tx">{item.title}</span><span className="when">{item.overdue ? "지남" : "오늘"}</span></li>)}
-            {events.map(event => <li key={`${event.key}-${event.label}`} className={/시험|고사|평가/.test(event.label) ? "is-exam" : ""}><i className="ev" aria-hidden="true" /><span className="tx">{event.label}</span><span className="when">{Number(event.key.slice(5, 7))}.{Number(event.key.slice(8))} {"일월화수목금토"[new Date(`${event.key}T00:00:00`).getDay()]}</span></li>)}
-            {agendaEmpty && <li className="is-quiet"><i className="ev" aria-hidden="true" /><span className="tx">급한 일이 없어요</span></li>}
-            {plannerOwner && !todays.length && <li className="is-quiet"><i className="bx" aria-hidden="true" /><span className="tx">오늘 내 일정 없음</span><button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>적기</button></li>}
-          </ul>
-        </section>
-        {selItem && <section key={selItem.key} className={`kdz3-det t-${selItem.tone}`} aria-label={`${selItem.title} 자세히`}>
-          <h3>{selItem.title}</h3>
+  const WORK_META = { records: ["생기부", FileText], minimum: ["최성보", ShieldCheck], grades: ["성적", FileSpreadsheet] };
+  const progressOf = item => item.steps ? Math.round((Math.max(0, stepIndex) / 3) * 100) : item.pct || 0;
+  const dayTile = key => { const d = new Date(`${key}T00:00:00`); return <span className="cal" aria-hidden="true"><small>{d.getMonth() + 1}월</small><b>{d.getDate()}</b><small>{"일월화수목금토"[d.getDay()]}</small></span>; };
+  const todoCount = (needSubject ? 1 : 0) + todoDeadlines.length + (plannerOwner ? todays.slice(0, 3).length : 0);
+  return <div className={`kdz4${exam ? " is-exam" : ""}`}>
+    <nav className="kdz4-apps" aria-label="업무 바로가기">{appTiles}</nav>
+    <ZoneTodayBand grid={homeroomGrid} names={subjectNames} showPeriods={!homeroomGrid} chips={<><em>{homeroom}</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
+    {work.length > 0 && <section className="kdz4-board" aria-label="진행 중인 업무">
+      <header className="kdz4-hd is-work"><span className="bdg" aria-hidden="true"><ClipboardList size={16} /></span><h3>진행 중인 업무</h3><span className="n">{work.length}</span></header>
+      <div className="kdz4-split">
+        <ul className="kdz4-list">{work.map(item => { const Icon = (WORK_META[item.key] || ["업무", ClipboardList])[1]; const p = progressOf(item); return <li key={item.key} className={`t-${item.tone}`}>
+          <button type="button" data-kdn-bare aria-pressed={selItem?.key === item.key} onClick={() => setZoneSel(item.key)}>
+            <span className="ic" aria-hidden="true"><Icon size={18} /></span>
+            <span className="tx"><b>{item.title}</b><small>{item.range}</small></span>
+            <span className="mb" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p} aria-label={`${item.title} 진행`}><i style={{ width: `${Math.max(4, p)}%` }} /></span>
+            <span className={`dd${item.left <= 3 ? " hot" : ""}`}>{item.badge}</span>
+          </button>
+        </li>; })}</ul>
+        {selItem && (() => { const [cat, Icon] = WORK_META[selItem.key] || ["업무", ClipboardList]; const p = progressOf(selItem); return <article key={selItem.key} className={`kdz4-det t-${selItem.tone}`} aria-label={`${selItem.title} 자세히`}>
+          <div className="top">
+            <div><span className="eb"><Icon size={14} aria-hidden="true" />{cat}</span><h4>{selItem.title}</h4></div>
+            <b className={`big${selItem.left <= 3 ? " hot" : ""}`}>{selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`}</b>
+          </div>
           <dl>
             <dt>{selItem.steps ? "시험" : "기간"}</dt><dd>{selItem.range}</dd>
-            <dt>{selItem.steps ? "남은 날" : "마감"}</dt><dd className={selItem.left <= 3 ? "hot" : ""}>{selItem.badge}</dd>
-            {selItem.pct != null && <><dt>진행</dt><dd><span className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={selItem.pct} aria-label={`${selItem.title} 진행`}><i style={{ width: `${Math.max(3, selItem.pct)}%` }} /></span><b>{selItem.pct}%</b></dd></>}
+            <dt>진행</dt><dd><span className="bar"><i style={{ width: `${Math.max(3, p)}%` }} /></span><b>{p}%</b></dd>
           </dl>
-          {selItem.steps && <ol className="steps">{selItem.steps.map(([label, go], index) => <li key={label} className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""}><button type="button" data-kdn-bare onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={12} strokeWidth={3} /> : index + 1}</i>{label}<ArrowRight size={14} aria-hidden="true" /></button></li>)}</ol>}
+          {selItem.steps && <ol className="stepper">{selItem.steps.map(([label, go], index) => <li key={label} className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""}><button type="button" data-kdn-bare onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={12} strokeWidth={3} /> : index + 1}</i><span>{label}</span><ArrowRight size={14} aria-hidden="true" /></button></li>)}</ol>}
           <button type="button" data-kdn-bare className="go" onClick={selItem.open}>{selItem.cta} 열기<ArrowRight size={15} aria-hidden="true" /></button>
-        </section>}
+        </article>; })()}
       </div>
-      {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}
+    </section>}
+    <div className="kdz4-duo">
+      <section className="kdz4-card is-cal" aria-label="다가오는 학사일정">
+        <header className="kdz4-hd is-cal"><span className="bdg" aria-hidden="true"><CalendarDays size={16} /></span><h3>다가오는 일정</h3><span className="n">{events.length}</span></header>
+        {events.length ? <ul className="kdz4-up">{events.map(event => <li key={`${event.key}-${event.label}`} className={/시험|고사|평가/.test(event.label) ? "is-exam" : ""}>{dayTile(event.key)}<span className="l">{event.label}</span><span className={`dd${event.left <= 3 ? " hot" : ""}`}>{event.left === 0 ? "오늘" : `D-${event.left}`}</span></li>)}</ul>
+          : <p className="kdz4-empty">3주 안에 학사일정이 없어요</p>}
+      </section>
+      <section className="kdz4-card is-todo" aria-label="할 일">
+        <header className="kdz4-hd is-todo"><span className="bdg" aria-hidden="true"><CheckCheck size={16} /></span><h3>할 일</h3><span className="n">{todoCount}</span>{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>내 일정 <ArrowRight size={14} aria-hidden="true" /></button>}</header>
+        <ul className="kdz4-todo">
+          {needSubject && <li className="is-hot"><i className="bx" aria-hidden="true" /><span className="tx">담당 과목 고르기</span><button type="button" data-kdn-bare className="lk" onClick={onEditProfile}>고르기</button></li>}
+          {todoDeadlines.map(item => <li key={item.key} className={item.left <= 3 ? "is-hot" : ""}><i className="bx" aria-hidden="true" /><span className="tx">{item.label}</span><span className="when">{dd(item.left)}</span></li>)}
+          {plannerOwner && todays.slice(0, 3).map(item => <li key={item.occKey || item.id} className={item.overdue ? "is-hot" : ""}><i className="bx" aria-hidden="true" /><span className="tx">{item.title}</span><span className="when">{item.overdue ? "지남" : "오늘"}</span></li>)}
+          {!todoCount && <li className="is-quiet"><i className="bx" aria-hidden="true" /><span className="tx">오늘 할 일이 없어요</span>{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>적기</button>}</li>}
+        </ul>
+      </section>
     </div>
+    {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}
   </div>;
 }
 
