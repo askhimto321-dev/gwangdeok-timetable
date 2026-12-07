@@ -311,11 +311,30 @@ export function movableClasses(placement, sid) {
 }
 // 반을 옮길 때 과목 그룹(A~E 등)을 그 반 시간표에 맞게 다시 배정해요: 새 반 원반 과목은 원반, 나머지는 그 반이 참여하는 그룹에, 원반 시간이면 '원반 대신'.
 // 돌려주는 값: { check, sj } — 시간표 정보가 없으면 check는 null이고 sj는 그대로
-export function rearrangeForClass(placement, sid, sj, cls) {
-  const s = placement?.students?.[sid]; if (!s || !Array.isArray(sj)) return { check: null, sj };
+// 원래 반의 원반 과목이 새 반 원반 과목이 아니면: 새 반 원반 시간(빠지는 그룹)에 열리는 그 과목 수업으로(원반 대신),
+// 그것도 없으면 swapOb일 때 새 반 원반 과목으로 바꿔요(swapped에 기록). 새 반 원반 과목이 이미 다 있으면 일반 그룹으로 넣어 봐요.
+export function rearrangeForClass(placement, sid, sj, cls, { swapOb = false } = {}) {
+  const s = placement?.students?.[sid]; if (!s || !Array.isArray(sj)) return { check: null, sj, swapped: [] };
   const rest = { ...placement, students: Object.fromEntries(Object.entries(placement.students).filter(([id]) => id !== sid)) };
-  const check = courseCheck({ ...placement, students: { ...placement.students, [sid]: { ...s, sj } } }, sid, Number(cls), sectionMembers(rest));
-  if (!check) return { check: null, sj };
+  const rm = placement.rooms; const to = Number(cls); const swapped = [];
+  if (rm?.letters && to !== Number(s.cls)) {
+    const sec = new Set(rm.sections || []);
+    const bySem = {};
+    sj = sj.map(x => {
+      const sem = String(x.sem); const obT = rm.ob?.[to]?.[sem] || [];
+      if (x.g !== "원반" || obT.includes(x.n)) return x;
+      const L = rm.letters[sem] || [];
+      const st = (bySem[sem] ||= { used: new Set(sj.filter(y => String(y.sem) === sem && y.ox && !obT.includes(y.n)).map(y => y.g)), missing: obT.filter(n => !sj.some(y => String(y.sem) === sem && y.n === n)) });
+      const blocked = L.filter(l => !(rm.part?.[sem]?.[l] || []).map(Number).includes(to));
+      const l = blocked.find(b => !st.used.has(b) && sec.has(`${sem}|${x.n}|${b}`));
+      if (l && st.missing.length) { st.used.add(l); st.missing.shift(); return { sem: x.sem, n: x.n, g: l, ox: true }; }
+      if (st.missing.length && swapOb) { const n = st.missing.shift(); swapped.push({ sem, from: x.n, to: n }); return { sem: x.sem, n, g: "원반" }; }
+      if (!st.missing.length) { const g = L.find(k => !blocked.includes(k) && sec.has(`${sem}|${x.n}|${k}`)); if (g) return { sem: x.sem, n: x.n, g }; }
+      return x;
+    });
+  }
+  const check = courseCheck({ ...placement, students: { ...placement.students, [sid]: { ...s, sj } } }, sid, to, sectionMembers(rest));
+  if (!check) return { check: null, sj, swapped };
   const next = sj.map(x => {
     const t = check.tt?.[String(x.sem)]; if (!t) return x;
     const { ox: _ox, ...base } = x;
@@ -324,7 +343,7 @@ export function rearrangeForClass(placement, sid, sj, cls) {
     if (!l) return x;
     return (t.blocked || []).includes(l) ? { ...base, g: l, ox: true } : { ...base, g: l };
   });
-  return { check, sj: next };
+  return { check, sj: next, swapped };
 }
 // 맞바꿀 수 있는 학생: 대상 반 학생 중 우리 반으로 올 수 있는 학생(같은 성별 먼저)
 export function swapCandidates(placement, sid, to) {
@@ -333,11 +352,11 @@ export function swapCandidates(placement, sid, to) {
     .map(([id, x]) => ({ sid: id, ...x })).sort((a, b) => (a.gender === s.gender ? 0 : 1) - (b.gender === s.gender ? 0 : 1) || a.sid.localeCompare(b.sid));
 }
 // 이동 적용(맞바꾸기면 두 학생 모두). 기록은 moves에 쌓여요.
-export function applyMove(placement, { sid, to, swap = "", by = "", at = new Date().toISOString() }) {
+export function applyMove(placement, { sid, to, swap = "", by = "", at = new Date().toISOString(), swapOb = false }) {
   const students = { ...placement.students }; const s = students[sid]; if (!s) return placement;
   const from = Number(s.cls); to = Number(to); if (from === to) return placement;
   // 새 반 시간표에 맞게 과목 그룹을 다시 배정(맞지 않으면 그룹은 그대로 두고 반만 옮겨요). 되돌릴 때를 위해 이전 그룹을 기록해요.
-  const regroup = (id, cls) => { const x = students[id]; if (!Array.isArray(x?.sj) || !placement.rooms?.letters) return null; const r = rearrangeForClass(placement, id, x.sj, cls); return r.check?.ok && JSON.stringify(r.sj) !== JSON.stringify(x.sj) ? { before: x.sj, sj: r.sj } : null; };
+  const regroup = (id, cls) => { const x = students[id]; if (!Array.isArray(x?.sj) || !placement.rooms?.letters) return null; const r = rearrangeForClass(placement, id, x.sj, cls, { swapOb: swapOb && id === sid }); return r.check?.ok && JSON.stringify(r.sj) !== JSON.stringify(x.sj) ? { before: x.sj, sj: r.sj } : null; };
   const g1 = regroup(sid, to); const g2 = swap && students[swap] ? regroup(swap, from) : null;
   students[sid] = { ...s, cls: to, ...(g1 ? { sj: g1.sj } : {}) };
   if (swap && students[swap]) students[swap] = { ...students[swap], cls: from, ...(g2 ? { sj: g2.sj } : {}) };
@@ -384,11 +403,14 @@ export function trySubjectChange(placement, sid, sem, from, to, cls = null) {
     const letters = subjectCatalog(placement)[String(sem)]?.[to] || [];
     const obT = placement.rooms?.ob?.[Number(cls)]?.[String(sem)] || [];
     if (!letters.length && !obT.includes(to)) return { g: "", check: null, sj: null };
-    const sj0 = s.sj.map(x => { if (x !== old) return x; const { ox: _o, ...base } = x; return { ...base, n: to, g: obT.includes(to) ? "원반" : letters[0] }; });
-    const r = rearrangeForClass(placement, sid, sj0, cls);
+    // 원반 자리(원반 과목·원반 대신)였던 과목은 원반 자리로 두고 새 반 원반 시간에 맞춰요
+    const wasOb = old.g === "원반" || !!old.ox;
+    const sj0 = s.sj.map(x => { if (x !== old) return x; const { ox: _o, ...base } = x; return { ...base, n: to, g: obT.includes(to) || wasOb ? "원반" : letters[0] }; });
+    const r = rearrangeForClass(placement, sid, sj0, cls, { swapOb: true });
     const now = r.sj.find(x => String(x.sem) === String(sem) && x.n === to);
-    const moved = r.sj.filter((x, i) => x.n !== to && s.sj[i] && s.sj[i].n === x.n && s.sj[i].g !== x.g).map((x, i) => ({ n: x.n, from: s.sj.find(y => y.sem === x.sem && y.n === x.n)?.g, to: x.g }));
-    return { g: now?.g || "", ox: !!now?.ox, check: r.check, sj: r.sj, moved, cls: Number(cls) };
+    const moved = r.sj.filter(x => x.n !== to).map(x => ({ x, was: s.sj.find(y => String(y.sem) === String(x.sem) && y.n === x.n) })).filter(({ x, was }) => was && (was.g !== x.g || !!was.ox !== !!x.ox)).map(({ x, was }) => ({ n: x.n, from: was.g, to: x.ox ? `${x.g}(원반 대신)` : x.g }));
+    const check = r.check && (!now || (now.g === "원반" && !obT.includes(to))) ? { ...r.check, ok: false, issues: [...r.check.issues, { sem: String(sem), n: to, kind: "noslot", to: Number(cls) }] } : r.check;
+    return { g: now?.g || "", ox: !!now?.ox, check, sj: r.sj, moved, swapped: r.swapped, cls: Number(cls) };
   }
   if (old.g === "원반" || old.ox) return tryOutOfHomeroom(placement, sid, sem, from, to);
   const letters = subjectCatalog(placement)[String(sem)]?.[to] || [];

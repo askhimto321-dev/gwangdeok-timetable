@@ -289,3 +289,37 @@ test("과목을 바꾼 학생: 엑셀 배정가능학급 대신 시간표로 갈
   assert.equal(t.check.ok, true);
   assert.deepEqual(t.sj.map(x => `${x.n}${x.g}`).sort(), ["수학B", "지리A"]);
 });
+
+test("원반 과목이 있는 학생을 다른 반으로: 원반 대신 수업이 있으면 그대로, 없으면 새 반 원반 과목으로 바꿔 조합을 찾는다", async () => {
+  const { rearrangeForClass, applyMove, trySubjectChange } = await import("../src/classPlacement.js");
+  const rooms = { letters: { "1": ["A", "B", "C"] }, part: { "1": { A: [1, 9], B: [1, 9], C: [5] } }, sections: ["1|수학|A", "1|지리|B", "1|한지|A", "1|미적|A"], ob: { 1: { "1": ["사문"] }, 9: { "1": ["정치"] } } };
+  const students = {
+    s1: { cls: 1, orig: 1, sj: [{ sem: "1", n: "미적", g: "A" }, { sem: "1", n: "지리", g: "B" }, { sem: "1", n: "사문", g: "원반" }] },
+    n9: { cls: 9, orig: 9, sj: [{ sem: "1", n: "한지", g: "A" }, { sem: "1", n: "지리", g: "B" }, { sem: "1", n: "정치", g: "원반" }] },
+    m9: { cls: 9, orig: 9, sj: [{ sem: "1", n: "수학", g: "A" }, { sem: "1", n: "지리", g: "B" }, { sem: "1", n: "정치", g: "원반" }] },
+  };
+  const placement = { rooms, moves: [], students };
+  // 사문이 9반 원반 시간(C)에 열리지 않음 → 이동만 하면 막히고, swapOb면 9반 원반 과목(정치)으로
+  assert.equal(rearrangeForClass(placement, "s1", students.s1.sj, 9).check.ok, false);
+  const r = rearrangeForClass(placement, "s1", students.s1.sj, 9, { swapOb: true });
+  assert.equal(r.check.ok, false, "미적은 9반 A에 듣는 학생이 없어요");
+  // 미적 → 한지로 바꾸면서 9반으로: 사문은 원반으로 남지 않고 정치로 바뀌어 조합이 나와요
+  const t = trySubjectChange(placement, "s1", "1", "미적", "한지", 9);
+  assert.equal(t.check.ok, true);
+  assert.deepEqual(t.sj.map(x => `${x.n}${x.g}`).sort(), ["정치원반", "지리B", "한지A"]);
+  assert.deepEqual(t.swapped, [{ sem: "1", from: "사문", to: "정치" }]);
+  // 사문이 C 시간(9반이 빠지는 그룹)에 열리면 원반 대신으로 그대로 들어요
+  const p2 = { ...placement, rooms: { ...rooms, sections: [...rooms.sections, "1|사문|C"] } };
+  const t2 = trySubjectChange(p2, "s1", "1", "미적", "한지", 9);
+  assert.equal(t2.check.ok, true);
+  assert.deepEqual(t2.sj.map(x => `${x.n}${x.g}${x.ox ? "*" : ""}`).sort(), ["사문C*", "지리B", "한지A"]);
+  assert.deepEqual(t2.swapped, []);
+  // 원반 과목(사문)을 직접 9반 원반 과목으로 바꾸기
+  const t3 = trySubjectChange(placement, "s1", "1", "사문", "정치", 9);
+  assert.equal(t3.g, "원반");
+  // 옮기기(swapOb)도 같은 결과로 저장
+  const sw = { ...placement, students: { ...students, s1: { ...students.s1, sj: [{ sem: "1", n: "한지", g: "A" }, { sem: "1", n: "지리", g: "B" }, { sem: "1", n: "사문", g: "원반" }] } } };
+  const mv = applyMove(sw, { sid: "s1", to: 9, by: "t", swapOb: true });
+  assert.deepEqual(mv.students.s1.sj.map(x => `${x.n}${x.g}`).sort(), ["정치원반", "지리B", "한지A"]);
+  assert.equal(applyMove(sw, { sid: "s1", to: 9, by: "t" }).students.s1.sj.some(x => x.n === "사문"), true, "다른 이동 화면은 과목을 몰래 바꾸지 않아요");
+});
