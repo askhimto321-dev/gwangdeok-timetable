@@ -4166,6 +4166,74 @@ const SHARED_NEW_CSS = `
   .kdz2-apps .nm{flex:1;min-width:0}
   .kdz2-apps .kdr-b{position:static}
   @media (max-width:1100px){.kdz2-row{grid-template-columns:minmax(0,1fr)}.kdz2-work li{grid-template-columns:12px minmax(0,1fr) auto;row-gap:8px}.kdz2-work .bar,.kdz2-work .steps{grid-column:2/-1;grid-row:2}.kdz2-work .go{grid-column:3;grid-row:1}.kdz2-work .dd{display:none}}
+  /* ── 선생님 ZONE 홈 v3: 왼쪽 업무 목록(Things 3) + 진행 중 목록·단계 창(Linear) ── */
+  .kdz3{display:grid;grid-template-columns:212px minmax(0,1fr);gap:16px;align-items:start}
+  .kdz3 .t-w{--t:#2457c5}.kdz3 .t-m{--t:#0e7c86}.kdz3 .t-r{--t:#d9561a}
+  .kdz3-side{position:sticky;top:12px;display:grid;gap:2px;padding:10px 8px;border:1px solid var(--kdn-line);border-radius:16px;background:var(--kdn-surface-2)}
+  .kdz3-side h3{margin:2px 10px 6px;font-size:13px;font-weight:700;color:var(--kdn-muted)}
+  .kdz3-side button{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--kdn-ink-soft);text-align:left;cursor:pointer;transition:background-color .15s ease,transform .16s cubic-bezier(.23,1,.32,1)}
+  .kdz3-side button:hover{background:var(--kdn-surface);color:var(--kdn-ink)}.kdz3-side button:active{transform:scale(.98)}
+  .kdz3-side .ic{display:grid;place-items:center;flex:none;color:var(--kdn-accent-text)}
+  .kdz3-side .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kdz3-side .kdr-b{position:static}
+  .kdz3-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+  .kdz3-main .kdz-today{margin:0;padding:16px 18px;border-radius:16px;border:1px solid var(--kdn-line);background:var(--kdn-surface);gap:12px}
+  .kdz3-row{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+  .kdz3-row.is-one{grid-template-columns:minmax(0,1fr)}
+  .kdz3-list,.kdz3-det{border:1px solid var(--kdn-line);border-radius:16px;background:var(--kdn-surface);overflow:hidden}
+  .kdz3-list .gh{display:flex;align-items:center;gap:8px;margin:0;padding:0 18px;height:38px;border-bottom:1px solid var(--kdn-line);background:var(--kdn-surface-2);font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdz3-list ul+.gh{border-top:1px solid var(--kdn-line)}
+  .kdz3-list .gh span{font-weight:600;color:var(--kdn-muted);font-variant-numeric:tabular-nums}
+  .kdz3-list .gh .lk{margin-left:auto}
+  .kdz3 .lk{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 0;font:inherit;font-size:14px;font-weight:700;color:var(--kdn-accent-text);cursor:pointer}
+  .kdz3 .lk:hover{text-decoration:underline;text-underline-offset:3px}
+  .kdz3-list ul{margin:0;padding:0;list-style:none}
+  .kdz3-list .work li+li,.kdz3-list .todo li+li{border-top:1px solid var(--kdn-line)}
+  .kdz3-list .work button{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:54px;padding:8px 18px;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;transition:background-color .12s ease}
+  .kdz3-list .work button:hover{background:var(--kdn-surface-2)}
+  .kdz3-list .work button[aria-pressed="true"]{background:color-mix(in srgb,var(--t) 7%,var(--kdn-surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 22%,transparent)}
+  .kdz3 .pie{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--t) var(--p),transparent 0);box-shadow:inset 0 0 0 1.5px var(--t),inset 0 0 0 3px var(--kdn-surface)}
+  .kdz3-list .work .tx b{display:block;font-size:15px;font-weight:700;color:var(--kdn-ink)}
+  .kdz3-list .work .tx small{font-size:13px;color:var(--kdn-muted);font-variant-numeric:tabular-nums}
+  .kdz3 .dd{padding:2px 10px;border-radius:999px;background:var(--kdn-surface-2);font-size:13px;font-weight:700;color:var(--kdn-ink-soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .kdz3 .dd.hot{background:#fdecea;color:#b42318}
+  .kdz3-list .todo li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;padding:6px 18px}
+  .kdz3-list .todo .bx{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--kdn-control-line,#b6bec9)}
+  .kdz3-list .todo .ev{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--kdn-control-line,#b6bec9)}
+  .kdz3-list .todo .is-hot .bx{border-color:#b42318}.kdz3-list .todo .is-exam .ev{border-color:var(--kdn-accent);background:color-mix(in srgb,var(--kdn-accent) 18%,transparent)}
+  .kdz3-list .todo .tx{font-size:15px;color:var(--kdn-ink)}
+  .kdz3-list .todo .when{font-size:13px;font-weight:600;color:var(--kdn-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .kdz3-list .todo .is-hot .when{color:#b42318}.kdz3-list .todo .is-exam .when{color:var(--kdn-accent-text)}
+  .kdz3-list .todo .is-quiet .tx{color:var(--kdn-muted)}
+  .kdz3-det{display:grid;gap:14px;padding:18px 20px;border-top:3px solid var(--t);animation:kdz3In .2s cubic-bezier(.23,1,.32,1)}
+  @keyframes kdz3In{from{opacity:.5;transform:translateY(3px)}}
+  .kdz3-det h3{margin:0;font-size:19px;font-weight:700;color:var(--kdn-ink)}
+  .kdz3-det dl{display:grid;grid-template-columns:64px minmax(0,1fr);row-gap:8px;margin:0;font-size:14px}
+  .kdz3-det dt{color:var(--kdn-muted)}
+  .kdz3-det dd{display:flex;align-items:center;gap:10px;margin:0;font-weight:600;color:var(--kdn-ink);font-variant-numeric:tabular-nums}
+  .kdz3-det dd.hot{color:#b42318}
+  .kdz3-det .bar{flex:1;height:8px;border-radius:4px;background:var(--kdn-surface-2);overflow:hidden}
+  .kdz3-det .bar i{display:block;height:100%;border-radius:4px;background:var(--t)}
+  .kdz3-det dd b{font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
+  .kdz3-det .steps{margin:0;padding:0;list-style:none;border:1px solid var(--kdn-line);border-radius:12px;overflow:hidden}
+  .kdz3-det .steps li+li{border-top:1px solid var(--kdn-line)}
+  .kdz3-det .steps button{display:grid;grid-template-columns:22px minmax(0,1fr) 14px;gap:10px;align-items:center;width:100%;height:42px;padding:0 12px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--kdn-ink);text-align:left;cursor:pointer;transition:background-color .12s ease}
+  .kdz3-det .steps button:hover{background:var(--kdn-surface-2)}
+  .kdz3-det .steps button>svg{color:var(--kdn-muted)}
+  .kdz3-det .steps i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--kdn-control-line,#b6bec9);font-style:normal;font-size:12px;font-weight:700;color:var(--kdn-muted)}
+  .kdz3-det .steps .is-done i{border-color:#13804f;background:#13804f;color:#fff}
+  .kdz3-det .steps .is-now i{border-color:var(--t);background:var(--t);color:#fff}
+  .kdz3-det .steps .is-now button{background:color-mix(in srgb,var(--t) 6%,var(--kdn-surface))}
+  .kdz3-det .go{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--t) 40%,var(--kdn-line));background:color-mix(in srgb,var(--t) 9%,var(--kdn-surface));font:inherit;font-size:14px;font-weight:700;color:var(--t);cursor:pointer;transition:transform .16s cubic-bezier(.23,1,.32,1),background-color .15s ease}
+  .kdz3-det .go:hover{background:color-mix(in srgb,var(--t) 15%,var(--kdn-surface))}.kdz3-det .go:active{transform:scale(.97)}
+  :root[data-kd-ui="dark"] .kdz3 .t-w{--t:#7ea6f2}:root[data-kd-ui="dark"] .kdz3 .t-m{--t:#4fc3cc}:root[data-kd-ui="dark"] .kdz3 .t-r{--t:#ff9a63}
+  :root[data-kd-ui="dark"] .kdz3 .dd.hot{background:rgba(255,120,100,.16);color:#ffb4a6}
+  @media (max-width:1180px){.kdz3-row{grid-template-columns:minmax(0,1fr)}}
+  /* 왼쪽 메뉴(.kdr-rail)가 같은 업무를 보여 주는 넓은 화면에선 안쪽 업무 목록을 숨겨요(같은 걸 두 번 보여 주지 않게) */
+  @media (min-width:761px){.kdn-app:has(.kdr-rail) .kdz3{grid-template-columns:minmax(0,1fr)}.kdn-app:has(.kdr-rail) .kdz3-side{display:none}}
+  @media (max-width:860px){.kdz3{grid-template-columns:minmax(0,1fr)}.kdz3-side{position:static;display:flex;gap:4px;overflow-x:auto;padding:6px}.kdz3-side h3{display:none}.kdz3-side button{flex:none}.kdz3-side .nm{overflow:visible}}
+  @media (max-width:640px){.kdz3 .kdz-week-tw{overflow-x:auto}.kdz3 .kdz-week table{min-width:560px}.kdz3 .kdz-week td{word-break:keep-all}}
+  @media (prefers-reduced-motion:reduce){.kdz3-det{animation:none}.kdz3-side button,.kdz3-det .go{transition:none}}
   /* 예상 결과 가정(다시): 두 칸 토글 · 채워지는 막대 · 켜고 끄는 스위치 */
   .kdn-fc2 .fc-item{gap:8px!important}
   .kdn-fc2 .fc-item .m{justify-content:space-between}
