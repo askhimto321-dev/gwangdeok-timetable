@@ -4697,6 +4697,36 @@ const SHARED_NEW_CSS = `
   @media (max-width:900px){.kdb-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
   @media (max-width:640px){.kdb-row.is-hud{grid-template-columns:minmax(0,1fr)}}
   @media (prefers-reduced-motion:reduce){.kdb-tile,.kdb-tile .ar{transition:none}.kdb-console .ph::after{animation:none}}
+  /* 글꼴: 둥근 글꼴(나눔스퀘어라운드)을 화면 전체에(고정폭 · 아이콘 · 인쇄는 그대로) */
+  @media screen{:root[data-kd-face="round"] :is(.kdn-app,.kdn-app :not(svg):not(svg *):not(code):not(kbd):not(pre):not(.mono):not(.kap-in.mono)){font-family:"NanumSquareRound","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif!important}}
+  /* 선생님 홈 '다가오는 일정'(다시): 달 머리 · 큰 날짜 칸 · 이어진 선 · 다음 일정 강조 */
+  .kdb-tl2{position:relative;display:grid;gap:8px;margin:0;padding:0 0 0 22px;list-style:none}
+  .kdb-tl2::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;border-radius:1px;background:linear-gradient(180deg,var(--t,#2457c5),color-mix(in srgb,var(--t,#2457c5) 15%,transparent))}
+  .kdb-tl2 li{position:relative;display:grid;gap:6px}
+  .kdb-tl2 .mo{margin:2px 0 -2px -22px;padding-left:22px;font-size:13px;font-weight:700;color:var(--t,#2457c5);letter-spacing:.02em}
+  .kdb-tl2 .node{position:absolute;left:-20px;top:22px;width:12px;height:12px;border-radius:50%;background:var(--kdn-surface,#fff);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--t,#2457c5) 45%,transparent)}
+  .kdb-tl2 li:has(.mo) .node{top:44px}
+  .kdb-tl2 .card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px 8px 8px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:12px;background:var(--kdn-surface,#fff);transition:border-color .15s ease,transform .18s cubic-bezier(.23,1,.32,1),box-shadow .2s ease}
+  .kdb-tl2 .card:hover{border-color:color-mix(in srgb,var(--t,#2457c5) 40%,transparent);transform:translateX(2px)}
+  .kdb-tl2 .day{display:grid;justify-items:center;padding:4px 0;border-radius:10px;background:color-mix(in srgb,var(--t,#2457c5) 8%,var(--kdn-surface,#fff));line-height:1.1}
+  .kdb-tl2 .day b{font-size:20px;font-weight:800;color:var(--kdn-ink,#191f28);font-variant-numeric:tabular-nums}
+  .kdb-tl2 .day small{font-size:12.5px;font-weight:700;color:var(--t,#2457c5)}
+  .kdb-tl2 .tx{display:grid;gap:2px;min-width:0}
+  .kdb-tl2 .tx b{font-size:15px;font-weight:700;color:var(--kdn-ink,#191f28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kdb-tl2 .tx small{font-size:13px;color:var(--kdn-muted,#6b7684);font-variant-numeric:tabular-nums}
+  .kdb-tl2 em{font-style:normal;padding:3px 9px;border-radius:999px;background:var(--kdn-surface-2,#f2f4f6);font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#4e5968);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .kdb-tl2 em.hot{background:#fdecea;color:#b42318}
+  .kdb-tl2 .is-exam .day{background:#fdeee5}.kdb-tl2 .is-exam .day small{color:#d9561a}
+  .kdb-tl2 .is-exam .node{box-shadow:inset 0 0 0 2px #d9561a}
+  .kdb-tl2 .is-next .node{background:var(--t,#2457c5);box-shadow:0 0 0 4px color-mix(in srgb,var(--t,#2457c5) 18%,transparent)}
+  .kdb-tl2 .is-next.is-exam .node{background:#d9561a;box-shadow:0 0 0 4px rgba(217,86,26,.18)}
+  .kdb-tl2 .is-next .card{border-color:color-mix(in srgb,var(--t,#2457c5) 35%,transparent);box-shadow:0 6px 18px -12px var(--t,#2457c5)}
+  .kdb-tl2 .is-next.is-exam .card{border-color:rgba(217,86,26,.4);box-shadow:0 6px 18px -12px #d9561a}
+  .kdb-tl2 .is-now .node{animation:kdbPulse 1.8s ease-in-out infinite}
+  @keyframes kdbPulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--t,#2457c5) 8%,transparent)}}
+  :root[data-kd-ui="dark"] .kdb-tl2 .is-exam .day{background:#3a2216}
+  :root[data-kd-ui="dark"] .kdb-tl2 em.hot{background:rgba(255,120,100,.16);color:#ffb4a6}
+  @media (prefers-reduced-motion:reduce){.kdb-tl2 .is-now .node{animation:none}.kdb-tl2 .card{transition:none}}
   /* 예상 결과 가정(다시): 두 칸 토글 · 채워지는 막대 · 켜고 끄는 스위치 */
   .kdn-fc2 .fc-item{gap:8px!important}
   .kdn-fc2 .fc-item .m{justify-content:space-between}
