@@ -21,7 +21,7 @@ test("줄 만들기: 정서 → 보충과제 → 온라인, 적은 내용 이어
 });
 
 test("점검: 합계 · 정서 상한 · 온라인 링크", () => {
-  const plan = { subject: "경제", teachers: "가", credit: 2, split: { emo: 4, task: 1, online: 1 }, rows: buildRows({ emo: 4, task: 1, online: 1 }) };
+  const plan = { subject: "경제", teachers: "가", credit: 4, split: { emo: 9, task: 2, online: 1 }, rows: buildRows({ emo: 9, task: 2, online: 1 }) };
   const issues = checkPlan(plan);
   assert.ok(issues.some(t => t.includes("정서적 지원")));
   assert.ok(issues.some(t => t.includes("링크")));
@@ -106,4 +106,20 @@ test("단원 목록: 입학년도로 2015/2022 개정 고르기 · 1학년 공�
   assert.equal(builtInUnits("경제", { year: 2026, grade: 2 }).length, 4);
   assert.ok(builtInUnits("수학Ⅱ", { year: 2026, grade: 3 }).includes("미분"));
   assert.ok(builtInUnits("공통영어1", { year: 2026, grade: 1 }).length > 0);
+});
+
+test("정서적 지원 8시수: 두 프로그램 이름 · 점검 · 한글 안내 문구", async () => {
+  const { splitFor } = await import("../src/addPlanHwpx.js");
+  assert.deepEqual(splitFor(4, "task", 8), { emo: 8, task: 4, online: 0 });
+  const rows = buildRows({ emo: 8, task: 4, online: 0 });
+  assert.equal(rows.filter(r => r.method === "emo").length, 8);
+  assert.equal(rows[0].topic, "기업가정신프로그램"); assert.equal(rows[4].topic, "");
+  const plan = { subject: "경제", teachers: "가", credit: 4, split: { emo: 8, task: 4, online: 0 }, rows };
+  assert.ok(checkPlan(plan).some(t => t.includes("두 번째 프로그램")));
+  const named = rows.map((r, i) => (r.method === "emo" && i >= 4 ? { ...r, topic: "또래상담" } : r.method === "task" ? { ...r, topic: "x" } : r));
+  assert.ok(!checkPlan({ ...plan, rows: named }).some(t => t.includes("정서")));
+  const out = await buildAddPlanHwpx(template, { ...plan, rows: named, year: 2026, sem: 2, grade: 2 });
+  const files = await unzip(out);
+  const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
+  assert.ok(xml.includes("): 기업가정신프로그램, 또래상담</hp:t>"));
 });
