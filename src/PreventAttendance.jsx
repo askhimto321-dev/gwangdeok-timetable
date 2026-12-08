@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass,
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import DetailHero from "./DetailHero.jsx";
+import AddLearningPlan from "./AddLearningPlan.jsx";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
@@ -97,10 +98,10 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
   const sessN = Object.values(data.sessions || {}).reduce((a, l) => a + l.length, 0);
   const cur = step || (sids.length ? "status" : "upload");
   const linkRate = Number.isFinite(Number(data.linkRate)) && data.linkRate !== "" && data.linkRate != null ? Number(data.linkRate) : 60;
-  const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`]];
+  const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`], ["plan", "추가학습 계획서", "학교 양식 · 한글 파일"]];
   // 1학년: 현황 보기 다음에 반별 분류(성적 미도달·예상 → 추가학습, 출결 미도달·위험 → 예방지도)
   if (String(grade) === "1") STEPS.splice(2, 0, ["sort", "반별 분류", sortNote(sids, info, acadOf)]);
-  const next = (String(grade) === "1" ? { upload: "status", status: "sort", sort: "attend", attend: "book" } : { upload: "status", status: "attend", attend: "book" })[cur];
+  const next = (String(grade) === "1" ? { upload: "status", status: "sort", sort: "attend", attend: "book", book: "plan" } : { upload: "status", status: "attend", attend: "book", book: "plan" })[cur];
   const snap = () => ({ step: cur, focus: fsid, ui, y: window.scrollY || 0 });
   const nav = ({ step: st, focus: fc, ui: u } = {}, { top = false } = {}) => {
     setHist(h => [...h.slice(-19), snap()]);
@@ -152,6 +153,9 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
     {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
     {cur === "book" && sids.length > 0 && <BookStep {...common} sessionsFor={sessionsFor} />}
+    {cur === "plan" && <AddLearningPlan year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
+      creditOf={subject => { const vals = sids.flatMap(sid => (data.students[sid].subjects || []).filter(r => sameSubject(r.subject, subject)).map(r => Number(r.credit) || Number(r.total) || 0)).filter(Boolean); if (!vals.length) return 4; const v = vals.sort((a, b) => vals.filter(x => x === b).length - vals.filter(x => x === a).length)[0]; return Math.max(1, Math.min(4, v <= 4 ? v : Math.round(v / 16))); }}
+      teachersOf={subject => Array.from(new Set(sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject))).map(sid => teacherFor(data, subject, sid)).filter(Boolean)))} />}
     </div>
     {next && (cur === "upload" ? sids.length > 0 : true) && <div className="kpa-next"><button type="button" data-kdn-bare onClick={() => nav({ step: next }, { top: true })}>다음: {STEPS.find(s => s[0] === next)[1]} <ArrowRight size={15} /></button></div>}
   </div>;
@@ -287,6 +291,7 @@ const STEP_HINT = {
   sort: () => "반을 고르면 성적 미도달·예상 학생은 추가학습, 출결 미도달·위험 학생은 예방지도로 나눠요. 성적 미도달이면 출결과 관계없이 추가학습이에요.",
   attend: () => "나이스 기준일 다음 날부터의 결석·지각을 이어서 적어요. 적는 대로 판정이 바로 바뀌어요.",
   book: r => `학기 중 예방지도 출석부를 만들어요. 예방지도에 참여한 시수는 추가학습 시수(학점 × 3)의 ${r}%까지 추가학습에 참여한 것으로 인정돼요.`,
+  plan: () => "과목 대표 교사 한 분이 학교 양식대로 과목별 추가학습 계획(학점 × 3시수)을 적고 한글 파일로 받아요. 담당교사 성명은 모두 적어요.",
 };
 function FlowGuide({ cur, linkRate, setRate, onClose }) {
   const ex = Math.floor((12 * linkRate) / 100);
@@ -1425,7 +1430,7 @@ const CSS = `
 .kpa-meta span{font-size:12px;font-weight:700;color:var(--km)}.kpa-meta .big b{font-size:24px;line-height:34px;color:var(--ka)}
 .kpa select,.kpa input[type=date],.kpa input[type=number],.kpa input:not([type]){height:34px;border-radius:8px;border:1px solid var(--kl);background:var(--ks);color:var(--ki);font:inherit;font-size:13px;padding:0 8px;min-width:0}
 .kpa select:focus-visible,.kpa input:focus-visible,.kpa button:focus-visible{outline:2px solid var(--ka);outline-offset:1px}
-.kpa-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--kl);border-radius:14px;overflow:hidden;background:var(--ks)}
+.kpa-steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--kl);border-radius:14px;overflow:hidden;background:var(--ks)}
 .kpa-steps button{position:relative;display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px;border:0;border-left:1px solid var(--kl);background:transparent;color:var(--kis);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
 .kpa-steps button:first-child{border-left:0}.kpa-steps button:hover{background:var(--ks2)}
 .kpa-steps i{flex:none;width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;background:var(--ks2);color:var(--km);border:1px solid var(--kl)}
@@ -2037,7 +2042,7 @@ const CSS = `
 .kpa-bulk small{color:var(--km);font-size:12.5px;margin-left:auto}
 .kpa-book th select.mth{display:block;margin:2px auto 0;max-width:100%;height:24px;padding:0 4px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--kis);font:inherit;font-size:12px;text-align:center;text-align-last:center;cursor:pointer;appearance:none;-webkit-appearance:none}
 .kpa-book th select.mth:hover,.kpa-book th select.mth:focus{border-color:var(--kl);background:var(--ks);color:var(--ki)}
-@media (max-width:860px){.kpa-steps{grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
+@media (max-width:860px){.kpa-steps{grid-auto-flow:row;grid-template-columns:1fr 1fr}.kpa-steps button:nth-child(3){border-left:0}.kpa-steps button:nth-child(n+3){border-top:1px solid var(--kl)}}
 @media (max-width:640px){
   .kpa-head{align-items:stretch}.kpa-meta{display:grid;grid-template-columns:1fr 1fr;width:100%}.kpa-meta label:first-child{grid-column:1/-1}.kpa-meta select,.kpa-meta input{width:100%}
   .kpa-steps button{padding:10px 12px;gap:8px}.kpa-steps small{display:none}
