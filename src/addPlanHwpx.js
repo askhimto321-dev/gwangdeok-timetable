@@ -21,9 +21,17 @@ export const MEMO_GUIDE = [
 ];
 
 // 과목 하나의 기본 계획(학점대로 자동 배정)
-export function freshPlan(subject, credit = 4, teachers = "") {
-  const c = Number(credit) || 4; const split = defaultSplit(c);
-  return { subject, credit: c, teachers, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중", emoWhen: "12월 31일(목) 1-4교시" };
+// 시수 구성: 학점표대로(정서 + 보충과제 + 온라인) · 보충과제만 · 보충과제 + 정서 지원
+export const SPLIT_MODES = [["base", "학점표대로"], ["task", "보충과제만"], ["taskEmo", "보충과제 + 정서"]];
+export function splitFor(credit, mode = "base") {
+  const total = hoursOf(credit);
+  if (mode === "task") return { emo: 0, task: total, online: 0 };
+  if (mode === "taskEmo") { const emo = defaultSplit(credit).emo; return { emo, task: total - emo, online: 0 }; }
+  return defaultSplit(credit);
+}
+export function freshPlan(subject, credit = 4, teachers = "", mode = "base") {
+  const c = Number(credit) || 4; const split = splitFor(c, mode);
+  return { subject, credit: c, teachers, mode, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중", emoWhen: "12월 31일(목) 1-4교시" };
 }
 
 export function hoursOf(credit) { return (CREDIT_TABLE[Number(credit)] || CREDIT_TABLE[4])[0]; }
@@ -105,7 +113,11 @@ export function fillSection(xml, plan) {
   if (plan.year && plan.sem) out = out.replace(/<hp:t>\d{4}학년도 \d학기 <\/hp:t>/, `<hp:t>${plan.year}학년도 ${plan.sem}학기 </hp:t>`);
   let T = tablesOf(out);
   // 1) 담당교사: 둘째 칸
-  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "", PARA_RIGHT)); tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl); }
+  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "", PARA_RIGHT));
+    // '◦담당교사:' 칸도 오른쪽으로 붙이고, 표가 든 문단을 오른쪽 정렬해 표 전체를 쪽 오른쪽 끝으로
+    { const c2 = cellsOf(row); const lab = row.slice(...c2[0]).replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`); row = splice(row, c2[0], lab); }
+    tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl);
+    const pStart = out.lastIndexOf("<hp:p ", a); if (pStart >= 0) { const tagEnd = out.indexOf(">", pStart); out = out.slice(0, pStart) + out.slice(pStart, tagEnd).replace(/paraPrIDRef="\d+"/, `paraPrIDRef="${PARA_RIGHT}"`) + out.slice(tagEnd); } }
   T = tablesOf(out);
   // 2) 운영 개요: 학점 줄(4·3·2·1)에 과목명 · 학년
   // 양식 메모: "해당 학점 내용에 작성하고, 나머지는 삭제" → 그 학점 줄만 남겨요

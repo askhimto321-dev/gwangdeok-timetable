@@ -4759,6 +4759,9 @@ const SHARED_NEW_CSS = `
   /* 맨 위 묶음(머리 + 탭 한 판): 이 화면의 진한 판 · 따뜻한 빛 · 주황 강조를 그대로 키워요 */
   .kdn-app .krw-head.is-top{padding:22px 22px 8px;gap:20px}
   .kdn-app .krw-head.is-top .krw-tabs{flex:1 1 100%}.krw-head.is-top .krw-tabs button{flex:1}
+  .kdn-app .krw-tabs button{background:rgba(255,255,255,.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.13)!important;color:#ece9e2!important}.kdn-app .krw-tabs button small{color:#c3bfb7!important}
+  .kdn-app .krw-tabs button:not([aria-selected="true"]):hover{background:rgba(255,255,255,.13)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)!important}
+  .kdn-app .krw-tabs button[aria-selected="true"]{background:#fff!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important;color:#17181d!important}.kdn-app .krw-tabs button[aria-selected="true"] b{color:#c2410c!important}.kdn-app .krw-tabs button[aria-selected="true"] small{color:#5b606b!important}
   .kdn-app .krw-dl{position:relative;z-index:1;flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tt cd" "days days";gap:20px 32px;align-items:center}
   .kdn-app .krw-dl .tt{grid-area:tt;display:grid;gap:4px}
   .kdn-app .krw-dl .sc{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;font-weight:700;color:#ffd3b8}
@@ -5065,8 +5068,15 @@ const SHARED_NEW_CSS = `
   .kdn-gs-hero{position:relative;isolation:isolate;overflow:visible;display:grid;align-items:end;min-height:220px;border-radius:22px;background:#1d1f26;color:#f4f1ea}
   .kdn-gs-hero .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .kdn-gs-hero .ph{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:center 58%;border-radius:22px}
-  .kdn-gs-hero .sh{position:absolute;inset:0;z-index:-1;border-radius:22px;background:linear-gradient(180deg,rgba(17,19,24,0) 30%,rgba(17,19,24,.55) 100%)}
-  .kdn-gs-hero .tx{display:grid;justify-items:start;padding:28px 32px}
+  .kdn-gs-hero .sh{position:absolute;inset:0;z-index:-1;border-radius:22px;background:linear-gradient(90deg,rgba(17,19,24,.62) 0%,rgba(17,19,24,.3) 45%,rgba(17,19,24,0) 75%),linear-gradient(180deg,rgba(17,19,24,0) 40%,rgba(17,19,24,.45) 100%)}
+  .kdn-gs-hero .tx{display:grid;justify-items:start;gap:18px;padding:26px 32px 28px}
+  .kdn-gs-hero .clock{display:grid;gap:2px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+  .kdn-gs-hero .clock .dt{font-size:15px;font-weight:600;color:#eef1f5}
+  .kdn-gs-hero .clock time{font-size:56px;font-weight:700;line-height:1.02;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kdn-gs-hero .clock .tag{justify-self:start;display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:3px 10px;border-radius:999px;background:rgba(17,19,24,.45);font-size:13px;font-weight:700;color:#fff;text-shadow:none;backdrop-filter:blur(6px)}
+  .kdn-gs-hero .clock .tag.is-live{background:#e5484d}
+  .kdn-gs-hero .clock .tag i{width:7px;height:7px;border-radius:50%;background:#fff;animation:kdh5Pulse 1.6s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.kdn-gs-hero .clock .tag i{animation:none}}
   .kdn-gs-hero .ey{padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.14);font-size:13px;font-weight:700;color:#ffd9c2}
   .kdn-gs-hero h2{margin:0 0 6px;font-size:30px;font-weight:800;letter-spacing:-.01em;color:#fff}
   .kdn-gs-find{position:relative;display:flex;align-items:center;gap:12px;width:min(620px,100%);height:58px;padding:0 16px 0 18px;border-radius:16px;background:#fff;color:#5d6574;box-shadow:0 12px 30px rgba(0,0,0,.28)}
