@@ -2192,10 +2192,10 @@ export default function App() {
     onOpenRecords: canSeeTeacherZone ? zoneGo("records") : null,
     // 정기시험 기간에 바로가기 맨 앞에 묶어 보여 줄 성적 메뉴(교직원만).
     examZone: canSeeTeacherZone ? [
-      { key: "calc", title: "성적 산출", text: "선생님 ZONE", onClick: openGradeCalc },
-      ...((staffToolAccess && canUseFeature("classGrades")) ? [{ key: "classGrades", title: loggedInTeacher?.homeroomClass ? `우리 반(${loggedInTeacher.homeroomClass}반) 성적` : "반별 성적", text: "성적 · 진학", onClick: () => openTeacherTool("classGrades") }] : []),
-      ...(canSeeMinimum ? [{ key: "minimum", title: "최소성취수준", text: "최성보 대상 · 출결", onClick: () => switchSection("minimumAchievement") }] : []),
-      { key: "report", title: "성적 리포트", text: "성적 · 진학", onClick: () => switchSection("grades") },
+      { key: "calc", title: "성적 산출", text: "선생님 ZONE", icon: <FileSpreadsheet size={20} />, onClick: openGradeCalc },
+      ...((staffToolAccess && canUseFeature("classGrades")) ? [{ key: "classGrades", title: loggedInTeacher?.homeroomClass ? `우리 반(${loggedInTeacher.homeroomClass}반) 성적` : "반별 성적", text: "성적 · 진학", icon: <BarChart3 size={20} />, onClick: () => openTeacherTool("classGrades") }] : []),
+      ...(canSeeMinimum ? [{ key: "minimum", title: "최소성취수준", text: "최성보 대상 · 출결", icon: <ShieldCheck size={20} />, onClick: () => switchSection("minimumAchievement") }] : []),
+      { key: "report", title: "성적 리포트", text: "성적 · 진학", icon: <FileText size={20} />, onClick: () => switchSection("grades") },
     ] : [],
     shortcuts: [
       { key: "grades", tone: "blue", title: "성적 · 진학", text: "성적 리포트, 대학 탐색, 관심대학·상담, 수시 NAVI 분석", chips: ["성적 리포트", "대학 탐색", "수시 NAVI"], icon: <BookOpen size={22} />, onClick: () => switchSection("grades") },
@@ -3819,11 +3819,11 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
         </div>
       </section>}
       {shortcuts.length > 0 && !student && <section aria-labelledby="kdn-dash-shortcuts" className="kdhx t-k kdb-p kdb-dock">
-        <div className="hero"><div className="tx"><span className="chip"><LayoutGrid aria-hidden="true" />메뉴</span><h3 id="kdn-dash-shortcuts">바로가기</h3></div>{exam && <span className="kdb-dock-tag">{exam.phase === "after" ? "성적 처리 기간" : "시험 기간"}</span>}</div>
+        <div className="hero"><div className="tx"><h3 id="kdn-dash-shortcuts">바로가기</h3></div>{exam && <span className="kdb-dock-tag">{exam.phase === "after" ? "성적 처리 기간" : "시험 기간"}</span>}</div>
         <div className="body">
-          {exam && examZone.length > 0 && <div className="kdb-tiles is-zone" style={{ "--n": Math.min(examZone.length, 4) }}>{examZone.map((item, index) => <button key={item.key} type="button" data-kdn-bare className="kdb-tile" onClick={item.onClick}><span className="no">{String(index + 1).padStart(2, "0")}</span><b>{item.title}</b><small>{item.text}</small><ArrowRight size={16} className="ar" aria-hidden="true" /></button>)}</div>}
-          <div className="kdb-tiles" style={{ "--n": listedShortcuts.length <= 6 ? listedShortcuts.length : Math.ceil(listedShortcuts.length / 2) }}>{listedShortcuts.map((item, index) => <button key={item.key} type="button" data-kdn-bare className="kdb-tile" onClick={item.onClick} title={item.text}>
-            <span className="no">{String((exam ? examZone.length : 0) + index + 1).padStart(2, "0")}</span>{item.icon && <span className="ic" aria-hidden="true">{item.icon}</span>}<b>{item.title}</b><small>{(item.chips || [item.text]).join(" · ")}</small><ArrowRight size={16} className="ar" aria-hidden="true" /></button>)}</div>
+          {exam && examZone.length > 0 && <div className="kdb-tiles is-zone" style={{ "--n": Math.min(examZone.length, 4) }}>{examZone.map(item => <button key={item.key} type="button" data-kdn-bare className="kdb-tile" onClick={item.onClick} title={item.text}>{item.icon && <span className="ic" aria-hidden="true">{item.icon}</span>}<b>{item.title}</b><small>{item.text}</small><ArrowRight size={16} className="ar" aria-hidden="true" /></button>)}</div>}
+          <div className="kdb-tiles" style={{ "--n": listedShortcuts.length <= 6 ? listedShortcuts.length : Math.ceil(listedShortcuts.length / 2) }}>{listedShortcuts.map(item => <button key={item.key} type="button" data-kdn-bare className="kdb-tile" onClick={item.onClick} title={item.text}>
+            {item.icon && <span className="ic" aria-hidden="true">{item.icon}</span>}<b>{item.title}</b><small>{(item.chips || [item.text]).join(" · ")}</small><ArrowRight size={16} className="ar" aria-hidden="true" /></button>)}</div>
         </div>
       </section>}
       {shortcuts.length > 0 && student && <section aria-labelledby="kdn-dash-shortcuts" className={student ? "" : "kdh-shortcuts"} style={{ ...dash.shortcuts, marginTop: exam ? 16 : 28, gap: 12 }}>
