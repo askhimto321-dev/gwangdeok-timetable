@@ -7864,7 +7864,11 @@ function MockUpload({ gdb, persistGrades, showToast }) {
     const payload = preview.format === "raw"
       ? { students: applyCuts(preview.students, preview.cuts), absent: preview.absent || [], source: "raw", cuts: preview.cuts, cutKinds: preview.kinds, fileName: preview.fileName }
       : { students: preview.students, source: "graded", fileName: preview.fileName };
-    if (await saveRecord(monthKey, payload, `저장했습니다. (${MOCK_MONTH_LABELS[monthKey]} ${preview.count}명)`)) setPreview(null);
+    // 다시 올려도 지우지 않아요: 이 회차에 이미 있던 학생은 새 파일에 없으면 그대로 두고(반별로 나눠 올려도 합쳐짐), 새 파일에 있는 학생만 바꿔요
+    const old = cohortRecord(gdb.mockData, entryYear, monthKey) || {};
+    const present = new Set(Object.keys(payload.students || {}));
+    const merged = { ...old, ...payload, students: { ...(old.students || {}), ...(payload.students || {}) }, absent: Array.from(new Set([...(old.absent || []), ...(payload.absent || [])])).filter(sid => !present.has(sid) || (payload.absent || []).includes(sid)), ...(old.cuts && payload.cuts ? { cuts: { ...old.cuts, ...payload.cuts }, cutKinds: { ...(old.cutKinds || {}), ...(payload.cutKinds || {}) } } : {}) };
+    if (await saveRecord(monthKey, merged, `저장했습니다. (${MOCK_MONTH_LABELS[monthKey]} ${preview.count}명${Object.keys(old.students || {}).length ? ` · 기존 ${Object.keys(old.students || {}).length}명과 합침` : ""})`)) setPreview(null);
     setApplying(false);
   };
   const openCutEditor = key => {

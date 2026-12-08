@@ -14,7 +14,7 @@ import { loadStandards, matchStandardSubject, resolveStandardSubject, findStanda
 import TourGuide from "./TourGuide.jsx";
 import DetailHero from "./DetailHero.jsx";
 import { recordWindow } from "./recordDeadlines.js";
-import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, parseCheckSheet, parseEventSheets, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
+import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, parseCheckSheet, parseEventSheets, mergeEventItems, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
 
 const DRAFT_PREFIX = "kd_rec_pending_v1:";
 const VIEW_KEY = "kd_rec_view_v1";
@@ -902,14 +902,18 @@ function useEventUpload(ev, grade, by, showToast, canManage, year) {
         const grades = Object.keys(byGrade).sort();
         if (!grades.length) { showToast?.(`${file.name}: 자율·진로 특기사항을 찾지 못했어요. '학번'·'생기부 영역'·'특기사항' 칸이 있는지 확인해 주세요.`, "error"); continue; }
         const fileId = `f_${file.name}`;
-        const apply = list => current => ({ files: [...(current.files || []).filter(f => f.id !== fileId), { id: fileId, name: file.name, at: nowIso(), by, count: list.length }], items: [...(current.items || []).filter(item => item.fileId !== fileId), ...list.map(item => ({ ...item, fileId }))] });
+        // 다시 올려도 확인 표시는 그대로: 같은 학생·같은 행사(파일 이름이 달라도)는 한 건으로 합치고,
+        // 글이 같으면 그대로, 새 행사는 '새로', 글이 바뀌면 '바뀜'(이전 글 함께 보관)으로 표시해요.
+        const tally = { add: 0, chg: 0, same: 0 };
+        const apply = list => current => { const at = nowIso(); const r = mergeEventItems(current.items || [], list, fileId, at); Object.assign(tally, r.tally);
+          return { files: [...(current.files || []).filter(f => f.id !== fileId), { id: fileId, name: file.name, at, by, count: list.length }], items: r.items }; };
         const done = []; const failed = [];
         for (const g of grades) {
           const result = String(g) === String(grade) ? await ev.update(apply(byGrade[g])) : await updateStorage(eventDocKey(year, g), { files: [], items: [] }, current => apply(byGrade[g])({ files: current?.files || [], items: current?.items || [] }));
           (result?.ok ? done : failed).push(`${g}학년 ${byGrade[g].length}건`);
         }
         const extra = [skipped.otherArea && `자율·진로가 아닌 ${skipped.otherArea}건(동아리 등)`, skipped.merged && `학생별로 합쳐 둔 시트(${skipped.merged})`].filter(Boolean).join(", ");
-        if (done.length) showToast?.(`${file.name}: ${done.join(" · ")}을 불러왔어요${extra ? ` · ${extra}는 뺐어요` : ""}.`, "success");
+        if (done.length) showToast?.(`${file.name}: ${done.join(" · ")}을 불러왔어요 · 새로 ${tally.add} · 바뀜 ${tally.chg} · 그대로 ${tally.same}(확인 표시 유지)${extra ? ` · ${extra}는 뺐어요` : ""}.`, "success");
         if (failed.length) showToast?.(`${file.name}: ${failed.join(" · ")}을 저장하지 못했어요. 다시 올려 주세요.`, "error");
       }
     } catch (error) { showToast?.(`파일을 읽지 못했어요. (${error?.message || error})`, "error"); }
@@ -1190,7 +1194,7 @@ function StudentEventGrid({ students, rows, mine, rec, onPick }) {
   if (!rows.length) return <p className="none">우리 반 학생의 행사 특기사항이 아직 없어요.</p>;
   const has = new Map(mine.map(item => [`${item.sid}|${item.eventKey}`, item]));
   return <div className="krw-table-wrap krw-evgrid"><table><thead><tr><th className="nm">학생</th>{rows.map(({ item }) => <th key={item.eventKey} title={item.event}><span className={`krw-refl-tag is-${item.area}`}>{RECORD_AREAS[item.area].short}</span><b>{item.event}</b></th>)}<th>남음</th></tr></thead>
-    <tbody>{students.map(st => { let left = 0; const cells = rows.map(({ item }) => { const it = has.get(`${st.sid}|${item.eventKey}`); if (!it) return <td key={item.eventKey} className="na" />; const v = evNeeds(rec, it) ? "" : rec.textOf(st.sid, evStatusKey(it)); if (!v) left += 1; return <td key={item.eventKey} className={v ? `is-${v}` : "is-left"} title={v === "in" ? "반영함" : v === "out" ? "뺌" : "확인 안 함"}>{v === "in" ? "✓" : v === "out" ? "뺌" : "●"}</td>; });
+    <tbody>{students.map(st => { let left = 0; const cells = rows.map(({ item }) => { const it = has.get(`${st.sid}|${item.eventKey}`); if (!it) return <td key={item.eventKey} className="na" />; const v = evNeeds(rec, it) ? "" : rec.textOf(st.sid, evStatusKey(it)); if (!v) left += 1; const chg = !v && it.changedAt && rec.textOf(st.sid, evStatusKey(it)) === "in"; return <td key={item.eventKey} className={chg ? "is-chg" : v ? `is-${v}` : "is-left"} title={chg ? "글이 바뀌었어요(바꿔 넣을 차례)" : v === "in" ? "반영함" : v === "out" ? "뺌" : it.newAt ? "새로 생긴 행사" : "확인 안 함"}>{chg ? "바뀜" : v === "in" ? "✓" : v === "out" ? "뺌" : it.newAt ? "새로" : "●"}</td>; });
       return <tr key={st.sid} className={left ? "has-left" : ""}><th className="nm">{onPick ? <button type="button" data-kdn-bare onClick={() => onPick(st.sid, rows.find(({ item }) => has.has(`${st.sid}|${item.eventKey}`) && !rec.textOf(st.sid, evStatusKey(item)))?.item.area)}>{st.number} {st.name}</button> : <>{st.number} {st.name}</>}</th>{cells}<td className="left">{left || ""}</td></tr>; })}</tbody></table>
     <p className="legend">✓ 반영함 · 뺌 · <b>●</b> 확인 안 함 · 빈칸은 대상 아님{onPick ? " · 학생을 누르면 그 학생으로 가요" : ""}</p></div>;
 }
@@ -1214,18 +1218,20 @@ function EventBox({ items, rec, sid, area }) {
     list.forEach(item => mark(item, "in"));
   };
   const needs = item => !status(item) || (status(item) === "in" && !eventInField(field, item.text));
+  // 바뀐 행사: 칸에 이전 글이 있으면 새 글로 바꾸고, 없으면 끝에 넣어요
+  const replaceChanged = item => { const old = String(item.prevText || "").trim(); const next = old && field.includes(old) ? field.replace(old, item.text.trim()) : (field.trim() ? `${field.trim()}\n${item.text.trim()}` : item.text.trim()); rec.edit(`s|${sid}|${area}`, next); mark(item, "in"); };
   const left = items.filter(needs);
   const label = RECORD_AREAS[area]?.short || "";
   return <div className={`krw-evbox${left.length ? " has-left" : ""}`} data-tour="rw-events">
     <div className="hd"><CalendarCheck size={14} /><b>행사 특기사항</b><span>{left.length ? <em>넣을 행사 {left.length}개</em> : <i><Check size={12} /> 모두 확인했어요</i>}</span>
       {left.length > 1 && !readOnlyView && <button type="button" data-kdn-bare className="krw-mini" onClick={() => insert(left)}>남은 {left.length}개 모두 넣기</button>}</div>
     <ul>{items.map(item => { const st = status(item); const inField = eventInField(field, item.text); const edited = inField && !field.includes(item.text.trim()); return <li key={item.eventKey} className={st ? `is-${st}` : ""}>
-      <div className="body"><button type="button" data-kdn-bare className="ttl" onClick={() => setOpen(v => ({ ...v, [item.eventKey]: !v[item.eventKey] }))} title="눌러서 전체 글 보기"><b>{item.event}</b><small>{neisBytes(item.text).toLocaleString()} byte</small></button>
-        <p className={open[item.eventKey] ? "is-open" : ""}>{item.text}</p></div>
+      <div className="body"><button type="button" data-kdn-bare className="ttl" onClick={() => setOpen(v => ({ ...v, [item.eventKey]: !v[item.eventKey] }))} title="눌러서 전체 글 보기"><b>{item.event}</b>{item.changedAt && !(st === "in" && field.includes(item.text.trim())) ? <span className="krw-evbadge is-chg" title="다시 올린 파일에서 글이 바뀌었어요">바뀜</span> : !st && item.newAt ? <span className="krw-evbadge is-new" title="다시 올린 파일에서 새로 생긴 행사예요">새로</span> : null}<small>{neisBytes(item.text).toLocaleString()} byte</small></button>
+        <p className={open[item.eventKey] ? "is-open" : ""}>{item.text}</p>{item.changedAt && item.prevText && open[item.eventKey] && <p className="is-open krw-evprev"><b>이전 글</b> {item.prevText}</p>}</div>
       <div className="act">{readOnlyView ? null : !st ? <>
           <button type="button" data-kdn-bare className="go" onClick={() => insert([item])} title={`${label} 칸 끝에 이 글을 넣고 '반영함'으로 표시`}><ChevronLeft size={13} style={{ transform: "rotate(-90deg)" }} /> 칸에 넣기</button>
           <button type="button" data-kdn-bare className="skip" onClick={() => mark(item, "out")} title="이 학생은 이 행사를 쓰지 않아요">빼기</button></>
-        : <><span className={`tag is-${st}`}>{st === "in" ? <><Check size={12} /> 반영함{edited ? " · 고쳐 씀" : ""}</> : "뺌"}</span>{st === "in" && !inField && <button type="button" data-kdn-bare className="go" onClick={() => insert([item])} title="칸에서 이 글이 지워졌어요. 다시 넣어요">다시 넣기</button>}{false && <small className="warn" title="표시는 '반영함'인데 칸에 이 글이 없어요(고쳐 썼다면 괜찮아요)">칸에 원문 없음</small>}
+        : <><span className={`tag is-${st}`}>{st === "in" ? <><Check size={12} /> 반영함{edited ? " · 고쳐 씀" : ""}</> : "뺌"}</span>{st === "in" && !inField && (item.changedAt ? <button type="button" data-kdn-bare className="go" onClick={() => replaceChanged(item)} title="칸의 이전 글을 바뀐 글로 바꿔요(이전 글이 없으면 끝에 넣어요)">바뀐 글로 바꾸기</button> : <button type="button" data-kdn-bare className="go" onClick={() => insert([item])} title="칸에서 이 글이 지워졌어요. 다시 넣어요">다시 넣기</button>)}{false && <small className="warn" title="표시는 '반영함'인데 칸에 이 글이 없어요(고쳐 썼다면 괜찮아요)">칸에 원문 없음</small>}
           <button type="button" data-kdn-bare className="undo" onClick={() => mark(item, "")} title="확인 표시만 지워요(칸의 글은 그대로)">되돌리기</button></>}</div>
     </li>; })}</ul>
   </div>;
@@ -1843,6 +1849,11 @@ const CSS = `
 .krw-head .t{display:grid;gap:2px}.krw-head .t b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:#fff}.krw-head .t small{font-size:13px;color:#cfccc5}
 .krw-scope-pill{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.14);color:#ffd8bf;font-size:12.5px;font-weight:800;vertical-align:3px}
 .krw-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(255,255,255,.08)}
+.krw-evbadge{display:inline-block;margin:0 6px;padding:0 7px;border-radius:999px;font-size:12.5px;font-weight:700;line-height:20px;vertical-align:1px}
+.krw-evbadge.is-new{background:#e6f4ec;color:#13804f}.krw-evbadge.is-chg{background:#fff4dc;color:#a15c00}
+.krw-evprev{margin-top:6px!important;padding:6px 8px;border-radius:8px;background:#f6f7f9;color:#5f6878!important;text-decoration:line-through;text-decoration-color:rgba(95,104,120,.45)}
+.krw-evprev b{text-decoration:none;display:inline-block;margin-right:4px;color:#a15c00}
+td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-head.is-hero{padding:6px}.krw-head.is-hero::before,.krw-head.is-hero .t{display:none}.krw-head.is-hero .krw-tabs{flex:1}.krw-head.is-hero .krw-tabs button{flex:1}
 .krw>.kdhx{margin:0 0 10px}
 .krw-tabs button{display:grid;gap:1px;justify-items:start;padding:9px 18px;border:0;border-radius:12px;background:transparent;font:inherit;color:#cfccc5;cursor:pointer;text-align:left}

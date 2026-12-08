@@ -6673,7 +6673,8 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
       const { events: loaded, errors } = parseCalendarRows(rows);
       if (!loaded.length) { setImportNote(errors[0] || "불러올 일정이 없습니다."); showToast(errors[0] || "불러올 일정이 없습니다.", "error"); return; }
       const starts = semesterStartsFromEvents(loaded);
-      setEvents(loaded);
+      // 다시 불러와도 직접 적은 일정은 남겨요: 같은 날짜·같은 이름은 파일 것으로, 나머지는 그대로 합쳐요
+      setEvents(current => { const keyOf = e => `${e.date}|${String(e.label || "").trim()}`; const fresh = new Set(loaded.map(keyOf)); return [...current.filter(e => e.date && !fresh.has(keyOf(e))), ...loaded].sort((a, b) => String(a.date).localeCompare(String(b.date))); });
       if (starts.sem1Start) setSem1Start(starts.sem1Start);
       if (starts.sem2Start) setSem2Start(starts.sem2Start);
       setImportNote(`${file.name}에서 일정 ${loaded.length}개를 불러왔습니다${starts.sem1Start || starts.sem2Start ? " · 개학일 자동 입력" : ""}${errors.length ? ` · 읽지 못한 행 ${errors.length}개` : ""}. 확인 후 '학사일정 저장'을 누르세요.`);
@@ -6886,7 +6887,7 @@ function RegisterUpload({ scopeKey, db, persist, showToast, rosterCount }) {
     if (rosterCount && !window.confirm(`지금 명단 ${rosterCount}명을 학적 파일 ${preview.count}명으로 바꿀까요?\n이동수업 출석부(선택과목 기록)는 그대로 둡니다.`)) return;
     const nextRoster = { ...db.roster };
     const nextMeta = { ...db.meta };
-    scopes.forEach(key => { nextRoster[key] = preview.roster; nextMeta[key] = { ...(db.meta?.[key] || {}), updatedAt: new Date().toISOString(), rosterSource: "register" }; });
+    scopes.forEach(key => { nextRoster[key] = Object.fromEntries(Object.entries(preview.roster).map(([sid, st]) => [sid, { ...(db.roster?.[key]?.[sid] || {}), ...st }])); nextMeta[key] = { ...(db.meta?.[key] || {}), updatedAt: new Date().toISOString(), rosterSource: "register" }; });
     const ok = await persist({ roster: nextRoster, meta: nextMeta });
     if (ok) { showToast(`${gradeKey}학년 학생 ${preview.count}명을 ${bothSemesters ? "1·2학기" : semKey === "sem2" ? "2학기" : "1학기"} 명단에 반영했습니다.`, "success"); setPreview(null); }
   };
@@ -6972,7 +6973,7 @@ function AdminRoster({ scopeKey, db, persist, showToast, roster, enrollments, se
   const toggleLetter = (letter) => setSelectedLetters(prev => { const s = new Set(prev); if (s.has(letter)) s.delete(letter); else s.add(letter); return s; });
 
   const apply = async () => {
-    const ok = await persist({ roster: { ...db.roster, [scopeKey]: filteredStats.nr }, enrollments: { ...db.enrollments, [scopeKey]: filteredStats.ne }, meta: { ...db.meta, [scopeKey]: { updatedAt: new Date().toISOString() } } });
+    const ok = await persist({ roster: { ...db.roster, [scopeKey]: Object.fromEntries(Object.entries(filteredStats.nr).map(([sid, st]) => [sid, { ...(db.roster?.[scopeKey]?.[sid] || {}), ...st }])) }, enrollments: { ...db.enrollments, [scopeKey]: filteredStats.ne }, meta: { ...db.meta, [scopeKey]: { updatedAt: new Date().toISOString() } } });
     if (ok) { showToast("저장했습니다.", "success"); setParsed(null); setApplied(true); }
   };
   return (

@@ -725,3 +725,21 @@ export function parseReflectionSheets(sheets = []) {
   return out.sort((a, b) => b.items.length - a.items.length);
 }
 export const reflectionResponse = (questions = [], answers = []) => questions.map((q, i) => (answers[i] ? `${q}: ${answers[i]}` : "")).filter(Boolean).join("\n");
+
+// 행사 세특 파일을 다시 올릴 때 합치기: 같은 학생·같은 행사(파일 이름이 달라도)는 한 건으로,
+// 글이 같으면 그대로(확인 표시 유지), 새 행사는 newAt(다시 올린 경우만), 글이 바뀌면 changedAt + prevText.
+const evNorm = text => String(text || "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
+export function mergeEventItems(currentItems = [], list = [], fileId = "", at = new Date().toISOString()) {
+  const k = it => `${it.sid}|${it.eventKey}`;
+  const prev = new Map(currentItems.map(it => [k(it), it]));
+  const keys = new Set(list.map(k)); const had = prev.size > 0;
+  const tally = { add: 0, chg: 0, same: 0 };
+  const merged = list.map(item => {
+    const old = prev.get(k(item));
+    if (!old) { tally.add += 1; return { ...item, fileId, addedAt: at, ...(had ? { newAt: at } : {}) }; }
+    const keep = { addedAt: old.addedAt || at, ...(old.newAt ? { newAt: old.newAt } : {}) };
+    if (evNorm(old.text) === evNorm(item.text)) { tally.same += 1; return { ...item, fileId, ...keep, ...(old.changedAt ? { changedAt: old.changedAt, prevText: old.prevText } : {}) }; }
+    tally.chg += 1; return { ...item, fileId, ...keep, changedAt: at, prevText: old.text };
+  });
+  return { items: [...currentItems.filter(it => it.fileId !== fileId && !keys.has(k(it))), ...merged], tally };
+}

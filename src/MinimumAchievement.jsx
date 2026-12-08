@@ -376,9 +376,19 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     </>}
     </>}
     {panelMode==="data"&&<section className="minimum-data-management" style={ui.section}>
-      <div style={ui.dataHeader}><div><b>{grade}학년 최성보 데이터 관리</b><span>과목·학급별 최성보 판정과 출결 저장 현황을 확인합니다.</span></div><div><button type="button" style={ui.resetScopeButton} disabled={!canManageAttendance} onClick={resetFilteredAttendance}><Trash2 size={14}/> 선택 조건 출결 초기화</button><button type="button" style={ui.resetGradeButton} disabled={!isManager} onClick={resetMinimumData}><Trash2 size={14}/> {grade}학년 데이터 초기화</button></div></div>
+      <div style={ui.dataHeader}><div><b>{grade}학년 최성보 데이터 관리</b><span className="kdn-hide-new">과목·학급별 최성보 판정과 출결 저장 현황을 확인합니다.</span></div><div><button type="button" style={ui.resetScopeButton} disabled={!canManageAttendance} onClick={resetFilteredAttendance}><Trash2 size={14}/> 선택 조건 출결 초기화</button><button type="button" style={ui.resetGradeButton} disabled={!isManager} onClick={resetMinimumData}><Trash2 size={14}/> {grade}학년 데이터 초기화</button></div></div>
       <div style={ui.dataFilters}><label>과목<select value={dataSubjectFilter} onChange={event=>setDataSubjectFilter(event.target.value)}><option value="all">전체 과목</option>{allWorkspaces.map(item=><option key={item.id} value={item.id}>{item.subject}</option>)}</select></label><label>학급<select value={dataClassFilter} onChange={event=>setDataClassFilter(event.target.value)}><option value="all">전체 학급</option>{classes.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select></label><span>{managedRows.length}건</span></div>
-      <div style={ui.dataGrid}>{managedGroups.map(group=><article key={`${group.workspaceId}-${group.classNumber}`} style={ui.dataCard}><div><b>{group.subject}</b><span>{group.classNumber?`${group.classNumber}반`:"학급 미확인"}</span></div><strong>{group.total}명</strong><div><span>주의 {group.risk||0}</span><span>미도달 {group.fail||0}</span><span>확인 {group.check||0}</span><span>도달 {group.reached||0}</span></div></article>)}</div>
+      {isNewUi()?(()=>{const subjectsList=[];const byKey={};managedGroups.forEach(g=>{if(!subjectsList.some(x=>x.id===g.workspaceId))subjectsList.push({id:g.workspaceId,subject:g.subject});byKey[`${g.workspaceId}|${g.classNumber}`]=g;});const cols=Array.from(new Set(managedGroups.map(g=>String(g.classNumber||"")))).sort((a,b)=>(Number(a)||99)-(Number(b)||99));
+        const sum=list=>list.reduce((t,g)=>({total:t.total+(g?.total||0),fail:t.fail+(g?.fail||0),risk:t.risk+(g?.risk||0),check:t.check+(g?.check||0),reached:t.reached+(g?.reached||0)}),{total:0,fail:0,risk:0,check:0,reached:0});
+        const all=sum(managedGroups);
+        const cell=(g,key)=>{if(!g||!g.total)return <td key={key} className="na">·</td>;const pct=n=>`${(n/g.total)*100}%`;return <td key={key} className={g.fail?"is-fail":g.risk?"is-risk":""} title={`${g.subject} ${g.classNumber}반 · ${g.total}명 · 도달 ${g.reached||0} · 확인 ${g.check||0} · 주의 ${g.risk||0} · 미도달 ${g.fail||0}`}><b>{g.total}</b><span className="mb" aria-hidden="true"><i className="r" style={{width:pct(g.reached||0)}}/><i className="c" style={{width:pct(g.check||0)}}/><i className="k" style={{width:pct(g.risk||0)}}/><i className="f" style={{width:pct(g.fail||0)}}/></span>{(g.fail||g.risk)?<small>{g.fail?<em className="f">미도달 {g.fail}</em>:null}{g.risk?<em className="k">주의 {g.risk}</em>:null}</small>:null}</td>;};
+        return <>
+          <div className="kmd-sum"><div><small>과목</small><b>{subjectsList.length}</b></div><div><small>판정</small><b>{all.total}</b></div><div className="r"><small>도달</small><b>{all.reached}</b></div><div className="c"><small>확인</small><b>{all.check}</b></div><div className="k"><small>주의</small><b>{all.risk}</b></div><div className="f"><small>미도달</small><b>{all.fail}</b></div>
+            <p className="kmd-leg"><i className="r"/>도달<i className="c"/>확인<i className="k"/>주의<i className="f"/>미도달</p></div>
+          {managedGroups.length>0&&<div className="kmd-tw"><table className="kmd-t"><thead><tr><th>과목</th>{cols.map(c=><th key={c}>{c?`${c}반`:"미확인"}</th>)}<th className="tot">합계</th></tr></thead>
+            <tbody>{subjectsList.map(sj=>{const row=cols.map(c=>byKey[`${sj.id}|${c}`]);const t=sum(row);return <tr key={sj.id}><th scope="row">{sj.subject}</th>{row.map((g,i)=>cell(g,cols[i]))}<td className={`tot${t.fail?" is-fail":t.risk?" is-risk":""}`}><b>{t.total}</b>{(t.fail||t.risk)?<small>{t.fail?<em className="f">미도달 {t.fail}</em>:null}{t.risk?<em className="k">주의 {t.risk}</em>:null}</small>:null}</td></tr>;})}</tbody>
+          </table></div>}
+        </>;})():<div style={ui.dataGrid}>{managedGroups.map(group=><article key={`${group.workspaceId}-${group.classNumber}`} style={ui.dataCard}><div><b>{group.subject}</b><span>{group.classNumber?`${group.classNumber}반`:"학급 미확인"}</span></div><strong>{group.total}명</strong><div><span>주의 {group.risk||0}</span><span>미도달 {group.fail||0}</span><span>확인 {group.check||0}</span><span>도달 {group.reached||0}</span></div></article>)}</div>}
       {!managedGroups.length&&<div style={ui.empty}><Database size={32}/><b>조건에 맞는 데이터가 없습니다.</b><span>과목 또는 학급 조건을 바꿔 확인해주세요.</span></div>}
     </section>}
   </div>;
@@ -396,6 +406,28 @@ const css=`
 @media(max-width:1180px){.minimum-achievement .minimum-bulk-grid{grid-template-columns:minmax(120px,.65fr) minmax(190px,1fr)!important minmax(230px,1.25fr)!important minmax(170px,.8fr)!important}.minimum-achievement .bulk-subject-grid button,.minimum-achievement .bulk-student-grid button{overflow:hidden}.minimum-achievement .bulk-subject-grid button,.minimum-achievement .bulk-student-grid button b,.minimum-achievement .bulk-subject-grid button small,.minimum-achievement .bulk-student-grid button small{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:850px){.minimum-achievement .minimum-auto-attendance-note{grid-template-columns:auto 1fr}.minimum-achievement .minimum-rule-grid{grid-template-columns:1fr!important}.minimum-achievement .minimum-hero{grid-template-columns:1fr!important;align-items:flex-start!important}.minimum-achievement .minimum-hero-actions{justify-content:flex-start!important}.minimum-achievement .minimum-bulk-grid{grid-template-columns:1fr!important}}
 
+/* 데이터 관리(다시): 숫자 칸 한 줄 + 과목 × 반 표(칸마다 인원 · 도달/확인/주의/미도달 막대) */
+.minimum-achievement .kmd-sum{display:flex;flex-wrap:wrap;align-items:stretch;border:1px solid #dfe5ec;border-radius:12px;overflow:hidden;margin:0 0 12px;background:#fff}
+.minimum-achievement .kmd-sum>div{display:grid;justify-items:center;gap:2px;min-width:96px;padding:10px 14px;border-right:1px solid #e6ebf1}
+.minimum-achievement .kmd-sum small{font-size:13px;color:#6b7684;font-weight:600}.minimum-achievement .kmd-sum b{font-size:20px;font-weight:700;color:#191f28;font-variant-numeric:tabular-nums}
+.minimum-achievement .kmd-sum .r b{color:#13804f}.minimum-achievement .kmd-sum .c b{color:#5f6875}.minimum-achievement .kmd-sum .k b{color:#a15c00}.minimum-achievement .kmd-sum .f b{color:#b42318}
+.minimum-achievement .kmd-leg{display:flex;align-items:center;gap:6px;margin:0 0 0 auto;padding:0 14px;font-size:13px;color:#6b7684}
+.minimum-achievement .kmd-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:8px}
+.minimum-achievement :is(.kmd-leg,.kmd-t) i.r{background:#3bb273}.minimum-achievement :is(.kmd-leg,.kmd-t) i.c{background:#c3cad4}.minimum-achievement :is(.kmd-leg,.kmd-t) i.k{background:#f0a53a}.minimum-achievement :is(.kmd-leg,.kmd-t) i.f{background:#e5484d}
+.minimum-achievement .kmd-tw{overflow-x:auto;border:1px solid #dfe5ec;border-radius:12px}
+.minimum-achievement table.kmd-t{min-width:0;width:100%;font-size:14px}
+.minimum-achievement .kmd-t thead th{position:static;background:#e2f3f4;color:#0b5c63;font-size:13px;font-weight:700;padding:9px 8px}
+.minimum-achievement .kmd-t tbody th{position:sticky;left:0;z-index:1;background:#f7f9fb;color:#191f28;font-size:14px;font-weight:700;text-align:center;padding:8px 12px;border-right:1px solid #d6dfe9;border-bottom:1px solid #e1e7ee}
+.minimum-achievement .kmd-t td{padding:7px 8px;min-width:76px}
+.minimum-achievement .kmd-t td b{display:block;font-size:16px;font-weight:700;color:#191f28;font-variant-numeric:tabular-nums}
+.minimum-achievement .kmd-t td .mb{display:flex;height:5px;margin:4px auto 0;max-width:64px;border-radius:3px;overflow:hidden;background:#eef1f4}
+.minimum-achievement .kmd-t td .mb i{display:block;height:100%}
+.minimum-achievement .kmd-t td small{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.minimum-achievement .kmd-t td em{font-style:normal;font-size:12.5px;font-weight:700;padding:0 5px;border-radius:4px}
+.minimum-achievement .kmd-t td em.f{background:#fdecea;color:#b42318}.minimum-achievement .kmd-t td em.k{background:#fff4dc;color:#a15c00}
+.minimum-achievement .kmd-t td.is-fail{background:#fff7f6}.minimum-achievement .kmd-t td.is-risk{background:#fffaf0}
+.minimum-achievement .kmd-t td.na{color:#c3cad4;background:#fafbfc}
+.minimum-achievement .kmd-t .tot{background:#f3f6f9;border-left:2px solid #c9d3de}
 /* Ver13: compact filters, bulk attendance and one-page final confirmation */
 .minimum-achievement .minimum-filter-title{display:grid;gap:3px;min-width:0}
 .minimum-achievement .minimum-filter-title>b{font-size:14px;color:#263a52;font-weight:950}
