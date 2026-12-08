@@ -96,7 +96,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>
       <button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>
     </div>
-    {memoOpen && <ol className="kap-memo">{MEMO_GUIDE.map(([where, text]) => <li key={where}><b>{where}</b><span>{text}</span></li>)}</ol>}
+    {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
     <h4 className="kap-h">1. 운영 개요</h4>
     <div className="kap-tw"><table className="kap-t">
@@ -125,12 +125,19 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
         <td className="num">{i + 1}</td>
         <td><span className="kap-tag">{ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (i === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 프로그램 내용" title="학년 공통 프로그램: 여기서 고치면 정서 지원 줄이 모두 바뀌어요" /> : <span className="kap-same">{emoTopic}</span>)
-          : <input className="kap-in" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
-        <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
+          : <input className="kap-in" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
+        <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
       </tr>)}</tbody>
     </table></div>
 
-    {issues.length > 0 && <ul className="kap-issues">{issues.slice(0, 6).map(t => <li key={t}>{t}</li>)}{issues.length > 6 && <li>그 밖에 {issues.length - 6}개</li>}</ul>}
+    {issues.length > 0 && (() => { const noTopic = plan.rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i : -1)).filter(i => i >= 0); const noLink = plan.rows.map((r, i) => (r.method === "online" && !/^https?:\/\//.test(String(r.link || "").trim()) ? i : -1)).filter(i => i >= 0);
+      const other = issues.filter(t => !t.startsWith("학습 내용") && !t.startsWith("온라인 콘텐츠 링크"));
+      const jump = (i, what) => document.getElementById(`kap-${what}-${i}`)?.focus();
+      return <div className="kap-check" role="status"><b className="hd">점검 {issues.length}</b>
+        {other.map(t => <div key={t} className="row"><span className="tag">확인</span><span className="tx">{t}</span></div>)}
+        {noTopic.length > 0 && <div className="row"><span className="tag">학습 내용</span><span className="chips">{noTopic.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "topic")}>{i + 1}시수</button>)}</span></div>}
+        {noLink.length > 0 && <div className="row"><span className="tag">콘텐츠 링크</span><span className="chips">{noLink.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "link")}>{i + 1}시수</button>)}</span></div>}
+      </div>; })()}
   </section>;
 }
 
@@ -151,16 +158,16 @@ const CSS = `
 .kap-b:hover{background:color-mix(in srgb,var(--ki) 5%,var(--ks))}.kap-b:active{transform:scale(.97)}.kap-b:disabled{opacity:.5;cursor:default}
 .kap-b[aria-expanded=true]{border-color:#a15c00;color:#a15c00;background:#fff4dc}
 .kap-b.is-strong{border-color:#2457c5;color:#2457c5}
-.kap-memo{display:grid;gap:6px;margin:0;padding:12px 14px 12px 34px;border-radius:12px;background:#fff4dc;color:#5c3a00;font-size:14px;line-height:1.55}
-.kap-memo li b{display:inline-block;min-width:118px;margin-right:8px;color:#a15c00}
-:root[data-kd-ui="dark"] .kap-memo{background:rgba(245,158,11,.12);color:#fcd27a}
+.kap-memo td.l{text-align:left;white-space:normal;line-height:1.55}
+.kap-memo thead th{background:color-mix(in srgb,#a15c00 10%,var(--ks));color:#7a4500}
+.kap-memo tbody th{min-width:130px;color:#a15c00}
 .kap-mini{display:inline-flex;align-items:center;gap:4px;height:28px;margin-left:4px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);font:inherit;font-size:13px;font-weight:600;color:var(--kis);cursor:pointer}
 .kap-mini:hover{color:var(--ki)}
 .kap-h{display:flex;align-items:center;gap:10px;margin:4px 0 0;font-size:15px;font-weight:700;color:var(--ki)}
 .kap-sum{padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .kap-sum.ok{background:#e6f4ec;color:#13804f}.kap-sum.bad{background:#fff4dc;color:#a15c00}
 .kap-tw{overflow-x:auto}
-.kap-t{width:auto!important;border-collapse:collapse;font-size:14px;min-width:0}
+.kap-t{width:100%!important;border-collapse:collapse;font-size:14px;min-width:0}
 .kap-t :is(th,td){height:44px;padding:4px 10px;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);text-align:center;vertical-align:middle;white-space:nowrap}
 .kap-t thead th{height:38px;background:color-mix(in srgb,#0e7c86 9%,var(--ks));font-size:13px;font-weight:700;color:#0b5c63}
 .kap-t tbody th{background:var(--ks2);font-size:13px;font-weight:700;color:var(--kis)}
@@ -170,8 +177,8 @@ const CSS = `
 .kap-t.is-rows tr.m-m td:nth-child(2){background:#f1f9fa}.kap-t.is-rows tr.m-g td:nth-child(2){background:#f2faf5}.kap-t.is-rows tr.m-w td:nth-child(2){background:#f3f6fd}
 .kap-tag{font-size:13px;font-weight:600}
 .kap-in{width:220px;height:34px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);font:inherit;font-size:14px;color:var(--ki);text-align:center}
-.kap-t td[colspan] .kap-in{width:100%;min-width:260px}
-.kap-in.w-t{width:240px}.kap-in.mono{width:260px;font-family:ui-monospace,Consolas,monospace;font-size:13px;text-align:left}
+.kap-t td .kap-in{width:100%;min-width:140px}.kap-t td[colspan] .kap-in{min-width:260px}
+.kap-in.w-t{min-width:200px}.kap-in.mono{min-width:220px;font-family:ui-monospace,Consolas,monospace;font-size:13px;text-align:left}
 .kap-in:focus{outline:2px solid #2457c5;outline-offset:1px}
 .kap-same{font-size:14px;color:var(--kis)}.kap-na{color:var(--kis)}
 .kap-seg{display:inline-flex;padding:3px;border-radius:9px;background:var(--ks2)}
@@ -181,8 +188,16 @@ const CSS = `
 .kap-step button{display:grid;place-items:center;width:28px;height:28px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:7px;background:var(--ks);color:var(--ki);cursor:pointer}
 .kap-step button:disabled{opacity:.35;cursor:default}
 .kap-step b{min-width:22px;font-size:17px;font-variant-numeric:tabular-nums}.kap-step b.bad{color:#b42318}
-.kap-issues{display:grid;gap:4px;margin:0;padding:10px 14px 10px 30px;border-radius:10px;background:#fff4dc;color:#7a4500;font-size:14px}
-:root[data-kd-ui="dark"] .kap-issues{background:rgba(245,158,11,.14);color:#fcd27a}
+.kap-check{display:grid;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);border-radius:12px;overflow:hidden;background:var(--ks)}
+.kap-check .hd{padding:8px 14px;background:color-mix(in srgb,#a15c00 10%,var(--ks));font-size:14px;color:#7a4500;border-bottom:1px solid color-mix(in srgb,var(--ki) 10%,transparent)}
+.kap-check .row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;min-height:42px;padding:6px 14px;border-top:1px solid color-mix(in srgb,var(--ki) 8%,transparent)}
+.kap-check .hd+.row{border-top:0}
+.kap-check .tag{justify-self:start;padding:2px 10px;border-radius:999px;background:#fff4dc;color:#a15c00;font-size:13px;font-weight:700}
+.kap-check .tx{font-size:14px;color:var(--ki)}
+.kap-check .chips{display:flex;flex-wrap:wrap;gap:6px}
+.kap-check .chips button{height:28px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);font:inherit;font-size:13px;font-weight:600;color:var(--ki);cursor:pointer;font-variant-numeric:tabular-nums}
+.kap-check .chips button:hover{border-color:#2457c5;color:#2457c5}
+:root[data-kd-ui="dark"] .kap-check .hd{color:#fcd27a}:root[data-kd-ui="dark"] .kap-check .tag{background:rgba(245,158,11,.16);color:#fcd27a}
 :root[data-kd-ui="dark"] .kap-t thead th{background:#123033;color:#8fdde3}
 @media (prefers-reduced-motion:reduce){.kap-dl{transition:none}}
 `;

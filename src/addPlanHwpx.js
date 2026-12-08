@@ -81,6 +81,9 @@ export function setCellText(cell, text) {
 // 글 하나만 바꾸기(메모가 있는 칸처럼 구조를 건드리면 안 될 때)
 const replaceT = (s, from, to) => s.replace(`<hp:t>${from}</hp:t>`, `<hp:t>${esc(to)}</hp:t>`);
 
+// 양식의 빨강·파랑 예시 글씨를 모두 검정으로(받은 파일은 그대로 제출하는 문서라서)
+export const blackText = headerXml => headerXml.replace(/textColor="#(?!000000")[0-9A-Fa-f]{6}"/g, 'textColor="#000000"');
+
 // 메모(작성 안내)는 내보낸 파일에서 빼요. 메모가 붙은 글은 그대로 남아요.
 export function stripMemos(xml) {
   return xml.replace(/<hp:ctrl><hp:fieldBegin[^>]*type="MEMO"[\s\S]*?<\/hp:fieldBegin><\/hp:ctrl>/g, "").replace(/<hp:ctrl><hp:fieldEnd[^>]*\/><\/hp:ctrl>/g, "");
@@ -91,6 +94,8 @@ export function fillSection(xml, plan) {
   const split = plan.split || defaultSplit(credit);
   const rows = plan.rows || buildRows(split);
   let out = stripMemos(xml);
+  // 쪽 나누기: '라. 추가학습 내용'(시수별 표)은 새 쪽에서 시작해 표가 두 쪽에 걸쳐 잘리지 않게
+  out = out.replace(/(<hp:p\b[^>]*?)pageBreak="0"([^>]*>(?:(?!<\/hp:p>)[\s\S])*?<hp:t>\s*라\. 추가학습 내용)/, '$1pageBreak="1"$2');
   // 제목: 학년도 · 학기 · 과목명
   out = out.replace("<hp:t>(과목명)</hp:t>", `<hp:t>${esc(plan.subject || "(과목명)")}</hp:t>`);
   if (plan.year && plan.sem) out = out.replace(/<hp:t>\d{4}학년도 \d학기 <\/hp:t>/, `<hp:t>${plan.year}학년도 ${plan.sem}학기 </hp:t>`);
@@ -183,7 +188,7 @@ export async function buildAddPlanHwpxMany(templateBuf, plans) {
   const out = files.filter(f => f.name !== "Contents/section0.xml").map(f => {
     if (f.name === "Contents/content.hpf") { let c = dec.decode(f.bytes); const items = secs.map((_, k) => `<opf:item id="section${k}" href="Contents/section${k}.xml" media-type="application/xml"/>`).join(""); const refs = secs.map((_, k) => `<opf:itemref idref="section${k}" linear="yes"/>`).join("");
       c = c.replace(/<opf:item id="section0"[^>]*\/>/, items).replace(/<opf:itemref idref="section0"[^>]*\/>/, refs); return { name: f.name, bytes: enc.encode(c) }; }
-    if (f.name === "Contents/header.xml") return { name: f.name, bytes: enc.encode(dec.decode(f.bytes).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`)) };
+    if (f.name === "Contents/header.xml") return { name: f.name, bytes: enc.encode(blackText(dec.decode(f.bytes)).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`)) };
     if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(plans.map(p => `${p.subject || ""} 추가학습 운영 계획`).join("\n")) };
     return f;
   });
@@ -196,6 +201,7 @@ export async function buildAddPlanHwpx(templateBuf, plan) {
   const dec = new TextDecoder(), enc = new TextEncoder();
   return zipStored(files.map(f => {
     if (f.name === "Contents/section0.xml") return { name: f.name, bytes: enc.encode(fillSection(dec.decode(f.bytes), plan)) };
+    if (f.name === "Contents/header.xml") return { name: f.name, bytes: enc.encode(blackText(dec.decode(f.bytes))) };
     if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(`${plan.year || ""}학년도 ${plan.sem || ""}학기 ${plan.subject || ""} 추가학습 운영 계획`) };
     return f;
   }));
