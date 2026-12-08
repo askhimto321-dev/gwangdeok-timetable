@@ -2156,7 +2156,7 @@ export default function App() {
       { key: "z-notice", label: "공지·자료", run: zoneGo("notice") },
       { key: "z-contacts", label: "비상연락망", run: zoneGo("contacts") },
       ...(loggedInAdmin || loggedInDepartment || (loggedInTeacher && ["1", "2"].includes(teacherRoleGrade(loggedInTeacher)) && ["gradeHead", "homeroom"].includes(normalizedTeacherRole(loggedInTeacher))) ? [{ key: "z-placement", label: "반편성 · 분리희망", run: zoneGo("placement") }] : []),
-      { key: "z-records", label: "생기부 업무", run: zoneGo("records") },
+      { key: "z-records", label: "생기부 작성", run: zoneGo("records") },
       ...(loggedInAdmin || loggedInDepartment || loggedInTeacher ? [{ key: "z-handover", label: "업무 인수인계", run: zoneGo("handover") }] : []),
       { key: "z-stamps", label: "수업 포트폴리오", run: zoneGo("stamps") },
     ] }] : []),
@@ -2188,7 +2188,7 @@ export default function App() {
     openStudent: dashboardOpenStudent,
     onNavigate: dashboardNavigate,
     onOpenStudentView: view => (staffWorkspaceEnabled ? changeStudentWorkspaceView(view) : switchSection(view === "timetable" ? "timetable" : "grades")),
-    // 생기부 마감 띠(교직원만): 누르면 선생님 ZONE › 생기부 업무
+    // 생기부 마감 띠(교직원만): 누르면 선생님 ZONE › 생기부 작성
     onOpenRecords: canSeeTeacherZone ? zoneGo("records") : null,
     // 정기시험 기간에 바로가기 맨 앞에 묶어 보여 줄 성적 메뉴(교직원만).
     examZone: canSeeTeacherZone ? [
@@ -2203,7 +2203,7 @@ export default function App() {
         ? { key: "classGrades", tone: "sky", title: "반별 성적", chips: ["누적 내신", "분포", "반 비교"], text: loggedInAdmin ? "반마다 누적 내신·분포·학기별 변화와 반끼리 비교" : `${loggedInTeacher.homeroomClass}반 누적 내신·분포·학기별 변화와 반 비교`, icon: <BarChart3 size={22} />, onClick: () => openTeacherTool("classGrades") }
         : { key: "gradeLookup", tone: "sky", title: "성적 확인", chips: ["내신", "모의고사"], text: loggedInStudent ? "내 내신·모의고사 성적 리포트" : "학생 내신·모의고사 성적 리포트를 바로 열기", icon: <BarChart3 size={22} />, onClick: () => (loggedInStudent ? switchSection("grades") : staffWorkspaceEnabled ? changeStudentWorkspaceView("grades") : switchSection("grades")) },
       { key: "timetable", tone: "teal", title: "시간표", text: "학생별 · 학급별 · 이동수업반별 시간표와 학급 공지", chips: ["학생별", "학급별", "이동수업"], icon: <Calendar size={22} />, onClick: () => switchSection("timetable") },
-      ...(canSeeTeacherZone ? [{ key: "teacherZone", tone: "purple", title: "선생님 ZONE", text: "성적 산출, 공지·수업자료, 비상연락망, 생기부 업무", chips: ["성적 산출", "공지·자료", "생기부"], icon: <Users size={22} />, onClick: () => switchSection("teacherZone") }] : []),
+      ...(canSeeTeacherZone ? [{ key: "teacherZone", tone: "purple", title: "선생님 ZONE", text: "성적 산출, 공지·수업자료, 비상연락망, 생기부 작성", chips: ["성적 산출", "공지·자료", "생기부"], icon: <Users size={22} />, onClick: () => switchSection("teacherZone") }] : []),
       ...(canSeeMinimum ? [{ key: "minimumAchievement", tone: "amber", title: "최소성취수준", text: "과목·학급별 최성보 판정과 출결 확인", chips: ["최성보 판정", "출결"], icon: <Check size={22} />, onClick: () => switchSection("minimumAchievement") }] : []),
       ...(loggedInAdmin ? [{ key: "admin", tone: "accent", title: "관리자", text: "시간표·성적 데이터, 계정·권한, 공지 관리", chips: ["데이터", "계정·권한", "학사일정"], icon: <Settings size={22} />, onClick: () => switchSection("admin") }] : []),
     ],
@@ -3168,7 +3168,7 @@ const newBar = {
 };
 
 // 선생님 ZONE 안의 업무 이름(경로 표시용)
-const TEACHER_ZONE_MODE_LABELS = { home: "홈", grades: "성적 산출", stamps: "수업 포트폴리오", mock: "모의고사 분석", notice: "공지·수업자료", contacts: "학생 비상연락망", separation: "분리희망학생", records: "생기부 업무", planner: "내 일정", handover: "업무 인수인계", placement: "반편성 · 분리희망" };
+const TEACHER_ZONE_MODE_LABELS = { home: "홈", grades: "성적 산출", stamps: "수업 포트폴리오", mock: "모의고사 분석", notice: "공지·수업자료", contacts: "학생 비상연락망", separation: "분리희망학생", records: "생기부 작성", planner: "내 일정", handover: "업무 인수인계", placement: "반편성 · 분리희망" };
 // 선생님 ZONE 메뉴 표시. 새로 바뀐 기능(N)은 적어 둔 날짜까지만 보여 줍니다.
 const ZONE_RAIL_NEW = { minimum: "2026-12-18" };
 // 최성보 예방지도·추가학습 진행 기간(이번 학기: 학기 시작 ~ 마지막 수업일)
@@ -3301,7 +3301,7 @@ function TeacherZoneWorkspace({
       separationEligible && { key: "placement", label: "반편성·분리희망", icon: <LayoutGrid size={18} />, active: ["placement", "separation"].includes(workspaceMode), onClick: () => openWorkspaceMode("placement"), onHover: () => prefetchWork("placement"), badge: zoneBadge("placement") },
     ] },
     { label: "내 업무", items: [
-      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 업무", icon: <BookOpen size={18} />, active: workspaceMode === "records", onClick: () => setWorkspaceMode("records"), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 작성", icon: <BookOpen size={18} />, active: workspaceMode === "records", onClick: () => setWorkspaceMode("records"), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
       (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), onHover: () => prefetchWork("handover"), badge: zoneBadge("handover") },
       plannerOwner && { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, active: workspaceMode === "planner", onClick: () => setWorkspaceMode("planner"), badge: zoneBadge("planner") },
     ] },
@@ -3336,7 +3336,7 @@ function TeacherZoneWorkspace({
         {(plannerOwner || activeTeacher || loggedInAdmin || loggedInDepartment) && <div className="kd-tz-group" data-tone="work" style={teacherZoneWorkspaceStyles.modeGroup}>
           <small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>내 업무</small>
           <div className="kd-tz-row" style={teacherZoneWorkspaceStyles.modeRow}>
-            {(activeTeacher || loggedInAdmin || loggedInDepartment) && <button type="button" data-kdn-bare className="kd-tz-tab" onClick={() => setWorkspaceMode("records")} aria-current={workspaceMode === "records" ? "page" : undefined} style={{ ...teacherZoneWorkspaceStyles.modeButton, ...(workspaceMode === "records" ? teacherZoneWorkspaceStyles.modeButtonActive : {}) }}><BookOpen size={15} /> 생기부 업무</button>}
+            {(activeTeacher || loggedInAdmin || loggedInDepartment) && <button type="button" data-kdn-bare className="kd-tz-tab" onClick={() => setWorkspaceMode("records")} aria-current={workspaceMode === "records" ? "page" : undefined} style={{ ...teacherZoneWorkspaceStyles.modeButton, ...(workspaceMode === "records" ? teacherZoneWorkspaceStyles.modeButtonActive : {}) }}><BookOpen size={15} /> 생기부 작성</button>}
             {(activeTeacher || loggedInAdmin || loggedInDepartment) && <button type="button" data-kdn-bare className="kd-tz-tab" onClick={() => setWorkspaceMode("handover")} aria-current={workspaceMode === "handover" ? "page" : undefined} style={{ ...teacherZoneWorkspaceStyles.modeButton, ...(workspaceMode === "handover" ? teacherZoneWorkspaceStyles.modeButtonActive : {}) }}><ArrowLeftRight size={15} /> 업무 인수인계</button>}
             {plannerOwner && <button type="button" data-kdn-bare className="kd-tz-tab" onClick={() => setWorkspaceMode("planner")} aria-current={workspaceMode === "planner" ? "page" : undefined} style={{ ...teacherZoneWorkspaceStyles.modeButton, ...(workspaceMode === "planner" ? teacherZoneWorkspaceStyles.modeButtonActive : {}) }}><CalendarDays size={15} /> 내 일정</button>}
           </div>
@@ -3381,7 +3381,7 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계를 불러오는 중입니다."><Handover actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && visitedWorkspaceModes.includes("records") && <div style={{ display: workspaceMode === "records" ? "block" : "none" }} aria-hidden={workspaceMode !== "records"}>
-      <DeferredPanel label="생기부 업무를 불러오는 중입니다."><RecordWriter teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
+      <DeferredPanel label="생기부 작성를 불러오는 중입니다."><RecordWriter teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
         legacy={canUseGradeDepartmentTools ? <GradeDepartmentTools view="records" db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /> : null} /></DeferredPanel>
     </div>}
   </div>;
@@ -3499,7 +3499,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
     { key: "notice", icon: <Megaphone size={20} />, tone: "#1d4ed8", soft: "#e0ecff", title: "공지·수업자료", tag: "학생에게 전달", text: "담당 반 학생에게 공지·제출·신청 안내와 수업자료를 보냅니다.", points: ["마감일 · 첨부파일 · 읽음 확인", "과목별 · 반별 대상 선택"], primary: "공지 쓰기", show: canUseNotice },
     { key: "contacts", icon: <Users size={20} />, tone: "#0e7490", soft: "#dff4f7", title: "학생 비상연락망", tag: "2학년부", text: "학교에 반영된 2학년 비상연락망을 반별로 확인합니다.", points: ["반·번호·이름으로 찾기", "자료 관리에서 반영한 최신본"], primary: "연락망 보기", show: canUseDept },
     { key: "placement", icon: <LayoutGrid size={20} />, tone: "#1d4ed8", soft: "#e0ecff", title: "반편성 · 분리희망", tag: "새 학년 반", text: "분리희망학생을 입력하고, 반편성 결과를 올려 새 반 명단 · 이동 · 분리희망 반영을 확인합니다.", points: ["분리희망 입력 · 학교 양식 엑셀", "원반 과목 안에서 이동 · 검토 표시 · 결과 엑셀"], primary: "반편성 열기", show: canUsePlacement },
-    { key: "records", icon: <BookOpen size={20} />, tone: "#6d28d9", soft: "#ede9fe", title: "생기부 업무", tag: "담임·교과", text: "학급담임은 자율·자치·진로·행발을, 교과담임은 반·분반별 과세특을 씁니다.", points: ["나이스 바이트 · 기재요령 점검", "자동 저장 · 인쇄·엑셀"], primary: "생기부 업무 열기", show: true },
+    { key: "records", icon: <BookOpen size={20} />, tone: "#6d28d9", soft: "#ede9fe", title: "생기부 작성", tag: "담임·교과", text: "학급담임은 자율·자치·진로·행발을, 교과담임은 반·분반별 과세특을 씁니다.", points: ["나이스 바이트 · 기재요령 점검", "자동 저장 · 인쇄·엑셀"], primary: "생기부 작성 열기", show: true },
     { key: "handover", icon: <ArrowLeftRight size={20} />, tone: "#0f766e", soft: "#dcf3ef", title: "업무 인수인계", tag: "부서별", text: "맡은 업무를 타임라인으로 정리하고 시트·파일·코멘트를 남겨 다음 담당에게 넘깁니다.", points: ["부서별 업무분장 · 내 담당", "달별 타임라인 · 자료함 · 코멘트"], primary: "업무 인수인계 열기", show: canUseHandover },
   ].filter(card => card.show);
   // 정기시험 기간: 성적 산출을 맨 앞(크게), 최성보 현황을 바로 옆에 둡니다.
@@ -3522,7 +3522,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   const recStart = new Date(`${RECORD_DEADLINES[0].date}T00:00:00`), recEnd = new Date(`${RECORD_DEADLINES[RECORD_DEADLINES.length - 1].date}T00:00:00`);
   if (todayStart >= recStart.getTime() - 7 * dayMs && todayStart <= recEnd.getTime()) {
     const toStart = Math.round((recStart.getTime() - todayStart) / dayMs), toEnd = Math.round((recEnd.getTime() - todayStart) / dayMs);
-    ongoing.push({ key: "records", title: "생기부 제출", from: recStart.getTime(), to: recEnd.getTime(), range: `${fmt(recStart)} – ${fmt(recEnd)}`, left: toStart > 0 ? toStart : toEnd, badge: toStart > 0 ? `시작 D-${toStart}` : toEnd === 0 ? "오늘 마감" : `마감 D-${toEnd}`, pct: toStart > 0 ? 0 : Math.round(Math.min(1, (todayStart - recStart.getTime()) / Math.max(dayMs, recEnd.getTime() - recStart.getTime())) * 100), note: toStart > 0 ? `${toStart}일 뒤 제출이 시작돼요` : "담임·교과 기록을 마감 전에 제출해요", cta: "생기부 업무", open: () => onOpen("records") });
+    ongoing.push({ key: "records", title: "생기부 제출", from: recStart.getTime(), to: recEnd.getTime(), range: `${fmt(recStart)} – ${fmt(recEnd)}`, left: toStart > 0 ? toStart : toEnd, badge: toStart > 0 ? `시작 D-${toStart}` : toEnd === 0 ? "오늘 마감" : `마감 D-${toEnd}`, pct: toStart > 0 ? 0 : Math.round(Math.min(1, (todayStart - recStart.getTime()) / Math.max(dayMs, recEnd.getTime() - recStart.getTime())) * 100), note: toStart > 0 ? `${toStart}일 뒤 제출이 시작돼요` : "담임·교과 기록을 마감 전에 제출해요", cta: "생기부 작성", open: () => onOpen("records") });
   }
   if (onOpenMinimum) {
     const mFrom = new Date(`${MINIMUM_WORK.from}T00:00:00`), mTo = new Date(`${MINIMUM_WORK.to}T00:00:00`);
@@ -3946,13 +3946,13 @@ function HomeDueCard({ now, exam, onExam, onOpenRecords }) {
   const recList = recs.length > 0 && <ul className="kdb-rc">{recs.slice(0, 2).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{fmt(item.d.getTime())}</small></span><em>{dLabel(item.left)}</em></li>)}</ul>;
   if (!exam) return <DetailHero className="kdb-p" tone="w" chip="생기부" chipIcon={<FileText aria-hidden="true" />} title={recNext.label} sub={fmt(recNext.d.getTime())}
     ring={{ value: Math.max(0, 100 - recNext.left * 10), label: dLabel(recNext.left), aria: `${recNext.label}까지 ${recNext.left}일` }}
-    action={{ label: "생기부 업무 열기", onClick: onOpenRecords }}>{recList}</DetailHero>;
+    action={{ label: "생기부 작성 열기", onClick: onOpenRecords }}>{recList}</DetailHero>;
   return <DetailHero className="kdb-p" tone="r" chip={exam.phase === "after" ? "성적 처리" : "정기시험"} chipIcon={<FileSpreadsheet aria-hidden="true" />} title={examTitle} sub={range}
     ring={{ value: exam.phase === "before" ? Math.max(4, 100 - (exam.d || 0) * 7) : exam.phase === "today" ? exPct : 100, label: exam.phase === "after" ? "끝" : exam.dLabel === "D-day" ? "D-DAY" : exam.dLabel, aria: `${exam.label} ${exam.dLabel}` }}
     line={days.length > 1 ? { from: fmt(days[0].t), to: fmt(days[days.length - 1].t), pct: exam.phase === "after" ? 100 : exPct, mark: exam.phase === "today" ? "오늘" : false } : null}
     stats={[["시험 일수", `${days.length}일`], ...(recNext ? [["생기부 마감", dLabel(recNext.left), recNext.left <= 3]] : [])]}
     action={onExam ? { label: "성적 산출 열기", onClick: onExam } : null}>
-    {recList}{recList && <button type="button" data-kdn-bare className="kdb-hlink is-body" onClick={onOpenRecords}>생기부 업무 열기 <ArrowRight size={14} /></button>}
+    {recList}{recList && <button type="button" data-kdn-bare className="kdb-hlink is-body" onClick={onOpenRecords}>생기부 작성 열기 <ArrowRight size={14} /></button>}
   </DetailHero>;
 }
 const STAFF_HOME_CSS = `
@@ -4078,7 +4078,7 @@ function RecordDeadlineStrip({ now = new Date(), onOpen }) {
   return <section className={`kdn-recdl ${tone}`} aria-label="생기부 마감 일정">
     <div className="t"><em>생기부 마감</em><b>{next.label}까지 {next.left === 0 ? "오늘이 마감이에요" : `${next.left}일 남았어요`}</b></div>
     <ol>{items.map(item => <li key={item.key} className={item.left < 0 ? "is-done" : item === next ? "is-next" : ""}><span>{item.label}</span><b>{item.d.getMonth() + 1}.{item.d.getDate()}({"일월화수목금토"[item.d.getDay()]})</b><i>{dLabel(item.left)}</i></li>)}</ol>
-    {onOpen && <button type="button" data-kdn-bare onClick={onOpen}>생기부 업무 열기 <ArrowRight size={16} /></button>}
+    {onOpen && <button type="button" data-kdn-bare onClick={onOpen}>생기부 작성 열기 <ArrowRight size={16} /></button>}
   </section>;
 }
 
