@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-09-b",
+    date: "2026-12-09",
+    title: "추가학습 한글: 담당교사 줄바꿈 고침",
+    items: [
+      { audience: "staff", text: "한글 파일의 '◦담당교사: 이름'이 두 줄로 나뉘지 않게 칸을 넉넉히 넓히고, 길면 한 줄 안에 맞춰 줄어들게 했어요." },
+    ],
+  },
+  {
     id: "2026-12-09-a",
     date: "2026-12-09",
     title: "색 줄이기 · 홈 모양 통일 · 바로가기 다시",
