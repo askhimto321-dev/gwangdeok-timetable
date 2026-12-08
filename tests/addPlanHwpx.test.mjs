@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { defaultSplit, buildRows, checkPlan, hoursOf, buildAddPlanHwpx, unzip } from "../src/addPlanHwpx.js";
+import { defaultSplit, buildRows, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip } from "../src/addPlanHwpx.js";
 
 const template = fs.readFileSync(new URL("../public/forms/addplan-template.hwpx", import.meta.url));
 const texts = xml => [...xml.matchAll(/<hp:t>(.*?)<\/hp:t>/gs)].map(m => m[1]);
@@ -42,4 +42,25 @@ test("한글 양식 채우기: 제목 · 담당교사 · 학점 줄 · 시수 ·
   const last = xml.slice(xml.lastIndexOf("<hp:tbl"));
   assert.match(last, /rowCnt="10"/);
   assert.equal((last.match(/<hp:tr\b/g) || []).length, 10);
+});
+
+test("운영 개요: 그 학점 줄만 남기기(양식 메모)", async () => {
+  const out = await buildAddPlanHwpx(template, { year: 2026, sem: 2, subject: "경제", grade: 2, credit: 2, teachers: "가" });
+  const xml = new TextDecoder().decode((await unzip(out)).find(f => f.name === "Contents/section0.xml").bytes);
+  const tbls = [...xml.matchAll(/<hp:tbl\b[\s\S]*?<\/hp:tbl>/g)].map(m => m[0]);
+  assert.match(tbls[2], /rowCnt="2"/);
+  assert.equal((tbls[2].match(/<hp:tr\b/g) || []).length, 2);
+  assert.ok(!/rowAddr="[2-4]"/.test(tbls[2]));
+});
+
+test("합본: 과목마다 구역 하나 · 목록 · 구역 수", async () => {
+  const plans = ["경제", "미적분Ⅰ", "영어Ⅱ"].map((s, i) => ({ ...freshPlan(s, 4 - i, "가"), year: 2026, sem: 2, grade: 2 }));
+  const files = await unzip(await buildAddPlanHwpxMany(template, plans));
+  const names = files.map(f => f.name);
+  assert.ok(["Contents/section0.xml", "Contents/section1.xml", "Contents/section2.xml"].every(n => names.includes(n)));
+  const dec = new TextDecoder();
+  const hpf = dec.decode(files.find(f => f.name === "Contents/content.hpf").bytes);
+  assert.equal((hpf.match(/idref="section\d"/g) || []).length, 3);
+  assert.match(dec.decode(files.find(f => f.name === "Contents/header.xml").bytes), /secCnt="3"/);
+  assert.ok(dec.decode(files.find(f => f.name === "Contents/section1.xml").bytes).includes("<hp:t>미적분Ⅰ</hp:t>"));
 });

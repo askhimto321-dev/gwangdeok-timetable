@@ -10,6 +10,22 @@ export const CREDIT_TABLE = { 4: [12, 7, 7, 8], 3: [9, 5, 5, 6], 2: [6, 3, 3, 4]
 export const EMO_CAP = { 4: 4, 3: 4, 2: 3, 1: 1 };
 export const DEFAULT_EMO_TOPIC = "기업가정신프로그램";
 
+// 학교 양식(한글 파일)에 달린 작성 안내 메모 6개(화면 '양식 메모'에 그대로 보여 줘요)
+export const MEMO_GUIDE = [
+  ["담당교사", "작성은 과목 대표 교사 1인이 작성해주시되, 담당교사 성명을 다 써주세요.(그 반에 대상 학생이 있든, 없든)"],
+  ["운영 개요", "해당 학점 내용에 작성하고, 나머지는 삭제"],
+  ["운영 방법별 시수", "총 시수가 ‘학점수×3’이 나오도록 시간 계획 수립 (실제 이수 결과에 따른 출석부 기재는 달라도 됨. 예방지도 실시 여부에 따라 또 달라질 수도 있기에...)"],
+  ["정서적 지원 프로그램", "1~4교시 운영함. 4, 3학점 과목은 4시간 인정 가능, 2학점 과목은 3시간 까지만.. 1학점 과목은 1시간까지만 인정됨을 주의(첫번째 표 내용 참조)"],
+  ["운영 방법", "온라인 콘텐츠 수강(ebsi 최성보 프로그램을 활용해야 함. 만약 이에 없는 과목이라면 20분 이상의 콘텐츠 선정 후 링크 및 상세한 학습 내용 명시->학관위 심의 후 활용 가능), 보충과제 부여, 정서적 지원 프로그램 중에서 작성"],
+  ["학습 내용", "단원명 혹은 학습 주제 작성"],
+];
+
+// 과목 하나의 기본 계획(학점대로 자동 배정)
+export function freshPlan(subject, credit = 4, teachers = "") {
+  const c = Number(credit) || 4; const split = defaultSplit(c);
+  return { subject, credit: c, teachers, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중", emoWhen: "12월 31일(목) 1-4교시" };
+}
+
 export function hoursOf(credit) { return (CREDIT_TABLE[Number(credit)] || CREDIT_TABLE[4])[0]; }
 
 // 시수 나누기 기본값: 정서 = 상한, 남은 시수를 보충과제 · 온라인으로 반씩(보충과제 쪽이 하나 더)
@@ -83,8 +99,14 @@ export function fillSection(xml, plan) {
   { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "")); tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl); }
   T = tablesOf(out);
   // 2) 운영 개요: 학점 줄(4·3·2·1)에 과목명 · 학년
+  // 양식 메모: "해당 학점 내용에 작성하고, 나머지는 삭제" → 그 학점 줄만 남겨요
   { const [a, b] = T[2]; let tbl = out.slice(a, b); const rs = rowsOf(tbl); const ri = { 4: 1, 3: 2, 2: 3, 1: 4 }[credit] || 1; let row = tbl.slice(...rs[ri]); let c = cellsOf(row);
-    row = splice(row, c[1], setCellText(row.slice(...c[1]), String(plan.grade || ""))); c = cellsOf(row); row = splice(row, c[0], setCellText(row.slice(...c[0]), plan.subject || "")); tbl = splice(tbl, rs[ri], row); out = splice(out, [a, b], tbl); }
+    row = splice(row, c[1], setCellText(row.slice(...c[1]), String(plan.grade || ""))); c = cellsOf(row); row = splice(row, c[0], setCellText(row.slice(...c[0]), plan.subject || ""));
+    row = row.replace(/rowAddr="\d+"/g, 'rowAddr="1"');
+    const rowH = Number((rs[1] && tbl.slice(...rs[1]).match(/<hp:cellSz width="\d+" height="(\d+)"/) || [])[1]) || 1382;
+    for (let i = rs.length - 1; i >= 1; i -= 1) tbl = splice(tbl, rs[i], i === ri ? row : "");
+    tbl = tbl.replace(/rowCnt="\d+"/, 'rowCnt="2"').replace(/(<hp:sz width="\d+" widthRelTo="\w+" height=")(\d+)"/, (m, p, h) => `${p}${Math.max(1000, Number(h) - (rs.length - 2) * rowH)}"`);
+    out = splice(out, [a, b], tbl); }
   T = tablesOf(out);
   // 3) 운영 방법별 시수 · 운영시기
   { const [a, b] = T[3]; let tbl = out.slice(a, b); const rs = rowsOf(tbl); let row = tbl.slice(...rs[1]); let c = cellsOf(row);
@@ -150,6 +172,23 @@ export function zipStored(files) {
   const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, sorted.length, true); e.setUint16(10, sorted.length, true); e.setUint32(12, cSize, true); e.setUint32(16, offset, true);
   const all = [...parts, ...central, new Uint8Array(e.buffer)]; const total = all.reduce((t, b) => t + b.length, 0);
   const out = new Uint8Array(total); let o = 0; all.forEach(b => { out.set(b, o); o += b.length; }); return out;
+}
+
+// 여러 과목을 한 파일로(과목마다 구역 하나 = 새 쪽에서 시작). 표 id는 구역마다 겹치지 않게 바꿔요.
+export async function buildAddPlanHwpxMany(templateBuf, plans) {
+  const files = await unzip(templateBuf);
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  const sec = dec.decode(files.find(f => f.name === "Contents/section0.xml").bytes);
+  const secs = plans.map((plan, k) => fillSection(sec, plan).replace(/<hp:tbl id="(\d+)"/g, (m, id) => `<hp:tbl id="${(Number(id) + k * 97) % 2147483000}"`));
+  const out = files.filter(f => f.name !== "Contents/section0.xml").map(f => {
+    if (f.name === "Contents/content.hpf") { let c = dec.decode(f.bytes); const items = secs.map((_, k) => `<opf:item id="section${k}" href="Contents/section${k}.xml" media-type="application/xml"/>`).join(""); const refs = secs.map((_, k) => `<opf:itemref idref="section${k}" linear="yes"/>`).join("");
+      c = c.replace(/<opf:item id="section0"[^>]*\/>/, items).replace(/<opf:itemref idref="section0"[^>]*\/>/, refs); return { name: f.name, bytes: enc.encode(c) }; }
+    if (f.name === "Contents/header.xml") return { name: f.name, bytes: enc.encode(dec.decode(f.bytes).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`)) };
+    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(plans.map(p => `${p.subject || ""} 추가학습 운영 계획`).join("\n")) };
+    return f;
+  });
+  secs.forEach((x, k) => out.push({ name: `Contents/section${k}.xml`, bytes: enc.encode(x) }));
+  return zipStored(out);
 }
 
 export async function buildAddPlanHwpx(templateBuf, plan) {
