@@ -80,13 +80,13 @@ const cellsOf = row => { const out = []; const re = /<hp:tc\b[\s\S]*?<\/hp:tc>/g
 const splice = (s, [a, b], text) => s.slice(0, a) + text + s.slice(b);
 
 // 칸의 글을 바꿔요(첫 문단 모양 · 첫 글자 모양 유지, 줄마다 문단 하나). 줄 배치 캐시(linesegarray)는 지워 한글이 다시 계산하게.
-export function setCellText(cell, text, paraPr = null) {
+export function setCellText(cell, text, paraPr = null, charPr = null) {
   const lines = String(text ?? "").split("\n");
   const sub = cell.match(/<hp:subList\b[^>]*>([\s\S]*)<\/hp:subList>/);
   if (!sub) return cell;
   let firstP = sub[1].match(/<hp:p\b[^>]*>/)?.[0] || '<hp:p id="2147483648" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">';
   if (paraPr != null) firstP = firstP.replace(/paraPrIDRef="\d+"/, `paraPrIDRef="${paraPr}"`);
-  const charId = sub[1].match(/<hp:run charPrIDRef="(\d+)"/)?.[1] || "0";
+  const charId = charPr != null ? String(charPr) : (sub[1].match(/<hp:run charPrIDRef="(\d+)"/)?.[1] || "0");
   const paras = lines.map(line => `${firstP}<hp:run charPrIDRef="${charId}">${line ? `<hp:t>${esc(line)}</hp:t>` : ""}</hp:run></hp:p>`).join("");
   return cell.replace(sub[1], paras);
 }
@@ -113,10 +113,17 @@ export function fillSection(xml, plan) {
   if (plan.year && plan.sem) out = out.replace(/<hp:t>\d{4}학년도 \d학기 <\/hp:t>/, `<hp:t>${plan.year}학년도 ${plan.sem}학기 </hp:t>`);
   let T = tablesOf(out);
   // 1) 담당교사: 둘째 칸
-  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "", PARA_RIGHT));
-    // '◦담당교사:' 칸도 오른쪽으로 붙이고, 표가 든 문단을 오른쪽 정렬해 표 전체를 쪽 오른쪽 끝으로
-    { const c2 = cellsOf(row); const lab = row.slice(...c2[0]).replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`); row = splice(row, c2[0], lab); }
-    tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl);
+  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); let c = cellsOf(row);
+    // '◦담당교사:'와 이름을 붙여 쪽 오른쪽 끝에: 이름 칸을 이름 길이만큼 좁히고(왼쪽 맞춤), 표가 든 문단을 오른쪽 정렬
+    const names = String(plan.teachers || "");
+    const labW = Number((row.slice(...c[0]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 7206;
+    const oldW = Number((row.slice(...c[1]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 16828;
+    const nameW = Math.max(4200, Math.min(oldW, [...names].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 560 : 1060), 0) + 1400));
+    const labParaP = (row.slice(...c[0]).match(/<hp:p\b[^>]*paraPrIDRef="(\d+)"/) || [])[1] || "0";
+    row = splice(row, c[1], setCellText(row.slice(...c[1]), names, labParaP).replace(/(<hp:cellSz width=")\d+"/, `$1${nameW}"`)); c = cellsOf(row);
+    { const lab = row.slice(...c[0]).replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`); row = splice(row, c[0], lab); }
+    tbl = splice(tbl, r, row).replace(/(<hp:sz width=")\d+(" widthRelTo)/, `$1${labW + nameW}$2`);
+    out = splice(out, [a, b], tbl);
     const pStart = out.lastIndexOf("<hp:p ", a); if (pStart >= 0) { const tagEnd = out.indexOf(">", pStart); out = out.slice(0, pStart) + out.slice(pStart, tagEnd).replace(/paraPrIDRef="\d+"/, `paraPrIDRef="${PARA_RIGHT}"`) + out.slice(tagEnd); } }
   T = tablesOf(out);
   // 2) 운영 개요: 학점 줄(4·3·2·1)에 과목명 · 학년
@@ -145,11 +152,13 @@ export function fillSection(xml, plan) {
     const removed = (rs.length - 1) - keep;
     tbl = tbl.replace(/rowCnt="\d+"/, `rowCnt="${keep + 1}"`).replace(/(<hp:sz width="\d+" widthRelTo="\w+" height=")(\d+)"/, (m, p, h) => `${p}${Math.max(1000, Number(h) - removed * 1382)}"`);
     rs = rowsOf(tbl);
+    // 표 안 글씨체 맞추기: 양식 예시 칸마다 글자 모양(기울임·색 등)이 달라서, 머리줄·시수 칸과 같은 첫 줄 '시수' 칸 글자 모양 하나로 모두 채워요
+    const baseChar = (() => { const r1 = tbl.slice(...rs[1]); const c1 = cellsOf(r1)[0]; return c1 ? (r1.slice(...c1).match(/<hp:run charPrIDRef="(\d+)"/) || [])[1] : null; })();
     for (let i = 1; i <= keep; i += 1) { const item = rows[i - 1]; let row = tbl.slice(...rs[i]); let c = cellsOf(row);
       const content = item.method === "online" ? [item.link, item.topic].filter(Boolean).join("\n") : item.topic || "";
-      row = splice(row, c[2], setCellText(row.slice(...c[2]), content)); c = cellsOf(row);
-      row = splice(row, c[1], setCellText(row.slice(...c[1]), methodLabel(item.method))); c = cellsOf(row);
-      row = splice(row, c[0], setCellText(row.slice(...c[0]), String(i)));
+      row = splice(row, c[2], setCellText(row.slice(...c[2]), content, null, baseChar)); c = cellsOf(row);
+      row = splice(row, c[1], setCellText(row.slice(...c[1]), methodLabel(item.method), null, baseChar)); c = cellsOf(row);
+      row = splice(row, c[0], setCellText(row.slice(...c[0]), String(i), null, baseChar));
       tbl = splice(tbl, rs[i], row); rs = rowsOf(tbl); }
     out = splice(out, [a, b], tbl); }
   return out;
