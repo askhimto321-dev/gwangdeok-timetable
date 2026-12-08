@@ -1820,11 +1820,10 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
           <div className="tt">
             <span className="sc">{grade}학년 · {semester === "sem2" ? "2학기" : "1학기"}</span>
             <h2>생기부 업무</h2>
-            <p>담임 {canHomeroom ? classOptions.length : 0}반 · 과세특 {books.length}반 · 칸마다 자동 저장</p>
           </div>
           <div className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`} aria-label={before ? `제출 시작까지 ${w.toStart}일` : after ? "제출 기간 끝" : `제출 마감까지 ${w.toEnd}일`}>
             <b>{before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`}</b>
-            <span>{before ? `${w.from} 제출 시작` : `${w.to} 제출 마감`}</span>
+            <span>{before ? `${w.from} 시작` : `${w.to} 마감`}</span>
           </div>
           <ol className="days" aria-label={`제출 기간 ${w.from}부터 ${w.to}까지`}>{days.map(t => { const d = new Date(t); const state = t < w.today ? "done" : t === w.today ? "today" : "next"; const off = d.getDay() === 0 || d.getDay() === 6;
             return <li key={t} className={`is-${state}${off ? " is-off" : ""}${t === w.end ? " is-end" : ""}${t === w.start ? " is-start" : ""}`}><small>{wk[d.getDay()]}</small><b>{d.getDate()}</b>{t === w.today ? <em>오늘</em> : t === w.end ? <em>마감</em> : t === w.start ? <em>시작</em> : null}</li>; })}</ol>

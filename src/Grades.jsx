@@ -1057,6 +1057,19 @@ function buildStudentComparisonRow(sid, studentInfo, gdb) {
 const CLASS_GRADE_CSS = `
 .cg{display:grid;gap:16px;font-variant-numeric:tabular-nums}
 .cg-card{background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e3e6ec);border-radius:20px;overflow:hidden}
+.cg-kd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 28px;padding:4px 24px 22px;background:#1d1f26;color:#f4f1ea}
+.cg-kd .avg{display:grid;gap:4px}
+.cg-kd .sc{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;font-weight:700;color:#ffd3b8}
+.cg-kd .v{display:flex;align-items:baseline;gap:8px}
+.cg-kd .v small{font-size:14px;font-weight:600;color:#cfccc5}
+.cg-kd .v b{font-size:40px;font-weight:800;line-height:1;color:#ff8a4c;letter-spacing:-.01em}
+.cg-kd .avg em{font-style:normal;font-size:13px;font-weight:600;color:#cfccc5}.cg-kd .avg em.up{color:#7fe0a6}.cg-kd .avg em.dn{color:#ffb4a6}
+.cg-kd dl{display:grid;grid-template-columns:repeat(4,minmax(96px,1fr));gap:6px;margin:0}
+.cg-kd dl div{display:grid;justify-items:center;gap:2px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.cg-kd dt{font-size:13px;font-weight:600;color:#a9a49a}
+.cg-kd dd{margin:0;font-size:22px;font-weight:800;color:#fff}.cg-kd dd small{margin-left:2px;font-size:13px;font-weight:600;color:#cfccc5}
+.cg-kd dl .up dd{color:#7fe0a6}.cg-kd dl .dn dd{color:#ffb4a6}
+@media (max-width:760px){.cg-kd dl{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}}
 .cg-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:20px 24px;background:radial-gradient(420px 160px at 100% 0%,rgba(226,83,26,.32),transparent),linear-gradient(160deg,#17181d,#2a221c);color:#f4f1ea}
 .cg-hero h3{display:flex;align-items:center;gap:9px;margin:0;font-size:21px;font-weight:800;color:#fff;letter-spacing:-.01em}
 .cg-hero p{margin:5px 0 0;font-size:13.5px;color:#cfccc5}
@@ -1307,9 +1320,12 @@ function ClassGradeKpis({ metricLabel = "전교과",  rows, graded, avg, gradeMe
   const gap = avg != null && gradeMean != null ? gradeMean - avg : null;
   const label = (icon, bg, fg, text) => <span className="cg-kpi-l"><i style={{ background: bg, color: fg }}>{icon}</i>{text}</span>;
   const pct = graded.length ? Math.round((topCount / graded.length) * 100) : 0;
-  return <div data-tour="cg-kpis"><DetailHero compact className="is-row" tone="r" chip={`${scale}등급제 · 누적 ${metricLabel}`} chipIcon={<BarChart3 aria-hidden="true" />} title={`반 평균 ${avg == null ? "-" : avg.toFixed(2)}등급`} sub={gap == null ? `성적이 있는 학생 ${graded.length}명` : `학년 평균 ${gradeMean.toFixed(2)} · ${gap > 0 ? `${gap.toFixed(2)} 좋음` : gap < 0 ? `${Math.abs(gap).toFixed(2)} 낮음` : "같음"}`}
-    ring={{ value: pct, label: `${pct}%`, small: scale === 5 ? "1등급대" : "1~2등급", aria: `${graded.length}명 중 ${topCount}명` }}
-    stats={[["학생", `${rows.length}명`], [scale === 5 ? "1등급대" : "1~2등급", `${topCount}명`], ["▲ 좋아짐", `${up}명`], ["▼ 낮아짐", `${down}명`, down > 0]]} /></div>;
+  // 반 요약: 위 진한 머리와 이어진 한 줄(반 평균 크게 · 학년 평균 비교 · 숫자 네 칸)
+  return <div className="cg-kd" data-tour="cg-kpis">
+    <div className="avg"><span className="sc">{scale}등급제 · 누적 {metricLabel}</span><span className="v"><small>반 평균</small><b>{avg == null ? "-" : avg.toFixed(2)}</b><small>등급</small></span>
+      {gap != null && <em className={gap > 0 ? "up" : gap < 0 ? "dn" : ""}>학년 평균 {gradeMean.toFixed(2)} · {gap > 0 ? `${gap.toFixed(2)} 좋음` : gap < 0 ? `${Math.abs(gap).toFixed(2)} 낮음` : "같음"}</em>}</div>
+    <dl><div><dt>학생</dt><dd>{rows.length}<small>명</small></dd></div><div><dt>{scale === 5 ? "1등급대" : "1~2등급"}</dt><dd>{topCount}<small>명 · {pct}%</small></dd></div><div className="up"><dt>▲ 좋아짐</dt><dd>{up}<small>명</small></dd></div><div className="dn"><dt>▼ 낮아짐</dt><dd>{down}<small>명</small></dd></div></dl>
+  </div>;
 }
 // 반 성적 › 정기시험 '전 과목 보기': 한 정기시험에서 공동 저장된 과목을 학생별로 나란히(원점수·참고 등급) 보여 주고,
 // 과목 등급의 단순 평균으로 반 안 순위를 매깁니다(정기시험 파일에는 학점이 없어 가중하지 않음).
