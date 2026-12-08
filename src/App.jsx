@@ -11,7 +11,7 @@ import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarI
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
 import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, shiftKey as plannerShiftKey, dateKey as plannerDateKey } from "./teacherPlanner.js";
-import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES } from "./viewPrefs.js";
+import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES, FONT_FACES } from "./viewPrefs.js";
 import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
@@ -3712,6 +3712,8 @@ function UiModeMenu() {
         ))}
         {/* 보기 설정(이 기기에만 저장, 인쇄물은 그대로) */}
         <div className="kdn-viewprefs">
+          <div className="hd">글꼴</div>
+          <div className="seg">{FONT_FACES.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.face === key} onClick={() => setPref({ face: key })} style={{ fontFamily: key === "round" ? "NanumSquareRound, Pretendard, sans-serif" : "Pretendard, sans-serif" }}>{label}</button>)}</div>
           <div className="hd">글자 크기</div>
           <div className="seg">{FONT_SCALES.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.font === key} onClick={() => setPref({ font: key })} className={`f-${key}`}>{label}</button>)}</div>
           <div className="hd">표 줄 간격</div>
@@ -3860,9 +3862,16 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
     <div className="kdb-row is-hud">
       <section className="kdhx t-w kdb-p kdb-tl" aria-labelledby="kdb-ev-h">
         <div className="hero"><div className="tx"><span className="chip"><Calendar aria-hidden="true" />학사일정</span><h3 id="kdb-ev-h">다가오는 일정</h3></div><button type="button" data-kdn-bare className="kdb-hlink" onClick={() => fireOverlay("kd:calendar")}>달력 <ArrowRight size={14} /></button></div>
-        <div className="body">{events.length ? <ol className="kdb-tline">{events.map(event => { const t = md2(event.start); const hot = event.ongoing || event.days <= 7; return <li key={`${event.date}-${event.label}`} className={`${/시험|고사|평가/.test(event.label) ? "is-exam" : ""}${hot ? " is-hot" : ""}`}>
-          <i className="node" aria-hidden="true" /><span className="dt"><b>{t.m}.{t.d}</b><small>{t.w}</small></span><span className="lb">{event.label}</span>
-          <em>{event.ongoing ? "진행 중" : event.days === 0 ? "오늘" : `D-${event.days}`}</em></li>; })}</ol>
+        <div className="body">{events.length ? <ol className="kdb-tl2">{events.map((event, idx) => { const t = md2(event.start); const e2 = event.end && event.end !== event.start ? md2(event.end) : null; const exam = /시험|고사|평가/.test(event.label); const newMonth = idx === 0 || md2(events[idx - 1].start).m !== t.m;
+          return <li key={`${event.date}-${event.label}`} className={`${exam ? "is-exam" : ""}${idx === 0 ? " is-next" : ""}${event.ongoing ? " is-now" : ""}`}>
+            {newMonth && <span className="mo">{t.m}월</span>}
+            <span className="node" aria-hidden="true" />
+            <div className="card">
+              <span className="day"><b>{t.d}</b><small>{t.w}</small></span>
+              <span className="tx"><b>{event.label}</b>{e2 && <small>{t.m}.{t.d} – {e2.m}.{e2.d} · {Math.round((event.end - event.start) / 86400000) + 1}일</small>}</span>
+              <em className={event.ongoing || event.days <= 7 ? "hot" : ""}>{event.ongoing ? "진행 중" : event.days === 0 ? "오늘" : `D-${event.days}`}</em>
+            </div>
+          </li>; })}</ol>
           : <p className="none">45일 안에 등록된 학사일정이 없어요.</p>}</div>
       </section>
       <HomeDueCard now={now} exam={exam} onExam={onExam} onOpenRecords={onOpenRecords} />

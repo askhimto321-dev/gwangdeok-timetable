@@ -5,7 +5,9 @@ export const FONT_SCALES = [["normal", "보통", "본문 14px"], ["large", "크�
 export const DENSITIES = [["normal", "보통", "읽기 편하게"], ["compact", "촘촘", "한 화면에 많이"]];
 // 머리 띠(DetailHero) 모양: 기본 띠 + 미래 도시(FUI·사이버펑크) 시안들
 export const HERO_STYLES = [["hud", "HUD 청록"], ["hud-print", "HUD 청사진"], ["hud-silver", "HUD 실버"], ["hud-ice", "HUD 아이스"], ["hud-tone", "HUD 뜻 색"], ["hud-amber", "HUD 앰버"], ["band", "기본 띠"], ["terminal", "터미널"]];
-export const DEFAULT_VIEW_PREFS = { font: "normal", density: "normal", contrast: false, hero: "hud" };
+// 글꼴: 둥근 글꼴(나눔스퀘어라운드, 많은 사이트가 쓰는 둥근 고딕) · 기본(Pretendard)
+export const FONT_FACES = [["round", "둥근 글꼴"], ["pretendard", "기본 글꼴"]];
+export const DEFAULT_VIEW_PREFS = { font: "normal", density: "normal", contrast: false, hero: "hud", face: "round" };
 
 export function normalizeViewPrefs(value = {}) {
   return {
@@ -13,6 +15,7 @@ export function normalizeViewPrefs(value = {}) {
     density: DENSITIES.some(([key]) => key === value?.density) ? value.density : "normal",
     contrast: !!value?.contrast,
     hero: HERO_STYLES.some(([key]) => key === value?.hero) ? value.hero : "hud",
+    face: FONT_FACES.some(([key]) => key === value?.face) ? value.face : "round",
   };
 }
 export function readViewPrefs() {
@@ -25,6 +28,7 @@ export function applyViewPrefs(prefs = readViewPrefs()) {
   root.dataset.kdDensity = prefs.density;
   if (prefs.contrast) root.dataset.kdContrast = "high"; else delete root.dataset.kdContrast;
   if (prefs.hero && prefs.hero !== "band") root.dataset.kdHero = prefs.hero; else delete root.dataset.kdHero;
+  root.dataset.kdFace = prefs.face || "round";
 }
 export function saveViewPrefs(next) {
   const prefs = normalizeViewPrefs(next);
