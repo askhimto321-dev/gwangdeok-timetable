@@ -3877,7 +3877,7 @@ const SHARED_NEW_CSS = `
   /* 화면 안에 직접 적힌(인라인) 작은 글자도 13px로(인쇄 영역은 그대로) */
   @media screen{.kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *){font-size:13px!important}}
   /* 진한 그라데이션 머리 → 단색(글자 대비는 그대로) */
-  .kdn-app .cg-hero{background:#1d1f26!important}
+  .kdn-app .cg-hero,.kdn-app .cg-kd{background:#1d1f26!important}
   /* 관리자 긴 목록: 선생님 계정은 두 칸(펼친 카드는 한 줄 전체), 학사일정은 넓으면 두 칸 */
   @media (min-width:1100px){
     .kdn-app .kda-tlist{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
@@ -4728,17 +4728,17 @@ const SHARED_NEW_CSS = `
   :root[data-kd-ui="dark"] .kdb-tl2 em.hot{background:rgba(255,120,100,.16);color:#ffb4a6}
   @media (prefers-reduced-motion:reduce){.kdb-tl2 .is-now .node{animation:none}.kdb-tl2 .card{transition:none}}
   /* 맨 위 묶음(머리 + 탭 한 판): 이 화면의 진한 판 · 따뜻한 빛 · 주황 강조를 그대로 키워요 */
-  .kdn-app .krw-head.is-top{padding:18px 18px 8px;gap:16px}
+  .kdn-app .krw-head.is-top{padding:22px 22px 8px;gap:20px}
   .kdn-app .krw-head.is-top .krw-tabs{flex:1 1 100%}.krw-head.is-top .krw-tabs button{flex:1}
-  .kdn-app .krw-dl{position:relative;z-index:1;flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tt cd" "days days";gap:14px 24px;align-items:end}
+  .kdn-app .krw-dl{position:relative;z-index:1;flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tt cd" "days days";gap:20px 32px;align-items:center}
   .kdn-app .krw-dl .tt{grid-area:tt;display:grid;gap:4px}
   .kdn-app .krw-dl .sc{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;font-weight:700;color:#ffd3b8}
-  .kdn-app .krw-dl h2{margin:2px 0 0;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:#fff}
+  .kdn-app .krw-dl h2{margin:6px 0 0;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:#fff}
   .kdn-app .krw-dl .tt p{margin:0;font-size:14px;color:#cfccc5}
-  .kdn-app .krw-dl .cd{grid-area:cd;display:grid;justify-items:end;gap:2px;text-align:right}
-  .kdn-app .krw-dl .cd b{font-size:52px;font-weight:800;line-height:.95;letter-spacing:-.02em;color:#ff8a4c;font-variant-numeric:tabular-nums}
+  .kdn-app .krw-dl .cd{grid-area:cd;display:flex;align-items:baseline;gap:12px;text-align:right}
+  .kdn-app .krw-dl .cd b{order:2;font-size:44px;font-weight:800;line-height:1;letter-spacing:-.02em;color:#ff8a4c;font-variant-numeric:tabular-nums}
   .kdn-app .krw-dl .cd.is-hot b{color:#ff6b5c}
-  .kdn-app .krw-dl .cd span{font-size:14px;font-weight:700;color:#e8e4dc}
+  .kdn-app .krw-dl .cd span{order:1;font-size:14px;font-weight:600;color:#a9a49a}
   .kdn-app .krw-dl .days{grid-area:days;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:0;padding:0;list-style:none}
   .kdn-app .krw-dl .days li{position:relative;display:grid;justify-items:center;gap:1px;padding:8px 0 9px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
   .kdn-app .krw-dl .days small{font-size:12.5px;font-weight:600;color:#a9a49a}

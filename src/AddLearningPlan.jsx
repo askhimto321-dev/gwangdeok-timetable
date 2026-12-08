@@ -1,9 +1,10 @@
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, FileDown, Files, Loader2, Minus, Plus, RotateCcw, StickyNote, Wand2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { ADD_METHODS, CREDIT_TABLE, EMO_CAP, DEFAULT_EMO_TOPIC, MEMO_GUIDE, hoursOf, defaultSplit, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
+import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, DEFAULT_EMO_TOPIC, MEMO_GUIDE, hoursOf, defaultSplit, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
 const METHOD_TONE = { emo: "m", task: "g", online: "w" };
@@ -70,6 +71,18 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       showToast(open ? `합본을 받았어요. ${open}과목은 빈 곳이 있어요.` : `${list.length}과목 합본을 받았어요.`, open ? "info" : "success");
     } catch (e) { showToast(e.message || "합본을 만들지 못했어요.", "error"); } finally { setBusy(false); }
   };
+  const [preview, setPreview] = useState(false);
+  // 초기화: 이 과목(또는 이 학년·학기 전체)의 저장된 계획을 지우고 학점대로 다시 시작해요
+  const resetPlans = async which => {
+    const list = which === "all" ? subjects.filter(x => all?.[x]) : [subject].filter(x => all?.[x]);
+    if (!list.length) { showToast("지울 저장 내용이 없어요.", "info"); return; }
+    if (!window.confirm(which === "all" ? `${grade}학년 ${sem}학기 추가학습 계획 ${list.length}과목을 모두 지울까요?\n지운 뒤에는 학점대로 처음부터 다시 만들어요.` : `'${subject}' 계획을 지울까요?\n학점대로 처음부터 다시 만들어요.`)) return;
+    window.clearTimeout(timer.current);
+    setAll(cur => { const next = { ...(cur || {}) }; list.forEach(x => delete next[x]); return next; }); setSaved("saving");
+    const r = await updateStorage(key, {}, cur => { const next = { ...(cur || {}) }; list.forEach(x => delete next[x]); return next; }).catch(e => ({ ok: false, error: e?.message }));
+    setSaved(r?.ok === false ? "error" : "saved");
+    showToast(r?.ok === false ? (r.error || "지우지 못했어요.") : `${list.length}과목 계획을 지웠어요.`, r?.ok === false ? "error" : "success");
+  };
   const downloadBlank = async () => { try { saveFile(new Uint8Array(await fetchTemplate()), `${year}학년도_${sem}학기_과목명_추가학습_운영_계획_양식.hwpx`); } catch (e) { showToast(e.message || "양식을 받지 못했어요.", "error"); } };
   const download = async () => {
     setBusy(true);
@@ -85,6 +98,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   return <section className="kpa-card kap"><style>{CSS}</style>
     <div className="kap-subjects" role="tablist" aria-label="과목">{subjects.map(s => <button key={s} type="button" data-kdn-bare role="tab" aria-selected={s === subject} onClick={() => setSubject(s)}>{done(s) && <Check size={13} strokeWidth={3} aria-label="다 적음" />}{s}</button>)}
       {!subjects.length && <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
+      <span className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></span>
       <span className="kap-save">{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" ? "저장됨" : saved === "error" ? "저장 실패" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span>
     </div>
     <div className="kap-bar">
@@ -93,9 +107,11 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       <button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(v => !v)} aria-expanded={memoOpen}><StickyNote size={15} /> 양식 메모 {MEMO_GUIDE.length}</button>
       <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>
       <span className="sp" />
+      <button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button>
       <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>
       <button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>
     </div>
+    {preview && <PlanPreview plan={{ ...plan, year, sem, grade }} onClose={() => setPreview(false)} onDownload={download} />}
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
     <h4 className="kap-h">1. 운영 개요</h4>
@@ -141,6 +157,59 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   </section>;
 }
 
+// 미리보기: 한글 파일과 같은 순서 · 같은 표 모양으로 A4 두 쪽(1쪽: 운영 개요 · 방법별 시수, 2쪽: 추가학습 내용)
+function PlanPreview({ plan, onClose, onDownload }) {
+  useEffect(() => { const esc = e => e.key === "Escape" && onClose(); document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [onClose]);
+  const c = Number(plan.credit) || 4; const [tot, prev, emoCap, pass] = CREDIT_TABLE[c];
+  return createPortal(<div className="kap-pv-back" role="dialog" aria-modal="true" aria-label="추가학습 계획서 미리보기" onClick={e => e.target === e.currentTarget && onClose()}><style>{PV_CSS}</style>
+    <div className="kap-pv-bar"><b>미리보기 · {plan.subject}</b><span className="sp" /><button type="button" data-kdn-bare onClick={onDownload}><Download size={15} /> 한글로 받기</button><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
+    <div className="kap-pv-pages">
+      <section className="pg">
+        <h1>{plan.year}학년도 {plan.sem}학기 {plan.subject} 추가학습 운영 계획</h1>
+        <p className="who">◦담당교사: <span>{plan.teachers}</span></p>
+        <h2>1. 운영 개요</h2>
+        <table><thead><tr><th>과목명</th><th>학년</th><th>학점 수</th><th>추가학습 시수</th><th>추가학습 시수로 인정하는 예방 지도 시수</th><th>정서적 지원 프로그램 인정 시수</th><th>이수 기준</th></tr></thead>
+          <tbody><tr><td>{plan.subject}</td><td>{plan.grade}</td><td>{c}</td><td>{tot}</td><td>{prev}</td><td>{emoCap}</td><td>{pass}</td></tr></tbody></table>
+        <ul className="nt"><li>※ 과목 출석률 미도달(2/3 미만)의 경우 실시하는 추가학습은 최소 성취수준 보장지도(보충지도)에 준하여 실시</li><li>※ 추가학습 시수로 인정하는 예방지도의 최대 시수는 총 추가학습 시수의 60%(12시수 기준 7시수)이내로 정함</li><li>※ 정서적 지원 프로그램 운영 시는 총 추가학습 시수의 60%(12시수 기준 7시수) 이내로 운영함</li></ul>
+        <h2>2. 추가학습 계획</h2>
+        <p className="ln">가. 대상: 과목 출석률 2/3에 미달한 학생</p><p className="ln">나. 운영 시기: 학기 말부터 다음 학기 시작 전까지</p><p className="ln">다. 운영 방법별 시수</p>
+        <table><thead><tr><th>구분</th><th>온라인 콘텐츠 수강</th><th>보충과제 부여</th><th>정서적 지원 프로그램(학년 공통)</th></tr></thead>
+          <tbody><tr><th>시수</th><td>{plan.split.online}</td><td>{plan.split.task}</td><td>( {plan.split.emo} )</td></tr><tr><th>운영시기</th><td colSpan={2}>{plan.when}</td><td>{plan.emoWhen}</td></tr></tbody></table>
+        <ul className="nt"><li>※ 온라인 콘텐츠 수강: EBSi의 최소 성취수준 보장지도 동영상의 콘텐츠 등을 다양하게 활용</li><li>※ 보충과제 부여: 최소 성취수준에 해당하는 과제를 제시하고 기간 내에 해결하여 제출하는 방법으로 대면 지도와 비대면 지도로 과제 점검</li><li>※ 정서적 지원 프로그램(1, 2학년 공통): 기업가정신프로그램</li></ul>
+        <span className="pn">1 / 2</span>
+      </section>
+      <section className="pg">
+        <p className="ln">라. 추가학습 내용</p>
+        <table className="rows"><thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th></tr></thead>
+          <tbody>{plan.rows.map((r, i) => <tr key={i}><td>{i + 1}</td><td>{methodLabel(r.method)}</td><td className="l">{r.method === "online" && r.link ? <><span className="lk">{r.link}</span><br /></> : null}{r.topic || <span className="empty">비어 있음</span>}</td></tr>)}</tbody></table>
+        <ul className="nt"><li>※ 실제 출석률 미도달 학생 파악 후 추가학습 프로그램 운영 시 변경하여 운영할 수 있음</li><li>※ 실제 미도달 학생의 예방 지도 참여 시수 파악 후 추가학습 프로그램 운영 시 변경하여 운영할 수 있음</li><li>※ 추가학습 프로그램은 동학년 동교과인 경우 대표교사가 운영할 수 있음</li></ul>
+        <span className="pn">2 / 2</span>
+      </section>
+    </div>
+  </div>, document.body);
+}
+const PV_CSS = `
+.kap-pv-back{position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:auto minmax(0,1fr);background:rgba(20,24,32,.72);backdrop-filter:blur(2px)}
+.kap-pv-bar{display:flex;align-items:center;gap:8px;padding:10px 18px;background:#1d1f26;color:#fff;font-family:Pretendard,system-ui,sans-serif}
+.kap-pv-bar b{font-size:15px}.kap-pv-bar .sp{flex:1}
+.kap-pv-bar button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid rgba(255,255,255,.2);border-radius:9px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.kap-pv-bar button:hover{background:rgba(255,255,255,.1)}.kap-pv-bar .x{width:34px;padding:0;justify-content:center}
+.kap-pv-pages{overflow:auto;padding:24px;display:grid;justify-content:center;gap:24px}
+.kap-pv-pages .pg{position:relative;width:min(794px,92vw);min-height:1123px;padding:64px 60px;background:#fff;color:#000;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6}
+.kap-pv-pages h1{margin:0 0 26px;padding:14px 0;border-top:3px solid #2f4f8f;border-bottom:3px solid #c0504d;text-align:center;font-size:21px;font-weight:700}
+.kap-pv-pages .who{margin:0 0 18px;text-align:right;font-weight:700}.kap-pv-pages .who span{display:inline-block;min-width:180px;text-align:right}
+.kap-pv-pages h2{margin:18px 0 8px;font-size:16px;font-weight:700}
+.kap-pv-pages .ln{margin:4px 0 4px 12px}
+.kap-pv-pages table{width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:13.5px}
+.kap-pv-pages th,.kap-pv-pages td{border:1px solid #000;padding:5px 6px;text-align:center;vertical-align:middle}
+.kap-pv-pages thead th{background:#e2f0d9;font-weight:700}
+.kap-pv-pages td.l{text-align:left}.kap-pv-pages .lk{font-size:12.5px;word-break:break-all}
+.kap-pv-pages .empty{color:#b42318}
+.kap-pv-pages .nt{margin:4px 0 0;padding:0;list-style:none;font-size:13px}
+.kap-pv-pages .pn{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:12.5px;color:#666}
+@media print{.kap-pv-back{display:none}}
+`;
+
 const CSS = `
 .kap{display:grid;gap:12px}
 .kap-load{display:flex;gap:8px;align-items:center;margin:0;color:var(--kis)}
@@ -148,7 +217,10 @@ const CSS = `
 .kap-subjects>button[role=tab]{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);border-radius:999px;background:var(--ks);font:inherit;font-size:14px;font-weight:600;color:var(--kis);cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
 .kap-subjects>button[role=tab][aria-selected=true]{background:var(--ki);border-color:var(--ki);color:var(--ks)}
 .kap-subjects>button[role=tab] svg{color:#13804f}.kap-subjects>button[role=tab][aria-selected=true] svg{color:#5fd39a}
-.kap-save{margin-left:auto;font-size:13px;color:var(--kis)}
+.kap-reset{margin-left:auto;display:inline-flex;gap:4px}
+.kap-reset button{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#b42318;cursor:pointer}
+.kap-reset button:hover{background:#fdecea}.kap-reset button:disabled{opacity:.4;cursor:default;background:transparent}
+.kap-save{font-size:13px;color:var(--kis)}
 .kap-dl{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:10px;background:#2457c5;font:inherit;font-size:14px;font-weight:700;color:#fff;cursor:pointer;transition:transform .16s cubic-bezier(.23,1,.32,1),filter .15s ease}
 .kap-dl:hover{filter:brightness(.94)}.kap-dl:active{transform:scale(.97)}.kap-dl:disabled{opacity:.5;cursor:default}
 .kap-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid color-mix(in srgb,var(--ki) 12%,transparent);border-radius:12px;background:var(--ks2)}
@@ -158,6 +230,7 @@ const CSS = `
 .kap-b:hover{background:color-mix(in srgb,var(--ki) 5%,var(--ks))}.kap-b:active{transform:scale(.97)}.kap-b:disabled{opacity:.5;cursor:default}
 .kap-b[aria-expanded=true]{border-color:#a15c00;color:#a15c00;background:#fff4dc}
 .kap-b.is-strong{border-color:#2457c5;color:#2457c5}
+.kap-b.is-danger{color:#b42318}.kap-b.is-danger:hover{background:#fdecea}
 .kap-memo td.l{text-align:left;white-space:normal;line-height:1.55}
 .kap-memo thead th{background:color-mix(in srgb,#a15c00 10%,var(--ks));color:#7a4500}
 .kap-memo tbody th{min-width:130px;color:#a15c00}
