@@ -1,0 +1,163 @@
+// 추가학습 운영 계획(학교 양식 HWPX) 채우기.
+// public/forms/addplan-template.hwpx(학교에서 쓰는 양식)를 그대로 두고, 표 칸의 글만 바꿔 같은 모양의 한글 파일을 만듭니다.
+// 표 순서: 0 제목 · 1 담당교사 · 2 운영 개요(학점별 4줄) · 3 운영 방법별 시수 · 4 추가학습 내용(시수별 12줄)
+
+export const ADD_METHODS = [["emo", "정서적 지원 프로그램(학년 공통)"], ["task", "보충과제 부여"], ["online", "온라인 콘텐츠 수강"]];
+export const methodLabel = key => (ADD_METHODS.find(([k]) => k === key) || [, ""])[1];
+// 학점별 기준(양식 첫 번째 표): 추가학습 시수 · 예방지도 인정 · 정서적 지원 인정 · 이수 기준
+export const CREDIT_TABLE = { 4: [12, 7, 7, 8], 3: [9, 5, 5, 6], 2: [6, 3, 3, 4], 1: [3, 1, 1, 2] };
+// 정서적 지원 프로그램(하루 1~4교시)은 4·3학점 4시간, 2학점 3시간, 1학점 1시간까지 인정
+export const EMO_CAP = { 4: 4, 3: 4, 2: 3, 1: 1 };
+export const DEFAULT_EMO_TOPIC = "기업가정신프로그램";
+
+export function hoursOf(credit) { return (CREDIT_TABLE[Number(credit)] || CREDIT_TABLE[4])[0]; }
+
+// 시수 나누기 기본값: 정서 = 상한, 남은 시수를 보충과제 · 온라인으로 반씩(보충과제 쪽이 하나 더)
+export function defaultSplit(credit) {
+  const total = hoursOf(credit), emo = Math.min(EMO_CAP[Number(credit)] ?? 4, total);
+  const rest = total - emo, task = Math.ceil(rest / 2);
+  return { emo, task, online: rest - task };
+}
+
+// 시수별 줄 만들기: 정서 → 보충과제 → 온라인 순. 이미 적은 내용은 같은 방법·순서대로 이어 받아요.
+export function buildRows(split, prev = []) {
+  const out = [];
+  const take = (method, n) => { const old = prev.filter(r => r.method === method); for (let i = 0; i < n; i += 1) out.push({ method, topic: old[i]?.topic ?? (method === "emo" ? DEFAULT_EMO_TOPIC : ""), link: old[i]?.link ?? "" }); };
+  take("emo", Math.max(0, Number(split.emo) || 0)); take("task", Math.max(0, Number(split.task) || 0)); take("online", Math.max(0, Number(split.online) || 0));
+  return out;
+}
+
+// 계획 점검: 맞지 않는 것만 짧게
+export function checkPlan(plan) {
+  const credit = Number(plan.credit) || 4, total = hoursOf(credit);
+  const split = plan.split || defaultSplit(credit);
+  const sum = (Number(split.emo) || 0) + (Number(split.task) || 0) + (Number(split.online) || 0);
+  const issues = [];
+  if (!String(plan.subject || "").trim()) issues.push("과목명을 적어 주세요");
+  if (!String(plan.teachers || "").trim()) issues.push("담당교사 성명을 모두 적어 주세요");
+  if (sum !== total) issues.push(`시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3)가 되어야 해요`);
+  if ((Number(split.emo) || 0) > (EMO_CAP[credit] ?? 4)) issues.push(`정서적 지원 프로그램은 ${credit}학점 과목에서 ${EMO_CAP[credit]}시수까지만 인정돼요`);
+  const rows = plan.rows || [];
+  const noTopic = rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i + 1 : 0)).filter(Boolean);
+  const noLink = rows.map((r, i) => (r.method === "online" && !/^https?:\/\//.test(String(r.link || "").trim()) ? i + 1 : 0)).filter(Boolean);
+  if (noTopic.length) issues.push(`학습 내용(단원명 또는 학습 주제)이 빈 시수: ${noTopic.join(", ")}`);
+  if (noLink.length) issues.push(`온라인 콘텐츠 링크가 빈 시수: ${noLink.join(", ")} (EBSi 최성보 콘텐츠, 없으면 20분 이상 콘텐츠 · 학관위 심의)`);
+  return issues;
+}
+
+// ── XML 다루기 ──
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const tablesOf = xml => { const out = []; const re = /<hp:tbl\b/g; let m; while ((m = re.exec(xml))) { const end = xml.indexOf("</hp:tbl>", m.index) + "</hp:tbl>".length; out.push([m.index, end]); } return out; };
+const rowsOf = tbl => { const out = []; const re = /<hp:tr\b[\s\S]*?<\/hp:tr>/g; let m; while ((m = re.exec(tbl))) out.push([m.index, m.index + m[0].length]); return out; };
+const cellsOf = row => { const out = []; const re = /<hp:tc\b[\s\S]*?<\/hp:tc>/g; let m; while ((m = re.exec(row))) out.push([m.index, m.index + m[0].length]); return out; };
+const splice = (s, [a, b], text) => s.slice(0, a) + text + s.slice(b);
+
+// 칸의 글을 바꿔요(첫 문단 모양 · 첫 글자 모양 유지, 줄마다 문단 하나). 줄 배치 캐시(linesegarray)는 지워 한글이 다시 계산하게.
+export function setCellText(cell, text) {
+  const lines = String(text ?? "").split("\n");
+  const sub = cell.match(/<hp:subList\b[^>]*>([\s\S]*)<\/hp:subList>/);
+  if (!sub) return cell;
+  const firstP = sub[1].match(/<hp:p\b[^>]*>/)?.[0] || '<hp:p id="2147483648" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">';
+  const charId = sub[1].match(/<hp:run charPrIDRef="(\d+)"/)?.[1] || "0";
+  const paras = lines.map(line => `${firstP}<hp:run charPrIDRef="${charId}">${line ? `<hp:t>${esc(line)}</hp:t>` : ""}</hp:run></hp:p>`).join("");
+  return cell.replace(sub[1], paras);
+}
+// 글 하나만 바꾸기(메모가 있는 칸처럼 구조를 건드리면 안 될 때)
+const replaceT = (s, from, to) => s.replace(`<hp:t>${from}</hp:t>`, `<hp:t>${esc(to)}</hp:t>`);
+
+// 메모(작성 안내)는 내보낸 파일에서 빼요. 메모가 붙은 글은 그대로 남아요.
+export function stripMemos(xml) {
+  return xml.replace(/<hp:ctrl><hp:fieldBegin[^>]*type="MEMO"[\s\S]*?<\/hp:fieldBegin><\/hp:ctrl>/g, "").replace(/<hp:ctrl><hp:fieldEnd[^>]*\/><\/hp:ctrl>/g, "");
+}
+
+export function fillSection(xml, plan) {
+  const credit = Number(plan.credit) || 4;
+  const split = plan.split || defaultSplit(credit);
+  const rows = plan.rows || buildRows(split);
+  let out = stripMemos(xml);
+  // 제목: 학년도 · 학기 · 과목명
+  out = out.replace("<hp:t>(과목명)</hp:t>", `<hp:t>${esc(plan.subject || "(과목명)")}</hp:t>`);
+  if (plan.year && plan.sem) out = out.replace(/<hp:t>\d{4}학년도 \d학기 <\/hp:t>/, `<hp:t>${plan.year}학년도 ${plan.sem}학기 </hp:t>`);
+  let T = tablesOf(out);
+  // 1) 담당교사: 둘째 칸
+  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "")); tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl); }
+  T = tablesOf(out);
+  // 2) 운영 개요: 학점 줄(4·3·2·1)에 과목명 · 학년
+  { const [a, b] = T[2]; let tbl = out.slice(a, b); const rs = rowsOf(tbl); const ri = { 4: 1, 3: 2, 2: 3, 1: 4 }[credit] || 1; let row = tbl.slice(...rs[ri]); let c = cellsOf(row);
+    row = splice(row, c[1], setCellText(row.slice(...c[1]), String(plan.grade || ""))); c = cellsOf(row); row = splice(row, c[0], setCellText(row.slice(...c[0]), plan.subject || "")); tbl = splice(tbl, rs[ri], row); out = splice(out, [a, b], tbl); }
+  T = tablesOf(out);
+  // 3) 운영 방법별 시수 · 운영시기
+  { const [a, b] = T[3]; let tbl = out.slice(a, b); const rs = rowsOf(tbl); let row = tbl.slice(...rs[1]); let c = cellsOf(row);
+    row = splice(row, c[3], replaceT(row.slice(...c[3]), "( 4 )", `( ${Number(split.emo) || 0} )`)); c = cellsOf(row);
+    row = splice(row, c[2], setCellText(row.slice(...c[2]), String(Number(split.task) || 0))); c = cellsOf(row);
+    row = splice(row, c[1], setCellText(row.slice(...c[1]), String(Number(split.online) || 0)));
+    tbl = splice(tbl, rs[1], row);
+    if (plan.when) tbl = replaceT(tbl, "학기 말(SLAT 포함), 방학 중", plan.when);
+    if (plan.emoWhen) tbl = replaceT(tbl, "12월 31일(목) 1-4교시", plan.emoWhen);
+    out = splice(out, [a, b], tbl); }
+  T = tablesOf(out);
+  // 4) 추가학습 내용: 시수만큼 줄을 채우고 남는 줄은 지워요(표 줄 수 · 높이도 맞춤)
+  { const [a, b] = T[3 + 1]; let tbl = out.slice(a, b); let rs = rowsOf(tbl); const keep = Math.min(rows.length, rs.length - 1);
+    for (let i = rs.length - 1; i > keep; i -= 1) tbl = splice(tbl, rs[i], "");
+    const removed = (rs.length - 1) - keep;
+    tbl = tbl.replace(/rowCnt="\d+"/, `rowCnt="${keep + 1}"`).replace(/(<hp:sz width="\d+" widthRelTo="\w+" height=")(\d+)"/, (m, p, h) => `${p}${Math.max(1000, Number(h) - removed * 1382)}"`);
+    rs = rowsOf(tbl);
+    for (let i = 1; i <= keep; i += 1) { const item = rows[i - 1]; let row = tbl.slice(...rs[i]); let c = cellsOf(row);
+      const content = item.method === "online" ? [item.link, item.topic].filter(Boolean).join("\n") : item.topic || "";
+      row = splice(row, c[2], setCellText(row.slice(...c[2]), content)); c = cellsOf(row);
+      row = splice(row, c[1], setCellText(row.slice(...c[1]), methodLabel(item.method))); c = cellsOf(row);
+      row = splice(row, c[0], setCellText(row.slice(...c[0]), String(i)));
+      tbl = splice(tbl, rs[i], row); rs = rowsOf(tbl); }
+    out = splice(out, [a, b], tbl); }
+  return out;
+}
+
+// ── ZIP 읽기 · 쓰기(한글 파일은 ZIP) ──
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+export async function unzip(buf) {
+  const data = new Uint8Array(buf), view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let eocd = -1; for (let o = data.length - 22; o >= Math.max(0, data.length - 65557); o -= 1) if (view.getUint32(o, true) === 0x06054b50) { eocd = o; break; }
+  if (eocd < 0) throw new Error("한글 양식 파일을 읽지 못했어요");
+  const n = view.getUint16(eocd + 10, true); let p = view.getUint32(eocd + 16, true); const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const method = view.getUint16(p + 10, true), size = view.getUint32(p + 20, true), nameLen = view.getUint16(p + 28, true), extra = view.getUint16(p + 30, true), comment = view.getUint16(p + 32, true), local = view.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(data.subarray(p + 46, p + 46 + nameLen));
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const raw = data.subarray(start, start + size);
+    out.push({ name, bytes: method === 0 ? raw.slice() : await inflateRaw(raw) });
+    p += 46 + nameLen + extra + comment;
+  }
+  return out;
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = bytes => { let c = 0xffffffff; for (let i = 0; i < bytes.length; i += 1) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+// 압축 없이(stored) 묶어요. mimetype은 맨 앞(한글 파일 규칙).
+export function zipStored(files) {
+  const enc = new TextEncoder(); const parts = []; const central = []; let offset = 0;
+  const sorted = [...files].sort((a, b) => (a.name === "mimetype" ? -1 : b.name === "mimetype" ? 1 : 0));
+  for (const f of sorted) {
+    const name = enc.encode(f.name), crc = crc32(f.bytes), size = f.bytes.length;
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, f.bytes);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + size;
+  }
+  const cSize = central.reduce((t, b) => t + b.length, 0);
+  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, sorted.length, true); e.setUint16(10, sorted.length, true); e.setUint32(12, cSize, true); e.setUint32(16, offset, true);
+  const all = [...parts, ...central, new Uint8Array(e.buffer)]; const total = all.reduce((t, b) => t + b.length, 0);
+  const out = new Uint8Array(total); let o = 0; all.forEach(b => { out.set(b, o); o += b.length; }); return out;
+}
+
+export async function buildAddPlanHwpx(templateBuf, plan) {
+  const files = await unzip(templateBuf);
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  return zipStored(files.map(f => {
+    if (f.name === "Contents/section0.xml") return { name: f.name, bytes: enc.encode(fillSection(dec.decode(f.bytes), plan)) };
+    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(`${plan.year || ""}학년도 ${plan.sem || ""}학기 ${plan.subject || ""} 추가학습 운영 계획`) };
+    return f;
+  }));
+}

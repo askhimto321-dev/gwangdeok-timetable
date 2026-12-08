@@ -1,0 +1,45 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { defaultSplit, buildRows, checkPlan, hoursOf, buildAddPlanHwpx, unzip } from "../src/addPlanHwpx.js";
+
+const template = fs.readFileSync(new URL("../public/forms/addplan-template.hwpx", import.meta.url));
+const texts = xml => [...xml.matchAll(/<hp:t>(.*?)<\/hp:t>/gs)].map(m => m[1]);
+
+test("시수 나누기: 학점 × 3, 정서 상한", () => {
+  assert.deepEqual(defaultSplit(4), { emo: 4, task: 4, online: 4 });
+  assert.deepEqual(defaultSplit(3), { emo: 4, task: 3, online: 2 });
+  assert.deepEqual(defaultSplit(2), { emo: 3, task: 2, online: 1 });
+  assert.deepEqual(defaultSplit(1), { emo: 1, task: 1, online: 1 });
+  [1, 2, 3, 4].forEach(c => { const s = defaultSplit(c); assert.equal(s.emo + s.task + s.online, hoursOf(c)); });
+});
+
+test("줄 만들기: 정서 → 보충과제 → 온라인, 적은 내용 이어 받기", () => {
+  const rows = buildRows({ emo: 1, task: 2, online: 1 }, [{ method: "task", topic: "1단원" }, { method: "online", topic: "1강", link: "https://a" }]);
+  assert.deepEqual(rows.map(r => r.method), ["emo", "task", "task", "online"]);
+  assert.equal(rows[1].topic, "1단원"); assert.equal(rows[3].link, "https://a");
+});
+
+test("점검: 합계 · 정서 상한 · 온라인 링크", () => {
+  const plan = { subject: "경제", teachers: "가", credit: 2, split: { emo: 4, task: 1, online: 1 }, rows: buildRows({ emo: 4, task: 1, online: 1 }) };
+  const issues = checkPlan(plan);
+  assert.ok(issues.some(t => t.includes("정서적 지원")));
+  assert.ok(issues.some(t => t.includes("링크")));
+  assert.ok(!issues.some(t => t.includes("합계")));
+});
+
+test("한글 양식 채우기: 제목 · 담당교사 · 학점 줄 · 시수 · 내용 줄 수 · 메모 제거", async () => {
+  const split = defaultSplit(3);
+  const rows = buildRows(split).map(r => (r.method === "task" ? { ...r, topic: "보충 <과제>" } : r.method === "online" ? { ...r, topic: "EBSi 1강", link: "https://www.ebsi.co.kr/" } : r));
+  const out = await buildAddPlanHwpx(template, { year: 2026, sem: 2, subject: "경제", grade: 2, credit: 3, teachers: "교사가, 교사나", split, rows });
+  const files = await unzip(out);
+  assert.equal(files[0].name, "mimetype");
+  const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
+  const t = texts(xml);
+  assert.ok(t.includes("경제") && t.includes("교사가, 교사나"));
+  assert.ok(t.includes("( 4 )") && t.includes("보충 &lt;과제&gt;"));
+  assert.equal(xml.includes('type="MEMO"'), false);
+  const last = xml.slice(xml.lastIndexOf("<hp:tbl"));
+  assert.match(last, /rowCnt="10"/);
+  assert.equal((last.match(/<hp:tr\b/g) || []).length, 10);
+});
