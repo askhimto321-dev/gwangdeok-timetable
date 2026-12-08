@@ -95,3 +95,11 @@ test("단원으로 보충과제 주제 채우기: 빈 칸만 · 단원 차례 ·
   assert.equal(out[4].topic, "A 기본 문제 풀이");
   assert.equal(fillTaskTopics(rows, ["A"], { overwrite: true })[2].topic, "A 기본 문제 풀이");
 });
+
+test("단원 목록: 입학년도로 2015/2022 개정 고르기 · 1학년 공통과목", async () => {
+  const { builtInUnits } = await import("../src/curriculum2022.js");
+  assert.equal(builtInUnits("경제", { year: 2026, grade: 3 }).at(-1), "경제생활과 금융");
+  assert.equal(builtInUnits("경제", { year: 2026, grade: 2 }).length, 4);
+  assert.ok(builtInUnits("수학Ⅱ", { year: 2026, grade: 3 }).includes("미분"));
+  assert.ok(builtInUnits("공통영어1", { year: 2026, grade: 1 }).length > 0);
+});

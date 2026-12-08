@@ -23,7 +23,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
 
   // 학점에 따라 자동 배정: 과목 자료의 학점으로 시수 · 방법별 시수 · 시수별 줄을 바로 만들어요
   const modeOf = m => (!m || m === "base" ? "mix" : m === "taskEmo" ? "task" : m);
-  const freshOf = (s, mode = "mix", fill = true) => { const p = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); return fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s)) } : p; };
+  const freshOf = (s, mode = "mix", fill = true) => { const p = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); return fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p; };
   const [allMode, setAllMode] = useState("mix");
   const [allFill, setAllFill] = useState(true);
   const [unitsOpen, setUnitsOpen] = useState(false);
@@ -59,7 +59,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     showToast(r?.ok === false ? (r.error || "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.") : `${subject} 계획을 저장했어요.`, r?.ok === false ? "error" : "success");
   };
   // 단원 목록: 과목마다 저장(없으면 2022 개정 교육과정 참고 영역). 보충과제 주제를 차례로 채워요.
-  const unitsText = plan.units ?? builtInUnits(subject).join("\n");
+  const unitsText = plan.units ?? builtInUnits(subject, { year, grade }).join("\n");
   const unitList = String(unitsText).split("\n").map(x => x.trim()).filter(Boolean);
   const setCredit = c => { const split = splitFor(c, modeOf(plan.mode)); edit({ credit: c, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
   const setSplit = (k, v) => { const split = { ...plan.split, [k]: Math.max(0, Math.min(total, v)) }; edit({ split, rows: buildRows(split, plan.rows) }); };
@@ -86,7 +86,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     if (!missing.length && !redo) { showToast("모든 과목에 계획이 이미 있어요.", "info"); return; }
     const stamp = { updatedAt: new Date().toISOString(), updatedBy: by };
     const add = Object.fromEntries(missing.map(s => [s, { ...freshOf(s, allMode, allFill), ...stamp }]));
-    if (redo) existing.forEach(s => { const p = planOf(s); const split = splitFor(Number(p.credit) || 4, allMode); const units = String(p.units ?? builtInUnits(s).join("\n")).split("\n").map(x => x.trim()).filter(Boolean); const rows = buildRows(split, p.rows); add[s] = { ...p, mode: allMode, split, rows: allFill ? fillTaskTopics(rows, units) : rows, ...stamp }; });
+    if (redo) existing.forEach(s => { const p = planOf(s); const split = splitFor(Number(p.credit) || 4, allMode); const units = String(p.units ?? builtInUnits(s, { year, grade }).join("\n")).split("\n").map(x => x.trim()).filter(Boolean); const rows = buildRows(split, p.rows); add[s] = { ...p, mode: allMode, split, rows: allFill ? fillTaskTopics(rows, units) : rows, ...stamp }; });
     setAll(cur => ({ ...(cur || {}), ...add })); setSaved("saving");
     const r = await updateStorage(key, {}, cur => ({ ...(cur || {}), ...add })).catch(e => ({ ok: false, error: e?.message }));
     setSaved(r?.ok === false ? "error" : "saved");
@@ -166,7 +166,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     </table></div>
 
     <h4 className="kap-h">3. 추가학습 내용{plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
-    {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject).length ? "2022 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장)." : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
+    {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject, { year, grade }).length ? `${Number(year) - Number(grade) + 1 < 2025 ? "2015" : "2022"} 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장).` : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
     <div className="kap-tw"><table className="kap-t is-rows">
       <thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th></tr></thead>
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
