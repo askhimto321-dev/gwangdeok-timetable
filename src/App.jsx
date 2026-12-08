@@ -12,7 +12,7 @@ import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
 import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, shiftKey as plannerShiftKey, dateKey as plannerDateKey } from "./teacherPlanner.js";
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES, FONT_FACES } from "./viewPrefs.js";
-import { Moon, Sun, ChevronDown, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
+import { Moon, Sun, ChevronDown, ChevronRight, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
@@ -3054,6 +3054,10 @@ function GsClock() {
     <span className={`tag${st.kind === "class" ? " is-live" : ""}`}>{st.kind === "class" && <i aria-hidden="true" />}{tag}</span>
   </div>;
 }
+// 학생 얼굴 동그라미 색: 이름으로 고르는 옅은 색 8가지(같은 학생은 늘 같은 색)
+const GS_TINTS = [["#fde2e4", "#9d174d"], ["#dcefe6", "#166534"], ["#dfe7fd", "#1e40af"], ["#fff0c2", "#8a5a00"], ["#ebe2f7", "#5b21b6"], ["#ffe5d9", "#9a3412"], ["#dff1fb", "#075985"], ["#e9ecef", "#374151"]];
+const gsInitial = name => String(name || "").replace(/^[^\p{L}]+/u, "").charAt(0) || "?";
+const gsTint = name => { let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.codePointAt(0)) >>> 0; const [bg, fg] = GS_TINTS[h % GS_TINTS.length]; return { "--g": bg, "--gi": fg }; };
 const COUNSEL_VIEWS = STUDENT_WORKSPACE_GROUPS.find(group => group.label === "진학 상담")?.views || [];
 function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = [], onOpenTool, onOpenView, pendingView = "grades" }) {
   const [q, setQ] = useState("");
@@ -3099,15 +3103,13 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
     </div>
     <div className="kdn-gs-board">
       <nav className="go" aria-label="바로 가기">
-        {tools.length > 0 && <div className="grp"><h5>교사용 분석</h5><div className="tiles">{tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <button key={tool.key} type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={17} aria-hidden="true" /></i><span>{tool.label}</span><Icon className="wm" size={58} strokeWidth={1.5} aria-hidden="true" /></button>; })}</div></div>}
-        {onOpenView && <div className="grp"><h5>진학 상담</h5><div className="tiles">{COUNSEL_VIEWS.map(view => { const [tone, Icon] = TOOL_LOOK[view] || ["v", Compass]; const label = STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view; return <button key={view} type="button" data-kdn-bare className={`t-${tone}${pendingView === view ? " is-on" : ""}`} onClick={() => { onOpenView(view); if (view === "admission") requestAnimationFrame(() => inputRef.current?.focus()); }}><i><Icon size={17} aria-hidden="true" /></i><span>{label}</span><Icon className="wm" size={58} strokeWidth={1.5} aria-hidden="true" /></button>; })}</div></div>}
+        {tools.length > 0 && <div className="grp" role="group" aria-label="교사용 분석"><h5>교사용 분석</h5><ul>{tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <li key={tool.key}><button type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={17} aria-hidden="true" /></i><span>{tool.label}</span><ChevronRight className="ch" size={16} aria-hidden="true" /></button></li>; })}</ul></div>}
+        {onOpenView && <div className="grp" role="group" aria-label="진학 상담"><h5>진학 상담</h5><ul>{COUNSEL_VIEWS.map(view => { const [tone, Icon] = TOOL_LOOK[view] || ["v", Compass]; const label = STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view; return <li key={view}><button type="button" data-kdn-bare className={`t-${tone}${pendingView === view ? " is-on" : ""}`} onClick={() => { onOpenView(view); if (view === "admission") requestAnimationFrame(() => inputRef.current?.focus()); }}><i><Icon size={17} aria-hidden="true" /></i><span>{label}</span><ChevronRight className="ch" size={16} aria-hidden="true" /></button></li>; })}</ul></div>}
       </nav>
-      <section className="cls" aria-label={classmates.length ? "우리 반 자리" : "최근 학생"}>
-        <div className="board"><b>{classmates.length ? `${homeroom.grade}학년 ${Number(homeroom.cls)}반` : "최근에 연 학생"}</b>{classmates.length > 0 && <span className="n">{classmates.length}명</span>}
-          {classmates.length > 0 && recent.length > 0 && <span className="rec" aria-label="최근에 연 학생"><small>최근</small>{recent.slice(0, 4).map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.class ? `${st.class}반 ${st.number || ""}번, ` : ""}${st.sid}`}>{st.name}</button>)}</span>}</div>
-        {classmates.length > 0 && <span className="desk-t" aria-hidden="true">교탁</span>}
-        {classmates.length > 0 ? <div className="kdn-gs-roster">{classmates.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.sid} 성적 리포트 열기`}><em>{st.number}</em><b>{st.name}</b></button>)}</div>
-          : recent.length > 0 ? <div className="kdn-gs-roster">{recent.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={st.sid}><em>{st.class ? `${st.class}-${st.number || ""}` : ""}</em><b>{st.name}</b></button>)}</div>
+      <section className="cls" aria-label={classmates.length ? "우리 반" : "최근 학생"}>
+        <header><b>{classmates.length ? "우리 반" : "최근에 연 학생"}</b>{classmates.length > 0 && <span className="meta">{homeroom.grade}학년 {Number(homeroom.cls)}반 {classmates.length}명</span>}
+          {classmates.length > 0 && recent.length > 0 && <span className="stack" aria-label="최근에 연 학생"><small>최근</small>{recent.slice(0, 5).map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.name} (${st.class ? `${st.class}반 ${st.number || ""}번` : st.sid})`} style={gsTint(st.name)}>{gsInitial(st.name)}</button>)}</span>}</header>
+        {(classmates.length ? classmates : recent).length > 0 ? <div className="kdn-gs-roster">{(classmates.length ? classmates : recent).map(st => { const seen = recent.some(x => x.sid === st.sid); return <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.sid} 성적 리포트 열기`} className={seen ? "is-seen" : ""}><i style={gsTint(st.name)}>{gsInitial(st.name)}</i><b>{st.name}</b><small>{classmates.length ? `${st.number}번` : st.class ? `${st.class}반 ${st.number || ""}번` : st.sid}</small></button>; })}</div>
           : <p className="none">위 검색창에 이름이나 학번을 넣으면 그 학생 화면이 열려요</p>}
       </section>
     </div>
