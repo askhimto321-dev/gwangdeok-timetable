@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-08-y",
+    date: "2026-12-08",
+    title: "추가학습 한글: 담당교사 이름 글씨 맞춤",
+    items: [
+      { audience: "staff", text: "한글 파일의 '◦담당교사: 이름'을 한 칸 한 줄(같은 글자 모양)로 넣어, 이름만 다른 글씨로 보이지 않아요." },
+    ],
+  },
+  {
     id: "2026-12-08-x",
     date: "2026-12-08",
     title: "성적·진학 첫 화면 새 모양 · 한글 담당교사 이름 글씨",
