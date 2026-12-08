@@ -1855,6 +1855,15 @@ const CSS = `
 .krw-evprev b{text-decoration:none;display:inline-block;margin-right:4px;color:#a15c00}
 td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-head.is-hero{padding:6px}.krw-head.is-hero::before,.krw-head.is-hero .t{display:none}.krw-head.is-hero .krw-tabs{flex:1}.krw-head.is-hero .krw-tabs button{flex:1}
+/* 머리 띠 아래 탭: 검은 판 대신 머리 띠와 같은 밝은 판 + 생기부 파랑(띠와 한 묶음으로 보이게) */
+.krw-head.is-hero{background:var(--kdn-surface-2,#f2f4f6);border:1px solid color-mix(in srgb,#2457c5 18%,var(--kdn-line,#e5e8eb));color:var(--kdn-ink,#191f28)}
+.krw-head.is-hero .krw-tabs{background:transparent;padding:0}
+.krw-head.is-hero .krw-tabs button{color:var(--kdn-ink-soft,#4e5968)}
+.krw-head.is-hero .krw-tabs button small{color:var(--kdn-muted,#6b7684);opacity:1}
+.krw-head.is-hero .krw-tabs button[aria-selected="true"]{background:var(--kdn-surface,#fff);color:#2457c5;box-shadow:0 1px 3px rgba(16,24,40,.1),inset 0 -2px 0 #2457c5}
+.krw-head.is-hero .krw-tabs button[aria-selected="true"] b{color:#2457c5}
+.krw-head.is-hero .krw-tabs button:not([aria-selected="true"]):hover{background:color-mix(in srgb,#2457c5 6%,transparent);color:var(--kdn-ink,#191f28)}
+
 .krw>.kdhx{margin:0 0 10px}
 .krw-tabs button{display:grid;gap:1px;justify-items:start;padding:9px 18px;border:0;border-radius:12px;background:transparent;font:inherit;color:#cfccc5;cursor:pointer;text-align:left}
 .krw-tabs button b{font-size:15px;font-weight:800}.krw-tabs button small{font-size:11.5px;opacity:.85}
