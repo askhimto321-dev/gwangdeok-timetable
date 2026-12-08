@@ -9,6 +9,8 @@ export const CREDIT_TABLE = { 4: [12, 7, 7, 8], 3: [9, 5, 5, 6], 2: [6, 3, 3, 4]
 // 정서적 지원 프로그램(하루 1~4교시)은 4·3학점 4시간, 2학점 3시간, 1학점 1시간까지 인정
 export const EMO_CAP = { 4: 4, 3: 4, 2: 3, 1: 1 };
 export const DEFAULT_EMO_TOPIC = "기업가정신프로그램";
+// 정서적 지원(SLAT 등)은 8시수까지: 4시수씩 두 프로그램(1~4시수 · 5~8시수)으로 이름을 따로 적을 수 있어요
+export const EMO_MAX = 8, EMO_BLOCK = 4;
 
 // 학교 양식(한글 파일)에 달린 작성 안내 메모 6개(화면 '양식 메모'에 그대로 보여 줘요)
 export const MEMO_GUIDE = [
@@ -23,11 +25,12 @@ export const MEMO_GUIDE = [
 // 과목 하나의 기본 계획(학점대로 자동 배정)
 // 시수 구성: 정서적 지원은 늘 학점 상한(4·3학점 4, 2학점 3, 1학점 1)으로 고정, 나머지를 보충과제 · 온라인으로 어떻게 채울지
 export const SPLIT_MODES = [["mix", "보충과제 + 온라인"], ["task", "보충과제만"], ["online", "온라인만"]];
-export function splitFor(credit, mode = "mix") {
-  const total = hoursOf(credit), emo = Math.min(EMO_CAP[Number(credit)] ?? 4, total), rest = total - emo;
+export function splitFor(credit, mode = "mix", emoHours = null) {
+  const total = hoursOf(credit), emo = Math.min(emoHours != null ? Math.min(EMO_MAX, Math.max(0, Number(emoHours) || 0)) : (EMO_CAP[Number(credit)] ?? 4), total), rest = total - emo;
   if (mode === "task" || mode === "taskEmo") return { emo, task: rest, online: 0 };
   if (mode === "online") return { emo, task: 0, online: rest };
-  return defaultSplit(credit);
+  const task = Math.ceil(rest / 2);
+  return { emo, task, online: rest - task };
 }
 export function freshPlan(subject, credit = 4, teachers = "", mode = "mix") {
   const c = Number(credit) || 4; const split = splitFor(c, mode);
@@ -46,7 +49,7 @@ export function defaultSplit(credit) {
 // 시수별 줄 만들기: 정서 → 보충과제 → 온라인 순. 이미 적은 내용은 같은 방법·순서대로 이어 받아요.
 export function buildRows(split, prev = []) {
   const out = [];
-  const take = (method, n) => { const old = prev.filter(r => r.method === method); for (let i = 0; i < n; i += 1) out.push({ method, topic: old[i]?.topic ?? (method === "emo" ? DEFAULT_EMO_TOPIC : ""), link: old[i]?.link ?? "" }); };
+  const take = (method, n) => { const old = prev.filter(r => r.method === method); for (let i = 0; i < n; i += 1) out.push({ method, topic: old[i]?.topic ?? (method === "emo" ? (i < EMO_BLOCK ? DEFAULT_EMO_TOPIC : (old[EMO_BLOCK]?.topic ?? "")) : ""), link: old[i]?.link ?? "" }); };
   take("emo", Math.max(0, Number(split.emo) || 0)); take("task", Math.max(0, Number(split.task) || 0)); take("online", Math.max(0, Number(split.online) || 0));
   return out;
 }
@@ -60,7 +63,8 @@ export function checkPlan(plan) {
   if (!String(plan.subject || "").trim()) issues.push("과목명을 적어 주세요");
   if (!String(plan.teachers || "").trim()) issues.push("담당교사 성명을 모두 적어 주세요");
   if (sum !== total) issues.push(`시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3)가 되어야 해요`);
-  if ((Number(split.emo) || 0) > (EMO_CAP[credit] ?? 4)) issues.push(`정서적 지원 프로그램은 ${credit}학점 과목에서 ${EMO_CAP[credit]}시수까지만 인정돼요`);
+  if ((Number(split.emo) || 0) > EMO_MAX) issues.push(`정서적 지원 프로그램은 ${EMO_MAX}시수까지 적을 수 있어요`);
+  { const emoRows = (plan.rows || []).filter(r => r.method === "emo"); if (emoRows.length > EMO_BLOCK && !String(emoRows[EMO_BLOCK]?.topic || "").trim()) issues.push("정서적 지원 두 번째 프로그램(5~8시수) 이름을 적어 주세요"); }
   const rows = plan.rows || [];
   const noTopic = rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i + 1 : 0)).filter(Boolean);
   const noLink = rows.map((r, i) => (r.method === "online" && !/^https?:\/\//.test(String(r.link || "").trim()) ? i + 1 : 0)).filter(Boolean);
@@ -108,6 +112,9 @@ export function fillSection(xml, plan) {
   let out = stripMemos(xml);
   // 쪽 나누기: '라. 추가학습 내용'(시수별 표)은 새 쪽에서 시작해 표가 두 쪽에 걸쳐 잘리지 않게
   out = out.replace(/(<hp:p\b[^>]*?)pageBreak="0"([^>]*>(?:(?!<\/hp:p>)[\s\S])*?<hp:t>\s*라\. 추가학습 내용)/, '$1pageBreak="1"$2');
+  // 아래 ※ 정서적 지원 프로그램 안내: 실제로 넣은 프로그램 이름(두 개면 함께)
+  { const emoNames = [...new Set((rows || []).filter(r => r.method === "emo").map(r => String(r.topic || "").trim()).filter(Boolean))];
+    if (emoNames.length) out = out.replace(/(<hp:t>※ 정서적 지원 프로그램\([^)]*\): )[^<]*(<\/hp:t>)/, (m, a, b) => `${a}${esc(emoNames.join(", "))}${b}`); }
   // 제목: 학년도 · 학기 · 과목명
   out = out.replace("<hp:t>(과목명)</hp:t>", `<hp:t>${esc(plan.subject || "(과목명)")}</hp:t>`);
   if (plan.year && plan.sem) out = out.replace(/<hp:t>\d{4}학년도 \d학기 <\/hp:t>/, `<hp:t>${plan.year}학년도 ${plan.sem}학기 </hp:t>`);

@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
+import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
@@ -25,12 +25,14 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   const modeOf = m => (!m || m === "base" ? "mix" : m === "taskEmo" ? "task" : m);
   // 정서적 지원 프로그램(학년 공통, SLAT 등): 이름 · 운영시기를 한 곳에 두고 모든 과목에 같이 써요
   const shared = all?.__shared || {};
-  const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), rows: shared.emoTopic != null ? (p.rows || []).map(r => (r.method === "emo" ? { ...r, topic: shared.emoTopic } : r)) : p.rows });
-  const freshOf = (s, mode = "mix", fill = true) => { const p = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
+  // 정서 줄 이름 넣기: 1~4번째 정서 줄은 첫 프로그램, 5~8번째는 둘째 프로그램
+  const emoNames = (rows, a, b) => { let n = 0; return (rows || []).map(r => { if (r.method !== "emo") return r; const k = n; n += 1; const t = k < EMO_BLOCK ? a : b; return t == null ? r : { ...r, topic: t }; }); };
+  const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), rows: emoNames(p.rows, shared.emoTopic, shared.emoTopic2) });
+  const freshOf = (s, mode = "mix", fill = true) => { const p0 = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); const sp = splitFor(p0.credit, mode, shared.emoHours ?? null); const p = { ...p0, split: sp, rows: buildRows(sp) }; return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
   const [allMode, setAllMode] = useState("mix");
   const [allFill, setAllFill] = useState(true);
   const [unitsOpen, setUnitsOpen] = useState(false);
-  const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoWhen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoHours]); // eslint-disable-line react-hooks/exhaustive-deps
   const planOf = s => ({ ...freshOf(s), ...(all?.[s] || {}) });
   const [memoOpen, setMemoOpen] = useState(false);
   const plan = { ...fresh, ...(all?.[subject] || {}) };
@@ -65,7 +67,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   const unitsText = plan.units ?? builtInUnits(subject, { year, grade }).join("\n");
   const unitList = String(unitsText).split("\n").map(x => x.trim()).filter(Boolean);
   const setCredit = c => { const split = splitFor(c, modeOf(plan.mode)); edit({ credit: c, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
-  const setSplit = (k, v) => { const split = { ...plan.split, [k]: Math.max(0, Math.min(total, v)) }; edit({ split, rows: buildRows(split, plan.rows) }); };
+  const setSplit = (k, v) => { const val = Math.max(0, Math.min(k === "emo" ? Math.min(EMO_MAX, total) : total, v)); const split = k === "emo" ? splitFor(credit, modeOf(plan.mode), val) : { ...plan.split, [k]: val }; edit({ split, rows: emoNames(buildRows(split, plan.rows), shared.emoTopic, shared.emoTopic2) }); if (k === "emo") setShared({ emoHours: val }); };
   const setRow = (i, patch) => edit({ rows: plan.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   // 공통 값 바꾸기: 저장된 모든 과목 계획의 정서 지원 줄 · 운영시기를 한 번에 바꿔요
   const sharedTimer = useRef(0);
@@ -73,8 +75,8 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     const stamp = { updatedAt: new Date().toISOString(), updatedBy: by };
     const apply = cur => { const next = { ...(cur || {}), __shared: { ...((cur || {}).__shared || {}), ...patch } };
       Object.keys(next).forEach(k => { if (k === "__shared" || !next[k] || typeof next[k] !== "object") return; const p = next[k];
-        next[k] = { ...p, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), rows: patch.emoTopic != null ? (p.rows || []).map(r => (r.method === "emo" ? { ...r, topic: patch.emoTopic } : r)) : p.rows }; });
-      if (!next[subject]) next[subject] = { ...plan, ...stamp, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), rows: patch.emoTopic != null ? plan.rows.map(r => (r.method === "emo" ? { ...r, topic: patch.emoTopic } : r)) : plan.rows };
+        next[k] = { ...p, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), rows: emoNames(p.rows, patch.emoTopic, patch.emoTopic2) }; });
+      if (!next[subject] && (patch.emoTopic != null || patch.emoTopic2 != null || patch.emoWhen != null)) next[subject] = { ...plan, ...stamp, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), rows: emoNames(plan.rows, patch.emoTopic, patch.emoTopic2) };
       return next; };
     setAll(apply); setSaved("dirty");
     window.clearTimeout(sharedTimer.current);
@@ -86,8 +88,9 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     }, 800);
   };
   const setEmoAll = topic => setShared({ emoTopic: topic });
+  const setEmo2All = topic => setShared({ emoTopic2: topic });
 
-  const resplit = (mode = modeOf(plan.mode)) => { const split = splitFor(credit, mode); edit({ mode, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
+  const resplit = (mode = modeOf(plan.mode)) => { const split = splitFor(credit, mode, Number(plan.split?.emo) || null); edit({ mode, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
   const fillUnits = () => {
     if (!unitList.length) { setUnitsOpen(true); showToast("단원 목록을 먼저 적어 주세요(한 줄에 하나).", "info"); return; }
     const empty = plan.rows.some(r => r.method === "task" && !String(r.topic || "").trim());
@@ -107,7 +110,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     if (!missing.length && !redo) { showToast("모든 과목에 계획이 이미 있어요.", "info"); return; }
     const stamp = { updatedAt: new Date().toISOString(), updatedBy: by };
     const add = Object.fromEntries(missing.map(s => [s, { ...freshOf(s, allMode, allFill), ...stamp }]));
-    if (redo) existing.forEach(s => { const p = planOf(s); const split = splitFor(Number(p.credit) || 4, allMode); const units = String(p.units ?? builtInUnits(s, { year, grade }).join("\n")).split("\n").map(x => x.trim()).filter(Boolean); const rows = buildRows(split, p.rows); add[s] = { ...p, mode: allMode, split, rows: allFill ? fillTaskTopics(rows, units) : rows, ...stamp }; });
+    if (redo) existing.forEach(s => { const p = planOf(s); const split = splitFor(Number(p.credit) || 4, allMode, shared.emoHours ?? (Number(p.split?.emo) || null)); const units = String(p.units ?? builtInUnits(s, { year, grade }).join("\n")).split("\n").map(x => x.trim()).filter(Boolean); const rows = buildRows(split, p.rows); add[s] = { ...p, mode: allMode, split, rows: allFill ? fillTaskTopics(rows, units) : rows, ...stamp }; });
     setAll(cur => ({ ...(cur || {}), ...add })); setSaved("saving");
     const r = await updateStorage(key, {}, cur => ({ ...(cur || {}), ...add })).catch(e => ({ ok: false, error: e?.message }));
     setSaved(r?.ok === false ? "error" : "saved");
@@ -146,6 +149,8 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   if (all == null) return <section className="kpa-card kap"><p className="kap-load"><Loader2 size={16} className="spin" /> 불러오는 중이에요.</p></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
+  const emoTopic2 = plan.rows.filter(r => r.method === "emo")[EMO_BLOCK]?.topic ?? "";
+  const emoIdx = (() => { let n = 0; return plan.rows.map(r => (r.method === "emo" ? n++ : -1)); })();
   return <section className="kpa-card kap"><style>{CSS}</style>
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>다 적음 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
@@ -177,11 +182,11 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       </tr></tbody>
     </table></div>
 
-    <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum === total ? " ok" : " bad"}`}>{sum} / {total}</span><span className="kap-fix" title="정서적 지원 프로그램은 학점 상한으로 고정">정서 {Math.min(EMO_CAP[credit] ?? 4, total)} 고정 +</span><span className="kap-modes" role="group" aria-label="나머지 시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={modeOf(plan.mode) === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
+    <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum === total ? " ok" : " bad"}`}>{sum} / {total}</span><span className="kap-fix" title="정서적 지원(SLAT 등)은 아래 칸에서 8시수까지 늘릴 수 있어요(4시수씩 두 프로그램)">정서 {Number(plan.split.emo) || 0} +</span><span className="kap-modes" role="group" aria-label="나머지 시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={modeOf(plan.mode) === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
     <div className="kap-tw"><table className="kap-t">
       <thead><tr><th>구분</th>{ADD_METHODS.slice().reverse().map(([k, label]) => <th key={k} className={`m-${METHOD_TONE[k]}`}>{label}</th>)}</tr></thead>
       <tbody>
-        <tr><th scope="row">시수</th>{ADD_METHODS.slice().reverse().map(([k]) => { const v = Number(plan.split[k]) || 0; const cap = k === "emo" ? EMO_CAP[credit] : total; return <td key={k}><span className="kap-step"><button type="button" data-kdn-bare onClick={() => setSplit(k, v - 1)} disabled={v <= 0} aria-label="하나 줄이기"><Minus size={14} /></button><b className={k === "emo" && v > cap ? "bad" : ""}>{v}</b><button type="button" data-kdn-bare onClick={() => setSplit(k, v + 1)} disabled={v >= cap} aria-label="하나 늘리기"><Plus size={14} /></button></span></td>; })}</tr>
+        <tr><th scope="row">시수</th>{ADD_METHODS.slice().reverse().map(([k]) => { const v = Number(plan.split[k]) || 0; const cap = k === "emo" ? Math.min(EMO_MAX, total) : total; return <td key={k}><span className="kap-step"><button type="button" data-kdn-bare onClick={() => setSplit(k, v - 1)} disabled={v <= 0} aria-label="하나 줄이기"><Minus size={14} /></button><b className={k === "emo" && v > cap ? "bad" : ""}>{v}</b><button type="button" data-kdn-bare onClick={() => setSplit(k, v + 1)} disabled={v >= cap} aria-label="하나 늘리기"><Plus size={14} /></button></span></td>; })}</tr>
         <tr><th scope="row">운영시기</th><td colSpan={2}><input className="kap-in" value={plan.when || ""} onChange={e => edit({ when: e.target.value })} aria-label="온라인·보충과제 운영시기" /></td><td><input className="kap-in" value={plan.emoWhen || ""} onChange={e => setShared({ emoWhen: e.target.value })} aria-label="정서적 지원 프로그램 운영시기" title="학년 공통: 고치면 모든 과목에 같이 바뀌어요" /></td></tr>
       </tbody>
     </table></div>
@@ -193,7 +198,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
         <td className="num">{i + 1}</td>
         <td><span className="kap-tag">{ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
-        <td>{row.method === "emo" ? (i === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 프로그램 내용 (모든 과목 공통)" title="학년 공통 프로그램: 여기서 고치면 모든 과목의 정서 지원 줄이 모두 바뀌어요" /> : <span className="kap-same">{emoTopic}</span>)
+        <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
           : <input className="kap-in" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
         <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
       </tr>)}</tbody>
