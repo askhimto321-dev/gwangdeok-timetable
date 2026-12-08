@@ -4727,6 +4727,34 @@ const SHARED_NEW_CSS = `
   :root[data-kd-ui="dark"] .kdb-tl2 .is-exam .day{background:#3a2216}
   :root[data-kd-ui="dark"] .kdb-tl2 em.hot{background:rgba(255,120,100,.16);color:#ffb4a6}
   @media (prefers-reduced-motion:reduce){.kdb-tl2 .is-now .node{animation:none}.kdb-tl2 .card{transition:none}}
+  /* 맨 위 묶음(머리 + 탭 한 판): 이 화면의 진한 판 · 따뜻한 빛 · 주황 강조를 그대로 키워요 */
+  .kdn-app .krw-head.is-top{padding:18px 18px 8px;gap:16px}
+  .kdn-app .krw-head.is-top .krw-tabs{flex:1 1 100%}.krw-head.is-top .krw-tabs button{flex:1}
+  .kdn-app .krw-dl{position:relative;z-index:1;flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tt cd" "days days";gap:14px 24px;align-items:end}
+  .kdn-app .krw-dl .tt{grid-area:tt;display:grid;gap:4px}
+  .kdn-app .krw-dl .sc{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;font-weight:700;color:#ffd3b8}
+  .kdn-app .krw-dl h2{margin:2px 0 0;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:#fff}
+  .kdn-app .krw-dl .tt p{margin:0;font-size:14px;color:#cfccc5}
+  .kdn-app .krw-dl .cd{grid-area:cd;display:grid;justify-items:end;gap:2px;text-align:right}
+  .kdn-app .krw-dl .cd b{font-size:52px;font-weight:800;line-height:.95;letter-spacing:-.02em;color:#ff8a4c;font-variant-numeric:tabular-nums}
+  .kdn-app .krw-dl .cd.is-hot b{color:#ff6b5c}
+  .kdn-app .krw-dl .cd span{font-size:14px;font-weight:700;color:#e8e4dc}
+  .kdn-app .krw-dl .days{grid-area:days;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:0;padding:0;list-style:none}
+  .kdn-app .krw-dl .days li{position:relative;display:grid;justify-items:center;gap:1px;padding:8px 0 9px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .kdn-app .krw-dl .days small{font-size:12.5px;font-weight:600;color:#a9a49a}
+  .kdn-app .krw-dl .days b{font-size:19px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+  .kdn-app .krw-dl .days em{position:absolute;top:-9px;padding:0 7px;border-radius:999px;font-style:normal;font-size:12px;font-weight:700;line-height:18px;background:#3a3d46;color:#e8e4dc}
+  .kdn-app .krw-dl .days .is-done{background:rgba(255,138,76,.16);box-shadow:inset 0 0 0 1px rgba(255,138,76,.25)}
+  .kdn-app .krw-dl .days .is-done b{color:#ffc3a1}
+  .kdn-app .krw-dl .days .is-today{background:#ff8a4c;box-shadow:0 8px 20px -8px rgba(255,138,76,.8)}
+  .kdn-app .krw-dl .days .is-today small,.kdn-app .krw-dl .days .is-today b{color:#1d1f26}
+  .kdn-app .krw-dl .days .is-today em{background:#fff;color:#c2410c}
+  .kdn-app .krw-dl .days .is-end{box-shadow:inset 0 0 0 2px #ff8a4c}
+  .kdn-app .krw-dl .days .is-end em{background:#ff8a4c;color:#1d1f26}
+  .kdn-app .krw-dl .days .is-off b,.kdn-app .krw-dl .days .is-off small{opacity:.55}
+  @media (max-width:640px){.kdn-app .krw-dl{grid-template-columns:minmax(0,1fr);grid-template-areas:"tt" "cd" "days"}.kdn-app .krw-dl .cd{justify-items:start;text-align:left}.kdn-app .krw-dl .cd b{font-size:40px}.kdn-app .krw-dl .days{overflow-x:auto;grid-auto-columns:44px}}
+  .kdn-app .krw-head.is-top{background:#1d1f26;color:#fff}
+  .kdn-app .krw-head.is-top::before{opacity:1}
   /* 예상 결과 가정(다시): 두 칸 토글 · 채워지는 막대 · 켜고 끄는 스위치 */
   .kdn-fc2 .fc-item{gap:8px!important}
   .kdn-fc2 .fc-item .m{justify-content:space-between}
