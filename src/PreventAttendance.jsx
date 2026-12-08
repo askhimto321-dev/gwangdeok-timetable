@@ -754,7 +754,7 @@ function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, nameOf
           </div>
         </div>
       </div>; })()
-    : <div className="kpa-tw"><table className="kpa-tt-table"><thead><tr><th className="l">과목명</th><th className="l">학생</th><th className="l">담당교사명</th><th className="l src">어디서 왔나</th></tr></thead>
+    : <div className="kpa-tw"><table className="kpa-tt-table is-fit"><thead><tr><th>과목명</th><th>학생</th><th>담당교사명</th><th className="src">어디서 왔나</th></tr></thead>
       <tbody>{subjects.flatMap(x => { const list = takersOf(x); const own = teacherOfMap(data, x); return list.map((sid, i) => <tr key={`${x}|${sid}`} className={i === 0 ? "first" : ""}>
         {i === 0 && <td className="l subj" rowSpan={list.length}><b>{x}</b><small>{list.length}명</small></td>}
         <td className="l"><b>{label(sid)}</b></td>
@@ -1981,6 +1981,14 @@ const CSS = `
 .kpa .kpa-tt-table td.subj{vertical-align:top;padding-top:14px;width:180px;background:var(--ks)}.kpa .kpa-tt-table td.subj small{display:block;margin-top:2px;font-size:13px;color:var(--kis)}
 .kpa .kpa-tt-table tr.first td{border-top:2px solid color-mix(in srgb,var(--ki) 16%,transparent)}
 .kpa .kpa-tt-table .act{width:170px}
+/* 학생별 담당교사 표: 내용 너비만큼(학생·교사 칸이 넓게 늘어나지 않게) · 모든 칸 가운데 · 칸마다 테두리 */
+.kpa .kpa-tt-table.is-fit{width:auto;min-width:0;border:1px solid color-mix(in srgb,var(--ki) 12%,transparent);border-radius:12px;overflow:hidden}
+.kpa .kpa-tt-table.is-fit :is(th,td){padding:0 12px;text-align:center!important;white-space:nowrap}
+.kpa .kpa-tt-table.is-fit td.subj{width:auto;min-width:120px;text-align:center!important}
+.kpa .kpa-tt-table.is-fit .src{width:auto}
+.kpa .kpa-tt-table.is-fit td.subj+td,.kpa .kpa-tt-table.is-fit tr:not(.first) td:first-child{border-left:1px solid color-mix(in srgb,var(--ki) 10%,transparent)!important}
+.kpa .kpa-tt-table.is-fit .kpa-tp{width:160px;max-width:160px;vertical-align:middle}
+.kpa .kpa-tt-table.is-fit .kpa-tp-btn{height:34px}
 .kpa .kpa-tt-table tr.is-open td{background:color-mix(in srgb,var(--ka) 4%,var(--ks))}
 .kpa .kpa-tt-table tr.kpa-tt-pickrow td{padding:0!important;height:auto!important;background:var(--ks2)}
 .kpa .kpa-tt-pick{text-align:left!important}
