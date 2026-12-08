@@ -115,7 +115,7 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
   const has = sids.length > 0;
   const tourSteps = [
     { sel: ".kpa-steps", title: "4단계로 진행해요", body: "자료 올리기 → 현황 보기 → 출결 입력 → 예방지도 출석부 순서예요. 단계를 누르면 언제든 그 화면으로 가요." },
-    { sel: ".kpa-meta", title: "학기와 마지막 수업일", body: "남은 등교일과 남은 수업은 여기 날짜로 계산해요." },
+    { sel: ".kpa-ctl", title: "학기와 마지막 수업일", body: "남은 등교일과 남은 수업은 여기 날짜로 계산해요." },
     has && { go: () => setStep("status"), sel: ".kpa-sum", title: "현황 보기", body: "수업 출석만으로 학기 말 이수 판정을 미리 계산해요. 미도달·위험 학생이 예방지도 대상이에요." },
     has && { go: () => setStep("status"), sel: ".kpa-pane .kpa-split", title: "학생별 · 과목별로 보기", body: "왼쪽에서 학생(또는 과목)을 고르면 과목마다 이수 기준 출석, 현재 출석, 결석 가능 시간이 나와요." },
     has && { go: () => setStep("attend"), sel: ".kpa-pane", title: "출결 입력", body: "나이스 기준일 다음 날부터의 결석·출석정지를 적어요. 달력에서 날짜를 누르면 지각·조퇴와 시간표 변경(교체·보강)도 적을 수 있고, 적는 대로 판정이 바로 바뀌어요." },
@@ -130,26 +130,28 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
     {(() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
       return <section className="kpa-hd">
         <div className="band">
-          <div className="lead">
+          <div className="top">
             <span className="ey">{year}학년도 {sem}학기 · {grade}학년 최성보</span>
-            <div className="left"><b>{endDate ? leftDays : "-"}</b><span>일</span><em>남은 등교일</em></div>
-            {startIso && endDate && <div className="prog" title={`학기 ${pct}% 지남`}><span>{md(startIso)}</span><i><u style={{ width: `${Math.max(2, pct)}%` }} /></i><span>{md(endDate)} 마지막 수업</span></div>}
-          </div>
-          <div className="ctl">
-            <div className="kpa-meta">
-              <label><span>학기</span><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></label>
-              <label><span>마지막 수업일</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></label>
+            <div className="ctl">
+              <div className="kpa-ctl">
+                <div className="seg" role="group" aria-label="학기">{["1", "2"].map(v => <button key={v} type="button" data-kdn-bare aria-pressed={sem === v} onClick={() => setSem(v)}>{v}학기</button>)}</div>
+                <label className="dt" title="마지막 수업일"><CalendarDays size={15} aria-hidden="true" /><span>마지막 수업</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} aria-label="마지막 수업일" /></label>
+              </div>
+              <span className="kpa-pills"><button type="button" data-kdn-bare className={`kpa-pill${flowOpen ? " on" : ""}`} aria-expanded={flowOpen} onClick={() => setFlowOpen(v => !v)}><BookOpen size={15} /> {flowOpen ? "흐름 접기" : "전체 흐름"}</button><button type="button" data-kdn-bare className="kpa-pill kpa-tour-btn" onClick={() => setTour({ step: cur, ui })}><Compass size={15} /> 둘러보기</button></span>
             </div>
-            <span className="kpa-pills"><button type="button" data-kdn-bare className={`kpa-pill${flowOpen ? " on" : ""}`} aria-expanded={flowOpen} onClick={() => setFlowOpen(v => !v)}><BookOpen size={15} /> {flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button><button type="button" data-kdn-bare className="kpa-pill kpa-tour-btn" onClick={() => setTour({ step: cur, ui })}><Compass size={15} /> 둘러보기</button></span>
           </div>
+          <div className="mid">
+            <div className="left"><small>남은 등교일</small><div><b>{endDate ? leftDays : "-"}</b><span>일</span></div></div>
+            {sids.length > 0 && <dl className="nums">
+              <div><dt>학생</dt><dd>{sids.length}<small>명</small></dd></div>
+              <div className={failN ? "bad" : ""}><dt>미도달</dt><dd>{failN}<small>건</small></dd></div>
+              <div className={riskN ? "warn" : ""}><dt>위험</dt><dd>{riskN}<small>건</small></dd></div>
+              <div><dt>예방지도 차시</dt><dd>{sessN}<small>개</small></dd></div>
+              <div><dt>출결 기준일</dt><dd className="dt">{data.baseDate ? md(data.baseDate) : "-"}</dd></div>
+            </dl>}
+          </div>
+          {startIso && endDate && <div className="prog" title={`학기 ${pct}% 지남`}><span>{md(startIso)}</span><i><u style={{ width: `${Math.max(2, pct)}%` }} /></i><span>{md(endDate)} 마지막 수업</span></div>}
         </div>
-        {sids.length > 0 && <dl className="nums">
-          <div><dt>학생</dt><dd>{sids.length}<small>명</small></dd></div>
-          <div className={failN ? "bad" : ""}><dt>미도달</dt><dd>{failN}<small>건</small></dd></div>
-          <div className={riskN ? "warn" : ""}><dt>위험</dt><dd>{riskN}<small>건</small></dd></div>
-          <div><dt>예방지도 차시</dt><dd>{sessN}<small>개</small></dd></div>
-          <div><dt>출결 기준일</dt><dd className="dt">{data.baseDate ? md(data.baseDate) : "-"}</dd></div>
-        </dl>}
         <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
       </section>; })()}
     {flowOpen && <FlowGuide cur={cur} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
@@ -1435,34 +1437,42 @@ const CSS = `
 [data-kd-ui="dark"] .kpa,.dark .kpa{--bad:#f87171;--mid:#fbbf24;--good:#4ade80;--info:#60a5fa}
 .kpa b{font-weight:800}
 .kpa .nil{display:flex;align-items:center;gap:8px;margin:0;padding:16px;border-radius:12px;background:var(--ks2);color:var(--kis)}
-.kpa-hd{display:grid;border:1px solid var(--kl);border-radius:18px;overflow:hidden;background:var(--ks)}
-.kpa-hd .band{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;padding:22px 24px 20px;background:radial-gradient(480px 180px at 100% 0%,rgba(14,124,134,.45),transparent),#1d1f26;color:#eef3f3}
-.kpa-hd .lead{display:grid;gap:8px;min-width:0}
-.kpa-hd .ey{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#a8e6ea}
-.kpa-hd .left{display:flex;align-items:baseline;gap:4px}
-.kpa-hd .left b{font-size:46px;font-weight:800;line-height:1;color:#fff;letter-spacing:-.02em}
-.kpa-hd .left span{font-size:18px;font-weight:700;color:#fff}
-.kpa-hd .left em{margin-left:10px;font-style:normal;font-size:15px;font-weight:600;color:#b8c4c6}
-.kpa-hd .prog{display:flex;align-items:center;gap:10px;font-size:13px;color:#b8c4c6;white-space:nowrap}
-.kpa-hd .prog i{display:block;width:min(320px,40vw);height:6px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
-.kpa-hd .prog u{display:block;height:100%;border-radius:999px;background:#3cc6cf}
-.kpa-hd .ctl{display:grid;gap:10px;justify-items:end}
-.kpa-hd .kpa-meta label{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16)}
-.kpa-hd .kpa-meta span{color:#b8c4c6}
-.kpa-hd .kpa-meta select,.kpa-hd .kpa-meta input{background:#fff;color:#1f2430;border-color:transparent}
+.kpa-hd{display:grid;gap:12px;background:transparent}
+.kpa-hd .band{display:grid;gap:16px;padding:18px 22px 18px;border-radius:18px;background:radial-gradient(520px 200px at 100% 0%,rgba(14,124,134,.42),transparent),#1d1f26;color:#eef3f3}
+.kpa-hd .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.kpa-hd .ey{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#a8e6ea}
+.kpa-hd .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kpa-hd .kpa-ctl{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.kpa-hd .kpa-ctl .seg{display:inline-flex;padding:3px;border-radius:10px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.kpa-hd .kpa-ctl .seg button{height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#c9d4d6;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.kpa-hd .kpa-ctl .seg button[aria-pressed="true"]{background:#3cc6cf;color:#0c2426}
+.kpa-hd .kpa-ctl label.dt{display:inline-flex;grid-auto-flow:unset;align-items:center;gap:7px;height:36px;padding:0 6px 0 12px;border:0;border-radius:10px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#c9d4d6}
+.kpa-hd .kpa-ctl label.dt span{font-size:13px;font-weight:700;color:#c9d4d6}
+.kpa-hd .kpa-ctl label.dt input{height:28px;padding:0 4px;border:0;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:700;color-scheme:dark;font-variant-numeric:tabular-nums}
 .kpa-hd .kpa-pills{display:flex;gap:6px}
-.kpa-hd .kpa-pill{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.22)!important;color:#eef3f3!important}
+.kpa-hd .kpa-pill{height:36px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:10px;font-size:13.5px;font-weight:700;background:transparent!important;border-color:rgba(255,255,255,.22)!important;color:#eef3f3!important}
 .kpa-hd .kpa-pill.on{background:#fff!important;color:#1f2430!important}
-.kpa-hd .nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;border-top:1px solid var(--kl)}
-.kpa-hd .nums div{display:grid;justify-items:center;gap:2px;padding:12px 8px}
-.kpa-hd .nums div+div{border-left:1px solid var(--kl)}
-.kpa-hd .nums dt{font-size:13px;font-weight:700;color:var(--km)}
-.kpa-hd .nums dd{margin:0;font-size:22px;font-weight:800;color:var(--ki)}
-.kpa-hd .nums dd small{margin-left:2px;font-size:13px;font-weight:600;color:var(--km)}
-.kpa-hd .nums dd.dt{font-size:18px}
-.kpa-hd .nums .bad dd{color:#c0262d}.kpa-hd .nums .warn dd{color:#a15c00}
-.kpa-hd .kpa-steps{border:0;border-top:1px solid var(--kl);border-radius:0}
-@media (max-width:860px){.kpa-hd .ctl{justify-items:start}.kpa-hd .nums{grid-template-columns:repeat(3,minmax(0,1fr))}.kpa-hd .nums div:nth-child(4){border-left:0}.kpa-hd .nums div:nth-child(n+4){border-top:1px solid var(--kl)}}
+.kpa-hd .kpa-pill svg{color:#3cc6cf!important}.kpa-hd .kpa-pill:hover{background:rgba(255,255,255,.1)!important}
+.kpa-hd .mid{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:28px}
+.kpa-hd .left{display:grid;gap:2px}
+.kpa-hd .left small{font-size:13px;font-weight:700;color:#a7b4b6}
+.kpa-hd .left>div{display:flex;align-items:baseline;gap:3px}
+.kpa-hd .left b{font-size:48px;font-weight:800;line-height:1;color:#fff;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpa-hd .left span{font-size:18px;font-weight:700;color:#fff}
+.kpa-hd .nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.kpa-hd .nums div{display:grid;justify-items:center;gap:2px;padding:10px 6px}
+.kpa-hd .nums div+div{box-shadow:inset 1px 0 0 rgba(255,255,255,.12)}
+.kpa-hd .nums dt{font-size:13px;font-weight:600;color:#c3cdcf}
+.kpa-hd .nums dd{margin:0;font-size:22px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.kpa-hd .nums dd small{margin-left:2px;font-size:13px;font-weight:600;color:#a7b4b6}
+.kpa-hd .nums dd.dt{font-size:17px}
+.kpa-hd .nums .bad dd{color:#ff9a9a}.kpa-hd .nums .warn dd{color:#ffd27a}
+.kpa-hd .prog{display:flex;align-items:center;gap:10px;font-size:13px;color:#a7b4b6;white-space:nowrap}
+.kpa-hd .prog i{display:block;flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.kpa-hd .prog u{display:block;height:100%;border-radius:999px;background:#3cc6cf}
+.kpa-hd .kpa-steps{border-radius:14px}
+@media (max-width:980px){.kpa-hd .mid{grid-template-columns:1fr}.kpa-hd .nums{grid-template-columns:repeat(3,minmax(0,1fr))}.kpa-hd .nums div:nth-child(4){box-shadow:none}.kpa-hd .nums div:nth-child(n+4){box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}}
+@media (prefers-reduced-motion:reduce){.kpa-hd .kpa-ctl .seg button{transition:none}}
 .kpa-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px}
 .kpa-title{display:grid;gap:4px;min-width:0}.kpa-title b{font-size:20px;letter-spacing:-.02em}.kpa-title span{font-size:13px;color:var(--kis)}
 .kpa-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}

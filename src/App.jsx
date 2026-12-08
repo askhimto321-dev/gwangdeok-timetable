@@ -2296,7 +2296,7 @@ export default function App() {
         onTool={openTeacherTool}
         hideViewTabs={activeSection === "timetable"}
       />}
-      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && <WorkspaceEmptyState allRosters={db.roster} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} homeroom={loggedInTeacher?.homeroomClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: loggedInTeacher.homeroomClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
+      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView)) && <WorkspaceEmptyState allRosters={db.roster} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} homeroom={loggedInTeacher?.homeroomClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: loggedInTeacher.homeroomClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div style={{ display: activeSection === "grades" ? "block" : "none" }}>
         <DeferredPanel label="성적·진학 화면을 불러오는 중입니다."><GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
@@ -3041,9 +3041,12 @@ function StaffStudentWorkspaceBar({
 }
 
 // 새 UI 성적·진학 첫 화면(학생을 아직 고르지 않았을 때): 진한 머리 띠 안 큰 검색 + 교사용 분석 바로 가기 + 우리 반 명단 + 최근 학생.
-const TOOL_LOOK = { classGrades: ["o", BarChart3], gradeCompare: ["b", Users], mockAnalysis: ["t", ClipboardList], class: ["n", KeyRound] };
-function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = [], onOpenTool }) {
+const TOOL_LOOK = { classGrades: ["o", BarChart3], gradeCompare: ["b", Users], mockAnalysis: ["t", ClipboardList], class: ["n", KeyRound], admission: ["v", Compass], consultation: ["v", Star], susiNaviBeta: ["v", Sparkles], admissionCases: ["v", Trophy] };
+const COUNSEL_VIEWS = STUDENT_WORKSPACE_GROUPS.find(group => group.label === "진학 상담")?.views || [];
+function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = [], onOpenTool, onOpenView, pendingView = "grades" }) {
   const [q, setQ] = useState("");
+  const inputRef = useRef(null);
+  const waitLabel = pendingView && pendingView !== "grades" ? STUDENT_WORKSPACE_VIEWS.find(([key]) => key === pendingView)?.[1] : "";
   const [hi, setHi] = useState(0);
   const everyone = useMemo(() => {
     const map = new Map();
@@ -3068,14 +3071,13 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
   const pick = sid => { setQ(""); onSelect(sid); };
   return <section className="no-print kdn-gs">
     <div className="kdn-gs-hero">
-      <img className="ph" src="/school-corridor-1280.webp" alt="" aria-hidden="true" decoding="async" />
+      <img className="ph" src="/home/morning.jpg" srcSet="/home/morning-960.jpg 960w, /home/morning.jpg 1280w" sizes="(max-width: 900px) 100vw, 1280px" alt="" aria-hidden="true" decoding="async" title={HOME_PHOTO_CREDIT} />
       <div className="sh" aria-hidden="true" />
       <div className="tx">
-        <span className="ey">{homeroom?.cls ? `${homeroom.grade}학년 ${Number(homeroom.cls)}반 담임` : "학생 성적 · 진학 상담"}</span>
-        <h2>성적 · 진학</h2>
+        <h2 className="sr-only">성적 · 진학 — 학생 찾기</h2>
         <div className="kdn-gs-find" role="combobox" aria-expanded={matches.length > 0} aria-haspopup="listbox">
           <Search size={20} aria-hidden="true" />
-          <input value={q} autoComplete="off" onChange={event => { setQ(event.target.value); setHi(0); }} placeholder="학생 이름 · 학번 · 반-번호" aria-label="학생 찾기"
+          <input ref={inputRef} value={q} autoComplete="off" onChange={event => { setQ(event.target.value); setHi(0); }} placeholder={waitLabel ? `${waitLabel}: 학생 이름 · 학번 · 반-번호` : "학생 이름 · 학번 · 반-번호"} aria-label="학생 찾기"
             onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); setHi(i => Math.min(i + 1, matches.length - 1)); } else if (event.key === "ArrowUp") { event.preventDefault(); setHi(i => Math.max(i - 1, 0)); } else if (event.key === "Enter" && matches[hi]) pick(matches[hi].sid); else if (event.key === "Escape") setQ(""); }} />
           <kbd title="어디서든 / 키로 위쪽 검색창">/</kbd>
           {term && <div className="kdn-gs-list" role="listbox">{matches.length ? matches.map((st, i) => <button key={st.sid} type="button" role="option" aria-selected={i === hi} data-kdn-bare onMouseEnter={() => setHi(i)} onClick={() => pick(st.sid)}><b>{st.name}</b><span>{st.class}반 {st.number}번</span><em>{st.sid}</em></button>) : <p>찾는 학생이 없어요</p>}</div>}
@@ -3083,10 +3085,10 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
       </div>
     </div>
     <div className={`kdn-gs-board${recent.length ? "" : " no-recent"}`}>
-      <nav className="side" aria-label="교사용 분석">
-        <h5>교사용 분석</h5>
+      <nav className="side" aria-label="바로 가기">
+        {tools.length > 0 && <h5>교사용 분석</h5>}
         {tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <button key={tool.key} type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={17} aria-hidden="true" /></i><span>{tool.label}</span><ArrowRight size={15} aria-hidden="true" /></button>; })}
-        {!tools.length && <p className="none">열 수 있는 분석 도구가 없어요</p>}
+        {onOpenView && <><h5>진학 상담</h5>{COUNSEL_VIEWS.map(view => { const [tone, Icon] = TOOL_LOOK[view] || ["v", Compass]; const label = STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view; return <button key={view} type="button" data-kdn-bare className={`t-${tone}${pendingView === view ? " is-on" : ""}`} onClick={() => { onOpenView(view); if (view === "admission") requestAnimationFrame(() => inputRef.current?.focus()); }}><i><Icon size={17} aria-hidden="true" /></i><span>{label}</span><ArrowRight size={15} aria-hidden="true" /></button>; })}</>}
       </nav>
       <div className="main">
         <div className="top"><b>{classmates.length ? "우리 반" : "학생 고르기"}</b>{classmates.length > 0 && <span>{homeroom.grade}학년 {Number(homeroom.cls)}반 · {classmates.length}명</span>}</div>
@@ -3899,7 +3901,7 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
           : <p className="none">45일 안에 등록된 학사일정이 없어요.</p>}</div>
       </section>
       <HomeDueCard now={now} exam={exam} onExam={onExam} onOpenRecords={onOpenRecords} />
-      <section className="kdhx t-g kdb-p kdb-find2" aria-label="학생 바로 찾기">
+      <section className="kdhx t-k kdb-p kdb-find2" aria-label="학생 바로 찾기">
         <div className="hero"><div className="tx"><span className="chip"><Search aria-hidden="true" />학생 찾기</span><h3>{openStudent ? (openStudent.name || "이름 미등록") : "학생 바로 찾기"}</h3>{openStudent && <span className="sub">{[openStudent.sid, openStudent.classLabel].filter(Boolean).join(" · ")}</span>}</div></div>
         <div className="body">
           <button type="button" data-kdn-bare className="kdb-console" onClick={() => onNavigate("grades", { focusSearch: true })}><span className="pr">›</span><span className="ph">학번이나 이름 검색</span><kbd>Enter</kbd></button>
