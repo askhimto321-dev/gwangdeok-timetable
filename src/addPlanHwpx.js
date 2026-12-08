@@ -114,13 +114,14 @@ export function fillSection(xml, plan) {
   let T = tablesOf(out);
   // 1) 담당교사: 둘째 칸
   { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); let c = cellsOf(row);
-    // '◦담당교사:'와 이름을 붙여 쪽 오른쪽 끝에: 이름 칸을 이름 길이만큼 좁히고(왼쪽 맞춤), 표가 든 문단을 오른쪽 정렬
+    // '◦담당교사:'와 이름을 붙여 쪽 오른쪽 끝에(이름도 '◦담당교사:'와 같은 글자 모양): 이름 칸을 이름 길이만큼 좁히고(왼쪽 맞춤), 표가 든 문단을 오른쪽 정렬
     const names = String(plan.teachers || "");
     const labW = Number((row.slice(...c[0]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 7206;
     const oldW = Number((row.slice(...c[1]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 16828;
     const nameW = Math.max(4200, Math.min(oldW, [...names].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 560 : 1060), 0) + 1400));
     const labParaP = (row.slice(...c[0]).match(/<hp:p\b[^>]*paraPrIDRef="(\d+)"/) || [])[1] || "0";
-    row = splice(row, c[1], setCellText(row.slice(...c[1]), names, labParaP).replace(/(<hp:cellSz width=")\d+"/, `$1${nameW}"`)); c = cellsOf(row);
+    const labChar = (row.slice(...c[0]).match(/<hp:run charPrIDRef="(\d+)"/) || [])[1] || null;
+    row = splice(row, c[1], setCellText(row.slice(...c[1]), names, labParaP, labChar).replace(/(<hp:cellSz width=")\d+"/, `$1${nameW}"`)); c = cellsOf(row);
     { const lab = row.slice(...c[0]).replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`); row = splice(row, c[0], lab); }
     tbl = splice(tbl, r, row).replace(/(<hp:sz width=")\d+(" widthRelTo)/, `$1${labW + nameW}$2`);
     out = splice(out, [a, b], tbl);
