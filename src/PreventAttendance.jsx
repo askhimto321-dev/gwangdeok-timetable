@@ -332,19 +332,22 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
         if (kind === "status") {
           const r = parseSubjectStatusSheets(sheets, { resolveName }); const n = Object.keys(r.students).length;
           if (!n) { notes.push(`${file.name}: 과목별 이수 현황(머리글 '과목명'·'총 수업시수')을 찾지 못했어요.`); continue; }
-          await save(v => ({ ...v, students: { ...v.students, ...Object.fromEntries(Object.entries(r.students).map(([sid, s]) => [sid, { ...s, uploadedAt: new Date().toISOString() }])) }, uploads: { ...v.uploads, ...stamp("status") } }));
+          await save(v => ({ ...v, students: { ...v.students, ...Object.fromEntries(Object.entries(r.students).map(([sid, s]) => [sid, { ...(v.students?.[sid] || {}), ...s, uploadedAt: new Date().toISOString() }])) }, uploads: { ...v.uploads, ...stamp("status") } }));
           notes.push(`${file.name}: 학생 ${n}명${r.unmatched.length ? ` (이름으로 못 찾은 시트 ${r.unmatched.length}개)` : ""}`);
         } else if (kind === "att") {
           let n = 0;
           for (const sh of sheets) {
             const r = parseAttendanceRows(sh.rows, { resolveName }); const ids = Object.keys(r.absences); if (!ids.length) continue; n += ids.length;
-            await save(v => { const abs = { ...(v.absences || {}) }; const att = { ...(v.attBase || {}) }; ids.forEach(sid => { const kept = Object.fromEntries(Object.entries(abs[sid] || {}).filter(([d, e]) => e.src === "web" && d > (r.to || ""))); abs[sid] = { ...Object.fromEntries(Object.entries(r.absences[sid]).map(([d, e]) => [d, { ...e, src: "neis" }])), ...kept }; att[sid] = r.to || ""; }); return { ...v, absences: abs, attBase: att, baseDate: r.to && r.to > (v.baseDate || "") ? r.to : v.baseDate, attFrom: r.from && (!v.attFrom || r.from < v.attFrom) ? r.from : v.attFrom, uploads: { ...v.uploads, ...stamp("att") } }; });
+            await save(v => { const abs = { ...(v.absences || {}) }; const att = { ...(v.attBase || {}) }; ids.forEach(sid => { const fresh = r.absences[sid] || {}; const inRange = d => (!r.from || d >= r.from) && (!r.to || d <= r.to);
+              // 다시 올려도 지우지 않아요: 새 파일 기간 밖의 기록(이전 나이스·홈페이지 입력)은 그대로, 기간 안은 나이스가 기준이되 나이스에 없는 날의 홈페이지 입력은 남겨요
+              const kept = Object.fromEntries(Object.entries(abs[sid] || {}).filter(([d, e]) => !inRange(d) || (e.src === "web" && !fresh[d])));
+              abs[sid] = { ...kept, ...Object.fromEntries(Object.entries(fresh).map(([d, e]) => [d, { ...e, src: "neis" }])) }; att[sid] = [att[sid], r.to].filter(Boolean).sort().pop() || ""; }); return { ...v, absences: abs, attBase: att, baseDate: r.to && r.to > (v.baseDate || "") ? r.to : v.baseDate, attFrom: r.from && (!v.attFrom || r.from < v.attFrom) ? r.from : v.attFrom, uploads: { ...v.uploads, ...stamp("att") } }; });
           }
           notes.push(n ? `${file.name}: 학생 ${n}명 출결` : `${file.name}: 출결 현황(머리글 '출결일자'·'출결구분')을 찾지 못했어요.`);
         } else {
           const r = parseProgramRows(sheets[0]?.rows || []); const n = Object.keys(r).length;
           if (!n) { notes.push(`${file.name}: 학번·프로그램 열을 찾지 못했어요.`); continue; }
-          await save(v => ({ ...v, programs: r, uploads: { ...v.uploads, ...stamp("prog") } }));
+          await save(v => ({ ...v, programs: { ...(v.programs || {}), ...r }, uploads: { ...v.uploads, ...stamp("prog") } })); // 다시 올리면 파일에 있는 학생만 바꾸고 나머지는 그대로
           notes.push(`${file.name}: 학생 ${n}명 프로그램 시수`);
         }
       }
