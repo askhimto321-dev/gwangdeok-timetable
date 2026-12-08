@@ -139,7 +139,7 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
     </div>
     {sids.length > 0 && (() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
       return <DetailHero tone="m" chip={`${grade}학년 최성보`} chipIcon={<ClipboardCheck aria-hidden="true" />} title="출결 · 예방지도 · 추가학습" sub={data.baseDate ? `출결 기준일 ${md(data.baseDate)}` : ""}
-        ring={endDate ? { value: pct, label: `${leftDays}일`, small: "등교일 남음", aria: `학기 ${pct}% 지남 · 남은 등교일 ${leftDays}일` } : null}
+        ring={endDate ? { value: pct, label: `${leftDays}일`, small: "등교일", aria: `학기 ${pct}% 지남 · 남은 등교일 ${leftDays}일` } : null}
         line={startIso && endDate ? { from: md(startIso), to: `${md(endDate)} 마지막 수업`, pct, hot: leftDays <= 10 } : null}
         stats={[["학생", `${sids.length}명`], ["미도달", `${failN}건`, failN > 0], ["위험", `${riskN}건`, riskN > 0], ["예방지도 차시", `${sessN}개`]]} />; })()}
     {flowOpen && <FlowGuide cur={cur} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}

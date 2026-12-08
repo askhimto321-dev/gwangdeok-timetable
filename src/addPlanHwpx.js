@@ -61,6 +61,9 @@ export function checkPlan(plan) {
   return issues;
 }
 
+// 양식 header.xml의 문단 모양: 20 = 오른쪽 정렬, 25 = 가운데 정렬
+const PARA_RIGHT = 20;
+
 // ── XML 다루기 ──
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const tablesOf = xml => { const out = []; const re = /<hp:tbl\b/g; let m; while ((m = re.exec(xml))) { const end = xml.indexOf("</hp:tbl>", m.index) + "</hp:tbl>".length; out.push([m.index, end]); } return out; };
@@ -69,11 +72,12 @@ const cellsOf = row => { const out = []; const re = /<hp:tc\b[\s\S]*?<\/hp:tc>/g
 const splice = (s, [a, b], text) => s.slice(0, a) + text + s.slice(b);
 
 // 칸의 글을 바꿔요(첫 문단 모양 · 첫 글자 모양 유지, 줄마다 문단 하나). 줄 배치 캐시(linesegarray)는 지워 한글이 다시 계산하게.
-export function setCellText(cell, text) {
+export function setCellText(cell, text, paraPr = null) {
   const lines = String(text ?? "").split("\n");
   const sub = cell.match(/<hp:subList\b[^>]*>([\s\S]*)<\/hp:subList>/);
   if (!sub) return cell;
-  const firstP = sub[1].match(/<hp:p\b[^>]*>/)?.[0] || '<hp:p id="2147483648" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">';
+  let firstP = sub[1].match(/<hp:p\b[^>]*>/)?.[0] || '<hp:p id="2147483648" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">';
+  if (paraPr != null) firstP = firstP.replace(/paraPrIDRef="\d+"/, `paraPrIDRef="${paraPr}"`);
   const charId = sub[1].match(/<hp:run charPrIDRef="(\d+)"/)?.[1] || "0";
   const paras = lines.map(line => `${firstP}<hp:run charPrIDRef="${charId}">${line ? `<hp:t>${esc(line)}</hp:t>` : ""}</hp:run></hp:p>`).join("");
   return cell.replace(sub[1], paras);
@@ -101,7 +105,7 @@ export function fillSection(xml, plan) {
   if (plan.year && plan.sem) out = out.replace(/<hp:t>\d{4}학년도 \d학기 <\/hp:t>/, `<hp:t>${plan.year}학년도 ${plan.sem}학기 </hp:t>`);
   let T = tablesOf(out);
   // 1) 담당교사: 둘째 칸
-  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "")); tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl); }
+  { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); const c = cellsOf(row); row = splice(row, c[1], setCellText(row.slice(...c[1]), plan.teachers || "", PARA_RIGHT)); tbl = splice(tbl, r, row); out = splice(out, [a, b], tbl); }
   T = tablesOf(out);
   // 2) 운영 개요: 학점 줄(4·3·2·1)에 과목명 · 학년
   // 양식 메모: "해당 학점 내용에 작성하고, 나머지는 삭제" → 그 학점 줄만 남겨요

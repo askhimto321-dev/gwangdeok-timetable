@@ -4558,9 +4558,13 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-dock-tag{background:#d9561a;color:#fff}
   /* 밝은 화면 HUD: 숫자·꼬리표도 본문과 같은 Pretendard(한글과 섞여 따로 놀지 않게). 미래 느낌 글꼴은 어두운 화면에만 */
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx :is(.ring text,.stats b,.stats small,.tline .ends,.chip,.tline .trk b),:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] :is(.kdb-tline .dt b,.kdb-tline em,.kdb-tile .no,.kdb-rc li em,.kdb-console .pr,.kdb-console kbd){font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:normal;font-variant-numeric:tabular-nums}
-  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text{font-size:18px;font-weight:700}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text.sm{font-size:15px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text.u{font-size:12px;font-weight:600}
-  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats b{font-size:20px;font-weight:700;line-height:1.2}
-  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .tline .ends{font-size:13px;font-weight:600}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text{font-size:20px;font-weight:700}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text.sm{font-size:16px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text.u{font-size:12px;font-weight:600;fill:var(--hs)}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.is-compact) .ring{width:96px;height:96px}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero h3{font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx.is-compact .hero h3{font-size:19px}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero .sub{font-size:14px;font-weight:500;color:var(--hs)}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats b{font-size:22px;font-weight:700;line-height:1.2;color:var(--hi)}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats small{font-size:13px;font-weight:600;color:var(--hs)}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats div{padding:12px 6px}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .tline .ends{font-size:13px;font-weight:600;color:var(--hs)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .chip{font-size:13px;font-weight:700}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tline .dt b{font-size:18px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tline em{font-size:13px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tile .no{font-size:13px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-rc li em{font-size:15px}
   /* 밝은 화면용 HUD: 청사진 · 실버 · 아이스(어두운 화면에선 HUD 청록으로) */

@@ -5227,7 +5227,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
           </div>
           {isNewUi() && authoredNotices.length > 0 && (() => { const todayIso = new Date().toISOString().slice(0, 10); const withDue = authoredNotices.filter(item => item.notice.dueDate); const open = withDue.filter(item => String(item.notice.dueDate) >= todayIso).length; const past = withDue.length - open; const pct = withDue.length ? Math.round((open / withDue.length) * 100) : 0; const attach = authoredNotices.filter(item => (item.notice.attachments || item.notice.files || []).length || item.notice.link).length;
             return <DetailHero compact className="is-row" tone="a" chip={`${teacher.name} 선생님`} chipIcon={<Megaphone aria-hidden="true" />} title={`내가 올린 공지 ${authoredNotices.length}건`} sub="학년·학기 · 대상과 관계없이 모아 보여요"
-              ring={{ value: pct, label: `${open}건`, small: "마감 남음", aria: `마감이 있는 공지 ${withDue.length}건 중 ${open}건 진행 중` }}
+              ring={{ value: pct, label: `${open}건`, small: "진행 중", aria: `마감이 있는 공지 ${withDue.length}건 중 ${open}건 진행 중` }}
               stats={[["전체", `${authoredNotices.length}건`], ["마감 남음", `${open}건`], ["마감 지남", `${past}건`], ["첨부·링크", `${attach}건`]]} />; })()}
           {authoredNotices.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
