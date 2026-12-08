@@ -114,16 +114,18 @@ export function fillSection(xml, plan) {
   let T = tablesOf(out);
   // 1) 담당교사: 둘째 칸
   { const [a, b] = T[1]; let tbl = out.slice(a, b); const r = rowsOf(tbl)[0]; let row = tbl.slice(...r); let c = cellsOf(row);
-    // '◦담당교사:'와 이름을 붙여 쪽 오른쪽 끝에(이름도 '◦담당교사:'와 같은 글자 모양): 이름 칸을 이름 길이만큼 좁히고(왼쪽 맞춤), 표가 든 문단을 오른쪽 정렬
+    // '◦담당교사: 이름'을 한 칸 · 한 글자 모양(같은 run)으로: 이름이 따로 튀지 않게. 둘째 칸은 비우고 아주 좁게, 표 전체는 쪽 오른쪽 끝에
     const names = String(plan.teachers || "");
     const labW = Number((row.slice(...c[0]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 7206;
-    const oldW = Number((row.slice(...c[1]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 16828;
-    const nameW = Math.max(4200, Math.min(oldW, [...names].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 560 : 1060), 0) + 1400));
-    const labParaP = (row.slice(...c[0]).match(/<hp:p\b[^>]*paraPrIDRef="(\d+)"/) || [])[1] || "0";
-    const labChar = (row.slice(...c[0]).match(/<hp:run charPrIDRef="(\d+)"/) || [])[1] || null;
-    row = splice(row, c[1], setCellText(row.slice(...c[1]), names, labParaP, labChar).replace(/(<hp:cellSz width=")\d+"/, `$1${nameW}"`)); c = cellsOf(row);
-    { const lab = row.slice(...c[0]).replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`); row = splice(row, c[0], lab); }
-    tbl = splice(tbl, r, row).replace(/(<hp:sz width=")\d+(" widthRelTo)/, `$1${labW + nameW}$2`);
+    const nameW = [...names].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 560 : 1060), 0) + 400;
+    let lab = row.slice(...c[0]);
+    lab = lab.replace(/(<hp:t>담당교사:<\/hp:t>)(<hp:t>[^<]*<\/hp:t>)?/, `$1<hp:t> ${esc(names)}</hp:t>`)
+      .replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, "")
+      .replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`)
+      .replace(/(<hp:cellSz width=")\d+"/, `$1${labW + nameW}"`);
+    row = splice(row, c[0], lab); c = cellsOf(row);
+    row = splice(row, c[1], setCellText(row.slice(...c[1]), "").replace(/(<hp:cellSz width=")\d+"/, '$1300"').replace(/(<hp:cellMargin left=")\d+(" right=")\d+"/, '$10$20"'));
+    tbl = splice(tbl, r, row).replace(/(<hp:sz width=")\d+(" widthRelTo)/, `$1${labW + nameW + 300}$2`);
     out = splice(out, [a, b], tbl);
     const pStart = out.lastIndexOf("<hp:p ", a); if (pStart >= 0) { const tagEnd = out.indexOf(">", pStart); out = out.slice(0, pStart) + out.slice(pStart, tagEnd).replace(/paraPrIDRef="\d+"/, `paraPrIDRef="${PARA_RIGHT}"`) + out.slice(tagEnd); } }
   T = tablesOf(out);

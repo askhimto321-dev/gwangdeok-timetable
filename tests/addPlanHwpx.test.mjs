@@ -36,7 +36,9 @@ test("한글 양식 채우기: 제목 · 담당교사 · 학점 줄 · 시수 ·
   assert.equal(files[0].name, "mimetype");
   const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
   const t = texts(xml);
-  assert.ok(t.includes("경제") && t.includes("교사가, 교사나"));
+  assert.ok(t.includes("경제") && t.some(x => x.trim() === "교사가, 교사나"));
+  // 담당교사: 이름은 '◦담당교사:'와 같은 run(같은 글자 모양) 안에
+  assert.match(xml, /<hp:run charPrIDRef="(\d+)">(?:<hp:t>[^<]*<\/hp:t>)*<hp:t>담당교사:<\/hp:t><hp:t> 교사가, 교사나<\/hp:t><\/hp:run>/);
   assert.ok(t.includes("( 4 )") && t.includes("보충 &lt;과제&gt;"));
   assert.equal(xml.includes('type="MEMO"'), false);
   const last = xml.slice(xml.lastIndexOf("<hp:tbl"));
