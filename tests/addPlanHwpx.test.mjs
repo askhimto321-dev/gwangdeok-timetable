@@ -64,3 +64,13 @@ test("합본: 과목마다 구역 하나 · 목록 · 구역 수", async () => {
   assert.match(dec.decode(files.find(f => f.name === "Contents/header.xml").bytes), /secCnt="3"/);
   assert.ok(dec.decode(files.find(f => f.name === "Contents/section1.xml").bytes).includes("<hp:t>미적분Ⅰ</hp:t>"));
 });
+
+test("글씨 검정 · '라.' 새 쪽", async () => {
+  const files = await unzip(await buildAddPlanHwpx(template, { ...freshPlan("경제", 4, "가"), year: 2026, sem: 2, grade: 2 }));
+  const dec = new TextDecoder();
+  const head = dec.decode(files.find(f => f.name === "Contents/header.xml").bytes);
+  assert.ok(!/textColor="#(?!000000")[0-9A-Fa-f]{6}"/.test(head));
+  const xml = dec.decode(files.find(f => f.name === "Contents/section0.xml").bytes);
+  const i = xml.indexOf("라. 추가학습 내용");
+  assert.match(xml.slice(xml.lastIndexOf("<hp:p ", i), i), /pageBreak="1"/);
+});
