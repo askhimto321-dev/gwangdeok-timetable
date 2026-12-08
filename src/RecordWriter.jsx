@@ -12,7 +12,6 @@ import { booksForAssignment } from "./lessonStamps.js";
 import { loadExamples, exampleGroupFor, examplesFor, EXAMPLE_GROUPS } from "./sehtukExamples.js";
 import { loadStandards, matchStandardSubject, resolveStandardSubject, findStandards, standardLine } from "./standards2022.js";
 import TourGuide from "./TourGuide.jsx";
-import DetailHero from "./DetailHero.jsx";
 import { recordWindow } from "./recordDeadlines.js";
 import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, parseCheckSheet, parseEventSheets, mergeEventItems, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
 
@@ -1813,13 +1812,23 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
   return <ReadOnlyContext.Provider value={readOnly}><div className={`krw${readOnly ? " is-readonly" : ""}`}>
     <style>{CSS}</style>
     {readOnly && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
-    {(() => { const w = recordWindow(); const before = w.toStart > 0, after = w.toEnd < 0; const label = before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`;
-      return <DetailHero tone="w" chip={`${grade}학년 · ${semester === "sem2" ? "2학기" : "1학기"}`} chipIcon={<FileText aria-hidden="true" />} title="생기부 업무" sub="칸마다 자동 저장 · 나이스 바이트 · 2026 기재요령 점검"
-        ring={{ value: before ? 0 : after ? 100 : w.pct, label, small: before ? "시작" : after ? "끝" : "마감", aria: `생기부 제출 ${w.from}부터 ${w.to}까지` }}
-        line={{ from: `${w.from} 제출 시작`, to: `${w.to} 마감`, pct: before ? 0 : after ? 100 : w.pct, hot: !before && !after && w.toEnd <= 3, mark: before ? false : "오늘" }}
-        stats={[["담임 반", `${canHomeroom ? classOptions.length : 0}개`], ["과세특 반", `${books.length}개`], ["제출 마감", w.to, !after && w.toEnd <= 3]]} />; })()}
-    <header className="krw-head is-hero">
-      <div className="t"><b>생기부 업무 <span className="krw-scope-pill">{grade}학년 · {semester === "sem2" ? "2학기" : "1학기"}</span></b><small>칸마다 자동 저장 · 나이스 바이트 계산 · 2026 기재요령 점검 · 학년·학기는 위쪽에서 바꿔요</small></div>
+    <header className="krw-head is-top">
+      {(() => { const w = recordWindow(); const day = 86400000; const before = w.toStart > 0, after = w.toEnd < 0;
+        const days = []; for (let t = w.start; t <= w.end; t += day) days.push(t);
+        const wk = "일월화수목금토";
+        return <div className="krw-dl">
+          <div className="tt">
+            <span className="sc">{grade}학년 · {semester === "sem2" ? "2학기" : "1학기"}</span>
+            <h2>생기부 업무</h2>
+            <p>담임 {canHomeroom ? classOptions.length : 0}반 · 과세특 {books.length}반 · 칸마다 자동 저장</p>
+          </div>
+          <div className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`} aria-label={before ? `제출 시작까지 ${w.toStart}일` : after ? "제출 기간 끝" : `제출 마감까지 ${w.toEnd}일`}>
+            <b>{before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`}</b>
+            <span>{before ? `${w.from} 제출 시작` : `${w.to} 제출 마감`}</span>
+          </div>
+          <ol className="days" aria-label={`제출 기간 ${w.from}부터 ${w.to}까지`}>{days.map(t => { const d = new Date(t); const state = t < w.today ? "done" : t === w.today ? "today" : "next"; const off = d.getDay() === 0 || d.getDay() === 6;
+            return <li key={t} className={`is-${state}${off ? " is-off" : ""}${t === w.end ? " is-end" : ""}${t === w.start ? " is-start" : ""}`}><small>{wk[d.getDay()]}</small><b>{d.getDate()}</b>{t === w.today ? <em>오늘</em> : t === w.end ? <em>마감</em> : t === w.start ? <em>시작</em> : null}</li>; })}</ol>
+        </div>; })()}
       <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={`t-${key}`} onClick={() => pick(setTab, "kd_rec_tab_v1")(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
     </header>
     {tab !== "grade" && <TourGuide id="records-v6" steps={TOUR_STEPS} startToken={tourToken} />}
@@ -1855,15 +1864,6 @@ const CSS = `
 .krw-evprev b{text-decoration:none;display:inline-block;margin-right:4px;color:#a15c00}
 td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-head.is-hero{padding:6px}.krw-head.is-hero::before,.krw-head.is-hero .t{display:none}.krw-head.is-hero .krw-tabs{flex:1}.krw-head.is-hero .krw-tabs button{flex:1}
-/* 머리 띠 아래 탭: 검은 판 대신 머리 띠와 같은 밝은 판 + 생기부 파랑(띠와 한 묶음으로 보이게) */
-.krw-head.is-hero{background:var(--kdn-surface-2,#f2f4f6);border:1px solid color-mix(in srgb,#2457c5 18%,var(--kdn-line,#e5e8eb));color:var(--kdn-ink,#191f28)}
-.krw-head.is-hero .krw-tabs{background:transparent;padding:0}
-.krw-head.is-hero .krw-tabs button{color:var(--kdn-ink-soft,#4e5968)}
-.krw-head.is-hero .krw-tabs button small{color:var(--kdn-muted,#6b7684);opacity:1}
-.krw-head.is-hero .krw-tabs button[aria-selected="true"]{background:var(--kdn-surface,#fff);color:#2457c5;box-shadow:0 1px 3px rgba(16,24,40,.1),inset 0 -2px 0 #2457c5}
-.krw-head.is-hero .krw-tabs button[aria-selected="true"] b{color:#2457c5}
-.krw-head.is-hero .krw-tabs button:not([aria-selected="true"]):hover{background:color-mix(in srgb,#2457c5 6%,transparent);color:var(--kdn-ink,#191f28)}
-
 .krw>.kdhx{margin:0 0 10px}
 .krw-tabs button{display:grid;gap:1px;justify-items:start;padding:9px 18px;border:0;border-radius:12px;background:transparent;font:inherit;color:#cfccc5;cursor:pointer;text-align:left}
 .krw-tabs button b{font-size:15px;font-weight:800}.krw-tabs button small{font-size:11.5px;opacity:.85}
