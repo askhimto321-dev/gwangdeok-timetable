@@ -117,12 +117,16 @@ export function fillSection(xml, plan) {
     // '◦담당교사: 이름'을 한 칸 · 한 글자 모양(같은 run)으로: 이름이 따로 튀지 않게. 둘째 칸은 비우고 아주 좁게, 표 전체는 쪽 오른쪽 끝에
     const names = String(plan.teachers || "");
     const labW = Number((row.slice(...c[0]).match(/<hp:cellSz width="(\d+)"/) || [])[1]) || 7206;
-    const nameW = [...names].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 560 : 1060), 0) + 400;
+    // 12pt 굵은 글씨 기준 넉넉히: 한글 · 기호 1250, 영문 · 숫자 · 빈칸 · 문장부호 700 (칸 안쪽 여백 1020 포함)
+    const textW = t => [...t].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 700 : 1250), 0);
+    const fullW = textW(` ◦담당교사: ${names}`) + 1020 + 900;
+    const nameW = Math.max(0, Math.min(fullW, 47000) - labW); // 쪽 글 너비(약 48000)를 넘지 않게, 넘치면 SQUEEZE가 한 줄로 맞춤
     let lab = row.slice(...c[0]);
     lab = lab.replace(/(<hp:t>담당교사:<\/hp:t>)(<hp:t>[^<]*<\/hp:t>)?/, `$1<hp:t> ${esc(names)}</hp:t>`)
       .replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, "")
       .replace(/(<hp:p\b[^>]*?)paraPrIDRef="\d+"/, `$1paraPrIDRef="${PARA_RIGHT}"`)
-      .replace(/(<hp:cellSz width=")\d+"/, `$1${labW + nameW}"`);
+      .replace(/(<hp:cellSz width=")\d+"/, `$1${labW + nameW}"`)
+      .replace(/(<hp:subList\b[^>]*?)lineWrap="\w+"/, '$1lineWrap="SQUEEZE"');
     row = splice(row, c[0], lab); c = cellsOf(row);
     row = splice(row, c[1], setCellText(row.slice(...c[1]), "").replace(/(<hp:cellSz width=")\d+"/, '$1300"').replace(/(<hp:cellMargin left=")\d+(" right=")\d+"/, '$10$20"'));
     tbl = splice(tbl, r, row).replace(/(<hp:sz width=")\d+(" widthRelTo)/, `$1${labW + nameW + 300}$2`);
