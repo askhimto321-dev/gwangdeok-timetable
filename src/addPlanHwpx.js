@@ -21,15 +21,15 @@ export const MEMO_GUIDE = [
 ];
 
 // 과목 하나의 기본 계획(학점대로 자동 배정)
-// 시수 구성: 학점표대로(정서 + 보충과제 + 온라인) · 보충과제만 · 보충과제 + 정서 지원
-export const SPLIT_MODES = [["base", "학점표대로"], ["task", "보충과제만"], ["taskEmo", "보충과제 + 정서"]];
-export function splitFor(credit, mode = "base") {
-  const total = hoursOf(credit);
-  if (mode === "task") return { emo: 0, task: total, online: 0 };
-  if (mode === "taskEmo") { const emo = defaultSplit(credit).emo; return { emo, task: total - emo, online: 0 }; }
+// 시수 구성: 정서적 지원은 늘 학점 상한(4·3학점 4, 2학점 3, 1학점 1)으로 고정, 나머지를 보충과제 · 온라인으로 어떻게 채울지
+export const SPLIT_MODES = [["mix", "보충과제 + 온라인"], ["task", "보충과제만"], ["online", "온라인만"]];
+export function splitFor(credit, mode = "mix") {
+  const total = hoursOf(credit), emo = Math.min(EMO_CAP[Number(credit)] ?? 4, total), rest = total - emo;
+  if (mode === "task" || mode === "taskEmo") return { emo, task: rest, online: 0 };
+  if (mode === "online") return { emo, task: 0, online: rest };
   return defaultSplit(credit);
 }
-export function freshPlan(subject, credit = 4, teachers = "", mode = "base") {
+export function freshPlan(subject, credit = 4, teachers = "", mode = "mix") {
   const c = Number(credit) || 4; const split = splitFor(c, mode);
   return { subject, credit: c, teachers, mode, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중", emoWhen: "12월 31일(목) 1-4교시" };
 }
