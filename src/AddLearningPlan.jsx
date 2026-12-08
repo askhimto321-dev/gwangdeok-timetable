@@ -2,7 +2,7 @@
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, StickyNote, Trash2, Wand2, X } from "lucide-react";
+import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, DEFAULT_EMO_TOPIC, MEMO_GUIDE, hoursOf, defaultSplit, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 
@@ -12,6 +12,7 @@ const METHOD_TONE = { emo: "m", task: "g", online: "w" };
 export default function AddLearningPlan({ year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], by = "", showToast = () => {} }) {
   const [all, setAll] = useState(null);
   const [subject, setSubject] = useState(subjects[0] || "");
+  const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const timer = useRef(0);
@@ -96,20 +97,21 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
   return <section className="kpa-card kap"><style>{CSS}</style>
-    <div className="kap-subjects" role="tablist" aria-label="과목">{subjects.map(s => <button key={s} type="button" data-kdn-bare role="tab" aria-selected={s === subject} onClick={() => setSubject(s)}>{done(s) && <Check size={13} strokeWidth={3} aria-label="다 적음" />}{s}</button>)}
-      {!subjects.length && <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
-      <span className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></span>
-      <span className="kap-save">{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" ? "저장됨" : saved === "error" ? "저장 실패" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span>
-    </div>
+    <aside className="kap-side" aria-label="과목">
+      <div className="hd"><b>과목</b><span>다 적음 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
+      {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
+      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => setSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수</small></button></li>; })}</ul>
+        : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
+      <div className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></div>
+    </aside>
+    <div className="kap-main">
+    <div className="kap-title"><b>{subject || "과목"}</b><span className="kap-save">{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" ? "저장됨" : saved === "error" ? "저장 실패" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span><span className="sp" /><button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button><button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button></div>
     <div className="kap-bar">
-      <span className="kap-prog" title="빈 곳 없이 다 적은 과목">다 적음 <b>{subjects.filter(done).length}</b> / {subjects.length}</span>
       <button type="button" data-kdn-bare className="kap-b" onClick={makeAll} disabled={!subjects.length}><Wand2 size={15} /> 전체 과목 학점대로 만들기</button>
       <button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(v => !v)} aria-expanded={memoOpen}><StickyNote size={15} /> 양식 메모 {MEMO_GUIDE.length}</button>
       <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>
       <span className="sp" />
-      <button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button>
       <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>
-      <button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>
     </div>
     {preview && <PlanPreview plan={{ ...plan, year, sem, grade }} onClose={() => setPreview(false)} onDownload={download} />}
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
@@ -154,6 +156,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
         {noTopic.length > 0 && <div className="row"><span className="tag">학습 내용</span><span className="chips">{noTopic.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "topic")}>{i + 1}시수</button>)}</span></div>}
         {noLink.length > 0 && <div className="row"><span className="tag">콘텐츠 링크</span><span className="chips">{noLink.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "link")}>{i + 1}시수</button>)}</span></div>}
       </div>; })()}
+    </div>
   </section>;
 }
 
@@ -213,12 +216,30 @@ const PV_CSS = `
 const CSS = `
 .kap{display:grid;gap:12px}
 .kap-load{display:flex;gap:8px;align-items:center;margin:0;color:var(--kis)}
-.kap-subjects{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.kap-subjects>button[role=tab]{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);border-radius:999px;background:var(--ks);font:inherit;font-size:14px;font-weight:600;color:var(--kis);cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
-.kap-subjects>button[role=tab][aria-selected=true]{background:var(--ki);border-color:var(--ki);color:var(--ks)}
-.kap-subjects>button[role=tab] svg{color:#13804f}.kap-subjects>button[role=tab][aria-selected=true] svg{color:#5fd39a}
-.kap-reset{margin-left:auto;display:inline-flex;gap:4px}
-.kap-reset button{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#b42318;cursor:pointer}
+.kap{grid-template-columns:230px minmax(0,1fr)!important;align-items:start;gap:0!important;padding:0!important;overflow:hidden}
+.kap-side{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start;align-self:stretch;min-width:0;padding:16px 12px;border-right:1px solid color-mix(in srgb,var(--ki) 10%,transparent);background:color-mix(in srgb,var(--ki) 3%,var(--ks))}
+.kap-side .hd{display:flex;align-items:baseline;justify-content:space-between;padding:0 6px}
+.kap-side .hd b{font-size:15px}.kap-side .hd span{font-size:13px;color:var(--km)}.kap-side .hd em{font-style:normal;font-weight:800;color:#13804f}
+.kap-find{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);background:var(--ks);color:var(--km)}
+.kap-find input{flex:1;min-width:0;width:100%;border:0!important;outline:0;background:transparent!important;font:inherit;font-size:14px;color:var(--ki);height:auto!important;padding:0!important}
+.kap-find button{display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--km);cursor:pointer}
+.kap-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0;padding:0;list-style:none;max-height:560px;overflow:auto}
+.kap-list button{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14.5px;font-weight:600;color:var(--kis);text-align:left;cursor:pointer;transition:background-color .15s ease}
+.kap-list button:hover{background:color-mix(in srgb,var(--ki) 6%,var(--ks))}
+.kap-list button[aria-selected=true]{background:var(--ki);color:var(--ks)}
+.kap-list button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kap-list button small{font-size:12px;font-weight:600;color:var(--km);font-variant-numeric:tabular-nums}
+.kap-list button[aria-selected=true] small{color:color-mix(in srgb,var(--ks) 70%,transparent)}
+.kap-list i{display:grid;place-items:center;width:18px;height:18px;border-radius:999px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ki) 25%,transparent);color:#fff}
+.kap-list i.wip{box-shadow:inset 0 0 0 1.5px #d98a00;background:radial-gradient(circle,#f0a500 0 3px,transparent 3.5px)}
+.kap-list i.ok{background:#13804f;box-shadow:none}
+.kap-main{display:grid;gap:12px;min-width:0;padding:16px 18px 18px}
+.kap-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}.kap-title .sp{flex:1}
+.kap-title b{font-size:18px;font-weight:800}
+.kap-reset{display:grid;gap:2px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--ki) 10%,transparent)}
+.kap-reset button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#b42318;cursor:pointer}
+@media (max-width:900px){.kap{grid-template-columns:1fr!important}.kap-side{border-right:0;border-bottom:1px solid color-mix(in srgb,var(--ki) 10%,transparent)}.kap-list{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-height:240px}}
+@media (prefers-reduced-motion:reduce){.kap-list button{transition:none}}
 .kap-reset button:hover{background:#fdecea}.kap-reset button:disabled{opacity:.4;cursor:default;background:transparent}
 .kap-save{font-size:13px;color:var(--kis)}
 .kap-dl{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:10px;background:#2457c5;font:inherit;font-size:14px;font-weight:700;color:#fff;cursor:pointer;transition:transform .16s cubic-bezier(.23,1,.32,1),filter .15s ease}
