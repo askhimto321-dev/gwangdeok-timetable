@@ -1347,6 +1347,27 @@ const CLASS_GRADE_CSS = `
 .cg-bar b{font-size:13px;text-align:center;line-height:1.15}.cg-bar b small{display:block;margin:0;font-size:10.5px}
 .cg-axis span{font-size:10.5px;white-space:normal;line-height:1.15;word-break:keep-all}
 }
+/* 표 통일(사용자 규칙): 칸마다 1px 선 · 가운데 정렬 · 몸통 글자 15px 한 크기 · 강조는 굵기·색으로 */
+.cg-table th,.cg-table td,.cg-sjt th,.cg-sjt td{border-right:1px solid var(--kdn-line,#e3e6ec)!important;border-bottom:1px solid var(--kdn-line,#e3e6ec)!important;text-align:center!important;vertical-align:middle}
+.cg-table tr>*:last-child,.cg-sjt tr>*:last-child{border-right:0!important}
+.cg-table tbody tr:last-child td{border-bottom:0!important}
+.cg-table thead th{height:auto;padding:10px 10px!important;font-size:13.5px!important;font-weight:700!important;color:var(--kdn-ink-soft,#3a4150)!important;background:var(--kdn-surface-2,#f4f5f7)!important}
+.cg-table thead th.res,.cg-sjt thead th.sem{background:#fdeee5!important;color:#8f3a0c!important}
+.cg-sjt thead th.sem span{color:#8f3a0c!important}.cg-sjt thead th.sem b{color:#7a2a08!important}
+.cg-table tbody td{height:50px;padding:8px 10px!important;font-size:15px!important;font-weight:600;color:var(--kdn-ink,#1f2430)}
+.cg-table td.cg-sj-dim{font-size:15px!important;font-weight:500!important;color:var(--kdn-ink-soft,#4b5263)!important}
+.cg-table td.cg-sj-name{font-size:15px!important;font-weight:700!important}
+.cg-table .cg-big,.cg-table td.c .cg-big{display:inline-flex;font-size:16px!important;font-weight:800}
+.cg-table td.cg-conv{font-size:15px!important;font-weight:600!important}
+.cg-semtable td.cg-semcell b,.cg-semtable td.cg-semcell.last b{display:inline;font-size:15px!important}
+.cg-semtable td.cg-semcell.last b{font-weight:800}
+.cg-semtable td.cg-semcell em{display:inline;margin:0 0 0 6px!important;font-size:12.5px!important}
+.cg-sjt td.cg-sj-num,.cg-sjt td.cg-sj-rk b,.cg-sjt td.cg-sj-gr{font-size:15px!important}
+.cg-sjt td.cg-sj-rk{white-space:nowrap}.cg-sjt td.cg-sj-rk small{font-size:12.5px!important}
+.cg-table .cg-rank,.cg-table .cg-sj-rank{font-size:14px!important;height:28px!important}
+.cg-table .cg-rank small{font-size:11px}
+.cg-gchip{display:inline-grid;place-items:center;min-width:28px;height:26px;padding:0 6px;border-radius:7px;font-size:14px;font-weight:800}
+.cg-table tbody tr:hover td{background:color-mix(in srgb,#f08c2e 6%,var(--kdn-surface,#fff))!important}
 `;
 // 교과 조합 4개. 개별 과목(공통국어1·문학 등)은 'subj:과목명' 지표로 따로 고릅니다.
 const CLASS_METRICS = [["overall", "전교과"], ["coreAll", "국수영사과"], ["coreSocial", "국수영사"], ["coreScience", "국수영과"]];
@@ -1969,11 +1990,11 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
         {semCols.map(key => { const rec = subjectRecordOf(row, subjectName, key); if (!rec) return <td key={key} colSpan={4} className="gstart cg-sj-miss">미수강</td>; const ach = String(rec.achievement || "").trim(); return <React.Fragment key={key}>
           <td className="gstart cg-sj-num">{formatRawScore(rec)}</td>
           <td className="cg-sj-rk"><b>{String(rec.rank ?? "").trim() || "-"}</b>{rec.classSize ? <small> / {rec.classSize}</small> : null}</td>
-          <td className="cg-sj-gr">{getSubjectGrade(rec) ?? "-"}</td>
+          <td className="cg-sj-gr">{getSubjectGrade(rec) != null ? rawColors(() => <span className="cg-gchip" style={{ background: cgTone(getSubjectGrade(rec), 5), color: [3, 4].includes(getSubjectGrade(rec)) ? "#2b2f36" : "#fff" }}>{getSubjectGrade(rec)}</span>) : "-"}</td>
           <td>{ach ? <span className={`cg-ach a-${ach.charAt(0)}`}>{ach}</span> : "-"}</td>
         </React.Fragment>; })}
       </tr>; })}</tbody></table></div> : <div className="cg-table-wrap is-sticky"><table className="cg-table cg-semtable"><colgroup><col style={{ width: 70 }} /><col style={{ width: 84 }} /><col style={{ width: 130 }} /><col style={{ width: 110 }} />{showConverted && <col style={{ width: 92 }} />}<col style={{ width: 190 }} />{semCols.map(key => <col key={key} />)}</colgroup>
-      <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c" rowSpan={2}>9등급 환산</th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>추이 · 직전 대비</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
+      <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c res" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c res" rowSpan={2}>9등급 환산</th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>추이 · 직전 대비</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
       <tr className="h2">{semCols.length ? semCols.map((key, index) => { const [y, t] = key.split("-"); return <th key={key} data-x-heads={JSON.stringify([`${y}학년 ${t}학기`, `${y}학년 ${t}학기 변화량(+ 상승)`])} className={`c cg-semhead y${y} t${t}${index && t === "1" ? " ybreak" : ""}`}><span>{y}학년 {t}학기</span></th>; }) : <th className="c" data-x-span={2}>-</th>}</tr></thead>
       <tbody>{ordered.map(row => { const v = val(row); const rank = ranked.get(row.sid); return <tr key={row.sid}>
         <td className="c" data-x={rank || ""}>{rank ? <span className={`cg-rank${rank <= 3 ? " top" : ""}`}>{rank}<small>위</small></span> : "-"}</td>
@@ -2151,6 +2172,78 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
   </div>;
 }
 
+// 모의고사 요약판: 응시(표 + 응시·미응시 막대) | 총점(평균·중앙값·최고·최저 표) | 총점 분포 막대. 반 성적 요약판과 같은 모양.
+function MockBoard({ present = [], absent = [], title = "", round = "" }) {
+  const all = present.length + absent.length;
+  const rate = all ? Math.round((present.length / all) * 100) : 0;
+  const totals = present.map(row => Number(row.total)).filter(Number.isFinite).sort((a, b) => a - b);
+  const mean = totals.length ? totals.reduce((sum, v) => sum + v, 0) / totals.length : null;
+  const median = totals.length ? (totals.length % 2 ? totals[(totals.length - 1) / 2] : (totals[totals.length / 2 - 1] + totals[totals.length / 2]) / 2) : null;
+  const f1 = v => (v == null ? "-" : Number(v).toFixed(1).replace(/\.0$/, ""));
+  // 총점 분포: 최저~최고를 8칸으로(칸 너비는 10점 단위로 맞춤)
+  const lo = totals.length ? Math.floor(totals[0] / 10) * 10 : 0, hi = totals.length ? Math.ceil((totals[totals.length - 1] + 0.001) / 10) * 10 : 0;
+  const step = Math.max(10, Math.ceil((hi - lo) / 8 / 10) * 10);
+  const bins = []; for (let x = lo; x < hi; x += step) bins.push([x, x + step]);
+  const counts = bins.map(([a, b], i) => totals.filter(v => v >= a && (v < b || (i === bins.length - 1 && v <= b))).length);
+  const maxCount = Math.max(1, ...counts);
+  const meanX = mean == null || !bins.length ? null : ((mean - lo) / (bins.length * step)) * 100;
+  return <div className="mk-board">
+    <section className="mk-bp">
+      <h4>{title} <span>{round}</span></h4>
+      <table className="mk-bt">
+        <thead><tr><th className="hl">응시</th><th>미응시</th><th>응시율</th></tr></thead>
+        <tbody><tr><td className="hl">{present.length}<small>명</small></td><td className={absent.length ? "warn" : ""}>{absent.length}<small>명</small></td><td>{rate}<small>%</small></td></tr></tbody>
+      </table>
+      <div className="mk-rate" title={`${all}명 중 ${present.length}명 응시`}><i style={{ width: `${rate}%` }} />{absent.length > 0 && <b style={{ width: `${100 - rate}%` }} />}</div>
+    </section>
+    <section className="mk-bp">
+      <h4>총점</h4>
+      <table className="mk-bt">
+        <thead><tr><th className="hl">평균</th><th>중앙값</th></tr></thead>
+        <tbody><tr><td className="hl">{f1(mean)}</td><td>{f1(median)}</td></tr></tbody>
+        <thead><tr><th>최고</th><th>최저</th></tr></thead>
+        <tbody><tr><td>{f1(totals[totals.length - 1])}</td><td>{f1(totals[0])}</td></tr></tbody>
+      </table>
+    </section>
+    <section className="mk-bp is-dist">
+      <h4>총점 분포 <span>{totals.length}명</span></h4>
+      {bins.length ? <><div className="mk-dist" style={{ "--n": bins.length }}>{bins.map(([a], i) => <div key={a} className="b" title={`${a}~${a + step}점 ${counts[i]}명`}><span className="c">{counts[i] || ""}</span><i style={{ height: `${(counts[i] / maxCount) * 100}%`, opacity: 0.35 + 0.65 * (i + 1) / bins.length }} /></div>)}</div>
+        <div className="mk-dist-x" style={{ "--n": bins.length }}>{bins.map(([a]) => <span key={a}>{a}</span>)}{meanX != null && <b className="avp" style={{ left: `${meanX}%` }}>평균 {f1(mean)}</b>}</div></> : <p className="mk-empty">점수가 없어요</p>}
+    </section>
+  </div>;
+}
+const MOCK_BOARD_CSS = `
+.mk-board{display:grid;grid-template-columns:minmax(260px,1fr) minmax(220px,.8fr) minmax(320px,1.4fr);margin:0 0 16px;border:1px solid var(--kdn-line,#e3e6ec);border-radius:18px;background:var(--kdn-surface,#fff);overflow:hidden;font-variant-numeric:tabular-nums}
+.mk-bp{display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px 22px 20px}
+.mk-bp+.mk-bp{border-left:1px solid var(--kdn-line,#e3e6ec)}
+.mk-bp h4{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;font-size:15px;font-weight:800;color:var(--kdn-ink,#1f2430)}
+.mk-bp h4 span{font-size:13px;font-weight:600;color:var(--kdn-muted,#6b7280)}
+.mk-bt{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;border:1px solid var(--kdn-line,#e3e6ec);border-radius:12px;overflow:hidden}
+.mk-bt th,.mk-bt td{text-align:center;border-left:1px solid var(--kdn-line,#e3e6ec)}
+.mk-bt tr>*:first-child{border-left:0}
+.mk-bt th{height:32px;font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#4b5263);background:var(--kdn-surface-2,#f4f5f7)}
+.mk-bt th.hl{background:#efe9ff;color:#5b21b6}
+.mk-bt td{height:46px;font-size:18px;font-weight:800;color:var(--kdn-ink,#1f2430)}
+.mk-bt td.hl{font-size:22px;color:#6d28d9;background:#faf8ff}
+.mk-bt td.warn{color:#c0262d}
+.mk-bt td small{margin-left:2px;font-size:13px;font-weight:600;color:var(--kdn-muted,#6b7280)}
+.mk-bt tbody+thead th,.mk-bt thead+tbody td{border-top:1px solid var(--kdn-line,#e3e6ec)}
+.mk-rate{display:flex;margin-top:auto;height:10px;gap:2px;border-radius:999px;overflow:hidden;background:var(--kdn-surface-2,#eef0f4)}
+.mk-rate i{background:#6d28d9}.mk-rate b{background:#c0262d}
+.mk-dist{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;align-items:end;flex:1;min-height:110px;padding-top:18px;border-bottom:1px solid var(--kdn-line,#d6d9df)}
+.mk-dist .b{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.mk-dist .b i{display:block;width:100%;max-width:34px;min-height:2px;border-radius:5px 5px 0 0;background:#6d28d9}
+.mk-dist .c{font-size:13px;font-weight:800;color:var(--kdn-ink,#1f2430);line-height:1.5}
+.mk-dist-x{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;margin-top:-6px;padding-bottom:26px}
+.mk-dist-x span{font-size:12.5px;color:var(--kdn-muted,#6b7280);text-align:left}
+.mk-dist-x .avp{position:absolute;bottom:0;transform:translateX(-50%);padding:1px 8px;border-radius:999px;background:#6d28d9;color:#fff;font-size:12.5px;font-weight:800;white-space:nowrap}
+.mk-dist-x .avp::before{content:"";position:absolute;left:50%;top:-5px;margin-left:-4px;border:4px solid transparent;border-top:0;border-bottom:5px solid #6d28d9}
+.mk-empty{margin:auto;font-size:14px;color:var(--kdn-muted,#6b7280)}
+:root[data-kd-ui="dark"] .mk-bt th.hl{background:#2a2140;color:#d9ccff}:root[data-kd-ui="dark"] .mk-bt td.hl{background:#1d1729;color:#c4a8ff}
+:root[data-kd-ui="dark"] .mk-dist .b i,:root[data-kd-ui="dark"] .mk-rate i{background:#9b7bff}:root[data-kd-ui="dark"] .mk-dist-x .avp{background:#7c5cf0}:root[data-kd-ui="dark"] .mk-dist-x .avp::before{border-bottom-color:#7c5cf0}
+@media (max-width:1000px){.mk-board{grid-template-columns:1fr 1fr}.mk-bp.is-dist{grid-column:1/-1;border-left:0;border-top:1px solid var(--kdn-line,#e3e6ec)}}
+@media (max-width:640px){.mk-board{grid-template-columns:1fr}.mk-bp+.mk-bp{border-left:0;border-top:1px solid var(--kdn-line,#e3e6ec)}}
+`;
 export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange, gradeOptions = [] }) {
   const entryYear = entryYearForGrade(gdb.cohortSettings, currentGrade);
   // 현재 학년까지의 누적 회차를 모두 보여줍니다. 예: 2학년은 1학년 3·6·9·10월도 함께 조회.
@@ -2322,12 +2415,6 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
     { key: "subjects", label: "과목별" },
     { key: "classes", label: "반별 비교", count: classSummaries.length },
   ];
-  const stats = [
-    { label: "응시", value: `${presentRows.length}명` },
-    { label: "미응시", value: `${absentRows.length}명`, warn: absentRows.length > 0 },
-    { label: "평균 총점", value: totalAverage(presentRows) ?? "-" },
-    { label: "최고 총점", value: presentRows.find(row => row.total != null)?.total ?? "-" },
-  ];
   const gradeBadge = grade => grade ? <span className={`mk-g mk-gc g${grade}`}>{grade}</span> : null;
   const pick = (label, value, onChange, options) => <label className="mk-pick"><span>{label}</span><select value={value} onChange={event => onChange(event.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>;
   const classOptions = [["all", "전체"], ...classes.map(value => [value, `${value}반`])];
@@ -2339,7 +2426,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
 
   return (
     <div className="kdn-mock mk" ref={mkRootRef}>
-      <style dangerouslySetInnerHTML={{ __html: MOCK_CHART_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: MOCK_CHART_CSS + MOCK_BOARD_CSS }} />
       <section className="mk-top">
         <div className="mk-top-row">
           <div className="mk-title"><b>모의고사 분석</b><span>{entryYear}년 입학생 · {MOCK_MONTH_LABELS[mockKey] || ""}</span></div>
@@ -2358,10 +2445,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
           </nav>
         </div>
       </section>
-      {(() => { const all = presentRows.length + absentRows.length; const rate = all ? Math.round((presentRows.length / all) * 100) : 0;
-        return <DetailHero compact className="is-row" tone="p" chip={`${entryYear}년 입학생 · ${currentGrade}학년`} chipIcon={<BarChart3 aria-hidden="true" />} title={`${MOCK_MONTH_LABELS[mockKey] || ""} 모의고사`} sub={`회차 ${available.length}개 중 ${available.indexOf(mockKey) + 1}번째`}
-          ring={{ value: rate, label: `${rate}%`, small: "응시", aria: `${all}명 중 ${presentRows.length}명 응시` }}
-          stats={stats.map(item => [item.label, item.value, !!item.warn])} />; })()}
+      <MockBoard present={presentRows} absent={absentRows} title={`${MOCK_MONTH_LABELS[mockKey] || ""} 모의고사`} round={`${available.indexOf(mockKey) + 1} / ${available.length}회차`} />
 
       {analysisView === "summary" && <div className="mk-sum">
         <MockGradeTable rows={rows} cuts={cohortRecord(gdb.mockData, entryYear, mockKey)?.cuts || {}} mode={summaryMode} onMode={setSummaryMode} onPick={openSubject} />
