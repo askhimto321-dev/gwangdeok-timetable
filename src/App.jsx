@@ -3068,27 +3068,34 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
   const pick = sid => { setQ(""); onSelect(sid); };
   return <section className="no-print kdn-gs">
     <div className="kdn-gs-hero">
-      <h2>성적 · 진학</h2>
-      <div className="kdn-gs-find" role="combobox" aria-expanded={matches.length > 0} aria-haspopup="listbox">
-        <Search size={20} aria-hidden="true" />
-        <input value={q} autoComplete="off" onChange={event => { setQ(event.target.value); setHi(0); }} placeholder="학생 이름 · 학번 · 반-번호" aria-label="학생 찾기"
-          onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); setHi(i => Math.min(i + 1, matches.length - 1)); } else if (event.key === "ArrowUp") { event.preventDefault(); setHi(i => Math.max(i - 1, 0)); } else if (event.key === "Enter" && matches[hi]) pick(matches[hi].sid); else if (event.key === "Escape") setQ(""); }} />
-        <kbd title="어디서든 / 키로 위쪽 검색창">/</kbd>
-        {term && <div className="kdn-gs-list" role="listbox">{matches.length ? matches.map((st, i) => <button key={st.sid} type="button" role="option" aria-selected={i === hi} data-kdn-bare onMouseEnter={() => setHi(i)} onClick={() => pick(st.sid)}><b>{st.name}</b><span>{st.class}반 {st.number}번</span><em>{st.sid}</em></button>) : <p>찾는 학생이 없어요</p>}</div>}
+      <img className="ph" src="/school-corridor-1280.webp" alt="" aria-hidden="true" decoding="async" />
+      <div className="sh" aria-hidden="true" />
+      <div className="tx">
+        <span className="ey">{homeroom?.cls ? `${homeroom.grade}학년 ${Number(homeroom.cls)}반 담임` : "학생 성적 · 진학 상담"}</span>
+        <h2>성적 · 진학</h2>
+        <div className="kdn-gs-find" role="combobox" aria-expanded={matches.length > 0} aria-haspopup="listbox">
+          <Search size={20} aria-hidden="true" />
+          <input value={q} autoComplete="off" onChange={event => { setQ(event.target.value); setHi(0); }} placeholder="학생 이름 · 학번 · 반-번호" aria-label="학생 찾기"
+            onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); setHi(i => Math.min(i + 1, matches.length - 1)); } else if (event.key === "ArrowUp") { event.preventDefault(); setHi(i => Math.max(i - 1, 0)); } else if (event.key === "Enter" && matches[hi]) pick(matches[hi].sid); else if (event.key === "Escape") setQ(""); }} />
+          <kbd title="어디서든 / 키로 위쪽 검색창">/</kbd>
+          {term && <div className="kdn-gs-list" role="listbox">{matches.length ? matches.map((st, i) => <button key={st.sid} type="button" role="option" aria-selected={i === hi} data-kdn-bare onMouseEnter={() => setHi(i)} onClick={() => pick(st.sid)}><b>{st.name}</b><span>{st.class}반 {st.number}번</span><em>{st.sid}</em></button>) : <p>찾는 학생이 없어요</p>}</div>}
+        </div>
       </div>
     </div>
-    <div className="kdn-gs-body">
-      {tools.length > 0 && <div className="kdn-gs-card">
-        <h3>교사용 분석</h3>
-        <div className="kdn-gs-tools">{tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <button key={tool.key} type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={20} aria-hidden="true" /></i><b>{tool.label}</b><ArrowRight size={16} aria-hidden="true" /></button>; })}</div>
-      </div>}
-      {classmates.length > 0 && <div className="kdn-gs-card is-class">
-        <h3>우리 반 <span>{homeroom.grade}학년 {Number(homeroom.cls)}반 · {classmates.length}명</span></h3>
-        <div className="kdn-gs-roster">{classmates.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={st.sid}><em>{st.number}</em><b>{st.name}</b></button>)}</div>
-      </div>}
-      {recent.length > 0 && <div className="kdn-gs-card is-recent">
-        <h3>최근에 연 학생</h3>
-        <div className="kdn-gs-recent">{recent.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)}><b>{st.name}</b><span>{st.class ? `${st.class}반 ${st.number || ""}번` : st.sid}</span></button>)}</div>
+    <div className={`kdn-gs-board${recent.length ? "" : " no-recent"}`}>
+      <nav className="side" aria-label="교사용 분석">
+        <h5>교사용 분석</h5>
+        {tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <button key={tool.key} type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={17} aria-hidden="true" /></i><span>{tool.label}</span><ArrowRight size={15} aria-hidden="true" /></button>; })}
+        {!tools.length && <p className="none">열 수 있는 분석 도구가 없어요</p>}
+      </nav>
+      <div className="main">
+        <div className="top"><b>{classmates.length ? "우리 반" : "학생 고르기"}</b>{classmates.length > 0 && <span>{homeroom.grade}학년 {Number(homeroom.cls)}반 · {classmates.length}명</span>}</div>
+        {classmates.length > 0 ? <div className="kdn-gs-roster">{classmates.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={st.sid}><em>{st.number}</em><b>{st.name}</b></button>)}</div>
+          : <p className="none">위 검색창에 이름이나 학번을 넣으면 그 학생 화면이 열려요</p>}
+      </div>
+      {recent.length > 0 && <div className="rec">
+        <div className="top"><b>최근에 연 학생</b></div>
+        <ul>{recent.map(st => <li key={st.sid}><button type="button" data-kdn-bare onClick={() => onSelect(st.sid)}><i aria-hidden="true">{String(st.name).charAt(0)}</i><b>{st.name}</b><span>{st.class ? `${st.class}반 ${st.number || ""}번` : st.sid}</span></button></li>)}</ul>
       </div>}
     </div>
   </section>;
@@ -3526,7 +3533,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   const selItem = work.find(item => item.key === zoneSel) || work[0] || null;
   const WORK_META = { records: ["생기부", FileText], minimum: ["최성보", ShieldCheck], grades: ["성적", FileSpreadsheet] };
   // 짧은 기간(16일 이하) 업무는 진행선 대신 날짜 칸으로: 지난 날 · 오늘 · 마감일
-  const workDays = item => { if (!item.from || !item.to || item.to - item.from > 16 * dayMs) return null; const out = []; for (let t = item.from; t <= item.to; t += dayMs) { const d = new Date(t); const off = d.getDay() === 0 || d.getDay() === 6; out.push({ key: t, d: d.getDate(), w: WEEKDAY_KO[d.getDay()], state: t < todayStart ? "done" : t === todayStart ? "today" : "next", end: t === item.to, off }); } return out; };
+  const workDays = item => { if (!item.from || !item.to || item.to - item.from > 16 * dayMs) return null; const out = []; for (let t = item.from; t <= item.to; t += dayMs) { const d = new Date(t); const off = d.getDay() === 0 || d.getDay() === 6; out.push({ key: t, m: d.getMonth() + 1, d: d.getDate(), w: WEEKDAY_KO[d.getDay()], state: t < todayStart ? "done" : t === todayStart ? "today" : "next", end: t === item.to, off }); } return out; };
   const progressOf = item => item.steps ? Math.round((Math.max(0, stepIndex) / 3) * 100) : item.pct || 0;
   const todoCount = (needSubject ? 1 : 0) + todoDeadlines.length + (plannerOwner ? todays.slice(0, 3).length : 0);
   // H(Linear식) 업무 판: 왼쪽 보기·업무 목록 | 가운데 묶음 목록 | 오른쪽 자세히. 뜻 색(성적 주황 · 생기부 파랑 · 최성보 청록)으로 꼬리표를 칠해요.
@@ -3579,7 +3586,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
           line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7, days: workDays(selItem) } : null}
           stats={[["마감", dueOf(selItem.left), selItem.left <= 7], [selItem.steps ? "단계" : "진행", selItem.steps ? `${Math.max(0, stepIndex) + 1} / 3` : `${p}%`], ["남은 날", `${selItem.left}일`]]}
           action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>
-          {selItem.key === "records" && deadlines.length > 0 && <ul className="kdb-rc">{deadlines.slice(0, 3).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{item.d.getMonth() + 1}.{item.d.getDate()}({WEEKDAY_KO[item.d.getDay()]})</small></span><em>{item.left === 0 ? "오늘" : `D-${item.left}`}</em></li>)}</ul>}
+          {selItem.key === "records" && deadlines.filter(item => item.d.getTime() !== selItem.to).length > 0 && <ul className="kdb-rc">{deadlines.filter(item => item.d.getTime() !== selItem.to).slice(0, 3).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{item.d.getMonth() + 1}.{item.d.getDate()}({WEEKDAY_KO[item.d.getDay()]})</small></span><em>{item.left === 0 ? "오늘" : `D-${item.left}`}</em></li>)}</ul>}
           {selItem.steps && <div className="kh-steps">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={11} strokeWidth={3} /> : null}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}
         </DetailHero></div>; })()}
     </section>

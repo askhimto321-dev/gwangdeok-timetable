@@ -26,7 +26,15 @@ export default function DetailHero({ tone = "k", chip = null, chipIcon = null, t
       </svg>}
     </div>
     {(line || stats.length > 0 || action || children) && <div className="body">
-      {line?.days?.length > 0 ? <ol className="tdays" aria-label={`${line.from}부터 ${line.to}까지`} style={{ "--n": line.days.length }}>{line.days.map(day => <li key={day.key} className={`is-${day.state}${day.end ? " is-end" : ""}${day.off ? " is-off" : ""}`}><b>{day.d}</b><small>{day.state === "today" ? "오늘" : day.end ? "마감" : day.w}</small></li>)}</ol> : line && <div className="tline" aria-label={`${line.from}부터 ${line.to}까지 · ${linePct}%`}>
+      {line?.days?.length > 0 ? (() => { const n = line.days.length; const at = i => `${((i + 0.5) / n) * 100}%`; const ti = line.days.findIndex(day => day.state === "today");
+        return <div className={`tseg${ti >= 0 ? " has-today" : ""}`} aria-label={`${line.from}부터 ${line.to}까지`}>
+          {ti >= 0 && <span className="pin" style={{ left: at(ti) }}>{line.days[ti].m ? `${line.days[ti].m}.${line.days[ti].d}` : `${line.days[ti].d}일`} {line.days[ti].w}</span>}
+          <ol style={{ "--n": n }}>{line.days.map(day => <li key={day.key} className={`is-${day.state}${day.end ? " is-end" : ""}${day.off ? " is-off" : ""}`} title={`${day.d}일(${day.w})`} />)}</ol>
+          <div className="lb">
+            <span className="s">{line.from}</span>
+            <span className={`e${line.hot ? " u" : ""}`}>{line.to}</span>
+          </div>
+        </div>; })() : line && <div className="tline" aria-label={`${line.from}부터 ${line.to}까지 · ${linePct}%`}>
         <div className="trk"><i style={{ width: `${Math.max(2, linePct)}%` }} />{line.mark !== false && <b style={{ left: `${Math.max(3, Math.min(97, linePct))}%` }}>{line.mark || "오늘"}</b>}</div>
         <div className="ends"><span>{line.from}</span><span className={line.hot ? "u" : ""}>{line.to}</span></div>
       </div>}

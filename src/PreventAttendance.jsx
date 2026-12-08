@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
-import DetailHero from "./DetailHero.jsx";
 import AddLearningPlan from "./AddLearningPlan.jsx";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
@@ -128,22 +127,32 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
 
   return <div className="kpa"><style>{CSS}</style>
     {tour && <Tour steps={tourSteps} onClose={endTour} />}
-    <div className="kpa-head">
-      <div className="kpa-title"><b>출결·예방지도·추가학습</b><span>학기 중 예방지도로 미도달을 막고, 미도달이 돼도 학기 말 추가학습 이수를 쉽게 해요. </span>
-        <span className="kpa-pills"><button type="button" data-kdn-bare className={`kpa-pill${flowOpen ? " on" : ""}`} aria-expanded={flowOpen} onClick={() => setFlowOpen(v => !v)}><BookOpen size={15} /> {flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button><button type="button" data-kdn-bare className="kpa-pill kpa-tour-btn" onClick={() => setTour({ step: cur, ui })}><Compass size={15} /> 둘러보기</button></span></div>
-      <div className="kpa-meta">
-        <label><span>학기</span><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></label>
-        <label><span>마지막 수업일</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></label>
-        <div className="big"><span>남은 등교일</span><b>{endDate ? `${leftDays}일` : "-"}</b></div>
-      </div>
-    </div>
-    {sids.length > 0 && (() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
-      return <DetailHero tone="m" chip={`${grade}학년 최성보`} chipIcon={<ClipboardCheck aria-hidden="true" />} title="출결 · 예방지도 · 추가학습" sub={data.baseDate ? `출결 기준일 ${md(data.baseDate)}` : ""}
-        ring={endDate ? { value: pct, label: `${leftDays}일`, small: "등교일", aria: `학기 ${pct}% 지남 · 남은 등교일 ${leftDays}일` } : null}
-        line={startIso && endDate ? { from: md(startIso), to: `${md(endDate)} 마지막 수업`, pct, hot: leftDays <= 10 } : null}
-        stats={[["학생", `${sids.length}명`], ["미도달", `${failN}건`, failN > 0], ["위험", `${riskN}건`, riskN > 0], ["예방지도 차시", `${sessN}개`]]} />; })()}
+    {(() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
+      return <section className="kpa-hd">
+        <div className="band">
+          <div className="lead">
+            <span className="ey">{year}학년도 {sem}학기 · {grade}학년 최성보</span>
+            <div className="left"><b>{endDate ? leftDays : "-"}</b><span>일</span><em>남은 등교일</em></div>
+            {startIso && endDate && <div className="prog" title={`학기 ${pct}% 지남`}><span>{md(startIso)}</span><i><u style={{ width: `${Math.max(2, pct)}%` }} /></i><span>{md(endDate)} 마지막 수업</span></div>}
+          </div>
+          <div className="ctl">
+            <div className="kpa-meta">
+              <label><span>학기</span><select value={sem} onChange={e => setSem(e.target.value)}><option value="1">{year}학년도 1학기</option><option value="2">{year}학년도 2학기</option></select></label>
+              <label><span>마지막 수업일</span><input type="date" value={endDate || ""} onChange={e => save(v => ({ ...v, endDate: e.target.value }))} /></label>
+            </div>
+            <span className="kpa-pills"><button type="button" data-kdn-bare className={`kpa-pill${flowOpen ? " on" : ""}`} aria-expanded={flowOpen} onClick={() => setFlowOpen(v => !v)}><BookOpen size={15} /> {flowOpen ? "흐름 접기" : "전체 흐름 보기"}</button><button type="button" data-kdn-bare className="kpa-pill kpa-tour-btn" onClick={() => setTour({ step: cur, ui })}><Compass size={15} /> 둘러보기</button></span>
+          </div>
+        </div>
+        {sids.length > 0 && <dl className="nums">
+          <div><dt>학생</dt><dd>{sids.length}<small>명</small></dd></div>
+          <div className={failN ? "bad" : ""}><dt>미도달</dt><dd>{failN}<small>건</small></dd></div>
+          <div className={riskN ? "warn" : ""}><dt>위험</dt><dd>{riskN}<small>건</small></dd></div>
+          <div><dt>예방지도 차시</dt><dd>{sessN}<small>개</small></dd></div>
+          <div><dt>출결 기준일</dt><dd className="dt">{data.baseDate ? md(data.baseDate) : "-"}</dd></div>
+        </dl>}
+        <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
+      </section>; })()}
     {flowOpen && <FlowGuide cur={cur} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
-    <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
     {prev && <div className="kpa-back"><button type="button" data-kdn-bare onClick={back} title="바로 전에 보던 화면으로 돌아가요"><ArrowLeft size={15} /> 이전 화면<span>{placeOf(prev)}</span></button></div>}
     <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
@@ -1426,6 +1435,34 @@ const CSS = `
 [data-kd-ui="dark"] .kpa,.dark .kpa{--bad:#f87171;--mid:#fbbf24;--good:#4ade80;--info:#60a5fa}
 .kpa b{font-weight:800}
 .kpa .nil{display:flex;align-items:center;gap:8px;margin:0;padding:16px;border-radius:12px;background:var(--ks2);color:var(--kis)}
+.kpa-hd{display:grid;border:1px solid var(--kl);border-radius:18px;overflow:hidden;background:var(--ks)}
+.kpa-hd .band{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;padding:22px 24px 20px;background:radial-gradient(480px 180px at 100% 0%,rgba(14,124,134,.45),transparent),#1d1f26;color:#eef3f3}
+.kpa-hd .lead{display:grid;gap:8px;min-width:0}
+.kpa-hd .ey{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#a8e6ea}
+.kpa-hd .left{display:flex;align-items:baseline;gap:4px}
+.kpa-hd .left b{font-size:46px;font-weight:800;line-height:1;color:#fff;letter-spacing:-.02em}
+.kpa-hd .left span{font-size:18px;font-weight:700;color:#fff}
+.kpa-hd .left em{margin-left:10px;font-style:normal;font-size:15px;font-weight:600;color:#b8c4c6}
+.kpa-hd .prog{display:flex;align-items:center;gap:10px;font-size:13px;color:#b8c4c6;white-space:nowrap}
+.kpa-hd .prog i{display:block;width:min(320px,40vw);height:6px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.kpa-hd .prog u{display:block;height:100%;border-radius:999px;background:#3cc6cf}
+.kpa-hd .ctl{display:grid;gap:10px;justify-items:end}
+.kpa-hd .kpa-meta label{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16)}
+.kpa-hd .kpa-meta span{color:#b8c4c6}
+.kpa-hd .kpa-meta select,.kpa-hd .kpa-meta input{background:#fff;color:#1f2430;border-color:transparent}
+.kpa-hd .kpa-pills{display:flex;gap:6px}
+.kpa-hd .kpa-pill{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.22)!important;color:#eef3f3!important}
+.kpa-hd .kpa-pill.on{background:#fff!important;color:#1f2430!important}
+.kpa-hd .nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;border-top:1px solid var(--kl)}
+.kpa-hd .nums div{display:grid;justify-items:center;gap:2px;padding:12px 8px}
+.kpa-hd .nums div+div{border-left:1px solid var(--kl)}
+.kpa-hd .nums dt{font-size:13px;font-weight:700;color:var(--km)}
+.kpa-hd .nums dd{margin:0;font-size:22px;font-weight:800;color:var(--ki)}
+.kpa-hd .nums dd small{margin-left:2px;font-size:13px;font-weight:600;color:var(--km)}
+.kpa-hd .nums dd.dt{font-size:18px}
+.kpa-hd .nums .bad dd{color:#c0262d}.kpa-hd .nums .warn dd{color:#a15c00}
+.kpa-hd .kpa-steps{border:0;border-top:1px solid var(--kl);border-radius:0}
+@media (max-width:860px){.kpa-hd .ctl{justify-items:start}.kpa-hd .nums{grid-template-columns:repeat(3,minmax(0,1fr))}.kpa-hd .nums div:nth-child(4){border-left:0}.kpa-hd .nums div:nth-child(n+4){border-top:1px solid var(--kl)}}
 .kpa-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px}
 .kpa-title{display:grid;gap:4px;min-width:0}.kpa-title b{font-size:20px;letter-spacing:-.02em}.kpa-title span{font-size:13px;color:var(--kis)}
 .kpa-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
