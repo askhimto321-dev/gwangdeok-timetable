@@ -1815,7 +1815,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     {readOnly && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
     {(() => { const w = recordWindow(); const before = w.toStart > 0, after = w.toEnd < 0; const label = before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`;
       return <DetailHero tone="w" chip={`${grade}학년 · ${semester === "sem2" ? "2학기" : "1학기"}`} chipIcon={<FileText aria-hidden="true" />} title="생기부 업무" sub="칸마다 자동 저장 · 나이스 바이트 · 2026 기재요령 점검"
-        ring={{ value: before ? 0 : after ? 100 : w.pct, label, small: before ? "제출 시작" : after ? "제출 마감" : "마감까지", aria: `생기부 제출 ${w.from}부터 ${w.to}까지` }}
+        ring={{ value: before ? 0 : after ? 100 : w.pct, label, small: before ? "시작" : after ? "끝" : "마감", aria: `생기부 제출 ${w.from}부터 ${w.to}까지` }}
         line={{ from: `${w.from} 제출 시작`, to: `${w.to} 마감`, pct: before ? 0 : after ? 100 : w.pct, hot: !before && !after && w.toEnd <= 3, mark: before ? false : "오늘" }}
         stats={[["담임 반", `${canHomeroom ? classOptions.length : 0}개`], ["과세특 반", `${books.length}개`], ["제출 마감", w.to, !after && w.toEnd <= 3]]} />; })()}
     <header className="krw-head is-hero">
