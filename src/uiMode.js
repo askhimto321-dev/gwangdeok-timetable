@@ -3877,7 +3877,7 @@ const SHARED_NEW_CSS = `
   /* 화면 안에 직접 적힌(인라인) 작은 글자도 13px로(인쇄 영역은 그대로) */
   @media screen{.kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *){font-size:13px!important}}
   /* 진한 그라데이션 머리 → 단색(글자 대비는 그대로) */
-  .kdn-app .cg-hero,.kdn-app .cg-kd{background:#1d1f26!important}
+  .kdn-app .cg-hero{background:#1d1f26!important}
   /* 관리자 긴 목록: 선생님 계정은 두 칸(펼친 카드는 한 줄 전체), 학사일정은 넓으면 두 칸 */
   @media (min-width:1100px){
     .kdn-app .kda-tlist{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}

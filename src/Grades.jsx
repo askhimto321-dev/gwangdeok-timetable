@@ -1057,19 +1057,79 @@ function buildStudentComparisonRow(sid, studentInfo, gdb) {
 const CLASS_GRADE_CSS = `
 .cg{display:grid;gap:16px;font-variant-numeric:tabular-nums}
 .cg-card{background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e3e6ec);border-radius:20px;overflow:hidden}
-.cg-kd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 28px;padding:4px 24px 22px;background:#1d1f26;color:#f4f1ea}
-.cg-kd .avg{display:grid;gap:4px}
-.cg-kd .sc{justify-self:start;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;font-weight:700;color:#ffd3b8}
-.cg-kd .v{display:flex;align-items:baseline;gap:8px}
-.cg-kd .v small{font-size:14px;font-weight:600;color:#cfccc5}
-.cg-kd .v b{font-size:40px;font-weight:800;line-height:1;color:#ff8a4c;letter-spacing:-.01em}
-.cg-kd .avg em{font-style:normal;font-size:13px;font-weight:600;color:#cfccc5}.cg-kd .avg em.up{color:#7fe0a6}.cg-kd .avg em.dn{color:#ffb4a6}
-.cg-kd dl{display:grid;grid-template-columns:repeat(4,minmax(96px,1fr));gap:6px;margin:0}
-.cg-kd dl div{display:grid;justify-items:center;gap:2px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.cg-kd dt{font-size:13px;font-weight:600;color:#a9a49a}
-.cg-kd dd{margin:0;font-size:22px;font-weight:800;color:#fff}.cg-kd dd small{margin-left:2px;font-size:13px;font-weight:600;color:#cfccc5}
-.cg-kd dl .up dd{color:#7fe0a6}.cg-kd dl .dn dd{color:#ffb4a6}
-@media (max-width:760px){.cg-kd dl{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}}
+.cg-board{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(300px,1.2fr) minmax(280px,1fr);border-top:1px solid var(--kdn-line,#e3e6ec)}
+.cg-pn{display:flex;flex-direction:column;gap:14px;min-width:0;padding:18px 22px 20px}
+.cg-pn+.cg-pn{border-left:1px solid var(--kdn-line,#e3e6ec)}
+.cg-pn h4{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;font-size:15px;font-weight:800;color:var(--kdn-ink,#1f2430)}
+.cg-pn h4 span{font-size:13px;font-weight:600;color:var(--kdn-muted,#6b7280)}
+.cg-sum{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;border:1px solid var(--kdn-line,#e3e6ec);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
+.cg-sum th,.cg-sum td{text-align:center;border-left:1px solid var(--kdn-line,#e3e6ec)}
+.cg-sum tr>*:first-child{border-left:0}
+.cg-sum th{height:32px;padding:0 6px;font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#4b5263);background:var(--kdn-surface-2,#f4f5f7)}
+.cg-sum th.av{background:#fdeee5;color:#8f3a0c}
+.cg-sum td{height:44px;font-size:18px;font-weight:800;color:var(--kdn-ink,#1f2430)}
+.cg-sum td small{margin-left:2px;font-size:13px;font-weight:600;color:var(--kdn-muted,#6b7280)}
+.cg-sum td.av{font-size:22px;color:#c2410c;background:#fff8f3}
+.cg-sum td.up{color:#13804f}.cg-sum td.dn{color:#c0262d}
+.cg-sum tbody+thead th{border-top:1px solid var(--kdn-line,#e3e6ec)}
+.cg-sum thead+tbody td{border-top:1px solid var(--kdn-line,#e3e6ec)}
+.cg-scale{position:relative;margin:26px 6px 0;padding-bottom:44px}
+.cg-scale .bar{height:10px;border-radius:999px}
+.cg-scale .pin{position:absolute;top:5px;transform:translateX(-50%);width:0}
+.cg-scale .pin::before{content:"";position:absolute;left:-1px;top:-11px;width:2px;height:22px;z-index:1;border-radius:2px;background:var(--kdn-ink,#1f2430)}
+.cg-scale .pin b{position:absolute;bottom:13px;left:0;transform:translateX(-50%);padding:2px 8px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cg-scale .pin.cls b{background:#c2410c;color:#fff}
+.cg-scale .pin.cls::before{background:#c2410c}
+.cg-scale .pin.all::before{height:40px}
+.cg-scale .pin.all b{bottom:auto;top:30px;background:var(--kdn-surface,#fff);color:var(--kdn-ink-soft,#4b5263);box-shadow:inset 0 0 0 1px var(--kdn-line,#d6d9df)}
+.cg-scale .ticks{position:absolute;left:0;right:0;top:16px}
+.cg-scale .ticks span{position:absolute;transform:translateX(-50%);font-size:12.5px;color:var(--kdn-muted,#6b7280);font-variant-numeric:tabular-nums}
+.cg-dist{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;align-items:end;flex:1;min-height:150px;padding-top:22px;border-bottom:1px solid var(--kdn-line,#d6d9df);background:linear-gradient(var(--kdn-line,#eef0f4) 1px,transparent 1px) 0 22px/100% 25%}
+.cg-dist .b{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.cg-dist .b i{display:block;width:100%;max-width:40px;min-height:2px;border-radius:5px 5px 0 0;transform-origin:bottom;animation:cgBarIn .5s cubic-bezier(.23,1,.32,1) both}
+.cg-dist .c{font-size:13px;font-weight:800;color:var(--kdn-ink,#1f2430);font-variant-numeric:tabular-nums;line-height:1.5}
+.cg-dist .b{position:relative;z-index:1}
+.cg-dist .c{padding:0 4px;border-radius:4px;background:var(--kdn-surface,#fff)}
+.cg-dist-x{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-top:-6px;padding-bottom:26px}
+.cg-dist-x .avp{position:absolute;bottom:0;transform:translateX(-50%);padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font-size:12.5px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cg-dist-x .avp::before{content:"";position:absolute;left:50%;top:-5px;margin-left:-4px;border:4px solid transparent;border-top:0;border-bottom:5px solid #c2410c}
+.cg-dist-x span{text-align:center;font-size:13px;color:var(--kdn-muted,#6b7280);font-variant-numeric:tabular-nums}
+@keyframes cgBarIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.cg-pn h4 .lg{display:inline-flex;align-items:center;gap:6px}
+.cg-pn h4 .lg i{display:inline-block;width:14px;height:0;border-top:3px solid #c2410c;margin-left:6px}
+.cg-pn h4 .lg i.all{border-top:2px dashed var(--kdn-muted,#8a92a0)}
+.cg-trend{width:100%;max-width:360px;height:auto;align-self:center;overflow:visible}
+.cg-trend .gl{stroke:var(--kdn-line,#eef0f4);stroke-width:1}
+.cg-trend .gy{font-size:10px;fill:var(--kdn-muted,#8a92a0)}
+.cg-trend .gx{font-size:11px;fill:var(--kdn-muted,#6b7280);text-anchor:middle}
+.cg-trend polyline{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.cg-trend polyline.cls{stroke:#c2410c;stroke-width:3}
+.cg-trend polyline.all{stroke:var(--kdn-muted,#8a92a0);stroke-width:2;stroke-dasharray:5 4}
+.cg-trend circle.cls{fill:var(--kdn-surface,#fff);stroke:#c2410c;stroke-width:2.5}
+.cg-trend circle.all{fill:var(--kdn-muted,#8a92a0)}
+.cg-trend .v{font-size:11px;font-weight:800;fill:#c2410c;text-anchor:middle;font-variant-numeric:tabular-nums}
+.cg-trend-empty{display:grid;place-items:center;flex:1;min-height:120px;font-size:14px;color:var(--kdn-muted,#6b7280)}
+.cg-move{display:grid;gap:8px}
+.cg-move .st{display:flex;height:10px;overflow:hidden;border-radius:999px;background:var(--kdn-surface-2,#eef0f4);gap:2px}
+.cg-move .st .up{background:#13804f}.cg-move .st .eq{background:#c8ccd4}.cg-move .st .dn{background:#c0262d}
+.cg-move dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border:1px solid var(--kdn-line,#e3e6ec);border-radius:10px;overflow:hidden}
+.cg-move dl div{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;font-variant-numeric:tabular-nums}
+.cg-move dl div+div{border-left:1px solid var(--kdn-line,#e3e6ec)}
+.cg-move dt{font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#4b5263)}
+.cg-move dd{margin:0;font-size:15px;font-weight:800;color:var(--kdn-ink,#1f2430)}
+.cg-move .up dt,.cg-move .up dd{color:#13804f}.cg-move .dn dt,.cg-move .dn dd{color:#c0262d}
+.cg-hist-split.is-one{display:block;border-top:1px solid var(--kdn-line,#e3e6ec)}
+.cg-tone{display:inline-flex!important;align-items:center;gap:7px}
+.cg-tone i{width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.cg-trow{display:flex;align-items:center;justify-content:center;gap:10px}
+.cg-spark{flex:none;overflow:visible}
+.cg-spark polyline{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;stroke:var(--kdn-muted,#8a92a0)}
+.cg-spark circle{fill:var(--kdn-muted,#8a92a0)}
+.cg-spark.up polyline{stroke:#13804f}.cg-spark.up circle{fill:#13804f}
+.cg-spark.dn polyline{stroke:#c0262d}.cg-spark.dn circle{fill:#c0262d}
+@media (max-width:1100px){.cg-board{grid-template-columns:repeat(2,minmax(0,1fr))}.cg-pn:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--kdn-line,#e3e6ec)}}
+@media (max-width:700px){.cg-board{grid-template-columns:1fr}.cg-pn+.cg-pn{border-left:0;border-top:1px solid var(--kdn-line,#e3e6ec)}}
+@media (prefers-reduced-motion:reduce){.cg-dist .b i{animation:none}}
 .cg-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:20px 24px;background:radial-gradient(420px 160px at 100% 0%,rgba(226,83,26,.32),transparent),linear-gradient(160deg,#17181d,#2a221c);color:#f4f1ea}
 .cg-hero h3{display:flex;align-items:center;gap:9px;margin:0;font-size:21px;font-weight:800;color:#fff;letter-spacing:-.01em}
 .cg-hero p{margin:5px 0 0;font-size:13.5px;color:#cfccc5}
@@ -1080,8 +1140,9 @@ const CLASS_GRADE_CSS = `
 .cg-hero select{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:14px;font-weight:700}
 .cg-hero select option{color:#1f2430}
 .cg-ghost{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
-.cg-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px 20px 6px}
-.cg-kpi{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e3e6ec)}
+.cg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;padding:0;border-top:1px solid var(--kdn-line,#e3e6ec);border-bottom:1px solid var(--kdn-line,#e3e6ec)}
+.cg-kpi{display:grid;gap:8px;align-content:start;padding:18px 22px;background:var(--kdn-surface,#fff)}
+.cg-kpi+.cg-kpi{border-left:1px solid var(--kdn-line,#e3e6ec)}
 .cg-kpi-l{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--kdn-muted,#5d6574)}
 .cg-kpi-l i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;font-style:normal}
 .cg-kpi-v{display:flex;align-items:baseline;gap:4px;font-size:30px;font-weight:800;line-height:1.05;color:var(--kdn-ink,#1f2430);letter-spacing:-.02em}
@@ -1277,11 +1338,11 @@ const CLASS_GRADE_CSS = `
 .cg-rk.top{background:#fff0e6;color:#c2410c;box-shadow:inset 0 0 0 1.5px #f6b48f}
 .cg-row-s small{font-size:12px;color:var(--kdn-muted,#5d6574)}
 @media (max-width:900px){.cg-row{grid-template-columns:34px 60px minmax(0,1fr)}.cg-row-s{grid-column:3}}
-@media (max-width:900px){.cg-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cg-row{grid-template-columns:34px 92px minmax(0,1fr)}.cg-row-s{grid-column:2 / -1;justify-items:start;grid-auto-flow:column;gap:8px}}
+@media (max-width:900px){.cg-row{grid-template-columns:34px 92px minmax(0,1fr)}.cg-row-s{grid-column:2 / -1;justify-items:start;grid-auto-flow:column;gap:8px}}
 @media print{.cg-hero-tools{display:none}}
 @media (max-width:640px){
 .cg-seg{max-width:100%;flex-wrap:wrap}.cg-seg button{padding:0 11px;font-size:13px}
-.cg-kpis{gap:8px;padding:12px 12px 4px}.cg-kpi{padding:12px 13px}.cg-kpi:last-child{grid-column:1 / -1}.cg-kpi-v{font-size:24px}
+.cg-kpis{gap:0;padding:0}.cg-kpi{padding:12px 13px}.cg-kpi:last-child{grid-column:1 / -1}.cg-kpi-v{font-size:24px}
 .cg-hist{padding:12px}.cg-bars,.cg-axis{gap:4px;padding-left:0;padding-right:0}
 .cg-bar b{font-size:13px;text-align:center;line-height:1.15}.cg-bar b small{display:block;margin:0;font-size:10.5px}
 .cg-axis span{font-size:10.5px;white-space:normal;line-height:1.15;word-break:keep-all}
@@ -1297,7 +1358,7 @@ const subjectGradesOf = (row, name) => SEMESTER_KEYS.map((key, index) => {
 });
 // 과목 보기에서 한 학기의 그 과목 기록(원점수·석차·등급·성취도). 같은 이름이 둘이면 첫 번째.
 const subjectRecordOf = (row, name, key) => (row?.semesterSubjects?.[SEMESTER_KEYS.indexOf(key)] || []).find(subject => String(subject?.subject || "").trim() === name && getSubjectGrade(subject) != null) || null;
-const CG_BAND_COLORS = ["#e2531a", "#f08a5d", "#f6b896", "#f3d2bd", "#b6c0cd", "#9aa6b5", "#7f8b9c"];
+const CG_BAND_COLORS = ["#c2410c", "#ea7a1a", "#f5a623", "#f7cf5a", "#c9d3df", "#9aa9bc", "#6b7c93"];
 const classToneClass = (value, scale) => {
   if (value == null) return "cg-t4";
   const t = Math.min(1, Math.max(0, (value - 1) / (scale - 1)));
@@ -1315,17 +1376,90 @@ const CLASS_SORTS = [
   { key: "change", label: "직전 학기 상승", value: stat => stat.change, desc: true, fmt: stat => (stat.change == null ? "-" : `${changeMark(stat.change)}${Math.abs(stat.change).toFixed(2)}`) },
 ];
 // 반 성적 요약 칸: 흰 카드 4개(학생 수 · 반 평균 · 1등급대 · 직전 학기 변화)
-function ClassGradeKpis({ metricLabel = "전교과",  rows, graded, avg, gradeMean, scale, up, down }) {
-  const topCount = graded.filter(row => row.overall.primary < 2).length;
+// 등급 색(성적 산출과 같은 주황→노랑 계단). 낮은(좋은) 등급일수록 진합니다.
+const CG_RAMP5 = ["#c2410c", "#f08c2e", "#f7cf5a", "#b9c4d2", "#6b7c93"];
+const CG_RAMP7 = ["#c2410c", "#ea7a1a", "#f5a623", "#f7cf5a", "#c9d3df", "#9aa9bc", "#6b7c93"];
+const cgTone = (value, scale) => {
+  if (value == null) return null;
+  const t = Math.min(1, Math.max(0, (value - 1) / Math.max(1, scale - 1)));
+  return CG_RAMP5[Math.min(4, Math.floor(t * 5))];
+};
+// 반 성적 요약판: 반 평균 표 + 평균 위치 막대 | 누적 분포 | 학기별 추이(반 · 학년) + 직전 학기 대비 인원
+function ClassGradeBoard({ metricLabel = "전교과", rows, graded, val, avg, gradeMean, scale, up, down, bins, counts, labels = null, trend = [] }) {
+  const values = graded.map(val).sort((a, b) => a - b);
+  const median = values.length ? (values.length % 2 ? values[(values.length - 1) / 2] : (values[values.length / 2 - 1] + values[values.length / 2]) / 2) : null;
+  const topCount = values.filter(v => v < 2).length;
   const gap = avg != null && gradeMean != null ? gradeMean - avg : null;
-  const label = (icon, bg, fg, text) => <span className="cg-kpi-l"><i style={{ background: bg, color: fg }}>{icon}</i>{text}</span>;
-  const pct = graded.length ? Math.round((topCount / graded.length) * 100) : 0;
-  // 반 요약: 위 진한 머리와 이어진 한 줄(반 평균 크게 · 학년 평균 비교 · 숫자 네 칸)
-  return <div className="cg-kd" data-tour="cg-kpis">
-    <div className="avg"><span className="sc">{scale}등급제 · 누적 {metricLabel}</span><span className="v"><small>반 평균</small><b>{avg == null ? "-" : avg.toFixed(2)}</b><small>등급</small></span>
-      {gap != null && <em className={gap > 0 ? "up" : gap < 0 ? "dn" : ""}>학년 평균 {gradeMean.toFixed(2)} · {gap > 0 ? `${gap.toFixed(2)} 좋음` : gap < 0 ? `${Math.abs(gap).toFixed(2)} 낮음` : "같음"}</em>}</div>
-    <dl><div><dt>학생</dt><dd>{rows.length}<small>명</small></dd></div><div><dt>{scale === 5 ? "1등급대" : "1~2등급"}</dt><dd>{topCount}<small>명 · {pct}%</small></dd></div><div className="up"><dt>▲ 좋아짐</dt><dd>{up}<small>명</small></dd></div><div className="dn"><dt>▼ 낮아짐</dt><dd>{down}<small>명</small></dd></div></dl>
+  const same = Math.max(0, rows.length - up - down);
+  const maxCount = Math.max(1, ...counts);
+  const ramp = bins.length === 5 ? CG_RAMP5 : CG_RAMP7;
+  const lo = 1, hi = labels ? bins.length + 0.5 : scale;
+  const pos = v => `${Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100))}%`;
+  // 분포 막대 위 평균선 위치(구간 안에서 비례)
+  const avgX = avg == null ? null : (() => { const i = bins.findIndex(([a, b]) => avg >= a && avg < b); if (i < 0) return null; const [a, b] = bins[i]; return ((i + (avg - a) / (b - a)) / bins.length) * 100; })();
+  // 학기별 추이 선 그래프(낮을수록 위)
+  const W = 300, H = 150, PX = 54, PY = 24;
+  const pts = trend.filter(item => item.cls != null || item.all != null);
+  const ys = pts.flatMap(item => [item.cls, item.all]).filter(v => v != null);
+  const yMin = ys.length ? Math.floor((Math.min(...ys) - 0.1) * 4) / 4 : 1, yMax = ys.length ? Math.ceil((Math.max(...ys) + 0.1) * 4) / 4 : scale;
+  const x = i => pts.length < 2 ? W / 2 : PX + (i * (W - PX * 2)) / (pts.length - 1);
+  const y = v => PY + ((v - yMin) / Math.max(0.01, yMax - yMin)) * (H - PY * 2);
+  const line = key => pts.map((item, i) => item[key] == null ? null : `${x(i)},${y(item[key])}`).filter(Boolean).join(" ");
+  return <div className="cg-board" data-tour="cg-kpis">
+    <section className="cg-pn is-avg">
+      <h4>반 평균 <span>{scale}등급제 · {metricLabel}</span></h4>
+      <table className="cg-sum">
+        <thead><tr><th className="av">반 평균</th><th>학년 평균</th><th>차이</th></tr></thead>
+        <tbody><tr><td className="av">{fmt2(avg)}</td><td>{fmt2(gradeMean)}</td><td className={gap == null ? "" : gap > 0.004 ? "up" : gap < -0.004 ? "dn" : ""}>{gap == null ? "-" : `${gap > 0.004 ? "▲" : gap < -0.004 ? "▼" : ""}${Math.abs(gap).toFixed(2)}`}</td></tr></tbody>
+        <thead><tr><th>학생</th><th>{scale === 5 ? "1등급대" : "1등급대"}</th><th>중앙값</th></tr></thead>
+        <tbody><tr><td>{rows.length}<small>명</small></td><td>{topCount}<small>명</small></td><td>{fmt2(median)}</td></tr></tbody>
+      </table>
+      <div className="cg-scale" title="왼쪽일수록 좋은 등급">
+        {rawColors(() => <div className="bar" style={{ background: `linear-gradient(90deg,${CG_RAMP5.join(",")})` }} />)}
+        {gradeMean != null && <span className="pin all" style={{ left: pos(gradeMean) }}><b>학년 {fmt2(gradeMean)}</b></span>}
+        {avg != null && <span className="pin cls" style={{ left: pos(avg) }}><b>반 {fmt2(avg)}</b></span>}
+        <div className="ticks">{Array.from({ length: Math.floor(hi - lo) + 1 }, (_, i) => <span key={i} style={{ left: pos(lo + i) }}>{lo + i}</span>)}</div>
+      </div>
+    </section>
+    <section className="cg-pn">
+      <h4>{labels ? "등급 분포" : "누적 분포"} <span>{graded.length}명</span></h4>
+      <div className="cg-dist" style={{ "--n": bins.length }}>
+        {bins.map(([a], i) => <div key={a} className="b" title={`${labels ? labels[i] : `${a.toFixed(1)}~`} ${counts[i]}명`}>
+          <span className="c">{counts[i] || ""}</span>
+          {rawColors(() => <i style={{ height: `${(counts[i] / maxCount) * 100}%`, background: ramp[i] || "#d6d9df" }} />)}
+        </div>)}
+              </div>
+      <div className="cg-dist-x" style={{ "--n": bins.length }}>{bins.map(([a, b], i) => <span key={a}>{labels ? labels[i] : i === bins.length - 1 ? `${a}~` : a.toFixed(1)}</span>)}{avgX != null && <b className="avp" style={{ left: `${avgX}%` }}>반 평균 {fmt2(avg)}</b>}</div>
+    </section>
+    <section className="cg-pn">
+      <h4>학기별 추이 <span className="lg"><i className="cls" />반<i className="all" />학년</span></h4>
+      {pts.length ? <svg className="cg-trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`학기별 ${metricLabel} 평균 추이`}>
+        {(() => { const step = (yMax - yMin) / 0.25 <= 4 ? 0.25 : 0.5; const out = []; for (let v = yMin; v <= yMax + 1e-9; v += step) out.push(Math.round(v * 100) / 100); return out; })().map(v => <g key={v}><line className="gl" x1={32} x2={W} y1={y(v)} y2={y(v)} /><text className="gy" x={0} y={y(v) + 4}>{v.toFixed(2)}</text></g>)}
+        <polyline className="all" points={line("all")} />
+        <polyline className="cls" points={line("cls")} />
+        {pts.map((item, i) => <g key={item.key}>
+          {item.all != null && <circle className="all" cx={x(i)} cy={y(item.all)} r={3} />}
+          {item.cls != null && <><circle className="cls" cx={x(i)} cy={y(item.cls)} r={4.5} /><text className="v" x={x(i)} y={item.all != null && item.all < item.cls ? y(item.cls) + 17 : y(item.cls) - 9}>{item.cls.toFixed(2)}</text></>}
+          <text className="gx" x={x(i)} y={H - 2}>{item.key.replace("-", "-")}</text>
+        </g>)}
+      </svg> : <div className="cg-trend-empty">학기 성적이 아직 없어요</div>}
+      <div className="cg-move" title="직전 학기 대비">
+        <div className="st">{rows.length > 0 && <>{up > 0 && <span className="up" style={{ flex: up }} />}{same > 0 && <span className="eq" style={{ flex: same }} />}{down > 0 && <span className="dn" style={{ flex: down }} />}</>}</div>
+        <dl><div className="up"><dt>▲ 좋아짐</dt><dd>{up}</dd></div><div className="eq"><dt>그대로</dt><dd>{same}</dd></div><div className="dn"><dt>▼ 낮아짐</dt><dd>{down}</dd></div></dl>
+      </div>
+    </section>
   </div>;
+}
+// 학생 한 명의 학기별 값 작은 선(낮을수록 위)
+function CgSpark({ steps = [], scale = 5 }) {
+  const list = steps.filter(item => item.value != null);
+  if (list.length < 2) return null;
+  const W = 64, H = 22, vals = list.map(item => item.value);
+  const mn = Math.min(...vals), mx = Math.max(...vals), span = Math.max(0.3, mx - mn);
+  const pts = list.map((item, i) => `${2 + (i * (W - 4)) / (list.length - 1)},${3 + ((item.value - mn) / span) * (H - 6)}`);
+  const d = vals[vals.length - 2] - vals[vals.length - 1];
+  const [lx, ly] = pts[pts.length - 1].split(",");
+  return <svg className={`cg-spark ${d > 0.004 ? "up" : d < -0.004 ? "dn" : "eq"}`} viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true"><polyline points={pts.join(" ")} /><circle cx={lx} cy={ly} r={2.6} /></svg>;
 }
 // 반 성적 › 정기시험 '전 과목 보기': 한 정기시험에서 공동 저장된 과목을 학생별로 나란히(원점수·참고 등급) 보여 주고,
 // 과목 등급의 단순 평균으로 반 안 순위를 매깁니다(정기시험 파일에는 학점이 없어 가중하지 않음).
@@ -1542,7 +1676,8 @@ function ClassRankList({ rows, ranked, val, delta, isSubject, onOpenStudent }) {
   </div>;
 }
 
-function SemesterChange({ trend = [] }) {
+function SemesterChange({ trend = [], compact = false }) {
+  if (compact && trend.length >= 2) { const d = trend[trend.length - 2].value - trend[trend.length - 1].value; return <span className={`cg-pill ${changeTone(d)}`}>{changeMark(d)} {Math.abs(d).toFixed(2)}</span>; }
   if (trend.length < 2) return trend.length ? <span className="cg-sub">최근 {fmt2(trend[0].value)} · 비교 없음</span> : <span className="cg-sub">-</span>;
   const prev = trend[trend.length - 2], last = trend[trend.length - 1];
   const d = prev.value - last.value;
@@ -1716,6 +1851,11 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
       return { key, y, t, ybreak: index > 0 && t === "1", value, d, none: Boolean(step) && value == null && isSubject, last: key === lastKey };
     });
   };
+  // 학기별 반 평균 · 학년 평균(요약판 선 그래프)
+  const semTrend = semCols.map(key => {
+    const at = list => { const vs = list.map(row => stepsOf(row).find(item => item.key === key)?.value).filter(v => v != null); return vs.length ? vs.reduce((sum, v) => sum + v, 0) / vs.length : null; };
+    return { key, cls: at(rows), all: at(allRows) };
+  });
   // 반 비교 통계
   const classStats = useMemo(() => classes.map(no => {
     const list = allRows.filter(row => String(row.classNumber) === no && val(row) != null).map(val).sort((a, b) => a - b);
@@ -1794,7 +1934,7 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
     <TourGuide id="classGrades" startToken={tourToken} steps={CLASS_GRADES_TOUR} />
     <section className="cg-card">
       <div className="cg-hero">
-        <div><h3><UsersRound size={21} />{currentGrade}학년 {view === "compare" ? "반별 비교" : `${allClasses ? "전체 반" : `${classNo}반`} 성적`}</h3><p>{view === "compare" ? `학년 전체 반의 ${metricLabel} 분포와 평균을 나란히 비교합니다.` : "누적 내신, 교과 조합, 학기별 변화를 한 화면에서 봅니다."} 숫자가 낮을수록 상위입니다.</p></div>
+        <div><h3 title="숫자가 낮을수록 상위"><UsersRound size={21} />{currentGrade}학년 {view === "compare" ? "반별 비교" : `${allClasses ? "전체 반" : `${classNo}반`} 성적`}</h3></div>
         <div className="cg-hero-tools">
           <div className="cg-seg" role="tablist" data-tour="cg-view"><button type="button" className={view === "class" ? "is-on" : ""} onClick={() => setView("class")}>{isAdmin ? "반 성적" : "우리 반"}</button><button type="button" className={view === "compare" ? "is-on" : ""} onClick={() => setView("compare")}>반 비교</button></div>
           <div className="cg-seg cg-metric" role="group" aria-label="교과 조합" data-tour="cg-metric">{CLASS_METRICS.map(([key, label]) => <button key={key} type="button" className={metric === key ? "is-on" : ""} onClick={() => setMetric(key)}>{label}</button>)}</div>
@@ -1808,14 +1948,9 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
       {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="head" />}
       {view === "class" && isExam && examPick && <ClassExamStudents exam={examPick} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="head" />}
       {view === "class" && !isExam && <>
-        <ClassGradeKpis metricLabel={metricLabel} rows={rows} graded={graded} avg={avg} gradeMean={gradeMean} scale={scale} up={up} down={down} />
-        {/* 단일 과목은 교과 ZONE처럼 등급 분포 | 성취도 분포를 좌우로 나란히 */}
-        <div className={achievementInfo && graded.length > 0 ? "cg-hist-split" : undefined}>
-        {graded.length > 0 && <ClassGradeHistogram metricLabel={metricLabel} bins={bins} counts={counts} total={graded.length} scale={scale} avg={avg}
-          {...(integerGrades ? { labels: bins.map((_, i) => `${i + 1}등급`), title: `${metricLabel} 등급 분포`, note: "막대 = 등급별 학생 수 · 주황 글자 = 반 평균이 있는 등급" } : {})} />}
-        {achievementInfo && <ClassGradeHistogram metricLabel={metricLabel} bins={achievementInfo.letters.map((_, i) => [i, i + 1])} counts={achievementInfo.counts} total={achievementInfo.total} scale={5} avg={null}
-          labels={achievementInfo.letters} title={`${metricLabel} 성취도 분포`} note={`${SEMESTER_LABELS[achievementInfo.lastKey] || achievementInfo.lastKey} 기준 · 막대 = 성취도별 학생 수${achievementInfo.other ? ` · 그 외(P 등) ${achievementInfo.other}명` : ""}`} />}
-        </div>
+        <ClassGradeBoard metricLabel={metricLabel} rows={rows} graded={graded} val={val} avg={avg} gradeMean={gradeMean} scale={scale} up={up} down={down} bins={bins} counts={counts} labels={integerGrades ? bins.map((_, i) => `${i + 1}등급`) : null} trend={semTrend} />
+        {achievementInfo && <div className="cg-hist-split is-one"><ClassGradeHistogram metricLabel={metricLabel} bins={achievementInfo.letters.map((_, i) => [i, i + 1])} counts={achievementInfo.counts} total={achievementInfo.total} scale={5} avg={null}
+          labels={achievementInfo.letters} title={`${metricLabel} 성취도 분포`} note={`${SEMESTER_LABELS[achievementInfo.lastKey] || achievementInfo.lastKey} 기준${achievementInfo.other ? ` · 그 외(P 등) ${achievementInfo.other}명` : ""}`} /></div>}
       </>}
       {view === "compare" && !hasSemesterStats && <div className="cg-foot">아직 올라온 학기 성적이 없어요. 아래 과목별 반 비교에서 선생님 ZONE에 저장한 정기시험을 볼 수 있어요.</div>}
       {view === "compare" && hasSemesterStats && <ClassBandCompare metricLabel={metricLabel} classStats={sortedStats} sortKey={cmpSort} onSort={setCmpSort} scale={scale} gradeMean={gradeMean} highlight={String(homeroomClass || (isAdmin ? "" : classNo))} onPick={isAdmin ? no => { setPickedClass(no); setView("class"); } : null} />}
@@ -1837,17 +1972,17 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
           <td className="cg-sj-gr">{getSubjectGrade(rec) ?? "-"}</td>
           <td>{ach ? <span className={`cg-ach a-${ach.charAt(0)}`}>{ach}</span> : "-"}</td>
         </React.Fragment>; })}
-      </tr>; })}</tbody></table></div> : <div className="cg-table-wrap is-sticky"><table className="cg-table cg-semtable"><colgroup><col style={{ width: 70 }} /><col style={{ width: 84 }} /><col style={{ width: 130 }} /><col style={{ width: 110 }} />{showConverted && <col style={{ width: 92 }} />}<col style={{ width: 200 }} />{semCols.map(key => <col key={key} />)}</colgroup>
-      <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c" rowSpan={2}>9등급 환산</th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>직전 → 최근 학기</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
+      </tr>; })}</tbody></table></div> : <div className="cg-table-wrap is-sticky"><table className="cg-table cg-semtable"><colgroup><col style={{ width: 70 }} /><col style={{ width: 84 }} /><col style={{ width: 130 }} /><col style={{ width: 110 }} />{showConverted && <col style={{ width: 92 }} />}<col style={{ width: 190 }} />{semCols.map(key => <col key={key} />)}</colgroup>
+      <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c" rowSpan={2}>9등급 환산</th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>추이 · 직전 대비</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
       <tr className="h2">{semCols.length ? semCols.map((key, index) => { const [y, t] = key.split("-"); return <th key={key} data-x-heads={JSON.stringify([`${y}학년 ${t}학기`, `${y}학년 ${t}학기 변화량(+ 상승)`])} className={`c cg-semhead y${y} t${t}${index && t === "1" ? " ybreak" : ""}`}><span>{y}학년 {t}학기</span></th>; }) : <th className="c" data-x-span={2}>-</th>}</tr></thead>
       <tbody>{ordered.map(row => { const v = val(row); const rank = ranked.get(row.sid); return <tr key={row.sid}>
         <td className="c" data-x={rank || ""}>{rank ? <span className={`cg-rank${rank <= 3 ? " top" : ""}`}>{rank}<small>위</small></span> : "-"}</td>
         <td className="c cg-sj-dim">{row.sid}</td>
         <td className="c cg-sj-name">{onOpenStudent ? <button type="button" data-kdn-bare onClick={() => onOpenStudent(row.sid)}>{row.name}</button> : <span>{row.name}</span>}</td>
-        <td className="c">{v == null ? (isSubject ? <span className="cg-none">미수강</span> : <span className="cg-sub">-</span>) : <span className="cg-big">{v.toFixed(2)}</span>}</td>
+        <td className="c">{v == null ? (isSubject ? <span className="cg-none">미수강</span> : <span className="cg-sub">-</span>) : <span className="cg-big cg-tone">{rawColors(() => <i style={{ background: cgTone(v, scale) }} />)}{v.toFixed(2)}</span>}</td>
         {showConverted && <td className="c cg-conv">{row[metric]?.converted != null ? Number(row[metric].converted).toFixed(2) : "-"}</td>}
-        <td className="c" data-x-parts={JSON.stringify(changeParts(trendOf(row)))}><SemesterChange trend={trendOf(row)} /></td>
-        {semCols.length ? semCells(row).map(cell => <td key={cell.key} data-x-parts={JSON.stringify(cell.none ? ["미수강", ""] : cell.value == null ? ["", ""] : [fmt2(cell.value), cell.d == null ? "" : Number(cell.d.toFixed(2))])} className={`c cg-semcell y${cell.y} t${cell.t}${cell.ybreak ? " ybreak" : ""}${cell.last ? " last" : ""}`}>{cell.none ? <span className="cg-none sm">미수강</span> : cell.value == null ? <span className="cg-sub">-</span> : <><b>{fmt2(cell.value)}</b><em style={{ color: cell.d == null ? "#8a92a0" : cell.d > 0.004 ? "#15803d" : cell.d < -0.004 ? "#c0262d" : "#8a92a0" }}>{cell.d == null ? "시작" : `${changeMark(cell.d)}${Math.abs(cell.d).toFixed(2)}`}</em></>}</td>) : <td className="c"><span className="cg-sub">-</span></td>}
+        <td className="c" data-x-parts={JSON.stringify(changeParts(trendOf(row)))}><div className="cg-trow"><CgSpark steps={trendOf(row)} scale={scale} /><SemesterChange trend={trendOf(row)} compact /></div></td>
+        {semCols.length ? semCells(row).map(cell => <td key={cell.key} data-x-parts={JSON.stringify(cell.none ? ["미수강", ""] : cell.value == null ? ["", ""] : [fmt2(cell.value), cell.d == null ? "" : Number(cell.d.toFixed(2))])} className={`c cg-semcell y${cell.y} t${cell.t}${cell.ybreak ? " ybreak" : ""}${cell.last ? " last" : ""}`}>{cell.none ? <span className="cg-none sm">미수강</span> : cell.value == null ? <span className="cg-sub">-</span> : <><b>{fmt2(cell.value)}</b><em style={{ color: cell.d == null ? "#8a92a0" : cell.d > 0.004 ? "#15803d" : cell.d < -0.004 ? "#c0262d" : "#8a92a0" }}>{cell.d == null ? "" : `${changeMark(cell.d)}${Math.abs(cell.d).toFixed(2)}`}</em></>}</td>) : <td className="c"><span className="cg-sub">-</span></td>}
       </tr>; })}</tbody></table></div>}
       <div className="cg-foot">{isSubject ? "순위 = 이 표 안에서 등급 순(같은 등급은 원점수 높은 순) · 석차 = NEIS 석차(동석차수)/수강자수" : "숫자가 낮을수록 좋은 성적 · ▲ 초록 = 앞 학기보다 좋아짐, ▼ 빨강 = 낮아짐 · 진한 숫자 = 가장 최근 학기"}</div>
     </section>)}
