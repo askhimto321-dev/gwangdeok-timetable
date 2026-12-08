@@ -4556,6 +4556,13 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tiles.is-zone .kdb-tile{--h:#d9561a;--hr:color-mix(in srgb,#d9561a 35%,var(--kdn-line,#e5e8eb));background:color-mix(in srgb,#d9561a 5%,var(--hb))}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-hlink{color:var(--t);border-color:color-mix(in srgb,var(--t) 45%,transparent)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-dock-tag{background:#d9561a;color:#fff}
+  /* 밝은 화면 HUD: 숫자·꼬리표도 본문과 같은 Pretendard(한글과 섞여 따로 놀지 않게). 미래 느낌 글꼴은 어두운 화면에만 */
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx :is(.ring text,.stats b,.stats small,.tline .ends,.chip,.tline .trk b),:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] :is(.kdb-tline .dt b,.kdb-tline em,.kdb-tile .no,.kdb-rc li em,.kdb-console .pr,.kdb-console kbd){font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:normal;font-variant-numeric:tabular-nums}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text{font-size:18px;font-weight:700}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text.sm{font-size:15px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring text.u{font-size:12px;font-weight:600}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats b{font-size:20px;font-weight:700;line-height:1.2}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .tline .ends{font-size:13px;font-weight:600}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .chip{font-size:13px;font-weight:700}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tline .dt b{font-size:18px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tline em{font-size:13px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-tile .no{font-size:13px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-rc li em{font-size:15px}
   /* 밝은 화면용 HUD: 청사진 · 실버 · 아이스(어두운 화면에선 HUD 청록으로) */
   :root[data-kd-hero="hud-print"] .kdhx{--hb:#f3faff;--h:#0a8fc4;--hi:#0b2a3d;--hs:#4d6e82;--hl:rgba(10,143,196,.1);--hr:rgba(10,143,196,.38);--hh:#d92d3f}
   :root[data-kd-hero="hud-silver"] .kdhx{--hb:#eef1f5;--h:#0aa5c8;--hi:#121a24;--hs:#5a6675;--hl:rgba(18,26,36,.05);--hr:rgba(18,26,36,.2);--hh:#d92d3f}
