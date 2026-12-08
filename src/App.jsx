@@ -3097,21 +3097,18 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
         </div>
       </div>
     </div>
-    <div className={`kdn-gs-board${recent.length ? "" : " no-recent"}`}>
-      <nav className="side" aria-label="바로 가기">
-        {tools.length > 0 && <h5>교사용 분석</h5>}
-        {tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <button key={tool.key} type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={17} aria-hidden="true" /></i><span>{tool.label}</span><ArrowRight size={15} aria-hidden="true" /></button>; })}
-        {onOpenView && <><h5>진학 상담</h5>{COUNSEL_VIEWS.map(view => { const [tone, Icon] = TOOL_LOOK[view] || ["v", Compass]; const label = STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view; return <button key={view} type="button" data-kdn-bare className={`t-${tone}${pendingView === view ? " is-on" : ""}`} onClick={() => { onOpenView(view); if (view === "admission") requestAnimationFrame(() => inputRef.current?.focus()); }}><i><Icon size={17} aria-hidden="true" /></i><span>{label}</span><ArrowRight size={15} aria-hidden="true" /></button>; })}</>}
+    <div className="kdn-gs-board">
+      <nav className="go" aria-label="바로 가기">
+        {tools.length > 0 && <div className="grp"><h5>교사용 분석</h5><div className="tiles">{tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <button key={tool.key} type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={18} aria-hidden="true" /></i><span>{tool.label}</span><ArrowRight size={14} aria-hidden="true" /></button>; })}</div></div>}
+        {onOpenView && <div className="grp"><h5>진학 상담</h5><div className="tiles">{COUNSEL_VIEWS.map(view => { const [tone, Icon] = TOOL_LOOK[view] || ["v", Compass]; const label = STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view; return <button key={view} type="button" data-kdn-bare className={`t-${tone}${pendingView === view ? " is-on" : ""}`} onClick={() => { onOpenView(view); if (view === "admission") requestAnimationFrame(() => inputRef.current?.focus()); }}><i><Icon size={18} aria-hidden="true" /></i><span>{label}</span><ArrowRight size={14} aria-hidden="true" /></button>; })}</div></div>}
       </nav>
-      <div className="main">
-        <div className="top"><b>{classmates.length ? "우리 반" : "학생 고르기"}</b>{classmates.length > 0 && <span>{homeroom.grade}학년 {Number(homeroom.cls)}반 · {classmates.length}명</span>}</div>
-        {classmates.length > 0 ? <div className="kdn-gs-roster">{classmates.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={st.sid}><em>{st.number}</em><b>{st.name}</b></button>)}</div>
+      <section className="cls" aria-label={classmates.length ? "우리 반" : "최근 학생"}>
+        <header><b>{classmates.length ? "우리 반" : "최근에 연 학생"}</b>{classmates.length > 0 && <span className="meta">{homeroom.grade}학년 {Number(homeroom.cls)}반 · {classmates.length}명</span>}
+          {classmates.length > 0 && recent.length > 0 && <span className="rec" aria-label="최근에 연 학생"><small>최근</small>{recent.slice(0, 4).map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.class ? `${st.class}반 ${st.number || ""}번 · ` : ""}${st.sid}`}>{st.name}</button>)}</span>}</header>
+        {classmates.length > 0 ? <div className="kdn-gs-roster">{classmates.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.sid} · 성적 리포트 열기`}><em>{st.number}</em><b>{st.name}</b><ArrowRight size={14} aria-hidden="true" /></button>)}</div>
+          : recent.length > 0 ? <div className="kdn-gs-roster">{recent.map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={st.sid}><em>{st.class ? `${st.class}-${st.number || ""}` : ""}</em><b>{st.name}</b><ArrowRight size={14} aria-hidden="true" /></button>)}</div>
           : <p className="none">위 검색창에 이름이나 학번을 넣으면 그 학생 화면이 열려요</p>}
-      </div>
-      {recent.length > 0 && <div className="rec">
-        <div className="top"><b>최근에 연 학생</b></div>
-        <ul>{recent.map(st => <li key={st.sid}><button type="button" data-kdn-bare onClick={() => onSelect(st.sid)}><i aria-hidden="true">{String(st.name).charAt(0)}</i><b>{st.name}</b><span>{st.class ? `${st.class}반 ${st.number || ""}번` : st.sid}</span></button></li>)}</ul>
-      </div>}
+      </section>
     </div>
   </section>;
 }
