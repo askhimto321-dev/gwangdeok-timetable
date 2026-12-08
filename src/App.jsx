@@ -33,7 +33,7 @@ const ClassGradeOverviewPanel = lazy(() => loadGradesModule().then(module => ({ 
 const ClassSeparationTool = lazy(() => import("./ClassSeparationTool.jsx"));
 import TeacherPlanner, { PlannerHomeStrip, PlannerReminders, usePlannerData } from "./TeacherPlanner.jsx";
 import WorkRail, { RailBadge } from "./WorkRail.jsx";
-import ZoneTodayBand, { ClassWeekCard, ZoneHero } from "./ZoneToday.jsx";
+import ZoneTodayBand, { ClassWeekCard, ZoneHero, schoolDayState } from "./ZoneToday.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import DetailHero from "./DetailHero.jsx";
 import SideRails from "./SideRails.jsx";
@@ -3042,6 +3042,18 @@ function StaffStudentWorkspaceBar({
 
 // 새 UI 성적·진학 첫 화면(학생을 아직 고르지 않았을 때): 진한 머리 띠 안 큰 검색 + 교사용 분석 바로 가기 + 우리 반 명단 + 최근 학생.
 const TOOL_LOOK = { classGrades: ["o", BarChart3], gradeCompare: ["b", Users], mockAnalysis: ["t", ClipboardList], class: ["n", KeyRound], admission: ["v", Compass], consultation: ["v", Star], susiNaviBeta: ["v", Sparkles], admissionCases: ["v", Trophy] };
+// 성적·진학 사진 띠의 시계: 날짜 · 시각 · 지금 교시(30초마다)
+function GsClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(id); }, []);
+  const st = schoolDayState(now);
+  const tag = st.kind === "class" ? `${st.cur.no}교시 수업 중 · ${st.left}분 남음` : st.kind === "break" ? `쉬는 시간 · ${st.next.no}교시 ${st.left}분 뒤` : st.kind === "lunch" ? `점심시간 · ${st.next.no}교시 ${st.left}분 뒤` : st.kind === "before" ? "수업 전" : st.kind === "after" ? "방과 후" : "주말";
+  return <div className="clock" aria-label="지금 시각">
+    <span className="dt">{now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAY_KO[now.getDay()]}요일</span>
+    <time dateTime={now.toISOString()}>{String(now.getHours()).padStart(2, "0")}:{String(now.getMinutes()).padStart(2, "0")}</time>
+    <span className={`tag${st.kind === "class" ? " is-live" : ""}`}>{st.kind === "class" && <i aria-hidden="true" />}{tag}</span>
+  </div>;
+}
 const COUNSEL_VIEWS = STUDENT_WORKSPACE_GROUPS.find(group => group.label === "진학 상담")?.views || [];
 function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = [], onOpenTool, onOpenView, pendingView = "grades" }) {
   const [q, setQ] = useState("");
@@ -3075,6 +3087,7 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
       <div className="sh" aria-hidden="true" />
       <div className="tx">
         <h2 className="sr-only">성적 · 진학 — 학생 찾기</h2>
+        <GsClock />
         <div className="kdn-gs-find" role="combobox" aria-expanded={matches.length > 0} aria-haspopup="listbox">
           <Search size={20} aria-hidden="true" />
           <input ref={inputRef} value={q} autoComplete="off" onChange={event => { setQ(event.target.value); setHi(0); }} placeholder={waitLabel ? `${waitLabel}: 학생 이름 · 학번 · 반-번호` : "학생 이름 · 학번 · 반-번호"} aria-label="학생 찾기"

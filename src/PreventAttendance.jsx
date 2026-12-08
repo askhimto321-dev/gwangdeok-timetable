@@ -2141,4 +2141,11 @@ const CSS = `
 .kpa .kpa-tbin .warn{flex-basis:100%}
 @media (max-width:640px){.kpa .kpa-tbin .t{flex-basis:100%}.kpa .kpa-sbh .print{margin-left:0}}
 
+/* 단계 화면 통일: 왼쪽 목록에서 고른 줄은 5단계(추가학습 계획서) 과목 목록과 같은 진한 칸으로 */
+.kpa .kpa-list button.on,.kpa .kpa-tw2-list button.on{background:var(--ki)!important;color:var(--ks)!important;box-shadow:none!important}
+.kpa .kpa-list button.on b,.kpa .kpa-tw2-list button.on .tx b{color:var(--ks)!important}
+.kpa .kpa-list button.on small,.kpa .kpa-list button.on .nm small,.kpa .kpa-tw2-list button.on .tx small{color:color-mix(in srgb,var(--ks) 72%,transparent)!important}
+.kpa .kpa-list button.on em{background:color-mix(in srgb,var(--ks) 18%,transparent)!important;color:var(--ks)!important}
+.kpa .kpa-tw2-list button.on .ic{border-color:color-mix(in srgb,var(--ks) 50%,transparent)!important;color:var(--ks)!important}
+.kpa .kpa-list button,.kpa .kpa-tw2-list button{border-radius:9px}
 `;

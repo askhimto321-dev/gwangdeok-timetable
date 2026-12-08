@@ -1856,7 +1856,7 @@ const CSS = `
 .krw-head>*{position:relative}
 .krw-head .t{display:grid;gap:2px}.krw-head .t b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:#fff}.krw-head .t small{font-size:13px;color:#cfccc5}
 .krw-scope-pill{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.14);color:#ffd8bf;font-size:12.5px;font-weight:800;vertical-align:3px}
-.krw-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(255,255,255,.08)}
+.krw-tabs{display:flex;gap:6px;padding:6px;border-radius:16px;background:rgba(255,255,255,.05)}
 .krw-evbadge{display:inline-block;margin:0 6px;padding:0 7px;border-radius:999px;font-size:12.5px;font-weight:700;line-height:20px;vertical-align:1px}
 .krw-evbadge.is-new{background:#e6f4ec;color:#13804f}.krw-evbadge.is-chg{background:#fff4dc;color:#a15c00}
 .krw-evprev{margin-top:6px!important;padding:6px 8px;border-radius:8px;background:#f6f7f9;color:#5f6878!important;text-decoration:line-through;text-decoration-color:rgba(95,104,120,.45)}
@@ -1864,11 +1864,13 @@ const CSS = `
 td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-head.is-hero{padding:6px}.krw-head.is-hero::before,.krw-head.is-hero .t{display:none}.krw-head.is-hero .krw-tabs{flex:1}.krw-head.is-hero .krw-tabs button{flex:1}
 .krw>.kdhx{margin:0 0 10px}
-.krw-tabs button{display:grid;gap:1px;justify-items:start;padding:9px 18px;border:0;border-radius:12px;background:transparent;font:inherit;color:#cfccc5;cursor:pointer;text-align:left}
+.krw-tabs button{display:grid;gap:1px;justify-items:start;padding:9px 18px;border:0;border-radius:12px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font:inherit;color:#e6e3dc;cursor:pointer;text-align:left;transition:background-color .15s ease,box-shadow .15s ease}
 .krw-tabs button b{font-size:15px;font-weight:800}.krw-tabs button small{font-size:11.5px;opacity:.85}
 .krw-tabs button[aria-selected="true"]{background:#fff;color:#17181d;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .krw-tabs button[aria-selected="true"] b{color:#c2410c}.krw-tabs button[aria-selected="true"] small{color:#5b606b;opacity:1}
-.krw-tabs button:not([aria-selected="true"]):hover{background:rgba(255,255,255,.08);color:#fff}
+.krw-tabs button:not([aria-selected="true"]):hover{background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);color:#fff}
+.krw-tabs button:not([aria-selected="true"]) small{color:#b6b2aa}
+@media (prefers-reduced-motion:reduce){.krw-tabs button{transition:none}}
 .krw-opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .krw-help-btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;margin-left:auto;padding:0 14px 0 10px;border-radius:99px;border:1px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);font:inherit;font-size:13.5px;font-weight:800;color:#3d4048;cursor:pointer}
 .krw-help-btn svg{color:#d0612a}.krw-help-btn:hover{border-color:#d0612a;color:#c2410c}
