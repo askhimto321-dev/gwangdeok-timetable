@@ -22,8 +22,10 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   useEffect(() => { if (!subject && subjects.length) setSubject(subjects[0]); }, [subjects, subject]);
 
   // 학점에 따라 자동 배정: 과목 자료의 학점으로 시수 · 방법별 시수 · 시수별 줄을 바로 만들어요
-  const freshOf = (s, mode = "base") => { const p = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); return { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s)) }; };
-  const [allMode, setAllMode] = useState("base");
+  const modeOf = m => (!m || m === "base" ? "mix" : m === "taskEmo" ? "task" : m);
+  const freshOf = (s, mode = "mix", fill = true) => { const p = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); return fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s)) } : p; };
+  const [allMode, setAllMode] = useState("mix");
+  const [allFill, setAllFill] = useState(true);
   const [unitsOpen, setUnitsOpen] = useState(false);
   const fresh = useMemo(() => freshOf(subject), [subject]); // eslint-disable-line react-hooks/exhaustive-deps
   const planOf = s => ({ ...freshOf(s), ...(all?.[s] || {}) });
@@ -59,12 +61,12 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   // 단원 목록: 과목마다 저장(없으면 2022 개정 교육과정 참고 영역). 보충과제 주제를 차례로 채워요.
   const unitsText = plan.units ?? builtInUnits(subject).join("\n");
   const unitList = String(unitsText).split("\n").map(x => x.trim()).filter(Boolean);
-  const setCredit = c => { const split = splitFor(c, plan.mode || "base"); edit({ credit: c, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
+  const setCredit = c => { const split = splitFor(c, modeOf(plan.mode)); edit({ credit: c, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
   const setSplit = (k, v) => { const split = { ...plan.split, [k]: Math.max(0, Math.min(total, v)) }; edit({ split, rows: buildRows(split, plan.rows) }); };
   const setRow = (i, patch) => edit({ rows: plan.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const setEmoAll = topic => edit({ rows: plan.rows.map(r => (r.method === "emo" ? { ...r, topic } : r)) });
 
-  const resplit = (mode = plan.mode || "base") => { const split = splitFor(credit, mode); edit({ mode, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
+  const resplit = (mode = modeOf(plan.mode)) => { const split = splitFor(credit, mode); edit({ mode, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
   const fillUnits = () => {
     if (!unitList.length) { setUnitsOpen(true); showToast("단원 목록을 먼저 적어 주세요(한 줄에 하나).", "info"); return; }
     const empty = plan.rows.some(r => r.method === "task" && !String(r.topic || "").trim());
@@ -75,15 +77,20 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   const fetchTemplate = async () => { const res = await fetch("/forms/addplan-template.hwpx"); if (!res.ok) throw new Error("양식 파일을 불러오지 못했어요"); return res.arrayBuffer(); };
   const saveFile = (bytes, name) => { const url = URL.createObjectURL(new Blob([bytes], { type: "application/hwp+zip" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 2000); };
   // 일괄 만들기: 아직 계획이 없는 과목을 학점대로 한 번에 만들어 저장해요(적어 둔 과목은 그대로)
+  // 일괄: 계획이 없는 과목은 학점대로 새로 만들고, 이미 있는 과목은 (물어본 뒤) 고른 구성으로 다시 나눠요. 단원 채우기는 빈 주제만.
   const makeAll = async () => {
+    if (!subjects.length) return;
     const missing = subjects.filter(s => !all?.[s]);
-    if (!missing.length) { showToast("모든 과목에 계획이 이미 있어요.", "info"); return; }
+    const existing = subjects.filter(s => all?.[s]);
+    const redo = existing.length > 0 && window.confirm(`이미 만든 ${existing.length}과목도 '${SPLIT_MODES.find(([k]) => k === allMode)?.[1]}' 구성으로 다시 나눌까요?${allFill ? " 비어 있는 보충과제 주제는 단원으로 채워요." : ""} (적어 둔 내용은 그대로)\n\n취소를 누르면 계획이 없는 과목만 만들어요.`);
+    if (!missing.length && !redo) { showToast("모든 과목에 계획이 이미 있어요.", "info"); return; }
     const stamp = { updatedAt: new Date().toISOString(), updatedBy: by };
-    const add = Object.fromEntries(missing.map(s => [s, { ...freshOf(s, allMode), ...stamp }]));
+    const add = Object.fromEntries(missing.map(s => [s, { ...freshOf(s, allMode, allFill), ...stamp }]));
+    if (redo) existing.forEach(s => { const p = planOf(s); const split = splitFor(Number(p.credit) || 4, allMode); const units = String(p.units ?? builtInUnits(s).join("\n")).split("\n").map(x => x.trim()).filter(Boolean); const rows = buildRows(split, p.rows); add[s] = { ...p, mode: allMode, split, rows: allFill ? fillTaskTopics(rows, units) : rows, ...stamp }; });
     setAll(cur => ({ ...(cur || {}), ...add })); setSaved("saving");
-    const r = await updateStorage(key, {}, cur => ({ ...add, ...(cur || {}) })).catch(e => ({ ok: false, error: e?.message }));
+    const r = await updateStorage(key, {}, cur => ({ ...(cur || {}), ...add })).catch(e => ({ ok: false, error: e?.message }));
     setSaved(r?.ok === false ? "error" : "saved");
-    showToast(r?.ok === false ? (r.error || "저장하지 못했어요.") : `${missing.length}과목 계획을 학점대로 만들었어요.`, r?.ok === false ? "error" : "success");
+    showToast(r?.ok === false ? (r.error || "저장하지 못했어요.") : `${Object.keys(add).length}과목 계획을 ${redo ? "만들고 다시 나눴어요" : "학점대로 만들었어요"}.`, r?.ok === false ? "error" : "success");
   };
   const downloadAll = async () => {
     setBusy(true);
@@ -129,7 +136,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     <div className="kap-main">
     <div className="kap-title"><b>{subject || "과목"}</b><span className="kap-save">{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" ? "저장됨" : saved === "error" ? "저장 실패" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span><span className="sp" /><button type="button" data-kdn-bare className={`kap-b kap-save-b${saved === "dirty" ? " is-dirty" : ""}`} onClick={saveNow} disabled={!subject || saved === "saving"}>{saved === "saving" ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {saved === "saving" ? "저장 중" : "저장"}</button><button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button><button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button></div>
     <div className="kap-bar">
-      <span className="kap-mk"><button type="button" data-kdn-bare className="kap-b" onClick={makeAll} disabled={!subjects.length}><Wand2 size={15} /> 전체 과목 학점대로 만들기</button><select value={allMode} onChange={e => setAllMode(e.target.value)} aria-label="만들 때 구성" title="아직 계획이 없는 과목을 만들 때의 시수 구성">{SPLIT_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></span>
+      <span className="kap-mk"><select value={allMode} onChange={e => setAllMode(e.target.value)} aria-label="일괄 구성" title="정서적 지원은 학점 상한으로 고정, 나머지 시수를 채우는 방법">{SPLIT_MODES.map(([k, l]) => <option key={k} value={k}>정서+{k === "mix" ? "보충·온라인" : l}</option>)}</select><label className="kap-ck" title="보충과제 주제를 2022 개정 교육과정 단원으로(빈 칸만)"><input type="checkbox" checked={allFill} onChange={e => setAllFill(e.target.checked)} /> 단원 채우기</label><button type="button" data-kdn-bare className="kap-b" onClick={makeAll} disabled={!subjects.length}><Wand2 size={15} /> 전체 과목 일괄 만들기</button></span>
       <button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(v => !v)} aria-expanded={memoOpen}><StickyNote size={15} /> 양식 메모 {MEMO_GUIDE.length}</button>
       <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>
       <span className="sp" />
@@ -149,7 +156,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       </tr></tbody>
     </table></div>
 
-    <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum === total ? " ok" : " bad"}`}>{sum} / {total}</span><span className="kap-modes" role="group" aria-label="시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={(plan.mode || "base") === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
+    <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum === total ? " ok" : " bad"}`}>{sum} / {total}</span><span className="kap-fix" title="정서적 지원 프로그램은 학점 상한으로 고정">정서 {Math.min(EMO_CAP[credit] ?? 4, total)} 고정 +</span><span className="kap-modes" role="group" aria-label="나머지 시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={modeOf(plan.mode) === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
     <div className="kap-tw"><table className="kap-t">
       <thead><tr><th>구분</th>{ADD_METHODS.slice().reverse().map(([k, label]) => <th key={k} className={`m-${METHOD_TONE[k]}`}>{label}</th>)}</tr></thead>
       <tbody>
@@ -159,7 +166,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     </table></div>
 
     <h4 className="kap-h">3. 추가학습 내용{plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
-    {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject).length ? "2022 개정 교육과정 내용 영역으로 채워 두었어요. 학교 교과서 단원으로 고쳐 써도 돼요." : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
+    {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject).length ? "2022 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장)." : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
     <div className="kap-tw"><table className="kap-t is-rows">
       <thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th></tr></thead>
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
@@ -284,11 +291,12 @@ const CSS = `
 .kap-modes{display:inline-flex;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--ki) 6%,var(--ks));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ki) 12%,transparent)}
 .kap-modes button{height:26px;padding:0 10px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:var(--kis);cursor:pointer}
 .kap-modes button[aria-pressed=true]{background:var(--ks);color:var(--ki);font-weight:800;box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.kap-fix{font-size:13px;font-weight:700;color:#0e7c86}
 .kap-mini.is-strong{border-color:#2457c5;color:#2457c5}
 .kap-units{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ki) 4%,var(--ks));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ki) 10%,transparent)}
 .kap-units textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);font:inherit;font-size:14px;line-height:1.6;color:var(--ki);resize:vertical}
 .kap-units small{font-size:13px;color:var(--km)}
-.kap-mk{display:inline-flex;align-items:center;gap:4px}.kap-mk select{height:34px;border-radius:9px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);background:var(--ks);font:inherit;font-size:13px;color:var(--ki);padding:0 6px}
+.kap-mk{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 0}.kap-ck{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--kis);white-space:nowrap;cursor:pointer}.kap-ck input{width:15px;height:15px;accent-color:#2457c5}.kap-mk select{height:34px;max-width:150px;border-radius:9px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);background:var(--ks);font:inherit;font-size:13px;color:var(--ki);padding:0 6px}
 .kap-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 0;font-size:15px;font-weight:700;color:var(--ki)}
 .kap-sum{padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .kap-sum.ok{background:#e6f4ec;color:#13804f}.kap-sum.bad{background:#fff4dc;color:#a15c00}

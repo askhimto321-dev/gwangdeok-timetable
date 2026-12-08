@@ -75,17 +75,18 @@ test("글씨 검정 · '라.' 새 쪽", async () => {
   assert.match(xml.slice(xml.lastIndexOf("<hp:p ", i), i), /pageBreak="1"/);
 });
 
-test("시수 구성: 보충과제만 · 보충과제 + 정서 · 학점표대로", async () => {
+test("시수 구성: 정서 고정 + 보충과제만 · 온라인만 · 둘 다", async () => {
   const { splitFor, hoursOf } = await import("../src/addPlanHwpx.js");
-  assert.deepEqual(splitFor(3, "task"), { emo: 0, task: 9, online: 0 });
-  assert.deepEqual(splitFor(2, "taskEmo"), { emo: 3, task: 3, online: 0 });
-  const b = splitFor(4, "base"); assert.equal(b.emo + b.task + b.online, hoursOf(4));
+  assert.deepEqual(splitFor(3, "task"), { emo: 4, task: 5, online: 0 });
+  assert.deepEqual(splitFor(2, "online"), { emo: 3, task: 0, online: 3 });
+  const b = splitFor(4, "mix"); assert.equal(b.emo, 4); assert.equal(b.emo + b.task + b.online, hoursOf(4));
 });
 
 test("단원으로 보충과제 주제 채우기: 빈 칸만 · 단원 차례 · 로마 숫자 과목명", async () => {
   const { builtInUnits, fillTaskTopics } = await import("../src/curriculum2022.js");
   assert.deepEqual(builtInUnits("미적분Ⅰ"), ["함수의 극한과 연속", "미분", "적분"]);
-  assert.deepEqual(builtInUnits("일본어 회화"), []);
+  assert.ok(builtInUnits("일본어 회화").length > 0 && builtInUnits("영어Ⅱ").length > 0 && builtInUnits("세포와 물질대사").length === 3);
+  assert.deepEqual(builtInUnits("없는 과목"), []);
   const rows = [{ method: "emo", topic: "x" }, { method: "task", topic: "" }, { method: "task", topic: "이미 적음" }, { method: "task", topic: "" }, { method: "task", topic: "" }];
   const out = fillTaskTopics(rows, ["A", "B", "C"]);
   assert.equal(out[0].topic, "x");
