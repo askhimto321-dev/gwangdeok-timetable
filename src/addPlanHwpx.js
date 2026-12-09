@@ -247,3 +247,6 @@ export async function buildAddPlanHwpx(templateBuf, plan) {
     return f;
   }));
 }
+
+// 다른 한글 양식(추가학습 출석부·총괄표)에서도 같은 표 다루기를 써요
+export { tablesOf, rowsOf, cellsOf, splice, esc as escXml };
