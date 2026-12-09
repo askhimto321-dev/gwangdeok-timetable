@@ -11,6 +11,8 @@ export const EMO_CAP = { 4: 4, 3: 4, 2: 3, 1: 1 };
 export const DEFAULT_EMO_TOPIC = "기업가정신프로그램";
 // 정서적 지원(SLAT 등)은 8시수까지: 4시수씩 두 프로그램(1~4시수 · 5~8시수)으로 이름을 따로 적을 수 있어요
 export const EMO_MAX = 8, EMO_BLOCK = 4;
+// 정서 운영시기: 두 번째 프로그램(5~8시수)이 있고 시기를 따로 적었으면 둘을 함께 적어요
+export const emoWhenText = plan => { const a = String(plan?.emoWhen || "").trim(), b = String(plan?.emoWhen2 || "").trim(); return (Number(plan?.split?.emo) || 0) > EMO_BLOCK && b && b !== a ? (a ? `${a} / ${b}` : b) : a; };
 
 // 학교 양식(한글 파일)에 달린 작성 안내 메모 6개(화면 '양식 메모'에 그대로 보여 줘요)
 export const MEMO_GUIDE = [
@@ -157,7 +159,7 @@ export function fillSection(xml, plan) {
     row = splice(row, c[1], setCellText(row.slice(...c[1]), String(Number(split.online) || 0)));
     tbl = splice(tbl, rs[1], row);
     if (plan.when) tbl = replaceT(tbl, "학기 말(SLAT 포함), 방학 중", plan.when);
-    if (plan.emoWhen) tbl = replaceT(tbl, "12월 31일(목) 1-4교시", plan.emoWhen);
+    if (emoWhenText(plan)) tbl = replaceT(tbl, "12월 31일(목) 1-4교시", emoWhenText(plan));
     out = splice(out, [a, b], tbl); }
   T = tablesOf(out);
   // 4) 추가학습 내용: 시수만큼 줄을 채우고 남는 줄은 지워요(표 줄 수 · 높이도 맞춤)

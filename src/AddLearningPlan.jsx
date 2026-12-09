@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
+import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
@@ -27,12 +27,12 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   const shared = all?.__shared || {};
   // 정서 줄 이름 넣기: 1~4번째 정서 줄은 첫 프로그램, 5~8번째는 둘째 프로그램
   const emoNames = (rows, a, b) => { let n = 0; return (rows || []).map(r => { if (r.method !== "emo") return r; const k = n; n += 1; const t = k < EMO_BLOCK ? a : b; return t == null ? r : { ...r, topic: t }; }); };
-  const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), rows: emoNames(p.rows, shared.emoTopic, shared.emoTopic2) });
+  const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), ...(shared.emoWhen2 != null ? { emoWhen2: shared.emoWhen2 } : {}), rows: emoNames(p.rows, shared.emoTopic, shared.emoTopic2) });
   const freshOf = (s, mode = "mix", fill = true) => { const p0 = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); const sp = splitFor(p0.credit, mode, shared.emoHours ?? null); const p = { ...p0, split: sp, rows: buildRows(sp) }; return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
   const [allMode, setAllMode] = useState("mix");
   const [allFill, setAllFill] = useState(true);
   const [unitsOpen, setUnitsOpen] = useState(false);
-  const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoHours]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoWhen2, shared.emoHours]); // eslint-disable-line react-hooks/exhaustive-deps
   const planOf = s => ({ ...freshOf(s), ...(all?.[s] || {}) });
   const [memoOpen, setMemoOpen] = useState(false);
   const plan = { ...fresh, ...(all?.[subject] || {}) };
@@ -75,8 +75,8 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     const stamp = { updatedAt: new Date().toISOString(), updatedBy: by };
     const apply = cur => { const next = { ...(cur || {}), __shared: { ...((cur || {}).__shared || {}), ...patch } };
       Object.keys(next).forEach(k => { if (k === "__shared" || !next[k] || typeof next[k] !== "object") return; const p = next[k];
-        next[k] = { ...p, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), rows: emoNames(p.rows, patch.emoTopic, patch.emoTopic2) }; });
-      if (!next[subject] && (patch.emoTopic != null || patch.emoTopic2 != null || patch.emoWhen != null)) next[subject] = { ...plan, ...stamp, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), rows: emoNames(plan.rows, patch.emoTopic, patch.emoTopic2) };
+        next[k] = { ...p, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), ...(patch.emoWhen2 != null ? { emoWhen2: patch.emoWhen2 } : {}), rows: emoNames(p.rows, patch.emoTopic, patch.emoTopic2) }; });
+      if (!next[subject] && (patch.emoTopic != null || patch.emoTopic2 != null || patch.emoWhen != null || patch.emoWhen2 != null)) next[subject] = { ...plan, ...stamp, ...(patch.emoWhen != null ? { emoWhen: patch.emoWhen } : {}), ...(patch.emoWhen2 != null ? { emoWhen2: patch.emoWhen2 } : {}), rows: emoNames(plan.rows, patch.emoTopic, patch.emoTopic2) };
       return next; };
     setAll(apply); setSaved("dirty");
     window.clearTimeout(sharedTimer.current);
@@ -187,7 +187,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       <thead><tr><th>구분</th>{ADD_METHODS.slice().reverse().map(([k, label]) => <th key={k} className={`m-${METHOD_TONE[k]}`}>{label}</th>)}</tr></thead>
       <tbody>
         <tr><th scope="row">시수</th>{ADD_METHODS.slice().reverse().map(([k]) => { const v = Number(plan.split[k]) || 0; const cap = k === "emo" ? Math.min(EMO_MAX, total) : total; return <td key={k}><span className="kap-step"><button type="button" data-kdn-bare onClick={() => setSplit(k, v - 1)} disabled={v <= 0} aria-label="하나 줄이기"><Minus size={14} /></button><b className={k === "emo" && v > cap ? "bad" : ""}>{v}</b><button type="button" data-kdn-bare onClick={() => setSplit(k, v + 1)} disabled={v >= cap} aria-label="하나 늘리기"><Plus size={14} /></button></span></td>; })}</tr>
-        <tr><th scope="row">운영시기</th><td colSpan={2}><input className="kap-in" value={plan.when || ""} onChange={e => edit({ when: e.target.value })} aria-label="온라인·보충과제 운영시기" /></td><td><input className="kap-in" value={plan.emoWhen || ""} onChange={e => setShared({ emoWhen: e.target.value })} aria-label="정서적 지원 프로그램 운영시기" title="학년 공통: 고치면 모든 과목에 같이 바뀌어요" /></td></tr>
+        <tr><th scope="row">운영시기</th><td colSpan={2}><input className="kap-in" value={plan.when || ""} onChange={e => edit({ when: e.target.value })} aria-label="온라인·보충과제 운영시기" /></td><td>{(Number(plan.split.emo) || 0) > EMO_BLOCK ? <div className="kap-when2"><input className="kap-in" value={plan.emoWhen || ""} onChange={e => setShared({ emoWhen: e.target.value })} aria-label="첫 프로그램 운영시기" title={`학년 공통 · 1~${EMO_BLOCK}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /><input className="kap-in" value={plan.emoWhen2 || ""} placeholder="두 번째 프로그램 운영시기" onChange={e => setShared({ emoWhen2: e.target.value })} aria-label="두 번째 프로그램 운영시기" title={`학년 공통 · ${EMO_BLOCK + 1}~${EMO_MAX}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /></div> : <input className="kap-in" value={plan.emoWhen || ""} onChange={e => setShared({ emoWhen: e.target.value })} aria-label="정서적 지원 프로그램 운영시기" title="학년 공통: 고치면 모든 과목에 같이 바뀌어요" />}</td></tr>
       </tbody>
     </table></div>
 
@@ -233,7 +233,7 @@ function PlanPreview({ plan, onClose, onDownload }) {
         <h2>2. 추가학습 계획</h2>
         <p className="ln">가. 대상: 과목 출석률 2/3에 미달한 학생</p><p className="ln">나. 운영 시기: 학기 말부터 다음 학기 시작 전까지</p><p className="ln">다. 운영 방법별 시수</p>
         <table><thead><tr><th>구분</th><th>온라인 콘텐츠 수강</th><th>보충과제 부여</th><th>정서적 지원 프로그램(학년 공통)</th></tr></thead>
-          <tbody><tr><th>시수</th><td>{plan.split.online}</td><td>{plan.split.task}</td><td>( {plan.split.emo} )</td></tr><tr><th>운영시기</th><td colSpan={2}>{plan.when}</td><td>{plan.emoWhen}</td></tr></tbody></table>
+          <tbody><tr><th>시수</th><td>{plan.split.online}</td><td>{plan.split.task}</td><td>( {plan.split.emo} )</td></tr><tr><th>운영시기</th><td colSpan={2}>{plan.when}</td><td>{emoWhenText(plan)}</td></tr></tbody></table>
         <ul className="nt"><li>※ 온라인 콘텐츠 수강: EBSi의 최소 성취수준 보장지도 동영상의 콘텐츠 등을 다양하게 활용</li><li>※ 보충과제 부여: 최소 성취수준에 해당하는 과제를 제시하고 기간 내에 해결하여 제출하는 방법으로 대면 지도와 비대면 지도로 과제 점검</li><li>※ 정서적 지원 프로그램(1, 2학년 공통): 기업가정신프로그램</li></ul>
         <span className="pn">1 / 2</span>
       </section>
@@ -337,7 +337,7 @@ const CSS = `
 .kap-t.is-rows tr.m-m td:nth-child(2){background:#f1f9fa}.kap-t.is-rows tr.m-g td:nth-child(2){background:#f2faf5}.kap-t.is-rows tr.m-w td:nth-child(2){background:#f3f6fd}
 .kap-tag{font-size:13px;font-weight:600}
 .kap-in{width:220px;height:34px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);font:inherit;font-size:14px;color:var(--ki);text-align:center}
-.kap-t td .kap-in{width:100%;min-width:140px}.kap-t td[colspan] .kap-in{min-width:260px}
+.kap-t td .kap-in{width:100%;min-width:140px}.kap-t td[colspan] .kap-in{min-width:260px}.kap-when2{display:grid;gap:6px}
 .kap-in.w-t{min-width:200px}.kap-in.mono{min-width:220px;font-family:ui-monospace,Consolas,monospace;font-size:13px;text-align:left}
 .kap-in:focus{outline:2px solid #2457c5;outline-offset:1px}
 .kap-same{font-size:14px;color:var(--kis)}.kap-na{color:var(--kis)}
