@@ -7,6 +7,8 @@ import React from "react";
 import { Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import DetailHero from "./DetailHero.jsx";
+import { RECORD_DEADLINES } from "./recordDeadlines.js";
+import { examPeriodFromCalendar, EXAM_AFTER_DAYS } from "./examPeriod.js";
 import { plannerKey, normalizeItem, normalizeItems, normalizeAssign, assignedFor, ASSIGN_KEY, expandOccurrences, plannerAlerts, popupItems, todayItems, toggleDoneIn, dLabel, monthCells, schoolEventsByDate, dateKey, shiftKey, dayNo, REMIND_OPTIONS, REPEAT_OPTIONS, PLANNER_COLORS, googleCalendarUrl, plannerIcs } from "./teacherPlanner.js";
 
 const COLOR_HEX = { orange: "#ea580c", blue: "#2563eb", green: "#16a34a", purple: "#7c3aed", red: "#dc2626" };
@@ -226,7 +228,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   const switchView = value => { setView(value); try { localStorage.setItem("kd_planner_view", value); } catch { /* ignore */ } };
 
   // Ctrl+K에서 "11/5 협의회"처럼 적어 들어오면 그 내용으로 추가 창을 바로 엽니다.
-  React.useEffect(() => { if (initialDraft?.nonce) { const d = initialDraft; setForm({ date: d.date || todayKey, time: d.time || "", title: d.title || "", memo: "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false }); if (d.date) setSelected(d.date); } }, [initialDraft?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (initialDraft?.nonce) { const d = initialDraft; setForm({ date: d.date || todayKey, time: d.time || "", title: d.title || "", memo: d.memo || "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false }); if (d.date) setSelected(d.date); } }, [initialDraft?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const newItem = (date, assign = false) => setForm({ date: date || selected, time: "", title: "", memo: "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false, ...(assign ? { assign: true, to: [] } : {}) });
   const editItem = item => {
     if (item.shared) { if (item.from.owner === owner) setForm({ ...assigns.find(a => a.id === item.id), assign: true }); return; }
@@ -274,7 +276,12 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   const dayItems = byDate[selected] || [];
   const daySchool = school[selected] || [];
   const selDate = new Date(`${selected}T00:00:00`);
-  const stats = { today: agenda.filter(i => i.diff === 0 && !i.done).length, week: agenda.filter(i => i.diff >= 0 && i.diff <= 7 && !i.done).length, late: agenda.filter(i => i.diff < 0 && !i.done).length, recv: received.filter(i => !i.done).length };
+  // 홈에 뜨는 학교 마감(생기부 제출 마감 · 시험 뒤 성적 확인 기간 끝)도 '7일 안 마감'에 넣어요
+  const schoolDue = (() => { const out = []; const t0 = new Date(); t0.setHours(0, 0, 0, 0); const diffOf = iso => Math.round((new Date(`${iso}T00:00:00`) - t0) / 86400000);
+    const rec = RECORD_DEADLINES[RECORD_DEADLINES.length - 1]; if (rec) out.push({ label: rec.label, date: rec.date, diff: diffOf(rec.date) });
+    const ex = examPeriodFromCalendar(calendar); if (ex) { const end = ex.endDate || ex.date; const d = new Date(`${end}T00:00:00`); d.setDate(d.getDate() + EXAM_AFTER_DAYS); const iso = dateKey(d); out.push({ label: `${ex.label} 성적 확인 기간 끝`, date: iso, diff: diffOf(iso) }); }
+    return out.filter(x => x.diff >= 0 && x.diff <= 7); })();
+  const stats = { today: agenda.filter(i => i.diff === 0 && !i.done).length, week: agenda.filter(i => i.diff >= 0 && i.diff <= 7 && !i.done).length + schoolDue.length, late: agenda.filter(i => i.diff < 0 && !i.done).length, recv: received.filter(i => !i.done).length };
 
   if (!owner) return <div className="kdp"><style dangerouslySetInnerHTML={{ __html: CSS }} /><div className="kdp-empty">선생님 계정으로 로그인하면 내 일정을 쓸 수 있어요.</div></div>;
   // 목록 보기: 날짜별로 묶기
@@ -293,7 +300,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     </section>
     <section className="kdp-stats">
       <div className={stats.today ? "hot" : ""}><small>오늘 할 일</small><b>{stats.today}</b></div>
-      <div><small>7일 안 마감</small><b>{stats.week}</b></div>
+      <div title={schoolDue.length ? `학교 마감 포함: ${schoolDue.map(x => `${x.label} ${dLabel(x.diff)}`).join(", ")}` : undefined}><small>7일 안 마감</small><b>{stats.week}</b>{schoolDue.length > 0 && <em className="kdp-due">{schoolDue.map(x => `${x.label} ${dLabel(x.diff)}`).join(" · ")}</em>}</div>
       <div className={stats.late ? "late" : ""}><small>지났는데 안 끝냄</small><b>{stats.late}</b></div>
       <div className={stats.recv ? "recv" : ""}><small>받은 일정(남음)</small><b>{stats.recv}</b></div>
     </section>
@@ -346,7 +353,7 @@ const CSS = `
 .kdp-perm{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,#16a34a 13%,transparent);color:#15803d;font-size:12.5px;font-weight:800}
 .kdp-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .kdp-stats div{display:grid;gap:2px;padding:12px 16px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff)}
-.kdp-stats small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b)}.kdp-stats b{font-size:24px;font-weight:850;line-height:1.1}
+.kdp-stats small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b)}.kdp-stats .kdp-due{font-style:normal;font-size:13px;font-weight:700;color:#b45309;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kdp-stats b{font-size:24px;font-weight:850;line-height:1.1}
 .kdp-stats .hot{border-color:color-mix(in srgb,#ea580c 45%,var(--kdn-line,#e2e8f0))}.kdp-stats .hot b{color:#ea580c}.kdp-stats .late{border-color:color-mix(in srgb,#dc2626 45%,var(--kdn-line,#e2e8f0))}.kdp-stats .late b{color:#dc2626}.kdp-stats .recv{border-color:color-mix(in srgb,#7c3aed 45%,var(--kdn-line,#e2e8f0))}.kdp-stats .recv b{color:#7c3aed}
 .kdp-views{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--kdn-surface-2,#f1f5f9);border:1px solid var(--kdn-line,#e2e8f0);justify-self:start}
 .kdp-views button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--kdn-muted,#64748b);cursor:pointer}
