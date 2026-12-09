@@ -1720,7 +1720,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>
           {!newUi && <button type="button" className="is-primary" style={ui.publishButton} onClick={publishWorkspace} disabled={!context || !canEditCurrentSubject}><Check size={15} /> 학교 공동 저장</button>}
           <button type="button" style={ui.lightButton} onClick={exportWorkbook}><Download size={15} /> 결과 엑셀</button>
-          <button type="button" style={ui.lightButton} onClick={resetWorkspace}><RotateCcw size={15} /> 초기화</button>
+          <button type="button" style={{ ...ui.lightButton, marginLeft: 14, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>
         </div>
       </div>
 

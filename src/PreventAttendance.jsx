@@ -54,7 +54,7 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
   const [flowOpen, setFlowOpen] = useState(false);
   // 처음 온 선생님에게 화면을 하이라이트하며 소개해요(한 번 보면 다시 뜨지 않고, '둘러보기'로 다시 볼 수 있어요)
   const [tour, setTour] = useState(null);
-  useEffect(() => { if (!data || tour) return; let seen = true; try { seen = !!localStorage.getItem(TOUR_KEY); } catch { seen = true; } if (!seen) setTour({ step, ui }); }, [!!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 둘러보기는 저절로 열지 않아요(다른 안내 팝업과 겹치지 않게). 위쪽 '둘러보기' 단추로 열어요.
   useEffect(() => { if (!focus && firstRef.current) setFocus(firstRef.current); });
   const today = isoOf(new Date());
   useEffect(() => { let on = true; setData(null); readStorage(key, EMPTY).then(v => { if (!on) return; const d = { ...EMPTY, ...(v || {}) }; let mem = null; try { mem = JSON.parse(localStorage.getItem(`kd_kpa_nav:${key}`) || "null"); } catch { mem = null; } setHist([]); setUiRaw(mem?.ui || {}); if (mem?.focus) setFocus(mem.focus); setData(d); setStep(mem?.step && Object.keys(d.students || {}).length ? mem.step : (Object.keys(d.students || {}).length ? "status" : "upload")); }); return () => { on = false; }; }, [key]);
@@ -114,7 +114,7 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
 
   const has = sids.length > 0;
   const tourSteps = [
-    { sel: ".kpa-steps", title: "4단계로 진행해요", body: "자료 올리기 → 현황 보기 → 출결 입력 → 예방지도 출석부 순서예요. 단계를 누르면 언제든 그 화면으로 가요." },
+    { sel: ".kpa-steps", title: "5단계로 진행해요", body: "자료 올리기 → 현황 보기 → 출결 입력 → 예방지도 출석부 → 추가학습 계획서 순서예요. 단계를 누르면 언제든 그 화면으로 가요." },
     { sel: ".kpa-ctl", title: "학기와 마지막 수업일", body: "남은 등교일과 남은 수업은 여기 날짜로 계산해요." },
     has && { go: () => setStep("status"), sel: ".kpa-sum", title: "현황 보기", body: "수업 출석만으로 학기 말 이수 판정을 미리 계산해요. 미도달 학생이 예방지도 대상이에요." },
     has && { go: () => setStep("status"), sel: ".kpa-pane .kpa-split", title: "학생별 · 과목별로 보기", body: "왼쪽에서 학생(또는 과목)을 고르면 과목마다 이수 기준 출석, 현재 출석, 결석 가능 시간이 나와요." },

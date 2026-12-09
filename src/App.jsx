@@ -3408,7 +3408,11 @@ const groupByGrade = list => Array.from(list.reduce((map, ws) => { const g = Str
 function PatchNotesPopup({ userKey, audience, onDone }) {
   const seenKey = `kd_patch_seen_${userKey || "anon"}`;
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
-  const [closed, setClosed] = useState(false);
+  // '나중에 보기'(또는 바깥 누르기)는 오늘 하루 다시 띄우지 않아요(새로고침마다 뜨지 않게)
+  const laterKey = `kd_patch_later_${userKey || "anon"}`;
+  const today = new Date().toLocaleDateString("sv-SE");
+  const [closed, setClosed] = useState(() => { try { return localStorage.getItem(laterKey) === today; } catch { return false; } });
+  const later = () => { try { localStorage.setItem(laterKey, today); } catch { /* 이번엔 닫힘 */ } setClosed(true); };
   const notes = activePatchNotes({ audience, seen: Array.isArray(seen) ? seen : [] });
   useEffect(() => { if (!notes.length || closed) onDone?.(); }, [notes.length, closed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!userKey || !notes.length || closed) return null;
@@ -3418,11 +3422,11 @@ function PatchNotesPopup({ userKey, audience, onDone }) {
     try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 닫힘 */ }
     setSeen(next);
   };
-  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="업데이트 안내" onClick={event => { if (event.target === event.currentTarget) setClosed(true); }}>
+  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="업데이트 안내" onClick={event => { if (event.target === event.currentTarget) later(); }}>
     <div className="kdn-gcp kdn-patch">
       <div className="kdn-gcp-head"><em>업데이트</em><b>새로 바뀐 점이 있어요</b><span>{notes[0].date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${Number(m)}월 ${Number(d)}일`)} 업데이트</span></div>
       <div className="kdn-patch-list">{notes.map(note => <section key={note.id}><b>{note.title}</b><ul>{note.items.map((item, index) => <li key={index}>{item.text}</li>)}</ul></section>)}</div>
-      <div className="kdn-gcp-foot"><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="ghost" onClick={() => setClosed(true)}>나중에 보기</button><button type="button" data-kdn-bare className="go" onClick={confirm}>확인했어요</button></div>
+      <div className="kdn-gcp-foot"><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="ghost" onClick={later} title="오늘은 다시 띄우지 않아요">나중에 보기</button><button type="button" data-kdn-bare className="go" onClick={confirm}>확인했어요</button></div>
     </div>
   </div>;
 }
@@ -6594,7 +6598,7 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   const gradeStudents = Object.keys(gdb?.semesterData?.[semKey]?.students || {}).length;
   const cases = (gdb?.admissionCases || []).length;
   const pending = (accounts?.teacherPending || []).length;
-  const teachers = (accounts?.teachers || []).length;
+  const teachers = (accounts?.teacher || accounts?.teachers || []).length;
   const openFeedback = (db.feedback || []).filter(item => !item.status || item.status === "접수").length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const nextEvent = (db.academicCalendar?.events || []).map(event => { const d = Math.round((new Date(`${event.date}T00:00:00`) - today) / 86400000); const dEnd = event.endDate ? Math.round((new Date(`${event.endDate}T00:00:00`) - today) / 86400000) : d; return { ...event, d: d < 0 && dEnd >= 0 ? 0 : d }; }).filter(event => event.d >= 0).sort((a, b) => a.d - b.d)[0];
