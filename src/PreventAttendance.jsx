@@ -1048,7 +1048,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
                 return <div className={`track${over ? " is-over" : ""}`} title={over ? `참여 ${done}시수 중 최대 ${r.goal}시수까지만 인정돼요. ${over}시수는 한도를 넘었어요.` : undefined}><i className="s1" style={{ width: w(a) }} /><i className="s2" style={{ width: w(b2) }} /><i className="s3" style={{ width: w(c3) }} />{over > 0 && <><i className="ov" style={{ marginLeft: `calc(${w(r.goal)} - ${w(a + b2 + c3)})`, width: w(over) }} /><span className="cap" style={{ left: w(r.goal) }} /></>}</div>; })()}
               <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}<small className="ovn">{done > r.goal ? `+${done - r.goal}` : ""}</small></span><ChevronRight size={16} className="chev" /></button></td>
             <td>{still ? <b>{still}</b> : <span className="kpa-done"><Check size={13} /> 없음</span>}</td>
-            <td>{more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
+            <td>{more && minOne(r.st, r.got) && r.goal - r.prog - r.got <= 0 ? <span className="room-min" title={`교수부 프로그램 등으로 ${r.goal}시수는 이미 채웠지만, ${r.st.status === "fail" ? "미도달" : "위험"} 과목은 예방지도 출석부에 1시수 이상 남겨야 해요(출결이 바뀌어 위험이 되면 다시 생겨요).`}>출석부 1시수</span> : more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
             <td>{r.saved.length > 0 ? <button type="button" data-kdn-bare className="kpa-link" aria-label={`${r.row.subject} 예방지도 ${r.saved.length}개 지우기`} title={`${r.saved.length}개 지우기`} onClick={() => clear(r.key)}><Trash2 size={13} /> {r.saved.length}개</button> : <span className="muted">–</span>}</td></tr>
             {isOpen && <tr className="kpa-why"><td colSpan={hasAcad ? 13 : 12}><div className="why">
               <div className="col"><div className="h"><i className="k1" /><b>교수부 프로그램</b><em>{r.prog}시수 인정</em></div>
@@ -1437,6 +1437,7 @@ const CSS = `
 [data-kd-ui="dark"] .kpa,.dark .kpa{--bad:#f87171;--mid:#fbbf24;--good:#4ade80;--info:#60a5fa}
 .kpa b{font-weight:800}
 .kpa .nil{display:flex;align-items:center;gap:8px;margin:0;padding:16px;border-radius:12px;background:var(--ks2);color:var(--kis)}
+.room-min{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:#fff4e0;color:#a15c00;font-size:13px;font-weight:700;white-space:nowrap;cursor:help}
 .kpa-hd{display:grid;gap:12px;background:transparent}
 .kpa-hd .band{display:grid;gap:16px;padding:18px 22px 18px;border-radius:18px;background:radial-gradient(520px 200px at 100% 0%,rgba(14,124,134,.42),transparent),#1d1f26;color:#eef3f3}
 .kpa-hd .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
