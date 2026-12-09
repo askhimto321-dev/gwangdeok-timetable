@@ -133,7 +133,7 @@ function SaveBadge({ rec }) {
   if (rec.status === "error") return <span className="krw-save is-err" title={rec.error}><CloudOff size={14} /> {count ? `저장 안 됨 ${count}칸` : "저장 확인 필요"}</span>;
   if (count) return <span className="krw-save is-dirty"><Save size={14} /> 곧 저장 ({count}칸)</span>;
   if (rec.savedAt) return <span className="krw-save is-ok"><Check size={14} /> 저장됨 {new Date(rec.savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</span>;
-  return <span className="krw-save is-ok"><Check size={14} /> 서버와 같음</span>;
+  return <span className="krw-save is-ok" title="서버와 같음"><Check size={14} /> <span className="lb">서버와 같음</span></span>;
 }
 
 function ByteMeter({ text, limit }) {
@@ -1311,7 +1311,7 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
       <SaveBadge rec={rec} />
       <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
       <PrintMenu onPick={output} scopes={[["student", "지금 학생"], ["class", `${cls}반 전체`]]} />
-      <button type="button" data-kdn-bare className="krw-btn" data-tour="rw-evbtn" onClick={() => setEvOpen(true)} title="부서별 행사 특기사항 취합 파일 올리기 · 반 확인 현황"><CalendarCheck size={15} /> 행사{classEvents > 0 && <em className="krw-cnt">{students.filter(test.event).length || "✓"}</em>}</button>
+      <button type="button" data-kdn-bare className="krw-btn" data-tour="rw-evbtn" onClick={() => setEvOpen(true)} title="부서별 행사 특기사항 취합 파일 올리기 · 반 확인 현황"><CalendarCheck size={15} /><span className="lb">행사</span>{classEvents > 0 && <em className="krw-cnt">{students.filter(test.event).length || "✓"}</em>}</button>
       <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setDupOpen(true)} title="같은 문장 점검: 여러 학생에게 똑같이 들어간 문장 찾기"><Search size={15} /><span className="lb">같은 문장</span></button>
       <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`생기부_${grade}-${cls}_${new Date().toISOString().slice(0, 10)}.json`, rec.doc)}><Download size={15} /><span className="lb">백업</span></button>
       {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-neis" title="나이스 파일 반영: 나이스에서 내려받은 엑셀로 고친 글 다시 맞추기" onClick={() => setNeisOpen(true)}><FileSpreadsheet size={15} /><span className="lb">나이스 반영</span></button>}
@@ -2080,6 +2080,10 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-gdseg button{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 14px;border:0;border-radius:12px;background:transparent;font:inherit;color:var(--kdn-ink-soft,#5b606b);text-align:left;cursor:pointer}.krw-gdseg button span{display:grid;min-width:0}.krw-gdseg b{font-size:14px;font-weight:800}.krw-gdseg small{font-size:12px;color:var(--kdn-muted,#8a8f99);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .krw-gdseg button[aria-selected="true"]{background:#17181d;color:#fff}.krw-gdseg button[aria-selected="true"] small{color:rgba(255,255,255,.7)}
 @media (max-width:1560px){.krw-bar .sec .lb{display:none}.krw-bar .sec,.krw-bar .krw-menu>button.sec{padding:0 10px}.krw-progress i{width:60px}}
+/* 화면 폭이 아니라 도구 줄이 놓인 칸의 폭으로 줄여요(옆 메뉴가 있으면 화면은 넓어도 칸은 좁아서 두 줄이 됐어요) */
+:has(> .krw-bar){container-type:inline-size}
+@container (max-width:1480px){.krw-bar .sec .lb{display:none}.krw-bar .sec,.krw-bar .krw-menu>button.sec{padding:0 10px}.krw-bar .krw-progress i{width:60px}}
+@container (max-width:1180px){.krw-bar .krw-progress i{display:none}.krw-bar{gap:6px}.krw-bar .krw-save .lb,.krw-bar .krw-btn .lb{display:none}}
 .krw-bar .sec{gap:6px}
 .krw-bar .krw-btn.ico{padding:0 10px}.krw-bar .krw-btn.ico .lb{display:none}
 .krw-evadmin-note{margin:0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#7c3aed 6%,var(--kdn-surface,#fff));font-size:13px;line-height:1.6;color:var(--kdn-ink-soft,#5b606b)}
