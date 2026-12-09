@@ -28,8 +28,11 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
   // 정서 줄 이름 넣기: 1~4번째 정서 줄은 첫 프로그램, 5~8번째는 둘째 프로그램
   const emoNames = (rows, a, b) => { let n = 0; return (rows || []).map(r => { if (r.method !== "emo") return r; const k = n; n += 1; const t = k < EMO_BLOCK ? a : b; return t == null ? r : { ...r, topic: t }; }); };
   const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), ...(shared.emoWhen2 != null ? { emoWhen2: shared.emoWhen2 } : {}), rows: emoNames(p.rows, shared.emoTopic, shared.emoTopic2) });
-  const freshOf = (s, mode = "mix", fill = true) => { const p0 = freshPlan(s, Number(creditOf(s)) || 4, teachersOf(s).join(", "), mode); const sp = splitFor(p0.credit, mode, shared.emoHours ?? null); const p = { ...p0, split: sp, rows: buildRows(sp) }; return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
+  // 담당교사 기본값: 그 과목을 맡은 모든 반 선생님(홈페이지 계정) + 대상 학생 선생님
+  const teachersAll = s => [...new Set([...allTeachersOf(s), ...teachersOf(s)].map(x => String(x).trim()).filter(Boolean))];
+  const freshOf = (s, mode = "mix", fill = true) => { const p0 = freshPlan(s, Number(creditOf(s)) || 4, teachersAll(s).join(", "), mode); const sp = splitFor(p0.credit, mode, shared.emoHours ?? null); const p = { ...p0, split: sp, rows: buildRows(sp) }; return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
   const [allMode, setAllMode] = useState("mix");
+  const [addName, setAddName] = useState("");
   const [allFill, setAllFill] = useState(true);
   const [unitsOpen, setUnitsOpen] = useState(false);
   const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoWhen2, shared.emoHours]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -182,14 +185,18 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       </tr></tbody>
     </table></div>
     {(() => { // 담당교사 확인: 그 과목을 맡은 모든 반 선생님(홈페이지 계정) + 대상 학생 선생님. 누르면 넣고 빼요
-      const cand = [...new Set([...allTeachersOf(subject), ...teachersOf(subject)].map(x => String(x).trim()).filter(Boolean))];
+      const official = teachersAll(subject);
       const cur = String(plan.teachers || "").split(/[,·、]\s*|\s{2,}/).map(x => x.trim()).filter(Boolean);
-      const has = n => cur.includes(n); const missing = cand.filter(n => !has(n));
-      const put = list => edit({ teachers: list.join(", ") });
+      // 과목에서 직접 더한 선생님(teacherPool)은 빼도 단추가 남아요
+      const cand = [...new Set([...official, ...(plan.teacherPool || []), ...cur])];
+      const has = n => cur.includes(n); const missing = official.filter(n => !has(n));
+      const put = (list, extra = {}) => edit({ teachers: list.join(", "), ...extra });
+      const addOne = () => { const n = addName.trim(); if (!n) return; if (!has(n)) put([...cur, n], { teacherPool: [...new Set([...(plan.teacherPool || []), n])] }); setAddName(""); };
       return <div className="kap-who" role="group" aria-label="담당교사 확인">
         <span className="lb">담당교사 확인</span>
-        {cand.length ? cand.map(n => <button key={n} type="button" data-kdn-bare aria-pressed={has(n)} onClick={() => put(has(n) ? cur.filter(x => x !== n) : [...cur, n])} title={has(n) ? "눌러서 빼기" : "눌러서 넣기"}>{has(n) && <Check size={13} />}{n}</button>) : <span className="none">홈페이지 계정에 이 과목을 맡은 선생님이 없어요. 위 칸에 직접 적어 주세요.</span>}
+        {cand.length ? cand.map(n => <button key={n} type="button" data-kdn-bare aria-pressed={has(n)} onClick={() => put(has(n) ? cur.filter(x => x !== n) : [...cur, n])} title={has(n) ? "눌러서 빼기" : "눌러서 넣기"}>{has(n) && <Check size={13} />}{n}</button>) : <span className="none">홈페이지 계정에 이 과목을 맡은 선생님이 없어요. 옆 칸에 이름을 적어 더해 주세요.</span>}
         {missing.length > 0 && <button type="button" data-kdn-bare className="all" onClick={() => put([...cur, ...missing])}>{missing.length}명 모두 넣기</button>}
+        <span className="add"><input className="kap-in" value={addName} placeholder="선생님 이름" onChange={e => setAddName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addOne(); } }} aria-label="이 과목 담당교사 더하기" /><button type="button" data-kdn-bare onClick={addOne} disabled={!addName.trim()}><Plus size={13} /> 더하기</button></span>
         <span className={`st${missing.length ? " warn" : " ok"}`} title="모든 반 담당 교사 성명을 적어요(대상 학생 유무와 관계없이)">{cand.length ? (missing.length ? `${missing.length}명 빠짐` : "모두 적음") : ""}</span>
       </div>; })()}
 
@@ -356,6 +363,7 @@ const CSS = `
 .kap-who button:active{transform:scale(.97)}
 .kap-who button[aria-pressed="true"]{background:color-mix(in srgb,var(--ka) 10%,var(--ks));border-color:var(--ka);color:var(--ki);font-weight:700}
 .kap-who button.all{border-style:dashed;color:var(--ka)}
+.kap-who .add{display:inline-flex;gap:4px;align-items:center}.kap-who .add .kap-in{width:120px;height:30px;font-size:13px}.kap-who .add button:disabled{opacity:.5;cursor:default}
 .kap-who .st{margin-left:auto;font-size:13px;font-weight:700}.kap-who .st.ok{color:#16a34a}.kap-who .st.warn{color:#b45309}
 .kap-who .none{color:var(--km,#64748b)}
 @media (prefers-reduced-motion:reduce){.kap-who button{transition:none}.kap-who button:active{transform:none}}
