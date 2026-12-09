@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { defaultSplit, buildRows, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip } from "../src/addPlanHwpx.js";
+import { defaultSplit, buildRows, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
 
 const template = fs.readFileSync(new URL("../public/forms/addplan-template.hwpx", import.meta.url));
 const texts = xml => [...xml.matchAll(/<hp:t>(.*?)<\/hp:t>/gs)].map(m => m[1]);
@@ -122,4 +122,10 @@ test("정서적 지원 8시수: 두 프로그램 이름 · 점검 · 한글 안�
   const files = await unzip(out);
   const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
   assert.ok(xml.includes("): 기업가정신프로그램, 또래상담</hp:t>"));
+});
+
+test("정서 운영시기: 8시수면 두 시기를 함께 적어요", () => {
+  assert.equal(emoWhenText({ emoWhen: "1월 5일", emoWhen2: "1월 6일", split: { emo: 8 } }), "1월 5일 / 1월 6일");
+  assert.equal(emoWhenText({ emoWhen: "1월 5일", emoWhen2: "1월 6일", split: { emo: 4 } }), "1월 5일");
+  assert.equal(emoWhenText({ emoWhen: "1월 5일", emoWhen2: "", split: { emo: 8 } }), "1월 5일");
 });
