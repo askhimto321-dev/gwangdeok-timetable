@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-09-r",
+    date: "2026-12-09",
+    title: "인수인계 참고 메모 잘 보이게",
+    items: [
+      { audience: "staff", text: "업무 인수인계 단계의 참고 메모(* 줄)를 다크 모드에서도 눈에 띄게 호박색 바탕 · 밝은 글씨 · 테두리로 바꿨어요." },
+    ],
+  },
+  {
     id: "2026-12-09-q",
     date: "2026-12-09",
     title: "업무 인수인계 · 내 일정 연결",

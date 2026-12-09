@@ -1438,6 +1438,8 @@ const SHARED_NEW_CSS = `
   .kdn-mcalc.is-compact{grid-template-columns:minmax(0,1fr);gap:7px;padding:9px 10px 10px;border-radius:10px;background:var(--kdn-surface)}
   .kdn-mcalc.is-compact .mc-lb{display:none}
   .kdn-mcalc.is-compact .mc-bar{flex-basis:100%;max-width:none;margin:22px 0 0}
+  /* 업무 인수인계 단계의 참고 메모(*): 다크에서도 눈에 띄게(호박색 바탕 · 밝은 글씨 · 테두리) */
+  [data-kd-ui="dark"] .kho-detail .dn{background:rgba(234,179,8,.14)!important;border:1px solid rgba(234,179,8,.38)!important;color:#fde68a!important;font-weight:600}[data-kd-ui="dark"] .kho-detail .dn svg{color:#facc15!important}
   [data-kd-ui="dark"] .kdn-mcalc .mc-g.on{background:rgba(96,165,250,.16);border-color:rgba(96,165,250,.4);color:#bcd5ff}
   [data-kd-ui="dark"] .kdn-mcalc .mc-g.on.ok,[data-kd-ui="dark"] .kdn-mcalc .mc-sum.ok{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.35);color:#86efac}
   [data-kd-ui="dark"] .kdn-mcalc .mc-g.on.no,[data-kd-ui="dark"] .kdn-mcalc .mc-sum.no{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.38);color:#fca5a5}
