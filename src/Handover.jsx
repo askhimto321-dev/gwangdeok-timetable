@@ -7,9 +7,10 @@
 // - 공유: 링크 복사(로그인하면 이 업무가 바로 열림), 글로 복사(메신저용)
 import React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, Sparkles, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, Sparkles, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import DetailHero from "./DetailHero.jsx";
+import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho, schoolYearOf } from "./handover.js";
 import { HANDOVER_KEY, normalizeHandover, normalizeTask, emptyTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, deptMembers } from "./handover.js";
 
 const KIND_ICON = { sheet: FileSpreadsheet, doc: FileText, slide: Presentation, form: ClipboardList, drive: FolderOpen, design: Palette, video: Film, web: Globe };
@@ -36,7 +37,7 @@ async function openFile(file) {
 const onEnter = fn => e => { if (e.key !== "Enter" || e.shiftKey || e.nativeEvent?.isComposing || e.keyCode === 229) return; e.preventDefault(); fn(); };
 async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
 
-export default function Handover({ actor = null, accounts = null, canManage = false, canEditStructure = canManage, isTeacher = false, showToast = () => {} }) {
+export default function Handover({ actor = null, accounts = null, canManage = false, canEditStructure = canManage, isTeacher = false, showToast = () => {}, onAddToPlanner = null }) {
   const [data, setData] = React.useState(null);
   const [deptId, setDeptId] = React.useState("");
   const [dutyId, setDutyId] = React.useState("");
@@ -147,7 +148,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       </aside>
       <main className="kho-main">
         {assignOpen && canManage ? <AssignPanel data={data} dept={dept} teachers={teachers} onMembers={(addIds, removeIds) => saveStructure(v => ({ ...v, depts: v.depts.map(d => d.id === dept.id ? { ...d, memberAdd: addIds, memberRemove: removeIds } : d) }))} onAssign={(roleId, t) => editRole(roleId, { ownerId: t ? String(t.id) : "", ownerName: t ? String(t.name) : "" })} onClose={() => setAssignOpen(false)} onOpen={id => { setAssignOpen(false); open(id); }} />
-        : found ? <TaskPanel key={`${found.duty.id}-${found.duty.group}`} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
+        : found ? <TaskPanel key={`${found.duty.id}-${found.duty.group}`} onAddToPlanner={onAddToPlanner} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
           canEdit={canEditDuty(found.role, found.duty) || siblingDuties(data, found.duty.id).some(x => found.duty.group && x.duty.group === found.duty.group && canEditDuty(x.role, x.duty))}
           canEditOf={canEditDuty} teachers={teachers} actor={actor} showToast={showToast} onMeta={onMeta} editDuty={editDuty} onOpen={open} onClose={() => setDutyId("")} initialMonth={openMonth} />
           : <>
@@ -217,7 +218,7 @@ function MyMonth({ data, myId, onOpen }) {
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!mine.length) return null;
   const now = new Date().getMonth() + 1; const nextM = now === 12 ? 1 : now + 1;
-  const pick = m => (items || []).flatMap(x => x.task.steps.filter(st => st.month === m && !st.done).map(st => ({ ...x, step: st })));
+  const pick = m => (items || []).flatMap(x => x.task.steps.filter(st => st.month === m && !doneNow(st)).map(st => ({ ...x, step: st })));
   const cols = [[now, "이번 달", pick(now)], [nextM, "다음 달", pick(nextM)]];
   return <section className="kho-mymonth">
     <header><CalendarDays size={16} /><b>내 업무 · 할 일</b><small>내 담당 업무에서 아직 끝내지 않은 단계예요</small></header>
@@ -225,7 +226,7 @@ function MyMonth({ data, myId, onOpen }) {
       <h4><span>{m}월</span>{label}<small>{list.length}</small></h4>
       {list.length ? <ul>{list.slice(0, 6).map(x => <li key={`${x.duty.id}-${x.step.id}`}><button type="button" data-kdn-bare onClick={() => onOpen(x.duty.id, m)}><b>{x.step.title || "(제목 없음)"}</b><small>{x.duty.text}{x.step.when ? ` · ${x.step.when}` : ""}</small></button></li>)}{list.length > 6 && <li className="more">외 {list.length - 6}개</li>}</ul> : <p className="kho-nil">{m}월에 남은 단계가 없어요.</p>}
     </div>)}</div>}
-    {items && <div className="mine">{mine.map(x => { const t = items.find(y => y.duty.id === x.duty.id)?.task || emptyTask(); const d = t.steps.filter(st => st.done).length; return <button key={x.duty.id} type="button" data-kdn-bare onClick={() => onOpen(x.duty.id)}><span className="tx">{x.duty.text}</span>{t.steps.length ? <span className="pg"><i style={{ width: `${Math.round((d / t.steps.length) * 100)}%` }} /></span> : <small>비어 있음</small>}{t.steps.length ? <small>{d}/{t.steps.length}</small> : null}</button>; })}</div>}
+    {items && <div className="mine">{mine.map(x => { const t = items.find(y => y.duty.id === x.duty.id)?.task || emptyTask(); const d = t.steps.filter(st => doneNow(st)).length; return <button key={x.duty.id} type="button" data-kdn-bare onClick={() => onOpen(x.duty.id)}><span className="tx">{x.duty.text}</span>{t.steps.length ? <span className="pg"><i style={{ width: `${Math.round((d / t.steps.length) * 100)}%` }} /></span> : <small>비어 있음</small>}{t.steps.length ? <small>{d}/{t.steps.length}</small> : null}</button>; })}</div>}
   </section>;
 }
 
@@ -258,7 +259,7 @@ function printHandover({ duty, dept, roleLabel, owner, task, whoLabel, siblings 
   win.document.close();
 }
 
-function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor, showToast, onMeta, editDuty, onOpen, onClose, initialMonth = -1 }) {
+function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor, showToast, onMeta, editDuty, onOpen, onClose, initialMonth = -1, onAddToPlanner = null }) {
   const key = taskStoreKey(duty);
   const siblings = siblingDuties(data, duty.id);
   const groupIds = duty.group ? siblings.filter(x => x.duty.group === duty.group).map(x => x.duty.id) : [duty.id];
@@ -362,10 +363,10 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
           <button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={16} /></button>
         </div>
       </div>
-      {(() => { const n = task.steps.length; const d = task.steps.filter(x => x.done).length; const pct = n ? Math.round((d / n) * 100) : 0;
+      {(() => { const n = task.steps.length; const d = task.steps.filter(x => doneNow(x)).length; const pct = n ? Math.round((d / n) * 100) : 0;
         return <DetailHero compact tone="g" chip={roleNo(data, role)} chipIcon={<ClipboardList aria-hidden="true" />} title={duty.text} sub={`${role.ownerName ? `${role.ownerName} 선생님` : "담당 미정"}${duty.editors.length ? ` · 함께 고침 ${duty.editors.map(e => e.name).join(", ")}` : ""}`}
-          ring={{ value: pct, label: n ? `${d}/${n}` : "0", small: "단계", aria: `${n}단계 중 ${d}단계 끝냄` }}
-          stats={[["단계", `${n}개`], ["끝냄", `${d}개`], ["자료", `${fileCount}개`], ["코멘트", `${task.comments.length}개`]]} />; })()}
+          ring={{ value: pct, label: n ? `${d}/${n}` : "0", small: "단계", aria: `${n}단계 중 올해 ${d}단계 끝냄` }}
+          stats={[["단계", `${n}개`], [`${schoolYearOf()} 끝냄`, `${d}개`], ["자료", `${fileCount}개`], ["코멘트", `${task.comments.length}개`]]} />; })()}
       <div className="meta">{editing ? (state === "saving" ? "저장 중…" : state === "dirty" ? "고치는 중 · 자동 저장" : state === "saved" ? "저장됨" : "적으면 자동 저장돼요") : task.updatedAt ? `${fmtAt(task.updatedAt)} ${task.updatedBy || ""} 수정` : "아직 정리 전"}</div>
     </section>
 
@@ -376,7 +377,7 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
         <span className="no">{dutyPartNo(x.duty.text)}</span>
         <span className="who">{roleNo(data, r)} · {r.ownerName || "미정"}</span>
         {me && editing && canEditOf(r, x.duty) ? <input defaultValue={x.duty.part} placeholder="이 담당이 맡는 일(예: 체험처 섭외, 당일 운영)" onBlur={e => e.target.value !== x.duty.part && editDuty(x.duty.id, { part: e.target.value.trim() })} />
-          : <span className={x.duty.part ? "pt" : "pt nil"}>{x.duty.part || "맡는 일을 아직 적지 않았어요"}</span>}
+          : (() => { const n = task.steps.filter(st => st.who === x.duty.id).length; return <span className={x.duty.part || n ? "pt" : "pt nil"}>{x.duty.part || (n ? `타임라인 단계 ${n}개 맡음` : "맡는 일을 아직 적지 않았어요")}</span>; })()}
       </div>; })}</div>
     </section>}
 
@@ -411,9 +412,9 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
           <span className={`mo${g.month ? (g.month >= 3 && g.month <= 8 ? " s1" : " s2") : " nil"}`}>{g.label}</span>
           <div className="steps">{g.steps.map(step => editing
             ? <StepEdit key={step.id} step={step} people={people} onChange={patch => editStep(step.id, patch)} onMove={dir => moveStep(step.id, dir)} onDup={() => dupStep(step.id)} onRemove={() => window.confirm("이 단계를 지울까요?") && edit(t => ({ ...t, steps: t.steps.filter(s => s.id !== step.id) }))} onUpload={(list, labels) => upload(list, step.id, labels)} showToast={showToast} />
-            : <article key={step.id} className={`kho-step${step.done ? " done" : ""}`}>
-              <button type="button" data-kdn-bare className="ck" disabled={!canEdit} aria-pressed={step.done} title={canEdit ? (step.done ? "끝냄 취소" : "끝냄") : ""} onClick={() => editStep(step.id, { done: !step.done })}>{step.done && <Check size={12} />}</button>
-              <div className="bd"><div className="hl"><b className="tt">{step.title || "(제목 없음)"}</b><span className="mt">{step.who && whoLabel(step.who) ? <span className={`kho-who t${step.who === "all" ? "a" : personOf(step.who)?.tone ?? 0}`}>{whoLabel(step.who)}</span> : null}{step.when ? <em className="wh">{step.when}</em> : null}</span></div>{step.detail ? <Detail text={step.detail} /> : null}
+            : <article key={step.id} className={`kho-step${doneNow(step) ? " done" : ""}`}>
+              <button type="button" data-kdn-bare className="ck" disabled={!canEdit} aria-pressed={doneNow(step)} title={canEdit ? (doneNow(step) ? "올해 끝냄 취소" : "올해 끝냄") : ""} onClick={() => editStep(step.id, toggleDonePatch(step))}>{doneNow(step) && <Check size={12} />}</button>
+              <div className="bd"><div className="hl"><b className="tt">{step.title || "(제목 없음)"}</b><span className="mt">{step.who && whoLabel(step.who) ? <span className={`kho-who t${step.who === "all" ? "a" : personOf(step.who)?.tone ?? 0}`}>{whoLabel(step.who)}</span> : null}{step.when ? <em className="wh">{step.when}</em> : null}{doneBefore(step) && <em className="kho-last" title={`${step.doneYear}학년도에 끝냈어요(올해 진행에는 넣지 않아요)`}>{step.doneYear} 끝냄</em>}{onAddToPlanner && step.month > 0 && <button type="button" data-kdn-bare className="kho-cal" title={`내 일정에 넣기 (${stepDate(step)})`} onClick={() => onAddToPlanner({ date: stepDate(step), title: `${duty.text} · ${step.title || "할 일"}`, memo: step.detail })}><CalendarPlus size={13} /> 내 일정</button>}</span></div>{step.detail ? <Detail text={step.detail} /> : null}
                 {(step.links.length > 0 || step.files.length > 0) && <Chips links={step.links} files={step.files} showToast={showToast} />}</div>
             </article>)}</div>
         </li>)}</ol>
@@ -431,25 +432,28 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
       {tab === "comments" && <Comments list={task.comments} actor={actor} canModerate={canEdit} onAdd={addComment} onRemove={removeComment} />}
     </section>
 
-    {pasteOpen && <PasteModal onClose={() => setPasteOpen(false)} onApply={steps => { setEditing(true); edit(t => ({ ...t, steps: [...t.steps, ...steps] })); setPasteOpen(false); setTab("timeline"); showToast(`${steps.length}단계를 넣었어요. 확인하고 고쳐 주세요.`, "success"); }} />}
+    {pasteOpen && <PasteModal onClose={() => setPasteOpen(false)} onApply={raw => { const steps = raw.map(({ whoText, ...st }) => ({ ...st, who: st.who || matchWho(whoText, people) })); setEditing(true); edit(t => ({ ...t, steps: [...t.steps, ...steps] })); setPasteOpen(false); setTab("timeline"); showToast(`${steps.length}단계를 넣었어요. 확인하고 고쳐 주세요.`, "success"); }} />}
   </div>;
 }
 
 // 세부 내용 입력: 한 줄 = 한 항목. Enter로 다음 항목, 빈 줄에서 Backspace로 지우기, 앞 표시를 눌러 항목·문장·메모 바꾸기.
 // 저장은 글 그대로('- 항목', '* 메모', 문장) 해서 예전 글·보기·글로 복사와 같이 써요.
 const ROW_KINDS = { li: { label: "항목", next: "p" }, p: { label: "문장", next: "note" }, note: { label: "메모", next: "li" } };
-const serializeRows = rows => rows.filter(r => r.text.trim()).map(r => (r.type === "li" ? `- ${r.text.trim()}` : r.type === "note" ? `* ${r.text.trim()}` : r.text.trim())).join("\n");
+// 항목 앞 표시(ⓐⓑⓒ · ①② · 1))는 그대로 지켜요. 없으면 '- '.
+const ENUM_SEQS = ["ⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ", "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳", "㉠㉡㉢㉣㉤㉥㉦㉧㉨㉩㉪㉫㉬㉭", "㉮㉯㉰㉱㉲㉳㉴㉵㉶㉷㉸㉹㉺㉻"];
+const nextMarker = mk => { if (!mk || mk === "•") return mk || ""; for (const seq of ENUM_SEQS) { const i = seq.indexOf(mk); if (i >= 0) return seq[i + 1] || ""; } const m = String(mk).match(/^(\d{1,2})([).])$/); return m ? `${Number(m[1]) + 1}${m[2]}` : ""; };
+const serializeRows = rows => rows.filter(r => r.text.trim()).map(r => (r.type === "li" ? `${r.marker && r.marker !== "•" ? r.marker : "-"} ${r.text.trim()}` : r.type === "note" ? `* ${r.text.trim()}` : r.text.trim())).join("\n");
 function DetailEditor({ value, onChange }) {
-  const [rows, setRows] = React.useState(() => { const b = formatDetail(value).map((x, i) => ({ id: `r${i}`, type: x.type, text: x.text })); return b.length ? b : [{ id: "r0", type: "li", text: "" }]; });
+  const [rows, setRows] = React.useState(() => { const b = formatDetail(value).map((x, i) => ({ id: `r${i}`, type: x.type, text: x.text, marker: x.marker || "" })); return b.length ? b : [{ id: "r0", type: "li", text: "" }]; });
   const refs = React.useRef({});
   const focusId = React.useRef("");
   React.useLayoutEffect(() => { if (focusId.current && refs.current[focusId.current]) { const el = refs.current[focusId.current]; el.focus(); const n = el.value.length; el.setSelectionRange(n, n); focusId.current = ""; } });
   const commit = next => { setRows(next); onChange(serializeRows(next)); };
   const nid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  const insertAfter = (i, type, text = "") => { const row = { id: nid(), type, text }; const next = [...rows]; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); };
+  const insertAfter = (i, type, text = "") => { const row = { id: nid(), type, text, marker: type === "li" && rows[i]?.type === "li" ? nextMarker(rows[i].marker) : "" }; const next = [...rows]; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); };
   const onKey = (e, i) => {
     const r = rows[i];
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); const at = e.target.selectionStart ?? r.text.length; const head = r.text.slice(0, at), tail = r.text.slice(at); const next = [...rows]; next[i] = { ...r, text: head }; const row = { id: nid(), type: r.type === "p" ? "li" : r.type, text: tail }; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); }
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); const at = e.target.selectionStart ?? r.text.length; const head = r.text.slice(0, at), tail = r.text.slice(at); const next = [...rows]; next[i] = { ...r, text: head }; const row = { id: nid(), type: r.type === "p" ? "li" : r.type, text: tail, marker: r.type === "li" ? nextMarker(r.marker) : "" }; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); }
     else if (e.key === "Backspace" && !r.text && rows.length > 1) { e.preventDefault(); const next = rows.filter((_, k) => k !== i); focusId.current = next[Math.max(0, i - 1)].id; commit(next); }
     else if (e.key === "ArrowUp" && i > 0 && e.target.selectionStart === 0) { focusId.current = rows[i - 1].id; setRows([...rows]); }
     else if (e.key === "ArrowDown" && i < rows.length - 1 && e.target.selectionStart === r.text.length) { focusId.current = rows[i + 1].id; setRows([...rows]); }
@@ -458,14 +462,14 @@ function DetailEditor({ value, onChange }) {
     const text = e.clipboardData?.getData("text") || "";
     if (!text.includes("\n") && !/[ⓐ-ⓩ①-⑳]/.test(text)) return;
     e.preventDefault();
-    const add = formatDetail(text).map(b => ({ id: nid(), type: b.type, text: b.text }));
+    const add = formatDetail(text).map(b => ({ id: nid(), type: b.type, text: b.text, marker: b.marker || "" }));
     if (!add.length) return;
     const next = [...rows]; const keep = rows[i].text.trim() ? [rows[i]] : [];
     next.splice(i, 1, ...keep, ...add); focusId.current = add[add.length - 1].id; commit(next);
   };
   return <div className="kho-de">
     {rows.map((r, i) => <div key={r.id} className={`row k-${r.type}`}>
-      <button type="button" data-kdn-bare className="kind" title={`${ROW_KINDS[r.type].label} · 눌러서 바꾸기`} onClick={() => commit(rows.map((x, k) => (k === i ? { ...x, type: ROW_KINDS[x.type].next } : x)))}>{r.type === "li" ? <Dot size={18} /> : r.type === "note" ? <Lightbulb size={13} /> : <AlignLeft size={13} />}</button>
+      <button type="button" data-kdn-bare className="kind" title={`${ROW_KINDS[r.type].label} · 눌러서 바꾸기`} onClick={() => commit(rows.map((x, k) => (k === i ? { ...x, type: ROW_KINDS[x.type].next } : x)))}>{r.type === "li" ? (r.marker && r.marker !== "•" ? <span className="mk">{r.marker}</span> : <Dot size={18} />) : r.type === "note" ? <Lightbulb size={13} /> : <AlignLeft size={13} />}</button>
       <AutoText inputRef={el => { refs.current[r.id] = el; }} value={r.text} placeholder={r.type === "note" ? "참고 메모(주의할 점, 팁)" : r.type === "p" ? "문장" : i === 0 ? "세부 항목을 적고 Enter" : "세부 항목"} onChange={v => { const next = rows.map((x, k) => (k === i ? { ...x, text: v.replace(/\n/g, " ") } : x)); commit(next); }} onKeyDown={e => onKey(e, i)} onPaste={e => onPaste(e, i)} />
       {rows.length > 1 && <button type="button" data-kdn-bare className="rm" title="이 줄 지우기" onClick={() => commit(rows.filter((_, k) => k !== i))}><X size={12} /></button>}
     </div>)}
@@ -487,9 +491,9 @@ function Detail({ text }) {
 
 function StepEdit({ step, people = [], onChange, onMove, onDup, onRemove, onUpload, showToast }) {
   const [more, setMore] = React.useState(false);
-  return <article className={`kho-step edit${step.done ? " done" : ""}`}>
+  return <article className={`kho-step edit${doneNow(step) ? " done" : ""}`}>
     <div className="er">
-      <button type="button" data-kdn-bare className="ck" aria-pressed={step.done} onClick={() => onChange({ done: !step.done })}>{step.done && <Check size={12} />}</button>
+      <button type="button" data-kdn-bare className="ck" aria-pressed={doneNow(step)} title={doneNow(step) ? "올해 끝냄 취소" : "올해 끝냄"} onClick={() => onChange(toggleDonePatch(step))}>{doneNow(step) && <Check size={12} />}</button>
       <select value={step.month || 0} onChange={e => onChange({ month: Number(e.target.value) })} aria-label="달"><option value={0}>미정</option>{SCHOOL_MONTHS.map(m => <option key={m} value={m}>{m}월</option>)}</select>
       <input className="tt" value={step.title} placeholder="할 일" onChange={e => onChange({ title: e.target.value })} />
       <input className="wh" value={step.when} placeholder="2주" onChange={e => onChange({ when: e.target.value })} aria-label="때" />
@@ -698,6 +702,9 @@ const CSS = `
 .kho-step .bd{display:grid;gap:4px;min-width:0}
 .kho-step .bd b{font-size:14.5px;font-weight:800;line-height:1.45}.kho-step .bd b em{margin-left:8px;font-style:normal;font-size:12px;font-weight:700;color:var(--kdn-muted,#8a8f99)}
 .kho-step .bd p{margin:0;font-size:13.5px;line-height:1.6;color:var(--kdn-ink-soft,#5b606b);white-space:pre-wrap;word-break:keep-all}
+.kho-cal{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 8px;margin-left:6px;border:1px solid var(--kdn-line,#e2e8f0);border-radius:99px;background:transparent;color:var(--kdn-muted,#64748b);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}.kho-cal:hover{color:var(--kdn-accent,#ea580c);border-color:currentColor}.kho-cal:active{transform:scale(.97)}
+.kho-last{font-style:normal;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:12px;font-weight:700;color:#64748b;background:color-mix(in srgb,#64748b 12%,transparent)}
+.kho-de .kind .mk{font-size:14px;font-weight:700;line-height:1}
 .kho-step.done .bd b{color:var(--kdn-muted,#8a8f99)}
 .kho-step.edit{display:grid;gap:6px;padding:10px;border:1px solid var(--kdn-line,#e7e5e0);margin-bottom:6px}
 .kho-step.edit .er{display:flex;align-items:center;gap:6px}

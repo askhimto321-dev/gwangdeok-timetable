@@ -50,14 +50,30 @@ export function normalizeTask(raw) {
   const t = { ...emptyTask(), ...(raw && typeof raw === "object" ? raw : {}) };
   return {
     ...t,
-    steps: (t.steps || []).map(s => ({ who: String(s.who || ""), id: String(s.id || uid("st_")), month: s.month ? Number(s.month) : 0, when: String(s.when || ""), title: String(s.title || ""), detail: String(s.detail || ""), done: !!s.done, links: (s.links || []).map(normLink).filter(l => l.url), files: Array.isArray(s.files) ? s.files : [] })),
+    steps: (t.steps || []).map(s => ({ who: String(s.who || ""), id: String(s.id || uid("st_")), month: s.month ? Number(s.month) : 0, when: String(s.when || ""), title: String(s.title || ""), detail: String(s.detail || ""), done: !!s.done, doneYear: s.done ? (Number(s.doneYear) || schoolYearOf(t.updatedAt ? new Date(t.updatedAt) : new Date())) : 0, links: (s.links || []).map(normLink).filter(l => l.url), files: Array.isArray(s.files) ? s.files : [] })),
     links: (t.links || []).map(normLink).filter(l => l.url),
     files: Array.isArray(t.files) ? t.files : [],
     comments: (t.comments || []).map(c => ({ id: String(c.id || uid("cm_")), by: String(c.by || ""), byId: String(c.byId || ""), at: String(c.at || ""), text: String(c.text || "") })).filter(c => c.text),
   };
 }
 const normLink = l => ({ id: String(l?.id || uid("ln_")), label: String(l?.label || ""), url: String(l?.url || "").trim() });
-export const newStep = (patch = {}) => ({ id: uid("st_"), who: "", month: 0, when: "", title: "", detail: "", done: false, links: [], files: [], ...patch });
+export const newStep = (patch = {}) => ({ id: uid("st_"), who: "", month: 0, when: "", title: "", detail: "", done: false, doneYear: 0, links: [], files: [], ...patch });
+// 학년도: 3월~다음 해 2월. '끝냄'은 학년도마다 따로예요(인수인계서는 해마다 다시 쓰는 문서라 작년 끝냄은 올해 진행에 넣지 않아요).
+export const schoolYearOf = (d = new Date()) => (Number.isNaN(d.getTime()) ? schoolYearOf(new Date()) : d.getMonth() + 1 >= 3 ? d.getFullYear() : d.getFullYear() - 1);
+export const doneNow = (step, year = schoolYearOf()) => !!step?.done && (!step.doneYear || Number(step.doneYear) === year);
+export const doneBefore = (step, year = schoolYearOf()) => !!step?.done && !!step.doneYear && Number(step.doneYear) < year;
+export const toggleDonePatch = (step, year = schoolYearOf()) => (doneNow(step, year) ? { done: false, doneYear: 0 } : { done: true, doneYear: year });
+// 단계 → 내 일정: 그 달·날짜의 다가오는 날(지났으면 다음 해). 날짜를 모르면 그 달 1일.
+export function stepDate(step, now = new Date()) {
+  const m = Number(step?.month) || 0; if (!m) return "";
+  const day = Math.min(28, Number((String(step.when || "").match(/(\d{1,2})\s*일/) || [])[1]) || 1);
+  const sy = schoolYearOf(now); let y = m >= 3 ? sy : sy + 1;
+  const pad = n => String(n).padStart(2, "0"); const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  let iso = `${y}-${pad(m)}-${pad(day)}`; if (iso < today) { y += 1; iso = `${y}-${pad(m)}-${pad(day)}`; }
+  return iso;
+}
+// 같은 달 안에서는 날짜('12일', '3.12')가 있으면 날짜 순서로(없는 단계는 적은 순서 그대로 뒤에)
+export const stepDay = step => Number((String(step?.when || "").match(/(\d{1,2})\s*일/) || [])[1]) || 0;
 export const newLink = (label = "", url = "") => ({ id: uid("ln_"), label, url: url.trim() });
 export const newComment = (text, actor) => ({ id: uid("cm_"), text: String(text || "").trim(), by: String(actor?.name || "선생님"), byId: String(actor?.id || ""), at: new Date().toISOString() });
 
@@ -65,7 +81,8 @@ export const newComment = (text, actor) => ({ id: uid("cm_"), text: String(text 
 export function groupSteps(steps = []) {
   const groups = new Map();
   steps.forEach((step, index) => { const key = step.month || 0; if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ ...step, index }); });
-  return Array.from(groups.entries()).sort(([a], [b]) => (a ? monthRank(a) : 100) - (b ? monthRank(b) : 100)).map(([month, list]) => ({ month, label: month ? `${month}월` : "시기 미정", steps: list }));
+  const byDay = list => list.slice().sort((a, b) => (stepDay(a) || 99) - (stepDay(b) || 99) || a.index - b.index);
+  return Array.from(groups.entries()).sort(([a], [b]) => (a ? monthRank(a) : 100) - (b ? monthRank(b) : 100)).map(([month, list]) => ({ month, label: month ? `${month}월` : "시기 미정", steps: byDay(list) }));
 }
 
 // 링크 종류(아이콘·이름 표시용)
@@ -78,7 +95,9 @@ export function linkKind(url = "") {
   if (/drive\.google\.com/.test(u)) return { kind: "drive", label: "구글 드라이브" };
   if (/canva\.com|miricanvas\.com/.test(u)) return { kind: "design", label: "디자인" };
   if (/youtu\.?be/.test(u)) return { kind: "video", label: "영상" };
-  return { kind: "web", label: "링크" };
+  // 그 밖의 주소: 주소 전체 대신 사이트 이름(예: neis.go.kr)
+  let host = ""; try { host = new URL(u).hostname.replace(/^www\./, ""); } catch { host = ""; }
+  return { kind: "web", label: host || "링크" };
 }
 export const safeUrl = url => { const v = String(url || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(v)) return `https://${v}`; return ""; };
 
@@ -107,7 +126,7 @@ export function stepTemplate(dutyText = "") {
 export function taskProgress(task) {
   const t = normalizeTask(task);
   const filled = [t.summary.trim(), t.must.trim(), t.steps.length, t.links.length + t.files.length].filter(Boolean).length;
-  return { filled, total: 4, steps: t.steps.length, done: t.steps.filter(s => s.done).length, files: t.links.length + t.files.length + t.steps.reduce((n, s) => n + s.links.length + s.files.length, 0), comments: t.comments.length };
+  return { filled, total: 4, steps: t.steps.length, done: t.steps.filter(s => doneNow(s)).length, doneBefore: t.steps.filter(s => doneBefore(s)).length, files: t.links.length + t.files.length + t.steps.reduce((n, s) => n + s.links.length + s.files.length, 0), comments: t.comments.length };
 }
 
 // 시트에서 복사해 붙여 넣은 표(탭으로 나뉜 줄)를 타임라인 단계로 바꿔요.
@@ -130,7 +149,7 @@ export function parseSheetRows(text = "") {
   const width = Math.max(...rows.map(r => r.length));
   const head = rows[0].map(c => c.replace(/\s+/g, ""));
   const find = re => head.findIndex(c => re.test(c));
-  let col = { month: find(/^(월|시기|일정|날짜|기간|일시|때)/), title: find(/업무|할일|항목|추진|단계|내용$|활동|행사/), detail: find(/세부|방법|비고|메모|참고|설명|상세|내용/), link: find(/링크|URL|주소|자료|파일/i) };
+  let col = { who: find(/^(담당|담당자|누가|맡은|맡음|업무담당)/), month: find(/^(월|시기|일정|날짜|기간|일시|때)/), title: find(/업무|할일|항목|추진|단계|내용$|활동|행사/), detail: find(/세부|방법|비고|메모|참고|설명|상세|내용/), link: find(/링크|URL|주소|자료|파일/i) };
   if (col.detail === col.title) col.detail = head.findIndex((c, i) => i !== col.title && /세부|방법|비고|메모|참고|설명|상세/.test(c));
   const hasHead = col.month >= 0 || col.title >= 0;
   const body = hasHead ? rows.slice(1) : rows;
@@ -154,10 +173,10 @@ export function parseSheetRows(text = "") {
     const links = Array.from(new Set(r.join(" ").match(URL_RE) || [])).map(url => newLink(linkKind(url).label, url));
     const strip = v => v.replace(URL_RE, "").trim();
     let title = strip(at(col.title)); let detail = strip(at(col.detail));
-    const extra = r.map((c, i) => (![col.month, col.title, col.detail, col.link].includes(i) ? strip(c) : "")).filter(Boolean).join(" / ");
+    const extra = r.map((c, i) => (![col.month, col.title, col.detail, col.link, col.who].includes(i) ? strip(c) : "")).filter(Boolean).join(" / ");
     if (extra) detail = [detail, extra].filter(Boolean).join("\n");
     if (!title && detail) { title = detail.split("\n")[0].slice(0, 40); detail = detail.includes("\n") ? detail.split("\n").slice(1).join("\n") : (detail.length > 40 ? detail : ""); }
-    return newStep({ month, when: parsed.when || (!parsed.month && at(col.month) ? at(col.month) : ""), title, detail, links });
+    return newStep({ month, when: parsed.when || (!parsed.month && at(col.month) ? at(col.month) : ""), title, detail, links, ...(at(col.who) ? { whoText: at(col.who) } : {}) });
   }).filter(step => step.title || step.detail || step.links.length);
 }
 
@@ -232,4 +251,14 @@ export function deptMembers(dept, teachers = [], roles = []) {
   const remove = new Set((dept?.memberRemove || []).map(String));
   const owners = new Set(roles.filter(r => r.deptId === dept?.id && r.ownerId).map(r => String(r.ownerId)));
   return teachers.filter(t => { const id = String(t.id); if (owners.has(id)) return true; if (remove.has(id)) return false; return add.has(id) || (!!grade && teacherGradeOf(t) === grade); });
+}
+
+// 붙여 넣은 '담당' 칸 글을 단계 담당(people의 id)으로: '모두·전체·공통'은 all, 번호(1, 1번)나 이름이 맞으면 그 사람
+export function matchWho(text = "", people = []) {
+  const v = String(text || "").replace(/\s+/g, "").trim(); if (!v) return "";
+  if (/^(모두|전체|공통|함께|다같이)$/.test(v)) return "all";
+  const no = (v.match(/^(\d)(?:번)?$/) || [])[1];
+  if (no) { const p = people.find(x => String(x.short) === no); if (p) return p.id; }
+  const p = people.find(x => { const name = String(x.label || "").replace(/^\d+번\s*/, "").replace(/\s+/g, ""); return name && (v.includes(name) || name.includes(v)); });
+  return p ? p.id : "";
 }
