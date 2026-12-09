@@ -120,7 +120,7 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     setBusy(true);
     try {
       const list = (subjects.length ? subjects : [subject]).filter(Boolean).map(s => ({ ...planOf(s), subject: s, year, sem, grade }));
-      saveFile(await buildAddPlanHwpxMany(await fetchTemplate(), list), `${year}학년도_${sem}학기_${grade}학년_추가학습_운영_계획_합본(${list.length}과목).hwpx`);
+      saveFile(await buildAddPlanHwpxMany(await fetchTemplate(), list), `${year}학년도 ${sem}학기 ${grade}학년 추가학습 운영 계획 합본(${list.length}과목).hwpx`);
       const open = list.filter(p => checkPlan(p).length).length;
       showToast(open ? `합본을 받았어요. ${open}과목은 빈 곳이 있어요.` : `${list.length}과목 합본을 받았어요.`, open ? "info" : "success");
     } catch (e) { showToast(e.message || "합본을 만들지 못했어요.", "error"); } finally { setBusy(false); }
@@ -137,11 +137,11 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     setSaved(r?.ok === false ? "error" : "saved");
     showToast(r?.ok === false ? (r.error || "지우지 못했어요.") : `${list.length}과목 계획을 지웠어요.`, r?.ok === false ? "error" : "success");
   };
-  const downloadBlank = async () => { try { saveFile(new Uint8Array(await fetchTemplate()), `${year}학년도_${sem}학기_과목명_추가학습_운영_계획_양식.hwpx`); } catch (e) { showToast(e.message || "양식을 받지 못했어요.", "error"); } };
+  const downloadBlank = async () => { try { saveFile(new Uint8Array(await fetchTemplate()), `${year}학년도 ${sem}학기 (과목명) 추가학습 운영 계획 양식.hwpx`); } catch (e) { showToast(e.message || "양식을 받지 못했어요.", "error"); } };
   const download = async () => {
     setBusy(true);
     try {
-      saveFile(await buildAddPlanHwpx(await fetchTemplate(), { ...plan, year, sem, grade }), `${year}학년도_${sem}학기_${plan.subject || "과목"}_추가학습_운영_계획.hwpx`);
+      saveFile(await buildAddPlanHwpx(await fetchTemplate(), { ...plan, year, sem, grade }), `${year}학년도 ${sem}학기 ${plan.subject || "과목"} 추가학습 운영 계획.hwpx`);
       showToast(issues.length ? `한글 파일을 받았어요. 빠진 곳 ${issues.length}개는 파일에서 채워 주세요.` : "한글 파일을 받았어요.", issues.length ? "info" : "success");
     } catch (e) { showToast(e.message || "한글 파일을 만들지 못했어요.", "error"); } finally { setBusy(false); }
   };

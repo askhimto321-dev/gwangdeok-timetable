@@ -207,7 +207,7 @@ function SortStep({ ui = {}, setUi = () => {}, nav = () => {}, data, save, sids,
     const head = ["반", "번호", "학번", "이름", "과목", "학점", "추가학습 시수", "근거", "학업성취율", "출결"];
     const aoa = [[`${year}학년도 ${sem}학기 1학년 추가학습 대상${cls ? ` (${cls}반)` : ""}`], [], head, ...rows.map(x => [classOf(x.sid), Number(String(x.sid).slice(3, 5)), x.sid, nameOf(x.sid), x.row.subject, creditOf(x.row), creditOf(x.row) * 3, x.byAcad ? (x.a.status === "fail" ? "성적 미도달" : "성적 미도달 예상") : "출결", x.a?.score != null ? Math.round(x.a.score * 10) / 10 : "", x.byAtt ? attTxt(x.st) : "도달"])];
     const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = head.map((h, i) => ({ wch: [4, 4, 8, 10, 14, 5, 9, 14, 9, 22][i] })); ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "추가학습 대상"); XLSX.writeFile(wb, `${year}-${sem}학기_1학년_추가학습대상${cls ? `_${cls}반` : "_전체"}.xlsx`);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "추가학습 대상"); XLSX.writeFile(wb, `${year}학년도 ${sem}학기 1학년 추가학습 대상${cls ? ` ${cls}반` : " 전체"}.xlsx`);
     showToast(`추가학습 대상 ${rows.length}건을 엑셀로 받았어요.`, "success");
   };
   const wzSteps = [["pick", "반 고르기", cls ? `${cls}반` : "반을 골라요"], ["see", "분류 확인", cls ? `추가학습 ${inCls.filter(x => x.auto === "add").length} · 예방지도 ${inCls.filter(x => x.auto === "prev").length}` : "-"], ["do", "학생별 처리", cls ? `${inCls.length}건` : "-"]];
@@ -663,7 +663,7 @@ async function downloadTeacherList(books, { year, sem, grade }) {
   const rows = []; const merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: head.length - 1 } }];
   groups.forEach((g, gi) => { const r0 = 3 + rows.length; g.list.forEach((x, k) => rows.push([k === 0 ? gi + 1 : "", k === 0 ? g.teacher : "", x.subject, x.n, "", ""])); if (g.list.length > 1) { merges.push({ s: { r: r0, c: 0 }, e: { r: r0 + g.list.length - 1, c: 0 } }, { s: { r: r0, c: 1 }, e: { r: r0 + g.list.length - 1, c: 1 } }); } });
   const ws = XLSX.utils.aoa_to_sheet([[`${year}학년도 ${sem}학기 ${grade}학년 최소성취수준 보장지도 담당 교사 명단`], [], head, ...rows]); ws["!cols"] = [6, 12, 18, 8, 8, 18].map(wch => ({ wch })); ws["!merges"] = merges;
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "담당 교사 명단"); XLSX.writeFile(wb, `${year}-${sem}학기_${grade}학년_최성보_담당교사_명단.xlsx`);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "담당 교사 명단"); XLSX.writeFile(wb, `${year}학년도 ${sem}학기 ${grade}학년 최성보 담당교사 명단.xlsx`);
 }
 function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade = "2", linkRate = 60, showToast = () => {} }) {
   const [who, setWho] = useState("");
@@ -675,7 +675,7 @@ function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade =
   // 교사별 출석부 한글: 고른 교사(전체면 모두)의 출석부만, 과목 순서대로 한 파일
   const hwpTeacher = () => { const list = who === "" ? books : books.filter(b => (b.teacher || NONE) === who); if (!list.length) { showToast("출석부가 없어요. 예방지도에 참여한 학생이 있는 과목만 나와요.", "error"); return; }
     const subs = [...new Set(list.map(b => b.subject))].map(subject => ({ subject, credit: list.find(b => b.subject === subject)?.credit }));
-    downloadSummaryHwpx(subs, list, { year, sem, part: "book", label: who === "" ? "교사별" : who === NONE ? "담당교사미정" : who }).then(() => showToast(`출석부 ${list.length}부를 한글 파일로 받았어요.`, "success")).catch(e => showToast(`한글 파일을 만들지 못했어요: ${e.message}`, "error")); };
+    downloadSummaryHwpx(subs, list, { year, sem, part: "book", label: who === "" ? "교사별" : who === NONE ? "담당교사 미정" : who }).then(() => showToast(`출석부 ${list.length}부를 한글 파일로 받았어요.`, "success")).catch(e => showToast(`한글 파일을 만들지 못했어요: ${e.message}`, "error")); };
   const none = () => showToast("예방지도에 참여한 학생이 없어서 총괄표가 없어요.", "error");
   const reports = () => { if (!sids.length) { showToast("대상 학생이 없어요. ① 자료 올리기에서 먼저 올려 주세요.", "error"); return; }
     printReports(sids.map(sid => reportHtml({ who: label(sid), sid, year, sem, rows: reportRowsFor({ data, sid, info, subjects, linkRate }), p: data.programs?.[sid], linkRate, baseDate: data.baseDate })), `${year}학년도 ${sem}학기 예방지도·추가학습 현황 (${sids.length}명)`); };
@@ -1417,7 +1417,7 @@ async function downloadSummaries(list, { year, sem }) {
     let name = String(x.subject).replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "과목"; let n = 2; while (used.has(name)) name = `${name.slice(0, 28)}(${n++})`; used.add(name);
     XLSX.utils.book_append_sheet(wb, ws, name);
   });
-  XLSX.writeFile(wb, `${year}-${sem}학기_예방지도_총괄표_과목별.xlsx`);
+  XLSX.writeFile(wb, `${year}학년도 ${sem}학기 예방지도 총괄표 과목별.xlsx`);
 }
 // 학교 양식 '추가학습 출석부 및 참여시수 총괄표'(한글): 과목마다 담당교사별 출석부 + 과목 총괄표
 // 총괄표 칸은 정서적 지원 · 보충과제 · 온라인 세 가지라 학습멘토링 · 기초학력 연계는 보충과제 칸에 더해요
@@ -1442,7 +1442,7 @@ async function downloadSummaryHwpx(list, books, { year, sem, part = "sum", label
   });
   const bytes = await buildAddBookHwpx(tpl, subjects, part);
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/hwp+zip" }));
-  const el = document.createElement("a"); el.href = url; el.download = `${year}-${sem}학기_추가학습_${part === "book" ? "출석부" : "참여시수_총괄표"}${label ? `_${label}` : list.length === 1 ? `_${list[0].subject}` : `_${list.length}과목`}.hwpx`.replace(/[\\/:*?"<>|]/g, " ");
+  const el = document.createElement("a"); el.href = url; el.download = `${year}학년도 ${sem}학기 ${label ? `${label} ` : list.length === 1 ? `${list[0].subject} ` : `${list.length}과목 `}추가학습 ${part === "book" ? "출석부" : "참여시수 총괄표"}.hwpx`.replace(/[\\/:*?"<>|]/g, " ");
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 const BOOK_CSS = `
