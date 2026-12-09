@@ -868,7 +868,7 @@ const CSS = `
 .kho-detail .dl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .kho-detail .dl li{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:baseline;word-break:keep-all;overflow-wrap:anywhere}
 .kho-detail .dl .mk{font-weight:800;color:var(--kdn-muted,#8a8f99);font-size:13px}
-.kho-detail .dn{margin:0;display:flex;gap:6px;align-items:flex-start;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,#ca8a04 9%,var(--kdn-surface,#fff));color:#854d0e;font-size:13px;line-height:1.55}
+.kho-detail .dn{margin:0;display:flex;gap:6px;align-items:flex-start;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,#ca8a04 12%,var(--kdn-surface,#fff));border:1px solid color-mix(in srgb,#ca8a04 32%,transparent);color:#854d0e;font-size:13px;font-weight:600;line-height:1.55}
 .kho-detail .dn svg{flex:none;margin-top:3px}
 .kho-tl .steps{gap:10px}
 
