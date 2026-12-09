@@ -1570,6 +1570,8 @@ const SHARED_NEW_CSS = `
   .kdn-dash-upcoming em.is-soon{color:var(--kdn-accent-text)}.kdn-dash-upcoming em.is-now{color:#15803d}
   .kd-quick-links-trigger,.kd-feedback-fab,.kd-history-edge{display:none!important}
   .kd-quick-links{bottom:84px!important}
+  /* 오른쪽 아래 + 단추가 마지막 카드 글자를 가리지 않게 본문 아래 여백 */
+  main.kdn-dash-tight,main.kdm-dash,main.kdl-main{padding-bottom:96px!important}
   .kdn-fab{position:fixed;right:22px;bottom:22px;z-index:130;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
   .kdn-fab-btn{width:56px;height:56px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:var(--kdn-ink);color:var(--kdn-surface);box-shadow:0 10px 28px rgba(15,23,42,.28);cursor:pointer;transition:transform .15s}
   .kdn-fab-btn:hover{transform:translateY(-1px)}.kdn-fab-btn.is-open{transform:rotate(45deg)}
