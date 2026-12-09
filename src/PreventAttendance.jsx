@@ -672,6 +672,10 @@ function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade =
   const NONE = "\u0000";
   const printTeacher = () => { const list = who === "" ? books : books.filter(b => (b.teacher || NONE) === who); if (!list.length) { showToast("인쇄할 출석부가 없어요. 예방지도에 참여한 학생이 있는 과목만 나와요.", "error"); return; }
     printBooks(list, who === "" ? `${year}학년도 ${sem}학기 예방지도 출석부 (교사별 ${list.length}부)` : `${who === NONE ? "담당교사 미정" : who} 예방지도 출석부`); };
+  // 교사별 출석부 한글: 고른 교사(전체면 모두)의 출석부만, 과목 순서대로 한 파일
+  const hwpTeacher = () => { const list = who === "" ? books : books.filter(b => (b.teacher || NONE) === who); if (!list.length) { showToast("출석부가 없어요. 예방지도에 참여한 학생이 있는 과목만 나와요.", "error"); return; }
+    const subs = [...new Set(list.map(b => b.subject))].map(subject => ({ subject, credit: list.find(b => b.subject === subject)?.credit }));
+    downloadSummaryHwpx(subs, list, { year, sem, part: "book", label: who === "" ? "교사별" : who === NONE ? "담당교사미정" : who }).then(() => showToast(`출석부 ${list.length}부를 한글 파일로 받았어요.`, "success")).catch(e => showToast(`한글 파일을 만들지 못했어요: ${e.message}`, "error")); };
   const none = () => showToast("예방지도에 참여한 학생이 없어서 총괄표가 없어요.", "error");
   const reports = () => { if (!sids.length) { showToast("대상 학생이 없어요. ① 자료 올리기에서 먼저 올려 주세요.", "error"); return; }
     printReports(sids.map(sid => reportHtml({ who: label(sid), sid, year, sem, rows: reportRowsFor({ data, sid, info, subjects, linkRate }), p: data.programs?.[sid], linkRate, baseDate: data.baseDate })), `${year}학년도 ${sem}학기 예방지도·추가학습 현황 (${sids.length}명)`); };
@@ -687,9 +691,9 @@ function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade =
     <button type="button" data-kdn-bare className={`kpa-btn kpa-dl-btn${open ? " on" : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Download size={15} /> 한 번에 내려받기 <ChevronDown size={15} className="chev" /></button>
     {open && <div className="kpa-dl-menu" role="menu" aria-label="한 번에 내려받기">
       <div className="it"><div className="tx"><b>현황 보고서 모음</b><small>대상 학생 {sids.length}명 · 학생마다 새 쪽</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(reports)}><Download size={15} /> PDF</button></div></div>
-      <div className="it"><div className="tx"><b>교사별 출석부</b><small>교사 이름 · 과목 순서로 {books.length}부</small></div><div className="bt"><select aria-label="교사 고르기" value={who} onChange={e => setWho(e.target.value)}><option value="">전체 교사 ({books.length}부)</option>{teachers.map(t => <option key={t || NONE} value={t || NONE}>{t || "담당교사 미정"} ({books.filter(b => (b.teacher || "") === t).length}부)</option>)}</select><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(printTeacher)}><Printer size={15} /> 인쇄</button></div></div>
+      <div className="it"><div className="tx"><b>교사별 출석부</b><small>교사 이름 · 과목 순서로 {books.length}부</small></div><div className="bt"><select aria-label="교사 고르기" value={who} onChange={e => setWho(e.target.value)}><option value="">전체 교사 ({books.length}부)</option>{teachers.map(t => <option key={t || NONE} value={t || NONE}>{t || "담당교사 미정"} ({books.filter(b => (b.teacher || "") === t).length}부)</option>)}</select><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(printTeacher)}><Printer size={15} /> 인쇄</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" title="학교 양식(추가학습 출석부) 한글 파일" onClick={run(hwpTeacher)}><FileText size={15} /> 한글</button></div></div>
       <div className="it"><div className="tx"><b>담당 교사 명단</b><small>확인 칸이 있는 표</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => (books.length ? printTeacherList(books, { year, sem, grade }) : noBooks()))}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={books.length ? xl(() => downloadTeacherList(books, { year, sem, grade }), "담당 교사 명단을 엑셀로 받았어요.") : run(noBooks)}><Download size={15} /> 엑셀</button></div></div>
-      <div className="it"><div className="tx"><b>과목별 총괄표 모음</b><small>과목마다 한 장 · 엑셀은 과목마다 시트</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); })}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } xl(() => downloadSummaries(list, { year, sem }), `과목 ${list.length}개 총괄표를 엑셀로 받았어요.`)(); }}><Download size={15} /> 엑셀</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" title="학교 양식(추가학습 출석부 · 참여시수 총괄표) 한글 파일" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } setOpen(false); downloadSummaryHwpx(list, books, { year, sem }).then(() => showToast(`과목 ${list.length}개 출석부·총괄표를 한글 파일로 받았어요.`, "success")).catch(e => showToast(`한글 파일을 만들지 못했어요: ${e.message}`, "error")); }}><FileText size={15} /> 한글</button></div></div>
+      <div className="it"><div className="tx"><b>과목별 총괄표 모음</b><small>과목마다 한 장 · 엑셀은 과목마다 시트</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); })}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } xl(() => downloadSummaries(list, { year, sem }), `과목 ${list.length}개 총괄표를 엑셀로 받았어요.`)(); }}><Download size={15} /> 엑셀</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" title="학교 양식(추가학습 출석부 · 참여시수 총괄표) 한글 파일" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } setOpen(false); downloadSummaryHwpx(list, books, { year, sem, part: "sum" }).then(() => showToast(`과목 ${list.length}개 총괄표를 한글 파일로 받았어요.`, "success")).catch(e => showToast(`한글 파일을 만들지 못했어요: ${e.message}`, "error")); }}><FileText size={15} /> 한글</button></div></div>
     </div>}
   </div>;
 }
@@ -1417,7 +1421,7 @@ async function downloadSummaries(list, { year, sem }) {
 }
 // 학교 양식 '추가학습 출석부 및 참여시수 총괄표'(한글): 과목마다 담당교사별 출석부 + 과목 총괄표
 // 총괄표 칸은 정서적 지원 · 보충과제 · 온라인 세 가지라 학습멘토링 · 기초학력 연계는 보충과제 칸에 더해요
-async function downloadSummaryHwpx(list, books, { year, sem }) {
+async function downloadSummaryHwpx(list, books, { year, sem, part = "sum", label = "" }) {
   const { buildAddBookHwpx } = await import("./addBookHwpx.js");
   const res = await fetch("/forms/addbook-template.hwpx"); if (!res.ok) throw new Error("한글 양식을 불러오지 못했어요");
   const tpl = await res.arrayBuffer();
@@ -1433,12 +1437,12 @@ async function downloadSummaryHwpx(list, books, { year, sem }) {
       const op = g => ss.filter(s0 => g.includes(methodGroup(s0.method))).reduce((t, s0) => t + (Number(s0.hours) || 0), 0);
       return { teacher: b.teacher || "", credit: b.credit || x.credit || "", info: { emo: op(["정서지원"]), sup: op(["보충과제", "학습멘토링", "기초학력 연계"]), on: op(["온라인 콘텐츠"]) }, cols, students: b.takers.map(sid => ({ sid, name: b.nameOf(sid), total: per[sid].total })) };
     });
-    const rows = x.rows.map(r => { const sup = r.sup + r.men + r.base; return { sid: r.sid, name: r.name, emo: r.emo, sup, on: r.on, total: r.emo + sup + r.on }; });
+    const rows = (x.rows || []).map(r => { const sup = r.sup + r.men + r.base; return { sid: r.sid, name: r.name, emo: r.emo, sup, on: r.on, total: r.emo + sup + r.on }; });
     return { year, sem, subject: x.subject, books: bk, sum: { rows } };
   });
-  const bytes = await buildAddBookHwpx(tpl, subjects);
+  const bytes = await buildAddBookHwpx(tpl, subjects, part);
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/hwp+zip" }));
-  const el = document.createElement("a"); el.href = url; el.download = `${year}-${sem}학기_추가학습_출석부_총괄표${list.length === 1 ? `_${list[0].subject}` : `_${list.length}과목`}.hwpx`;
+  const el = document.createElement("a"); el.href = url; el.download = `${year}-${sem}학기_추가학습_${part === "book" ? "출석부" : "참여시수_총괄표"}${label ? `_${label}` : list.length === 1 ? `_${list[0].subject}` : `_${list.length}과목`}.hwpx`.replace(/[\\/:*?"<>|]/g, " ");
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 const BOOK_CSS = `
