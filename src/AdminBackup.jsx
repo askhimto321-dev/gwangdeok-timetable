@@ -2,7 +2,8 @@
 // 내려받거나 그 시점으로 되돌립니다. '전체 내려받기'로 지금 자료를 한 파일로 따로 보관할 수 있습니다.
 import React, { useEffect, useState } from "react";
 import { Archive, Download, RotateCcw, Loader2 } from "lucide-react";
-import { listBackupKeys, listBackups, readBackup, restoreBackup, readStorage } from "./storage.js";
+import { listBackupKeys, listBackups, readBackup, restoreBackup, readStorage, updateStorage } from "./storage.js";
+import { mergeSessions, sessionCount } from "./preventAttendance.js";
 
 // 자료 이름(저장 키) → 화면 이름
 const KEY_LABELS = {
@@ -27,7 +28,9 @@ const KEY_LABELS = {
 };
 // 전체 내려받기에 늘 넣는 주요 자료
 const CORE_KEYS = Object.keys(KEY_LABELS);
-const labelOf = key => KEY_LABELS[key] || (key.startsWith("kd_stamps__") ? `수업 포트폴리오 · ${key.slice(11).replace(/^(\d)-sem(\d)-/, "$1학년 $2학기 ")}` : key.replace(/^kd_/, ""));
+const preventLabel = key => { const m = key.match(/^kd_min_prevent_v1:(\d{4}):(\d)(?::g(\d))?$/); return m ? `최성보 출결·예방지도 · ${m[1]}학년도 ${m[2]}학기 ${m[3] || 2}학년` : ""; };
+const isPreventKey = key => /^kd_min_prevent_v1:/.test(String(key || ""));
+const labelOf = key => KEY_LABELS[key] || preventLabel(key) || (key.startsWith("kd_stamps__") ? `수업 포트폴리오 · ${key.slice(11).replace(/^(\d)-sem(\d)-/, "$1학년 $2학기 ")}` : key.replace(/^kd_/, ""));
 const when = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "-" : d.toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
 const sizeOf = bytes => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 const download = (name, value) => {
@@ -84,6 +87,23 @@ export default function AdminBackup({ showToast }) {
     } catch (error) { showToast?.(`되돌리지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
   };
 
+  // 최성보: 예방지도 출석부(차시)만 백업에서 되살려 지금 자료와 합쳐요. 출결 · 학생 · 프로그램 등 다른 자료는 지금 그대로.
+  const restoreSessions = async entry => {
+    setBusy(`s-${entry.id}`);
+    try {
+      const bak = await readBackup(picked, entry);
+      const now = await readStorage(picked, {});
+      const merged = mergeSessions(now?.sessions || {}, bak?.sessions || {});
+      const before = sessionCount(now?.sessions), fromBak = sessionCount(bak?.sessions), after = sessionCount(merged);
+      if (after === before) { showToast?.(`이 백업에는 지금 없는 예방지도 차시가 없어요. (백업 ${fromBak}차시 · 지금 ${before}차시)`, "info"); return; }
+      if (!window.confirm(`예방지도 출석부만 ${when(entry.at)} 백업에서 되살릴까요?\n백업 ${fromBak}차시 · 지금 ${before}차시 → 합친 뒤 ${after}차시\n출결 · 학생 · 프로그램 자료는 지금 그대로 두고, 지금 있는 차시도 지우지 않아요.`)) return;
+      const result = await updateStorage(picked, {}, cur => ({ ...(cur || {}), sessions: mergeSessions(cur?.sessions || {}, bak?.sessions || {}) }));
+      if (result?.ok === false) throw new Error(result.error);
+      showToast?.(`예방지도 출석부를 되살렸어요(${after - before}차시 추가). 화면을 새로고침하면 보여요.`, "success");
+      setItems(await listBackups(picked));
+    } catch (error) { showToast?.(`되살리지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
+  };
+
   return <div className="kd-bk">
     <style>{BK_CSS}</style>
     <div className="kd-bk-head">
@@ -100,7 +120,7 @@ export default function AdminBackup({ showToast }) {
             : !items.length ? <p className="kd-bk-note">백업이 없어요.</p>
             : <table><thead><tr><th>백업 시각</th><th>그때 자료가 저장된 시각</th><th>크기</th><th /></tr></thead>
               <tbody>{items.map(entry => <tr key={entry.id}><td><b>{when(entry.at)}</b></td><td>{entry.sourceAt ? when(entry.sourceAt) : "-"}</td><td>{sizeOf(entry.bytes || 0)}</td>
-                <td className="act"><button type="button" data-kdn-bare onClick={() => downloadOne(entry)} disabled={!!busy}><Download size={13} />내려받기</button><button type="button" data-kdn-bare className="danger" onClick={() => restore(entry)} disabled={!!busy}>{busy === entry.id ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}이 시점으로 되돌리기</button></td></tr>)}</tbody></table>}
+                <td className="act"><button type="button" data-kdn-bare onClick={() => downloadOne(entry)} disabled={!!busy}><Download size={13} />내려받기</button>{isPreventKey(picked) && <button type="button" data-kdn-bare className="pri" onClick={() => restoreSessions(entry)} disabled={!!busy} title="출결 등 다른 자료는 그대로 두고 예방지도 출석부(차시)만 이 백업에서 합쳐 되살려요">{busy === `s-${entry.id}` ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}출석부만 되살리기</button>}<button type="button" data-kdn-bare className="danger" onClick={() => restore(entry)} disabled={!!busy}>{busy === entry.id ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}이 시점으로 되돌리기</button></td></tr>)}</tbody></table>}
         </div>
       </div>}
   </div>;
@@ -114,6 +134,9 @@ const BK_CSS = `
 .kd-bk-head span{font-size:13px;color:var(--kdn-muted,#5d6574)}
 .kd-bk-head button,.kd-bk-list td.act button{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 13px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:10px;background:var(--kdn-surface-2,#f6f8fb);color:var(--kdn-ink,#1f2430);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .kd-bk-list td.act button.danger{border-color:#f3b8a0;color:#b4410f}
+.kd-bk-list td.act button.pri{border-color:#9fb6e8;color:#1e40af}
+.kd-bk-list td.act{white-space:nowrap}
+.kd-bk-list td.act button+button{margin-left:6px}
 .kd-bk-body{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}
 .kd-bk-keys{list-style:none;margin:0;padding:6px;display:grid;gap:2px;border:1px solid var(--kdn-line,#dfe2e8);border-radius:14px;background:var(--kdn-surface,#fff)}
 .kd-bk-keys button{width:100%;display:grid;gap:1px;padding:8px 10px;border:0;border-radius:9px;background:transparent;text-align:left;font:inherit;cursor:pointer;color:var(--kdn-ink,#1f2430)}

@@ -293,3 +293,20 @@ export function parseTeacherSheets(sheets = [], { resolveName = null, subjects =
   });
   return { perStudent, perSubject, unknown: [...unknown], skipped };
 }
+
+// 예방지도 출석부 되살리기: 백업의 차시(sessions)를 지금 차시와 합쳐요. 같은 과목 · 같은 날(· 같은 끝 날)은 한 차시로 보고
+// 학생 출석(attend) · 시간 기록(on)을 합치며, 어느 쪽에만 있는 차시는 그대로 남겨요(아무것도 지우지 않음).
+export function mergeSessions(current = {}, backup = {}) {
+  const keyOf = s => s?.id || `${s?.date || ""}~${s?.to || ""}~${s?.hours || 1}`;
+  const out = {};
+  new Set([...Object.keys(current || {}), ...Object.keys(backup || {})]).forEach(subject => {
+    const map = new Map();
+    [...(backup?.[subject] || []), ...(current?.[subject] || [])].forEach(s => {
+      const k = keyOf(s); const prev = map.get(k);
+      map.set(k, prev ? { ...prev, ...s, attend: { ...(prev.attend || {}), ...(s.attend || {}) }, ...(prev.on || s.on ? { on: { ...(prev.on || {}), ...(s.on || {}) } } : {}) } : { ...s });
+    });
+    out[subject] = [...map.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  });
+  return out;
+}
+export const sessionCount = sessions => Object.values(sessions || {}).reduce((n, list) => n + (list || []).length, 0);
