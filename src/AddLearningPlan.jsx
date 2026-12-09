@@ -10,7 +10,7 @@ import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
 const METHOD_TONE = { emo: "m", task: "g", online: "w" };
 
-export default function AddLearningPlan({ year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], by = "", showToast = () => {} }) {
+export default function AddLearningPlan({ year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
   const [all, setAll] = useState(null);
   const [subject, setSubject] = useState(subjects[0] || "");
   const [find, setFind] = useState("");
@@ -181,6 +181,17 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
         <td><input className="kap-in w-t" value={plan.teachers || ""} placeholder="담당교사 모두" onChange={e => edit({ teachers: e.target.value })} aria-label="담당교사" title="과목 대표 교사 1인이 작성하고, 담당교사 성명은 모두 적어요(대상 학생 유무와 관계없이)" /></td>
       </tr></tbody>
     </table></div>
+    {(() => { // 담당교사 확인: 그 과목을 맡은 모든 반 선생님(홈페이지 계정) + 대상 학생 선생님. 누르면 넣고 빼요
+      const cand = [...new Set([...allTeachersOf(subject), ...teachersOf(subject)].map(x => String(x).trim()).filter(Boolean))];
+      const cur = String(plan.teachers || "").split(/[,·、]\s*|\s{2,}/).map(x => x.trim()).filter(Boolean);
+      const has = n => cur.includes(n); const missing = cand.filter(n => !has(n));
+      const put = list => edit({ teachers: list.join(", ") });
+      return <div className="kap-who" role="group" aria-label="담당교사 확인">
+        <span className="lb">담당교사 확인</span>
+        {cand.length ? cand.map(n => <button key={n} type="button" data-kdn-bare aria-pressed={has(n)} onClick={() => put(has(n) ? cur.filter(x => x !== n) : [...cur, n])} title={has(n) ? "눌러서 빼기" : "눌러서 넣기"}>{has(n) && <Check size={13} />}{n}</button>) : <span className="none">홈페이지 계정에 이 과목을 맡은 선생님이 없어요. 위 칸에 직접 적어 주세요.</span>}
+        {missing.length > 0 && <button type="button" data-kdn-bare className="all" onClick={() => put([...cur, ...missing])}>{missing.length}명 모두 넣기</button>}
+        <span className={`st${missing.length ? " warn" : " ok"}`} title="모든 반 담당 교사 성명을 적어요(대상 학생 유무와 관계없이)">{cand.length ? (missing.length ? `${missing.length}명 빠짐` : "모두 적음") : ""}</span>
+      </div>; })()}
 
     <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum === total ? " ok" : " bad"}`}>{sum} / {total}</span><span className="kap-fix" title="정서적 지원(SLAT 등)은 아래 칸에서 8시수까지 늘릴 수 있어요(4시수씩 두 프로그램)">정서 {Number(plan.split.emo) || 0} +</span><span className="kap-modes" role="group" aria-label="나머지 시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={modeOf(plan.mode) === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
     <div className="kap-tw"><table className="kap-t">
@@ -338,6 +349,16 @@ const CSS = `
 .kap-tag{font-size:13px;font-weight:600}
 .kap-in{width:220px;height:34px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:8px;background:var(--ks);font:inherit;font-size:14px;color:var(--ki);text-align:center}
 .kap-t td .kap-in{width:100%;min-width:140px}.kap-t td[colspan] .kap-in{min-width:260px}.kap-when2{display:grid;gap:6px}
+.kap-who{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0;font-size:13px}
+.kap-who .lb{font-weight:700;color:var(--kis,#475569);margin-right:4px}
+.kap-who button{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 11px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);border-radius:99px;background:var(--ks);color:var(--ki);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,border-color .15s}
+.kap-who button:hover{border-color:color-mix(in srgb,var(--ka) 45%,transparent)}
+.kap-who button:active{transform:scale(.97)}
+.kap-who button[aria-pressed="true"]{background:color-mix(in srgb,var(--ka) 10%,var(--ks));border-color:var(--ka);color:var(--ki);font-weight:700}
+.kap-who button.all{border-style:dashed;color:var(--ka)}
+.kap-who .st{margin-left:auto;font-size:13px;font-weight:700}.kap-who .st.ok{color:#16a34a}.kap-who .st.warn{color:#b45309}
+.kap-who .none{color:var(--km,#64748b)}
+@media (prefers-reduced-motion:reduce){.kap-who button{transition:none}.kap-who button:active{transform:none}}
 .kap-in.w-t{min-width:200px}.kap-in.mono{min-width:220px;font-family:ui-monospace,Consolas,monospace;font-size:13px;text-align:left}
 .kap-in:focus{outline:2px solid #2457c5;outline-offset:1px}
 .kap-same{font-size:14px;color:var(--kis)}.kap-na{color:var(--kis)}

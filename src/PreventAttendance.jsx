@@ -3,7 +3,7 @@
 // → ③ 출결 입력(남은 등교일 표·달력) → ④ 예방지도 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import AddLearningPlan from "./AddLearningPlan.jsx";
@@ -166,7 +166,8 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
     {cur === "book" && sids.length > 0 && <BookStep {...common} sessionsFor={sessionsFor} />}
     {cur === "plan" && <AddLearningPlan year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
       creditOf={subject => { const vals = sids.flatMap(sid => (data.students[sid].subjects || []).filter(r => sameSubject(r.subject, subject)).map(r => Number(r.credit) || Number(r.total) || 0)).filter(Boolean); if (!vals.length) return 4; const v = vals.sort((a, b) => vals.filter(x => x === b).length - vals.filter(x => x === a).length)[0]; return Math.max(1, Math.min(4, v <= 4 ? v : Math.round(v / 16))); }}
-      teachersOf={subject => Array.from(new Set(sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject))).map(sid => teacherFor(data, subject, sid)).filter(Boolean)))} />}
+      teachersOf={subject => Array.from(new Set(sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject))).map(sid => teacherFor(data, subject, sid)).filter(Boolean)))}
+      allTeachersOf={subject => subjectTeacherNames(accounts, grade, sem, subject)} />}
     </div>
     {next && (cur === "upload" ? sids.length > 0 : true) && <div className="kpa-next"><button type="button" data-kdn-bare onClick={() => nav({ step: next }, { top: true })}>다음: {STEPS.find(s => s[0] === next)[1]} <ArrowRight size={15} /></button></div>}
   </div>;
@@ -688,7 +689,7 @@ function BulkBar({ data, sids, subjects, nameOf, label, info, year, sem, grade =
       <div className="it"><div className="tx"><b>현황 보고서 모음</b><small>대상 학생 {sids.length}명 · 학생마다 새 쪽</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(reports)}><Download size={15} /> PDF</button></div></div>
       <div className="it"><div className="tx"><b>교사별 출석부</b><small>교사 이름 · 과목 순서로 {books.length}부</small></div><div className="bt"><select aria-label="교사 고르기" value={who} onChange={e => setWho(e.target.value)}><option value="">전체 교사 ({books.length}부)</option>{teachers.map(t => <option key={t || NONE} value={t || NONE}>{t || "담당교사 미정"} ({books.filter(b => (b.teacher || "") === t).length}부)</option>)}</select><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(printTeacher)}><Printer size={15} /> 인쇄</button></div></div>
       <div className="it"><div className="tx"><b>담당 교사 명단</b><small>확인 칸이 있는 표</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => (books.length ? printTeacherList(books, { year, sem, grade }) : noBooks()))}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={books.length ? xl(() => downloadTeacherList(books, { year, sem, grade }), "담당 교사 명단을 엑셀로 받았어요.") : run(noBooks)}><Download size={15} /> 엑셀</button></div></div>
-      <div className="it"><div className="tx"><b>과목별 총괄표 모음</b><small>과목마다 한 장 · 엑셀은 과목마다 시트</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); })}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } xl(() => downloadSummaries(list, { year, sem }), `과목 ${list.length}개 총괄표를 엑셀로 받았어요.`)(); }}><Download size={15} /> 엑셀</button></div></div>
+      <div className="it"><div className="tx"><b>과목별 총괄표 모음</b><small>과목마다 한 장 · 엑셀은 과목마다 시트</small></div><div className="bt"><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={run(() => { const list = sums(); if (!list.length) { none(); return; } printSummaries(list, { year, sem }); })}><Printer size={15} /> 인쇄·PDF</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } xl(() => downloadSummaries(list, { year, sem }), `과목 ${list.length}개 총괄표를 엑셀로 받았어요.`)(); }}><Download size={15} /> 엑셀</button><button type="button" data-kdn-bare role="menuitem" className="kpa-btn" title="학교 양식(추가학습 출석부 · 참여시수 총괄표) 한글 파일" onClick={() => { const list = sums(); if (!list.length) { setOpen(false); none(); return; } setOpen(false); downloadSummaryHwpx(list, books, { year, sem }).then(() => showToast(`과목 ${list.length}개 출석부·총괄표를 한글 파일로 받았어요.`, "success")).catch(e => showToast(`한글 파일을 만들지 못했어요: ${e.message}`, "error")); }}><FileText size={15} /> 한글</button></div></div>
     </div>}
   </div>;
 }
@@ -840,6 +841,11 @@ function buildSiteTeachers(accounts, siteDb, grade, sem) {
     try { booksForAssignment(a, { roster, enrollments, grade, semester }).forEach(book => book.students.forEach(st => { const k = siteKey(book.subject, st.sid); const prev = map.get(k); const name = t.name || t.id; map.set(k, prev && prev !== name ? `${prev}·${name}` : name); })); } catch { /* 반 설정이 없으면 건너뛰어요 */ }
   }));
   return map;
+}
+// 그 과목을 맡은 모든 선생님(홈페이지 계정의 담당 과목 · 이 학년 · 이 학기): 대상 학생이 없는 반 선생님도 들어가요
+function subjectTeacherNames(accounts, grade, sem, subject) {
+  const semester = String(sem) === "1" ? "sem1" : "sem2";
+  return [...new Set((accounts?.teacher || []).filter(t => (t?.assignments || []).some(a => a?.subject && sameSubject(a.subject, subject) && String(a.grade || grade) === String(grade) && String(a.semester || semester) === semester)).map(t => String(t.name || t.id || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, "ko"));
 }
 const siteTeacher = (subject, sid) => SITE_TEACHERS.get(siteKey(subject, sid)) || "";
 // 학생마다 담당 교사: 학생별로 적은 이름 → 과목별 담당교사 → 홈페이지 반 설정 → 나이스 파일의 담당 교사
@@ -1408,6 +1414,32 @@ async function downloadSummaries(list, { year, sem }) {
     XLSX.utils.book_append_sheet(wb, ws, name);
   });
   XLSX.writeFile(wb, `${year}-${sem}학기_예방지도_총괄표_과목별.xlsx`);
+}
+// 학교 양식 '추가학습 출석부 및 참여시수 총괄표'(한글): 과목마다 담당교사별 출석부 + 과목 총괄표
+// 총괄표 칸은 정서적 지원 · 보충과제 · 온라인 세 가지라 학습멘토링 · 기초학력 연계는 보충과제 칸에 더해요
+async function downloadSummaryHwpx(list, books, { year, sem }) {
+  const { buildAddBookHwpx } = await import("./addBookHwpx.js");
+  const res = await fetch("/forms/addbook-template.hwpx"); if (!res.ok) throw new Error("한글 양식을 불러오지 못했어요");
+  const tpl = await res.arrayBuffer();
+  const GROUP_LABEL = { 정서지원: "정서지원", 보충과제: "보충과제", "온라인 콘텐츠": "온라인 콘텐츠", 학습멘토링: "학습멘토링", "기초학력 연계": "기초학력" };
+  const subjects = list.map(x => {
+    const mine = books.filter(b => sameSubject(b.subject, x.subject));
+    const bk = mine.map(b => {
+      const ss = b.sessions.slice().sort((p, q) => String(p.date).localeCompare(String(q.date)));
+      const per = Object.fromEntries(b.takers.map(sid => [sid, partOf({ data: b.data, subject: b.subject, sessions: b.sessions, sid, credit: b.credit })]));
+      const cols = ss.map(s0 => ({ method: GROUP_LABEL[methodGroup(s0.method)] || s0.method, date: spanLabel(s0), hours: Number(s0.hours) || 1, vals: Object.fromEntries(b.takers.map(sid => [sid, attendHours(s0, sid)])) }));
+      const prog = Object.fromEntries(b.takers.map(sid => [sid, Math.max(0, per[sid].total - per[sid].h.total)]));
+      if (Object.values(prog).some(Boolean)) cols.push({ method: "교수부 프로그램", date: "", hours: "개별", vals: prog });
+      const op = g => ss.filter(s0 => g.includes(methodGroup(s0.method))).reduce((t, s0) => t + (Number(s0.hours) || 0), 0);
+      return { teacher: b.teacher || "", credit: b.credit || x.credit || "", info: { emo: op(["정서지원"]), sup: op(["보충과제", "학습멘토링", "기초학력 연계"]), on: op(["온라인 콘텐츠"]) }, cols, students: b.takers.map(sid => ({ sid, name: b.nameOf(sid), total: per[sid].total })) };
+    });
+    const rows = x.rows.map(r => { const sup = r.sup + r.men + r.base; return { sid: r.sid, name: r.name, emo: r.emo, sup, on: r.on, total: r.emo + sup + r.on }; });
+    return { year, sem, subject: x.subject, books: bk, sum: { rows } };
+  });
+  const bytes = await buildAddBookHwpx(tpl, subjects);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/hwp+zip" }));
+  const el = document.createElement("a"); el.href = url; el.download = `${year}-${sem}학기_추가학습_출석부_총괄표${list.length === 1 ? `_${list[0].subject}` : `_${list.length}과목`}.hwpx`;
+  document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 const BOOK_CSS = `
   @page{size:A4 landscape;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px;letter-spacing:-.01em}.t{text-align:right;margin:0 0 10px;font-size:13.5px}
