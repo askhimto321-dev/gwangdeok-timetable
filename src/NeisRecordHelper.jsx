@@ -10,7 +10,9 @@ const readDone = () => { try { return new Set(JSON.parse(localStorage.getItem(DO
 const writeDone = set => { try { localStorage.setItem(DONE_KEY, JSON.stringify([...set])); } catch { /* 기억 못 해도 동작 */ } };
 
 const CSS = `
-*{box-sizing:border-box}html,body{margin:0;background:#f4f5f7}body{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#191f28;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#f4f5f7}
+/* 위(제목·카드·단추)는 그대로 두고 아래 목록만 스크롤: 입력함 · 다음을 눌러도 화면이 내려가지 않아요 */
+.app{display:flex;flex-direction:column;height:100%;overflow-y:auto}.app>*{flex:none}.app>.list{flex:1 1 auto;min-height:80px;overflow-y:auto;overscroll-behavior:contain}body{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#191f28;-webkit-font-smoothing:antialiased}
 .h{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 14px;background:#1d1f26;color:#fff}
 .h b{font-size:15px;font-weight:800}.h select{margin-left:auto;height:30px;border:0;border-radius:8px;padding:0 8px;font:inherit;font-size:13px}
 .pg{display:flex;align-items:center;gap:10px;padding:10px 14px 0;font-size:13px;color:#4e5968}
@@ -34,7 +36,7 @@ const CSS = `
 .nav .sec{padding:0 16px;background:#e5e8eb;color:#333d4b}.nav .pri{background:#13804f;color:#fff}.nav .pri.undo{background:#fff;color:#13804f;box-shadow:inset 0 0 0 1.5px #13804f}
 .nav button:disabled{opacity:.4;cursor:default}
 .kb{margin:0 14px 8px;font-size:12px;color:#8b95a1}
-.list{margin:0 14px 16px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #e5e8eb;overflow:hidden}
+.list{position:relative;margin:0 14px 16px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #e5e8eb}
 .list button{display:grid;grid-template-columns:18px 86px minmax(0,1fr);align-items:center;gap:8px;width:100%;padding:8px 12px;border:0;border-top:1px solid #f0f1f3;background:#fff;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;color:#333d4b}
 .list button:first-child{border-top:0}.list button:hover{background:#f7f8f9}.list button.on{background:#1d1f26;color:#fff}
 .list i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #c4cad1}.list i.d{background:#13804f;box-shadow:none}
@@ -59,7 +61,10 @@ function Helper({ win, items, schoolYear }) {
   const copy = async (what, text) => { try { await win.navigator.clipboard.writeText(text); } catch { const ta = win.document.createElement("textarea"); ta.value = text; win.document.body.appendChild(ta); ta.select(); win.document.execCommand("copy"); ta.remove(); } setCopied(what); win.setTimeout(() => setCopied(""), 1200); };
   const markNext = () => { if (!item) return; const wasDone = done.has(item.id); toggle(item.id, true); if (left) { if (wasDone) setCur(c => Math.min(c + 1, list.length - 1)); } else setCur(c => Math.min(c + 1, list.length - 1)); };
   useEffect(() => { const onKey = e => { if (e.target?.tagName === "SELECT") return; if (e.key === "ArrowRight") setCur(c => Math.min(c + 1, list.length - 1)); else if (e.key === "ArrowLeft") setCur(c => Math.max(0, c - 1)); else if (e.key === "Enter") { e.preventDefault(); markNext(); } }; win.addEventListener("keydown", onKey); return () => win.removeEventListener("keydown", onKey); });
-  useEffect(() => { listRef.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }); }, [at, cat, left]);
+  // 고른 줄이 보이게 목록 안에서만 움직여요(scrollIntoView는 창 전체를 내려서 쓰지 않아요)
+  useEffect(() => { const box = listRef.current, el = box?.querySelector(".on"); if (!box || !el) return;
+    const top = el.offsetTop, bottom = top + el.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top; else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight; }, [at, cat, left]);
   const date = item ? neisDate(item.date, schoolYear) : "";
   return <>
     <div className="h"><b>나이스 누가기록 입력</b><select value={cat} onChange={e => { setCat(e.target.value); setCur(0); }} aria-label="영역">{["전체", ...categories].map(c => <option key={c} value={c}>{c === "전체" ? "전체 영역" : c}</option>)}</select></div>
@@ -92,7 +97,7 @@ export default function NeisRecordHelper({ items, schoolYear, onClose }) {
     win.document.body.innerHTML = "";
     document.querySelectorAll('link[rel="stylesheet"]').forEach(link => { if (/font|pretendard/i.test(link.href)) { const l = win.document.createElement("link"); l.rel = "stylesheet"; l.href = link.href; win.document.head.appendChild(l); } });
     const style = win.document.createElement("style"); style.textContent = CSS; win.document.head.appendChild(style);
-    const div = win.document.createElement("div"); win.document.body.appendChild(div); setRoot(div);
+    const div = win.document.createElement("div"); div.className = "app"; win.document.body.appendChild(div); setRoot(div);
     const timer = window.setInterval(() => { if (win.closed) { window.clearInterval(timer); onClose?.(); } }, 700);
     return () => { window.clearInterval(timer); try { win.close(); } catch { /* 이미 닫힘 */ } };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
