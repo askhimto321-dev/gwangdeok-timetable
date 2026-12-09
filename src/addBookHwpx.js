@@ -4,7 +4,7 @@
 import { unzip, zipStored, setCellText, stripMemos, blackText, tablesOf, rowsOf, cellsOf, splice, escXml } from "./addPlanHwpx.js";
 
 const TPL_SUBJECT = "통합과학2", TPL_TEACHER = "김광덕";
-const BOOK_MIN_COLS = 12, BOOK_FIRST_COL = 4, BOOK_MIN_STUDENTS = 6, SUM_MIN_ROWS = 40;
+const BOOK_MIN_COLS = 12, BOOK_FIRST_COL = 4, BOOK_MIN_STUDENTS = 6;
 const attr = (cell, name) => Number((cell.match(new RegExp(`${name}="(\\d+)"`)) || [])[1]);
 const setAddr = (cell, col, row) => cell.replace(/<hp:cellAddr colAddr="\d+" rowAddr="\d+"\/>/, `<hp:cellAddr colAddr="${col}" rowAddr="${row}"/>`);
 const setWidth = (cell, w) => cell.replace(/(<hp:cellSz width=")\d+"/, `$1${w}"`);
@@ -67,7 +67,8 @@ export function fillSumSection(xml, sum) {
   let out = titleYear(stripMemos(xml), sum.year, sum.sem);
   out = out.replace(`<hp:t>${TPL_SUBJECT}</hp:t>`, `<hp:t>${escXml(sum.subject || "")}</hp:t>`);
   const T = tablesOf(out); const [a, b] = T[0]; let tbl = out.slice(a, b); const rs = rowsOf(tbl);
-  const list = sum.rows || []; const m = Math.max(SUM_MIN_ROWS, list.length); const proto = tbl.slice(...rs[rs.length - 1]); const rowH = attr(proto, "height");
+  // 학생 수만큼만 줄(남는 줄은 지워요)
+  const list = sum.rows || []; const m = Math.max(1, list.length); const proto = tbl.slice(...rs[rs.length - 1]); const rowH = attr(proto, "height");
   const body = Array.from({ length: m }, (_, k) => { const src = k + 1 < rs.length ? tbl.slice(...rs[k + 1]) : proto; const r = list[k];
     const v = [String(k + 1), r?.sid, r?.name, r?.emo, r?.sup, r?.on, r?.total].map(val);
     return rowWith(src, cellList(src).map((x, i) => setAddr(setText(x, v[i] ?? ""), attr(x, "colAddr"), k + 1))); });
@@ -76,12 +77,12 @@ export function fillSumSection(xml, sum) {
   return splice(out, [a, b], tbl);
 }
 
-// subjects: [{ year, sem, subject, books: [출석부...], sum: 총괄표 }]
-export async function buildAddBookHwpx(templateBuf, subjects) {
+// subjects: [{ year, sem, subject, books: [출석부...], sum: 총괄표 }] · part: "book"(출석부만) | "sum"(총괄표만) | "both"
+export async function buildAddBookHwpx(templateBuf, subjects, part = "both") {
   const files = await unzip(templateBuf);
   const dec = new TextDecoder(), enc = new TextEncoder();
   const s0 = dec.decode(files.find(f => f.name === "Contents/section0.xml").bytes), s1 = dec.decode(files.find(f => f.name === "Contents/section1.xml").bytes);
-  const secs = subjects.flatMap(x => [...(x.books || []).map(bk => fillBookSection(s0, { year: x.year, sem: x.sem, subject: x.subject, ...bk })), fillSumSection(s1, { year: x.year, sem: x.sem, subject: x.subject, ...x.sum })])
+  const secs = subjects.flatMap(x => [...(part !== "sum" ? (x.books || []).map(bk => fillBookSection(s0, { year: x.year, sem: x.sem, subject: x.subject, ...bk })) : []), ...(part !== "book" && x.sum ? [fillSumSection(s1, { year: x.year, sem: x.sem, subject: x.subject, ...x.sum })] : [])])
     .map((xml, k) => xml.replace(/<hp:tbl id="(\d+)"/g, (m, id) => `<hp:tbl id="${(Number(id) + k * 97) % 2147483000}"`));
   const out = files.filter(f => !/^Contents\/section\d+\.xml$/.test(f.name)).map(f => {
     if (f.name === "Contents/content.hpf") { let c = dec.decode(f.bytes);
@@ -90,7 +91,7 @@ export async function buildAddBookHwpx(templateBuf, subjects) {
         .replace(/(<opf:itemref idref="header"[^>]*\/>)/, `$1${secs.map((_, k) => `<opf:itemref idref="section${k}" linear="yes"/>`).join("")}`);
       return { name: f.name, bytes: enc.encode(c) }; }
     if (f.name === "Contents/header.xml") return { name: f.name, bytes: enc.encode(blackText(dec.decode(f.bytes)).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`)) };
-    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(subjects.map(x => `${x.subject} 추가학습 출석부 · 참여시수 총괄표`).join("\n")) };
+    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(subjects.map(x => `${x.subject} 추가학습 ${part === "book" ? "출석부" : part === "sum" ? "참여시수 총괄표" : "출석부 · 참여시수 총괄표"}`).join("\n")) };
     return f;
   });
   secs.forEach((x, k) => out.push({ name: `Contents/section${k}.xml`, bytes: enc.encode(x) }));
