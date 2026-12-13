@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# 화면 확인용 테스트 앱(저장소 대신 브라우저 sessionStorage를 쓰는 가짜 저장소). 저장소 루트에서: bash tools/harness/setup.sh && npx vite --config harness.config.js
+# 끝나면 지우기: pkill -f "vite --config harness"; rm -rf hz harness.config.js
+set -e
+mkdir -p hz && cat > hz/storageMock.js <<'EOF'
+const K = k => "mock:" + k;
+export async function readStorage(key, fallback) { try { const v = sessionStorage.getItem(K(key)); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } }
+export async function writeStorage(key, value) { sessionStorage.setItem(K(key), JSON.stringify(value)); return { ok: true }; }
+export async function updateStorage(key, fallback, updater) { const cur = await readStorage(key, fallback); const next = updater(cur); await writeStorage(key, next); return { ok: true, value: next }; }
+export async function uploadClassroomAttachment(file) { return { fileName: file.name, size: file.size, dataKey: "" }; }
+export async function deleteClassroomAttachment() { return { ok: true }; }
+EOF
+cat > harness.config.js <<'EOF'
+import base from "./vite.config.js";
+import { fileURLToPath } from "node:url";
+const mock = fileURLToPath(new URL("./hz/storageMock.js", import.meta.url));
+export default { ...base, root: "hz", server: { port: 5174, strictPort: true, fs: { allow: [".."] } }, plugins: [...base.plugins, { name: "mock-storage", enforce: "pre", resolveId(src, importer) { if (src === "./storage.js" && importer && importer.includes("/src/")) return mock; } }] };
+EOF
+cat > hz/h.html <<'EOF'
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#f4f3f0"><div id="root" style="padding:16px 20px"></div><script type="module" src="./h.jsx"></script></body></html>
+EOF
+cat > hz/h.jsx <<'EOF'
+import React from "react";
+import { createRoot } from "react-dom/client";
+import Handover from "../src/Handover.jsx";
+const actor = { id: "t1", name: "[교사1]", roleGrade: "2" };
+createRoot(document.getElementById("root")).render(<Handover actor={actor} isTeacher canManage canEditStructure accounts={{ teacher: [actor] }} showToast={() => {}} />);
+EOF
+
+for f in listBackupKeys listBackups readBackup restoreBackup diagnoseStorageConnection readAdmissionDocument diagnoseAdmissionFileBackends uploadAdmissionDocument uploadAdmissionPdf deleteAdmissionPdf resetAnonymousAuth resetReadFailures; do echo "export async function $f() { return null; }" >> hz/storageMock.js; done
+echo 'export function getFirebaseAuth() { return { currentUser: null }; }' >> hz/storageMock.js
+echo 'export function readStorageInBackground(k, f) { return readStorage(k, f); }' >> hz/storageMock.js
+cat > hz/app.html <<'H'
+<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="/@fs/home/user/gwangdeok-timetable/src/main.jsx"></script></body></html>
+H
+ln -sfn ../public hz/public
