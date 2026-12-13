@@ -965,7 +965,7 @@ function ContactCell({ value, label, showToast }) {
   return <div className="gdt-contact-cell"><span>{formatted}</span><button type="button" title={`${label} 연락처 복사`} onClick={async()=>{await copyText(formatted);showToast(`${label} 연락처를 복사했습니다.`,"success")}}><Copy size={11}/></button></div>;
 }
 
-function RecordsWorkspace({ data, showToast, canManage, onUpdateData }) {
+function RecordsWorkspace({ data, showToast, canManage, onUpdateData, section = "" }) {
   const activities = data?.records?.activities || [];
   const activityLinks = data?.records?.activityLinks || [];
   const assignments = data?.records?.assignments || [];
@@ -991,7 +991,8 @@ function RecordsWorkspace({ data, showToast, canManage, onUpdateData }) {
     });
     return Array.from(deduped.values());
   }, [data?.records?.reflections, contactBySid]);
-  const [tab, setTab] = useState("activities");
+  const [tabState, setTab] = useState("activities");
+  const tab = section || tabState; // 생기부 작성 › 학년 자료에서는 바깥 메뉴(section)가 탭을 정해요
   const [category, setCategory] = useState("전체");
   const [neisOpen, setNeisOpen] = useState(false);
   const [activityQuery, setActivityQuery] = useState("");
@@ -1093,13 +1094,13 @@ function RecordsWorkspace({ data, showToast, canManage, onUpdateData }) {
     if (!ok) showToast("인쇄 창을 열지 못했습니다. 브라우저의 팝업 차단을 확인해주세요.", "error");
   };
 
-  return <div className="gdt-records-workspace">
-    <header className="gdx-head">
+  return <div className={`gdt-records-workspace${section ? " is-embedded" : ""}`}>
+    {!section && <><header className="gdx-head">
       <div className="t"><b>생기부 업무 <em>Beta</em></b><small>진로·자율 활동 누가기록, 학생 소감문 제출 현황, 학생별 활동 배정을 한곳에서 봅니다.</small></div>
     </header>
     <div className="gdx-tabs" role="tablist" aria-label="생기부 업무">
       {[["activities", <CalendarDays size={17}/>, "활동·누가기록", `${activities.length}건`], ["reflections", <MessageSquareText size={17}/>, "학생 소감문", `${reflections.length}건`], ["assignments", <GraduationCap size={17}/>, "학생별 활동 배정", `${assignments.length}명`], ["guide", <ListChecks size={17}/>, "활용 안내", ""]].map(([key, icon, label, count]) => <button key={key} type="button" role="tab" aria-selected={tab===key} className={tab===key?"is-on":""} onClick={()=>setTab(key)}>{icon}<b>{label}</b>{count && <span>{count}</span>}</button>)}
-    </div>
+    </div></>}
     {tab === "activities" && <>
       <div className="gdt-toolbar"><select value={category} onChange={event=>setCategory(event.target.value)}><option value="전체">전체 영역</option>{categories.map(value=><option key={value}>{value}</option>)}</select><div className="gdt-search"><Search size={16}/><span>누가기록 검색</span><input value={activityQuery} onChange={event=>setActivityQuery(event.target.value)} placeholder="활동명 입력"/></div><button type="button" className="gdt-neis-btn" onClick={()=>setNeisOpen(true)} title="나이스 누가기록 일괄등록 창 옆에 띄워 두는 작은 창: 한 활동씩 크게 보고 복사 · 입력함 표시"><ExternalLink size={15}/>나이스 입력 도우미</button></div>
       {neisOpen && <NeisRecordHelper items={filteredActivities} schoolYear={new Date().getMonth() + 1 >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1} onClose={why=>{ setNeisOpen(false); if (why==="blocked") showToast("새 창을 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.", "error"); }}/>}
@@ -1120,7 +1121,7 @@ function RecordsWorkspace({ data, showToast, canManage, onUpdateData }) {
   </div>;
 }
 
-export default function GradeDepartmentTools({ view, db, persist, showToast, actor, accessRole, homeroomClass }) {
+export default function GradeDepartmentTools({ view, db, persist, showToast, actor, accessRole, homeroomClass, section = "" }) {
   const appliedData = db?.gradeDepartmentData?.["2"] || null;
   const canManage = ["admin", "department", "gradeHead"].includes(accessRole);
   const draftKey = `kd_grade_department_draft_v22_${actor?.id || actor?.name || "shared"}`;
@@ -1152,8 +1153,9 @@ export default function GradeDepartmentTools({ view, db, persist, showToast, act
   return <section className="grade-department-tools">
     <style>{GRADE_DEPARTMENT_CSS}</style>
     <style dangerouslySetInnerHTML={{ __html: GDT_NEW_CSS }} />
-    {dataPanel}
-    {!appliedData ? <EmptyState title="2학년부 자료가 아직 학교에 반영되지 않았습니다." description={canManage ? "위의 '자료 올리기'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러주세요." : "2학년부장 또는 관리자가 자료를 먼저 반영해야 합니다."}/> : view === "records" ? <RecordsWorkspace data={appliedData} showToast={showToast} canManage={canManage} onUpdateData={updateAppliedData}/> : <ContactWorkspace data={appliedData} accessRole={accessRole} homeroomClass={homeroomClass} showToast={showToast} onUpdateData={updateAppliedData} actor={actor}/>}
+    {section === "files" ? (canManage ? <DataManagementWorkspace appliedData={appliedData} draft={draft} setDraft={setDraft} canManage={canManage} actor={actor} persist={persist} db={db} showToast={showToast} draftKey={draftKey}/> : <EmptyState title="파일 관리는 2학년부장 · 관리자만 할 수 있어요." description="올라온 자료는 활동·누가기록 · 학생 소감문 · 활동 배정에서 볼 수 있어요."/>)
+    : <>{!section && dataPanel}
+    {!appliedData ? <EmptyState title="2학년부 자료가 아직 학교에 반영되지 않았습니다." description={canManage ? (section ? "'파일 관리'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러 주세요." : "위의 '자료 올리기'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러주세요.") : "2학년부장 또는 관리자가 자료를 먼저 반영해야 합니다."}/> : view === "records" ? <RecordsWorkspace section={section} data={appliedData} showToast={showToast} canManage={canManage} onUpdateData={updateAppliedData}/> : <ContactWorkspace data={appliedData} accessRole={accessRole} homeroomClass={homeroomClass} showToast={showToast} onUpdateData={updateAppliedData} actor={actor}/>}</>}
   </section>;
 }
 

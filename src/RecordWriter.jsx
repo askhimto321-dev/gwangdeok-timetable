@@ -896,7 +896,8 @@ function useEventDoc(year, grade) {
 }
 const evStatusKey = item => `ev:${item.eventKey}`;
 // 넣을 차례인 행사: 확인 안 함, 또는 '반영함'인데 칸에서 글을 지운 경우(다시 넣기)
-const evNeeds = (rec, item) => { const st = rec.textOf(item.sid, evStatusKey(item)); return !st || (st === "in" && !eventInField(rec.textOf(item.sid, item.area), item.text)); }; // 고쳐 쓴 글도 반영으로 봐요
+// '반영함'으로 넣은 행사는 글을 많이 고쳐 써도 확인한 걸로 봐요(그 칸을 통째로 비웠을 때만 다시 확인). 전에는 원문과 절반 넘게 달라지면 '!'가 다시 떴어요.
+const evNeeds = (rec, item) => { const st = rec.textOf(item.sid, evStatusKey(item)); return !st || (st === "in" && !rec.textOf(item.sid, item.area).trim()); };
 // 행사 세특 파일 올리기·빼기(관리자·부서 공용·학년부장)
 // 한 파일에 여러 학년이 들어 있으면 학년마다 따로 저장해요(지금 학년은 화면에도 바로 반영).
 function useEventUpload(ev, grade, by, showToast, canManage, year) {
@@ -1139,15 +1140,17 @@ function SubjectExcelModal({ acts, students, rec, book, fileLabel, showToast, on
   </div></div>, document.body);
 }
 // '학년 자료' 탭: 학년 단위로 모아 쓰는 자료(행사 세특 취합 파일 · 2학년부 활동 배정·소감문)를 한곳에서
+// 숨은 단계 없이 한 줄 메뉴: 행사 세특 · 활동·누가기록 · 학생 소감문 · 활동 배정 · 파일 관리(학년부 자료가 있을 때)
+const GRADE_PARTS = [["events", "행사 세특", "부서 취합 파일 · 반별 확인", CalendarCheck], ["activities", "활동·누가기록", "일자 · 이수시간 · 기록 복사", ClipboardPaste], ["reflections", "학생 소감문", "제출 현황 · 응답 보기", MessageSquareText], ["assignments", "활동 배정", "학생별 배정 확인", Users], ["files", "파일 관리", "업무 · 소감문 파일 올리기", Upload]];
 function GradeDataTab({ legacy, events }) {
-  const [part, setPart] = useState(() => { try { return localStorage.getItem("kd_rec_grade_part") === "legacy" && legacy ? "legacy" : "events"; } catch { return "events"; } });
+  const parts = legacy ? GRADE_PARTS : GRADE_PARTS.slice(0, 1);
+  const [part, setPart] = useState(() => { try { const v = localStorage.getItem("kd_rec_grade_part"); return parts.some(p => p[0] === v) ? v : v === "legacy" && legacy ? "activities" : "events"; } catch { return "events"; } });
   const pick = value => { setPart(value); try { localStorage.setItem("kd_rec_grade_part", value); } catch { /* 편의 기능 */ } };
   return <div className="krw-body">
-    {legacy && <div className="krw-gdseg" role="tablist">
-      <button type="button" data-kdn-bare role="tab" aria-selected={part === "events"} onClick={() => pick("events")}><CalendarCheck size={15} /><span><b>행사 세특</b><small>부서 취합 파일 올리기 · 반별 확인 현황</small></span></button>
-      <button type="button" data-kdn-bare role="tab" aria-selected={part === "legacy"} onClick={() => pick("legacy")}><Users size={15} /><span><b>2학년부 활동·소감문</b><small>활동 배정 · 학생 소감문 파일</small></span></button>
+    {parts.length > 1 && <div className="krw-gdseg is-flat" role="tablist" aria-label="학년 자료">
+      {parts.map(([key, label, sub, Icon]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={part === key} onClick={() => pick(key)}><Icon size={15} /><span><b>{label}</b><small>{sub}</small></span></button>)}
     </div>}
-    {part === "legacy" && legacy ? legacy : events}
+    {part === "events" || !legacy ? events : React.cloneElement(legacy, { section: part })}
   </div>;
 }
 // 학급담임 '행사' 창: 우리 반 행사별 확인 현황 + 고른 행사를 반 전체 학생 칸에 한 번에 넣기
@@ -1229,7 +1232,7 @@ function EventBox({ items, rec, sid, area }) {
     if (add) rec.edit(`s|${sid}|${area}`, field.trim() ? `${field.trim()}\n${add}` : add);
     list.forEach(item => mark(item, "in"));
   };
-  const needs = item => !status(item) || (status(item) === "in" && !eventInField(field, item.text));
+  const needs = item => !status(item) || (status(item) === "in" && !field.trim());
   // 바뀐 행사: 칸에 이전 글이 있으면 새 글로 바꾸고, 없으면 끝에 넣어요
   const replaceChanged = item => { const old = String(item.prevText || "").trim(); const next = old && field.includes(old) ? field.replace(old, item.text.trim()) : (field.trim() ? `${field.trim()}\n${item.text.trim()}` : item.text.trim()); rec.edit(`s|${sid}|${area}`, next); mark(item, "in"); };
   const left = items.filter(needs);
@@ -2120,6 +2123,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 @container (max-width:1480px){.krw-bar .sec .lb{display:none}.krw-bar .sec,.krw-bar .krw-menu>button.sec{padding:0 10px}.krw-bar .krw-progress i{width:60px}}
 @container (max-width:1180px){.krw-bar .krw-progress i{display:none}.krw-bar{gap:6px}.krw-bar .krw-save .lb,.krw-bar .krw-btn .lb{display:none}}
 .krw-bar .sec{gap:6px}
+.krw-gdseg.is-flat{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px}
 .krw-menus{display:inline-flex;gap:8px}.krw-menus .krw-menu-pop{min-width:200px;gap:2px;padding:8px}.krw-menu-pop .one{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:600;color:inherit;text-align:left;cursor:pointer}.krw-menu-pop .one:hover{background:var(--kdn-surface-2,#f4f3ef)}
 .krw-refl-up{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.krw-refl-up small{font-size:13px;color:var(--kdn-ink-soft,#5b606b)}
 .krw-bar .krw-btn.ico{padding:0 10px}.krw-bar .krw-btn.ico .lb{display:none}
