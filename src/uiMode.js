@@ -2190,8 +2190,8 @@ const SHARED_NEW_CSS = `
   .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell{font-size:15px!important;font-weight:700!important;color:var(--kdn-ink)!important}
   .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell small{display:table;margin:4px auto 0;padding:1px 7px;border-radius:6px;background:#ede9fe;font-size:11.5px!important;font-weight:700!important;color:#5b21b6!important;white-space:nowrap}
   [data-kd-ui="dark"] .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell small{background:#2e2547;color:#cdb4f2!important}
-  .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell.is-tied{color:#5b21b6!important}
-  [data-kd-ui="dark"] .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell.is-tied{color:#cdb4f2!important}
+  .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell.is-tied{color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table td.rank-cell.is-tied :is(small,em,span){background:var(--kdn-surface-2)!important;color:var(--kdn-ink-soft)!important;border-color:var(--kdn-line)!important}
   .teacher-grade-analyzer .teacher-grade-result-table .student-row-edit{min-height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--kdn-control-line);background:var(--kdn-surface);color:var(--kdn-ink-soft);font-size:13px;font-weight:700}
   .kdn-gbadge{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap}
   .kdn-gbadge.g1{background:#e2531a;color:#fff}.kdn-gbadge.g2{background:#fde4d6;color:#b23e0c}.kdn-gbadge.g3{background:#fef3c7;color:#8a5a0b}.kdn-gbadge.g4{background:#e5e9f0;color:#3a4150}.kdn-gbadge.g5{background:#d4d9e2;color:#2a3040}
@@ -5224,7 +5224,194 @@ const SHARED_NEW_CSS = `
     .kdn-app .kd-consult-modes{display:inline-flex!important;justify-self:start;gap:2px!important;padding:3px!important;border-radius:10px!important}
     .kdn-app .kd-consult-modes button{display:inline-flex!important;align-items:center;padding:6px 14px!important;border-radius:8px!important}
     .kdn-app .kd-consult-modes button small{display:none}
-  }`;
+  }
+  /* ===== 성적 산출 2·3단계 정리(2026-12): 글자 단계 · 뜻 색 · 고르기와 실행 단추 구분 =====
+     글자: 13 표 머리·작은 표시 / 14 단추·고르기·보조 글 / 15 읽는 글·표 값 / 17 묶음 제목 / 20 단계 제목, 숫자는 고정폭.
+     뜻 색: 지필=파랑 · 수행=초록 · 결과·등급=주황 · 최성보=청록 · 주의=호박. 보라·남색은 쓰지 않음.
+     고르기(탭·둘 중 하나)는 옅은 바탕 위 흰 칸, 실행은 꽉 찬 주황 단추 하나 + 테두리 단추. */
+  .kdn-app .teacher-grade-analyzer{--tg-w:#2457c5;--tg-w-s:#eaf0fc;--tg-w-l:#cfdcf6;--tg-p:#13804f;--tg-p-s:#e6f4ec;--tg-p-l:#c4e3d1;--tg-r:#c2410c;--tg-r-s:#fdeee5;--tg-r-l:#f3cdb6;--tg-m:#0e7c86;--tg-a:#8a5a0b;--tg-a-s:#fff4dc;--tg-a-l:#f1d7a0;--tg-ok:#15803d}
+  :root[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer{--tg-w:#9db8ff;--tg-w-s:#1c2a4a;--tg-w-l:#2b3a5e;--tg-p:#7ad9a6;--tg-p-s:#16352a;--tg-p-l:#24503d;--tg-r:#ff9a63;--tg-r-s:#3a2216;--tg-r-l:#5a3420;--tg-m:#5fd0d8;--tg-a:#f2c58a;--tg-a-s:#3a2a17;--tg-a-l:#5a4220;--tg-ok:#86efac}
+  .kdn-app .teacher-grade-analyzer :is(.kdn-cc,.kdn-gate,.kdn-rs-head,.kdg-card) :is(input,b,td,.sum,.mx){font-variant-numeric:tabular-nums}
+  /* 2단계 머리: 제목 한 줄 + 합계·저장 상태 */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-head b{font-size:20px!important;font-weight:700!important;line-height:1.35}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-total{font-size:14px!important;font-weight:700!important;padding:5px 12px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-savestate{display:inline-flex;gap:5px;height:30px!important;font-size:13px!important;font-weight:700!important}
+  /* 반영비율 띠: 지필은 파랑 단계, 수행은 초록 단계 */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-bar{height:34px!important;border-radius:9px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-bar i{font-size:13px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n0{background:#2457c5!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n1{background:#3b74e0!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n2{background:#86a9ef!important;color:#10295e!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n0{background:#13804f!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n1{background:#2e9d68!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n2{background:#8fd0ad!important;color:#0b3d25!important}
+  /* 지필·수행 두 표 */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-sec{padding:16px 18px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-sec h4{font-size:17px!important;font-weight:700!important;gap:10px!important;margin:0 0 12px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-sec .dot{background:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .dot{background:var(--tg-p)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-sec .sum{font-size:20px!important;font-weight:700!important;color:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .sum{color:var(--tg-p)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-file{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px!important;border:1px solid var(--kdn-line)!important;font-size:13px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-file:hover:not(:disabled){border-color:#dc2626!important;color:#b42318!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row{grid-template-columns:minmax(7.5em,1fr) 80px 96px 112px 44px!important;min-height:48px}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row>*{min-height:48px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row b{font-size:15px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row .mx{font-size:15px!important;font-weight:600!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row .tag{padding:2px 8px!important;border-radius:6px!important;font-size:13px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row.is-hd,.kdn-app .teacher-grade-analyzer .kdn-cc-row.is-hd>*{min-height:38px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row.is-hd{background:var(--tg-w-s)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .kdn-cc-row.is-hd{background:var(--tg-p-s)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row.is-hd>span{font-size:13px!important;font-weight:700!important;color:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .kdn-cc-row.is-hd>span{color:var(--tg-p)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-inp{font-size:14px!important;font-weight:600!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-inp input{width:62px!important;height:36px!important;font-size:16px!important;font-weight:700!important;text-align:center!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-name{font-size:15px!important;font-weight:600!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-max input{height:32px!important;font-size:15px!important;text-align:center}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-x{display:inline-grid;place-items:center;width:30px!important;height:30px!important;padding:0;border:1px solid var(--kdn-line)!important;border-radius:8px!important;background:var(--kdn-surface)!important;color:var(--kdn-muted)!important;transition:color .15s ease,border-color .15s ease,background-color .15s ease}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-x:hover:not(:disabled){color:#b42318!important;border-color:color-mix(in srgb,#dc2626 45%,var(--kdn-line))!important;background:color-mix(in srgb,#dc2626 6%,var(--kdn-surface))!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-add{min-height:42px;font-size:14px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-empty{font-size:15px!important}
+  /* 고르기(석차등급·과목 구분·성취도): 옅은 바탕 위 흰 칸 = 고른 것(실행 단추와 다른 모양) */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-opts{padding:16px 18px!important;gap:14px 0!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-opt small{font-size:14px!important;font-weight:600!important;color:var(--kdn-ink-soft)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-seg{padding:3px!important;gap:2px!important;border-radius:10px!important;background:var(--kdn-surface-2)!important;border:1px solid var(--kdn-line)}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-seg button{min-height:36px!important;border-radius:8px!important;font-size:14px!important;font-weight:600!important;color:var(--kdn-muted)!important;background:transparent!important;transition:color .15s ease,background-color .15s ease}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-seg button:hover:not(:disabled):not([aria-pressed="true"]){color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-seg button[aria-pressed="true"],:root[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdn-cc-seg button[aria-pressed="true"]{background:var(--kdn-surface)!important;color:var(--kdn-accent-text)!important;font-weight:700!important;box-shadow:0 1px 3px rgba(16,24,40,.14),0 0 0 1px color-mix(in srgb,var(--kdn-accent) 40%,transparent)!important}
+  :root[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdn-cc-seg button[aria-pressed="true"]{background:#33343b!important}
+  /* 성취도 기준 한 줄: 상자 대신 가는 선 아래 글 */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rule{padding:12px 0 0!important;border-radius:0!important;border-top:1px solid var(--kdn-line);background:transparent!important;gap:4px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rule b{font-size:15px!important;font-weight:700!important;color:var(--tg-r)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rule span{font-size:14px!important;color:var(--kdn-ink-soft)!important}
+  /* 추정분할 컷: 안내 한 줄(호박색) + 같은 크기 입력칸 */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual{flex:1 1 100%}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual .tg-cut-note{margin:0!important;padding:8px 12px!important;border-radius:10px!important;border:1px solid var(--tg-a-l);background:var(--tg-a-s)!important;color:var(--tg-a)!important;font-size:14px!important;line-height:1.5!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual .tg-cut-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important;gap:10px!important;margin-top:10px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual .tg-cut-grid label{display:grid;gap:4px}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual .tg-cut-grid label span{font-size:13px;font-weight:700;color:var(--tg-r)}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual .tg-cut-grid input{width:100%;box-sizing:border-box;height:40px;padding:0 10px;border:1.5px solid var(--kdn-control-line);border-radius:10px;background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:16px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-manual .tg-cut-grid input:focus{outline:none;border-color:var(--kdn-accent)}
+  /* 산출 규칙·프리셋: 접힌 한 줄 */
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rules summary{padding:14px 18px!important;font-size:14px!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rules summary b{font-size:15px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rules li{font-size:14px!important;font-weight:600!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rules p{margin:10px 18px!important;font-size:15px!important;line-height:1.65!important;color:var(--kdn-ink-soft)!important}
+  .kdn-app .teacher-grade-analyzer .kd-criteria-presets{margin-top:12px!important;padding:12px 18px!important;border-radius:16px!important;border-color:var(--kdn-line)!important;background:var(--kdn-surface)!important}
+  .kdn-app .teacher-grade-analyzer .kd-criteria-presets summary b{font-size:15px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kd-criteria-presets summary span{font-size:14px!important}
+  /* 저장 3칸: 보라 없이 중립 상자, 지금 할 칸만 주황, 끝난 칸은 초록 체크 */
+  .kdn-app .teacher-grade-analyzer .kdn-gate{margin-top:12px!important;gap:12px!important;padding:16px 18px 4px!important;border:1px solid var(--kdn-line)!important;border-radius:16px!important;background:var(--kdn-surface)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-head{align-items:center!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-head b{font-size:17px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-head span.is-ok{display:inline-flex;align-items:center;gap:4px;font-size:14px!important;font-weight:700;color:var(--tg-ok)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li{--gate:var(--kdn-accent)!important;padding:14px 16px!important;border-color:var(--kdn-line)!important;background:var(--kdn-surface)!important;box-shadow:none!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li b{font-size:15px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li small{font-size:13px!important;line-height:1.45!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li i{width:30px!important;height:30px!important;font-size:14px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li.is-now{border-color:color-mix(in srgb,var(--kdn-accent) 60%,var(--kdn-line))!important;background:var(--kdn-accent-soft)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li.is-now i{background:var(--kdn-accent)!important;border-color:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li.is-done i{background:var(--tg-ok)!important;border-color:var(--tg-ok)!important;color:var(--kdn-surface)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li button{height:40px!important;padding:0 16px!important;border-radius:10px!important;background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;font-size:14px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li.is-todo button{background:var(--kdn-surface)!important;color:var(--kdn-muted)!important;border:1px solid var(--kdn-line)!important;opacity:1!important}
+  .kdn-app .teacher-grade-analyzer .kdn-gate-steps li.is-done button{background:transparent!important;color:var(--tg-ok)!important;border:0!important;padding:0 4px!important}
+  /* 이전·다음: 테두리 단추 + 꽉 찬 주황 단추 하나 */
+  .kdn-app .teacher-grade-analyzer .kdn-step-next{border-top-color:var(--kdn-line)}
+  .kdn-app .teacher-grade-analyzer .kdn-step-next span{font-size:14px!important;color:var(--kdn-muted)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-step-next button{min-height:44px!important;padding:0 20px!important;border-radius:10px!important;font-size:15px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-step-next button:disabled{background:var(--kdn-surface-2)!important;color:var(--kdn-muted)!important;opacity:1!important;border:1px solid var(--kdn-line)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-step-next button:hover:not(:disabled):not(.kdn-step-prev){filter:brightness(1.06)}
+  .kdn-app .teacher-grade-analyzer .kdn-step-next .kdn-step-prev:hover{background:var(--kdn-surface-2)!important}
+  .kdn-app .teacher-grade-analyzer :is(.kdn-step-next button,.kdn-gate-steps li button):active:not(:disabled){transform:scale(.97)}
+  /* 3단계 머리: 1줄 = 결과 종류(밑줄 탭), 2줄 = 보기 방식(흰 칸 고르기) + 인쇄(테두리 단추) */
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:12px 12px!important;margin:0 0 16px!important;border-bottom:0!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs{flex:1 1 100%;display:flex!important;flex-wrap:wrap;gap:2px!important;padding:0!important;margin:0!important;border-radius:0!important;background:transparent!important;border-bottom:1px solid var(--kdn-line)}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs button{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:46px!important;padding:0 16px!important;margin-bottom:-1px;border:0!important;border-radius:0!important;background:transparent!important;color:var(--kdn-muted)!important;font-size:15px!important;font-weight:600!important;box-shadow:none!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs button:hover{color:var(--kdn-ink)!important;background:transparent!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs button[aria-selected="true"]{color:var(--kdn-ink)!important;font-weight:700!important;box-shadow:inset 0 -3px 0 var(--kdn-accent)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs button.is-min svg{color:var(--tg-m)}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs button.is-min[aria-selected="true"]{background:transparent!important;box-shadow:inset 0 -3px 0 var(--tg-m)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-tabs button:active{transform:none!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-looks{margin:0!important;padding:3px!important;gap:2px!important;border:1px solid var(--kdn-line);border-radius:10px!important;background:var(--kdn-surface-2)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-looks button{min-height:36px!important;padding:0 14px!important;border-radius:8px!important;font-size:14px!important;font-weight:600!important;color:var(--kdn-muted)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-looks button.is-on{background:var(--kdn-surface)!important;color:var(--kdn-accent-text)!important;font-weight:700!important;box-shadow:0 1px 3px rgba(16,24,40,.14),0 0 0 1px color-mix(in srgb,var(--kdn-accent) 40%,transparent)!important}
+  :root[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-looks button.is-on{background:#33343b!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-print{margin-left:auto!important;height:40px!important;border-radius:10px!important;border:1px solid var(--kdn-control-line,var(--kdn-line))!important;background:var(--kdn-surface)!important;color:var(--kdn-ink-soft)!important;font-size:14px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-print:hover{background:var(--kdn-surface-2)!important;color:var(--kdn-ink)!important}
+  /* 결과 카드 머리: 등급컷 = 주황, 지필 점수 요약 = 파랑 */
+  .kdn-app .teacher-grade-analyzer .kdg-card>header h3{font-size:16px!important;font-weight:700!important;color:var(--tg-r)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-card.kdg-sum2>header h3{color:var(--tg-w)!important}
+  /* 등급컷 표: 머리줄은 옅은 주황, 등급컷 칸은 검은 칸 대신 주황 글자 머리 + 굵은 숫자 */
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd{background:var(--tg-r-s)!important;border-bottom:1px solid var(--tg-r-l)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd>span{font-size:13px!important;font-weight:700!important;color:var(--tg-r)!important;border-left-color:var(--tg-r-l)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd>span:last-child,:root[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd>span:last-child{background:color-mix(in srgb,var(--tg-r) 16%,var(--kdn-surface))!important;color:var(--tg-r)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .row>.cut{box-shadow:none!important;background:color-mix(in srgb,var(--tg-r) 4%,var(--kdn-surface))}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .row>.cut b{font-size:20px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .row>.tg{font-size:15px!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .tg em{font-size:13px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .track{height:28px!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .row>.tc .track b{font-size:14px!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .track u{opacity:.7!important}
+  /* 점수 요약 · 분포 막대: 머리줄 파랑, 막대 높이 키움 */
+  .kdn-app .teacher-grade-analyzer .kdg-sumt :is(thead th,.lbl th){background:var(--tg-w-s)!important;color:var(--tg-w)!important;font-size:13px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdg-sumt .lbl th.av{background:var(--tg-r-s)!important;color:var(--tg-r)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-sumt td{font-size:20px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdg-sumt td.av{font-size:22px!important;color:var(--tg-r)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-hist{height:176px!important}
+  .kdn-app .teacher-grade-analyzer .kdg-hist .c,.kdn-app .teacher-grade-analyzer .kdg-hist small{font-size:13px!important}
+  /* 동점자 줄 · 등급별 거르기 글자 */
+  .kdn-app .teacher-grade-analyzer .kdn-tie>summary span{font-size:15px!important;font-weight:700!important}
+  .kdn-app .teacher-grade-analyzer .kdn-tie>summary :is(em,small){font-size:14px!important}
+  .kdn-app .teacher-grade-analyzer .kdg-gtabs button{font-size:14px!important;font-weight:600!important}
+  /* 라이트: 등급 단계색은 노랑 없이 진한 주황 → 옅은 살구(넓은 면적의 노랑·주황을 줄여 글자가 잘 읽히게) */
+  :root:not([data-kd-ui="dark"]) .kdn-app .teacher-grade-analyzer :is(.kdg-ladder2,.kdg-gtabs){--g0:#b93c0c;--g1:#dd6a2b;--g2:#ec9a66;--g3:#f3bf9c;--g4:#f7dccb}
+  :root:not([data-kd-ui="dark"]) .kdn-app .teacher-grade-analyzer .kdg-hist{--g1:#b93c0c;--g2:#dd6a2b;--g3:#ec9a66;--g4:#f3bf9c;--g5:#f7dccb}
+  :root:not([data-kd-ui="dark"]) .kdn-app .teacher-grade-analyzer :is(.kdg-ladder2.is-9,.kdg-gtabs .is-9){--g0:#9a3412;--g1:#b93c0c;--g2:#d4561c;--g3:#e47637;--g4:#ec9a66;--g5:#f1b28a;--g6:#f4c6a8;--g7:#f7d9c6;--g8:#faeadf}
+  :root:not([data-kd-ui="dark"]) .kdn-app .teacher-grade-analyzer .kdg-hist.is-9{--g1:#9a3412;--g2:#b93c0c;--g3:#d4561c;--g4:#e47637;--g5:#ec9a66;--g6:#f1b28a;--g7:#f4c6a8;--g8:#f7d9c6;--g9:#faeadf}
+  :root:not([data-kd-ui="dark"]) .kdn-app .teacher-grade-analyzer .kdg-ladder2 .track i{box-shadow:inset 0 0 0 1px rgba(120,45,10,.12)}
+  /* 머리줄·제목: 바탕만 뜻 색으로 아주 옅게, 글자는 검정 계열 */
+  .kdn-app .teacher-grade-analyzer .kdg-card>header{background:color-mix(in srgb,var(--tg-r) 7%,var(--kdn-surface))!important;border-bottom-color:var(--kdn-line)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-card.kdg-sum2>header{background:color-mix(in srgb,var(--tg-w) 7%,var(--kdn-surface))!important}
+  .kdn-app .teacher-grade-analyzer .kdg-card>header h3,.kdn-app .teacher-grade-analyzer .kdg-card.kdg-sum2>header h3{color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-card>header h3::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:3px;background:var(--tg-r);vertical-align:0}
+  .kdn-app .teacher-grade-analyzer .kdg-card.kdg-sum2>header h3::before{background:var(--tg-w)}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd{background:color-mix(in srgb,var(--tg-r) 6%,var(--kdn-surface))!important;border-bottom-color:var(--kdn-line)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd>span{color:var(--kdn-ink-soft)!important;border-left-color:var(--kdn-line)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd>span:last-child,:root[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdg-ladder2 .hd>span:last-child{background:color-mix(in srgb,var(--tg-r) 12%,var(--kdn-surface))!important;color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-sumt :is(thead th,.lbl th){background:color-mix(in srgb,var(--tg-w) 6%,var(--kdn-surface))!important;color:var(--kdn-ink-soft)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-sumt .lbl th.av{background:color-mix(in srgb,var(--tg-r) 9%,var(--kdn-surface))!important;color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .kdg-sumt td.av{background:transparent!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-rule b{color:var(--kdn-ink)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row.is-hd>span{color:var(--kdn-ink-soft)!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .kdn-cc-row.is-hd>span{color:var(--kdn-ink-soft)!important}
+  /* 2단계 화면 나누기: 넓은 화면은 왼쪽 표 | 오른쪽 따라 내려오는 옆 패널(등급 기준 · 저장 단계 · 다음) */
+  .kdn-app .teacher-grade-analyzer .tg-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,410px);gap:12px;align-items:start}
+  .kdn-app .teacher-grade-analyzer .tg-split-main,.kdn-app .teacher-grade-analyzer .tg-split-side{display:grid;gap:12px;min-width:0;align-content:start}
+  .kdn-app .teacher-grade-analyzer .tg-split-side{position:sticky;top:84px}
+  .kdn-app .teacher-grade-analyzer .tg-split-main .kdn-cc-cols{grid-template-columns:minmax(0,1fr)!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-main .kd-criteria-presets{margin-top:0!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-cc-opts{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-cc-opt{display:grid!important;grid-template-columns:72px auto;justify-content:start;align-items:center;gap:10px;padding:0!important;border-left:0!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-cc-opts>.kdn-cc-rule{margin-top:4px}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-cc-manual .tg-cut-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-gate{margin-top:0!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-gate-steps{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-gate-steps li{padding:12px 14px!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-step-next{gap:8px 10px!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-step-next>span{flex:1 1 100%!important;order:-1;font-size:13px!important}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-step-next>span:empty{display:none}
+  .kdn-app .teacher-grade-analyzer .tg-split-side .kdn-step-next>button:not(.kdn-step-prev){flex:1}
+  @media (max-width:1240px){.kdn-app .teacher-grade-analyzer .kdg-grid,.kdn-app .teacher-grade-analyzer .kdg-grid.is-written{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:1180px){.kdn-app .teacher-grade-analyzer .tg-split{grid-template-columns:minmax(0,1fr)}.kdn-app .teacher-grade-analyzer .tg-split-side{position:static}}
+  /* 3단계 학생 표: 화면 높이 안에서 스크롤, 머리줄 고정(페이지가 끝없이 길어지지 않게) */
+  .kdn-app .teacher-grade-analyzer .tg-table-scroll{max-height:calc(100vh - 150px);overflow:auto!important;overscroll-behavior:contain}
+  .kdn-app .teacher-grade-analyzer .tg-table-scroll thead th{position:sticky;top:0;z-index:2}
+  /* 학기말 표: 수행 칸은 환산(굵게) 아래 영역 점수 한 줄, 머리줄은 줄바꿈·잘림 없이(표는 가로 스크롤) */
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table thead th{white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table .performance-score-cell,.kdn-app .teacher-grade-analyzer .teacher-grade-result-table .performance-score-head{width:auto!important;min-width:132px!important;max-width:none!important;white-space:nowrap}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table .performance-score-cell>b{display:block!important;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table .performance-score-cell>small{display:block;margin-top:2px;font-size:13px;font-weight:500;color:var(--kdn-muted);font-variant-numeric:tabular-nums;white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important}
+  /* 넘침 검사로 찾은 칸: 시험 점수 머리줄·석차(동석차 표시) 칸은 글자만큼 넓게, 비율 표 이름은 잘리지 않고 두 줄까지 */
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table :is(th.score-head,td.score-cell){width:auto!important;min-width:124px!important;max-width:none!important}
+  .kdn-app .teacher-grade-analyzer .teacher-grade-result-table :is(th.rank-head,td.rank-cell){width:auto!important;min-width:136px!important;max-width:none!important;white-space:nowrap!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-row .nm b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;word-break:keep-all;line-height:1.35}
+  /* 과목 줄 안내: 한 문장이 칸 셋으로 갈라지지 않게(굵은 글자도 같은 줄 흐름) */
+  .kdn-app .tg-subj-bar .kdn-save-bar>span:not(.dot){display:block!important;padding:4px 12px!important;border-radius:10px!important;font-size:14px!important;line-height:1.5}
+  @media (max-width:760px){.kdn-app .teacher-grade-analyzer .kdn-cc-cols{grid-template-columns:minmax(0,1fr)!important}.kdn-app .teacher-grade-analyzer .kdn-rs-head .kdn-rs-print{margin-left:0!important}}
+  @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-cc-x,.kdn-app .teacher-grade-analyzer .kdn-cc-seg button{transition:none}.kdn-app .teacher-grade-analyzer :is(.kdn-step-next button,.kdn-gate-steps li button):active{transform:none}}`;
 
 export function applyUiModeToDocument(mode = ACTIVE_MODE) {
   if (typeof document === "undefined") return;
