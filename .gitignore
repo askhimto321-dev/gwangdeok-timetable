@@ -8,3 +8,7 @@ netlify/lib/buildEnv.generated.mjs
 # task-observer 작업 기록(개인정보가 섞일 수 있어 올리지 않아요)
 .task-observer/
 skill-observations/
+
+# 화면 확인용 테스트 앱(tools/harness/setup.sh가 만듦)
+hz/
+harness.config.js
