@@ -3216,6 +3216,8 @@ const SHARED_NEW_CSS = `
   .teacher-grade-analyzer-upload small{font-size:13.5px!important}
   .teacher-grade-analyzer-upload>div>div:first-child{font-size:16px!important}
   /* 성적 산출 1단계 안내: 제목 한 줄 + 등록 상태 칩 + 한 줄 팁 4개 (글자는 읽기 편한 크기) */
+  /* 성적 산출 업로드 카드: NEIS 메뉴 경로를 단계 칩으로(글 한 줄보다 읽기 쉽게) */
+  .tg-path{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 2px!important}.tg-path span{padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--kdn-ink,#191f28) 6%,transparent);font-size:13px;font-weight:600;color:var(--kdn-ink,#191f28);white-space:nowrap}.tg-path svg{flex:none;opacity:.55}
   .kdn-up-guide{display:grid;gap:12px;margin-top:14px;padding:14px 18px;border-radius:16px;background:color-mix(in srgb,var(--kdn-accent) 6%,var(--kdn-surface));border:1px solid color-mix(in srgb,var(--kdn-accent) 20%,var(--kdn-line))}
   .kdn-up-guide-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
   .kdn-up-guide-head>b{font-size:16px;font-weight:900;color:var(--kdn-ink)}

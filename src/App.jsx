@@ -1601,14 +1601,18 @@ export default function App() {
     if (patch.staffNotices) jobs.push(writeStorage("kd_staff_notices", patch.staffNotices));
     if (patch.siteAnnouncements) jobs.push(writeStorage("kd_site_announcements", patch.siteAnnouncements));
     if (patch.academicCalendar) jobs.push(writeStorage("kd_academic_calendar", patch.academicCalendar));
-    if (patch.teacherGradeWorkspaces) jobs.push(writeStorage("kd_teacher_grade_workspaces", patch.teacherGradeWorkspaces));
+    // 성적 산출 학교 공동본: 함수로 주면 저장소의 최신 내용에 그 과목만 고쳐 넣어요(동시에 저장한 다른 과목이 지워지지 않게)
+    let gradeMapResult = null;
+    if (typeof patch.teacherGradeWorkspaces === "function") jobs.push(updateStorage("kd_teacher_grade_workspaces", {}, current => patch.teacherGradeWorkspaces(current && typeof current === "object" ? current : {})).then(r => { gradeMapResult = r; return r; }));
+    else if (patch.teacherGradeWorkspaces) jobs.push(writeStorage("kd_teacher_grade_workspaces", patch.teacherGradeWorkspaces));
     if (patch.minimumAchievementSettings) jobs.push(writeStorage("kd_minimum_achievement_settings", patch.minimumAchievementSettings));
     if (patch.minimumAchievementAttendance) jobs.push(writeStorage("kd_minimum_achievement_attendance", patch.minimumAchievementAttendance));
     if (patch.gradeDepartmentData) jobs.push(writeStorage("kd_grade_department_data", patch.gradeDepartmentData));
     const results = await Promise.all(jobs);
     const failed = results.find(r => r && r.ok === false);
     if (failed) { showToast(`실패했습니다. (${failed.error})`, "error"); return false; }
-    setDb(d => ({ ...d, ...patch })); // only reflect in the UI once Firestore confirms the write
+    const shown = gradeMapResult ? { ...patch, teacherGradeWorkspaces: gradeMapResult.value || {} } : patch;
+    setDb(d => ({ ...d, ...shown })); // only reflect in the UI once Firestore confirms the write
     return true;
   }, [showToast]);
   // 지금 보고 있는 학기의 매핑만 저장해요(다른 학기 매핑은 그대로).

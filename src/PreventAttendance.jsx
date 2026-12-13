@@ -1227,7 +1227,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
       {form.period && <small className="hint">고른 학생마다 기간 안 등교일에 날짜를 자동으로 나눠 넣어요. 표에서 숫자 칸을 누르면 시수가 바뀌어요.</small>}
       
     </div>}
-    {undoReset && <p className="kpa-pv warn"><b>초기화했어요</b>{subject} 차시 {undoReset.length}개를 지웠어요.<button type="button" data-kdn-bare className="kpa-x" onClick={() => { const prev = undoReset; setUndoReset(null); setSessions(() => prev); showToast("초기화 전으로 되돌렸어요.", "success"); }}><RotateCcw size={13} /> 되돌리기</button></p>}
+    {undoReset && <p className="kpa-pv warn"><b>초기화했어요</b>{subject} 차시 {undoReset.length}개를 지웠어요.<button type="button" data-kdn-bare className="kpa-x" onClick={() => { const prev = undoReset; setUndoReset(null); setSessions(cur => { const have = new Set((cur || []).map(x => x.id)); return [...(cur || []), ...prev.filter(x => !have.has(x.id))].sort((x, y) => String(x.date).localeCompare(String(y.date))); }); /* 되돌리기: 지운 차시를 지금 목록에 다시 더해요(그사이 새로 넣은 차시는 그대로) */ showToast("초기화 전으로 되돌렸어요.", "success"); }}><RotateCcw size={13} /> 되돌리기</button></p>}
     {lastAdded.length > 0 && <p className="kpa-pv"><b>방금 채운 날짜</b>{sessions.filter(x => lastAdded.includes(x.id)).map(x => md(x.date)).join(", ")}<button type="button" data-kdn-bare className="kpa-x" onClick={() => setLastAdded([])}><X size={13} /> 표시 지우기</button></p>}
     {bulkOpen && sessions.length > 0 && <div className="kpa-tbin kpa-bulk"><span className="t">방법 한꺼번에</span>
       <span className="mix">{[...new Set(sessions.map(x => x.method))].map(m => <em key={m}>{m} <b>{sessions.filter(x => x.method === m).length}</b></em>)}</span>

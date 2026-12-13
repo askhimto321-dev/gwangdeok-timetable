@@ -27,6 +27,7 @@ const fmt = iso => { const d = new Date(iso || ""); return Number.isNaN(d.getTim
 const oldLabel = sid => `${Number(String(sid).slice(1, 3))}-${Number(String(sid).slice(3, 5))}`;
 const ORDER = ["same", "unknown", "ok"];
 
+const LOAD_FAILED = Symbol("load-failed");
 export default function ClassPlacement({ grade = "2", roster = {}, actor = null, homeroomClass = "", canManage = false, canMove = true, showToast = () => {}, separation = null, initialView = "", viewRequest = 0 }) {
   const year = schoolYearOf();
   const nextGrade = Number(grade) + 1;
@@ -65,19 +66,22 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   const [printOpt, setPrintOpt] = React.useState({ scope: "all", overview: true, roster: true, memos: true }); // 이 반으로 옮길 수 있는 학생만
   const input = React.useRef(null);
   const me = { id: String(actor?.id || actor?.name || "me"), name: String(actor?.name || "선생님") };
+  const [loadFailed, setLoadFailed] = React.useState(false);
   const oldClasses = React.useMemo(() => Array.from(new Set(Object.values(roster || {}).map(s => Number(s?.class)).filter(Boolean))).sort((a, b) => a - b), [roster]);
 
   React.useEffect(() => {
     let on = true;
     Promise.all([
-      readStorage(placementKey(year, grade), null).catch(() => null),
+      readStorage(placementKey(year, grade), null).catch(() => LOAD_FAILED),
       readStorage(placementReviewKey(year, grade), null).catch(() => null),
       Promise.all(oldClasses.map(async c => [c, await readStorage(separationKey(year, String(grade), c), { entries: {} }).catch(() => ({ entries: {} }))])),
       readStorage(enrollmentKey(year, grade), { entries: {} }).catch(() => ({ entries: {} })),
     ]).then(([p, r, seps, en]) => {
       if (!on) return;
       setEnroll({ entries: en?.entries || {} });
-      setPlacement(normalizePlacement(p, roster));
+      // 반편성 결과를 못 읽었으면(네트워크 등) 파일을 새로 올려도 저장하지 않아요(빈 화면 기준으로 덮어쓰지 않게)
+      setLoadFailed(p === LOAD_FAILED);
+      setPlacement(p === LOAD_FAILED ? null : normalizePlacement(p, roster));
       setReview({ students: r?.students || {}, classes: r?.classes || {}, groups: r?.groups || [] });
       setSepData(Object.fromEntries(seps));
     });
@@ -108,6 +112,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   };
   const save = async () => {
     if (!preview) return;
+    if (loadFailed) { showToast("저장된 반편성 결과를 읽지 못해 저장을 막았어요. 새로고침한 뒤 다시 올려 주세요.", "error"); return; }
     // 이전 버전과 비교 기록(최근 5개): 홈페이지에서 고친 반·과목이 새 파일에 반영됐는지
     const diff = placement?.students ? placementVersionDiff(placement, preview, { by: me.name, fileName: preview.fileName }) : null;
     const versions = diff ? [diff, ...(placement.versions || [])].slice(0, 5) : placement?.versions || [];
@@ -120,9 +125,10 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
         const st = mergePlacementFile(placement, preview, extra).stats;
         const keepMoves = st.keptMoves ? window.confirm(`엑셀과 다른 반으로 옮긴 학생이 ${st.keptMoves}명 있어요.\n옮긴 반을 그대로 둘까요?\n(취소: 엑셀 반대로)`) : true;
         const keepSubj = st.keptSubj ? window.confirm(`선생님이 과목·그룹을 바꿔 엑셀과 다른 학생이 ${st.keptSubj}명 있어요.\n바꾼 과목·그룹을 그대로 둘까요?\n(취소: 엑셀 과목·그룹대로)`) : true;
-        const merged = { ...mergePlacementFile(placement, preview, extra, { keepMoves, keepSubj }).value, versions };
-        const result = await writeStorage(placementKey(year, grade), merged);
-        if (result?.ok === false) { showToast("저장하지 못했어요.", "error"); return; }
+        // 저장소의 최신본에 합쳐요(이 화면을 연 뒤 다른 선생님이 옮긴 반 · 바꾼 과목도 살려요)
+        let merged = null;
+        const result = await updateStorage(placementKey(year, grade), null, cur => { const base = normalizePlacement(cur, roster) || placement; merged = { ...mergePlacementFile(base, preview, extra, { keepMoves, keepSubj }).value, versions: diff ? [diff, ...(base.versions || [])].slice(0, 5) : base.versions || [] }; return merged; });
+        if (result?.ok === false || !merged) { showToast("저장하지 못했어요.", "error"); return; }
         setPlacement(merged); setPreview(null); if (diff) setView("ver");
         showToast(`새 파일을 반영했어요. 엑셀에서 반 바뀜 ${st.cls}명 · 과목 바뀜 ${st.subj}명${diffMsg}${st.keptMoves ? (keepMoves ? ` · 옮긴 반 ${st.keptMoves}명 유지` : " · 옮긴 반은 엑셀대로") : ""}${st.keptSubj ? (keepSubj ? ` · 바꾼 과목 ${st.keptSubj}명 유지` : " · 과목·그룹은 엑셀대로") : ""}`, "success");
         return;
@@ -130,9 +136,10 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
     }
     if ((placement?.moves?.length || placement?.subjChanges?.length) && !window.confirm(`옮긴 기록 ${placement.moves?.length || 0}건 · 과목 바꾼 기록 ${placement.subjChanges?.length || 0}건이 있어요. 새 파일 그대로 바꾸면 기록이 지워져요. 바꿀까요?`)) return;
     const value = { versions, students: preview.students, classOb: preview.classOb || {}, rooms: preview.rooms || null, moves: [], fileName: preview.fileName, kind: preview.kind, at: new Date().toISOString(), by: me.name, stats: { students: preview.stats.students, hasCan: !!preview.stats.hasCan, unmatched: (preview.stats.unmatched || []).slice(0, 60) } };
-    const result = await writeStorage(placementKey(year, grade), value);
+    // 비교 기록(versions)은 저장소 최신본 것을 이어 받아요
+    const result = await updateStorage(placementKey(year, grade), null, cur => ({ ...value, versions: diff ? [diff, ...((cur && cur.versions) || [])].slice(0, 5) : (cur && cur.versions) || versions }));
     if (result?.ok === false) { showToast("저장하지 못했어요.", "error"); return; }
-    setPlacement(value); setPreview(null); setTab(0); if (diff) setView("ver");
+    setPlacement(result?.value || value); setPreview(null); setTab(0); if (diff) setView("ver");
     showToast(`반편성 결과를 반영했어요. 학생 ${preview.stats.students}명${diffMsg}`, "success");
   };
   const clear = async () => { if (!window.confirm("올린 반편성 결과와 이동 기록을 지울까요? 선생님들이 남긴 검토 표시는 남아요.")) return; await writeStorage(placementKey(year, grade), null); setPlacement(null); };
