@@ -1,5 +1,4 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import DetailHero from "./DetailHero.jsx";
 import { officialSubjectName, curriculumSubjects, curriculumApplies } from "./curriculum.js";
 import { inferSubjectType } from "./gradeEngine.js";
 import SubjectPicker from "./SubjectPicker.jsx";
@@ -1795,10 +1794,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         {newUi && <TourButton onClick={() => setTourToken(Date.now())} />}
       </div>
 
-      {newUi && context && (() => { const done = (sortedWritten.length || performance.length ? 1 : 0) + (gatePassed ? 1 : 0) + (gatePassed && activeRows.length ? 1 : 0); const pct = Math.round((done / 3) * 100);
-        return <DetailHero compact className="is-row tg-hero" tone="r" chip={`${context.year}학년도 ${context.semester}학기 · ${context.grade}학년`} chipIcon={<FileSpreadsheet aria-hidden="true" />} title={`${context.subject} 성적 산출`} sub={readOnlyWorkspace ? "보기 전용" : "개인 임시 저장 · 학교 공동 저장"}
-          ring={{ value: pct, label: `${done}/3`, small: "단계", aria: `3단계 중 ${done}단계 끝냄` }}
-          stats={[["지필", `${sortedWritten.length}개`], ["수행", `${performance.length}반`], ["반영비율", `${weightTotal.total}%`, Math.abs(weightTotal.total - 100) >= 1e-9], ["학생", `${activeRows.length}명`]]} />; })()}
+      {/* 머리 띠는 아래 단계 탭과 같은 내용(지필·수행·반영비율·학생)이라 빼요. 학생 수는 3단계 탭에 보여요. */}
       {newUi && <div className="kdn-search-steps kdn-calc-steps" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
         {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · 수행 ${performance.length}반`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
           <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? <Lock size={14} strokeWidth={2.4} aria-label="잠김" /> : step < calcStep ? <Check size={15} strokeWidth={3} aria-label="끝남" /> : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
@@ -2043,7 +2039,15 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           })()}
           {selectedWrittenForTie && writtenTieGroups.length > 0 && <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
             <summary style={newUi ? undefined : ui.tieSummary}><span><AlertTriangle size={15} /> {selectedWrittenForTie.title} 동점자 우선순위</span><em>동점 그룹 {writtenTieGroups.length}개 · {writtenTieGroups.reduce((sum, rows) => sum + rows.length, 0)}명</em><small>같은 점수 학생의 순서를 직접 정할 때만 열어요</small></summary>
-            <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}><p>동점 점수의 학생 중 우선순위를 직접 지정할 수 있습니다. 같은 순위를 선택하거나 비워두면 동석차로 유지됩니다.</p>{writtenTieGroups.map((rows, groupIndex) => <div key={`${selectedWrittenForTie.id}-${rows[0].score}`} style={ui.tieGroup}><div style={ui.tieGroupTitle}>동점 그룹 {groupIndex + 1} · {formatScore(rows[0].score, 1)}점</div>{rows.map(row => <div key={row.sid} style={ui.writtenTieStudent}><span><b>{row.name || row.sid}</b><small>{row.sid} · {row.classNumber}반 {row.number}번</small></span><label style={ui.tiePriority}><span>우선순위</span><select value={tieScores[row.sid]?.writtenPriorities?.[selectedWrittenForTie.id] ?? ""} disabled={readOnlyWorkspace} onChange={event => setTieScores(current => { const rowTie = current[row.sid] || {}; return { ...current, [row.sid]: { ...rowTie, writtenPriorities: { ...(rowTie.writtenPriorities || {}), [selectedWrittenForTie.id]: event.target.value } } }; })}><option value="">동석차 유지</option>{rows.map((_, index) => <option key={index + 1} value={index + 1}>{index + 1}순위</option>)}</select></label></div>)}</div>)}</div>
+            <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}><p title="같은 순위를 고르거나 비워 두면 동석차로 남아요.">같은 점수 학생 중 먼저 둘 학생에게 순위를 정해요. 비워 두면 동석차예요.</p>
+              {/* 동점 그룹 표: 그룹 · 점수 · 학생 · 우선순위(한 줄에 한 학생, 그룹 칸은 합침) */}
+              <div className="tg-tie-wrap"><table className="tg-tie-table"><thead><tr><th scope="col">그룹</th><th scope="col">점수</th><th scope="col">학번</th><th scope="col">이름</th><th scope="col">반·번호</th><th scope="col">우선순위</th></tr></thead>
+              <tbody>{writtenTieGroups.map((rows, groupIndex) => rows.map((row, k) => <tr key={row.sid} className={k === 0 ? "is-first" : ""}>
+                {k === 0 && <td rowSpan={rows.length} className="g"><b>{groupIndex + 1}</b></td>}
+                {k === 0 && <td rowSpan={rows.length} className="sc">{formatScore(rows[0].score, 1)}</td>}
+                <td className="num">{row.sid}</td><td className="nm">{row.name || row.sid}</td><td className="num">{row.classNumber}반 {row.number}번</td>
+                <td><select aria-label={`${row.name || row.sid} 우선순위`} value={tieScores[row.sid]?.writtenPriorities?.[selectedWrittenForTie.id] ?? ""} disabled={readOnlyWorkspace} onChange={event => setTieScores(current => { const rowTie = current[row.sid] || {}; return { ...current, [row.sid]: { ...rowTie, writtenPriorities: { ...(rowTie.writtenPriorities || {}), [selectedWrittenForTie.id]: event.target.value } } }; })}><option value="">동석차</option>{rows.map((_, index) => <option key={index + 1} value={index + 1}>{index + 1}순위</option>)}</select></td>
+              </tr>))}</tbody></table></div></div>
           </details>}
 
           {newUi && activeView !== "minimum" && resultLook !== "lookup" && gradeDistribution.length > 0 && <div className="kdg-gtabs" role="group" aria-label="등급별로 보기">
@@ -2400,7 +2404,7 @@ function SplitMaxInput({ value, onCommit, disabled, label }) {
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
 }
 function WrittenPartsEditor({ item, readOnly, onToggle, onSplit, onPick, onClear }) {
-  if (!isSplitWritten(item)) return <div style={wp.links}>
+  if (!isSplitWritten(item)) return <div className="tg-wp-links" style={wp.links}>
     <button type="button" style={wp.link} disabled={readOnly} onClick={onToggle} title="객관식 파일을 먼저 반영하고 논술형(서술형) 파일은 나중에 올립니다">＋ 객관식·논술형 나누기</button>
     <button type="button" style={wp.link} disabled={readOnly} onClick={() => onPick("")}>파일 바꾸기</button>
   </div>;
@@ -2420,7 +2424,7 @@ function WrittenPartsEditor({ item, readOnly, onToggle, onSplit, onPick, onClear
   </div>;
 }
 function PlannedSplitEditor({ item, readOnly, onToggle, onSplit }) {
-  if (!item.split) return <div style={wp.links}><button type="button" style={wp.link} disabled={readOnly} onClick={onToggle}>＋ 객관식·논술형 배점 나누기</button></div>;
+  if (!item.split) return <div className="tg-wp-links" style={wp.links}><button type="button" style={wp.link} disabled={readOnly} onClick={onToggle}>＋ 객관식·논술형 배점 나누기</button></div>;
   return <div style={wp.box}><div style={wp.foot}>
     <label style={wp.max}>객관식 <SplitMaxInput value={item.split.mcMax} disabled={readOnly} label="객관식 배점" onCommit={value => onSplit({ mcMax: value })} />점</label>
     <label style={wp.max}>+ 논술형 <SplitMaxInput value={item.split.essayMax} disabled={readOnly} label="논술형 배점" onCommit={value => onSplit({ essayMax: value })} />점</label>
@@ -2457,6 +2461,8 @@ function StudentIdentityCells({ row }) {
 function MissingState({ missing = [], complete = false }) {
   if (complete) return <span style={ui.okText} title="입력 완료"><Check size={13} /><span className="kdn-hide-new"> 입력 완료</span></span>;
   const labels = compactMissingLabels(missing);
+  // 새 화면: 칸이 좁아 여러 줄로 꺾이지 않게 'N개 빠짐' 한 칩으로, 무엇이 빠졌는지는 마우스를 올리면
+  if (isNewUi()) return <span className="tg-miss" title={labels.length ? labels.join(" · ") : "확인 필요"}><CircleAlert size={12} aria-hidden="true" />{labels.length ? `${labels.length}개 빠짐` : "확인 필요"}</span>;
   return <span style={ui.missingStack}>{labels.length ? labels.map(label => <small key={label}><CircleAlert size={11}/>{label}</small>) : <small><CircleAlert size={11}/>확인 필요</small>}</span>;
 }
 function GradeBadge({ grade }) {
