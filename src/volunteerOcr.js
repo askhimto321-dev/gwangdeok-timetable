@@ -1,0 +1,366 @@
+// 봉사활동 실시 확인서(스캔 PDF) 읽기: 표 격자를 찾아 칸마다 글자를 읽어요.
+// 이미지 처리(격자·기울기)는 순수 함수라 브라우저·테스트에서 같이 써요.
+// 글자 읽기(ocr)는 밖에서 넣어 줘요: ocr({ g, w, x0, y0, x1, y1 }, "digit" | "text") → { text, conf }
+
+export const DARK = 150;
+const LINE_DARK = 200; // 흐리게 스캔된 표 선도 잡게 글자보다 넉넉히
+
+export function toGray({ data, width, height }) {
+  const n = width * height; const ch = Math.round(data.length / n); const g = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const o = i * ch; g[i] = ch >= 3 ? (data[o] * 0.3 + data[o + 1] * 0.59 + data[o + 2] * 0.11) : data[o]; }
+  return g;
+}
+
+function clusters(list, minGap = 4) {
+  const out = []; let start = -1, prev = -99;
+  for (const v of list) { if (v - prev > minGap) { if (start >= 0) out.push(Math.round((start + prev) / 2)); start = v; } prev = v; }
+  if (start >= 0) out.push(Math.round((start + prev) / 2));
+  return out;
+}
+
+// 기울어진 스캔: 어두운 점을 각도별로 가로줄에 모아 가장 뾰족해지는 각도
+export function findSkew(g, w, h, { maxDeg = 3, step = 0.05 } = {}) {
+  const pts = []; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (g[y * w + x] < DARK) pts.push(x, y);
+  let best = 0, bestScore = -1; const bins = new Float64Array(h + w * 2);
+  for (let d = -maxDeg; d <= maxDeg + 1e-9; d += step) {
+    const t = Math.tan(d * Math.PI / 180); bins.fill(0);
+    for (let i = 0; i < pts.length; i += 2) { const yy = Math.round(pts[i + 1] - pts[i] * t) + w; if (yy >= 0 && yy < bins.length) bins[yy]++; }
+    let s = 0; for (const v of bins) s += v * v;
+    if (s > bestScore) { bestScore = s; best = d; }
+  }
+  return Math.round(best * 100) / 100;
+}
+
+export function rotate(g, w, h, deg) {
+  if (Math.abs(deg) < 0.03) return g;
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), cx = w / 2, cy = h / 2; const o = new Uint8Array(w * h).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x - cx, dy = y - cy; const sx = Math.round(cx + dx * c - dy * s), sy = Math.round(cy + dx * s + dy * c); if (sx >= 0 && sx < w && sy >= 0 && sy < h) o[y * w + x] = g[sy * w + sx]; }
+  return o;
+}
+
+// 선 픽셀: 어둡고, 양옆(가로선은 위아래)보다 확실히 더 어두운 점. 회색으로 칠한 칸 전체를 선으로 잘못 보지 않게
+const lineH = (g, w, h, x, y, dark) => { const v = g[y * w + x]; if (v >= dark) return false; const a = y >= 6 ? g[(y - 6) * w + x] : 255, b = y + 6 < h ? g[(y + 6) * w + x] : 255; return v < a - 25 || v < b - 25; };
+const lineV = (g, w, x, y, dark) => { const i = y * w + x; const v = g[i]; if (v >= dark) return false; const a = x >= 6 ? g[i - 6] : 255, b = x + 6 < w ? g[i + 6] : 255; return v < a - 25 || v < b - 25; };
+
+// 가로선: 위아래 몇 줄 안에서 길게 이어지는 어두운 줄
+export function findH(g, w, h, { x0 = 0, x1 = w, minFrac = 0.5, tol = 3, dark = LINE_DARK } = {}) {
+  const ys = []; const span = x1 - x0;
+  for (let y = tol; y < h - tol; y++) {
+    let run = 0, best = 0, gap = 0;
+    for (let x = x0; x < x1; x++) {
+      let d = false; for (let k = -tol; k <= tol && !d; k++) if (lineH(g, w, h, x, y + k, dark)) d = true;
+      if (d) { run += 1 + gap; gap = 0; } else if (run > 0 && gap < 14) gap++; else { run = 0; gap = 0; }
+      if (run > best) best = run;
+    }
+    if (best >= span * minFrac) ys.push(y);
+  }
+  return clusters(ys);
+}
+
+export function findV(g, w, h, { y0, y1, minFrac = 0.8, tol = 3, dark = LINE_DARK }) {
+  const xs = []; const span = Math.max(1, y1 - y0);
+  for (let x = tol; x < w - tol; x++) {
+    let c = 0;
+    for (let y = y0; y < y1; y++) { let d = false; for (let k = -tol; k <= tol && !d; k++) if (lineV(g, w, x + k, y, dark)) d = true; if (d) c++; }
+    if (c >= span * minFrac) xs.push(x);
+  }
+  return clusters(xs);
+}
+
+export function inkRatio(g, w, x0, y0, x1, y1) {
+  let c = 0; const n = Math.max(1, (x1 - x0) * (y1 - y0));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (g[y * w + x] < 140) c++;
+  return c / n;
+}
+
+// 칸 안 글자 덩어리 수(빈 세로줄로 나뉜 묶음). 숫자 칸에서 '11'을 '1'로 읽은 것처럼 자릿수가 다르면 확인 표시
+export function inkGroups(g, w, x0, y0, x1, y1) {
+  let groups = 0, inGroup = false, gap = 0;
+  for (let x = x0; x < x1; x++) {
+    let d = false; for (let y = y0; y < y1 && !d; y++) if (g[y * w + x] < DARK) d = true;
+    if (d) { if (!inGroup) { groups++; inGroup = true; } gap = 0; } else if (inGroup && ++gap >= 3) inGroup = false;
+  }
+  return groups;
+}
+
+// 줄 그어 지운 줄: 손으로 그은 선이라 조금 기울어도 되게, 칸마다 가운데 띠를 가로로 거의 다 덮는지 봐요.
+// 6칸 중 4칸 이상이 덮이면 지운 줄(글자만 있는 칸은 글자 사이가 비어 덮이지 않아요)
+export function struckRow(g, w, xs, y0, y1) {
+  const b0 = y0 + Math.floor((y1 - y0) * 0.2), b1 = y0 + Math.ceil((y1 - y0) * 0.8);
+  let covered = 0;
+  for (let c = 0; c < xs.length - 1; c++) {
+    const x0 = xs[c] + 8, x1 = xs[c + 1] - 8; let hit = 0;
+    for (let x = x0; x < x1; x++) { let d = false; for (let y = b0; y < b1 && !d; y++) if (g[y * w + x] < DARK) d = true; if (d) hit++; }
+    if (hit >= (x1 - x0) * 0.85) covered++;
+  }
+  return covered >= 4;
+}
+
+// 참여자 명단 표 칸 너비 비율(순서·학년·반·번호·성명·인정시간 ×2)
+const COL_TEMPLATE = [93, 98, 97, 96, 165, 110, 95, 94, 95, 94, 174, 110];
+function pickColumns(xs) {
+  if (xs.length < 13) return null;
+  const total = COL_TEMPLATE.reduce((a, b) => a + b, 0);
+  const cum = [0]; COL_TEMPLATE.forEach(v => cum.push(cum[cum.length - 1] + v / total));
+  // 양 끝 선 두 개를 고르고, 그 사이 칸선이 틀(비율)대로 있는지: 가장 가까운 선까지 거리 합이 가장 작은 쪽
+  let best = null, bestErr = Infinity;
+  for (let i = 0; i < xs.length; i++) for (let j = xs.length - 1; j > i; j--) {
+    const span = xs[j] - xs[i]; if (span < 600) break;
+    const picked = []; let err = 0, worst = 0;
+    for (let k = 0; k <= 12; k++) { const want = xs[i] + span * cum[k]; let near = xs[0]; xs.forEach(x => { if (Math.abs(x - want) < Math.abs(near - want)) near = x; }); const d = Math.abs(near - want); err += d; worst = Math.max(worst, d); picked.push(near); }
+    if (worst < span * 0.02 && err < bestErr && new Set(picked).size === 13) { bestErr = err; best = picked; }
+  }
+  return best;
+}
+
+// 칸 구분선이 이 줄(y0~y1)에 실제로 지나가는지(명단 표의 줄인지)
+function rowHasColumns(g, w, V, y0, y1) {
+  const top = y0 + 4, bottom = y1 - 4, need = (bottom - top) * 0.7; let hit = 0;
+  for (let k = 1; k < V.length - 1; k++) {
+    let ok = false;
+    for (let dx = -9; dx <= 9 && !ok; dx++) { const x = V[k] + dx; let c = 0; for (let y = top; y < bottom; y++) if (lineV(g, w, x, y, LINE_DARK) || lineV(g, w, x + 1, y, LINE_DARK)) c++; if (c >= need) ok = true; }
+    if (ok) hit++;
+  }
+  return hit >= V.length - 4;
+}
+
+// 확인서 한 장의 격자. 실패하면 null
+// H: 가로선(가까운 선은 하나로), head: 명단 머리줄 윗선 번호, rows: 명단 줄 [위, 아래], fields: 머리칸 7줄 [위, 아래]
+export function locateForm(g, w, h) {
+  const edge = 30; // 스캔 가장자리 그림자는 선이 아니에요
+  const raw = findH(g, w, h).filter(y => y > edge && y < h - edge);
+  const H = []; raw.forEach(y => { if (H.length && y - H[H.length - 1] < 20) H[H.length - 1] = y; else H.push(y); }); // 음영 경계로 겹친 선은 아래 선으로
+  if (H.length < 11) return null;
+  const bottom = H[H.length - 2];
+  // 칸선은 표 아래쪽(늘 명단 줄)에서 찾고, 아래에서 위로 칸선이 지나가는 줄을 따라 올라가 명단 머리줄을 찾아요
+  const V = pickColumns(findV(g, w, h, { y0: H[H.length - 5], y1: bottom }).filter(x => x > edge && x < w - edge));
+  if (!V) return null;
+  let head = H.length - 2;
+  while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head])) head--;
+  // head: 칸선이 있는 첫 줄(머리줄)의 윗선. 그 위 한 줄은 '참여자 명단' 제목, 그 위 7줄이 머리칸
+  if (head < 8) return null;
+  // 스캔이 살짝 휘면 위아래 칸선 위치가 몇 px 달라요: 명단 전체로 칸선을 다시 잡아요
+  const V2 = pickColumns(findV(g, w, h, { y0: H[head], y1: bottom, minFrac: 0.7 }).filter(x => x > edge && x < w - edge));
+  if (V2) { V.splice(0, 13, ...V2); head = H.length - 2; while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head])) head--; if (head < 8) return null; }
+  const rows = []; for (let r = head + 1; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1])) break; rows.push([H[r], H[r + 1]]); }
+  const fields = []; for (let k = head - 8; k < head - 1; k++) fields.push([H[k], H[k + 1]]);
+  return { H, V, head, rows, fields };
+}
+
+// '학교교육과정 내( ) / 외( )' 중 동그라미 친 쪽. 글 끝의 '외( )' 괄호 안에 동그라미가 있으면 외, 비었으면 내.
+// 반환: true(내) · false(외) · null(모름)
+export function circledInside(g, w, h, layout) {
+  const top = layout.fields[0][0] + 6, bottom = layout.fields[0][1] - 6; const tall = (bottom - top) * 0.8;
+  const fv = findV(g, w, h, { y0: top, y1: bottom });
+  if (fv.length < 2) return null;
+  const x0 = fv[fv.length > 2 ? 1 : 0] + 6, x1 = fv[fv.length - 1] - 6;
+  const ink = []; for (let x = x0; x < x1; x++) { let c = 0; for (let y = top; y < bottom; y++) if (g[y * w + x] < DARK) c++; ink.push(c >= tall ? 0 : c); } // 세로 선은 빼요
+  let last = ink.length - 1; while (last > 0 && ink[last] === 0) last--;
+  if (last < 200) return null;
+  let sum = 0; for (let x = last - 46; x < last - 9; x++) sum += ink[x] || 0;
+  return sum < 25;
+}
+
+const FIELD_ROWS = ["kind", "who", "period", "org", "area", "place", "content"];
+
+const num = text => { const m = String(text || "").replace(/[Oo]/g, "0").replace(/[lI|]/g, "1").match(/\d+/); return m ? Number(m[0]) : null; };
+
+// 2026년 4월 1일 ~ 2026년 7월 21일 → { start: "2026-04-01", end: "2026-07-21" }
+export function parsePeriod(text) {
+  const t = String(text || "").replace(/\s+/g, " ");
+  const found = []; let year = (t.match(/20\d\d/) || [])[0] || "";
+  // "2026년 4월 1일", "11월 30일"(앞 연도 이어 쓰기), "2026.4.1" 모두
+  for (const m of t.matchAll(/(?:(20\d\d)\s*[년.\-/]\s*)?(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/g)) {
+    if (m[1]) year = m[1]; if (!year) continue;
+    const mo = Number(m[2]), d = Number(m[3]); if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    found.push(`${year}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+  }
+  return { start: found[0] || "", end: found[1] && found[1] !== found[0] ? found[1] : "" };
+}
+
+// 인적사항 "광덕고등학교 1학년 1반 ..." → 학년
+export const parseGrade = text => { const m = String(text || "").match(/([1-3])\s*학\s*년/); return m ? Number(m[1]) : null; };
+
+const cleanText = text => String(text || "").replace(/[|_]/g, " ").replace(/\s+/g, " ").trim().replace(/^[ㅣl1I!]\s+/, "");
+const cleanName = text => String(text || "").replace(/[^가-힣A-Za-z]/g, "");
+
+// 한 장 읽기. layout: locateForm 결과. 반환: { fields, rows, grade }
+export async function readForm(g, w, h, layout, ocr, { onCell } = {}) {
+  const { V } = layout;
+  const fields = {};
+  // 머리칸의 '이름 | 값' 경계: 표 너비의 약 20.6% 자리. 근처에 실제 세로선이 있으면 그 선으로
+  const guess = V[0] + (V[12] - V[0]) * 0.206;
+  for (let i = 0; i < FIELD_ROWS.length; i++) {
+    const [top, bottom] = layout.fields[i];
+    const fv = findV(g, w, h, { y0: top + 4, y1: bottom - 4 });
+    const near = fv.filter(x => Math.abs(x - guess) < 25).sort((a, b) => Math.abs(a - guess) - Math.abs(b - guess))[0];
+    const left = near ?? Math.round(guess);
+    const right = V[12];
+    const res = await ocr({ g, w, x0: left + 8, y0: top + 6, x1: right - 6, y1: bottom - 6 }, "text");
+    fields[FIELD_ROWS[i]] = cleanText(res.text);
+  }
+  const rows = [];
+  for (const [rowTop, rowBottom] of layout.rows) {
+    const ya = rowTop + 5, yb = rowBottom - 5;
+    if (yb - ya < 12) continue;
+    for (const half of [0, 6]) {
+      const cell = c => ({ x0: V[half + c] + 6, x1: V[half + c + 1] - 6 });
+      const has = [1, 2, 3, 4, 5].map(c => { const { x0, x1 } = cell(c); return inkRatio(g, w, x0, ya, x1, yb) >= 0.004; });
+      if (!has.some(Boolean)) continue;
+      const struck = struckRow(g, w, V.slice(half, half + 7), ya - 3, yb + 3);
+      const out = { struck, conf: {} };
+      for (const [c, key] of [[0, "seq"], [1, "grade"], [2, "cls"], [3, "no"], [4, "name"], [5, "hours"]]) {
+        const { x0, x1 } = cell(c);
+        if (c > 0 && !has[c - 1]) { out[key] = key === "name" ? "" : null; out.conf[key] = 0; continue; }
+        if (c === 0 && inkRatio(g, w, x0, ya, x1, yb) < 0.004) { out.seq = null; out.conf.seq = 0; continue; }
+        const res = await ocr({ g, w, x0, y0: ya, x1, y1: yb }, key === "name" ? "text" : "digit");
+        out[key] = key === "name" ? cleanName(res.text) : num(res.text);
+        out.conf[key] = Math.round(res.conf || 0);
+        if (key !== "name" && out[key] != null && inkGroups(g, w, x0, ya, x1, yb) !== String(out[key]).length) out.conf[key] = Math.min(out.conf[key], 40);
+        onCell?.();
+      }
+      // "이하 여백" 줄은 건너뛰기
+      if (!out.no && !out.hours && /^(이|하|여|백|빈|칸)+$/.test(out.name || "")) continue;
+      if (!out.no && !out.cls && !out.name) continue;
+      out.box = { x0: V[half], x1: V[half + 6], y0: rowTop, y1: rowBottom };
+      rows.push(out);
+    }
+  }
+  const grade = parseGrade(fields.who);
+  return { fields, rows, grade, inCurriculum: circledInside(g, w, h, layout) };
+}
+
+// 학년은 확인서에 한 학년만 있을 때가 많아요: 비거나 이상한 칸을 다수값으로 메우고 표시
+export function tidyRows(rows, formGrade) {
+  const gradeVotes = {}; rows.forEach(r => { if (r.grade >= 1 && r.grade <= 3) gradeVotes[r.grade] = (gradeVotes[r.grade] || 0) + 1; });
+  const topGrade = Number(Object.entries(gradeVotes).sort((a, b) => b[1] - a[1])[0]?.[0]) || formGrade || null;
+  const hourVotes = {}; rows.forEach(r => { if (r.hours > 0 && r.hours <= 80) hourVotes[r.hours] = (hourVotes[r.hours] || 0) + 1; });
+  const topHours = Number(Object.entries(hourVotes).sort((a, b) => b[1] - a[1])[0]?.[0]) || null;
+  return rows.map(r => {
+    const warn = [];
+    let grade = r.grade;
+    if (!(grade >= 1 && grade <= 3)) { grade = topGrade; warn.push("grade"); }
+    let hours = r.hours;
+    if (!(hours > 0 && hours <= 80)) { hours = topHours; warn.push("hours"); }
+    const cls = r.cls >= 1 && r.cls <= 20 ? r.cls : null; if (!cls) warn.push("cls");
+    const no = r.no >= 1 && r.no <= 45 ? r.no : null; if (!no) warn.push("no");
+    // 두 방식 읽기가 엇갈린 칸(conf<60)은 확인 표시. 학년·시간은 확인서의 다수값과 같으면 믿어요
+    Object.entries(r.conf || {}).forEach(([k, v]) => {
+      if (k === "seq" || v >= 60 || warn.includes(k)) return;
+      if (k === "grade" && grade === topGrade) return;
+      if (k === "hours" && hours === topHours) return;
+      warn.push(k);
+    });
+    return { grade, cls, no, name: r.name || "", hours, struck: !!r.struck, warn, box: r.box };
+  });
+}
+
+// 읽은 머리칸 → 기록 한 건
+export function formRecord(read, { file = "", page = 0 } = {}) {
+  const f = read.fields || {};
+  const period = parsePeriod(f.period);
+  const inside = read.inCurriculum ?? /사전\s*교육|소양\s*교육/.test(f.content || "");
+  return {
+    id: `${(f.content || "확인서").slice(0, 12)}-${period.start}-${Math.random().toString(36).slice(2, 7)}`,
+    file, page,
+    content: f.content || "",
+    start: period.start, end: period.end,
+    place: (f.place || "").replace(/\s+/g, "") || "광덕고등학교",
+    inCurriculum: inside,
+    rows: tidyRows(read.rows || [], read.grade),
+  };
+}
+
+// 학생 키: 학년-반-번호
+export const studentKey = (grade, cls, no) => `${grade}-${cls}-${no}`;
+
+// 확인서들 → 학생별 누가기록(나이스 화면 순서)
+export function buildLedger(forms) {
+  const map = new Map();
+  (forms || []).forEach(form => (form.rows || []).forEach(row => {
+    if (row.struck || !row.grade || !row.cls || !row.no) return;
+    const key = studentKey(row.grade, row.cls, row.no);
+    if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
+    const s = map.get(key);
+    if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
+    s.items.push({ formId: form.id, start: form.start, end: form.end, area: form.inCurriculum ? "자율·자치활동" : "", content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0 });
+  }));
+  return [...map.values()].map(s => {
+    const items = s.items.sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content).localeCompare(String(b.content)));
+    let acc = 0; items.forEach(item => { acc += item.hours; item.total = acc; });
+    const name = Object.entries(s.names).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+    return { ...s, name, items, total: acc };
+  }).sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.no - b.no);
+}
+
+// ── 나이스 '봉사활동 누가기록' 엑셀 읽기 ───────────────────────────────
+const neisDate = v => { const m = String(v || "").match(/(20\d\d)\D(\d{1,2})\D(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : ""; };
+export function parseNeisVolunteerRows(rows) {
+  const out = []; let grade = null, cls = null, cur = null; let head = -1;
+  rows.forEach((row, i) => {
+    const line = row.map(v => String(v ?? "").trim());
+    const joined = line.join(" ");
+    const gm = joined.match(/([1-3])\s*학년\s*0?(\d{1,2})\s*반/); if (gm) { grade = Number(gm[1]); cls = Number(gm[2]); }
+    if (line.includes("번호") && line.some(v => /봉사활동\s*내용/.test(v))) { head = i; return; }
+    if (head < 0 || !grade) return;
+    const [no, name, start, end, area, content, place, hours] = line;
+    if (/^\d+$/.test(no)) cur = { grade, cls, no: Number(no), name: name || "" };
+    if (!cur || !content) return;
+    out.push({ ...cur, start: neisDate(start), end: neisDate(end), area: area || "", content, place: place || "", hours: Number(hours) || 0 });
+  });
+  return out;
+}
+
+const norm = text => String(text || "").replace(/[\s·.,()\-]/g, "").toLowerCase();
+function similar(a, b) {
+  const x = norm(a), y = norm(b); if (!x || !y) return 0; if (x === y) return 1;
+  if (x.includes(y) || y.includes(x)) return 0.9;
+  const grams = s => { const set = new Set(); for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2)); return set; };
+  const A = grams(x), B = grams(y); let hit = 0; A.forEach(v => { if (B.has(v)) hit++; });
+  return (2 * hit) / Math.max(1, A.size + B.size);
+}
+
+// 확인서(기준) ↔ 나이스 대조: 학생마다 줄별 상태
+// status: ok | hours(시간 다름) | date(날짜 다름) | missing(나이스에 없음) | extra(확인서에 없음)
+export function compareWithNeis(ledger, neisRows) {
+  const byStudent = new Map();
+  (neisRows || []).forEach(r => { const k = studentKey(r.grade, r.cls, r.no); if (!byStudent.has(k)) byStudent.set(k, []); byStudent.get(k).push(r); });
+  const keys = new Set([...ledger.map(s => s.key), ...byStudent.keys()]);
+  const result = [];
+  keys.forEach(key => {
+    const s = ledger.find(x => x.key === key);
+    const neis = (byStudent.get(key) || []).map(r => ({ ...r, used: false }));
+    const lines = [];
+    (s?.items || []).forEach(item => {
+      let best = null, bestScore = 0;
+      neis.forEach(r => { if (r.used) return; let score = similar(item.content, r.content); if (r.start === item.start) score += 0.3; if (r.end === item.end) score += 0.1; if (score > bestScore) { bestScore = score; best = r; } });
+      // 내용이 꽤 같거나(0.8) 날짜가 같고 내용도 비슷해야(사전교육·소양교육처럼 한두 글자만 다른 건 날짜로 구분) 같은 줄
+      if (best && bestScore >= 0.8) {
+        best.used = true;
+        const issues = [];
+        if (Number(best.hours) !== Number(item.hours)) issues.push("hours");
+        if (best.start !== item.start || (best.end || "") !== (item.end || "")) issues.push("date");
+        lines.push({ status: issues.length ? issues[0] : "ok", issues, form: item, neis: best });
+      } else lines.push({ status: "missing", issues: ["missing"], form: item, neis: null });
+    });
+    neis.filter(r => !r.used).forEach(r => lines.push({ status: "extra", issues: ["extra"], form: null, neis: r }));
+    lines.sort((a, b) => String((a.form || a.neis).start).localeCompare(String((b.form || b.neis).start)));
+    const first = s || byStudent.get(key)?.[0];
+    const neisName = byStudent.get(key)?.[0]?.name || "";
+    result.push({ key, grade: first.grade, cls: first.cls, no: first.no, name: neisName || s?.name || "", formName: s?.name || "", neisName, lines, formTotal: s?.total || 0, neisTotal: (byStudent.get(key) || []).reduce((sum, r) => sum + (Number(r.hours) || 0), 0), problems: lines.filter(l => l.status !== "ok").length });
+  });
+  return result.sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.no - b.no);
+}
+
+// 명단(학교 명단 + 나이스 엑셀 이름)으로 반·번호 바로잡기: 읽은 이름이 그 학년에 한 명뿐인 이름과 꼭 같은데
+// 반·번호가 다르면(예: 11번을 1번으로 읽음) 명단의 반·번호로 옮겨요. 명단에 없는 이름은 그대로
+export function fixByRoster(forms, people) {
+  const byName = new Map(); const seen = new Set();
+  (people || []).forEach(p => { if (!p?.name || !p.grade) return; const k = `${p.grade}|${p.name}`; const id = studentKey(p.grade, p.cls, p.no); if (seen.has(k + id)) return; seen.add(k + id); byName.set(k, byName.has(k) ? null : p); });
+  return (forms || []).map(form => ({ ...form, rows: (form.rows || []).map(row => {
+    if (row.struck || !row.name || !row.grade) return row;
+    const p = byName.get(`${row.grade}|${row.name}`);
+    if (!p || (Number(p.cls) === Number(row.cls) && Number(p.no) === Number(row.no))) return row;
+    return { ...row, cls: Number(p.cls), no: Number(p.no), moved: `${row.cls}반 ${row.no}번` };
+  }) }));
+}

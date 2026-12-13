@@ -10,3 +10,5 @@
 /manifest.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: no-cache
+/ocr/*
+  Cache-Control: public, max-age=604800
