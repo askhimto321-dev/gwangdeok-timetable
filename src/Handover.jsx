@@ -1008,5 +1008,7 @@ const CSS = `
 .kho-main{padding-left:28px;border-left:1px solid var(--kdn-line,#e7e5e0)}
 .kho-task{gap:16px!important}
 .kho-list{top:84px!important}
+/* 목록 칸보다 넓은 줄이 있어도 옆으로 밀리거나 잘리지 않게(칸 안에서 줄바꿈) */
+.kho-list{grid-template-columns:minmax(0,1fr);overflow-x:hidden!important}.kho-list>*{min-width:0}.kho-list .tools .srch{min-width:0}.kho-list .tools>button{flex:none;white-space:nowrap}
 @media (max-width:960px){.kho-body{grid-template-columns:1fr!important;gap:16px!important}.kho-main{padding-left:0;border-left:0}}
 `;

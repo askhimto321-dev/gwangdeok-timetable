@@ -453,7 +453,7 @@ function normalizeReflectionItem(item) {
   };
 }
 
-function parseReflectionWorkbook(arrayBuffer, fileName) {
+export function parseReflectionWorkbook(arrayBuffer, fileName) {
   const workbook = XLSX.read(arrayBuffer, { type: "array", cellDates: false });
   const sourceId = `reflection-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const reflections = [];

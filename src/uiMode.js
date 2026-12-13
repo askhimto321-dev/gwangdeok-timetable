@@ -4594,6 +4594,15 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero h3{font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx.is-compact .hero h3{font-size:19px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero .sub{font-size:14px;font-weight:500;color:var(--hs)}
+  /* 밝은 화면 머리 띠를 덜 밋밋하게: 뜻 색 바탕을 진하게(왼쪽 위 → 오른쪽 아래로 옅게) · 색 채운 칩 · 진한 제목 · 숫자는 뜻 색 굵게 */
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero{background-color:color-mix(in srgb,var(--t) 12%,var(--hb));background-image:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--t) 20%,transparent),transparent 60%),linear-gradient(color-mix(in srgb,var(--t) 8%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--t) 8%,transparent) 1px,transparent 1px);background-size:auto,18px 18px,18px 18px;border-bottom:1px solid color-mix(in srgb,var(--t) 26%,var(--kdn-line,#e5e8eb))}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .chip{background:var(--t);color:#fff;box-shadow:none;font-weight:700}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .chip svg{color:#fff}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero h3{font-weight:800;color:color-mix(in srgb,var(--t) 45%,#0b1220)}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero .sub{color:color-mix(in srgb,var(--t) 35%,#475467)}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .ring .bg{stroke:color-mix(in srgb,var(--t) 22%,transparent)}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .ring text:not(.u){font-weight:800}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .stats{background:var(--kdn-surface,#fff);border-color:color-mix(in srgb,var(--t) 22%,var(--kdn-line,#e5e8eb))}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .stats div{border-left-color:color-mix(in srgb,var(--t) 16%,var(--kdn-line,#e5e8eb))}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .stats b{font-size:21px;font-weight:800;color:color-mix(in srgb,var(--t) 70%,#0b1220)}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .stats small{font-weight:600;color:#475467}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats b{font-size:22px;font-weight:700;line-height:1.2;color:var(--hi)}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats small{font-size:13px;font-weight:600;color:var(--hs)}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats div{padding:12px 6px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .tline .ends{font-size:13px;font-weight:600;color:var(--hs)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .chip{font-size:13px;font-weight:700}

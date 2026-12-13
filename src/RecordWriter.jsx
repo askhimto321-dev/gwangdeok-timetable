@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
 const ReadOnlyContext = createContext(false);
-import { CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
+import { Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { booksForAssignment } from "./lessonStamps.js";
@@ -274,15 +274,19 @@ function downloadJson(fileName, data) {
 }
 const issueLine = (text, ok = []) => { const list = activeIssues(text, ok); return list.length ? `점검: ${list.slice(0, 6).map(item => `${item.kind} '${item.match}'`).join(", ")}${list.length > 6 ? ` 외 ${list.length - 6}건` : ""}` : ""; };
 
+// 인쇄·PDF와 엑셀을 따로: 단추 두 개, 누르면 범위(지금 학생 · 반 전체 …)를 골라요
 function PrintMenu({ onPick, scopes, busy }) {
-  const [open, setOpen] = useState(false);
-  return <div className="krw-menu">
-    <button type="button" data-kdn-bare onClick={() => setOpen(value => !value)} disabled={busy} title="인쇄 · PDF · 엑셀로 뽑기" className="sec"><Printer size={15} /><span className="lb">인쇄·엑셀</span></button>
-    {open && <div className="krw-menu-pop" onMouseLeave={() => setOpen(false)}>
-      {scopes.map(([key, label]) => <div key={key} className="row"><span>{label}</span><button type="button" data-kdn-bare onClick={() => { setOpen(false); onPick(key, "print"); }}><Printer size={13} /> 인쇄·PDF</button><button type="button" data-kdn-bare onClick={() => { setOpen(false); onPick(key, "xlsx"); }}><FileSpreadsheet size={13} /> 엑셀</button></div>)}
-      <small>PDF는 인쇄 창에서 '대상: PDF로 저장'을 고르면 돼요.</small>
+  const [open, setOpen] = useState("");
+  const box = useRef(null);
+  useEffect(() => { if (!open) return undefined; const out = e => { if (!box.current?.contains(e.target)) setOpen(""); }; const key = e => { if (e.key === "Escape") setOpen(""); }; document.addEventListener("mousedown", out); document.addEventListener("keydown", key); return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", key); }; }, [open]);
+  const menu = (kind, icon, label, title) => <div className="krw-menu">
+    <button type="button" data-kdn-bare onClick={() => setOpen(v => (v === kind ? "" : kind))} disabled={busy} title={title} aria-haspopup="menu" aria-expanded={open === kind} className="sec">{icon}<span className="lb">{label}</span></button>
+    {open === kind && <div className="krw-menu-pop" role="menu">
+      {scopes.map(([key, text]) => <button key={key} type="button" data-kdn-bare role="menuitem" className="one" onClick={() => { setOpen(""); onPick(key, kind); }}>{icon}{text}</button>)}
+      {kind === "print" && <small>PDF는 인쇄 창에서 '대상: PDF로 저장'을 고르면 돼요.</small>}
     </div>}
   </div>;
+  return <span className="krw-menus" ref={box}>{menu("print", <Printer size={15} />, "인쇄·PDF", "인쇄하거나 PDF로 저장")}{menu("xlsx", <FileSpreadsheet size={15} />, "엑셀", "엑셀 파일로 받기")}</span>;
 }
 
 const AREA_COLOR = { autonomy: "#4a6fa5", career: "#4f8a6b", behavior: "#8a6aa8", subject: "#d0612a" };
@@ -460,7 +464,7 @@ function StandardsTab({ targets, targetKey, setTarget, standardsFor, onPick, add
 const sidKey = value => String(value ?? "").replace(/\D/g, "");
 const memoCats = targets => [{ key: "memo", label: "공통" }, { key: "memo_att", label: "수업 태도" }, ...targets.map(t => ({ key: `memo_${t.key}`, label: t.label, target: t.key }))];
 
-function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, showToast, onClose, targets = [], budgetFor = () => 1500, aiContext = {}, standardsFor = null, onPickStandards = null, reflections = null, focus = "", onBulkReflections = null, renderRefl = null }) {
+function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, showToast, onClose, targets = [], budgetFor = () => 1500, aiContext = {}, standardsFor = null, onPickStandards = null, reflections = null, onUploadReflections = null, reflSources = [], focus = "", onBulkReflections = null, renderRefl = null }) {
   const [tab, setTab] = useState("memo");
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -531,7 +535,7 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
     </div> : tab === "std" && standardsFor ? <StandardsTab targets={targets} targetKey={targetKey} setTarget={setTarget} standardsFor={standardsFor} onPick={onPickStandards}
       addToMemo={item => { const key = `memo_${targetKey}`; const prev = rec.textOf(sid, key); rec.edit(`s|${sid}|${key}`, `${prev}${prev && !prev.endsWith("\n") ? "\n" : ""}[성취기준] ${standardLine(item)}\n`); showToast?.(`'${targets.find(t => t.key === targetKey)?.label}' 누가기록에 넣었어요.`, "success"); }} />
     : tab === "refl" && renderRefl ? renderRefl({ putText })
-    : tab === "refl" ? <ReflectionPane onBulk={onBulkReflections} focus={focus} items={reflections || []} studentLabel={studentLabel} targets={targets} rec={rec} sid={sid} putText={putText} showToast={showToast} />
+    : tab === "refl" ? <ReflectionPane onUpload={onUploadReflections} sources={reflSources} onBulk={onBulkReflections} focus={focus} items={reflections || []} studentLabel={studentLabel} targets={targets} rec={rec} sid={sid} putText={putText} showToast={showToast} />
     : tab === "ai" ? <AiHelper rec={rec} sid={sid} studentName={studentName} targets={targets} targetKey={targetKey} setTarget={setTarget} budgetFor={budgetFor} aiContext={aiContext} cats={cats} putText={putText} showToast={showToast} reflections={reflections} />
     : <div className="krw-files">
       <div className="up"><button type="button" data-kdn-bare className="krw-btn" disabled={uploading} onClick={() => { inputRef.current.dataset.mode = "class"; inputRef.current.click(); }}>{uploading ? <Loader2 size={14} className="spin" /> : <Paperclip size={14} />} 반 공용 활동지 올리기</button><button type="button" data-kdn-bare className="krw-btn" disabled={uploading} onClick={() => { inputRef.current.dataset.mode = "student"; inputRef.current.click(); }}><Paperclip size={14} /> 이 학생 자료</button>
@@ -582,7 +586,13 @@ function reflectionsToMemo(rec, sid, list) {
   Object.entries(byArea).forEach(([key, parts]) => { const prev = rec.textOf(sid, `memo_${key}`); rec.edit(`s|${sid}|memo_${key}`, `${prev}${prev.trim() ? "\n\n" : ""}${parts.join("\n\n")}`); count += parts.length; });
   return count;
 }
-function ReflectionPane({ items, studentLabel, targets, rec, sid, putText, showToast, focus = "", onBulk = null }) {
+function ReflectionUpload({ onUpload, sources = [] }) {
+  const ref = useRef(null);
+  return <div className="krw-refl-up"><button type="button" data-kdn-bare className="krw-btn" onClick={() => ref.current?.click()} title="학번 · 이름 · 소감 칸이 있는 엑셀(구글 설문 응답 등). 같은 파일 이름을 다시 올리면 바꿔요"><Upload size={14} /> 소감문 파일 올리기</button>
+    <input ref={ref} type="file" hidden multiple accept=".xlsx,.xls" onChange={e => { const f = Array.from(e.target.files || []); e.target.value = ""; onUpload(f); }} />
+    {sources.length > 0 && <small title={sources.map(src => `${src.name} · ${src.count}건`).join("\n")}>이 반에 올린 파일 {sources.length}개</small>}</div>;
+}
+function ReflectionPane({ items, studentLabel, targets, rec, sid, putText, showToast, focus = "", onBulk = null, onUpload = null, sources = [] }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const counts = { autonomy: 0, career: 0 };
   items.forEach(item => { counts[reflAreaOf(rec, item.activity)] += 1; });
@@ -594,18 +604,20 @@ function ReflectionPane({ items, studentLabel, targets, rec, sid, putText, showT
   const toMemo = list => { const n = reflectionsToMemo(rec, sid, list); showToast?.(n ? `소감문 ${n}개를 누가기록에 담았어요. AI 도우미 요청문에도 넣을 수 있어요.` : "이미 누가기록에 담겨 있어요.", "success"); };
   const flip = item => { const next = reflAreaOf(rec, item.activity) === "career" ? "autonomy" : "career"; rec.edit(`s|__cfg|${reflAreaKey(item.activity)}`, next); showToast?.(`'${item.activity}'을(를) 이 반에서는 ${RECORD_AREAS[next].short}(으)로 볼게요.`, "success"); };
   if (!items.length) return <div className="krw-refl">
-    <p className="krw-side-empty">{studentLabel} 소감문이 없어요. 2학년부 자료에 소감문 파일을 올리면 여기서 불러와요.</p>
+    <p className="krw-side-empty">{studentLabel} 소감문이 없어요. 학년부 자료에 올라오거나, 아래에서 반 소감문 파일을 올리면 여기서 불러와요.</p>
+    {onUpload && <ReflectionUpload onUpload={onUpload} sources={sources} />}
     {onBulk && !readOnlyView && <button type="button" data-kdn-bare className="krw-btn" onClick={onBulk}><Users size={14} /> 반 전체 소감문 누가기록에 담기</button>}
   </div>;
   const left = items.filter(item => !inMemo(item));
   return <div className="krw-refl">
-    <p className="krw-side-note">{studentLabel} <b>소감문</b>이에요(2학년부 자료). 학생 글이라 <b>누가기록에 담아</b> 관찰 사실과 함께 다듬어 쓰는 걸 권해요. 영역 표시는 활동 이름으로 짐작한 거라, 틀리면 눌러서 바꿔요.</p>
+    <p className="krw-side-note">{studentLabel} <b>소감문</b>이에요(학년부 자료 · 반에 올린 파일). 학생 글이라 <b>누가기록에 담아</b> 관찰 사실과 함께 다듬어 쓰는 걸 권해요. 영역 표시는 활동 이름으로 짐작한 거라, 틀리면 눌러서 바꿔요.</p>
     <div className="krw-refl-seg" role="tablist" aria-label="영역">{[["all", "전체", items.length], ["autonomy", "자율·자치", counts.autonomy], ["career", "진로", counts.career]].map(([key, text, n]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={area === key} onClick={() => setArea(key)}>{text}<em>{n}</em></button>)}</div>
     {!shown.length && <p className="krw-side-empty">{RECORD_AREAS[area]?.short || ""}(으)로 나뉜 소감문이 없어요. <button type="button" data-kdn-bare className="krw-linkbtn" onClick={() => setArea("all")}>전체 보기</button></p>}
     {!readOnlyView && <div className="krw-refl-bar">
       <button type="button" data-kdn-bare className="krw-btn" disabled={!left.length} onClick={() => toMemo(items)}><ClipboardPaste size={14} /> 이 학생 모두 담기{left.length ? ` (${left.length})` : ""}</button>
       {onBulk && <button type="button" data-kdn-bare className="krw-btn" onClick={onBulk} title="반 학생 모두의 소감문을 영역별 누가기록에 한 번에 담아요(이미 담긴 건 건너뜀)"><Users size={14} /> 반 전체 담기</button>}
     </div>}
+    {onUpload && <ReflectionUpload onUpload={onUpload} sources={sources} />}
     {shown.map(item => { const key = reflAreaOf(rec, item.activity); const done = inMemo(item); return <article key={item.id || `${item.activity}-${item.date}`}>
       <header><b>{item.activity}</b>{item.date && <small>{item.date}</small>}<button type="button" data-kdn-bare className={`krw-refl-tag is-${key}`} disabled={readOnlyView} onClick={() => flip(item)} title="눌러서 영역 바꾸기(이 반 모든 학생에게 적용)">{RECORD_AREAS[key].short} ⇄</button></header>
       <p>{item.response}</p>
@@ -1237,7 +1249,23 @@ function EventBox({ items, rec, sid, area }) {
   </div>;
 }
 
-function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setView, check, showToast, onScope, reflectionsBySid = null }) {
+const reflKey = (year, grade, cls) => `kd_rec_refl_v1:${year}:${grade}-${cls}`;
+// 소감문 목록 → 학번별(같은 활동은 긴 응답 하나만)
+function groupReflections(list = []) {
+    const best = new Map();
+    list.forEach(item => {
+      const sid = sidKey(item?.sid); const response = String(item?.response || "").trim(); const activity = String(item?.activity || item?.sourceSheet || "").replace(/\((\d{3,4})\)$/, "").replace(/[_-]+/g, " ").trim();
+      if (!sid || !response || !activity) return;
+      // 행사 특기사항 취합 파일이 소감문으로 잘못 올라간 경우(시트 이름에 '특기사항', 응답이 '진로' 같은 영역 이름뿐) 빼요.
+      if (/특기\s*사항|학적|봉사/.test(`${item?.sourceSheet || ""} ${activity}`) || response.replace(/\s+/g, "").length < 10) return;
+      const key = `${sid}::${activity}`;
+      if (!best.has(key) || response.length > best.get(key).response.length) best.set(key, { id: item.id || key, activity, date: String(item?.date || "").trim(), response });
+    });
+    const out = new Map();
+    best.forEach((value, key) => { const sid = key.split("::")[0]; if (!out.has(sid)) out.set(sid, []); out.get(sid).push(value); });
+    return out;
+}
+function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setView, check, showToast, onScope, gradeReflections = [] }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const lim = key => areaLimit(key, grade); // 2026학년도 3학년은 예전 한도
   const [cls, setCls] = useState(() => classOptions[0] || "");
@@ -1245,6 +1273,25 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
   useEffect(() => { if (cls) onScope?.(`hr:${cls}`); }, [cls]); // eslint-disable-line react-hooks/exhaustive-deps
   const students = useMemo(() => Object.entries(rosterFor(grade) || {}).filter(([, info]) => String(info?.class) === String(cls)).map(([sid, info]) => ({ sid, name: info?.name || "", number: Number(info?.number) || Number(String(sid).slice(-2)) })).sort((a, b) => a.number - b.number), [rosterFor, grade, cls]);
   const rec = useRecordDoc(cls ? hrKey(year, grade, cls) : "", by);
+  // 담임이 올린 소감문(이 반만): 2학년부 자료와 합쳐 보여요. 같은 파일 이름을 다시 올리면 그 파일 것만 바꿔요.
+  const [classRefl, setClassRefl] = useState({ items: [], sources: [] });
+  useEffect(() => { let alive = true; setClassRefl({ items: [], sources: [] }); if (cls) readStorage(reflKey(year, grade, cls), { items: [], sources: [] }).then(v => { if (alive) setClassRefl({ items: v?.items || [], sources: v?.sources || [] }); }).catch(() => null); return () => { alive = false; }; }, [year, grade, cls]);
+  const reflectionsBySid = useMemo(() => groupReflections([...(gradeReflections || []), ...classRefl.items]), [gradeReflections, classRefl.items]);
+  const uploadReflections = async files => {
+    if (!files.length || !cls) return;
+    try {
+      const { parseReflectionWorkbook } = await import("./GradeDepartmentTools.jsx");
+      const mine = new Set(students.map(st => sidKey(st.sid)));
+      const parsed = await Promise.all(files.map(async f => parseReflectionWorkbook(await f.arrayBuffer(), f.name)));
+      const names = new Set(parsed.map(x => x.source.name));
+      const items = parsed.flatMap(x => x.reflections).filter(it => mine.has(sidKey(it.sid)));
+      if (!items.length) { showToast?.(`${cls}반 학생의 소감문을 찾지 못했어요. 학번 · 이름 · 소감 칸이 있는 엑셀인지 확인해 주세요.`, "error"); return; }
+      const result = await updateStorage(reflKey(year, grade, cls), { items: [], sources: [] }, cur => { const keep = (cur?.sources || []).filter(src => !names.has(src.name)); const keepIds = new Set(keep.map(src => src.id)); return { items: [...(cur?.items || []).filter(it => keepIds.has(it.sourceId)), ...items], sources: [...keep, ...parsed.map(x => ({ ...x.source, count: x.reflections.filter(it => mine.has(sidKey(it.sid))).length, by }))], updatedAt: new Date().toISOString() }; });
+      if (result?.ok === false) throw new Error(result.error);
+      setClassRefl({ items: result.value?.items || [], sources: result.value?.sources || [] });
+      showToast?.(`${cls}반 소감문 ${items.length}건을 올렸어요.`, "success");
+    } catch (error) { showToast?.(`소감문 파일을 읽지 못했어요. (${error?.message || "오류"})`, "error"); }
+  };
   const [sid, setSid] = useState("");
   const [area, setArea] = useState("autonomy");
   const [find, setFind] = useState("");
@@ -1256,13 +1303,13 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
   const [clearOpen, setClearOpen] = useState(false);
   const [neisOpen, setNeisOpen] = useState(false);
   // 소감문 일괄: 반 학생 모두의 소감문을 영역별 누가기록에 담기(이미 담긴 건 건너뜀)
-  const bulkReflections = reflectionsBySid ? () => {
+  const bulkReflections = () => {
     const plan = students.map(s => [s, reflectionsBySid.get(sidKey(s.sid)) || []]).filter(([, list]) => list.length);
     if (!plan.length) { showToast?.("이 반 학생의 소감문이 없어요.", "error"); return; }
     if (!window.confirm(`${cls}반 학생 ${plan.length}명의 소감문을 영역별 누가기록 끝에 담을까요? (이미 담긴 건 건너뛰고, 생기부 칸에는 넣지 않아요)`)) return;
     const total = plan.reduce((sum, [s, list]) => sum + reflectionsToMemo(rec, s.sid, list), 0);
     showToast?.(total ? `소감문 ${total}개를 ${plan.length}명의 누가기록에 담았어요.` : "이미 모두 누가기록에 담겨 있어요.", "success");
-  } : null;
+  };
   // 학생별 보기에서 한 번에 한 영역만(자율·자치 / 진로 / 행발). '모두'는 예전처럼 세 칸을 한 화면에.
   const [focus, setFocusRaw] = useState(() => { try { const v = localStorage.getItem("kd_rec_hr_focus"); return ["autonomy", "career", "behavior", "all"].includes(v) ? v : "autonomy"; } catch { return "autonomy"; } });
   const setFocus = value => { setFocusRaw(value); try { localStorage.setItem("kd_rec_hr_focus", value); } catch { /* 편의 기능 */ } };
@@ -1354,7 +1401,7 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
           {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}><EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} /><Field label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
             </React.Fragment>)}
         </section>}
-        {current && side && <SidePanel aiContext={{ hope: rec.textOf(current.sid, "hope"), next: idx < order.length - 1 ? () => go(1) : null }} targets={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].label }))} budgetFor={key => lim(key)} focus={focus === "all" ? "" : focus} onBulkReflections={bulkReflections} studentName={current.name} reflections={reflectionsBySid ? reflectionsBySid.get(sidKey(current.sid)) || [] : null} rec={rec} sid={current.sid} studentLabel={`${current.number}번 ${current.name}`} scopeLabel={`${grade}-${cls} 학급`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
+        {current && side && <SidePanel aiContext={{ hope: rec.textOf(current.sid, "hope"), next: idx < order.length - 1 ? () => go(1) : null }} targets={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].label }))} budgetFor={key => lim(key)} focus={focus === "all" ? "" : focus} onBulkReflections={bulkReflections} studentName={current.name} reflections={reflectionsBySid.get(sidKey(current.sid)) || []} onUploadReflections={readOnlyView ? null : uploadReflections} reflSources={classRefl.sources} rec={rec} sid={current.sid} studentLabel={`${current.number}번 ${current.name}`} scopeLabel={`${grade}-${cls} 학급`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
       </div>}
   </div>;
 }
@@ -1788,23 +1835,8 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     ...classOptions.map(c => ({ grade: hrGrade, key: `hr:${c}`, label: `${hrGrade}학년 ${c}반 담임 (자율·진로·행발)`, fileLabel: `${hrGrade}-${c}_담임`, storageKey: hrKey(year, hrGrade, c), columns: HOMEROOM_AREAS.map(k => ({ key: k, label: RECORD_AREAS[k].label })), students: Object.entries(rosterFor(hrGrade) || {}).filter(([, info]) => String(info?.class) === String(c)).map(([sid, info]) => ({ sid, name: info?.name || "", number: Number(info?.number) || Number(String(sid).slice(-2)) })).sort((a, b) => a.number - b.number) })),
     ...books.map(b => ({ grade, key: `sj:${b.id}`, label: `${b.subject} · ${b.label} (과세특)`, fileLabel: `${b.subject}_${b.target}`, storageKey: sjKey(year, b.id), columns: [{ key: "subject", label: "과목별 세부능력 및 특기사항" }], students: b.students.map(s => ({ ...s, number: Number(s.number) || Number(String(s.sid).slice(-2)) })) })),
   ], [classOptions, hrGrade, rosterFor, books, year]);
-  // 학생 소감문(2학년부 자료): 학번별로 묶기. 같은 활동은 긴 응답 하나만.
-  const reflectionsBySid = useMemo(() => {
-    const list = db?.gradeDepartmentData?.[hrGrade]?.records?.reflections;
-    if (!Array.isArray(list)) return null;
-    const best = new Map();
-    list.forEach(item => {
-      const sid = sidKey(item?.sid); const response = String(item?.response || "").trim(); const activity = String(item?.activity || item?.sourceSheet || "").replace(/\((\d{3,4})\)$/, "").replace(/[_-]+/g, " ").trim();
-      if (!sid || !response || !activity) return;
-      // 행사 특기사항 취합 파일이 소감문으로 잘못 올라간 경우(시트 이름에 '특기사항', 응답이 '진로' 같은 영역 이름뿐) 빼요.
-      if (/특기\s*사항|학적|봉사/.test(`${item?.sourceSheet || ""} ${activity}`) || response.replace(/\s+/g, "").length < 10) return;
-      const key = `${sid}::${activity}`;
-      if (!best.has(key) || response.length > best.get(key).response.length) best.set(key, { id: item.id || key, activity, date: String(item?.date || "").trim(), response });
-    });
-    const out = new Map();
-    best.forEach((value, key) => { const sid = key.split("::")[0]; if (!out.has(sid)) out.set(sid, []); out.get(sid).push(value); });
-    return out;
-  }, [db?.gradeDepartmentData, hrGrade]);
+  // 학생 소감문: 2학년부 자료 + 담임이 반에 올린 파일(HomeroomWriter에서 합쳐요)
+  const gradeReflections = useMemo(() => { const list = db?.gradeDepartmentData?.[hrGrade]?.records?.reflections; return Array.isArray(list) ? list : []; }, [db?.gradeDepartmentData, hrGrade]);
   const [check, setCheck] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [stdOpen, setStdOpen] = useState(false);
@@ -1844,7 +1876,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     </div>}
     {tab === "grade" && <GradeDataTab legacy={legacy} events={<EventAdmin year={year} grade={hrGrade} rosterFor={rosterFor} by={by} showToast={showToast} canManage={isAdmin || ["gradeHead", "admin"].includes(String(teacher?.teacherRole || ""))} />} />}
     {tab === "check" && <CheckWriter year={year} scopes={checkScopes} initialKey={lastScope} showToast={showToast} />}
-    {tab === "homeroom" && <HomeroomWriter reflectionsBySid={reflectionsBySid} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
+    {tab === "homeroom" && <HomeroomWriter gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
     {tab === "subject" && (isAdmin && !teacher && !subjectTeacher ? <div className="krw-empty"><Users size={20} /><b>세특을 볼 선생님을 골라 주세요.</b></div>
       : <SubjectWriter onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
 
@@ -2088,6 +2120,8 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 @container (max-width:1480px){.krw-bar .sec .lb{display:none}.krw-bar .sec,.krw-bar .krw-menu>button.sec{padding:0 10px}.krw-bar .krw-progress i{width:60px}}
 @container (max-width:1180px){.krw-bar .krw-progress i{display:none}.krw-bar{gap:6px}.krw-bar .krw-save .lb,.krw-bar .krw-btn .lb{display:none}}
 .krw-bar .sec{gap:6px}
+.krw-menus{display:inline-flex;gap:8px}.krw-menus .krw-menu-pop{min-width:200px;gap:2px;padding:8px}.krw-menu-pop .one{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:600;color:inherit;text-align:left;cursor:pointer}.krw-menu-pop .one:hover{background:var(--kdn-surface-2,#f4f3ef)}
+.krw-refl-up{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.krw-refl-up small{font-size:13px;color:var(--kdn-ink-soft,#5b606b)}
 .krw-bar .krw-btn.ico{padding:0 10px}.krw-bar .krw-btn.ico .lb{display:none}
 .krw-evadmin-note{margin:0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#7c3aed 6%,var(--kdn-surface,#fff));font-size:13px;line-height:1.6;color:var(--kdn-ink-soft,#5b606b)}
 .krw-evadmin .krw-card{display:grid;gap:8px;padding:14px 16px;border-radius:18px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e7e5e0)}.krw-evadmin h4{margin:0;font-size:15px}.krw-evadmin h4 small{margin-left:8px;font-size:12px;font-weight:600;color:var(--kdn-muted,#8a8f99)}.krw-evadmin .none{margin:0;font-size:13px;color:var(--kdn-muted,#8a8f99)}
