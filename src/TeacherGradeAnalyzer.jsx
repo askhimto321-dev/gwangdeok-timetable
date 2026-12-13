@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Upload,
   Users,
+  ChevronRight,
 } from "lucide-react";
 import { isNewUi } from "./uiMode.js";
 import CriteriaPresets from "./CriteriaPresets.jsx";
@@ -625,6 +626,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   // 동시 작업(같은 과목 선생님 2~3명): 학교 공동본은 저장 직전에 최신본을 다시 읽어 항목별로 합치고(gradeWorkspaceMerge),
   // 30초마다 다른 선생님 변경을 가져오며, 같은 과목을 열어 둔 선생님을 '함께 작업 중'으로 보여 줍니다.
   const ancestorRef = useRef({ id: "", payload: null });
+  // 초기화한 뒤에는 화면에 없는 지필·수행을 '내가 지운 것'으로 보지 않아요(같은 과목 다른 선생님 자료가 공동본에서 지워지지 않게)
+  const freshStartRef = useRef(false);
   const mineRef = useRef(null);
   const selectedLocalIdRef = useRef("");
   selectedLocalIdRef.current = selectedLocalId;
@@ -654,11 +657,17 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const map = fresh && typeof fresh === "object" && fresh !== unread ? fresh : {};
       const theirs = map[workspaceId];
       const mine = mineRef.current;
-      const { merged, conflicts } = theirs ? mergeWorkspacePayload(ancestorFor(workspaceId), mine, theirs) : { merged: mine, conflicts: [] };
-      const snapshot = { ...currentSnapshot(), ...merged };
-      const ok = await persist({ teacherGradeWorkspaces: { ...map, [workspaceId]: snapshot } });
+      let { merged, conflicts } = theirs ? mergeWorkspacePayload(ancestorFor(workspaceId), mine, theirs) : { merged: mine, conflicts: [] };
+      let snapshot = { ...currentSnapshot(), ...merged };
+      // 저장은 저장소의 최신 공동본에 이 과목만 고쳐 넣어요(읽은 뒤 다른 선생님이 다른 과목을 저장했어도 지워지지 않게).
+      // 그사이 이 과목도 누가 바꿨으면 그 최신본과 다시 합쳐요.
+      const ok = await persist({ teacherGradeWorkspaces: current => {
+        const latest = current[workspaceId];
+        if (latest && latest !== theirs && JSON.stringify(latest) !== JSON.stringify(theirs)) { const again = mergeWorkspacePayload(ancestorFor(workspaceId), mine, latest); merged = again.merged; conflicts = again.conflicts; snapshot = { ...currentSnapshot(), ...merged }; }
+        return { ...current, [workspaceId]: snapshot };
+      } });
       if (ok === false) return false;
-      ancestorRef.current = { id: workspaceId, payload: workspacePayload(snapshot) };
+      ancestorRef.current = { id: workspaceId, payload: workspacePayload(snapshot) }; freshStartRef.current = false;
       // 올렸으니 임시본은 이 공동본 기준으로 '수정 없음'
       const localId = selectedLocalId || workspaceId;
       const editedSince = !samePayload(mineRef.current, mine);
@@ -675,7 +684,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   // 내가 이 화면에서 고친 내용이 있으면(마지막으로 받은 학교 공동본과 다르면) 잠시 뒤 합쳐서 반영합니다.
   useEffect(() => {
     if (!sharedHere || !canEditCurrentSubject || !persist || !hasGradeData) return undefined;
-    if (ancestorRef.current.id !== workspaceId) ancestorRef.current = { id: workspaceId, payload: workspacePayload(db.teacherGradeWorkspaces[workspaceId]) };
+    if (ancestorRef.current.id !== workspaceId) ancestorRef.current = { id: workspaceId, payload: freshStartRef.current ? null : workspacePayload(db.teacherGradeWorkspaces[workspaceId]) };
     if (samePayload(mineRef.current, ancestorRef.current.payload)) return undefined;
     // 아직 학교 공동본에 못 올린 수정이 있다고 임시본에 표시(올리면 지움). 다음에 열 때 공동본보다 이걸 살립니다.
     const localId = selectedLocalId || workspaceId;
@@ -869,6 +878,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     else { setCalcStep(1); setPendingJump({ step: 3, soft: true, id, tries: 0 }); }
   };
   const startNewWorkspace = subjectOverride => {
+    ancestorRef.current = { id: "", payload: null }; freshStartRef.current = true;
     const fresh = defaultWorkspace();
     const requested = text(subjectOverride);
     const nextSubject = requested || (accessRole === "teacher"
@@ -901,9 +911,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const unread = {};
     const fresh = await readStorage("kd_teacher_grade_workspaces", unread);
     if (fresh === unread) { showToast?.("학교 공동본을 읽지 못해 삭제를 미뤘어요. 잠시 뒤 다시 시도해 주세요.", "error"); return; }
-    const next = { ...(fresh && typeof fresh === "object" ? fresh : {}) };
-    delete next[id];
-    const ok = await persist?.({ teacherGradeWorkspaces: next });
+    const ok = await persist?.({ teacherGradeWorkspaces: current => { const next = { ...current }; delete next[id]; return next; } });
     if (ok === false) return;
     if (selectedSharedId === id) startNewWorkspace();
     showToast?.("학교 공동본을 삭제했습니다.", "success");
@@ -922,9 +930,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const targetIds = Object.entries(source).filter(([, item]) => String(item?.grade || item?.settings?.workspaceMeta?.grade || "") === String(grade)).map(([id]) => id);
     if (!targetIds.length) return;
     if (!window.confirm(`${grade}학년 학교 공동본 ${targetIds.length}개를 모두 삭제할까요? 이 작업은 모든 담당 교사에게 적용됩니다.`)) return;
-    const next = { ...source };
-    targetIds.forEach(id => delete next[id]);
-    const ok = await persist?.({ teacherGradeWorkspaces: next });
+    // 저장소 최신본에서 이 학년 과목만 빼요(화면에 늦게 보인 다른 학년 · 새로 저장된 과목은 그대로)
+    const ok = await persist?.({ teacherGradeWorkspaces: current => Object.fromEntries(Object.entries(current).filter(([, item]) => String(item?.grade || item?.settings?.workspaceMeta?.grade || "") !== String(grade))) });
     if (ok === false) return;
     if (targetIds.includes(selectedSharedId)) startNewWorkspace();
     showToast?.(`${grade}학년 학교 공동본을 모두 초기화했습니다.`, "success");
@@ -1078,7 +1085,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     };
     return { ...current, plannedWritten: planned, minimumAchievement: nextMinimum };
   });
-  const removeWritten = id => { setWritten(current => current.filter(item => item.id !== id)); if (activeView === id) setActiveView("combined"); };
+  const removeWritten = id => { const it = written.find(item => item.id === id); if (!window.confirm(`${it?.label || it?.name || "이 지필"} 자료를 지울까요? 학교 공동본에도 반영돼요.`)) return; setWritten(current => current.filter(item => item.id !== id)); if (activeView === id) setActiveView("combined"); };
   // 객관식 + 논술형 나누기: 올린 파일은 객관식으로 두고, 논술형 파일은 나중에 올리거나 바꿀 수 있습니다.
   const toggleWrittenSplit = id => setWritten(current => current.map(item => item.id !== id ? item : isSplitWritten(item) ? unsplitWritten(item) : splitWritten(item)));
   const updateWrittenSplit = (id, patch) => setWritten(current => current.map(item => {
@@ -1095,7 +1102,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const split = { mcMax: Math.max(1, asNumber(next.mcMax) ?? 1), essayMax: Math.max(1, asNumber(next.essayMax) ?? 1) };
     updatePlannedWritten(item.id, { split, maxScore: split.mcMax + split.essayMax });
   };
-  const removePerformance = id => setPerformance(current => current.filter(item => item.id !== id));
+  const removePerformance = id => { const it = performance.find(item => item.id === id); if (!window.confirm(`${it?.label || it?.name || "이 수행"} 파일을 지울까요? 학교 공동본에도 반영돼요.`)) return; setPerformance(current => current.filter(item => item.id !== id)); };
   const addPlannedPerformance = () => setSettings(current => {
     const list = Array.isArray(current.plannedPerformance) ? current.plannedPerformance : [];
     const order = list.length;
@@ -2423,7 +2430,7 @@ function UploadCard({ title, description, count, detail, inputRef, onFiles, busy
     onDragLeave: event => { if (!event.currentTarget.contains(event.relatedTarget)) setDrag(false); },
     onDrop: event => { event.preventDefault(); setDrag(false); if (event.dataTransfer?.files?.length) onFiles(event.dataTransfer.files); },
   } : {};
-  return <div className={`teacher-grade-analyzer-upload${drag ? " is-drag" : ""}`} data-drop-hint={canDrop ? "여기에 놓으면 올라가요" : undefined} style={ui.uploadCard} {...dropProps}><div style={ui.uploadIcon}><Upload size={19} /></div><div style={{ minWidth: 0, flex: 1 }}><div style={ui.uploadTitle}>{title}<span>{count}개</span></div><p>{description}</p><small title={detail}>{detail}</small></div><input ref={inputRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={event => onFiles(event.target.files)} /><button type="button" disabled={busy || readOnly} style={ui.primaryButton} onClick={() => inputRef.current?.click()}><Upload size={14} /> 파일 선택</button></div>;
+  return <div className={`teacher-grade-analyzer-upload${drag ? " is-drag" : ""}`} data-drop-hint={canDrop ? "여기에 놓으면 올라가요" : undefined} style={ui.uploadCard} {...dropProps}><div style={ui.uploadIcon}><Upload size={19} /></div><div style={{ minWidth: 0, flex: 1 }}><div style={ui.uploadTitle}>{title}<span>{count}개</span></div><p className="tg-path">{String(description || "").split(/\s*→\s*/).map((part, i, arr) => <React.Fragment key={i}><span>{part}</span>{i < arr.length - 1 && <ChevronRight size={13} aria-hidden="true" />}</React.Fragment>)}</p><small title={detail}>{detail}</small></div><input ref={inputRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={event => onFiles(event.target.files)} /><button type="button" disabled={busy || readOnly} style={ui.primaryButton} onClick={() => inputRef.current?.click()}><Upload size={14} /> 파일 선택</button></div>;
 }
 function Toggle({ value, options, onChange, disabled = false }) {
   return <div style={ui.toggle}>{options.map(option => <button key={option.value} type="button" disabled={disabled} onClick={() => onChange(option.value)} style={{ ...ui.toggleButton, ...(value === option.value ? ui.toggleButtonActive : {}) }}>{option.label}</button>)}</div>;

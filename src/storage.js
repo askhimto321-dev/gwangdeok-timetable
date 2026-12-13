@@ -167,6 +167,34 @@ export async function readBackup(key, entry) {
   bytes.forEach(b => { merged.set(b, offset); offset += b.length; });
   return JSON.parse(new TextDecoder().decode(merged));
 }
+// ── 서버 스냅샷(매일 12:00 · 18:00, 관리자 '지금 찍기') ──
+// 목록: [{ id: 'YYYYMMDD-HHmm', at, keys: [{ key, bytes, chunked, chunks, batchId, updatedAt }] }] (최근 것부터)
+export async function listSnapshots() {
+  await ensureStorageIdentity();
+  const snap = await withTimeout(getDoc(doc(db, COLLECTION, "__snapindex__")), 15000, "스냅샷 목록 읽기");
+  try { const list = JSON.parse(snap.exists() ? snap.data()?.value || "[]" : "[]"); return Array.isArray(list) ? list.sort((a, b) => String(b.id).localeCompare(String(a.id))) : []; } catch { return []; }
+}
+const snapDocId = (snapId, key) => `__snap__${snapId}__${key}`;
+export async function readSnapshotValue(snapId, meta) {
+  await ensureStorageIdentity();
+  const key = meta.key;
+  const snap = await withTimeout(getDoc(doc(db, COLLECTION, snapDocId(snapId, key))), 20000, "스냅샷 읽기");
+  if (!snap.exists()) throw new Error(`스냅샷에 ${key} 자료가 없어요.`);
+  const data = snap.data();
+  if (!data.chunked) return JSON.parse(data.value);
+  const parts = await withTimeout(Promise.all(Array.from({ length: Number(data.chunks) || 0 }, (_, index) => getDoc(doc(db, COLLECTION, snapDocId(snapId, chunkDocumentId(key, data.batchId, index)))))), 60000, "스냅샷 조각 읽기");
+  const bytes = parts.map((part, index) => { if (!part.exists()) throw new Error(`스냅샷 조각 ${index + 1} 누락`); return base64ToBytes(part.data()?.data || ""); });
+  const merged = new Uint8Array(bytes.reduce((sum, b) => sum + b.length, 0));
+  let offset = 0;
+  bytes.forEach(b => { merged.set(b, offset); offset += b.length; });
+  return JSON.parse(new TextDecoder().decode(merged));
+}
+// 스냅샷 내용으로 되돌리기(지금 내용은 저장 과정에서 자동 백업으로 남아요)
+export async function restoreSnapshotKey(snapId, meta) {
+  const value = await readSnapshotValue(snapId, meta);
+  lastBackupAt.delete(meta.key);
+  return writeStorage(meta.key, value);
+}
 // 되돌리기: 백업 내용을 다시 저장합니다(지금 내용은 그 저장 과정에서 또 백업됨).
 export async function restoreBackup(key, entry) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
