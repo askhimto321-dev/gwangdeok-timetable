@@ -315,9 +315,6 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const f = line.form; const flag = f?.flags?.length > 0;
                 const problem = flag || (line.status && line.status !== "ok" && line.status !== "extra");
                 const origOpen = f?.hasImg && (origToggle[`${f.formId}|${f.rowIndex}`] ?? flag);
-                const photoBtn = f && (f.hasImg
-                  ? <button type="button" data-kdn-bare className={`kvc-photo${origOpen ? " is-on" : ""}`} aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={13} /> 확인서 사진 {origOpen ? "닫기" : "보기"}</button>
-                  : canEdit ? <button type="button" data-kdn-bare className="kvc-photo is-none" onClick={() => fileRef.current?.click()} title="이 확인서 PDF를 다시 올리면 고친 내용은 그대로 두고 사진만 붙여요"><ImageIcon size={13} /> 확인서 사진 붙이기</button> : null);
                 return <React.Fragment key={i}><tr className={`${line.status && line.status !== "ok" ? `is-${["missing", "extra", "id", "name"].includes(line.status) ? line.status : "warn"}` : ""}${flag ? " has-flag" : ""}${origOpen ? " has-orig" : ""}`}>
                   <td className={`d${has("start") ? " x" : ""}`}>{pair("start", f?.start, line.neis?.start, neisDot) || neisDot(src.start)}</td>
                   <td className={`d${has("end") ? " x" : ""}`}>{pair("end", f?.end, line.neis?.end, neisDot) || neisDot(src.end)}</td>
@@ -327,17 +324,21 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                   <td>{f ? "학교" : (line.neis?.kind || "")}</td><td className="pl">{f ? f.place : line.neis?.place}</td>
                   <td className={`n${has("hours") ? " x" : ""}${f?.flags?.includes("hours") ? " rd" : ""}`}>{f && canEdit ? <HoursInput value={f.hours} onCommit={v => setHours(f.formId, f.rowIndex, v)} /> : f ? f.hours : line.neis?.hours}{has("hours") && <span className="nh"><em>나이스</em>{line.neis.hours}</span>}{has("hours") && adopt("hours")}</td><td className="n acc">{f ? acc : ""}</td>
                   <td className="iss"><div className="iss-in">
-                    {flag && <div className="grp g-read" title="스캔에서 읽은 값이 애매하거나 명단과 달라 고친 줄이에요. 원본을 보고 '확인함'을 눌러요.">
-                      <span className="gl">읽기 확인</span>
-                      <span className="its">{f.flags.map(k => <span key={k} className="kvc-chip is-flag">{FLAG_SHORT[k] || k}</span>)}</span>
-                      {(f.moved || f.readName) && <small className="note">확인서: {[f.moved, f.readName].filter(Boolean).join(" ")}</small>}
-                      <span className="acts">{photoBtn}{canEdit && <button type="button" data-kdn-bare className="kvc-ok" onClick={() => setChecked(f.formId, f.rowIndex)}><Check size={12} /> 확인함</button>}</span>
-                    </div>}
-                    {!flag && problem && photoBtn}
-                    {compared && line.status && line.status !== "ok" && (() => { const ks = ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))); return ks.length > 0 && <div className={`grp g-neis${["missing", "extra"].includes(line.status) ? " is-whole" : ""}`}><span className="gl">나이스와 다름</span><span className="its">{ks.map(issueChip)}</span></div>; })()}
-                    {compared && line.status === "ok" && !flag && <span className="kvc-chip is-ok">일치</span>}
-                    {f?.dups > 1 && <span className="kvc-chip is-info" title={`같은 활동이 확인서 ${f.dups}장에 있어요. 시간은 한 번만 셌어요${new Set(f.dupHours).size > 1 ? ` (장마다 시간 ${f.dupHours.join("·")})` : ""}.`}>확인서 중복 {f.dups}</span>}
-                    {f?.hasImg && !problem && <button type="button" data-kdn-bare className="kvc-orig-btn" aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={12} /> 사진 {origOpen ? "닫기" : "보기"}</button>}
+                    {(() => {
+                      const neisKs = compared && line.status && line.status !== "ok" ? ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))) : [];
+                      const ok = compared && line.status === "ok" && !flag;
+                      return <>
+                        {ok && <span className="st-ok"><Check size={13} strokeWidth={2.6} /> 일치</span>}
+                        {neisKs.length > 0 && <span className="st-neis" title="나이스와 다른 점">{neisKs.map(k => ISSUE_LABEL[k]).join(" · ")}</span>}
+                        {flag && <span className="st-read" title="스캔에서 읽은 값이 애매하거나 명단과 달라 고친 줄이에요. 사진을 보고 '확인함'을 눌러요.">읽기 확인 · {f.flags.map(k => FLAG_SHORT[k] || k).join("·")}{(f.moved || f.readName) && <em>확인서 {[f.moved, f.readName].filter(Boolean).join(" ")}</em>}</span>}
+                        {f?.dups > 1 && <span className="st-info" title={`같은 활동이 확인서 ${f.dups}장에 있어요. 시간은 한 번만 셌어요${new Set(f.dupHours).size > 1 ? ` (장마다 시간 ${f.dupHours.join("·")})` : ""}.`}>확인서 {f.dups}장에 같은 활동</span>}
+                        {(f && (problem || f.hasImg)) && <span className="acts">
+                          {f.hasImg ? <button type="button" data-kdn-bare className={`kvc-act${origOpen ? " is-on" : ""}`} aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={13} /> 사진 {origOpen ? "닫기" : "보기"}</button>
+                            : problem && canEdit ? <button type="button" data-kdn-bare className="kvc-act is-muted" onClick={() => fileRef.current?.click()} title="이 확인서는 사진 저장 기능 전에 올려서 사이트에 사진이 없어요. 같은 PDF를 한 번 다시 올리면(고친 내용은 그대로) 사진이 생겨요.">사진 없음 · PDF 한 번 더 올리기</button> : null}
+                          {flag && canEdit && <button type="button" data-kdn-bare className="kvc-act is-ok" onClick={() => setChecked(f.formId, f.rowIndex)}><Check size={13} /> 확인함</button>}
+                        </span>}
+                      </>;
+                    })()}
                   </div></td>
                 </tr>
                 {origOpen && <tr className="orig-row"><td colSpan={9}><div className="kvc-orig-wrap">
@@ -685,4 +686,20 @@ const CSS = `
 .kvc-orig-wrap .pane{display:grid;gap:5px;justify-items:start;width:100%}
 .kvc-orig-wrap .kvc-orig{width:100%;max-width:680px}
 .kvc-orig-wrap .kvc-orig-head{width:100%;max-width:560px;margin:0}
+.kvc-table td.iss{min-width:170px;text-align:left}
+.kvc-table .iss-in{display:grid;gap:5px;justify-items:start;font-size:13.5px;line-height:1.4}
+.kvc-table .st-ok{display:inline-flex;align-items:center;gap:4px;color:#13804f;font-weight:700}
+.kvc-table .st-neis{color:#b42318;font-weight:800}
+.kvc-table .st-read{color:#a15c00;font-weight:800}.kvc-table .st-read em{display:block;font-style:normal;font-weight:600;font-size:12.5px;color:#8a6a3a}
+.kvc-table .st-info{color:#1f4fa3;font-weight:700;font-size:12.5px}
+.kvc-table .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:1px}
+.kvc-act{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border:1px solid var(--kdn-control-line,var(--kdn-line));border-radius:7px;background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s}
+.kvc-act:hover{background:var(--kdn-surface-2)}.kvc-act:active{transform:translateY(1px)}
+.kvc-act.is-on{background:var(--kdn-ink,#17181d);border-color:var(--kdn-ink,#17181d);color:var(--kdn-surface,#fff)}
+.kvc-act.is-ok{color:#13804f;border-color:#a9dcc0}.kvc-act.is-ok:hover{background:#e3f4ea}
+.kvc-act.is-muted{color:var(--kdn-ink-soft);border-style:dashed;font-weight:600}
+.kvc-table tr.is-missing td,.kvc-table tr.is-id td,.kvc-table tr.is-name td{background:#fff6f5}
+.kvc-table tr.is-warn td{background:#fffcf5}
+.kvc-table tr.has-flag:not(.is-missing):not(.is-id):not(.is-name):not(.is-warn) td{background:#fffcf2}
+@media (prefers-reduced-motion:reduce){.kvc-act{transition:none}.kvc-act:active{transform:none}}
 `;
