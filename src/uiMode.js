@@ -5478,6 +5478,33 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .ring .bg{stroke:rgba(255,255,255,.18)!important}
   :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .ring .fg{stroke:color-mix(in srgb,var(--t,#0e7c86) 60%,#fff)!important}
   :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .ring text{fill:#fff!important}
+  /* 예상 결과: 컷 선·컷 점수 꼬리표·등급별 인원 */
+  html:root body .kdn-fc2 .fc-hist .fc-gl{stroke:var(--kdn-line,#e3e7ee);stroke-dasharray:2 4}
+  html:root body .kdn-fc2 .fc-hist .fc-now{fill:#d7dce5}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-hist .fc-now{fill:rgba(255,255,255,.14)!important}
+  html:root body .kdn-fc2 .fc-hist .fc-cl{stroke-width:1.5;stroke-dasharray:5 4}
+  html:root body .kdn-fc2 .fc-hist .fc-zg{font-size:13px;font-weight:800;paint-order:stroke;stroke:var(--kdn-surface,#fff);stroke-width:3px}
+  html:root body .kdn-fc2 .fc-hist .fc-zn{font-size:19px;font-weight:800;fill:var(--kdn-ink,#191f28);font-variant-numeric:tabular-nums}
+  html:root body .kdn-fc2 .fc-hist .fc-zu{font-size:13px;font-weight:600;fill:var(--kdn-muted,#5f6878)}
+  html:root body .kdn-fc2 .fc-hist .fc-cv{font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-hist .fc-zn{fill:#eef1f6!important}
+  html:root body .kdn-fc2 .fc-cuts{margin-top:6px!important}
+  html:root body .kdn-fc2 .fc-cuts>div{gap:4px!important;padding:10px 12px!important;background:linear-gradient(180deg,color-mix(in srgb,var(--fcc,transparent) 16%,transparent),transparent 78%)!important}
+  html:root body .kdn-fc2 .fc-cuts>div>span{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+  html:root body .kdn-fc2 .fc-cuts>div>span i{font-style:normal;font-size:13px;font-weight:800;color:color-mix(in srgb,var(--fcc,#5f6878) 72%,var(--kdn-ink,#191f28))}
+  html:root body .kdn-fc2 .fc-cuts>div>span strong{font-size:20px;font-weight:800;color:var(--kdn-ink,#191f28);font-variant-numeric:tabular-nums}
+  html:root body .kdn-fc2 .fc-cuts>div>span strong small{margin-left:1px;font-size:13px;font-weight:600;color:var(--kdn-muted,#5f6878)}
+  html:root body .kdn-fc2 .fc-cuts>div>b{font-size:15px!important;font-weight:700!important;color:var(--kdn-ink-soft,#4e5968)!important;font-variant-numeric:tabular-nums}
+  html:root body .kdn-fc2 .fc-cuts>div>b small{margin-left:2px;font-size:13px;color:var(--kdn-muted,#5f6878)}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-cuts>div>span i{color:color-mix(in srgb,var(--fcc,#aab2c0) 80%,#fff)!important}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-cuts>div>span strong{color:#eef1f6!important}
+  html:root body .kdn-fc2 .fc-cuts.is-9>div.c0{--fcc:var(--n1)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c1{--fcc:var(--n2)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c2{--fcc:var(--n3)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c3{--fcc:var(--n4)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c4{--fcc:var(--n5)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c5{--fcc:var(--n6)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c6{--fcc:var(--n7)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c7{--fcc:var(--n8)}html:root body .kdn-fc2 .fc-cuts.is-9>div.c8{--fcc:var(--n9)}
+  html:root body .kdn-fc2 .fc-ach span{background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 70%)}
+  html:root body .kdn-fc2 .fc-leg span b{font-weight:800;color:var(--kdn-ink,#191f28)}
+  html:root body .kdn-fc2 .fc-leg span em{font-style:normal;font-weight:600;color:var(--kdn-muted,#5f6878)}
+  html:root body .kdn-fc2 .fc-leg span strong{margin-left:4px;font-weight:800;color:var(--kdn-ink,#191f28)}
+  html:root body .kdn-fc2 .fc-leg span small{font-size:13px;font-weight:600;color:var(--kdn-muted,#5f6878)}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-leg span :is(b,strong){color:#eef1f6!important}
   .kgr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kgr-notes{margin:0!important}
   [data-kd-ui="dark"] .kgr-box{background:#14171c;border-color:#2c323b}

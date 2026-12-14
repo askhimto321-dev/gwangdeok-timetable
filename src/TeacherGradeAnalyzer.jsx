@@ -2134,11 +2134,12 @@ const CUT_CARD_COLORS = ["#e2531a", "#f08a4b", "#f6b26b", "#94a3b8", "#64748b", 
 function forecastRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function forecastNormal(rand) { const u = Math.max(1e-9, rand()), v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 // 예상 점수 분포: 5점 구간 막대(등급 구간 색) + 위 등급 구간 띠(점선 대신) + 회색 = 지금까지 비율
-function ForecastHistogram({ scores = [], now = [], cuts = [], gradeSystem = 5 }) {
+function ForecastHistogram({ scores = [], now = [], cuts = [], zones: zoneInfo = [], gradeSystem = 5 }) {
   const ref = useRef(null);
+  const gid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [w, setW] = useState(640);
   useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === "undefined") return undefined; const ro = new ResizeObserver(() => setW(Math.max(240, (el.clientWidth || 672) - 32))); ro.observe(el); return () => ro.disconnect(); }, []);
-  const H = 230, top = 46, bins = 20, bw = w / bins;
+  const H = 240, top = 54, bins = 20, bw = w / bins;
   const count = list => { const c = Array(bins).fill(0); list.forEach(v => { if (Number.isFinite(v)) c[Math.max(0, Math.min(bins - 1, Math.floor(v / 5)))] += 1; }); return c; };
   const a = count(scores), b = count(now);
   const mx = Math.max(1, ...a, ...b);
@@ -2148,17 +2149,33 @@ function ForecastHistogram({ scores = [], now = [], cuts = [], gradeSystem = 5 }
   const light = k => (nine ? (k >= 2 && k <= 6) : (k >= 1 && k <= 3)); // 주황·노랑·초록 칸은 진한 글자
   const edges = [100, ...cuts, 0];
   const gradeOf = v => { const k = cuts.findIndex(c => v >= c); return k < 0 ? cuts.length : k; };
-  const zones = edges.slice(0, -1).map((hi, k) => ({ k, x0: (edges[k + 1] / 100) * w, x1: (hi / 100) * w }));
+  // 구간 k → 실제 등급·인원(빈 등급이 있으면 번호가 밀리므로 GradeForecast가 넘겨 준 값을 씀)
+  const zones = edges.slice(0, -1).map((hi, k) => { const info = zoneInfo[k] || {}; const g = info.grade || k + 1; return { k, g, ci: Math.min(g - 1, C.length - 1), n: info.count ?? 0, x0: (edges[k + 1] / 100) * w, x1: (hi / 100) * w }; });
   const y = n => H - (n / mx) * (H - top - 8);
+  // 컷 점수 꼬리표: 축 바로 아래, 가까우면 두 줄로 엇갈려 놓음
+  let lastX = Infinity, lastRow = 1;
+  const pills = cuts.map((c, k) => { const x = (c / 100) * w; const row = lastX - x < 52 && lastRow === 0 ? 1 : 0; lastX = x; lastRow = row; return { c, lx: x, x: Math.max(24, Math.min(w - 24, x)), row, ci: zones[k].ci, g: zones[k].g }; });
+  const nearCut = t => cuts.some(c => Math.abs(c - t) < 6);
+  const fmt = v => Math.round(v * 10) / 10;
   return <div className="fc-hist" ref={ref}>
-    <svg width={w} height={H + 24} role="img" aria-label="예상 점수 분포">
-      {zones.map(z => <rect key={`t${z.k}`} x={z.x0} y={top} width={Math.max(0, z.x1 - z.x0)} height={H - top} style={{ fill: C[Math.min(z.k, C.length - 1)] }} opacity=".07" />)}
-      {b.map((n, i) => n ? <rect key={`b${i}`} x={i * bw + 2} y={y(n)} width={Math.max(1, bw - 4)} height={H - y(n)} rx="3" fill="#d7dce5" /> : null)}
-      {a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" style={{ fill: C[Math.min(gradeOf(i * 5 + 2.5), C.length - 1)] }}><title>{`${i * 5}~${i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
-      {zones.map(z => { const ww = z.x1 - z.x0; if (ww < 6) return null; const k = Math.min(z.k, C.length - 1); const ink = light(k) ? "var(--qt-l)" : "var(--qt-d)"; const lab = z.k < cuts.length ? `${cuts[z.k].toFixed(1)}↑` : `${(cuts[cuts.length - 1] ?? 0).toFixed(1)}↓`;
-        return <g key={`z${z.k}`}><rect x={z.x0 + 1} y="0" width={ww - 2} height="38" rx="8" style={{ fill: C[k] }} /><text x={(z.x0 + z.x1) / 2} y="16" textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: ink }}>{z.k + 1}등급</text>{ww > 46 && <text x={(z.x0 + z.x1) / 2} y="31" textAnchor="middle" fontSize="12.5" fontWeight="600" style={{ fill: ink }}>{lab}</text>}</g>; })}
+    <svg width={w} height={H + 52} role="img" aria-label={`예상 점수 분포. ${zones.map(z => `${z.g}등급 ${z.n}명`).join(", ")}`}>
+      <defs>
+        {C.map((col, i) => <linearGradient key={`zg${i}`} id={`${gid}z${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 0 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 0.2 }} /></linearGradient>)}
+        {C.map((col, i) => <linearGradient key={`bg${i}`} id={`${gid}b${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 1 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 0.5 }} /></linearGradient>)}
+        {C.map((col, i) => <linearGradient key={`sg${i}`} id={`${gid}s${i}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" style={{ stopColor: col, stopOpacity: 0.3 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 1 }} /></linearGradient>)}
+      </defs>
+      {zones.map(z => <rect key={`t${z.k}`} x={z.x0} y={top} width={Math.max(0, z.x1 - z.x0)} height={H - top} fill={`url(#${gid}z${z.ci})`} />)}
+      {[0.25, 0.5, 0.75].map(f => <line key={`g${f}`} x1="0" x2={w} y1={top + (H - top) * f} y2={top + (H - top) * f} className="fc-gl" />)}
+      {b.map((n, i) => n ? <rect key={`b${i}`} x={i * bw + 2} y={y(n)} width={Math.max(1, bw - 4)} height={H - y(n)} rx="3" className="fc-now" /> : null)}
+      {a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" fill={`url(#${gid}b${zones[Math.min(gradeOf(i * 5 + 2.5), zones.length - 1)].ci})`}><title>{`${i * 5}~${i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
+      {/* 등급 이름·인원: 띠 너비는 점수 구간일 뿐이라 얇은 선으로만 두고, 인원은 숫자로 크게 */}
+      {zones.map(z => { const ww = z.x1 - z.x0; if (ww < 4) return null; const cx = (z.x0 + z.x1) / 2;
+        return <g key={`z${z.k}`}><title>{`${z.g}등급 · ${z.n}명 · ${fmt(edges[z.k + 1])}~${fmt(edges[z.k])}점`}</title><rect x={z.x0 + 1} y={top - 8} width={Math.max(0, ww - 2)} height="4" rx="2" fill={`url(#${gid}s${z.ci})`} />
+          {ww >= 40 && <><text x={cx} y="15" textAnchor="middle" className="fc-zg" style={{ fill: C[z.ci] }}>{z.g}등급</text><text x={cx} y="36" textAnchor="middle" className="fc-zn">{z.n}<tspan className="fc-zu" dx="1">명</tspan></text></>}</g>; })}
+      {pills.map(p => <line key={`cl${p.c}`} x1={p.lx} x2={p.lx} y1={top - 10} y2={H + 5 + p.row * 22} className="fc-cl" style={{ stroke: C[p.ci] }} />)}
       <line x1="0" x2={w} y1={H} y2={H} stroke="var(--kdn-control-line,#c9d0db)" />
-      {[0, 20, 40, 60, 80, 100].map(t => <text key={t} x={(t / 100) * w} y={H + 18} textAnchor={t === 0 ? "start" : t === 100 ? "end" : "middle"} fontSize="12.5" fill="var(--kdn-muted,#5f6878)">{t}</text>)}
+      {[0, 20, 40, 60, 80, 100].filter(t => !nearCut(t)).map(t => <text key={t} x={(t / 100) * w} y={H + 18} textAnchor={t === 0 ? "start" : t === 100 ? "end" : "middle"} fontSize="12.5" fill="var(--kdn-muted,#5f6878)">{t}</text>)}
+      {pills.map(p => <g key={`cp${p.c}`}><title>{`${p.g}등급 컷 ${p.c.toFixed(2)}점`}</title><rect x={p.x - 24} y={H + 5 + p.row * 22} width="48" height="20" rx="10" style={{ fill: C[p.ci] }} /><text x={p.x} y={H + 19.5 + p.row * 22} textAnchor="middle" className="fc-cv" style={{ fill: light(p.ci) ? "var(--qt-l)" : "var(--qt-d)" }}>{p.c.toFixed(1)}</text></g>)}
     </svg>
   </div>;
 }
@@ -2214,7 +2231,12 @@ function GradeForecast({ rows = [], written = [], areas = [], plannedWritten = [
   const filledN = items.reduce((sum, item) => sum + result.filter(row => overwrite || asNumber(scoreOf(row, item)) == null).length, 0);
   const avg = total ? roundTo(result.reduce((sum, row) => sum + row.fTotal, 0) / total, 1) : null;
   const now = real.length ? real.map(row => Number(row.progressRate)).filter(Number.isFinite) : [];
-  const cuts = cutRows.slice(0, -1).map(item => item.min).filter(v => v != null);
+  const cutHits = cutRows.slice(0, -1).filter(item => item.min != null);
+  const cuts = cutHits.map(item => item.min);
+  const zoneInfo = [...cutHits.map(item => ({ grade: item.grade, count: item.count })), { grade: cutRows.length, count: total - cutHits.reduce((sum, item) => sum + item.count, 0) }];
+  const achSrc = settings.achievementMode === "manual" ? (settings.manualCuts || {}) : (settings.courseType === "elective" ? FIXED_ELECTIVE_CUTS : FIXED_COMMON_CUTS);
+  const achCut = { A: asNumber(achSrc.ab), B: asNumber(achSrc.bc), C: asNumber(achSrc.cd), D: asNumber(achSrc.de), E: settings.courseType === "common" ? asNumber(achSrc.ei) : null };
+  const achRange = label => (label === "미도달" ? (achCut.E != null ? `${formatScore(achCut.E, 1)} 미만` : "") : achCut[label] != null ? `${formatScore(achCut[label], 1)}↑` : label === "E" && achCut.D != null ? `${formatScore(achCut.D, 1)} 미만` : "");
   return <div className="kdn-fc kdn-fc2"><style>{FORECAST_CSS}</style>
     {Math.abs((weightTotal.total || 0) - 100) > 1e-9 && <p className="kdn-fc-warn">반영비율 합계가 {weightTotal.total}%예요. 2단계에서 예정 시험·수행 영역까지 넣어 100%로 맞추면 더 정확해요.</p>}
     {!items.length ? <p className="kdn-fc-warn">반영비율이 있는 시험·수행 영역이 없어요. 2단계에서 정기시험·수행평가 영역(예정 포함)과 비율을 넣어 주세요.</p> : <div className="fc-grid">
@@ -2238,16 +2260,15 @@ function GradeForecast({ rows = [], written = [], areas = [], plannedWritten = [
       </section>
       <section className="fc-card fc-main" aria-label="예상 결과">
         <header><h3>예상 학기말 점수 분포</h3></header>
-        <ForecastHistogram scores={result.map(row => row.fTotal)} now={now} cuts={cuts} gradeSystem={settings.gradeSystem} />
+        <ForecastHistogram scores={result.map(row => row.fTotal)} now={now} cuts={cuts} zones={zoneInfo} gradeSystem={settings.gradeSystem} />
         {/* 위 점수 띠처럼 왼쪽 = 낮은 등급(5→1), 성취도도 E→A */}
-        <div className="fc-cuts" style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
-          <span title={index < cutRows.length - 1 ? `${item.grade}등급이 되는 가장 낮은 점수` : "가장 낮은 점수"}>{index < cutRows.length - 1 ? `${item.grade}등급 컷` : "최저점"}</span>
-          <b>{item.min == null ? "-" : formatScore(item.min, 2)}</b>
-          <small>{item.count}명</small>
+        <div className={`fc-cuts${cutRows.length > 5 ? " is-9" : ""}`} style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
+          <span><i>{item.grade}등급</i><strong>{item.count}<small>명</small></strong></span>
+          <b title={index < cutRows.length - 1 ? `${item.grade}등급이 되는 가장 낮은 점수` : "가장 낮은 점수"}>{item.min == null ? "-" : formatScore(item.min, 2)}<small>{index < cutRows.length - 1 ? "↑" : ""}</small></b>
         </div>)}</div>
         <div className="fc-sub"><h4>예상 성취도</h4><span>학생 {total}명{!real.length ? "(가상)" : ""} · 예상 평균 {formatScore(avg, 1)}점 · 가상 점수 {filledN}칸</span></div>
-        <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label} ${item.count}명`}>{item.count / Math.max(1, total) > 0.06 ? item.label : ""}</span> : null)}</div>
-        <div className="fc-leg">{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <span key={item.label}><i className={`a${item.label === "미도달" ? "x" : index}`} />{item.label} {item.count}명 · {(total ? (item.count / total) * 100 : 0).toFixed(1)}%</span>)}</div>
+        <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label}${achRange(item.label) ? ` (${achRange(item.label)})` : ""} ${item.count}명`}>{item.count / Math.max(1, total) > 0.08 ? `${item.label} ${item.count}` : item.count / Math.max(1, total) > 0.04 ? item.label : ""}</span> : null)}</div>
+        <div className="fc-leg">{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <span key={item.label}><i className={`a${item.label === "미도달" ? "x" : index}`} /><b>{item.label}</b>{achRange(item.label) && <em>{achRange(item.label)}</em>}<strong>{item.count}명</strong><small>{(total ? (item.count / total) * 100 : 0).toFixed(1)}%</small></span>)}</div>
       </section>
     </div>}
       {real.length > 0 && <details className="kdn-fc-list"><summary>학생별 예상 보기</summary><table><thead><tr><th>반-번호</th><th>이름</th><th>지금까지 비율</th><th>예상 총점</th><th>예상 등급</th><th>예상 성취도</th></tr></thead><tbody>{[...result].sort((a, b) => (a.rank || 0) - (b.rank || 0)).map(row => <tr key={row.sid}><td>{row.classNumber}-{row.number}</td><td>{row.name}</td><td>{row.progressRate == null ? "-" : `${formatScore(row.progressRate, 1)}%`}</td><td><b>{formatScore(row.fTotal, 2)}</b></td><td>{row.grade}등급</td><td>{row.fAch}</td></tr>)}</tbody></table></details>}
