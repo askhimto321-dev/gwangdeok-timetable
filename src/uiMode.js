@@ -5402,6 +5402,59 @@ const SHARED_NEW_CSS = `
   .kdn-gr-kpis b{font-size:22px!important}
   .kdn-gr-pos .track{background:linear-gradient(90deg,var(--q1),var(--q2) 25%,var(--q3) 50%,var(--q4) 75%,var(--q5))!important}
   .kdn-gr-cls-colhead small,.kdn-gr-cls-table small{font-size:12.5px!important}
+  /* 초기화: 저장·엑셀과 떨어뜨리고 위험 버튼 모양으로 */
+  html:root body .kdn-app .kgr-act-sep{display:inline-block;width:1px;height:24px;margin:0 6px 0 10px;background:var(--kd-line,#d9dee6);align-self:center}
+  html:root body .kdn-app button.kgr-danger{color:#b42318!important;border:1px solid #f1c4bf!important;background:#fff7f6!important}
+  html:root body .kdn-app button.kgr-danger:hover{background:#fdeceb!important;border-color:#e59b93!important}
+  html:root body .kdn-app button.kgr-danger:active{transform:translateY(1px)}
+  :root[data-kd-ui="dark"] body .kdn-app button.kgr-danger{color:#ff9b91!important;border-color:#6b2b27!important;background:#2a1716!important}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-act-sep{background:#3a414b}
+  /* 요약 곁 칸 접기 */
+  html:root body .kdn-app .kgr.is-folded{grid-template-columns:minmax(0,1fr)!important}
+  html:root body .kdn-app .kgr.is-folded>.kgr-side{order:-1;position:static!important;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 10px 8px 14px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:12px;background:var(--kdn-surface,#fff)}
+  html:root body .kdn-app .kgr-strip-h{font-size:13.5px;font-weight:700;color:var(--kdn-ink,#191f28);white-space:nowrap}
+  html:root body .kdn-app .kgr-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+  html:root body .kdn-app .kgr-strip button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 5px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:8px;background:transparent;color:var(--kdn-ink,#191f28);font:inherit;cursor:pointer}
+  html:root body .kdn-app .kgr-strip button:hover{background:#f2f4f6}
+  html:root body .kdn-app .kgr-strip button[aria-pressed="true"]{border-color:#191f28;box-shadow:inset 0 0 0 1px #191f28}
+  html:root body .kdn-app .kgr-strip .gd{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:12.5px;font-weight:800}
+  html:root body .kdn-app .kgr-strip b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+  html:root body .kdn-app .kgr-strip small{font-size:12.5px;color:#6b7684;font-variant-numeric:tabular-nums}
+  html:root body .kdn-app .kgr-fold,html:root body .kdn-app .kgr-unfold{justify-self:end;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:8px;background:var(--kdn-surface,#fff);color:#4e5968;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  html:root body .kdn-app .kgr-unfold{margin-left:auto}
+  html:root body .kdn-app .kgr-fold:hover,html:root body .kdn-app .kgr-unfold:hover{background:#f2f4f6;color:#191f28}
+  html:root body .kdn-app .kgr-fold:active,html:root body .kdn-app .kgr-unfold:active,html:root body .kdn-app .kgr-strip button:active{transform:translateY(1px)}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-fold,:root[data-kd-ui="dark"] body .kdn-app .kgr-unfold{background:#1b1f25;border-color:#323843;color:#c3cad3}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-fold:hover,:root[data-kd-ui="dark"] body .kdn-app .kgr-unfold:hover,:root[data-kd-ui="dark"] body .kdn-app .kgr-strip button:hover{background:#242a32;color:#fff}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-strip small{color:#9aa3ad}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-strip button[aria-pressed="true"]{border-color:#e6e8eb;box-shadow:inset 0 0 0 1px #e6e8eb}
+  /* 단계 띠 통일: 성적 산출 단계 띠를 최성보 단계 띠와 같은 높이·칸 모양으로 */
+  html:root body .kdn-app .kdn-calc-steps{padding:0!important;gap:0!important;overflow:hidden}
+  html:root body .kdn-app .kdn-calc-steps>button{min-height:64px!important;padding:12px 14px!important;border-radius:0!important;border:0!important;border-left:1px solid var(--kdn-line,#e5e8eb)!important}
+  html:root body .kdn-app .kdn-calc-steps>button:first-child{border-left:0!important}
+  html:root body .kdn-app .kdn-calc-steps>button.is-active{box-shadow:inset 0 -3px 0 #cf4a12!important}
+  :root[data-kd-ui="dark"] body .kdn-app .kdn-calc-steps>button{border-left-color:#323843!important}
+  :root[data-kd-ui="dark"] body .kdn-app .kdn-calc-steps>button.is-active{box-shadow:inset 0 -3px 0 #ff8a4c!important}
+  /* 다른 성적 화면도 성적 산출 등급 색으로: 학생 열지도·분포 막대·등급 시뮬레이터 */
+  html:root body .kdn-gi-cell.l1,html:root body .kdn-gh-chip.l1{background:var(--q1);color:var(--qt1)}
+  html:root body .kdn-gi-cell.l2,html:root body .kdn-gh-chip.l2{background:var(--q2);color:var(--qt2)}
+  html:root body .kdn-gi-cell.l3,html:root body .kdn-gh-chip.l3{background:var(--q3);color:var(--qt3)}
+  html:root body .kdn-gi-cell.l4,html:root body .kdn-gh-chip.l4{background:var(--q4);color:var(--qt4)}
+  html:root body .kdn-gi-cell.l5,html:root body .kdn-gh-chip.l5{background:var(--q5);color:var(--qt5)}
+  html:root body .kdn-sim-grades button.is-on.g1{background:var(--q1)!important;color:var(--qt1)!important}
+  html:root body .kdn-sim-grades button.is-on.g2{background:var(--q2)!important;color:var(--qt2)!important}
+  html:root body .kdn-sim-grades button.is-on.g3{background:var(--q3)!important;color:var(--qt3)!important}
+  html:root body .kdn-sim-grades button.is-on.g4{background:var(--q4)!important;color:var(--qt4)!important}
+  html:root body .kdn-sim-grades button.is-on.g5{background:var(--q5)!important;color:var(--qt5)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g1{background:var(--n1)!important;color:var(--qt-d)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g2{background:var(--n2)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g3{background:var(--n3)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g4{background:var(--n4)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g5{background:var(--n5)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g6{background:var(--n6)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g7{background:var(--n7)!important;color:var(--qt-d)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g8{background:var(--n8)!important;color:var(--qt-d)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g9{background:var(--n9)!important;color:var(--qt-d)!important}
   .kgr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kgr-notes{margin:0!important}
   [data-kd-ui="dark"] .kgr-box{background:#14171c;border-color:#2c323b}
