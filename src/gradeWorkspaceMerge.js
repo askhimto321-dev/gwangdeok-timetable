@@ -58,6 +58,16 @@ export function samePayload(a, b) {
   return same(workspacePayload(a), workspacePayload(b));
 }
 
+// 추정분할 컷(manualCuts)은 고친 시각(manualCutsAt)이 있으면 더 최근에 고친 쪽을 써요.
+// 예전엔 컷을 넣은 뒤 옛 공동본·옛 임시본과 합쳐지면서 컷이 기본값·빈칸으로 되돌아가는 일이 있었어요.
+const cutTime = settings => { const time = Date.parse(settings?.manualCutsAt || ""); return Number.isFinite(time) ? time : 0; };
+export function mergeCuts(merged, mine = {}, theirs = {}) {
+  const tm = cutTime(mine), tt = cutTime(theirs);
+  if (!tm && !tt) return merged;
+  const newer = tt > tm ? theirs : mine;
+  return { ...merged, manualCuts: newer.manualCuts, manualCutsAt: newer.manualCutsAt };
+}
+
 export function mergeWorkspacePayload(ancestor, mine, theirs) {
   const conflicts = [];
   const a = workspacePayload(ancestor || {});
@@ -66,7 +76,7 @@ export function mergeWorkspacePayload(ancestor, mine, theirs) {
   const merged = {
     written: mergeList(a.written, m.written, t.written, conflicts, "written"),
     performance: mergeList(a.performance, m.performance, t.performance, conflicts, "performance"),
-    settings: mergeMap(a.settings, m.settings, t.settings, conflicts, "settings"),
+    settings: mergeCuts(mergeMap(a.settings, m.settings, t.settings, conflicts, "settings"), m.settings, t.settings),
     tieScores: mergeMap(a.tieScores, m.tieScores, t.tieScores, conflicts, "tieScores"),
     studentOverrides: mergeMap(a.studentOverrides, m.studentOverrides, t.studentOverrides, conflicts, "studentOverrides"),
   };
