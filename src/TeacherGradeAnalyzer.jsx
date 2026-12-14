@@ -2224,14 +2224,15 @@ function GradeForecast({ rows = [], written = [], areas = [], plannedWritten = [
       <section className="fc-card fc-main" aria-label="예상 결과">
         <header><h3>예상 학기말 점수 분포</h3></header>
         <ForecastHistogram scores={result.map(row => row.fTotal)} now={now} cuts={cuts} gradeSystem={settings.gradeSystem} />
-        <div className="fc-cuts" style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
+        {/* 위 점수 띠처럼 왼쪽 = 낮은 등급(5→1), 성취도도 E→A */}
+        <div className="fc-cuts" style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
           <span title={index < cutRows.length - 1 ? `${item.grade}등급이 되는 가장 낮은 점수` : "가장 낮은 점수"}>{index < cutRows.length - 1 ? `${item.grade}등급 컷` : "최저점"}</span>
           <b>{item.min == null ? "-" : formatScore(item.min, 2)}</b>
           <small>{item.count}명</small>
         </div>)}</div>
         <div className="fc-sub"><h4>예상 성취도</h4><span>학생 {total}명{!real.length ? "(가상)" : ""} · 예상 평균 {formatScore(avg, 1)}점 · 가상 점수 {filledN}칸</span></div>
-        <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label} ${item.count}명`}>{item.count / Math.max(1, total) > 0.06 ? item.label : ""}</span> : null)}</div>
-        <div className="fc-leg">{achRows.map((item, index) => <span key={item.label}><i className={`a${item.label === "미도달" ? "x" : index}`} />{item.label} {item.count}명 · {(total ? (item.count / total) * 100 : 0).toFixed(1)}%</span>)}</div>
+        <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label} ${item.count}명`}>{item.count / Math.max(1, total) > 0.06 ? item.label : ""}</span> : null)}</div>
+        <div className="fc-leg">{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <span key={item.label}><i className={`a${item.label === "미도달" ? "x" : index}`} />{item.label} {item.count}명 · {(total ? (item.count / total) * 100 : 0).toFixed(1)}%</span>)}</div>
       </section>
     </div>}
       {real.length > 0 && <details className="kdn-fc-list"><summary>학생별 예상 보기</summary><table><thead><tr><th>반-번호</th><th>이름</th><th>지금까지 비율</th><th>예상 총점</th><th>예상 등급</th><th>예상 성취도</th></tr></thead><tbody>{[...result].sort((a, b) => (a.rank || 0) - (b.rank || 0)).map(row => <tr key={row.sid}><td>{row.classNumber}-{row.number}</td><td>{row.name}</td><td>{row.progressRate == null ? "-" : `${formatScore(row.progressRate, 1)}%`}</td><td><b>{formatScore(row.fTotal, 2)}</b></td><td>{row.grade}등급</td><td>{row.fAch}</td></tr>)}</tbody></table></details>}

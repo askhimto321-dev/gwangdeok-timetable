@@ -5370,13 +5370,17 @@ const SHARED_NEW_CSS = `
   .kdn-fc2 .fc-cuts b{font-size:17px!important}
   .kdn-fc2 .fc-cuts>div{padding:8px 12px!important}
   .kdn-fc2 :is(.fc-ach span,.fc-leg i).a0{background:var(--a1)!important}.kdn-fc2 :is(.fc-ach span,.fc-leg i).a1{background:var(--a2)!important}.kdn-fc2 :is(.fc-ach span,.fc-leg i).a2{background:var(--a3)!important}.kdn-fc2 :is(.fc-ach span,.fc-leg i).a3{background:var(--a4)!important}.kdn-fc2 :is(.fc-ach span,.fc-leg i).a4{background:var(--a5)!important}.kdn-fc2 :is(.fc-ach span,.fc-leg i).ax{background:var(--ax)!important}
-  .kdn-fc2 .fc-ach span:is(.a1,.a2,.a3){color:#2a1f0a!important}:root[data-kd-ui="dark"] .kdn-fc2 .fc-ach span:not(.ax){color:#0f1420!important}
+  .kdn-fc2 .fc-ach span:is(.a1,.a2,.a3){color:#2a1f0a!important}.kdn-fc2 .fc-ach span:is(.a0,.a4,.ax){color:#fff!important}:root[data-kd-ui="dark"] .kdn-fc2 .fc-ach span:not(.ax){color:#0f1420!important}
   .kdn-fc2 .fc-card>header{background:var(--kdn-surface,#fff)!important;border-bottom:1px solid var(--kdn-line,#e5e8eb)!important}
   .kdn-fc2 .fc-card>header h3{color:var(--kdn-ink,#191f28)!important}
   html:root body .kdn-app .kdg-sum .kdg-tile .v{font-size:22px!important}html:root body .kdn-app .kdg-sum .kdg-tile{padding:10px 14px!important}
   html:root body .kdn-app .kdg-sum .kdg-tile.is-go .meter i{background:var(--q2)!important}html:root body .kdn-app .kdg-sum .kdg-tile.is-ok .meter i{background:#2f9e6a!important}
   .kdn-fc2 .fc-cuts>div{box-shadow:inset 0 3px 0 var(--fcc,transparent)}
   .kdn-fc2 .fc-cuts>div.c0{--fcc:var(--q1)}.kdn-fc2 .fc-cuts>div.c1{--fcc:var(--q2)}.kdn-fc2 .fc-cuts>div.c2{--fcc:var(--q3)}.kdn-fc2 .fc-cuts>div.c3{--fcc:var(--q4)}.kdn-fc2 .fc-cuts>div.c4{--fcc:var(--q5)}
+  .kdn-fc2 .fc-ach{margin:14px 16px 0!important;height:30px!important}
+  .kdn-fc2 .fc-leg{display:flex!important;flex-wrap:wrap;gap:8px 18px!important;margin:0!important;padding:14px 16px 16px!important;font-size:13.5px!important;font-weight:600;color:var(--kdn-ink-soft,#4e5968)!important;font-variant-numeric:tabular-nums}
+  .kdn-fc2 .fc-leg span{display:inline-flex;align-items:center;gap:6px}
+  .kdn-fc2 .fc-leg i{width:10px!important;height:10px!important;border-radius:3px!important}
   .kgr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kgr-notes{margin:0!important}
   [data-kd-ui="dark"] .kgr-box{background:#14171c;border-color:#2c323b}
