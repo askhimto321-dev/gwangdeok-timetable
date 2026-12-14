@@ -5658,6 +5658,17 @@ const SHARED_NEW_CSS = `
   :root[data-kd-ui="dark"] .kh .kh-list li.wk .due em b{color:var(--t)!important}
   :root:root .kh .kh-list li.wk .due em span{font-size:13px;font-weight:700;color:var(--k-mute)}
   /* 마감까지 카운트다운(숫자 칸에 여백 넉넉히) */
+  /* 자세히 머리 글자: 제목은 크고 굵게, 담임·마감은 나눠서 마감을 뜻 색 알약으로 */
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3{margin-top:12px;font-size:24px;font-weight:800;line-height:1.25;letter-spacing:-.035em}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub .who{font-size:14px;font-weight:600;color:var(--kdn-ink-soft,#4b5567)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub .dt{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 30%,#fff);color:color-mix(in srgb,var(--t) 82%,#000);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub .dt svg{width:14px;height:14px}
+  :root[data-kd-ui="dark"] .kh .kh-det2 .kdhx .hero .sub .who{color:rgba(255,255,255,.72)!important}
+  :root[data-kd-ui="dark"] .kh .kh-det2 .kdhx .hero .sub .dt{background:color-mix(in srgb,var(--t) 16%,transparent)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 40%,transparent)!important;color:color-mix(in srgb,var(--t) 60%,#fff)!important}
+  .kh .kh-det2 .kdhx .cd .lb{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.06em;color:color-mix(in srgb,var(--t) 80%,#000)}
+  .kh .kh-det2 .kdhx .cd .lb::before{content:"";width:14px;height:2px;border-radius:1px;background:var(--t)}
+  :root[data-kd-ui="dark"] .kh .kh-det2 .kdhx .cd .lb{color:var(--t)!important}
   .kdhx .cd{display:grid;gap:8px;margin-top:16px;padding-bottom:6px}
   .kdhx .cd .lb{font-size:13px;font-weight:700;color:var(--kdn-muted,#4b5567)}
   .kdhx .cd .dg{display:flex;align-items:center;gap:8px}

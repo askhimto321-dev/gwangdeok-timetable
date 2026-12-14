@@ -5,6 +5,15 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-15-b",
+    date: "2026-12-15",
+    area: "선생님 ZONE",
+    title: "홈 자세히 칸 글자",
+    items: [
+      { audience: "staff", text: "홈 오른쪽 자세히 칸의 제목을 더 크고 굵게 하고, 마감 날짜를 업무 색 알약으로 따로 보여 줘요." },
+    ],
+  },
+  {
     id: "2026-12-15-a",
     date: "2026-12-15",
     area: "선생님 ZONE",
