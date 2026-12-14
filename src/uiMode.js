@@ -4884,7 +4884,7 @@ const SHARED_NEW_CSS = `
   .kdn-app .kdn-cc-sec{gap:0!important}
   .kdn-app .kdn-cc-sec h4{margin:0 0 10px!important}
   .kdn-app .kdn-cc-sec.is-p .dot{background:#13804f!important}.kdn-app .kdn-cc-sec.is-p .sum{color:#13804f!important}.kdn-app .kdn-cc-sec .sum{color:#2457c5}
-  .kdn-app .kdn-cc-row{grid-template-columns:minmax(0,1fr) 96px 104px 116px 44px!important;gap:0!important;padding:0!important;border-radius:0!important;background:var(--kdn-surface)!important;border:1px solid var(--kdn-line);border-top:0;min-height:46px}
+  .kdn-app .kdn-cc-row{grid-template-columns:minmax(0,1fr) 96px 104px 116px 76px!important;gap:0!important;padding:0!important;border-radius:0!important;background:var(--kdn-surface)!important;border:1px solid var(--kdn-line);border-top:0;min-height:46px}
   .kdn-app .kdn-cc-row>*{display:flex;align-items:center;justify-content:center;height:100%;min-height:46px;padding:4px 8px;border-left:1px solid var(--kdn-line);text-align:center}
   .kdn-app .kdn-cc-row>*:first-child{border-left:0;justify-content:center}
   .kdn-app .kdn-cc-row .mx{font-size:14px;font-weight:700;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
