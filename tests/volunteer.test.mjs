@@ -155,3 +155,29 @@ test("같은 활동 1·2학기: 날짜·시간으로 바른 짝, 나이스 없�
   assert.deepEqual(out.find(s => s.cls === 4).lines.map(l => l.status), ["ok", "ok"]);
   const other = out.find(s => s.cls === 5); assert.equal(other.noNeis, true); assert.equal(other.problems, 0);
 });
+
+test("같은 활동 확인서 묶음(활동명 비슷·시작일 같음)", async () => {
+  const { sameActivityForms } = await import("../src/volunteerOcr.js");
+  const forms = [
+    { id: "a", content: "디지털 미디어 환경에서 505 마케팅이 국제정치 여론 형성에 미치는 영향", start: "2026-04-27" },
+    { id: "b", content: "디지털 미디어 환경에서 sns 마케팅이 국제정치 여론 형성에 미치는 영향", start: "2026-04-27" },
+    { id: "c", content: "디지털 미디어 환경에서 sns 마케팅이 국제정치 여론 형성에 미치는 영향", start: "2026-09-01" },
+    { id: "d", content: "교내 카페 운영", start: "2026-04-27" },
+  ];
+  assert.deepEqual(sameActivityForms(forms, forms[0]).map(f => f.id), ["a", "b"]);
+});
+
+test("'이하 여백' 줄은 학생이 아님", async () => {
+  const { isFillerName, buildLedger } = await import("../src/volunteerOcr.js");
+  ["백", "여백", "이하여백", "이 하 여 백", "벽", "빈칸"].forEach(n => assert.equal(isFillerName(n), true, n));
+  ["", "백민서", "이하나", "김하여"].forEach(n => assert.equal(isFillerName(n), false, n));
+  const led = buildLedger([{ id: "a", content: "x", start: "2026-03-06", rows: [{ grade: 1, cls: 1, no: 4, name: "백", hours: 1 }, { grade: 1, cls: 1, no: 3, name: "가나다", hours: 1 }] }]);
+  assert.deepEqual(led.map(s => s.no), [3]);
+});
+
+test("명단에 없는 반으로 읽은 줄은 다른 반 학생으로 옮기지 않음", async () => {
+  const { matchPerson } = await import("../src/volunteerOcr.js");
+  const people = [{ grade: 2, cls: 4, no: 2, name: "가나다" }];
+  assert.equal(matchPerson({ grade: 2, cls: 10, no: 4, name: "가나라" }, people).status, "unknown");
+  assert.equal(matchPerson({ grade: 2, cls: 10, no: 4, name: "가나다" }, people).status, "unknown");
+});
