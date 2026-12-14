@@ -4532,7 +4532,10 @@ const SHARED_NEW_CSS = `
   .kdhx .tseg .lb{display:flex;justify-content:space-between;gap:8px}
   .kdhx .tseg .lb span{font-size:13px;font-weight:600;color:var(--kdn-muted,#6b7684);white-space:nowrap;font-variant-numeric:tabular-nums}
   .kdhx .tseg .lb .e.u{font-weight:800;color:#d92d3f}
-  .kh-det2>.kdhx>.body{display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+  .kh-det2>.kdhx>.body{display:flex;flex-direction:column;gap:16px}
+  .kh-det2>.kdhx>.body>.go{margin-top:6px}
+  /* 고리 안 긴 글자(D-DAY 등)는 테두리에 닿지 않게: 모든 머리 띠 모양에서 */
+  :root .kdhx .ring text.sm{font-size:13px!important;letter-spacing:-.02em}
   .kdhx .go:hover{filter:brightness(.93)}.kdhx .go:active{transform:scale(.97)}
   .kdhx.is-compact .hero{padding:14px 18px}.kdhx.is-compact .hero h3{font-size:18px}.kdhx.is-compact .ring{width:70px;height:70px}
   .kdhx.is-compact .body{padding:14px 18px;gap:12px}

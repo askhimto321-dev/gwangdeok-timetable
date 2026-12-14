@@ -3606,10 +3606,11 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
         </ul>}
       </div>
       {tab === "work" && selItem && (() => { const [cat, Icon] = WORK_META[selItem.key] || ["업무", ClipboardList]; const p = progressOf(selItem); const [from, to] = String(selItem.range || "").split(/\s*–\s*/);
-        return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={homeroom}
-          ring={{ value: p, label: selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`, aria: `${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%` }}
+        const due = new Date(todayStart + selItem.left * dayMs); const dueText = `${due.getMonth() + 1}.${due.getDate()}(${WEEKDAY_KO[due.getDay()]})`;
+        // 머리 띠(뜻 색·고리) 그대로, 같은 말을 되풀이하던 숫자 칸(마감·단계·남은 날)은 빼고 마감일은 부제에
+        return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={`${homeroom ? `${homeroom} · ` : ""}${dueText} 마감`}
+          ring={{ value: p, label: selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`, small: selItem.steps ? `${Math.max(0, stepIndex) + 1}/3단계` : `${p}%`, aria: `${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%` }}
           line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7, days: workDays(selItem) } : null}
-          stats={[["마감", dueOf(selItem.left), selItem.left <= 7], [selItem.steps ? "단계" : "진행", selItem.steps ? `${Math.max(0, stepIndex) + 1} / 3` : `${p}%`], ["남은 날", `${selItem.left}일`]]}
           action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>
           {selItem.key === "records" && deadlines.filter(item => item.d.getTime() !== selItem.to).length > 0 && <ul className="kdb-rc">{deadlines.filter(item => item.d.getTime() !== selItem.to).slice(0, 3).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{item.d.getMonth() + 1}.{item.d.getDate()}({WEEKDAY_KO[item.d.getDay()]})</small></span><em>{item.left === 0 ? "오늘" : `D-${item.left}`}</em></li>)}</ul>}
           {selItem.steps && <div className="kh-steps">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={11} strokeWidth={3} /> : null}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}

@@ -21,7 +21,7 @@ export default function DetailHero({ tone = "k", chip = null, chipIcon = null, t
       {ring && <svg className="ring" viewBox="0 0 84 84" role="img" aria-label={ring.aria || `${ring.label} · ${pct}%`}>
         <circle cx="42" cy="42" r={R} className="bg" />
         <circle cx="42" cy="42" r={R} className="fg" style={{ strokeDasharray: `${(shown / 100) * C} ${C}` }} />
-        <text x="42" y={ring.small ? 42 : 47} textAnchor="middle" className={String(ring.label).length > 5 ? "sm" : ""}>{ring.label}</text>
+        <text x="42" y={ring.small ? 42 : 47} textAnchor="middle" className={String(ring.label).length > 3 ? "sm" : ""}>{ring.label}</text>
         {ring.small && <text x="42" y="58" textAnchor="middle" className="u">{ring.small}</text>}
       </svg>}
     </div>
