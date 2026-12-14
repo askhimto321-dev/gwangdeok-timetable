@@ -3572,12 +3572,13 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   const prio = left => left <= 7 ? "!!!" : left <= 30 ? "!!" : "!";
   const VIEWS = [["work", "진행 중", work.length, <ClipboardList size={16} />], ["cal", "학사일정", events.length, <CalendarDays size={16} />], ["todo", "할 일", todoCount, <CheckCheck size={16} />]];
   const soon = work.filter(item => item.left <= 7), later = work.filter(item => item.left > 7);
-  const workRow = item => { const [cat] = WORK_META[item.key] || ["업무"]; const p = progressOf(item); return <li key={item.key} className={`t-${item.tone}`}><button type="button" data-kdn-bare aria-pressed={selItem?.key === item.key} onClick={() => setZoneSel(item.key)}>
-    <span className={`pr${item.left <= 7 ? " u" : ""}`} aria-label={`중요도 ${prio(item.left).length}`}>{prio(item.left)}</span>
-    <span className="pie" aria-hidden="true" style={{ "--p": `${p}%` }} />
-    <b>{item.title}</b>
+  const workRow = item => { const [cat, Icon] = WORK_META[item.key] || ["업무", ClipboardList]; const p = progressOf(item); const si = Math.min(Math.max(0, stepIndex), 2);
+    const sub = item.steps ? `${si + 1}/3 단계 · ${item.steps[si][0]}` : item.range || item.badge || "";
+    return <li key={item.key} className={`wk t-${item.tone}`}><button type="button" data-kdn-bare aria-pressed={selItem?.key === item.key} onClick={() => setZoneSel(item.key)} aria-label={`${item.title}, 중요도 ${prio(item.left).length}, ${dueOf(item.left)} 마감, 진행 ${p}%`}>
+    <span className="pie" aria-hidden="true" style={{ "--p": `${p}%` }}><Icon size={15} /></span>
+    <span className="tt"><b>{item.title}</b>{sub && <small>{sub}</small>}</span>
     <span className="lab"><i aria-hidden="true" />{cat}</span>
-    <span className={`due${item.left <= 7 ? " u" : ""}`}>{dueOf(item.left)}</span>
+    <span className={`due${item.left <= 7 ? " u" : ""}`}><em>{dd(item.left)}</em><small>{dueOf(item.left)}</small></span>
   </button></li>; };
   const evRow = event => { const exam = /시험|고사|평가/.test(event.label); return <li key={`${event.key}-${event.label}`} className={exam ? "t-r" : "t-k"}><div className="r">
     <span className={`pr${event.left <= 7 ? " u" : ""}`}>{prio(event.left)}</span>
@@ -3596,11 +3597,11 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
       <div className="kh-list" key={tab}>
         <div className="kh-top"><span className="tab on">{VIEWS.find(v => v[0] === tab)[1]}</span>{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>내 일정 <ArrowRight size={14} aria-hidden="true" /></button>}</div>
         {tab === "work" && (work.length ? <>
-          {soon.length > 0 && <><div className="gh">이번 주 마감 <span>{soon.length}</span></div><ul>{soon.map(workRow)}</ul></>}
+          {soon.length > 0 && <><div className="gh hot">이번 주 마감 <span>{soon.length}</span></div><ul>{soon.map(workRow)}</ul></>}
           {later.length > 0 && <><div className="gh">다음 <span>{later.length}</span></div><ul>{later.map(workRow)}</ul></>}
         </> : <p className="empty">진행 중인 업무가 없어요</p>)}
         {tab === "cal" && (events.length ? <>
-          {events.some(e => e.left <= 7) && <><div className="gh">이번 주 <span>{events.filter(e => e.left <= 7).length}</span></div><ul>{events.filter(e => e.left <= 7).map(evRow)}</ul></>}
+          {events.some(e => e.left <= 7) && <><div className="gh hot">이번 주 <span>{events.filter(e => e.left <= 7).length}</span></div><ul>{events.filter(e => e.left <= 7).map(evRow)}</ul></>}
           {events.some(e => e.left > 7) && <><div className="gh">다음 <span>{events.filter(e => e.left > 7).length}</span></div><ul>{events.filter(e => e.left > 7).map(evRow)}</ul></>}
         </> : <p className="empty">3주 안에 학사일정이 없어요</p>)}
         {tab === "todo" && <ul>
