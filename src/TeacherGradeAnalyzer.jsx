@@ -2460,7 +2460,7 @@ function ResultSidePanel({ gradeSystem, grades = [], total = 0, stats = {}, rows
   return <aside className="kgr-side" aria-label="결과 요약">
     <button type="button" className="kgr-fold" onClick={() => onFold?.(true)} aria-expanded="true" title="요약을 접고 표를 넓게"><PanelRightClose size={15} />접기</button>
     <section className="kgr-box">
-      <h3>{gradeSystem}등급제 등급컷<span className="kgr-fhint" title="등급을 누르면 표에 그 등급 학생만 보여요. 한 번 더 누르면 전체"><Filter size={13} aria-hidden="true" />누르면 걸러 보기</span></h3>
+      <h3>{gradeSystem}등급제 등급컷<span className="kgr-fhint" title="등급을 누르면 표에 그 등급 학생만 보여요. 한 번 더 누르면 전체"><Filter size={13} aria-hidden="true" />등급별 보기</span></h3>
       {total ? <ol className={`kgr-cuts${grades.length > 5 ? " is-9" : ""}`}>
         {grades.map((item, index) => { const diff = (item.count || 0) - (item.target || 0); const pct = total ? (item.count / total) * 100 : 0; const last = index === grades.length - 1;
           return <li key={item.grade} className={`g${Math.min(index, 8)}`}><button type="button" data-kdn-bare aria-pressed={gradeFilter === String(item.grade)} onClick={() => onGrade?.(gradeFilter === String(item.grade) ? "all" : String(item.grade))}

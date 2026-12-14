@@ -302,7 +302,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const fileCount = new Set([...(doc.pdfs || []).map(p => p.name), ...doc.forms.map(f => f.file).filter(Boolean)]).size;
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const shownView = view === "todo" && !todo.length && !failed.length ? "all" : view;
-  const TABS = [["students", "학생별 누가기록", null], ["todo", "확인할 것", todo.length + failed.length, "warn"], ["all", "확인서 모두", doc.forms.length + pending.length, "plain"], ["files", "저장된 파일", fileCount, "plain"]];
+  const TABS = [["students", "학생별", null], ["todo", "확인할 줄", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "올린 파일", fileCount, "plain"]];
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return <div className="kvc">
@@ -312,11 +312,11 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={shownView === k} onClick={() => setView(k)}>{label}{n != null && <em className={n ? `t-${tone}` : ""}>{n}</em>}</button>)}
       </div>
       <span className="sp" />
-      <span className="kvc-stat" title={neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요"}>나이스 {neisClasses ? <><b>{neisClasses}</b>개 반 · {new Date(doc.neis.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric" })}</> : <b>없음</b>}</span>
+      <span className="kvc-stat" title={neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요"}>나이스 엑셀 {neisClasses ? <><b>{neisClasses}</b>개 반</> : <b>없음</b>}</span>
       <div className="kvc-acts">
         {canEdit && <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy || !loaded} onClick={() => fileRef.current?.click()}><Upload size={15} /> 확인서 PDF</button>}
         {canEdit && <span className="kvc-pair"><button type="button" data-kdn-bare className="kvc-btn" disabled={busy || !loaded} onClick={() => neisRef.current?.click()} title="나이스 › 학생생활 › 봉사활동 › 누가기록 엑셀(XLS data)"><FileSpreadsheet size={15} /> 나이스 엑셀</button><button type="button" data-kdn-bare className="kvc-help" aria-expanded={guideOpen} onClick={() => setGuideOpen(v => !v)} aria-label="나이스 엑셀 받는 곳" title="나이스 엑셀 받는 곳"><HelpCircle size={16} /></button></span>}
-        <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 나란히 엑셀로`}><Download size={15} /> 점검 결과</button>
+        <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 나란히 엑셀로`}><Download size={15} /> 결과 엑셀</button>
       </div>
       <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg" multiple hidden onChange={e => { startScan(e.target.files); e.target.value = ""; }} />
       <input ref={neisRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { uploadNeis([...e.target.files]); e.target.value = ""; }} />
@@ -338,23 +338,23 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
             {compared && <option value="any">나이스와 다른 학생 ({classProblems})</option>}
             {compared && ISSUE_ORDER.map(k => <option key={k} value={k} disabled={!classIssue(k)}>{ISSUE_LABEL[k]} ({classIssue(k)})</option>)}
           </select></label>
-          <div className="kvl-h" aria-hidden="true"><span>번호</span><span>이름</span><span>상태</span><span>시간</span></div>
+          <div className="kvl-box"><div className="kvl-h" aria-hidden="true"><span>번호</span><span>이름</span><span>점검</span><span>시간</span></div>
           <ol className="kvl">{shown.map(s => { const st = s.problems > 0 ? "bad" : s.flags > 0 ? "warn" : s.count ? (s.problems === 0 ? "ok" : "none") : "empty";
             const tip = s.problems > 0 ? ISSUE_ORDER.filter(k => s.counts[k]).map(k => `${ISSUE_LABEL[k]} ${s.counts[k]}`).join(" · ") : s.flags > 0 ? `확인할 줄 ${s.flags}` : st === "ok" ? "나이스와 같아요" : st === "empty" ? "확인서 기록 없음" : "나이스 엑셀 없음";
             return <li key={s.key}><button type="button" data-kdn-bare aria-current={picked?.key === s.key} onClick={() => setPickKey(s.key)} title={`${s.name} · ${tip}`}>
               <span className="no">{s.no}</span><span className="nm">{s.name || "-"}</span>
               <span className={`sd s-${st}`}>{st === "bad" ? `다름 ${s.problems}` : st === "warn" ? `확인 ${s.flags}` : st === "ok" ? <Check size={13} strokeWidth={2.8} aria-label="일치" /> : st === "empty" ? "–" : ""}</span>
               <span className="hr">{s.total}<small>h</small></span>
-            </button></li>; })}</ol>
+            </button></li>; })}</ol></div>
           {!shown.length && <p className="kvc-note">학생이 없어요.</p>}
         </aside>
         <section className="kvc-sheet">
           {!picked ? <div className="kvc-empty"><FileText size={20} /><b>확인서를 올리면 학생별 누가기록이 여기 나와요.</b></div> : <>
             <header className="kvc-sheet-h">
-              <h3>봉사활동 누가기록 - {picked.no}번 {pickedCmp?.neisName || picked.name}</h3>
-              <span className="tot">Total {pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length || 0}</span>
+              <h3><span className="who">{picked.cls}반 {picked.no}번</span>{pickedCmp?.neisName || picked.name}<small>봉사활동 누가기록</small></h3>
+              <span className="tot" title="기록 줄 수">{pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length || 0}건</span>
               {pickedCmp?.noNeis && <span className="kvc-chip" title="이 반의 나이스 엑셀을 올리면 대조해요">나이스 엑셀 없음(이 반)</span>}
-              {pickedCmp && !pickedCmp.noNeis && <span className="cmp">확인서 <b>{pickedCmp.formTotal}</b>시간 · 나이스 <b className={pickedCmp.formTotal !== pickedCmp.neisTotal ? "is-diff" : ""}>{pickedCmp.neisTotal}</b>시간</span>}
+              {pickedCmp && !pickedCmp.noNeis && <span className="cmp"><span className="k-f">확인서 <b>{pickedCmp.formTotal}</b>시간</span><span className={`k-n${pickedCmp.formTotal !== pickedCmp.neisTotal ? " is-diff" : ""}`}>나이스 <b>{pickedCmp.neisTotal}</b>시간</span></span>}
               {pickedCmp?.notInNeis && <span className="kvc-chip is-bad" title="나이스 엑셀의 이 반에 이 번호 학생이 없어요. 확인서의 학번을 확인해 주세요.">학번 다름 · 나이스 {picked.cls}반에 {picked.no}번 없음</span>}
               {pickedCmp?.studentIssues?.includes("name") && <span className="kvc-chip is-bad" title="확인서에 적힌 이름과 나이스 이름이 달라요">이름 다름 · 확인서 {pickedCmp.formNames.filter(n => n !== pickedCmp.neisName).join(", ")}</span>}
             </header>
@@ -730,10 +730,10 @@ const CSS = `
 .kvc-list .st{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;font-size:12px;font-weight:800}
 .st.is-bad{background:#fde8e6;color:#b42318}.st.is-flag{background:#fff1d6;color:#a15c00}.st.is-ok{background:#e3f4ea;color:#13804f}
 .kvc-sheet{display:grid;gap:8px;min-width:0;padding:14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kvc-sheet-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
-.kvc-sheet-h h3{margin:0;font-size:17px;font-weight:800;color:#1f4fa3}
-.kvc-sheet-h .tot{font-size:14px;color:var(--kdn-ink-soft)}
-.kvc-sheet-h .cmp{margin-left:auto;font-size:14px;color:var(--kdn-ink-soft)}.kvc-sheet-h .cmp b{color:var(--kdn-ink)}.kvc-sheet-h .cmp b.is-diff{color:#b42318}
+.kvc-sheet-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:10px;border-bottom:1px solid var(--kdn-line)}
+.kvc-sheet-h h3{display:flex;align-items:center;gap:8px;margin:0;font-size:18px;font-weight:800;color:var(--kdn-ink)}.kvc-sheet-h h3 .who{padding:2px 9px;border-radius:7px;background:var(--kdn-surface-2,#f1f3f6);font-size:14px;font-weight:700;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}.kvc-sheet-h h3 small{font-size:14px;font-weight:600;color:var(--kdn-muted)}
+.kvc-sheet-h .tot{padding:2px 9px;border-radius:99px;background:var(--kdn-surface-2,#f1f3f6);font-size:13px;font-weight:700;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
+.kvc-sheet-h .cmp{display:inline-flex;gap:6px;margin-left:auto}.kvc-sheet-h .cmp>span{padding:4px 10px;border-radius:8px;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.kvc-sheet-h .cmp b{font-size:15px;font-weight:800}.kvc-sheet-h .cmp .k-f{background:color-mix(in srgb,#1f4fa3 9%,var(--kdn-surface,#fff));color:#1f4fa3}.kvc-sheet-h .cmp .k-n{background:color-mix(in srgb,#0e7c86 9%,var(--kdn-surface,#fff));color:#0b6870}.kvc-sheet-h .cmp .k-n.is-diff{background:#fde8e6;color:#b42318}
 .kvc-table-wrap{overflow:auto;border:1px solid var(--kdn-line,#dcd9d2);border-radius:10px}
 .kvc-table{width:100%;border-collapse:collapse;font-size:14px}
 .kvc-table th{padding:8px 8px;background:color-mix(in srgb,#1f4fa3 7%,var(--kdn-surface,#fff));color:var(--kdn-ink);font-size:13px;font-weight:700;text-align:center;line-height:1.3;border-bottom:1px solid var(--kdn-line)}
@@ -964,20 +964,25 @@ const CSS = `
 .kvr-reread{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface,#fff)}
 .kvr-reread>div{display:grid;gap:2px}.kvr-reread b{font-size:14.5px}.kvr-reread small{font-size:13.5px;color:var(--kdn-ink-soft)}
 /* 학생 명단(2026-12-14 다시): 번호 · 이름 · 상태 · 시간 네 칸, 고른 학생은 진하게 */
-.kvl-h{display:grid;grid-template-columns:30px minmax(0,1fr) 64px 46px;gap:6px;padding:2px 10px 6px;border-bottom:1px solid var(--kdn-line);font-size:12px;font-weight:700;color:var(--kdn-muted)}
-.kvl-h span:nth-child(3){text-align:center}.kvl-h span:last-child,.kvl-h span:first-child{text-align:right}
+.kvl-box{border:1px solid var(--kdn-line,#e5e3de);border-radius:10px;overflow:hidden;background:var(--kdn-surface,#fff)}
+.kvl-h,.kvl button{display:grid;grid-template-columns:44px minmax(0,1fr) 72px 56px;align-items:stretch}
+.kvl-h{background:color-mix(in srgb,#1f4fa3 7%,var(--kdn-surface,#fff));border-bottom:1px solid var(--kdn-line);font-size:13px;font-weight:700;color:#1f4fa3}
+.kvl-h span{display:grid;place-items:center;height:34px}
+.kvl-h span+span,.kvl button>span+span{border-left:1px solid var(--kdn-line)}
 .kvl{list-style:none;margin:0;padding:0;display:grid;max-height:min(64vh,640px);overflow:auto;overscroll-behavior:contain}
-.kvl li+li{border-top:1px solid color-mix(in srgb,var(--kdn-line) 70%,transparent)}
-.kvl button{display:grid;grid-template-columns:30px minmax(0,1fr) 64px 46px;gap:6px;align-items:center;width:100%;min-height:40px;padding:0 10px;border:0;background:transparent;color:var(--kdn-ink);font:inherit;font-size:14.5px;text-align:left;cursor:pointer;transition:background .12s}
+.kvl li+li{border-top:1px solid var(--kdn-line)}
+.kvl button{width:100%;min-height:42px;padding:0;border:0;background:transparent;color:var(--kdn-ink);font:inherit;font-size:15px;text-align:center;cursor:pointer;transition:background-color .12s}
+.kvl button>span{display:flex;align-items:center;justify-content:center;min-width:0;padding:0 8px}
 .kvl button:hover{background:var(--kdn-surface-2,#f6f5f2)}
-.kvl button[aria-current="true"]{background:#17181d;color:#fff;border-radius:8px}
-.kvl .no{text-align:right;font-size:13px;font-weight:700;color:var(--kdn-muted);font-variant-numeric:tabular-nums}
-.kvl button[aria-current="true"] .no{color:#ffb089}
-.kvl .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kvl .sd{justify-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 7px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}
+.kvl button[aria-current="true"]{background:color-mix(in srgb,#e8590c 10%,var(--kdn-surface,#fff));box-shadow:inset 3px 0 0 #e8590c}
+.kvl .no{font-size:14px;font-weight:700;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
+.kvl button[aria-current="true"] .no{color:#c2410c}
+.kvl .nm{display:block!important;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:42px}
+.kvl .sd>*{flex:none}
+.kvl .sd.s-bad,.kvl .sd.s-warn{margin:9px 8px;padding:0 7px;height:24px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap}
 .kvl .s-bad{background:#fde8e6;color:#b42318}.kvl .s-warn{background:#fff1d6;color:#94560a}.kvl .s-ok{color:#13804f}.kvl .s-empty{color:var(--kdn-muted)}
-.kvl .hr{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.kvl .hr small{margin-left:1px;font-size:11.5px;font-weight:600;color:var(--kdn-muted)}
-.kvl button[aria-current="true"] .hr small{color:#cfccc5}
+.kvl .hr{font-weight:800;font-variant-numeric:tabular-nums}.kvl .hr small{margin-left:1px;font-size:12px;font-weight:600;color:var(--kdn-muted)}
+@media (prefers-reduced-motion:reduce){.kvl button{transition:none}}
 /* 활동 줄 경계: 줄마다 진한 선, 번갈아 옅은 바탕, 열린 자세히는 그 줄과 한 덩어리로 */
 .kvt tbody tr.kvt-row td{border-top:1px solid var(--kdn-line-strong,#d7d3cb)}
 .kvt tbody tr.kvt-row.is-alt:not(.is-problem) td{background:color-mix(in srgb,var(--kdn-ink) 2.5%,var(--kdn-surface,#fff))}

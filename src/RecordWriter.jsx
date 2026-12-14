@@ -143,7 +143,7 @@ function ByteMeter({ text, limit }) {
   const pct = Math.min(100, Math.round((bytes / limit) * 100));
   return <span className={`krw-bytes${over ? " is-over" : pct >= 90 ? " is-near" : ""}`}>
     <i style={{ "--p": `${pct}%` }} />
-    <b>{bytes.toLocaleString()}</b> / {limit.toLocaleString()} byte · {charCount(text)}자{over ? ` · ${(bytes - limit).toLocaleString()} 넘음` : ""}
+    <b>{bytes.toLocaleString()}</b> / {limit.toLocaleString()} byte · {charCount(text)}자{over ? ` · ${(bytes - limit).toLocaleString()} 초과` : ""}
   </span>;
 }
 
@@ -195,23 +195,23 @@ function printRecords({ title, subtitle, blocks }) {
     issue: blocks.filter(blk => blk.parts.some(part => part.issues)).length,
   };
   const printedAt = new Date().toLocaleString("ko-KR");
-  const bar = part => { const pct = Math.min(100, Math.round((part.bytes / Math.max(1, part.limit)) * 100)); const over = part.bytes > part.limit; return `<div class="meter${over ? " over" : ""}"><i style="width:${pct}%"></i></div><span class="bn${over ? " over" : ""}"><b>${part.bytes.toLocaleString()}</b> / ${part.limit.toLocaleString()} byte${over ? ` · <em>${(part.bytes - part.limit).toLocaleString()} 넘음</em>` : ""}</span>`; };
+  const bar = part => { const pct = Math.min(100, Math.round((part.bytes / Math.max(1, part.limit)) * 100)); const over = part.bytes > part.limit; return `<div class="meter${over ? " over" : ""}"><i style="width:${pct}%"></i></div><span class="bn${over ? " over" : ""}"><b>${part.bytes.toLocaleString()}</b> / ${part.limit.toLocaleString()} byte${over ? ` · <em>${(part.bytes - part.limit).toLocaleString()} 초과</em>` : ""}</span>`; };
   const body = part => {
     if (!has(part)) return `<p class="empty">미작성</p>`;
     if (part.lines?.length > 1) return part.lines.map(line => `<p><span class="tag">${esc(line.tag)}</span>${esc(line.text)}</p>`).join("");
     return String(part.text).trim().split(/\n+/).map(line => `<p>${esc(line)}</p>`).join("");
   };
   const issues = part => part.issues ? `<ul class="iss"><li class="h">기재요령 점검</li>${String(part.issues).replace(/^점검:\s*/, "").split(/,\s+(?=[가-힣 ]+ ')/).map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
-  const statusOf = blk => !filled(blk) ? ["미작성", "s-empty"] : blk.parts.some(p => p.bytes > p.limit) ? ["한도 넘음", "s-over"] : blk.parts.some(p => p.issues) ? ["점검 필요", "s-warn"] : blk.parts.every(has) ? ["다 씀", "s-ok"] : ["덜 씀", "s-part"];
+  const statusOf = blk => !filled(blk) ? ["미작성", "s-empty"] : blk.parts.some(p => p.bytes > p.limit) ? ["한도 초과", "s-over"] : blk.parts.some(p => p.issues) ? ["점검 필요", "s-warn"] : blk.parts.every(has) ? ["다 씀", "s-ok"] : ["덜 씀", "s-part"];
   const many = blocks.length > 1;
   const labels = Array.from(new Set(blocks.flatMap(blk => blk.parts.map(p => p.label))));
   const summary = many ? `<section class="page cover">
     <header class="top"><h1>${esc(title)}</h1><span>${esc(subtitle)}<br>출력 ${esc(printedAt)}</span></header>
-    <div class="sum"><span>학생 <b>${sum.total}</b>명</span><span>다 씀 <b>${sum.done}</b></span><span>미작성 <b>${sum.empty}</b></span><span class="${sum.over ? "warn" : ""}">한도 넘음 <b>${sum.over}</b></span><span class="${sum.issue ? "warn" : ""}">점검 필요 <b>${sum.issue}</b></span></div>
+    <div class="sum"><span>학생 <b>${sum.total}</b>명</span><span>다 씀 <b>${sum.done}</b></span><span>미작성 <b>${sum.empty}</b></span><span class="${sum.over ? "warn" : ""}">한도 초과 <b>${sum.over}</b></span><span class="${sum.issue ? "warn" : ""}">점검 필요 <b>${sum.issue}</b></span></div>
     <table class="ov"><thead><tr><th class="c">확인</th><th>학생</th>${labels.map(l => `<th class="c">${esc(l)}</th>`).join("")}<th class="c">상태</th><th class="c">쪽</th></tr></thead><tbody>
     ${blocks.map((blk, n) => { const [st, cls] = statusOf(blk); return `<tr><td class="c"><span class="box"></span></td><td><b>${esc(blk.no)}</b> ${esc(blk.name)}${blk.group && labels.length === 1 ? `<small> ${esc(blk.group)}</small>` : ""}</td>${labels.map(l => { const part = blk.parts.find(p => p.label === l); if (!part) return `<td class="c">-</td>`; return `<td class="c ${!has(part) ? "dim" : part.bytes > part.limit ? "bad" : part.issues ? "warn" : ""}">${has(part) ? `${part.bytes.toLocaleString()}${part.issues ? " ⚠" : ""}` : "·"}</td>`; }).join("")}<td class="c"><span class="st ${cls}">${st}</span></td><td class="c">${n + 2}</td></tr>`; }).join("")}
     </tbody></table>
-    <p class="legend">숫자는 나이스 바이트예요. 빨강 = 한도 넘음, 주황 ⚠ = 기재요령 점검 필요, · = 미작성. 다음 쪽부터 학생마다 한 장씩이에요.</p>
+    <p class="legend">숫자는 나이스 바이트예요. 빨강 = 한도 초과, 주황 ⚠ = 기재요령 점검 필요, · = 미작성. 다음 쪽부터 학생마다 한 장씩이에요.</p>
   </section>` : "";
   const pages = blocks.map((blk, n) => { const [st, cls] = statusOf(blk); return `<section class="page">
     <header class="top sm"><span>${esc(title)}${blk.group ? ` · ${esc(blk.group)}` : ""}</span><span>${many ? `${n + 1} / ${blocks.length}` : esc(printedAt)}</span></header>
@@ -321,7 +321,7 @@ function TotalBudget({ acts, texts, limit, compact = false }) {
   const tone = left < 0 ? "is-over" : left <= limit * 0.1 ? "is-near" : "";
   return <div className={`krw-budget ${tone}${compact ? " is-compact" : ""}`}>
     <div className="nums"><span className="lab">과세특 합계</span><b>{total.toLocaleString()}</b><span className="of">/ {limit.toLocaleString()} byte</span>
-      <span className="left">{left >= 0 ? <>남은 <b>{left.toLocaleString()}</b></> : <><b>{(-left).toLocaleString()}</b> 넘음</>}</span></div>
+      <span className="left">{left >= 0 ? <>남은 <b>{left.toLocaleString()}</b></> : <><b>{(-left).toLocaleString()}</b> 초과</>}</span></div>
     <div className="bar" role="img" aria-label={`합계 ${total}바이트, 한도 ${limit}바이트`}>
       {parts.map(part => <i key={part.id} title={`${part.name} ${part.bytes.toLocaleString()} byte`} style={{ width: `${Math.min(100, (part.bytes / limit) * 100)}%`, background: part.color }} />)}
       {breaks > 0 && <i className="br" title={`활동 사이 줄바꿈 ${breaks} byte`} style={{ width: `${(breaks / limit) * 100}%` }} />}
@@ -336,7 +336,7 @@ const VIEWS = [["student", "학생별", "명단에서 학생을 골라 한 명�
 const TOUR_STEPS = [
   { target: "rw-tabs", title: "탭 5개", body: "학급담임(자율·자치 · 진로 · 행발) · 교과담임(반·분반별 과세특) · 점검(엑셀 올려 한 번에 점검) · 봉사활동(확인서 PDF로 학생별 누가기록 점검) · 학년 자료(부서 행사 세특 파일 · 2학년부 활동·소감문)예요." },
   { target: "rw-views", title: "보는 형태 고르기", body: "학생별(한 명씩) · 한눈에 표(반 전체) · 영역별 몰아쓰기(한 영역을 반 전체 차례로) 중 편한 방식으로 써요. 고른 방식은 기억돼요." },
-  { target: "rw-bar", title: "거르기 · 저장 · 도구", body: "덜 쓴 학생 · 한도 넘음 · 점검 필요 · 행사 미확인 학생만 골라 볼 수 있어요(0명인 칩은 숨겨요). 오른쪽은 지금 저장 · 인쇄·엑셀 · 같은 문장 점검 · 백업이에요." },
+  { target: "rw-bar", title: "거르기 · 저장 · 도구", body: "덜 쓴 학생 · 한도 초과 · 점검 필요 · 행사 미확인 학생만 골라 볼 수 있어요(0명인 칩은 숨겨요). 오른쪽은 지금 저장 · 인쇄·엑셀 · 같은 문장 점검 · 백업이에요." },
   { target: "rw-evbtn", title: "부서 행사 세특 · 반 전체 한 번에", body: "부서에서 보낸 행사 특기사항을 고르면 우리 반 학생 모두의 자율·자치 / 진로 칸에 한 번에 들어가요. 행사별로 몇 명을 확인했는지도 여기서 봐요." },
   { target: "rw-neis", title: "나이스 파일 반영", body: "나이스에서 바이트를 줄이는 등 고친 글을, 나이스에서 내려받은 엑셀(영역별)로 다시 맞춰요. 달라진 칸만 비교해 골라 바꾸고, 바꾸기 전에 백업 파일을 받아요." },
   { target: "rw-clear", title: "특기사항 일괄 지우기", body: "지금 학생 또는 반 전체의 칸을 영역(교과는 활동)별로 골라 한 번에 지워요. 지우기 전에 반 자료 백업 파일을 받아 두고, 누가기록·소감문은 지우지 않아요." },
@@ -361,7 +361,7 @@ function HelpDialog({ onClose, onTour }) {
         <li><b>영역 탭으로 하나씩</b> — 자율·자치 / 진로 / 행발 탭을 골라 한 영역씩 써요. 누가기록·AI 도우미도 그 영역으로 맞춰져요.</li>
         <li><b>AI 도우미</b> — '고르기'로 누가기록·소감문·성취기준을 골라 요청문을 만들고, 받은 답은 '답 점검'에서 바이트·기재요령을 확인해요.</li>
         <li><b>나이스와 맞추기</b> — 나이스에서 고친 글은 '나이스 반영'에 나이스 엑셀을 올려 달라진 칸만 골라 다시 가져와요.</li>
-        <li><b>마무리 점검</b> — '점검 필요' · '한도 넘음' 거르기와 '같은 문장'으로 반 전체를 훑고, '점검' 탭에서 엑셀로 한 번 더 봐요.</li>
+        <li><b>마무리 점검</b> — '점검 필요' · '한도 초과' 거르기와 '같은 문장'으로 반 전체를 훑고, '점검' 탭에서 엑셀로 한 번 더 봐요.</li>
       </ol></section>
       <section><h4>꼭 지킬 기재요령 <small>2026.05.08 광덕고 연수 자료</small></h4><ul>{RECORD_GUIDE.rules.map(rule => <li key={rule}>{rule}</li>)}</ul></section>
       <section><h4>교사 입장 맺음말 예시 <small>눌러서 복사</small></h4><div className="ends">{RECORD_GUIDE.endings.map(item => <button key={item} type="button" data-kdn-bare onClick={() => navigator.clipboard?.writeText(item.replace(/^~/, ""))}>{item}</button>)}</div></section>
@@ -810,10 +810,10 @@ function PasteModal({ students, title, onApply, onClose }) {
   </div>;
 }
 
-// 거름: 전체 · 덜 쓴 학생 · 한도 넘음 · 점검 필요 (건수가 0인 거름은 흐리게)
+// 거름: 전체 · 덜 쓴 학생 · 한도 초과 · 점검 필요 (건수가 0인 거름은 흐리게)
 function Progress({ done, total, filter, setFilter, counts = {} }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const chips = [["all", "전체", total], ["empty", "덜 쓴 학생", counts.empty], ["over", "한도 넘음", counts.over], ["issue", "점검 필요", counts.issue], ["event", "행사 미확인", counts.event]].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key)); // 0명인 거르기는 숨겨 한 줄에
+  const chips = [["all", "전체", total], ["empty", "덜 쓴 학생", counts.empty], ["over", "한도 초과", counts.over], ["issue", "점검 필요", counts.issue], ["event", "행사 미확인", counts.event]].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key)); // 0명인 거르기는 숨겨 한 줄에
   return <div className="krw-progress"><span>작성 <b>{done}</b> / {total}명</span><i><em style={{ width: `${pct}%` }} /></i>
     <span className="krw-filter" role="group" aria-label="학생 거르기">{chips.map(([key, label, n]) => <button key={key} type="button" data-kdn-bare aria-pressed={filter === key} className={`${key !== "all" && !n ? "is-zero" : ""} f-${key}`} onClick={() => setFilter(filter === key ? "all" : key)}>{label}{key !== "all" && <span className="n">{n}</span>}</button>)}</span></div>;
 }
@@ -1181,7 +1181,7 @@ function EventFilesModal({ ev, students, rec, showToast, onClose, onPick = null 
       if (add) { rec.edit(`s|${sid}|${area}`, field.trim() ? `${field.trim()}\n${add}` : add); added += 1; }
       list.forEach(item => rec.edit(`s|${sid}|${evStatusKey(item)}`, "in"));
     });
-    showToast?.(`${people}명의 칸에 행사 특기사항을 넣었어요. 바이트 한도를 넘은 학생은 '한도 넘음'으로 확인해 주세요.`, "success");
+    showToast?.(`${people}명의 칸에 행사 특기사항을 넣었어요. 바이트 한도를 넘은 학생은 '한도 초과'으로 확인해 주세요.`, "success");
     setPick({});
   };
   // 이미 넣은 행사 글을 행사마다 한 줄로(예전에 띄어쓰기로 붙여 넣은 칸 정리)
@@ -1773,31 +1773,37 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
 
   const exportResult = () => {
     if (!checked) return;
-    exportXlsx(`점검결과_${result.fileName.replace(/\.xlsx?$/i, "")}.xlsx`, [{ name: "점검 결과", header: ["번호", "학번", "이름", ...result.columns.flatMap(col => [col.label, "바이트", "점검"]), "같은 문장"], widths: [6, 9, 10, ...result.columns.flatMap(() => [60, 10, 40]), 30],
-      rows: checked.rows.map(row => [row.no, row.sid, row.name, ...row.cells.flatMap(c => [c.text, `${c.bytes}/${c.limit}${c.over ? ` (${c.bytes - c.limit} 넘음)` : ""}`, c.issues.map(it => `${it.level === "block" ? "[불가]" : "[권장]"} ${it.kind} '${it.match}'`).join("\n")]), row.dups.map(d => `${d.similar ? "비슷" : "같음"}: ${d.sentence}`).join("\n")]) }]);
+    exportXlsx(`점검결과_${result.fileName.replace(/\.xlsx?$/i, "")}.xlsx`, [{ name: "점검 결과", header: ["번호", "학번", "이름", ...result.columns.flatMap(col => [col.label, "바이트", "점검"]), "겹친 문장"], widths: [6, 9, 10, ...result.columns.flatMap(() => [60, 10, 40]), 30],
+      rows: checked.rows.map(row => [row.no, row.sid, row.name, ...row.cells.flatMap(c => [c.text, `${c.bytes}/${c.limit}${c.over ? ` (${c.bytes - c.limit} 초과)` : ""}`, c.issues.map(it => `${it.level === "block" ? "[불가]" : "[권장]"} ${it.kind} '${it.match}'`).join("\n")]), row.dups.map(d => `${d.similar ? "비슷" : "같음"}: ${d.sentence}`).join("\n")]) }]);
   };
 
   if (!scopes.length) return <div className="krw-empty"><Users size={20} /><b>점검할 반이 없어요.</b><span>담임 반이나 담당 과목·반이 있어야 양식을 만들 수 있어요. 그래도 아래에서 아무 엑셀이나 올려 점검할 수 있어요.</span></div>;
   const shown = checked ? checked.rows.filter(row => !only || row.problem) : [];
   return <div className="krw-body krw-chk">
     <section className="krw-chk-steps">
-      <div className="step"><span className="n">1</span><div><b>양식 받기</b><small>반 명단이 들어간 엑셀이에요. 칸에 글을 붙여 넣어 주세요.</small>
+      <div className="step"><span className="n">1</span><div><b title="반 명단이 들어간 엑셀이에요. 칸에 글을 붙여 넣어 주세요.">양식 받기</b>
         <div className="row"><select value={key} onChange={event => { setKey(event.target.value); }} aria-label="반">{scopes.map(sc => <option key={sc.key} value={sc.key}>{sc.label}</option>)}</select>
           <label className="krw-ai-chk"><input type="checkbox" checked={withText} onChange={event => setWithText(event.target.checked)} /> 지금 쓴 글 채워서 받기</label>
           <button type="button" data-kdn-bare className="krw-btn" disabled={busy || !scope} onClick={download}><Download size={15} /> 양식 받기</button></div></div></div>
-      <div className="step"><span className="n">2</span><div><b>올려서 점검</b><small>바이트 한도 · 기재 불가 · 고치기 권장 · 같은 문장을 한 번에 봐요. 올린 파일은 저장하지 않아요.</small>
+      <div className="step"><span className="n">2</span><div><b title="바이트 한도 · 기재 불가 · 고치기 권장 · 겹친 문장을 한 번에 봐요. 올린 파일은 저장하지 않아요.">엑셀 올려 점검</b>
         <div className="row"><button type="button" data-kdn-bare className="krw-btn pri" disabled={busy} onClick={() => inputRef.current?.click()}>{busy ? <Loader2 size={15} className="spin" /> : <ClipboardPaste size={15} />} 엑셀 올리기</button>
           <input ref={inputRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={event => { upload(event.target.files?.[0]); event.target.value = ""; }} />
           {result && <span className="file">{result.fileName}</span>}</div></div></div>
     </section>
     {checked && <>
       <div className="krw-chk-sum">
-        <span>학생 <b>{checked.sum.total}</b>명</span><span className="ok">문제 없음 <b>{checked.sum.ok}</b></span><span>미작성 <b>{checked.sum.empty}</b></span>
-        <span className={checked.sum.over ? "bad" : ""}>한도 넘음 <b>{checked.sum.over}</b></span><span className={checked.sum.block ? "bad" : ""}>기재 불가 <b>{checked.sum.block}</b></span>
-        <span className={checked.sum.warn ? "warn" : ""}>고치기 권장 <b>{checked.sum.warn}</b></span><span className={checked.sum.dup ? "warn" : ""}>같은 문장 <b>{checked.sum.dup}</b></span>
+        <dl className="kpis">
+          <div><dt>학생</dt><dd>{checked.sum.total}</dd></div>
+          <div className="ok"><dt>통과</dt><dd>{checked.sum.ok}</dd></div>
+          <div className={checked.sum.empty ? "mu" : ""}><dt>미작성</dt><dd>{checked.sum.empty}</dd></div>
+          <div className={checked.sum.over ? "bad" : ""}><dt>한도 초과</dt><dd>{checked.sum.over}</dd></div>
+          <div className={checked.sum.block ? "bad" : ""}><dt>기재 불가</dt><dd>{checked.sum.block}</dd></div>
+          <div className={checked.sum.warn ? "warn" : ""}><dt>고치기 권장</dt><dd>{checked.sum.warn}</dd></div>
+          <div className={checked.sum.dup ? "warn" : ""}><dt>겹친 문장</dt><dd>{checked.sum.dup}</dd></div>
+        </dl>
         <span className="sp" />
-        <label className="krw-ai-chk"><input type="checkbox" checked={only} onChange={event => setOnly(event.target.checked)} /> 문제 있는 학생만</label>
-        <button type="button" data-kdn-bare className="krw-btn" onClick={exportResult}><FileSpreadsheet size={15} /> 점검 결과 엑셀</button>
+        <label className="krw-ai-chk"><input type="checkbox" checked={only} onChange={event => setOnly(event.target.checked)} /> 고칠 학생만</label>
+        <button type="button" data-kdn-bare className="krw-btn" onClick={exportResult}><FileSpreadsheet size={15} /> 결과 엑셀</button>
       </div>
       <div className="krw-chk-view" role="tablist" aria-label="보는 형태">
         <button type="button" data-kdn-bare role="tab" aria-selected={view === "student"} onClick={() => setView("student")}><Users size={14} /> 학생별</button>
@@ -1812,30 +1818,30 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
         return <div className="krw-split">
           <StudentList items={list.map(r => ({ ...r, sid: r.id, label: r.no || "", name: r.name || r.sid }))} current={row?.id} onPick={setPickId} find={find} setFind={setFind}
             meter={r => ({ over: r.cells.some(c => c.over), tip: r.cells.map((c, i) => `${result.columns[i].label} ${c.bytes.toLocaleString()}/${c.limit.toLocaleString()}`).join(" · ") })}
-            renderRight={r => <>{r.empty ? <span className="b">미작성</span> : r.problem ? <>{r.cells.some(c => c.block || c.over) ? <i className="krw-dot is-block" title="한도 넘음·기재 불가">{issueCount(r) || "!"}</i> : issueCount(r) > 0 ? <i className="krw-dot is-warn" title="고치기 권장">{issueCount(r)}</i> : null}{r.dups.length > 0 && <i className="krw-dot is-dup" title="다른 학생과 같은 문장">같{r.dups.length}</i>}</> : <Check size={13} className="okc" />}</>} />
+            renderRight={r => <>{r.empty ? <span className="b">미작성</span> : r.problem ? <>{r.cells.some(c => c.block || c.over) ? <i className="krw-dot is-block" title="한도 초과·기재 불가">{issueCount(r) || "!"}</i> : issueCount(r) > 0 ? <i className="krw-dot is-warn" title="고치기 권장">{issueCount(r)}</i> : null}{r.dups.length > 0 && <i className="krw-dot is-dup" title="다른 학생과 겹친 문장">겹침 {r.dups.length}</i>}</> : <Check size={13} className="okc" />}</>} />
           {row ? <section className="krw-pane krw-chk-pane">
             <header className="krw-pane-hd"><button type="button" data-kdn-bare disabled={idx <= 0} onClick={() => go(-1)} aria-label="이전 학생"><ChevronLeft size={18} /></button>
               <div><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid} · {idx + 1}/{list.length}명 · {row.empty ? "미작성" : row.problem ? "고칠 곳 있음" : "문제 없음"}</small></div>
               <button type="button" data-kdn-bare disabled={idx >= list.length - 1} onClick={() => go(1)} aria-label="다음 학생">다음 <ChevronRight size={18} /></button></header>
             {row.cells.map((c, i) => <article key={i} className={`krw-chk-card${c.over || c.block ? " is-bad" : c.issues.length ? " is-warn" : c.text ? " is-ok" : ""}`}>
               <header><b>{result.columns[i].label}</b>
-                {c.text ? <span className={`krw-bytes${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 넘음` : ""}</span> : <span className="empty">미작성</span>}
+                {c.text ? <span className={`krw-bytes${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 초과` : ""}</span> : <span className="empty">미작성</span>}
                 {c.text && !c.issues.length && !c.over && <span className="okmark"><Check size={12} /> 통과</span>}
                 {c.text && <CopyBtn text={c.text} />}</header>
               {c.text && <div className="meter" aria-hidden="true"><i style={{ width: `${Math.min(100, (c.bytes / c.limit) * 100)}%` }} /></div>}
               {c.text && <p className="txt">{c.text}</p>}
               {c.issues.length > 0 && <IssueMini issues={c.issues} />}
             </article>)}
-            {row.dups.length > 0 && <div className="krw-chk-dups is-one"><b><AlertTriangle size={15} /> 다른 학생과 같은 문장 {row.dups.length}</b><ul>{row.dups.map((d, k) => <li key={k}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.filter(p => p.sid !== row.id).map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
+            {row.dups.length > 0 && <div className="krw-chk-dups is-one"><b><AlertTriangle size={15} /> 다른 학생과 겹친 문장 {row.dups.length}</b><ul>{row.dups.map((d, k) => <li key={k}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.filter(p => p.sid !== row.id).map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
           </section> : <div className="krw-empty"><Users size={20} /><b>조건에 맞는 학생이 없어요.</b></div>}
         </div>;
       })() : <>
       <div className="krw-table-wrap"><table className="krw-table krw-chk-table"><colgroup><col className="c-nm" />{result.columns.map(col => <col key={col.label} />)}</colgroup>
         <thead><tr><th className="nm">학생</th>{result.columns.map(col => <th key={col.label}>{col.label}<small>한도 {col.limit.toLocaleString()}</small></th>)}</tr></thead>
         <tbody>{shown.map(row => <tr key={row.id} className={row.problem ? "is-problem" : ""}>
-          <th className="nm" scope="row"><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid}</small>{row.dups.length > 0 && <em className="dup">같은 문장 {row.dups.length}</em>}</th>
-          {row.cells.map((c, i) => <td key={i}>{c.text ? <><p>{c.text}</p><div className="cellft"><span className={`krw-bytes sm${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 넘음` : ""}</span>{!c.issues.length && !c.over && <span className="okmark"><Check size={12} /> 통과</span>}</div>{c.issues.length > 0 && <IssueMini issues={c.issues} />}</> : <span className="empty">미작성</span>}</td>)}
-        </tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">문제 있는 학생이 없어요.</p>}</div>
+          <th className="nm" scope="row"><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid}</small>{row.dups.length > 0 && <em className="dup">겹친 문장 {row.dups.length}</em>}</th>
+          {row.cells.map((c, i) => <td key={i}>{c.text ? <><p>{c.text}</p><div className="cellft"><span className={`krw-bytes sm${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 초과` : ""}</span>{!c.issues.length && !c.over && <span className="okmark"><Check size={12} /> 통과</span>}</div>{c.issues.length > 0 && <IssueMini issues={c.issues} />}</> : <span className="empty">미작성</span>}</td>)}
+        </tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">고칠 학생이 없어요.</p>}</div>
       {checked.dups.length > 0 && <div className="krw-chk-dups"><b><AlertTriangle size={15} /> 여러 학생에게 겹친 문장</b><ul>{checked.dups.map((d, i) => <li key={i}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
       </>}
     </>}
@@ -1996,6 +2002,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-list .b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;text-align:right;font-size:11px;font-weight:700;color:var(--kdn-muted,#8a8f99);font-variant-numeric:tabular-nums}.krw-list .b.over{color:#dc2626}
 .krw-list .krw-dot{flex:none;min-width:15px;height:15px;padding:0 3px;font-size:10px}.krw-list .fill{gap:2px}.krw-list .fill i{width:6px;height:6px}
 .krw-list>button:hover{background:var(--kdn-surface-3,#eeece7)}
+.krw-list>button.is-on:hover{background:#17181d}[data-kd-ui="dark"] .krw-list>button.is-on:hover{background:color-mix(in srgb,#ff7a3d 24%,transparent)}
 .krw-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;font-size:11px;font-weight:800;font-style:normal}.krw-dot.is-block{background:#dc2626;color:#fff}.krw-dot.is-warn{background:#f59e0b;color:#1b1006}
 .krw-pane{display:grid;gap:12px;min-width:0}
 .krw-chk-view{display:inline-flex;justify-self:start;gap:4px;padding:4px;border-radius:12px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e7e5e0)}
@@ -2344,20 +2351,26 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw-modal{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:16px;background:rgba(15,18,26,.45)}
 .krw-modal-box{display:grid;gap:10px;width:min(640px,100%);padding:18px;border-radius:20px;background:var(--kdn-surface,#fff);box-shadow:0 24px 60px rgba(15,23,42,.3)}
 /* 점검 탭 */
-.krw-chk-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
-.krw-chk-steps .step{display:flex;align-items:stretch;gap:12px;padding:16px 18px;border-radius:16px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff)}
+.krw-chk-steps{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}@media (max-width:1100px){.krw-chk-steps{grid-template-columns:minmax(0,1fr)}}
+.krw-chk-steps .step{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff)}
 .krw-chk-steps .n{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:99px;background:#d9561a;color:#fff;font-size:14px;font-weight:800}
 /* 설명 줄 맞춤: 번호·제목 한 줄, 설명은 제목 아래 같은 들여쓰기, 단추 줄은 카드 아래쪽에 나란히 */
-.krw-chk-steps .step>div{flex:1;display:grid;grid-template-rows:auto auto 1fr;gap:4px;min-width:0}.krw-chk-steps b{font-size:15px;line-height:28px}.krw-chk-steps small{font-size:14px;line-height:1.55;color:var(--kdn-ink-soft,#5b606b);text-wrap:pretty}
-.krw-chk-steps .row{display:flex;flex-wrap:wrap;align-items:center;align-self:end;gap:8px;margin-top:8px}
-.krw-chk-steps select{flex:1 1 220px;min-height:38px;padding:0 10px;border-radius:10px;border:1.5px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:13.5px;font-weight:700}
-.krw-chk-steps .file{font-size:12.5px;font-weight:700;color:var(--kdn-ink-soft,#5b606b)}
-.krw-chk-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 16px;border-radius:16px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff);font-size:13px;color:var(--kdn-ink-soft,#5b606b)}
-.krw-chk-sum b{font-size:16px;color:var(--kdn-ink,#17181d)}.krw-chk-sum .ok b{color:#2f7a52}.krw-chk-sum .bad b{color:#c2410c}.krw-chk-sum .warn b{color:#b45309}.krw-chk-sum .sp{flex:1}
+.krw-chk-steps .step>div{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-width:0}.krw-chk-steps .step>div>b{cursor:help}.krw-chk-steps b{font-size:15px;line-height:28px}.krw-chk-steps small{font-size:14px;line-height:1.55;color:var(--kdn-ink-soft,#5b606b);text-wrap:pretty}
+.krw-chk-steps .row{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.krw-chk-steps select{flex:1 1 200px;min-height:38px;padding:0 10px;border-radius:10px;border:1.5px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:13.5px;font-weight:700}
+.krw-chk-steps .file{font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#5b606b)}
+.krw-chk-sum{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:12px 16px;border-radius:16px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff);font-size:13px;color:var(--kdn-ink-soft,#5b606b)}
+.krw-chk-sum .kpis{display:flex;margin:0;border:1px solid var(--kdn-line,#e7e5e0);border-radius:10px;overflow:hidden}
+.krw-chk-sum .kpis>div{display:grid;justify-items:center;gap:2px;min-width:76px;padding:6px 12px;text-align:center}.krw-chk-sum .kpis>div+div{border-left:1px solid var(--kdn-line,#e7e5e0)}
+.krw-chk-sum dt{font-size:13px;font-weight:700;color:var(--kdn-ink-soft,#5b606b)}.krw-chk-sum dd{margin:0;font-size:18px;font-weight:800;line-height:1.2;color:var(--kdn-ink,#17181d);font-variant-numeric:tabular-nums}
+.krw-chk-sum .ok{background:color-mix(in srgb,#2f7a52 7%,transparent)}.krw-chk-sum .ok dd{color:#2f7a52}
+.krw-chk-sum .bad{background:color-mix(in srgb,#c2410c 8%,transparent)}.krw-chk-sum .bad dd{color:#c2410c}
+.krw-chk-sum .warn{background:color-mix(in srgb,#d97706 8%,transparent)}.krw-chk-sum .warn dd{color:#b45309}.krw-chk-sum .mu dd{color:var(--kdn-muted,#8a8f99)}.krw-chk-sum .sp{flex:1}
+[data-kd-ui="dark"] .krw-chk-sum .ok dd{color:#7fd3a4!important}[data-kd-ui="dark"] .krw-chk-sum .bad dd{color:#ffab85!important}[data-kd-ui="dark"] .krw-chk-sum .warn dd{color:#fbcf7a!important}
 .krw-chk-table{table-layout:fixed;min-width:760px}.krw-chk-table col.c-nm{width:130px}
-.krw-chk-table th{text-align:left!important;padding:10px!important}.krw-chk-table thead th small{display:block;font-size:11.5px;font-weight:600;color:var(--kdn-muted,#8a8f99)}
+.krw-chk-table th{text-align:center!important;padding:10px!important}.krw-chk-table thead th{background:color-mix(in srgb,#1f4fa3 7%,var(--kdn-surface,#fff))!important;color:#1f4fa3!important}.krw-chk-table :is(th,td)+:is(th,td){border-left:1px solid var(--kdn-line,#e7e5e0)}.krw-chk-table thead th small{display:block;font-size:11.5px;font-weight:600;color:var(--kdn-muted,#8a8f99)}
 .krw-chk-table td{padding:10px!important;vertical-align:top;text-align:left!important}
-.krw-chk-table td p,.krw-chk-table td .empty,.krw-chk-table th.nm{text-align:left!important}
+.krw-chk-table td p{text-align:left!important}.krw-chk-table td{text-align:center!important}.krw-chk-table td .cellft{justify-content:flex-start}.krw-chk-table th.nm{text-align:center!important;vertical-align:middle}
 .krw-chk-table td p{margin:0;white-space:pre-wrap;font-size:13.5px;line-height:1.7}
 .krw-chk-table td .empty{font-size:12.5px;color:var(--kdn-muted,#a3a7b0)}
 .krw-chk-table th.nm b{display:block;font-size:14px}.krw-chk-table th.nm small{display:block;font-size:11.5px;color:var(--kdn-muted,#8a8f99)}
