@@ -2015,7 +2015,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             </div>}
           </div>}
 
-          <div className={dashSide ? "kdr" : "kdr-off"}><div className={dashSide ? "kdr-main" : "kdr-off"}>
+          <div className={dashSide ? "kgr" : "kgr-off"}><div className={dashSide ? "kgr-main" : "kgr-off"}>
           {activeView === "combined" && unresolvedTieGroups.length > 0 && (() => {
             const tieN = unresolvedTieGroups.reduce((sum, rows) => sum + rows.length, 0);
             const filled = unresolvedTieGroups.flat().filter(row => { const t = tieScores[row.sid] || {}; return [...(t.secondItems || []), ...(t.firstItems || [])].some(v => v !== "" && v != null) || (t.manualPriority ?? "") !== ""; }).length;
@@ -2295,7 +2295,7 @@ function ResultSummaryCard({ notesOnly = false, stacked = false, rows = [], nine
       </div>}
     </section>;
   }
-  if (notesOnly) return notes.length ? <ul className="kdg-sum-notes kdr-notes">{notes.map(n => <li key={n}><AlertTriangle size={14} aria-hidden="true" />{n}</li>)}</ul> : null;
+  if (notesOnly) return notes.length ? <ul className="kdg-sum-notes kgr-notes">{notes.map(n => <li key={n}><AlertTriangle size={14} aria-hidden="true" />{n}</li>)}</ul> : null;
   return <section className={`kdg-sum${stacked ? " is-stack" : ""}`} aria-label={`${title} 요약`}>
     <div className="kdg-sum-tiles" style={{ "--n": tiles.length }}>
       {tiles.map(t => <div key={t.k} className={`kdg-tile${t.tone ? ` is-${t.tone}` : ""}`}>
@@ -2320,10 +2320,10 @@ function ResultSidePanel({ gradeSystem, grades = [], total = 0, stats = {}, rows
   const digits = combined ? 2 : 1;
   const gMax = Math.max(1, ...grades.map(item => item.count || 0));
   const achMax = achievements ? Math.max(1, ...achievements.map(item => item.count || 0)) : 1;
-  return <aside className="kdr-side" aria-label="결과 요약">
-    <section className="kdr-box">
+  return <aside className="kgr-side" aria-label="결과 요약">
+    <section className="kgr-box">
       <h3>{gradeSystem}등급제 등급컷</h3>
-      {total ? <ol className={`kdr-cuts${grades.length > 5 ? " is-9" : ""}`}>
+      {total ? <ol className={`kgr-cuts${grades.length > 5 ? " is-9" : ""}`}>
         {grades.map((item, index) => { const diff = (item.count || 0) - (item.target || 0); const pct = total ? (item.count / total) * 100 : 0; const last = index === grades.length - 1;
           return <li key={item.grade} className={`g${Math.min(index, 8)}`}><button type="button" data-kdn-bare aria-pressed={gradeFilter === String(item.grade)} onClick={() => onGrade?.(gradeFilter === String(item.grade) ? "all" : String(item.grade))}
             title={`${item.grade}등급 · ${item.count}명(${pct.toFixed(1)}%) · 기준 ${item.target}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""} · ${last ? "최저점" : "등급컷"} · 누르면 표를 이 등급만`}>
@@ -2332,17 +2332,17 @@ function ResultSidePanel({ gradeSystem, grades = [], total = 0, stats = {}, rows
             <span className="bar" aria-hidden="true"><i style={{ width: `${Math.max(3, ((item.count || 0) / gMax) * 100)}%` }} /></span>
             <span className="cnt">{item.count}<small>명</small>{diff ? <em className={diff > 0 ? "over" : "under"}>{diff > 0 ? "+" : "−"}{Math.abs(diff)}</em> : null}</span>
           </button></li>; })}
-      </ol> : <p className="kdr-empty">아직 등급을 낼 학생이 없어요</p>}
+      </ol> : <p className="kgr-empty">아직 등급을 낼 학생이 없어요</p>}
     </section>
-    {achievements && <section className="kdr-box">
+    {achievements && <section className="kgr-box">
       <h3>성취도 <small>{achievementLabel}</small></h3>
-      <ol className="kdr-ach">{achievements.map((item, index) => <li key={item.label} className={`a${item.label === "미도달" ? "x" : index}`}>
+      <ol className="kgr-ach">{achievements.map((item, index) => <li key={item.label} className={`a${item.label === "미도달" ? "x" : index}`}>
         <b>{item.label}</b><span className="bar" aria-hidden="true"><i style={{ width: `${Math.max(2, ((item.count || 0) / achMax) * 100)}%` }} /></span><span className="cnt">{item.count}<small>명</small></span>
       </li>)}</ol>
     </section>}
-    <section className="kdr-box">
+    <section className="kgr-box">
       <h3>점수 요약 <small>{maxScore}점 만점</small></h3>
-      <dl className="kdr-stats">
+      <dl className="kgr-stats">
         <div className="av"><dt>평균</dt><dd>{has ? formatScore(stats.average, digits) : "-"}</dd></div>
         <div><dt>중앙값</dt><dd>{n ? formatScore(median, digits) : "-"}</dd></div>
         <div><dt>표준편차</dt><dd>{n ? formatScore(sd, 1) : "-"}</dd></div>
@@ -2358,14 +2358,14 @@ function ResultSidePanel({ gradeSystem, grades = [], total = 0, stats = {}, rows
       const top = Math.max(1, ...bins.map(bin => bin.n));
       const gi = bin => { const e = Object.entries(bin.g).sort((x, y) => y[1] - x[1])[0]; return e ? Math.min(Number(e[0]) - 1, 8) : -1; };
       const avgAt = Math.max(0, Math.min(100, (Number(stats.average) / maxScore) * 100));
-      return <section className="kdr-box">
+      return <section className="kgr-box">
         <h3>점수 분포</h3>
-        <div className={`kdr-hist kdr-cuts-colors${grades.length > 5 ? " is-9" : ""}`} role="img" aria-label={`점수 분포: ${bins.map(bin => `${formatScore(bin.k * maxScore / 10, 0)}점대 ${bin.n}명`).join(", ")}`}>
+        <div className={`kgr-hist kgr-cuts-colors${grades.length > 5 ? " is-9" : ""}`} role="img" aria-label={`점수 분포: ${bins.map(bin => `${formatScore(bin.k * maxScore / 10, 0)}점대 ${bin.n}명`).join(", ")}`}>
           {bins.map(bin => <span key={bin.k} className={`b g${gi(bin)}`} title={`${formatScore(bin.k * maxScore / 10, 0)}~${formatScore((bin.k + 1) * maxScore / 10, 0)}점 · ${bin.n}명`}>
             <em>{bin.n || ""}</em><i style={{ height: `${(bin.n / top) * 100}%` }} /></span>)}
           {has && <u style={{ left: `${avgAt}%` }} aria-hidden="true" />}
         </div>
-        <div className="kdr-hist-ax" aria-hidden="true"><span>0</span><span>{formatScore(maxScore / 2, 0)}</span><span>{maxScore}</span></div>
+        <div className="kgr-hist-ax" aria-hidden="true">{Array.from({ length: 6 }, (_, k) => <span key={k} style={{ left: `${k * 20}%` }}>{formatScore(k * maxScore / 5, 0)}</span>)}</div>
       </section>;
     })()}
   </aside>;
@@ -2538,18 +2538,18 @@ function GradeBadge({ grade }) {
   return <span style={grade === 1 ? ui.firstGradeMark : ui.tableGrade}>{grade}등급</span>;
 }
 function CombinedTable({ rows, written, areas, onEdit }) {
-  return <table className="teacher-grade-result-table" style={ui.table}><thead><tr><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-r">환산점수</th><th className="score-head is-r">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th><th className="status-head">입력·학적</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><StudentIdentityCells row={row}/>{written.map(item => <td className="score-cell" key={item.id}>{formatScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell">{areas.length ? <><b>{formatScore(row.weightedPerformance, 2)}</b><small>{areas.map(area => formatScore(row.areaScores[area.id], 1)).join(" / ")}</small></> : <span className="none" title="수행평가 없음">-</span>}</td><td className="score-cell"><b>{formatScore(row.convertedScore, 2)}</b></td><td className="score-cell">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동{row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:<MissingState missing={row.missing} complete={row.complete}/>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
+  return <table className="teacher-grade-result-table" style={ui.table}><thead><tr><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-r">환산점수</th><th className="score-head is-r">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th><th className="status-head">입력·학적</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><StudentIdentityCells row={row}/>{written.map(item => <td className="score-cell" key={item.id}>{formatScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell">{areas.length ? <><b>{formatScore(row.weightedPerformance, 2)}</b><small>{areas.map(area => formatScore(row.areaScores[area.id], 1)).join(" / ")}</small></> : <span className="none" title="수행평가 없음">-</span>}</td><td className="score-cell"><b>{formatScore(row.convertedScore, 2)}</b></td><td className="score-cell">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:<MissingState missing={row.missing} complete={row.complete}/>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
 }
 // 수정 단추: 새 UI는 연필 아이콘만(줄마다 '수정' 글자가 반복돼 표가 답답해 보이던 것을 덜어요)
 function EditBtn({ onClick }) {
-  return isNewUi() ? <button type="button" className="student-row-edit kdr-edit" onClick={onClick} aria-label="이 학생 성적 수정" title="수정"><Pencil size={14} aria-hidden="true" /></button> : <button type="button" className="student-row-edit" onClick={onClick}>수정</button>;
+  return isNewUi() ? <button type="button" className="student-row-edit kgr-edit" onClick={onClick} aria-label="이 학생 성적 수정" title="수정"><Pencil size={14} aria-hidden="true" /></button> : <button type="button" className="student-row-edit" onClick={onClick}>수정</button>;
 }
 
 function MinimumTable({ rows, settings, minimumSettings, onEdit }) {
   return <><table className="teacher-grade-result-table teacher-grade-minimum-table" style={{...ui.table,minWidth:930}}><thead><tr><th className="student-id-head">학번</th><th className="student-name-head">이름</th><th className="kdn-hide-new">과목 유형</th><th className="score-head is-r">현재 환산</th><th className="is-m">입력 진행</th><th className="is-m">다음 시험 필요점수</th><th className="is-m">과목 출결</th><th className="is-m">최성보 판정</th><th>빠진 것</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} style={row.minimumStatus === "fail" ? ui.minimumFailRow : row.minimumStatus === "risk" ? ui.minimumRiskRow : undefined}><StudentIdentityCells row={row}/><td className="kdn-hide-new"><span style={ui.courseTypeBadge}>{settings.courseType === "common" ? "공통과목" : "선택과목"}</span></td><td className="score-cell"><b>{formatScore(Number(row.weightedWritten || 0)+Number(row.weightedPerformance || 0),2)}</b><small className="kdn-hide-new">{row.completedWeight}% 입력</small></td><td>{row.complete ? <span style={ui.okText}><Check size={12}/>완료</span> : <span className="kdn-prog"><i aria-hidden="true"><b style={{ width: `${Math.max(0, Math.min(100, row.completedWeight))}%` }} /></i>{row.completedWeight}%</span>}</td><td>{settings.courseType === "elective" ? <span style={ui.notApplicable}>적용 안 함</span> : row.needed == null ? "-" : row.needed <= 0 ? <span style={ui.okText}><Check size={12}/>현재 도달</span> : row.needed > Number(minimumSettings.nextExamMax) ? <span style={ui.failText}>미도달 확정</span> : <><b>{row.needed}점 이상</b><small>{minimumSettings.nextExamLabel}</small></>}</td><td><span style={row.attendanceStatus === "미도달" ? ui.failPill : row.attendanceStatus === "도달" ? ui.attendanceOk : ui.checkPill}>{row.attendanceStatus === "확인필요" ? "확인 필요" : row.attendanceStatus}</span></td><td><span style={{...ui.minimumStatusBadge,...(row.minimumStatus === "fail" ? ui.minimumStatusFail : row.minimumStatus === "risk" ? ui.minimumStatusRisk : row.minimumStatus === "reached" ? ui.minimumStatusReached : ui.minimumStatusCheck)}}>{row.minimumLabel}</span>{!(isNewUi() && settings.courseType === "elective") && <small>{row.academicLabel}</small>}</td><td><MissingState missing={row.missing} complete={!row.missing.length}/></td>{onEdit&&<td><button type="button" className="student-row-edit" onClick={()=>onEdit(row)}>수정</button></td>}</tr>)}</tbody></table></>;
 }
 function WrittenTable({ rows, assessment, onEdit }) {
-  return <table className="teacher-grade-result-table" style={ui.table}><thead><tr><th className="student-id-head">학번</th><th className="student-name-head">이름</th><th className="score-head">{assessment?.title || "지필"} 점수</th><th className="rank-head">석차</th><th className="rank-head">중간석차</th><th className="grade-head">등급</th><th className="status-head">상태</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""}><StudentIdentityCells row={row}/><td className="score-cell"><b>{formatScore(row.score, 1)}</b>{row.recognized && <em className="kdn-recog">인정점</em>}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank || "-"}{row.tieCount > 1 && <small title={`동석차 ${row.tieCount}명`}>동{row.tieCount}</small>}</td><td className="rank-cell is-mid">{row.midRank ?? "-"}</td><td><GradeBadge grade={row.grade}/></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:row.score == null ? <span style={ui.warnText}>{row.status || "미입력"}{onEdit && <button type="button" className="kdn-recog-btn" onClick={()=>onEdit(row)}>인정점 입력</button>}</span> : row.recognized ? <span className="kdn-recog">결시 · 인정점</span> : <span className="kdr-ok" style={isNewUi() ? undefined : ui.okText} title="정상"><Check size={isNewUi() ? 15 : 12} aria-label="정상" />{isNewUi() ? null : " 정상"}</span>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
+  return <table className="teacher-grade-result-table is-written" style={ui.table}><thead><tr><th className="student-id-head">학번</th><th className="student-name-head">이름</th><th className="score-head">{assessment?.title || "지필"} 점수</th><th className="rank-head">석차</th><th className="rank-head">중간석차</th><th className="grade-head">등급</th><th className="status-head">상태</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""}><StudentIdentityCells row={row}/><td className="score-cell"><b>{formatScore(row.score, 1)}</b>{row.recognized && <em className="kdn-recog">인정점</em>}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank || "-"}{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명`}>동석 {row.tieCount}</small>}</td><td className="rank-cell is-mid">{row.midRank ?? "-"}</td><td><GradeBadge grade={row.grade}/></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:row.score == null ? <span style={ui.warnText}>{row.status || "미입력"}{onEdit && <button type="button" className="kdn-recog-btn" onClick={()=>onEdit(row)}>인정점 입력</button>}</span> : row.recognized ? <span className="kdn-recog">결시 · 인정점</span> : <span className="kgr-ok" style={isNewUi() ? undefined : ui.okText} title="정상"><Check size={isNewUi() ? 15 : 12} aria-label="정상" />{isNewUi() ? null : " 정상"}</span>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
 }
 
 
