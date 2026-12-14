@@ -2,7 +2,7 @@
 // - 원본(kd_timetable_kv)의 자료 문서와 그 분할 조각을 '__snap__<시각>__<키>' 이름으로 그대로 복사해요.
 // - 계정 원본(kd_accounts)은 비밀번호 암호가 있어 빼요(스냅샷 문서는 화면에서 읽을 수 있으므로).
 // - 자동 백업(__bk__), 그 목록, 다른 스냅샷은 복사하지 않아요.
-// - 봉사활동 확인서 원본 조각 그림(kd_volunteer_img_)은 크고 PDF를 다시 올리면 되살아나서 빼요.
+// - 봉사활동 확인서 원본 조각 그림(kd_volunteer_img_)·PDF 원본(kd_volunteer_pdf_)은 커서 빼요(확인서 기록 자체는 들어가요).
 // - 목록(__snapindex__)에 스냅샷마다 자료 이름·크기를 적고, 오래된 스냅샷은 지워요(최근 KEEP개).
 export const SNAP_KEEP = 28; // 하루 2번 × 14일
 export const snapDocId = (snapId, key) => `__snap__${snapId}__${key}`;
@@ -17,7 +17,7 @@ export function snapIdOf(date = new Date()) {
 
 // 복사할 자료 고르기(순수 함수: 테스트용). docs: [{ id, data }]
 export const isPrivateKey = id => /^kd_accounts(__chunk__|$)/.test(id);
-export const isBulkKey = id => /^kd_volunteer_img_/.test(id);
+export const isBulkKey = id => /^kd_volunteer_(img|pdf)_/.test(id);
 export function planSnapshot(docs = []) {
   const byId = new Map(docs.map(d => [d.id, d.data]));
   const out = [];

@@ -606,6 +606,19 @@ async function saveAdmissionDocumentInFirestore(file, university, documentType, 
   };
 }
 
+// 봉사활동 확인서 PDF 원본: 나중에 읽는 방법이 나아지면 사이트에서 바로 다시 읽을 수 있게 저장해요(분할 문서)
+export async function saveVolunteerPdf(file) {
+  await ensureStorageIdentity();
+  if (file.size > 30 * 1024 * 1024) throw new Error("PDF가 30MB보다 커서 원본은 저장하지 않았어요.");
+  const dataKey = `kd_volunteer_pdf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  await writeBinaryAttachment(dataKey, file, { contentType: "application/pdf", fileName: file.name || "" }, { concurrency: 2 });
+  return dataKey;
+}
+export async function readVolunteerPdf(dataKey) {
+  await ensureStorageIdentity();
+  return readBinaryAttachment(dataKey);
+}
+
 export async function readAdmissionDocument(dataKey) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   return readBinaryAttachment(dataKey);
