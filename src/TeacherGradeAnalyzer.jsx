@@ -830,6 +830,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const differs = local && shared && !sameWorkspaceContent(local, shared);
     if (shared && !local?.dirty) {
       if (differs) backupLocal(local, "최신 학교 공동본으로 열었어요");
+      // 이 컴퓨터에서 더 나중에 고친 추정분할 컷이 있으면 그 컷을 살려요(공동본에 못 올라간 채 닫았을 때)
+      const keepCuts = Date.parse(local?.settings?.manualCutsAt || "") > (Date.parse(shared?.settings?.manualCutsAt || "") || 0);
+      if (keepCuts) { applyWorkspace({ ...shared, settings: { ...(shared.settings || {}), manualCuts: local.settings.manualCuts, manualCutsAt: local.settings.manualCutsAt } }); ancestorRef.current = { id, payload: workspacePayload(shared) }; setLocalWorkspaces(current => ({ ...current, [id]: { ...shared, settings: { ...(shared.settings || {}), manualCuts: local.settings.manualCuts, manualCutsAt: local.settings.manualCutsAt }, id, dirty: true, syncedAt: shared.updatedAt || "" } })); return true; }
       applyWorkspace(shared);
       ancestorRef.current = { id, payload: workspacePayload(shared) };
       setLocalWorkspaces(current => ({ ...current, [id]: { ...shared, id, dirty: false, syncedAt: shared.updatedAt || "" } }));
@@ -1546,6 +1549,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   }).sort((a, b) => rowSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : rowSort === "class" ? (Number(a.classNumber) || 99) - (Number(b.classNumber) || 99) || (Number(a.number) || 99) - (Number(b.number) || 99) : 0), [activeRows, activeView, classFilter, gradeFilter, minimumFilter, deferredSearch, rowSort]);
   const eligibleActiveRows = useMemo(() => activeRows.filter(row => !row.excluded), [activeRows]);
   const completeActiveRows = useMemo(() => eligibleActiveRows.filter(row => activeView === "combined" ? row.complete : activeView === "minimum" ? true : Number.isFinite(row.score)), [eligibleActiveRows, activeView]);
+  const dashSide = isNewUi() && activeView !== "minimum" && resultLook === "dashboard";
   const classes = useMemo(() => Array.from(new Set(activeRows.map(row => row.classNumber).filter(Boolean))).sort((a, b) => a - b), [activeRows]);
   const activeStats = useMemo(() => activeView === "combined"
     ? assessmentStats(completeActiveRows.map(row => row.convertedScore))
@@ -1964,7 +1968,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         {activeView === "forecast" ? <GradeForecast rows={combinedRows} written={sortedWritten} areas={uploadedAreas} plannedWritten={plannedWritten} plannedPerformance={plannedPerformance} settings={settings} weightTotal={weightTotal} /> : !activeRows.length ? <div style={ui.emptyState}><FileSpreadsheet size={30} /><b>분석할 파일을 업로드해주세요.</b><span>지필평가 파일부터 올리면 전 학급 학생 구조가 자동으로 만들어집니다.</span></div> : <>
           {!newUi && activeView === "combined" && Math.abs(weightTotal.total - 100) > 1e-9 && <div style={ui.warningBanner}><AlertTriangle size={16} /><span>반영비율 합계가 {weightTotal.total}%입니다. 100%로 맞추기 전 결과는 검토용입니다.</span></div>}
           {!newUi && activeView === "combined" && (plannedWritten.length > 0 || plannedPerformance.length > 0) && <div style={ui.warningBanner}><AlertTriangle size={16}/><span>{[...plannedWritten.map(item=>item.title),...plannedPerformance.map(item=>item.name)].filter(Boolean).join(", ")} 성적 파일이 아직 등록되지 않았습니다. 예정 반영비율은 최성보 계산과 사전 점검에 먼저 적용됩니다.</span></div>}
-          {newUi && activeView !== "minimum" ? (activeView !== "combined" && resultLook === "dashboard" ? null : <ResultSummaryCard title={activeView === "combined" ? "학기말 성적" : (selectedWritten?.title || "지필평가")} stats={activeStats} eligible={eligibleActiveRows.length} excluded={activeRows.length - eligibleActiveRows.length}
+          {newUi && activeView !== "minimum" ? (activeView !== "combined" && resultLook === "dashboard" ? null : <ResultSummaryCard notesOnly={resultLook === "dashboard"} title={activeView === "combined" ? "학기말 성적" : (selectedWritten?.title || "지필평가")} stats={activeStats} eligible={eligibleActiveRows.length} excluded={activeRows.length - eligibleActiveRows.length}
             pending={activeView === "combined" ? eligibleActiveRows.filter(row => !row.complete).length : 0} maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} digits={activeView === "combined" ? 2 : 1}
             notes={activeView === "combined" ? [
               ...(Math.abs(weightTotal.total - 100) > 1e-9 ? [`반영비율 합계가 ${weightTotal.total}%예요 · 100%로 맞추기 전에는 검토용이에요`] : []),
@@ -1996,11 +2000,6 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} gradeSystem={settings.gradeSystem} written={sortedWritten} combined={activeView === "combined"} title={activeView === "combined" ? "학기말 환산 점수" : `${selectedWritten?.title || "지필"} 점수`} />}
           {newUi && activeView !== "minimum" && resultLook === "lookup" && <ResultStudentLookup rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} cutoffs={gradeDistribution} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} gradeSystem={settings.gradeSystem} onEdit={readOnlyWorkspace ? null : openStudentEditor} />}
-          {newUi && activeView !== "minimum" && resultLook === "dashboard" && <div className={`kdg-grid${activeView === "combined" ? "" : " is-written"}`}>
-            <section className="kdg-card" aria-label="등급 분포"><header><h3>{settings.gradeSystem}등급제 등급컷</h3></header><GradeLadder rows={gradeDistribution} total={completeActiveRows.length} gradeSystem={settings.gradeSystem} /></section>
-            {activeView !== "combined" && <ResultSummaryCard stacked rows={completeActiveRows} nine={Number(settings.gradeSystem) === 9} title={selectedWritten?.title || "지필평가"} stats={activeStats} eligible={eligibleActiveRows.length} excluded={activeRows.length - eligibleActiveRows.length} maxScore={Number(selectedWritten?.maxScore) || 100} digits={1} />}
-            {activeView === "combined" && <section className="kdg-card" aria-label="성취도 분포"><header><h3>성취도 분포</h3><span>{settings.achievementMode === "fixed" ? "고정분할" : "추정분할"}</span></header><AchievementLadder rows={achievementDistribution} total={completeActiveRows.length} mode={settings.achievementMode} settings={settings} /></section>}
-          </div>}
           {activeView !== "minimum" && !newUi && <div style={ui.summaryGrid}>
             <div style={ui.summaryPanel}><div style={ui.summaryTitle}><BarChart3 size={16} /> {settings.gradeSystem}등급제 등급컷{newUi && <small className="kdn-cutcards-hint">막대 길이 = 실제 인원 · 기준 = 수강자 × 비율(반올림)</small>}</div>{newUi ? <GradeCutCards rows={gradeDistribution} total={completeActiveRows.length}/> : <GradeCutoffTable rows={gradeDistribution} total={completeActiveRows.length}/>}<p className="kdn-hide-new" style={ui.quotaNote}>누적 인원은 수강자수×등급 비율을 반올림하며, 경계에 동점자가 걸리면 해당 동점자 전체를 다음 등급으로 넘깁니다.</p></div>
             {activeView === "combined" && <div style={ui.summaryPanel}><div style={ui.summaryTitle}><PieChart size={16} /> 성취도 분포</div><AchievementDonut rows={achievementDistribution} total={completeActiveRows.length} mode={settings.achievementMode} settings={settings}/></div>}
@@ -2015,6 +2014,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             </div>}
           </div>}
 
+          <div className={dashSide ? "kdr" : "kdr-off"}><div className={dashSide ? "kdr-main" : "kdr-off"}>
           {activeView === "combined" && unresolvedTieGroups.length > 0 && (() => {
             const tieN = unresolvedTieGroups.reduce((sum, rows) => sum + rows.length, 0);
             const filled = unresolvedTieGroups.flat().filter(row => { const t = tieScores[row.sid] || {}; return [...(t.secondItems || []), ...(t.firstItems || [])].some(v => v !== "" && v != null) || (t.manualPriority ?? "") !== ""; }).length;
@@ -2050,7 +2050,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               </tr>))}</tbody></table></div></div>
           </details>}
 
-          {newUi && activeView !== "minimum" && resultLook !== "lookup" && gradeDistribution.length > 0 && <div className="kdg-gtabs" role="group" aria-label="등급별로 보기">
+          {newUi && activeView !== "minimum" && resultLook !== "lookup" && !dashSide && gradeDistribution.length > 0 && <div className="kdg-gtabs" role="group" aria-label="등급별로 보기">
             <button type="button" data-kdn-bare aria-pressed={gradeFilter === "all"} onClick={() => setGradeFilter("all")}>전체<em>{completeActiveRows.length}</em></button>
             {gradeDistribution.map((item, index) => <button key={item.grade} type="button" data-kdn-bare aria-pressed={gradeFilter === String(item.grade)} className={`c${Math.min(index, 8)}${gradeDistribution.length > 5 ? " is-9" : ""}`} onClick={() => setGradeFilter(String(item.grade))}><i aria-hidden="true" />{item.grade}등급<em>{item.count}</em></button>)}
           </div>}
@@ -2067,6 +2067,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           : !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>
             {activeView === "combined" ? <CombinedTable rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : activeView === "minimum" ? <MinimumTable rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rows={filteredRows} assessment={selectedWritten} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}
+          </div>{dashSide && <ResultSidePanel gradeSystem={settings.gradeSystem} grades={gradeDistribution} total={completeActiveRows.length} stats={activeStats} rows={completeActiveRows} combined={activeView === "combined"} eligible={eligibleActiveRows.length}
+            achievements={activeView === "combined" ? achievementDistribution : null} achievementLabel={settings.achievementMode === "fixed" ? "고정분할" : "추정분할"} maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)}
+            gradeFilter={gradeFilter} onGrade={setGradeFilter} />}</div>
         </>}
         {newUi && <div className="kdn-step-next"><button type="button" className="kdn-step-prev" onClick={() => setCalcStep(2)}>‹ 이전</button><span style={{flex:1}} /></div>}
       </section>
@@ -2245,7 +2248,7 @@ const FORECAST_CSS = `.kdn-fc{display:grid;gap:12px}
 .kdn-fc-h{margin:6px 0 0;font-size:14px}
 .kdn-fc-list{border:1px solid var(--kdn-line,#e5e7eb);border-radius:12px;padding:0 12px}.kdn-fc-list summary{padding:10px 0;cursor:pointer;font-weight:800;font-size:13.5px}.kdn-fc-list table{margin-bottom:12px}`;
 // ── 결과 요약 카드(새 UI): 산출 진행 · 평균 · 최고 · 최저를 한 상자에, 빠진 파일·비율 경고도 상자 안 한 줄로 ──
-function ResultSummaryCard({ stacked = false, rows = [], nine = false, title, stats, eligible, excluded = 0, pending = 0, maxScore = 100, digits = 1, notes = [] }) {
+function ResultSummaryCard({ notesOnly = false, stacked = false, rows = [], nine = false, title, stats, eligible, excluded = 0, pending = 0, maxScore = 100, digits = 1, notes = [] }) {
   const done = eligible ? Math.round((stats.count / eligible) * 100) : 0;
   const avgPct = stats.count ? Math.max(0, Math.min(100, (Number(stats.average) / maxScore) * 100)) : 0;
   const tiles = [
@@ -2291,6 +2294,7 @@ function ResultSummaryCard({ stacked = false, rows = [], nine = false, title, st
       </div>}
     </section>;
   }
+  if (notesOnly) return notes.length ? <ul className="kdg-sum-notes kdr-notes">{notes.map(n => <li key={n}><AlertTriangle size={14} aria-hidden="true" />{n}</li>)}</ul> : null;
   return <section className={`kdg-sum${stacked ? " is-stack" : ""}`} aria-label={`${title} 요약`}>
     <div className="kdg-sum-tiles" style={{ "--n": tiles.length }}>
       {tiles.map(t => <div key={t.k} className={`kdg-tile${t.tone ? ` is-${t.tone}` : ""}`}>
@@ -2302,6 +2306,51 @@ function ResultSummaryCard({ stacked = false, rows = [], nine = false, title, st
     </div>
     {notes.length > 0 && <ul className="kdg-sum-notes">{notes.map(n => <li key={n}><AlertTriangle size={14} aria-hidden="true" />{n}</li>)}</ul>}
   </section>;
+}
+// ── 결과 요약 곁 칸(새 UI · 요약 보기): 표 옆에 붙는 좁은 칸. 등급컷(컷 숫자는 등급 색) · 점수 요약 · 성취도.
+// 예전엔 요약 카드 두 개를 표 위에 세로로 쌓아서 표가 화면 아래로 밀렸어요. 이제 표는 맨 위부터, 요약은 옆에 붙어 따라와요.
+function ResultSidePanel({ gradeSystem, grades = [], total = 0, stats = {}, rows = [], combined = false, eligible = 0, achievements = null, achievementLabel = "", maxScore = 100, gradeFilter = "all", onGrade }) {
+  const vals = rows.map(row => Number(combined ? row.convertedScore : row.score)).filter(Number.isFinite).sort((x, y) => x - y);
+  const n = vals.length;
+  const median = n ? (n % 2 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2) : null;
+  const mean = n ? vals.reduce((t, v) => t + v, 0) / n : 0;
+  const sd = n ? Math.sqrt(vals.reduce((t, v) => t + (v - mean) ** 2, 0) / n) : null;
+  const has = stats.count > 0;
+  const digits = combined ? 2 : 1;
+  const gMax = Math.max(1, ...grades.map(item => item.count || 0));
+  const achMax = achievements ? Math.max(1, ...achievements.map(item => item.count || 0)) : 1;
+  return <aside className="kdr-side" aria-label="결과 요약">
+    <section className="kdr-box">
+      <h3>{gradeSystem}등급제 등급컷</h3>
+      {total ? <ol className={`kdr-cuts${grades.length > 5 ? " is-9" : ""}`}>
+        {grades.map((item, index) => { const diff = (item.count || 0) - (item.target || 0); const pct = total ? (item.count / total) * 100 : 0; const last = index === grades.length - 1;
+          return <li key={item.grade} className={`g${Math.min(index, 8)}`}><button type="button" data-kdn-bare aria-pressed={gradeFilter === String(item.grade)} onClick={() => onGrade?.(gradeFilter === String(item.grade) ? "all" : String(item.grade))}
+            title={`${item.grade}등급 · ${item.count}명(${pct.toFixed(1)}%) · 기준 ${item.target}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""} · ${last ? "최저점" : "등급컷"} · 누르면 표를 이 등급만`}>
+            <span className="gd">{item.grade}</span>
+            <b className="cut">{item.min == null ? "-" : formatScore(item.min, 2)}</b>
+            <span className="bar" aria-hidden="true"><i style={{ width: `${Math.max(3, ((item.count || 0) / gMax) * 100)}%` }} /></span>
+            <span className="cnt">{item.count}<small>명</small>{diff ? <em className={diff > 0 ? "over" : "under"}>{diff > 0 ? "+" : "−"}{Math.abs(diff)}</em> : null}</span>
+          </button></li>; })}
+      </ol> : <p className="kdr-empty">아직 등급을 낼 학생이 없어요</p>}
+    </section>
+    {achievements && <section className="kdr-box">
+      <h3>성취도 <small>{achievementLabel}</small></h3>
+      <ol className="kdr-ach">{achievements.map((item, index) => <li key={item.label} className={`a${item.label === "미도달" ? "x" : index}`}>
+        <b>{item.label}</b><span className="bar" aria-hidden="true"><i style={{ width: `${Math.max(2, ((item.count || 0) / achMax) * 100)}%` }} /></span><span className="cnt">{item.count}<small>명</small></span>
+      </li>)}</ol>
+    </section>}
+    <section className="kdr-box">
+      <h3>점수 요약 <small>{maxScore}점 만점</small></h3>
+      <dl className="kdr-stats">
+        <div className="av"><dt>평균</dt><dd>{has ? formatScore(stats.average, digits) : "-"}</dd></div>
+        <div><dt>중앙값</dt><dd>{n ? formatScore(median, digits) : "-"}</dd></div>
+        <div><dt>표준편차</dt><dd>{n ? formatScore(sd, 1) : "-"}</dd></div>
+        <div><dt>최저</dt><dd>{has ? formatScore(stats.min, digits) : "-"}</dd></div>
+        <div><dt>최고</dt><dd>{has ? formatScore(stats.max, digits) : "-"}</dd></div>
+        <div><dt>산출</dt><dd>{stats.count || 0}<small>/{eligible}</small></dd></div>
+      </dl>
+    </section>
+  </aside>;
 }
 // ── 등급 사다리(새 UI): 등급 배지 · 인원 막대(세로선 = 기준 인원) · 등급컷 ──
 function GradeLadder({ rows, total, gradeSystem = 5 }) {
@@ -2450,7 +2499,7 @@ function ManualCutInputs({ settings, setSettings, disabled = false }) {
   const fields = [
     ["ab", "A/B"], ["bc", "B/C"], ["cd", "C/D"], ["de", "D/E"], ...(settings.courseType === "common" ? [["ei", "E/미도달"]] : []),
   ];
-  return <div className="tg-cut"><div className="tg-cut-note" style={ui.manualCutNote}>NEIS 추정분할점수를 입력하세요. 아직 없으면 비워 두고 결과를 먼저 볼 수 있어요(성취도는 '-').</div><div className="tg-cut-grid" style={ui.cutGrid}>{fields.map(([key, label]) => <label key={key}><span>{label}</span><input type="number" step="0.01" value={settings.manualCuts?.[key] ?? ""} disabled={disabled} onChange={event => setSettings(current => ({ ...current, manualCuts: { ...current.manualCuts, [key]: event.target.value } }))} /></label>)}</div></div>;
+  return <div className="tg-cut"><div className="tg-cut-note" style={ui.manualCutNote}>NEIS 추정분할점수를 입력하세요. 아직 없으면 비워 두고 결과를 먼저 볼 수 있어요(성취도는 '-').</div><div className="tg-cut-grid" style={ui.cutGrid}>{fields.map(([key, label]) => <label key={key}><span>{label}</span><input type="number" step="0.01" value={settings.manualCuts?.[key] ?? ""} disabled={disabled} onChange={event => setSettings(current => ({ ...current, manualCuts: { ...current.manualCuts, [key]: event.target.value }, manualCutsAt: new Date().toISOString() }))} /></label>)}</div></div>;
 }
 function EmptyLine({ children }) { return <div style={ui.emptyLine}>{children}</div>; }
 function MetricCard({ label, value, caption, danger }) { return <div className="teacher-grade-metric-card" style={{ ...ui.metricCard, ...(danger ? ui.metricDanger : {}) }}><span>{label}</span><strong>{value}</strong><small>{caption}</small></div>; }

@@ -59,3 +59,14 @@ test("함께 작업 중: 최근 2분, 나 제외", () => {
   const presence = { ws: { me: { name: "나", at: "2026-10-11T02:59:30Z" }, t1: { name: "김", at: "2026-10-11T02:59:00Z" }, t2: { name: "이", at: "2026-10-11T02:50:00Z" } } };
   assert.deepEqual(activeEditors(presence, "ws", "me", now).map(item => item.name), ["김"]);
 });
+
+test("추정분할 컷은 더 최근에 고친 쪽을 지켜요(옛 공동본과 합쳐도 되돌아가지 않음)", () => {
+  const ancestor = { settings: { manualCuts: { ab: "90", bc: "80" }, achievementMode: "manual" } };
+  const mine = { settings: { manualCuts: { ab: "86.4", bc: "71.2" }, manualCutsAt: "2026-12-14T03:00:00.000Z", achievementMode: "manual" } };
+  const theirs = { settings: { manualCuts: { ab: "90", bc: "80" }, achievementMode: "manual", gradeSystem: 5 } };
+  const { merged } = mergeWorkspacePayload(null, mine, theirs);
+  assert.deepEqual(merged.settings.manualCuts, { ab: "86.4", bc: "71.2" });
+  const later = { settings: { manualCuts: { ab: "88", bc: "75" }, manualCutsAt: "2026-12-14T04:00:00.000Z" } };
+  assert.deepEqual(mergeWorkspacePayload(ancestor, mine, later).merged.settings.manualCuts, { ab: "88", bc: "75" });
+  assert.deepEqual(mergeWorkspacePayload(ancestor, ancestor, theirs).merged.settings.manualCuts, { ab: "90", bc: "80" });
+});

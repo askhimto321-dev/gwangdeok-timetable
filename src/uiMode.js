@@ -5211,6 +5211,61 @@ const SHARED_NEW_CSS = `
   :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now small{color:#14171c}:root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now i{border-color:var(--t);background:var(--t);color:#14171c}
   :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .go{color:#14171c}:root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .go:hover{background:color-mix(in srgb,var(--t) 85%,#fff);color:#14171c}
   @media (prefers-reduced-motion:reduce){:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go,:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go svg,:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button{transition:none}:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go:hover svg{transform:none}}
+  /* 성적 산출 결과 틀: 표(왼쪽, 맨 위부터) + 요약 곁 칸(오른쪽, 따라옴). 새 이름(kdr-)이라 예전 덮어쓰기 규칙과 섞이지 않아요 */
+  .kdr{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:16px;align-items:start}
+  .kdr-off{display:contents}
+  .kdr-main{min-width:0;display:grid;gap:10px;align-content:start}
+  .kdr-main>*{margin-top:0!important;margin-bottom:0!important}
+  @media (max-width:1100px){.kdr{grid-template-columns:minmax(0,1fr)}.kdr-side{order:-1;position:static!important}}
+  .kdr-side{position:sticky;top:76px;display:grid;gap:10px;font-family:"Pretendard",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .kdr-box{padding:12px 12px 10px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:12px;background:var(--kdn-surface,#fff)}
+  .kdr-box h3{display:flex;align-items:baseline;gap:6px;margin:0 0 8px;font-size:14px;font-weight:700;color:var(--kdn-ink,#191f28)}
+  .kdr-box h3 small{font-size:12.5px;font-weight:600;color:var(--kdn-muted,#6b7684)}
+  .kdr-cuts,.kdr-ach{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  .kdr-cuts{--c0:#1e3a8a;--c1:#2457c5;--c2:#0e7c86;--c3:#a15c00;--c4:#6b7684;--b0:#1e3a8a;--b1:#2f6bdc;--b2:#14a0aa;--b3:#e0a030;--b4:#aab2bd}
+  .kdr-cuts.is-9{--c0:#1e3a8a;--c1:#2457c5;--c2:#3b74d6;--c3:#0e7c86;--c4:#13804f;--c5:#a15c00;--c6:#b45309;--c7:#6b7684;--c8:#8b95a1;--b5:#e0a030;--b6:#e58a3a;--b7:#aab2bd;--b8:#c5cbd3}
+  .kdr-cuts button{display:grid;grid-template-columns:24px 64px minmax(0,1fr) 52px;align-items:center;gap:8px;width:100%;height:34px;padding:0 6px;border:0;border-radius:8px;background:transparent;font:inherit;color:var(--kdn-ink);text-align:left;cursor:pointer;transition:background-color .15s}
+  .kdr-cuts button:hover{background:var(--kdn-surface-2,#f6f7f9)}
+  .kdr-cuts button[aria-pressed="true"]{background:color-mix(in srgb,var(--cc) 10%,var(--kdn-surface,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 40%,transparent)}
+  .kdr-cuts li{--cc:var(--c0);--bb:var(--b0)}
+  .kdr-cuts li.g0{--cc:var(--c0);--bb:var(--b0,var(--c0))}.kdr-cuts li.g1{--cc:var(--c1);--bb:var(--b1,var(--c1))}.kdr-cuts li.g2{--cc:var(--c2);--bb:var(--b2,var(--c2))}.kdr-cuts li.g3{--cc:var(--c3);--bb:var(--b3,var(--c3))}.kdr-cuts li.g4{--cc:var(--c4);--bb:var(--b4,var(--c4))}.kdr-cuts li.g5{--cc:var(--c5);--bb:var(--b5,var(--c5))}.kdr-cuts li.g6{--cc:var(--c6);--bb:var(--b6,var(--c6))}.kdr-cuts li.g7{--cc:var(--c7);--bb:var(--b7,var(--c7))}.kdr-cuts li.g8{--cc:var(--c8);--bb:var(--b8,var(--c8))}
+  .kdr-cuts .gd{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--cc);color:#fff;font-size:12.5px;font-weight:800}
+  .kdr-cuts .cut{font-size:17px;font-weight:800;color:var(--cc);text-align:right;letter-spacing:-.01em}
+  .kdr-cuts .bar,.kdr-ach .bar{height:6px;border-radius:3px;background:var(--kdn-surface-2,#eef0f3);overflow:hidden}
+  .kdr-cuts .bar i,.kdr-ach .bar i{display:block;height:100%;border-radius:3px;background:var(--bb)}
+  .kdr-cuts .cnt,.kdr-ach .cnt{font-size:13px;font-weight:700;color:var(--kdn-ink-soft);text-align:right;white-space:nowrap}
+  .kdr-cuts .cnt small,.kdr-ach .cnt small{font-size:11.5px;font-weight:600;margin-left:1px}
+  .kdr-cuts .cnt em{display:block;font-style:normal;font-size:11px;font-weight:800;line-height:1}.kdr-cuts .cnt em.over{color:#b42318}.kdr-cuts .cnt em.under{color:#2457c5}
+  .kdr-ach li{display:grid;grid-template-columns:44px minmax(0,1fr) 52px;align-items:center;gap:8px;height:28px;padding:0 6px;--bb:#13804f}
+  .kdr-ach b{font-size:13.5px;font-weight:800;color:var(--kdn-ink)}
+  .kdr-ach li.a1{--bb:#2f9e6a}.kdr-ach li.a2{--bb:#79c29b}.kdr-ach li.a3{--bb:#e0a030}.kdr-ach li.a4{--bb:#e58a3a}.kdr-ach li.ax{--bb:#d92d3f}
+  .kdr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border:1px solid var(--kdn-line,#e5e8eb);border-radius:10px;overflow:hidden}
+  .kdr-stats>div{display:grid;gap:1px;justify-items:center;padding:6px 4px;border-left:1px solid var(--kdn-line,#e5e8eb);border-top:1px solid var(--kdn-line,#e5e8eb)}
+  .kdr-stats>div:nth-child(3n+1){border-left:0}.kdr-stats>div:nth-child(-n+3){border-top:0}
+  .kdr-stats dt{font-size:12px;font-weight:600;color:var(--kdn-muted,#6b7684)}
+  .kdr-stats dd{margin:0;font-size:16px;font-weight:800;color:var(--kdn-ink)}.kdr-stats dd small{font-size:11.5px;font-weight:600;color:var(--kdn-muted)}
+  .kdr-stats .av dd{color:#c2410c}
+  html:root body .kdn-app .kdn-gbadge{min-width:46px!important;padding:2px 8px!important;font-size:12.5px!important}
+  html:root body .kdn-app .kdn-gbadge.g1{background:#1e3a8a!important;color:#fff!important}html:root body .kdn-app .kdn-gbadge.g2{background:#2457c5!important;color:#fff!important}html:root body .kdn-app .kdn-gbadge.g3{background:#d9f0f1!important;color:#0b6870!important}html:root body .kdn-app .kdn-gbadge.g4{background:#fbefd9!important;color:#8a4b00!important}html:root body .kdn-app .kdn-gbadge.g5{background:#eef0f3!important;color:#4e5968!important}
+  html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g1{background:#9db8ff!important;color:#0f1420!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g2{background:#6f95ec!important;color:#0f1420!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g3{background:#163a3e!important;color:#7fdbe2!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g4{background:#3a2c14!important;color:#f2c26b!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g5{background:#262b33!important;color:#b8c1cc!important}
+  .kdr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
+  .kdr-notes{margin:0!important}
+  [data-kd-ui="dark"] .kdr-box{background:#14171c;border-color:#2c323b}
+  [data-kd-ui="dark"] .kdr-cuts{--c0:#9db8ff;--c1:#86a9f5;--c2:#5ccfd8;--c3:#f2c26b;--c4:#a3adba;--b0:#9db8ff;--b1:#6f95ec;--b2:#3fb6c0;--b3:#e0a030;--b4:#6b7684}
+  [data-kd-ui="dark"] .kdr-cuts .gd{color:#0f1420}
+  [data-kd-ui="dark"] .kdr-stats .av dd{color:#ff9a63}
+  @media (prefers-reduced-motion:reduce){.kdr-cuts button{transition:none}}
+  /* 성적 산출 결과(요약·표): 주황 일색 → 등급은 파랑 단계 한 줄, 주황은 평균 표시 하나만. 줄 높이·글자를 다른 탭 크기로 줄이고, 표는 내용 너비만큼 */
+  html:root[data-kd-ui="dark"] body .kdn-app .kdg-ladder2 :is(.c0,.c1) :is(.gd,.track b.in){color:#0f1a33!important}html:root[data-kd-ui="dark"] body .kdn-app .kdg-ladder2 :is(.c2,.c3,.c4) :is(.gd,.track b.in){color:#eef2ff!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table{width:auto!important;min-width:min(100%,880px)!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th{padding:8px 16px!important;font-size:12.5px!important;background:var(--kdn-surface-2)!important;color:var(--kdn-ink-soft)!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th.score-head{color:#1f4fa3!important}html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th.score-head{color:#9db8ff!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td{padding:7px 16px!important;font-size:13.5px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table :is(th.score-head,td.score-cell,th.rank-head,td.rank-cell){min-width:0!important;width:auto!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td.score-cell b{font-size:15px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td.rank-cell{font-size:14px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td.student-name-cell b{font-size:14px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td.student-id-cell b{font-size:13px!important}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-hlink{border-radius:999px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-dock-tag{border-radius:999px;padding:3px 10px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-console{border-radius:12px!important}
