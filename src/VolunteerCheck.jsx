@@ -197,7 +197,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
           const { form, rowMap } = mergeReread(saved, { ...rec, rows });
           const imgs = { preview: rec.preview || "", rows: {} };
           form.rows.forEach((r, i) => { const ni = rowMap[i]; const crop = ni != null ? rows[ni]?.crop : null; if (crop) imgs.rows[i] = crop; });
-          merged.push({ id: saved.id, form: { ...form, hasImg: true, pdfKey: saved.pdfKey || pdfKeyOf[rec.file] || "" }, imgs });
+          merged.push({ id: saved.id, form: { ...form, hasImg: true, pdfKey: pdfKeyOf[rec.file] || saved.pdfKey || "", file: rec.file || saved.file, page: rec.page || saved.page }, imgs });
           return;
         }
         setPending(cur => [...cur, { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "" }]);
@@ -226,15 +226,31 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   };
 
   const savePending = async () => {
-    const clean = pending.map(({ preview, ...form }) => ({ ...form, hasImg: !!(preview || form.rows.some(r => r.crop)), rows: form.rows.map(({ crop, box, conf, ...row }) => row), savedAt: Date.now(), by }));
-    const images = pending.filter(f => f.preview || f.rows.some(r => r.crop)).map(f => [f.id, { preview: f.preview || "", rows: Object.fromEntries(f.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
     const sig = f => `${String(f.content).replace(/\s/g, "")}|${f.start}|${f.end}|${f.rows.filter(r => !r.struck).map(r => studentKey(r.grade, r.cls, r.no)).sort().join(",")}`;
-    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur, forms: [...cur.forms, ...clean.filter(f => !have.has(sig(f)))] }; });
+    // 이미 저장된 확인서와 같은 것(같은 내용·날짜·학생)은 새로 넣지 않고 그 확인서에 이어 붙여요: 원본 PDF · 사진 · 파일 이름,
+    // 손대지 않은 줄은 새로 읽은 값으로(고치거나 확인한 줄은 그대로)
+    const existingOf = p => doc.forms.find(o => sig(o) === sig(p) || (p.file && o.file === p.file && o.page === p.page));
+    const fresh = [], linked = [], images = [];
+    pending.forEach(p => {
+      const old = existingOf(p);
+      if (old) {
+        const { form, rowMap } = mergeReread(old, p);
+        const rows = {}; form.rows.forEach((r, i) => { const ni = rowMap[i]; const crop = ni != null ? p.rows[ni]?.crop : null; if (crop) rows[i] = crop; });
+        linked.push({ ...form, hasImg: !!(p.preview || Object.keys(rows).length) || old.hasImg, pdfKey: p.pdfKey || old.pdfKey || "", file: p.file || old.file, page: p.page || old.page });
+        if (p.preview || Object.keys(rows).length) images.push([old.id, { preview: p.preview || "", rows }]);
+        return;
+      }
+      const { preview, ...form } = p;
+      fresh.push({ ...form, hasImg: !!(preview || form.rows.some(r => r.crop)), rows: form.rows.map(({ crop, box, conf, ...row }) => row), savedAt: Date.now(), by });
+      if (preview || p.rows.some(r => r.crop)) images.push([p.id, { preview: preview || "", rows: Object.fromEntries(p.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
+    });
+    const byId = new Map(linked.map(f => [f.id, f]));
+    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur, forms: [...cur.forms.map(f => byId.get(f.id) || f), ...fresh.filter(f => !have.has(sig(f)))] }; });
     if (ok && images.length) {
       // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
       for (let i = 0; i < images.length; i += 6) await Promise.all(images.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); }));
     }
-    if (ok) { const dup = clean.length - clean.filter(f => !doc.forms.some(o => sig(o) === sig(f))).length; showToast(`확인서 ${clean.length - dup}장을 저장했어요.${dup ? ` (이미 있는 ${dup}장은 건너뜀)` : ""}`); setPending([]); setView("students"); }
+    if (ok) { showToast(`확인서 ${fresh.length}장을 새로 저장했어요.${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]); setView("students"); }
   };
 
   // 선생님이 고친 확인서·줄은 표시(edited)해 두고, 다시 읽어도 그대로 둬요
@@ -503,8 +519,14 @@ function SavedFiles({ doc, canEdit, busy, onRereadOne }) {
   const [opening, setOpening] = useState("");
   const names = new Map();
   (doc.pdfs || []).forEach(p => names.set(p.name, { name: p.name, pdf: p, forms: 0, at: p.at, by: p.by }));
-  doc.forms.forEach(f => { if (!f.file) return; const it = names.get(f.file) || { name: f.file, pdf: null, forms: 0, at: f.savedAt, by: f.by }; it.forms++; if (!it.at || (f.savedAt && f.savedAt < it.at)) it.at = it.at || f.savedAt; names.set(f.file, it); });
-  const list = [...names.values()].sort((a, b) => (b.at || 0) - (a.at || 0));
+  // 확인서는 붙은 원본 PDF(pdfKey)로 먼저 세고, 원본이 없으면 파일 이름으로(다시 읽은 확인서는 처음 올린 이름을 갖고 있을 수 있어요)
+  const byKey = new Map((doc.pdfs || []).map(p => [p.key, names.get(p.name)]));
+  doc.forms.forEach(f => {
+    const viaKey = f.pdfKey && byKey.get(f.pdfKey);
+    if (viaKey) { viaKey.forms++; return; }
+    if (!f.file) return; const it = names.get(f.file) || { name: f.file, pdf: null, forms: 0, at: f.savedAt, by: f.by }; it.forms++; if (!it.at) it.at = f.savedAt; names.set(f.file, it);
+  });
+  const list = [...names.values()].filter(it => it.pdf || it.forms > 0).sort((a, b) => (b.at || 0) - (a.at || 0));
   const open = async p => {
     setOpening(p.key);
     try { const blob = await readVolunteerPdf(p.key); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = p.name; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 4000); }
