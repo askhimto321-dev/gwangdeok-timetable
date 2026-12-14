@@ -411,7 +411,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [activeView, setActiveView] = useState("combined");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
-  const [classFilter, setClassFilter] = useState(homeroomClass ? String(homeroomClass) : "all");
+  const [classFilter, setClassFilter] = useState("all");
   const [gradeFilter, setGradeFilter] = useState("all");
   // 결과표 정렬: 석차순(기본) · 학번순 · 반·번호순. 브라우저에 기억합니다.
   const [rowSort, setRowSortState] = useState(() => { try { return ["rank", "sid", "class"].includes(localStorage.getItem("kd_grade_row_sort")) ? localStorage.getItem("kd_grade_row_sort") : "rank"; } catch { return "rank"; } });
@@ -785,7 +785,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     setStudentOverrides(normalized.studentOverrides || {});
     setStudentEditor(null);
     setActiveView((normalized.written || []).slice().sort((a, b) => writtenOrder(a) - writtenOrder(b))[0]?.id || "combined");
-    setClassFilter(homeroomClass ? String(homeroomClass) : "all");
+    setClassFilter("all");
     setGradeFilter("all");
     setMinimumFilter("all");
     setSearch("");
@@ -895,7 +895,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       subject: nextSubject,
     };
     setSelectedLocalId(""); setSelectedSharedId(""); setWritten([]); setPerformance([]); setSettings(fresh.settings); setTieScores({}); setStudentOverrides({}); setStudentEditor(null);
-    setActiveView("combined"); setClassFilter(homeroomClass ? String(homeroomClass) : "all"); setGradeFilter("all"); setMinimumFilter("all"); setSearch(""); setUploadMessages([]);
+    setActiveView("combined"); setClassFilter("all"); setGradeFilter("all"); setMinimumFilter("all"); setSearch(""); setUploadMessages([]);
   };
   const deleteLocalWorkspaceById = item => {
     const id = item?.id;
@@ -2350,6 +2350,23 @@ function ResultSidePanel({ gradeSystem, grades = [], total = 0, stats = {}, rows
         <div><dt>산출</dt><dd>{stats.count || 0}<small>/{eligible}</small></dd></div>
       </dl>
     </section>
+    {n > 0 && (() => {
+      // 점수 분포(10칸): 막대 색 = 그 칸에 가장 많은 등급, 점선 = 평균
+      const bins = Array.from({ length: 10 }, (_, k) => ({ k, n: 0, g: {} }));
+      rows.forEach(row => { const v = Number(combined ? row.convertedScore : row.score); if (!Number.isFinite(v)) return; const k = Math.max(0, Math.min(9, Math.floor((v / maxScore) * 10))); bins[k].n += 1; const g = Number(row.grade); if (g) bins[k].g[g] = (bins[k].g[g] || 0) + 1; });
+      const top = Math.max(1, ...bins.map(bin => bin.n));
+      const gi = bin => { const e = Object.entries(bin.g).sort((x, y) => y[1] - x[1])[0]; return e ? Math.min(Number(e[0]) - 1, 8) : -1; };
+      const avgAt = Math.max(0, Math.min(100, (Number(stats.average) / maxScore) * 100));
+      return <section className="kdr-box">
+        <h3>점수 분포</h3>
+        <div className={`kdr-hist kdr-cuts-colors${grades.length > 5 ? " is-9" : ""}`} role="img" aria-label={`점수 분포: ${bins.map(bin => `${formatScore(bin.k * maxScore / 10, 0)}점대 ${bin.n}명`).join(", ")}`}>
+          {bins.map(bin => <span key={bin.k} className={`b g${gi(bin)}`} title={`${formatScore(bin.k * maxScore / 10, 0)}~${formatScore((bin.k + 1) * maxScore / 10, 0)}점 · ${bin.n}명`}>
+            <em>{bin.n || ""}</em><i style={{ height: `${(bin.n / top) * 100}%` }} /></span>)}
+          {has && <u style={{ left: `${avgAt}%` }} aria-hidden="true" />}
+        </div>
+        <div className="kdr-hist-ax" aria-hidden="true"><span>0</span><span>{formatScore(maxScore / 2, 0)}</span><span>{maxScore}</span></div>
+      </section>;
+    })()}
   </aside>;
 }
 // ── 등급 사다리(새 UI): 등급 배지 · 인원 막대(세로선 = 기준 인원) · 등급컷 ──
