@@ -1,27 +1,29 @@
 // 브라우저에서 확인서 PDF·사진을 읽어요(파일은 서버로 보내지 않고 이 컴퓨터 안에서만 처리).
-import { toGray, findSkew, rotate, locateForm, readForm, formRecord } from "./volunteerOcr.js";
+import { toGray, findSkew, rotate, locateForm, readForm, formRecord, readDigitCell } from "./volunteerOcr.js";
+import { DIGIT_PROTOS } from "./volunteerDigits.js";
 
 const OCR_BASE = "/ocr";
 const TARGET_W = 1654; // A4 200dpi 너비
 
 let workersPromise = null;
+// 글자(머리칸·이름)는 한국어 모델 일꾼 여럿이 나눠 읽어요. 숫자 칸은 글자 모양 비교로 바로 읽어서 OCR을 쓰지 않아요
+const WORKERS = Math.max(2, Math.min(4, (typeof navigator !== "undefined" && navigator.hardwareConcurrency) ? navigator.hardwareConcurrency - 1 : 2));
 async function getWorkers() {
   if (!workersPromise) workersPromise = (async () => {
-    const { createWorker } = await import("tesseract.js");
+    const { createWorker, createScheduler } = await import("tesseract.js");
     const opts = { workerPath: `${OCR_BASE}/worker.min.js`, corePath: `${OCR_BASE}/tesseract-core-simd-lstm.wasm.js`, langPath: OCR_BASE, gzip: true, workerBlobURL: false };
-    // 글자(이름·활동 내용)는 한국어, 숫자는 영어 모델이 더 정확해요. 숫자는 한국어 모델로 한 번 더 읽어 엇갈리면 확인 표시
-    const [text, digit, digit2] = await Promise.all([createWorker("kor", 1, opts), createWorker("eng", 1, opts), createWorker("kor", 1, opts)]);
-    await text.setParameters({ tessedit_pageseg_mode: "7" });
-    await digit.setParameters({ tessedit_char_whitelist: "0123456789", tessedit_pageseg_mode: "7" });
-    await digit2.setParameters({ tessedit_char_whitelist: "0123456789", tessedit_pageseg_mode: "7" });
-    return { text, digit, digit2 };
+    const scheduler = createScheduler();
+    const workers = await Promise.all(Array.from({ length: WORKERS }, () => createWorker("kor", 1, opts)));
+    await Promise.all(workers.map(w => w.setParameters({ tessedit_pageseg_mode: "7" })));
+    workers.forEach(w => scheduler.addWorker(w));
+    return { scheduler };
   })().catch(error => { workersPromise = null; throw error; });
   return workersPromise;
 }
 
 export async function closeScanner() {
   if (!workersPromise) return;
-  try { const w = await workersPromise; await Promise.all([w.text.terminate(), w.digit.terminate(), w.digit2.terminate()]); } catch { /* 이미 닫힘 */ }
+  try { const w = await workersPromise; await w.scheduler.terminate(); } catch { /* 이미 닫힘 */ }
   workersPromise = null;
 }
 
@@ -36,14 +38,12 @@ function cropCanvas({ g, w, x0, y0, x1, y1 }, pad = 12) {
 
 function makeOcr(workers) {
   return async (cell, mode) => {
-    const canvas = cropCanvas(cell);
-    if (mode === "text") { const r = await workers.text.recognize(canvas); return { text: r.data.text, conf: r.data.confidence }; }
-    const first = (text => (text.match(/\d+/) || [""])[0]);
-    const [a, b] = await Promise.all([workers.digit.recognize(canvas), workers.digit2.recognize(canvas)]);
-    const x = first(a.data.text), y = first(b.data.text);
-    return { text: x || y, conf: x && x === y ? 95 : 40 };
+    const r = await workers.scheduler.addJob("recognize", cropCanvas(cell));
+    if (mode === "text") return { text: r.data.text, conf: r.data.confidence };
+    return { text: (r.data.text.match(/\d+/) || [""])[0], conf: 40 };
   };
 }
+const digits = cell => readDigitCell(cell, DIGIT_PROTOS);
 
 // 회색 배열 일부를 작은 그림(검토용)으로
 function previewUrl(g, w, box, scale = 0.6) {
@@ -87,30 +87,38 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
   for (const file of files) opened.push({ file, doc: await pagesOf(file) });
   const total = opened.reduce((sum, item) => sum + item.doc.count, 0);
   let done = 0;
+  // 한 장의 글자를 일꾼들이 읽는 동안 다음 장 그림을 미리 준비해요(최대 2장 동시). 결과는 올린 순서대로 내보내요
+  const processPage = async (file, doc, i) => {
+    try {
+      const canvas = await doc.render(i);
+      const w = canvas.width, h = canvas.height;
+      let g = toGray(canvas.getContext("2d").getImageData(0, 0, w, h));
+      canvas.width = canvas.height = 0;
+      g = rotate(g, w, h, findSkew(g, w, h));
+      const layout = locateForm(g, w, h);
+      if (!layout) { failed.push({ file: file.name, page: i + 1 }); return null; }
+      const read = await readForm(g, w, h, layout, ocr, { digits });
+      const rec = formRecord(read, { file: file.name, page: i + 1 });
+      // 검토용: 줄마다 원본 조각(이 화면에서만 쓰고 저장하지 않아요)
+      rec.preview = previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] });
+      rec.rows = rec.rows.map(row => ({ ...row, crop: row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.5) : "" }));
+      return rec;
+    } catch (error) { failed.push({ file: file.name, page: i + 1, error: String(error?.message || error) }); return null; }
+  };
+  let emit = Promise.resolve(); const inflight = [];
   for (const { file, doc } of opened) {
     for (let i = 0; i < doc.count; i++) {
-      if (signal?.aborted) { doc.close?.(); return { failed, stopped: true }; }
+      if (signal?.aborted) { await Promise.allSettled(inflight); await emit; opened.forEach(o => o.doc.close?.()); return { failed, stopped: true }; }
       onProgress?.({ file: file.name, page: i + 1, pages: doc.count, done, total });
-      try {
-        const canvas = await doc.render(i);
-        const w = canvas.width, h = canvas.height;
-        let g = toGray(canvas.getContext("2d").getImageData(0, 0, w, h));
-        g = rotate(g, w, h, findSkew(g, w, h));
-        const layout = locateForm(g, w, h);
-        if (!layout) { failed.push({ file: file.name, page: i + 1 }); }
-        else {
-          const read = await readForm(g, w, h, layout, ocr);
-          const rec = formRecord(read, { file: file.name, page: i + 1 });
-          // 검토용: 줄마다 원본 조각(이 화면에서만 쓰고 저장하지 않아요)
-          rec.preview = previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] });
-          rec.rows = rec.rows.map(row => ({ ...row, crop: row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.5) : "" }));
-          onForm?.(rec);
-        }
-      } catch (error) { failed.push({ file: file.name, page: i + 1, error: String(error?.message || error) }); }
-      done++;
+      const job = processPage(file, doc, i);
+      emit = emit.then(() => job).then(rec => { done++; if (rec) onForm?.(rec); onProgress?.({ file: file.name, page: i + 1, pages: doc.count, done, total }); });
+      const tracked = job.finally(() => { const k = inflight.indexOf(tracked); if (k >= 0) inflight.splice(k, 1); });
+      inflight.push(tracked);
+      if (inflight.length >= 2) await Promise.race(inflight);
     }
-    doc.close?.();
   }
+  await Promise.allSettled(inflight); await emit;
+  opened.forEach(o => o.doc.close?.());
   onProgress?.({ done, total, finished: true });
   return { failed };
 }

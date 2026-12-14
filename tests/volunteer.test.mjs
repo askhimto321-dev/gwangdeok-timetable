@@ -108,3 +108,13 @@ test("영역구분: 반 전체 사전·소양교육만 자율·자치활동", as
   assert.equal(areaFor({ content: "교내 카페 운영", rows: rows(10), areaMode: "in" }), "자율·자치활동");
   assert.equal(areaFor({ content: "봉사활동 사전교육", rows: rows(25), areaMode: "none" }), "");
 });
+
+test("숫자 모양 비교: 대표 모양은 자기 숫자로, 표 선 조각은 글자가 아님", async () => {
+  const { classifyGlyph, cellGlyphs, GLYPH_W, GLYPH_H } = await import("../src/volunteerOcr.js");
+  const { DIGIT_PROTOS } = await import("../src/volunteerDigits.js");
+  assert.equal(DIGIT_PROTOS.length, 60);
+  for (const p of DIGIT_PROTOS) { const n = GLYPH_W * GLYPH_H; const r = classifyGlyph({ v: p.c.slice(0, n), aspect: p.c[n] / 3 }, DIGIT_PROTOS); assert.equal(r.d, p.d); }
+  // 칸 가장자리의 세로 선만 있는 칸 → 글자 없음
+  const w = 40, h = 30, g = new Uint8Array(w * h).fill(255); for (let y = 0; y < h; y++) { g[y * w + 1] = 0; g[y * w + 2] = 0; }
+  assert.equal(cellGlyphs(g, w, 0, 0, w, h).length, 0);
+});

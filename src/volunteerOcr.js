@@ -73,6 +73,63 @@ export function inkRatio(g, w, x0, y0, x1, y1) {
   return c / n;
 }
 
+// ── 숫자 칸: 글자 모양 비교로 읽기(OCR보다 빠르고 이 양식 글꼴에 정확) ─────────────────
+export const GLYPH_W = 12, GLYPH_H = 18;
+// 칸 안 숫자 덩어리들을 잘라 GLYPH_W×GLYPH_H 크기(높이 맞춤, 가로 가운데)로 바꿔요. 반환: [{ v: Float32Array, w, h }]
+export function cellGlyphs(g, w, x0, y0, x1, y1) {
+  const cols = [];
+  for (let x = x0; x < x1; x++) { let c = 0; for (let y = y0; y < y1; y++) if (g[y * w + x] < DARK) c++; cols.push(c); }
+  const groups = []; let start = -1, gap = 0;
+  for (let i = 0; i <= cols.length; i++) {
+    const on = i < cols.length && cols[i] > 0;
+    if (on) { if (start < 0) start = i; gap = 0; } else if (start >= 0 && (++gap >= 2 || i === cols.length)) { groups.push([start, i - gap + 1]); start = -1; gap = 0; }
+  }
+  const out = [];
+  for (const [a, b] of groups) {
+    const gx0 = x0 + a, gx1 = x0 + b; let gy0 = y1, gy1 = y0, ink = 0;
+    for (let y = y0; y < y1; y++) for (let x = gx0; x < gx1; x++) if (g[y * w + x] < DARK) { ink++; if (y < gy0) gy0 = y; if (y > gy1) gy1 = y; }
+    if (!ink) continue;
+    out.push({ x0: gx0, x1: gx1, y0: gy0, y1: gy1 + 1, ink });
+  }
+  // 칸 가장자리에 붙은 가는 세로 줄(표 선 남은 것)이나 칸 높이를 거의 다 채운 줄은 글자가 아니에요
+  const cellH = y1 - y0;
+  const real = out.filter(o => !((o.x1 - o.x0) <= 4 && (o.x0 - x0 <= 3 || x1 - o.x1 <= 3)) && (o.y1 - o.y0) < cellH * 0.95);
+  const maxH = Math.max(0, ...real.map(o => o.y1 - o.y0));
+  return real.filter(o => o.y1 - o.y0 >= maxH * 0.55 && o.ink >= 12).map(o => {
+    const gw = o.x1 - o.x0, gh = o.y1 - o.y0; const scale = GLYPH_H / gh; const tw = Math.min(GLYPH_W, Math.max(1, Math.round(gw * scale))); const off = Math.floor((GLYPH_W - tw) / 2);
+    const v = new Float32Array(GLYPH_W * GLYPH_H);
+    for (let ty = 0; ty < GLYPH_H; ty++) for (let tx = 0; tx < tw; tx++) {
+      const sx0 = o.x0 + (tx / tw) * gw, sx1 = o.x0 + ((tx + 1) / tw) * gw, sy0 = o.y0 + (ty / GLYPH_H) * gh, sy1 = o.y0 + ((ty + 1) / GLYPH_H) * gh;
+      let sum = 0, n = 0;
+      for (let y = Math.floor(sy0); y < Math.max(Math.floor(sy0) + 1, Math.ceil(sy1)); y++) for (let x = Math.floor(sx0); x < Math.max(Math.floor(sx0) + 1, Math.ceil(sx1)); x++) { sum += g[y * w + x] < DARK ? 1 : 0; n++; }
+      v[ty * GLYPH_W + tx + off] = sum / n;
+    }
+    return { v, w: gw, h: gh, aspect: gw / gh };
+  });
+}
+
+// 숫자 하나 고르기: 가장 가까운 대표 모양. margin: 다른 숫자 중 가장 가까운 것과의 차이(작을수록 애매)
+export function classifyGlyph(glyph, protos) {
+  const f = glyph.v, a = glyph.aspect * 3, n = f.length;
+  let best = Infinity, bestD = -1; const perDigit = new Array(10).fill(Infinity);
+  for (const p of protos) {
+    let s = 0; for (let j = 0; j < n; j++) { const t = f[j] - p.c[j]; s += t * t; }
+    const t = a - p.c[n]; s += t * t;
+    if (s < perDigit[p.d]) perDigit[p.d] = s;
+    if (s < best) { best = s; bestD = p.d; }
+  }
+  const second = Math.min(...perDigit.filter((_, d) => d !== bestD));
+  return { d: bestD, dist: best, margin: second - best };
+}
+// 숫자 칸 읽기(글자 모양 비교). 애매하면 conf를 낮춰 확인 표시가 붙어요
+export function readDigitCell({ g, w, x0, y0, x1, y1 }, protos) {
+  const glyphs = cellGlyphs(g, w, x0, y0, x1, y1);
+  if (!glyphs.length || glyphs.length > 3) return { text: "", conf: 0 };
+  const picks = glyphs.map(gl => classifyGlyph(gl, protos));
+  const unsure = picks.some(p => p.margin < 8 || p.dist > 14);
+  return { text: picks.map(p => p.d).join(""), conf: unsure ? 40 : 95 };
+}
+
 // 칸 안 글자 덩어리 수(빈 세로줄로 나뉜 묶음). 숫자 칸에서 '11'을 '1'로 읽은 것처럼 자릿수가 다르면 확인 표시
 export function inkGroups(g, w, x0, y0, x1, y1) {
   let groups = 0, inGroup = false, gap = 0;
@@ -185,21 +242,20 @@ const cleanText = text => String(text || "").replace(/[|_]/g, " ").replace(/\s+/
 const cleanName = text => String(text || "").replace(/[^가-힣A-Za-z]/g, "");
 
 // 한 장 읽기. layout: locateForm 결과. 반환: { fields, rows, grade }
-export async function readForm(g, w, h, layout, ocr, { onCell } = {}) {
+// digits(cell) → { text, conf }: 숫자 칸 읽기(글자 모양 비교, 동기). 없으면 ocr(cell, "digit")
+// 글자 칸(머리칸·이름)은 ocr(cell, "text")를 한꺼번에 보내 여러 일꾼이 나눠 읽어요
+export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
   const { V } = layout;
-  const fields = {};
   // 머리칸의 '이름 | 값' 경계: 표 너비의 약 20.6% 자리. 근처에 실제 세로선이 있으면 그 선으로
   const guess = V[0] + (V[12] - V[0]) * 0.206;
-  for (let i = 0; i < FIELD_ROWS.length; i++) {
+  const fieldJobs = FIELD_ROWS.map((key, i) => {
     const [top, bottom] = layout.fields[i];
     const fv = findV(g, w, h, { y0: top + 4, y1: bottom - 4 });
     const near = fv.filter(x => Math.abs(x - guess) < 25).sort((a, b) => Math.abs(a - guess) - Math.abs(b - guess))[0];
     const left = near ?? Math.round(guess);
-    const right = V[12];
-    const res = await ocr({ g, w, x0: left + 8, y0: top + 6, x1: right - 6, y1: bottom - 6 }, "text");
-    fields[FIELD_ROWS[i]] = cleanText(res.text);
-  }
-  const rows = [];
+    return ocr({ g, w, x0: left + 8, y0: top + 6, x1: V[12] - 6, y1: bottom - 6 }, "text").then(res => [key, cleanText(res.text)]);
+  });
+  const rows = []; const nameJobs = [];
   for (const [rowTop, rowBottom] of layout.rows) {
     const ya = rowTop + 5, yb = rowBottom - 5;
     if (yb - ya < 12) continue;
@@ -208,26 +264,25 @@ export async function readForm(g, w, h, layout, ocr, { onCell } = {}) {
       const has = [1, 2, 3, 4, 5].map(c => { const { x0, x1 } = cell(c); return inkRatio(g, w, x0, ya, x1, yb) >= 0.004; });
       if (!has.some(Boolean)) continue;
       const struck = struckRow(g, w, V.slice(half, half + 7), ya - 3, yb + 3);
-      const out = { struck, conf: {} };
-      for (const [c, key] of [[0, "seq"], [1, "grade"], [2, "cls"], [3, "no"], [4, "name"], [5, "hours"]]) {
+      const out = { struck, conf: {}, box: { x0: V[half], x1: V[half + 6], y0: rowTop, y1: rowBottom } };
+      for (const [c, key] of [[1, "grade"], [2, "cls"], [3, "no"], [5, "hours"]]) {
         const { x0, x1 } = cell(c);
-        if (c > 0 && !has[c - 1]) { out[key] = key === "name" ? "" : null; out.conf[key] = 0; continue; }
-        if (c === 0 && inkRatio(g, w, x0, ya, x1, yb) < 0.004) { out.seq = null; out.conf.seq = 0; continue; }
-        const res = await ocr({ g, w, x0, y0: ya, x1, y1: yb }, key === "name" ? "text" : "digit");
-        out[key] = key === "name" ? cleanName(res.text) : num(res.text);
-        out.conf[key] = Math.round(res.conf || 0);
-        if (key !== "name" && out[key] != null && inkGroups(g, w, x0, ya, x1, yb) !== String(out[key]).length) out.conf[key] = Math.min(out.conf[key], 40);
-        onCell?.();
+        if (!has[c - 1]) { out[key] = null; out.conf[key] = 0; continue; }
+        const box = { g, w, x0, y0: ya, x1, y1: yb };
+        const res = digits ? digits(box) : await ocr(box, "digit");
+        out[key] = num(res.text); out.conf[key] = Math.round(res.conf || 0);
+        if (!digits && out[key] != null && inkGroups(g, w, x0, ya, x1, yb) !== String(out[key]).length) out.conf[key] = Math.min(out.conf[key], 40);
       }
-      // "이하 여백" 줄은 건너뛰기
-      if (!out.no && !out.hours && /^(이|하|여|백|빈|칸)+$/.test(out.name || "")) continue;
-      if (!out.no && !out.cls && !out.name) continue;
-      out.box = { x0: V[half], x1: V[half + 6], y0: rowTop, y1: rowBottom };
+      if (has[3]) { const { x0, x1 } = cell(4); nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "text").then(res => { out.name = cleanName(res.text); out.conf.name = Math.round(res.conf || 0); })); }
+      else { out.name = ""; out.conf.name = 0; }
       rows.push(out);
     }
   }
-  const grade = parseGrade(fields.who);
-  return { fields, rows, grade, inCurriculum: circledInside(g, w, h, layout) };
+  const fields = Object.fromEntries(await Promise.all(fieldJobs));
+  await Promise.all(nameJobs);
+  // "이하 여백" 줄·빈 줄은 빼요
+  const kept = rows.filter(out => !(!out.no && !out.hours && /^(이|하|여|백|빈|칸)+$/.test(out.name || "")) && (out.no || out.cls || out.name));
+  return { fields, rows: kept, grade: parseGrade(fields.who), inCurriculum: circledInside(g, w, h, layout) };
 }
 
 // 학년은 확인서에 한 학년만 있을 때가 많아요: 비거나 이상한 칸을 다수값으로 메우고 표시

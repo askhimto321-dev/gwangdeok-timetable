@@ -9,7 +9,6 @@ const OCR_FILES = {
   'worker.min.js': 'node_modules/tesseract.js/dist/worker.min.js',
   'tesseract-core-simd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
   'kor.traineddata.gz': 'node_modules/@tesseract.js-data/kor/4.0.0_best_int/kor.traineddata.gz',
-  'eng.traineddata.gz': 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
 }
 const ocrAssets = {
   name: 'kd-ocr-assets',
