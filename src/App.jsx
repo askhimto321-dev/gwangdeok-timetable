@@ -6,7 +6,7 @@ import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRol
 import { mergeAccounts } from "./accountsMerge.js";
 import { officialSubjectName, checkClassAgainstCurriculum, curriculumApplies, curriculumColumn, curriculumSubjects, ALTERNATE_PAIRS, subjectCategory } from "./curriculum.js";
 import { examPeriodFromCalendar, gradeCheckDone } from "./examPeriod.js";
-import { activePatchNotes } from "./patchNotes.js";
+import { activePatchNotes, groupPatchNotes } from "./patchNotes.js";
 import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarImport.js";
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
@@ -3414,27 +3414,28 @@ const groupByGrade = list => Array.from(list.reduce((map, ws) => { const g = Str
 function PatchNotesPopup({ userKey, audience, onDone }) {
   const seenKey = `kd_patch_seen_${userKey || "anon"}`;
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
-  // '나중에 보기'(또는 바깥 누르기)는 오늘 하루 다시 띄우지 않아요(새로고침마다 뜨지 않게)
-  const laterKey = `kd_patch_later_${userKey || "anon"}`;
-  const today = new Date().toLocaleDateString("sv-SE");
-  // 단, 그 뒤에 새 안내가 올라오면 같은 날이라도 다시 띄워요(예전엔 하루 종일 막혀 새 안내가 안 보였어요)
-  const [later_, setLater] = useState(() => { try { const v = JSON.parse(localStorage.getItem(laterKey) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } });
   const notes = activePatchNotes({ audience, seen: Array.isArray(seen) ? seen : [] });
-  const closed = !!later_ && later_.day === today && notes.every(note => (later_.ids || []).includes(note.id));
-  const later = () => { const v = { day: today, ids: notes.map(note => note.id) }; try { localStorage.setItem(laterKey, JSON.stringify(v)); } catch { /* 이번엔 닫힘 */ } setLater(v); };
-  useEffect(() => { if (!notes.length || closed) onDone?.(); }, [notes.length, closed]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!userKey || !notes.length || closed) return null;
-  const confirm = () => {
+  useEffect(() => { if (!notes.length) onDone?.(); }, [notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 닫으면(확인·바깥 누르기·Esc) 지금 보인 안내만 다시 띄우지 않아요. 그 뒤에 올라오는 새 안내는 그대로 떠요.
+  const close = () => {
     // 본 안내 id는 넉넉히 기억해요. 하루에 안내가 많으면(40개 넘게) 일부를 잊어서 팝업이 닫히지 않던 문제를 막아요.
     const next = Array.from(new Set([...(Array.isArray(seen) ? seen : []), ...notes.map(note => note.id)])).slice(-Math.max(200, notes.length));
     try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 닫힘 */ }
     setSeen(next);
   };
-  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="업데이트 안내" onClick={event => { if (event.target === event.currentTarget) later(); }}>
+  useEffect(() => { if (!userKey || !notes.length) return undefined; const onKey = event => { if (event.key === "Escape") close(); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!userKey || !notes.length) return null;
+  const groups = groupPatchNotes(notes);
+  const fmtDay = value => String(value || "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${Number(m)}월 ${Number(d)}일`);
+  const days = Array.from(new Set(notes.map(note => note.date)));
+  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="업데이트 안내" onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="kdn-gcp kdn-patch">
-      <div className="kdn-gcp-head"><em>업데이트</em><b>새로 바뀐 점이 있어요</b><span>{notes[0].date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${Number(m)}월 ${Number(d)}일`)} 업데이트</span></div>
-      <div className="kdn-patch-list">{notes.map(note => <section key={note.id}><b>{note.title}</b><ul>{note.items.map((item, index) => <li key={index}>{item.text}</li>)}</ul></section>)}</div>
-      <div className="kdn-gcp-foot"><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="ghost" onClick={later} title="오늘은 다시 띄우지 않아요">나중에 보기</button><button type="button" data-kdn-bare className="go" onClick={confirm}>확인했어요</button></div>
+      <div className="kdn-gcp-head"><em>업데이트</em><b>새로 바뀐 점이 있어요</b><span>{days.map(fmtDay).join(" · ")} 업데이트 · {notes.length}건</span></div>
+      <div className="kdn-patch-list">{groups.map(group => <section key={group.area}>
+        <b>{group.area}<small>{group.notes.length}건</small></b>
+        <ul>{group.notes.map(note => <li key={note.id}><details><summary>{note.short}</summary><ul>{note.items.map((item, index) => <li key={index}>{item.text}</li>)}</ul></details></li>)}</ul>
+      </section>)}</div>
+      <div className="kdn-gcp-foot"><span className="kdn-patch-tip">줄을 누르면 자세히 보여요</span><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="go" onClick={close}>확인했어요</button></div>
     </div>
   </div>;
 }

@@ -60,8 +60,9 @@ function SubjectTrendCard({ name, color, values, labels, scale }) {
 function heatLevel(grade, scale) {
   if (grade == null) return 0;
   const g = Math.round(Number(grade));
-  if (scale === 9) return g <= 2 ? 1 : g <= 4 ? 2 : g <= 6 ? 3 : 4;
-  return g <= 1 ? 1 : g === 2 ? 2 : g === 3 ? 3 : 4;
+  // 성적 산출과 같은 등급 색 5단계(1=빨강 … 5=파랑). 9등급제는 두 등급씩 묶고 9등급만 따로
+  if (scale === 9) return g <= 2 ? 1 : g <= 4 ? 2 : g <= 6 ? 3 : g <= 8 ? 4 : 5;
+  return Math.min(5, Math.max(1, g));
 }
 
 // 교과 × 학기 성취 지도: 줄 = 교과(국어·수학…), 칸 = 학기, 칸 안에 그 학기 과목을 등급 색 칩으로.
@@ -92,8 +93,8 @@ export function GradeHeatmap({ subjectLists = [], semesterKeys = [], allKeys = [
   const catAvg = cells => { const all = cells.flat().filter(item => item.grade != null && item.credit > 0); const credits = all.reduce((sum, item) => sum + item.credit, 0); return credits ? all.reduce((sum, item) => sum + item.grade * item.credit, 0) / credits : null; };
   return <div className="kdn-gi-heat-wrap">
     <div className="kdn-gi-heat-head">
-      <div><b>교과 × 학기 성취 지도</b><span>줄 = 교과 · 칸 = 학기 · 칩 = 과목(숫자는 석차등급, 진할수록 좋은 등급) · {scale}등급제 원등급</span></div>
-      <div className="kdn-gi-legend">{[1, 2, 3, 4].map(level => <span key={level}><i className={`kdn-gi-cell l${level}`} />{scale === 9 ? ["1–2", "3–4", "5–6", "7–9"][level - 1] : ["1", "2", "3", "4–5"][level - 1]}</span>)}<span><i className="kdn-gi-cell l0" />성취도만</span></div>
+      <div><b>교과 × 학기 성취 지도</b><span>줄 = 교과 · 칸 = 학기 · 칩 = 과목(숫자는 석차등급, 색은 성적 산출 등급 색과 같아요) · {scale}등급제 원등급</span></div>
+      <div className="kdn-gi-legend">{[1, 2, 3, 4, 5].map(level => <span key={level}><i className={`kdn-gi-cell l${level}`} />{scale === 9 ? ["1–2", "3–4", "5–6", "7–8", "9"][level - 1] : String(level)}</span>)}<span><i className="kdn-gi-cell l0" />성취도만</span></div>
     </div>
     <div className="kdn-gh" style={{ gridTemplateColumns: `minmax(120px,150px) repeat(${semesterKeys.length}, minmax(150px,1fr))` }}>
       <span className="kdn-gh-corner">교과 \ 학기</span>

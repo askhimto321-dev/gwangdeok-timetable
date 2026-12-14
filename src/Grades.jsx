@@ -1314,7 +1314,7 @@ const CLASS_GRADE_CSS = `
 .cg-exam-mode .cg-seg button{height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--kdn-ink-soft,#3a4150);font:inherit;font-size:13px;font-weight:800;cursor:pointer;opacity:1}
 .cg-exam-mode .cg-seg button.is-on{background:var(--kdn-ink,#1f2430);color:var(--kdn-surface,#fff)}
 .cg-exam-grade{display:inline-block;min-width:54px;padding:3px 9px;border-radius:99px;font-size:13px;font-weight:850;background:var(--kdn-surface-2,#f1f3f6);color:var(--kdn-ink,#1f2430)}
-.cg-exam-grade.g1{background:color-mix(in srgb,#ea580c 18%,transparent);color:#c2410c}.cg-exam-grade.g2{background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309}
+.cg-exam-grade.g1{background:color-mix(in srgb,var(--n1) 18%,transparent);color:var(--n1)}.cg-exam-grade.g2{background:color-mix(in srgb,var(--n2) 16%,transparent);color:var(--n2)}
 .cg-subject-pick{min-height:38px;max-width:210px;padding:0 10px;border-radius:11px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#f5f1ea;font:inherit;font-size:13.5px;font-weight:700}
 .cg-subject-pick option,.cg-subject-pick optgroup{color:#1f2430;background:#fff}
 .cg-subject-pick.is-on{background:#fff;color:#1f2430;border-color:#fff}
@@ -1709,8 +1709,9 @@ function SemesterChange({ trend = [], compact = false }) {
 function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, gradeMean, highlight = "", onPick, sortKey = "mean", onSort }) {
   const crit = CLASS_SORTS.find(item => item.key === sortKey) || CLASS_SORTS[0];
   const bands = scale === 5
-    ? [[1, 2, "1등급대", "#e2531a", "#fff", "1.00~1.99"], [2, 3, "2등급대", "#f6b896", "#7a2a08", "2.00~2.99"], [3, 4, "3등급대", "#b6c0cd", "#1f2430", "3.00~3.99"], [4, 5.01, "4등급 이하", "#7f8b9c", "#fff", "4.00 이상"]]
-    : [[1, 3, "1~2등급", "#e2531a", "#fff", ""], [3, 5, "3~4등급", "#f6b896", "#7a2a08", ""], [5, 7, "5~6등급", "#b6c0cd", "#1f2430", ""], [7, 9.01, "7등급 이하", "#7f8b9c", "#fff", ""]];
+    // 색은 성적 산출 등급 색(--q1~5)과 같게: 1=빨강 … 5=파랑
+    ? [[1, 2, "1등급대", "var(--q1)", "var(--qt1)", "1.00~1.99"], [2, 3, "2등급대", "var(--q2)", "var(--qt2)", "2.00~2.99"], [3, 4, "3등급대", "var(--q3)", "var(--qt3)", "3.00~3.99"], [4, 5, "4등급대", "var(--q4)", "var(--qt4)", "4.00~4.99"], [5, 5.01, "5등급", "var(--q5)", "var(--qt5)", "5.00"]]
+    : [[1, 3, "1~2등급", "var(--q1)", "var(--qt1)", ""], [3, 5, "3~4등급", "var(--q2)", "var(--qt2)", ""], [5, 7, "5~6등급", "var(--q3)", "var(--qt3)", ""], [7, 9, "7~8등급", "var(--q4)", "var(--qt4)", ""], [9, 9.01, "9등급", "var(--q5)", "var(--qt5)", ""]];
   return <div className="cg-cmp">
     <div className="cg-sec-h"><b>반별 {metricLabel} 구간 비율</b><span className="cg-legend">{bands.map(([, , label, color, , range]) => <span key={label}>{rawColors(() => <i style={{ background: color }} />)}{label}{range ? ` (${range})` : ""}</span>)}{gradeMean != null && <span>학년 평균 <b style={{ fontSize: 13, color: "var(--kdn-ink,#1f2430)" }}>{gradeMean.toFixed(2)}</b></span>}</span></div>
     <div className="cg-sortbar"><span>순위 기준</span>{CLASS_SORTS.map(item => <button key={item.key} type="button" data-kdn-bare className={sortKey === item.key ? "is-on" : ""} onClick={() => onSort?.(item.key)}>{item.label}</button>)}</div>
@@ -2759,10 +2760,8 @@ const MOCK_CHART_CSS = `
 .mk-table td.kdn-mock-heat{background-image:linear-gradient(rgba(34,197,94,calc(var(--t,0) * .2)),rgba(34,197,94,calc(var(--t,0) * .2)))}
 .mk-table td.kdn-mock-heat.is-max{color:#15803d;font-weight:850}.mk-table td.kdn-mock-heat.is-min{color:#b91c1c;font-weight:850}
 [data-kd-ui="dark"] .mk-table td.kdn-mock-heat.is-max{color:#86efac}[data-kd-ui="dark"] .mk-table td.kdn-mock-heat.is-min{color:#fca5a5}
-.mk-gc.g1{background:color-mix(in srgb,#16a34a 30%,transparent)}.mk-gc.g2{background:color-mix(in srgb,#16a34a 15%,transparent)}
-.mk-gc.g3{background:color-mix(in srgb,#0ea5e9 17%,transparent)}.mk-gc.g4{background:color-mix(in srgb,#0ea5e9 8%,transparent)}
-.mk-gc.g5{background:transparent}.mk-gc.g6{background:color-mix(in srgb,#f59e0b 12%,transparent)}
-.mk-gc.g7{background:color-mix(in srgb,#f59e0b 24%,transparent)}.mk-gc.g8{background:color-mix(in srgb,#ef4444 15%,transparent)}.mk-gc.g9{background:color-mix(in srgb,#ef4444 26%,transparent)}
+/* 모의고사 등급 칸도 성적 산출 9등급 색(1=빨강 … 9=파랑)을 옅게 */
+.mk-gc.g1{background:color-mix(in srgb,var(--n1) 22%,transparent)}.mk-gc.g2{background:color-mix(in srgb,var(--n2) 16%,transparent)}.mk-gc.g3{background:color-mix(in srgb,var(--n3) 16%,transparent)}.mk-gc.g4{background:color-mix(in srgb,var(--n4) 16%,transparent)}.mk-gc.g5{background:color-mix(in srgb,var(--n5) 16%,transparent)}.mk-gc.g6{background:color-mix(in srgb,var(--n6) 16%,transparent)}.mk-gc.g7{background:color-mix(in srgb,var(--n7) 16%,transparent)}.mk-gc.g8{background:color-mix(in srgb,var(--n8) 16%,transparent)}.mk-gc.g9{background:color-mix(in srgb,var(--n9) 22%,transparent)}
 .mk-table td.mk-gc b{font-size:14px;font-weight:850;color:var(--kdn-ink)}
 .mk-students td.mk-gc,.mk-students td:empty{min-width:58px}
 .mk-students td.mk-gc b{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:5px;background:color-mix(in srgb,var(--kdn-surface) 70%,transparent);font-size:12.5px}.mk-students td.mk-gc small{margin-left:7px;font-size:14px;color:var(--kdn-ink);font-weight:700;font-variant-numeric:tabular-nums}

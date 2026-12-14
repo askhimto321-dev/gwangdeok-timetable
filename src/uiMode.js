@@ -4568,7 +4568,7 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx{--hb:var(--kdn-surface,#fff);--h:var(--t);--hi:var(--kdn-ink,#191f28);--hs:var(--kdn-muted,#6b7684);--hl:transparent;--hr:color-mix(in srgb,var(--t) 22%,var(--kdn-line,#e5e8eb));--hh:#d92d3f;background-image:none;border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 26px -18px color-mix(in srgb,var(--t) 45%,transparent)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx::before,:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx::after{width:14px;height:14px;border-width:2px;border-color:var(--t)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx::before{border-top-left-radius:14px}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx::after{border-bottom-right-radius:14px}
-  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero{background-color:color-mix(in srgb,var(--t) 7%,var(--hb));background-image:linear-gradient(color-mix(in srgb,var(--t) 9%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--t) 9%,transparent) 1px,transparent 1px);background-size:18px 18px;border-bottom:1px solid var(--hr)}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero{background-color:color-mix(in srgb,var(--t) 7%,var(--hb));background-image:radial-gradient(520px 220px at 100% 0%,color-mix(in srgb,var(--t) 22%,transparent),transparent 70%),linear-gradient(120deg,color-mix(in srgb,var(--t) 10%,transparent),transparent 65%);background-size:auto;border-bottom:1px solid var(--hr)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero h3,:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .stats b{text-shadow:none}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring .fg{filter:none}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .ring .bg{stroke:color-mix(in srgb,var(--t) 30%,transparent)}
@@ -4600,7 +4600,7 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx.is-compact .hero h3{font-size:19px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .hero .sub{font-size:14px;font-weight:500;color:var(--hs)}
   /* 밝은 화면 머리 띠를 덜 밋밋하게: 뜻 색 바탕을 진하게(왼쪽 위 → 오른쪽 아래로 옅게) · 색 채운 칩 · 진한 제목 · 숫자는 뜻 색 굵게 */
-  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero{background-color:color-mix(in srgb,var(--t) 12%,var(--hb));background-image:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--t) 20%,transparent),transparent 60%),linear-gradient(color-mix(in srgb,var(--t) 8%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--t) 8%,transparent) 1px,transparent 1px);background-size:auto,18px 18px,18px 18px;border-bottom:1px solid color-mix(in srgb,var(--t) 26%,var(--kdn-line,#e5e8eb))}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero{background-color:color-mix(in srgb,var(--t) 12%,var(--hb));background-image:radial-gradient(520px 220px at 100% 0%,color-mix(in srgb,var(--t) 26%,transparent),transparent 70%),linear-gradient(120deg,color-mix(in srgb,var(--t) 14%,transparent),transparent 65%);background-size:auto;border-bottom:1px solid color-mix(in srgb,var(--t) 26%,var(--kdn-line,#e5e8eb))}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .chip{background:var(--t);color:#fff;box-shadow:none;font-weight:700}:root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .chip svg{color:#fff}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero h3{font-weight:800;color:color-mix(in srgb,var(--t) 45%,#0b1220)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx:not(.kdb-p) .hero .sub{color:color-mix(in srgb,var(--t) 35%,#475467)}
@@ -4622,7 +4622,7 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"]):root:is([data-kd-hero="hud-print"],[data-kd-hero="hud-silver"],[data-kd-hero="hud-ice"]) .kdhx{box-shadow:0 12px 30px -20px var(--hr)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-print"] .kdhx .hero{background:linear-gradient(90deg,rgba(10,143,196,.14),rgba(10,143,196,0) 75%)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-print"] .kdhx .go{background:var(--h);color:#fff}:root:not([data-kd-ui="dark"])[data-kd-hero="hud-print"] .kdhx .go::before{display:none}
-  :root:not([data-kd-ui="dark"])[data-kd-hero="hud-silver"] .kdhx{background-image:linear-gradient(var(--hl) 1px,transparent 1px),linear-gradient(90deg,var(--hl) 1px,transparent 1px),linear-gradient(135deg,#f8fafc,#e2e7ed);background-size:22px 22px,22px 22px,100% 100%}
+  :root:not([data-kd-ui="dark"])[data-kd-hero="hud-silver"] .kdhx{background-image:linear-gradient(135deg,#f8fafc,#e2e7ed);background-size:100% 100%}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-silver"] .kdhx::before,:root:not([data-kd-ui="dark"])[data-kd-hero="hud-silver"] .kdhx::after{border-color:#121a24}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-silver"] .kdhx .hero{background:linear-gradient(90deg,rgba(255,255,255,.8),rgba(255,255,255,0) 80%)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-silver"] .kdhx .chip{color:#121a24;box-shadow:inset 0 0 0 1px #121a24}
@@ -4632,7 +4632,7 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-ice"] .kdhx .stats div{background:rgba(255,255,255,.55)}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud-ice"] .kdhx .go{background:linear-gradient(90deg,#00b4d8,#0098b8);color:#fff}:root:not([data-kd-ui="dark"])[data-kd-hero="hud-ice"] .kdhx .go::before{display:none}
   :root[data-kd-hero="hud-light"][data-kd-ui="dark"] .kdhx{--hb:#10151d;--h:color-mix(in srgb,var(--t) 60%,#fff);--hi:#eef2f7;--hs:#9aa7b8;--hh:#ff7a8a}
-  :root:is([data-kd-hero="hud"],[data-kd-hero="hud-tone"],[data-kd-hero="hud-amber"],[data-kd-hero="hud-light"],[data-kd-hero="hud-print"],[data-kd-hero="hud-silver"],[data-kd-hero="hud-ice"]) .kdhx{background-color:var(--hb);background-image:linear-gradient(var(--hl) 1px,transparent 1px),linear-gradient(90deg,var(--hl) 1px,transparent 1px);background-size:22px 22px;border:1px solid var(--hr);border-radius:4px;box-shadow:0 0 0 1px var(--hl),0 0 30px -10px var(--hr)}
+  :root:is([data-kd-hero="hud"],[data-kd-hero="hud-tone"],[data-kd-hero="hud-amber"],[data-kd-hero="hud-light"],[data-kd-hero="hud-print"],[data-kd-hero="hud-silver"],[data-kd-hero="hud-ice"]) .kdhx{background-color:var(--hb);background-image:radial-gradient(520px 220px at 100% 0%,color-mix(in srgb,var(--t,#0e7c86) 34%,transparent),transparent 70%),linear-gradient(120deg,color-mix(in srgb,var(--t,#0e7c86) 10%,transparent),transparent 60%);background-size:auto;border:1px solid var(--hr);border-radius:4px;box-shadow:0 0 0 1px var(--hl),0 0 30px -10px var(--hr)}
   :root[data-kd-hero="hud-light"] .kdhx{box-shadow:0 10px 30px -18px var(--hr)}
   :root:is([data-kd-hero="hud"],[data-kd-hero="hud-tone"],[data-kd-hero="hud-amber"],[data-kd-hero="hud-light"],[data-kd-hero="hud-print"],[data-kd-hero="hud-silver"],[data-kd-hero="hud-ice"]) .kdhx::before,:root:is([data-kd-hero="hud"],[data-kd-hero="hud-tone"],[data-kd-hero="hud-amber"],[data-kd-hero="hud-light"],[data-kd-hero="hud-print"],[data-kd-hero="hud-silver"],[data-kd-hero="hud-ice"]) .kdhx::after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--h);pointer-events:none;z-index:2}
   :root:is([data-kd-hero="hud"],[data-kd-hero="hud-tone"],[data-kd-hero="hud-amber"],[data-kd-hero="hud-light"],[data-kd-hero="hud-print"],[data-kd-hero="hud-silver"],[data-kd-hero="hud-ice"]) .kdhx::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
@@ -5402,6 +5402,82 @@ const SHARED_NEW_CSS = `
   .kdn-gr-kpis b{font-size:22px!important}
   .kdn-gr-pos .track{background:linear-gradient(90deg,var(--q1),var(--q2) 25%,var(--q3) 50%,var(--q4) 75%,var(--q5))!important}
   .kdn-gr-cls-colhead small,.kdn-gr-cls-table small{font-size:12.5px!important}
+  /* 초기화: 저장·엑셀과 떨어뜨리고 위험 버튼 모양으로 */
+  html:root body .kdn-app .kgr-act-sep{display:inline-block;width:1px;height:24px;margin:0 6px 0 10px;background:var(--kd-line,#d9dee6);align-self:center}
+  html:root body .kdn-app button.kgr-danger{color:#b42318!important;border:1px solid #f1c4bf!important;background:#fff7f6!important}
+  html:root body .kdn-app button.kgr-danger:hover{background:#fdeceb!important;border-color:#e59b93!important}
+  html:root body .kdn-app button.kgr-danger:active{transform:translateY(1px)}
+  :root[data-kd-ui="dark"] body .kdn-app button.kgr-danger{color:#ff9b91!important;border-color:#6b2b27!important;background:#2a1716!important}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-act-sep{background:#3a414b}
+  /* 요약 곁 칸 접기 */
+  html:root body .kdn-app .kgr.is-folded{grid-template-columns:minmax(0,1fr)!important}
+  html:root body .kdn-app .kgr.is-folded>.kgr-side{order:-1;position:static!important;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 10px 8px 14px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:12px;background:var(--kdn-surface,#fff)}
+  html:root body .kdn-app .kgr-strip-h{font-size:13.5px;font-weight:700;color:var(--kdn-ink,#191f28);white-space:nowrap}
+  html:root body .kdn-app .kgr-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+  html:root body .kdn-app .kgr-strip button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 5px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:8px;background:transparent;color:var(--kdn-ink,#191f28);font:inherit;cursor:pointer}
+  html:root body .kdn-app .kgr-strip button:hover{background:#f2f4f6}
+  html:root body .kdn-app .kgr-strip button[aria-pressed="true"]{border-color:#191f28;box-shadow:inset 0 0 0 1px #191f28}
+  html:root body .kdn-app .kgr-strip .gd{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:12.5px;font-weight:800}
+  html:root body .kdn-app .kgr-strip b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+  html:root body .kdn-app .kgr-strip small{font-size:12.5px;color:#6b7684;font-variant-numeric:tabular-nums}
+  html:root body .kdn-app .kgr-fold,html:root body .kdn-app .kgr-unfold{justify-self:end;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:8px;background:var(--kdn-surface,#fff);color:#4e5968;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  html:root body .kdn-app .kgr-unfold{margin-left:auto}
+  html:root body .kdn-app .kgr-fold:hover,html:root body .kdn-app .kgr-unfold:hover{background:#f2f4f6;color:#191f28}
+  html:root body .kdn-app .kgr-fold:active,html:root body .kdn-app .kgr-unfold:active,html:root body .kdn-app .kgr-strip button:active{transform:translateY(1px)}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-fold,:root[data-kd-ui="dark"] body .kdn-app .kgr-unfold{background:#1b1f25;border-color:#323843;color:#c3cad3}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-fold:hover,:root[data-kd-ui="dark"] body .kdn-app .kgr-unfold:hover,:root[data-kd-ui="dark"] body .kdn-app .kgr-strip button:hover{background:#242a32;color:#fff}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-strip small{color:#9aa3ad}
+  :root[data-kd-ui="dark"] body .kdn-app .kgr-strip button[aria-pressed="true"]{border-color:#e6e8eb;box-shadow:inset 0 0 0 1px #e6e8eb}
+  /* 단계 띠 통일: 성적 산출 단계 띠를 최성보 단계 띠와 같은 높이·칸 모양으로 */
+  html:root body .kdn-app .kdn-calc-steps{padding:0!important;gap:0!important;overflow:hidden}
+  html:root body .kdn-app .kdn-calc-steps>button{min-height:64px!important;padding:12px 14px!important;border-radius:0!important;border:0!important;border-left:1px solid var(--kdn-line,#e5e8eb)!important}
+  html:root body .kdn-app .kdn-calc-steps>button:first-child{border-left:0!important}
+  html:root body .kdn-app .kdn-calc-steps>button.is-active{box-shadow:inset 0 -3px 0 #cf4a12!important}
+  :root[data-kd-ui="dark"] body .kdn-app .kdn-calc-steps>button{border-left-color:#323843!important}
+  :root[data-kd-ui="dark"] body .kdn-app .kdn-calc-steps>button.is-active{box-shadow:inset 0 -3px 0 #ff8a4c!important}
+  /* 다른 성적 화면도 성적 산출 등급 색으로: 학생 열지도·분포 막대·등급 시뮬레이터 */
+  html:root body .kdn-gi-cell.l1,html:root body .kdn-gh-chip.l1{background:var(--q1);color:var(--qt1)}
+  html:root body .kdn-gi-cell.l2,html:root body .kdn-gh-chip.l2{background:var(--q2);color:var(--qt2)}
+  html:root body .kdn-gi-cell.l3,html:root body .kdn-gh-chip.l3{background:var(--q3);color:var(--qt3)}
+  html:root body .kdn-gi-cell.l4,html:root body .kdn-gh-chip.l4{background:var(--q4);color:var(--qt4)}
+  html:root body .kdn-gi-cell.l5,html:root body .kdn-gh-chip.l5{background:var(--q5);color:var(--qt5)}
+  html:root body .kdn-sim-grades button.is-on.g1{background:var(--q1)!important;color:var(--qt1)!important}
+  html:root body .kdn-sim-grades button.is-on.g2{background:var(--q2)!important;color:var(--qt2)!important}
+  html:root body .kdn-sim-grades button.is-on.g3{background:var(--q3)!important;color:var(--qt3)!important}
+  html:root body .kdn-sim-grades button.is-on.g4{background:var(--q4)!important;color:var(--qt4)!important}
+  html:root body .kdn-sim-grades button.is-on.g5{background:var(--q5)!important;color:var(--qt5)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g1{background:var(--n1)!important;color:var(--qt-d)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g2{background:var(--n2)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g3{background:var(--n3)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g4{background:var(--n4)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g5{background:var(--n5)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g6{background:var(--n6)!important;color:var(--qt-l)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g7{background:var(--n7)!important;color:var(--qt-d)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g8{background:var(--n8)!important;color:var(--qt-d)!important}
+  html:root body .kdn-sim-grades.is-9 button.is-on.g9{background:var(--n9)!important;color:var(--qt-d)!important}
+  /* 업데이트 안내: 화면별로 묶고, 줄을 누르면 자세히 */
+  html:root body .kdn-patch-list section{gap:8px}
+  html:root body .kdn-patch-list section>b{display:flex;align-items:baseline;gap:6px;font-size:14.5px}
+  html:root body .kdn-patch-list section>b small{font-size:12.5px;font-weight:600;color:var(--kdn-muted,#6b7684)}
+  html:root body .kdn-patch-list section>ul{list-style:none;padding:0;gap:2px}
+  html:root body .kdn-patch-list details summary{display:flex;align-items:center;gap:8px;min-height:30px;padding:3px 8px;border-radius:8px;font-size:14px;font-weight:600;color:var(--kdn-ink,#191f28);cursor:pointer;list-style:none}
+  html:root body .kdn-patch-list details summary::-webkit-details-marker{display:none}
+  html:root body .kdn-patch-list details summary::before{content:"";flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);opacity:.55;transition:transform .15s ease-out}
+  html:root body .kdn-patch-list details[open] summary::before{transform:rotate(45deg)}
+  html:root body .kdn-patch-list details summary:hover{background:color-mix(in srgb,var(--kdn-ink,#191f28) 6%,transparent)}
+  html:root body .kdn-patch-list details ul{margin:2px 0 8px;padding-left:30px;display:grid;gap:5px}
+  html:root body .kdn-patch-tip{font-size:12.5px;color:var(--kdn-muted,#6b7684)}
+  @media (prefers-reduced-motion:reduce){html:root body .kdn-patch-list details summary::before{transition:none}}
+  /* 밝은 화면 제목 띠: 흰 판 대신 주황→흰→하늘로 은은하게 흐르는 띠(다크의 그라데이션 띠와 짝) */
+  :root:not([data-kd-ui="dark"]) body .kdn-app :is(.kho-top,.teacher-grade-hero,.minimum-hero){padding:12px 16px 12px 20px!important;border:1px solid color-mix(in srgb,#e2531a 16%,#e5e8eb)!important;border-radius:16px!important;background:radial-gradient(420px 160px at 0% 0%,color-mix(in srgb,#ff8a4c 20%,transparent),transparent 70%),radial-gradient(520px 200px at 100% 100%,color-mix(in srgb,#4f8df7 16%,transparent),transparent 70%),linear-gradient(100deg,#fff8f3,#ffffff 50%,#f3f7ff)!important;box-shadow:0 1px 2px rgba(25,31,40,.04)!important}
+  /* 밝은 화면 카드 머리(DetailHero): 흰 판 대신 다크처럼 진한 그라데이션 띠로 대비를 줘요(최성보 띠와 같은 결) */
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero{background:radial-gradient(520px 220px at 100% 0%,color-mix(in srgb,var(--t,#0e7c86) 55%,transparent),transparent 72%),linear-gradient(120deg,color-mix(in srgb,var(--t,#0e7c86) 30%,#161a21),#1d2027 70%)!important;border-bottom:0!important;color:#eef3f3!important}
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero :is(.tx b,.tx h2,.tx h3,.tx strong,.ttl,.title){color:#fff!important}
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .sub{color:rgba(238,243,243,.78)!important}
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .chip{background:color-mix(in srgb,var(--t,#0e7c86) 40%,transparent)!important;color:#fff!important;border-color:color-mix(in srgb,var(--t,#0e7c86) 70%,#fff)!important}
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .ring .bg{stroke:rgba(255,255,255,.18)!important}
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .ring .fg{stroke:color-mix(in srgb,var(--t,#0e7c86) 60%,#fff)!important}
+  :root:not([data-kd-ui="dark"]) body .kdhx:not(.kdb-p)>.hero .ring text{fill:#fff!important}
   .kgr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kgr-notes{margin:0!important}
   [data-kd-ui="dark"] .kgr-box{background:#14171c;border-color:#2c323b}
