@@ -5381,6 +5381,27 @@ const SHARED_NEW_CSS = `
   .kdn-fc2 .fc-leg{display:flex!important;flex-wrap:wrap;gap:8px 18px!important;margin:0!important;padding:14px 16px 16px!important;font-size:13.5px!important;font-weight:600;color:var(--kdn-ink-soft,#4e5968)!important;font-variant-numeric:tabular-nums}
   .kdn-fc2 .fc-leg span{display:inline-flex;align-items:center;gap:6px}
   .kdn-fc2 .fc-leg i{width:10px!important;height:10px!important;border-radius:3px!important}
+  /* 결과 '분포'·'목록' 보기: 밝은 화면에서 혼자 어두운 판이던 것을 다른 탭과 같은 흰 카드로(어두운 화면은 그대로) */
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist{background:var(--kdn-surface,#fff)!important;border:1px solid var(--kdn-line,#e5e8eb);border-radius:14px;padding:18px 20px;gap:12px;color:var(--kdn-ink,#191f28)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist-head>div:first-child>span{color:#c2410c;letter-spacing:0}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist-head>div:first-child>b{font-size:18px;font-weight:700;color:var(--kdn-ink,#191f28)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist-head>div:first-child>small{font-size:13px;color:var(--kdn-muted,#6b7684)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-legend span{color:var(--kdn-ink-soft,#4e5968)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot>button{border:1.5px solid var(--kdn-surface,#fff)!important}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot>button.is-on,:root:not([data-kd-ui="dark"]) .kdn-gr-plot>button:hover{outline:2px solid var(--kdn-ink,#191f28)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot .zone em{color:color-mix(in srgb,var(--zc) 75%,#000)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot .cut{border-left-color:rgba(25,31,40,.35)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot .cut span{background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e8eb);box-shadow:none}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot .avg{border-left-color:#c2410c}:root:not([data-kd-ui="dark"]) .kdn-gr-plot .avg span{color:#c2410c}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-plot .axis{border-top-color:var(--kdn-line,#d5dae1)}:root:not([data-kd-ui="dark"]) .kdn-gr-plot .axis span{color:var(--kdn-muted,#6b7684)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist-foot>div{background:var(--kdn-surface-2,#f6f7f9)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist-foot .tip{background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e8eb)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-dist-foot .stat span{color:var(--kdn-muted,#6b7684)}:root:not([data-kd-ui="dark"]) .kdn-gr-dist-foot .stat b{font-size:20px;color:var(--kdn-ink,#191f28)}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-kpis>div.is-dark{background:var(--kdn-surface-2,#f6f7f9)!important}
+  :root:not([data-kd-ui="dark"]) .kdn-gr-kpis>div.is-dark span{color:var(--kdn-muted,#6b7684)}:root:not([data-kd-ui="dark"]) .kdn-gr-kpis>div.is-dark b{color:var(--kdn-ink,#191f28)}:root:not([data-kd-ui="dark"]) .kdn-gr-kpis>div.is-dark small{color:var(--kdn-muted,#6b7684)}
+  .kdn-gr-kpis b{font-size:22px!important}
+  .kdn-gr-pos .track{background:linear-gradient(90deg,var(--q1),var(--q2) 25%,var(--q3) 50%,var(--q4) 75%,var(--q5))!important}
+  .kdn-gr-cls-colhead small,.kdn-gr-cls-table small{font-size:12.5px!important}
   .kgr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kgr-notes{margin:0!important}
   [data-kd-ui="dark"] .kgr-box{background:#14171c;border-color:#2c323b}
