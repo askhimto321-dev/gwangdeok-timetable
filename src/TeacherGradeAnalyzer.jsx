@@ -1550,6 +1550,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   }).sort((a, b) => rowSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : rowSort === "class" ? (Number(a.classNumber) || 99) - (Number(b.classNumber) || 99) || (Number(a.number) || 99) - (Number(b.number) || 99) : 0), [activeRows, activeView, classFilter, gradeFilter, minimumFilter, deferredSearch, rowSort]);
   const eligibleActiveRows = useMemo(() => activeRows.filter(row => !row.excluded), [activeRows]);
   const completeActiveRows = useMemo(() => eligibleActiveRows.filter(row => activeView === "combined" ? row.complete : activeView === "minimum" ? true : Number.isFinite(row.score)), [eligibleActiveRows, activeView]);
+  const noMinimumTab = settings.courseType === "elective";
+  useEffect(() => { if (noMinimumTab && activeView === "minimum") setActiveView("combined"); }, [noMinimumTab, activeView]);
   const dashSide = isNewUi() && activeView !== "minimum" && resultLook === "dashboard";
   const classes = useMemo(() => Array.from(new Set(activeRows.map(row => row.classNumber).filter(Boolean))).sort((a, b) => a - b), [activeRows]);
   const activeStats = useMemo(() => activeView === "combined"
@@ -1953,7 +1955,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}><div className="kdn-rs-tabs no-minimum-print" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "combined"} onClick={() => setActiveView("combined")}>학기말 성적</button>
-          <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "minimum"} className="is-min" onClick={() => setActiveView("minimum")}><ShieldCheck size={14}/> 최성보</button>
+          {/* 선택과목은 학업성취율 기준이 없어 성적 산출과 최성보가 관계없어요 → 탭을 빼요(최성보는 최성보 메뉴에서) */}
+          {!noMinimumTab && <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "minimum"} className="is-min" onClick={() => setActiveView("minimum")}><ShieldCheck size={14}/> 최성보</button>}
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "forecast"} className="is-fc" onClick={() => setActiveView("forecast")}><BarChart3 size={14}/> 예상 결과</button>
         </div>
           {activeView !== "minimum" && activeView !== "forecast" && activeRows.length > 0 && <div className="kdn-view-switch kdn-rs-looks no-minimum-print" role="group" aria-label="결과 보기 방식">
@@ -1963,7 +1966,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         </div> : <div style={ui.resultTabs}>
           {sortedWritten.map(item => <button key={item.id} type="button" onClick={() => setActiveView(item.id)} style={{ ...ui.resultTab, ...(activeView === item.id ? ui.resultTabActive : {}) }}>{item.title}</button>)}
           <button type="button" onClick={() => setActiveView("combined")} style={{ ...ui.resultTab, ...(activeView === "combined" ? ui.resultTabActive : {}) }}>학기말 성적</button>
-          <button type="button" onClick={() => setActiveView("minimum")} style={{ ...ui.resultTab, ...ui.minimumResultTab, ...(activeView === "minimum" ? ui.resultTabActive : {}) }}><ShieldCheck size={14}/> 최성보</button>
+          {!noMinimumTab && <button type="button" onClick={() => setActiveView("minimum")} style={{ ...ui.resultTab, ...ui.minimumResultTab, ...(activeView === "minimum" ? ui.resultTabActive : {}) }}><ShieldCheck size={14}/> 최성보</button>}
           <button type="button" onClick={() => setActiveView("forecast")} style={{ ...ui.resultTab, ...(activeView === "forecast" ? ui.resultTabActive : {}) }}><BarChart3 size={14}/> 예상 결과</button>
         </div>}
         {activeView === "forecast" ? <GradeForecast rows={combinedRows} written={sortedWritten} areas={uploadedAreas} plannedWritten={plannedWritten} plannedPerformance={plannedPerformance} settings={settings} weightTotal={weightTotal} /> : !activeRows.length ? <div style={ui.emptyState}><FileSpreadsheet size={30} /><b>분석할 파일을 업로드해주세요.</b><span>지필평가 파일부터 올리면 전 학급 학생 구조가 자동으로 만들어집니다.</span></div> : <>
