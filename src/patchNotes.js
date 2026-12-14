@@ -5,6 +5,17 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-14-zi",
+    date: "2026-12-14",
+    area: "생기부 작성",
+    title: "봉사활동 학생 목록 표로 · 누가기록 머리 정리",
+    items: [
+      { audience: "staff", text: "봉사활동 학생 목록을 번호·이름·점검·시간 칸이 나뉜 표로 바꾸고, 고른 학생을 주황 줄로 표시해요." },
+      { audience: "staff", text: "누가기록 위쪽에 반·번호, 기록 건수, 확인서·나이스 합계 시간을 한 줄로 정리했어요." },
+      { audience: "staff", text: "성적 산출 분포의 '누르면 걸러 보기'를 '등급별 보기'로 바꿨어요." },
+    ],
+  },
+  {
     id: "2026-12-14-zh",
     date: "2026-12-14",
     area: "성적 산출",
