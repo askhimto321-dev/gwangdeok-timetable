@@ -3616,7 +3616,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
       {tab === "work" && selItem && (() => { const [cat, Icon] = WORK_META[selItem.key] || ["업무", ClipboardList]; const p = progressOf(selItem); const [from, to] = String(selItem.range || "").split(/\s*–\s*/);
         const due = new Date(todayStart + selItem.left * dayMs); const dueText = `${due.getMonth() + 1}.${due.getDate()}(${WEEKDAY_KO[due.getDay()]})`;
         // 머리 띠(뜻 색·고리) 그대로, 같은 말을 되풀이하던 숫자 칸(마감·단계·남은 날)은 빼고 마감일은 부제에
-        return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={`${homeroom ? `${homeroom} · ` : ""}${dueText} 마감`}
+        return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={<>{homeroom && <span className="who">{homeroom}</span>}<span className="dt"><CalendarDays aria-hidden="true" />{dueText} 마감</span></>}
           countdown={{ to: todayStart + (selItem.left + 1) * dayMs }}
           line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7, days: workDays(selItem) } : null}
           action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>

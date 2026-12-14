@@ -35,6 +35,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { isNewUi } from "./uiMode.js";
+import { isAreaSheet, parseAreaSheet, mergeAreaFiles, removeAreaFile, moveAreaFile } from "./performanceAreas.js";
 import CriteriaPresets from "./CriteriaPresets.jsx";
 import TourGuide, { TourButton } from "./TourGuide.jsx";
 import { readStorage, updateStorage } from "./storage.js";
@@ -145,6 +146,8 @@ function parsePerformanceWorkbook(XLSX, workbook, fileName = "") {
   const { year, semester, grade, head } = parseYearSemesterGrade(rows);
   const subjectLine = rows.slice(0, 8).flat().map(text).find(value => /교과목\s*:/.test(value)) || head;
   const subject = stripSubject(subjectLine.match(/교과목\s*:\s*(.+)$/)?.[1] || "");
+  // 교과목별일람표조회-전체학급(영역 하나 · 반 전체)도 받아요.
+  if (isAreaSheet(rows)) return parseAreaSheet(rows, { year, semester, grade, subject: subject || "과목 미상" }, fileName);
   const headerIndex = rows.findIndex(row => row?.some(cell => normalizeToken(cell) === "반번호") && row?.some(cell => normalizeToken(cell) === "성명"));
   if (headerIndex < 0) throw new Error("수행평가의 '반/번호·성명' 표를 찾지 못했습니다.");
   const header = rows[headerIndex];
@@ -425,6 +428,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [minimumFilter, setMinimumFilter] = useState("all");
   const [selectedSharedId, setSelectedSharedId] = useState("");
   const [uploadMessages, setUploadMessages] = useState([]);
+  const [perfGuide, setPerfGuide] = useState(null);
   const [busy, setBusy] = useState(false);
   const [criteriaSaving, setCriteriaSaving] = useState(false);
   const [panelMode, setPanelMode] = useState("analysis");
@@ -1117,6 +1121,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const split = { mcMax: Math.max(1, asNumber(next.mcMax) ?? 1), essayMax: Math.max(1, asNumber(next.essayMax) ?? 1) };
     updatePlannedWritten(item.id, { split, maxScore: split.mcMax + split.essayMax });
   };
+  const byAreaItem = performance.find(item => item.byArea) || null;
+  const removeArea = areaId => { const area = byAreaItem?.areas.find(item => item.id === areaId); if (!area || !window.confirm(`수행 영역 '${area.name}'을 지울까요? 학교 공동본에도 반영돼요.`)) return; setPerformance(current => current.flatMap(item => { if (!item.byArea) return [item]; const next = removeAreaFile(item, areaId); return next ? [next] : []; })); };
+  const moveArea = (areaId, delta) => setPerformance(current => current.map(item => item.byArea ? moveAreaFile(item, areaId, delta) : item));
   const removePerformance = id => { const it = performance.find(item => item.id === id); if (!window.confirm(`${it?.label || it?.name || "이 수행"} 파일을 지울까요? 학교 공동본에도 반영돼요.`)) return; setPerformance(current => current.filter(item => item.id !== id)); };
   const addPlannedPerformance = () => setSettings(current => {
     const list = Array.isArray(current.plannedPerformance) ? current.plannedPerformance : [];
@@ -1296,11 +1303,32 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           };
         });
         if (messages.length) setUploadMessages(current => [...messages.reverse(), ...current].slice(0, 10));
+      } else if (accepted.some(item => item.byArea)) {
+        // 영역별 일람표(반 전체): 영역마다 한 파일을 모아 하나의 수행 자료로 만들어요.
+        const areaItems = accepted.filter(item => item.byArea);
+        const messages = [];
+        if (accepted.length > areaItems.length) messages.push({ type: "warn", text: "강의실별(반별) 일람표와 교과목별(영역별) 일람표는 따로 올려 주세요. 이번에는 영역별 파일만 반영했어요." });
+        if (performance.some(item => !item.byArea)) {
+          messages.push({ type: "error", text: "이미 반별 수행평가 파일이 있어요. 영역별 파일로 바꾸려면 2단계에서 반별 파일을 지운 뒤 올려 주세요." });
+        } else {
+          const existing = performance.find(item => item.byArea) || null;
+          const { item, results } = mergeAreaFiles(existing, areaItems, existing ? [] : plannedPerformance);
+          setPerformance([item]);
+          if (plannedPerformance.length) setSettings(current => ({ ...current, plannedPerformance: [] }));
+          results.forEach(result => messages.push({ type: "ok", text: `수행 영역 '${result.name}' · ${result.count}명 점수를 ${result.type === "replaced" ? "바꿨습니다" : "불러왔습니다"}.` }));
+          const skipped = areaItems.reduce((sum, file) => sum + (file.skipped || 0), 0);
+          if (skipped) messages.push({ type: "warn", text: `숫자가 아닌 칸 ${skipped}개는 빈 점수로 두었어요.` });
+        }
+        if (messages.length) setUploadMessages(current => [...messages.reverse(), ...current].slice(0, 10));
       } else {
         const occupiedClasses = new Set(performance.flatMap(item => item.classes.map(classNumber => `${contextKey(item)}:${classNumber}`)));
         const next = [...performance];
         const messages = [];
         let registeredPerformance = false;
+        if (performance.some(item => item.byArea)) {
+          setUploadMessages(current => [{ type: "error", text: "이미 영역별(전체 반) 수행평가 파일이 있어요. 반별 파일을 쓰려면 2단계에서 영역 파일을 지운 뒤 올려 주세요." }, ...current].slice(0, 10));
+          return;
+        }
         accepted.forEach(item => {
           const duplicateClasses = item.classes.filter(classNumber => occupiedClasses.has(`${contextKey(item)}:${classNumber}`));
           if (duplicateClasses.length) {
@@ -1860,7 +1888,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
       {/* 머리 띠는 아래 단계 탭과 같은 내용(지필·수행·반영비율·학생)이라 빼요. 학생 수는 3단계 탭에 보여요. */}
       {newUi && <div className="kdn-search-steps kdn-calc-steps" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
-        {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · 수행 ${performance.length}반`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
+        {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · ${byAreaItem ? `수행 영역 ${byAreaItem.areas.length}개` : `수행 ${performance.length}반`}`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
           <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? <Lock size={14} strokeWidth={2.4} aria-label="잠김" /> : step < calcStep ? <Check size={15} strokeWidth={3} aria-label="끝남" /> : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
         ))}
       </div>}
@@ -1877,7 +1905,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         <div style={ui.uploadGrid}>
           <UploadCard
             title="지필평가"
-            description={newUi ? "NEIS 지필평가조회 → 교과목별일람표(전체 학급) → XLSX Data" : "1차·2차 정기시험 전 학급 일람표"}
+            description={newUi ? "NEIS 정기시험조회 → 교과목별일람표(전체 학급) → XLS data" : "1차·2차 정기시험 전 학급 일람표"}
             count={written.length}
             detail={sortedWritten.length ? `${sortedWritten.length}개 시험 등록 · ${sortedWritten.map(item => item.title).join(" · ")}` : "등록된 시험 없음"}
             inputRef={writtenInputRef}
@@ -1887,15 +1915,17 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           />
           <UploadCard
             title="수행평가"
-            description={newUi ? "NEIS 수행평가조회 → 강의실별일람표(전체 영역) → XLSX Data" : "반별 수행평가 강의실 일람표"}
-            count={performance.reduce((sum, item) => sum + item.classes.length, 0)}
-            detail={performance.length ? `${performance.flatMap(item => item.classes).sort((a, b) => a - b).join(", ")}반 등록` : "등록된 반 없음"}
+            description={newUi ? "NEIS 수행평가조회 → 교과목별일람표(전체 학급·영역마다) → XLS data" : "영역별 교과목 일람표 또는 반별 강의실 일람표"}
+            count={byAreaItem ? byAreaItem.areas.length : performance.reduce((sum, item) => sum + item.classes.length, 0)}
+            detail={byAreaItem ? `영역 ${byAreaItem.areas.length}개 · ${byAreaItem.classes.join(", ")}반` : performance.length ? `${performance.flatMap(item => item.classes).sort((a, b) => a - b).join(", ")}반 등록` : "등록된 반 없음"}
             inputRef={performanceInputRef}
             onFiles={files => parseFiles(files, "performance")}
             busy={busy}
             readOnly={readOnlyWorkspace}
           />
         </div>
+        {newUi && <div className="tg-guide-row"><span>나이스에서 받는 법</span>{[["written", "지필(정기시험)"], ["performance", "수행평가"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare className="tg-guide-link" aria-expanded={perfGuide === key} onClick={() => setPerfGuide(open => open === key ? null : key)}>{label}</button>)}</div>}
+        {newUi && perfGuide && <NeisFileGuide kind={perfGuide} onClose={() => setPerfGuide(null)} />}
         <input ref={writtenPartInputRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={event => parseFiles(event.target.files, "written", writtenPartTargetRef.current)} />
         {newUi && <div className="kdn-up-guide" data-tour="tg-upload">
           <div className="kdn-up-guide-head">
@@ -1904,13 +1934,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               {sortedWritten.map(item => <span key={item.id} className={isSplitWritten(item) && item.essayPending ? "is-wait" : "is-ok"}>{isSplitWritten(item) && item.essayPending ? "◐" : "✓"} {item.title}{isSplitWritten(item) && item.essayPending ? " · 논술형 대기" : ""}</span>)}
               {plannedWritten.map(item => <span key={item.id} className="is-plan">○ {item.title || "예정 시험"}</span>)}
               {!sortedWritten.length && !plannedWritten.length && <span className="is-plan">○ 지필 없음</span>}
-              {performance.length ? <span className="is-ok">✓ 수행 {performance.flatMap(item => item.classes).sort((a, b) => a - b).join(", ")}반</span> : <span className="is-plan">○ 수행 없음</span>}
+              {byAreaItem ? <span className="is-ok">✓ 수행 영역 {byAreaItem.areas.length}개</span> : performance.length ? <span className="is-ok">✓ 수행 {performance.flatMap(item => item.classes).sort((a, b) => a - b).join(", ")}반</span> : <span className="is-plan">○ 수행 없음</span>}
             </div>
           </div>
           <ul className="kdn-up-guide-tips">
             <li><b>1차만 봤으면 1차만</b><span>2차는 2단계 ‘예정 시험’</span></li>
             <li><b>논술형은 나중에</b><span>2단계 ‘객관식·논술형 나누기’</span></li>
-            <li><b>수행은 끝난 반부터</b><span>반별로 하나씩</span></li>
+            <li><b>수행은 영역마다</b><span>전체 학급 일람표 여러 개를 한 번에</span></li>
             <li><b>잘못 올렸으면</b><span>2단계 ‘파일 바꾸기’</span></li>
           </ul>
         </div>}
@@ -1938,9 +1968,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               {!sortedWritten.length && !plannedWritten.length && <p className="kdn-cc-empty">지필평가 파일을 올리거나 예정 시험을 추가하세요.</p>}
               {!readOnlyWorkspace && <button type="button" className="kdn-cc-add" onClick={addPlannedWritten}>＋ 예정 시험 추가</button>}
             </section>
-            <section className="kdn-cc-sec is-p"><h4><span className="dot" />수행평가{performance.map(file => <button key={file.id} type="button" className="kdn-cc-file" disabled={readOnlyWorkspace} onClick={() => removePerformance(file.id)} title={`${file.fileName} 제거`} aria-label={`${file.classes.join(", ")}반 수행평가 파일 제거`}>{file.classes.join(", ")}반 <X size={13} strokeWidth={2.4} aria-hidden="true" /></button>)}<span className="sum">{weightTotal.performance}%</span></h4>
+            <section className="kdn-cc-sec is-p"><h4><span className="dot" />수행평가{performance.filter(file => !file.byArea).map(file => <button key={file.id} type="button" className="kdn-cc-file" disabled={readOnlyWorkspace} onClick={() => removePerformance(file.id)} title={`${file.fileName} 제거`} aria-label={`${file.classes.join(", ")}반 수행평가 파일 제거`}>{file.classes.join(", ")}반 <X size={13} strokeWidth={2.4} aria-hidden="true" /></button>)}<span className="sum">{weightTotal.performance}%</span></h4>
               <div className="kdn-cc-row is-hd" aria-hidden="true"><span>수행평가 영역</span><span>만점</span><span>상태</span><span>반영비율</span><span /></div>
-              {uploadedAreas.length ? uploadedAreas.map(area => <div key={area.id} className="kdn-cc-row"><div className="nm"><b title={area.name}>{area.name}</b></div><div className="mx">{area.maxScore}점</div><div className="stt"><span className="tag is-ok">성적 등록</span></div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={area.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updateAreaWeight(area.id, event.target.value)} aria-label={`수행 ${area.order + 1} 반영비율`} />%</label><span /></div>)
+              {uploadedAreas.length ? uploadedAreas.map(area => <div key={area.id} className="kdn-cc-row"><div className="nm"><b title={area.name}>{area.name}</b></div><div className="mx">{area.maxScore}점</div><div className="stt"><span className="tag is-ok">성적 등록</span></div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={area.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updateAreaWeight(area.id, event.target.value)} aria-label={`수행 ${area.order + 1} 반영비율`} />%</label>{byAreaItem ? <span className="kdn-cc-ord">{area.order > 0 && <button type="button" className="kdn-cc-up" disabled={readOnlyWorkspace} onClick={() => moveArea(area.id, -1)} title="영역 순서를 위로(동점자 처리 ⑤ 순서)" aria-label={`${area.name} 위로`}>↑</button>}<button type="button" className="kdn-cc-x" disabled={readOnlyWorkspace} onClick={() => removeArea(area.id)} title="이 영역 파일 지우기" aria-label={`${area.name} 지우기`}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button></span> : <span />}</div>)
                 : plannedPerformance.map(area => <div key={area.id} className="kdn-cc-row is-planned"><div className="nm"><input className="kdn-cc-name" type="text" value={area.name || ""} disabled={readOnlyWorkspace} onChange={event => updatePlannedPerformance(area.id, { name: event.target.value })} aria-label="수행 영역 이름" /></div><div className="mx"><label className="kdn-cc-max"><input type="number" min="1" step="1" value={area.maxScore ?? 100} disabled={readOnlyWorkspace} onChange={event => updatePlannedPerformance(area.id, { maxScore: asNumber(event.target.value) ?? 100 })} aria-label="만점" />점</label></div><div className="stt"><span className="tag is-plan">예정</span></div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={area.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updatePlannedPerformance(area.id, { weight: asNumber(event.target.value) ?? 0 })} aria-label="수행 영역 반영비율" />%</label><button type="button" className="kdn-cc-x" title="예정 수행 영역 제거" aria-label="예정 수행 영역 제거" disabled={readOnlyWorkspace} onClick={() => removePlannedPerformance(area.id)}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button></div>)}
               {!uploadedAreas.length && !plannedPerformance.length && <p className="kdn-cc-empty">수행평가 파일을 올리거나 수행 영역을 추가하세요.</p>}
               {!readOnlyWorkspace && !uploadedAreas.length && <button type="button" className="kdn-cc-add" onClick={addPlannedPerformance}>＋ 수행 영역 추가</button>}
@@ -2637,6 +2667,23 @@ function PlannedSplitEditor({ item, readOnly, onToggle, onSplit }) {
     <button type="button" style={wp.link} disabled={readOnly} onClick={onToggle}>나누기 해제</button>
   </div></div>;
 }
+// 나이스에서 지필·수행 일람표 엑셀 받는 길(실제 나이스 화면 캡처 중 이름이 없는 부분만 잘라 씀)
+const NEIS_GUIDES = {
+  written: { title: "정기시험(지필) 엑셀 받기", menu: ["정기시험조회/통계", "정기시험조회"], pick: <>학년도·학기·<mark>고사</mark>·과목을 골라 조회</>, img: "exam", note: "1차·2차를 각각 받아 한 번에 올려도 돼요. 논술형을 따로 넣을 때는 2단계 ‘객관식·논술형 나누기’를 써요." },
+  performance: { title: "수행평가 엑셀 받기", menu: ["수행평가조회/통계", "수행평가조회"], pick: <>학년도·학기·과목·<mark>영역</mark>을 골라 조회</>, img: "perf", note: "영역마다 한 파일씩 받아 여러 개를 한 번에 올려요. 같은 영역을 다시 올리면 그 영역만 바꿔 넣고, 영역 순서(동점자 처리 ⑤)는 2단계에서 ↑로 맞춰요." },
+};
+function NeisFileGuide({ kind, onClose }) {
+  const g = NEIS_GUIDES[kind];
+  return <section className="tg-guide" aria-label={`나이스 ${g.title}`}>
+    <header><b>나이스에서 {g.title}</b><button type="button" data-kdn-bare className="tg-guide-link" onClick={onClose}>닫기</button></header>
+    <p className="tg-guide-path"><span>나이스</span><ChevronRight size={15} aria-hidden="true" /><span>성적</span>{g.menu.map(m => <React.Fragment key={m}><ChevronRight size={15} aria-hidden="true" /><span>{m}</span></React.Fragment>)}</p>
+    <ol className="tg-guide-steps">
+      <li><div className="hd"><span className="num">1</span><b>목록에서 <mark>교과목별일람표조회-전체학급</mark>을 고르고, {g.pick}</b></div><img src={`/guide/neis-${g.img}-1.png`} alt="나이스 조회 화면의 교과목별일람표조회-전체학급 탭" /></li>
+      <li><div className="hd"><span className="num">2</span><b>미리보기 위 저장 단추 › <mark>XLS data</mark></b></div><img src={`/guide/neis-${g.img}-2.png`} alt="미리보기 저장 메뉴의 XLS data" /></li>
+    </ol>
+    <p className="tg-guide-note">{g.note}</p>
+  </section>;
+}
 function UploadCard({ title, description, count, detail, inputRef, onFiles, busy, readOnly }) {
   // 파일을 카드 위로 끌어다 놓아도 올라가요(누르는 버튼은 그대로).
   const [drag, setDrag] = useState(false);
@@ -2698,6 +2745,22 @@ function WrittenTable({ rows, assessment, onEdit }) {
 
 
 const gradeAnalyzerCss = `
+.tg-guide-row{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin:12px 0 10px;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#4e5968)}.tg-guide-link[aria-expanded="true"]{text-decoration-thickness:2px}
+.tg-guide-link{padding:0;border:0;background:transparent;color:#c2410c;font:inherit;font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tg-guide{display:grid;gap:14px;margin:0 0 14px;padding:16px 18px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
+.tg-guide header{display:flex;justify-content:space-between;align-items:center}.tg-guide header b{font-size:16px;font-weight:800}
+.tg-guide-path{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0;font-size:15px;font-weight:700;color:var(--kdn-ink)}.tg-guide-path svg{color:var(--kdn-muted)}
+.tg-guide-steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;margin:0;padding:0;list-style:none;align-items:start}
+@media (max-width:980px){.tg-guide-steps{grid-template-columns:1fr}}
+.tg-guide-steps>li{display:grid;gap:8px;align-content:start}
+.tg-guide-steps .hd{display:flex;align-items:flex-start;gap:8px;min-height:44px}
+.tg-guide-steps .num{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:99px;background:#d9561a;color:#fff;font-size:13px;font-weight:800}
+.tg-guide-steps .hd b{font-size:14.5px;font-weight:700;line-height:1.5;padding-top:2px;text-wrap:pretty}
+.tg-guide-steps mark{background:none;color:#c2410c;font-weight:800}
+.tg-guide-steps img{display:block;max-width:100%;max-height:230px;width:auto;height:auto;object-fit:contain;border:1px solid var(--kdn-line,#e5e8eb);border-radius:8px;background:#fff}
+.tg-guide-note{margin:0;font-size:14px;line-height:1.6;color:var(--kdn-ink-soft,#4e5968)}
+.kdn-cc-ord{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px}
+.kdn-cc-up{width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--kdn-muted,#6b7684);font-size:15px;font-weight:800;cursor:pointer}.kdn-cc-up:hover{background:var(--kdn-surface-2,#f2f4f6);color:var(--kdn-ink,#191f28)}
 .teacher-grade-analyzer *{box-sizing:border-box}
 .teacher-grade-analyzer{color:#27364a;letter-spacing:-.025em;width:100%;max-width:100%;min-width:0}.teacher-grade-analyzer h2,.teacher-grade-analyzer p,.teacher-grade-analyzer b,.teacher-grade-analyzer span{word-break:keep-all}
 .teacher-grade-analyzer button,.teacher-grade-analyzer input,.teacher-grade-analyzer select,.teacher-grade-analyzer textarea{font-family:${FONT_STACK};letter-spacing:-.025em}
