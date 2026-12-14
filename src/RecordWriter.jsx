@@ -2345,10 +2345,11 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw-modal-box{display:grid;gap:10px;width:min(640px,100%);padding:18px;border-radius:20px;background:var(--kdn-surface,#fff);box-shadow:0 24px 60px rgba(15,23,42,.3)}
 /* 점검 탭 */
 .krw-chk-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
-.krw-chk-steps .step{display:flex;gap:12px;padding:16px;border-radius:18px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff)}
-.krw-chk-steps .n{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:#17181d;color:#fff;font-weight:800}
-.krw-chk-steps .step>div{flex:1;display:grid;gap:4px;min-width:0}.krw-chk-steps b{font-size:15px}.krw-chk-steps small{font-size:12.5px;color:var(--kdn-ink-soft,#5b606b)}
-.krw-chk-steps .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.krw-chk-steps .step{display:flex;align-items:stretch;gap:12px;padding:16px 18px;border-radius:16px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff)}
+.krw-chk-steps .n{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:99px;background:#d9561a;color:#fff;font-size:14px;font-weight:800}
+/* 설명 줄 맞춤: 번호·제목 한 줄, 설명은 제목 아래 같은 들여쓰기, 단추 줄은 카드 아래쪽에 나란히 */
+.krw-chk-steps .step>div{flex:1;display:grid;grid-template-rows:auto auto 1fr;gap:4px;min-width:0}.krw-chk-steps b{font-size:15px;line-height:28px}.krw-chk-steps small{font-size:14px;line-height:1.55;color:var(--kdn-ink-soft,#5b606b);text-wrap:pretty}
+.krw-chk-steps .row{display:flex;flex-wrap:wrap;align-items:center;align-self:end;gap:8px;margin-top:8px}
 .krw-chk-steps select{flex:1 1 220px;min-height:38px;padding:0 10px;border-radius:10px;border:1.5px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:13.5px;font-weight:700}
 .krw-chk-steps .file{font-size:12.5px;font-weight:700;color:var(--kdn-ink-soft,#5b606b)}
 .krw-chk-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 16px;border-radius:16px;border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff);font-size:13px;color:var(--kdn-ink-soft,#5b606b)}

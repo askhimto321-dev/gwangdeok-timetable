@@ -256,7 +256,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       </li>
       <li className={doc.neis?.rows?.length ? "is-done" : ""}>
         <span className="num">2</span>
-        <div className="tx"><b>나이스 엑셀 올리기</b><small>{doc.neis?.rows?.length ? `${new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size}개 반 · ${new Date(doc.neis.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 기준` : "올리면 확인서와 줄마다 대조해요"} · <button type="button" data-kdn-bare className="kvc-inline" aria-expanded={guideOpen} onClick={() => setGuideOpen(v => !v)}>어디서 받나요?</button></small></div>
+        <div className="tx"><b>나이스 엑셀 올리기</b><small>{doc.neis?.rows?.length ? `${new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size}개 반 · ${new Date(doc.neis.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 기준` : "확인서와 줄마다 대조"} · <button type="button" data-kdn-bare className="kvc-inline" aria-expanded={guideOpen} onClick={() => setGuideOpen(v => !v)}>어디서 받나요?</button></small></div>
         {canEdit && <button type="button" data-kdn-bare className="kvc-btn" disabled={busy || !loaded} onClick={() => neisRef.current?.click()}><FileSpreadsheet size={15} /> 엑셀 올리기</button>}
       </li>
       <li className={compared ? "is-done" : ""}>
@@ -589,7 +589,7 @@ const CSS = `
 .kvc-table small.diff{display:block;font-size:12px;font-weight:700;color:#b42318}
 .kvc-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap;background:var(--kdn-surface-2);color:var(--kdn-ink-soft)}
 .kvc-chip.is-ok{background:#e3f4ea;color:#13804f}.kvc-chip.is-warn{background:#fff1d6;color:#8a4b00}.kvc-chip.is-bad{background:#fde8e6;color:#b42318}.kvc-chip.is-info{background:#e8effc;color:#1f4fa3}
-.kvc-note{margin:0;font-size:13px;color:var(--kdn-muted)}
+.kvc-note{margin:0;font-size:13.5px;line-height:1.55;color:var(--kdn-ink-soft)}
 .kvc-empty{display:grid;justify-items:center;gap:8px;padding:40px 16px;color:var(--kdn-ink-soft);text-align:center}.kvc-empty b{font-size:16px;color:var(--kdn-ink)}
 .kvc-drop{border:1.5px dashed var(--kdn-line);border-radius:14px;background:var(--kdn-surface)}.kvc-drop small{max-width:460px;font-size:14px;line-height:1.5}
 .kvc-forms{display:grid;gap:10px}
@@ -633,7 +633,7 @@ const CSS = `
 .kvc-steps>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
 .kvc-steps .num{display:grid;place-items:center;width:28px;height:28px;border-radius:99px;background:var(--kdn-surface-2,#f3f2ef);color:var(--kdn-ink-soft);font-weight:800;font-family:var(--kdn-num-font,inherit)}
 .kvc-steps li.is-done .num{background:#d9561a;color:#fff}
-.kvc-steps .tx{display:grid;gap:2px;min-width:0}.kvc-steps .tx b{font-size:15px}.kvc-steps .tx small{font-size:13px;color:var(--kdn-ink-soft)}
+.kvc-steps .tx{display:grid;gap:3px;min-width:0}.kvc-steps .tx b{font-size:15px;line-height:1.35}.kvc-steps .tx small{font-size:13.5px;line-height:1.5;color:var(--kdn-ink-soft);text-wrap:pretty}
 .kvc-inline{padding:0;border:0;background:transparent;color:#c2410c;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .kvc-seg{justify-self:start}
 .kvc-seg .bang{margin-left:6px;padding:0 6px;border-radius:99px;background:#fff1d6;color:#a15c00;font-size:12px;font-weight:800}
@@ -644,9 +644,9 @@ const CSS = `
 .kvc-guide-steps{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.62fr);gap:14px;margin:0;padding:0;list-style:none;align-items:start}
 @media (max-width:980px){.kvc-guide-steps{grid-template-columns:1fr}}
 .kvc-guide-steps>li{display:grid;gap:8px;align-content:start}
-.kvc-guide-steps .hd{display:flex;align-items:center;gap:8px}
+.kvc-guide-steps .hd{display:flex;align-items:flex-start;gap:8px;min-height:44px}
 .kvc-guide-steps .num{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:99px;background:#d9561a;color:#fff;font-size:13px;font-weight:800}
-.kvc-guide-steps .hd b{font-size:14px;font-weight:700;line-height:1.4}
+.kvc-guide-steps .hd b{font-size:14.5px;font-weight:700;line-height:1.5;padding-top:2px;text-wrap:pretty}
 .kvc-guide-steps mark{background:none;color:#c2410c;font-weight:800}
 .kvc-guide-steps img{display:block;max-width:100%;max-height:230px;width:auto;height:auto;object-fit:contain;border:1px solid var(--kdn-line);border-radius:8px;background:#fff}
 .kvc-table tr:not(:hover) .kvc-edit{opacity:.35}
