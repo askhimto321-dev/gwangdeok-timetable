@@ -2130,7 +2130,7 @@ function ForecastHistogram({ scores = [], now = [], cuts = [], gradeSystem = 5 }
   const nine = Number(gradeSystem) === 9;
   // 등급 색: 결과 화면과 같은 단계(uiMode.js --q1~--q5 / --n1~--n9). SVG 속성에는 변수가 안 먹어 style로 칠해요
   const C = nine ? Array.from({ length: 9 }, (_, i) => `var(--n${i + 1})`) : Array.from({ length: 5 }, (_, i) => `var(--q${i + 1})`);
-  const light = k => (nine ? (k >= 3 && k <= 5) : k === 2); // 노랑·호박 칸만 진한 글자
+  const light = k => (nine ? (k >= 2 && k <= 6) : (k >= 1 && k <= 3)); // 주황·노랑·초록 칸은 진한 글자
   const edges = [100, ...cuts, 0];
   const gradeOf = v => { const k = cuts.findIndex(c => v >= c); return k < 0 ? cuts.length : k; };
   const zones = edges.slice(0, -1).map((hi, k) => ({ k, x0: (edges[k + 1] / 100) * w, x1: (hi / 100) * w }));
