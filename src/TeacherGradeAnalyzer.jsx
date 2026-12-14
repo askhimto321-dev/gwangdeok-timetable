@@ -2590,7 +2590,7 @@ function MetricCard({ label, value, caption, danger }) { return <div className="
 // 반 칸: 반마다 다른 색 꼬리표(색상각을 반 번호로 정해 늘 같은 색)
 function ClassCell({ row }) {
   const c = Number(row.classNumber);
-  return <td className="class-cell">{Number.isFinite(c) && c > 0 ? <span className="kgr-cls" style={{ "--ch": (c * 47 + 20) % 360 }}>{c}<small>반</small></span> : "-"}</td>;
+  return <td className="class-cell">{Number.isFinite(c) && c > 0 ? <span className="kgr-cls" style={{ "--ch": (c * 47 + 20) % 360 }}>{c}반</span> : "-"}</td>;
 }
 function StudentIdentityCells({ row }) {
   // 사이트 공통 표 규칙: 학생은 학번 | 이름 (반·번호는 학번에 들어 있어 따로 두지 않습니다)

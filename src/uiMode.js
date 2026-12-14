@@ -5640,9 +5640,8 @@ const SHARED_NEW_CSS = `
   :root[data-kd-ui="dark"] body .kdn-app .kgr-count b{color:#eef1f6!important}
   /* 결과 표 반 칸: 반마다 다른 색 */
   html:root body .kdn-app .teacher-grade-result-table .class-cell{width:64px}
-  html:root body .kdn-app .kgr-cls{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:46px;padding:2px 8px;border-radius:7px;background:var(--kdn-surface-2,#f3f5f8);color:var(--kdn-ink-soft,#4e5968);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+  html:root body .kdn-app .kgr-cls{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:48px;height:24px;padding:0 9px;line-height:1;border-radius:7px;background:var(--kdn-surface-2,#f3f5f8);color:var(--kdn-ink-soft,#4e5968);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
   html:root body .kdn-app .kgr-cls::before{content:"";width:6px;height:6px;border-radius:50%;background:oklch(0.66 0.07 var(--ch))}
-  html:root body .kdn-app .kgr-cls small{display:inline!important;margin:0 0 0 -3px!important;line-height:1!important;font-size:12.5px;font-weight:600;color:var(--kdn-muted,#5f6878)}
   :root[data-kd-ui="dark"] body .kdn-app .kgr-cls{background:rgba(255,255,255,.06)!important;color:#c9d0db!important}
   html:root body .kdn-app .kgr-cuts button{grid-template-columns:26px 64px minmax(0,1fr) 72px!important}
   html:root body .kdn-app .kgr-cuts .cnt{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:1px;white-space:nowrap}
