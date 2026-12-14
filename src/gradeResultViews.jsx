@@ -6,7 +6,7 @@ import { rawColors } from "./uiMode.js";
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
 // 등급 색: 결과 요약 곁 칸과 같은 단계(밝게 남색→청록→연두, 어둡게 파랑 단계). 색 값은 uiMode.js의 --q1~--q5 / --n1~--n9
 const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
-const gradeInk = (grade, system = 5) => (Number(system) > 5 ? (Number(grade) >= 5 ? "var(--qt-l)" : "var(--qt-d)") : (Number(grade) >= 3 ? "var(--qt-l)" : "var(--qt-d)"));
+const gradeInk = (grade, system = 5) => (Number(system) > 5 ? ([4, 5, 6].includes(Number(grade)) ? "var(--qt-l)" : "var(--qt-d)") : `var(--qt${Math.max(1, Math.min(5, Number(grade) || 5))})`);
 
 export function ResultListDetail({ rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit }) {
   const sorted = React.useMemo(() => [...rows].sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)), [rows, scoreOf]);
