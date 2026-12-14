@@ -41,6 +41,7 @@ import { mergeWorkspacePayload, workspacePayload, samePayload, activeEditors } f
 import { isSplitWritten, defaultWrittenSplit, splitWritten, unsplitWritten, setWrittenPart, removeWrittenPart, recombineWritten, pickWrittenPart, partLabel, countOverMax, replaceWholeWritten } from "./writtenParts.js";
 import { gradeQuotaCumulative, compareVectors, vectorKey, rankAndGrade } from "./gradeQuota.js";
 import { ResultListDetail, ResultDistribution, ResultClassCompare, ResultStudentLookup } from "./gradeResultViews.jsx";
+import { GradePrintDialog, buildGradePrintHtml, printHtml } from "./gradePrint.jsx";
 
 const FONT_STACK = '"KDRound","Pretendard", "SUIT", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const FIXED_COMMON_CUTS = { ab: 90, bc: 80, cd: 70, de: 60, ei: 40 };
@@ -442,6 +443,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [subjOpen]);
   // 결과 확인 보기: 대시보드(A, 기본) · 학생 목록+상세(B) · 분포 차트(C). 고른 보기는 이 브라우저에 기억합니다.
+  const [printOpen, setPrintOpen] = useState(false);
   const [resultLook, setResultLookState] = useState(() => { try { const saved = localStorage.getItem("kd_grade_result_look"); return ["dashboard", "list", "chart", "classes", "lookup"].includes(saved) ? saved : "dashboard"; } catch { return "dashboard"; } });
   useEffect(() => {
     const head = rsHeadRef.current; if (!head || typeof window === "undefined") return;
@@ -1635,6 +1637,14 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     window.setTimeout(cleanup, 4000);
   };
 
+  // 항목을 골라 인쇄: 화면을 그대로 찍지 않고 인쇄 전용 밝은 시트(요약·등급컷·분포·반별·성취도·학생 표)를 만들어 뽑아요
+  const printResult = (items, scope) => {
+    const scoreOf = activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score;
+    const viewTitle = activeView === "combined" ? "학기말 성적" : (selectedWritten?.title || "지필평가");
+    printHtml(buildGradePrintHtml({ items, subject: context?.subject, viewTitle, rows: filteredRows, allRows: eligibleActiveRows, scoreOf, cutoffs: gradeDistribution, system: settings.gradeSystem,
+      maxScore: activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100), combined: activeView === "combined", achievement: achievementDistribution, studentScope: scope }), `${context?.subject || "성적"} 인쇄`);
+  };
+
   const resetWorkspace = () => {
     if (!window.confirm("현재 화면의 지필·수행 자료와 설정을 비울까요? 저장된 다른 과목 자료는 유지됩니다.")) return;
     startNewWorkspace();
@@ -1980,7 +1990,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {activeView !== "minimum" && activeView !== "forecast" && activeRows.length > 0 && <div className="kdn-view-switch kdn-rs-looks no-minimum-print" role="group" aria-label="결과 보기 방식">
             {[["dashboard", "요약", LayoutDashboard], ["lookup", "학생 조회", Search], ["list", "목록", List], ["chart", "분포", BarChart3], ["classes", "반별", Columns3]].map(([key, label, Icon]) => <button key={key} type="button" data-kdn-bare aria-pressed={resultLook === key} className={resultLook === key ? "is-on" : ""} onClick={() => setResultLook(key)}><Icon size={15} aria-hidden="true" />{label}</button>)}
           </div>}
-          <button type="button" className="no-minimum-print kdn-rs-print" onClick={printMinimum} title="지금 보는 결과 화면을 인쇄하거나 PDF로 저장해요"><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button>
+          <button type="button" className="no-minimum-print kdn-rs-print" onClick={activeView === "minimum" || activeView === "forecast" ? printMinimum : () => setPrintOpen(true)} title="인쇄할 항목을 골라 인쇄하거나 PDF로 저장해요"><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button>
+          <GradePrintDialog open={printOpen} onClose={() => setPrintOpen(false)} onPrint={printResult} combined={activeView === "combined"} total={eligibleActiveRows.length} filtered={filteredRows.length !== activeRows.length ? filteredRows.filter(row => !row.excluded).length : 0} />
         </div> : <div style={ui.resultTabs}>
           {sortedWritten.map(item => <button key={item.id} type="button" onClick={() => setActiveView(item.id)} style={{ ...ui.resultTab, ...(activeView === item.id ? ui.resultTabActive : {}) }}>{item.title}</button>)}
           <button type="button" onClick={() => setActiveView("combined")} style={{ ...ui.resultTab, ...(activeView === "combined" ? ui.resultTabActive : {}) }}>학기말 성적</button>
@@ -2087,7 +2098,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             {newUi && activeView !== "minimum" && gradeFilter !== "all" && <button type="button" data-kdn-bare className="kgr-fchip" onClick={() => setGradeFilter("all")} aria-label={`${gradeFilter}등급만 보기 해제`}><Filter size={13} aria-hidden="true" />{gradeFilter}등급만 보는 중<X size={14} aria-hidden="true" /></button>}
           </div>}
           {newUi && activeView !== "minimum" && resultLook === "list" ? <ResultListDetail rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
-            maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} onEdit={readOnlyWorkspace ? null : openStudentEditor} />
+            maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} />
           : !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>
             {activeView === "combined" ? <CombinedTable rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : activeView === "minimum" ? <MinimumTable rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rows={filteredRows} assessment={selectedWritten} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}

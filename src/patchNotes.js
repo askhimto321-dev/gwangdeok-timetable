@@ -5,6 +5,18 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-14-zh",
+    date: "2026-12-14",
+    area: "성적 산출",
+    title: "분포 막대그래프 · 목록 보기 · 항목 골라 인쇄",
+    items: [
+      { audience: "staff", text: "분포 보기를 점 대신 5점 구간 막대그래프로 바꿨어요. 막대 색이 등급이고, 막대를 누르면 그 구간의 등급별 인원이 보여요." },
+      { audience: "staff", text: "목록 보기를 등급별로 묶고, 오른쪽에 점수·석차·등급과 학년 안 위치 띠를 보여 줘요." },
+      { audience: "staff", text: "인쇄·PDF를 누르면 요약·등급컷·분포 그래프·반별 비교·성취도·학생 표 중 골라서 깔끔한 A4로 인쇄해요." },
+      { audience: "staff", text: "결과 표의 반 칸을 좁혔어요." },
+    ],
+  },
+  {
     id: "2026-12-14-zg",
     date: "2026-12-14",
     area: "성적 산출",
