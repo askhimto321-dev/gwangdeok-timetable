@@ -3555,7 +3555,9 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   ];
   const todoDeadlines = ongoing.some(item => item.key === "records") ? [] : deadlines;
   // 선생님 ZONE 홈(E·H 섞음): 왼쪽 업무 목록(세로) · 가운데 오늘 띠 → 진행 중(고르면 오른쪽에 단계) · 할 일·일정 → 담임 시간표.
-  const selItem = work.find(item => item.key === zoneSel) || work[0] || null;
+  // 성적 산출이 진행 중이면 목록 맨 위·오른쪽 자세히에 먼저 보여 줘요
+  work.sort((a, b) => (a.key === "grades" ? -1 : 0) - (b.key === "grades" ? -1 : 0));
+  const selItem = work.find(item => item.key === zoneSel) || work.find(item => item.key === "grades") || work[0] || null;
   const WORK_META = { records: ["생기부", FileText], minimum: ["최성보", ShieldCheck], grades: ["성적", FileSpreadsheet] };
   // 짧은 기간(16일 이하) 업무는 진행선 대신 날짜 칸으로: 지난 날 · 오늘 · 마감일
   const workDays = item => { if (!item.from || !item.to || item.to - item.from > 16 * dayMs) return null; const out = []; for (let t = item.from; t <= item.to; t += dayMs) { const d = new Date(t); const off = d.getDay() === 0 || d.getDay() === 6; out.push({ key: t, m: d.getMonth() + 1, d: d.getDate(), w: WEEKDAY_KO[d.getDay()], state: t < todayStart ? "done" : t === todayStart ? "today" : "next", end: t === item.to, off }); } return out; };

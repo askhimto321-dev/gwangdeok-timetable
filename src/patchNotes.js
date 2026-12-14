@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-14-j",
+    date: "2026-12-14",
+    title: "선생님 ZONE: 성적 산출을 먼저",
+    items: [
+      { audience: "staff", text: "성적 산출이 진행 중이면 선생님 ZONE 홈 진행 중 목록 맨 위에 두고, 오른쪽 자세히 카드에도 성적 산출을 먼저 보여 줘요." },
+    ],
+  },
+  {
     id: "2026-12-14-i",
     date: "2026-12-14",
     title: "업무 자세히 카드·봉사활동 점검 칸 정리",
