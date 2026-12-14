@@ -2128,19 +2128,20 @@ function ForecastHistogram({ scores = [], now = [], cuts = [], gradeSystem = 5 }
   const a = count(scores), b = count(now);
   const mx = Math.max(1, ...a, ...b);
   const nine = Number(gradeSystem) === 9;
-  const C = nine ? ["#9a3412", "#c2410c", "#e0611a", "#ea7a1a", "#f2921f", "#f5a623", "#f7bd3e", "#f7cf5a", "#f3e6b0"] : ["#c2410c", "#ea7a1a", "#f5a623", "#f7cf5a", "#f3e6b0"];
-  const light = k => k >= C.length - 2;
+  // 등급 색: 결과 화면과 같은 단계(uiMode.js --q1~--q5 / --n1~--n9). SVG 속성에는 변수가 안 먹어 style로 칠해요
+  const C = nine ? Array.from({ length: 9 }, (_, i) => `var(--n${i + 1})`) : Array.from({ length: 5 }, (_, i) => `var(--q${i + 1})`);
+  const light = k => k >= (nine ? 4 : 2);
   const edges = [100, ...cuts, 0];
   const gradeOf = v => { const k = cuts.findIndex(c => v >= c); return k < 0 ? cuts.length : k; };
   const zones = edges.slice(0, -1).map((hi, k) => ({ k, x0: (edges[k + 1] / 100) * w, x1: (hi / 100) * w }));
   const y = n => H - (n / mx) * (H - top - 8);
   return <div className="fc-hist" ref={ref}>
     <svg width={w} height={H + 24} role="img" aria-label="예상 점수 분포">
-      {zones.map(z => <rect key={`t${z.k}`} x={z.x0} y={top} width={Math.max(0, z.x1 - z.x0)} height={H - top} fill={C[Math.min(z.k, C.length - 1)]} opacity=".07" />)}
+      {zones.map(z => <rect key={`t${z.k}`} x={z.x0} y={top} width={Math.max(0, z.x1 - z.x0)} height={H - top} style={{ fill: C[Math.min(z.k, C.length - 1)] }} opacity=".07" />)}
       {b.map((n, i) => n ? <rect key={`b${i}`} x={i * bw + 2} y={y(n)} width={Math.max(1, bw - 4)} height={H - y(n)} rx="3" fill="#d7dce5" /> : null)}
-      {a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" fill={C[Math.min(gradeOf(i * 5 + 2.5), C.length - 1)]}><title>{`${i * 5}~${i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
-      {zones.map(z => { const ww = z.x1 - z.x0; if (ww < 6) return null; const k = Math.min(z.k, C.length - 1); const ink = light(k) ? "#5a2a0d" : "#fff"; const lab = z.k < cuts.length ? `${cuts[z.k].toFixed(1)}↑` : `${(cuts[cuts.length - 1] ?? 0).toFixed(1)}↓`;
-        return <g key={`z${z.k}`}><rect x={z.x0 + 1} y="0" width={ww - 2} height="38" rx="8" fill={C[k]} /><text x={(z.x0 + z.x1) / 2} y="16" textAnchor="middle" fontSize="13" fontWeight="700" fill={ink}>{z.k + 1}등급</text>{ww > 46 && <text x={(z.x0 + z.x1) / 2} y="31" textAnchor="middle" fontSize="12.5" fontWeight="600" fill={ink}>{lab}</text>}</g>; })}
+      {a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" style={{ fill: C[Math.min(gradeOf(i * 5 + 2.5), C.length - 1)] }}><title>{`${i * 5}~${i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
+      {zones.map(z => { const ww = z.x1 - z.x0; if (ww < 6) return null; const k = Math.min(z.k, C.length - 1); const ink = light(k) ? "var(--qt-l)" : "var(--qt-d)"; const lab = z.k < cuts.length ? `${cuts[z.k].toFixed(1)}↑` : `${(cuts[cuts.length - 1] ?? 0).toFixed(1)}↓`;
+        return <g key={`z${z.k}`}><rect x={z.x0 + 1} y="0" width={ww - 2} height="38" rx="8" style={{ fill: C[k] }} /><text x={(z.x0 + z.x1) / 2} y="16" textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: ink }}>{z.k + 1}등급</text>{ww > 46 && <text x={(z.x0 + z.x1) / 2} y="31" textAnchor="middle" fontSize="12.5" fontWeight="600" style={{ fill: ink }}>{lab}</text>}</g>; })}
       <line x1="0" x2={w} y1={H} y2={H} stroke="var(--kdn-control-line,#c9d0db)" />
       {[0, 20, 40, 60, 80, 100].map(t => <text key={t} x={(t / 100) * w} y={H + 18} textAnchor={t === 0 ? "start" : t === 100 ? "end" : "middle"} fontSize="12.5" fill="var(--kdn-muted,#5f6878)">{t}</text>)}
     </svg>
