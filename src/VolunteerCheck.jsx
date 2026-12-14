@@ -302,7 +302,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const fileCount = new Set([...(doc.pdfs || []).map(p => p.name), ...doc.forms.map(f => f.file).filter(Boolean)]).size;
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const shownView = view === "todo" && !todo.length && !failed.length ? "all" : view;
-  const TABS = [["students", "학생별 누가기록", null], ["todo", "확인할 것", todo.length + failed.length, "warn"], ["all", "확인서 모두", doc.forms.length + pending.length, "plain"], ["files", "저장된 파일", fileCount, "plain"]];
+  const TABS = [["students", "학생별", null], ["todo", "확인할 줄", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "올린 파일", fileCount, "plain"]];
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return <div className="kvc">
@@ -312,11 +312,11 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={shownView === k} onClick={() => setView(k)}>{label}{n != null && <em className={n ? `t-${tone}` : ""}>{n}</em>}</button>)}
       </div>
       <span className="sp" />
-      <span className="kvc-stat" title={neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요"}>나이스 {neisClasses ? <><b>{neisClasses}</b>개 반 · {new Date(doc.neis.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric" })}</> : <b>없음</b>}</span>
+      <span className="kvc-stat" title={neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요"}>나이스 엑셀 {neisClasses ? <><b>{neisClasses}</b>개 반</> : <b>없음</b>}</span>
       <div className="kvc-acts">
         {canEdit && <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy || !loaded} onClick={() => fileRef.current?.click()}><Upload size={15} /> 확인서 PDF</button>}
         {canEdit && <span className="kvc-pair"><button type="button" data-kdn-bare className="kvc-btn" disabled={busy || !loaded} onClick={() => neisRef.current?.click()} title="나이스 › 학생생활 › 봉사활동 › 누가기록 엑셀(XLS data)"><FileSpreadsheet size={15} /> 나이스 엑셀</button><button type="button" data-kdn-bare className="kvc-help" aria-expanded={guideOpen} onClick={() => setGuideOpen(v => !v)} aria-label="나이스 엑셀 받는 곳" title="나이스 엑셀 받는 곳"><HelpCircle size={16} /></button></span>}
-        <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 나란히 엑셀로`}><Download size={15} /> 점검 결과</button>
+        <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 나란히 엑셀로`}><Download size={15} /> 결과 엑셀</button>
       </div>
       <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg" multiple hidden onChange={e => { startScan(e.target.files); e.target.value = ""; }} />
       <input ref={neisRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { uploadNeis([...e.target.files]); e.target.value = ""; }} />
