@@ -5505,6 +5505,19 @@ const SHARED_NEW_CSS = `
   html:root body .kdn-fc2 .fc-leg span strong{margin-left:4px;font-weight:800;color:var(--kdn-ink,#191f28)}
   html:root body .kdn-fc2 .fc-leg span small{font-size:13px;font-weight:600;color:var(--kdn-muted,#5f6878)}
   :root[data-kd-ui="dark"] body .kdn-fc2 .fc-leg span :is(b,strong){color:#eef1f6!important}
+  html:root body .kdn-fc2 .fc-hist .fc-brk{fill:none;stroke:var(--kdn-muted,#5f6878);stroke-width:1.5}
+  html:root body .kdn-fc2 .fc-achtab{width:calc(100% - 32px);margin:12px 16px 16px;border-collapse:collapse;table-layout:fixed;font-size:13.5px;font-variant-numeric:tabular-nums}
+  html:root body .kdn-fc2 .fc-achtab :is(th,td){padding:7px 6px;border:1px solid var(--kdn-line,#e3e7ee);text-align:center;color:var(--kdn-ink-soft,#4e5968);white-space:nowrap}
+  html:root body .kdn-fc2 .fc-achtab th{font-weight:800;color:var(--kdn-ink,#191f28)}
+  html:root body .kdn-fc2 .fc-achtab tbody th{width:64px;background:var(--kdn-soft,#f6f7f9);font-weight:700;color:var(--kdn-muted,#5f6878)}
+  html:root body .kdn-fc2 .fc-achtab thead th:first-child{width:64px;background:var(--kdn-soft,#f6f7f9);color:var(--kdn-muted,#5f6878);font-weight:700}
+  html:root body .kdn-fc2 .fc-achtab thead th.a0{--ac:var(--a1)}html:root body .kdn-fc2 .fc-achtab thead th.a1{--ac:var(--a2)}html:root body .kdn-fc2 .fc-achtab thead th.a2{--ac:var(--a3)}html:root body .kdn-fc2 .fc-achtab thead th.a3{--ac:var(--a4)}html:root body .kdn-fc2 .fc-achtab thead th.a4{--ac:var(--a5)}html:root body .kdn-fc2 .fc-achtab thead th.ax{--ac:var(--ax)}
+  html:root body .kdn-fc2 .fc-achtab thead th[class]{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 30%,transparent),color-mix(in srgb,var(--ac) 12%,transparent));box-shadow:inset 0 3px 0 var(--ac)}
+  html:root body .kdn-fc2 .fc-achtab td{background:transparent!important}
+  html:root body .kdn-fc2 .fc-achtab td b{font-weight:800;color:var(--kdn-ink,#191f28)}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-achtab :is(th,td){border-color:rgba(255,255,255,.1)!important}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-achtab :is(thead th,td b){color:#eef1f6!important}
+  :root[data-kd-ui="dark"] body .kdn-fc2 .fc-achtab :is(tbody th,thead th:first-child){background:rgba(255,255,255,.04)!important}
   .kgr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kgr-notes{margin:0!important}
   [data-kd-ui="dark"] .kgr-box{background:#14171c;border-color:#2c323b}
