@@ -36,12 +36,14 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
   const step = span > 40 ? 5 : 2;
   const bins = Array.from({ length: Math.ceil(span / step) }, (_, i) => ({ lo: low + i * step, count: 0, by: {} }));
   points.forEach(p => { const b = bins[Math.min(bins.length - 1, Math.max(0, Math.floor((p.score - low) / step)))]; b.count += 1; b.by[p.grade || 0] = (b.by[p.grade || 0] || 0) + 1; });
-  const W = 680, H = 272, L = 34, R = 10, T = 50, B = 34, plotH = H - T - B, plotW = W - L - R;
-  const maxCount = Math.max(1, ...bins.map(b => b.count));
+  const W = 680, H = 286, L = 34, R = 10, T = 58, B = 40, plotH = H - T - B, plotW = W - L - R;
+  const rawMax = Math.max(1, ...bins.map(b => b.count));
+  const tickStep = [1, 2, 5, 10, 20, 25, 50, 100].find(v => v >= rawMax / 4) || 100;
+  const maxCount = Math.ceil(rawMax / tickStep) * tickStep;
   const X = v => L + ((v - low) / span) * plotW;
   const bw = (step / span) * plotW;
   let out = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="점수 분포" xmlns="http://www.w3.org/2000/svg" font-family="inherit">`;
-  for (let i = 0; i <= 4; i += 1) { const y = T + plotH - (plotH * i) / 4; out += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e6e8ec" stroke-width="1"/><text x="${L - 6}" y="${y + 4}" font-size="10" text-anchor="end" fill="#6b7684">${Math.round((maxCount * i) / 4)}</text>`; }
+  for (let v = 0; v <= maxCount; v += tickStep) { const y = T + plotH - (v / maxCount) * plotH; out += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e6e8ec" stroke-width="1"/><text x="${L - 6}" y="${y + 4}" font-size="10" text-anchor="end" fill="#6b7684">${v}</text>`; }
   bins.forEach(b => {
     if (!b.count) return;
     let y = T + plotH;
@@ -51,14 +53,23 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
     });
     out += `<text x="${X(b.lo) + bw / 2}" y="${y - 4}" font-size="10.5" font-weight="700" text-anchor="middle" fill="#191f28">${b.count}</text>`;
   });
-  cutoffs.filter(c => c.grade < cutoffs.length && c.min != null && c.min > low && c.min < high).forEach((c, i) => {
-    const x = X(c.min); const ty = i % 2 ? 28 : 13;
-    out += `<line x1="${x}" x2="${x}" y1="${ty + 2}" y2="${T + plotH}" stroke="#191f28" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${x}" y="${ty}" font-size="10.5" font-weight="700" text-anchor="middle" fill="#191f28">${c.grade}|${c.grade + 1}등급 ${fmt(c.min, 1)}</text>`;
+  // 등급컷 라벨: 진한 알약에 흰 글자(점수는 주황)로, 이웃 라벨과 겹치면 두 줄로 엇갈려 놓아요
+  const pill = (cx, cy, text, score, fill, ink, accent) => {
+    const w = (text.length + score.length) * 6.6 + 18;
+    const x0 = Math.max(L, Math.min(W - R - w, cx - w / 2));
+    return `<rect x="${x0}" y="${cy - 11}" width="${w}" height="18" rx="9" fill="${fill}"/><text x="${x0 + w / 2}" y="${cy + 2}" font-size="11" font-weight="700" text-anchor="middle" fill="${ink}">${text} <tspan fill="${accent}" font-weight="800">${score}</tspan></text>`;
+  };
+  let lastX = -999, row = 0;
+  cutoffs.filter(c => c.grade < cutoffs.length && c.min != null && c.min > low && c.min < high).sort((a, b) => a.min - b.min).forEach(c => {
+    const x = X(c.min);
+    row = x - lastX < 96 ? 1 - row : 0; lastX = x;
+    const cy = row ? 34 : 13;
+    out += `<line x1="${x}" x2="${x}" y1="${cy + 7}" y2="${T + plotH}" stroke="#191f28" stroke-width="1.3" stroke-dasharray="4 3"/>`;
+    out += pill(x, cy, `${c.grade}|${c.grade + 1}등급`, fmt(c.min, 1), "#191f28", "#ffffff", "#ffb089");
   });
-  if (Number.isFinite(average)) { const x = X(average); out += `<line x1="${x}" x2="${x}" y1="${T}" y2="${T + plotH}" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="2 2"/>`; }
   out += `<line x1="${L}" x2="${W - R}" y1="${T + plotH}" y2="${T + plotH}" stroke="#8b95a1" stroke-width="1.2"/>`;
   for (let v = low; v <= high; v += 10) out += `<text x="${X(v)}" y="${T + plotH + 16}" font-size="10.5" text-anchor="middle" fill="#4e5968">${v}</text>`;
-  if (Number.isFinite(average)) out += `<text x="${X(average)}" y="${H - 1}" font-size="10" font-weight="700" text-anchor="middle" fill="#c2410c">평균 ${fmt(average, 1)}</text>`;
+  if (Number.isFinite(average)) out += pill(X(average), H - 11, "평균", fmt(average, 1), "#c2410c", "#ffffff", "#ffffff");
   return `${out}</svg>`;
 }
 
@@ -110,7 +121,7 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   }
   if (items.achievement && combined && achievement?.length) {
     const total = achievement.reduce((t, a) => t + a.count, 0);
-    parts.push(`<section style="--c:#c2410c"><h2>성취도 분포</h2><table style="--h:#fff1e8"><thead><tr><th>성취도</th>${achievement.map(a => `<th>${esc(a.label)}</th>`).join("")}<th>합계</th></tr></thead><tbody><tr><td>인원</td>${achievement.map(a => `<td><b>${a.count}</b></td>`).join("")}<td>${total}</td></tr><tr><td>비율</td>${achievement.map(a => `<td>${total ? ((a.count / total) * 100).toFixed(1) : "0.0"}%</td>`).join("")}<td>100%</td></tr></tbody></table></section>`);
+    parts.push(`<section style="--c:#c2410c"><h2>성취도 분포</h2><table style="--h:#fff1e8"><thead><tr><th>성취도</th>${achievement.map((a, i) => `<th><span class="dot" style="background:${a.label === "미도달" ? "#3d4148" : Q5[i]}"></span>${esc(a.label)}</th>`).join("")}<th>합계</th></tr></thead><tbody><tr><td>인원</td>${achievement.map(a => `<td><b>${a.count}</b></td>`).join("")}<td>${total}</td></tr><tr><td>비율</td>${achievement.map(a => `<td>${total ? ((a.count / total) * 100).toFixed(1) : "0.0"}%</td>`).join("")}<td>100%</td></tr></tbody></table></section>`);
   }
   if (items.students) {
     const list = (studentScope === "filtered" ? rows : allRows).filter(row => !row.excluded);
