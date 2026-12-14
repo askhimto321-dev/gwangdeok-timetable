@@ -314,7 +314,10 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const pair = (k, a, b, fmt = v => v) => has(k) ? <div className="pair"><span><em>확인서</em>{fmt(a) || "(빈칸)"}</span><span className="nv"><em>나이스</em>{fmt(b) || "(빈칸)"}</span>{adopt(k)}</div> : null;
                 const f = line.form; const flag = f?.flags?.length > 0;
                 const problem = flag || (line.status && line.status !== "ok" && line.status !== "extra");
-                const origOpen = f?.hasImg && (origToggle[`${f.formId}|${f.rowIndex}`] ?? problem);
+                const origOpen = f?.hasImg && (origToggle[`${f.formId}|${f.rowIndex}`] ?? flag);
+                const photoBtn = f && (f.hasImg
+                  ? <button type="button" data-kdn-bare className={`kvc-photo${origOpen ? " is-on" : ""}`} aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={13} /> 확인서 사진 {origOpen ? "닫기" : "보기"}</button>
+                  : canEdit ? <button type="button" data-kdn-bare className="kvc-photo is-none" onClick={() => fileRef.current?.click()} title="이 확인서 PDF를 다시 올리면 고친 내용은 그대로 두고 사진만 붙여요"><ImageIcon size={13} /> 확인서 사진 붙이기</button> : null);
                 return <React.Fragment key={i}><tr className={`${line.status && line.status !== "ok" ? `is-${["missing", "extra", "id", "name"].includes(line.status) ? line.status : "warn"}` : ""}${flag ? " has-flag" : ""}${origOpen ? " has-orig" : ""}`}>
                   <td className={`d${has("start") ? " x" : ""}`}>{pair("start", f?.start, line.neis?.start, neisDot) || neisDot(src.start)}</td>
                   <td className={`d${has("end") ? " x" : ""}`}>{pair("end", f?.end, line.neis?.end, neisDot) || neisDot(src.end)}</td>
@@ -328,16 +331,19 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                       <span className="gl">읽기 확인</span>
                       <span className="its">{f.flags.map(k => <span key={k} className="kvc-chip is-flag">{FLAG_SHORT[k] || k}</span>)}</span>
                       {(f.moved || f.readName) && <small className="note">확인서: {[f.moved, f.readName].filter(Boolean).join(" ")}</small>}
-                      {canEdit && <button type="button" data-kdn-bare className="kvc-ok" onClick={() => setChecked(f.formId, f.rowIndex)}><Check size={12} /> 확인함</button>}
+                      <span className="acts">{photoBtn}{canEdit && <button type="button" data-kdn-bare className="kvc-ok" onClick={() => setChecked(f.formId, f.rowIndex)}><Check size={12} /> 확인함</button>}</span>
                     </div>}
+                    {!flag && problem && photoBtn}
                     {compared && line.status && line.status !== "ok" && (() => { const ks = ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))); return ks.length > 0 && <div className={`grp g-neis${["missing", "extra"].includes(line.status) ? " is-whole" : ""}`}><span className="gl">나이스와 다름</span><span className="its">{ks.map(issueChip)}</span></div>; })()}
                     {compared && line.status === "ok" && !flag && <span className="kvc-chip is-ok">일치</span>}
                     {f?.dups > 1 && <span className="kvc-chip is-info" title={`같은 활동이 확인서 ${f.dups}장에 있어요. 시간은 한 번만 셌어요${new Set(f.dupHours).size > 1 ? ` (장마다 시간 ${f.dupHours.join("·")})` : ""}.`}>확인서 중복 {f.dups}</span>}
-                    {f && !f.hasImg && problem && <small className="kvc-noimg" title="이 확인서는 원본 그림 저장 전에 올렸어요. 같은 PDF를 다시 올리면 내용은 그대로 두고 그림만 붙여요.">원본 그림 없음 · PDF 다시 올리면 붙어요</small>}
-                    {f?.hasImg && <button type="button" data-kdn-bare className="kvc-orig-btn" aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={12} /> 원본 {origOpen ? "접기" : "보기"}</button>}
+                    {f?.hasImg && !problem && <button type="button" data-kdn-bare className="kvc-orig-btn" aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={12} /> 사진 {origOpen ? "닫기" : "보기"}</button>}
                   </div></td>
                 </tr>
-                {origOpen && <tr className="orig-row"><td colSpan={9}><div className="kvc-orig-wrap"><span className="lb">확인서 원본</span><OrigImg year={year} formId={f.formId} rowIndex={f.rowIndex} /><details><summary>확인서 머리(날짜·활동 내용) 보기</summary><OrigImg year={year} formId={f.formId} head /></details></div></td></tr>}
+                {origOpen && <tr className="orig-row"><td colSpan={9}><div className="kvc-orig-wrap">
+                  <div className="pane"><span className="lb">{f.name || "이 학생"} · 확인서 명단 줄</span><OrigImg year={year} formId={f.formId} rowIndex={f.rowIndex} alt="이 학생 확인서 명단 줄" /></div>
+                  <div className="pane"><span className="lb">확인서 머리(기간·활동 내용)</span><OrigImg year={year} formId={f.formId} head alt="확인서 머리" /></div>
+                </div></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={9} className="none">기록이 없어요.</td></tr>}
               </tbody>
@@ -671,4 +677,12 @@ const CSS = `
 .kvc-board-ok{border:1px solid var(--kdn-line);border-radius:14px;background:var(--kdn-surface);color:#13804f}
 .kvc-noimg{font-size:12px;color:var(--kdn-muted);line-height:1.4}
 .kvc-alert.is-info{background:#eef3fc;color:#1f4fa3}
+.kvc-photo{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border:1px solid #9db4dc;border-radius:7px;background:#eef3fc;color:#1f4fa3;font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.kvc-photo:hover{background:#e3ecfa}.kvc-photo.is-on{background:#1f4fa3;border-color:#1f4fa3;color:#fff}.kvc-photo.is-none{border-style:dashed;background:transparent}
+.kvc-table .grp .acts{display:flex;flex-wrap:wrap;gap:4px}
+.kvc-orig-wrap{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1100px){.kvc-orig-wrap{grid-template-columns:1fr}}
+.kvc-orig-wrap .pane{display:grid;gap:5px;justify-items:start;width:100%}
+.kvc-orig-wrap .kvc-orig{width:100%;max-width:680px}
+.kvc-orig-wrap .kvc-orig-head{width:100%;max-width:560px;margin:0}
 `;
