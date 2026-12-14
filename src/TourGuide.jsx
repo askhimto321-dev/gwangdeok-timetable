@@ -9,6 +9,9 @@ import { HelpCircle } from "lucide-react";
 
 const seenKey = id => `kd_tour_seen_v1_${id}`;
 const wasSeen = id => { try { return localStorage.getItem(seenKey(id)) === "1"; } catch { return true; } };
+// '괜찮아요'를 한 번 누르면 다른 화면에서도 '처음이세요?'를 묻지 않아요(사용법 단추로는 언제든 볼 수 있어요)
+const INVITE_OFF = "kd_tour_invite_off_v1";
+const inviteOff = () => { try { return localStorage.getItem(INVITE_OFF) === "1"; } catch { return false; } };
 const markSeen = id => { try { localStorage.setItem(seenKey(id), "1"); } catch { /* 저장 못 해도 이번엔 닫힘 */ } };
 const PAD = 8;
 
@@ -42,16 +45,16 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
 
   // 처음 보는 사람: 탭이 실제로 화면에 보이면 화면 아래에 '사용법 둘러보기' 제안을 띄워요(자동으로 화면을 가리지 않게).
   useEffect(() => {
-    if (!autoStart || wasSeen(id)) return undefined;
+    if (!autoStart || wasSeen(id) || inviteOff()) return undefined;
     let timer = window.setTimeout(function tick() {
-      if (wasSeen(id)) return;
+      if (wasSeen(id) || inviteOff()) return;
       if (!window.__kdTourActive && !window.__kdTourInvite && (!steps[0]?.target || findTarget(steps[0]))) { window.__kdTourInvite = id; setInvite(true); return; }
       timer = window.setTimeout(tick, 1000);
     }, delay);
     return () => window.clearTimeout(timer);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (window.__kdTourActive === id) window.__kdTourActive = ""; if (window.__kdTourInvite === id) window.__kdTourInvite = ""; }, [id]);
-  const closeInvite = start => { setInvite(false); if (window.__kdTourInvite === id) window.__kdTourInvite = ""; if (start) begin(); else markSeen(id); };
+  const closeInvite = start => { setInvite(false); if (window.__kdTourInvite === id) window.__kdTourInvite = ""; if (start) begin(); else { markSeen(id); try { localStorage.setItem(INVITE_OFF, "1"); } catch { /* 이번 화면만 닫힘 */ } } };
   useEffect(() => { if (startToken) begin(); }, [startToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = active ? usable[index] : null;
@@ -101,7 +104,7 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
     <style>{TOUR_CSS}</style>
     <span>처음이세요? 이 화면 사용법을 짧게 안내해 드려요.</span>
     <button type="button" data-kdn-bare className="go" onClick={() => closeInvite(true)}>둘러보기</button>
-    <button type="button" data-kdn-bare className="no" onClick={() => closeInvite(false)}>괜찮아요</button>
+    <button type="button" data-kdn-bare className="no" onClick={() => closeInvite(false)} title="다른 화면에서도 다시 묻지 않아요. 사용법은 각 화면의 사용법·둘러보기 단추로 볼 수 있어요">괜찮아요</button>
   </div>, document.body);
   if (!active || !step) return null;
   // 말풍선 위치: 대상 아래 공간이 넉넉하면 아래, 아니면 위. 대상이 없으면 가운데.

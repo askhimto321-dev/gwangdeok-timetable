@@ -5,6 +5,28 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-14-zf",
+    date: "2026-12-14",
+    area: "화면 전체",
+    title: "격자 무늬 빼기 · 밝은 화면 머리 띠",
+    items: [
+      { audience: "all", text: "카드 머리의 체크(격자) 무늬를 빼고 부드러운 그라데이션으로 바꿨어요. 밝은 화면에서도 카드 머리를 다크처럼 진한 그라데이션 띠로 보여 주고, 화면 제목 줄도 흰 판 대신 은은한 색 띠로 바꿨어요." },
+      { audience: "all", text: "'처음이세요? 둘러보기'에서 '괜찮아요'를 한 번 누르면 다른 화면에서도 다시 묻지 않아요. 사용법은 각 화면의 사용법·둘러보기 단추로 볼 수 있어요." },
+      { audience: "all", text: "업데이트 안내를 화면별로 묶어 한 줄씩 보여 주고, 줄을 누르면 자세히 보여요. 닫으면 그 안내만 다시 뜨지 않고 새 안내는 그대로 떠요." },
+    ],
+  },
+  {
+    id: "2026-12-14-ze",
+    date: "2026-12-14",
+    title: "성적 산출: 알림·초기화·요약 접기 · 등급 색 맞추기",
+    items: [
+      { audience: "staff", text: "'다른 선생님 변경 내용을 합쳤어요' 알림이 혼자 쓸 때도 뜨던 것을 고쳐, 다른 선생님이 실제로 내용을 고쳤을 때만 떠요." },
+      { audience: "staff", text: "초기화 단추를 저장·엑셀 단추와 떨어뜨리고 빨간 테두리로 구분했어요. 단계 띠는 최성보와 같은 모양으로 맞췄어요." },
+      { audience: "staff", text: "학기말 성적에서 오른쪽 요약 칸을 접으면 표 위에 등급컷 한 줄만 남고 표가 가로로 밀리지 않아요(처음엔 접혀 있고, 고른 상태를 기억해요)." },
+      { audience: "staff", text: "학생 리포트 과목 칩, 반 비교 막대, 모의고사 등급 칸, 등급 시뮬레이터도 성적 산출과 같은 등급 색(1등급 빨강 … 5등급 파랑)으로 맞췄어요." },
+    ],
+  },
+  {
     id: "2026-12-14-zd",
     date: "2026-12-14",
     title: "성적 산출: 선택과목은 최성보 탭 빼기",
@@ -2746,4 +2768,39 @@ export function activePatchNotes({ notes = PATCH_NOTES, now = new Date(), audien
     })
     .map(note => ({ ...note, items: (note.items || []).filter(item => !item.audience || item.audience === "all" || item.audience === audience) }))
     .filter(note => note.items.length);
+}
+
+// 같은 날 안내가 많을 때 화면(영역)별로 묶어요. 영역은 note.area가 있으면 그것, 없으면 제목 속 화면 이름으로 정해요.
+const AREAS = [
+  ["봉사활동", ["봉사활동"]],
+  ["성적 산출", ["성적 산출", "예상 결과", "추정분할", "등급컷"]],
+  ["최소성취수준", ["최성보", "추가학습", "예방지도", "출석부", "총괄표", "정서적 지원", "최소성취"]],
+  ["생기부 작성", ["생기부", "학급담임", "교과담임", "점검", "행사", "학년 자료", "누가기록"]],
+  ["업무 인수인계 · 내 일정", ["인수인계", "내 일정"]],
+  ["성적 · 진학", ["성적·진학", "성적 · 진학", "모의고사", "반 성적"]],
+  ["선생님 ZONE · 홈", ["선생님 ZONE", "ZONE", "홈"]],
+  ["백업 · 관리", ["백업", "스냅샷", "관리자"]],
+];
+export function patchArea(note) {
+  if (note?.area) return note.area;
+  const title = String(note?.title || "");
+  const hit = AREAS.find(([, keys]) => keys.some(key => title.includes(key)));
+  return hit ? hit[0] : "그 밖의 개선";
+}
+// 제목 앞의 "영역: " 머리를 떼어 한 줄로 짧게 보여요.
+export function patchShortTitle(note, area = patchArea(note)) {
+  const title = String(note?.title || "");
+  const m = title.match(/^([^:：]+)[:：]\s*(.+)$/);
+  // 머리가 영역 이름 자체일 때만 떼요("예상 결과: …"처럼 세부 화면 이름은 남겨요)
+  return m && area.replace(/\s/g, "").includes(m[1].replace(/\s/g, "")) ? m[2] : title;
+}
+export function groupPatchNotes(notes = []) {
+  const groups = [];
+  notes.forEach(note => {
+    const area = patchArea(note);
+    let group = groups.find(item => item.area === area);
+    if (!group) { group = { area, notes: [] }; groups.push(group); }
+    group.notes.push({ ...note, short: patchShortTitle(note, area) });
+  });
+  return groups;
 }
