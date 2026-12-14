@@ -259,7 +259,7 @@ export function tidyRows(rows, formGrade) {
 export function formRecord(read, { file = "", page = 0 } = {}) {
   const f = read.fields || {};
   const period = parsePeriod(f.period);
-  const inside = read.inCurriculum ?? /사전\s*교육|소양\s*교육/.test(f.content || "");
+  const inside = read.inCurriculum ?? null; // 참고용(동그라미). 영역구분은 areaFor로 정해요
   return {
     id: `${(f.content || "확인서").slice(0, 12)}-${period.start}-${Math.random().toString(36).slice(2, 7)}`,
     file, page,
@@ -267,6 +267,7 @@ export function formRecord(read, { file = "", page = 0 } = {}) {
     start: period.start, end: period.end,
     place: (f.place || "").replace(/[^가-힣A-Za-z0-9()]/g, "") || "광덕고등학교",
     inCurriculum: inside,
+    areaMode: "auto",
     rows: tidyRows(read.rows || [], read.grade),
   };
 }
@@ -275,16 +276,34 @@ export function formRecord(read, { file = "", page = 0 } = {}) {
 export const studentKey = (grade, cls, no) => `${grade}-${cls}-${no}`;
 
 // 확인서들 → 학생별 누가기록(나이스 화면 순서)
-export function buildLedger(forms) {
+// 영역구분: 반 전체가 받는 교육(봉사활동 사전교육·소양교육 등)만 '자율·자치활동', 나머지는 해당없음(빈칸).
+// 확인서마다 직접 고를 수 있어요(areaMode: auto · in · none)
+export const CLASS_WIDE_RE = /사전\s*교육|소양\s*교육/;
+export function isClassWide(form, classSize) {
+  if (CLASS_WIDE_RE.test(form?.content || "")) return true;
+  const rows = (form?.rows || []).filter(r => !r.struck && r.cls);
+  const classes = new Set(rows.map(r => `${r.grade}-${r.cls}`));
+  if (classes.size !== 1 || rows.length < 15) return false;
+  const size = classSize ? classSize(rows[0].grade, rows[0].cls) : 0;
+  return size ? rows.length >= size * 0.8 : rows.length >= 20;
+}
+export function areaFor(form, classSize) {
+  const mode = form?.areaMode || "auto";
+  if (mode === "in") return "자율·자치활동";
+  if (mode === "none") return "";
+  return isClassWide(form, classSize) ? "자율·자치활동" : "";
+}
+
+export function buildLedger(forms, { classSize } = {}) {
   const map = new Map();
-  (forms || []).forEach(form => (form.rows || []).forEach(row => {
+  (forms || []).forEach(form => { const area = areaFor(form, classSize); (form.rows || []).forEach((row, rowIndex) => {
     if (row.struck || !row.grade || !row.cls || !row.no) return;
     const key = studentKey(row.grade, row.cls, row.no);
     if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
-    s.items.push({ formId: form.id, start: form.start, end: form.end, area: form.inCurriculum ? "자율·자치활동" : "", content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", moved: row.moved || "" });
-  }));
+    s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", moved: row.moved || "" });
+  }); });
   return [...map.values()].map(s => {
     const items = s.items.sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content).localeCompare(String(b.content)));
     let acc = 0; items.forEach(item => { acc += item.hours; item.total = acc; });
@@ -372,15 +391,46 @@ export function compareWithNeis(ledger, neisRows) {
   return result.sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.no - b.no);
 }
 
-// 명단(학교 명단 + 나이스 엑셀 이름)으로 반·번호 바로잡기: 읽은 이름이 그 학년에 한 명뿐인 이름과 꼭 같은데
-// 반·번호가 다르면(예: 11번을 1번으로 읽음) 명단의 반·번호로 옮겨요. 명단에 없는 이름은 그대로
+// 이름 한 글자만 다르게 읽었는지(같은 길이, 다른 글자 수)
+export function nameDiff(a, b) {
+  a = String(a || ""); b = String(b || "");
+  if (!a || !b) return 99;
+  if (a.length !== b.length) return 99;
+  let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+  return d;
+}
+
+// 읽은 줄 하나를 명단(people: [{grade,cls,no,name}])의 학생과 맞춰요.
+// ok: 반·번호·이름 그대로 맞음 · moved: 이름이 꼭 같은 학생(그 학년에 한 명)으로 반·번호 옮김
+// renamed: 반·번호 자리 학생 이름과 한 글자만 다름(이름을 잘못 읽음) · fuzzy: 한 글자만 다른 이름의 학생이 한 명뿐이라 그 학생으로
+// unknown: 못 찾음
+export function matchPerson(row, people) {
+  const inGrade = (people || []).filter(p => Number(p.grade) === Number(row.grade) && p.name);
+  if (!inGrade.length || !row.name) return { status: "unknown", person: null };
+  const at = inGrade.find(p => Number(p.cls) === Number(row.cls) && Number(p.no) === Number(row.no));
+  if (at && at.name === row.name) return { status: "ok", person: at };
+  const uniq = list => { const m = new Map(); list.forEach(p => m.set(`${p.cls}-${p.no}`, p)); return [...m.values()]; };
+  const exact = uniq(inGrade.filter(p => p.name === row.name));
+  if (exact.length === 1) return { status: "moved", person: exact[0] };
+  if (exact.length > 1) return { status: "unknown", person: at || null };
+  if (at && nameDiff(at.name, row.name) <= 1) return { status: "renamed", person: at };
+  const near = uniq(inGrade.filter(p => nameDiff(p.name, row.name) <= 1));
+  const sameClass = near.filter(p => Number(p.cls) === Number(row.cls));
+  if (sameClass.length === 1) return { status: "fuzzy", person: sameClass[0] };
+  if (near.length === 1) return { status: "fuzzy", person: near[0] };
+  return { status: "unknown", person: at || null };
+}
+
+// 명단(학교 명단 + 나이스 엑셀 이름)으로 반·번호·이름 바로잡기(예: 11번을 1번으로, 이름 한 글자를 잘못 읽음).
+// 반·번호를 옮긴 줄은 moved에 확인서에서 읽은 자리를 남겨 '학번 다름'으로 보여 줘요
 export function fixByRoster(forms, people) {
-  const byName = new Map(); const seen = new Set();
-  (people || []).forEach(p => { if (!p?.name || !p.grade) return; const k = `${p.grade}|${p.name}`; const id = studentKey(p.grade, p.cls, p.no); if (seen.has(k + id)) return; seen.add(k + id); byName.set(k, byName.has(k) ? null : p); });
   return (forms || []).map(form => ({ ...form, rows: (form.rows || []).map(row => {
     if (row.struck || !row.name || !row.grade) return row;
-    const p = byName.get(`${row.grade}|${row.name}`);
-    if (!p || (Number(p.cls) === Number(row.cls) && Number(p.no) === Number(row.no))) return row;
-    return { ...row, cls: Number(p.cls), no: Number(p.no), moved: `${row.cls}반 ${row.no}번` };
+    const { status, person } = matchPerson(row, people);
+    if (!person || status === "ok" || status === "unknown") return row;
+    const out = { ...row, name: person.name };
+    if (person.name !== row.name) out.readName = row.name;
+    if (Number(person.cls) !== Number(row.cls) || Number(person.no) !== Number(row.no)) { out.cls = Number(person.cls); out.no = Number(person.no); out.moved = `${row.cls}반 ${row.no}번`; }
+    return out;
   }) }));
 }
