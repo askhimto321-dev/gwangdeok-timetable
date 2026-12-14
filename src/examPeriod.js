@@ -26,23 +26,26 @@ export function examPeriods(calendar) {
   });
 }
 
-// 정기시험 기간: 관리자 학사일정의 시험 일정 7일 전부터 끝난 뒤 6일(성적 확인 기간)까지만 강조합니다.
-export const EXAM_AFTER_DAYS = 6;
+// 정기시험 기간: 관리자 학사일정의 시험 일정 7일 전부터, 시험이 끝난 주의 다음 주 수요일(성적 산출·확인 기간 끝)까지 강조합니다.
+// 예) 12.15(화)에 끝나면 12.23(수)까지. 금요일에 끝나도 다음 주 수요일까지예요.
+export const checkEndDay = endDay => { const dow = new Date(endDay * 86400000).getUTCDay(); return endDay - ((dow + 6) % 7) + 9; };
+const isoOf = day => new Date(day * 86400000).toISOString().slice(0, 10);
 export function examPeriodFromCalendar(calendar, now = new Date()) {
   const today = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   const items = examPeriods(calendar)
     .map(period => {
       const dStart = period.start - today;
       const dEnd = period.end - today;
+      const checkEnd = checkEndDay(period.end);
       // 시작 전엔 시작일 기준, 시험 중엔 D-day, 끝난 뒤엔 마지막 날 기준으로 셉니다.
-      return { ...period, d: dStart > 0 ? dStart : dEnd < 0 ? dEnd : 0 };
+      return { ...period, d: dStart > 0 ? dStart : dEnd < 0 ? dEnd : 0, checkEnd, checkLeft: checkEnd - today };
     })
-    .filter(event => Number.isFinite(event.d) && event.d >= -EXAM_AFTER_DAYS && event.d <= 7)
+    .filter(event => Number.isFinite(event.d) && event.checkLeft >= 0 && event.d <= 7)
     .sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
   if (!items.length) return null;
-  const { start, end, ...event } = items[0];
+  const { start, end, checkEnd, ...event } = items[0];
   const phase = event.d > 0 ? "before" : event.d === 0 ? "today" : "after";
-  return { ...event, phase, dLabel: event.d > 0 ? `D-${event.d}` : event.d === 0 ? "D-day" : `D+${-event.d}` };
+  return { ...event, examEnd: isoOf(end), checkEnd: isoOf(checkEnd), phase, dLabel: event.d > 0 ? `D-${event.d}` : event.d === 0 ? "D-day" : `D+${-event.d}` };
 }
 
 // 성적 확인 기간 팝업을 그만 띄워도 되는지: 내 담당 과목마다 시험이 끝난 날 이후 저장한 성적 산출 작업이 있으면 '산출 끝'으로 봅니다.

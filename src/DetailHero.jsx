@@ -6,7 +6,17 @@ import { ArrowRight } from "lucide-react";
 
 const R = 34, C = 2 * Math.PI * R;
 
-export default function DetailHero({ tone = "k", chip = null, chipIcon = null, title, sub = "", ring = null, line = null, stats = [], action = null, children = null, compact = false, className = "" }) {
+// 마감까지 남은 시간: 큰 숫자 칸(일 · 시간 · 분). to = 마감 시각(ms). 1분마다 다시 셉니다
+function Countdown({ to, label = "마감까지" }) {
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+  let ms = Math.max(0, to - now); const d = Math.floor(ms / 864e5); ms -= d * 864e5; const h = Math.floor(ms / 36e5); ms -= h * 36e5; const m = Math.floor(ms / 6e4);
+  const pad = n => String(n).padStart(2, "0");
+  return <div className="cd" role="timer" aria-label={`${label} ${d}일 ${h}시간 ${m}분`}><span className="lb">{label}</span>
+    <div className="dg" aria-hidden="true">{[[pad(d), "일"], [pad(h), "시간"], [pad(m), "분"]].map(([v, u], i) => <React.Fragment key={u}>{i > 0 && <i>:</i>}<span className={i === 0 ? "is-d" : ""}><b>{v}</b><small>{u}</small></span></React.Fragment>)}</div></div>;
+}
+
+export default function DetailHero({ tone = "k", chip = null, chipIcon = null, title, sub = "", ring = null, countdown = null, line = null, stats = [], action = null, children = null, compact = false, className = "" }) {
   const pct = ring ? Math.max(0, Math.min(100, Number(ring.value) || 0)) : 0;
   const [shown, setShown] = React.useState(0);
   React.useEffect(() => { const id = requestAnimationFrame(() => setShown(pct)); return () => cancelAnimationFrame(id); }, [pct]);
@@ -17,6 +27,7 @@ export default function DetailHero({ tone = "k", chip = null, chipIcon = null, t
         {chip && <span className="chip">{chipIcon}{chip}</span>}
         <h3>{title}</h3>
         {sub && <span className="sub">{sub}</span>}
+        {countdown && <Countdown to={countdown.to} label={countdown.label} />}
       </div>
       {ring && <svg className="ring" viewBox="0 0 84 84" role="img" aria-label={ring.aria || `${ring.label} · ${pct}%`}>
         <circle cx="42" cy="42" r={R} className="bg" />
