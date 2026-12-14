@@ -60,7 +60,7 @@ test("명단 이름으로 반·번호 바로잡기", async () => {
 test("대조: 날짜·영역·활동명·이름·학번·시간을 줄마다 모두 표시", async () => {
   const { compareWithNeis, buildLedger } = await import("../src/volunteerOcr.js");
   const forms = [
-    { id: "a", content: "교내 카페 운영", start: "2026-04-06", end: "2026-07-14", place: "광덕고등학교", inCurriculum: true, rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5, moved: "4반 12번" }] },
+    { id: "a", content: "교내 카페 운영", start: "2026-04-06", end: "2026-07-14", place: "광덕고등학교", areaMode: "in", rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5, moved: "4반 12번" }] },
     { id: "b", content: "학급 스마트기기 관리 도우미", start: "2026-04-01", end: "2026-07-21", place: "광덕고등학교", inCurriculum: false, rows: [{ grade: 2, cls: 4, no: 2, name: "학생다", hours: 5 }] },
     { id: "c", content: "봉사활동 사전교육", start: "2026-03-06", end: "", place: "광덕고등학교", inCurriculum: true, rows: [{ grade: 2, cls: 4, no: 30, name: "학생마", hours: 1 }] },
   ];
@@ -86,4 +86,25 @@ test("대조: 활동명이 다르면 표시", async () => {
   const neis = [{ grade: 2, cls: 4, no: 1, name: "학생가", start: "2026-04-24", end: "2026-06-05", area: "", content: "교육과정 박람회 도우미", place: "(학교)광덕고등학교", hours: 10 }];
   const [s] = compareWithNeis(buildLedger(forms), neis);
   assert.deepEqual(s.lines[0].issues, ["content"]);
+});
+
+test("이름을 한 글자 틀리고 11번을 1번으로 읽어도 명단 학생으로", async () => {
+  const { matchPerson, fixByRoster } = await import("../src/volunteerOcr.js");
+  const people = [{ grade: 2, cls: 3, no: 1, name: "가나다" }, { grade: 2, cls: 3, no: 11, name: "라마바" }, { grade: 2, cls: 5, no: 4, name: "라마사" }];
+  const m = matchPerson({ grade: 2, cls: 3, no: 1, name: "라마빠" }, people);
+  assert.equal(m.status, "fuzzy"); assert.equal(m.person.no, 11);
+  const [f] = fixByRoster([{ rows: [{ grade: 2, cls: 3, no: 1, name: "라마빠", hours: 5 }] }], people);
+  assert.deepEqual([f.rows[0].cls, f.rows[0].no, f.rows[0].name, f.rows[0].moved], [3, 11, "라마바", "3반 1번"]);
+  // 자리 학생과 한 글자만 다르면 이름만 잘못 읽은 것
+  assert.equal(matchPerson({ grade: 2, cls: 3, no: 1, name: "가나라" }, people).status, "renamed");
+});
+
+test("영역구분: 반 전체 사전·소양교육만 자율·자치활동", async () => {
+  const { areaFor } = await import("../src/volunteerOcr.js");
+  const rows = n => Array.from({ length: n }, (_, i) => ({ grade: 1, cls: 2, no: i + 1, hours: 1 }));
+  assert.equal(areaFor({ content: "봉사활동 소양교육", rows: rows(3) }), "자율·자치활동");
+  assert.equal(areaFor({ content: "학급 환경 정리", rows: rows(25) }, () => 26), "자율·자치활동");
+  assert.equal(areaFor({ content: "교내 카페 운영", rows: rows(10) }, () => 26), "");
+  assert.equal(areaFor({ content: "교내 카페 운영", rows: rows(10), areaMode: "in" }), "자율·자치활동");
+  assert.equal(areaFor({ content: "봉사활동 사전교육", rows: rows(25), areaMode: "none" }), "");
 });
