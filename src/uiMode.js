@@ -5248,6 +5248,42 @@ const SHARED_NEW_CSS = `
   html:root body .kdn-app .kdn-gbadge{min-width:46px!important;padding:2px 8px!important;font-size:12.5px!important}
   html:root body .kdn-app .kdn-gbadge.g1{background:#1e3a8a!important;color:#fff!important}html:root body .kdn-app .kdn-gbadge.g2{background:#2457c5!important;color:#fff!important}html:root body .kdn-app .kdn-gbadge.g3{background:#d9f0f1!important;color:#0b6870!important}html:root body .kdn-app .kdn-gbadge.g4{background:#fbefd9!important;color:#8a4b00!important}html:root body .kdn-app .kdn-gbadge.g5{background:#eef0f3!important;color:#4e5968!important}
   html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g1{background:#9db8ff!important;color:#0f1420!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g2{background:#6f95ec!important;color:#0f1420!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g3{background:#163a3e!important;color:#7fdbe2!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g4{background:#3a2c14!important;color:#f2c26b!important}html:root[data-kd-ui="dark"] body .kdn-app .kdn-gbadge.g5{background:#262b33!important;color:#b8c1cc!important}
+  /* 산출 기준(2단계): 다른 탭 크기로 — 줄 높이·글자·입력칸을 줄여요. 만점 칸은 '100'이 잘리지 않게 넓혀요 */
+  html:root body .kdn-app .kdn-cc{gap:10px!important}
+  html:root body .kdn-app .kdn-cc-head b{font-size:17px!important}
+  html:root body .kdn-app .kdn-cc-bar{min-height:26px!important}html:root body .kdn-app .kdn-cc-bar>*{font-size:12.5px!important;min-height:26px!important}
+  html:root body .kdn-app .kdn-cc-sec{padding:12px 14px!important}
+  html:root body .kdn-app .kdn-cc-sec h3,html:root body .kdn-app .kdn-cc-sec header b{font-size:15px!important}
+  html:root body .kdn-app .kdn-cc-sec .sum{font-size:17px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row{min-height:40px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row.is-hd{min-height:32px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row b,html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .mx{font-size:14px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .tag{font-size:12px!important;padding:1px 7px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-inp{font-size:13px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-inp input{height:30px!important;width:58px!important;font-size:14px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-max input,html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-max input{width:64px!important;min-width:64px!important;height:30px!important;font-size:14px!important;text-align:center!important;padding:0 6px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-name,html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-name input{height:30px!important;font-size:14px!important}
+  html:root body .kdn-app .teacher-grade-analyzer .kdn-cc-row .kdn-cc-x{width:26px!important;height:26px!important}
+  html:root body .kdn-app .kdn-cc-add{min-height:34px!important;font-size:13px!important}
+  html:root body .kdn-app .kdn-cc-opt small{font-size:13px!important}
+  html:root body .kdn-app .kdn-cc-seg button{height:30px!important;padding:0 11px!important;font-size:13px!important}
+  html:root body .kdn-app .kdn-cc-rule b{font-size:14px!important}html:root body .kdn-app .kdn-cc-rule span{font-size:12.5px!important}
+  html:root body .kdn-app .kdn-cc-manual .tg-cut-grid input{height:34px!important;font-size:15px!important}
+  html:root body .kdn-app .kdn-gate-head b,html:root body .kdn-app .kdn-gate-head h3{font-size:15px!important}
+  html:root body .kdn-app .kdn-gate-steps li{padding:9px 12px!important}html:root body .kdn-app .kdn-gate-steps li b{font-size:14px!important}html:root body .kdn-app .kdn-gate-steps li small{font-size:12.5px!important}
+  /* 결과 곁 칸: 등급컷·평균은 크게(한눈에 읽는 숫자) */
+  .kdr{grid-template-columns:minmax(0,1fr) 320px!important}
+  .kdr-box h3{font-size:15px!important}
+  .kdr-cuts button{grid-template-columns:26px 78px minmax(0,1fr) 54px!important;height:42px!important}
+  .kdr-cuts .gd{width:24px!important;height:24px!important;font-size:13px!important}
+  .kdr-cuts .cut{font-size:22px!important}
+  .kdr-cuts .cnt{font-size:14px!important}
+  .kdr-stats>div{padding:8px 4px!important}
+  .kdr-stats dt{font-size:12.5px!important}
+  .kdr-stats dd{font-size:21px!important}
+  .kdr-stats .av dd{font-size:24px!important}
+  .kdr-ach li{height:32px!important}.kdr-ach b{font-size:15px!important}.kdr-ach .cnt{font-size:14px!important}
+  html:root body .kdn-app .kdr-main table.teacher-grade-result-table{width:100%!important;min-width:0!important}
   .kdr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kdr-notes{margin:0!important}
   [data-kd-ui="dark"] .kdr-box{background:#14171c;border-color:#2c323b}
