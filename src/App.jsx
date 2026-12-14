@@ -3613,7 +3613,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
         const due = new Date(todayStart + selItem.left * dayMs); const dueText = `${due.getMonth() + 1}.${due.getDate()}(${WEEKDAY_KO[due.getDay()]})`;
         // 머리 띠(뜻 색·고리) 그대로, 같은 말을 되풀이하던 숫자 칸(마감·단계·남은 날)은 빼고 마감일은 부제에
         return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={`${homeroom ? `${homeroom} · ` : ""}${dueText} 마감`}
-          ring={{ value: p, label: selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`, small: selItem.steps ? `${Math.max(0, stepIndex) + 1}/3단계` : `${p}%`, aria: `${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%` }}
+          ring={{ value: p, label: selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`, aria: `${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%` }}
           line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7, days: workDays(selItem) } : null}
           action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>
           {selItem.key === "records" && deadlines.filter(item => item.d.getTime() !== selItem.to).length > 0 && <ul className="kdb-rc">{deadlines.filter(item => item.d.getTime() !== selItem.to).slice(0, 3).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{item.d.getMonth() + 1}.{item.d.getDate()}({WEEKDAY_KO[item.d.getDay()]})</small></span><em>{item.left === 0 ? "오늘" : `D-${item.left}`}</em></li>)}</ul>}

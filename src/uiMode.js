@@ -5168,7 +5168,8 @@ const SHARED_NEW_CSS = `
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring .bg{stroke:color-mix(in srgb,var(--t) 15%,var(--kdn-surface,#fff));stroke-dasharray:none;filter:none}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring .fg{stroke:var(--t);stroke-linecap:round;filter:none}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text{font:800 15px "Pretendard",system-ui,sans-serif;letter-spacing:-.01em;fill:var(--t);font-variant-numeric:tabular-nums}
-  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text.sm{font-size:14px!important}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text{font-size:19px}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text.sm{font-size:14.5px!important}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text.u{font-size:11.5px;font-weight:600;letter-spacing:0;fill:var(--kdn-muted,#6b7684)}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx>.body{gap:14px;padding:16px 22px 22px}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx>.body>.go{margin-top:auto}

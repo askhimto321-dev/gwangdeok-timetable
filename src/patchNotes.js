@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-14-r",
+    date: "2026-12-14",
+    title: "선생님 ZONE 업무 카드 고리 비우기",
+    items: [
+      { audience: "staff", text: "업무 카드 고리 안에는 D-day만 크게 보여 줘요. 단계(2/3단계)·진행률은 아래 단계 목록과 기간 막대에서 봐요." },
+    ],
+  },
+  {
     id: "2026-12-14-q",
     date: "2026-12-14",
     title: "봉사활동 확인서 고치기 빠르게 · 저장 단추 · 확인서/나이스 칸 나눔",
