@@ -5284,6 +5284,17 @@ const SHARED_NEW_CSS = `
   .kdr-stats .av dd{font-size:24px!important}
   .kdr-ach li{height:32px!important}.kdr-ach b{font-size:15px!important}.kdr-ach .cnt{font-size:14px!important}
   html:root body .kdn-app .kdr-main table.teacher-grade-result-table{width:100%!important;min-width:0!important}
+  .kdr-cuts-colors{--c0:#1e3a8a;--c1:#2f6bdc;--c2:#14a0aa;--c3:#e0a030;--c4:#aab2bd}
+  .kdr-cuts-colors.is-9{--c0:#1e3a8a;--c1:#2457c5;--c2:#3b74d6;--c3:#14a0aa;--c4:#2f9e6a;--c5:#e0a030;--c6:#e58a3a;--c7:#aab2bd;--c8:#c5cbd3}
+  [data-kd-ui="dark"] .kdr-cuts-colors{--c0:#9db8ff;--c1:#6f95ec;--c2:#3fb6c0;--c3:#e0a030;--c4:#6b7684}
+  .kdr-hist{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));align-items:end;gap:3px;height:120px;padding-top:16px;border-bottom:1px solid var(--kdn-line,#e5e8eb)}
+  .kdr-hist .b{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+  .kdr-hist .b em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--kdn-ink-soft);line-height:1.3}
+  .kdr-hist .b i{display:block;width:100%;min-height:2px;border-radius:3px 3px 0 0;background:var(--cx,#cfd5df)}
+  .kdr-hist .g0{--cx:var(--c0)}.kdr-hist .g1{--cx:var(--c1)}.kdr-hist .g2{--cx:var(--c2)}.kdr-hist .g3{--cx:var(--c3)}.kdr-hist .g4{--cx:var(--c4)}.kdr-hist .g5{--cx:var(--c5)}.kdr-hist .g6{--cx:var(--c6)}.kdr-hist .g7{--cx:var(--c7)}.kdr-hist .g8{--cx:var(--c8)}
+  .kdr-hist u{position:absolute;top:6px;bottom:0;width:0;border-left:2px dashed #c2410c;pointer-events:none}
+  [data-kd-ui="dark"] .kdr-hist u{border-left-color:#ff9a63}
+  .kdr-hist-ax{display:flex;justify-content:space-between;margin-top:3px;font-size:12px;color:var(--kdn-muted,#6b7684);font-variant-numeric:tabular-nums}
   .kdr-empty{margin:0;font-size:13px;color:var(--kdn-muted)}
   .kdr-notes{margin:0!important}
   [data-kd-ui="dark"] .kdr-box{background:#14171c;border-color:#2c323b}
@@ -5293,7 +5304,7 @@ const SHARED_NEW_CSS = `
   @media (prefers-reduced-motion:reduce){.kdr-cuts button{transition:none}}
   /* 성적 산출 결과(요약·표): 주황 일색 → 등급은 파랑 단계 한 줄, 주황은 평균 표시 하나만. 줄 높이·글자를 다른 탭 크기로 줄이고, 표는 내용 너비만큼 */
   html:root[data-kd-ui="dark"] body .kdn-app .kdg-ladder2 :is(.c0,.c1) :is(.gd,.track b.in){color:#0f1a33!important}html:root[data-kd-ui="dark"] body .kdn-app .kdg-ladder2 :is(.c2,.c3,.c4) :is(.gd,.track b.in){color:#eef2ff!important}
-  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table{width:auto!important;min-width:min(100%,880px)!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table{width:100%!important;min-width:0!important}
   html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th{padding:8px 16px!important;font-size:12.5px!important;background:var(--kdn-surface-2)!important;color:var(--kdn-ink-soft)!important}
   html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th.score-head{color:#1f4fa3!important}html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th.score-head{color:#9db8ff!important}
   html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td{padding:7px 16px!important;font-size:13.5px!important}
