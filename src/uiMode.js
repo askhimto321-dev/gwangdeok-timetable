@@ -5659,12 +5659,13 @@ const SHARED_NEW_CSS = `
   :root:root .kh .kh-list li.wk .due em span{font-size:13px;font-weight:700;color:var(--k-mute)}
   /* 홈 업무 판 글꼴: 제목·큰 숫자는 둥근 나눔스퀘어라운드로 부드럽게(본문은 그대로) */
   :root:root .kh :is(.kh-det2 .hero h3,.kdhx .cd .dg b,.kdhx .cd .lb,.kh-det2 .hero .sub,.kh-steps span,.kh-list li.wk .tt b,.kh-list li.wk .due em b,.kh-top .tab.on,.kh-side .who,.kh-side .v .nm){font-family:"NanumSquareRound","Pretendard",system-ui,sans-serif!important}
-  :root:root .kh .kh-det2 .hero h3{letter-spacing:-.02em}
-  :root:root .kh .kh-list li.wk .tt b,:root:root .kh .kh-steps .is-now span{font-weight:800}:root:root .kh .kh-steps span{font-weight:700}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3{font-size:25px;font-weight:700;letter-spacing:-.01em;color:color-mix(in srgb,var(--t) 30%,#232b38)}
+  :root[data-kd-ui="dark"] .kh .kh-det2 .kdhx .hero h3{color:color-mix(in srgb,var(--t) 18%,#fff)!important}
+  :root:root .kh .kh-list li.wk .tt b,:root:root .kh .kh-steps .is-now span{font-weight:700}:root:root .kh .kh-steps span{font-weight:700}
   :root:root .kh .kdhx .cd .dg b,:root:root .kh .kh-list li.wk .due em b{letter-spacing:-.01em}
   /* 마감까지 카운트다운(숫자 칸에 여백 넉넉히) */
   /* 자세히 머리 글자: 제목은 크고 굵게, 담임·마감은 나눠서 마감을 뜻 색 알약으로 */
-  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3{margin-top:12px;font-size:24px;font-weight:800;line-height:1.25;letter-spacing:-.035em}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3{margin-top:12px;line-height:1.25}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub .who{font-size:14px;font-weight:600;color:var(--kdn-ink-soft,#4b5567)}
   :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub .dt{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 30%,#fff);color:color-mix(in srgb,var(--t) 82%,#000);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
