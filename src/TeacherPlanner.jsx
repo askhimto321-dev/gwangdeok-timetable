@@ -8,7 +8,7 @@ import { Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, Cale
 import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import DetailHero from "./DetailHero.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
-import { examPeriodFromCalendar, EXAM_AFTER_DAYS } from "./examPeriod.js";
+import { examPeriodFromCalendar } from "./examPeriod.js";
 import { plannerKey, normalizeItem, normalizeItems, normalizeAssign, assignedFor, ASSIGN_KEY, expandOccurrences, plannerAlerts, popupItems, todayItems, toggleDoneIn, dLabel, monthCells, schoolEventsByDate, dateKey, shiftKey, dayNo, REMIND_OPTIONS, REPEAT_OPTIONS, PLANNER_COLORS, googleCalendarUrl, plannerIcs } from "./teacherPlanner.js";
 
 const COLOR_HEX = { orange: "#ea580c", blue: "#2563eb", green: "#16a34a", purple: "#7c3aed", red: "#dc2626" };
@@ -279,7 +279,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   // 홈에 뜨는 학교 마감(생기부 제출 마감 · 시험 뒤 성적 확인 기간 끝)도 '7일 안 마감'에 넣어요
   const schoolDue = (() => { const out = []; const t0 = new Date(); t0.setHours(0, 0, 0, 0); const diffOf = iso => Math.round((new Date(`${iso}T00:00:00`) - t0) / 86400000);
     const rec = RECORD_DEADLINES[RECORD_DEADLINES.length - 1]; if (rec) out.push({ label: rec.label, date: rec.date, diff: diffOf(rec.date) });
-    const ex = examPeriodFromCalendar(calendar); if (ex) { const end = ex.endDate || ex.date; const d = new Date(`${end}T00:00:00`); d.setDate(d.getDate() + EXAM_AFTER_DAYS); const iso = dateKey(d); out.push({ label: `${ex.label} 성적 확인 기간 끝`, date: iso, diff: diffOf(iso) }); }
+    const ex = examPeriodFromCalendar(calendar); if (ex) { const iso = ex.checkEnd; out.push({ label: `${ex.label} 성적 확인 기간 끝`, date: iso, diff: diffOf(iso) }); }
     return out.filter(x => x.diff >= 0 && x.diff <= 7); })();
   const stats = { today: agenda.filter(i => i.diff === 0 && !i.done).length, week: agenda.filter(i => i.diff >= 0 && i.diff <= 7 && !i.done).length + schoolDue.length, late: agenda.filter(i => i.diff < 0 && !i.done).length, recv: received.filter(i => !i.done).length };
 

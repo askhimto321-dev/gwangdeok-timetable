@@ -9,7 +9,7 @@ test('정기시험 7일 전부터 강조', () => {
   assert.equal(examPeriodFromCalendar(cal([{ date: '2026-10-18', label: '2학기 중간고사' }]), now)?.dLabel, 'D-7');
   assert.equal(examPeriodFromCalendar(cal([{ date: '2026-10-19', label: '2학기 중간고사' }]), now), null);
 });
-test('시험 후 6일까지만 성적 처리 기간', () => {
+test('시험이 끝난 주의 다음 주 수요일까지 성적 처리 기간', () => {
   const r = examPeriodFromCalendar(cal([{ date: '2026-10-05', label: '1차 지필' }]), now);
   assert.equal(r.phase, 'after'); assert.equal(r.dLabel, 'D+6');
   assert.equal(examPeriodFromCalendar(cal([{ date: '2026-10-04', label: '1차 지필' }]), now), null);
@@ -42,4 +42,12 @@ test('시험 날마다 따로 적은 일정은 한 시험으로 묶는다', () =
   assert.equal(exam?.dLabel, 'D+5');
   assert.equal(exam?.label, '2학기 중간고사');
   assert.equal(exam?.endDate, '2026-10-16');
+});
+
+test('12.15(화)에 끝난 시험은 12.23(수)까지 성적 산출·확인 기간', () => {
+  const events = [{ date: '2026-12-11', endDate: '2026-12-15', label: '2학기 2차 정기시험' }];
+  const exam = examPeriodFromCalendar({ events }, new Date(2026, 11, 15));
+  assert.equal(exam.checkEnd, '2026-12-23'); assert.equal(exam.checkLeft, 8); assert.equal(exam.phase, 'today');
+  assert.equal(examPeriodFromCalendar({ events }, new Date(2026, 11, 23))?.checkLeft, 0);
+  assert.equal(examPeriodFromCalendar({ events }, new Date(2026, 11, 24)), null);
 });

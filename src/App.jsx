@@ -3183,7 +3183,8 @@ function recordDeadlineNext(now = new Date()) {
   return RECORD_DEADLINES.map(item => ({ ...item, left: Math.round((new Date(`${item.date}T00:00:00`).getTime() - today) / 86400000) })).find(item => item.left >= 0) || null;
 }
 export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0, now = new Date() } = {}) {
-  if (key === "grades" && exam && exam.d >= 0 && exam.d <= 30) return { kind: "dday", value: exam.d === 0 ? "오늘" : exam.dLabel, title: `${exam.label} ${exam.dLabel}` };
+  if (key === "grades" && exam && exam.d > 0 && exam.d <= 30) return { kind: "dday", value: exam.dLabel, title: `${exam.label} ${exam.dLabel}` };
+  if (key === "grades" && exam && exam.d <= 0 && exam.checkLeft >= 0) return { kind: "dday", value: exam.checkLeft === 0 ? "오늘" : `D-${exam.checkLeft}`, title: `성적 산출·확인 ${exam.checkEnd.slice(5).replace("-", ".")}까지` };
   if (key === "records") { const next = recordDeadlineNext(now); if (next && next.left <= 30) return { kind: "dday", value: next.left === 0 ? "오늘" : `D-${next.left}`, title: `${next.label}` }; }
   if (key === "planner" && plannerPending > 0) return { kind: "cnt", value: plannerPending, title: `오늘 할 일 ${plannerPending}건` };
   const until = ZONE_RAIL_NEW[key];
@@ -3468,8 +3469,8 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
   // '산출 끝났어요'를 누르면 이번 시험(시작일 기준) 동안은 다시 띄우지 않습니다.
   const doneKey = `kd_grade_check_done_${userKey || "staff"}_${exam?.date || ""}`;
   const [doneHidden, setDoneHidden] = useState(() => { try { return !!exam?.date && localStorage.getItem(doneKey) === "1"; } catch { return false; } });
-  // 성적 확인 기간 팝업은 시험이 끝난 날부터 D+6까지만 띄웁니다.
-  if (!exam || exam.phase !== "after" || exam.d < -6 || hidden || closed || doneHidden) return null;
+  // 성적 확인 기간 팝업은 시험이 끝난 다음 날부터 다음 주 수요일(성적 확인 기간 끝)까지만 띄웁니다.
+  if (!exam || exam.phase !== "after" || hidden || closed || doneHidden) return null;
   const mineAll = myGradeWorkspaces(workspaces, teacher, null, semester, isAdmin);
   // 담당 과목을 모두 시험 뒤에 저장했으면(성적 산출 끝) 띄우지 않습니다.
   // 성적을 직접 산출하는 선생님에게만 띄웁니다(관리자·부서 계정은 담당 과목이 없어 '산출 끝'을 알 수 없으므로 띄우지 않음).
@@ -3553,7 +3554,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   // 같은 일을 여러 번 보여 주지 않아요(생기부 제출이 진행 중이면 할 일 목록의 생기부 마감 줄은 빼요).
   const work = [
     ...ongoing.map(item => ({ ...item, tone: item.key === "records" ? "w" : "m" })),
-    ...(exam && cards.some(card => card.key === "grades") ? [{ key: "grades", tone: "r", title: "성적 산출", range: exam.label, badge: exam.dLabel === "D-day" ? "D-DAY" : exam.dLabel, left: exam.d ?? 9, pct: null, cta: "성적 산출", open: () => onOpen("grades"),
+    ...(exam && cards.some(card => card.key === "grades") ? [{ key: "grades", tone: "r", title: exam.phase === "before" ? "성적 산출" : "성적 산출 · 확인", range: exam.phase === "before" ? exam.label : `${exam.label} · ${Number(exam.checkEnd.slice(5, 7))}.${Number(exam.checkEnd.slice(8))}(수)까지`, badge: exam.phase === "before" ? exam.dLabel : `D-${exam.checkLeft}`, left: exam.phase === "before" ? exam.d : exam.checkLeft, pct: null, cta: "성적 산출", open: () => onOpen("grades"),
       steps: [["산출 기준", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 올리기", () => onOpenGrade?.(1)], ["결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")]] }] : []),
   ];
   const todoDeadlines = ongoing.some(item => item.key === "records") ? [] : deadlines;

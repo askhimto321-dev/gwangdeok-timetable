@@ -5,6 +5,17 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-15-a",
+    date: "2026-12-15",
+    area: "선생님 ZONE",
+    title: "성적 산출·확인 기간 · 라이트 홈 색 · 반 칸",
+    items: [
+      { audience: "staff", text: "정기시험이 끝난 뒤 성적 산출·확인 기간을 '시험이 끝난 주의 다음 주 수요일'까지로 늘렸어요. 이번 2차 정기시험은 12.23(수)까지 홈 '진행 중'과 왼쪽 메뉴에 D-day로 보여요." },
+      { audience: "staff", text: "라이트 모드 홈의 업무 판에 색 면을 넣어 덜 밋밋하게 했어요." },
+      { audience: "staff", text: "성적 산출 결과 표(1차·2차 정기시험)의 반 칸을 좁혔어요." },
+    ],
+  },
+  {
     id: "2026-12-14-zi",
     date: "2026-12-14",
     area: "생기부 작성",
