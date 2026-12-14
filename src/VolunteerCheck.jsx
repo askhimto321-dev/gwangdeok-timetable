@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Search, Trash2, Upload } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, isFillerName, sameActivityForms, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, isFillerName, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
@@ -91,6 +91,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [query, setQuery] = useState("");
   const [issueFilter, setIssueFilter] = useState(""); // "" 전체 · "any" 다른 점 있는 학생 · 다른 점 종류
   const abortRef = useRef(null);
+  const docRef = useRef(EMPTY);
   const fileRef = useRef(null);
   const neisRef = useRef(null);
 
@@ -113,6 +114,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     return out;
   }, [rosterFor, doc.neis]);
   const classSize = useMemo(() => { const m = {}; people.forEach(p => { const k = `${p.grade}-${p.cls}`; (m[k] = m[k] || new Set()).add(p.no); }); return (g, c) => m[`${g}-${c}`]?.size || 0; }, [people]);
+  docRef.current = doc;
   const ledger = useMemo(() => buildLedger(fixByRoster(doc.forms, people), { classSize }), [doc.forms, people, classSize]);
   const [focusForm, setFocusForm] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
@@ -167,7 +169,23 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     const ctrl = new AbortController(); abortRef.current = ctrl;
     try {
       const { scanFiles } = await import("./volunteerScan.js");
-      const res = await scanFiles(list, { signal: ctrl.signal, onProgress: p => setProgress(p), onForm: rec => setPending(cur => [...cur, { ...rec, rows: checkWithRoster(rec.rows, people) }]) });
+      let attached = 0, already = 0;
+      const res = await scanFiles(list, { signal: ctrl.signal, onProgress: p => setProgress(p), onForm: rec => {
+        const rows = checkWithRoster(rec.rows, people);
+        // 이미 저장된 확인서(같은 파일·쪽, 또는 같은 활동·날짜·학생)면 새로 넣지 않고 원본 그림만 붙여요(고친 내용은 그대로)
+        const saved = findSavedForm(docRef.current.forms, { ...rec, rows });
+        if (saved) {
+          if (saved.hasImg) { already++; return; }
+          attached++;
+          const imgs = { preview: rec.preview || "", rows: {} };
+          saved.rows.forEach((r, i) => { const hit = rows.find(x => x.crop && ((x.grade === r.grade && x.cls === r.cls && x.no === r.no) || (x.name && x.name === r.name))); if (hit) imgs.rows[i] = hit.crop; });
+          imgCache.set(imgKey(year, saved.id), Promise.resolve(imgs));
+          writeStorage(imgKey(year, saved.id), imgs).then(() => save(cur => ({ ...cur, forms: cur.forms.map(f => f.id === saved.id ? { ...f, hasImg: true } : f) }))).catch(() => null);
+          return;
+        }
+        setPending(cur => [...cur, { ...rec, rows }]);
+      } });
+      if (attached || already) showToast(`이미 저장된 확인서 ${attached + already}장${attached ? `에 원본 그림을 붙였어요(${attached}장)` : "은 건너뛰었어요"}. 고친 내용은 그대로예요.`);
       setFailed(res.failed || []);
       if (res.stopped) showToast("읽기를 멈췄어요. 읽은 것까지는 아래에 있어요.");
     } catch (error) { showToast(`글자 읽기 도구를 불러오지 못했어요: ${String(error?.message || error).slice(0, 80)}`); }
@@ -315,6 +333,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                     {compared && line.status && line.status !== "ok" && (() => { const ks = ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))); return ks.length > 0 && <div className={`grp g-neis${["missing", "extra"].includes(line.status) ? " is-whole" : ""}`}><span className="gl">나이스와 다름</span><span className="its">{ks.map(issueChip)}</span></div>; })()}
                     {compared && line.status === "ok" && !flag && <span className="kvc-chip is-ok">일치</span>}
                     {f?.dups > 1 && <span className="kvc-chip is-info" title={`같은 활동이 확인서 ${f.dups}장에 있어요. 시간은 한 번만 셌어요${new Set(f.dupHours).size > 1 ? ` (장마다 시간 ${f.dupHours.join("·")})` : ""}.`}>확인서 중복 {f.dups}</span>}
+                    {f && !f.hasImg && problem && <small className="kvc-noimg" title="이 확인서는 원본 그림 저장 전에 올렸어요. 같은 PDF를 다시 올리면 내용은 그대로 두고 그림만 붙여요.">원본 그림 없음 · PDF 다시 올리면 붙어요</small>}
                     {f?.hasImg && <button type="button" data-kdn-bare className="kvc-orig-btn" aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={12} /> 원본 {origOpen ? "접기" : "보기"}</button>}
                   </div></td>
                 </tr>
@@ -331,6 +350,13 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
         focusId={focusForm} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
   </div>;
+}
+
+// 다시 올린 PDF의 쪽이 이미 저장된 확인서인지: 같은 파일·쪽이거나, 활동명 비슷·시작일 같음·학생 70% 이상 같음
+function findSavedForm(forms, rec) {
+  const keyOf = r => `${r.grade}-${r.cls}-${r.no}`;
+  const mine = new Set(rec.rows.filter(r => !r.struck && r.no).map(keyOf));
+  return (forms || []).find(f => (rec.file && f.file === rec.file && f.page === rec.page) || ((f.start || "") === (rec.start || "") && similar(f.content, rec.content) >= 0.8 && (() => { const theirs = f.rows.filter(r => !r.struck && r.no).map(keyOf); if (!theirs.length || !mine.size) return false; return theirs.filter(k => mine.has(k)).length / Math.max(theirs.length, mine.size) >= 0.7; })())) || null;
 }
 
 // 확인할 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
@@ -357,6 +383,7 @@ function FormsView({ year, doc, pending, progress, pct, failed, busy, canEdit, o
       <button type="button" data-kdn-bare className="kvc-btn" disabled={busy} onClick={onDiscard}>버리기</button>
       <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy} onClick={onSave}><Check size={15} /> 검토 끝, 저장</button>
     </div>}
+    {doc.forms.some(f => !f.hasImg) && !busy && <p className="kvc-alert is-info"><ImageIcon size={14} /> 원본 그림이 없는 확인서 {doc.forms.filter(f => !f.hasImg).length}장 · 같은 PDF를 다시 올리면 고친 내용은 그대로 두고 원본 그림만 붙여요.{canEdit && <button type="button" data-kdn-bare className="kvc-link" onClick={onUpload}>PDF 다시 올리기</button>}</p>}
     {(todo.length > 0 || failed.length > 0 || pending.length > 0 || doc.forms.length > 0) && <div className="kvc-board-h">
       <div className="kvc-seg" role="tablist" aria-label="확인서 보기">
         <button type="button" data-kdn-bare role="tab" aria-selected={shownMode === "todo"} onClick={() => setMode("todo")}>확인할 것 <em>{todo.length + failed.length}</em></button>
@@ -642,4 +669,6 @@ const CSS = `
 .kvc-board-t tr.is-out td:not(.img):not(.act):not(.what){color:var(--kdn-muted);text-decoration:line-through}
 .kvc-board-t tr.grp-h .kvc-ok.all{float:right}
 .kvc-board-ok{border:1px solid var(--kdn-line);border-radius:14px;background:var(--kdn-surface);color:#13804f}
+.kvc-noimg{font-size:12px;color:var(--kdn-muted);line-height:1.4}
+.kvc-alert.is-info{background:#eef3fc;color:#1f4fa3}
 `;
