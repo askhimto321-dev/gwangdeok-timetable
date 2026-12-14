@@ -265,7 +265,7 @@ export function formRecord(read, { file = "", page = 0 } = {}) {
     file, page,
     content: f.content || "",
     start: period.start, end: period.end,
-    place: (f.place || "").replace(/\s+/g, "") || "광덕고등학교",
+    place: (f.place || "").replace(/[^가-힣A-Za-z0-9()]/g, "") || "광덕고등학교",
     inCurriculum: inside,
     rows: tidyRows(read.rows || [], read.grade),
   };
@@ -283,7 +283,7 @@ export function buildLedger(forms) {
     if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
-    s.items.push({ formId: form.id, start: form.start, end: form.end, area: form.inCurriculum ? "자율·자치활동" : "", content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0 });
+    s.items.push({ formId: form.id, start: form.start, end: form.end, area: form.inCurriculum ? "자율·자치활동" : "", content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", moved: row.moved || "" });
   }));
   return [...map.values()].map(s => {
     const items = s.items.sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content).localeCompare(String(b.content)));
@@ -320,34 +320,54 @@ function similar(a, b) {
   return (2 * hit) / Math.max(1, A.size + B.size);
 }
 
-// 확인서(기준) ↔ 나이스 대조: 학생마다 줄별 상태
-// status: ok | hours(시간 다름) | date(날짜 다름) | missing(나이스에 없음) | extra(확인서에 없음)
+// 확인서(기준) ↔ 나이스 대조: 학생마다 줄별로 다른 점을 모두 모아요
+// issues: start(시작일) end(종료일) area(영역) content(활동명) hours(시간) name(이름) id(학번) missing(나이스에 없음) extra(확인서 없음)
+export const ISSUE_LABEL = { start: "시작일 다름", end: "종료일 다름", area: "영역 다름", content: "활동명 다름", hours: "시간 다름", name: "이름 다름", id: "학번 다름", missing: "나이스에 없음", extra: "확인서 없음" };
+export const ISSUE_ORDER = ["missing", "extra", "id", "name", "start", "end", "area", "content", "hours"];
+const sameText = (a, b) => norm(a) === norm(b);
+const sameArea = (a, b) => norm(a).replace(/활동$/, "") === norm(b).replace(/활동$/, "");
 export function compareWithNeis(ledger, neisRows) {
   const byStudent = new Map();
   (neisRows || []).forEach(r => { const k = studentKey(r.grade, r.cls, r.no); if (!byStudent.has(k)) byStudent.set(k, []); byStudent.get(k).push(r); });
+  const neisClasses = new Set((neisRows || []).map(r => `${r.grade}-${r.cls}`));
   const keys = new Set([...ledger.map(s => s.key), ...byStudent.keys()]);
   const result = [];
   keys.forEach(key => {
     const s = ledger.find(x => x.key === key);
-    const neis = (byStudent.get(key) || []).map(r => ({ ...r, used: false }));
+    const neisList = byStudent.get(key) || [];
+    const neis = neisList.map(r => ({ ...r, used: false }));
+    const neisName = neisList[0]?.name || "";
     const lines = [];
     (s?.items || []).forEach(item => {
       let best = null, bestScore = 0;
-      neis.forEach(r => { if (r.used) return; let score = similar(item.content, r.content); if (r.start === item.start) score += 0.3; if (r.end === item.end) score += 0.1; if (score > bestScore) { bestScore = score; best = r; } });
-      // 내용이 꽤 같거나(0.8) 날짜가 같고 내용도 비슷해야(사전교육·소양교육처럼 한두 글자만 다른 건 날짜로 구분) 같은 줄
+      neis.forEach(r => { if (r.used) return; let score = similar(item.content, r.content); if (r.start === item.start) score += 0.3; if ((r.end || "") === (item.end || "")) score += 0.1; if (Number(r.hours) === Number(item.hours)) score += 0.05; if (score > bestScore) { bestScore = score; best = r; } });
+      // 내용이 꽤 같거나, 날짜가 같고 내용도 어느 정도 비슷해야 같은 활동으로 봐요(사전교육·소양교육은 날짜로 구분)
+      const issues = [];
+      if (item.moved) issues.push("id");
+      if (neisName && item.name && item.name !== neisName) issues.push("name");
       if (best && bestScore >= 0.8) {
         best.used = true;
-        const issues = [];
+        if (best.start !== item.start) issues.push("start");
+        if ((best.end || "") !== (item.end || "")) issues.push("end");
+        if (!sameArea(best.area, item.area)) issues.push("area");
+        if (!sameText(best.content, item.content)) issues.push("content");
         if (Number(best.hours) !== Number(item.hours)) issues.push("hours");
-        if (best.start !== item.start || (best.end || "") !== (item.end || "")) issues.push("date");
-        lines.push({ status: issues.length ? issues[0] : "ok", issues, form: item, neis: best });
-      } else lines.push({ status: "missing", issues: ["missing"], form: item, neis: null });
+        lines.push({ status: issues[0] ? ISSUE_ORDER.find(k => issues.includes(k)) : "ok", issues, form: item, neis: best });
+      } else lines.push({ status: "missing", issues: ["missing", ...issues], form: item, neis: null });
     });
     neis.filter(r => !r.used).forEach(r => lines.push({ status: "extra", issues: ["extra"], form: null, neis: r }));
     lines.sort((a, b) => String((a.form || a.neis).start).localeCompare(String((b.form || b.neis).start)));
-    const first = s || byStudent.get(key)?.[0];
-    const neisName = byStudent.get(key)?.[0]?.name || "";
-    result.push({ key, grade: first.grade, cls: first.cls, no: first.no, name: neisName || s?.name || "", formName: s?.name || "", neisName, lines, formTotal: s?.total || 0, neisTotal: (byStudent.get(key) || []).reduce((sum, r) => sum + (Number(r.hours) || 0), 0), problems: lines.filter(l => l.status !== "ok").length });
+    const first = s || neisList[0];
+    const formNames = [...new Set((s?.items || []).map(i => i.name).filter(Boolean))];
+    // 나이스 엑셀을 올린 반인데 그 번호 학생이 나이스에 없으면 학번부터 확인
+    const notInNeis = !!s && !neisList.length && neisClasses.has(`${first.grade}-${first.cls}`);
+    const studentIssues = [];
+    if (notInNeis) studentIssues.push("id");
+    if (neisName && formNames.some(n => n !== neisName)) studentIssues.push("name");
+    const counts = {}; lines.forEach(l => l.issues.forEach(k => { counts[k] = (counts[k] || 0) + 1; })); studentIssues.forEach(k => { counts[k] = Math.max(counts[k] || 0, 1); });
+    result.push({ key, grade: first.grade, cls: first.cls, no: first.no, name: neisName || s?.name || "", formName: s?.name || "", formNames, neisName, notInNeis, studentIssues, counts, lines,
+      formTotal: s?.total || 0, neisTotal: neisList.reduce((sum, r) => sum + (Number(r.hours) || 0), 0),
+      problems: lines.filter(l => l.status !== "ok").length + (notInNeis ? 1 : 0) });
   });
   return result.sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.no - b.no);
 }
