@@ -171,11 +171,11 @@ function pickColumns(xs) {
 }
 
 // 칸 구분선이 이 줄(y0~y1)에 실제로 지나가는지(명단 표의 줄인지)
-function rowHasColumns(g, w, V, y0, y1) {
+function rowHasColumns(g, w, V, y0, y1, dark = LINE_DARK) {
   const top = y0 + 4, bottom = y1 - 4, need = (bottom - top) * 0.7; let hit = 0;
   for (let k = 1; k < V.length - 1; k++) {
     let ok = false;
-    for (let dx = -9; dx <= 9 && !ok; dx++) { const x = V[k] + dx; let c = 0; for (let y = top; y < bottom; y++) if (lineV(g, w, x, y, LINE_DARK) || lineV(g, w, x + 1, y, LINE_DARK)) c++; if (c >= need) ok = true; }
+    for (let dx = -9; dx <= 9 && !ok; dx++) { const x = V[k] + dx; let c = 0; for (let y = top; y < bottom; y++) if (lineV(g, w, x, y, dark) || lineV(g, w, x + 1, y, dark)) c++; if (c >= need) ok = true; }
     if (ok) hit++;
   }
   return hit >= V.length - 4;
@@ -183,23 +183,25 @@ function rowHasColumns(g, w, V, y0, y1) {
 
 // 확인서 한 장의 격자. 실패하면 null
 // H: 가로선(가까운 선은 하나로), head: 명단 머리줄 윗선 번호, rows: 명단 줄 [위, 아래], fields: 머리칸 7줄 [위, 아래]
-export function locateForm(g, w, h) {
+// opts.lineDark: 선으로 볼 어둡기(흐린 스캔은 높게, 진한 음영 스캔은 낮게 다시 시도)
+export function locateForm(g, w, h, opts = {}) {
+  const dark = opts.lineDark ?? LINE_DARK;
   const edge = 30; // 스캔 가장자리 그림자는 선이 아니에요
-  const raw = findH(g, w, h).filter(y => y > edge && y < h - edge);
+  const raw = findH(g, w, h, { dark }).filter(y => y > edge && y < h - edge);
   const H = []; raw.forEach(y => { if (H.length && y - H[H.length - 1] < 20) H[H.length - 1] = y; else H.push(y); }); // 음영 경계로 겹친 선은 아래 선으로
   if (H.length < 11) return null;
   const bottom = H[H.length - 2];
   // 칸선은 표 아래쪽(늘 명단 줄)에서 찾고, 아래에서 위로 칸선이 지나가는 줄을 따라 올라가 명단 머리줄을 찾아요
-  const V = pickColumns(findV(g, w, h, { y0: H[H.length - 5], y1: bottom }).filter(x => x > edge && x < w - edge));
+  const V = pickColumns(findV(g, w, h, { y0: H[H.length - 5], y1: bottom, dark }).filter(x => x > edge && x < w - edge));
   if (!V) return null;
   let head = H.length - 2;
-  while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head])) head--;
+  while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head], dark)) head--;
   // head: 칸선이 있는 첫 줄(머리줄)의 윗선. 그 위 한 줄은 '참여자 명단' 제목, 그 위 7줄이 머리칸
   if (head < 8) return null;
   // 스캔이 살짝 휘면 위아래 칸선 위치가 몇 px 달라요: 명단 전체로 칸선을 다시 잡아요
-  const V2 = pickColumns(findV(g, w, h, { y0: H[head], y1: bottom, minFrac: 0.7 }).filter(x => x > edge && x < w - edge));
-  if (V2) { V.splice(0, 13, ...V2); head = H.length - 2; while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head])) head--; if (head < 8) return null; }
-  const rows = []; for (let r = head + 1; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1])) break; rows.push([H[r], H[r + 1]]); }
+  const V2 = pickColumns(findV(g, w, h, { y0: H[head], y1: bottom, minFrac: 0.7, dark }).filter(x => x > edge && x < w - edge));
+  if (V2) { V.splice(0, 13, ...V2); head = H.length - 2; while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head], dark)) head--; if (head < 8) return null; }
+  const rows = []; for (let r = head + 1; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1], dark)) break; rows.push([H[r], H[r + 1]]); }
   const fields = []; for (let k = head - 8; k < head - 1; k++) fields.push([H[k], H[k + 1]]);
   return { H, V, head, rows, fields };
 }
@@ -357,9 +359,14 @@ export function buildLedger(forms, { classSize } = {}) {
     if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
-    s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", moved: row.moved || "" });
+    const flags = row.checked ? [] : [...new Set([...(row.warn || []).filter(k => k !== "seq"), ...(row.moved || row.movedFrom ? ["id"] : []), ...(row.readName ? ["name"] : [])])];
+    s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", readName: row.readName || "", moved: row.moved || row.movedFrom || "", flags, checked: !!row.checked });
   }); });
   return [...map.values()].map(s => {
+    // 같은 활동(내용·시작·종료가 같음)이 확인서 두 장에 겹쳐 나오면 한 줄로(시간은 한 번만), 겹친 수를 남겨요
+    const seen = new Map(); const uniq = [];
+    s.items.forEach(item => { const k = `${norm(item.content)}|${item.start}|${item.end}`; const first = seen.get(k); if (first) { first.dups = (first.dups || 1) + 1; first.dupHours = [...(first.dupHours || [first.hours]), item.hours]; } else { seen.set(k, item); uniq.push(item); } });
+    s.items = uniq;
     const items = s.items.sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content).localeCompare(String(b.content)));
     let acc = 0; items.forEach(item => { acc += item.hours; item.total = acc; });
     const name = Object.entries(s.names).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
@@ -369,18 +376,28 @@ export function buildLedger(forms, { classSize } = {}) {
 
 // ── 나이스 '봉사활동 누가기록' 엑셀 읽기 ───────────────────────────────
 const neisDate = v => { const m = String(v || "").match(/(20\d\d)\D(\d{1,2})\D(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : ""; };
-export function parseNeisVolunteerRows(rows) {
-  const out = []; let grade = null, cls = null, cur = null; let head = -1;
-  rows.forEach((row, i) => {
+// 나이스 › 학교생활기록부 › 봉사활동실적관리 › 출력 › 저장(XLS · XLS data) 엑셀을 읽어요.
+// 머리줄 이름으로 칸을 찾아서 칸 순서가 달라도 돼요. 학년·반 칸이 없으면 "2026학년도 2학년 04반" 줄, 그것도 없으면 fallback
+export function parseNeisVolunteerRows(rows, fallback = {}) {
+  const out = []; let grade = fallback.grade ? Number(fallback.grade) : null, cls = fallback.cls ? Number(fallback.cls) : null, cur = null; let col = null;
+  const find = (line, re) => line.findIndex(v => re.test(v.replace(/\s/g, "")));
+  rows.forEach(row => {
     const line = row.map(v => String(v ?? "").trim());
     const joined = line.join(" ");
-    const gm = joined.match(/([1-3])\s*학년\s*0?(\d{1,2})\s*반/); if (gm) { grade = Number(gm[1]); cls = Number(gm[2]); }
-    if (line.includes("번호") && line.some(v => /봉사활동\s*내용/.test(v))) { head = i; return; }
-    if (head < 0 || !grade) return;
-    const [no, name, start, end, area, content, place, hours] = line;
-    if (/^\d+$/.test(no)) cur = { grade, cls, no: Number(no), name: name || "" };
-    if (!cur || !content) return;
-    out.push({ ...cur, start: neisDate(start), end: neisDate(end), area: area || "", content, place: place || "", hours: Number(hours) || 0 });
+    const gm = joined.match(/([1-3])\s*학년\s*0?(\d{1,2})\s*반/); if (gm && !col?.grade) { grade = Number(gm[1]); cls = Number(gm[2]); }
+    if (find(line, /^성명$/) >= 0 && find(line, /봉사활동내용|활동내용/) >= 0) {
+      col = { no: find(line, /^번호$/), name: find(line, /^성명$/), start: find(line, /^시작일/), end: find(line, /^종료일/), area: find(line, /영역/), content: find(line, /봉사활동내용|활동내용/), place: find(line, /장소|기관/), hours: find(line, /^시간$|인정시간/), grade: find(line, /^학년$/), cls: find(line, /^반$/) };
+      if (col.grade < 0) col.grade = null; if (col.cls < 0) col.cls = null;
+      return;
+    }
+    if (!col) return;
+    const at = k => (col[k] == null || col[k] < 0 ? "" : line[col[k]] || "");
+    const no = at("no"); const g = col.grade != null ? Number(at("grade")) || grade : grade; const c = col.cls != null ? Number(String(at("cls")).replace(/\D/g, "")) || cls : cls;
+    if (/^\d+$/.test(no)) cur = { grade: g, cls: c, no: Number(no), name: at("name") || "" };
+    else if (cur && at("name") && at("name") !== cur.name) cur = null; // 번호 없이 다른 이름이면 새 학생인데 번호를 모름
+    const content = at("content");
+    if (!cur || !content || !cur.grade || !cur.cls) return;
+    out.push({ ...cur, start: neisDate(at("start")), end: neisDate(at("end")), area: at("area"), content, place: at("place"), hours: Number(String(at("hours")).replace(/[^\d.]/g, "")) || 0 });
   });
   return out;
 }
@@ -412,15 +429,25 @@ export function compareWithNeis(ledger, neisRows) {
     const neis = neisList.map(r => ({ ...r, used: false }));
     const neisName = neisList[0]?.name || "";
     const lines = [];
-    (s?.items || []).forEach(item => {
-      let best = null, bestScore = 0;
-      neis.forEach(r => { if (r.used) return; let score = similar(item.content, r.content); if (r.start === item.start) score += 0.3; if ((r.end || "") === (item.end || "")) score += 0.1; if (Number(r.hours) === Number(item.hours)) score += 0.05; if (score > bestScore) { bestScore = score; best = r; } });
-      // 내용이 꽤 같거나, 날짜가 같고 내용도 어느 정도 비슷해야 같은 활동으로 봐요(사전교육·소양교육은 날짜로 구분)
+    const first0 = s || neisList[0];
+    // 나이스 엑셀을 올리지 않은 반은 대조하지 않아요
+    if (!neisClasses.has(`${first0.grade}-${first0.cls}`)) {
+      result.push({ key, grade: first0.grade, cls: first0.cls, no: first0.no, name: s?.name || "", formName: s?.name || "", formNames: [], neisName: "", noNeis: true, notInNeis: false, studentIssues: [], counts: {}, lines: (s?.items || []).map(item => ({ status: "", issues: [], form: item, neis: null })), formTotal: s?.total || 0, neisTotal: 0, problems: 0 });
+      return;
+    }
+    // 확인서 줄 × 나이스 줄 점수를 모두 구해 높은 짝부터 맺어요(같은 활동이 1·2학기에 따로 있어도 날짜·시간으로 바른 짝)
+    const items = s?.items || [];
+    const pairs = [];
+    items.forEach((item, ii) => neis.forEach((r, ri) => { let score = similar(item.content, r.content); if (r.start === item.start) score += 0.3; if ((r.end || "") === (item.end || "")) score += 0.1; if (Number(r.hours) === Number(item.hours)) score += 0.05; if (score >= 0.8) pairs.push([score, ii, ri]); }));
+    pairs.sort((a, b) => b[0] - a[0]);
+    const matchOf = new Map(); const usedItem = new Set();
+    pairs.forEach(([, ii, ri]) => { if (usedItem.has(ii) || neis[ri].used) return; usedItem.add(ii); neis[ri].used = true; matchOf.set(ii, neis[ri]); });
+    items.forEach((item, ii) => {
       const issues = [];
-      if (item.moved) issues.push("id");
-      if (neisName && item.name && item.name !== neisName) issues.push("name");
-      if (best && bestScore >= 0.8) {
-        best.used = true;
+      if (item.moved && !item.checked) issues.push("id");
+      if (neisName && item.name && item.name !== neisName && !item.checked) issues.push("name");
+      const best = matchOf.get(ii);
+      if (best) {
         if (best.start !== item.start) issues.push("start");
         if ((best.end || "") !== (item.end || "")) issues.push("end");
         if (!sameArea(best.area, item.area)) issues.push("area");
@@ -437,7 +464,7 @@ export function compareWithNeis(ledger, neisRows) {
     const notInNeis = !!s && !neisList.length && neisClasses.has(`${first.grade}-${first.cls}`);
     const studentIssues = [];
     if (notInNeis) studentIssues.push("id");
-    if (neisName && formNames.some(n => n !== neisName)) studentIssues.push("name");
+    if (neisName && (s?.items || []).some(i => !i.checked && i.name && i.name !== neisName)) studentIssues.push("name");
     const counts = {}; lines.forEach(l => l.issues.forEach(k => { counts[k] = (counts[k] || 0) + 1; })); studentIssues.forEach(k => { counts[k] = Math.max(counts[k] || 0, 1); });
     result.push({ key, grade: first.grade, cls: first.cls, no: first.no, name: neisName || s?.name || "", formName: s?.name || "", formNames, neisName, notInNeis, studentIssues, counts, lines,
       formTotal: s?.total || 0, neisTotal: neisList.reduce((sum, r) => sum + (Number(r.hours) || 0), 0),
@@ -482,10 +509,17 @@ export function fixByRoster(forms, people) {
   return (forms || []).map(form => ({ ...form, rows: (form.rows || []).map(row => {
     if (row.struck || !row.name || !row.grade) return row;
     const { status, person } = matchPerson(row, people);
-    if (!person || status === "ok" || status === "unknown") return row;
+    if (status === "ok") return row.warn?.length ? { ...row, warn: row.warn.filter(k => !["name", "cls", "no", "grade"].includes(k)) } : row; // 명단과 꼭 맞으면 학번·이름 확인 표시는 필요 없어요
+    if (!person || status === "unknown") return row;
     const out = { ...row, name: person.name };
     if (person.name !== row.name) out.readName = row.name;
     if (Number(person.cls) !== Number(row.cls) || Number(person.no) !== Number(row.no)) { out.cls = Number(person.cls); out.no = Number(person.no); out.moved = `${row.cls}반 ${row.no}번`; }
     return out;
   }) }));
+}
+
+// 표 찾기: 기본으로 안 되면 선 어둡기를 바꿔 다시(흐린 스캔·진한 음영)
+export function locateFormRetry(g, w, h) {
+  for (const opts of [{}, { lineDark: 230 }, { lineDark: 170 }]) { const L = locateForm(g, w, h, opts); if (L) return L; }
+  return null;
 }
