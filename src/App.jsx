@@ -3576,10 +3576,11 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   const workRow = item => { const [cat, Icon] = WORK_META[item.key] || ["업무", ClipboardList]; const p = progressOf(item); const si = Math.min(Math.max(0, stepIndex), 2);
     const sub = item.steps ? `${si + 1}/3 단계 · ${item.steps[si][0]}` : item.range || item.badge || "";
     return <li key={item.key} className={`wk t-${item.tone}`}><button type="button" data-kdn-bare aria-pressed={selItem?.key === item.key} onClick={() => setZoneSel(item.key)} aria-label={`${item.title}, 중요도 ${prio(item.left).length}, ${dueOf(item.left)} 마감, 진행 ${p}%`}>
-    <span className="pie" aria-hidden="true" style={{ "--p": `${p}%` }}><Icon size={15} /></span>
-    <span className="tt"><b>{item.title}</b>{sub && <small>{sub}</small>}</span>
+    <span className="ic" aria-hidden="true"><Icon size={19} /></span>
+    <span className="tt"><b>{item.title}</b>{sub && <small>{sub}</small>}
+      <span className="bar" aria-hidden="true">{item.steps ? item.steps.map((_, k) => <i key={k} className={k < si ? "on" : k === si ? "now" : ""} />) : <i className="fill" style={{ "--p": `${p}%` }} />}</span></span>
     <span className="lab"><i aria-hidden="true" />{cat}</span>
-    <span className={`due${item.left <= 7 ? " u" : ""}`}><em>{dd(item.left)}</em><small>{dueOf(item.left)}</small></span>
+    <span className={`due${item.left <= 7 ? " u" : ""}`}><em>{item.left === 0 ? <b className="t">오늘</b> : <><b>{item.left}</b><span>일</span></>}</em><small>{dueOf(item.left)}</small></span>
   </button></li>; };
   const evRow = event => { const exam = /시험|고사|평가/.test(event.label); return <li key={`${event.key}-${event.label}`} className={exam ? "t-r" : "t-k"}><div className="r">
     <span className={`pr${event.left <= 7 ? " u" : ""}`}>{prio(event.left)}</span>
@@ -3590,13 +3591,13 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   </div></li>; };
   return <div className={`kdz4 kdz5${exam ? " is-exam" : ""}`}>
     <ZoneHero grid={homeroomGrid} names={subjectNames} credit={HOME_PHOTO_CREDIT} chips={<><em>{homeroom}</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
-    <section className={`kh${tab === "work" && selItem ? " has-det" : ""}`} aria-label="내 업무">
+    <section className={`kh${tab === "work" && selItem ? ` has-det sel-${selItem.tone}` : ""}`} aria-label="내 업무">
       <aside className="kh-side">
         <div className="who"><i aria-hidden="true">{activeTeacher?.homeroomClass || grade}</i>{homeroom}</div>
         {VIEWS.map(([key, label, n, icon]) => <button key={key} type="button" data-kdn-bare className="v" aria-pressed={tab === key} onClick={() => setZoneTab(key)}>{icon}<span className="nm">{label}</span><span className="n">{n}</span></button>)}
       </aside>
       <div className="kh-list" key={tab}>
-        <div className="kh-top"><span className="tab on">{VIEWS.find(v => v[0] === tab)[1]}</span>{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>내 일정 <ArrowRight size={14} aria-hidden="true" /></button>}</div>
+        <div className="kh-top"><span className="tab on">{VIEWS.find(v => v[0] === tab)[1]}</span><span className="kh-asof">{nowDate.getMonth() + 1}.{nowDate.getDate()}({WEEKDAY_KO[nowDate.getDay()]}) 기준</span>{plannerOwner && <button type="button" data-kdn-bare className="lk" onClick={() => onOpenPlanner?.()}>내 일정 <ArrowRight size={14} aria-hidden="true" /></button>}</div>
         {tab === "work" && (work.length ? <>
           {soon.length > 0 && <><div className="gh hot">이번 주 마감 <span>{soon.length}</span></div><ul>{soon.map(workRow)}</ul></>}
           {later.length > 0 && <><div className="gh">다음 <span>{later.length}</span></div><ul>{later.map(workRow)}</ul></>}
@@ -3616,7 +3617,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
         const due = new Date(todayStart + selItem.left * dayMs); const dueText = `${due.getMonth() + 1}.${due.getDate()}(${WEEKDAY_KO[due.getDay()]})`;
         // 머리 띠(뜻 색·고리) 그대로, 같은 말을 되풀이하던 숫자 칸(마감·단계·남은 날)은 빼고 마감일은 부제에
         return <div key={selItem.key} className="kh-det2"><DetailHero tone={selItem.tone} chip={cat} chipIcon={<Icon aria-hidden="true" />} title={selItem.title} sub={`${homeroom ? `${homeroom} · ` : ""}${dueText} 마감`}
-          ring={{ value: p, label: selItem.left === 0 ? "D-DAY" : `D-${selItem.left}`, aria: `${selItem.left === 0 ? "오늘 마감" : `${selItem.left}일 남음`} · 진행 ${p}%` }}
+          countdown={{ to: todayStart + (selItem.left + 1) * dayMs }}
           line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7, days: workDays(selItem) } : null}
           action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>
           {selItem.key === "records" && deadlines.filter(item => item.d.getTime() !== selItem.to).length > 0 && <ul className="kdb-rc">{deadlines.filter(item => item.d.getTime() !== selItem.to).slice(0, 3).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{item.d.getMonth() + 1}.{item.d.getDate()}({WEEKDAY_KO[item.d.getDay()]})</small></span><em>{item.left === 0 ? "오늘" : `D-${item.left}`}</em></li>)}</ul>}
