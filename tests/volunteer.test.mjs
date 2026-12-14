@@ -118,3 +118,40 @@ test("숫자 모양 비교: 대표 모양은 자기 숫자로, 표 선 조각은
   const w = 40, h = 30, g = new Uint8Array(w * h).fill(255); for (let y = 0; y < h; y++) { g[y * w + 1] = 0; g[y * w + 2] = 0; }
   assert.equal(cellGlyphs(g, w, 0, 0, w, h).length, 0);
 });
+
+test("같은 활동이 확인서 두 장에 겹치면 한 줄, 확인함은 학번·이름 표시를 지움", async () => {
+  const { buildLedger, compareWithNeis } = await import("../src/volunteerOcr.js");
+  const base = { content: "학급 스마트기기 관리 도우미", start: "2026-04-01", end: "2026-07-21", place: "광덕고등학교" };
+  const forms = [{ id: "a", ...base, rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5 }] }, { id: "b", ...base, content: "학급 스마트기기 관리도우미", rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5, warn: ["no"] }] }];
+  const [s] = buildLedger(forms);
+  assert.equal(s.items.length, 1); assert.equal(s.items[0].dups, 2); assert.equal(s.total, 5);
+  const neis = [{ grade: 2, cls: 4, no: 2, name: "학생나", ...base, area: "", hours: 5 }];
+  assert.deepEqual(compareWithNeis([s], neis)[0].lines.map(l => l.status), ["ok"]);
+  const moved = buildLedger([{ id: "c", ...base, rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5, moved: "4반 1번" }] }]);
+  assert.deepEqual(moved[0].items[0].flags, ["id"]);
+  assert.deepEqual(compareWithNeis(moved, neis)[0].lines[0].issues, ["id"]);
+  const checked = buildLedger([{ id: "c", ...base, rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5, moved: "4반 1번", checked: true }] }]);
+  assert.deepEqual(checked[0].items[0].flags, []);
+  assert.equal(compareWithNeis(checked, neis)[0].lines[0].status, "ok");
+});
+
+test("나이스 XLS data: 머리줄 이름으로 칸 찾기, 학년·반 칸 사용", async () => {
+  const { parseNeisVolunteerRows } = await import("../src/volunteerOcr.js");
+  const sheet = [["학년", "반", "번호", "성명", "시작일", "종료일", "영역구분", "봉사활동내용", "장소또는주관기관명", "시간", "시간누계"],
+    [2, "04", 1, "학생가", "2026.03.06.(금)", "", "자율·자치활동", "봉사활동 사전교육", "(학교)광덕고등학교", 1, 1],
+    [2, "04", 1, "학생가", "2026.04.24.(금)", "2026.06.05.(금)", "", "교육과정 박람회 서포터즈", "(학교)광덕고등학교", 10, 11]];
+  const r = parseNeisVolunteerRows(sheet);
+  assert.equal(r.length, 2); assert.deepEqual([r[1].grade, r[1].cls, r[1].no, r[1].end, r[1].hours], [2, 4, 1, "2026-06-05", 10]);
+  const noClass = parseNeisVolunteerRows(sheet.map(row => row.slice(2)), { grade: 1, cls: 3 });
+  assert.deepEqual([noClass[0].grade, noClass[0].cls], [1, 3]);
+});
+
+test("같은 활동 1·2학기: 날짜·시간으로 바른 짝, 나이스 없는 반은 대조 안 함", async () => {
+  const { buildLedger, compareWithNeis } = await import("../src/volunteerOcr.js");
+  const mk = (id, end, hours) => ({ id, content: "교내 카페 운영", start: "2026-04-06", end, place: "광덕고등학교", rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours }] });
+  const led = buildLedger([mk("b", "2026-11-03", 10), mk("a", "2026-07-14", 5), { id: "x", content: "교내 카페 운영", start: "2026-04-06", end: "2026-07-14", place: "광덕고등학교", rows: [{ grade: 2, cls: 5, no: 1, name: "학생다", hours: 5 }] }]);
+  const neis = [{ grade: 2, cls: 4, no: 2, name: "학생나", start: "2026-04-06", end: "2026-07-14", area: "", content: "교내 카페 운영", hours: 5 }, { grade: 2, cls: 4, no: 2, name: "학생나", start: "2026-04-06", end: "2026-11-03", area: "", content: "교내 카페 운영", hours: 10 }];
+  const out = compareWithNeis(led, neis);
+  assert.deepEqual(out.find(s => s.cls === 4).lines.map(l => l.status), ["ok", "ok"]);
+  const other = out.find(s => s.cls === 5); assert.equal(other.noNeis, true); assert.equal(other.problems, 0);
+});

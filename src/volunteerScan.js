@@ -1,5 +1,5 @@
 // 브라우저에서 확인서 PDF·사진을 읽어요(파일은 서버로 보내지 않고 이 컴퓨터 안에서만 처리).
-import { toGray, findSkew, rotate, locateForm, readForm, formRecord, readDigitCell } from "./volunteerOcr.js";
+import { toGray, findSkew, rotate, locateFormRetry, readForm, formRecord, readDigitCell } from "./volunteerOcr.js";
 import { DIGIT_PROTOS } from "./volunteerDigits.js";
 
 const OCR_BASE = "/ocr";
@@ -95,8 +95,8 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
       let g = toGray(canvas.getContext("2d").getImageData(0, 0, w, h));
       canvas.width = canvas.height = 0;
       g = rotate(g, w, h, findSkew(g, w, h));
-      const layout = locateForm(g, w, h);
-      if (!layout) { failed.push({ file: file.name, page: i + 1 }); return null; }
+      const layout = locateFormRetry(g, w, h);
+      if (!layout) { failed.push({ file: file.name, page: i + 1, thumb: previewUrl(g, w, { x0: 0, x1: w, y0: 0, y1: h }, 0.42) }); return null; }
       const read = await readForm(g, w, h, layout, ocr, { digits });
       const rec = formRecord(read, { file: file.name, page: i + 1 });
       // 검토용: 줄마다 원본 조각(이 화면에서만 쓰고 저장하지 않아요)
