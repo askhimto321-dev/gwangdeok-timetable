@@ -1755,7 +1755,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       <div style={{display:panelMode==="analysis"?"contents":"none"}}>
       {newUi && <TourGuide id="gradeCalc" startToken={tourToken} steps={GRADE_CALC_TOUR} />}
       <div className={`teacher-grade-workspace-browser${newUi ? " tg-subj-bar" : ""}`} style={newUi ? undefined : ui.workspaceBrowser} data-tour="tg-subject" ref={subjBarRef}>
-        {newUi && <button type="button" data-kdn-bare className="tg-subj-cur" aria-haspopup="true" aria-expanded={subjOpen} onClick={() => setSubjOpen(v => !v)}>
+        {newUi && <button type="button" data-kdn-bare className="tg-subj-cur" aria-haspopup="true" aria-expanded={subjOpen} style={context?.subject ? { "--h": subjectHue(context.subject) } : undefined} onClick={() => setSubjOpen(v => !v)}>
           <i aria-hidden="true">{(context?.subject || draftSubject || "과").slice(0, 1)}</i>
           <span><b>{context?.subject || "과목을 골라 주세요"}</b><small>{currentSemesterNumber}학기 작업 {workspaceTabs.length}개{viewTabs.length ? ` · 조회 ${viewTabs.length}개` : ""} · 눌러서 과목 바꾸기</small></span>
           <ChevronDown size={16} aria-hidden="true" />
@@ -1773,21 +1773,25 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       </div>}
         <div className={newUi ? "tg-subj-pop" : undefined} style={newUi ? undefined : { display: "contents" }} hidden={newUi && !subjOpen} role={newUi ? "dialog" : undefined} aria-label={newUi ? "과목 고르기" : undefined}>
         <div style={ui.workspaceIntro} className={newUi ? "kdn-hide-new" : undefined}><b>과목별 공동 작업 {newUi && <TourButton onClick={() => setTourToken(Date.now())} />}</b><span>{accessRole === "admin" ? `${grade}학년 모든 과목을 생성·수정할 수 있습니다.` : canViewAllSubjects ? `${grade}학년 전체 과목을 열람하며, 담당 과목만 수정합니다.` : "같은 과목 담당 교사가 하나의 화면을 함께 사용합니다."}</span></div>
-        <div style={ui.saveTypeLegend}><span><i style={ui.localDot}/>개인 임시본</span><span><i style={ui.sharedDot}/>학교 공동본</span></div>
+        <div style={ui.saveTypeLegend} className="tg-pop-legend">{newUi && <b className="tg-pop-title">과목 고르기</b>}<span className="is-local"><i style={ui.localDot}/>개인 임시본</span><span className="is-shared"><i style={ui.sharedDot}/>학교 공동본</span></div>
+        <div className="tg-pop-start" style={newUi ? undefined : { display: "contents" }}>
         {accessRole === "teacher" ? <SubjectPicker value={draftSubject} onChange={startNewWorkspace} mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} grade={grade} semester={semester} disabled={!editableSubjectNames.length} /> : accessRole === "admin" ? <SubjectPicker value={draftSubject} onChange={setDraftSubject} allowFree mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} curriculum={curriculumApplies(grade) ? curriculumSubjects(grade, semester) : []} others={allKnownSubjectNames} grade={grade} semester={semester} /> : <span style={ui.adminEditBadge}>열람 전용</span>}
         <button type="button" style={ui.secondaryButton} onClick={() => startNewWorkspace(draftSubject)} disabled={!canStartSelectedSubject}>{accessRole === "admin" ? "과목 작업 시작" : "담당과목 작업 시작"}</button>
+        </div>
         {workspaceTabs.length > 0 && <div className="tg-ws-tabs" role="tablist" aria-label="저장된 과목 작업">
-          <small className="tg-ws-tabs-label">{currentSemesterNumber}학기 작업</small>
+          <small className="tg-ws-tabs-label">{currentSemesterNumber}학기 작업 <em>{workspaceTabs.length}</em></small>
           {workspaceTabs.map(tab => {
             const on = tab.id === selectedLocalId || tab.id === selectedSharedId;
             const shared = tab.shared;
             const canDeleteShared = !!shared && (accessRole === "admin" || canEditSubject(shared.subject));
             const editor = shared ? (shared.lastEditedName || shared.ownerName || "") : "";
             const when = (shared || tab.local)?.updatedAt ? new Date((shared || tab.local).updatedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
-            return <div key={tab.id} className={`tg-ws-tab${on ? " is-on" : ""}`} role="tab" aria-selected={on}>
+            const whenD = (shared || tab.local)?.updatedAt ? new Date((shared || tab.local).updatedAt) : null;
+            return <div key={tab.id} className={`tg-ws-tab${on ? " is-on" : ""}`} role="tab" aria-selected={on} style={newUi ? { "--h": subjectHue(tab.subject) } : undefined}>
               <button type="button" data-kdn-bare className="tg-ws-open" onClick={() => loadWorkspaceSelection(tab.local ? `local:${tab.id}` : `shared:${tab.id}`)} title={`${tab.subject} · ${tab.year || "-"}학년도 ${tab.semester || "-"}학기${editor ? ` · 마지막 수정 ${editor}` : ""}`}>
+                {newUi && <i className="tg-ws-ini" aria-hidden="true">{(tab.subject || "과").slice(0, 1)}</i>}
                 <b>{tab.subject || "과목 미정"}</b>
-                <small>{when ? `${when} 수정` : `${tab.semester || "-"}학기`}</small>
+                <small>{newUi && whenD ? <><time dateTime={whenD.toISOString()}>{whenD.getMonth() + 1}.{String(whenD.getDate()).padStart(2, "0")}</time> 수정</> : when ? `${when} 수정` : `${tab.semester || "-"}학기`}</small>
               </button>
               <span className="tg-ws-badges">
                 {tab.local && <span className="tg-ws-badge is-local">개인<button type="button" data-kdn-bare aria-label={`${tab.subject} 개인 임시본 삭제`} title="개인 임시본 삭제" onClick={() => deleteLocalWorkspaceById(tab.local)}>×</button></span>}
@@ -1797,11 +1801,12 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           })}
         </div>}
         {viewTabs.length > 0 && <div className="tg-ws-tabs is-view" role="tablist" aria-label="조회할 과목">
-          <small className="tg-ws-tabs-label">{currentSemesterNumber}학기 조회</small>
+          <small className="tg-ws-tabs-label">{currentSemesterNumber}학기 조회 <em>{viewTabs.length}</em></small>
           {viewTabs.map(item => {
             const on = item.id === selectedSharedId;
-            return <div key={item.id} className={`tg-ws-tab${on ? " is-on" : ""}`} role="tab" aria-selected={on}>
+            return <div key={item.id} className={`tg-ws-tab${on ? " is-on" : ""}`} role="tab" aria-selected={on} style={newUi ? { "--h": subjectHue(item.subject) } : undefined}>
               <button type="button" data-kdn-bare className="tg-ws-open" onClick={() => loadWorkspaceSelection(`shared:${item.id}`)} title={`${item.subject} 결과 보기${item.lastEditedName ? ` · 마지막 수정 ${item.lastEditedName}` : ""}`}>
+                {newUi && <i className="tg-ws-ini" aria-hidden="true">{(item.subject || "과").slice(0, 1)}</i>}
                 <b>{item.subject || "과목 미정"}</b>
                 <small>결과 보기{item.updatedAt ? ` · ${new Date(item.updatedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}` : ""}</small>
               </button>
@@ -2134,6 +2139,8 @@ const CUT_CARD_COLORS = ["#e2531a", "#f08a4b", "#f6b26b", "#94a3b8", "#64748b", 
 function forecastRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function forecastNormal(rand) { const u = Math.max(1e-9, rand()), v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 // 예상 점수 분포: 5점 구간 막대(등급 구간 색) + 위 등급 구간 띠(점선 대신) + 회색 = 지금까지 비율
+// 과목마다 늘 같은 색(이름으로 색상각을 정함). 과목 고르기 창의 첫 글자 타일에 씀
+function subjectHue(name = "") { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360; return Math.round(h / 30) * 30 + 15; }
 function ForecastHistogram({ scores = [], now = [], cuts = [], zones: zoneInfo = [], gradeSystem = 5 }) {
   const ref = useRef(null);
   const gid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
