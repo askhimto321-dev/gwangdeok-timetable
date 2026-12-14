@@ -1724,6 +1724,9 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
   const [result, setResult] = useState(null); // { fileName, columns, rows }
   const [only, setOnly] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState("student"); // student: 학생별(한 명씩) · table: 한눈에 표
+  const [pickId, setPickId] = useState("");
+  const [find, setFind] = useState("");
   const inputRef = useRef(null);
 
   const download = async () => {
@@ -1762,7 +1765,8 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
     if (!result) return null;
     const rows = result.rows.map(row => ({ ...row, cells: row.texts.map((text, i) => { const issues = checkRecordText(text); const bytes = neisBytes(text); return { text, bytes, limit: result.columns[i].limit, issues, over: bytes > result.columns[i].limit, block: issues.some(it => it.level === "block") }; }) }));
     const short = label => { const v = String(label || "").replace(/\s+/g, ""); return /자율|자치/.test(v) ? "자율·자치" : /진로/.test(v) ? "진로" : /행동|행발|종합의견/.test(v) ? "행발" : result.columns.length > 1 ? String(label).slice(0, 8) : ""; };
-    const dups = findDuplicateSentences(rows.flatMap((row, i) => row.texts.map((text, c) => ({ sid: row.sid || `r${i}`, label: row.no ? `${row.no}번` : row.name || `${i + 1}행`, area: String(c), areaLabel: short(result.columns[c]?.label), text }))));
+    // 같은 문장은 '다른 학생'끼리만: 한 학생의 종합본 칸에 다른 칸 글이 그대로 들어가는 건 정상이에요
+    const dups = findDuplicateSentences(rows.flatMap((row, i) => row.texts.map((text, c) => ({ sid: row.sid || `r${i}`, label: row.no ? `${row.no}번` : row.name || `${i + 1}행`, area: String(c), areaLabel: short(result.columns[c]?.label), text })))).filter(item => new Set(item.people.map(p => p.sid)).size > 1);
     rows.forEach((row, i) => { const id = row.sid || `r${i}`; row.id = id; row.dups = dups.filter(item => item.people.some(p => p.sid === id)); row.problem = row.cells.some(c => c.over || c.issues.length) || row.dups.length > 0; row.empty = row.cells.every(c => !c.text); });
     return { rows, dups, sum: { total: rows.length, empty: rows.filter(r => r.empty).length, over: rows.filter(r => r.cells.some(c => c.over)).length, block: rows.filter(r => r.cells.some(c => c.block)).length, warn: rows.filter(r => r.cells.some(c => c.issues.length && !c.block)).length, dup: rows.filter(r => r.dups.length).length, ok: rows.filter(r => !r.problem && !r.empty).length } };
   }, [result]);
@@ -1795,13 +1799,45 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
         <label className="krw-ai-chk"><input type="checkbox" checked={only} onChange={event => setOnly(event.target.checked)} /> 문제 있는 학생만</label>
         <button type="button" data-kdn-bare className="krw-btn" onClick={exportResult}><FileSpreadsheet size={15} /> 점검 결과 엑셀</button>
       </div>
+      <div className="krw-chk-view" role="tablist" aria-label="보는 형태">
+        <button type="button" data-kdn-bare role="tab" aria-selected={view === "student"} onClick={() => setView("student")}><Users size={14} /> 학생별</button>
+        <button type="button" data-kdn-bare role="tab" aria-selected={view === "table"} onClick={() => setView("table")}><Table2 size={14} /> 한눈에 표</button>
+      </div>
+      {view === "student" ? (() => {
+        const list = shown.filter(row => !find || String(row.name || "").includes(find) || String(row.no) === find.trim());
+        const idx = Math.max(0, list.findIndex(row => row.id === pickId));
+        const row = list[idx] || null;
+        const go = d => { const next = list[idx + d]; if (next) setPickId(next.id); };
+        const issueCount = r => r.cells.reduce((n, c) => n + c.issues.length + (c.over ? 1 : 0), 0);
+        return <div className="krw-split">
+          <StudentList items={list.map(r => ({ ...r, sid: r.id, label: r.no || "", name: r.name || r.sid }))} current={row?.id} onPick={setPickId} find={find} setFind={setFind}
+            meter={r => ({ over: r.cells.some(c => c.over), tip: r.cells.map((c, i) => `${result.columns[i].label} ${c.bytes.toLocaleString()}/${c.limit.toLocaleString()}`).join(" · ") })}
+            renderRight={r => <>{r.empty ? <span className="b">미작성</span> : r.problem ? <>{r.cells.some(c => c.block || c.over) ? <i className="krw-dot is-block" title="한도 넘음·기재 불가">{issueCount(r) || "!"}</i> : issueCount(r) > 0 ? <i className="krw-dot is-warn" title="고치기 권장">{issueCount(r)}</i> : null}{r.dups.length > 0 && <i className="krw-dot is-dup" title="다른 학생과 같은 문장">같{r.dups.length}</i>}</> : <Check size={13} className="okc" />}</>} />
+          {row ? <section className="krw-pane krw-chk-pane">
+            <header className="krw-pane-hd"><button type="button" data-kdn-bare disabled={idx <= 0} onClick={() => go(-1)} aria-label="이전 학생"><ChevronLeft size={18} /></button>
+              <div><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid} · {idx + 1}/{list.length}명 · {row.empty ? "미작성" : row.problem ? "고칠 곳 있음" : "문제 없음"}</small></div>
+              <button type="button" data-kdn-bare disabled={idx >= list.length - 1} onClick={() => go(1)} aria-label="다음 학생">다음 <ChevronRight size={18} /></button></header>
+            {row.cells.map((c, i) => <article key={i} className={`krw-chk-card${c.over || c.block ? " is-bad" : c.issues.length ? " is-warn" : c.text ? " is-ok" : ""}`}>
+              <header><b>{result.columns[i].label}</b>
+                {c.text ? <span className={`krw-bytes${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 넘음` : ""}</span> : <span className="empty">미작성</span>}
+                {c.text && !c.issues.length && !c.over && <span className="okmark"><Check size={12} /> 통과</span>}
+                {c.text && <CopyBtn text={c.text} />}</header>
+              {c.text && <div className="meter" aria-hidden="true"><i style={{ width: `${Math.min(100, (c.bytes / c.limit) * 100)}%` }} /></div>}
+              {c.text && <p className="txt">{c.text}</p>}
+              {c.issues.length > 0 && <IssueMini issues={c.issues} />}
+            </article>)}
+            {row.dups.length > 0 && <div className="krw-chk-dups is-one"><b><AlertTriangle size={15} /> 다른 학생과 같은 문장 {row.dups.length}</b><ul>{row.dups.map((d, k) => <li key={k}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.filter(p => p.sid !== row.id).map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
+          </section> : <div className="krw-empty"><Users size={20} /><b>조건에 맞는 학생이 없어요.</b></div>}
+        </div>;
+      })() : <>
       <div className="krw-table-wrap"><table className="krw-table krw-chk-table"><colgroup><col className="c-nm" />{result.columns.map(col => <col key={col.label} />)}</colgroup>
         <thead><tr><th className="nm">학생</th>{result.columns.map(col => <th key={col.label}>{col.label}<small>한도 {col.limit.toLocaleString()}</small></th>)}</tr></thead>
         <tbody>{shown.map(row => <tr key={row.id} className={row.problem ? "is-problem" : ""}>
           <th className="nm" scope="row"><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid}</small>{row.dups.length > 0 && <em className="dup">같은 문장 {row.dups.length}</em>}</th>
           {row.cells.map((c, i) => <td key={i}>{c.text ? <><p>{c.text}</p><div className="cellft"><span className={`krw-bytes sm${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 넘음` : ""}</span>{!c.issues.length && !c.over && <span className="okmark"><Check size={12} /> 통과</span>}</div>{c.issues.length > 0 && <IssueMini issues={c.issues} />}</> : <span className="empty">미작성</span>}</td>)}
         </tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">문제 있는 학생이 없어요.</p>}</div>
-      {checked.dups.length > 0 && <div className="krw-chk-dups"><b><AlertTriangle size={15} /> 여러 학생에게 겹친 문장</b><ul>{checked.dups.map((d, i) => <li key={i}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{d.people.map(p => p.label).join(", ")}</em></li>)}</ul></div>}
+      {checked.dups.length > 0 && <div className="krw-chk-dups"><b><AlertTriangle size={15} /> 여러 학생에게 겹친 문장</b><ul>{checked.dups.map((d, i) => <li key={i}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
+      </>}
     </>}
   </div>;
 }
@@ -1962,6 +1998,18 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-list>button:hover{background:var(--kdn-surface-3,#eeece7)}
 .krw-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;font-size:11px;font-weight:800;font-style:normal}.krw-dot.is-block{background:#dc2626;color:#fff}.krw-dot.is-warn{background:#f59e0b;color:#1b1006}
 .krw-pane{display:grid;gap:12px;min-width:0}
+.krw-chk-view{display:inline-flex;justify-self:start;gap:4px;padding:4px;border-radius:12px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e7e5e0)}
+.krw-chk-view button{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:0;border-radius:9px;background:transparent;color:var(--kdn-ink-soft,#5b606b);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.krw-chk-view button[aria-selected="true"]{background:#17181d;color:#fff}.krw-chk-view button:not([aria-selected="true"]):hover{background:var(--kdn-surface-2,#f6f5f3)}
+.krw-chk-card{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:16px;background:var(--kdn-surface,#fff)}
+.krw-chk-card>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.krw-chk-card>header>b{font-size:15px;font-weight:800}.krw-chk-card>header .empty{font-size:13px;color:var(--kdn-muted,#8a8f99)}
+.krw-chk-card>header .krw-bytes{margin-left:auto}
+.krw-chk-card .meter{height:5px;border-radius:99px;background:var(--kdn-surface-2,#efede8);overflow:hidden}.krw-chk-card .meter i{display:block;height:100%;border-radius:99px;background:#4f8a6b}
+.krw-chk-card.is-warn .meter i{background:#f59e0b}.krw-chk-card.is-bad .meter i{background:#dc2626}.krw-chk-card.is-bad{border-color:#f3b4ae}.krw-chk-card.is-warn{border-color:#f3d38a}
+.krw-chk-card .txt{margin:0;font-size:16px;line-height:1.8;white-space:pre-wrap;word-break:keep-all;color:var(--kdn-ink,#17181d)}
+.krw-chk-dups.is-one{margin:0}
+.krw-list .okc{flex:none;color:#13804f}.krw-dot.is-dup{background:#fff1d6;color:#a15c00;min-width:auto}
+
 .krw-pane-hd{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:linear-gradient(135deg,#1c1d24,#2b2621);color:#fff}
 .krw-pane-hd div{flex:1;display:grid}.krw-pane-hd b{font-size:18px;font-weight:800}.krw-pane-hd small{font-size:12px;color:#cfccc5}
 .krw-pane-hd button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:38px;height:38px;padding:0 8px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.krw-pane-hd button:disabled{opacity:.3}

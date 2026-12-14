@@ -46,12 +46,12 @@ function makeOcr(workers) {
 const digits = cell => readDigitCell(cell, DIGIT_PROTOS);
 
 // 회색 배열 일부를 작은 그림(검토용)으로
-function previewUrl(g, w, box, scale = 0.6) {
+function previewUrl(g, w, box, scale = 0.6, quality = 0.72) {
   const cw = box.x1 - box.x0, ch = box.y1 - box.y0;
   const src = cropCanvas({ g, w, ...box }, 0);
   const canvas = document.createElement("canvas"); canvas.width = Math.round(cw * scale); canvas.height = Math.round(ch * scale);
   canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.72);
+  return canvas.toDataURL("image/jpeg", quality);
 }
 
 async function pagesOf(file) {
@@ -100,8 +100,9 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
       const read = await readForm(g, w, h, layout, ocr, { digits });
       const rec = formRecord(read, { file: file.name, page: i + 1 });
       // 검토용: 줄마다 원본 조각(이 화면에서만 쓰고 저장하지 않아요)
-      rec.preview = previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] });
-      rec.rows = rec.rows.map(row => ({ ...row, crop: row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.5) : "" }));
+      // 저장해 두고 오류 난 줄 옆에 보여 줄 원본 조각(회색, 작게)
+      rec.preview = previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] }, 0.5, 0.6);
+      rec.rows = rec.rows.map(row => ({ ...row, crop: row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.55, 0.6) : "" }));
       return rec;
     } catch (error) { failed.push({ file: file.name, page: i + 1, error: String(error?.message || error) }); return null; }
   };

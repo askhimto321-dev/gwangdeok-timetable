@@ -267,6 +267,11 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
       if (!has.some(Boolean)) continue;
       const struck = struckRow(g, w, V.slice(half, half + 7), ya - 3, yb + 3);
       const out = { struck, conf: {}, box: { x0: V[half], x1: V[half + 6], y0: rowTop, y1: rowBottom } };
+      // 빗금 친 줄: 숫자에 사선을 그으면 글자가 넓어져요(보통 숫자는 가로/세로 0.78 이하). 위탁·결석처럼 글자로 쓴 칸도 넓어요.
+      // 학년·반·번호·시간 중 3칸 이상이 그러면 시간을 주지 않는 줄로 봐요
+      let slashed = 0;
+      [1, 2, 3, 5].forEach(c => { if (!has[c - 1]) return; const { x0, x1 } = cell(c); if (cellGlyphs(g, w, x0, ya, x1, yb).some(q => q.aspect > 0.78)) slashed++; });
+      if (slashed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       for (const [c, key] of [[1, "grade"], [2, "cls"], [3, "no"], [5, "hours"]]) {
         const { x0, x1 } = cell(c);
         if (!has[c - 1]) { out[key] = null; out.conf[key] = 0; continue; }
@@ -283,7 +288,9 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
   const fields = Object.fromEntries(await Promise.all(fieldJobs));
   await Promise.all(nameJobs);
   // "이하 여백" 줄·빈 줄은 빼요
-  const kept = rows.filter(out => !(!out.no && !out.hours && /^(이|하|여|백|빈|칸)+$/.test(out.name || "")) && (out.no || out.cls || out.name));
+  const kept = rows.filter(out => (out.no || out.cls || out.name) && !isFillerName(out.name));
+  // 인정 시간 0은 시간을 주지 않은 줄
+  kept.forEach(out => { if (!out.struck && out.hours === 0) { out.struck = true; out.autoStruck = "0시간"; } });
   return { fields, rows: kept, grade: parseGrade(fields.who), inCurriculum: circledInside(g, w, h, layout) };
 }
 
@@ -308,7 +315,7 @@ export function tidyRows(rows, formGrade) {
       if (k === "hours" && hours === topHours) return;
       warn.push(k);
     });
-    return { grade, cls, no, name: r.name || "", hours, struck: !!r.struck, warn, box: r.box };
+    return { grade, cls, no, name: r.name || "", hours: r.autoStruck === "0시간" ? 0 : hours, struck: !!r.struck, autoStruck: r.autoStruck || "", warn: r.struck ? [] : warn, box: r.box };
   });
 }
 
@@ -328,6 +335,9 @@ export function formRecord(read, { file = "", page = 0 } = {}) {
     rows: tidyRows(read.rows || [], read.grade),
   };
 }
+
+// '이하 여백' 줄: 이름 칸에 '백'·'여백'·'이하여백'(잘못 읽은 '벽'·'빽'도) 같은 글자만 있으면 학생이 아니에요
+export const isFillerName = name => { const v = String(name || "").replace(/[\s\-·.]/g, ""); return !!v && /^[이하여백빈칸벽빽맥]+$/.test(v) && /[백칸벽빽맥]/.test(v); };
 
 // 학생 키: 학년-반-번호
 export const studentKey = (grade, cls, no) => `${grade}-${cls}-${no}`;
@@ -354,13 +364,13 @@ export function areaFor(form, classSize) {
 export function buildLedger(forms, { classSize } = {}) {
   const map = new Map();
   (forms || []).forEach(form => { const area = areaFor(form, classSize); (form.rows || []).forEach((row, rowIndex) => {
-    if (row.struck || !row.grade || !row.cls || !row.no) return;
+    if (row.struck || !row.grade || !row.cls || !row.no || isFillerName(row.name)) return;
     const key = studentKey(row.grade, row.cls, row.no);
     if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
     const flags = row.checked ? [] : [...new Set([...(row.warn || []).filter(k => k !== "seq"), ...(row.moved || row.movedFrom ? ["id"] : []), ...(row.readName ? ["name"] : [])])];
-    s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", readName: row.readName || "", moved: row.moved || row.movedFrom || "", flags, checked: !!row.checked });
+    s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", readName: row.readName || "", moved: row.moved || row.movedFrom || "", flags, checked: !!row.checked, hasImg: !!form.hasImg });
   }); });
   return [...map.values()].map(s => {
     // 같은 활동(내용·시작·종료가 같음)이 확인서 두 장에 겹쳐 나오면 한 줄로(시간은 한 번만), 겹친 수를 남겨요
@@ -403,7 +413,7 @@ export function parseNeisVolunteerRows(rows, fallback = {}) {
 }
 
 const norm = text => String(text || "").replace(/[\s·.,()\-]/g, "").toLowerCase();
-function similar(a, b) {
+export function similar(a, b) {
   const x = norm(a), y = norm(b); if (!x || !y) return 0; if (x === y) return 1;
   if (x.includes(y) || y.includes(x)) return 0.9;
   const grams = s => { const set = new Set(); for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2)); return set; };
@@ -491,6 +501,8 @@ export function matchPerson(row, people) {
   if (!inGrade.length || !row.name) return { status: "unknown", person: null };
   const at = inGrade.find(p => Number(p.cls) === Number(row.cls) && Number(p.no) === Number(row.no));
   if (at && at.name === row.name) return { status: "ok", person: at };
+  // 읽은 반의 명단을 모르면(그 반 명단·나이스 엑셀 없음) 다른 반 학생으로 옮기지 않아요(같은 이름·비슷한 이름의 다른 학생일 수 있어요)
+  if (!inGrade.some(p => Number(p.cls) === Number(row.cls))) return { status: "unknown", person: null };
   const uniq = list => { const m = new Map(); list.forEach(p => m.set(`${p.cls}-${p.no}`, p)); return [...m.values()]; };
   const exact = uniq(inGrade.filter(p => p.name === row.name));
   if (exact.length === 1) return { status: "moved", person: exact[0] };
@@ -522,4 +534,10 @@ export function fixByRoster(forms, people) {
 export function locateFormRetry(g, w, h) {
   for (const opts of [{}, { lineDark: 230 }, { lineDark: 170 }]) { const L = locateForm(g, w, h, opts); if (L) return L; }
   return null;
+}
+
+// 같은 활동 확인서 묶음: 활동명이 같거나 비슷하고(잘못 읽은 글자 몇 개 차이) 시작일이 같은 확인서들
+// (반마다 따로 낸 확인서, 1장에서 잘못 읽은 활동명을 나이스대로 고칠 때 함께 고쳐요)
+export function sameActivityForms(forms, base) {
+  return (forms || []).filter(f => f.id === base.id || ((f.start || "") === (base.start || "") && similar(f.content, base.content) >= 0.75));
 }
