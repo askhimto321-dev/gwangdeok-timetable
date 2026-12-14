@@ -5223,7 +5223,7 @@ const SHARED_NEW_CSS = `
   .kdr-box h3 small{font-size:12.5px;font-weight:600;color:var(--kdn-muted,#6b7684)}
   .kdr-cuts,.kdr-ach{list-style:none;margin:0;padding:0;display:grid;gap:2px}
   .kdr-cuts{--c0:var(--q1);--c1:var(--q2);--c2:var(--q3);--c3:var(--q4);--c4:var(--q5)}
-  .kdr-cuts.is-9{--c0:#1f3a6d;--c1:#2c4a82;--c2:#3a5f9c;--c3:#5374ad;--c4:#6f8cbd;--c5:#8aa2cb;--c6:#a6b8d8;--c7:#bfcbe2;--c8:#d3dcea}
+  .kdr-cuts.is-9{--c0:#1f3a6d;--c1:#25528a;--c2:#2b6a9e;--c3:#2b829c;--c4:#2c9a92;--c5:#58b09a;--c6:#86c3a2;--c7:#aed6b5;--c8:#d2e8c8}
   .kdr-cuts button{display:grid;grid-template-columns:24px 64px minmax(0,1fr) 52px;align-items:center;gap:8px;width:100%;height:34px;padding:0 6px;border:0;border-radius:8px;background:transparent;font:inherit;color:var(--kdn-ink);text-align:left;cursor:pointer;transition:background-color .15s}
   .kdr-cuts button:hover{background:var(--kdn-surface-2,#f6f7f9)}
   .kdr-cuts button[aria-pressed="true"]{background:color-mix(in srgb,var(--cc) 10%,var(--kdn-surface,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 40%,transparent)}
@@ -5273,7 +5273,7 @@ const SHARED_NEW_CSS = `
   .kdr-box h3{font-size:15px!important}
   .kdr-cuts button{grid-template-columns:26px 78px minmax(0,1fr) 54px!important;height:42px!important}
   .kdr-cuts .gd{width:24px!important;height:24px!important;font-size:13px!important}
-  .kdr-cuts .cut{font-size:22px!important}
+  .kdr-cuts .cut{font-size:17px!important}
   .kdr-cuts .cnt{font-size:14px!important}
   .kdr-stats>div{padding:8px 4px!important}
   .kdr-stats dt{font-size:12.5px!important}
@@ -5282,7 +5282,7 @@ const SHARED_NEW_CSS = `
   .kdr-ach li{height:32px!important}.kdr-ach b{font-size:15px!important}.kdr-ach .cnt{font-size:14px!important}
   html:root body .kdn-app .kdr-main table.teacher-grade-result-table{width:100%!important;min-width:0!important}
   .kdr-cuts-colors{--c0:var(--q1);--c1:var(--q2);--c2:var(--q3);--c3:var(--q4);--c4:var(--q5)}
-  .kdr-cuts-colors.is-9{--c0:#1f3a6d;--c1:#2c4a82;--c2:#3a5f9c;--c3:#5374ad;--c4:#6f8cbd;--c5:#8aa2cb;--c6:#a6b8d8;--c7:#bfcbe2;--c8:#d3dcea}
+  .kdr-cuts-colors.is-9{--c0:#1f3a6d;--c1:#25528a;--c2:#2b6a9e;--c3:#2b829c;--c4:#2c9a92;--c5:#58b09a;--c6:#86c3a2;--c7:#aed6b5;--c8:#d2e8c8}
   
   .kdr-hist{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));align-items:end;gap:3px;height:120px;padding-top:16px;border-bottom:1px solid var(--kdn-line,#e5e8eb)}
   .kdr-hist .b{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
@@ -5293,14 +5293,15 @@ const SHARED_NEW_CSS = `
   [data-kd-ui="dark"] .kdr-hist u{border-left-color:#ff9a63}
   .kdr-hist-ax{display:flex;justify-content:space-between;margin-top:3px;font-size:12px;color:var(--kdn-muted,#6b7684);font-variant-numeric:tabular-nums}
   /* 등급 색: 한 가지 파랑의 진하기(1등급이 가장 진함) — 순서가 있는 값이라 무지개 대신 한 색 단계로 */
-  :root{--q1:#1f3a6d;--q2:#3a5f9c;--q3:#6f8cbd;--q4:#a6b8d8;--q5:#d3dcea}
+  :root{--q1:#1f3a6d;--q2:#2b6a9e;--q3:#2c9a92;--q4:#86c3a2;--q5:#d2e8c8}
+  :root[data-kd-ui="dark"] .kdr-cuts.is-9,:root[data-kd-ui="dark"] .kdr-cuts-colors.is-9{--c0:#c9d7fb;--c1:#b0c4f2;--c2:#97afe6;--c3:#829dd8;--c4:#6c86bf;--c5:#5c74a9;--c6:#4b5f8c;--c7:#3f4f73;--c8:#34405a}
   :root[data-kd-ui="dark"]{--q1:#c9d7fb;--q2:#97afe6;--q3:#6c86bf;--q4:#4b5f8c;--q5:#34405a}
-  .kdr-cuts .gd{color:#fff}.kdr-cuts li:is(.g3,.g4) .gd{color:#1f3a6d}
+  .kdr-cuts .gd{color:#fff}.kdr-cuts li:is(.g3,.g4) .gd{color:#1d4a3a}
   :root[data-kd-ui="dark"] .kdr-cuts li:is(.g0,.g1) .gd{color:#0f1420}:root[data-kd-ui="dark"] .kdr-cuts li:is(.g2,.g3,.g4) .gd{color:#eef2ff}
   .kdr-cuts .cut{color:var(--kdn-ink,#191f28)!important}
   .kdr-cuts .bar i,.kdr-ach .bar i{background:var(--cc)}
   .kdr-cuts button[aria-pressed="true"]{background:var(--kdn-surface-2,#f3f5f8)!important;box-shadow:inset 0 0 0 1px var(--kdn-line,#dfe3e8)!important}
-  .kdr-ach li{--cc:#3a5f9c}.kdr-ach li.a1{--cc:#6f8cbd}.kdr-ach li.a2{--cc:#a6b8d8}.kdr-ach li.a3{--cc:#c6d1e4}.kdr-ach li.a4{--cc:#dfe5ef}.kdr-ach li.ax{--cc:#d92d3f}
+  .kdr-ach li{--cc:var(--q1)}.kdr-ach li.a1{--cc:var(--q2)}.kdr-ach li.a2{--cc:var(--q3)}.kdr-ach li.a3{--cc:var(--q4)}.kdr-ach li.a4{--cc:var(--q5)}.kdr-ach li.ax{--cc:#d92d3f}
   /* 결과 표(새 UI): 숫자 열만 진하게, 나머지는 옅게. 가는 선 · 넉넉한 줄 높이 · 상태는 체크 아이콘 · 수정은 연필 */
   html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table{border-color:var(--kdn-line,#e5e8eb)!important}
   html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table thead th{height:38px!important;background:var(--kdn-surface,#fff)!important;color:var(--kdn-muted,#6b7684)!important;font-weight:600!important;border-bottom:1px solid var(--kdn-line,#e5e8eb)!important}
