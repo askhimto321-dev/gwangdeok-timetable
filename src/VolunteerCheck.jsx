@@ -1,7 +1,7 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Search, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Search, Trash2, Upload } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { areaFor, isFillerName, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
@@ -27,17 +27,17 @@ function Marked({ text, other }) {
   const joinedOther = words.join("");
   return <>{String(text || "").split(/(\s+)/).map((t, i) => /^\s+$/.test(t) || !t ? t : set.has(t.replace(/[·.,]/g, "")) || joinedOther.includes(t) ? <span key={i}>{t}</span> : <mark key={i}>{t}</mark>)}</>;
 }
-// 나이스에서 누가기록 엑셀 받는 길(그림은 실제 화면을 본뜬 것, 학생 이름 없음)
+// 나이스에서 누가기록 엑셀 받는 길(실제 나이스 화면 캡처 중 이름이 없는 부분만 잘라 씀)
 function NeisGuide({ onClose }) {
   return <section className="kvc-guide" aria-label="나이스 누가기록 엑셀 받는 방법">
     <header><b>나이스에서 누가기록 엑셀 받기</b><button type="button" data-kdn-bare className="kvc-inline" onClick={onClose}>닫기</button></header>
-    <p className="kvc-path"><span>나이스</span><i>›</i><span>학교생활기록부</span><i>›</i><span>봉사활동실적관리</span><i>›</i><span>개인별</span><i>›</i><span>학년·반 고르고 [조회]</span></p>
+    <p className="kvc-path"><span>나이스</span><ChevronRight size={15} aria-hidden="true" /><span>학교생활기록부</span><ChevronRight size={15} aria-hidden="true" /><span>봉사활동실적관리</span><ChevronRight size={15} aria-hidden="true" /><span>개인별</span><em>학년·반 고르고 [조회]</em></p>
     <ol className="kvc-guide-steps">
-      <li><div className="mock"><div className="tb"><span>출결현황조회</span><span>나눔포털조회</span><span>추가</span><span>저장</span><span>삭제</span><span className="hi">출력</span></div><div className="ln" /><div className="ln s" /></div><p><b>①</b> 누가기록 위 단추 줄에서 <b>[출력]</b></p></li>
-      <li><div className="mock"><div className="dlg"><b>출력기간선택</b><div className="row"><span className="fld">2026.03.01.</span>~<span className="fld">2027.02.28.</span></div><div className="row"><span className="radio on" />봉사활동 <span className="radio" />나눔포털</div><span className="hi sm">출력</span></div></div><p><b>②</b> 출력기간(학년도 전체), <b>봉사활동</b> 고르고 <b>[출력]</b></p></li>
-      <li><div className="mock"><div className="menu"><span className="save">💾</span><ul><li>PDF</li><li>DOC</li><li>XLS</li><li className="hi">XLS data</li><li>PPT</li><li>HWP</li></ul></div></div><p><b>③</b> 미리보기 위 <b>저장(💾)</b> › <b>XLS data</b>로 받아 여기 <b>[엑셀 올리기]</b></p></li>
+      <li><div className="hd"><span className="num">1</span><b>누가기록 위 단추 줄에서 <mark>출력</mark></b></div><img src="/guide/neis-vol-1.png" alt="나이스 봉사활동 누가기록 단추 줄의 출력 단추" /></li>
+      <li><div className="hd"><span className="num">2</span><b>출력기간(학년도 전체) · <mark>봉사활동</mark> 고르고 <mark>출력</mark></b></div><img src="/guide/neis-vol-2.png" alt="출력기간선택 창" /></li>
+      <li><div className="hd"><span className="num">3</span><b>미리보기 위 저장 단추 › <mark>XLS data</mark></b></div><img src="/guide/neis-vol-3.png" alt="미리보기 저장 메뉴의 XLS data" /></li>
     </ol>
-    <p className="kvc-note">반마다 받아 여러 개를 한 번에 올려도 돼요. 'XLS'로 받은 파일도 읽어요. 같은 반을 다시 올리면 그 반만 바꿔 넣어요.</p>
+    <p className="kvc-note">받은 파일을 위 2단계 [엑셀 올리기]로 올려요. 반마다 받아 여러 개를 한 번에 올려도 되고, 같은 반을 다시 올리면 그 반만 바꿔 넣어요.</p>
   </section>;
 }
 const ISSUE_TONE = { missing: "is-bad", extra: "is-info", id: "is-bad", name: "is-bad" }; // 나머지(날짜·영역·활동명·시간)는 is-warn
@@ -305,48 +305,35 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
               {pickedCmp?.notInNeis && <span className="kvc-chip is-bad" title="나이스 엑셀의 이 반에 이 번호 학생이 없어요. 확인서의 학번을 확인해 주세요.">학번 다름 · 나이스 {picked.cls}반에 {picked.no}번 없음</span>}
               {pickedCmp?.studentIssues?.includes("name") && <span className="kvc-chip is-bad" title="확인서에 적힌 이름과 나이스 이름이 달라요">이름 다름 · 확인서 {pickedCmp.formNames.filter(n => n !== pickedCmp.neisName).join(", ")}</span>}
             </header>
-            <div className="kvc-table-wrap"><table className="kvc-table">
-              <thead><tr><th>시작일자</th><th>종료일자</th><th>영역구분</th><th className="ct">봉사활동내용</th><th>학교/개인<br />구분</th><th>장소 또는 주관<br />기관명</th><th>시간</th><th>시간<br />누계</th><th className="iss">점검</th></tr></thead>
+            <div className="kvt-wrap"><table className="kvt">
+              <colgroup><col className="c-d" /><col className="c-a" /><col /><col className="c-h" /><col className="c-h" /><col className="c-s" /><col className="c-x" /></colgroup>
+              <thead><tr><th>기간</th><th>영역</th><th className="l">봉사활동 내용</th><th>시간</th><th>누계</th><th>상태</th><th aria-label="자세히" /></tr></thead>
               <tbody>{(pickedCmp ? pickedCmp.lines : (pickedLedger?.items || []).map(item => ({ form: item, issues: [] }))).map((line, i, all) => {
-                const src = line.form || line.neis; const has = k => line.form && line.neis && line.issues.includes(k);
+                const src = line.form || line.neis; const f = line.form; const n = line.neis;
+                const has = k => !!(f && n && line.issues.includes(k));
+                const flag = f?.flags?.length > 0;
+                const neisKs = compared && line.status && line.status !== "ok" ? ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))) : [];
+                const problem = flag || neisKs.length > 0;
+                const key = f ? `${f.formId}|${f.rowIndex}` : `n${i}`;
+                const open = origToggle[key] ?? (problem && !!f);
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
-                const adopt = k => canEdit && has(k) ? <button type="button" data-kdn-bare className="kvc-adopt" onClick={() => adoptNeis(line, k)} title="확인서 값을 나이스 값으로 바꿔요(잘못 읽었을 때)">나이스대로</button> : null;
-                const pair = (k, a, b, fmt = v => v) => has(k) ? <div className="pair"><span><em>확인서</em>{fmt(a) || "(빈칸)"}</span><span className="nv"><em>나이스</em>{fmt(b) || "(빈칸)"}</span>{adopt(k)}</div> : null;
-                const f = line.form; const flag = f?.flags?.length > 0;
-                const problem = flag || (line.status && line.status !== "ok" && line.status !== "extra");
-                const origOpen = f?.hasImg && (origToggle[`${f.formId}|${f.rowIndex}`] ?? flag);
-                return <React.Fragment key={i}><tr className={`${line.status && line.status !== "ok" ? `is-${["missing", "extra", "id", "name"].includes(line.status) ? line.status : "warn"}` : ""}${flag ? " has-flag" : ""}${origOpen ? " has-orig" : ""}`}>
-                  <td className={`d${has("start") ? " x" : ""}`}>{pair("start", f?.start, line.neis?.start, neisDot) || neisDot(src.start)}</td>
-                  <td className={`d${has("end") ? " x" : ""}`}>{pair("end", f?.end, line.neis?.end, neisDot) || neisDot(src.end)}</td>
-                  <td className={`ar${has("area") ? " x" : ""}`}>{pair("area", f?.area, line.neis?.area) || src.area || ""}</td>
-                  <td className={`ct${has("content") ? " x" : ""}`}>{has("content") ? <div className="pair"><span><em>확인서</em><Marked text={f.content} other={line.neis.content} /></span><span className="nv"><em>나이스</em><Marked text={line.neis.content} other={f.content} /></span>{adopt("content")}</div> : src.content}
-                    {f && canEdit && <button type="button" data-kdn-bare className="kvc-edit" onClick={() => editForm(f.formId)} title="이 확인서 고치기(날짜·활동명·영역·학생)" aria-label="이 확인서 고치기"><Pencil size={13} /></button>}</td>
-                  <td>{f ? "학교" : (line.neis?.kind || "")}</td><td className="pl">{f ? f.place : line.neis?.place}</td>
-                  <td className={`n${has("hours") ? " x" : ""}${f?.flags?.includes("hours") ? " rd" : ""}`}>{f && canEdit ? <HoursInput value={f.hours} onCommit={v => setHours(f.formId, f.rowIndex, v)} /> : f ? f.hours : line.neis?.hours}{has("hours") && <span className="nh"><em>나이스</em>{line.neis.hours}</span>}{has("hours") && adopt("hours")}</td><td className="n acc">{f ? acc : ""}</td>
-                  <td className="iss"><div className="iss-in">
-                    {(() => {
-                      const neisKs = compared && line.status && line.status !== "ok" ? ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))) : [];
-                      const ok = compared && line.status === "ok" && !flag;
-                      return <>
-                        {ok && <span className="st-ok"><Check size={13} strokeWidth={2.6} /> 일치</span>}
-                        {neisKs.length > 0 && <span className="st-neis" title="나이스와 다른 점">{neisKs.map(k => ISSUE_LABEL[k]).join(" · ")}</span>}
-                        {flag && <span className="st-read" title="스캔에서 읽은 값이 애매하거나 명단과 달라 고친 줄이에요. 사진을 보고 '확인함'을 눌러요.">읽기 확인 · {f.flags.map(k => FLAG_SHORT[k] || k).join("·")}{(f.moved || f.readName) && <em>확인서 {[f.moved, f.readName].filter(Boolean).join(" ")}</em>}</span>}
-                        {f?.dups > 1 && <span className="st-info" title={`같은 활동이 확인서 ${f.dups}장에 있어요. 시간은 한 번만 셌어요${new Set(f.dupHours).size > 1 ? ` (장마다 시간 ${f.dupHours.join("·")})` : ""}.`}>확인서 {f.dups}장에 같은 활동</span>}
-                        {(f && (problem || f.hasImg)) && <span className="acts">
-                          {f.hasImg ? <button type="button" data-kdn-bare className={`kvc-act${origOpen ? " is-on" : ""}`} aria-expanded={!!origOpen} onClick={() => setOrigToggle(t => ({ ...t, [`${f.formId}|${f.rowIndex}`]: !origOpen }))}><ImageIcon size={13} /> 사진 {origOpen ? "닫기" : "보기"}</button>
-                            : problem && canEdit ? <button type="button" data-kdn-bare className="kvc-act is-muted" onClick={() => fileRef.current?.click()} title="이 확인서는 사진 저장 기능 전에 올려서 사이트에 사진이 없어요. 같은 PDF를 한 번 다시 올리면(고친 내용은 그대로) 사진이 생겨요.">사진 없음 · PDF 한 번 더 올리기</button> : null}
-                          {flag && canEdit && <button type="button" data-kdn-bare className="kvc-act is-ok" onClick={() => setChecked(f.formId, f.rowIndex)}><Check size={13} /> 확인함</button>}
-                        </span>}
-                      </>;
-                    })()}
-                  </div></td>
-                </tr>
-                {origOpen && <tr className="orig-row"><td colSpan={9}><div className="kvc-orig-wrap">
-                  <div className="pane"><span className="lb">{f.name || "이 학생"} · 확인서 명단 줄</span><OrigImg year={year} formId={f.formId} rowIndex={f.rowIndex} alt="이 학생 확인서 명단 줄" /></div>
-                  <div className="pane"><span className="lb">확인서 머리(기간·활동 내용)</span><OrigImg year={year} formId={f.formId} head alt="확인서 머리" /></div>
-                </div></td></tr>}
+                const tone = !compared && !flag ? "" : neisKs.includes("missing") ? "bad" : line.status === "extra" ? "info" : neisKs.length ? "bad" : flag ? "warn" : "ok";
+                const label = neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : line.status === "ok" ? "일치" : "";
+                const more = neisKs.length + (flag ? 1 : 0) - 1;
+                const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
+                return <React.Fragment key={i}>
+                  <tr className={`kvt-row${problem ? " is-problem" : ""}${open ? " is-open" : ""}`} onClick={problem || f?.hasImg ? toggle : undefined}>
+                    <td className="d">{neisDot(src.start)}{src.end && <small>~ {neisDot(src.end)}</small>}</td>
+                    <td className="a">{src.area ? src.area.replace("활동", "") : <span className="mu">해당없음</span>}</td>
+                    <td className="l c">{src.content}{f?.dups > 1 && <small className="dup" title="같은 활동이 확인서 여러 장에 있어 한 번만 셌어요">확인서 {f.dups}장에 같은 활동</small>}</td>
+                    <td className={`n${has("hours") ? " is-diff" : ""}`}>{f ? f.hours : <span className="mu">{n?.hours}</span>}{has("hours") && <small>나이스 {n.hours}</small>}</td>
+                    <td className="n acc">{f ? acc : ""}</td>
+                    <td className="s">{label && <span className={`kvt-st t-${tone}`}>{tone === "ok" && <Check size={13} strokeWidth={2.8} />}{label}{more > 0 && <em>+{more}</em>}</span>}</td>
+                    <td className="x">{(problem || f?.hasImg) && <button type="button" data-kdn-bare className="kvt-more" aria-expanded={open} aria-label={open ? "자세히 닫기" : "자세히 열기"} onClick={e => { e.stopPropagation(); toggle(); }}><ChevronRight size={16} /></button>}</td>
+                  </tr>
+                  {open && f && <tr className="kvt-detail"><td colSpan={7}><LineDetail year={year} line={line} f={f} n={n} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onEdit={() => editForm(f.formId)} /></td></tr>}
                 </React.Fragment>; })}
-                {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={9} className="none">기록이 없어요.</td></tr>}
+                {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={7} className="none">기록이 없어요.</td></tr>}
               </tbody>
             </table></div>
 
@@ -456,6 +443,47 @@ function FailedPages({ failed, canEdit, onAddBlank }) {
     </figure>)}</div>
     {big != null && failed[big]?.thumb && <button type="button" data-kdn-bare className="kvc-big" onClick={() => setBig(null)} aria-label="닫기"><img src={failed[big].thumb} alt={`${failed[big].file} ${failed[big].page}쪽`} /></button>}
   </section>;
+}
+
+// 줄 자세히: 왼쪽 확인서 사진(문제 칸에 테두리) · 오른쪽 확인서와 나이스 값 비교와 고치기
+// 명단 줄 사진 안 칸 위치(확인서 양식 칸 너비 비율): 순서·학년·반·번호·성명·인정시간
+const CELL_AT = { id: [0.141, 0.583], name: [0.583, 0.833], hours: [0.833, 1] };
+function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onEdit }) {
+  const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
+  const rows = [];
+  const add = (k, label, a, b, adopt = true) => rows.push({ k, label, a, b, adopt });
+  if (n) {
+    if (line.issues.includes("start")) add("start", "시작일", neisDot(f.start), neisDot(n.start));
+    if (line.issues.includes("end")) add("end", "종료일", neisDot(f.end) || "(없음)", neisDot(n.end) || "(없음)");
+    if (line.issues.includes("area")) add("area", "영역", f.area || "해당없음", n.area || "해당없음");
+    if (line.issues.includes("content")) add("content", "활동명", f.content, n.content);
+  }
+  const why = [];
+  if (neisKs.includes("missing")) why.push("나이스 누가기록에 이 활동이 없어요. 나이스에 입력했는지 확인해 주세요.");
+  if (f.moved) why.push(`확인서에는 ${f.moved}으로 적혀(읽혀) 있었는데 명단 이름과 맞춰 이 학생으로 넣었어요.`);
+  if (f.readName) why.push(`확인서 이름을 '${f.readName}'로 읽었는데 명단의 비슷한 이름으로 맞췄어요.`);
+  if (flag && !f.moved && !f.readName) why.push(`스캔에서 ${f.flags.map(k => FLAG_SHORT[k] || k).join("·")} 글자가 애매하게 읽혔어요.`);
+  return <div className="kvt-d">
+    <figure className="ph">
+      {f.hasImg ? <>
+        <figcaption>확인서 명단 줄{marks.length > 0 && <span> · 테두리 친 칸을 봐 주세요</span>}</figcaption>
+        <div className="shot"><OrigImg year={year} formId={f.formId} rowIndex={f.rowIndex} alt="이 학생 확인서 명단 줄" />{marks.map(m => <i key={m} className="hl" style={{ left: `${CELL_AT[m][0] * 100}%`, width: `${(CELL_AT[m][1] - CELL_AT[m][0]) * 100}%` }} />)}</div>
+        <figcaption>확인서 기간·활동명</figcaption>
+        <div className="shot head"><OrigImg year={year} formId={f.formId} head alt="확인서 머리" /></div>
+      </> : <p className="noimg">이 확인서는 사진 저장 기능이 생기기 전에 올려서 사진이 저장되어 있지 않아요.</p>}
+    </figure>
+    <div className="cmp">
+      {why.length > 0 && <ul className="why">{why.map((w, k) => <li key={k}>{w}</li>)}</ul>}
+      <table className="kvt-cmp"><thead><tr><th>항목</th><th>확인서</th><th>나이스</th><th /></tr></thead><tbody>
+        <tr className={line.issues.includes("hours") ? "is-diff" : ""}><th>인정 시간</th><td>{canEdit ? <HoursInput value={f.hours} onCommit={onHours} /> : f.hours}</td><td>{n ? n.hours : "-"}</td><td>{canEdit && line.issues.includes("hours") && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt("hours")}>나이스 값으로</button>}</td></tr>
+        {rows.map(r => <tr key={r.k} className="is-diff"><th>{r.label}</th><td>{r.k === "content" ? <Marked text={r.a} other={r.b} /> : r.a}</td><td>{r.k === "content" ? <Marked text={r.b} other={r.a} /> : r.b}</td><td>{canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt(r.k)} title="같은 활동 확인서 모두에 바뀌어요">나이스 값으로</button>}</td></tr>)}
+      </tbody></table>
+      <div className="acts">
+        {flag && canEdit && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onChecked}><Check size={15} /> 사진 보고 확인함</button>}
+        {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onEdit}><Pencil size={14} /> 확인서 고치기</button>}
+      </div>
+    </div>
+  </div>;
 }
 
 function HoursInput({ value, onCommit }) {
@@ -609,19 +637,18 @@ const CSS = `
 .kvc-inline{padding:0;border:0;background:transparent;color:#c2410c;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .kvc-seg{justify-self:start}
 .kvc-seg .bang{margin-left:6px;padding:0 6px;border-radius:99px;background:#fff1d6;color:#a15c00;font-size:12px;font-weight:800}
-.kvc-guide{display:grid;gap:10px;padding:14px 16px;border:1px solid color-mix(in srgb,#1f4fa3 25%,var(--kdn-line));border-radius:14px;background:color-mix(in srgb,#1f4fa3 4%,var(--kdn-surface))}
-.kvc-guide header{display:flex;justify-content:space-between;align-items:center}.kvc-guide header b{font-size:15px}
-.kvc-path{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0}.kvc-path span{padding:3px 9px;border-radius:7px;background:var(--kdn-surface);border:1px solid var(--kdn-line);font-size:13px;font-weight:700}.kvc-path i{font-style:normal;color:var(--kdn-muted)}
-.kvc-guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
-@media (max-width:860px){.kvc-guide-steps{grid-template-columns:1fr}}
-.kvc-guide-steps>li{display:grid;gap:6px}.kvc-guide-steps p{margin:0;font-size:13.5px;line-height:1.45}
-.kvc-guide .mock{height:150px;padding:10px;border:1px solid var(--kdn-line);border-radius:10px;background:#f4f5f7;color:#334;font-size:11.5px;overflow:hidden;display:grid;align-content:start;gap:8px}
-.mock .tb{display:flex;flex-wrap:wrap;gap:4px}.mock .tb span{padding:3px 6px;border-radius:4px;background:#2f6fde;color:#fff;font-weight:700}
-.mock .ln{height:10px;border-radius:3px;background:#dde1e7}.mock .ln.s{width:70%}
-.mock .hi{outline:2px solid #d9561a;outline-offset:2px;background:#d9561a!important;color:#fff!important}
-.mock .dlg{display:grid;gap:6px;padding:8px;border:1px solid #c8ccd4;border-radius:6px;background:#fff}.mock .dlg .row{display:flex;align-items:center;gap:5px}.mock .fld{padding:1px 5px;border:1px solid #c8ccd4;border-radius:3px}
-.mock .radio{width:10px;height:10px;border:1px solid #889;border-radius:99px}.mock .radio.on{background:#2f6fde;border-color:#2f6fde}.mock .sm{justify-self:center;padding:2px 10px;border-radius:4px}
-.mock .menu{display:flex;gap:8px;align-items:start}.mock .save{padding:2px 6px;border:1px solid #889;border-radius:4px;background:#fff}.mock .menu ul{margin:0;padding:4px;list-style:none;border:1px solid #c8ccd4;border-radius:6px;background:#fff;display:grid;gap:1px}.mock .menu li{padding:1px 8px;border-radius:3px}
+.kvc-guide{display:grid;gap:14px;padding:16px 18px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
+.kvc-guide header{display:flex;justify-content:space-between;align-items:center}.kvc-guide header b{font-size:16px;font-weight:800}
+.kvc-path{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0;font-size:15px;font-weight:700;color:var(--kdn-ink)}
+.kvc-path svg{color:var(--kdn-muted)}.kvc-path em{margin-left:6px;font-style:normal;font-weight:600;color:var(--kdn-ink-soft)}
+.kvc-guide-steps{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.62fr);gap:14px;margin:0;padding:0;list-style:none;align-items:start}
+@media (max-width:980px){.kvc-guide-steps{grid-template-columns:1fr}}
+.kvc-guide-steps>li{display:grid;gap:8px;align-content:start}
+.kvc-guide-steps .hd{display:flex;align-items:center;gap:8px}
+.kvc-guide-steps .num{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:99px;background:#d9561a;color:#fff;font-size:13px;font-weight:800}
+.kvc-guide-steps .hd b{font-size:14px;font-weight:700;line-height:1.4}
+.kvc-guide-steps mark{background:none;color:#c2410c;font-weight:800}
+.kvc-guide-steps img{display:block;max-width:100%;max-height:230px;width:auto;height:auto;object-fit:contain;border:1px solid var(--kdn-line);border-radius:8px;background:#fff}
 .kvc-table tr:not(:hover) .kvc-edit{opacity:.35}
 .kvc-table .pair{display:grid;gap:3px;text-align:left}.kvc-table .pair>span{display:flex;gap:6px;align-items:baseline;font-weight:600}
 .kvc-table .pair em,.kvc-table .nh em{flex:none;padding:0 5px;border-radius:5px;background:var(--kdn-surface-2);color:var(--kdn-ink-soft);font-size:11.5px;font-style:normal;font-weight:700}
@@ -702,4 +729,51 @@ const CSS = `
 .kvc-table tr.is-warn td{background:#fffcf5}
 .kvc-table tr.has-flag:not(.is-missing):not(.is-id):not(.is-name):not(.is-warn) td{background:#fffcf2}
 @media (prefers-reduced-motion:reduce){.kvc-act{transition:none}.kvc-act:active{transform:none}}
+/* 학생별 누가기록 표(2026-12-14 다시): 날짜·영역·내용·시간·누계·상태 + 줄을 누르면 자세히(사진·비교·고치기) */
+.kvt-wrap{border:1px solid var(--kdn-line,#e5e3de);border-radius:12px;overflow:hidden;background:var(--kdn-surface,#fff)}
+.kvt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.kvt col.c-d{width:132px}.kvt col.c-a{width:96px}.kvt col.c-h{width:64px}.kvt col.c-s{width:150px}.kvt col.c-x{width:44px}
+.kvt thead th{padding:10px 10px;background:color-mix(in srgb,#1f4fa3 6%,var(--kdn-surface,#fff));color:var(--kdn-ink-soft,#5b606b);font-size:13px;font-weight:700;text-align:center;border-bottom:1px solid var(--kdn-line)}
+.kvt th.l,.kvt td.l{text-align:left}
+.kvt td{padding:12px 10px;border-top:1px solid var(--kdn-line);text-align:center;vertical-align:middle;color:var(--kdn-ink)}
+.kvt :is(th,td)+:is(th,td){border-left:1px solid var(--kdn-line)}
+.kvt tbody tr:first-child td{border-top:0}
+.kvt td.d{white-space:nowrap;font-size:14px}.kvt td.d small{display:block;margin-top:2px;font-size:13px;color:var(--kdn-ink-soft)}
+.kvt td.a{font-size:13.5px}.kvt .mu{color:var(--kdn-muted,#9aa0a8)}
+.kvt td.c{line-height:1.5}.kvt td.c .dup{display:block;margin-top:3px;font-size:12.5px;color:#1f4fa3}
+.kvt td.n{font-weight:800;font-size:16px}.kvt td.n small{display:block;margin-top:2px;font-size:12.5px;font-weight:700;color:#b42318}
+.kvt td.n.is-diff{color:#b42318}.kvt td.acc{color:#1f4fa3}
+.kvt-st{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
+.kvt-st em{font-style:normal;font-weight:700;opacity:.75}
+.kvt-st.t-ok{background:#e6f4ec;color:#13804f}.kvt-st.t-bad{background:#fde8e6;color:#b42318}.kvt-st.t-warn{background:#fff1d6;color:#94560a}.kvt-st.t-info{background:#e8effc;color:#1f4fa3}
+.kvt-row.is-problem{cursor:pointer}.kvt-row.is-problem td{background:color-mix(in srgb,#b42318 3%,var(--kdn-surface,#fff))}
+.kvt-row.is-problem:hover td{background:color-mix(in srgb,#b42318 6%,var(--kdn-surface,#fff))}
+.kvt-row.is-open td{border-bottom:0}
+.kvt-more{display:grid;place-items:center;width:30px;height:30px;margin:auto;border:0;border-radius:8px;background:transparent;color:var(--kdn-ink-soft);cursor:pointer;transition:transform .2s cubic-bezier(.23,1,.32,1),background .15s}
+.kvt-more:hover{background:var(--kdn-surface-2)}.kvt-more[aria-expanded="true"]{transform:rotate(90deg)}
+.kvt-detail td{padding:0 12px 14px!important;border-top:0!important;background:color-mix(in srgb,#b42318 3%,var(--kdn-surface,#fff))}
+.kvt-d{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;padding:14px;border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface,#fff);text-align:left}
+@media (max-width:1100px){.kvt-d{grid-template-columns:1fr}}
+.kvt-d .ph{display:grid;gap:6px;margin:0;align-content:start}
+.kvt-d figcaption{font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}.kvt-d figcaption span{color:#c2410c}
+.kvt-d .shot{position:relative;line-height:0;border:1px solid var(--kdn-line);border-radius:6px;overflow:hidden;background:#fff}
+.kvt-d .shot img{display:block;width:100%;height:auto;border:0!important;border-radius:0!important;max-width:none!important;margin:0!important}
+.kvt-d .shot.head{max-width:520px}
+.kvt-d .shot .hl{position:absolute;top:0;bottom:0;border:3px solid #d9561a;border-radius:4px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.kvt-d .noimg{margin:0;padding:14px;border-radius:8px;background:var(--kdn-surface-2,#f4f4f2);font-size:14px;color:var(--kdn-ink-soft)}
+.kvt-d .cmp{display:grid;gap:10px;align-content:start}
+.kvt-d .why{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.55;color:var(--kdn-ink)}
+.kvt-cmp{width:100%;border-collapse:collapse;font-size:14.5px;border:1px solid var(--kdn-line)}
+.kvt-cmp th,.kvt-cmp td{padding:8px 10px;border:1px solid var(--kdn-line);text-align:center}
+.kvt-cmp thead th{background:var(--kdn-surface-2,#f4f4f2);font-size:13px;color:var(--kdn-ink-soft)}
+.kvt-cmp tbody th{width:84px;font-weight:700;color:var(--kdn-ink-soft);background:var(--kdn-surface-2,#f7f7f5)}
+.kvt-cmp tr.is-diff td{color:#b42318;font-weight:700}
+.kvt-cmp mark{background:#ffe3b3;color:inherit;border-radius:3px;padding:0 2px}
+.kvt-cmp .kvc-hours{width:56px;font-size:15px}
+.kvt-d .acts{display:flex;flex-wrap:wrap;gap:8px}
+.kvt-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--kdn-control-line,var(--kdn-line));border-radius:9px;background:var(--kdn-surface,#fff);color:var(--kdn-ink);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,transform .1s}
+.kvt-btn:hover{background:var(--kdn-surface-2)}.kvt-btn:active{transform:translateY(1px)}
+.kvt-btn.is-pri{background:#d9561a;border-color:#d9561a;color:#fff}.kvt-btn.is-pri:hover{background:#c24a12}
+.kvt-more:focus-visible,.kvt-btn:focus-visible,.kvc-act:focus-visible,.kvc-btn:focus-visible,.kvc-list button:focus-visible{outline:2px solid #d9561a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.kvt-more,.kvt-btn{transition:none}.kvt-btn:active{transform:none}}
 `;
