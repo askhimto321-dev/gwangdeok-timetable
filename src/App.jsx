@@ -3417,9 +3417,11 @@ function PatchNotesPopup({ userKey, audience, onDone }) {
   // '나중에 보기'(또는 바깥 누르기)는 오늘 하루 다시 띄우지 않아요(새로고침마다 뜨지 않게)
   const laterKey = `kd_patch_later_${userKey || "anon"}`;
   const today = new Date().toLocaleDateString("sv-SE");
-  const [closed, setClosed] = useState(() => { try { return localStorage.getItem(laterKey) === today; } catch { return false; } });
-  const later = () => { try { localStorage.setItem(laterKey, today); } catch { /* 이번엔 닫힘 */ } setClosed(true); };
+  // 단, 그 뒤에 새 안내가 올라오면 같은 날이라도 다시 띄워요(예전엔 하루 종일 막혀 새 안내가 안 보였어요)
+  const [later_, setLater] = useState(() => { try { const v = JSON.parse(localStorage.getItem(laterKey) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } });
   const notes = activePatchNotes({ audience, seen: Array.isArray(seen) ? seen : [] });
+  const closed = !!later_ && later_.day === today && notes.every(note => (later_.ids || []).includes(note.id));
+  const later = () => { const v = { day: today, ids: notes.map(note => note.id) }; try { localStorage.setItem(laterKey, JSON.stringify(v)); } catch { /* 이번엔 닫힘 */ } setLater(v); };
   useEffect(() => { if (!notes.length || closed) onDone?.(); }, [notes.length, closed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!userKey || !notes.length || closed) return null;
   const confirm = () => {
@@ -3615,7 +3617,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
           line={selItem.pct != null && to ? { from, to: `${to} 마감`, pct: p, hot: selItem.left <= 7, days: workDays(selItem) } : null}
           action={{ label: `${selItem.cta} 열기`, onClick: selItem.open }}>
           {selItem.key === "records" && deadlines.filter(item => item.d.getTime() !== selItem.to).length > 0 && <ul className="kdb-rc">{deadlines.filter(item => item.d.getTime() !== selItem.to).slice(0, 3).map(item => <li key={item.key} className={item.left <= 3 ? "hot" : ""}><span>{item.label}<small>{item.d.getMonth() + 1}.{item.d.getDate()}({WEEKDAY_KO[item.d.getDay()]})</small></span><em>{item.left === 0 ? "오늘" : `D-${item.left}`}</em></li>)}</ul>}
-          {selItem.steps && <div className="kh-steps">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={11} strokeWidth={3} /> : null}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}
+          {selItem.steps && <div className="kh-steps">{selItem.steps.map(([label, go], index) => <button key={label} type="button" data-kdn-bare className={index < stepIndex ? "is-done" : index === stepIndex ? "is-now" : ""} onClick={go}><i aria-hidden="true">{index < stepIndex ? <Check size={12} strokeWidth={3} /> : index + 1}</i><span>{label}</span><small>{index < stepIndex ? "끝" : index === stepIndex ? "지금" : "다음"}</small></button>)}</div>}
         </DetailHero></div>; })()}
     </section>
     {homeroomGrid ? <ClassWeekCard grid={homeroomGrid} label={homeroomLabel} names={subjectNames} /> : null}

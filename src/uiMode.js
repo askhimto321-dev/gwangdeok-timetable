@@ -5153,6 +5153,63 @@ const SHARED_NEW_CSS = `
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .go{border-radius:12px;clip-path:none}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .go::before{clip-path:none;border-radius:11px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdhx .tline .trk b{border-radius:999px}
+  /* 선생님 ZONE 업무 자세히 카드: 틀(꼬리표·제목·고리·단계·여는 단추)은 그대로, 글자·색·간격을 한 가지 결로. 머리 띠 모양 설정과 관계없이 같은 모양 */
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;background:var(--kdn-surface,#fff);clip-path:none;outline:0}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx::before,:root:root .kh .kh-det2>.kdhx.kdhx.kdhx::after{display:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero{align-items:flex-start;gap:14px;padding:22px 22px 8px;background:linear-gradient(180deg,color-mix(in srgb,var(--t) 8%,var(--kdn-surface,#fff)),var(--kdn-surface,#fff));background-size:auto;border:0;color:var(--kdn-ink,#191f28)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .tx{gap:0}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:7px;background:color-mix(in srgb,var(--t) 12%,var(--kdn-surface,#fff));box-shadow:none;color:color-mix(in srgb,var(--t) 82%,#000);font:700 12.5px/1 "Pretendard",system-ui,sans-serif;letter-spacing:0}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .chip svg{width:13px;height:13px;color:inherit}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3{margin:10px 0 0;font-size:21px;font-weight:700;line-height:1.3;letter-spacing:-.02em;color:var(--kdn-ink,#191f28);text-shadow:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3::before,:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3::after{content:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub{margin-top:4px;font-size:13.5px;font-weight:500;line-height:1.45;color:var(--kdn-muted,#6b7684);font-variant-numeric:tabular-nums}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring{width:78px;height:78px;margin-top:-2px}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring circle{stroke-width:7}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring .bg{stroke:color-mix(in srgb,var(--t) 15%,var(--kdn-surface,#fff));stroke-dasharray:none;filter:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring .fg{stroke:var(--t);stroke-linecap:round;filter:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text{font:800 15px "Pretendard",system-ui,sans-serif;letter-spacing:-.01em;fill:var(--t);font-variant-numeric:tabular-nums}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text.sm{font-size:14px!important}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .ring text.u{font-size:11.5px;font-weight:600;letter-spacing:0;fill:var(--kdn-muted,#6b7684)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx>.body{gap:14px;padding:16px 22px 22px}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx>.body>.go{margin-top:auto}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .tseg .lb span{font-size:13px}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps{border:1px solid var(--kdn-line,#e5e8eb);border-radius:12px;overflow:hidden;background:var(--kdn-surface,#fff)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button{grid-template-columns:24px minmax(0,1fr) auto;gap:12px;height:48px;padding:0 14px;font-size:14.5px;color:var(--kdn-ink-soft,#4e5968);transition:background-color .15s ease}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button:hover{background:var(--kdn-surface-2,#f6f7f9)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button:active{background:color-mix(in srgb,var(--t) 8%,var(--kdn-surface,#fff))}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button span{font-weight:600}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps i{width:22px;height:22px;border:1.5px solid var(--kdn-line,#d5dae1);background:var(--kdn-surface,#fff);color:var(--kdn-muted,#8b95a1);font:700 12px/1 "Pretendard",system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-done i{border-color:#13804f;background:#13804f;color:#fff}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-done span{color:var(--kdn-muted,#6b7684)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now{background:color-mix(in srgb,var(--t) 6%,var(--kdn-surface,#fff))}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now i{border-color:var(--t);background:var(--t);color:#fff}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now span{font-weight:700;color:var(--kdn-ink,#191f28)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps small{font-size:12.5px;font-weight:600;opacity:1;color:var(--kdn-muted,#8b95a1)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-done small{color:#13804f}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now small{padding:3px 8px;border-radius:6px;background:var(--t);color:#fff;font-weight:700}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go{position:relative;height:46px;border:0;border-radius:12px;background:var(--t);color:#fff;font:700 15px "Pretendard",system-ui,sans-serif;clip-path:none;filter:none;box-shadow:0 1px 2px rgba(16,24,40,.08);transition:background-color .15s ease,transform .16s cubic-bezier(.23,1,.32,1)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go::before{display:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go svg{transition:transform .2s cubic-bezier(.23,1,.32,1)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go:hover{background:color-mix(in srgb,var(--t) 86%,#000);color:#fff;filter:none}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go:hover svg{transform:translateX(3px)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go:active{transform:scale(.98)}
+  :root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx{background:#14171c}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .hero{background:linear-gradient(180deg,color-mix(in srgb,var(--t) 14%,#14171c),#14171c);color:#eef1f5}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .chip{background:color-mix(in srgb,var(--t) 22%,#14171c);color:var(--t)}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .hero h3{color:#eef1f5}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .hero .sub,:root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .ring text.u{color:#a3adba;fill:#a3adba}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .ring .bg{stroke:color-mix(in srgb,var(--t) 22%,#14171c)}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps{border-color:#2c323b;background:#14171c}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button{border-top-color:#2c323b;color:#c3cad4}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button:hover{background:#1c2129}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps i{border-color:#3a414c;background:#14171c;color:#97a1ae}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now{background:color-mix(in srgb,var(--t) 12%,#14171c)}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now span{color:#eef1f5}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-done i{border-color:#2f9e6a;background:#2f9e6a;color:#14171c}:root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-done small{color:#5fd39a}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now small{color:#14171c}:root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps .is-now i{border-color:var(--t);background:var(--t);color:#14171c}
+  :root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .go{color:#14171c}:root:root[data-kd-ui="dark"] .kh .kh-det2>.kdhx.kdhx.kdhx .go:hover{background:color-mix(in srgb,var(--t) 85%,#fff);color:#14171c}
+  @media (prefers-reduced-motion:reduce){:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go,:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go svg,:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .kh-steps button{transition:none}:root:root .kh .kh-det2>.kdhx.kdhx.kdhx .go:hover svg{transform:none}}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-hlink{border-radius:999px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-dock-tag{border-radius:999px;padding:3px 10px}
   :root:not([data-kd-ui="dark"])[data-kd-hero="hud"] .kdb-console{border-radius:12px!important}
