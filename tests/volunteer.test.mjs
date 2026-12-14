@@ -181,3 +181,20 @@ test("명단에 없는 반으로 읽은 줄은 다른 반 학생으로 옮기지
   assert.equal(matchPerson({ grade: 2, cls: 10, no: 4, name: "가나라" }, people).status, "unknown");
   assert.equal(matchPerson({ grade: 2, cls: 10, no: 4, name: "가나다" }, people).status, "unknown");
 });
+
+test("다시 읽기: 고치거나 확인한 줄은 그대로, 나머지는 새로 읽은 값으로", async () => {
+  const { mergeReread } = await import("../src/volunteerOcr.js");
+  const saved = { id: "a", content: "카페 운엉", start: "2026-04-06", rows: [
+    { grade: 2, cls: 4, no: 1, name: "가", hours: 8 },
+    { grade: 2, cls: 4, no: 2, name: "나", hours: 3, edited: true },
+    { grade: 2, cls: 4, no: 3, name: "다", hours: 5, checked: true },
+  ] };
+  const rec = { content: "카페 운영", start: "2026-04-06", rows: [
+    { grade: 2, cls: 4, no: 1, name: "가", hours: 6, crop: "x" }, { grade: 2, cls: 4, no: 2, name: "나", hours: 9 }, { grade: 2, cls: 4, no: 3, name: "다", hours: 1 }, { grade: 2, cls: 4, no: 4, name: "라", hours: 6 },
+  ] };
+  const { form, rowMap } = mergeReread(saved, rec);
+  assert.equal(form.content, "카페 운영");
+  assert.deepEqual(form.rows.map(r => r.hours), [6, 3, 5, 6]);
+  assert.equal(form.rows[0].crop, undefined); assert.equal(rowMap[3], 3);
+  const kept = mergeReread({ ...saved, edited: true }, rec).form; assert.equal(kept.content, "카페 운엉");
+});

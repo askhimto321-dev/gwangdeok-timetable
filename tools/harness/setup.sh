@@ -29,6 +29,7 @@ EOF
 
 for f in listBackupKeys listBackups readBackup restoreBackup diagnoseStorageConnection readAdmissionDocument diagnoseAdmissionFileBackends uploadAdmissionDocument uploadAdmissionPdf deleteAdmissionPdf resetAnonymousAuth resetReadFailures; do echo "export async function $f() { return null; }" >> hz/storageMock.js; done
 echo 'export function getFirebaseAuth() { return { currentUser: null }; }' >> hz/storageMock.js
+echo 'const PDFS = new Map(); export async function saveVolunteerPdf(file) { const k = "pdf_" + PDFS.size; PDFS.set(k, file); return k; } export async function readVolunteerPdf(k) { return PDFS.get(k); }' >> hz/storageMock.js
 echo 'export function readStorageInBackground(k, f) { return readStorage(k, f); }' >> hz/storageMock.js
 cat > hz/app.html <<'H'
 <!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="/@fs/home/user/gwangdeok-timetable/src/main.jsx"></script></body></html>

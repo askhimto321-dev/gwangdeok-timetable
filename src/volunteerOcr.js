@@ -541,3 +541,20 @@ export function locateFormRetry(g, w, h) {
 export function sameActivityForms(forms, base) {
   return (forms || []).filter(f => f.id === base.id || ((f.start || "") === (base.start || "") && similar(f.content, base.content) >= 0.75));
 }
+
+// 다시 읽은 쪽을 저장된 확인서에 합치기: 선생님이 고치거나(edited) 확인한(checked) 줄은 그대로,
+// 나머지 줄과(확인서를 손대지 않았으면) 활동명·날짜·장소는 새로 읽은 값으로. 반환: { form, rowMap } (rowMap: 새 줄 번호 → 새로 읽은 줄 번호)
+export function mergeReread(saved, rec) {
+  const key = r => `${r.grade}-${r.cls}-${r.no}`;
+  const keep = (saved.rows || []).filter(r => r.checked || r.edited);
+  const used = new Set();
+  const rows = []; const rowMap = {};
+  (rec.rows || []).forEach((nr, ni) => {
+    const k = keep.findIndex((r, i) => !used.has(i) && (key(r) === key(nr) || (r.name && r.name === nr.name)));
+    if (k >= 0) { used.add(k); rows.push(keep[k]); } else { const { crop, box, conf, ...clean } = nr; rows.push(clean); }
+    rowMap[rows.length - 1] = ni;
+  });
+  keep.forEach((r, i) => { if (!used.has(i)) rows.push(r); });
+  const head = saved.edited ? {} : { content: rec.content || saved.content, start: rec.start || saved.start, end: rec.end ?? saved.end, place: rec.place || saved.place };
+  return { form: { ...saved, ...head, rows, rereadAt: Date.now() }, rowMap };
+}
