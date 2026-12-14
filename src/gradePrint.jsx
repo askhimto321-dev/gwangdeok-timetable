@@ -36,7 +36,7 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
   const step = span > 40 ? 5 : 2;
   const bins = Array.from({ length: Math.ceil(span / step) }, (_, i) => ({ lo: low + i * step, count: 0, by: {} }));
   points.forEach(p => { const b = bins[Math.min(bins.length - 1, Math.max(0, Math.floor((p.score - low) / step)))]; b.count += 1; b.by[p.grade || 0] = (b.by[p.grade || 0] || 0) + 1; });
-  const W = 680, H = 286, L = 34, R = 10, T = 58, B = 40, plotH = H - T - B, plotW = W - L - R;
+  const W = 680, H = 236, L = 34, R = 10, T = 50, B = 24, plotH = H - T - B, plotW = W - L - R;
   const rawMax = Math.max(1, ...bins.map(b => b.count));
   const tickStep = [1, 2, 5, 10, 20, 25, 50, 100].find(v => v >= rawMax / 4) || 100;
   const maxCount = Math.ceil(rawMax / tickStep) * tickStep;
@@ -62,14 +62,13 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
   let lastX = -999, row = 0;
   cutoffs.filter(c => c.grade < cutoffs.length && c.min != null && c.min > low && c.min < high).sort((a, b) => a.min - b.min).forEach(c => {
     const x = X(c.min);
-    row = x - lastX < 96 ? 1 - row : 0; lastX = x;
-    const cy = row ? 34 : 13;
+    row = x - lastX < 92 ? 1 - row : 0; lastX = x;
+    const cy = row ? 32 : 12;
     out += `<line x1="${x}" x2="${x}" y1="${cy + 7}" y2="${T + plotH}" stroke="#191f28" stroke-width="1.3" stroke-dasharray="4 3"/>`;
-    out += pill(x, cy, `${c.grade}|${c.grade + 1}등급`, fmt(c.min, 1), "#191f28", "#ffffff", "#ffb089");
+    out += pill(x, cy, `${c.grade}등급컷`, fmt(c.min, 1), "#191f28", "#ffffff", "#ffb089");
   });
   out += `<line x1="${L}" x2="${W - R}" y1="${T + plotH}" y2="${T + plotH}" stroke="#8b95a1" stroke-width="1.2"/>`;
   for (let v = low; v <= high; v += 10) out += `<text x="${X(v)}" y="${T + plotH + 16}" font-size="10.5" text-anchor="middle" fill="#4e5968">${v}</text>`;
-  if (Number.isFinite(average)) out += pill(X(average), H - 11, "평균", fmt(average, 1), "#c2410c", "#ffffff", "#ffffff");
   return `${out}</svg>`;
 }
 
@@ -77,20 +76,21 @@ const CSS = `@page{size:A4 portrait;margin:12mm 11mm}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:#191f28;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:11pt;line-height:1.45}
-header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:8px;margin-bottom:12px;border-bottom:2px solid #191f28}
-header h1{margin:0;font-size:17pt;font-weight:800;letter-spacing:-.01em}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:6px;margin-bottom:9px;border-bottom:2px solid #191f28}
+header h1{margin:0;font-size:16pt;font-weight:800;letter-spacing:-.01em}
 header p{margin:2px 0 0;font-size:10pt;color:#4e5968}
 header time{font-size:9.5pt;color:#6b7684;font-variant-numeric:tabular-nums}
-section{margin:0 0 14px;break-inside:avoid}
-section.long{break-inside:auto}
-h2{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:12pt;font-weight:800}
+section{margin:0 0 9px;break-inside:avoid}
+section.long{break-inside:auto;break-before:page}
+h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:11.5pt;font-weight:800}
+.avgkey{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:9.5pt;font-weight:600;color:#4e5968}.avgkey i{width:18px;border-top:2px dashed #c2410c}.avgkey b{color:#c2410c;font-weight:800}
 h2::before{content:"";width:4px;height:13px;border-radius:2px;background:var(--c,#c2410c)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{border:1px solid #c9d0db;padding:4px 6px;text-align:center;vertical-align:middle}
-th{font-weight:700;font-size:10pt;background:var(--h,#f3f5f8)}
-td{font-size:10pt}
+th,td{border:1px solid #c9d0db;padding:2.5px 6px;text-align:center;vertical-align:middle}
+th{font-weight:700;font-size:9.5pt;background:var(--h,#f3f5f8)}
+td{font-size:9.5pt}
 thead{display:table-header-group}tr{break-inside:avoid}
-.kpi th{width:16.6%}.kpi td{font-size:13pt;font-weight:800}
+.kpi th{width:16.6%}.kpi td{font-size:12pt;font-weight:800}
 .dot{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;vertical-align:1px}
 .mean{display:flex;align-items:center;gap:6px}.mean i{flex:1;height:8px;border-radius:4px;background:#eef0f3;position:relative;overflow:hidden}.mean i b{position:absolute;left:0;top:0;bottom:0;background:#2457c5;border-radius:4px}.mean span{min-width:38px;text-align:right;font-weight:700}
 .up{color:#13804f;font-weight:700}.down{color:#c2410c;font-weight:700}
@@ -111,7 +111,7 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
     const total = cutoffs.reduce((t, c) => t + c.count, 0);
     parts.push(`<section style="--c:#c2410c"><h2>등급컷</h2><table style="--h:#fff1e8"><thead><tr><th>등급</th><th>기준 인원</th><th>실제 인원</th><th>비율</th><th>등급컷(최저)</th><th>최고</th></tr></thead><tbody>${cutoffs.map(c => `<tr><td><span class="dot" style="background:${gradeHex(c.grade, system)}"></span>${c.grade}등급</td><td>${c.target}명</td><td><b>${c.count}명</b></td><td>${total ? ((c.count / total) * 100).toFixed(1) : "0.0"}%</td><td><b>${fmt(c.min, digits)}</b></td><td>${fmt(c.max, digits)}</td></tr>`).join("")}</tbody></table></section>`);
   }
-  if (items.histogram) parts.push(`<section style="--c:#2457c5"><h2 title="막대 = 점수 구간별 학생 수 · 막대 색 = 등급 · 점선 = 등급컷 · 주황 점선 = 평균">점수 분포</h2>${histogramSvg(scored, cutoffs, system, maxScore, st.mean)}</section>`);
+  if (items.histogram) parts.push(`<section style="--c:#2457c5"><h2 title="막대 = 점수 구간별 학생 수 · 막대 색 = 등급 · 점선 = 등급컷">점수 분포<span class="avgkey"><i></i>평균 <b>${fmt(st.mean, 1)}</b></span></h2>${histogramSvg(scored, cutoffs, system, maxScore, st.mean)}</section>`);
   if (items.classes) {
     const groups = new Map();
     scored.forEach(p => { const k = Number(p.row.classNumber) || 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
