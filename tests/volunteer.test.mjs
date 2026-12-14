@@ -56,3 +56,34 @@ test("명단 이름으로 반·번호 바로잡기", async () => {
   const [g] = fixByRoster(forms, [...people, { grade: 2, cls: 7, no: 3, name: "학생라" }]);
   assert.equal(g.rows[0].no, 1);
 });
+
+test("대조: 날짜·영역·활동명·이름·학번·시간을 줄마다 모두 표시", async () => {
+  const { compareWithNeis, buildLedger } = await import("../src/volunteerOcr.js");
+  const forms = [
+    { id: "a", content: "교내 카페 운영", start: "2026-04-06", end: "2026-07-14", place: "광덕고등학교", inCurriculum: true, rows: [{ grade: 2, cls: 4, no: 2, name: "학생나", hours: 5, moved: "4반 12번" }] },
+    { id: "b", content: "학급 스마트기기 관리 도우미", start: "2026-04-01", end: "2026-07-21", place: "광덕고등학교", inCurriculum: false, rows: [{ grade: 2, cls: 4, no: 2, name: "학생다", hours: 5 }] },
+    { id: "c", content: "봉사활동 사전교육", start: "2026-03-06", end: "", place: "광덕고등학교", inCurriculum: true, rows: [{ grade: 2, cls: 4, no: 30, name: "학생마", hours: 1 }] },
+  ];
+  const neis = [
+    { grade: 2, cls: 4, no: 2, name: "학생나", start: "2026-04-06", end: "2026-07-15", area: "", content: "교내 카페운영", place: "(학교)광덕고등학교", hours: 4 },
+    { grade: 2, cls: 4, no: 2, name: "학생나", start: "2026-04-02", end: "2026-07-21", area: "", content: "학급 스마트기기 관리도우미", place: "(학교)광덕고등학교", hours: 5 },
+  ];
+  const out = compareWithNeis(buildLedger(forms), neis);
+  const s2 = out.find(s => s.no === 2);
+  const cafe = s2.lines.find(l => l.form?.content === "교내 카페 운영");
+  assert.deepEqual(cafe.issues.sort(), ["area", "end", "hours", "id"]); // 띄어쓰기만 다른 활동명은 같게
+  const smart = s2.lines.find(l => l.form?.content?.startsWith("학급"));
+  assert.deepEqual(smart.issues.sort(), ["name", "start"]);
+  assert.ok(s2.studentIssues.includes("name"));
+  const s30 = out.find(s => s.no === 30);
+  assert.equal(s30.notInNeis, true); assert.ok(s30.studentIssues.includes("id"));
+  assert.equal(s30.lines[0].status, "missing");
+});
+
+test("대조: 활동명이 다르면 표시", async () => {
+  const { compareWithNeis, buildLedger } = await import("../src/volunteerOcr.js");
+  const forms = [{ id: "a", content: "교육과정 박람회 서포터즈", start: "2026-04-24", end: "2026-06-05", place: "광덕고등학교", inCurriculum: false, rows: [{ grade: 2, cls: 4, no: 1, name: "학생가", hours: 10 }] }];
+  const neis = [{ grade: 2, cls: 4, no: 1, name: "학생가", start: "2026-04-24", end: "2026-06-05", area: "", content: "교육과정 박람회 도우미", place: "(학교)광덕고등학교", hours: 10 }];
+  const [s] = compareWithNeis(buildLedger(forms), neis);
+  assert.deepEqual(s.lines[0].issues, ["content"]);
+});
