@@ -615,16 +615,8 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
         ...rowIdx.filter(i => imgs?.rows?.[i]).map(i => { const r = f.rows[i]; return `<figure><figcaption>명단 ${i + 1}번째 줄 · ${esc(sidOf(r))} ${esc(r.name || "")}</figcaption><img src="${imgs.rows[i]}" alt="명단 줄"></figure>`; }),
       ].filter(Boolean).join("");
       const zoom = parts ? `<div class="zoom"><b>잘못된 부분 확대</b>${parts}</div>` : "";
-      // 확인서 내용 전체: 통과한 학생까지 명단 모든 줄(잘못된 줄은 빨갛게)
-      const bad = new Set(rowIdx);
-      const stOf = (r, i) => bad.has(i) ? ["bad", "잘못됨"] : r.struck ? ["out", "제외"] : (r.warn || []).length && !r.checked ? ["chk", "확인 필요"] : ["ok", "통과"];
-      const allRows = (f.rows || []).map((r, i) => { const [c, l] = stOf(r, i); return `<tr class="${c}"><td>${i + 1}</td><td>${esc(`${r.grade ?? ""}-${r.cls ?? ""}-${r.no ?? ""}`)}</td><td class="nm">${esc(r.name || "")}</td><td>${r.hours ?? ""}</td><td class="s">${l}</td></tr>`; });
-      const half = allRows.length > 14 ? Math.ceil(allRows.length / 2) : allRows.length;
-      const tbl = rs => `<table class="all"><thead><tr><th>#</th><th>학번</th><th>이름</th><th>시간</th><th>상태</th></tr></thead><tbody>${rs.join("")}</tbody></table>`;
-      const cnt = k => (f.rows || []).filter((r, i) => stOf(r, i)[0] === k).length;
-      const content = allRows.length ? `<div class="allw"><b>확인서 내용 <span>명단 ${allRows.length}줄 · 통과 ${cnt("ok")} · 잘못됨 ${cnt("bad")}${cnt("chk") ? ` · 확인 필요 ${cnt("chk")}` : ""}${cnt("out") ? ` · 제외 ${cnt("out")}` : ""}</span></b><div class="cols2${half < allRows.length ? " is-2" : ""}">${tbl(allRows.slice(0, half))}${half < allRows.length ? tbl(allRows.slice(half)) : ""}</div></div>` : "";
       const fix = hasMemo(f) ? `<div class="memo big${f.issue.done ? " done" : ""}"><b>잘못된 부분${f.issue.done ? " · 해결" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</div>` : "";
-      sections.push(`<section class="ho">${head}${fix}${zoom}${content}<div class="photo"><p class="cap">${esc(f.file || "")}${f.page ? ` · ${f.page}쪽 전체` : ""}</p>${orig}</div></section>`);
+      sections.push(`<section class="ho">${head}${fix}${zoom}<div class="photo"><p class="cap">${esc(f.file || "")}${f.page ? ` · ${f.page}쪽 전체` : ""}</p>${orig}</div></section>`);
       continue;
     }
     sections.push(`<section><header><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}${f.file ? ` · ${esc(f.file)}${f.page ? ` ${f.page}쪽` : ""}` : ""}</p></header><div class="cols"><div class="orig">${orig}</div><div class="fix">${memo}${table}</div></div></section>`);
@@ -654,10 +646,6 @@ section.ho header .no{display:inline-block;margin-bottom:6px;padding:2px 10px;bo
 table.meta{margin:0 0 8px;font-size:14px}table.meta th{width:86px;background:#f3f1ec;color:#3d4250;font-size:12.5px}table.meta td.fn{text-align:left;font-weight:700;word-break:break-all}table.meta td.pgno{width:70px;font-size:16px;font-weight:800;color:#b42318}
 .zoom{margin:0 0 10px;padding:8px 10px;border:1.5px solid #e8988e;border-radius:8px;background:#fff7f6}.zoom>b{display:block;color:#b42318;font-size:14px;margin-bottom:6px}.zoom figure{margin:0 0 8px;break-inside:avoid}.zoom figure:last-child{margin-bottom:0}.zoom figcaption{font-size:12.5px;font-weight:700;color:#5b606b;margin-bottom:3px}.zoom img{display:block;max-width:100%;border:1px solid #d9d6cf;background:#fff}
 .photo .cap{margin:0 0 4px;font-size:12px;color:#5b606b;text-align:left}
-.allw{margin:0 0 10px}.allw>b{display:block;font-size:14px;margin-bottom:4px}.allw>b span{font-size:12.5px;font-weight:600;color:#5b606b;margin-left:6px}
-.cols2.is-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-table.all{font-size:12.5px}table.all th{background:#f3f1ec;color:#3d4250}table.all td{padding:2px 6px}table.all td.nm{font-weight:700}table.all td.s{font-weight:700;color:#13804f}
-table.all tr.bad td{background:#fdeeec;color:#b42318}table.all tr.bad td.s{color:#b42318}table.all tr.chk td.s{color:#a15c07}table.all tr.out td{color:#8a8f99;text-decoration:line-through}table.all tr.out td.s{text-decoration:none}
 .photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:215mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}
 .sumh{margin:4px 0 8px;font-size:16px}.sumh span{font-size:13px;color:#5b606b;font-weight:600}.sumt td.t{text-align:left;white-space:normal}.sumt td.fl{font-size:11.5px;color:#5b606b;max-width:220px}.sumt td.tx{min-width:200px}.sumt{font-size:12px}.sumt td,.sumt th{padding:3px 5px}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;white-space:nowrap;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
 td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.ok{color:#13804f;font-weight:700}td.out{color:#b42318;font-weight:700}td.st{font-size:11.5px;color:#5b606b}
