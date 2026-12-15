@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePeriod, parseNeisVolunteerRows, buildLedger, compareWithNeis, tidyRows } from "../src/volunteerOcr.js";
+import { parsePeriod, parseNeisVolunteerRows, buildLedger, compareWithNeis, tidyRows, locateContinuation, locateForm, cleanText } from "../src/volunteerOcr.js";
 
 test("확인서 기간 읽기", () => {
   assert.deepEqual(parsePeriod("2026년 4월 1일 ~ 2026년 7월 21일"), { start: "2026-04-01", end: "2026-07-21" });
@@ -234,4 +234,30 @@ test("기울어진 숫자: 세운 모양으로도 비교해 더 가까운 쪽(�
   const [gl] = cellGlyphs(g, w, 0, 0, w, h);
   assert.ok(gl.slope < -0.25 && gl.upright, "기울기를 재고 세운 모양을 만들어요");
   assert.ok(gl.upright.aspect < gl.aspect / 2, "세우면 좁아져요");
+});
+
+// 명단이 길어 다음 쪽으로 이어진 확인서: 머리칸 없이 명단 줄만 있는 쪽
+test("이어지는 명단 쪽은 명단 줄만 찾아요", () => {
+  const w = 1654, h = 2339, g = new Uint8ClampedArray(w * h).fill(255);
+  const widths = [93, 98, 97, 96, 165, 110, 95, 94, 95, 94, 174, 110]; const xs = [176]; widths.forEach(v => xs.push(xs[xs.length - 1] + v));
+  const ys = [183, 231, 279, 328, 377];
+  ys.forEach(y => { for (let x = xs[0]; x <= xs[12]; x++) for (let t = 0; t < 2; t++) g[(y + t) * w + x] = 40; });
+  xs.forEach(x => { for (let y = ys[0]; y <= ys[4]; y++) for (let t = 0; t < 2; t++) g[y * w + x + t] = 40; });
+  // 표 아래 확인 문구 테두리
+  for (let x = 160; x < 1500; x++) { g[837 * w + x] = 40; g[838 * w + x] = 40; }
+  assert.equal(locateForm(g, w, h), null);
+  const L = locateContinuation(g, w, h);
+  assert.ok(L && L.continuation);
+  assert.equal(L.rows.length, 4);
+  assert.equal(L.V.length, 13);
+});
+
+test("머리칸 글 끝에 붙은 세로선(ㅣ)은 떼요", () => {
+  assert.equal(cleanText("단체 헌혈 ㅣ"), "단체 헌혈");
+  assert.equal(cleanText("단체 헌혈ㅣ"), "단체 헌혈");
+  assert.equal(cleanText("ㅣ 광덕고등학교 |"), "광덕고등학교");
+  assert.equal(cleanText("2학년 1반"), "2학년 1반");
+  assert.equal(cleanText("진로 설계를 위한 . 방문자 상담"), "진로 설계를 위한 방문자 상담");
+  assert.equal(cleanText("광덕고등학교 ” “ ."), "광덕고등학교");
+  assert.equal(cleanText("2026년 3월 16일 ~ 2027년 1월 5일"), "2026년 3월 16일 ~ 2027년 1월 5일");
 });
