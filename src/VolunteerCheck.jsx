@@ -1112,7 +1112,7 @@ function FormCard({ detail = false, onDirty = null, onReview = null, year, form,
         <button type="button" data-kdn-bare className="kvc-link" aria-pressed={allRows} onClick={() => setAllRows(v => !v)}>{allRows ? `문제 ${probN}줄만 보기` : `전체 명단 ${form.rows.filter(r => !isFillerName(r.name)).length}줄 보기`}</button>
       </div>}
       <div className="kvc-table-wrap"><table className="kvc-rows">
-        <thead><tr>{showImg && <th className="img">원본</th>}<th>학년</th><th>반</th><th>번호</th><th>이름</th><th>시간</th><th>제외</th><th>확인</th></tr></thead>
+        <thead><tr>{showImg && <th className="img">원본</th>}<th>학년</th><th>반</th><th>번호</th><th className="nm">이름</th><th>시간</th><th>제외</th><th>확인</th></tr></thead>
         <tbody>{form.rows.map((row, i) => isFillerName(row.name) || (probN > 0 && !allRows && !isProb(row)) ? null : <tr key={i} className={row.struck ? "is-struck" : ""}>
           {showImg && <td className="img">{isPending ? (row.crop && <RowShot src={row.crop} />) : <OrigImg year={year} formId={form.id} rowIndex={i} />}</td>}
           {["grade", "cls", "no"].map(k => <td key={k} className={row.warn.includes(k) ? "is-warn" : ""}><input inputMode="numeric" disabled={ro} value={row[k] ?? ""} onChange={e => setRow(i, { [k]: Number(e.target.value.replace(/\D/g, "")) || null })} aria-label={FIELD_LABEL[k]} /></td>)}
@@ -1346,6 +1346,7 @@ const CSS = `
 .kvc-card.is-detail .kvc-card-b{padding:16px 16px 16px;gap:14px}
 .kvc-card.is-detail .kvc-fields :is(th,td){padding-top:4px;padding-bottom:4px}
 .kvc-card.is-detail .kvc-rows td{padding:6px 6px}
+.kvc-card.is-detail .kvc-rows th:not(.img){width:56px}.kvc-card.is-detail .kvc-rows th.nm{width:auto;min-width:110px}.kvc-card.is-detail .kvc-rows input:not([type=checkbox]){padding:0 4px}
 .kvc-card.is-detail .kvc-card-t:disabled{opacity:1;color:inherit}
 @media (max-width:900px){.kvc-split{grid-template-columns:1fr}.kvc-fnav{position:static;max-height:360px}}
 [data-kd-ui="dark"] .kvc-fnav .kvc-fg{background:rgba(217,86,26,.1)!important;color:#ede9e3!important}
