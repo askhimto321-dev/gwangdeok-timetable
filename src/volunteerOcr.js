@@ -528,7 +528,7 @@ export function similar(a, b) {
 
 // 확인서(기준) ↔ 나이스 대조: 학생마다 줄별로 다른 점을 모두 모아요
 // issues: start(시작일) end(종료일) area(영역) content(활동명) hours(시간) name(이름) id(학번) missing(나이스에 없음) extra(확인서 없음)
-export const ISSUE_LABEL = { start: "시작일 다름", end: "종료일 다름", area: "영역 다름", content: "활동명 다름", hours: "시간 다름", name: "이름 다름", id: "학번 다름", missing: "나이스에 없음", extra: "확인서 없음" };
+export const ISSUE_LABEL = { start: "시작일 불일치", end: "종료일 불일치", area: "영역 불일치", content: "활동명 불일치", hours: "시간 불일치", name: "이름 불일치", id: "학번 불일치", missing: "나이스에 없음", extra: "확인서 없음" };
 export const ISSUE_ORDER = ["missing", "extra", "id", "name", "start", "end", "area", "content", "hours"];
 const sameText = (a, b) => norm(a) === norm(b);
 const sameArea = (a, b) => norm(a).replace(/활동$/, "") === norm(b).replace(/활동$/, "");

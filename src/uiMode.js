@@ -5412,6 +5412,9 @@ const SHARED_NEW_CSS = `
   :root[data-kd-ui="dark"] body .kdn-app .kgr-act-sep{background:#3a414b}
   /* 요약 곁 칸 접기 */
   html:root body .kdn-app .kgr.is-folded{grid-template-columns:minmax(0,1fr)!important}
+  /* 요약을 접었을 때 학기말 표가 가로 스크롤 없이 한 화면에 들어오게: 칸 좌우 여백만 줄임 */
+  html:root body .kdn-app .kgr.is-folded table.teacher-grade-result-table :is(th,td){padding-left:6px!important;padding-right:6px!important}
+  html:root body .kdn-app .kgr.is-folded table.teacher-grade-result-table .student-name-cell{min-width:0!important}
   html:root body .kdn-app .kgr.is-folded>.kgr-side{order:-1;position:static!important;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 10px 8px 14px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:12px;background:var(--kdn-surface,#fff)}
   /* 접힌 요약 띠: 표 위에서 바로 보이게 평균·최고·최저 + 분포 막대 + 성취도 + 등급컷 */
   html:root body .kdn-app .kgr.is-folded>.kgr-side{display:grid!important;grid-template-columns:auto minmax(150px,240px) minmax(180px,1fr) auto;grid-template-areas:"st hi ac un" "sh sc sc sc";align-items:center;gap:12px 20px;padding:14px 16px!important}
