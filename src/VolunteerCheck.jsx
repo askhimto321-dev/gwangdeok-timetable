@@ -477,7 +477,7 @@ function FormsView({ mode: shownMode, todo, done = [], onReread, onRereadOne, on
     {failed.length > 0 && shownMode === "todo" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     {shownMode === "todo" && <ReviewBoard year={year} items={todo} done={done} canEdit={canEdit} onPatch={onPatch} />}
     {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
-    {shownMode === "files" && <SavedFiles doc={doc} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} />}
+    {shownMode === "files" && <SavedFiles doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} />}
     {shownMode === "all" && <>
     {failed.length > 0 && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     {pending.map(form => <FormCard key={form.id} year={year} form={form} isPending canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} />)}
@@ -546,7 +546,7 @@ function ReviewBoard({ year, items, done = [], canEdit, onPatch }) {
 }
 
 // 저장된 파일 목록: 올린 확인서 파일마다 확인서 수 · 원본 저장 여부 · 올린 날, 원본 열기 · 그 파일만 다시 읽기
-function SavedFiles({ doc, canEdit, busy, onRereadOne, onRemoveFile }) {
+function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFile }) {
   const [opening, setOpening] = useState("");
   const names = new Map();
   (doc.pdfs || []).forEach(p => names.set(p.name, { name: p.name, pdf: p, forms: 0, at: p.at, by: p.by }));
@@ -557,6 +557,8 @@ function SavedFiles({ doc, canEdit, busy, onRereadOne, onRemoveFile }) {
     if (viaKey) { viaKey.forms++; return; }
     if (!f.file) return; const it = names.get(f.file) || { name: f.file, pdf: null, forms: 0, at: f.savedAt, by: f.by }; it.forms++; if (!it.at) it.at = f.savedAt; names.set(f.file, it);
   });
+  // 읽었지만 아직 '검토 끝, 저장'을 누르지 않은 확인서(같은 파일 이름 또는 원본 PDF)
+  pending.forEach(f => { const it = (f.pdfKey && byKey.get(f.pdfKey)) || names.get(f.file); if (it) it.pending = (it.pending || 0) + 1; });
   const list = [...names.values()].filter(it => it.pdf || it.forms > 0).sort((a, b) => (b.at || 0) - (a.at || 0));
   const open = async p => {
     setOpening(p.key);
@@ -571,7 +573,7 @@ function SavedFiles({ doc, canEdit, busy, onRereadOne, onRemoveFile }) {
     <thead><tr><th>파일 이름</th><th>확인서</th><th>원본 PDF</th><th>올린 날</th><th>열기 · 다시 읽기 · 지우기</th></tr></thead>
     <tbody>{list.map(it => <tr key={it.name}>
       <td className="fn"><div className="in"><FileText size={16} aria-hidden="true" /><span title={it.name}>{it.name.replace(/\.pdf$/i, "")}</span></div></td>
-      <td className="n">{it.forms}<small>장</small></td>
+      <td className="n">{it.forms}<small>장</small>{it.pending > 0 && <span className="kvt-st t-warn kvf-pend" title="읽었지만 아직 저장하지 않았어요. 확인할 줄 위의 '검토 끝, 저장'을 누르면 확인서에 들어가요.">저장 전 {it.pending}</span>}</td>
       <td>{it.pdf ? <span className="kvt-st t-ok"><Check size={13} strokeWidth={2.8} /> 저장됨{it.pdf.size ? ` · ${(it.pdf.size / 1048576).toFixed(1)}MB` : ""}</span> : <span className="kvt-st t-mute" title="원본 저장 기능 전에 올린 파일이에요. 같은 PDF를 한 번 다시 올리면 저장돼요.">없음</span>}</td>
       <td className="dt">{fmtDate(it.at)}{it.by && <small>{it.by}</small>}</td>
       <td className="do">{it.pdf && <><button type="button" data-kdn-bare className="kvt-btn sm" disabled={opening === it.pdf.key} onClick={() => open(it.pdf)}><Download size={13} /> {opening === it.pdf.key ? "여는 중…" : "열기"}</button>
@@ -1071,7 +1073,7 @@ const CSS = `
 .kvt-d .shot .kvc-rowshot{border-radius:0}
 .kvf-t col.c-n{width:80px}.kvf-t col.c-st{width:150px}.kvf-t col.c-dt{width:110px}.kvf-t col.c-do{width:190px}
 .kvf-t td.fn{text-align:left;font-weight:700}.kvf-t td.fn .in{display:flex;align-items:center;gap:8px;min-width:0}.kvf-t td.fn svg{flex:none;color:#b42318}.kvf-t td.fn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kvf-t td.n{white-space:nowrap}
+.kvf-t td.n{white-space:nowrap}.kvf-t td.n .kvf-pend{display:flex;width:max-content;margin:4px auto 0;padding:2px 8px}.kvf-t col.c-n{width:96px}
 .kvf-t td.n small{display:inline;margin-left:1px;font-size:12px;font-weight:600;color:var(--kdn-muted)}
 .kvf-t td.dt small{display:block;font-size:12px;color:var(--kdn-muted)}
 .kvf-t td.do>*{margin:2px}
