@@ -1,7 +1,7 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, HelpCircle, ChevronRight, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Search, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Search, Trash2, Upload } from "lucide-react";
 import { readStorage, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
 import { areaFor, isFillerName, mergeReread, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
@@ -142,7 +142,8 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     save(cur => ({ ...cur, forms: cur.forms.map(x => ids.has(x.id) ? { ...x, ...patch, edited: true } : x) })).then(ok => { if (ok) showToast(`${what}을 확인서 ${group.length}장에 고쳤어요.`); });
   };
   const editForm = id => { setFocusForm(id); setView("all"); };
-  const setHours = (formId, rowIndex, hours) => patchForm(formId, f => ({ ...f, rows: f.rows.map((r, j) => j === rowIndex ? { ...r, hours, warn: (r.warn || []).filter(k => k !== "hours") } : r) }), false);
+  // 0시간: 시간을 주지 않은 학생이라 확인서에서 빠진 줄(빗금과 같게)로 둬요
+  const setHours = (formId, rowIndex, hours) => patchForm(formId, f => ({ ...f, rows: f.rows.map((r, j) => j === rowIndex ? { ...r, hours, ...(hours === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (r.warn || []).filter(k => k !== "hours") } : r) }), false);
   const compared = useMemo(() => doc.neis?.rows?.length ? compareWithNeis(ledger, doc.neis.rows) : null, [ledger, doc.neis]);
 
   // 화면 목록: 명단 + 확인서에 나온 학생
@@ -474,7 +475,7 @@ function ReviewBoard({ year, items, canEdit, onPatch }) {
   const withImg = list.some(it => it.isPending ? it.row.crop : it.form.hasImg);
   const cols = withImg ? 7 : 6;
   const setRow = (it, patch) => onPatch(it.form.id, f => ({ ...f, rows: f.rows.map((r, j) => j === it.i ? { ...r, ...patch } : r) }), it.isPending);
-  const edit = (it, k, v) => setRow(it, { [k]: v, warn: (it.row.warn || []).filter(x => x !== k) });
+  const edit = (it, k, v) => setRow(it, { [k]: v, ...(k === "hours" && v === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (it.row.warn || []).filter(x => x !== k) });
   const confirmRows = (its, onlyOut = false) => {
     const byForm = new Map(); its.forEach(it => { if (autoOut(it.row) && !onlyOut) return; const key = `${it.isPending ? "p" : "s"}|${it.form.id}`; (byForm.get(key) || byForm.set(key, { it, idx: new Set() }).get(key)).idx.add(it.i); });
     byForm.forEach(({ it, idx }) => onPatch(it.form.id, f => ({ ...f, rows: f.rows.map((r, j) => idx.has(j) ? { ...r, checked: true, warn: [] } : r) }), it.isPending));
@@ -483,7 +484,7 @@ function ReviewBoard({ year, items, canEdit, onPatch }) {
     const fixed = (k === "name" && r.readName) || (["cls", "no"].includes(k) && (r.movedFrom || r.moved));
     const before = k === "name" ? r.readName : (r.movedFrom || r.moved || "").match(k === "cls" ? /(\d+)반/ : /(\d+)번/)?.[1];
     return <td className={`in${warn ? " is-warn" : fixed && before ? " is-fixed" : ""}`} title={warn ? "글자가 애매하게 읽혔어요" : fixed && before ? `명단대로 고침 · 읽은 값 ${before}` : undefined}>
-      <input inputMode={numeric ? "numeric" : undefined} disabled={!canEdit} value={r[k] ?? ""} onChange={e => edit(it, k, numeric ? Number(e.target.value.replace(/[^\d.]/g, "")) || (k === "hours" ? 0 : null) : e.target.value)} aria-label={FIELD_LABEL[k]} />
+      <input inputMode={numeric ? "numeric" : undefined} disabled={!canEdit} value={r[k] ?? ""} onChange={e => { const t = e.target.value.replace(/[^\d.]/g, ""); edit(it, k, numeric ? (t === "" ? null : k === "hours" ? Number(t) : Number(t) || null) : e.target.value); }} aria-label={FIELD_LABEL[k]} />
       {fixed && before && <small>{before}</small>}
     </td>; };
   return <section className="kvr">
@@ -505,7 +506,7 @@ function ReviewBoard({ year, items, canEdit, onPatch }) {
             {withImg && <td className="img">{it.isPending ? (r.crop ? <RowShot src={r.crop} /> : null) : g.form.hasImg ? <OrigImg year={year} formId={g.form.id} rowIndex={it.i} alt="확인서 원본 줄" /> : null}</td>}
             {cell(it, "grade")}{cell(it, "cls")}{cell(it, "no")}{cell(it, "name", false)}{cell(it, "hours")}
             <td className="do">{out && <span className="kvt-st t-mute">{r.autoStruck === "0시간" ? "시간 0 · 제외" : "빗금 · 제외"}</span>}{canEdit && (out ? <><button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true })}>제외 맞음</button><button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { struck: false, autoStruck: "", checked: true, hours: r.hours || null })}>다시 넣기</button></>
-              : <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true, warn: [] })}><Check size={13} /> 확인함</button>)}</td>
+              : <><button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true, warn: [] })}><Check size={13} /> 확인함</button><button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { hours: 0, struck: true, autoStruck: "0시간", checked: true, warn: [] })} title="빗금 쳤거나 시간을 주지 않은 학생: 0시간으로 빼요">0시간 빼기</button></>)}</td>
           </tr>; })}
       </tbody>)}
     </table></div>
@@ -598,6 +599,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
       <div className="acts">
         {flag && canEdit && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onChecked}><Check size={15} /> 사진 보고 확인함</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onEdit}><Pencil size={14} /> 확인서 고치기</button>}
+        {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => { if (window.confirm("이 학생을 0시간으로 고쳐 확인서에서 뺄까요?\n빗금 친 줄과 같게 시간에 넣지 않아요.")) onHours(0); }} title="빗금 쳤거나 시간을 주지 않은 학생"><CircleSlash size={14} /> 0시간으로 빼기</button>}
       </div>
     </div>
   </div>;
@@ -666,7 +668,7 @@ function FormCard({ year, form, isPending = false, focused = false, canEdit, onP
           {showImg && <td className="img">{isPending ? (row.crop && <RowShot src={row.crop} />) : <OrigImg year={year} formId={form.id} rowIndex={i} />}</td>}
           {["grade", "cls", "no"].map(k => <td key={k} className={row.warn.includes(k) ? "is-warn" : ""}><input inputMode="numeric" disabled={ro} value={row[k] ?? ""} onChange={e => setRow(i, { [k]: Number(e.target.value.replace(/\D/g, "")) || null })} aria-label={FIELD_LABEL[k]} /></td>)}
           <td className={row.warn.includes("name") ? "is-warn" : ""}><input disabled={ro} value={row.name} onChange={e => setRow(i, { name: e.target.value })} aria-label="이름" />{row.fixed && <small className="fix" title="명단과 이름이 같거나 한 글자만 달라 명단대로 고쳤어요">명단대로 고침{row.movedFrom || row.readName ? ` · 읽은 값 ${[row.movedFrom, row.readName].filter(Boolean).join(" ")}` : ""}</small>}{row.warn.includes("name") && row.rosterName && <small className="fix" title="이 반·번호의 명단 이름">명단: {row.rosterName}</small>}</td>
-          <td className={row.warn.includes("hours") ? "is-warn" : ""}><input inputMode="numeric" disabled={ro} value={row.hours ?? ""} onChange={e => setRow(i, { hours: Number(e.target.value.replace(/[^\d.]/g, "")) || null })} aria-label="시간" /></td>
+          <td className={row.warn.includes("hours") ? "is-warn" : ""}><input inputMode="numeric" disabled={ro} value={row.hours ?? ""} onChange={e => { const t = e.target.value.replace(/[^\d.]/g, ""); const v = t === "" ? null : Number(t); setRow(i, { hours: v, ...(v === 0 ? { struck: true, autoStruck: "0시간" } : {}) }); }} aria-label="시간" /></td>
           <td><input type="checkbox" disabled={ro} checked={!!row.struck} onChange={e => setRow(i, { struck: e.target.checked })} aria-label="줄 그어 지운 학생(빼기)" title="줄 그어 지운 학생은 빼요" />{row.autoStruck && row.struck && <small className="fix">자동</small>}</td>
           <td>{row.checked ? <button type="button" data-kdn-bare className="kvc-ok is-on" disabled={ro} onClick={() => setRow(i, { checked: false })} title="확인 취소"><Check size={12} /> 확인함</button>
             : (row.warn.length || row.fixed || row.movedFrom || row.readName) && !row.struck ? <button type="button" data-kdn-bare className="kvc-ok" disabled={ro} onClick={() => change(f => ({ ...f, rows: f.rows.map((r, j) => j === i ? { ...r, checked: true, warn: [] } : r) }))} title="원본과 맞는지 봤어요(! 지우기)">! 확인</button> : null}</td>

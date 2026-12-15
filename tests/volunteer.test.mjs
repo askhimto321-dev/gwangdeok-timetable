@@ -198,3 +198,21 @@ test("다시 읽기: 고치거나 확인한 줄은 그대로, 나머지는 새�
   assert.equal(form.rows[0].crop, undefined); assert.equal(rowMap[3], 3);
   const kept = mergeReread({ ...saved, edited: true }, rec).form; assert.equal(kept.content, "카페 운엉");
 });
+
+test("가로로 짧게 그은 칸(crossedCell): 고리 숫자 0은 아니고, 가운데를 가로지르면 그은 칸", async () => {
+  const { crossedCell } = await import("../src/volunteerOcr.js");
+  const w = 60, h = 40; const draw = strike => {
+    const g = new Uint8Array(w * h).fill(255);
+    for (let y = 6; y < 34; y++) for (let x = 22; x < 38; x++) { const dx = (x - 29.5) / 8, dy = (y - 19.5) / 14; const r = dx * dx + dy * dy; if (r <= 1 && r >= 0.55) g[y * w + x] = 0; }
+    if (strike) for (let x = 20; x < 40; x++) { g[18 * w + x] = 0; g[19 * w + x] = 0; }
+    return g;
+  };
+  assert.equal(crossedCell(draw(false), w, 0, 0, w, h), false);
+  assert.equal(crossedCell(draw(true), w, 0, 0, w, h), true);
+  // 이름 칸: 글자 사이가 비면 그은 줄이 아니에요
+  const name = new Uint8Array(120 * 40).fill(255);
+  for (const x0 of [10, 45, 80]) for (let y = 8; y < 32; y++) for (let x = x0; x < x0 + 28; x++) if (y === 18 || x === x0 || x === x0 + 27) name[y * 120 + x] = 0;
+  assert.equal(crossedCell(name, 120, 0, 0, 120, 40, { wide: true }), false);
+  for (let x = 6; x < 112; x++) name[20 * 120 + x] = 0;
+  assert.equal(crossedCell(name, 120, 0, 0, 120, 40, { wide: true }), true);
+});
