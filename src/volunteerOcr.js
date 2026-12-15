@@ -96,16 +96,42 @@ export function cellGlyphs(g, w, x0, y0, x1, y1) {
   const real = out.filter(o => !((o.x1 - o.x0) <= 4 && (o.x0 - x0 <= 3 || x1 - o.x1 <= 3)) && (o.y1 - o.y0) < cellH * 0.95);
   const maxH = Math.max(0, ...real.map(o => o.y1 - o.y0));
   return real.filter(o => o.y1 - o.y0 >= maxH * 0.55 && o.ink >= 12).map(o => {
-    const gw = o.x1 - o.x0, gh = o.y1 - o.y0; const scale = GLYPH_H / gh; const tw = Math.min(GLYPH_W, Math.max(1, Math.round(gw * scale))); const off = Math.floor((GLYPH_W - tw) / 2);
-    const v = new Float32Array(GLYPH_W * GLYPH_H);
-    for (let ty = 0; ty < GLYPH_H; ty++) for (let tx = 0; tx < tw; tx++) {
-      const sx0 = o.x0 + (tx / tw) * gw, sx1 = o.x0 + ((tx + 1) / tw) * gw, sy0 = o.y0 + (ty / GLYPH_H) * gh, sy1 = o.y0 + ((ty + 1) / GLYPH_H) * gh;
-      let sum = 0, n = 0;
-      for (let y = Math.floor(sy0); y < Math.max(Math.floor(sy0) + 1, Math.ceil(sy1)); y++) for (let x = Math.floor(sx0); x < Math.max(Math.floor(sx0) + 1, Math.ceil(sx1)); x++) { sum += g[y * w + x] < DARK ? 1 : 0; n++; }
-      v[ty * GLYPH_W + tx + off] = sum / n;
-    }
-    return { v, w: gw, h: gh, aspect: gw / gh };
+    const gw = o.x1 - o.x0, gh = o.y1 - o.y0;
+    const glyph = { v: glyphVector(g, w, o), w: gw, h: gh, aspect: gw / gh, slope: glyphSlope(g, w, o) };
+    // 기울어진 글자(이탤릭 1 등): 세워서 다시 본 모양도 같이 들고 가요(readDigitCell이 더 가까운 쪽을 골라요)
+    if (Math.abs(glyph.slope) >= 0.12) glyph.upright = uprightGlyph(g, w, o, glyph.slope);
+    return glyph;
   });
+}
+
+// 글자 덩어리를 12×18로 줄인 값. slope(가로/세로 기울기)를 주면 기울기를 되돌려 세운 모양으로 읽어요
+function glyphVector(g, w, o, slope = 0, box = o) {
+  const gw = box.x1 - box.x0, gh = box.y1 - box.y0, yc = (o.y0 + o.y1) / 2; const scale = GLYPH_H / gh; const tw = Math.min(GLYPH_W, Math.max(1, Math.round(gw * scale))); const off = Math.floor((GLYPH_W - tw) / 2);
+  const v = new Float32Array(GLYPH_W * GLYPH_H);
+  for (let ty = 0; ty < GLYPH_H; ty++) for (let tx = 0; tx < tw; tx++) {
+    const sx0 = box.x0 + (tx / tw) * gw, sx1 = box.x0 + ((tx + 1) / tw) * gw, sy0 = box.y0 + (ty / GLYPH_H) * gh, sy1 = box.y0 + ((ty + 1) / GLYPH_H) * gh;
+    let sum = 0, n = 0;
+    for (let y = Math.floor(sy0); y < Math.max(Math.floor(sy0) + 1, Math.ceil(sy1)); y++) for (let x = Math.floor(sx0); x < Math.max(Math.floor(sx0) + 1, Math.ceil(sx1)); x++) {
+      const sx = Math.round(x + slope * (y - yc)); sum += sx >= o.x0 && sx < o.x1 && g[y * w + sx] < DARK ? 1 : 0; n++;
+    }
+    v[ty * GLYPH_W + tx + off] = sum / n;
+  }
+  return v;
+}
+// 기울기: 줄마다 잉크 가운데를 이은 직선의 기울기(아래로 갈수록 왼쪽이면 음수). 위 30%(7의 가로획, 1의 깃)는 빼요
+function glyphSlope(g, w, o) {
+  const pts = [];
+  for (let y = o.y0 + Math.floor((o.y1 - o.y0) * 0.3); y < o.y1; y++) { let sx = 0, n = 0; for (let x = o.x0; x < o.x1; x++) if (g[y * w + x] < DARK) { sx += x; n++; } if (n) pts.push([y, sx / n]); }
+  if (pts.length < 6) return 0;
+  const my = pts.reduce((t, p) => t + p[0], 0) / pts.length, mx = pts.reduce((t, p) => t + p[1], 0) / pts.length;
+  let a = 0, b = 0; pts.forEach(([y, x]) => { a += (y - my) * (x - mx); b += (y - my) ** 2; });
+  return b ? a / b : 0;
+}
+function uprightGlyph(g, w, o, slope) {
+  const yc = (o.y0 + o.y1) / 2; let nx0 = Infinity, nx1 = -Infinity;
+  for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) if (g[y * w + x] < DARK) { const nx = x - slope * (y - yc); if (nx < nx0) nx0 = nx; if (nx > nx1) nx1 = nx; }
+  const box = { x0: Math.floor(nx0), x1: Math.ceil(nx1) + 1, y0: o.y0, y1: o.y1 };
+  return { v: glyphVector(g, w, o, slope, box), w: box.x1 - box.x0, h: o.y1 - o.y0, aspect: (box.x1 - box.x0) / (o.y1 - o.y0) };
 }
 
 // 숫자 하나 고르기: 가장 가까운 대표 모양. margin: 다른 숫자 중 가장 가까운 것과의 차이(작을수록 애매)
@@ -125,7 +151,8 @@ export function classifyGlyph(glyph, protos) {
 export function readDigitCell({ g, w, x0, y0, x1, y1 }, protos) {
   const glyphs = cellGlyphs(g, w, x0, y0, x1, y1);
   if (!glyphs.length || glyphs.length > 3) return { text: "", conf: 0 };
-  const picks = glyphs.map(gl => classifyGlyph(gl, protos));
+  // 기울어진 글자는 세운 모양으로도 읽어 더 가까운(dist 작은) 쪽을 써요
+  const picks = glyphs.map(gl => { const p = classifyGlyph(gl, protos); if (!gl.upright) return p; const q = classifyGlyph(gl.upright, protos); return q.dist < p.dist ? q : p; });
   const unsure = picks.some(p => p.margin < 8 || p.dist > 14);
   return { text: picks.map(p => p.d).join(""), conf: unsure ? 40 : 95 };
 }
@@ -309,7 +336,7 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
         const crossed = crossedCells.filter(key => !String(out[key] ?? "").includes("4")).length;
         if ((nameCrossed && crossed >= 1) || crossed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       }
-      if (has[3]) { const { x0, x1 } = cell(4); nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "text").then(res => { out.name = cleanName(res.text); out.conf.name = Math.round(res.conf || 0); })); }
+      if (has[3]) { const { x0, x1 } = cell(4); nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "name").then(res => { out.name = cleanName(res.text); out.conf.name = Math.round(res.conf || 0); const alts = (res.alts || []).map(cleanName).filter(a => a && a !== out.name); if (alts.length) out.nameAlts = alts; })); }
       else { out.name = ""; out.conf.name = 0; }
       rows.push(out);
     }
@@ -344,7 +371,7 @@ export function tidyRows(rows, formGrade) {
       if (k === "hours" && hours === topHours) return;
       warn.push(k);
     });
-    return { grade, cls, no, name: r.name || "", hours: r.autoStruck === "0시간" ? 0 : hours, struck: !!r.struck, autoStruck: r.autoStruck || "", warn: r.struck ? [] : warn, box: r.box };
+    return { grade, cls, no, name: r.name || "", ...(r.nameAlts ? { nameAlts: r.nameAlts } : {}), hours: r.autoStruck === "0시간" ? 0 : hours, struck: !!r.struck, autoStruck: r.autoStruck || "", warn: r.struck ? [] : warn, box: r.box };
   });
 }
 
@@ -415,7 +442,7 @@ export function buildLedger(forms, { classSize } = {}) {
 
 // ── 나이스 '봉사활동 누가기록' 엑셀 읽기 ───────────────────────────────
 const neisDate = v => { const m = String(v || "").match(/(20\d\d)\D(\d{1,2})\D(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : ""; };
-// 나이스 › 학교생활기록부 › 봉사활동실적관리 › 출력 › 저장(XLS · XLS data) 엑셀을 읽어요.
+// 나이스 › 학급담임 › 창의적체험활동 › 봉사활동실적관리 › 출력 › 저장(XLS · XLS data) 엑셀을 읽어요.
 // 머리줄 이름으로 칸을 찾아서 칸 순서가 달라도 돼요. 학년·반 칸이 없으면 "2026학년도 2학년 04반" 줄, 그것도 없으면 fallback
 export function parseNeisVolunteerRows(rows, fallback = {}) {
   const out = []; let grade = fallback.grade ? Number(fallback.grade) : null, cls = fallback.cls ? Number(fallback.cls) : null, cur = null; let col = null;
@@ -530,6 +557,8 @@ export function matchPerson(row, people) {
   if (!inGrade.length || !row.name) return { status: "unknown", person: null };
   const at = inGrade.find(p => Number(p.cls) === Number(row.cls) && Number(p.no) === Number(row.no));
   if (at && at.name === row.name) return { status: "ok", person: at };
+  // 이름을 두 번 읽은 것 중 하나가 이 자리 학생과 꼭 맞으면 그대로 맞음(잘못 읽은 쪽은 버려요)
+  if (at && (row.nameAlts || []).includes(at.name)) return { status: "ok", person: at };
   // 읽은 반의 명단을 모르면(그 반 명단·나이스 엑셀 없음) 다른 반 학생으로 옮기지 않아요(같은 이름·비슷한 이름의 다른 학생일 수 있어요)
   if (!inGrade.some(p => Number(p.cls) === Number(row.cls))) return { status: "unknown", person: null };
   const uniq = list => { const m = new Map(); list.forEach(p => m.set(`${p.cls}-${p.no}`, p)); return [...m.values()]; };
@@ -550,7 +579,7 @@ export function fixByRoster(forms, people) {
   return (forms || []).map(form => ({ ...form, rows: (form.rows || []).map(row => {
     if (row.struck || !row.name || !row.grade) return row;
     const { status, person } = matchPerson(row, people);
-    if (status === "ok") return row.warn?.length ? { ...row, warn: row.warn.filter(k => !["name", "cls", "no", "grade"].includes(k)) } : row; // 명단과 꼭 맞으면 학번·이름 확인 표시는 필요 없어요
+    if (status === "ok") { const fixed = person.name !== row.name ? { ...row, name: person.name } : row; return fixed.warn?.length ? { ...fixed, warn: fixed.warn.filter(k => !["name", "cls", "no", "grade"].includes(k)) } : fixed; } // 명단과 꼭 맞으면 학번·이름 확인 표시는 필요 없어요
     if (!person || status === "unknown") return row;
     const out = { ...row, name: person.name };
     if (person.name !== row.name) out.readName = row.name;

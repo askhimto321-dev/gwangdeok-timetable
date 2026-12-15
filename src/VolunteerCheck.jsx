@@ -37,7 +37,7 @@ function Marked({ text, other }) {
 function NeisGuide({ onClose }) {
   return <section className="kvc-guide" aria-label="나이스 누가기록 엑셀 받는 방법">
     <header><b>나이스에서 누가기록 엑셀 받기</b><button type="button" data-kdn-bare className="kvc-inline" onClick={onClose}>닫기</button></header>
-    <p className="kvc-path"><span>나이스</span><ChevronRight size={15} aria-hidden="true" /><span>학교생활기록부</span><ChevronRight size={15} aria-hidden="true" /><span>봉사활동실적관리</span><ChevronRight size={15} aria-hidden="true" /><span>개인별</span><em>학년·반 고르고 [조회]</em></p>
+    <p className="kvc-path"><span>나이스</span><ChevronRight size={15} aria-hidden="true" /><span>학급담임</span><ChevronRight size={15} aria-hidden="true" /><span>창의적체험활동</span><ChevronRight size={15} aria-hidden="true" /><span>봉사활동실적관리</span><ChevronRight size={15} aria-hidden="true" /><span>개인별</span><em>학년·반 고르고 [조회]</em></p>
     <ol className="kvc-guide-steps">
       <li><div className="hd"><span className="num">1</span><b>누가기록 위 단추 줄에서 <mark>출력</mark></b></div><img src="/guide/neis-vol-1.png" alt="나이스 봉사활동 누가기록 단추 줄의 출력 단추" /></li>
       <li><div className="hd"><span className="num">2</span><b>출력기간(학년도 전체) · <mark>봉사활동</mark> 고르고 <mark>출력</mark></b></div><img src="/guide/neis-vol-2.png" alt="출력기간선택 창" /></li>
@@ -579,7 +579,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
   const why = [];
   if (neisKs.includes("missing")) why.push("나이스 누가기록에 이 활동이 없어요. 나이스에 입력했는지 확인해 주세요.");
   if (f.moved) why.push(`확인서에는 ${f.moved}으로 적혀(읽혀) 있었는데 명단 이름과 맞춰 이 학생으로 넣었어요.`);
-  if (f.readName) why.push(`확인서 이름을 '${f.readName}'로 읽었는데 명단의 비슷한 이름으로 맞췄어요.`);
+  if (f.readName) why.push(`확인서 이름 칸을 '${f.readName}'(으)로 읽었는데, 이 반·번호 명단은 '${f.name}'(이)라 명단 이름으로 맞췄어요. 사진과 다르면 '확인서 고치기'로 바꿔 주세요.`);
   if (flag && !f.moved && !f.readName) why.push(`스캔에서 ${f.flags.map(k => FLAG_SHORT[k] || k).join("·")} 글자가 애매하게 읽혔어요.`);
   return <div className="kvt-d">
     <figure className="ph">
