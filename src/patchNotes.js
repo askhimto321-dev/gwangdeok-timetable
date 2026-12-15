@@ -7,7 +7,7 @@ export const PATCH_NOTES = [
   {
     id: "2026-12-15-d",
     date: "2026-12-15",
-    audience: "staff",
+    area: "성적 산출",
     title: "학기말 성적 화면 · 인쇄 정리",
     items: [
       { audience: "staff", text: "학기말 성적 표 위 요약 띠에 평균·최고·최저, 점수 분포 막대, 성취도 비율 막대를 바로 보여 줘요." },
