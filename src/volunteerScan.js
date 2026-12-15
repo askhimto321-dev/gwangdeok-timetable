@@ -36,9 +36,23 @@ function cropCanvas({ g, w, x0, y0, x1, y1 }, pad = 12) {
   return canvas;
 }
 
+// 글자 칸은 2배로 키워 읽어요. 한글 이름은 획이 촘촘해(채·재, 훈·훌) 원래 크기로는 한 글자씩 잘못 읽는 일이 잦았어요.
+// (흑백으로 또렷하게 바꾸는 것은 오히려 더 틀려서 하지 않아요)
+function textCanvas(cell) {
+  const src = cropCanvas(cell, 8);
+  const canvas = document.createElement("canvas"); canvas.width = src.width * 2; canvas.height = src.height * 2;
+  const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 function makeOcr(workers) {
   return async (cell, mode) => {
-    const r = await workers.scheduler.addJob("recognize", cropCanvas(cell));
+    if (mode === "name") {
+      // 이름: 2배·원래 크기 두 번 읽어, 다르면 둘 다 넘겨요(명단과 꼭 맞는 쪽을 고르게)
+      const [big, small] = await Promise.all([workers.scheduler.addJob("recognize", textCanvas(cell)), workers.scheduler.addJob("recognize", cropCanvas(cell))]);
+      return { text: big.data.text, conf: big.data.confidence, alts: [small.data.text] };
+    }
+    const r = await workers.scheduler.addJob("recognize", mode === "text" ? textCanvas(cell) : cropCanvas(cell));
     if (mode === "text") return { text: r.data.text, conf: r.data.confidence };
     return { text: (r.data.text.match(/\d+/) || [""])[0], conf: 40 };
   };

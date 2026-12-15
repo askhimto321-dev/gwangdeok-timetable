@@ -216,3 +216,22 @@ test("가로로 짧게 그은 칸(crossedCell): 고리 숫자 0은 아니고, �
   for (let x = 6; x < 112; x++) name[20 * 120 + x] = 0;
   assert.equal(crossedCell(name, 120, 0, 0, 120, 40, { wide: true }), true);
 });
+
+test("이름을 두 번 읽은 것 중 하나가 그 자리 명단 이름과 같으면 맞음으로", async () => {
+  const { matchPerson, fixByRoster } = await import("../src/volunteerOcr.js");
+  const people = [{ grade: 2, cls: 5, no: 16, name: "학생가나" }, { grade: 2, cls: 5, no: 17, name: "학생다라" }];
+  const row = { grade: 2, cls: 5, no: 16, name: "학생가마", nameAlts: ["학생가나"], hours: 3 };
+  assert.equal(matchPerson(row, people).status, "ok");
+  const [form] = fixByRoster([{ rows: [row] }], people);
+  assert.equal(form.rows[0].name, "학생가나");
+  assert.equal(form.rows[0].readName, undefined);
+});
+
+test("기울어진 숫자: 세운 모양으로도 비교해 더 가까운 쪽(글자 덩어리에 upright)", async () => {
+  const { cellGlyphs } = await import("../src/volunteerOcr.js");
+  const w = 40, h = 40, g = new Uint8Array(w * h).fill(255);
+  for (let y = 6; y < 34; y++) { const x = Math.round(26 - (y - 6) * 0.35); g[y * w + x] = 0; g[y * w + x + 1] = 0; g[y * w + x + 2] = 0; }
+  const [gl] = cellGlyphs(g, w, 0, 0, w, h);
+  assert.ok(gl.slope < -0.25 && gl.upright, "기울기를 재고 세운 모양을 만들어요");
+  assert.ok(gl.upright.aspect < gl.aspect / 2, "세우면 좁아져요");
+});
