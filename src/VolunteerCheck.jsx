@@ -181,6 +181,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     }).sort((a, b) => a.cls - b.cls || a.no - b.no);
   }, [rosterFor, grade, ledger, compared]);
   const classes = useMemo(() => [...new Set(students.map(s => s.cls))].sort((a, b) => a - b), [students]);
+  const neisClassSet = useMemo(() => new Set((doc.neis?.rows || []).map(r => `${r.grade}-${r.cls}`)), [doc.neis]);
   useEffect(() => { if (!classes.length) return; if (!cls || !classes.includes(Number(cls))) setCls(String(classes[0])); }, [classes, cls]);
   const shown = students.filter(s => String(s.cls) === cls && (!query || s.name.includes(query) || String(s.no) === query) && (!issueFilter || (issueFilter === "any" ? s.problems > 0 : issueFilter === "flag" ? s.flags > 0 : (s.counts[issueFilter] || 0) > 0)));
   const picked = students.find(s => s.key === pickKey && String(s.cls) === cls) || shown[0] || null;
@@ -381,7 +382,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     {shownView === "students" && <div className="kvc-classbar">
       <div className="kvc-grade" role="radiogroup" aria-label="학년">{["1", "2", "3"].map(g => <button key={g} type="button" data-kdn-bare role="radio" aria-checked={grade === g} onClick={() => { setGrade(g); setPickKey(""); }}>{g}학년</button>)}</div>
       <div className="kvc-cls" role="radiogroup" aria-label="반">{classes.map(c => { const cs = students.filter(x => x.cls === c); const bad = cs.filter(x => x.problems > 0).length; const warn = cs.filter(x => x.flags > 0).length;
-        return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} onClick={() => { setCls(String(c)); setPickKey(""); }} title={bad ? `나이스와 다른 학생 ${bad}명` : warn ? `확인할 줄 있는 학생 ${warn}명` : ""}>{c}반{bad ? <i className="b-bad">{bad}</i> : warn ? <i className="b-warn">!</i> : null}</button>; })}</div>
+        const hasN = neisClassSet.has(`${grade}-${c}`); const st = bad ? "bad" : warn ? "warn" : hasN ? "pass" : "none";
+        const label = st === "bad" ? `다름 ${bad}` : st === "warn" ? `확인 ${warn}` : st === "pass" ? "통과" : "나이스 없음";
+        return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} className={`s-${st}`} onClick={() => { setCls(String(c)); setPickKey(""); }} title={st === "bad" ? `나이스와 다른 학생 ${bad}명` : st === "warn" ? `확인할 줄 있는 학생 ${warn}명` : st === "pass" ? "나이스와 모두 같고 확인할 줄이 없어요" : "이 반 나이스 엑셀을 올리지 않았어요"}><b>{c}반</b><small>{st === "pass" && <Check size={11} strokeWidth={3} aria-hidden="true" />}{label}</small></button>; })}</div>
     </div>}
 
     {!loaded ? <div className="kvc-empty"><Loader2 size={18} className="spin" /> 불러오는 중</div>
@@ -930,11 +933,18 @@ const CSS = `
 .kvc-grade button{height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--kdn-ink-soft);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .kvc-grade button[aria-checked="true"]{background:var(--kdn-ink,#17181d);color:var(--kdn-surface,#fff)}
 .kvc-cls{display:flex;flex-wrap:wrap;gap:6px}
-.kvc-cls button{position:relative;min-width:56px;height:36px;padding:0 10px;border:1px solid var(--kdn-control-line,var(--kdn-line,#e2dfd8));border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink);font:inherit;font-size:14px;font-weight:800;font-family:var(--kdn-num-font,inherit);cursor:pointer;transition:background-color .15s,transform .1s}
-.kvc-cls button:hover:not([aria-checked="true"]){background:var(--kdn-surface-2,#f6f5f2)}.kvc-cls button:active{transform:translateY(1px)}
+.kvc-cls button{display:grid;justify-items:center;align-content:center;gap:1px;min-width:68px;height:48px;padding:0 10px;border:1px solid var(--kdn-control-line,var(--kdn-line,#e2dfd8));border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink);font:inherit;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s}
+.kvc-cls button b{font-size:14.5px;font-weight:800}
+.kvc-cls button small{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:800;white-space:nowrap}
+.kvc-cls button.s-bad small{color:#b42318}.kvc-cls button.s-warn small{color:#94560a}.kvc-cls button.s-pass small{color:#13804f}.kvc-cls button.s-none small{color:var(--kdn-muted,#8a8f99);font-weight:700}
+.kvc-cls button.s-bad{border-color:#f3b7b0}.kvc-cls button.s-warn{border-color:#f0cf95}.kvc-cls button.s-pass{background:#f1faf4;border-color:#b5dfc4}
+.kvc-cls button:hover:not([aria-checked="true"]){background:var(--kdn-surface-2,#f6f5f2)}.kvc-cls button:active{transform:scale(.97)}
 .kvc-cls button[aria-checked="true"]{background:var(--kdn-ink,#17181d);border-color:var(--kdn-ink,#17181d);color:var(--kdn-surface,#fff)}
-.kvc-cls i{position:absolute;top:-11px;right:-8px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:99px;font-style:normal;font-size:12px;font-weight:800;border:2px solid var(--kdn-surface,#fff)}
-.kvc-cls i.b-bad{background:#fde8e6;color:#b42318}.kvc-cls i.b-warn{background:#fff1d6;color:#94560a}
+.kvc-cls button[aria-checked="true"].s-bad small{color:#ffb4ab}.kvc-cls button[aria-checked="true"].s-warn small{color:#fcd38d}.kvc-cls button[aria-checked="true"].s-pass small{color:#86efac}.kvc-cls button[aria-checked="true"].s-none small{color:#b6b2aa}
+[data-kd-ui="dark"] .kvc-cls button.s-pass:not([aria-checked="true"]){background:#13261b!important;border-color:#24553a!important}
+[data-kd-ui="dark"] .kvc-cls button.s-pass small{color:#86efac!important}[data-kd-ui="dark"] .kvc-cls button.s-bad small{color:#ffb4ab!important}[data-kd-ui="dark"] .kvc-cls button.s-warn small{color:#fcd38d!important}
+[data-kd-ui="dark"] .kvc-cls button[aria-checked="true"]{background:#ece9e2!important;border-color:#ece9e2!important;color:#17181d!important}
+[data-kd-ui="dark"] .kvc-cls button[aria-checked="true"].s-pass small{color:#15803d!important}[data-kd-ui="dark"] .kvc-cls button[aria-checked="true"].s-bad small{color:#b42318!important}[data-kd-ui="dark"] .kvc-cls button[aria-checked="true"].s-warn small{color:#94560a!important}
 @media (prefers-reduced-motion:reduce){.kvc-tabs button,.kvc-cls button{transition:none}}
 .kvc-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid var(--kdn-control-line,var(--kdn-line,#dcd9d2));border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#17181d);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s,transform .1s}
 .kvc-btn:hover:not(:disabled){background:var(--kdn-surface-2,#f6f5f2)}.kvc-btn:active:not(:disabled){transform:translateY(1px)}
