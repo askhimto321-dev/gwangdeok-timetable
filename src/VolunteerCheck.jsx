@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, isFillerName, mergeReread, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, findCorrections, isFillerName, mergeReread, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
@@ -276,13 +276,20 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       fresh.push({ ...form, hasImg: !!(preview || form.rows.some(r => r.crop)), rows: form.rows.map(({ crop, box, conf, ...row }) => row), savedAt: Date.now(), by });
       if (preview || p.rows.some(r => r.crop)) images.push([p.id, { preview: preview || "", rows: Object.fromEntries(p.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
     });
-    const byId = new Map(linked.map(f => [f.id, f]));
-    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur, forms: [...cur.forms.map(f => byId.get(f.id) || f), ...fresh.filter(f => !have.has(sig(f)))] }; });
+    // 수정본: 조치 전 메모가 있는 확인서와 같은 활동·같은 학생인 새 확인서는 그 확인서를 바꾸고 메모를 '조치 완료'로 닫아요
+    const fixOf = findCorrections(doc.forms, fresh, issueOpen);
+    if (fixOf.size && !window.confirm(`수정본으로 보이는 확인서가 ${fixOf.size}장 있어요.\n${[...fixOf.values()].slice(0, 5).map(o => `· ${o.content || "활동명 없음"} (${o.file || ""} ${o.page || ""}쪽)`).join("\n")}\n\n기존 확인서를 수정본으로 바꾸고 오류 메모를 '조치 완료'로 닫을까요?\n(취소하면 새 확인서로 따로 저장해요)`)) fixOf.clear();
+    const now = Date.now();
+    const replaced = new Map([...fixOf].map(([nid, o]) => { const nf = fresh.find(f => f.id === nid); return [o.id, { ...nf, id: o.id, issue: { ...o.issue, done: true, doneAt: now, doneBy: by || "", fixFile: nf.file || "" }, reviewed: null }]; }));
+    images.forEach(im => { const o = fixOf.get(im[0]); if (o) im[0] = o.id; });
+    const freshLeft = fresh.filter(f => !fixOf.has(f.id));
+    const byId = new Map([...linked.map(f => [f.id, f]), ...replaced]);
+    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur, forms: [...cur.forms.map(f => byId.get(f.id) || f), ...freshLeft.filter(f => !have.has(sig(f)))] }; });
     if (ok && images.length) {
       // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
       for (let i = 0; i < images.length; i += 6) await Promise.all(images.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); }));
     }
-    if (ok) { showToast(`확인서 ${fresh.length}장을 새로 저장했어요.${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]); setView("students"); }
+    if (ok) { showToast(`확인서 ${freshLeft.length}장을 새로 저장했어요.${replaced.size ? ` 수정본 ${replaced.size}장으로 바꾸고 메모를 조치 완료로 닫았어요.` : ""}${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]); setView("students"); }
   };
 
   // 선생님이 고친 확인서·줄은 표시(edited)해 두고, 다시 읽어도 그대로 둬요
@@ -689,7 +696,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
     const imgs = await loadImgs(year, f.id).catch(() => null);
     const full = f.pdfKey && pages[`${f.pdfKey}#${f.page}`];
     const orig = full ? `<img class="pg" src="${full}" alt="확인서 원본">` : imgs?.preview ? `<img class="pg head" src="${imgs.preview}" alt="확인서 머리 부분"><p class="note">원본 PDF가 저장되지 않아 머리 부분만 보여요.</p>` : `<p class="note">원본 그림이 없어요.</p>`;
-    const memo = hasMemo(f) ? `<div class="memo${f.issue.done ? " done" : ""}"><b>확인서 오류 메모${f.issue.done ? " · 해결" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text)}</p>` : ""}</div>` : "";
+    const memo = hasMemo(f) ? `<div class="memo${f.issue.done ? " done" : ""}"><b>확인서 오류 메모${f.issue.done ? " · 조치 완료" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text)}</p>` : ""}</div>` : "";
     const items = (rowsBy.get(f.id) || []).sort((a, b) => a.i - b.i);
     const hasShot = items.some(it => imgs?.rows?.[it.i]);
     const body = items.map(({ row: r, i }) => {
@@ -711,7 +718,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
         ...rowIdx.filter(i => imgs?.rows?.[i]).map(i => { const r = f.rows[i]; return `<figure><figcaption>명단 ${i + 1}번째 줄 · ${esc(sidOf(r))} ${esc(r.name || "")}</figcaption><img src="${imgs.rows[i]}" alt="명단 줄"></figure>`; }),
       ].filter(Boolean).join("");
       const zoom = parts ? `<div class="zoom"><b>잘못된 부분 확대</b>${parts}</div>` : "";
-      const fix = hasMemo(f) ? `<div class="memo big${f.issue.done ? " done" : ""}"><b>잘못된 부분${f.issue.done ? " · 해결" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</div>` : "";
+      const fix = hasMemo(f) ? `<div class="memo big${f.issue.done ? " done" : ""}"><b>잘못된 부분${f.issue.done ? " · 조치 완료" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</div>` : "";
       sections.push(`<section class="ho">${head}${fix}${zoom}<div class="photo"><p class="cap">${esc(f.file || "")}${f.page ? ` · ${f.page}쪽 전체` : ""}</p>${orig}</div></section>`);
       continue;
     }
@@ -723,8 +730,8 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
     const md = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
     const clsOf = f => { const a = f.rows.filter(r => !r.struck && !isFillerName(r.name)); const g = a[0]?.grade || "?"; const cs = [...new Set(a.map(r => r.cls).filter(Boolean))].sort((x, y) => x - y); return `${g}학년 ${cs.length > 3 ? `${cs[0]}~${cs[cs.length - 1]}반` : cs.map(c => `${c}반`).join(" ")}`; };
     const open = list.filter(f => !f.issue?.done).length;
-    const trs = list.map((f, i) => `<tr class="${f.issue?.done ? "done" : ""}"><td class="n">${i + 1}</td><td class="t"><b>${esc(f.content || "활동명 없음")}</b><small>${esc(clsOf(f))}</small></td><td class="t fl">${esc((f.file || "").replace(/\.pdf$/i, ""))}<small>${f.page ? `${f.page}쪽` : "쪽 없음"}</small></td><td class="t">${(f.issue?.tags || []).length ? `<p class="tgs">${f.issue.tags.map(t => `<i class="tg">${esc(t)}</i>`).join("")}</p>` : ""}${f.issue?.text ? `<p class="tx">${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</td><td class="${f.issue?.done ? "ok" : "out"}">${f.issue?.done ? "해결" : "해결 전"}</td></tr>`).join("");
-    sections.unshift(`<section class="sum"><div class="cover"><p class="k">${esc(String(year || ""))}학년도 봉사활동</p><h2>확인서 수정 요청</h2><div class="nums"><span>모두 <b>${list.length}장</b></span><span class="o">해결 전 <b>${open}장</b></span><span>${esc(today)}</span></div></div><table class="sumt"><colgroup><col style="width:7%"><col style="width:27%"><col style="width:24%"><col><col style="width:11%"></colgroup><thead><tr><th>번호</th><th>활동명 · 반</th><th>PDF 파일 · 쪽</th><th>잘못된 부분</th><th>해결</th></tr></thead><tbody>${trs}</tbody></table></section>`);
+    const trs = list.map((f, i) => `<tr class="${f.issue?.done ? "done" : ""}"><td class="n">${i + 1}</td><td class="t"><b>${esc(f.content || "활동명 없음")}</b><small>${esc(clsOf(f))}</small></td><td class="t fl">${esc((f.file || "").replace(/\.pdf$/i, ""))}<small>${f.page ? `${f.page}쪽` : "쪽 없음"}</small></td><td class="t">${(f.issue?.tags || []).length ? `<p class="tgs">${f.issue.tags.map(t => `<i class="tg">${esc(t)}</i>`).join("")}</p>` : ""}${f.issue?.text ? `<p class="tx">${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</td><td class="${f.issue?.done ? "ok" : "out"}">${f.issue?.done ? "조치 완료" : "해결 전"}</td></tr>`).join("");
+    sections.unshift(`<section class="sum"><div class="cover"><p class="k">${esc(String(year || ""))}학년도 봉사활동</p><h2>확인서 수정 요청</h2><div class="nums"><span>모두 <b>${list.length}장</b></span><span class="o">조치 전 <b>${open}장</b></span><span>${esc(today)}</span></div></div><table class="sumt"><colgroup><col style="width:7%"><col style="width:27%"><col style="width:24%"><col><col style="width:11%"></colgroup><thead><tr><th>번호</th><th>활동명 · 반</th><th>PDF 파일 · 쪽</th><th>잘못된 부분</th><th>조치</th></tr></thead><tbody>${trs}</tbody></table></section>`);
   }
   const css = `@page{size:A4 ${PORTRAIT ? "portrait" : "landscape"};margin:10mm}*{box-sizing:border-box}body{margin:0;padding:16px;font:13px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
@@ -981,7 +988,7 @@ const ISSUE_TAGS = ["날짜", "시간", "학번·이름 오류", "학생 빠짐"
 const issueOpen = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && !f.issue.done);
 const issueDone = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && f.issue.done);
 const isReviewed = f => !!f.reviewed;
-// 자동 확인: 인식 확인 줄·자동 제외 줄·해결 전 메모가 하나도 없는 확인서(읽은 그대로 맞아요)
+// 자동 확인: 인식 확인 줄·자동 제외 줄·조치 전 메모가 하나도 없는 확인서(읽은 그대로 맞아요)
 const autoOk = f => !f.reviewed && !issueOpen(f) && !f.rows.some(r => needsCheck(r) || autoOut(r)) && f.rows.some(r => !r.struck && !isFillerName(r.name));
 const hasMemo = f => issueOpen(f) || issueDone(f);
 const ORDER = { file: (a, b) => String(a.file || "").localeCompare(String(b.file || ""), "ko") || (a.page || 0) - (b.page || 0), date: (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content || "").localeCompare(String(b.content || ""), "ko"), name: (a, b) => String(a.content || "").localeCompare(String(b.content || ""), "ko") || String(a.start).localeCompare(String(b.start)) };
@@ -1008,11 +1015,11 @@ function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, 
   const hit = f => !qq || [f.content, f.file, f.place].some(v => String(v || "").includes(qq));
   const pick = list => list.filter(f => TEST[filter](f) && hit(f));
   const shownPending = pick(pending.slice().sort(ORDER[order])), shownSaved = pick(saved);
-  const F = [["all", "전체"], ["todo", "확인 전"], ["reviewed", "확인 완료"], ["memo", "메모 있음"], ["open", "해결 전 메모"]].map(([k, l]) => [k, l, both.filter(TEST[k]).length]);
-  const EMPTY_MSG = { all: "찾는 확인서가 없어요.", todo: "확인 전인 확인서가 없어요.", reviewed: "확인 완료한 확인서가 없어요.", memo: "메모가 있는 확인서가 없어요.", open: "해결 전 메모가 없어요." };
-    // 확인서 자체의 문제(오류 메모): '해결 전 메모'를 보고 있으면 해결 전만, 아니면 메모 있는 확인서 모두
+  const F = [["all", "전체"], ["todo", "확인 전"], ["reviewed", "확인 완료"], ["memo", "메모 있음"], ["open", "조치 전 메모"]].map(([k, l]) => [k, l, both.filter(TEST[k]).length]);
+  const EMPTY_MSG = { all: "찾는 확인서가 없어요.", todo: "확인 전인 확인서가 없어요.", reviewed: "확인 완료한 확인서가 없어요.", memo: "메모가 있는 확인서가 없어요.", open: "조치 전 메모가 없어요." };
+    // 확인서 자체의 문제(오류 메모): '조치 전 메모'를 보고 있으면 조치 전만, 아니면 메모 있는 확인서 모두
   const memoForms = doc.forms.filter(filter === "open" ? issueOpen : hasMemo).sort(ORDER.date);
-  const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: memoForms, done: [], title: filter === "open" ? "봉사활동 확인서 수정 요청(해결 전)" : "봉사활동 확인서 수정 요청", summary: true }); } finally { setPrinting(false); } };
+  const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: memoForms, done: [], title: filter === "open" ? "봉사활동 확인서 수정 요청(조치 전)" : "봉사활동 확인서 수정 요청", summary: true }); } finally { setPrinting(false); } };
   // 파일별: 같은 PDF 확인서끼리 묶어 머리에 파일 이름을 한 번만
   const groups = []; shownSaved.forEach(f => { const k = order === "file" ? f.file || "" : ""; const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(f); else groups.push({ k, list: [f] }); });
   const sel = shownSaved.find(f => f.id === selId) || doc.forms.find(f => f.id === selId) || shownSaved[0] || null;
@@ -1022,7 +1029,7 @@ function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, 
       <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} title={k === "reviewed" ? "확인 완료로 누른 것 + 인식 확인 줄 없이 자동 확인된 것" : undefined}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
       <label className="kvc-search kvc-fsearch"><Search size={14} aria-hidden="true" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="활동명 · 파일 · 장소" aria-label="확인서 찾기" /></label>
       <div className="kvc-order" role="radiogroup" aria-label="정렬">{[["file", "파일별"], ["date", "날짜순"], ["name", "이름순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={order === k} onClick={() => setOrder(k)} title={k === "file" ? "올린 PDF 파일별로 묶어 쪽 순서대로" : k === "name" ? "활동명 가나다순" : "시작일순"}>{l}</button>)}</div>
-      <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoForms.length || printing} onClick={printMemos} title="봉사 담당 선생님께 넘길 묶음: 첫 장에 수정이 필요한 확인서 목록, 뒤에 확인서마다 잘못된 부분(메모)과 확인서 사진. '해결 전 메모'를 고르면 해결 전만">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인서 수정 요청 PDF <em className="kvt-n">{memoForms.length}장</em></button>
+      <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoForms.length || printing} onClick={printMemos} title="봉사 담당 선생님께 넘길 묶음: 첫 장에 수정이 필요한 확인서 목록, 뒤에 확인서마다 잘못된 부분(메모)과 확인서 사진. '조치 전 메모'를 고르면 조치 전만">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인서 수정 요청 PDF <em className="kvt-n">{memoForms.length}장</em></button>
     </div>
     {shownPending.length > 0 && <div className="kvc-flist">
       <h4 className="kvc-fg is-pend">방금 읽은 확인서 <b>{shownPending.length}</b>장 · 저장 전</h4>
@@ -1040,7 +1047,7 @@ function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, 
   </>;
 }
 
-// 확인서 오류 메모: 종류(여러 개) + 내용, 쓴 사람·날짜, 해결 표시. 메모는 확인서 고치기와 따로 바로 저장해요
+// 확인서 오류 메모: 종류(여러 개) + 내용, 쓴 사람·날짜, 조치 완료 표시. 학생별·인식 확인에서 줄을 확인해도 메모는 그대로이고, 조치 완료를 누르거나 수정본 확인서를 올려야 닫혀요. 메모는 확인서 고치기와 따로 바로 저장해요
 function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
   const [tags, setTags] = useState(issue?.tags || []);
   const [text, setText] = useState(issue?.text || "");
@@ -1064,11 +1071,11 @@ function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
     <div className="body">
       {issue.tags?.length > 0 && <span className="tagline">{issue.tags.map(t => <i key={t}>{t}</i>)}</span>}
       {issue.text && <p>{issue.text}</p>}
-      <small>{stamp(issue.at, issue.by)}{issue.done ? ` · 해결 ${stamp(issue.doneAt, issue.doneBy)}` : ""}</small>
+      <small>{stamp(issue.at, issue.by)}{issue.done ? ` · 조치 완료 ${stamp(issue.doneAt, issue.doneBy)}${issue.fixFile ? ` · 수정본 '${issue.fixFile}'` : ""}` : ""}</small>
     </div>
     {canEdit && <div className="acts">
       <button type="button" data-kdn-bare className="kvt-btn sm" onClick={onEdit}><Pencil size={13} /> 고치기</button>
-      <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onSave({ ...issue, toggleDone: true })}>{issue.done ? "해결 풀기" : <><Check size={13} /> 해결함</>}</button>
+      <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onSave({ ...issue, toggleDone: true })}>{issue.done ? "조치 풀기" : <><Check size={13} /> 조치 완료</>}</button>
     </div>}
   </div>;
 }
@@ -1154,7 +1161,7 @@ function FormCard({ detail = false, onDirty = null, onReview = null, year, form,
     const now = Date.now();
     const ok = await onPatch(base.id, f => {
       if (!patch) { const { issue: _gone, ...rest } = f; return rest; }
-      if (patch.toggleDone) { const done = !f.issue?.done; return { ...f, issue: { ...f.issue, done, doneAt: done ? now : null, doneBy: done ? by : "" } }; }
+      if (patch.toggleDone) { const done = !f.issue?.done; return { ...f, issue: { ...f.issue, done, doneAt: done ? now : null, doneBy: done ? by : "", fixFile: "" } }; }
       return { ...f, issue: { ...(f.issue || {}), tags: patch.tags, text: patch.text, at: now, by, done: false, doneAt: null, doneBy: "" } };
     }, isPending);
     if (ok !== false) setNoteEdit(false);

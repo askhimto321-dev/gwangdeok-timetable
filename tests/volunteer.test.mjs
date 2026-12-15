@@ -312,3 +312,21 @@ test("같은 확인서를 다시 읽어도 오류 메모·확인 완료·확인�
   assert.equal(form.rows[0].name, "학생가"); assert.equal(form.rows[0].hours, 4); // 확인한 줄은 그대로
   assert.equal(form.rows[1].hours, 3); // 손대지 않은 줄은 새로 읽은 값
 });
+
+test("수정본 확인서 찾기: 조치 전 메모 + 같은 활동 + 학생 겹침", async () => {
+  const { findCorrections } = await import("../src/volunteerOcr.js");
+  const row = (no, extra = {}) => ({ grade: 2, cls: 1, no, name: `학생${no}`, hours: 5, ...extra });
+  const open = f => !!(f.issue && f.issue.text && !f.issue.done);
+  const saved = [
+    { id: "a", content: "칠판 정리 도우미", issue: { text: "종료일 오류" }, rows: [row(1), row(2), row(3)] },
+    { id: "b", content: "칠판 정리 도우미", issue: { text: "x", done: true }, rows: [row(1), row(2)] },
+    { id: "c", content: "교내 카페 운영", issue: { text: "시간 오류" }, rows: [row(1), row(2)] },
+  ];
+  const fresh = [
+    { id: "n1", content: "칠판 정리 도우미 활동", rows: [row(1), row(2), row(4)] },
+    { id: "n2", content: "교내 카페 운영", rows: [row(7), row(8), row(9)] },
+    { id: "n3", content: "급식 도우미", rows: [row(1), row(2)] },
+  ];
+  const m = findCorrections(saved, fresh, open);
+  assert.deepEqual([...m].map(([k, v]) => [k, v.id]), [["n1", "a"]]);
+});
