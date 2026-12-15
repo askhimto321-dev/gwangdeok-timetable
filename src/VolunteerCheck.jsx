@@ -24,6 +24,13 @@ function OrigImg({ year, formId, rowIndex = null, head = false, alt = "확인서
 const EMPTY = { forms: [], neis: null, pdfs: [] };
 const LOAD_FAILED = Symbol("load-failed");
 const neisDot = d => d ? `${d.replaceAll("-", ".")}.` : "";
+// 목록 줄의 기간: 같은 해면 '3.16 ~ 7.15', 해가 다르면 '26.12.28 ~ 27.1.5'
+const shortPeriod = (a, b) => {
+  const p = d => { const [y, m, dd] = String(d || "").split("-"); return y ? { y, md: `${+m}.${+dd}` } : null; };
+  const s = p(a), e = p(b); if (!s) return "";
+  if (!e || (e.y === s.y && e.md === s.md)) return s.md;
+  return e.y === s.y ? `${s.md} ~ ${e.md}` : `${s.y.slice(2)}.${s.md} ~ ${e.y.slice(2)}.${e.md}`;
+};
 const sameName = (a, b) => String(a || "").replace(/\s/g, "") === String(b || "").replace(/\s/g, "");
 const CLASS_WIDE_HINT = form => areaFor({ ...form, areaMode: "auto" }) ? "자율·자치활동" : "해당없음";
 const FLAG_SHORT = { id: "학번", name: "이름", grade: "학년", cls: "반", no: "번호", hours: "시간" };
@@ -717,6 +724,7 @@ function FormList({ year, doc, pending, failed, by, canEdit, focusId, onPatch, o
       <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
       <div className="kvc-order" role="radiogroup" aria-label="정렬">{[["date", "날짜순"], ["name", "이름순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={order === k} onClick={() => setOrder(k)} title={k === "name" ? "활동명 가나다순" : "시작일순"}>{l}</button>)}</div>
     </div>
+    {(shownPending.length > 0 || shownSaved.length > 0) && <div className={`kvc-cardhead${canEdit ? " has-acts" : ""}`} aria-hidden="true"><span>활동명 · 파일</span><span>기간</span><span>학년 · 반</span><span>인원</span><span>상태</span></div>}
     {shownPending.map(form => <FormCard key={form.id} year={year} form={form} isPending by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} />)}
     {shownPending.length > 0 && shownSaved.length > 0 && <h4 className="kvc-sub">저장된 확인서 {shownSaved.length}장</h4>}
     {shownSaved.map(form => <FormCard key={form.id} year={year} form={form} by={by} focused={form.id === focusId} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} />)}
@@ -810,14 +818,17 @@ function FormCard({ year, form, isPending = false, focused = false, by = "", can
   return <article ref={ref} className={`kvc-card${warn ? " has-warn" : ""}${focused ? " is-focus" : ""}${dirty ? " is-dirty" : ""}`}>
     <header>
       <button type="button" data-kdn-bare className="kvc-card-t" aria-expanded={open} onClick={() => setOpen(v => !v)}>
-        <b>{form.content || "(활동 내용 없음)"}</b>
-        <span className="meta">{neisDot(form.start)}{form.end ? ` ~ ${neisDot(form.end)}` : ""} · {active.length}명 · {active[0]?.grade || "?"}학년 {classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ")}</span>
-        {warn > 0 && <span className="kvc-chip is-warn">확인 {warn}</span>}{dirty && <span className="kvc-chip is-info">저장 안 함</span>}{issueOpen(base) && <span className="kvc-chip is-memo">오류 메모</span>}{rv && <span className="kvc-chip is-ok" title={`${new Date(rv.at).toLocaleString("ko-KR")}${rv.by ? ` · ${rv.by}` : ""}`}><Check size={12} strokeWidth={2.8} /> 확인 완료</span>}
-        {form.file && <span className="src" title={form.file}>{form.file.replace(/\.pdf$/i, "")} {form.page}쪽</span>}
+        <span className="c-nm"><b>{form.content || "(활동 내용 없음)"}</b>{form.file && <small className="src" title={form.file}>{form.file.replace(/\.pdf$/i, "")} · {form.page}쪽</small>}</span>
+        <span className="c-dt" title={`${neisDot(form.start)}${form.end ? ` ~ ${neisDot(form.end)}` : ""}`}>{shortPeriod(form.start, form.end) || "–"}</span>
+        <span className="c-cl">{active[0]?.grade || "?"}학년 {classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ")}</span>
+        <span className="c-n">{active.length}<small>명</small></span>
+        <span className="c-st">{warn > 0 && <span className="kvc-chip is-warn">확인 {warn}</span>}{dirty && <span className="kvc-chip is-info">저장 안 함</span>}{issueOpen(base) && <span className="kvc-chip is-memo">오류 메모</span>}{rv && <span className="kvc-chip is-ok" title={`${new Date(rv.at).toLocaleString("ko-KR")}${rv.by ? ` · ${rv.by}` : ""}`}><Check size={12} strokeWidth={2.8} /> 확인 완료</span>}{!warn && !dirty && !issueOpen(base) && !rv && <span className="none">–</span>}</span>
       </button>
+      {canEdit && <div className="kvc-acts">
       {canEdit && <button type="button" data-kdn-bare className={`kvc-done${rv ? " is-on" : ""}`} aria-pressed={!!rv} onClick={toggleReviewed} title={rv ? "확인 완료 풀기" : "이 확인서를 다 봤어요"}><Check size={14} strokeWidth={2.6} /> {rv ? "확인 완료" : "확인 완료로"}</button>}
       {canEdit && <button type="button" data-kdn-bare className={`kvc-icon${issueOpen(base) ? " is-memo" : ""}`} aria-pressed={noteEdit} onClick={() => setNoteEdit(v => !v)} aria-label="이 확인서 오류 메모" title="오류 메모"><StickyNote size={15} /></button>}
       {canEdit && <button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(form.id, isPending)} aria-label="이 확인서 지우기" title="지우기"><Trash2 size={15} /></button>}
+      </div>}
     </header>
     <IssueNote issue={issue} editing={noteEdit} canEdit={canEdit} onEdit={() => setNoteEdit(true)} onClose={() => setNoteEdit(false)} onSave={saveIssue} />
     {open && <div className="kvc-card-b">
@@ -969,8 +980,20 @@ const CSS = `
 .kvc-edit{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:4px;vertical-align:middle;border:0;border-radius:7px;background:transparent;color:var(--kdn-muted);cursor:pointer}.kvc-edit:hover{background:color-mix(in srgb,#d9561a 12%,transparent);color:#c2410c}
 .kvc-hours{width:48px;height:30px;padding:0 4px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;font:inherit;font-weight:800;text-align:center;font-family:var(--kdn-num-font,inherit)}.kvc-hours:hover{border-color:var(--kdn-line)}.kvc-hours:focus{border-color:#d9561a;outline:none;background:var(--kdn-surface)}
 .kvc-card>header{display:flex;align-items:center;gap:4px;padding-right:6px}
-.kvc-card-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex:1;min-width:0;padding:10px 14px;border:0;background:transparent;color:var(--kdn-ink);font:inherit;text-align:left;cursor:pointer}
-.kvc-card-t b{font-size:15px}.kvc-card-t .meta{font-size:13px;color:var(--kdn-ink-soft)}.kvc-card-t .src{margin-left:auto;font-size:12.5px;color:var(--kdn-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvc-card-t,.kvc-cardhead{display:grid;grid-template-columns:minmax(0,1fr) 128px 112px 56px 168px;align-items:center;gap:0 12px;font-variant-numeric:tabular-nums}
+.kvc-card-t{flex:1;min-width:0;padding:9px 14px;border:0;background:transparent;color:var(--kdn-ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.kvc-card-t:hover{background:color-mix(in srgb,#d9561a 4%,transparent)}
+.kvc-card-t .c-nm{display:grid;gap:1px;min-width:0}.kvc-card-t .c-nm b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvc-card-t .src{font-size:13px;color:var(--kdn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvc-card-t .c-dt,.kvc-card-t .c-cl,.kvc-card-t .c-n{text-align:center;font-size:14px;font-weight:700;color:var(--kdn-ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kvc-card-t .c-n{color:var(--kdn-ink);font-weight:800}.kvc-card-t .c-n small{margin-left:1px;font-size:13px;font-weight:600;color:var(--kdn-muted)}
+.kvc-card-t .c-st{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}.kvc-card-t .c-st .none{color:var(--kdn-muted)}
+.kvc-acts{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:186px;flex:none}
+.kvc-cardhead{margin-top:4px;padding:7px 14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:10px;background:color-mix(in srgb,#d9561a 7%,var(--kdn-surface,#fff));font-size:13px;font-weight:800;color:var(--kdn-ink-soft)}
+.kvc-cardhead.has-acts{padding-right:210px}.kvc-cardhead span{text-align:center}.kvc-cardhead span:first-child{text-align:left}
+[data-kd-ui="dark"] .kvc-cardhead{background:#221a15!important;color:#e9c3a4!important}
+[data-kd-ui="dark"] .kvc-card-t:hover{background:rgba(255,255,255,.03)!important}
+@media (max-width:900px){.kvc-cardhead{display:none}.kvc-card-t{display:flex;flex-wrap:wrap;gap:4px 10px}.kvc-card-t .c-nm{flex-basis:100%}.kvc-card>header{flex-wrap:wrap}.kvc-acts{width:auto}}
 .kvc-icon{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--kdn-muted);cursor:pointer}.kvc-icon:hover{background:#fde8e6;color:#b42318}
 .kvc-card-b{display:grid;gap:10px;padding:0 14px 14px}
 .kvc-head2{display:grid;gap:10px;align-items:start}.kvc-head2.has-img{grid-template-columns:minmax(0,440px) minmax(0,1fr)}@media (max-width:980px){.kvc-head2.has-img{grid-template-columns:1fr}}

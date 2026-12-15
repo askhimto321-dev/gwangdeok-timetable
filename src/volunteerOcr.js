@@ -215,6 +215,15 @@ function pickColumns(xs) {
     for (let k = 0; k <= 12; k++) { const want = xs[i] + span * cum[k]; let near = xs[0]; xs.forEach(x => { if (Math.abs(x - want) < Math.abs(near - want)) near = x; }); const d = Math.abs(near - want); err += d; worst = Math.max(worst, d); picked.push(near); }
     if (worst < span * 0.02 && err < bestErr && new Set(picked).size === 13) { bestErr = err; best = picked; }
   }
+  if (best) return best;
+  // 틀과 칸 너비가 다른 양식(예: 학년·번호 칸이 좁고 인정시간 칸이 넓음): 이어진 세로선 13개로 12칸, 칸마다 너무 좁거나 넓지 않고,
+  // 양쪽 '성명' 칸(5·11번째)이 그 쪽 번호 칸들보다 넓을 때만. 가장 넓은 묶음으로
+  for (let i = 0; i + 12 < xs.length; i++) {
+    const cut = xs.slice(i, i + 13); const wd = cut.slice(1).map((x, k) => x - cut[k]); const span = cut[12] - cut[0];
+    if (span < 1000 || wd.some(v => v < 55 || v > 260)) continue;
+    if (!(wd[4] > Math.max(wd[1], wd[2], wd[3]) && wd[10] > Math.max(wd[7], wd[8], wd[9]))) continue;
+    if (!best || span > best[12] - best[0]) best = cut;
+  }
   return best;
 }
 
