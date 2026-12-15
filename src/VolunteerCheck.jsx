@@ -429,7 +429,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const tone = neisKs.some(k => k !== "extra") ? "bad" : neisKs.includes("extra") || line.status === "extra" ? "info" : flag || off ? "warn" : "ok";
                 const label = neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 다름" : line.status === "extra" ? "확인서 없음" : "";
                 const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
-                const canOpen = !!f && (problem || f.hasImg);
+                const canOpen = !!f; // 확인한 줄·일치한 줄도 펼쳐서 확인서를 다시 볼 수 있게
                 return <React.Fragment key={i}>
                   <tr className={`kvt-row is-${problem ? tone : line.status === "extra" ? "info" : "plain"}${open ? " is-open" : ""}`}>
                     <td className={`d${has("start") ? " is-diff" : ""}`}>{neisDot(src.start)}{nv("start")}</td>
@@ -447,9 +447,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                     </>}
                     <td className="s">{label
                       ? (canOpen ? <button type="button" data-kdn-bare className={`kvt-st t-${tone} is-btn`} aria-expanded={open} onClick={toggle}>{label}<ChevronRight size={14} aria-hidden="true" /></button> : <span className={`kvt-st t-${tone}`}>{label}</span>)
-                      : compared && line.status === "ok" ? (canOpen ? <button type="button" data-kdn-bare className="kvt-ok" aria-expanded={open} onClick={toggle} aria-label="일치 · 확인서 사진 보기" title="일치 · 누르면 확인서 사진"><Check size={16} strokeWidth={2.8} /></button> : <Check size={16} strokeWidth={2.8} className="kvt-okc" aria-label="일치" />) : null}</td>
+                      : compared && line.status === "ok" ? (canOpen ? <button type="button" data-kdn-bare className="kvt-ok" aria-expanded={open} onClick={toggle} aria-label="일치 · 확인서 사진 보기" title="일치 · 누르면 확인서 사진"><Check size={16} strokeWidth={2.8} /></button> : <Check size={16} strokeWidth={2.8} className="kvt-okc" aria-label="일치" />)  : f ? <button type="button" data-kdn-bare className={`kvt-st ${f.checked ? "t-ok" : "t-mute"} is-btn`} aria-expanded={open} onClick={toggle} title="확인서 펼쳐 보기">{f.checked ? <><Check size={12} strokeWidth={2.8} /> 확인함</> : "보기"}<ChevronRight size={14} aria-hidden="true" /></button>: null}</td>
                   </tr>
-                  {open && <tr className="kvt-detail"><td colSpan={two ? 9 : 7}><LineDetail year={year} line={line} f={f} n={n} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onEdit={() => editForm(f.formId)} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
+                  {open && <tr className="kvt-detail"><td colSpan={two ? 9 : 7}><LineDetail year={year} line={line} f={f} n={n} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={two ? 9 : 7} className="none">기록이 없어요.</td></tr>}
               </tbody>
@@ -643,7 +643,7 @@ function FailedPages({ failed, canEdit, onAddBlank }) {
 // 명단 줄 사진 안 칸 위치(확인서 양식 칸 너비 비율): 순서·학년·반·번호·성명·인정시간
 // 연번 칸을 뺀 사진 기준 칸 위치(학년·반·번호 / 이름 / 시간)
 const CELL_AT = { id: [0, 0.514], name: [0.514, 0.806], hours: [0.806, 1] };
-function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onEdit, rosterNm = "", onRosterName }) {
+function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, rosterNm = "", onRosterName }) {
   const rosterDiff = !!(rosterNm && f.name && !sameName(f.name, rosterNm));
   const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
   const rows = [];
@@ -678,6 +678,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
       <div className="acts">
         {rosterDiff && canEdit && onRosterName && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onRosterName}><Check size={15} /> 전산 이름 '{rosterNm}'으로</button>}
         {flag && canEdit && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onChecked}><Check size={15} /> 사진 보고 확인함</button>}
+        {f.checked && canEdit && onUnchecked && <button type="button" data-kdn-bare className="kvt-btn" onClick={onUnchecked} title="확인함 표시를 풀어 다시 '확인할 줄'로">확인 풀기</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onEdit}><Pencil size={14} /> 확인서 고치기</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => { if (window.confirm("이 학생을 0시간으로 고쳐 확인서에서 뺄까요?\n빗금 친 줄과 같게 시간에 넣지 않아요.")) onHours(0); }} title="빗금 쳤거나 시간을 주지 않은 학생"><CircleSlash size={14} /> 0시간으로 빼기</button>}
       </div>
