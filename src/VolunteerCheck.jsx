@@ -439,7 +439,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
               {canEdit && offLines.length > 0 && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => adoptRosterNames(offLines.map(f => ({ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster })))} title={`확인서에 다르게 적힌(읽힌) 이름: ${[...new Set(offLines.map(f => f.name))].join(", ")}`}>이름 불일치 {offLines.length}줄 · 전산 이름으로</button>}
               {pickedCmp?.studentIssues?.includes("name") && <span className="kvc-chip is-bad" title="확인서에 적힌 이름과 나이스 이름이 달라요">이름 불일치 · 확인서 {pickedCmp.formNames.filter(n => n !== pickedCmp.neisName).join(", ")}</span>}
             </header>
-            <div className="kvt-wrap"><table className={`kvt${two ? " is-two" : ""}`}>
+            <div className="kvt-wrap"><table className={`kvt kvs-t${two ? " is-two" : ""}`}>
               <colgroup><col className="c-d" /><col className="c-d" /><col className="c-a" /><col />{two ? <><col className="c-h" /><col className="c-h" /><col className="c-h" /><col className="c-h" /></> : <><col className="c-h" /><col className="c-h" /></>}<col className="c-s" /></colgroup>
               {two ? <thead>
                 <tr><th rowSpan={2}>시작일자</th><th rowSpan={2}>종료일자</th><th rowSpan={2}>영역구분</th><th rowSpan={2}>봉사활동 내용</th><th colSpan={2}>시간</th><th colSpan={2}>누계</th><th rowSpan={2}>점검</th></tr>
@@ -1113,7 +1113,7 @@ const CSS = `
 .kvc-btn:disabled{opacity:.45;cursor:default}
 .kvc-btn.is-main{background:#d9561a;border-color:#d9561a;color:#fff}.kvc-btn.is-main:hover:not(:disabled){background:#c24a12}
 .kvc-main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start}
-@media (max-width:860px){.kvc-main{grid-template-columns:1fr}}
+@media (max-width:1500px){.kvc-main{grid-template-columns:264px minmax(0,1fr)}}@media (max-width:860px){.kvc-main{grid-template-columns:1fr}}
 .kvc-side{display:grid;gap:8px;min-width:0;box-sizing:border-box;padding:10px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff);position:sticky;top:76px}
 .kvc-search{box-sizing:border-box;min-width:0;display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:1px solid var(--kdn-control-line,var(--kdn-line));border-radius:9px;color:var(--kdn-muted)}
 .kvc-search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;color:var(--kdn-ink);outline:none}
@@ -1320,7 +1320,7 @@ const CSS = `
 .kvt.is-two thead tr.sub th{padding:6px 4px;font-size:12.5px}
 .kvt th.k-f{background:color-mix(in srgb,#1f4fa3 11%,var(--kdn-surface,#fff));color:#1f4fa3}.kvt th.k-n{background:color-mix(in srgb,#0e7c86 11%,var(--kdn-surface,#fff));color:#0b6870}
 .kvt td.acc.k-n{color:#0b6870}
-.kvt.is-two col.c-d{width:106px}.kvt.is-two col.c-a{width:104px}.kvt.is-two td.a{white-space:nowrap}.kvt.is-two col.c-h{width:58px}.kvt.is-two col.c-s{width:124px}.kvt.is-two td{padding-left:8px;padding-right:8px}
+.kvt.is-two col.c-d{width:96px}.kvt.is-two col.c-a{width:86px}.kvt.is-two td.a{word-break:keep-all}.kvt.is-two col.c-h{width:50px}.kvt.is-two col.c-s{width:130px}.kvt.is-two :is(td,th){padding-left:6px;padding-right:6px}
 .kvt td.is-diff{background:#fdeeec!important;box-shadow:inset 0 0 0 1px #f3b8b1}.kvt td.n.is-diff{color:#b42318}
 .kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom:1px dashed #a9d3d6!important}.kvt tr.kvt-nv td{padding:7px 8px 9px;border-top:0;background:color-mix(in srgb,#0e7c86 5%,var(--kdn-surface,#fff))}.kvt tr.kvt-nv .nv-v{display:inline-flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;line-height:1.4;color:#0b5f66}.kvt tr.kvt-nv .nv-v em{flex:none;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0e7c86 14%,var(--kdn-surface,#fff));color:#0b5f66;font-style:normal;font-size:11.5px;font-weight:800}
 [data-kd-ui="dark"] .kvt th.k-f{background:#1d2a44!important;color:#9db9f5!important}[data-kd-ui="dark"] .kvt th.k-n{background:#15353a!important;color:#6fd3dc!important}[data-kd-ui="dark"] .kvt td.acc.k-n{color:#6fd3dc!important}
@@ -1411,8 +1411,8 @@ const CSS = `
 .kvt tr.kvt-detail td{background:color-mix(in srgb,#d9561a 6%,var(--kdn-surface,#fff))!important}
 .kvt td.c .mu{font-style:italic}
 /* 2026-12-14 다시: 나이스처럼 시작·종료일자 따로, 일치는 체크만, 문제 줄만 색 · 확인할 것은 칸 색으로 */
-.kvt col.c-d{width:116px}.kvt col.c-a{width:118px}.kvt col.c-h{width:62px}.kvt col.c-s{width:132px}
-.kvt td{padding:13px 10px}
+.kvt col.c-d{width:98px}.kvt col.c-a{width:96px}.kvt col.c-h{width:50px}.kvt col.c-s{width:112px}
+.kvt td{padding:13px 8px}.kvt.kvs-t{table-layout:fixed}
 .kvt tbody tr.kvt-row td{border-top:1px solid var(--kdn-line,#e5e3de);background:var(--kdn-surface,#fff)}
 .kvt tbody tr.kvt-row.is-alt td{background:var(--kdn-surface,#fff)}
 .kvt tr.kvt-row.is-bad td{background:#fff7f6}.kvt tr.kvt-row.is-warn td{background:#fffaf0}.kvt tr.kvt-row.is-info td{background:#f6f9ff}
