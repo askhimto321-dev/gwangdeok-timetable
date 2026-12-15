@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePeriod, parseNeisVolunteerRows, buildLedger, compareWithNeis, tidyRows, locateContinuation, locateForm, cleanText } from "../src/volunteerOcr.js";
+import { parsePeriod, parseNeisVolunteerRows, buildLedger, compareWithNeis, tidyRows, locateContinuation, locateForm, cleanText, mergeReread } from "../src/volunteerOcr.js";
 
 test("확인서 기간 읽기", () => {
   assert.deepEqual(parsePeriod("2026년 4월 1일 ~ 2026년 7월 21일"), { start: "2026-04-01", end: "2026-07-21" });
@@ -299,4 +299,16 @@ test("칸 너비가 다른 확인서 양식(학년·번호 칸이 좁음)도 명
   assert.ok(L, "양식을 찾아요");
   assert.equal(L.V.length, 13);
   assert.equal(L.rows.length, 15);
+});
+
+test("같은 확인서를 다시 읽어도 오류 메모·확인 완료·확인한 줄은 그대로예요", () => {
+  const saved = { id: "f1", content: "교내 봉사", start: "2026-03-02", end: "2026-07-10", place: "학교",
+    issue: { tags: ["날짜"], text: "종료일 확인", at: 1, by: "교사A", done: false }, reviewed: { at: 2, by: "교사A" },
+    rows: [{ grade: 2, cls: 1, no: 3, name: "학생가", hours: 4, checked: true, checkedAt: 3 }, { grade: 2, cls: 1, no: 4, name: "학생나", hours: 2 }] };
+  const rec = { content: "교내 봉사활동", start: "2026-03-02", end: "2026-07-10", rows: [{ grade: 2, cls: 1, no: 3, name: "학생기", hours: 9 }, { grade: 2, cls: 1, no: 4, name: "학생나", hours: 3 }] };
+  const { form } = mergeReread(saved, rec);
+  assert.deepEqual(form.issue, saved.issue);
+  assert.deepEqual(form.reviewed, saved.reviewed);
+  assert.equal(form.rows[0].name, "학생가"); assert.equal(form.rows[0].hours, 4); // 확인한 줄은 그대로
+  assert.equal(form.rows[1].hours, 3); // 손대지 않은 줄은 새로 읽은 값
 });

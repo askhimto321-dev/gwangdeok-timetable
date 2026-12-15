@@ -156,3 +156,24 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
   onProgress?.({ done, total, finished: true });
   return { failed };
 }
+
+// 저장된 확인서 PDF에서 몇 쪽만 그림으로(수정사항 인쇄용). pages: 1부터 세는 쪽 번호 → { 쪽: dataURL }
+export async function renderPdfPages(blob, pages, width = 1100) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const workerUrl = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+  const out = {};
+  try {
+    for (const n of [...new Set(pages)]) {
+      if (!(n >= 1 && n <= doc.numPages)) continue;
+      const page = await doc.getPage(n); const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: width / base.width });
+      const canvas = document.createElement("canvas"); canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise; page.cleanup();
+      out[n] = canvas.toDataURL("image/jpeg", 0.8);
+    }
+  } finally { doc.destroy(); }
+  return out;
+}
