@@ -618,6 +618,17 @@ export async function readVolunteerPdf(dataKey) {
   await ensureStorageIdentity();
   return readBinaryAttachment(dataKey);
 }
+// 저장된 확인서 PDF 원본 지우기(나눠 저장한 조각까지)
+export async function deleteVolunteerPdf(dataKey) {
+  if (!String(dataKey || "").startsWith("kd_volunteer_pdf_")) return { ok: false, error: "봉사 확인서 파일이 아니에요." };
+  await ensureStorageIdentity();
+  try {
+    const manifest = await readManifest(dataKey).catch(() => null);
+    await removeChunkBatch(dataKey, manifest);
+    await deleteDoc(doc(db, COLLECTION, dataKey));
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error?.code || error?.message || String(error) }; }
+}
 
 export async function readAdmissionDocument(dataKey) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
