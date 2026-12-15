@@ -281,3 +281,22 @@ test("'참여자 명단' 제목 줄이 낮아도 머리칸 7줄은 밀리지 않
   assert.deepEqual(L.fields[6].map(v => Math.round(v / 10)), [Math.round((titleTop - 67) / 10), Math.round(titleTop / 10)]);
   assert.equal(L.rows.length, 15);
 });
+
+test("칸 너비가 다른 확인서 양식(학년·번호 칸이 좁음)도 명단 칸 13줄을 찾아요", () => {
+  const w = 1654, h = 2339, g = new Uint8ClampedArray(w * h).fill(255);
+  // 실제 다른 양식의 너비: 왼쪽·오른쪽 학년/반/번호가 좁고 이름·인정시간이 넓어요
+  const xs = [184, 278, 352, 442, 516, 673, 846, 941, 1036, 1131, 1225, 1397, 1508];
+  const hline = y => { for (let x = xs[0]; x <= xs[12]; x++) for (let t = 0; t < 2; t++) g[(y + t) * w + x] = 40; };
+  const vline = (x, y0, y1) => { for (let y = y0; y <= y1; y++) for (let t = 0; t < 2; t++) g[y * w + x + t] = 40; };
+  const ys = [192, 279]; for (let k = 0; k < 7; k++) ys.push(ys[ys.length - 1] + 67);
+  const titleTop = ys[ys.length - 1]; const head = titleTop + 60; ys.push(head);
+  const rowsTop = head + 79; ys.push(rowsTop); for (let k = 0; k < 15; k++) ys.push(ys[ys.length - 1] + 50);
+  const listBottom = ys[ys.length - 1]; ys.push(2125);
+  ys.forEach(hline);
+  vline(xs[0], ys[0], 2125); vline(xs[12], ys[0], 2125); vline(440, 279, titleTop);
+  xs.slice(1, 12).forEach(x => vline(x, head, listBottom));
+  const L = locateForm(g, w, h);
+  assert.ok(L, "양식을 찾아요");
+  assert.equal(L.V.length, 13);
+  assert.equal(L.rows.length, 15);
+});
