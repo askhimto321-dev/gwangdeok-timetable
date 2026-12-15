@@ -80,6 +80,28 @@ pkill -f "vite --config harness"; rm -rf hz harness.config.js         # 끝나�
 
 플러그인 `vectorlab-ux-skills`(UX 점검 묶음)는 계정에 설치하는 것이라 새 계정에서 따로 설치해야 써요(없어도 됨).
 
+### 4-1. 사용자가 가져다 준 스킬과 출처
+
+모두 원본 그대로 저장소에 들어 있어서(폴더마다 라이선스 파일) 새 계정에서 따로 설치할 필요가 없어요. 새 버전이 필요할 때만 아래 출처에서 받아 같은 폴더에 덮어써요.
+
+| 스킬(폴더) | 만든 곳 · 출처 | 라이선스 | 저장소에 넣은 때 |
+|---|---|---|---|
+| `design-taste-frontend` (taste-skill) | github.com/Leonxlnx/taste-skill | 폴더 안 LICENSE | 처음 디자인 작업 때("taste skill 저장소에 넣어줘") |
+| `impeccable` | github.com/pbakaus/impeccable | Apache 2.0 | Emil 스킬과 함께 |
+| `emil-design-eng`·`review-animations`·`animate`·`choreograph`·`animation-performance`·`animation-vocabulary`·`remove-animations`·`improve-animations`·`find-animation-opportunities`·`fix-layout-shift`·`break-ui`·`apple-design`·`gestures`·`mobile-native`·`ask-emil`·`learn-taste`·`pick-ui-library`·`prototype` | Emil Kowalski(emilkowal.ski) | MIT | Impeccable과 함께 |
+| `frontend-design` | Anthropic(공식 frontend-design 스킬) | Apache 2.0 | task-observer와 함께 |
+| `task-observer` | github.com/rebelytics/one-skill-to-rule-them-all (Eoghan Henn) | CC BY 4.0 | frontend-design과 함께 |
+| `stitch-*` 21개 | github.com/google-labs-code/stitch-skills (Google Labs) | Apache 2.0 | "구글 Stitch 스킬도 추가" 요청 때 |
+
+계정에 설치하는 것(저장소에 없음, 새 계정에서 다시 설치):
+
+| 이름 | 어디서 | 메모 |
+|---|---|---|
+| 플러그인 `vectorlab-ux-skills` | Claude 앱 › 플러그인(마켓플레이스) | UX 점검 묶음(spacing·typography·anti-slop·forms 등). 없어도 작업은 돼요. |
+| Stitch MCP 서버 | 사용자 본인의 Stitch API 키 | `stitch-generate-design` 등 서버를 쓰는 스킬에만 필요. 키는 저장소·채팅에 넣지 않아요. |
+| Figma 커넥터 | claude.ai › 커넥터 | Figma 파일을 읽을 때만. |
+| Playwright MCP | 저장소 `.mcp.json`에 이미 있음 | 새 계정에서 따로 할 일 없음. |
+
 ## 5. 사용자 피드백 모음(지금까지 대화에서 정리)
 
 ### 5-1. 매번 지켜야 하는 것

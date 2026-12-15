@@ -645,6 +645,24 @@ export function locateFormRetry(g, w, h) {
 
 // 같은 활동 확인서 묶음: 활동명이 같거나 비슷하고(잘못 읽은 글자 몇 개 차이) 시작일이 같은 확인서들
 // (반마다 따로 낸 확인서, 1장에서 잘못 읽은 활동명을 나이스대로 고칠 때 함께 고쳐요)
+// 수정본 찾기: 새로 읽은 확인서 중, 조치 전 메모(isOpen)가 있는 저장된 확인서와 같은 활동(활동명 비슷)이고
+// 학생이 절반 이상 겹치는 것. 반환: Map(새 확인서 id → 바꿀 저장된 확인서). 저장된 확인서 하나는 한 번만 짝지어요
+export function findCorrections(saved, fresh, isOpen) {
+  const stuOf = f => new Set((f.rows || []).filter(r => !r.struck && !isFillerName(r.name)).map(r => studentKey(r.grade, r.cls, r.no)));
+  const out = new Map(); const taken = new Set();
+  (fresh || []).forEach(nf => {
+    const ns = stuOf(nf); if (!ns.size) return;
+    const old = (saved || []).find(o => {
+      if (taken.has(o.id) || !isOpen(o) || similar(o.content, nf.content) < 0.6) return false;
+      const os = stuOf(o); if (!os.size) return false;
+      let hit = 0; ns.forEach(k => { if (os.has(k)) hit++; });
+      return hit >= Math.ceil(Math.min(os.size, ns.size) / 2);
+    });
+    if (old) { out.set(nf.id, old); taken.add(old.id); }
+  });
+  return out;
+}
+
 export function sameActivityForms(forms, base) {
   return (forms || []).filter(f => f.id === base.id || ((f.start || "") === (base.start || "") && similar(f.content, base.content) >= 0.75));
 }
