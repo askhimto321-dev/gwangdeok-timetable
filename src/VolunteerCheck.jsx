@@ -887,16 +887,22 @@ function NeisFiles({ neis, canEdit, onRemove, onUpload }) {
   const fmt = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
   if (!list.length) return <div className="kvc-empty"><FileSpreadsheet size={20} /><b>올린 나이스 누가기록 엑셀이 없어요.</b>{canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}><Upload size={14} /> 나이스 반별 엑셀 올리기</button>}</div>;
   const grades = [...new Set(list.map(it => it.grade))];
-  return <div className="kvn">{grades.map(g => { const cs = list.filter(it => it.grade === g);
-    return <section key={g} className="kvn-g">
-      <h4>{g}학년 <small>{cs.length}개 반 · 학생 {cs.reduce((t, it) => t + it.students.size, 0)}명</small></h4>
-      <ul className="kvn-tiles">{cs.map(it => <li key={it.key} className="kvn-tile">
-        <div className="hd"><b>{it.cls}반</b>{canEdit && <button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(it.key)} aria-label={`${it.grade}학년 ${it.cls}반 나이스 누가기록 지우기`} title="이 반 나이스 누가기록 지우기"><Trash2 size={15} /></button>}</div>
-        <p className="num"><span><b>{it.students.size}</b>명</span><span><b>{it.rows}</b>줄</span></p>
-        <p className="fn" title={it.meta.file || "파일 이름을 남기기 전에 올린 반이에요"}><FileSpreadsheet size={13} aria-hidden="true" />{it.meta.file ? it.meta.file.replace(/\.xlsx?$/i, "") : "파일 이름 없음"}</p>
-        <p className="at">{fmt(it.meta.at)}{it.meta.by ? ` · ${it.meta.by}` : ""}</p>
-      </li>)}</ul>
-    </section>; })}</div>;
+  const totalStu = list.reduce((t, it) => t + it.students.size, 0), totalRows = list.reduce((t, it) => t + it.rows, 0);
+  return <div className="kvf kvn">
+    <p className="kvf-sum"><span>반 <b>{list.length}</b>개</span><span>학생 <b>{totalStu}</b>명</span><span>기록 <b>{totalRows}</b>줄</span></p>
+    <div className="kvt-wrap"><table className="kvt kvn-t">
+    <colgroup><col className="c-g" /><col className="c-c" /><col className="c-n" /><col className="c-n" /><col /><col className="c-dt" />{canEdit && <col className="c-do" />}</colgroup>
+    <thead><tr><th>학년</th><th>반</th><th>학생</th><th>기록</th><th>파일 이름</th><th>올린 날</th>{canEdit && <th>지우기</th>}</tr></thead>
+    {grades.map(g => { const cs = list.filter(it => it.grade === g); return <tbody key={g}>{cs.map((it, i) => <tr key={it.key}>
+      {i === 0 && <th scope="rowgroup" rowSpan={cs.length} className="g" title={`${g}학년 ${cs.length}개 반 · 학생 ${cs.reduce((t, x) => t + x.students.size, 0)}명`}>{g}학년<small>{cs.length}개 반</small></th>}
+      <td className="c"><b>{it.cls}반</b></td>
+      <td className="n">{it.students.size}<small>명</small></td>
+      <td className="n">{it.rows}<small>줄</small></td>
+      <td className="fn"><div className="in"><FileSpreadsheet size={16} aria-hidden="true" />{it.meta.file ? <span title={it.meta.file}>{it.meta.file.replace(/\.xlsx?$/i, "")}</span> : <span className="none" title="파일 이름을 남기기 전에 올린 반이에요">파일 이름 없음</span>}</div></td>
+      <td className="dt">{fmt(it.meta.at)}{it.meta.by && <small>{it.meta.by}</small>}</td>
+      {canEdit && <td className="do"><button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(it.key)} aria-label={`${it.grade}학년 ${it.cls}반 나이스 누가기록 지우기`} title="이 반 나이스 누가기록 지우기"><Trash2 size={15} /></button></td>}
+    </tr>)}</tbody>; })}
+    </table></div></div>;
 }
 
 // 표를 못 찾은 쪽: 그림을 보여 주고, 보면서 직접 입력
@@ -1218,13 +1224,6 @@ const CSS = `
 .kvf{display:grid;gap:8px}.kvf-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0 2px;font-size:14px;color:var(--kdn-ink-soft)}.kvf-sum b{color:var(--kdn-ink);font-size:15px}.kvf-sum .is-warn b{color:#b45309}
 .kvf-acts{display:flex;align-items:center;justify-content:center;gap:6px}
 .kvn{display:grid;gap:14px}.kvn-g h4{margin:0 0 8px;font-size:15px}.kvn-g h4 small{margin-left:6px;font-size:13px;font-weight:600;color:var(--kdn-muted)}
-.kvn-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
-.kvn-tile{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:12px;background:var(--kdn-surface,#fff)}
-.kvn-tile .hd{display:flex;align-items:center;justify-content:space-between;margin:-2px -4px 0 0}.kvn-tile .hd b{font-size:17px;color:#0f5f58}
-.kvn-tile p{margin:0;min-width:0}.kvn-tile .num{display:flex;gap:12px;font-size:13px;color:var(--kdn-muted);font-variant-numeric:tabular-nums}.kvn-tile .num b{font-size:15px;color:var(--kdn-ink)}
-.kvn-tile .fn{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--kdn-ink-soft);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.kvn-tile .fn svg{flex:none}
-.kvn-tile .at{font-size:12.5px;color:var(--kdn-muted)}
-[data-kd-ui="dark"] .kvn-tile .hd b{color:#7fd6c9!important}
 .kvc{display:grid;gap:12px;font-variant-numeric:tabular-nums}
 .kvc-listbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .kvc-listbar .hint{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--kdn-muted,#8a8f99)}
@@ -1688,6 +1687,12 @@ const CSS = `
 .kvc-rowshot{display:block;width:100%;overflow:hidden;line-height:0;border-radius:4px;background:#fff;position:relative}
 .kvc-rowshot img{display:block;max-width:none!important;height:auto;border:0!important;margin-top:0!important;margin-bottom:0!important}
 .kvt-d .shot .kvc-rowshot{border-radius:0}
+.kvn-t col.c-g{width:96px}.kvn-t col.c-c{width:80px}.kvn-t col.c-n{width:84px}.kvn-t col.c-dt{width:150px}.kvn-t col.c-do{width:84px}
+.kvn-t th.g{background:color-mix(in srgb,#13804f 8%,var(--kdn-surface,#fff));color:#13804f;font-size:15px;font-weight:800;vertical-align:middle;border-right:1px solid var(--kdn-line)}.kvn-t th.g small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--kdn-muted)}
+.kvn-t td.c b{color:#13804f;font-weight:800}.kvn-t td.n{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}.kvn-t td.n small{display:inline!important;margin:0 0 0 1px!important;font-size:12px;font-weight:600;color:var(--kdn-muted)}
+.kvn-t td.fn{text-align:left;font-weight:600}.kvn-t td.fn .in{display:flex;align-items:center;gap:8px;min-width:0}.kvn-t td.fn svg{flex:none;color:#13804f}.kvn-t td.fn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kvn-t td.fn .none{color:var(--kdn-muted);font-weight:500}
+.kvn-t td.dt small{display:inline!important;margin-left:4px;font-size:12.5px;color:var(--kdn-muted)}.kvn-t td{padding-top:7px!important;padding-bottom:7px!important}.kvn-t tbody+tbody tr:first-child>*{border-top:2px solid var(--kdn-line-strong,#d7d3cb)}
+[data-kd-ui="dark"] .kvn-t th.g,[data-kd-ui="dark"] .kvn-t td.c b,[data-kd-ui="dark"] .kvn-t td.fn svg{color:#5fd39a!important}
 .kvf-t col.c-n{width:80px}.kvf-t col.c-st{width:150px}.kvf-t col.c-dt{width:110px}.kvf-t col.c-do{width:190px}
 .kvf-t td.fn{text-align:left;font-weight:700}.kvf-t td.fn .in{display:flex;align-items:center;gap:8px;min-width:0}.kvf-t td.fn svg{flex:none;color:#b42318}.kvf-t td.fn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kvf-t td.n{white-space:nowrap}.kvf-t td.n .kvf-pend{display:flex;width:max-content;margin:4px auto 0;padding:2px 8px}.kvf-t col.c-n{width:96px}

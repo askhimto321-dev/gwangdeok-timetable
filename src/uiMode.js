@@ -6366,6 +6366,26 @@ const SHARED_NEW_CSS = `
   .kdn-app .kdn-gr-cls-table tbody tr:nth-child(even) td:not(.g){background:color-mix(in srgb,var(--kdn-surface-2,#f2f4f6) 60%,var(--kdn-surface,#fff))}
   .kdn-app .kdn-gr-cls-table tbody tr:hover td:not(.g){background-color:color-mix(in srgb,#d9561a 5%,var(--kdn-surface,#fff))}
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kgr-namebtn{transition:none}}
+  /* 성적 산출 › 데이터 관리: 저장본 카드 대신 표(칸마다 1px, 머리줄 옅게, 가운데 정렬, 고정폭 숫자) */
+  .kdn-app .teacher-grade-analyzer .kdm-wrap{overflow-x:auto;border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface,#fff)}
+  .kdn-app .teacher-grade-analyzer .kdm-t{width:100%;min-width:820px;border-collapse:collapse;font-size:14px;color:var(--kdn-ink)}
+  .kdn-app .teacher-grade-analyzer .kdm-t th{padding:9px 10px;font-size:13.5px;font-weight:700;color:#1f4fa3;background:color-mix(in srgb,#1f4fa3 7%,var(--kdn-surface,#fff));border-bottom:1px solid var(--kdn-line);border-right:1px solid var(--kdn-line);text-align:center;white-space:nowrap}
+  .kdn-app .teacher-grade-analyzer .kdm-t td{padding:8px 10px;border-bottom:1px solid var(--kdn-line);border-right:1px solid var(--kdn-line);text-align:center;vertical-align:middle}
+  .kdn-app .teacher-grade-analyzer .kdm-t :is(th,td):last-child{border-right:0}.kdn-app .teacher-grade-analyzer .kdm-t tbody tr:last-child td{border-bottom:0}
+  .kdn-app .teacher-grade-analyzer .kdm-t tbody tr:hover td{background:color-mix(in srgb,#d9561a 5%,var(--kdn-surface,#fff))}
+  .kdn-app .teacher-grade-analyzer .kdm-t td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}.kdn-app .teacher-grade-analyzer .kdm-t td.num small{display:inline!important;margin:0 0 0 1px!important;font-size:12.5px;font-weight:500;color:var(--kdn-muted)}
+  .kdn-app .teacher-grade-analyzer .kdm-t td.is-w{color:#2457c5}.kdn-app .teacher-grade-analyzer .kdm-t td.is-p{color:#13804f}.kdn-app .teacher-grade-analyzer .kdm-t td.dt{font-weight:500;color:var(--kdn-ink-soft)}
+  .kdn-app .teacher-grade-analyzer .kdm-t td.sub b{display:block;max-width:220px;margin:0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+  .kdn-app .teacher-grade-analyzer .kdm-t td.cls{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}.kdn-app .teacher-grade-analyzer .kdm-t .none{color:var(--kdn-muted)}
+  .kdn-app .teacher-grade-analyzer .kdm-src{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .kdn-app .teacher-grade-analyzer .kdm-src.is-shared{background:#e7f6ee;color:#13804f}.kdn-app .teacher-grade-analyzer .kdm-src.is-local{background:#fff1e6;color:#b5410f}
+  .kdn-app .teacher-grade-analyzer .kdm-del{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--kdn-line);border-radius:8px;background:var(--kdn-surface,#fff);color:#b42318;cursor:pointer;transition:background-color .15s,transform .1s}
+  .kdn-app .teacher-grade-analyzer .kdm-del:hover:not(:disabled){background:#fdecea}.kdn-app .teacher-grade-analyzer .kdm-del:active:not(:disabled){transform:scale(.95)}
+  [data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdm-t th{background:rgba(111,155,255,.1)!important;color:#9db8ff!important}
+  [data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdm-t td.is-w{color:#9db8ff!important}[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdm-t td.is-p{color:#5fd39a!important}
+  [data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdm-src.is-shared{background:#173a2a!important;color:#5fd39a!important}[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdm-src.is-local{background:#3a2414!important;color:#ffb27a!important}
+  [data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdm-del{background:transparent!important;color:#ff8a80!important}
+  @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdm-del{transition:none}}
   /* 수행 반영비율이 만점과 짝이 엇갈렸을 때 알림(주의 = 호박색) */
   .kdn-app .teacher-grade-analyzer .kdn-wswap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:8px 0;padding:9px 12px;border:1px solid #f1c46b;border-radius:10px;background:#fff7e6;color:#7a4a00;font-size:14px;font-weight:600;line-height:1.45}
   .kdn-app .teacher-grade-analyzer .kdn-wswap svg{flex:none;color:#b7791f}
