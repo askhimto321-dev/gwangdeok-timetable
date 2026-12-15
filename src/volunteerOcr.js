@@ -140,6 +140,27 @@ export function inkGroups(g, w, x0, y0, x1, y1) {
   return groups;
 }
 
+// 칸마다 짧게 가로로 그어 지운 글자(2̶ 4̶ 1̶0̶): 글자 덩어리의 가운데 띠(위아래 25~62%)에
+// 덩어리 너비를 거의 다 덮는 가로 줄이 있으면 그은 칸으로 봐요. 4의 가로획은 보통 그보다 아래(65% 이후)에 있어요.
+// wide=true(이름 칸): 여러 글자를 한 줄로 이어 덮어야 해요(한글 가로획은 글자 사이에서 끊겨요).
+export function crossedCell(g, w, x0, y0, x1, y1, { wide = false } = {}) {
+  let bx0 = x1, bx1 = x0, by0 = y1, by1 = y0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (g[y * w + x] < DARK) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+  if (bw < 6 || bh < 8) return false;
+  if (wide && bw < bh * 2) return false;
+  const ya = by0 + Math.floor(bh * 0.25), yb = by0 + Math.ceil(bh * 0.62);
+  for (let y = ya; y <= yb; y++) {
+    let run = 0, best = 0, gap = 0;
+    for (let x = bx0; x <= bx1; x++) {
+      // 곧은 한 줄이어야 해요(6·8·9의 둥근 획은 한 줄로 이어지지 않아요). 한두 칸 끊김만 봐줘요
+      if (g[y * w + x] < DARK) { run += 1 + gap; gap = 0; if (run > best) best = run; } else if (++gap > 1) { run = 0; gap = 0; }
+    }
+    if (best >= bw * (wide ? 0.85 : 0.9)) return true;
+  }
+  return false;
+}
+
 // 줄 그어 지운 줄: 손으로 그은 선이라 조금 기울어도 되게, 칸마다 가운데 띠를 가로로 거의 다 덮는지 봐요.
 // 6칸 중 4칸 이상이 덮이면 지운 줄(글자만 있는 칸은 글자 사이가 비어 덮이지 않아요)
 export function struckRow(g, w, xs, y0, y1) {
@@ -271,6 +292,10 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
       // 학년·반·번호·시간 중 3칸 이상이 그러면 시간을 주지 않는 줄로 봐요
       let slashed = 0;
       [1, 2, 3, 5].forEach(c => { if (!has[c - 1]) return; const { x0, x1 } = cell(c); if (cellGlyphs(g, w, x0, ya, x1, yb).some(q => q.aspect > 0.78)) slashed++; });
+      // 가로로 짧게 그은 칸: 이름 칸이 그어졌거나, 학년·반·번호·시간 중 2칸 이상이 그어졌으면
+      // (4의 가로획은 그은 줄과 닮아 숫자를 읽은 뒤 4가 든 칸은 세지 않아요)
+      const crossedCells = [[1, "grade"], [2, "cls"], [3, "no"], [5, "hours"]].filter(([c]) => { if (!has[c - 1]) return false; const { x0, x1 } = cell(c); return crossedCell(g, w, x0, ya, x1, yb); }).map(([, key]) => key);
+      const nameCrossed = has[3] && (() => { const { x0, x1 } = cell(4); return crossedCell(g, w, x0, ya, x1, yb, { wide: true }); })();
       if (slashed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       for (const [c, key] of [[1, "grade"], [2, "cls"], [3, "no"], [5, "hours"]]) {
         const { x0, x1 } = cell(c);
@@ -279,6 +304,10 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
         const res = digits ? digits(box) : await ocr(box, "digit");
         out[key] = num(res.text); out.conf[key] = Math.round(res.conf || 0);
         if (!digits && out[key] != null && inkGroups(g, w, x0, ya, x1, yb) !== String(out[key]).length) out.conf[key] = Math.min(out.conf[key], 40);
+      }
+      if (!out.struck) {
+        const crossed = crossedCells.filter(key => !String(out[key] ?? "").includes("4")).length;
+        if ((nameCrossed && crossed >= 1) || crossed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       }
       if (has[3]) { const { x0, x1 } = cell(4); nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "text").then(res => { out.name = cleanName(res.text); out.conf.name = Math.round(res.conf || 0); })); }
       else { out.name = ""; out.conf.name = 0; }
