@@ -719,12 +719,12 @@ export default function GradesSection({
     const key = favoriteSemanticKey(normalizedItem);
     const current = favoriteItemsFor(targetSid);
     const exists = current.some(value => favoriteSemanticKey(value) === key);
-    const nextList = exists
-      ? current.filter(value => favoriteSemanticKey(value) !== key)
-      : [...current, { ...normalizedItem, id: key, addedAt: new Date().toISOString() }];
-    const next = { ...(gdb?.admissionFavorites || {}), [String(targetSid)]: nextList };
-    return persistGrades({ admissionFavorites: next });
-  }, [gdb, persistGrades, favoriteItemsFor]);
+    const entry = { ...normalizedItem, id: key, addedAt: new Date().toISOString() };
+    return persistGrades({ admissionFavorites: all => {
+      const others = (all?.[String(targetSid)] || []).filter(value => favoriteSemanticKey(value) !== key);
+      return { ...(all || {}), [String(targetSid)]: exists ? others : [...others, entry] };
+    } });
+  }, [persistGrades, favoriteItemsFor]);
   const gradesHistorySessionRef = useRef(`kd-grades-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const gradesHistoryDepthRef = useRef(0);
   const currentGradesViewRef = useRef({ tab, linkedUniversity: "", linkedDepartment: "", linkedAdmissionType: "", returnToConsultation: false });
@@ -6739,9 +6739,9 @@ export function StudentConsultationView({
       const result = parseCounselSurvey(rows);
       if (!result.count) { setSurveyMsg(result.skipped.length ? `학번이 있는 응답을 찾지 못했어요 · ${result.skipped.slice(0, 3).join(" / ")}` : `아직 응답이 없어요${result.missing.length ? ` · 못 찾은 질문: ${result.missing.join(", ")}` : " · 질문 열은 모두 확인했어요"}`); return; }
       const before = gdb?.counselSurveys || {};
-      const merged = mergeCounselSurveys(before, result.responses);
+      let merged = before;
       const fresh = Object.keys(result.responses).filter(id => !before[id]).length;
-      const ok = await persistGrades({ counselSurveys: merged });
+      const ok = await persistGrades({ counselSurveys: all => (merged = mergeCounselSurveys(all || {}, result.responses)) });
       if (ok === false) return;
       setSurveyMsg(`사전 설문 ${result.count}명 반영 (새로 ${fresh}명 · 전체 ${Object.keys(merged).length}명)${result.missing.length ? ` · 못 찾은 질문: ${result.missing.join(", ")}` : ""}${result.skipped.length ? ` · ${result.skipped.slice(0, 3).join(" / ")}` : ""}`);
     } catch (error) {
@@ -6771,7 +6771,6 @@ export function StudentConsultationView({
           scopeKey: `counseling-${sid}`, subject: "진학상담", target: noteDate, teacherName: authorName,
         }));
       }
-      const current = gdb?.admissionCounseling?.[String(sid)] || [];
       const newNote = {
         id: `consult_${Date.now().toString(36)}`,
         date: noteDate,
@@ -6781,10 +6780,7 @@ export function StudentConsultationView({
         createdAt: new Date().toISOString(),
       };
       const ok = await persistGrades({
-        admissionCounseling: {
-          ...(gdb?.admissionCounseling || {}),
-          [String(sid)]: [newNote, ...current],
-        },
+        admissionCounseling: all => ({ ...(all || {}), [String(sid)]: [newNote, ...(all?.[String(sid)] || [])] }),
       });
       if (ok === false) throw new Error("상담 기록 저장에 실패했습니다.");
       setNoteText("");
@@ -6801,13 +6797,11 @@ export function StudentConsultationView({
     if (!persistGrades || !sid) return;
     const current = gdb?.admissionCounseling?.[String(sid)] || [];
     const target = current.find(note => note.id === noteId);
-    await Promise.all((target?.attachments || []).map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
-    await persistGrades({
-      admissionCounseling: {
-        ...(gdb?.admissionCounseling || {}),
-        [String(sid)]: current.filter(note => note.id !== noteId),
-      },
+    const ok = await persistGrades({
+      admissionCounseling: all => ({ ...(all || {}), [String(sid)]: (all?.[String(sid)] || []).filter(note => note.id !== noteId) }),
     });
+    if (ok === false) return; // 기록이 남아 있으면 첨부파일도 남겨요
+    await Promise.all((target?.attachments || []).map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
   };
 
   return <div className={`kd-consultation-ui${cardFocus ? ' is-card-focus' : ''}`} style={{display:"grid",gap:14}}>
@@ -7028,19 +7022,18 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
     }
     const scopeRoster = db.roster?.[scopeKey] || {};
     const previousRoster = scopeRoster[student.id] || {};
-    const nextRoster = {
-      ...db.roster,
+    const rosterOk = await persist({ roster: all => ({
+      ...all,
       [scopeKey]: {
-        ...scopeRoster,
+        ...(all[scopeKey] || {}),
         [student.id]: {
-          ...previousRoster,
+          ...(all[scopeKey]?.[student.id] || {}),
           name: previousRoster.name || student.name,
           class: classNumber,
           number: studentNumber,
         },
       },
-    };
-    const rosterOk = await persist({ roster: nextRoster });
+    }) });
     if (!rosterOk) return false;
 
     const nextStudents = (accounts.students || []).map(item => item.id === student.id
@@ -7944,8 +7937,12 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
     setApplying(true);
     const key = cohortDataKey(entryYear, semKey);
     // 일람표는 반별로 나눠 올릴 수 있어 이미 저장된 다른 반은 그대로 두고 합칩니다.
-    const students = preview.merge ? { ...(gdb.semesterData?.[key]?.students || {}), ...preview.students } : preview.students;
-    const ok = await persistGrades({ semesterData: { ...gdb.semesterData, [key]: { students, entryYear, updatedAt: new Date().toISOString() } } });
+    const updatedAt = new Date().toISOString();
+    let students = preview.students;
+    const ok = await persistGrades({ semesterData: all => {
+      students = preview.merge ? { ...(all?.[key]?.students || {}), ...preview.students } : preview.students;
+      return { ...(all || {}), [key]: { students, entryYear, updatedAt } };
+    } });
     if (ok) { showToast(`저장했습니다. (${entryYear}년 입학생 · ${SEMESTER_LABELS[semKey]} ${Object.keys(students).length}명)`, "success"); setPreview(null); }
     setApplying(false);
   };
@@ -8641,9 +8638,8 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
             year: resolvedYear,
             documentType,
           });
-          const nextDocs = deduplicateAdmissionDocuments([...(gdb.admissionDocs || []), ...uploadedItems.map(saved => saved.doc), doc]);
           setBatchProgress(`${file.name} 파일 저장 완료 · 목록 저장 중`);
-          const ok = await persistGrades({ admissionDocs: nextDocs });
+          const ok = await persistGrades({ admissionDocs: list => deduplicateAdmissionDocuments([...(list || []), doc]) });
           if (!ok) {
             await deleteAdmissionPdf(uploaded.path || uploaded.dataKey, uploaded.storageBucket).catch(() => null);
             throw new Error("파일은 저장됐지만 대학 자료 목록 저장에 실패했습니다.");
@@ -8811,7 +8807,7 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
           const docItem = makeDocumentItem(uploaded, item);
           const checkpointDocs = deduplicateAdmissionDocuments([...persistedDocs, docItem]);
           setBatchProgress(`${item.fileName} 파일 완료 · 대학 자료 목록 저장 중`);
-          const checkpointOk = await persistGrades({ admissionDocs: checkpointDocs });
+          const checkpointOk = await persistGrades({ admissionDocs: list => deduplicateAdmissionDocuments([...(list || []), docItem]) });
           if (!checkpointOk) {
             await deleteAdmissionPdf(uploaded.path || uploaded.dataKey, uploaded.storageBucket).catch(() => null);
             throw new Error("파일은 저장됐지만 대학 자료 목록 저장에 실패했습니다.");
@@ -8920,8 +8916,7 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
       const removed = await deleteAdmissionPdf(docItem.storagePath || docItem.dataKey, docItem.storageBucket || "");
       if (!removed.ok) throw new Error(removed.error || "Storage 파일 삭제 실패");
       const targetKey = docItem.id || docItem.url || docItem.dataKey;
-      const updated = (gdb.admissionDocs || []).filter(item => (item.id || item.url || item.dataKey) !== targetKey);
-      const ok = await persistGrades({ admissionDocs: updated });
+      const ok = await persistGrades({ admissionDocs: list => (list || []).filter(item => (item.id || item.url || item.dataKey) !== targetKey) });
       if (!ok) throw new Error("자료 목록 저장에 실패했습니다.");
       showToast("대학 자료를 삭제했습니다.", "success");
     } catch (error) {

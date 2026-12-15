@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, findCorrections, isFillerName, mergeReread, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, findCorrections, unreadReason, isFillerName, mergeReread, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
@@ -111,6 +111,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const fileRef = useRef(null);
   // 확인서 파일 탭의 '수정본 올리기': 어느 파일을 바꿀지 기억해 두고 파일을 고르게 해요
   const fixRef = useRef(null); const fixTargetRef = useRef(null);
+  const fixScanRef = useRef(null); // 수정본을 끝까지 읽었는지(못 읽은 쪽이 있으면 기존 확인서를 지우지 않아요)
   const neisRef = useRef(null);
 
   useEffect(() => { let alive = true; readStorage(storageKey(year), null).catch(() => LOAD_FAILED).then(value => { if (!alive) return; setLoadFailed(value === LOAD_FAILED); setDoc(value === LOAD_FAILED ? EMPTY : { ...EMPTY, ...(value || {}) }); setLoaded(true); }); return () => { alive = false; }; }, [year]);
@@ -222,6 +223,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       if (added.length) await save(cur => ({ ...cur, pdfs: [...(cur.pdfs || []), ...added] }));
     } else list.forEach(f => { if (f.kdKey) pdfKeyOf[f.name] = f.kdKey; });
     const merged = []; // [{ id, form, imgs }]
+    if (fixFor) fixScanRef.current = { done: false };
     try {
       const { scanFiles } = await import("./volunteerScan.js");
       const res = await scanFiles(list, { signal: ctrl.signal, onProgress: p => setProgress(p), onForm: rec => {
@@ -244,6 +246,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         await save(cur => ({ ...cur, forms: cur.forms.map(f => byId.has(f.id) ? byId.get(f.id) : f) }));
         showToast(`저장된 확인서 ${merged.length}장을 다시 읽어 정리했어요(사진 붙임). 고치거나 확인한 줄은 그대로예요.`);
       }
+      if (fixFor) fixScanRef.current = { done: true, stopped: !!res.stopped, failed: res.failed || [] };
       setFailed(res.failed || []);
       if (res.stopped) showToast("읽기를 멈췄어요. 읽은 것까지는 아래에 있어요.");
     } catch (error) { showToast(`글자 읽기 도구를 불러오지 못했어요: ${String(error?.message || error).slice(0, 80)}`); }
@@ -269,13 +272,19 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     const fresh = [], linked = [], images = [];
     // 수정본으로 읽은 것(파일 하나)은 따로: 그 파일의 확인서와 짝지어 바꾸고, 오류 메모는 '조치 완료'로 닫아요
     const fixPend = pending.filter(p => p.fixFor); const target = fixPend[0]?.fixFor || null;
-    let fixPlan = null, fixForms = [];
+    let fixPlan = null, fixForms = [], keepOld = false;
     if (target) {
       const owns = f => (target.key && f.pdfKey === target.key) || (!f.pdfKey && f.file === target.name);
       fixForms = fixPend.map(({ preview, fixFor, ...p }) => ({ ...p, rows: p.rows.map(({ crop, box, conf, ...row }) => row) }));
       fixPlan = planFileFix(doc.forms.filter(owns), fixForms);
+      const unread = unreadReason(fixScanRef.current);
+      keepOld = !!unread && fixPlan.dropOld.length > 0;
+      const dropNames = fixPlan.dropOld.slice(0, 5).map(o => `   - ${o.content || "활동명 없음"}${o.page ? ` (${o.page}쪽)` : ""}`).join("\n") + (fixPlan.dropOld.length > 5 ? `\n   - 외 ${fixPlan.dropOld.length - 5}장` : "");
+      const dropText = !fixPlan.dropOld.length ? "" : keepOld
+        ? `\n· ${unread} 짝을 못 찾은 기존 확인서 ${fixPlan.dropOld.length}장은 지우지 않고 남겨요\n${dropNames}`
+        : `\n· 수정본에 없는 기존 확인서 ${fixPlan.dropOld.length}장은 지워요\n${dropNames}`;
       const memoN = [...fixPlan.pairs.values()].filter(issueOpen).length;
-      if (!window.confirm(`'${target.name}'을(를) 수정본 '${fixPend[0].file || ""}'(으)로 바꿀까요?\n\n· 바꾸는 확인서 ${fixPlan.pairs.size}장${memoN ? `(오류 메모 ${memoN}개는 조치 완료로 닫아요)` : ""}\n· 수정본에만 있는 확인서 ${fixPlan.addOnly.length}장은 새로 넣어요${fixPlan.dropOld.length ? `\n· 수정본에 없는 기존 확인서 ${fixPlan.dropOld.length}장은 지워요` : ""}\n\n맞음 확인한 줄은 학생·시간이 같으면 그대로 둬요.`)) return;
+      if (!window.confirm(`'${target.name}'을(를) 수정본 '${fixPend[0].file || ""}'(으)로 바꿀까요?\n\n· 바꾸는 확인서 ${fixPlan.pairs.size}장${memoN ? `(오류 메모 ${memoN}개는 조치 완료로 닫아요)` : ""}\n· 수정본에만 있는 확인서 ${fixPlan.addOnly.length}장은 새로 넣어요${dropText}\n\n맞음 확인한 줄은 학생·시간이 같으면 그대로 둬요.`)) return;
     }
     pending.filter(p => !p.fixFor).forEach(p => {
       const old = existingOf(p);
@@ -311,17 +320,17 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         const issue = old.issue && (old.issue.text || old.issue.tags?.length) ? (old.issue.done ? old.issue : { ...old.issue, done: true, doneAt: now, doneBy: by || "", fixFile }) : undefined;
         byId.set(old.id, { ...nf, id: old.id, rows, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: old.savedAt || now, by: old.by || by, fixedAt: now, fixedBy: by || "", fixedFrom: target.name, ...(issue ? { issue } : {}) });
       });
-      fixPlan.dropOld.forEach(o => dropIds.add(o.id));
+      if (!keepOld) fixPlan.dropOld.forEach(o => dropIds.add(o.id));
     }
     const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur,
       forms: [...cur.forms.filter(f => !dropIds.has(f.id)).map(f => byId.get(f.id) || f), ...freshLeft.filter(f => !have.has(sig(f)))],
-      // 바꾼 파일은 목록에서 빼요(원본은 백업처럼 남겨 둬요)
-      pdfs: target ? (cur.pdfs || []).filter(p => !(target.key && p.key === target.key) && !(!target.key && p.name === target.name)) : cur.pdfs }; });
+      // 바꾼 파일은 목록에서 빼요(원본은 백업처럼 남겨 둬요). 남긴 확인서가 있거나 이름·크기가 같아 같은 파일로 저장된 수정본이면 그대로 둬요
+      pdfs: target && !keepOld && !(target.key && fixPend.some(p => p.pdfKey === target.key)) ? (cur.pdfs || []).filter(p => !(target.key && p.key === target.key) && !(!target.key && p.name === target.name)) : cur.pdfs }; });
     if (ok && images.length) {
       // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
       for (let i = 0; i < images.length; i += 6) await Promise.all(images.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); }));
     }
-    if (ok && fixPlan) { dropIds.forEach(id => { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); }); showToast(`'${target.name}'을(를) 수정본으로 바꿨어요. 확인서 ${fixPlan.pairs.size}장 바꿈${fixPlan.addOnly.length ? ` · ${fixPlan.addOnly.length}장 새로` : ""}${fixPlan.dropOld.length ? ` · ${fixPlan.dropOld.length}장 지움` : ""}.`); setPending([]); setView("files"); return; }
+    if (ok && fixPlan) { dropIds.forEach(id => { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); }); showToast(`'${target.name}'을(를) 수정본으로 바꿨어요. 확인서 ${fixPlan.pairs.size}장 바꿈${fixPlan.addOnly.length ? ` · ${fixPlan.addOnly.length}장 새로` : ""}${fixPlan.dropOld.length ? ` · ${fixPlan.dropOld.length}장 ${keepOld ? "남김" : "지움"}` : ""}.`); setPending([]); setView("files"); return; }
     if (ok) { showToast(`확인서 ${freshLeft.length}장을 새로 저장했어요.${replaced.size ? ` 수정본 ${replaced.size}장으로 바꾸고 메모를 조치 완료로 닫았어요.` : ""}${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]); setView("students"); }
   };
 

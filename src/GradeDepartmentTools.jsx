@@ -651,7 +651,7 @@ function DataManagementWorkspace({ appliedData, draft, setDraft, canManage, acto
     const ok = await persist({ gradeDepartmentData: next });
     if (ok) {
       try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
-      setDraft(applied);
+      setDraft(null); // 합쳐진 학교 자료로 다시 채워요(아래 useEffect)
       showToast("2학년부 자료를 학교 공용 화면에 반영했습니다.", "success");
     }
     setBusy(false);

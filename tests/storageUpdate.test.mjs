@@ -1,0 +1,88 @@
+// 실제 storage.js를 메모리 저장소(가짜 Firestore)에 붙여 650KB가 넘는 공용 자료 저장을 확인합니다.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+
+const FAKE = {
+  "firebase/app": "export const initializeApp = () => ({});",
+  "firebase/auth": "export const getAuth = () => ({ currentUser: { uid: 't' } }); export const signInAnonymously = async () => ({ user: {} });",
+  "firebase/storage": "const no = () => ({}); export { no as getStorage, no as ref, no as uploadBytes, no as uploadBytesResumable, no as getDownloadURL, no as deleteObject };",
+  // 트랜잭션은 Firestore 웹 SDK처럼: 읽은 문서가 그사이 바뀌었으면 처음부터 다시
+  "firebase/firestore": `
+    const store = globalThis.__fakeDocs; const hooks = globalThis.__fakeHooks;
+    const snapOf = id => { const hit = store.get(id); return { exists: () => !!hit, data: () => structuredClone(hit?.data) }; };
+    const put = (id, data) => store.set(id, { data: structuredClone(data), v: (store.get(id)?.v || 0) + 1 });
+    export const initializeFirestore = () => ({});
+    export const doc = (db, col, id) => id;
+    export const getDoc = async id => snapOf(id);
+    export const setDoc = async (id, data) => { if (hooks.failSet?.(id)) throw new Error("끊김"); put(id, data); };
+    export const deleteDoc = async id => { store.delete(id); };
+    export const runTransaction = async (db, fn) => {
+      for (let i = 0; i < 5; i += 1) {
+        const reads = new Map(); const writes = [];
+        const result = await fn({ get: async id => { reads.set(id, store.get(id)?.v || 0); return snapOf(id); }, set: (id, data) => writes.push([id, data]) });
+        await hooks.beforeCommit?.();
+        if ([...reads].some(([id, v]) => (store.get(id)?.v || 0) !== v)) continue;
+        writes.forEach(([id, data]) => put(id, data));
+        return result;
+      }
+      throw new Error("충돌");
+    };`,
+};
+globalThis.__fakeDocs = new Map(); globalThis.__fakeHooks = {};
+const docs = globalThis.__fakeDocs, hooks = globalThis.__fakeHooks;
+const out = await build({ entryPoints: ["src/storage.js"], bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent", define: { "import.meta.env": "{}" }, plugins: [{ name: "fake", setup(b) {
+  b.onResolve({ filter: /^firebase\// }, a => ({ path: a.path, namespace: "fake" }));
+  b.onLoad({ filter: /.*/, namespace: "fake" }, a => ({ contents: FAKE[a.path] }));
+} }] });
+const { readStorage, updateStorage, writeStorage } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+const big = (tag, kb) => tag + "가".repeat(Math.round(kb * 1024 / 3));
+const chunksOf = key => [...docs.keys()].filter(id => id.startsWith(`${key}__chunk__`));
+const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+
+test("650KB를 넘겨도 저장되고 다시 읽힘, 다시 줄면 한 문서로", async () => {
+  await writeStorage("big", { a: big("a", 500) });
+  const saved = await updateStorage("big", {}, cur => ({ ...cur, b: big("b", 900) }));
+  assert.equal(saved.ok, true);
+  assert.equal(docs.get("big").data.chunked, true);
+  assert.deepEqual(Object.keys(await readStorage("big", {})), ["a", "b"]);
+  await updateStorage("big", {}, cur => ({ ...cur, c: 1 }));
+  const now = await readStorage("big", {});
+  assert.deepEqual([now.a.length, now.b.length, now.c], [big("a", 500).length, big("b", 900).length, 1]);
+  await updateStorage("big", {}, () => ({ small: 1 }));
+  assert.equal(docs.get("big").data.chunked, false);
+  assert.deepEqual(await readStorage("big", {}), { small: 1 });
+});
+
+test("큰 자료를 두 사람이 함께 저장해도 둘 다 남고 안 쓰는 조각은 지움", async () => {
+  await writeStorage("both", { base: big("x", 800) });
+  await Promise.all(["kim", "lee", "park"].map(who => updateStorage("both", {}, cur => ({ ...cur, [who]: 1 }))));
+  const value = await readStorage("both", {});
+  assert.deepEqual([value.kim, value.lee, value.park], [1, 1, 1]);
+  await settle();
+  const used = docs.get("both").data.batchId;
+  const kept = new Set([...docs.values()].map(d => d.data.batchId && d.data.backupOf === "both" ? d.data.batchId : "").filter(Boolean));
+  assert.ok(chunksOf("both").every(id => id.includes(used) || [...kept].some(b => id.includes(b))));
+});
+
+test("조각을 올리다 끊기면 실패로 알리고 기존 자료는 그대로", async () => {
+  await writeStorage("cut", { keep: 1 });
+  hooks.failSet = id => id.startsWith("cut__chunk__") && id.endsWith("0001");
+  const result = await updateStorage("cut", {}, cur => ({ ...cur, more: big("m", 900) }));
+  hooks.failSet = null;
+  assert.equal(result.ok, false);
+  assert.deepEqual(await readStorage("cut", {}), { keep: 1 });
+  await settle();
+  assert.deepEqual(chunksOf("cut"), []);
+});
+
+test("못 읽은 자료는 requireLoaded면 저장하지 않음", async () => {
+  docs.set("broken", { v: 1, data: { chunked: true, chunks: 1, batchId: "none" } });
+  const log = console.error; console.error = () => {};
+  assert.deepEqual(await readStorage("broken", {}), {});
+  console.error = log;
+  const result = await updateStorage("broken", {}, () => ({ empty: 1 }), { requireLoaded: true });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /불러오지 못한/);
+});
