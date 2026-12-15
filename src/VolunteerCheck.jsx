@@ -603,9 +603,20 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
     }).join("");
     const table = items.length ? `<table><thead><tr>${hasShot ? "<th>원본 줄</th>" : ""}<th>학번</th><th>이름</th><th>시간</th><th>고친 점</th><th>처리</th><th>확인</th></tr></thead><tbody>${body}</tbody></table>` : "";
     if (summary) { // 담당 선생님께 넘기는 쪽: 맨 위에 잘못된 부분(메모), 그 아래 확인서 사진을 크게
-      const head = `<header><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}</p><p class="src">${esc(f.file || "")}${f.page ? ` ${f.page}쪽` : ""}</p></header>`;
+      const head = `<header><span class="no">수정 ${list.indexOf(f) + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
+        + `<table class="meta"><tr><th>PDF 파일</th><td class="fn">${esc(f.file || "파일 이름 없음")}</td><th>잘못된 쪽</th><td class="pgno">${f.page ? `${f.page}쪽` : "-"}</td></tr></table>`;
+      // 잘못된 쪽의 부분: 날짜·활동명 문제는 확인서 위쪽(기간·장소·활동명 칸), 학생 문제는 메모·확인에 나온 학번의 명단 줄을 잘라 크게
+      const tags = f.issue?.tags || [], txt = f.issue?.text || "";
+      const wantHead = tags.some(t => t === "날짜" || t === "활동명") || /날짜|기간|시작|종료|활동명|장소/.test(txt);
+      const sidOf = r => `${r.grade}-${r.cls}-${r.no}`;
+      const rowIdx = [...new Set([...(f.rows || []).map((r, i) => (r.grade && r.cls && r.no && txt.includes(sidOf(r))) ? i : -1).filter(i => i >= 0), ...items.map(it => it.i)])].sort((x, y) => x - y);
+      const parts = [
+        wantHead && full && imgs?.preview ? `<figure><figcaption>확인서 위쪽 · 기간·장소·활동명</figcaption><img src="${imgs.preview}" alt="확인서 위쪽"></figure>` : "",
+        ...rowIdx.filter(i => imgs?.rows?.[i]).map(i => { const r = f.rows[i]; return `<figure><figcaption>명단 ${i + 1}번째 줄 · ${esc(sidOf(r))} ${esc(r.name || "")}</figcaption><img src="${imgs.rows[i]}" alt="명단 줄"></figure>`; }),
+      ].filter(Boolean).join("");
+      const zoom = parts ? `<div class="zoom"><b>잘못된 부분 확대</b>${parts}</div>` : "";
       const fix = hasMemo(f) ? `<div class="memo big${f.issue.done ? " done" : ""}"><b>잘못된 부분${f.issue.done ? " · 해결" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</div>` : "";
-      sections.push(`<section class="ho">${head}${fix}<div class="photo">${orig}</div></section>`);
+      sections.push(`<section class="ho">${head}${fix}${zoom}<div class="photo"><p class="cap">${esc(f.file || "")}${f.page ? ` · ${f.page}쪽 전체` : ""}</p>${orig}</div></section>`);
       continue;
     }
     sections.push(`<section><header><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}${f.file ? ` · ${esc(f.file)}${f.page ? ` ${f.page}쪽` : ""}` : ""}</p></header><div class="cols"><div class="orig">${orig}</div><div class="fix">${memo}${table}</div></div></section>`);
@@ -621,7 +632,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
   const css = `@page{size:A4 ${PORTRAIT ? "portrait" : "landscape"};margin:10mm}*{box-sizing:border-box}body{margin:0;padding:16px;font:13px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
 .bar{display:flex;gap:8px;padding:10px 0}.bar button{font:inherit;font-weight:700;padding:6px 14px;border:1px solid #c9c6bf;border-radius:8px;background:#fff;cursor:pointer}
-section{break-after:page;page-break-after:always}section:last-child{break-after:auto}@media screen{section+section{margin-top:26px;padding-top:22px;border-top:2px dashed #d9d6cf}}
+section{break-after:page;page-break-after:always}section:last-child{break-after:auto}@media screen{body{background:#e9e7e2}section{max-width:960px;margin:0 auto 28px;padding:20px 22px;background:#fff;border:1px solid #d0cdc6;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.08)}}
 header{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}header h2{margin:0;font-size:16px}header p{margin:0;color:#5b606b;font-variant-numeric:tabular-nums}
 .cols{display:grid;grid-template-columns:44% 1fr;gap:14px;align-items:start}
 .orig .pg{width:100%;border:1px solid #d9d6cf}.orig .pg.head{width:100%}.note{color:#8a8f99;font-size:12px;margin:4px 0}
@@ -629,10 +640,13 @@ header{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}header h2{ma
 .tags i{font-style:normal;display:inline-block;margin:0 4px 0 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:12px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{border:1px solid #d9d6cf;padding:4px 6px;text-align:center;vertical-align:middle}
 thead th{background:#fbeee6;color:#9a3412;font-size:12px}td.img{width:34%;padding:2px}td.img img{width:100%;display:block}
-section.ho header{display:block;margin-bottom:6px}section.ho header h2{font-size:18px}section.ho header .src{font-size:12px;color:#8a8f99}
+section.ho header{display:block;margin-bottom:10px;padding-bottom:10px;border-bottom:3px solid #17181d}section.ho header .no{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:6px;background:#b42318;color:#fff;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}section.ho header h2{margin:0 0 2px;font-size:26px;font-weight:800;line-height:1.25}section.ho header p{font-size:14px}section.ho header .src{font-size:12px;color:#8a8f99}
 .memo.big{padding:10px 12px;border-width:2px;font-size:14.5px}.memo.big b{font-size:15px}
+table.meta{margin:0 0 8px;font-size:14px}table.meta th{width:86px;background:#f3f1ec;color:#3d4250;font-size:12.5px}table.meta td.fn{text-align:left;font-weight:700;word-break:break-all}table.meta td.pgno{width:70px;font-size:16px;font-weight:800;color:#b42318}
+.zoom{margin:0 0 10px;padding:8px 10px;border:1.5px solid #e8988e;border-radius:8px;background:#fff7f6}.zoom>b{display:block;color:#b42318;font-size:14px;margin-bottom:6px}.zoom figure{margin:0 0 8px;break-inside:avoid}.zoom figure:last-child{margin-bottom:0}.zoom figcaption{font-size:12.5px;font-weight:700;color:#5b606b;margin-bottom:3px}.zoom img{display:block;max-width:100%;border:1px solid #d9d6cf;background:#fff}
+.photo .cap{margin:0 0 4px;font-size:12px;color:#5b606b;text-align:left}
 .photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:215mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}
-.sumh{margin:4px 0 8px;font-size:16px}.sumh span{font-size:13px;color:#5b606b;font-weight:600}.sumt td.t{text-align:left;white-space:normal}.sumt td.fl{font-size:11.5px;color:#5b606b;max-width:220px}.sumt td.tx{min-width:200px}.sumt{font-size:12px}.sumt td,.sumt th{padding:3px 5px}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
+.sumh{margin:4px 0 8px;font-size:16px}.sumh span{font-size:13px;color:#5b606b;font-weight:600}.sumt td.t{text-align:left;white-space:normal}.sumt td.fl{font-size:11.5px;color:#5b606b;max-width:220px}.sumt td.tx{min-width:200px}.sumt{font-size:12px}.sumt td,.sumt th{padding:3px 5px}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;white-space:nowrap;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
 td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.ok{color:#13804f;font-weight:700}td.out{color:#b42318;font-weight:700}td.st{font-size:11.5px;color:#5b606b}
 @media print{.bar{display:none}body{padding:0}}`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${sections.join("") || "<p>모을 수정사항이 없어요.</p>"}</body></html>`;
