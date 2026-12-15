@@ -36,7 +36,7 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
   const step = span > 40 ? 5 : 2;
   const bins = Array.from({ length: Math.ceil(span / step) }, (_, i) => ({ lo: low + i * step, count: 0, by: {} }));
   points.forEach(p => { const b = bins[Math.min(bins.length - 1, Math.max(0, Math.floor((p.score - low) / step)))]; b.count += 1; b.by[p.grade || 0] = (b.by[p.grade || 0] || 0) + 1; });
-  const W = 680, H = 236, L = 34, R = 10, T = 50, B = 24, plotH = H - T - B, plotW = W - L - R;
+  const W = 680, H = 200, L = 34, R = 10, T = 46, B = 22, plotH = H - T - B, plotW = W - L - R;
   const rawMax = Math.max(1, ...bins.map(b => b.count));
   const tickStep = [1, 2, 5, 10, 20, 25, 50, 100].find(v => v >= rawMax / 4) || 100;
   const maxCount = Math.ceil(rawMax / tickStep) * tickStep;
@@ -80,13 +80,13 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
 header h1{margin:0;font-size:16pt;font-weight:800;letter-spacing:-.01em}
 header p{margin:2px 0 0;font-size:10pt;color:#4e5968}
 header time{font-size:9.5pt;color:#6b7684;font-variant-numeric:tabular-nums}
-section{margin:0 0 9px;break-inside:avoid}
+section{margin:0 0 7px;break-inside:avoid}
 section.long{break-inside:auto;break-before:page}
 h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:11.5pt;font-weight:800}
 .avgkey{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:9.5pt;font-weight:600;color:#4e5968}.avgkey i{width:18px;border-top:2px dashed #c2410c}.avgkey b{color:#c2410c;font-weight:800}
 h2::before{content:"";width:4px;height:13px;border-radius:2px;background:var(--c,#c2410c)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{border:1px solid #c9d0db;padding:2.5px 6px;text-align:center;vertical-align:middle}
+th,td{border:1px solid #c9d0db;padding:2px 6px;text-align:center;vertical-align:middle}
 th{font-weight:700;font-size:9.5pt;background:var(--h,#f3f5f8)}
 td{font-size:9.5pt}
 thead{display:table-header-group}tr{break-inside:avoid}
