@@ -186,7 +186,7 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
         <div className="kcf-search"><Search size={15} aria-hidden="true" /><input value={clubQ} onChange={e => setClubQ(e.target.value)} placeholder="동아리 · 지도교사 · 장소" aria-label="동아리 찾기" /></div>
         <ul className="kcf-clubs" role="listbox" aria-label="동아리">
           {clubShown.map(c => <li key={c.name}><button type="button" data-kdn-bare role="option" aria-selected={c.name === pickClub} className={!c.teacher ? "is-miss" : ""} onClick={() => setPickClub(c.name)}>
-            <b>{c.name}</b><small>{c.teacher || "지도교사 못 찾음"}</small><em>{c.count[0]}</em>
+            <b>{c.name}</b><small>{c.teacher || "지도교사 못 찾음"}</small><em>{c.count[0]}명</em>
           </button></li>)}
           {!clubShown.length && <li className="kcf-none">찾는 동아리가 없어요.</li>}
         </ul>
@@ -277,7 +277,7 @@ const CSS = `
 .kcf-kpi dt{font-size:13px;color:var(--kdn-ink-soft,#5b606b)}.kcf-kpi dd{margin:0;font-size:17px;font-weight:800}
 .kcf-kpi .warn{border-color:#f0c98a;background:#fffaf0}.kcf-kpi .warn dd{color:#b45309}.kcf-kpi .ok dd{color:#15803d}
 .kcf-md{display:grid;grid-template-columns:232px minmax(0,1fr);gap:12px;align-items:start}
-.kcf-md.is-club{grid-template-columns:280px minmax(0,1fr)}
+.kcf-md.is-club{grid-template-columns:300px minmax(0,1fr)}
 .kcf-md>*{min-width:0}.kcf-search input{width:100%}
 .kcf-rail{position:sticky;top:76px;display:grid;gap:10px;padding:12px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
 .kcf-main{display:grid;gap:10px;align-content:start;min-width:0;padding:12px 14px 14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
@@ -296,14 +296,17 @@ const CSS = `
 .kcf-clsgrid button:hover{background:var(--kdn-surface-2,#f6f5f2)}.kcf-clsgrid button:active{transform:scale(.97)}
 .kcf-clsgrid button.all{grid-column:1/-1;grid-auto-flow:column;gap:6px;justify-content:center;align-items:baseline}
 .kcf-clsgrid button[aria-selected="true"]{background:#0f766e;border-color:#0f766e;color:#fff}.kcf-clsgrid button[aria-selected="true"] small{color:#ccefe9}
-.kcf-clubs{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:min(62vh,600px);overflow:auto;overscroll-behavior:contain}
-.kcf-clubs button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n c" "t c";align-items:center;gap:0 8px;width:100%;padding:7px 10px;border:0;border-radius:9px;background:transparent;color:var(--kdn-ink,#17181d);font:inherit;text-align:left;cursor:pointer;transition:background-color .12s}
-.kcf-clubs b{grid-area:n;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kcf-clubs small{grid-area:t;font-size:13px;color:var(--kdn-ink-soft,#5b606b)}.kcf-clubs .is-miss small{color:#b45309;font-weight:700}
-.kcf-clubs em{grid-area:c;font-style:normal;font-size:14px;font-weight:800;color:var(--kdn-ink-soft,#5b606b)}
+.kcf-clubs{list-style:none;margin:0 -4px;padding:0 4px;display:grid;max-height:min(64vh,640px);overflow:auto;overscroll-behavior:contain}
+.kcf-clubs li+li{border-top:1px solid var(--kdn-line,#eceae5)}
+.kcf-clubs button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n c" "t c";align-items:center;gap:4px 10px;width:100%;padding:10px 10px;border:0;border-radius:10px;background:transparent;color:var(--kdn-ink,#17181d);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.kcf-clubs b{grid-area:n;font-size:15px;font-weight:700;line-height:1.35;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kcf-clubs small{grid-area:t;font-size:13px;line-height:1.35;color:var(--kdn-muted,#8a8f99);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kcf-clubs .is-miss small{color:#b45309;font-weight:700}
+.kcf-clubs em{grid-area:c;min-width:44px;padding:3px 8px;border-radius:99px;background:var(--kdn-surface-2,#f3f2ef);font-style:normal;font-size:13px;font-weight:800;text-align:center;color:var(--kdn-ink-soft,#5b606b);font-variant-numeric:tabular-nums}
 .kcf-clubs button:hover{background:var(--kdn-surface-2,#f6f5f2)}
-.kcf-clubs button[aria-selected="true"]{background:color-mix(in srgb,#0f766e 11%,var(--kdn-surface,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,#0f766e 45%,transparent)}
-.kcf-clubs button[aria-selected="true"] b{color:#115e59}
+.kcf-clubs button:active{transform:scale(.995)}
+.kcf-clubs button[aria-selected="true"]{background:color-mix(in srgb,#0f766e 10%,var(--kdn-surface,#fff));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#0f766e 50%,transparent)}
+.kcf-clubs button[aria-selected="true"] b{color:#115e59}.kcf-clubs button[aria-selected="true"] em{background:#0f766e;color:#fff}
+.kcf-clubs li:has(button[aria-selected="true"])+li,.kcf-clubs li:has(+li button[aria-selected="true"]){border-top-color:transparent}
 .kcf-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
 .kcf-t th,.kcf-t td{border:1px solid var(--kdn-line,#e7e5e0);padding:7px 8px;text-align:center;vertical-align:middle}
 .kcf-t thead th{background:var(--kdn-surface-2,#f6f5f2);font-size:13px;font-weight:800;color:var(--kdn-ink-soft,#5b606b)}
@@ -395,7 +398,7 @@ const CSS = `
 [data-kd-ui="dark"] .kcf-bygrade .g1 thead th{background:#172338!important;color:#93c5fd!important}[data-kd-ui="dark"] .kcf-bygrade .g2 thead th{background:#183330!important;color:#9fe3da!important}[data-kd-ui="dark"] .kcf-bygrade .g3 thead th{background:#33260f!important;color:#fcd38d!important}
 [data-kd-ui="dark"] .kcf-clsgrid button[aria-selected="true"]{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
 [data-kd-ui="dark"] .kcf-clsgrid button[aria-selected="true"] small{color:#0b3b36!important}
-[data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"]{background:#183330!important}
+[data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"]{background:#183330!important}[data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"] em{background:#2a8a80!important;color:#fff!important}
 [data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"] b,[data-kd-ui="dark"] .kcf-t td.club button{color:#7dd3c8!important}
 [data-kd-ui="dark"] .kcf-t thead th.h-club,[data-kd-ui="dark"] .kcf-step dt{background:#183330!important;color:#9fe3da!important}
 [data-kd-ui="dark"] .kcf-t thead th.h-teach{background:#3a2516!important;color:#fdba8c!important}
