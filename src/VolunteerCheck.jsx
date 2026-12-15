@@ -1,9 +1,9 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, findCorrections, isFillerName, mergeReread, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, findCorrections, isFillerName, mergeReread, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
@@ -109,6 +109,8 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const abortRef = useRef(null);
   const docRef = useRef(EMPTY);
   const fileRef = useRef(null);
+  // 확인서 파일 탭의 '수정본 올리기': 어느 파일을 바꿀지 기억해 두고 파일을 고르게 해요
+  const fixRef = useRef(null); const fixTargetRef = useRef(null);
   const neisRef = useRef(null);
 
   useEffect(() => { let alive = true; readStorage(storageKey(year), null).catch(() => LOAD_FAILED).then(value => { if (!alive) return; setLoadFailed(value === LOAD_FAILED); setDoc(value === LOAD_FAILED ? EMPTY : { ...EMPTY, ...(value || {}) }); setLoaded(true); }); return () => { alive = false; }; }, [year]);
@@ -201,7 +203,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
 
   // 확인서 읽기. 이미 저장된 확인서(같은 파일·쪽, 또는 같은 활동·날짜·학생)는 새로 넣지 않고 다시 읽은 값으로 정리해요:
   // 선생님이 고치거나 확인한 줄은 그대로, 나머지 줄은 새로 읽은 값으로, 사진도 새로. PDF 원본도 저장해 나중에 다시 읽을 수 있어요
-  const startScan = async (files, { fromStored = false } = {}) => {
+  const startScan = async (files, { fromStored = false, fixFor = null } = {}) => {
     if (!files?.length) return;
     const list = [...files].filter(f => /\.(pdf|png|jpe?g)$/i.test(f.name));
     if (!list.length) { showToast("PDF나 사진 파일을 올려 주세요."); return; }
@@ -224,6 +226,8 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       const { scanFiles } = await import("./volunteerScan.js");
       const res = await scanFiles(list, { signal: ctrl.signal, onProgress: p => setProgress(p), onForm: rec => {
         const rows = checkWithRoster(rec.rows, people);
+        // 수정본으로 읽을 때는 저장된 확인서에 합치지 않고 모두 검토로 보내요(저장할 때 그 파일의 확인서와 짝지어 바꿔요)
+        if (fixFor) { setPending(cur => [...cur, { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "", fixFor }]); return; }
         const saved = findSavedForm([...docRef.current.forms.filter(f => !merged.some(m => m.id === f.id))], { ...rec, rows });
         if (saved) {
           const { form, rowMap } = mergeReread(saved, { ...rec, rows });
@@ -263,7 +267,17 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     // 손대지 않은 줄은 새로 읽은 값으로(고치거나 확인한 줄은 그대로)
     const existingOf = p => doc.forms.find(o => sig(o) === sig(p) || (p.file && o.file === p.file && o.page === p.page));
     const fresh = [], linked = [], images = [];
-    pending.forEach(p => {
+    // 수정본으로 읽은 것(파일 하나)은 따로: 그 파일의 확인서와 짝지어 바꾸고, 오류 메모는 '조치 완료'로 닫아요
+    const fixPend = pending.filter(p => p.fixFor); const target = fixPend[0]?.fixFor || null;
+    let fixPlan = null, fixForms = [];
+    if (target) {
+      const owns = f => (target.key && f.pdfKey === target.key) || (!f.pdfKey && f.file === target.name);
+      fixForms = fixPend.map(({ preview, fixFor, ...p }) => ({ ...p, rows: p.rows.map(({ crop, box, conf, ...row }) => row) }));
+      fixPlan = planFileFix(doc.forms.filter(owns), fixForms);
+      const memoN = [...fixPlan.pairs.values()].filter(issueOpen).length;
+      if (!window.confirm(`'${target.name}'을(를) 수정본 '${fixPend[0].file || ""}'(으)로 바꿀까요?\n\n· 바꾸는 확인서 ${fixPlan.pairs.size}장${memoN ? `(오류 메모 ${memoN}개는 조치 완료로 닫아요)` : ""}\n· 수정본에만 있는 확인서 ${fixPlan.addOnly.length}장은 새로 넣어요${fixPlan.dropOld.length ? `\n· 수정본에 없는 기존 확인서 ${fixPlan.dropOld.length}장은 지워요` : ""}\n\n맞음 확인한 줄은 학생·시간이 같으면 그대로 둬요.`)) return;
+    }
+    pending.filter(p => !p.fixFor).forEach(p => {
       const old = existingOf(p);
       if (old) {
         const { form, rowMap } = mergeReread(old, p);
@@ -284,11 +298,30 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     images.forEach(im => { const o = fixOf.get(im[0]); if (o) im[0] = o.id; });
     const freshLeft = fresh.filter(f => !fixOf.has(f.id));
     const byId = new Map([...linked.map(f => [f.id, f]), ...replaced]);
-    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur, forms: [...cur.forms.map(f => byId.get(f.id) || f), ...freshLeft.filter(f => !have.has(sig(f)))] }; });
+    const dropIds = new Set();
+    if (fixPlan) {
+      const fixFile = fixPend[0].file || "";
+      fixPend.forEach(p => {
+        const old = fixPlan.pairs.get(p.id); const nf = fixForms.find(f => f.id === p.id);
+        const id = old ? old.id : p.id;
+        if (p.preview || p.rows.some(r => r.crop)) images.push([id, { preview: p.preview || "", rows: Object.fromEntries(p.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
+        if (!old) { freshLeft.push({ ...nf, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: now, by, fixedFrom: target.name }); return; }
+        // 맞음 확인한 줄은 같은 학생·같은 시간이면 확인 그대로
+        const rows = nf.rows.map(r => { const o = old.rows.find(x => x.checked && studentKey(x.grade, x.cls, x.no) === studentKey(r.grade, r.cls, r.no) && Number(x.hours) === Number(r.hours) && !!x.struck === !!r.struck); return o ? { ...r, checked: true, checkedAt: o.checkedAt, checkedBy: o.checkedBy } : r; });
+        const issue = old.issue && (old.issue.text || old.issue.tags?.length) ? (old.issue.done ? old.issue : { ...old.issue, done: true, doneAt: now, doneBy: by || "", fixFile }) : undefined;
+        byId.set(old.id, { ...nf, id: old.id, rows, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: old.savedAt || now, by: old.by || by, fixedAt: now, fixedBy: by || "", fixedFrom: target.name, ...(issue ? { issue } : {}) });
+      });
+      fixPlan.dropOld.forEach(o => dropIds.add(o.id));
+    }
+    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur,
+      forms: [...cur.forms.filter(f => !dropIds.has(f.id)).map(f => byId.get(f.id) || f), ...freshLeft.filter(f => !have.has(sig(f)))],
+      // 바꾼 파일은 목록에서 빼요(원본은 백업처럼 남겨 둬요)
+      pdfs: target ? (cur.pdfs || []).filter(p => !(target.key && p.key === target.key) && !(!target.key && p.name === target.name)) : cur.pdfs }; });
     if (ok && images.length) {
       // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
       for (let i = 0; i < images.length; i += 6) await Promise.all(images.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); }));
     }
+    if (ok && fixPlan) { dropIds.forEach(id => { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); }); showToast(`'${target.name}'을(를) 수정본으로 바꿨어요. 확인서 ${fixPlan.pairs.size}장 바꿈${fixPlan.addOnly.length ? ` · ${fixPlan.addOnly.length}장 새로` : ""}${fixPlan.dropOld.length ? ` · ${fixPlan.dropOld.length}장 지움` : ""}.`); setPending([]); setView("files"); return; }
     if (ok) { showToast(`확인서 ${freshLeft.length}장을 새로 저장했어요.${replaced.size ? ` 수정본 ${replaced.size}장으로 바꾸고 메모를 조치 완료로 닫았어요.` : ""}${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]); setView("students"); }
   };
 
@@ -424,6 +457,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         <span className="kvc-pair is-join"><button type="button" data-kdn-bare className="kvc-btn" onClick={printCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 반별로 나란히 인쇄 · PDF로 저장`}><Printer size={15} /> 결과 PDF</button><button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 나란히 엑셀로`}><Download size={15} /> 결과 엑셀</button></span>
       </div>
       <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg" multiple hidden onChange={e => { startScan(e.target.files); e.target.value = ""; }} />
+      <input ref={fixRef} type="file" accept=".pdf" hidden onChange={e => { const t = fixTargetRef.current; const f = e.target.files?.[0]; e.target.value = ""; if (!t || !f) return; if (pending.length) { showToast("검토 중인 확인서를 먼저 저장하거나 버려 주세요."); return; } showToast(`'${t.name}' 수정본을 읽어요. 검토한 뒤 '검토 끝, 저장'을 누르면 바꿔요.`); startScan([f], { fixFor: { name: t.name, key: t.pdf?.key || "" } }); }} />
       <input ref={neisRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { uploadNeis([...e.target.files]); e.target.value = ""; }} />
     </div>
     {guideOpen && <NeisGuide onClose={() => setGuideOpen(false)} />}
@@ -522,7 +556,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
           </>}
         </section>
       </div>
-      : <FormsView rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
+      : <FormsView rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onFixFile={it => { fixTargetRef.current = it; fixRef.current?.click(); }} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
         focusId={focusForm} onOpenForm={editForm} reviewFocus={reviewFocus} onReview={reviewForm} onMemoRows={memoRows} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
   </div>;
@@ -538,7 +572,7 @@ function findSavedForm(forms, rec) {
 // 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
 const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
 const autoOut = row => row.struck && row.autoStruck && !row.checked && !isFillerName(row.name);
-function FormsView({ reviewFocus, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
+function FormsView({ onFixFile, reviewFocus, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
   const warnCount = pending.reduce((n, f) => n + f.rows.filter(needsCheck).length, 0);
   return <div className="kvc-forms">
     {busy && <div className="kvc-progress" role="status">
@@ -562,7 +596,7 @@ function FormsView({ reviewFocus, onReview, onMemoRows, rosterName = () => "", m
     {failed.length > 0 && shownMode === "todo" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     {shownMode === "todo" && <ReviewBoard year={year} items={todo} done={done} forms={doc.forms} canEdit={canEdit} onPatch={onPatch} rosterName={rosterName} onOpenForm={onOpenForm} focus={reviewFocus} onMemoRows={onMemoRows} />}
     {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
-    {shownMode === "files" && <SavedFiles doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} />}
+    {shownMode === "files" && <SavedFiles doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} onFixFile={onFixFile} />}
     {shownMode === "all" && <FormList onReview={onReview} rosterName={rosterName} year={year} doc={doc} pending={pending} failed={failed} by={by} canEdit={canEdit} focusId={focusId} onPatch={onPatch} onRemove={onRemove} onAddBlank={onAddBlank} />}
     {!pending.length && !doc.forms.length && !busy && <div className="kvc-empty kvc-drop">
       <Upload size={22} /><b>봉사활동 실시 확인서 PDF를 올려 주세요.</b>
@@ -846,7 +880,7 @@ function ReviewBoard({ year, items, done = [], forms = [], canEdit, onPatch, ros
 }
 
 // 저장된 파일 목록: 올린 확인서 파일마다 확인서 수 · 원본 저장 여부 · 올린 날, 원본 열기 · 그 파일만 다시 읽기
-function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFile }) {
+function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFile, onFixFile }) {
   const [opening, setOpening] = useState("");
   const names = new Map();
   (doc.pdfs || []).forEach(p => names.set(p.name, { name: p.name, pdf: p, forms: 0, at: p.at, by: p.by }));
@@ -881,6 +915,7 @@ function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFil
       <td className="dt">{fmtDate(it.at)}{it.by && <small>{it.by}</small>}</td>
       <td className="do"><div className="kvf-acts">{it.pdf && <><button type="button" data-kdn-bare className="kvt-btn sm" disabled={opening === it.pdf.key} onClick={() => open(it.pdf)} title="원본 PDF 내려받기">{opening === it.pdf.key ? <Loader2 size={13} className="spin" /> : <Download size={13} />} 열기</button>
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn sm" disabled={busy} onClick={() => onRereadOne(it.pdf)} title="이 파일만 다시 읽기(고치거나 확인한 줄은 그대로)"><RotateCcw size={13} /> 다시 읽기</button>}</>}
+        {canEdit && onFixFile && <button type="button" data-kdn-bare className="kvt-btn sm" disabled={busy} onClick={() => onFixFile(it)} title="고쳐 받은 확인서 PDF로 이 파일을 바꿔요. 이 파일 확인서의 오류 메모는 조치 완료로 닫혀요"><FilePen size={13} /> 수정본 올리기</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvc-icon" disabled={busy} onClick={() => onRemoveFile(it)} aria-label={`${it.name} 지우기`} title="파일과 그 확인서 지우기"><Trash2 size={15} /></button>}</div></td>
     </tr>)}</tbody>
   </table></div></div>;
@@ -1705,6 +1740,6 @@ const CSS = `
 .kvf-t td.n{white-space:nowrap}.kvf-t td.n .kvf-pend{display:flex;width:max-content;margin:4px auto 0;padding:2px 8px}.kvf-t col.c-n{width:96px}
 .kvf-t td.n small{display:inline;margin-left:1px;font-size:12px;font-weight:600;color:var(--kdn-muted)}
 .kvf-t td.dt small{display:block;font-size:12px;color:var(--kdn-muted)}
-.kvf-t td.do>*{margin:0}.kvf-t td{padding-top:7px!important;padding-bottom:7px!important}.kvf-t col.c-do{width:240px}.kvf-t td.dt small{display:inline;margin-left:4px}
+.kvf-t td.do>*{margin:0}.kvf-t td{padding-top:7px!important;padding-bottom:7px!important}.kvf-t col.c-do{width:350px}.kvf-t col.c-st{width:120px}.kvf-acts .kvt-btn{white-space:nowrap}.kvf-t td.dt small{display:inline;margin-left:4px}
 .kvn-t col.c-cls{width:80px}.kvn-t col.c-do{width:110px}.kvn-t td.fn svg{color:#1d7a46}.kvn-t td.fn span{font-weight:600}
 `;
