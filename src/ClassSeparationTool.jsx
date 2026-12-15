@@ -264,6 +264,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
   const [viewClass, setViewClass] = React.useState(() => ownClass || tabs[0] || 0);
   const [data, setData] = React.useState({});
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false); // 못 읽었으면 빈칸처럼 보이지 않게 안내만 띄우고 저장을 막아요
   const [mode, setMode] = React.useState("edit");
   const [sid, setSid] = React.useState("");
   const [draft, setDraft] = React.useState([]);
@@ -314,8 +315,9 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
   const [printOpen, setPrintOpen] = React.useState(false);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const pairs = await Promise.all(classes.map(async c => [c, await readStorage(separationKey(year, GRADE, c), emptyData())]));
+    setLoading(true); setFailed(false);
+    const pairs = await Promise.all(classes.map(async c => [c, await readStorage(separationKey(year, GRADE, c), emptyData(), { throwOnError: true })])).catch(() => null);
+    if (!pairs) { setFailed(true); setLoading(false); return; }
     setData(Object.fromEntries(pairs.map(([c, value]) => [c, value && typeof value === "object" ? value : emptyData()])));
     setLoading(false);
   }, [classes.join(","), year]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -485,16 +487,16 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
         <button type="button" data-kdn-bare role="tab" aria-selected={mode === "summary"} className={mode === "summary" ? "is-on" : ""} onClick={() => setMode("summary")}>{canViewAll ? "전체 현황" : "우리 반 현황"}</button>
       </div>
       <div className="acts">
-        <button type="button" className="kcs-btn" onClick={() => exportXlsx("class")} disabled={loading || !viewClass}><Download size={15} />{viewClass}반 엑셀</button>
-        {canViewAll && <button type="button" className="kcs-btn" onClick={() => exportXlsx("all")} disabled={loading}><Download size={15} />전체 엑셀(학교 양식)</button>}
-        {canEditAll && <button type="button" className="kcs-btn" onClick={() => importRef.current?.click()} disabled={loading || busy}><Upload size={15} />엑셀로 한 번에 넣기</button>}
+        <button type="button" className="kcs-btn" onClick={() => exportXlsx("class")} disabled={loading || failed || !viewClass}><Download size={15} />{viewClass}반 엑셀</button>
+        {canViewAll && <button type="button" className="kcs-btn" onClick={() => exportXlsx("all")} disabled={loading || failed}><Download size={15} />전체 엑셀(학교 양식)</button>}
+        {canEditAll && <button type="button" className="kcs-btn" onClick={() => importRef.current?.click()} disabled={loading || failed || busy}><Upload size={15} />엑셀로 한 번에 넣기</button>}
         <input ref={importRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; readImport(f); }} />
-        <button type="button" className="kcs-btn" onClick={() => setPrintOpen(true)} disabled={loading}><Printer size={15} />현황 인쇄·PDF</button>
+        <button type="button" className="kcs-btn" onClick={() => setPrintOpen(true)} disabled={loading || failed}><Printer size={15} />현황 인쇄·PDF</button>
       </div>
     </section>
     {printOpen && <SeparationPrintDialog classes={tabs} defaultClasses={canViewAll ? tabs : [viewClass]} canOverview={canViewAll && tabs.length > 1} onClose={() => setPrintOpen(false)} onPrint={printStatus} />}
 
-    {loading ? <div className="kcs-empty"><Loader2 size={16} className="spin" /> 불러오는 중입니다.</div> : mode === "edit" ? <>
+    {loading ? <div className="kcs-empty"><Loader2 size={16} className="spin" /> 불러오는 중입니다.</div> : failed ? <div className="kcs-empty" role="alert"><b>분리희망 자료를 불러오지 못했어요.</b> 저장된 자료는 그대로예요. <button type="button" className="kcs-btn" onClick={load}>다시 불러오기</button></div> : mode === "edit" ? <>
       {tabs.length > 1 && <section className="kcs-classbar"><small>반 선택 · 초록 막대 = 입력한 학생 비율 · 빨간 표시 = 그 반 학생이 들어간 분리 관계 수</small><div className="kcs-classes" role="tablist" aria-label="반 선택">{classStats.map(s => <button key={s.c} type="button" data-kdn-bare role="tab" aria-selected={s.c === viewClass} className={s.c === viewClass ? "is-on" : ""} onClick={() => changeClass(s.c)}><span className="top"><b>{s.c}반</b>{s.total > 0 && <em className="rel" title="이 반 학생이 들어간 분리 관계">관계 {s.total}</em>}</span><span className="prog" aria-hidden="true"><i style={{ width: `${s.size ? Math.min(100, (s.filled / s.size) * 100) : 0}%` }} /></span><span className="sub">{s.filled ? `입력 ${s.filled} / ${s.size}명` : `입력 전 · ${s.size}명`}</span></button>)}</div></section>}
       <div className={`kcs-split${sid ? " has-sel" : ""}`}>
         <nav className="kcs-list" aria-label={`${viewClass}반 학생`}>

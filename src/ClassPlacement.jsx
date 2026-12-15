@@ -67,31 +67,35 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   const input = React.useRef(null);
   const me = { id: String(actor?.id || actor?.name || "me"), name: String(actor?.name || "선생님") };
   const [loadFailed, setLoadFailed] = React.useState(false);
+  const [reload, setReload] = React.useState(0);
   const oldClasses = React.useMemo(() => Array.from(new Set(Object.values(roster || {}).map(s => Number(s?.class)).filter(Boolean))).sort((a, b) => a - b), [roster]);
 
   React.useEffect(() => {
     let on = true;
+    const must = { throwOnError: true };
     Promise.all([
-      readStorage(placementKey(year, grade), null).catch(() => LOAD_FAILED),
-      readStorage(placementReviewKey(year, grade), null).catch(() => null),
-      Promise.all(oldClasses.map(async c => [c, await readStorage(separationKey(year, String(grade), c), { entries: {} }).catch(() => ({ entries: {} }))])),
-      readStorage(enrollmentKey(year, grade), { entries: {} }).catch(() => ({ entries: {} })),
-    ]).then(([p, r, seps, en]) => {
+      readStorage(placementKey(year, grade), null, must),
+      readStorage(placementReviewKey(year, grade), null, must),
+      Promise.all(oldClasses.map(async c => [c, await readStorage(separationKey(year, String(grade), c), { entries: {} }, must)])),
+      readStorage(enrollmentKey(year, grade), { entries: {} }, must),
+    ]).catch(() => LOAD_FAILED).then(result => {
       if (!on) return;
+      // 하나라도 못 읽었으면(네트워크 등) '결과 없음'으로 보이지 않게 안내만 띄우고, 저장도 하지 않아요
+      setLoadFailed(result === LOAD_FAILED);
+      if (result === LOAD_FAILED) { setPlacement(null); return; }
+      const [p, r, seps, en] = result;
       setEnroll({ entries: en?.entries || {} });
-      // 반편성 결과를 못 읽었으면(네트워크 등) 파일을 새로 올려도 저장하지 않아요(빈 화면 기준으로 덮어쓰지 않게)
-      setLoadFailed(p === LOAD_FAILED);
-      setPlacement(p === LOAD_FAILED ? null : normalizePlacement(p, roster));
+      setPlacement(normalizePlacement(p, roster));
       setReview({ students: r?.students || {}, classes: r?.classes || {}, groups: r?.groups || [] });
       setSepData(Object.fromEntries(seps));
     });
     return () => { on = false; };
-  }, [year, oldClasses.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [year, oldClasses.join(","), reload]); // eslint-disable-line react-hooks/exhaustive-deps
   // 분리희망 입력에서 고친 내용이 확인 화면에 바로 반영되게 다시 읽어요
   React.useEffect(() => {
     if (view === "sep" || !oldClasses.length) return;
     let on = true;
-    Promise.all(oldClasses.map(async c => [c, await readStorage(separationKey(year, String(grade), c), { entries: {} }).catch(() => ({ entries: {} }))])).then(seps => on && setSepData(Object.fromEntries(seps)));
+    Promise.all(oldClasses.map(async c => [c, await readStorage(separationKey(year, String(grade), c), { entries: {} }, { throwOnError: true })])).then(seps => on && setSepData(Object.fromEntries(seps))).catch(() => on && showToast("분리희망을 새로 불러오지 못해 전에 읽은 내용으로 보여 드려요.", "error"));
     return () => { on = false; };
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -255,6 +259,8 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   };
 
   if (placement === undefined) return <div className="kpl"><style>{CSS}</style><p className="kpl-nil"><Loader2 size={15} className="spin" /> 불러오는 중이에요.</p></div>;
+
+  if (loadFailed) return <div className="kpl"><style>{CSS}</style><div className="kpl-empty kpl-failed" role="alert"><AlertTriangle size={20} /><b>반편성 자료를 불러오지 못했어요.</b><span>저장된 자료는 그대로예요. 인터넷 연결을 확인하고 다시 불러와 주세요.</span><button type="button" className="kpl-btn pri" onClick={() => { setPlacement(undefined); setLoadFailed(false); setReload(n => n + 1); }}><RotateCcw size={15} /> 다시 불러오기</button></div></div>;
 
   const head = <section className="kpl-head">
     <div className="t"><b>{year + 1}학년도 {nextGrade}학년 반편성</b><small>{placement ? `${placement.fileName || "반편성 결과"} · ${fmt(placement.at)} ${placement.by} 반영 · 학생 ${Object.keys(placement.students).length}명${placement.moves?.length ? ` · 이동 ${placement.moves.length}건` : ""}` : canManage ? "반편성 프로그램 결과 엑셀(학생배정현황 시트)을 올리면 새 반 명단·이동·분리희망 확인을 할 수 있어요." : "관리자·학년부장이 반편성 결과를 올리면 여기서 볼 수 있어요."}</small></div>
@@ -1322,6 +1328,7 @@ const CSS = `
 .kpl-ttv .sem .sub{display:flex;justify-content:space-between;gap:4px;padding:2px 0;border-bottom:1px dotted #e2e8f0;text-align:left}.kpl-ttv .sem .sub:last-child{border-bottom:0}.kpl-ttv .sem .sub i{font-style:normal;font-weight:800;color:#64748b;font-variant-numeric:tabular-nums}
 .kpl-ttv ul.bad{list-style:none;margin:0;padding:8px 10px;border-radius:10px;background:#fff5f5;border:1px solid #fecaca;display:grid;gap:4px;font-size:13px}.kpl-ttv ul.bad em{font-style:normal;margin-left:6px;padding:1px 8px;border-radius:6px;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:700}.kpl-ttv ul.bad small{color:#64748b}
 @media (max-width:760px){.kpl-views.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpl-failed{display:grid;justify-items:center;gap:8px}.kpl-failed b{font-size:16px;color:var(--kdn-ink,#1f2430)}
 .kpl-empty{margin:0;padding:28px;border-radius:16px;border:1px dashed var(--kdn-line,#cbd5e1);text-align:center;font-size:14px;color:var(--kdn-muted,#64748b)}
 
 /* 조합 그룹 */

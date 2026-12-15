@@ -2143,6 +2143,25 @@ export default function App() {
   const canUseMockAnalysis = !!(loggedInAdmin || ((loggedInTeacher || loggedInDepartment) && (staffGradeAccessList || []).length && featureAllowed(loggedInTeacher || { ...loggedInDepartment, accountType: "department" }, "mockAnalysis")));
   const overlayUserKey = loggedInStudent ? `student_${loggedInStudent.sid || loggedInStudent.id || ""}` : (loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? (loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared") : "";
   const paletteStudents = staffWorkspaceEnabled ? Object.entries(roster || {}).map(([sid, info]) => ({ sid, name: info?.name, class: info?.class, number: info?.number })).filter(student => student.name) : [];
+  const openZone = (mode, extra = {}) => { setTeacherZoneRequest({ mode, ...extra, at: Date.now() }); switchSection("teacherZone"); };
+  // 반편성·분리희망을 볼 수 있는 학년(관리자는 모두, 부서는 맡은 학년, 선생님은 그 학년 담임·부장)
+  const placementGradesOf = ["1", "2"].filter(g => loggedInAdmin || (loggedInDepartment && (!departmentGradeAccess(loggedInDepartment).length || departmentGradeAccess(loggedInDepartment).includes(g))) || (loggedInTeacher && teacherRoleGrade(loggedInTeacher) === g && ["homeroom", "gradeHead"].includes(normalizedTeacherRole(loggedInTeacher))));
+  const zoneStaff = !!(loggedInAdmin || loggedInTeacher || loggedInDepartment);
+  // 선생님 ZONE 안의 업무: 왼쪽 메뉴와 같은 권한으로 빠른 찾기에 나와요
+  const zoneMenus = !canSeeTeacherZone ? [] : [
+    { key: "z-grades", label: "성적 산출", sub: "선생님 ZONE · 지필 · 수행 · 반영비율 · 등급", run: () => openZone("grades") },
+    { key: "z-notice", label: "공지·수업자료", sub: "선생님 ZONE · 학급 · 과목 공지 쓰기", run: () => openZone("notice") },
+    ...(loggedInAdmin || loggedInTeacher ? [{ key: "z-stamps", label: "수업 포트폴리오", sub: "선생님 ZONE", run: () => openZone("stamps") }] : []),
+    ...(placementGradesOf.includes("2") ? [{ key: "z-contacts", label: "학생 비상연락망", sub: "선생님 ZONE · 2학년 연락처", run: () => { setGrade("2"); openZone("contacts"); } }] : []),
+    ...(placementGradesOf.length ? [{ key: "z-placement", label: "반편성·분리희망", sub: "선생님 ZONE", run: () => openZone("placement") }] : []),
+    ...(zoneStaff ? [
+      { key: "z-records", label: "생기부 작성", sub: "선생님 ZONE · 세특 · 자율 · 진로 · 행발", run: () => openZone("records") },
+      { key: "z-rec-volunteer", label: "봉사활동", sub: "생기부 작성 › 확인서 점검 · 나이스 대조", run: () => openZone("records", { recordTab: "volunteer" }) },
+      { key: "z-rec-club", label: "동아리", sub: "생기부 작성 › 학생별 동아리 · 지도교사", run: () => openZone("records", { recordTab: "club" }) },
+      { key: "z-rec-check", label: "생기부 점검", sub: "생기부 작성 › 엑셀로 한 번에 점검", run: () => openZone("records", { recordTab: "check" }) },
+      { key: "z-handover", label: "업무 인수인계", sub: "선생님 ZONE", run: () => openZone("handover") },
+    ] : []),
+  ];
   const paletteMenus = [
     { key: "home", label: "대시보드", sub: "처음 화면", run: () => switchSection("home") },
     { key: "grades", label: "성적 · 진학", sub: "학생 성적 리포트 · 진학 상담", run: () => switchSection("grades") },
@@ -2152,6 +2171,7 @@ export default function App() {
     ...(loggedInAdmin ? [{ key: "admin", label: "관리자", sub: "데이터 · 계정·권한 · 학사일정", run: () => switchSection("admin") }] : []),
     ...teacherTools.filter(tool => tool.key !== "class").map(tool => ({ key: `tool-${tool.key}`, label: tool.label, sub: "성적 · 진학", run: () => openTeacherTool(tool.key) })),
     ...STUDENT_WORKSPACE_VIEWS.filter(([view]) => view !== "grades" && view !== "timetable").map(([view, label]) => ({ key: `view-${view}`, label, sub: "학생 작업 탭", run: () => changeStudentWorkspaceView(view) })),
+    ...zoneMenus,
     { key: "calendar", label: "학사일정", sub: "달력 · 내 일정", run: () => fireOverlay("kd:calendar") },
     ...(!loggedInStudent ? [{ key: "links", label: "업무 바로가기", sub: "나이스 · 에듀파인", run: () => fireOverlay("kd:quicklinks") }] : []),
     { key: "feedback", label: "건의 · 버그 보내기", sub: "관리자에게", run: () => fireOverlay("kd:feedback") },
@@ -2161,7 +2181,7 @@ export default function App() {
     ] : []),
   ];
   // 모바일 '더보기' 창 묶음: 아래 탭에 없는 메뉴(진학 상담·교사용 분석·선생님 ZONE·그 밖)
-  const zoneGo = mode => () => { setTeacherZoneRequest({ mode, at: Date.now() }); switchSection("teacherZone"); };
+  const zoneGo = mode => () => openZone(mode);
   const mobileMoreSections = [
     ...(loggedInStudent && !staffWorkspaceEnabled ? [
       { title: "진학", items: [["consultation", "관심대학 · 상담"]].map(([tab, label]) => ({ key: `st-${tab}`, label, run: () => { setStudentGradeTabHint(tab); setGradeTabRequest(current => ({ tab, nonce: current.nonce + 1, preset: "" })); switchSection("grades"); } })) },
@@ -2282,7 +2302,7 @@ export default function App() {
         {overlayUserKey && !siteNoticeOpen && <PatchNotesPopup userKey={overlayUserKey} audience={loggedInStudent ? "student" : "staff"} onDone={() => setPatchPopupDone(true)} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && !loggedInAdmin && canUseMockAnalysis && gdb?.mockData && <MockUploadPopup mockData={gdb.mockData} userKey={overlayUserKey}
           onOpen={latest => { const year = new Date().getFullYear(); const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
-        {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = ["1", "2"].filter(g => loggedInAdmin || (loggedInDepartment && (!departmentGradeAccess(loggedInDepartment).length || departmentGradeAccess(loggedInDepartment).includes(g))) || (loggedInTeacher && teacherRoleGrade(loggedInTeacher) === g && ["homeroom", "gradeHead"].includes(normalizedTeacherRole(loggedInTeacher)))); return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
+        {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = placementGradesOf; return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
         {patchPopupDone && loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={() => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
@@ -2423,7 +2443,7 @@ export default function App() {
                 />
               : <div style={styles.warnBanner}><AlertTriangle size={14} /> {grade}학년 학생 시간표 조회 권한이 없습니다.</div>)}
             {tab === "classPrint" && (canViewStudentTimetableTools
-              ? <ClassPrintView key={scopeKey} roster={roster} build={buildPersonalTimetable} hasAnyData={hasAnyData} onLogout={(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? null : () => { setClassAuthed(false); saveSession({ classViewId: null }); }} />
+              ? <ClassPrintView key={scopeKey} selectedSid={staffWorkspaceEnabled ? selectedStudentSid : undefined} onSelectStudent={staffWorkspaceEnabled ? updateSelectedStudentSid : undefined} onClearStudent={staffWorkspaceEnabled ? () => updateSelectedStudentQuery("") : undefined} roster={roster} build={buildPersonalTimetable} hasAnyData={hasAnyData} onLogout={(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? null : () => { setClassAuthed(false); saveSession({ classViewId: null }); }} />
               : <div style={styles.warnBanner}><AlertTriangle size={14} /> {grade}학년 학생 시간표 조회 권한이 없습니다.</div>)}
             {tab === "subjectGroup" && (canViewStudentTimetableTools
               ? <SubjectGroupView key={scopeKey} roster={roster} enrollments={enrollments} hasAnyData={hasAnyData} announcements={announcements} />
@@ -3397,7 +3417,7 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계를 불러오는 중입니다."><Handover onAddToPlanner={plannerOwner ? draft => { setPlannerDraft({ ...draft, nonce: Date.now() }); openWorkspaceMode("planner"); } : null} actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && visitedWorkspaceModes.includes("records") && <div style={{ display: workspaceMode === "records" ? "block" : "none" }} aria-hidden={workspaceMode !== "records"}>
-      <DeferredPanel label="생기부 작성를 불러오는 중입니다."><RecordWriter teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
+      <DeferredPanel label="생기부 작성를 불러오는 중입니다."><RecordWriter tabRequest={modeRequest} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
         legacy={canUseGradeDepartmentTools ? <GradeDepartmentTools view="records" db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /> : null} /></DeferredPanel>
     </div>}
   </div>;
@@ -4752,16 +4772,22 @@ function StudentView({
   );
 }
 
-function ClassPrintView({ roster, build, hasAnyData, onLogout }) {
+function ClassPrintView({ roster, build, hasAnyData, onLogout, selectedSid, onSelectStudent, onClearStudent }) {
   const classes = useMemo(() => Array.from(new Set(Object.values(roster).map(r => r.class))).sort((a, b) => a - b), [roster]);
   const [sel, setSel] = useState(null);
   const [printPerPage, setPrintPerPage] = useState(1);
   const [printPaper, setPrintPaper] = useState("A4");
   // 화면에서는 고른 학생 한 명만 미리 보여 주고(세로로 수십 장 쌓이지 않게), 인쇄할 때는 반 전체가 나와요.
   const [previewSid, setPreviewSid] = useState("");
-  useEffect(() => { if (classes.length && (sel === null || !classes.includes(sel))) setSel(classes[0]); }, [classes]); // eslint-disable-line
+  // 위쪽에서 고른 학생과 본문을 맞춰요: 학생을 고르면 그 반·그 학생으로, 여기서 다른 반을 누르면 위쪽 선택을 비워요
+  const selectedClass = selectedSid ? roster[selectedSid]?.class : undefined;
+  useEffect(() => { if (selectedClass === undefined) return; setSel(selectedClass); setPreviewSid(String(selectedSid)); }, [selectedSid, selectedClass]);
+  const pickClass = c => { setSel(c); if (c === selectedClass) { setPreviewSid(String(selectedSid)); return; } setPreviewSid(""); if (selectedSid) onClearStudent?.(); };
+  const pickPreview = id => { setPreviewSid(id); onSelectStudent?.(id); };
+  useEffect(() => { if (classes.length) setSel(current => (current === null || !classes.includes(current) ? classes[0] : current)); }, [classes]);
   const students = useMemo(() => Object.entries(roster).filter(([, s]) => s.class === sel).sort((a, b) => a[1].number - b[1].number), [roster, sel]);
   const printableStudents = useMemo(() => students.map(([id]) => ({ id, result: build(id) })).filter(item => item.result), [students, build]);
+  const shownSid = printableStudents.some(item => item.id === previewSid) ? previewSid : printableStudents[0]?.id;
   const printPages = useMemo(() => {
     const size = printPerPage === 2 ? 2 : 1;
     const pages = [];
@@ -4779,7 +4805,7 @@ function ClassPrintView({ roster, build, hasAnyData, onLogout }) {
           </div>
           {onLogout && <button style={styles.secondaryBtn} onClick={onLogout}>로그아웃</button>}
         </div>
-        <div style={styles.classChips}>{classes.map(c => <button key={c} onClick={() => setSel(c)} style={{ ...styles.classChip, ...(sel === c ? styles.classChipActive : {}) }}>{c}반</button>)}</div>
+        <div style={styles.classChips}>{classes.map(c => <button key={c} onClick={() => pickClass(c)} style={{ ...styles.classChip, ...(sel === c ? styles.classChipActive : {}) }}>{c}반</button>)}</div>
         {sel != null && <div style={{...styles.printBar,alignItems:"center",flexWrap:"wrap"}}>
           <div style={{ color: "#8a8578", fontSize: 13 }}>{sel}반 학생 {students.length}명</div>
           <div className="class-print-layout-control">
@@ -4794,9 +4820,9 @@ function ClassPrintView({ roster, build, hasAnyData, onLogout }) {
           </div>
           <button type="button" style={styles.printBtn} onClick={() => printTimetableDocument(printPaper)}><Printer size={14} /> {sel}반 전체 인쇄</button>
         </div>}
-        {sel != null && isNewUi() && printableStudents.length > 0 && <div className="kdc-pick" role="group" aria-label="미리 볼 학생">{printableStudents.map(item => { const info = roster[item.id] || {}; const on = (previewSid || printableStudents[0].id) === item.id; return <button key={item.id} type="button" data-kdn-bare aria-pressed={on} onClick={() => setPreviewSid(item.id)}><em>{info.number}</em>{info.name || item.id}</button>; })}</div>}
+        {sel != null && isNewUi() && printableStudents.length > 0 && <div className="kdc-pick" role="group" aria-label="미리 볼 학생">{printableStudents.map(item => { const info = roster[item.id] || {}; const on = shownSid === item.id; return <button key={item.id} type="button" data-kdn-bare aria-pressed={on} onClick={() => pickPreview(item.id)}><em>{info.number}</em>{info.name || item.id}</button>; })}</div>}
       </div>
-      <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}${isNewUi() && page.some(item => item.id === (previewSid && printableStudents.some(x => x.id === previewSid) ? previewSid : printableStudents[0]?.id)) ? " is-preview" : ""}`}>
+      <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}${isNewUi() && page.some(item => item.id === shownSid) ? " is-preview" : ""}`}>
         {page.map(item => <div key={item.id} className="class-print-slot"><TimetableCard result={item.result} sid={item.id} /></div>)}
         {printPerPage===2 && page.length===1 && <div className="class-print-slot is-empty" aria-hidden="true"/>}
       </section>)}</div>

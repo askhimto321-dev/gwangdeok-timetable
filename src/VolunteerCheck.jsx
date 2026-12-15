@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, findCorrections, unreadReason, isFillerName, mergeReread, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
@@ -95,6 +95,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [doc, setDoc] = useState(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [view, setView] = useState("students");
   const [pending, setPending] = useState([]); // 방금 읽은 확인서(검토 뒤 저장)
   const [progress, setProgress] = useState(null);
@@ -114,9 +115,11 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const fixScanRef = useRef(null); // 수정본을 끝까지 읽었는지(못 읽은 쪽이 있으면 기존 확인서를 지우지 않아요)
   const neisRef = useRef(null);
 
-  useEffect(() => { let alive = true; readStorage(storageKey(year), null).catch(() => LOAD_FAILED).then(value => { if (!alive) return; setLoadFailed(value === LOAD_FAILED); setDoc(value === LOAD_FAILED ? EMPTY : { ...EMPTY, ...(value || {}) }); setLoaded(true); }); return () => { alive = false; }; }, [year]);
+  useEffect(() => { let alive = true; setLoaded(false); readStorage(storageKey(year), null, { throwOnError: true }).catch(() => LOAD_FAILED).then(value => { if (!alive) return; setLoadFailed(value === LOAD_FAILED); setDoc(value === LOAD_FAILED ? EMPTY : { ...EMPTY, ...(value || {}) }); setLoaded(true); }); return () => { alive = false; }; }, [year, reload]);
   useEffect(() => () => { abortRef.current?.abort(); import("./volunteerScan.js").then(m => m.closeScanner()).catch(() => {}); }, []);
 
+  // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
+  const saveImages = async list => { for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); })); };
   const save = async patch => {
     if (loadFailed) { showToast("저장소를 못 읽어 저장하지 않았어요. 새로고침해 주세요."); return false; }
     const res = await updateStorage(storageKey(year), EMPTY, cur => patch({ ...EMPTY, ...(cur || {}) }));
@@ -222,7 +225,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       }
       if (added.length) await save(cur => ({ ...cur, pdfs: [...(cur.pdfs || []), ...added] }));
     } else list.forEach(f => { if (f.kdKey) pdfKeyOf[f.name] = f.kdKey; });
-    const merged = []; // [{ id, form, imgs }]
+    const merged = []; // [{ id, rec }] 저장된 확인서에 합칠 쪽(합치기는 저장하는 순간의 최신 확인서에)
     if (fixFor) fixScanRef.current = { done: false };
     try {
       const { scanFiles } = await import("./volunteerScan.js");
@@ -232,19 +235,17 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         if (fixFor) { setPending(cur => [...cur, { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "", fixFor }]); return; }
         const saved = findSavedForm([...docRef.current.forms.filter(f => !merged.some(m => m.id === f.id))], { ...rec, rows });
         if (saved) {
-          const { form, rowMap } = mergeReread(saved, { ...rec, rows });
-          const imgs = { preview: rec.preview || "", rows: {} };
-          form.rows.forEach((r, i) => { const ni = rowMap[i]; const crop = ni != null ? rows[ni]?.crop : null; if (crop) imgs.rows[i] = crop; });
-          merged.push({ id: saved.id, form: { ...form, hasImg: true, pdfKey: pdfKeyOf[rec.file] || saved.pdfKey || "", file: rec.file || saved.file, page: rec.page || saved.page }, imgs });
+          merged.push({ id: saved.id, rec: { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "" } });
           return;
         }
         setPending(cur => [...cur, { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "" }]);
       } });
       if (merged.length) {
-        for (let i = 0; i < merged.length; i += 6) await Promise.all(merged.slice(i, i + 6).map(m => { imgCache.set(imgKey(year, m.id), Promise.resolve(m.imgs)); return writeStorage(imgKey(year, m.id), m.imgs).catch(() => null); }));
-        const byId = new Map(merged.map(m => [m.id, m.form]));
-        await save(cur => ({ ...cur, forms: cur.forms.map(f => byId.has(f.id) ? byId.get(f.id) : f) }));
-        showToast(`저장된 확인서 ${merged.length}장을 다시 읽어 정리했어요(사진 붙임). 고치거나 확인한 줄은 그대로예요.`);
+        const imgsOf = new Map();
+        const changes = new Map(merged.map(m => [m.id, { build: cur => { const { form, imgs } = applyReread(cur, m.rec); if (imgs) imgsOf.set(m.id, imgs); return form; } }]));
+        const ok = await save(cur => ({ ...cur, forms: applyFormChanges(cur.forms, changes) }));
+        if (ok) await saveImages([...imgsOf]);
+        if (ok) showToast(`저장된 확인서 ${merged.length}장을 다시 읽어 정리했어요(사진 붙임). 고치거나 확인한 줄은 그대로예요.`);
       }
       if (fixFor) fixScanRef.current = { done: true, stopped: !!res.stopped, failed: res.failed || [] };
       setFailed(res.failed || []);
@@ -269,7 +270,8 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     // 이미 저장된 확인서와 같은 것(같은 내용·날짜·학생)은 새로 넣지 않고 그 확인서에 이어 붙여요: 원본 PDF · 사진 · 파일 이름,
     // 손대지 않은 줄은 새로 읽은 값으로(고치거나 확인한 줄은 그대로)
     const existingOf = p => doc.forms.find(o => sig(o) === sig(p) || (p.file && o.file === p.file && o.page === p.page));
-    const fresh = [], linked = [], images = [];
+    const fresh = [], linked = [], images = [], linkedImgs = new Map();
+    const bare = ({ preview, fixFor, ...form }) => ({ ...form, rows: form.rows.map(({ crop, box, conf, ...row }) => row) });
     // 수정본으로 읽은 것(파일 하나)은 따로: 그 파일의 확인서와 짝지어 바꾸고, 오류 메모는 '조치 완료'로 닫아요
     const fixPend = pending.filter(p => p.fixFor); const target = fixPend[0]?.fixFor || null;
     let fixPlan = null, fixForms = [], keepOld = false;
@@ -289,10 +291,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     pending.filter(p => !p.fixFor).forEach(p => {
       const old = existingOf(p);
       if (old) {
-        const { form, rowMap } = mergeReread(old, p);
-        const rows = {}; form.rows.forEach((r, i) => { const ni = rowMap[i]; const crop = ni != null ? p.rows[ni]?.crop : null; if (crop) rows[i] = crop; });
-        linked.push({ ...form, hasImg: !!(p.preview || Object.keys(rows).length) || old.hasImg, pdfKey: p.pdfKey || old.pdfKey || "", file: p.file || old.file, page: p.page || old.page });
-        if (p.preview || Object.keys(rows).length) images.push([old.id, { preview: p.preview || "", rows }]);
+        linked.push([old.id, { build: cur => { const { form, imgs } = applyReread(cur, p); if (imgs) linkedImgs.set(old.id, imgs); return form; }, lost: { ...bare(p), savedAt: Date.now(), by } }]);
         return;
       }
       const { preview, ...form } = p;
@@ -303,10 +302,10 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     const fixOf = findCorrections(doc.forms, fresh, issueOpen);
     if (fixOf.size && !window.confirm(`수정본으로 보이는 확인서가 ${fixOf.size}장 있어요.\n${[...fixOf.values()].slice(0, 5).map(o => `· ${o.content || "활동명 없음"} (${o.file || ""} ${o.page || ""}쪽)`).join("\n")}\n\n기존 확인서를 수정본으로 바꾸고 오류 메모를 '조치 완료'로 닫을까요?\n(취소하면 새 확인서로 따로 저장해요)`)) fixOf.clear();
     const now = Date.now();
-    const replaced = new Map([...fixOf].map(([nid, o]) => { const nf = fresh.find(f => f.id === nid); return [o.id, { ...nf, id: o.id, issue: { ...o.issue, done: true, doneAt: now, doneBy: by || "", fixFile: nf.file || "" }, reviewed: null }]; }));
+    const replaced = new Map([...fixOf].map(([nid, o]) => { const nf = fresh.find(f => f.id === nid); const build = cur => ({ ...nf, id: o.id, issue: { ...(cur.issue || o.issue), done: true, doneAt: now, doneBy: by || "", fixFile: nf.file || "" }, reviewed: null }); return [o.id, { build, lost: build(o) }]; }));
     images.forEach(im => { const o = fixOf.get(im[0]); if (o) im[0] = o.id; });
     const freshLeft = fresh.filter(f => !fixOf.has(f.id));
-    const byId = new Map([...linked.map(f => [f.id, f]), ...replaced]);
+    const changes = new Map([...linked, ...replaced]);
     const dropIds = new Set();
     if (fixPlan) {
       const fixFile = fixPend[0].file || "";
@@ -316,20 +315,20 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         if (p.preview || p.rows.some(r => r.crop)) images.push([id, { preview: p.preview || "", rows: Object.fromEntries(p.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
         if (!old) { freshLeft.push({ ...nf, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: now, by, fixedFrom: target.name }); return; }
         // 맞음 확인한 줄은 같은 학생·같은 시간이면 확인 그대로
+        const build = old => {
         const rows = nf.rows.map(r => { const o = old.rows.find(x => x.checked && studentKey(x.grade, x.cls, x.no) === studentKey(r.grade, r.cls, r.no) && Number(x.hours) === Number(r.hours) && !!x.struck === !!r.struck); return o ? { ...r, checked: true, checkedAt: o.checkedAt, checkedBy: o.checkedBy } : r; });
         const issue = old.issue && (old.issue.text || old.issue.tags?.length) ? (old.issue.done ? old.issue : { ...old.issue, done: true, doneAt: now, doneBy: by || "", fixFile }) : undefined;
-        byId.set(old.id, { ...nf, id: old.id, rows, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: old.savedAt || now, by: old.by || by, fixedAt: now, fixedBy: by || "", fixedFrom: target.name, ...(issue ? { issue } : {}) });
+        return { ...nf, id: old.id, rows, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: old.savedAt || now, by: old.by || by, fixedAt: now, fixedBy: by || "", fixedFrom: target.name, ...(issue ? { issue } : {}) };
+        };
+        changes.set(old.id, { build, lost: build(old) });
       });
       if (!keepOld) fixPlan.dropOld.forEach(o => dropIds.add(o.id));
     }
     const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur,
-      forms: [...cur.forms.filter(f => !dropIds.has(f.id)).map(f => byId.get(f.id) || f), ...freshLeft.filter(f => !have.has(sig(f)))],
+      forms: [...applyFormChanges(cur.forms.filter(f => !dropIds.has(f.id)), changes), ...freshLeft.filter(f => !have.has(sig(f)))],
       // 바꾼 파일은 목록에서 빼요(원본은 백업처럼 남겨 둬요). 남긴 확인서가 있거나 이름·크기가 같아 같은 파일로 저장된 수정본이면 그대로 둬요
       pdfs: target && !keepOld && !(target.key && fixPend.some(p => p.pdfKey === target.key)) ? (cur.pdfs || []).filter(p => !(target.key && p.key === target.key) && !(!target.key && p.name === target.name)) : cur.pdfs }; });
-    if (ok && images.length) {
-      // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
-      for (let i = 0; i < images.length; i += 6) await Promise.all(images.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); }));
-    }
+    if (ok) await saveImages([...images, ...linkedImgs]);
     if (ok && fixPlan) { dropIds.forEach(id => { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); }); showToast(`'${target.name}'을(를) 수정본으로 바꿨어요. 확인서 ${fixPlan.pairs.size}장 바꿈${fixPlan.addOnly.length ? ` · ${fixPlan.addOnly.length}장 새로` : ""}${fixPlan.dropOld.length ? ` · ${fixPlan.dropOld.length}장 ${keepOld ? "남김" : "지움"}` : ""}.`); setPending([]); setView("files"); return; }
     if (ok) { showToast(`확인서 ${freshLeft.length}장을 새로 저장했어요.${replaced.size ? ` 수정본 ${replaced.size}장으로 바꾸고 메모를 조치 완료로 닫았어요.` : ""}${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]); setView("students"); }
   };
@@ -456,13 +455,13 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     <style>{CSS}</style>
     <div className="kvc-bar">
       <div className="kvc-tabs" role="tablist" aria-label="봉사활동 보기">
-        {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={shownView === k} onClick={() => setView(k)}>{label}{n != null && <em className={n ? `t-${tone}` : ""}>{n}</em>}</button>)}
+        {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={shownView === k} onClick={() => setView(k)}>{label}{n != null && !loadFailed && <em className={n ? `t-${tone}` : ""}>{n}</em>}</button>)}
       </div>
       <span className="sp" />
-      <span className="kvc-stat" title={neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요"}>나이스 엑셀 {neisClasses ? <><b>{neisClasses}</b>개 반</> : <b>없음</b>}</span>
+      {!loadFailed && <span className="kvc-stat" title={neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요"}>나이스 엑셀 {neisClasses ? <><b>{neisClasses}</b>개 반</> : <b>없음</b>}</span>}
       <div className="kvc-acts">
-        {canEdit && <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy || !loaded} onClick={() => fileRef.current?.click()}><Upload size={15} /> 확인서 PDF</button>}
-        {canEdit && <span className="kvc-pair"><button type="button" data-kdn-bare className="kvc-btn" disabled={busy || !loaded} onClick={() => neisRef.current?.click()} title="나이스 › 학생생활 › 봉사활동 › 누가기록 엑셀(XLS data)"><FileSpreadsheet size={15} /> 나이스 반별 엑셀 올리기</button><button type="button" data-kdn-bare className="kvc-help" aria-expanded={guideOpen} onClick={() => setGuideOpen(v => !v)} aria-label="나이스 엑셀 받는 곳" title="나이스 엑셀 받는 곳"><HelpCircle size={16} /></button></span>}
+        {canEdit && <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy || !loaded || loadFailed} onClick={() => fileRef.current?.click()}><Upload size={15} /> 확인서 PDF</button>}
+        {canEdit && <span className="kvc-pair"><button type="button" data-kdn-bare className="kvc-btn" disabled={busy || !loaded || loadFailed} onClick={() => neisRef.current?.click()} title="나이스 › 학생생활 › 봉사활동 › 누가기록 엑셀(XLS data)"><FileSpreadsheet size={15} /> 나이스 반별 엑셀 올리기</button><button type="button" data-kdn-bare className="kvc-help" aria-expanded={guideOpen} onClick={() => setGuideOpen(v => !v)} aria-label="나이스 엑셀 받는 곳" title="나이스 엑셀 받는 곳"><HelpCircle size={16} /></button></span>}
         <span className="kvc-pair is-join"><button type="button" data-kdn-bare className="kvc-btn" onClick={printCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 반별로 나란히 인쇄 · PDF로 저장`}><Printer size={15} /> 결과 PDF</button><button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared} title={`${grade}학년 확인서 값과 나이스 값을 나란히 엑셀로`}><Download size={15} /> 결과 엑셀</button></span>
       </div>
       <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg" multiple hidden onChange={e => { startScan(e.target.files); e.target.value = ""; }} />
@@ -470,7 +469,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       <input ref={neisRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { uploadNeis([...e.target.files]); e.target.value = ""; }} />
     </div>
     {guideOpen && <NeisGuide onClose={() => setGuideOpen(false)} />}
-    {shownView === "students" && <div className="kvc-classbar">
+    {shownView === "students" && !loadFailed && <div className="kvc-classbar">
       <div className="kvc-grade" role="radiogroup" aria-label="학년">{["1", "2", "3"].map(g => <button key={g} type="button" data-kdn-bare role="radio" aria-checked={grade === g} onClick={() => { setGrade(g); setPickKey(""); }}>{g}학년</button>)}</div>
       <div className="kvc-cls" role="radiogroup" aria-label="반">{classes.map(c => { const cs = students.filter(x => x.cls === c); const bad = cs.filter(x => x.problems > 0).length; const warn = cs.filter(x => x.flags > 0).length;
         const hasN = neisClassSet.has(`${grade}-${c}`); const st = bad ? "bad" : warn ? "warn" : hasN ? "pass" : "none";
@@ -480,6 +479,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     </div>}
 
     {!loaded ? <div className="kvc-empty"><Loader2 size={18} className="spin" /> 불러오는 중</div>
+      : loadFailed ? <div className="kvc-empty" role="alert"><AlertTriangle size={20} /><b>봉사활동 자료를 불러오지 못했어요.</b><span>저장된 자료는 그대로예요. 인터넷 연결을 확인하고 다시 불러와 주세요.</span><button type="button" data-kdn-bare className="kvc-btn is-main" onClick={() => setReload(n => n + 1)}><RotateCcw size={15} /> 다시 불러오기</button></div>
       : shownView === "students" ? <div className="kvc-main">
         <aside className="kvc-side">
           <label className="kvc-search"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="이름 · 번호" aria-label="학생 찾기" /></label>

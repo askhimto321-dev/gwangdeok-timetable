@@ -80,7 +80,9 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
       const classNo = `${student.class}-${student.number}`;
       return String(student.name || "").replace(/\s+/g, "").includes(q) || String(student.sid || "").startsWith(q) || classNo === q || `${student.class}반${student.number}번` === q;
     }).sort((a, b) => (recentSids.includes(String(b.sid)) ? 1 : 0) - (recentSids.includes(String(a.sid)) ? 1 : 0)).slice(0, tab === "student" ? 20 : 6).map(student => studentEntry(student, recentSids.includes(String(student.sid))));
-    const menuHits = menus.filter(item => item.group !== "할 일" && (!q || `${item.label}${item.sub || ""}${item.group || ""}`.replace(/\s+/g, "").includes(q))).slice(0, q ? 8 : 7).map(item => ({ type: "menu", key: `m-${item.key}`, title: item.label, sub: item.sub, item }));
+    const menuHits = menus.filter(item => item.group !== "할 일" && (!q || `${item.label}${item.sub || ""}${item.group || ""}`.replace(/\s+/g, "").includes(q)))
+      .sort((a, b) => (q ? Number(b.label.replace(/\s+/g, "").includes(q)) - Number(a.label.replace(/\s+/g, "").includes(q)) : 0)) // 이름이 맞는 메뉴를 설명만 맞는 메뉴보다 위로
+      .slice(0, q ? 8 : 7).map(item => ({ type: "menu", key: `m-${item.key}`, title: item.label, sub: item.sub, item }));
     const quick = query.trim() && parseTodo ? parseTodo(query) : null;
     const todoHits = [
       ...(quick && onQuickTodo ? [{ type: "todo", key: "quick", title: `내 일정에 추가: ${quick.title}`, sub: `${Number(quick.date.slice(5, 7))}월 ${Number(quick.date.slice(8))}일${quick.time ? ` ${quick.time}` : ""} · Enter로 바로 추가`, quick }] : []),
