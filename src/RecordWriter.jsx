@@ -13,6 +13,7 @@ import { loadExamples, exampleGroupFor, examplesFor, EXAMPLE_GROUPS } from "./se
 import { loadStandards, matchStandardSubject, resolveStandardSubject, findStandards, standardLine } from "./standards2022.js";
 import TourGuide from "./TourGuide.jsx";
 import VolunteerCheck from "./VolunteerCheck.jsx";
+import ClubFinder from "./ClubFinder.jsx";
 import { recordWindow } from "./recordDeadlines.js";
 import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, parseCheckSheet, parseEventSheets, mergeEventItems, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
 
@@ -1848,6 +1849,18 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
   </div>;
 }
 
+// 점검 탭: 기재 점검 | 동아리 찾기
+function CheckTab({ check, club }) {
+  const [part, setPart] = useState("check");
+  return <div className="krw-body">
+    <div className="krw-chk-view" role="tablist" aria-label="점검 종류">
+      <button type="button" data-kdn-bare role="tab" aria-selected={part === "check"} onClick={() => setPart("check")}><ListChecks size={14} /> 기재 점검</button>
+      <button type="button" data-kdn-bare role="tab" aria-selected={part === "club"} onClick={() => setPart("club")}><Users size={14} /> 동아리 찾기</button>
+    </div>
+    {part === "check" ? check : club}
+  </div>;
+}
+
 // ── 바깥 틀 ─────────────────────────────────────────────────────────────────
 export default function RecordWriter({ readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null }) {
   const year = schoolYearOf();
@@ -1873,7 +1886,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
   }, [subjectTeacher, db?.roster, db?.enrollments, grade, semester, rosterFor]);
 
   const canHomeroom = isAdmin || !!teacher?.homeroomClass;
-  const tabs = [canHomeroom && ["homeroom", "학급담임", "자율·자치 · 진로 · 행발"], ["subject", "교과담임", "반·분반별 과세특"], ["check", "점검", "엑셀 올려 한 번에 점검"], ["volunteer", "봉사활동", "확인서로 학생별 점검"], ["grade", "학년 자료", legacy ? "행사 세특 · 활동 배정 · 소감문" : "행사 세특 · 반별 확인"]].filter(Boolean);
+  const tabs = [canHomeroom && ["homeroom", "학급담임", "자율·자치 · 진로 · 행발"], ["subject", "교과담임", "반·분반별 과세특"], ["check", "점검", "엑셀 점검 · 동아리 찾기"], ["volunteer", "봉사활동", "확인서로 학생별 점검"], ["grade", "학년 자료", legacy ? "행사 세특 · 활동 배정 · 소감문" : "행사 세특 · 반별 확인"]].filter(Boolean);
   const [tab, setTab] = useState(() => { try { const raw = localStorage.getItem("kd_rec_tab_v1"); const saved = raw === "events" || raw === "legacy" ? "grade" : raw; return tabs.some(t => t[0] === saved) ? saved : tabs[0][0]; } catch { return tabs[0][0]; } });
   const [view, setView] = useState("student"); // 들어올 때는 늘 학생별 보기로 시작
   const [lastScope, setLastScope] = useState(""); // 점검 탭 기본 반: 마지막으로 연 담임 반 또는 과목·반
@@ -1922,7 +1935,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     </div>}
     {tab === "grade" && <GradeDataTab legacy={legacy} events={<EventAdmin year={year} grade={hrGrade} rosterFor={rosterFor} by={by} showToast={showToast} canManage={isAdmin || ["gradeHead", "admin"].includes(String(teacher?.teacherRole || ""))} />} />}
     {tab === "volunteer" && <VolunteerCheck year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} />}
-    {tab === "check" && <CheckWriter year={year} scopes={checkScopes} initialKey={lastScope} showToast={showToast} />}
+    {tab === "check" && <CheckTab check={<CheckWriter year={year} scopes={checkScopes} initialKey={lastScope} showToast={showToast} />} club={<ClubFinder year={year} by={by} canEdit={!readOnly} defaultGrade={hrGrade} defaultCls={teacher?.homeroomClass || ""} showToast={showToast} />} />}
     {tab === "homeroom" && <HomeroomWriter gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
     {tab === "subject" && (isAdmin && !teacher && !subjectTeacher ? <div className="krw-empty"><Users size={20} /><b>세특을 볼 선생님을 골라 주세요.</b></div>
       : <SubjectWriter onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
