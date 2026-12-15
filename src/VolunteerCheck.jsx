@@ -399,7 +399,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
             const tip = s.problems > 0 ? ISSUE_ORDER.filter(k => s.counts[k]).map(k => `${ISSUE_LABEL[k]} ${s.counts[k]}`).join(" · ") : s.flags > 0 ? `확인할 줄 ${s.flags}` : st === "ok" ? "나이스와 같아요" : st === "empty" ? "확인서 기록 없음" : "나이스 엑셀 없음";
             return <li key={s.key}><button type="button" data-kdn-bare aria-current={picked?.key === s.key} onClick={() => setPickKey(s.key)} title={`${s.name} · ${tip}`}>
               <span className="no">{s.no}</span><span className="nm">{s.name || "-"}</span>
-              <span className={`sd s-${st}`}>{st === "bad" ? `다름 ${s.problems}` : st === "warn" ? `확인 ${s.flags}` : st === "ok" ? <Check size={13} strokeWidth={2.8} aria-label="일치" /> : st === "empty" ? "–" : ""}</span>
+              <span className={`sd s-${st}`}>{st === "bad" ? <i>다름 {s.problems}</i> : st === "warn" ? <i>확인 {s.flags}</i> : st === "ok" ? <Check size={13} strokeWidth={2.8} aria-label="일치" /> : st === "empty" ? "–" : ""}</span>
               <span className="hr">{s.total}<small>h</small></span>
             </button></li>; })}</ol></div>
           {!shown.length && <p className="kvc-note">학생이 없어요.</p>}
@@ -824,7 +824,7 @@ function FormCard({ year, form, isPending = false, focused = false, by = "", can
         <span className="c-n">{active.length}<small>명</small></span>
         <span className="c-st">{warn > 0 && <span className="kvc-chip is-warn">확인 {warn}</span>}{dirty && <span className="kvc-chip is-info">저장 안 함</span>}{issueOpen(base) && <span className="kvc-chip is-memo">오류 메모</span>}{rv && <span className="kvc-chip is-ok" title={`${new Date(rv.at).toLocaleString("ko-KR")}${rv.by ? ` · ${rv.by}` : ""}`}><Check size={12} strokeWidth={2.8} /> 확인 완료</span>}{!warn && !dirty && !issueOpen(base) && !rv && <span className="none">–</span>}</span>
       </button>
-      {canEdit && <div className="kvc-acts">
+      {canEdit && <div className="kvc-cacts">
       {canEdit && <button type="button" data-kdn-bare className={`kvc-done${rv ? " is-on" : ""}`} aria-pressed={!!rv} onClick={toggleReviewed} title={rv ? "확인 완료 풀기" : "이 확인서를 다 봤어요"}><Check size={14} strokeWidth={2.6} /> {rv ? "확인 완료" : "확인 완료로"}</button>}
       {canEdit && <button type="button" data-kdn-bare className={`kvc-icon${issueOpen(base) ? " is-memo" : ""}`} aria-pressed={noteEdit} onClick={() => setNoteEdit(v => !v)} aria-label="이 확인서 오류 메모" title="오류 메모"><StickyNote size={15} /></button>}
       {canEdit && <button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(form.id, isPending)} aria-label="이 확인서 지우기" title="지우기"><Trash2 size={15} /></button>}
@@ -908,8 +908,21 @@ const CSS = `
 .kvc-tabs em{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--kdn-line,#e7e5e0);color:var(--kdn-ink-soft);font-style:normal;font-size:12px;font-weight:800;font-family:var(--kdn-num-font,inherit)}
 .kvc-tabs em.t-warn{background:#fff1d6;color:#94560a}.kvc-tabs em.t-ok{background:#e3f4ea;color:#13804f}
 [data-kd-ui="dark"] .kvc-tabs button[aria-selected="true"]{background:#3a3f4a!important;color:#fff!important}
+.kvc-bar{gap:10px 12px;padding:8px}
+.kvc-bar>.kvc-tabs{gap:4px;padding:4px;background:var(--kdn-surface-2,#f3f2ef);border:1px solid var(--kdn-line,#e7e5e0)}
+.kvc-bar>.kvc-tabs button{height:38px;padding:0 14px;font-size:14.5px;font-weight:800}
+.kvc-bar>.kvc-tabs button:hover:not([aria-selected="true"]){background:color-mix(in srgb,var(--kdn-ink,#17181d) 6%,transparent)}
+.kvc-bar>.kvc-tabs button[aria-selected="true"]{background:#17181d;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.kvc-bar>.kvc-tabs button[aria-selected="true"] em{background:rgba(255,255,255,.18);color:#fff}
+.kvc-bar>.kvc-tabs button[aria-selected="true"] em.t-warn{background:#f59e0b;color:#1f1300}
+.kvc-bar>.sp{flex:0 0 100%;height:1px;background:var(--kdn-line,#e7e5e0)}
+.kvc-bar .kvc-stat{padding-left:6px;white-space:nowrap}
+.kvc-bar>.kvc-acts{margin-left:auto}
+[data-kd-ui="dark"] .kvc-bar>.kvc-tabs{background:#1b1d22!important;border-color:#30333b!important}
+[data-kd-ui="dark"] .kvc-bar>.kvc-tabs button[aria-selected="true"]{background:#ece9e2!important;color:#17181d!important}
+[data-kd-ui="dark"] .kvc-bar>.kvc-tabs button[aria-selected="true"] em{background:rgba(0,0,0,.12)!important;color:#17181d!important}
 .kvc-stat{font-size:13.5px;color:var(--kdn-ink-soft);white-space:nowrap}.kvc-stat b{color:var(--kdn-ink);font-family:var(--kdn-num-font,inherit)}
-.kvc-acts{display:flex;flex-wrap:wrap;gap:6px}
+.kvc-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .kvc-pair{display:inline-flex;align-items:center;gap:2px}
 .kvc-help{display:grid;place-items:center;width:30px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--kdn-muted,#8a8f99);cursor:pointer}.kvc-help:hover,.kvc-help[aria-expanded="true"]{color:#c2410c;background:color-mix(in srgb,#d9561a 10%,transparent)}
 .kvc-classbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
@@ -988,12 +1001,12 @@ const CSS = `
 .kvc-card-t .c-dt,.kvc-card-t .c-cl,.kvc-card-t .c-n{text-align:center;font-size:14px;font-weight:700;color:var(--kdn-ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kvc-card-t .c-n{color:var(--kdn-ink);font-weight:800}.kvc-card-t .c-n small{margin-left:1px;font-size:13px;font-weight:600;color:var(--kdn-muted)}
 .kvc-card-t .c-st{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}.kvc-card-t .c-st .none{color:var(--kdn-muted)}
-.kvc-acts{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:186px;flex:none}
+.kvc-cacts{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:186px;flex:none}
 .kvc-cardhead{margin-top:4px;padding:7px 14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:10px;background:color-mix(in srgb,#d9561a 7%,var(--kdn-surface,#fff));font-size:13px;font-weight:800;color:var(--kdn-ink-soft)}
 .kvc-cardhead.has-acts{padding-right:210px}.kvc-cardhead span{text-align:center}.kvc-cardhead span:first-child{text-align:left}
 [data-kd-ui="dark"] .kvc-cardhead{background:#221a15!important;color:#e9c3a4!important}
 [data-kd-ui="dark"] .kvc-card-t:hover{background:rgba(255,255,255,.03)!important}
-@media (max-width:900px){.kvc-cardhead{display:none}.kvc-card-t{display:flex;flex-wrap:wrap;gap:4px 10px}.kvc-card-t .c-nm{flex-basis:100%}.kvc-card>header{flex-wrap:wrap}.kvc-acts{width:auto}}
+@media (max-width:900px){.kvc-cardhead{display:none}.kvc-card-t{display:flex;flex-wrap:wrap;gap:4px 10px}.kvc-card-t .c-nm{flex-basis:100%}.kvc-card>header{flex-wrap:wrap}.kvc-cacts{width:auto}}
 .kvc-icon{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--kdn-muted);cursor:pointer}.kvc-icon:hover{background:#fde8e6;color:#b42318}
 .kvc-card-b{display:grid;gap:10px;padding:0 14px 14px}
 .kvc-head2{display:grid;gap:10px;align-items:start}.kvc-head2.has-img{grid-template-columns:minmax(0,440px) minmax(0,1fr)}@media (max-width:980px){.kvc-head2.has-img{grid-template-columns:1fr}}
@@ -1206,8 +1219,8 @@ const CSS = `
 .kvl button[aria-current="true"] .no{color:#c2410c}
 .kvl .nm{display:block!important;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:42px}
 .kvl .sd>*{flex:none}
-.kvl .sd.s-bad,.kvl .sd.s-warn{margin:9px 8px;padding:0 7px;height:24px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap}
-.kvl .s-bad{background:#fde8e6;color:#b42318}.kvl .s-warn{background:#fff1d6;color:#94560a}.kvl .s-ok{color:#13804f}.kvl .s-empty{color:var(--kdn-muted)}
+.kvl .sd i{display:inline-flex;align-items:center;height:24px;padding:0 7px;border-radius:99px;font-style:normal;font-size:12.5px;font-weight:800;white-space:nowrap}
+.kvl .s-bad i{background:#fde8e6;color:#b42318}.kvl .s-warn i{background:#fff1d6;color:#94560a}.kvl .s-ok{color:#13804f}.kvl .s-empty{color:var(--kdn-muted)}
 .kvl .hr{font-weight:800;font-variant-numeric:tabular-nums}.kvl .hr small{margin-left:1px;font-size:12px;font-weight:600;color:var(--kdn-muted)}
 @media (prefers-reduced-motion:reduce){.kvl button{transition:none}}
 /* 활동 줄 경계: 줄마다 진한 선, 번갈아 옅은 바탕, 열린 자세히는 그 줄과 한 덩어리로 */
