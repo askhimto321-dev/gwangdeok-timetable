@@ -585,20 +585,43 @@ const fillPrintWindow = async (win, title, sub, css, body) => {
   await Promise.all([...win.document.images].map(im => im.complete ? null : new Promise(res => { im.onload = im.onerror = res; })));
   win.focus(); win.print();
 };
-// 결과 PDF: 반별로 확인서 값 | 나이스 값 | 점검. 불일치 줄은 붉게
+// 결과 PDF: 반마다 한 장, 학생마다 한 덩어리(머리 줄 + 활동 줄). 나이스 값은 다를 때만 그 칸 아래에 따로
 function printResult(title, rows, compared) {
   const win = openPrintWindow(title); if (!win) return;
   const byCls = new Map(); rows.forEach(r => { const k = `${r[0]}-${r[1]}`; if (!byCls.has(k)) byCls.set(k, []); byCls.get(k).push(r); });
+  const isBad = r => compared && r[15] && r[15] !== "일치";
+  const wrapArea = v => esc(v).replace(/·/g, "·<wbr>");
+  const diff = (r, k) => isBad(r) && String(r[15]).includes(ISSUE_LABEL[k]);
+  const cellOf = (r, fv, nv, k, fmt = esc) => {
+    const f = r[4] || r[9] !== "" ? fv : "", hasF = !!(r[4] || r[9] !== "");
+    const top = hasF ? (f ? fmt(f) : "") : `<span class="mu">${nv ? fmt(nv) : ""}</span>`;
+    if (!compared || !hasF || !diff(r, k)) return top;
+    return `${top}<span class="nv"><em>나이스</em>${nv ? fmt(nv) : "<b>안 적힘</b>"}</span>`;
+  };
   const sections = [...byCls].sort((a, b) => Number(a[1][0][1]) - Number(b[1][0][1])).map(([, list]) => {
-    const bad = list.filter(r => compared && r[15] && r[15] !== "일치").length;
-    const body = list.map((r, i) => { const same = i > 0 && list[i - 1][2] === r[2];
-      const isBad = compared && r[15] && r[15] !== "일치";
-      return `<tr class="${isBad ? "bad" : ""}${same ? " cont" : ""}"><td>${same ? "" : r[2]}</td><td class="nm">${same ? "" : esc(r[3])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td class="c">${esc(r[8])}</td><td class="h">${esc(r[9])}</td>${compared ? `<td>${esc(r[10])}</td><td>${esc(r[11])}</td><td>${esc(r[12])}</td><td class="c">${esc(r[13])}</td><td class="h">${esc(r[14])}</td><td class="st">${esc(r[15])}</td>` : ""}</tr>`; }).join("");
-    return `<section><h2>${list[0][0]}학년 ${list[0][1]}반 <span>${new Set(list.map(r => r[2])).size}명${compared ? ` · 불일치 ${bad}줄` : ""}</span></h2><table><thead><tr><th rowspan="2">번호</th><th rowspan="2">이름</th><th colspan="5" class="kf">확인서</th>${compared ? `<th colspan="5" class="kn">나이스</th><th rowspan="2">점검</th>` : ""}</tr><tr class="sub"><th class="kf">시작</th><th class="kf">종료</th><th class="kf">영역</th><th class="kf">내용</th><th class="kf">시간</th>${compared ? `<th class="kn">시작</th><th class="kn">종료</th><th class="kn">영역</th><th class="kn">내용</th><th class="kn">시간</th>` : ""}</tr></thead><tbody>${body}</tbody></table></section>`;
+    const studs = []; list.forEach(r => { const last = studs[studs.length - 1]; if (last && last.no === r[2]) last.rows.push(r); else studs.push({ no: r[2], name: r[3], rows: [r] }); });
+    const badLines = list.filter(isBad).length, badStuds = studs.filter(st => st.rows.some(isBad)).length;
+    const cols = compared ? 7 : 6;
+    const blocks = studs.map(st => {
+      const nb = st.rows.filter(isBad).length;
+      const sf = st.rows.reduce((n, r) => n + (Number(r[9]) || 0), 0), sn = st.rows.reduce((n, r) => n + (Number(r[14]) || 0), 0);
+      const head = `<tr class="sh${nb ? " is-bad" : ""}"><th colspan="${cols}"><span class="who"><b>${esc(st.no)}번</b> ${esc(st.name)}</span><span class="sum">확인서 <b>${sf}시간</b>${compared ? ` · 나이스 <b>${sn}시간</b>` : ""}</span>${compared ? `<span class="chip ${nb ? "bad" : "ok"}">${nb ? `불일치 ${nb}줄` : "모두 일치"}</span>` : ""}</th></tr>`;
+      const body = st.rows.map(r => `<tr class="${isBad(r) ? "bad" : ""}"><td class="d">${cellOf(r, r[5], r[10], "start")}</td><td class="d">${cellOf(r, r[6], r[11], "end")}</td><td class="a">${cellOf(r, r[7], r[12], "area", wrapArea)}</td><td class="c">${cellOf(r, r[8], r[13], "content")}</td><td class="h">${r[9] === "" ? "<span class=\"mu\">–</span>" : esc(r[9])}</td>${compared ? `<td class="h n">${r[14] === "" ? "<span class=\"mu\">–</span>" : esc(r[14])}</td><td class="st">${isBad(r) ? esc(r[15]).replace(/, /g, "<br>") : "일치"}</td>` : ""}</tr>`).join("");
+      return `<tbody class="stu">${head}${body}</tbody>`;
+    }).join("");
+    return `<section><h2>${list[0][0]}학년 ${list[0][1]}반<span class="m">${studs.length}명</span>${compared ? `<span class="m ${badStuds ? "bad" : "ok"}">${badStuds ? `불일치 학생 ${badStuds}명 · ${badLines}줄` : "모두 일치"}</span>` : ""}</h2><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:10%"><col>${compared ? `<col style="width:6.5%"><col style="width:6.5%"><col style="width:13%">` : `<col style="width:8%">`}</colgroup><thead><tr><th>시작일</th><th>종료일</th><th>영역</th><th>봉사활동 내용</th>${compared ? `<th class="kf">확인서<br>시간</th><th class="kn">나이스<br>시간</th><th>점검</th>` : `<th>시간</th>`}</tr></thead>${blocks}</table></section>`;
   }).join("");
-  const css = `@page{size:A4 landscape;margin:9mm}section{break-after:page}section:last-child{break-after:auto}h2{font-size:15px;margin:6px 0}h2 span{font-size:13px;color:#5b606b;font-weight:600}
-th{background:#f3f2ef;font-size:12px}th.kf{background:#e8f0fd;color:#1f4f99}th.kn{background:#e6f4f1;color:#0f5f58}td{font-size:12px}td.c{text-align:left}td.nm{font-weight:700;white-space:nowrap}td.h{font-weight:700}
-tr.bad td{background:#fdeceb}tr.bad td.st{color:#b42318;font-weight:800}td.st{font-size:11.5px}tr.cont td{border-top-color:#eceae5}`;
+  const css = `@page{size:A4 landscape;margin:9mm}section{break-after:page}section:last-child{break-after:auto}
+h2{display:flex;align-items:baseline;gap:10px;margin:4px 0 10px;font-size:20px;font-weight:800}h2 .m{padding:2px 10px;border:1px solid #d9d6cf;border-radius:7px;font-size:13px;font-weight:700;color:#3d4250}h2 .m.bad{border-color:#f0b4ad;background:#fff4f2;color:#b42318}h2 .m.ok{border-color:#a9dcc0;background:#f1faf4;color:#13804f}
+table{table-layout:fixed}th,td{word-break:keep-all;overflow-wrap:break-word;line-height:1.45}
+thead th{padding:7px 6px;background:#f3f2ef;font-size:12.5px;color:#3d4250}thead th.kf{background:#e8f0fd;color:#1f4f99}thead th.kn{background:#e6f4f1;color:#0f5f58}
+tbody.stu{break-inside:avoid}tbody.stu tr.sh th{padding:7px 10px;border-top:2px solid #17181d;background:#f7f6f3;text-align:left;font-size:13px;font-weight:600;color:#3d4250}
+tr.sh .who{font-size:15px;color:#17181d;margin-right:14px}tr.sh .who b{font-weight:800}tr.sh .sum b{color:#17181d;font-variant-numeric:tabular-nums}tr.sh .chip{float:right;padding:1px 10px;border-radius:99px;font-size:12.5px;font-weight:800}tr.sh .chip.ok{background:#e3f5ea;color:#13804f}tr.sh .chip.bad{background:#fde3df;color:#b42318}
+tr.sh.is-bad th{background:#fff4f2}
+td{padding:6px 6px;font-size:12.5px}td.d{white-space:nowrap;font-variant-numeric:tabular-nums}td.c{text-align:left}td.h{font-weight:800;font-size:13px}td.h.n{color:#0f5f58}
+td.st{font-size:12px;color:#13804f;font-weight:700}tr.bad td.st{color:#b42318;font-weight:800}tr.bad td{background:#fff7f6}
+td .nv{display:block;margin-top:4px;padding-top:3px;border-top:1px dashed #a9d3d6;color:#0b5f66;font-weight:700}td .nv em{font-style:normal;margin-right:4px;padding:0 5px;border-radius:4px;background:#dff1f2;font-size:11px}td .nv b{padding:0 6px;border:1px dashed #d97706;border-radius:4px;color:#a15c07;background:#fff7e6}
+.mu{color:#8a8f99}`;
   fillPrintWindow(win, title, new Date().toLocaleDateString("ko-KR"), css, sections);
 }
 // 학급담임용: 한 반 학생이 들어 있는 확인서를 모두 모아 원본 쪽째로 인쇄 · PDF 저장
