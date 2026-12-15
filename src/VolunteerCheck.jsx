@@ -456,17 +456,18 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const open = !!f && (origToggle[key] ?? false);
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
-                const nv = k => has(k) ? <small className="nv"><em>나이스</em><span>{k === "start" || k === "end" ? neisDot(n[k]) || "빈칸" : n[k] || "빈칸"}</span></small> : null;
+                const nv = k => has(k) ? <span className="nv-v"><em>나이스</em>{k === "start" || k === "end" ? neisDot(n[k]) || "빈칸" : n[k] || "빈칸"}</span> : null;
+                const nvRow = !!n && ["start", "end", "area", "content"].some(has);
                 const tone = neisKs.some(k => k !== "extra") ? "bad" : neisKs.includes("extra") || line.status === "extra" ? "info" : flag || off ? "warn" : "ok";
                 const label = neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : line.status === "extra" ? "확인서 없음" : "";
                 const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
                 const canOpen = !!f; // 확인한 줄·일치한 줄도 펼쳐서 확인서를 다시 볼 수 있게
                 return <React.Fragment key={i}>
                   <tr className={`kvt-row is-${problem ? tone : line.status === "extra" ? "info" : "plain"}${open ? " is-open" : ""}`}>
-                    <td className={`d${has("start") ? " is-diff" : ""}`}>{neisDot(src.start)}{nv("start")}</td>
-                    <td className={`d${has("end") ? " is-diff" : ""}`}>{neisDot(src.end)}{nv("end")}</td>
-                    <td className={`a${has("area") ? " is-diff" : ""}`}>{src.area || ""}{nv("area")}</td>
-                    <td className={`c${has("content") ? " is-diff" : ""}`}>{src.content || <span className="mu">활동명을 읽지 못했어요</span>}{nv("content")}</td>
+                    <td className={`d${has("start") ? " is-diff" : ""}`}>{neisDot(src.start)}</td>
+                    <td className={`d${has("end") ? " is-diff" : ""}`}>{neisDot(src.end)}</td>
+                    <td className={`a${has("area") ? " is-diff" : ""}`}>{src.area || ""}</td>
+                    <td className={`c${has("content") ? " is-diff" : ""}`}>{src.content || <span className="mu">활동명을 읽지 못했어요</span>}</td>
                     {two ? <>
                       <td className={`n k-f${has("hours") ? " is-diff" : ""}`}>{f ? f.hours : <span className="mu">–</span>}</td>
                       <td className={`n k-n${has("hours") ? " is-diff" : ""}`}>{n ? n.hours : <span className="mu">–</span>}</td>
@@ -480,6 +481,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                       ? (canOpen ? <button type="button" data-kdn-bare className={`kvt-st t-${tone} is-btn`} aria-expanded={open} onClick={toggle}>{label}<ChevronRight size={14} aria-hidden="true" /></button> : <span className={`kvt-st t-${tone}`}>{label}</span>)
                       : compared && line.status === "ok" ? (canOpen ? <button type="button" data-kdn-bare className="kvt-ok" aria-expanded={open} onClick={toggle} aria-label="일치 · 확인서 사진 보기" title="일치 · 누르면 확인서 사진"><Check size={16} strokeWidth={2.8} /></button> : <Check size={16} strokeWidth={2.8} className="kvt-okc" aria-label="일치" />)  : f ? <button type="button" data-kdn-bare className={`kvt-st ${f.checked ? "t-ok" : "t-mute"} is-btn`} aria-expanded={open} onClick={toggle} title="확인서 펼쳐 보기">{f.checked ? <><Check size={12} strokeWidth={2.8} /> 맞음 확인</> : "보기"}<ChevronRight size={14} aria-hidden="true" /></button>: null}</td>
                   </tr>
+                  {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}><td className="d">{nv("start")}</td><td className="d">{nv("end")}</td><td className="a">{nv("area")}</td><td className="c">{nv("content")}</td><td colSpan={two ? 5 : 3} /></tr>}
                   {open && <tr className="kvt-detail"><td colSpan={two ? 9 : 7}><LineDetail year={year} line={line} f={f} n={n} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={two ? 9 : 7} className="none">기록이 없어요.</td></tr>}
@@ -619,7 +621,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
   const css = `@page{size:A4 ${PORTRAIT ? "portrait" : "landscape"};margin:10mm}*{box-sizing:border-box}body{margin:0;padding:16px;font:13px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
 .bar{display:flex;gap:8px;padding:10px 0}.bar button{font:inherit;font-weight:700;padding:6px 14px;border:1px solid #c9c6bf;border-radius:8px;background:#fff;cursor:pointer}
-section{break-after:page;page-break-after:always}section:last-child{break-after:auto}
+section{break-after:page;page-break-after:always}section:last-child{break-after:auto}@media screen{section+section{margin-top:26px;padding-top:22px;border-top:2px dashed #d9d6cf}}
 header{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}header h2{margin:0;font-size:16px}header p{margin:0;color:#5b606b;font-variant-numeric:tabular-nums}
 .cols{display:grid;grid-template-columns:44% 1fr;gap:14px;align-items:start}
 .orig .pg{width:100%;border:1px solid #d9d6cf}.orig .pg.head{width:100%}.note{color:#8a8f99;font-size:12px;margin:4px 0}
@@ -1320,9 +1322,9 @@ const CSS = `
 .kvt td.acc.k-n{color:#0b6870}
 .kvt.is-two col.c-d{width:106px}.kvt.is-two col.c-a{width:104px}.kvt.is-two td.a{white-space:nowrap}.kvt.is-two col.c-h{width:58px}.kvt.is-two col.c-s{width:124px}.kvt.is-two td{padding-left:8px;padding-right:8px}
 .kvt td.is-diff{background:#fdeeec!important;box-shadow:inset 0 0 0 1px #f3b8b1}.kvt td.n.is-diff{color:#b42318}
-.kvt td.is-diff:not(.n){background:var(--kdn-surface,#fff)!important;box-shadow:inset 0 0 0 1.5px #e8988e}.kvt td small.nv{display:flex;flex-direction:column;align-items:center;gap:2px;margin:8px -4px 0;padding:6px 6px 7px;word-break:keep-all;overflow-wrap:anywhere;border-radius:7px;background:#e8f5f2;box-shadow:inset 0 0 0 1px #bfe3dc;font-size:13px;font-weight:700;line-height:1.35;color:#0b4f49}.kvt td small.nv em{font-style:normal;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#0f766e}
+.kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom:1px dashed #a9d3d6!important}.kvt tr.kvt-nv td{padding:7px 8px 9px;border-top:0;background:color-mix(in srgb,#0e7c86 5%,var(--kdn-surface,#fff))}.kvt tr.kvt-nv .nv-v{display:inline-flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;line-height:1.4;color:#0b5f66}.kvt tr.kvt-nv .nv-v em{flex:none;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0e7c86 14%,var(--kdn-surface,#fff));color:#0b5f66;font-style:normal;font-size:11.5px;font-weight:800}
 [data-kd-ui="dark"] .kvt th.k-f{background:#1d2a44!important;color:#9db9f5!important}[data-kd-ui="dark"] .kvt th.k-n{background:#15353a!important;color:#6fd3dc!important}[data-kd-ui="dark"] .kvt td.acc.k-n{color:#6fd3dc!important}
-[data-kd-ui="dark"] .kvt td.is-diff{background:#3a1d1d!important;box-shadow:inset 0 0 0 1px #6b2a26!important;color:#ffb4a8!important}[data-kd-ui="dark"] .kvt td.is-diff:not(.n){background:transparent!important;box-shadow:inset 0 0 0 1.5px #8a3a33!important;color:inherit!important}[data-kd-ui="dark"] .kvt td small.nv{background:#132f2b!important;box-shadow:inset 0 0 0 1px #24524c!important;color:#bdeee5!important}[data-kd-ui="dark"] .kvt td small.nv em{background:transparent!important;color:#7fd6c8!important}
+[data-kd-ui="dark"] .kvt td.is-diff{background:#3a1d1d!important;box-shadow:inset 0 0 0 1px #6b2a26!important;color:#ffb4a8!important}[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom-color:#2a5559!important}[data-kd-ui="dark"] .kvt tr.kvt-nv td{background:#10292b!important}[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v{color:#9fe3e8!important}[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v em{background:#17474b!important;color:#c4f1f4!important}
 .kvt-st{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
 .kvt-st em{font-style:normal;font-weight:700;opacity:.75}
 .kvt-st.t-ok{background:#e6f4ec;color:#13804f}.kvt-st.t-bad{background:#fde8e6;color:#b42318}.kvt-st.t-warn{background:#fff1d6;color:#94560a}.kvt-st.t-info{background:#e8effc;color:#1f4fa3}
@@ -1409,7 +1411,7 @@ const CSS = `
 .kvt tr.kvt-detail td{background:color-mix(in srgb,#d9561a 6%,var(--kdn-surface,#fff))!important}
 .kvt td.c .mu{font-style:italic}
 /* 2026-12-14 다시: 나이스처럼 시작·종료일자 따로, 일치는 체크만, 문제 줄만 색 · 확인할 것은 칸 색으로 */
-.kvt col.c-d{width:108px}.kvt col.c-a{width:104px}.kvt col.c-h{width:58px}.kvt col.c-s{width:128px}
+.kvt col.c-d{width:116px}.kvt col.c-a{width:118px}.kvt col.c-h{width:62px}.kvt col.c-s{width:132px}
 .kvt td{padding:13px 10px}
 .kvt tbody tr.kvt-row td{border-top:1px solid var(--kdn-line,#e5e3de);background:var(--kdn-surface,#fff)}
 .kvt tbody tr.kvt-row.is-alt td{background:var(--kdn-surface,#fff)}
