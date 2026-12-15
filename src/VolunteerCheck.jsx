@@ -575,7 +575,7 @@ th{background:#f3f2ef;font-size:12px}th.kf{background:#e8f0fd;color:#1f4f99}th.k
 tr.bad td{background:#fdeceb}tr.bad td.st{color:#b42318;font-weight:800}td.st{font-size:11.5px}tr.cont td{border-top-color:#eceae5}`;
   fillPrintWindow(win, title, new Date().toLocaleDateString("ko-KR"), css, sections);
 }
-async function printCorrections({ year, forms, done, title = "봉사 확인서 수정사항" }) {
+async function printCorrections({ year, forms, done, title = "봉사 확인서 수정사항", summary = false }) {
   const win = openPrintWindow(title, "확인서 원본을 불러오는 중…"); if (!win) return;
   const rowsBy = new Map(); done.filter(it => !it.isPending).forEach(it => { if (!rowsBy.has(it.form.id)) rowsBy.set(it.form.id, []); rowsBy.get(it.form.id).push(it); });
   const list = forms.filter(f => rowsBy.has(f.id) || hasMemo(f)).sort(ORDER.date);
@@ -602,6 +602,13 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
     sections.push(`<section><header><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}${f.file ? ` · ${esc(f.file)}${f.page ? ` ${f.page}쪽` : ""}` : ""}</p></header><div class="cols"><div class="orig">${orig}</div><div class="fix">${memo}${table}</div></div></section>`);
   }
   const today = new Date().toLocaleDateString("ko-KR");
+  // 확인서 문제 모아 보기: 첫 장에 문제 목록 표(활동 담당 선생님께 돌려줄 때), 그 뒤에 확인서마다 원본
+  if (summary && list.length) {
+    const md = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
+    const clsOf = f => { const a = f.rows.filter(r => !r.struck && !isFillerName(r.name)); const g = a[0]?.grade || "?"; const cs = [...new Set(a.map(r => r.cls).filter(Boolean))].sort((x, y) => x - y); return `${g}학년 ${cs.length > 3 ? `${cs[0]}~${cs[cs.length - 1]}반` : cs.map(c => `${c}반`).join(" ")}`; };
+    const trs = list.map((f, i) => `<tr class="${f.issue?.done ? "done" : ""}"><td>${i + 1}</td><td class="t"><b>${esc(f.content || "활동명 없음")}</b></td><td>${esc(shortPeriod(f.start, f.end))}</td><td>${esc(clsOf(f))}</td><td class="t fl">${esc((f.file || "").replace(/\.pdf$/i, ""))}${f.page ? ` · ${f.page}쪽` : ""}</td><td class="t">${(f.issue?.tags || []).map(t => `<i class="tg">${esc(t)}</i>`).join("")}</td><td class="t tx">${esc(f.issue?.text || "").replace(/\n/g, "<br>")}</td><td class="st">${esc(md(f.issue?.at))}${f.issue?.by ? ` · ${esc(f.issue.by)}` : ""}</td><td class="${f.issue?.done ? "ok" : "out"}">${f.issue?.done ? `해결${f.issue.doneAt ? ` ${esc(md(f.issue.doneAt))}` : ""}` : "해결 전"}</td></tr>`).join("");
+    sections.unshift(`<section class="sum"><h2 class="sumh">확인서 문제 목록 <span>${list.length}장 · 해결 전 ${list.filter(f => !f.issue?.done).length}</span></h2><table class="sumt"><thead><tr><th>#</th><th>활동명</th><th>기간</th><th>학년 · 반</th><th>파일 · 쪽</th><th>종류</th><th>문제 내용</th><th>쓴 날 · 사람</th><th>해결</th></tr></thead><tbody>${trs}</tbody></table></section>`);
+  }
   const css = `@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{margin:0;padding:16px;font:13px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
 .bar{display:flex;gap:8px;padding:10px 0}.bar button{font:inherit;font-weight:700;padding:6px 14px;border:1px solid #c9c6bf;border-radius:8px;background:#fff;cursor:pointer}
@@ -613,6 +620,7 @@ header{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}header h2{ma
 .tags i{font-style:normal;display:inline-block;margin:0 4px 0 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:12px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{border:1px solid #d9d6cf;padding:4px 6px;text-align:center;vertical-align:middle}
 thead th{background:#fbeee6;color:#9a3412;font-size:12px}td.img{width:34%;padding:2px}td.img img{width:100%;display:block}
+.sumh{margin:4px 0 8px;font-size:16px}.sumh span{font-size:13px;color:#5b606b;font-weight:600}.sumt td.t{text-align:left;white-space:normal}.sumt td.fl{font-size:11.5px;color:#5b606b;max-width:220px}.sumt td.tx{min-width:240px}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
 td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.ok{color:#13804f;font-weight:700}td.out{color:#b42318;font-weight:700}td.st{font-size:11.5px;color:#5b606b}
 @media print{.bar{display:none}body{padding:0}}`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${sections.join("") || "<p>모을 수정사항이 없어요.</p>"}</body></html>`;
@@ -839,8 +847,9 @@ function FormList({ year, doc, pending, failed, by, canEdit, focusId, onPatch, o
   const shownPending = pick(pending.slice().sort(ORDER[order])), shownSaved = pick(saved);
   const F = [["all", "전체"], ["todo", "확인 전"], ["reviewed", "확인 완료"], ["memo", "메모 있음"], ["open", "해결 전 메모"]].map(([k, l]) => [k, l, both.filter(TEST[k]).length]);
   const EMPTY_MSG = { all: "찾는 확인서가 없어요.", todo: "확인 전인 확인서가 없어요.", reviewed: "확인 완료한 확인서가 없어요.", memo: "메모가 있는 확인서가 없어요.", open: "해결 전 메모가 없어요." };
-  const memoCount = doc.forms.filter(hasMemo).length;
-  const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: doc.forms.filter(hasMemo), done: [], title: "봉사 확인서 오류 메모" }); } finally { setPrinting(false); } };
+    // 확인서 자체의 문제(오류 메모): '해결 전 메모'를 보고 있으면 해결 전만, 아니면 메모 있는 확인서 모두
+  const memoForms = doc.forms.filter(filter === "open" ? issueOpen : hasMemo).sort(ORDER.date);
+  const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: memoForms, done: [], title: filter === "open" ? "봉사 확인서 문제(해결 전)" : "봉사 확인서 문제", summary: true }); } finally { setPrinting(false); } };
   // 파일별: 같은 PDF 확인서끼리 묶어 머리에 파일 이름을 한 번만
   const groups = []; shownSaved.forEach(f => { const k = order === "file" ? f.file || "" : ""; const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(f); else groups.push({ k, list: [f] }); });
   const card = form => <FormCard key={form.id} year={year} form={form} by={by} focused={form.id === focusId} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} grouped={order === "file"} />;
@@ -850,7 +859,7 @@ function FormList({ year, doc, pending, failed, by, canEdit, focusId, onPatch, o
       <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} title={k === "reviewed" ? "확인 완료로 누른 것 + 확인할 줄 없이 자동 확인된 것" : undefined}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
       <label className="kvc-search kvc-fsearch"><Search size={14} aria-hidden="true" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="활동명 · 파일 · 장소" aria-label="확인서 찾기" /></label>
       <div className="kvc-order" role="radiogroup" aria-label="정렬">{[["file", "파일별"], ["date", "날짜순"], ["name", "이름순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={order === k} onClick={() => setOrder(k)} title={k === "file" ? "올린 PDF 파일별로 묶어 쪽 순서대로" : k === "name" ? "활동명 가나다순" : "시작일순"}>{l}</button>)}</div>
-      <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoCount || printing} onClick={printMemos} title="오류 메모가 있는 확인서만 원본과 함께 모아 인쇄 · PDF로 저장">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 오류 메모 PDF <em className="kvt-n">{memoCount}장</em></button>
+      <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoForms.length || printing} onClick={printMemos} title="확인서 자체의 문제(오류 메모)를 첫 장에 목록으로, 뒤에 확인서마다 원본과 함께 인쇄 · PDF로 저장. '해결 전 메모'를 고르면 해결 전만">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인서 문제 PDF <em className="kvt-n">{memoForms.length}장</em></button>
     </div>
     <div className="kvc-flist">
       {(shownPending.length > 0 || shownSaved.length > 0) && <div className={`kvc-cardhead${canEdit ? " has-acts" : ""}`} aria-hidden="true"><span>활동명</span><span>{order === "file" ? "쪽" : "파일 · 쪽"}</span><span>기간</span><span>학년 · 반</span><span>인원</span><span>상태</span></div>}
