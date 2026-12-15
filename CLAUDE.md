@@ -21,12 +21,13 @@
   - 모든 디자인 작업은 시작할 때 맞는 스킬을 먼저 불러온다(impeccable craft-floor·detect, design-taste-frontend, 움직임은 emil-design-eng·review-animations, 화면 전환·밀림은 fix-layout-shift, 긴 자료는 break-ui). 커밋 전에 `.claude/skills/impeccable/scripts/impeccable detect --json --changed`를 돌려 지적을 고친다.
 
 ## 작업 흐름(이전 대화에서 굳어진 방식)
+- 다른 계정·새 세션이 이어받을 때는 `docs/HANDOFF.md`(사람이 할 준비, 테스트 앱, 사용자가 짚은 점)를 먼저 읽는다.
 - 답은 한국어로. 학생·선생님 실명은 답·커밋·PR·기록 어디에도 쓰지 않는다(스크린숏에 보여도). 저장소는 공개라 비밀값·보안 취약점 내용을 커밋·PR에 넣지 않는다. 모델 이름도 커밋·PR에 넣지 않는다.
 - 브랜치: 작업 브랜치를 `origin/main`에서 새로 만들고, 끝나면 PR 하나로 올려 머지까지 한다(위 '머지' 규칙). 머지 뒤 작업 브랜치를 `origin/main`에 맞춰 다시 push한다.
 - GitHub은 `gh api`(REST)로: PR 만들기 `gh api repos/askhimto321-dev/gwangdeok-timetable/pulls -X POST -f title=… -f head=… -f base=main -f body=…`, 머지 `gh api repos/askhimto321-dev/gwangdeok-timetable/pulls/<번호>/merge -X PUT -f merge_method=merge`.
 - 커밋 전 확인: `npm run build`, `npm test`, `.claude/skills/impeccable/scripts/impeccable detect --json --changed`(알려진 오탐: uiMode.js 1878·3844·4568 근처, PreventAttendance.jsx 1958 근처, RecordWriter.jsx 243 근처의 탭 밑줄·격자 — 원래 있던 것). vite 빌드는 빠진 import를 못 잡으니 아이콘을 새로 쓰면 import를 꼭 확인한다.
 - 바뀐 점은 `src/patchNotes.js`의 PATCH_NOTES 맨 앞에 한 건 넣는다(id는 날짜-영문자, audience staff/all/student).
-- 화면 확인: `bash tools/harness/setup.sh && npx vite --config harness.config.js`(포트 5174) 뒤 `ZONE="성적 산출" node tools/harness/snap.mjs <폴더> light|dark`. 가짜 자료로만 돌고 바깥 주소는 막는다. 끝나면 `pkill -f "vite --config harness"; rm -rf hz harness.config.js`.
+- 화면 확인: `bash tools/harness/setup.sh && npx vite --config harness.config.js`(포트 5174) 뒤 `ZONE="성적 산출" node tools/harness/snap.mjs <폴더> light|dark`(성적 산출 결과는 `tools/harness/grade.mjs`, 봉사활동은 `tools/harness/volunteer.mjs`). 가짜 자료로만 돌고 바깥 주소는 막는다. 끝나면 `pkill -f "vite --config harness"; rm -rf hz harness.config.js`.
 - 다크 모드: uiMode.js가 다른 스타일시트의 색을 바꿔 칠하므로, 다크에서 꼭 지켜야 할 색은 uiMode.js 기본 시트에 `[data-kd-ui="dark"] …{…!important}`로 넣는다. 밝은 HUD는 `:root:not([data-kd-ui="dark"])[data-kd-hero="hud"]` 앞머리.
 - 저장: 여러 선생님이 같은 자료를 고치므로 통째 덮어쓰기(`writeStorage`) 대신 `updateStorage(key, fallback, cur => …)`로 저장소의 최신 값에 고쳐 넣는다. 못 읽은 상태(읽기 실패)에서는 저장하지 않는다.
 - 백업: 자료를 덮어쓸 때마다 이전 값이 30분 간격으로 자동 백업되고(관리자 › 백업·복원), 서버가 매일 12:00·18:00 전체 스냅샷을 14일치 남긴다(netlify/functions/backup-scheduled.mjs, '시각 기준 되돌리기').
