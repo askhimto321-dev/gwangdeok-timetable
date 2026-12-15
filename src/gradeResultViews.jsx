@@ -268,8 +268,8 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
     g9 && { key: "9", title: "9등급제 (참고)", head: g9 === 1 ? "최상위 등급" : `${g9 - 1}등급까지 ${fmt(Math.max(0, next9 - score), digits)}점 · 컷 ${fmt(next9, digits)}`, foot: g9 === 1 ? "같은 석차를 9등급 비율로 환산" : `${g9}등급 컷 ${fmt(cur9, digits)} ↔ ${g9 - 1}등급 컷 ${fmt(next9, digits)}`, pos: g9 === 1 ? 100 : band(cur9, next9, score) },
   ].filter(Boolean);
   const parts = combined && row ? [
-    ...written.map(item => ({ label: item.title, value: row.writtenScores?.[item.id], max: Number(item.maxScore) || 100 })),
-    ...areas.map(area => ({ label: area.name, value: row.areaScores?.[area.id], max: Number(area.maxScore) || 100 })),
+    ...written.map(item => ({ label: item.title, value: row.writtenScores?.[item.id], max: Number(item.maxScore) || 100, kind: "w" })),
+    ...areas.map(area => ({ label: area.name, value: row.areaScores?.[area.id], max: Number(area.maxScore) || 100, kind: "p" })),
   ] : [];
   return <div className="kdn-lk">
     <section className="kdn-lk-main">
@@ -288,7 +288,10 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
           {g9 && <div><span>9등급제 (참고)</span><b>{g9}<em>등급</em></b><small>같은 석차 기준</small></div>}
         </div>
         <div className="kdn-lk-next">{bars.map(bar => <div key={bar.key}><div className="t"><b>{bar.title}</b><span>{bar.head}</span></div><div className="prog">{bar.pos != null && <i style={{ width: `${bar.pos}%` }} />}</div><small>{bar.foot}{bar.pos != null && g5 !== 1 && bar.key === "5" ? ` 사이 ${Math.round(bar.pos)}% 지점` : ""}{bar.pos != null && g9 !== 1 && bar.key === "9" ? ` 사이 ${Math.round(bar.pos)}% 지점` : ""}</small></div>)}</div>
-        {parts.length > 0 && <div className="kdn-lk-parts">{parts.map(part => <span key={part.label}><small>{part.label}</small><b>{fmt(part.value, 1)}<em> / {part.max}</em></b></span>)}<span><small>동석차</small><b>{row.tieCount > 1 ? `${row.tieCount}명` : "없음"}</b></span></div>}
+        {parts.length > 0 && <div className="kdn-gr-parts kgl kdn-lk-bars">
+          <div className="kdn-gr-parts-head"><b>평가별 점수</b></div>
+          {parts.map(part => { const ratio = part.value == null ? 0 : Math.max(0, Math.min(1, Number(part.value) / part.max)); return <div key={part.label} className={`kdn-gr-part is-${part.kind}`}><span title={part.label}>{part.label}</span><div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div><b>{fmt(part.value, 1)}<small> / {part.max}</small></b></div>; })}
+        </div>}
       </>}
     </section>
     <aside className="kdn-lk-side">
