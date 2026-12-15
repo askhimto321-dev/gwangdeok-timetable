@@ -261,3 +261,23 @@ test("머리칸 글 끝에 붙은 세로선(ㅣ)은 떼요", () => {
   assert.equal(cleanText("광덕고등학교 ” “ ."), "광덕고등학교");
   assert.equal(cleanText("2026년 3월 16일 ~ 2027년 1월 5일"), "2026년 3월 16일 ~ 2027년 1월 5일");
 });
+
+test("'참여자 명단' 제목 줄이 낮아도 머리칸 7줄은 밀리지 않아요(활동 내용 = 마지막 칸)", () => {
+  const w = 1654, h = 2339, g = new Uint8ClampedArray(w * h).fill(255);
+  const widths = [93, 98, 97, 96, 165, 110, 95, 94, 95, 94, 174, 110]; const xs = [171]; widths.forEach(v => xs.push(xs[xs.length - 1] + v));
+  const hline = y => { for (let x = xs[0]; x <= xs[12]; x++) for (let t = 0; t < 2; t++) g[(y + t) * w + x] = 40; };
+  const vline = (x, y0, y1) => { for (let y = y0; y <= y1; y++) for (let t = 0; t < 2; t++) g[y * w + x + t] = 40; };
+  // 제목(87) · 머리칸 7줄(67) · 낮은 '참여자 명단' 제목 줄(40) · 명단 머리줄(79) · 명단 15줄(50) · 아래 문구 칸
+  const ys = [192, 279]; for (let k = 0; k < 7; k++) ys.push(ys[ys.length - 1] + 67);
+  const titleTop = ys[ys.length - 1]; const head = titleTop + 40; ys.push(head);
+  const rowsTop = head + 79; ys.push(rowsTop); for (let k = 0; k < 15; k++) ys.push(ys[ys.length - 1] + 50);
+  const listBottom = ys[ys.length - 1]; ys.push(2125);
+  ys.forEach(hline);
+  vline(xs[0], ys[0], 2125); vline(xs[12], ys[0], 2125); vline(440, 279, titleTop);
+  xs.slice(1, 12).forEach(x => vline(x, head, listBottom));
+  const L = locateForm(g, w, h);
+  assert.ok(L);
+  assert.equal(L.fields.length, 7);
+  assert.deepEqual(L.fields[6].map(v => Math.round(v / 10)), [Math.round((titleTop - 67) / 10), Math.round(titleTop / 10)]);
+  assert.equal(L.rows.length, 15);
+});

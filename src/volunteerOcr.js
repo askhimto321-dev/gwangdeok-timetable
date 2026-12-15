@@ -253,7 +253,10 @@ export function locateForm(g, w, h, opts = {}) {
   if (V2) { V.splice(0, 13, ...V2); head = H.length - 2; while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head], dark)) head--; if (head < 8) return null; }
   const rows = []; for (let r = head + 1; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1], dark)) break; rows.push([H[r], H[r + 1]]); }
   // '참여자 명단' 제목 줄은 음영 경계로 선이 하나 더 잡힐 때가 있어요: 제목 높이(약 60px)가 찰 때까지 위로
-  let title = head - 1; while (title > 7 && H[head] - H[title] < 45) title--;
+  // 단, 제목 줄이 낮게 스캔된 확인서도 있어요: 위 조각도 보통 칸보다 낮을 때(나뉜 조각)만 합쳐요. 아니면 '활동 내용' 칸을 먹어 머리칸이 한 줄씩 밀려요
+  const gaps = []; for (let k = 1; k <= head; k++) gaps.push(H[k] - H[k - 1]); gaps.sort((a, b) => a - b);
+  const typ = gaps[gaps.length >> 1] || 60;
+  let title = head - 1; while (title > 7 && H[head] - H[title] < 45 && H[title] - H[title - 1] < typ * 0.75) title--;
   if (title < 7) return null;
   const fields = []; for (let k = title - 7; k < title; k++) fields.push([H[k], H[k + 1]]);
   return { H, V, head, rows, fields };
