@@ -904,6 +904,17 @@ function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, 
   const [order, setOrder] = useState("file");
   const [q, setQ] = useState("");
   const [printing, setPrinting] = useState(false);
+  // 왼쪽 목록에서 고른 확인서를 오른쪽에 펼쳐 보여요(학생별처럼 나눈 화면)
+  const [selId, setSelId] = useState(focusId || "");
+  const dirtyRef = useRef(false);
+  const detailRef = useRef(null);
+  useEffect(() => { if (focusId) setSelId(focusId); }, [focusId]);
+  const choose = id => {
+    if (id === selId) return;
+    if (dirtyRef.current && !window.confirm("저장하지 않고 고친 내용이 있어요. 저장하지 않고 다른 확인서로 옮길까요?")) return;
+    dirtyRef.current = false; setSelId(id);
+    if (window.matchMedia?.("(max-width: 900px)").matches) window.setTimeout(() => detailRef.current?.scrollIntoView({ block: "start" }), 30);
+  };
   const saved = doc.forms.slice().sort(ORDER[order]);
   const both = [...saved, ...pending];
   const TEST = { all: () => true, todo: f => !isReviewed(f) && !autoOk(f), reviewed: f => isReviewed(f) || autoOk(f), memo: hasMemo, open: issueOpen };
@@ -918,7 +929,7 @@ function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, 
   const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: memoForms, done: [], title: filter === "open" ? "봉사활동 확인서 수정 요청(해결 전)" : "봉사활동 확인서 수정 요청", summary: true }); } finally { setPrinting(false); } };
   // 파일별: 같은 PDF 확인서끼리 묶어 머리에 파일 이름을 한 번만
   const groups = []; shownSaved.forEach(f => { const k = order === "file" ? f.file || "" : ""; const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(f); else groups.push({ k, list: [f] }); });
-  const card = form => <FormCard key={form.id} year={year} form={form} by={by} focused={form.id === focusId} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} onReview={onReview} grouped={order === "file"} pdfKey={form.pdfKey || (doc.pdfs || []).find(p => p.name === form.file)?.key || ""} />;
+  const sel = shownSaved.find(f => f.id === selId) || doc.forms.find(f => f.id === selId) || shownSaved[0] || null;
   return <>
     {failed.length > 0 && filter === "all" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     <div className="kvc-listbar">
@@ -927,16 +938,19 @@ function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, 
       <div className="kvc-order" role="radiogroup" aria-label="정렬">{[["file", "파일별"], ["date", "날짜순"], ["name", "이름순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={order === k} onClick={() => setOrder(k)} title={k === "file" ? "올린 PDF 파일별로 묶어 쪽 순서대로" : k === "name" ? "활동명 가나다순" : "시작일순"}>{l}</button>)}</div>
       <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoForms.length || printing} onClick={printMemos} title="봉사 담당 선생님께 넘길 묶음: 첫 장에 수정이 필요한 확인서 목록, 뒤에 확인서마다 잘못된 부분(메모)과 확인서 사진. '해결 전 메모'를 고르면 해결 전만">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인서 수정 요청 PDF <em className="kvt-n">{memoForms.length}장</em></button>
     </div>
-    <div className="kvc-flist">
-      {(shownPending.length > 0 || shownSaved.length > 0) && <div className={`kvc-cardhead${canEdit ? " has-acts" : ""}`} aria-hidden="true"><span>활동명</span><span>{order === "file" ? "쪽" : "파일 · 쪽"}</span><span>기간</span><span>학년 · 반</span><span>인원</span><span>상태</span></div>}
-      {shownPending.length > 0 && <h4 className="kvc-fg is-pend">방금 읽은 확인서 <b>{shownPending.length}</b>장 · 저장 전</h4>}
+    {shownPending.length > 0 && <div className="kvc-flist">
+      <h4 className="kvc-fg is-pend">방금 읽은 확인서 <b>{shownPending.length}</b>장 · 저장 전</h4>
       {shownPending.map(form => <FormCard key={form.id} year={year} form={form} isPending by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} />)}
-      {groups.map((g, gi) => <React.Fragment key={`${g.k}|${gi}`}>
-        {order === "file" && <h4 className="kvc-fg" title={g.k}><FileText size={14} aria-hidden="true" /><span>{g.k ? g.k.replace(/\.pdf$/i, "") : "파일 이름 없음"}</span><em>{g.list.length}장</em></h4>}
-        {g.list.map(card)}
-      </React.Fragment>)}
-      {!shownPending.length && !shownSaved.length && <div className="kvc-empty"><StickyNote size={20} /><b>{EMPTY_MSG[qq ? "all" : filter]}</b></div>}
-    </div>
+    </div>}
+    {shownSaved.length > 0 ? <div className="kvc-split">
+      <nav className="kvc-fnav" aria-label="확인서 목록">
+        {groups.map((g, gi) => <div key={`${g.k}|${gi}`} className="kvc-fgrp">
+          {order === "file" && <h4 className="kvc-fg" title={g.k}><FileText size={14} aria-hidden="true" /><span>{g.k ? g.k.replace(/\.pdf$/i, "") : "파일 이름 없음"}</span><em>{g.list.length}장</em></h4>}
+          {g.list.map(f => <FormItem key={f.id} form={f} on={sel?.id === f.id} withFile={order !== "file"} onPick={() => choose(f.id)} />)}
+        </div>)}
+      </nav>
+      <div className="kvc-detail" ref={detailRef}>{sel && <FormCard key={sel.id} detail year={year} form={sel} by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} onReview={onReview} onDirty={v => { dirtyRef.current = v; }} pdfKey={sel.pdfKey || (doc.pdfs || []).find(p => p.name === sel.file)?.key || ""} />}</div>
+    </div> : !shownPending.length && <div className="kvc-empty"><StickyNote size={20} /><b>{EMPTY_MSG[qq ? "all" : filter]}</b></div>}
   </>;
 }
 
@@ -992,9 +1006,26 @@ function FullPage({ pdfKey, page, file }) {
     {show && (state.src ? <figure><figcaption>{file} · {page}쪽</figcaption><img src={state.src} alt={`${file} ${page}쪽 원본`} /></figure> : state.err ? <p className="kvc-fullpage-none">{state.err}</p> : <p className="kvc-fullpage-none"><Loader2 size={14} className="spin" /> 원본 쪽을 그리는 중…</p>)}
   </div>;
 }
-function FormCard({ onReview = null, year, form, isPending = false, focused = false, grouped = false, by = "", canEdit, onPatch, onRemove, rosterName = () => "", pdfKey = "" }) {
+// 나눈 화면 왼쪽 한 줄: 쪽 · 활동명(기간·반·인원) · 상태
+function FormItem({ form, on, withFile, onPick }) {
+  const active = form.rows.filter(r => !r.struck && !isFillerName(r.name));
+  const classes = [...new Set(active.map(r => r.cls).filter(Boolean))].sort((a, b) => a - b);
+  const warn = form.rows.filter(r => needsCheck(r) || autoOut(r)).length;
+  const cls = classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ");
+  const st = warn ? <span className="kvc-chip is-warn">확인 {warn}</span>
+    : issueOpen(form) ? <span className="kvc-chip is-memo">오류 메모</span>
+    : form.reviewed ? <span className="kvc-chip is-ok"><Check size={12} strokeWidth={2.8} /> 완료</span>
+    : autoOk(form) ? <span className="kvc-chip is-auto"><Check size={12} strokeWidth={2.8} /> 자동</span> : null;
+  return <button type="button" data-kdn-bare className={`kvc-fi${on ? " is-on" : ""}`} aria-current={on ? "true" : undefined} onClick={onPick}>
+    <span className="pg">{form.page ? `${form.page}쪽` : "–"}</span>
+    <span className="nm">{form.content || "활동명 없음"}<small>{withFile && form.file ? `${form.file.replace(/\.pdf$/i, "")} · ` : ""}{shortPeriod(form.start, form.end) || "기간 없음"} · {active[0]?.grade || "?"}학년 {cls} · {active.length}명</small></span>
+    <span className="st">{st}{issueOpen(form) && warn ? <span className="kvc-chip is-memo" title="오류 메모">메모</span> : null}</span>
+  </button>;
+}
+
+function FormCard({ detail = false, onDirty = null, onReview = null, year, form, isPending = false, focused = false, grouped = false, by = "", canEdit, onPatch, onRemove, rosterName = () => "", pdfKey = "" }) {
   const [noteEdit, setNoteEdit] = useState(false);
-  const [open, setOpen] = useState(() => focused || (isPending && form.rows.some(r => !r.struck && r.warn.length)));
+  const [openRaw, setOpen] = useState(() => detail || focused || (isPending && form.rows.some(r => !r.struck && r.warn.length)));
   const ref = useRef(null);
   useEffect(() => { if (focused) { setOpen(true); window.setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60); } }, [focused]);
   // 저장된 확인서는 고치는 동안 이 카드 안에서만 바꾸고(입력이 바로바로), '저장'을 눌러야 저장소에 넣어요
@@ -1003,6 +1034,8 @@ function FormCard({ onReview = null, year, form, isPending = false, focused = fa
   const base = form;
   if (!isPending && draft) form = draft;
   const dirty = !isPending && !!draft;
+  const open = detail || openRaw;
+  useEffect(() => { onDirty?.(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!dirty) return; const stop = e => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", stop); return () => window.removeEventListener("beforeunload", stop); }, [dirty]);
   const change = fn => isPending ? onPatch(base.id, fn, true) : setDraft(d => fn(d || base));
   const commit = async () => {
@@ -1047,9 +1080,9 @@ function FormCard({ onReview = null, year, form, isPending = false, focused = fa
   const offRows = form.rows.map((r, i) => [r, i]).filter(([r]) => rnOf(r));
   const toRoster = idx => change(f => ({ ...f, rows: f.rows.map((r, j) => idx.includes(j) && rnOf(r) ? { ...r, readName: r.readName || r.name, name: rnOf(r), checked: true, warn: (r.warn || []).filter(k => k !== "name") } : r) }));
   const rv = base.reviewed;
-  return <article ref={ref} className={`kvc-card${warn ? " has-warn" : ""}${focused ? " is-focus" : ""}${open ? " is-open" : ""}${dirty ? " is-dirty" : ""}`}>
+  return <article ref={ref} className={`kvc-card${detail ? " is-detail" : ""}${warn ? " has-warn" : ""}${focused ? " is-focus" : ""}${open ? " is-open" : ""}${dirty ? " is-dirty" : ""}`}>
     <header>
-      <button type="button" data-kdn-bare className="kvc-card-t" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+      <button type="button" data-kdn-bare className="kvc-card-t" aria-expanded={open} disabled={detail} onClick={() => setOpen(v => !v)}>
         <span className="c-nm" title={form.content || ""}>{form.content || <i className="mu">활동명을 읽지 못했어요</i>}</span>
         <span className="c-fl" title={form.file ? `${form.file} · ${form.page}쪽` : undefined}>{grouped ? (form.page ? `${form.page}쪽` : "–") : form.file ? <>{form.file.replace(/\.pdf$/i, "")}<i> · {form.page}쪽</i></> : "–"}</span>
         <span className="c-dt" title={`${neisDot(form.start)}${form.end ? ` ~ ${neisDot(form.end)}` : ""}`}>{shortPeriod(form.start, form.end) || "–"}</span>
@@ -1286,6 +1319,31 @@ const CSS = `
 .kvr-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 .kvr-step .pos{font-size:15px;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}.kvr-step .pos em{font-style:normal;color:#c2410c}
 .kvr-step select{height:32px;max-width:420px;padding:0 8px;border:1px solid var(--kdn-line);border-radius:7px;background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:14px}
+.kvc-split{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;align-items:start}
+.kvc-fnav{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface)}
+.kvc-fnav .kvc-fg{position:sticky;top:0;z-index:1;margin:0;padding:10px 14px;line-height:1.4}
+.kvc-fi{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:13px 14px 13px 10px;line-height:1.45;border:0;border-top:1px solid var(--kdn-line);background:transparent;color:var(--kdn-ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.kvc-fi:hover{background:var(--kdn-surface-2,#f6f5f3)}
+.kvc-fi.is-on{background:color-mix(in srgb,#d9561a 12%,var(--kdn-surface));color:#9a3412}
+.kvc-fi .pg{font-size:13px;color:var(--kdn-ink-soft);text-align:center;font-variant-numeric:tabular-nums}
+.kvc-fi .nm{min-width:0;font-size:15px;letter-spacing:.01em;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvc-fi .nm small{display:block;margin-top:4px;font-size:13px;letter-spacing:.01em;font-variant-numeric:tabular-nums;font-weight:500;color:var(--kdn-ink-soft);overflow:hidden;text-overflow:ellipsis}
+.kvc-fi .st{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.kvc-detail{min-width:0}
+.kvc-card.is-detail{margin:0}
+.kvc-card.is-detail>header{align-items:flex-start;padding:10px 8px 8px 0;border-bottom:1px solid var(--kdn-line)}
+.kvc-card.is-detail .kvc-card-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:4px 16px;line-height:1.45;cursor:default}
+.kvc-card.is-detail .kvc-card-t:hover{background:transparent}
+.kvc-card.is-detail .kvc-card-t .c-nm{flex-basis:100%;font-size:19px;white-space:normal;margin-bottom:2px}
+.kvc-card.is-detail .kvc-card-t :is(.c-fl,.c-dt,.c-cl,.c-n){flex:none;text-align:left}
+.kvc-card.is-detail .kvc-card-t .c-st{justify-content:flex-start}
+.kvc-card.is-detail .kvc-cacts{width:auto}
+.kvc-card.is-detail .kvc-card-b{padding:16px 16px 16px;gap:14px}
+.kvc-card.is-detail .kvc-fields :is(th,td){padding-top:4px;padding-bottom:4px}
+.kvc-card.is-detail .kvc-rows td{padding:6px 6px}
+.kvc-card.is-detail .kvc-card-t:disabled{opacity:1;color:inherit}
+@media (max-width:900px){.kvc-split{grid-template-columns:1fr}.kvc-fnav{position:static;max-height:360px}}
+[data-kd-ui="dark"] .kvc-fi.is-on{background:rgba(217,86,26,.2)!important;color:#fdba74!important}
 .kvc-prob{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 8px;padding:8px 10px;border:1px solid #f3c98b;border-radius:9px;background:#fff7ea}
 .kvc-prob>b{font-size:14px;color:#8a4b00}
 .kvc-prob .kvc-link{margin-left:auto}
