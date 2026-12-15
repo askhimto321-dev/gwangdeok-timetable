@@ -101,6 +101,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [failed, setFailed] = useState([]);
   const [grade, setGrade] = useState(String(defaultGrade || "1"));
   const [cls, setCls] = useState("");
+  const [clsPrinting, setClsPrinting] = useState(false);
   const [pickKey, setPickKey] = useState("");
   const [query, setQuery] = useState("");
   const [stuOrder, setStuOrder] = useState("no"); // 학생 목록: 번호순 · 이름순
@@ -425,6 +426,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         const hasN = neisClassSet.has(`${grade}-${c}`); const st = bad ? "bad" : warn ? "warn" : hasN ? "pass" : "none";
         const label = st === "bad" ? `불일치 ${bad}` : st === "warn" ? `확인 ${warn}` : st === "pass" ? "통과" : "나이스 없음";
         return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} className={`s-${st}`} onClick={() => { setCls(String(c)); setPickKey(""); }} title={st === "bad" ? `나이스와 불일치 학생 ${bad}명` : st === "warn" ? `인식 확인 줄 있는 학생 ${warn}명` : st === "pass" ? "나이스와 모두 같고 인식 확인 줄이 없어요" : "이 반 나이스 엑셀을 올리지 않았어요"}><b>{c}반</b><small>{st === "pass" && <Check size={11} strokeWidth={3} aria-hidden="true" />}{label}</small></button>; })}</div>
+      {cls && <button type="button" data-kdn-bare className="kvt-btn kvc-clsprint" disabled={clsPrinting} onClick={async () => { setClsPrinting(true); try { await printClassForms({ year, forms: doc.forms, pdfs: doc.pdfs || [], grade, cls }); } finally { setClsPrinting(false); } }} title="이 반 학생이 들어 있는 확인서를 원본 쪽째로 모아 인쇄하거나 PDF로 저장해요">{clsPrinting ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} {grade}학년 {cls}반 확인서 모아 PDF</button>}
     </div>}
 
     {!loaded ? <div className="kvc-empty"><Loader2 size={18} className="spin" /> 불러오는 중</div>
@@ -475,32 +477,35 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const open = !!f && (origToggle[key] ?? false);
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
-                const nv = k => has(k) ? <span className="nv-v"><em>나이스</em>{k === "start" || k === "end" ? neisDot(n[k]) || "빈칸" : n[k] || "빈칸"}</span> : null;
+                const nv = k => { if (!has(k)) return null; const v = k === "start" || k === "end" ? neisDot(n[k]) : n[k]; return v ? <span className="nv-v"><em>나이스</em>{v}</span> : <span className="nv-v is-blank" title="나이스 엑셀의 이 칸이 비어 있어요"><em>나이스</em><b>안 적힘</b></span>; };
                 const nvRow = !!n && ["start", "end", "area", "content"].some(has);
+                // 나이스 줄이 있으면 같은 값(다르지 않은 칸)은 두 줄을 하나로 합쳐 보여 줘요
+                const rs = k => nvRow && !has(k) ? 2 : undefined;
+                const RS = nvRow ? 2 : undefined;
                 const tone = neisKs.some(k => k !== "extra") ? "bad" : neisKs.includes("extra") || line.status === "extra" ? "info" : flag || off ? "warn" : "ok";
                 const label = neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : line.status === "extra" ? "확인서 없음" : "";
                 const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
                 const canOpen = !!f; // 확인한 줄·일치한 줄도 펼쳐서 확인서를 다시 볼 수 있게
                 return <React.Fragment key={i}>
                   <tr className={`kvt-row is-${problem ? tone : line.status === "extra" ? "info" : "plain"}${open ? " is-open" : ""}`}>
-                    <td className={`d${has("start") ? " is-diff" : ""}`}>{neisDot(src.start)}</td>
-                    <td className={`d${has("end") ? " is-diff" : ""}`}>{neisDot(src.end)}</td>
-                    <td className={`a${has("area") ? " is-diff" : ""}`}>{src.area || ""}</td>
-                    <td className={`c${has("content") ? " is-diff" : ""}`}>{src.content || <span className="mu">활동명을 읽지 못했어요</span>}</td>
+                    <td rowSpan={rs("start")} className={`d c1${has("start") ? " is-diff" : ""}`}>{neisDot(src.start)}</td>
+                    <td rowSpan={rs("end")} className={`d${has("end") ? " is-diff" : ""}`}>{neisDot(src.end)}</td>
+                    <td rowSpan={rs("area")} className={`a${has("area") ? " is-diff" : ""}`}>{src.area || ""}</td>
+                    <td rowSpan={rs("content")} className={`c${has("content") ? " is-diff" : ""}`}>{src.content || <span className="mu">활동명을 읽지 못했어요</span>}</td>
                     {two ? <>
-                      <td className={`n k-f${has("hours") ? " is-diff" : ""}`}>{f ? f.hours : <span className="mu">–</span>}</td>
-                      <td className={`n k-n${has("hours") ? " is-diff" : ""}`}>{n ? n.hours : <span className="mu">–</span>}</td>
-                      <td className="n acc k-f">{f ? acc : ""}</td>
-                      <td className="n acc k-n">{n ? accN : ""}</td>
+                      <td rowSpan={RS} className={`n k-f${has("hours") ? " is-diff" : ""}`}>{f ? f.hours : <span className="mu">–</span>}</td>
+                      <td rowSpan={RS} className={`n k-n${has("hours") ? " is-diff" : ""}`}>{n ? n.hours : <span className="mu">–</span>}</td>
+                      <td rowSpan={RS} className="n acc k-f">{f ? acc : ""}</td>
+                      <td rowSpan={RS} className="n acc k-n">{n ? accN : ""}</td>
                     </> : <>
-                      <td className="n">{f ? f.hours : <span className="mu">{n?.hours}</span>}</td>
-                      <td className="n acc">{f ? acc : ""}</td>
+                      <td rowSpan={RS} className="n">{f ? f.hours : <span className="mu">{n?.hours}</span>}</td>
+                      <td rowSpan={RS} className="n acc">{f ? acc : ""}</td>
                     </>}
-                    <td className="s">{label
+                    <td rowSpan={RS} className="s">{label
                       ? (canOpen ? <button type="button" data-kdn-bare className={`kvt-st t-${tone} is-btn`} aria-expanded={open} onClick={toggle}>{label}<ChevronRight size={14} aria-hidden="true" /></button> : <span className={`kvt-st t-${tone}`}>{label}</span>)
                       : compared && line.status === "ok" ? (canOpen ? <button type="button" data-kdn-bare className="kvt-ok" aria-expanded={open} onClick={toggle} aria-label="일치 · 확인서 사진 보기" title="일치 · 누르면 확인서 사진"><Check size={16} strokeWidth={2.8} /></button> : <Check size={16} strokeWidth={2.8} className="kvt-okc" aria-label="일치" />)  : f ? <button type="button" data-kdn-bare className={`kvt-st ${f.checked ? "t-ok" : "t-mute"} is-btn`} aria-expanded={open} onClick={toggle} title="확인서 펼쳐 보기">{f.checked ? <><Check size={12} strokeWidth={2.8} /> 맞음 확인</> : "보기"}<ChevronRight size={14} aria-hidden="true" /></button>: null}</td>
                   </tr>
-                  {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}><td className="d">{nv("start")}</td><td className="d">{nv("end")}</td><td className="a">{nv("area")}</td><td className="c">{nv("content")}</td><td colSpan={two ? 5 : 3} /></tr>}
+                  {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}>{has("start") && <td className="d c1">{nv("start")}</td>}{has("end") && <td className="d">{nv("end")}</td>}{has("area") && <td className="a">{nv("area")}</td>}{has("content") && <td className="c">{nv("content")}</td>}</tr>}
                   {open && <tr className="kvt-detail"><td colSpan={two ? 9 : 7}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? { pdfKey: fm.pdfKey || (doc.pdfs || []).find(p => p.name === fm.file)?.key || "", page: fm.page, file: fm.file } : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={two ? 9 : 7} className="none">기록이 없어요.</td></tr>}
@@ -580,22 +585,94 @@ const fillPrintWindow = async (win, title, sub, css, body) => {
   await Promise.all([...win.document.images].map(im => im.complete ? null : new Promise(res => { im.onload = im.onerror = res; })));
   win.focus(); win.print();
 };
-// 결과 PDF: 반별로 확인서 값 | 나이스 값 | 점검. 불일치 줄은 붉게
+// 결과 PDF: 반마다 한 장, 학생마다 한 덩어리(머리 줄 + 활동 줄). 나이스 값은 다를 때만 그 칸 아래에 따로
 function printResult(title, rows, compared) {
   const win = openPrintWindow(title); if (!win) return;
   const byCls = new Map(); rows.forEach(r => { const k = `${r[0]}-${r[1]}`; if (!byCls.has(k)) byCls.set(k, []); byCls.get(k).push(r); });
+  const isBad = r => compared && r[15] && r[15] !== "일치";
+  const wrapArea = v => esc(v).replace(/·/g, "·<wbr>");
+  const diff = (r, k) => isBad(r) && String(r[15]).includes(ISSUE_LABEL[k]);
+  const cellOf = (r, fv, nv, k, fmt = esc) => {
+    const f = r[4] || r[9] !== "" ? fv : "", hasF = !!(r[4] || r[9] !== "");
+    const top = hasF ? (f ? fmt(f) : "") : `<span class="mu">${nv ? fmt(nv) : ""}</span>`;
+    if (!compared || !hasF || !diff(r, k)) return top;
+    return `${top}<span class="nv"><em>나이스</em>${nv ? fmt(nv) : "<b>안 적힘</b>"}</span>`;
+  };
   const sections = [...byCls].sort((a, b) => Number(a[1][0][1]) - Number(b[1][0][1])).map(([, list]) => {
-    const bad = list.filter(r => compared && r[15] && r[15] !== "일치").length;
-    const body = list.map((r, i) => { const same = i > 0 && list[i - 1][2] === r[2];
-      const isBad = compared && r[15] && r[15] !== "일치";
-      return `<tr class="${isBad ? "bad" : ""}${same ? " cont" : ""}"><td>${same ? "" : r[2]}</td><td class="nm">${same ? "" : esc(r[3])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td class="c">${esc(r[8])}</td><td class="h">${esc(r[9])}</td>${compared ? `<td>${esc(r[10])}</td><td>${esc(r[11])}</td><td>${esc(r[12])}</td><td class="c">${esc(r[13])}</td><td class="h">${esc(r[14])}</td><td class="st">${esc(r[15])}</td>` : ""}</tr>`; }).join("");
-    return `<section><h2>${list[0][0]}학년 ${list[0][1]}반 <span>${new Set(list.map(r => r[2])).size}명${compared ? ` · 불일치 ${bad}줄` : ""}</span></h2><table><thead><tr><th rowspan="2">번호</th><th rowspan="2">이름</th><th colspan="5" class="kf">확인서</th>${compared ? `<th colspan="5" class="kn">나이스</th><th rowspan="2">점검</th>` : ""}</tr><tr class="sub"><th class="kf">시작</th><th class="kf">종료</th><th class="kf">영역</th><th class="kf">내용</th><th class="kf">시간</th>${compared ? `<th class="kn">시작</th><th class="kn">종료</th><th class="kn">영역</th><th class="kn">내용</th><th class="kn">시간</th>` : ""}</tr></thead><tbody>${body}</tbody></table></section>`;
+    const studs = []; list.forEach(r => { const last = studs[studs.length - 1]; if (last && last.no === r[2]) last.rows.push(r); else studs.push({ no: r[2], name: r[3], rows: [r] }); });
+    const badLines = list.filter(isBad).length, badStuds = studs.filter(st => st.rows.some(isBad)).length;
+    const cols = compared ? 7 : 6;
+    const blocks = studs.map(st => {
+      const nb = st.rows.filter(isBad).length;
+      const sf = st.rows.reduce((n, r) => n + (Number(r[9]) || 0), 0), sn = st.rows.reduce((n, r) => n + (Number(r[14]) || 0), 0);
+      const head = `<tr class="sh${nb ? " is-bad" : ""}"><th colspan="${cols}"><span class="who"><b>${esc(st.no)}번</b> ${esc(st.name)}</span><span class="sum">확인서 <b>${sf}시간</b>${compared ? ` · 나이스 <b>${sn}시간</b>` : ""}</span>${compared ? `<span class="chip ${nb ? "bad" : "ok"}">${nb ? `불일치 ${nb}줄` : "모두 일치"}</span>` : ""}</th></tr>`;
+      const body = st.rows.map(r => `<tr class="${isBad(r) ? "bad" : ""}"><td class="d">${cellOf(r, r[5], r[10], "start")}</td><td class="d">${cellOf(r, r[6], r[11], "end")}</td><td class="a">${cellOf(r, r[7], r[12], "area", wrapArea)}</td><td class="c">${cellOf(r, r[8], r[13], "content")}</td><td class="h">${r[9] === "" ? "<span class=\"mu\">–</span>" : esc(r[9])}</td>${compared ? `<td class="h n">${r[14] === "" ? "<span class=\"mu\">–</span>" : esc(r[14])}</td><td class="st">${isBad(r) ? esc(r[15]).replace(/, /g, "<br>") : "일치"}</td>` : ""}</tr>`).join("");
+      return `<tbody class="stu">${head}${body}</tbody>`;
+    }).join("");
+    return `<section><h2>${list[0][0]}학년 ${list[0][1]}반<span class="m">${studs.length}명</span>${compared ? `<span class="m ${badStuds ? "bad" : "ok"}">${badStuds ? `불일치 학생 ${badStuds}명 · ${badLines}줄` : "모두 일치"}</span>` : ""}</h2><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:10%"><col>${compared ? `<col style="width:6.5%"><col style="width:6.5%"><col style="width:13%">` : `<col style="width:8%">`}</colgroup><thead><tr><th>시작일</th><th>종료일</th><th>영역</th><th>봉사활동 내용</th>${compared ? `<th class="kf">확인서<br>시간</th><th class="kn">나이스<br>시간</th><th>점검</th>` : `<th>시간</th>`}</tr></thead>${blocks}</table></section>`;
   }).join("");
-  const css = `@page{size:A4 landscape;margin:9mm}section{break-after:page}section:last-child{break-after:auto}h2{font-size:15px;margin:6px 0}h2 span{font-size:13px;color:#5b606b;font-weight:600}
-th{background:#f3f2ef;font-size:12px}th.kf{background:#e8f0fd;color:#1f4f99}th.kn{background:#e6f4f1;color:#0f5f58}td{font-size:12px}td.c{text-align:left}td.nm{font-weight:700;white-space:nowrap}td.h{font-weight:700}
-tr.bad td{background:#fdeceb}tr.bad td.st{color:#b42318;font-weight:800}td.st{font-size:11.5px}tr.cont td{border-top-color:#eceae5}`;
+  const css = `@page{size:A4 landscape;margin:9mm}section{break-after:page}section:last-child{break-after:auto}
+h2{display:flex;align-items:baseline;gap:10px;margin:4px 0 10px;font-size:20px;font-weight:800}h2 .m{padding:2px 10px;border:1px solid #d9d6cf;border-radius:7px;font-size:13px;font-weight:700;color:#3d4250}h2 .m.bad{border-color:#f0b4ad;background:#fff4f2;color:#b42318}h2 .m.ok{border-color:#a9dcc0;background:#f1faf4;color:#13804f}
+table{table-layout:fixed}th,td{word-break:keep-all;overflow-wrap:break-word;line-height:1.45}
+thead th{padding:7px 6px;background:#f3f2ef;font-size:12.5px;color:#3d4250}thead th.kf{background:#e8f0fd;color:#1f4f99}thead th.kn{background:#e6f4f1;color:#0f5f58}
+tbody.stu{break-inside:avoid}tbody.stu tr.sh th{padding:7px 10px;border-top:2px solid #17181d;background:#f7f6f3;text-align:left;font-size:13px;font-weight:600;color:#3d4250}
+tr.sh .who{font-size:15px;color:#17181d;margin-right:14px}tr.sh .who b{font-weight:800}tr.sh .sum b{color:#17181d;font-variant-numeric:tabular-nums}tr.sh .chip{float:right;padding:1px 10px;border-radius:99px;font-size:12.5px;font-weight:800}tr.sh .chip.ok{background:#e3f5ea;color:#13804f}tr.sh .chip.bad{background:#fde3df;color:#b42318}
+tr.sh.is-bad th{background:#fff4f2}
+td{padding:6px 6px;font-size:12.5px}td.d{white-space:nowrap;font-variant-numeric:tabular-nums}td.c{text-align:left}td.h{font-weight:800;font-size:13px}td.h.n{color:#0f5f58}
+td.st{font-size:12px;color:#13804f;font-weight:700}tr.bad td.st{color:#b42318;font-weight:800}tr.bad td{background:#fff7f6}
+td .nv{display:block;margin-top:4px;padding-top:3px;border-top:1px dashed #a9d3d6;color:#0b5f66;font-weight:700}td .nv em{font-style:normal;margin-right:4px;padding:0 5px;border-radius:4px;background:#dff1f2;font-size:11px}td .nv b{padding:0 6px;border:1px dashed #d97706;border-radius:4px;color:#a15c07;background:#fff7e6}
+.mu{color:#8a8f99}`;
   fillPrintWindow(win, title, new Date().toLocaleDateString("ko-KR"), css, sections);
 }
+// 학급담임용: 한 반 학생이 들어 있는 확인서를 모두 모아 원본 쪽째로 인쇄 · PDF 저장
+async function printClassForms({ year, forms, pdfs = [], grade, cls }) {
+  const g = Number(grade), c = Number(cls);
+  const mine = f => (f.rows || []).filter(r => !r.struck && !isFillerName(r.name) && Number(r.grade) === g && Number(r.cls) === c).sort((a, b) => (a.no || 0) - (b.no || 0));
+  const list = (forms || []).filter(f => mine(f).length).sort(ORDER.date);
+  const title = `${g}학년 ${c}반 봉사활동 확인서`;
+  const win = openPrintWindow(title, "확인서 원본을 불러오는 중…"); if (!win) return;
+  const keyOf = f => f.pdfKey || pdfs.find(p => p.name === f.file)?.key || "";
+  const pages = {};
+  try {
+    const byPdf = new Map(); list.forEach(f => { const k = keyOf(f); if (k && f.page) { if (!byPdf.has(k)) byPdf.set(k, []); byPdf.get(k).push(f.page); } });
+    const { renderPdfPages } = await import("./volunteerScan.js");
+    for (const [key, ps] of byPdf) { try { const blob = await readVolunteerPdf(key); const got = await renderPdfPages(blob, [...new Set(ps)]); Object.entries(got).forEach(([n, url]) => { pages[`${key}#${n}`] = url; }); } catch { /* 원본이 없으면 머리 그림으로 */ } }
+  } catch { /* 그림 없이도 인쇄 */ }
+  const today = new Date().toLocaleDateString("ko-KR");
+  const total = list.reduce((n, f) => n + mine(f).reduce((m, r) => m + (Number(r.hours) || 0), 0), 0);
+  const sections = [];
+  for (const [i, f] of list.entries()) {
+    const imgs = await loadImgs(year, f.id).catch(() => null);
+    const full = pages[`${keyOf(f)}#${f.page}`];
+    const orig = full ? `<img class="pg" src="${full}" alt="확인서 원본">` : imgs?.preview ? `<img class="pg head" src="${imgs.preview}" alt="확인서 머리 부분"><p class="note">원본 PDF가 저장되지 않아 머리 부분만 보여요.</p>` : `<p class="note">원본 그림이 없어요.</p>`;
+    const rows = mine(f);
+    sections.push(`<section class="one"><header><span class="no">${i + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
+      + `<table class="meta"><tr><th>PDF 파일</th><td class="fn">${esc(f.file || "파일 이름 없음")}</td><th>쪽</th><td class="pgno">${f.page ? `${f.page}쪽` : "-"}</td></tr><tr><th>우리 반</th><td colspan="3" class="st">${rows.map(r => `<span>${r.no ?? "?"}번 ${esc(r.name)} <b>${r.hours ?? "-"}시간</b></span>`).join("")}</td></tr></table>`
+      + `<div class="photo">${orig}</div></section>`);
+  }
+  const trs = list.map((f, i) => `<tr><td class="n">${i + 1}</td><td class="t"><b>${esc(f.content || "활동명 없음")}</b></td><td>${esc(shortPeriod(f.start, f.end))}</td><td class="n">${mine(f).length}명</td><td class="t fl">${esc((f.file || "").replace(/\.pdf$/i, ""))}${f.page ? ` · ${f.page}쪽` : ""}</td></tr>`).join("");
+  sections.unshift(`<section class="sum"><div class="cover"><p class="k">${esc(String(year || ""))}학년도 봉사활동</p><h2>${g}학년 ${c}반 확인서</h2><div class="nums"><span>확인서 <b>${list.length}장</b></span><span>학생 시간 합계 <b>${total}시간</b></span><span>${esc(today)}</span></div></div><table class="sumt"><colgroup><col style="width:8%"><col><col style="width:17%"><col style="width:11%"><col style="width:30%"></colgroup><thead><tr><th>번호</th><th>활동명</th><th>기간</th><th>우리 반</th><th>PDF 파일 · 쪽</th></tr></thead><tbody>${trs}</tbody></table></section>`);
+  const css = `@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;padding:16px;font:13.5px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
+.bar{display:flex;gap:8px;padding:10px 0}.bar button{font:inherit;font-weight:700;padding:6px 14px;border:1px solid #c9c6bf;border-radius:8px;background:#fff;cursor:pointer}
+section{break-after:page;page-break-after:always}section:last-child{break-after:auto}@media screen{body{background:#e9e7e2}section{max-width:860px;margin:0 auto 28px;padding:22px 24px;background:#fff;border:1px solid #d0cdc6;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.08)}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{border:1px solid #d9d6cf;padding:6px 8px;text-align:center;vertical-align:middle}thead th{background:#fbeee6;color:#9a3412;font-size:13px}
+.cover{margin:0 0 18px;padding:18px 0 16px;border-bottom:3px solid #17181d}.cover .k{margin:0 0 4px;font-size:14px;font-weight:700;color:#c2410c}.cover h2{margin:0 0 12px;font-size:30px;font-weight:800}
+.cover .nums{display:flex;gap:10px;flex-wrap:wrap}.cover .nums span{padding:5px 14px;border:1px solid #d9d6cf;border-radius:8px;font-size:14px;color:#3d4250;font-variant-numeric:tabular-nums}.cover .nums b{margin-left:2px;font-size:18px;color:#17181d}
+.sumt{table-layout:fixed;font-size:13.5px}.sumt td{padding:9px 8px;word-break:keep-all;overflow-wrap:anywhere}.sumt td.t{text-align:left}.sumt td.n{font-weight:700}.sumt td.fl{font-size:12.5px;color:#3d4250}.sumt tbody tr:nth-child(even) td{background:#faf9f6}
+section.one header{margin-bottom:10px;padding-bottom:10px;border-bottom:3px solid #17181d}
+section.one .no{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:6px;background:#17181d;color:#fff;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}section.one h2{margin:0 0 2px;font-size:24px;font-weight:800;line-height:1.3}section.one header p{margin:0;color:#5b606b;font-size:14px;font-variant-numeric:tabular-nums}
+table.meta{margin:0 0 10px;font-size:14px}table.meta th{width:86px;background:#f3f1ec;color:#3d4250;font-size:13px}table.meta td.fn{text-align:left;font-weight:700;word-break:break-all}table.meta td.pgno{width:70px;font-weight:800}
+table.meta td.st{text-align:left;line-height:1.9}table.meta td.st span{display:inline-block;margin:0 14px 0 0;white-space:nowrap}table.meta td.st b{color:#c2410c;font-weight:700}
+.photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:205mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}.note{color:#8a8f99;font-size:12px;margin:4px 0}
+@media print{.bar{display:none}body{padding:0}}`;
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${list.length ? sections.join("") : "<p>이 반 학생이 들어 있는 확인서가 없어요.</p>"}</body></html>`;
+  win.document.open(); win.document.write(html); win.document.close();
+  const imgsIn = [...win.document.images];
+  await Promise.all(imgsIn.map(im => im.complete ? null : new Promise(res => { im.onload = im.onerror = res; })));
+  win.focus(); if (list.length) win.print();
+}
+
 async function printCorrections({ year, forms, done, title = "봉사 확인서 수정사항", summary = false }) {
   const PORTRAIT = summary;
   const win = openPrintWindow(title, "확인서 원본을 불러오는 중…"); if (!win) return;
@@ -645,8 +722,9 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
   if (summary && list.length) {
     const md = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
     const clsOf = f => { const a = f.rows.filter(r => !r.struck && !isFillerName(r.name)); const g = a[0]?.grade || "?"; const cs = [...new Set(a.map(r => r.cls).filter(Boolean))].sort((x, y) => x - y); return `${g}학년 ${cs.length > 3 ? `${cs[0]}~${cs[cs.length - 1]}반` : cs.map(c => `${c}반`).join(" ")}`; };
-    const trs = list.map((f, i) => `<tr class="${f.issue?.done ? "done" : ""}"><td>${i + 1}</td><td class="t"><b>${esc(f.content || "활동명 없음")}</b></td><td>${esc(shortPeriod(f.start, f.end))}</td><td>${esc(clsOf(f))}</td><td class="t fl">${esc((f.file || "").replace(/\.pdf$/i, ""))}${f.page ? ` · ${f.page}쪽` : ""}</td><td class="t">${(f.issue?.tags || []).map(t => `<i class="tg">${esc(t)}</i>`).join("")}</td><td class="t tx">${esc(f.issue?.text || "").replace(/\n/g, "<br>")}</td><td class="st">${esc(md(f.issue?.at))}${f.issue?.by ? ` · ${esc(f.issue.by)}` : ""}</td><td class="${f.issue?.done ? "ok" : "out"}">${f.issue?.done ? `해결${f.issue.doneAt ? ` ${esc(md(f.issue.doneAt))}` : ""}` : "해결 전"}</td></tr>`).join("");
-    sections.unshift(`<section class="sum"><h2 class="sumh">수정이 필요한 확인서 <span>${list.length}장 · 해결 전 ${list.filter(f => !f.issue?.done).length}</span></h2><table class="sumt"><thead><tr><th>#</th><th>활동명</th><th>기간</th><th>학년 · 반</th><th>파일 · 쪽</th><th>종류</th><th>잘못된 부분</th><th>쓴 날 · 사람</th><th>해결</th></tr></thead><tbody>${trs}</tbody></table></section>`);
+    const open = list.filter(f => !f.issue?.done).length;
+    const trs = list.map((f, i) => `<tr class="${f.issue?.done ? "done" : ""}"><td class="n">${i + 1}</td><td class="t"><b>${esc(f.content || "활동명 없음")}</b><small>${esc(clsOf(f))}</small></td><td class="t fl">${esc((f.file || "").replace(/\.pdf$/i, ""))}<small>${f.page ? `${f.page}쪽` : "쪽 없음"}</small></td><td class="t">${(f.issue?.tags || []).length ? `<p class="tgs">${f.issue.tags.map(t => `<i class="tg">${esc(t)}</i>`).join("")}</p>` : ""}${f.issue?.text ? `<p class="tx">${esc(f.issue.text).replace(/\n/g, "<br>")}</p>` : ""}</td><td class="${f.issue?.done ? "ok" : "out"}">${f.issue?.done ? "해결" : "해결 전"}</td></tr>`).join("");
+    sections.unshift(`<section class="sum"><div class="cover"><p class="k">${esc(String(year || ""))}학년도 봉사활동</p><h2>확인서 수정 요청</h2><div class="nums"><span>모두 <b>${list.length}장</b></span><span class="o">해결 전 <b>${open}장</b></span><span>${esc(today)}</span></div></div><table class="sumt"><colgroup><col style="width:7%"><col style="width:27%"><col style="width:24%"><col><col style="width:11%"></colgroup><thead><tr><th>번호</th><th>활동명 · 반</th><th>PDF 파일 · 쪽</th><th>잘못된 부분</th><th>해결</th></tr></thead><tbody>${trs}</tbody></table></section>`);
   }
   const css = `@page{size:A4 ${PORTRAIT ? "portrait" : "landscape"};margin:10mm}*{box-sizing:border-box}body{margin:0;padding:16px;font:13px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
@@ -666,7 +744,9 @@ table.meta{margin:0 0 8px;font-size:14px}table.meta th{width:86px;background:#f3
 .zoom{margin:0 0 10px;padding:8px 10px;border:1.5px solid #e8988e;border-radius:8px;background:#fff7f6}.zoom>b{display:block;color:#b42318;font-size:14px;margin-bottom:6px}.zoom figure{margin:0 0 8px;break-inside:avoid}.zoom figure:last-child{margin-bottom:0}.zoom figcaption{font-size:12.5px;font-weight:700;color:#5b606b;margin-bottom:3px}.zoom img{display:block;max-width:100%;border:1px solid #d9d6cf;background:#fff}
 .photo .cap{margin:0 0 4px;font-size:12px;color:#5b606b;text-align:left}
 .photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:215mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}
-.sumh{margin:4px 0 8px;font-size:16px}.sumh span{font-size:13px;color:#5b606b;font-weight:600}.sumt td.t{text-align:left;white-space:normal}.sumt td.fl{font-size:11.5px;color:#5b606b;max-width:220px}.sumt td.tx{min-width:200px}.sumt{font-size:12px}.sumt td,.sumt th{padding:3px 5px}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;white-space:nowrap;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
+.cover{margin:0 0 18px;padding:18px 0 16px;border-bottom:3px solid #17181d}.cover .k{margin:0 0 4px;font-size:14px;font-weight:700;color:#c2410c;letter-spacing:.02em}.cover h2{margin:0 0 12px;font-size:30px;font-weight:800;letter-spacing:-.01em}
+.cover .nums{display:flex;gap:10px;flex-wrap:wrap}.cover .nums span{padding:5px 14px;border:1px solid #d9d6cf;border-radius:8px;font-size:14px;color:#3d4250;font-variant-numeric:tabular-nums}.cover .nums b{margin-left:2px;font-size:18px;color:#17181d}.cover .nums .o{border-color:#f0b4ad;background:#fff4f2}.cover .nums .o b{color:#b42318}
+.sumt{table-layout:fixed;font-size:13.5px;line-height:1.5}.sumt th{padding:8px 6px;font-size:13px}.sumt td{padding:9px 8px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.sumt td.n{font-weight:800}.sumt td.t{text-align:left}.sumt td.t b{display:block;font-size:14px}.sumt td small{display:block;margin-top:2px;font-size:12px;color:#5b606b}.sumt td.fl{font-size:12.5px;color:#3d4250}.sumt p{margin:0}.sumt .tgs{margin-bottom:3px}.sumt .tx{font-size:13px}.sumt tbody tr:nth-child(even) td{background:#faf9f6}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;white-space:nowrap;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
 td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.ok{color:#13804f;font-weight:700}td.out{color:#b42318;font-weight:700}td.st{font-size:11.5px;color:#5b606b}
 @media print{.bar{display:none}body{padding:0}}`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${sections.join("") || "<p>모을 수정사항이 없어요.</p>"}</body></html>`;
@@ -1018,7 +1098,7 @@ function FormItem({ form, on, withFile, onPick }) {
     : autoOk(form) ? <span className="kvc-chip is-auto"><Check size={12} strokeWidth={2.8} /> 자동</span> : null;
   return <button type="button" data-kdn-bare className={`kvc-fi${on ? " is-on" : ""}`} aria-current={on ? "true" : undefined} onClick={onPick}>
     <span className="pg">{form.page ? `${form.page}쪽` : "–"}</span>
-    <span className="nm">{form.content || "활동명 없음"}<small>{withFile && form.file ? `${form.file.replace(/\.pdf$/i, "")} · ` : ""}{shortPeriod(form.start, form.end) || "기간 없음"} · {cls || `${active[0]?.grade || "?"}학년`} · {active.length}명</small></span>
+    <span className="nm">{form.content || "활동명 없음"}<small>{withFile && form.file ? `${form.file.replace(/\.pdf$/i, "")} · ` : ""}{cls || `${active[0]?.grade || "?"}학년`} · {active.length}명</small></span>
     <span className="st">{st}{issueOpen(form) && warn ? <span className="kvc-chip is-memo" title="오류 메모">메모</span> : null}</span>
   </button>;
 }
@@ -1319,6 +1399,7 @@ const CSS = `
 .kvr-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 .kvr-step .pos{font-size:15px;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}.kvr-step .pos em{font-style:normal;color:#c2410c}
 .kvr-step select{height:32px;max-width:420px;padding:0 8px;border:1px solid var(--kdn-line);border-radius:7px;background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:14px}
+.kvc-clsprint{margin-left:auto}
 .kvc-split{display:grid;grid-template-columns:minmax(250px,292px) minmax(0,1fr);gap:16px;align-items:start}
 .kvc-fnav{position:sticky;top:76px;display:grid;gap:12px;max-height:calc(100vh - 96px);overflow:auto;padding:0 2px 2px 0}
 .kvc-fgrp{border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface);overflow:hidden}
@@ -1484,12 +1565,16 @@ const CSS = `
 .kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom:1px dashed #a9d3d6!important}
 .kvt tr.kvt-row:has(+tr.kvt-nv)>td{border-top:2px solid #0e7c86!important}
 .kvt tr.kvt-nv>td{border-bottom:2px solid #0e7c86!important}
-.kvt tr.kvt-row:has(+tr.kvt-nv)>td:first-child,.kvt tr.kvt-nv>td:first-child{border-left:2px solid #0e7c86!important}
-.kvt tr.kvt-row:has(+tr.kvt-nv)>td:last-child,.kvt tr.kvt-nv>td:last-child{border-right:2px solid #0e7c86!important}
+.kvt tr.kvt-row:has(+tr.kvt-nv)>td[rowspan]{border-bottom:2px solid #0e7c86!important;vertical-align:middle}
+.kvt tr.kvt-row:has(+tr.kvt-nv)>td.c1,.kvt tr.kvt-nv>td.c1{border-left:2px solid #0e7c86!important}
+.kvt tr.kvt-row:has(+tr.kvt-nv)>td:last-child{border-right:2px solid #0e7c86!important}
 [data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td{border-top-color:#3fb6bf!important}
 [data-kd-ui="dark"] .kvt tr.kvt-nv>td{border-bottom-color:#3fb6bf!important}
-[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td:first-child,[data-kd-ui="dark"] .kvt tr.kvt-nv>td:first-child{border-left-color:#3fb6bf!important}
-[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td:last-child,[data-kd-ui="dark"] .kvt tr.kvt-nv>td:last-child{border-right-color:#3fb6bf!important}.kvt tr.kvt-nv td{padding:7px 8px 9px;border-top:0;background:color-mix(in srgb,#0e7c86 5%,var(--kdn-surface,#fff))}.kvt tr.kvt-nv .nv-v{display:inline-flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;line-height:1.4;color:#0b5f66}.kvt tr.kvt-nv .nv-v em{flex:none;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0e7c86 14%,var(--kdn-surface,#fff));color:#0b5f66;font-style:normal;font-size:11.5px;font-weight:800}
+[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td[rowspan]{border-bottom-color:#3fb6bf!important}
+[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td.c1,[data-kd-ui="dark"] .kvt tr.kvt-nv>td.c1{border-left-color:#3fb6bf!important}
+[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td:last-child{border-right-color:#3fb6bf!important}.kvt tr.kvt-nv td{padding:7px 8px 9px;border-top:0;background:color-mix(in srgb,#0e7c86 5%,var(--kdn-surface,#fff))}.kvt tr.kvt-nv .nv-v.is-blank b{padding:1px 8px;border:1px dashed #d97706;border-radius:5px;background:#fff7e6;color:#a15c07;font-weight:800}
+[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v.is-blank b{background:rgba(245,158,11,.12)!important;border-color:#b7791f!important;color:#fcd34d!important}
+.kvt tr.kvt-nv .nv-v{display:inline-flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;line-height:1.4;color:#0b5f66}.kvt tr.kvt-nv .nv-v em{flex:none;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0e7c86 14%,var(--kdn-surface,#fff));color:#0b5f66;font-style:normal;font-size:11.5px;font-weight:800}
 [data-kd-ui="dark"] .kvt th.k-f{background:#1d2a44!important;color:#9db9f5!important}[data-kd-ui="dark"] .kvt th.k-n{background:#15353a!important;color:#6fd3dc!important}[data-kd-ui="dark"] .kvt td.acc.k-n{color:#6fd3dc!important}
 [data-kd-ui="dark"] .kvt td.is-diff{background:#3a1d1d!important;box-shadow:inset 0 0 0 1px #6b2a26!important;color:#ffb4a8!important}[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom-color:#2a5559!important}[data-kd-ui="dark"] .kvt tr.kvt-nv td{background:#10292b!important}[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v{color:#9fe3e8!important}[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v em{background:#17474b!important;color:#c4f1f4!important}
 .kvt-st{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
