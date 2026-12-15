@@ -4,6 +4,9 @@
 export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
+  { id: "2026-12-16-d", date: "2026-12-16", area: "봉사활동", title: "나이스 엑셀 반별 관리", items: [
+    { audience: "staff", text: "'나이스 엑셀' 탭에서 올린 학급 누가기록을 반별(학생 수·줄 수·파일 이름·올린 날)로 보고 반 하나만 지울 수 있어요. 확인서 PDF는 '확인서 파일' 탭으로 나눴어요." },
+  ] },
   {
     id: "2026-12-16-c",
     date: "2026-12-16",

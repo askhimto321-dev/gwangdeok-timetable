@@ -288,15 +288,24 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     if (!files?.length) return;
     try {
       const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
-      let rows = [];
-      for (const file of files) { const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }); wb.SheetNames.forEach(n => { rows = rows.concat(parseNeisVolunteerRows(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" }), { grade, cls })); }); }
+      let rows = []; const fileOf = {};
+      for (const file of files) { const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }); wb.SheetNames.forEach(n => { const got = parseNeisVolunteerRows(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" }), { grade, cls }); got.forEach(r => { fileOf[`${r.grade}-${r.cls}`] = file.name; }); rows = rows.concat(got); }); }
       if (!rows.length) { showToast("나이스 '봉사활동 누가기록' 엑셀 모양이 아니에요."); return; }
       const classesIn = new Set(rows.map(r => `${r.grade}-${r.cls}`));
-      const ok = await save(cur => ({ ...cur, neis: { at: Date.now(), by, rows: [...(cur.neis?.rows || []).filter(r => !classesIn.has(`${r.grade}-${r.cls}`)), ...rows] } }));
+      // 반마다 언제·누가·어떤 파일로 올렸는지 남겨요(나이스 엑셀 탭에서 보고 반별로 지울 수 있게)
+      const at = Date.now(); const meta = Object.fromEntries([...classesIn].map(k => [k, { at, by, file: fileOf[k] || "" }]));
+      const ok = await save(cur => ({ ...cur, neis: { at, by, rows: [...(cur.neis?.rows || []).filter(r => !classesIn.has(`${r.grade}-${r.cls}`)), ...rows], classes: { ...(cur.neis?.classes || {}), ...meta } } }));
       if (ok) { showToast(`나이스 누가기록 ${classesIn.size}개 반 · ${rows.length}줄을 올렸어요.`); const first = rows[0]; setGrade(String(first.grade)); setCls(String(first.cls)); setView("students"); }
     } catch (error) { showToast(`엑셀을 읽지 못했어요: ${String(error?.message || error).slice(0, 80)}`); }
   };
 
+  // 나이스 엑셀 반 하나 지우기: 그 반 누가기록 줄만 빼요(확인서는 그대로)
+  const removeNeisClass = async key => {
+    const [g, c] = key.split("-");
+    if (!window.confirm(`나이스 누가기록 ${g}학년 ${c}반을 지울까요?\n확인서는 그대로이고, 이 반은 나이스와 대조하지 않게 돼요.`)) return;
+    const ok = await save(cur => { const rows = (cur.neis?.rows || []).filter(r => `${r.grade}-${r.cls}` !== key); if (!rows.length) return { ...cur, neis: null }; const { [key]: _gone, ...classes } = cur.neis?.classes || {}; return { ...cur, neis: { ...cur.neis, rows, classes } }; });
+    if (ok) showToast(`${g}학년 ${c}반 나이스 누가기록을 지웠어요.`);
+  };
   const downloadCheck = () => {
     const data = compared || ledger.map(s => ({ ...s, neisName: "", lines: s.items.map(item => ({ status: "", issues: [], form: item, neis: null })) }));
     const scope = data.filter(s => String(s.grade) === grade);
@@ -323,7 +332,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const fileCount = new Set([...(doc.pdfs || []).map(p => p.name), ...doc.forms.map(f => f.file).filter(Boolean)]).size;
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const shownView = view === "todo" && !todo.length && !failed.length && !done.length ? "all" : view;
-  const TABS = [["students", "학생별", null], ["todo", "확인할 줄", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "올린 파일", fileCount, "plain"]];
+  const TABS = [["students", "학생별", null], ["todo", "확인할 줄", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "확인서 파일", fileCount, "plain"], ["neis", "나이스 엑셀", neisClasses, "plain"]];
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return <div className="kvc">
@@ -428,7 +437,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
           </>}
         </section>
       </div>
-      : <FormsView mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onRemoveFile={removeFile} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
+      : <FormsView mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
         focusId={focusForm} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
   </div>;
@@ -444,7 +453,7 @@ function findSavedForm(forms, rec) {
 // 확인할 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
 const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
 const autoOut = row => row.struck && row.autoStruck && !row.checked && !isFillerName(row.name);
-function FormsView({ mode: shownMode, todo, done = [], onReread, onRereadOne, onRemoveFile, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "" }) {
+function FormsView({ mode: shownMode, todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "" }) {
   const warnCount = pending.reduce((n, f) => n + f.rows.filter(needsCheck).length, 0);
   return <div className="kvc-forms">
     {busy && <div className="kvc-progress" role="status">
@@ -460,13 +469,14 @@ function FormsView({ mode: shownMode, todo, done = [], onReread, onRereadOne, on
       <button type="button" data-kdn-bare className="kvc-btn" disabled={busy} onClick={onDiscard}>버리기</button>
       <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy} onClick={onSave}><Check size={15} /> 검토 끝, 저장</button>
     </div>}
-    {!busy && canEdit && ((doc.pdfs || []).length > 0 || doc.forms.some(f => !f.hasImg)) && <div className="kvr-reread">
+    {!busy && canEdit && shownMode !== "neis" && ((doc.pdfs || []).length > 0 || doc.forms.some(f => !f.hasImg)) && <div className="kvr-reread">
       <div><b>{(doc.pdfs || []).length ? `저장된 확인서 PDF ${(doc.pdfs || []).length}개` : "확인서 PDF 원본이 아직 저장되지 않았어요"}</b>
         <small>{(doc.pdfs || []).length ? "다시 읽으면 사진을 붙이고, 손대지 않은 줄은 지금 방식으로 다시 읽어요. 고치거나 확인한 줄은 그대로예요." : `사진이 없는 확인서 ${doc.forms.filter(f => !f.hasImg).length}장 · 같은 PDF를 한 번 올리면 원본이 저장되고 사진·다시 읽기가 돼요. 고친 내용은 그대로예요.`}</small></div>
       {(doc.pdfs || []).length ? <button type="button" data-kdn-bare className="kvt-btn" onClick={onReread}>저장된 PDF로 다시 읽기</button> : <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}>PDF 올리기</button>}
     </div>}
     {failed.length > 0 && shownMode === "todo" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     {shownMode === "todo" && <ReviewBoard year={year} items={todo} done={done} canEdit={canEdit} onPatch={onPatch} />}
+    {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
     {shownMode === "files" && <SavedFiles doc={doc} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} />}
     {shownMode === "all" && <>
     {failed.length > 0 && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
@@ -567,6 +577,27 @@ function SavedFiles({ doc, canEdit, busy, onRereadOne, onRemoveFile }) {
       <td className="do">{it.pdf && <><button type="button" data-kdn-bare className="kvt-btn sm" disabled={opening === it.pdf.key} onClick={() => open(it.pdf)}><Download size={13} /> {opening === it.pdf.key ? "여는 중…" : "열기"}</button>
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn sm" disabled={busy} onClick={() => onRereadOne(it.pdf)}>다시 읽기</button>}</>}
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn sm ghost is-danger" disabled={busy} onClick={() => onRemoveFile(it)} aria-label={`${it.name} 지우기`}><Trash2 size={13} /> 지우기</button>}</td>
+    </tr>)}</tbody>
+  </table></div>;
+}
+
+// 나이스 누가기록 엑셀(반별): 반마다 학생·줄 수, 파일 이름, 올린 날·사람, 지우기
+function NeisFiles({ neis, canEdit, onRemove, onUpload }) {
+  const groups = new Map();
+  (neis?.rows || []).forEach(r => { const k = `${r.grade}-${r.cls}`; const g = groups.get(k) || { key: k, grade: Number(r.grade), cls: Number(r.cls), rows: 0, students: new Set() }; g.rows++; g.students.add(r.no); groups.set(k, g); });
+  const list = [...groups.values()].sort((a, b) => a.grade - b.grade || a.cls - b.cls).map(g => ({ ...g, meta: neis?.classes?.[g.key] || { at: neis?.at, by: neis?.by, file: "" } }));
+  const fmt = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
+  if (!list.length) return <div className="kvc-empty"><FileSpreadsheet size={20} /><b>올린 나이스 누가기록 엑셀이 없어요.</b>{canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}><Upload size={14} /> 나이스 엑셀 올리기</button>}</div>;
+  return <div className="kvt-wrap"><table className="kvt kvf-t kvn-t">
+    <colgroup><col className="c-cls" /><col className="c-n" /><col className="c-n" /><col /><col className="c-dt" /><col className="c-do" /></colgroup>
+    <thead><tr><th>반</th><th>학생</th><th>줄</th><th>파일 이름</th><th>올린 날</th><th>지우기</th></tr></thead>
+    <tbody>{list.map(it => <tr key={it.key}>
+      <td className="n"><b>{it.grade}-{it.cls}</b></td>
+      <td className="n">{it.students.size}<small>명</small></td>
+      <td className="n">{it.rows}<small>줄</small></td>
+      <td className="fn"><div className="in"><FileSpreadsheet size={16} aria-hidden="true" /><span title={it.meta.file || "파일 이름을 남기기 전에 올린 반이에요"}>{it.meta.file ? it.meta.file.replace(/\.xlsx?$/i, "") : "–"}</span></div></td>
+      <td className="dt">{fmt(it.meta.at)}{it.meta.by && <small>{it.meta.by}</small>}</td>
+      <td className="do">{canEdit && <button type="button" data-kdn-bare className="kvt-btn sm ghost is-danger" onClick={() => onRemove(it.key)} aria-label={`${it.grade}학년 ${it.cls}반 나이스 누가기록 지우기`}><Trash2 size={13} /> 지우기</button>}</td>
     </tr>)}</tbody>
   </table></div>;
 }
@@ -1044,4 +1075,5 @@ const CSS = `
 .kvf-t td.n small{display:inline;margin-left:1px;font-size:12px;font-weight:600;color:var(--kdn-muted)}
 .kvf-t td.dt small{display:block;font-size:12px;color:var(--kdn-muted)}
 .kvf-t td.do>*{margin:2px}
+.kvn-t col.c-cls{width:80px}.kvn-t col.c-do{width:110px}.kvn-t td.fn svg{color:#1d7a46}.kvn-t td.fn span{font-weight:600}
 `;
