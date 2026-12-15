@@ -240,7 +240,9 @@ export function locateForm(g, w, h, opts = {}) {
   if (H.length < 11) return null;
   const bottom = H[H.length - 2];
   // 칸선은 표 아래쪽(늘 명단 줄)에서 찾고, 아래에서 위로 칸선이 지나가는 줄을 따라 올라가 명단 머리줄을 찾아요
-  const V = pickColumns(findV(g, w, h, { y0: H[H.length - 5], y1: bottom, dark }).filter(x => x > edge && x < w - edge));
+  const colsIn = (y0, y1, minFrac) => pickColumns(findV(g, w, h, { y0, y1, minFrac, dark }).filter(x => x > edge && x < w - edge));
+  // 표가 쪽 끝까지 이어지면 마지막 선이 표 아랫선이에요. 칸선이 군데군데 흐리면 기준을 낮춰 다시
+  const V = colsIn(H[H.length - 5], bottom, 0.8) || colsIn(H[H.length - 4], H[H.length - 1], 0.8) || colsIn(H[H.length - 5], bottom, 0.55) || colsIn(H[H.length - 4], H[H.length - 1], 0.55);
   if (!V) return null;
   let head = H.length - 2;
   while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head], dark)) head--;
@@ -250,8 +252,25 @@ export function locateForm(g, w, h, opts = {}) {
   const V2 = pickColumns(findV(g, w, h, { y0: H[head], y1: bottom, minFrac: 0.7, dark }).filter(x => x > edge && x < w - edge));
   if (V2) { V.splice(0, 13, ...V2); head = H.length - 2; while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head], dark)) head--; if (head < 8) return null; }
   const rows = []; for (let r = head + 1; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1], dark)) break; rows.push([H[r], H[r + 1]]); }
-  const fields = []; for (let k = head - 8; k < head - 1; k++) fields.push([H[k], H[k + 1]]);
+  // '참여자 명단' 제목 줄은 음영 경계로 선이 하나 더 잡힐 때가 있어요: 제목 높이(약 60px)가 찰 때까지 위로
+  let title = head - 1; while (title > 7 && H[head] - H[title] < 45) title--;
+  if (title < 7) return null;
+  const fields = []; for (let k = title - 7; k < title; k++) fields.push([H[k], H[k + 1]]);
   return { H, V, head, rows, fields };
+}
+
+// 앞 쪽에서 이어지는 명단(머리칸 없이 명단 줄만 있는 쪽). 위에서부터 칸선이 지나가는 줄을 모아요. 실패하면 null
+export function locateContinuation(g, w, h, opts = {}) {
+  const dark = opts.lineDark ?? LINE_DARK; const edge = 30;
+  const raw = findH(g, w, h, { dark }).filter(y => y > edge && y < h - edge);
+  const H = []; raw.forEach(y => { if (H.length && y - H[H.length - 1] < 20) H[H.length - 1] = y; else H.push(y); });
+  for (let start = 0; start < Math.min(H.length - 1, 3); start++) {
+    const V = [0.8, 0.55].map(f => pickColumns(findV(g, w, h, { y0: H[start], y1: H[start + 1], minFrac: f, dark }).filter(x => x > edge && x < w - edge))).find(Boolean);
+    if (!V) continue;
+    const rows = []; for (let r = start; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1], dark)) break; rows.push([H[r], H[r + 1]]); }
+    if (rows.length) return { H, V, head: start - 1, rows, fields: null, continuation: true };
+  }
+  return null;
 }
 
 // '학교교육과정 내( ) / 외( )' 중 동그라미 친 쪽. 글 끝의 '외( )' 괄호 안에 동그라미가 있으면 외, 비었으면 내.
@@ -266,6 +285,19 @@ export function circledInside(g, w, h, layout) {
   if (last < 200) return null;
   let sum = 0; for (let x = last - 46; x < last - 9; x++) sum += ink[x] || 0;
   return sum < 25;
+}
+
+// 칸 안 글줄: 가로로 잉크가 있는 줄 묶음. 줄 사이가 4px 이상 비어 있고 각 줄이 8px 이상이면 따로 봐요
+export function textBands(g, w, x0, y0, x1, y1) {
+  const rowInk = []; for (let y = y0; y < y1; y++) { let c = 0; for (let x = x0; x < x1; x++) if (g[y * w + x] < DARK) c++; rowInk.push(c); }
+  const bands = []; let start = -1, gap = 0;
+  rowInk.forEach((c, i) => {
+    if (c >= 2) { if (start < 0) start = i; gap = 0; }
+    else if (start >= 0 && ++gap >= 4) { bands.push([start, i - gap + 1]); start = -1; gap = 0; }
+  });
+  if (start >= 0) bands.push([start, rowInk.length]);
+  const kept = bands.filter(([a, b]) => b - a >= 8);
+  return kept.length >= 2 ? kept.map(([a, b]) => [y0 + Math.max(0, a - 3), y0 + Math.min(rowInk.length, b + 3)]) : [];
 }
 
 const FIELD_ROWS = ["kind", "who", "period", "org", "area", "place", "content"];
@@ -288,7 +320,8 @@ export function parsePeriod(text) {
 // 인적사항 "광덕고등학교 1학년 1반 ..." → 학년
 export const parseGrade = text => { const m = String(text || "").match(/([1-3])\s*학\s*년/); return m ? Number(m[1]) : null; };
 
-const cleanText = text => String(text || "").replace(/[|_]/g, " ").replace(/\s+/g, " ").trim().replace(/^[ㅣl1I!]\s+/, "");
+// 칸 오른쪽 세로선을 'ㅣ'·'|'로 읽어 끝에 붙는 일이 많아요: 앞뒤의 그런 글자는 떼요
+export const cleanText = text => String(text || "").replace(/[|_]/g, " ").replace(/\s+/g, " ").trim().replace(/^[ㅣl1I!]\s+/, "").replace(/\s*ㅣ+$/, "").replace(/\s+[lI!]$/, "").replace(/(^|\s)[.,'"“”‘’`^]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
 const cleanName = text => String(text || "").replace(/[^가-힣A-Za-z]/g, "");
 
 // 한 장 읽기. layout: locateForm 결과. 반환: { fields, rows, grade }
@@ -298,12 +331,16 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
   const { V } = layout;
   // 머리칸의 '이름 | 값' 경계: 표 너비의 약 20.6% 자리. 근처에 실제 세로선이 있으면 그 선으로
   const guess = V[0] + (V[12] - V[0]) * 0.206;
-  const fieldJobs = FIELD_ROWS.map((key, i) => {
+  const fieldJobs = !layout.fields ? [] : FIELD_ROWS.map((key, i) => {
     const [top, bottom] = layout.fields[i];
     const fv = findV(g, w, h, { y0: top + 4, y1: bottom - 4 });
     const near = fv.filter(x => Math.abs(x - guess) < 25).sort((a, b) => Math.abs(a - guess) - Math.abs(b - guess))[0];
     const left = near ?? Math.round(guess);
-    return ocr({ g, w, x0: left + 8, y0: top + 6, x1: V[12] - 6, y1: bottom - 6 }, "text").then(res => [key, cleanText(res.text)]);
+    const box = { g, w, x0: left + 8, y0: top + 6, x1: V[12] - 6, y1: bottom - 6 };
+    // 글이 길어 칸 안에 두 줄로 적힌 경우: 한 줄씩 읽어 이어 붙여요(한 줄 읽기로 두 줄을 읽으면 글자가 깨져요)
+    const bands = textBands(g, w, box.x0, box.y0, box.x1, box.y1);
+    if (bands.length >= 2) return Promise.all(bands.map(([a, b]) => ocr({ ...box, y0: a, y1: b }, "text"))).then(list => [key, cleanText(list.map(r => cleanText(r.text)).join(" "))]);
+    return ocr(box, "text").then(res => [key, cleanText(res.text)]);
   });
   const rows = []; const nameJobs = [];
   for (const [rowTop, rowBottom] of layout.rows) {
@@ -344,10 +381,10 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
   const fields = Object.fromEntries(await Promise.all(fieldJobs));
   await Promise.all(nameJobs);
   // "이하 여백" 줄·빈 줄은 빼요
-  const kept = rows.filter(out => (out.no || out.cls || out.name) && !isFillerName(out.name));
+  const kept = rows.filter(out => (out.no || out.cls || out.name) && !isFillerName(out.name) && !(/^(성명|이름)$/.test(out.name) && !out.no));
   // 인정 시간 0은 시간을 주지 않은 줄
   kept.forEach(out => { if (!out.struck && out.hours === 0) { out.struck = true; out.autoStruck = "0시간"; } });
-  return { fields, rows: kept, grade: parseGrade(fields.who), inCurriculum: circledInside(g, w, h, layout) };
+  return { fields, rows: kept, grade: parseGrade(fields.who), inCurriculum: layout.fields ? circledInside(g, w, h, layout) : null };
 }
 
 // 학년은 확인서에 한 학년만 있을 때가 많아요: 비거나 이상한 칸을 다수값으로 메우고 표시
@@ -615,4 +652,10 @@ export function mergeReread(saved, rec) {
   keep.forEach((r, i) => { if (!used.has(i)) rows.push(r); });
   const head = saved.edited ? {} : { content: rec.content || saved.content, start: rec.start || saved.start, end: rec.end ?? saved.end, place: rec.place || saved.place };
   return { form: { ...saved, ...head, rows, rereadAt: Date.now() }, rowMap };
+}
+
+// 이어지는 명단 쪽 찾기(선 어둡기를 바꿔 다시)
+export function locateContinuationRetry(g, w, h) {
+  for (const opts of [{}, { lineDark: 230 }, { lineDark: 170 }]) { const L = locateContinuation(g, w, h, opts); if (L) return L; }
+  return null;
 }
