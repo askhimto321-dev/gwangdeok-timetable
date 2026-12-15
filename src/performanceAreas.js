@@ -116,7 +116,15 @@ export function mergeAreaFiles(existing, incoming, planned = []) {
   }
   // 예정 영역과 이름이 안 맞으면, 아직 비율이 0인 영역에 예정 영역의 비율을 순서대로 넘겨줘요.
   if (planned.length && files.every(file => plannedIndex(file.name) < 0)) {
-    files.forEach((file, index) => { if (!file.weight && planned[index]) file.weight = Number(planned[index].weight) || 0; });
+    // 같은 자리의 예정 영역이 만점까지 같으면 그대로, 아니면 만점이 같은 예정 영역을 먼저 찾아 비율이 엇갈리지 않게 해요.
+    const used = new Set();
+    const same = (k, file) => !used.has(k) && Number(planned[k].maxScore) === Number(file.maxScore);
+    files.forEach((file, index) => {
+      if (file.weight) return;
+      let k = planned[index] && same(index, file) ? index : planned.findIndex((_, j) => same(j, file));
+      if (k < 0) k = planned[index] && !used.has(index) ? index : planned.findIndex((_, j) => !used.has(j));
+      if (k >= 0) { used.add(k); file.weight = Number(planned[k].weight) || 0; }
+    });
   }
   return { item: buildAreaItem(base, files), results };
 }

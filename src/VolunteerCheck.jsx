@@ -1643,6 +1643,8 @@ const CSS = `
 .kvl-h span{display:grid;place-items:center;height:34px}
 .kvl-h span+span,.kvl button>span+span{border-left:1px solid var(--kdn-line)}
 .kvl{list-style:none;margin:0;padding:0;display:grid;max-height:min(64vh,640px);overflow:auto;overscroll-behavior:contain}
+/* 목록에 세로 스크롤바가 생겨도 머리줄과 칸이 어긋나지 않게 양쪽에 같은 홈을 둬요 */
+.kvl-h,.kvl{scrollbar-gutter:stable}.kvl-h{overflow:hidden}
 .kvl li+li{border-top:1px solid var(--kdn-line)}
 .kvl button{width:100%;min-height:42px;padding:0;border:0;background:transparent;color:var(--kdn-ink);font:inherit;font-size:15px;text-align:center;cursor:pointer;transition:background-color .12s}
 .kvl button>span{display:flex;align-items:center;justify-content:center;min-width:0;padding:0 8px}
