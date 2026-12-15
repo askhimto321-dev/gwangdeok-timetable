@@ -165,6 +165,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     save(cur => ({ ...cur, forms: cur.forms.map(x => ids.has(x.id) ? { ...x, ...patch, edited: true } : x) })).then(ok => { if (ok) showToast(`${what}을 확인서 ${group.length}장에 고쳤어요.`); });
   };
   const editForm = id => { setFocusForm(""); setView("all"); window.setTimeout(() => setFocusForm(id), 0); };
+  // 확인서 목록의 '확인 N'을 누르면 인식 확인에서 그 확인서부터
+  const [reviewFocus, setReviewFocus] = useState({ id: "", n: 0 });
+  const reviewForm = id => { setView("todo"); setReviewFocus(v => ({ id, n: v.n + 1 })); };
   // 0시간: 시간을 주지 않은 학생이라 확인서에서 빠진 줄(빗금과 같게)로 둬요
   const setHours = (formId, rowIndex, hours) => patchForm(formId, f => ({ ...f, rows: f.rows.map((r, j) => j === rowIndex ? { ...r, hours, ...(hours === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (r.warn || []).filter(k => k !== "hours") } : r) }), false);
   const compared = useMemo(() => doc.neis?.rows?.length ? compareWithNeis(ledger, doc.neis.rows) : null, [ledger, doc.neis]);
@@ -301,6 +304,22 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       return { ...cur, issue: { ...old, tags: [...new Set([...(old.tags || []), ...tags])], text: [...lines, text].join("\n"), at: Date.now(), by, done: false, doneAt: null, doneBy: "" } }; }, false);
     if (ok !== false) showToast("확인서 오류 메모에 넣었어요.");
   };
+  // 인식 확인 줄 → 확인서 오류 메모로: 확인서 자체가 잘못된 줄이면 메모에 한 줄씩 넣고 그 줄은 확인한 것으로
+  const memoRows = async (formId, rows) => {
+    const TAGS = { hours: "시간", name: "학번·이름 오류", grade: "학번·이름 오류", cls: "학번·이름 오류", no: "학번·이름 오류" };
+    const lineOf = r => { const parts = [];
+      if (r.readName) parts.push(`이름 확인서 '${r.readName}' / 명단 '${r.name}'`);
+      if (r.movedFrom || r.moved) parts.push(`학번 확인서 ${r.movedFrom || r.moved}`);
+      const ws = (r.warn || []).filter(k => k in FIELD_LABEL); if (ws.length) parts.push(`${ws.map(k => FIELD_LABEL[k]).join("·")} 알아보기 어려움`);
+      if (autoOut(r)) parts.push(`${r.autoStruck || "제외"}`);
+      return `${r.grade ?? "?"}-${r.cls ?? "?"}-${r.no ?? "?"} ${r.name || ""}: ${parts.join(", ") || "확인 필요"}`; };
+    const texts = rows.map(({ row }) => lineOf(row));
+    const tags = [...new Set(rows.flatMap(({ row }) => [...(row.warn || []).map(k => TAGS[k]), row.readName || row.movedFrom || row.moved ? "학번·이름 오류" : ""]).filter(Boolean))];
+    const idx = new Set(rows.map(r => r.i));
+    const ok = await patchForm(formId, cur => { const old = cur.issue || {}; const lines = String(old.text || "").split("\n").filter(Boolean); const add = texts.filter(t => !lines.includes(t));
+      return { ...cur, rows: cur.rows.map((r, j) => idx.has(j) ? { ...r, checked: true, warn: [], memoed: true } : r), issue: { ...old, tags: [...new Set([...(old.tags || []), ...tags])], text: [...lines, ...add].join("\n"), at: Date.now(), by, done: false, doneAt: null, doneBy: "" } }; }, false);
+    if (ok !== false) showToast(`${rows.length}줄을 확인서 오류 메모로 넘겼어요.`);
+  };
   const patchForm = (id, fn, isPending) => {
     if (isPending) { setPending(cur => cur.map(f => f.id === id ? stampChecks(f, fn(f)) : f)); return; }
     return save(cur => ({ ...cur, forms: cur.forms.map(f => f.id === id ? markEdits(f, stampChecks(f, fn(f))) : f) }));
@@ -380,7 +399,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const fileCount = new Set([...(doc.pdfs || []).map(p => p.name), ...doc.forms.map(f => f.file).filter(Boolean)]).size;
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const shownView = view === "todo" && !todo.length && !failed.length && !done.length ? "all" : view;
-  const TABS = [["students", "학생별", null], ["todo", "확인할 줄", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "확인서 파일", fileCount, "plain"], ["neis", "나이스 엑셀", neisClasses, "plain"]];
+  const TABS = [["students", "학생별", null], ["todo", "인식 확인", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "확인서 파일", fileCount, "plain"], ["neis", "나이스 엑셀", neisClasses, "plain"]];
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return <div className="kvc">
@@ -405,7 +424,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       <div className="kvc-cls" role="radiogroup" aria-label="반">{classes.map(c => { const cs = students.filter(x => x.cls === c); const bad = cs.filter(x => x.problems > 0).length; const warn = cs.filter(x => x.flags > 0).length;
         const hasN = neisClassSet.has(`${grade}-${c}`); const st = bad ? "bad" : warn ? "warn" : hasN ? "pass" : "none";
         const label = st === "bad" ? `불일치 ${bad}` : st === "warn" ? `확인 ${warn}` : st === "pass" ? "통과" : "나이스 없음";
-        return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} className={`s-${st}`} onClick={() => { setCls(String(c)); setPickKey(""); }} title={st === "bad" ? `나이스와 불일치 학생 ${bad}명` : st === "warn" ? `확인할 줄 있는 학생 ${warn}명` : st === "pass" ? "나이스와 모두 같고 확인할 줄이 없어요" : "이 반 나이스 엑셀을 올리지 않았어요"}><b>{c}반</b><small>{st === "pass" && <Check size={11} strokeWidth={3} aria-hidden="true" />}{label}</small></button>; })}</div>
+        return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} className={`s-${st}`} onClick={() => { setCls(String(c)); setPickKey(""); }} title={st === "bad" ? `나이스와 불일치 학생 ${bad}명` : st === "warn" ? `인식 확인 줄 있는 학생 ${warn}명` : st === "pass" ? "나이스와 모두 같고 인식 확인 줄이 없어요" : "이 반 나이스 엑셀을 올리지 않았어요"}><b>{c}반</b><small>{st === "pass" && <Check size={11} strokeWidth={3} aria-hidden="true" />}{label}</small></button>; })}</div>
     </div>}
 
     {!loaded ? <div className="kvc-empty"><Loader2 size={18} className="spin" /> 불러오는 중</div>
@@ -414,13 +433,13 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
           <label className="kvc-search"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="이름 · 번호" aria-label="학생 찾기" /></label>
           <label className={`kvc-only${issueFilter ? " is-on" : ""}`}><AlertTriangle size={13} /><select value={issueFilter} onChange={e => setIssueFilter(e.target.value)} aria-label="거르기">
             <option value="">전체 학생 ({classStudents.length})</option>
-            <option value="flag" disabled={!classStudents.some(x => x.flags)}>! 확인할 줄 있는 학생 ({classStudents.filter(x => x.flags).length})</option>
+            <option value="flag" disabled={!classStudents.some(x => x.flags)}>! 인식 확인 줄 있는 학생 ({classStudents.filter(x => x.flags).length})</option>
             {compared && <option value="any">나이스와 불일치 학생 ({classProblems})</option>}
             {compared && ISSUE_ORDER.map(k => <option key={k} value={k} disabled={!classIssue(k)}>{ISSUE_LABEL[k]} ({classIssue(k)})</option>)}
           </select></label>
           <div className="kvl-box"><div className="kvl-h"><button type="button" data-kdn-bare aria-pressed={stuOrder === "no"} onClick={() => setStuOrder("no")} title="번호순">번호</button><button type="button" data-kdn-bare aria-pressed={stuOrder === "name"} onClick={() => setStuOrder("name")} title="이름 가나다순">이름</button><span>점검</span><span>시간</span></div>
           <ol className="kvl">{(stuOrder === "name" ? shown.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "ko") || a.no - b.no) : shown).map(s => { const st = s.problems > 0 ? "bad" : s.flags > 0 ? "warn" : s.count ? (s.problems === 0 ? "ok" : "none") : "empty";
-            const tip = s.problems > 0 ? ISSUE_ORDER.filter(k => s.counts[k]).map(k => `${ISSUE_LABEL[k]} ${s.counts[k]}`).join(" · ") : s.flags > 0 ? `확인할 줄 ${s.flags}` : st === "ok" ? "나이스와 같아요" : st === "empty" ? "확인서 기록 없음" : "나이스 엑셀 없음";
+            const tip = s.problems > 0 ? ISSUE_ORDER.filter(k => s.counts[k]).map(k => `${ISSUE_LABEL[k]} ${s.counts[k]}`).join(" · ") : s.flags > 0 ? `인식 확인 줄 ${s.flags}` : st === "ok" ? "나이스와 같아요" : st === "empty" ? "확인서 기록 없음" : "나이스 엑셀 없음";
             return <li key={s.key}><button type="button" data-kdn-bare aria-current={picked?.key === s.key} onClick={() => setPickKey(s.key)} title={`${s.name} · ${tip}`}>
               <span className="no">{s.no}</span><span className="nm">{s.name || "-"}</span>
               <span className={`sd s-${st}`}>{st === "bad" ? <i>불일치 {s.problems}</i> : st === "warn" ? <i>확인 {s.flags}</i> : st === "ok" ? <Check size={13} strokeWidth={2.8} aria-label="일치" /> : st === "empty" ? "–" : ""}</span>
@@ -493,7 +512,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       </div>
       : <FormsView rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
-        focusId={focusForm} onOpenForm={editForm} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
+        focusId={focusForm} onOpenForm={editForm} reviewFocus={reviewFocus} onReview={reviewForm} onMemoRows={memoRows} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
   </div>;
 }
 
@@ -504,10 +523,10 @@ function findSavedForm(forms, rec) {
   return (forms || []).find(f => (rec.file && f.file === rec.file && f.page === rec.page) || ((f.start || "") === (rec.start || "") && similar(f.content, rec.content) >= 0.8 && (() => { const theirs = f.rows.filter(r => !r.struck && r.no).map(keyOf); if (!theirs.length || !mine.size) return false; return theirs.filter(k => mine.has(k)).length / Math.max(theirs.length, mine.size) >= 0.7; })())) || null;
 }
 
-// 확인할 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
+// 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
 const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
 const autoOut = row => row.struck && row.autoStruck && !row.checked && !isFillerName(row.name);
-function FormsView({ rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
+function FormsView({ reviewFocus, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
   const warnCount = pending.reduce((n, f) => n + f.rows.filter(needsCheck).length, 0);
   return <div className="kvc-forms">
     {busy && <div className="kvc-progress" role="status">
@@ -529,10 +548,10 @@ function FormsView({ rosterName = () => "", mode: shownMode, by = "", todo, done
       {(doc.pdfs || []).length ? <button type="button" data-kdn-bare className="kvt-btn" onClick={onReread}>저장된 PDF로 다시 읽기</button> : <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}>PDF 올리기</button>}
     </div>}
     {failed.length > 0 && shownMode === "todo" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
-    {shownMode === "todo" && <ReviewBoard year={year} items={todo} done={done} forms={doc.forms} canEdit={canEdit} onPatch={onPatch} rosterName={rosterName} onOpenForm={onOpenForm} />}
+    {shownMode === "todo" && <ReviewBoard year={year} items={todo} done={done} forms={doc.forms} canEdit={canEdit} onPatch={onPatch} rosterName={rosterName} onOpenForm={onOpenForm} focus={reviewFocus} onMemoRows={onMemoRows} />}
     {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
     {shownMode === "files" && <SavedFiles doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} />}
-    {shownMode === "all" && <FormList rosterName={rosterName} year={year} doc={doc} pending={pending} failed={failed} by={by} canEdit={canEdit} focusId={focusId} onPatch={onPatch} onRemove={onRemove} onAddBlank={onAddBlank} />}
+    {shownMode === "all" && <FormList onReview={onReview} rosterName={rosterName} year={year} doc={doc} pending={pending} failed={failed} by={by} canEdit={canEdit} focusId={focusId} onPatch={onPatch} onRemove={onRemove} onAddBlank={onAddBlank} />}
     {!pending.length && !doc.forms.length && !busy && <div className="kvc-empty kvc-drop">
       <Upload size={22} /><b>봉사활동 실시 확인서 PDF를 올려 주세요.</b>
       <small>스캔한 PDF 여러 개를 한 번에 올려도 돼요. 파일은 이 컴퓨터 안에서만 읽고, 읽은 글자(학생·시간)만 저장해요.</small>
@@ -662,16 +681,27 @@ td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.o
 const KIND = [["all", "모두"], ["roster", "명단대로 고침"], ["digit", "숫자 애매"], ["name", "이름 애매"], ["out", "자동 제외"], ["done", "확인한 줄"]];
 const stampOf = r => r.checkedAt ? `${new Date(r.checkedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })} ${new Date(r.checkedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}${r.checkedBy ? ` · ${r.checkedBy}` : ""}` : "";
 const kindOf = r => autoOut(r) ? "out" : (r.warn || []).some(k => ["grade", "cls", "no", "hours"].includes(k)) ? "digit" : (r.warn || []).includes("name") ? "name" : "roster";
-function ReviewBoard({ year, items, done = [], forms = [], canEdit, onPatch, rosterName = () => "", onOpenForm }) {
+function ReviewBoard({ year, items, done = [], forms = [], canEdit, onPatch, rosterName = () => "", onOpenForm, focus = null, onMemoRows = null }) {
   const [kindPick, setKind] = useState("all");
+  // 한 장씩: 확인서 하나의 줄만 보여 주고 이전·다음으로 넘겨요(세로로 길게 늘어지지 않게)
+  const [step, setStep] = useState(() => { try { return localStorage.getItem("kd_vol_review_view") !== "all"; } catch { return true; } });
+  const setStepView = v => { setStep(v); try { localStorage.setItem("kd_vol_review_view", v ? "step" : "all"); } catch { /* 화면만 바뀜 */ } };
+  const [at, setAt] = useState(0);
+  const [wantId, setWantId] = useState(focus?.id || "");
+  useEffect(() => { if (focus?.id) { setWantId(focus.id); setKind("all"); setStepView(true); } }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [printing, setPrinting] = useState(false);
   const fixCount = new Set([...done.map(it => it.form.id), ...forms.filter(hasMemo).map(f => f.id)]).size;
   const doPrint = async () => { setPrinting(true); try { await printCorrections({ year, forms, done }); } finally { setPrinting(false); } };
-  if (!items.length && !done.length) return <div className="kvc-empty kvc-board-ok"><Check size={20} /><b>확인할 줄이 없어요.</b></div>;
+  if (!items.length && !done.length) return <div className="kvc-empty kvc-board-ok"><Check size={20} /><b>인식 확인 줄이 없어요.</b></div>;
   const kind = !items.length && kindPick !== "done" ? "done" : kindPick;
   const count = k => k === "done" ? done.length : k === "all" ? items.length : items.filter(it => kindOf(it.row) === k).length;
   const list = kind === "done" ? done.slice().sort((a, b) => (b.row.checkedAt || 0) - (a.row.checkedAt || 0)) : kind === "all" ? items : items.filter(it => kindOf(it.row) === kind);
   const groups = []; list.forEach(it => { const g = groups.find(x => x.form.id === it.form.id); if (g) g.items.push(it); else groups.push({ form: it.form, isPending: it.isPending, items: [it] }); });
+  const wantAt = wantId ? groups.findIndex(g => g.form.id === wantId) : -1;
+  useEffect(() => { if (wantAt >= 0) { setAt(wantAt); setWantId(""); } }, [wantAt]);
+  const stepOn = step && kind !== "done" && groups.length > 1;
+  const cur = Math.min(at, Math.max(0, groups.length - 1));
+  const shown = stepOn ? groups.slice(cur, cur + 1) : groups;
   const withImg = list.some(it => it.isPending ? it.row.crop : it.form.hasImg);
   const cols = withImg ? 7 : 6;
   const setRow = (it, patch) => onPatch(it.form.id, f => ({ ...f, rows: f.rows.map((r, j) => j === it.i ? { ...r, ...patch } : r) }), it.isPending);
@@ -697,23 +727,31 @@ function ReviewBoard({ year, items, done = [], forms = [], canEdit, onPatch, ros
       <span className="kvr-legend"><i className="lg-warn" />글자 애매<i className="lg-fixed" />명단대로 고침(작은 글씨 = 읽은 값)</span>
       {canEdit && kind !== "done" && list.some(rnOf) && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => toRoster(list)} title="확인서 이름이 전산 명단(같은 반·번호)과 다른 줄을 명단 이름으로 고치고 맞음으로">전산 이름으로 {list.filter(rnOf).length}줄</button>}
       {kind === "done" && fixCount > 0 && <button type="button" data-kdn-bare className="kvt-btn" disabled={printing} onClick={doPrint} title="확인한 줄(고친 점·처리·확인한 사람)과 그 확인서의 오류 메모를 확인서 원본과 함께 모아 인쇄 · PDF로 저장">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인한 줄 PDF <em className="kvt-n">{fixCount}장</em></button>}
+      {kind !== "done" && groups.length > 1 && <div className="kvc-order kvr-view" role="radiogroup" aria-label="보기"><button type="button" data-kdn-bare role="radio" aria-checked={stepOn} onClick={() => setStepView(true)}>한 장씩</button><button type="button" data-kdn-bare role="radio" aria-checked={!stepOn} onClick={() => setStepView(false)}>모두</button></div>}
       {canEdit && kind !== "all" && kind !== "done" && list.length > 0 && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={() => confirmRows(list, kind === "out")}><Check size={15} /> {KIND.find(x => x[0] === kind)[1]} {list.length}줄 {kind === "out" ? "모두 제외 맞음" : "모두 이대로 맞음"}</button>}
     </div>
+    {stepOn && <div className="kvr-step">
+      <button type="button" data-kdn-bare className="kvt-btn sm" disabled={cur === 0} onClick={() => setAt(cur - 1)} aria-label="이전 확인서"><ChevronRight size={15} style={{ transform: "rotate(180deg)" }} aria-hidden="true" /> 이전</button>
+      <b className="pos"><em>{cur + 1}</em> / {groups.length}</b>
+      <select value={cur} onChange={e => setAt(Number(e.target.value))} aria-label="확인서 고르기">{groups.map((g, k) => <option key={g.form.id} value={k}>{k + 1}. {g.form.content || "활동명 없음"} · {g.items.length}줄</option>)}</select>
+      <button type="button" data-kdn-bare className="kvt-btn sm" disabled={cur >= groups.length - 1} onClick={() => setAt(cur + 1)} aria-label="다음 확인서">다음 <ChevronRight size={15} aria-hidden="true" /></button>
+    </div>}
     <div className="kvt-wrap"><table className="kvt kvr-t">
       <colgroup>{withImg && <col className="c-img" />}<col className="c-n" /><col className="c-n" /><col className="c-n" /><col className="c-nm" /><col className="c-n" /><col className="c-do" /></colgroup>
       <thead><tr>{withImg && <th>확인서 원본</th>}<th>학년</th><th>반</th><th>번호</th><th>이름</th><th>시간</th><th>처리</th></tr></thead>
-      {groups.map(g => <tbody key={g.form.id} className="kvr-g">
+      {shown.map(g => <tbody key={g.form.id} className="kvr-g">
         <tr className="kvr-gh"><th colSpan={cols} title={g.form.file ? `${g.form.file} · ${g.form.page}쪽` : undefined}>
           <span className="ttl">{g.form.content || "활동명을 읽지 못했어요"}</span><span className="per">{neisDot(g.form.start)}{g.form.end ? ` ~ ${neisDot(g.form.end)}` : ""}</span>{g.isPending && <span className="kvt-st t-info">저장 전</span>}
           {!g.isPending && onOpenForm && <button type="button" data-kdn-bare className="kvt-btn sm ghost kvr-open" onClick={() => onOpenForm(g.form.id)} title="확인서 목록에서 이 확인서를 펼쳐요">확인서 열기<ChevronRight size={14} aria-hidden="true" /></button>}
+          {canEdit && kind !== "done" && !g.isPending && onMemoRows && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onMemoRows(g.form.id, g.items)} title="인식 오류가 아니라 확인서가 실제로 잘못 적힌 줄이면, 이 줄들을 확인서 목록의 오류 메모로 넘기고 확인한 것으로 해요"><StickyNote size={13} /> {g.items.length}줄 메모로</button>}
           {canEdit && kind !== "done" && g.items.some(it => !autoOut(it.row)) && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => confirmRows(g.items)}><Check size={13} /> 이 확인서 {g.items.filter(it => !autoOut(it.row)).length}줄 이대로 맞음</button>}
         </th></tr>
         {g.items.map(it => { const r = it.row; const out = autoOut(r);
           return <tr key={it.i} className={out ? "is-out" : ""}>
             {withImg && <td className="img">{it.isPending ? (r.crop ? <RowShot src={r.crop} /> : null) : g.form.hasImg ? <OrigImg year={year} formId={g.form.id} rowIndex={it.i} alt="확인서 원본 줄" /> : null}</td>}
             {cell(it, "grade")}{cell(it, "cls")}{cell(it, "no")}{cell(it, "name", false)}{cell(it, "hours")}
-            <td className="do">{kind === "done" ? <><span className="kvt-st t-ok" title={r.checkedAt ? "확인한 때 · 확인한 사람" : "확인한 때가 남기 전(이 기능 전)에 확인한 줄"}><Check size={12} strokeWidth={2.8} /> {r.struck ? (r.autoStruck === "제외" ? "제외함" : "제외 맞음") : "이대로 맞음"}{stampOf(r) ? ` · ${stampOf(r)}` : ""}</span>{canEdit && <button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { checked: false })}>확인 풀기</button>}</> : <>{out && <span className="kvt-st t-mute">{r.autoStruck === "0시간" ? "시간 0 · 제외" : r.autoStruck === "제외" ? "제외함" : "빗금 · 제외"}</span>}{canEdit && (out ? <><button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true })}>제외 맞음</button><button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { struck: false, autoStruck: "", checked: true, hours: r.hours || null })}>다시 넣기</button></>
-              : <><button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true, warn: [] })} title="칸에 보이는 값(고친 값 포함) 그대로 반영해요"><Check size={13} /> 이대로 맞음</button><button type="button" data-kdn-bare className="kvt-btn sm is-danger" onClick={() => setRow(it, { struck: true, autoStruck: "제외", checked: true, warn: [] })} title="이 학생 줄을 봉사 실적에서 빼요(시간은 그대로 남겨 둬요)">제외</button><button type="button" data-kdn-bare className="kvt-btn sm is-danger" onClick={() => setRow(it, { hours: 0, struck: true, autoStruck: "0시간", checked: true, warn: [] })} title="빗금 쳤거나 시간을 주지 않은 학생: 0시간으로 빼요">0시간</button></>)}</>}</td>
+            <td className="do">{kind === "done" ? <><span className="kvt-st t-ok" title={r.checkedAt ? "확인한 때 · 확인한 사람" : "확인한 때가 남기 전(이 기능 전)에 확인한 줄"}><Check size={12} strokeWidth={2.8} /> {r.struck ? (r.autoStruck === "제외" ? "제외함" : "제외 맞음") : r.memoed ? "메모로 넘김" : "이대로 맞음"}{stampOf(r) ? ` · ${stampOf(r)}` : ""}</span>{canEdit && <button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { checked: false })}>확인 풀기</button>}</> : <>{out && <span className="kvt-st t-mute">{r.autoStruck === "0시간" ? "시간 0 · 제외" : r.autoStruck === "제외" ? "제외함" : "빗금 · 제외"}</span>}{canEdit && (out ? <><button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true })}>제외 맞음</button><button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { struck: false, autoStruck: "", checked: true, hours: r.hours || null })}>다시 넣기</button></>
+              : <><button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => setRow(it, { checked: true, warn: [] })} title="칸에 보이는 값(고친 값 포함) 그대로 반영해요"><Check size={13} /> 이대로 맞음</button>{!it.isPending && onMemoRows && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onMemoRows(it.form.id, [it])} title="확인서가 실제로 잘못 적힌 줄이면 확인서 목록의 오류 메모로 넘겨요"><StickyNote size={13} /> 메모로</button>}<button type="button" data-kdn-bare className="kvt-btn sm is-danger" onClick={() => setRow(it, { struck: true, autoStruck: "제외", checked: true, warn: [] })} title="이 학생 줄을 봉사 실적에서 빼요(시간은 그대로 남겨 둬요)">제외</button><button type="button" data-kdn-bare className="kvt-btn sm is-danger" onClick={() => setRow(it, { hours: 0, struck: true, autoStruck: "0시간", checked: true, warn: [] })} title="빗금 쳤거나 시간을 주지 않은 학생: 0시간으로 빼요">0시간</button></>)}</>}</td>
           </tr>; })}
       </tbody>)}
     </table></div>
@@ -751,7 +789,7 @@ function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFil
     <thead><tr><th>파일 이름</th><th>확인서</th><th>원본</th><th>올린 날</th><th>관리</th></tr></thead>
     <tbody>{list.map(it => <tr key={it.name}>
       <td className="fn"><div className="in"><FileText size={16} aria-hidden="true" /><span title={it.name}>{it.name.replace(/\.pdf$/i, "")}</span></div></td>
-      <td className="n">{it.forms}<small>장</small>{it.pending > 0 && <span className="kvt-st t-warn kvf-pend" title="읽었지만 아직 저장하지 않았어요. 확인할 줄 위의 '검토 끝, 저장'을 누르면 확인서에 들어가요.">저장 전 {it.pending}</span>}</td>
+      <td className="n">{it.forms}<small>장</small>{it.pending > 0 && <span className="kvt-st t-warn kvf-pend" title="읽었지만 아직 저장하지 않았어요. 인식 확인 줄 위의 '검토 끝, 저장'을 누르면 확인서에 들어가요.">저장 전 {it.pending}</span>}</td>
       <td>{it.pdf ? <span className="kvt-st t-ok" title={it.pdf.size ? `${(it.pdf.size / 1048576).toFixed(1)}MB` : undefined}><Check size={13} strokeWidth={2.8} /> 저장됨</span> : <span className="kvt-st t-mute" title="원본 저장 기능 전에 올린 파일이에요. 같은 PDF를 한 번 다시 올리면 저장돼요.">없음</span>}</td>
       <td className="dt">{fmtDate(it.at)}{it.by && <small>{it.by}</small>}</td>
       <td className="do"><div className="kvf-acts">{it.pdf && <><button type="button" data-kdn-bare className="kvt-btn sm" disabled={opening === it.pdf.key} onClick={() => open(it.pdf)} title="원본 PDF 내려받기">{opening === it.pdf.key ? <Loader2 size={13} className="spin" /> : <Download size={13} />} 열기</button>
@@ -835,7 +873,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
       <div className="acts">
         {rosterDiff && canEdit && onRosterName && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onRosterName}><Check size={15} /> 전산 이름 '{rosterNm}'으로</button>}
         {flag && canEdit && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onChecked}><Check size={15} /> 사진 보고 맞음</button>}
-        {f.checked && canEdit && onUnchecked && <button type="button" data-kdn-bare className="kvt-btn" onClick={onUnchecked} title="맞음 표시를 풀어 다시 '확인할 줄'로">확인 풀기</button>}
+        {f.checked && canEdit && onUnchecked && <button type="button" data-kdn-bare className="kvt-btn" onClick={onUnchecked} title="맞음 표시를 풀어 다시 '인식 확인'로">확인 풀기</button>}
         {canEdit && onMemo && <button type="button" data-kdn-bare className="kvt-btn" onClick={onMemo} title="인식 오류가 아니라 확인서가 실제로 잘못 적힌 경우: 이 불일치 내용을 확인서 오류 메모에 한 줄로 넣어요"><StickyNote size={14} /> 불일치를 확인서 메모로</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onEdit}><Pencil size={14} /> 확인서 고치기</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => { if (window.confirm("이 학생을 0시간으로 고쳐 확인서에서 뺄까요?\n빗금 친 줄과 같게 시간에 넣지 않아요.")) onHours(0); }} title="빗금 쳤거나 시간을 주지 않은 학생"><CircleSlash size={14} /> 0시간으로 빼기</button>}
@@ -853,19 +891,30 @@ function HoursInput({ value, onCommit }) {
 
 const FORM_FIELDS = ["content", "start", "end", "place", "areaMode"];
 // 확인서 목록: 확인서 자체의 오류(날짜·시간이 틀리게 적힘, 학생 빠짐, 도장 없음 등)를 메모해 두고 메모 있는 것만 골라 봐요
-const ISSUE_TAGS = ["날짜", "시간", "학생 빠짐", "학생 더 있음", "활동명", "서명·도장", "다시 받기"];
+const ISSUE_TAGS = ["날짜", "시간", "학번·이름 오류", "학생 빠짐", "학생 더 있음", "활동명", "서명·도장", "다시 받기"];
 const issueOpen = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && !f.issue.done);
 const issueDone = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && f.issue.done);
 const isReviewed = f => !!f.reviewed;
-// 자동 확인: 확인할 줄·자동 제외 줄·해결 전 메모가 하나도 없는 확인서(읽은 그대로 맞아요)
+// 자동 확인: 인식 확인 줄·자동 제외 줄·해결 전 메모가 하나도 없는 확인서(읽은 그대로 맞아요)
 const autoOk = f => !f.reviewed && !issueOpen(f) && !f.rows.some(r => needsCheck(r) || autoOut(r)) && f.rows.some(r => !r.struck && !isFillerName(r.name));
 const hasMemo = f => issueOpen(f) || issueDone(f);
 const ORDER = { file: (a, b) => String(a.file || "").localeCompare(String(b.file || ""), "ko") || (a.page || 0) - (b.page || 0), date: (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content || "").localeCompare(String(b.content || ""), "ko"), name: (a, b) => String(a.content || "").localeCompare(String(b.content || ""), "ko") || String(a.start).localeCompare(String(b.start)) };
-function FormList({ year, doc, pending, failed, by, canEdit, focusId, onPatch, onRemove, onAddBlank, rosterName }) {
+function FormList({ onReview, year, doc, pending, failed, by, canEdit, focusId, onPatch, onRemove, onAddBlank, rosterName }) {
   const [filter, setFilter] = useState("all");
   const [order, setOrder] = useState("file");
   const [q, setQ] = useState("");
   const [printing, setPrinting] = useState(false);
+  // 왼쪽 목록에서 고른 확인서를 오른쪽에 펼쳐 보여요(학생별처럼 나눈 화면)
+  const [selId, setSelId] = useState(focusId || "");
+  const dirtyRef = useRef(false);
+  const detailRef = useRef(null);
+  useEffect(() => { if (focusId) setSelId(focusId); }, [focusId]);
+  const choose = id => {
+    if (id === selId) return;
+    if (dirtyRef.current && !window.confirm("저장하지 않고 고친 내용이 있어요. 저장하지 않고 다른 확인서로 옮길까요?")) return;
+    dirtyRef.current = false; setSelId(id);
+    if (window.matchMedia?.("(max-width: 900px)").matches) window.setTimeout(() => detailRef.current?.scrollIntoView({ block: "start" }), 30);
+  };
   const saved = doc.forms.slice().sort(ORDER[order]);
   const both = [...saved, ...pending];
   const TEST = { all: () => true, todo: f => !isReviewed(f) && !autoOk(f), reviewed: f => isReviewed(f) || autoOk(f), memo: hasMemo, open: issueOpen };
@@ -880,25 +929,28 @@ function FormList({ year, doc, pending, failed, by, canEdit, focusId, onPatch, o
   const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: memoForms, done: [], title: filter === "open" ? "봉사활동 확인서 수정 요청(해결 전)" : "봉사활동 확인서 수정 요청", summary: true }); } finally { setPrinting(false); } };
   // 파일별: 같은 PDF 확인서끼리 묶어 머리에 파일 이름을 한 번만
   const groups = []; shownSaved.forEach(f => { const k = order === "file" ? f.file || "" : ""; const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(f); else groups.push({ k, list: [f] }); });
-  const card = form => <FormCard key={form.id} year={year} form={form} by={by} focused={form.id === focusId} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} grouped={order === "file"} pdfKey={form.pdfKey || (doc.pdfs || []).find(p => p.name === form.file)?.key || ""} />;
+  const sel = shownSaved.find(f => f.id === selId) || doc.forms.find(f => f.id === selId) || shownSaved[0] || null;
   return <>
     {failed.length > 0 && filter === "all" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     <div className="kvc-listbar">
-      <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} title={k === "reviewed" ? "확인 완료로 누른 것 + 확인할 줄 없이 자동 확인된 것" : undefined}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
+      <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} title={k === "reviewed" ? "확인 완료로 누른 것 + 인식 확인 줄 없이 자동 확인된 것" : undefined}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
       <label className="kvc-search kvc-fsearch"><Search size={14} aria-hidden="true" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="활동명 · 파일 · 장소" aria-label="확인서 찾기" /></label>
       <div className="kvc-order" role="radiogroup" aria-label="정렬">{[["file", "파일별"], ["date", "날짜순"], ["name", "이름순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={order === k} onClick={() => setOrder(k)} title={k === "file" ? "올린 PDF 파일별로 묶어 쪽 순서대로" : k === "name" ? "활동명 가나다순" : "시작일순"}>{l}</button>)}</div>
       <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoForms.length || printing} onClick={printMemos} title="봉사 담당 선생님께 넘길 묶음: 첫 장에 수정이 필요한 확인서 목록, 뒤에 확인서마다 잘못된 부분(메모)과 확인서 사진. '해결 전 메모'를 고르면 해결 전만">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인서 수정 요청 PDF <em className="kvt-n">{memoForms.length}장</em></button>
     </div>
-    <div className="kvc-flist">
-      {(shownPending.length > 0 || shownSaved.length > 0) && <div className={`kvc-cardhead${canEdit ? " has-acts" : ""}`} aria-hidden="true"><span>활동명</span><span>{order === "file" ? "쪽" : "파일 · 쪽"}</span><span>기간</span><span>학년 · 반</span><span>인원</span><span>상태</span></div>}
-      {shownPending.length > 0 && <h4 className="kvc-fg is-pend">방금 읽은 확인서 <b>{shownPending.length}</b>장 · 저장 전</h4>}
+    {shownPending.length > 0 && <div className="kvc-flist">
+      <h4 className="kvc-fg is-pend">방금 읽은 확인서 <b>{shownPending.length}</b>장 · 저장 전</h4>
       {shownPending.map(form => <FormCard key={form.id} year={year} form={form} isPending by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} />)}
-      {groups.map((g, gi) => <React.Fragment key={`${g.k}|${gi}`}>
-        {order === "file" && <h4 className="kvc-fg" title={g.k}><FileText size={14} aria-hidden="true" /><span>{g.k ? g.k.replace(/\.pdf$/i, "") : "파일 이름 없음"}</span><em>{g.list.length}장</em></h4>}
-        {g.list.map(card)}
-      </React.Fragment>)}
-      {!shownPending.length && !shownSaved.length && <div className="kvc-empty"><StickyNote size={20} /><b>{EMPTY_MSG[qq ? "all" : filter]}</b></div>}
-    </div>
+    </div>}
+    {shownSaved.length > 0 ? <div className="kvc-split">
+      <nav className="kvc-fnav" aria-label="확인서 목록">
+        {groups.map((g, gi) => <div key={`${g.k}|${gi}`} className="kvc-fgrp">
+          {order === "file" && <h4 className="kvc-fg" title={g.k}><FileText size={14} aria-hidden="true" /><span>{g.k ? g.k.replace(/\.pdf$/i, "") : "파일 이름 없음"}</span><em>{g.list.length}장</em></h4>}
+          {g.list.map(f => <FormItem key={f.id} form={f} on={sel?.id === f.id} withFile={order !== "file"} onPick={() => choose(f.id)} />)}
+        </div>)}
+      </nav>
+      <div className="kvc-detail" ref={detailRef}>{sel && <FormCard key={sel.id} detail year={year} form={sel} by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} onReview={onReview} onDirty={v => { dirtyRef.current = v; }} pdfKey={sel.pdfKey || (doc.pdfs || []).find(p => p.name === sel.file)?.key || ""} />}</div>
+    </div> : !shownPending.length && <div className="kvc-empty"><StickyNote size={20} /><b>{EMPTY_MSG[qq ? "all" : filter]}</b></div>}
   </>;
 }
 
@@ -954,9 +1006,26 @@ function FullPage({ pdfKey, page, file }) {
     {show && (state.src ? <figure><figcaption>{file} · {page}쪽</figcaption><img src={state.src} alt={`${file} ${page}쪽 원본`} /></figure> : state.err ? <p className="kvc-fullpage-none">{state.err}</p> : <p className="kvc-fullpage-none"><Loader2 size={14} className="spin" /> 원본 쪽을 그리는 중…</p>)}
   </div>;
 }
-function FormCard({ year, form, isPending = false, focused = false, grouped = false, by = "", canEdit, onPatch, onRemove, rosterName = () => "", pdfKey = "" }) {
+// 나눈 화면 왼쪽 한 줄: 쪽 · 활동명(기간·반·인원) · 상태
+function FormItem({ form, on, withFile, onPick }) {
+  const active = form.rows.filter(r => !r.struck && !isFillerName(r.name));
+  const classes = [...new Set(active.map(r => r.cls).filter(Boolean))].sort((a, b) => a - b);
+  const warn = form.rows.filter(r => needsCheck(r) || autoOut(r)).length;
+  const cls = classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ");
+  const st = warn ? <span className="kvc-chip is-warn">확인 {warn}</span>
+    : issueOpen(form) ? <span className="kvc-chip is-memo">오류 메모</span>
+    : form.reviewed ? <span className="kvc-chip is-ok"><Check size={12} strokeWidth={2.8} /> 완료</span>
+    : autoOk(form) ? <span className="kvc-chip is-auto"><Check size={12} strokeWidth={2.8} /> 자동</span> : null;
+  return <button type="button" data-kdn-bare className={`kvc-fi${on ? " is-on" : ""}`} aria-current={on ? "true" : undefined} onClick={onPick}>
+    <span className="pg">{form.page ? `${form.page}쪽` : "–"}</span>
+    <span className="nm">{form.content || "활동명 없음"}<small>{withFile && form.file ? `${form.file.replace(/\.pdf$/i, "")} · ` : ""}{shortPeriod(form.start, form.end) || "기간 없음"} · {cls || `${active[0]?.grade || "?"}학년`} · {active.length}명</small></span>
+    <span className="st">{st}{issueOpen(form) && warn ? <span className="kvc-chip is-memo" title="오류 메모">메모</span> : null}</span>
+  </button>;
+}
+
+function FormCard({ detail = false, onDirty = null, onReview = null, year, form, isPending = false, focused = false, grouped = false, by = "", canEdit, onPatch, onRemove, rosterName = () => "", pdfKey = "" }) {
   const [noteEdit, setNoteEdit] = useState(false);
-  const [open, setOpen] = useState(() => focused || (isPending && form.rows.some(r => !r.struck && r.warn.length)));
+  const [openRaw, setOpen] = useState(() => detail || focused || (isPending && form.rows.some(r => !r.struck && r.warn.length)));
   const ref = useRef(null);
   useEffect(() => { if (focused) { setOpen(true); window.setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60); } }, [focused]);
   // 저장된 확인서는 고치는 동안 이 카드 안에서만 바꾸고(입력이 바로바로), '저장'을 눌러야 저장소에 넣어요
@@ -965,6 +1034,8 @@ function FormCard({ year, form, isPending = false, focused = false, grouped = fa
   const base = form;
   if (!isPending && draft) form = draft;
   const dirty = !isPending && !!draft;
+  const open = detail || openRaw;
+  useEffect(() => { onDirty?.(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!dirty) return; const stop = e => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", stop); return () => window.removeEventListener("beforeunload", stop); }, [dirty]);
   const change = fn => isPending ? onPatch(base.id, fn, true) : setDraft(d => fn(d || base));
   const commit = async () => {
@@ -982,6 +1053,11 @@ function FormCard({ year, form, isPending = false, focused = false, grouped = fa
   };
   const active = form.rows.filter(r => !r.struck && !isFillerName(r.name));
   const warn = form.rows.filter(needsCheck).length;
+  // 펼친 카드는 문제 있는 줄만 먼저 보여 줘요(명단 전체는 버튼으로)
+  const [allRows, setAllRows] = useState(false);
+  const isProb = r => needsCheck(r) || autoOut(r);
+  const probN = form.rows.filter(isProb).length;
+  const probKinds = KIND.filter(([k]) => k !== "all" && k !== "done").map(([k, t]) => [t, form.rows.filter(r => isProb(r) && kindOf(r) === k).length]).filter(([, n]) => n);
   const showImg = isPending || form.hasImg;
   const set = (patch) => change(f => ({ ...f, ...patch }));
   const setRow = (i, patch) => change(f => ({ ...f, rows: f.rows.map((r, j) => j === i ? { ...r, ...patch, warn: (r.warn || []).filter(k => !(k in patch)) } : r) }));
@@ -1004,15 +1080,15 @@ function FormCard({ year, form, isPending = false, focused = false, grouped = fa
   const offRows = form.rows.map((r, i) => [r, i]).filter(([r]) => rnOf(r));
   const toRoster = idx => change(f => ({ ...f, rows: f.rows.map((r, j) => idx.includes(j) && rnOf(r) ? { ...r, readName: r.readName || r.name, name: rnOf(r), checked: true, warn: (r.warn || []).filter(k => k !== "name") } : r) }));
   const rv = base.reviewed;
-  return <article ref={ref} className={`kvc-card${warn ? " has-warn" : ""}${focused ? " is-focus" : ""}${open ? " is-open" : ""}${dirty ? " is-dirty" : ""}`}>
+  return <article ref={ref} className={`kvc-card${detail ? " is-detail" : ""}${warn ? " has-warn" : ""}${focused ? " is-focus" : ""}${open ? " is-open" : ""}${dirty ? " is-dirty" : ""}`}>
     <header>
-      <button type="button" data-kdn-bare className="kvc-card-t" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+      <button type="button" data-kdn-bare className="kvc-card-t" aria-expanded={open} disabled={detail} onClick={() => setOpen(v => !v)}>
         <span className="c-nm" title={form.content || ""}>{form.content || <i className="mu">활동명을 읽지 못했어요</i>}</span>
         <span className="c-fl" title={form.file ? `${form.file} · ${form.page}쪽` : undefined}>{grouped ? (form.page ? `${form.page}쪽` : "–") : form.file ? <>{form.file.replace(/\.pdf$/i, "")}<i> · {form.page}쪽</i></> : "–"}</span>
         <span className="c-dt" title={`${neisDot(form.start)}${form.end ? ` ~ ${neisDot(form.end)}` : ""}`}>{shortPeriod(form.start, form.end) || "–"}</span>
         <span className="c-cl">{active[0]?.grade || "?"}학년 {classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ")}</span>
         <span className="c-n">{active.length}<small>명</small></span>
-        <span className="c-st">{warn > 0 && <span className="kvc-chip is-warn">확인 {warn}</span>}{dirty && <span className="kvc-chip is-info">저장 안 함</span>}{issueOpen(base) && <span className="kvc-chip is-memo">오류 메모</span>}{rv && <span className="kvc-chip is-ok" title={`${new Date(rv.at).toLocaleString("ko-KR")}${rv.by ? ` · ${rv.by}` : ""}`}><Check size={12} strokeWidth={2.8} /> 확인 완료</span>}{!warn && !dirty && !issueOpen(base) && !rv && (autoOk(base) ? <span className="kvc-chip is-auto" title="확인할 줄이 없어 읽은 그대로 맞아요"><Check size={12} strokeWidth={2.8} /> 자동 확인</span> : <span className="none">–</span>)}</span>
+        <span className="c-st">{warn > 0 && <span className="kvc-chip is-warn">확인 {warn}</span>}{dirty && <span className="kvc-chip is-info">저장 안 함</span>}{issueOpen(base) && <span className="kvc-chip is-memo">오류 메모</span>}{rv && <span className="kvc-chip is-ok" title={`${new Date(rv.at).toLocaleString("ko-KR")}${rv.by ? ` · ${rv.by}` : ""}`}><Check size={12} strokeWidth={2.8} /> 확인 완료</span>}{!warn && !dirty && !issueOpen(base) && !rv && (autoOk(base) ? <span className="kvc-chip is-auto" title="인식 확인 줄이 없어 읽은 그대로 맞아요"><Check size={12} strokeWidth={2.8} /> 자동 확인</span> : <span className="none">–</span>)}</span>
       </button>
       {canEdit && <div className="kvc-cacts">
       {canEdit && <button type="button" data-kdn-bare className={`kvc-done${rv ? " is-on" : ""}`} aria-pressed={!!rv} onClick={toggleReviewed} title={rv ? "확인 완료 풀기" : "이 확인서를 다 봤어요"}><Check size={14} strokeWidth={2.6} /> {rv ? "확인 완료" : "확인 완료로"}</button>}
@@ -1029,9 +1105,15 @@ function FormCard({ year, form, isPending = false, focused = false, grouped = fa
         <tr><th>영역구분</th><td><select disabled={ro} value={form.areaMode || "auto"} onChange={e => set({ areaMode: e.target.value })} title="반 전체가 받는 봉사활동 사전교육·소양교육 등은 자율·자치활동, 나머지는 해당없음"><option value="auto">자동 · {CLASS_WIDE_HINT(form)}</option><option value="in">자율·자치활동</option><option value="none">해당없음</option></select></td><th>장소</th><td><input disabled={ro} value={form.place} onChange={e => set({ place: e.target.value })} /></td></tr>
       </tbody></table></div>
       {!isPending && <FullPage pdfKey={pdfKey || form.pdfKey} page={form.page} file={form.file} />}
+      {probN > 0 && <div className="kvc-prob">
+        <b>인식 확인 {probN}줄</b>
+        {probKinds.map(([t, n]) => <span key={t} className="kvc-chip is-warn">{t} {n}</span>)}
+        {!isPending && onReview && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onReview(form.id)}>인식 확인에서 보기<ChevronRight size={14} aria-hidden="true" /></button>}
+        <button type="button" data-kdn-bare className="kvc-link" aria-pressed={allRows} onClick={() => setAllRows(v => !v)}>{allRows ? `문제 ${probN}줄만 보기` : `전체 명단 ${form.rows.filter(r => !isFillerName(r.name)).length}줄 보기`}</button>
+      </div>}
       <div className="kvc-table-wrap"><table className="kvc-rows">
-        <thead><tr>{showImg && <th className="img">원본</th>}<th>학년</th><th>반</th><th>번호</th><th>이름</th><th>시간</th><th>제외</th><th>확인</th></tr></thead>
-        <tbody>{form.rows.map((row, i) => isFillerName(row.name) ? null : <tr key={i} className={row.struck ? "is-struck" : ""}>
+        <thead><tr>{showImg && <th className="img">원본</th>}<th>학년</th><th>반</th><th>번호</th><th className="nm">이름</th><th>시간</th><th>제외</th><th>확인</th></tr></thead>
+        <tbody>{form.rows.map((row, i) => isFillerName(row.name) || (probN > 0 && !allRows && !isProb(row)) ? null : <tr key={i} className={row.struck ? "is-struck" : ""}>
           {showImg && <td className="img">{isPending ? (row.crop && <RowShot src={row.crop} />) : <OrigImg year={year} formId={form.id} rowIndex={i} />}</td>}
           {["grade", "cls", "no"].map(k => <td key={k} className={row.warn.includes(k) ? "is-warn" : ""}><input inputMode="numeric" disabled={ro} value={row[k] ?? ""} onChange={e => setRow(i, { [k]: Number(e.target.value.replace(/\D/g, "")) || null })} aria-label={FIELD_LABEL[k]} /></td>)}
           <td className={row.warn.includes("name") ? "is-warn" : ""}><input disabled={ro} value={row.name} onChange={e => setRow(i, { name: e.target.value })} aria-label="이름" />{row.fixed && <small className="fix" title="명단과 이름이 같거나 한 글자만 달라 명단대로 고쳤어요">명단대로 고침{row.movedFrom || row.readName ? ` · 읽은 값 ${[row.movedFrom, row.readName].filter(Boolean).join(" ")}` : ""}</small>}{!ro && rnOf(row) ? <button type="button" data-kdn-bare className="kvc-rn" onClick={() => toRoster([i])} title="이 반·번호의 전산 명단 이름으로 고쳐요">전산: {rnOf(row)}</button> : row.warn.includes("name") && row.rosterName && <small className="fix" title="이 반·번호의 명단 이름">명단: {row.rosterName}</small>}</td>
@@ -1234,6 +1316,46 @@ const CSS = `
 .kvc-fields :is(input,select),.kvc-rows input:not([type=checkbox]){width:100%;height:32px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--kdn-ink);font:inherit;font-size:14px;box-sizing:border-box}
 .kvc-fields :is(input,select):hover:not(:disabled),.kvc-rows input:hover:not(:disabled){border-color:var(--kdn-line)}
 .kvc-fields :is(input,select):focus,.kvc-rows input:focus{border-color:#d9561a;outline:none;background:var(--kdn-surface)}
+.kvr-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.kvr-step .pos{font-size:15px;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}.kvr-step .pos em{font-style:normal;color:#c2410c}
+.kvr-step select{height:32px;max-width:420px;padding:0 8px;border:1px solid var(--kdn-line);border-radius:7px;background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:14px}
+.kvc-split{display:grid;grid-template-columns:minmax(250px,292px) minmax(0,1fr);gap:16px;align-items:start}
+.kvc-fnav{position:sticky;top:76px;display:grid;gap:12px;max-height:calc(100vh - 96px);overflow:auto;padding:0 2px 2px 0}
+.kvc-fgrp{border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface);overflow:hidden}
+.kvc-fnav .kvc-fg{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:8px;margin:0;padding:11px 12px 10px;border-top:0;border-bottom:1px solid var(--kdn-line);background:color-mix(in srgb,#d9561a 6%,var(--kdn-surface));color:var(--kdn-ink);font-size:13.5px;font-weight:700;line-height:1.5;letter-spacing:.02em;word-break:keep-all}
+.kvc-fnav .kvc-fg svg{margin-top:3px;color:#c2410c}
+.kvc-fnav .kvc-fg span{overflow:visible;white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kvc-fnav .kvc-fg em{margin:0;padding:1px 8px;border-radius:999px;background:var(--kdn-surface);border:1px solid var(--kdn-line);font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
+.kvc-fi{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;padding:10px 12px 10px 8px;border:0;border-top:1px solid var(--kdn-line);background:transparent;color:var(--kdn-ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.kvc-fg+.kvc-fi{border-top:0}
+.kvc-fi:hover{background:var(--kdn-surface-2,#f6f5f3)}
+.kvc-fi.is-on{background:color-mix(in srgb,#d9561a 12%,var(--kdn-surface));color:#9a3412}
+.kvc-fi .pg{font-size:13px;color:var(--kdn-ink-soft);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.kvc-fi .nm{min-width:0;font-size:14.5px;font-weight:650;line-height:1.5;letter-spacing:.025em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvc-fi .nm small{display:block;margin-top:3px;font-size:13px;font-weight:500;line-height:1.45;letter-spacing:.03em;word-spacing:.06em;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.kvc-fi .st{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.kvc-detail{min-width:0}
+.kvc-card.is-detail{margin:0}
+.kvc-card.is-detail>header{align-items:flex-start;padding:10px 8px 8px 0;border-bottom:1px solid var(--kdn-line)}
+.kvc-card.is-detail .kvc-card-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:4px 16px;line-height:1.45;cursor:default}
+.kvc-card.is-detail .kvc-card-t:hover{background:transparent}
+.kvc-card.is-detail .kvc-card-t .c-nm{flex-basis:100%;font-size:19px;white-space:normal;margin-bottom:2px}
+.kvc-card.is-detail .kvc-card-t :is(.c-fl,.c-dt,.c-cl,.c-n){flex:none;text-align:left}
+.kvc-card.is-detail .kvc-card-t .c-st{justify-content:flex-start}
+.kvc-card.is-detail .kvc-cacts{width:auto}
+.kvc-card.is-detail .kvc-card-b{padding:16px 16px 16px;gap:14px}
+.kvc-card.is-detail .kvc-fields :is(th,td){padding-top:4px;padding-bottom:4px}
+.kvc-card.is-detail .kvc-rows td{padding:6px 6px}
+.kvc-card.is-detail .kvc-rows th:not(.img){width:56px}.kvc-card.is-detail .kvc-rows th.nm{width:auto;min-width:110px}.kvc-card.is-detail .kvc-rows input:not([type=checkbox]){padding:0 4px}
+.kvc-card.is-detail .kvc-card-t:disabled{opacity:1;color:inherit}
+@media (max-width:900px){.kvc-split{grid-template-columns:1fr}.kvc-fnav{position:static;max-height:360px}}
+[data-kd-ui="dark"] .kvc-fnav .kvc-fg{background:rgba(217,86,26,.1)!important;color:#ede9e3!important}
+[data-kd-ui="dark"] .kvc-fi.is-on{background:rgba(217,86,26,.2)!important;color:#fdba74!important}
+.kvc-prob{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 8px;padding:8px 10px;border:1px solid #f3c98b;border-radius:9px;background:#fff7ea}
+.kvc-prob>b{font-size:14px;color:#8a4b00}
+.kvc-prob .kvc-link{margin-left:auto}
+[data-kd-ui="dark"] .kvc-prob{background:rgba(245,158,11,.1)!important;border-color:rgba(245,158,11,.35)!important}
+[data-kd-ui="dark"] .kvc-prob>b{color:#fcd34d!important}
 .kvc-rows{width:100%;border-collapse:collapse;font-size:14px}
 .kvc-rows th{padding:7px 6px;background:color-mix(in srgb,#d9561a 7%,var(--kdn-surface));font-size:13px;font-weight:700;border-bottom:1px solid var(--kdn-line)}
 .kvc-rows td{padding:3px 4px;text-align:center;border-top:1px solid var(--kdn-line)}
@@ -1359,7 +1481,15 @@ const CSS = `
 .kvt td.acc.k-n{color:#0b6870}
 .kvt.is-two col.c-d{width:96px}.kvt.is-two col.c-a{width:86px}.kvt.is-two td.a{word-break:keep-all}.kvt.is-two col.c-h{width:50px}.kvt.is-two col.c-s{width:130px}.kvt.is-two :is(td,th){padding-left:6px;padding-right:6px}
 .kvt td.is-diff{background:#fdeeec!important;box-shadow:inset 0 0 0 1px #f3b8b1}.kvt td.n.is-diff{color:#b42318}
-.kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom:1px dashed #a9d3d6!important}.kvt tr.kvt-nv td{padding:7px 8px 9px;border-top:0;background:color-mix(in srgb,#0e7c86 5%,var(--kdn-surface,#fff))}.kvt tr.kvt-nv .nv-v{display:inline-flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;line-height:1.4;color:#0b5f66}.kvt tr.kvt-nv .nv-v em{flex:none;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0e7c86 14%,var(--kdn-surface,#fff));color:#0b5f66;font-style:normal;font-size:11.5px;font-weight:800}
+.kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom:1px dashed #a9d3d6!important}
+.kvt tr.kvt-row:has(+tr.kvt-nv)>td{border-top:2px solid #0e7c86!important}
+.kvt tr.kvt-nv>td{border-bottom:2px solid #0e7c86!important}
+.kvt tr.kvt-row:has(+tr.kvt-nv)>td:first-child,.kvt tr.kvt-nv>td:first-child{border-left:2px solid #0e7c86!important}
+.kvt tr.kvt-row:has(+tr.kvt-nv)>td:last-child,.kvt tr.kvt-nv>td:last-child{border-right:2px solid #0e7c86!important}
+[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td{border-top-color:#3fb6bf!important}
+[data-kd-ui="dark"] .kvt tr.kvt-nv>td{border-bottom-color:#3fb6bf!important}
+[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td:first-child,[data-kd-ui="dark"] .kvt tr.kvt-nv>td:first-child{border-left-color:#3fb6bf!important}
+[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv)>td:last-child,[data-kd-ui="dark"] .kvt tr.kvt-nv>td:last-child{border-right-color:#3fb6bf!important}.kvt tr.kvt-nv td{padding:7px 8px 9px;border-top:0;background:color-mix(in srgb,#0e7c86 5%,var(--kdn-surface,#fff))}.kvt tr.kvt-nv .nv-v{display:inline-flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;line-height:1.4;color:#0b5f66}.kvt tr.kvt-nv .nv-v em{flex:none;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,#0e7c86 14%,var(--kdn-surface,#fff));color:#0b5f66;font-style:normal;font-size:11.5px;font-weight:800}
 [data-kd-ui="dark"] .kvt th.k-f{background:#1d2a44!important;color:#9db9f5!important}[data-kd-ui="dark"] .kvt th.k-n{background:#15353a!important;color:#6fd3dc!important}[data-kd-ui="dark"] .kvt td.acc.k-n{color:#6fd3dc!important}
 [data-kd-ui="dark"] .kvt td.is-diff{background:#3a1d1d!important;box-shadow:inset 0 0 0 1px #6b2a26!important;color:#ffb4a8!important}[data-kd-ui="dark"] .kvt tr.kvt-row:has(+tr.kvt-nv) td{border-bottom-color:#2a5559!important}[data-kd-ui="dark"] .kvt tr.kvt-nv td{background:#10292b!important}[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v{color:#9fe3e8!important}[data-kd-ui="dark"] .kvt tr.kvt-nv .nv-v em{background:#17474b!important;color:#c4f1f4!important}
 .kvt-st{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
