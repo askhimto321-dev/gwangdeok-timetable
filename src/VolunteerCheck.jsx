@@ -1018,7 +1018,7 @@ function FormItem({ form, on, withFile, onPick }) {
     : autoOk(form) ? <span className="kvc-chip is-auto"><Check size={12} strokeWidth={2.8} /> 자동</span> : null;
   return <button type="button" data-kdn-bare className={`kvc-fi${on ? " is-on" : ""}`} aria-current={on ? "true" : undefined} onClick={onPick}>
     <span className="pg">{form.page ? `${form.page}쪽` : "–"}</span>
-    <span className="nm">{form.content || "활동명 없음"}<small>{withFile && form.file ? `${form.file.replace(/\.pdf$/i, "")} · ` : ""}{shortPeriod(form.start, form.end) || "기간 없음"} · {active[0]?.grade || "?"}학년 {cls} · {active.length}명</small></span>
+    <span className="nm">{form.content || "활동명 없음"}<small>{withFile && form.file ? `${form.file.replace(/\.pdf$/i, "")} · ` : ""}{shortPeriod(form.start, form.end) || "기간 없음"} · {cls || `${active[0]?.grade || "?"}학년`} · {active.length}명</small></span>
     <span className="st">{st}{issueOpen(form) && warn ? <span className="kvc-chip is-memo" title="오류 메모">메모</span> : null}</span>
   </button>;
 }
@@ -1319,15 +1319,20 @@ const CSS = `
 .kvr-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 .kvr-step .pos{font-size:15px;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}.kvr-step .pos em{font-style:normal;color:#c2410c}
 .kvr-step select{height:32px;max-width:420px;padding:0 8px;border:1px solid var(--kdn-line);border-radius:7px;background:var(--kdn-surface);color:var(--kdn-ink);font:inherit;font-size:14px}
-.kvc-split{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;align-items:start}
-.kvc-fnav{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface)}
-.kvc-fnav .kvc-fg{position:sticky;top:0;z-index:1;margin:0;padding:10px 14px;line-height:1.4}
-.kvc-fi{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:13px 14px 13px 10px;line-height:1.45;border:0;border-top:1px solid var(--kdn-line);background:transparent;color:var(--kdn-ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.kvc-split{display:grid;grid-template-columns:minmax(250px,292px) minmax(0,1fr);gap:16px;align-items:start}
+.kvc-fnav{position:sticky;top:76px;display:grid;gap:12px;max-height:calc(100vh - 96px);overflow:auto;padding:0 2px 2px 0}
+.kvc-fgrp{border:1px solid var(--kdn-line);border-radius:12px;background:var(--kdn-surface);overflow:hidden}
+.kvc-fnav .kvc-fg{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:8px;margin:0;padding:11px 12px 10px;border-top:0;border-bottom:1px solid var(--kdn-line);background:color-mix(in srgb,#d9561a 6%,var(--kdn-surface));color:var(--kdn-ink);font-size:13.5px;font-weight:700;line-height:1.5;letter-spacing:.02em;word-break:keep-all}
+.kvc-fnav .kvc-fg svg{margin-top:3px;color:#c2410c}
+.kvc-fnav .kvc-fg span{overflow:visible;white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kvc-fnav .kvc-fg em{margin:0;padding:1px 8px;border-radius:999px;background:var(--kdn-surface);border:1px solid var(--kdn-line);font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
+.kvc-fi{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;padding:10px 12px 10px 8px;border:0;border-top:1px solid var(--kdn-line);background:transparent;color:var(--kdn-ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.kvc-fg+.kvc-fi{border-top:0}
 .kvc-fi:hover{background:var(--kdn-surface-2,#f6f5f3)}
 .kvc-fi.is-on{background:color-mix(in srgb,#d9561a 12%,var(--kdn-surface));color:#9a3412}
-.kvc-fi .pg{font-size:13px;color:var(--kdn-ink-soft);text-align:center;font-variant-numeric:tabular-nums}
-.kvc-fi .nm{min-width:0;font-size:15px;letter-spacing:.01em;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kvc-fi .nm small{display:block;margin-top:4px;font-size:13px;letter-spacing:.01em;font-variant-numeric:tabular-nums;font-weight:500;color:var(--kdn-ink-soft);overflow:hidden;text-overflow:ellipsis}
+.kvc-fi .pg{font-size:13px;color:var(--kdn-ink-soft);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.kvc-fi .nm{min-width:0;font-size:14.5px;font-weight:650;line-height:1.5;letter-spacing:.025em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvc-fi .nm small{display:block;margin-top:3px;font-size:13px;font-weight:500;line-height:1.45;letter-spacing:.03em;word-spacing:.06em;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 .kvc-fi .st{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .kvc-detail{min-width:0}
 .kvc-card.is-detail{margin:0}
@@ -1343,6 +1348,7 @@ const CSS = `
 .kvc-card.is-detail .kvc-rows td{padding:6px 6px}
 .kvc-card.is-detail .kvc-card-t:disabled{opacity:1;color:inherit}
 @media (max-width:900px){.kvc-split{grid-template-columns:1fr}.kvc-fnav{position:static;max-height:360px}}
+[data-kd-ui="dark"] .kvc-fnav .kvc-fg{background:rgba(217,86,26,.1)!important;color:#ede9e3!important}
 [data-kd-ui="dark"] .kvc-fi.is-on{background:rgba(217,86,26,.2)!important;color:#fdba74!important}
 .kvc-prob{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 8px;padding:8px 10px;border:1px solid #f3c98b;border-radius:9px;background:#fff7ea}
 .kvc-prob>b{font-size:14px;color:#8a4b00}
