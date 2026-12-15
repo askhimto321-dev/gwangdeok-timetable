@@ -14,6 +14,7 @@ import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, sh
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES, FONT_FACES } from "./viewPrefs.js";
 import { Moon, Sun, ChevronDown, ChevronRight, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
+import { saveByGrade, saveShared } from "./sharedSave.js";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
 import { TILE_TONES } from "./counselVisuals.jsx";
@@ -213,6 +214,35 @@ export function collectEnrolledSubjectsByStudent(allEnrollments = {}, allAbbrevM
 }
 
 const EMPTY_ACCOUNTS = { admin: [], classView: [], departments: [], teacher: [], teacherPending: [], monitors: [], students: [] };
+// 공용 자료가 저장되는 곳. depth: 내가 바꾼 것을 몇 단계까지 나눠 합칠지(명단·시간표는 파일로 바꿔 넣으니 학기 단위까지만)
+const SHARED_DB = {
+  roster: { key: "kd_roster", empty: {}, depth: 1 },
+  enrollments: { key: "kd_enroll", empty: {}, depth: 1 },
+  timetables: { key: "kd_tt", empty: {}, depth: 1 },
+  meta: { key: "kd_meta", empty: {}, depth: 1 },
+  roomNames: { key: "kd_rooms", empty: {}, depth: 1 },
+  announcements: { key: "kd_notices", empty: {} },
+  materials: { key: "kd_materials", empty: {} },
+  feedback: { key: "kd_feedback", empty: [] },
+  staffNotices: { key: "kd_staff_notices", empty: [] },
+  siteAnnouncements: { key: "kd_site_announcements", empty: [] },
+  academicCalendar: { key: "kd_academic_calendar", empty: {} },
+  teacherGradeWorkspaces: { key: "kd_teacher_grade_workspaces", empty: {} },
+  minimumAchievementSettings: { key: "kd_minimum_achievement_settings", empty: {} },
+  minimumAchievementAttendance: { key: "kd_minimum_achievement_attendance", empty: {} },
+  gradeDepartmentData: { key: "kd_grade_department_data", empty: {} },
+};
+const SHARED_GRADES = {
+  minimumCatalog: { key: "kd_grades_minimum_catalog_v1", empty: {}, depth: 0 },
+  semesterData: { key: "kd_grades_semesters", empty: {}, depth: 1 },
+  mockData: { key: "kd_grades_mocks", empty: {}, depth: 1 },
+  cohortSettings: { key: "kd_grades_cohorts", empty: {}, depth: 0 },
+  admissionCaseSources: { key: "kd_grades_admission_case_sources", empty: [], depth: 0 },
+  admissionCases: { key: "kd_grades_admission_cases", empty: [], depth: 0 },
+  admissionFavorites: { key: "kd_grades_admission_favorites", empty: {} },
+  admissionCounseling: { key: "kd_grades_admission_counseling", empty: {} },
+  counselSurveys: { key: "kd_grades_counsel_surveys", empty: {} },
+};
 const EMPTY_DB = { roster: {}, enrollments: {}, timetables: {}, meta: {}, roomNames: {}, announcements: {}, materials: {}, feedback: [], staffNotices: [], siteAnnouncements: [], teacherGradeWorkspaces: {}, minimumAchievementSettings: {}, minimumAchievementAttendance: {}, gradeDepartmentData: {} };
 const TEACHER_ROLE_LABELS = { homeroom: "학급담임", gradeHead: "학년부장", other: "교과담임" };
 function normalizeGradeAccessList(value) {
@@ -452,6 +482,19 @@ function asNoticeArray(v) {
   if (Array.isArray(v)) return v;
   if (typeof v === "object" && v.text) return [v];
   return [];
+}
+// 공지 한 칸(학기 › 대상)만 고치기: 저장 직전 최신 공지에 적용해 다른 선생님 공지를 지우지 않아요
+const editNotices = (scope, target, change) => all => {
+  const inScope = all?.[scope] || {};
+  return { ...(all || {}), [scope]: { ...inScope, [target]: change(asNoticeArray(inScope[target])) } };
+};
+// 남은 공지가 쓰는 첨부파일 경로(지운 공지의 파일을 정리할 때 다른 공지가 쓰는 파일은 남겨요)
+function noticeFilePaths(all) {
+  const paths = new Set();
+  Object.values(all || {}).forEach(targets => Object.values(targets || {}).forEach(list => asNoticeArray(list).forEach(entry => (entry.attachments || []).forEach(file => {
+    if (file.path || file.dataKey) paths.add(file.path || file.dataKey);
+  }))));
+  return paths;
 }
 function asMaterialArray(v) {
   if (!v) return [];
@@ -1588,31 +1631,14 @@ export default function App() {
     return localLogin(id, pw);
   }, [accounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 공용 자료 저장: 화면의 옛 목록으로 덮어쓰지 않고, 저장소의 최신 내용에 바꾼 것만 반영합니다(sharedSave).
+  // 값 대신 함수(최신 내용 => 새 내용)를 주면 최신 내용에 바로 적용해요.
+  const dbRef = useRef(db);
+  dbRef.current = db;
   const persist = useCallback(async (patch) => {
-    const jobs = [];
-    if (patch.roster) jobs.push(writeStorage("kd_roster", patch.roster));
-    if (patch.enrollments) jobs.push(writeStorage("kd_enroll", patch.enrollments));
-    if (patch.timetables) jobs.push(writeStorage("kd_tt", patch.timetables));
-    if (patch.meta) jobs.push(writeStorage("kd_meta", patch.meta));
-    if (patch.roomNames) jobs.push(writeStorage("kd_rooms", patch.roomNames));
-    if (patch.announcements) jobs.push(writeStorage("kd_notices", patch.announcements));
-    if (patch.materials) jobs.push(writeStorage("kd_materials", patch.materials));
-    if (patch.feedback) jobs.push(writeStorage("kd_feedback", patch.feedback));
-    if (patch.staffNotices) jobs.push(writeStorage("kd_staff_notices", patch.staffNotices));
-    if (patch.siteAnnouncements) jobs.push(writeStorage("kd_site_announcements", patch.siteAnnouncements));
-    if (patch.academicCalendar) jobs.push(writeStorage("kd_academic_calendar", patch.academicCalendar));
-    // 성적 산출 학교 공동본: 함수로 주면 저장소의 최신 내용에 그 과목만 고쳐 넣어요(동시에 저장한 다른 과목이 지워지지 않게)
-    let gradeMapResult = null;
-    if (typeof patch.teacherGradeWorkspaces === "function") jobs.push(updateStorage("kd_teacher_grade_workspaces", {}, current => patch.teacherGradeWorkspaces(current && typeof current === "object" ? current : {})).then(r => { gradeMapResult = r; return r; }));
-    else if (patch.teacherGradeWorkspaces) jobs.push(writeStorage("kd_teacher_grade_workspaces", patch.teacherGradeWorkspaces));
-    if (patch.minimumAchievementSettings) jobs.push(writeStorage("kd_minimum_achievement_settings", patch.minimumAchievementSettings));
-    if (patch.minimumAchievementAttendance) jobs.push(writeStorage("kd_minimum_achievement_attendance", patch.minimumAchievementAttendance));
-    if (patch.gradeDepartmentData) jobs.push(writeStorage("kd_grade_department_data", patch.gradeDepartmentData));
-    const results = await Promise.all(jobs);
-    const failed = results.find(r => r && r.ok === false);
+    const { failed, saved } = await saveShared({ specs: SHARED_DB, patch, base: dbRef.current, update: updateStorage });
+    if (Object.keys(saved).length) setDb(d => ({ ...d, ...saved })); // 저장된 것만, 그사이 다른 선생님이 바꾼 내용까지 함께 보여요
     if (failed) { showToast(`실패했습니다. (${failed.error})`, "error"); return false; }
-    const shown = gradeMapResult ? { ...patch, teacherGradeWorkspaces: gradeMapResult.value || {} } : patch;
-    setDb(d => ({ ...d, ...shown })); // only reflect in the UI once Firestore confirms the write
     return true;
   }, [showToast]);
   // 지금 보고 있는 학기의 매핑만 저장해요(다른 학기 매핑은 그대로).
@@ -1666,34 +1692,22 @@ export default function App() {
     return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [loggedInTeacher?.id, loggedInDepartment?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const gdbRef = useRef(gdb);
+  gdbRef.current = gdb;
   const persistGrades = useCallback(async (patch) => {
-    const jobs = [];
-    if (patch.minimumCatalog) jobs.push(writeStorage("kd_grades_minimum_catalog_v1", patch.minimumCatalog));
-    if (patch.semesterData) jobs.push(writeStorage("kd_grades_semesters", patch.semesterData));
-    if (patch.mockData) jobs.push(writeStorage("kd_grades_mocks", patch.mockData));
-    if (patch.admissionRows) {
-      const normalizedRows = (patch.admissionRows || []).map(item => ({ ...item, targetGrade: [1,2,3].includes(Number(item?.targetGrade)) ? Number(item.targetGrade) : 2 }));
-      jobs.push(writeStorage("kd_grades_admission", normalizedRows));
-      [1,2,3].forEach(gradeValue => jobs.push(writeStorage(`kd_grades_admission_grade_${gradeValue}`, normalizedRows.filter(item => Number(item.targetGrade) === gradeValue))));
-    }
-    if (patch.admissionDocs) {
-      const normalizedDocs = (patch.admissionDocs || []).map(item => ({ ...item, targetGrade: [1,2,3].includes(Number(item?.targetGrade)) ? Number(item.targetGrade) : 2 }));
-      jobs.push(writeStorage("kd_grades_admission_docs", normalizedDocs));
-      [1,2,3].forEach(gradeValue => jobs.push(writeStorage(`kd_grades_admission_docs_grade_${gradeValue}`, normalizedDocs.filter(item => Number(item.targetGrade) === gradeValue))));
-    }
-    if (patch.cohortSettings) jobs.push(writeStorage("kd_grades_cohorts", patch.cohortSettings));
-    if (patch.admissionCaseSources) jobs.push(writeStorage("kd_grades_admission_case_sources", patch.admissionCaseSources));
-    if (patch.admissionCases) jobs.push(writeStorage("kd_grades_admission_cases", patch.admissionCases));
-    if (patch.admissionFavorites) jobs.push(writeStorage("kd_grades_admission_favorites", patch.admissionFavorites));
-    if (patch.admissionCounseling) jobs.push(writeStorage("kd_grades_admission_counseling", patch.admissionCounseling));
-    if (patch.counselSurveys) jobs.push(writeStorage("kd_grades_counsel_surveys", patch.counselSurveys));
-    const results = await Promise.all(jobs);
-    const failed = results.find(result => result && result.ok === false);
-    if (failed) {
-      showToast(`성적 데이터 저장에 실패했습니다. (${failed.error || "원인 미상"})`, "error");
+    const base = gdbRef.current || {};
+    const byGrade = [["admissionRows", "kd_grades_admission"], ["admissionDocs", "kd_grades_admission_docs"]].filter(([name]) => patch[name]);
+    const [{ failed, saved }, ...graded] = await Promise.all([
+      saveShared({ specs: SHARED_GRADES, patch, base, update: updateStorage }),
+      ...byGrade.map(([name, key]) => saveByGrade({ key, change: patch[name], base: base[name], update: updateStorage })),
+    ]);
+    byGrade.forEach(([name], index) => { if (graded[index].value) saved[name] = graded[index].value; });
+    if (Object.keys(saved).length) setGdb(d => ({ ...d, ...saved }));
+    const problem = failed || graded.find(result => result.failed)?.failed;
+    if (problem) {
+      showToast(`성적 데이터 저장에 실패했습니다. (${problem.error || "원인 미상"})`, "error");
       return false;
     }
-    setGdb(d => ({ ...d, ...patch }));
     return true;
   }, [showToast]);
 
@@ -2667,12 +2681,7 @@ function MonitorZoneView({ monitor, db, persist, showToast, scopeKey, onLogout }
   const [saving, setSaving] = useState(false);
   const [savingStage, setSavingStage] = useState("");
 
-  const writeNotices = async (updater) => {
-    const current = db.announcements[scopeKey] || {};
-    const list = asNoticeArray(current[targetKey]);
-    const updated = { ...current, [targetKey]: updater(list) };
-    return persist({ announcements: { ...db.announcements, [scopeKey]: updated } });
-  };
+  const writeNotices = updater => persist({ announcements: editNotices(scopeKey, targetKey, updater) });
 
   const addNotice = async () => {
     if (!text.trim()) { showToast("내용을 입력해주세요.", "error"); return; }
@@ -4944,22 +4953,11 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
     const noticeScopeKey = item.scopeKey;
     const noticeTargetKey = item.targetKey;
     const notice = item.notice;
-    const scopeAnnouncements = db.announcements?.[noticeScopeKey] || {};
-    const nextScope = {
-      ...scopeAnnouncements,
-      [noticeTargetKey]: asNoticeArray(scopeAnnouncements[noticeTargetKey]).filter(entry => entry.id !== notice.id),
-    };
-    const nextAnnouncements = { ...db.announcements, [noticeScopeKey]: nextScope };
-    const ok = await persist({ announcements: nextAnnouncements });
+    const drop = editNotices(noticeScopeKey, noticeTargetKey, list => list.filter(entry => entry.id !== notice.id));
+    let remaining = null;
+    const ok = await persist({ announcements: all => (remaining = drop(all)) });
     if (!ok) return;
-    const referencedPaths = new Set();
-    Object.values(nextAnnouncements).forEach(targetMap => {
-      Object.values(targetMap || {}).forEach(rawList => {
-        asNoticeArray(rawList).forEach(entry => (entry.attachments || []).forEach(file => {
-          if (file.path || file.dataKey) referencedPaths.add(file.path || file.dataKey);
-        }));
-      });
-    });
+    const referencedPaths = noticeFilePaths(remaining);
     const removableFiles = (notice.attachments || []).filter(file => (file.path || file.dataKey) && !referencedPaths.has(file.path || file.dataKey));
     const deleted = await Promise.all(removableFiles.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
     if (deleted.some(result => !result.ok)) showToast("공지는 삭제했지만 일부 첨부파일 정리에 실패했습니다.", "info");
@@ -5004,13 +5002,8 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
         targetKind: sel.kind,
         updatedAt: now,
       };
-      const currentScope = db.announcements[scopeKey] || {};
-      const nextAnnouncements = {
-        ...db.announcements,
-        [scopeKey]: { ...currentScope, [targetKey]: [...asNoticeArray(currentScope[targetKey]), entry] },
-      };
       setSavingStage("게시글 저장 중");
-      const ok = await persist({ announcements: nextAnnouncements });
+      const ok = await persist({ announcements: editNotices(scopeKey, targetKey, list => [...list, entry]) });
       if (!ok) {
         await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
         return;
@@ -5041,30 +5034,14 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
   };
 
   const deleteLegacyMaterial = async material => {
-    const scopeMaterials = db.materials?.[scopeKey] || {};
-    const nextMaterialScope = {
-      ...scopeMaterials,
-      [targetKey]: asMaterialArray(scopeMaterials[targetKey]).filter(item => item.id !== material.id),
-    };
-    const scopeAnnouncements = db.announcements?.[scopeKey] || {};
-    const nextAnnouncementScope = {
-      ...scopeAnnouncements,
-      [targetKey]: asNoticeArray(scopeAnnouncements[targetKey]).filter(item => item.materialId !== material.id),
-    };
-    const nextAnnouncements = { ...db.announcements, [scopeKey]: nextAnnouncementScope };
+    const dropNotices = editNotices(scopeKey, targetKey, list => list.filter(item => item.materialId !== material.id));
+    let remaining = null;
     const ok = await persist({
-      materials: { ...(db.materials || {}), [scopeKey]: nextMaterialScope },
-      announcements: nextAnnouncements,
+      materials: all => ({ ...all, [scopeKey]: { ...(all?.[scopeKey] || {}), [targetKey]: asMaterialArray(all?.[scopeKey]?.[targetKey]).filter(item => item.id !== material.id) } }),
+      announcements: all => (remaining = dropNotices(all)),
     });
     if (!ok) return;
-    const referencedPaths = new Set();
-    Object.values(nextAnnouncements).forEach(targetMap => {
-      Object.values(targetMap || {}).forEach(rawList => {
-        asNoticeArray(rawList).forEach(entry => (entry.attachments || []).forEach(file => {
-          if (file.path || file.dataKey) referencedPaths.add(file.path || file.dataKey);
-        }));
-      });
-    });
+    const referencedPaths = noticeFilePaths(remaining);
     await Promise.all((material.attachments || []).filter(file => (file.path || file.dataKey) && !referencedPaths.has(file.path || file.dataKey)).map(file => deleteClassroomAttachment(file.path || file.dataKey)));
     showToast("이전 수업자료를 삭제했습니다.", "success");
   };
@@ -5535,8 +5512,6 @@ function PersonalNoticeComposer({ roster, db, persist, showToast, scopeKey, teac
           teacherName: teacher.name,
         }));
       }
-      const current = db.announcements[scopeKey] || {};
-      const updated = { ...current };
       const noticeId = Date.now() + "_" + Math.random().toString(36).slice(2, 8);
       const newEntry = {
         id: noticeId,
@@ -5551,11 +5526,10 @@ function PersonalNoticeComposer({ roster, db, persist, showToast, scopeKey, teac
         targetLabel: `${selected.length}명 개인 공지`,
         updatedAt: new Date().toISOString(),
       };
-      selected.forEach(student => {
+      const ok = await persist({ announcements: all => selected.reduce((next, student) => {
         const key = `STUDENT_${student.sid}`;
-        updated[key] = [...asNoticeArray(current[key]), { ...newEntry, targetKey: key }];
-      });
-      const ok = await persist({ announcements: { ...db.announcements, [scopeKey]: updated } });
+        return editNotices(scopeKey, key, list => [...list, { ...newEntry, targetKey: key }])(next);
+      }, all) });
       if (!ok) {
         await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
         return;
@@ -6194,7 +6168,7 @@ function FeedbackLauncher({ feedback, persist, showToast, reporter, context }) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      const ok = await persist({ feedback: [...(feedback || []), entry] });
+      const ok = await persist({ feedback: list => [...list, entry] });
       if (!ok) throw new Error("제보 내용을 저장하지 못했습니다.");
       showToast("건의사항이 관리자에게 접수되었습니다.", "success");
       setTitle(""); setText(""); setType("버그 신고"); clearImages(); setOpen(false);
@@ -6289,14 +6263,13 @@ function FeedbackAdminPanel({ feedback, persist, showToast }) {
     .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 
   const updateStatus = async (id, status) => {
-    const next = (feedback || []).map(item => item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item);
-    const ok = await persist({ feedback: next });
+    const updatedAt = new Date().toISOString();
+    const ok = await persist({ feedback: list => list.map(item => item.id === id ? { ...item, status, updatedAt } : item) });
     if (ok) showToast(`처리 상태를 "${status}"로 변경했습니다.`, "success");
   };
   const remove = async id => {
     const target = (feedback || []).find(item => item.id === id);
-    const next = (feedback || []).filter(item => item.id !== id);
-    const ok = await persist({ feedback: next });
+    const ok = await persist({ feedback: list => list.filter(item => item.id !== id) });
     if (ok) {
       await Promise.all((target?.attachments || []).map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
       showToast("제보를 삭제했습니다.", "success");
@@ -6398,9 +6371,9 @@ function SiteAnnouncementModal({announcements=[],viewer,onActiveChange}){
 }
 function AdminSiteAnnouncementPanel({announcements=[],persist,showToast}){
   const [title,setTitle]=useState("");const [body,setBody]=useState("");const [audience,setAudience]=useState("all");const [busy,setBusy]=useState(false);
-  const submit=async()=>{if(!title.trim()||!body.trim()){showToast("제목과 내용을 입력해주세요.","error");return}setBusy(true);const entry={id:`SITE_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,title:title.trim(),body:body.trim(),audience,enabled:true,createdAt:new Date().toISOString()};const ok=await persist({siteAnnouncements:[entry,...announcements]});setBusy(false);if(ok){setTitle("");setBody("");showToast("전체 공지 팝업을 등록했습니다.","success")}};
-  const toggle=async item=>persist({siteAnnouncements:announcements.map(value=>value.id===item.id?{...value,enabled:value.enabled===false}:value)});
-  const remove=async id=>{if(!window.confirm("이 공지를 삭제할까요?"))return;await persist({siteAnnouncements:announcements.filter(item=>item.id!==id)})};
+  const submit=async()=>{if(!title.trim()||!body.trim()){showToast("제목과 내용을 입력해주세요.","error");return}setBusy(true);const entry={id:`SITE_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,title:title.trim(),body:body.trim(),audience,enabled:true,createdAt:new Date().toISOString()};const ok=await persist({siteAnnouncements:list=>[entry,...list]});setBusy(false);if(ok){setTitle("");setBody("");showToast("전체 공지 팝업을 등록했습니다.","success")}};
+  const toggle=async item=>persist({siteAnnouncements:list=>list.map(value=>value.id===item.id?{...value,enabled:item.enabled===false}:value)});
+  const remove=async id=>{if(!window.confirm("이 공지를 삭제할까요?"))return;await persist({siteAnnouncements:list=>list.filter(item=>item.id!==id)})};
   return <div style={{display:"grid",gap:14}}><section style={styles.card}><div style={{fontSize:16,fontWeight:950}}>전체 이용자 공지 팝업</div><div style={{marginTop:4,color:"#81796d",fontSize:11,lineHeight:1.5}}>현재 계정뿐 아니라 앞으로 새로 가입하는 이용자에게도 표시됩니다. 이용자는 공지별로 ‘다시 보지 않음’을 선택할 수 있습니다.</div><div style={{display:"grid",gridTemplateColumns:"150px minmax(0,1fr)",gap:8,marginTop:12}}><select value={audience} onChange={e=>setAudience(e.target.value)} style={styles.loginInput}><option value="all">전체 이용자</option><option value="staff">교직원</option><option value="student">학생</option></select><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="공지 제목" style={styles.loginInput}/></div><textarea value={body} onChange={e=>setBody(e.target.value)} rows={5} placeholder="자동으로 보여줄 안내 내용을 입력하세요." style={{...styles.textareaInput,marginTop:8}}/><button type="button" disabled={busy} onClick={submit} style={{...styles.primaryBtn,marginTop:9}}>{busy?<Loader2 className="spin" size={14}/>:<BellRing size={14}/>} 팝업 공지 등록</button></section><section style={styles.card}><div style={{fontSize:14,fontWeight:950,marginBottom:9}}>등록된 팝업 공지</div>{!announcements.length?<div style={styles.materialEmpty}>등록된 공지가 없습니다.</div>:<div style={{display:"grid",gap:8}}>{announcements.map(item=><article key={item.id} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:10,padding:12,border:"1px solid #dce3ec",borderRadius:12,background:item.enabled===false?"#f5f5f5":"#fff"}}><div><div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><span style={styles.staffNoticeAudienceBadge}>{item.audience==="staff"?"교직원":item.audience==="student"?"학생":"전체"}</span><b>{item.title}</b>{item.enabled===false&&<span style={{fontSize:9,color:"#8a8f98"}}>비활성</span>}</div><p style={{margin:"6px 0 0",fontSize:11.5,lineHeight:1.5,color:"#5f6570",whiteSpace:"pre-wrap"}}>{item.body}</p></div><div style={{display:"flex",gap:5,alignItems:"start"}}><button type="button" style={styles.iconTextBtn} onClick={()=>toggle(item)}>{item.enabled===false?"활성화":"숨김"}</button><button type="button" style={styles.iconBtn} onClick={()=>remove(item.id)}><Trash2 size={14}/></button></div></article>)}</div>}</section></div>;
 }
 
@@ -6431,12 +6404,12 @@ function AdminStaffNoticePanel({ accounts, notices, persist, showToast }) {
       createdAt: new Date().toISOString(),
       readBy: [],
     };
-    const ok = await persist({ staffNotices: [entry, ...(notices || [])] });
+    const ok = await persist({ staffNotices: list => [entry, ...list] });
     setBusy(false);
     if (ok) { setTitle(""); setBody(""); setDueDate(""); showToast("교직원 공지를 등록했습니다.", "success"); }
   };
   const remove = async id => {
-    const ok = await persist({ staffNotices: (notices || []).filter(item => item.id !== id) });
+    const ok = await persist({ staffNotices: list => list.filter(item => item.id !== id) });
     if (ok) showToast("공지를 삭제했습니다.", "success");
   };
   return <div style={{ display: "grid", gap: 14 }}>
@@ -6507,13 +6480,11 @@ function TeacherPersonalAlertDock({ account, notices, announcements, persist, sh
   if (!alerts.length) return null;
   const unreadAdminCount = alerts.filter(alert => alert.kind === "admin" && alert.unread).length;
   const markOne = async id => {
-    const next = (notices || []).map(item => item.id === id ? { ...item, readBy: Array.from(new Set([...(item.readBy || []), readKey])) } : item);
-    await persist({ staffNotices: next });
+    await persist({ staffNotices: list => list.map(item => item.id === id ? { ...item, readBy: Array.from(new Set([...(item.readBy || []), readKey])) } : item) });
   };
   const markAll = async () => {
     const unreadIds = new Set(relevantAdmin.filter(item => !(item.readBy || []).includes(readKey)).map(item => item.id));
-    const next = (notices || []).map(item => unreadIds.has(item.id) ? { ...item, readBy: Array.from(new Set([...(item.readBy || []), readKey])) } : item);
-    const ok = await persist({ staffNotices: next });
+    const ok = await persist({ staffNotices: list => list.map(item => unreadIds.has(item.id) ? { ...item, readBy: Array.from(new Set([...(item.readBy || []), readKey])) } : item) });
     if (ok) showToast("관리자 공지를 모두 읽음 처리했습니다.", "success");
   };
   return <div className="staff-notice-dock no-print" style={{ ...styles.staffNoticeDock, top: offsetTop }}>
@@ -6718,6 +6689,12 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
   const [sem2Start, setSem2Start] = useState(calendar.sem2Start || "");
   const [events, setEvents] = useState(() => (calendar.events || []).map((event, index) => ({ id: event.id || `ev-${index}`, ...event })));
   const [saving, setSaving] = useState(false);
+  // 저장하면 그사이 다른 선생님이 넣은 일정까지 합쳐진 내용이 돌아와요: 화면도 그 내용으로 맞춰요
+  useEffect(() => {
+    setSem1Start(calendar.sem1Start || "");
+    setSem2Start(calendar.sem2Start || "");
+    setEvents((calendar.events || []).map((event, index) => ({ id: event.id || `ev-${index}`, ...event })));
+  }, [calendar.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoNow = semesterForDate(new Date(), sem1Start && sem2Start ? { sem1Start, sem2Start } : null);
   const invalid = sem1Start && sem2Start && sem1Start.slice(5) >= sem2Start.slice(5);
   const save = async () => {
@@ -6726,7 +6703,7 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
     const clean = events.filter(event => event.date && String(event.label || "").trim()).map(event => ({ id: event.id, date: event.date, ...(event.endDate && event.endDate > event.date ? { endDate: event.endDate } : {}), label: String(event.label).trim().slice(0, 30), ...(event.kind ? { kind: event.kind } : {}) })).sort((a, b) => a.date.localeCompare(b.date));
     const ok = await persist({ academicCalendar: { sem1Start, sem2Start, events: clean, updatedAt: new Date().toISOString() } });
     setSaving(false);
-    if (ok) { setEvents(clean); showToast("학사일정을 저장했습니다. 다음에 접속할 때부터 학기가 이 기준으로 자동 선택됩니다.", "success"); }
+    if (ok) { showToast("학사일정을 저장했습니다. 다음에 접속할 때부터 학기가 이 기준으로 자동 선택됩니다.", "success"); }
   };
   // 파일로 불러오기: 엑셀/CSV의 '날짜·종료일·일정·구분' 열을 읽어 일정 목록을 바꾸고, 개학식으로 학기 기준일을 채웁니다(저장 버튼을 눌러야 반영).
   const [importNote, setImportNote] = useState("");
@@ -7151,16 +7128,12 @@ function CurrentRosterViewer({ roster, enrollments, scopeKey, db, persist, showT
     }
     setSavingStudent(true);
     try {
-      const updatedRoster = {
-        ...roster,
-        [sid]: { ...(roster[sid] || {}), class: Number(classValue), number: Number(numberValue) },
-      };
       const ok = await persist({
-        roster: { ...db.roster, [scopeKey]: updatedRoster },
+        roster: all => ({ ...all, [scopeKey]: { ...(all[scopeKey] || {}), [sid]: { ...(all[scopeKey]?.[sid] || {}), class: Number(classValue), number: Number(numberValue) } } }),
         meta: { ...db.meta, [scopeKey]: { ...(db.meta?.[scopeKey] || {}), updatedAt: new Date().toISOString() } },
       });
       if (ok) {
-        showToast(`${updatedRoster[sid]?.name || sid} 학생의 반·번호를 저장했습니다.`, "success");
+        showToast(`${roster[sid]?.name || sid} 학생의 반·번호를 저장했습니다.`, "success");
         cancelStudentEdit();
       }
     } finally {
@@ -8100,23 +8073,16 @@ function AdminNoticesViewer({ db, persist, showToast, scopeKey, roster, timetabl
   }, [announcements, sel, roster]);
 
   const deleteItem = async (item) => {
-    const current = db.announcements[scopeKey] || {};
-    const list = asNoticeArray(current[item.storageKey]).filter(n => n.id !== item.id);
-    const updated = { ...current, [item.storageKey]: list };
-    const ok = await persist({ announcements: { ...db.announcements, [scopeKey]: updated } });
+    const ok = await persist({ announcements: editNotices(scopeKey, item.storageKey, list => list.filter(n => n.id !== item.id)) });
     if (ok) showToast("삭제했습니다.", "success");
   };
 
   const deleteAllForClass = async () => {
     if (!items.length) return;
-    const current = { ...(db.announcements[scopeKey] || {}) };
     // Remove exactly the notice entries currently shown for this class from their respective storage keys.
     const idsByKey = {};
     items.forEach(item => { (idsByKey[item.storageKey] = idsByKey[item.storageKey] || new Set()).add(item.id); });
-    Object.entries(idsByKey).forEach(([key, ids]) => {
-      current[key] = asNoticeArray(current[key]).filter(n => !ids.has(n.id));
-    });
-    const ok = await persist({ announcements: { ...db.announcements, [scopeKey]: current } });
+    const ok = await persist({ announcements: all => Object.entries(idsByKey).reduce((next, [key, ids]) => editNotices(scopeKey, key, list => list.filter(n => !ids.has(n.id)))(next), all) });
     if (ok) showToast(`${sel}반 공지 ${items.length}건을 모두 삭제했습니다.`, "success");
   };
 

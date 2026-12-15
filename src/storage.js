@@ -209,37 +209,42 @@ const failedReadKeys = new Set();
 function noteLoad(key, started, data) {
   try { (window.__kdLoadStats ||= {})[key] = { bytes: Number(data?.byteLength) || (typeof data?.value === "string" ? data.value.length : 0), chunks: Number(data?.chunks) || 0, ms: Math.round(performance.now() - started) }; } catch { /* 기록은 편의 기능 */ }
 }
+// 나눠 저장된 자료(650KB 초과)의 조각을 모아 읽기. 그사이 다른 화면이 새로 저장해 옛 조각이 지워졌으면 chunkMissing으로 알려요
+async function readChunkedValue(key, data) {
+  const chunkCount = Number(data.chunks || 0);
+  if (!chunkCount || !data.batchId) throw new Error("분할 데이터 목록이 올바르지 않습니다.");
+  const snaps = await withTimeout(Promise.all(Array.from({ length: chunkCount }, (_, index) => (
+    getDoc(doc(db, COLLECTION, chunkDocumentId(key, data.batchId, index)))
+  ))), Math.max(30000, chunkCount * 7000), "분할 데이터 읽기");
+  const parts = snaps.map((snap, index) => {
+    if (!snap.exists()) throw Object.assign(new Error(`분할 데이터 ${index + 1}/${chunkCount} 누락`), { chunkMissing: true });
+    return base64ToBytes(snap.data()?.data || "");
+  });
+  const merged = new Uint8Array(parts.reduce((sum, bytes) => sum + bytes.length, 0));
+  let offset = 0;
+  parts.forEach(bytes => { merged.set(bytes, offset); offset += bytes.length; });
+  return JSON.parse(new TextDecoder().decode(merged));
+}
+const CHUNK_READ_TRIES = 3;
+
 export async function readStorage(key, fallback, options = {}) {
   const started = typeof performance !== "undefined" ? performance.now() : 0;
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   try {
-    const data = await readManifest(key);
-    if (!data) { failedReadKeys.delete(key); return fallback; }
-    if (!data.chunked) {
-      if (typeof data.value !== "string") throw new Error("저장 데이터 형식을 확인할 수 없습니다.");
-      const value = JSON.parse(data.value);
-      failedReadKeys.delete(key);
-      noteLoad(key, started, data);
-      return value;
+    for (let attempt = 1; ; attempt += 1) {
+      const data = await readManifest(key);
+      if (!data) { failedReadKeys.delete(key); return fallback; }
+      if (!data.chunked && typeof data.value !== "string") throw new Error("저장 데이터 형식을 확인할 수 없습니다.");
+      try {
+        const value = data.chunked ? await readChunkedValue(key, data) : JSON.parse(data.value);
+        failedReadKeys.delete(key);
+        noteLoad(key, started, data);
+        return value;
+      } catch (error) {
+        // 읽는 사이 다른 화면이 새로 저장한 경우: 새 목록으로 다시 읽어요
+        if (!error?.chunkMissing || attempt >= CHUNK_READ_TRIES) throw error;
+      }
     }
-
-    const chunkCount = Number(data.chunks || 0);
-    if (!chunkCount || !data.batchId) throw new Error("분할 데이터 목록이 올바르지 않습니다.");
-    const snaps = await withTimeout(Promise.all(Array.from({ length: chunkCount }, (_, index) => (
-      getDoc(doc(db, COLLECTION, chunkDocumentId(key, data.batchId, index)))
-    ))), Math.max(30000, chunkCount * 7000), "분할 데이터 읽기");
-    const parts = snaps.map((snap, index) => {
-      if (!snap.exists()) throw new Error(`분할 데이터 ${index + 1}/${chunkCount} 누락`);
-      return base64ToBytes(snap.data()?.data || "");
-    });
-    const totalLength = parts.reduce((sum, bytes) => sum + bytes.length, 0);
-    const merged = new Uint8Array(totalLength);
-    let offset = 0;
-    parts.forEach(bytes => { merged.set(bytes, offset); offset += bytes.length; });
-    const value = JSON.parse(new TextDecoder().decode(merged));
-    failedReadKeys.delete(key);
-    noteLoad(key, started, data);
-    return value;
   } catch (error) {
     console.error("storage read failed", key, error);
     failedReadKeys.add(key);
@@ -248,10 +253,39 @@ export async function readStorage(key, fallback, options = {}) {
   }
 }
 
+// 다 불러오지 못한 자료는 저장하지 않아요(빈 화면 값으로 덮어쓰기 방지)
+function blockedReason(key) {
+  if (failedReadKeys.has(key)) return "자료를 불러오지 못한 상태에서는 저장할 수 없습니다. 새로고침 후 다시 시도해주세요.";
+  if (backgroundKeys.has(key)) return "자료를 아직 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요.";
+  return "";
+}
+
+// 조각을 새 묶음으로 모두 저장하고, 원본 키에 넣을 목록을 돌려줘요. 목록을 바꾸기 전까지 기존 자료는 그대로예요.
+async function writeChunkBatch(key, bytes, batchId) {
+  const chunks = [];
+  for (let offset = 0; offset < bytes.length; offset += CHUNK_RAW_BYTES) {
+    chunks.push(bytes.subarray(offset, Math.min(offset + CHUNK_RAW_BYTES, bytes.length)));
+  }
+  const concurrency = 3;
+  for (let start = 0; start < chunks.length; start += concurrency) {
+    await Promise.all(chunks.slice(start, start + concurrency).map((chunk, localIndex) => {
+      const index = start + localIndex;
+      return withTimeout(setDoc(doc(db, COLLECTION, chunkDocumentId(key, batchId, index)), {
+        data: bytesToBase64(chunk),
+        index,
+        batchId,
+        key,
+      }), 45000, `분할 저장 ${index + 1}/${chunks.length}`);
+    }));
+  }
+  return { chunked: true, encoding: "base64-utf8", chunks: chunks.length, batchId, byteLength: bytes.length, updatedAt: new Date().toISOString() };
+}
+const newBatchId = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
 async function writeStorageRaw(key, value) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
-  if (failedReadKeys.has(key)) return { ok: false, error: "자료를 불러오지 못한 상태에서는 저장할 수 없습니다. 새로고침 후 다시 시도해주세요." };
-  if (backgroundKeys.has(key)) return { ok: false, error: "자료를 아직 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요." };
+  const blocked = blockedReason(key);
+  if (blocked) return { ok: false, error: blocked };
   let previousManifest = null;
   try {
     const serialized = JSON.stringify(value);
@@ -270,38 +304,13 @@ async function writeStorageRaw(key, value) {
       return { ok: true, mode: "direct", bytes: bytes.length };
     }
 
-    const batchId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    const chunks = [];
-    for (let offset = 0; offset < bytes.length; offset += CHUNK_RAW_BYTES) {
-      chunks.push(bytes.subarray(offset, Math.min(offset + CHUNK_RAW_BYTES, bytes.length)));
-    }
-
     // 새 청크를 먼저 모두 저장한 뒤 마지막에 원본 키의 manifest를 교체합니다.
     // 중간 실패 시 기존 데이터가 그대로 남아 있어 대용량 성적 업로드가 원자적으로 동작합니다.
-    const concurrency = 3;
-    for (let start = 0; start < chunks.length; start += concurrency) {
-      await Promise.all(chunks.slice(start, start + concurrency).map((chunk, localIndex) => {
-        const index = start + localIndex;
-        return withTimeout(setDoc(doc(db, COLLECTION, chunkDocumentId(key, batchId, index)), {
-          data: bytesToBase64(chunk),
-          index,
-          batchId,
-          key,
-        }), 45000, `분할 저장 ${index + 1}/${chunks.length}`);
-      }));
-    }
-
-    await withTimeout(setDoc(doc(db, COLLECTION, key), {
-      chunked: true,
-      encoding: "base64-utf8",
-      chunks: chunks.length,
-      batchId,
-      byteLength: bytes.length,
-      updatedAt: new Date().toISOString(),
-    }), 30000, "분할 데이터 목록 저장");
+    const manifest = await writeChunkBatch(key, bytes, newBatchId());
+    await withTimeout(setDoc(doc(db, COLLECTION, key), manifest), 30000, "분할 데이터 목록 저장");
     const keptAsBackup = await backupPrevious(key, previousManifest);
     if (!(keptAsBackup && previousManifest?.chunked)) await removeChunkBatch(key, previousManifest);
-    return { ok: true, mode: "chunked", bytes: bytes.length, chunks: chunks.length };
+    return { ok: true, mode: "chunked", bytes: bytes.length, chunks: manifest.chunks };
   } catch (error) {
     console.error("storage write failed", key, error);
     const detail = error?.code || error?.message || String(error);
@@ -309,29 +318,51 @@ async function writeStorageRaw(key, value) {
   }
 }
 
-// Small shared lists are merged against the server version, never a stale screen copy.
-async function updateStorageRaw(key, fallback, updater) {
+// 여러 선생님이 같이 쓰는 자료: 화면의 옛 사본이 아니라 저장소의 최신 값에 고쳐 넣어요.
+// 650KB가 넘으면 조각으로 나눠 저장해요(조각을 먼저 올리고, 목록만 트랜잭션으로 바꿔 그사이 저장된 내용을 덮지 않아요).
+// requireLoaded: 화면이 그 자료를 다 불러오지 못했으면 저장하지 않아요.
+async function updateStorageRaw(key, fallback, updater, { requireLoaded = false } = {}) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
+  const blocked = requireLoaded ? blockedReason(key) : "";
+  if (blocked) return { ok: false, error: blocked };
+  const batches = []; // 이번에 올린 조각 묶음(다시 시도하면 여러 개)
+  const attempt = () => runTransaction(db, async transaction => {
+    const target = doc(db, COLLECTION, key);
+    const snap = await transaction.get(target);
+    const data = snap.exists() ? snap.data() : null;
+    if (data && !data.chunked && typeof data.value !== "string") throw new Error("저장 목록 형식을 확인할 수 없습니다. 기존 자료는 유지됩니다.");
+    const current = !data ? fallback : data.chunked ? await readChunkedValue(key, data) : JSON.parse(data.value);
+    const value = updater(current);
+    if (value === current) return { value, changed: false };
+    const serialized = JSON.stringify(value);
+    const bytes = utf8Bytes(serialized);
+    let manifest = { value: serialized, chunked: false, byteLength: bytes.length, updatedAt: new Date().toISOString() };
+    if (bytes.length > DIRECT_VALUE_LIMIT_BYTES) {
+      const batchId = newBatchId();
+      batches.push({ chunked: true, batchId, chunks: Math.ceil(bytes.length / CHUNK_RAW_BYTES) });
+      manifest = await writeChunkBatch(key, bytes, batchId);
+    }
+    transaction.set(target, manifest);
+    return { value, changed: true, previous: data, batchId: manifest.batchId || "" };
+  });
   try {
-    const result = await runTransaction(db, async transaction => {
-      const target = doc(db, COLLECTION, key);
-      const snap = await transaction.get(target);
-      const data = snap.exists() ? snap.data() : null;
-      if (data?.chunked) throw new Error("이 목록의 저장 형식은 별도 확인이 필요합니다. 기존 자료는 유지됩니다.");
-      if (data && typeof data.value !== "string") throw new Error("저장 목록 형식을 확인할 수 없습니다. 기존 자료는 유지됩니다.");
-      const current = data?.value !== undefined ? JSON.parse(data.value) : fallback;
-      const value = updater(current);
-      if (value === current) return { value, changed: false };
-      const serialized = JSON.stringify(value);
-      const byteLength = utf8Bytes(serialized).length;
-      if (byteLength > DIRECT_VALUE_LIMIT_BYTES) throw new Error("목록 크기를 확인해주세요. 기존 자료는 유지됩니다.");
-      transaction.set(target, { value: serialized, chunked: false, byteLength, updatedAt: new Date().toISOString() });
-      return { value, changed: true, previous: data };
-    });
-    if (result.changed && result.previous) backupPrevious(key, result.previous).catch(() => null);
-    const { previous, ...rest } = result;
+    let result = null;
+    for (let tries = 1; !result; tries += 1) {
+      try { result = await attempt(); } catch (error) { if (!error?.chunkMissing || tries >= CHUNK_READ_TRIES) throw error; }
+    }
+    const { previous, batchId, ...rest } = result;
+    // 정리는 저장 뒤에 따로: 이전 값 백업, 안 쓰는 조각 지우기
+    (async () => {
+      const kept = result.changed && previous ? await backupPrevious(key, previous) : false;
+      if (result.changed && previous?.chunked && !kept) await removeChunkBatch(key, previous);
+      await Promise.all(batches.filter(batch => batch.batchId !== batchId).map(batch => removeChunkBatch(key, batch)));
+    })().catch(() => null);
     return { ok: true, ...rest };
   } catch (error) {
+    // 실패로 보여도 서버에는 저장됐을 수 있어요(응답만 끊긴 경우): 지금 쓰는 조각이 아닌 것만 지워요
+    if (batches.length) {
+      readManifest(key).then(now => Promise.all(batches.filter(batch => batch.batchId !== now?.batchId).map(batch => removeChunkBatch(key, batch)))).catch(() => null);
+    }
     return { ok: false, error: error?.message || error?.code || "목록 저장 실패" };
   }
 }
@@ -349,7 +380,7 @@ async function withSaveSignal(key, run) {
   return result;
 }
 export const writeStorage = (key, value) => withSaveSignal(key, () => writeStorageRaw(key, value));
-export const updateStorage = (key, fallback, updater) => withSaveSignal(key, () => updateStorageRaw(key, fallback, updater));
+export const updateStorage = (key, fallback, updater, options) => withSaveSignal(key, () => updateStorageRaw(key, fallback, updater, options));
 
 function safeFilePart(value) {
   return String(value || "file")

@@ -350,3 +350,13 @@ test("파일 수정본 짝짓기: 활동·학생으로 먼저, 다음 쪽 번호
   assert.deepEqual(addOnly.map(f => f.id), ["n4"]);
   assert.deepEqual(dropOld.map(f => f.id), []);
 });
+
+test("수정본을 다 읽지 못했으면 기존 확인서를 지우지 않게 까닭을 알림", async () => {
+  const { unreadReason } = await import("../src/volunteerOcr.js");
+  assert.equal(unreadReason({ done: true, stopped: false, failed: [] }), "");
+  assert.equal(unreadReason({ done: true, failed: [{ page: 4 }, { page: 3 }, { page: 4 }] }), "수정본 3, 4쪽을 읽지 못해");
+  assert.equal(unreadReason({ done: true, failed: [{ file: "a.pdf" }] }), "수정본에 읽지 못한 쪽이 있어");
+  assert.equal(unreadReason({ done: true, stopped: true, failed: [] }), "읽기가 중간에 멈춰");
+  assert.equal(unreadReason({ done: false }), "읽기가 중간에 멈춰");
+  assert.equal(unreadReason(null), "읽기가 중간에 멈춰");
+});

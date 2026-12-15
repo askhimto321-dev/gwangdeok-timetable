@@ -663,6 +663,15 @@ export function findCorrections(saved, fresh, isOpen) {
   return out;
 }
 
+// 수정본을 다 읽지 못했는지: 멈췄거나 못 읽은 쪽이 있으면 그 쪽의 확인서가 '수정본에 없는 것'처럼 보여요. 이때는 기존 확인서를 지우지 않아요.
+// scan: { done: 끝까지 읽음, stopped: 중간에 멈춤, failed: 못 읽은 쪽 목록 }. 반환: 확인창에 쓸 까닭(다 읽었으면 "")
+export function unreadReason(scan) {
+  if (!scan?.done || scan.stopped) return "읽기가 중간에 멈춰";
+  const pages = [...new Set((scan.failed || []).map(f => Number(f?.page)).filter(Boolean))].sort((a, b) => a - b);
+  if (!(scan.failed || []).length) return "";
+  return pages.length ? `수정본 ${pages.slice(0, 6).join(", ")}쪽${pages.length > 6 ? ` 외 ${pages.length - 6}쪽` : ""}을 읽지 못해` : "수정본에 읽지 못한 쪽이 있어";
+}
+
 // 파일 수정본 짝짓기: 바꿀 파일의 확인서(olds)와 수정본에서 새로 읽은 확인서(news)를
 // 활동명 비슷 + 학생 절반 이상 겹침으로 먼저, 안 되면 같은 쪽 번호로 짝지어요.
 // 반환: { pairs: Map(새 id → 옛 확인서), addOnly: 짝 없는 새 확인서, dropOld: 짝 없는 옛 확인서 }
