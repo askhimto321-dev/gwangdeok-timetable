@@ -330,3 +330,23 @@ test("수정본 확인서 찾기: 조치 전 메모 + 같은 활동 + 학생 겹
   const m = findCorrections(saved, fresh, open);
   assert.deepEqual([...m].map(([k, v]) => [k, v.id]), [["n1", "a"]]);
 });
+
+test("파일 수정본 짝짓기: 활동·학생으로 먼저, 다음 쪽 번호", async () => {
+  const { planFileFix } = await import("../src/volunteerOcr.js");
+  const row = no => ({ grade: 2, cls: 1, no, name: `학생${no}`, hours: 2 });
+  const olds = [
+    { id: "o1", page: 1, content: "교내 카페 운영", rows: [row(1), row(2)] },
+    { id: "o2", page: 2, content: "급식 도우미", rows: [row(3), row(4)] },
+    { id: "o3", page: 3, content: "도서관 정리", rows: [row(5)] },
+  ];
+  const news = [
+    { id: "n1", page: 2, content: "교내 카페 운영", rows: [row(1), row(2)] },
+    { id: "n2", page: 1, content: "급식도우미 활동", rows: [row(3), row(9)] },
+    { id: "n3", page: 3, content: "전혀 다른 활동", rows: [row(7)] },
+    { id: "n4", page: 4, content: "새 활동", rows: [row(8)] },
+  ];
+  const { pairs, addOnly, dropOld } = planFileFix(olds, news);
+  assert.deepEqual([...pairs].map(([k, v]) => [k, v.id]), [["n1", "o1"], ["n2", "o2"], ["n3", "o3"]]);
+  assert.deepEqual(addOnly.map(f => f.id), ["n4"]);
+  assert.deepEqual(dropOld.map(f => f.id), []);
+});

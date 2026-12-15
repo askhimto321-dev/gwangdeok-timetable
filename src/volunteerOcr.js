@@ -663,6 +663,18 @@ export function findCorrections(saved, fresh, isOpen) {
   return out;
 }
 
+// 파일 수정본 짝짓기: 바꿀 파일의 확인서(olds)와 수정본에서 새로 읽은 확인서(news)를
+// 활동명 비슷 + 학생 절반 이상 겹침으로 먼저, 안 되면 같은 쪽 번호로 짝지어요.
+// 반환: { pairs: Map(새 id → 옛 확인서), addOnly: 짝 없는 새 확인서, dropOld: 짝 없는 옛 확인서 }
+export function planFileFix(olds, news) {
+  const stuOf = f => new Set((f.rows || []).filter(r => !r.struck && !isFillerName(r.name)).map(r => studentKey(r.grade, r.cls, r.no)));
+  const pairs = new Map(); const taken = new Set();
+  const overlap = (a, b) => { const x = stuOf(a), y = stuOf(b); if (!x.size || !y.size) return false; let hit = 0; y.forEach(k => { if (x.has(k)) hit++; }); return hit >= Math.ceil(Math.min(x.size, y.size) / 2); };
+  (news || []).forEach(nf => { const o = (olds || []).find(o => !taken.has(o.id) && similar(o.content, nf.content) >= 0.6 && overlap(o, nf)); if (o) { pairs.set(nf.id, o); taken.add(o.id); } });
+  (news || []).forEach(nf => { if (pairs.has(nf.id) || !nf.page) return; const o = (olds || []).find(o => !taken.has(o.id) && o.page === nf.page); if (o) { pairs.set(nf.id, o); taken.add(o.id); } });
+  return { pairs, addOnly: (news || []).filter(nf => !pairs.has(nf.id)), dropOld: (olds || []).filter(o => !taken.has(o.id)) };
+}
+
 export function sameActivityForms(forms, base) {
   return (forms || []).filter(f => f.id === base.id || ((f.start || "") === (base.start || "") && similar(f.content, base.content) >= 0.75));
 }
