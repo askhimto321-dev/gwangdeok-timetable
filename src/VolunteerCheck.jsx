@@ -482,7 +482,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                       : compared && line.status === "ok" ? (canOpen ? <button type="button" data-kdn-bare className="kvt-ok" aria-expanded={open} onClick={toggle} aria-label="일치 · 확인서 사진 보기" title="일치 · 누르면 확인서 사진"><Check size={16} strokeWidth={2.8} /></button> : <Check size={16} strokeWidth={2.8} className="kvt-okc" aria-label="일치" />)  : f ? <button type="button" data-kdn-bare className={`kvt-st ${f.checked ? "t-ok" : "t-mute"} is-btn`} aria-expanded={open} onClick={toggle} title="확인서 펼쳐 보기">{f.checked ? <><Check size={12} strokeWidth={2.8} /> 맞음 확인</> : "보기"}<ChevronRight size={14} aria-hidden="true" /></button>: null}</td>
                   </tr>
                   {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}><td className="d">{nv("start")}</td><td className="d">{nv("end")}</td><td className="a">{nv("area")}</td><td className="c">{nv("content")}</td><td colSpan={two ? 5 : 3} /></tr>}
-                  {open && <tr className="kvt-detail"><td colSpan={two ? 9 : 7}><LineDetail year={year} line={line} f={f} n={n} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
+                  {open && <tr className="kvt-detail"><td colSpan={two ? 9 : 7}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? { pdfKey: fm.pdfKey || (doc.pdfs || []).find(p => p.name === fm.file)?.key || "", page: fm.page, file: fm.file } : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={two ? 9 : 7} className="none">기록이 없어요.</td></tr>}
               </tbody>
@@ -799,7 +799,7 @@ function FailedPages({ failed, canEdit, onAddBlank }) {
 // 명단 줄 사진 안 칸 위치(확인서 양식 칸 너비 비율): 순서·학년·반·번호·성명·인정시간
 // 연번 칸을 뺀 사진 기준 칸 위치(학년·반·번호 / 이름 / 시간)
 const CELL_AT = { id: [0, 0.514], name: [0.514, 0.806], hours: [0.806, 1] };
-function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName }) {
+function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
   const rosterDiff = !!(rosterNm && f.name && !sameName(f.name, rosterNm));
   const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
   const rows = [];
@@ -824,6 +824,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
         <figcaption>확인서 기간·활동명</figcaption>
         <div className="shot head"><OrigImg year={year} formId={f.formId} head alt="확인서 머리" /></div>
       </> : <p className="noimg">이 확인서는 사진 저장 기능이 생기기 전에 올려서 사진이 저장되어 있지 않아요.</p>}
+      {src && <FullPage pdfKey={src.pdfKey} page={src.page} file={src.file} />}
     </figure>
     <div className="cmp">
       {why.length > 0 && <ul className="why">{why.map((w, k) => <li key={k}>{w}</li>)}</ul>}
@@ -879,7 +880,7 @@ function FormList({ year, doc, pending, failed, by, canEdit, focusId, onPatch, o
   const printMemos = async () => { setPrinting(true); try { await printCorrections({ year, forms: memoForms, done: [], title: filter === "open" ? "봉사활동 확인서 수정 요청(해결 전)" : "봉사활동 확인서 수정 요청", summary: true }); } finally { setPrinting(false); } };
   // 파일별: 같은 PDF 확인서끼리 묶어 머리에 파일 이름을 한 번만
   const groups = []; shownSaved.forEach(f => { const k = order === "file" ? f.file || "" : ""; const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(f); else groups.push({ k, list: [f] }); });
-  const card = form => <FormCard key={form.id} year={year} form={form} by={by} focused={form.id === focusId} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} grouped={order === "file"} />;
+  const card = form => <FormCard key={form.id} year={year} form={form} by={by} focused={form.id === focusId} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} grouped={order === "file"} pdfKey={form.pdfKey || (doc.pdfs || []).find(p => p.name === form.file)?.key || ""} />;
   return <>
     {failed.length > 0 && filter === "all" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     <div className="kvc-listbar">
@@ -934,7 +935,26 @@ function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
   </div>;
 }
 
-function FormCard({ year, form, isPending = false, focused = false, grouped = false, by = "", canEdit, onPatch, onRemove, rosterName = () => "" }) {
+// 확인서 원본 한 쪽 전체: 저장된 PDF에서 그 쪽만 그려 보여요(통과·확인 완료한 확인서도)
+const pageCache = new Map();
+function FullPage({ pdfKey, page, file }) {
+  const [show, setShow] = useState(false);
+  const [state, setState] = useState({ src: "", err: "" });
+  useEffect(() => {
+    if (!show || state.src || state.err) return;
+    const k = `${pdfKey}#${page}`;
+    if (!pageCache.has(k)) pageCache.set(k, (async () => { const { renderPdfPages } = await import("./volunteerScan.js"); const blob = await readVolunteerPdf(pdfKey); const got = await renderPdfPages(blob, [page], 1300); return got[page] || ""; })().catch(() => { pageCache.delete(k); return ""; }));
+    let alive = true;
+    pageCache.get(k).then(src => { if (alive) setState(src ? { src, err: "" } : { src: "", err: "원본 PDF를 열지 못했어요. 확인서 파일 탭에서 다시 올려 주세요." }); });
+    return () => { alive = false; };
+  }, [show, pdfKey, page, state.src, state.err]);
+  if (!pdfKey || !page) return <p className="kvc-fullpage-none">원본 PDF가 저장되지 않아 쪽 전체는 볼 수 없어요.</p>;
+  return <div className="kvc-fullpage">
+    <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={show} onClick={() => setShow(v => !v)}><FileText size={15} /> {show ? "원본 쪽 접기" : `원본 쪽 전체 보기 · ${page}쪽`}</button>
+    {show && (state.src ? <figure><figcaption>{file} · {page}쪽</figcaption><img src={state.src} alt={`${file} ${page}쪽 원본`} /></figure> : state.err ? <p className="kvc-fullpage-none">{state.err}</p> : <p className="kvc-fullpage-none"><Loader2 size={14} className="spin" /> 원본 쪽을 그리는 중…</p>)}
+  </div>;
+}
+function FormCard({ year, form, isPending = false, focused = false, grouped = false, by = "", canEdit, onPatch, onRemove, rosterName = () => "", pdfKey = "" }) {
   const [noteEdit, setNoteEdit] = useState(false);
   const [open, setOpen] = useState(() => focused || (isPending && form.rows.some(r => !r.struck && r.warn.length)));
   const ref = useRef(null);
@@ -1008,6 +1028,7 @@ function FormCard({ year, form, isPending = false, focused = false, grouped = fa
         <tr><th>시작일자</th><td><input type="date" disabled={ro} value={form.start} onChange={e => set({ start: e.target.value })} /></td><th>종료일자</th><td><input type="date" disabled={ro} value={form.end} onChange={e => set({ end: e.target.value })} /></td></tr>
         <tr><th>영역구분</th><td><select disabled={ro} value={form.areaMode || "auto"} onChange={e => set({ areaMode: e.target.value })} title="반 전체가 받는 봉사활동 사전교육·소양교육 등은 자율·자치활동, 나머지는 해당없음"><option value="auto">자동 · {CLASS_WIDE_HINT(form)}</option><option value="in">자율·자치활동</option><option value="none">해당없음</option></select></td><th>장소</th><td><input disabled={ro} value={form.place} onChange={e => set({ place: e.target.value })} /></td></tr>
       </tbody></table></div>
+      {!isPending && <FullPage pdfKey={pdfKey || form.pdfKey} page={form.page} file={form.file} />}
       <div className="kvc-table-wrap"><table className="kvc-rows">
         <thead><tr>{showImg && <th className="img">원본</th>}<th>학년</th><th>반</th><th>번호</th><th>이름</th><th>시간</th><th>제외</th><th>확인</th></tr></thead>
         <tbody>{form.rows.map((row, i) => isFillerName(row.name) ? null : <tr key={i} className={row.struck ? "is-struck" : ""}>
@@ -1319,6 +1340,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.kvc-act{transition:none}.kvc-act:active{transform:none}}
 /* 학생별 누가기록 표(2026-12-14 다시): 날짜·영역·내용·시간·누계·상태 + 줄을 누르면 자세히(사진·비교·고치기) */
 .kvt-wrap{border:1px solid var(--kdn-line,#e5e3de);border-radius:12px;overflow:hidden;background:var(--kdn-surface,#fff)}
+.kvc-fullpage{display:grid;gap:8px;justify-items:start;margin:10px 0}.kvc-fullpage figure{margin:0;width:100%;max-width:900px}.kvc-fullpage figcaption{font-size:13px;font-weight:600;color:var(--kdn-ink-soft,#4e5968);margin-bottom:4px}.kvc-fullpage img{display:block;width:100%;height:auto;border:1px solid var(--kdn-line,#e5e3de);border-radius:6px;background:#fff}.kvc-fullpage-none{display:flex;align-items:center;gap:6px;margin:8px 0;font-size:13px;color:var(--kdn-muted,#6b7684)}
 .kvt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 .kvt col.c-d{width:132px}.kvt col.c-a{width:96px}.kvt col.c-h{width:64px}.kvt col.c-s{width:150px}.kvt col.c-x{width:44px}
 .kvt thead th{padding:10px 10px;background:color-mix(in srgb,#1f4fa3 6%,var(--kdn-surface,#fff));color:var(--kdn-ink-soft,#5b606b);font-size:13px;font-weight:700;text-align:center;border-bottom:1px solid var(--kdn-line)}
