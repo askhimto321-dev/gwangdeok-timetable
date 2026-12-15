@@ -456,7 +456,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const open = !!f && (origToggle[key] ?? false);
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
-                const nv = k => has(k) ? <small className="nv">나이스 {k === "start" || k === "end" ? neisDot(n[k]) || "빈칸" : n[k] || "빈칸"}</small> : null;
+                const nv = k => has(k) ? <small className="nv"><em>나이스</em><span>{k === "start" || k === "end" ? neisDot(n[k]) || "빈칸" : n[k] || "빈칸"}</span></small> : null;
                 const tone = neisKs.some(k => k !== "extra") ? "bad" : neisKs.includes("extra") || line.status === "extra" ? "info" : flag || off ? "warn" : "ok";
                 const label = neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : line.status === "extra" ? "확인서 없음" : "";
                 const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
@@ -1320,9 +1320,9 @@ const CSS = `
 .kvt td.acc.k-n{color:#0b6870}
 .kvt.is-two col.c-d{width:106px}.kvt.is-two col.c-a{width:104px}.kvt.is-two td.a{white-space:nowrap}.kvt.is-two col.c-h{width:58px}.kvt.is-two col.c-s{width:124px}.kvt.is-two td{padding-left:8px;padding-right:8px}
 .kvt td.is-diff{background:#fdeeec!important;box-shadow:inset 0 0 0 1px #f3b8b1}.kvt td.n.is-diff{color:#b42318}
-.kvt td small.nv{display:block;margin-top:3px;font-size:12.5px;font-weight:700;color:#b42318}
+.kvt td.is-diff:not(.n){background:var(--kdn-surface,#fff)!important;box-shadow:inset 0 0 0 1.5px #e8988e}.kvt td small.nv{display:flex;flex-direction:column;align-items:center;gap:2px;margin:8px -4px 0;padding:6px 6px 7px;word-break:keep-all;overflow-wrap:anywhere;border-radius:7px;background:#e8f5f2;box-shadow:inset 0 0 0 1px #bfe3dc;font-size:13px;font-weight:700;line-height:1.35;color:#0b4f49}.kvt td small.nv em{font-style:normal;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#0f766e}
 [data-kd-ui="dark"] .kvt th.k-f{background:#1d2a44!important;color:#9db9f5!important}[data-kd-ui="dark"] .kvt th.k-n{background:#15353a!important;color:#6fd3dc!important}[data-kd-ui="dark"] .kvt td.acc.k-n{color:#6fd3dc!important}
-[data-kd-ui="dark"] .kvt td.is-diff{background:#3a1d1d!important;box-shadow:inset 0 0 0 1px #6b2a26!important;color:#ffb4a8!important}[data-kd-ui="dark"] .kvt td small.nv{color:#ff9d8f!important}
+[data-kd-ui="dark"] .kvt td.is-diff{background:#3a1d1d!important;box-shadow:inset 0 0 0 1px #6b2a26!important;color:#ffb4a8!important}[data-kd-ui="dark"] .kvt td.is-diff:not(.n){background:transparent!important;box-shadow:inset 0 0 0 1.5px #8a3a33!important;color:inherit!important}[data-kd-ui="dark"] .kvt td small.nv{background:#132f2b!important;box-shadow:inset 0 0 0 1px #24524c!important;color:#bdeee5!important}[data-kd-ui="dark"] .kvt td small.nv em{background:transparent!important;color:#7fd6c8!important}
 .kvt-st{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
 .kvt-st em{font-style:normal;font-weight:700;opacity:.75}
 .kvt-st.t-ok{background:#e6f4ec;color:#13804f}.kvt-st.t-bad{background:#fde8e6;color:#b42318}.kvt-st.t-warn{background:#fff1d6;color:#94560a}.kvt-st.t-info{background:#e8effc;color:#1f4fa3}
@@ -1409,7 +1409,7 @@ const CSS = `
 .kvt tr.kvt-detail td{background:color-mix(in srgb,#d9561a 6%,var(--kdn-surface,#fff))!important}
 .kvt td.c .mu{font-style:italic}
 /* 2026-12-14 다시: 나이스처럼 시작·종료일자 따로, 일치는 체크만, 문제 줄만 색 · 확인할 것은 칸 색으로 */
-.kvt col.c-d{width:116px}.kvt col.c-a{width:118px}.kvt col.c-h{width:62px}.kvt col.c-s{width:132px}
+.kvt col.c-d{width:108px}.kvt col.c-a{width:104px}.kvt col.c-h{width:58px}.kvt col.c-s{width:128px}
 .kvt td{padding:13px 10px}
 .kvt tbody tr.kvt-row td{border-top:1px solid var(--kdn-line,#e5e3de);background:var(--kdn-surface,#fff)}
 .kvt tbody tr.kvt-row.is-alt td{background:var(--kdn-surface,#fff)}
