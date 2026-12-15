@@ -6332,6 +6332,40 @@ const SHARED_NEW_CSS = `
   html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table tbody tr:nth-child(even):not(.is-excluded-student):not(#kd_z) td,html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table tbody tr:nth-child(even):not(.is-excluded-student):not(#kd_z) td.score-cell.is-final,html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table tbody tr:nth-child(even):not(.is-excluded-student):not(#kd_z) td.rank-cell{background:rgba(255,255,255,.05)!important}
   html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table tbody tr:not(#kd_z):hover td,html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table tbody tr:not(#kd_z):hover td.score-cell.is-final,html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table tbody tr:not(#kd_z):hover td.rank-cell{background:rgba(255,154,99,.08)!important}
   [data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table td.performance-score-cell>b{color:var(--kdn-ink)!important}
+  /* 요약 보기(요약 펼침): 입력·학적·수정 칸을 뺀 좁은 표 — 이름을 누르면 수정, 미입력·제외는 이름 옆 작은 표시. 석차 칸은 숫자만큼 */
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table :is(th.rank-head,td.rank-cell){min-width:64px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.score-head,td.score-cell){min-width:70px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.performance-score-head,td.performance-score-cell){min-width:70px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th,td){padding-left:6px!important;padding-right:6px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.class-head,td:first-child){min-width:52px!important;width:52px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.student-id-head,td.student-id-cell){min-width:60px!important;width:auto!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.student-name-head,td.student-name-cell){min-width:72px!important;width:auto!important;white-space:nowrap!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.score-head,td.score-cell,th.performance-score-head,td.performance-score-cell){min-width:62px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.rank-head,td.rank-cell){min-width:56px!important}
+  html:root body .kdn-app .teacher-grade-analyzer table.teacher-grade-result-table.is-compact :is(th.grade-head,th.achievement-head){min-width:0!important;width:auto!important}
+  .kdn-app .teacher-grade-analyzer .kgr-namebtn,.kdn-app .teacher-grade-analyzer .kgr-namebtn b{white-space:nowrap!important;word-break:keep-all!important}
+  .kdn-app .teacher-grade-analyzer .kgr-namebtn{padding:2px 4px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .15s,background-color .15s}
+  .kdn-app .teacher-grade-analyzer .kgr-namebtn:hover{text-decoration-color:currentColor;background:color-mix(in srgb,#d9561a 8%,transparent)}
+  .kdn-app .teacher-grade-analyzer .kgr-namebtn:active{transform:scale(.97)}
+  .kdn-app .teacher-grade-analyzer .kgr-namebtn:focus-visible{outline:2px solid #d9561a;outline-offset:1px}
+  .kdn-app .teacher-grade-analyzer .kgr-flag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:#fff1d6;color:#8a4b00;font-style:normal;font-size:12.5px;font-weight:700;vertical-align:1px}
+  [data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kgr-flag{background:#3a2c14!important;color:#f2c26b!important}
+  /* 목록 보기: 이름과 반·번호 사이 숨 쉴 틈, 반별 묶음 머리 */
+  html:root body .kdn-app .kgl .kdn-gr-list .who{gap:3px}
+  html:root body .kdn-app .kgl .kdn-gr-list .who b{line-height:1.3}
+  html:root body .kdn-app .kgl .kdn-gr-list .who small{line-height:1.3}
+  /* 반별 표: 등급별 인원은 비율만큼 등급색으로 칠하고(0명은 –), 평균 칸에는 옅은 막대, 평균 등급은 등급색 글자 */
+  .kdn-app .kdn-gr-cls-table th.g{background:color-mix(in srgb,var(--gcx) 14%,var(--kdn-surface,#fff))!important;color:var(--kdn-ink)!important}
+  .kdn-app .kdn-gr-cls-table th.grp{background:color-mix(in srgb,#64748b 10%,var(--kdn-surface,#fff))!important}
+  .kdn-app .kdn-gr-cls-table td.g{background:color-mix(in srgb,var(--gcx) var(--gk),var(--kdn-surface,#fff))!important;opacity:1!important}
+  .kdn-app .kdn-gr-cls-table td.g .nil{color:var(--kdn-muted)!important;font-weight:500!important}
+  .kdn-app .kdn-gr-cls-table td.g small{color:var(--kdn-ink-soft)!important}
+  .kdn-app .kdn-gr-cls-table td.mean b{color:#b5410f!important}
+  [data-kd-ui="dark"] .kdn-app .kdn-gr-cls-table td.mean b{color:#ffb27a!important}
+  .kdn-app .kdn-gr-cls-table td.mg b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--gcx);vertical-align:1px}
+  .kdn-app .kdn-gr-cls-table tbody tr:nth-child(even) td:not(.g){background:color-mix(in srgb,var(--kdn-surface-2,#f2f4f6) 60%,var(--kdn-surface,#fff))}
+  .kdn-app .kdn-gr-cls-table tbody tr:hover td:not(.g){background-color:color-mix(in srgb,#d9561a 5%,var(--kdn-surface,#fff))}
+  @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kgr-namebtn{transition:none}}
   /* 수행 반영비율이 만점과 짝이 엇갈렸을 때 알림(주의 = 호박색) */
   .kdn-app .teacher-grade-analyzer .kdn-wswap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:8px 0;padding:9px 12px;border:1px solid #f1c46b;border-radius:10px;background:#fff7e6;color:#7a4a00;font-size:14px;font-weight:600;line-height:1.45}
   .kdn-app .teacher-grade-analyzer .kdn-wswap svg{flex:none;color:#b7791f}
@@ -6342,7 +6376,7 @@ const SHARED_NEW_CSS = `
   [data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer .kdn-wswap button{background:#2a2110!important;border-color:#7a5a1e!important;color:#f2c26b!important}
   /* 학생 조회: 평가별 점수도 목록 화면처럼 막대(지필 파랑 · 수행 초록), 긴 영역 이름은 넓게 */
   .kdn-app .kdn-lk .kdn-lk-bars{margin-top:4px}
-  .kdn-app .kdn-lk .kdn-lk-bars .kdn-gr-part{grid-template-columns:minmax(140px,1.15fr) minmax(120px,1fr) 92px}
+  .kdn-app .kdn-lk .kdn-lk-bars .kdn-gr-part,html:root body .kdn-app .kgl .kdn-gr-detail .kdn-gr-part{grid-template-columns:minmax(140px,1.15fr) minmax(120px,1fr) 92px}
   .kdn-app .kdn-lk .kdn-lk-bars .kdn-gr-part.is-w .bar i{background:#2457c5}
   .kdn-app .kdn-lk .kdn-lk-bars .kdn-gr-part.is-p .bar i{background:#13804f}
   [data-kd-ui="dark"] .kdn-app .kdn-lk .kdn-lk-bars .kdn-gr-part.is-w .bar i{background:#6f9bff!important}

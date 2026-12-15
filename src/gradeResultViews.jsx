@@ -8,8 +8,10 @@ const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(val
 const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
 const gradeInk = (grade, system = 5) => (Number(system) > 5 ? ([3, 4, 5, 6, 7].includes(Number(grade)) ? "var(--qt-l)" : "var(--qt-d)") : `var(--qt${Math.max(1, Math.min(5, Number(grade) || 5))})`);
 
-export function ResultListDetail({ rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [] }) {
-  const sorted = React.useMemo(() => [...rows].sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)), [rows, scoreOf]);
+export function ResultListDetail({ rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
+  // 석차순이면 등급별로 묶고, 학번·반번호순이면 위 도구 줄에서 정한 순서(rows) 그대로 반별로 묶어요.
+  const byRank = order === "rank";
+  const sorted = React.useMemo(() => byRank ? [...rows].sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)) : rows, [rows, scoreOf, byRank]);
   const [selectedSid, setSelectedSid] = React.useState("");
   const selected = sorted.find(row => row.sid === selectedSid) || sorted[0] || null;
   const listRef = React.useRef(null);
@@ -35,12 +37,13 @@ export function ResultListDetail({ rows = [], scoreOf, maxScore = 100, written =
   let lastGrade = null;
   return <div className="kdn-gr-split kgl">
     <div className="kdn-gr-list" ref={listRef} role="listbox" tabIndex={0} aria-label="학생 목록 (위·아래 화살표로 이동)" onKeyDown={onKey}>
-      <div className="kdn-gr-list-head" title="석차 순 · 위·아래 화살표로 이동"><b>학생 <em>{sorted.length}</em>명</b><span>석차순</span></div>
-      {sorted.map(row => { const g = Number(row.grade) || 0; const head = g !== lastGrade; lastGrade = g; const cnt = head ? sorted.filter(item => (Number(item.grade) || 0) === g).length : 0;
+      <div className="kdn-gr-list-head" title="위·아래 화살표로 이동"><b>학생 <em>{sorted.length}</em>명</b><span>{byRank ? "석차순" : order === "sid" ? "학번순" : "반·번호순"}</span></div>
+      {sorted.map(row => { const g = Number(row.grade) || 0; const key = byRank ? g : Number(row.classNumber) || 0; const head = key !== lastGrade; lastGrade = key; const cnt = head ? sorted.filter(item => (byRank ? Number(item.grade) || 0 : Number(item.classNumber) || 0) === key).length : 0;
         return <React.Fragment key={row.sid}>
-          {head && <div className="kgl-gh" style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }}><i aria-hidden="true" />{g ? `${g}등급` : "등급 없음"}<em>{cnt}명</em></div>}
+          {head && (byRank ? <div className="kgl-gh" style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }}><i aria-hidden="true" />{g ? `${g}등급` : "등급 없음"}<em>{cnt}명</em></div>
+            : <div className="kgl-gh is-cls" style={{ "--gc": "#64748b" }}><i aria-hidden="true" />{key ? `${key}반` : "반 없음"}<em>{cnt}명</em></div>)}
           <button type="button" data-kdn-bare role="option" data-sid={row.sid} aria-selected={row === selected} className={row === selected ? "is-on" : ""} style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }} onClick={() => setSelectedSid(row.sid)}>
-            <span className="no">{row.rank || "-"}</span>
+            <span className="no" title={byRank ? "석차" : "번호"}>{byRank ? row.rank || "-" : row.number || "-"}</span>
             <span className="who"><b>{row.name || row.sid}</b><small>{row.classNumber ? `${row.classNumber}반 ${row.number || ""}번` : row.sid}</small></span>
             <span className="sc">{fmt(scoreOf(row), combined ? 2 : 1)}</span>
             {row.grade ? <span className="gr" style={{ background: gradeColor(row.grade, system), color: gradeInk(row.grade, system) }}>{row.grade}</span> : <span className="gr is-none">-</span>}
@@ -203,8 +206,8 @@ export function ResultClassCompare({ rows = [], scoreOf, maxScore = 100, gradeSy
     <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
       {/* 점수 통계 + 반 평균 등급 + 등급별 인원(인원 / 반 안 비율). 0명 칸은 흐리게. */}
       <thead><tr><th rowSpan={2}>순위</th><th rowSpan={2}>반</th><th rowSpan={2}>인원</th><th rowSpan={2}>평균</th><th rowSpan={2}>전체 대비</th><th rowSpan={2}>평균 등급</th><th rowSpan={2}>중앙값</th><th rowSpan={2}>최고</th><th rowSpan={2}>최저</th><th rowSpan={2}>표준편차</th><th colSpan={gradeSystem} className="grp">등급별 인원</th></tr>
-        <tr>{Array.from({ length: gradeSystem }, (_, index) => <th key={index} className="g">{rawColors(() => <i style={{ background: gradeColor(index + 1, gradeSystem) }} />)}{index + 1}등급</th>)}</tr></thead>
-      <tbody>{ordered.map(stat => <tr key={stat.classNo}><td><span className={`rk${rankOf.get(stat.classNo) <= 3 ? " top" : ""}`}>{rankOf.get(stat.classNo)}</span></td><td><b>{stat.classNo}반</b></td><td>{stat.n}명</td><td><b>{fmt(stat.mean, 1)}</b></td><td><span className={stat.mean - overall >= 0 ? "up" : "down"}>{stat.mean - overall >= 0 ? "▲" : "▼"} {fmt(Math.abs(stat.mean - overall), 1)}</span></td><td><b>{stat.meanGrade == null ? "-" : fmt(stat.meanGrade, 2)}</b></td><td>{fmt(stat.median, 1)}</td><td>{fmt(stat.max, 1)}</td><td>{fmt(stat.min, 1)}</td><td>{fmt(stat.sd, 1)}</td>{stat.grades.map((count, index) => <td key={index} className={`g${count ? "" : " zero"}`}><b>{count}</b><small>{fmt(count / stat.n * 100, 0)}%</small></td>)}</tr>)}</tbody>
+        <tr>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <th key={index} className="g" style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{rawColors(() => <i style={{ background: gradeColor(index + 1, gradeSystem) }} />)}{index + 1}등급</th>))}</tr></thead>
+      <tbody>{ordered.map(stat => <tr key={stat.classNo}><td><span className={`rk${rankOf.get(stat.classNo) <= 3 ? " top" : ""}`}>{rankOf.get(stat.classNo)}</span></td><td><b>{stat.classNo}반</b></td><td>{stat.n}명</td><td className="mean"><b>{fmt(stat.mean, 1)}</b></td><td><span className={stat.mean - overall >= 0 ? "up" : "down"}>{stat.mean - overall >= 0 ? "▲" : "▼"} {fmt(Math.abs(stat.mean - overall), 1)}</span></td>{rawColors(() => <td className="mg" style={stat.meanGrade == null ? undefined : { "--gcx": gradeColor(Math.min(gradeSystem, Math.max(1, Math.round(stat.meanGrade))), gradeSystem) }}><b>{stat.meanGrade == null ? "-" : fmt(stat.meanGrade, 2)}</b></td>)}<td>{fmt(stat.median, 1)}</td><td>{fmt(stat.max, 1)}</td><td>{fmt(stat.min, 1)}</td><td>{fmt(stat.sd, 1)}</td>{rawColors(() => stat.grades.map((count, index) => <td key={index} className={`g${count ? "" : " zero"}`} style={{ "--gcx": gradeColor(index + 1, gradeSystem), "--gk": stat.n ? `${Math.round(Math.min(1, count / stat.n / 0.5) * 34)}%` : "0%" }}>{count ? <><b>{count}</b><small>{fmt(count / stat.n * 100, 0)}%</small></> : <b className="nil">–</b>}</td>))}</tr>)}</tbody>
     </table></div>
     {combined && written.length > 0 && <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
       <caption>정기시험별 반 평균 (원점수)</caption>
