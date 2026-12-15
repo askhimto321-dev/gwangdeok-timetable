@@ -167,8 +167,8 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
           <h3>{q ? <>‘{q}’ 찾기</> : cls === "all" ? `${grade}학년 전체` : `${grade}학년 ${cls}반`}<span>{shown.length}명</span></h3>
           <button type="button" data-kdn-bare className="krw-btn" disabled={!shown.length || !!busy} onClick={() => exportXlsx(shown, q ? `찾기 ${q}` : cls === "all" ? `${grade}학년` : `${grade}-${cls}`)}>{busy === "export" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} 엑셀로 저장</button>
         </header>
-        {shown.length ? <div className="kcf-cols" style={{ "--n": shown.length > 12 ? 2 : 1 }}>
-          {split(shown, 2).map((part, k) => <table key={k} className="kcf-t kcf-stu">
+        {shown.length ? <div className="kcf-cols" style={{ "--n": shown.length > 3 ? 2 : 1 }}>
+          {split(shown, shown.length > 3 ? 2 : 1, 1).map((part, k) => <table key={k} className="kcf-t kcf-stu">
             <colgroup>{!oneClass && <col className="c-gc" />}<col className="c-num" /><col className="c-name" /><col /><col className="c-teach" /></colgroup>
             <thead><tr>{!oneClass && <th>반</th>}<th>번호</th><th>이름</th><th className="h-club">동아리</th><th className="h-teach">지도교사</th></tr></thead>
             <tbody>{part.map((s, i) => { const c = byClub.get(s.club); return <tr key={`${s.grade}-${s.cls}-${s.no}-${i}`}>
