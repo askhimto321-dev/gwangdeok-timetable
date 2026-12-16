@@ -1,10 +1,11 @@
 // 선생님 ZONE '내 일정': 학교 학사일정 위에 내 일정을 적고, 미리 알림을 받습니다.
 // - 내 일정은 선생님마다 따로 저장(다른 선생님에게 안 보임). 링크·파일 첨부, 반복(매주·매월), 중요 표시, 끝냄 체크.
 // - 관리자·학년부장·부서 계정은 고른 선생님들에게 일정을 '보내기'(받은 선생님 달력에 들어가고, 끝냄 여부를 보낸 사람이 확인).
-// - 알림: 마감 2일 전·1일 전은 팝업, 오늘 할 일은 화면 오른쪽 아래 접히는 [오늘 할 일] 창(PlannerReminders).
+// - 알림: 마감 2일 전·1일 전은 팝업, 당일은 [오늘 할 일]에서 확인합니다.
 // - 구글 캘린더에 하나씩 추가하거나 .ics 파일로 휴대폰·구글·아웃룩 캘린더에 한꺼번에 가져갈 수 있습니다.
 import { getUiMode } from "./uiMode.js";
 import React from "react";
+import { createPortal } from "react-dom";
 import { Printer, Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
@@ -179,8 +180,39 @@ export function PlannerHomeStrip({ owner, onOpen }) {
   </section>;
 }
 
-// 사이트 어디서나: 마감 2일·1일 전 팝업(하루 한 번) + 오른쪽 아래 접히는 [오늘 할 일] 창
-export function PlannerReminders({ owner, onOpen }) {
+// 알림 버튼만 메뉴에 넣고, 목록은 사용자가 열었을 때만 표시합니다.
+// 기본 대화상자가 Esc와 닫은 뒤의 키보드 초점 복귀를 처리합니다.
+function TodayTasks({ slot, items, pending, onToggle, onOpen }) {
+  const dialog = React.useRef(null);
+  const [open, setOpen] = React.useState(false);
+  const [error, setError] = React.useState(false);
+  const summary = pending ? `${pending}건 남음` : "모두 끝냄";
+  const close = () => dialog.current.close();
+  const toggle = async item => {
+    try { setError((await onToggle(item)) === false); }
+    catch { setError(true); }
+  };
+  return <>
+    {createPortal(<button type="button" data-kdn-bare className="kdp-today-trigger" aria-haspopup="dialog"
+      aria-label={`오늘 할 일 ${summary}`} title={`오늘 할 일 · ${summary}`} aria-expanded={open}
+      onClick={() => { setOpen(true); dialog.current.showModal(); }}>
+      <CalendarDays size={18} /><span>오늘 할 일</span>
+      <b>{pending ? pending > 99 ? "99+" : pending : <Check size={12}/>}</b>
+    </button>, slot)}
+    <dialog ref={dialog} className="kdp-today no-print" aria-label="오늘 할 일" onClose={() => setOpen(false)}
+      onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <header><strong>오늘 할 일</strong><span role="status">{summary}</span>
+        <button type="button" data-kdn-bare onClick={close} aria-label="닫기"><X size={18}/></button>
+      </header>
+      {open && <div className="kdp-list">{items.map(item => <ItemRow key={item.occKey} item={item} compact onToggle={toggle} showDate={item.overdue} />)}</div>}
+      {error && <div role="alert">저장하지 못했습니다. 다시 시도해 주세요.</div>}
+      {onOpen && <footer><button type="button" data-kdn-bare className="kdp-dock-go" onClick={() => { close(); onOpen(); }}>내 일정 전체 보기 <ChevronRight size={16}/></button></footer>}
+    </dialog>
+  </>;
+}
+
+// 마감 2일·1일 전 팝업(하루 한 번) + 오늘 할 일
+export function PlannerReminders({ owner, onOpen, headerSlot }) {
   const { all, toggleDone } = usePlannerData(owner);
   const today = dateKey(new Date());
   const seenKey = `kd_planner_popup_${owner}_${today}`;
@@ -213,13 +245,15 @@ export function PlannerReminders({ owner, onOpen }) {
         <div className="ft"><span className="sp" /><button type="button" className="kdp-btn" onClick={() => { closePopup(); onOpen?.(); }}>내 일정 열기</button><button type="button" className="kdp-btn pri" onClick={closePopup}>확인했어요</button></div>
       </div>
     </div>}
-    {todays.length > 0 && <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">
+    {todays.length > 0 && (getUiMode() === "light-new"
+      ? headerSlot && <TodayTasks slot={headerSlot} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
+      : <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">
       <button type="button" data-kdn-bare className="kdp-dock-hd" aria-expanded={open} onClick={toggleDock}><CalendarDays size={16} /><b>오늘 할 일</b><em className={pending ? "" : "ok"}>{pending ? `${pending}건 남음` : "모두 끝냄"}</em><span className="sp" />{open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>
       {open && <div className="kdp-dock-body">
         <div className="kdp-list">{todays.map(item => <ItemRow key={item.occKey} item={item} compact onToggle={toggleDone} showDate={item.overdue} />)}</div>
         {onOpen && <button type="button" data-kdn-bare className="kdp-dock-go" onClick={onOpen}>내 일정 전체 보기 →</button>}
       </div>}
-    </aside>}
+    </aside>)}
   </>;
 }
 
@@ -515,6 +549,63 @@ const CSS = `
 .kdp-dock-hd b{font-size:14.5px;font-weight:850}.kdp-dock-hd em{font-style:normal;padding:1px 8px;border-radius:99px;background:rgba(255,255,255,.22);font-size:12px;font-weight:800}.kdp-dock-hd em.ok{background:rgba(255,255,255,.35)}.kdp-dock-hd .sp{flex:1}
 .kdp-dock-body{display:grid;gap:8px;padding:10px;max-height:min(360px,50vh);overflow:auto}
 .kdp-dock-go{justify-self:end;border:0;background:none;font:inherit;font-size:13px;font-weight:800;color:var(--kdn-accent,#ea580c);cursor:pointer}
+.kdp-today-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:37px;padding:0 10px;background:#e8f4ee;border:1px solid #c5dfd2;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.kdp-today-trigger b{display:grid;place-items:center;border-radius:9px;min-width:18px;padding:0 4px;box-sizing:border-box;height:18px;background:#006d59;color:white;font-size:12px;line-height:1}
+.kdn-nav-inner:has(.kdp-today-trigger){container:plannerbar / inline-size}
+@container plannerbar (max-width:1610px){
+  .kdn-nav-actions .kdn-mode-long,.kdn-nav-label,.kdn-nav-find kbd{display:none!important}
+  .kdn-nav-find{min-width:0!important}
+}
+@container plannerbar (max-width:1400px){
+  .kdn-nav-find span{display:none!important}
+}
+@container plannerbar (max-width:1230px){
+  .kdn-nav-actions button.kdp-today-trigger{padding:0!important;width:36px;flex:none}
+  .kdp-today-trigger span{display:none}
+  .kdp-today-trigger b{position:absolute;right:-3px;top:-6px}
+}
+@container plannerbar (max-width:1150px){
+  .kdn-nav-actions .kd-as-btn{font-size:0!important;gap:0!important;padding-inline:9px!important}
+  .kdn-nav-clock-date,.kdn-nav-clock-period{display:none}
+}
+@container plannerbar (max-width:970px){
+  .kdn-nav-actions button[aria-haspopup=menu]{padding-inline:8px!important}
+  .kdn-nav-actions button[aria-haspopup=menu] .lucide-chevron-down{display:none}
+}
+@media(max-width:760px){
+  .kdn-nav-actions button.kdp-today-trigger{width:32px;min-height:34px}
+  .kdn-nav-actions:has(.kdp-today-trigger):has(.kdn-savestate){position:relative;padding-bottom:19px}
+  .kdn-nav-actions:has(.kdp-today-trigger) .kdn-savestate{position:absolute;bottom:0;right:0;min-height:18px}
+}
+@container plannerbar (min-width:761px) and (max-width:970px){
+  .kdn-brand-home .ln-mark{display:none!important}
+}
+@container plannerbar (max-width:353px){
+  .kdn-brand-home .ln-mark{display:none!important}
+  .kdn-nav-actions:has(.kdp-today-trigger) :is(.kd-as-btn,button[aria-haspopup=menu],.kdn-nav-find){padding-inline:6px!important}
+}
+@container plannerbar (max-width:293px){
+  .kdn-top-nav .kdn-brand-home .ln-mark{display:block!important}
+  .kdn-brand-home>span{display:none!important}
+}
+html:has(.kdp-today[open]){overflow:hidden;scrollbar-gutter:stable}
+.kdp-today{box-sizing:border-box;width:min(450px,calc(100vw - 24px));margin:auto;border:0;border-radius:14px;padding:0;box-shadow:0 18px 72px #06252e45;color:var(--kdn-ink);background:white;font:inherit;overscroll-behavior:contain}
+.kdp-today::backdrop{background:#061c2b8a}
+.kdp-today[open]{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}
+.kdp-today header,.kdp-today footer{display:flex;gap:12px;align-items:center;padding:12px 18px;flex:none}
+.kdp-today header{border-bottom:1px solid var(--kdn-line);font-size:18px}
+.kdp-today header span{color:#006d59;font-size:14px;font-weight:700}
+.kdp-today header button,.kdp-today footer button{display:flex;gap:5px;align-items:center;justify-content:center;min-height:34px;margin-left:auto;border:none;border-radius:7px;cursor:pointer}
+.kdp-today header button{width:34px;color:inherit;background:var(--kdn-surface-2)}
+.kdp-today footer{border-top:1px solid var(--kdn-line);padding-block:8px}
+.kdp-today footer button{color:#006d59;font-size:14px}
+.kdp-today .kdp-list{overflow:auto;overscroll-behavior:contain;padding:0 16px;gap:0}
+.kdp-today .kdp-item{align-items:center;padding:13px 2px;border:0;border-radius:0;background:none;overflow-wrap:anywhere}
+.kdp-today .kdp-item+.kdp-item{border-top:1px solid #dce6e9}
+.kdp-today .kdp-item b{font-weight:650}
+.kdp-today .kdp-item time{font-variant-numeric:tabular-nums;color:#3b5e65}
+.kdp-today .kdp-item .when{color:#97441f;background:#fff0de}
+.kdp-today [role=alert]{padding:10px 18px;color:#a4311b;background:#fff5ec}
 .kdp-strip{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:14px 18px;border-radius:16px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff)}
 .kdp-strip .ic{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,#2563eb 12%,transparent);color:#1d4ed8}
 .kdp-strip .tx{display:grid;gap:5px;flex:1 1 260px;min-width:0}.kdp-strip .tx b{font-size:15.5px;font-weight:850}.kdp-strip .tx small{font-size:13px;color:var(--kdn-muted,#64748b)}

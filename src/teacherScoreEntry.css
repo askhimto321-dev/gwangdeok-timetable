@@ -1,4 +1,29 @@
 @media screen {
+  html:root[data-kd-theme="light-new"] body .kdn-app .kdr-page .teacher-grade-analyzer {
+    @media (min-width:761px) and (max-width:960px), (max-width:365px) {
+      & .kdn-rs-head :is(.kdn-rs-tabs,.kdn-rs-looks) button {padding-inline:3px!important;font-size:13px!important}
+      & .kdn-rs-head .tg-print-now {padding-inline:5px!important}
+      & .kdn-rs-head .tg-print-now svg {display:none!important}
+    }
+    & .tg-student-link {
+      font:inherit;font-weight:650;color:#135979;line-height:1.32;
+      text-decoration:underline;text-decoration-color:#9ebac6;text-underline-offset:3px;
+      border:0;background:none;padding:1px 0;cursor:pointer;overflow-wrap:anywhere;
+    }
+    & .tg-student-link:is(:hover,:focus-visible) {color:#004f43;text-decoration-color:currentColor}
+    & .teacher-grade-result-table tr:has(.tg-student-link:focus) > td {box-shadow:inset 0 0 0 80px rgb(11 154 114 / 10%)}
+    & .tg-student-link:focus {outline:2px solid #08765f;outline-offset:2px;border-radius:2px}
+    & .kgl .kdn-gr-detail-head {flex-wrap:wrap;gap:8px;padding:12px 14px}
+    & .kgl .kdn-gr-detail-head button {min-height:34px;padding:4px 10px;white-space:nowrap}
+    & .kgl .kdn-gr-detail-head .tg-return-sheet {color:#16485d;border:1px solid #afc5cf;border-radius:7px;cursor:pointer}
+    & .kgl .kdn-gr-list {max-height:clamp(265px,54dvh,610px)!important}
+    & .kgl .kdn-gr-list [role=option] {scroll-margin-top:48px}
+    @media (max-width:860px) {
+      & .kgl .kdn-gr-list {max-height:clamp(154px,23dvh,210px)!important}
+      & .kgl .kdn-gr-detail-head>div {flex-basis:calc(100% - 70px)}
+      & .kgl .kdn-gr-detail-head small {flex-wrap:wrap}
+    }
+  }
   .teacher-grade-analyzer .tg-score-issue {
     margin:0 14px 6px;padding:8px 10px;border-left:3px solid #bb4e21;background:#fff3e6;color:#8e3210;
     font-size:14px;font-weight:650;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;

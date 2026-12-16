@@ -1273,6 +1273,7 @@ export default function App() {
   const [semester, setSemester] = useState(() => semesterForDate());
   // 업데이트 안내 팝업이 닫힌 뒤에 다른 안내 팝업(모의고사·성적 확인)을 띄웁니다.
   const [patchPopupDone, setPatchPopupDone] = useState(false);
+  const [plannerSlot, setPlannerSlot] = useState(null);
   const [siteNoticeOpen, setSiteNoticeOpen] = useState(false); // 학교 안내 창이 떠 있으면 업데이트 안내는 그 뒤에
   const [db, setDb] = useState(EMPTY_DB);
   const [gdb, setGdb] = useState(null); // 성적 데이터 (lazily loaded when first needed)
@@ -2240,6 +2241,7 @@ export default function App() {
   const staffViewer = loggedInTeacher || (loggedInDepartment ? {...loggedInDepartment, accountType:"department"} : null);
   const dashboardProps = {
     schoolDay: {
+      pinOwner:overlayUserKey, actions:paletteMenus.filter(item => staffWorkspaceEnabled || !item.key.startsWith("view-")),
       grade, tables:canViewStudentTimetableTools ? timetables : {}, names:abbrevMap,
       room:loggedInTeacher?.homeroomClass, canSearch:staffWorkspaceEnabled,
       openClass: room => switchSection("timetable", room),
@@ -2305,6 +2307,7 @@ export default function App() {
 
   const alertsDock = <>
       {getUiMode() === "light-new" && <FabHub depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} hasQuickLinks={!loggedInStudent} hasSearch={staffWorkspaceEnabled} />}
+      {getUiMode() === "light-new" && canSeeTeacherZone && !loggedInStudent && <span ref={setPlannerSlot} style={{ display: "contents" }} />}
       {(loggedInTeacher || loggedInDepartment) && <TeacherPersonalAlertDock
         account={loggedInTeacher || { ...loggedInDepartment, accountType: "department" }}
         notices={db.staffNotices || []}
@@ -2351,7 +2354,7 @@ export default function App() {
           onOpen={latest => { const year = new Date().getFullYear(); const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = placementGradesOf; return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
         {patchPopupDone && loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
-        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={() => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); }} />}
+        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={() => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
           homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
           onOpenClassExam={() => { const g = teacherRoleGrade(loggedInTeacher); if (g) setGrade(String(g)); openTeacherTool("classGrades", "examAll"); }}
@@ -3931,7 +3934,7 @@ function NewUiDashboard({ schoolDay, kind, name, roleLabel, lesson, openStudent,
   // 휴대폰: 인사 + 진한 카드(다음 수업 / 최근 학생) + 바로가기 칸 + 다가오는 일정으로 짧게
   if (mobileDash) return <MobileDashboard onOpenRecords={onOpenRecords} student={student} name={name} lesson={lesson} openStudent={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}
     shortcuts={listedShortcuts} exam={exam} examZone={examZone} now={now} academicCalendar={academicCalendar} />;
-  if (getUiMode()==="light-new" && !student && schoolDay) return <LnSchoolHome key={schoolDay.grade} schoolDay={schoolDay}
+  if (getUiMode()==="light-new" && !student && schoolDay) return <LnSchoolHome key={schoolDay.pinOwner + ":" + schoolDay.grade} schoolDay={schoolDay}
     now={now} exam={exam} examZone={examZone} shortcuts={shortcuts} onOpenRecords={onOpenRecords} events={upcomingAcademicEvents(academicCalendar,now,8)} />;
   const headline = student
     ? [`${name || ""} 학생,`, "오늘 수업과 공지를", "한 번에 확인해요."]

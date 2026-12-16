@@ -8,19 +8,29 @@ const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(val
 const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
 const gradeInk = (grade, system = 5) => (Number(system) > 5 ? ([3, 4, 5, 6, 7].includes(Number(grade)) ? "var(--qt-l)" : "var(--qt-d)") : `var(--qt${Math.max(1, Math.min(5, Number(grade) || 5))})`);
 
-export function ResultListDetail({ rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
+export function ResultListDetail({ initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
   // 석차순이면 등급별로 묶고, 학번·반번호순이면 위 도구 줄에서 정한 순서(rows) 그대로 반별로 묶어요.
   const byRank = order === "rank";
   const sorted = React.useMemo(() => byRank ? [...rows].sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)) : rows, [rows, scoreOf, byRank]);
-  const [selectedSid, setSelectedSid] = React.useState("");
+  const [selectedSid, setSelectedSid] = React.useState(initialSid);
   const selected = sorted.find(row => row.sid === selectedSid) || sorted[0] || null;
   const listRef = React.useRef(null);
+  React.useEffect(() => {
+    if (onSelect) onSelect(selected?.sid || "");
+  }, [onSelect, selected?.sid]);
   const onKey = event => {
     if (!selected || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
     const index = sorted.indexOf(selected);
     const next = sorted[Math.max(0, Math.min(sorted.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))];
-    if (next) { setSelectedSid(next.sid); window.requestAnimationFrame(() => listRef.current?.querySelector(`[data-sid="${next.sid}"]`)?.scrollIntoView({ block: "nearest" })); }
+    if (next) {
+      setSelectedSid(next.sid);
+      window.requestAnimationFrame(() => {
+        const option = listRef.current?.querySelector('[aria-selected="true"]');
+        if (onBack) option?.focus({ preventScroll: true });
+        option?.scrollIntoView({ block: "nearest" });
+      });
+    }
   };
   if (!sorted.length) return <div className="kdn-gr-empty">조건에 맞는 학생이 없습니다.</div>;
   const system = cutoffs.length > 5 || sorted.some(item => Number(item.grade) > 5) ? 9 : 5;
@@ -54,6 +64,7 @@ export function ResultListDetail({ rows = [], scoreOf, maxScore = 100, written =
       <div className="kdn-gr-detail-head">
         <span className="kdn-gr-avatar">{String(selected.name || "?").charAt(0)}</span>
         <div><b>{selected.name || "이름 없음"}</b><small><span className="kgl-cls">{selected.classNumber || "-"}반 {selected.number || "-"}번</span>{selected.sid}{selected.excluded ? " · 산출 제외" : ""}</small></div>
+        {onBack && <button type="button" className="tg-return-sheet" data-kdn-bare onClick={() => onBack(selected.sid)}>← 성적표</button>}
         {onEdit && <button type="button" onClick={() => onEdit(selected)}>성적 수정</button>}
       </div>
       <div className="kdn-gr-kpis kgl-kpis">

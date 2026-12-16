@@ -138,34 +138,26 @@ html[data-kd-theme="light-new"] .ln-student-scene, html[data-kd-theme="light-new
 html[data-kd-theme="light-new"] .ln-scenes {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 html[data-kd-theme="light-new"] .ln-scenes img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 55%;opacity:0}
 html[data-kd-theme="light-new"] .ln-scenes img.show {opacity:1}
-html[data-kd-theme="light-new"] .ln-scenes:after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#032724ee 0,#082b26bb 33%,transparent 74%),linear-gradient(0deg,#051a1ef5,transparent 39%)}
-html[data-kd-theme="light-new"] .ln-scenes .ln-sky {position:absolute;z-index:1;width:47%;max-height:67%;right:6%;top:14%;color:white;filter:drop-shadow(0 2px 4px #04252c88);overflow:visible}
-html[data-kd-theme="light-new"] .ln-glider {offset-distance:100%;offset-rotate:auto;offset-anchor:0 0}
+html[data-kd-theme="light-new"] .ln-scenes:after {content:"";position:absolute;inset:0;background:linear-gradient(93deg,#062523e3 0,#0d24259e 32%,#09212b0a 71%),linear-gradient(0deg,#04171c80,transparent 36%)}
 html[data-kd-theme="light-new"] .ln-scene-tools {position:absolute;z-index:1;right:28px;bottom:91px;display:flex;align-items:center;padding:0 2px;gap:1px;background:#071e21aa;border:1px solid #ffffff54;backdrop-filter:blur(6px);border-radius:10px;color:white}
 html[data-kd-theme="light-new"] .ln-scene-tools>span {font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.03em}
 html[data-kd-theme="light-new"] .ln-scene-tools button {padding:0;display:grid;place-items:center;min-width:32px;min-height:32px;border:0;background:transparent;border-radius:50%;color:white;cursor:pointer}
 html[data-kd-theme="light-new"] .ln-scene-tools button:hover, html[data-kd-theme="light-new"] .ln-scene-tools button:focus-visible {background:#ffffff38;outline:1px solid white}
 html[data-kd-theme="light-new"] .ln-scene-tools button svg {width:18px;height:18px}
 html[data-kd-theme="light-new"] .ln-student-scene .ln-scene-tools {bottom:14px;right:16px}
-html[data-kd-theme="light-new"] .ln-student-scene .ln-sky {top:28%;width:80%}
 html[data-kd-theme="light-new"] .kdm-dash .kdm-dash-head:has(.ln-scenes) {min-height:132px;padding:17px 15px;border-radius:15px;justify-content:center;gap:6px}
-html[data-kd-theme="light-new"] .kdm-dash .kdm-dash-head:has(.ln-scenes) :is(b,small) {color:white;text-shadow:0 1px 5px #032e30;width:63%;word-break:keep-all;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .kdm-dash .kdm-dash-head:has(.ln-scenes) :is(b,small) {color:white;text-shadow:0 1px 5px #032e30;width:100%;word-break:keep-all;overflow-wrap:anywhere}
 html[data-kd-theme="light-new"] .kdm-dash .kdm-dash-head:has(.ln-scenes) b {font-size:20px}
-html[data-kd-theme="light-new"] .kdm-dash .ln-sky {width:34%;top:6%;right:2%}
-html[data-kd-theme="light-new"] .kdm-dash .ln-scene-tools {bottom:8px;right:8px}
+html[data-kd-theme="light-new"] .kdm-dash .ln-scene-tools {bottom:8px;left:13px;right:auto}
+html[data-kd-theme="light-new"] .kdm-dash-head:has(.ln-scenes) {padding-bottom:48px!important}
 @media(prefers-reduced-motion:no-preference) {
   html[data-kd-theme="light-new"] .ln-scenes img {transition:opacity .86s ease;transform:scale(1.01)}
-  html[data-kd-theme="light-new"] .ln-scenes img.show {animation:ln-drift 13.5s linear both}
-  html[data-kd-theme="light-new"] .ln-scenes .ln-glider {animation:ln-fly 4.4s cubic-bezier(.26,.27,.29,1) both}
-  html[data-kd-theme="light-new"] .ln-scenes .ln-draw {stroke-dasharray:1;animation:ln-trace 4.4s cubic-bezier(.26,.27,.29,1) both}
-  html[data-kd-theme="light-new"] .ln-scenes[data-paused="true"] :is(.ln-glider,.ln-draw,img) {animation-play-state:paused}
+  html[data-kd-theme="light-new"] .ln-scenes img.show {animation:ln-drift 17s linear both}
+  html[data-kd-theme="light-new"] .ln-scenes[data-paused="true"] img {animation-play-state:paused}
 }
-@keyframes ln-drift {from {transform:scale(1.08) translateX(-.8%)}to {transform:scale(1.01)}}
-@keyframes ln-fly {from{offset-distance:0;opacity:0}12%,100%{opacity:1}to{offset-distance:100%}}
-@keyframes ln-trace {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ln-drift {from {transform:scale(1.035) translateX(-.45%)}to {transform:scale(1.01)}}
 
 
-html[data-kd-theme="light-new"] .kdb-board .ln-scenes .ln-sky {width:40%;right:14%;top:29.75%;max-height:38%}
 html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab {position:relative;right:auto!important;bottom:auto!important;z-index:auto;flex:none}
 html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab .kdn-fab-btn {background:#0d5147;color:#fff;box-shadow:none;width:37px;height:37px;border-radius:11px;min-width:0}
 html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab .kdn-fab-menu {position:absolute;right:0;top:calc(100% + 10px);width:279px;z-index:15}
@@ -188,15 +180,6 @@ html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab .kdn-fab-menu button {heig
   html[data-kd-theme="light-new"] .kdn-top-nav .kdn-brand-home .ln-mark {display:none}
 }
 
-@media(max-width:1140px) {
-  html[data-kd-theme="light-new"] .kdb-board .ln-scenes .ln-sky {width:28%;right:14%;top:31%}
-}
-@media(max-width:900px) {
-  html[data-kd-theme="light-new"] .kdb-board .ln-scenes .ln-sky {width:21%;right:5%;top:34%;max-height:27%}
-}
-@media(min-width:761px) and (max-width:900px) {
-  html[data-kd-theme="light-new"] .kdb-board .ln-scenes .ln-sky {display:none}
-}
 @media(max-width:760px) {
   html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab .kdn-fab-menu {position:fixed;right:10px;top:62px;max-height:calc(100dvh - 90px);overflow-y:auto}
   html[data-kd-theme="light-new"] .kdm-dash .kdm-hero {background:#123d36;box-shadow:none;border-radius:15px}
@@ -236,7 +219,7 @@ html[data-kd-theme="light-new"] .kdn-app .ln-summary-line button[aria-expanded] 
 /* 로그인 분할 화면과 학교 홈 */
 @media(min-width: 861px){
   html[data-kd-theme="light-new"] .kdl{background:white}
-  html[data-kd-theme="light-new"] .kdl .kdl-bg{right:42%;background-image:linear-gradient(0deg,#071f21e6,transparent 54%,#10292366),url('/images/kd-film-corridor.webp')}
+  html[data-kd-theme="light-new"] .kdl .kdl-bg{right:42%;background-image:linear-gradient(0deg,#071f21e6,transparent 54%,#10292366),url('/images/kd-dec-classroom.webp')}
   html[data-kd-theme="light-new"] .kdl .kdl-main{display:grid;grid-template-columns:58% 42%;gap:0;padding:8px 0!important}
   html[data-kd-theme="light-new"] .kdl .kdl-copy{padding:0 24px 24px clamp(30px,4vw,84px);align-self:end}
   html[data-kd-theme="light-new"] .kdl .kdl-copy h1{font-size:clamp(34px,3.6vw,68px);margin:0;letter-spacing:-.05em}

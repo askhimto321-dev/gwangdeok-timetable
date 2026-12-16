@@ -1,5 +1,5 @@
 import React from 'react';
-import { validGrade, supportBandClassName, trackChipClassName, trackAccentKey, SUPPORT_BAND_META } from './admissionMetrics.js';
+import { gradeGapLabel, validGrade, supportBandClassName, trackChipClassName, trackAccentKey, SUPPORT_BAND_META } from './admissionMetrics.js';
 import { minimumDisplay, minimumYearLabel, studentMockChips, shortSubjectName } from './naviMinimum.js';
 import { recommendedCourseDisplayName } from './recommendationPresentation.js';
 import './supportDecision.css';
@@ -29,7 +29,7 @@ export function RecommendedCourseDetails({progress, status='ready', printMode=fa
 // 글자만 줄줄이 나열된 느낌이었고, "조건 확인 필요" 상태에서는 원문 조각(예: 그냥 숫자 "5")만
 // 뚝 떨어져 나와서 오히려 더 헷갈렸습니다. 이제는:
 // - 충족/미충족처럼 실제로 계산된 경우, 문장 대신 학생의 최근 모평 등급을 칩(표)으로 보여주고
-//   "N합M"(예: 2합5) + 도달/미도달 배지로 한눈에 보이게 합니다.
+//   "N합M"(예: 2합5) + 충족/미충족 배지로 한눈에 보이게 합니다.
 // - "조건 확인 필요" 상태는 원문 조각을 그대로 노출하지 않고, 왜 확인이 필요한지 이유 한 줄만
 //   기본으로 보여줍니다. 반영 영역·비고처럼 실제 내용이 있을 때만 "자세히"를 둡니다.
 // "A전형: 미적용 / B전형: 국,수,영 중 3개 합 6" 같은 원문을 전형별 줄로 나눕니다.
@@ -83,7 +83,7 @@ export function MinimumFacts({ minimum, ev, student, printMode=false }) {
         <div className="kd-minimum-fact is-result"><small>학생 판정값</small><b>{ev.ruleType === 'each' ? '과목별 판정' : `${ev.count}합 ${ev.studentSum}`}</b></div>
         <div className="kd-minimum-fact is-target"><small>대학 기준</small><b>{ev.ruleType === 'each' ? `${ev.count}개 각각 ${ev.threshold}등급 이내` : `${ev.count}합 ${ev.threshold} 이내`}</b></div>
       </div>
-      <span className={`kd-status-pill kd-minimum-status is-${minimum.status}`}>{minimum.status === 'satisfied' ? '기준 도달' : '기준 미도달'}</span>
+      <span className={`kd-status-pill kd-minimum-status is-${minimum.status}`}>{minimum.status === 'satisfied' ? '모평 기준 충족' : '모평 기준 미충족'}</span>
     </> : hasEvidence && needsScore ? <>
       {chips && <div className="kd-minimum-grade-block"><small>입력된 학생 모평 등급</small><div className="kd-mock-chips">{chips.map(([label, value]) => <span key={label} className="kd-mock-chip">{label} <b>{value}</b></span>)}</div></div>}
       {ev?.count && ev?.threshold != null && <div className="kd-minimum-rule-grid is-single"><div className="kd-minimum-fact is-target"><small>대학 기준</small><b>{ev.ruleType === 'each' ? `${ev.count}개 각각 ${ev.threshold}등급 이내` : `${ev.count}합 ${ev.threshold} 이내`}</b></div></div>}
@@ -122,7 +122,7 @@ export default function SupportDecisionCard({item,index,studentGrade,cutoffBasis
       {/* 학생 등급과 컷을 각각 색이 다른 상자로 분리해, 두 숫자를 문장처럼 줄줄이 읽지 않고
           한눈에 비교할 수 있게 했습니다. 아래 참고 줄도 이미 위에서 보여준 컷을 다시 적지 않고
           '다른 쪽 컷' 하나만 보조로 붙입니다(예전에는 50%·70%를 위아래로 중복 표시했습니다). */}
-      <section className="kd-decision-grade"><h5>내신 컷 비교 <span>2026 공개 결과</span></h5><div className="kd-decision-numbers"><div className="kd-decision-num-box is-student"><small>내 환산등급</small><b>{fmt(studentGrade)}</b></div><span aria-hidden="true">↔</span><div className="kd-decision-num-box"><small>{cutoffBasis}%컷</small><b>{fmt(cut)}</b></div></div><div className="kd-decision-band-row">{item.support?.label ? <span className={supportBandClassName(item.support.label)}>{item.support.label}</span> : <span className={supportBandClassName()}>판정 자료 없음</span>}{difference!=null && <span className="kd-decision-diff">차이 {difference>0?'+':''}{difference.toFixed(2)}</span>}</div><small className="kd-decision-subref">{altIndex===1?'50':'70'}%컷 참고 {fmt(altCut)}</small></section>
+      <section className="kd-decision-grade"><h5>내신 컷 비교 <span>2026 공개 결과</span></h5><div className="kd-decision-numbers"><div className="kd-decision-num-box is-student"><small>내 환산등급</small><b>{fmt(studentGrade)}</b></div><span aria-hidden="true">↔</span><div className="kd-decision-num-box"><small>{cutoffBasis}%컷</small><b>{fmt(cut)}</b></div></div><div className="kd-decision-band-row">{item.support?.label ? <span className={supportBandClassName(item.support.label)}>{item.support.label}</span> : <span className={supportBandClassName()}>판정 자료 없음</span>}{difference!=null && <span className="kd-decision-diff">{gradeGapLabel(difference)}</span>}</div><small className="kd-decision-subref">{altIndex===1?'50':'70'}%컷 참고 {fmt(altCut)}</small></section>
       <section className={`kd-decision-minimum is-${minimum.status}`}><h5>수능최저 <span className={`kd-minimum-year ${ev?.yearMismatch||(student?.admissionYear&&ev?.year&&Number(student.admissionYear)!==Number(ev.year))?'is-reference':'is-current'}`}>{minimumYearLabel(ev,student)}</span></h5><MinimumFacts minimum={minimum} ev={ev} student={student} printMode={printMode}/></section>
     </div>
     {item.trackMissing && <p className="kd-decision-warning">NAVI 전형 미연결 · 다른 전형의 컷을 대신 사용하지 않습니다.</p>}
