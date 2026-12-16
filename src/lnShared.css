@@ -345,10 +345,11 @@ html[data-kd-theme="light-new"] .ln-teacher-week aside button{margin-top:12px;wi
   html[data-kd-theme="light-new"] .kdn-app .kdr-rail .kdr-item .kdr-ic svg{stroke-width:1.65}
   html[data-kd-theme="light-new"] .kdn-app .kdr-rail .kdr-group .kdr-foot{margin-top:6px}
 }
+/* Only animate explicit folds, never a change of breakpoint or the first mount. */
 @media(min-width:761px) and (prefers-reduced-motion:no-preference) {
-  html[data-kd-theme="light-new"] .kdn-app:has(.kdr-rail){transition:padding-left .18s ease}
-  html[data-kd-theme="light-new"] .kdn-app:has(.kdr-rail)>.kdn-top-nav{transition:margin-left .18s ease}
-  html[data-kd-theme="light-new"] .kdn-app .kdr-rail{transition:width .18s ease}
+  html[data-kd-theme="light-new"] .kdn-app:has(.kdr-rail[data-resizing]){transition:padding-left .18s ease}
+  html[data-kd-theme="light-new"] .kdn-app:has(.kdr-rail[data-resizing])>.kdn-top-nav{transition:margin-left .18s ease}
+  html[data-kd-theme="light-new"] .kdn-app .kdr-rail[data-resizing]{transition:width .18s ease}
 }
 
 @media(max-width:760px) {

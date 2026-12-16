@@ -32,7 +32,8 @@ const PRINT_CSS = `
   body>.ln-min-report .ln-min-summary {padding:3mm 4mm;background:#edf5f5;border-radius:2mm;margin:4mm 0;break-inside:avoid}
   body>.ln-min-report table {border-collapse:collapse;width:100%;table-layout:auto;min-width:0;font:inherit;font-size:9pt;margin:2mm 0}
   body>.ln-min-report thead {display:table-header-group}
-  body>.ln-min-report tr {break-inside:avoid}
+  body>.ln-min-report tr,body>.ln-min-report .ln-students tbody {break-inside:avoid}
+  body>.ln-min-report .ln-students tbody+tbody tr:first-child > * {border-top:1.2pt solid #6c8798}
   body>.ln-min-report :is(th,td) {padding:1.6mm 1.3mm;white-space:normal;overflow-wrap:anywhere;border:.55pt solid #9eb1c1;text-align:center;vertical-align:middle}
   body>.ln-min-report th {background:#e6eff4}
   body>.ln-min-report :is(button,em) {display:inline;border:none;padding:0;font:inherit;color:inherit;box-shadow:none;background:none}

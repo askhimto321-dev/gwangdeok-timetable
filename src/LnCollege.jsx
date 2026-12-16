@@ -201,14 +201,21 @@ export function useCollegeCompare(context="") {
 }
 
 const countPerPage=8;
-export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption}) {
+export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption, statusFor}) {
   const light = useLightCollege();
   const [detail,setDetail] = useState(false);
   const [page,setPage] = useState(0);
   const [query,setQuery] = useState("");
   const compare=useCollegeCompare();
+  const [filter,setFilter]=useState("");
   if (!light || !rows.length) return null;
-  const filtered=query ? rows.filter(row=>[row.university,row.department,row.track].join(" ").includes(query.trim())) : rows;
+  const searched=query ? rows.filter(row=>[row.university,row.department,row.track,row.admissionType].join(" ").includes(query.trim())) : rows;
+  const filters=[["","전체"],["satisfied","충족"],["unsatisfied","미충족"],["no-minimum","최저 없음"],["other","확인 필요"]];
+  const bucket=row=>{
+    const status=statusFor?.(row);
+    return ["satisfied","unsatisfied","no-minimum"].includes(status)?status:"other";
+  };
+  const filtered=statusFor && filter ? searched.filter(row=>bucket(row)===filter) : searched;
   const index=Math.min(page, Math.max(0,Math.ceil(filtered.length/countPerPage)-1));
   const first=index*countPerPage;
   const selected=detail && typeof detail==="object" && rows.find(row=>
@@ -221,6 +228,10 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
       {!admission && <input type="search" aria-label="관심 대학 검색" placeholder="대학·학과·전형 검색" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>}
       <div className="ln-college-actions"><button type="button" onClick={()=>setDetail(true)}>목록 + 상세</button>{compare.actions}</div>
     </header>
+    {statusFor && !compare.grid && <div className="ln-min-filter" role="group" aria-label="수능 최저 모의 판정 필터">
+      <b>수능 최저</b>{filters.map(([id,label])=><button key={id} data-kdn-bare type="button" aria-pressed={filter===id}
+        onClick={()=>{setFilter(id);setPage(0);}}>{label} <span>{id?searched.filter(row=>bucket(row)===id).length:searched.length}</span></button>)}
+    </div>}
     {compare.grid || <><div className="ln-college-scroll" tabIndex={0} role="region" aria-label={caption+" 표"}>
       <table><thead><tr><th>비교</th><th>대학</th><th>모집단위</th><th>전형</th>
         {admission ? <><th>지역</th><th>반영 과목</th></> : <><th>50% 컷</th><th>70% 컷</th></>}
@@ -238,7 +249,7 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
           <td>{item.fields["수능 최저"]}</td><td><span className={"ln-judge "+item.status}>{item.fields["모의 판정"]}</span></td>
           {onFavorite && <td><button type="button" aria-label={row.university+" 관심 저장"} aria-pressed={chosen} onClick={()=>onFavorite(row)}><Star size={15} fill={chosen?"currentColor":"none"}/></button></td>}
         </tr>;
-      })}</tbody></table>
+      })}{!filtered.length && <tr><td colSpan={onFavorite?9:8}>조건에 맞는 대학이 없습니다. 검색어나 판정을 바꿔 보세요.</td></tr>}</tbody></table>
     </div><footer><span>{filtered.length ? first+1 : 0}–{Math.min(filtered.length,first+countPerPage)} / {filtered.length}건</span>
       {filtered.length>countPerPage && <><button type="button" disabled={!index} onClick={()=>setPage(index-1)}>이전</button>
       <button type="button" disabled={first+countPerPage>=filtered.length} onClick={()=>setPage(index+1)}>다음</button></>}

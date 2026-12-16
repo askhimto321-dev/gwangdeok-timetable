@@ -4,7 +4,7 @@ import { scoreBins } from "./scoreBins.js";
 
 const scoreText = (v, digits = 1) => v == null || !Number.isFinite(+v) ? "—" : Number(v).toFixed(digits);
 
-function Distribution({ rows, maxScore, combined, average, digits, gradeFilter }) {
+function Distribution({ rows, maxScore, combined, average, digits, gradeFilter, nine }) {
   const [active, setActive] = useState(null);
   const bins = scoreBins(rows, maxScore, combined);
   const peak = Math.max(1, ...bins.map(b => b.count));
@@ -14,7 +14,8 @@ function Distribution({ rows, maxScore, combined, average, digits, gradeFilter }
     const parts = Object.entries(bin.byGrade).map(([g, n]) => `${+g ? g + "등급" : "미지정"} ${n}명`);
     return [`${bin.lo}점 이상 ${bin.hi}점 ${i === 9 ? "이하" : "미만"}`, `총 ${bin.count}명`, ...parts].join(" · ");
   };
-  return <section className="so-distribution" aria-label="점수 분포">
+  return <section className="so-distribution" aria-label="점수 분포"
+    style={selected ? { "--selected-grade": `var(--${nine ? "n" : "q"}${gradeFilter})` } : undefined}>
     <div className="so-heading"><strong>점수 분포</strong>
       <span className="so-series">{selected ? `${gradeFilter}등급 인원` : "학생 수"}</span>
       <span className="so-mean">평균 {scoreText(average, digits)}점</span>
@@ -69,16 +70,17 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
               const current = gradeFilter === String(item.grade);
               const note = `${item.grade}등급 · 기준 ${item.target}명 · 실제 ${item.count}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""}`;
               return <button type="button" className="so-cols" data-kdn-bare key={item.grade} aria-pressed={current}
+                style={{ "--grade": `var(--${nine ? "n" : "q"}${item.grade})`, "--share": `${pct}%` }}
                 onClick={() => onGrade(current ? "all" : String(item.grade))} title={note}
                 aria-label={`${note} · 최저점 ${scoreText(item.min,2)} · ${pct}% · ${current ? "선택 해제" : "학생 보기"}`}>
-                <span style={{ "--grade": `var(--${nine ? "n" : "q"}${item.grade})` }}>{item.grade}</span>
-                <b>{scoreText(item.min,2)}</b><span>{item.count}명{diff ? <sup title={note}>{diff > 0 ? "+" : "−"}{Math.abs(diff)}</sup> : null}</span><span>{pct}%</span>
+                <span>{item.grade}</span>
+                <b>{scoreText(item.min,2)}</b><span>{item.count}명{diff ? <sup title={note}>{diff > 0 ? "+" : "−"}{Math.abs(diff)}</sup> : null}</span><span className="so-pct">{pct}%</span>
               </button>;
             })}
           </div>)}
         </div>}
       </section>
-      {total > 0 && <Distribution {...{ rows, combined, maxScore, average: stats.average, digits, gradeFilter }}/>}
+      {total > 0 && <Distribution {...{ rows, combined, maxScore, average: stats.average, digits, gradeFilter, nine }}/>}
       {achievements && <section className="so-ach">
         <strong>성취도 <small>{achievementLabel}</small></strong>
         {achievements.map(item => <div key={item.label}><b>{item.label}</b><span><i style={{ width: `${item.count / peak * 100}%` }}/></span>{item.count}명</div>)}

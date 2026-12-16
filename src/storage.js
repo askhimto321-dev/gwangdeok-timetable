@@ -99,66 +99,87 @@ const backupIndexId = key => `__bkindex__${key}`;
 const BACKUP_KEYS_DOC = "__bkkeys__";
 const lastBackupAt = new Map();
 
-async function readBackupIndex(key) {
-  const snap = await withTimeout(getDoc(doc(db, COLLECTION, backupIndexId(key))), 15000, "백업 목록 읽기");
+function parseList(snap, label, valid) {
   if (!snap.exists()) return [];
-  try { const list = JSON.parse(snap.data()?.value || "[]"); return Array.isArray(list) ? list : []; } catch { return []; }
+  try {
+    const list = JSON.parse(snap.data()?.value);
+    if (Array.isArray(list) && list.every(valid)) return list;
+  } catch { /* 깨진 색인을 빈 목록으로 덮지 않습니다. */ }
+  throw new Error(`${label} 형식을 확인할 수 없습니다.`);
 }
-// previous: 덮어쓰기 전 원본 키 문서 내용. 백업을 남겼으면(분할 자료면 조각을 넘겨받았으면) true.
+const backupRows = (snap, key) => parseList(snap, "백업 목록", item =>
+  typeof item?.id === "string" && item.id.startsWith(`__bk__${key}__`) && Number.isFinite(Date.parse(item.at)));
+const backupKeys = snap => parseList(snap, "백업 자료 목록", key => typeof key === "string" && !!key);
+
+// 복원 시에는 이 쓰기들을 원본 교체와 같은 트랜잭션에 넣습니다.
+// 일반 백업도 같은 색인을 읽고 갱신하므로 동시 저장이 복원 직전본을 목록에서 지우지 않습니다.
+async function stageBackup(transaction, key, previous, force) {
+  const indexDoc = doc(db, COLLECTION, backupIndexId(key));
+  const index = backupRows(await transaction.get(indexDoc), key);
+  const latest = index.reduce((max, item) => Math.max(max, Date.parse(item.at)), 0);
+  const now = Date.now();
+  if (!force && now - latest < BACKUP_INTERVAL_MS) {
+    // 두 창이 같은 원본을 교체했다면 다른 창이 이미 보관한 조각을 삭제하면 안 됩니다.
+    const retained = previous.chunked && index.some(row => row.chunked && row.batchId === previous.batchId);
+    return retained ? { now: latest, kept: index, removed: [] } : null;
+  }
+
+  const keysDoc = doc(db, COLLECTION, BACKUP_KEYS_DOC);
+  const keys = backupKeys(await transaction.get(keysDoc));
+  const at = new Date(now).toISOString();
+  const id = `__bk__${key}__${newBatchId()}`;
+  const entry = { id, at, chunked: !!previous.chunked, bytes: Number(previous.byteLength) || 0, sourceAt: previous.updatedAt || "" };
+  if (previous.chunked) Object.assign(entry, { batchId: previous.batchId, chunks: Number(previous.chunks) || 0 });
+  const { kept, removed } = pruneBackups([entry, ...index], now);
+  if (!kept.includes(entry)) throw new Error("백업 시각을 확인할 수 없습니다.");
+  const contents = entry.chunked
+    ? { batchId: entry.batchId, chunks: entry.chunks, encoding: previous.encoding || "base64-utf8" }
+    : { value: previous.value };
+  transaction.set(doc(db, COLLECTION, id), { ...contents, backupOf: key, chunked: entry.chunked, byteLength: entry.bytes, createdAt: at, sourceAt: entry.sourceAt });
+  transaction.set(indexDoc, { value: JSON.stringify(kept), chunked: false, updatedAt: at });
+  if (!keys.includes(key)) transaction.set(keysDoc, { value: JSON.stringify([...keys, key].sort()), chunked: false, updatedAt: at });
+  return { now, kept, removed };
+}
+
+async function finishBackup(key, result) {
+  lastBackupAt.set(key, result.now);
+  await Promise.all(result.removed.map(async item => {
+    await deleteDoc(doc(db, COLLECTION, item.id)).catch(() => null);
+    if (item.chunked && !result.kept.some(k => k.batchId === item.batchId)) await removeChunkBatch(key, item);
+  }));
+}
+
 async function backupPrevious(key, previous) {
   if (!previous || BACKUP_SKIP.test(key)) return false;
   if (!previous.chunked && typeof previous.value !== "string") return false;
-  const now = Date.now();
-  if (now - (lastBackupAt.get(key) || 0) < BACKUP_INTERVAL_MS) return false;
+  if (!previous.chunked && Date.now() - (lastBackupAt.get(key) || 0) < BACKUP_INTERVAL_MS) return false;
   try {
-    const at = new Date(now).toISOString();
-    const id = `__bk__${key}__${now.toString(36)}`;
-    const entry = previous.chunked
-      ? { id, at, bytes: Number(previous.byteLength) || 0, chunked: true, batchId: previous.batchId, chunks: Number(previous.chunks) || 0, sourceAt: previous.updatedAt || "" }
-      : { id, at, bytes: Number(previous.byteLength) || 0, chunked: false, sourceAt: previous.updatedAt || "" };
-    let index = await readBackupIndex(key);
-    const latest = index.reduce((max, item) => Math.max(max, Date.parse(item.at || 0) || 0), 0);
-    if (now - latest < BACKUP_INTERVAL_MS) { lastBackupAt.set(key, latest); return false; }
-    await withTimeout(setDoc(doc(db, COLLECTION, id), previous.chunked
-      ? { backupOf: key, chunked: true, encoding: previous.encoding || "base64-utf8", batchId: previous.batchId, chunks: entry.chunks, byteLength: entry.bytes, createdAt: at, sourceAt: entry.sourceAt }
-      : { backupOf: key, chunked: false, value: previous.value, byteLength: entry.bytes, createdAt: at, sourceAt: entry.sourceAt }), 30000, "백업 저장");
-    const { kept, removed } = pruneBackups([entry, ...index]);
-    await withTimeout(setDoc(doc(db, COLLECTION, backupIndexId(key)), { value: JSON.stringify(kept), chunked: false, updatedAt: at }), 15000, "백업 목록 저장");
-    lastBackupAt.set(key, now);
-    // 오래된 백업 정리(분할 백업은 조각까지)
-    await Promise.all(removed.map(async item => {
-      await deleteDoc(doc(db, COLLECTION, item.id)).catch(() => null);
-      if (item.chunked) await removeChunkBatch(key, { chunked: true, batchId: item.batchId, chunks: item.chunks });
-    }));
-    // 백업이 있는 자료 이름 목록(관리자 화면용)
-    runTransaction(db, async transaction => {
-      const target = doc(db, COLLECTION, BACKUP_KEYS_DOC);
-      const snap = await transaction.get(target);
-      let keys = [];
-      try { keys = JSON.parse(snap.exists() ? snap.data()?.value || "[]" : "[]"); } catch { keys = []; }
-      if (keys.includes(key)) return;
-      transaction.set(target, { value: JSON.stringify([...keys, key].sort()), chunked: false, updatedAt: at });
-    }).catch(() => null);
+    const result = await runTransaction(db, tx => stageBackup(tx, key, previous, false));
+    if (!result) return false;
+    await finishBackup(key, result);
     return true;
   } catch (error) {
     console.warn("backup skipped", key, error);
-    return false;
+    // 색인을 확인하지 못했으면 백업이 참조할 수 있는 조각은 유지합니다.
+    return !!previous.chunked;
   }
 }
 export async function listBackupKeys() {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, BACKUP_KEYS_DOC)), 15000, "백업 목록 읽기");
-  try { return snap.exists() ? JSON.parse(snap.data()?.value || "[]") : []; } catch { return []; }
+  return backupKeys(snap);
 }
 export async function listBackups(key) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
-  return (await readBackupIndex(key)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const snap = await withTimeout(getDoc(doc(db, COLLECTION, backupIndexId(key))), 15000, "백업 목록 읽기");
+  return backupRows(snap, key).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 export async function readBackup(key, entry) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, entry.id)), 20000, "백업 읽기");
   if (!snap.exists()) throw new Error("백업 문서를 찾지 못했습니다.");
   const data = snap.data();
+  if (data.backupOf !== key) throw new Error("선택한 자료와 백업이 일치하지 않습니다. 목록을 다시 불러오세요.");
   if (!data.chunked) return JSON.parse(data.value);
   const parts = await withTimeout(Promise.all(Array.from({ length: Number(data.chunks) || 0 }, (_, index) => getDoc(doc(db, COLLECTION, chunkDocumentId(key, data.batchId, index))))), 60000, "백업 조각 읽기");
   const bytes = parts.map((part, index) => { if (!part.exists()) throw new Error(`백업 조각 ${index + 1} 누락`); return base64ToBytes(part.data()?.data || ""); });
@@ -172,7 +193,8 @@ export async function readBackup(key, entry) {
 export async function listSnapshots() {
   await ensureStorageIdentity();
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, "__snapindex__")), 15000, "스냅샷 목록 읽기");
-  try { const list = JSON.parse(snap.exists() ? snap.data()?.value || "[]" : "[]"); return Array.isArray(list) ? list.sort((a, b) => String(b.id).localeCompare(String(a.id))) : []; } catch { return []; }
+  return parseList(snap, "스냅샷 목록", item => typeof item?.id === "string" && Array.isArray(item.keys)
+    && item.keys.every(k => typeof k?.key === "string" && !!k.key)).sort((a, b) => b.id.localeCompare(a.id));
 }
 const snapDocId = (snapId, key) => `__snap__${snapId}__${key}`;
 export async function readSnapshotValue(snapId, meta) {
@@ -181,6 +203,7 @@ export async function readSnapshotValue(snapId, meta) {
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, snapDocId(snapId, key))), 20000, "스냅샷 읽기");
   if (!snap.exists()) throw new Error(`스냅샷에 ${key} 자료가 없어요.`);
   const data = snap.data();
+  if (data.snapOf !== key || (meta.updatedAt && meta.updatedAt !== data.updatedAt)) throw new Error("선택한 자료와 백업이 일치하지 않습니다. 목록을 다시 불러오세요.");
   if (!data.chunked) return JSON.parse(data.value);
   const parts = await withTimeout(Promise.all(Array.from({ length: Number(data.chunks) || 0 }, (_, index) => getDoc(doc(db, COLLECTION, snapDocId(snapId, chunkDocumentId(key, data.batchId, index)))))), 60000, "스냅샷 조각 읽기");
   const bytes = parts.map((part, index) => { if (!part.exists()) throw new Error(`스냅샷 조각 ${index + 1} 누락`); return base64ToBytes(part.data()?.data || ""); });
@@ -192,15 +215,13 @@ export async function readSnapshotValue(snapId, meta) {
 // 스냅샷 내용으로 되돌리기(지금 내용은 저장 과정에서 자동 백업으로 남아요)
 export async function restoreSnapshotKey(snapId, meta) {
   const value = await readSnapshotValue(snapId, meta);
-  lastBackupAt.delete(meta.key);
-  return writeStorage(meta.key, value);
+  return updateStorage(meta.key, undefined, () => value, { requireLoaded: true, backupBeforeRestore: true });
 }
 // 되돌리기: 백업 내용을 다시 저장합니다(지금 내용은 그 저장 과정에서 또 백업됨).
 export async function restoreBackup(key, entry) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const value = await readBackup(key, entry);
-  lastBackupAt.delete(key);
-  return writeStorage(key, value);
+  return updateStorage(key, undefined, () => value, { requireLoaded: true, backupBeforeRestore: true });
 }
 
 const failedReadKeys = new Set();
@@ -321,7 +342,7 @@ async function writeStorageRaw(key, value) {
 // 여러 선생님이 같이 쓰는 자료: 화면의 옛 사본이 아니라 저장소의 최신 값에 고쳐 넣어요.
 // 650KB가 넘으면 조각으로 나눠 저장해요(조각을 먼저 올리고, 목록만 트랜잭션으로 바꿔 그사이 저장된 내용을 덮지 않아요).
 // requireLoaded: 화면이 그 자료를 다 불러오지 못했으면 저장하지 않아요.
-async function updateStorageRaw(key, fallback, updater, { requireLoaded = false } = {}) {
+async function updateStorageRaw(key, fallback, updater, { requireLoaded = false, backupBeforeRestore = false } = {}) {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const blocked = requireLoaded ? blockedReason(key) : "";
   if (blocked) return { ok: false, error: blocked };
@@ -342,19 +363,24 @@ async function updateStorageRaw(key, fallback, updater, { requireLoaded = false 
       batches.push({ chunked: true, batchId, chunks: Math.ceil(bytes.length / CHUNK_RAW_BYTES) });
       manifest = await writeChunkBatch(key, bytes, batchId);
     }
+    // 백업 기록 하나라도 실패하면 원본도 바뀌지 않습니다. 복원은 30분 간격을 적용하지 않습니다.
+    const checkpoint = data && backupBeforeRestore ? await stageBackup(transaction, key, data, true) : null;
     transaction.set(target, manifest);
-    return { value, changed: true, previous: data, batchId: manifest.batchId || "" };
+    return { value, changed: true, previous: data, batchId: manifest.batchId || "", checkpoint };
   });
   try {
     let result = null;
     for (let tries = 1; !result; tries += 1) {
       try { result = await attempt(); } catch (error) { if (!error?.chunkMissing || tries >= CHUNK_READ_TRIES) throw error; }
     }
-    const { previous, batchId, ...rest } = result;
+    const { previous, batchId, checkpoint, ...rest } = result;
     // 정리는 저장 뒤에 따로: 이전 값 백업, 안 쓰는 조각 지우기
     (async () => {
-      const kept = result.changed && previous ? await backupPrevious(key, previous) : false;
-      if (result.changed && previous?.chunked && !kept) await removeChunkBatch(key, previous);
+      if (checkpoint) await finishBackup(key, checkpoint);
+      else if (result.changed && previous) {
+        const kept = await backupPrevious(key, previous);
+        if (previous.chunked && !kept) await removeChunkBatch(key, previous);
+      }
       await Promise.all(batches.filter(batch => batch.batchId !== batchId).map(batch => removeChunkBatch(key, batch)));
     })().catch(() => null);
     return { ok: true, ...rest };

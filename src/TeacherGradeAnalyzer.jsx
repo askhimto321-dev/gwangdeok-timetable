@@ -1126,7 +1126,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   }));
   const clearWrittenPart = (id, part) => setWritten(current => current.map(item => item.id === id ? removeWrittenPart(item, part) : item));
   const pickWrittenFile = (id, part = "") => { writtenPartTargetRef.current = { id, part }; writtenPartInputRef.current?.click(); };
-  const writtenPartsEditor = item => <WrittenPartsEditor item={item} readOnly={readOnlyWorkspace} onToggle={() => toggleWrittenSplit(item.id)} onSplit={patch => updateWrittenSplit(item.id, patch)} onPick={part => pickWrittenFile(item.id, part)} onClear={part => clearWrittenPart(item.id, part)} />;
+  const writtenPartsEditor = item => <WrittenPartsEditor inline={lightNew} item={item} readOnly={readOnlyWorkspace} onToggle={() => toggleWrittenSplit(item.id)} onSplit={patch => updateWrittenSplit(item.id, patch)} onPick={part => pickWrittenFile(item.id, part)} onClear={part => clearWrittenPart(item.id, part)} />;
+  const plannedPartsEditor = item => <PlannedSplitEditor inline={lightNew} item={item} readOnly={readOnlyWorkspace} onToggle={() => togglePlannedSplit(item)} onSplit={patch => updatePlannedSplit(item, patch)} />;
   const togglePlannedSplit = item => updatePlannedWritten(item.id, item.split ? { split: null, maxScore: item.split.mcMax + item.split.essayMax } : { split: defaultWrittenSplit(item.maxScore), maxScore: 100 });
   const updatePlannedSplit = (item, patch) => {
     const next = { ...item.split, ...patch };
@@ -2020,8 +2021,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           <div className="kdn-cc-cols">
             <section className="kdn-cc-sec is-w"><h4><span className="dot" />지필평가<span className="sum">{weightTotal.written}%</span></h4>
               <div className="kdn-cc-row is-hd" aria-hidden="true"><span>정기시험</span><span>만점</span><span>상태</span><span>반영비율</span><span /></div>
-              {sortedWritten.map(item => <React.Fragment key={item.id}><div className="kdn-cc-row"><div className="nm"><b>{item.title}</b></div><div className="mx">{isSplitWritten(item) ? `객${item.split.mcMax}+논${item.split.essayMax}=${item.maxScore}` : `${item.maxScore}점`}</div><div className="stt">{isSplitWritten(item) && item.essayPending ? <span className="tag is-plan">논술형 미입력</span> : <span className="tag is-ok">성적 등록</span>}</div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={item.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updateWrittenWeight(item.id, event.target.value)} aria-label={`${item.title} 반영비율`} />%</label><button type="button" className="kdn-cc-x" title="이 시험 제거" aria-label={`${item.title} 제거`} disabled={readOnlyWorkspace} onClick={() => removeWritten(item.id)}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button></div>{writtenPartsEditor(item)}</React.Fragment>)}
-              {plannedWritten.map(item => <React.Fragment key={item.id}><div className="kdn-cc-row is-planned"><div className="nm"><input className="kdn-cc-name" type="text" value={item.title || ""} disabled={readOnlyWorkspace} onChange={event => updatePlannedWritten(item.id, { title: event.target.value })} aria-label="예정 시험 이름" /></div><div className="mx"><label className="kdn-cc-max"><input type="number" min="1" step="1" value={item.maxScore ?? 100} disabled={readOnlyWorkspace || !!item.split} onChange={event => updatePlannedWritten(item.id, { maxScore: asNumber(event.target.value) ?? 100 })} aria-label="만점" />점</label></div><div className="stt"><span className="tag is-plan">예정</span></div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={item.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updatePlannedWritten(item.id, { weight: asNumber(event.target.value) ?? 0 })} aria-label="예정 시험 반영비율" />%</label><button type="button" className="kdn-cc-x" title="예정 시험 제거" aria-label="예정 시험 제거" disabled={readOnlyWorkspace} onClick={() => removePlannedWritten(item.id)}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button></div><PlannedSplitEditor item={item} readOnly={readOnlyWorkspace} onToggle={() => togglePlannedSplit(item)} onSplit={patch => updatePlannedSplit(item, patch)} /></React.Fragment>)}
+              {sortedWritten.map(item => <React.Fragment key={item.id}><div className="kdn-cc-row"><div className="nm"><b>{item.title}</b>{lightNew && !isSplitWritten(item) && writtenPartsEditor(item)}</div><div className="mx">{!lightNew && isSplitWritten(item) ? `객${item.split.mcMax}+논${item.split.essayMax}=${item.maxScore}` : `${item.maxScore}점`}</div><div className="stt">{isSplitWritten(item) && item.essayPending ? <span className="tag is-plan">논술형 미입력</span> : <span className="tag is-ok">성적 등록</span>}</div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={item.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updateWrittenWeight(item.id, event.target.value)} aria-label={`${item.title} 반영비율`} />%</label><button type="button" className="kdn-cc-x" title="이 시험 제거" aria-label={`${item.title} 제거`} disabled={readOnlyWorkspace} onClick={() => removeWritten(item.id)}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button></div>{(!lightNew || isSplitWritten(item)) && writtenPartsEditor(item)}</React.Fragment>)}
+              {plannedWritten.map(item => <React.Fragment key={item.id}><div className="kdn-cc-row is-planned"><div className="nm"><input className="kdn-cc-name" type="text" value={item.title || ""} disabled={readOnlyWorkspace} onChange={event => updatePlannedWritten(item.id, { title: event.target.value })} aria-label="예정 시험 이름" />{lightNew && !item.split && plannedPartsEditor(item)}</div><div className="mx"><label className="kdn-cc-max"><input type="number" min="1" step="1" value={item.maxScore ?? 100} disabled={readOnlyWorkspace || !!item.split} onChange={event => updatePlannedWritten(item.id, { maxScore: asNumber(event.target.value) ?? 100 })} aria-label="만점" />점</label></div><div className="stt"><span className="tag is-plan">예정</span></div><label className="kdn-cc-inp"><input type="number" min="0" max="100" step="0.01" value={item.weight ?? 0} disabled={readOnlyWorkspace} onChange={event => updatePlannedWritten(item.id, { weight: asNumber(event.target.value) ?? 0 })} aria-label="예정 시험 반영비율" />%</label><button type="button" className="kdn-cc-x" title="예정 시험 제거" aria-label="예정 시험 제거" disabled={readOnlyWorkspace} onClick={() => removePlannedWritten(item.id)}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button></div>{(!lightNew || item.split) && plannedPartsEditor(item)}</React.Fragment>)}
               {!sortedWritten.length && !plannedWritten.length && <p className="kdn-cc-empty">지필평가 파일을 올리거나 예정 시험을 추가하세요.</p>}
               {!readOnlyWorkspace && <button type="button" className="kdn-cc-add" onClick={addPlannedWritten}>＋ 예정 시험 추가</button>}
             </section>
@@ -2238,7 +2239,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {newUi && activeView !== "minimum" && resultLook === "list" ? <ResultListDetail rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} order={rowSort} />
           : !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>
-            {activeView === "combined" ? <CombinedTable rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rows={filteredRows} assessment={selectedWritten} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
+            {activeView === "combined" ? <CombinedTable rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rows={filteredRows} assessment={selectedWritten} comparison={lightNew ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}
           </div>{!lightNew && resultPanel}</div>
         </>}
@@ -2372,7 +2373,7 @@ function ForecastHistogram({ compact = false, preview = false, scores = [], now 
   return <div className="fc-hist" ref={ref}>
     <svg width={w} height={H + (compact && !labeled.some(p => p.row) ? 30 : 52)} role="img" aria-label={`예상 점수 분포. ${zones.map(z => `${z.g}등급 ${z.n}명`).join(", ")}`}>
       <defs>
-        {C.map((col, i) => <linearGradient key={`zg${i}`} id={`${gid}z${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 0 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 0.2 }} /></linearGradient>)}
+        {C.map((col, i) => <linearGradient key={`zg${i}`} id={`${gid}z${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 0 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: compact ? 0.065 : 0.2 }} /></linearGradient>)}
         {C.map((col, i) => <linearGradient key={`bg${i}`} id={`${gid}b${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 1 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 0.5 }} /></linearGradient>)}
         {C.map((col, i) => <linearGradient key={`sg${i}`} id={`${gid}s${i}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" style={{ stopColor: col, stopOpacity: 0.3 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 1 }} /></linearGradient>)}
       </defs>
@@ -2392,7 +2393,7 @@ function ForecastHistogram({ compact = false, preview = false, scores = [], now 
             if (!n) return null;
             const foot = y(base);
             base += n;
-            return <rect key={g} className="fc-stack" x={i*bw+gap} width={bw-2*gap} y={y(base)} height={foot-y(base)} style={{fill:C[g]}}>
+            return <rect key={g} className="fc-stack" x={i*bw+gap} width={bw-2*gap} y={y(base)} height={foot-y(base)} style={{fill:C[g]}} stroke="white" strokeWidth={foot-y(base) >= 4 ? 1 : 0}>
               <title>{`${interval} · ${g+1}등급 ${n}명 · 총 ${total}명`}</title>
             </rect>;
           })}
@@ -2538,11 +2539,17 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
         </div>)}</div>}
         {preview ? <div className="fc-sub"><h4>산출 대상 {total}명</h4><span>제외 {rows.length - total}명 · 가상 점수 {filledN}칸</span></div> : <>
         <div className="fc-sub"><h4>예상 성취도</h4><span>{!lightNew && <>학생 {total}명{!real.length ? "(가상)" : ""} · 예상 평균 {formatScore(avg, 1)}점 · </>}가상 점수 {filledN}칸</span></div>
-        <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label}${achRange(item.label) ? ` (${achRange(item.label)})` : ""} ${item.count}명`}>{item.count / Math.max(1, total) > 0.08 ? `${item.label} ${item.count}` : item.count / Math.max(1, total) > 0.04 ? item.label : ""}</span> : null)}</div>
+        {!lightNew && <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label}${achRange(item.label) ? ` (${achRange(item.label)})` : ""} ${item.count}명`}>{item.count / Math.max(1, total) > 0.08 ? `${item.label} ${item.count}` : item.count / Math.max(1, total) > 0.04 ? item.label : ""}</span> : null)}</div>}
         <table className="fc-achtab"><thead><tr><th scope="col">성취도</th>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <th key={item.label} scope="col" className={`a${item.label === "미도달" ? "x" : index}`}>{item.label}</th>)}</tr></thead>
           <tbody><tr><th scope="row">기준</th>{[...achRows].reverse().map(item => <td key={item.label}>{achRange(item.label) || "-"}</td>)}</tr>
             <tr><th scope="row">인원</th>{[...achRows].reverse().map(item => <td key={item.label}><b>{item.count}</b>명</td>)}</tr>
-            <tr><th scope="row">비율</th>{[...achRows].reverse().map(item => <td key={item.label}>{(total ? (item.count / total) * 100 : 0).toFixed(1)}%</td>)}</tr></tbody></table>
+            <tr><th scope="row">비율</th>{[...achRows].reverse().map(item => {
+              const rate = total ? (item.count / total) * 100 : 0;
+              return <td key={item.label}>
+                {rate.toFixed(1)}%
+                {lightNew && <div className="tg-ach-rate" aria-hidden="true"><i style={{ width: `${rate}%` }} /></div>}
+              </td>;
+            })}</tr></tbody></table>
         </>}
       </section>
     </div>}
@@ -2804,19 +2811,19 @@ function SplitMaxInput({ value, onCommit, disabled, label }) {
     onBlur={event => { if (Number(event.target.value) !== Number(value)) onCommit(event.target.value); }}
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
 }
-function WrittenPartsEditor({ item, readOnly, onToggle, onSplit, onPick, onClear }) {
+function WrittenPartsEditor({ inline, item, readOnly, onToggle, onSplit, onPick, onClear }) {
   if (!isSplitWritten(item)) return <div className="tg-wp-links" style={wp.links}>
-    <button type="button" style={wp.link} disabled={readOnly} onClick={onToggle} title="객관식 파일을 먼저 반영하고 논술형(서술형) 파일은 나중에 올립니다">＋ 객관식·논술형 나누기</button>
-    <button type="button" style={wp.link} disabled={readOnly} onClick={() => onPick("")}>파일 바꾸기</button>
+    <button type="button" style={wp.link} disabled={readOnly} onClick={onToggle} title="객관식 파일을 먼저 반영하고 논술형(서술형) 파일은 나중에 올립니다">{inline ? "배점 나누기" : "＋ 객관식·논술형 나누기"}</button>
+    <button type="button" style={wp.link} disabled={readOnly} onClick={() => onPick("")}>{inline ? "파일 교체" : "파일 바꾸기"}</button>
   </div>;
   return <div style={wp.box}>
     {["mc", "essay"].map(part => {
       const file = item.parts?.[part];
       const key = part === "mc" ? "mcMax" : "essayMax";
-      return <div key={part} style={wp.row}>
+      return <div key={part} className="tg-written-part" style={wp.row}>
         <span style={wp.label}>{partLabel(part)}</span>
         <label style={wp.max}><SplitMaxInput value={item.split[key]} disabled={readOnly} label={`${partLabel(part)} 배점`} onCommit={value => onSplit({ [key]: value })} />점</label>
-        {file ? <span style={wp.file} title={file.fileName}>{file.fileName}</span> : <span style={wp.empty}>{part === "essay" ? "아직 없음 · 객관식만으로 임시 계산" : "아직 없음"}</span>}
+        {file ? <span style={wp.file} title={file.fileName}>{file.fileName}</span> : <span className="tg-empty-part" style={wp.empty}>{part === "essay" ? "아직 없음 · 객관식만으로 임시 계산" : "아직 없음"}</span>}
         <button type="button" style={file ? wp.btn : wp.primary} disabled={readOnly} onClick={() => onPick(part)}>{file ? "바꾸기" : "파일 올리기"}</button>
         {file && part === "essay" ? <button type="button" style={wp.btn} disabled={readOnly} onClick={() => onClear(part)} title="논술형 점수를 빼고 객관식만으로 계산">빼기</button> : <span />}
       </div>;
@@ -2824,9 +2831,9 @@ function WrittenPartsEditor({ item, readOnly, onToggle, onSplit, onPick, onClear
     <div style={wp.foot}><span>만점 {item.maxScore}점 = 객관식 {item.split.mcMax} + 논술형 {item.split.essayMax}</span><span style={{ flex: 1 }} /><button type="button" style={wp.link} disabled={readOnly} onClick={() => onPick("whole")} title="NEIS 교과목별 일람표처럼 객관식+논술형이 합쳐진 점수 파일로 바꿉니다">합산 파일로 바꾸기</button><button type="button" style={wp.link} disabled={readOnly} onClick={() => { if (!item.parts?.essay || window.confirm("논술형 점수를 빼고 객관식 파일 점수만 시험 점수로 쓸까요?")) onToggle(); }}>나누기 해제</button></div>
   </div>;
 }
-function PlannedSplitEditor({ item, readOnly, onToggle, onSplit }) {
-  if (!item.split) return <div className="tg-wp-links" style={wp.links}><button type="button" style={wp.link} disabled={readOnly} onClick={onToggle}>＋ 객관식·논술형 배점 나누기</button></div>;
-  return <div style={wp.box}><div style={wp.foot}>
+function PlannedSplitEditor({ inline, item, readOnly, onToggle, onSplit }) {
+  if (!item.split) return <div className="tg-wp-links" style={wp.links}><button type="button" style={wp.link} disabled={readOnly} onClick={onToggle} title="객관식·논술형 배점 나누기">{inline ? "배점 나누기" : "＋ 객관식·논술형 배점 나누기"}</button></div>;
+  return <div className="tg-split-plan" style={wp.box}><div style={wp.foot}>
     <label style={wp.max}>객관식 <SplitMaxInput value={item.split.mcMax} disabled={readOnly} label="객관식 배점" onCommit={value => onSplit({ mcMax: value })} />점</label>
     <label style={wp.max}>+ 논술형 <SplitMaxInput value={item.split.essayMax} disabled={readOnly} label="논술형 배점" onCommit={value => onSplit({ essayMax: value })} />점</label>
     <span>· 파일을 올리면 배점에 맞춰 나눠 담고, 논술형은 나중에 올려도 돼요.</span><span style={{ flex: 1 }} />
@@ -2919,8 +2926,21 @@ function EditBtn({ onClick }) {
 function MinimumTable({ rows, settings, minimumSettings, onEdit }) {
   return <><table className="teacher-grade-result-table teacher-grade-minimum-table" style={{...ui.table,minWidth:930}}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th><th className="kdn-hide-new">과목 유형</th><th className="score-head is-r">현재 환산</th><th className="is-m">입력 진행</th><th className="is-m">다음 시험 필요점수</th><th className="is-m">과목 출결</th><th className="is-m">최성보 판정</th><th>빠진 것</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} style={row.minimumStatus === "fail" ? ui.minimumFailRow : row.minimumStatus === "risk" ? ui.minimumRiskRow : undefined}><ClassCell row={row}/><StudentIdentityCells row={row}/><td className="kdn-hide-new"><span style={ui.courseTypeBadge}>{settings.courseType === "common" ? "공통과목" : "선택과목"}</span></td><td className="score-cell"><b>{formatScore(Number(row.weightedWritten || 0)+Number(row.weightedPerformance || 0),2)}</b><small className="kdn-hide-new">{row.completedWeight}% 입력</small></td><td>{row.complete ? <span style={ui.okText}><Check size={12}/>완료</span> : <span className="kdn-prog"><i aria-hidden="true"><b style={{ width: `${Math.max(0, Math.min(100, row.completedWeight))}%` }} /></i>{row.completedWeight}%</span>}</td><td>{settings.courseType === "elective" ? <span style={ui.notApplicable}>적용 안 함</span> : row.needed == null ? "-" : row.needed <= 0 ? <span style={ui.okText}><Check size={12}/>현재 도달</span> : row.needed > Number(minimumSettings.nextExamMax) ? <span style={ui.failText}>미도달 확정</span> : <><b>{row.needed}점 이상</b><small>{minimumSettings.nextExamLabel}</small></>}</td><td><span style={row.attendanceStatus === "미도달" ? ui.failPill : row.attendanceStatus === "도달" ? ui.attendanceOk : ui.checkPill}>{row.attendanceStatus === "확인필요" ? "확인 필요" : row.attendanceStatus}</span></td><td><span style={{...ui.minimumStatusBadge,...(row.minimumStatus === "fail" ? ui.minimumStatusFail : row.minimumStatus === "risk" ? ui.minimumStatusRisk : row.minimumStatus === "reached" ? ui.minimumStatusReached : ui.minimumStatusCheck)}}>{row.minimumLabel}</span>{!(isNewUi() && settings.courseType === "elective") && <small>{row.academicLabel}</small>}</td><td><MissingState missing={row.missing} complete={!row.missing.length}/></td>{onEdit&&<td><button type="button" className="student-row-edit" onClick={()=>onEdit(row)}>수정</button></td>}</tr>)}</tbody></table></>;
 }
-function WrittenTable({ rows, assessment, onEdit }) {
-  return <table className="teacher-grade-result-table is-written" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th><th className="score-head">{assessment?.title || "지필"} 점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="status-head">상태</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""}><ClassCell row={row}/><StudentIdentityCells row={row}/><td className="score-cell"><b>{formatScore(row.score, 1)}</b>{row.recognized && <em className="kdn-recog">인정점</em>}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank || "-"}{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</td><td><GradeBadge grade={row.grade}/></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:row.score == null ? <span style={ui.warnText}>{row.status || "미입력"}{onEdit && <button type="button" className="kdn-recog-btn" onClick={()=>onEdit(row)}>인정점 입력</button>}</span> : row.recognized ? <span className="kdn-recog">결시 · 인정점</span> : <span className="kgr-ok" style={isNewUi() ? undefined : ui.okText} title="정상"><Check size={isNewUi() ? 15 : 12} aria-label="정상" />{isNewUi() ? null : " 정상"}</span>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
+// 필터를 바꿔도 동일 시험 전체 응시자의 평균과 비교합니다.
+function ScoreDifference({ row, stats }) {
+  if (row.excluded || !Number.isFinite(row.score) || !Number.isFinite(stats.average)) return <td>—</td>;
+  const gap = roundTo(row.score - stats.average, 1);
+  const span = Math.max(stats.max - stats.average, stats.average - stats.min, 1);
+  return <td className="tg-gap-cell">
+    <div className="tg-gap-data" data-sign={Math.sign(gap)}>
+      <span aria-hidden="true"><i style={{ width: `${Math.min(50, 50 * Math.abs(gap) / span)}%` }} /></span>
+      <b>{gap > 0 ? "+" : ""}{gap.toFixed(1)}</b>
+    </div>
+  </td>;
+}
+
+function WrittenTable({ rows, assessment, comparison, onEdit }) {
+  return <table className="teacher-grade-result-table is-written" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th><th className="score-head">{assessment?.title || "지필"}<span className="tg-score-unit"> 점수</span></th><th className="rank-head">석차</th><th className="grade-head">등급</th>{comparison && <th className="tg-gap-head">평균 대비{Number.isFinite(comparison.average) && <small> (전체 {formatScore(comparison.average, 1)}점)</small>}</th>}<th className="status-head">상태</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""}><ClassCell row={row}/><StudentIdentityCells row={row}/><td className="score-cell"><b>{formatScore(row.score, 1)}</b>{row.recognized && <em className="kdn-recog">인정점</em>}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank || "-"}{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</td><td><GradeBadge grade={row.grade}/></td>{comparison && <ScoreDifference row={row} stats={comparison}/>}<td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:row.score == null ? <span style={ui.warnText}>{row.status || "미입력"}{onEdit && <button type="button" className="kdn-recog-btn" onClick={()=>onEdit(row)}>인정점 입력</button>}</span> : row.recognized ? <span className="kdn-recog">결시 · 인정점</span> : <span className="kgr-ok" style={isNewUi() ? undefined : ui.okText} title="정상"><Check size={isNewUi() ? 15 : 12} aria-label="정상" />{isNewUi() ? null : " 정상"}</span>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
 }
 
 
