@@ -1,0 +1,212 @@
+/* 화면 전용. 학급표의 title은 정식 과목명, 개인·입력표의 data-tt-subject에는 교실을 제외한 과목명만 들어간다. */
+html[data-kd-theme="light-new"] :is([data-tt-subject*="자율"], [data-tt-subject*="진로"], [data-tt-subject*="창체"], [data-tt-subject*="동아리"], [data-tt-subject*="봉사"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="자율"], [title*="진로"], [title*="창체"], [title*="동아리"], [title*="봉사"]) { --tt-paper: #eff2f6; --tt-ink: #364862; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="인문"], [data-tt-subject*="윤리"], [data-tt-subject*="한국사"], [data-tt-subject*="역사"], [data-tt-subject*="사회"], [data-tt-subject*="지리"], [data-tt-subject*="경제"], [data-tt-subject*="정치"], [data-tt-subject*="법"], [data-tt-subject*="세계"], [data-tt-subject*="동아시아"], [data-tt-subject*="문화"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="인문"], [title*="윤리"], [title*="한국사"], [title*="역사"], [title*="사회"], [title*="지리"], [title*="경제"], [title*="정치"], [title*="법"], [title*="세계"], [title*="동아시아"], [title*="문화"]) { --tt-paper: #fff2d9; --tt-ink: #72450b; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="국어"], [data-tt-subject*="문학"], [data-tt-subject*="독서"], [data-tt-subject*="독작"], [data-tt-subject*="화법"], [data-tt-subject*="작문"], [data-tt-subject*="언어"], [data-tt-subject*="매체"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="국어"], [title*="문학"], [title*="독서"], [title*="독작"], [title*="화법"], [title*="작문"], [title*="언어"], [title*="매체"]) { --tt-paper: #fce9e8; --tt-ink: #842f3a; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="수학"], [data-tt-subject*="대수"], [data-tt-subject*="미적"], [data-tt-subject*="확률"], [data-tt-subject*="기하"], [data-tt-subject*="수Ⅰ"], [data-tt-subject*="수Ⅱ"], [data-tt-subject*="수1"], [data-tt-subject*="수2"], [data-tt-subject*="확통"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="수학"], [title*="대수"], [title*="미적"], [title*="확률"], [title*="기하"], [title*="수Ⅰ"], [title*="수Ⅱ"], [title*="수1"], [title*="수2"], [title*="확통"]) { --tt-paper: #e5efff; --tt-ink: #1d498a; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="영어"], [data-tt-subject*="English"], [data-tt-subject*="영미"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="영어"], [title*="English"], [title*="영미"]) { --tt-paper: #e3f5e9; --tt-ink: #145636; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="물리"], [data-tt-subject*="화학"], [data-tt-subject*="생명"], [data-tt-subject*="지구"], [data-tt-subject*="과학"], [data-tt-subject*="역학"], [data-tt-subject*="에너지"], [data-tt-subject*="물질"], [data-tt-subject*="우주"], [data-tt-subject*="행성"], [data-tt-subject*="천체"], [data-tt-subject*="생태"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="물리"], [title*="화학"], [title*="생명"], [title*="지구"], [title*="과학"], [title*="역학"], [title*="에너지"], [title*="물질"], [title*="우주"], [title*="행성"], [title*="천체"], [title*="생태"]) { --tt-paper: #e0f4f7; --tt-ink: #0f5061; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="체육"], [data-tt-subject*="운동"], [data-tt-subject*="스포츠"], [data-tt-subject*="스문"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="체육"], [title*="운동"], [title*="스포츠"], [title*="스문"]) { --tt-paper: #eee9ff; --tt-ink: #533a86; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="미술"], [data-tt-subject*="음악"], [data-tt-subject*="예술"], [data-tt-subject*="연극"], [data-tt-subject*="디자인"], [data-tt-subject*="미창"], [data-tt-subject*="연주"], [data-tt-subject*="창작"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="미술"], [title*="음악"], [title*="예술"], [title*="연극"], [title*="디자인"], [title*="미창"], [title*="연주"], [title*="창작"]) { --tt-paper: #fbe9f4; --tt-ink: #82335d; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="정보"], [data-tt-subject*="기술"], [data-tt-subject*="가정"], [data-tt-subject*="프로그래밍"], [data-tt-subject*="인공지능"], [data-tt-subject*="데이터"], [data-tt-subject*="코딩"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="정보"], [title*="기술"], [title*="가정"], [title*="프로그래밍"], [title*="인공지능"], [title*="데이터"], [title*="코딩"]) { --tt-paper: #e9eef9; --tt-ink: #344b7c; }
+html[data-kd-theme="light-new"] :is([data-tt-subject*="일본"], [data-tt-subject*="중국"], [data-tt-subject*="독일"], [data-tt-subject*="프랑스"], [data-tt-subject*="스페인"], [data-tt-subject*="한문"], [data-tt-subject*="외국"]),
+html[data-kd-theme="light-new"] .kdz-week td:is([title*="일본"], [title*="중국"], [title*="독일"], [title*="프랑스"], [title*="스페인"], [title*="한문"], [title*="외국"]) { --tt-paper: #eff5df; --tt-ink: #435922; }
+
+/* 개인 시간표. 셀 사이의 선은 1픽셀, 교시와 점심 경계는 2픽셀로 유지한다. */
+html[data-kd-theme="light-new"] .kdn-ttb-layout {
+  grid-template-columns: minmax(0,1fr) clamp(252px,21vw,294px);
+  gap: 16px; align-items:start; container-type: inline-size;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb {
+  border: 1px solid #c8d3dc; border-radius: 12px; background:#fff; padding: 0; overflow:hidden;
+  gap:0; min-width:0;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-grid {
+  display:grid; gap:0; grid-template-columns:66px repeat(5,minmax(0,1fr)); font-variant-numeric: tabular-nums;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-grid > div {
+  margin:0; box-sizing:border-box; border:0; border-radius:0;
+  border-right:1px solid #becbd6; border-bottom:1px solid #becbd6;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:0; text-align:center; line-height:1.3; gap:2px;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-grid > div:nth-child(6n) {border-right:none}
+html[data-kd-theme="light-new"] .kdn-ttb-grid > div:nth-child(6n+1) {
+  background:#f2f6f9; color:#344b60; border-right:2px solid #94aabd;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-grid > div:nth-child(-n+6) {
+  height:36px; flex-direction:row; gap:6px; font-size:15px; font-weight:700;
+  background:#e7eef4; border-bottom:2px solid #98adbe; color:#30465b;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-grid > div:nth-child(n+25):nth-child(-n+30) {border-bottom:2px solid #90a9b8}
+html[data-kd-theme="light-new"] .kdn-ttb-grid .kdn-ttb-dh.is-today,
+html[data-kd-theme="light-new"] .kdn-ttb-grid .kdn-ttb-pt[data-tt-live] {background:#d5f0e5;color:#005846}
+html[data-kd-theme="light-new"] .kdn-ttb-dh.is-today span {background:#006750;color:#fff;border-radius:5px;padding:2px 6px;font-size:13px}
+html[data-kd-theme="light-new"] .kdn-ttb-pt b {font-size:15px;color:inherit;font-weight:700}
+html[data-kd-theme="light-new"] .kdn-ttb-pt small {font-weight:500;line-height:1.3;color:#526576;font-size:13px}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell {
+  min-height:clamp(54px,7.3vh,70px); padding:5px;
+  background:var(--tt-paper,#f1f4f7);color:var(--tt-ink,#354a5e);
+  box-shadow:none;outline:none; opacity:1;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell.is-empty {background:repeating-linear-gradient(135deg,#fff 0 6px,#f0f4f7 6px 8px)}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell.is-past {
+  background:color-mix(in srgb,var(--tt-paper,#eef2f5) 45%,white); color:#515e6b;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-cell > b,
+html[data-kd-theme="light-new"] .kdn-ttb-cell > small,
+html[data-kd-theme="light-new"] .kdn-ttb-cell .mv .rm {
+  color:inherit; max-width:100%; white-space:normal; overflow:visible; overflow-wrap:anywhere;
+  text-overflow:clip; word-break:keep-all; text-wrap:balance; line-height:1.3;
+}
+html[data-kd-theme="light-new"] .kdn-ttb-cell > b {font-size:clamp(15px,1.09vw,17px);font-weight:710;letter-spacing:-.025em}
+html[data-kd-theme="light-new"] .kdn-ttb-cell > small,
+html[data-kd-theme="light-new"] .kdn-ttb-cell .mv :is(.g,.rm) {font-size:13px;color:#425568;font-weight:530}
+html[data-kd-theme="light-new"] .kdn-ttb-cell .mv {justify-content:center;max-width:100%;gap:2px 5px}
+html[data-kd-theme="light-new"] .kdn-ttb-cell .mv .rm {border:none; background:none;padding:0}
+html[data-kd-theme="light-new"] .kdn-ttb-cell .mv .rm.go {background:#ffffffc9;color:#174954;padding:1px 5px;border-radius:4px;font-weight:700}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell.is-now {background:#00644f;box-shadow:inset 0 0 0 2px #004939;color:white}
+html[data-kd-theme="light-new"] .kdn-ttb-cell.is-now :is(.mv .g,.mv .rm,small) {color:#fff}
+html[data-kd-theme="light-new"] .kdn-ttb-cell.is-now .mv .rm.go {background:#eefcf7;color:#075947}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-legend {gap:6px 13px;padding:9px 12px;color:#495e6e;font-size:13px}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-legend span {white-space:nowrap}
+html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-side {min-width:0;gap:12px}
+html[data-kd-theme="light-new"] .kdn-ttl-x.kdhx {--t:#086b58}
+html[data-kd-theme="light-new"] .kdn-ttl-x .hero {background:#123f39;color:white;padding:14px;gap:8px}
+html[data-kd-theme="light-new"] .kdn-ttl-x .hero :is(h3,.sub) {color:white;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+html[data-kd-theme="light-new"] .kdn-ttl-x .hero .ring {width:70px;height:70px}
+html[data-kd-theme="light-new"] .kdn-ttl-x .body {padding:12px;gap:10px}
+html[data-kd-theme="light-new"] .kdn-ttl-x .stats b {font-size:16px}
+html[data-kd-theme="light-new"] .kdn-ttr {background:white;border-color:#c9d4dd;border-radius:12px;gap:0;padding:12px 14px}
+html[data-kd-theme="light-new"] .kdn-ttr .h {font-size:16px;padding-bottom:10px}
+html[data-kd-theme="light-new"] .kdn-ttr .row {padding:7px 0;gap:6px;grid-template-columns:39px 10px minmax(0,1fr);opacity:1;color:#23394d;border-top:1px solid #dce4e9}
+html[data-kd-theme="light-new"] .kdn-ttr .row b {font-size:13px;white-space:nowrap;color:#526474}
+html[data-kd-theme="light-new"] .kdn-ttr .row span {white-space:normal;overflow:visible;flex-wrap:wrap;gap:3px 8px;overflow-wrap:anywhere;word-break:keep-all;justify-content:space-between;font-weight:640;font-size:14px}
+html[data-kd-theme="light-new"] .kdn-ttr .row :is(small,em) {font-size:13px;font-weight:520;color:#43596c}
+html[data-kd-theme="light-new"] .kdn-ttr .row em {background:#e0f3ef;color:#135b4c;border-radius:4px}
+html[data-kd-theme="light-new"] .kdn-ttr .row.cur b {color:#006049}
+html[data-kd-theme="light-new"] .kdn-ttr .row.cur i {background:#007058;border-color:#007058;box-shadow:0 0 0 3px #d8f0e7}
+html[data-kd-theme="light-new"] .kdn-ttr .row.done {color:#5c6a77}
+
+/* 담임반과 관리자의 원본 시간표. 다른 자료 표까지 덮지 않도록 표 자체를 지정한다. */
+html[data-kd-theme="light-new"] :is(.kdz-week table,.kd-tt-source) {border-collapse:collapse!important;table-layout:fixed;width:100%;font-variant-numeric:tabular-nums}
+html[data-kd-theme="light-new"] :is(.kdz-week table,.kd-tt-source) :is(td,th) {
+  text-align:center!important; vertical-align:middle!important; border:1px solid #bfccd6!important;
+  white-space:normal!important; overflow-wrap:anywhere;word-break:keep-all;line-height:1.35;
+  font-size:15px!important; padding:7px 5px!important; color:#273e50!important;
+}
+html[data-kd-theme="light-new"] :is(.kdz-week table,.kd-tt-source) thead th {
+  background:#e7eff4!important; border-bottom:2px solid #98acbe!important; font-weight:700;
+}
+html[data-kd-theme="light-new"] :is(.kdz-week table,.kd-tt-source) tr > :first-child {
+  border-right:2px solid #9bafc0!important; background:#f1f5f8!important;
+}
+html[data-kd-theme="light-new"] :is(.kdz-week table,.kd-tt-source) tbody tr:nth-child(4) > * {border-bottom:2px solid #9bafc0!important}
+html[data-kd-theme="light-new"] :is(.kdz-week table,.kd-tt-source) tbody tr > td:not(:first-child) {
+  background:var(--tt-paper,#f8fafc)!important; color:var(--tt-ink,#32495c)!important;font-weight:650;
+}
+html[data-kd-theme="light-new"] .kdz-week table tbody th b {font-size:15px;display:block;margin:0;font-variant-numeric:tabular-nums}
+html[data-kd-theme="light-new"] .kdz-week table thead th:first-child {width:70px}
+html[data-kd-theme="light-new"] .kdz-week table tbody th b::after {content:"교시"}
+html[data-kd-theme="light-new"] .kdz-week table tbody th small {color:#51667b;font-size:13px}
+html[data-kd-theme="light-new"] .kdz-week table thead th.is-today {background:#d1eee3!important;color:#075c4c!important}
+html[data-kd-theme="light-new"] .kdz-week table tbody tr > td.is-now:not(:first-child) {
+  background:#00644f!important;color:#fff!important;box-shadow:inset 0 0 0 2px #004939!important;
+}
+html[data-kd-theme="light-new"] .kdz-week td small {height:auto;display:inline-block;padding:2px 5px;line-height:1.2;background:#fff;color:#214357;font-weight:700}
+html[data-kd-theme="light-new"] .kdz-week .none {color:#728497}
+html[data-kd-theme="light-new"] .kd-tt-source td input {
+  width:100%;min-width:0;box-sizing:border-box;color:inherit!important;text-align:center;
+  border:1px solid #aebfcb!important;border-radius:5px;background:#ffffffad!important;padding:7px 3px!important;font-size:14px!important;
+}
+html[data-kd-theme="light-new"] .kd-tt-source td input:focus-visible {outline:2px solid #00725c;outline-offset:1px}
+
+/* 표의 실제 남는 폭을 기준으로 보조 정보를 아래로 내린다. */
+@container (max-width: 945px) {
+  html[data-kd-theme="light-new"] .kdn-ttb-layout > :is(.kdn-ttb,.kdn-ttb-side) {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout > .kdn-ttb-side {position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px) {
+  html[data-kd-theme="light-new"] .kdz-week .kdz-week-tw {overflow-x:auto}
+  html[data-kd-theme="light-new"] .kdz-week .kdz-week-tw table {min-width:305px}
+  html[data-kd-theme="light-new"] .kdz-week table thead th:first-child {width:50px}
+  html[data-kd-theme="light-new"] .kdz-week table :is(th,td) {font-size:14px!important;padding:6px 2px!important}
+  html[data-kd-theme="light-new"] .kdz-week table tbody th b {font-size:14px}
+  html[data-kd-theme="light-new"] .kdz-week table td small {display:block;margin:2px auto 0;width:max-content}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout > .kdn-ttb-side {grid-template-columns:1fr}
+  html[data-kd-theme="light-new"] .kdm-tt-days button[aria-pressed="true"] {background:#00644f;color:#fff;box-shadow:none;border-radius:10px}
+  html[data-kd-theme="light-new"] .kdm-tt-days button[aria-pressed="true"] span {color:#fff}
+  html[data-kd-theme="light-new"] .kdm-tt-list li {opacity:1;gap:7px}
+  html[data-kd-theme="light-new"] .kdm-tt-list li .cell:not(.is-empty) {min-height:58px;border-radius:10px;gap:9px;padding:8px 11px;background:var(--tt-paper,#f0f4f7);border:1px solid #c7d3dc;box-shadow:none}
+  html[data-kd-theme="light-new"] .kdm-tt-list .cell :is(strong,small) {overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.35}
+  html[data-kd-theme="light-new"] .kdm-tt-list .cell :is(b,strong) {color:var(--tt-ink,#243951)}
+  html[data-kd-theme="light-new"] .kdm-tt-list .cell small {font-size:13px;color:#43586a}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus time {color:#00634f}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus .cell::before {display:none}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus .cell:not(.is-empty) {border-color:#08735f;box-shadow:inset 0 0 0 1px #08735f}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus .cell:not([aria-current]) :is(b,strong,small) {color:var(--tt-ink,#213d4e)}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus .cell[aria-current="time"] {background:#00644f;color:#fff;border-color:#004b38}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus .cell[aria-current="time"] :is(b,strong,small) {color:#fff}
+  html[data-kd-theme="light-new"] .kdm-tt-list .cell :is(i,em) {border-radius:6px;background:#fff;color:#065341;font-size:13px;font-weight:690;white-space:nowrap}
+  html[data-kd-theme="light-new"] .kdm-tt-list li.is-focus .cell.is-empty {background:#f2f7f6;color:#506473;min-height:54px;box-shadow:none}
+}
+
+/* 교직원 화면에서는 선택한 학생과 검색창이 이미 상단에 있습니다. */
+html[data-kd-theme="light-new"] .kdn-app:has(>.kdn-work-bar) .ln-tt-repeat {display:none}
+html[data-kd-theme="light-new"] .ln-tt-body {padding-block:14px!important}
+html[data-kd-theme="light-new"] .student-timetable-card {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; margin:0!important;
+  align-items:center; padding:14px!important; border-color:#d2dee4!important;
+}
+html[data-kd-theme="light-new"] .student-timetable-card > * {grid-column:1/-1;min-width:0}
+html[data-kd-theme="light-new"] .student-timetable-card > .timetable-print-header {
+  grid-column:1; margin:0!important; padding:0!important; border:none!important;
+  justify-content:space-between!important; align-items:center!important; flex-wrap:wrap; gap:10px
+}
+html[data-kd-theme="light-new"] .student-timetable-card .timetable-print-identity {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px}
+html[data-kd-theme="light-new"] .student-timetable-card .timetable-print-meta {margin:0!important}
+html[data-kd-theme="light-new"] .student-timetable-card > .timetable-print-header + .no-print {
+  grid-column:2;margin:0!important;align-self:center;justify-self:end
+}
+html[data-kd-theme="light-new"] .student-timetable-card > .kdn-ttb-layout {margin:0!important}
+@media(min-width:761px) {
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="timetable"]:has(.student-timetable-card) {padding-bottom:8px!important}
+  html[data-kd-theme="light-new"] .ln-tt-body:has(.student-timetable-card) {padding-bottom:10px!important}
+}
+@media(max-width:760px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-tt-body {padding:10px!important;max-width:none!important;width:100%!important;margin:0!important}
+  html[data-kd-theme="light-new"] .student-timetable-card {padding:9px!important;gap:9px;grid-template-columns:1fr}
+  html[data-kd-theme="light-new"] .student-timetable-card > .timetable-print-header + .no-print {grid-column:1;justify-self:start}
+  html[data-kd-theme="light-new"] .student-timetable-card .timetable-print-meta {display:none}
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="timetable"] .kdn-work-bar {position:static!important}
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="timetable"] .kdn-work-bar>div {padding:8px 10px!important}
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="timetable"] .kdn-work-bar>div>div:first-child {gap:7px!important}
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="timetable"] .kdn-work-bar:has(~.ln-tt-body .ln-tt-repeat) .kdn-current-student {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="timetable"] .kdr-tt-bar {margin:0!important;width:100%!important;max-width:100%!important;padding:6px 10px!important}
+  html[data-kd-theme="light-new"] .kdr-tt-bar>div {gap:5px!important}
+  html[data-kd-theme="light-new"] .kdr-tt-bar .kdr-legacy-nav {flex-wrap:wrap!important;gap:3px!important;overflow:visible!important}
+  html[data-kd-theme="light-new"] .kdr-tt-bar .kdr-legacy-nav button {padding-inline:8px!important;font-size:14px!important}
+  html[data-kd-theme="light-new"] .kdr-tt-bar .kdr-legacy-nav svg {display:none}
+}
+@media(min-width:1001px) and (max-height:720px) {
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell {min-height:48px;padding-block:3px}
+  html[data-kd-theme="light-new"] .ln-tt-body:has(.student-timetable-card) {padding-block:8px!important}
+  html[data-kd-theme="light-new"] .student-timetable-card {gap:8px;padding-block:10px!important}
+}
+
+@media (min-width:1001px) and (max-height:740px) {
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttr .row {padding-block:4px}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttr {padding-block:8px}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttl-x .hero {padding-block:9px!important}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttl-x .hero .ring {height:58px;width:58px}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttl-x .body {padding-block:8px!important}
+  html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-side {gap:8px}
+}

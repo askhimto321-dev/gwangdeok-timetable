@@ -1,4 +1,4 @@
-/* 화면 모드(기존 UI / 새로운 UI 다크 / 새로운 UI 라이트) 선택과 색 변환 엔진.
+/* 화면 모드(다크 / 라이트 / 라이트(NEW)) 선택과 색 변환 엔진.
 
    이 앱의 색은 대부분 컴포넌트마다 인라인 style 객체에 직접 적힌 hex 값(4천 개 이상)이라
    화면을 하나씩 고치는 대신, 색이 쓰이는 "역할"(배경 · 글자 · 테두리 · 그래픽)을 보고
@@ -7,9 +7,10 @@
    - .css 파일: 문서에 붙은 스타일시트 규칙을 CSSOM으로 한 번 변환 (나중에 붙는 시트도 감시)
    '기존 UI'(classic)를 고르면 아무것도 바꾸지 않으므로 이전 화면과 완전히 같습니다. */
 
-// 화면 모드: 라이트·다크만 지원합니다(기존 UI는 선택에서 뺐습니다. 예전에 기존 UI를 고른 사람은 라이트로).
+// 화면 모드: 예전 classic 설정은 라이트로 옮기고, 라이트(NEW)는 별도 선택값으로 보관합니다.
 export const UI_MODES = [
   { key: "light", label: "라이트 모드", short: "라이트" },
+  { key: "light-new", label: "라이트(NEW)", short: "라이트(NEW)" },
   { key: "dark", label: "다크 모드", short: "다크" },
 ];
 const STORAGE_KEY = "kd_ui_mode";
@@ -275,7 +276,7 @@ export function mapStyleObject(style, mode = ACTIVE_MODE) {
   if (mode === "classic" || !style || typeof style !== "object") return style;
   const cached = styleCache.get(style);
   if (cached) return cached;
-  const shaped = softenType(mode === "light" ? lightCardShadow(style) : style);
+  const shaped = softenType(mode === "light" || mode === "light-new" ? lightCardShadow(style) : style);
   const result = mapStyleColors(shaped, mode);
   // 화면 글자는 13px 아래로 내려가지 않게(11~12.5px 이름표·설명). 10px 안팎의 인쇄용 아주 작은 글자는 한 단계만 키워요.
   const raw = typeof result.fontSize === "number" ? result.fontSize : null;
@@ -514,6 +515,11 @@ const BASE_CSS = {
 const SHARED_NEW_CSS = `
   :root:root{--kd-brand:#c8470f;--kd-brand-dark:#a0390b;--kd-brand-border:#e07a45}
   .kdn-mode-short{display:none}
+  /* 좁은 화면은 모드 버튼 오른쪽에도 다른 버튼이 있어, 메뉴를 도구 모음 끝에 맞춥니다. */
+  @media(max-width:760px) {
+    .kdn-nav-actions:has(.kdn-mode-wrap) {position:relative}
+    .kdn-nav-actions>.kdn-mode-wrap {position:static!important}
+  }
   /* 포커스: 마우스 클릭 뒤 남는 검은 기본 테두리 대신, 키보드로 이동할 때만 강조색 링 */
   button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
   button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--kdn-accent);outline-offset:2px}
@@ -6403,14 +6409,20 @@ const SHARED_NEW_CSS = `
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-wswap button{transition:none}}
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-cc-x,.kdn-app .teacher-grade-analyzer .kdn-cc-seg button{transition:none}.kdn-app .teacher-grade-analyzer :is(.kdn-step-next button,.kdn-gate-steps li button):active{transform:none}}`;
 
-export function applyUiModeToDocument(mode = ACTIVE_MODE) {
+export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "") {
   if (typeof document === "undefined") return;
+  // 새 모드에서도 기존 밝은 바탕용 대비와 인쇄 규칙을 공유합니다.
+  const isLightNew = selection === "light-new";
+  const mode = isLightNew ? "light" : selection;
   document.documentElement.dataset.kdUi = mode;
+  if (isLightNew) document.documentElement.dataset.kdTheme = selection;
+  else delete document.documentElement.dataset.kdTheme;
   if (mode === "classic") return;
   if (!document.getElementById("kd-ui-mode-base")) {
     const base = document.createElement("style");
     base.id = "kd-ui-mode-base";
     base.textContent = (BASE_CSS[mode] || "") + crispSharedText(floorSharedFonts(SHARED_NEW_CSS));
+    if (isLightNew && lightNewCss) base.textContent += "\n@media screen {\n" + lightNewCss + "\n}";
     document.head.appendChild(base);
   }
   const sweep = () => { for (const sheet of Array.from(document.styleSheets)) mapSheet(sheet, mode); };
