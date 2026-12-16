@@ -54,7 +54,7 @@ export function LightNewTransition({section, view}) {
     if (!root) return undefined;
     const sel = section === "grades" ? ".ln-grades-root"
       : section === "teacherZone" ? ".kdr-page[data-ln-zone] > :not(.kdr-rail,.ln-work-menu,.kd-tz-toolbar,style)"
-      : section === "home" ? ".kdn-dash-tight, .kdm-dash"
+      : section === "home" ? ".ln-school-home, .kdn-dash-tight, .kdm-dash"
       : section === "timetable" ? ".ln-tt-body" : null;
     if (!sel) return undefined;
     const animations = Array.from(root.querySelectorAll(sel))

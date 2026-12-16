@@ -303,7 +303,7 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
     {book && !locked && !Object.keys(book.sessions || {}).length && (() => { const src = siblings.map(x => ({ x, copy: readLocal(copyKey(x.id), null) })).find(item => item.copy && Object.keys(item.copy.sessions || {}).length); return src ? <div className="ls-note is-info">이 반은 아직 도장 칸이 없어요. <b>{src.x.label.split(" · ")[0]}</b> 양식({Object.keys(src.copy.sessions).length}칸·채점 기준)을 그대로 불러올까요? <button type="button" data-kdn-bare onClick={() => { act(templateOp(normalizeBook(src.copy, { id: src.x.id }), { at: new Date().toISOString(), by: who })); showToast?.("양식을 불러왔어요.", "success"); }}>불러오기</button></div> : null; })()}
     {waiting > 0 && save.state === "error" && <div className="ls-note is-warn">연결이 안 돼서 이 기기에 {waiting}건을 보관 중이에요. 연결되면 자동으로 저장돼요(창을 닫아도 다음에 열면 이어서 저장).</div>}
     {!book ? <div className="ls-note">불러오는 중…</div>
-      : tab === "stamp" ? <StampTab wide={wide} readOnly={locked} book={book} meta={meta} act={act} who={who} sessionId={sessionId} setSessionId={setSessionId} onEditSession={id => setSheet({ type: "session", id })} onOpenSettings={openSettings}  onBulk={() => setSheet({ type: "bulk" })} />
+      : tab === "stamp" ? <StampTab onOpenStudent={sid => setSheet({ type: "student", id: sid })} wide={wide} readOnly={locked} book={book} meta={meta} act={act} who={who} sessionId={sessionId} setSessionId={setSessionId} onEditSession={id => setSheet({ type: "session", id })} onOpenSettings={openSettings}  onBulk={() => setSheet({ type: "bulk" })} />
       : tab === "score" ? <fieldset className="ls-lock-fields" disabled={locked}><ScoreTab wide={wide} book={book} meta={meta} act={act} onOpenSettings={() => openSettings("score")} onOpenStudent={sid => setSheet({ type: "student", id: sid })} /></fieldset>
       : <StatusTab wide={wide} book={book} meta={meta} onOpenStudent={sid => setSheet({ type: "student", id: sid })} />}
     {book && sheet?.type === "bulk" && <Sheet title="도장 칸 한꺼번에 추가" onClose={() => setSheet(null)}><fieldset className="ls-lock-fields" disabled={locked}><BulkSlotsBody book={book} meta={meta} act={act} who={who} showToast={showToast} onDone={() => setSheet(null)} onOpenSettings={() => openSettings("plan")} /></fieldset></Sheet>}
@@ -382,7 +382,7 @@ function ItemInput({ it, value, onChange, label }) {
 }
 
 // ── 도장: 수업을 고르고(◀ ▶) 명단에서 한 명씩 누르기 · '표'로 바꾸면 학생 × 차시 도장판 ──
-function StampTab({ wide, readOnly, book, meta, act, who, sessionId, setSessionId, onEditSession, onOpenSettings, onBulk }) {
+function StampTab({ onOpenStudent, wide, readOnly, book, meta, act, who, sessionId, setSessionId, onEditSession, onOpenSettings, onBulk }) {
   const asc = sessionsAsc(book);
   const indexOf = id => asc.findIndex(s => s.id === id);
   const started = asc.filter(s => s.date || Object.keys(book.marks?.[s.id] || {}).length);
@@ -422,7 +422,7 @@ function StampTab({ wide, readOnly, book, meta, act, who, sessionId, setSessionI
     <b>{sessionName(current, indexOf(current.id))}{currentLocked ? <small>마감/조회</small> : <PencilLine size={13} />}</b>
     <small>{current.date ? dayLabel(current.date) : "날짜 없음"}{current.period ? ` · ${current.period}교시` : ""}{current.topic ? ` · ${current.topic}` : ""}</small>
   </button> : <div className="ls-cur"><b>수업 없음</b><small>{readOnly ? "아직 기록이 없어요" : "‘오늘 수업 시작’을 눌러 주세요"}</small></div>;
-  const body = view === "board" ? <BoardView readOnly={readOnly} book={book} meta={meta} act={act} who={who} current={current} onPick={id => { setSessionId(id); setView("list"); }} onOpenSettings={onOpenSettings} bulkButton={bulkButton} />
+  const body = view === "board" ? <BoardView onOpenStudent={lightNew ? onOpenStudent : null} readOnly={readOnly} book={book} meta={meta} act={act} who={who} current={current} onPick={id => { setSessionId(id); setView("list"); }} onOpenSettings={onOpenSettings} bulkButton={bulkButton} />
     : current ? <RollView wide={wide} book={book} meta={meta} act={act} who={who} session={current} index={indexOf(current.id)} readOnly={currentLocked} />
     : <div className="ls-card"><div className="ls-note">{readOnly ? "아직 이 반의 수업 기록이 없어요." : "‘오늘 수업 시작’을 누르면 날짜는 오늘, 교시는 지금 시각으로 들어가고 바로 도장을 찍을 수 있어요."}</div></div>;
 
@@ -497,7 +497,7 @@ function RollView({ wide, book, meta, act, who, session, index, readOnly }) {
   </div>;
 }
 // 표(도장판): 학생 × 차시
-function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSettings, bulkButton }) {
+function BoardView({ onOpenStudent, readOnly, book, meta, act, who, current, onPick, onOpenSettings, bulkButton }) {
   const allSessions = sessionsAsc(book);
   const [showTime, setShowTime] = useState(false);
   const tap = (s, sid) => act({ t: "mark", s: s.id, sid, v: nextMark(book.marks?.[s.id]?.[sid]), at: new Date().toISOString(), by: who });
@@ -515,16 +515,28 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
   const rated = meta.students.map(st => stampStats(book, st.sid)).filter(x => x.held);
   const avg = rated.length ? Math.round(rated.reduce((a, x) => a + x.rate, 0) / rated.length) : null;
   const full = rated.filter(x => x.rate >= 100).length;
+  const currentMarks = onOpenStudent && current && sessions.some(s => s.id === current.id)
+    ? meta.students.map(({ sid }) => markOf(book.marks?.[current.id]?.[sid])) : null;
+  const currentStamps = currentMarks?.filter(mark => mark === "stamp").length;
+  const currentAbsent = currentMarks?.filter(mark => mark === "absent").length;
   return <div className="ls-card ls-boardcard">
     <header className="ls-bhead">
       <div className="t"><h2>도장판</h2><p>학생 {meta.students.length}명 · 도장 칸 {sessions.length}개{avg !== null ? <> · 평균 도장률 <b>{avg}%</b> · 모두 찍은 학생 <b>{full}명</b></> : ""}</p></div>
       <div className="tools"><span className="ls-legend" aria-label="표시 설명"><span><i className="is-stamp" />도장</span><span><i className="is-absent">결</i>결석</span><span><i className="is-late" />늦게 찍음</span></span>
         <label className="ls-check"><input type="checkbox" checked={showTime} onChange={e => setShowTime(e.target.checked)} />찍은 날짜 보기</label>{bulkButton}</div>
     </header>
-    {allUnits.length > 0 && <div className="ls-ufilter" role="group" aria-label="단원만 보기">
+    {(allUnits.length > 0 || currentMarks) && <div className="ls-ufilter" role="group" aria-label={currentMarks ? "단원 보기와 선택 차시 현황" : "단원만 보기"}>
+      {allUnits.length > 0 && <>
       <button type="button" data-kdn-bare className={!filterOn ? "is-on" : ""} onClick={() => setUnitFilter("")}>전체 <small>{allSessions.length}</small></button>
       {allUnits.map(u => <button key={u} type="button" data-kdn-bare className={filterOn && unitFilter === u ? "is-on" : ""} onClick={() => setUnitFilter(u)}>{u} <small>{allSessions.filter(x => unitGroup(x.unit) === u).length}</small></button>)}
       {noneCount > 0 && <button type="button" data-kdn-bare className={filterOn && unitFilter === "__none" ? "is-on" : ""} onClick={() => setUnitFilter("__none")}>단원 없음 <small>{noneCount}</small></button>}
+      </>}
+      {currentMarks && <span className="ln-board-current">
+        <b>{sessionName(current, allSessions.findIndex(s => s.id === current.id))}</b>
+        <span>도장 <strong>{currentStamps} / {currentMarks.length}명</strong></span>
+        <span>결석 {currentAbsent}명</span>
+        <span>빈칸 {currentMarks.length - currentStamps - currentAbsent}명</span>
+      </span>}
     </div>}
     <div className="ls-table-wrap ls-board-wrap" tabIndex={0} role="region" aria-label="학생별 차시 도장판"><table className="ls-table ls-board">
       <thead>
@@ -534,7 +546,9 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
         {hasUnits && units.map(u => <th key={u} className="usum">{u}</th>)}
         <th>도장률</th></tr></thead>
       <tbody>{meta.students.map((st, ri) => { const stat = stampStats(book, st.sid); return <tr key={st.sid} className={ri % 2 ? "odd" : ""}>
-        <td className="sticky c1"><span className="no">{seatOf(meta, st)}</span><b>{st.name}</b></td>
+        <td className="sticky c1"><span className="no">{seatOf(meta, st)}</span>
+          {onOpenStudent ? <button type="button" data-kdn-bare className="ln-board-name" aria-label={st.name + " 학생 상세"} onClick={() => onOpenStudent(st.sid)}>{st.name}</button> : <b>{st.name}</b>}
+        </td>
         {sessions.map((s, i) => { const value = book.marks?.[s.id]?.[st.sid]; const state = markOf(value); const late = isLate(s, value); return <td key={s.id} data-current={current?.id === s.id || undefined} className={`ls-bcell ${groupStart.has(s.id) ? "gstart" : ""}`}>
           <button type="button" data-kdn-bare className={`${state ? `is-${state}` : ""} ${late ? "is-late" : ""}`} disabled={readOnly || sessionClosed(book, s.id)} onClick={() => tap(s, st.sid)} title={markTitle(st, s, value, i)} aria-label={markTitle(st, s, value, i)}>
             {state === "stamp" ? "●" : state === "absent" ? "결" : ""}{showTime && state && markAt(value) ? <small>{shortDay(stampDay(markAt(value)))}</small> : null}

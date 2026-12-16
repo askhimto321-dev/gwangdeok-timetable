@@ -5,8 +5,9 @@
 // - 구글 캘린더에 하나씩 추가하거나 .ics 파일로 휴대폰·구글·아웃룩 캘린더에 한꺼번에 가져갈 수 있습니다.
 import { getUiMode } from "./uiMode.js";
 import React from "react";
-import { Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { Printer, Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
+import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import DetailHero from "./DetailHero.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import { examPeriodFromCalendar } from "./examPeriod.js";
@@ -222,10 +223,49 @@ export function PlannerReminders({ owner, onOpen }) {
   </>;
 }
 
+function PlannerPrint({ view, period, periodName, dates, byDate, school, cells, agenda, sent, nameOf }) {
+  const send = view === "sent", list = view === "list";
+  const month = !send && !list && period === "month";
+  const eventsOf = key => [
+    ...(school[key] || []).map(title => ({ date:key, title, school:true })),
+    ...(byDate[key] || []),
+  ];
+  const events = send ? sent : list ? agenda : dates.flatMap(eventsOf);
+  const heading = send ? "보낸 일정" : list ? "할 일 목록" : periodName;
+  const fmt = e => e.school ? "학사일정" : e.shared ? "받은 일정" : "내 일정";
+  return <RecordWorkspacePrint title={heading} subtitle={month && events.length ? "월간 일정 · 상세 목록은 다음 쪽" : `총 ${events.length}건`}>
+    {month && <table className="month"><thead><tr>{WEEK.map(d => <th key={d}>{d}</th>)}</tr></thead>
+      <tbody>{Array.from({ length:6 }, (_,i) => <tr key={i}>{cells.slice(i*7,i*7+7).map(cell => {
+        const entries = cell.inMonth ? eventsOf(cell.key) : [];
+        return <td key={cell.key} className={cell.inMonth ? "" : "outside"}><b>{cell.day}</b>
+          {entries.slice(0,3).map((e,j) => <span key={j} className={e.done ? "finished" : e.school ? "school" : e.shared ? "received" : "mine"}>{e.time} {e.title}</span>)}
+          {entries.length > 3 && <span>외 {entries.length-3}건</span>}
+        </td>;
+      })}</tr>)}</tbody>
+    </table>}
+    {(!month || events.length > 0) && <section className={month ? "next" : ""}>
+      {month && <h2>{heading} 상세 일정 · {events.length}건</h2>}
+      <table>
+        <colgroup><col style={{width:"14%"}}/><col style={{width:"10%"}}/><col style={{width:"12%"}}/><col/><col style={{width:"25%"}}/><col style={{width:"11%"}}/></colgroup>
+        <thead><tr><th>날짜</th><th>시각</th><th>구분</th><th>일정</th><th>{send ? "받는 사람" : "메모"}</th><th>{send ? "완료 인원" : "상태"}</th></tr></thead>
+        <tbody>{events.map((e,i) => <tr key={i}>
+          <td>{e.date}</td><td>{e.time || "–"}</td><td>{send ? "보낸 일정" : fmt(e)}</td><td className="left">{e.title}</td>
+          <td className="left">{send ? e.to.map(id => nameOf[id] || id.replace(/^\w+\./,"")).join(", ") : e.memo || "–"}</td>
+          <td>{send ? e.to.filter(id => e.doneBy[id]).length+"/"+e.to.length : e.school ? "–" : e.done ? "완료" : "미완료"}</td>
+        </tr>)}
+          {!events.length && <tr><td colSpan={6}>표시할 일정이 없습니다.</td></tr>}
+        </tbody>
+      </table>
+    </section>}
+  </RecordWorkspacePrint>;
+}
+
 export default function TeacherPlanner({ owner, ownerName = "", calendar, showToast, canAssign = false, recipients = [], initialDraft = null }) {
   const { items, assigns, received, all, savePersonal, saveShared, toggleDone } = usePlannerData(owner);
   const now = new Date();
   const todayKey = dateKey(now);
+  const modern = getUiMode() === "light-new";
+  const [period, setPeriod] = React.useState("month");
   const [cursor, setCursor] = React.useState(() => ({ y: now.getFullYear(), m: now.getMonth() }));
   const [selected, setSelected] = React.useState(todayKey);
   const [view, setView] = React.useState(() => { try { return localStorage.getItem("kd_planner_view") || "month"; } catch { return "month"; } });
@@ -290,6 +330,17 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   const dayItems = byDate[selected] || [];
   const daySchool = school[selected] || [];
   const selDate = new Date(`${selected}T00:00:00`);
+  const periodDates = period === "day" ? [selected] : period === "week"
+    ? Array.from({ length: 7 }, (_, i) => shiftKey(selected, i - selDate.getDay()))
+    : cells.filter(c => c.inMonth).map(c => c.key);
+  const periodName = period === "month" ? `${cursor.y}년 ${cursor.m + 1}월` : period === "day"
+    ? `${selDate.getFullYear()}년 ${selDate.getMonth() + 1}월 ${selDate.getDate()}일`
+    : periodDates[0].replaceAll("-", ".") + " – " + periodDates[6].slice(5).replace("-", ".");
+  const stepPeriod = n => period === "month" ? move(n) : goDate(shiftKey(selected, n * (period === "week" ? 7 : 1)));
+  const selectPeriod = next => {
+    if (!cells.some(c => c.key === selected && c.inMonth)) goDate(cells.find(c => c.inMonth).key);
+    setPeriod(next);
+  };
   // 홈에 뜨는 학교 마감(생기부 제출 마감 · 시험 뒤 성적 확인 기간 끝)도 '7일 안 마감'에 넣어요
   const schoolDue = (() => { const out = []; const t0 = new Date(); t0.setHours(0, 0, 0, 0); const diffOf = iso => Math.round((new Date(`${iso}T00:00:00`) - t0) / 86400000);
     const rec = RECORD_DEADLINES[RECORD_DEADLINES.length - 1]; if (rec) out.push({ label: rec.label, date: rec.date, diff: diffOf(rec.date) });
@@ -302,11 +353,14 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   const agendaGroups = agenda.reduce((list, item) => { const last = list[list.length - 1]; if (last && last[0] === item.date) last[1].push(item); else list.push([item.date, [item]]); return list; }, []);
   return <div className="kdp">
     <style dangerouslySetInnerHTML={{ __html: CSS }} />
+    {modern && all != null && <PlannerPrint view={view === "sent" && !canAssign ? "month" : view} period={period} periodName={periodName} dates={periodDates}
+      byDate={byDate} school={school} cells={cells} agenda={agenda} sent={sent} nameOf={nameOf} />}
     <section className="kdp-head">
       <div className="t"><b>내 일정</b><small>나만 보는 일정이에요. 링크·파일도 붙일 수 있어요(학생 개인정보는 적지 마세요).</small></div>
       <div className="acts">
         {perm === "default" && <button type="button" className="kdp-btn" onClick={askPermission}><Bell size={15} />브라우저 알림 켜기</button>}
         {perm === "granted" && <span className="kdp-perm"><BellRing size={14} />브라우저 알림 켜짐</span>}
+        {modern && <button type="button" className="kdp-btn kdp-print" disabled={all == null} onClick={() => window.print()} title="보고 있는 기간의 일정 인쇄 또는 PDF 저장"><Printer size={15}/>인쇄 · PDF</button>}
         <button type="button" className="kdp-btn" onClick={exportIcs} title="휴대폰·구글·아웃룩 캘린더로 가져갈 수 있는 .ics 파일"><Download size={15} />캘린더 파일(.ics)</button>
         {canAssign && <button type="button" className="kdp-btn" onClick={() => newItem(selected, true)}><Send size={15} />일정 보내기</button>}
         <button type="button" className="kdp-btn pri" onClick={() => newItem()}><Plus size={15} />일정 추가</button>
@@ -333,15 +387,36 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
       </div>; }) : <div className="kdp-empty"><Users size={16} /> 아직 보낸 일정이 없어요. ‘일정 보내기’로 협의회·제출 마감을 선생님들 달력에 넣어 보세요.</div>}
     </section> : <div className="kdp-main">
       <section className="kdp-cal">
-        <div className="kdp-cal-hd"><button type="button" data-kdn-bare aria-label="이전 달" onClick={() => move(-1)}><ChevronLeft size={18} /></button><b>{cursor.y}년 {cursor.m + 1}월</b><button type="button" data-kdn-bare aria-label="다음 달" onClick={() => move(1)}><ChevronRight size={18} /></button><button type="button" data-kdn-bare className="today" onClick={() => goDate(todayKey)}>오늘</button></div>
-        <div className="kdp-grid" style={{ "--weeks": cells.length / 7 }}>{WEEK.map((w, i) => <span key={w} className={`wd w${i}`}>{w}</span>)}
+        <div className="kdp-cal-hd">
+          <button type="button" data-kdn-bare aria-label={period === "month" ? "이전 달" : period === "week" ? "이전 주" : "이전 날"} onClick={() => stepPeriod(-1)}><ChevronLeft size={18} /></button>
+          <b>{periodName}</b>
+          <button type="button" data-kdn-bare aria-label={period === "month" ? "다음 달" : period === "week" ? "다음 주" : "다음 날"} onClick={() => stepPeriod(1)}><ChevronRight size={18} /></button>
+          <button type="button" data-kdn-bare className="today" onClick={() => goDate(todayKey)}>오늘</button>
+          {modern && <div className="kdp-period" role="group" aria-label="달력 기간">
+            {[["month","월"],["week","주"],["day","일"]].map(([key,label]) => <button key={key} type="button" data-kdn-bare aria-pressed={period === key} onClick={() => selectPeriod(key)}>{label}</button>)}
+          </div>}
+        </div>
+        {period !== "month" ? <div className="kdp-period-list">
+          {periodDates.map(key => { const d = new Date(key + "T00:00:00"); const mine = byDate[key] || []; const schoolItems = school[key] || [];
+            return <article key={key} className={key === selected ? "selected" : ""}>
+              <button type="button" data-kdn-bare onClick={() => goDate(key)} aria-pressed={key === selected}>
+                <b>{d.getMonth()+1}월 {d.getDate()}일 ({WEEK[d.getDay()]})</b>
+                <span>{[...schoolItems.map((s,i) => <em key={i}>{s}</em>),
+                  ...mine.map(x => <em key={x.occKey} style={{"--tone":colorOf(x)}}>{x.done ? "✓ " : ""}{x.time} {x.title}</em>)]}
+                  {!schoolItems.length && !mine.length && "일정 없음"}
+                </span>
+              </button>
+              <button type="button" data-kdn-bare onClick={() => newItem(key)} aria-label={key+" 일정 추가"}><Plus size={17}/></button>
+            </article>;
+          })}
+        </div> : <div className="kdp-grid" style={{ "--weeks": cells.length / 7 }}>{WEEK.map((w, i) => <span key={w} className={`wd w${i}`}>{w}</span>)}
           {cells.map(cell => { const mine = byDate[cell.key] || []; const sch = school[cell.key] || []; const left = mine.filter(i => !i.done).length; return <button key={cell.key} type="button" data-kdn-bare className={`cell w${cell.weekday}${cell.inMonth ? "" : " out"}${cell.key === todayKey ? " is-today" : ""}${cell.key === selected ? " is-sel" : ""}`} onClick={() => setSelected(cell.key)} onDoubleClick={() => newItem(cell.key)}>
             <span className="d">{cell.day}{mine.length > 0 && left === 0 && <Check size={12} strokeWidth={3} className="alldone" />}</span>
             {sch.slice(0, 1).map((label, i) => <span key={i} className="sch">{label}</span>)}
             {mine.slice(0, 2).map(item => <span key={item.occKey} className={`me${item.done ? " done" : ""}`} style={{ "--c": colorOf(item) }}>{item.done ? "✓ " : item.important ? "★ " : ""}{item.title}</span>)}
             {(mine.length > 2 || sch.length > 1) && <span className="more">+{Math.max(0, mine.length - 2) + Math.max(0, sch.length - 1)}</span>}
           </button>; })}
-        </div>
+        </div>}
         <p className="kdp-legend"><span className="sch">학사일정</span><span className="me" style={{ "--c": COLOR_HEX.orange }}>내 일정</span><span className="me" style={{ "--c": SHARED_COLOR }}>받은 일정</span><span className="me done" style={{ "--c": COLOR_HEX.green }}>✓ 끝냄</span><small>날짜를 두 번 누르면 바로 추가</small></p>
       </section>
       <section className="kdp-day">

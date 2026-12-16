@@ -1741,44 +1741,58 @@ function CaseConditionSummary({filters,filteredCount,total,profile,onReset}){
   </div>;
 }
 // 시안 A 대시보드 홈: 요약 4칸 · 등급대별 합격률 · 전형별 결과 · 학생과 비슷한 성적의 합격 사례 많은 대학.
+const caseOutcomeColors={"최초합격":"#00806a","충원합격":"#366cb7","합격":"#087588","불합격":"#687d96","미입력":"#796c62"};
+function caseOutcome(row){
+  const detail=row.finalResultDetail;
+  if (["최초합격","충원합격","불합격"].includes(detail)) return detail;
+  return ["합격","불합격"].includes(row.finalResult) ? row.finalResult : "미입력";
+}
 function CaseDistribution({rows, profile, onUniversity}){
   const {points, near}=useMemo(()=>{
     const valid=rows.filter(row=>Number(row.overallGrade)>=1 && Number(row.overallGrade)<=9);
     const target=profile?.converted;
     const near=target==null ? [] : valid.filter(row=>row.university && Math.abs(row.overallGrade-target)<=0.5)
       .sort((a,b)=>Math.abs(a.overallGrade-target)-Math.abs(b.overallGrade-target)).slice(0,5);
-    // One dot per 0.1-grade band and year. Radius represents case count.
+    // The combined workbook identifies its period, not individual application years.
     const bins=new Map();
     for (const row of valid) {
       const grade=Math.round(row.overallGrade*10)/10;
-      const year=row.admissionYear;
-      if (!year || row.dataFlags?.yearMissing) continue;
-      const accepted=row.finalResult==="합격";
-      const key=[year,grade,accepted].join("-");
-      if(!bins.has(key)) bins.set(key,{key,grade,year,accepted,count:0});
+      const period=caseYearLabel(row);
+      const outcome=caseOutcome(row);
+      const key=[period,grade,outcome].join("|");
+      if(!bins.has(key)) bins.set(key,{key,grade,period,outcome,count:0});
       bins.get(key).count++;
     }
     return {near,points:Array.from(bins.values())};
   },[rows,profile?.converted]);
-  if(!points.length)return null;
-  const years=Array.from(new Set(points.map(p=>p.year))).sort();
-  const y=year=>40+(years.indexOf(year)+0.5)*158/years.length;
-  const x=value=>58+(value-1)*62;
+  const periods=Array.from(new Set(points.map(p=>p.period))).sort();
+  const totals=new Map();
+  points.forEach(p=>totals.set(p.outcome,(totals.get(p.outcome)||0)+p.count));
+  const outcomes=Object.keys(caseOutcomeColors).filter(label=>totals.has(label));
+  const left=periods.some(label=>label.length>4)?118:58;
+  const y=period=>40+(periods.indexOf(period)+0.5)*158/periods.length;
+  const x=value=>left+(value-1)*(554-left)/8;
+  const spacing=Math.min(22,158/(periods.length*Math.max(1,outcomes.length)));
   return <section className="ln-case-distribution no-print">
-    <div><header><b>지원자 분포</b><span>● 합격</span><span>● 그 외</span><small>점 크기 · 사례 수</small></header>
-      <svg viewBox="0 0 580 248" role="img" aria-label="학년도별 전교과 내신과 합격 여부 분포">
+    <div><header><b>지원자 분포</b>
+      {outcomes.map(label=><span key={label} style={{color:caseOutcomeColors[label]}}>● {label} {totals.get(label)}건</span>)}
+      {!!points.length && <small>점 크기 · 사례 수</small>}
+    </header>
+      {!points.length ? <p>전교과 내신 등급이 있는 사례가 없습니다.</p> :
+      <svg viewBox="0 0 580 248" role="img" aria-label="자료 기간별 전교과 내신과 합격 결과 분포">
         {Array.from({length:9},(_,i)=><g key={i}><path d={`M${x(i+1)} 38v163`} stroke="#d8e4ed"/><text x={x(i+1)} y="223" textAnchor="middle">{i+1}</text></g>)}
-        {years.map(year=><g key={year}><path d={`M54 ${y(year)}h509`} stroke="#d8e4ed"/><text x="4" y={y(year)+5}>{year}</text></g>)}
-        {points.map(p=><circle key={p.key} cx={x(p.grade)} cy={y(p.year)+(p.accepted?-6:6)} r={Math.min(8,2+Math.sqrt(p.count))} fill={p.accepted?"#008570":"#7993ad"} fillOpacity=".85">
-          <title>{p.year}학년도 {p.grade}등급 · {p.accepted?"합격":"그 외"} {p.count}건</title></circle>)}
+        {periods.map(period=><g key={period}><path d={`M${left-4} ${y(period)}H563`} stroke="#d8e4ed"/>
+          <text x="4" y={y(period)+5} fontSize="14" textLength={period.length>12 ? left-16 : undefined} lengthAdjust="spacingAndGlyphs">{period}</text></g>)}
+        {points.map(p=><circle key={p.key} cx={x(p.grade)} cy={y(p.period)+(outcomes.indexOf(p.outcome)-(outcomes.length-1)/2)*spacing} r={Math.min(8,spacing/2,2+Math.sqrt(p.count))} fill={caseOutcomeColors[p.outcome]} fillOpacity=".85">
+          <title>{p.period} · {p.grade}등급 · {p.outcome} {p.count}건</title></circle>)}
         {profile?.converted!=null && <g><line x1={x(profile.converted)} x2={x(profile.converted)} y1="30" y2="202" stroke="#d17a17" strokeWidth="2" strokeDasharray="4 4"/>
           <text x={Math.min(533,Math.max(64,x(profile.converted)))} y="19" textAnchor="middle" fill="#965107">내 환산 {fmt(profile.converted)}</text></g>}
-        <text x="304" y="246" textAnchor="middle">전교과 내신 등급</text>
-      </svg>
+        <text x={x(5)} y="246" textAnchor="middle">전교과 내신 등급</text>
+      </svg>}
     </div>
     <aside><header><b>가까운 지원 사례</b><small>±0.5등급</small></header>
       {near.length ? near.map((row,i)=><button type="button" key={i} onClick={()=>onUniversity(row.universityNormalized || row.university)}>
-        <span><b>{row.university}</b><small>{row.department || row.admissionType} · {fmt(row.overallGrade)}</small></span><em>{row.finalResult||"미확인"}</em>
+        <span><b>{row.university}</b><small>{row.department || row.admissionType} · {fmt(row.overallGrade)}</small></span><em style={{color:caseOutcomeColors[caseOutcome(row)]}}>{caseOutcome(row)}</em>
       </button>) : <p>{profile?.converted==null?"학생을 연결해 비교하세요.":"현재 조건에 맞는 사례가 없습니다."}</p>}
     </aside>
   </section>;

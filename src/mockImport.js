@@ -33,6 +33,31 @@ export function detectMockFormat(rows) {
   return { format: "", headerRow: 0 };
 }
 
+// 명시된 열만 사용한다. 학교 석차나 원점수로 전국 백분위·표준점수를 추정하지 않는다.
+export function mockMetricReader(header) {
+  const keys = new Map();
+  header.forEach((cell,index) => {
+    const match = /^(국어|수학|통합사회|통합과학)(백분위|표준점수)$/.exec(clean(cell));
+    if (!match) return;
+    const [key,subject,metric] = match;
+    // Duplicate headers are ambiguous.
+    keys.set(key,keys.has(key) ? null : {index,subject,percentile:metric==="백분위"});
+  });
+  return row => {
+    const result = {};
+    for (const col of keys.values()) {
+      if (!col) continue;
+      const raw = row[col.index];
+      if (typeof raw !== "number" && !/^\d+(?:\.\d+)?$/.test(String(raw ?? "").trim())) continue;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0 || value > (col.percentile ? 100 : 200)) continue;
+      const field = col.percentile ? "_percentiles" : "_standardScores";
+      (result[field] ||= {})[col.subject] = value;
+    }
+    return result;
+  };
+}
+
 // A) 원점수 원본 → { students: { 학번: { _scores, _total, _rank } }, count, subjects, maxScores }
 export function parseRawMock(rows, { grade = "" } = {}) {
   const { headerRow } = detectMockFormat(rows);
@@ -40,6 +65,7 @@ export function parseRawMock(rows, { grade = "" } = {}) {
   const col = re => header.findIndex(h => re.test(h));
   const gradeCol = col(/^학년$/), classCol = col(/^반$/), numCol = col(/^번호$/);
   const totalCol = col(/^(총점|합계)$/), rankCol = col(/^석차/);
+  const readMetrics = mockMetricReader(header);
   const direct = [];
   header.forEach((h, i) => {
     const m = /^(국어|수학|영어|한국사|통합사회|통합과학)(점수|원점수)?$/.exec(h);
@@ -70,7 +96,7 @@ export function parseRawMock(rows, { grade = "" } = {}) {
     Object.entries(scores).forEach(([subject, v]) => { subjects.add(subject); maxScores[subject] = Math.max(maxScores[subject] || 0, v); });
     const total = numberOf(row[totalCol]);
     const rank = numberOf(row[rankCol]);
-    students[sid] = { _scores: scores, _total: total ?? Object.values(scores).reduce((a, b) => a + b, 0), ...(rank != null ? { _rank: rank } : {}) };
+    students[sid] = { ...readMetrics(row), _scores: scores, _total: total ?? Object.values(scores).reduce((a, b) => a + b, 0), ...(rank != null ? { _rank: rank } : {}) };
   }
   return { students, absent, count: Object.keys(students).length, subjects: MOCK_SUBJECTS.filter(s => subjects.has(s)).concat([...subjects].filter(s => !MOCK_SUBJECTS.includes(s))), maxScores };
 }

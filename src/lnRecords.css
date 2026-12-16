@@ -420,3 +420,93 @@ html[data-kd-theme="light-new"] .kdp-dock .kdp-dock-hd {
   }
   html[data-kd-theme="light-new"] body .kdn-app .kdp .kdp-grid .cell.is-today .d { color: #005744 !important; }
 }
+
+/* PDF comparison. Keep the student's navigation and both data sources in view. */
+html[data-kd-theme="light-new"] body .kdn-app {
+  & .kvc .kvc-classbar { gap: 5px 8px; }
+  & .kvc .kvc-cls button { height: 40px; min-width: 54px; padding-inline: 8px; }
+  & .kvc :is(.kvc-grade button,.kvt-btn,.kvc-btn) { font-size: 13px; padding-inline: 9px; }
+  & :is(.kvc-compare-tabs,.kdp-period) { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 9px; background: #e6edf3; }
+  & :is(.kvc-compare-tabs,.kdp-period) button {
+    border: 0; background: none; color: #466074; border-radius: 7px; font: inherit;
+    font-size: 13px; font-weight: 700; min-height: 32px; padding: 0 10px; cursor: pointer;
+  }
+  & :is(.kvc-compare-tabs,.kdp-period) button[aria-pressed=true] { background: white; box-shadow: 0 1px 3px #183a5025; color: #005c4a; }
+  & .kvc-compare-tabs button:disabled { opacity: .55; cursor: default; }
+  & .kvc-match { display: grid; gap: 8px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+  & .kvc-match>header, & .kvc-compare-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  & .kvc-match select {
+    font: inherit; font-weight: 650; font-size: 14px; min-height: 36px;
+    background: white; border-radius: 8px; padding: 0 8px; border: 1px solid #bdcdd7; color: #163746;
+  }
+  & .kvc-match>header>select { flex: 1 1 220px; min-width: 0; max-width: 100%; }
+  & .kvc-compare-picker select { min-width: 142px; max-width: 220px; }
+  & .krw .kvc-match .kvt-d {
+    grid-template-columns: minmax(0,46%) minmax(0,1fr); padding: 0; gap: 12px;
+    background: transparent; align-items: stretch;
+  }
+  & .kvc-match .kvt-d :is(.ph,.cmp) {
+    position: relative; border: 1px solid #cbd8df; border-radius: 13px; padding: 14px; min-width: 0;
+    background: white; grid-template-columns: minmax(0,1fr);
+  }
+  & .krw .kvc-match .kvt-d .ph { padding: 0; background: #e7edf1; gap: 0; }
+  & .kvc-match .kv-cert-title { min-height: 46px; padding: 7px 128px 7px 12px; font-size: 13px; background: white; border-radius: 13px 13px 0 0; }
+  & .kvc-match .kv-cert-title svg { flex: none; }
+  & .kvc-match .kvc-zoom { position: absolute; right: 8px; top: 7px; display: flex; align-items: center; }
+  & .kvc-match .kvc-zoom button { padding: 4px 7px; color: #173b4e; font: inherit; font-size: 14px; background: transparent; border: none; border-radius: 6px; cursor: pointer; }
+  & .kvc-match .kvc-zoom button:hover { background: #dfe8ef; }
+  & .kvc-match .kvc-preview figure {
+    height: clamp(330px,calc(100dvh - 380px),730px); overflow: auto; margin: 0;
+    padding: 10px; scrollbar-width: thin; text-align: center;
+  }
+  & .kvc-match .kvc-preview img { display: block; margin: auto; width: auto; max-width: none !important; box-shadow: 0 2px 10px #162d4322; }
+  & .kvc-match .cmp>header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 18px; }
+  & .kvc-match .kvt-d .cmp { gap: 8px; }
+  & .kvc-match .kvt-d .kvt-cmp { font-size: 14px; table-layout: fixed; }
+  & .kvc-match .kvt-d .kvt-cmp th:first-child { width: 19%; }
+  & .kvc-match .kvt-d .kvt-cmp th:last-child { width: 22%; }
+  & .kvc-match .kvt-d .kvt-cmp td:last-child button { width: 100%; padding: 3px; font-size: 12px; }
+  & .kvc-match .kvt-d .kvt-cmp thead th { background: #edf2f7; }
+  & .kvc-line-note { display: grid; gap: 5px; font-size: 14px; }
+  & .kvc-line-note :is(p,small) { font-size: 12px; color: #526879; margin: 0; }
+  & .kvc-line-note textarea { min-height: 58px; width: 100%; font: inherit; line-height: 1.5; padding: 8px; resize: vertical; background: white; color: #173b4e; border-radius: 8px; border: 1px solid #b8cbd6; }
+  & .kvc-line-note>div { display: flex; justify-content: space-between; gap: 6px; align-items: center; flex-wrap: wrap; }
+  & .kvc-match .kvt-d .acts { border-top: 1px solid #d7e1e6; padding-top: 8px; }
+
+  & .kdp .kdp-cal-hd { flex-wrap: wrap; }
+  & .kdp .kdp-period { margin-left: 4px; }
+  & .kdp .kdp-period button { min-width: 34px; height: 32px; }
+  & .kdp .kdp-head .acts .kdp-btn { font-size: 13px; padding-inline: 10px; }
+  & .kdp .kdp-period-list { display: grid; gap: 0; border: 1px solid #cbd8df; border-radius: 10px; }
+  & .kdp-period-list article { display: grid; grid-template-columns: minmax(0,1fr) 38px; gap: 8px; align-items: center; padding: 8px; }
+  & .kdp-period-list article+article { border-top: 1px solid #cbd8df; }
+  & .kdp-period-list article.selected { background: #eef9f5; }
+  & .kdp-period-list article button { border: 0; background: none; color: #25485a; cursor: pointer; }
+  & .kdp-period-list article button:first-child {
+    display: grid; gap: 12px; padding: 0; grid-template-columns: 130px minmax(0,1fr); align-items: center;
+    text-align: left; font: inherit; font-size: 14px; min-height: 48px;
+  }
+  & .kdp-period-list article span { display: flex; flex-wrap: wrap; gap: 6px; color: #536a77; }
+  & .kdp-period-list article em { padding: 6px; background: white; line-height: 1.5; border-radius: 5px; font-style: normal; border-left: 3px solid var(--tone,#2257a9); overflow-wrap: anywhere; }
+  & .kdp-period-list article button:last-child { min-height: 34px; border-radius: 8px; background: #e0eeef; }
+
+  @media(min-width:1024px) and (max-width:1330px) {
+    & .krw .kvc-bar>.kvc-tabs button { padding-inline: 5px; }
+    & .krw .kvc-bar .kvc-stat { max-width: 61px; text-align: center; line-height: 1.25; }
+  }
+  @media(min-width:901px) and (max-height:750px) {
+    & .krw .kvc-match .kvt-d .cmp { gap: 5px; padding: 10px; }
+    & .krw .kvc-match .kvt-d .kvt-cmp :is(th,td) { padding-block: 5px; }
+    & .krw .kvc-match .kvc-line-note textarea { min-height: 48px; padding-block: 4px; }
+  }
+  @media(max-width:900px) {
+    & .krw .kvc-match .kvt-d { grid-template-columns: minmax(0,1fr); }
+    & .kvc-match .kvc-preview figure { height: 320px; }
+    & .kvc-compare-picker { width: 100%; }
+    & .kvc-compare-picker select { flex: 1; max-width: none; }
+    & .krw .kvc-match .kvt-d .cmp { padding: 8px; }
+    & .krw .kvc-match .kvt-d .kvt-cmp :is(th,td) { font-size: 13px; padding: 6px 2px; }
+    & .kdp-period-list article button:first-child { grid-template-columns: minmax(0,1fr); gap: 6px; }
+    & .kdp .kdp-period { margin-left: 0; }
+  }
+}

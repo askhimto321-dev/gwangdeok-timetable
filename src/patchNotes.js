@@ -4,6 +4,11 @@
 export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
+  { id: "2026-12-16-zb", date: "2026-12-16", area: "라이트(NEW)", title: "업무 보드에서 오늘 일정과 수업을 함께 확인하세요", items: [
+    { audience: "staff", text: "선생님 ZONE에서 날짜별로 할 일과 학사일정을 볼 수 있습니다. 진행 중인 업무를 누르면 다음 작업이 열립니다." },
+    { audience: "staff", text: "성적 산출 요약을 학생 명단 위로 옮겼습니다. 성적표와 최성보 출결표는 다음 쪽에도 열 제목이 이어집니다." },
+    { audience: "all", text: "옆 메뉴를 접으면 표와 시간표가 넓어집니다. 대학 전형 상세와 비교 결과는 인쇄 창에서 PDF로 저장할 수 있습니다." },
+  ] },
   { id: "2026-12-16-za", date: "2026-12-16", area: "라이트(NEW)", title: "홈과 업무 화면을 한눈에", items: [
     { audience: "staff", text: "홈에 학급 시간표와 다가오는 일정을 나란히 배치했습니다. 선생님 ZONE에서 자주 쓰는 업무를 6개까지 고를 수 있습니다." },
     { audience: "staff", text: "성적 산출표와 예상 결과를 위로 올리고, 내 일정·생기부·반편성·연락망의 작업 공간을 넓혔습니다." },

@@ -1,6 +1,6 @@
 // 새 UI 업무 화면의 왼쪽 메뉴(성적·진학 / 선생님 ZONE / 관리자에서 같이 씁니다).
 // - 라이트(NEW)에서는 아이콘만 남길 수 있습니다. 각 버튼을 가리키거나 키보드로 탭하면 이름을 보여 줍니다.
-// - 메뉴 옆 표시 4가지: 새 알림 수(cnt) · 마감(D-n) · 최근 작업(시계) · 새로 바뀐 기능(N). 맨 아래에 뜻을 적어 둡니다.
+// - 메뉴 옆 표시 4가지: 새 알림 수(cnt) · 마감(D-n) · 최근 작업(시계) · 새로 바뀐 기능(N). 라이트(NEW)에서는 메뉴에서 직접 설명을 확인합니다.
 // - 넓은 화면(761px 이상)에서만 보이고, 폰에서는 원래 위쪽 탭을 그대로 씁니다(CSS).
 import React from "react";
 import { ArrowUpRight, Clock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -67,6 +67,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   }
   const shown = groups.map(group => ({ ...group, items: (group.items || []).filter(Boolean) })).filter(group => group.items.length);
   const used = new Set(shown.flatMap(group => group.items.map(item => (item.badge && typeof item.badge === "object" ? item.badge.kind : item.badge ? "cnt" : ""))).filter(Boolean));
+  const heading = label.replace(/ 메뉴$/, "");
   const entries = shown.flatMap(group => group.items);
   return <>
     {compact && <label className="ln-work-menu no-print">
@@ -82,8 +83,8 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
     <nav className="kdr-rail no-print" aria-label={label} data-folded={folded || undefined}>
     {canFold && <button className="ln-rail-toggle" type="button" data-kdn-bare
       aria-controls={listId} aria-expanded={!folded} aria-label={toggleLabel} title={toggleLabel} onClick={toggleRail}>
+      <span>{heading}</span>
       <ToggleIcon size={19} aria-hidden="true" />
-      <span>{folded ? "펼치기" : toggleLabel}</span>
     </button>}
     <div className="kdr-scroll" id={listId} style={canFold ? { "--ln-rail-count": Math.max(12, entries.length) } : undefined}>
       {shown.map((group, index) => <div key={group.label || `g${index}`} className={`kdr-group${group.label ? "" : " is-plain"}`} role="group" aria-label={group.label || undefined}>
@@ -97,7 +98,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
         </button>)}
       </div>)}
       {footer && <div className="kdr-foot">{footer}</div>}
-      {legend && used.size > 0 && <div className="kdr-legend" aria-label="표시 뜻">
+      {legend && !canFold && used.size > 0 && <div className="kdr-legend" aria-label="표시 뜻">
         {used.has("cnt") && <span><RailBadge badge={{ kind: "cnt", value: 2 }} />새 알림</span>}
         {used.has("dday") && <span><RailBadge badge={{ kind: "dday", value: "D-1" }} />마감</span>}
         {used.has("recent") && <span><RailBadge badge={{ kind: "recent" }} />최근</span>}

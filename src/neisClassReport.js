@@ -10,7 +10,7 @@ const num = value => {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 };
-const FIELDS = { 합계: "raw", 원점수: "score", 성취도: "achievement", 석차등급: "grade", "석차(동석차수)": "rank", 수강자수: "classSize" };
+const FIELDS = { 합계: "raw", 원점수: "score", 과목평균: "subjectAverage", 성취도: "achievement", 석차등급: "grade", "석차(동석차수)": "rank", 수강자수: "classSize" };
 
 export function isNeisClassReport(rows = []) {
   return rows.slice(0, 8).some(row => (row || []).some(cell => /성적일람표/.test(compact(cell))));
@@ -55,6 +55,7 @@ export function parseNeisClassReport(rows = []) {
       const raw = fields.raw != null ? num(row[fields.raw]) : null;
       const score = fields.score != null ? num(row[fields.score]) : null;
       if (raw == null && score == null) return;
+      const average = fields.subjectAverage != null ? num(row[fields.subjectAverage]) : null;
       const gradeValue = fields.grade != null ? num(row[fields.grade]) : null;
       const rank = fields.rank != null ? row[fields.rank] : null;
       const classSize = fields.classSize != null ? row[fields.classSize] : null;
@@ -65,6 +66,7 @@ export function parseNeisClassReport(rows = []) {
         subjectType: inferSubjectType(subject),
         raw,
         score,
+        ...(average != null && average >= 0 && average <= 100 ? {subjectAverage:average} : {}),
         achievement: fields.achievement != null ? (text(row[fields.achievement]) || null) : null,
         grade: gradeValue,
         grade5: gradeValue,
