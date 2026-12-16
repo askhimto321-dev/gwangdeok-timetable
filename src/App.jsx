@@ -37,6 +37,8 @@ import WorkRail, { RailBadge } from "./WorkRail.jsx";
 import ZoneTodayBand, { ClassWeekCard, ZoneHero, schoolDayState } from "./ZoneToday.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import DetailHero from "./DetailHero.jsx";
+import LightNewZone from "./LightNewZone.jsx";
+import { CampusLoading, CampusMark, CampusFlight } from "./LightNewCampus.jsx";
 import SideRails from "./SideRails.jsx";
 // 내 일정 주인 키: 로그인한 본인(관리자가 다른 선생님 화면을 볼 때도 본인 것)
 const plannerOwnerOf = ({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) => { const user = loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin; return user ? `${loggedInTeacher ? "teacher" : loggedInDepartment ? "dept" : loggedInMonitor ? "monitor" : "admin"}.${user.id || user.name || ""}` : ""; };
@@ -2356,7 +2358,28 @@ export default function App() {
         /></DeferredPanel>
       </div>}
       {activeSection === "home" ? (
-        <NewUiDashboard {...dashboardProps} />
+        <>
+          {getUiMode() === "light-new" && canSeeTeacherZone && !loggedInStudent && !loggedInMonitor &&
+            <WorkRail label="홈 바로가기" groups={[
+              { label: "오늘의 학교", items: [
+                { key: "home", label: "홈", active: true, icon: <HomeIcon size={18} />, onClick: () => switchSection("home") },
+                { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, onClick: zoneGo("planner") },
+                { key: "timetable", label: "시간표", icon: <ClockIcon size={18} />, onClick: () => switchSection("timetable") },
+              ] },
+              { label: "성적·진학", items: [
+                { key: "grades", label: "성적 리포트", icon: <FileText size={18} />, onClick: () => dashboardProps.onOpenStudentView("grades") },
+                ...STUDENT_WORKSPACE_VIEWS.filter(([key]) => staffWorkspaceEnabled && COUNSEL_VIEWS.includes(key)).map(([key, label]) => {
+                  const Icon = TOOL_LOOK[key]?.[1] || Compass;
+                  return { key, label, icon: <Icon size={18} />, onClick: () => changeStudentWorkspaceView(key) };
+                }),
+              ] },
+              { label: "선생님 ZONE", items: zoneMenus.filter(item => ["z-grades", "z-stamps", "z-records", "z-rec-volunteer", "z-handover"].includes(item.key)).map(item => {
+                const Icon = { "z-grades": FileSpreadsheet, "z-stamps": ClipboardList, "z-records": BookOpen, "z-rec-volunteer": CheckCheck, "z-handover": ArrowLeftRight }[item.key];
+                return { key: item.key, label: item.label, icon: <Icon size={18} />, onClick: item.run };
+              }) },
+            ]} />}
+          <NewUiDashboard {...dashboardProps} />
+        </>
       ) : activeSection === "admin" ? (
         <AdminConsole
           onViewAs={viewAsAccount}
@@ -2429,7 +2452,7 @@ export default function App() {
             allowedGrades={(loggedInTeacher || loggedInDepartment) ? staffTimetableAccessList : null}
             compact={staffWorkspaceEnabled}
           />
-          <div style={styles.body}>
+          <div style={styles.body} className={getUiMode() === "light-new" ? "ln-tt-body" : undefined}>
             {tab === "student" && (canViewStudentTimetableTools
               ? <StudentView
                   key={scopeKey}
@@ -3253,6 +3276,17 @@ function TeacherZoneWorkspace({
   // 분리희망·반편성 명단: 그 학년 명단(지금 학기 명단이 비어 있으면 다른 학기)
   const separationRoster = useMemo(() => [`${placementGrade}-${semester}`, `${placementGrade}-sem2`, `${placementGrade}-sem1`].map(key => allRosters?.[key]).find(item => item && Object.keys(item).length) || (String(grade) === placementGrade ? roster : {}) || {}, [allRosters, semester, grade, roster, placementGrade]);
   const canUseSeparation = separationEligible;
+  const lightNewZone = getUiMode() === "light-new";
+  const [recordJump, setRecordJump] = useState(null);
+  const recordRequest = lightNewZone && recordJump && recordJump.at > (modeRequest?.at || 0) ? recordJump : modeRequest;
+  const openRecords = (recordTab = "") => {
+    if (lightNewZone) setRecordJump({
+      mode: "records",
+      recordTab: recordTab || (activeTeacher?.homeroomClass || loggedInAdmin || loggedInDepartment ? "homeroom" : "subject"),
+      at: Date.now(),
+    });
+    setWorkspaceMode("records");
+  };
   const openWorkspaceMode = mode => { setWorkspaceMode(mode); };
   const modeStorageKey = `kd_teacher_zone_mode_${actor?.id || actor?.name || "shared"}`;
   // 내 일정: 로그인한 본인 것만(관리자가 다른 선생님 화면을 볼 때도 관리자 본인 일정).
@@ -3324,7 +3358,7 @@ function TeacherZoneWorkspace({
     return () => (typeof window.cancelIdleCallback === "function" ? window.cancelIdleCallback(id) : window.clearTimeout(id));
   }, []);
   const zoneRail = isNewUi() ? <WorkRail label="선생님 ZONE 메뉴" groups={[
-    { label: "", items: [{ key: "home", label: "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: () => setWorkspaceMode("home") }] },
+    { label: "", items: [{ key: "home", label: lightNewZone ? "업무 보드" : "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: () => setWorkspaceMode("home") }] },
     { label: "수업·평가", items: [
       { key: "grades", label: "성적 산출", icon: <FileSpreadsheet size={18} />, active: workspaceMode === "grades", onClick: () => setWorkspaceMode("grades"), onHover: () => prefetchWork("grades"), badge: zoneBadge("grades") },
       onOpenMinimum && { key: "minimum", label: "최소성취수준", external: "최소성취수준 메뉴", icon: <ShieldCheck size={18} />, onClick: onOpenMinimum, onHover: () => prefetchWork("minimum"), badge: zoneBadge("minimum") },
@@ -3337,7 +3371,8 @@ function TeacherZoneWorkspace({
       separationEligible && { key: "placement", label: "반편성·분리희망", icon: <LayoutGrid size={18} />, active: ["placement", "separation"].includes(workspaceMode), onClick: () => openWorkspaceMode("placement"), onHover: () => prefetchWork("placement"), badge: zoneBadge("placement") },
     ] },
     { label: "내 업무", items: [
-      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 작성", icon: <BookOpen size={18} />, active: workspaceMode === "records", onClick: () => setWorkspaceMode("records"), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 작성", icon: <BookOpen size={18} />, active: workspaceMode === "records" && (!lightNewZone || recordRequest?.recordTab !== "volunteer"), onClick: () => openRecords(), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
+      lightNewZone && (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "volunteer", label: "봉사활동 대조", icon: <CheckCheck size={18} />, active: workspaceMode === "records" && recordRequest?.recordTab === "volunteer", onClick: () => openRecords("volunteer"), onHover: () => prefetchWork("records") },
       (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), onHover: () => prefetchWork("handover"), badge: zoneBadge("handover") },
       plannerOwner && { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, active: workspaceMode === "planner", onClick: () => setWorkspaceMode("planner"), badge: zoneBadge("planner") },
     ] },
@@ -3350,7 +3385,7 @@ function TeacherZoneWorkspace({
     <div className="no-print kd-tz-toolbar" style={teacherZoneWorkspaceStyles.toolbar}>
       <div className="kd-tz-tabs" style={teacherZoneWorkspaceStyles.modeTabs}>
         {isNewUi() && <div className="kd-tz-group" data-tone="home" style={teacherZoneWorkspaceStyles.modeGroup}><small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>&nbsp;</small><div className="kd-tz-row" style={teacherZoneWorkspaceStyles.modeRow}>
-            {isNewUi() && <button type="button" data-kdn-bare className="kd-tz-tab" onClick={() => setWorkspaceMode("home")} aria-current={workspaceMode === "home" ? "page" : undefined} style={{ ...teacherZoneWorkspaceStyles.modeButton, ...(workspaceMode === "home" ? teacherZoneWorkspaceStyles.modeButtonActive : {}) }}><LayoutGrid size={15} /> 홈</button>}
+            {isNewUi() && <button type="button" data-kdn-bare className="kd-tz-tab" onClick={() => setWorkspaceMode("home")} aria-current={workspaceMode === "home" ? "page" : undefined} style={{ ...teacherZoneWorkspaceStyles.modeButton, ...(workspaceMode === "home" ? teacherZoneWorkspaceStyles.modeButtonActive : {}) }}><LayoutGrid size={15} /> {lightNewZone ? "업무 보드" : "홈"}</button>}
         </div></div>}
         {true && <div className="kd-tz-group" data-tone="class" style={teacherZoneWorkspaceStyles.modeGroup}>
           <small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>수업·평가</small>
@@ -3386,7 +3421,7 @@ function TeacherZoneWorkspace({
         </div>
       </div>
     </div>
-    {workspaceMode === "home" && <TeacherZoneHome subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={openWorkspaceMode} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
+    {workspaceMode === "home" && <TeacherZoneHome subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
       <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={`tga-${grade}-${semester}`} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
@@ -3417,7 +3452,7 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계를 불러오는 중입니다."><Handover onAddToPlanner={plannerOwner ? draft => { setPlannerDraft({ ...draft, nonce: Date.now() }); openWorkspaceMode("planner"); } : null} actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && visitedWorkspaceModes.includes("records") && <div style={{ display: workspaceMode === "records" ? "block" : "none" }} aria-hidden={workspaceMode !== "records"}>
-      <DeferredPanel label="생기부 작성를 불러오는 중입니다."><RecordWriter tabRequest={modeRequest} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
+      <DeferredPanel label="생기부 작성을 불러오는 중입니다."><RecordWriter tabRequest={recordRequest} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
         legacy={canUseGradeDepartmentTools ? <GradeDepartmentTools view="records" db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /> : null} /></DeferredPanel>
     </div>}
   </div>;
@@ -3528,7 +3563,7 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
     </div>
   </div>;
 }
-function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel = "", zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
+function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel = "", zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onRecordTab, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
   const { all: plannerAll } = usePlannerData(plannerOwner || "");
   const [zoneSel, setZoneSel] = useState("");
   const [zoneTab, setZoneTab] = useState("");
@@ -3618,6 +3653,21 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
     <span className="lab"><i aria-hidden="true" />{exam ? "시험" : "학사"}</span>
     <span className={`due${event.left <= 7 ? " u" : ""}`}>{Number(event.key.slice(5, 7))}.{Number(event.key.slice(8))}</span>
   </div></li>; };
+  if (getUiMode() === "light-new") {
+    // 업무 판의 권한은 왼쪽 메뉴와 동일하게 유지합니다. 수업·학사일정은 기존 자료만 사용합니다.
+    return <LightNewZone
+      homeLabel={homeroomLabel ? `${homeroomLabel} 담임` : homeroom}
+      grid={homeroomGrid} gridLabel={homeroomLabel} names={subjectNames}
+      cards={cards.filter(card => card.key !== "records" || canUseHandover)}
+      work={work.filter(item => item.key !== "records" || canUseHandover)}
+      events={events} deadlines={canUseHandover ? deadlines : []}
+      todos={plannerOwner ? todays : []} exam={exam}
+      results={myResults} zoneBadge={zoneBadge} lastMode={lastMode}
+      onOpen={onOpen} onOpenGrade={onOpenGrade} onOpenMinimum={onOpenMinimum}
+      onPlanner={plannerOwner ? onOpenPlanner : null} onRecordTab={canUseHandover ? onRecordTab : null}
+      onProfile={needSubject ? onEditProfile : null}
+    />;
+  }
   return <div className={`kdz4 kdz5${exam ? " is-exam" : ""}`}>
     <ZoneHero grid={homeroomGrid} names={subjectNames} credit={HOME_PHOTO_CREDIT} chips={<><em>{homeroom}</em>{exam && <em className="ex">{exam.label} {exam.dLabel}</em>}</>} />
     <section className={`kh${tab === "work" && selItem ? ` has-det sel-${selItem.tone}` : ""}`} aria-label="내 업무">
@@ -3723,7 +3773,7 @@ function NewUiMegaNav({ active, onSwitch, onLogout, onEditProfile, showAdmin, sh
       <div className="kdn-nav-inner" style={newUiNavStyles.inner}>
         {/* 로고(KDTIME)를 누르면 대시보드로 갑니다. 별도 '대시보드' 메뉴는 없앴습니다. */}
         <button type="button" data-kdn-bare className="kdn-brand-home" onClick={() => onSwitch("home")} aria-label="KDTIME 대시보드로 이동" aria-current={active === "home" ? "page" : undefined} style={{ ...newUiNavStyles.brand, border: 0, background: "transparent", padding: 0, font: "inherit", textAlign: "left", cursor: "pointer" }} title={`${SITE_TITLE} · 대시보드`}>
-          <span style={newUiNavStyles.logo}>KD</span>
+          {getUiMode() === "light-new" ? <CampusMark /> : <span style={newUiNavStyles.logo}>KD</span>}
           <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
             <span style={{ fontWeight: 900, fontSize: 19, letterSpacing: ".02em" }}>KDTIME</span>
             {semester ? <NavClock semester={semester} /> : <span className="kdn-brand-sub" style={{ fontSize: 11.5, color: "var(--kdn-muted)", fontWeight: 700 }}>{SITE_TITLE}</span>}
@@ -3775,6 +3825,7 @@ function UiModeMenu() {
   const setPref = patch => setPrefs(current => saveViewPrefs({ ...current, ...patch }));
   const ref = useRef(null);
   const current = getUiMode();
+  const selectedMode = UI_MODES.find(mode => mode.key === current);
   useEffect(() => {
     if (!open) return undefined;
     const close = event => { if (ref.current && !ref.current.contains(event.target)) setOpen(false); };
@@ -3784,13 +3835,13 @@ function UiModeMenu() {
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
   }, [open]);
   return (
-    <div ref={ref} className="no-print" style={{ position: "relative" }}>
-      <button type="button" aria-label={`화면 모드: ${current === "dark" ? "다크" : current === "light" ? "라이트" : "기존 UI"} (바꾸기)`} aria-haspopup="menu" aria-expanded={open} title="화면 모드 바꾸기" onClick={() => setOpen(value => !value)} style={{ ...newUiNavStyles.ghost, gap: 7, padding: "0 12px" }}>
-        {current === "light" ? <Sun size={17} /> : <Moon size={17} />}
-        <span className="kdn-mode-long">{current === "dark" ? "다크 모드" : current === "light" ? "라이트 모드" : "기존 UI"}</span>
+    <div ref={ref} className="no-print kdn-mode-wrap" style={{ position: "relative" }}>
+      <button type="button" aria-label={`화면 모드: ${selectedMode?.short || "기존 UI"} (바꾸기)`} aria-haspopup="menu" aria-expanded={open} title="화면 모드 바꾸기" onClick={() => setOpen(value => !value)} style={{ ...newUiNavStyles.ghost, gap: 7, padding: "0 12px" }}>
+        {current !== "dark" ? <Sun size={17} /> : <Moon size={17} />}
+        <span className="kdn-mode-long">{selectedMode?.label || "기존 UI"}</span>
         <ChevronDown size={15} />
       </button>
-      {open && <div role="menu" aria-label="화면 모드" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 60, width: 280, padding: 8, borderRadius: 16, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)", boxShadow: "0 18px 40px rgba(0,0,0,.35)" }}>
+      {open && <div role="menu" aria-label="화면 모드" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 60, width: "min(280px, calc(100vw - 24px))", maxHeight: "calc(100dvh - 92px)", overflowY: "auto", overscrollBehavior: "contain", padding: 8, borderRadius: 16, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)", boxShadow: "0 18px 40px rgba(0,0,0,.35)" }}>
         <div style={{ padding: "6px 10px 8px", fontSize: 13, fontWeight: 800, color: "var(--kdn-muted)" }}>화면 모드</div>
         {UI_MODES.map(mode => (
           <button key={mode.key} type="button" role="menuitemradio" aria-checked={current === mode.key} onClick={() => setUiMode(mode.key)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 42, padding: "0 12px", border: 0, borderRadius: 11, cursor: "pointer", fontSize: 14.5, fontWeight: 800, background: current === mode.key ? "var(--kdn-accent-soft)" : "transparent", color: current === mode.key ? "var(--kdn-accent-text)" : "var(--kdn-ink)" }}>
@@ -3930,6 +3981,7 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
     <div className="kdb-board is-photo" title={HOME_PHOTO_CREDIT}>
       <img className="kdb-photo" src={`/home/${photo}.jpg`} srcSet={`/home/${photo}-960.jpg 960w, /home/${photo}.jpg 1280w`} sizes="(max-width: 900px) 100vw, 1280px" alt="" aria-hidden="true" decoding="async" />
       <i className="kdb-shade" aria-hidden="true" />
+      {getUiMode() === "light-new" && <CampusFlight />}
       <div className="kdb-top">
         <p className="kdb-date">{now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAY_KO[now.getDay()]}요일<span>{semester === "sem2" ? "2학기" : "1학기"}</span>{roleLabel && <span>{roleLabel}</span>}</p>
         <button type="button" data-kdn-bare className="kdb-find" onClick={() => fireOverlay("kd:search")}><Search size={17} aria-hidden="true" /><span>학생이나 메뉴 찾기</span><kbd>Ctrl K</kbd></button>
@@ -4286,8 +4338,9 @@ function NewUiLanding({ attemptLogin, showToast, renderSignup }) {
     <div className="kdl" style={{ fontFamily: "'Pretendard','KDRound','Apple SD Gothic Neo',sans-serif" }}>
       <style>{globalCss}{LANDING_CSS}</style>
       <div className="kdl-bg" aria-hidden="true" />
+      {getUiMode() === "light-new" && <CampusFlight />}
       <header className="kdl-top">
-        <div className="kdl-brand"><span className="kdl-logo">KD</span><b>KDTIME</b><i /><span>광덕고등학교</span></div>
+        <div className="kdl-brand">{getUiMode() === "light-new" ? <CampusMark inverse /> : <span className="kdl-logo">KD</span>}<b>KDTIME</b><i /><span>광덕고등학교</span></div>
         <div className="kdl-tools"><button type="button" data-kdn-bare className="kdl-guide-btn" onClick={() => setGuide(true)}>이용 안내</button><i /><div className="kdl-mode"><UiModeMenu /></div></div>
       </header>
       <main className="kdl-main">
@@ -4301,7 +4354,7 @@ function NewUiLanding({ attemptLogin, showToast, renderSignup }) {
         </section>
       </main>
       <footer className="kdl-foot">
-        <span>광덕고등학교 · KDTIME{SITE_TITLE.includes("BETA") ? " [BETA]" : ""} · {PHOTO_CREDIT}</span>
+        <span>광덕고등학교 · KDTIME{SITE_TITLE.includes("BETA") ? " [BETA]" : ""}{getUiMode() === "light-new" ? "" : ` · ${PHOTO_CREDIT}`}</span>
         <span>이동수업 시간표 · 성적·진학 · 학급 공지 · 선생님 ZONE</span>
       </footer>
       {guide && <div className="kdl-modal" role="dialog" aria-modal="true" aria-label="이용 안내" onClick={e => { if (e.target === e.currentTarget) setGuide(false); }}>
@@ -4528,6 +4581,7 @@ const megaNavStyles = {
 // 로그인 뒤 자료 불러오기 화면: 몇 개를 받았는지 막대로 보여 줘요(멈춘 게 아니라는 걸 알 수 있게).
 const LOAD_KEYS_TOTAL = 19;
 function LoadingScreen({ done = 0, total = LOAD_KEYS_TOTAL }) {
+  if (getUiMode() === "light-new") return <CampusLoading done={done} total={total} />;
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return <div className="kd-loading" style={styles.loadingScreen} role="status" aria-live="polite">
     <style>{`.kd-loading .bar{width:min(280px,70vw);height:6px;border-radius:99px;background:var(--kdn-surface-2,#eceae4);overflow:hidden}.kd-loading .bar i{display:block;height:100%;border-radius:99px;background:var(--kdn-accent,#ea580c);transition:width .3s ease}.kd-loading small{font-size:12.5px;color:var(--kdn-muted,#8a8578)}`}</style>
@@ -4736,7 +4790,7 @@ function StudentView({
   if (!hasAnyData) return <EmptyState />;
   return (
     <div>
-      <div className="no-print">
+      <div className={getUiMode() === "light-new" && controlledSid && controlledQuery && result ? "no-print ln-tt-repeat" : "no-print"}>
         <h1 style={styles.h1}>학생 시간표 조회</h1>
         <p style={styles.pMuted}>학번, 이름, 또는 "3반 12번"처럼 입력해 검색하세요.</p>
         <div style={styles.searchBox}>
@@ -5753,15 +5807,16 @@ function TimetableBoard({ grid, slot, homeroomLabel, print = false }) {
   const mobile = useIsMobile();
   if (mobile && !print) return <MobileDayTimetable grid={grid} slot={slot} homeroomLabel={homeroomLabel} />;
   if (print) slot = null;
+  const lightWeek = !print && getUiMode() === "light-new";
   const todayIdx = print ? -1 : slot ? DAYS.indexOf(slot.day) : (() => { const d = new Date().getDay() - 1; return d >= 0 && d <= 4 ? d : -1; })();
   const nowPi = slot?.state === "now" ? slot.pi : -1;
   const passedPi = slot ? (slot.state === "now" ? slot.pi : slot.pi) : (todayIdx >= 0 ? PERIODS.length : -1);
   return rawColors(() => <div className={print ? "kdn-ttb is-print" : "kdn-ttb"}>
     <div className="kdn-ttb-grid">
-      <div />
+      <div>{lightWeek && "교시"}</div>
       {DAYS.map((d, di) => <div key={d} className={`kdn-ttb-dh${di === todayIdx ? " is-today" : ""}`}>{d}{di === todayIdx && <span>오늘</span>}</div>)}
       {PERIODS.map((p, pi) => <React.Fragment key={p}>
-        <div className="kdn-ttb-pt"><b>{p}</b><small>{PERIOD_TIME[p]}</small></div>
+        <div className="kdn-ttb-pt" data-tt-live={lightWeek && pi === nowPi ? "now" : undefined}><b>{p}{lightWeek && "교시"}</b><small>{PERIOD_TIME[p]}</small></div>
         {DAYS.map((d, di) => {
           const c = grid?.[d]?.[pi];
           const today = di === todayIdx;
@@ -5770,20 +5825,21 @@ function TimetableBoard({ grid, slot, homeroomLabel, print = false }) {
           const now = today && pi === nowPi;
           const past = today && pi < passedPi && !now;
           const place = ttPlace(c);
-          return <div key={d} className={`kdn-ttb-cell${today ? " is-today" : ""}${now ? " is-now" : ""}${past ? " is-past" : ""}`} style={{ "--bg": tone.bg, "--fg": tone.fg }} title={[c.displaySubject || c.subject, c.group, place].filter(Boolean).join(" · ")}>
+          return <div key={d} className={`kdn-ttb-cell${today ? " is-today" : ""}${now ? " is-now" : ""}${past ? " is-past" : ""}`} data-tt-subject={lightWeek ? c.displaySubject || c.subject : undefined} aria-current={lightWeek && now ? "time" : undefined} style={{ "--bg": tone.bg, "--fg": tone.fg }} title={[c.displaySubject || c.subject, c.group, place].filter(Boolean).join(" · ")}>
             <b>{renderTimetableSubject(c.displaySubject || c.subject)}</b>
-            {c.type === "move" ? <span className="mv">{c.group && <span className="g">{c.group}반</span>}<span className={c.moved ? "rm go" : "rm"}>{c.moved ? "→ " : ""}{place || "교실 확인"}</span></span> : <small>{place || homeroomLabel}</small>}
-            {c.type === "move" && c.moved && <em>이동</em>}
-            {now && <i>지금</i>}
+            {c.type === "move" ? <span className="mv">{c.group && <span className="g">{c.group}반</span>}<span className={c.moved ? "rm go" : "rm"}>{c.moved ? (lightWeek ? "이동 · " : "→ ") : ""}{place || "교실 확인"}</span></span> : <small>{place || homeroomLabel}</small>}
+            {!lightWeek && c.type === "move" && c.moved && <em>이동</em>}
+            {now && !lightWeek && <i>지금</i>}
           </div>;
         })}
       </React.Fragment>)}
     </div>
-    <div className="kdn-ttb-legend"><span><i style={{ background: "#dff4f7", borderColor: "#0e7490" }} />과학</span><span><i style={{ background: "#e0ecff", borderColor: "#1d4ed8" }} />수학</span><span><i style={{ background: "#fde8e8", borderColor: "#b42318" }} />국어</span><span><i style={{ background: "#e6f6ec", borderColor: "#15803d" }} />영어</span><span className="em">이동 = 교실 이동 수업</span>{print ? <span className="r">→ 표시 = 그 교실로 이동 · 빗금 = 수업 없음</span> : <span className="r">흐린 칸 = 지난 수업 · 빗금 = 수업 없음</span>}</div>
+    <div className="kdn-ttb-legend"><span><i style={{ background: "#dff4f7", borderColor: "#0e7490" }} />과학</span><span><i style={{ background: "#e0ecff", borderColor: "#1d4ed8" }} />수학</span><span><i style={{ background: "#fde8e8", borderColor: "#b42318" }} />국어</span><span><i style={{ background: "#e6f6ec", borderColor: "#15803d" }} />영어</span>{lightWeek ? <span className="em">진한 초록 = 지금 수업</span> : <span className="em">이동 = 교실 이동 수업</span>}{print ? <span className="r">→ 표시 = 그 교실로 이동 · 빗금 = 수업 없음</span> : <span className="r">흐린 칸 = 지난 수업 · 빗금 = 수업 없음</span>}</div>
   </div>);
 }
 // 휴대폰 세로 시간표: 요일을 고르고 그날 수업을 위에서 아래로 봅니다. 가로로 돌리면 주간 표가 나옵니다.
 function MobileDayTimetable({ grid, slot, homeroomLabel }) {
+  const lightWeek = getUiMode() === "light-new";
   const now = new Date();
   const todayIdx = (() => { const d = now.getDay() - 1; return d >= 0 && d <= 4 ? d : -1; })();
   const [dayIdx, setDayIdx] = useState(todayIdx >= 0 ? todayIdx : 0);
@@ -5808,7 +5864,7 @@ function MobileDayTimetable({ grid, slot, homeroomLabel }) {
         const row = <li key={p} className={`${past ? "is-past" : ""}${focus ? " is-focus" : ""}`}>
           <time>{PERIOD_TIME[p]}</time>
           {!c ? <div className="cell is-empty"><b>{p}</b><span>수업 없음</span></div>
-            : <div className="cell" style={{ "--fg": tone.fg, "--bg": tone.bg }}>
+            : <div className="cell" data-tt-subject={lightWeek ? c.displaySubject || c.subject : undefined} aria-current={lightWeek && focus && slot.state === "now" ? "time" : undefined} style={{ "--fg": tone.fg, "--bg": tone.bg }}>
               <b>{p}</b>
               <div className="tx"><strong>{c.displaySubject || c.subject}</strong><small>{c.type === "move" && c.group ? `${c.group}반 · ` : ""}{c.type === "move" && c.moved ? "→ " : ""}{place}{focus ? ` · ~${clockText(start + LESSON_MINUTES)}` : ""}</small></div>
               {focus ? <em>{slot.state === "now" ? "지금" : `${Math.max(0, start - minutes)}분 뒤`}</em> : c.type === "move" && c.moved ? <i>이동</i> : null}
@@ -6874,11 +6930,12 @@ function StatCard({ label, value, unit }) { return <div style={styles.statCard}>
 
 function ReadOnlyGrid({ grid }) {
   if (!grid) return null;
+  const lightWeek = getUiMode() === "light-new";
   return (
-    <table style={styles.editTable}>
+    <table className={lightWeek ? "kd-tt-source" : undefined} style={styles.editTable}>
       <colgroup><col style={{ width: "13%" }} />{DAYS.map(d => <col key={d} style={{ width: "17.4%" }} />)}</colgroup>
       <thead><tr><th style={styles.thPeriod}>교시</th>{DAYS.map(d => <th key={d} style={styles.th}>{d}</th>)}</tr></thead>
-      <tbody>{PERIODS.map((p, pi) => <tr key={p}><td style={styles.tdPeriod}>{p}교시</td>{DAYS.map(day => <td key={day} style={styles.tdReadonly}>{(grid[day] || [])[pi] || <span style={{ color: "#d8d3c6" }}>–</span>}</td>)}</tr>)}</tbody>
+      <tbody>{PERIODS.map((p, pi) => <tr key={p}><td style={styles.tdPeriod}>{p}교시</td>{DAYS.map(day => <td key={day} data-tt-subject={lightWeek ? grid[day]?.[pi] : undefined} style={styles.tdReadonly}>{(grid[day] || [])[pi] || <span style={{ color: "#d8d3c6" }}>–</span>}</td>)}</tr>)}</tbody>
     </table>
   );
 }
@@ -7264,8 +7321,9 @@ function EditableTimetableGrid({ grid, setGrid }) {
       return copy;
     });
   };
+  const lightWeek = getUiMode() === "light-new";
   return (
-    <table style={styles.editTable}>
+    <table className={lightWeek ? "kd-tt-source" : undefined} style={styles.editTable}>
       <colgroup><col style={{ width: "13%" }} />{DAYS.map(d => <col key={d} style={{ width: "17.4%" }} />)}</colgroup>
       <thead><tr><th style={styles.thPeriod}>교시</th>{DAYS.map(d => <th key={d} style={styles.th}>{d}</th>)}</tr></thead>
       <tbody>
@@ -7273,8 +7331,9 @@ function EditableTimetableGrid({ grid, setGrid }) {
           <tr key={p}>
             <td style={styles.tdPeriod}>{p}교시</td>
             {DAYS.map((day, di) => (
-              <td key={day} style={styles.tdEdit}>
+              <td key={day} data-tt-subject={lightWeek ? grid[day][pi] : undefined} style={styles.tdEdit}>
                 <input
+                  aria-label={lightWeek ? `${day}요일 ${p}교시` : undefined}
                   value={grid[day][pi] || ""}
                   onChange={e => setGrid(g => { const c = { ...g, [day]: [...g[day]] }; c[day][pi] = e.target.value || null; return c; })}
                   onPaste={e => handlePaste(e, di, pi)}

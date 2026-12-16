@@ -4,6 +4,10 @@
 export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
+  { id: "2026-12-16-y", date: "2026-12-16", area: "화면 모드", title: "라이트(NEW) 모드 추가", items: [
+    { audience: "all", text: "화면 모드에서 라이트(NEW)를 고르면 새 배경과 과목별 색을 입힌 시간표를 볼 수 있어요. 기존 설정은 그대로 유지돼요." },
+    { audience: "staff", text: "라이트(NEW)의 선생님 ZONE에서 업무와 일정을 한눈에 보고 봉사활동 대조까지 바로 열 수 있어요." },
+  ] },
   { id: "2026-12-16-x", date: "2026-12-16", area: "성적 산출", title: "인쇄 양옆 잘림 고침 · 학생 순서 고르기", items: [
     { audience: "staff", text: "인쇄 창의 여백을 '없음'으로 두어도 성적 산출 인쇄의 양옆이 잘리지 않아요." },
     { audience: "staff", text: "인쇄·PDF에서 학생 표를 고르면 학번순과 석차순 중에 정할 수 있어요. 고른 순서는 다음에도 그대로예요." },

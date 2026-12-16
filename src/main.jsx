@@ -7,7 +7,11 @@ import { applyUiModeToDocument } from './uiMode.js'
 import { applyViewPrefs } from './viewPrefs.js'
 import { installChunkReloadHandler } from './chunkReload.js'
 
-applyUiModeToDocument()
+import lightNew from './lightNew.css?inline'
+import lightNewZone from './lightNewZone.css?inline'
+import lightNewTimetable from './lightNewTimetable.css?inline'
+
+applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable].join('\n'))
 applyViewPrefs()
 // 배포 확인용: 개발자 도구에서 document.documentElement.dataset.build로 지금 올라간 버전을 봅니다.
 try { document.documentElement.dataset.build = __KD_BUILD__ } catch { /* ignore */ }
