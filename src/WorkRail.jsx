@@ -57,10 +57,17 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   useRailTop();
   const canFold = getUiMode() === "light-new";
   const [folded, setFolded] = React.useState(() => canFold && readRailPreference());
+  const [resizing, setResizing] = React.useState(false);
+  React.useEffect(() => {
+    if (!resizing) return;
+    const finish = window.setTimeout(() => setResizing(false), 240);
+    return () => window.clearTimeout(finish);
+  }, [resizing, folded]);
   const listId = React.useId();
   const toggleLabel = folded ? "메뉴 펼치기" : "메뉴 접기";
   const ToggleIcon = folded ? PanelLeftOpen : PanelLeftClose;
   function toggleRail() {
+    setResizing(true);
     setFolded(!folded);
     try { localStorage.setItem(railPreference, folded ? "0" : "1"); }
     catch { /* 설정을 저장할 수 없어도 현재 화면에서는 접고 펼칠 수 있습니다. */ }
@@ -80,7 +87,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
         </optgroup>)}
       </select>
     </label>}
-    <nav className="kdr-rail no-print" aria-label={label} data-folded={folded || undefined}>
+    <nav className="kdr-rail no-print" aria-label={label} data-folded={folded || undefined} data-resizing={resizing || undefined}>
     {canFold && <button className="ln-rail-toggle" type="button" data-kdn-bare
       aria-controls={listId} aria-expanded={!folded} aria-label={toggleLabel} title={toggleLabel} onClick={toggleRail}>
       <span>{heading}</span>

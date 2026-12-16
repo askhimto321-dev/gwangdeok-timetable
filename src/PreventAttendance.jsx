@@ -121,7 +121,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     if (top) { const el = document.querySelector(".kpa"); const y = el ? el.getBoundingClientRect().top + window.scrollY - 70 : 0; if ((window.scrollY || 0) > y) window.scrollTo?.({ top: y, behavior: "smooth" }); }
   };
   const back = () => { const last = hist[hist.length - 1]; if (!last) return; setHist(h => h.slice(0, -1)); setStep(last.step); setFocus(last.focus); setUiRaw(last.ui || {}); pendingY.current = last.y; };
-  const placeOf = x => { if (!x) return ""; const nm = (STEPS.find(s => s[0] === x.step) || [])[1] || ""; if (x.step === "book") return x.ui?.book === "subject" ? `과목별 출석부${x.ui?.bsub ? ` · ${x.ui.bsub}` : ""}` : `학생별로 만들기${x.focus && sids.includes(x.focus) ? ` · ${label(x.focus)}` : ""}`; if (x.step === "status") return `현황 보기 · ${x.ui?.sview === "subject" ? "과목별" : "학생별"}`; return nm; };
+  const placeOf = x => { if (!x) return ""; const nm = (STEPS.find(s => s[0] === x.step) || [])[1] || ""; if (x.step === "book") return x.ui?.book === "subject" ? `과목별 출석부${x.ui?.bsub ? ` · ${x.ui.bsub}` : ""}` : `학생별로 만들기${x.focus && sids.includes(x.focus) ? ` · ${label(x.focus)}` : ""}`; if (x.step === "status") return `현황 보기 · ${({summary:"출결 요약",matrix:"과목별 현황",subject:"과목별",student:"학생별"})[x.ui?.sview] || (compact ? "출결 요약" : "학생별")}`; return nm; };
   const prev = hist[hist.length - 1];
   const common = { resolveName, ui, setUi, nav, weeklyCache, data, save, sids, ids, info, label, nameOf, statusOf, days, off, today, subjects, endDate, by, showToast, year, sem, focus: fsid, setFocus, flt, setFlt, linkRate, academicCalendar, acadOf, hasAcad, grade, go: k => nav({ step: k }, { top: true }) };
 
@@ -472,7 +472,7 @@ function NoticeButton({ sids, info, label, by, year, sem, showToast }) {
 // 한 학생이 여러 과목에 포함될 수 있으므로 집계 단위는 학생·과목이다.
 const participationFor = r => { const need2 = Math.ceil((r.max * 2) / 3); const done = r.prog + r.got; const credited = Math.min(r.cap, done); return { need2, done, over: Math.max(0, done - r.cap), credited, still: Math.max(0, need2 - credited), room: Math.max(minOne(r.st, r.got), r.cap - r.prog - r.got) }; };
 
-function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav, ui, setUi, focus, data, linkRate}) {
+function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav, ui, setUi, focus, setFocus, data, linkRate}) {
   const matrix = ui.sview === "matrix";
   const rows = sids.flatMap(sid=>info[sid].list.map(({row,st})=>({
     sid, cls:Number(sid.slice(1,3)), subject:subjects.find(name=>sameSubject(name,row.subject)) || row.subject, row, st,
@@ -482,27 +482,61 @@ function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav
   const [type,setType] = useState("");
   const [pick,setPick] = useState(null);
   const [room,setRoom] = useState(0);
-  const [idx,setIdx] = useState("");
+  const viewport = useRef(null);
   const byRoom = rows.filter(r=>matrix || !room || r.cls===room);
   const active = byRoom.filter(r=>type ? r.tag===type : !matrix || ["미도달","위험"].includes(r.tag));
   const grouped = new Map();
   for (const r of active) {
-    const key = r.subject+"|"+r.cls;
+    const key = matrix ? r.subject+"|"+r.cls : r.sid;
     if (!grouped.has(key)) grouped.set(key,[]);
     grouped.get(key).push(r);
   }
-  const current = active.find(r=>r.subject===pick?.subject && r.cls===pick.cls) || active[0];
+  const current = matrix && (active.find(r=>r.subject===pick?.subject && r.cls===pick.cls) || active[0]);
   const group = current ? grouped.get(current.subject+"|"+current.cls) : [];
-  const chosen = active.find(r=>idx===r.sid+"|"+r.subject) || active.find(r=>r.sid===focus && r.subject===ui.detailSubject) || active.find(r=>r.sid===focus) || active[0];
+  const studentRows = !matrix && grouped.get(focus);
+  const chosen = !matrix && (studentRows?.find(r=>r.subject===ui.detailSubject) || studentRows?.[0] || active[0]);
+  const selectCourse = r=>{ setFocus(r.sid); setUi({detailSubject:r.subject}); };
+  // 과목별 현황에서 돌아오거나 필터를 변경해도 선택 과목이 표 머리글 뒤에 가려지지 않게 한다.
+  useEffect(()=>{
+    const box = viewport.current;
+    const tr = box?.querySelector('tr[data-on=true]');
+    if (!tr) return;
+    const reveal = ()=>{
+      const head = box.querySelector("thead");
+      const mobile = head.offsetHeight <= 1;
+      const offset = mobile ? tr.closest("tbody").querySelector(".ln-name").offsetHeight : head.offsetHeight;
+      const cell = tr.querySelector(".ln-course");
+      const top = cell.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      const bottom = top + cell.offsetHeight + (mobile ? cell.nextElementSibling.offsetHeight : 0);
+      if (top < offset || bottom > box.clientHeight) box.scrollTop += top - offset;
+    };
+    reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(box);
+    return ()=>observer.disconnect();
+  }, [room,type,chosen?.sid,chosen?.subject]);
   const view = r=>nav({step:"status",focus:r.sid,ui:{sview:"summary",detailSubject:r.subject}},{top:true});
   const display = matrix ? group : chosen ? [chosen] : [];
   const detail = !matrix && chosen ? reportRowsFor({data, sid:chosen.sid, info, subjects, linkRate})
     .find(r=>r.row===chosen.row) : null;
   const participation = detail ? participationFor(detail) : null;
-  const attendanceTable = <table className="ln-students"><thead><tr>{["학번","이름","과목","현재 출석","남은 수업","이수 기준","판정"].map(l=><th key={l}>{l}</th>)}</tr></thead>
-    <tbody>{active.map(r=><tr key={r.sid+r.subject} data-on={r===chosen} onClick={()=>setIdx(r.sid+"|"+r.subject)}>
-      <td>{r.sid}</td><td><button type="button" aria-pressed={r===chosen}>{nameOf(r.sid)}</button></td><td>{r.subject}</td>
-      <td>{r.st.att}시간</td><td>{r.st.future}시간</td><td>{r.st.need}시간</td><td><em data-tag={r.tag}>{r.tag}</em></td></tr>)}</tbody></table>;
+  const attendanceTable = !matrix && <table className="ln-students" aria-label="학생별 과목 출결 요약">
+    <thead><tr>{["학번","이름","과목","현재 출석","남은 수업","이수 기준","판정"].map(l=><th key={l} scope="col">{l}</th>)}</tr></thead>
+    {Array.from(grouped,([sid,list])=><tbody key={sid} data-current={chosen?.sid===sid}>
+      {list.map((r,i)=><tr key={r.row.subject} style={{"--ln-row":i}} data-on={r===chosen} onClick={e=>{ if (chosen?.sid!==sid || !e.target.closest("th")) selectCourse(r); }}>
+        {i===0 && <>
+          <th scope="rowgroup" rowSpan={list.length} className="ln-sid"><span>{sid}</span></th>
+          <th scope="rowgroup" rowSpan={list.length} className="ln-name"><span>{nameOf(sid)}</span></th>
+        </>}
+        <td className="ln-course"><button type="button" aria-label={sid+" "+nameOf(sid)+" "+r.subject} aria-pressed={r===chosen}>{r.subject}</button></td>
+        <td data-label="현재 출석">{r.st.att}시간</td>
+        <td data-label="남은 수업">{r.st.future}시간</td>
+        <td data-label="이수 기준">{r.st.need}시간</td>
+        <td className="ln-verdict"><em data-tag={r.tag}>{r.tag}</em></td>
+      </tr>)}
+    </tbody>)}
+  </table>;
   const matrixTable = matrix && <table><thead><tr><th>과목</th>{rooms.map(c=><th key={c}>{c}반</th>)}<th>합계</th></tr></thead>
         <tbody>{subjects.map(s=><tr key={s}><th>{s}</th>{rooms.map(c=>{
           const list = grouped.get(s+"|"+c);
@@ -532,10 +566,10 @@ function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav
       <header>{matrix ? <b>출결 확인이 필요한 학생</b> : <select aria-label="출결 학급" value={room} onChange={e=>setRoom(Number(e.target.value))}><option value={0}>전체 학급</option>{rooms.map(c=><option key={c} value={c}>{c}반</option>)}</select>}
         <div>{["","미도달","위험"].map(t=><button type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)}>{t || (matrix?"미도달·위험":"전체")}{!matrix && " "+byRoom.filter(r=>!t||r.tag===t).length}</button>)}</div>
       </header>
-      <div className="ln-aw">
+      <div className="ln-aw" ref={viewport}>
       {matrix ? matrixTable : attendanceTable}
       </div>
-      <footer><span>{matrix?"학생이 여러 과목에 포함될 수 있습니다.":(data.baseDate || "")+" 출결 자료 기준"}</span>
+      <footer><span>{matrix?"학생이 여러 과목에 포함될 수 있습니다.":grouped.size+"명 · "+active.length+"건"+(data.baseDate?" · "+data.baseDate+" 기준":"")}</span>
         <button type="button" onClick={()=>setUi({sview:matrix?"summary":"matrix"})}>{matrix?"출결·예방지도":"과목별 현황"}</button></footer>
     </section>
     <section className="ln-map-side">
@@ -591,7 +625,7 @@ function StatusStep({ grade, linkRate, ui = {}, setUi = () => {}, nav = () => {}
       <span className="stats"><span className={`st${failN ? " bad" : ""}`}><i />미도달 확정 <b>{failN}</b>과목</span><span className={`st${riskN ? " mid" : ""}`} title="결석 가능 시간이 2시간 이하"><i />위험 <b>{riskN}</b>과목</span></span>
       <div className="tools"><NoticeButton sids={sids} info={info} label={label} by={by} year={year} sem={sem} showToast={showToast} /><button type="button" data-kdn-bare className="kpa-btn" onClick={() => printGuides({ cards, label, nameOf, year, sem })}><Printer size={15} /> 학생별 안내문 인쇄{ids.length !== sids.length ? ` (${ids.length}명)` : ""}</button></div>
     </div>
-    {compact && ["matrix","summary"].includes(view) ? <AttendanceOverview key={view} {...{year,sem,grade,info,sids,nameOf,subjects,nav,ui,setUi,focus,data,linkRate}} /> : view === "student" ? <div className="kpa-split">
+    {compact && ["matrix","summary"].includes(view) ? <AttendanceOverview key={view} {...{year,sem,grade,info,sids,nameOf,subjects,nav,ui,setUi,focus,setFocus,data,linkRate}} /> : view === "student" ? <div className="kpa-split">
       <aside className="kpa-side"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
       {f ? <section className="kpa-detail">
         <header><b>{label(focus)}</b>{f.fail > 0 && <em className="tag k-bad">미도달 확정 {f.fail}과목</em>}{f.risk > 0 && <em className="tag k-mid">위험 {f.risk}과목</em>}{!f.fail && !f.risk && <em className="tag k-ok">안정</em>}

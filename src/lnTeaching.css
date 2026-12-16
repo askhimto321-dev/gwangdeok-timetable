@@ -273,9 +273,9 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     --tg-w-s:#e4f0ff;
     --tg-p-s:#ddf4ea;
     /* 등급컷, 학생 배지, 분포, 인쇄에서 동일한 등급 색을 사용합니다. */
-    --q1:#bc3f3f; --q2:#bd590d; --q3:#98700a; --q4:#08795b; --q5:#2566ad;
-    --n1:#9c283c; --n2:#c74636; --n3:#bc550b; --n4:#986b06; --n5:#657621;
-    --n6:#14723e; --n7:#087471; --n8:#226bad; --n9:#37478b;
+    --q1:#00684f; --q2:#047891; --q3:#2161ae; --q4:#514ba9; --q5:#794c93;
+    --n1:#005a40; --n2:#097751; --n3:#007c73; --n4:#066d91; --n5:#2365ad;
+    --n6:#3b539f; --n7:#584f9f; --n8:#754d98; --n9:#83476d;
     --a1:var(--q1); --a2:var(--q2); --a3:var(--q3); --a4:var(--q4); --a5:var(--q5);
     --qt1:white; --qt2:white; --qt3:white; --qt4:white; --qt5:white;
     --qt-l:white; --qt-d:white;
@@ -409,7 +409,17 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & dt {font-size:13px;color:#40596b;font-weight:560}
       & dd {margin:0;font-size:16px;font-weight:730;line-height:1.55}
       & .so-groups {display:flex;gap:10px}
-      & .so-groups>div {flex:1;min-width:0}
+      & .so-groups>div {flex:1;min-width:0;container:tg-levels / inline-size}
+      @container tg-levels (min-width:260px) {
+        & .so-cols {grid-template-columns:36px 1fr 1fr 1.6fr}
+        & .so-pct {
+          display:flex;align-items:center;gap:8px;justify-content:end;
+          &::before {
+            content:"";width:calc(100% - 52px);height:6px;border-radius:4px;
+            background:linear-gradient(to right,var(--grade) var(--share),#e2e9f0 var(--share));
+          }
+        }
+      }
       & .so-cols {
         display:grid!important;grid-template-columns:40px repeat(3,minmax(0,1fr));gap:3px!important;
         width:100%;align-items:center;padding:0 7px 0 2px!important;box-sizing:border-box;
@@ -427,7 +437,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       }
       & .so-distribution {border-left:1px solid #cedae2;padding-left:17px;display:flex;flex-direction:column}
       & .so-mean, & .so-series {display:inline-flex;align-items:center;gap:5px;font-weight:620}
-      & .so-series::before {content:"";width:9px;height:9px;background:#417fc9;border-radius:2px}
+      & .so-series::before {content:"";width:9px;height:9px;background:var(--selected-grade,#417fc9);border-radius:2px}
       & .so-mean {color:#a0380b}
       & .so-mean::before {content:"";width:16px;border-top:2px dashed #cb4e13}
       & .so-plot {
@@ -443,7 +453,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .so-bar {position:relative;display:flex;align-items:end;width:100%;background:#4987cc;border-radius:4px 4px 0 0}
       & .so-bar[data-peak=true] {background:#194e96}
       & .so-bar[data-filtered=true] {background:#d3e1f0}
-      & .so-bar i {position:relative;font-style:normal;width:100%;background:#2065ae;border-radius:3px 3px 0 0}
+      & .so-bar i {position:relative;font-style:normal;width:100%;background:var(--selected-grade,#2065ae);border-radius:3px 3px 0 0}
       & .so-bar b {position:absolute;bottom:100%;line-height:18px;font-size:13px;font-weight:740;color:#163456;background:white;left:50%;transform:translateX(-50%);padding:0 2px;border-radius:3px;z-index:2}
       & .so-bar[data-filtered=true] b {font-size:12px;padding:0 1px}
       & .so-marker {position:absolute;pointer-events:none;top:-17px;bottom:0;border-left:2px dashed #c54a12;background:white;box-shadow:0 0 0 1px white;transform:translateX(-1px)}
@@ -512,11 +522,11 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     & .teacher-grade-result-table th {background:#eef4f8!important;white-space:normal!important}
     & .teacher-grade-result-table th.is-w {background:#e1eeff!important;color:#215a9c!important}
     & .teacher-grade-result-table th.performance-score-head {background:#dff4ec!important;color:#006451!important}
-    & .teacher-grade-result-table :is(th.is-final,.grade-head,.rank-head,.achievement-head) {background:#ffefd7!important;color:#814112!important}
+    & .teacher-grade-result-table :is(th.is-final,.grade-head,.rank-head,.achievement-head) {background:#e9ecfa!important;color:#35477d!important}
     & .teacher-grade-result-table :is(.student-name-head,.student-name-cell,.performance-score-head,.performance-score-cell) {border-right:2px solid #94acb9!important}
     & .teacher-grade-result-table tr:nth-child(even) td {background:#f6f9fb}
     & .teacher-grade-result-table tr:hover td {background:#e4f4ee!important}
-    & .teacher-grade-result-table td.is-final b {font-size:16px!important;color:#a0470a!important}
+    & .teacher-grade-result-table td.is-final b {font-size:16px!important;color:#364e8f!important}
     & .kdm-t {min-width:680px}
     & .kdm-t :is(td.cls,td.sub b) {white-space:normal!important;overflow:visible;overflow-wrap:anywhere;line-height:1.5;word-break:keep-all}
     @media (max-width:1150px) {
@@ -565,17 +575,72 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     }
     & .kdn-cc-head {margin:0!important;gap:6px!important}
     & .kdn-cc-head>div>b {font-size:17px!important}
-    & .kdn-cc-bar {flex:1 1 340px;margin:0!important;min-height:27px}
-    & .kdn-cc-bar>i {font-size:13px!important}
+    & .kdn-cc-bar {container:tg-weights / inline-size;flex:1 1 340px;margin:0!important;min-height:27px}
+    & .kdn-cc-bar>i {font-size:13px!important;padding-inline:1px!important;text-align:center}
+    @container tg-weights (max-width:610px) {
+      & .kdn-cc-bar>i {font-size:12px!important;letter-spacing:-.02em}
+    }
+    & .kdn-cc-bar>.is-p.n0 {background:#08684e!important}
+    & .kdn-cc-bar>.is-p.n1 {background:#137858!important}
+    & .kdn-cc-bar>.is-p.n2 {background:#a5d8cb!important;color:#133f3a!important}
     & .kdn-cc-sec {padding:8px 10px!important;border-radius:10px!important}
     & .kdn-cc-sec h4 {margin:0 0 6px!important;font-size:16px!important}
-    & .kdn-cc-row {gap:0!important;border-radius:0!important}
-    & .kdn-cc-row, & .kdn-cc-row>* {min-height:37px!important}
-    & .kdn-cc-row.is-hd, & .kdn-cc-row.is-hd>* {min-height:31px!important}
-    & .kdn-cc-row .nm b {white-space:normal!important;font-size:14px!important;line-height:1.35!important}
-    & .kdn-cc-row input {text-align:center!important;height:30px!important}
-    & .kdn-cc-row>div {padding:4px 5px!important}
+    & .kdn-cc-sec {container:tg-criteria / inline-size}
+    & .kdn-cc-row {
+      --cc-num:56px;grid-template-columns:minmax(115px,1fr) 94px 84px 96px 40px!important;
+      gap:0!important;align-items:stretch!important;border-radius:0!important;
+      &, &>* {min-height:37px!important}
+      &>* {grid-area:auto!important}
+      &.is-hd, &.is-hd>* {min-height:31px!important}
+      & .nm b {white-space:normal!important;font-size:14px!important;line-height:1.35!important}
+      & input {text-align:center!important;height:30px!important;min-width:0!important;box-sizing:border-box}
+      &>div {padding:4px 5px!important}
+      & :is(.kdn-cc-max,.kdn-cc-inp) {
+        display:grid!important;grid-template-columns:var(--cc-num) 12px;gap:4px!important;
+        align-items:center!important;justify-content:center!important;padding:0!important;
+        & input {width:var(--cc-num)!important;font-variant-numeric:tabular-nums;appearance:textfield;padding:0 2px!important}
+      }
+      &>.kdn-cc-x {
+        justify-self:center!important;align-self:center!important;min-height:30px!important;
+        width:30px!important;height:30px!important;box-sizing:border-box;
+        display:grid!important;place-items:center!important;padding:0!important;margin:0!important;
+      }
+    }
+    & :is(.kdn-cc-row,.tg-split-plan) input[type=number]::-webkit-inner-spin-button,
+    & :is(.kdn-cc-row,.tg-split-plan) input[type=number]::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
     & .tg-wp-links {margin:0!important;padding:3px 6px!important}
+    & .kdn-cc-row .nm:has(.tg-wp-links) {
+      display:flex!important;gap:5px!important;align-items:center;flex-wrap:wrap;
+      & input {flex:1 1 100px}
+      & b {flex:1 1 70px}
+      & .tg-wp-links {padding:0!important;justify-content:center;background:none!important;border:none!important;gap:4px!important}
+      & button {padding:0 4px!important;font-size:13px!important;white-space:nowrap;height:30px!important;color:#215993!important;background:#eef5ff!important;border-color:#b4c8e0!important}
+    }
+    & .tg-written-part .tg-empty-part {white-space:normal!important;word-break:keep-all}
+    & .tg-split-plan>div {
+      display:grid!important;grid-template-columns:auto auto 1fr;align-items:center!important;gap:4px 10px!important;
+      &>span:first-of-type {grid-row:2;grid-column:1/-1}
+      &>span:last-of-type {display:none}
+      & button {justify-self:end}
+      & input {min-width:0!important;width:52px!important;text-align:center!important}
+    }
+    @container tg-criteria (min-width:451px) and (max-width:560px) {
+      & .kdn-cc-row {grid-template-columns:minmax(115px,1fr) 88px 78px 88px 40px!important}
+    }
+    @container tg-criteria (max-width:450px) {
+      & .kdn-cc-row {
+        --cc-num:42px;grid-template-columns:minmax(94px,1fr) 64px 56px 66px 34px!important;
+        min-width:314px!important;
+        &>:is(div,span) {padding-inline:2px!important}
+        & .tag {padding-inline:3px!important;white-space:normal!important;word-break:keep-all}
+        & .mx {overflow-wrap:anywhere}
+      }
+      & .tg-written-part {
+        grid-template-columns:46px minmax(74px,1fr) auto auto!important;gap:5px!important;
+        &>span:nth-child(3) {grid-row:2;grid-column:1/-1}
+      }
+      & .tg-split-plan>div {grid-template-columns:auto auto; & button {grid-column:1/-1}}
+    }
     & .kdn-cc-add {padding:4px 6px!important;min-height:30px!important;margin:5px 0 0!important}
     & .tg-split-side .kdn-cc-opts {display:flex!important;flex-wrap:wrap;gap:6px 10px!important;padding:8px 10px!important}
     & .kdn-cc-opt {grid-template-columns:auto auto!important;gap:5px!important}
@@ -603,7 +668,10 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     & .fc-as footer {padding:8px 10px!important;gap:6px!important}
     & .fc-hist {padding:7px 16px 0!important}
     & .fc-sub {padding:5px 12px!important}
-    & .fc-ach {height:26px!important;margin:5px 10px!important;border-radius:4px}
+    & .tg-ach-rate {
+      height:5px;margin:4px 8% 2px;background:#e0e8ee;border-radius:3px;
+      & i {display:block;height:100%;background:#3978a7;border-radius:inherit}
+    }
     & .fc-achtab {min-width:0!important;table-layout:fixed;line-height:1.28;letter-spacing:0;margin:5px 10px 7px!important;width:calc(100% - 20px)!important}
     & .fc-card>header, & .fc-sub {background:#edf4f6!important;border-color:#b6c7ce!important}
     & .fc-as footer {justify-content:flex-start}
@@ -654,18 +722,43 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     }
     & .tg-results .kgr-main table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
       table-layout:fixed!important;font-variant-numeric:tabular-nums;
-      min-width:calc(790px + var(--tg-written-count,2)*84px)!important;
+      min-width:calc(808px + var(--tg-written-count,2)*88px)!important;
       & :is(th,td) {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;border-color:#afc2cf!important}
-      & thead th {width:auto!important;min-width:0!important}
+      & thead th {width:auto!important;min-width:0!important;padding-inline:3px!important;text-wrap:balance}
       & th.class-head {width:64px!important}
       & th.student-id-head {width:74px!important}
       & th.student-name-head {width:116px!important}
       & th.edit-head {width:54px!important}
       & th.status-head {width:96px!important}
-      &.is-written {min-width:724px!important}
-      &.is-written th.status-head {width:16%!important}
-      &.is-written th.score-head {width:20%!important;background:#e1eeff!important;color:#215a9c!important}
+      @container tg-result (max-width:1090px) {
+        & th.score-head.is-w {width:83px!important}
+        & :is(td,th):not(.class-cell) {padding-inline:3px!important}
+      }
+      & th.rank-head {width:104px!important}
+      & th.grade-head {width:88px!important}
+      &.is-written {min-width:744px!important}
+      &.is-written th.score-head {width:128px!important;background:#e1eeff!important;color:#215a9c!important}
       &.is-compact {min-width:810px!important}
+      & .tg-gap-head small {font-weight:500;color:#43596a;font-size:13px}
+      & .tg-gap-data {
+        --delta:#006e5f;display:flex;align-items:center;gap:10px;justify-content:center;
+        &[data-sign="-1"] {--delta:#4856a6}
+        &[data-sign="0"] {--delta:#4d6170}
+        & b {color:var(--delta)!important;min-width:50px;text-align:right;font-weight:700}
+        & span {
+          flex:1;position:relative;max-width:300px;height:6px;background:#e4ebef;border-radius:4px;
+          &::after {content:"";position:absolute;left:50%;width:1px;top:-3px;bottom:-3px;background:#6b7f90}
+        }
+        & i {position:absolute;top:0;bottom:0;left:50%;background:var(--delta);border-radius:0 4px 4px 0}
+        &[data-sign="-1"] i {left:auto;right:50%;border-radius:4px 0 0 4px}
+      }
+      @container tg-result (max-width:910px) {
+        &.is-written th.score-head {width:102px!important}
+        &.is-written th.edit-head {width:44px!important}
+        &.is-written th.status-head {width:86px!important}
+        & .tg-gap-head small, & .tg-gap-data span, & .tg-score-unit {display:none}
+        & .tg-gap-data b {text-align:center}
+      }
     }
     /* Reserve a separate track for the class marker so 1반 and 12반 align. */
     & table.teacher-grade-result-table :is(th.class-head,td.class-cell) {

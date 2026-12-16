@@ -13,7 +13,7 @@ import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 import MinimumCatalogAdmin from './MinimumCatalogAdmin.jsx';
 import minimumCatalogSeed from './minimumCatalogSeed.json';
 import { normalizeMinimumCatalog } from './minimumCatalog.js';
-import {favoriteAdmissionSelection,favoriteTrackKey} from './favoriteAdmission.js';
+import {favoriteAdmissionSelection,favoriteTrackKey,consultationPool,cutsForFavorite} from './favoriteAdmission.js';
 import FavoritePlanPicker from "./FavoritePlanPicker.jsx";
 import counselingCss from './counseling.css?raw';
 import supportDecisionCss from './supportDecision.css?raw';
@@ -6697,16 +6697,26 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
     return groups.sort((a,b)=>a.university.localeCompare(b.university,"ko"));
   }, [visibleFavorites]);
 
+  const favoriteEvaluation = row => {
+    const mins=favoriteFacts.get(row.id)?.minimums||[];
+    const {track}=favoriteAdmissionSelection(row);
+    const match=track && mins.find(entry=>favoriteTrackKey(entry.track)===favoriteTrackKey(track));
+    return (match || (mins.length===1 ? mins[0] : null))?.evaluation;
+  };
+  const routeCuts = row => cutsForFavorite(row,favoriteNaviCutRows(
+    favoriteNaviData,row.university,row.region,row.department||"",favoriteAdmissionSelection(row).type
+  ));
+
   const favoriteContent = !(favorites || []).length
     ? <EmptyBox text="아직 저장한 관심 대학·학과가 없어요. 대학 탐색이나 NAVI에서 별 아이콘을 누르면 여기에 상담 후보로 모여요." action={onOpenAdmission ? { label: "대학 탐색 열기", onClick: () => onOpenAdmission("") } : null} />
     : <div className="favorite-print-section" style={card}>
         <div className={explorer ? "kdn-print-only" : undefined}><SectionHeading title="관심 대학·학과" description="저장한 관심 대학을 중심으로 대학 지원 기준, NAVI 컷, 광덕고 실제 사례를 한 카드에서 연결해 상담할 수 있습니다." /></div>
         {favoriteNaviStatus !== 'ready' && <div className="no-print" role="status" style={{fontSize:12,color:'#49617b',marginBottom:10}}>{favoriteNaviStatus === 'loading' ? 'NAVI 컷 자료 연결 중…' : <>NAVI 컷 자료를 불러오지 못했습니다. <button type="button" onClick={()=>setFavoriteRetry(value=>value+1)}>다시 불러오기</button></>}</div>}
         {!explorer && <div className="no-print" style={favoriteView.filters}>{["전체","대학","학과","전형"].map(value=><button key={value} type="button" onClick={()=>setFavoriteFilter(value)} style={{...favoriteView.filterButton,...(favoriteFilter===value?favoriteView.filterActive:{})}}>{value}<span>{categoryCounts[value]||0}</span></button>)}</div>}
-        {explorer && <CollegeTable key={sid} rows={visibleFavorites} caption="관심 대학"
+        {explorer && <CollegeTable key={sid} rows={visibleFavorites} caption="관심 대학" statusFor={row=>favoriteEvaluation(row)?.status}
           renderMajor={(row,navigation)=>{
             const fact=favoriteFacts.get(row.id);
-            const fields=collegeRecord(row,null,favoriteNaviCutRows(favoriteNaviData,row.university,row.region,row.department||"",row.admissionType||"")).fields;
+            const fields=collegeRecord(row,null,routeCuts(row)).fields;
             const tracks=fact?.minimums || [];
             return <CollegeMajor {...navigation} university={row.university} department={row.department} region={row.region}
               tracks={tracks.length?tracks:[{track:row.track || row.admissionType}]} grades={factStudent.latestMockGrades} round={factStudent.latestMockLabel}
@@ -6721,11 +6731,7 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
             if (group) setPickedGroup(`${group.university}-${group.campus||"common"}`);
             setPickedItem(row.id);
           }}
-          details={row=>{
-            const mins=favoriteFacts.get(row.id)?.minimums||[];
-            const match=mins.find(entry=>entry.track===(row.track||row.admissionType))||(mins.length===1?mins[0]:null);
-            return collegeRecord(row,match?.evaluation,favoriteNaviCutRows(favoriteNaviData,row.university,row.region,row.department||"",row.admissionType||""));
-          }} />}
+          details={row=>collegeRecord(row,favoriteEvaluation(row),routeCuts(row))} />}
         {!groups.length ? <div style={favoriteView.filteredEmpty}>선택한 분류에 저장된 관심 항목이 없습니다.</div> : <div className={explorer ? "kd-fav-explorer" : undefined}>
         {explorer && <aside className="kd-fav-list no-print">
           <div className="hd"><b>관심 대학·학과</b><small>{favorites.length}</small></div>
@@ -6818,7 +6824,16 @@ function useConsultPlanState(sid) {
   const [state, setState] = useState({ items: [], status: "loading" });
   useEffect(() => {
     let active = true;
-    const refresh = () => loadSupportPlan(sid).then(items => { if (active) setState({ items, status: "ready" }); }).catch(() => { if (active) setState(current => ({ ...current, status: "error" })); });
+    let latest = 0;
+    const refresh = async () => {
+      const request = ++latest;
+      try {
+        const items = await loadSupportPlan(sid);
+        if (active && request===latest) setState({ items, status:"ready" });
+      } catch {
+        if (active && request===latest) setState(current => ({ ...current, status:"error" }));
+      }
+    };
     setState({ items: [], status: "loading" });
     refresh();
     const unsubscribe = subscribeSupportPlanChanges(sid, refresh);
@@ -6826,7 +6841,6 @@ function useConsultPlanState(sid) {
   }, [sid]);
   return state;
 }
-const consultPlanKey = item => `${String(item?.university || "").replace(/\s/g, "")}|${String(item?.department || "").replace(/\s/g, "")}`;
 // 상담 '확인할 일' 체크리스트: 학생별로 저장하고(kd_counsel_todos_v1:학번), 체크·삭제도 바로 저장합니다.
 const counselTodoKey = sid => `kd_counsel_todos_v1:${String(sid || "")}`;
 function ConsultTodoList({ sid, canEdit = false }) {
@@ -6834,28 +6848,52 @@ function ConsultTodoList({ sid, canEdit = false }) {
   const [status, setStatus] = useState("loading");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
     setStatus("loading");
-    readStorage(counselTodoKey(sid), { items: [] }).then(value => { if (active) { setItems(Array.isArray(value?.items) ? value.items : []); setStatus("ready"); } }).catch(() => { if (active) setStatus("error"); });
+    readStorage(counselTodoKey(sid), {items:[]}, {throwOnError:true}).then(value => {
+      if (!Array.isArray(value?.items)) throw new Error("목록 형식 오류");
+      if (active) { setItems(value.items); setStatus("ready"); }
+    }).catch(() => { if (active) setStatus("read-error"); });
     return () => { active = false; };
-  }, [sid]);
+  }, [sid, retry]);
+  const canWrite = canEdit && !busy && (status==="ready" || status==="error");
   const mutate = async change => {
+    if (!canWrite) return false;
     setBusy(true);
-    const result = await updateStorage(counselTodoKey(sid), { items: [] }, stored => ({ ...stored, items: change(Array.isArray(stored?.items) ? stored.items : []), updatedAt: new Date().toISOString() }));
-    setBusy(false);
-    if (result?.ok) { setItems(result.value.items); setStatus("ready"); } else setStatus("error");
+    try {
+      const result = await updateStorage(counselTodoKey(sid), { items: [] }, stored => {
+        if (!Array.isArray(stored?.items)) throw new Error("목록 형식 오류");
+        return { ...stored, items: change(stored.items), updatedAt: new Date().toISOString() };
+      });
+      if (!result?.ok) throw new Error("저장 실패");
+      setItems(result.value.items);
+      setStatus("ready");
+      return true;
+    } catch {
+      setStatus("error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
-  const add = () => { const value = text.trim().slice(0, 80); if (!value) return; setText(""); mutate(list => [...list, { id: `todo_${Date.now().toString(36)}`, text: value, done: false, createdAt: new Date().toISOString() }]); };
+  const add = async () => {
+    const value = text.trim().slice(0,80);
+    if (!value || !canWrite) return;
+    const item = { id: `todo_${Date.now().toString(36)}`, text:value, done:false, createdAt:new Date().toISOString() };
+    if (await mutate(list=>[...list,item])) setText(current=>current===text?"":current);
+  };
   const open = items.filter(item => !item.done).length;
   return <section className="kd-consult-todo">
-    <b>확인할 일 <small>{open}개 남음</small></b>
-    {status === "error" && <small className="err">저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</small>}
+    <b>확인할 일 <small>{status==="read-error" || status==="loading" ? "":open+"개 남음"}</small></b>
+    {status==="read-error" && <span role="alert">목록을 불러오지 못했습니다. <button type="button" onClick={()=>setRetry(n=>n+1)}>다시 시도</button></span>}
+    {status === "error" && <small role="alert" className="err">저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</small>}
     {items.length ? <ul>{items.map(item => <li key={item.id} className={item.done ? "is-done" : ""}>
-      <label><input type="checkbox" checked={!!item.done} disabled={!canEdit || busy} onChange={() => mutate(list => list.map(value => value.id === item.id ? { ...value, done: !value.done, doneAt: value.done ? null : new Date().toISOString() } : value))} /><span>{item.text}</span></label>
-      {canEdit && <button type="button" data-kdn-bare disabled={busy} onClick={() => mutate(list => list.filter(value => value.id !== item.id))} aria-label="삭제">✕</button>}
-    </li>)}</ul> : status !== "loading" && <small>다음 상담 전에 확인할 일을 적어 두세요.</small>}
-    {canEdit && <div className="add"><input value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }} placeholder="예: 11월 모의 수학 등급 확인" maxLength={80} /><button type="button" disabled={busy || !text.trim()} onClick={add}>추가</button></div>}
+      <label><input type="checkbox" checked={!!item.done} disabled={!canWrite} onChange={() => mutate(list => list.map(value => value.id === item.id ? { ...value, done: !item.done, doneAt: item.done ? null : new Date().toISOString() } : value))} /><span>{item.text}</span></label>
+      {canEdit && <button type="button" data-kdn-bare disabled={!canWrite} onClick={() => mutate(list => list.filter(value => value.id !== item.id))} aria-label="삭제">✕</button>}
+    </li>)}</ul> : status !== "loading" && status!=="read-error" && <small>다음 상담 전에 확인할 일을 적어 두세요.</small>}
+    {canEdit && <div className="add"><input value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && canWrite) { event.preventDefault(); add(); } }} placeholder="예: 11월 모의 수학 등급 확인" maxLength={80} /><button type="button" disabled={!canWrite || !text.trim()} onClick={add}>추가</button></div>}
   </section>;
 }
 function ConsultSideSummary({ sid, canEdit = false, favorites = [], planItems = [], notes = [], onOpenAdmission, onOpenSusiNavi, onOpenSupportPlan }) {
@@ -6880,9 +6918,9 @@ function ConsultPlanBoard({ sid, planItems = [], status, favorites = [], onOpenS
   },[useCards]);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
-  const inPlan = new Set(planItems.map(consultPlanKey));
-  const pool = favorites.filter(item => item.university && item.department && !inPlan.has(consultPlanKey(item)));
+  const pool = consultationPool(favorites,planItems);
   const run = async (key, action, item) => {
+    if (busy || status!=="ready") return;
     setBusy(key); setMessage("");
     try {
       const mod = await import("./SusiNaviBeta.jsx");
@@ -6923,10 +6961,10 @@ function CounselPlanPrintSummary({ sid, student, studentLabel, onCount }) {
   useEffect(() => { let active = true; loadSusiNaviBetaData().then(value => { if (active) setNaviData(value || null); }).catch(() => {}); return () => { active = false; }; }, []);
   const grade = useMemo(() => studentNaviGrade(naviData, student || { sid: String(sid) }), [naviData, student, sid]);
   const rows = useMemo(() => (planItems || []).map((item, index) => {
-    const cuts = naviData ? favoriteNaviCutRows(naviData, item.university, item.region || "", item.department || "", item.admissionType || "") : [];
-    const track = normalizeAdmissionLookupKey(item.track || "");
-    const sameKind = cuts.filter(row => !item.admissionType || row.kind === item.admissionType);
-    const match = sameKind.find(row => normalizeAdmissionLookupKey(row.name) === track) || (sameKind.length === 1 ? sameKind[0] : null);
+    const cuts = naviData ? cutsForFavorite(item,favoriteNaviCutRows(
+      naviData, item.university, item.region, item.department, favoriteAdmissionSelection(item).type
+    )) : [];
+    const match = cuts.length===1 ? cuts[0] : null;
     return { no: index + 1, university: item.university || "", department: item.department || "", kind: item.admissionType || "", track: item.track || "", cut: match ? (grade.cutoffBasis === "50" ? match.cut50 : match.cut70) : null };
   }), [planItems, naviData, grade.cutoffBasis]);
   useEffect(() => { onCount?.(rows.length); }, [rows.length, onCount]);
@@ -7120,7 +7158,7 @@ export function StudentConsultationView({
 
   const saveNote = async () => {
     const text = noteText.trim();
-    if ((!text && !noteFiles.length) || !persistGrades || !sid) return;
+    if (saving || (!text && !noteFiles.length) || !persistGrades || !sid) return;
     setSaving(true);
     setFileError("");
     const uploaded = [];
@@ -7132,7 +7170,7 @@ export function StudentConsultationView({
       }
       const newNote = {
         id: `consult_${Date.now().toString(36)}`,
-        ...(desk ? {...meta, format:"inline-v1"} : {}),
+        ...(modern ? {...meta, format:"inline-v1"} : {}),
         date: noteDate,
         text,
         attachments: uploaded,
@@ -7147,7 +7185,7 @@ export function StudentConsultationView({
       setNoteFiles([]);
       setMeta({kind:"학생 상담",topic:"수시 지원",nextDate:""});
     } catch (error) {
-      await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
+      await Promise.allSettled(uploaded.map(async file => deleteClassroomAttachment(file.path || file.dataKey)));
       setFileError(error?.message || "상담 첨부파일 저장 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);
@@ -7179,19 +7217,21 @@ export function StudentConsultationView({
     <style>{SURVEY_CSS + SURVEY_FORM_CSS}</style>
     {surveyFormOpen && <SurveyFormDialog onClose={()=>setSurveyFormOpen(false)} />}
     <TourGuide id="consultation" startToken={consultTour} steps={CONSULT_TOUR.filter(step => canEdit || !step.staff)} />
+    <div className="ln-consult-nav" style={{display:"contents"}}>
+    {newUi && <div className="kd-consult-modes no-print" role="group" aria-label="화면 구성" data-tour="cs-layout">{CONSULT_LAYOUTS.map(([key,label,hint])=><button key={key} type="button" data-kdn-bare className={consultLayout===key?"is-on":""} aria-pressed={consultLayout===key} onClick={()=>setConsultLayout(key)}><b>{modern?({explorer:"관심 대학",workbench:"상담 기록",board:"수시지원 카드"})[key]:label}</b>{modern && <span>{key==="explorer"?favorites.length:key==="workbench"?notes.length:(supportPlanCount??"–")+"/6"}</span>}<small>{hint}</small></button>)}</div>}
     <CollegeFold className="ln-mobile-fold" label="상담 도구 · 인쇄 · 설문"><div className="kd-consult-toolbar no-print" data-tour="cs-toolbar">
       <div><h3>관심 대학·상담</h3><p>관심 대학 카드와 상담 기록을 함께 확인합니다.</p></div>
       <TourButton onClick={() => setConsultTour(Date.now())} />
-      <button type="button" className="kd-consult-action" aria-pressed={cardFocus} onClick={()=>setCardFocus(value=>!value)}><LayoutGrid size={16}/>{cardFocus ? '상세 보기' : '대학 요약 보기'}</button>
-      <button type="button" className="kd-consult-action is-print" onClick={()=>setPrintOptionsOpen(true)}><Printer size={16}/>상담 인쇄·PDF 저장</button>
+      {(!modern || layout==="explorer") && <button type="button" className="kd-consult-action ln-sources" aria-pressed={cardFocus} onClick={()=>setCardFocus(value=>!value)}><LayoutGrid size={16}/>{cardFocus ? '상세 보기' : '대학 요약 보기'}</button>}
+      <button type="button" className="kd-consult-action is-print" onClick={()=>setPrintOptionsOpen(true)}><Printer size={16}/>{modern?"상담 인쇄·PDF":"상담 인쇄·PDF 저장"}</button>
       {canEdit && persistGrades && <label className="kd-consult-action" title="구글 시트 응답을 '파일 → 다운로드 → .xlsx 또는 .csv'로 받아 올리면 학번별로 들어갑니다"><Upload size={16}/>{surveyBusy ? "설문 읽는 중…" : "사전 설문 올리기"}<input hidden type="file" accept=".xlsx,.xls,.csv" disabled={surveyBusy} onChange={event=>{ importSurvey(event.target.files?.[0]); event.target.value=""; }}/></label>}
       {canEdit && <button type="button" className="kd-consult-action" onClick={()=>setSurveyFormOpen(true)} title="진학상담 사전 설문 구글폼을 내 드라이브에 만듭니다"><FileText size={16}/>설문 폼 만들기</button>}
     </div></CollegeFold>
+    </div>
     {surveyMsg && <div className="kd-survey-msg no-print" role="status">{surveyMsg}<button type="button" data-kdn-bare onClick={()=>setSurveyMsg("")} aria-label="닫기">✕</button></div>}
-    {newUi && <div className="kd-consult-modes no-print" role="group" aria-label="화면 구성" data-tour="cs-layout">{CONSULT_LAYOUTS.map(([key,label,hint])=><button key={key} type="button" data-kdn-bare className={consultLayout===key?"is-on":""} aria-pressed={consultLayout===key} onClick={()=>setConsultLayout(key)}><b>{modern?({explorer:"관심 대학",workbench:"상담 기록",board:"수시지원 카드"})[key]:label}</b><small>{hint}</small></button>)}</div>}
     <div className="counseling-print-root" style={{display:"grid",gap:14}}>
     <div className="counseling-print-student-banner"><StudentIdentityBanner sid={sid} name={identity.name} grade={identity.grade} classNumber={identity.classNumber} number={identity.number} entryYear={identity.entryYear} gradeSystem={identity.gradeSystem} viewType="favorites" /></div>
-    {newUi && (() => { const plans = Number(supportPlanCount) || 0; const last = notes.map(n => String(n?.date || n?.createdAt || "").slice(0, 10)).filter(Boolean).sort().pop() || "";
+    {newUi && !modern && (() => { const plans = Number(supportPlanCount) || 0; const last = notes.map(n => String(n?.date || n?.createdAt || "").slice(0, 10)).filter(Boolean).sort().pop() || "";
       return <div className="no-print"><DetailHero compact className="is-row" tone="w" chip="관심대학 · 상담" chipIcon={<MessageSquare aria-hidden="true" />} title={`${identity.name || "학생"} 상담`} sub={last ? `마지막 상담 ${last.slice(5).replace("-", ".")}` : "아직 상담 기록이 없어요"}
         ring={{ value: Math.round((plans / 6) * 100), label: supportPlanCount == null ? "-" : `${plans}/6`, small: "지원", aria: `수시 지원 구성 ${plans}/6` }}
         stats={[["관심 항목", `${favorites.length}개`], ["지원 구성", supportPlanCount == null ? "확인 필요" : `${plans}/6`], ["상담 기록", `${notes.length}건`]]} /></div>; })()}
@@ -7218,7 +7258,7 @@ export function StudentConsultationView({
     <div className="counseling-print-favorites"><StudentFavoritesView explorer={layout!=="classic"} sid={sid} gdb={gdb} selectedStudent={selectedStudent} studentInfo={studentInfo} favorites={favorites} onToggleFavorite={onToggleFavorite} onOpenAdmission={onOpenAdmission} onOpenCases={onOpenCases} onOpenSusiNavi={onOpenSusiNavi} onOpenSupportPlan={onOpenSupportPlan} hideBanner /></div>
     <div ref={notesRef} className="counseling-print-notes" style={consultationView.card}>
       <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12}}><SectionHeading title="상담 기록" description="담임·관리자가 작성한 진학 상담 내용을 날짜별로 저장합니다. 관심 대학 정보와 함께 유지됩니다." /><button type="button" className="no-print" onClick={()=>setPrintOptionsOpen(true)} style={{...btn.secondary,display:"inline-flex",alignItems:"center",gap:5,flex:"0 0 auto"}} title="상담 기록과 관심 대학·학과의 포함 여부를 선택해 인쇄합니다."><Printer size={13}/>인쇄·PDF</button></div>
-      {canEdit && !desk && <div className="no-print" style={consultationView.editor} data-tour="cs-notes">
+      {canEdit && !modern && !desk && <div className="no-print" style={consultationView.editor} data-tour="cs-notes">
         <div style={consultationView.editorTop}>
           <label style={consultationView.dateLabel}>상담일<input type="date" value={noteDate} onChange={event=>setNoteDate(event.target.value)} style={consultationView.dateInput}/></label>
           <span style={consultationView.authorBadge}><MessageSquare size={12}/>{authorName}</span>
@@ -7303,11 +7343,11 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
       const workbook = XLSX.utils.book_new();
       const sheet = XLSX.utils.aoa_to_sheet([
         ["학번", "이름", "초기비밀번호", "학년", "반", "번호", "입학연도"],
-        [20824, "김예환", "", 2, 8, 24, 2025],
       ]);
       sheet["!cols"] = [12, 14, 16, 9, 9, 9, 12].map(width => ({ wch: width }));
       XLSX.utils.book_append_sheet(workbook, sheet, "학생 계정");
       const guide = XLSX.utils.aoa_to_sheet([
+        ["입력 방법", "열 제목을 유지하고 두 번째 줄부터 한 학생씩 작성합니다."],
         ["필수 열", "학번, 이름, 초기비밀번호"],
         ["선택 열", "학년, 반, 번호, 입학연도"],
         ["초기 비밀번호", "비워 두면 학생마다 다른 8자리 코드가 자동으로 만들어지고, 등록 뒤 '초기 비밀번호 목록' 파일이 내려받아져요. 이미 있는 학생은 비워 두면 비밀번호가 그대로예요."],

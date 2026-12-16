@@ -585,6 +585,20 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
     & .ln-map .ln-aw table {min-width:0!important;width:100%!important}
     & .ln-map .ln-aw table :is(td,th) {min-width:0!important;padding:5px 4px!important}
     & .ln-map .ln-aw td button {font-size:14px}
+    & .ln-map .ln-aw table.ln-students {
+      font-variant-numeric:tabular-nums;
+      & tbody :is(th,td) {height:35px;padding:3px 4px!important}
+      & tbody th {vertical-align:top!important;background:#f2f6f9;cursor:pointer}
+      & tbody th span {display:block;position:sticky;top:40px;padding:4px 0}
+      & th.ln-name {white-space:normal;overflow-wrap:anywhere;word-break:keep-all;max-width:8em}
+      & tbody[data-current=true] th {background:#e0f2ec;color:#005849}
+      & tbody[data-current=true] .ln-sid {box-shadow:inset 3px 0 #00745e}
+      & tbody+tbody tr:first-child > * {border-top:1px solid #7c98a9}
+      & .ln-course button {font-weight:600;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.3;padding:4px}
+      & .ln-course button[aria-pressed=false] {background:transparent}
+      & .ln-course button:focus-visible {outline:2px solid #2354a8;outline-offset:1px}
+      & tr[data-on=false]:hover td {background:#f1f7fa}
+    }
     & .ln-map .ln-aw table:has([data-level]) td {padding:0!important}
     & .kap-main .kap-tw .kap-t {min-width:760px!important}
     & .kap-main .kap-tw .kap-t.is-rows {min-width:660px!important}
@@ -690,19 +704,20 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
   html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area .ln-map .ln-aw table.ln-students {
     display:block;border:none;
     & thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-    & tbody {display:grid;gap:8px}
-    & tbody tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:9px;border:1px solid #bccfd9;overflow:hidden}
-    & tbody tr[data-on=true] {border-color:#00735e}
-    & tbody td {height:auto;border:none;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-    & tbody td:first-child {grid-area:1/1;align-self:center}
-    & tbody td:nth-child(2) {grid-area:1/2}
-    & tbody td:last-child {grid-area:1/3;align-self:center}
-    & tbody td:nth-child(3) {grid-area:2/1/3/4;border-bottom:1px solid #d0dfe5;font-weight:700}
-    & tbody td:nth-child(5) {border-inline:1px solid #d0dfe5}
-    & td::before {display:block;color:#566b7b;font-size:12px}
-    & td:nth-child(4)::before {content:"현재 출석"}
-    & td:nth-child(5)::before {content:"남은 수업"}
-    & td:nth-child(6)::before {content:"이수 기준"}
+    & tbody {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;border:1px solid #bccfd9;border-radius:7px}
+    & tbody[data-current=true] {border-color:#00735e}
+    & tbody tr {display:contents}
+    & tbody tr :is(th,td) {height:auto;border:none;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+    & tbody tr th {position:sticky;top:0;z-index:1;border-bottom:1px solid #b6cbd4}
+    & tbody th span {position:static}
+    & tbody .ln-name {grid-column:2/4;max-width:none;text-align:left}
+    & tbody .ln-course {grid-column:1/3}
+    & tbody .ln-verdict {grid-column:3;display:grid;place-items:center}
+    & tbody tr:not(:first-child) :is(.ln-course,.ln-verdict) {border-top:1px solid #b6cbd4}
+    & tbody tr :is(.ln-course,.ln-verdict) {order:calc(var(--ln-row) * 2)}
+    & tbody tr td[data-label] {order:calc(var(--ln-row) * 2 + 1)}
+    & td[data-label]::before {content:attr(data-label);display:block;color:#566b7b;font-size:12px}
+    & td[data-label]+td[data-label] {border-left:1px solid #d0dfe5}
   }
 }
 

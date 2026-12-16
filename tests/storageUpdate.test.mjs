@@ -21,7 +21,7 @@ const FAKE = {
       for (let i = 0; i < 5; i += 1) {
         const reads = new Map(); const writes = [];
         const result = await fn({ get: async id => { reads.set(id, store.get(id)?.v || 0); return snapOf(id); }, set: (id, data) => writes.push([id, data]) });
-        await hooks.beforeCommit?.();
+        await hooks.beforeCommit?.(writes);
         if ([...reads].some(([id, v]) => (store.get(id)?.v || 0) !== v)) continue;
         writes.forEach(([id, data]) => put(id, data));
         return result;
@@ -35,7 +35,7 @@ const out = await build({ entryPoints: ["src/storage.js"], bundle: true, write: 
   b.onResolve({ filter: /^firebase\// }, a => ({ path: a.path, namespace: "fake" }));
   b.onLoad({ filter: /.*/, namespace: "fake" }, a => ({ contents: FAKE[a.path] }));
 } }] });
-const { readStorage, updateStorage, writeStorage } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { readStorage, updateStorage, writeStorage, listBackups, listBackupKeys, readBackup, restoreBackup, restoreSnapshotKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 const big = (tag, kb) => tag + "가".repeat(Math.round(kb * 1024 / 3));
 const chunksOf = key => [...docs.keys()].filter(id => id.startsWith(`${key}__chunk__`));
@@ -85,4 +85,87 @@ test("못 읽은 자료는 requireLoaded면 저장하지 않음", async () => {
   const result = await updateStorage("broken", {}, () => ({ empty: 1 }), { requireLoaded: true });
   assert.equal(result.ok, false);
   assert.match(result.error, /불러오지 못한/);
+});
+
+test("일반 백업의 30분 제한 안에서도 복원 직전본을 따로 보존한다", async () => {
+  const key = "restore-fast";
+  for (const v of [1, 2, 3]) await writeStorage(key, { v });
+  const entries = await listBackups(key);
+  assert.equal(entries.length, 1);
+  assert.equal((await restoreBackup(key, entries[0])).ok, true);
+  assert.deepEqual(await readStorage(key), { v: 1 });
+  const current = await listBackups(key);
+  assert.equal(current.length, 2);
+  assert.deepEqual(await readBackup(key, current[0]), { v: 3 });
+});
+
+test("스냅샷 복원 전 큰 자료와 조각을 보존하고 백업 목록에 등록한다", async () => {
+  const key = "restore-large", id = "20260101-1200";
+  const original = { v: big("a", 970) };
+  await writeStorage(key, original);
+  docs.set(`__snap__${id}__${key}`, { v: 1, data: { value: '{"v":"snapshot"}', snapOf: key } });
+  const result = await restoreSnapshotKey(id, { key });
+  assert.equal(result.ok, true);
+  assert.deepEqual(await readStorage(key), { v: "snapshot" });
+  const [entry] = await listBackups(key);
+  assert.ok((await listBackupKeys()).includes(key));
+  assert.deepEqual(await readBackup(key, entry), original);
+});
+
+test("복원 직전 백업의 트랜잭션이 실패하면 원본을 그대로 둔다", async () => {
+  const key = "restore-interrupted";
+  await writeStorage(key, { v: 1 });
+  await writeStorage(key, { v: 2 });
+  const [entry] = await listBackups(key);
+  hooks.beforeCommit = writes => { if (writes.some(([id]) => id === "__bkindex__" + key)) throw new Error("목록 저장 실패"); };
+  try {
+    await assert.rejects(async () => {
+      const result = await restoreBackup(key, entry);
+      if (!result.ok) throw new Error(result.error);
+    }, /목록 저장 실패/);
+    assert.deepEqual(await readStorage(key), { v: 2 });
+    assert.deepEqual(await listBackups(key), [entry]);
+  } finally { hooks.beforeCommit = null; }
+});
+
+test("선택 키와 백업의 소속이 다르면 복원하지 않는다", async () => {
+  await writeStorage("keyA", { v: "A" });
+  await writeStorage("keyA", { v: "A2" });
+  await writeStorage("keyB", { v: "B" });
+  const [entry] = await listBackups("keyA");
+  await assert.rejects(() => restoreBackup("keyB", entry), /선택한 자료/);
+  assert.deepEqual(await readStorage("keyB"), { v: "B" });
+});
+
+test("손상된 백업 색인을 빈 목록으로 바꿔 덮지 않는다", async () => {
+  const key = "corrupt-index";
+  await writeStorage(key, { v: "keep" });
+  docs.set("__bkindex__" + key, { v: 1, data: { value: "[{" } });
+  await assert.rejects(() => listBackups(key), /목록/);
+});
+
+test("복원과 수정이 겹치면 재시도 시점의 최신 자료를 보존한다", async () => {
+  const key = "restore-conflict";
+  await writeStorage(key, { v: 1 });
+  await writeStorage(key, { v: 2 });
+  const [entry] = await listBackups(key);
+  hooks.beforeCommit = writes => {
+    if (!writes.some(([id]) => id === key)) return;
+    hooks.beforeCommit = null;
+    docs.set(key, { v: docs.get(key).v + 1, data: { value: '{"v":3}', chunked: false } });
+  };
+  try {
+    assert.equal((await restoreBackup(key, entry)).ok, true);
+    assert.deepEqual(await readStorage(key), { v: 1 });
+    const [checkpoint] = await listBackups(key);
+    assert.deepEqual(await readBackup(key, checkpoint), { v: 3 });
+  } finally { hooks.beforeCommit = null; }
+});
+
+test("같은 원본을 동시에 교체해도 백업된 조각을 지우지 않는다", async () => {
+  const key = "backup-race", source = { v: big("a", 750) };
+  await writeStorage(key, source);
+  await Promise.all([writeStorage(key, { v: 1 }), writeStorage(key, { v: 2 })]);
+  const [entry] = await listBackups(key);
+  assert.deepEqual(await readBackup(key, entry), source);
 });

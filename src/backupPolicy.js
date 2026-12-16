@@ -13,3 +13,33 @@ export function pruneBackups(list, now = Date.now()) {
   });
   return { kept: sorted.filter(item => keep.has(item.id)), removed: sorted.filter(item => !keep.has(item.id)) };
 }
+
+// 새 계획서는 두 번째 저장 전까지 자동 백업 색인에 없을 수 있습니다.
+export function backupExportKeys(core, indexed, snapshots, year) {
+  const keys = new Set([...core, ...indexed]);
+  for (const sem of [1, 2]) for (const grade of [1, 2, 3]) {
+    keys.add(`kd_addplan_v1:${year}:${sem}:g${grade}`);
+    keys.add(`kd_min_prevent_v1:${year}:${sem}${grade === 2 ? "" : `:g${grade}`}`);
+  }
+  for (const snapshot of snapshots) {
+    for (const { key } of snapshot.keys) {
+      if (/^kd_(addplan_v1:\d{4}:[12]:g[123]|min_prevent_v1:\d{4}:[12](:g[123])?)$/.test(key)) keys.add(key);
+    }
+  }
+  return [...keys];
+}
+
+// 자료 없음은 건너뛰고, 읽기 실패는 누락으로 명시합니다. 복원 전 사본은 한 건만 실패해도 중단합니다.
+export async function collectBackupData(keys, read, { allowPartial = false } = {}) {
+  const data = Object.create(null), failed = [];
+  for (const key of new Set(keys)) {
+    try {
+      const value = await read(key, undefined, { throwOnError: true });
+      if (value !== undefined) data[key] = value;
+    } catch (error) {
+      if (!allowPartial) throw error;
+      failed.push(key);
+    }
+  }
+  return { data, failed };
+}

@@ -31,11 +31,18 @@ function SchoolDay({ now, grid, gridLabel, names, openWeek }) {
   const state=schoolDayState(now);
   const day=state.kind==="weekend" ? "월" : week[now.getDay()];
   const lesson = state.cur || state.next;
+  const scene = state.kind === "after" || state.kind === "weekend" ? "after" : state.kind === "before" ? "morning" : "class";
+  // 아래 시간표의 교시 경계에 맞춰 쉬는 시간에는 직전 교시 끝에서 멈춘다.
+  const elapsed = state.cur ? state.cur.no - state.left / state.total
+    : state.next ? state.next.no - 1 : state.kind === "after" ? PERIOD_TIMES.length : 0;
   const subjects = PERIOD_TIMES.map((_,i)=>fullSubject(String(grid?.[day]?.[i]||"").replace(/^[A-Z](?:\(\d+\))?_/, ""), names));
   const clock=formatTime(now.getHours())+":"+formatTime(now.getMinutes());
   const status=state.cur ? "수업 중" : {after:"방과 후",before:"수업 전",lunch:"점심시간",break:"쉬는 시간",weekend:"주말"}[state.kind];
   return <section className="lnz-day" aria-label="오늘 교시">
-    <div className="lnz-photo">
+    <div className="lnz-photo" data-scene={scene}>
+      <img alt="" src={`/home/${scene}.jpg`} srcSet={`/home/${scene}-960.jpg 960w, /home/${scene}.jpg 1280w`}
+        sizes="(max-width: 960px) 100vw, min(60vw, 900px)" decoding="async" />
+      {elapsed > 0 && <i className="lnz-day-line" aria-hidden="true" style={{"--elapsed": elapsed / PERIOD_TIMES.length}}/>}
       <span>{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일</span>
       <div><time dateTime={now.toISOString()}>{clock}</time><span>{status}</span></div>
       {state.kind==="weekend" && grid && <strong>월요일 학급 시간표</strong>}

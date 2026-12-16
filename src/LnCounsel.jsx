@@ -1,8 +1,10 @@
 import React, { useMemo, useRef, useState } from "react";
-import { Bold, Italic, List, ListOrdered, School, CirclePlus, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Check, Bookmark, AlertCircle, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import "./lnCounsel.css";
+import { validGrade } from "./admissionMetrics.js";
 import { printElement } from "./tableExport.js";
 import { minimumDisplay, minimumYearLabel } from "./naviMinimum.js";
-import { favoriteAdmissionSelection, favoriteTrackKey } from "./favoriteAdmission.js";
+import { favoriteAdmissionSelection, cutsForFavorite } from "./favoriteAdmission.js";
 import { supportBandFor } from "./naviVisuals.jsx";
 import { counselingFactsForFavorite, buildCounselingFactIndex, studentNaviGrade } from "./SusiNaviBeta.jsx";
 
@@ -42,7 +44,7 @@ export function CounselDesk({ sid, identity, roster, onSelect, records, notes, s
     const markers=action<2 ? (action===0?"**":"*") : "";
     const changed=markers ? markers+selected+markers : selected.split("\n").map((s,i)=>(action===2?"• ":(i+1)+". ")+s).join("\n");
     setText(text.slice(0,start)+changed+text.slice(end));
-    requestAnimationFrame(()=>{area.focus();area.setSelectionRange(start+changed.length-markers.length,start+changed.length-markers.length)});
+    requestAnimationFrame(()=>{if(!area.isConnected) return;area.focus();area.setSelectionRange(start+changed.length-markers.length,start+changed.length-markers.length)});
   }
   function choose(id) {
     if (sid!==id && (!pending || window.confirm("작성 중인 상담 기록을 저장하지 않고 학생을 바꿀까요?"))) onSelect(id);
@@ -50,7 +52,7 @@ export function CounselDesk({ sid, identity, roster, onSelect, records, notes, s
   const interests=survey?.answers?.interests || survey?.answers?.topChoice;
   return <section className="v7-notes no-print">
     {roster && <Roster sid={sid} roster={roster} records={records} onSelect={choose} disabled={saving}/>}
-    <div className="v7-compose">
+    <fieldset disabled={saving} className="v7-compose" aria-label="상담 기록 작성">
       <div className="v7-between"><h4>{identity.name} <small>{sid}</small></h4><input type="date" aria-label="상담일" value={date} onChange={e=>setDate(e.target.value)}/></div>
       <div className="v7-between"><div className="v7-seg">{["학생 상담","학부모 상담","기타"].map(kind=><button type="button" data-kdn-bare key={kind} aria-label={kind} aria-pressed={meta.kind===kind} onClick={()=>setMeta({...meta,kind})}>{kind}</button>)}</div>
       <select value={meta.topic} onChange={e=>setMeta({...meta,topic:e.target.value})} aria-label="상담 주제">{["수시 지원","진로 탐색","교과 선택","모의고사","학습 상담","기타"].map(t=><option key={t}>{t}</option>)}</select></div>
@@ -60,7 +62,7 @@ export function CounselDesk({ sid, identity, roster, onSelect, records, notes, s
       <div className="v7-between"><label htmlFor="v7-next">다음 상담</label><input type="date" id="v7-next" aria-label="다음 상담" min={date} value={meta.nextDate} onChange={e=>setMeta({...meta,nextDate:e.target.value})}/></div>
       <div className="v7-between"><small role="status">{saving ? "상담 내용을 저장하고 있습니다." : meta.nextDate && meta.nextDate<date ? "다음 상담일을 확인하세요." : pending ? "저장 전" : "저장된 기록 "+notes.length+"건"}</small>
       <div><button type="button" data-kdn-bare onClick={onPrint}><Printer size={15}/> 인쇄</button><button type="button" data-kdn-bare className="v7-save" disabled={saving || !pending || !!(meta.nextDate && meta.nextDate<date)} onClick={onSave}>{saving ? <Loader2 aria-hidden="true" className="v7-saving" size={15}/> : <Save size={15}/>}{saving?"저장 중":"기록 저장"}</button></div></div>
-    </div>
+    </fieldset>
     <div className="v7-history">
       <div><small>관심 학과·직업</small><b>{interests || "설문 응답 없음"}</b><div className="v7-between"><span>지원 카드 <b>{count ?? "–"} / 6</b></span><button data-kdn-bare type="button" onClick={onCards}>카드 보기 ›</button></div></div>
       <aside><h4>이전 기록</h4>{notes.slice(0,3).map(note=><button type="button" data-kdn-bare key={note.id} onClick={()=>onHistory(note.id)}><div className="v7-between"><b>{note.topic || note.kind || "상담 기록"}</b><small>{note.date?.slice(5).replace("-",".")}</small></div><span>{note.text ? <NoteBody note={note}/> : "첨부 파일"}</span></button>)}
@@ -69,67 +71,103 @@ export function CounselDesk({ sid, identity, roster, onSelect, records, notes, s
   </section>;
 }
 
-// The theme stylesheet only applies to screens. The dedicated print frame copies this section.
-const cardPrint = `
-.v7-card-sheet{display:grid;width:calc(100% - 3px);gap:18px;font:15px/1.4 Pretendard,"Malgun Gothic",sans-serif;color:#172f40;letter-spacing:0}
-.v7-card-sheet .no-print{display:none!important}
-.v7-card-sheet .v7-between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.v7-card-sheet>.v7-between{padding:12px 0;border-bottom:3px solid #006d59}
-.v7-card-sheet h4{font-size:23px;margin:0}
-.v7-card-sheet strong{font-size:18px;color:#006d59;padding-left:12px}
-.v7-card-sheet small,.v7-card-sheet p{color:#435e74;font-size:14px}
-.v7-card-sheet .v7-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.v7-card-sheet article{display:grid;align-content:start;gap:16px;min-height:218px;box-sizing:border-box;padding:17px;break-inside:avoid;border:1px solid #8cabb9;border-radius:13px;overflow-wrap:anywhere}
-.v7-card-sheet .v7-choice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:9px;min-height:73px}
-.v7-card-sheet .v7-choice i{display:grid;place-items:center;width:33px;height:33px;background:#e7effb;color:#295588;border-radius:8px}
-.v7-card-sheet .v7-choice b{display:block;font-size:17px;margin-bottom:5px}
-.v7-card-sheet em{background:#e3f6ef;color:#006556;font-weight:700;padding:3px 6px;border-radius:5px;font-style:normal;font-size:14px}
-.v7-card-sheet em:is([data-band="상향"],[data-band="소신"]){background:#fff1e0;color:#944710}
-.v7-card-sheet .v7-min{padding:10px 12px;border-radius:7px;background:#edf3f7}
-.v7-card-sheet p{margin:0}
-`;
+function displayGrade(value) {
+  return validGrade(value)?.toFixed(2) ?? "—";
+}
+
+function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
+  const [query, setQuery] = useState("");
+  const matches = pool.map((item,i)=>({item,i,...favoriteAdmissionSelection(item)}))
+    .filter(({item,type,track})=>[item.university,item.department,type,track].join("").replace(/\s/g,"").includes(query.replace(/\s/g,"")));
+  return <aside className="ln-pool" aria-label="관심 대학에서 담기">
+    <div className="ln-pool-head"><Bookmark size={17}/><b>관심 대학에서 담기</b><span>{pool.length}</span></div>
+    {(pool.length>5 || query) && <label><Search size={16}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label="지원 후보 검색" placeholder="대학·학과·전형 찾기"/></label>}
+    {full && <small>6곳을 모두 담았습니다. 다른 곳을 담으려면 한 곳을 빼 주세요.</small>}
+    <div className="ln-candidates">
+      {matches.map(({item,i,type,track})=>{
+        const detail=[item.department,type,track].filter(Boolean).join(" · ");
+        return <button type="button" data-kdn-bare key={i} disabled={locked || full} aria-label={item.university+" "+detail+" 담기"} onClick={()=>onPick(i,item)}>
+          <span><b>{item.university}</b><small>{detail}</small></span>
+          {busy==="add-"+i ? <Loader2 className="v7-saving" size={16}/> : <Plus size={17}/>}
+        </button>;
+      })}
+      {!matches.length && <p>{query ? "일치하는 후보가 없습니다." : "담을 수 있는 관심 학과가 없습니다. 수시 NAVI에서 모집단위를 찾아보세요."}</p>}
+    </div>
+    {onAdd && <button type="button" data-kdn-bare onClick={onAdd} className="ln-to-navi">수시 NAVI에서 지원 구성 <ArrowUpRight size={16}/></button>}
+  </aside>;
+}
 
 export function CounselCards({ items, student, identity, sid, data, state, cutRows, onRemove, busy, onOpen, onNotes, onAdd, error, pool, onPick }) {
   const printRef=useRef(null);
   const grade=useMemo(()=>studentNaviGrade(data,student || {sid}),[data,student,sid]);
+  const indexes=useMemo(()=>buildCounselingFactIndex(data,null),[data]);
   const cards=useMemo(()=>{
-    const indexes=buildCounselingFactIndex(data,null);
     return items.map(item=>{
       const {type,track}=favoriteAdmissionSelection(item);
-      const cuts=cutRows(data,item.university,item.region,item.department,type).filter(row=>
-        (!type||row.kind===type) && (!track||favoriteTrackKey(row.name)===favoriteTrackKey(track)));
+      const cuts=cutsForFavorite(item,cutRows(data,item.university,item.region,item.department,type));
       const cut=cuts.length===1 ? cuts[0][grade.cutoffBasis==="50"?"cut50":"cut70"] : null;
       const band=supportBandFor(grade.value,cut);
       const facts=counselingFactsForFavorite({favorite:item,student:student || {},data:data || {},indexes});
       const ev=facts.minimums.length===1 ? facts.minimums[0].evaluation : null;
       const minimum=minimumDisplay(ev);
-      return {item,type,track,cut,band,ev,minimum};
+      return {item,type,track:track===type?"":track,cut,band,ev,minimum};
     });
-  },[data,student,items,grade.value,grade.cutoffBasis,cutRows]);
-  return <section className="v7-cards no-print">
-    <style media="print">{cardPrint}</style>
-    <div ref={printRef} className="v7-card-sheet">
-      <div className="v7-between"><h4>수시지원 카드 <small>{student?.admissionYear ? student.admissionYear+"학년도" : ""}</small></h4>
-        <div><b>{identity.name}</b> <small>{sid}</small> <strong>{items.length} / 6</strong></div>
-        <div className="no-print"><button data-kdn-bare type="button" onClick={onNotes}>상담 기록</button>
-          <button data-kdn-bare type="button" className="v7-print" disabled={!items.length||state==="loading"} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={15}/> 한 장으로 인쇄</button></div></div>
-      <div className="v7-card-grid">{Array.from({length:6},(_,i)=>{
-        const card=cards[i];
-        if (!card) return <button key={i} className="v7-empty no-print" type="button" data-kdn-bare onClick={onAdd}><CirclePlus size={28}/><b>{i+1}번째 대학 추가</b><small>수시 NAVI에서 선택</small></button>;
-        const {item,type,track,cut,band,ev,minimum}=card;
-        return <article key={i}><div className="v7-choice"><i><School size={21}/></i><div><b>{item.university}</b><span>{item.department||"학과 미선택"}</span></div>
-          <em data-band={band?.label}>{band?.label || "컷 미연결"}</em></div>
-          <div className="v7-between"><b>{[type,track].filter(Boolean).join(" · ") || "전형 미지정"}</b><small>{grade.cutoffBasis}%컷 {cut??"–"}</small></div>
-          <div className="v7-between v7-min"><span>수능 최저</span><b data-state={minimum.status}>{minimum.label}</b></div>
-          {ev?.year && <small>{minimumYearLabel(ev,student)}</small>}
-          <div className="v7-between no-print"><button type="button" data-kdn-bare onClick={()=>onOpen(item.university,item.department)}>NAVI에서 상세 보기 ›</button>
-          <button data-kdn-bare type="button" aria-label={item.university+" 빼기"} disabled={!!busy} onClick={()=>onRemove(i,item)}><X size={15}/>빼기</button></div></article>;
-      })}</div>
-      <p>{student?.latestMockLabel ? student.latestMockLabel+" 모의고사 기준" : "모의고사 미등록"} · 2026 공개컷 비교는 참고 자료입니다. 전형별 최저 기준은 해당 연도 모집 요강을 확인하세요.</p>
+  },[data,indexes,student,items,grade.value,grade.cutoffBasis,cutRows]);
+  const locked=!!busy || state!=="ready";
+  const count=cards.length;
+  const basis=grade.cutoffBasis+"% 컷";
+  return <section className="v7-cards ln-plan no-print">
+    <div className="ln-plan-sheet" ref={printRef}>
+      <div className="ln-plan-title">
+        <div>
+          <div className="ln-plan-who">{student?.admissionYear && <span>{student.admissionYear}학년도</span>}{identity.name} · {sid}</div>
+          <h4>수시지원 카드 <span aria-live="polite">{count} / 6</span></h4>
+        </div>
+        <div className="ln-capacity" aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i} data-filled={i<count}/>)}</div>
+        <div className="ln-plan-actions no-print">
+          <button data-kdn-bare type="button" onClick={onNotes}><NotebookPen size={16}/>상담 기록</button>
+          <button data-kdn-bare type="button" disabled={!count||locked} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={16}/>한 장 인쇄·PDF</button>
+        </div>
+      </div>
+      <div className="ln-plan-meta">
+        <span>9등급 환산 <b>{displayGrade(grade.value)}</b></span>
+        <span>2026 공개 {basis}</span>
+        <span>{student?.latestMockLabel ? student.latestMockLabel+" 모의고사 기준" : "모의고사 미등록"}</span>
+      </div>
+      {state!=="ready" && <p role="status">{state==="loading"?"지원 자료를 불러오는 중입니다.":"지원 자료를 불러오지 못했습니다. 화면을 다시 열어 주세요."}</p>}
+      {error && <p role="alert">{error}</p>}
+      {count>0 ? <table className="ln-choices" aria-label="수시 지원 전형 비교">
+        <colgroup><col/><col/><col/><col/><col/><col/><col className="no-print"/></colgroup>
+        <thead><tr><th scope="col">순번</th><th scope="col">대학 · 모집단위</th><th scope="col">전형</th>
+          <th scope="col">{basis}</th><th scope="col">지원 구간</th><th scope="col">수능 최저</th><th scope="col" className="no-print">빼기</th></tr></thead>
+        <tbody>{cards.map(({item,type,track,cut,band,ev,minimum},i)=>{
+          const label=[item.university,item.department,type,track].filter(Boolean).join(" ");
+          const year=minimumYearLabel(ev,student);
+          const sameYear=ev?.year && year===student?.admissionYear+"학년도 기준";
+          return <tr key={label+i}>
+            <td>{String(i+1).padStart(2,"0")}</td>
+            <th scope="row"><button type="button" data-kdn-bare className="ln-choice-link" onClick={()=>onOpen(item.university,item.department)} aria-label={label+" NAVI에서 상세 보기"}>
+              <b>{item.university} <ArrowUpRight size={14} className="no-print"/></b>
+              <span>{item.department||"학과 미선택"}</span>
+            </button></th>
+            <td>{type && <small>{type}</small>}<span>{track || (!type && "전형 미지정")}</span></td>
+            <td data-label={basis}>{displayGrade(cut)}</td>
+            <td><b data-band={band?.label}>{band?.label || (validGrade(cut) ? "환산 필요" : "컷 미연결")}</b>
+              {band && <small>{band.diff===0 ? "컷과 동일" : Math.abs(band.diff).toFixed(2)+(band.diff<0?" 여유":" 부족")}</small>}</td>
+            <td><span title={minimum.reason} data-state={minimum.status}>
+              {minimum.status==="satisfied" ? <Check size={15}/> : minimum.status==="unsatisfied" && <AlertCircle size={14}/>}
+              {minimum.label}</span>{ev?.year && !sameYear && <small>{year}</small>}</td>
+            <td className="no-print"><button data-kdn-bare type="button" aria-label={label+" 빼기"} disabled={locked}
+              onClick={()=>{if(window.confirm(label+" 지원안을 뺄까요?"))onRemove(i,item);}}>
+              {busy==="rm-"+i ? <Loader2 className="v7-saving" size={15}/> : <X size={16}/>}</button></td>
+          </tr>;
+        })}</tbody>
+      </table> : state==="ready" && <div className="ln-plan-empty">
+        <b>첫 지원 대학을 선택해 주세요.</b><span>관심 대학에서 담거나 수시 NAVI에서 모집단위를 찾아 추가할 수 있습니다.</span>
+        {onAdd && <button type="button" data-kdn-bare onClick={onAdd}>수시 NAVI 열기 <ArrowUpRight size={15}/></button>}
+      </div>}
+      {count>0 && <p>지원 구간은 공개 컷과 환산 등급을 비교한 참고값입니다. 최저 기준은 해당 학년도 모집 요강에서 확인하세요.</p>}
     </div>
-    {state!=="ready" && <div role="status">{state==="loading"?"지원 자료 연결 중…":"연결되지 않은 지원 자료가 있습니다. 다시 열어 주세요."}</div>}
-    {error && <p role="alert">{error}</p>}
-    {!!pool.length && items.length<6 && <div className="v7-pool"><b>관심 대학에서 담기</b>{pool.map((item,i)=><button type="button" key={i} data-kdn-bare disabled={!!busy} onClick={()=>onPick(i,item)}>+ {item.university} · {item.department}</button>)}</div>}
-    <button type="button" data-kdn-bare onClick={onAdd}>NAVI 지원 구성 관리 ›</button>
+    <PlanPool pool={pool} full={count>=6} locked={locked} busy={busy} onPick={onPick} onAdd={onAdd}/>
   </section>;
 }

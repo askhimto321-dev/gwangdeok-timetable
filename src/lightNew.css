@@ -257,8 +257,3 @@ html[data-kd-theme="light-new"] .kdl .kd-signup-link b {color:#006651}
   html[data-kd-theme="light-new"] .kdr-rail .kdr-group+.kdr-group {margin-top:5px;padding-top:5px}
   html[data-kd-theme="light-new"] .kdr-rail .kdr-h {margin-bottom:2px}
 }
-@media(min-width:761px) and (prefers-reduced-motion:no-preference) {
-  html[data-kd-theme="light-new"] .kdn-app:has(.kdr-rail) {transition:padding-left .16s ease}
-  html[data-kd-theme="light-new"] .kdn-app:has(.kdr-rail)>.kdn-top-nav {transition:margin-left .16s ease}
-  html[data-kd-theme="light-new"] .kdr-rail {transition:width .16s ease}
-}
