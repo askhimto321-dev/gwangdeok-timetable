@@ -90,3 +90,15 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
   html[data-kd-theme="light-new"] .ln-school-home{grid-template-columns:minmax(0,1fr)}
 }
 }
+
+@media screen {
+  html[data-kd-theme="light-new"] .kdn-cmdk-row:has(.quick button:nth-child(3)) {
+    & .main span {min-width:0;white-space:normal;overflow-wrap:anywhere}
+    & .quick button {white-space:nowrap;padding-inline:8px}
+    @media (max-width:620px) {
+      flex-direction:column;align-items:stretch;gap:0;padding:0 6px 6px;
+      & .quick {display:flex;flex-wrap:wrap}
+      & .quick button {font-size:13px;flex:auto;padding-inline:5px}
+    }
+  }
+}

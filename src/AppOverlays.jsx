@@ -60,17 +60,18 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
   const [tab, setTab] = useState("all");
   const inputRef = useRef(null);
   const startQuery = useRef("");
+  const startTab = useRef("all");
   useEffect(() => {
     const onKey = event => {
       if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "k") { event.preventDefault(); startQuery.current = ""; setOpen(value => !value); }
     };
     // 옆 패널·위쪽 찾기 칸에서 글자를 치기 시작하면 그 글자를 넣은 채로 엽니다.
-    const onOpen = event => { startQuery.current = String(event?.detail?.query || ""); setOpen(true); };
+    const onOpen = event => { startQuery.current = String(event?.detail?.query || ""); startTab.current = event?.detail?.tab === "student" ? "student" : "all"; setOpen(true); };
     window.addEventListener("keydown", onKey);
     window.addEventListener("kd:search", onOpen);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("kd:search", onOpen); };
   }, []);
-  useEffect(() => { if (open) { setQuery(startQuery.current); startQuery.current = ""; setCursor(0); setTab("all"); window.setTimeout(() => inputRef.current?.focus(), 20); } }, [open]);
+  useEffect(() => { if (open) { setQuery(startQuery.current); startQuery.current = ""; setCursor(0); setTab(startTab.current); startTab.current = "all"; window.setTimeout(() => inputRef.current?.focus(), 20); } }, [open]);
   const bySid = useMemo(() => new Map(students.map(student => [String(student.sid), student])), [students]);
   const results = useMemo(() => {
     const q = query.trim().replace(/\s+/g, "");
@@ -127,7 +128,12 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
                 <i className={`t-${entry.type}`}>{entry.type === "student" ? String(entry.title).charAt(0) : entry.type === "todo" ? <Plus size={16} /> : <LayoutGrid size={16} />}</i>
                 <span><b>{entry.title}</b>{entry.sub && <small>{entry.sub}</small>}</span>
               </button>
-              {entry.type === "student" && <span className="quick"><button type="button" data-kdn-bare onClick={() => choose(entry, "grades")}>성적 리포트</button><button type="button" data-kdn-bare onClick={() => choose(entry, "consultation")}>상담</button></span>}
+              {entry.type === "student" && <span className="quick"><button type="button" data-kdn-bare onClick={() => choose(entry, "grades")}>성적 리포트</button><button type="button" data-kdn-bare onClick={() => choose(entry, "consultation")}>상담</button>
+                {tab === "student" && <>
+                  {menus.some(m => m.key === "view-susiNaviBeta") && <button type="button" data-kdn-bare onClick={() => choose(entry, "susiNaviBeta")}>NAVI</button>}
+                  {menus.some(m => m.key === "timetable") && <button type="button" data-kdn-bare onClick={() => choose(entry, "timetable")}>개인 시간표</button>}
+                </>}
+              </span>}
               {index === cursor && entry.type !== "student" && <em>{entry.type === "todo" ? "추가 ↵" : "열기 ↵"}</em>}
             </div>
           </React.Fragment>;

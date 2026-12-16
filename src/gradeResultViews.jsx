@@ -1,7 +1,7 @@
 // 성적 산출 결과(새 UI) 보기 B·C. A(대시보드)는 TeacherGradeAnalyzer.jsx의 기존 지표·등급컷·표를 그대로 씁니다.
 // B: 학생 목록 + 오른쪽 상세 / C: 점수 분포 차트(점 하나 = 학생, 세로선 = 등급컷).
 import React from "react";
-import { rawColors } from "./uiMode.js";
+import { getUiMode, rawColors } from "./uiMode.js";
 
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
 // 등급 색: 결과 요약 곁 칸과 같은 단계(밝게 남색→청록→연두, 어둡게 파랑 단계). 색 값은 uiMode.js의 --q1~--q5 / --n1~--n9
@@ -82,9 +82,11 @@ export function ResultDistribution({ rows = [], scoreOf, maxScore = 100, cutoffs
   const points = React.useMemo(() => rows.map(row => ({ row, score: scoreOf(row) })).filter(point => Number.isFinite(point.score)), [rows, scoreOf]);
   const [hover, setHover] = React.useState(null);
   if (!points.length) return <div className="kdn-gr-empty">점수가 있는 학생이 없습니다.</div>;
-  const low = Math.max(0, Math.floor(Math.min(...points.map(p => p.score)) / 10) * 10);
-  const high = Math.min(Number(maxScore) || 100, Math.ceil(Math.max(...points.map(p => p.score)) / 10) * 10) || 100;
-  const span = Math.max(10, high - low);
+  const compact = getUiMode() === "light-new";
+  const maximum = Number(maxScore) > 0 ? Number(maxScore) : 100;
+  const low = Math.max(0, Math.min(maximum - 10, Math.floor(Math.min(...points.map(p => p.score)) / 10) * 10));
+  const high = Math.min(maximum, Math.max(low + 10, Math.ceil(Math.max(...points.map(p => p.score)) / 10) * 10));
+  const span = high - low;
   const x = value => `${((value - low) / span) * 100}%`;
   // 5점 구간 막대(히스토그램). 막대 안은 등급별로 색을 나눠 쌓아 등급 경계에 걸친 구간도 보이게 합니다.
   const STEP = span > 40 ? 5 : 2;
@@ -96,14 +98,18 @@ export function ResultDistribution({ rows = [], scoreOf, maxScore = 100, cutoffs
     bin.count += 1; bin.byGrade[g] = (bin.byGrade[g] || 0) + 1;
   });
   const maxCount = Math.max(1, ...bins.map(bin => bin.count));
-  const BAR_H = 230;
+  const BAR_H = compact ? 164 : 230;
   const sortedScores = points.map(p => p.score).sort((p, q) => p - q);
   const median = sortedScores.length % 2 ? sortedScores[(sortedScores.length - 1) / 2] : (sortedScores[sortedScores.length / 2 - 1] + sortedScores[sortedScores.length / 2]) / 2;
   const mean = sortedScores.reduce((t, v) => t + v, 0) / sortedScores.length;
   const sd = Math.sqrt(sortedScores.reduce((t, v) => t + (v - mean) ** 2, 0) / sortedScores.length);
   const peak = bins.reduce((best, bin) => bin.count > best.count ? bin : best, bins[0]);
   const ticks = Array.from({ length: Math.floor(span / 10) + 1 }, (_, index) => low + index * 10);
-  const shown = hover || peak;
+  if (ticks.at(-1) !== high) {
+    if (ticks.length > 1 && high - ticks.at(-1) < 5) ticks.pop();
+    ticks.push(high);
+  }
+  const shown = bins.find(b => b.lo === hover) || peak;
   const ordered = cutoffs.filter(item => item.min != null).slice().sort((a, b) => a.grade - b.grade);
   const zones = ordered.map((item, index) => {
     const hi = index === 0 ? high : ordered[index - 1].min;
@@ -111,20 +117,29 @@ export function ResultDistribution({ rows = [], scoreOf, maxScore = 100, cutoffs
     return { grade: item.grade, lo: Math.max(low, Math.min(high, lo)), hi: Math.max(low, Math.min(high, hi)) };
   }).filter(zone => zone.hi - zone.lo > 0.01);
   return <section className="kdn-gr-dist">
-    <div className="kdn-gr-dist-head">
+    {compact ? <>
+      <div className="tg-dist-title"><strong>{combined ? "학기말 환산 점수" : "지필 점수"} 분포</strong>
+        <span>{points.length}명 · {STEP}점 간격</span><b>평균 {fmt(stats.average, combined ? 2 : 1)}점</b>
+      </div>
+      <div className="tg-dist-key" aria-label="등급별 인원과 최저점">{[...cutoffs].reverse().map(item =>
+        <div key={item.grade} style={{ "--grade": gradeColor(item.grade, grades) }}>
+          <span>{item.grade}등급</span><b>{item.count}명</b>
+          <small>최저 {fmt(item.min, 2)}</small>
+        </div>)}</div>
+    </> : <div className="kdn-gr-dist-head">
       <div title={`막대 = ${STEP}점 구간 학생 수 · 막대 색 = 등급 · 세로선 = 등급컷`}><span>{combined ? "학기말 환산 점수" : "지필 점수"} 분포</span><b>학생 {points.length}명은 어디에 있을까요?</b></div>
       <div className="kdn-gr-legend">{cutoffs.filter(item => item.count > 0).map(item => <span key={item.grade}><i style={{ background: gradeColor(item.grade, cutoffs.length) }} />{item.grade}등급 {item.count}</span>)}</div>
-    </div>
-    <div className="kdn-gr-plot is-hist" style={{ height: BAR_H + 130 }}>
+    </div>}
+    <div className="kdn-gr-plot is-hist" style={{ height: BAR_H + (compact ? 78 : 130) }}>
       {/* 등급 구간을 옅은 등급색 띠로 깔고, 띠 아래에 등급 이름을 붙여 경계가 한눈에 보이게 합니다. */}
-      {zones.map(zone => <div key={`z${zone.grade}`} className="zone" style={{ left: x(zone.lo), width: `${((zone.hi - zone.lo) / span) * 100}%`, "--zc": gradeColor(zone.grade, cutoffs.length) }}><em>{zone.grade}등급</em></div>)}
-      {cutoffs.filter(item => item.grade < cutoffs.length && item.min != null && item.min > low && item.min < high).map((item, index) => <div key={item.grade} className={`cut${index % 2 ? " alt" : ""}`} style={{ left: x(item.min), "--zc": gradeColor(item.grade, cutoffs.length) }}><span>{item.grade}|{item.grade + 1}등급 <b>{fmt(item.min, 1)}</b></span></div>)}
-      {Number.isFinite(stats.average) && <div className="avg" style={{ left: x(stats.average) }}><span>평균 {fmt(stats.average, 1)}</span></div>}
+      {zones.map(zone => <div key={`z${zone.grade}`} className="zone" style={{ left: x(zone.lo), width: `${((zone.hi - zone.lo) / span) * 100}%`, "--zc": gradeColor(zone.grade, cutoffs.length) }}>{!compact && <em>{zone.grade}등급</em>}</div>)}
+      {cutoffs.filter(item => item.grade < cutoffs.length && item.min != null && item.min > low && item.min < high).map((item, index) => <div key={item.grade} className={`cut${index % 2 ? " alt" : ""}`} style={{ left: x(item.min), "--zc": gradeColor(item.grade, cutoffs.length) }}>{!compact && <span>{item.grade}|{item.grade + 1}등급 <b>{fmt(item.min, 1)}</b></span>}</div>)}
+      {Number.isFinite(stats.average) && <div className="avg" style={{ left: x(stats.average) }}>{!compact && <span>평균 {fmt(stats.average, 1)}</span>}</div>}
       <div className="hbars">{bins.map(bin => {
-        const label = `${fmt(bin.lo, 0)}~${fmt(bin.hi, 0)}점`;
+        const label = `${bin.lo}점 이상 ${bin.hi}점 ${bin.hi === high ? "이하" : "미만"}`;
         const parts = Object.entries(bin.byGrade).sort((p, q) => Number(q[0]) - Number(p[0]));
         return <button key={bin.lo} type="button" data-kdn-bare className={`hbar${shown === bin ? " is-on" : ""}`} aria-label={`${label} ${bin.count}명`}
-          onMouseEnter={() => setHover(bin)} onFocus={() => setHover(bin)} onClick={() => setHover(bin)}
+          onMouseEnter={() => setHover(bin.lo)} onFocus={() => setHover(bin.lo)} onClick={() => setHover(bin.lo)}
           style={{ left: x(bin.lo), width: `calc(${((bin.hi - bin.lo) / span) * 100}% - 3px)`, height: bin.count ? Math.max(6, (bin.count / maxCount) * BAR_H) : 0 }}>
           {bin.count > 0 && <b>{bin.count}</b>}
           {parts.map(([g, n]) => <i key={g} style={{ flexGrow: n, background: g === "0" ? "#9aa3af" : gradeColor(Number(g), grades) }} />)}
@@ -133,7 +148,7 @@ export function ResultDistribution({ rows = [], scoreOf, maxScore = 100, cutoffs
       <div className="axis">{ticks.map(tick => <span key={tick} style={{ left: x(tick) }}>{tick}</span>)}</div>
     </div>
     <div className="kdn-gr-dist-foot">
-      {shown && <div className="tip"><b>{fmt(shown.lo, 0)}~{fmt(shown.hi, 0)}점 · {shown.count}명</b><span>{Object.entries(shown.byGrade).filter(([g]) => g !== "0").sort((p, q) => Number(p[0]) - Number(q[0])).map(([g, n]) => `${g}등급 ${n}명`).join(" · ") || "학생 없음"}</span></div>}
+      {shown && <div className="tip"><b>{shown.lo}점 이상 {shown.hi}점 {shown.hi === high ? "이하" : "미만"} · {shown.count}명</b><span>{Object.entries(shown.byGrade).filter(([g]) => g !== "0").sort((p, q) => Number(p[0]) - Number(q[0])).map(([g, n]) => `${g}등급 ${n}명`).join(" · ") || "학생 없음"}</span></div>}
       <div className="stat"><span>중앙값</span><b>{fmt(median, 1)}</b></div>
       <div className="stat"><span>표준편차</span><b>{fmt(sd, 1)}</b></div>
       <div className="stat"><span>평균</span><b>{fmt(stats.average, 1)}</b></div>
@@ -171,7 +186,82 @@ function classStatsOf(rows, scoreOf, gradeSystem) {
     return { classNo, rows: list, n: scores.length, mean, sd, meanGrade, min: scores[0], max: scores[scores.length - 1], median: quantile(scores, 0.5), q1: quantile(scores, 0.25), q3: quantile(scores, 0.75), grades };
   }).sort((a, b) => b.mean - a.mean);
 }
+function ClassBreakdown({ compact, label, children }) {
+  if (!compact) return children;
+  return <details className="class-breakdown">
+    <summary>{label}</summary>
+    {children}
+  </details>;
+}
+
+const classCompareStyles = `
+@media screen {
+  html:root[data-kd-theme="light-new"] body .kdn-app .teacher-grade-analyzer:has(.kdn-gr-cls) .kdg-sum {
+    & .kdg-tile {display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 5px!important;flex-wrap:wrap}
+    & .kdg-tile .v {font-size:18px!important}
+    & .kdg-tile .meter {display:none}
+    & .kdg-tile:first-child {background:#e7f5ef}
+    @media(max-width:900px) {
+      & .kdg-tile {gap:3px;padding:6px 2px!important}
+      & .kdg-tile .v {font-size:15px!important}
+      & .kdg-tile .s {font-size:12px}
+    }
+  }
+  html[data-kd-theme="light-new"] .teacher-grade-analyzer .kdn-gr-cls {
+    min-width:0;grid-template-columns:minmax(0,1fr);gap:8px;font-variant-numeric:tabular-nums;
+    & .kdn-gr-cls-head {gap:8px;align-items:center}
+    & .kdn-gr-cls-head>div:first-child {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    & .kdn-gr-cls-head b {font-size:16px}
+    & .kdn-gr-cls-sort {gap:3px}
+    & .kdn-gr-cls-sort button {padding-inline:8px;border-radius:5px}
+    & .kdn-gr-cls-sort button[aria-pressed=true] {background:#006650;color:white}
+    & .kdn-gr-cls-chart {gap:0;padding:0;border-radius:8px;border-color:#acc2cc;overflow:hidden;min-width:0}
+    & :is(.kdn-gr-cls-colhead,.kdn-gr-cls-row) {
+      grid-template-columns:115px minmax(0,1fr) 64px minmax(300px,36%);gap:10px;
+      min-height:30px!important;padding:2px 10px!important;border-color:#cbd9df;
+    }
+    & .kdn-gr-cls-colhead {background:#eaf1f5;color:#284858;text-align:center}
+    & .kdn-gr-cls-row:hover {background:#ecf7f3}
+    & .kdn-gr-cls-row .lbl {display:grid;grid-template-columns:24px 38px 1fr;gap:4px;text-align:center;white-space:nowrap}
+    & .rk {height:21px;width:21px}
+    & .class-mean {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 48px;text-align:right;font-size:14px}
+    & .kdn-gr-cls-row .bartrack {height:14px!important}
+    & .kdn-gr-cls-row .bartrack .bar {position:static;min-width:0;padding:0;height:100%;border-radius:3px;background:#89b6ce!important}
+    & .kdn-gr-cls-row.is-top .bartrack .bar {background:#147961!important}
+    & .kdn-gr-cls-row .gap {text-align:center}
+    & .kdn-gr-gcells {grid-column:auto;gap:2px!important}
+    & .kdn-gr-gcells>span {height:24px;border-radius:3px;box-shadow:none}
+    & .legend {display:none}
+    & .class-breakdown {min-width:0;border:1px solid #b9ccd4;border-radius:7px;background:white}
+    & summary {cursor:pointer;padding:10px 12px;font-size:14px;font-weight:670;color:#17394c}
+    & summary:is(:hover,:focus-visible) {background:#e8f4ef}
+    & .kdn-gr-cls-tablewrap {border-radius:0;border-width:1px 0 0}
+    & .class-breakdown {scroll-margin-top:80px}
+    & .kdn-gr-cls-table tr:first-child>th[rowspan]:nth-child(2),
+    & .kdn-gr-cls-table:has(th[rowspan]) tbody td:nth-child(2),
+    & .kdn-gr-cls-table:has(caption) tr>:first-child {position:sticky;left:0;background:#edf5f7;z-index:1;box-shadow:1px 0 #c2d1da}
+    & .kdn-gr-cls-table :is(th,td) {padding:5px!important;border-color:#bfced7;font-size:14px!important}
+    & .kdn-gr-cls-table td b {font-size:14px!important}
+    & .kdn-gr-cls-table td.g :is(b,small) {display:inline-block;min-width:19px}
+    & .kdn-gr-cls-table td.g small {margin-left:3px}
+    @media(max-width:900px) {
+      & .kdn-gr-cls-head>div:first-child {gap:4px}
+      & .kdn-gr-cls-sort button {padding-inline:5px}
+      & :is(.kdn-gr-cls-row,.kdn-gr-cls-colhead) {grid-template-columns:86px 36px 44px minmax(0,1fr);padding:3px!important;gap:3px;min-height:34px!important}
+      & .kdn-gr-cls-row .lbl {grid-template-columns:20px 32px 1fr;gap:1px}
+      & .class-mean {display:block;text-align:center;font-size:13px}
+      & .class-mean .bartrack {display:none}
+      & .kdn-gr-cls-colhead small, & .avgline {display:none}
+      & .kdn-gr-gcells.is-head em span {display:none}
+      & .kdn-gr-gcells.is-head::before {content:"등급별 인원 (명)";grid-column:1/-1}
+      & .kdn-gr-gcells>span {font-size:12px}
+    }
+  }
+}
+`;
+
 export function ResultClassCompare({ rows = [], scoreOf, maxScore = 100, gradeSystem = 5, written = [], combined = false, title = "" }) {
+  const lightNew = getUiMode() === "light-new";
   const [sortKey, setSortKey] = React.useState("mean");
   const stats = React.useMemo(() => classStatsOf(rows, scoreOf, gradeSystem), [rows, scoreOf, gradeSystem]);
   if (stats.length < 2) return <div className="kdn-gr-empty">반이 2개 이상일 때 반별 비교를 볼 수 있습니다.</div>;
@@ -188,33 +278,44 @@ export function ResultClassCompare({ rows = [], scoreOf, maxScore = 100, gradeSy
   })) : [];
   const examOverall = written.map(item => { const values = stats.flatMap(stat => stat.rows.map(row => Number(row.writtenScores?.[item.id]))).filter(Number.isFinite); return values.length ? values.reduce((s, v) => s + v, 0) / values.length : null; });
   return <section className="kdn-gr-cls">
+    {lightNew && <style>{classCompareStyles}</style>}
     <div className="kdn-gr-cls-head">
-      <div><span>{title || (combined ? "학기말 환산 점수" : "지필 점수")} · 반별 비교</span><b>{stats.length}개 반 · 전체 평균 {fmt(overall, 1)}점</b><small>막대 = 반 평균 · 점선 = 전체 평균 · 오른쪽 = 반 안의 등급 인원. 중앙값·최고·최저는 아래 표에 있습니다.</small></div>
+      <div><span>{title || (combined ? "학기말 환산 점수" : "지필 점수")} · 반별 비교</span><b>{stats.length}개 반 · 전체 평균 {fmt(overall, 1)}점</b>{!lightNew && <small>막대 = 반 평균 · 점선 = 전체 평균 · 오른쪽 = 반 안의 등급 인원. 중앙값·최고·최저는 아래 표에 있습니다.</small>}</div>
       <div className="kdn-gr-cls-sort" role="group" aria-label="반 정렬 기준"><span>정렬</span>{[["mean", "평균"], ["median", "중앙값"], ["top", "1등급 비율"], ["sd", "고른 정도"], ["classNo", "반 순서"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={sortKey === key} onClick={() => setSortKey(key)}>{label}</button>)}</div>
     </div>
     {/* 반별 평균 막대(0점 기준, 값은 막대 끝에) + 등급 구성 100% 막대. 세부 통계는 아래 표에서 봅니다. */}
     <div className="kdn-gr-cls-chart">
-      <div className="kdn-gr-cls-colhead"><span /><span>평균 점수 <small>(점선 = 전체 평균 {fmt(overall, 1)})</small></span><span>전체 대비</span><span className="kdn-gr-gcells is-head" style={{ "--gn": gradeSystem }}>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <em key={index} style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{index + 1}등급</em>))}</span></div>
+      <div className="kdn-gr-cls-colhead"><span>{lightNew && "순위 · 반 · 인원"}</span><span>{lightNew ? <>평균<small> 점수 (점선은 전체 평균)</small></> : <>평균 점수 <small>(점선 = 전체 평균 {fmt(overall, 1)})</small></>}</span><span>{lightNew ? "평균차" : "전체 대비"}</span><span className="kdn-gr-gcells is-head" style={{ "--gn": gradeSystem }}>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <em key={index} style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{index + 1}<span>등급</span></em>))}</span></div>
       {ordered.map(stat => { const rank = rankOf.get(stat.classNo); const gap = stat.mean - overall; return <div key={stat.classNo} className={`kdn-gr-cls-row${rank <= 3 ? " is-top" : ""}`}>
         <div className="lbl"><span className={`rk${rank <= 3 ? " top" : ""}`}>{rank}</span><b>{stat.classNo}반</b><small>{stat.n}명</small></div>
-        <div className="bartrack"><i className="avgline" style={{ left: `${(overall / barMax) * 100}%` }} /><span className="bar" style={{ width: `${Math.max(2, (stat.mean / barMax) * 100)}%` }}><b>{fmt(stat.mean, 1)}</b></span></div>
+        {lightNew ? <div className="class-mean">
+          <div className="bartrack" aria-hidden="true">
+            <i className="avgline" style={{left:`${overall / barMax * 100}%`}}/>
+            <span className="bar" style={{width:`${stat.mean / barMax * 100}%`}}/>
+          </div>
+          <b>{fmt(stat.mean, 1)}</b>
+        </div> : <div className="bartrack"><i className="avgline" style={{ left: `${(overall / barMax) * 100}%` }} /><span className="bar" style={{ width: `${Math.max(2, (stat.mean / barMax) * 100)}%` }}><b>{fmt(stat.mean, 1)}</b></span></div>}
         <div className={`gap ${gap >= 0 ? "up" : "down"}`}>{gap >= 0 ? "▲" : "▼"} {fmt(Math.abs(gap), 1)}</div>
         <div className="grades kdn-gr-gcells" style={{ "--gn": stat.grades.length }} title={stat.grades.map((count, index) => `${index + 1}등급 ${count}명`).join(" · ")}>{rawColors(() => stat.grades.map((count, index) => <span key={index} className={count ? "" : "is-zero"} style={{ "--gcx": gradeColor(index + 1, gradeSystem), "--gk": stat.n ? Math.min(1, count / stat.n / 0.4) : 0 }}><b>{count}</b></span>))}</div>
       </div>; })}
       <div className="legend"><span><i className="bar" />반 평균</span><span><i className="avgline" />전체 평균</span></div>
     </div>
+    <ClassBreakdown compact={lightNew} label="반별 상세 통계 · 등급별 인원과 비율">
     <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
       {/* 점수 통계 + 반 평균 등급 + 등급별 인원(인원 / 반 안 비율). 0명 칸은 흐리게. */}
       <thead><tr><th rowSpan={2}>순위</th><th rowSpan={2}>반</th><th rowSpan={2}>인원</th><th rowSpan={2}>평균</th><th rowSpan={2}>전체 대비</th><th rowSpan={2}>평균 등급</th><th rowSpan={2}>중앙값</th><th rowSpan={2}>최고</th><th rowSpan={2}>최저</th><th rowSpan={2}>표준편차</th><th colSpan={gradeSystem} className="grp">등급별 인원</th></tr>
         <tr>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <th key={index} className="g" style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{rawColors(() => <i style={{ background: gradeColor(index + 1, gradeSystem) }} />)}{index + 1}등급</th>))}</tr></thead>
       <tbody>{ordered.map(stat => <tr key={stat.classNo}><td><span className={`rk${rankOf.get(stat.classNo) <= 3 ? " top" : ""}`}>{rankOf.get(stat.classNo)}</span></td><td><b>{stat.classNo}반</b></td><td>{stat.n}명</td><td className="mean"><b>{fmt(stat.mean, 1)}</b></td><td><span className={stat.mean - overall >= 0 ? "up" : "down"}>{stat.mean - overall >= 0 ? "▲" : "▼"} {fmt(Math.abs(stat.mean - overall), 1)}</span></td>{rawColors(() => <td className="mg" style={stat.meanGrade == null ? undefined : { "--gcx": gradeColor(Math.min(gradeSystem, Math.max(1, Math.round(stat.meanGrade))), gradeSystem) }}><b>{stat.meanGrade == null ? "-" : fmt(stat.meanGrade, 2)}</b></td>)}<td>{fmt(stat.median, 1)}</td><td>{fmt(stat.max, 1)}</td><td>{fmt(stat.min, 1)}</td><td>{fmt(stat.sd, 1)}</td>{rawColors(() => stat.grades.map((count, index) => <td key={index} className={`g${count ? "" : " zero"}`} style={{ "--gcx": gradeColor(index + 1, gradeSystem), "--gk": stat.n ? `${Math.round(Math.min(1, count / stat.n / 0.5) * 34)}%` : "0%" }}>{count ? <><b>{count}</b><small>{fmt(count / stat.n * 100, 0)}%</small></> : <b className="nil">–</b>}</td>))}</tr>)}</tbody>
     </table></div>
-    {combined && written.length > 0 && <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
+    </ClassBreakdown>
+    {combined && written.length > 0 && <ClassBreakdown compact={lightNew} label="정기시험별 반 평균 · 점수 변화">
+    <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
       <caption>정기시험별 반 평균 (원점수)</caption>
       <thead><tr><th>반</th>{written.map(item => <th key={item.id}>{item.title}<small> / {item.maxScore || 100}</small></th>)}{written.length >= 2 && <th>{written[0].title} → {written[written.length - 1].title}</th>}</tr></thead>
       <tbody>{examRows.map(row => { const first = row.exams[0], last = row.exams[row.exams.length - 1]; const d = first != null && last != null ? last - first : null; return <tr key={row.classNo}><td><b>{row.classNo}반</b></td>{row.exams.map((value, index) => <td key={written[index].id}>{fmt(value, 1)}{value != null && examOverall[index] != null && <small className={value - examOverall[index] >= 0 ? "up" : "down"}> {value - examOverall[index] >= 0 ? "+" : "−"}{fmt(Math.abs(value - examOverall[index]), 1)}</small>}</td>)}{written.length >= 2 && <td>{d == null ? "-" : <span className={d >= 0 ? "up" : "down"}>{d >= 0 ? "▲" : "▼"} {fmt(Math.abs(d), 1)}</span>}</td>}</tr>; })}
         <tr className="total"><td><b>전체</b></td>{examOverall.map((value, index) => <td key={written[index].id}><b>{fmt(value, 1)}</b></td>)}{written.length >= 2 && <td>{examOverall[0] != null && examOverall[examOverall.length - 1] != null ? fmt(examOverall[examOverall.length - 1] - examOverall[0], 1) : "-"}</td>}</tr></tbody>
-    </table></div>}
+    </table></div>
+    </ClassBreakdown>}
   </section>;
 }
 

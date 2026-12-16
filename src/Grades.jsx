@@ -1974,7 +1974,11 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
           {isAdmin && view === "class" && <select data-tour="cg-class" value={classNo} onChange={event => setPickedClass(event.target.value)} aria-label="반 선택"><option value="all">전체 반</option>{classes.map(value => <option key={value} value={value}>{value}반</option>)}</select>}
           <TourButton onClick={() => setTourToken(Date.now())} />
           <XlsxButton className="cg-ghost no-print" getRoot={() => cgRootRef.current} fileName={() => `${currentGrade}학년_${view === "compare" ? "반비교" : allClasses ? "전체반" : `${classNo}반`}_${metricLabel}_${new Date().toISOString().slice(0, 10)}`} />
-          {view === "class" && <button type="button" className="cg-ghost no-print" data-kdn-bare onClick={() => printGradeComparison(ordered, ranked, currentGrade, `${currentGrade}학년 ${allClasses ? "전체 반" : `${classNo}반`} 성적 ·`)} disabled={!rows.length}><Printer size={15} />인쇄·PDF</button>}
+          {view === "class" && <button type="button" className="cg-ghost no-print" data-kdn-bare title={matrix ? "선택 학기와 성적 항목으로 전체 학생 인쇄" : undefined} onClick={() => {
+            const title = `${currentGrade}학년 ${allClasses ? "전체 반" : `${classNo}반`} 성적`;
+            if (matrix) printTermMatrix(cgRootRef.current?.querySelector(".v7-matrix table"), title);
+            else printGradeComparison(ordered, ranked, currentGrade, title+" ·");
+          }} disabled={!rows.length}><Printer size={15} />인쇄·PDF</button>}
         </div>
       </div>
       {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="head" />}
@@ -3261,7 +3265,52 @@ function ExamSnapshot({ rounds, selected, onSelect, record, entryYear, sums }) {
 }
 
 
-// 화면에는 한 페이지씩 보여 주되 엑셀 내보내기는 선택 학기 전체 학생을 포함한다.
+// 출력은 화면의 학기·항목과 동일하게 유지하고, 과목이 많으면 식별 열과 내신 열을 반복한다.
+function printTermMatrix(source, title) {
+  if (!source) return;
+  const paper = document.createElement("div");
+  paper.className = "v7-term-paper";
+  // lnReports.css는 화면 전용이다. 인쇄 프레임에도 표 구분선과 제목을 적용한다.
+  const style = document.createElement("style");
+  style.textContent = `
+    .v7-term-paper table {width:100%;table-layout:fixed;border-collapse:collapse;color:#142d40;font:9pt/1.25 Pretendard,"Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}
+    .v7-term-paper table+table {break-before:page}
+    .v7-term-paper :is(th,td) {padding:1mm;border:1px solid #aabcca;text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+    .v7-term-paper th {background:#eaf0f5}
+    .v7-term-paper thead td {padding:0 0 2mm;border:0;font-size:13pt;font-weight:700;text-align:left}
+    .v7-term-paper tbody tr:nth-child(even) td {background:#f3f7f9}
+    .v7-term-paper tbody td:nth-last-child(-n+2) {font-weight:700}
+  `;
+  paper.append(style);
+  const label = title + " · " + source.getAttribute("aria-label");
+  const subjectCount = source.tHead.rows[0].cells.length - 4;
+  const perPage = 10;
+  const blocks = Math.max(1, Math.ceil(subjectCount / perPage));
+  for (let block = 0; block < blocks; block++) {
+    const table = document.createElement("table");
+    const head = table.createTHead();
+    const body = table.createTBody();
+    const first = 2 + block * perPage;
+    const last = Math.min(first + perPage, 2 + subjectCount);
+    const columns = [0, 1, ...Array.from({length:last-first}, (_,i)=>first+i), 2+subjectCount, 3+subjectCount];
+    const heading = head.insertRow().insertCell();
+    heading.colSpan = columns.length;
+    heading.textContent = label + (blocks > 1 ? `  (${block+1}/${blocks})` : "");
+    for (const row of source.rows) {
+      const line = (row.parentElement === source.tHead ? head : body).insertRow();
+      for (const col of columns) {
+        const cell = row.cells[col];
+        const copy = cell.cloneNode(false);
+        copy.textContent = cell.textContent;
+        line.append(copy);
+      }
+    }
+    paper.append(table);
+  }
+  printElement(paper, {title:label, landscape:true});
+}
+
+// 화면에는 한 페이지씩 보여 주되 인쇄·엑셀 내보내기는 선택 학기 전체 학생을 포함한다.
 function ClassTermMatrix({ rows, onOpenStudent, scale }) {
   const terms = SEMESTER_KEYS.filter((_,i)=>rows.some(r=>r.semesterSubjects?.[i]?.length));
   const [term,setTerm] = useState("");
@@ -3281,7 +3330,7 @@ function ClassTermMatrix({ rows, onOpenStudent, scale }) {
       <div className="v7-seg">{["석차등급","원점수","성취도"].map(m=><button key={m} type="button" aria-pressed={m===mode} onClick={()=>setMode(m)}>{m}</button>)}</div>
       {mode==="석차등급" && <div className="v7-legend">{Array.from({length:scale},(_,i)=><b key={i} data-score={i+1}>{i+1}등급</b>)}</div>}
     </div>
-    <div className="v7-scroll"><table className="v7-grid" aria-label={SEMESTER_LABELS[active]+" "+mode}>
+    <div className="v7-scroll"><table className="v7-grid" style={{"--subject-count":subjects.length}} aria-label={SEMESTER_LABELS[active]+" "+mode}>
       <thead><tr>{["학번","이름",...subjects,"학기 내신","누적 내신"].map((n,i)=><th key={i}>{n}</th>)}</tr></thead>
       <tbody>{list.map(({r,items},i)=><tr key={r.sid} hidden={Math.floor(i/10)!==shown}>
         <td>{r.sid}</td><td>{onOpenStudent?<button type="button" onClick={()=>onOpenStudent(r.sid)}>{r.name}</button>:r.name}</td>
