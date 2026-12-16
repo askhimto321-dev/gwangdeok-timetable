@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Bookmark, Pencil, CalendarDays, CalendarCheck, CheckCheck, Check, ChevronRight, ClipboardList, Clock, Users, ShieldCheck } from "lucide-react";
+import { Pencil, CalendarDays, CalendarCheck, CheckCheck, Check, ChevronRight, ClipboardList, Clock, Users, ShieldCheck } from "lucide-react";
 import { ClassWeekCard, fullSubject, schoolDayState } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
 
@@ -87,20 +87,32 @@ function WorkDetail({ item, exam, results, deadlines, onOpenGrade }) {
   </div>;
 }
 
-function WorkIndex({ links, pinOwner, zoneBadge }) {
+function WorkIndex({ links, pinOwner, zoneBadge, work, deadlines, events, now }) {
   const pref = "kd_zone_pins_" + pinOwner;
   const available = zoneDirectory.flatMap(([,keys]) => keys).filter(k => links.has(k));
   const title = key => key === "grades" ? "성적 산출" : links.get(key).title;
   const [saved, setSaved] = useState(() => {
     try {
       const keys = pinOwner && JSON.parse(localStorage.getItem(pref));
-      if (Array.isArray(keys)) return keys;
+      if (Array.isArray(keys)) return [...new Set(keys)].slice(0,6);
     } catch { /* 이 기기에서만 적용할 수 있는 기본값 */ }
-    return ["grades","records","planner"];
+    return ["grades","records","volunteer","placement","handover","planner"];
   });
   const [draft, setDraft] = useState(null);
+  const [directory, setDirectory] = useState(false);
   const valid = saved.filter(k => links.has(k));
-  const pins = draft || (valid.length ? valid : available.slice(0,3));
+  // 기록 마감과 학사일정에 없는 기한은 임의로 만들지 않는다.
+  const tags = { records: /생기부|학교생활기록부|세특/, volunteer: /봉사/, placement: /반편성|반 배정/, handover: /인수인계/, grades: /성적/, club: /동아리/ };
+  const due = key => {
+    const entry = work.find(w => w.key === key);
+    const listed = events.find(e => tags[key]?.test(e.label) && /마감|제출|기한|까지/.test(e.label));
+    const record = key === "records" && deadlines.find(d=>d.key === "submitEnd");
+    const left = entry?.left ?? (record ? record.left : listed?.left);
+    if (Number.isFinite(left) && left >= 0) return <span className="lnz-due" aria-label={left ? "기한까지 " + left + "일" : "오늘 마감"}
+      title={entry?.range || record?.label || listed?.label}>{until(left)}</span>;
+    return key === "planner" ? <span className="lnz-month">{now.getMonth()+1}월</span> : null;
+  };
+  const pins = draft || (valid.length ? valid : available.slice(0,6));
   const save = () => {
     if (!draft?.length) return;
     setSaved(draft);
@@ -112,19 +124,24 @@ function WorkIndex({ links, pinOwner, zoneBadge }) {
   const toggle = key => setDraft(list => list.includes(key) ? list.filter(k=>k!==key) : [...list,key]);
   return <section className="lnz-index" aria-label="업무 바로가기" onKeyDown={e => { if (e.key === "Escape" && draft) setDraft(null); }}>
     <div className="lnz-pin-head">
-      <h3><Bookmark size={18} aria-hidden="true"/>자주 쓰는 업무</h3>
       {draft ? <>
-        <span role="status">{draft.length} / 3</span>
+        <span role="status">바로가기 {draft.length} / 6</span>
         <button type="button" data-kdn-bare onClick={()=>setDraft(null)}>취소</button>
         <button type="button" data-kdn-bare className="lnz-save" onClick={save} disabled={!draft.length}>저장</button>
-      </> : <button type="button" data-kdn-bare onClick={()=>setDraft(pins)}><Pencil size={14}/>편집</button>}
+      </> : <>
+        <button type="button" data-kdn-bare aria-pressed={!directory} onClick={()=>setDirectory(false)}>바로가기</button>
+        <button type="button" data-kdn-bare aria-pressed={directory} onClick={()=>setDirectory(true)}>전체 업무</button>
+        <button type="button" data-kdn-bare onClick={()=>{setDirectory(false);setDraft(pins)}}><Pencil size={15}/>업무 편집</button>
+      </>}
     </div>
-    {draft ? <p className="lnz-hint">아래에서 최대 3개까지 선택하세요. 선택한 순서대로 표시됩니다.</p> :
-      <div className="lnz-pinned">{pins.map(key => <button type="button" data-kdn-bare key={key} onClick={links.get(key).open}>
-        <strong>{title(key)}</strong>
-        <small>{captions[key]}</small>
-      </button>)}</div>}
-    <div className="lnz-directory">{zoneDirectory.map(([heading,keys]) => {
+    {draft && <p className="lnz-hint">최대 6개까지 선택할 수 있습니다. 선택한 순서대로 표시됩니다.</p>}
+    {!draft && !directory && <div className="lnz-pinned">{pins.map(key => <button type="button" data-kdn-bare key={key}
+      data-kind={key} className="lnz-shortcut" onClick={links.get(key).open}>
+      <span className="lnz-tile-top"><span className="lnz-tile-icon" aria-hidden="true">{links.get(key).icon}</span>{due(key)}</span>
+      <strong>{title(key)}</strong>
+      <small>{captions[key]}</small>
+    </button>)}</div>}
+    {(draft || directory) && <div className="lnz-directory">{zoneDirectory.map(([heading,keys]) => {
       const visible = keys.filter(key=>links.has(key));
       return visible.length ? <div className="lnz-group" key={heading}>
         <h3>{heading}</h3>
@@ -133,7 +150,7 @@ function WorkIndex({ links, pinOwner, zoneBadge }) {
           const position = pins.indexOf(key);
           return <button type="button" data-kdn-bare className="lnz-action" key={key} data-kind={key}
             title={captions[key]} aria-pressed={draft ? position>=0 : undefined}
-            disabled={!!draft && position<0 && pins.length>=3}
+            disabled={!!draft && position<0 && pins.length>=6}
             onClick={draft ? () => toggle(key) : links.get(key).open}>
             {draft && <span aria-hidden="true" className="lnz-order">{position<0 ? "" : position+1}</span>}
             {title(key)}
@@ -141,13 +158,14 @@ function WorkIndex({ links, pinOwner, zoneBadge }) {
           </button>;
         })}</div>
       </div> : null;
-    })}</div>
+    })}</div>}
   </section>;
 }
 
 export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, names, cards, work, events, deadlines, todos,
   exam, results, lastMode, zoneBadge, onOpen, onOpenGrade, onOpenMinimum, onPlanner, onRecordTab, onProfile }) {
   const [now, setNow] = useState(() => new Date());
+  const [showToday, setShowToday] = useState(false);
   const [showWeek, setShowWeek] = useState(false);
   const [selected, setSelected] = useState(null);
   const [expanded, setExpanded] = useState(null);
@@ -168,30 +186,31 @@ export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, nam
     ...(work.some(item => item.key === "records") ? [] : deadlines.map(d => ({key: d.key, title: d.label, badge: until(d.left), open: () => onOpen("records")}))),
     ...todos.map(todo => ({ key: todo.occKey || todo.id, title: todo.title, badge: todo.overdue ? "기한 지남" : "오늘", open: onPlanner })),
   ];
-  const view = selected || (work.length ? "work" : tasks.length ? "tasks" : events.length ? "events" : "tasks");
+  const view = selected || (events.length ? "events" : work.length ? "work" : tasks.length ? "tasks" : "work");
   const panes = [["work", "진행 중", work.length], ["tasks", "할 일", tasks.length], ["events", "학사일정", events.length]];
   const recent = links.get(lastMode === "separation" ? "placement" : lastMode);
   return <div className="lnz">
     <div className="lnz-head">
       <h2>선생님 ZONE</h2><span>{homeLabel}</span>
       <div className="lnz-date">{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일</div>
+      {!showWeek && <button type="button" data-kdn-bare aria-expanded={showToday} onClick={()=>setShowToday(v=>!v)}><Clock size={16}/>오늘 교시</button>}
       {hasGrid && <button type="button" data-kdn-bare aria-pressed={showWeek} onClick={() => setShowWeek(!showWeek)}>
         {showWeek ? <ClipboardList size={17}/> : <CalendarDays size={17}/>}{showWeek ? "업무 보드" : "학급 시간표"}
       </button>}
     </div>
-    <Periods now={now} grid={hasGrid ? grid : null} names={names}/>
+    {showToday && !showWeek && <Periods now={now} grid={hasGrid ? grid : null} names={names}/>}
     {hasGrid && showWeek ? <ClassWeekCard now={now} grid={grid} label={gridLabel} names={names}/> :
     <div className="lnz-layout">
-      <WorkIndex key={pinOwner} links={links} pinOwner={pinOwner} zoneBadge={zoneBadge}/>
+      <WorkIndex key={pinOwner} links={links} pinOwner={pinOwner} zoneBadge={zoneBadge} work={work} deadlines={deadlines} events={events} now={now}/>
       <section className="lnz-agenda" aria-label="업무와 일정">
         <div className="lnz-calendar">
-          <div className="lnz-calhead"><h3>이번 주</h3>{onPlanner && <button type="button" data-kdn-bare onClick={onPlanner}><CalendarCheck size={16}/> 내 일정</button>}</div>
+          <div className="lnz-calhead"><h3>이번 주 일정</h3>{onPlanner && <button type="button" data-kdn-bare onClick={onPlanner}><CalendarCheck size={16}/> 내 일정</button>}</div>
           <WeekStrip now={now}/>
         </div>
         <div className="lnz-tabs">{panes.map(([key,label,count]) =>
           <button key={key} type="button" data-kdn-bare aria-pressed={view === key} onClick={() => setSelected(key)}>{label} <span>{count}</span></button>
         )}</div>
-        <div className="lnz-feed" key={view}>
+        <div className="lnz-feed" key={view} tabIndex={0} role="region" aria-label={panes.find(p=>p[0]===view)[1]}>
           {view === "work" && work.map(item => {
             const open = (expanded ?? work[0]?.key) === item.key;
             return <div key={item.key} className="lnz-job">

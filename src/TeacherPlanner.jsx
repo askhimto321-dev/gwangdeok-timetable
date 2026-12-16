@@ -3,6 +3,7 @@
 // - 관리자·학년부장·부서 계정은 고른 선생님들에게 일정을 '보내기'(받은 선생님 달력에 들어가고, 끝냄 여부를 보낸 사람이 확인).
 // - 알림: 마감 2일 전·1일 전은 팝업, 오늘 할 일은 화면 오른쪽 아래 접히는 [오늘 할 일] 창(PlannerReminders).
 // - 구글 캘린더에 하나씩 추가하거나 .ics 파일로 휴대폰·구글·아웃룩 캘린더에 한꺼번에 가져갈 수 있습니다.
+import { getUiMode } from "./uiMode.js";
 import React from "react";
 import { Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
@@ -183,7 +184,7 @@ export function PlannerReminders({ owner, onOpen }) {
   const today = dateKey(new Date());
   const seenKey = `kd_planner_popup_${owner}_${today}`;
   const [seen, setSeen] = React.useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
-  const [open, setOpen] = React.useState(() => { try { return localStorage.getItem("kd_planner_dock_open") !== "0"; } catch { return true; } });
+  const [open, setOpen] = React.useState(() => { try { const saved = localStorage.getItem("kd_planner_dock_open"); return saved == null ? getUiMode() !== "light-new" : saved !== "0"; } catch { return getUiMode() !== "light-new"; } });
   const popups = React.useMemo(() => popupItems(all || []).filter(item => !seen.includes(item.occKey)), [all, seen]);
   const todays = React.useMemo(() => todayItems(all || []), [all]);
   React.useEffect(() => { // 브라우저 알림(허용한 경우): 하루 한 번
@@ -333,7 +334,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     </section> : <div className="kdp-main">
       <section className="kdp-cal">
         <div className="kdp-cal-hd"><button type="button" data-kdn-bare aria-label="이전 달" onClick={() => move(-1)}><ChevronLeft size={18} /></button><b>{cursor.y}년 {cursor.m + 1}월</b><button type="button" data-kdn-bare aria-label="다음 달" onClick={() => move(1)}><ChevronRight size={18} /></button><button type="button" data-kdn-bare className="today" onClick={() => goDate(todayKey)}>오늘</button></div>
-        <div className="kdp-grid">{WEEK.map((w, i) => <span key={w} className={`wd w${i}`}>{w}</span>)}
+        <div className="kdp-grid" style={{ "--weeks": cells.length / 7 }}>{WEEK.map((w, i) => <span key={w} className={`wd w${i}`}>{w}</span>)}
           {cells.map(cell => { const mine = byDate[cell.key] || []; const sch = school[cell.key] || []; const left = mine.filter(i => !i.done).length; return <button key={cell.key} type="button" data-kdn-bare className={`cell w${cell.weekday}${cell.inMonth ? "" : " out"}${cell.key === todayKey ? " is-today" : ""}${cell.key === selected ? " is-sel" : ""}`} onClick={() => setSelected(cell.key)} onDoubleClick={() => newItem(cell.key)}>
             <span className="d">{cell.day}{mine.length > 0 && left === 0 && <Check size={12} strokeWidth={3} className="alldone" />}</span>
             {sch.slice(0, 1).map((label, i) => <span key={i} className="sch">{label}</span>)}

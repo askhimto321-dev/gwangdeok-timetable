@@ -1,5 +1,6 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
+import { getUiMode } from "./uiMode.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
@@ -524,7 +525,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
                 const off = nameOff(f);
                 const problem = flag || neisKs.length > 0 || off;
                 const key = f ? `${f.formId}|${f.rowIndex}` : `n${i}`;
-                const open = !!f && (origToggle[key] ?? false);
+                const open = !!f && (origToggle[key] ?? (getUiMode() === "light-new" && i === 0));
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
                 const nv = k => { if (!has(k)) return null; const v = k === "start" || k === "end" ? neisDot(n[k]) : n[k]; return v ? <span className="nv-v"><em>나이스</em>{v}</span> : <span className="nv-v is-blank" title="나이스 엑셀의 이 칸이 비어 있어요"><em>나이스</em><b>안 적힘</b></span>; };
@@ -975,11 +976,17 @@ function FailedPages({ failed, canEdit, onAddBlank }) {
 // 연번 칸을 뺀 사진 기준 칸 위치(학년·반·번호 / 이름 / 시간)
 const CELL_AT = { id: [0, 0.514], name: [0.514, 0.806], hours: [0.806, 1] };
 function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
+  const modern = getUiMode() === "light-new";
   const rosterDiff = !!(rosterNm && f.name && !sameName(f.name, rosterNm));
   const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
   const rows = [];
   const add = (k, label, a, b, adopt = true) => rows.push({ k, label, a, b, adopt });
-  if (n) {
+  if (modern) {
+    for (const [k,label] of [["start","시작일"],["end","종료일"],["area","영역"],["content","활동명"]]) {
+      const value = src => !src ? "–" : ["start","end"].includes(k) ? neisDot(src[k]) || "–" : src[k] || (k === "area" ? "해당없음" : "–");
+      add(k,label,value(f),value(n),!!n && line.issues.includes(k));
+    }
+  } else if (n) {
     if (line.issues.includes("start")) add("start", "시작일", neisDot(f.start), neisDot(n.start));
     if (line.issues.includes("end")) add("end", "종료일", neisDot(f.end) || "(없음)", neisDot(n.end) || "(없음)");
     if (line.issues.includes("area")) add("area", "영역", f.area || "해당없음", n.area || "해당없음");
@@ -993,6 +1000,11 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
   if (flag && !f.moved && !f.readName) why.push(`스캔에서 ${f.flags.map(k => FLAG_SHORT[k] || k).join("·")} 글자가 애매하게 읽혔어요.`);
   return <div className="kvt-d">
     <figure className="ph">
+      {modern && <figcaption className="kv-cert-title"><FileText size={15}/>{src?.file || "봉사활동 확인서"}{src?.page ? " · "+src.page+"쪽" : ""}</figcaption>}
+      {modern && !f.hasImg && <dl className="kv-cert">
+        <dt>확인서 기록</dt><dd>{f.name}</dd><dt>활동 기간</dt><dd>{shortPeriod(f.start,f.end)}</dd>
+        <dt>활동 내용</dt><dd>{f.content || "–"}</dd><dt>인정 시간</dt><dd>{f.hours}시간</dd>
+      </dl>}
       {f.hasImg ? <>
         <figcaption>확인서 명단 줄{marks.length > 0 && <span> · 테두리 친 칸을 봐 주세요</span>}</figcaption>
         <div className="shot"><OrigImg year={year} formId={f.formId} rowIndex={f.rowIndex} alt="이 학생 확인서 명단 줄" />{marks.map(m => <i key={m} className="hl" style={{ left: `${CELL_AT[m][0] * 100}%`, width: `${(CELL_AT[m][1] - CELL_AT[m][0]) * 100}%` }} />)}</div>
@@ -1005,7 +1017,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
       {why.length > 0 && <ul className="why">{why.map((w, k) => <li key={k}>{w}</li>)}</ul>}
       <table className="kvt-cmp"><thead><tr><th>항목</th><th>확인서</th><th>나이스</th><th /></tr></thead><tbody>
         <tr className={line.issues.includes("hours") ? "is-diff" : ""}><th>인정 시간</th><td>{canEdit ? <HoursInput value={f.hours} onCommit={onHours} /> : f.hours}</td><td>{n ? n.hours : "-"}</td><td>{canEdit && line.issues.includes("hours") && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt("hours")}>나이스 값으로</button>}</td></tr>
-        {rows.map(r => <tr key={r.k} className="is-diff"><th>{r.label}</th><td>{r.k === "content" ? <Marked text={r.a} other={r.b} /> : r.a}</td><td>{r.k === "content" ? <Marked text={r.b} other={r.a} /> : r.b}</td><td>{canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt(r.k)} title="같은 활동 확인서 모두에 바뀌어요">나이스 값으로</button>}</td></tr>)}
+        {rows.map(r => <tr key={r.k} className={r.adopt ? "is-diff" : ""}><th>{r.label}</th><td>{r.k === "content" && r.adopt ? <Marked text={r.a} other={r.b} /> : r.a}</td><td>{r.k === "content" && r.adopt ? <Marked text={r.b} other={r.a} /> : r.b}</td><td>{canEdit && r.adopt && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt(r.k)} title="같은 활동 확인서 모두에 바뀌어요">나이스 값으로</button>}{modern && n && !r.adopt && <Check size={15} aria-label="일치" />}</td></tr>)}
       </tbody></table>
       <div className="acts">
         {rosterDiff && canEdit && onRosterName && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onRosterName}><Check size={15} /> 전산 이름 '{rosterNm}'으로</button>}

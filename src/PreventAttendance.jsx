@@ -2,6 +2,7 @@
 // 단계: ① 자료 올리기(나이스 과목별 이수 현황·개인별 출결 현황·학생별 프로그램 시수) → ② 현황(학생별 카드)
 // → ③ 출결 입력(남은 등교일 표·달력) → ④ 예방지도 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { getUiMode } from "./uiMode.js";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
@@ -34,7 +35,7 @@ async function readSheets(file) {
   return wb.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" }) }));
 }
 
-export default function PreventAttendance({ grade = "2", siteDb = {}, accounts = {}, roster = {}, academics = {}, academicCalendar = {}, weeklyOf = null, actor = null, showToast = () => {} }) {
+export default function PreventAttendance({ route, onView, grade = "2", siteDb = {}, accounts = {}, roster = {}, academics = {}, academicCalendar = {}, weeklyOf = null, actor = null, showToast = () => {} }) {
   const year = schoolYearOf(); const [sem, setSem] = useState(semesterNow());
   const key = keyOf(year, sem, grade);
   SITE_TEACHERS = useMemo(() => buildSiteTeachers(accounts, siteDb, grade, sem), [accounts, siteDb, grade, sem]);
@@ -84,6 +85,17 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
   };
   const subjects = useMemo(() => { const set = []; sids.forEach(sid => (data.students[sid].subjects || []).forEach(r => { if (!set.some(s => sameSubject(s, r.subject))) set.push(r.subject); })); return set.sort((a, b) => a.localeCompare(b, "ko")); }, [data?.students, sids]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const compact = getUiMode() === "light-new";
+  const lastRoute = useRef(null);
+  useEffect(() => {
+    if (!data || !compact || !route || route === lastRoute.current) return;
+    lastRoute.current = route;
+    setStep(route.target==="plan" ? "plan" : sids.length ? "status" : "upload");
+    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:""});
+  }, [route, data, compact]);
+  useEffect(() => {
+    if (compact && data) onView?.(step==="plan"?"plan":step==="status"&&ui.sview==="matrix"?"matrix":"prevent");
+  }, [compact, step, ui.sview, !!data, onView]);
   if (!data) return <div className="kpa"><style>{CSS}</style><p className="nil"><Loader2 size={15} className="spin" /> 불러오는 중이에요.</p></div>;
   const nameOf = sid => data.students[sid]?.name || roster?.[sid]?.name || sid;
   const label = sid => `${Number(sid.slice(1, 3))}-${Number(sid.slice(3, 5))} ${nameOf(sid)}`;
@@ -164,7 +176,7 @@ export default function PreventAttendance({ grade = "2", siteDb = {}, accounts =
     {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
     {cur === "book" && sids.length > 0 && <BookStep {...common} sessionsFor={sessionsFor} />}
-    {cur === "plan" && <AddLearningPlan year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
+    {cur === "plan" && <AddLearningPlan initialSubject={compact ? ui.planSubject : ""} year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
       creditOf={subject => { const vals = sids.flatMap(sid => (data.students[sid].subjects || []).filter(r => sameSubject(r.subject, subject)).map(r => Number(r.credit) || Number(r.total) || 0)).filter(Boolean); if (!vals.length) return 4; const v = vals.sort((a, b) => vals.filter(x => x === b).length - vals.filter(x => x === a).length)[0]; return Math.max(1, Math.min(4, v <= 4 ? v : Math.round(v / 16))); }}
       teachersOf={subject => Array.from(new Set(sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject))).map(sid => teacherFor(data, subject, sid)).filter(Boolean)))}
       allTeachersOf={subject => subjectTeacherNames(accounts, grade, sem, subject)} />}
@@ -456,8 +468,78 @@ function NoticeButton({ sids, info, label, by, year, sem, showToast }) {
   };
   return <button type="button" data-kdn-bare className="kpa-btn" onClick={send} title={last?.at ? `마지막 알림: ${new Date(last.at).toLocaleString("ko-KR")}` : "아직 보낸 적 없어요"}><Bell size={15} /> 담당 선생님께 알리기{last?.at ? ` · ${new Date(last.at).getMonth() + 1}/${new Date(last.at).getDate()}` : ""}</button>;
 }
-function StatusStep({ ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids, label, info, failN, riskN, leftDays, year, sem, nameOf, focus, setFocus, flt, setFlt, subjects, go, by, showToast, acadOf = () => null, hasAcad = false }) {
-  const view = ui.sview === "subject" ? "subject" : "student"; const setView = v => { if (v !== view) nav({ ui: { sview: v } }); };
+// 한 학생이 여러 과목에 포함될 수 있으므로 집계 단위는 학생·과목이다.
+function AttendanceOverview({info, sids, nameOf, subjects, nav, ui, setUi, focus, data, linkRate}) {
+  const matrix = ui.sview === "matrix";
+  const rows = sids.flatMap(sid=>info[sid].list.map(({row,st})=>({
+    sid, cls:Number(sid.slice(1,3)), subject:subjects.find(name=>sameSubject(name,row.subject)) || row.subject, row, st,
+    tag:st.status==="fail" ? "미도달" : st.status==="possible" && st.safe<=2 ? "위험" : st.status==="ok" ? "도달" : "가능"
+  })));
+  const rooms = [...new Set(rows.map(r=>r.cls))].sort((a,b)=>a-b);
+  const [type,setType] = useState("");
+  const [pick,setPick] = useState(null);
+  const [room,setRoom] = useState(0);
+  const [idx,setIdx] = useState("");
+  const byRoom = rows.filter(r=>matrix || !room || r.cls===room);
+  const active = byRoom.filter(r=>type ? r.tag===type : !matrix || ["미도달","위험"].includes(r.tag));
+  const grouped = new Map();
+  for (const r of active) {
+    const key = r.subject+"|"+r.cls;
+    if (!grouped.has(key)) grouped.set(key,[]);
+    grouped.get(key).push(r);
+  }
+  const current = active.find(r=>r.subject===pick?.subject && r.cls===pick.cls) || active[0];
+  const group = current ? grouped.get(current.subject+"|"+current.cls) : [];
+  const chosen = active.find(r=>idx===r.sid+"|"+r.subject) || active.find(r=>r.sid===focus && r.subject===ui.detailSubject) || active.find(r=>r.sid===focus) || active[0];
+  const view = r=>nav({step:"status",focus:r.sid,ui:{sview:"summary",detailSubject:r.subject}},{top:true});
+  const display = matrix ? group : chosen ? [chosen] : [];
+  return <div className="ln-attendance" key={matrix?"matrix":"list"}>
+    <section className="ln-map">
+      <header>{matrix ? <b>출결 확인이 필요한 학생</b> : <select aria-label="출결 학급" value={room} onChange={e=>setRoom(Number(e.target.value))}><option value={0}>전체 학급</option>{rooms.map(c=><option key={c} value={c}>{c}반</option>)}</select>}
+        <div>{["","미도달","위험"].map(t=><button type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)}>{t || (matrix?"미도달·위험":"전체")}{!matrix && " "+byRoom.filter(r=>!t||r.tag===t).length}</button>)}</div>
+      </header>
+      <div className="ln-aw">
+      {matrix ? <table><thead><tr><th>과목</th>{rooms.map(c=><th key={c}>{c}반</th>)}<th>합계</th></tr></thead>
+        <tbody>{subjects.map(s=><tr key={s}><th>{s}</th>{rooms.map(c=>{
+          const list = grouped.get(s+"|"+c);
+          return <td key={c}>{list && <button type="button" aria-label={s+" "+c+"반 "+list.length+"명"} aria-pressed={current?.subject===s && current.cls===c} data-level={Math.min(3,list.length)} onClick={()=>setPick({subject:s,cls:c})}>{list.length}</button>}</td>;
+        })}<th>{active.filter(r=>r.subject===s).length}</th></tr>)}
+          <tr><th>합계</th>{rooms.map(c=><th key={c}>{active.filter(r=>r.cls===c).length}</th>)}<th>{active.length}</th></tr>
+        </tbody></table> :
+        <table><thead><tr>{["학번","이름","과목","현재 출석","남은 수업","이수 기준","판정"].map(l=><th key={l}>{l}</th>)}</tr></thead>
+        <tbody>{active.map(r=><tr key={r.sid+r.subject} data-on={r===chosen} onClick={()=>setIdx(r.sid+"|"+r.subject)}>
+          <td>{r.sid}</td><td><button type="button" aria-pressed={r===chosen}>{nameOf(r.sid)}</button></td><td>{r.subject}</td>
+          <td>{r.st.att}시간</td><td>{r.st.future}시간</td><td>{r.st.need}시간</td><td><em data-tag={r.tag}>{r.tag}</em></td></tr>)}</tbody></table>}
+      </div>
+      <footer><span>{matrix?"학생이 여러 과목에 포함될 수 있습니다.":(data.baseDate || "")+" 출결 자료 기준"}</span>
+        <button type="button" onClick={()=>setUi({sview:matrix?"summary":"matrix"})}>{matrix?"출결·예방지도":"과목별 현황"}</button></footer>
+    </section>
+    <section className="ln-map-side">
+      {matrix && current && <header><b>{current.cls}반 · {current.subject}</b><em>{group.length}명</em></header>}
+      {!display.length && <p>조건에 해당하는 학생이 없습니다.</p>}
+      {display.map(r=>{
+        const {st,sid,row}=r;
+        const amount = Math.max(1, st.need, st.best);
+        return <article key={sid}>
+          <header><b>{nameOf(sid)}</b><small>{sid}</small><em data-tag={r.tag}>{r.tag}</em></header>
+          <p>{r.subject} · {creditOf(row)}학점 <strong>{st.short ? st.short+"시간 부족" : "여유 "+st.slack+"시간"}</strong></p>
+          <div className="ln-abar"><i style={{width:st.att/amount*100+"%"}}/><i style={{width:st.future/amount*100+"%"}}/></div>
+          <small>현재 {st.att}시간 · 남은 수업 {st.future}시간 · 이수 기준 {st.need}시간</small>
+          {matrix ? <button type="button" onClick={()=>view(r)}>출결·예방지도</button> : <>
+            <header><b>예방지도 출석부</b><em>연계 {linkRate}%</em></header>
+            <div className="ln-astats"><div>출석부<b>{st.sess}시수</b></div><div>프로그램<b>{st.prog}시수</b></div></div>
+            <footer><button type="button" onClick={()=>nav({step:"book",focus:sid,ui:{book:"student"}},{top:true})}>출석부 열기</button>
+            <button type="button" onClick={()=>nav({step:"plan",focus:sid,ui:{planSubject:r.subject}},{top:true})}>추가학습 계획서</button></footer>
+          </>}
+        </article>;
+      })}
+    </section>
+  </div>;
+}
+
+function StatusStep({ linkRate, ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids, label, info, failN, riskN, leftDays, year, sem, nameOf, focus, setFocus, flt, setFlt, subjects, go, by, showToast, acadOf = () => null, hasAcad = false }) {
+  const compact = getUiMode()==="light-new";
+  const view = compact ? ui.sview || "summary" : ui.sview === "subject" ? "subject" : "student"; const setView = v => { if (v !== view) nav({ ui: { sview: v } }); };
   const [showOk, setShowOk] = useState(false);
   const subj = ui.ssubj || ""; const setSubj = v => setUi({ ssubj: v });
   const subjStats = subjects.map(s => { const rows = sids.flatMap(sid => info[sid].list.filter(x => sameSubject(x.row.subject, s)).map(x => ({ sid, ...x }))).sort((a, b) => rankOf(a.st) - rankOf(b.st)); return { s, rows, fail: rows.filter(x => x.st.status === "fail").length, risk: rows.filter(x => x.st.status === "possible" && x.st.safe <= 2).length }; })
@@ -470,11 +552,11 @@ function StatusStep({ ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids
   const okRow = (n, what, cols) => n > 0 && <tr className="kpa-okrow"><td colSpan={cols}><button type="button" data-kdn-bare onClick={() => setShowOk(v => !v)}>{showOk ? `충족 ${what} 접기` : `충족 ${n}${what === "과목" ? "과목" : "명"} 더 보기`}</button></td></tr>;
   return <>
     <div className="kpa-sum2">
-      <div className="kpa-utabs" role="tablist">{[["student", "학생별로 보기", User], ["subject", "과목별로 보기", BookOpen]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => { setView(k); setShowOk(false); }}><Ic size={18} /><span>{l}</span></button>)}</div>
+      <div className="kpa-utabs" role="tablist">{[...(compact ? [["summary","출결 요약",Table2],["matrix","과목별 현황",ClipboardCheck]]:[]),["student", "학생별로 보기", User], ["subject", "과목별로 보기", BookOpen]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => { setView(k); setShowOk(false); }}><Ic size={18} /><span>{l}</span></button>)}</div>
       <span className="stats"><span className={`st${failN ? " bad" : ""}`}><i />미도달 확정 <b>{failN}</b>과목</span><span className={`st${riskN ? " mid" : ""}`} title="결석 가능 시간이 2시간 이하"><i />위험 <b>{riskN}</b>과목</span></span>
       <div className="tools"><NoticeButton sids={sids} info={info} label={label} by={by} year={year} sem={sem} showToast={showToast} /><button type="button" data-kdn-bare className="kpa-btn" onClick={() => printGuides({ cards, label, nameOf, year, sem })}><Printer size={15} /> 학생별 안내문 인쇄{ids.length !== sids.length ? ` (${ids.length}명)` : ""}</button></div>
     </div>
-    {view === "student" ? <div className="kpa-split">
+    {compact && ["matrix","summary"].includes(view) ? <AttendanceOverview key={view} {...{info,sids,nameOf,subjects,nav,ui,setUi,focus,data,linkRate}} /> : view === "student" ? <div className="kpa-split">
       <aside className="kpa-side"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
       {f ? <section className="kpa-detail">
         <header><b>{label(focus)}</b>{f.fail > 0 && <em className="tag k-bad">미도달 확정 {f.fail}과목</em>}{f.risk > 0 && <em className="tag k-mid">위험 {f.risk}과목</em>}{!f.fail && !f.risk && <em className="tag k-ok">안정</em>}

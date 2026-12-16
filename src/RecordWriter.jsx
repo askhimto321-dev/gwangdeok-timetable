@@ -2,6 +2,7 @@
 // 저장은 학생·칸 하나씩 서버 기록에 합쳐 넣어(동시에 여러 선생님이 써도 서로 덮어쓰지 않게) 하고,
 // 저장 전 글은 이 브라우저에도 바로 보관해 새로고침·끊김에도 남게 합니다. 서버는 덮어쓸 때 이전 본을 자동 백업합니다.
 import { createPortal } from "react-dom";
+import { getUiMode } from "./uiMode.js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
 const ReadOnlyContext = createContext(false);
@@ -780,10 +781,12 @@ function DupStudentNote({ dups, sid, onPick }) {
   if (!mine.length) return null;
   const myAreas = item => Array.from(new Set(item.people.filter(p => p.sid === sid && p.areaLabel).map(p => p.areaLabel)));
   const others = item => { const seen = new Set(); return item.people.filter(p => p.sid !== sid && !seen.has(p.sid) && seen.add(p.sid)); };
-  return <div className="krw-dupnote" role="alert">
-    <b><AlertTriangle size={15} /> 이 학생 글의 문장 {mine.length}개가 다른 학생(또는 다른 영역)과 {mine.every(item => item.similar) ? "비슷해요" : "같아요"}</b>
+  const Tag = getUiMode() === "light-new" ? "details" : "div";
+  const Caption = Tag === "details" ? "summary" : "b";
+  return <Tag className="krw-dupnote" role="alert">
+    <Caption><AlertTriangle size={15} /> 이 학생 글의 문장 {mine.length}개가 다른 학생(또는 다른 영역)과 {mine.every(item => item.similar) ? "비슷해요" : "같아요"}</Caption>
     <ul>{mine.slice(0, 3).map((item, index) => <li key={index}>{myAreas(item).map(label => <span key={label} className="krw-dup-area">{label}</span>)}<q>{item.sentence}</q><span>{others(item).map(p => <button key={p.sid} type="button" data-kdn-bare onClick={() => onPick(p.sid, p.area)}>{p.label}</button>)}</span></li>)}{mine.length > 3 && <li className="more">외 {mine.length - 3}개 · 위쪽 '어떤 문장인지 보기'에서 모두 봐요</li>}</ul>
-  </div>;
+  </Tag>;
 }
 
 function DuplicateModal({ entries, dups: given = null, title, onClose, onPick }) {
@@ -843,6 +846,7 @@ function StudentList({ items, current, onPick, find, setFind, renderRight, meter
   useEffect(() => { ref.current?.querySelector("button.is-on")?.scrollIntoView({ block: "nearest" }); }, [current]);
   return <nav className="krw-list" ref={ref}>
     <label className="krw-find"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} placeholder="이름·번호 찾기" /></label>
+    {getUiMode() === "light-new" && <div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span><span>상태</span></div>}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => onPick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm">{s.name}</span>{renderRight(s)}
     </button>; })}
@@ -1526,7 +1530,10 @@ function ActivityManager({ activities, onChange, sources = [], onImport, onApply
   const live = activities.filter(act => !act.removed);
   const hidden = activities.filter(act => act.removed);
   const add = () => { const value = name.trim(); if (!value) return; onChange([...activities, { id: uid(), name: value }]); setName(""); };
+  const [expanded, setExpanded] = useState(false);
+  if (getUiMode() === "light-new" && live.length && !expanded) return <button type="button" data-kdn-bare data-tour="rw-acts" className="krw-acts-toggle" onClick={() => setExpanded(true)}>수행평가 활동 {live.length}개 · 관리</button>;
   return <div className="krw-acts" data-tour="rw-acts">
+    {getUiMode() === "light-new" && live.length > 0 && <button type="button" data-kdn-bare className="krw-acts-toggle" onClick={() => setExpanded(false)}>활동 관리 접기</button>}
     <div className="hd"><b>수행평가 영역(활동)</b><small>활동별로 나눠 쓰면 총합본이 줄을 바꿔 합쳐져요</small><span className="sp" />
       {sources.length > 0 && <select value="" onChange={event => { if (event.target.value) onImport(event.target.value); }} aria-label="다른 반 활동 가져오기"><option value="">다른 반 활동 가져오기…</option>{sources.map(src => <option key={src.id} value={src.id}>{src.subject} · {src.label}</option>)}</select>}
       {onApplyAll && live.length > 0 && <button type="button" data-kdn-bare className="krw-btn" onClick={onApplyAll} title="같은 과목 내 다른 반에 이 활동 목록을 똑같이 넣어요(이미 있는 이름은 건너뜀)"><Copy size={13} /> 같은 과목 다른 반에도 적용</button>}
@@ -1904,7 +1911,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
         return <div className="krw-dl">
           <div className="tt">
             <span className="sc">{grade}학년 · {semester === "sem2" ? "2학기" : "1학기"}</span>
-            <h2>생기부 작성</h2>
+            <h2>{getUiMode() === "light-new" && tab === "volunteer" ? "봉사활동 대조" : "생기부 작성"}</h2>
           </div>
           <div className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`} aria-label={before ? `제출 시작까지 ${w.toStart}일` : after ? "제출 기간 끝" : `제출 마감까지 ${w.toEnd}일`}>
             <b>{before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`}</b>

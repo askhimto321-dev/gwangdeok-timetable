@@ -22,15 +22,15 @@ function trendSvg(rows, { width = 560, height = 230 } = {}) {
   return { width, height, used, x, y, ticks };
 }
 
-export function CompareOverview({ rows = [], ranked }) {
+export function CompareOverview({ rows = [], ranked, group = "전과목", colors = COMPARE_COLORS, compact = false }) {
   const scale = rowScale(rows);
   const ordered = rows.slice().sort((a, b) => (ranked.get(a.sid) || 99) - (ranked.get(b.sid) || 99));
-  const chart = trendSvg(rows);
+  const chart = trendSvg(rows, compact ? { width: 660, height: 220 } : undefined);
   return <div className="kdn-cmp">
     <section className="kdn-cmp-card">
-      <div className="kdn-cmp-head"><b>누적 내신 순위</b><span>전과목 · 막대가 길수록 좋은 성적</span></div>
+      <div className="kdn-cmp-head"><b>누적 내신 순위</b><span>{group} · 막대가 길수록 좋은 성적</span></div>
       <div className="kdn-cmp-bars">{ordered.map(row => {
-        const color = COMPARE_COLORS[rows.indexOf(row) % COMPARE_COLORS.length];
+        const color = colors[rows.indexOf(row) % colors.length];
         const value = row.overall?.primary;
         const ratio = value == null ? 0 : Math.max(0.04, Math.min(1, (scale + 0.5 - value) / (scale - 0.5)));
         return <div key={row.sid} className="kdn-cmp-bar">
@@ -42,21 +42,21 @@ export function CompareOverview({ rows = [], ranked }) {
       })}</div>
     </section>
     {chart && <section className="kdn-cmp-card">
-      <div className="kdn-cmp-head"><b>학기별 전과목 평균</b><span>위로 갈수록 좋은 성적</span></div>
-      <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="kdn-cmp-svg" role="img" aria-label="학생별 학기 전과목 평균 추이">
+      <div className="kdn-cmp-head"><b>학기별 {group} 평균</b><span>위로 갈수록 좋은 성적</span></div>
+      <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="kdn-cmp-svg" role="img" aria-label={`학생별 학기 ${group} 평균 추이`}>
         {chart.ticks.map(tick => <g key={tick}><line x1={36} x2={chart.width - 12} y1={chart.y(tick)} y2={chart.y(tick)} className="grid" /><text x={2} y={chart.y(tick) + 4} className="axis">{tick.toFixed(1)}</text></g>)}
         {chart.used.map((key, i) => <text key={key} x={chart.x(key)} y={chart.height - 8} textAnchor={chart.used.length > 1 && i === 0 ? "start" : chart.used.length > 1 && i === chart.used.length - 1 ? "end" : "middle"} className="sem">{key.replace("-", "학년 ")}학기</text>)}
         {rows.map((row, index) => {
-          const color = COMPARE_COLORS[index % COMPARE_COLORS.length];
+          const color = colors[index % colors.length];
           const pts = row.trend.filter(item => chart.used.includes(item.key)).map(item => [chart.x(item.key), chart.y(Number(item.value))]);
           return <g key={row.sid}>
             {pts.length > 1 && <polyline points={pts.map(p => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
             {pts.map(([px, py], i) => <circle key={i} cx={px} cy={py} r="4.5" fill={color} stroke="var(--kdn-surface, #fff)" strokeWidth="2"><title>{`${row.name} ${row.trend.filter(item => chart.used.includes(item.key))[i]?.key} ${fmt(row.trend.filter(item => chart.used.includes(item.key))[i]?.value)}`}</title></circle>)}
-            {rows.length <= 3 && pts.map(([px, py], i) => <text key={`t${i}`} x={px} y={py - 9} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} fontSize="11.5" fontWeight="800" fill={color}>{fmt(row.trend.filter(item => chart.used.includes(item.key))[i]?.value)}</text>)}
+            {rows.length <= (compact ? 1 : 3) && pts.map(([px, py], i) => <text key={`t${i}`} x={px} y={py - 9} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} fontSize="11.5" fontWeight="800" fill={color}>{fmt(row.trend.filter(item => chart.used.includes(item.key))[i]?.value)}</text>)}
           </g>;
         })}
       </svg>
-      <div className="kdn-cmp-legend">{rows.map((row, index) => <span key={row.sid}><i style={{ background: COMPARE_COLORS[index % COMPARE_COLORS.length] }} />{row.name}</span>)}</div>
+      <div className="kdn-cmp-legend">{rows.map((row, index) => <span key={row.sid}><i style={{ background: colors[index % colors.length] }} />{row.name}</span>)}</div>
     </section>}
   </div>;
 }

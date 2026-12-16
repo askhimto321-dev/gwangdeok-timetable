@@ -3,6 +3,7 @@
 // ③ 선생님들이 학생·반에 검토 표시를 남기고 ④ 이동 결과를 한눈에 보고 엑셀로 받아요.
 // 보기·검토 표시·이동: 반편성 탭을 볼 수 있는 교직원(이동은 기록되고 되돌릴 수 있음) / 파일 올리기·지우기: 관리자·부서·학년부장
 import React from "react";
+import { getUiMode } from "./uiMode.js";
 import { UserX, AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ListChecks, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
@@ -61,7 +62,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   const [toFilter, setToFilter] = React.useState(0);
   const [printOpen, setPrintOpen] = React.useState(false);
   const [ttSel, setTtSel] = React.useState(0);
-  const [fOpen, setFOpenRaw] = React.useState(() => { try { return localStorage.getItem("kd_kpl_fopen_v1") !== "0"; } catch { return true; } });
+  const [fOpen, setFOpenRaw] = React.useState(() => { try { const state = localStorage.getItem("kd_kpl_fopen_v1"); return state === null ? getUiMode() !== "light-new" || !!rowFilter.length : state !== "0"; } catch { return true; } });
   const setFOpen = f => setFOpenRaw(v => { const n = typeof f === "function" ? f(v) : f; try { localStorage.setItem("kd_kpl_fopen_v1", n ? "1" : "0"); } catch { /* 저장 못 해도 그대로 */ } return n; });
   const [printOpt, setPrintOpt] = React.useState({ scope: "all", overview: true, roster: true, memos: true }); // 이 반으로 옮길 수 있는 학생만
   const input = React.useRef(null);
@@ -486,6 +487,16 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
       const Stat = ({ icon = "", label, n, unit = "", tone = "", hint = "" }) => <div className={`st-row ${tone}`} title={hint}><i className={`ic-${icon}`} /><span>{label}</span><b>{n}<small>{unit}</small></b></div>;
       return <>
         {placement.kind === "program" && !placement.rooms && <div className="kpl-noinfo"><AlertTriangle size={16} /><div><b>수강 확인 정보가 없어요</b><small>이 반편성은 과목·강의실 배정 정보가 들어오기 전에 올린 거예요. {canManage ? "같은 반편성 파일을 '다시 올리기'로 올리고 확인 창에서 '확인'을 누르면 이동 기록은 그대로 두고 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요." : "관리자·부장님이 같은 파일을 다시 올리면 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요."}</small></div>{canManage && <button type="button" data-kdn-bare className="kpl-btn pri" onClick={() => input.current?.click()}><Upload size={14} /> 같은 파일 다시 올리기</button>}</div>}
+        {getUiMode() === "light-new" && <label className="ln-roster-picker">새 반
+          <select aria-label="새 반 선택" value={allView ? "all" : String(curTab)} onChange={e=>{
+            setRowFilter(v => v.filter(k => !/^o\d+$/.test(k)));
+            if (e.target.value === "all") { setTab("all"); setFind(""); setOpenSid(""); setMoveSid(""); setToFilter(0); }
+            else goClass(Number(e.target.value));
+          }}>
+            <option value="all">전체 · {total.n}명</option>
+            {summary.map(c=><option key={c.cls} value={c.cls}>{c.cls}반 · {c.n}명 {inOutText(c.inn, c.out)}</option>)}
+          </select>
+        </label>}
         <div className="kpl-ctabs2" role="tablist" aria-label="새 반" style={{ "--n": summary.length + 1 }}>
           <button type="button" role="tab" aria-selected={allView && !q} data-kdn-bare className={`all${allView && !q ? " on" : ""}`} onClick={() => { setTab("all"); setFind(""); setRowFilter(v => v.filter(k => !/^o\d+$/.test(k))); setOpenSid(""); setMoveSid(""); setToFilter(0); }}>
             {totalMiss ? <i className="dot" title={`분리 미반영 ${totalMiss}명`}>{totalMiss}</i> : null}
@@ -677,11 +688,11 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
             {canMove && s.cls && s.status === "same" && <button type="button" data-kdn-bare className="go" onClick={() => { setView("roster"); setTab(s.cls); setFind(""); setMoveSid(s.sid); setMoveTo(0); }}>옮기러 가기 <ArrowRight size={12} /></button>}</header>
           <ul>{[...s.items].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)).map(i => <li key={i.other} className={i.status}><span className={`lv t-${LEVEL_INFO[i.level]?.tone || "low"}`}>{i.level}</span><b>{nameOf(i.other)}</b><small>{oldLabel(i.other)}{i.otherCls ? ` → ${i.otherCls}반` : ""}</small><em>{STATUS[i.status].label}</em></li>)}</ul>
         </article>; })}</div>
-        : <table className="kpl-pairs"><thead><tr><th>분리 등급</th><th>학생</th><th>학생</th><th>결과</th></tr></thead><tbody>{checked.filter(p => !filter || p.status === filter).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)).map(p => <tr key={`${p.a}|${p.b}`} className={p.status}>
+        : <ReviewScroll><table className="kpl-pairs"><thead><tr><th>분리 등급</th><th>학생</th><th>학생</th><th>결과</th></tr></thead><tbody>{checked.filter(p => !filter || p.status === filter).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)).map(p => <tr key={`${p.a}|${p.b}`} className={p.status}>
           <td><span className={`lv t-${LEVEL_INFO[p.level]?.tone || "low"}`}>{p.level}</span></td>
           <td><b>{nameOf(p.a)}</b> <small>{oldLabel(p.a)} → {p.ca ? `${p.ca}반` : "?"}</small></td>
           <td><b>{nameOf(p.b)}</b> <small>{oldLabel(p.b)} → {p.cb ? `${p.cb}반` : "?"}</small></td>
-          <td><span className={`st ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span></td></tr>)}</tbody></table>}
+          <td><span className={`st ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span></td></tr>)}</tbody></table></ReviewScroll>}
       {!checked.length && <p className="kpl-nil">입력된 분리희망이 없어요. 분리희망학생 탭에서 입력해요.</p>}
     </>}
 
@@ -692,24 +703,31 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
         <div className={count("same") ? "bad" : "good"}><small>분리 미반영</small><b>{count("same")}</b></div>
         <div><small>반 인원</small><b className="sm">{Math.min(...summary.map(s => s.n))}~{Math.max(...summary.map(s => s.n))}명</b></div>
       </div>
-      <table className="kpl-pairs kpl-csum"><thead><tr><th>반</th><th>처음</th><th>지금</th><th>남</th><th>여</th><th>받은 학생</th><th>보낸 학생</th><th>분리 미반영</th><th>원반 과목</th></tr></thead><tbody>{summary.map(s => { const miss = Object.entries(placement.students).filter(([id, x]) => x.cls === s.cls && missSet.has(id)).length; return <tr key={s.cls}>
-        <td className="c"><button type="button" data-kdn-bare className="lnk" onClick={() => { setView("roster"); setTab(s.cls); setFind(""); }}>{s.cls}반</button></td><td className="c">{s.orig}</td><td className={`c${s.n !== s.orig ? " chg" : ""}`}><b>{s.n}</b>{s.n !== s.orig ? <small> ({s.n > s.orig ? "+" : ""}{s.n - s.orig})</small> : null}</td><td className="c">{s.m}</td><td className="c">{s.f}</td><td className="c">{s.inn || ""}</td><td className="c">{s.out || ""}</td><td className="c">{miss ? <span className="st bad">{miss}</span> : ""}</td><td className="ob">{(placement.classOb?.[s.cls] || []).join(", ")}</td></tr>; })}</tbody></table>
+      <ReviewScroll split>
+      <ReviewScroll><table className="kpl-pairs kpl-csum"><thead><tr><th>반</th><th>처음</th><th>지금</th><th>남</th><th>여</th><th>받은 학생</th><th>보낸 학생</th><th>분리 미반영</th><th>원반 과목</th></tr></thead><tbody>{summary.map(s => { const miss = Object.entries(placement.students).filter(([id, x]) => x.cls === s.cls && missSet.has(id)).length; return <tr key={s.cls}>
+        <td className="c"><button type="button" data-kdn-bare className="lnk" onClick={() => { setView("roster"); setTab(s.cls); setFind(""); }}>{s.cls}반</button></td><td className="c">{s.orig}</td><td className={`c${s.n !== s.orig ? " chg" : ""}`}><b>{s.n}</b>{s.n !== s.orig ? <small> ({s.n > s.orig ? "+" : ""}{s.n - s.orig})</small> : null}</td><td className="c">{s.m}</td><td className="c">{s.f}</td><td className="c">{s.inn || ""}</td><td className="c">{s.out || ""}</td><td className="c">{miss ? <span className="st bad">{miss}</span> : ""}</td><td className="ob">{(placement.classOb?.[s.cls] || []).join(", ")}</td></tr>; })}</tbody></table></ReviewScroll>
       <div className="kpl-diff">
         <div className="hd"><h4 className="kpl-h">초기 엑셀과 달라진 학생 <small>{changedIds.length}명 · 처음 올린 엑셀의 반과 지금 반이 다른 학생</small></h4>{canManage && changedIds.length > 0 && <button type="button" data-kdn-bare className="reset" onClick={resetAll}><RotateCcw size={13} /> 모두 초기 엑셀대로</button>}</div>
-        {changedIds.length ? <table className="kpl-pairs kpl-dtbl"><thead><tr><th>학생</th><th className="c">구반-번호</th><th className="c">초기 반</th><th className="c">지금 반</th><th>거쳐 간 반</th>{placement.rooms && <th>수강 확인</th>}<th className="c">되돌리기</th></tr></thead><tbody>
+        {changedIds.length ? <ReviewScroll><table className="kpl-pairs kpl-dtbl"><thead><tr><th>학생</th><th className="c">구반-번호</th><th className="c">초기 반</th><th className="c">지금 반</th><th>거쳐 간 반</th>{placement.rooms && <th>수강 확인</th>}<th className="c">되돌리기</th></tr></thead><tbody>
           {changedIds.sort((a, b) => Number(placement.students[a].orig) - Number(placement.students[b].orig) || a.localeCompare(b)).map(id => { const x = placement.students[id]; return <tr key={id}>
             <td><b>{nameOf(id)}</b></td><td className="c">{oldLabel(id)}</td><td className="c"><b>{x.orig}반</b></td><td className="c"><button type="button" data-kdn-bare className="lnk" onClick={() => { setView("roster"); setTab(Number(x.cls)); setFind(""); }}>{x.cls}반</button></td>
             <td className="path">{pathOf(id).map((c, i) => <React.Fragment key={i}>{i > 0 && <span className="ar">→</span>}<span className={i === 0 ? "o" : ""}>{c}반</span></React.Fragment>)}</td>
             {placement.rooms && <td className="ck2">{courseBad.has(id) ? courseBad.get(id).map((i, n) => <em key={n}>{courseIssueText(i)}</em>) : <span className="ok">문제없음</span>}</td>}
             <td className="c">{canMove && <button type="button" data-kdn-bare className="undo" onClick={() => restoreOrig(id)}><RotateCcw size={13} /> {x.orig}반으로</button>}</td></tr>; })}
-        </tbody></table> : <p className="kpl-nil">모든 학생이 초기 엑셀의 반에 있어요.</p>}
+        </tbody></table></ReviewScroll> : <p className="kpl-nil">모든 학생이 초기 엑셀의 반에 있어요.</p>}
       </div>
+      </ReviewScroll>
       <h4 className="kpl-h">이동 기록 <small>시간 순서대로 쌓인 기록 · 되돌리기는 그 학생의 마지막 이동만</small></h4>
-      {placement.moves.length ? <table className="kpl-pairs kpl-mvt"><thead><tr><th>시각</th><th>학생</th><th>옮김</th><th>맞바꾼 학생</th><th>옮긴 사람</th><th /></tr></thead><tbody>{[...placement.moves].reverse().map(m => <tr key={m.id}>
+      {placement.moves.length ? <ReviewScroll><table className="kpl-pairs kpl-mvt"><thead><tr><th>시각</th><th>학생</th><th>옮김</th><th>맞바꾼 학생</th><th>옮긴 사람</th><th /></tr></thead><tbody>{[...placement.moves].reverse().map(m => <tr key={m.id}>
         <td className="c">{fmt(m.at)}</td><td><b>{nameOf(m.sid)}</b> <small>{oldLabel(m.sid)}</small></td><td className="c"><b>{m.from}반 → {m.to}반</b></td><td>{m.swap ? <><b>{nameOf(m.swap)}</b> <small>{m.to}반 → {m.from}반</small></> : <small>-</small>}</td><td className="c">{m.by}</td>
-        <td className="c">{(canManage || m.by === me.name) && (undoOk(m) ? <button type="button" data-kdn-bare className="undo" onClick={() => window.confirm("이 이동을 되돌릴까요?") && doUndo(m.id)}><RotateCcw size={13} /> 되돌리기</button> : <small className="nou" title="이 학생이 이후에 또 옮겨져서 이 기록만 되돌릴 수 없어요. 위 '초기 엑셀과 달라진 학생'에서 되돌려 주세요.">이후 이동 있음</small>)}</td></tr>)}</tbody></table> : <p className="kpl-nil">아직 옮긴 학생이 없어요. 반별 명단에서 '이동'으로 옮겨요.</p>}
+        <td className="c">{(canManage || m.by === me.name) && (undoOk(m) ? <button type="button" data-kdn-bare className="undo" onClick={() => window.confirm("이 이동을 되돌릴까요?") && doUndo(m.id)}><RotateCcw size={13} /> 되돌리기</button> : <small className="nou" title="이 학생이 이후에 또 옮겨져서 이 기록만 되돌릴 수 없어요. 위 '초기 엑셀과 달라진 학생'에서 되돌려 주세요.">이후 이동 있음</small>)}</td></tr>)}</tbody></table></ReviewScroll> : <p className="kpl-nil">아직 옮긴 학생이 없어요. 반별 명단에서 '이동'으로 옮겨요.</p>}
     </>}
   </div>;
+}
+
+function ReviewScroll({ split = false, children }) {
+  if (getUiMode() !== "light-new") return children;
+  return <div className={split ? "ln-move-summary" : "ln-move-table"}>{children}</div>;
 }
 
 // 반편성 파일 비교: 다시 올린 파일과 이전 버전 사이에 무엇이 반영됐는지
@@ -830,6 +848,119 @@ function GroupModal({ group, placement, nameOf, curTab, onSave, onRemove, onClos
 }
 
 // 이동 패널: 갈 수 있는 반(인원 변화) → 그냥 옮기기 또는 맞바꿀 학생 고르기
+// 이동 전 두 학급을 함께 확인한다. 후보 선별과 저장은 기존 MovePanel, doMove를 공유한다.
+function MoveComparison({ placement, sid, to, setTo, targets, size, nameOf, genderOf, missSet, flagsOf,
+  pairs, course, canGoTo, clash, candidates, cutN, setMates, setNum, onMove, onClose }) {
+  const dialog = React.useRef(null);
+  const [swapMode, setSwapMode] = React.useState(false);
+  const [partner, setPartner] = React.useState("");
+  const [withSet, setWithSet] = React.useState(true);
+  const [query, setQuery] = React.useState("");
+  const [same, setSame] = React.useState(false);
+  const [safe, setSafe] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const students = placement.students;
+  const from = Number(students[sid].cls);
+  const activeTargets = targets.filter(c => canGoTo(sid, c));
+  React.useEffect(() => {
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  React.useEffect(() => {
+    if (!to && activeTargets.length) setTo(activeTargets.find(c => !clash(sid, c)) || activeTargets[0]);
+  }, [to, sid]);
+  const rows = cls => Object.keys(students).filter(id => Number(students[id].cls) === cls).sort();
+  const alongside = setMates.filter(m => canGoTo(m, to));
+  const mates = !swapMode && withSet ? alongside : [];
+  const delta = swapMode ? 0 : 1 + mates.length;
+  const matches = id => !query.trim() || [id, nameOf(id), oldLabel(id)].some(v => String(v).includes(query.trim()));
+  const eligible = candidates.map(c => c.sid).filter(id =>
+    (!same || (genderOf(sid) && genderOf(id) === genderOf(sid))) && (!safe || !clash(id, from)) && matches(id));
+  const selected = swapMode && eligible.includes(partner) ? partner : "";
+  const next = id => id === sid || mates.includes(id) ? to : id === selected ? from : Number(students[id]?.cls);
+  const conflicts = pairs.filter(({a,b}) => [a,b].some(id => id === sid || id === selected || mates.includes(id)) && next(a) === next(b));
+  const candidateList = swapMode ? eligible : rows(to);
+  const changeClass = c => { setTo(c); setPartner(""); setQuery(""); };
+  const submit = async () => {
+    if (!activeTargets.includes(to) || (swapMode && !selected) || pending) return;
+    setPending(true);
+    try { await onMove(sid, to, selected, mates); }
+    finally { setPending(false); }
+  };
+  const roster = (source, ids) => {
+    const cls = source ? from : to;
+    return <section className={source ? "ln-origin" : "ln-target"}>
+      <header><b>{cls ? cls + "반" : "이동할 반"}</b><span>{cls ? size(cls) + "명" : ""}</span>
+        <em>{source ? "현재 배정" : swapMode ? "맞바꾸기 후보" : "이동할 반"}</em></header>
+      {!source && swapMode && <div className="ln-cand">
+        <input type="search" value={query} placeholder="이름·학번 검색" aria-label="맞바꾸기 후보 찾기" onChange={e=>setQuery(e.target.value)}/>
+        <label><input type="checkbox" checked={same} onChange={e=>setSame(e.target.checked)}/> 같은 성별</label>
+        <label><input type="checkbox" checked={safe} onChange={e=>setSafe(e.target.checked)}/> 분리·조합 제외</label>
+      </div>}
+      <div className="ln-mrows" key={cls}>
+        <table><thead><tr><th>현 학번</th><th>이름</th><th>배정 조건</th></tr></thead>
+          <tbody>{ids.map(id => {
+            const pick = sid === id || selected === id;
+            const related = pairs.some(p => (p.a === sid && p.b === id) || (p.b === sid && p.a === id));
+            const swapIssue = !source && swapMode && clash(id, from);
+            const recommended = !source && swapMode && genderOf(sid) && genderOf(id) === genderOf(sid) && !swapIssue && !missSet.has(id);
+            const note = [pick && "선택", related && "분리·조합", setMates.includes(id) && "세트",
+              swapIssue && "조합 주의", missSet.has(id) && "미반영", recommended && "추천", ...flagsOf(id).map(f=>f.label)].filter(Boolean);
+            return <tr key={id} className={pick ? "picked" : ""}>
+              <td>{id}</td>
+              <td>{!source && swapMode ? <button type="button" aria-pressed={pick} onClick={()=>setPartner(id)}>{nameOf(id)}</button> : nameOf(id)}</td>
+              <td>{note.length ? note.map(n=><span key={n}>{n}</span>) : "–"}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+        {!ids.length && <p>{!to ? "이동할 반을 선택하세요." : "해당 학생이 없습니다."}</p>}
+      </div>
+      <footer>{swapMode && !source ? `후보 ${ids.length}명${cutN ? " · 수강 불가 " + cutN + "명 제외" : ""}` : `총 ${ids.length}명`}</footer>
+    </section>;
+  };
+  return <dialog ref={dialog} aria-label="반편성 조정" className="ln-move" onCancel={e=>{e.preventDefault(); if(!pending)onClose();}}>
+    <header><b>반편성 조정</b><span>반영 전 미리보기</span>
+      <button type="button" aria-label="조정 닫기" disabled={pending} onClick={onClose}><X size={18}/></button></header>
+    <div className="ln-mclass">
+      {Array.from(new Set([from, ...targets])).sort((a,b)=>a-b).map(c => {
+        const status = c === from ? "현재 배정" : !activeTargets.includes(c) ? "수강 불가" : c === to ? "이동 예정" : clash(sid, c) ? "분리·조합" : "이동 가능";
+        return <button type="button" key={c} disabled={!activeTargets.includes(c) || pending} aria-pressed={c===to}
+          className={c===from ? "here" : ""} onClick={()=>changeClass(c)}><b>{c}반</b> {size(c)}명<small>{status}</small></button>;
+      })}
+    </div>
+    <div className="ln-compare">
+      {roster(true, [sid, ...rows(from).filter(id=>id!==sid)])}
+      <section className="ln-preview">
+        <header><b>{nameOf(sid)}</b><span>{sid}</span>
+          <div><button type="button" aria-pressed={!swapMode} onClick={()=>setSwapMode(false)}>이동</button>
+          <button type="button" className="ln-swap" aria-pressed={swapMode} onClick={()=>setSwapMode(true)}>맞바꾸기</button></div>
+        </header>
+        {to ? <>
+          <div className="ln-change"><div><b>{from}반</b>{size(from)}명 → {size(from)-delta}명</div><ArrowRight size={18}/>
+            <div><b>{to}반</b>{size(to)}명 → {size(to)+delta}명</div></div>
+          <strong>이동 후 배정 조건</strong>
+          <div className="ln-rules">
+            {swapMode && <p><em>맞바꾸기</em>{selected ? nameOf(selected) + " · " + selected : "대상 반에서 이름을 선택하세요."}</p>}
+            <p><em>분리·조합</em>{conflicts.length ? conflicts.map(({a,b})=>nameOf(a)+" · "+nameOf(b)).join(", ")+" 확인 필요" : "해당 충돌 없음"}</p>
+            <p><em>세트</em>{setMates.length ? swapMode ? "맞바꾸기는 한 명씩 이동합니다." : <label>
+              <input type="checkbox" checked={withSet && !!alongside.length} disabled={!alongside.length} onChange={e=>setWithSet(e.target.checked)}/>
+              {setNum}번 세트 함께 이동 · {alongside.map(nameOf).join(", ") || "가능한 학생 없음"}
+              {setMates.some(id=>!alongside.includes(id)) && " / 이동 불가 " + setMates.filter(id=>!alongside.includes(id)).map(nameOf).join(", ")}
+            </label> : "해당 없음"}</p>
+            <p><em>수강 조건</em>{course && course(sid,to)?.ok ? "시간표 확인 완료" : "배정 가능 학급 기준"}</p>
+            {targets.filter(c=>!activeTargets.includes(c)).map(c=><p key={c}><em>{c}반 제외</em>{course?.(sid,c)?.issues?.map(courseIssueText).join(", ") || "배정 조건 확인"}</p>)}
+          </div>
+          <button className="ln-apply" type="button" disabled={pending || !activeTargets.includes(to) || (swapMode && !selected)} onClick={submit}>
+            {pending ? "처리 중" : swapMode ? "맞바꾸기 적용" : to+"반으로 "+(mates.length ? "함께 " : "")+"이동"}
+          </button>
+        </> : <p>현재 이동 가능한 반이 없습니다.</p>}
+      </section>
+      {roster(false, candidateList)}
+    </div>
+  </dialog>;
+}
+
 function MovePanel({ course = null, setMates = [], setNum = 0, canGoTo = () => true, placement, sid, to, setTo, summary, nameOf, genderOf, missSet, pairs, onMove, onClose, flagsOf = () => [] }) {
   const [q, setQ] = React.useState("");
   const [sameG, setSameG] = React.useState(false);
@@ -845,6 +976,10 @@ function MovePanel({ course = null, setMates = [], setNum = 0, canGoTo = () => t
   const allCands = to ? swapCandidates(placement, sid, to) : [];
   const cands = allCands.filter(x => !course || Number(s.cls) === Number(x.orig) || course(x.sid, s.cls)?.ok !== false);
   const cutN = allCands.length - cands.length;
+  if (getUiMode() === "light-new") {
+    return <MoveComparison {...{ placement, sid, to, setTo, targets, size, nameOf, genderOf, missSet, flagsOf,
+      pairs, course, canGoTo, clash, candidates: cands, cutN, setMates, setNum, onMove, onClose }} />;
+  }
   return <div className="kpl-move">
     <div className="hd"><b>{nameOf(sid)}</b><span>{s.cls}반 → 어디로?</span><small>원반 과목·시간표 규칙으로 갈 수 있는 반만 고를 수 있어요</small><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={14} /></button></div>
     <div className="tgts">{targets.map(c => { const k = course && Number(c) !== Number(s.orig) ? course(sid, c) : null; const nc = k && !k.ok; return <button key={c} type="button" data-kdn-bare disabled={nc} className={`${to === c && !nc ? "on" : ""}${clash(sid, c) ? " clash" : ""}${nc ? " nocourse" : ""}`} onClick={() => !nc && setTo(c)} title={[clash(sid, c) ? "이 반에 분리희망 또는 조합 우려 학생이 있어요" : "", nc ? k.issues.map(courseIssueText).join("\n") : ""].filter(Boolean).join("\n")}><b>{c}반</b><small>{size(c)}명</small>{clash(sid, c) && <em>분리·조합 학생 있음</em>}{nc && <em className="nc">이동 불가</em>}</button>; })}</div>

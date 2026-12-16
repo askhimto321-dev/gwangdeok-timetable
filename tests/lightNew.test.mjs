@@ -44,7 +44,7 @@ test("모드 선택을 다시 읽고 이전 설정과 잘못된 저장값을 구
 });
 
 test("새 테마의 화면 전용 스타일은 기존 모드로 새지 않는다", () => {
-  for (const file of ["lightNew", "lightNewTimetable", "lightNewZone", "lnShared", "lnTeaching", "lnReports", "lnRecords", "lnClasses", "lnAdmissions", "lnNotices"]) {
+  for (const file of ["lightNew", "lightNewTimetable", "lightNewZone", "lnShared", "lnTeaching", "lnReports", "lnRecords", "lnClasses", "lnAdmissions", "lnNotices", "lnAdmin"]) {
     const sheet = readFileSync(new URL("../src/" + file + ".css", import.meta.url), "utf8");
     assert.match(sheet, /html\[data-kd-theme="light-new"\]/);
     assert.doesNotMatch(sheet, /@media\s+print/);

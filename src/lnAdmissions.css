@@ -230,3 +230,196 @@ html[data-kd-theme="light-new"] .kdn-app .susi-beta-filter-grid .susi-beta-multi
   html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .st {grid-row:1;grid-column:3}
 }
 
+
+/* 대학 탐색 / 관심 대학 공통 선택 표와 비교 보기 */
+html[data-kd-theme="light-new"] .kdn-app .ln-college-fold:not(.is-open)>div, html[data-kd-theme="light-new"] .kdn-app .ln-college + :is(.kdn-minb-ex,.kd-fav-explorer) {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-fold>button {display:flex!important;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:7px 12px!important;border:1px solid #d4dee6!important;border-radius:8px!important;background:#fff!important;color:#41596c!important;font-size:13px!important;font-weight:660!important;text-align:left}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-fold>button span {color:#036e59;font-size:15px}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-fold.is-open>div {margin:8px 0}
+html[data-kd-theme="light-new"] .kdn-app .ln-college {min-width:0;max-width:100%;padding:0!important;background:white!important;border-radius:10px}
+html[data-kd-theme="light-new"] .kdn-app .ln-college :is(header,footer), html[data-kd-theme="light-new"] .kdn-app .ln-college-actions, html[data-kd-theme="light-new"] .kdn-app .ln-college-back {display:flex!important;align-items:center!important;flex-wrap:wrap;gap:8px;margin:6px 0}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-actions {margin:0 0 0 auto;justify-content:flex-end}
+html[data-kd-theme="light-new"] .kdn-app .ln-college header {padding:2px 0 4px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college header>b {font-size:16px!important;color:#142d45!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college header em {font-size:13px;color:#006d59;margin-left:5px;font-style:normal}
+html[data-kd-theme="light-new"] .kdn-app .ln-college header input {max-width:220px;padding:7px 10px!important;background:white!important;border:1px solid #bdcfd8!important;border-radius:7px!important;min-width:0}
+html[data-kd-theme="light-new"] .kdn-app .ln-college footer {color:#526979;font-size:12px;line-height:1.5;margin-top:10px}
+html[data-kd-theme="light-new"] .kdn-app .ln-college footer span:last-child {margin-left:auto}
+html[data-kd-theme="light-new"] .kdn-app :is(.ln-college header,.ln-college footer,.ln-college-actions,.ln-college-back) button {display:inline-flex!important;align-items:center;justify-content:center;gap:6px;background:white!important;border:1px solid #b9ccd6!important;border-radius:7px!important;color:#193748!important;font-weight:680!important;font-size:13px!important;padding:7px 10px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-actions button.primary {background:#006d59!important;color:#fff!important;border-color:#006d59!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-actions button:disabled {opacity:.68!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-scroll {overflow:auto;max-width:100%;min-width:0!important}
+html[data-kd-theme="light-new"] .kdn-app :is(.ln-college-scroll,.ln-compare) table {width:100%!important;min-width:815px!important;border-radius:0!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-compare table {min-width:578px!important;table-layout:fixed}
+html[data-kd-theme="light-new"] .kdn-app .ln-compare table tbody th {background:#f2f6fa!important;border-right:2px solid #acbdd0!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-college-scroll table :is(th,td) {padding:7px 6px!important;font-size:13px!important;line-height:1.42!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-scroll table thead th {background:#edf2f7!important;color:#2b455c!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-college-scroll:not(.ln-compare) table thead th:nth-child(n+5) {background:#deecff!important;color:#194783!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-college-scroll:not(.ln-compare) table thead th:nth-child(n+7) {background:#d9f3eb!important;color:#006451!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-college-scroll:not(.ln-compare) table :is(td,th):is(:nth-child(4),:nth-child(6)) {border-right:2px solid #97adc0!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college table :is(th,td):first-child {width:46px}
+html[data-kd-theme="light-new"] .kdn-app .ln-college:not(:has(.ln-compare)) td:nth-child(3) {width:23%}
+html[data-kd-theme="light-new"] .kdn-app .ln-college tbody tr:nth-child(even) td {background:#f7fafc!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college td button {background:none!important;border:0!important;box-shadow:none!important;padding:2px!important;color:#16364c!important;font:inherit!important;font-weight:700!important;text-decoration-thickness:1px}
+html[data-kd-theme="light-new"] .kdn-app .ln-college td button:hover {color:#006d59!important;text-decoration:underline}
+html[data-kd-theme="light-new"] .kdn-app .ln-judge {display:inline-block;font-size:12px!important;line-height:1.45;padding:3px 6px;background:#edf2f7;color:#41566a;border-radius:5px}
+html[data-kd-theme="light-new"] .kdn-app .ln-judge.satisfied {background:#d6f4e9;color:#00604c}
+html[data-kd-theme="light-new"] .kdn-app .ln-judge.unsatisfied {background:#fee9e5;color:#a73518}
+html[data-kd-theme="light-new"] .kdn-app :is(.ln-college,.susi-beta-tab-panel) input[type=checkbox] {width:16px!important;height:16px!important;min-height:0!important;accent-color:#00755c;cursor:pointer;vertical-align:middle}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution {display:grid;grid-template-columns:minmax(0,1.85fr) minmax(228px,1fr);gap:12px}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution>:is(div,aside) {background:white;border:1px solid #d1dde4;border-radius:12px;padding:14px;min-width:0}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution header {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:13px}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution header b {margin-right:auto;font-size:16px}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution header span {color:#006e58}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution header span+span {color:#526c82}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution svg {width:100%;max-height:268px;fill:#465e72;font-size:15px}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution aside button {display:flex!important;justify-content:space-between;align-items:center;gap:6px;background:white!important;border:0!important;border-top:1px solid #d8e4eb!important;border-radius:0!important;padding:7px 2px!important;text-align:left;width:100%}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution aside button span {display:grid;gap:3px;font-size:14px}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution aside button:hover {background:#f3faf8!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution small {font-size:12px!important;color:#526979;word-break:keep-all;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution em {flex:none;font-size:12px;font-style:normal;color:#254a6a;background:#e5eff9;border-radius:5px;padding:4px 7px}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-banner {padding:4px 10px!important;margin:0 0 7px!important;background:#fff!important;border:1px solid #d2dfe8!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-eyebrow {color:#173045!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .ln-admission-main {padding:10px 14px!important;margin-top:7px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .ln-admission-main:has(.kdn-mtool)>.section-heading {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool {display:flex!important;gap:8px;flex-wrap:wrap;padding:7px!important;background:#fff!important;border:0!important;margin:0!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row {display:flex!important;gap:6px!important;align-items:center!important;flex-wrap:wrap!important;margin:0!important;padding:0!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .srch {flex:1 0 170px!important;min-width:0!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .kdn-seg button {padding:5px 7px!important;font-size:13px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum {display:flex!important;gap:6px!important;flex-wrap:wrap!important;margin:5px 0!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum button {display:flex!important;align-items:center!important;gap:8px!important;min-height:0!important;padding:5px 9px!important;border:1px solid #c3d3dc!important;border-radius:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum button :is(b,span) {font-size:13px!important;line-height:1.4!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum .hint {font-size:12px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui, html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .counseling-print-root {gap:7px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-toolbar {min-height:0!important;padding:6px 10px!important;gap:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-toolbar p {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-action {font-size:13px!important;min-height:32px!important;padding:6px 8px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .counseling-print-root > div:has(>.kdhx) {order:5}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-todo-row {order:4}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body:has(.ln-college).is-explorer {grid-template-columns:minmax(0,1fr)!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer:has(.ln-college) .counseling-print-notes {grid-column:1!important;grid-row:auto!important;position:static!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body .favorite-print-section:has(.ln-college) {padding:12px!important;border:1px solid #d4dee7!important;border-radius:11px!important;background:white!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-board .slots {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-board .slot {min-height:126px!important;display:grid;align-content:center;gap:6px!important;padding:12px!important;border-radius:10px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-board .slot :is(span,b,small) {white-space:normal!important;overflow-wrap:anywhere!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-board .slot.is-empty {background:#f0f5f8!important;border:1px dashed #a7bfcc!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-head {background:#193c63!important;border-radius:9px!important;padding:12px!important;color:white!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-head .t :is(b,small) {color:white!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-kpi > div {padding:7px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-kpi > div b {font-size:18px!important}
+html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero), html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel {gap:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar {padding:4px!important;min-height:0!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab] {min-height:34px!important;padding:6px 9px!important;display:flex!important;align-items:center!important;gap:8px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab] small {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar {padding:6px 10px!important;gap:7px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar .ln-college-fold.is-open>div {display:grid;gap:10px}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar .susi-beta-detail-search {display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;padding:0!important;min-height:0!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-detail-search label {min-width:0!important;max-width:100%;flex:1 1 210px;height:36px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-detail-search>div:first-child {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-nrt-row>td {font-size:13px!important;padding:5px 6px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-view-switch {margin:0!important;padding:0!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-main {gap:8px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-ch-kpis>div {display:flex!important;align-items:center;justify-content:space-between;padding:9px 12px!important;gap:5px}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-ch-kpis>div b {font-size:19px!important}
+@media (max-width:900px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-case-distribution {grid-template-columns:minmax(0,1fr)}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-board .slots {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .ln-admission-main {padding:8px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college header input {max-width:100%!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college-actions {margin-left:0}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-ch-kpis>div {flex-wrap:wrap}
+}
+
+
+html[data-kd-theme="light-new"] .kdn-app[data-ln-view="consultation"] .kdn-sumb[data-compact]+section:has(>ol) {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb {gap:3px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum button {min-width:66px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar .susi-beta-detail-search label:last-child {display:flex!important;align-items:center!important;min-height:44px!important;gap:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label:last-child span {white-space:nowrap!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label select {flex:1;min-width:0!important;min-height:38px!important;height:38px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero >div:first-child>div:first-child {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero {min-height:0!important;padding:0!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs button[role=tab] {min-height:34px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-nrt-row > td button {min-height:29px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel div:has(>table .kdn-nrt-row)>table thead th {font-size:13px!important;padding:7px 5px!important}
+@media (min-width:901px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-mobile-fold {display:contents!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-mobile-fold>button {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-mobile-fold:not(.is-open)>div, html[data-kd-theme="light-new"] .kdn-app .ln-mobile-fold.is-open>div {display:contents!important}
+  html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero) {display:grid!important;grid-template-columns:1fr 1fr!important}
+  html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero)>:not(.susi-beta-hero):not(.ln-college-fold) {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero)>.ln-college-fold.is-open {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel>div:has(>.kdn-view-switch):has(>.ln-college-actions) {display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;gap:6px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel>div:has(>.kdn-view-switch)>:not(.kdn-view-switch,.ln-college-actions) {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar:has(.ln-college-fold:not(.is-open)) {display:grid!important;grid-template-columns:minmax(0,1.85fr) minmax(240px,1fr);align-items:center}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar .susi-beta-detail-search {display:grid!important;grid-template-columns:1fr 1fr!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label:last-child span {font-size:12px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label:first-of-type {min-height:38px!important;height:38px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row:first-child {flex:1 1 490px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row:first-child label.srch {width:auto!important;flex:1 1 140px!important;max-width:225px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row .kdn-seg button {padding-inline:5px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row .kdn-seg button small {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row:first-child select {width:auto!important;max-width:126px!important;min-width:0!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row .push {margin-left:0!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool {gap:4px!important;padding:0!important}
+}
+@media (max-width:900px) {
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label {flex-basis:100%!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero .kd-support-plan-entry-actions {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-main {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-banner {padding:2px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum .hint {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-sum button {min-width:0!important;padding:4px 6px!important;gap:4px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-college-actions {gap:5px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college header {gap:5px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college header input {flex:1 1 130px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college :is(header,footer) button {padding:6px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-admission-main .section-heading:has(+.ln-mobile-fold) {display:none!important}
+}
+
+
+@media (max-width:900px) {
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .counseling-print-root .kd-consult-linkhub {order:3}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-board {padding:9px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-grid {display:flex!important;flex-direction:column!important;gap:8px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-side {display:contents!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-cond {order:3}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-brand {display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:8px!important;padding:8px 12px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-brand b {font-size:15px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav {display:grid!important;grid-template-columns:repeat(3, minmax(0,1fr))!important;gap:4px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button {text-align:center!important;display:block!important;padding:6px 3px!important;font-size:12px!important;white-space:normal!important;min-height:30px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button::after {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar .susi-beta-detail-search {display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label:last-child span {position:absolute!important;width:1px!important;height:1px!important;clip:rect(0,0,0,0)!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search label:first-of-type {min-height:36px!important;height:36px!important;padding-inline:5px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-detail-search input {min-width:0!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-navi-toolbar {padding:4px 7px!important;gap:2px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .ln-college-actions {justify-content:flex-start!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-case-linked-more summary {flex-wrap:wrap!important}
+}
+
+
+/* NAVI lists both published cuts of the same track. The current basis is emphasized. */
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .ln-navi-list .ln-cut-original {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list :is(th,td).ln-cut {
+  min-width:66px!important;width:66px!important;background:#f7faff!important;color:#27496d!important;
+  font-weight:650!important;white-space:nowrap!important;font-variant-numeric:tabular-nums
+}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th.ln-cut {background:#e6f1ff!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list td.ln-cut[data-basis] {font-weight:830!important;color:#13385f!important;font-size:15px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th.ln-cut[data-basis] {background:#d6e7ff!important;box-shadow:inset 0 -3px #38679d!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list :is(th,td).ln-track {min-width:116px;width:14%;border-left:1px solid #8aa8c6!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list .ln-track small {display:block;color:#506981;font-size:12px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list :is(th,td).ln-cut+.ln-cut {border-right:2px solid #8aa8c6!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th:first-child {width:44px;white-space:nowrap!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th:nth-child(3) {width:19%}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th:last-child {width:82px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .ln-navi-list .kdn-nrt-row td:last-child button {padding-inline:6px!important;white-space:nowrap!important;justify-content:center!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-actions .ln-diff {display:inline-flex;align-items:center;padding:3px;background:#eaf0f5;border-radius:8px;gap:2px}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-actions .ln-diff button {background:transparent!important;border:0!important;padding:6px 10px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college-actions .ln-diff button[aria-pressed=true] {background:#fff!important;color:#005744!important;box-shadow:0 1px 3px #102f461a!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table thead th:first-child {width:126px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table th[scope=row] {font-size:13px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table tbody td {padding:10px 8px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table thead th {padding:11px 7px!important}
+

@@ -1,3 +1,4 @@
+import { getUiMode } from "./uiMode.js";
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -10,9 +11,9 @@ import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
 const METHOD_TONE = { emo: "m", task: "g", online: "w" };
 
-export default function AddLearningPlan({ year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
+export default function AddLearningPlan({ initialSubject, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
   const [all, setAll] = useState(null);
-  const [subject, setSubject] = useState(subjects[0] || "");
+  const [subject, setSubject] = useState(subjects.includes(initialSubject) ? initialSubject : subjects[0] || "");
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
@@ -151,6 +152,8 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
 
   if (all == null) return <section className="kpa-card kap"><p className="kap-load"><Loader2 size={16} className="spin" /> 불러오는 중이에요.</p></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
+  const compact = getUiMode() === "light-new";
+  const Layout = compact ? "details" : React.Fragment;
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
   const emoTopic2 = plan.rows.filter(r => r.method === "emo")[EMO_BLOCK]?.topic ?? "";
   const emoIdx = (() => { let n = 0; return plan.rows.map(r => (r.method === "emo" ? n++ : -1)); })();
@@ -174,6 +177,8 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
     {preview && <PlanPreview plan={{ ...plan, year, sem, grade }} onClose={() => setPreview(false)} onDownload={download} />}
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
+    <Layout>
+    {compact && <summary className="ln-plan-summary">운영 설정 · {credit}학점 · {sum}/{total}시수 · {plan.teachers || "담당 교사 지정"}</summary>}
     <h4 className="kap-h">1. 운영 개요</h4>
     <div className="kap-tw"><table className="kap-t">
       <thead><tr><th>과목명</th><th>학년</th><th>학점 수</th><th className="r">추가학습 시수</th><th>예방지도 인정</th><th>정서 지원 인정</th><th>이수 기준</th><th>담당교사</th></tr></thead>
@@ -209,7 +214,8 @@ export default function AddLearningPlan({ year, sem, grade, subjects = [], credi
       </tbody>
     </table></div>
 
-    <h4 className="kap-h">3. 추가학습 내용{plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
+    </Layout>
+    <h4 className="kap-h">{compact?"추가학습 내용":"3. 추가학습 내용"}{plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
     {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject, { year, grade }).length ? `${Number(year) - Number(grade) + 1 < 2025 ? "2015" : "2022"} 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장).` : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
     <div className="kap-tw"><table className="kap-t is-rows">
       <thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th></tr></thead>
