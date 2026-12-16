@@ -159,13 +159,14 @@ export function monthCells(year, month) {
 export function schoolEventsByDate(calendar) {
   const map = {};
   (calendar?.events || []).forEach(event => {
-    if (!isDateKey(event?.date) || !event.label) return;
+    const label = event?.label || event?.title;
+    if (!isDateKey(event?.date) || !label) return;
     const start = dayNo(event.date);
     const end = isDateKey(event.endDate) ? Math.max(start, dayNo(event.endDate)) : start;
     for (let day = start; day <= Math.min(end, start + 31); day += 1) {
       const d = new Date(day * 86400000);
       const key = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-      (map[key] = map[key] || []).push(String(event.label));
+      (map[key] = map[key] || []).push(String(label));
     }
   });
   return map;

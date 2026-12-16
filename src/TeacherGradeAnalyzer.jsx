@@ -1,3 +1,5 @@
+import { studentDraft, scoreEntryIssue } from "./teacherScoreEntry.js";
+import "./teacherScoreEntry.css";
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { officialSubjectName, curriculumSubjects, curriculumApplies } from "./curriculum.js";
 import { inferSubjectType } from "./gradeEngine.js";
@@ -1609,6 +1611,14 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const noMinimumTab = settings.courseType === "elective";
   useEffect(() => { if (noMinimumTab && activeView === "minimum") setActiveView("combined"); }, [noMinimumTab, activeView]);
   const dashSide = isNewUi() && activeView !== "minimum" && resultLook === "dashboard";
+  const chartView = newUi && activeView !== "minimum" && ["chart", "classes"].includes(resultLook);
+  const openResultList = ({ grade = "all", classNo = "all" } = {}) => {
+    setClassFilter(String(classNo));
+    setGradeFilter(String(grade));
+    setSearch("");
+    setResultLook("list");
+    window.requestAnimationFrame(() => rsHeadRef.current?.querySelector('[aria-pressed="true"]')?.focus());
+  };
   // 요약 곁 칸 접기: 학기말 표는 칸이 많아 처음엔 접어 두고, 고른 상태는 이 컴퓨터에 기억해요
   const [sideFold, setSideFold] = useState(() => { try { return { ...(JSON.parse(localStorage.getItem("kd_grade_side_fold_v2") || "{}") || {}) }; } catch { return {}; } });
   const foldKey = activeView === "combined" ? "combined" : "written";
@@ -1693,8 +1703,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   }, [sortedWritten, studentOverrides, rosterNames]);
   const setEnrollment = (sid, patch) => setStudentOverrides(current => ({ ...current, [sid]: { ...(current?.[sid] || {}), ...patch, updatedBy: teacher?.name || teacher?.id || accessRole, updatedAt: new Date().toISOString() } }));
 
-  const preparing = lightNew && panelMode === "analysis" && calcStep < 3;
-  const printingData = lightNew && panelMode === "data";
+  const preparing = newUi && panelMode === "analysis" && calcStep < 3;
+  const printingData = newUi && panelMode === "data";
   const printable = printingData ? filteredManagedWorkspaces.length > 0 : preparing || activeView === "forecast" || activeRows.length > 0;
   const printActive = () => {
     const subject = context?.subject;
@@ -1772,44 +1782,33 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
 
   const selectedWritten = sortedWritten.find(item => item.id === activeView) || null;
+  const editorFor = (sid, row) => studentDraft(sid, combinedRows.find(item => String(item.sid) === sid) || row,
+    studentOverrides?.[sid], rosterNames[sid]);
   const openStudentEditor = (row = null) => {
     const sid = String(row?.sid || "");
-    const base = combinedRows.find(item => item.sid === sid) || row || {};
-    const existing = studentOverrides?.[sid] || {};
-    setStudentEditor({
-      originalSid: sid,
-      sid,
-      name: existing.name || base.name || rosterNames[sid]?.name || "",
-      classNumber: existing.classNumber ?? base.classNumber ?? rosterNames[sid]?.class ?? "",
-      number: existing.number ?? base.number ?? rosterNames[sid]?.number ?? "",
-      enrollmentStatus: existing.enrollmentStatus || base.enrollmentStatus || "active",
-      excludeScope: existing.excludeScope || (existing.enrollmentStatus && existing.enrollmentStatus !== "active" ? "all" : "final"),
-      writtenScores: { ...(base.writtenScores || {}), ...(existing.writtenScores || {}) },
-      areaScores: { ...(base.areaScores || {}), ...(existing.areaScores || {}) },
-      recognized: { ...(existing.recognized || {}) },
-      recognizedRate: 100,
-    });
+    setStudentEditor({ ...editorFor(sid, row || undefined), lockedSid: !!sid });
   };
   const hydrateStudentEditor = sidValue => {
     const sid = String(sidValue || "").trim();
-    const info = rosterNames[sid] || {};
-    setStudentEditor(current => current ? ({
-      ...current,
-      sid,
-      name: current.name || info.name || "",
-      classNumber: current.classNumber || info.class || Number(sid.slice(1,3)) || "",
-      number: current.number || info.number || Number(sid.slice(3,5)) || "",
-    }) : current);
+    if (studentEditor?.lockedSid || sid === studentEditor?.sid) return;
+    // 학번을 바꿀 때 이전 학생의 성적·학적·인정점이 다음 학생에게 복사되지 않게 한다.
+    if (studentEditor?.originalSid || /^\d{5}$/.test(sid)) {
+      const previous = editorFor(studentEditor.originalSid);
+      const edited = Object.keys(previous).some(key => key !== "sid" && JSON.stringify(previous[key]) !== JSON.stringify(studentEditor[key]));
+      if (edited && !window.confirm("학번을 바꾸면 아직 적용하지 않은 입력이 사라집니다. 다른 학생을 불러올까요?")) return;
+      setStudentEditor(editorFor(sid));
+    }
+    else setStudentEditor(current => ({ ...current, sid }));
   };
+  const scoreIssue = studentEditor && scoreEntryIssue(studentEditor, sortedWritten, canonicalAreas);
   const saveStudentEditor = () => {
-    if (!studentEditor) return;
+    if (!studentEditor || scoreIssue) return;
     const sid = String(studentEditor.sid || "").trim();
     if (!/^\d{5}$/.test(sid)) { showToast?.("학번은 5자리 숫자로 입력해주세요.", "error"); return; }
     if (readOnlyWorkspace) { showToast?.("담당 과목 교사 또는 관리자만 학생 성적을 수정할 수 있습니다.", "error"); return; }
     const normalizeScores = values => Object.fromEntries(Object.entries(values || {}).map(([key,value]) => [key, value === "" || value == null ? null : asNumber(value)]));
     setStudentOverrides(current => {
       const next = { ...current };
-      if (studentEditor.originalSid && studentEditor.originalSid !== sid) delete next[studentEditor.originalSid];
       next[sid] = {
         name: text(studentEditor.name),
         classNumber: asNumber(studentEditor.classNumber),
@@ -1869,7 +1868,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>
           {!newUi && <button type="button" className="is-primary" style={ui.publishButton} onClick={publishWorkspace} disabled={!context || !canEditCurrentSubject}><Check size={15} /> 학교 공동 저장</button>}
           <button type="button" style={ui.lightButton} onClick={exportWorkbook}><Download size={15} /> 결과 엑셀</button>
-          {newUi && !lightNew && <button type="button" style={ui.lightButton} disabled={!combinedRows.length && activeView !== "forecast"} title={combinedRows.length || activeView === "forecast" ? printHint : "NEIS 파일을 올리면 인쇄할 수 있어요"} onClick={printActive}><Printer size={15} /> 인쇄·PDF</button>}
+          {newUi && !lightNew && <button type="button" style={ui.lightButton} disabled={!printable} title={printable ? printHint : "인쇄할 평가 자료가 없습니다"} onClick={printActive}><Printer size={15} /> 인쇄·PDF</button>}
           <span className="kgr-act-sep" aria-hidden="true" /><button type="button" className="kgr-danger" style={{ ...ui.lightButton, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>
         </div>
         {lightNew && (preparing || panelMode === "data") && printButton()}
@@ -2147,9 +2146,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               {activeView === "combined" && <MetricCard label="미처리" value={`${eligibleActiveRows.filter(row => !row.complete).length}명`} caption="공란·결시 확인 필요" danger={eligibleActiveRows.some(row => !row.complete)} />}
             </>}
           </div>}
-          {newUi && activeView !== "minimum" && resultLook === "chart" && <ResultDistribution rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
+          {newUi && activeView !== "minimum" && resultLook === "chart" && <ResultDistribution onGrade={grade => openResultList({ grade })} rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} cutoffs={gradeDistribution} stats={activeStats} combined={activeView === "combined"} total={completeActiveRows.length} />}
-          {newUi && activeView !== "minimum" && resultLook === "classes" && <ResultClassCompare rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
+          {newUi && activeView !== "minimum" && resultLook === "classes" && <ResultClassCompare onClass={classNo => openResultList({ classNo })} rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} gradeSystem={settings.gradeSystem} written={sortedWritten} combined={activeView === "combined"} title={activeView === "combined" ? "학기말 환산 점수" : `${selectedWritten?.title || "지필"} 점수`} />}
           {newUi && activeView !== "minimum" && resultLook === "lookup" && <ResultStudentLookup rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} cutoffs={gradeDistribution} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} gradeSystem={settings.gradeSystem} onEdit={readOnlyWorkspace ? null : openStudentEditor} />}
@@ -2222,14 +2221,19 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               </tr>))}</tbody></table></div></div>
           </details>}
 
-          {newUi && activeView !== "minimum" && resultLook !== "lookup" && !dashSide && gradeDistribution.length > 0 && <div className="kdg-gtabs" role="group" aria-label="등급별로 보기">
+          {newUi && activeView !== "minimum" && resultLook !== "lookup" && !chartView && !dashSide && gradeDistribution.length > 0 && <div className="kdg-gtabs" role="group" aria-label="등급별로 보기">
             <button type="button" data-kdn-bare aria-pressed={gradeFilter === "all"} onClick={() => setGradeFilter("all")}>전체<em>{completeActiveRows.length}</em></button>
             {gradeDistribution.map((item, index) => <button key={item.grade} type="button" data-kdn-bare aria-pressed={gradeFilter === String(item.grade)} className={`c${Math.min(index, 8)}${gradeDistribution.length > 5 ? " is-9" : ""}`} onClick={() => setGradeFilter(String(item.grade))}><i aria-hidden="true" />{item.grade}등급<em>{item.count}</em></button>)}
           </div>}
           {activeView === "combined" && weightSwapNote}
-          {!(newUi && activeView !== "minimum" && resultLook === "lookup") && <div className="teacher-result-toolbar no-minimum-print" style={ui.tableToolbar}>
+          {chartView && <div className="tg-chart-links">
+            <span>통계는 전체 응시자 기준입니다.</span>
+            <button type="button" data-kdn-bare onClick={() => openResultList()}>전체 학생 목록 <ChevronRight size={14}/></button>
+            <button type="button" data-kdn-bare disabled={readOnlyWorkspace} onClick={() => openStudentEditor()}><Plus size={14}/> 학생 성적 입력·수정</button>
+          </div>}
+          {!chartView && !(newUi && activeView !== "minimum" && resultLook === "lookup") && <div className="teacher-result-toolbar no-minimum-print" style={ui.tableToolbar}>
             <div style={ui.searchBox}><span style={ui.searchIcon}><Search size={15}/></span><div style={ui.searchField}><small style={ui.searchLabel}>학생 검색</small><input className="teacher-grade-analyzer-search-input" value={search} onChange={event => setSearch(event.target.value)} placeholder="학번 또는 이름을 입력하세요" /></div></div>
-            <select value={classFilter} onChange={event => setClassFilter(event.target.value)} style={ui.select}><option value="all">전체 반</option>{classes.map(classNumber => <option key={classNumber} value={String(classNumber)}>{classNumber}반</option>)}</select>
+            <select aria-label="반 선택" value={classFilter} onChange={event => setClassFilter(event.target.value)} style={ui.select}><option value="all">전체 반</option>{classes.map(classNumber => <option key={classNumber} value={String(classNumber)}>{classNumber}반</option>)}</select>
             {activeView === "minimum" ? <select value={minimumFilter} onChange={event => setMinimumFilter(event.target.value)} style={ui.select}><option value="all">전체</option><option value="risk">주의 대상자</option><option value="fail">미도달</option><option value="check">확인 필요</option><option value="reached">도달</option></select> : <select value={gradeFilter} onChange={event => setGradeFilter(event.target.value)} style={ui.select}><option value="all">전체 등급</option>{Array.from({length:Number(settings.gradeSystem)},(_,index)=><option key={index+1} value={String(index+1)}>{index+1}등급</option>)}</select>}
             <select value={rowSort} onChange={event => setRowSort(event.target.value)} style={ui.select} aria-label="정렬"><option value="rank">{activeView === "minimum" ? "기본 순서" : "석차순"}</option><option value="sid">학번순</option><option value="class">반·번호순</option></select>
             <button type="button" className="student-score-edit-launch" disabled={readOnlyWorkspace} onClick={()=>openStudentEditor()}><Plus size={13}/> 학생 성적 입력·수정</button>
@@ -2281,12 +2285,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           <div className="kse-body">
             <div className="kse-sec is-i"><h3>기본 정보</h3>
               <div className="kse-id">
-                <label><span>학번</span><input className="num" list="teacher-grade-roster-sids" value={studentEditor.sid} onChange={event=>hydrateStudentEditor(event.target.value)} placeholder="5자리 학번"/></label>
+                <label><span>학번</span><input className="num" inputMode="numeric" autoComplete="off" autoFocus={!studentEditor.lockedSid} readOnly={!!studentEditor.lockedSid} list={studentEditor.lockedSid ? undefined : "teacher-grade-roster-sids"} value={studentEditor.sid} onChange={event=>hydrateStudentEditor(event.target.value)} placeholder="5자리 학번"/></label>
                 <datalist id="teacher-grade-roster-sids">{Object.entries(rosterNames).map(([sid,info])=><option key={sid} value={sid}>{info?.name||""}</option>)}</datalist>
                 <label><span>성명</span><input value={studentEditor.name} onChange={event=>setStudentEditor(current=>({...current,name:event.target.value}))}/></label>
                 <label><span>반</span><input className="num" type="number" min="1" value={studentEditor.classNumber} onChange={event=>setStudentEditor(current=>({...current,classNumber:event.target.value}))}/></label>
                 <label><span>번호</span><input className="num" type="number" min="1" value={studentEditor.number} onChange={event=>setStudentEditor(current=>({...current,number:event.target.value}))}/></label>
               </div>
+              {!studentEditor.lockedSid && <p className="kse-id-hint">학번 다섯 자리를 입력하면 해당 학생의 학적과 점수를 불러옵니다.</p>}
               <div className="kse-status">
                 <div className="kse-field"><span className="kse-lab">학적 상태</span>
                   <div className="kse-seg" role="radiogroup" aria-label="학적 상태">{[["active","재학"],["withdrawn","자퇴"],["transferred","전출"]].map(([value,label])=><button key={value} type="button" data-kdn-bare role="radio" aria-checked={studentEditor.enrollmentStatus===value} className={studentEditor.enrollmentStatus===value?`is-on is-${value}`:""} onClick={()=>setStudentEditor(current=>({...current,enrollmentStatus:value}))}>{label}</button>)}</div></div>
@@ -2309,7 +2314,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               </div>;})}</div>{!sortedWritten.length&&<p className="kse-none">등록된 지필평가가 없어요.</p>}</div>
             <div className="kse-sec is-p"><h3>수행평가</h3><div className="kse-cards">{canonicalAreas.map(area=>{ const empty=studentEditor.areaScores?.[area.id]===""||studentEditor.areaScores?.[area.id]==null; return <div key={area.id} className={`kse-card${empty?" is-empty":""}`}><label><span>{area.name}</span><div className="kse-inp"><input className="num" type="number" min="0" max={area.maxScore||100} step="0.1" value={studentEditor.areaScores?.[area.id]??""} placeholder="점수" onChange={event=>setStudentEditor(current=>({...current,areaScores:{...(current.areaScores||{}),[area.id]:event.target.value}}))}/><em>/ {area.maxScore||100}</em></div></label></div>; })}</div>{!canonicalAreas.length&&<p className="kse-none">등록된 수행평가 영역이 없어요.</p>}</div>
           </div>
-          <div className="kse-foot">{studentEditor.originalSid&&studentOverrides?.[studentEditor.originalSid]&&<button type="button" className="kse-reset" onClick={()=>clearStudentOverride(studentEditor.originalSid)}><RotateCcw size={14} aria-hidden="true"/>수기값 삭제</button>}<span/><button type="button" className="kse-cancel" onClick={()=>setStudentEditor(null)}>취소</button><button type="button" className="kse-save" onClick={saveStudentEditor}><Check size={15} aria-hidden="true"/>화면에 적용</button></div>
+          {scoreIssue && <div className="tg-score-issue" role="alert">{scoreIssue}</div>}
+          <div className="kse-foot">{studentEditor.originalSid&&studentOverrides?.[studentEditor.originalSid]&&<button type="button" className="kse-reset" onClick={()=>clearStudentOverride(studentEditor.originalSid)}><RotateCcw size={14} aria-hidden="true"/>수기값 삭제</button>}<span/><button type="button" className="kse-cancel" onClick={()=>setStudentEditor(null)}>취소</button><button type="button" className="kse-save" disabled={!!scoreIssue} onClick={saveStudentEditor}><Check size={15} aria-hidden="true"/>화면에 적용</button></div>
         </div>
       </div>}
     </div>

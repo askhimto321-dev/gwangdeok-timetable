@@ -1,7 +1,7 @@
-import { snapshotStatus, SNAP_RUN_KEY } from "./snapshotSchedule.js";
+import { snapshotStatus, SNAP_RUN_KEY, MANUAL_RUN_KEY, jobActive, stageLabel } from "./snapshotSchedule.js";
 // 관리자 › 백업·복원: 자료를 덮어쓸 때 자동으로 남는 이전 버전(최근 20개 + 30일간 하루 1개)을 보고,
 // 내려받거나 그 시점으로 되돌립니다. '전체 내려받기'로 지금 자료를 한 파일로 따로 보관할 수 있습니다.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Archive, Download, RotateCcw, Loader2, History, Camera } from "lucide-react";
 import { listBackupKeys, listBackups, readBackup, restoreBackup, readStorage, updateStorage, listSnapshots, restoreSnapshotKey } from "./storage.js";
 import { backupExportKeys, collectBackupData } from "./backupPolicy.js";
@@ -75,21 +75,52 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   const [listError, setListError] = useState(false);
   const [run, setRun] = useState(null);
   const [checkedAt, setCheckedAt] = useState(0);
+  const [manual, setManual] = useState(null);
+  const requested = useRef(null);
+  const generation = useRef(0);
+  const active = jobActive(manual, checkedAt);
+  const statusOf = id => readStorage(id, null, { throwOnError:true }).catch(() => ({ unavailable:true }));
   const load = async () => {
+    const id = ++generation.current;
     setListError(false);
     setCheckedAt(0);
     try {
-      const [next, status] = await Promise.all([
-        listSnapshots(), readStorage(SNAP_RUN_KEY, null, { throwOnError:true }).catch(() => ({ unavailable:true })),
-      ]);
+      // 상태 변경이 먼저 보이고 목록만 이전 시점인 경우를 피합니다.
+      const [status, last] = await Promise.all([statusOf(SNAP_RUN_KEY), statusOf(MANUAL_RUN_KEY)]);
+      const next = await listSnapshots();
+      if (generation.current !== id) return;
       setRun(status);
+      setManual(last);
       setList(next);
       setCheckedAt(Date.now());
-      setSel(old => next.some(s => s.id === old) ? old : next[0]?.id || "");
+      const own = requested.current && requested.current === last?.token;
+      const saved = own && last.state === "complete" && next.find(s => s.id === last.snapId && s.scheduled === false);
+      if (saved) {
+        requested.current = null;
+        showToast?.("수동 스냅샷을 보관했습니다. 복원 대상 "+restorableKeys(saved).length+"개", "success");
+      }
+      setSel(old => saved ? saved.id : next.some(s => s.id === old) ? old : next[0]?.id || "");
       return next;
-    } catch { setListError(true); }
+    } catch { if (generation.current === id) setListError(true); }
   };
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); return () => { generation.current++; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (busy || !checkedAt || (!active && !jobActive(run,checkedAt))) return;
+    let ended = false;
+    const timer = window.setTimeout(async () => {
+      const [scheduled, last] = await Promise.all([statusOf(SNAP_RUN_KEY), statusOf(MANUAL_RUN_KEY)]);
+      if (ended) return;
+      const time = Date.now();
+      if ((active && !jobActive(last,time)) || (jobActive(run,checkedAt) && !jobActive(scheduled,time))) {
+        await load();
+      } else {
+        setRun(scheduled);
+        setManual(last);
+        setCheckedAt(time);
+      }
+    }, 8000);
+    return () => { ended = true; window.clearTimeout(timer); };
+  }, [active, busy, checkedAt, run]); // eslint-disable-line react-hooks/exhaustive-deps
   // 서버만 쓰는 자료(공개용 계정 목록)는 화면에서 되돌릴 수 없어 목록에서 빼요
   const rawSnap = (list || []).find(s => s.id === sel);
   const snap = rawSnap ? { ...rawSnap, keys: restorableKeys(rawSnap) } : null;
@@ -100,6 +131,14 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
     try {
       const res = await fetch("/api/backup/now", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session: getAuthSession() }), credentials: "same-origin" });
       const out = await res.json().catch(() => ({}));
+      if (res.status === 202 && out.ok && out.queued && out.token) {
+        requested.current = out.token;
+        setManual({state:"queued", started:new Date().toISOString(), token:out.token});
+        setCheckedAt(Date.now());
+        setListError(false);
+        showToast?.("수동 스냅샷을 접수했습니다. 이 화면을 닫아도 계속됩니다.", "info");
+        return;
+      }
       if (!res.ok || out.ok !== true || !out.snapId || !Number.isInteger(out.keys)) throw new Error(out.error || `서버 응답 ${res.status}`);
       const next = await load();
       const saved = next?.find(s => s.id === out.snapId);
@@ -128,12 +167,18 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   };
   return <div className="kd-snap">
     <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 스냅샷 · 시각 기준 되돌리기</b>
-      <span>매일 한국 시각 12:00·18:00에 서버가 자동 저장합니다. 누락 시 5분 간격으로 최대 2회 다시 시도합니다.</span>
+      <span>매일 한국 시각 12:00·18:00에 서버가 자동 저장합니다. 5분마다 확인하고 중단된 작업은 최대 2회 다시 시도합니다.</span>
       <span>수동 저장을 포함해 최근 28회까지 보관합니다. 계정과 봉사활동 증빙 원본은 복원 대상에서 제외됩니다.</span></div>
-      <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy || (!checkedAt && !listError)}>{busy === "now" ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
+      <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy || active || !checkedAt}>{busy === "now" || active ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
     {listError ? <p className="kd-bk-note" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 시도</button></p>
       : !checkedAt || list == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 스냅샷 목록을 읽는 중…</p>
       : <><SnapshotStatus list={list} run={run} checkedAt={checkedAt} onRefresh={load} busy={!!busy} />
+      {manual && <p className="kd-bk-note" role="status">{manual.unavailable ? "수동 스냅샷 상태를 읽지 못했습니다. 다시 조회해 주세요."
+        : active ? "수동 백업 중 · "+stageLabel(manual)+" · 화면을 닫아도 계속됩니다."
+        : manual.state === "complete" ? (list.some(s => s.id === manual.snapId && s.scheduled === false)
+          ? "수동 백업 완료 · "+when(manual.started)+(manual.cleanupWarning ? " · 이전 사본 정리 필요" : "")
+          : "마지막 수동 스냅샷이 현재 보관 목록에 없습니다.")
+        : "수동 백업 중단 · "+stageLabel(manual)+" · 다시 시도해 주세요."}</p>}
       {list.length > 0 &&
       <div className="kd-snap-body">
         <div className="kd-snap-times" role="listbox" aria-label="스냅샷 시각">{list.map(s => <button key={s.id} type="button" data-kdn-bare role="option" disabled={!!busy} aria-selected={s.id === sel} className={s.id === sel ? "is-on" : ""} onClick={() => setSel(s.id)}><b>{snapLabel(s)}</b><small>{restorableKeys(s).length}개</small></button>)}</div>

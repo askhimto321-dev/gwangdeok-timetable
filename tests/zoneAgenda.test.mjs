@@ -36,3 +36,9 @@ test("최근 미완료와 남은 반복 일정, 진행 업무만 마감 순으�
   assert.equal(agenda({personal, monday:"2026-10-26"}).week[6].entries[0].title,"지난 일정");
   assert.equal(agenda({personal, monday:"2027-01-11"}).week[2].entries.length,0);
 });
+
+test("title만 있는 학사일정은 다가오는 일정과 해당 날짜 양쪽에 나타난다",()=>{
+  const { all, week } = agenda({calendar:{events:[{date:"2026-12-31",title:"학년 마무리"}]}});
+  assert.equal(all[0].title,"학년 마무리");
+  assert.equal(week[3].entries[0].title,"학년 마무리");
+});

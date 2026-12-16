@@ -30,7 +30,7 @@ export function makeAgenda({today, monday, calendar, personal, work, deadlines, 
   }
   const eventsOn = date => [...new Set(byDate[date]||[])];
   const schoolRow = (date,title) => ({key:"event."+date+"."+title,kind:"events",date,title,diff:dayNo(date)-dayNo(today)});
-  const starts = new Set((calendar?.events || []).map(e=>e.date+"."+e.label));
+  const starts = new Set((calendar?.events || []).map(e=>e.date+"."+(e.label || e.title)));
   for(let i=0; i<=21; i++) {
     const date=shiftKey(today,i);
     for(const title of eventsOn(date)) {

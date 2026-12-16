@@ -67,13 +67,23 @@ export function LightNewTransition({section, view}) {
 
 // 원본 화면의 시각·교시 정보는 고정하고 사진과 종이비행기만 전환합니다.
 const scenes = [
-  ["/images/ln-campus.webp", "학교 전경"],
-  ["/images/ln-library.webp", "도서관"],
-  ["/images/ln-track.webp", "가을 운동장"],
+  ["/images/kd-film-roof.webp", "여름 옥상", "61% 44%"],
+  ["/images/kd-film-field.webp", "비 갠 운동장", "78% 52%"],
+  ["/images/kd-film-sunset.webp", "노을 진 하굣길", "62% 63%"],
 ];
 const flightPath = "M-36 115 C75 158 266 115 207 56 C156 5 99 106 224 109 C298 111 313 69 369 70 Q450 71 509 34";
 export function CampusScenes() {
-  const [index, change] = React.useState(0);
+  const [index, change] = React.useState(() => {
+    const hour = new Date().getHours();
+    return hour >= 16 || hour < 5 ? 2 : hour >= 12 ? 1 : 0;
+  });
+  const [ready, setReady] = React.useState(false);
+  const [hidden, hide] = React.useState(document.hidden);
+  React.useEffect(() => {
+    const update = () => hide(document.hidden);
+    document.addEventListener("visibilitychange",update);
+    return () => document.removeEventListener("visibilitychange",update);
+  }, []);
   const [reduced, reduce] = React.useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [paused, pause] = React.useState(false);
   React.useEffect(() => {
@@ -83,15 +93,17 @@ export function CampusScenes() {
     return () => pref.removeEventListener("change", update);
   }, []);
   React.useEffect(() => {
-    if (paused || reduced) return;
-    const timer = window.setTimeout(() => change(i => (i+1)%scenes.length), 8000);
+    if (paused || reduced || hidden) return;
+    const timer = window.setTimeout(() => change(i => (i+1)%scenes.length), 12500);
     return () => window.clearTimeout(timer);
-  }, [index, paused, reduced]);
+  }, [index, paused, reduced, hidden]);
   const maskId = React.useId().replace(/:/g, "");
   return <>
-    <div className="ln-scenes" data-paused={paused} aria-hidden="true">
-      {scenes.map(([src], i) => <img key={src} src={src} alt="" decoding="async" className={i === index ? "show" : ""}/>)}
-      <svg className="ln-sky" viewBox="0 0 560 155" fill="none" key={index}>
+    <div className="ln-scenes" data-paused={paused || hidden} aria-hidden="true">
+      {scenes.map(([src, , position], i) => (i===index || ready) &&
+        <img key={src} src={src} alt="" decoding="async" style={{objectPosition:position}}
+          onLoad={()=>setReady(true)} onError={()=>setReady(true)} className={i === index ? "show" : ""}/>)}
+      {index===0 && !reduced && <svg className="ln-sky" viewBox="0 0 560 155" fill="none" key={index}>
         <defs><mask id={maskId}><path className="ln-draw" d={flightPath} pathLength="1" stroke="#fff" strokeWidth="7" /></mask></defs>
         <path d={flightPath} stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="5 9" mask={`url(#${maskId})`}/>
         <g className="ln-glider" style={{offsetPath:`path("${flightPath}")`}}>
@@ -101,10 +113,13 @@ export function CampusScenes() {
             <path fill="#347c68" d="M-17 21 -7 6 -3 12Z"/>
           </g>
         </g>
-      </svg>
+      </svg>}
     </div>
     <div className="ln-scene-tools" role="group" aria-label="홈 사진" title="학교를 주제로 만든 이미지">
-      <span aria-label={scenes[index][1]}>{String(index+1).padStart(2,"0")} / {String(scenes.length).padStart(2,"0")}</span>
+      <button type="button" data-kdn-bare aria-label="이전 사진" title="이전 사진" onClick={() => change(i=>(i+scenes.length-1)%scenes.length)}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+      </button>
+      <span title={scenes[index][1]} aria-label={scenes[index][1]}>{String(index+1).padStart(2,"0")} / {String(scenes.length).padStart(2,"0")}</span>
       {!reduced && <button type="button" data-kdn-bare onClick={() => pause(p=>!p)}
         aria-label={paused ? "자동 재생" : "일시 정지"} title={paused ? "자동 재생" : "일시 정지"}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={paused ? "M5 3 17 10 5 17Z" : "M5 4h3v12H5zM12 4h3v12h-3z"}/></svg>

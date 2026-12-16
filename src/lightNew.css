@@ -78,10 +78,10 @@ html[data-kd-theme="light-new"] .kdn-work-bar { background:#fff!important; backd
 /* 사진 위에는 진행 상태와 현재 시각만 강조한다. */
 html[data-kd-theme="light-new"] .kdl-bg,
 html[data-kd-theme="light-new"] .ln-start {
-  background:linear-gradient(92deg,rgba(6,32,27,.92) 0%,rgba(9,41,34,.70) 32%,rgba(9,30,28,.15) 76%,rgba(9,30,28,.1)),url('/images/light-new-hall.webp') center/cover no-repeat;
+  background:linear-gradient(92deg,rgba(6,32,27,.92) 0%,rgba(9,41,34,.70) 32%,rgba(9,30,28,.15) 76%,rgba(9,30,28,.1)),url('/images/kd-film-corridor.webp') center/cover no-repeat;
   background-color:#102f29;
 }
-html[data-kd-theme="light-new"] .kdl-bg {background-image:linear-gradient(90deg,#071e1beb,#092d23a6 43%,#071e1b29 82%),linear-gradient(0deg,#061714aa,transparent 20%,transparent 80%,#07211f66),url('/images/light-new-hall.webp');background-size:cover;background-position:center}
+html[data-kd-theme="light-new"] .kdl-bg {background-image:linear-gradient(90deg,#071e1beb,#092d23a6 43%,#071e1b29 82%),linear-gradient(0deg,#061714aa,transparent 20%,transparent 80%,#07211f66),url('/images/kd-film-corridor.webp');background-size:cover;background-position:center}
 html[data-kd-theme="light-new"] .kdl-copy h1 {font-family:Pretendard, "Malgun Gothic", sans-serif;letter-spacing:-.04em;font-weight:700}
 html[data-kd-theme="light-new"] .kdl .kdl-go { background:#006c56; border-radius:10px; color:white }
 html[data-kd-theme="light-new"] .kdl .kdl-go:hover { background:#00503f }
@@ -126,7 +126,7 @@ html[data-kd-theme="light-new"] .kdb-board .kdb-rail .now {color:#bbf4ad!importa
 @keyframes kdt-trail {from{opacity:0;stroke-dashoffset:30}to{opacity:1;stroke-dashoffset:0}}
 @keyframes kdt-wait {to{opacity:.44}}
 @media(max-width:760px) {
-  html[data-kd-theme="light-new"] .kdl-bg {background-image:linear-gradient(180deg,#0c2a24bd,#09251ba6 64%,#061b15cf),url('/images/light-new-hall.webp')}
+  html[data-kd-theme="light-new"] .kdl-bg {background-image:linear-gradient(180deg,#0c2a24bd,#09251ba6 64%,#061b15cf),url('/images/kd-film-corridor.webp')}
   html[data-kd-theme="light-new"] .ln-start .ln-flight {left:auto;right:0;bottom:103%;max-width:65%}
   html[data-kd-theme="light-new"] .kdl>.ln-flight {top:92px;left:auto;right:6%;width:26%}
   html[data-kd-theme="light-new"] .kdl .kdl-tools{gap:9px}

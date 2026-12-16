@@ -36,16 +36,22 @@ function memoryDb() {
   const rows = new Map([["kd_demo", {value: '{"n":1}'}]]);
   const snapshot = id => ({ id, exists: rows.has(id), data: () => rows.get(id) });
   const reads = [];
-  const query = (filters = []) => ({
+  const query = (filters = [], fields) => ({
     where(_, op, bound) {
       const test = { "<": id => id < bound, ">": id => id > bound, ">=": id => id >= bound }[op];
       assert.ok(test);
-      return query([...filters, test]);
+      return query([...filters, test], fields);
     },
+    select: (...mask) => query(filters, mask),
     async get() {
+      assert.ok(fields.includes("value") && !fields.includes("data"));
       const ids = [...rows.keys()].filter(id => filters.every(test => test(id)));
       reads.push(...ids);
-      return { docs: ids.map(snapshot) };
+      return { docs: ids.map(id => {
+        const data = Object.fromEntries(fields.filter(field => Object.hasOwn(rows.get(id), field))
+          .map(field => [field, rows.get(id)[field]]));
+        return { id, data: () => data };
+      }) };
     },
   });
   const col = {
@@ -56,9 +62,19 @@ function memoryDb() {
     },
   };
   const db = {
-    rows, reads, collection: () => col,
+    rows, reads, collection: () => col, fetches: [], active: 0, peak: 0, writes: 0,
+    async getAll(...refs) {
+      db.fetches.push(refs.map(ref => ref.id));
+      db.peak = Math.max(db.peak, ++db.active);
+      await new Promise(resolve => setImmediate(resolve));
+      db.active--;
+      return refs.map(ref => snapshot(ref.id)).reverse();
+    },
     bulkWriter: () => ({
-      set: async (ref, data) => {
+      count: 0,
+      async set(ref, data) {
+        assert.ok(++this.count <= 8);
+        db.writes++;
         if (db.fail) throw new Error("쓰기 실패");
         rows.set(ref.id, data);
       },
@@ -98,12 +114,77 @@ test("개별 쓰기 실패, 조각 누락, 색인 손상 시 완료 목록을 �
   await assert.rejects(runSnapshot(db), /처리 실패/);
   assert.equal(db.rows.has(index), false);
   db.fail = false;
+  db.writes = 0;
   db.rows.set("kd_demo_large", {chunked:true, chunks:2, batchId:"m"});
   await assert.rejects(runSnapshot(db), /조각/);
+  db.rows.set("kd_demo_large", {value:"not-json"});
+  await assert.rejects(runSnapshot(db), { message: "스냅샷 원본 자료 형식 오류" });
   db.rows.delete("kd_demo_large");
   db.rows.set(index, {value:"broken"});
   await assert.rejects(runSnapshot(db));
   assert.equal(db.rows.get(index).value,"broken");
+  assert.equal(db.writes, 0);
+});
+
+test("초기 쓰기 실패 시 남은 조각을 불러오지 않는다", async () => {
+  const db = memoryDb();
+  db.rows.set("kd_big", { chunked: true, chunks: 80, batchId: "new", byteLength: 80 });
+  for (let i = 0; i < 80; i++) {
+    db.rows.set("kd_big__chunk__new__" + String(i).padStart(4, "0"), { data: "YQ==" });
+  }
+  db.fail = true;
+  await assert.rejects(runSnapshot(db), /처리 실패/);
+  assert.equal(db.fetches.length, 3);
+  assert.ok(db.writes <= 24);
+  assert.ok(!db.rows.has("__snapindex__v2"));
+});
+
+test("이전 조각 본문을 읽지 않고 현행 조각만 한정된 동시성으로 복사하며 첨부 속성을 보존한다", async () => {
+  const db = memoryDb();
+  const key = "kd_attachment";
+  const manifest = { binary: true, encoding: "base64-binary", chunked: true, batchId: "live", chunks: 51,
+    byteLength: 51, size: 51, contentType: "application/pdf", fileName: "보고서.pdf", metadata: { year: 2026 } };
+  db.rows.set(key, manifest);
+  const ids = Array.from({ length: manifest.chunks }, (_, index) => {
+    const id = key + "__chunk__live__" + String(index).padStart(4, "0");
+    db.rows.set(id, { data: Buffer.from([index]).toString("base64"), index, key, batchId: "live", binary: true });
+    db.rows.set(id.replace("live", "old"), { get data() { throw new Error("이전 조각 본문 조회"); } });
+    return id;
+  });
+  const stages = [];
+  const { snapId } = await runSnapshot(db, { onProgress: stage => stages.push(stage) });
+  assert.deepEqual(stages, ["reading", "copying", "indexing"]);
+  assert.deepEqual(db.fetches.flat().sort(), ids);
+  assert.ok(db.fetches.every(batch => batch.length <= 8));
+  assert.equal(db.peak, 3);
+  assert.equal(db.writes, ids.length + 2);
+  const { snapOf, snapAt, ...saved } = db.rows.get(snapDocId(snapId, key));
+  assert.equal(snapOf, key);
+  assert.ok(snapAt);
+  assert.deepEqual(saved, manifest);
+  for (const id of ids) assert.deepEqual(db.rows.get(snapDocId(snapId, id)), db.rows.get(id));
+});
+
+test("조회 도중 누락·변경되거나 잘린 조각은 공개하지 않고 시도한 사본만 정리한다", async () => {
+  for (const damage of ["missing", "batch", "size", "empty"]) {
+    const db = memoryDb();
+    const { snapId } = await runSnapshot(db);
+    const prior = db.rows.get("__snapindex__v2").value;
+    db.rows.set("kd_big", { chunked: true, chunks: 26, batchId: "new", byteLength: 26 });
+    for (let i = 0; i < 26; i++) {
+      db.rows.set("kd_big__chunk__new__" + String(i).padStart(4, "0"), { data: "YQ==" });
+    }
+    await assert.rejects(runSnapshot(db, { onProgress(stage) {
+      if (stage !== "copying") return;
+      const id = "kd_big__chunk__new__0025";
+      if (damage === "missing") db.rows.delete(id);
+      if (damage === "batch") db.rows.set(id, { data: "YQ==", batchId: "old" });
+      if (damage === "size") db.rows.set(id, { data: "YWE=" });
+      if (damage === "empty") db.rows.set(id, { data: "" });
+    }}), /조각/);
+    assert.equal(db.rows.get("__snapindex__v2").value, prior);
+    assert.deepEqual([...db.rows.keys()].filter(key => key.startsWith("__snap__")), [snapDocId(snapId, "kd_demo")]);
+  }
 });
 
 test("스냅샷 조회 단계에서 계정·증빙 원본과 과거 사본을 제외하되 인접 자료는 모두 읽는다", async () => {

@@ -1,6 +1,7 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import { getUiMode } from "./uiMode.js";
+import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
@@ -72,6 +73,7 @@ function checkWithRoster(rows, people) {
   });
 }
 
+const UNREGISTERED = "나이스 미등록";
 async function exportCheck(fileName, rows) {
   const mod = await import("xlsx-js-style");
   const XLSX = mod.default?.utils ? mod.default : mod;
@@ -82,7 +84,7 @@ async function exportCheck(fileName, rows) {
   for (let r = range.s.r; r <= range.e.r; r += 1) for (let c = range.s.c; c <= range.e.c; c += 1) {
     const cell = ws[XLSX.utils.encode_cell({ r, c })]; if (!cell) continue;
     const st = r > 0 ? String(rows[r - 1][15] || "") : "";
-    const bad = r > 0 && st && st !== "일치";
+    const bad = r > 0 && st && st !== "일치" && st !== UNREGISTERED;
     cell.s = { alignment: { vertical: "center", horizontal: c === 8 || c === 13 || c === 15 ? "left" : "center", wrapText: true }, border: ["top", "bottom", "left", "right"].reduce((o, k) => ({ ...o, [k]: { style: "thin", color: { rgb: "D5D3CE" } } }), {}),
       font: r === 0 ? { bold: true } : bad && c === 15 ? { bold: true, color: { rgb: "B42318" } } : undefined,
       fill: r === 0 ? { fgColor: { rgb: c >= 10 && c <= 14 ? "E3ECFA" : c >= 5 && c <= 9 ? "FCE9DC" : "F3F2EF" } } : bad ? { fgColor: { rgb: "FFF6E5" } } : undefined };
@@ -106,6 +108,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [cls, setCls] = useState("");
   const [clsPrinting, setClsPrinting] = useState(false);
   const modern = getUiMode() === "light-new";
+  const [summary, setSummary] = useState(false);
   const [compareMode,setCompareMode] = useState(false);
   const listRef = useRef(null);
   const activitySelect = useRef(null);
@@ -486,7 +489,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       rows.push([s.grade, s.cls, s.no, s.neisName || s.name, f?.name || "",
         neisDot(f?.start), neisDot(f?.end), f?.area || "", f?.content || "", f ? f.hours : "",
         neisDot(n?.start), neisDot(n?.end), n?.area || "", n?.content || "", n ? n.hours : "",
-        compared ? (l.status === "ok" ? "일치" : notes.join(", ")) : ""]);
+        !compared || s.noNeis ? UNREGISTERED : l.status === "ok" ? "일치" : notes.join(", ")]);
     }));
     return rows;
   };
@@ -550,7 +553,16 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
 
   return <div className="kvc">
     <style>{CSS}</style>
-    {modern && loaded && !loadFailed && <VolunteerPrint year={year} view={shownView} picked={picked} lines={lineItems} forms={doc.forms} neis={doc.neis} compared={two} todo={todo}/>}
+    {modern && loaded && !loadFailed && summary && shownView === "students" ?
+      <VolunteerSummary year={year} grade={grade} cls={cls} students={classStudents} hasNeis={neisClassSet.has(`${grade}-${cls}`)}
+        onClose={() => setSummary(false)} onPick={key => {
+          setSummary(false);
+          if (!shown.some(s => s.key === key)) { setQuery(""); setIssueFilter(""); }
+          setPickKey(key);
+          setCompareMode(false);
+          requestAnimationFrame(() => listRef.current?.closest(".kvc-main")?.querySelector(".kvc-sheet")?.scrollIntoView({block:"nearest"}));
+        }}/> :
+      modern && loaded && !loadFailed && <VolunteerPrint year={year} view={shownView} picked={picked} lines={lineItems} forms={doc.forms} neis={doc.neis} compared={two} todo={todo}/>}
     <div className="kvc-bar">
       <div className="kvc-tabs" role="tablist" aria-label="봉사활동 보기">
         {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" title={k === "neis" ? neisTitle : undefined} aria-selected={shownView === k} onClick={() => setView(k)}>{label}{n != null && !loadFailed && <em className={n ? `t-${tone}` : ""}>{n}</em>}</button>)}
@@ -585,7 +597,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       : loadFailed ? <div className="kvc-empty" role="alert"><AlertTriangle size={20} /><b>봉사활동 자료를 불러오지 못했어요.</b><span>저장된 자료는 그대로예요. 인터넷 연결을 확인하고 다시 불러와 주세요.</span><button type="button" data-kdn-bare className="kvc-btn is-main" onClick={() => setReload(n => n + 1)}><RotateCcw size={15} /> 다시 불러오기</button></div>
       : shownView === "students" ? <div className="kvc-main">
         <aside className="kvc-side">
-          {modern && <div className="kvc-roster-title"><strong>{grade}학년 {cls}반</strong><span>{shown.length} / {classStudents.length}명</span></div>}
+          {modern && <div className="kvc-roster-title"><strong>{grade}학년 {cls}반</strong><span>{shown.length} / {classStudents.length}명</span>
+            <button type="button" data-kdn-bare aria-haspopup="dialog" disabled={!classStudents.length} onClick={() => setSummary(true)}>학급 요약</button>
+          </div>}
           <label className="kvc-search"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="이름 · 번호" aria-label="학생 찾기" /></label>
           <label className={`kvc-only${issueFilter ? " is-on" : ""}`}><AlertTriangle size={13} /><select value={issueFilter} onChange={e => setIssueFilter(e.target.value)} aria-label="거르기">
             <option value="">전체 학생 ({classStudents.length})</option>
@@ -768,7 +782,7 @@ const fillPrintWindow = async (win, title, sub, css, body) => {
 function printResult(title, rows, compared) {
   const win = openPrintWindow(title); if (!win) return;
   const byCls = new Map(); rows.forEach(r => { const k = `${r[0]}-${r[1]}`; if (!byCls.has(k)) byCls.set(k, []); byCls.get(k).push(r); });
-  const isBad = r => compared && r[15] && r[15] !== "일치";
+  const isBad = r => compared && r[15] && r[15] !== "일치" && r[15] !== UNREGISTERED;
   const wrapArea = v => esc(v).replace(/·/g, "·<wbr>");
   const diff = (r, k) => isBad(r) && String(r[15]).includes(ISSUE_LABEL[k]);
   const cellOf = (r, fv, nv, k, fmt = esc) => {
@@ -780,24 +794,26 @@ function printResult(title, rows, compared) {
   const sections = [...byCls].sort((a, b) => Number(a[1][0][1]) - Number(b[1][0][1])).map(([, list]) => {
     const studs = []; list.forEach(r => { const last = studs[studs.length - 1]; if (last && last.no === r[2]) last.rows.push(r); else studs.push({ no: r[2], name: r[3], rows: [r] }); });
     const badLines = list.filter(isBad).length, badStuds = studs.filter(st => st.rows.some(isBad)).length;
-    const cols = compared ? 7 : 6;
+    // 일부 반만 올린 학년에서는 나이스 미등록을 0시간이나 일치로 판정하지 않는다.
+    const paired = compared && list[0][15] !== UNREGISTERED;
+    const cols = paired ? 7 : 5;
     const blocks = studs.map(st => {
       const nb = st.rows.filter(isBad).length;
       const sf = st.rows.reduce((n, r) => n + (Number(r[9]) || 0), 0), sn = st.rows.reduce((n, r) => n + (Number(r[14]) || 0), 0);
-      const head = `<tr class="sh${nb ? " is-bad" : ""}"><th colspan="${cols}"><span class="who"><b>${esc(st.no)}번</b> ${esc(st.name)}</span><span class="sum">확인서 <b>${sf}시간</b>${compared ? ` · 나이스 <b>${sn}시간</b>` : ""}</span>${compared ? `<span class="chip ${nb ? "bad" : "ok"}">${nb ? `불일치 ${nb}줄` : "모두 일치"}</span>` : ""}</th></tr>`;
-      const body = st.rows.map(r => `<tr class="${isBad(r) ? "bad" : ""}"><td class="d">${cellOf(r, r[5], r[10], "start")}</td><td class="d">${cellOf(r, r[6], r[11], "end")}</td><td class="a">${cellOf(r, r[7], r[12], "area", wrapArea)}</td><td class="c">${cellOf(r, r[8], r[13], "content")}</td><td class="h">${r[9] === "" ? "<span class=\"mu\">–</span>" : esc(r[9])}</td>${compared ? `<td class="h n">${r[14] === "" ? "<span class=\"mu\">–</span>" : esc(r[14])}</td><td class="st">${isBad(r) ? esc(r[15]).replace(/, /g, "<br>") : "일치"}</td>` : ""}</tr>`).join("");
+      const head = `<tr class="sh${nb ? " is-bad" : ""}"><th colspan="${cols}"><span class="who"><b>${esc(st.no)}번</b> ${esc(st.name)}</span><span class="sum">확인서 <b>${sf}시간</b>${paired ? ` · 나이스 <b>${sn}시간</b>` : ""}</span>${paired ? `<span class="chip ${nb ? "bad" : "ok"}">${nb ? `불일치 ${nb}줄` : "모두 일치"}</span>` : ""}</th></tr>`;
+      const body = st.rows.map(r => `<tr class="${isBad(r) ? "bad" : ""}"><td class="d">${cellOf(r, r[5], r[10], "start")}</td><td class="d">${cellOf(r, r[6], r[11], "end")}</td><td class="a">${cellOf(r, r[7], r[12], "area", wrapArea)}</td><td class="c">${cellOf(r, r[8], r[13], "content")}</td><td class="h">${r[9] === "" ? "<span class=\"mu\">–</span>" : esc(r[9])}</td>${paired ? `<td class="h n">${r[14] === "" ? "<span class=\"mu\">–</span>" : esc(r[14])}</td><td class="st">${isBad(r) ? esc(r[15]).replace(/, /g, "<br>") : "일치"}</td>` : ""}</tr>`).join("");
       return `<tbody class="stu">${head}${body}</tbody>`;
     }).join("");
-    return `<section><h2>${list[0][0]}학년 ${list[0][1]}반<span class="m">${studs.length}명</span>${compared ? `<span class="m ${badStuds ? "bad" : "ok"}">${badStuds ? `불일치 학생 ${badStuds}명 · ${badLines}줄` : "모두 일치"}</span>` : ""}</h2><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:10%"><col>${compared ? `<col style="width:6.5%"><col style="width:6.5%"><col style="width:13%">` : `<col style="width:8%">`}</colgroup><thead><tr><th>시작일</th><th>종료일</th><th>영역</th><th>봉사활동 내용</th>${compared ? `<th class="kf">확인서<br>시간</th><th class="kn">나이스<br>시간</th><th>점검</th>` : `<th>시간</th>`}</tr></thead>${blocks}</table></section>`;
+    return `<section><h2>${list[0][0]}학년 ${list[0][1]}반<span class="m">${studs.length}명</span>${paired ? `<span class="m ${badStuds ? "bad" : "ok"}">${badStuds ? `불일치 학생 ${badStuds}명 · ${badLines}줄` : "모두 일치"}</span>` : `<span class="m">${UNREGISTERED}</span>`}</h2><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:10%"><col>${paired ? `<col style="width:6.5%"><col style="width:6.5%"><col style="width:13%">` : `<col style="width:8%">`}</colgroup><thead><tr class="section-name"><th colspan="${cols}">${esc(list[0][0])}학년 ${esc(list[0][1])}반 · ${paired ? "확인서와 나이스 대조" : UNREGISTERED}</th></tr><tr><th>시작일</th><th>종료일</th><th>영역</th><th>봉사활동 내용</th>${paired ? `<th class="kf">확인서<br>시간</th><th class="kn">나이스<br>시간</th><th>점검</th>` : `<th>시간</th>`}</tr></thead>${blocks}</table></section>`;
   }).join("");
   const css = `@page{size:A4 landscape;margin:9mm}section{break-after:page}section:last-child{break-after:auto}
 h2{display:flex;align-items:baseline;gap:10px;margin:4px 0 10px;font-size:20px;font-weight:800}h2 .m{padding:2px 10px;border:1px solid #d9d6cf;border-radius:7px;font-size:13px;font-weight:700;color:#3d4250}h2 .m.bad{border-color:#f0b4ad;background:#fff4f2;color:#b42318}h2 .m.ok{border-color:#a9dcc0;background:#f1faf4;color:#13804f}
 table{table-layout:fixed}th,td{word-break:keep-all;overflow-wrap:break-word;line-height:1.45}
-thead th{padding:7px 6px;background:#f3f2ef;font-size:12.5px;color:#3d4250}thead th.kf{background:#e8f0fd;color:#1f4f99}thead th.kn{background:#e6f4f1;color:#0f5f58}
+thead .section-name th{text-align:left;background:#e7f2ef;color:#154b42}thead th{padding:7px 6px;background:#f3f2ef;font-size:12.5px;color:#3d4250}thead th.kf{background:#e8f0fd;color:#1f4f99}thead th.kn{background:#e6f4f1;color:#0f5f58}
 tbody.stu{break-inside:avoid}tbody.stu tr.sh th{padding:7px 10px;border-top:2px solid #17181d;background:#f7f6f3;text-align:left;font-size:13px;font-weight:600;color:#3d4250}
 tr.sh .who{font-size:15px;color:#17181d;margin-right:14px}tr.sh .who b{font-weight:800}tr.sh .sum b{color:#17181d;font-variant-numeric:tabular-nums}tr.sh .chip{float:right;padding:1px 10px;border-radius:99px;font-size:12.5px;font-weight:800}tr.sh .chip.ok{background:#e3f5ea;color:#13804f}tr.sh .chip.bad{background:#fde3df;color:#b42318}
 tr.sh.is-bad th{background:#fff4f2}
-td{padding:6px 6px;font-size:12.5px}td.d{white-space:nowrap;font-variant-numeric:tabular-nums}td.c{text-align:left}td.h{font-weight:800;font-size:13px}td.h.n{color:#0f5f58}
+td{padding:4px 6px;font-size:12.5px}td.d{white-space:nowrap;font-variant-numeric:tabular-nums}td.c{text-align:left}td.h{font-weight:800;font-size:13px}td.h.n{color:#0f5f58}
 td.st{font-size:12px;color:#13804f;font-weight:700}tr.bad td.st{color:#b42318;font-weight:800}tr.bad td{background:#fff7f6}
 td .nv{display:block;margin-top:4px;padding-top:3px;border-top:1px dashed #a9d3d6;color:#0b5f66;font-weight:700}td .nv em{font-style:normal;margin-right:4px;padding:0 5px;border-radius:4px;background:#dff1f2;font-size:11px}td .nv b{padding:0 6px;border:1px dashed #d97706;border-radius:4px;color:#a15c07;background:#fff7e6}
 .mu{color:#8a8f99}`;
@@ -844,7 +860,13 @@ section.one .no{display:inline-block;margin-bottom:6px;padding:2px 10px;border-r
 table.meta{margin:0 0 10px;font-size:14px}table.meta th{width:86px;background:#f3f1ec;color:#3d4250;font-size:13px}table.meta td.fn{text-align:left;font-weight:700;word-break:break-all}table.meta td.pgno{width:70px;font-weight:800}
 table.meta td.st{text-align:left;line-height:1.9}table.meta td.st span{display:inline-block;margin:0 14px 0 0;white-space:nowrap}table.meta td.st b{color:#c2410c;font-weight:700}
 .photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:205mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}.note{color:#8a8f99;font-size:12px;margin:4px 0}
-@media print{.bar{display:none}body{padding:0}}`;
+@media print{
+  .bar{display:none}body{padding:0}
+  section.one{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:274mm}
+  section.one .photo{min-height:0;position:relative}
+  section.one .photo .pg:not(.head){position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;border:0}
+  section.one .photo .pg.head{max-height:90%;object-fit:contain}
+}`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${list.length ? sections.join("") : "<p>이 반 학생이 들어 있는 확인서가 없어요.</p>"}</body></html>`;
   win.document.open(); win.document.write(html); win.document.close();
   const imgsIn = [...win.document.images];

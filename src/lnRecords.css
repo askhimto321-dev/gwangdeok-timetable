@@ -729,3 +729,100 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     }
   }
 }
+
+/* 생기부에서는 작성 방식과 이동할 업무를 구분하고 본문부터 읽을 수 있게 배치합니다. */
+@media screen {
+  html:root[data-kd-theme="light-new"] body .kdn-app .krw[data-record-tab]:not([data-record-tab="volunteer"],[data-record-tab="club"]) {
+    & .krw-head.is-top {border:0!important;border-bottom:1px solid #bdcdd6!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+    & .krw-head .krw-tabs {gap:4px;padding:0;border:0;background:none!important}
+    & .krw-head .krw-tabs button {padding:10px 12px;border:0;border-radius:0;background:none!important}
+    & .krw-head .krw-tabs button[aria-selected=true] {color:#006854!important;box-shadow:inset 0 -3px #006854!important;background:none!important}
+    & .krw-head .krw-tabs button b {font-size:15px}
+    & .krw-opts :is(.krw-check,.krw-std-btn,.krw-help-btn) {border:0;background:transparent!important;box-shadow:none!important;color:#415c70;border-radius:5px}
+    & .krw-opts .krw-check.is-on {color:var(--rec-green)}
+    & .krw-opts :is(.krw-check,.krw-std-btn,.krw-help-btn):hover {background:#e1ecef!important}
+    & .krw-views {background:#e6edf1;box-shadow:none;border:0;border-radius:8px}
+    & .krw-views button {font-size:14px;min-height:32px;border-radius:6px}
+    & .krw-operations {display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:100%;margin-left:auto}
+    & .krw-saved-state {display:inline-flex;align-items:center;margin-right:3px}
+    & .krw-operations .krw-btn.pri:not(:disabled) {background:var(--rec-green)!important}
+    & .krw-operations .krw-btn.pri:disabled {color:#496170!important;background:#edf3f5!important;border-color:#d9e2e6!important;opacity:1}
+    & .krw-operations .krw-menu:first-child button.sec .lb {display:inline}
+    & .krw-operations button.krw-btn.sec {padding:0 7px}
+    & .krw-operations button.krw-btn.sec.ico[aria-label="지우기"] {color:#943b31;border-color:#e9d4cf}
+    & .krw-filter {gap:2px;align-items:center}
+    & .krw-filter button {border:0;border-radius:5px;min-height:30px;padding:0 6px;background:transparent;gap:4px}
+    & .krw-filter button[aria-pressed=true] {background:#e1f2ed!important;color:#006450!important}
+    & .krw-filter button em {padding:0;background:transparent!important;color:inherit!important}
+    & .krw-filter button:hover {background:#edf3f6}
+    & .krw-search-position .krw-find.is-inline {width:162px;min-width:0;min-height:32px;padding-inline:8px;border-radius:7px}
+    & .krw-list .krw-status-labels>b + b {border-left:1px solid #c4d2d9}
+    & .krw-list .krw-status-labels>b {width:100%}
+    & .krw-operations .krw-btn .lb {white-space:nowrap}
+    & .krw-focus button::before {display:none}
+    & .krw-find.is-inline input {min-width:0;width:100%}
+    & .krw-dupbar {border:0;border-left:3px solid #d9902a;border-radius:4px;box-shadow:none;padding:2px 8px;background:#fff5df}
+    & .krw-dupbar>div {gap:4px 10px}
+    & .krw-dupbar button {display:flex;align-items:center;gap:3px;width:auto;border:0;background:none;color:#844109;font-size:13px;padding:0 2px}
+    & .krw-dupbar button:hover {text-decoration:underline}
+    & .krw-list[data-homeroom] {--columns:35px minmax(0,1fr) 97px}
+    & .krw-list .krw-columns, & .krw-list>button {border-color:#bfced7}
+    & .krw-list .krw-columns span:nth-child(2), & .krw-list>button .nm {border-inline-color:#c4d2d9;font-size:13px}
+    & .krw-list>button:not(.is-on):nth-child(odd):not(:hover) {background:#f7fafb}
+    & .krw-list[data-homeroom] :is(.krw-status-labels,.krw-status) {display:grid;grid-template-columns:1fr 1fr 1fr;justify-items:center;align-items:center;gap:0;padding:3px 0;font-size:13px}
+    & .krw-list[data-homeroom] .krw-status-labels b {font-weight:650}
+    & .krw-list[data-homeroom] .krw-status .fill {width:auto;font-size:13px;color:#315870}
+    & .krw-list[data-homeroom] .krw-status .krw-dot {grid-column:2}
+    & .krw-list>button:is(.is-on,.is-on:hover) {box-shadow:inset 3px 0 var(--rec-green);color:#004e41;background:#dff4ed}
+    & .krw-pane {gap:7px;padding:10px}
+    & .krw-pane .krw-hope {font-size:13px;padding:2px 9px;border-radius:6px}
+    & .krw-pane .krw-dupnote {padding:4px 8px;border:0;border-left:3px solid #d9902a;border-radius:4px;background:#fff7e5}
+    & .krw-focus {padding:0;gap:0;border-radius:6px;border:1px solid #c1d0d9;background:#f8fafb}
+    & .krw-focus button {border:0;border-radius:0;padding:7px 9px;text-align:left}
+    & .krw-focus button+button {border-left:1px solid #c1d0d9}
+    & .krw-focus button[aria-selected="true"] {background:#e7f4f0!important;color:#005a47;box-shadow:inset 0 -3px #00705b!important}
+    & .krw-pane .krw-field textarea {min-height:172px;max-height:32dvh;padding:10px 12px;line-height:1.72;font-size:16px;border-radius:6px}
+    & .krw-pane .krw-field textarea:focus {max-height:none;height:clamp(185px,32dvh,330px)}
+    & .krw-pane .krw-evbox {border-radius:7px;padding:8px}
+    & .krw-split.has-side .krw-side {gap:7px;scrollbar-width:thin}
+    & .krw-side-tabs button {min-height:32px}
+    & .krw-area {gap:0;grid-template-columns:minmax(0,1fr)}
+    & .krw-area .krw-seg {padding:5px;gap:4px;box-shadow:none;border-radius:8px;margin-bottom:7px}
+    & .krw-area .krw-seg button {border-radius:5px;padding:5px 10px}
+    & .krw-area .krw-field {gap:5px;padding:8px 12px;box-shadow:none;border-radius:0;border:1px solid #c5d3db;border-bottom:0}
+    & .krw-area .krw-field:last-child {border-bottom:1px solid #c5d3db}
+    & .krw-area .krw-field:focus-within {background:#f1faf7}
+    & .krw-area .krw-field::before {display:none}
+    & .krw-area .krw-field textarea {field-sizing:content;min-height:56px;max-height:32dvh;line-height:1.6;font-size:15px;padding:7px 10px;border-radius:6px}
+    & .krw-area .krw-field-hd {gap:5px}
+    & .krw-area .krw-ok {margin:0;font-size:12px}
+    & .krw-table-wrap:has(.krw-grid) {max-height:max(328px,calc(100dvh - 362px));border-radius:8px}
+    & .krw-grid tbody tr>:is(td,th) {padding:6px 8px!important;border-color:#bfcfd8!important}
+    & .krw-grid textarea {padding:6px 8px;border-radius:6px;font-size:15px!important}
+    & .krw-grid th.nm b {overflow-wrap:anywhere;word-break:keep-all}
+    @media(min-width:1161px) {
+      & .krw-split.has-side .krw-side {max-height:max(285px,calc(100dvh - 335px))}
+      &[data-record-tab="subject"] .krw-split.has-side .krw-side {max-height:max(265px,calc(100dvh - 377px))}
+      & .krw-list {max-height:max(286px,calc(100dvh - 280px))}
+    }
+    @media(max-width:960px) {
+      & .krw-head .krw-tabs button {padding:7px 4px}
+      & .krw-head .krw-tabs button b {font-size:14px}
+      & .krw-head .krw-tabs {gap:2px}
+      & .krw-operations {justify-content:flex-start;margin-left:0}
+      & .krw-split.has-side .krw-side {margin-bottom:64px}
+      & .krw-filter {justify-content:space-between}
+      & .krw-dupbar {flex-wrap:nowrap;padding:3px 6px}
+      & .krw-dupbar span {font-size:12.5px}
+    }
+  }
+}
+
+/* 작은 화면에서는 일정 창을 본문 흐름에 놓아 입력칸이나 학생 선택을 가리지 않습니다. */
+@media screen and (max-width:1160px) {
+  html[data-kd-theme="light-new"] .kdn-app:has(.krw[data-record-tab]:not([data-record-tab="volunteer"],[data-record-tab="club"])) > .kdp-dock {
+    position:static;width:100%!important;border:0;box-shadow:none;border-radius:0;
+    & .kdp-dock-hd {padding-inline:16px;gap:8px}
+    & .kdp-dock-hd svg:last-child {transform:rotate(180deg)}
+  }
+}

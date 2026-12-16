@@ -59,13 +59,40 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   // 둘러보기는 저절로 열지 않아요(다른 안내 팝업과 겹치지 않게). 위쪽 '둘러보기' 단추로 열어요.
   useEffect(() => { if (!focus && firstRef.current) setFocus(firstRef.current); });
   const today = isoOf(new Date());
-  useEffect(() => { let on = true; setData(null); readStorage(key, EMPTY).then(v => { if (!on) return; const d = { ...EMPTY, ...(v || {}) }; let mem = null; try { mem = JSON.parse(localStorage.getItem(`kd_kpa_nav:${key}`) || "null"); } catch { mem = null; } setHist([]); setUiRaw(mem?.ui || {}); if (mem?.focus) setFocus(mem.focus); setData(d); setStep(mem?.step && Object.keys(d.students || {}).length ? mem.step : (Object.keys(d.students || {}).length ? "status" : "upload")); }); return () => { on = false; }; }, [key]);
-  useEffect(() => { if (!data || !step) return; try { localStorage.setItem(`kd_kpa_nav:${key}`, JSON.stringify({ step, focus, ui })); } catch { /* 저장소를 못 쓰면 기억하지 않아요 */ } }, [key, data, step, focus, ui]);
+  const [retryLoad, setRetryLoad] = useState(0);
+  const [readError, setReadError] = useState(false);
+  const activeKey = useRef(null);
+  useEffect(() => {
+    let on = true;
+    setData(null);
+    setReadError(false);
+    readStorage(key, EMPTY, { throwOnError: true }).then(v => {
+      if (!on) return;
+      const d = { ...EMPTY, ...(v || {}) };
+      let mem = null;
+      try { mem = JSON.parse(localStorage.getItem(`kd_kpa_nav:${key}`) || "null"); } catch {}
+      activeKey.current = key;
+      setHist([]);
+      setUiRaw(mem?.ui || {});
+      setFlt("all");
+      setFocus(mem?.focus || "");
+      setData(d);
+      setStep(Object.keys(d.students || {}).length ? (mem?.step || "status") : "upload");
+    }).catch(() => { if (on) setReadError(true); });
+    return () => { on = false; activeKey.current = null; };
+  }, [key, retryLoad]);
+  useEffect(() => { if (activeKey.current !== key || !data || !step) return; try { localStorage.setItem(`kd_kpa_nav:${key}`, JSON.stringify({ step, focus, ui })); } catch { /* 저장소를 못 쓰면 기억하지 않아요 */ } }, [key, data, step, focus, ui]);
   useEffect(() => { if (pendingY.current == null) return; const y = pendingY.current; pendingY.current = null; requestAnimationFrame(() => window.scrollTo?.({ top: y, behavior: "smooth" })); });
   const save = async (fn, msg) => {
-    const result = await updateStorage(key, EMPTY, cur => fn({ ...EMPTY, ...(cur || {}) }));
-    if (result?.ok === false) { showToast(result.error || "저장하지 못했어요.", "error"); return false; }
-    setData({ ...EMPTY, ...(result?.value || {}) }); if (msg) showToast(msg, "success"); return true;
+    if (activeKey.current !== key) return false;
+    const result = await updateStorage(key, EMPTY, cur => fn({ ...EMPTY, ...(cur || {}) }), { requireLoaded: true })
+      .catch(error => ({ ok: false, error: error?.message }));
+    if (!result?.ok) { showToast(result?.error || "저장하지 못했습니다. 다시 시도해 주세요.", "error"); return false; }
+    if (activeKey.current === key) {
+      setData({ ...EMPTY, ...result.value });
+      if (msg) showToast(msg, "success");
+    }
+    return true;
   };
   const by = actor?.name || actor?.id || "교사";
   const resolveName = useMemo(() => { const map = new Map(); Object.entries(roster || {}).forEach(([sid, s]) => { const n = String(s?.name || "").trim(); if (!n) return; map.set(n, map.has(n) ? "" : sid); }); return n => map.get(String(n || "").trim()) || ""; }, [roster]);
@@ -97,7 +124,8 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   useEffect(() => {
     if (compact && data) onView?.(step==="plan"?"plan":step==="status"&&ui.sview==="matrix"?"matrix":"prevent");
   }, [compact, step, ui.sview, !!data, onView]);
-  if (!data) return <div className="kpa"><style>{CSS}</style><p className="nil"><Loader2 size={15} className="spin" /> 불러오는 중이에요.</p></div>;
+  if (readError) return <div className="kpa" role="alert"><style>{CSS}</style>출결 자료를 불러오지 못했습니다. <button type="button" className="kpa-btn" onClick={()=>setRetryLoad(n=>n+1)}>다시 불러오기</button></div>;
+  if (!data || activeKey.current !== key) return <div className="kpa"><style>{CSS}</style><p className="nil"><Loader2 size={15} className="spin" /> 불러오는 중이에요.</p></div>;
   const nameOf = sid => data.students[sid]?.name || roster?.[sid]?.name || sid;
   const label = sid => `${Number(sid.slice(1, 3))}-${Number(sid.slice(3, 5))} ${nameOf(sid)}`;
   const info = {};
@@ -661,7 +689,16 @@ function printGuides({ cards, label, year, sem }) {
 // ── ③ 출결 입력: 남은 등교일 표(학생 × 날짜) + 고른 학생 큰 달력 ──
 const CYCLE = [null, { kind: "미인정결석" }, { kind: "질병결석" }, { kind: "출석인정결석" }];
 function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label, days, off, today, by, focus, setFocus, showToast, weeklyCache = {} }) {
-  const sel = focus, setSel = setFocus;
+  const [query, setQuery] = useState("");
+  const [room, setRoom] = useState("");
+  const [order, setOrder] = useState("sid");
+  const rooms = [...new Set(sids.map(sid => Number(sid.slice(1,3))))].sort((a,b)=>a-b);
+  const keyword = query.trim().toLowerCase();
+  const matches = ids.filter(sid => (!room || Number(sid.slice(1,3)) === Number(room)) &&
+    (!keyword || (sid+" "+label(sid)).toLowerCase().includes(keyword)));
+  if (order === "sid") matches.sort();
+  const sel = matches.includes(focus) ? focus : matches[0] || focus, setSel = setFocus;
+  const calendar = useRef(null);
   const [pick, setPick] = useState(null); // { sid, iso }
   // 고른 날: 오늘이 아닌 날을 눌러도 표·달력·요일별 시간표에 어느 날을 보고 있는지 표시해요
   const [selDay, setSelDay] = useState("");
@@ -669,39 +706,71 @@ function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label,
   const attRef = useRef(null);
   useEffect(() => { const box = attRef.current; if (!box) return; const th = box.querySelector("thead th.sel") || box.querySelector("thead th.today"); if (!th) return; const st = box.querySelector("th.st"); const left = th.offsetLeft - (st?.offsetWidth || 0) - 120; if (left > box.scrollLeft + box.clientWidth - 200 || left < box.scrollLeft) box.scrollTo({ left: Math.max(0, left), behavior: "smooth" }); }, [selDay, days.length]);
   const openDay = (sid, iso) => { setSelDay(iso); setPick({ sid, iso }); };
-  const setEntry = (sid, iso, entry) => save(v => { const abs = { ...(v.absences || {}) }; const mine = { ...(abs[sid] || {}) }; if (entry) mine[iso] = { ...entry, by, at: new Date().toISOString(), src: "web" }; else delete mine[iso]; abs[sid] = mine; return { ...v, absences: abs }; });
+  const patchEntry = (v, sid, iso, entry) => { const abs = { ...(v.absences || {}) }; const mine = { ...(abs[sid] || {}) }; if (entry) mine[iso] = { ...entry, by, at: new Date().toISOString(), src: "web" }; else delete mine[iso]; abs[sid] = mine; return { ...v, absences: abs }; };
   // 날짜별 시간표 변경(교체·보강 등): 그 학생(원하면 같은 반 모두)의 그날 시간표를 따로 저장해요
   const baseOf = sid => data.weekly?.[sid] || weeklyCache[sid] || {};
   const dayListOf = (sid, iso) => { const o = data.dayTT?.[sid]?.[iso]; return Array.isArray(o) ? o : (baseOf(sid)[WD[dateOf(iso).getDay()]] || []); };
-  const saveDayTT = (sid, iso, list, withClass) => save(v => {
-    const all = { ...(v.dayTT || {}) }; const before = dayListOf(sid, iso);
-    const put = (x, l0) => { const l = [...l0]; while (l.length && !l[l.length - 1]) l.pop(); const mine = { ...(all[x] || {}) }; const o = baseOf(x)[WD[dateOf(iso).getDay()]] || []; const same = Math.max(l.length, o.length) === 0 || Array.from({ length: Math.max(l.length, o.length) }, (_, i) => (l[i] || "") === (o[i] || "")).every(Boolean); if (same) delete mine[iso]; else mine[iso] = l; all[x] = mine; };
-    put(sid, list);
-    if (withClass) { const changed = list.map((x, i) => ((x || "") !== (before[i] || "") ? i : -1)).filter(i => i >= 0); sids.filter(x => x !== sid && x.slice(0, 3) === sid.slice(0, 3)).forEach(x => { const l = [...dayListOf(x, iso)]; changed.forEach(i => { while (l.length <= i) l.push(""); l[i] = list[i] || ""; }); put(x, l); }); }
-    return { ...v, dayTT: all };
+  // 출결과 해당 날짜의 시간표 수정을 한 번에 반영한다. 같은 반은 바뀐 교시만 덮어쓴다.
+  const saveDay = (sid, iso, entry, timetable) => save(v => {
+    const updated = patchEntry(v, sid, iso, entry);
+    if (!timetable) return updated;
+    const {list, withClass} = timetable;
+    const all = { ...v.dayTT };
+    const changed = list.map((value, i) => (value !== (dayListOf(sid, iso)[i] || "") ? i : -1)).filter(i => i >= 0);
+    const wd = WD[dateOf(iso).getDay()];
+    const targets = withClass ? sids.filter(x => x.slice(0,3) === sid.slice(0,3)) : [sid];
+    for (const x of targets) {
+      const original = (v.weekly?.[x] || weeklyCache[x] || {})[wd] || [];
+      const mine = { ...all[x] };
+      const next = [...(mine[iso] || original)];
+      for (const i of changed) {
+        while (next.length <= i) next.push("");
+        next[i] = list[i] || "";
+      }
+      while (next.length && !next.at(-1)) next.pop();
+      if (Array.from({length:Math.max(next.length,original.length)},(_,i)=>(next[i]||"")===(original[i]||"")).every(Boolean)) delete mine[iso];
+      else mine[iso] = next;
+      all[x] = mine;
+    }
+    return { ...updated, dayTT: all };
+  }, "출결과 시간표를 저장했습니다.");
+  const cycle = (sid, iso) => save(v => {
+    const e = v.absences?.[sid]?.[iso];
+    const i = e ? CYCLE.findIndex(c => c && c.kind === e.kind) : 0;
+    const nextE = CYCLE[(Math.max(0, i) + 1) % CYCLE.length];
+    return patchEntry(v, sid, iso, nextE ? { ...nextE, periods: [] } : null);
   });
-  const cycle = (sid, iso) => { const e = data.absences?.[sid]?.[iso]; const i = e ? CYCLE.findIndex(c => c && c.kind === e.kind) : 0; const nextE = CYCLE[(Math.max(0, i) + 1) % CYCLE.length]; setEntry(sid, iso, nextE ? { ...nextE, periods: [] } : null); };
+  useEffect(() => { if (attRef.current) attRef.current.scrollTop = 0; }, [query, room, order, flt]);
   const weeks = []; days.forEach(iso => { const d = dateOf(iso); const monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoOf(monday); const w = weeks.find(x => x.k === k); if (w) w.days.push(iso); else weeks.push({ k, days: [iso] }); });
   const mark = e => { if (!e) return ""; const eff = absenceEffect(e); if (/출석인정/.test(e.kind || "")) return "인"; if (eff.whole) return /질병/.test(e.kind) ? "병" : "결"; if (eff.periods.length) return `${eff.periods[0]}~${eff.periods[eff.periods.length - 1]}`; return ""; };
   const cls = e => { if (!e) return ""; const eff = absenceEffect(e); return /출석인정/.test(e.kind || "") ? "ack" : eff.whole ? "abs" : eff.periods.length ? "part" : ""; };
   return <>
-    <p className="kpa-help">기준일 다음 날부터 마지막 수업일까지의 <b>등교일</b>이에요. 칸을 누를 때마다 <b>등교 → 미인정결석 → 질병결석 → 출석인정 → 등교</b> 순서로 바뀌어요. 지각·조퇴와 <b>시간표 변경(교체·보강)</b>은 아래 달력에서 날짜를 눌러 적어요. 앞으로의 날에는 출석정지 같은 예정된 결석도 미리 적을 수 있어요.</p>
-    <div className="kpa-bar"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><small>{ids.length}명 보는 중 · 학생 이름을 누르면 아래 달력이 그 학생으로 바뀌어요.</small></div>
-    <div className="kpa-card scroll" ref={attRef}>
+    <div className="kpa-bar kpa-entry-filters">
+      <FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} />
+      <label>학급<select aria-label="출결 입력 학급" value={room} onChange={e=>setRoom(e.target.value)}><option value="">전체 학급</option>{rooms.map(n=><option value={n} key={n}>{n}반</option>)}</select></label>
+      <label>학생 검색<input type="search" aria-label="출결 입력 학생 검색" value={query} onChange={e=>setQuery(e.target.value)} placeholder="학번 또는 이름"/></label>
+      <label>정렬<select aria-label="출결 입력 정렬" value={order} onChange={e=>setOrder(e.target.value)}><option value="sid">학번순</option><option value="risk">위험순</option></select></label>
+      <b role="status">{matches.length}명</b>
+      <button type="button" className="kpa-btn" disabled={!matches.length} onClick={()=>calendar.current?.scrollIntoView({block:"start"})}>{matches.length ? label(sel) : "학생"} 달력 보기</button>
+    </div>
+    <p className="kpa-help">기준일 다음 등교일부터 칸을 누르면 <b>등교 → 미인정결석 → 질병결석 → 출석인정 → 등교</b> 순으로 자동 저장됩니다. 지각·조퇴, 시간표 변경과 예정 결석은 학생 달력에서 입력하세요.</p>
+    <div className="kpa-card scroll kpa-entry-sheet" ref={attRef} role="region" aria-label="학생별 출결 입력표">
       <table className="kpa-att"><thead>
         <tr><th rowSpan={2} className="st">학생</th>{weeks.map(w => <th key={w.k} colSpan={w.days.length} className="wk">{md(w.days[0]).split("(")[0]} 주</th>)}<th rowSpan={2}>결석</th></tr>
         <tr>{days.map(iso => <th key={iso} className={`${iso === today ? "today" : ""}${iso === selDay ? " sel" : ""}`}>{dateOf(iso).getDate()}<small>{iso === today ? "오늘" : WD[dateOf(iso).getDay()]}</small></th>)}</tr></thead>
-        <tbody>{ids.map(sid => { const abs = data.absences?.[sid] || {}; const n = days.filter(iso => absenceEffect(abs[iso]).whole && !/출석인정/.test(abs[iso]?.kind || "")).length;
-          return <tr key={sid}><th className="st"><button type="button" data-kdn-bare className={sel === sid ? "on" : ""} onClick={() => setSel(sid)}>{label(sid)}</button></th>
-            {days.map(iso => { const e = abs[iso]; const future = iso > today; return <td key={iso} className={`${cls(e)}${future ? (e ? " plan" : " fut") : ""}${iso === today ? " today" : ""}${iso === selDay ? " sel" : ""}`}><button type="button" data-kdn-bare title={`${md(iso)} ${e?.kind || (future ? "앞으로의 날 · 눌러서 출석정지 등 미리 적기" : "등교")}`} onClick={() => { setSelDay(iso); if (sel !== sid) setSel(sid); if (future) openDay(sid, iso); else cycle(sid, iso); }}>{mark(e) || (future ? "" : "·")}</button></td>; })}
+        <tbody>{matches.map(sid => { const abs = data.absences?.[sid] || {}; const n = days.filter(iso => absenceEffect(abs[iso]).whole && !/출석인정/.test(abs[iso]?.kind || "")).length;
+          return <tr key={sid} data-current={sel === sid}><th className="st"><button type="button" data-kdn-bare className={sel === sid ? "on" : ""} onClick={() => setSel(sid)}>{label(sid)}</button></th>
+            {days.map(iso => { const e = abs[iso]; const future = iso > today; return <td key={iso} className={`${cls(e)}${future ? (e ? " plan" : " fut") : ""}${iso === today ? " today" : ""}${iso === selDay ? " sel" : ""}`}><button type="button" data-kdn-bare aria-label={`${label(sid)} ${md(iso)} ${e?.kind || (future ? "예정 결석 입력" : "등교")}`} title={`${md(iso)} ${e?.kind || (future ? "앞으로의 날 · 눌러서 출석정지 등 미리 적기" : "등교")}`} onClick={() => { setSelDay(iso); if (sel !== sid) setSel(sid); if (future || (e && !CYCLE.some(c=>c?.kind===e.kind))) openDay(sid, iso); else cycle(sid, iso); }}>{mark(e) || (future ? "" : "·")}</button></td>; })}
             <td className="n"><b>{n}</b></td></tr>; })}</tbody></table>
     </div>
+    {!matches.length&&<p role="status">조건에 맞는 학생이 없습니다.</p>}
     <div className="kpa-legend"><span><i className="abs" />결석(결·병)</span><span><i className="part" />지각·조퇴(교시)</span><span><i className="ack" />출석인정</span><span><i className="plan" />미리 적은 결석</span><span><i className="fut" />앞으로</span></div>
-    <BigCalendar sid={sel} sids={ids.includes(sel) ? ids : [sel, ...ids]} setSel={setSel} label={label} data={data} days={days} off={off} today={today} selDay={selDay} onPick={iso => openDay(sel, iso)} showToast={showToast} />
-    <WeeklyEditor sid={sel} label={label} data={data} save={save} base={weeklyCache[sel]} selDay={selDay} today={today} onClearDay={() => setSelDay("")} />
+    {matches.length>0 && <div ref={calendar} className="kpa-calendar-area">
+    <BigCalendar sid={sel} sids={matches} setSel={setSel} label={label} data={data} days={days} off={off} today={today} selDay={selDay} onPick={iso => openDay(sel, iso)} showToast={showToast} />
+    <WeeklyEditor sid={sel} label={label} data={data} save={save} base={weeklyCache[sel]} selDay={selDay} today={today} onClearDay={() => setSelDay("")} /></div>}
     {pick && <DayEditor pick={pick} today={today} baseDate={data.baseDate} label={label} entry={data.absences?.[pick.sid]?.[pick.iso]}
       dayList={dayListOf(pick.sid, pick.iso)} origList={baseOf(pick.sid)[WD[dateOf(pick.iso).getDay()]] || []} subs={(data.students[pick.sid]?.subjects || []).map(r => r.subject)} classN={sids.filter(x => x !== pick.sid && x.slice(0, 3) === pick.sid.slice(0, 3)).length}
-      onClose={() => setPick(null)} onSave={async (entry, tt) => { const p0 = pick; setPick(null); await setEntry(p0.sid, p0.iso, entry); if (tt) await saveDayTT(p0.sid, p0.iso, tt.list, tt.withClass); }} />}
+      onClose={() => setPick(null)} onSave={(entry,tt)=>saveDay(pick.sid,pick.iso,entry,tt)} />}
   </>;
 }
 // 요일별 시간표: 학생별 시간표에서 가져오고, 바꾸면 이 학생만 따로 저장해요(남은 수업 세기에 써요).
@@ -750,6 +819,8 @@ function BigCalendar({ sid, sids, setSel, label, data, days, off, today, onPick,
   </div>;
 }
 function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onSave, dayList = [], origList = [], subs = [], classN = 0 }) {
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState(entry?.kind || "등교");
   const [periods, setPeriods] = useState(entry?.periods || []);
   const nP = Math.max(7, dayList.length, origList.length);
@@ -760,7 +831,7 @@ function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onS
   const isSwapped = i => (tt[i] || "") !== (origList[i] || "");
   const opts = v => <>{<option value="">(빈칸)</option>}{v && v !== "다른 과목" && !subs.includes(v) && <option value={v}>{v}</option>}{subs.map(x => <option key={x} value={x}>{x}</option>)}<option value="다른 과목">다른 과목</option></>;
   const partial = /지각|조퇴|결과/.test(kind);
-  return <div className="kpa-modal" role="dialog" aria-label="출결 고치기" onClick={e => { if (e.target === e.currentTarget) onClose(); }}><div className="box">
+  return <div className="kpa-modal" role="dialog" aria-label="출결 고치기" onClick={e => { if (!pending && e.target === e.currentTarget) onClose(); }}><div className="box" inert={pending ? "" : undefined}>
     <header><b>{label(pick.sid)} · {md(pick.iso)}</b><button type="button" data-kdn-bare onClick={onClose}><X size={16} /></button></header>
     {today && pick.iso > today && <p className="kpa-infobox">앞으로의 날이에요. 출석정지·체험학습처럼 정해진 일정을 미리 적어 두면, 남은 수업에서 빠져 결석 가능 시간이 바로 줄어요(출석인정은 그대로).</p>}
     {baseDate && pick.iso <= baseDate && <p className="kpa-warnbox">나이스 기준일({md(baseDate)}) 이전 날짜예요. 이수 현황은 나이스 파일 숫자로 세니, 출결을 고쳤다면 나이스에서 고친 뒤 파일을 다시 올려 주세요. 여기서 고친 내용은 달력과 예방지도 날짜 고르기에만 쓰여요.</p>}
@@ -771,7 +842,14 @@ function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onS
       {ttOpen && <><ol>{tt.map((v, i) => <li key={i} className={isSwapped(i) ? "sw" : ""}><span>{i + 1}교시</span><select value={v} onChange={e => setTT(l => l.map((x, k) => (k === i ? e.target.value : x)))} aria-label={`${i + 1}교시 과목`}>{opts(v)}</select>{isSwapped(i) && <small title={`원래: ${origList[i] || "빈칸"}`}>원래 {origList[i] ? shortSubj(origList[i]) : "빈칸"}</small>}</li>)}</ol>
         <div className="ft">{classN > 0 && <label className="ck"><input type="checkbox" checked={withClass} onChange={e => setWithClass(e.target.checked)} /> 같은 반 학생 {classN}명도 바뀐 교시를 똑같이 바꿔요</label>}<button type="button" data-kdn-bare className="kpa-x" onClick={() => setTT(Array.from({ length: nP }, (_, i) => origList[i] || ""))}><RotateCcw size={13} /> 요일 시간표로</button></div></>}
     </section>
-    <footer><button type="button" data-kdn-bare className="kpa-btn" onClick={onClose}>취소</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => onSave(kind === "등교" ? null : { kind, periods: partial ? periods : [] }, ttChanged ? { list: tt.map(x => x || ""), withClass } : null)}>저장</button></footer>
+    {failed && <p className="kpa-warnbox" role="alert">저장되지 않았습니다. 입력한 출결과 시간표를 확인하고 다시 저장해 주세요.</p>}
+    <footer><button type="button" data-kdn-bare className="kpa-btn" onClick={onClose}>취소</button><button type="button" data-kdn-bare className="kpa-btn pri" disabled={pending} onClick={async () => {
+      setPending(true);
+      try {
+        const ok = await onSave(kind==="등교" ? null : { kind, periods:partial ? periods : [] }, ttChanged ? {list:tt.map(x=>x||""),withClass} : null);
+        if (ok) onClose(); else setFailed(true);
+      } finally { setPending(false); }
+    }}>{pending?"저장 중":"저장"}</button></footer>
   </div></div>;
 }
 
@@ -1739,6 +1817,19 @@ const CSS = `
 .kpa-stu .tile.fine{--c:var(--info)}.kpa-stu .tile.mid{--c:var(--mid);background:var(--mid-bg);border-color:color-mix(in srgb,var(--mid) 35%,var(--kl))}.kpa-stu .tile.bad{--c:var(--bad);background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 40%,var(--kl))}
 .kpa-stu .oks{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpa-stu .oks>span{font-size:12px;font-weight:800;color:var(--good);margin-right:2px}
 .kpa-stu .oks em{font-style:normal;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--ks2);color:var(--kis)}.kpa-stu .oks em small{color:var(--km);font-weight:600}
+@media screen{
+  .kpa .kpa-entry-sheet{max-height:clamp(275px,47dvh,580px);scrollbar-gutter:stable;scroll-padding-top:78px}
+  .kpa .kpa-entry-sheet table.kpa-att thead{position:sticky;top:0;z-index:3;background:var(--ks2)}
+  .kpa .kpa-entry-sheet table.kpa-att thead th:not(.st){position:static!important}
+  .kpa .kpa-entry-sheet .kpa-att tbody tr[data-current=true]>td{background:color-mix(in srgb,var(--ka) 8%,var(--ks))!important}
+  .kpa .kpa-entry-sheet .kpa-att td.fut button{cursor:pointer}
+  .kpa .kpa-entry-filters{align-items:end;gap:8px}
+  .kpa .kpa-entry-filters>label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--kis)}
+  .kpa .kpa-entry-filters select,.kpa .kpa-entry-filters input{height:34px;padding:4px 9px;border-radius:6px;border:1px solid var(--kl);background:var(--ks);color:var(--ki);font:inherit}
+  .kpa .kpa-entry-filters b{line-height:34px;color:var(--ka)}
+  .kpa .kpa-entry-filters>button{margin-left:auto;min-height:34px}
+  .kpa .kpa-calendar-area{display:grid;gap:12px;min-width:0;scroll-margin-top:72px}
+}
 .kpa .kpa-att{border-collapse:separate;border-spacing:0;font-size:12px}
 .kpa .kpa-att th,.kpa .kpa-att td{border:0;border-bottom:1px solid var(--kl);border-left:1px solid var(--kl);text-align:center;padding:0;background:var(--ks)}
 .kpa .kpa-att thead th{background:var(--ks2);padding:4px 2px;font-weight:700;color:var(--kis);min-width:30px}.kpa .kpa-att thead th small{display:block;font-size:11px;color:var(--km);font-weight:600}

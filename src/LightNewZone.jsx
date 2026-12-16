@@ -31,7 +31,8 @@ function SchoolDay({ now, grid, gridLabel, names, openWeek }) {
   const state=schoolDayState(now);
   const day=state.kind==="weekend" ? "월" : week[now.getDay()];
   const lesson = state.cur || state.next;
-  const scene = state.kind === "after" || state.kind === "weekend" ? "after" : state.kind === "before" ? "morning" : "class";
+  const scene = state.kind === "after" || state.kind === "weekend" ? "after" : now.getHours() >= 12 ? "noon" : "morning";
+  const photo = {morning:"kd-film-music",noon:"kd-film-pool",after:"ln-track"}[scene];
   // 아래 시간표의 교시 경계에 맞춰 쉬는 시간에는 직전 교시 끝에서 멈춘다.
   const elapsed = state.cur ? state.cur.no - state.left / state.total
     : state.next ? state.next.no - 1 : state.kind === "after" ? PERIOD_TIMES.length : 0;
@@ -40,8 +41,7 @@ function SchoolDay({ now, grid, gridLabel, names, openWeek }) {
   const status=state.cur ? "수업 중" : {after:"방과 후",before:"수업 전",lunch:"점심시간",break:"쉬는 시간",weekend:"주말"}[state.kind];
   return <section className="lnz-day" aria-label="오늘 교시">
     <div className="lnz-photo" data-scene={scene}>
-      <img alt="" src={`/home/${scene}.jpg`} srcSet={`/home/${scene}-960.jpg 960w, /home/${scene}.jpg 1280w`}
-        sizes="(max-width: 960px) 100vw, min(60vw, 900px)" decoding="async" />
+      <img alt="" src={`/images/${photo}.webp`} decoding="async" />
       {elapsed > 0 && <i className="lnz-day-line" aria-hidden="true" style={{"--elapsed": elapsed / PERIOD_TIMES.length}}/>}
       <span>{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일</span>
       <div><time dateTime={now.toISOString()}>{clock}</time><span>{status}</span></div>
@@ -85,6 +85,7 @@ function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner,
   const [offset,move]=useState(0);
   const [filter,choose]=useState("all");
   const [date,pick]=useState("");
+  const [past,showPast]=useState(false);
   const [expanded,expand]=useState("");
   const today=dateKey(now);
   const monday=shiftKey(startOfWeek(today),offset*7);
@@ -93,8 +94,11 @@ function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner,
   const range=offset===0 ? all : days.flatMap(d=>d.entries);
   const filtered=selected?.entries || range;
   const tabs=[["all","전체"],["tasks","할 일"],["work","진행 중"],["events","학사일정"]];
-  const shown=filtered.filter(row=>filter==="all" || filter===row.kind);
-  const reset=(n=0)=>{move(n);pick("");choose("all");expand("");};
+  const matching=filtered.filter(row=>filter==="all" || filter===row.kind);
+  const delayed=selected || offset!==0 ? [] : matching.filter(row=>row.diff<0);
+  const pastOnly=delayed.length>0 && past;
+  const shown=pastOnly ? delayed : delayed.length ? matching.filter(row=>row.diff>=0) : matching;
+  const reset=(n=0)=>{move(n);pick("");showPast(false);choose("all");expand("");};
   const heading=atMidnight(offset===0 ? today : days[3].date);
   const group=(type)=>({work:"업무",events:"학사",tasks:"할 일"}[type]);
   return <section className="lnz-agenda" aria-label="업무와 일정">
@@ -111,7 +115,7 @@ function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner,
         return <li key={key}>
           <button type="button" data-kdn-bare aria-current={key===today?"date":undefined} aria-pressed={key===selected?.date}
             aria-label={compactDate(key)+" 일정 "+entries.length+"건"} title={compactDate(key)+" · "+entries.length+"건"}
-            onClick={()=>{pick(date===key?"":key);choose("all");expand("");}}>
+            onClick={()=>{pick(date===key?"":key);showPast(false);choose("all");expand("");}}>
             <span>{week[day.getDay()]}</span><b>{day.getDate()}</b>
             <span className="lnz-dots">{[...new Set(entries.map(row=>row.kind))].map(kind=><i key={kind} data-kind={kind}/>)}</span>
           </button>
@@ -119,12 +123,13 @@ function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner,
       })}</ol>
     </div>
     <div className="lnz-tabs">{tabs.map(([key,name])=><button key={key} type="button" data-kdn-bare aria-pressed={filter===key}
-      onClick={()=>{choose(key);expand("");}}>{name}</button>)}</div>
+      onClick={()=>{choose(key);showPast(false);expand("");}}>{name}<span>{key==="all" ? filtered.length : filtered.filter(r=>r.kind===key).length}</span></button>)}</div>
     <div className="lnz-list-head">
-      <strong>{selected ? compactDate(date) : offset ? compactDate(monday)+" – "+compactDate(days[6].date) : "오늘과 다가오는 일정"}</strong>
-      {selected ? <button type="button" data-kdn-bare onClick={()=>{pick("");expand("");}}>날짜 해제 <X size={14}/></button> : <span>{shown.length}건</span>}
+      <strong>{selected ? compactDate(date) : offset ? compactDate(monday)+" – "+compactDate(days[6].date) : pastOnly ? "기한이 지난 할 일" : "오늘과 다가오는 일정"} <span>{shown.length}건</span></strong>
+      {selected ? <button type="button" data-kdn-bare onClick={()=>{pick("");expand("");}}>날짜 해제 <X size={14}/></button> : !!delayed.length && <button type="button" className="lnz-overdue" data-kdn-bare aria-pressed={pastOnly} onClick={()=>{showPast(!pastOnly);expand("");}}>
+        {pastOnly ? "목록으로" : "기한 지남 "+delayed.length+"건"} <ChevronRight size={14}/></button>}
     </div>
-    <div key={filter+monday+date} className="lnz-feed" role="region" aria-label="일정 목록" tabIndex={0}>
+    <div key={filter+monday+date+pastOnly} className="lnz-feed" role="region" aria-label="일정 목록" tabIndex={0}>
       {shown.map((row,i)=>{
         const day=atMidnight(row.date);
         const stamp=(day.getMonth()+1)+"."+day.getDate();
@@ -147,7 +152,7 @@ function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner,
         </div>;
       })}
       {!shown.length && <div className="lnz-empty">
-        {selected ? "이 날짜에 등록된 항목이 없습니다." : filter==="work"?"진행 중인 업무가 없습니다.":filter==="tasks"?"남은 할 일이 없습니다.":"등록된 일정이 없습니다."}
+        {selected ? "이 날짜에 등록된 항목이 없습니다." : delayed.length ? "오늘 이후의 일정이 없습니다." : filter==="work"?"진행 중인 업무가 없습니다.":filter==="tasks"?"남은 할 일이 없습니다.":"등록된 일정이 없습니다."}
         {onPlanner && <button type="button" data-kdn-bare onClick={onPlanner}>내 일정 열기 <ArrowUpRight size={15}/></button>}
       </div>}
     </div>

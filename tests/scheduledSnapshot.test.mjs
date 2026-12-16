@@ -23,9 +23,9 @@ function memory() {
   const calls = [];
   const state = () => JSON.parse(store.get(SNAP_RUN_KEY)?.value || "null");
   const set = (id,item) => store.set(id,{value:JSON.stringify(item)});
-  const copy = async (_,opts)=>{calls.push(opts);return {keys:2};};
+  const copy = async (_,opts)=>{calls.push({scheduled:opts.scheduled,now:opts.now});return {keys:2};};
   const run = (minutes, job=copy) => runScheduledSnapshot(db,{now:after(minutes),copy:job});
-  return { calls, state, set, run };
+  return { calls, state, set, run, db, manual:()=>JSON.parse(store.get("__snapmanual__v1")?.value || "null") };
 }
 const row = { scheduled:true, id:"20261217-1200-00123-888888888888", at:now.toISOString(), count:2 };
 test("한국 시각 12시·18시 전후와 다음 날 오전에 같은 회차를 식별한다",()=>{
@@ -67,7 +67,7 @@ test("오류는 회차당 두 번만 재시도하고 다음 회차는 새로 실
 });
 test("중단된 실행을 회수하고 저장 여부가 확인되지 않으면 완료 표시하지 않는다",async()=>{
   const m=memory();
-  m.set(SNAP_RUN_KEY,{state:"running",slot:row.at,started:row.at,tries:1,token:"old"});
+  m.set(SNAP_RUN_KEY,{state:"running",worker:true,slot:row.at,started:row.at,tries:1,token:"old"});
   await m.run(2);
   assert.equal(m.calls.length,0);
   await m.run(5);
@@ -81,4 +81,67 @@ test("복구 가능한 목록이 손상된 경우 덮어쓰지 않는다",async(
   m.set("__snapindex__v2",[{id:"bad"}]);
   await assert.rejects(m.run(0),/목록/);
   assert.equal(m.calls.length,0);
+});
+
+import { dispatchJob, verifyJob, executeJob, requestManualSnapshot } from "../netlify/lib/snapshotWorker.mjs";
+import { jobActive } from "../src/snapshotSchedule.js";
+
+test("서명된 작업만 한 번 시작하고 중복 전송, 변조, 만료된 요청을 거절한다",async()=>{
+  const m=memory();
+  let body, posted=0;
+  const enqueue=(db,run)=>dispatchJob(db,run,"test",async(url,options)=>{
+    posted++;
+    body=JSON.parse(options.body);
+    assert.match(url,/snapshot-background$/);
+    return {status:202};
+  });
+  const queue=()=>runScheduledSnapshot(m.db,{now,enqueue});
+  await Promise.all([queue(),queue()]);
+  assert.equal(posted,1);
+  assert.equal(verifyJob({...body,payload:body.payload+" "},"test",+now),null);
+  assert.equal(verifyJob(body,"other",+now),null);
+  assert.equal(verifyJob(body,"test",+after(5)),null);
+  const job=verifyJob(body,"test",+after(1));
+  assert.equal(job.scheduled,true);
+  let copied=0;
+  const run=()=>executeJob(m.db,job,async(_,opts)=>{
+    copied++;
+    await opts.onProgress("copying");
+    assert.equal(m.state().stage,"copying");
+    assert.equal(jobActive(m.state(),Date.parse(m.state().claimedAt)+600000),true);
+    return {snapId:row.id,keys:2};
+  });
+  await Promise.all([run(),run()]);
+  assert.equal(copied,1);
+  assert.equal(m.state().snapId,row.id);
+  assert.equal(m.state().state,"complete");
+  assert.equal(snapshotStatus([],m.state(),+after(1)).warn,true);
+});
+test("수동 요청을 중복 실행하지 않고 자동 예약과 분리한다",async()=>{
+  const m=memory();
+  let body, posted=0;
+  const send=async(_,opts)=>{ posted++;body=JSON.parse(opts.body);return {status:202}; };
+  const take=()=>requestManualSnapshot(m.db,"test",now,send);
+  const [first,second]=await Promise.all([take(),take()]);
+  assert.equal(posted,1);
+  assert.deepEqual(second,first);
+  await m.run(0);
+  const job=verifyJob(body,"test",+now);
+  assert.equal(job.scheduled,false);
+  await executeJob(m.db,job,async()=>({snapId:row.id}));
+  assert.equal(m.manual().state,"complete");
+  assert.equal(m.state().state,"complete");
+  assert.notEqual(m.manual().token,m.state().token);
+});
+test("접수 오류나 시간 초과를 완료로 기록하지 않는다. 이전 동기식 실행 중단도 회수한다",async()=>{
+  for (const send of [async()=>({status:200}),async()=>{throw Error("timeout");}]) {
+    const m=memory();
+    await assert.rejects(requestManualSnapshot(m.db,"test",now,send));
+    assert.equal(m.manual().stage,"dispatch");
+    assert.equal(m.manual().state,"failed");
+    m.set(SNAP_RUN_KEY,{state:"running",slot:row.at,started:row.at,tries:3});
+    await m.run(6);
+    assert.equal(m.calls.length,1);
+    assert.equal(m.state().tries,1);
+  }
 });

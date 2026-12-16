@@ -239,7 +239,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   const pasteRows = e => {
     const text = e.clipboardData?.getData("text/plain") || "";
     const multiple = text.includes("\t") || /[\n\r]/.test(text.trimEnd());
-    if (!compact || !multiple || !e.target.matches("input")) return;
+    if (!multiple || !e.target.matches("input,textarea")) return;
     const field = { 1:"date", 3:"topic", 4:"link", 5:"teacher" }[e.target.closest("td")?.cellIndex];
     if (!field) return;
     e.preventDefault();
@@ -247,7 +247,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
     setBatch(previous => ({ start, paste:text, column:field, version:(previous?.version || 0) + 1 }));
   };
   return <section className="kpa-card kap"><style>{CSS}</style>
-    {compact && <MinimumPrint>{()=><PlanPages plan={printPlan}/>}</MinimumPrint>}
+    <MinimumPrint>{()=><PlanPages plan={printPlan}/>}</MinimumPrint>
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>다 적음 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
@@ -313,24 +313,24 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
 
     </Layout>
     <h4 className="kap-h">{compact?"추가학습 내용":"3. 추가학습 내용"}
-      {compact && <button type="button" data-kdn-bare className="kap-mini kap-batch-open" aria-expanded={!!batch} onClick={()=>setBatch(batch ? null : {})}>차시 일괄 입력</button>}
+      <button type="button" data-kdn-bare className="kap-mini kap-batch-open" aria-expanded={!!batch} onClick={()=>setBatch(batch ? null : {})}>차시 일괄 입력</button>
       {plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
     {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject, { year, grade }).length ? `${Number(year) - Number(grade) + 1 < 2025 ? "2015" : "2022"} 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장).` : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
-    {compact && batch && <PlanBatch key={subject + "|" + (batch.version || 0)} rows={plan.rows} initial={batch} onClose={()=>setBatch(null)} onApply={rows=>{
+    {batch && <PlanBatch key={subject + "|" + (batch.version || 0)} rows={plan.rows} initial={batch} onClose={()=>setBatch(null)} onApply={rows=>{
       setBatch(null);
       save({ ...plan, rows }, true);
     }}/>}
-    {compact && <datalist id="kap-teacher-options">{names.map(n=><option key={n} value={n}/>)}</datalist>}
-    <div className="kap-tw"><table className="kap-t is-rows" onPaste={pasteRows}>
-      <thead><tr><th>{compact ? "차시" : "시수"}</th>{compact && <th>운영일</th>}<th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th>{compact && <th>담당 교사</th>}</tr></thead>
+    <datalist id="kap-teacher-options">{names.map(n=><option key={n} value={n}/>)}</datalist>
+    <div className="kap-tw kap-sessions"><table className="kap-t is-rows" onPaste={pasteRows}>
+      <thead><tr><th>{compact ? "차시" : "시수"}</th><th>운영일</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th><th>담당 교사</th></tr></thead>
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
         <td className="num">{i + 1}</td>
-        {compact && <td><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>}
+        <td><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>
         <td><span className="kap-tag">{ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
-          : <input className="kap-in" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
+          : <textarea rows={2} className="kap-in kap-topic" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
         <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
-        {compact && <td><input className="kap-in" list="kap-teacher-options" placeholder="교사명" aria-label={`${i+1}차시 담당 교사`} value={row.teacher || ""} onChange={e=>setRow(i,{teacher:e.target.value})}/></td>}
+        <td><input className="kap-in" list="kap-teacher-options" placeholder="교사명" aria-label={`${i+1}차시 담당 교사`} value={row.teacher || ""} onChange={e=>setRow(i,{teacher:e.target.value})}/></td>
       </tr>)}</tbody>
     </table></div>
 
@@ -392,7 +392,7 @@ function PlanBatch({ rows, initial, onApply, onClose }) {
         <label>첫 열 <select aria-label="붙여넣기 첫 열" value={column} onChange={e=>setColumn(e.target.value)}>
           {Object.entries(PLAN_COLUMNS).map(([key, label])=><option key={key} value={key}>{label}</option>)}
         </select></label>
-        <small>운영일 → 학습 내용 → 콘텐츠 링크 → 담당 교사 순서입니다. 열 제목을 함께 복사하면 순서를 자동으로 맞춥니다.</small>
+        <small>운영일 → 학습 내용 → 콘텐츠 링크 → 담당 교사 순서입니다. 차시·운영 방법이 있는 표는 제목 행까지 복사하세요. 차시 번호에 맞춰 반영합니다.</small>
       </div>
       <textarea value={paste} aria-label="엑셀 여러 행 붙여넣기" rows={3} onChange={e=>setPaste(e.target.value)} placeholder="한 줄에 한 차시씩 붙여넣으세요. 날짜는 연도부터 입력하세요."/>
     </> : <div className="kap-batch-fields">
@@ -470,6 +470,21 @@ const PV_CSS = `
 `;
 
 const CSS = `
+@media screen{
+  .kap .kap-main .kap-sessions{overflow:auto;max-height:clamp(290px,48dvh,570px);scroll-padding-top:45px}
+  .kap-main .kap-sessions .kap-t.is-rows{min-width:750px}
+  .kap .kap-sessions thead{position:sticky;top:0;z-index:2;background:var(--ks)}
+  .kap .kap-sessions .kap-t.is-rows th:first-child{width:46px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(2){width:148px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(3){width:130px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(5){width:134px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(6){width:114px}
+  .kap .kap-sessions .kap-t.is-rows td .kap-in{min-width:0}
+  .kap .kap-sessions .kap-t.is-rows td:nth-child(4) input{text-align:left;padding-inline:8px}
+  html:root .kap .kap-sessions table.kap-t.is-rows td textarea.kap-topic{display:block;box-sizing:border-box;height:auto!important;min-height:34px;max-height:112px;padding:6px 8px;line-height:1.42;text-align:left;field-sizing:content;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical}
+  .kap .kap-sessions .kap-t.is-rows tr:focus-within td{background:color-mix(in srgb,#19816a 9%,var(--ks))}
+  .kap .kap-sessions .kap-t.is-rows tr:focus-within td:first-child{box-shadow:inset 3px 0 #19816a}
+}
 .kap-main .kap-batch{scroll-margin-block:80px;container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:10px;border-radius:8px;border:1px solid #a2c8be;background:#f2f8f6;color:#143a35;font-size:13px}
 .kap-batch-row,.kap-batch-range{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .kap-batch-row .kap-ck{margin-left:auto}
