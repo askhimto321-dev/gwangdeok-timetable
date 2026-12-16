@@ -12,7 +12,7 @@ import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
 import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, shiftKey as plannerShiftKey, dateKey as plannerDateKey } from "./teacherPlanner.js";
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES, FONT_FACES } from "./viewPrefs.js";
-import { Moon, Sun, ChevronDown, ChevronRight, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
+import { Phone, Moon, Sun, ChevronDown, ChevronRight, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
 import { saveByGrade, saveShared } from "./sharedSave.js";
 import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
@@ -37,8 +37,10 @@ import WorkRail, { RailBadge } from "./WorkRail.jsx";
 import ZoneTodayBand, { ClassWeekCard, ZoneHero, schoolDayState } from "./ZoneToday.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import DetailHero from "./DetailHero.jsx";
-import LightNewZone from "./LightNewZone.jsx";
-import { CampusLoading, CampusMark, CampusFlight } from "./LightNewCampus.jsx";
+import { PersonalAlerts, SchoolNotice, Updates } from "./LightNewNotices.jsx";
+import { LightNewTransition } from "./LightNewCampus.jsx";
+import LightNewZone, { zoneDirectory } from "./LightNewZone.jsx";
+import { CampusLoading, CampusMark, CampusFlight, CampusScenes } from "./LightNewCampus.jsx";
 import SideRails from "./SideRails.jsx";
 // 내 일정 주인 키: 로그인한 본인(관리자가 다른 선생님 화면을 볼 때도 본인 것)
 const plannerOwnerOf = ({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) => { const user = loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin; return user ? `${loggedInTeacher ? "teacher" : loggedInDepartment ? "dept" : loggedInMonitor ? "monitor" : "admin"}.${user.id || user.name || ""}` : ""; };
@@ -2253,7 +2255,7 @@ export default function App() {
 
   if (!anyLoggedIn) {
     // 로그인 전 화면에도 알림(가입 신청·카카오 로그인 결과 등)을 보여 줍니다.
-    const landingToast = toast && <div className="no-print" style={{ ...styles.toast, background: toast.type === "error" ? "#b3401f" : toast.type === "success" ? "#3d5c3a" : "#2b2620" }}>{toast.msg}</div>;
+    const landingToast = toast && <div role="status" data-ln-toast={toast.type} className="no-print" style={{ ...styles.toast, background: toast.type === "error" ? "#b3401f" : toast.type === "success" ? "#3d5c3a" : "#2b2620" }}>{toast.msg}</div>;
     return (
       isNewUi() ? <><NewUiLanding attemptLogin={attemptLogin} showToast={showToast} renderSignup={renderSignup} />{landingToast}<InstallPrompt /></> :
       <div className="kdn-app" style={styles.app}>
@@ -2272,12 +2274,26 @@ export default function App() {
     );
   }
 
+  const alertsDock = <>
+      {getUiMode() === "light-new" && <FabHub depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} hasQuickLinks={!loggedInStudent} hasSearch={staffWorkspaceEnabled} />}
+      {(loggedInTeacher || loggedInDepartment) && <TeacherPersonalAlertDock
+        account={loggedInTeacher || { ...loggedInDepartment, accountType: "department" }}
+        notices={db.staffNotices || []}
+        announcements={db.announcements || {}}
+        persist={persist}
+        showToast={showToast}
+        offsetTop={212}
+      />}
+      {loggedInStudent && <StudentPersonalAlertDock sid={loggedInStudent.id} result={buildPersonalTimetable(loggedInStudent.id)} offsetTop={88} />}
+  </>;
   return (
-    <div className="kdn-app" data-kd-sec={isNewUi() ? activeSection : undefined} style={styles.app}>
+    <div className="kdn-app" data-kd-sec={isNewUi() ? activeSection : undefined}
+      data-ln-view={getUiMode() === "light-new" && activeSection === "grades" ? teacherTool || shownWorkspaceView : undefined} style={styles.app}>
       <style>{globalCss}</style>
+      {getUiMode() === "light-new" && <LightNewTransition section={activeSection} view={activeSection === "grades" ? teacherTool || shownWorkspaceView : ""} />}
       <InstallPrompt />
       {isNewUi() ? <>
-        <FabHub depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} hasQuickLinks={!loggedInStudent} hasSearch={staffWorkspaceEnabled} />
+        {getUiMode() !== "light-new" && <FabHub depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} hasQuickLinks={!loggedInStudent} hasSearch={staffWorkspaceEnabled} />}
         {overlayUserKey && <SideRails owner={canSeeTeacherZone && !loggedInStudent ? plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) : ""} calendar={db.academicCalendar}
           canSearch={staffWorkspaceEnabled}
           onOpenPlanner={canSeeTeacherZone ? () => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); } : undefined} />}
@@ -2314,7 +2330,7 @@ export default function App() {
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
       {!loggedInStudent && <QuickLinksDock isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={accounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
-      <MegaNav accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={switchSection} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
+      <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={switchSection} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
       <SiteAnnouncementModal onActiveChange={setSiteNoticeOpen} announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
@@ -2337,7 +2353,7 @@ export default function App() {
         hideViewTabs={activeSection === "timetable"}
       />}
       {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView)) && <WorkspaceEmptyState allRosters={db.roster} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} homeroom={loggedInTeacher?.homeroomClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: loggedInTeacher.homeroomClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
-      {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div style={{ display: activeSection === "grades" ? "block" : "none" }}>
+      {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div className="ln-grades-root" style={{ display: activeSection === "grades" ? "block" : "none" }}>
         <DeferredPanel label="성적·진학 화면을 불러오는 중입니다."><GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
           roster={roster} accounts={accounts} showToast={showToast} onLogout={globalLogout}
@@ -2483,15 +2499,7 @@ export default function App() {
           </div>
         </>
       )}
-      {(loggedInTeacher || loggedInDepartment) && <TeacherPersonalAlertDock
-        account={loggedInTeacher || { ...loggedInDepartment, accountType: "department" }}
-        notices={db.staffNotices || []}
-        announcements={db.announcements || {}}
-        persist={persist}
-        showToast={showToast}
-        offsetTop={212}
-      />}
-      {loggedInStudent && <StudentPersonalAlertDock sid={loggedInStudent.id} result={buildPersonalTimetable(loggedInStudent.id)} offsetTop={88} />}
+      {getUiMode() !== "light-new" && alertsDock}
       <FeedbackLauncher
         feedback={db.feedback || []}
         persist={persist}
@@ -2499,7 +2507,7 @@ export default function App() {
         reporter={feedbackReporter}
         context={{ section: activeSection, tab, grade, semester }}
       />
-      {toast && <div role="status" style={{ ...styles.toast, background: toast.type === "error" ? "#b3401f" : toast.type === "success" ? "#3d5c3a" : "#2b2620", display: "flex", alignItems: "center", gap: 12 }}><span>{toast.msg}</span>{toast.action && <button type="button" data-kdn-bare onClick={() => { setToast(null); toast.action.onClick?.(); }} style={{ border: 0, background: "transparent", color: "#fdba74", font: "inherit", fontWeight: 800, cursor: "pointer", minHeight: 32, padding: "0 4px" }}>{toast.action.label}</button>}</div>}
+      {toast && <div role="status" data-ln-toast={toast.type} style={{ ...styles.toast, background: toast.type === "error" ? "#b3401f" : toast.type === "success" ? "#3d5c3a" : "#2b2620", display: "flex", alignItems: "center", gap: 12 }}><span>{toast.msg}</span>{toast.action && <button type="button" data-kdn-bare onClick={() => { setToast(null); toast.action.onClick?.(); }} style={{ border: 0, background: "transparent", color: "#fdba74", font: "inherit", fontWeight: 800, cursor: "pointer", minHeight: 32, padding: "0 4px" }}>{toast.action.label}</button>}</div>}
     </div>
   );
 }
@@ -3003,7 +3011,7 @@ function StaffStudentWorkspaceBar({
     // 넓은 화면: 학생 화면 탭은 왼쪽 메뉴로(위쪽 줄에는 학년·검색·고른 학생만). 폰에서는 위쪽 탭 그대로.
     const viewIcon = { grades: <FileText size={18} />, timetable: <ClockIcon size={18} />, admission: <Compass size={18} />, consultation: <Star size={18} />, susiNaviBeta: <Sparkles size={18} />, admissionCases: <Trophy size={18} /> };
     const toolIcon = { gradeCompare: <Users size={18} />, mockAnalysis: <BarChart3 size={18} />, classGrades: <Layers size={18} />, class: <KeyRound size={18} /> };
-    const gradesRail = hideViewTabs ? null : <WorkRail label="성적·진학 메뉴" groups={[
+    const gradesRail = hideViewTabs ? null : <WorkRail compact={getUiMode() === "light-new"} label="성적·진학 메뉴" groups={[
       ...STUDENT_WORKSPACE_GROUPS.map(group => ({ label: group.label, items: group.views.map(key => ({ key, label: labelFor(key), icon: viewIcon[key], active: !activeTool && activeView === key, external: key === "timetable" ? "시간표 메뉴" : undefined, onClick: () => onViewChange(key), onHover: key === "susiNaviBeta" ? preloadSusiNaviSafely : key === "admissionCases" ? () => prefetchWork("admissionCases") : undefined })) })),
       { label: "교사용 분석", items: teacherTools.map(tool => ({ key: tool.key, label: tool.label, icon: toolIcon[tool.key] || <BarChart3 size={18} />, active: activeTool === tool.key, onClick: () => onTool?.(tool.key) })) },
     ]} />;
@@ -3307,14 +3315,14 @@ function TeacherZoneWorkspace({
   const [visitedWorkspaceModes, setVisitedWorkspaceModes] = useState(() => [workspaceMode]);
   // 업무 인수인계 단계 → 내 일정에 넣기: 내 일정을 열고 날짜·제목을 채운 새 일정 창을 띄워요
   const [plannerDraft, setPlannerDraft] = useState(null);
-  useEffect(() => { if (modeRequest?.mode) openWorkspaceMode(modeRequest.mode); if (modeRequest?.placementGrade) setPlacementGrade(String(modeRequest.placementGrade)); }, [modeRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => { if (modeRequest?.mode) openWorkspaceMode(modeRequest.mode); if (modeRequest?.placementGrade) setPlacementGrade(String(modeRequest.placementGrade)); }, [modeRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // 홈에서 성적 산출 단계·과목으로 바로 가기: { step, id, nonce }를 성적 산출 화면에 넘깁니다.
   const [gradeJump, setGradeJump] = useState(null);
   const openGradeAt = (step, id = "", toGrade = "") => { if (toGrade && String(toGrade) !== String(grade)) setGrade(String(toGrade)); setGradeJump({ step, id, nonce: Date.now() }); setWorkspaceMode("grades"); };
   // 바깥(성적 확인 팝업 등)에서 단계·과목까지 정해 열어 달라고 하면 그대로 이어 줍니다.
   useEffect(() => { if (modeRequest?.step) setGradeJump({ step: modeRequest.step, id: modeRequest.id || "", nonce: modeRequest.at }); }, [modeRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lastDepartmentToolView, setLastDepartmentToolView] = useState(() => ["contacts", "records", "gradeData"].includes(workspaceMode) ? workspaceMode : "contacts");
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     setVisitedWorkspaceModes(current => current.includes(workspaceMode) ? current : [...current, workspaceMode]);
     if (["contacts", "records", "gradeData"].includes(workspaceMode)) setLastDepartmentToolView(workspaceMode);
   }, [workspaceMode]);
@@ -3357,7 +3365,7 @@ function TeacherZoneWorkspace({
     const id = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(run, { timeout: 4000 }) : window.setTimeout(run, 2500);
     return () => (typeof window.cancelIdleCallback === "function" ? window.cancelIdleCallback(id) : window.clearTimeout(id));
   }, []);
-  const zoneRail = isNewUi() ? <WorkRail label="선생님 ZONE 메뉴" groups={[
+  const zoneGroups = [
     { label: "", items: [{ key: "home", label: lightNewZone ? "업무 보드" : "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: () => setWorkspaceMode("home") }] },
     { label: "수업·평가", items: [
       { key: "grades", label: "성적 산출", icon: <FileSpreadsheet size={18} />, active: workspaceMode === "grades", onClick: () => setWorkspaceMode("grades"), onHover: () => prefetchWork("grades"), badge: zoneBadge("grades") },
@@ -3367,21 +3375,28 @@ function TeacherZoneWorkspace({
       canUseNotice && { key: "notice", label: "공지·수업자료", icon: <Megaphone size={18} />, active: workspaceMode === "notice", onClick: () => setWorkspaceMode("notice"), badge: zoneBadge("notice") },
     ] },
     { label: "학생·학년", items: [
-      canUseGradeDepartmentTools && { key: "contacts", label: "학생 비상연락망", icon: <Users size={18} />, active: workspaceMode === "contacts", onClick: () => setWorkspaceMode("contacts"), onHover: () => prefetchWork("contacts"), badge: zoneBadge("contacts") },
+      canUseGradeDepartmentTools && { key: "contacts", label: "학생 비상연락망", icon: <Phone size={18} />, active: workspaceMode === "contacts", onClick: () => setWorkspaceMode("contacts"), onHover: () => prefetchWork("contacts"), badge: zoneBadge("contacts") },
       separationEligible && { key: "placement", label: "반편성·분리희망", icon: <LayoutGrid size={18} />, active: ["placement", "separation"].includes(workspaceMode), onClick: () => openWorkspaceMode("placement"), onHover: () => prefetchWork("placement"), badge: zoneBadge("placement") },
     ] },
     { label: "내 업무", items: [
-      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 작성", icon: <BookOpen size={18} />, active: workspaceMode === "records" && (!lightNewZone || recordRequest?.recordTab !== "volunteer"), onClick: () => openRecords(), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 작성", icon: <BookOpen size={18} />, active: workspaceMode === "records" && (!lightNewZone || !["volunteer","club"].includes(recordRequest?.recordTab)), onClick: () => openRecords(), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
       lightNewZone && (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "volunteer", label: "봉사활동 대조", icon: <CheckCheck size={18} />, active: workspaceMode === "records" && recordRequest?.recordTab === "volunteer", onClick: () => openRecords("volunteer"), onHover: () => prefetchWork("records") },
+      lightNewZone && (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "club", label: "동아리", icon: <Users size={18} />, active: workspaceMode === "records" && recordRequest?.recordTab === "club", onClick: () => openRecords("club"), onHover: () => prefetchWork("records") },
       (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), onHover: () => prefetchWork("handover"), badge: zoneBadge("handover") },
       plannerOwner && { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, active: workspaceMode === "planner", onClick: () => setWorkspaceMode("planner"), badge: zoneBadge("planner") },
     ] },
-  ]} footer={<div className="kdr-scope"><span className="kdr-h">보는 학년·학기</span><div className="kdr-sel">
+  ];
+  const zoneItems = new Map(zoneGroups.flatMap(group => group.items).filter(Boolean).map(item => [item.key, item]));
+  const zoneRail = isNewUi() ? <WorkRail compact={lightNewZone} label="선생님 ZONE 메뉴" groups={lightNewZone ? [
+    zoneGroups[0],
+    ...zoneDirectory.map(([label,keys]) => ({label, items: keys.map(key => zoneItems.get(key))})),
+  ] : zoneGroups} footer={<div className="kdr-scope"><span className="kdr-h">보는 학년·학기</span><div className="kdr-sel">
     <select aria-label="보는 학년" value={String(grade)} onChange={event => setGrade(event.target.value)}>{visibleGrades.map(item => <option key={item} value={item}>{item}학년</option>)}</select>
     {setSemester && <select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select>}
   </div></div>} /> : null;
-  return <div className="kdr-page" style={styles.body}>
+  return <div className="kdr-page" data-ln-zone={lightNewZone ? workspaceMode : undefined} style={styles.body}>
     {zoneRail}
+    {lightNewZone && <LightNewTransition section="teacherZone" view={workspaceMode} />}
     <div className="no-print kd-tz-toolbar" style={teacherZoneWorkspaceStyles.toolbar}>
       <div className="kd-tz-tabs" style={teacherZoneWorkspaceStyles.modeTabs}>
         {isNewUi() && <div className="kd-tz-group" data-tone="home" style={teacherZoneWorkspaceStyles.modeGroup}><small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>&nbsp;</small><div className="kd-tz-row" style={teacherZoneWorkspaceStyles.modeRow}>
@@ -3488,11 +3503,12 @@ function PatchNotesPopup({ userKey, audience, onDone }) {
     try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 닫힘 */ }
     setSeen(next);
   };
-  useEffect(() => { if (!userKey || !notes.length) return undefined; const onKey = event => { if (event.key === "Escape") close(); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!userKey || !notes.length || getUiMode() === "light-new") return undefined; const onKey = event => { if (event.key === "Escape") close(); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }); // eslint-disable-line react-hooks/exhaustive-deps
   if (!userKey || !notes.length) return null;
   const groups = groupPatchNotes(notes);
   const fmtDay = value => String(value || "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${Number(m)}월 ${Number(d)}일`);
   const days = Array.from(new Set(notes.map(note => note.date)));
+  if (getUiMode() === "light-new") return <Updates groups={groups} days={days.map(fmtDay)} count={notes.length} close={close} />;
   return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="업데이트 안내" onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="kdn-gcp kdn-patch">
       <div className="kdn-gcp-head"><em>업데이트</em><b>새로 바뀐 점이 있어요</b><span>{days.map(fmtDay).join(" · ")} 업데이트 · {notes.length}건</span></div>
@@ -3655,7 +3671,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   </div></li>; };
   if (getUiMode() === "light-new") {
     // 업무 판의 권한은 왼쪽 메뉴와 동일하게 유지합니다. 수업·학사일정은 기존 자료만 사용합니다.
-    return <LightNewZone
+    return <LightNewZone pinOwner={plannerOwner}
       homeLabel={homeroomLabel ? `${homeroomLabel} 담임` : homeroom}
       grid={homeroomGrid} gridLabel={homeroomLabel} names={subjectNames}
       cards={cards.filter(card => card.key !== "records" || canUseHandover)}
@@ -3760,7 +3776,7 @@ const newUiNavStyles = {
   ghost: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 38, padding: "0 13px", borderRadius: 12, border: "1px solid var(--kdn-line)", background: "transparent", color: "var(--kdn-ink)", fontSize: 13, fontWeight: 800, cursor: "pointer" },
 };
 
-function NewUiMegaNav({ active, onSwitch, onLogout, onEditProfile, showAdmin, showTeacherZone, showMinimumAchievement, primaryAction, semester, accountSwitcher = null }) {
+function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, showAdmin, showTeacherZone, showMinimumAchievement, primaryAction, semester, accountSwitcher = null }) {
   const items = [
     { key: "grades", label: "성적 · 진학" },
     { key: "timetable", label: "시간표" },
@@ -3786,6 +3802,7 @@ function NewUiMegaNav({ active, onSwitch, onLogout, onEditProfile, showAdmin, sh
         </div>
         <div className="kdn-nav-actions" style={newUiNavStyles.actions}>
           <SaveStatus />
+          {alertsDock}
           <UiModeMenu />
           {accountSwitcher}
           <AccountMenu onEditProfile={onEditProfile} onLogout={onLogout} />
@@ -3908,7 +3925,7 @@ function NewUiDashboard({ kind, name, roleLabel, lesson, openStudent, onNavigate
         </div>
         <div style={dash.heroSide}>
           <div style={{ position: "relative" }}>
-            <div aria-hidden="true" style={dash.art} dangerouslySetInnerHTML={{ __html: heroSvgForHour(now.getHours()) }} />
+            {getUiMode() === "light-new" ? <div className="ln-student-scene" style={dash.art}><CampusScenes /></div> : <div aria-hidden="true" style={dash.art} dangerouslySetInnerHTML={{ __html: heroSvgForHour(now.getHours()) }} />}
             <HeroClockBadge now={now} semester={semester} calendar={academicCalendar} />
           </div>
           <div className="kdn-dash-float" style={dash.floatCard}>
@@ -3978,10 +3995,11 @@ function StaffToday({ name, roleLabel, now, semester, academicCalendar, openStud
   // 시간대마다 교실 사진(수업 전 아침 교실 · 수업 시간 밝은 교실 · 방과 후 의자 올린 교실). public/home/ — 광덕고 사진으로 바꿀 자리
   const photo = weekend || mins >= DAY_END ? "after" : mins < DAY_START ? "morning" : "class";
   return <section className="kdb" aria-label="오늘">
-    <div className="kdb-board is-photo" title={HOME_PHOTO_CREDIT}>
+    <div className="kdb-board is-photo" title={getUiMode() === "light-new" ? undefined : HOME_PHOTO_CREDIT}>
+      {getUiMode() === "light-new" ? <CampusScenes /> : <>
       <img className="kdb-photo" src={`/home/${photo}.jpg`} srcSet={`/home/${photo}-960.jpg 960w, /home/${photo}.jpg 1280w`} sizes="(max-width: 900px) 100vw, 1280px" alt="" aria-hidden="true" decoding="async" />
       <i className="kdb-shade" aria-hidden="true" />
-      {getUiMode() === "light-new" && <CampusFlight />}
+      </>}
       <div className="kdb-top">
         <p className="kdb-date">{now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAY_KO[now.getDay()]}요일<span>{semester === "sem2" ? "2학기" : "1학기"}</span>{roleLabel && <span>{roleLabel}</span>}</p>
         <button type="button" data-kdn-bare className="kdb-find" onClick={() => fireOverlay("kd:search")}><Search size={17} aria-hidden="true" /><span>학생이나 메뉴 찾기</span><kbd>Ctrl K</kbd></button>
@@ -4119,7 +4137,7 @@ const WEEK_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 function MobileDashboard({ onOpenRecords = null, student, name, lesson, openStudent, onNavigate, onOpenStudentView, shortcuts = [], exam, examZone = [], now, academicCalendar }) {
   const date = `${WEEK_EN[now.getDay()]} · ${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
   return <main className="kdm-dash">
-    <header className="kdm-dash-head"><small>{date}</small><b>{student ? `${name || ""}님, 안녕하세요` : `안녕하세요${name ? `, ${name}` : ""}`}</b></header>
+    <header className="kdm-dash-head">{getUiMode() === "light-new" && <CampusScenes />}<small>{date}</small><b>{student ? `${name || ""}님, 안녕하세요` : `안녕하세요${name ? `, ${name}` : ""}`}</b></header>
     {exam && <DashboardExamStrip exam={exam} now={now} onStart={examZone[0]?.onClick} />}
     {!student && onOpenRecords && <RecordDeadlineStrip now={now} onOpen={onOpenRecords} />}
     <section className={`kdm-hero${student ? " is-lesson" : ""}`}>
@@ -6445,10 +6463,11 @@ function SiteAnnouncementModal({announcements=[],viewer,onActiveChange}){
   const active=useMemo(()=>(announcements||[]).filter(item=>siteAnnouncementAudience(item,viewer)).filter(item=>!dismissed.has(item.id)&&!sessionClosed.includes(item.id)).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))),[announcements,viewer,dismissed,sessionClosed]);
   const item=active[0];
   const showing=!!(item&&viewer);
-  useEffect(()=>{onActiveChange?.(showing)},[showing]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(()=>{onActiveChange?.(showing)},[showing]); // eslint-disable-line react-hooks/exhaustive-deps
   if(!item||!viewer)return null;
   const close=()=>setSessionClosed(current=>[...current,item.id]);
   const never=()=>{const next=new Set(dismissed);next.add(item.id);try{localStorage.setItem(announcementDismissKey(viewer),JSON.stringify(Array.from(next)))}catch{}setSessionClosed(current=>[...current,item.id])};
+  if (getUiMode() === "light-new") return <SchoolNotice key={item.id} item={item} count={active.length} close={close} never={never} />;
   return <div className="no-print" style={styles.siteAnnouncementOverlay}><section style={styles.siteAnnouncementModal}><div style={styles.siteAnnouncementIcon}><BellRing size={22}/></div><div style={{minWidth:0}}><span style={styles.siteAnnouncementEyebrow}>학교 안내</span><h2 style={styles.siteAnnouncementTitle}>{item.title||"공지사항"}</h2><p style={styles.siteAnnouncementBody}>{item.body||"내용 없음"}</p><div style={styles.siteAnnouncementMeta}>{item.createdAt?new Date(item.createdAt).toLocaleDateString("ko-KR"):""}{active.length>1?` · 남은 공지 ${active.length-1}건`:""}</div></div><div style={styles.siteAnnouncementActions}><button type="button" style={styles.secondaryBtn} onClick={close}>닫기</button><button type="button" style={styles.primaryBtn} onClick={never}>다시 보지 않음</button></div></section></div>;
 }
 function AdminSiteAnnouncementPanel({announcements=[],persist,showToast}){
@@ -6569,6 +6588,7 @@ function TeacherPersonalAlertDock({ account, notices, announcements, persist, sh
     const ok = await persist({ staffNotices: list => list.map(item => unreadIds.has(item.id) ? { ...item, readBy: Array.from(new Set([...(item.readBy || []), readKey])) } : item) });
     if (ok) showToast("관리자 공지를 모두 읽음 처리했습니다.", "success");
   };
+  if (getUiMode() === "light-new") return <PersonalAlerts alerts={alerts} markOne={markOne} markAll={markAll} preview={alertPreview} />;
   return <div className="staff-notice-dock no-print" style={{ ...styles.staffNoticeDock, top: offsetTop }}>
     <button type="button" onClick={() => setOpen(value => !value)} style={{ ...styles.staffNoticeDockButton, ...styles.personalAlertDockButton }}>
       <BellRing size={17} /><span>개인 알림</span><strong style={styles.staffNoticeCount}>{alerts.length}</strong>
@@ -6624,6 +6644,7 @@ function StudentPersonalAlertDock({ sid, result, offsetTop = 88 }) {
   const alerts = Array.from(alertMap.values()).sort((a, b) => ((a.due?.days ?? 99) - (b.due?.days ?? 99)) || Number(b.unread) - Number(a.unread));
   if (!alerts.length) return null;
   const markOne = id => { markRead(sid, [id]); setReadIds(getReadIds(sid)); };
+  if (getUiMode() === "light-new") return <PersonalAlerts alerts={alerts} markOne={markOne} preview={alertPreview} />;
   return <div className="staff-notice-dock no-print" style={{ ...styles.staffNoticeDock, top: offsetTop }}>
     <button type="button" onClick={() => setOpen(value => !value)} style={{ ...styles.staffNoticeDockButton, ...styles.studentAlertDockButton }}>
       <BellRing size={17} /><span>개인 알림</span><strong style={styles.staffNoticeCount}>{alerts.length}</strong>

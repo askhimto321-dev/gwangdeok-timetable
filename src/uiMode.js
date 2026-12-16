@@ -14,8 +14,8 @@ export const UI_MODES = [
   { key: "dark", label: "다크 모드", short: "다크" },
 ];
 const STORAGE_KEY = "kd_ui_mode";
-// 처음 방문한 사람에게 보여줄 모드. "다크모드를 기본값으로" 요청에 따라 dark입니다.
-export const DEFAULT_UI_MODE = "dark";
+// 저장된 모드가 없을 때만 새 기본값을 사용합니다.
+export const DEFAULT_UI_MODE = "light-new";
 
 function readStoredMode() {
   try {

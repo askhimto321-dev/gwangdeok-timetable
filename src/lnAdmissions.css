@@ -1,0 +1,232 @@
+/* 진학 상담 화면. 표의 최소 폭은 패널 안에서만 적용한다. */
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,section:has(>.susi-beta-hero)) {
+  --ln-deep:#0b564c; --ln-soft:#e2f4ed; --ln-grid:#c8d7df;
+  min-width:0!important;max-width:100%;font-variant-numeric:tabular-nums;
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,section:has(>.susi-beta-hero)) :is(div,aside,section,article,main,header,footer) {
+  min-width:0;
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) div:has(>table) {
+  min-width:0!important;max-width:100%!important;overflow-x:auto!important;overscroll-behavior-x:contain;scrollbar-color:#799ea1 #edf3f5
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) table:not(.print-only) {
+  width:100%;border-spacing:0!important;border-collapse:separate!important;border:1px solid var(--ln-grid)!important;border-bottom:0!important;border-right:0!important
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) table :is(td,th) {
+  border:0!important;border-right:1px solid var(--ln-grid)!important;border-bottom:1px solid var(--ln-grid)!important;
+  vertical-align:middle!important;text-align:center!important;white-space:normal!important;overflow-wrap:anywhere;word-break:keep-all;
+  line-height:1.48!important;font-variant-numeric:tabular-nums;
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) table thead th {
+  background:#e6f1f1!important;color:#163e42!important;padding:10px 6px!important;font-size:14px!important;font-weight:730!important
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) table tbody td {
+  font-size:14px!important;padding:9px 6px!important
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) table :is(td,th) :is(a,button,small,span) {
+  white-space:normal!important;overflow-wrap:anywhere;max-width:100%;text-overflow:clip
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,.susi-beta-tab-panel) table tbody tr:hover td {background-color:#ecf8f3!important}
+html[data-kd-theme="light-new"] .kdn-app :is(.susi-beta-tab-panel,.kd-consultation-ui,.admission-print-root,.admission-case-ui) button:focus-visible {outline:3px solid #2c9985!important;outline-offset:2px}
+html[data-kd-theme="light-new"] .kdn-app :is(.kd-consult-modes,.kdx-tabs,.kdn-case-tabs,.kdn-case-layout-switch,.kdn-csb-seg) button.is-on,
+html[data-kd-theme="light-new"] .kdn-app :is(.kdx-tabs,.kdn-case-tabs,.kdn-csb-seg,.kdn-seg) button[aria-pressed="true"],
+html[data-kd-theme="light-new"] .kdn-app :is(.kdx-tabs,.kdn-case-tabs) button[aria-selected="true"] {
+  color:#fff!important;background:#006d59!important;box-shadow:none!important;border-color:#006d59!important
+}
+html[data-kd-theme="light-new"] .kdn-app :is(.kd-consult-modes,.kdx-tabs,.kdn-case-tabs,.kdn-case-layout-switch,.kdn-csb-seg) button.is-on :is(small,b) {color:inherit!important}
+html[data-kd-theme="light-new"] .kdn-app :is(.kdx-tabs,.kdn-case-tabs,.kd-consult-modes,.kdn-case-layout-switch) button {
+  min-height:36px!important;border-radius:7px!important;font-size:14px!important;letter-spacing:0!important;white-space:normal!important;line-height:1.35!important
+}
+
+/* 대학 탐색 */
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-banner {background:#124a45!important;box-shadow:none!important;border:0!important;border-radius:12px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-eyebrow {font-size:18px!important;color:white!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root [aria-label="입시전형 보기 방식"] {display:flex!important;gap:5px!important;flex-wrap:wrap!important;padding:4px!important;background:#073933!important;border:none!important;border-radius:9px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root [aria-label="입시전형 보기 방식"] button {border:0!important;box-shadow:none!important;background:transparent!important;color:#effaf4!important;font-size:14px!important;font-weight:650!important;padding:8px 12px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root [aria-label="입시전형 보기 방식"] button[aria-pressed="true"] {background:#d5f3e7!important;color:#064c41!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .section-heading-title {font-size:18px!important;color:#173c43!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .section-heading-description {font-size:14px!important;color:#526979!important;line-height:1.55!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool {border:1px solid #cbdce2!important;border-radius:11px!important;background:#f5f9fa!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-list .it {border-radius:8px!important;border-bottom:1px solid #dce7ea!important;box-shadow:none!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-list .it.is-on {background:#dfefe9!important;box-shadow:inset 4px 0 #057b62!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-list .it :is(b,span,small) {white-space:normal!important;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row {border-top:1px solid #bfced6!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .detail {background:#f2f7f9!important;border-top:1px solid #dce5eb}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .line {gap:8px;padding:11px 14px}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root table:has(colgroup) {min-width:1060px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root table:has(colgroup col:nth-child(12)) {min-width:1400px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root table:has(colgroup) td {overflow:visible!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root div:has(>input) input {min-width:0!important;width:100%!important}
+
+/* 상담 탐색기 · 수시 지원 보드 */
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-toolbar {flex-wrap:wrap;gap:8px!important;box-shadow:none!important;border:1px solid var(--ln-grid)!important;border-radius:12px!important;background:white!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-action {background:#f5f9fa!important;border-color:#c4d6db!important;color:#28475a!important;border-radius:8px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-action.is-print {background:#006d59!important;border-color:#006d59!important;color:white!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-modes {flex-wrap:wrap!important;gap:4px!important;border:1px solid #c3d5da!important;background:#e8f0f3!important;border-radius:10px!important;padding:4px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-modes button {padding-inline:15px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdhx.is-compact .hero {background:#124b45!important;padding-block:10px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer>.counseling-print-notes {border:1px solid #c2d7db!important;background:#f3f9f7!important;box-shadow:none!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer>.counseling-print-notes>div:first-child {background:#194b47!important;color:#fff!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-fav-list .it :is(small,b),
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui :is(.kdx-kpi,.kdx-head,.kdx-depts) :is(b,small,button) {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;text-overflow:clip!important;overflow:visible!important;line-height:1.45}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-fav-list .it {border-bottom:1px solid #d7e2e8!important;padding:11px 9px!important;border-radius:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-fav-list .it.is-on {box-shadow:inset 4px 0 #00806a!important;background:var(--ln-soft)!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-tabs {border-bottom:1px solid #bcced8;gap:5px;padding:6px 0}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-table {min-width:540px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-table:has(th:nth-child(6)) {min-width:670px!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kdx-table .kdx-scale {min-width:90px}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-side {grid-template-columns:minmax(0,1fr)!important}
+@media(min-width:1170px) and (max-width:1580px) {
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer {grid-template-columns:minmax(0,1fr) 284px!important}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-fav-explorer {grid-template-columns:196px minmax(0,1fr)!important}
+}
+@media(max-width:1169px) {
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body {grid-template-columns:minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer>.counseling-print-notes {position:static!important;max-height:none!important}
+}
+@media(max-width:760px) {
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-fav-explorer {grid-template-columns:minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-top {display:flex!important;align-items:flex-start!important;flex-direction:column;gap:9px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root [aria-label="입시전형 보기 방식"] button {padding-inline:7px!important;font-size:13px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row {grid-template-columns:minmax(0,1fr)!important;flex-wrap:wrap!important;display:flex!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-mtool .row>* {min-width:0!important;max-width:100%!important;flex-wrap:wrap!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root div.no-print:has(input) :is(div,span) {flex-wrap:wrap!important;min-width:0!important;max-width:100%!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root div[style*="grid-template-columns: repeat(auto-fit"] {grid-template-columns:minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-modes {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-modes button {font-size:13px!important;padding-inline:4px!important}
+  html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-side>section {min-width:0!important;max-width:100%!important}
+}
+
+/* NAVI 단계 이동과 분석 기준 */
+html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero) {grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero h2 {font-size:23px!important;color:#163b42!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-beta-notice {border:1px solid #e8d7b5!important;background:#fffbf0!important;padding:9px 12px!important;height:auto!important;max-height:none!important;align-items:flex-start!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-beta-notice>div {display:block!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-beta-notice :is(b,span,strong) {display:inline!important;white-space:normal!important;overflow:visible!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.5!important;margin-right:6px}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar {border:1px solid #c4d8d8!important;border-radius:13px!important;box-shadow:none!important;background:#e6f0ef!important;gap:6px!important;padding:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab] {border:1px solid transparent!important;border-radius:9px!important;box-shadow:none!important;color:#214046!important;background:transparent!important;min-height:54px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab]>span {color:#006657!important;background:white!important;border:1px solid #bdcfce!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab]>b {font-size:15px!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab][aria-selected="true"] {color:white!important;background:#006d59!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab][aria-selected="true"]>span {color:#005e4f!important;background:#d9fae9!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab][aria-selected="true"]>b {color:white!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab][aria-selected="true"]>small {color:#d6f5eb!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab]:hover:not([aria-selected=true]) {background:#fff!important;border-color:#c3d9d7!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel {grid-template-columns:minmax(0,1fr)!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz {gap:14px}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz :is(.kdn-wiz-steps,.kdn-wiz-main,.kdn-calc-result) {border-radius:13px!important;box-shadow:none!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz-body {padding:20px;gap:15px}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-foot {padding:12px 16px;flex-wrap:wrap}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-avatar {background:#006451!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-q>b {font-size:22px;word-break:keep-all}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-result {background:linear-gradient(140deg,#123f3c,#0f353e)!important;border:none!important;padding:22px;gap:12px}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-result .kdn-calc-big>b {font-size:58px!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-result .kdn-calc-eyebrow, html[data-kd-theme="light-new"] .kdn-app .kdn-calc-compare .is-accent :is(b,span) {color:#adf5da!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-compare>div {background:#ffffff14!important;border-color:#ffffff2f!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-scale .mark, html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-next {background:#bff1d5!important;color:#073830!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-rounds button {padding:6px 9px!important;border-radius:8px!important;min-height:37px!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-rounds button b {font-size:14px!important}
+html[data-kd-theme="light-new"] .kdn-app .kdn-conn :is(.kdn-conn-bar,.kdn-conn-bands) {flex-wrap:wrap}
+html[data-kd-theme="light-new"] .kdn-app .kdn-conn .kdn-conn-bar {background:#eaf4f3!important;border:1px solid #c6d9db!important}
+@media(min-width:1281px) {
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz {grid-template-columns:210px minmax(0,1fr) clamp(320px,25vw,380px)!important}
+}
+@media(max-width:1169px) {
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar {grid-template-columns:minmax(0,1fr)!important;position:static!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar>.susi-beta-view-actions {grid-column:1!important;justify-self:end}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz {grid-template-columns:minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz-steps .kdn-wiz-eyebrow, html[data-kd-theme="light-new"] .kdn-app .kdn-wiz-steps>p {grid-column:1/-1}
+}
+@media(max-width:760px) {
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero, html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero .kd-support-plan-entry-actions, html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero .kd-support-plan-entry-actions>div {display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero .kd-support-plan-entry-actions {max-width:100%!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar>.susi-beta-view-tabs,html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-steps {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs button[role=tab] {min-height:39px!important;gap:4px!important;padding:4px 6px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs button[role=tab]>b {font-size:14px!important;white-space:normal!important;line-height:1.45!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-tabs button[role=tab]>span {width:21px;height:21px}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-wiz-body, html[data-kd-theme="light-new"] .kdn-app .kdn-wiz .kdn-calc-result {padding:14px}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz-steps>button {padding:8px 4px!important;gap:6px}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz-steps .kdn-wiz-dot {height:22px;width:22px}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-wiz-steps .kdn-wiz-label small {overflow-wrap:anywhere}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-conn :is(.kdn-conn-head,.kdn-conn-bar,.kdn-conn-crit,.kdn-conn-seg) {max-width:100%;flex-wrap:wrap!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-conn .kdn-conn-seg>button {white-space:normal!important}
+}
+
+/* 광덕고 사례 */
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-main, html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-main>div, html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .admission-current-support,
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-uni-panel,html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-grid {min-width:0!important;max-width:100%;grid-auto-columns:minmax(0,1fr)}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui :is(.kdn-case-a-brand,.kdn-case-hero) {background:#124c46!important;color:white!important;box-shadow:none!important;border-radius:12px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-brand small {color:#aff2df!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav {border-radius:12px!important;gap:3px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button.is-on {background:#006d59!important;color:white!important;border-radius:8px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button.is-on svg {color:white!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button {font-size:15px!important;min-height:40px!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-table-wrap {max-width:100%!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-search-steps button.is-active {background:#e4f6ed!important;border-color:#75bda8!important;color:#064c40!important;box-shadow:none!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-search-steps button.is-active>span {background:#006d59!important;color:#fff!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-strip {flex-wrap:wrap!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-strip>span {min-width:0;flex-wrap:wrap!important}
+html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .admission-section-heading {flex-wrap:wrap!important}
+@media(min-width:1181px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-grid {grid-template-columns:182px minmax(0,1fr);gap:12px}
+}
+@media(max-width:1180px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-grid {grid-template-columns:minmax(0,1fr)!important;gap:10px}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-side {position:static;display:grid;grid-template-columns:minmax(0,1fr)}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button {white-space:normal!important;text-align:center;justify-content:center;min-width:0!important;padding:5px 4px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button svg {display:none}
+}
+@media(max-width:600px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-a-nav button {font-size:14px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-layout-switch {flex-wrap:wrap!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-layout-switch button {padding-inline:7px!important;font-size:13px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-case-strip>span {gap:4px}
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui .kdn-uni-panel {grid-template-columns:minmax(0,1fr)}
+}
+
+/* Preserve the full labels and totals on compact screens. */
+@media (max-width:1000px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root div[style*="grid-template-columns: repeat(4,"] {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-case-c-hero {grid-template-columns:minmax(0,1fr)!important;padding:18px!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-case-c-hero :is(label,input,div,button) {min-width:0!important;max-width:100%!important;flex-wrap:wrap!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdn-case-c-hero .kdn-case-c-search {flex-wrap:nowrap!important}
+}
+@media (max-width:560px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root div[style*="grid-template-columns: repeat(4,"] {grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width:780px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .student-identity-top > div {flex:0 0 auto!important;max-width:100%!important}
+}
+@media (max-width:680px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-case-ui div:has(>.admission-university-card) {grid-template-columns:minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-university-card {min-width:0!important;padding:12px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-university-card>div {flex-wrap:wrap!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-university-card>div:first-child>div {min-width:0!important;overflow-wrap:anywhere!important;white-space:normal!important}
+}
+
+/* Long department names and open filter menus need room outside the compact row. */
+html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .dep > :is(b,span) {
+  white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;line-height:1.45!important
+}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .kdn-accent-panel:has(.susi-beta-multi-filter) {overflow:visible!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-filter-grid .susi-beta-multi-filter > div {left:auto!important;right:0!important;border:1px solid #cbd8df!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-filter-grid .susi-beta-multi-filter:not([open]) > div {display:none!important}
+@media (max-width:1120px) {
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-filter-grid .susi-beta-multi-filter:nth-of-type(odd) > div {left:0!important;right:auto!important}
+}
+
+@media (max-width:720px) {
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-filter-grid {grid-template-columns:minmax(0,1fr)!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-filter-grid > :is(label,details) {min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel .susi-beta-filter-grid .susi-beta-multi-filter > div {left:0!important;right:auto!important;max-width:100%!important}
+}
+@media (min-width:761px) and (max-width:1200px) {
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-detail .kdn-minb-row .line {grid-template-columns:30px minmax(0,1fr) 120px!important;gap:8px!important;padding:10px 12px!important}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .rule {grid-row:2;grid-column:2}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .mine {grid-row:2;grid-column:3}
+  html[data-kd-theme="light-new"] .kdn-app .admission-print-root .kdn-minb-row .st {grid-row:1;grid-column:3}
+}
+

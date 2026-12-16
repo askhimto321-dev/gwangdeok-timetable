@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { randomInitialPassword } from "./accountSecret.js";
 import { MOCK_MONTH_KEYS, MOCK_MONTH_LABELS, MOCK_SUBJECTS as MOCK_SUBJECT_LIST, detectMockFormat, parseRawMock, defaultCuts, applyCuts, gradeCounts, estimateCuts, ABSOLUTE_CUTS } from "./mockImport.js";
@@ -818,7 +819,7 @@ export default function GradesSection({
     if (loggedInTeacher && !teacherHasGradeAccess && tab !== "class" && tab !== "classGrades") navigateGradeTab("lookup", { replace: true });
   }, [loggedInTeacher, teacherHasGradeAccess, tab]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!requestedStudentView || loggedInStudent) return;
     if (requestedStudentView === "grades") navigateGradeTab("lookup", { replace: true });
     if (requestedStudentView === "admission") navigateGradeTab("lookupAdmission", { replace: true });
@@ -828,7 +829,7 @@ export default function GradesSection({
     if (requestedStudentView === "mockAnalysis") navigateGradeTab("mockAnalysis", { replace: true });
   }, [requestedStudentView, requestedStudentViewNonce, loggedInStudent]);
   // 대시보드 '반별 성적 확인' 바로가기: 위의 작업 탭 이동보다 뒤에 두어야 처음 열릴 때 덮어쓰이지 않습니다.
-  useEffect(() => {
+  useLayoutEffect(() => {
     // 상단 '교사용 분석' 묶음(학생 성적 비교·모의고사 분석·반별 성적·담임반 계정)도 같은 요청으로 엽니다.
     const staffOk = loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess);
     if (requestedGradeTab === "classGrades" && canClassGrades) navigateGradeTab("classGrades", { replace: true });
@@ -2151,7 +2152,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
     if (!value) return <span style={{color:"#a0a9b6"}}>-</span>;
     return <div style={{display:"grid",gap:2,justifyItems:"center"}}><b style={{fontSize:13,color:"#284f7d"}}>{value.primary ?? "-"}</b>{value.converted != null && <small style={{fontSize:9.2,color:"#7a6a91",fontWeight:850}}>9환산 {value.converted}</small>}</div>;
   };
-  return <div style={{display:"grid",gap:14}}>
+  return <div className="ln-compare" style={{display:"grid",gap:14}}>
     <section style={{...card,padding:0,overflow:"visible",border:"1px solid #d7e2ee"}}>
       <div style={{padding:"18px 20px",borderRadius:"12px 12px 0 0",background:"linear-gradient(135deg,#315f95,#667bb0)",color:"#fff",display:"flex",justifyContent:"space-between",gap:14,alignItems:"center",flexWrap:"wrap"}}>
         <div><div style={{display:"flex",alignItems:"center",gap:8,fontWeight:950,fontSize:19}}><UsersRound size={20}/>학생 성적 비교</div><div style={{marginTop:4,fontSize:11.5,color:"#e9f0f8"}}>최대 8명의 누적 내신과 교과 조합, 학기별 추이를 한 화면에서 비교합니다.</div></div>
@@ -3330,7 +3331,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   const hasAnyData = hasAnyGrades || availableMockKeys.length > 0;
 
   return (
-    <div>
+    <div className="ln-report">
       <style>{STUDENT_GRADE_PRINT_CSS}</style>
       <StudentGradePrintSheet
         sid={sid}
@@ -4568,10 +4569,12 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
         actions={(
           <div className="no-print" style={admissionModeSwitch.darkBox} aria-label="입시전형 보기 방식">
             <button
+              aria-pressed={admissionViewMode === "mock"}
               onClick={() => setAdmissionViewMode("mock")}
               style={{ ...admissionModeSwitch.darkButton, ...(admissionViewMode === "mock" ? admissionModeSwitch.darkActive : {}) }}
             >수능 최저 기준</button>
             <button
+              aria-pressed={admissionViewMode === "school"}
               onClick={() => setAdmissionViewMode("school")}
               style={{ ...admissionModeSwitch.darkButton, ...(admissionViewMode === "school" ? admissionModeSwitch.darkActive : {}) }}
             >내신 반영 방식</button>
@@ -5233,7 +5236,7 @@ function GradeScaleSelector({ value, onChange, method = "legacy", onMethodChange
         ? "통계 변환표를 불러오지 못했습니다. 기존 환산을 사용하거나 다시 접속해주세요."
         : "53,149명 일반고 통계 기반 추정값이며 대학별 공식 환산등급은 아닙니다.";
   return (
-    <div style={gradeScaleSelector.box}>
+    <div className="ln-grade-scale" style={gradeScaleSelector.box}>
       <div style={gradeScaleSelector.topRow}>
         <div>
           <div style={gradeScaleSelector.title}>내신 등급 기준</div>
@@ -5307,7 +5310,7 @@ function TrendTabButton({ active, onClick, children }) {
 
 function MockSumCards({ sums }) {
   return (
-    <div style={mockSum.grid}>
+    <div className="ln-mock-sum" style={mockSum.grid}>
       {[
         ["2합", sums.sum2],
         ["3합", sums.sum3],

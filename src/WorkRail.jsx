@@ -1,9 +1,17 @@
 // 새 UI 업무 화면의 왼쪽 메뉴(성적·진학 / 선생님 ZONE / 관리자에서 같이 씁니다).
-// - 묶음(수업·평가 등)마다 이름과 여백·가는 선으로 나누고, 메뉴 이름은 늘 보입니다.
+// - 라이트(NEW)에서는 아이콘만 남길 수 있습니다. 각 버튼을 가리키거나 키보드로 탭하면 이름을 보여 줍니다.
 // - 메뉴 옆 표시 4가지: 새 알림 수(cnt) · 마감(D-n) · 최근 작업(시계) · 새로 바뀐 기능(N). 맨 아래에 뜻을 적어 둡니다.
 // - 넓은 화면(761px 이상)에서만 보이고, 폰에서는 원래 위쪽 탭을 그대로 씁니다(CSS).
 import React from "react";
-import { ArrowUpRight, Clock } from "lucide-react";
+import { ArrowUpRight, Clock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { getUiMode } from "./uiMode.js";
+
+const railPreference = "kd_light_new_rail_collapsed";
+
+function readRailPreference() {
+  try { return localStorage.getItem(railPreference) === "1"; }
+  catch { return false; }
+}
 
 export function RailBadge({ badge }) {
   if (!badge) return null;
@@ -45,12 +53,39 @@ function openItem(item) {
   if (typeof window !== "undefined" && window.scrollY > 0) window.scrollTo({ top: 0, behavior: "auto" });
 }
 
-export default function WorkRail({ label = "메뉴", groups = [], footer = null, legend = true }) {
+export default function WorkRail({ label = "메뉴", compact = false, groups = [], footer = null, legend = true }) {
   useRailTop();
+  const canFold = getUiMode() === "light-new";
+  const [folded, setFolded] = React.useState(() => canFold && readRailPreference());
+  const listId = React.useId();
+  const toggleLabel = folded ? "메뉴 펼치기" : "메뉴 접기";
+  const ToggleIcon = folded ? PanelLeftOpen : PanelLeftClose;
+  function toggleRail() {
+    setFolded(!folded);
+    try { localStorage.setItem(railPreference, folded ? "0" : "1"); }
+    catch { /* 설정을 저장할 수 없어도 현재 화면에서는 접고 펼칠 수 있습니다. */ }
+  }
   const shown = groups.map(group => ({ ...group, items: (group.items || []).filter(Boolean) })).filter(group => group.items.length);
   const used = new Set(shown.flatMap(group => group.items.map(item => (item.badge && typeof item.badge === "object" ? item.badge.kind : item.badge ? "cnt" : ""))).filter(Boolean));
-  return <nav className="kdr-rail no-print" aria-label={label}>
-    <div className="kdr-scroll">
+  const entries = shown.flatMap(group => group.items);
+  return <>
+    {compact && <label className="ln-work-menu no-print">
+      <span>{label.replace(/ 메뉴$/, "")}</span>
+      <select aria-label={label} value={entries.find(item => item.active)?.key || ""}
+        onChange={event => { const item = entries.find(i => i.key === event.target.value); if (item) openItem(item); }}>
+        <option value="" disabled>메뉴 선택</option>
+        {shown.map(group => <optgroup key={group.label || "main"} label={group.label || "바로가기"}>
+          {group.items.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+        </optgroup>)}
+      </select>
+    </label>}
+    <nav className="kdr-rail no-print" aria-label={label} data-folded={folded || undefined}>
+    {canFold && <button className="ln-rail-toggle" type="button" data-kdn-bare
+      aria-controls={listId} aria-expanded={!folded} aria-label={toggleLabel} title={toggleLabel} onClick={toggleRail}>
+      <ToggleIcon size={19} aria-hidden="true" />
+      <span>{folded ? "펼치기" : toggleLabel}</span>
+    </button>}
+    <div className="kdr-scroll" id={listId} style={canFold ? { "--ln-rail-count": Math.max(12, entries.length) } : undefined}>
       {shown.map((group, index) => <div key={group.label || `g${index}`} className={`kdr-group${group.label ? "" : " is-plain"}`} role="group" aria-label={group.label || undefined}>
         {group.label && <h4 className="kdr-h">{group.label}</h4>}
         {group.items.map(item => <button key={item.key} type="button" data-kdn-bare className={`kdr-item${item.external ? " is-ext" : ""}`} aria-current={item.active ? "page" : undefined}
@@ -70,5 +105,5 @@ export default function WorkRail({ label = "메뉴", groups = [], footer = null,
         {used.has("dot") && <span><RailBadge badge={{ kind: "dot" }} />확인 필요</span>}
       </div>}
     </div>
-  </nav>;
+  </nav></>;
 }

@@ -1546,9 +1546,9 @@ function DimensionAnalysis({rows}){
   const getter=mode==="지역별"?x=>x.region:mode==="계열별"?x=>x.field:mode==="전형별"?x=>x.admissionType:x=>x.gradeBand?`${x.gradeBand}등급대`:"등급 미입력";
   let stats=useMemo(()=>groupStats(rows,getter),[rows,mode]);
   if(mode==="등급별")stats=[...stats].sort((a,b)=>(parseFloat(a.label)||99)-(parseFloat(b.label)||99));
-  if(isNewUi())return <Section className="kdn-ov" title={`${mode.replace("별","")}별 지원·합격 결과`} description={dim==="grade"?"막대 = 지원 사례 수(최초·충원·불합격) · 오른쪽 = 합격률":"막대 = 지원 사례 수(최초·충원·불합격) · 오른쪽 = 합격률과 합격자 전교과 50%컷"} aside={<div className="kdn-seg" role="group" aria-label="분석 기준">{["등급별","지역별","계열별","전형별"].map(value=><button key={value} type="button" data-kdn-bare aria-pressed={mode===value} onClick={()=>setMode(value)}>{value}</button>)}</div>}>
+  if(isNewUi())return <Section className="kdn-ov" title={`${mode.replace("별","")}별 지원·합격 결과`} description={mode==="등급별"?"막대 = 지원 사례 수(최초·충원·불합격) · 오른쪽 = 합격률":"막대 = 지원 사례 수(최초·충원·불합격) · 오른쪽 = 합격률과 합격자 전교과 50%컷"} aside={<div className="kdn-seg" role="group" aria-label="분석 기준">{["등급별","지역별","계열별","전형별"].map(value=><button key={value} type="button" data-kdn-bare aria-pressed={mode===value} onClick={()=>setMode(value)}>{value}</button>)}</div>}>
     <GradeBandChart grades={stats}/>
-    <GroupStatTable rows={stats} label={mode.replace("별","")}/>
+    <GroupStatTable rows={stats} label={mode==="등급별"?"등급대":mode.replace("별","")}/>
   </Section>;
   return <div style={{display:"grid",gap:15}}>
     <div style={styles.modePanel}><div style={{display:"grid",gap:3}}><b style={{fontSize:15}}>분석 기준</b><span style={{fontSize:11.5,color:"#737b87"}}>원하는 기준으로 지원·합격 결과를 비교하세요.</span></div><div style={styles.modeTabs}>{["등급별","지역별","계열별","전형별"].map(value=><button className="admission-mode-button" key={value} onClick={()=>setMode(value)} style={{...styles.modeButton,...(mode===value?styles.modeButtonActive:{})}}>{value}</button>)}</div></div>
