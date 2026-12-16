@@ -3,6 +3,7 @@
 // 다른 반 담임이 우리 반 학생을 적은 경우도 그 학생 화면에 보여 줍니다(양쪽 확인).
 // 관리자·2학년부: 전체 현황(등급별·반별·분리 관계)을 한눈에 보고, 학교 양식 그대로 엑셀로 받습니다.
 import React from "react";
+import "./placementSeparation.css";
 import { Download, Plus, Save, Trash2, Users, X, Loader2, Search, ArrowLeftRight, ArrowRight, Printer, Upload } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
@@ -240,7 +241,7 @@ function SeparationPrintDialog({ classes, defaultClasses, canOverview, onClose, 
   const all = picked.size === classes.length;
   return <div className="kcs-modal-bg" role="dialog" aria-modal="true" aria-label="분리희망 현황 인쇄" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="kcs-modal">
-      <div className="kcs-modal-hd"><div><b>분리희망 현황 인쇄·PDF</b><small>고른 반마다 한 쪽씩, 그 반 학생이 들어간 분리 관계를 표로 인쇄합니다.</small></div><button type="button" data-kdn-bare aria-label="닫기" onClick={onClose}><X size={16} /></button></div>
+      <div className="kcs-modal-hd"><div><b>분리희망 현황 인쇄·PDF</b><small>선택한 반의 학생이 포함된 분리 관계를 반별로 인쇄합니다.</small></div><button type="button" data-kdn-bare aria-label="닫기" onClick={onClose}><X size={16} /></button></div>
       {classes.length > 1 && <div className="kcs-modal-row"><b>반 고르기</b><button type="button" data-kdn-bare className="kcs-link" onClick={() => setPicked(all ? new Set() : new Set(classes))}>{all ? "모두 해제" : "전체 선택"}</button></div>}
       <div className="kcs-modal-classes">{classes.map(c => <label key={c} className={picked.has(c) ? "is-on" : ""}><input type="checkbox" checked={picked.has(c)} onChange={() => toggle(c)} />{c}반</label>)}</div>
       {canOverview && <label className="kcs-modal-check"><input type="checkbox" checked={overview} onChange={event => setOverview(event.target.checked)} /><span><b>맨 앞에 전체 요약</b><small>등급별 건수와 반별 입력 현황 표</small></span></label>}
@@ -347,7 +348,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
     setDraft(saved.length ? saved : (editableClass(c) ? [newTarget()] : []));
     setDirty(false);
   };
-  const confirmLeave = () => !dirty || window.confirm("저장하지 않은 내용이 있습니다. 버리고 이동할까요?");
+  const confirmLeave = () => !busy && (!dirty || window.confirm("저장하지 않은 내용이 있습니다. 버리고 이동할까요?"));
   const pick = id => { if (!confirmLeave()) return; setSid(id); loadDraft(viewClass, id); };
   const changeClass = c => { if (!confirmLeave()) return; setViewClass(c); setSid(""); setDraft([]); setDirty(false); setFindText(""); };
   const openStudent = id => {
@@ -364,7 +365,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
   };
 
   const save = async () => {
-    if (!sid || !canEdit) return;
+    if (!sid || !canEdit || busy) return;
     const targets = normalizeTargets(draft, sid);
     const unknown = targets.filter(t => !roster?.[t.sid]);
     if (unknown.length && !window.confirm(`명단에 없는 학번이 있습니다(${unknown.map(t => t.sid).join(", ")}). 그래도 저장할까요?`)) return;
@@ -374,7 +375,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
       if (targets.length) next.entries[sid] = { targets, updatedAt: new Date().toISOString(), by: actor?.name || actor?.id || "" };
       else delete next.entries[sid];
       return { ...next, updatedAt: new Date().toISOString() };
-    });
+    }).catch(() => null);
     setBusy(false);
     if (!result?.ok) { showToast?.(`저장하지 못했습니다: ${result?.error || "다시 시도해 주세요."}`, "error"); return; }
     setData(current => ({ ...current, [viewClass]: result.value }));
@@ -442,7 +443,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
     const sections = [];
     if (overview) {
       const rows = classStats.map(st => `<tr><td class="c"><b>${st.c}반</b></td><td class="c">${st.filled}/${st.size}명</td><td class="c">${st.total}</td>${SEPARATION_LEVELS.map(level => `<td class="c">${st.byLevel[level] || "-"}</td>`).join("")}<td>${st.total ? `<div class="bar">${SEPARATION_LEVELS.map(level => st.byLevel[level] ? `<i style="width:${(st.byLevel[level] / st.total) * 100}%;background:${tone(level)}"></i>` : "").join("")}</div>` : ""}</td></tr>`).join("");
-      sections.push(`<section><header><div><small>${year + 1} 반편성</small><h1>분리희망학생 전체 요약</h1></div><p>2학년 ${tabs.length}개 반<br>${today} 출력</p></header>${kpis(scopePairs)}<h2>반별 입력 현황</h2><table><thead><tr><th>반</th><th>입력 학생</th><th>분리 관계</th>${SEPARATION_LEVELS.map(level => `<th>${esc(level)}</th>`).join("")}<th style="width:28%">등급 분포</th></tr></thead><tbody>${rows}</tbody></table><p class="note">분리 관계: 두 학생 중 한쪽이라도 등록하면 1건(양쪽 모두 등록하면 더 강한 등급으로 1건). 반별 수는 그 반 학생이 들어간 관계 수라 반끼리 겹칠 수 있습니다.</p></section>`);
+      sections.push(`<section><header><div><small>${year + 1} 반편성</small><h1>분리희망학생 전체 요약</h1></div><p>${esc(GRADE)}학년 ${tabs.length}개 반<br>${today} 출력</p></header>${kpis(scopePairs)}<h2>반별 입력 현황</h2><table><thead><tr><th>반</th><th>입력 학생</th><th>분리 관계</th>${SEPARATION_LEVELS.map(level => `<th>${esc(level)}</th>`).join("")}<th style="width:28%">등급 분포</th></tr></thead><tbody>${rows}</tbody></table><p class="note">분리 관계: 두 학생 중 한쪽이라도 등록하면 1건(양쪽 모두 등록하면 더 강한 등급으로 1건). 반별 수는 그 반 학생이 들어간 관계 수라 반끼리 겹칠 수 있습니다.</p></section>`);
     }
     classList.forEach(c => {
       const list = pairs.filter(p => inClass(p.a, c) || inClass(p.b, c)).sort((x, y) => levelRank(x.level) - levelRank(y.level) || String(x.a).localeCompare(String(y.a)));
@@ -452,7 +453,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
         return `<tr><td class="c"><span class="pill" style="--c:${tone(p.level)}">${esc(p.level)}</span></td><td class="c">${person(from, c)}</td><td class="c">${p.mutual ? "⇄" : "→"}</td><td class="c">${person(to, c)}</td><td>${esc(p.reasons.join(" / ") || "사유 없음")}</td><td class="c">${p.mutual ? "양쪽" : "-"}</td></tr>`;
       }).join("");
       const st = classStats.find(item => item.c === c);
-      sections.push(`<section><header><div><small>${year + 1} 반편성 · 분리희망학생</small><h1>${c}반</h1></div><p>입력 학생 ${st?.filled || 0}/${st?.size || 0}명 · 분리 관계 ${list.length}건<br>${today} 출력</p></header>${kpis(list)}${list.length ? `<table><thead><tr><th style="width:13%">분리 등급</th><th>기준 학생</th><th style="width:5%"></th><th>분리 대상</th><th style="width:30%">사유</th><th style="width:8%">양쪽 등록</th></tr></thead><tbody>${body}</tbody></table>` : `<div class="empty">이 반 학생이 들어간 분리 관계가 없습니다.</div>`}<p class="note">주황 이름 = ${c}반 학생. 학생 개인정보가 들어 있으니 출력물 보관·폐기에 유의해 주세요.</p></section>`);
+      sections.push(`<section><header><div><small>${year + 1} 반편성 · 분리희망학생</small><h1>${esc(GRADE)}학년 ${c}반</h1></div><p>입력 학생 ${st?.filled || 0}/${st?.size || 0}명 · 분리 관계 ${list.length}건<br>${today} 출력</p></header>${kpis(list)}${list.length ? `<table><thead><tr><th style="width:13%">분리 등급</th><th>기준 학생</th><th style="width:5%"></th><th>분리 대상</th><th style="width:30%">사유</th><th style="width:8%">양쪽 등록</th></tr></thead><tbody>${body}</tbody></table>` : `<div class="empty">이 반 학생이 들어간 분리 관계가 없습니다.</div>`}<p class="note">주황 이름 = ${c}반 학생. 학생 개인정보가 들어 있으니 출력물 보관·폐기에 유의해 주세요.</p></section>`);
     });
     if (!sections.length) return;
     const frame = document.createElement("iframe");
@@ -481,7 +482,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
       <footer><button type="button" className="kcs-btn" onClick={() => setImp(null)} disabled={busy}>취소</button><button type="button" className="kcs-btn pri" onClick={applyImport} disabled={busy}>{busy ? <Loader2 size={15} className="spin" /> : <Save size={15} />} 넣기</button></footer>
     </div></div>}
     <section className="kcs-head">
-      <div className="t"><b>{year + 1} 반편성 · 분리희망학생</b><small>{canViewAll ? `${ownClass && !canEditAll ? `${ownClass}반 담임(우리 반만 입력) · ` : ""}${GRADE}학년 ${tabs.length}개 반 · 입력한 반 ${startedClasses}개 · 입력한 학생 ${totalFilled}명 · 분리 관계 ${pairs.length}건` : `${ownClass}반 담임 · 입력한 학생 ${classStats[0]?.filled || 0}명 · 우리 반 관련 분리 관계 ${scopePairs.length}건`}</small></div>
+      <div className="t"><b>{year + 1} 반편성 · 분리희망학생</b><small>{canViewAll ? `${ownClass && !canEditAll ? `${ownClass}반 담임(우리 반만 입력) · ` : ""}${GRADE}학년 ${tabs.length}개 반 · 입력 ${startedClasses}개 반 ${totalFilled}명 · 분리 ${pairs.length}건` : `${ownClass}반 담임 · 입력한 학생 ${classStats[0]?.filled || 0}명 · 우리 반 관련 분리 관계 ${scopePairs.length}건`}</small></div>
       <div className="kcs-seg" role="tablist" aria-label="화면 선택">
         <button type="button" data-kdn-bare role="tab" aria-selected={mode === "edit"} className={mode === "edit" ? "is-on" : ""} onClick={() => setMode("edit")}>학생별 입력</button>
         <button type="button" data-kdn-bare role="tab" aria-selected={mode === "summary"} className={mode === "summary" ? "is-on" : ""} onClick={() => setMode("summary")}>{canViewAll ? "전체 현황" : "우리 반 현황"}</button>
@@ -497,7 +498,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
     {printOpen && <SeparationPrintDialog classes={tabs} defaultClasses={canViewAll ? tabs : [viewClass]} canOverview={canViewAll && tabs.length > 1} onClose={() => setPrintOpen(false)} onPrint={printStatus} />}
 
     {loading ? <div className="kcs-empty"><Loader2 size={16} className="spin" /> 불러오는 중입니다.</div> : failed ? <div className="kcs-empty" role="alert"><b>분리희망 자료를 불러오지 못했어요.</b> 저장된 자료는 그대로예요. <button type="button" className="kcs-btn" onClick={load}>다시 불러오기</button></div> : mode === "edit" ? <>
-      {tabs.length > 1 && <section className="kcs-classbar"><small>반 선택 · 초록 막대 = 입력한 학생 비율 · 빨간 표시 = 그 반 학생이 들어간 분리 관계 수</small><div className="kcs-classes" role="tablist" aria-label="반 선택">{classStats.map(s => <button key={s.c} type="button" data-kdn-bare role="tab" aria-selected={s.c === viewClass} className={s.c === viewClass ? "is-on" : ""} onClick={() => changeClass(s.c)}><span className="top"><b>{s.c}반</b>{s.total > 0 && <em className="rel" title="이 반 학생이 들어간 분리 관계">관계 {s.total}</em>}</span><span className="prog" aria-hidden="true"><i style={{ width: `${s.size ? Math.min(100, (s.filled / s.size) * 100) : 0}%` }} /></span><span className="sub">{s.filled ? `입력 ${s.filled} / ${s.size}명` : `입력 전 · ${s.size}명`}</span></button>)}</div></section>}
+      {tabs.length > 1 && <section className="kcs-classbar"><small>반 선택 · 입력 인원 / 전체 인원 · 주황색 숫자는 분리 관계 수</small><div className="kcs-classes" style={{ "--rooms": Math.min(tabs.length,10) }} role="tablist" aria-label="반 선택">{classStats.map(s => <button key={s.c} type="button" data-kdn-bare role="tab" aria-selected={s.c === viewClass} className={s.c === viewClass ? "is-on" : ""} onClick={() => changeClass(s.c)}><span className="top"><b>{s.c}반</b>{s.total > 0 && <em className="rel" title="이 반 학생이 들어간 분리 관계" aria-label={`분리 관계 ${s.total}건`}>{s.total}</em>}</span><span className="prog" aria-hidden="true"><i style={{ width: `${s.size ? Math.min(100, (s.filled / s.size) * 100) : 0}%` }} /></span><span className="sub">{s.filled}/{s.size}명</span></button>)}</div></section>}
       <div className={`kcs-split${sid ? " has-sel" : ""}`}>
         <nav className="kcs-list" aria-label={`${viewClass}반 학생`}>
           <div className="kcs-list-find"><input value={findText} placeholder={`${viewClass}반에서 이름·학번 찾기`} aria-label="학생 찾기" onChange={event => setFindText(event.target.value)} /></div>
@@ -566,13 +567,13 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
       <div className={canViewAll ? "kcs-grid2" : ""}>
         {canViewAll && <section className="kcs-card"><h4>반별 입력 현황<span className="sp" /><small>누르면 그 반만</small></h4>
           <div className="kcs-table-wrap"><table className="kcs-table narrow"><thead><tr><th>반</th><th>입력</th><th>분리 관계</th><th style={{ width: "40%" }}>등급 분포</th></tr></thead>
-            <tbody>{classStats.map(s => <tr key={s.c} className={`click${classFilter === String(s.c) ? " is-on" : ""}`} onClick={() => setClassFilter(classFilter === String(s.c) ? "" : String(s.c))}>
+            <tbody>{classStats.map(s => <tr key={s.c} tabIndex={0} aria-label={s.c+"반 관련 분리 관계 보기"} onKeyDown={e=>{ if (e.key==="Enter" || e.key===" ") { e.preventDefault(); e.currentTarget.click(); } }} className={`click${classFilter === String(s.c) ? " is-on" : ""}`} onClick={() => setClassFilter(classFilter === String(s.c) ? "" : String(s.c))}>
               <td className="c"><b>{s.c}반</b></td><td className="c">{s.filled ? `${s.filled}명` : <small>미입력</small>}</td><td className="c">{s.total}</td>
               <td>{s.total ? <div className="kcs-bar" style={{ width: `${Math.max(14, (s.total / maxTotal) * 100)}%` }} title={SEPARATION_LEVELS.map(level => `${level} ${s.byLevel[level]}`).join(" · ")}>{SEPARATION_LEVELS.map(level => s.byLevel[level] ? <i key={level} style={{ width: `${(s.byLevel[level] / s.total) * 100}%`, background: BAR_COLORS[toneOf(level)] }} /> : null)}</div> : <small>-</small>}</td>
             </tr>)}</tbody></table></div>
         </section>}
         <section className="kcs-card"><h4>분리 관계 목록 <span className="cnt">{shownPairs.length}건</span></h4>
-          <p className="kcs-note">기준 학생 쪽에서 분리 대상을 등록한 관계예요. 두 학생 모두 서로를 등록했으면 한 줄로 묶고 더 강한 등급을 보여 줍니다. 이름을 누르면 그 학생 입력 화면으로 갑니다.</p>
+          <p className="kcs-note">서로 등록한 학생은 더 강한 등급으로 한 번만 표시합니다. 이름을 누르면 입력 화면으로 이동합니다.</p>
           <div className="kcs-filter">
             <Search size={15} /><input value={pairQuery} placeholder="이름·학번 찾기" aria-label="분리 관계 찾기" onChange={event => setPairQuery(event.target.value)} />
             {canViewAll && <select value={classFilter} aria-label="반으로 좁히기" onChange={event => setClassFilter(event.target.value)}><option value="">모든 반</option>{tabs.map(c => <option key={c} value={c}>{c}반 관련</option>)}</select>}

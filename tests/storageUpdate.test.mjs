@@ -175,14 +175,17 @@ test("서버에서 만든 분할 스냅샷을 화면에서 열고 이전 값도 
   const key = "kd_example_sync";
   const before = {body:big("backup", 710)};
   await writeStorage(key,before);
-  const ref = id => ({id, exists:docs.has(id), data:()=>docs.get(id)?.data});
+  const ref = id => ({id, exists:docs.has(id), data:()=>docs.get(id)?.data, get:async()=>ref(id)});
   const put = async (doc, data) => docs.set(doc.id,{v:1,data});
-  const query = ids => ({
+  const query = (ids, fields) => ({
     where(_, op, bound) {
       const test = { "<": id => id < bound, ">": id => id > bound, ">=": id => id >= bound }[op];
-      return query(ids.filter(test));
+      return query(ids.filter(test), fields);
     },
-    get: async () => ({docs: ids.map(ref)}),
+    select: (...mask) => query(ids, mask),
+    get: async () => ({docs: ids.map(id => ({ id, data: () => Object.fromEntries(
+      Object.entries(ref(id).data()).filter(([field]) => fields.includes(field))
+    ) }))}),
   });
   const col = {
     ...query([...docs.keys()].filter(k => k.startsWith(key))),
@@ -190,6 +193,7 @@ test("서버에서 만든 분할 스냅샷을 화면에서 열고 이전 값도 
   };
   const db = {
     collection:()=>col,
+    getAll:async (...refs)=>refs.map(doc=>ref(doc.id)),
     bulkWriter:()=>({set:put,close:async()=>{}}),
     runTransaction:fn=>fn({get:doc=>ref(doc.id),set:put}),
   };

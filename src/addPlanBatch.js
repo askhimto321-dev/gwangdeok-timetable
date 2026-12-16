@@ -19,14 +19,27 @@ export function batchRows(rows, { start = 1, end = rows.length, method = "", ove
     const grid = paste.replace(/\r\n?/g, "\n").split("\n").map(line => line.split("\t").map(v => v.trim()));
     while (grid.length && !grid.at(-1).some(Boolean)) grid.pop();
     if (!grid.length) return { error: "표에서 복사한 내용을 붙여넣으세요." };
-    const header = grid[0].map(name => columns.find(k => PLAN_COLUMNS[k].replace(/\s/g, "") === name.replace(/\s/g, "")));
+    const names = { ...PLAN_COLUMNS, slot:"차시", method:"운영 방법" };
+    const clean = value => value.replace(/\s/g,"").replace(/^시수$/,"차시");
+    const header = grid[0].map(name => Object.keys(names).find(k => clean(names[k]) === clean(name)));
     const withHeader = header.every(Boolean);
     if (withHeader) grid.shift();
     const keys = withHeader ? header : columns.slice(columns.indexOf(column));
     if (new Set(keys).size !== keys.length) return { error: "첫 줄에 같은 열 이름이 두 번 있습니다." };
     if (grid.some(row => row.length > keys.length)) return { error: "열 수가 맞지 않습니다. 복사 범위와 첫 열을 확인하세요." };
     if (grid.length > slots.length) return { error: `선택한 ${slots.length}차시보다 붙여넣은 ${grid.length}행이 많습니다.` };
-    inputs = grid.map(row => Object.fromEntries(row.map((v, i) => [keys[i], v])));
+    inputs = [];
+    for (const [i,row] of grid.entries()) {
+      if (!row.some(Boolean)) continue;
+      const input = Object.fromEntries(row.map((v, j) => [keys[j], v]));
+      const n = keys.includes("slot") ? Number((input.slot || "").replace(/\s*(차시|시수)$/, "")) : slots[i]+1;
+      const position = slots.indexOf(n-1);
+      if (position < 0) return {error:`${i+1}행의 차시 번호와 적용 범위를 확인하세요.`};
+      if (inputs[position]) return {error:`${n}차시가 중복되었습니다.`};
+      const methods = {emo:/^정서(적)?지원(프로그램)?(\(학년공통\))?$/, task:/^보충과제(부여)?$/, online:/^온라인(콘텐츠수강)?$/};
+      if (input.method && !methods[rows[n-1].method]?.test(clean(input.method))) return {error:`${n}차시 운영 방법이 계획서와 다릅니다.`};
+      inputs[position] = input;
+    }
   }
   const next = rows.slice();
   let count = 0, replaced = 0, kept = 0, skipped = 0;

@@ -20,7 +20,7 @@ export function snapIdOf(date = new Date()) {
 // 복사할 자료 고르기(순수 함수: 테스트용). docs: [{ id, data }]
 export const isPrivateKey = id => /^kd_accounts(__chunk__|$)/.test(id);
 export const isBulkKey = id => /^kd_volunteer_(img|pdf)_/.test(id);
-export function planSnapshot(docs = []) {
+export function planSnapshot(docs = [], { projected = false } = {}) {
   const byId = new Map(docs.map(d => [d.id, d.data]));
   const out = [];
   docs.forEach(({ id, data }) => {
@@ -28,11 +28,14 @@ export function planSnapshot(docs = []) {
     if (!data.chunked && typeof data.value !== "string") return;
     const chunks = [];
     if (data.chunked) {
-      if (!data.batchId || !Number.isSafeInteger(data.chunks) || data.chunks < 1) return;
+      if (typeof data.batchId !== "string" || !data.batchId || !Number.isSafeInteger(data.chunks) || data.chunks < 1) return;
       for (let i = 0; i < (Number(data.chunks) || 0); i += 1) {
         const cid = chunkId(id, data.batchId, i);
-        if (!byId.get(cid)?.data || typeof byId.get(cid).data !== "string") return; // 조각이 빠진 자료는 건너뛰어요(깨진 복사본을 만들지 않게)
-        chunks.push({ id: cid, data: byId.get(cid) });
+        const part = byId.get(cid);
+        if (!part || (!projected && (!part.data || typeof part.data !== "string"))) return;
+        if ((part.key != null && part.key !== id) || (part.index != null && part.index !== i)
+          || (part.batchId != null && part.batchId !== data.batchId)) return;
+        chunks.push({ id: cid, data: part });
       }
     }
     out.push({ key: id, data, chunks });
@@ -52,7 +55,8 @@ const validId = id => /^\d{8}-\d{4}-\d{5}-[a-f0-9]{12}$/.test(id);
 export function snapshotIndex(snap) {
   if (!snap.exists) return [];
   const rows = JSON.parse(snap.data().value);
-  if (!Array.isArray(rows) || !rows.every(r => validId(r?.id) && Number.isFinite(Date.parse(r.at)))) {
+  if (!Array.isArray(rows) || !rows.every(r => validId(r?.id) && Number.isFinite(Date.parse(r.at))
+    && Number.isSafeInteger(r.count) && r.count > 0)) {
     throw new Error("스냅샷 목록 형식 오류");
   }
   return rows;
@@ -62,14 +66,18 @@ export function snapshotIndex(snap) {
 // 모든 접미어가 제외되고 경계 바로 다음의 문서는 유지됩니다.
 function readSourceRanges(col) {
   const id = FieldPath.documentId();
+  // 이전 버전을 위한 조각도 원본과 같은 범위에 있습니다. 이 단계에서는
+  // 대용량 data를 빼고 일반 자료와 분할 목록, 첨부 파일의 메타데이터만 읽습니다.
+  const read = query => query.select("value", "chunked", "chunks", "encoding", "batchId", "byteLength",
+    "updatedAt", "binary", "fileName", "size", "contentType", "metadata", "key", "index").get();
   return Promise.all([
-    col.where(id, "<", "__").get(),
-    col.where(id, ">=", "_\u0060").where(id, "<", "kd_accounts").get(),
+    read(col.where(id, "<", "__")),
+    read(col.where(id, ">=", "_\u0060").where(id, "<", "kd_accounts")),
     // 계정 원본과 그 조각만 뺍니다. kd_accounts_public 같은 다른 자료는 보존합니다.
-    col.where(id, ">", "kd_accounts").where(id, "<", "kd_accounts__chunk__").get(),
-    col.where(id, ">=", "kd_accounts__chunk_\u0060").where(id, "<", "kd_volunteer_img_").get(),
-    col.where(id, ">=", "kd_volunteer_img\u0060").where(id, "<", "kd_volunteer_pdf_").get(),
-    col.where(id, ">=", "kd_volunteer_pdf\u0060").get(),
+    read(col.where(id, ">", "kd_accounts").where(id, "<", "kd_accounts__chunk__")),
+    read(col.where(id, ">=", "kd_accounts__chunk_\u0060").where(id, "<", "kd_volunteer_img_")),
+    read(col.where(id, ">=", "kd_volunteer_img\u0060").where(id, "<", "kd_volunteer_pdf_")),
+    read(col.where(id, ">=", "kd_volunteer_pdf\u0060")),
   ]);
 }
 
@@ -80,26 +88,91 @@ async function flush(writer, tasks) {
   if ((await results).some(r => r.status === "rejected")) throw new Error("스냅샷 문서 처리 실패");
 }
 
-export async function runSnapshot(db, { collection = "kd_timetable_kv", now = new Date(), scheduled = false } = {}) {
+// 원본 조각은 최대 8개씩 세 묶음만 메모리에 유지합니다. 한 묶음의 쓰기까지
+// 끝나야 다음 묶음을 읽고, 실패하면 진행 중인 나머지 작업이 끝난 뒤 중단합니다.
+const BATCH = 8;
+async function inBatches(items, processBatch) {
+  let cursor = 0, error;
+  async function worker() {
+    while (!error && cursor < items.length) {
+      const batch = items.slice(cursor, cursor + BATCH);
+      cursor += BATCH;
+      try { await processBatch(batch); } catch (err) { error = err; }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  if (error) throw error;
+}
+
+async function copySnapshot(db, col, plan, snapId, at, onProgress) {
+  const parts = plan.flatMap(row => row.chunks.map(({ id }, index) => ({ id, index, row })));
+  const sizes = new Map();
+  const attempted = [];
+  async function write(batch) {
+    const writer = db.bulkWriter();
+    await flush(writer, batch.map(({ id, data }) => {
+      const ref = col.doc(snapDocId(snapId, id));
+      attempted.push(ref);
+      return writer.set(ref, data);
+    }));
+  }
+  try {
+    await inBatches(parts, async batch => {
+      const docs = await db.getAll(...batch.map(item => col.doc(item.id)));
+      const found = new Map(docs.filter(d => d.exists).map(d => [d.id, d.data()]));
+      await write(batch.map(({ id, index, row }) => {
+        const part = found.get(id);
+        if (typeof part?.data !== "string" || part.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(part.data)
+          || (part.key != null && part.key !== row.key) || (part.index != null && part.index !== index)
+          || (part.batchId != null && part.batchId !== row.data.batchId)) throw new Error("스냅샷 자료 조각 확인 실패");
+        const size = sizes.get(row) || { count: 0, bytes: 0 };
+        size.count++;
+        size.bytes += Buffer.byteLength(part.data, "base64");
+        if (size.count === row.chunks.length && row.data.byteLength != null && size.bytes !== row.data.byteLength)
+          throw new Error("스냅샷 자료 조각 크기 불일치");
+        sizes.set(row, size);
+        return { id, data: part };
+      }));
+    });
+    await inBatches(plan, batch => write(batch.map(({ key, data }) => ({
+      id: key, data: { ...data, snapOf: key, snapAt: at },
+    }))));
+    await onProgress?.("indexing");
+  } catch (err) {
+    // 색인 트랜잭션 전, 이 회차에서 시도한 문서만 지웁니다. 커밋 응답이
+    // 유실된 경우에는 유효한 사본일 수 있으므로 트랜잭션 후에는 지우지 않습니다.
+    await inBatches(attempted, refs => {
+      const writer = db.bulkWriter();
+      return flush(writer, refs.map(ref => writer.delete(ref)));
+    }).catch(() => console.warn("snapshot partial cleanup pending", snapId));
+    throw err;
+  }
+}
+
+export async function runSnapshot(db, { collection = "kd_timetable_kv", now = new Date(), scheduled = false, onProgress } = {}) {
   const col = db.collection(collection);
   const indexRef = col.doc("__snapindex__v2");
+  await onProgress?.("reading");
+  snapshotIndex(await indexRef.get());
   const ranges = await readSourceRanges(col);
   const docs = ranges.flatMap(part => part.docs.map(d => ({ id: d.id, data: d.data() })));
-  const plan = planSnapshot(docs);
+  const plan = planSnapshot(docs, { projected: true });
   const expected = docs.filter(d => !d.id.includes("__chunk__") && !isPrivateKey(d.id) && !isBulkKey(d.id)
     && (d.data?.chunked || typeof d.data?.value === "string"));
   if (!plan.length || plan.length !== expected.length) throw new Error("스냅샷 대상이 비었거나 일부 자료 조각이 없습니다.");
   const at = now.toISOString();
   // 같은 분에 수동 요청과 예약 작업이 겹쳐도 저장 중인 복사본이 섞이지 않습니다.
   const snapId = `${snapIdOf(now)}-${at.slice(17, 23).replace(".", "")}-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  const writer = db.bulkWriter();
-  const keys = [], copies = [];
+  const keys = [];
   plan.forEach(({ key, data, chunks }) => {
-    copies.push(writer.set(col.doc(snapDocId(snapId, key)), { ...data, snapOf: key, snapAt: at }));
-    chunks.forEach(c => copies.push(writer.set(col.doc(snapDocId(snapId, c.id)), c.data)));
-    keys.push({ key, bytes: Number(data.byteLength) || (typeof data.value === "string" ? data.value.length : 0), chunked: !!data.chunked, chunks: chunks.length, batchId: data.batchId || "", updatedAt: data.updatedAt || "" });
+    if (!data.chunked) {
+      // JSON 구문 오류에 포함될 수 있는 원본 내용은 로그에 남기지 않습니다.
+      try { JSON.parse(data.value); } catch { throw new Error("스냅샷 원본 자료 형식 오류"); }
+    }
+    keys.push({ key, bytes: Number(data.byteLength) || (typeof data.value === "string" ? Buffer.byteLength(data.value) : 0), chunked: !!data.chunked, chunks: chunks.length, batchId: data.batchId || "", updatedAt: data.updatedAt || "" });
   });
-  await flush(writer, copies);
+  await onProgress?.("copying");
+  await copySnapshot(db, col, plan, snapId, at, onProgress);
   const removed = await db.runTransaction(async tx => {
     const list = snapshotIndex(await tx.get(indexRef));
     const next = pruneSnapshots([{ id: snapId, at, scheduled, count: keys.length }, ...list]);

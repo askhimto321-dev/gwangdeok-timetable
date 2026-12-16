@@ -1,3 +1,4 @@
+import { minimumSummary, groupMinimumRows, bulkAttendanceChanges } from "./minimumReview.js";
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 const PreventAttendance = lazy(() => import("./PreventAttendance.jsx"));
 import {
@@ -157,6 +158,13 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const [bulkStudentIds,setBulkStudentIds]=useState([]);
   const [bulkStudentQuery,setBulkStudentQuery]=useState("");
   const [bulkNote,setBulkNote]=useState("");
+  useEffect(()=>{
+    setBulkSubjectIds([]);
+    setBulkStudentIds([]);
+    setBulkStudentQuery("");
+    setBulkNote("");
+    setBulkClass(isHomeroom?String(homeroomClass):"all");
+  },[grade,isHomeroom,homeroomClass]);
   const compact = getUiMode()==="light-new";
   const [route, setRoute] = useState(null);
   const [view, setView] = useState("prevent");
@@ -186,12 +194,9 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     if(statusFilter==="attention")return ["risk","fail"].includes(row.overallStatus);
     return statusFilter==="all"||row.overallStatus===statusFilter;
   }),[scopedRows,statusFilter]);
-  const summary={
-    reached:scopedRows.filter(row=>row.overallStatus==="reached").length,
-    risk:scopedRows.filter(row=>row.overallStatus==="risk").length,
-    fail:scopedRows.filter(row=>row.overallStatus==="fail").length,
-    check:scopedRows.filter(row=>row.overallStatus==="check").length,
-  };
+  const summary=useMemo(()=>minimumSummary(scopedRows),[scopedRows]);
+  const studentGroups=useMemo(()=>groupMinimumRows(visibleRows),[visibleRows]);
+  const visibleStudents=new Set(visibleRows.map(row=>row.sid)).size;
   const canEditRow=row=>isManager||(isHomeroom&&String(row.classNumber)===String(homeroomClass));
   const updateAttendance=(row,patch)=>setAttendanceDraft(current=>({
     ...current,[row.workspaceId]:{...(current?.[row.workspaceId]||{}),[row.sid]:{...(current?.[row.workspaceId]?.[row.sid]||{}),...patch,updatedBy:actor?.name||actor?.id,updatedAt:new Date().toISOString()}}
@@ -199,9 +204,10 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const saveAttendance=async()=>{
     if(!canManageAttendance){showToast?.("학급담임 또는 관리자만 과목별 출결을 저장할 수 있습니다.","error");return}
     setSaving(true);
-    const ok=await persist?.({minimumAchievementAttendance:attendanceDraft});
-    setSaving(false);
-    if(ok!==false)showToast?.("최소성취수준 출결 확인 내용을 저장했습니다.","success");
+    try {
+      if (await persist({minimumAchievementAttendance:attendanceDraft})) showToast?.("최소성취수준 출결 확인 내용을 저장했습니다.","success");
+    } catch { showToast?.("출결을 저장하지 못했습니다. 입력 내용을 확인하고 다시 저장해 주세요.","error"); }
+    finally { setSaving(false); }
   };
   const printDashboard=()=>{
     document.body.classList.add("print-minimum-dashboard");
@@ -236,33 +242,29 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const selectSearchResults=()=>setBulkStudentIds(current=>[...new Set([...current,...bulkStudents.map(student=>student.sid)])]);
   const toggleBulkSubject=id=>setBulkSubjectIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
   const toggleBulkStudent=sid=>setBulkStudentIds(current=>current.includes(sid)?current.filter(value=>value!==sid):[...current,sid]);
+  const bulk = useMemo(()=>bulkAttendanceChanges(allRows,bulkClass,bulkSubjectIds,bulkStudentIds,bulkNote),
+    [allRows,bulkClass,bulkSubjectIds,bulkStudentIds,bulkNote]);
   const applyBulkAttendance=async()=>{
     if(!canManageAttendance){showToast?.("학급담임 또는 관리자만 출결을 입력할 수 있습니다.","error");return}
     if(bulkClass==="all"){showToast?.("한 개 학급을 먼저 선택해주세요.","error");return}
     if(!bulkSubjectIds.length){showToast?.("출결을 반영할 과목을 한 개 이상 선택해주세요.","error");return}
-    const targetRows=allRows.filter(row=>String(row.classNumber)===String(bulkClass)&&bulkSubjectIds.includes(row.workspaceId));
-    if(!targetRows.length){showToast?.("선택한 학급·과목에 해당하는 학생이 없습니다.","error");return}
-    const selectedSet=new Set(bulkStudentIds);
+    if(!bulk.changes.length)return;
+    if(bulk.replaced && !window.confirm(`${bulkClass}반 출결 중 기존 기록 ${bulk.replaced}건이 바뀝니다. 미도달 ${bulk.fail}건, 도달 ${bulk.reached}건으로 반영할까요?`))return;
     const now=new Date().toISOString();
     const next={...attendanceDraft};
-    bulkSubjectIds.forEach(workspaceId=>{
-      next[workspaceId]={...(next[workspaceId]||{})};
-      targetRows.filter(row=>row.workspaceId===workspaceId).forEach(row=>{
-        const isFail=selectedSet.has(row.sid);
-        next[workspaceId][row.sid]={
-          ...(next[workspaceId][row.sid]||{}),
-          status:isFail?"미도달":"도달",
-          note:isFail?bulkNote:"",
-          updatedBy:actor?.name||actor?.id,
-          updatedAt:now,
-        };
-      });
-    });
-    setAttendanceDraft(next);
+    const touched=new Set();
+    for (const {workspaceId,sid,status,note} of bulk.changes) {
+      if (!touched.has(workspaceId)) next[workspaceId]={...next[workspaceId]};
+      touched.add(workspaceId);
+      next[workspaceId][sid]={...next[workspaceId][sid],status,note,updatedBy:actor?.name||actor?.id,updatedAt:now};
+    }
     setSaving(true);
-    const ok=await persist?.({minimumAchievementAttendance:next});
-    setSaving(false);
-    if(ok!==false)showToast?.(`${bulkClass}반 출결을 저장했습니다. 선택한 ${bulkStudentIds.length}명은 미도달, 나머지는 자동으로 도달 처리했습니다.`,"success");
+    try {
+      if(await persist({minimumAchievementAttendance:next})){
+        showToast?.(`${bulkClass}반 출결 ${bulk.changes.length}건을 저장했습니다.`,"success");
+      }
+    } catch { showToast?.("출결을 저장하지 못했습니다. 다시 반영해 주세요.","error"); }
+    finally { setSaving(false); }
   };
 
   const gradeTabs=Array.from(new Set((allowedGrades||[grade]).map(String))).filter(value=>["1","2","3"].includes(value));
@@ -305,7 +307,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
       <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:compact&&view==="matrix"?"과목별 현황":compact&&view==="plan"?"추가학습 계획서":"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
-      <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button><button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button></div>
+      <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button>{panelMode==="status"&&(!isNewUi()||minPage==="detail")&&<button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button>}</div>
     </header>
     {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[
       {label:"최소성취수준",items:[
@@ -323,7 +325,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     </div>
     {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance route={route} onView={setView} grade={grade} siteDb={db} accounts={accounts} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
     {panelMode==="status"&&<>
-    {compact && <MinimumPrint>{()=>{
+    {isNewUi() && <MinimumPrint>{()=>{
       const attendance = minPage === "attendance" && canManageAttendance;
       const overview = minPage === "overview";
       const title = attendance ? "출결 일괄 반영" : overview ? "요약 · 주의 대상" : "학생별 최종 확인";
@@ -334,10 +336,8 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
       const scope = attendance ? allRows.filter(row=>String(row.classNumber)===bulkClass &&
         bulkSubjectIds.includes(row.workspaceId) && selectedIds.has(row.sid)) : scopedRows;
       const rows = attendance ? scope : overview ? attentionRows : visibleRows;
-      const risk = scope.filter(row=>row.overallStatus==="risk").length;
-      const fail = scope.filter(row=>row.overallStatus==="fail").length;
-      const check = scope.filter(row=>row.overallStatus==="check").length;
-      const pct = scope.length ? Math.round((scope.length-risk-fail)*100/scope.length)+"%" : "—";
+      const {risk,fail,check,reached,percent}=minimumSummary(scope);
+      const pct = percent == null ? "—" : percent+"%";
       const subject = attendance ? allWorkspaces.filter(w=>bulkSubjectIds.includes(w.id)).map(w=>w.subject).join(", ") || "과목 미선택"
         : allWorkspaces.find(w=>w.id===subjectFilter)?.subject || "전체 과목";
       const search = txt(attendance ? bulkStudentQuery : query);
@@ -348,7 +348,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         <div className="ln-min-summary">
           <p><strong>공통과목</strong> 출석 2/3 이상 및 성취율 40% 이상　 <strong>선택과목</strong> 출석 2/3 이상</p>
           <p>조회 범위 · 과목 {new Set(scope.map(r=>r.workspaceId)).size}개 · 학생 {new Set(scope.map(r=>r.sid)).size}명 · 판정 {scope.length}건</p>
-          <p>충족률 {pct} (확인 필요 포함) · 주의 {risk}건 · 미도달 {fail}건 · 확인 필요 {check}건</p>
+          <p>도달률 {pct} · 도달 {reached}건 · 주의 {risk}건 · 미도달 {fail}건 · 확인 필요 {check}건</p>
         </div>
         {attendance ? <>
           <h2>출결 반영 전 확인 · 조회 {rows.length}건</h2>
@@ -375,10 +375,10 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         </>}
       </>;
     }}</MinimumPrint>}
-    {isNewUi()&&!!allWorkspaces.length&&(()=>{const failN=scopedRows.filter(row=>row.overallStatus==="fail").length;const riskN=scopedRows.filter(row=>row.overallStatus==="risk").length;const okPct=scopedRows.length?Math.round(((scopedRows.length-failN-riskN)/scopedRows.length)*100):0;const students=new Set(scopedRows.map(row=>row.sid)).size;
-      return <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년 전체`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"
-        ring={{value:okPct,label:`${okPct}%`,small:"충족",aria:`판정 ${scopedRows.length}건 중 ${okPct}% 충족`}}
-        stats={[["과목",`${allWorkspaces.length}개`],["학생",`${students}명`],["주의",`${riskN}건`,riskN>0],["미도달",`${failN}건`,failN>0]]}/>;})()}
+    {isNewUi()&&!!allWorkspaces.length&&minPage==="overview"&&
+      <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"
+        ring={{value:summary.percent??0,label:summary.percent==null?"—":summary.percent+"%",small:"도달",aria:`판정 ${scopedRows.length}건 중 도달 ${summary.reached}건`}}
+        stats={[["과목",`${summary.subjects}개`],["학생",`${summary.students}명`],["주의",`${summary.risk}건`,summary.risk>0],["미도달",`${summary.fail}건`,summary.fail>0]]}/>}
     {isNewUi()&&!!allWorkspaces.length&&<div className="kdn-search-steps kdn-substeps no-minimum-dashboard-print" role="tablist" aria-label="최성보 현황 페이지" style={{margin:"4px 0 14px"}}>
       {[["overview","요약 · 주의 대상",`주의·미도달 ${attentionRows.length}건`],["detail","학생별 최종 확인",`${visibleRows.length}건`],...(canManageAttendance?[["attendance","출결 일괄 반영","학급별 출결 처리"]]:[])].map(([key,label,note],index)=><button key={key} type="button" role="tab" aria-selected={minPage===key} className={minPage===key?"is-active":""} onClick={()=>setMinPage(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}
     </div>}
@@ -395,26 +395,26 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
           {!isHomeroom&&<select aria-label="학급 필터" value={classFilter} onChange={event=>setClassFilter(event.target.value)}><option value="all">전체 반</option>{classes.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select>}
           <select aria-label="상태 필터" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option value="attention">주의·미도달</option><option value="risk">주의 대상자</option><option value="fail">미도달</option><option value="check">확인 필요</option><option value="reached">도달</option><option value="all">전체</option></select>
         </div>
-        <div className="minimum-metric-grid" style={ui.metrics}><Metric label="조회 학생" value={`${visibleRows.length}명`} caption="현재 필터 결과"/><Metric label="주의 대상자" value={`${summary.risk}명`} tone="warn" caption="다음 평가 점수 확인"/><Metric label="미도달" value={`${summary.fail}명`} tone="bad" caption="학업 또는 출결 미도달"/><Metric label="확인 필요" value={`${summary.check}명`} caption="출결·미입력 자료 확인"/><Metric label="도달" value={`${summary.reached}명`} tone="good" caption="이수 기준 충족"/></div>
+        <div className="minimum-metric-grid" style={ui.metrics}><Metric label="조회 학생" value={`${visibleStudents}명`} caption="현재 필터 결과"/><Metric label="주의" value={`${summary.risk}건`} tone="warn" caption="다음 평가 점수 확인"/><Metric label="미도달" value={`${summary.fail}건`} tone="bad" caption="학업 또는 출결 미도달"/><Metric label="확인 필요" value={`${summary.check}건`} caption="출결·미입력 자료 확인"/><Metric label="도달" value={`${summary.reached}건`} tone="good" caption="이수 기준 충족"/></div>
       </section>
 
       {canManageAttendance&&<section className={`no-minimum-dashboard-print${mOff("attendance")}`} style={{...ui.section,...ui.bulkSection}}>
         <div style={ui.bulkHeader}><div className="minimum-bulk-title"><span style={ui.bulkIcon}><ListChecks size={18}/></span><div><b>학급별 출결 일괄 반영</b><small>출결 미도달 학생만 선택하면, 같은 학급의 나머지 학생은 자동으로 출결 도달 처리됩니다.</small></div></div><span style={ui.roleBadge}>{isHomeroom?`${homeroomClass}반 입력`:"전체 학급 입력"}</span></div>
         <div className="minimum-bulk-grid" style={ui.bulkGrid}>
           <div className="minimum-bulk-target-panel">
-            <label className="minimum-bulk-step"><b><em>1</em> 학급 선택</b><select value={bulkClass} disabled={isHomeroom} onChange={event=>{setBulkClass(event.target.value);setBulkStudentIds([])}}><option value="all">전체 반</option>{classes.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select></label>
-            <div className="minimum-bulk-step"><b><em>2</em> 과목 선택 <small>{bulkSubjectIds.length}개 선택</small></b><div className="bulk-subject-grid" style={ui.checkGrid}>{allWorkspaces.map(item=><button key={item.id} type="button" className={bulkSubjectIds.includes(item.id)?"is-selected":""} onClick={()=>toggleBulkSubject(item.id)}><span>{bulkSubjectIds.includes(item.id)?<Check size={12}/>:null}</span><b>{item.subject}</b><small>{courseLabel(item.settings?.courseType)}</small></button>)}</div></div>
+            <label className="minimum-bulk-step"><b><em>1</em> 학급 선택</b><select value={bulkClass} disabled={isHomeroom} onChange={event=>{setBulkClass(event.target.value);setBulkStudentIds([]);setBulkStudentQuery("");setBulkNote("")}}><option value="all">전체 반</option>{classes.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select></label>
+            <div className="minimum-bulk-step"><b><em>2</em> 과목 선택 <small>{bulkSubjectIds.length}개 선택</small></b><div className="bulk-subject-grid" style={ui.checkGrid}>{allWorkspaces.map(item=><button key={item.id} type="button" aria-pressed={bulkSubjectIds.includes(item.id)} className={bulkSubjectIds.includes(item.id)?"is-selected":""} onClick={()=>toggleBulkSubject(item.id)}><span>{bulkSubjectIds.includes(item.id)?<Check size={12}/>:null}</span><b>{item.subject}</b><small>{courseLabel(item.settings?.courseType)}</small></button>)}</div></div>
           </div>
           <div className="minimum-bulk-student-panel">
             <div className="bulk-student-head" style={ui.bulkStudentHead}><b><em>3</em> 출결 미도달 학생 선택 <small aria-live="polite">{bulkStudentIds.length}명 선택{hiddenSelectionCount>0 && ` · 검색 밖 ${hiddenSelectionCount}명`}</small></b><div><button type="button" onClick={selectSearchResults}>검색 결과 전체</button><button type="button" onClick={()=>setBulkStudentIds([])}>전체 선택 해제</button></div></div>
             <div className="minimum-mini-search" style={ui.miniSearch}><Search size={13}/><input value={bulkStudentQuery} onChange={event=>setBulkStudentQuery(event.target.value)} placeholder="이름 또는 반·번호 검색"/></div>
-            <div className="bulk-student-grid" style={ui.studentCheckGrid}>{bulkStudents.map(student=><button key={student.sid} type="button" className={bulkStudentIds.includes(student.sid)?"is-selected":""} onClick={()=>toggleBulkStudent(student.sid)}><span>{bulkStudentIds.includes(student.sid)?<Check size={11}/>:null}</span><b>{student.name||student.sid}</b><small>{student.classNumber}반 {student.number}번</small></button>)}</div>
+            <div className="bulk-student-grid" style={ui.studentCheckGrid}>{bulkStudents.map(student=><button key={student.sid} type="button" aria-pressed={bulkStudentIds.includes(student.sid)} className={bulkStudentIds.includes(student.sid)?"is-selected":""} onClick={()=>toggleBulkStudent(student.sid)}><span>{bulkStudentIds.includes(student.sid)?<Check size={11}/>:null}</span><b>{student.name||student.sid}</b><small>{student.classNumber}반 {student.number}번</small></button>)}</div>
           </div>
           <div className="minimum-bulk-apply-row is-class-apply">
             <b><em>4</em> 학급 반영</b>
-            <div className="minimum-auto-attendance-note"><strong>선택 학생</strong><span>출결 미도달</span><strong>나머지 학생</strong><span>출결 도달 자동 처리</span></div>
+            <div className="minimum-auto-attendance-note"><strong>미도달</strong><span>{bulk.fail}건</span><strong>도달</strong><span>{bulk.reached}건</span></div>
             <input value={bulkNote} onChange={event=>setBulkNote(event.target.value)} placeholder="미도달 공통 사유·메모 (선택)"/>
-            <button type="button" style={{...ui.bulkApplyButton,...((bulkClass==="all"||!bulkSubjectIds.length||saving)?{opacity:.48,cursor:"not-allowed"}:{})}} disabled={bulkClass==="all"||!bulkSubjectIds.length||saving} onClick={applyBulkAttendance}>{bulkClass==="all"?"학급 선택 필요":`${bulkClass}반 출결 저장·반영`}</button>
+            <button type="button" style={{...ui.bulkApplyButton,...((!bulk.changes.length||saving)?{opacity:.58,cursor:"not-allowed"}:{})}} disabled={!bulk.changes.length||saving} onClick={applyBulkAttendance}>{saving?"저장 중":bulkClass==="all"?"학급 선택 필요":!bulkSubjectIds.length?"과목 선택 필요":!bulk.changes.length?"변경 없음":`${bulkClass}반 출결 ${bulk.changes.length}건 저장·반영`}</button>
           </div>
         </div>
       </section>}
@@ -437,7 +437,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
       </section>}
       <section className={`minimum-final-section${mOff("detail")}`} style={ui.section}>
         <div style={ui.tableTitle}><div><Users size={16}/><b>학생별·과목별 최종 확인</b></div><span>{visibleRows.length}건</span></div>
-        <div style={ui.tableWrap}><table className="minimum-final-table"><thead><tr><th>학번</th><th>이름</th><th>과목</th><th>유형</th><th>현재 환산</th><th>학업 판정</th><th>과목 출결</th><th>최종 판정</th></tr></thead><tbody>{visibleRows.map(row=><tr key={`${row.workspaceId}-${row.sid}`} className={`row-${row.overallStatus}`}><td className="minimum-class-cell"><b title={`${row.classNumber}반 ${row.number}번`}>{row.sid}</b></td><td className="minimum-name-cell"><b>{row.name||"이름 미연결"}</b></td><td className="minimum-subject-cell"><b title={row.subject}>{row.subject}</b></td><td><CourseBadge type={row.courseType}/></td><td className="minimum-score-cell"><b>{row.earned.toFixed(2)}</b>{isNewUi()&&<AchievementBar value={row.earned} completed={row.completedWeight}/>}{row.missing.length?<small className="minimum-input-warning">미입력 {row.missing.length}건</small>:<small className="minimum-input-complete"><Check size={10}/>입력 완료</small>}</td><td><StatusBadge status={row.academicStatus}>{row.academicLabel}</StatusBadge></td><td>{canEditRow(row)?<select className="minimum-attendance-select" value={attendanceDraft?.[row.workspaceId]?.[row.sid]?.status||"확인필요"} onChange={event=>updateAttendance(row,{status:event.target.value})}><option value="확인필요">확인 필요</option><option value="도달">출결 도달</option><option value="미도달">출결 미도달</option></select>:<span className={`minimum-attendance-text is-${row.attendanceStatus}`}>{row.attendanceStatus}</span>}</td><td><StatusBadge status={row.overallStatus}>{row.overall}</StatusBadge></td></tr>)}</tbody></table></div>
+        <div style={ui.tableWrap}><table className="minimum-final-table"><thead><tr><th>학번</th><th>이름</th><th>과목</th><th>유형</th><th>현재 환산</th><th>학업 판정</th><th>과목 출결</th><th>최종 판정</th></tr></thead>{studentGroups.map(({key,rows})=><tbody key={key}>{rows.map((row,index)=><tr key={row.workspaceId} className={`row-${row.overallStatus}`}>{index===0&&<><td rowSpan={rows.length} className="minimum-class-cell"><b title={`${row.classNumber}반 ${row.number}번`}>{row.sid}</b></td><td rowSpan={rows.length} className="minimum-name-cell"><b>{row.name||"이름 미연결"}</b></td></>}<td className="minimum-subject-cell"><b title={row.subject}>{row.subject}</b></td><td><CourseBadge type={row.courseType}/></td><td className="minimum-score-cell"><b>{row.earned.toFixed(2)}</b>{isNewUi()&&<AchievementBar value={row.earned} completed={row.completedWeight}/>}{row.missing.length?<small className="minimum-input-warning">미입력 {row.missing.length}건</small>:<small className="minimum-input-complete"><Check size={10}/>입력 완료</small>}</td><td><StatusBadge status={row.academicStatus}>{row.academicLabel}</StatusBadge></td><td>{canEditRow(row)?<select disabled={saving} aria-label={`${row.sid} ${row.subject} 출결`} className="minimum-attendance-select" value={attendanceDraft?.[row.workspaceId]?.[row.sid]?.status||"확인필요"} onChange={event=>updateAttendance(row,{status:event.target.value})}><option value="확인필요">확인 필요</option><option value="도달">출결 도달</option><option value="미도달">출결 미도달</option></select>:<span className={`minimum-attendance-text is-${row.attendanceStatus}`}>{row.attendanceStatus}</span>}</td><td><StatusBadge status={row.overallStatus}>{row.overall}</StatusBadge></td></tr>)}</tbody>)}</table></div>
         {!visibleRows.length&&<div style={ui.noRows}>선택한 조건에 해당하는 학생이 없습니다.</div>}
       </section>
     </>}
@@ -527,8 +527,9 @@ const css=`
 .minimum-achievement .minimum-bulk-step>b,.minimum-achievement .bulk-student-head>b,.minimum-achievement .minimum-bulk-apply-row>b{display:flex;align-items:center;gap:6px;color:#334a64;font-size:12px;font-weight:950}
 .minimum-achievement .minimum-bulk-step b>em,.minimum-achievement .bulk-student-head b>em,.minimum-achievement .minimum-bulk-apply-row>b>em{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:7px;background:#e8f1fb;color:#315d90;font-style:normal;font-size:10px}
 .minimum-achievement .minimum-bulk-step b>small,.minimum-achievement .bulk-student-head b>small{margin-left:auto;color:#637892;font-size:9.5px;font-weight:850}
-.minimum-achievement .bulk-subject-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:145px!important}
-.minimum-achievement .bulk-student-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;max-height:215px!important}
+.minimum-achievement .bulk-subject-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:194px!important;scrollbar-gutter:stable;scroll-snap-type:y proximity}
+.minimum-achievement .bulk-student-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;max-height:250px!important;scrollbar-gutter:stable;scroll-snap-type:y proximity}
+.minimum-achievement .bulk-subject-grid button,.minimum-achievement .bulk-student-grid button{scroll-snap-align:start}
 .minimum-achievement .bulk-student-grid button{min-height:58px;padding:9px 10px!important}
 .minimum-achievement .bulk-student-grid button b{font-size:12.4px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .minimum-achievement .bulk-student-grid button small{width:fit-content;margin-top:3px;padding:3px 6px;border-radius:999px;background:#f1f5f9;color:#58708a!important;font-size:10px!important;font-weight:850!important;line-height:1.15}
@@ -546,6 +547,9 @@ const css=`
 .minimum-achievement .minimum-attention-chip>small{grid-column:1/2;font-size:9.5px;color:#7f6d68}
 .minimum-achievement .minimum-attention-chip>em{grid-column:2/3;justify-self:end;padding:3px 6px;border-radius:999px;background:#fff1cf;color:#8a5d18;font-size:9px;font-style:normal;font-weight:950}
 .minimum-achievement .minimum-attention-chip.is-fail>em{background:#fde8e6;color:#a23d35}
+.minimum-achievement .minimum-final-table tbody+tbody tr:first-child td{border-top:2px solid #a0b4bd!important}
+.minimum-achievement .minimum-final-table tbody td[rowspan] b{display:block;position:sticky;top:44px;line-height:1.4;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+html:root .minimum-achievement .minimum-final-table tbody td[rowspan]{vertical-align:top!important;padding-top:18px!important;background:color-mix(in srgb,currentColor 4%,transparent)!important}
 .minimum-achievement .minimum-final-table{table-layout:fixed!important;min-width:760px!important}
 .minimum-achievement .minimum-final-table th,.minimum-achievement .minimum-final-table td{padding:8px 6px!important}
 .minimum-achievement .minimum-final-table th:nth-child(1){width:72px}.minimum-achievement .minimum-final-table th:nth-child(2){width:82px}.minimum-achievement .minimum-final-table th:nth-child(3){width:105px}.minimum-achievement .minimum-final-table th:nth-child(4){width:72px}.minimum-achievement .minimum-final-table th:nth-child(5){width:86px}.minimum-achievement .minimum-final-table th:nth-child(6){width:185px}.minimum-achievement .minimum-final-table th:nth-child(7){width:104px}.minimum-achievement .minimum-final-table th:nth-child(8){width:128px}
@@ -573,5 +577,5 @@ const css=`
 `;
 const ui={
   emptyAction:{marginTop:6,minHeight:42,padding:"0 18px",borderRadius:11,border:0,background:"#cf4a12",color:"#fff",fontSize:14,fontWeight:800,cursor:"pointer"},
-  root:{fontFamily:FONT,display:"grid",gap:14,color:"#253244",width:"100%",maxWidth:"100%",minWidth:0,overflow:"hidden"},hero:{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",alignItems:"center",justifyContent:"space-between",gap:18,padding:"18px 22px",borderRadius:20,color:"#fff",background:"linear-gradient(135deg,#76536f,#8f6076 55%,#9d7169)",boxShadow:"0 14px 32px rgba(112,70,100,.18)"},heroCopy:{minWidth:0,wordBreak:"keep-all"},heroActions:{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"},moduleToolbar:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:"8px 10px",border:"1px solid #e0d8e5",borderRadius:14,background:"linear-gradient(135deg,#fffafd,#fbf8fc)"},moduleTabs:{display:"flex",gap:6},moduleTab:{display:"inline-flex",alignItems:"center",gap:6,border:"1px solid transparent",borderRadius:9,padding:"8px 11px",color:"#755c78",background:"transparent",fontSize:11.5,fontWeight:900,cursor:"pointer"},moduleTabActive:{color:"#fff",background:"#805f82",borderColor:"#805f82",boxShadow:"0 5px 12px rgba(128,95,130,.2)"},gradeTabs:{display:"flex",alignItems:"center",gap:5,color:"#74677a",fontSize:10.5,fontWeight:900},gradeTab:{border:"1px solid #dccfe0",borderRadius:999,padding:"6px 9px",color:"#765e79",background:"#fff",fontWeight:900,cursor:"pointer"},gradeTabActive:{color:"#fff",background:"#8b6b8e",borderColor:"#8b6b8e"},eyebrow:{fontSize:11.5,fontWeight:950,opacity:.82,letterSpacing:".04em"},saveButton:{display:"inline-flex",alignItems:"center",gap:6,border:"1px solid rgba(255,255,255,.8)",borderRadius:11,padding:"10px 13px",background:"#fff",color:"#315d90",fontWeight:950,cursor:"pointer",whiteSpace:"nowrap",boxShadow:"0 7px 18px rgba(36,61,111,.14)"},printButton:{display:"inline-flex",alignItems:"center",gap:6,border:"1px solid rgba(255,255,255,.42)",borderRadius:11,padding:"10px 13px",background:"rgba(255,255,255,.13)",color:"#fff",fontWeight:950,cursor:"pointer",whiteSpace:"nowrap"},saveButtonDisabled:{opacity:.45},ruleGrid:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,minWidth:0},ruleCard:{display:"flex",gap:11,alignItems:"center",padding:"12px 14px",border:"1px solid #d9e3ef",borderRadius:15,background:"linear-gradient(135deg,#fff,#f8fbff)",boxShadow:"0 5px 16px rgba(55,72,110,.04)"},ruleCopy:{display:"grid",gridTemplateColumns:"auto minmax(0,1fr)",gap:"3px 9px",alignItems:"center",minWidth:0},commonRuleBadge:{gridRow:"1 / span 2",display:"inline-flex",alignItems:"center",borderRadius:999,padding:"5px 8px",color:"#315d90",background:"#e8f1fb",fontSize:10.5,fontWeight:950,whiteSpace:"nowrap"},electiveRuleBadge:{gridRow:"1 / span 2",display:"inline-flex",alignItems:"center",borderRadius:999,padding:"5px 8px",color:"#6a4f87",background:"#f1eafa",fontSize:10.5,fontWeight:950,whiteSpace:"nowrap"},ruleIcon:{width:38,height:38,display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:12,color:"#3568a3",background:"#e8f1fb"},electiveIcon:{color:"#6a4f87",background:"#f1eafa"},section:{border:"1px solid #d9e3ee",borderRadius:17,padding:15,background:"#fff",boxShadow:"0 7px 20px rgba(55,72,110,.05)",minWidth:0,maxWidth:"100%",overflow:"hidden"},filterHeader:{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",marginBottom:12},roleBadge:{border:"1px solid #c8d9ea",borderRadius:999,padding:"6px 9px",color:"#315d90",background:"#eef5fc",fontSize:10.5,fontWeight:900},toolbar:{display:"flex",gap:8,alignItems:"stretch",flexWrap:"wrap",marginBottom:12},search:{display:"flex",alignItems:"center",gap:9,flex:"1 1 280px",minHeight:46,border:"1.5px solid #c8d7e8",borderRadius:14,padding:"6px 12px",background:"linear-gradient(180deg,#fff,#f8fbff)"},searchIcon:{width:30,height:30,display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:9,color:"#3568a3",background:"#e9f2fc"},metrics:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))",gap:8},metric:{display:"grid",gap:3,padding:"11px 12px",border:"1px solid #e0e6ef",borderRadius:12,background:"#fafbfd"},metric_good:{borderColor:"#c5e2cf",background:"#f0f8f3"},metric_warn:{borderColor:"#ecd59d",background:"#fff9ea"},metric_bad:{borderColor:"#ecc6c1",background:"#fff4f2"},bulkSection:{background:"linear-gradient(135deg,#fbfdff,#f7fbff)"},bulkHeader:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:13},bulkIcon:{width:36,height:36,display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:11,color:"#315d90",background:"#e8f1fb"},bulkGrid:{display:"grid",gridTemplateColumns:"minmax(250px,.9fr) minmax(390px,1.45fr)",gap:12,alignItems:"start",minWidth:0,maxWidth:"100%"},bulkColumn:{display:"grid",gap:8,minWidth:0},bulkSubjectColumn:{},bulkStudentColumn:{},checkGrid:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,maxHeight:145,overflowY:"auto",overflowX:"hidden",minWidth:0},bulkStudentHead:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"},miniSearch:{display:"flex",alignItems:"center",gap:6,border:"1px solid #d1dce9",borderRadius:10,padding:"0 8px",background:"#fff"},studentCheckGrid:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,maxHeight:215,overflowY:"auto",overflowX:"hidden",minWidth:0},bulkApplyButton:{border:0,borderRadius:10,padding:"10px 11px",color:"#fff",background:"#3568a3",fontWeight:950,cursor:"pointer"},attentionPanel:{border:"1px solid #edc8c2",borderRadius:16,padding:15,background:"linear-gradient(135deg,#fff8f6,#fffdf9)"},attentionHead:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,color:"#8f453a",flexWrap:"wrap"},attentionList:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(155px,1fr))",gap:7,marginTop:10},attentionChip:{display:"grid",gap:2,padding:"9px 10px",border:"1px solid #ecd4cf",borderRadius:11,background:"#fff"},attentionChipFail:{borderColor:"#e8b9b2",background:"#fff4f2"},moreButton:{display:"inline-flex",alignItems:"center",gap:5,marginTop:10,border:"1px solid #d8c0bb",borderRadius:9,padding:"7px 10px",color:"#875045",background:"#fff",fontWeight:900,cursor:"pointer"},tableTitle:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:10,color:"#344b67"},tableWrap:{width:"100%",maxWidth:"100%",minWidth:0,overflowX:"auto",border:"1px solid #cfd9e5",borderRadius:14,background:"#fff",boxShadow:"0 5px 16px rgba(47,70,103,.04)"},attendanceEdit:{display:"grid",gridTemplateColumns:"112px minmax(125px,1fr)",gap:5},missing:{display:"grid",gap:3,color:"#9c493b"},noRows:{padding:24,textAlign:"center",color:"#778497",fontWeight:800},dataHeader:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:12},dataFilters:{display:"flex",alignItems:"end",gap:8,flexWrap:"wrap",padding:"10px 11px",border:"1px solid #e0e5ec",borderRadius:12,background:"#fafbfd",marginBottom:12},dataGrid:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:9},dataCard:{display:"grid",gridTemplateColumns:"1fr auto",gap:9,padding:"12px 13px",border:"1px solid #dce3ec",borderRadius:13,background:"linear-gradient(180deg,#fff,#fafbfd)"},resetScopeButton:{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #d7c5d9",borderRadius:9,padding:"8px 10px",color:"#76567a",background:"#fff",fontWeight:900,cursor:"pointer"},resetGradeButton:{display:"inline-flex",alignItems:"center",gap:5,marginLeft:6,border:"1px solid #e1bbb5",borderRadius:9,padding:"8px 10px",color:"#9a493f",background:"#fff7f5",fontWeight:900,cursor:"pointer"},empty:{minHeight:240,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,padding:"20px 18px",textAlign:"center",border:"1px dashed #d5deea",borderRadius:15,color:"#738095",background:"#fafbfd"}
+  root:{fontFamily:FONT,display:"grid",gap:14,color:"#253244",width:"100%",maxWidth:"100%",minWidth:0,overflow:"hidden"},hero:{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",alignItems:"center",justifyContent:"space-between",gap:18,padding:"18px 22px",borderRadius:20,color:"#fff",background:"linear-gradient(135deg,#76536f,#8f6076 55%,#9d7169)",boxShadow:"0 14px 32px rgba(112,70,100,.18)"},heroCopy:{minWidth:0,wordBreak:"keep-all"},heroActions:{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"},moduleToolbar:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:"8px 10px",border:"1px solid #e0d8e5",borderRadius:14,background:"linear-gradient(135deg,#fffafd,#fbf8fc)"},moduleTabs:{display:"flex",gap:6},moduleTab:{display:"inline-flex",alignItems:"center",gap:6,border:"1px solid transparent",borderRadius:9,padding:"8px 11px",color:"#755c78",background:"transparent",fontSize:11.5,fontWeight:900,cursor:"pointer"},moduleTabActive:{color:"#fff",background:"#805f82",borderColor:"#805f82",boxShadow:"0 5px 12px rgba(128,95,130,.2)"},gradeTabs:{display:"flex",alignItems:"center",gap:5,color:"#74677a",fontSize:10.5,fontWeight:900},gradeTab:{border:"1px solid #dccfe0",borderRadius:999,padding:"6px 9px",color:"#765e79",background:"#fff",fontWeight:900,cursor:"pointer"},gradeTabActive:{color:"#fff",background:"#8b6b8e",borderColor:"#8b6b8e"},eyebrow:{fontSize:11.5,fontWeight:950,opacity:.82,letterSpacing:".04em"},saveButton:{display:"inline-flex",alignItems:"center",gap:6,border:"1px solid rgba(255,255,255,.8)",borderRadius:11,padding:"10px 13px",background:"#fff",color:"#315d90",fontWeight:950,cursor:"pointer",whiteSpace:"nowrap",boxShadow:"0 7px 18px rgba(36,61,111,.14)"},printButton:{display:"inline-flex",alignItems:"center",gap:6,border:"1px solid rgba(255,255,255,.42)",borderRadius:11,padding:"10px 13px",background:"rgba(255,255,255,.13)",color:"#fff",fontWeight:950,cursor:"pointer",whiteSpace:"nowrap"},saveButtonDisabled:{opacity:.45},ruleGrid:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,minWidth:0},ruleCard:{display:"flex",gap:11,alignItems:"center",padding:"12px 14px",border:"1px solid #d9e3ef",borderRadius:15,background:"linear-gradient(135deg,#fff,#f8fbff)",boxShadow:"0 5px 16px rgba(55,72,110,.04)"},ruleCopy:{display:"grid",gridTemplateColumns:"auto minmax(0,1fr)",gap:"3px 9px",alignItems:"center",minWidth:0},commonRuleBadge:{gridRow:"1 / span 2",display:"inline-flex",alignItems:"center",borderRadius:999,padding:"5px 8px",color:"#315d90",background:"#e8f1fb",fontSize:10.5,fontWeight:950,whiteSpace:"nowrap"},electiveRuleBadge:{gridRow:"1 / span 2",display:"inline-flex",alignItems:"center",borderRadius:999,padding:"5px 8px",color:"#6a4f87",background:"#f1eafa",fontSize:10.5,fontWeight:950,whiteSpace:"nowrap"},ruleIcon:{width:38,height:38,display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:12,color:"#3568a3",background:"#e8f1fb"},electiveIcon:{color:"#6a4f87",background:"#f1eafa"},section:{border:"1px solid #d9e3ee",borderRadius:17,padding:15,background:"#fff",boxShadow:"0 7px 20px rgba(55,72,110,.05)",minWidth:0,maxWidth:"100%",overflow:"hidden"},filterHeader:{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",marginBottom:12},roleBadge:{border:"1px solid #c8d9ea",borderRadius:999,padding:"6px 9px",color:"#315d90",background:"#eef5fc",fontSize:10.5,fontWeight:900},toolbar:{display:"flex",gap:8,alignItems:"stretch",flexWrap:"wrap",marginBottom:12},search:{display:"flex",alignItems:"center",gap:9,flex:"1 1 280px",minHeight:46,border:"1.5px solid #c8d7e8",borderRadius:14,padding:"6px 12px",background:"linear-gradient(180deg,#fff,#f8fbff)"},searchIcon:{width:30,height:30,display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:9,color:"#3568a3",background:"#e9f2fc"},metrics:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))",gap:8},metric:{display:"grid",gap:3,padding:"11px 12px",border:"1px solid #e0e6ef",borderRadius:12,background:"#fafbfd"},metric_good:{borderColor:"#c5e2cf",background:"#f0f8f3"},metric_warn:{borderColor:"#ecd59d",background:"#fff9ea"},metric_bad:{borderColor:"#ecc6c1",background:"#fff4f2"},bulkSection:{background:"linear-gradient(135deg,#fbfdff,#f7fbff)"},bulkHeader:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:13},bulkIcon:{width:36,height:36,display:"inline-flex",alignItems:"center",justifyContent:"center",borderRadius:11,color:"#315d90",background:"#e8f1fb"},bulkGrid:{display:"grid",gridTemplateColumns:"minmax(250px,.9fr) minmax(390px,1.45fr)",gap:12,alignItems:"start",minWidth:0,maxWidth:"100%"},bulkColumn:{display:"grid",gap:8,minWidth:0},bulkSubjectColumn:{},bulkStudentColumn:{},checkGrid:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,maxHeight:194,overflowY:"auto",overflowX:"hidden",minWidth:0},bulkStudentHead:{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"},miniSearch:{display:"flex",alignItems:"center",gap:6,border:"1px solid #d1dce9",borderRadius:10,padding:"0 8px",background:"#fff"},studentCheckGrid:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,maxHeight:250,overflowY:"auto",overflowX:"hidden",minWidth:0},bulkApplyButton:{border:0,borderRadius:10,padding:"10px 11px",color:"#fff",background:"#3568a3",fontWeight:950,cursor:"pointer"},attentionPanel:{border:"1px solid #edc8c2",borderRadius:16,padding:15,background:"linear-gradient(135deg,#fff8f6,#fffdf9)"},attentionHead:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,color:"#8f453a",flexWrap:"wrap"},attentionList:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(155px,1fr))",gap:7,marginTop:10},attentionChip:{display:"grid",gap:2,padding:"9px 10px",border:"1px solid #ecd4cf",borderRadius:11,background:"#fff"},attentionChipFail:{borderColor:"#e8b9b2",background:"#fff4f2"},moreButton:{display:"inline-flex",alignItems:"center",gap:5,marginTop:10,border:"1px solid #d8c0bb",borderRadius:9,padding:"7px 10px",color:"#875045",background:"#fff",fontWeight:900,cursor:"pointer"},tableTitle:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:10,color:"#344b67"},tableWrap:{width:"100%",maxWidth:"100%",minWidth:0,overflowX:"auto",border:"1px solid #cfd9e5",borderRadius:14,background:"#fff",boxShadow:"0 5px 16px rgba(47,70,103,.04)"},attendanceEdit:{display:"grid",gridTemplateColumns:"112px minmax(125px,1fr)",gap:5},missing:{display:"grid",gap:3,color:"#9c493b"},noRows:{padding:24,textAlign:"center",color:"#778497",fontWeight:800},dataHeader:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:12},dataFilters:{display:"flex",alignItems:"end",gap:8,flexWrap:"wrap",padding:"10px 11px",border:"1px solid #e0e5ec",borderRadius:12,background:"#fafbfd",marginBottom:12},dataGrid:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:9},dataCard:{display:"grid",gridTemplateColumns:"1fr auto",gap:9,padding:"12px 13px",border:"1px solid #dce3ec",borderRadius:13,background:"linear-gradient(180deg,#fff,#fafbfd)"},resetScopeButton:{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #d7c5d9",borderRadius:9,padding:"8px 10px",color:"#76567a",background:"#fff",fontWeight:900,cursor:"pointer"},resetGradeButton:{display:"inline-flex",alignItems:"center",gap:5,marginLeft:6,border:"1px solid #e1bbb5",borderRadius:9,padding:"8px 10px",color:"#9a493f",background:"#fff7f5",fontWeight:900,cursor:"pointer"},empty:{minHeight:240,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,padding:"20px 18px",textAlign:"center",border:"1px dashed #d5deea",borderRadius:15,color:"#738095",background:"#fafbfd"}
 };

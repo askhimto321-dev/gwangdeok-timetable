@@ -237,3 +237,27 @@ html[data-kd-theme="light-new"] .lnz .lnz-head .lnz-switch,html[data-kd-theme="l
 @media(max-width:760px){
   html[data-kd-theme="light-new"] .kdn-app:has(.lnz) .kdn-trail{display:none!important}
 }
+
+html[data-kd-theme="light-new"] .lnz {
+  & .lnz-photo>img {object-position:65% 53%}
+  & .lnz-photo[data-scene=noon]>img {object-position:65% 62%}
+  & .lnz-photo:before {background:linear-gradient(94deg,#04252ded 0%,#082d33ac 35%,#092c3312 78%),linear-gradient(0deg,#041c243b,transparent 64%)}
+  & .lnz-tabs button {gap:4px;letter-spacing:-.03em;font-size:14px}
+  & .lnz-tabs button span {color:#566d7a;font-size:12px;font-variant-numeric:tabular-nums}
+  & .lnz-tabs button[aria-pressed=true] span {color:var(--accent)}
+  & .lnz-list-head {background:#f5f8f9;padding-block:7px;min-height:40px;gap:6px}
+  & .lnz-list-head strong span {padding-left:4px;color:#366458}
+  & .lnz-list-head .lnz-overdue {gap:2px;padding:4px 5px 4px 8px;color:#914112;border:1px solid #e7c6ac;background:#fff8f1;font-size:13px}
+  & .lnz-list-head .lnz-overdue[aria-pressed=true] {color:#075542;background:white;border-color:#9ebeba}
+  & .lnz-week button[aria-current=date] {color:white;background:#006853;box-shadow:none}
+  & .lnz-week button[aria-current=date] span {color:white}
+  & .lnz-week button[aria-current=date] i {background:#c1f6da}
+  & .lnz-week:has([aria-pressed=true]) button[aria-current=date]:not([aria-pressed=true]) {background:#e2f3ed;color:#075542}
+  & .lnz-week:has([aria-pressed=true]) button[aria-current=date]:not([aria-pressed=true]) span {color:inherit}
+  & .lnz-week:has([aria-pressed=true]) button[aria-current=date]:not([aria-pressed=true]) i {background:#006450}
+  & .lnz-entry b time {font-weight:570;font-size:.91em;padding-right:3px;color:#526774}
+}
+@media(max-width:420px) {
+  html[data-kd-theme="light-new"] .lnz .lnz-tabs {padding-inline:6px;grid-template-columns:.85fr .85fr 1.1fr 1.2fr}
+  html[data-kd-theme="light-new"] .lnz .lnz-tabs button {font-size:13px}
+}

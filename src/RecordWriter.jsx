@@ -32,7 +32,8 @@ function writeDraft(key, pending) {
   try {
     if (Object.keys(pending).length) localStorage.setItem(DRAFT_PREFIX + key, JSON.stringify(pending));
     else localStorage.removeItem(DRAFT_PREFIX + key);
-  } catch { /* 저장 공간이 꽉 차도 서버 저장은 계속 */ }
+    return true;
+  } catch { return false; }
 }
 // path: "s|학번|칸" (학급담임 칸 또는 교과 활동 id) · "acts" (활동 목록 전체)
 function applyPending(doc, pending, by) {
@@ -49,6 +50,7 @@ function applyPending(doc, pending, by) {
 }
 
 // 문서 하나(반 하나 또는 분반 하나)를 읽고, 고친 칸만 모아 저장합니다.
+const recordWrites = new Map();
 function useRecordDoc(key, by) {
   const readOnly = useContext(ReadOnlyContext);
   const [doc, setDoc] = useState(null);
@@ -56,60 +58,87 @@ function useRecordDoc(key, by) {
   const [status, setStatus] = useState("idle"); // idle | loading | saving | saved | error
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState("");
-  const pendingRef = useRef({});
-  const timer = useRef(null);
-  const savingRef = useRef(false);
-  const keyRef = useRef(key);
-  keyRef.current = key;
+  // 반을 옮겨도 이전 요청과 재시도 타이머는 그 반에서만 동작합니다.
+  const session = useMemo(() => ({ active:false, pending:{}, timer:null, flight:null, latest:null }), [key, readOnly]);
+  const save = useCallback(() => {
+    if (!key || readOnly) return Promise.resolve(false);
+    if (session.flight) return session.flight;
+    if (!Object.keys(session.pending).length) return Promise.resolve(true);
+    window.clearTimeout(session.timer);
+    const flush = async () => {
+      while (Object.keys(session.pending).length) {
+        const snapshot = session.pending;
+        if (session.active) setStatus("saving");
+        let result;
+        try { result = await updateStorage(key, emptyDoc(), current => applyPending(current, snapshot, by)); }
+        catch (err) { result = { ok:false, error:err?.message }; }
+        if (!result?.ok) {
+          if (session.active) {
+            setStatus("error"); setError(result?.error || "저장하지 못했어요.");
+            window.clearTimeout(session.timer);
+            session.timer = window.setTimeout(save, 10000);
+          }
+          return false;
+        }
+        // 같은 밀리초에 다시 입력한 경우도 구분합니다. 다른 탭이 쓴 새 초안은 지우지 않습니다.
+        const left = Object.fromEntries(Object.entries(session.pending).filter(([path, entry]) => snapshot[path] !== entry));
+        const stored = readDraft(key);
+        for (const [path, entry] of Object.entries(snapshot)) {
+          if (stored[path]?.at === entry.at && JSON.stringify(stored[path].value) === JSON.stringify(entry.value)) delete stored[path];
+        }
+        writeDraft(key, stored);
+        session.pending = left;
+        session.latest = result.value;
+        if (session.active) {
+          setPending(left); setDoc(result.value); setError(""); setSavedAt(nowIso()); setStatus("saved");
+        }
+      }
+      return true;
+    };
+    session.flight = flush().finally(() => {
+      if (recordWrites.get(key) === session.flight) recordWrites.delete(key);
+      session.flight = null;
+    });
+    recordWrites.set(key, session.flight);
+    return session.flight;
+  }, [key, by, readOnly, session]);
 
   useEffect(() => {
     let alive = true;
-    const flushThisKey = saveRef.current; // 이 반(분반)을 떠날 때 남은 글은 이 반에 저장
-    setDoc(null); setStatus(key ? "loading" : "idle"); setError("");
-    const draft = key ? readDraft(key) : {};
-    pendingRef.current = draft; setPending(draft);
-    if (!key) return undefined;
-    readStorage(key, emptyDoc()).then(value => {
+    session.active = true;
+    setDoc(null); setPending({}); setStatus(key ? "loading" : "idle"); setError(""); setSavedAt("");
+    if (!key) return () => { session.active = false; };
+    // 같은 반을 즉시 다시 열면 떠날 때 시작한 저장이 끝난 뒤 최신 글을 읽습니다.
+    async function load() {
+      await recordWrites.get(key);
       if (!alive) return;
-      setDoc(value && typeof value === "object" ? value : emptyDoc());
-      // 지난번에 저장하지 못한 글이 이 브라우저에 남아 있으면 되살려서 바로 저장합니다.
-      if (Object.keys(draft).length) { setStatus("dirty"); setError(""); timer.current = window.setTimeout(() => saveRef.current?.(), 300); }
-      else setStatus("idle");
-    }).catch(err => { if (!alive) return; setStatus("error"); setError(`불러오지 못했어요. 새로고침해 주세요. (${err?.message || err})`); });
-    return () => { alive = false; window.clearTimeout(timer.current); if (Object.keys(pendingRef.current).length) flushThisKey?.(); };
-  }, [key]);
+      const value = await readStorage(key, emptyDoc());
+      if (!alive) return;
+      session.latest = value && typeof value === "object" ? value : emptyDoc();
+      session.pending = readOnly ? {} : readDraft(key);
+      setDoc(session.latest); setPending(session.pending);
+      if (Object.keys(session.pending).length) {
+        setStatus("dirty"); session.timer = window.setTimeout(save, 300);
+      } else setStatus("idle");
+    }
+    load().catch(err => { if (!alive) return; setStatus("error"); setError(`불러오지 못했어요. 새로고침해 주세요. (${err?.message || err})`); });
+    return () => {
+      alive = false; session.active = false; window.clearTimeout(session.timer);
+      if (Object.keys(session.pending).length) save();
+    };
+  }, [key, readOnly, save, session]);
 
-  const save = useCallback(async () => {
-    if (!key || savingRef.current) return true;
-    const snapshot = { ...pendingRef.current };
-    if (!Object.keys(snapshot).length) return true;
-    savingRef.current = true; setStatus("saving");
-    const result = await updateStorage(key, emptyDoc(), current => applyPending(current, snapshot, by));
-    savingRef.current = false;
-    // 그사이 다른 반으로 옮겼으면: 이 반 브라우저 보관본만 정리하고 화면은 건드리지 않습니다.
-    if (keyRef.current !== key) { if (result?.ok) { const rest = readDraft(key); Object.keys(snapshot).forEach(path => { if (rest[path]?.at === snapshot[path].at) delete rest[path]; }); writeDraft(key, rest); } return !!result?.ok; }
-    if (!result?.ok) { setStatus("error"); setError(result?.error || "저장하지 못했어요."); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => save(), 10000); return false; }
-    // 저장하는 동안 더 고친 칸은 그대로 남겨 둡니다.
-    const left = {};
-    Object.entries(pendingRef.current).forEach(([path, entry]) => { if (snapshot[path]?.at !== entry.at) left[path] = entry; });
-    pendingRef.current = left; setPending(left); writeDraft(key, left);
-    setDoc(result.value); setError(""); setSavedAt(nowIso());
-    setStatus(Object.keys(left).length ? "saving" : "saved");
-    if (Object.keys(left).length) { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => save(), SAVE_DELAY_MS); }
-    return true;
-  }, [key, by]);
-
-  const saveRef = useRef(null);
-  saveRef.current = save;
   const edit = useCallback((path, value) => {
-    if (readOnly) return;
-    const next = { ...pendingRef.current, [path]: { value, at: nowIso() } };
-    pendingRef.current = next; setPending(next); writeDraft(key, next);
+    if (readOnly || !key || !session.active || !session.latest) return;
+    const next = { ...session.pending, [path]: { value, at: nowIso() } };
+    session.pending = next; setPending(next);
+    if (!writeDraft(key, next)) setError("브라우저에 임시 보관하지 못했습니다. 저장 완료를 확인한 뒤 이동하세요.");
     setStatus("dirty");
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => save(), SAVE_DELAY_MS);
-  }, [key, save]);
+    window.clearTimeout(session.timer);
+    session.timer = window.setTimeout(save, SAVE_DELAY_MS);
+  }, [key, readOnly, session, save]);
 
+  const backupDoc = () => Object.keys(session.pending).length ? applyPending(session.latest, session.pending, by) : session.latest;
   const textOf = useCallback((sid, field) => {
     const path = `s|${sid}|${field}`;
     if (pending[path]) return pending[path].value;
@@ -121,12 +150,12 @@ function useRecordDoc(key, by) {
 
   // 창을 닫기 전 저장 안 된 글이 있으면 묻습니다.
   useEffect(() => {
-    const onLeave = event => { if (Object.keys(pendingRef.current).length) { save(); event.preventDefault(); event.returnValue = ""; } };
+    const onLeave = event => { if (Object.keys(session.pending).length) { save(); event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
-  }, [save]);
+  }, [save, session]);
 
-  return { doc, loaded: doc != null, pending, status, error, savedAt, save, edit, textOf, metaOf, activities, files };
+  return { doc, backupDoc, loaded: doc != null && !!session.latest, pending, status, error, savedAt, save, edit, textOf, metaOf, activities, files };
 }
 
 function SaveBadge({ rec }) {
@@ -135,7 +164,8 @@ function SaveBadge({ rec }) {
   if (rec.status === "saving") return <span className="krw-save is-busy"><Loader2 size={14} className="spin" /> 저장 중</span>;
   if (rec.status === "error") return <span className="krw-save is-err" title={rec.error}><CloudOff size={14} /> {count ? `저장 안 됨 ${count}칸` : "저장 확인 필요"}</span>;
   if (count) return <span className="krw-save is-dirty"><Save size={14} /> 곧 저장 ({count}칸)</span>;
-  if (rec.savedAt) return <span className="krw-save is-ok"><Check size={14} /> 저장됨 {new Date(rec.savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</span>;
+  if (rec.savedAt) return <span className="krw-save is-ok"><Check size={14} /> 저장됨 {new Date(rec.savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12:false })}</span>;
+  if (getUiMode()==="light-new") return <span className="krw-save is-ok" title="입력한 내용은 자동 저장됩니다"><Check size={14} />자동 저장</span>;
   return <span className="krw-save is-ok" title="서버와 같음"><Check size={14} /> <span className="lb">서버와 같음</span></span>;
 }
 
@@ -303,14 +333,15 @@ function CopyBtn({ text, label = "복사" }) {
 }
 
 function Field({ label, text, limit, onChange, check, rows = 6, readOnly = false, meta, hint = "", color = "#ea580c", tag = "", share = null, ok = [], onOk = null }) {
+  const locked = useContext(ReadOnlyContext) || readOnly;
   const fixed = autoFixRecordText(text);
   return <div className="krw-field" style={{ "--c": color }}>
     <div className="krw-field-hd">{tag && <span className="krw-chip">{tag}</span>}<b>{label}</b>{meta?.at && <small>{meta.by ? `${meta.by} · ` : ""}{new Date(meta.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>}
       {text.trim() && <CopyBtn text={text} />}
-      {!readOnly && fixed !== text && <button type="button" data-kdn-bare className="krw-fix" title="가운데점·둥근 따옴표·물결·대괄호·겹친 띄어쓰기를 기재요령대로 바꿔요" onClick={() => onChange?.(fixed)}><Wand2 size={13} /> 기호 자동 고치기</button>}
+      {!locked && fixed !== text && <button type="button" data-kdn-bare className="krw-fix" title="가운데점·둥근 따옴표·물결·대괄호·겹친 띄어쓰기를 기재요령대로 바꿔요" onClick={() => onChange?.(fixed)}><Wand2 size={13} /> 기호 자동 고치기</button>}
       {share ? <span className="krw-part" title="이 활동 바이트 (한도는 총합본 기준)"><b>{neisBytes(text).toLocaleString()}</b> byte{share.total ? ` · 합계의 ${Math.round((neisBytes(text) / share.total) * 100)}%` : ""}</span> : <ByteMeter text={text} limit={limit} />}</div>
-    <textarea aria-label={label} value={text} rows={rows} readOnly={readOnly} spellCheck={false} onChange={event => onChange?.(event.target.value)} placeholder={readOnly ? "" : `${hint || label} 내용을 적어 주세요. 자동으로 저장돼요.`} />
-    {check && <IssueList text={text} ok={ok} onToggle={readOnly ? null : onOk} />}
+    <textarea aria-label={label} value={text} rows={rows} readOnly={locked} spellCheck={false} onChange={event => onChange?.(event.target.value)} placeholder={locked ? "" : `${hint || label} 내용을 적어 주세요. 자동으로 저장돼요.`} />
+    {check && <IssueList text={text} ok={ok} onToggle={locked ? null : onOk} />}
   </div>;
 }
 
@@ -770,6 +801,10 @@ function DupBanner({ dups, onOpen }) {
   const same = dups.filter(item => !item.similar).length;
   const similar = dups.length - same;
   const people = new Set(dups.flatMap(item => item.people.map(p => p.sid))).size;
+  if (getUiMode()==="light-new") return <div className="krw-dupbar" role="status">
+    <AlertTriangle size={16}/><div><b>문장 중복 점검</b><span>{[same && `동일 ${same}건`, similar && `유사 ${similar}건`, `${people}명`].filter(Boolean).join(" · ")}</span></div>
+    <button type="button" data-kdn-bare onClick={onOpen}>문장 비교 <ChevronRight size={14}/></button>
+  </div>;
   return <div className="krw-dupbar" role="alert">
     <AlertTriangle size={20} />
     <div><b>여러 학생에게 같은 문장이 들어가 있어요</b><span>{[same && `같은 문장 ${same}개`, similar && `비슷한 문장 ${similar}개`].filter(Boolean).join(" · ")} · 학생 {people}명 — 학생마다 다른 관찰 내용으로 바꿔 주세요.</span></div>
@@ -823,8 +858,9 @@ function Progress({ done, total, filter, setFilter, counts = {} }) {
 }
 const overLimit = (text, limit) => neisBytes(text) > limit;
 const hasIssue = (text, ok = []) => !!String(text || "").trim() && activeIssues(text, ok).length > 0;
-function FindBox({ find, setFind }) {
-  return <label className="krw-find is-inline"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} placeholder="이름·번호 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>;
+function FindBox({ find, setFind, host }) {
+  const search = <label className="krw-find is-inline"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} aria-label="이름·번호 찾기" placeholder="이름·번호 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>;
+  return host ? createPortal(search, host) : search;
 }
 
 // Alt+↓/↑ 다음·이전 학생, Ctrl+S 저장
@@ -856,9 +892,10 @@ function StudentList({ items, current, onPick, find, setFind, renderRight, meter
     if (top < start) list.scrollTop += top - start;
     else if (bottom > end) list.scrollTop += bottom - end;
   }, [current, lightNew]);
+  const homeroom = lightNew && statusLabel==="상태";
   const search = <label className="krw-find"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} aria-label="이름·번호 찾기" placeholder="이름·번호 찾기" /></label>;
-  return <nav className="krw-list" ref={ref} aria-label="학생 목록">
-    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span><span>{statusLabel}</span></div></div> : search}
+  return <nav className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
+    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b>작성</b><b>점검</b><b>행사</b></span> : <span>{statusLabel}</span>}</div></div> : search}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare aria-current={s.sid === current || undefined} className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => onPick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm">{s.name}</span>
       {lightNew ? <span className="krw-status">{renderRight(s)}</span> : renderRight(s)}
@@ -881,10 +918,11 @@ function StudentCell({ no, name, done, total, onOpen }) {
 
 // 한눈에 표의 글 칸: 비어 있으면 입력칸만, 글이 있으면 바이트·복사, 점검에 걸리면 무엇이 걸렸는지 바로 아래에 적어요.
 function GridCell({ color, text, check, label, placeholder, onChange, meter, ok = [] }) {
+  const locked = useContext(ReadOnlyContext);
   const issues = useMemo(() => (check && text.trim() ? activeIssues(text, ok) : []), [check, text, ok]);
   const tone = issues.some(item => item.level === "block") ? "has-block" : issues.length ? "has-warn" : "";
   return <td style={{ "--c": color }}>
-    <textarea rows={2} value={text} spellCheck={false} aria-label={label} placeholder={placeholder} className={tone} onChange={event => onChange(event.target.value)} />
+    <textarea rows={2} value={text} readOnly={locked} spellCheck={false} aria-label={label} placeholder={placeholder} className={tone} onChange={event => onChange(event.target.value)} />
     {text.trim() && <div className="cellft">{meter}<CopyBtn text={text} /></div>}
     {issues.length > 0 && <IssueMini issues={issues} />}
   </td>;
@@ -979,7 +1017,7 @@ function EventAdmin({ year, grade, rosterFor, by, showToast, canManage }) {
       row.total += 1; cell.total += 1; if (st) { row.done += 1; cell.done += 1; }
       map.set(item.eventKey, row);
     });
-    return Array.from(map.values()).sort((a, b) => a.item.area.localeCompare(b.item.area) || a.item.event.localeCompare(b.item.event));
+    return Array.from(map.values()).sort((a, b) => a.item.area.localeCompare(b.item.area) || a.item.event.localeCompare(b.item.event, "ko", { numeric: true }));
   }, [ev.doc.items, docs]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="krw-body krw-evadmin">
     <div className="krw-bar"><b className="krw-scope">{grade}학년 행사 특기사항</b><span className="sp" />
@@ -1012,7 +1050,8 @@ function ClearModal({ fields, students, current, rec, title, backupName, extra =
     if (!targets.length && !(withExtra && extra)) return;
     const who = scope === "student" ? `${current.number}번 학생` : `${title} 학생 ${people}명`;
     if (!window.confirm(`${who}의 ${fields.filter(f => pick[f.key]).map(f => f.label).join(" · ")} 칸 ${targets.length}개를 지울까요?\n지운 글은 되돌리기 어려워요.${backup ? " 지우기 전에 반 자료 백업 파일을 내려받아요." : ""}`)) return;
-    if (backup) { await rec.save(); downloadJson(`${backupName}_지우기전_${new Date().toISOString().slice(0, 10)}.json`, rec.doc); }
+    if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
+    if (backup) downloadJson(`${backupName}_지우기전_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc());
     targets.forEach(([sid, key]) => rec.edit(`s|${sid}|${key}`, ""));
     if (withExtra && extra) extra.run(list);
     showToast?.(`${targets.length}칸을 지웠어요.`, "success");
@@ -1073,7 +1112,8 @@ function NeisImportModal({ students, rec, grade, cls, backupName, limitOf, showT
   const apply = async () => {
     if (!picked.length && !hopeCount) return;
     if (!window.confirm(`${picked.length ? `고른 ${picked.length}칸을 나이스 글로 바꿀까요?` : ""}${hopeCount ? `${picked.length ? "\n" : ""}진로희망 ${hopeCount}명을 나이스 '희망분야'로 채울까요?` : ""}\n바꾸기 전에 반 자료 백업 파일을 내려받아요.`)) return;
-    await rec.save(); downloadJson(`${backupName}_나이스반영전_${new Date().toISOString().slice(0, 10)}.json`, rec.doc);
+    if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
+    downloadJson(`${backupName}_나이스반영전_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc());
     picked.forEach(r => rec.edit(`s|${r.sid}|${r.area}`, r.text));
     if (hopeCount) Object.entries(hopes).forEach(([sid, hope]) => rec.edit(`s|${sid}|hope`, hope));
     showToast?.(`나이스 글 ${picked.length}칸${hopeCount ? ` · 진로희망 ${hopeCount}명` : ""}을 반영했어요.`, "success");
@@ -1138,7 +1178,8 @@ function SubjectExcelModal({ acts, students, rec, book, fileLabel, showToast, on
   const apply = async () => {
     const newActs = []; const ids = plan.cols.map(col => { if (!col.use) return null; if (col.actId) return col.actId; const id = uid(); newActs.push({ id, name: col.label }); return id; });
     if (!window.confirm(`엑셀 글 ${changes}칸을 활동 칸에 넣을까요?${newActs.length ? `\n새 활동 ${newActs.length}개(${newActs.map(a => a.name).join(", ")})를 만들어요.` : ""}\n바꾸기 전에 반 자료 백업 파일을 내려받아요.`)) return;
-    await rec.save(); downloadJson(`과세특_${fileLabel}_엑셀반영전_${new Date().toISOString().slice(0, 10)}.json`, rec.doc);
+    if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
+    downloadJson(`과세특_${fileLabel}_엑셀반영전_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc());
     if (newActs.length) rec.edit("acts", [...rec.activities, ...newActs]);
     plan.rows.forEach(row => plan.cols.forEach((col, i) => { const id = ids[i]; const text = String(row.texts[i] || "").trim(); if (id && text) rec.edit(`s|${row.st.sid}|${id}`, text); }));
     showToast?.(`엑셀 글을 반영했어요(${plan.rows.length}명).`, "success");
@@ -1287,13 +1328,14 @@ function groupReflections(list = []) {
     best.forEach((value, key) => { const sid = key.split("::")[0]; if (!out.has(sid)) out.set(sid, []); out.get(sid).push(value); });
     return out;
 }
-function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setView, check, showToast, onScope, gradeReflections = [] }) {
+function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, view, setView, check, showToast, onScope, gradeReflections = [] }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const lim = key => areaLimit(key, grade); // 2026학년도 3학년은 예전 한도
   const [cls, setCls] = useState(() => classOptions[0] || "");
   useEffect(() => { if (!classOptions.includes(cls)) setCls(classOptions[0] || ""); }, [classOptions.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (cls) onScope?.(`hr:${cls}`); }, [cls]); // eslint-disable-line react-hooks/exhaustive-deps
   const students = useMemo(() => Object.entries(rosterFor(grade) || {}).filter(([, info]) => String(info?.class) === String(cls)).map(([sid, info]) => ({ sid, name: info?.name || "", number: Number(info?.number) || Number(String(sid).slice(-2)) })).sort((a, b) => a.number - b.number), [rosterFor, grade, cls]);
+  const compact = getUiMode()==="light-new";
   const rec = useRecordDoc(cls ? hrKey(year, grade, cls) : "", by);
   // 담임이 올린 소감문(이 반만): 2학년부 자료와 합쳐 보여요. 같은 파일 이름을 다시 올리면 그 파일 것만 바꿔요.
   const [classRefl, setClassRefl] = useState({ items: [], sources: [] });
@@ -1376,16 +1418,18 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
     <div className="krw-bar" data-tour="rw-bar">
       {classOptions.length > 1 ? <select value={cls} onChange={event => setCls(event.target.value)} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
       {rec.loaded && students.length > 0 && <Progress done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={setFilter} counts={counts} />}
-      {view !== "student" && <FindBox find={find} setFind={setFind} />}
+      {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
-      <SaveBadge rec={rec} />
+      <div className="krw-operations">
+      <span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>
       <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
       <PrintMenu onPick={output} scopes={[["student", "지금 학생"], ["class", `${cls}반 전체`]]} />
       <button type="button" data-kdn-bare className="krw-btn" data-tour="rw-evbtn" onClick={() => setEvOpen(true)} title="부서별 행사 특기사항 취합 파일 올리기 · 반 확인 현황"><CalendarCheck size={15} /><span className="lb">행사</span>{classEvents > 0 && <em className="krw-cnt">{students.filter(test.event).length || "✓"}</em>}</button>
       <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setDupOpen(true)} title="같은 문장 점검: 여러 학생에게 똑같이 들어간 문장 찾기"><Search size={15} /><span className="lb">같은 문장</span></button>
-      <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`생기부_${grade}-${cls}_${new Date().toISOString().slice(0, 10)}.json`, rec.doc)}><Download size={15} /><span className="lb">백업</span></button>
+      <button type="button" data-kdn-bare className="krw-btn sec ico" disabled={!rec.loaded} aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`생기부_${grade}-${cls}_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc())}><Download size={15} /><span className="lb">백업</span></button>
       {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-neis" title="나이스 파일 반영: 나이스에서 내려받은 엑셀로 고친 글 다시 맞추기" onClick={() => setNeisOpen(true)}><FileSpreadsheet size={15} /><span className="lb">나이스 반영</span></button>}
       {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="지우기" data-tour="rw-clear" title="특기사항 일괄 지우기(지금 학생 또는 반 전체)" onClick={() => setClearOpen(true)}><Trash2 size={15} /><span className="lb">지우기</span></button>}
+      </div>
     </div>
     {rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner dups={dups} onOpen={() => setDupOpen(true)} />}
@@ -1407,11 +1451,12 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
       : <div className={`krw-split${side ? " has-side" : ""}`}>
         <StudentList items={shown.map(s => ({ ...s, label: s.number }))} current={sid} onPick={setSid} find={find} setFind={setFind}
           meter={s => { const parts = HOMEROOM_AREAS.map(key => [{ ...RECORD_AREAS[key], limit: lim(key) }, neisBytes(rec.textOf(s.sid, key))]); const used = parts.reduce((sum, [, b]) => sum + b, 0); const cap = parts.reduce((sum, [area]) => sum + area.limit, 0); return { bar: false, p: cap ? used / cap : 0, over: parts.some(([area, b]) => b > area.limit), tip: parts.map(([area, b]) => `${area.short || area.label} ${b.toLocaleString()}/${area.limit.toLocaleString()}`).join(" · ") }; }}
-          renderRight={s => <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{eventLeft(s) > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${eventLeft(s)}개`}>{eventLeft(s)}</span>}</>} />
+          renderRight={s => <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{getUiMode()==="light-new" ? `${filled(s)}/${HOMEROOM_AREAS.length}` : HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{eventLeft(s) > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${eventLeft(s)}개`}>{eventLeft(s)}</span>}</>} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <header className="krw-pane-hd"><button type="button" data-kdn-bare disabled={idx <= 0} onClick={() => go(-1)} aria-label="이전 학생" title="이전 학생 (Alt+↑)"><ChevronLeft size={18} /></button><div><b>{current.number}번 {current.name}</b><small>{current.sid} · {filled(current)}/3 영역 작성</small></div>{!side && <button type="button" data-kdn-bare className="side" onClick={() => setSide(true)}><PanelRightOpen size={16} /> 자료</button>}<button type="button" data-kdn-bare disabled={idx >= order.length - 1} onClick={() => go(1)} aria-label="다음 학생" title="다음 학생 (Alt+↓)"><ChevronRight size={18} /></button></header>
           <label className="krw-hope"><span>진로희망</span><input value={rec.textOf(current.sid, "hope")} readOnly={readOnlyView} placeholder="예: 건축가, 간호 계열 (AI 요청문에 넣을 수 있어요)" onChange={event => rec.edit(`s|${current.sid}|hope`, event.target.value)} /></label>
-          <EventStrip items={eventsOf(current)} rec={rec} sid={current.sid} onFocus={area => { if (focus !== "all") setFocus(area); }} />
+          {(!compact || eventsOf(current).some(event => focus!=="all" && event.area!==focus)) &&
+            <EventStrip items={eventsOf(current)} rec={rec} sid={current.sid} onFocus={area => { if (focus !== "all") setFocus(area); }} />}
           <DupStudentNote dups={dups} sid={current.sid} onPick={pickDup} />
           <div className="krw-focus" role="tablist" aria-label="영역" data-tour="rw-focus">{[...HOMEROOM_AREAS, "all"].map(key => { const text = key === "all" ? "" : rec.textOf(current.sid, key); const left = key === "all" ? 0 : eventsOf(current, key).filter(item => evNeeds(rec, item)).length; const over = key !== "all" && neisBytes(text) > lim(key);
             return <button key={key} type="button" data-kdn-bare role="tab" aria-selected={focus === key} style={{ "--c": key === "all" ? "#5b606b" : AREA_COLOR[key] }} onClick={() => setFocus(key)}>
@@ -1420,7 +1465,8 @@ function HomeroomWriter({ year, grade, classOptions, rosterFor, by, view, setVie
               {left > 0 && <em title={`확인 안 한 행사 특기사항 ${left}개`}>행사 {left}</em>}
               {check && key !== "all" && <IssueDot ok={okOf(current.sid)} text={text} />}
             </button>; })}</div>
-          {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}><EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} /><Field label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
+          {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}>{!compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}<Field label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
+            {compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}
             </React.Fragment>)}
         </section>}
         {current && side && <SidePanel aiContext={{ hope: rec.textOf(current.sid, "hope"), next: idx < order.length - 1 ? () => go(1) : null }} targets={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].label }))} budgetFor={key => lim(key)} focus={focus === "all" ? "" : focus} onBulkReflections={bulkReflections} studentName={current.name} reflections={reflectionsBySid.get(sidKey(current.sid)) || []} onUploadReflections={readOnlyView ? null : uploadReflections} reflSources={classRefl.sources} rec={rec} sid={current.sid} studentLabel={`${current.number}번 ${current.name}`} scopeLabel={`${grade}-${cls} 학급`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
@@ -1565,7 +1611,7 @@ function ActivityManager({ activities, onChange, sources = [], onImport, onApply
   </div>;
 }
 
-function SubjectWriter({ year, books, by, view, setView, check, showToast, grade = "", semester = "", onScope }) {
+function SubjectWriter({ findHost, year, books, by, view, setView, check, showToast, grade = "", semester = "", onScope }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const [clearOpen, setClearOpen] = useState(false);
   const [xlOpen, setXlOpen] = useState(false);
@@ -1687,17 +1733,19 @@ function SubjectWriter({ year, books, by, view, setView, check, showToast, grade
       <select value={bookId} onChange={event => setBookId(event.target.value)} aria-label="과목·반">{books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.label} ({b.students.length}명)</option>)}</select>
       {book?.kind !== "common" && <small className="krw-tag" title="이동수업 학생은 출석부(수강 목록) 기준이에요">이동수업</small>}
       {rec.loaded && acts.length > 0 && <Progress done={students.filter(doneOf).length} total={students.length} filter={filter} setFilter={setFilter} counts={counts} />}
-      {view !== "student" && <FindBox find={find} setFind={setFind} />}
+      {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
-      <SaveBadge rec={rec} />
+      <div className="krw-operations">
+      <span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>
       <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
       <PrintMenu busy={busy} onPick={output} scopes={[["student", "지금 학생"], ["class", `${book?.label || "이 반"} 전체`], ["all", "담당 반 전체"]]} />
       <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setDupOpen(true)} title="같은 문장 점검: 여러 학생에게 똑같이 들어간 문장 찾기"><Search size={15} /><span className="lb">같은 문장</span></button>
-      <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`과세특_${book?.subject}_${book?.target}_${new Date().toISOString().slice(0, 10)}.json`, rec.doc)}><Download size={15} /><span className="lb">백업</span></button>
+      <button type="button" data-kdn-bare className="krw-btn sec ico" disabled={!rec.loaded} aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`과세특_${book?.subject}_${book?.target}_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc())}><Download size={15} /><span className="lb">백업</span></button>
       {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-sjx" title="엑셀: 활동별 양식 받기 · 이미 쓴 엑셀 올리기" onClick={() => setXlOpen(true)}><FileSpreadsheet size={15} /><span className="lb">엑셀</span></button>}
       {xlOpen && <SubjectExcelModal acts={acts} students={students} rec={rec} book={book} fileLabel={`${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setXlOpen(false)} />}
       {!readOnlyView && acts.length > 0 && <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="지우기" data-tour="rw-clear" title="과세특 일괄 지우기(활동별 · 지금 학생 또는 반 전체)" onClick={() => setClearOpen(true)}><Trash2 size={15} /><span className="lb">지우기</span></button>}
       {clearOpen && <ClearModal fields={acts.map(act => ({ key: act.id, label: act.name }))} students={students} current={view === "student" ? current : null} rec={rec} title={book?.label || "이 반"} backupName={`과세특_${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setClearOpen(false)} />}
+      </div>
     </div>
     {rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner dups={dups} onOpen={() => setDupOpen(true)} />}
@@ -1920,6 +1968,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     if (!separateMenu(tab)) lastWriterTab.current = tab;
     onTabChange?.(tab);
   }, [tab, onTabChange]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [findHost, setFindHost] = useState(null);
   const [view, setView] = useState("student"); // 들어올 때는 늘 학생별 보기로 시작
   const [lastScope, setLastScope] = useState(""); // 점검 탭 기본 반: 마지막으로 연 담임 반 또는 과목·반
   const checkScopes = useMemo(() => [
@@ -1938,7 +1987,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     try { localStorage.setItem("kd_rec_tab_v1", key); } catch { /* 선택 기억은 편의 기능 */ }
   };
 
-  return <ReadOnlyContext.Provider value={readOnly}><div className={`krw${readOnly ? " is-readonly" : ""}`}>
+  return <ReadOnlyContext.Provider value={readOnly}><div data-record-tab={tab} className={`krw${readOnly ? " is-readonly" : ""}`}>
     <style>{CSS}</style>
     {readOnly && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
     <header className="krw-head is-top">
@@ -1964,6 +2013,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} onTour={() => { setHelpOpen(false); setTourToken(value => value + 1); }} />}
     {tab !== "grade" && tab !== "check" && tab !== "volunteer" && tab !== "club" && <div className="krw-opts">
       <div className="krw-views" role="group" aria-label="보는 형태" data-tour="rw-views">{VIEWS.map(([key, label, sub, Icon]) => <button key={key} type="button" data-kdn-bare aria-pressed={view === key} title={sub} onClick={() => setView(key)}><Icon size={15} /> {label}</button>)}</div>
+      {getUiMode()==="light-new" && view!=="student" && <div className="krw-search-position" ref={setFindHost} />}
       <button type="button" data-kdn-bare data-tour="rw-check" className={`krw-check${check ? " is-on" : ""}`} aria-pressed={check} onClick={() => setCheck(value => !value)}>{check ? <Eye size={15} /> : <EyeOff size={15} />} 기재요령 점검 {check ? "켜짐" : "꺼짐"}</button>
       <button type="button" data-kdn-bare className="krw-std-btn" onClick={() => setStdOpen(true)} title="2022 개정 교육과정 과목별 성취기준 찾아보기"><ListChecks size={16} /><span>2022 성취기준</span></button>
       <button type="button" data-kdn-bare data-tour="rw-help" className="krw-help-btn" onClick={() => setHelpOpen(true)} title="생기부 작성 가이드라인 · 단계별 안내" aria-label="가이드라인"><HelpCircle size={18} /><span>가이드라인</span></button>
@@ -1973,9 +2023,9 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     {tab === "volunteer" && <VolunteerCheck year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} />}
     {tab === "check" && <CheckWriter year={year} scopes={checkScopes} initialKey={lastScope} showToast={showToast} />}
     {tab === "club" && <div className="krw-body"><ClubFinder year={year} by={by} canEdit={!readOnly} defaultGrade={hrGrade} defaultCls={teacher?.homeroomClass || ""} showToast={showToast} /></div>}
-    {tab === "homeroom" && <HomeroomWriter gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
+    {tab === "homeroom" && <HomeroomWriter findHost={findHost} gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
     {tab === "subject" && (isAdmin && !teacher && !subjectTeacher ? <div className="krw-empty"><Users size={20} /><b>세특을 볼 선생님을 골라 주세요.</b></div>
-      : <SubjectWriter onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
+      : <SubjectWriter findHost={findHost} onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
 
   </div></ReadOnlyContext.Provider>;
 }
@@ -2018,6 +2068,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-check{border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff)}.krw-check.is-on{border-color:color-mix(in srgb,#16a34a 40%,transparent);color:#15803d;background:color-mix(in srgb,#16a34a 8%,var(--kdn-surface,#fff))}
 .krw-teacher,.krw-bar select,.krw-acts select{min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:14px;font-weight:700;max-width:100%}
 .krw-body{display:grid;gap:12px}
+.krw-operations,.krw-saved-state{display:contents}
 .krw-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:color-mix(in srgb,var(--kdn-surface,#fff) 94%,transparent);backdrop-filter:blur(8px);border:1px solid var(--kdn-line,#e7e5e0);box-shadow:0 6px 18px rgba(20,24,33,.05)}
 .krw-bar .sp,.krw-seg .sp,.krw-acts .sp{flex:1}.krw-scope{font-size:15px;font-weight:800}
 .krw-tag{padding:3px 9px;border-radius:99px;background:color-mix(in srgb,#2563eb 10%,transparent);color:#1d4ed8;font-size:12px;font-weight:700}
