@@ -490,7 +490,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .tg-summary .so-ach strong {grid-column:1/-1}
     }
     @container tg-result (max-width:470px) {
-      & .tg-summary.tg-summary {grid-template-columns:1fr}
+      & .tg-summary.tg-summary:not([data-folded]) {grid-template-columns:1fr}
       & .tg-summary .so-key {padding:0 0 4px}
       & .tg-summary .so-key strong {font-size:27px}
       & .tg-summary .so-groups {flex-direction:column}
@@ -542,8 +542,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     & .kdn-gr-plot.is-hist .avg {bottom:26px!important;z-index:4;background:white;box-shadow:0 0 0 1px #fff}
     & .kdn-gr-plot.is-hist .hbars {z-index:auto}
     & .kdn-gr-plot.is-hist .hbar {filter:none!important;transform:none!important;transition:none!important}
-    & .kdn-gr-plot.is-hist .hbar>b {z-index:5;padding-inline:2px}
-    & .kdn-gr-plot.is-hist .hbar>b {font-size:14px;color:#162f47!important;background:white;border-radius:2px}
+    & .kdn-gr-plot.is-hist .hbar>b {z-index:5;padding-inline:2px;font-size:14px;color:#162f47!important;background:white;border-radius:2px}
     & .kdn-gr-plot.is-hist .hbar>i {opacity:.89}
     & .kdn-gr-plot.is-hist .hbar.is-on {outline-color:#172941;outline-offset:1px}
     @media (max-width:550px) {
@@ -748,6 +747,13 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .fc-achtab :is(th,td) {padding:4px 1px!important;white-space:normal!important}
       & .tg-results .kgr-main {padding:6px}
       & .kdn-rs-head :is(.kdn-rs-tabs,.kdn-rs-looks) button {padding:4px 6px!important;font-size:13px!important}
+      @media (max-width:355px) {
+        & .tg-subj-bar .kdn-save-bar.is-shared {gap:2px!important}
+        & .tg-subj-bar .kdn-save-bar.is-shared>:is(b,span) {font-size:12px!important;letter-spacing:-.03em;padding-inline:1px!important}
+        & .tg-subj-bar>button:not(.tg-subj-cur) svg {display:none!important}
+        & .kdn-rs-head .kdn-rs-looks button {padding-inline:4px!important}
+        & .kdn-rs-head .tg-print-now svg {display:none!important}
+      }
       & .kdn-rs-looks button svg {display:none}
     }
   }
