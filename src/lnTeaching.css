@@ -1,0 +1,262 @@
+/* Teacher workflows — the existing components share these progress and tab patterns. */
+@media screen {
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer,.minimum-achievement,.ls,.kdn-notice-layout) {
+  --kdn-accent:#006d59;
+  --kdn-accent-text:#005b49;
+  --kdn-accent-soft:#e4f5ee;
+  --kdn-line:#cbd8df;
+  --kdn-control-line:#b8ccd3;
+  --kdn-muted:#526979;
+  --kdn-ink:#172f40;
+  min-width:0;
+  font-variant-numeric:tabular-nums;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-hero,.minimum-hero,.kdn-notice-hero) {
+  background:#fff!important;
+  border:1px solid #cbd8df!important;
+  border-inline-start:4px solid #006d59!important;
+  border-radius:12px!important;
+  box-shadow:none!important;
+  padding:12px 16px!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-hero,.minimum-hero,.kdn-notice-hero) :is(h1,h2,strong) {
+  color:#172f40!important;
+  line-height:1.4;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kdn-calc-steps,.kdn-notice-steps,.minimum-achievement .kdn-substeps,.kpa-steps) {
+  gap:6px!important;
+  padding:0!important;
+  border:none!important;
+  background:transparent!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  min-width:0;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kdn-calc-steps,.kdn-notice-steps,.minimum-achievement .kdn-substeps,.kpa-steps) > button {
+  border:1px solid #cbd8df!important;
+  border-radius:10px!important;
+  background:#fff!important;
+  color:#304b5b!important;
+  min-width:0;
+  height:auto!important;
+  box-shadow:none!important;
+  padding:11px 12px!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kdn-calc-steps,.kdn-notice-steps,.minimum-achievement .kdn-substeps,.kpa-steps) > button:is(.on,.is-active,[aria-selected="true"]) {
+  background:#e4f5ee!important;
+  border-color:#20836c!important;
+  box-shadow:inset 0 -3px #006d59!important;
+  color:#005544!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kdn-calc-steps,.kdn-notice-steps,.kpa-steps) > button :is(b,small) {
+  color:inherit!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  word-break:keep-all;
+  line-height:1.38!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kdn-calc-steps,.kdn-notice-steps) > button.is-active > span,
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-steps > button.on > i {
+  background:#006d59!important;
+  color:white!important;
+  border-color:#006d59!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-module-tabs,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.ls-tabs3,.ls-books,.ls-stabs,.ls-view,.ls-sortseg,.kpa-utabs,.kpa-seg,.kpa-bigtabs) {
+  background:#edf3f5!important;
+  border:1px solid #d5e1e5!important;
+  border-radius:11px!important;
+  padding:4px!important;
+  gap:4px!important;
+  flex-wrap:wrap!important;
+  min-width:0;
+  max-width:100%;
+  box-shadow:none!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-module-tabs,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.ls-tabs3,.ls-books,.ls-stabs,.ls-view,.ls-sortseg,.kpa-utabs,.kpa-seg,.kpa-bigtabs) > button {
+  background:transparent!important;
+  border:1px solid transparent!important;
+  border-radius:8px!important;
+  color:#294454!important;
+  font-weight:650!important;
+  min-height:34px;
+  height:auto!important;
+  line-height:1.4!important;
+  white-space:normal!important;
+  word-break:keep-all;
+  box-shadow:none!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-module-tabs,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.ls-tabs3,.ls-books,.ls-stabs,.ls-view,.ls-sortseg,.kpa-utabs,.kpa-seg,.kpa-bigtabs) > button:is(.on,.is-on,.is-active,[aria-selected="true"],[aria-pressed="true"]),
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .teacher-grade-module-tabs > button[style*="138, 92, 75"],
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls :is(.ls-primary,.ls-strip-c.is-on) {
+  background:#006d59!important;
+  border-color:#006d59!important;
+  color:#fff!important;
+  box-shadow:none!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-module-tabs,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.ls-tabs3,.ls-stabs,.ls-view,.ls-sortseg,.kpa-utabs,.kpa-seg,.kpa-bigtabs) > button :is(svg,small,b),
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls .ls-strip-c.is-on small {
+  color:inherit!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer,.minimum-achievement,.ls,.kdn-notice-layout) table :is(th,td) {
+  border-color:#cbd8df!important;
+  border-right:1px solid #cbd8df!important;
+  border-bottom:1px solid #cbd8df!important;
+  vertical-align:middle!important;
+  font-variant-numeric:tabular-nums;
+  line-height:1.45;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer,.minimum-achievement,.ls,.kdn-notice-layout) table thead th {
+  text-align:center!important;
+  font-weight:750!important;
+  word-break:keep-all;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-result-table,.ls-table,.kpa-tw table) td {
+  text-align:center;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer-upload,.kdn-cc-sec,.kgr-box,.ls-card,.kpa-card,.kpa-detail,.kpa-side,.teacher-composer-aside,.kdn-notice-side) {
+  border-color:#cbd8df!important;
+  border-radius:12px!important;
+  box-shadow:none!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer-upload,.kdn-cc-sec,.kgr-box,.ls-card,.kpa-detail,.teacher-composer-aside,.kdn-notice-side) {
+  background:#fff!important;
+}
+
+/* Grade weighting and results. Keep scrolling within wide tables and out of the page. */
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kgr,.kgr-main,.kdn-lk-main,.kdn-gr-detail,.kdn-gr-parts,.kdn-cc,.minimum-print-area,.kdn-cc-sec,.tg-table-scroll) {
+  min-width:0;
+  max-width:100%;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kgr-main,.kdn-lk-main,.kdn-gr-detail,.kdn-gr-parts,.kdn-cc,.minimum-print-area) {
+  grid-template-columns:minmax(0,1fr)!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer-upload,.tg-path,.kdn-tie summary) { flex-wrap:wrap!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.teacher-grade-analyzer-upload small,.kdn-gr-part > span:first-child,.kdn-cc-bar > i) {
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  word-break:keep-all;
+  line-height:1.4!important;
+  height:auto!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-cc-bar { height:auto!important; min-height:32px; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-cc-sec { overflow-x:auto!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-cc-row {
+  min-width:440px;
+  grid-template-columns:minmax(118px,1fr) 80px 84px 106px 40px!important;
+  gap:2px!important;
+  border-bottom:1px solid #cbd8df!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-cc-row > *:not(button) {
+  justify-content:center!important;
+  text-align:center!important;
+  border-right:1px solid #dce6ea;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .teacher-grade-analyzer .tg-table-scroll { overflow:auto!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kgr-main table.teacher-grade-result-table {
+  width:100%!important;
+  table-layout:auto!important;
+  min-width:690px!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-gr-part {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 84px!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kgr:not(.is-folded) { grid-template-columns:minmax(0,1fr) 286px!important; }
+
+/* Course record and minimum achievement overviews. */
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls .kdhx.is-compact.is-row > .hero {
+  background:linear-gradient(105deg,#083b39 4%,rgba(8,54,57,.72) 54%,rgba(8,54,57,.59)),url("/home/after-960.jpg") center 56% / cover!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls :is(.ls-grows li,.ls-srow) { border-bottom:1px solid #dbe5e9; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls .ls-strip-c.has { border-color:#3d9e87; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls .ls-strip-c.full { background:#e4f5ee; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa {
+  --ka:#006d59;
+  --ki:#172f40;
+  --kl:#cbd8df;
+  --km:#526979;
+  --ks:#fff;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd .band {
+  background:linear-gradient(100deg,#093c39 4%,rgba(12,52,58,.86) 64%,rgba(13,50,59,.70)),url("/home/morning-960.jpg") center 57% / cover!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd :is(.mid small,.nums dt,.ey) { color:#e1f5ef!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd .kpa-ctl { flex-wrap:wrap!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kpa,.kpa-hd,.kpa-pane,.kpa-split,.kpa-side,.kpa-detail,.kpa-card,.kap-main,.kpa-hd .band,.ls-lock-fields,.ls-settings,.ls-geditor,.ls-gcard) {
+  min-width:0;
+  max-width:100%;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kpa,.kpa-hd,.kpa-pane,.kpa-detail,.kap-main,.kpa-hd .band,.ls-settings,.ls-geditor) {
+  grid-template-columns:minmax(0,1fr);
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kpa-tw,.kap-tw) { max-width:100%; min-width:0; overflow:auto; }
+
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-notice-layout .kdn-notice-hero h1 { font-size:clamp(21px,2vw,25px)!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-notice-layout .kdn-kind {
+  background:#fff!important;
+  border-color:#cbd8df!important;
+  color:#294454!important;
+  border-radius:9px!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-notice-layout .kdn-kind[aria-pressed="true"] {
+  background:#e4f5ee!important;
+  color:#005544!important;
+  border-color:#04765e!important;
+  box-shadow:inset 0 0 0 1px #04765e!important;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls .ls-books .is-on :is(span,small) { color:white!important; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-gr-plot .axis span:first-child { transform:none; }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-gr-plot .axis span:last-child { transform:translateX(-100%); }
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-space:normal!important; overflow-wrap:anywhere; }
+
+@media (max-width:1200px) {
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .fc-grid { grid-template-columns:minmax(0,1fr)!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .minimum-bulk-apply-row { grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))!important; min-width:0; }
+
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kgr:not(.is-folded) { grid-template-columns:minmax(0,1fr)!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kgr:not(.is-folded) .kgr-side {
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))!important;
+    width:100%!important;
+    min-width:0;
+    position:static!important;
+    order:1!important;
+  }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page div:has(> .teacher-grade-analyzer-upload) { grid-template-columns:minmax(0,1fr)!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-split { grid-template-columns:minmax(0,1fr)!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd .kpa-steps {
+    grid-auto-flow:row;
+    grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));
+  }
+}
+@media (max-width:680px) {
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kdn-calc-steps,.kdn-notice-steps,.kpa-steps) > button { padding:8px 6px!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd .kpa-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd .band { padding:14px 12px; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-hd .kpa-pills { flex-wrap:wrap; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-pane { padding:10px!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-pane > .kpa-pane { padding:0!important; border:0!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kap-main { padding:10px!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-gr-plot .zone em { padding-inline:2px!important; font-size:11px!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .teacher-grade-analyzer-upload > div { flex:1 1 100%!important; min-width:0; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .tg-path span { white-space:normal; overflow-wrap:anywhere; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls-settings :is(section,.ls-it) { grid-template-columns:minmax(0,1fr); min-width:0; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls-bands { table-layout:fixed; width:100%; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .ls-bands :is(th,td) { padding:4px; text-align:center; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa .kpa-tbin .ci.per { grid-template-columns:1fr!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa :is(.kpa-tbin,.kpa-tbin .ci,.kpa-tbin select,.kpa-tt,.kpa-tw2,.kpa-tw2-body,.kpa-tw2-panel,.kap-mk,.kap-mk select) {
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box;
+  }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa :is(.kpa-tw2,.kpa-tw2-body,.kpa-tw2-panel) { grid-template-columns:minmax(0,1fr)!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa .kap-mk { flex-wrap:wrap; height:auto; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa .kpa-tt { padding:10px; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa .kpa-tw2-stu { grid-template-columns:minmax(0,1fr); }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa .kpa-tw2-stu li { grid-template-columns:minmax(0,1fr) minmax(104px,55%); }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa .kpa-card:not(.scroll) { overflow-x:auto; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-lk { grid-template-columns:minmax(0,1fr)!important; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-lk-search input { min-width:0; max-width:100%; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .fc-card { overflow-x:auto; }
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .fc-achtab { min-width:450px; }
+}
+}

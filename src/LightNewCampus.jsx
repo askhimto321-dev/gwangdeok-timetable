@@ -33,3 +33,78 @@ export function CampusLoading({ done, total }) {
     </section>
   </main>;
 }
+
+// 본문만 짧게 전환해 검색·메뉴 포커스와 이미 열린 입력 화면을 그대로 둡니다.
+export function LightNewTransition({section, view}) {
+  const previous = React.useRef(section);
+  React.useLayoutEffect(() => {
+    const switched = previous.current !== section;
+    previous.current = section;
+    if (switched) window.scrollTo({top:0, left:0, behavior:"instant"});
+    if (section === "teacherZone" && !view) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const root = document.querySelector(".kdn-app");
+    if (!root) return undefined;
+    const sel = section === "grades" ? ".ln-grades-root"
+      : section === "teacherZone" ? ".kdr-page[data-ln-zone] > :not(.kdr-rail,.ln-work-menu,.kd-tz-toolbar,style)"
+      : section === "home" ? ".kdn-dash-tight, .kdm-dash"
+      : section === "timetable" ? ".ln-tt-body" : null;
+    if (!sel) return undefined;
+    const animations = Array.from(root.querySelectorAll(sel))
+      .filter(el => !el.hidden && el.getAttribute("aria-hidden") !== "true" && el.animate)
+      .map(el => el.animate([{opacity:.66},{opacity:1}], {duration:155,easing:"ease-out"}));
+    return () => animations.forEach(a => a.cancel());
+  }, [section, view]);
+  return null;
+}
+
+// 원본 화면의 시각·교시 정보는 고정하고 사진과 종이비행기만 전환합니다.
+const scenes = [
+  ["/images/ln-campus.webp", "학교 전경"],
+  ["/images/ln-library.webp", "도서관"],
+  ["/images/light-new-hall.webp", "학교 복도"],
+];
+const flightPath = "M-36 115 C75 158 266 115 207 56 C156 5 99 106 224 109 C298 111 313 69 369 70 Q450 71 509 34";
+export function CampusScenes() {
+  const [index, change] = React.useState(0);
+  const [reduced, reduce] = React.useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [paused, pause] = React.useState(false);
+  React.useEffect(() => {
+    const pref = matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => reduce(pref.matches);
+    pref.addEventListener("change",update);
+    return () => pref.removeEventListener("change", update);
+  }, []);
+  React.useEffect(() => {
+    if (paused || reduced) return;
+    const timer = window.setTimeout(() => change(i => (i+1)%scenes.length), 8000);
+    return () => window.clearTimeout(timer);
+  }, [index, paused, reduced]);
+  const maskId = React.useId().replace(/:/g, "");
+  return <>
+    <div className="ln-scenes" data-paused={paused} aria-hidden="true">
+      {scenes.map(([src], i) => <img key={src} src={src} alt="" decoding="async" className={i === index ? "show" : ""}/>)}
+      <svg className="ln-sky" viewBox="0 0 560 155" fill="none" key={index}>
+        <defs><mask id={maskId}><path className="ln-draw" d={flightPath} pathLength="1" stroke="#fff" strokeWidth="7" /></mask></defs>
+        <path d={flightPath} stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="5 9" mask={`url(#${maskId})`}/>
+        <g className="ln-glider" style={{offsetPath:`path("${flightPath}")`}}>
+          <g transform="rotate(27)" stroke="#fff" strokeWidth="1.3" strokeLinejoin="round">
+            <path fill="#fff" d="M-43 -9 39 -32 6 33 -7 6Z"/>
+            <path fill="#a6f3d3" d="M-14 3 39 -32 -7 6 -17 21Z"/>
+            <path fill="#347c68" d="M-17 21 -7 6 -3 12Z"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div className="ln-scene-tools" role="group" aria-label="홈 사진" title="학교를 주제로 만든 이미지">
+      <span aria-label={scenes[index][1]}>{String(index+1).padStart(2,"0")} / 03</span>
+      {!reduced && <button type="button" data-kdn-bare onClick={() => pause(p=>!p)}
+        aria-label={paused ? "자동 재생" : "일시 정지"} title={paused ? "자동 재생" : "일시 정지"}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={paused ? "M5 3 17 10 5 17Z" : "M5 4h3v12H5zM12 4h3v12h-3z"}/></svg>
+      </button>}
+      <button type="button" data-kdn-bare aria-label="다음 사진" title="다음 사진" onClick={() => change(i=>(i+1)%scenes.length)}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+      </button>
+    </div>
+  </>;
+}
