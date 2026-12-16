@@ -30,6 +30,14 @@ export function supportBandValue(studentGrade, cutoffGrade) {
   return { label, diff: units / 100 };
 }
 
+// '학생 환산등급 − 공개 컷'의 부호는 지원 구간과 동일한 소수 둘째 자리에서 읽습니다.
+export function gradeGapLabel(diff) {
+  if (!Number.isFinite(diff)) return "";
+  const units = Math.round(diff * 100);
+  if (!units) return "컷과 동일";
+  return `${(Math.abs(units) / 100).toFixed(2)} ${units < 0 ? "여유" : "부족"}`;
+}
+
 // UI patch: one shared color/label table for the 상향/소신/적정/안정/하향 support bands so every
 // screen (전형 비교표, 지원 구성 카드, 결과 목록) renders the same badge instead of each file
 // re-declaring its own slightly different colors. `key` is the ASCII-safe CSS class suffix.

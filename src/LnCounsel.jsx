@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Check, Bookmark, AlertCircle, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import "./lnCounsel.css";
-import { validGrade } from "./admissionMetrics.js";
+import { gradeGapLabel, validGrade } from "./admissionMetrics.js";
 import { printElement } from "./tableExport.js";
 import { minimumDisplay, minimumYearLabel } from "./naviMinimum.js";
 import { favoriteAdmissionSelection, cutsForFavorite } from "./favoriteAdmission.js";
@@ -153,7 +153,7 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
             <td>{type && <small>{type}</small>}<span>{track || (!type && "전형 미지정")}</span></td>
             <td data-label={basis}>{displayGrade(cut)}</td>
             <td><b data-band={band?.label}>{band?.label || (validGrade(cut) ? "환산 필요" : "컷 미연결")}</b>
-              {band && <small>{band.diff===0 ? "컷과 동일" : Math.abs(band.diff).toFixed(2)+(band.diff<0?" 여유":" 부족")}</small>}</td>
+              {band && <small>{gradeGapLabel(band.diff)}</small>}</td>
             <td><span title={minimum.reason} data-state={minimum.status}>
               {minimum.status==="satisfied" ? <Check size={15}/> : minimum.status==="unsatisfied" && <AlertCircle size={14}/>}
               {minimum.label}</span>{ev?.year && !sameYear && <small>{year}</small>}</td>

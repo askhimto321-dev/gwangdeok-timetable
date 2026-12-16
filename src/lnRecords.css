@@ -447,29 +447,7 @@ html[data-kd-theme="light-new"] body .kdn-app {
   }
 }
 
-html[data-kd-theme="light-new"] .kdp-dock:not(.is-open) {
-  width: fit-content; right: 16px; bottom: 12px; box-shadow: 0 2px 8px #12364525;
-}
-html[data-kd-theme="light-new"] .kdp-dock .kdp-dock-hd {
-  min-height: 36px; background: #174756; color: #fff;
-}
 @media(max-width:760px) {
-  html[data-kd-theme="light-new"] .kdp-dock:not(.is-open) {
-    bottom: calc(78px + env(safe-area-inset-bottom)) !important; left: auto !important; width: fit-content !important;
-  }
-  html[data-kd-theme="light-new"] .kdp-dock:not(.is-open) .kdp-dock-hd { padding: 0 8px; gap: 3px; }
-  /* 봉사활동 화면에서는 PDF 버튼과 대조 표를 덮지 않도록 일정 창을 문서 안에 둔다. */
-  html[data-kd-theme="light-new"] .kdn-app:has(.kvc) > .kdp-dock {
-    position: static; width: 100% !important; border: 0; border-radius: 0; box-shadow: none;
-  }
-  html[data-kd-theme="light-new"] .kdn-app:has(.kvc) > .kdp-dock .kdp-dock-hd {
-    padding-inline: 16px; gap: 8px; min-height: 36px;
-  }
-  html[data-kd-theme="light-new"] .kdn-app:has(.kvc) > .kdp-dock .kdp-dock-hd svg:last-child { transform: rotate(180deg); }
-  /* 작은 화면은 하단 홈과 업무 선택기가 같은 경로를 제공한다. */
-  @media(max-height:830px) {
-    html[data-kd-theme="light-new"] .kdn-app:has(.kvc):has(> .kdp-dock) > .kdn-trail { display: none; }
-  }
   html[data-kd-theme="light-new"] .kvc .kvc-classbar button { scroll-margin-block-end: calc(90px + env(safe-area-inset-bottom)); }
   html[data-kd-theme="light-new"] body .kdn-app .kdp .kdp-head .acts .kdp-btn.pri {
     position: static !important; background: #006d59 !important; color: white !important;
@@ -815,14 +793,163 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
       & .krw-dupbar {flex-wrap:nowrap;padding:3px 6px}
       & .krw-dupbar span {font-size:12.5px}
     }
+    /* 학생 이름, 작성 영역, 본문 순으로 읽고 상세 안내는 입력 아래에서 확인한다. */
+    &:is([data-record-tab="homeroom"],[data-record-tab="subject"]) {
+      gap:6px!important;
+      & .krw-body {gap:6px}
+      & .krw-search-position {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      & .krw-search-position:empty {display:none}
+      & .krw-pane .krw-budget .left {padding:2px 7px}
+      & .krw-pane .krw-budget .left b {font-size:15px}
+      & .krw-pane .krw-budget .bar {height:4px}
+      & .krw-compare {border:0;display:flex;align-items:center;gap:5px;background:#fff1db;color:#884408;padding:5px 9px;min-height:32px;border-radius:6px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+      & .krw-compare:hover {background:#ffe2b3}
+      & .krw-pane {gap:5px;padding:7px 10px}
+      & .krw-pane-hd {gap:6px;padding-bottom:5px}
+      & .krw-pane-hd div {gap:6px}
+      & .krw-pane-hd b {font-size:16px}
+      & .krw-pane-hd .krw-hope {flex:0 1 170px;min-width:108px;gap:4px;padding:0 6px}
+      & .krw-hope:focus-within {outline:2px solid var(--rec-green)}
+      & .krw-pane :is(.krw-dupnote,.krw-evstrip) {order:1}
+      & .krw-focus {grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+      & .krw-focus button {padding:4px 7px;gap:2px 6px}
+      & .krw-focus button small {overflow-wrap:anywhere}
+      & .krw-field {gap:5px}
+      & .krw-field-foot {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;color:#556d80}
+      & .krw-field-foot small {font-size:12px}
+      & .krw-focus button b {font-size:14px}
+      & .krw-focus button small {font-variant-numeric:tabular-nums}
+      & .krw-pane .krw-field-hd {gap:4px}
+      & .krw-grid .cellft .krw-bytes {font-size:12px}
+      & .krw-grid .cellft .krw-bytes b {font-size:13px}
+      & .krw-grid .cellft .krw-bytes {padding-block:0}
+      & .krw-menu .sec .lb {display:inline}
+      & .krw-bar .krw-operations .krw-menu .sec {padding:0 7px}
+      & .krw-menu .sec {min-height:32px}
+      & .krw-menus {gap:4px}
+      & .krw-roster-toggle[aria-expanded=true] {background:#def6ec}
+      & .krw-pane .krw-field textarea {scroll-margin:96px 0}
+      & .krw-grid th.nm .top .open {opacity:1}
+      & .krw-grid tbody td:not(:focus-within) .cellft .krw-mini {min-height:21px}
+      @container (max-width:990px) {
+        & .krw-bar[data-tour]>.sp {display:none}
+        & .krw-bar .krw-progress {gap:4px}
+        & .krw-operations {gap:4px}
+      }
+      & .krw-operations .krw-tools {position:relative}
+      & .krw-tools summary, & .krw-roster-toggle {
+        display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:32px;
+        background:white;color:#304b5e;font:inherit;font-size:13px;font-weight:700;border:1px solid #bdcdd6;
+        border-radius:7px;padding-inline:7px;list-style:none;
+      }
+      & .krw-tools summary::-webkit-details-marker {display:none}
+      & .krw-tools summary:hover, & .krw-tools[open] summary {background:#eaf4f0}
+      & .krw-tools[open] summary svg, & .krw-roster-toggle[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+      & .krw-tools-menu {
+        position:absolute;right:0;top:calc(100% + 5px);padding:5px;width:174px;display:grid;
+        background:white;border:1px solid #b8c9cc;border-radius:9px;box-shadow:0 5px 15px #143d4220;z-index:10;
+      }
+      & .krw-tools-menu .krw-btn {border:0;justify-content:flex-start;gap:7px;min-height:36px}
+      & .krw-tools-menu .krw-btn[data-tour="rw-clear"] {border-top:1px solid #d7e0e6;border-radius:0}
+      & .krw-tools-menu .krw-btn .lb {display:inline}
+      & .krw-tools-menu .krw-btn:hover {background:#eaf4f0}
+      & .krw-roster-toggle {display:none}
+      & .krw-table-wrap:has(.krw-grid) {max-height:max(330px,calc(100dvh - 235px));scroll-padding:56px 0 12px 118px}
+      & .krw-grid thead th {padding:6px 8px!important}
+      & .krw-grid tbody th.nm {top:auto}
+      & .krw-grid tbody tr>:is(td,th) {padding:2px 7px!important}
+      & .krw-grid textarea {padding:3px 6px;line-height:1.5;min-height:0}
+      & .krw-grid td:not(:focus-within) textarea {
+        field-sizing:fixed;height:calc(3em + 8px)!important;overflow:hidden;resize:none;
+      }
+      & .krw-grid td:focus-within textarea {min-height:7em;max-height:max(125px,38dvh)}
+      & .krw-grid td:not(:focus-within) .krw-iss-mini, & .krw-grid td:focus-within .krw-grid-count {display:none}
+      & .krw-grid .cellft {margin-top:2px;gap:5px;flex-wrap:wrap}
+      & .krw-grid .cellft .krw-mini {min-height:21px;border:0;border-radius:4px;background:transparent;padding:1px 4px;font-size:12px}
+      & .krw-grid .cellft .krw-mini:hover {background:#dcebe5;color:#005a47}
+      & .krw-grid .krw-grid-count {font-size:12px;font-weight:700;color:#844109}
+      & .krw-grid .krw-grid-count.has-block {color:#b42318}
+      & .krw-grid td.tot {position:relative}
+      & .krw-grid td.tot .krw-budget {gap:2px}
+      & .krw-grid td.tot .krw-budget .nums {align-items:center;gap:4px;min-height:22px;padding-right:92px}
+      & .krw-grid td.tot .krw-budget .nums .lab {display:none}
+      & .krw-grid td.tot .krw-budget .nums>b {font-size:15px}
+      & .krw-grid td.tot .krw-budget .bar {height:4px}
+      & .krw-grid td.tot .krw-budget .left {padding:1px 5px}
+      & .krw-grid td.tot .cellft {position:absolute;top:1px;right:7px}
+      & .krw-grid td.tot .krw-total-sm {margin-top:3px;padding:3px 6px;font-size:15px;line-height:1.45}
+      & .krw-grid td.tot .krw-total-sm:focus {outline:2px solid var(--rec-green)}
+      & .krw-grid td.tot:not(:focus-within) .krw-total-sm {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-block:0}
+      @media (min-width:961px) {
+        & .krw-list, & .krw-split.has-side .krw-side {max-height:max(285px,calc(100dvh - 235px))}
+      }
+      @media(max-width:1365px) {
+        & .krw-opts :is(.krw-std-btn,.krw-help-btn) span {display:none}
+        & .krw-opts :is(.krw-std-btn,.krw-help-btn) {padding-inline:6px}
+      }
+      @media(max-width:960px) {
+        & .krw-roster-toggle {display:flex;min-height:38px;color:#005a47;gap:8px}
+        & .krw-roster-toggle[aria-expanded=false]+.krw-list {display:none}
+        & .krw-split {gap:5px}
+        & .krw-split .krw-pane {scroll-margin-top:78px}
+        & .krw-opts {gap:4px}
+        & .krw-opts .krw-check {padding-inline:4px}
+        & .krw-opts .krw-compare {padding-inline:6px}
+        & .krw-operations {display:contents}
+        & .krw-saved-state {margin-left:auto}
+        & .krw-bar .krw-filter {order:1}
+        & .krw-bar .krw-operations>:is(.krw-btn,.krw-menus,.krw-tools) {order:2}
+        & .krw-bar .krw-tools {margin-left:auto}
+        & .krw-bar .krw-menus {margin-left:auto}
+        & .krw-bar .krw-operations .krw-menu:first-child .sec .lb {display:inline}
+        & .krw-opts .krw-std-btn {margin-left:auto}
+        & .krw-bar {gap:4px}
+        & .krw-pane .krw-field-hd .krw-bytes {font-size:12px}
+        & .krw-pane .krw-field-hd .krw-bytes b {font-size:13px}
+        & .krw-pane .krw-field-hd .krw-mini {padding-inline:5px}
+        & .krw-filter {flex-wrap:wrap}
+        & .krw-bar[data-tour]>.sp {display:none}
+        & .krw-grid col.c-nm {width:83px}
+        & .krw-table-wrap:has(.krw-grid) {scroll-padding-left:83px}
+      }
+      @media (max-width:460px) {
+        & .krw-check span {display:none}
+        & .krw-opts .krw-acts-toggle {padding-inline:5px}
+        & .krw-opts .krw-search-position {gap:4px}
+        & .krw-opts .krw-help-btn, & .krw-opts .krw-std-btn {padding-inline:4px}
+      }
+      @media (max-width:375px) {
+        & .krw-opts .krw-check svg, & .krw-opts .krw-compare svg {display:none}
+        & .krw-bar .krw-operations .krw-menus .krw-menu .sec svg,
+        & .krw-bar .krw-operations .krw-btn.pri svg {display:none}
+        & .krw-bar .krw-operations .krw-menus .krw-menu .sec, & .krw-bar .krw-operations .krw-btn.pri {padding-inline:5px}
+        & .krw-bar .krw-tools summary {padding-inline:4px}
+      }
+      @container (max-width:409px) {
+        & .krw-pane-hd {gap:4px}
+        & .krw-pane-hd .krw-hope {flex-basis:112px}
+        & .krw-pane-hd div {display:grid;gap:2px}
+        & .krw-focus {grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+        & .krw-focus button {padding:5px 4px;gap:3px}
+        & .krw-focus button b {font-size:13px}
+        & .krw-focus button small span, & .krw-part span {display:none}
+        & .krw-part {padding-inline:4px}
+        & .krw-pane-hd .krw-hope span {font-size:12px}
+      }
+    }
   }
 }
 
-/* 작은 화면에서는 일정 창을 본문 흐름에 놓아 입력칸이나 학생 선택을 가리지 않습니다. */
-@media screen and (max-width:1160px) {
-  html[data-kd-theme="light-new"] .kdn-app:has(.krw[data-record-tab]:not([data-record-tab="volunteer"],[data-record-tab="club"])) > .kdp-dock {
-    position:static;width:100%!important;border:0;box-shadow:none;border-radius:0;
-    & .kdp-dock-hd {padding-inline:16px;gap:8px}
-    & .kdp-dock-hd svg:last-child {transform:rotate(180deg)}
+/* 휴대폰의 생기부 작성 화면에서는 업무·학년·학기를 한 줄에서 바꾼다. */
+@media screen and (max-width:760px) {
+  html[data-kd-theme="light-new"] .kdn-app:has(.krw:is([data-record-tab="homeroom"],[data-record-tab="subject"]) textarea:focus) > .kdn-tabbar {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app[data-kd-sec] .kdr-page:has(>[aria-hidden=false]>.krw:is([data-record-tab="homeroom"],[data-record-tab="subject"])) {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;
+    & > .ln-work-menu {background:none;border:0;padding:0}
+    & > .ln-work-menu span, & > .kd-tz-toolbar .kd-tz-label {display:none!important}
+    & > .ln-work-menu select {width:100%}
+    & > .kd-tz-toolbar {margin:0!important;padding:0!important;border:0!important;background:none!important}
+    & > .kd-tz-toolbar .kd-tz-sel {gap:0}
+    & > [aria-hidden=false] {grid-column:1/-1;min-width:0}
   }
 }

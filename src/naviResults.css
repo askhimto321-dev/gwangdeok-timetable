@@ -35,7 +35,8 @@
     & .kdn-rcard-foot button {padding-inline:8px!important}
     & .kdn-rcard-scale .z {min-width:3px; background:#407eae}
     & .kdn-rcard-scale .me {background:#cc4f17; box-shadow:0 0 0 1px #fff}
-    & table.ln-navi-list tbody .kdn-nrt-row td {padding-block:6px!important}
+    & table.ln-navi-list tbody .kdn-nrt-row td {padding-block:4px!important}
+    & table.ln-navi-list thead th:nth-child(12) {width:11%!important;white-space:nowrap!important}
     & table.ln-navi-list .kdn-nrt-row>td:nth-child(3) button.ln-unit-link {text-align:left!important; justify-items:start!important; padding-left:5px!important}
     & table.ln-navi-list .kdn-nrt-row>td:nth-child(3) button.ln-unit-link span {line-height:1.4!important; text-decoration:none!important}
     & table.ln-navi-list .kdn-nrt-row>td:nth-child(3) button.ln-unit-link:hover span {text-decoration:underline!important; text-underline-offset:3px}
@@ -83,5 +84,140 @@
     &>.susi-beta-view-tabs button[role=tab]>b {font-size:13px!important}
     &>.susi-beta-view-actions {width:auto!important; padding:0!important; margin:0!important}
     &>.susi-beta-view-actions>button[aria-label] {font-size:0!important; gap:0!important; min-height:38px!important; width:38px!important; min-width:38px!important; padding:6px!important}
+  }
+}
+
+/* 대학 상세에서는 학생과 검색 조건을 확인한 뒤 바로 비교할 수 있게 합니다. */
+@media screen {
+  html:root[data-kd-theme="light-new"] body .kdn-app .ln-grades-content:has(.ln-navi-results,.susi-beta-workspace) {
+    padding-top:8px!important;
+    & > div:has(> .kdn-sumb[data-compact]) {margin-bottom:7px!important}
+    & .kdn-sumb[data-compact] .ln-summary-line {padding-block:5px}
+    & .ln-navi-results .kdn-navi-toolbar {padding:3px 6px!important}
+    & .ln-navi-results .kdn-navi-toolbar .susi-beta-detail-search label:last-child {min-height:38px!important}
+    @media (min-width:940px) {
+      & .susi-beta-view-toolbar :is(.susi-beta-view-actions,.susi-beta-view-tabs)>button {
+        min-height:35px!important;padding-block:4px!important
+      }
+      & .ln-navi-results table.ln-navi-list thead th {padding-block:6px!important}
+    }
+    @media (min-width:1100px) and (max-height:740px) {
+      & .ln-navi-results table.ln-navi-list tbody .kdn-nrt-row td {padding-block:3px!important}
+    }
+    @media (min-width:1100px) {
+      & .ln-navi-results:not(:has(.ln-major-wrap,.ln-college-fold.is-open)) {
+        grid-template-columns:minmax(0,1fr) max(18%,174px)!important;
+        align-items:center;
+        & > .ln-college-fold {grid-column:2;grid-row:1}
+        & > .ln-college-fold > button, & > .kdn-navi-toolbar .ln-college-fold > button {min-height:38px!important}
+        & > .kdn-navi-toolbar {grid-column:1;grid-row:1;padding:0!important;border:0!important;background:none!important}
+        & > :not(.kdn-navi-toolbar,.ln-college-fold) {grid-column:1/-1}
+      }
+    }
+  }
+  @media (min-width:701px) and (max-width:900px) {
+    html:root[data-kd-theme="light-new"] body .kdn-app .ln-grades-content:has(.ln-navi-results,.susi-beta-workspace) {
+      & section:has(>.susi-beta-hero) {grid-template-columns:minmax(0,1fr) auto!important;align-items:center}
+      & .susi-beta-hero+.ln-college-fold .ln-fold-full {display:none!important}
+      & .susi-beta-hero+.ln-college-fold .ln-fold-small {display:inline!important}
+      & section:has(>.susi-beta-hero)>:not(.susi-beta-hero,.ln-college-fold), & .ln-college-fold.is-open {grid-column:1/-1}
+      & .ln-navi-results:not(:has(.ln-major-wrap)) {
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        &>.kdn-navi-toolbar {display:contents!important}
+        &>:not(.kdn-navi-toolbar,.ln-college-fold), & .susi-beta-detail-search {grid-column:1/-1}
+        &>div:has(>.ln-college-actions button.primary:disabled) {
+          grid-template-columns:minmax(0,1fr) auto!important;
+          &>:not(.ln-college-actions,.kdn-view-switch) {grid-column:1/-1}
+        }
+      }
+    }
+  }
+  @media (max-width:830px) {
+    html:root[data-kd-theme="light-new"] body .kdn-app:has(.kdn-current-student) .ln-grades-content:has(.ln-navi-results,.susi-beta-workspace)
+    .kdn-sumb[data-compact] .ln-summary-line > b {display:none}
+  }
+  /* 작은 화면에서는 같은 전형의 두 컷과 학생의 차이를 가로 이동 없이 나란히 읽습니다. */
+  @container navilist (max-width:959px) {
+    html:root[data-kd-theme="light-new"] body .kdn-app .ln-navi-results div:has(>table.ln-navi-list) {
+      border:0!important;border-radius:0!important;background:transparent!important
+    }
+    html:root[data-kd-theme="light-new"] body .kdn-app .ln-navi-results table.ln-navi-list {
+      display:block!important;min-width:0!important;width:100%!important;border:0!important;
+      & thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+      & tbody {display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+      @container navilist (min-width:756px) {
+        & tbody:not(:has(.kdn-nrd)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      & tbody .kdn-nrt-row {
+        display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:
+        "unit unit unit unit check star"
+        "track track half half usual usual"
+        "band band minimum minimum local local"
+        "region region count count detail detail";
+        border:1px solid #b6c9cf!important;border-radius:8px;overflow:hidden;
+        & > td:not(.ln-cut-original) {
+          display:grid!important;align-content:center;justify-items:center;min-width:0!important;width:auto!important;
+          min-height:38px;padding:5px 3px!important;border-width:0 1px 1px 0!important;
+          line-height:1.4!important;overflow-wrap:anywhere;word-break:keep-all;white-space:normal!important;
+        }
+        & > td[data-cell-label]::before {
+          content:attr(data-cell-label);display:block;font-size:12px;font-weight:600;color:#496375;margin-bottom:2px
+        }
+        & > td:nth-child(1) {grid-area:check;gap:1px}
+        & > td:nth-child(1) input[type=checkbox] {height:20px!important;width:20px!important;margin:0}
+        & > td:nth-child(2) {grid-area:star}
+        & > td:nth-child(3) {grid-area:unit;position:static!important;box-shadow:none!important}
+        & > td:nth-child(4) {grid-area:region}
+        & > td:nth-child(5) {grid-area:count}
+        & > td:nth-child(6) {grid-area:track}
+        & > td:nth-child(7) {grid-area:half}
+        & > td:nth-child(8) {grid-area:usual}
+        & > td:nth-child(10) {grid-area:band}
+        & > td:nth-child(11) {grid-area:minimum}
+        & > td:nth-child(12) {grid-area:local}
+        & > td:nth-child(13) {grid-area:detail}
+        & > td:nth-child(5), & > td:nth-child(12) {display:block!important;text-align:center!important}
+        & > td:nth-child(4), & > td:nth-child(5), & > td:nth-child(13) {border-bottom:none!important}
+        & > td:nth-child(2), & > td:nth-child(8), & > td:nth-child(12), & > td:nth-child(13) {border-right:none!important}
+      }
+    }
+  }
+}
+
+/* 지원안은 실제 전형을 먼저 읽고, 전체 구성과 분포는 필요할 때 펼칩니다. */
+@media screen {
+  html:root[data-kd-theme="light-new"] body .kdn-app .susi-beta-workspace {
+    & .kd-plan-section {padding:10px 12px!important;gap:6px!important}
+    & .kd-plan-section>.kd-plan-tools, & .kdn-pv-bar {margin:0}
+    & .kdn-spw .kdn-spw-tip {padding-block:6px}
+    & .kd-workspace-jumps button {border-radius:7px!important}
+    @media (min-width:1100px) {
+      & .kd-plan-section:has(>.nv-plan-presets:not(.is-open) + .kd-plan-tools) {
+        grid-template-columns:minmax(210px,1fr) minmax(0,1fr)!important;
+        & > :not(.nv-plan-presets,.kd-plan-tools) {grid-column:1/-1}
+        & > .kd-plan-tools {justify-content:flex-end}
+      }
+    }
+    & .kdn-spw {gap:8px;padding:0;border:0;box-shadow:none;margin-bottom:6px}
+    & .nv-plan-overview.is-open>div {display:grid;gap:8px}
+    & .kdn-spw-slot {grid-template-columns:minmax(0,1fr)}
+    & .kdn-pv-name, & .kdn-pv-cmp, & .kdn-pv-foot {flex-wrap:wrap;row-gap:4px}
+    & .kdn-spw-slot :is(b,small), & .kdn-pv-item .t :is(b,small), & .kdn-pv-name :is(b,small), & .kdn-pv-track {
+      white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.45
+    }
+    & .kdn-spw-slot:not(.is-empty) {grid-template-rows:auto 1fr auto}
+    & .kdn-spw-slot .band {align-self:end}
+    & .kdn-pv-tile {grid-template-columns:minmax(0,1fr)}
+    & .kdn-pv-band, & .kdn-pv-kpis .band b {white-space:normal;word-break:keep-all}
+    & .kdn-pv-cmp .r {min-width:0}
+    @media (max-width:640px) {
+      & .kd-plan-section {padding:8px!important}
+      & .kdn-spw-tools .kd-plan-action {padding-inline:8px}
+      & .kd-workspace-jumps {gap:4px!important}
+      & .kd-workspace-jumps button {min-height:32px!important;padding-inline:5px!important}
+      & .kdn-pv-bar .kdn-view-switch button {padding:6px!important}
+      & .kdn-pv-bar .kdn-view-switch {gap:3px;flex-wrap:wrap}
+      & .kdn-pv-bar .kdn-view-switch>span {display:none}
+    }
   }
 }

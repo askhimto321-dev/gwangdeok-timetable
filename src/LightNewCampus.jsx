@@ -1,4 +1,5 @@
 import React from "react";
+import { campusScenes, firstCampusScene, nextCampusScene } from "./campusScenes.js";
 
 export function CampusMark({ inverse = false }) {
   return <svg className={inverse ? "ln-mark inverse" : "ln-mark"} viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
@@ -65,68 +66,86 @@ export function LightNewTransition({section, view}) {
   return null;
 }
 
-// 원본 화면의 시각·교시 정보는 고정하고 사진과 종이비행기만 전환합니다.
-const scenes = [
-  ["/images/kd-film-roof.webp", "여름 옥상", "61% 44%"],
-  ["/images/kd-film-field.webp", "비 갠 운동장", "78% 52%"],
-  ["/images/kd-film-sunset.webp", "노을 진 하굣길", "62% 63%"],
-];
-const flightPath = "M-36 115 C75 158 266 115 207 56 C156 5 99 106 224 109 C298 111 313 69 369 70 Q450 71 509 34";
+// 사진을 다 읽은 뒤에만 넘긴다. 읽기 실패나 느린 연결에서도 교시와 시각은 그대로 남는다.
+const pauseKey = "kd_home_slideshow_paused";
 export function CampusScenes() {
   const [index, change] = React.useState(() => {
-    const hour = new Date().getHours();
-    return hour >= 16 || hour < 5 ? 2 : hour >= 12 ? 1 : 0;
+    try {
+      const pinned = Number(sessionStorage.getItem(pauseKey + "_index") ?? -1);
+      if (sessionStorage.getItem(pauseKey) === "1" && campusScenes[pinned]) return pinned;
+    } catch { /* 사진 설정을 읽지 못하면 접속 시각을 사용한다. */ }
+    return firstCampusScene(new Date().getHours());
   });
-  const [ready, setReady] = React.useState(false);
+  const [loaded, setLoaded] = React.useState([]);
+  const [failed, setFailed] = React.useState([]);
+  const [visible, setVisible] = React.useState(index);
   const [hidden, hide] = React.useState(document.hidden);
+  const [reduced, reduce] = React.useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [paused, pause] = React.useState(() => {
+    try { return sessionStorage.getItem(pauseKey) === "1"; }
+    catch { return false; }
+  });
+  const toggle = () => {
+    pause(!paused);
+    try { sessionStorage.setItem(pauseKey, paused ? "0" : "1"); }
+    catch { /* 저장이 제한된 창에서도 재생 제어는 가능하다. */ }
+  };
   React.useEffect(() => {
     const update = () => hide(document.hidden);
-    document.addEventListener("visibilitychange",update);
-    return () => document.removeEventListener("visibilitychange",update);
-  }, []);
-  const [reduced, reduce] = React.useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [paused, pause] = React.useState(false);
-  React.useEffect(() => {
     const pref = matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => reduce(pref.matches);
-    pref.addEventListener("change",update);
-    return () => pref.removeEventListener("change", update);
+    const motion = () => reduce(pref.matches);
+    document.addEventListener("visibilitychange", update);
+    pref.addEventListener("change", motion);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      pref.removeEventListener("change", motion);
+    };
   }, []);
   React.useEffect(() => {
-    if (paused || reduced || hidden) return;
-    const timer = window.setTimeout(() => change(i => (i+1)%scenes.length), 12500);
+    if (!paused) return;
+    try { sessionStorage.setItem(pauseKey + "_index", String(visible)); }
+    catch { /* 화면 안에서는 현재 사진을 그대로 유지한다. */ }
+  }, [paused, visible]);
+  const scenes = campusScenes;
+  const count = scenes.length - failed.length;
+  const stopped = paused || reduced || hidden;
+  React.useEffect(() => {
+    if (failed.includes(index)) {
+      if (count) change(nextCampusScene(index, 1, failed));
+      return;
+    }
+    if (!loaded.includes(index)) return;
+    setVisible(index);
+    if (stopped || count < 2) return;
+    const timer = window.setTimeout(() => change(nextCampusScene(index, 1, failed)), 16000);
     return () => window.clearTimeout(timer);
-  }, [index, paused, reduced, hidden]);
-  const maskId = React.useId().replace(/:/g, "");
+  }, [index, stopped, count, failed, loaded]);
+  const move = dir => change(i => nextCampusScene(i, dir, failed));
+  const number = visible + 1 - failed.filter(i => i < visible).length;
+  const next = nextCampusScene(visible, 1, failed);
   return <>
-    <div className="ln-scenes" data-paused={paused || hidden} aria-hidden="true">
-      {scenes.map(([src, , position], i) => (i===index || ready) &&
-        <img key={src} src={src} alt="" decoding="async" style={{objectPosition:position}}
-          onLoad={()=>setReady(true)} onError={()=>setReady(true)} className={i === index ? "show" : ""}/>)}
-      {index===0 && !reduced && <svg className="ln-sky" viewBox="0 0 560 155" fill="none" key={index}>
-        <defs><mask id={maskId}><path className="ln-draw" d={flightPath} pathLength="1" stroke="#fff" strokeWidth="7" /></mask></defs>
-        <path d={flightPath} stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="5 9" mask={`url(#${maskId})`}/>
-        <g className="ln-glider" style={{offsetPath:`path("${flightPath}")`}}>
-          <g transform="rotate(27)" stroke="#fff" strokeWidth="1.3" strokeLinejoin="round">
-            <path fill="#fff" d="M-43 -9 39 -32 6 33 -7 6Z"/>
-            <path fill="#a6f3d3" d="M-14 3 39 -32 -7 6 -17 21Z"/>
-            <path fill="#347c68" d="M-17 21 -7 6 -3 12Z"/>
-          </g>
-        </g>
-      </svg>}
+    <div className="ln-scenes" data-paused={stopped} aria-hidden="true">
+      {scenes.map(({src, position}, i) => {
+        if (failed.includes(i)) return null;
+        if (index !== i && !loaded.includes(i) && (stopped || i !== next || !loaded.includes(visible))) return null;
+        return <img key={src} src={src} alt="" decoding="async" style={{objectPosition:position}}
+          onLoad={() => setLoaded(list => list.includes(i) ? list : [...list, i])}
+          onError={() => setFailed(list => list.includes(i) ? list : [...list, i])}
+          className={i === visible ? "show" : ""}/>;
+      })}
     </div>
-    <div className="ln-scene-tools" role="group" aria-label="홈 사진" title="학교를 주제로 만든 이미지">
-      <button type="button" data-kdn-bare aria-label="이전 사진" title="이전 사진" onClick={() => change(i=>(i+scenes.length-1)%scenes.length)}>
+    {count > 1 && <div className="ln-scene-tools" role="group" aria-label="홈 사진" title="학교를 주제로 만든 이미지">
+      <button type="button" data-kdn-bare aria-label="이전 사진" title="이전 사진" onClick={() => move(-1)}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
       </button>
-      <span title={scenes[index][1]} aria-label={scenes[index][1]}>{String(index+1).padStart(2,"0")} / {String(scenes.length).padStart(2,"0")}</span>
-      {!reduced && <button type="button" data-kdn-bare onClick={() => pause(p=>!p)}
+      <span title={scenes[visible].label} role="img" aria-label={scenes[visible].label}>{String(number).padStart(2,"0")} / {String(count).padStart(2,"0")}</span>
+      {!reduced && <button type="button" data-kdn-bare onClick={toggle}
         aria-label={paused ? "자동 재생" : "일시 정지"} title={paused ? "자동 재생" : "일시 정지"}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={paused ? "M5 3 17 10 5 17Z" : "M5 4h3v12H5zM12 4h3v12h-3z"}/></svg>
       </button>}
-      <button type="button" data-kdn-bare aria-label="다음 사진" title="다음 사진" onClick={() => change(i=>(i+1)%scenes.length)}>
+      <button type="button" data-kdn-bare aria-label="다음 사진" title="다음 사진" onClick={() => move(1)}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
       </button>
-    </div>
+    </div>}
   </>;
 }

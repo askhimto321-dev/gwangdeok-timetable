@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowUpRight, CalendarDays, ChevronRight, Inbox, Search } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronRight, Inbox, Search, Pencil, BookOpen, CheckCheck, Users, FileCheck2, LayoutGrid, Megaphone, ClipboardList, Phone, ArrowLeftRight, CalendarPlus, MessagesSquare, GraduationCap } from "lucide-react";
 import "./lnSchoolHome.css";
 import { CampusScenes } from "./LightNewCampus.jsx";
 import { schoolDayState, cellText, fullSubject } from "./ZoneToday.jsx";
@@ -15,8 +15,81 @@ const dayNumber = time => {
 const calendar = () => fireOverlay("kd:calendar");
 const search = () => fireOverlay("kd:search", { tab: "student" });
 
+const taskIcons = {
+  "z-records": BookOpen, "z-rec-volunteer": CheckCheck, "z-rec-club": Users,
+  "z-rec-check": FileCheck2, "z-placement": LayoutGrid, "z-notice": Megaphone,
+  "z-stamps": ClipboardList, "z-contacts": Phone, "z-handover": ArrowLeftRight,
+  "planner-add": CalendarPlus, "view-consultation": MessagesSquare, "view-susiNaviBeta": GraduationCap,
+};
+const defaults = ["classGrades","gradeLookup","calc","z-records","z-rec-volunteer","planner-add","view-consultation","z-notice"];
+function HomeLinks({ schoolDay, shortcuts, exam, examZone }) {
+  const { pinOwner, canSearch, actions } = schoolDay;
+  const storageKey = "kd_home_pins_" + pinOwner;
+  const [saved, save] = useState(() => {
+    try {
+      const value = pinOwner && JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(value)) return [...new Set(value)].slice(0,6);
+    } catch { /* 이 브라우저에서 저장소를 사용할 수 없는 경우 */ }
+    return [];
+  });
+  const [draft, edit] = useState(null);
+  const [error, setError] = useState(false);
+  const items = new Map(shortcuts.map(item => [item.key, item]));
+  for (const item of examZone) {
+    // 성적 리포트와 성적·진학은 같은 화면을 연다.
+    if (item.key !== "report") items.set(item.key === "minimum" ? "minimumAchievement" : item.key, item);
+  }
+  for (const action of actions) {
+    const Icon = taskIcons[action.key];
+    if (Icon) items.set(action.key, {key:action.key, title:action.label, icon:<Icon size={18}/>, onClick:action.run});
+  }
+  const present = list => list.filter(key => items.has(key));
+  const enabled = present(saved);
+  const preferred = present(defaults);
+  const initial = enabled.length ? enabled : [...new Set([...preferred, ...items.keys()])].slice(0,6);
+  const priority = exam ? present(["calc", "classGrades", "minimumAchievement", "grades"]) : [];
+  const pinned = [...new Set([...priority,...initial])];
+  const apply = () => {
+    save(draft);
+    setError(false);
+    try {
+      if (pinOwner) localStorage.setItem(storageKey, JSON.stringify(draft));
+      else setError(true);
+    } catch { setError(true); }
+    edit(null);
+  };
+  return <nav aria-label="홈 업무 바로가기" className="ln-home-box ln-home-tools"
+    onKeyDown={e=>{if (e.key==="Escape" && draft) edit(null);}}>
+    <div className="ln-home-title">
+      <h2>{draft ? "바로가기 편집" : "자주 쓰는 업무"}</h2>
+      {draft ? <>
+        <span role="status">{draft.length} / 6</span>
+        <button type="button" onClick={()=>edit(null)}>취소</button>
+        <button type="button" onClick={apply} disabled={!draft.length}>저장</button>
+      </> : <>
+        {canSearch && <button type="button" onClick={search}><Search size={15}/>최근 학생·검색</button>}
+        <button type="button" onClick={()=>edit(initial)}><Pencil size={14}/>편집</button>
+      </>}
+    </div>
+    {draft && <p>선택한 순서로 최대 6개까지 표시합니다. 시험 기간에는 성적 업무가 앞에 추가됩니다.</p>}
+    {error && !draft && <p role="status">이 기기에 저장하지 못했습니다. 현재 화면에만 적용됩니다.</p>}
+    <div className="ln-home-links">
+      {(draft ? [...items.keys()] : pinned).map(key=>{
+        const s=items.get(key);
+        const order=draft?.indexOf(key);
+        return <button type="button" data-kdn-bare key={key}
+          aria-pressed={draft ? order>=0 : undefined} disabled={!!draft && order<0 && draft.length>=6}
+          onClick={draft ? ()=>edit(order>=0 ? draft.filter(k=>k!==key) : [...draft,key]) : s.onClick}
+          data-exam={!draft && priority.includes(key) ? true : undefined}>
+          {s.icon}{s.title}{draft ? <b>{order>=0 ? order+1 : ""}</b> : <ChevronRight size={15} aria-hidden="true"/>}
+        </button>;
+      })}
+    </div>
+  </nav>;
+}
+
 export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, shortcuts, onOpenRecords }) {
-  const { tables, grade, names, room, notices, canSearch } = schoolDay;
+  const { tables, grade, names, room, notices } = schoolDay;
   const groups = Object.keys(tables).filter(key=>tables[key] && [..."월화수목금"].some(d=>tables[key][d]?.some(Boolean))).sort((a,b)=>Number(a)-Number(b));
   const [picked, choose] = useState("");
   const selected = groups.includes(picked) ? picked : groups.includes(String(room)) ? String(room) : groups[0];
@@ -28,10 +101,6 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
   const status = state.cur ? "수업 중" : {before:"수업 전",lunch:"점심시간",break:"쉬는 시간",weekend:"주말",after:"방과 후"}[state.kind];
   const due = homeDeadlines({events,now,exam,openCalc:examZone.find(s=>s.key==="calc")?.onClick,openRecords:onOpenRecords,calendar});
   const route = key => shortcuts.find(s=>s.key===key);
-  const quick = [...(exam ? examZone : []), ...shortcuts].filter((s,i,all)=>{
-    const key = s.key==="minimumAchievement" && examZone.some(a=>a.key==="minimum") && exam ? "minimum" : s.key;
-    return all.findIndex(a=>a.key===key)===i;
-  });
   const clock = now.toLocaleTimeString("ko-KR",{hour12:false,hour:"2-digit",minute:"2-digit"});
   return <main className="ln-school-home">
     <div className="ln-day-column">
@@ -88,14 +157,7 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
           <Inbox size={20} aria-hidden="true"/><h2>교직원 공지</h2><p>등록된 공지가 없습니다.</p>
         </div>}
       </section>
-      <nav aria-label="업무 바로가기" className="ln-home-box ln-home-tools">
-        <div className="ln-home-title"><h2>업무 바로가기</h2>
-          {canSearch && <button type="button" onClick={search}><Search size={15}/> 최근 학생·검색</button>}
-        </div>
-        <div className="ln-home-links">{quick.map(s=><button type="button" data-kdn-bare key={s.key} onClick={s.onClick}
-          data-exam={exam && examZone.includes(s) ? true : undefined}>{s.icon}{s.title}<ChevronRight size={15} aria-hidden="true"/></button>)}
-        </div>
-      </nav>
+      <HomeLinks schoolDay={schoolDay} shortcuts={shortcuts} exam={exam} examZone={examZone}/>
     </div>
   </main>;
 }

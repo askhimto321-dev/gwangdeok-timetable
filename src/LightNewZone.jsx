@@ -27,12 +27,13 @@ const captions = {
   volunteer: "확인서와 나이스 대조",
   club: "학생별 동아리와 지도교사",
 };
-function SchoolDay({ now, grid, gridLabel, names, openWeek }) {
+function SchoolDay({ now, grid, gridLabel, names, openWeek, focus }) {
+  const [showPeriods, setShowPeriods] = useState(false);
   const state=schoolDayState(now);
   const day=state.kind==="weekend" ? "월" : week[now.getDay()];
   const lesson = state.cur || state.next;
   const scene = state.kind === "after" || state.kind === "weekend" ? "after" : now.getHours() >= 12 ? "noon" : "morning";
-  const photo = {morning:"kd-film-music",noon:"kd-film-pool",after:"ln-track"}[scene];
+  const photo = {morning:"kd-film-music",noon:"kd-film-pool",after:"kd-dec-gym"}[scene];
   // 아래 시간표의 교시 경계에 맞춰 쉬는 시간에는 직전 교시 끝에서 멈춘다.
   const elapsed = state.cur ? state.cur.no - state.left / state.total
     : state.next ? state.next.no - 1 : state.kind === "after" ? PERIOD_TIMES.length : 0;
@@ -49,14 +50,22 @@ function SchoolDay({ now, grid, gridLabel, names, openWeek }) {
       {lesson && <strong>{state.cur ? "현재" : "다음"} {lesson.no}교시　{subjects[lesson.no-1]} <small>{lesson.from} – {lesson.to}</small></strong>}
       {openWeek && <button type="button" data-kdn-bare onClick={openWeek}><CalendarDays size={16}/>학급 시간표</button>}
     </div>
-    <ol className="lnz-period-strip" aria-label={(gridLabel||"")+" "+day+"요일 교시"}>
+    {focus && <div className="lnz-focus">
+      <button type="button" data-kdn-bare className="lnz-next" onClick={focus.open}>
+        <span>{focus.label}</span><b>{focus.title}</b><ArrowUpRight size={16} aria-hidden="true"/>
+      </button>
+      <button type="button" data-kdn-bare aria-expanded={showPeriods} onClick={()=>setShowPeriods(!showPeriods)}>
+        {state.kind==="weekend" ? "월요일" : "오늘"} 교시 <ChevronRight size={15} aria-hidden="true"/>
+      </button>
+    </div>}
+    {(!focus || showPeriods) && <ol className="lnz-period-strip" aria-label={(gridLabel||"")+" "+day+"요일 교시"}>
       {PERIOD_TIMES.map(([start,end],i)=><li key={start} aria-current={state.cur?.no===i+1?"time":undefined} data-next={state.next?.no===i+1 && !state.cur || undefined}
         title={start+" – "+end+" "+subjects[i]}>
         <span>{i+1}교시</span>
         <b>{grid ? subjects[i] || "—" : start}</b>
         <time>{grid ? start : end}</time>
       </li>)}
-    </ol>
+    </ol>}
   </section>;
 }
 
@@ -255,6 +264,17 @@ export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, nam
     links.set("volunteer", { title: "봉사활동 대조", icon: <CheckCheck size={20}/>, open: () => onRecordTab("volunteer") });
     links.set("club", { title: "동아리", icon: <Users size={20}/>, open: () => onRecordTab("club") });
   }
+  // 첫 줄에서 실제로 처리할 수 있는 일정만 골라 시간표보다 앞에 놓는다.
+  const today = dateKey(now);
+  const {all} = makeAgenda({today, monday:startOfWeek(today), calendar, personal, work, deadlines, profile:onProfile});
+  const actionable = all.filter(row => row.kind === "work" ? row.item.open :
+    row.kind === "tasks" && (row.record ? links.has("records") : row.profile || onPlanner));
+  const row = actionable.find(r=>r.diff===0) || actionable.filter(r=>r.diff<0).at(-1) || actionable[0];
+  const focus = row && {
+    title: (row.time ? row.time+" " : "") + row.title,
+    label: row.diff<0 ? "기한 지남" : row.diff===0 ? "오늘 할 일" : "D-"+row.diff,
+    open: row.item?.open || row.profile || (row.record ? links.get("records").open : onPlanner),
+  };
   const lastKey = lastMode==="separation" ? "placement" : lastMode;
   const recent = links.has(lastKey) ? { ...links.get(lastKey), key:lastKey } : null;
   return <div className="lnz">
@@ -270,7 +290,7 @@ export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, nam
     {hasGrid && showWeek ? <ClassWeekCard now={now} grid={grid} label={gridLabel} names={names}/> :
     <div className="lnz-layout" data-dates={showDates}>
       <div className="lnz-left">
-        <SchoolDay now={now} grid={hasGrid ? grid : null} gridLabel={gridLabel} names={names} openWeek={hasGrid ? ()=>setShowWeek(true) : null}/>
+        <SchoolDay focus={focus} now={now} grid={hasGrid ? grid : null} gridLabel={gridLabel} names={names} openWeek={hasGrid ? ()=>setShowWeek(true) : null}/>
         <WorkIndex key={pinOwner} recent={recent} links={links} pinOwner={pinOwner} zoneBadge={zoneBadge} work={work} deadlines={deadlines} events={events}/>
       </div>
       <Agenda key={pinOwner} now={now} calendar={calendar} personal={personal} work={work} deadlines={deadlines} onProfile={onProfile}

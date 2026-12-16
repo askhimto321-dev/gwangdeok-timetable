@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { validGrade, SUPPORT_BAND_META, trackAccentKey } from './admissionMetrics.js';
+import { gradeGapLabel, validGrade, SUPPORT_BAND_META, trackAccentKey } from './admissionMetrics.js';
 import { minimumDisplay, minimumYearLabel, shortSubjectName } from './naviMinimum.js';
 import { MinimumFacts, RecommendedCourseDetails } from './SupportDecisionCard.jsx';
 
@@ -16,7 +16,7 @@ export const PLAN_VIEWS = [['compact', '컴팩트'], ['table', '한 줄 표'], [
 function minimumShort(ev, minimum) {
   const rule = ev?.count && ev?.threshold != null ? (ev.ruleType === 'each' ? `${ev.count}개 각 ${ev.threshold}` : `${ev.count}합 ${ev.threshold}`) : '';
   if (minimum.status === 'satisfied') return { tone: 'ok', text: rule ? `충족 · ${rule}` : '충족' };
-  if (minimum.status === 'unsatisfied') return { tone: 'ng', text: rule ? `미도달 · ${rule}` : '미도달' };
+  if (minimum.status === 'unsatisfied') return { tone: 'ng', text: rule ? `미충족 · ${rule}` : '미충족' };
   if (minimum.status === 'no-minimum') return { tone: 'none', text: '최저 없음' };
   if (minimum.status === 'unavailable') return { tone: 'warn', text: '모평 성적 필요' };
   if (minimum.status === 'manual') return { tone: 'warn', text: '원문 확인' };
@@ -49,7 +49,7 @@ function Track({ stored }) {
   return <span className={`kdn-pv-track is-${trackAccentKey(stored.admissionType)}`}>{stored.admissionType || '전형 확인'}{stored.track ? ` · ${stored.track}` : ''}</span>;
 }
 function Band({ facts, withDiff = true }) {
-  return <span className={`kdn-pv-band is-${facts.bandKey}`}>{facts.band || '판정 없음'}{withDiff && facts.diff != null ? ` ${signed(facts.diff)}` : ''}</span>;
+  return <span className={`kdn-pv-band is-${facts.bandKey}`}>{facts.band || '판정 없음'}{withDiff && facts.diff != null ? ` ${gradeGapLabel(facts.diff)}` : ''}</span>;
 }
 function MinChip({ facts }) {
   return <span className={`kdn-pv-min is-${facts.min.tone}`}>{facts.min.text}</span>;
@@ -149,7 +149,7 @@ function TableView({ entries, studentGrade, cutoffBasis, student, busy, onRemove
           <td><Track stored={item.stored} /></td>
           <td className="n"><b className="me">{fmt(studentGrade)}</b> <span className="sl">/</span> <b>{fmt(facts.cut)}</b><small className="d">{facts.altLabel}%컷 {fmt(facts.altCut)}</small></td>
           <td><CutScale me={studentGrade} cut={facts.cut} pos={pos} label={`내 환산 ${fmt(studentGrade)} · ${cutoffBasis}%컷 ${fmt(facts.cut)}`} /></td>
-          <td className="nw"><Band facts={facts} withDiff={false} />{facts.diff != null && <small className="df">{signed(facts.diff)}</small>}</td>
+          <td className="nw"><Band facts={facts} withDiff={false} />{facts.diff != null && <small className="df">{gradeGapLabel(facts.diff)}</small>}</td>
           <td><MinChip facts={facts} /></td>
           <td className="nw">{facts.course}</td>
           <td className="nw"><button type="button" data-kdn-bare className="kdn-pv-more" aria-expanded={open} onClick={() => setOpenKey(open ? '' : key)}>{open ? '접기 ▴' : '자세히 ▾'}</button></td>
@@ -180,7 +180,7 @@ function SplitView({ entries, studentGrade, cutoffBasis, student, busy, onRemove
         <span className="me"><small>내 환산</small><b>{fmt(studentGrade)}</b></span>
         <span><small>{cutoffBasis}%컷</small><b>{fmt(facts.cut)}</b></span>
         <span><small>{facts.altLabel}%컷</small><b>{fmt(facts.altCut)}</b></span>
-        <span className={`band is-${facts.bandKey}`}><small>지원 구간</small><b>{facts.band || '판정 없음'}{facts.diff != null ? ` ${signed(facts.diff)}` : ''}</b></span>
+        <span className={`band is-${facts.bandKey}`}><small>지원 구간</small><b>{facts.band || '판정 없음'}{facts.diff != null ? ` ${gradeGapLabel(facts.diff)}` : ''}</b></span>
       </div>
       <PlanDetail item={active.item} facts={facts} student={student} studentGrade={studentGrade} cutoffBasis={cutoffBasis} />
     </section>}
