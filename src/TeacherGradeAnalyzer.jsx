@@ -2307,8 +2307,8 @@ function ForecastHistogram({ compact = false, preview = false, scores = [], now 
   const lo = finite.length ? Math.max(0, Math.min(60, Math.floor((Math.min(...finite) - 5) / 10) * 10)) : 0;
   const span = 100 - lo;
   const X = v => ((v - lo) / span) * w;
-  const H = compact ? (preview ? 148 : Math.round(Math.max(156, Math.min(236, w * .22)))) : 240;
-  const top = 54, bins = span / 5, bw = w / bins;
+  const H = compact ? (preview ? 138 : Math.round(Math.max(142, Math.min(224, w * .19)))) : 240;
+  const top = compact ? 32 : 54, bins = span / 5, bw = w / bins;
   const count = list => { const c = Array(bins).fill(0); list.forEach(v => { if (Number.isFinite(v)) c[Math.max(0, Math.min(bins - 1, Math.floor((v - lo) / 5)))] += 1; }); return c; };
   const a = count(scores), b = count(now);
   const mx = Math.max(1, ...a, ...b);
@@ -2320,14 +2320,33 @@ function ForecastHistogram({ compact = false, preview = false, scores = [], now 
   const gradeOf = v => { const k = cuts.findIndex(c => v >= c); return k < 0 ? cuts.length : k; };
   // 구간 k → 실제 등급·인원(빈 등급이 있으면 번호가 밀리므로 GradeForecast가 넘겨 준 값을 씀)
   const zones = edges.slice(0, -1).map((hi, k) => { const info = zoneInfo[k] || {}; const g = info.grade || k + 1; return { k, g, ci: Math.min(g - 1, C.length - 1), n: info.count ?? 0, x0: X(edges[k + 1]), x1: X(hi) }; });
-  const y = n => H - (n / mx) * (H - top - 8);
+  // 라이트에서는 구간 중앙의 등급으로 막대 전체를 칠하지 않고, 실제 등급별 인원을 쌓아 표시합니다.
+  const stacks = Array.from({length: bins}, () => Array(C.length).fill(0));
+  if (compact) {
+    for (const score of scores) {
+      if (!Number.isFinite(score)) continue;
+      const bin = Math.max(0, Math.min(bins - 1, Math.floor((score - lo) / 5)));
+      stacks[bin][zones[gradeOf(score)].ci] += 1;
+    }
+  }
+  const y = n => H - (n / mx) * (H - top - (compact ? 20 : 8));
   // 컷 점수 꼬리표: 축 바로 아래, 가까우면 두 줄로 엇갈려 놓음
   let lastX = Infinity, lastRow = 1;
   const pills = cuts.map((c, k) => { const x = X(c); const row = lastX - x < 52 && lastRow === 0 ? 1 : 0; lastX = x; lastRow = row; return { c, lx: x, x: Math.max(24, Math.min(w - 24, x)), row, ci: zones[k].ci, g: zones[k].g }; });
-  const nearCut = t => cuts.some(c => Math.abs(c - t) < 6);
+  // 좁은 구간은 표에 정확한 등급컷을 남긴다. 점수축에서 수치가 포개지지 않게 양 끝과 두 줄을 모두 검사한다.
+  const labeled = [];
+  for (const p of pills) {
+    if (compact) {
+      const free = row => !labeled.some(other => other.row === row && Math.abs(other.x - p.x) < 56);
+      p.row = p.x > 46 && p.x < w - 50 && free(0) ? 0 : 1;
+      if (!free(p.row)) continue;
+    }
+    labeled.push(p);
+  }
+  const nearCut = t => compact ? labeled.some(p => !p.row && Math.abs(p.x - X(t)) < 42) : cuts.some(c => Math.abs(c - t) < 6);
   const fmt = v => Math.round(v * 10) / 10;
   return <div className="fc-hist" ref={ref}>
-    <svg width={w} height={H + (compact && !pills.some(p => p.row) ? 30 : 52)} role="img" aria-label={`예상 점수 분포. ${zones.map(z => `${z.g}등급 ${z.n}명`).join(", ")}`}>
+    <svg width={w} height={H + (compact && !labeled.some(p => p.row) ? 30 : 52)} role="img" aria-label={`예상 점수 분포. ${zones.map(z => `${z.g}등급 ${z.n}명`).join(", ")}`}>
       <defs>
         {C.map((col, i) => <linearGradient key={`zg${i}`} id={`${gid}z${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 0 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 0.2 }} /></linearGradient>)}
         {C.map((col, i) => <linearGradient key={`bg${i}`} id={`${gid}b${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: col, stopOpacity: 1 }} /><stop offset="1" style={{ stopColor: col, stopOpacity: 0.5 }} /></linearGradient>)}
@@ -2336,17 +2355,57 @@ function ForecastHistogram({ compact = false, preview = false, scores = [], now 
       {zones.map(z => <rect key={`t${z.k}`} x={z.x0} y={top} width={Math.max(0, z.x1 - z.x0)} height={H - top} fill={`url(#${gid}z${z.ci})`} />)}
       {[0.25, 0.5, 0.75].map(f => <line key={`g${f}`} x1="0" x2={w} y1={top + (H - top) * f} y2={top + (H - top) * f} className="fc-gl" />)}
       {b.map((n, i) => n ? <rect key={`b${i}`} x={i * bw + 2} y={y(n)} width={Math.max(1, bw - 4)} height={H - y(n)} rx="3" className="fc-now" /> : null)}
-      {a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" fill={`url(#${gid}b${zones[Math.min(gradeOf(lo + i * 5 + 2.5), zones.length - 1)].ci})`}><title>{`${lo + i * 5}~${lo + i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
+      {pills.map(p => <line key={`cl${p.c}`} x1={p.lx} x2={p.lx} y1={top - 10} y2={H + 5 + (labeled.includes(p) ? p.row * 22 : 0)} className="fc-cl" style={{ stroke: C[p.ci] }} />)}
+      {compact ? stacks.map((counts,i) => {
+        const total = a[i];
+        if (!total) return null;
+        const gap = Math.min(5,bw * .15);
+        let base = 0;
+        const interval = `${lo + i * 5}~${lo + i * 5 + 5}점`;
+        return <g key={i}>
+          <title>{`${interval} · ${total}명`}</title>
+          {counts.map((n,g) => {
+            if (!n) return null;
+            const foot = y(base);
+            base += n;
+            return <rect key={g} className="fc-stack" x={i*bw+gap} width={bw-2*gap} y={y(base)} height={foot-y(base)} style={{fill:C[g]}}>
+              <title>{`${interval} · ${g+1}등급 ${n}명 · 총 ${total}명`}</title>
+            </rect>;
+          })}
+          {bw >= 8 * String(total).length + 3 && <text className="fc-bin-count" x={(i+.5)*bw} y={y(total)-5} textAnchor="middle">{total}</text>}
+        </g>;
+      }) : a.map((n, i) => n ? <rect key={`a${i}`} x={i * bw + 5} y={y(n)} width={Math.max(1, bw - 10)} height={H - y(n)} rx="3" fill={`url(#${gid}b${zones[Math.min(gradeOf(lo + i * 5 + 2.5), zones.length - 1)].ci})`}><title>{`${lo + i * 5}~${lo + i * 5 + 5}점 · ${n}명`}</title></rect> : null)}
       {/* 등급 이름·인원: 띠 너비는 점수 구간일 뿐이라 얇은 선으로만 두고, 인원은 숫자로 크게 */}
       {zones.map(z => { const ww = z.x1 - z.x0; if (ww < 4) return null; const cx = (z.x0 + z.x1) / 2;
-        return <g key={`z${z.k}`}><title>{`${z.g}등급 · ${z.n}명 · ${fmt(edges[z.k + 1])}~${fmt(edges[z.k])}점`}</title><rect x={z.x0 + 1} y={top - 8} width={Math.max(0, ww - 2)} height="4" rx="2" fill={`url(#${gid}s${z.ci})`} />
-          {ww >= 40 && <><text x={cx} y="15" textAnchor="middle" className="fc-zg" style={{ fill: C[z.ci] }}>{z.g}등급</text><text x={cx} y="36" textAnchor="middle" className="fc-zn">{z.n}<tspan className="fc-zu" dx="1">명</tspan></text></>}</g>; })}
-      {pills.map(p => <line key={`cl${p.c}`} x1={p.lx} x2={p.lx} y1={top - 10} y2={H + 5 + p.row * 22} className="fc-cl" style={{ stroke: C[p.ci] }} />)}
+        return <g key={`z${z.k}`}><title>{`${z.g}등급 · ${z.n}명 · ${fmt(edges[z.k + 1])}~${fmt(edges[z.k])}점`}</title><rect x={z.x0 + 1} y={top - 8} width={Math.max(0, ww - 2)} height="4" rx={compact ? 0 : 2} fill={compact ? C[z.ci] : `url(#${gid}s${z.ci})`} />
+          {ww >= (compact ? 31 : 40) && <><text x={cx} y="15" textAnchor="middle" className="fc-zg" style={{ fill: C[z.ci] }}>{z.g}등급</text>{!compact && <text x={cx} y="36" textAnchor="middle" className="fc-zn">{z.n}<tspan className="fc-zu" dx="1">명</tspan></text>}</>}</g>; })}
       <line x1="0" x2={w} y1={H} y2={H} stroke="var(--kdn-control-line,#c9d0db)" />
       {Array.from(new Set([...Array.from({ length: Math.floor(span / (span > 60 ? 20 : 10)) + 1 }, (_, i) => lo + i * (span > 60 ? 20 : 10)), 100])).filter(t => t === lo || !nearCut(t)).map(t => <text key={t} x={X(t)} y={H + 18} textAnchor={t === lo ? "start" : t === 100 ? "end" : "middle"} fontSize="12.5" fill="var(--kdn-muted,#5f6878)">{t}{t === lo && lo > 0 && <title>{`0~${lo}점에는 학생이 없어 줄였어요`}</title>}</text>)}
       {lo > 0 && <path d={`M-4 ${H - 5} l4 -4 l4 8 l4 -4`} className="fc-brk" />}
-      {pills.map(p => <g key={`cp${p.c}`}><title>{`${p.g}등급 컷 ${p.c.toFixed(2)}점`}</title><rect x={p.x - 24} y={H + 5 + p.row * 22} width="48" height="20" rx="10" style={{ fill: C[p.ci] }} /><text x={p.x} y={H + 19.5 + p.row * 22} textAnchor="middle" className="fc-cv" style={{ fill: light(p.ci) ? "var(--qt-l)" : "var(--qt-d)" }}>{p.c.toFixed(1)}</text></g>)}
+      {labeled.map(p => <g key={`cp${p.c}`}><title>{`${p.g}등급 컷 ${p.c.toFixed(2)}점`}</title><rect x={p.x - 24} y={H + 5 + p.row * 22} width="48" height="20" rx={compact ? 4 : 10} style={{ fill: C[p.ci] }} /><text x={p.x} y={H + 19.5 + p.row * 22} textAnchor="middle" className="fc-cv" style={{ fill: light(p.ci) ? "var(--qt-l)" : "var(--qt-d)" }}>{p.c.toFixed(compact ? 2 : 1)}</text></g>)}
     </svg>
+  </div>;
+}
+function ForecastCutoffs({ rows }) {
+  const grades = [...rows].reverse();
+  const prefix = grades.length > 5 ? "n" : "q";
+  return <div className="fc-cut-scroll">
+    <table className="fc-achtab fc-boundaries" aria-label="예상 등급별 최저 점수와 인원" data-nine={grades.length > 5 || undefined}>
+      <thead><tr><th scope="col">등급</th>{grades.map(g =>
+        <th key={g.grade} scope="col" className="fc-grade-label" style={{"--ac":`var(--${prefix}${g.grade})`}}>{g.grade}등급</th>
+      )}</tr></thead>
+      <tbody>
+        <tr><th scope="row">최저점</th>{grades.map(g => <td key={g.grade}><b>{g.min == null ? "—" : formatScore(g.min,2)}</b></td>)}</tr>
+        <tr><th scope="row">인원</th>{grades.map(g => <td key={g.grade}>{g.count}명</td>)}</tr>
+      </tbody>
+    </table>
+    {grades.length > 5 && <ol className="fc-mobile-cuts" aria-label="예상 등급별 최저 점수와 인원">
+      {grades.map(g => <li key={g.grade} style={{"--ac":`var(--${prefix}${g.grade})`}}>
+        <b>{g.grade}등급</b>
+        <span>{g.count}명</span>
+        <strong>최저 {g.min == null ? "—" : formatScore(g.min,2)}</strong>
+      </li>)}
+    </ol>}
   </div>;
 }
 function GradeForecast({ printRef, preview = false, rows = [], written = [], areas = [], plannedWritten = [], plannedPerformance = [], settings = {}, weightTotal = {} }) {
@@ -2401,7 +2460,7 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
   const achRows = labels.map(label => ({ label, count: result.filter(row => row.fAch === label).length }));
   const filledN = items.reduce((sum, item) => sum + result.filter(row => overwrite || asNumber(scoreOf(row, item)) == null).length, 0);
   const avg = total ? roundTo(result.reduce((sum, row) => sum + row.fTotal, 0) / total, 1) : null;
-  const now = real.length ? real.map(row => Number(row.progressRate)).filter(Number.isFinite) : [];
+  const now = !lightNew || filledN ? real.map(row => asNumber(row.progressRate)).filter(Number.isFinite) : [];
   const cutHits = cutRows.slice(0, -1).filter(item => item.min != null);
   const cuts = cutHits.map(item => item.min);
   const zoneInfo = [...cutHits.map(item => ({ grade: item.grade, count: item.count })), { grade: cutRows.length, count: total - cutHits.reduce((sum, item) => sum + item.count, 0) }];
@@ -2445,14 +2504,14 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
       </section>}
       <section className="fc-card fc-main" aria-label="예상 결과">
         <header><h3>예상 학기말 점수 분포</h3>{lightNew && <span className="tg-forecast-stats">
-          {total}명{!real.length && " (가상)"} · <b>평균 {formatScore(avg, 1)}점</b>
+          {now.length > 0 && <span className="fc-reference">현재 득점률</span>} {total}명{!real.length && " (가상)"} · <b>평균 {formatScore(avg, 1)}점</b>
         </span>}</header>
         <ForecastHistogram compact={lightNew} preview={preview} scores={result.map(row => row.fTotal)} now={now} cuts={cuts} zones={zoneInfo} gradeSystem={settings.gradeSystem} />
         {/* 위 점수 띠처럼 왼쪽 = 낮은 등급(5→1), 성취도도 E→A */}
-        <div className={`fc-cuts${cutRows.length > 5 ? " is-9" : ""}`} style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
+        {lightNew ? <ForecastCutoffs rows={cutRows}/> : <div className={`fc-cuts${cutRows.length > 5 ? " is-9" : ""}`} style={{ "--n": cutRows.length }}>{cutRows.map((item, index) => [item, index]).reverse().map(([item, index]) => <div key={item.grade} className={`c${Math.min(index, 8)}`}>
           <span><i>{item.grade}등급</i><strong>{item.count}<small>명</small></strong></span>
           <b title={index < cutRows.length - 1 ? `${item.grade}등급이 되는 가장 낮은 점수` : "가장 낮은 점수"}>{item.min == null ? "-" : formatScore(item.min, 2)}<small>{index < cutRows.length - 1 ? "↑" : ""}</small></b>
-        </div>)}</div>
+        </div>)}</div>}
         {preview ? <div className="fc-sub"><h4>산출 대상 {total}명</h4><span>제외 {rows.length - total}명 · 가상 점수 {filledN}칸</span></div> : <>
         <div className="fc-sub"><h4>예상 성취도</h4><span>{!lightNew && <>학생 {total}명{!real.length ? "(가상)" : ""} · 예상 평균 {formatScore(avg, 1)}점 · </>}가상 점수 {filledN}칸</span></div>
         <div className="fc-ach" role="img" aria-label={achRows.map(item => `${item.label} ${item.count}명`).join(", ")}>{achRows.map((item, index) => [item, index]).reverse().map(([item, index]) => item.count ? <span key={item.label} className={`a${item.label === "미도달" ? "x" : index}`} style={{ flexGrow: item.count }} title={`${item.label}${achRange(item.label) ? ` (${achRange(item.label)})` : ""} ${item.count}명`}>{item.count / Math.max(1, total) > 0.08 ? `${item.label} ${item.count}` : item.count / Math.max(1, total) > 0.04 ? item.label : ""}</span> : null)}</div>
@@ -2833,7 +2892,7 @@ function GradeBadge({ grade }) {
 function CombinedTable({ rows, written, areas, onEdit, compact = false }) {
   // compact(요약을 펼친 요약 보기): 표가 좁아 '입력·학적'·'수정' 칸을 빼요. 미입력·제외는 이름 옆 표시로, 수정은 이름을 눌러요.
   if (compact) return <table className="teacher-grade-result-table is-compact" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head is-w" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-final">환산점수</th><th className="score-head is-raw">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th></tr></thead><tbody>{rows.map(row => { const flag = row.excluded ? `${row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외` : !row.complete ? `미입력: ${(row.missing || []).join(", ") || "확인 필요"}` : ""; return <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><ClassCell row={row}/><td className="student-id-cell"><b>{row.sid}</b></td><td className="student-name-cell">{onEdit ? <button type="button" className="kgr-namebtn" onClick={()=>onEdit(row)} title={`${row.name || row.sid} 성적 수정${flag ? ` · ${flag}` : ""}`}><b>{row.name || "이름 미연결"}</b></button> : <b title={flag || undefined}>{row.name || "이름 미연결"}</b>}{flag && <em className="kgr-flag" title={flag}>{row.excluded ? "제외" : "미입력"}</em>}</td>{written.map(item => <td className="score-cell is-w" key={item.id}>{formatScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell" title={areas.length ? [`반영 점수 ${formatScore(row.weightedPerformance, 2)} (영역 점수 ÷ 만점 × 반영비율)`, ...areas.map(area => `${area.name}: ${formatScore(row.areaScores[area.id], 1)} / ${area.maxScore || 100}점 · 반영 ${asNumber(area.weight) ?? 0}%`)].join("\n") : "수행평가 없음"}>{areas.length ? <b>{formatScore(row.weightedPerformance, 2)}</b> : <span className="none">-</span>}</td><td className="score-cell is-final"><b>{formatScore(row.convertedScore, 2)}</b></td><td className="score-cell is-raw">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td></tr>; })}</tbody></table>;
-  return <table className="teacher-grade-result-table" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head is-w" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-final">환산점수</th><th className="score-head is-raw">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th><th className="status-head">입력·학적</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><ClassCell row={row}/><StudentIdentityCells row={row}/>{written.map(item => <td className="score-cell is-w" key={item.id}>{formatScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell" title={areas.length ? [`반영 점수 ${formatScore(row.weightedPerformance, 2)} (영역 점수 ÷ 만점 × 반영비율)`, ...areas.map(area => `${area.name}: ${formatScore(row.areaScores[area.id], 1)} / ${area.maxScore || 100}점 · 반영 ${asNumber(area.weight) ?? 0}%`)].join("\n") : "수행평가 없음"}>{areas.length ? <b>{formatScore(row.weightedPerformance, 2)}</b> : <span className="none">-</span>}</td><td className="score-cell is-final"><b>{formatScore(row.convertedScore, 2)}</b></td><td className="score-cell is-raw">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:<MissingState missing={row.missing} complete={row.complete}/>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
+  return <table className="teacher-grade-result-table" style={{...ui.table, "--tg-written-count": written.length}}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head is-w" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-final">환산점수</th><th className="score-head is-raw">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th><th className="status-head">입력·학적</th>{onEdit&&<th className="edit-head">수정</th>}</tr></thead><tbody>{rows.map(row => <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><ClassCell row={row}/><StudentIdentityCells row={row}/>{written.map(item => <td className="score-cell is-w" key={item.id}>{formatScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell" title={areas.length ? [`반영 점수 ${formatScore(row.weightedPerformance, 2)} (영역 점수 ÷ 만점 × 반영비율)`, ...areas.map(area => `${area.name}: ${formatScore(row.areaScores[area.id], 1)} / ${area.maxScore || 100}점 · 반영 ${asNumber(area.weight) ?? 0}%`)].join("\n") : "수행평가 없음"}>{areas.length ? <b>{formatScore(row.weightedPerformance, 2)}</b> : <span className="none">-</span>}</td><td className="score-cell is-final"><b>{formatScore(row.convertedScore, 2)}</b></td><td className="score-cell is-raw">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td><td>{row.excluded?<span className="enrollment-status-badge">{row.enrollmentStatus==="withdrawn"?"자퇴":"전출"} · 산출 제외</span>:<MissingState missing={row.missing} complete={row.complete}/>}</td>{onEdit&&<td><EditBtn onClick={()=>onEdit(row)} /></td>}</tr>)}</tbody></table>;
 }
 // 수정 단추: 새 UI는 연필 아이콘만(줄마다 '수정' 글자가 반복돼 표가 답답해 보이던 것을 덜어요)
 function EditBtn({ onClick }) {

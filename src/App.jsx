@@ -2136,6 +2136,10 @@ export default function App() {
   // 최성보 화면의 '성적 산출' 버튼 → 선생님 ZONE을 성적 산출 탭으로 엽니다.
   const openGradeCalc = canSeeTeacherZone ? () => { setTeacherZoneRequest({ mode: "grades", at: Date.now() }); switchSection("teacherZone"); } : undefined;
   const dashboardNavigate = (target, options = {}) => {
+    // 큰 메뉴는 항상 업무 보드로 간다. 과목·공지·일정 바로가기는 각자의 요청을 유지한다.
+    if (target === "teacherZone" && isNewUi()) {
+      setTeacherZoneRequest({ mode: "home", at: Date.now() });
+    }
     switchSection(target);
     // 학생 검색창(새 UI 작업 줄)으로 이동합니다. 화면 전환 직후라 그려질 때까지 몇 번 다시 시도합니다.
     if (options.focusSearch) {
@@ -2175,7 +2179,7 @@ export default function App() {
     { key: "home", label: "대시보드", sub: "처음 화면", run: () => switchSection("home") },
     { key: "grades", label: "성적 · 진학", sub: "학생 성적 리포트 · 진학 상담", run: () => switchSection("grades") },
     { key: "timetable", label: "시간표", sub: "학생별 · 학급별 · 이동수업", run: () => switchSection("timetable") },
-    ...(canSeeTeacherZone ? [{ key: "teacherZone", label: "선생님 ZONE", sub: "성적 산출 · 공지·자료 · 생기부", run: () => switchSection("teacherZone") }] : []),
+    ...(canSeeTeacherZone ? [{ key: "teacherZone", label: "선생님 ZONE", sub: "성적 산출 · 공지·자료 · 생기부", run: () => dashboardNavigate("teacherZone") }] : []),
     ...(canSeeMinimum ? [{ key: "minimum", label: "최소성취수준", sub: "최성보 판정 · 출결", run: () => switchSection("minimumAchievement") }] : []),
     ...(loggedInAdmin ? [{ key: "admin", label: "관리자", sub: "데이터 · 계정·권한 · 학사일정", run: () => switchSection("admin") }] : []),
     ...teacherTools.filter(tool => tool.key !== "class").map(tool => ({ key: `tool-${tool.key}`, label: tool.label, sub: "성적 · 진학", run: () => openTeacherTool(tool.key) })),
@@ -2198,7 +2202,7 @@ export default function App() {
     { title: "진학 상담", items: paletteMenus.filter(item => item.key.startsWith("view-")).map(item => ({ key: item.key, label: item.label, run: item.run })) },
     { title: "교사용 분석", items: paletteMenus.filter(item => item.key.startsWith("tool-")).map(item => ({ key: item.key, label: item.label, run: item.run })) },
     ...(canSeeTeacherZone ? [{ title: "선생님 ZONE", grid: true, items: [
-      { key: "z-home", label: "ZONE 홈", run: zoneGo("home") },
+      { key: "z-home", label: getUiMode()==="light-new" ? "업무 보드" : "ZONE 홈", run: zoneGo("home") },
       { key: "z-grades", label: "성적 산출", run: zoneGo("grades") },
       { key: "z-notice", label: "공지·자료", run: zoneGo("notice") },
       { key: "z-contacts", label: "비상연락망", run: zoneGo("contacts") },
@@ -2256,7 +2260,7 @@ export default function App() {
         ? { key: "classGrades", tone: "sky", title: "반별 성적", chips: ["누적 내신", "분포", "반 비교"], text: loggedInAdmin ? "반마다 누적 내신·분포·학기별 변화와 반끼리 비교" : `${loggedInTeacher.homeroomClass}반 누적 내신·분포·학기별 변화와 반 비교`, icon: <BarChart3 size={22} />, onClick: () => openTeacherTool("classGrades") }
         : { key: "gradeLookup", tone: "sky", title: "성적 확인", chips: ["내신", "모의고사"], text: loggedInStudent ? "내 내신·모의고사 성적 리포트" : "학생 내신·모의고사 성적 리포트를 바로 열기", icon: <BarChart3 size={22} />, onClick: () => (loggedInStudent ? switchSection("grades") : staffWorkspaceEnabled ? changeStudentWorkspaceView("grades") : switchSection("grades")) },
       { key: "timetable", tone: "teal", title: "시간표", text: "학생별 · 학급별 · 이동수업반별 시간표와 학급 공지", chips: ["학생별", "학급별", "이동수업"], icon: <Calendar size={22} />, onClick: () => switchSection("timetable") },
-      ...(canSeeTeacherZone ? [{ key: "teacherZone", tone: "purple", title: "선생님 ZONE", text: "성적 산출, 공지·수업자료, 비상연락망, 생기부 작성", chips: ["성적 산출", "공지·자료", "생기부"], icon: <Users size={22} />, onClick: () => switchSection("teacherZone") }] : []),
+      ...(canSeeTeacherZone ? [{ key: "teacherZone", tone: "purple", title: "선생님 ZONE", text: "성적 산출, 공지·수업자료, 비상연락망, 생기부 작성", chips: ["성적 산출", "공지·자료", "생기부"], icon: <Users size={22} />, onClick: () => dashboardNavigate("teacherZone") }] : []),
       ...(canSeeMinimum ? [{ key: "minimumAchievement", tone: "amber", title: "최소성취수준", text: "과목·학급별 최성보 판정과 출결 확인", chips: ["최성보 판정", "출결"], icon: <Check size={22} />, onClick: () => switchSection("minimumAchievement") }] : []),
       ...(loggedInAdmin ? [{ key: "admin", tone: "accent", title: "관리자", text: "시간표·성적 데이터, 계정·권한, 공지 관리", chips: ["데이터", "계정·권한", "학사일정"], icon: <Settings size={22} />, onClick: () => switchSection("admin") }] : []),
     ],
@@ -2341,7 +2345,7 @@ export default function App() {
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
       {!loggedInStudent && <QuickLinksDock isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={accounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
-      <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={switchSection} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
+      <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
       <SiteAnnouncementModal onActiveChange={setSiteNoticeOpen} announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
@@ -2419,6 +2423,7 @@ export default function App() {
         <TeacherZoneWorkspace
           subjectNames={abbrevForSemester(abbrevMaps[String((loggedInTeacher && teacherRoleGrade(loggedInTeacher)) || grade)] || {}, semester)}
           onModeChange={setTeacherZoneMode}
+          onBoard={() => setTeacherZoneRequest({ mode: "home", at: Date.now() })}
           modeRequest={teacherZoneRequest}
           gdb={gdb}
           mockGradeOptions={loggedInAdmin ? GRADES : (staffGradeAccessList || []).map(String).sort()}
@@ -3268,7 +3273,7 @@ export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0
 }
 function TeacherZoneWorkspace({
   subjectNames = {},
-  onModeChange, modeRequest, onOpenMinimum, onEditProfile, gdb, canUseMock = false, mockGradeOptions = [],
+  onModeChange, modeRequest, onBoard, onOpenMinimum, onEditProfile, gdb, canUseMock = false, mockGradeOptions = [],
   loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor,
   viewedTeacher, setViewedTeacher, db, persist, showToast, accounts, persistAccounts,
   grade, setGrade, semester, setSemester, scopeKey, roster, allRosters, enrollments, allowedGrades,
@@ -3380,7 +3385,7 @@ function TeacherZoneWorkspace({
     return () => (typeof window.cancelIdleCallback === "function" ? window.cancelIdleCallback(id) : window.clearTimeout(id));
   }, []);
   const zoneGroups = [
-    { label: "", items: [{ key: "home", label: lightNewZone ? "업무 보드" : "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: () => setWorkspaceMode("home") }] },
+    { label: "", items: [{ key: "home", label: lightNewZone ? "업무 보드" : "홈", icon: <HomeIcon size={18} />, active: workspaceMode === "home", onClick: onBoard }] },
     { label: "수업·평가", items: [
       { key: "grades", label: "성적 산출", icon: <FileSpreadsheet size={18} />, active: workspaceMode === "grades", onClick: () => setWorkspaceMode("grades"), onHover: () => prefetchWork("grades"), badge: zoneBadge("grades") },
       onOpenMinimum && { key: "minimum", label: "최소성취수준", external: "최소성취수준 메뉴", icon: <ShieldCheck size={18} />, onClick: onOpenMinimum, onHover: () => prefetchWork("minimum"), badge: zoneBadge("minimum") },
@@ -3450,7 +3455,7 @@ function TeacherZoneWorkspace({
         </div>
       </div>
     </div>
-    {workspaceMode === "home" && <TeacherZoneHome subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
+    {workspaceMode === "home" && <TeacherZoneHome key={modeRequest?.mode === "home" ? modeRequest.at : "board"} subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
       <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={`tga-${grade}-${semester}`} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}

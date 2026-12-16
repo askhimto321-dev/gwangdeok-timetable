@@ -4,8 +4,8 @@ import React from "react";
 import { Printer, X } from "lucide-react";
 import { sortPrintRows } from "./gradePrintOrder.js";
 
-const Q5 = ["#00785e", "#1c7180", "#346597", "#545a97", "#6a557e"];
-const N9 = ["#006853", "#09756e", "#1c7180", "#276e95", "#346597", "#465e9a", "#545a97", "#605891", "#6a557e"];
+const Q5 = ["#bc3f3f", "#bd590d", "#98700a", "#08795b", "#2566ad"];
+const N9 = ["#9c283c", "#c74636", "#bc550b", "#986b06", "#657621", "#14723e", "#087471", "#226bad", "#37478b"];
 const gradeHex = (grade, system) => (Number(system) > 5 ? N9 : Q5)[Math.max(0, Math.min(Number(system) > 5 ? 8 : 4, (Number(grade) || 1) - 1))];
 const esc = value => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
