@@ -389,11 +389,8 @@ const CSS = `
 @media (max-width:860px){.kcf-md,.kcf-md.is-club{grid-template-columns:1fr}.kcf-rail{position:static}.kcf-clubs{max-height:240px}}
 @media (prefers-reduced-motion:reduce){.kcf-parts button,.kcf-seg button,.kcf-clsgrid button,.kcf-clubs button{transition:none}}
 [data-kd-ui="dark"] .kcf-parts{background:#1b1d22!important;border-color:#30333b!important}
-[data-kd-ui="dark"] .kcf .kcf-parts button[role="tab"][aria-selected="true"]{background:#ece9e2!important;color:#17181d!important;box-shadow:none!important}
-[data-kd-ui="dark"] .kcf-seg button[aria-selected="true"],.kcf-seg button[aria-checked="true"]{background:#2b2e35!important;color:#9fe3da!important}
 [data-kd-ui="dark"] .kcf-cls button[aria-checked="true"]{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
 [data-kd-ui="dark"] .kcf-cls button[aria-checked="true"] small{color:#0b3b36!important}
-[data-kd-ui="dark"] .kcf-seg button[aria-checked="true"]{background:#2b2e35!important;color:#9fe3da!important}
 [data-kd-ui="dark"] .kcf-facts .t dt{background:#3a2516!important;color:#fdba8c!important}
 [data-kd-ui="dark"] .kcf-bygrade .g1 thead th{background:#172338!important;color:#93c5fd!important}[data-kd-ui="dark"] .kcf-bygrade .g2 thead th{background:#183330!important;color:#9fe3da!important}[data-kd-ui="dark"] .kcf-bygrade .g3 thead th{background:#33260f!important;color:#fcd38d!important}
 [data-kd-ui="dark"] .kcf-clsgrid button[aria-selected="true"]{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
