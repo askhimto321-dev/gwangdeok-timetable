@@ -7,6 +7,7 @@ import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 import { median, percentile, supportBandValue } from "./admissionMetrics.js";
 import SupportPlanButton from "./SupportPlanButton.jsx";
 import { isNewUi } from "./uiMode.js";
+import { useLightCollege } from "./LnCollege.jsx";
 import "./supportDecision.css";
 
 const SEMESTERS=["1-1","1-2","2-1","2-2","3-1","3-2"];
@@ -1740,7 +1741,51 @@ function CaseConditionSummary({filters,filteredCount,total,profile,onReset}){
   </div>;
 }
 // 시안 A 대시보드 홈: 요약 4칸 · 등급대별 합격률 · 전형별 결과 · 학생과 비슷한 성적의 합격 사례 많은 대학.
+function CaseDistribution({rows, profile, onUniversity}){
+  const {points, near}=useMemo(()=>{
+    const valid=rows.filter(row=>Number(row.overallGrade)>=1 && Number(row.overallGrade)<=9);
+    const target=profile?.converted;
+    const near=target==null ? [] : valid.filter(row=>row.university && Math.abs(row.overallGrade-target)<=0.5)
+      .sort((a,b)=>Math.abs(a.overallGrade-target)-Math.abs(b.overallGrade-target)).slice(0,5);
+    // One dot per 0.1-grade band and year. Radius represents case count.
+    const bins=new Map();
+    for (const row of valid) {
+      const grade=Math.round(row.overallGrade*10)/10;
+      const year=row.admissionYear;
+      if (!year || row.dataFlags?.yearMissing) continue;
+      const accepted=row.finalResult==="합격";
+      const key=[year,grade,accepted].join("-");
+      if(!bins.has(key)) bins.set(key,{key,grade,year,accepted,count:0});
+      bins.get(key).count++;
+    }
+    return {near,points:Array.from(bins.values())};
+  },[rows,profile?.converted]);
+  if(!points.length)return null;
+  const years=Array.from(new Set(points.map(p=>p.year))).sort();
+  const y=year=>40+(years.indexOf(year)+0.5)*158/years.length;
+  const x=value=>58+(value-1)*62;
+  return <section className="ln-case-distribution no-print">
+    <div><header><b>지원자 분포</b><span>● 합격</span><span>● 그 외</span><small>점 크기 · 사례 수</small></header>
+      <svg viewBox="0 0 580 248" role="img" aria-label="학년도별 전교과 내신과 합격 여부 분포">
+        {Array.from({length:9},(_,i)=><g key={i}><path d={`M${x(i+1)} 38v163`} stroke="#d8e4ed"/><text x={x(i+1)} y="223" textAnchor="middle">{i+1}</text></g>)}
+        {years.map(year=><g key={year}><path d={`M54 ${y(year)}h509`} stroke="#d8e4ed"/><text x="4" y={y(year)+5}>{year}</text></g>)}
+        {points.map(p=><circle key={p.key} cx={x(p.grade)} cy={y(p.year)+(p.accepted?-6:6)} r={Math.min(8,2+Math.sqrt(p.count))} fill={p.accepted?"#008570":"#7993ad"} fillOpacity=".85">
+          <title>{p.year}학년도 {p.grade}등급 · {p.accepted?"합격":"그 외"} {p.count}건</title></circle>)}
+        {profile?.converted!=null && <g><line x1={x(profile.converted)} x2={x(profile.converted)} y1="30" y2="202" stroke="#d17a17" strokeWidth="2" strokeDasharray="4 4"/>
+          <text x={Math.min(533,Math.max(64,x(profile.converted)))} y="19" textAnchor="middle" fill="#965107">내 환산 {fmt(profile.converted)}</text></g>}
+        <text x="304" y="246" textAnchor="middle">전교과 내신 등급</text>
+      </svg>
+    </div>
+    <aside><header><b>가까운 지원 사례</b><small>±0.5등급</small></header>
+      {near.length ? near.map((row,i)=><button type="button" key={i} onClick={()=>onUniversity(row.universityNormalized || row.university)}>
+        <span><b>{row.university}</b><small>{row.department || row.admissionType} · {fmt(row.overallGrade)}</small></span><em>{row.finalResult||"미확인"}</em>
+      </button>) : <p>{profile?.converted==null?"학생을 연결해 비교하세요.":"현재 조건에 맞는 사례가 없습니다."}</p>}
+    </aside>
+  </section>;
+}
+
 function CaseHomeDashboard({rows=[],profile,onUniversity,onStudentTab}){
+  const light=useLightCollege();
   const accepted=rows.filter(row=>row.finalResult==="합격").length;
   const rate=rows.length?accepted/rows.length*100:null;
   const grades=useMemo(()=>groupStats(rows.filter(x=>x.gradeBand&&x.gradeBand<=6),x=>`${x.gradeBand}등급대`).sort((a,b)=>parseFloat(a.label)-parseFloat(b.label)),[rows]);
@@ -1764,6 +1809,7 @@ function CaseHomeDashboard({rows=[],profile,onUniversity,onStudentTab}){
       <div><small>합격률</small><b>{rate==null?"-":fmt(rate,1)}<em>%</em></b></div>
       <div className="me"><small>선택 학생 9등급 환산</small><b>{profile?.converted!=null?fmt(profile.converted):"학생 미선택"}</b></div>
     </div>
+    {light && <CaseDistribution rows={rows} profile={profile} onUniversity={onUniversity}/>}
     <div className="kdn-ch-two">
       <section className="kdn-ch-card"><h4>등급대별 합격률</h4>{grades.map(row=><div key={row.label} className={`kdn-ch-bar${row.label===studentBand?" is-me":""}`}><b>{row.label}{row.label===studentBand&&<i>◀ 학생</i>}</b><span className="tr"><i style={{width:`${Math.max(2,row.rate||0)}%`}}/></span><em>{row.rate==null?"-":`${Math.round(row.rate)}%`}</em></div>)}</section>
       <section className="kdn-ch-card"><h4>전형별 결과</h4><div className="kdn-ch-tiles">{types.map(row=><div key={row.label}><small>{row.label}</small><b>{row.rate==null?"-":`${fmt(row.rate,1)}%`}</b><span>{row.total.toLocaleString()}건 · 합격 {row.accepted}</span></div>)}</div></section>
@@ -1835,6 +1881,7 @@ function CaseSpotlight({cases,filtered,onUniversity,onDepartment,onTab,tab,tabIt
   </section>;
 }
 export function AdmissionCaseAnalytics({gdb,roster={},currentGrade="2",selectedStudentSid,onSelectedStudentSidChange,selectedStudentQuery,onSelectedStudentQueryChange,favorites=[],onToggleFavorite,onOpenAdmission,onOpenSusiNavi,onAddSupportPlan,onOpenSupportPlan,focusUniversity="",focusDepartment="",focusAdmissionType="",onBackToConsultation,onClearFocus}){
+  const compactCollege=useLightCollege();
   const cases=useMemo(()=>prepareAdmissionCaseRows(gdb?.admissionCases||[]),[gdb?.admissionCases]);
   const[tab,setTab]=useState(()=>isNewUi()&&readCaseLayout()==="dashboard"?"home":"student");
   const[quickSel,setQuickSel]=useState(null);
@@ -1935,7 +1982,7 @@ export function AdmissionCaseAnalytics({gdb,roster={},currentGrade="2",selectedS
         <nav className="kdn-case-a-nav">{[["home","대시보드"],...tabItems].map(([key,label])=><button key={key} type="button" data-kdn-bare className={tab===key?"is-on":""} onClick={()=>selectTab(key)}><span>{label}</span><ChevronRight size={15}/></button>)}</nav>
         <CaseConditionSummary filters={filters} filteredCount={filtered.length} total={cases.length} profile={profile} onReset={()=>setFilters(emptyCaseFilters())}/>
       </aside>
-      <main className="kdn-case-a-main">{navBlock}{linkedSearch?<details className="kdn-case-c-more kdn-case-linked-more"><summary>학생 연결 · 분석 조건 바꾸기 <span>{profile?.name?`${profile.name} 연결됨`:"학생 미선택"} · {filtered.length.toLocaleString()}건</span></summary><div className="kdn-case-c-more-body">{studentBlock}{filterBlock}</div></details>:<>{studentBlock}{filterBlock}</>}{contentBlock}</main>
+      <main className="kdn-case-a-main">{navBlock}{(linkedSearch || compactCollege)?<details className="kdn-case-c-more kdn-case-linked-more"><summary>학생 연결 · 분석 조건 바꾸기 <span>{profile?.name?`${profile.name} 연결됨`:"학생 미선택"} · {filtered.length.toLocaleString()}건</span></summary><div className="kdn-case-c-more-body">{studentBlock}{filterBlock}</div></details>:<>{studentBlock}{filterBlock}</>}{contentBlock}</main>
     </div>
   </div>;
   if(layout==="wizard"){

@@ -5,6 +5,7 @@
 // - 업무분장(부서·담당·세부 업무) 추가·삭제: 교직원 모두('업무 추가·삭제')
 // - 나눠 맡는 업무(따라체험 1·2): 서로의 역할을 보여 주고, '타임라인 함께 쓰기'로 한 타임라인을 같이 써요.
 // - 공유: 링크 복사(로그인하면 이 업무가 바로 열림), 글로 복사(메신저용)
+import { getUiMode } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, Sparkles, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
@@ -41,6 +42,8 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const [data, setData] = React.useState(null);
   const [deptId, setDeptId] = React.useState("");
   const [dutyId, setDutyId] = React.useState("");
+  const [layout, setLayout] = React.useState("month");
+  const modern = getUiMode() === "light-new";
   const [mineOnly, setMineOnly] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [manage, setManage] = React.useState(false);
@@ -79,6 +82,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const roles = data.roles.filter(r => r.deptId === dept?.id);
   const q = query.trim();
   const visibleRoles = roles.filter(r => !mineOnly || r.ownerId === myId || r.duties.some(d => d.editors.some(e => e.id === myId))).map(r => ({ ...r, duties: q ? r.duties.filter(d => d.text.includes(q)) : r.duties })).filter(r => !q || r.duties.length);
+  const monthly = modern && layout === "month" && !manage && !assignOpen;
   const found = data.roles.flatMap(r => r.duties.map(d => ({ duty: d, role: r }))).find(x => x.duty.id === dutyId);
   const canEditDuty = (role, duty) => !!role && (canManage || (isTeacher && myId && (role.ownerId === myId || (duty?.editors || []).some(e => e.id === myId))));
   const teachers = (accounts?.teacher || []).filter(t => t?.id && t?.name);
@@ -109,6 +113,11 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   return <div className="kho"><style>{CSS}</style>
     <header className="kho-top">
       <b className="ttl">업무 인수인계</b>
+      {modern && <div className="kho-layout" role="group" aria-label="업무 보기">
+        {[["month","월별 일정"],["role","담당자별"],...(isTeacher ? [["mine","내 할 일"]] : [])].map(([key,label]) =>
+          <button key={key} type="button" data-kdn-bare aria-pressed={!manage && !assignOpen && layout === key}
+            onClick={() => { setLayout(key); setMineOnly(key === "mine"); setQuery(""); setDutyId(""); setOpenMonth(-1); setManage(false); setAssignOpen(false); }}>{label}</button>)}
+      </div>}
       <div className="depts" role="tablist">{data.depts.map(d => <button key={d.id} type="button" data-kdn-bare role="tab" aria-selected={d.id === dept?.id} className={d.id === dept?.id ? "on" : ""} onClick={() => { setDeptId(d.id); setDutyId(""); }}>{d.name}</button>)}
         {manage && (deptDraft === null ? <button type="button" data-kdn-bare className="add" onClick={() => setDeptDraft("")}><Plus size={13} /> 부서</button>
           : <span className="dept-new"><input autoFocus value={deptDraft} placeholder="부서 이름(예: 교무부)" onChange={e => setDeptDraft(e.target.value)} onKeyDown={onEnter(() => addDept(deptDraft))} /><button type="button" data-kdn-bare className="kho-pri" disabled={!deptDraft.trim()} onClick={() => addDept(deptDraft)}>추가</button><button type="button" data-kdn-bare className="kho-ghost" onClick={() => setDeptDraft(null)}>취소</button></span>)}</div>
@@ -116,10 +125,11 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       {canEditStructure && <button type="button" data-kdn-bare className={`kho-ghost${manage ? " on" : ""}`} onClick={() => setManage(v => !v)}>{manage ? <><Check size={13} /> 다 고쳤어요</> : <><Pencil size={13} /> 업무 추가·삭제</>}</button>}
     </header>
     <div className={`kho-body${found ? " has-sel" : ""}`}>
+      {monthly ? <MonthBoard key={dept?.id} roles={roles} active={dutyId} meta={data.meta} onOpen={open} /> :
       <aside className="kho-list">
         <div className="tools">
           <label className="srch"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="업무 찾기" /></label>
-          {isTeacher && <button type="button" data-kdn-bare className={`kho-ghost${mineOnly ? " on" : ""}`} onClick={() => setMineOnly(v => !v)}>내 업무</button>}
+          {isTeacher && <button type="button" data-kdn-bare className={`kho-ghost${mineOnly ? " on" : ""}`} onClick={() => { if (modern) setLayout(mineOnly ? "role" : "mine"); setMineOnly(v => !v); }}>내 업무</button>}
         </div>
         {manage && <p className="mng-hint">업무 이름을 고치면 바로 저장돼요. 담당·세부 업무를 더하거나 지우고, <b>옮기기</b>로 세부 업무를 다른 담당에게 넘길 수 있어요(적은 내용도 함께).</p>}
         {manage && dept && <div className="mng-dept"><span>부서 이름</span><input key={dept.id} defaultValue={dept.name} onBlur={e => renameDept(e.target.value)} onKeyDown={onEnter(() => document.activeElement?.blur())} /><button type="button" data-kdn-bare onClick={removeDept}>부서 지우기</button></div>}
@@ -145,14 +155,14 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
         </section>; })}
         {manage && <button type="button" data-kdn-bare className="add-role" onClick={addRole}><Plus size={14} /> 담당 추가</button>}
         {dept?.common && !manage && <p className="common"><b>공동</b> {dept.common}</p>}
-      </aside>
+      </aside>}
       <main className="kho-main">
         {assignOpen && canManage ? <AssignPanel data={data} dept={dept} teachers={teachers} onMembers={(addIds, removeIds) => saveStructure(v => ({ ...v, depts: v.depts.map(d => d.id === dept.id ? { ...d, memberAdd: addIds, memberRemove: removeIds } : d) }))} onAssign={(roleId, t) => editRole(roleId, { ownerId: t ? String(t.id) : "", ownerName: t ? String(t.name) : "" })} onClose={() => setAssignOpen(false)} onOpen={id => { setAssignOpen(false); open(id); }} />
         : found ? <TaskPanel key={`${found.duty.id}-${found.duty.group}`} onAddToPlanner={onAddToPlanner} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
           canEdit={canEditDuty(found.role, found.duty) || siblingDuties(data, found.duty.id).some(x => found.duty.group && x.duty.group === found.duty.group && canEditDuty(x.role, x.duty))}
           canEditOf={canEditDuty} teachers={teachers} actor={actor} showToast={showToast} onMeta={onMeta} editDuty={editDuty} onOpen={open} onClose={() => setDutyId("")} initialMonth={openMonth} />
           : <>
-            {isTeacher && myId && <MyMonth data={data} myId={myId} onOpen={open} />}
+            {!monthly && isTeacher && myId && <MyMonth data={data} myId={myId} onOpen={open} />}
             {(() => { const duties = roles.flatMap(r => r.duties); const filledN = duties.filter(d => { const m = data.meta?.[d.id]; return m && (m.steps || m.files || m.filled); }).length; const owned = roles.filter(r => r.ownerId).length; const pct = duties.length ? Math.round((filledN / duties.length) * 100) : 0;
               return <DetailHero tone="g" chip={dept?.name || "업무 인수인계"} chipIcon={<FolderOpen aria-hidden="true" />} title="업무를 골라 주세요" sub="왼쪽에서 업무를 누르면 타임라인 · 자료 · 코멘트가 열려요"
                 ring={{ value: pct, label: `${pct}%`, small: "정리", aria: `세부 업무 ${duties.length}개 중 ${filledN}개 정리` }}
@@ -161,6 +171,80 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       </main>
     </div>
   </div>;
+}
+
+// 부서에서 공유하는 같은 타임라인은 한 번만 읽고 한 달에 한 번만 셉니다.
+function MonthBoard({ roles, active, meta, onOpen }) {
+  const [month, setMonth] = React.useState(new Date().getMonth() + 1);
+  const [tasks, setTasks] = React.useState(null);
+  const [failed, setFailed] = React.useState(false);
+  const autoOpened = React.useRef(false);
+  const units = new Map();
+  roles.forEach(role => role.duties.forEach(duty => {
+    const key = taskStoreKey(duty);
+    if (!units.has(key)) units.set(key, { duty, role, key });
+  }));
+  const keys = [...units.keys()];
+  const signature = JSON.stringify(roles.map(r => r.duties.map(d => [taskStoreKey(d), meta?.[d.id]?.updatedAt])));
+  React.useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const found = new Map();
+      let errors = false;
+      for (let i = 0; i < keys.length && alive; i += 5) {
+        await Promise.all(keys.slice(i,i + 5).map(async key => {
+          try {
+            const value = await readStorage(key, null, { throwOnError: true });
+            found.set(key, normalizeTask(value).steps);
+          } catch { errors = true; }
+        }));
+      }
+      if (alive) { setTasks(found); setFailed(errors); }
+    };
+    load();
+    return () => { alive = false; };
+  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = [...units.values()];
+  const forMonth = m => list.flatMap(x => {
+    const steps = (tasks?.get(x.key) || []).filter(s => s.month === m);
+    return steps.length ? [{ ...x, steps, done: steps.every(step => doneNow(step)) }] : [];
+  });
+  const counts = SCHOOL_MONTHS.map(m => forMonth(m).length);
+  const max = Math.max(1,...counts);
+  const target = forMonth(month);
+  const rows = target.length ? target : list;
+  const first = rows[0]?.duty.id;
+  React.useEffect(() => {
+    if (!tasks || autoOpened.current) return;
+    autoOpened.current = true;
+    if (first && !active && window.matchMedia("(min-width:961px)").matches) onOpen(first, target.length ? month : -1);
+  }, [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = m => {
+    setMonth(m);
+    const next = forMonth(m)[0];
+    if (next && window.matchMedia("(min-width:961px)").matches) onOpen(next.duty.id,m);
+    else onOpen("");
+  };
+  return <>
+    <section className="kho-v7-timeline" aria-label="월별 업무 건수">
+      <strong><CalendarDays size={18}/>{schoolYearOf()}학년도<small>월별 업무 건수</small></strong>
+      {SCHOOL_MONTHS.map((m,i) => <button data-kdn-bare type="button" key={m} aria-pressed={month === m}
+        aria-label={m+"월 "+counts[i]+"건"} onClick={() => choose(m)}>
+        {tasks ? counts[i] : "–"}<i style={{height: 3 + counts[i] * 30 / max}}/>{m}월
+      </button>)}
+    </section>
+    <aside className="kho-schedule">
+      <header><b>{month}월 업무</b><small>{tasks ? target.filter(x => x.done).length+" / "+target.length+"건 완료" : "불러오는 중"}</small></header>
+      {failed && <p role="alert">일부 일정을 불러오지 못했어요.</p>}
+      {tasks && !target.length && <p>등록된 월별 일정이 없어 부서의 전체 업무를 표시합니다.</p>}
+      <div className="columns"><span>{target.length ? "일정" : "담당"}</span><span>업무명</span><span>상태</span></div>
+      {rows.map(({duty,role,steps,done}) => <button data-kdn-bare type="button" key={duty.id} aria-pressed={active === duty.id}
+        onClick={() => onOpen(duty.id,steps ? month : -1)}>
+        <span>{steps ? steps[0].when || month+"월" : role.title || role.ownerName || "미정"}</span>
+        <span>{duty.text}</span><span>{steps ? done ? "완료" : steps.some(step => doneNow(step)) ? "진행 중" : "미완료" : meta?.[duty.id]?.steps ? "정리됨" : "보기"}</span>
+      </button>)}
+    </aside>
+  </>;
 }
 
 // 담당자 배정(관리자·부서 계정·학년부장): 부서의 담당마다 선생님을 정하고, 아직 담당이 없는 선생님을 보여 줘요.
@@ -270,7 +354,8 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
   const [shareOpen, setShareOpen] = React.useState(false);
   const [pasteOpen, setPasteOpen] = React.useState(false);
   const [whoFilter, setWhoFilter] = React.useState("");
-  const [monthFilter, setMonthFilter] = React.useState(initialMonth); // -1 전체, 0 시기 미정, 1-12 달
+  const [monthFilter, setMonthFilter] = React.useState(initialMonth);
+  React.useEffect(() => { if (getUiMode() === "light-new") setMonthFilter(initialMonth); }, [initialMonth]); // -1 전체, 0 시기 미정, 1-12 달
   const ref = React.useRef(null);
   const timer = React.useRef(0);
   const dirtyRef = React.useRef(false);

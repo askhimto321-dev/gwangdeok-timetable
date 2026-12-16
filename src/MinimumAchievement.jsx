@@ -18,7 +18,7 @@ import {
   Users,
   FileSpreadsheet,
 } from "lucide-react";
-import { isNewUi } from "./uiMode.js";
+import { isNewUi, getUiMode } from "./uiMode.js";
 import WorkRail from "./WorkRail.jsx";
 import DetailHero from "./DetailHero.jsx";
 
@@ -156,6 +156,10 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const [bulkStudentIds,setBulkStudentIds]=useState([]);
   const [bulkStudentQuery,setBulkStudentQuery]=useState("");
   const [bulkNote,setBulkNote]=useState("");
+  const compact = getUiMode()==="light-new";
+  const [route, setRoute] = useState(null);
+  const [view, setView] = useState("prevent");
+  const openPrevention = target => {setRoute({target});setPanelMode("prevent");};
   const [panelMode,setPanelMode]=useState("prevent");
   const [dataSubjectFilter,setDataSubjectFilter]=useState("all");
   const [dataClassFilter,setDataClassFilter]=useState("all");
@@ -291,12 +295,14 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   return <div className="minimum-achievement minimum-dashboard-print-area" style={ui.root}>
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
-      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
+      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:compact&&view==="matrix"?"과목별 현황":compact&&view==="plan"?"추가학습 계획서":"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
       <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button><button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button></div>
     </header>
     {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[
       {label:"최소성취수준",items:[
-        {key:"prevent",label:"출결·예방지도",icon:<CalendarCheck size={18}/>,active:panelMode==="prevent",onClick:()=>setPanelMode("prevent"),badge:new Date()<=new Date("2026-12-18T23:59:59")?{kind:"new",title:"예방지도 출석부가 새로 바뀌었어요"}:null},
+        ...(compact ? [{key:"matrix",label:"과목별 현황",icon:<ListChecks size={18}/>,active:panelMode==="prevent"&&view==="matrix",onClick:()=>openPrevention("matrix")}] : []),
+        {key:"prevent",label:"출결·예방지도",icon:<CalendarCheck size={18}/>,active:panelMode==="prevent"&&view==="prevent",onClick:()=>compact?openPrevention("summary"):setPanelMode("prevent"),badge:new Date()<=new Date("2026-12-18T23:59:59")?{kind:"new",title:"예방지도 출석부가 새로 바뀌었어요"}:null},
+        ...(compact ? [{key:"plan",label:"추가학습 계획서",icon:<BookOpenCheck size={18}/>,active:panelMode==="prevent"&&view==="plan",onClick:()=>openPrevention("plan")}] : []),
         {key:"status",label:"현황 확인",icon:<ShieldCheck size={18}/>,active:panelMode==="status",onClick:()=>setPanelMode("status")},
         {key:"data",label:"데이터 관리",icon:<Database size={18}/>,active:panelMode==="data",onClick:()=>setPanelMode("data")},
       ]},
@@ -306,7 +312,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
       <div style={ui.moduleTabs}><button type="button" onClick={()=>setPanelMode("prevent")} style={{...ui.moduleTab,...(panelMode==="prevent"?ui.moduleTabActive:{})}}><CalendarCheck size={14}/> 출결·예방지도</button><button type="button" onClick={()=>setPanelMode("status")} style={{...ui.moduleTab,...(panelMode==="status"?ui.moduleTabActive:{})}}><ShieldCheck size={14}/> 현황 확인</button><button type="button" onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>{onOpenGradeCalc&&<button type="button" className="minimum-open-gradecalc" title="선생님 ZONE 성적 산출로 이동" onClick={onOpenGradeCalc} style={{...ui.moduleTab,marginLeft:6}}><FileSpreadsheet size={14}/> 성적 산출 ↗</button>}</div>
       <div style={ui.gradeTabs}><span>학년</span>{gradeTabs.map(value=><button key={value} type="button" onClick={()=>setGrade?.(value)} style={{...ui.gradeTab,...(String(grade)===value?ui.gradeTabActive:{})}}>{value}학년</button>)}</div>
     </div>
-    {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance grade={grade} siteDb={db} accounts={accounts} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
+    {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance route={route} onView={setView} grade={grade} siteDb={db} accounts={accounts} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
     {panelMode==="status"&&<>
     {isNewUi()&&!!allWorkspaces.length&&(()=>{const failN=scopedRows.filter(row=>row.overallStatus==="fail").length;const riskN=scopedRows.filter(row=>row.overallStatus==="risk").length;const okPct=scopedRows.length?Math.round(((scopedRows.length-failN-riskN)/scopedRows.length)*100):0;const students=new Set(scopedRows.map(row=>row.sid)).size;
       return <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년 전체`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"

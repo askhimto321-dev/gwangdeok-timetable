@@ -68,8 +68,6 @@ html[data-kd-theme="light-new"] .lnz .kdz-week td.is-now{box-shadow:inset 0 0 0 
   html[data-kd-theme="light-new"] .lnz .lnz-go:hover{background:#004d40;color:#fff}
   html[data-kd-theme="light-new"] .lnz .lnz-calhead button:hover{background:#cde9db}
 }
-@container (max-width:1050px){
-}
 @container (max-width:900px){
   html[data-kd-theme="light-new"] .lnz .lnz-layout{grid-template-columns:1fr;min-height:0}
   html[data-kd-theme="light-new"] .lnz .lnz-agenda{min-height:395px}
@@ -127,25 +125,16 @@ html[data-kd-theme="light-new"] .lnz .lnz-meter progress::-moz-progress-bar {bac
 /* 위에는 선생님이 고른 업무, 아래에는 왼쪽 메뉴와 순서가 같은 세 열. */
 html[data-kd-theme="light-new"] .lnz .lnz-index {display:flex;flex-direction:column;padding:clamp(14px,1.8cqi,24px);gap:clamp(12px,2.2vh,22px);align-self:stretch}
 html[data-kd-theme="light-new"] .lnz .lnz-pin-head {display:flex;align-items:center;gap:6px}
-html[data-kd-theme="light-new"] .lnz .lnz-pin-head h3 {margin-right:auto;display:flex;align-items:center;gap:7px;font-size:18px;letter-spacing:-.04em;font-weight:720}
-html[data-kd-theme="light-new"] .lnz .lnz-pin-head h3 svg {color:#006952;fill:#006952}
 html[data-kd-theme="light-new"] .lnz .lnz-pin-head button {padding:6px 10px;font-size:14px;font-weight:600;color:#355262;border:1px solid #cedade}
 html[data-kd-theme="light-new"] .lnz .lnz-pin-head span {font-size:14px;font-weight:620;color:#006952;margin-right:5px}
 html[data-kd-theme="light-new"] .lnz .lnz-pin-head .lnz-save {background:#006952;color:white}
 html[data-kd-theme="light-new"] .lnz .lnz-pin-head button:disabled, html[data-kd-theme="light-new"] .lnz .lnz-action:disabled {opacity:.48;cursor:default}
-html[data-kd-theme="light-new"] .lnz .lnz-pinned {display:flex;background:#ebf5f1;border-radius:9px;padding:clamp(8px,2vh,18px) 0;color:#104435}
-html[data-kd-theme="light-new"] .lnz .lnz-pinned button {flex:1;display:flex;gap:5px;padding:6px clamp(9px,1.6cqi,19px);border-radius:0;align-items:flex-start;flex-direction:column;word-break:keep-all;overflow-wrap:anywhere}
-html[data-kd-theme="light-new"] .lnz .lnz-pinned button+button {border-left:1px solid #c0dacf}
-html[data-kd-theme="light-new"] .lnz .lnz-pinned button:hover {background:#d6ede5}
-html[data-kd-theme="light-new"] .lnz .lnz-pinned strong {font-size:clamp(17px,1.83cqi,22px);letter-spacing:-.045em;font-weight:730;color:#005540}
-html[data-kd-theme="light-new"] .lnz .lnz-pinned small {color:#406455;font-size:14px;line-height:1.45}
 html[data-kd-theme="light-new"] .lnz .lnz-directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(26%,1fr));gap:clamp(12px,1.9cqi,24px);flex:1;margin-top:5px;align-content:stretch}
 html[data-kd-theme="light-new"] .lnz .lnz-group {display:flex;flex-direction:column}
 html[data-kd-theme="light-new"] .lnz .lnz-group h3 {font-size:15px;color:#47606c;font-weight:670;border-bottom:2px solid #2d4653;padding:0 2px 9px}
 html[data-kd-theme="light-new"] .lnz .lnz-actions {display:grid;grid-template-rows:repeat(4,1fr);flex:1}
 html[data-kd-theme="light-new"] .lnz .lnz-action {justify-content:flex-start;gap:7px;min-height:43px;padding:7px 3px;border-radius:0;font-weight:570;word-break:keep-all;overflow-wrap:anywhere;font-size:clamp(15px,1.56cqi,18px);line-height:1.35;letter-spacing:-.03em;flex-wrap:wrap}
 html[data-kd-theme="light-new"] .lnz .lnz-action+.lnz-action {border-top:1px solid #dce5e9}
-html[data-kd-theme="light-new"] .lnz .lnz-action:not(:disabled):hover, html[data-kd-theme="light-new"] .lnz .lnz-pinned button:hover strong {text-decoration:underline;text-underline-offset:4px}
 html[data-kd-theme="light-new"] .lnz .lnz-order {font-size:13px;border:1px solid #9aadba;min-width:20px;height:20px;border-radius:5px;text-align:center;line-height:18px;font-weight:740}
 html[data-kd-theme="light-new"] .lnz .lnz-action[aria-pressed=true] .lnz-order {background:#006952;border-color:#006952;color:white}
 html[data-kd-theme="light-new"] .lnz .lnz-hint {font-size:15px;line-height:1.6;margin:0;padding:14px 15px;color:#065946;background:#edf6f2;border-radius:7px}
@@ -156,16 +145,81 @@ html[data-kd-theme="light-new"] .lnz .lnz-hint {font-size:15px;line-height:1.6;m
   html[data-kd-theme="light-new"] .lnz .lnz-actions {grid-template-columns:1fr 1fr;grid-template-rows:auto;column-gap:10px}
   html[data-kd-theme="light-new"] .lnz .lnz-action:nth-child(2) {border-top:0}
   html[data-kd-theme="light-new"] .lnz .lnz-action {font-size:15px}
-  html[data-kd-theme="light-new"] .lnz .lnz-pin-head h3 {font-size:16px;gap:4px}
   html[data-kd-theme="light-new"] .lnz .lnz-pin-head button {padding:6px;font-size:13px}
-  html[data-kd-theme="light-new"] .lnz .lnz-pinned {padding:10px 0}
-  html[data-kd-theme="light-new"] .lnz .lnz-pinned button {align-items:center;text-align:center}
-  html[data-kd-theme="light-new"] .lnz .lnz-pinned button strong {font-size:15px}
-  html[data-kd-theme="light-new"] .lnz .lnz-pinned small {display:none}
 }
 @media (min-width:761px) and (max-height:720px) {
   html[data-kd-theme="light-new"] .lnz .lnz-index {padding-block:12px;gap:10px}
-  html[data-kd-theme="light-new"] .lnz .lnz-pinned {padding-block:6px}
   html[data-kd-theme="light-new"] .lnz .lnz-action {min-height:37px}
 }
 
+
+/* V7 업무 보드. 카드와 이번 주 일정을 한 화면에 맞춘다. */
+html[data-kd-theme="light-new"] .lnz .lnz-layout {grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);gap:16px;min-height:0}
+html[data-kd-theme="light-new"] .lnz .lnz-index {border:0;background:transparent;padding:0;gap:10px}
+html[data-kd-theme="light-new"] .lnz .lnz-pin-head button {background:white}
+html[data-kd-theme="light-new"] .lnz .lnz-pin-head button[aria-pressed] {border:0;border-radius:0;padding:7px 10px;background:none;color:#566c7b;font-size:15px}
+html[data-kd-theme="light-new"] .lnz .lnz-pin-head button[aria-pressed=true] {box-shadow:inset 0 -3px var(--z-green);color:var(--z-green);font-weight:730}
+html[data-kd-theme="light-new"] .lnz .lnz-pin-head button:last-child {margin-left:auto}
+html[data-kd-theme="light-new"] .lnz .lnz-directory {padding:20px;border:1px solid var(--z-line);background:white;border-radius:14px}
+html[data-kd-theme="light-new"] .lnz .lnz-pinned {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(128px,calc((100dvh - var(--kdr-top, 64px) - 190px) / 3),224px);gap:14px;align-content:start}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut {--ink:#146c63;--soft:#e7f6f1;display:flex;flex-direction:column;align-items:flex-start;border:1px solid #d2dfe2;background:white;border-radius:14px;padding:clamp(13px,1.7cqi,26px);gap:6px;transition:background-color .15s,border-color .15s,box-shadow .15s}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut:is([data-kind=grades],[data-kind=mock]) {--ink:#235f9b;--soft:#eaf3ff}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut:is([data-kind=volunteer],[data-kind=club]) {--ink:#78579c;--soft:#f4eef9}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut:is([data-kind=placement],[data-kind=contacts]) {--ink:#a26325;--soft:#faf1e8}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut[data-kind=handover] {--ink:#545c9b;--soft:#efeff9}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut[data-kind=planner] {--ink:#28676f;--soft:#e6f4f5}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut:is(:hover,:focus-visible) {border-color:var(--ink);box-shadow:0 3px 14px #18352e0f;background:var(--soft)}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut strong {font-size:clamp(18px,1.84cqi,25px);line-height:1.24;letter-spacing:-.04em;color:#142d3f;font-weight:730;word-break:keep-all}
+html[data-kd-theme="light-new"] .lnz .lnz-shortcut small {font-size:clamp(14px,1.28cqi,17px);color:#526875;word-break:keep-all}
+html[data-kd-theme="light-new"] .lnz .lnz-tile-top {display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:auto;color:var(--ink)}
+html[data-kd-theme="light-new"] .lnz .lnz-tile-icon {display:grid;place-items:center;background:var(--soft);width:clamp(36px,3.35cqi,46px);aspect-ratio:1;border-radius:10px}
+html[data-kd-theme="light-new"] .lnz .lnz-tile-icon svg {width:60%;height:60%}
+html[data-kd-theme="light-new"] .lnz .lnz-month {font-size:14px;font-weight:680;background:#edf3f4;border-radius:6px;padding:4px 7px}
+html[data-kd-theme="light-new"] .lnz .lnz-due {position:relative;isolation:isolate;display:grid;place-items:center;color:#112f3b;font-size:14px;font-weight:730;width:clamp(44px,4.5cqi,58px);aspect-ratio:1;border-radius:50%;background:var(--ink)}
+html[data-kd-theme="light-new"] .lnz .lnz-due:before {content:"";position:absolute;inset:4px;background:white;border-radius:50%;z-index:-1}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda {background:#103b35;border:0;color:#f7fffc;--z-sub:#d4e6e0;--z-line:#39605b;--z-ink:white;--z-green:#b6f0ce;min-height:420px}
+html[data-kd-theme="light-new"] .lnz .lnz-calendar {background:none;color:white;padding:clamp(15px,1.6cqi,24px)}
+html[data-kd-theme="light-new"] .lnz .lnz-calhead button, html[data-kd-theme="light-new"] .lnz .lnz-week li {color:#dcf1e8}
+html[data-kd-theme="light-new"] .lnz .lnz-week {margin-top:14px}
+html[data-kd-theme="light-new"] .lnz .lnz-week li {gap:4px;padding:9px 0}
+html[data-kd-theme="light-new"] .lnz .lnz-week li[aria-current], html[data-kd-theme="light-new"] .lnz .lnz-go {background:#baf1d4;color:#063e30}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-tabs button {font-size:14px;gap:4px}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-feed {min-height:180px;padding-inline:clamp(14px,1.4cqi,20px)}
+html[data-kd-theme="light-new"] .lnz .lnz-entry {padding-block:16px}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-entry small, html[data-kd-theme="light-new"] .lnz .lnz-meter, html[data-kd-theme="light-new"] .lnz .lnz-subdue {color:#d2e8df}
+html[data-kd-theme="light-new"] .lnz .lnz-meter progress {accent-color:#99e0bc}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-tag {background:#ffffff1c;color:#effff5}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-tag[data-urgent=true] {background:#fff0d4;color:#8c370a}
+html[data-kd-theme="light-new"] .lnz .lnz-recent {color:#d6f2e4;background:#0b302b}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-steps button {background:#174c43;color:white;border-color:#5c8479;min-width:0}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-steps button[aria-current], html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-go:hover {background:#c6f6dd;color:#063e30}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-results button {background:#ffffff15;color:white}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda button:hover:not(.lnz-go) {background:#ffffff20;color:white}
+html[data-kd-theme="light-new"] .lnz .lnz-agenda button:focus-visible {outline-color:#cafad7}
+@container(min-width:746px){
+  html[data-kd-theme="light-new"] .lnz .lnz-index {min-height:clamp(440px,calc(100dvh - var(--kdr-top,64px) - 130px),744px)}
+  html[data-kd-theme="light-new"] .lnz .lnz-agenda {height:100%;max-height:clamp(440px,calc(100dvh - var(--kdr-top,64px) - 112px),750px)}
+  html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-feed {flex:1 1 0;max-height:none}
+}
+@container(max-width:745px){
+  html[data-kd-theme="light-new"] .lnz .lnz-layout {grid-template-columns:1fr}
+  html[data-kd-theme="light-new"] .lnz .lnz-pinned {gap:8px;grid-auto-rows:minmax(114px,auto)}
+  html[data-kd-theme="light-new"] .lnz .lnz-shortcut {padding:12px;gap:3px}
+  html[data-kd-theme="light-new"] .lnz .lnz-shortcut strong {font-size:16px}
+  html[data-kd-theme="light-new"] .lnz .lnz-shortcut small {font-size:13px}
+  html[data-kd-theme="light-new"] .lnz .lnz-due {width:38px;font-size:12px}
+  html[data-kd-theme="light-new"] .lnz .lnz-directory {padding:12px}
+  html[data-kd-theme="light-new"] .lnz .lnz-agenda {min-height:320px}
+  html[data-kd-theme="light-new"] .lnz .lnz-agenda .lnz-feed {flex:auto;max-height:390px}
+  html[data-kd-theme="light-new"] .lnz .lnz-head .lnz-date {display:none}
+  html[data-kd-theme="light-new"] .lnz .lnz-head {flex-wrap:wrap}
+  html[data-kd-theme="light-new"] .lnz .lnz-head button {margin-left:auto}
+  html[data-kd-theme="light-new"] .lnz .lnz-head button+button {margin-left:0}
+  html[data-kd-theme="light-new"] .lnz .lnz-pin-head button[aria-pressed] {font-size:14px}
+}
+@container(max-width:395px){
+  html[data-kd-theme="light-new"] .lnz .lnz-head>span {display:none}
+  html[data-kd-theme="light-new"] .lnz .lnz-tile-icon {width:31px}
+  html[data-kd-theme="light-new"] .lnz .lnz-head button {font-size:13px;padding-inline:6px}
+  html[data-kd-theme="light-new"] .lnz .lnz-index .lnz-pin-head button {padding-inline:6px}
+}

@@ -3915,7 +3915,7 @@ export function NaviResultTable({ initialOpenKey = "", rows = [], convertedGrade
   const [openKey, setOpenKey] = useState(initialOpenKey || "");
   const order = ["상향", "소신", "적정", "안정", "하향"];
   const light=useLightCollege();
-  const compare=useCollegeCompare(`${cutoffBasis}:${convertedGrade}`);
+  const compare=useCollegeCompare(`${cutoffBasis}:${convertedGrade}:${JSON.stringify(mockGrades)}`);
   return <>{light && compare.actions}
     {light && compare.grid || <div style={{ overflowX: "auto", borderRadius: 18, border: "1px solid var(--kdn-line)", background: "var(--kdn-surface)" }}>
     <table className={light ? "ln-navi-list" : undefined} style={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 14.5 }}>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import NeisRecordHelper from "./NeisRecordHelper.jsx";
+import { getUiMode } from "./uiMode.js";
 import { useIsMobile } from "./useMobile.js";
 import {
   Upload, Search, Copy, ExternalLink, UsersRound, BookOpenCheck, ClipboardCheck,
@@ -765,6 +766,17 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
       && (!q || item.sid.includes(q) || item.name.toLowerCase().includes(q) || formatPhone(item.studentPhone).includes(q) || formatPhone(item.guardianPhone).includes(q) || item.enrollmentStatus.includes(q) || roleValue(item).includes(q))
     ).sort((a,b) => Number(a.sid) - Number(b.sid) || Number(a.classNumber) - Number(b.classNumber) || Number(a.number) - Number(b.number));
   }, [contacts, effectiveClass, query, roleFilter, leadershipDraft]);
+  // 화면에서만 명단을 나누고 전체 선택, 복사와 인쇄는 기존 조회 범위를 유지한다.
+  const compact = getUiMode() === "light-new";
+  const [pageIndex, setPageIndex] = useState(0);
+  const pageSize = mobile ? 5 : 8;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const page = Math.min(pageIndex, pageCount - 1);
+  const offset = page * pageSize;
+  const visibleRows = compact ? filtered.slice(offset, offset + pageSize) : filtered;
+  const tableRef = useRef(null);
+  useEffect(() => { setPageIndex(0); }, [effectiveClass, query, roleFilter, mobile]);
+  useEffect(() => { if (compact && tableRef.current) tableRef.current.scrollTop = 0; }, [compact, page, effectiveClass, query, roleFilter]);
   const selectedRows = contacts.filter(item => selected.includes(item.sid));
   const toggle = sid => setSelected(prev => prev.includes(sid) ? prev.filter(value=>value!==sid) : [...prev,sid]);
   const copySelectedGuardians = async () => {
@@ -868,17 +880,17 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
     if (ok) cancelEdit();
   };
   const renderEditorCells = () => <>
-    <td><span className="gdt-muted">신규</span></td>
-    <td><input className="mini" value={editRow.classNumber ?? ""} onChange={event=>setEditRow({...editRow,classNumber:event.target.value})}/></td>
-    <td><input className="mini" value={editRow.number ?? ""} onChange={event=>setEditRow({...editRow,number:event.target.value})}/></td>
-    <td><input value={editRow.sid} onChange={event=>setEditRow({...editRow,sid:event.target.value})} placeholder="20101"/></td>
-    <td><input value={editRow.name} onChange={event=>setEditRow({...editRow,name:event.target.value})} placeholder="성명"/></td>
-    <td><select value={editRow.enrollmentStatus || "재학"} onChange={event=>setEditRow({...editRow,enrollmentStatus:event.target.value})}>{ACADEMIC_STATUS_OPTIONS.map(value=><option key={value}>{value}</option>)}</select></td>
-    <td><select value={editRow.leadershipRole || "없음"} onChange={event=>setEditRow({...editRow,leadershipRole:event.target.value})}>{leadershipOptionsFor(editRow.leadershipRole).map(value=><option key={value} value={value}>{leadershipRoleOptionLabel(value)}</option>)}</select></td>
-    <td><input value={formatPhone(editRow.studentPhone)} onChange={event=>setEditRow({...editRow,studentPhone:event.target.value})} placeholder="학생 연락처"/></td>
-    <td><input value={formatPhone(editRow.guardianPhone)} onChange={event=>setEditRow({...editRow,guardianPhone:event.target.value})} placeholder="보호자 연락처"/></td>
-    <td className="gdt-note"><textarea value={editRow.note || ""} onChange={event=>setEditRow({...editRow,note:event.target.value})} placeholder="비고"/></td>
-    <td><div className="gdt-edit-actions"><button type="button" onClick={saveEdit}><Save size={12}/>저장</button><button type="button" onClick={cancelEdit}><X size={12}/></button></div></td>
+    <td data-title="신규"><span className="gdt-muted">신규</span></td>
+    <td data-title="반"><input aria-label="반" className="mini" value={editRow.classNumber ?? ""} onChange={event=>setEditRow({...editRow,classNumber:event.target.value})}/></td>
+    <td data-title="번호"><input aria-label="번호" className="mini" value={editRow.number ?? ""} onChange={event=>setEditRow({...editRow,number:event.target.value})}/></td>
+    <td data-title="학번"><input aria-label="학번" value={editRow.sid} onChange={event=>setEditRow({...editRow,sid:event.target.value})} placeholder="20101"/></td>
+    <td data-title="성명"><input aria-label="성명" value={editRow.name} onChange={event=>setEditRow({...editRow,name:event.target.value})} placeholder="성명"/></td>
+    <td data-title="학적"><select aria-label="학적" value={editRow.enrollmentStatus || "재학"} onChange={event=>setEditRow({...editRow,enrollmentStatus:event.target.value})}>{ACADEMIC_STATUS_OPTIONS.map(value=><option key={value}>{value}</option>)}</select></td>
+    <td data-title="학급·학생 자치"><select aria-label="학급·학생 자치" value={editRow.leadershipRole || "없음"} onChange={event=>setEditRow({...editRow,leadershipRole:event.target.value})}>{leadershipOptionsFor(editRow.leadershipRole).map(value=><option key={value} value={value}>{leadershipRoleOptionLabel(value)}</option>)}</select></td>
+    <td data-title="학생 연락처"><input aria-label="학생 연락처" value={formatPhone(editRow.studentPhone)} onChange={event=>setEditRow({...editRow,studentPhone:event.target.value})} placeholder="학생 연락처"/></td>
+    <td data-title="보호자 연락처"><input aria-label="보호자 연락처" value={formatPhone(editRow.guardianPhone)} onChange={event=>setEditRow({...editRow,guardianPhone:event.target.value})} placeholder="보호자 연락처"/></td>
+    <td data-title="비고" className="gdt-note"><textarea aria-label="비고" value={editRow.note || ""} onChange={event=>setEditRow({...editRow,note:event.target.value})} placeholder="비고"/></td>
+    <td><div className="gdt-edit-actions"><button type="button" onClick={saveEdit}><Save size={12}/>저장</button><button type="button" aria-label="추가 취소" onClick={cancelEdit}><X size={12}/></button></div></td>
   </>;
   if (!canViewAll && !lockedClass) return <EmptyState title="담임 학급이 지정되지 않았습니다." description="내 정보 수정 또는 관리자 계정관리에서 담당 학급을 먼저 지정해주세요."/>;
   return <div className="gdt-contact-workspace">
@@ -888,7 +900,10 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
       <div className="acts"><button type="button" onClick={startAdd} disabled={Boolean(editingSid)}><UsersRound size={15}/>학생 추가</button><button type="button" onClick={printContacts}><Printer size={15}/>인쇄·PDF</button><a href={IAM_TEACHER_URL} target="_blank" rel="noreferrer"><ExternalLink size={15}/>아이엠티처</a></div>
     </header>
     <section className="gdx-filter">
-      <label className="gdx-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="학번·이름·전화번호·학적·자치 역할로 찾기"/></label>
+      {compact && canViewAll && <select className="gdx-class" aria-label="학급 선택" value={classFilter} onChange={e=>{setClassFilter(e.target.value);setSelected([])}}>
+        <option value="전체">전체 학급</option>{classes.map(c=><option key={c} value={c}>{c}반</option>)}
+      </select>}
+      <label className="gdx-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} aria-label="학번·이름·전화번호·학적·자치 역할로 찾기" placeholder={compact ? "학번·이름·연락처 검색" : "학번·이름·전화번호·학적·자치 역할로 찾기"}/></label>
       <select className="gdx-select" value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setSelected([])}} aria-label="학기별 학급·학생 자치 필터">{LEADERSHIP_ROLE_FILTERS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
       {canViewAll && <div className="gdx-pills" role="tablist" aria-label="학급 선택"><button type="button" className={classFilter==="전체"?"is-on":""} onClick={()=>{setClassFilter("전체");setSelected([])}}>전체</button>{classes.map(value=><button key={value} type="button" className={classFilter===value?"is-on":""} onClick={()=>{setClassFilter(value);setSelected([])}}>{value}반</button>)}</div>}
       {!canViewAll && lockedClass && <span className="gdx-lock">{lockedClass}반 (담임 학급)</span>}
@@ -899,14 +914,14 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
         <button type="button" onClick={saveRoleDraft} disabled={!dirtyRoleCount}><Save size={14}/>임시 저장{dirtyRoleCount ? ` ${dirtyRoleCount}` : ""}</button><button type="button" className="pri" onClick={applyRoleDraft} disabled={!dirtyRoleCount}><Save size={14}/>학교 자료에 저장{dirtyRoleCount ? ` ${dirtyRoleCount}` : ""}</button></div>
       {roleFilter !== "전체" && <small className="note">필터: {LEADERSHIP_ROLE_FILTERS.find(([value])=>value===roleFilter)?.[1]}</small>}
     </section>
-    {mobile ? <MobileContactList items={filtered}/> : <>
-    <div className="gdt-table-wrap"><table className="gdt-table contacts"><thead><tr><th>선택</th><th>반</th><th>번호</th><th>학번</th><th>성명</th><th>학적</th><th>학급/학생 자치</th><th>학생 연락처</th><th>보호자 연락처</th><th>비고</th><th>수정</th></tr></thead><tbody>
+    {mobile && !(compact && editingSid === "__new__") ? <MobileContactList items={visibleRows}/> : <>
+    <div ref={tableRef} className="gdt-table-wrap"><table className="gdt-table contacts"><thead><tr><th>선택</th><th>반</th><th>번호</th><th>학번</th><th>성명</th><th>학적</th><th>학급/학생 자치</th><th>학생 연락처</th><th>보호자 연락처</th><th>비고</th><th>수정</th></tr></thead><tbody>
       {editingSid === "__new__" && editRow && <tr className="editing add-row">{renderEditorCells()}</tr>}
-      {filtered.map(item => {
+      {!(mobile && compact) && visibleRows.map(item => {
         const editing = editingSid === item.sid && editRow;
-        return <tr key={item.sid} className={editing ? "editing" : ""}>
+        return <tr key={item.sid} className={editing ? "editing" : compact && selected.includes(item.sid) ? "gdx-picked" : ""}>
           {editing ? <>
-            <td><input type="checkbox" checked={selected.includes(item.sid)} onChange={()=>toggle(item.sid)}/></td>
+            <td><input type="checkbox" aria-label={`${item.name} ${item.sid} 선택`} checked={selected.includes(item.sid)} onChange={()=>toggle(item.sid)}/></td>
             <td><input className="mini" value={editRow.classNumber ?? ""} onChange={event=>setEditRow({...editRow,classNumber:event.target.value})}/></td>
             <td><input className="mini" value={editRow.number ?? ""} onChange={event=>setEditRow({...editRow,number:event.target.value})}/></td>
             <td><input value={editRow.sid} onChange={event=>setEditRow({...editRow,sid:event.target.value})}/></td>
@@ -918,18 +933,28 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
             <td className="gdt-note"><textarea value={editRow.note || ""} onChange={event=>setEditRow({...editRow,note:event.target.value})}/></td>
             <td><div className="gdt-edit-actions"><button type="button" onClick={saveEdit}><Save size={12}/>저장</button><button type="button" onClick={cancelEdit}><X size={12}/></button></div></td>
           </> : <>
-            <td><input type="checkbox" checked={selected.includes(item.sid)} onChange={()=>toggle(item.sid)}/></td>
+            <td><input type="checkbox" aria-label={`${item.name} ${item.sid} 선택`} checked={selected.includes(item.sid)} onChange={()=>toggle(item.sid)}/></td>
             <td><b>{item.classNumber}반</b></td><td><b>{item.number}번</b></td><td>{item.sid}</td><td><strong>{item.name}</strong></td>
             <td><span className={`gdt-academic-status ${item.enrollmentStatus}`}>{item.enrollmentStatus}</span></td>
             <td><select className={`gdt-role-select ${leadershipRoleTone(roleValue(item))}`} value={roleValue(item)} onChange={event=>setRoleValue(item.sid,event.target.value)}>{leadershipOptionsFor(roleValue(item)).map(value=><option key={value} value={value}>{leadershipRoleOptionLabel(value)}</option>)}</select></td>
             <td><ContactCell value={item.studentPhone} label="학생" showToast={showToast}/></td>
             <td><ContactCell value={item.guardianPhone} label="보호자" showToast={showToast}/></td>
             <td className="gdt-note">{item.note || "-"}</td>
-            <td><button type="button" className="gdt-icon-button" onClick={()=>startEdit(item)} disabled={Boolean(editingSid)}><Pencil size={13}/></button></td>
+            <td><button type="button" className="gdt-icon-button" aria-label={`${item.name} 연락처 수정`} onClick={()=>startEdit(item)} disabled={Boolean(editingSid)}><Pencil size={13}/></button></td>
           </>}
         </tr>;
       })}
     </tbody></table></div></>}
+    {compact && !(mobile && editingSid === "__new__") && <footer className="gdx-pages">
+      <span>{mobile ? "" : "연락처 일부 가림"}</span>
+      <strong aria-live="polite">{filtered.length ? `${offset + 1} – ${offset + visibleRows.length} / ${filtered.length}명` : "검색 결과 없음"}</strong>
+      {pageCount > 1 && <nav aria-label="연락망 페이지">
+        <button type="button" aria-label="이전 페이지" disabled={!page || !!editingSid} onClick={()=>setPageIndex(page - 1)}>‹</button>
+        {Array.from({length: Math.min(5, pageCount)}, (_, i) => i + Math.min(Math.max(0,page - 2), Math.max(0,pageCount - 5))).map(i =>
+          <button key={i} type="button" aria-current={i === page ? "page" : undefined} disabled={!!editingSid} onClick={()=>setPageIndex(i)}>{i+1}</button>)}
+        <button type="button" aria-label="다음 페이지" disabled={page + 1 >= pageCount || !!editingSid} onClick={()=>setPageIndex(page + 1)}>›</button>
+      </nav>}
+    </footer>}
   </div>;
 }
 
@@ -962,7 +987,7 @@ function MobileContactList({ items }) {
 function ContactCell({ value, label, showToast }) {
   const formatted = formatPhone(value);
   if (!formatted) return <span className="gdt-muted">미등록</span>;
-  return <div className="gdt-contact-cell"><span>{formatted}</span><button type="button" title={`${label} 연락처 복사`} onClick={async()=>{await copyText(formatted);showToast(`${label} 연락처를 복사했습니다.`,"success")}}><Copy size={11}/></button></div>;
+  return <div className="gdt-contact-cell"><span>{getUiMode() === "light-new" ? maskPhone(value) : formatted}</span><button type="button" title={`${label} 연락처 복사`} onClick={async()=>{await copyText(formatted);showToast(`${label} 연락처를 복사했습니다.`,"success")}}><Copy size={11}/></button></div>;
 }
 
 function RecordsWorkspace({ data, showToast, canManage, onUpdateData, section = "" }) {

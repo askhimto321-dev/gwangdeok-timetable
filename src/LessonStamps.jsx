@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import DetailHero from "./DetailHero.jsx";
+import { getUiMode } from "./uiMode.js";
 import { sessionClosed, sessionClosingRevision, withClosingVersions, closingRevision, canApplyOp, CHECK_STATES, checkLabel, parseSlotLines, templateOp, unitGroup, bigUnitName, looksSwapped, slotName, slotGroups, booksForAssignment, emptyBook, normalizeBook, sessionsAsc, sessionHeld, stampStats, stampScore, stampMax, itemScore, itemMax, totalFor, totalMax, nextMark, markOf, markAt, markBy, applyOp, nextSessionFor, periodAt, localIso, presetPortfolio, PERIOD_TIMES, MATH_UNITS, ITEM_TEMPLATES } from "./lessonStamps.js";
 
 const storeKey = id => `kd_stamps__${id}`;
@@ -389,8 +390,15 @@ function StampTab({ wide, readOnly, book, meta, act, who, sessionId, setSessionI
   const current = asc.find(s => s.id === sessionId) || started.filter(s => !s.date || s.date <= today).pop() || started[started.length - 1] || asc[0] || null;
   const pos = current ? asc.findIndex(s => s.id === current.id) : -1;
   const go = d => { const next = asc[pos + d]; if (next) setSessionId(next.id); };
-  const [view, setView] = useState(() => { try { return localStorage.getItem("kd_stamps_view") || "list"; } catch { return "list"; } });
-  useEffect(() => { try { localStorage.setItem("kd_stamps_view", view); } catch { /* 무시 */ } }, [view]);
+  // A new desktop book opens on the full board. Remember only explicit view choices.
+  const [preferred, chooseView] = useState(() => { try { return localStorage.getItem("kd_stamps_view"); } catch { return null; } });
+  const lightNew = getUiMode() === "light-new";
+  const view = preferred || (lightNew && wide && asc.length ? "board" : "list");
+  const fullBoard = lightNew && wide && view === "board";
+  const setView = value => {
+    chooseView(value);
+    try { localStorage.setItem("kd_stamps_view", value); } catch { /* optional preference */ }
+  };
   const nowPeriod = periodAt(new Date());
   const startToday = () => {
     const now = new Date();
@@ -418,8 +426,8 @@ function StampTab({ wide, readOnly, book, meta, act, who, sessionId, setSessionI
     : current ? <RollView wide={wide} book={book} meta={meta} act={act} who={who} session={current} index={indexOf(current.id)} readOnly={currentLocked} />
     : <div className="ls-card"><div className="ls-note">{readOnly ? "아직 이 반의 수업 기록이 없어요." : "‘오늘 수업 시작’을 누르면 날짜는 오늘, 교시는 지금 시각으로 들어가고 바로 도장을 찍을 수 있어요."}</div></div>;
 
-  if (wide) return <div className="ls-pc">
-    <aside className="ls-card ls-side">
+  if (wide) return <div className={fullBoard ? "ls-pc ls-full-board" : "ls-pc"}>
+    {!fullBoard && <aside className="ls-card ls-side">
       {startButton}
       <div className="ls-side-btns">{bulkButton}{editButton}</div>
       <div className="ls-side-title">수업 기록 <small>{started.length}회</small></div>
@@ -427,14 +435,15 @@ function StampTab({ wide, readOnly, book, meta, act, who, sessionId, setSessionI
       <ul>{started.slice().reverse().map(s => { const m = book.marks?.[s.id] || {}; const stamped = Object.values(m).filter(v => markOf(v) === "stamp").length; return <li key={s.id}><button type="button" data-kdn-bare className={current?.id === s.id && view === "list" ? "is-on" : ""} onClick={() => { setSessionId(s.id); setView("list"); }}>
         <b>{sessionName(s, indexOf(s.id))}</b><small>{s.date ? dayLabel(s.date) : "날짜 없음"}{s.period ? ` ${s.period}교시` : ""}</small><em>{stamped}/{meta.students.length}</em>
       </button></li>; })}</ul>
-    </aside>
+    </aside>}
     <section className="ls-main">
       <div className="ls-card ls-mainhead">
         <button type="button" data-kdn-bare className="ls-arrow" disabled={pos <= 0} onClick={() => go(-1)} aria-label="이전 수업"><ChevronLeft size={18} /></button>
         {curTitle}
         <button type="button" data-kdn-bare className="ls-arrow" disabled={pos < 0 || pos >= asc.length - 1} onClick={() => go(1)} aria-label="다음 수업"><ChevronRight size={18} /></button>
         {viewToggle}
-        {strip && <div className="ls-strip-row">{strip}</div>}
+        {fullBoard && <div className="ls-board-actions">{editButton}{startButton}</div>}
+        {!fullBoard && strip && <div className="ls-strip-row">{strip}</div>}
       </div>
       {body}
     </section>
@@ -517,7 +526,7 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
       {allUnits.map(u => <button key={u} type="button" data-kdn-bare className={filterOn && unitFilter === u ? "is-on" : ""} onClick={() => setUnitFilter(u)}>{u} <small>{allSessions.filter(x => unitGroup(x.unit) === u).length}</small></button>)}
       {noneCount > 0 && <button type="button" data-kdn-bare className={filterOn && unitFilter === "__none" ? "is-on" : ""} onClick={() => setUnitFilter("__none")}>단원 없음 <small>{noneCount}</small></button>}
     </div>}
-    <div className="ls-table-wrap ls-board-wrap"><table className="ls-table ls-board">
+    <div className="ls-table-wrap ls-board-wrap" tabIndex={0} role="region" aria-label="학생별 차시 도장판"><table className="ls-table ls-board">
       <thead>
         {hasUnits && <tr className="ls-unitrow"><th className="sticky c1" rowSpan={2}>이름</th>{groups.map((g, gi) => <th key={gi} colSpan={g.items.length} className="ls-unit">{g.unit || "단원 없음"}</th>)}<th colSpan={units.length + 1} className="ls-unit sum">단원별 도장</th></tr>}
         <tr>{!hasUnits && <th className="sticky c1">이름</th>}
@@ -526,7 +535,7 @@ function BoardView({ readOnly, book, meta, act, who, current, onPick, onOpenSett
         <th>도장률</th></tr></thead>
       <tbody>{meta.students.map((st, ri) => { const stat = stampStats(book, st.sid); return <tr key={st.sid} className={ri % 2 ? "odd" : ""}>
         <td className="sticky c1"><span className="no">{seatOf(meta, st)}</span><b>{st.name}</b></td>
-        {sessions.map((s, i) => { const value = book.marks?.[s.id]?.[st.sid]; const state = markOf(value); const late = isLate(s, value); return <td key={s.id} className={`ls-bcell ${groupStart.has(s.id) ? "gstart" : ""}`}>
+        {sessions.map((s, i) => { const value = book.marks?.[s.id]?.[st.sid]; const state = markOf(value); const late = isLate(s, value); return <td key={s.id} data-current={current?.id === s.id || undefined} className={`ls-bcell ${groupStart.has(s.id) ? "gstart" : ""}`}>
           <button type="button" data-kdn-bare className={`${state ? `is-${state}` : ""} ${late ? "is-late" : ""}`} disabled={readOnly || sessionClosed(book, s.id)} onClick={() => tap(s, st.sid)} title={markTitle(st, s, value, i)} aria-label={markTitle(st, s, value, i)}>
             {state === "stamp" ? "●" : state === "absent" ? "결" : ""}{showTime && state && markAt(value) ? <small>{shortDay(stampDay(markAt(value)))}</small> : null}
           </button></td>; })}

@@ -1,6 +1,8 @@
 // 새 UI 상담 화면 상단: 학생 요약 카드와 수시 지원 구성 6칸 패널.
 // 값은 Grades.jsx가 이미 계산한 상담용 학생 정보(susiNaviStudent)와 지원 구성 저장소를 그대로 씁니다.
 import React from "react";
+import { getUiMode } from "./uiMode.js";
+import { ChevronDown } from "lucide-react";
 import { loadSupportPlan, subscribeSupportPlanChanges } from "./supportPlanStore.js";
 
 const PLAN_LIMIT = 6;
@@ -65,6 +67,8 @@ export function CounselStudentSummary(props) {
 
 // 시안 B: 진한 리포트 머리 + 9등급 눈금 위 학생 위치 + 아래 한 줄 지표. 색은 uiMode.js의 .kdn-sumb 규칙이 정합니다.
 function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade }) {
+  const lightNew = getUiMode() === "light-new";
+  const [expanded, setExpanded] = React.useState(false);
   const groups = student.grade5ByGroup || {};
   const isFiveScale = student.gradeSystem !== 9;
   const total = groups.전교과 ?? student.grade5;
@@ -77,7 +81,18 @@ function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount,
   const mock = student.latestMockSums;
   const methodText = !isFiveScale ? "9등급제 성적" : naviGrade?.method === "statistical" ? `통계 기반 Beta · ${naviGrade.group || "전교과"}` : "기존 환산 2×내신−1";
   return (
-    <section className="kdn-sumb" aria-label="학생 요약">
+    <section className="kdn-sumb" aria-label="학생 요약" data-compact={lightNew && !expanded || undefined}>
+      {lightNew && <div className="ln-summary-line no-print">
+        <b>{student.name || "이름 미등록"} <span>{student.sid}</span></b>
+        <span>전교과 <strong>{fmt(total)}</strong> <small>{isFiveScale ? "5등급제" : "9등급제"}</small></span>
+        {isFiveScale && <span title={methodText}>9등급 환산 <strong>{ok(grade9) ? fmt(grade9) : "–"}</strong></span>}
+        <span className="ln-extra">3합 <strong>{mock?.sum3 ?? "–"}</strong></span>
+        <span className="ln-extra">관심 대학 <strong>{favoriteCount}</strong></span>
+        {onOpenPlan && <button type="button" data-kdn-bare onClick={onOpenPlan}>수시 지원 {planCount ?? 0}/{PLAN_LIMIT}</button>}
+        <button type="button" data-kdn-bare aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+          {expanded ? "요약 접기" : "상세 보기"}<ChevronDown size={15}/>
+        </button>
+      </div>}
       <div className="kdn-sumb-top">
         <div className="kdn-sumb-id">
           <span className="kdn-sumb-eyebrow">학생 성적 리포트 · 상담</span>

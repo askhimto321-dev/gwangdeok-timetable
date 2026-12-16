@@ -20,6 +20,12 @@ export function CampusFlight() {
 }
 
 export function CampusLoading({ done, total }) {
+  const [stalled, setStalled] = React.useState(false);
+  React.useEffect(()=>{
+    setStalled(false);
+    const timeout = setTimeout(()=>setStalled(true),12000);
+    return ()=>clearTimeout(timeout);
+  }, [done,total]);
   const count = Math.max(0, Math.min(done, total));
   return <main className="ln-start" role="status" aria-live="polite">
     <div className="ln-start-brand"><CampusMark inverse /><b>KDTIME</b><span>광덕고등학교</span></div>
@@ -30,6 +36,7 @@ export function CampusLoading({ done, total }) {
       <div className="ln-progress" aria-hidden="true">
         {Array.from({ length: total }, (_, i) => <i key={i} className={i < count ? "done" : i === count ? "active" : undefined} />)}
       </div>
+      {stalled && <div className="ln-delay">연결이 지연되고 있습니다. <button type="button" onClick={()=>window.location.reload()}>다시 시도</button></div>}
     </section>
   </main>;
 }
