@@ -13,7 +13,7 @@ const dayNumber = time => {
   return d.getMonth()+1 + "." + d.getDate() + "(" + week[d.getDay()] + ")";
 };
 const calendar = () => fireOverlay("kd:calendar");
-const search = () => fireOverlay("kd:search");
+const search = () => fireOverlay("kd:search", { tab: "student" });
 function dueItems(events, now, exam, examZone, onOpenRecords) {
   const window = recordWindow(now);
   const items = events.map(e => ({title:e.label, days:e.days, date:e.start, end:e.end, open:calendar}));
@@ -100,7 +100,7 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
       </section>
       <nav aria-label="업무 바로가기" className="ln-home-box ln-home-tools">
         <div className="ln-home-title"><h2>업무 바로가기</h2>
-          {canSearch && <button type="button" onClick={search}><Search size={15}/> 학생·메뉴 찾기</button>}
+          {canSearch && <button type="button" onClick={search}><Search size={15}/> 최근 학생·검색</button>}
         </div>
         <div className="ln-home-links">{quick.map(s=><button type="button" data-kdn-bare key={s.key} onClick={s.onClick}
           data-exam={exam && examZone.includes(s) ? true : undefined}>{s.icon}{s.title}<ChevronRight size={15} aria-hidden="true"/></button>)}

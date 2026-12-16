@@ -288,8 +288,13 @@ html[data-kd-theme="light-new"] .v7-accounts {display:grid;grid-template-columns
 html[data-kd-theme="light-new"] .kdn-app[data-ln-view="class"] .v7-accounts table.v7-grid tr>th {background:#e4f3ef!important;color:#15453e!important}
 html[data-kd-theme="light-new"] .kdn-app[data-ln-view="class"] .v7-accounts table.v7-grid tr>:is(th,td) {padding:6px 4px!important;height:clamp(41px,calc((100dvh - 345px)/8),76px);white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 html[data-kd-theme="light-new"] .v7-matrix {padding:12px 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>:is(th,td) {height:clamp(31px,calc((100dvh - 380px)/11),53px);padding:5px 7px!important}
-html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>th:nth-last-child(-n+2) {background:#fff0de!important;color:#81490e!important}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid {table-layout:fixed!important;min-width:calc(272px + 52px * var(--subject-count))!important}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>:is(th,td) {height:clamp(31px,calc((100dvh - 380px)/11),53px);padding:5px 4px!important;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid th:first-child {width:62px}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid th:nth-child(2) {width:86px}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>:nth-child(2) {position:sticky;left:0;box-shadow:1px 0 #bccfda}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid td button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>th:nth-last-child(-n+2) {width:62px;background:#fff0de!important;color:#81490e!important}
 html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>td:nth-last-child(-n+2) {font-weight:750}
 html[data-kd-theme="light-new"] .v7-matrix table.v7-grid td button {border:0;background:none;color:#152e44;font:inherit;font-weight:700;padding:0;cursor:pointer}
 html[data-kd-theme="light-new"] .v7-matrix table.v7-grid td button:hover {color:#006950;text-decoration:underline}
@@ -377,7 +382,6 @@ html[data-kd-theme="light-new"] .ln-compare[data-panel]>section:first-child>div:
   html[data-kd-theme="light-new"] .v7-matrix .v7-legend {gap:2px}
   html[data-kd-theme="light-new"] .v7-matrix .v7-legend b {font-size:12px;padding-inline:5px}
   html[data-kd-theme="light-new"] .v7-matrix .v7-scroll::before {content:"좌우로 밀어 전체 보기 ↔";display:block;position:sticky;left:0;width:max-content;color:#506777;font-size:12px;margin-bottom:6px}
-  html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>:nth-child(2) {position:sticky;left:0;box-shadow:1px 0 #bccfda}
 }
 html[data-kd-theme="light-new"] [data-scale="9"] [data-score="4"], html[data-kd-theme="light-new"] [data-scale="9"] [data-score="5"] {--v7-bg:#f1f4f8;--v7-fg:#3e536a}
 html[data-kd-theme="light-new"] [data-scale="9"] :is([data-score="6"],[data-score="7"]) {--v7-bg:#fff1d9;--v7-fg:#914a08}

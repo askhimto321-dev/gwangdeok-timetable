@@ -1,5 +1,6 @@
 // 성적 산출 결과 인쇄: 인쇄할 항목을 골라 A4 세로 한 장(넘치면 여러 장)으로 깔끔하게 뽑습니다.
 // 화면 스타일(다크 모드 포함)을 가져가지 않고, 인쇄 전용 밝은 스타일만 써서 어느 화면에서 눌러도 같은 모양이 나옵니다.
+import { scoreBins } from "./scoreBins.js";
 import React from "react";
 import { Printer, X } from "lucide-react";
 import { sortPrintRows } from "./gradePrintOrder.js";
@@ -122,12 +123,12 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   const st = statsOf(scored.map(p => p.score));
   const digits = combined ? 2 : 1;
   const parts = [];
-  if (items.summary) parts.push(`<section style="--c:#c2410c"><h2>요약 지표</h2><table class="kpi" style="--h:#fff1e8"><thead><tr><th>산출 인원</th><th>평균</th><th>중앙값</th><th>표준편차</th><th>최고</th><th>최저</th></tr></thead><tbody><tr><td>${st.count}명</td><td>${fmt(st.mean, 1)}</td><td>${fmt(st.median, 1)}</td><td>${fmt(st.sd, 1)}</td><td>${fmt(st.max, digits)}</td><td>${fmt(st.min, digits)}</td></tr></tbody></table></section>`);
+  if (items.summary) parts.push(`<section style="--c:#006451"><h2>요약 지표</h2><table class="kpi" style="--h:#e9f5f1"><thead><tr><th>산출 인원</th><th>평균</th><th>중앙값</th><th>표준편차</th><th>최고</th><th>최저</th></tr></thead><tbody><tr><td>${st.count}명</td><td>${fmt(st.mean, digits)}</td><td>${fmt(st.median, digits)}</td><td>${fmt(st.sd, 1)}</td><td>${fmt(st.max, digits)}</td><td>${fmt(st.min, digits)}</td></tr></tbody></table></section>`);
   if (items.cutoffs) {
     const total = cutoffs.reduce((t, c) => t + c.count, 0);
-    parts.push(`<section style="--c:#c2410c"><h2>등급컷</h2><table style="--h:#fff1e8"><thead><tr><th>등급</th><th>기준 인원</th><th>실제 인원</th><th>비율</th><th>등급컷(최저)</th><th>최고</th></tr></thead><tbody>${cutoffs.map(c => `<tr><td><span class="dot" style="background:${gradeHex(c.grade, system)}"></span>${c.grade}등급</td><td>${c.target}명</td><td><b>${c.count}명</b></td><td>${total ? ((c.count / total) * 100).toFixed(1) : "0.0"}%</td><td><b>${fmt(c.min, digits)}</b></td><td>${fmt(c.max, digits)}</td></tr>`).join("")}</tbody></table></section>`);
+    parts.push(`<section style="--c:#006451"><h2>등급컷</h2><table style="--h:#e9f5f1"><thead><tr><th>등급</th><th>기준 인원</th><th>실제 인원</th><th>비율</th><th>등급컷(최저)</th><th>최고</th></tr></thead><tbody>${cutoffs.map(c => `<tr><td><span class="dot" style="background:${gradeHex(c.grade, system)}"></span>${c.grade}등급</td><td>${c.target}명</td><td><b>${c.count}명</b></td><td>${total ? ((c.count / total) * 100).toFixed(1) : "0.0"}%</td><td><b>${fmt(c.min, 2)}</b></td><td>${fmt(c.max, 2)}</td></tr>`).join("")}</tbody></table></section>`);
   }
-  if (items.histogram) parts.push(`<section style="--c:#2457c5"><h2 title="막대 = 점수 구간별 학생 수 · 막대 색 = 등급 · 점선 = 등급컷">점수 분포<span class="avgkey"><i></i>평균 <b>${fmt(st.mean, 1)}</b></span></h2>${histogramSvg(scored, cutoffs, system, maxScore, st.mean)}</section>`);
+  if (items.histogram) parts.push(`<section style="--c:#2457c5"><h2 title="막대는 점수 구간별 인원, 점선은 평균 점수">점수 분포<span class="avgkey"><i></i>평균 <b>${fmt(st.mean, digits)}점</b></span></h2>${scoreSvg(scored, maxScore, st.mean)}</section>`);
   if (items.classes) {
     const groups = new Map();
     scored.forEach(p => { const k = Number(p.row.classNumber) || 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
@@ -137,7 +138,7 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   }
   if (items.achievement && combined && achievement?.length) {
     const total = achievement.reduce((t, a) => t + a.count, 0);
-    parts.push(`<section style="--c:#c2410c"><h2>성취도 분포</h2><table style="--h:#fff1e8"><thead><tr><th>성취도</th>${achievement.map((a, i) => `<th><span class="dot" style="background:${a.label === "미도달" ? "#3d4148" : Q5[i]}"></span>${esc(a.label)}</th>`).join("")}<th>합계</th></tr></thead><tbody><tr><td>인원</td>${achievement.map(a => `<td><b>${a.count}</b></td>`).join("")}<td>${total}</td></tr><tr><td>비율</td>${achievement.map(a => `<td>${total ? ((a.count / total) * 100).toFixed(1) : "0.0"}%</td>`).join("")}<td>100%</td></tr></tbody></table></section>`);
+    parts.push(`<section style="--c:#006451"><h2>성취도 분포</h2><table style="--h:#e9f5f1"><thead><tr><th>성취도</th>${achievement.map((a, i) => `<th><span class="dot" style="background:${a.label === "미도달" ? "#3d4148" : Q5[i]}"></span>${esc(a.label)}</th>`).join("")}<th>합계</th></tr></thead><tbody><tr><td>인원</td>${achievement.map(a => `<td><b>${a.count}</b></td>`).join("")}<td>${total}</td></tr><tr><td>비율</td>${achievement.map(a => `<td>${total ? ((a.count / total) * 100).toFixed(1) : "0.0"}%</td>`).join("")}<td>100%</td></tr></tbody></table></section>`);
   }
   if (items.students) {
     const list = (studentScope === "filtered" ? rows : allRows).filter(row => !row.excluded);
@@ -146,6 +147,60 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   }
   return printSheet(subject, viewTitle, `산출 ${st.count}명`, parts);
 }
+
+// 화면에서 본 구간과 인쇄한 구간의 경계와 인원을 맞춥니다.
+function scoreSvg(points, maxScore, average) {
+  if (!points.length) return "<p>산출 점수가 없습니다.</p>";
+  const bins = scoreBins(points, maxScore);
+  const peak = Math.max(...bins.map(bin => bin.count));
+  const x = 20 + 640 * Math.min(1, Math.max(0, average / maxScore));
+  return `<svg viewBox="0 0 680 153" width="100%" role="img" aria-label="점수 구간별 학생 수">
+    ${[27,52,77,102,127].map(y => `<line x1="20" x2="660" y1="${y}" y2="${y}" stroke="${y === 127 ? "#869caf" : "#dbe4ee"}"/>`).join("")}
+    ${bins.map(({count}, i) => count ? `<rect x="${24 + i * 64}" width="56" y="${127 - 100 * count / peak}" height="${100 * count / peak}" rx="3" fill="${count === peak ? "#17478f" : "#4887d2"}"/>` : "").join("")}
+    <path d="M${x},8 V127" stroke="white" stroke-width="4"/><path d="M${x},8 V127" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 3"/>
+    ${bins.map(({count}, i) => count ? `<text x="${52 + i * 64}" y="${121 - 100 * count / peak}" font-size="12" font-weight="700" paint-order="stroke" stroke="white" stroke-width="4" text-anchor="middle" fill="#152940">${count}</text>` : "").join("")}
+    ${[...bins.map(b => b.lo), bins[9].hi].map((n, i) => `<text x="${20 + i * 64}" y="144" font-size="11" text-anchor="middle" fill="#42566e">${n}</text>`).join("")}
+  </svg>`;
+}
+
+export function buildWorkspacePrintHtml(items, grade) {
+  const heading = ["구분", "과목", "학년도·학기", "학급", "학생", "지필", "수행", "마지막 저장"];
+  const rows = items.map(item => [
+    item.sourceLabel, item.subject || "과목 미상", `${item.year || "-"} · ${item.semester || "-"}학기`,
+    item.classNumbers?.length ? `${item.classNumbers.join(", ")}반` : "미확인",
+    `${item.studentCount || 0}명`, `${item.written?.length || 0}개`, `${item.performance?.length || 0}개`,
+    item.updatedAt ? new Date(item.updatedAt).toLocaleString("ko-KR") : "—",
+  ]);
+  return printSheet(`${grade}학년`, "성적 데이터 관리", `조회한 저장 자료 ${items.length}건`, [
+    `<section class="long"><table style="overflow-wrap:anywhere"><thead><tr>${heading.map(h => `<th>${h}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map(cells => `<tr>${cells.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></section>`,
+  ]);
+}
+
+
+export function buildCriteriaPrintHtml({ subject, grade, semester, step, written, plannedWritten, areas, classes, settings, cuts, weightTotal, warning }) {
+  const rows = [
+    ...written.map(w => ["지필", w.title, w.maxScore, w.weight, `${Object.keys(w.students || {}).length}명 등록`]),
+    ...plannedWritten.map(w => ["지필", w.title, w.maxScore, w.weight, "예정"]),
+    ...areas.map(a => ["수행", a.name, a.maxScore, a.weight, classes ? `${classes}개 반 등록` : "예정"]),
+  ];
+  const parts = [`<section class="long" style="--c:#00715e"><h2>평가별 등록 현황과 반영비율</h2>
+    <table><thead><tr><th>구분</th><th style="width:46%">평가명</th><th>만점</th><th>반영비율</th><th>상태</th></tr></thead><tbody>
+    ${rows.map(([kind, name, max, weight, state]) => `<tr><td>${kind}</td><td style="text-align:left;overflow-wrap:anywhere">${esc(name)}</td><td>${esc(max ?? "—")}</td><td>${esc(weight || 0)}%</td><td>${state}</td></tr>`).join("") || '<tr><td colspan="5">등록한 평가가 없습니다.</td></tr>'}
+    </tbody></table>
+    <p>지필 ${esc(weightTotal.written)}% · 수행 ${esc(weightTotal.performance)}% · 합계 ${esc(weightTotal.total)}%${weightTotal.total === 100 ? "" : " (반영비율 확인 필요)"}</p></section>`];
+  if (step === 2) {
+    const common = settings.courseType === "common";
+    const keys = common ? ["ab","bc","cd","de","ei"] : ["ab","bc","cd","de"];
+    parts.push(`<section style="--c:#00715e"><h2>성취도 분할점수 · ${settings.achievementMode === "manual" ? "추정분할" : "고정분할"}</h2>
+      <table><thead><tr>${keys.map(k => `<th>${k[0].toUpperCase()} 하한</th>`).join("")}</tr></thead>
+      <tbody><tr>${keys.map(k => `<td>${esc(cuts?.[k] === "" ? "—" : cuts?.[k] ?? "—")}</td>`).join("")}</tr></tbody></table>
+      ${warning ? `<p>${esc(warning)}</p>` : ""}</section>`);
+  }
+  const detail = [grade && `${grade}학년`, `${semester}학기`, settings.courseType === "common" ? "공통과목" : "선택과목", `${settings.gradeSystem}등급제`].filter(Boolean).join(" · ");
+  return printSheet(subject, step === 1 ? "자료 등록 현황" : "성적 산출 기준", detail, parts);
+}
+
 
 function printSheet(subject, viewTitle, detail, parts) {
   const now = new Date();
@@ -262,7 +317,9 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
         <span>학생 순서</span>
         {[["sid", "학번순"], ["rank", "석차순"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare role="radio" aria-checked={order === key} className={order === key ? "is-on" : ""} onClick={() => setOrder(key)}>{label}</button>)}
       </div>}
-      <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button></div>
+      {items.students && filtered > 0 && <p style={{ margin: "0 16px 8px", fontSize: 13 }}>학생 표에만 선택 범위가 적용됩니다. 요약과 분포는 전체 기준입니다.</p>}
+      <p style={{ margin: "0 16px 8px", fontSize: 13 }}>인쇄 창에서 ‘PDF로 저장’을 선택하면 파일로 저장됩니다.</p>
+      <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄 / PDF 저장</button></div>
     </div>
   </div>;
 }

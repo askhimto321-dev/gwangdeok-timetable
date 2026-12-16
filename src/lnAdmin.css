@@ -369,7 +369,7 @@
     & .ln-feedback-columns>section:only-child h3 {grid-column:1/-1}
 
     /* 월별 미리보기와 편집 목록은 같은 초안 배열을 사용한다. */
-    & .ln-academic-month {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px}
+    & .ln-academic-month {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) clamp(298px,28%,420px);gap:12px}
     & .ln-academic-month>div,& .ln-academic-month>aside {min-width:0;border:1px solid var(--nw-line);background:white;padding:15px;border-radius:12px}
     & .ln-academic-month header {display:flex;gap:6px;align-items:center;min-height:35px;margin-bottom:10px}
     & .ln-academic-month header h3 {margin-right:auto}
@@ -383,7 +383,7 @@
     & .ln-academic-month table td.ln-blank {background:#f7f9fa!important}
     & .ln-academic-month table td[aria-current=date] {box-shadow:inset 0 0 0 2px var(--nw-accent);background:#eff9f6!important}
     & .ln-day-label {display:flex;justify-content:center;gap:2px;font-size:12px;font-weight:650;white-space:nowrap;margin-top:4px;padding:2px;border-radius:4px;background:#d8f1e9;color:#075746}
-    & .ln-day-label span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+    & .ln-day-label span {min-width:0;white-space:normal;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
     & .ln-day-label small {display:none}
     & .ln-academic-month aside {display:flex;flex-direction:column}
     & .ln-month-events {max-height:clamp(240px,43dvh,425px);overflow:auto;scrollbar-width:thin}
@@ -406,7 +406,7 @@
       & .ln-feedback-columns article>div:last-child button {padding-inline:7px!important}
       & .ln-posts {grid-template-columns:minmax(296px,39%) minmax(0,1fr)}
       & .ln-posts>article {padding:16px}
-      & .ln-academic-month {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+      & .ln-academic-month {grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
       & .ln-academic-month>div,& .ln-academic-month>aside {padding:11px}
       & .ln-month-events :is(button[data-kdn-bare],div) {grid-template-columns:70px minmax(0,1fr) 15px;padding-inline:4px!important}
     }

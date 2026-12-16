@@ -426,10 +426,20 @@ function StampTab({ onOpenStudent, wide, readOnly, book, meta, act, who, session
     : current ? <RollView wide={wide} book={book} meta={meta} act={act} who={who} session={current} index={indexOf(current.id)} readOnly={currentLocked} />
     : <div className="ls-card"><div className="ls-note">{readOnly ? "아직 이 반의 수업 기록이 없어요." : "‘오늘 수업 시작’을 누르면 날짜는 오늘, 교시는 지금 시각으로 들어가고 바로 도장을 찍을 수 있어요."}</div></div>;
 
+  // Keep the same toolbar mounted while the full-width board replaces the roll and sidebar.
+  const desktopHead = wide && <div className="ls-card ls-mainhead">
+    <button type="button" data-kdn-bare className="ls-arrow" disabled={pos <= 0} onClick={() => go(-1)} aria-label="이전 수업"><ChevronLeft size={18} /></button>
+    {curTitle}
+    <button type="button" data-kdn-bare className="ls-arrow" disabled={pos < 0 || pos >= asc.length - 1} onClick={() => go(1)} aria-label="다음 수업"><ChevronRight size={18} /></button>
+    {viewToggle}
+    {lightNew && <div className="ls-board-actions">{editButton}{startButton}</div>}
+    {!lightNew && strip && <div className="ls-strip-row">{strip}</div>}
+  </div>;
   if (wide) return <div className={fullBoard ? "ls-pc ls-full-board" : "ls-pc"}>
+    {lightNew && desktopHead}
     {!fullBoard && <aside className="ls-card ls-side">
-      {startButton}
-      <div className="ls-side-btns">{bulkButton}{editButton}</div>
+      {!lightNew && startButton}
+      <div className="ls-side-btns">{bulkButton}{!lightNew && editButton}</div>
       <div className="ls-side-title">수업 기록 <small>{started.length}회</small></div>
       {!started.length && <p className="ls-mini">아직 수업 기록이 없어요.</p>}
       <ul>{started.slice().reverse().map(s => { const m = book.marks?.[s.id] || {}; const stamped = Object.values(m).filter(v => markOf(v) === "stamp").length; return <li key={s.id}><button type="button" data-kdn-bare className={current?.id === s.id && view === "list" ? "is-on" : ""} onClick={() => { setSessionId(s.id); setView("list"); }}>
@@ -437,14 +447,8 @@ function StampTab({ onOpenStudent, wide, readOnly, book, meta, act, who, session
       </button></li>; })}</ul>
     </aside>}
     <section className="ls-main">
-      <div className="ls-card ls-mainhead">
-        <button type="button" data-kdn-bare className="ls-arrow" disabled={pos <= 0} onClick={() => go(-1)} aria-label="이전 수업"><ChevronLeft size={18} /></button>
-        {curTitle}
-        <button type="button" data-kdn-bare className="ls-arrow" disabled={pos < 0 || pos >= asc.length - 1} onClick={() => go(1)} aria-label="다음 수업"><ChevronRight size={18} /></button>
-        {viewToggle}
-        {fullBoard && <div className="ls-board-actions">{editButton}{startButton}</div>}
-        {!fullBoard && strip && <div className="ls-strip-row">{strip}</div>}
-      </div>
+      {!lightNew && desktopHead}
+      {lightNew && !fullBoard && strip && <div className="ls-card ls-strip-row">{strip}</div>}
       {body}
     </section>
   </div>;
@@ -1043,6 +1047,14 @@ const LS_CSS = `
 .ls-save button{height:26px;padding:0 8px;border:1px solid currentColor;border-radius:8px;background:transparent;font:inherit;font-size:12px;font-weight:800;color:inherit;cursor:pointer}
 /* PC: 왼쪽 수업 목록 + 오른쪽 명단 */
 .ls-pc{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;align-items:start}
+.ls-pc>.ls-mainhead{grid-column:1 / -1;min-width:0}
+.ls-pc>.ls-mainhead+.ls-side .ls-side-btns{grid-template-columns:1fr;margin-top:0}
+.ls-pc>.ls-mainhead+.ls-side li+li{border-top:1px solid var(--kdn-line,#dfe2e8)}
+.ls-pc>.ls-mainhead+.ls-side li button{grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;font-variant-numeric:tabular-nums;padding:8px}
+.ls-pc>.ls-mainhead+.ls-side li b{overflow-wrap:anywhere}
+.ls-pc>.ls-mainhead+.ls-side li small{grid-column:2;white-space:nowrap}
+.ls-pc>.ls-mainhead+.ls-side li em{grid-column:3;grid-row:1;text-align:right}
+.ls-pc .ls-main>.ls-strip-row{padding:5px 8px}
 .ls-side{position:sticky;top:12px;gap:8px;max-height:calc(100vh - 40px);overflow:auto}
 .ls-side .ls-primary{width:100%}
 .ls-side-title{font-size:13px;font-weight:900;color:var(--kdn-muted,#5d6574);padding:4px 2px 0}.ls-side-title small{font-weight:700}
