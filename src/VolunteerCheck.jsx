@@ -1,8 +1,9 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import { getUiMode } from "./uiMode.js";
+import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, HelpCircle, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
 import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, parseNeisVolunteerRows, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
@@ -104,6 +105,11 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [grade, setGrade] = useState(String(defaultGrade || "1"));
   const [cls, setCls] = useState("");
   const [clsPrinting, setClsPrinting] = useState(false);
+  const modern = getUiMode() === "light-new";
+  const [compareMode,setCompareMode] = useState(true);
+  const [lineChoice, setLineChoice] = useState("");
+  const [notes,setNotes] = useState({});
+  const [posting,setPosting] = useState(false);
   const [pickKey, setPickKey] = useState("");
   const [query, setQuery] = useState("");
   const [stuOrder, setStuOrder] = useState("no"); // 학생 목록: 번호순 · 이름순
@@ -194,8 +200,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const classes = useMemo(() => [...new Set(students.map(s => s.cls))].sort((a, b) => a - b), [students]);
   const neisClassSet = useMemo(() => new Set((doc.neis?.rows || []).map(r => `${r.grade}-${r.cls}`)), [doc.neis]);
   useEffect(() => { if (!classes.length) return; if (!cls || !classes.includes(Number(cls))) setCls(String(classes[0])); }, [classes, cls]);
-  const shown = students.filter(s => String(s.cls) === cls && (!query || s.name.includes(query) || String(s.no) === query) && (!issueFilter || (issueFilter === "any" ? s.problems > 0 : issueFilter === "flag" ? s.flags > 0 : (s.counts[issueFilter] || 0) > 0)));
-  const picked = students.find(s => s.key === pickKey && String(s.cls) === cls) || shown[0] || null;
+  const matches = s => neisClassSet.has(`${s.grade}-${s.cls}`) && s.count > 0 && !s.problems && !s.flags;
+  const shown = students.filter(s => String(s.cls) === cls && (!query || s.name.includes(query) || String(s.no) === query) && (!issueFilter || (issueFilter === "match" ? matches(s) : issueFilter === "any" ? s.problems > 0 : issueFilter === "flag" ? s.flags > 0 : (s.counts[issueFilter] || 0) > 0)));
+  const picked = (modern ? shown : students).find(s => s.key === pickKey && String(s.cls) === cls) || shown[0] || null;
   const pickedLedger = picked ? ledger.find(s => s.key === picked.key) : null;
   const pickedCmp = picked && compared ? compared.find(s => s.key === picked.key) : null;
   const two = !!pickedCmp && !pickedCmp.noNeis;
@@ -204,6 +211,11 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const offLines = (pickedLedger?.items || []).filter(nameOff); // 나이스가 있는 반: 시간·누계를 확인서 / 나이스 칸으로 나눠요
   const classStudents = students.filter(s => String(s.cls) === cls);
   const classProblems = compared ? classStudents.filter(s => s.problems > 0).length : null;
+  const lineItems = pickedCmp?.lines || (pickedLedger?.items || []).map(form => ({ form, issues:[] }));
+  const lineKey = l => l.form ? l.form.formId+"-"+l.form.rowIndex : "neis-"+lineItems.indexOf(l);
+  const chosen = lineItems.find(l => lineChoice === picked?.key+"|"+lineKey(l)) || lineItems.find(l => l.issues.length || l.form?.flags?.length) || lineItems[0];
+  const studentIndex = shown.findIndex(s => s.key === picked?.key);
+  const ready = modern && classStudents.some(s => s.count || s.problems);
   const classIssue = k => classStudents.filter(s => (s.counts[k] || 0) > 0).length;
 
   // 확인서 읽기. 이미 저장된 확인서(같은 파일·쪽, 또는 같은 활동·날짜·학생)는 새로 넣지 않고 다시 읽은 값으로 정리해요:
@@ -343,16 +355,17 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     if (!r.checked && b.checked) { const { checkedAt, checkedBy, ...rest } = r; return rest; }
     return r; }) });
   // 나이스와 불일치가 인식 오류가 아니라 확인서 자체의 잘못일 때: 그 내용을 확인서 오류 메모에 한 줄로 더해요
-  const memoFromLine = async (line, who, neisName = "") => {
+  const memoFromLine = async (line, who, neisName = "", note = "") => {
     const f = line.form, n = line.neis; if (!f) return;
     const TAG = { hours: "시간", start: "날짜", end: "날짜", content: "활동명" };
     const ks = ISSUE_ORDER.filter(k => line.issues.includes(k));
     const part = k => k === "hours" ? `시간 확인서 ${f.hours} / 나이스 ${n?.hours ?? "-"}` : k === "start" ? `시작일 확인서 ${neisDot(f.start)} / 나이스 ${neisDot(n?.start) || "빈칸"}` : k === "end" ? `종료일 확인서 ${neisDot(f.end) || "빈칸"} / 나이스 ${neisDot(n?.end) || "빈칸"}` : k === "content" ? `활동명 나이스 '${n?.content || ""}'` : k === "area" ? `영역 확인서 ${f.area || "해당없음"} / 나이스 ${n?.area || "해당없음"}` : k === "name" ? `이름 확인서 '${f.name}' / 나이스 '${neisName || ""}'` : k === "id" && f.moved ? `학번 확인서 ${f.moved}` : ISSUE_LABEL[k];
-    const text = `${who}: ${ks.map(part).join(", ")}`;
+    const text = `${who}: ${[ks.map(part).join(", "),note.trim().replace(/\s+/g," ")].filter(Boolean).join(" · ")}`;
     const tags = [...new Set(ks.map(k => TAG[k]).filter(Boolean))];
     const ok = await patchForm(f.formId, cur => { const old = cur.issue || {}; const lines = String(old.text || "").split("\n").filter(Boolean); if (lines.includes(text)) return cur;
       return { ...cur, issue: { ...old, tags: [...new Set([...(old.tags || []), ...tags])], text: [...lines, text].join("\n"), at: Date.now(), by, done: false, doneAt: null, doneBy: "" } }; }, false);
     if (ok !== false) showToast("확인서 오류 메모에 넣었어요.");
+    return ok;
   };
   // 인식 확인 줄 → 확인서 오류 메모로: 확인서 자체가 잘못된 줄이면 메모에 한 줄씩 넣고 그 줄은 확인한 것으로
   const memoRows = async (formId, rows) => {
@@ -450,10 +463,44 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const shownView = view === "todo" && !todo.length && !failed.length && !done.length ? "all" : view;
   const TABS = [["students", "학생별", null], ["todo", "인식 확인", todo.length + failed.length, "warn"], ["all", "확인서 목록", doc.forms.length + pending.length, "plain"], ["files", "확인서 파일", fileCount, "plain"], ["neis", "나이스 엑셀", neisClasses, "plain"]];
+  const compareDetail = line => {
+    if (!line) return <p className="kvc-empty">이 학생의 봉사활동 기록이 없습니다.</p>;
+    const f = line.form, n = line.neis;
+    if (!f) return <div className="kvc-empty"><b>나이스에만 있는 기록입니다.</b><span>{shortPeriod(n.start,n.end)} · {n.content} · {n.hours}시간</span><span>확인서 파일을 확인해 주세요.</span></div>;
+    const form = doc.forms.find(x => x.id === f.formId);
+    const src = form ? { pdfKey: form.pdfKey || doc.pdfs?.find(p => p.name === form.file)?.key || "", page:form.page, file:form.file } : null;
+    const draftKey = picked.key+"|"+lineKey(line);
+    const who = `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`;
+    const note = notes[draftKey] || "";
+    const saved = String(form?.issue?.text || "").split("\n").filter(t => t.startsWith(who+":")).at(-1);
+    const saveNote = async () => {
+      if (!canEdit || posting || (!note.trim() && !line.issues.length)) return;
+      setPosting(true);
+      try {
+        const ok = await memoFromLine(line, who, pickedCmp?.neisName, note);
+        if (ok !== false) setNotes(prev => ({ ...prev, [draftKey]:"" }));
+      } finally { setPosting(false); }
+    };
+    return <LineDetail key={draftKey} featured student={picked} year={year} line={line} f={f} n={n} src={src} flag={!!f.flags?.length}
+      neisKs={line.issues} canEdit={canEdit} onAdopt={k => adoptNeis(line,k)} onHours={v => setHours(f.formId,f.rowIndex,v)}
+      onChecked={() => setChecked(f.formId,f.rowIndex)} onUnchecked={() => setChecked(f.formId,f.rowIndex,false)} onEdit={() => editForm(f.formId)}
+      rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{formId:f.formId,rowIndex:f.rowIndex,name:pickedRoster}])}>
+      {(saved || canEdit) && <div className="kvc-line-note">
+        <strong>수정 요청 메모</strong>
+        {saved && <p>{saved}</p>}
+        {canEdit && <><textarea rows={2} aria-label="수정 요청 메모" value={note} onChange={e => setNotes({...notes,[draftKey]:e.target.value})}
+          placeholder={line.issues.length ? "불일치 항목과 함께 남길 내용을 입력하세요." : "확인서에 남길 내용을 입력하세요."}/>
+          <div><small>{line.issues.length ? "불일치 내용이 함께 저장됩니다." : "확인서별로 기록합니다."}</small>
+            <button className="kvc-btn is-main" data-kdn-bare type="button" onClick={saveNote} disabled={posting || (!note.trim() && !line.issues.length)}><StickyNote size={15}/>메모 저장</button>
+          </div></>}
+      </div>}
+    </LineDetail>;
+  };
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return <div className="kvc">
     <style>{CSS}</style>
+    {modern && loaded && !loadFailed && <VolunteerPrint year={year} view={shownView} picked={picked} lines={lineItems} forms={doc.forms} neis={doc.neis} compared={two} todo={todo}/>}
     <div className="kvc-bar">
       <div className="kvc-tabs" role="tablist" aria-label="봉사활동 보기">
         {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={shownView === k} onClick={() => setView(k)}>{label}{n != null && !loadFailed && <em className={n ? `t-${tone}` : ""}>{n}</em>}</button>)}
@@ -476,11 +523,33 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         const hasN = neisClassSet.has(`${grade}-${c}`); const st = bad ? "bad" : warn ? "warn" : hasN ? "pass" : "none";
         const label = st === "bad" ? `불일치 ${bad}` : st === "warn" ? `확인 ${warn}` : st === "pass" ? "통과" : "나이스 없음";
         return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} className={`s-${st}`} onClick={() => { setCls(String(c)); setPickKey(""); }} title={st === "bad" ? `나이스와 불일치 학생 ${bad}명` : st === "warn" ? `인식 확인 줄 있는 학생 ${warn}명` : st === "pass" ? "나이스와 모두 같고 인식 확인 줄이 없어요" : "이 반 나이스 엑셀을 올리지 않았어요"}><b>{c}반</b><small>{st === "pass" && <Check size={11} strokeWidth={3} aria-hidden="true" />}{label}</small></button>; })}</div>
+      {ready && <div className="kvc-compare-tabs" role="group" aria-label="학생별 보기">
+        <button data-kdn-bare type="button" aria-pressed={compareMode} onClick={() => setCompareMode(true)}>확인서 대조</button>
+        <button data-kdn-bare type="button" aria-pressed={!compareMode} onClick={() => { setCompareMode(false); if (issueFilter === "match") setIssueFilter(""); }}>누가기록</button>
+      </div>}
+      {modern && <button data-kdn-bare type="button" className="kvt-btn kvc-student-print" disabled={!lineItems.length} onClick={() => window.print()}><Printer size={15}/>학생별 대조 PDF</button>}
       {cls && <button type="button" data-kdn-bare className="kvt-btn kvc-clsprint" disabled={clsPrinting} onClick={async () => { setClsPrinting(true); try { await printClassForms({ year, forms: doc.forms, pdfs: doc.pdfs || [], grade, cls }); } finally { setClsPrinting(false); } }} title="이 반 학생이 들어 있는 확인서를 원본 쪽째로 모아 인쇄하거나 PDF로 저장해요">{clsPrinting ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} {grade}학년 {cls}반 확인서 모아 PDF</button>}
     </div>}
 
     {!loaded ? <div className="kvc-empty"><Loader2 size={18} className="spin" /> 불러오는 중</div>
       : loadFailed ? <div className="kvc-empty" role="alert"><AlertTriangle size={20} /><b>봉사활동 자료를 불러오지 못했어요.</b><span>저장된 자료는 그대로예요. 인터넷 연결을 확인하고 다시 불러와 주세요.</span><button type="button" data-kdn-bare className="kvc-btn is-main" onClick={() => setReload(n => n + 1)}><RotateCcw size={15} /> 다시 불러오기</button></div>
+      : shownView === "students" && ready && compareMode ? <section className="kvc-match">
+        <header>
+          <div className="kvc-compare-tabs" role="group" aria-label="대조 결과">
+            {[["","전체",classStudents.length],["any","불일치",classProblems],["match","일치",classStudents.filter(matches).length]].map(([key,label,total]) =>
+              <button type="button" key={key} data-kdn-bare aria-pressed={issueFilter === key} disabled={!total} onClick={() => { setQuery("");setIssueFilter(key);setPickKey(""); }}>{label} {total || 0}명</button>)}
+          </div>
+          <div className="kvc-compare-picker">
+            <button type="button" data-kdn-bare className="kvt-btn" aria-label="이전 학생" disabled={studentIndex <= 0} onClick={() => setPickKey(shown[studentIndex-1].key)}><ChevronLeft size={15}/></button>
+            <select aria-label="대조할 학생" value={picked?.key || ""} onChange={e => setPickKey(e.target.value)}>{shown.map(s => <option key={s.key} value={s.key}>{s.no}번 {s.name}</option>)}</select>
+            <button type="button" data-kdn-bare className="kvt-btn" aria-label="다음 학생" disabled={studentIndex < 0 || studentIndex === shown.length-1} onClick={() => setPickKey(shown[studentIndex+1].key)}><ChevronRight size={15}/></button>
+          </div>
+          {!!chosen && <select aria-label="대조할 활동" value={picked.key+"|"+lineKey(chosen)} onChange={e=>setLineChoice(e.target.value)}>
+            {lineItems.map(l => <option key={lineKey(l)} value={picked.key+"|"+lineKey(l)}>{l.issues.length ? "불일치 · " : ""}{shortPeriod((l.form || l.neis).start,(l.form || l.neis).end)} {(l.form || l.neis).content || "활동명 없음"}</option>)}
+          </select>}
+        </header>
+        {compareDetail(chosen)}
+      </section>
       : shownView === "students" ? <div className="kvc-main">
         <aside className="kvc-side">
           <label className="kvc-search"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="이름 · 번호" aria-label="학생 찾기" /></label>
@@ -793,8 +862,8 @@ section.ho header .no{display:inline-block;margin-bottom:6px;padding:2px 10px;bo
 .memo.big{padding:10px 12px;border-width:2px;font-size:14.5px}.memo.big b{font-size:15px}
 table.meta{margin:0 0 8px;font-size:14px}table.meta th{width:86px;background:#f3f1ec;color:#3d4250;font-size:12.5px}table.meta td.fn{text-align:left;font-weight:700;word-break:break-all}table.meta td.pgno{width:70px;font-size:16px;font-weight:800;color:#b42318}
 .zoom{margin:0 0 10px;padding:8px 10px;border:1.5px solid #e8988e;border-radius:8px;background:#fff7f6}.zoom>b{display:block;color:#b42318;font-size:14px;margin-bottom:6px}.zoom figure{margin:0 0 8px;break-inside:avoid}.zoom figure:last-child{margin-bottom:0}.zoom figcaption{font-size:12.5px;font-weight:700;color:#5b606b;margin-bottom:3px}.zoom img{display:block;max-width:100%;border:1px solid #d9d6cf;background:#fff}
-.photo .cap{margin:0 0 4px;font-size:12px;color:#5b606b;text-align:left}
-.photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:215mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}
+.photo{break-inside:avoid}.memo,.zoom figure,table.meta{break-inside:avoid}.photo .cap{margin:0 0 4px;font-size:12px;color:#5b606b;text-align:left}
+.photo{text-align:center}.photo .pg{width:auto;max-width:100%;max-height:164mm;border:1px solid #d9d6cf}.photo .pg.head{max-height:none;width:100%}
 .cover{margin:0 0 18px;padding:18px 0 16px;border-bottom:3px solid #17181d}.cover .k{margin:0 0 4px;font-size:14px;font-weight:700;color:#c2410c;letter-spacing:.02em}.cover h2{margin:0 0 12px;font-size:30px;font-weight:800;letter-spacing:-.01em}
 .cover .nums{display:flex;gap:10px;flex-wrap:wrap}.cover .nums span{padding:5px 14px;border:1px solid #d9d6cf;border-radius:8px;font-size:14px;color:#3d4250;font-variant-numeric:tabular-nums}.cover .nums b{margin-left:2px;font-size:18px;color:#17181d}.cover .nums .o{border-color:#f0b4ad;background:#fff4f2}.cover .nums .o b{color:#b42318}
 .sumt{table-layout:fixed;font-size:13.5px;line-height:1.5}.sumt th{padding:8px 6px;font-size:13px}.sumt td{padding:9px 8px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.sumt td.n{font-weight:800}.sumt td.t{text-align:left}.sumt td.t b{display:block;font-size:14px}.sumt td small{display:block;margin-top:2px;font-size:12px;color:#5b606b}.sumt td.fl{font-size:12.5px;color:#3d4250}.sumt p{margin:0}.sumt .tgs{margin-bottom:3px}.sumt .tx{font-size:13px}.sumt tbody tr:nth-child(even) td{background:#faf9f6}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;white-space:nowrap;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
@@ -975,7 +1044,38 @@ function FailedPages({ failed, canEdit, onAddBlank }) {
 // 명단 줄 사진 안 칸 위치(확인서 양식 칸 너비 비율): 순서·학년·반·번호·성명·인정시간
 // 연번 칸을 뺀 사진 기준 칸 위치(학년·반·번호 / 이름 / 시간)
 const CELL_AT = { id: [0, 0.514], name: [0.514, 0.806], hours: [0.806, 1] };
-function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
+function VolunteerPrint({ year,view,picked,lines,forms,neis,compared,todo }) {
+  if (view !== "students") {
+    const list = view === "neis" ? neis?.rows || [] : view === "todo" ? todo.map(it => ({ ...it.form, ...it.row })) : forms;
+    return <RecordWorkspacePrint title={view === "neis" ? "나이스 봉사활동" : view === "todo" ? "인식 확인" : "봉사활동 확인서 목록"} subtitle={year+"학년도 · "+list.length+"건"}>
+      <table><thead><tr><th>기간</th><th>활동명</th><th>대상</th><th>원본</th></tr></thead><tbody>
+        {list.map((r,i) => <tr key={i}><td>{shortPeriod(r.start,r.end)}</td><td>{r.content}</td><td>{r.name || (r.rows || []).filter(x => !x.struck).length+"명"}</td><td>{r.file || "나이스"} {r.page && r.page+"쪽"}</td></tr>)}
+      </tbody></table>
+    </RecordWorkspacePrint>;
+  }
+  return <RecordWorkspacePrint title={year+"학년도 봉사활동 대조"} subtitle={picked ? picked.grade+"학년 "+picked.cls+"반 "+picked.no+"번 "+picked.name : "학생 미선택"}>
+    <table><colgroup><col style={{width:"10%"}}/><col style={{width:"10%"}}/><col style={{width:"19%"}}/><col/><col style={{width:"9%"}}/><col style={{width:"16%"}}/></colgroup>
+      <thead><tr><th>기록</th><th>이름</th><th>활동 기간</th><th>활동 내용 · 영역</th><th>인정 시간</th><th>대조 결과</th></tr></thead>
+      {lines.map((l,i) => {
+        const src = forms.find(f => f.id === l.form?.formId);
+        const label = l.issues.map(k => ISSUE_LABEL[k]).join(" · ") || (!compared ? "나이스 미등록" : l.form?.flags?.length ? "인식 확인" : "일치");
+        return <tbody className="group" key={i}>
+          {[l.form,l.neis].map((x,j) => <tr key={j}>
+            <th className={j ? "neis" : "cert"}>{j ? "나이스" : "확인서"}</th><td>{x?.name || "–"}</td>
+            <td>{x ? neisDot(x.start)+(x.end && x.end!==x.start ? " ~ "+neisDot(x.end) : "") : "–"}</td>
+            <td className="left">{x ? [x.content,x.area].filter(Boolean).join(" · ") : "기록 없음"}</td>
+            <td className={l.issues.includes("hours") ? "bad" : ""}>{x?.hours ?? "–"}</td>
+            {!j && <td rowSpan={2} className={l.issues.length ? "bad" : ""}>{label}</td>}
+          </tr>)}
+          {src && <tr><td colSpan={6} className="left first">원본　{src.file || "확인서"} {src.page ? src.page+"쪽" : ""}</td></tr>}
+        </tbody>;
+      })}
+    </table>
+    {!lines.length && <p>기록이 없습니다.</p>}
+  </RecordWorkspacePrint>;
+}
+
+function LineDetail({ featured = false, student, children, year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
   const modern = getUiMode() === "light-new";
   const rosterDiff = !!(rosterNm && f.name && !sameName(f.name, rosterNm));
   const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
@@ -993,6 +1093,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
     if (line.issues.includes("content")) add("content", "활동명", f.content, n.content);
   }
   const why = [];
+  if (featured && n && neisKs.includes("name")) why.push(`확인서 이름은 '${f.name}', 나이스 이름은 '${n.name}'입니다.`);
   if (neisKs.includes("missing")) why.push("나이스 누가기록에 이 활동이 없어요. 나이스에 입력했는지 확인해 주세요.");
   if (f.moved) why.push(`확인서에는 ${f.moved}으로 적혀(읽혀) 있었는데 명단 이름과 맞춰 이 학생으로 넣었어요.`);
   if (f.readName) why.push(`확인서 이름 칸을 '${f.readName}'(으)로 읽었는데, 이 반·번호 명단은 '${f.name}'(이)라 명단 이름으로 맞췄어요. 사진과 다르면 '확인서 고치기'로 바꿔 주세요.`);
@@ -1001,6 +1102,7 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
   return <div className="kvt-d">
     <figure className="ph">
       {modern && <figcaption className="kv-cert-title"><FileText size={15}/>{src?.file || "봉사활동 확인서"}{src?.page ? " · "+src.page+"쪽" : ""}</figcaption>}
+      {featured && src?.pdfKey && src.page ? <FullPage {...src} featured /> : <>
       {modern && !f.hasImg && <dl className="kv-cert">
         <dt>확인서 기록</dt><dd>{f.name}</dd><dt>활동 기간</dt><dd>{shortPeriod(f.start,f.end)}</dd>
         <dt>활동 내용</dt><dd>{f.content || "–"}</dd><dt>인정 시간</dt><dd>{f.hours}시간</dd>
@@ -1012,13 +1114,19 @@ function LineDetail({ year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours,
         <div className="shot head"><OrigImg year={year} formId={f.formId} head alt="확인서 머리" /></div>
       </> : <p className="noimg">이 확인서는 사진 저장 기능이 생기기 전에 올려서 사진이 저장되어 있지 않아요.</p>}
       {src && <FullPage pdfKey={src.pdfKey} page={src.page} file={src.file} />}
+      </>}
     </figure>
     <div className="cmp">
+      {featured && <header><b>{student.cls}반 {student.no}번 {student.name || f.name}</b>
+        <span className={"kvc-chip " + (line.issues.length || flag ? "is-warn" : n ? "is-ok" : "")}>
+          {line.issues.length ? "불일치 "+line.issues.length+"건" : flag ? "인식 확인" : n ? "일치" : "나이스 미등록"}
+        </span></header>}
       {why.length > 0 && <ul className="why">{why.map((w, k) => <li key={k}>{w}</li>)}</ul>}
-      <table className="kvt-cmp"><thead><tr><th>항목</th><th>확인서</th><th>나이스</th><th /></tr></thead><tbody>
-        <tr className={line.issues.includes("hours") ? "is-diff" : ""}><th>인정 시간</th><td>{canEdit ? <HoursInput value={f.hours} onCommit={onHours} /> : f.hours}</td><td>{n ? n.hours : "-"}</td><td>{canEdit && line.issues.includes("hours") && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt("hours")}>나이스 값으로</button>}</td></tr>
+      <table className="kvt-cmp"><thead><tr><th>항목</th><th>확인서</th><th>나이스</th><th>{featured && "대조"}</th></tr></thead><tbody>
+        <tr className={line.issues.includes("hours") ? "is-diff" : ""}><th>인정 시간</th><td>{canEdit ? <HoursInput value={f.hours} onCommit={onHours} /> : f.hours}</td><td>{n ? n.hours : "-"}</td><td>{featured && n && !line.issues.includes("hours") && <Check size={15} aria-label="일치"/>}{canEdit && line.issues.includes("hours") && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt("hours")}>나이스 값으로</button>}</td></tr>
         {rows.map(r => <tr key={r.k} className={r.adopt ? "is-diff" : ""}><th>{r.label}</th><td>{r.k === "content" && r.adopt ? <Marked text={r.a} other={r.b} /> : r.a}</td><td>{r.k === "content" && r.adopt ? <Marked text={r.b} other={r.a} /> : r.b}</td><td>{canEdit && r.adopt && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt(r.k)} title="같은 활동 확인서 모두에 바뀌어요">나이스 값으로</button>}{modern && n && !r.adopt && <Check size={15} aria-label="일치" />}</td></tr>)}
       </tbody></table>
+      {children}
       <div className="acts">
         {rosterDiff && canEdit && onRosterName && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onRosterName}><Check size={15} /> 전산 이름 '{rosterNm}'으로</button>}
         {flag && canEdit && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onChecked}><Check size={15} /> 사진 보고 맞음</button>}
@@ -1138,8 +1246,9 @@ function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
 
 // 확인서 원본 한 쪽 전체: 저장된 PDF에서 그 쪽만 그려 보여요(통과·확인 완료한 확인서도)
 const pageCache = new Map();
-function FullPage({ pdfKey, page, file }) {
-  const [show, setShow] = useState(false);
+function FullPage({ pdfKey, page, file, featured = false }) {
+  const [show, setShow] = useState(featured);
+  const [zoom,setZoom] = useState(100);
   const [state, setState] = useState({ src: "", err: "" });
   useEffect(() => {
     if (!show || state.src || state.err) return;
@@ -1150,6 +1259,14 @@ function FullPage({ pdfKey, page, file }) {
     return () => { alive = false; };
   }, [show, pdfKey, page, state.src, state.err]);
   if (!pdfKey || !page) return <p className="kvc-fullpage-none">원본 PDF가 저장되지 않아 쪽 전체는 볼 수 없어요.</p>;
+  if (featured) return <div className="kvc-preview">
+    <div className="kvc-zoom">
+      <button type="button" data-kdn-bare aria-label="축소" disabled={zoom <= 75} onClick={() => setZoom(zoom - 25)}>−</button>
+      <button type="button" data-kdn-bare aria-label="크기 초기화" onClick={() => setZoom(100)}>{zoom}%</button>
+      <button type="button" data-kdn-bare aria-label="확대" disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}>+</button>
+    </div>
+    <figure>{state.src ? <img style={{height:zoom+"%"}} src={state.src} alt={file+" "+page+"쪽 원본"}/> : state.err || "원본 확인서를 불러오는 중입니다."}</figure>
+  </div>;
   return <div className="kvc-fullpage">
     <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={show} onClick={() => setShow(v => !v)}><FileText size={15} /> {show ? "원본 쪽 접기" : `원본 쪽 전체 보기 · ${page}쪽`}</button>
     {show && (state.src ? <figure><figcaption>{file} · {page}쪽</figcaption><img src={state.src} alt={`${file} ${page}쪽 원본`} /></figure> : state.err ? <p className="kvc-fullpage-none">{state.err}</p> : <p className="kvc-fullpage-none"><Loader2 size={14} className="spin" /> 원본 쪽을 그리는 중…</p>)}

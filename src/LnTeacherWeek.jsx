@@ -3,6 +3,9 @@ import { CalendarDays, Pencil, Printer } from "lucide-react";
 import { fullSubject, schoolDayState } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
 
+import { usePlannerData } from "./TeacherPlanner.jsx";
+import { dateKey, expandOccurrences, normalizeItem } from "./teacherPlanner.js";
+
 const days = [..."월화수목금"];
 const time = (day,i) => day+" "+(i+1)+"교시";
 function meeting(raw, names) {
@@ -11,7 +14,69 @@ function meeting(raw, names) {
   return m ? subject+" · 이동 "+m[1] : subject;
 }
 
-export default function LnTeacherWeek({ tables, names, grade, semester, owner, onPlanner }) {
+function TeacherTodayMemo({ owner, now }) {
+  const { all, savePersonal } = usePlannerData(owner);
+  const date = dateKey(now);
+  const entries = expandOccurrences(all, date, date);
+  const [writing, setWriting] = useState(false);
+  const [title, setTitle] = useState("");
+  const [at, setAt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const reset = () => { setWriting(false); setTitle(""); setAt(""); setStatus(""); };
+  const submit = async event => {
+    event.preventDefault();
+    if (!title.trim() || busy || all === null) return;
+    setBusy(true);
+    try {
+      const note = normalizeItem({ date, title, time:at, color:"green", remind:-1 });
+      if (!await savePersonal(items => [...items, note])) throw new Error();
+      reset();
+      setStatus("내 일정에 저장했습니다.");
+    } catch { setStatus("저장하지 못했습니다. 다시 시도해 주세요."); }
+    finally { setBusy(false); }
+  };
+  return <section className="ln-week-memo no-print" aria-label="오늘 메모">
+    <style>{MEMO_CSS}</style>
+    <header><h3>오늘 메모</h3>
+      <button type="button" aria-label="오늘 메모 추가" aria-expanded={writing} disabled={busy || all === null}
+        onClick={()=>{setWriting(!writing); setStatus("");}}><Pencil size={15}/></button>
+    </header>
+    {writing && <form onSubmit={submit}>
+      <input autoFocus aria-label="메모 제목" placeholder="메모 제목" maxLength={80} required value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/>
+      <label>시각 (선택)<input aria-label="메모 시각" type="time" value={at} disabled={busy} onChange={e=>setAt(e.target.value)}/></label>
+      <small>내 일정에 저장됩니다. 학생 개인정보는 입력하지 마세요.</small>
+      <footer><button type="button" onClick={reset} disabled={busy}>취소</button>
+        <button type="submit" className="primary" disabled={busy || !title.trim()}>{busy ? "저장 중" : "저장"}</button></footer>
+    </form>}
+    {status && <p role="status">{status}</p>}
+    {!entries.length ? <p>{all === null ? "불러오는 중" : "오늘 등록된 일정이 없습니다."}</p> :
+      <ul>{entries.map(entry=><li key={entry.occKey}>
+        <strong>{entry.time || "종일"}{entry.shared && " · 받은 일정"}{entry.done && " · 완료"}</strong>
+        {entry.done ? <s>{entry.title}</s> : entry.title}
+      </li>)}</ul>}
+  </section>;
+}
+
+const MEMO_CSS = `
+html[data-kd-theme="light-new"] .ln-teacher-week aside .ln-week-memo {
+  color:#172f40; font-size:14px; line-height:1.5; margin-bottom:16px; overflow-wrap:anywhere;
+  & header, & footer { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+  & h3 {margin:0; font-size:16px}
+  & button {margin:0; padding:7px; width:auto; min-height:33px; cursor:pointer}
+  & header button {border:0; color:#006d59; background:#e6f5f0}
+  & ul {list-style:none; margin:8px 0 0; padding:0; max-height:clamp(175px,27vh,300px); overflow-y:auto; scrollbar-width:thin}
+  & li {border-top:1px solid #cbd8df; padding:8px 0}
+  & strong {display:block; color:#006d59; font-size:13px}
+  & form {display:grid; grid-template-columns:minmax(0,1fr); gap:7px; padding:8px 0}
+  & footer button {flex:1; padding-inline:4px}
+  & input {display:block; width:100%; min-width:0; padding:6px; border-radius:6px; border:1px solid #aebfc9; background:white; color:#172f40; font:inherit; box-sizing:border-box}
+  & p,& small,& label {color:#526979; font-size:13px; margin:7px 0 0}
+}
+@media print { .ln-teacher-week .ln-week-memo {display:none!important} }
+`;
+
+export default function LnTeacherWeek({ tables, names, grade, semester, owner, plannerOwner, onPlanner }) {
   const [now, tick] = useState(()=>new Date());
   useEffect(()=>{
     const id=setInterval(()=>tick(new Date()),30000);
@@ -89,10 +154,11 @@ export default function LnTeacherWeek({ tables, names, grade, semester, owner, o
       <aside>
         <div className="ln-now">{current ? "지금 수업" : "다음 수업"}<b>{next ? next.title : "—"}</b>
           {next && <span>{next.i+1}교시 · {next.room}반<br/>{next.from} – {next.to}</span>}</div>
+        {plannerOwner && <TeacherTodayMemo key={plannerOwner} owner={plannerOwner} now={now}/>}
+        {onPlanner && <button className="no-print" style={{margin:"0 0 14px"}} onClick={onPlanner}><CalendarDays size={15}/> 내 일정</button>}
         <h3>오늘 수업</h3>
         {today.map(l=><div key={l.i}><strong>{l.i+1}교시 · {l.room}반</strong>{l.title}</div>)}
         {!today.length && <span>선택한 수업이 없습니다.</span>}
-        {onPlanner && <button className="no-print" onClick={onPlanner}><CalendarDays size={15}/> 내 일정</button>}
       </aside>
     </div>
   </section>;

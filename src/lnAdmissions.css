@@ -423,3 +423,114 @@ html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table th[scope=
 html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table tbody td {padding:10px 8px!important}
 html[data-kd-theme="light-new"] .kdn-app .ln-college .ln-compare table thead th {padding:11px 7px!important}
 
+
+/* 모집단위 상세 : 선택한 모집단위에 연결된 판정과 권장과목을 한 화면에 배치 */
+html[data-kd-theme="light-new"] .kdn-app .ln-fold-small, html[data-kd-theme="light-new"] .kdn-app .ln-major-wrap + :is(.kdn-minb-ex,.kd-fav-explorer) {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-wrap {min-width:0;max-width:100%;scroll-margin-top:115px;grid-column:1/-1}
+html[data-kd-theme="light-new"] .kdn-app .ln-major {min-width:0;outline:none}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-top {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-top button, html[data-kd-theme="light-new"] .kdn-app .ln-major-title button, html[data-kd-theme="light-new"] .kdn-app .ln-college-actions button.ln-sheet-print {
+  display:inline-flex!important;align-items:center;justify-content:center;gap:6px;color:#163a55!important;background:#fff!important;
+  border:1px solid #c2d3df!important;border-radius:7px!important;padding:7px 10px!important;min-height:33px!important;font-size:13px!important;font-weight:680!important
+}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-top .ln-sheet-print {margin-left:auto}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-top [data-back] {color:#006952!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-title {display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:72px;background:#193b66;color:#fff;border-radius:11px;padding:12px 16px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-title h2 {font-size:20px!important;color:#fff!important;line-height:1.35!important;font-weight:740!important;margin:0;flex:1 1 240px;overflow-wrap:anywhere;word-break:keep-all}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-title h2 small {display:block;font-size:12px!important;line-height:1.6;color:#c6e3fc!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-title .ln-screen-only {display:flex;gap:7px;flex-wrap:wrap}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-body {display:grid;grid-template-columns:minmax(0,37fr) minmax(0,63fr);gap:10px;margin-top:10px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-body .ln-major-info, html[data-kd-theme="light-new"] .kdn-app .ln-major-evidence>section {background:#fff;border:1px solid #c6d7df;border-radius:10px;padding:13px 15px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major h3 {color:#172f40!important;font-size:16px!important;font-weight:750!important;line-height:1.36!important;margin:0 0 10px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-info select {max-width:100%!important;width:100%;padding:5px 8px;font:inherit}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-info dl {margin:0}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-info dl>div {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #d9e4ec;font-size:14px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-info dl>div:last-child {border-bottom:none}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-info dt {color:#536a80;min-width:82px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-info dd {margin:0;text-align:right;color:#182e43;font-weight:700}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-evidence {display:grid;align-content:start;gap:10px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-evidence p {font-size:13px!important;color:#516979!important;line-height:1.5;margin:7px 0}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-min {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-min b {background:#eef3f7;color:#4d6276;font-size:13px;border-radius:6px;padding:4px 8px}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-min b[data-status=satisfied], html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-course-table [data-done=true] {background:#def5ec;color:#00674f}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-min b[data-status=unsatisfied] {background:#ffede6;color:#963417}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-min strong {font-size:20px;font-variant-numeric:tabular-nums;color:#075e51}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-min span {font-size:13px;color:#48657a}
+html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence table {table-layout:fixed;width:100%!important;min-width:0!important;border-radius:6px!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence table :is(td,th) {padding:6px 4px!important;font-size:13px!important;line-height:1.45!important;word-break:keep-all!important;overflow-wrap:anywhere!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence table thead th {background:#edf3f8!important;color:#334c62!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence .ln-course-table th:first-child {width:24%}
+html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence .ln-course-table thead th:last-child {width:22%}
+html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-course-table [data-done] {background:#eef3f8;color:#506781;border-radius:5px;padding:3px 5px;display:inline-block;font-weight:680}
+html[data-kd-theme="light-new"] .kdn-app .ln-compare th small {display:block!important;color:#445f75!important;margin-top:4px;font-size:12px!important;line-height:1.4}
+html[data-kd-theme="light-new"] .kdn-app .ln-major-wrap + .kdn-minb-ex, html[data-kd-theme="light-new"] .kdn-app .admission-print-root:has(.ln-major-wrap) :is(.kdn-minb-sum,.ln-college-fold,.student-identity-banner) {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer:has(.ln-major-wrap) {grid-template-columns:minmax(0,1fr)!important}
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-consult-body.is-explorer:has(.ln-major-wrap) .counseling-print-notes {grid-column:1!important;grid-row:auto!important;position:static!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-navi-results:has(.ln-major-wrap)>:is(.ln-college-fold,.kdn-navi-toolbar),
+html[data-kd-theme="light-new"] .kdn-app .ln-navi-results:has(.ln-major-wrap) .kdn-view-switch {display:none!important}
+html[data-kd-theme="light-new"] .kdn-app .ln-navi-results:has(.ln-major-wrap) {grid-template-columns:minmax(0,1fr)!important}
+@media(max-width:800px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-body {grid-template-columns:minmax(0,1fr)}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-body .ln-major-info, html[data-kd-theme="light-new"] .kdn-app .ln-major-evidence>section {padding:10px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-title {gap:6px;padding:10px 12px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-title h2 {font-size:16px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-info dl>div {padding:5px 0;font-size:13px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-top button {padding:6px!important;font-size:12px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-top .ln-sheet-print {margin-left:0}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-title>svg {display:none}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence table :is(td,th) {font-size:12px!important;padding:5px 2px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence table:not(.ln-course-table) :is(th,td) {word-break:normal!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-course-table [data-done] {padding:3px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-college-actions .ln-diff button {font-size:12px!important}
+}
+@media(max-width:700px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-fold-small {display:inline!important;font-size:12px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-fold-full {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero) {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:5px!important;align-items:center}
+  html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero)>:not(.susi-beta-hero,.ln-college-fold), html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero)>.ln-college-fold.is-open {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-hero h2 {font-size:18px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar {display:flex!important;align-items:center!important;gap:3px!important;padding:3px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs {grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2px!important;min-width:0;flex:1}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs button[role=tab] {display:flex!important;justify-content:center!important;text-align:center!important;padding:3px 1px!important;gap:0!important;min-width:0!important;min-height:34px!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs button[role=tab]>b {font-size:12px!important;line-height:1.28!important;text-align:center!important;word-break:keep-all}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-tabs button[role=tab]>span {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-actions {margin:0!important;padding:0!important;gap:0!important;width:auto!important;display:flex!important;justify-content:flex-end!important}
+  html[data-kd-theme="light-new"] .kdn-app .susi-beta-view-toolbar .susi-beta-view-actions button[aria-label] {font-size:0!important;gap:0!important;min-width:33px!important;width:33px!important;padding:6px!important;min-height:33px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results:not(:has(.ln-major-wrap)) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results>.kdn-navi-toolbar {display:contents!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results:not(:has(.ln-major-wrap))>:not(.ln-college-fold,.kdn-navi-toolbar),
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .kdn-navi-toolbar>.susi-beta-detail-search, html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .ln-college-fold.is-open {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .ln-college-fold>button {padding:5px 7px!important;min-height:34px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .kdn-navi-toolbar>.susi-beta-detail-search {gap:5px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results>div:has(>.kdn-view-switch):has(>.ln-college-actions button.primary:disabled) {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;gap:5px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results>div:has(>.kdn-view-switch)>:not(.kdn-view-switch,.ln-college-actions) {grid-column:1/-1}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .kdn-view-switch {display:flex!important;gap:2px!important;flex-wrap:wrap!important;justify-content:flex-start!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .kdn-view-switch>span {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .kdn-view-switch button, html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .ln-college-actions button {padding:5px 6px!important;font-size:12px!important;min-width:0!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results .ln-college-actions button svg {display:none}
+  html[data-kd-theme="light-new"] .kdn-app .ln-navi-results table.ln-navi-list thead th {padding-block:5px!important;font-size:12px!important}
+}
+
+
+/* Keep the selected unit and both evidence tables in the first desktop viewport. */
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel.ln-navi-results:has(.ln-major-wrap)>.kdn-navi-toolbar,
+html[data-kd-theme="light-new"] .kdn-app section:has(>.susi-beta-hero):has(.ln-major-wrap)>:is(.susi-beta-hero,.ln-college-fold) {display:none!important}
+@media(min-width:801px) and (max-height:820px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-title {min-height:58px;padding-block:7px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence>section {padding:9px 12px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence table :is(td,th) {padding-block:4px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-info dl>div {padding-block:8px}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-evidence h3 {margin-bottom:6px!important}
+  html[data-kd-theme="light-new"] .kdn-app .ln-major .ln-major-min {margin-bottom:5px}
+}
+@media(max-width:800px) {
+  html[data-kd-theme="light-new"] .kdn-app .ln-major-body .ln-major-evidence {grid-row:1}
+}
+
+
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui:has(.ln-major-wrap)>.ln-mobile-fold,
+html[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui:has(.ln-major-wrap) .kd-consult-toolbar {display:none!important}
+
+html[data-kd-theme="light-new"] .kdn-app .ln-navi-list .kdn-nrt-row button.ln-unit-link {display:grid!important;width:100%;text-align:center;gap:2px;background:none!important;box-shadow:none!important;border:0!important;padding:0!important;color:#173a58!important;font-size:14px!important;line-height:1.42!important;word-break:keep-all!important;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .kdn-app .ln-navi-list .kdn-nrt-row button.ln-unit-link span {color:#006954!important;text-decoration:underline;text-decoration-color:#94bfb5;text-underline-offset:3px}
+

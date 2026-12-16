@@ -1,3 +1,4 @@
+import MinimumPrint from "./MinimumPrint.jsx";
 import { getUiMode } from "./uiMode.js";
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
@@ -17,8 +18,12 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
-  const timer = useRef(0);
+  // 빠른 과목 전환 시 이전 과목의 예약 저장이 취소되지 않도록 저장 단위를 분리한다.
+  const timers = useRef(new Map());
   const key = keyOf(year, sem, grade);
+  const timerKey = key+"|"+subject;
+  const current = useRef(timerKey);
+  useEffect(() => { current.current = timerKey; setSaved(""); }, [timerKey]);
   useEffect(() => { let on = true; setAll(null); readStorage(key, {}).then(v => { if (on) setAll(v && typeof v === "object" ? v : {}); }).catch(() => on && setAll({})); return () => { on = false; }; }, [key]);
   useEffect(() => { if (!subject && subjects.length) setSubject(subjects[0]); }, [subjects, subject]);
 
@@ -49,18 +54,20 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
     const value = { ...next, updatedAt: new Date().toISOString(), updatedBy: by };
     setAll(cur => ({ ...(cur || {}), [subject]: value }));
     setSaved("dirty");
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(async () => {
-      setSaved("saving");
+    window.clearTimeout(timers.current.get(timerKey));
+    timers.current.set(timerKey, window.setTimeout(async () => {
+      timers.current.delete(timerKey);
+      if (current.current === timerKey) setSaved("saving");
       const r = await updateStorage(key, {}, cur => ({ ...(cur || {}), [subject]: value })).catch(e => ({ ok: false, error: e?.message }));
-      setSaved(r?.ok === false ? "error" : "saved");
+      if (current.current === timerKey && !timers.current.has(timerKey)) setSaved(r?.ok === false ? "error" : "saved");
       if (r?.ok === false) showToast(r.error || "저장하지 못했어요. 잠시 뒤 다시 적어 주세요.", "error");
-    }, 800);
+    }, 800));
   };
   const edit = patch => save({ ...plan, ...patch });
   // 저장 단추: 기다리지 않고 지금 이 과목을 바로 저장해요(적는 중 자동 저장과 같은 곳)
   const saveNow = async () => {
-    window.clearTimeout(timer.current);
+    window.clearTimeout(timers.current.get(timerKey));
+    timers.current.delete(timerKey);
     const value = { ...plan, subject, updatedAt: new Date().toISOString(), updatedBy: by };
     setAll(cur => ({ ...(cur || {}), [subject]: value })); setSaved("saving");
     const r = await updateStorage(key, {}, cur => ({ ...(cur || {}), [subject]: value })).catch(e => ({ ok: false, error: e?.message }));
@@ -135,7 +142,7 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
     const list = which === "all" ? subjects.filter(x => all?.[x]) : [subject].filter(x => all?.[x]);
     if (!list.length) { showToast("지울 저장 내용이 없어요.", "info"); return; }
     if (!window.confirm(which === "all" ? `${grade}학년 ${sem}학기 추가학습 계획 ${list.length}과목을 모두 지울까요?\n지운 뒤에는 학점대로 처음부터 다시 만들어요.` : `'${subject}' 계획을 지울까요?\n학점대로 처음부터 다시 만들어요.`)) return;
-    window.clearTimeout(timer.current);
+    list.forEach(s => { window.clearTimeout(timers.current.get(key+"|"+s)); timers.current.delete(key+"|"+s); });
     setAll(cur => { const next = { ...(cur || {}) }; list.forEach(x => delete next[x]); return next; }); setSaved("saving");
     const r = await updateStorage(key, {}, cur => { const next = { ...(cur || {}) }; list.forEach(x => delete next[x]); return next; }).catch(e => ({ ok: false, error: e?.message }));
     setSaved(r?.ok === false ? "error" : "saved");
@@ -154,15 +161,25 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const compact = getUiMode() === "light-new";
   const Layout = compact ? "details" : React.Fragment;
+  const printPlan = { ...plan, subject, year, sem, grade };
+  const names = [...new Set([...teachersAll(subject), ...(plan.teacherPool || []), ...String(plan.teachers || "").split(/[,·、]/)].map(x=>x.trim()).filter(Boolean))];
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
   const emoTopic2 = plan.rows.filter(r => r.method === "emo")[EMO_BLOCK]?.topic ?? "";
   const emoIdx = (() => { let n = 0; return plan.rows.map(r => (r.method === "emo" ? n++ : -1)); })();
   return <section className="kpa-card kap"><style>{CSS}</style>
+    {compact && <MinimumPrint>{()=><PlanPages plan={printPlan}/>}</MinimumPrint>}
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>다 적음 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
       {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => setSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수</small></button></li>; })}</ul>
         : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
+      {compact && <div className="ln-plan-check">
+        <strong>계획서 점검 <em>{issues.length ? "확인 "+issues.length+"건" : "통과"}</em></strong>
+        <span>운영 시수 <b>{sum} / {total}</b></span>
+        <span>운영일 입력 <b>{plan.rows.filter(r=>r.date).length} / {plan.rows.length}</b></span>
+        <span>차시별 담당 <b>{plan.rows.filter(r=>r.teacher).length} / {plan.rows.length}</b></span>
+        <small>차시별 날짜와 담당 교사는 선택 사항입니다.</small>
+      </div>}
       <div className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></div>
     </aside>
     <div className="kap-main">
@@ -174,7 +191,7 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
       <span className="sp" />
       <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>
     </div>
-    {preview && <PlanPreview plan={{ ...plan, year, sem, grade }} onClose={() => setPreview(false)} onDownload={download} />}
+    {preview && <PlanPreview plan={printPlan} onClose={() => setPreview(false)} onDownload={download} />}
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
     <Layout>
@@ -217,14 +234,17 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
     </Layout>
     <h4 className="kap-h">{compact?"추가학습 내용":"3. 추가학습 내용"}{plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
     {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject, { year, grade }).length ? `${Number(year) - Number(grade) + 1 < 2025 ? "2015" : "2022"} 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장).` : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
+    {compact && <datalist id="kap-teacher-options">{names.map(n=><option key={n} value={n}/>)}</datalist>}
     <div className="kap-tw"><table className="kap-t is-rows">
-      <thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th></tr></thead>
+      <thead><tr><th>{compact ? "차시" : "시수"}</th>{compact && <th>운영일</th>}<th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th>{compact && <th>담당 교사</th>}</tr></thead>
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
         <td className="num">{i + 1}</td>
+        {compact && <td><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>}
         <td><span className="kap-tag">{ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
           : <input className="kap-in" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
         <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
+        {compact && <td><input className="kap-in" list="kap-teacher-options" placeholder="교사명" aria-label={`${i+1}차시 담당 교사`} value={row.teacher || ""} onChange={e=>setRow(i,{teacher:e.target.value})}/></td>}
       </tr>)}</tbody>
     </table></div>
 
@@ -243,10 +263,15 @@ export default function AddLearningPlan({ initialSubject, year, sem, grade, subj
 // 미리보기: 한글 파일과 같은 순서 · 같은 표 모양으로 A4 두 쪽(1쪽: 운영 개요 · 방법별 시수, 2쪽: 추가학습 내용)
 function PlanPreview({ plan, onClose, onDownload }) {
   useEffect(() => { const esc = e => e.key === "Escape" && onClose(); document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [onClose]);
-  const c = Number(plan.credit) || 4; const [tot, prev, emoCap, pass] = CREDIT_TABLE[c];
   return createPortal(<div className="kap-pv-back" role="dialog" aria-modal="true" aria-label="추가학습 계획서 미리보기" onClick={e => e.target === e.currentTarget && onClose()}><style>{PV_CSS}</style>
-    <div className="kap-pv-bar"><b>미리보기 · {plan.subject}</b><span className="sp" /><button type="button" data-kdn-bare onClick={onDownload}><Download size={15} /> 한글로 받기</button><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
-    <div className="kap-pv-pages">
+    <div className="kap-pv-bar"><b>미리보기 · {plan.subject}</b><span className="sp" />{getUiMode()==="light-new" && <button type="button" data-kdn-bare onClick={()=>window.print()}>인쇄·PDF</button>}<button type="button" data-kdn-bare onClick={onDownload}><Download size={15} /> 한글로 받기</button><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
+    <PlanPages plan={plan}/>
+  </div>, document.body);
+}
+function PlanPages({ plan }) {
+  const c = Number(plan.credit) || 4; const [tot, prev, emoCap, pass] = CREDIT_TABLE[c];
+  const hasSchedule = plan.rows.some(r=>r.date || r.teacher);
+  return <div className="kap-pv-pages">
       <section className="pg">
         <h1>{plan.year}학년도 {plan.sem}학기 {plan.subject} 추가학습 운영 계획</h1>
         <p className="who">◦담당교사: <span>{plan.teachers}</span></p>
@@ -263,13 +288,12 @@ function PlanPreview({ plan, onClose, onDownload }) {
       </section>
       <section className="pg">
         <p className="ln">라. 추가학습 내용</p>
-        <table className="rows"><thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th></tr></thead>
-          <tbody>{plan.rows.map((r, i) => <tr key={i}><td>{i + 1}</td><td>{methodLabel(r.method)}</td><td className="l">{r.method === "online" && r.link ? <><span className="lk">{r.link}</span><br /></> : null}{r.topic || <span className="empty">비어 있음</span>}</td></tr>)}</tbody></table>
+        <table className="rows"><thead><tr><th>시수</th>{hasSchedule && <th>운영일</th>}<th>운영 방법</th><th>학습 내용</th>{hasSchedule && <th>담당 교사</th>}</tr></thead>
+          <tbody>{plan.rows.map((r, i) => <tr key={i}><td>{i + 1}</td>{hasSchedule && <td>{r.date || "–"}</td>}<td>{methodLabel(r.method)}</td><td className="l">{r.method === "online" && r.link ? <><span className="lk">{r.link}</span><br /></> : null}{r.topic || <span className="empty">비어 있음</span>}</td>{hasSchedule && <td>{r.teacher || "–"}</td>}</tr>)}</tbody></table>
         <ul className="nt"><li>※ 실제 출석률 미도달 학생 파악 후 추가학습 프로그램 운영 시 변경하여 운영할 수 있음</li><li>※ 실제 미도달 학생의 예방 지도 참여 시수 파악 후 추가학습 프로그램 운영 시 변경하여 운영할 수 있음</li><li>※ 추가학습 프로그램은 동학년 동교과인 경우 대표교사가 운영할 수 있음</li></ul>
         <span className="pn">2 / 2</span>
       </section>
-    </div>
-  </div>, document.body);
+    </div>;
 }
 const PV_CSS = `
 .kap-pv-back{position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:auto minmax(0,1fr);background:rgba(20,24,32,.72);backdrop-filter:blur(2px)}

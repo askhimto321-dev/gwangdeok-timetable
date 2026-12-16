@@ -4,8 +4,8 @@ import React from "react";
 import { Printer, X } from "lucide-react";
 import { sortPrintRows } from "./gradePrintOrder.js";
 
-const Q5 = ["#d15c56", "#e18344", "#e1b850", "#42a878", "#4682cc"];
-const N9 = ["#bc484b", "#d15d4d", "#df7940", "#e49839", "#deba50", "#8fb763", "#3da97b", "#0099ae", "#407bc5"];
+const Q5 = ["#00785e", "#1c7180", "#346597", "#545a97", "#6a557e"];
+const N9 = ["#006853", "#09756e", "#1c7180", "#276e95", "#346597", "#465e9a", "#545a97", "#605891", "#6a557e"];
 const gradeHex = (grade, system) => (Number(system) > 5 ? N9 : Q5)[Math.max(0, Math.min(Number(system) > 5 ? 8 : 4, (Number(grade) || 1) - 1))];
 const esc = value => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
@@ -68,6 +68,7 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
     out += `<line x1="${x}" x2="${x}" y1="${cy + 7}" y2="${T + plotH}" stroke="#191f28" stroke-width="1.3" stroke-dasharray="4 3"/>`;
     out += pill(x, cy, `${c.grade}등급컷`, fmt(c.min, 1), "#191f28", "#ffffff", "#ffb089");
   });
+  if (Number.isFinite(average)) out += `<line x1="${X(average)}" y1="${T}" x2="${X(average)}" y2="${T + plotH}" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 3"/>`;
   out += `<line x1="${L}" x2="${W - R}" y1="${T + plotH}" y2="${T + plotH}" stroke="#8b95a1" stroke-width="1.2"/>`;
   for (let v = low; v <= high; v += 10) out += `<text x="${X(v)}" y="${T + plotH + 16}" font-size="10.5" text-anchor="middle" fill="#4e5968">${v}</text>`;
   return `${out}</svg>`;
@@ -85,6 +86,18 @@ header p{margin:2px 0 0;font-size:10pt;color:#4e5968}
 header time{font-size:9.5pt;color:#6b7684;font-variant-numeric:tabular-nums}
 section{margin:0 0 7px;break-inside:avoid}
 section.long{break-inside:auto}section+section.long{break-before:page}
+section.long.continue{break-before:auto}
+header,h2,thead,caption{break-after:avoid}
+td,th{overflow-wrap:anywhere}svg{display:block;break-inside:avoid}
+table.students tr,table.students td,table.students th{break-inside:avoid;page-break-inside:avoid}
+table.minimum{table-layout:fixed}table.minimum td,table.minimum th{padding:2.5px 3px;font-size:9pt;line-height:1.3;word-break:keep-all}
+.class-grid td,.class-grid th{padding:2px 3px;white-space:nowrap}
+.class-grid .dot{width:6px;height:6px;margin-right:2px}
+.minimum .risk{background:#fff6dd}.minimum .fail{background:#fff0ec}
+.minimum small{display:block;color:#526979;font-size:8.5pt}
+.minimum th:nth-child(1){width:5%}.minimum th:nth-child(2){width:9%}.minimum th:nth-child(3){width:14%}
+.minimum th:nth-child(4),.minimum th:nth-child(5){width:9%}.minimum th:nth-child(6){width:13%}
+.minimum th:nth-child(7){width:10%}.minimum th:nth-child(8){width:21%}
 h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:11.5pt;font-weight:800}
 .avgkey{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:9.5pt;font-weight:600;color:#4e5968}.avgkey i{width:18px;border-top:2px dashed #c2410c}.avgkey b{color:#c2410c;font-weight:800}
 h2::before{content:"";width:4px;height:13px;border-radius:2px;background:var(--c,#c2410c)}
@@ -94,7 +107,7 @@ th{font-weight:700;font-size:9.5pt;background:var(--h,#f3f5f8)}
 td{font-size:9.5pt}
 thead{display:table-header-group}tr{break-inside:avoid}
 .sheet>thead>tr>td,.sheet>tbody>tr>td,.sheet>tfoot>tr>td{border:0;padding:0 11mm;text-align:left;vertical-align:top;font-size:inherit}
-.sheet>thead>tr>td{height:12mm}.sheet>tfoot>tr>td{height:10mm}.sheet>tfoot{display:table-footer-group}.sheet>tbody>tr{break-inside:auto}
+.sheet>thead>tr>td{padding-top:9mm}.sheet>tfoot>tr>td{height:10mm}.sheet>tfoot{display:table-footer-group}.sheet>tbody>tr{break-inside:auto}
 .kpi th{width:16.6%}.kpi td{font-size:12pt;font-weight:800}
 .dot{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;vertical-align:1px}
 .mean{display:flex;align-items:center;gap:6px}.mean i{flex:1;height:8px;border-radius:4px;background:#eef0f3;position:relative;overflow:hidden}.mean i b{position:absolute;left:0;top:0;bottom:0;background:#2457c5;border-radius:4px}.mean span{min-width:38px;text-align:right;font-weight:700}
@@ -108,8 +121,6 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   const scored = allRows.map(row => ({ row, score: scoreOf(row), grade: row.grade })).filter(p => Number.isFinite(p.score));
   const st = statsOf(scored.map(p => p.score));
   const digits = combined ? 2 : 1;
-  const now = new Date();
-  const stamp = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const parts = [];
   if (items.summary) parts.push(`<section style="--c:#c2410c"><h2>요약 지표</h2><table class="kpi" style="--h:#fff1e8"><thead><tr><th>산출 인원</th><th>평균</th><th>중앙값</th><th>표준편차</th><th>최고</th><th>최저</th></tr></thead><tbody><tr><td>${st.count}명</td><td>${fmt(st.mean, 1)}</td><td>${fmt(st.median, 1)}</td><td>${fmt(st.sd, 1)}</td><td>${fmt(st.max, digits)}</td><td>${fmt(st.min, digits)}</td></tr></tbody></table></section>`);
   if (items.cutoffs) {
@@ -122,7 +133,7 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
     scored.forEach(p => { const k = Number(p.row.classNumber) || 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
     const list = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([cls, ps]) => ({ cls, s: statsOf(ps.map(p => p.score)), by: ps.reduce((acc, p) => { acc[p.grade] = (acc[p.grade] || 0) + 1; return acc; }, {}) }));
     const top = Number(maxScore) || 100;
-    parts.push(`<section style="--c:#2457c5"><h2>반별 비교</h2><table style="--h:#eef3fc"><thead><tr><th>반</th><th>인원</th><th style="width:28%">평균</th><th>전체 대비</th><th>중앙값</th><th>최고</th><th>최저</th>${cutoffs.map(c => `<th><span class="dot" style="background:${gradeHex(c.grade, system)}"></span>${c.grade}</th>`).join("")}</tr></thead><tbody>${list.map(({ cls, s, by }) => { const diff = s.mean - st.mean; return `<tr><td><b>${cls ? `${cls}반` : "-"}</b></td><td>${s.count}</td><td><div class="mean"><i><b style="width:${Math.max(0, Math.min(100, (s.mean / top) * 100))}%"></b></i><span>${fmt(s.mean, 1)}</span></div></td><td class="${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "+" : ""}${fmt(diff, 1)}</td><td>${fmt(s.median, 1)}</td><td>${fmt(s.max, digits)}</td><td>${fmt(s.min, digits)}</td>${cutoffs.map(c => `<td>${by[c.grade] || 0}</td>`).join("")}</tr>`; }).join("")}</tbody></table></section>`);
+    parts.push(`<section style="--c:#2457c5"><h2>반별 비교</h2><table class="class-grid" style="--h:#eef3fc"><thead><tr><th>반</th><th>인원</th><th style="width:22%">평균</th><th>전체 대비</th><th>중앙값</th><th>최고</th><th>최저</th>${cutoffs.map(c => `<th><span class="dot" style="background:${gradeHex(c.grade, system)}"></span>${c.grade}</th>`).join("")}</tr></thead><tbody>${list.map(({ cls, s, by }) => { const diff = s.mean - st.mean; return `<tr><td><b>${cls ? `${cls}반` : "-"}</b></td><td>${s.count}</td><td><div class="mean"><i><b style="width:${Math.max(0, Math.min(100, (s.mean / top) * 100))}%"></b></i><span>${fmt(s.mean, 1)}</span></div></td><td class="${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "+" : ""}${fmt(diff, 1)}</td><td>${fmt(s.median, 1)}</td><td>${fmt(s.max, digits)}</td><td>${fmt(s.min, digits)}</td>${cutoffs.map(c => `<td>${by[c.grade] || 0}</td>`).join("")}</tr>`; }).join("")}</tbody></table></section>`);
   }
   if (items.achievement && combined && achievement?.length) {
     const total = achievement.reduce((t, a) => t + a.count, 0);
@@ -133,8 +144,65 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
     const sorted = sortPrintRows(list, studentOrder);
     parts.push(`<section class="long" style="--c:#191f28"><h2>학생 표 · ${sorted.length}명 · ${studentOrder === "rank" ? "석차순" : "학번순"}</h2><table class="students"><thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>${combined ? "환산점수" : "점수"}</th>${combined ? "<th>원점수</th>" : ""}<th>석차</th><th>등급</th>${combined ? "<th>성취도</th>" : ""}</tr></thead><tbody>${sorted.map(row => `<tr><td>${esc(row.classNumber || "-")}</td><td>${esc(row.number || "-")}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "")}</td><td><b>${fmt(scoreOf(row), digits)}</b></td>${combined ? `<td>${esc(row.officialScore ?? "-")}</td>` : ""}<td>${row.rank || "-"}${row.tieCount > 1 ? ` (${row.tieCount})` : ""}</td><td>${row.grade ? `<span class="g" style="background:${gradeHex(row.grade, system)}22;color:#191f28;box-shadow:inset 0 0 0 1px ${gradeHex(row.grade, system)}">${row.grade}</span>` : "-"}</td>${combined ? `<td>${esc(row.achievement || "-")}</td>` : ""}</tr>`).join("")}</tbody></table>${studentScope === "filtered" ? `<p class="note">화면에서 걸러 본 학생만 인쇄했습니다.</p>` : ""}</section>`);
   }
+  return printSheet(subject, viewTitle, `산출 ${st.count}명`, parts);
+}
+
+function printSheet(subject, viewTitle, detail, parts) {
+  const now = new Date();
+  const stamp = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const title = `${subject || "과목"} · ${viewTitle}`;
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 성적</title><style>${CSS}</style></head><body><table class="sheet"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td><header><div><h1>${esc(subject || "과목")} 성적 결과</h1><p>${esc(viewTitle)} · 산출 ${st.count}명</p></div><time>${stamp} 출력</time></header>${parts.join("") || "<p>인쇄할 항목을 골라 주세요.</p>"}</td></tr></tbody></table></body></html>`;
+  const head = `<header><div><h1>${esc(title)}</h1><p>${esc(detail)}</p></div><time>${stamp} 출력</time></header>`;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head>
+    <body><table class="sheet"><thead><tr><td>${head}</td></tr></thead><tfoot><tr><td></td></tr></tfoot>
+    <tbody><tr><td>${parts.join("") || "<p>인쇄할 항목을 골라 주세요.</p>"}</td></tr></tbody></table></body></html>`;
+}
+
+// 현재 조회한 행을 그대로 전달받아 화면의 스크롤 높이나 접힌 칸과 무관하게 출력합니다.
+export function buildMinimumPrintHtml({ subject, rows, total, summary, courseType, next }) {
+  const common = courseType === "common";
+  const rule = common ? `공통과목 · 출석률 2/3 · 학업성취율 40% · ${next.nextExamLabel} ${next.nextExamWeight}% · 만점 ${next.nextExamMax}점` : "선택과목 · 출석률 2/3";
+  const need = row => !common ? "적용 안 함" : row.needed == null ? "-" : row.needed <= 0 ? "현재 도달" :
+    row.needed > Number(next.nextExamMax) ? "미도달 확정" : `${row.needed}점 이상`;
+  const list = rows.map(row => `<tr class="${row.minimumStatus === "fail" ? "fail" : row.minimumStatus === "risk" ? "risk" : ""}">
+    <td>${esc(row.classNumber)}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "-")}</td>
+    <td>${fmt(Number(row.weightedWritten || 0) + Number(row.weightedPerformance || 0), 2)}</td>
+    <td>${row.complete ? "완료" : esc(row.completedWeight) + "%"}</td><td>${esc(need(row))}</td>
+    <td>${esc(row.attendanceStatus === "확인필요" ? "확인 필요" : row.attendanceStatus)}</td>
+    <td><b>${esc(row.minimumLabel)}</b>${common ? `<small>${esc(row.academicLabel)}</small>` : ""}</td>
+    <td>${esc(row.missingLabels.join(" · ") || "-")}</td></tr>`).join("");
+  const parts = [
+    `<section><h2>전체 판정 요약</h2><table><thead><tr><th>주의</th><th>미도달</th><th>확인 필요</th><th>도달</th></tr></thead>
+      <tbody><tr><td>${summary.risk}명</td><td>${summary.fail}명</td><td>${summary.check}명</td><td>${summary.reached}명</td></tr></tbody></table>
+      <p class="note">${esc(rule)}</p></section>`,
+    `<section class="long continue"><h2>학생별 판정 · ${rows.length}명</h2><table class="students minimum"><thead>
+      <tr><th>반</th><th>학번</th><th>이름</th><th>현재 환산</th><th>입력 진행</th><th>필요 점수</th><th>과목 출결</th><th>최성보 판정</th><th>빠진 것</th></tr>
+      </thead><tbody>${list}</tbody></table></section>`,
+  ];
+  return printSheet(subject, "최소성취수준", `전체 ${total}명 중 조회 ${rows.length}명`, parts);
+}
+
+// 화면에서 계산한 동일한 예상값을 사용하고 학생별 표는 펼친 경우에만 인쇄합니다.
+export function buildForecastPrintHtml({ subject, rows, assumptions, weight, fake, filled, cutoffs, achievement, system, showStudents }) {
+  const avg = statsOf(rows.map(row => row.fTotal)).mean;
+  const detail = `${fake ? "가상 학생 " : "학생 "}${rows.length}명 · 예상 평균 ${fmt(avg)}점 · 가상 점수 ${filled}칸 · 반영비율 ${weight}%`;
+  const parts = [
+    `<section><h2>예상 학기말 점수 분포</h2>${histogramSvg(rows.map(row => ({ score: row.fTotal, grade: row.grade })), cutoffs, system, 100, avg)}</section>`,
+    `<section><h2>예상 등급컷</h2><table><thead><tr><th>등급</th>${cutoffs.map(c => `<th>${c.grade}등급</th>`).join("")}</tr></thead>
+      <tbody><tr><th>최저점</th>${cutoffs.map(c => `<td>${fmt(c.min, 2)}</td>`).join("")}</tr>
+      <tr><th>인원</th>${cutoffs.map(c => `<td>${c.count}명</td>`).join("")}</tr></tbody></table></section>`,
+    `<section><h2>예상 성취도</h2><table><thead><tr><th>성취도</th>${achievement.map(a => `<th>${esc(a.label)}</th>`).join("")}</tr></thead>
+      <tbody><tr><th>기준</th>${achievement.map(a => `<td>${esc(a.range || "-")}</td>`).join("")}</tr>
+      <tr><th>인원</th>${achievement.map(a => `<td>${a.count}명</td>`).join("")}</tr>
+      <tr><th>비율</th>${achievement.map(a => `<td>${fmt(100 * a.count / rows.length)}%</td>`).join("")}</tr></tbody></table></section>`,
+    `<section><h2>평가별 점수 가정</h2><table><thead><tr><th>평가</th><th>반영비율</th><th>만점</th><th>점수 적용 방식</th></tr></thead>
+      <tbody>${assumptions.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.weight)}%</td><td>${esc(a.max)}</td><td>${esc(a.note)}</td></tr>`).join("")}</tbody></table></section>`,
+  ];
+  if (showStudents) parts.push(`<section class="long"><h2>학생별 예상 · ${rows.length}명</h2><table class="students">
+    <thead><tr><th>반-번호</th><th>학번</th><th>이름</th><th>지금까지 비율</th><th>예상 총점</th><th>예상 등급</th><th>예상 성취도</th></tr></thead>
+    <tbody>${[...rows].sort((a,b) => (a.rank || 0) - (b.rank || 0)).map(row => `<tr><td>${esc(row.classNumber)}-${esc(row.number)}</td>
+      <td>${esc(row.sid)}</td><td>${esc(row.name || "-")}</td><td>${row.progressRate == null ? "-" : fmt(row.progressRate) + "%"}</td>
+      <td>${fmt(row.fTotal, 2)}</td><td>${esc(row.grade)}등급</td><td>${esc(row.fAch)}</td></tr>`).join("")}</tbody></table></section>`);
+  return printSheet(subject, "예상 결과", detail, parts);
 }
 
 export function printHtml(html, title = "성적 인쇄") {
@@ -156,19 +224,28 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
   const [scope, setScope] = React.useState(() => readPrefs()?.scope || "all");
   const [order, setOrder] = React.useState(() => (readPrefs()?.order === "rank" ? "rank" : "sid"));
   const firstRef = React.useRef(null);
+  const dialogRef = React.useRef(null);
   React.useEffect(() => {
     if (!open) return undefined;
+    const trigger = document.activeElement;
     firstRef.current?.focus();
-    const onKey = event => { if (event.key === "Escape") onClose(); };
+    const onKey = event => {
+      if (event.key === "Escape") onClose();
+      if (event.key !== "Tab") return;
+      const controls = [...(dialogRef.current?.querySelectorAll("button:enabled,input:enabled") || [])];
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); trigger?.focus({ preventScroll: true }); };
   }, [open, onClose]);
   if (!open) return null;
   const list = PRINT_ITEMS.filter(([key]) => key !== "achievement" || combined);
   const any = list.some(([key]) => items[key]);
-  const go = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ items, scope, order })); } catch { /* 기억 못 해도 인쇄는 그대로 */ } onPrint(items, scope, order); onClose(); };
+  const go = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ items, scope, order })); } catch { /* 기억 못 해도 인쇄는 그대로 */ } onPrint(items, filtered ? scope : "all", order); onClose(); };
   return <div className="kpd-back" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="kpd" role="dialog" aria-modal="true" aria-labelledby="kpd-title">
+    <div className="kpd" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="kpd-title">
       <div className="kpd-head"><b id="kpd-title"><Printer size={17} aria-hidden="true" /> 인쇄할 항목</b><button type="button" data-kdn-bare className="kpd-x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
       <div className="kpd-list">
         {list.map(([key, label], index) => <label key={key} className={items[key] ? "is-on" : ""}>

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Pencil, CalendarDays, CalendarCheck, CheckCheck, Check, ChevronRight, ClipboardList, Clock, Users, ShieldCheck } from "lucide-react";
+import { Pencil, CalendarDays, CheckCheck, ChevronRight, ChevronLeft, ClipboardList, ArrowUpRight, Users, ShieldCheck, X, History } from "lucide-react";
 import { ClassWeekCard, fullSubject, schoolDayState } from "./ZoneToday.jsx";
+import { dateKey, shiftKey } from "./teacherPlanner.js";
+import { makeAgenda, atMidnight, compactDate, startOfWeek } from "./zoneAgenda.js";
 import { PERIOD_TIMES } from "./lessonStamps.js";
 
 const week = "일월화수목금토";
-const shortDate = date => `${date.getMonth() + 1}.${date.getDate()} (${week[date.getDay()]})`;
 const until = left => left === 0 ? "오늘" : `D-${left}`;
 const formatTime = value => String(value).padStart(2, "0");
 export const zoneDirectory = [
@@ -26,71 +27,131 @@ const captions = {
   volunteer: "확인서와 나이스 대조",
   club: "학생별 동아리와 지도교사",
 };
-function Periods({ now, grid, names }) {
-  const state = schoolDayState(now);
-  const weekend = state.kind === "weekend";
-  const day = weekend ? "월" : week[now.getDay()];
-  const current = state.cur?.no;
-  const subjects = PERIOD_TIMES.map((_, i) => fullSubject(String(grid?.[day]?.[i] || "").trim().replace(/^[A-Z](?:\(\d+\))?_/, ""), names));
-  const status = {
-    weekend: "주말 · 월요일 시간표", after: "방과 후", before: `1교시 ${PERIOD_TIMES[0][0]} 시작`,
-    break: `쉬는 시간 · ${state.left}분 뒤 ${state.next?.no}교시`,
-    lunch: `점심시간 · ${state.left}분 뒤 ${state.next?.no}교시`,
-    class: `${current}교시 · ${state.left}분 남음`,
-  }[state.kind];
-  const clock = `${formatTime(now.getHours())}:${formatTime(now.getMinutes())}`;
-  return <section className="lnz-periods" aria-label={weekend ? "월요일 시간표" : "오늘 시간표"}>
-    <div className="lnz-clock">
-      <time dateTime={now.toISOString()}>{clock}</time>
-      <span>{status}</span>
+function SchoolDay({ now, grid, gridLabel, names, openWeek }) {
+  const state=schoolDayState(now);
+  const day=state.kind==="weekend" ? "월" : week[now.getDay()];
+  const lesson = state.cur || state.next;
+  const subjects = PERIOD_TIMES.map((_,i)=>fullSubject(String(grid?.[day]?.[i]||"").replace(/^[A-Z](?:\(\d+\))?_/, ""), names));
+  const clock=formatTime(now.getHours())+":"+formatTime(now.getMinutes());
+  const status=state.cur ? "수업 중" : {after:"방과 후",before:"수업 전",lunch:"점심시간",break:"쉬는 시간",weekend:"주말"}[state.kind];
+  return <section className="lnz-day" aria-label="오늘 교시">
+    <div className="lnz-photo">
+      <span>{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일</span>
+      <div><time dateTime={now.toISOString()}>{clock}</time><span>{status}</span></div>
+      {state.kind==="weekend" && grid && <strong>월요일 학급 시간표</strong>}
+      {lesson && <strong>{state.cur ? "현재" : "다음"} {lesson.no}교시　{subjects[lesson.no-1]} <small>{lesson.from} – {lesson.to}</small></strong>}
+      {openWeek && <button type="button" data-kdn-bare onClick={openWeek}><CalendarDays size={16}/>학급 시간표</button>}
     </div>
-    <ol>{PERIOD_TIMES.map(([start, end], i) => {
-      const active = current === i + 1;
-      const done = !weekend && clock >= end;
-      const label = subjects[i];
-      return <li key={start} aria-current={active ? "time" : undefined} data-past={done || undefined}
-        title={`${i+1}교시 ${label}  ${start} – ${end}`}>
-        <span>{done && <Check size={13} aria-label="끝남" />}{i+1}교시</span>
-        {grid && <strong>{label || "–"}</strong>}
-        <time>{start}</time>
-      </li>;
-    })}</ol>
+    <ol className="lnz-period-strip" aria-label={(gridLabel||"")+" "+day+"요일 교시"}>
+      {PERIOD_TIMES.map(([start,end],i)=><li key={start} aria-current={state.cur?.no===i+1?"time":undefined} data-next={state.next?.no===i+1 && !state.cur || undefined}
+        title={start+" – "+end+" "+subjects[i]}>
+        <span>{i+1}교시</span>
+        <b>{grid ? subjects[i] || "—" : start}</b>
+        <time>{grid ? start : end}</time>
+      </li>)}
+    </ol>
   </section>;
 }
-function WeekStrip({ now }) {
-  const monday = (now.getDay() + 6) % 7;
-  return <ol className="lnz-week" aria-label="이번 주">
-    {Array.from({ length: 7 }, (_, i) => {
-      const date = new Date(now);
-      date.setDate(date.getDate() - monday + i);
-      return <li key={i} aria-current={i === monday ? "date" : undefined} title={shortDate(date)}>
-        <span>{week[date.getDay()]}</span><strong>{date.getDate()}</strong>
-      </li>;
-    })}
-  </ol>;
-}
-function WorkDetail({ item, exam, results, deadlines, onOpenGrade }) {
-  const stage = { before: 0, today: 1, after: 2 }[exam?.phase];
+
+function WorkDetail({item,exam,results,onOpenGrade}) {
+  const stage = { before:0,today:1,after:2 }[exam?.phase];
+  const [chosen,choose] = useState("");
+  const current = results.find(r=>String(r.id)===chosen) || results[0];
   return <div className="lnz-detail">
+    <div>{item.range}</div>
     {item.steps ? <>
-      <div className="lnz-steps">{item.steps.map(([label, go], n) =>
-        <button type="button" data-kdn-bare key={label} aria-current={n === stage ? "step" : undefined} onClick={go}>{label}</button>
-      )}</div>
-      {!!results.length && <div className="lnz-results">{results.map(ws =>
-        <button key={ws.id} type="button" data-kdn-bare onClick={() => onOpenGrade?.(3, ws.id, ws.grade)}>{ws.subject || "저장한 과목"} 결과</button>
-      )}</div>}
-    </> : <>
-      <div className="lnz-meter"><span>기간 경과</span><progress aria-label="기간 경과" value={item.pct} max="100" /><span>{item.pct}%</span></div>
-      {item.key === "records" && deadlines.map(d => <div key={d.key} className="lnz-subdue"><span>{d.label}</span><b>{shortDate(d.d)}</b></div>)}
-    </>}
-    <button type="button" data-kdn-bare className="lnz-go" onClick={item.open}>{item.cta} 열기 <ChevronRight size={16}/></button>
+      {current && <label className="lnz-results">저장한 과목
+        <select aria-label="저장한 과목 선택" value={current.id} onChange={e=>choose(e.target.value)}>
+          {results.map(ws=><option key={ws.id} value={ws.id}>{ws.subject||"저장한 과목"}</option>)}
+        </select>
+      </label>}
+      <div className="lnz-steps">{item.steps.map(([label,go],n)=>{
+        const step = [2,1,3][n];
+        const open = current && step !== 1 && onOpenGrade ? ()=>onOpenGrade(step,current.id,current.grade) : go;
+        return <button type="button" data-kdn-bare key={label} aria-current={n===stage ? "step":undefined} onClick={open}>{label}</button>;
+      })}</div>
+    </> : <button className="lnz-visit" type="button" data-kdn-bare onClick={item.open}>{item.cta} 열기 <ArrowUpRight size={16}/></button>}
   </div>;
 }
 
-function WorkIndex({ links, pinOwner, zoneBadge, work, deadlines, events, now }) {
+function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner, onOpen, exam, results, onOpenGrade}) {
+  const [offset,move]=useState(0);
+  const [filter,choose]=useState("all");
+  const [date,pick]=useState("");
+  const [expanded,expand]=useState("");
+  const today=dateKey(now);
+  const monday=shiftKey(startOfWeek(today),offset*7);
+  const {all,week:days}=makeAgenda({today,monday,calendar,personal,work,deadlines,profile:onProfile});
+  const selected=days.find(d=>d.date===date);
+  const range=offset===0 ? all : days.flatMap(d=>d.entries);
+  const filtered=selected?.entries || range;
+  const tabs=[["all","전체"],["tasks","할 일"],["work","진행 중"],["events","학사일정"]];
+  const shown=filtered.filter(row=>filter==="all" || filter===row.kind);
+  const reset=(n=0)=>{move(n);pick("");choose("all");expand("");};
+  const heading=atMidnight(offset===0 ? today : days[3].date);
+  const group=(type)=>({work:"업무",events:"학사",tasks:"할 일"}[type]);
+  return <section className="lnz-agenda" aria-label="업무와 일정">
+    <div className="lnz-calendar">
+      <div className="lnz-calhead">
+        <h3>{heading.getFullYear()}년 {heading.getMonth()+1}월</h3>
+        <button type="button" aria-label="지난주" data-kdn-bare onClick={()=>reset(offset-1)}><ChevronLeft size={18}/></button>
+        <button type="button" aria-label="다음 주" data-kdn-bare onClick={()=>reset(offset+1)}><ChevronRight size={18}/></button>
+        {(date || offset!==0) && <button type="button" data-kdn-bare onClick={()=>reset()}>오늘로</button>}
+        {onPlanner && <button type="button" className="lnz-planner-link" data-kdn-bare onClick={onPlanner}>내 일정<ArrowUpRight size={16}/></button>}
+      </div>
+      <ol className="lnz-week" aria-label="주간 일정">{days.map(({date:key,entries})=>{
+        const day=atMidnight(key);
+        return <li key={key}>
+          <button type="button" data-kdn-bare aria-current={key===today?"date":undefined} aria-pressed={key===selected?.date}
+            aria-label={compactDate(key)+" 일정 "+entries.length+"건"} title={compactDate(key)+" · "+entries.length+"건"}
+            onClick={()=>{pick(date===key?"":key);choose("all");expand("");}}>
+            <span>{week[day.getDay()]}</span><b>{day.getDate()}</b>
+            <span className="lnz-dots">{[...new Set(entries.map(row=>row.kind))].map(kind=><i key={kind} data-kind={kind}/>)}</span>
+          </button>
+        </li>;
+      })}</ol>
+    </div>
+    <div className="lnz-tabs">{tabs.map(([key,name])=><button key={key} type="button" data-kdn-bare aria-pressed={filter===key}
+      onClick={()=>{choose(key);expand("");}}>{name}</button>)}</div>
+    <div className="lnz-list-head">
+      <strong>{selected ? compactDate(date) : offset ? compactDate(monday)+" – "+compactDate(days[6].date) : "오늘과 다가오는 일정"}</strong>
+      {selected ? <button type="button" data-kdn-bare onClick={()=>{pick("");expand("");}}>날짜 해제 <X size={14}/></button> : <span>{shown.length}건</span>}
+    </div>
+    <div key={filter+monday+date} className="lnz-feed" role="region" aria-label="일정 목록" tabIndex={0}>
+      {shown.map((row,i)=>{
+        const day=atMidnight(row.date);
+        const stamp=(day.getMonth()+1)+"."+day.getDate();
+        const same=shown[i-1]?.date===row.date;
+        const isJob=row.kind==="work";
+        const dateLabel=row.diff===0?"오늘":row.diff===1?"내일":stamp;
+        const clickable = isJob || row.kind==="tasks";
+        const Tag=clickable ? "button" : "div";
+        const open=expanded===row.key;
+        const handler=()=>isJob ? expand(open?"":row.key) : row.profile ? row.profile() : row.record ? onOpen("records") : onPlanner?.();
+        return <div className={"lnz-line"+(same?" is-same":"")+(isJob?" lnz-job":"")} key={row.key} data-kind={row.kind} data-today={row.diff===0 || undefined}>
+          <div className="lnz-stamp">{!same && <><b>{dateLabel}</b><small>{row.diff===0 || row.diff===1 ? compactDate(row.date) : week[day.getDay()]+"요일"}</small></>}</div>
+          <Tag {...(clickable?{type:"button","data-kdn-bare":true,onClick:handler}: {})} aria-expanded={isJob?open:undefined} className="lnz-entry">
+            <span><small><i data-kind={row.kind}/>{group(row.kind)}</small><b>{row.time && <time>{row.time} </time>}{row.title}</b></span>
+            {isJob && <em>{row.item.badge==="D-0"?"오늘":row.item.badge}</em>}
+            {row.diff<0 && row.kind==="tasks" && <em>기한 지남</em>}
+            {clickable && <ChevronRight size={16} aria-hidden="true"/>}
+          </Tag>
+          {isJob && open && <WorkDetail item={row.item} exam={exam} results={results} onOpenGrade={onOpenGrade}/>}
+        </div>;
+      })}
+      {!shown.length && <div className="lnz-empty">
+        {selected ? "이 날짜에 등록된 항목이 없습니다." : filter==="work"?"진행 중인 업무가 없습니다.":filter==="tasks"?"남은 할 일이 없습니다.":"등록된 일정이 없습니다."}
+        {onPlanner && <button type="button" data-kdn-bare onClick={onPlanner}>내 일정 열기 <ArrowUpRight size={15}/></button>}
+      </div>}
+    </div>
+  </section>;
+}
+
+
+function WorkIndex({ recent, links, pinOwner, zoneBadge, work, deadlines, events }) {
   const pref = "kd_zone_pins_" + pinOwner;
   const available = zoneDirectory.flatMap(([,keys]) => keys).filter(k => links.has(k));
-  const title = key => key === "grades" ? "성적 산출" : links.get(key).title;
+  const title = key => key === "grades" ? "성적 산출" : links.get(key)?.title;
   const [saved, setSaved] = useState(() => {
     try {
       const keys = pinOwner && JSON.parse(localStorage.getItem(pref));
@@ -109,10 +170,10 @@ function WorkIndex({ links, pinOwner, zoneBadge, work, deadlines, events, now })
     const record = key === "records" && deadlines.find(d=>d.key === "submitEnd");
     const left = entry?.left ?? (record ? record.left : listed?.left);
     if (Number.isFinite(left) && left >= 0) return <span className="lnz-due" aria-label={left ? "기한까지 " + left + "일" : "오늘 마감"}
-      title={entry?.range || record?.label || listed?.label}>{until(left)}</span>;
-    return key === "planner" ? <span className="lnz-month">{now.getMonth()+1}월</span> : null;
+      title={entry?.range || record?.label || listed?.label}>{entry?.badge && entry.badge!=="D-0" ? entry.badge : until(left)}</span>;
+    return null;
   };
-  const pins = draft || (valid.length ? valid : available.slice(0,6));
+  const pins = draft ? draft.filter(k=>links.has(k)) : (valid.length ? valid : available.slice(0,6));
   const save = () => {
     if (!draft?.length) return;
     setSaved(draft);
@@ -137,9 +198,9 @@ function WorkIndex({ links, pinOwner, zoneBadge, work, deadlines, events, now })
     {draft && <p className="lnz-hint">최대 6개까지 선택할 수 있습니다. 선택한 순서대로 표시됩니다.</p>}
     {!draft && !directory && <div className="lnz-pinned">{pins.map(key => <button type="button" data-kdn-bare key={key}
       data-kind={key} className="lnz-shortcut" onClick={links.get(key).open}>
-      <span className="lnz-tile-top"><span className="lnz-tile-icon" aria-hidden="true">{links.get(key).icon}</span>{due(key)}</span>
-      <strong>{title(key)}</strong>
-      <small>{captions[key]}</small>
+      <span className="lnz-tile-icon" aria-hidden="true">{links.get(key).icon}</span>
+      <span><strong>{title(key)}</strong><small>{captions[key]}</small></span>
+      {due(key)}<ChevronRight size={17} aria-hidden="true"/>
     </button>)}</div>}
     {(draft || directory) && <div className="lnz-directory">{zoneDirectory.map(([heading,keys]) => {
       const visible = keys.filter(key=>links.has(key));
@@ -159,16 +220,17 @@ function WorkIndex({ links, pinOwner, zoneBadge, work, deadlines, events, now })
         })}</div>
       </div> : null;
     })}</div>}
+    {recent && !draft && <button className="lnz-recent" type="button" data-kdn-bare onClick={recent.open}>
+      <History size={17}/>이어서 하기<b>{title(recent.key)}</b><ArrowUpRight size={16}/>
+    </button>}
   </section>;
 }
 
-export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, names, cards, work, events, deadlines, todos,
+export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, names, cards, work, events, deadlines, calendar, personal,
   exam, results, lastMode, zoneBadge, onOpen, onOpenGrade, onOpenMinimum, onPlanner, onRecordTab, onProfile }) {
   const [now, setNow] = useState(() => new Date());
-  const [showToday, setShowToday] = useState(false);
   const [showWeek, setShowWeek] = useState(false);
-  const [selected, setSelected] = useState(null);
-  const [expanded, setExpanded] = useState(null);
+  const [showDates, setShowDates] = useState(false);
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30000);
     return () => window.clearInterval(id);
@@ -181,58 +243,26 @@ export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, nam
     links.set("volunteer", { title: "봉사활동 대조", icon: <CheckCheck size={20}/>, open: () => onRecordTab("volunteer") });
     links.set("club", { title: "동아리", icon: <Users size={20}/>, open: () => onRecordTab("club") });
   }
-  const tasks = [
-    ...(onProfile ? [{ key: "subject", title: "담당 과목 고르기", badge: "설정", open: onProfile }] : []),
-    ...(work.some(item => item.key === "records") ? [] : deadlines.map(d => ({key: d.key, title: d.label, badge: until(d.left), open: () => onOpen("records")}))),
-    ...todos.map(todo => ({ key: todo.occKey || todo.id, title: todo.title, badge: todo.overdue ? "기한 지남" : "오늘", open: onPlanner })),
-  ];
-  const view = selected || (events.length ? "events" : work.length ? "work" : tasks.length ? "tasks" : "work");
-  const panes = [["work", "진행 중", work.length], ["tasks", "할 일", tasks.length], ["events", "학사일정", events.length]];
-  const recent = links.get(lastMode === "separation" ? "placement" : lastMode);
+  const lastKey = lastMode==="separation" ? "placement" : lastMode;
+  const recent = links.has(lastKey) ? { ...links.get(lastKey), key:lastKey } : null;
   return <div className="lnz">
     <div className="lnz-head">
-      <h2>선생님 ZONE</h2><span>{homeLabel}</span>
-      <div className="lnz-date">{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일</div>
-      {!showWeek && <button type="button" data-kdn-bare aria-expanded={showToday} onClick={()=>setShowToday(v=>!v)}><Clock size={16}/>오늘 교시</button>}
-      {hasGrid && <button type="button" data-kdn-bare aria-pressed={showWeek} onClick={() => setShowWeek(!showWeek)}>
-        {showWeek ? <ClipboardList size={17}/> : <CalendarDays size={17}/>}{showWeek ? "업무 보드" : "학급 시간표"}
+      <h2>{showWeek ? "학급 시간표" : <><span>업무 보드</span>{showDates && <b>주간 일정</b>}</>}</h2>
+      <span>{homeLabel}</span>
+      {!showWeek && <button className="lnz-switch" type="button" data-kdn-bare aria-pressed={showDates}
+        onClick={()=>setShowDates(value=>!value)}>
+        {showDates ? <><ClipboardList size={16}/>바로가기</> : <><CalendarDays size={16}/>주간 일정</>}
       </button>}
+      {hasGrid && showWeek && <button type="button" data-kdn-bare onClick={()=>setShowWeek(false)}><ClipboardList size={17}/>업무 보드</button>}
     </div>
-    {showToday && !showWeek && <Periods now={now} grid={hasGrid ? grid : null} names={names}/>}
     {hasGrid && showWeek ? <ClassWeekCard now={now} grid={grid} label={gridLabel} names={names}/> :
-    <div className="lnz-layout">
-      <WorkIndex key={pinOwner} links={links} pinOwner={pinOwner} zoneBadge={zoneBadge} work={work} deadlines={deadlines} events={events} now={now}/>
-      <section className="lnz-agenda" aria-label="업무와 일정">
-        <div className="lnz-calendar">
-          <div className="lnz-calhead"><h3>이번 주 일정</h3>{onPlanner && <button type="button" data-kdn-bare onClick={onPlanner}><CalendarCheck size={16}/> 내 일정</button>}</div>
-          <WeekStrip now={now}/>
-        </div>
-        <div className="lnz-tabs">{panes.map(([key,label,count]) =>
-          <button key={key} type="button" data-kdn-bare aria-pressed={view === key} onClick={() => setSelected(key)}>{label} <span>{count}</span></button>
-        )}</div>
-        <div className="lnz-feed" key={view} tabIndex={0} role="region" aria-label={panes.find(p=>p[0]===view)[1]}>
-          {view === "work" && work.map(item => {
-            const open = (expanded ?? work[0]?.key) === item.key;
-            return <div key={item.key} className="lnz-job">
-              <button type="button" className="lnz-entry" data-kdn-bare aria-expanded={open} onClick={() => setExpanded(open ? "" : item.key)}>
-                <span><b>{item.title}</b><small>{item.range}</small></span>
-                <span className="lnz-tag" data-urgent={item.left <= 3}>{item.left === 0 && item.steps ? "오늘" : item.badge}</span>
-                <ChevronRight size={16}/>
-              </button>
-              {open && <WorkDetail item={item} exam={exam} results={results} deadlines={deadlines} onOpenGrade={onOpenGrade}/>}
-            </div>;
-          })}
-          {view === "tasks" && tasks.map(t => <button key={t.key} type="button" data-kdn-bare className="lnz-entry" onClick={t.open}><b>{t.title}</b><span className="lnz-tag">{t.badge}</span><ChevronRight size={16}/></button>)}
-          {view === "events" && events.map(e => <div className="lnz-entry" key={e.key+e.label}>
-            <span><b>{e.label}</b><small>{shortDate(new Date(e.key+"T00:00:00"))}</small></span><span className="lnz-tag" data-urgent={e.left <= 3}>{until(e.left)}</span>
-          </div>)}
-          {!panes.find(([key]) => key === view)[2] && <div className="lnz-empty">
-            {view === "events" ? "3주 이내 학사일정이 없습니다." : view === "work" ? "진행 중인 업무가 없습니다." : "오늘 남은 할 일이 없습니다."}
-            {view === "tasks" && onPlanner && <button data-kdn-bare type="button" className="lnz-go" onClick={onPlanner}>일정 추가</button>}
-          </div>}
-        </div>
-        {recent && <button type="button" data-kdn-bare className="lnz-recent" onClick={recent.open}><Clock size={16}/><span>이어서 하기</span><b>{lastMode === "grades" ? "성적 산출" : recent.title}</b><ChevronRight size={16}/></button>}
-      </section>
+    <div className="lnz-layout" data-dates={showDates}>
+      <div className="lnz-left">
+        <SchoolDay now={now} grid={hasGrid ? grid : null} gridLabel={gridLabel} names={names} openWeek={hasGrid ? ()=>setShowWeek(true) : null}/>
+        <WorkIndex key={pinOwner} recent={recent} links={links} pinOwner={pinOwner} zoneBadge={zoneBadge} work={work} deadlines={deadlines} events={events}/>
+      </div>
+      <Agenda key={pinOwner} now={now} calendar={calendar} personal={personal} work={work} deadlines={deadlines} onProfile={onProfile}
+        onPlanner={onPlanner} onOpen={onOpen} exam={exam} results={results} onOpenGrade={onOpenGrade}/>
     </div>}
   </div>;
 }

@@ -38,6 +38,7 @@ import ZoneTodayBand, { ClassWeekCard, ZoneHero, schoolDayState } from "./ZoneTo
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import DetailHero from "./DetailHero.jsx";
 import { PersonalAlerts, SchoolNotice, Updates } from "./LightNewNotices.jsx";
+import { AcademicMonth, FeedbackColumns, PopupDraftPreview, PublishedNotices, StaffReadProgress } from "./LightNewNoticeWork.jsx";
 import LnTeacherWeek from "./LnTeacherWeek.jsx";
 import LnSchoolHome from "./LnSchoolHome.jsx";
 import { LightNewTransition } from "./LightNewCampus.jsx";
@@ -2492,10 +2493,10 @@ export default function App() {
                 />
               : <div style={styles.warnBanner}><AlertTriangle size={14} /> {grade}학년 학생 시간표 조회 권한이 없습니다.</div>)}
             {tab === "teacherWeek" && (teacherWeekOwner && canViewStudentTimetableTools
-              ? <LnTeacherWeek key={scopeKey+":"+teacherWeekOwner} tables={timetables} grade={grade} semester={semester} names={abbrevMap} owner={teacherWeekOwner} onPlanner={canSeeTeacherZone ? zoneGo("planner") : null}/>
+              ? <LnTeacherWeek key={scopeKey+":"+teacherWeekOwner} tables={timetables} grade={grade} semester={semester} names={abbrevMap} owner={teacherWeekOwner} plannerOwner={canSeeTeacherZone && !loggedInStudent ? plannerOwnerOf({loggedInTeacher,loggedInDepartment,loggedInMonitor,loggedInAdmin}) : ""} onPlanner={canSeeTeacherZone ? zoneGo("planner") : null}/>
               : <div style={styles.warnBanner}>이 학년의 교사 시간표를 조회할 수 없습니다.</div>)}
             {tab === "classPrint" && (canViewStudentTimetableTools
-              ? <ClassPrintView tables={timetables} names={abbrevMap} key={scopeKey} selectedSid={staffWorkspaceEnabled ? selectedStudentSid : undefined} onSelectStudent={staffWorkspaceEnabled ? updateSelectedStudentSid : undefined} onClearStudent={staffWorkspaceEnabled ? () => updateSelectedStudentQuery("") : undefined} roster={roster} build={buildPersonalTimetable} hasAnyData={hasAnyData} onLogout={(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? null : () => { setClassAuthed(false); saveSession({ classViewId: null }); }} />
+              ? <ClassPrintView grade={grade} semester={semester} tables={timetables} names={abbrevMap} key={scopeKey} selectedSid={staffWorkspaceEnabled ? selectedStudentSid : undefined} onSelectStudent={staffWorkspaceEnabled ? updateSelectedStudentSid : undefined} onClearStudent={staffWorkspaceEnabled ? () => updateSelectedStudentQuery("") : undefined} roster={roster} build={buildPersonalTimetable} hasAnyData={hasAnyData} onLogout={(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? null : () => { setClassAuthed(false); saveSession({ classViewId: null }); }} />
               : <div style={styles.warnBanner}><AlertTriangle size={14} /> {grade}학년 학생 시간표 조회 권한이 없습니다.</div>)}
             {tab === "subjectGroup" && (canViewStudentTimetableTools
               ? <SubjectGroupView key={scopeKey} roster={roster} enrollments={enrollments} hasAnyData={hasAnyData} announcements={announcements} />
@@ -3596,7 +3597,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   const { all: plannerAll } = usePlannerData(plannerOwner || "");
   const [zoneSel, setZoneSel] = useState("");
   const [zoneTab, setZoneTab] = useState("");
-  const myResults = myGradeWorkspaces(workspaces, activeTeacher, grade, semester, isAdmin).slice(0, 8);
+  const myResults = myGradeWorkspaces(workspaces, activeTeacher, grade, semester, isAdmin);
   const exam = examPeriodFromCalendar(calendar);
   const homeroom = activeTeacher?.homeroomClass ? `${grade}학년 ${activeTeacher.homeroomClass}반 담임` : isAdmin ? "관리자" : `${grade}학년`;
   const cards = [
@@ -3647,7 +3648,7 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
   // 같은 일을 여러 번 보여 주지 않아요(생기부 제출이 진행 중이면 할 일 목록의 생기부 마감 줄은 빼요).
   const work = [
     ...ongoing.map(item => ({ ...item, tone: item.key === "records" ? "w" : "m" })),
-    ...(exam && cards.some(card => card.key === "grades") ? [{ key: "grades", tone: "r", title: exam.phase === "before" ? "성적 산출" : "성적 산출 · 확인", range: exam.phase === "before" ? exam.label : `${exam.label} · ${Number(exam.checkEnd.slice(5, 7))}.${Number(exam.checkEnd.slice(8))}(수)까지`, badge: exam.phase === "before" ? exam.dLabel : `D-${exam.checkLeft}`, left: exam.phase === "before" ? exam.d : exam.checkLeft, pct: null, cta: "성적 산출", open: () => onOpen("grades"),
+    ...(exam && cards.some(card => card.key === "grades") ? [{ key: "grades", tone: "r", title: exam.phase === "before" ? "성적 산출" : "성적 산출 · 확인", range: exam.phase === "before" ? exam.label : `${exam.label} · ${Number(exam.checkEnd.slice(5, 7))}.${Number(exam.checkEnd.slice(8))}(${"일월화수목금토"[new Date(exam.checkEnd+"T00:00:00").getDay()]})까지`, badge: exam.phase === "before" ? exam.dLabel : `D-${exam.checkLeft}`, left: exam.phase === "before" ? exam.d : exam.checkLeft, pct: null, cta: "성적 산출", open: () => onOpen("grades"),
       steps: [["산출 기준", () => onOpenGrade?.(2, myResults[0]?.id || "")], ["파일 올리기", () => onOpenGrade?.(1)], ["결과 확인", () => onOpenGrade?.(3, myResults[0]?.id || "")]] }] : []),
   ];
   const todoDeadlines = ongoing.some(item => item.key === "records") ? [] : deadlines;
@@ -3689,8 +3690,8 @@ function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel
       grid={homeroomGrid} gridLabel={homeroomLabel} names={subjectNames}
       cards={cards.filter(card => card.key !== "records" || canUseHandover)}
       work={work.filter(item => item.key !== "records" || canUseHandover)}
-      events={events} deadlines={canUseHandover ? deadlines : []}
-      todos={plannerOwner ? todays : []} exam={exam}
+      events={events} calendar={calendar} personal={plannerOwner ? plannerAll : null} deadlines={canUseHandover ? deadlines : []}
+      exam={exam}
       results={myResults} zoneBadge={zoneBadge} lastMode={lastMode}
       onOpen={onOpen} onOpenGrade={onOpenGrade} onOpenMinimum={onOpenMinimum}
       onPlanner={plannerOwner ? onOpenPlanner : null} onRecordTab={canUseHandover ? onRecordTab : null}
@@ -4861,7 +4862,32 @@ function StudentView({
   );
 }
 
-function ClassPrintView({ tables, names, roster, build, hasAnyData, onLogout, selectedSid, onSelectStudent, onClearStudent }) {
+// 주간표와 학생별 일괄 출력은 대상이 다르다. 브라우저의 인쇄 단축키도 열린 보기만 출력한다.
+const CLASS_WEEK_PRINT = `
+@media print {
+  @page classWeek {size:A4 portrait;margin:14mm 11mm}
+  body:has(.ln-class-preview) :not(:has(#print-area), #print-area, #print-area *) {display:none!important}
+  body:has(.ln-class-preview), body:has(.ln-class-preview) :has(#print-area) {
+    display:block!important;position:static!important;overflow:visible!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:white!important;transform:none!important
+  }
+  .ln-class-preview #print-area {page:classWeek;color:#153347;font:11pt/1.4 Pretendard,"Malgun Gothic",sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .ln-class-preview #print-area h2 {font-size:20pt;margin:0 0 5mm;border-bottom:1.5pt solid #006b58;padding:3mm 0}
+  .ln-class-preview #print-area h2 small {float:right;font:10pt/2.8 Pretendard,sans-serif}
+  .ln-class-preview #print-area .kdz-week h3 {display:none}
+  .ln-class-preview #print-area table {border-collapse:collapse;table-layout:fixed;width:100%;font:inherit}
+  .ln-class-preview #print-area :is(th,td) {text-align:center;vertical-align:middle;padding:2mm;border:.75pt solid #9cb2bf;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  .ln-class-preview #print-area th {background:#e8eff3;font-weight:700}
+  .ln-class-preview #print-area thead th:first-child {width:18mm}
+  .ln-class-preview #print-area tbody tr {height:29mm;break-inside:avoid}
+  .ln-class-preview #print-area tbody tr:nth-child(4) > * {border-bottom:1.6pt solid #7799a5}
+  .ln-class-preview #print-area tbody th b::after {content:"교시"}
+  .ln-class-preview #print-area tbody small {display:block;font-size:9pt;color:#406277}
+  .ln-class-preview #print-area td small::before {content:"이동 "}
+  .ln-class-preview #print-area .is-today {background:#edf8f4}
+}
+`;
+
+function ClassPrintView({ grade, semester, tables, names, roster, build, hasAnyData, onLogout, selectedSid, onSelectStudent, onClearStudent }) {
   const classes = useMemo(() => Array.from(new Set(Object.values(roster).map(r => r.class))).sort((a, b) => a - b), [roster]);
   const [sel, setSel] = useState(null);
   const [weekMode, setWeekMode] = useState(!selectedSid);
@@ -4876,7 +4902,9 @@ function ClassPrintView({ tables, names, roster, build, hasAnyData, onLogout, se
   const pickPreview = id => { setPreviewSid(id); onSelectStudent?.(id); };
   useEffect(() => { if (classes.length) setSel(current => (current === null || !classes.includes(current) ? classes[0] : current)); }, [classes]);
   const students = useMemo(() => Object.entries(roster).filter(([, s]) => s.class === sel).sort((a, b) => a[1].number - b[1].number), [roster, sel]);
-  const printableStudents = useMemo(() => students.map(([id]) => ({ id, result: build(id) })).filter(item => item.result), [students, build]);
+  const weekAvailable = getUiMode()==="light-new" && [..."월화수목금"].some(day=>tables?.[sel]?.[day]?.some(Boolean));
+  const showingWeek = weekAvailable && weekMode;
+  const printableStudents = useMemo(() => showingWeek ? [] : students.map(([id]) => ({ id, result: build(id) })).filter(item => item.result), [showingWeek, students, build]);
   const shownSid = printableStudents.some(item => item.id === previewSid) ? previewSid : printableStudents[0]?.id;
   const printPages = useMemo(() => {
     const size = printPerPage === 2 ? 2 : 1;
@@ -4885,8 +4913,6 @@ function ClassPrintView({ tables, names, roster, build, hasAnyData, onLogout, se
     return pages;
   }, [printableStudents, printPerPage]);
   if (!hasAnyData) return <EmptyState />;
-  const weekAvailable = getUiMode()==="light-new" && [..."월화수목금"].some(day=>tables?.[sel]?.[day]?.some(Boolean));
-  const showingWeek = weekAvailable && weekMode;
   return (
     <div className={showingWeek ? "ln-class-preview" : undefined}>
       <div className="no-print">
@@ -4898,6 +4924,7 @@ function ClassPrintView({ tables, names, roster, build, hasAnyData, onLogout, se
               <button type="button" aria-pressed={showingWeek} onClick={()=>setWeekMode(true)}>학급 시간표</button>
               <button type="button" aria-pressed={!showingWeek} onClick={()=>setWeekMode(false)}>학생별 조회·인쇄</button>
             </div>}
+            {showingWeek && <button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={15} /> 학급 시간표 PDF/인쇄</button>}
           </div>
           {onLogout && <button style={styles.secondaryBtn} onClick={onLogout}>로그아웃</button>}
         </div>
@@ -4918,8 +4945,12 @@ function ClassPrintView({ tables, names, roster, build, hasAnyData, onLogout, se
         </div>}
         {!showingWeek && sel != null && isNewUi() && printableStudents.length > 0 && <div className="kdc-pick" role="group" aria-label="미리 볼 학생">{printableStudents.map(item => { const info = roster[item.id] || {}; const on = shownSid === item.id; return <button key={item.id} type="button" data-kdn-bare aria-pressed={on} onClick={() => pickPreview(item.id)}><em>{info.number}</em>{info.name || item.id}</button>; })}</div>}
       </div>
-      {showingWeek && <div className="no-print ln-class-week">
-        <ClassWeekCard grid={tables[sel]} label={sel+"반"} names={names}/>
+      {showingWeek && <div className="ln-class-week">
+        <style>{CLASS_WEEK_PRINT}</style>
+        <div id="print-area" style={{minWidth:0}}>
+          <h2 className="print-only">{grade}학년 {sel}반 시간표 <small>{semester === "sem2" ? "2학기" : "1학기"} · {new Date().toLocaleDateString("ko-KR")} 기준</small></h2>
+          <ClassWeekCard grid={tables[sel]} label={sel+"반"} names={names}/>
+        </div>
         <aside><h3>이동수업 편성</h3>{[..."월화수목금"].map(d=>{
           const moves = (tables[sel][d]||[]).flatMap((lesson,i)=>{
             const m=String(lesson||"").match(/^([A-Z])(?:\(\d+\))?_(.+)$/);
@@ -4928,10 +4959,10 @@ function ClassPrintView({ tables, names, roster, build, hasAnyData, onLogout, se
           return <div key={d}><strong>{d}요일</strong>{moves.length ? moves.map(t=><span key={t}>{t}</span>) : <span>—</span>}</div>;
         })}</aside>
       </div>}
-      <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}${isNewUi() && page.some(item => item.id === shownSid) ? " is-preview" : ""}`}>
+      {!showingWeek && <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}${isNewUi() && page.some(item => item.id === shownSid) ? " is-preview" : ""}`}>
         {page.map(item => <div key={item.id} className="class-print-slot"><TimetableCard result={item.result} sid={item.id} /></div>)}
         {printPerPage===2 && page.length===1 && <div className="class-print-slot is-empty" aria-hidden="true"/>}
-      </section>)}</div>
+      </section>)}</div>}
     </div>
   );
 }
@@ -5061,8 +5092,25 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
   const currentLegacyMaterials = targetKey ? asMaterialArray((db.materials?.[scopeKey] || {})[targetKey]) : [];
 
   const [category, setCategory] = useState(categories[0] || "공지");
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
+  // Only the title and body live in this component. Unmounting discards all drafts.
+  const draftKey = getUiMode() === "light-new" && teacher.id && sel && targetKey
+    ? JSON.stringify([teacher.id, !!viewingAsAdmin, scopeKey, sel.kind, targetKey]) : "";
+  const [drafts, setDrafts] = useState(() => new Map());
+  const [plainTitle, setPlainTitle] = useState("");
+  const [plainText, setPlainText] = useState("");
+  const draft = drafts.get(draftKey);
+  const title = draftKey ? draft?.title || "" : plainTitle;
+  const text = draftKey ? draft?.text || "" : plainText;
+  const editDraft = (key, value) => {
+    if (!draftKey) return key === "title" ? setPlainTitle(value) : setPlainText(value);
+    setDrafts(previous => {
+      const next = new Map(previous);
+      const updated = { ...next.get(draftKey), [key]: value };
+      if (updated.title || updated.text) next.set(draftKey, updated);
+      else next.delete(draftKey);
+      return next;
+    });
+  };
   const [dueDate, setDueDate] = useState("");
   const [noticeFiles, setNoticeFiles] = useState([]);
   const [noticeLinks, setNoticeLinks] = useState("");
@@ -5074,7 +5122,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
 
   useEffect(() => {
     setCategory(categories[0] || "공지");
-    setTitle(""); setText(""); setDueDate(""); setNoticeFiles([]); setNoticeLinks("");
+    setPlainTitle(""); setPlainText(""); setDueDate(""); setNoticeFiles([]); setNoticeLinks("");
     if (noticeFileRef.current) noticeFileRef.current.value = "";
   }, [targetKey]); // eslint-disable-line
 
@@ -5159,7 +5207,13 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
       showToast(uploaded.length
         ? (fallbackCount ? `공지와 첨부파일을 등록했습니다. (${fallbackCount}개는 Firestore 대체 저장)` : "공지와 첨부파일을 등록했습니다.")
         : "공지를 등록했습니다.", "success");
-      setTitle(""); setText(""); setDueDate(""); setNoticeFiles([]); setNoticeLinks("");
+      if (draftKey) setDrafts(previous => {
+        if (previous.get(draftKey) !== draft) return previous;
+        const next = new Map(previous);
+        next.delete(draftKey);
+        return next;
+      });
+      setPlainTitle(""); setPlainText(""); setDueDate(""); setNoticeFiles([]); setNoticeLinks("");
       if (noticeFileRef.current) noticeFileRef.current.value = "";
       // 등록 결과를 바로 확인할 수 있도록 내 공지 관리 화면으로 이동합니다.
       setZoneMode("manage");
@@ -5318,12 +5372,12 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                   {categories.map((item, index) => <button key={item} type="button" className={`kdn-kind k${index}`} aria-pressed={category === item} onClick={() => setCategory(item)} style={{ ...styles.classChip, ...(category === item ? styles.classChipActive : {}) }}>{item}</button>)}
                 </div>
                 <label style={styles.teacherFormField}>
-                  <span>제목 <span className="kd-opt">선택</span></span>
-                  <input value={title} onChange={event => setTitle(event.target.value)} placeholder="학생이 바로 이해할 수 있는 제목" style={{ ...styles.loginInput, maxWidth: "none", marginBottom: 0 }} />
+                  <span>제목 <span className="kd-opt">선택</span>{draftKey && draft && <small className="ln-draft-note">제목·내용만 임시 보관 · 새로고침 시 삭제</small>}</span>
+                  <input value={title} onChange={event => editDraft("title", event.target.value)} placeholder="학생이 바로 이해할 수 있는 제목" style={{ ...styles.loginInput, maxWidth: "none", marginBottom: 0 }} />
                 </label>
                 <label style={styles.teacherFormField}>
                   <span>내용 <span className="kd-opt">선택</span></span>
-                  <textarea value={text} onChange={event => setText(event.target.value)} rows={7} style={{ ...styles.textareaInput, minHeight: 170 }} placeholder={sel.kind === "homeroom" ? "학급 공지 내용을 작성하세요." : "수업 안내, 준비물, 과제 또는 자료 설명을 작성하세요."} />
+                  <textarea value={text} onChange={event => editDraft("text", event.target.value)} rows={7} style={{ ...styles.textareaInput, minHeight: 170 }} placeholder={sel.kind === "homeroom" ? "학급 공지 내용을 작성하세요." : "수업 안내, 준비물, 과제 또는 자료 설명을 작성하세요."} />
                 </label>
               </section>
 
@@ -5404,8 +5458,11 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
         <PersonalNoticeComposer roster={roster} db={db} persist={persist} showToast={showToast} scopeKey={scopeKey} teacher={teacher} />
       )}
 
-      {zoneMode === "manage" && (
-        <div style={styles.card}>
+      {zoneMode === "manage" && (getUiMode() === "light-new" ?
+        <PublishedNotices items={authoredNotices} onDelete={removeNoticeAt}
+          renderAttachments={files => <AttachmentLinks attachments={files} />}
+          onCreate={() => setZoneMode(subjectTargets.length ? "subject" : homeroomTargets.length ? "homeroom" : "personal")} />
+      : <div style={styles.card}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
             <div>
               <div style={{ fontWeight: 900, fontSize: 15 }}>내가 올린 모든 공지</div>
@@ -6405,9 +6462,11 @@ function FeedbackAdminPanel({ feedback, persist, showToast }) {
   const [statusFilter, setStatusFilter] = useState("전체");
   const [typeFilter, setTypeFilter] = useState("전체");
   const statuses = ["접수", "확인중", "처리완료"];
-  const rows = (feedback || [])
-    .filter(item => statusFilter === "전체" || item.status === statusFilter)
-    .filter(item => typeFilter === "전체" || item.type === typeFilter)
+  const board = getUiMode() === "light-new";
+  const statusOf = item => board ? item.status || "접수" : item.status;
+  const matchingType = (feedback || []).filter(item => typeFilter === "전체" || item.type === typeFilter);
+  const rows = matchingType
+    .filter(item => statusFilter === "전체" || statusOf(item) === statusFilter)
     .slice()
     .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 
@@ -6425,27 +6484,27 @@ function FeedbackAdminPanel({ feedback, persist, showToast }) {
     }
   };
 
-  const count = status => (feedback || []).filter(item => status === "전체" || item.status === status).length;
+  const count = status => (board ? matchingType : feedback || []).filter(item => status === "전체" || statusOf(item) === status).length;
 
   return (
     <div>
       <div style={styles.feedbackAdminSummary}>
         {["전체", ...statuses].map(status => (
-          <button key={status} type="button" onClick={() => setStatusFilter(status)} style={{ ...styles.feedbackSummaryCard, ...(statusFilter === status ? styles.feedbackSummaryCardActive : {}) }}>
+          <button key={status} type="button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)} style={{ ...styles.feedbackSummaryCard, ...(statusFilter === status ? styles.feedbackSummaryCardActive : {}) }}>
             <span>{status}</span><strong>{count(status)}</strong>
           </button>
         ))}
       </div>
       <div style={{ display: "flex", gap: 6, marginBottom: 13, flexWrap: "wrap" }}>
         {["전체", "버그 신고", "개선 건의", "기타 문의"].map(type => (
-          <button key={type} type="button" onClick={() => setTypeFilter(type)} style={{ ...styles.classChip, ...(typeFilter === type ? styles.classChipActive : {}) }}>{type}</button>
+          <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} style={{ ...styles.classChip, ...(typeFilter === type ? styles.classChipActive : {}) }}>{type}</button>
         ))}
       </div>
       {!rows.length ? (
         <div style={styles.emptyBox}><MessageSquare size={24} color="#b5afa2" /><div style={{ marginTop: 8, fontWeight: 800 }}>접수된 내용이 없습니다.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {rows.map(item => {
+        <FeedbackColumns onMove={updateStatus} rows={rows} statuses={statuses} filter={statusFilter} enabled={board}>
+          {item => {
             const reporterLabel = [item.reporter?.role, item.reporter?.name, item.reporter?.role === "관리자" ? null : item.reporter?.id].filter(Boolean).join(" · ");
             const contextLabel = [
               item.context?.grade ? `${item.context.grade}학년` : null,
@@ -6463,7 +6522,7 @@ function FeedbackAdminPanel({ feedback, persist, showToast }) {
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 950, marginTop: 7 }}>{item.title}</div>
                   </div>
-                  <button type="button" style={styles.iconBtn} onClick={() => remove(item.id)}><Trash2 size={14} /></button>
+                  <button type="button" style={styles.iconBtn} aria-label="제보 삭제" onClick={() => remove(item.id)}><Trash2 size={14} /></button>
                 </div>
                 <div style={{ whiteSpace: "pre-wrap", fontSize: 12.5, lineHeight: 1.65, color: "#4f493f", marginTop: 8 }}>{item.text}</div>
                 <FeedbackAttachmentGallery attachments={item.attachments || []} />
@@ -6474,13 +6533,13 @@ function FeedbackAdminPanel({ feedback, persist, showToast }) {
                 </div>
                 <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
                   {statuses.map(status => (
-                    <button key={status} type="button" onClick={() => updateStatus(item.id, status)} style={{ ...styles.classChip, ...(item.status === status ? styles.classChipActive : {}) }}>{status}</button>
+                    <button key={status} type="button" aria-pressed={statusOf(item) === status} onClick={() => updateStatus(item.id, status)} style={{ ...styles.classChip, ...(statusOf(item) === status ? styles.classChipActive : {}) }}>{status}</button>
                   ))}
                 </div>
               </article>
             );
-          })}
-        </div>
+          }}
+        </FeedbackColumns>
       )}
     </div>
   );
@@ -6524,7 +6583,9 @@ function AdminSiteAnnouncementPanel({announcements=[],persist,showToast}){
   const submit=async()=>{if(!title.trim()||!body.trim()){showToast("제목과 내용을 입력해주세요.","error");return}setBusy(true);const entry={id:`SITE_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,title:title.trim(),body:body.trim(),audience,enabled:true,createdAt:new Date().toISOString()};const ok=await persist({siteAnnouncements:list=>[entry,...list]});setBusy(false);if(ok){setTitle("");setBody("");showToast("전체 공지 팝업을 등록했습니다.","success")}};
   const toggle=async item=>persist({siteAnnouncements:list=>list.map(value=>value.id===item.id?{...value,enabled:item.enabled===false}:value)});
   const remove=async id=>{if(!window.confirm("이 공지를 삭제할까요?"))return;await persist({siteAnnouncements:list=>list.filter(item=>item.id!==id)})};
-  return <div style={{display:"grid",gap:14}}><section style={styles.card}><div style={{fontSize:16,fontWeight:950}}>전체 이용자 공지 팝업</div><div style={{marginTop:4,color:"#81796d",fontSize:11,lineHeight:1.5}}>현재 계정뿐 아니라 앞으로 새로 가입하는 이용자에게도 표시됩니다. 이용자는 공지별로 ‘다시 보지 않음’을 선택할 수 있습니다.</div><div style={{display:"grid",gridTemplateColumns:"150px minmax(0,1fr)",gap:8,marginTop:12}}><select value={audience} onChange={e=>setAudience(e.target.value)} style={styles.loginInput}><option value="all">전체 이용자</option><option value="staff">교직원</option><option value="student">학생</option></select><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="공지 제목" style={styles.loginInput}/></div><textarea value={body} onChange={e=>setBody(e.target.value)} rows={5} placeholder="자동으로 보여줄 안내 내용을 입력하세요." style={{...styles.textareaInput,marginTop:8}}/><button type="button" disabled={busy} onClick={submit} style={{...styles.primaryBtn,marginTop:9}}>{busy?<Loader2 className="spin" size={14}/>:<BellRing size={14}/>} 팝업 공지 등록</button></section><section style={styles.card}><div style={{fontSize:14,fontWeight:950,marginBottom:9}}>등록된 팝업 공지</div>{!announcements.length?<div style={styles.materialEmpty}>등록된 공지가 없습니다.</div>:<div style={{display:"grid",gap:8}}>{announcements.map(item=><article key={item.id} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:10,padding:12,border:"1px solid #dce3ec",borderRadius:12,background:item.enabled===false?"#f5f5f5":"#fff"}}><div><div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><span style={styles.staffNoticeAudienceBadge}>{item.audience==="staff"?"교직원":item.audience==="student"?"학생":"전체"}</span><b>{item.title}</b>{item.enabled===false&&<span style={{fontSize:9,color:"#8a8f98"}}>비활성</span>}</div><p style={{margin:"6px 0 0",fontSize:11.5,lineHeight:1.5,color:"#5f6570",whiteSpace:"pre-wrap"}}>{item.body}</p></div><div style={{display:"flex",gap:5,alignItems:"start"}}><button type="button" style={styles.iconTextBtn} onClick={()=>toggle(item)}>{item.enabled===false?"활성화":"숨김"}</button><button type="button" style={styles.iconBtn} onClick={()=>remove(item.id)}><Trash2 size={14}/></button></div></article>)}</div>}</section></div>;
+  return <div style={{display:"grid",gap:14}}><section style={styles.card}><div style={{fontSize:16,fontWeight:950}}>전체 이용자 공지 팝업</div><div style={{marginTop:4,color:"#81796d",fontSize:11,lineHeight:1.5}}>현재 계정뿐 아니라 앞으로 새로 가입하는 이용자에게도 표시됩니다. 이용자는 공지별로 ‘다시 보지 않음’을 선택할 수 있습니다.</div><div style={{display:"grid",gridTemplateColumns:"150px minmax(0,1fr)",gap:8,marginTop:12}}><select aria-label="표시 대상" value={audience} onChange={e=>setAudience(e.target.value)} style={styles.loginInput}><option value="all">전체 이용자</option><option value="staff">교직원</option><option value="student">학생</option></select><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="공지 제목" style={styles.loginInput}/></div><textarea value={body} onChange={e=>setBody(e.target.value)} rows={5} placeholder="자동으로 보여줄 안내 내용을 입력하세요." style={{...styles.textareaInput,marginTop:8}}/><button type="button" disabled={busy} onClick={submit} style={{...styles.primaryBtn,marginTop:9}}>{busy?<Loader2 className="spin" size={14}/>:<BellRing size={14}/>} 팝업 공지 등록</button></section>
+    {getUiMode() === "light-new" && <PopupDraftPreview audience={audience} title={title} body={body} />}
+    <section style={styles.card}><div style={{fontSize:14,fontWeight:950,marginBottom:9}}>등록된 팝업 공지</div>{!announcements.length?<div style={styles.materialEmpty}>등록된 공지가 없습니다.</div>:<div style={{display:"grid",gap:8}}>{announcements.map(item=><article key={item.id} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:10,padding:12,border:"1px solid #dce3ec",borderRadius:12,background:item.enabled===false?"#f5f5f5":"#fff"}}><div><div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><span style={styles.staffNoticeAudienceBadge}>{item.audience==="staff"?"교직원":item.audience==="student"?"학생":"전체"}</span><b>{item.title}</b>{item.enabled===false&&<span style={{fontSize:9,color:"#8a8f98"}}>비활성</span>}</div><p style={{margin:"6px 0 0",fontSize:11.5,lineHeight:1.5,color:"#5f6570",whiteSpace:"pre-wrap"}}>{item.body}</p></div><div style={{display:"flex",gap:5,alignItems:"start"}}><button type="button" style={styles.iconTextBtn} onClick={()=>toggle(item)}>{item.enabled===false?"활성화":"숨김"}</button><button type="button" style={styles.iconBtn} onClick={()=>remove(item.id)}><Trash2 size={14}/></button></div></article>)}</div>}</section></div>;
 }
 
 function AdminStaffNoticePanel({ accounts, notices, persist, showToast }) {
@@ -6583,7 +6644,9 @@ function AdminStaffNoticePanel({ accounts, notices, persist, showToast }) {
     </section>
     <section style={styles.card}>
       <div style={{ fontSize: 14, fontWeight: 950, marginBottom: 10 }}>등록한 교직원 공지</div>
-      {!(notices || []).length ? <div style={styles.materialEmpty}>등록된 교직원 공지가 없습니다.</div> : <div style={{ display: "grid", gap: 8 }}>{(notices || []).map(item => <article key={item.id} style={styles.staffNoticeManageCard}><div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><div><div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><span style={styles.staffNoticeAudienceBadge}>{item.targetLabel || (item.targetType === "all" ? "전체 교직원" : "개인")}</span><b>{item.title}</b></div><div style={{ marginTop: 6, fontSize: 11.5, color: "#625b50", whiteSpace: "pre-wrap" }}>{item.body || "내용 없음"}</div><div style={{ marginTop: 7, fontSize: 9.8, color: "#9a9386" }}>{item.createdAt ? new Date(item.createdAt).toLocaleString("ko-KR") : ""} · 읽음 {(item.readBy || []).length}명{item.dueDate ? ` · 마감 ${item.dueDate}` : ""}</div></div><button type="button" onClick={() => remove(item.id)} style={styles.iconBtn}><Trash2 size={14} /></button></div></article>)}</div>}
+      {!(notices || []).length ? <div style={styles.materialEmpty}>등록된 교직원 공지가 없습니다.</div> : <div style={{ display: "grid", gap: 8 }}>{(notices || []).map(item => <article key={item.id} style={styles.staffNoticeManageCard}><div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><div><div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><span style={styles.staffNoticeAudienceBadge}>{item.targetLabel || (item.targetType === "all" ? "전체 교직원" : "개인")}</span><b>{item.title}</b></div><div style={{ marginTop: 6, fontSize: 11.5, color: "#625b50", whiteSpace: "pre-wrap" }}>{item.body || "내용 없음"}</div><div style={{ marginTop: 7, fontSize: 9.8, color: "#9a9386" }}>{item.createdAt ? new Date(item.createdAt).toLocaleString("ko-KR") : ""}{getUiMode() !== "light-new" && <> · 읽음 {(item.readBy || []).length}명</>}{item.dueDate ? ` · 마감 ${item.dueDate}` : ""}</div>
+        {getUiMode() === "light-new" && <StaffReadProgress item={item} staff={staff} audience={staffNoticeAudience} />}
+      </div><button type="button" aria-label="교직원 공지 삭제" onClick={() => remove(item.id)} style={styles.iconBtn}><Trash2 size={14} /></button></div></article>)}</div>}
     </section>
   </div>;
 }
@@ -6841,6 +6904,12 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
   const [sem2Start, setSem2Start] = useState(calendar.sem2Start || "");
   const [events, setEvents] = useState(() => (calendar.events || []).map((event, index) => ({ id: event.id || `ev-${index}`, ...event })));
   const [saving, setSaving] = useState(false);
+  const eventInputs = useRef([]);
+  const focusEvent = index => {
+    const field = eventInputs.current[index];
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  };
   // 저장하면 그사이 다른 선생님이 넣은 일정까지 합쳐진 내용이 돌아와요: 화면도 그 내용으로 맞춰요
   useEffect(() => {
     setSem1Start(calendar.sem1Start || "");
@@ -6882,13 +6951,18 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
   const field = { display: "grid", gap: 6, fontSize: 13, fontWeight: 700, color: "#3a4150" };
   const input = { ...styles.cellInput, width: "auto", textAlign: "left", border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: "8px 10px", fontSize: 14 };
   const calToday = new Date(); calToday.setHours(0, 0, 0, 0);
-  const upcoming = events.filter(event => event.date).map(event => ({ ...event, d: Math.round((new Date(`${event.date}T00:00:00`) - calToday) / 86400000) })).filter(event => event.d >= 0).sort((a, b) => a.d - b.d);
+  const upcoming = events.filter(event => event.date).map(event => {
+    const days = Math.round((new Date(`${event.date}T00:00:00`) - calToday) / 86400000);
+    const ongoing = getUiMode() === "light-new" && days < 0 && event.endDate && new Date(`${event.endDate}T00:00:00`) >= calToday;
+    return { ...event, d: ongoing ? 0 : days };
+  }).filter(event => event.d >= 0).sort((a, b) => a.d - b.d);
   const nextCal = upcoming[0];
   const semStartIso = sem2Start && new Date(`${sem2Start}T00:00:00`) <= calToday ? sem2Start : sem1Start;
   return <div style={{ display: "grid", gap: 16 }}>
     {isNewUi() && <DetailHero compact className="is-row" tone="g" chip="학사일정" chipIcon={<Calendar aria-hidden="true" />} title={nextCal ? nextCal.label : "다가오는 일정이 없어요"} sub={nextCal ? `${Number(nextCal.date.slice(5, 7))}월 ${Number(nextCal.date.slice(8))}일${nextCal.endDate ? ` – ${Number(nextCal.endDate.slice(5, 7))}월 ${Number(nextCal.endDate.slice(8))}일` : ""}` : "아래에서 일정을 더해 주세요"}
       ring={nextCal ? { value: Math.max(0, 100 - Math.min(100, nextCal.d * 100 / 30)), label: nextCal.d === 0 ? "D-DAY" : `D-${nextCal.d}`, small: "30일 안", aria: `${nextCal.label}까지 ${nextCal.d}일` } : null}
       stats={[["전체 일정", `${events.length}개`], ["30일 안", `${upcoming.filter(event => event.d <= 30).length}개`], ["학기 시작", semStartIso ? `${Number(semStartIso.slice(5, 7))}.${Number(semStartIso.slice(8))}` : "-"]]} />}
+    {getUiMode() === "light-new" && <AcademicMonth events={events} sem1Start={sem1Start} sem2Start={sem2Start} focusEvent={focusEvent} />}
     <div style={{ ...styles.card, border: `1.5px dashed ${COLORS.line}` }}>
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>학사일정 파일로 불러오기</div>
       <p style={{ ...styles.pMuted, marginTop: 0 }}>엑셀(.xlsx)·CSV 첫 시트에 <b>날짜 · 종료일 · 일정 · 구분</b> 열이 있으면 일정 목록을 한 번에 바꿉니다. 여러 날 일정(정기시험 등)은 종료일을 넣으면 기간 전체가 반영되고, '개학식' 일정으로 학기 기준일도 채워집니다. 불러온 뒤 확인하고 저장하세요.</p>
@@ -6911,11 +6985,11 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>주요 일정</div>
       <p style={{ ...styles.pMuted, marginTop: 0 }}>중간·기말고사, 수능, 방학식 등을 넣으면 대시보드 시계에 가장 가까운 일정이 D-day로 표시됩니다(60일 이내).</p>
       <div className="kda-evlist" style={{ display: "grid", gap: 8 }}>
-        {events.map(event => <div key={event.id} className="kda-ev" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        {events.map((event, index) => <div key={event.id} className="kda-ev" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <input type="date" value={event.date || ""} onChange={e => setEvents(list => list.map(item => item.id === event.id ? { ...item, date: e.target.value } : item))} style={{ ...input, flex: "0 0 170px", width: 170 }} aria-label="일정 날짜" />
           <span style={{ fontSize: 13, color: "#5d6574" }}>~</span>
           <input type="date" value={event.endDate || ""} min={event.date || undefined} onChange={e => setEvents(list => list.map(item => item.id === event.id ? { ...item, endDate: e.target.value } : item))} style={{ ...input, flex: "0 0 170px", width: 170 }} aria-label="종료일(선택)" title="여러 날 일정이면 종료일" />
-          <input value={event.label || ""} maxLength={30} placeholder="예: 2학기 기말고사" onChange={e => setEvents(list => list.map(item => item.id === event.id ? { ...item, label: e.target.value } : item))} style={{ ...input, flex: "1 1 220px", minWidth: 0 }} aria-label="일정 이름" />
+          <input ref={node => { eventInputs.current[index] = node; }} value={event.label || ""} maxLength={30} placeholder="예: 2학기 기말고사" onChange={e => setEvents(list => list.map(item => item.id === event.id ? { ...item, label: e.target.value } : item))} style={{ ...input, flex: "1 1 220px", minWidth: 0 }} aria-label="일정 이름" />
           <button type="button" style={styles.iconBtn} onClick={() => setEvents(list => list.filter(item => item.id !== event.id))} aria-label="일정 삭제"><X size={14} /></button>
         </div>)}
         {!events.length && <div style={{ fontSize: 13.5, color: "#5d6574" }}>아직 등록된 일정이 없습니다.</div>}

@@ -175,9 +175,6 @@ html[data-kd-theme="light-new"] .kdl .kd-signup-link b {color:#006651}
   html[data-kd-theme="light-new"] .kdb-dock .kdb-tiles .kdb-tile .ic {width:28px;height:28px}
   html[data-kd-theme="light-new"] .kdb-dock .hero {padding-block:8px!important}
   html[data-kd-theme="light-new"] .kdb-dock .body {padding-block:8px!important}
-  html[data-kd-theme="light-new"] .lnz .lnz-group {padding-top:5px;gap:2px}
-  html[data-kd-theme="light-new"] .lnz .lnz-periods {min-height:78px;padding-block:5px}
-  html[data-kd-theme="light-new"] .lnz .lnz-action {min-height:46px}
 }
 
 @media(min-width:761px) and (max-width:1024px) {

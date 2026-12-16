@@ -587,3 +587,108 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
   html[data-kd-theme="light-new"] .kdn-app .minimum-achievement .minimum-final-section .minimum-final-table {min-width:940px!important;table-layout:auto!important}
   html[data-kd-theme="light-new"] .kdn-app .minimum-achievement .minimum-final-table .minimum-score-cell {min-width:128px!important;width:128px!important}
 }
+
+/* 최성보 보고서는 선택한 학급·과목·판정의 전체 행을 인쇄한다. */
+@media screen {
+  .ln-min-report {display:none}
+  html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area {
+    & .ln-map-side {max-height:clamp(365px,calc(100dvh - 312px),720px)}
+    & .ln-map-side article {gap:8px;padding:4px 0}
+    & .ln-map-side article header:not(:first-child) {padding-top:7px}
+    & .ln-map-side .ln-abar {height:22px;mask-image:repeating-linear-gradient(to right, #000 0 5px,transparent 5px 7px)}
+    & .ln-credit {display:grid;gap:7px}
+    & .ln-credit .ln-astats {gap:5px;justify-content:space-between;padding:4px 0;background:none;font-size:13px;color:#465f72}
+    & .ln-credit .ln-astats b {font-size:16px;color:#142f43}
+    & .ln-credit .ln-astats div:last-child b {color:#006d59}
+    & .ln-hourbar {display:flex;gap:3px}
+    & .ln-hourbar i {display:block;flex:1;height:11px;border-radius:2px;background:#b7dcd4}
+    & .ln-hourbar [data-filled=yes] {background:#00755e}
+    & .ln-hourbar [data-filled=required] {background:#c8d5e2}
+    & .ln-still {display:flex;align-items:center;gap:5px;justify-content:space-between;padding:10px;border-radius:8px;background:#ebf4f6;font-size:13px;font-weight:600}
+    & .ln-still b {white-space:nowrap;color:#113646;font-size:17px}
+    & .ln-map-side article footer {gap:4px}
+    & .ln-map-side article footer button {font-size:13px;min-height:34px}
+    & .ln-plan-check {display:grid;gap:6px;color:#233c50;border-top:1px solid #cfdae2;padding-top:10px}
+    & .ln-plan-check :is(strong,span) {display:flex;align-items:center;justify-content:space-between;gap:4px}
+    & .ln-plan-check :is(b,em) {color:#006452;font-weight:680;font-style:normal}
+    & .ln-plan-check small {font-size:12px;color:#5b7081;line-height:1.4}
+    & .kap-side .kap-list {max-height:clamp(160px,calc(100dvh - 570px),340px)}
+    & .kap-main .kap-tw table.kap-t.is-rows {width:100%;min-width:730px!important;table-layout:fixed}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(1) {width:46px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(2) {width:150px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(3) {width:132px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(5) {width:125px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(6) {width:112px}
+    & .kap-main table.is-rows .kap-tag {display:inline-block;white-space:normal;word-break:keep-all;line-height:1.4}
+    & .kap-main table.is-rows .kap-in {width:100%;max-width:100%;min-width:0;padding:5px 6px;font-size:13px}
+    & .kap-main table.is-rows .ln-date {background:white;font:inherit;font-size:13px}
+  }
+}
+@media screen and (max-width:900px) {
+  html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area {
+    & .kap-side .kap-list {max-height:120px}
+    & .ln-plan-check {grid-template-columns:1fr 1fr;font-size:13px}
+    & .ln-plan-check small {grid-column:1/-1}
+  }
+  html[data-kd-theme="light-new"] .kap-pv-back {
+    & .kap-pv-bar {flex-wrap:wrap;padding:10px}
+    & .kap-pv-bar b {width:100%}
+    & .kap-pv-pages {padding:8px;grid-template-columns:minmax(0,1fr);justify-items:center}
+    & .kap-pv-pages .pg {padding:24px 12px 55px;min-width:0;width:min(794px,100%);box-sizing:border-box;overflow-wrap:anywhere}
+    & .kap-pv-pages table {table-layout:fixed;overflow-wrap:anywhere}
+    & .kap-pv-pages :is(th,td) {padding:4px 2px;font-size:13px}
+    & .kap-pv-pages .rows th:first-child {width:9%}
+    & .kap-pv-pages .rows th:last-child:nth-child(5) {width:14%}
+    & .kap-pv-pages .rows th:nth-child(4):not(:last-child) {width:35%}
+  }
+}
+@media screen and (min-width:961px) and (max-width:1100px) {
+  html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area {
+    & .ln-attendance {grid-template-columns:minmax(0,1fr) 265px;gap:8px}
+    & .ln-attendance section {padding:8px}
+    & .ln-map .ln-aw table :is(td,th) {padding-inline:2px!important;font-size:13px}
+  }
+}
+@media screen and (max-width:1250px) {
+  html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area .kap-main {
+    & .kap-tw:has(.is-rows) {max-height:clamp(330px,55dvh,540px)}
+    & .kap-tw table.kap-t.is-rows {
+      display:block;min-width:0!important;border:0;
+      & thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+      & thead tr {width:760px;display:table-row}
+      & tbody {display:grid;gap:10px}
+      & tr {display:grid;grid-template-columns:60px minmax(0,1fr);border:1px solid #c1d1db;border-radius:10px;overflow:hidden}
+      & td {display:flex;align-items:center;gap:6px;width:auto!important;min-width:0;height:auto;grid-column:1/-1;border:none!important;border-bottom:1px solid #dce5ec!important;text-align:left}
+      & td::before {flex:0 0 65px;color:#496577;font-size:13px;text-align:center}
+      & td:first-child {grid-area:1/1;background:#e6f1f4;justify-content:center}
+      & td:first-child::after {content:"차시"}
+      & td:nth-child(2)::before {content:"운영일"}
+      & td:nth-child(3) {grid-area:1/2;background:#e6f1f4}
+      & td:nth-child(4)::before {content:"학습 내용"}
+      & td:nth-child(5)::before {content:"링크"}
+      & td:has(.kap-na) {display:none}
+      & td:last-child::before {content:"담당 교사"}
+      & td:last-child {border-bottom:0!important}
+      & .kap-in {flex:1;min-width:0;width:0}
+    }
+  }
+}
+@media screen and (max-width:600px) {
+  html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area .ln-map .ln-aw table.ln-students {
+    display:block;border:none;
+    & thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    & tbody {display:grid;gap:8px}
+    & tbody tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:9px;border:1px solid #bccfd9;overflow:hidden}
+    & tbody tr[data-on=true] {border-color:#00735e}
+    & tbody td {height:auto;border:none;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+    & tbody td:first-child {grid-area:1/1;align-self:center}
+    & tbody td:nth-child(2) {grid-area:1/2}
+    & tbody td:last-child {grid-area:1/3;align-self:center}
+    & tbody td:nth-child(3) {grid-area:2/1/3/4;border-bottom:1px solid #d0dfe5;font-weight:700}
+    & tbody td:nth-child(5) {border-inline:1px solid #d0dfe5}
+    & td::before {display:block;color:#566b7b;font-size:12px}
+    & td:nth-child(4)::before {content:"현재 출석"}
+    & td:nth-child(5)::before {content:"남은 수업"}
+    & td:nth-child(6)::before {content:"이수 기준"}
+  }
+}

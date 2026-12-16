@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { isNewUi, getUiMode } from "./uiMode.js";
 import WorkRail from "./WorkRail.jsx";
+import MinimumPrint from "./MinimumPrint.jsx";
 import DetailHero from "./DetailHero.jsx";
 
 // 새 UI: 현재 환산 점수를 막대로, 이수 기준 40%를 흰 세로선으로 보여줍니다(화면 전용).
@@ -314,6 +315,18 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     </div>
     {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance route={route} onView={setView} grade={grade} siteDb={db} accounts={accounts} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
     {panelMode==="status"&&<>
+    {compact && <MinimumPrint>{()=><>
+      <h1>최소성취수준 · {grade}학년</h1>
+      <p>{classFilter==="all"?"전체 학급":classFilter+"반"} · {allWorkspaces.find(w=>w.id===subjectFilter)?.subject||"전체 과목"} · 조회 {visibleRows.length}건</p>
+      <table>
+        <thead><tr><th>학번</th><th>이름</th><th>과목</th><th>유형</th><th>현재 환산</th><th>학업 판정</th><th>과목 출결</th><th>최종 판정</th></tr></thead>
+        <tbody>{visibleRows.map(r=><tr key={r.workspaceId+"-"+r.sid}>
+          <td>{r.sid}</td><td>{r.name || "이름 미연결"}</td><td>{r.subject}</td><td>{courseLabel(r.courseType)}</td>
+          <td>{r.earned.toFixed(2)}{r.missing.length>0 && <small>미입력 {r.missing.length}건</small>}</td>
+          <td>{r.academicLabel}</td><td>{r.attendanceStatus}</td><td>{r.overall}</td>
+        </tr>)}</tbody>
+      </table>
+    </>}</MinimumPrint>}
     {isNewUi()&&!!allWorkspaces.length&&(()=>{const failN=scopedRows.filter(row=>row.overallStatus==="fail").length;const riskN=scopedRows.filter(row=>row.overallStatus==="risk").length;const okPct=scopedRows.length?Math.round(((scopedRows.length-failN-riskN)/scopedRows.length)*100):0;const students=new Set(scopedRows.map(row=>row.sid)).size;
       return <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년 전체`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"
         ring={{value:okPct,label:`${okPct}%`,small:"충족",aria:`판정 ${scopedRows.length}건 중 ${okPct}% 충족`}}
@@ -389,6 +402,15 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         const all=sum(managedGroups);
         const cell=(g,key)=>{if(!g||!g.total)return <td key={key} className="na">·</td>;const pct=n=>`${(n/g.total)*100}%`;return <td key={key} className={g.fail?"is-fail":g.risk?"is-risk":""} title={`${g.subject} ${g.classNumber}반 · ${g.total}명 · 도달 ${g.reached||0} · 확인 ${g.check||0} · 주의 ${g.risk||0} · 미도달 ${g.fail||0}`}><b>{g.total}</b><span className="mb" aria-hidden="true"><i className="r" style={{width:pct(g.reached||0)}}/><i className="c" style={{width:pct(g.check||0)}}/><i className="k" style={{width:pct(g.risk||0)}}/><i className="f" style={{width:pct(g.fail||0)}}/></span>{(g.fail||g.risk)?<small>{g.fail?<em className="f">미도달 {g.fail}</em>:null}{g.risk?<em className="k">주의 {g.risk}</em>:null}</small>:null}</td>;};
         return <>
+          {compact && <MinimumPrint>{()=><>
+            <h1>{grade}학년 최소성취수준 · 과목별 판정 현황</h1>
+            <p>{subjectsList.length}과목 · 판정 {all.total}건 · 도달 {all.reached} · 확인 {all.check} · 주의 {all.risk} · 미도달 {all.fail}</p>
+            <table><thead><tr><th>과목</th><th>학급</th><th>인원</th><th>도달</th><th>확인</th><th>주의</th><th>미도달</th></tr></thead>
+              <tbody>{managedGroups.map(g=><tr key={g.workspaceId+"-"+g.classNumber}>
+                <td>{g.subject}</td><td>{g.classNumber?g.classNumber+"반":"미확인"}</td><td>{g.total}</td><td>{g.reached}</td><td>{g.check}</td><td>{g.risk}</td><td>{g.fail}</td>
+              </tr>)}</tbody>
+            </table>
+          </>}</MinimumPrint>}
           <div className="kmd-sum"><div><small>과목</small><b>{subjectsList.length}</b></div><div><small>판정</small><b>{all.total}</b></div><div className="r"><small>도달</small><b>{all.reached}</b></div><div className="c"><small>확인</small><b>{all.check}</b></div><div className="k"><small>주의</small><b>{all.risk}</b></div><div className="f"><small>미도달</small><b>{all.fail}</b></div>
             <p className="kmd-leg"><i className="r"/>도달<i className="c"/>확인<i className="k"/>주의<i className="f"/>미도달</p></div>
           {managedGroups.length>0&&<div className="kmd-tw"><table className="kmd-t"><thead><tr><th>과목</th>{cols.map(c=><th key={c}>{c?`${c}반`:"미확인"}</th>)}<th className="tot">합계</th></tr></thead>

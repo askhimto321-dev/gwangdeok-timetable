@@ -53,7 +53,12 @@ export function buildRows(split, prev = []) {
   const out = [];
   const take = (method, n) => { const old = prev.filter(r => r.method === method); for (let i = 0; i < n; i += 1) out.push({ method, topic: old[i]?.topic ?? (method === "emo" ? (i < EMO_BLOCK ? DEFAULT_EMO_TOPIC : (old[EMO_BLOCK]?.topic ?? "")) : ""), link: old[i]?.link ?? "" }); };
   take("emo", Math.max(0, Number(split.emo) || 0)); take("task", Math.max(0, Number(split.task) || 0)); take("online", Math.max(0, Number(split.online) || 0));
-  return out;
+  // 일자와 담당 교사는 운영 순서에 귀속한다. 구성 변경 시에도 같은 차시에 남긴다.
+  return out.map((r,i)=>({
+    ...r,
+    ...(prev[i]?.date ? {date:prev[i].date} : {}),
+    ...(prev[i]?.teacher ? {teacher:prev[i].teacher} : {}),
+  }));
 }
 
 // 계획 점검: 맞지 않는 것만 짧게
@@ -171,7 +176,10 @@ export function fillSection(xml, plan) {
     // 표 안 글씨체 맞추기: 양식 예시 칸마다 글자 모양(기울임·색 등)이 달라서, 머리줄·시수 칸과 같은 첫 줄 '시수' 칸 글자 모양 하나로 모두 채워요
     const baseChar = (() => { const r1 = tbl.slice(...rs[1]); const c1 = cellsOf(r1)[0]; return c1 ? (r1.slice(...c1).match(/<hp:run charPrIDRef="(\d+)"/) || [])[1] : null; })();
     for (let i = 1; i <= keep; i += 1) { const item = rows[i - 1]; let row = tbl.slice(...rs[i]); let c = cellsOf(row);
-      const content = item.method === "online" ? [item.link, item.topic].filter(Boolean).join("\n") : item.topic || "";
+      // 학교 양식의 열 구조는 유지하고 차시별 추가 정보가 있을 때만 학습 내용에 함께 적는다.
+      const schedule = [item.date, item.teacher].filter(Boolean).join(" · ");
+      const topic = [item.topic, schedule && `(${schedule})`].filter(Boolean).join(" ");
+      const content = item.method === "online" ? [item.link, topic].filter(Boolean).join("\n") : topic;
       row = splice(row, c[2], setCellText(row.slice(...c[2]), content, null, baseChar)); c = cellsOf(row);
       row = splice(row, c[1], setCellText(row.slice(...c[1]), methodLabel(item.method), null, baseChar)); c = cellsOf(row);
       row = splice(row, c[0], setCellText(row.slice(...c[0]), String(i), null, baseChar));
