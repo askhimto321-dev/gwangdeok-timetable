@@ -39,6 +39,12 @@ html[data-kd-theme="light-new"] .ln-home-classes .ln-home-move{display:inline-bl
 html[data-kd-theme="light-new"] .ln-home-classes tr:nth-child(5)>*{border-top:2px solid #90a8b1}
 html[data-kd-theme="light-new"] .ln-home-classes tr:is([aria-current],[data-next]) td{background:#e2f5ed;color:#075947;font-weight:700}
 html[data-kd-theme="light-new"] .ln-home-classes tr:is([aria-current],[data-next]) th{background:#006b55;color:white}
+html[data-kd-theme="light-new"] .ln-home-classes .ln-home-title:has(.ln-home-next) h2{margin-right:0}
+html[data-kd-theme="light-new"] .ln-home-next{margin-right:auto;color:var(--home-green);font-size:13px;font-weight:640}
+html[data-kd-theme="light-new"] .ln-home-classes progress{display:block;appearance:none;width:84%;height:3px;margin:3px auto 0;border:0;background:#b1d7cb;color:#00735a}
+html[data-kd-theme="light-new"] .ln-home-classes progress::-webkit-progress-bar{background:#b1d7cb}
+html[data-kd-theme="light-new"] .ln-home-classes progress::-webkit-progress-value{background:#00735a}
+html[data-kd-theme="light-new"] .ln-home-classes progress::-moz-progress-bar{background:#00735a}
 html[data-kd-theme="light-new"] .ln-home-classes tbody tr:not([aria-current],[data-next]):hover td{background:#f2f8fa}
 
 html[data-kd-theme="light-new"] .ln-home-events, html[data-kd-theme="light-new"] .ln-home-news{padding-bottom:8px}
@@ -50,6 +56,9 @@ html[data-kd-theme="light-new"] .ln-home-event b{font-size:14px;text-align:cente
 html[data-kd-theme="light-new"] .ln-home-event b[data-status=soon]{background:#fff2db;color:#93400c}
 html[data-kd-theme="light-new"] .ln-home-event b[data-status=today]{background:#006b55;color:white}
 html[data-kd-theme="light-new"] .ln-home-event b[data-status=active]{background:#e2f4ef;color:#005c4b}
+html[data-kd-theme="light-new"] .ln-home-event[data-priority]{background:#edf8f5;color:#034f41;box-shadow:inset 3px 0 #00725e}
+html[data-kd-theme="light-new"] .ln-home-event[data-priority] span:nth-child(2) small{display:block;font-weight:520;color:#3d635d;font-size:13px}
+html[data-kd-theme="light-new"] .ln-home-event[data-priority] b:not([data-status]){background:#ccece3;color:#065a4a}
 html[data-kd-theme="light-new"] .ln-home-news details{border-top:1px solid var(--home-hair)}
 html[data-kd-theme="light-new"] .ln-home-news summary{display:flex;align-items:center;justify-content:space-between;font-weight:630;font-size:15px;line-height:1.45;padding:8px 0;overflow-wrap:anywhere}
 html[data-kd-theme="light-new"] .ln-home-news summary::-webkit-details-marker{display:none}

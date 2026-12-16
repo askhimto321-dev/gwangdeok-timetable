@@ -458,6 +458,19 @@ html[data-kd-theme="light-new"] .kdp-dock .kdp-dock-hd {
     bottom: calc(78px + env(safe-area-inset-bottom)) !important; left: auto !important; width: fit-content !important;
   }
   html[data-kd-theme="light-new"] .kdp-dock:not(.is-open) .kdp-dock-hd { padding: 0 8px; gap: 3px; }
+  /* 봉사활동 화면에서는 PDF 버튼과 대조 표를 덮지 않도록 일정 창을 문서 안에 둔다. */
+  html[data-kd-theme="light-new"] .kdn-app:has(.kvc) > .kdp-dock {
+    position: static; width: 100% !important; border: 0; border-radius: 0; box-shadow: none;
+  }
+  html[data-kd-theme="light-new"] .kdn-app:has(.kvc) > .kdp-dock .kdp-dock-hd {
+    padding-inline: 16px; gap: 8px; min-height: 36px;
+  }
+  html[data-kd-theme="light-new"] .kdn-app:has(.kvc) > .kdp-dock .kdp-dock-hd svg:last-child { transform: rotate(180deg); }
+  /* 작은 화면은 하단 홈과 업무 선택기가 같은 경로를 제공한다. */
+  @media(max-height:830px) {
+    html[data-kd-theme="light-new"] .kdn-app:has(.kvc):has(> .kdp-dock) > .kdn-trail { display: none; }
+  }
+  html[data-kd-theme="light-new"] .kvc .kvc-classbar button { scroll-margin-block-end: calc(90px + env(safe-area-inset-bottom)); }
   html[data-kd-theme="light-new"] body .kdn-app .kdp .kdp-head .acts .kdp-btn.pri {
     position: static !important; background: #006d59 !important; color: white !important;
     height: 36px !important; padding: 0 7px !important; font-size: 13px !important; border-radius: 8px !important; box-shadow: none !important;

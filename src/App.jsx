@@ -2,11 +2,14 @@ import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRe
 import { parseRegisterSheets } from "./registerImport.js";
 import AccountSwitcher, { ImpersonationBar } from "./AccountSwitcher.jsx";
 import { latestMockUpload } from "./mockImport.js";
+import { entryYearForGrade, cohortRecord } from "./gradeCohorts.js";
+import "./adminAccounts.css";
 import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRoleOf } from "./staffPermissions.js";
 import { mergeAccounts } from "./accountsMerge.js";
 import { officialSubjectName, checkClassAgainstCurriculum, curriculumApplies, curriculumColumn, curriculumSubjects, ALTERNATE_PAIRS, subjectCategory } from "./curriculum.js";
 import { examPeriodFromCalendar, gradeCheckDone } from "./examPeriod.js";
-import { activePatchNotes, groupPatchNotes } from "./patchNotes.js";
+import { activePatchNotes, groupPatchNotes, PATCH_NOTES } from "./patchNotes.js";
+import { currentRelease } from "./currentRelease.js";
 import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarImport.js";
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
@@ -3526,7 +3529,7 @@ const groupByGrade = list => Array.from(list.reduce((map, ws) => { const g = Str
 function PatchNotesPopup({ userKey, audience, onDone }) {
   const seenKey = `kd_patch_seen_${userKey || "anon"}`;
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
-  const notes = activePatchNotes({ audience, seen: Array.isArray(seen) ? seen : [] });
+  const notes = activePatchNotes({ notes: [currentRelease, ...PATCH_NOTES], audience, seen: Array.isArray(seen) ? seen : [] });
   useEffect(() => { if (!notes.length) onDone?.(); }, [notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // 닫으면(확인·바깥 누르기·Esc) 지금 보인 안내만 다시 띄우지 않아요. 그 뒤에 올라오는 새 안내는 그대로 떠요.
   const close = () => {
@@ -6821,22 +6824,24 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   const ttClasses = Object.keys(timetables || {}).filter(key => timetables[key] && Object.keys(timetables[key] || {}).length);
   const linked = classes.filter(no => ttClasses.includes(no) || ttClasses.includes(Number(no)) || ttClasses.some(key => String(key).replace(/\D/g, "") === no)).length;
   const semKey = `${grade}-${semester === "sem1" ? 1 : 2}`;
-  const gradeStudents = Object.keys(gdb?.semesterData?.[semKey]?.students || {}).length;
+  const entryYear = entryYearForGrade(gdb?.cohortSettings, grade);
+  const gradeStudents = Object.keys(cohortRecord(gdb?.semesterData, entryYear, semKey)?.students || {}).length;
+  const gradeCountLabel = !gdb ? "확인 중" : gradeStudents ? `${gradeStudents}명` : "없음";
   const cases = (gdb?.admissionCases || []).length;
   const pending = (accounts?.teacherPending || []).length;
   const teachers = (accounts?.teacher || accounts?.teachers || []).length;
   const openFeedback = (db.feedback || []).filter(item => !item.status || item.status === "접수").length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const nextEvent = (db.academicCalendar?.events || []).map(event => { const d = Math.round((new Date(`${event.date}T00:00:00`) - today) / 86400000); const dEnd = event.endDate ? Math.round((new Date(`${event.endDate}T00:00:00`) - today) / 86400000) : d; return { ...event, d: d < 0 && dEnd >= 0 ? 0 : d }; }).filter(event => event.d >= 0).sort((a, b) => a.d - b.d)[0];
+  const nextEvent = (db.academicCalendar?.events || []).map(event => { const d = Math.round((new Date(`${event.date}T00:00:00`) - today) / 86400000); const dEnd = event.endDate ? Math.round((new Date(`${event.endDate}T00:00:00`) - today) / 86400000) : d; return { ...event, ongoing: d < 0 && dEnd >= 0, d: d < 0 && dEnd >= 0 ? 0 : d }; }).filter(event => event.d >= 0).sort((a, b) => a.d - b.d)[0];
   const cards = [
     { group: "데이터", key: "timetable", icon: <ClipboardList size={20} />, tone: "teal", title: "시간표·명단", value: classes.length ? `${linked}/${classes.length}` : "명단 없음", sub: classes.length ? "반 시간표 연결" : `${grade}학년 ${semLabel} 명단을 올려 주세요`, progress: classes.length ? linked / classes.length : 0, todo: !classes.length || linked < classes.length },
-    { group: "데이터", key: "grades", icon: <FileSpreadsheet size={20} />, tone: "blue", title: "성적 데이터", value: gradeStudents ? `${gradeStudents}명` : "없음", sub: `${semKey} 학기 성적`, todo: !gradeStudents },
-    { group: "데이터", key: "grades", icon: <GraduationCap size={20} />, tone: "violet", title: "대입 사례", value: cases ? cases.toLocaleString() : "없음", sub: "광덕고 대입 결과 사례 수", todo: !cases },
+    { group: "데이터", key: "grades", icon: <FileSpreadsheet size={20} />, tone: "blue", title: "성적 데이터", value: gradeCountLabel, sub: `${entryYear}년 입학 · ${grade}학년 ${semLabel}`, todo: !!gdb && !gradeStudents },
+    { group: "데이터", key: "admissionCases", icon: <GraduationCap size={20} />, tone: "violet", title: "대입 사례", value: !gdb ? "확인 중" : cases ? cases.toLocaleString() : "없음", sub: "광덕고 대입 결과 사례 수", todo: !!gdb && !cases },
     { group: "사람·권한", key: "accounts", icon: <Lock size={20} />, tone: pending ? "amber" : "green", title: "계정·권한", value: pending ? `승인 ${pending}` : "정상", sub: `선생님 계정 ${teachers}명`, todo: pending > 0 },
     { group: "사람·권한", key: "classGrades", icon: <BarChart3 size={20} />, tone: "sky", title: "반별 성적", value: "보기", sub: "반마다 누적 내신·반 비교" },
     { group: "소통·설정", key: "staffNotices", icon: <Megaphone size={20} />, tone: "orange", title: "교직원 공지", value: `${(db.staffNotices || []).length}건`, sub: "등록된 공지" },
     { group: "소통·설정", key: "siteAnnouncements", icon: <BellRing size={20} />, tone: "pink", title: "전체 공지 팝업", value: `${(db.siteAnnouncements || []).length}건`, sub: "로그인 팝업" },
-    { group: "소통·설정", key: "academicCalendar", icon: <Calendar size={20} />, tone: "green", title: "학사일정", value: nextEvent ? (nextEvent.d === 0 ? "D-day" : `D-${nextEvent.d}`) : "일정 없음", sub: nextEvent ? `${nextEvent.label} · ${nextEvent.date}` : "중간·기말·수능 등을 넣어 주세요", todo: !nextEvent },
+    { group: "소통·설정", key: "academicCalendar", icon: <Calendar size={20} />, tone: "green", title: "학사일정", value: nextEvent ? (nextEvent.ongoing ? "진행 중" : nextEvent.d === 0 ? "D-day" : `D-${nextEvent.d}`) : "일정 없음", sub: nextEvent ? `${nextEvent.label || nextEvent.title || "학사일정"} · ${nextEvent.ongoing ? nextEvent.endDate + "까지" : nextEvent.date}` : "중간·기말·수능 등을 넣어 주세요", todo: !nextEvent },
     { group: "소통·설정", key: "feedback", icon: <Bug size={20} />, tone: openFeedback ? "red" : "green", title: "건의·버그", value: openFeedback ? `미처리 ${openFeedback}` : "모두 처리", sub: `전체 ${(db.feedback || []).length}건`, todo: openFeedback > 0 },
   ];
   const todos = cards.filter(card => card.todo);
@@ -6844,7 +6849,7 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   return <div className="kdn-ah">
     <DetailHero compact className="is-row" tone={todos.length ? "a" : "g"} chip={`${grade}학년 ${semLabel}`} chipIcon={<Settings aria-hidden="true" />} title={todos.length ? `확인할 일 ${todos.length}개` : "모두 준비됐어요"} sub="시간표 · 성적 · 대입 사례 · 계정 · 건의를 모아 봐요"
       ring={{ value: readyPct, label: `${readyPct}%`, small: "준비", aria: `${cards.length}개 항목 중 ${cards.length - todos.length}개 준비됨` }}
-      stats={[["시간표 연결", classes.length ? `${linked}/${classes.length}` : "-", classes.length > 0 && linked < classes.length], ["성적", gradeStudents ? `${gradeStudents}명` : "없음", !gradeStudents], ["승인 대기", `${pending}명`, pending > 0], ["건의 미처리", `${openFeedback}건`, openFeedback > 0]]} />
+      stats={[["시간표 연결", classes.length ? `${linked}/${classes.length}` : "-", classes.length > 0 && linked < classes.length], ["성적", gradeCountLabel, !!gdb && !gradeStudents], ["승인 대기", `${pending}명`, pending > 0], ["건의 미처리", `${openFeedback}건`, openFeedback > 0]]} />
     <section className="kdz-card kdz-todo kdn-ah-todo" aria-label="오늘 확인할 일">
       <h3 className="kdz-h">오늘 확인할 일 <small>{todos.length ? `${todos.length}개 · ${grade}학년 ${semLabel}` : `${grade}학년 ${semLabel}`}</small></h3>
       <ul>{todos.length ? todos.map(card => <li key={card.title}><span className="kdr-b dd hot">확인</span><span className="tx"><b>{card.title}</b><small>{card.value}{card.sub ? ` · ${card.sub}` : ""}</small></span><button type="button" data-kdn-bare className="go" onClick={() => onOpen(card.key)}>열기 <ArrowRight size={14} /></button></li>)
@@ -6858,7 +6863,8 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   </div>;
 }
 function AdminConsole(props) {
-  const [sub, setSub] = useState(() => (isNewUi() ? "home" : "timetable"));
+  const [section, setSub] = useState(() => (isNewUi() ? "home" : "timetable"));
+  const sub = section === "admissionCases" ? "grades" : section;
   return (
     <div className="kdr-page" style={styles.body}>
       <h1 className="kdr-hide-wide" style={styles.h1}>통합 관리자</h1>
@@ -6905,7 +6911,7 @@ function AdminConsole(props) {
       {sub === "timetable" && <AdminView key={props.scopeKey} {...props} onLogout={null} />}
       {sub === "backup" && <DeferredPanel label="백업 목록을 불러오는 중입니다."><AdminBackup showToast={props.showToast} /></DeferredPanel>}
       {sub === "grades" && (
-        props.gdb ? <DeferredPanel label="성적 데이터 관리 화면을 불러오는 중입니다."><AdminGradesUpload gdb={props.gdb} persistGrades={props.persistGrades} showToast={props.showToast} roster={props.roster} currentGrade={props.grade} /></DeferredPanel>
+        props.gdb ? <DeferredPanel label="성적 데이터 관리 화면을 불러오는 중입니다."><AdminGradesUpload initialTab={section === "admissionCases" ? "admissionCases" : "bulk"} gdb={props.gdb} persistGrades={props.persistGrades} showToast={props.showToast} roster={props.roster} currentGrade={props.grade} /></DeferredPanel>
           : <div style={{ padding: 20, textAlign: "center" }}><Loader2 className="spin" size={18} /></div>
       )}
       {sub === "classGrades" && (props.gdb
@@ -8011,7 +8017,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
         <div style={accountConsole.panelHeader}>
           <div>
             <div style={accountConsole.panelTitle}>관리자 계정</div>
-            <div style={accountConsole.panelDescription}>계정별 관리자 메뉴 권한을 지정합니다. 권한을 하나도 선택하지 않으면 전체 메뉴에 접근합니다.</div>
+            <div style={accountConsole.panelDescription}>계정별로 시간표 관리에서 표시할 탭을 선택하세요.</div>
           </div>
           <span style={accountConsole.count}>{admins.length}개</span>
         </div>
@@ -8033,7 +8039,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
             <div key={`department-${index}`} style={accountConsole.accountCard}>
               <div style={accountConsole.identityRow}>
                 <ImeSafeInput value={department.name || ""} onValueChange={value => updateDepartmentField(index, "name", value)} placeholder="부서명 (예: 2학년부)" style={accountConsole.input} autoComplete="off" spellCheck={false} />
-                <button style={styles.iconBtn} onClick={() => setDepartments(current => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={14} /></button>
+                <button type="button" aria-label={`${department.name || index + 1} 부서 계정 삭제`} style={styles.iconBtn} onClick={() => setDepartments(current => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={14} /></button>
               </div>
               <div style={accountConsole.credentials}>
                 <label style={accountConsole.field}><span>아이디</span><ImeSafeInput value={department.id || ""} onValueChange={value => updateDepartmentField(index, "id", value)} placeholder="영문·숫자 또는 한글 아이디" style={accountConsole.input} autoComplete="off" spellCheck={false} /></label>
@@ -8175,10 +8181,17 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
         </div>
         <button style={{ ...styles.secondaryBtn, marginTop: 10 }} onClick={addTeacher}>+ 선생님 계정 추가</button>
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", ...(accountsDirty ? { position: "sticky", bottom: 12, zIndex: 5, padding: "10px 12px", borderRadius: 12, background: "#fff7ed", border: "1px solid #fdba74", boxShadow: "0 8px 24px rgba(0,0,0,.12)" } : {}) }}>
-        {accountsDirty && <span style={{ fontSize: 13, fontWeight: 700, color: "#9a3412" }}>저장하지 않은 변경이 있어요 · 저장해야 선생님 화면에 권한이 반영돼요</span>}
-        <button style={styles.primaryBtn} onClick={save}><Save size={14} /> 계정·권한 저장</button>
-        <button style={styles.dangerBtn} onClick={resetAll}><KeyRound size={14} /> 전체 비밀번호 초기화(계정마다 새 코드)</button>
+      <details className="kda-password-admin">
+        <summary><KeyRound size={15} aria-hidden="true" /> 비밀번호 일괄 관리</summary>
+        <div>
+          <p>관리자·부서·선생님 계정의 비밀번호를 모두 새로 발급하고 목록을 내려받습니다. 학생 계정은 유지됩니다.</p>
+          {accountsDirty && <p>계정 변경 사항을 먼저 저장하세요.</p>}
+          <button type="button" style={styles.dangerBtn} onClick={resetAll} disabled={accountsDirty}>전체 비밀번호 초기화</button>
+        </div>
+      </details>
+      <div className="kda-account-save" data-dirty={accountsDirty}>
+        <span role="status">{accountsDirty ? "저장하지 않은 변경이 있습니다" : "변경 사항 없음"}</span>
+        <button type="button" style={styles.primaryBtn} onClick={save}><Save size={15} aria-hidden="true" /> 계정·권한 저장</button>
       </div>
     </div>
   );
@@ -8671,7 +8684,7 @@ const accountConsole = {
   panelTitle: { fontSize: 14, fontWeight: 900, color: "#2f2a24" },
   panelDescription: { marginTop: 3, fontSize: 10.8, color: "#8a8578", lineHeight: 1.5 },
   count: { display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 38, borderRadius: 999, padding: "5px 8px", background: "#edf4eb", border: "1px solid #d1dfce", color: "#3d5c3a", fontSize: 10.5, fontWeight: 900 },
-  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: 10 },
+  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(310px, 100%), 1fr))", gap: 10 },
   accountCard: { border: `1px solid ${COLORS.line}`, borderRadius: 11, padding: 12, background: "#fbfaf6" },
   teacherCard: { border: `1px solid ${COLORS.line}`, borderRadius: 12, background: "#fff", overflow: "hidden" },
   teacherSummary: { display: "flex", alignItems: "center", gap: 10, padding: "11px 13px", cursor: "pointer", listStyle: "none", background: "linear-gradient(135deg,#f7f8f4,#fff)", borderBottom: `1px solid ${COLORS.line}` },

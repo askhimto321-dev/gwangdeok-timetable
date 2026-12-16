@@ -69,7 +69,7 @@ export function LightNewTransition({section, view}) {
 const scenes = [
   ["/images/ln-campus.webp", "학교 전경"],
   ["/images/ln-library.webp", "도서관"],
-  ["/images/light-new-hall.webp", "학교 복도"],
+  ["/images/ln-track.webp", "가을 운동장"],
 ];
 const flightPath = "M-36 115 C75 158 266 115 207 56 C156 5 99 106 224 109 C298 111 313 69 369 70 Q450 71 509 34";
 export function CampusScenes() {
@@ -104,7 +104,7 @@ export function CampusScenes() {
       </svg>
     </div>
     <div className="ln-scene-tools" role="group" aria-label="홈 사진" title="학교를 주제로 만든 이미지">
-      <span aria-label={scenes[index][1]}>{String(index+1).padStart(2,"0")} / 03</span>
+      <span aria-label={scenes[index][1]}>{String(index+1).padStart(2,"0")} / {String(scenes.length).padStart(2,"0")}</span>
       {!reduced && <button type="button" data-kdn-bare onClick={() => pause(p=>!p)}
         aria-label={paused ? "자동 재생" : "일시 정지"} title={paused ? "자동 재생" : "일시 정지"}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={paused ? "M5 3 17 10 5 17Z" : "M5 4h3v12H5zM12 4h3v12h-3z"}/></svg>

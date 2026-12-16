@@ -128,7 +128,7 @@ export async function loadSusiSupportPlanExternal(studentSid = "") {
   return loadSupportPlan(studentSid);
 }
 
-export async function addSusiSupportPlanExternal(studentSid = "", item = {}) {
+export async function addSusiSupportPlanExternal(studentSid = "", item = {}, resolveRoute = value => value) {
   const sid = String(studentSid || "").trim();
   if (!sid) return { ok: false, error: "학생을 먼저 선택해주세요." };
   const university = normalizeText(item?.university);
@@ -148,7 +148,7 @@ export async function addSusiSupportPlanExternal(studentSid = "", item = {}) {
     source: normalizeText(item?.source) || "외부 상담 화면",
     sourceCaseId: normalizeText(item?.sourceCaseId),
   };
-  return mutateWorkspaceList(sid, "plan", "add", normalizedItem, supportPlanItemKey);
+  return mutateWorkspaceList(sid, "plan", "add", resolveRoute(normalizedItem), value => supportPlanItemKey(resolveRoute(value)));
 }
 
 // 상담 화면의 지원 구성 보드에서 한 장을 뺄 때 씁니다(NAVI와 같은 항목 키).
@@ -1565,6 +1565,21 @@ function indexedEnrichedWorkspaceEntry(index, item = {}) {
 function trackIdentity(value) {
   return compactText(normalizeText(value).replace(/^(?:학생부)?(?:교과|종합)\s*[·:：]\s*/, ""));
 }
+// 예전 관심 항목은 전형 유형 자리에 전형명을 저장했다. 같은 캠퍼스·모집단위에서
+// 전형 하나가 확정될 때만 유형과 이름을 보완하고 이름이 겹치면 판정을 보류한다.
+function resolveSupportRoute(item, entry) {
+  const { type, track } = favoriteAdmissionSelection(item);
+  if (!entry || !track || track === type || track === "전형 미지정") return item;
+  const matches = [["교과", 7], ["종합", 8]].flatMap(([kind, column]) =>
+    type && type !== kind ? [] : (entry.row[column] || [])
+      .filter(value => value?.[0] && favoriteTrackKey(value[0]) === favoriteTrackKey(track))
+      .map(value => ({ admissionType: kind, track: value[0] })));
+  return matches.length === 1 ? { ...item, ...matches[0] } : item;
+}
+export function buildSupportRouteResolver(data) {
+  const index = buildEnrichedWorkspaceIndex(coalesceNaviRecords(data?.records || []).map(row => ({ row })));
+  return item => resolveSupportRoute(item, indexedEnrichedWorkspaceEntry(index, item));
+}
 export function supportOptionsForFavorite(data, favorite = {}) {
   const entry = findEnrichedWorkspaceEntry(coalesceNaviRecords(data?.records || []).map(row=>({row})), favorite);
   if (!entry) return [];
@@ -2122,17 +2137,24 @@ function connectionFavoriteItem(item) {
   };
 }
 
-function favoriteMatchesConnection(favorite, entry) {
-  if (!favorite || !entry) return false;
+function naviFavoriteMatches(favorite, target) {
+  if (!favorite || !target || favorite.caseId || favorite.favoriteKind === "개별사례") return false;
   const favoriteRegion = favorite.region || (favorite.campus && favorite.campus !== "단일" ? favorite.campus : "");
-  const sameUniversity = sameUniversityCampus(favorite.university, favoriteRegion, entry.university, entry.region);
-  if (!sameUniversity) return false;
-  const favoriteDepartment = compactText(favorite.department);
-  const entryDepartment = compactText(entry.originalDepartment || entry.department);
-  const favoriteType = compactText(favorite.admissionType);
-  const entryType = compactText(entry.track || entry.admissionType);
-  return (!favoriteDepartment || favoriteDepartment === entryDepartment)
-    && (!favoriteType || favoriteType === entryType || entryType.includes(favoriteType) || favoriteType.includes(entryType));
+  if (!sameUniversityCampus(favorite.university, favoriteRegion, target.university, target.region)
+      || compactText(favorite.department) !== compactText(target.department)) return false;
+  if (!target.admissionType) return true;
+  const { type, track } = favoriteAdmissionSelection(favorite);
+  return favoriteTrackKey(track || type) === favoriteTrackKey(target.admissionType);
+}
+function favoriteMatchesConnection(favorite, entry) {
+  return naviFavoriteMatches(favorite, connectionFavoriteItem(entry));
+}
+function naviFavoriteTarget(favorites, target) {
+  const matches = favorites.filter(item => naviFavoriteMatches(item, target));
+  if (!matches.length) return target;
+  if (matches.length === 1) return matches[0];
+  // 학과 자체의 별을 우선 해제하되 여러 전형 중 하나를 임의로 지우지 않는다.
+  return matches.find(item => !item.admissionType && !item.track && !item.detailType) || null;
 }
 
 function EmptyData({ isAdmin }) {
@@ -2374,7 +2396,7 @@ export default function SusiNaviBetaView({
   isAdmin = false,
   selectedStudent = null,
   favorites = [],
-  onToggleFavorite,
+  onToggleFavorite: toggleFavorite,
   onOpenCases,
   onOpenConsultation,
   caseRows = [],
@@ -2389,7 +2411,7 @@ export default function SusiNaviBetaView({
   const [recommendedData, setRecommendedData] = useState(null);
   const [recommendedStatus, setRecommendedStatus] = useState("idle");
   const [recommendedReload, setRecommendedReload] = useState(0);
-  const [supportPlan, setSupportPlan] = useState([]);
+  const [savedSupportPlan, setSupportPlan] = useState([]);
   const [compareTray, setCompareTray] = useState([]);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -2399,6 +2421,16 @@ export default function SusiNaviBetaView({
   activeSidRef.current = selectedStudent?.sid;
   const mutationBusyRef = useRef(false);
   const [workspaceMessage, setWorkspaceMessage] = useState("");
+  const onToggleFavorite = toggleFavorite && (item => {
+    const target = naviFavoriteTarget(favorites, item);
+    if (!target) return setWorkspaceMessage("이 학과에 여러 전형을 저장했습니다. 관심 대학에서 해제할 전형을 선택해 주세요.");
+    setWorkspaceMessage("");
+    return toggleFavorite(target);
+  });
+  const isRowFavorite = row => {
+    const target = rowFavoriteItem(row);
+    return favorites.some(item => naviFavoriteMatches(item, target));
+  };
   const conversionPreference = useMemo(() => readConversionPreference(), []);
   const restoredViewState = useMemo(() => readNaviViewState(selectedStudent?.sid), []);
   const restoredSupportFilters = Array.isArray(restoredViewState?.supportFilters)
@@ -2642,7 +2674,7 @@ export default function SusiNaviBetaView({
   }, [selectedStudent?.sid, workspaceReload, loading, viewTab]);
 
   useEffect(() => {
-    if (workspaceRequest?.id && String(workspaceRequest.sid) === String(selectedStudent?.sid)) navigateViewTab("workspace");
+    if (workspaceRequest?.id && String(workspaceRequest.sid) === String(selectedStudent?.sid)) navigateViewTab("workspace", { replace: true });
   }, [workspaceRequest?.id, selectedStudent?.sid]);
 
   const handledExternalFocusRef = useRef("");
@@ -2654,11 +2686,7 @@ export default function SusiNaviBetaView({
     const focusKey = `${universityBaseKey(focusUniversity)}|${compactText(focusDepartment)}`;
     if (handledExternalFocusRef.current === focusKey) return;
     handledExternalFocusRef.current = focusKey;
-    const restoredMatches = restoredViewState?.externalFocusKey === focusKey || (connectionFocus?.university
-      && universityBaseKey(connectionFocus.university) === universityBaseKey(focusUniversity)
-      && (!focusDepartment || !connectionFocus?.department || unitSimilar(connectionFocus.department, focusDepartment)));
     setConnectionUniversity(focusUniversity);
-    if (restoredMatches) return;
     setConnectionFocus({
       university: focusUniversity,
       department: focusDepartment || "",
@@ -2673,7 +2701,7 @@ export default function SusiNaviBetaView({
     setSupportFilters([]);
     setFavoriteOnly(false);
     setCutoffBasis("70");
-    navigateViewTab("results");
+    navigateViewTab("results", { replace: true });
     setPage(1);
   }, [focusUniversity, focusDepartment]);
 
@@ -2781,7 +2809,8 @@ export default function SusiNaviBetaView({
     mutationBusyRef.current = true;
     setWorkspaceBusy(true); setWorkspaceMessage("");
     try {
-      const result = await mutateWorkspaceList(sid, kind, action, item, kind === "plan" ? supportPlanItemKey : compareItemKey);
+      const planKey = action === "add" ? value => supportPlanItemKey(resolveSupportRoute(value, indexedEnrichedWorkspaceEntry(enrichedWorkspaceIndex, value))) : supportPlanItemKey;
+      const result = await mutateWorkspaceList(sid, kind, action, item, kind === "plan" ? planKey : compareItemKey);
       if (String(activeSidRef.current) !== sid) return;
       if (!result.ok) { setWorkspaceMessage(result.error || "저장에 실패했습니다."); return; }
       if (kind === "plan") setSupportPlan(result.items); else setCompareTray(result.items);
@@ -2791,7 +2820,6 @@ export default function SusiNaviBetaView({
     }
   };
   const addSupportPlanItem = item => mutateWorkspace("plan", "add", item);
-  const removeSupportPlanItem = item => mutateWorkspace("plan", "remove", item);
   const addCompareItem = item => mutateWorkspace("compare", "add", item);
   const removeCompareItem = item => mutateWorkspace("compare", "remove", item);
 
@@ -2988,6 +3016,11 @@ export default function SusiNaviBetaView({
   ), [connectionMode, connectionEntries, connectionUniversity, connectionRange, conversion?.value]);
 
   const enrichedWorkspaceIndex = useMemo(() => buildEnrichedWorkspaceIndex(enriched), [enriched]);
+  // 화면과 인쇄에는 보정한 유형을 쓰고, 삭제는 대응되는 원래 저장 키로 처리한다.
+  const supportPlan = useMemo(() => savedSupportPlan.map(item =>
+    resolveSupportRoute(item, indexedEnrichedWorkspaceEntry(enrichedWorkspaceIndex, item))
+  ), [savedSupportPlan, enrichedWorkspaceIndex]);
+  const removeSupportPlanItem = item => mutateWorkspace("plan", "remove", savedSupportPlan[supportPlan.indexOf(item)] || item);
   const resolvedSupportPlan = useMemo(() => {
     if (viewTab !== "workspace") return [];
     const sourceEntries = supportPlan.map(item => ({ stored: item, entry: indexedEnrichedWorkspaceEntry(enrichedWorkspaceIndex, item) }));
@@ -3395,11 +3428,11 @@ export default function SusiNaviBetaView({
               <span>{cardReturn.label} 상세를 보는 중 · 돌아가면 보던 자리로 이동합니다</span>
             </div>}
             {isNewUi() && resultLayout === "map" && filtered.length ? <NaviResultMap rows={filtered} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis}
-              isFavorite={row => favorites.some(item => favoriteMatches(item, row))} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
+              isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
               : isNewUi() && resultLayout === "grid" && visibleResultRows.length ? <NaviResultGrid rows={visibleResultRows} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis} onOpenCases={onOpenCases} onOpenCard={openCardFor} mockGrades={effectiveStudent?.latestMockGrades || null}
-              isFavorite={row => favorites.some(item => favoriteMatches(item, row))} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
+              isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
               : isNewUi() && resultLayout === "list" && visibleResultRows.length ? <NaviListing compare={listingCompare} round={effectiveStudent?.latestMockLabel} initialOpenKey={returnedKeyRef.current} rows={visibleResultRows} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis} onOpenCases={onOpenCases} onOpenCard={openCardFor} mockGrades={effectiveStudent?.latestMockGrades || null}
-              isFavorite={row => favorites.some(item => favoriteMatches(item, row))} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
+              isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
               : (visibleResultRows.length ? visibleResultRows.map(({ row, minimums, minimumEvaluations, minimumHistories, minimumImprovements, courseRules, changes2028, schedules, caseStats, recommendation, recommendationProgress, schoolTrend }, index) => <ResultCard
               key={`${universityIdentityKey(row[3], row[1])}-${unitIdentityKey(row[5])}-${compactText(row[6] || "공통")}`}
               focused={focusCardKey === `${universityIdentityKey(row[3], row[1])}-${unitIdentityKey(row[5])}-${compactText(row[6] || "공통")}`}
@@ -3422,7 +3455,7 @@ export default function SusiNaviBetaView({
               conversionGroup={conversionGroup}
               convertedGrade={conversion?.value}
               cutoffBasis={cutoffBasis}
-              favorite={favorites.some(item => favoriteMatches(item, row))}
+              favorite={isRowFavorite(row)}
               favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)}
               onToggleFavorite={onToggleFavorite}
               onOpenCases={onOpenCases}
