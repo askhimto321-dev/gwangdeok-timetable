@@ -4697,7 +4697,7 @@ function SupportDecisionWorkspace({
       {onOpenConsultation && <button type="button" style={ui.workspaceConsultButton} onClick={onOpenConsultation}><Star size={14}/>관심대학·상담으로</button>}
     </div>
 
-    <nav className="kd-workspace-jumps" aria-label="상담 작업 바로가기"><button type="button" onClick={onGoResults}>1. 대학 상세에서 담기</button><button type="button" onClick={() => goToSection(comparisonSectionRef)}>2. 전형 비교 {compareItems.length}/5</button><button type="button" onClick={() => goToSection(planSectionRef)}>3. 지원 구성 {planItems.length}/6</button>{onOpenConsultation && <button type="button" onClick={onOpenConsultation}>4. 상담 기록</button>}</nav>
+    <nav className="kd-workspace-jumps" aria-label="상담 작업 바로가기"><button type="button" onClick={onGoResults}>1. 대학 상세에서 담기</button><button type="button" onClick={() => goToSection(comparisonSectionRef)}>2. 전형 비교 {compareItems.length}/5</button><button type="button" onClick={() => goToSection(planSectionRef)}>3. 지원 구성 {planItems.length}/6</button>{onOpenConsultation && <button type="button" onClick={()=>onOpenConsultation("notes")}>4. 상담 기록</button>}</nav>
     <p className="kd-comparison-note">성적 기준: 5등급 내신을 9등급으로 환산한 참고값입니다. 9등급제 학생의 원내신 자동 적용은 아직 지원하지 않습니다. 대학별 실제 환산점수와 구분해 확인하세요.</p>
     {workspaceLoading && <p role="status">지원 구성·비교 목록을 불러오는 중입니다.</p>}
     {workspaceMessage && <div role="status" style={ui.workspaceMessage}>{workspaceBusy && <Loader2 size={13} className="spin"/>}{workspaceMessage}</div>}

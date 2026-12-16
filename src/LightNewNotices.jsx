@@ -1,10 +1,10 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { BellRing, Check, CheckCheck, ChevronDown, Megaphone, Sparkles, X } from "lucide-react";
+import { BellRing, Check, CheckCheck, ChevronDown, Megaphone, NotebookPen, X } from "lucide-react";
 
 function NoticeSheet({ label, title, subtitle, kind, children, footer, close }) {
   const ref = useRef(null);
   const id = useId();
-  const Icon = kind === "update" ? Sparkles : kind === "personal" ? BellRing : Megaphone;
+  const Icon = kind === "update" ? NotebookPen : kind === "personal" ? BellRing : Megaphone;
   useLayoutEffect(() => {
     const dialog = ref.current;
     // 네이티브 대화상자가 배경 클릭과 키보드 초점 이동을 막고 닫힐 때 초점을 돌려줍니다.
@@ -59,6 +59,15 @@ export function Updates({ groups, days, count, close }) {
   </NoticeSheet>;
 }
 
+function AlertBody({item, preview}) {
+  const [open, setOpen] = useState(false);
+  const full = String(item?.text || item?.body || "").trim();
+  const short = preview(item);
+  if (full.length <= short.length) return <p>{short}</p>;
+  return <><p>{open ? full : short + "…"}</p>
+    <button type="button" data-kdn-bare className="ln-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "접기" : "전문 보기"}</button></>;
+}
+
 export function PersonalAlerts({ alerts, markOne, markAll, preview }) {
   const [open,setOpen] = useState(false);
   const unread = alerts.filter(a => a.unread).length;
@@ -79,7 +88,7 @@ export function PersonalAlerts({ alerts, markOne, markAll, preview }) {
       {alerts.map(({item, source, kind, due, unread: fresh}, index) => <article className="ln-alert" key={`${item.id}-${index}`}>
         <div><b>{source || (kind === "own" ? "내 공지" : "관리자")}</b>{fresh && <span>안 읽음</span>}{due && <em>{due.label}</em>}</div>
         <h3>{item.title || item.category || "공지사항"}</h3>
-        <p>{preview(item)}</p>
+        <AlertBody item={item} preview={preview}/>
         {fresh && kind !== "own" && <button type="button" data-kdn-bare className="ln-quiet" onClick={() => markOne(item.id)}><Check size={15}/>읽음 처리</button>}
       </article>)}
     </NoticeSheet>}

@@ -36,7 +36,8 @@ const preventLabel = key => { const m = key.match(/^kd_min_prevent_v1:(\d{4}):(\
 const isPreventKey = key => /^kd_min_prevent_v1:/.test(String(key || ""));
 const planLabel = key => { const m = key.match(/^kd_addplan_v1:(\d{4}):([12]):g([123])$/); return m ? `추가학습 계획서 · ${m[1]}학년도 ${m[2]}학기 ${m[3]}학년` : ""; };
 const labelOf = key => KEY_LABELS[key] || planLabel(key) || preventLabel(key) || recordLabel(key) || (key.startsWith("kd_stamps__") ? `수업 포트폴리오 · ${key.slice(11).replace(/^(\d)-sem(\d)-/, "$1학년 $2학기 ")}` : key.replace(/^kd_/, ""));
-const when = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "-" : d.toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const when = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "-" : kst.format(d); };
 const sizeOf = bytes => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 const download = (name, value) => {
   const blob = new Blob([JSON.stringify(value, null, 1)], { type: "application/json" });
@@ -46,27 +47,59 @@ const download = (name, value) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 };
 
-// 스냅샷 이름(YYYYMMDD-HHmm, 한국 시각) → '12월 13일 18:00'
-const snapLabel = id => { const m = String(id).match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/); return m ? `${Number(m[2])}월 ${Number(m[3])}일 ${m[4]}:${m[5]}` : id; };
+// 같은 분에 수동·예약 저장이 겹칠 수 있어 복원할 때에도 구분을 표시합니다.
+const snapType = item => item.scheduled === true ? "예약" : item.scheduled === false ? "수동" : "미분류";
+const snapLabel = item => `${snapType(item)} ${when(item.at)}`;
+const restorableKeys = item => item.keys.filter(k => !/^kd_accounts/.test(k.key));
+
+// 예약 시각 이후 수동으로 저장했어도 자동 실행으로 표시하지 않습니다.
+function SnapshotStatus({ list, checkedAt, onRefresh, busy }) {
+  const hour = 3600000;
+  const day = 24 * hour;
+  // 예약은 UTC 03시·09시(한국 12시·18시). UTC 03시 이전에는 전날 09시가 최근 예약입니다.
+  const midnight = Math.floor(checkedAt / day) * day;
+  const elapsed = checkedAt - midnight;
+  const due = midnight + (elapsed >= 9 * hour ? 9 : elapsed >= 3 * hour ? 3 : -15) * hour;
+  const latest = list[0];
+  const count = restorableKeys(latest).length;
+  const auto = list.find(s => s.scheduled === true);
+  const stamp = auto ? Date.parse(auto.at) : 0;
+  const unknown = !Number.isFinite(stamp) || stamp > checkedAt;
+  const waiting = checkedAt - due < 30 * 60000;
+  const status = !count ? "복원 대상 없음" : unknown ? "기록 시각 확인 필요"
+    : stamp >= due ? "예약 백업 기록 있음" : waiting ? "예약 기록 대기 중" : auto ? "예약 백업 지연" : "예약 기록 없음";
+  return <div className="kd-snap-status" role="status">
+    <div><strong>최근 {snapLabel(latest)} · 복원 대상 {count}개</strong>
+      <b className={!count || unknown || (stamp < due && !waiting) ? "warn" : ""}>{status}</b>
+      <button type="button" data-kdn-bare onClick={onRefresh} disabled={busy}>다시 조회</button>
+    </div>
+    <span>보관 {list.length}회 · 가장 오래된 기록 {when(list[list.length - 1].at)} · 최근 예약 시각 {when(due)} · 조회 {when(checkedAt)}</span>
+    <span>마지막 예약 백업 {auto ? when(auto.at) : "기록 없음"} · 예약 후 30분까지 대기합니다. 복원 가능 여부는 별도 확인이 필요합니다.</span>
+  </div>;
+}
 // 시각 기준 되돌리기: 서버가 매일 12:00 · 18:00(그리고 '지금 찍기' 때) 찍은 전체 스냅샷에서 자료를 골라 되살려요.
 function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   const [list, setList] = useState(null);
   const [sel, setSel] = useState("");
   const [pick, setPick] = useState({});
   const [listError, setListError] = useState(false);
+  const [checkedAt, setCheckedAt] = useState(0);
   const load = async () => {
     setListError(false);
+    setCheckedAt(0);
     try {
       const next = await listSnapshots();
       setList(next);
+      setCheckedAt(Date.now());
       setSel(old => next.some(s => s.id === old) ? old : next[0]?.id || "");
+      return next;
     } catch { setListError(true); }
   };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 서버만 쓰는 자료(공개용 계정 목록)는 화면에서 되돌릴 수 없어 목록에서 빼요
   const rawSnap = (list || []).find(s => s.id === sel);
-  const snap = rawSnap ? { ...rawSnap, keys: (rawSnap.keys || []).filter(k => !/^kd_accounts/.test(k.key)) } : null;
-  useEffect(() => { if (snap) setPick(Object.fromEntries(snap.keys.map(k => [k.key, true]))); }, [sel, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  const snap = rawSnap ? { ...rawSnap, keys: restorableKeys(rawSnap) } : null;
+  useEffect(() => { if (snap) setPick(Object.fromEntries(snap.keys.map(k => [k.key, true]))); }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = snap ? snap.keys.filter(k => pick[k.key]) : [];
   const takeNow = async () => {
     setBusy("now");
@@ -74,12 +107,16 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       const res = await fetch("/api/backup/now", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session: getAuthSession() }), credentials: "same-origin" });
       const out = await res.json().catch(() => ({}));
       if (!res.ok || out.ok !== true || !out.snapId || !Number.isInteger(out.keys)) throw new Error(out.error || `서버 응답 ${res.status}`);
-      showToast?.(`지금 스냅샷을 찍었어요(자료 ${out.keys}개).`, "success"); await load(); setSel(out.snapId);
+      const next = await load();
+      const saved = next?.find(s => s.id === out.snapId);
+      if (!saved) { showToast?.("서버가 응답했지만 새 스냅샷을 목록에서 확인하지 못했습니다.", "error"); return; }
+      setSel(saved.id);
+      showToast?.(`스냅샷 목록에 기록되었습니다. 복원 대상 ${restorableKeys(saved).length}개`, "info");
     } catch (error) { showToast?.(`스냅샷을 찍지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
   };
   const restore = async () => {
     if (!snap || !chosen.length) return;
-    if (!window.confirm(`${snapLabel(snap.id)} 기준으로 자료 ${chosen.length}개를 되돌릴까요?\n되돌리기 전에 지금 자료를 파일로 먼저 내려받아 둬요.`)) return;
+    if (!window.confirm(`${snapLabel(snap)} 기준으로 자료 ${chosen.length}개를 되돌릴까요?\n되돌리기 전에 지금 자료를 파일로 먼저 내려받아 둬요.`)) return;
     if (!window.confirm("정말 되돌릴까요? 그 시각 뒤에 선생님들이 저장한 내용도 그 시각으로 돌아가요.")) return;
     setBusy("restore");
     try {
@@ -90,26 +127,29 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       let ok = 0; const failed = [];
       for (const k of chosen) { try { const r = await restoreSnapshotKey(snap.id, k); if (r?.ok === false) throw new Error(r.error); ok += 1; } catch (e) { failed.push(`${labelOf(k.key)}: ${e?.message || "오류"}`); } }
       if (ok) onRestored();
-      showToast?.(failed.length ? `${ok}개 되돌림, ${failed.length}개 실패 — ${failed.slice(0, 2).join(" / ")}` : `${ok}개 자료를 ${snapLabel(snap.id)} 기준으로 되돌렸어요. 새로고침하면 반영돼요.`, failed.length ? "error" : "success");
+      showToast?.(failed.length ? `${ok}개 되돌림, ${failed.length}개 실패 — ${failed.slice(0, 2).join(" / ")}` : `${ok}개 자료를 ${snapLabel(snap)} 기준으로 되돌렸어요. 새로고침하면 반영돼요.`, failed.length ? "error" : "success");
     } catch (error) {
       showToast?.(`현재 자료를 백업할 수 없어 복원을 시작하지 않았습니다. ${error?.message || ""}`, "error");
     } finally { setBusy(""); }
   };
   return <div className="kd-snap">
-    <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 시각 기준 되돌리기</b><span>매일 12:00 · 18:00에 저장하며 수동 저장을 포함해 최근 28개를 보관합니다. 계정과 봉사활동 원본 파일은 복원 대상에서 제외됩니다.</span></div>
-      <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy}>{busy === "now" ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
-    {listError ? <p className="kd-bk-note" role="alert">스냅샷 목록을 읽지 못했습니다. <button type="button" onClick={load}>다시 시도</button></p>
-      : list == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 스냅샷 목록을 읽는 중…</p>
-      : !list.length ? <p className="kd-bk-note">아직 스냅샷이 없어요. 배포 뒤 첫 12:00 · 18:00에 자동으로 찍히고, 위 단추로 지금 찍을 수도 있어요.</p>
-      : <div className="kd-snap-body">
-        <div className="kd-snap-times" role="listbox" aria-label="스냅샷 시각">{list.map(s => <button key={s.id} type="button" data-kdn-bare role="option" disabled={!!busy} aria-selected={s.id === sel} className={s.id === sel ? "is-on" : ""} onClick={() => setSel(s.id)}><b>{snapLabel(s.id)}</b><small>자료 {s.keys.length}개</small></button>)}</div>
+    <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 스냅샷 · 시각 기준 되돌리기</b>
+      <span>매일 한국 시각 12:00·18:00 예약. 첫 기록부터 수동 저장을 포함해 최근 28회까지 보관합니다.</span>
+      <span>하루 두 번만 저장하면 약 14일분입니다. 계정과 봉사활동 원본 파일은 복원 대상에서 제외됩니다.</span></div>
+      <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy || (!checkedAt && !listError)}>{busy === "now" ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
+    {listError ? <p className="kd-bk-note" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 시도</button></p>
+      : !checkedAt || list == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 스냅샷 목록을 읽는 중…</p>
+      : !list.length ? <p className="kd-bk-note" role="status">목록에 등록된 스냅샷이 없습니다. 등록 이전에 만든 사본이 있는지는 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 조회</button></p>
+      : <><SnapshotStatus list={list} checkedAt={checkedAt} onRefresh={load} busy={!!busy} />
+      <div className="kd-snap-body">
+        <div className="kd-snap-times" role="listbox" aria-label="스냅샷 시각">{list.map(s => <button key={s.id} type="button" data-kdn-bare role="option" disabled={!!busy} aria-selected={s.id === sel} className={s.id === sel ? "is-on" : ""} onClick={() => setSel(s.id)}><b>{snapLabel(s)}</b><small>{restorableKeys(s).length}개</small></button>)}</div>
         {snap && <div className="kd-snap-keys">
-          <div className="bar"><label><input type="checkbox" disabled={!!busy} checked={chosen.length === snap.keys.length} onChange={e => setPick(Object.fromEntries(snap.keys.map(k => [k.key, e.target.checked])))} /> 모두</label><span>{chosen.length}개 고름</span>
-            <button type="button" data-kdn-bare className="pri" disabled={!chosen.length || !!busy} onClick={restore}>{busy === "restore" ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}{snapLabel(snap.id)} 기준으로 되돌리기</button></div>
+          <div className="bar"><label><input type="checkbox" disabled={!!busy || !snap.keys.length} checked={!!chosen.length && chosen.length === snap.keys.length} onChange={e => setPick(Object.fromEntries(snap.keys.map(k => [k.key, e.target.checked])))} /> 모두</label><span>{chosen.length}개 고름</span>
+            <button type="button" data-kdn-bare className="pri" disabled={!chosen.length || !!busy} onClick={restore}>{busy === "restore" ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}{snapLabel(snap)} 기준으로 되돌리기</button></div>
           <table><thead><tr><th /><th>자료</th><th>그때 저장된 시각</th><th>크기</th></tr></thead>
             <tbody>{snap.keys.slice().sort((a, b) => labelOf(a.key).localeCompare(labelOf(b.key), "ko")).map(k => <tr key={k.key}><td><input type="checkbox" disabled={!!busy} checked={!!pick[k.key]} onChange={e => setPick(p => ({ ...p, [k.key]: e.target.checked }))} aria-label={`${labelOf(k.key)} 고르기`} /></td><td className="l"><b>{labelOf(k.key)}</b><small>{k.key}</small></td><td>{k.updatedAt ? when(k.updatedAt) : "-"}</td><td>{sizeOf(k.bytes || 0)}</td></tr>)}</tbody></table>
         </div>}
-      </div>}
+      </div></>}
   </div>;
 }
 
@@ -207,20 +247,22 @@ export default function AdminBackup({ showToast }) {
     <style>{BK_CSS}</style>
     <SnapshotRestore showToast={showToast} busy={busy} setBusy={setBusy} onRestored={refresh} />
     <div className="kd-bk-head">
-      <div><b><Archive size={16} aria-hidden="true" /> 백업·복원</b><span>일반 저장은 자료별로 30분에 한 번, 복원은 매번 직전본을 남깁니다. 최근 20개와 30일간 하루 1개를 보관합니다.</span></div>
+      <div><b><Archive size={16} aria-hidden="true" /> 자료별 자동 백업{!keyError && keys?.length > 0 ? ` · 자료 ${keys.length}종` : ""}</b>
+        <span>기존 자료를 덮어쓸 때 직전본을 보관합니다. 일반 저장은 자료별 30분에 한 번, 복원은 매번 백업합니다.</span>
+        <span>최근 20개와 지난 30일간 하루 마지막 백업 1개씩을 보관합니다.</span></div>
       <button type="button" data-kdn-bare onClick={downloadAll} disabled={!!busy}>{busy === "all" ? <Loader2 size={14} className="spin" /> : <Download size={14} />}지금 전체 내려받기</button>
     </div>
-    {keyError ? <p className="kd-bk-note" role="alert">백업 목록을 읽지 못했습니다. <button type="button" onClick={refresh}>다시 시도</button></p>
+    {keyError ? <p className="kd-bk-note" role="alert">자료별 백업 목록을 읽지 못했습니다. 보관 여부를 확인할 수 없습니다. <button type="button" onClick={refresh}>다시 시도</button></p>
       : keys == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 백업 목록을 읽는 중…</p>
-      : !keys.length ? <p className="kd-bk-note">아직 자동 백업이 없어요. 이 기능을 배포한 뒤 자료가 처음 바뀔 때부터 쌓입니다.</p>
+      : !keys.length ? <p className="kd-bk-note" role="status">자동 백업 목록에 등록된 자료가 없습니다. 등록 이전에 만든 사본이 있는지는 확인할 수 없습니다.</p>
       : <div className="kd-bk-body">
         <ul className="kd-bk-keys">{keys.map(key => <li key={key}><button type="button" data-kdn-bare className={picked === key ? "is-on" : ""} disabled={!!busy} onClick={() => { if (key !== picked) { setItems(null); setPicked(key); } }}><b>{labelOf(key)}</b><small>{key}</small></button></li>)}</ul>
         <div className="kd-bk-list">
           {!picked ? <p className="kd-bk-note">왼쪽에서 자료를 고르세요.</p>
             : itemError ? <p className="kd-bk-note" role="alert">선택한 백업 목록을 읽지 못했습니다. <button type="button" onClick={refresh}>다시 시도</button></p>
             : items == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 읽는 중…</p>
-            : !items.length ? <p className="kd-bk-note">백업이 없어요.</p>
-            : <table><thead><tr><th>백업 시각</th><th>그때 자료가 저장된 시각</th><th>크기</th><th /></tr></thead>
+            : !items.length ? <p className="kd-bk-note" role="status">이 자료의 백업 목록에 등록된 사본이 없습니다. 등록 이전 사본의 유무는 확인할 수 없습니다.</p>
+            : <table><thead><tr><th>백업 시각</th><th>원본 저장 시각</th><th>크기</th><th>작업</th></tr></thead>
               <tbody>{items.map(entry => <tr key={entry.id}><td><b>{when(entry.at)}</b></td><td>{entry.sourceAt ? when(entry.sourceAt) : "-"}</td><td>{sizeOf(entry.bytes || 0)}</td>
                 <td className="act"><button type="button" data-kdn-bare onClick={() => downloadOne(entry)} disabled={!!busy}><Download size={13} />내려받기</button>{isPreventKey(picked) && <button type="button" data-kdn-bare className="pri" onClick={() => restoreSessions(entry)} disabled={!!busy} title="출결 등 다른 자료는 그대로 두고 예방지도 출석부(차시)만 이 백업에서 합쳐 되살려요">{busy === `s-${entry.id}` ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}출석부만 되살리기</button>}{isRecordKey(picked) && <button type="button" data-kdn-bare className="pri" onClick={() => restoreBlanks(entry)} disabled={!!busy} title="지금 비어 있는 칸만 이 백업의 글로 채워요(지금 적힌 글은 그대로)">{busy === `r-${entry.id}` ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}빈 칸만 되살리기</button>}<button type="button" data-kdn-bare className="danger" onClick={() => restore(entry)} disabled={!!busy}>{busy === entry.id ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}이 시점으로 되돌리기</button></td></tr>)}</tbody></table>}
         </div>
@@ -252,12 +294,26 @@ const BK_CSS = `
 .kd-bk-keys button{width:100%;display:grid;gap:1px;padding:8px 10px;border:0;border-radius:9px;background:transparent;text-align:left;font:inherit;cursor:pointer;color:var(--kdn-ink,#1f2430)}
 .kd-bk-keys button.is-on{background:var(--kdn-accent-soft,#fff1e8)}
 .kd-bk-keys button{overflow-wrap:anywhere}.kd-bk-keys b{font-size:13.5px;font-weight:850}.kd-bk-keys small{font-size:11px;color:var(--kdn-muted,#5d6574)}
-.kd-bk-list{border:1px solid var(--kdn-line,#dfe2e8);border-radius:14px;background:var(--kdn-surface,#fff);overflow:auto}
+.kd-bk-list{container:kd-history / inline-size;min-width:0;border:1px solid var(--kdn-line,#dfe2e8);border-radius:14px;background:var(--kdn-surface,#fff);overflow:auto}
 .kd-bk-list table{width:100%;border-collapse:collapse;font-size:13.5px}
 .kd-bk-list th,.kd-bk-list td{padding:10px 12px;border-bottom:1px solid var(--kdn-line,#dfe2e8);text-align:center;white-space:nowrap}
 .kd-bk-list th{font-size:12.5px;color:var(--kdn-muted,#5d6574);background:var(--kdn-surface-2,#f6f8fb)}
 .kd-bk-list td.act{display:flex;gap:6px;justify-content:flex-end}
-.kd-bk-note{display:flex;align-items:center;gap:6px;margin:0;padding:14px;font-size:13px;color:var(--kdn-muted,#5d6574)}
+@container kd-history (max-width:750px){
+  .kd-bk-list :is(table,thead,tbody){display:block}
+  .kd-bk-list tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(62px,.62fr)}
+  .kd-bk-list th:last-child{display:none}
+  .kd-bk-list :is(th,td){padding:8px 4px;white-space:normal;word-break:keep-all}
+  .kd-bk-list td.act{display:flex!important;grid-column:1/-1;flex-wrap:wrap;justify-content:center;white-space:normal}
+  .kd-bk-list td.act button{margin:0!important;padding-inline:9px}
+}
+.kd-bk-note{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0;padding:14px;font-size:13px;color:var(--kdn-muted,#5d6574)}
+.kd-snap-status{display:grid;gap:4px;padding:11px 14px;border:1px solid var(--kdn-line,#bccfcb);border-radius:9px;background:var(--kdn-surface,#fff);font-variant-numeric:tabular-nums;word-break:keep-all}
+.kd-snap-status>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:15px}
+.kd-snap-status b{padding:3px 8px;border-radius:5px;background:#e5eff9;color:#234f7c;font-size:13px}
+.kd-snap-status b.warn{background:#ffebd6;color:#863709}
+.kd-snap-status span{font-size:13px;line-height:1.5;color:var(--kdn-muted,#52656c)}
+.kd-snap-status button,.kd-bk-note button{margin-left:auto;padding:5px 10px;border:1px solid var(--kdn-control-line,#b5c9c8);border-radius:6px;color:inherit;background:var(--kdn-surface,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 @media (max-width:760px){.kd-bk-body{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:540px){.kd-snap{padding:12px}.kd-snap-keys th,.kd-snap-keys td{padding:7px 4px}.kd-snap-keys :is(th,td):nth-child(3){width:76px}}
 `;

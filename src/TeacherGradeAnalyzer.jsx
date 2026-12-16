@@ -2268,7 +2268,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         </table></div>}
         {!filteredManagedWorkspaces.length&&<div style={ui.emptyState}><Database size={30}/><b>조건에 맞는 저장 자료가 없습니다.</b><span>성적 산출 화면에서 개인 임시 저장 또는 학교 공동 저장을 진행해주세요.</span></div>}
       </section>}
-      <GradePrintDialog open={printOpen} onClose={() => setPrintOpen(false)} onPrint={printResult} combined={activeView === "combined"} total={eligibleActiveRows.length} filtered={filteredRows.length !== activeRows.length ? filteredRows.filter(row => !row.excluded).length : 0} />
+      {printOpen && <GradePrintDialog open onClose={() => setPrintOpen(false)} onPrint={printResult}
+        combined={activeView === "combined"} total={eligibleActiveRows.length}
+        filtered={search === deferredSearch ? filteredRows.filter(row => !row.excluded).length : 0} />}
       {studentEditor && <div className="student-score-editor-overlay" role="dialog" aria-modal="true" aria-label="학생 성적 입력·수정" onMouseDown={event=>{ if(event.target===event.currentTarget) setStudentEditor(null); }}>
         <div className="student-score-editor kse">
           <div className="kse-head">

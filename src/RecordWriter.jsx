@@ -1873,7 +1873,7 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
 let usedTabRequest = 0;
 // 점검 탭: 기재 점검 | 동아리 찾기
 // ── 바깥 틀 ─────────────────────────────────────────────────────────────────
-export default function RecordWriter({ readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null, tabRequest = null }) {
+export default function RecordWriter({ readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null, tabRequest = null, onTabChange }) {
   const year = schoolYearOf();
   const by = actor?.name || teacher?.name || "";
   const homeroomGrade = String(teacher?.roleGrade || teacher?.homeroomGrade || grade);
@@ -1898,8 +1898,28 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
 
   const canHomeroom = isAdmin || !!teacher?.homeroomClass;
   const tabs = [canHomeroom && ["homeroom", "학급담임", "자율·자치 · 진로 · 행발"], ["subject", "교과담임", "반·분반별 과세특"], ["check", "점검", "엑셀로 한 번에 점검"], ["volunteer", "봉사활동", "확인서로 학생별 점검"], ["club", "동아리", "동아리 · 지도교사"], ["grade", "학년 자료", legacy ? "행사 세특 · 활동 배정 · 소감문" : "행사 세특 · 반별 확인"]].filter(Boolean);
-  const [tab, setTab] = useState(() => { try { const raw = localStorage.getItem("kd_rec_tab_v1"); const saved = raw === "events" || raw === "legacy" ? "grade" : raw; return tabs.some(t => t[0] === saved) ? saved : tabs[0][0]; } catch { return tabs[0][0]; } });
-  useEffect(() => { if (!tabRequest?.recordTab || tabRequest.at === usedTabRequest) return; usedTabRequest = tabRequest.at; if (tabs.some(t => t[0] === tabRequest.recordTab)) setTab(tabRequest.recordTab); }, [tabRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 봉사·동아리가 별도 메뉴인 화면에서는 마지막 생기부 작성 탭을 따로 기억합니다.
+  const separateMenu = key => onTabChange && (key === "volunteer" || key === "club");
+  const [tab, setTab] = useState(() => {
+    try {
+      const raw = localStorage.getItem("kd_rec_tab_v1");
+      const saved = raw === "events" || raw === "legacy" ? "grade" : raw;
+      if (!separateMenu(saved) && tabs.some(([key]) => key === saved)) return saved;
+    } catch { /* 저장소를 쓸 수 없으면 첫 탭을 엽니다. */ }
+    return tabs[0][0];
+  });
+  const lastWriterTab = useRef(tab);
+  React.useLayoutEffect(() => {
+    if (!tabRequest || tabRequest.at === usedTabRequest) return;
+    const requested = tabRequest.recordTab || (onTabChange && tabRequest.mode === "records" && lastWriterTab.current);
+    if (!requested) return;
+    usedTabRequest = tabRequest.at;
+    setTab(tabs.some(([key]) => key === requested) ? requested : tabs[0][0]);
+  }, [tabRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => {
+    if (!separateMenu(tab)) lastWriterTab.current = tab;
+    onTabChange?.(tab);
+  }, [tab, onTabChange]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState("student"); // 들어올 때는 늘 학생별 보기로 시작
   const [lastScope, setLastScope] = useState(""); // 점검 탭 기본 반: 마지막으로 연 담임 반 또는 과목·반
   const checkScopes = useMemo(() => [
@@ -1912,7 +1932,11 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
   const [helpOpen, setHelpOpen] = useState(false);
   const [stdOpen, setStdOpen] = useState(false);
   const [tourToken, setTourToken] = useState(0);
-  const pick = (setter, storageKey) => value => { setter(value); try { localStorage.setItem(storageKey, value); } catch { /* 선택 기억은 편의 기능 */ } };
+  const pickTab = key => {
+    setTab(key);
+    if (separateMenu(key)) return;
+    try { localStorage.setItem("kd_rec_tab_v1", key); } catch { /* 선택 기억은 편의 기능 */ }
+  };
 
   return <ReadOnlyContext.Provider value={readOnly}><div className={`krw${readOnly ? " is-readonly" : ""}`}>
     <style>{CSS}</style>
@@ -1933,7 +1957,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
           <ol className="days" aria-label={`제출 기간 ${w.from}부터 ${w.to}까지`}>{days.map(t => { const d = new Date(t); const state = t < w.today ? "done" : t === w.today ? "today" : "next"; const off = d.getDay() === 0 || d.getDay() === 6;
             return <li key={t} className={`is-${state}${off ? " is-off" : ""}${t === w.end ? " is-end" : ""}${t === w.start ? " is-start" : ""}`}><small>{wk[d.getDay()]}</small><b>{d.getDate()}</b>{t === w.today ? <em>오늘</em> : t === w.end ? <em>마감</em> : t === w.start ? <em>시작</em> : null}</li>; })}</ol>
         </div>; })()}
-      <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={`t-${key}`} onClick={() => pick(setTab, "kd_rec_tab_v1")(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
+      <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={`t-${key}`} onClick={() => pickTab(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
     </header>
     {tab !== "grade" && tab !== "volunteer" && tab !== "club" && <TourGuide id="records-v6" steps={TOUR_STEPS} startToken={tourToken} />}
     {stdOpen && <StandardsModal grade={grade} semester={semester} subjectName={tab === "subject" ? (books[0]?.subject || "") : ""} onClose={() => setStdOpen(false)} />}

@@ -142,7 +142,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     .filter(item=>String(item.grade)===String(grade))
     .filter(item=>isManager||isHomeroom||item.ownerId===actor?.id)
     .sort((a,b)=>String(a.subject||"").localeCompare(String(b.subject||""),"ko")),[db.teacherGradeWorkspaces,grade,isManager,isHomeroom,actor?.id]);
-  // 새 UI: 현황 확인을 페이지(요약·주의 대상 → 학생별 최종 확인 → 출결 일괄 반영)로 나눕니다. 인쇄는 모든 페이지를 함께 출력합니다.
+  // 새 UI: 현황 확인을 페이지(요약·주의 대상 → 학생별 최종 확인 → 출결 일괄 반영)로 나눕니다. 라이트(NEW)는 현재 페이지와 해당 조회 범위를 인쇄합니다.
   const [minPage,setMinPage]=useState("overview");
   const mOff=key=>isNewUi()&&minPage!==key?" kdn-mpage-off":"";
   const [subjectFilter,setSubjectFilter]=useState("all");
@@ -213,19 +213,27 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   };
   const previewRows=showAllAttention?attentionRows:attentionRows.slice(0,12);
 
-  const bulkStudents=useMemo(()=>{
+  // 학급·과목이 바뀔 때만 선택 범위를 재검증한다. 이름 검색은 표시할 명단만 좁힌다.
+  const bulkCandidates=useMemo(()=>{
     const map=new Map();
     allRows.forEach(row=>{
       if(isHomeroom&&String(row.classNumber)!==String(homeroomClass))return;
       if(bulkClass!=="all"&&String(row.classNumber)!==String(bulkClass))return;
       if(bulkSubjectIds.length&&!bulkSubjectIds.includes(row.workspaceId))return;
-      const q=txt(bulkStudentQuery).toLowerCase();
-      if(q&&!`${row.sid} ${row.name} ${row.classNumber} ${row.number}`.toLowerCase().includes(q))return;
       if(!map.has(row.sid))map.set(row.sid,{sid:row.sid,name:row.name,classNumber:row.classNumber,number:row.number});
     });
     return Array.from(map.values()).sort((a,b)=>(a.classNumber||99)-(b.classNumber||99)||(a.number||99)-(b.number||99));
-  },[allRows,isHomeroom,homeroomClass,bulkClass,bulkSubjectIds,bulkStudentQuery]);
-  useEffect(()=>setBulkStudentIds(current=>current.filter(sid=>bulkStudents.some(student=>student.sid===sid))),[bulkStudents]);
+  },[allRows,isHomeroom,homeroomClass,bulkClass,bulkSubjectIds]);
+  const bulkStudents=useMemo(()=>{
+    const q=txt(bulkStudentQuery).toLowerCase();
+    return q ? bulkCandidates.filter(row=>`${row.sid} ${row.name} ${row.classNumber} ${row.number}`.toLowerCase().includes(q)) : bulkCandidates;
+  },[bulkCandidates,bulkStudentQuery]);
+  useEffect(()=>{
+    const allowed=new Set(bulkCandidates.map(student=>student.sid));
+    setBulkStudentIds(current=>current.filter(sid=>allowed.has(sid)));
+  },[bulkCandidates]);
+  const hiddenSelectionCount=bulkStudentIds.length-bulkStudents.filter(student=>bulkStudentIds.includes(student.sid)).length;
+  const selectSearchResults=()=>setBulkStudentIds(current=>[...new Set([...current,...bulkStudents.map(student=>student.sid)])]);
   const toggleBulkSubject=id=>setBulkSubjectIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
   const toggleBulkStudent=sid=>setBulkStudentIds(current=>current.includes(sid)?current.filter(value=>value!==sid):[...current,sid]);
   const applyBulkAttendance=async()=>{
@@ -315,18 +323,58 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     </div>
     {panelMode==="prevent"&&<Suspense fallback={<p>불러오는 중이에요.</p>}><PreventAttendance route={route} onView={setView} grade={grade} siteDb={db} accounts={accounts} academics={academicsBySid} roster={mergedRoster} academicCalendar={db.academicCalendar||{}} weeklyOf={weeklyOf} actor={actor} showToast={showToast}/></Suspense>}
     {panelMode==="status"&&<>
-    {compact && <MinimumPrint>{()=><>
-      <h1>최소성취수준 · {grade}학년</h1>
-      <p>{classFilter==="all"?"전체 학급":classFilter+"반"} · {allWorkspaces.find(w=>w.id===subjectFilter)?.subject||"전체 과목"} · 조회 {visibleRows.length}건</p>
-      <table>
-        <thead><tr><th>학번</th><th>이름</th><th>과목</th><th>유형</th><th>현재 환산</th><th>학업 판정</th><th>과목 출결</th><th>최종 판정</th></tr></thead>
-        <tbody>{visibleRows.map(r=><tr key={r.workspaceId+"-"+r.sid}>
-          <td>{r.sid}</td><td>{r.name || "이름 미연결"}</td><td>{r.subject}</td><td>{courseLabel(r.courseType)}</td>
-          <td>{r.earned.toFixed(2)}{r.missing.length>0 && <small>미입력 {r.missing.length}건</small>}</td>
-          <td>{r.academicLabel}</td><td>{r.attendanceStatus}</td><td>{r.overall}</td>
-        </tr>)}</tbody>
-      </table>
-    </>}</MinimumPrint>}
+    {compact && <MinimumPrint>{()=>{
+      const attendance = minPage === "attendance" && canManageAttendance;
+      const overview = minPage === "overview";
+      const title = attendance ? "출결 일괄 반영" : overview ? "요약 · 주의 대상" : "학생별 최종 확인";
+      const selectedClass = attendance ? bulkClass : classFilter;
+      const selectedIds = new Set(bulkStudents.map(student=>student.sid));
+      const selectedFail = new Set(bulkStudentIds);
+      // 출결 탭은 별도 학급·과목·검색 조건을 사용한다. 선택 전에는 다른 탭의 명단을 출력하지 않는다.
+      const scope = attendance ? allRows.filter(row=>String(row.classNumber)===bulkClass &&
+        bulkSubjectIds.includes(row.workspaceId) && selectedIds.has(row.sid)) : scopedRows;
+      const rows = attendance ? scope : overview ? attentionRows : visibleRows;
+      const risk = scope.filter(row=>row.overallStatus==="risk").length;
+      const fail = scope.filter(row=>row.overallStatus==="fail").length;
+      const check = scope.filter(row=>row.overallStatus==="check").length;
+      const pct = scope.length ? Math.round((scope.length-risk-fail)*100/scope.length)+"%" : "—";
+      const subject = attendance ? allWorkspaces.filter(w=>bulkSubjectIds.includes(w.id)).map(w=>w.subject).join(", ") || "과목 미선택"
+        : allWorkspaces.find(w=>w.id===subjectFilter)?.subject || "전체 과목";
+      const search = txt(attendance ? bulkStudentQuery : query);
+      const status = {attention:"주의·미도달",risk:"주의 대상자",fail:"미도달",check:"확인 필요",reached:"도달",all:"전체"};
+      return <>
+        <h1>최소성취수준 · {grade}학년 · {title}</h1>
+        <p>{selectedClass==="all"?"전체 학급":selectedClass+"반"} · {subject}{search && " · 검색 “"+search+"”"}</p>
+        <div className="ln-min-summary">
+          <p><strong>공통과목</strong> 출석 2/3 이상 및 성취율 40% 이상　 <strong>선택과목</strong> 출석 2/3 이상</p>
+          <p>조회 범위 · 과목 {new Set(scope.map(r=>r.workspaceId)).size}개 · 학생 {new Set(scope.map(r=>r.sid)).size}명 · 판정 {scope.length}건</p>
+          <p>충족률 {pct} (확인 필요 포함) · 주의 {risk}건 · 미도달 {fail}건 · 확인 필요 {check}건</p>
+        </div>
+        {attendance ? <>
+          <h2>출결 반영 전 확인 · 조회 {rows.length}건</h2>
+          {!rows.length ? <p>{bulkClass==="all"||!bulkSubjectIds.length ? "학급과 과목을 선택한 후 인쇄해 주세요." : "조회 조건에 맞는 학생이 없습니다."}</p> : <>
+            <p>저장 전 선택 기준입니다.{search && " 검색 결과만 표시합니다."}{hiddenSelectionCount>0 && ` 검색 밖의 미도달 선택 ${hiddenSelectionCount}명은 표에서 제외했습니다.`}</p>
+            <table style={{lineHeight:1.14}}>
+              <thead><tr><th>학번</th><th>이름</th><th>과목</th><th>현재 출결</th><th>반영 예정</th></tr></thead>
+              <tbody>{rows.map(r=><tr key={r.workspaceId+"-"+r.sid}>
+                <td>{r.sid}</td><td>{r.name || "이름 미연결"}</td><td>{r.subject}</td>
+                <td>{r.attendanceStatus}</td><td>{selectedFail.has(r.sid)?"미도달":"도달"}</td>
+              </tr>)}</tbody>
+            </table>
+          </>}
+        </> : <>
+          <h2>{overview ? "주의·미도달" : status[statusFilter]} · 조회 {rows.length}건</h2>
+          {!rows.length ? <p>조회 조건에 맞는 학생이 없습니다.</p> : <table>
+            <thead><tr><th>학번</th><th>이름</th><th>과목</th><th>유형</th><th>현재 환산</th><th>학업 판정</th><th>과목 출결</th><th>최종 판정</th></tr></thead>
+            <tbody>{rows.map(r=><tr key={r.workspaceId+"-"+r.sid}>
+              <td>{r.sid}</td><td>{r.name || "이름 미연결"}</td><td>{r.subject}</td><td>{courseLabel(r.courseType)}</td>
+              <td>{r.earned.toFixed(2)}{r.missing.length>0 && <small>미입력 {r.missing.length}건</small>}</td>
+              <td>{r.academicLabel}</td><td>{r.attendanceStatus}</td><td>{r.overall}</td>
+            </tr>)}</tbody>
+          </table>}
+        </>}
+      </>;
+    }}</MinimumPrint>}
     {isNewUi()&&!!allWorkspaces.length&&(()=>{const failN=scopedRows.filter(row=>row.overallStatus==="fail").length;const riskN=scopedRows.filter(row=>row.overallStatus==="risk").length;const okPct=scopedRows.length?Math.round(((scopedRows.length-failN-riskN)/scopedRows.length)*100):0;const students=new Set(scopedRows.map(row=>row.sid)).size;
       return <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년 전체`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"
         ring={{value:okPct,label:`${okPct}%`,small:"충족",aria:`판정 ${scopedRows.length}건 중 ${okPct}% 충족`}}
@@ -358,7 +406,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
             <div className="minimum-bulk-step"><b><em>2</em> 과목 선택 <small>{bulkSubjectIds.length}개 선택</small></b><div className="bulk-subject-grid" style={ui.checkGrid}>{allWorkspaces.map(item=><button key={item.id} type="button" className={bulkSubjectIds.includes(item.id)?"is-selected":""} onClick={()=>toggleBulkSubject(item.id)}><span>{bulkSubjectIds.includes(item.id)?<Check size={12}/>:null}</span><b>{item.subject}</b><small>{courseLabel(item.settings?.courseType)}</small></button>)}</div></div>
           </div>
           <div className="minimum-bulk-student-panel">
-            <div className="bulk-student-head" style={ui.bulkStudentHead}><b><em>3</em> 출결 미도달 학생 선택 <small>{bulkStudentIds.length}명 선택</small></b><div><button type="button" onClick={()=>setBulkStudentIds(bulkStudents.map(item=>item.sid))}>검색 결과 전체</button><button type="button" onClick={()=>setBulkStudentIds([])}>선택 해제</button></div></div>
+            <div className="bulk-student-head" style={ui.bulkStudentHead}><b><em>3</em> 출결 미도달 학생 선택 <small aria-live="polite">{bulkStudentIds.length}명 선택{hiddenSelectionCount>0 && ` · 검색 밖 ${hiddenSelectionCount}명`}</small></b><div><button type="button" onClick={selectSearchResults}>검색 결과 전체</button><button type="button" onClick={()=>setBulkStudentIds([])}>전체 선택 해제</button></div></div>
             <div className="minimum-mini-search" style={ui.miniSearch}><Search size={13}/><input value={bulkStudentQuery} onChange={event=>setBulkStudentQuery(event.target.value)} placeholder="이름 또는 반·번호 검색"/></div>
             <div className="bulk-student-grid" style={ui.studentCheckGrid}>{bulkStudents.map(student=><button key={student.sid} type="button" className={bulkStudentIds.includes(student.sid)?"is-selected":""} onClick={()=>toggleBulkStudent(student.sid)}><span>{bulkStudentIds.includes(student.sid)?<Check size={11}/>:null}</span><b>{student.name||student.sid}</b><small>{student.classNumber}반 {student.number}번</small></button>)}</div>
           </div>
