@@ -49,13 +49,28 @@ export function pruneSnapshots(index = [], keep = SNAP_KEEP) {
 // 한 회차의 자료 목록을 별도 문서로 두어 28회 누적 시의 문서 크기를 제한합니다.
 const manifestId = id => `__snapmeta__${id}`;
 const validId = id => /^\d{8}-\d{4}-\d{5}-[a-f0-9]{12}$/.test(id);
-function indexOf(snap) {
+export function snapshotIndex(snap) {
   if (!snap.exists) return [];
   const rows = JSON.parse(snap.data().value);
   if (!Array.isArray(rows) || !rows.every(r => validId(r?.id) && Number.isFinite(Date.parse(r.at)))) {
     throw new Error("스냅샷 목록 형식 오류");
   }
   return rows;
+}
+
+// '_' 다음 문자는 U+0060입니다. 접두어 끝의 '_'만 올리면 한글을 비롯한
+// 모든 접미어가 제외되고 경계 바로 다음의 문서는 유지됩니다.
+function readSourceRanges(col) {
+  const id = FieldPath.documentId();
+  return Promise.all([
+    col.where(id, "<", "__").get(),
+    col.where(id, ">=", "_\u0060").where(id, "<", "kd_accounts").get(),
+    // 계정 원본과 그 조각만 뺍니다. kd_accounts_public 같은 다른 자료는 보존합니다.
+    col.where(id, ">", "kd_accounts").where(id, "<", "kd_accounts__chunk__").get(),
+    col.where(id, ">=", "kd_accounts__chunk_\u0060").where(id, "<", "kd_volunteer_img_").get(),
+    col.where(id, ">=", "kd_volunteer_img\u0060").where(id, "<", "kd_volunteer_pdf_").get(),
+    col.where(id, ">=", "kd_volunteer_pdf\u0060").get(),
+  ]);
 }
 
 // close()는 개별 작업 실패를 전달하지 않으므로 모든 쓰기의 결과를 검사합니다.
@@ -68,11 +83,7 @@ async function flush(writer, tasks) {
 export async function runSnapshot(db, { collection = "kd_timetable_kv", now = new Date(), scheduled = false } = {}) {
   const col = db.collection(collection);
   const indexRef = col.doc("__snapindex__v2");
-  // "__"로 시작하는 과거 사본과 색인은 처음부터 읽지 않습니다.
-  const ranges = await Promise.all([
-    col.where(FieldPath.documentId(), "<", "__").get(),
-    col.where(FieldPath.documentId(), ">=", "_\u0060").get(),
-  ]);
+  const ranges = await readSourceRanges(col);
   const docs = ranges.flatMap(part => part.docs.map(d => ({ id: d.id, data: d.data() })));
   const plan = planSnapshot(docs);
   const expected = docs.filter(d => !d.id.includes("__chunk__") && !isPrivateKey(d.id) && !isBulkKey(d.id)
@@ -90,25 +101,38 @@ export async function runSnapshot(db, { collection = "kd_timetable_kv", now = ne
   });
   await flush(writer, copies);
   const removed = await db.runTransaction(async tx => {
-    const list = indexOf(await tx.get(indexRef));
+    const list = snapshotIndex(await tx.get(indexRef));
     const next = pruneSnapshots([{ id: snapId, at, scheduled, count: keys.length }, ...list]);
     if (!next.kept.some(s => s.id === snapId)) throw new Error("스냅샷 시각을 확인하세요.");
     tx.set(col.doc(manifestId(snapId)), { value: JSON.stringify(keys), updatedAt: at });
     tx.set(indexRef, { value: JSON.stringify(next.kept), chunked: false, updatedAt: at });
     return next.removed;
   });
+  // 새 회차는 이미 등록됐습니다. 이전 회차 정리 실패로 중복 백업을 유도하지 않습니다.
+  let pending = 0;
   for (const old of removed) {
-    const ref = col.doc(manifestId(old.id));
-    const prev = await ref.get();
-    const archived = JSON.parse(prev.data()?.value || "null");
-    if (!Array.isArray(archived) || archived.length !== old.count || archived.some(k => !k?.key || k.key.includes("/") || !Number.isSafeInteger(k.chunks) || k.chunks < 0)) throw new Error("보관 기한 경과 목록 확인 실패");
-    const del = db.bulkWriter(), tasks = [];
-    for (const k of archived) {
-      tasks.push(del.delete(col.doc(snapDocId(old.id, k.key))));
-      for (let i = 0; i < (Number(k.chunks) || 0); i += 1) tasks.push(del.delete(col.doc(snapDocId(old.id, chunkId(k.key, k.batchId, i)))));
+    try {
+      await removeExpired(db, col, old);
+    } catch {
+      pending += 1;
+      console.warn("snapshot cleanup pending", old.id);
     }
-    await flush(del, tasks);
-    await ref.delete();
   }
-  return { snapId, keys: keys.length, removed: removed.length };
+  const result = { snapId, keys: keys.length, removed: removed.length - pending };
+  if (pending) result.cleanupWarning = `보관 기한이 지난 스냅샷 ${pending}건의 정리가 완료되지 않았습니다.`;
+  return result;
+}
+
+async function removeExpired(db, col, old) {
+  const ref = col.doc(manifestId(old.id));
+  const prev = await ref.get();
+  const archived = JSON.parse(prev.data()?.value || "null");
+  if (!Array.isArray(archived) || archived.length !== old.count || archived.some(k => !k?.key || k.key.includes("/") || !Number.isSafeInteger(k.chunks) || k.chunks < 0)) throw new Error("보관 기한 경과 목록 확인 실패");
+  const del = db.bulkWriter(), tasks = [];
+  for (const k of archived) {
+    tasks.push(del.delete(col.doc(snapDocId(old.id, k.key))));
+    for (let i = 0; i < (Number(k.chunks) || 0); i += 1) tasks.push(del.delete(col.doc(snapDocId(old.id, chunkId(k.key, k.batchId, i)))));
+  }
+  await flush(del, tasks);
+  await ref.delete();
 }

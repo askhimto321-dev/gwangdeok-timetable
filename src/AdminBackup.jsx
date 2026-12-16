@@ -1,3 +1,4 @@
+import { snapshotStatus, SNAP_RUN_KEY } from "./snapshotSchedule.js";
 // 관리자 › 백업·복원: 자료를 덮어쓸 때 자동으로 남는 이전 버전(최근 20개 + 30일간 하루 1개)을 보고,
 // 내려받거나 그 시점으로 되돌립니다. '전체 내려받기'로 지금 자료를 한 파일로 따로 보관할 수 있습니다.
 import React, { useEffect, useState } from "react";
@@ -53,28 +54,17 @@ const snapLabel = item => `${snapType(item)} ${when(item.at)}`;
 const restorableKeys = item => item.keys.filter(k => !/^kd_accounts/.test(k.key));
 
 // 예약 시각 이후 수동으로 저장했어도 자동 실행으로 표시하지 않습니다.
-function SnapshotStatus({ list, checkedAt, onRefresh, busy }) {
-  const hour = 3600000;
-  const day = 24 * hour;
-  // 예약은 UTC 03시·09시(한국 12시·18시). UTC 03시 이전에는 전날 09시가 최근 예약입니다.
-  const midnight = Math.floor(checkedAt / day) * day;
-  const elapsed = checkedAt - midnight;
-  const due = midnight + (elapsed >= 9 * hour ? 9 : elapsed >= 3 * hour ? 3 : -15) * hour;
+function SnapshotStatus({ list, run, checkedAt, onRefresh, busy }) {
+  const { auto, next, warn, label, note } = snapshotStatus(list, run, checkedAt);
   const latest = list[0];
-  const count = restorableKeys(latest).length;
-  const auto = list.find(s => s.scheduled === true);
-  const stamp = auto ? Date.parse(auto.at) : 0;
-  const unknown = !Number.isFinite(stamp) || stamp > checkedAt;
-  const waiting = checkedAt - due < 30 * 60000;
-  const status = !count ? "복원 대상 없음" : unknown ? "기록 시각 확인 필요"
-    : stamp >= due ? "예약 백업 기록 있음" : waiting ? "예약 기록 대기 중" : auto ? "예약 백업 지연" : "예약 기록 없음";
   return <div className="kd-snap-status" role="status">
-    <div><strong>최근 {snapLabel(latest)} · 복원 대상 {count}개</strong>
-      <b className={!count || unknown || (stamp < due && !waiting) ? "warn" : ""}>{status}</b>
+    <div><strong>{latest ? "최근 "+snapLabel(latest)+" · 복원 대상 "+restorableKeys(latest).length+"개" : "목록에 등록된 스냅샷이 없습니다."}</strong>
+      <b className={warn ? "warn" : ""}>{label}</b>
       <button type="button" data-kdn-bare onClick={onRefresh} disabled={busy}>다시 조회</button>
     </div>
-    <span>보관 {list.length}회 · 가장 오래된 기록 {when(list[list.length - 1].at)} · 최근 예약 시각 {when(due)} · 조회 {when(checkedAt)}</span>
-    <span>마지막 예약 백업 {auto ? when(auto.at) : "기록 없음"} · 예약 후 30분까지 대기합니다. 복원 가능 여부는 별도 확인이 필요합니다.</span>
+    <span>마지막 자동 백업 {auto ? when(auto.at) : "기록 없음"} · 다음 예약 {when(next)} · 조회 {when(checkedAt)}</span>
+    {latest && <span>보관 {list.length}회 · 가장 오래된 기록 {when(list.at(-1).at)}</span>}
+    {note && <span className="kd-snap-note">{note}</span>}
   </div>;
 }
 // 시각 기준 되돌리기: 서버가 매일 12:00 · 18:00(그리고 '지금 찍기' 때) 찍은 전체 스냅샷에서 자료를 골라 되살려요.
@@ -83,12 +73,16 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   const [sel, setSel] = useState("");
   const [pick, setPick] = useState({});
   const [listError, setListError] = useState(false);
+  const [run, setRun] = useState(null);
   const [checkedAt, setCheckedAt] = useState(0);
   const load = async () => {
     setListError(false);
     setCheckedAt(0);
     try {
-      const next = await listSnapshots();
+      const [next, status] = await Promise.all([
+        listSnapshots(), readStorage(SNAP_RUN_KEY, null, { throwOnError:true }).catch(() => ({ unavailable:true })),
+      ]);
+      setRun(status);
       setList(next);
       setCheckedAt(Date.now());
       setSel(old => next.some(s => s.id === old) ? old : next[0]?.id || "");
@@ -111,7 +105,7 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       const saved = next?.find(s => s.id === out.snapId);
       if (!saved) { showToast?.("서버가 응답했지만 새 스냅샷을 목록에서 확인하지 못했습니다.", "error"); return; }
       setSel(saved.id);
-      showToast?.(`스냅샷 목록에 기록되었습니다. 복원 대상 ${restorableKeys(saved).length}개`, "info");
+      showToast?.(`스냅샷 목록에 기록되었습니다. 복원 대상 ${restorableKeys(saved).length}개 ${out.cleanupWarning || ""}`, "info");
     } catch (error) { showToast?.(`스냅샷을 찍지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
   };
   const restore = async () => {
@@ -134,13 +128,13 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   };
   return <div className="kd-snap">
     <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 스냅샷 · 시각 기준 되돌리기</b>
-      <span>매일 한국 시각 12:00·18:00 예약. 첫 기록부터 수동 저장을 포함해 최근 28회까지 보관합니다.</span>
-      <span>하루 두 번만 저장하면 약 14일분입니다. 계정과 봉사활동 원본 파일은 복원 대상에서 제외됩니다.</span></div>
+      <span>매일 한국 시각 12:00·18:00에 서버가 자동 저장합니다. 누락 시 5분 간격으로 최대 2회 다시 시도합니다.</span>
+      <span>수동 저장을 포함해 최근 28회까지 보관합니다. 계정과 봉사활동 증빙 원본은 복원 대상에서 제외됩니다.</span></div>
       <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy || (!checkedAt && !listError)}>{busy === "now" ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
     {listError ? <p className="kd-bk-note" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 시도</button></p>
       : !checkedAt || list == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 스냅샷 목록을 읽는 중…</p>
-      : !list.length ? <p className="kd-bk-note" role="status">목록에 등록된 스냅샷이 없습니다. 등록 이전에 만든 사본이 있는지는 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 조회</button></p>
-      : <><SnapshotStatus list={list} checkedAt={checkedAt} onRefresh={load} busy={!!busy} />
+      : <><SnapshotStatus list={list} run={run} checkedAt={checkedAt} onRefresh={load} busy={!!busy} />
+      {list.length > 0 &&
       <div className="kd-snap-body">
         <div className="kd-snap-times" role="listbox" aria-label="스냅샷 시각">{list.map(s => <button key={s.id} type="button" data-kdn-bare role="option" disabled={!!busy} aria-selected={s.id === sel} className={s.id === sel ? "is-on" : ""} onClick={() => setSel(s.id)}><b>{snapLabel(s)}</b><small>{restorableKeys(s).length}개</small></button>)}</div>
         {snap && <div className="kd-snap-keys">
@@ -149,7 +143,7 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
           <table><thead><tr><th /><th>자료</th><th>그때 저장된 시각</th><th>크기</th></tr></thead>
             <tbody>{snap.keys.slice().sort((a, b) => labelOf(a.key).localeCompare(labelOf(b.key), "ko")).map(k => <tr key={k.key}><td><input type="checkbox" disabled={!!busy} checked={!!pick[k.key]} onChange={e => setPick(p => ({ ...p, [k.key]: e.target.checked }))} aria-label={`${labelOf(k.key)} 고르기`} /></td><td className="l"><b>{labelOf(k.key)}</b><small>{k.key}</small></td><td>{k.updatedAt ? when(k.updatedAt) : "-"}</td><td>{sizeOf(k.bytes || 0)}</td></tr>)}</tbody></table>
         </div>}
-      </div></>}
+      </div>}</>}
   </div>;
 }
 

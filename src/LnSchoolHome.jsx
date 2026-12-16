@@ -4,7 +4,7 @@ import "./lnSchoolHome.css";
 import { CampusScenes } from "./LightNewCampus.jsx";
 import { schoolDayState, cellText, fullSubject } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
-import { recordWindow } from "./recordDeadlines.js";
+import { homeDeadlines } from "./homeDeadlines.js";
 import { fireOverlay } from "./AppOverlays.jsx";
 
 const week = "일월화수목금토";
@@ -14,19 +14,6 @@ const dayNumber = time => {
 };
 const calendar = () => fireOverlay("kd:calendar");
 const search = () => fireOverlay("kd:search", { tab: "student" });
-function dueItems(events, now, exam, examZone, onOpenRecords) {
-  const window = recordWindow(now);
-  const items = events.map(e => ({title:e.label, days:e.days, date:e.start, end:e.end, open:calendar}));
-  if (onOpenRecords && window.toEnd >= 0 && window.toStart <= 7) {
-    items.push({title:"생기부 제출 마감", days:window.toEnd, date:window.end, open:onOpenRecords});
-  }
-  if (exam?.phase === "after" && examZone.length) {
-    const date = new Date(exam.checkEnd+"T00:00:00").getTime();
-    const days = Math.round((date-window.today)/86400000);
-    if (days>=0) items.push({title:"성적 산출 · 확인", days, date, open:examZone[0].onClick});
-  }
-  return items.sort((a,b)=>a.days-b.days || Number(a.open===calendar)-Number(b.open===calendar)).slice(0,4);
-}
 
 export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, shortcuts, onOpenRecords }) {
   const { tables, grade, names, room, notices, canSearch } = schoolDay;
@@ -39,7 +26,7 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
   const course = no => cellText(lessons[no-1]);
   const period = state.cur || state.next;
   const status = state.cur ? "수업 중" : {before:"수업 전",lunch:"점심시간",break:"쉬는 시간",weekend:"주말",after:"방과 후"}[state.kind];
-  const due = dueItems(events,now,exam,examZone,onOpenRecords);
+  const due = homeDeadlines({events,now,exam,openCalc:examZone.find(s=>s.key==="calc")?.onClick,openRecords:onOpenRecords,calendar});
   const route = key => shortcuts.find(s=>s.key===key);
   const quick = [...(exam ? examZone : []), ...shortcuts].filter((s,i,all)=>{
     const key = s.key==="minimumAchievement" && examZone.some(a=>a.key==="minimum") && exam ? "minimum" : s.key;
@@ -56,6 +43,7 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
       </header>
       <section className="ln-home-box ln-home-classes">
         <div className="ln-home-title"><h2>{selected ? (state.kind==="weekend" ? "월요일" : "오늘")+" 시간표" : "학급 시간표"}</h2>
+          {selected && state.cur && state.next && <span className="ln-home-next">다음 {state.next.no}교시 · {state.next.start - now.getHours()*60 - now.getMinutes()}분 후</span>}
           {selected && <select value={selected} onChange={e=>choose(e.target.value)} aria-label="시간표 학급">{groups.map(key=><option key={key} value={key}>{grade}학년 {key}반</option>)}</select>}
           {route("timetable") && <button onClick={selected ? () => schoolDay.openClass(selected) : route("timetable").onClick}>시간표 열기 <ArrowUpRight size={15}/></button>}
         </div>
@@ -68,7 +56,9 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
             const next = !state.cur && state.next?.no===i+1;
             return <tr key={from} data-next={next||undefined} aria-current={state.cur?.no===i+1 ? "time" : undefined}>
               <th scope="row">{i+1}교시</th>
-              <td><time>{from}</time> – <time>{to}</time></td>
+              <td><time>{from}</time> – <time>{to}</time>
+                {state.cur?.no===i+1 && <progress aria-label={state.left+"분 남음"} value={state.total-state.left} max={state.total}/>}
+              </td>
               <td>{fullSubject(move?.[2] || raw,names) || "—"}</td>
               <td>{move ? <span className="ln-home-move">이동 {move[1]}</span> : raw ? "학급" : "—"}</td>
             </tr>;
@@ -79,9 +69,9 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
     <div className="ln-day-column" data-posts={notices.length>0 || undefined}>
       <section className="ln-home-box ln-home-events">
         <div className="ln-home-title"><h2>다가오는 일정</h2><button onClick={calendar}><CalendarDays size={15}/> 달력 열기</button></div>
-        {due.map(({title,date,days,end,open},i)=><button type="button" data-kdn-bare className="ln-home-event" onClick={open} key={title+date+i}>
+        {due.map(({title,date,days,end,open,priority,detail},i)=><button type="button" data-kdn-bare className="ln-home-event" data-priority={priority} onClick={open} key={title+date+i}>
           <span className="ln-home-date">{dayNumber(date)}{end>date && <small>– {dayNumber(end)}</small>}</span>
-          <span>{title}</span>
+          <span>{title}{detail && <small>{detail}</small>}</span>
           <b data-status={days<0?"active":days===0?"today":days<=2?"soon":undefined}>{days<0?"진행 중":days===0?"오늘":"D-"+days}</b>
           <ChevronRight size={16} aria-hidden="true"/>
         </button>)}

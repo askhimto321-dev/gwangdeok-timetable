@@ -1,3 +1,5 @@
+import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
+import { CURRENT_ACADEMIC_YEAR, DEFAULT_COHORT_SETTINGS, normalizeCohortSettings, cohortDataKey, legacyFor, cohortRecord, entryYearForGrade } from "./gradeCohorts.js";
 import { CounselDesk, CounselCards, NoteBody } from "./LnCounsel.jsx";
 import { useLayoutEffect } from "react";
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
@@ -19,7 +21,7 @@ import counselingCss from './counseling.css?raw';
 import supportDecisionCss from './supportDecision.css?raw';
 import themeCss from './theme.css?raw';
 import CounselingAdmissionFacts from './CounselingAdmissionFacts.jsx';
-import {buildCounselingFactIndex,counselingFactsForFavorite,loadRecommendedSubjectData,studentNaviGrade,recommendationForUnit,recommendationProgress,buildRecommendationEstimateIndexes,estimateRecommendationForUnit} from './SusiNaviBeta.jsx';
+import {buildCounselingFactIndex,buildSupportRouteResolver,counselingFactsForFavorite,loadRecommendedSubjectData,studentNaviGrade,recommendationForUnit,recommendationProgress,buildRecommendationEstimateIndexes,estimateRecommendationForUnit} from './SusiNaviBeta.jsx';
 import { CutStrip, supportBandFor } from './naviVisuals.jsx';
 import { GradeInsights, GradeHeatmap } from './gradeInsights.jsx';
 import GradeSimulator, { GradeSimPresetChips } from './GradeSimulator.jsx';
@@ -235,55 +237,6 @@ const REGION_KEYWORDS = [
   ["경북", "경북"], ["부산", "부산"], ["울산", "울산"], ["경남", "경남"], ["제주", "제주"],
 ];
 
-function getAcademicYear() {
-  const now = new Date();
-  return now.getMonth() < 2 ? now.getFullYear() - 1 : now.getFullYear();
-}
-const CURRENT_ACADEMIC_YEAR = getAcademicYear();
-const DEFAULT_COHORT_SETTINGS = {
-  academicYear: CURRENT_ACADEMIC_YEAR,
-  cohorts: [
-    { entryYear: CURRENT_ACADEMIC_YEAR - 2, currentGrade: 3, status: "재학" },
-    { entryYear: CURRENT_ACADEMIC_YEAR - 1, currentGrade: 2, status: "재학" },
-    { entryYear: CURRENT_ACADEMIC_YEAR, currentGrade: 1, status: "재학" },
-  ],
-};
-function normalizeCohortSettings(value) {
-  const academicYear = Number(value?.academicYear) || CURRENT_ACADEMIC_YEAR;
-  const rows = Array.isArray(value?.cohorts) ? value.cohorts : DEFAULT_COHORT_SETTINGS.cohorts;
-  const cohorts = rows.map(row => ({
-    entryYear: Number(row?.entryYear),
-    currentGrade: Number(row?.currentGrade) || null,
-    status: row?.status || (Number(row?.currentGrade) ? "재학" : "졸업"),
-  })).filter(row => Number.isFinite(row.entryYear));
-  return { academicYear, cohorts: cohorts.length ? cohorts : DEFAULT_COHORT_SETTINGS.cohorts };
-}
-function cohortDataKey(entryYear, key) { return `${Number(entryYear)}:${key}`; }
-// 입학연도 구분 없이 저장된 예전(legacy) 기록이 어느 입학생 것인지: entryYear가 있으면 그 값,
-// 없으면 저장 시점 학년도와 학번 앞자리(그때 학년)로 계산합니다. 다른 입학생 화면에 섞이지 않게 합니다.
-const legacyOwnerCache = new WeakMap();
-function legacyOwnerYear(record) {
-  if (!record || typeof record !== "object") return null;
-  if (legacyOwnerCache.has(record)) return legacyOwnerCache.get(record);
-  let owner = Number(record.entryYear) || null;
-  if (!owner) {
-    const counts = {};
-    Object.keys(record.students || {}).forEach(sid => { const g = String(sid).charAt(0); if (/[1-3]/.test(g)) counts[g] = (counts[g] || 0) + 1; });
-    const grade = Number(Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]);
-    const at = record.updatedAt ? new Date(record.updatedAt) : null;
-    const schoolYear = at && !Number.isNaN(at.getTime()) ? (at.getMonth() + 1 >= 3 ? at.getFullYear() : at.getFullYear() - 1) : CURRENT_ACADEMIC_YEAR;
-    owner = grade ? schoolYear - grade + 1 : null;
-  }
-  legacyOwnerCache.set(record, owner);
-  return owner;
-}
-function legacyFor(data, entryYear, key) {
-  const legacy = data?.[key];
-  if (!legacy) return null;
-  const owner = legacyOwnerYear(legacy);
-  return !owner || owner === Number(entryYear) ? legacy : null;
-}
-function cohortRecord(data, entryYear, key) { return data?.[cohortDataKey(entryYear, key)] || legacyFor(data, entryYear, key); }
 function semesterCohortRecord(data, entryYear, key) {
   const scopedKey = cohortDataKey(entryYear, key);
   const scopedContainer = data?.[scopedKey];
@@ -315,10 +268,6 @@ function inferEntryYear({ studentInfo, metaRecord, sid, latestSemesterRecord, co
   const settings = normalizeCohortSettings(cohortSettings);
   const mapped = settings.cohorts.find(item => Number(item.currentGrade) === Number(grade) && item.status !== "졸업");
   return mapped?.entryYear || settings.academicYear - grade + 1;
-}
-function entryYearForGrade(cohortSettings, grade) {
-  const settings = normalizeCohortSettings(cohortSettings);
-  return settings.cohorts.find(item => Number(item.currentGrade) === Number(grade) && item.status !== "졸업")?.entryYear || settings.academicYear - Number(grade) + 1;
 }
 function gradeForEntryYear(cohortSettings, entryYear, fallback = 2) {
   const settings = normalizeCohortSettings(cohortSettings);
@@ -829,8 +778,14 @@ export default function GradesSection({
     if (loggedInTeacher && !teacherHasGradeAccess && tab !== "class" && tab !== "classGrades") navigateGradeTab("lookup", { replace: true });
   }, [loggedInTeacher, teacherHasGradeAccess, tab]);
 
+  const lastWorkspaceRequestNonce = useRef(requestedStudentViewNonce);
   useLayoutEffect(() => {
+    const isNewRequest = lastWorkspaceRequestNonce.current !== requestedStudentViewNonce;
+    lastWorkspaceRequestNonce.current = requestedStudentViewNonce;
     if (!requestedStudentView || loggedInStudent) return;
+    // 내부 링크로 이동하면 상위 메뉴가 같은 탭을 다시 알려 준다. 이때 연결한 학과와 복귀 위치를 유지한다.
+    const targetTab = requestedStudentView === "admission" ? "lookupAdmission" : requestedStudentView === "grades" ? "lookup" : requestedStudentView;
+    if (!isNewRequest && targetTab === currentGradesViewRef.current.tab) return;
     if (requestedStudentView === "grades") navigateGradeTab("lookup", { replace: true });
     if (requestedStudentView === "admission") navigateGradeTab("lookupAdmission", { replace: true });
     if (requestedStudentView === "consultation") navigateGradeTab("consultation", { replace: true });
@@ -984,7 +939,7 @@ export default function GradesSection({
           <MockAnalysisDashboard gdb={gdb} roster={roster} currentGrade={currentGrade} onGradeChange={onGradeChange} gradeOptions={loggedInAdmin ? ["1", "2", "3"] : (teacherGradeAccess || []).map(String).sort()} />
         )}
         {keepTabMounted("admissionCases") && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess)) && <div style={{ display: tab === "admissionCases" ? "block" : "none" }}>
-          <React.Suspense fallback={<AdmissionCasesLoading />}><MemoAdmissionCaseAnalytics gdb={gdb} roster={roster} currentGrade={currentGrade} selectedStudentSid={lookupSid} onSelectedStudentSidChange={setLookupSid} selectedStudentQuery={lookupQuery} onSelectedStudentQueryChange={setLookupQuery} favorites={favoriteItemsFor(lookupSid)} onToggleFavorite={lookupSid ? item => toggleFavorite(lookupSid,item) : undefined} onOpenAdmission={openAdmissionUniversity} onOpenSusiNavi={(name,department)=>openSusiNaviUniversity(name,false,department)} onAddSupportPlan={addCaseToSupportPlan} onOpenSupportPlan={()=>openSusiNaviWorkspace(false)} focusUniversity={linkedUniversity} focusDepartment={linkedDepartment} focusAdmissionType={linkedAdmissionType} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></React.Suspense>
+          <React.Suspense fallback={<AdmissionCasesLoading />}><MemoAdmissionCaseAnalytics gdb={gdb} roster={roster} currentGrade={currentGrade} selectedStudentSid={lookupSid} onSelectedStudentSidChange={setLookupSid} selectedStudentQuery={lookupQuery} onSelectedStudentQueryChange={setLookupQuery} favorites={favoriteItemsFor(lookupSid)} onToggleFavorite={lookupSid ? item => toggleFavorite(lookupSid,item) : undefined} onOpenAdmission={openAdmissionUniversity} onOpenSusiNavi={(name,department)=>openSusiNaviUniversity(name,false,department)} onAddSupportPlan={addCaseToSupportPlan} onOpenSupportPlan={()=>openSusiNaviWorkspace(false)} focusUniversity={tab === "admissionCases" ? linkedUniversity : ""} focusDepartment={tab === "admissionCases" ? linkedDepartment : ""} focusAdmissionType={tab === "admissionCases" ? linkedAdmissionType : ""} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></React.Suspense>
         </div>}
         {(loggedInStudent || loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess)) && keepTabMounted("susiNaviBeta") && <div style={{ display: tab === "susiNaviBeta" ? "block" : "none" }}>
           <React.Suspense fallback={<div style={{ padding: 36, textAlign: "center" }}><Loader2 className="spin" size={20} /> 수시 NAVI를 불러오는 중입니다.</div>}><MemoSusiNaviBetaView
@@ -999,8 +954,8 @@ export default function GradesSection({
               if (target==="notes" && !loggedInStudent) setNotesRequest({sid:activeStudentSid});
               navigateGradeTab("consultation");
             } : undefined}
-            focusUniversity={linkedUniversity}
-            focusDepartment={linkedDepartment}
+            focusUniversity={tab === "susiNaviBeta" ? linkedUniversity : ""}
+            focusDepartment={tab === "susiNaviBeta" ? linkedDepartment : ""}
             caseRows={gdb?.admissionCases || []}
           /></React.Suspense>
         </div>}
@@ -3226,14 +3181,7 @@ function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, 
     const value=registered.get(s.subject);
     return value?.count>=3 ? <span title={s.subject+" 원점수 등록 "+value.count+"명"}>{(value.sum/value.count).toFixed(1)}</span> : "–";
   }
-  const points = terms.filter(t => t.value != null);
   const current = terms.find(t => t.key === selected)?.value;
-  const previous = terms[terms.findIndex(t => t.key === selected) - 1]?.value;
-  const change = current == null || previous == null ? null : Math.round((previous - current) * 100) / 100;
-  const lower = Math.max(1, Math.floor(Math.min(...points.map(t => t.value), scale) - .1));
-  const upper = Math.max(lower + 1, Math.min(scale, Math.ceil(Math.max(...points.map(t => t.value), lower) + .1)));
-  const x = i => 40 + (terms.length === 1 ? 113 : i * 222 / (terms.length - 1));
-  const y = v => 28 + ((v - lower) * 120) / (upper - lower);
   return <div className="v7-school no-print" data-scale={scale}>
     <div className="v7-person">
       <div className="v7-person-name"><span>{name?.[0] || "학"}</span>
@@ -3241,21 +3189,7 @@ function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, 
       <div className="v7-facts">{[["누적 내신",overall],["선택 학기",current]].map(([label,v]) =>
         <div key={label}><span>{label}</span><b>{gradeFixed(v)}</b> 등급</div>)}</div>
     </div>
-    <section className="v7-panel v7-chart">
-      <div className="v7-between"><h4>학기별 내신 추이</h4><span>{scale}등급제</span></div>
-      {points.length ? <svg role="img" aria-label={points.map(t => SEMESTER_LABELS[t.key]+" "+gradeFixed(t.value)+"등급").join(", ")} viewBox="0 0 290 188">
-        {[0,1,2,3,4].map(i => <g key={i}><line x1="36" x2="268" y1={28+i*30} y2={28+i*30} strokeDasharray="3 3" stroke="#cbd9e1"/><text x="27" y={32+i*30} textAnchor="end">{lower+i*(upper-lower)/4}</text></g>)}
-        {terms.map(({key,value},i) => <g key={key}>
-          <text x={x(i)} y="175" textAnchor="middle">{key}</text>
-          {value != null && <>
-            {i>0 && terms[i-1].value != null && <line x1={x(i-1)} y1={y(terms[i-1].value)} x2={x(i)} y2={y(value)} stroke="#00816b" strokeWidth="3" />}
-            <circle cx={x(i)} cy={y(value)} r="4.6" stroke="#00816b" strokeWidth="2.5" fill={selected===key?"#00816b":"white"}/>
-            <text className="value" x={x(i)} y={y(value)-11} textAnchor="middle">{gradeFixed(value)}</text>
-          </>}
-        </g>)}
-      </svg> : <span>산출된 석차등급이 없습니다.</span>}
-      <div className="v7-between"><span>전 학기 대비</span><b style={{color:change<0?"#994a08":"#00664f"}}>{change==null?"–":change===0?"동일":gradeFixed(Math.abs(change))+"등급 "+(change>0?"상승":"하락")}</b></div>
-    </section>
+    <SchoolGradeTrend terms={terms} keys={SEMESTER_KEYS} labels={SEMESTER_LABELS} scale={scale} selected={selected} onSelect={onSelect} />
     <section className="v7-panel v7-course">
       <div className="v7-between"><h4>교과 성적</h4><div className="v7-seg">{terms.map(t =>
         <button type="button" key={t.key} aria-label={semesterCalendarLabel(t.key,entryYear)} aria-pressed={selected===t.key} onClick={()=>onSelect(t.key)}>{SEMESTER_LABELS[t.key]}</button>)}</div></div>
@@ -3599,6 +3533,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   const isMobile = useIsMobile() && isNewUi();
   const [schoolCards, setSchoolCards] = useState(true);
   const [detail, setDetail] = useState(false);
+  const trendTerms = availableSemesters.map(key=>({key,value:groups["전과목"]?.[gradeSystem===5?"perSemester5":"perSemester9"]?.[SEMESTER_KEYS.indexOf(key)]}));
   const v7Report = getUiMode() === "light-new" && !isMobile;
   const activeSemKey = selSemKey && availableSemesters.includes(selSemKey)
     ? selSemKey
@@ -3765,8 +3700,13 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
         <ReportSnapshot name={studentName} sid={sid} grade={inferredGrade} classNumber={inferredClass}
           scale={gradeSystem} overall={overallAverage} selected={activeSemKey} subjects={activeSemSubjects}
           rosterScores={semesterCohortRecord(semesterData,entryYear,activeSemKey)?.students}
-          terms={availableSemesters.map(key=>({key,value:groups["전과목"]?.[gradeSystem===5?"perSemester5":"perSemester9"]?.[SEMESTER_KEYS.indexOf(key)]}))}
+          terms={trendTerms}
           entryYear={entryYear} onSelect={setSelSemKey} onDetail={()=>setDetail(true)} onExam={()=>goReportPage("mock")} />
+      )}
+      {pageOn("school") && showGrades && isMobile && getUiMode()==="light-new" && activeSemSubjects && (
+        <div className="no-print" style={{minWidth:0,marginBottom:12}}>
+          <SchoolGradeTrend terms={trendTerms} keys={SEMESTER_KEYS} labels={SEMESTER_LABELS} scale={gradeSystem} selected={activeSemKey} onSelect={setSelSemKey} />
+        </div>
       )}
       {pageOn("school") && showGrades && (!v7Report || !activeSemSubjects || detail) && (
         <div style={card}>
@@ -6823,6 +6763,10 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
     return groups.sort((a,b)=>a.university.localeCompare(b.university,"ko"));
   }, [visibleFavorites]);
 
+  const groupId = group => `${group.university}-${group.campus||"common"}`;
+  const groupName = group => group.campus && !String(group.university).includes(group.campus)
+    ? `${group.university} (${group.campus})` : group.university;
+  const activeKey = groups.some(group=>groupId(group)===pickedGroup) ? pickedGroup : groups.length ? groupId(groups[0]) : "";
   const routeCuts = row => cutsForFavorite(row,favoriteNaviCutRows(
     favoriteNaviData,row.university,row.region,row.department||"",favoriteAdmissionSelection(row).type
   ));
@@ -6848,7 +6792,7 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
           }}
           onSelect={row=>{
             const group=groups.find(entry=>entry.items.includes(row));
-            if (group) setPickedGroup(`${group.university}-${group.campus||"common"}`);
+            if (group) setPickedGroup(groupId(group));
             setPickedItem(row.id);
           }}
           details={row=>collegeRecord(row,favoriteEvaluation(row),routeCuts(row))} />}
@@ -6856,7 +6800,12 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
         {explorer && <aside className="kd-fav-list no-print">
           <div className="hd"><b>관심 대학·학과</b><small>{favorites.length}</small></div>
           <div className="chips">{["전체","대학","학과","전형"].map(value=><button key={value} type="button" data-kdn-bare className={favoriteFilter===value?"is-on":""} onClick={()=>{setFavoriteFilter(value);setScope({});}}>{value} {categoryCounts[value]||0}</button>)}</div>
-          {groups.map(group=>{ const key=`${group.university}-${group.campus||"common"}`; const on=(pickedGroup && groups.some(item=>`${item.university}-${item.campus||"common"}`===pickedGroup)?pickedGroup:`${groups[0].university}-${groups[0].campus||"common"}`)===key; const depts=group.items.map(item=>item.department&&!/^(전체|대학 전체)$/.test(item.department)?item.department:"대학 저장"); return <button key={key} type="button" data-kdn-bare className={`it${on?" is-on":""}`} onClick={()=>setPickedGroup(key)}><b>{group.campus&&!String(group.university).includes(group.campus)?`${group.university} (${group.campus})`:group.university}</b><small>{[...new Set(depts)].join(" · ")}</small><em>{group.items.length}</em></button>; })}
+          {lightCollege && !!groups.length && <label className="ln-college-picker">관심 대학
+            <select value={activeKey} onChange={event=>setPickedGroup(event.target.value)}>
+              {groups.map(group=><option key={groupId(group)} value={groupId(group)}>{groupName(group)} · {group.items.length}건</option>)}
+            </select>
+          </label>}
+          {groups.map(group=>{ const key=groupId(group); const on=activeKey===key; const depts=group.items.map(item=>item.department&&!/^(전체|대학 전체)$/.test(item.department)?item.department:"대학 저장"); return <button key={key} type="button" data-kdn-bare className={`it${on?" is-on":""}`} onClick={()=>setPickedGroup(key)}><b>{groupName(group)}</b><small>{[...new Set(depts)].join(" · ")}</small><em>{group.items.length}</em></button>; })}
           <p className="add">대학 탐색·NAVI·대입결과에서 ★로 추가합니다.</p>
         </aside>}
         {!groups.length && <div style={favoriteView.filteredEmpty} className="no-print" role="status">선택한 조건에 맞는 관심 항목이 없습니다. <button type="button" style={favoriteView.filterButton} onClick={()=>{setFavoriteFilter("전체");setScope({});}}>전체 보기</button></div>}
@@ -6894,8 +6843,7 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
             item.admissionType || "",
           ).map(cut => ({ ...cut, favoriteDepartment: item.department || "" })));
           const uniqueGroupNaviCuts = Array.from(new Map(groupNaviCuts.map(item => [`${item.favoriteDepartment}|${item.kind}|${item.name}|${item.cut50}|${item.cut70}`, item])).values());
-          const groupKey = `${group.university}-${group.campus||"common"}`;
-          const activeKey = pickedGroup && groups.some(item=>`${item.university}-${item.campus||"common"}`===pickedGroup) ? pickedGroup : `${groups[0].university}-${groups[0].campus||"common"}`;
+          const groupKey = groupId(group);
           return <React.Fragment key={`${group.university}-${resolvedCampus || "common"}`}>
           {explorer && groupKey === activeKey && <FavoriteExplorerDetail key={groupKey+"-"+pickedItem} initialItem={pickedItem} sid={sid} studentName={identity.name} university={resolvedUniversity} region={resolvedRegion} items={group.items} naviData={favoriteNaviData} facts={favoriteFacts} studentGrade={naviGrade.value} cutoffBasis={naviGrade.cutoffBasis} cases={cases} onOpenSusiNavi={onOpenSusiNavi} onOpenCases={onOpenCases} onOpenSupportPlan={onOpenSupportPlan} onToggleFavorite={onToggleFavorite} />}
           <article className={`favorite-print-card${explorer ? " kdn-print-only" : ""}`} style={favoriteView.card}>
@@ -7029,23 +6977,22 @@ function ConsultSideSummary({ sid, canEdit = false, favorites = [], planItems = 
 }
 function ConsultPlanBoard({ sid, planItems = [], status, favorites = [], onOpenSupportPlan, cards }) {
   const [navi, setNavi] = useState({data:null,status:"loading"});
-  const useCards = Boolean(cards);
   useEffect(() => {
-    if (!useCards) return;
     let active=true;
     loadSusiNaviBetaData().then(data=>{ if (active) setNavi({data,status:"ready"}); })
       .catch(()=>{ if (active) setNavi({data:null,status:"error"}); });
     return ()=>{active=false};
-  },[useCards]);
+  },[]);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
-  const pool = consultationPool(favorites,planItems);
+  const resolveRoute = useMemo(() => buildSupportRouteResolver(navi.data), [navi.data]);
+  const pool = useMemo(() => consultationPool(favorites.map(resolveRoute),planItems.map(resolveRoute)), [favorites,planItems,resolveRoute]);
   const run = async (key, action, item) => {
     if (busy || status!=="ready") return;
     setBusy(key); setMessage("");
     try {
       const mod = await import("./SusiNaviBeta.jsx");
-      const result = action === "add" ? await mod.addSusiSupportPlanExternal(sid, { ...item, source: item.source || "관심대학·상담" }) : await mod.removeSusiSupportPlanExternal(sid, item);
+      const result = action === "add" ? await mod.addSusiSupportPlanExternal(sid, { ...item, source: item.source || "관심대학·상담" }, resolveRoute) : await mod.removeSusiSupportPlanExternal(sid, item);
       if (!result?.ok) setMessage(result?.error || "저장하지 못했습니다.");
     } catch (error) { setMessage(error?.message || "저장하지 못했습니다."); }
     finally { setBusy(""); }
@@ -7272,6 +7219,9 @@ export function StudentConsultationView({
   const layout = newUi ? consultLayout : "classic";
   const modern = getUiMode()==="light-new";
   const desk = modern && canEdit && layout==="workbench";
+  const [sideOpen,setSideOpen] = useState(false);
+  const canPair = modern && canEdit && layout==="explorer" && favorites.length>0;
+  const side = canPair && sideOpen;
   const [meta,setMeta] = useState(() => initialDraft?.meta ?? {kind:"학생 상담",topic:"수시 지원",nextDate:""});
   useLayoutEffect(()=>{
     if (!drafts || !canEdit) return;
@@ -7346,6 +7296,12 @@ export function StudentConsultationView({
         {!!noteFiles.length && <div style={consultationView.pendingFiles}>{noteFiles.map((file,index)=><span key={`${file.name}-${index}`} style={consultationView.pendingFile}><Paperclip size={11}/><b>{file.name}</b><small>{formatStoredFileSize(file.size)}</small><button type="button" style={consultationView.pendingRemove} onClick={()=>setNoteFiles(list=>list.filter((_,i)=>i!==index))}><X size={11}/></button></span>)}</div>}
         {fileError && <div style={consultationView.fileError}>{fileError}</div>}
   </>;
+  const noteEditor = <CounselDesk compact={side} sid={sid} identity={identity} roster={roster} onSelect={onSelectStudent}
+      records={gdb?.admissionCounseling} notes={notes} survey={survey} count={supportPlanCount}
+      onCards={()=>setConsultLayout("board")} onPrint={()=>setPrintOptionsOpen(true)}
+      date={noteDate} setDate={setNoteDate} text={noteText} setText={setNoteText} onSave={saveNote} saving={saving}
+      attachments={noteAttachments} pending={!!(noteText.trim() || noteFiles.length)} meta={meta} setMeta={setMeta}
+      onHistory={id=>{const el=notesRef.current;const record=id&&Array.from(el?.querySelectorAll("article")||[]).find(a=>a.dataset.note===String(id));(record||el)?.scrollIntoView({block:"center"});}} />;
   return <div data-ln-layout={modern?layout:undefined} className={`kd-consultation-ui${cardFocus ? ' is-card-focus' : ''}`} style={{display:"grid",gap:14}}>
     <style>{COUNSELING_PRINT_CSS}</style>
     <style>{counselingCss}</style>
@@ -7354,6 +7310,9 @@ export function StudentConsultationView({
     <TourGuide id="consultation" startToken={consultTour} steps={CONSULT_TOUR.filter(step => canEdit || !step.staff)} />
     <div className="ln-consult-nav" style={{display:"contents"}}>
     {newUi && <div className="kd-consult-modes no-print" role="group" aria-label="화면 구성" data-tour="cs-layout">{CONSULT_LAYOUTS.map(([key,label,hint])=><button key={key} type="button" data-kdn-bare className={consultLayout===key?"is-on":""} aria-pressed={consultLayout===key} onClick={()=>setConsultLayout(key)}><b>{modern?({explorer:"관심 대학",workbench:"상담 기록",board:"수시지원 카드"})[key]:label}</b>{modern && <span>{key==="explorer"?favorites.length:key==="workbench"?notes.length:(supportPlanCount??"–")+"/6"}</span>}<small>{hint}</small></button>)}</div>}
+    {canPair && <button type="button" data-kdn-bare className="ln-notes-toggle no-print" aria-expanded={sideOpen} onClick={()=>setSideOpen(open=>!open)}>
+      <MessageSquare size={15}/>{sideOpen ? "기록 접기" : "상담 함께 쓰기"}
+    </button>}
     <CollegeFold className="ln-mobile-fold" label="상담 도구 · 인쇄 · 설문"><div className="kd-consult-toolbar no-print" data-tour="cs-toolbar">
       <div><h3>관심 대학·상담</h3><p>관심 대학 카드와 상담 기록을 함께 확인합니다.</p></div>
       <TourButton onClick={() => setConsultTour(Date.now())} />
@@ -7378,12 +7337,7 @@ export function StudentConsultationView({
     </div>
     {survey && canEdit ? <CounselSurveyCard entry={survey} onOpenSusiNavi={onOpenSusiNavi} onOpenAdmission={onOpenAdmission} />
       : canEdit && surveyTotal > 0 && <div className="kd-survey-none no-print">진학상담 사전 설문: 이 학생 응답이 아직 없어요 (전체 {surveyTotal}명 제출)</div>}
-    {desk && <CounselDesk sid={sid} identity={identity} roster={roster} onSelect={onSelectStudent}
-      records={gdb?.admissionCounseling} notes={notes} survey={survey} count={supportPlanCount}
-      onCards={()=>setConsultLayout("board")} onPrint={()=>setPrintOptionsOpen(true)}
-      date={noteDate} setDate={setNoteDate} text={noteText} setText={setNoteText} onSave={saveNote} saving={saving}
-      attachments={noteAttachments} pending={!!(noteText.trim() || noteFiles.length)} meta={meta} setMeta={setMeta}
-      onHistory={id=>{const el=notesRef.current;const record=id&&Array.from(el?.querySelectorAll("article")||[]).find(a=>a.dataset.note===String(id));(record||el)?.scrollIntoView({block:"center"});}} />}
+    {desk && noteEditor}
     {layout==="board" && <ConsultPlanBoard sid={sid} planItems={planState.items} status={planState.status} favorites={favorites} onOpenSupportPlan={onOpenSupportPlan}
       cards={modern?{identity,student:selectedStudent,onNotes:()=>setConsultLayout("workbench"),onOpen:onOpenSusiNavi}:null}/>}
     {(layout==="explorer" || layout==="board") && <div className="kd-consult-todo-row no-print"><ConsultTodoList sid={sid} canEdit={canEdit} /></div>}
@@ -7391,6 +7345,7 @@ export function StudentConsultationView({
     {desk && <div className="kd-consult-todo-row no-print"><ConsultTodoList sid={sid} canEdit={canEdit} /></div>}
     {layout==="workbench" && !desk && <ConsultSideSummary sid={sid} canEdit={canEdit} favorites={favorites} planItems={planState.items} notes={notes} onOpenAdmission={onOpenAdmission} onOpenSusiNavi={onOpenSusiNavi} onOpenSupportPlan={onOpenSupportPlan}/>}
     <div className="counseling-print-favorites"><StudentFavoritesView explorer={layout!=="classic"} sid={sid} gdb={gdb} selectedStudent={selectedStudent} studentInfo={studentInfo} favorites={favorites} onToggleFavorite={onToggleFavorite} onOpenAdmission={onOpenAdmission} onOpenCases={onOpenCases} onOpenSusiNavi={onOpenSusiNavi} onOpenSupportPlan={onOpenSupportPlan} onPrintCount={setFavoritePrintCount} hideBanner /></div>
+    {side && noteEditor}
     <div ref={notesRef} className="counseling-print-notes" style={consultationView.card}>
       <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12}}><SectionHeading title="상담 기록" description="담임·관리자가 작성한 진학 상담 내용을 날짜별로 저장합니다. 관심 대학 정보와 함께 유지됩니다." /><button type="button" className="no-print" onClick={()=>setPrintOptionsOpen(true)} style={{...btn.secondary,display:"inline-flex",alignItems:"center",gap:5,flex:"0 0 auto"}} title="상담 기록과 관심 대학·학과의 포함 여부를 선택해 인쇄합니다."><Printer size={13}/>인쇄·PDF</button></div>
       {canEdit && !modern && !desk && <div className="no-print" style={consultationView.editor} data-tour="cs-notes">
@@ -7689,8 +7644,8 @@ function StudentPlacementRow({ student, rosterInfo, onSave, onResetPw }) {
 /* ============================================================
    관리자: 원본 성적 데이터 업로드 (학기별 성적표 / 모의고사 / 대입전형표)
    ============================================================ */
-export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, currentGrade = "2" }) {
-  const [subtab, setSubtab] = useState("bulk");
+export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, currentGrade = "2", initialTab = "bulk" }) {
+  const [subtab, setSubtab] = useState(initialTab);
   return (
     <div>
       <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>

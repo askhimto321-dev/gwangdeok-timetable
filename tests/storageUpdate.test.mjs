@@ -177,9 +177,16 @@ test("서버에서 만든 분할 스냅샷을 화면에서 열고 이전 값도 
   await writeStorage(key,before);
   const ref = id => ({id, exists:docs.has(id), data:()=>docs.get(id)?.data});
   const put = async (doc, data) => docs.set(doc.id,{v:1,data});
+  const query = ids => ({
+    where(_, op, bound) {
+      const test = { "<": id => id < bound, ">": id => id > bound, ">=": id => id >= bound }[op];
+      return query(ids.filter(test));
+    },
+    get: async () => ({docs: ids.map(ref)}),
+  });
   const col = {
+    ...query([...docs.keys()].filter(k => k.startsWith(key))),
     doc: id => { assert.doesNotMatch(id,/^__.*__$/); return ref(id); },
-    where: (_,op,bound) => ({get:async()=>({docs:[...docs.keys()].filter(k=>k.startsWith(key)&&(op === "<" ? k<bound : k>=bound)).map(ref)})}),
   };
   const db = {
     collection:()=>col,

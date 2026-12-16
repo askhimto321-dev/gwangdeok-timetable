@@ -178,6 +178,15 @@ html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab .kdn-fab-menu button {heig
   html[data-kd-theme="light-new"] .kdn-top-nav .kdn-fab .kdn-fab-btn {width:32px;height:34px}
   html[data-kd-theme="light-new"] .kdn-top-nav .kdn-nav-actions {gap:4px!important}
 }
+/* 검색 버튼만 두 번째 줄로 넘어가면 모바일 본문이 한 줄 더 밀린다. */
+@media(max-width:420px) {
+  html[data-kd-theme="light-new"] .kdn-app .kdn-top-nav .kdn-nav-inner {padding:6px 8px!important; gap:6px!important}
+  html[data-kd-theme="light-new"] .kdn-top-nav .kdn-brand-home {gap:5px!important}
+  html[data-kd-theme="light-new"] .kdn-top-nav .kdn-nav-actions {gap:3px!important}
+}
+@media(max-width:385px) {
+  html[data-kd-theme="light-new"] .kdn-top-nav .kdn-brand-home .ln-mark {display:none}
+}
 
 @media(max-width:1140px) {
   html[data-kd-theme="light-new"] .kdb-board .ln-scenes .ln-sky {width:28%;right:14%;top:31%}

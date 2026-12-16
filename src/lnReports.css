@@ -261,9 +261,6 @@ html[data-kd-theme="light-new"] .v7-facts {display:grid;grid-template-columns:1f
 html[data-kd-theme="light-new"] .v7-facts span {display:block;font-size:14px;color:#d3ece6}
 html[data-kd-theme="light-new"] .v7-facts b {font-weight:750;font-size:clamp(22px,2vw,31px);color:inherit!important}
 html[data-kd-theme="light-new"] .v7-facts>div+div {padding-left:16px;border-left:1px solid #ffffff42;color:#b6f7bd}
-html[data-kd-theme="light-new"] .v7-chart svg {display:block;width:100%;height:auto;max-height:clamp(166px,26dvh,292px);overflow:visible}
-html[data-kd-theme="light-new"] .v7-chart svg text {font-size:12.5px;fill:#4d6477}
-html[data-kd-theme="light-new"] .v7-chart svg .value {font-weight:740;fill:#006a57;font-size:14px}
 html[data-kd-theme="light-new"] .v7-chart .v7-between:last-child {border-top:1px solid #d4dfe6;padding-top:12px}
 html[data-kd-theme="light-new"] .v7-course {grid-area:1/2/3;gap:10px}
 html[data-kd-theme="light-new"] .v7-course .v7-actions button:last-child {background:#006c57!important;color:white!important;border-color:#006c57!important}
@@ -390,7 +387,6 @@ html[data-kd-theme="light-new"] [data-scale="9"] :is([data-score="8"],[data-scor
   html[data-kd-theme="light-new"] .v7-school {gap:10px 14px}
   html[data-kd-theme="light-new"] .v7-school :is(.v7-panel,.v7-person) {padding:12px 16px;gap:7px}
   html[data-kd-theme="light-new"] .v7-school .v7-course table.v7-grid tr>:is(th,td) {height:clamp(28px,calc((100dvh - 439px)/10),38px);padding:2px 6px!important}
-  html[data-kd-theme="light-new"] .v7-chart svg {max-height:clamp(135px,calc(100dvh - 590px),194px)}
   html[data-kd-theme="light-new"] .v7-facts {padding-top:7px}
   html[data-kd-theme="light-new"] .v7-chart .v7-between:last-child {padding-top:7px}
 }
@@ -559,3 +555,46 @@ html[data-kd-theme="light-new"] .v7-note-meta {color:#006d59;font-size:14px}
  }
 }
 /* 학생 찾기 끝 */
+
+/* 축, 값, 학기 선택 영역을 분리해 화면 크기와 무관하게 활자 크기를 유지한다. */
+html[data-kd-theme="light-new"] .v7-chart {
+  container-type:inline-size;font-family:Pretendard,"Malgun Gothic",sans-serif;
+  & .term-viewport {overflow-x:auto;scrollbar-width:thin}
+  & .term-canvas {margin-left:37px;min-width:calc(32px * var(--term-count));padding:37px 0 38px}
+  & .term-plot {position:relative;height:clamp(90px,calc(100dvh - 640px),256px)}
+  & .term-rule {position:absolute;left:0;right:0;border-top:1px dashed #cddbe0}
+  & .term-rule:nth-child(5) {border-top-style:solid;border-color:#aabec6}
+  & .term-rule span {position:absolute;right:calc(100% + 7px);transform:translateY(-52%);color:#526978;font-size:12px}
+  & .term-plot>svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  & button.term-select {position:absolute;top:0;transform:translateX(-50%);height:100%;width:calc(100% / var(--term-count));margin:0;padding:0!important;border:0!important;background:transparent!important;cursor:pointer;line-height:1.2;box-shadow:none!important;font:inherit}
+  & button.term-select:disabled {cursor:default;opacity:.75}
+  & .term-select:focus-visible {outline:2px solid #368675;outline-offset:-2px;border-radius:6px}
+  & .term-select:enabled:hover span {background:#edf6f2}
+  & .term-select :is(i,b,span) {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+  & .term-select i {box-sizing:border-box;top:calc(var(--term-y) - 5px);width:10px;height:10px;border:2.5px solid #007660;border-radius:50%;background:white}
+  & .term-select b {bottom:calc(100% - var(--term-y) + 10px);padding:2px 5px;font-size:15px;line-height:1.25;border-radius:5px;color:#143848!important;background:white}
+  & .term-select span {top:calc(100% + 10px);padding:3px 9px;font-size:13px;font-weight:600;color:#455e70!important;border-radius:6px}
+  & .term-select[aria-pressed=true]::before {content:"";position:absolute;top:var(--term-y);bottom:0;left:50%;border-left:1px dashed #00816a}
+  & .term-select[aria-pressed=true] i {background:#007660;box-shadow:0 0 0 2px white,0 0 0 5px #00967935}
+  & .term-select[aria-pressed=true] b {background:#006853;color:white!important}
+  & .term-select[aria-pressed=true] span {color:#005c4b!important;background:#def4ec;font-weight:750}
+  & .term-delta strong {display:inline-flex;align-items:center;gap:5px;font-size:14px;color:#475b6b}
+  & .term-delta strong[data-direction="상승"] {color:#006454}
+  & .term-delta strong[data-direction="하락"] {color:#99400d}
+}
+@container (max-width:340px) {
+  html[data-kd-theme="light-new"] .v7-chart .term-select b {font-size:13px;padding-inline:3px}
+}
+@media (max-width:700px) {
+  html[data-kd-theme="light-new"] .v7-chart {gap:7px;padding:12px 14px;font-variant-numeric:tabular-nums}
+  html[data-kd-theme="light-new"] .v7-chart .term-plot {height:106px}
+}
+
+@container (max-width:289px) {
+  html[data-kd-theme="light-new"] .v7-chart {
+    & .term-canvas {margin-left:30px}
+    & .term-rule span {font-size:11px;right:calc(100% + 5px)}
+    & .term-select span {font-size:12px;padding-inline:5px}
+    & .term-select b {font-size:12px;padding-inline:2px}
+  }
+}

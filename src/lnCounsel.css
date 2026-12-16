@@ -43,7 +43,7 @@
     & .v7-editor:focus-within {border-color:#16846f;box-shadow:0 0 0 2px #15866922}
     & .v7-editor textarea {line-height:1.75!important;font-size:15px!important;padding:12px 14px!important}
     & .v7-history>div:first-child {
-      background:linear-gradient(100deg,#123736 8%,#133a3adc 56%,#0c302b83),url(/images/light-new-hall.webp) center 48%/cover!important;
+      background:linear-gradient(100deg,#123736 8%,#133a3adc 56%,#0c302b83),url(/images/ln-update-desk.webp) center 48%/cover!important;
       color:#fff!important;border:0;overflow-wrap:anywhere;
     }
     & .v7-history>div:first-child :is(b,small,span) {color:#fff!important}
@@ -309,5 +309,70 @@
     & .ln-choices [data-band] {padding-block:1px}
     & .ln-choice-link b {font-size:15px}
     & .ln-plan-sheet>p {padding-block:9px}
+  }
+}
+
+/* 대학 근거와 기록을 함께 볼 공간은 사이드바를 제외한 본문 폭으로 판단합니다. */
+@media screen {
+  html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui[data-ln-layout="explorer"] {
+    container: ln-consult / inline-size;
+    & .counseling-print-root>.kd-consult-body.is-explorer {grid-template-columns:minmax(0,1fr)!important}
+    & .ln-notes-toggle, & .ln-side-notes {display:none!important}
+  }
+  @container ln-consult (min-width:1020px) and (max-width:1090px) {
+    html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui[data-ln-layout="explorer"] .ln-consult-nav {
+      & .kd-consult-modes button[data-kdn-bare] {padding-inline:6px!important}
+      & .kd-consult-action {padding-inline:6px!important}
+    }
+  }
+  @container ln-consult (min-width:1020px) {
+    html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui[data-ln-layout="explorer"]:has(.ln-major-wrap,.ln-college-back) {
+      & .ln-consult-nav .ln-notes-toggle {
+        display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;min-height:33px;
+        background:white;color:var(--lc-accent);border:1px solid #89b5ac;border-radius:7px;
+        margin-right:auto;min-width:120px;justify-content:center;padding:6px 10px;font-size:14px;font-weight:680;cursor:pointer;
+      }
+      & .ln-consult-nav .ln-notes-toggle:is(:hover,[aria-expanded="true"]) {background:#e2f4ed;border-color:var(--lc-accent)}
+      & .counseling-print-root>.kd-consult-body.is-explorer:has(>.ln-side-notes) {
+        display:grid!important;grid-template-columns:minmax(0,1fr) clamp(348px,33%,404px)!important;align-items:start!important;gap:12px!important;
+      }
+      & .kd-consult-body .ln-side-notes {
+        display:grid!important;grid-template-columns:minmax(0,1fr);order:0;position:sticky;top:112px;
+        max-height:calc(100dvh - 124px);overflow:auto;
+      }
+      & .ln-side-notes .v7-compose {padding:12px;gap:8px}
+      & .ln-side-notes .v7-editor textarea {min-height:clamp(126px,23vh,260px)!important}
+      & .ln-side-notes .v7-seg button[data-kdn-bare] {padding-inline:6px}
+    }
+  }
+}
+
+/* 근거 표가 좁아지면 대학 열을 선택 상자로 바꿔 판정과 수능최저까지 한눈에 보입니다. */
+@media screen {
+  html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .favorite-print-section:has(.ln-college-back) {
+    container: ln-favorites / inline-size;
+  }
+  .kd-fav-list .ln-college-picker {display:none}
+  @container ln-favorites (max-width:972px) {
+    html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui .kd-fav-explorer {
+      grid-template-columns:minmax(0,1fr)!important;gap:8px;
+      & .kd-fav-list {display:flex;position:static;flex-direction:row;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 10px;border-radius:9px}
+      & .kd-fav-list :is(.it,.hd,.add) {display:none}
+      & .kd-fav-list .chips {padding:0}
+      & .kd-fav-list .chips button {min-height:31px}
+      & .ln-college-picker {display:flex;align-items:center;gap:9px;white-space:nowrap;flex:1 1 273px;min-width:0;font-size:14px;color:var(--lc-ink);font-weight:700}
+      & .ln-college-picker select {
+        min-width:0;flex:1;min-height:33px;padding:4px 8px;font:inherit;color:var(--lc-ink);
+        background-color:#f7fafb;border:1px solid #bbccd6;border-radius:7px;
+      }
+      & .kdx {padding:11px;gap:8px;border-radius:10px}
+      & .kdx-table:has(th:nth-child(6)) {min-width:605px!important}
+      & .kdx-table :is(th,td) {padding-inline:6px!important}
+      & .kdx-table tr>:is(:first-child,:last-child), & .kdx-table .nm, & .kdx-table .kdx-min,
+      & .kdx-table:not(:has(th:nth-child(6))) td:is(:nth-child(2),:nth-child(3)) {
+        white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45;
+      }
+      & .kdx-table .kdx-scale {width:90px;margin:auto}
+    }
   }
 }

@@ -15,8 +15,8 @@ html[data-kd-theme="light-new"] .ln-sheet .ln-dialog>header {
   background:linear-gradient(90deg,#052f2ff5,#063832dc 45%,#0a34323b),url('/home/morning-960.jpg') center 50%/cover,#103b38;
   padding:23px 56px 22px 25px;
 }
-html[data-kd-theme="light-new"] .ln-sheet[data-kind=update] header {background-image:linear-gradient(90deg,#06253096,#06253070 51%,transparent 82%),url('/images/ln-update-desk.webp')}
-html[data-kd-theme="light-new"] .ln-sheet[data-kind=personal] header {background-image:linear-gradient(100deg,#082e33f7,#103935da 57%,#1435328c),url('/home/after-960.jpg')}
+html[data-kd-theme="light-new"] .ln-sheet[data-kind=update] header {background-image:linear-gradient(90deg,#082d35f2,#10302dc9 40%,#072e3012 84%),url('/images/ln-classroom.webp')}
+html[data-kd-theme="light-new"] .ln-sheet[data-kind=personal] header {background-image:linear-gradient(100deg,#082e33f7,#103935cf 48%,#1435322a 80%),url('/images/ln-science.webp')}
 html[data-kd-theme="light-new"] .ln-sheet .ln-kicker {color:#bcf4d9;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:680;margin-bottom:3px}
 html[data-kd-theme="light-new"] .ln-sheet .ln-dialog h2 {font:730 clamp(20px,2vw,25px)/1.35 Pretendard,sans-serif;letter-spacing:-.025em;color:#fff;max-height:24dvh;overflow:auto;scrollbar-width:thin}
 html[data-kd-theme="light-new"] .ln-sheet .ln-dialog header p {color:#e2eeed;font-size:14px;font-variant-numeric:tabular-nums}

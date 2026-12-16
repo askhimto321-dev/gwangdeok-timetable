@@ -1,0 +1,43 @@
+/* 긴 계정 목록에서 저장 위치를 유지하고 일괄 초기화는 별도 영역에서만 노출한다. */
+@media screen {
+  .kdn-admin-main .kda-account-save,
+  .kdn-admin-main .kda-password-admin {
+    grid-column:1/-1;min-width:0;
+    border:1px solid var(--adm-line,var(--kdn-line,#c7d2da));
+    border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#172f40);
+    font-size:13px;line-height:1.5;word-break:keep-all;
+  }
+  .kdn-admin-main .kda-account-save {
+    position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    gap:8px;padding:8px 12px;box-shadow:0 3px 14px #172f4014;font-weight:600;
+  }
+  .kdn-admin-main .kda-account-save[data-dirty=true] {
+    border-color:var(--kdn-accent,#00715c);box-shadow:0 3px 16px #17344022;
+  }
+  .kdn-admin-main .kda-account-save button {flex:none;white-space:nowrap;min-height:36px}
+  .kdn-admin-main .kda-password-admin {margin:12px 0}
+  .kdn-admin-main[data-ln-admin=accounts] :is(input,button,summary,select) {scroll-margin-block:156px 84px}
+  .kdn-admin-main .kda-password-admin summary {cursor:pointer;padding:12px 14px;font-weight:650}
+  .kdn-admin-main .kda-password-admin summary svg {vertical-align:-2px;margin-right:4px}
+  .kdn-admin-main .kda-password-admin>div {padding:0 14px 14px}
+  .kdn-admin-main .kda-password-admin p {margin:0 0 10px}
+  .kdn-admin-main .kda-password-admin button:disabled {opacity:.55;cursor:not-allowed}
+}
+@media screen and (max-width:760px) {
+  body:has(.kdn-tabbar) .kdn-admin-main .kda-account-save {bottom:calc(86px + env(safe-area-inset-bottom))}
+  .kdn-admin-main .kda-account-save {padding:7px 9px}
+  .kdn-admin-main[data-ln-admin=accounts] :is(input,button,summary,select) {scroll-margin-block:82px 162px}
+  .kdn-admin-main .kda-account-save button {min-height:40px}
+}
+
+/* 기존 라이트·다크 모드에서는 빠른 메뉴가 화면 오른쪽 아래에 고정된다. */
+@media screen {
+  html:not([data-kd-theme="light-new"]) .kdn-admin-main .kda-account-save {padding-right:76px;flex-wrap:wrap}
+  html:not([data-kd-theme="light-new"]) .admin-scope-sticky {top:var(--kdr-top,66px)!important}
+}
+@media screen and (max-width:760px) {
+  html:not([data-kd-theme="light-new"]) .kdn-admin-main .kda-account-save {padding-right:56px}
+  html:not([data-kd-theme="light-new"]) .kdn-admin-main .kda-account-save span {flex:1 1 72px}
+  .kdn-admin-main[data-ln-admin=accounts] div:has(>input[type=file]) {flex-wrap:wrap}
+  .kdn-admin-main[data-ln-admin=accounts] div:has(>input[type=file])>div:last-child {flex-basis:100%}
+}
