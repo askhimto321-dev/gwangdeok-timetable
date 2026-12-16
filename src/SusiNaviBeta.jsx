@@ -3942,7 +3942,7 @@ export function NaviResultTable({ round, initialOpenKey = "", rows = [], convert
     <table className={light ? "ln-navi-list" : undefined} style={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 14.5 }}>
       <thead><tr style={{ textAlign: "left", color: "var(--kdn-muted)", fontSize: 13 }}>
         {light && <th className="no-print" scope="col">비교</th>}
-        <th style={{ padding: "12px 8px 12px 16px", width: 44 }}><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>관심</span></th>
+        <th style={{ padding: "12px 8px 12px 16px", width: 44 }}>{light ? "관심" : <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>관심</span>}</th>
         <th style={{ padding: "12px 10px", fontWeight: 700 }}>대학 · 2027 모집단위</th>
         <th style={{ padding: "12px 10px", fontWeight: 700 }}>지역 · 계열</th>
         <th style={{ padding: "12px 10px", fontWeight: 700, textAlign: "center" }}>교과 · 종합</th>
@@ -3954,7 +3954,7 @@ export function NaviResultTable({ round, initialOpenKey = "", rows = [], convert
         <th style={{ padding: "12px 10px", fontWeight: 700 }}>지원 구간</th>
         <th style={{ padding: "12px 10px", fontWeight: 700 }}>수능최저</th>
         <th style={{ padding: "12px 10px", fontWeight: 700, whiteSpace: "nowrap" }}>광덕고 지원→합격</th>
-        <th style={{ padding: "12px 16px 12px 10px", width: 104 }} />
+        <th style={{ padding: "12px 16px 12px 10px", width: 104 }}>{light && "상세"}</th>
       </tr></thead>
       <tbody>{rows.map(({ row, minimums, minimumEvaluations, minimumImprovements, schoolTrend }, rowIndex) => {
         const [, region, , university, , unit2027, field, teaching = [], holistic = []] = row;
@@ -3988,10 +3988,10 @@ export function NaviResultTable({ round, initialOpenKey = "", rows = [], convert
             <td style={{ padding: "10px", color: "var(--kdn-ink-soft)" }}>{[region, field].filter(Boolean).join(" · ")}</td>
             <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", fontSize: 13.5, color: "var(--kdn-ink-soft)" }}>교과 <b style={{ color: "var(--kdn-ink)" }}>{trackCount(teaching)}</b> · 종합 <b style={{ color: "var(--kdn-ink)" }}>{trackCount(holistic)}</b></td>
             {light && <>
-              <td className="no-print ln-track">
+              <td className="no-print ln-track" data-side={primary?.gap == null ? undefined : primary.gap < 0 ? "short" : "clear"}>
                 {shown ? <><b>{shown.name}</b>
                   <small>{shown.kind} · {primary?.gap==null ? `${cutoffBasis}% 판정 불가` :
-                    `${Math.abs(primary.gap).toFixed(2)} ${primary.gap>=0 ? "여유" : "부족"}`}</small></> : "컷 없음"}
+                    `${Math.abs(primary.gap).toFixed(2)} ${primary.gap===0 ? "동일" : primary.gap>0 ? "여유" : "부족"}`}</small></> : "컷 없음"}
               </td>
               {["50","70"].map(basis=>{
                 const cut=basis==="50" ? shown?.cut50 : shown?.cut70;
@@ -4131,7 +4131,7 @@ function ResultKeyFigure({ tracks = [], convertedGrade, cutoffBasis = "70" }) {
   return <div style={{ display: "grid", gap: 2, padding: "8px 16px", borderLeft: "1px solid var(--kdn-line)", minWidth: 128 }}>
     <span style={{ fontSize: 13, fontWeight: 700, color: "var(--kdn-muted)" }}>적정 이상 전형</span>
     <b style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.05, color: "var(--kdn-ink)" }}>{labels.length ? good : "-"}<small style={{ fontSize: 16, fontWeight: 700, color: "var(--kdn-muted)" }}> / {tracks.length}</small></b>
-    <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kdn-muted)" }}>{labels.length ? `${cutoffBasis}%컷 기준` : "학생 내신 입력 필요"}</span>
+    <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--kdn-muted)" }}>{labels.length ? `${cutoffBasis}%컷 기준` : validGrade(convertedGrade) == null ? "학생 내신 입력 필요" : `${cutoffBasis}% 컷 없음`}</span>
   </div>;
 }
 
@@ -4227,7 +4227,43 @@ function NaviCardDetail({ row, minimums = [], minimumEvaluations = [], minimumIm
   </div>;
 }
 
+// 카드마다 같은 전형·컷·차이·판정 열을 유지합니다. 50/70 중 한쪽만 있는 자료도 다른 컷으로 판정하지 않습니다.
+function NaviCutTable({ tracks, student, basis, onMore }) {
+  if (!tracks.length) return <p className="ln-navi-no-cut">공개된 교과·종합 컷이 없습니다. 상세에서 정시와 수능최저를 확인하세요.</p>;
+  const grade = validGrade(student);
+  const fmt = value => validGrade(value)?.toFixed(2) ?? "–";
+  const shown = tracks.slice(0, 4);
+  return <>
+    <table className="ln-cuts-table" aria-label={`전형별 컷과 지원 구간 · ${basis}% 컷 기준`}>
+      <thead><tr>
+        <th scope="col">전형</th>
+        {["50", "70"].map(key => <th key={key} scope="col" data-basis={basis === key || undefined}>{key}%<span> 컷</span></th>)}
+        <th scope="col">성적 차이{grade != null && <span className="ln-cut-student"> · 9등급 환산 {fmt(student)}</span>}</th><th scope="col">판정</th>
+      </tr></thead>
+      <tbody>{shown.map((item, i) => {
+        const band = grade == null ? null : supportBandFor(grade, basis === "50" ? item.cut50 : item.cut70);
+        const gap = band ? -band.diff : null;
+        return <tr key={i}>
+          <th scope="row">
+            <span className="ln-track-name"><span data-kind={item.kind}>{item.kind}</span>{item.name || item.kind}</span>
+            {item.count > 1 && <small>모집단위 {item.count}곳 · 가운데값{item.range && ` (${basis}% 컷 ${fmt(item.range[0])}~${fmt(item.range[1])})`}</small>}
+            {item.inverted && <small className="ln-inverted">50%·70% 컷 역전 · 원자료 확인</small>}
+          </th>
+          <td data-basis={basis === "50" || undefined}>{fmt(item.cut50)}</td>
+          <td data-basis={basis === "70" || undefined}>{fmt(item.cut70)}</td>
+          <td>{gap == null ? "–" : <span className="ln-track-gap" data-side={gap < 0 ? "short" : "clear"}>
+            <MarginBar margin={gap}/><b>{Math.abs(gap).toFixed(2)} {gap === 0 ? "동일" : gap < 0 ? "부족" : "여유"}</b>
+          </span>}</td>
+          <td>{band ? <BandPill band={band}/> : <span className="ln-no-band">{grade == null ? "내신 없음" : "컷 없음"}</span>}</td>
+        </tr>;
+      })}</tbody>
+    </table>
+    {tracks.length > shown.length && <button type="button" className="ln-show-tracks" onClick={onMore}>외 {tracks.length - shown.length}개 전형 더 보기</button>}
+  </>;
+}
+
 function ResultCard({ focused = false, mockGrades = null, row, minimums, minimumEvaluations = [], minimumHistories = [], minimumImprovements = [], latestMockLabel = "", courseRules = [], changes2028 = [], schedules = [], caseStats = [], recommendation = null, recommendationStatus = "ready", recommendationProgress: recommendationProgressData = null, studentSubjects = [], schoolTrend = null, conversionGroup, convertedGrade, cutoffBasis = "70", favorite, favoriteEnabled, onToggleFavorite, onOpenCases, onConnectUniversity, onAddSupportPlan, supportPlan = [], onAddCompare, compareTray = [], onOpenWorkspace }) {
+  const light = useLightCollege();
   const [open, setOpen] = useState(focused);
   const [detailTab, setDetailTab] = useState("all");
   const cardRef = useRef(null);
@@ -4254,33 +4290,47 @@ function ResultCard({ focused = false, mockGrades = null, row, minimums, minimum
     ["holistic", `종합 ${holistic?.length || 0}`],
     ["regularMinimum", `정시·최저 ${(regular ? 1 : 0) + (minimums?.length || 0)}`],
   ];
+  const tracks = isNewUi() ? groupCutItems([
+    ...(teaching || []).map(item => ({ kind: "교과", name: item[0], cut50: item[1], cut70: item[2] })),
+    ...(holistic || []).map(item => ({ kind: "종합", name: item[0], cut50: item[1], cut70: item[2] }))
+  ], cutoffBasis) : [];
   return (
     <article ref={cardRef} className={isNewUi() && !open ? "susi-beta-result-card kdn-rc-compact" : "susi-beta-result-card"} style={{ ...ui.resultCard, scrollMarginTop: 150 }}>
       <div className={isNewUi() && !open ? "kdn-rc-top" : undefined} style={isNewUi() && !open ? undefined : { display: "contents" }}>
       <div className="kdn-rc-summary" style={ui.resultSummary}>
-        <div style={ui.resultSummaryIdentity}>
-          <div style={ui.universityLine}><span style={ui.resultEntityLabel}>대학</span><h3 style={ui.universityName}>{university}</h3><span style={ui.fieldBadge}>{field}</span><span style={ui.naviInlineBadge}>NAVI 통합 데이터</span></div>
+        <div style={ui.resultSummaryIdentity} className="ln-navi-identity">
+          {light ? <>
+            <h3>{university}<small>2027 NAVI</small></h3>
+            <b>{unit2027}</b>
+            <span>{[regionGroup,region,detailRegion,field].filter(Boolean).join(" · ")}</span>
+            <span>교과 {trackCount(teaching || [])} · 종합 {trackCount(holistic || [])} · 수능최저 {minimums?.length || 0}건</span>
+          </> : <>
+            <div style={ui.universityLine}><span style={ui.resultEntityLabel}>대학</span><h3 style={ui.universityName}>{university}</h3><span style={ui.fieldBadge}>{field}</span><span style={ui.naviInlineBadge}>NAVI 통합 데이터</span></div>
           <div style={ui.resultDepartmentLine}><span style={ui.resultEntityLabel}>2027 모집단위</span><b style={ui.unitTitle}>{unit2027}</b></div>
           <span style={ui.location}>{[regionGroup, region, detailRegion].filter(Boolean).join(" · ")}</span>
           {isNewUi() && <span style={{ fontSize: 15, fontWeight: 700, color: "var(--kdn-ink-soft)", marginTop: 2 }}>교과 {trackCount(teaching || [])} · 종합 {trackCount(holistic || [])} · 수능최저 {minimums?.length || 0}건</span>}
+          </>}
           {minimumSummary.unsatisfied > 0 && <span style={ui.minimumAlertBadge}><AlertTriangle size={12}/>{minimumSummary.unsatisfied === minimumSummary.total ? "수능최저 미도달" : `수능최저 일부 미도달 ${minimumSummary.unsatisfied}건`}</span>}
         </div>
-        {isNewUi() && <ResultKeyFigure tracks={groupCutItems([...(teaching || []).map(item => ({ kind: "교과", name: item[0], cut50: item[1], cut70: item[2] })), ...(holistic || []).map(item => ({ kind: "종합", name: item[0], cut50: item[1], cut70: item[2] }))], cutoffBasis).map(item => [item.name, item.cut50, item.cut70])} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} />}
+        {isNewUi() && <ResultKeyFigure tracks={tracks.map(item => [item.name, item.cut50, item.cut70])} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} />}
         <div className="kdn-hide-new" style={ui.resultQuickStats}>
           <span><small>교과전형</small><b>{teaching?.length || 0}개</b></span>
           <span><small>종합전형</small><b>{holistic?.length || 0}개</b></span>
           <span><small>수능최저</small><b>{minimums?.length || 0}건</b></span>
         </div>
-        <div style={ui.resultActions}>
-          <button type="button" title={favoriteEnabled ? (favorite ? "즐겨찾기 해제" : "즐겨찾기 추가") : "학생을 먼저 선택하세요"} disabled={!favoriteEnabled} onClick={() => onToggleFavorite?.(favoriteItem)} style={{ ...ui.favoriteBtn, ...(favorite ? ui.favoriteBtnActive : {}), ...(!favoriteEnabled ? ui.favoriteBtnDisabled : {}) }}><Star size={16} fill={favorite ? "currentColor" : "none"}/></button>
+        <div className="ln-navi-actions" style={ui.resultActions}>
+          <button type="button" aria-label={`${university} ${unit2027} 즐겨찾기`} aria-pressed={!!favorite} title={favoriteEnabled ? (favorite ? "즐겨찾기 해제" : "즐겨찾기 추가") : "학생을 먼저 선택하세요"} disabled={!favoriteEnabled} onClick={() => onToggleFavorite?.(favoriteItem)} style={{ ...ui.favoriteBtn, ...(favorite ? ui.favoriteBtnActive : {}), ...(!favoriteEnabled ? ui.favoriteBtnDisabled : {}) }}><Star size={16} fill={favorite ? "currentColor" : "none"}/></button>
           <button type="button" onClick={() => compareActive ? onOpenWorkspace?.() : onAddCompare?.(compareItem)} style={{ ...ui.compareAddButton, ...(compareActive ? ui.compareAddButtonActive : {}) }}>{compareActive ? "대학 비교 보기" : "대학 비교에 담기"}</button>
-          <button type="button" onClick={onConnectUniversity} style={ui.resultConnectButton}><Network size={15}/>이 대학과 비슷한 대학 찾기</button>
+          <button type="button" onClick={onConnectUniversity} style={ui.resultConnectButton}><Network size={15}/>{light ? "비슷한 대학 찾기" : "이 대학과 비슷한 대학 찾기"}</button>
           <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} style={ui.resultToggle}>{open ? <ChevronUp size={16}/> : <ChevronDown size={16}/>} {open ? "상세 접기" : "상세 펼치기"}</button>
         </div>
       </div>
-      {isNewUi() && !open && <div className="kdn-rc-cuts"><CutStrip compact title="전형별 컷 요약"
-        items={groupCutItems([...(teaching || []).map(item => ({ kind: "교과", name: item[0], cut50: item[1], cut70: item[2] })), ...(holistic || []).map(item => ({ kind: "종합", name: item[0], cut50: item[1], cut70: item[2] }))], cutoffBasis)}
-        studentGrade={convertedGrade} cutoffBasis={cutoffBasis} onMore={() => setOpen(true)} />{!(teaching?.length || holistic?.length) && <div className="kdn-rc-nocut">이 모집단위는 공개된 교과·종합 컷이 없습니다. 상세를 펼쳐 정시·수능최저를 확인하세요.</div>}</div>}
+      {isNewUi() && !open && <div className="kdn-rc-cuts">
+        {light
+          ? <NaviCutTable tracks={tracks} student={convertedGrade} basis={cutoffBasis} onMore={() => setOpen(true)}/>
+          : tracks.length ? <CutStrip compact title="전형별 컷 요약" items={tracks} studentGrade={convertedGrade} cutoffBasis={cutoffBasis} onMore={() => setOpen(true)} />
+          : <div className="kdn-rc-nocut">이 모집단위는 공개된 교과·종합 컷이 없습니다. 상세를 펼쳐 정시·수능최저를 확인하세요.</div>}
+      </div>}
       </div>
       {open && isNewUi() && <NaviCardDetail row={row} minimums={minimums} minimumEvaluations={minimumEvaluations} minimumImprovements={minimumImprovements} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} caseStats={caseStats} conversionGroup={conversionGroup} mockGrades={mockGrades} supportPlan={supportPlan} onAddSupportPlan={onAddSupportPlan} onOpenWorkspace={onOpenWorkspace} recommendation={recommendation} recommendationStatus={recommendationStatus} recommendationProgress={recommendationProgressData} studentSubjects={studentSubjects} courseRules={courseRules} changes2028={changes2028} schedules={schedules} />}
       {open && !isNewUi() && <div className="kdn-result-body" style={ui.resultCardBody}>

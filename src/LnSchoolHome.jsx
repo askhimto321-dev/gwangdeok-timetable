@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ArrowUpRight, CalendarDays, ChevronRight, Search } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronRight, Inbox, Search } from "lucide-react";
+import "./lnSchoolHome.css";
 import { CampusScenes } from "./LightNewCampus.jsx";
 import { schoolDayState, cellText, fullSubject } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
@@ -59,34 +60,52 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
           {route("timetable") && <button onClick={route("timetable").onClick}>시간표 열기 <ArrowUpRight size={15}/></button>}
         </div>
         {selected ? <table aria-label={grade+"학년 "+selected+"반 "+weekday+"요일 학급 시간표"}>
-          <thead><tr><th>교시</th><th>시간</th><th>과목</th><th>수업 형태</th></tr></thead>
+          <colgroup><col/><col/><col/><col/></colgroup>
+          <thead><tr><th scope="col">교시</th><th scope="col">시간</th><th scope="col">과목</th><th scope="col">수업 형태</th></tr></thead>
           <tbody>{PERIOD_TIMES.map(([from,to],i)=>{
             const raw=String(lessons[i] || "").trim();
             const move=raw.match(/^([A-Z])(?:\(\d+\))?_(.+)$/);
-            return <tr key={from} aria-current={state.cur?.no===i+1 ? "time" : undefined}>
-              <th scope="row">{i+1}교시</th><td>{from} – {to}</td><td>{fullSubject(move?.[2] || raw,names) || "—"}</td>
-              <td>{move ? "이동 "+move[1] : raw ? "학급" : "—"}</td>
+            const next = !state.cur && state.next?.no===i+1;
+            return <tr key={from} data-next={next||undefined} aria-current={state.cur?.no===i+1 ? "time" : undefined}>
+              <th scope="row">{i+1}교시</th>
+              <td><time>{from}</time> – <time>{to}</time></td>
+              <td>{fullSubject(move?.[2] || raw,names) || "—"}</td>
+              <td>{move ? <span className="ln-home-move">이동 {move[1]}</span> : raw ? "학급" : "—"}</td>
             </tr>;
           })}</tbody>
         </table> : <p>표시할 학급 시간표가 없습니다.</p>}
       </section>
     </div>
-    <div className="ln-day-column">
+    <div className="ln-day-column" data-posts={notices.length>0 || undefined}>
       <section className="ln-home-box ln-home-events">
         <div className="ln-home-title"><h2>다가오는 일정</h2><button onClick={calendar}><CalendarDays size={15}/> 달력 열기</button></div>
-        {due.map(({title,date,days,end,open},i)=><button className="ln-home-event" onClick={open} key={title+date+i}>
-          <b data-urgent={days<=2}>{days<0?"진행 중":days===0?"오늘":"D-"+days}</b>
-          <span>{title}<small>{dayNumber(date)}{end>date && " – "+dayNumber(end)}</small></span><ChevronRight size={16}/>
+        {due.map(({title,date,days,end,open},i)=><button type="button" data-kdn-bare className="ln-home-event" onClick={open} key={title+date+i}>
+          <span className="ln-home-date">{dayNumber(date)}{end>date && <small>– {dayNumber(end)}</small>}</span>
+          <span>{title}</span>
+          <b data-status={days<0?"active":days===0?"today":days<=2?"soon":undefined}>{days<0?"진행 중":days===0?"오늘":"D-"+days}</b>
+          <ChevronRight size={16} aria-hidden="true"/>
         </button>)}
-        {!due.length && <p>45일 안에 예정된 학사일정이 없습니다.</p>}
+        {!due.length && <p><CalendarDays size={18} aria-hidden="true"/>45일 안에 예정된 학사일정이 없습니다.</p>}
       </section>
       <section className="ln-home-box ln-home-news">
-        <div className="ln-home-title"><h2>교직원 공지</h2>{canSearch && <button onClick={search}><Search size={15}/> 학생·메뉴 찾기</button>}</div>
-        {notices.length ? notices.slice(0,3).map((n,i)=><details key={n.id||i}>
-          <summary>{n.title || "공지사항"}</summary><div>{n.text || n.content || n.body || "알림함에서 자세한 내용을 확인하세요."}</div>
-        </details>) : <p>현재 표시할 교직원 공지가 없습니다.</p>}
+        {notices.length ? <>
+          <div className="ln-home-title"><h2>교직원 공지</h2></div>
+          {notices.slice(0,3).map((n,i)=><details key={n.id||i}>
+            <summary>{n.title || "공지사항"}<ChevronRight size={16} aria-hidden="true"/></summary>
+            <div>{n.text || n.content || n.body || "알림함에서 자세한 내용을 확인하세요."}</div>
+          </details>)}
+        </> : <div className="ln-home-empty">
+          <Inbox size={20} aria-hidden="true"/><h2>교직원 공지</h2><p>등록된 공지가 없습니다.</p>
+        </div>}
       </section>
-      <nav aria-label="업무 바로가기" className="ln-home-tools">{quick.map(s=><button key={s.key} onClick={s.onClick}>{s.icon}{s.title}</button>)}</nav>
+      <nav aria-label="업무 바로가기" className="ln-home-box ln-home-tools">
+        <div className="ln-home-title"><h2>업무 바로가기</h2>
+          {canSearch && <button type="button" onClick={search}><Search size={15}/> 학생·메뉴 찾기</button>}
+        </div>
+        <div className="ln-home-links">{quick.map(s=><button type="button" data-kdn-bare key={s.key} onClick={s.onClick}
+          data-exam={exam && examZone.includes(s) ? true : undefined}>{s.icon}{s.title}<ChevronRight size={15} aria-hidden="true"/></button>)}
+        </div>
+      </nav>
     </div>
   </main>;
 }
