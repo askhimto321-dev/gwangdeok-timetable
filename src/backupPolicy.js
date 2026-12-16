@@ -43,3 +43,6 @@ export async function collectBackupData(keys, read, { allowPartial = false } = {
   }
   return { data, failed };
 }
+
+// 대입 첨부 원본은 JSON 자료와 별도로 복구합니다.
+export const isAdmissionFile = key => /^kd_admission_document_[a-zA-Z0-9_-]+$/.test(key);

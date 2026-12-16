@@ -35,7 +35,7 @@ const out = await build({ entryPoints: ["src/storage.js"], bundle: true, write: 
   b.onResolve({ filter: /^firebase\// }, a => ({ path: a.path, namespace: "fake" }));
   b.onLoad({ filter: /.*/, namespace: "fake" }, a => ({ contents: FAKE[a.path] }));
 } }] });
-const { readStorage, updateStorage, writeStorage, listBackups, listBackupKeys, listSnapshots, readBackup, restoreBackup, restoreSnapshotKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { readStorage, updateStorage, writeStorage, listBackups, listBackupKeys, listSnapshots, readBackup, restoreBackup, restoreSnapshotKey, readAdmissionDocument } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 const big = (tag, kb) => tag + "가".repeat(Math.round(kb * 1024 / 3));
 const chunksOf = key => [...docs.keys()].filter(id => id.startsWith(`${key}__chunk__`));
@@ -209,4 +209,55 @@ test("서버에서 만든 분할 스냅샷을 화면에서 열고 이전 값도 
   assert.equal((await readBackup(key,(await listBackups(key))[0])).body,"new");
   docs.delete("__snapmeta__"+snapId);
   await assert.rejects(listSnapshots(),/개수/);
+});
+
+function attachmentFixture(suffix) {
+  const key = "kd_admission_document_demo_" + suffix;
+  const id = "20261217-1200-00000-abc123abc123";
+  const path = "__snap__"+id+"__"+key;
+  const data = [Buffer.from("%PDF-1.7\n"), Buffer.from([0,255,10,45,33])];
+  const bytes = Buffer.concat(data);
+  const meta = { key, bytes:bytes.length, chunks:2, batchId:"first", updatedAt:"2026-12-17T03:00:00Z" };
+  const part = i => path + "__chunk__first__000" + i;
+  docs.set(path,{v:1,data:{snapOf:key,snapAt:meta.updatedAt,updatedAt:meta.updatedAt,chunked:true,binary:true,encoding:"base64-binary",
+    contentType:"application/pdf",fileName:"test.pdf",byteLength:bytes.length,batchId:meta.batchId,chunks:2}});
+  data.forEach((buf,index)=>docs.set(part(index),{v:1,data:{index,key,batchId:meta.batchId,binary:true,data:buf.toString("base64")}}));
+  return {key,id,path,meta,part,bytes};
+}
+test("대입 문서는 JSON으로 해석하지 않고 누락된 파일만 복구한다",async()=>{
+  const {key,id,meta,bytes} = attachmentFixture("a");
+  const result = await restoreSnapshotKey(id,meta);
+  assert.equal(result.ok,true);
+  const saved = docs.get(key).data;
+  assert.equal(saved.fileName,"test.pdf");
+  assert.equal(saved.snapOf,undefined);
+  assert.notEqual(saved.batchId,meta.batchId);
+  assert.deepEqual(Buffer.from(await (await readAdmissionDocument(key)).arrayBuffer()),bytes);
+  const again = await restoreSnapshotKey(id,meta);
+  assert.equal(again.kept,true);
+  assert.equal(chunksOf(key).length,2);
+});
+test("잘못된 첨부 조각, 용량 불일치 또는 쓰기 중단은 새 원본으로 등록하지 않는다",async()=>{
+  for (const what of ["key","bytes","missing","failed"]) {
+    const {key,id,meta,part}=attachmentFixture(what);
+    if (what==="key") docs.get(part(1)).data.key="other";
+    if (what==="bytes") docs.get(part(1)).data.data="AQ==";
+    if (what==="missing") docs.delete(part(1));
+    if (what==="failed") hooks.failSet=n=>n.startsWith(key+"__chunk__") && n.endsWith("0001");
+    try { await assert.rejects(restoreSnapshotKey(id,meta)); } finally { hooks.failSet=null; }
+    assert.equal(docs.has(key),false);
+    assert.equal(chunksOf(key).length,0);
+  }
+});
+test("복구 도중 등록된 대입 파일을 덮어쓰거나 지우지 않는다",async()=>{
+  const {key,id,meta}=attachmentFixture("busy");
+  hooks.beforeCommit=async writes=>{
+    if (writes.some(([path])=>path===key)) {
+      docs.set(key,{v:1,data:{binary:true,batchId:"concurrent"}});
+      hooks.beforeCommit=null;
+    }
+  };
+  try { assert.equal((await restoreSnapshotKey(id,meta)).kept,true); } finally { hooks.beforeCommit=null; }
+  assert.equal(docs.get(key).data.batchId,"concurrent");
+  assert.equal(chunksOf(key).length,0);
 });
