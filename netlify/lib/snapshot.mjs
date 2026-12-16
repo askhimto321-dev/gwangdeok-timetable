@@ -3,7 +3,9 @@
 // - 계정 원본(kd_accounts)은 비밀번호 암호가 있어 빼요(스냅샷 문서는 화면에서 읽을 수 있으므로).
 // - 자동 백업(__bk__), 그 목록, 다른 스냅샷은 복사하지 않아요.
 // - 봉사활동 확인서 원본 조각 그림(kd_volunteer_img_)·PDF 원본(kd_volunteer_pdf_)은 커서 빼요(확인서 기록 자체는 들어가요).
-// - 목록(__snapindex__)에 스냅샷마다 자료 이름·크기를 적고, 오래된 스냅샷은 지워요(최근 KEEP개).
+// - 목록(__snapindex__v2)에 스냅샷마다 자료 이름·크기를 적고, 오래된 스냅샷은 지워요(최근 KEEP개).
+import { randomUUID } from "node:crypto";
+import { FieldPath } from "firebase-admin/firestore";
 export const SNAP_KEEP = 28; // 하루 2번 × 14일
 export const snapDocId = (snapId, key) => `__snap__${snapId}__${key}`;
 const chunkId = (key, batchId, index) => `${key}__chunk__${batchId}__${String(index).padStart(4, "0")}`;
@@ -26,9 +28,10 @@ export function planSnapshot(docs = []) {
     if (!data.chunked && typeof data.value !== "string") return;
     const chunks = [];
     if (data.chunked) {
+      if (!data.batchId || !Number.isSafeInteger(data.chunks) || data.chunks < 1) return;
       for (let i = 0; i < (Number(data.chunks) || 0); i += 1) {
         const cid = chunkId(id, data.batchId, i);
-        if (!byId.has(cid)) return; // 조각이 빠진 자료는 건너뛰어요(깨진 복사본을 만들지 않게)
+        if (!byId.get(cid)?.data || typeof byId.get(cid).data !== "string") return; // 조각이 빠진 자료는 건너뛰어요(깨진 복사본을 만들지 않게)
         chunks.push({ id: cid, data: byId.get(cid) });
       }
     }
@@ -43,34 +46,69 @@ export function pruneSnapshots(index = [], keep = SNAP_KEEP) {
   return { kept: sorted.slice(0, keep), removed: sorted.slice(keep) };
 }
 
-export async function runSnapshot(db, { collection = "kd_timetable_kv", now = new Date() } = {}) {
+// 한 회차의 자료 목록을 별도 문서로 두어 28회 누적 시의 문서 크기를 제한합니다.
+const manifestId = id => `__snapmeta__${id}`;
+const validId = id => /^\d{8}-\d{4}-\d{5}-[a-f0-9]{12}$/.test(id);
+function indexOf(snap) {
+  if (!snap.exists) return [];
+  const rows = JSON.parse(snap.data().value);
+  if (!Array.isArray(rows) || !rows.every(r => validId(r?.id) && Number.isFinite(Date.parse(r.at)))) {
+    throw new Error("스냅샷 목록 형식 오류");
+  }
+  return rows;
+}
+
+// close()는 개별 작업 실패를 전달하지 않으므로 모든 쓰기의 결과를 검사합니다.
+async function flush(writer, tasks) {
+  const results = Promise.allSettled(tasks);
+  await writer.close();
+  if ((await results).some(r => r.status === "rejected")) throw new Error("스냅샷 문서 처리 실패");
+}
+
+export async function runSnapshot(db, { collection = "kd_timetable_kv", now = new Date(), scheduled = false } = {}) {
   const col = db.collection(collection);
-  const all = await col.get();
-  const docs = all.docs.map(d => ({ id: d.id, data: d.data() }));
+  const indexRef = col.doc("__snapindex__v2");
+  // "__"로 시작하는 과거 사본과 색인은 처음부터 읽지 않습니다.
+  const ranges = await Promise.all([
+    col.where(FieldPath.documentId(), "<", "__").get(),
+    col.where(FieldPath.documentId(), ">=", "_\u0060").get(),
+  ]);
+  const docs = ranges.flatMap(part => part.docs.map(d => ({ id: d.id, data: d.data() })));
   const plan = planSnapshot(docs);
-  const snapId = snapIdOf(now);
+  const expected = docs.filter(d => !d.id.includes("__chunk__") && !isPrivateKey(d.id) && !isBulkKey(d.id)
+    && (d.data?.chunked || typeof d.data?.value === "string"));
+  if (!plan.length || plan.length !== expected.length) throw new Error("스냅샷 대상이 비었거나 일부 자료 조각이 없습니다.");
   const at = now.toISOString();
+  // 같은 분에 수동 요청과 예약 작업이 겹쳐도 저장 중인 복사본이 섞이지 않습니다.
+  const snapId = `${snapIdOf(now)}-${at.slice(17, 23).replace(".", "")}-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   const writer = db.bulkWriter();
-  const keys = [];
+  const keys = [], copies = [];
   plan.forEach(({ key, data, chunks }) => {
-    writer.set(col.doc(snapDocId(snapId, key)), { ...data, snapOf: key, snapAt: at });
-    chunks.forEach(c => writer.set(col.doc(snapDocId(snapId, c.id)), c.data));
+    copies.push(writer.set(col.doc(snapDocId(snapId, key)), { ...data, snapOf: key, snapAt: at }));
+    chunks.forEach(c => copies.push(writer.set(col.doc(snapDocId(snapId, c.id)), c.data)));
     keys.push({ key, bytes: Number(data.byteLength) || (typeof data.value === "string" ? data.value.length : 0), chunked: !!data.chunked, chunks: chunks.length, batchId: data.batchId || "", updatedAt: data.updatedAt || "" });
   });
-  await writer.close();
-  // 목록 고치기 + 오래된 스냅샷 지우기
-  const indexRef = col.doc("__snapindex__");
-  const prev = await indexRef.get();
-  let list = []; try { list = JSON.parse(prev.exists ? prev.data().value || "[]" : "[]"); } catch { list = []; }
-  const { kept, removed } = pruneSnapshots([{ id: snapId, at, keys }, ...list.filter(s => s.id !== snapId)]);
-  await indexRef.set({ value: JSON.stringify(kept), chunked: false, updatedAt: at });
-  if (removed.length) {
-    const del = db.bulkWriter();
-    removed.forEach(s => (s.keys || []).forEach(k => {
-      del.delete(col.doc(snapDocId(s.id, k.key)));
-      for (let i = 0; i < (Number(k.chunks) || 0); i += 1) del.delete(col.doc(snapDocId(s.id, chunkId(k.key, k.batchId, i))));
-    }));
-    await del.close();
+  await flush(writer, copies);
+  const removed = await db.runTransaction(async tx => {
+    const list = indexOf(await tx.get(indexRef));
+    const next = pruneSnapshots([{ id: snapId, at, scheduled, count: keys.length }, ...list]);
+    if (!next.kept.some(s => s.id === snapId)) throw new Error("스냅샷 시각을 확인하세요.");
+    tx.set(col.doc(manifestId(snapId)), { value: JSON.stringify(keys), updatedAt: at });
+    tx.set(indexRef, { value: JSON.stringify(next.kept), chunked: false, updatedAt: at });
+    return next.removed;
+  });
+  for (const old of removed) {
+    const ref = col.doc(manifestId(old.id));
+    const prev = await ref.get();
+    const archived = JSON.parse(prev.data()?.value || "null");
+    if (!Array.isArray(archived) || archived.length !== old.count || archived.some(k => !k?.key || k.key.includes("/") || !Number.isSafeInteger(k.chunks) || k.chunks < 0)) throw new Error("보관 기한 경과 목록 확인 실패");
+    const del = db.bulkWriter(), tasks = [];
+    for (const k of archived) {
+      tasks.push(del.delete(col.doc(snapDocId(old.id, k.key))));
+      for (let i = 0; i < (Number(k.chunks) || 0); i += 1) tasks.push(del.delete(col.doc(snapDocId(old.id, chunkId(k.key, k.batchId, i)))));
+    }
+    await flush(del, tasks);
+    await ref.delete();
   }
   return { snapId, keys: keys.length, removed: removed.length };
 }

@@ -201,21 +201,27 @@ export function useCollegeCompare(context="") {
 }
 
 const countPerPage=8;
-export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption, statusFor}) {
-  const light = useLightCollege();
-  const [detail,setDetail] = useState(false);
-  const [page,setPage] = useState(0);
-  const [query,setQuery] = useState("");
-  const compare=useCollegeCompare();
-  const [filter,setFilter]=useState("");
-  if (!light || !rows.length) return null;
+// 상담 카드와 인쇄물도 페이지를 나누기 전의 같은 검색·판정 결과를 사용합니다.
+export function filterCollegeRows(rows, statusFor, {query="",filter=""}={}) {
   const searched=query ? rows.filter(row=>[row.university,row.department,row.track,row.admissionType].join(" ").includes(query.trim())) : rows;
-  const filters=[["","전체"],["satisfied","충족"],["unsatisfied","미충족"],["no-minimum","최저 없음"],["other","확인 필요"]];
   const bucket=row=>{
     const status=statusFor?.(row);
     return ["satisfied","unsatisfied","no-minimum"].includes(status)?status:"other";
   };
   const filtered=statusFor && filter ? searched.filter(row=>bucket(row)===filter) : searched;
+  return {searched,filtered,bucket};
+}
+export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption, statusFor, scope, onScopeChange}) {
+  const light = useLightCollege();
+  const [detail,setDetail] = useState(false);
+  const [page,setPage] = useState(0);
+  const [localScope,setLocalScope] = useState({});
+  const {query="",filter=""}=scope ?? localScope;
+  const setScope=onScopeChange ?? setLocalScope;
+  const compare=useCollegeCompare();
+  if (!light || !rows.length) return null;
+  const filters=[["","전체"],["satisfied","충족"],["unsatisfied","미충족"],["no-minimum","최저 없음"],["other","확인 필요"]];
+  const {searched,filtered,bucket}=filterCollegeRows(rows,statusFor,{query,filter});
   const index=Math.min(page, Math.max(0,Math.ceil(filtered.length/countPerPage)-1));
   const first=index*countPerPage;
   const selected=detail && typeof detail==="object" && rows.find(row=>
@@ -225,12 +231,12 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
   if (detail===true) return <div className="ln-college-back no-print"><button type="button" onClick={()=>setDetail(false)}><ArrowLeft size={15}/> {caption} 목록</button></div>;
   return <section className="ln-college no-print" aria-label={caption}>
     <header><b>{caption} <em>{filtered.length.toLocaleString()}건</em></b>
-      {!admission && <input type="search" aria-label="관심 대학 검색" placeholder="대학·학과·전형 검색" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>}
+      {!admission && <input type="search" aria-label="관심 대학 검색" placeholder="대학·학과·전형 검색" value={query} onChange={e=>{setScope({query:e.target.value,filter});setPage(0);}}/>}
       <div className="ln-college-actions"><button type="button" onClick={()=>setDetail(true)}>목록 + 상세</button>{compare.actions}</div>
     </header>
     {statusFor && !compare.grid && <div className="ln-min-filter" role="group" aria-label="수능 최저 모의 판정 필터">
       <b>수능 최저</b>{filters.map(([id,label])=><button key={id} data-kdn-bare type="button" aria-pressed={filter===id}
-        onClick={()=>{setFilter(id);setPage(0);}}>{label} <span>{id?searched.filter(row=>bucket(row)===id).length:searched.length}</span></button>)}
+        onClick={()=>{setScope({query,filter:id});setPage(0);}}>{label} <span>{id?searched.filter(row=>bucket(row)===id).length:searched.length}</span></button>)}
     </div>}
     {compare.grid || <><div className="ln-college-scroll" tabIndex={0} role="region" aria-label={caption+" 표"}>
       <table><thead><tr><th>비교</th><th>대학</th><th>모집단위</th><th>전형</th>

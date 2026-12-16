@@ -6,7 +6,7 @@ import { runSnapshot } from "../lib/snapshot.mjs";
 export default async () => {
   try {
     const { db } = admin();
-    const result = await runSnapshot(db);
+    const result = await runSnapshot(db, { scheduled: true });
     return new Response(JSON.stringify({ ok: true, ...result }), { headers: { "content-type": "application/json" } });
   } catch (error) {
     console.error("snapshot failed", error?.message || error);

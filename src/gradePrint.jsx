@@ -140,8 +140,9 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
     const total = achievement.reduce((t, a) => t + a.count, 0);
     parts.push(`<section style="--c:#006451"><h2>성취도 분포</h2><table style="--h:#e9f5f1"><thead><tr><th>성취도</th>${achievement.map((a, i) => `<th><span class="dot" style="background:${a.label === "미도달" ? "#3d4148" : Q5[i]}"></span>${esc(a.label)}</th>`).join("")}<th>합계</th></tr></thead><tbody><tr><td>인원</td>${achievement.map(a => `<td><b>${a.count}</b></td>`).join("")}<td>${total}</td></tr><tr><td>비율</td>${achievement.map(a => `<td>${total ? ((a.count / total) * 100).toFixed(1) : "0.0"}%</td>`).join("")}<td>100%</td></tr></tbody></table></section>`);
   }
-  if (items.students) {
-    const list = (studentScope === "filtered" ? rows : allRows).filter(row => !row.excluded);
+  // 대화상자를 거치지 않거나 이전 선택이 남아 있어도 조회 0명은 전체 명단으로 확대하지 않는다.
+  if (items.students && rows.some(row => !row.excluded)) {
+    const list = (studentScope === "all" ? allRows : rows).filter(row => !row.excluded);
     const sorted = sortPrintRows(list, studentOrder);
     parts.push(`<section class="long" style="--c:#191f28"><h2>학생 표 · ${sorted.length}명 · ${studentOrder === "rank" ? "석차순" : "학번순"}</h2><table class="students"><thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>${combined ? "환산점수" : "점수"}</th>${combined ? "<th>원점수</th>" : ""}<th>석차</th><th>등급</th>${combined ? "<th>성취도</th>" : ""}</tr></thead><tbody>${sorted.map(row => `<tr><td>${esc(row.classNumber || "-")}</td><td>${esc(row.number || "-")}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "")}</td><td><b>${fmt(scoreOf(row), digits)}</b></td>${combined ? `<td>${esc(row.officialScore ?? "-")}</td>` : ""}<td>${row.rank || "-"}${row.tieCount > 1 ? ` (${row.tieCount})` : ""}</td><td>${row.grade ? `<span class="g" style="background:${gradeHex(row.grade, system)}22;color:#191f28;box-shadow:inset 0 0 0 1px ${gradeHex(row.grade, system)}">${row.grade}</span>` : "-"}</td>${combined ? `<td>${esc(row.achievement || "-")}</td>` : ""}</tr>`).join("")}</tbody></table>${studentScope === "filtered" ? `<p class="note">화면에서 걸러 본 학생만 인쇄했습니다.</p>` : ""}</section>`);
   }
@@ -276,7 +277,8 @@ const readPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)
 
 export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, total }) {
   const [items, setItems] = React.useState(() => readPrefs()?.items || { summary: true, cutoffs: true, histogram: true, classes: true, achievement: true, students: false });
-  const [scope, setScope] = React.useState(() => readPrefs()?.scope || "all");
+  // 새로 연 인쇄창은 항상 현재 조회 범위에서 시작한다.
+  const [scope, setScope] = React.useState("filtered");
   const [order, setOrder] = React.useState(() => (readPrefs()?.order === "rank" ? "rank" : "sid"));
   const firstRef = React.useRef(null);
   const dialogRef = React.useRef(null);
@@ -297,27 +299,38 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
   }, [open, onClose]);
   if (!open) return null;
   const list = PRINT_ITEMS.filter(([key]) => key !== "achievement" || combined);
-  const any = list.some(([key]) => items[key]);
-  const go = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ items, scope, order })); } catch { /* 기억 못 해도 인쇄는 그대로 */ } onPrint(items, filtered ? scope : "all", order); onClose(); };
+  const hasStudents = filtered > 0 && total > 0;
+  const narrowed = hasStudents && filtered < total;
+  const selected = { ...items, students: hasStudents && !!items.students };
+  const any = list.some(([key]) => selected[key]);
+  const go = () => {
+    if (!any) return;
+    try { localStorage.setItem(PREF_KEY, JSON.stringify({ items, order })); } catch { /* 기억 못 해도 인쇄는 그대로 */ }
+    onPrint(selected, narrowed ? scope : hasStudents ? "all" : "filtered", order);
+    onClose();
+  };
   return <div className="kpd-back" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="kpd" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="kpd-title">
       <div className="kpd-head"><b id="kpd-title"><Printer size={17} aria-hidden="true" /> 인쇄할 항목</b><button type="button" data-kdn-bare className="kpd-x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
       <div className="kpd-list">
-        {list.map(([key, label], index) => <label key={key} className={items[key] ? "is-on" : ""}>
-          <input ref={index === 0 ? firstRef : undefined} type="checkbox" checked={!!items[key]} onChange={event => setItems(current => ({ ...current, [key]: event.target.checked }))} />
-          <span>{label}</span>
+        {list.map(([key, label], index) => <label key={key} className={selected[key] ? "is-on" : ""}>
+          <input ref={index === 0 ? firstRef : undefined} type="checkbox" checked={!!selected[key]}
+            disabled={key === "students" && !hasStudents}
+            onChange={event => setItems(current => ({ ...current, [key]: event.target.checked }))} />
+          <span>{label}{key === "students" && !hasStudents && " · 조회 0명"}</span>
         </label>)}
       </div>
-      {items.students && filtered > 0 && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 범위">
+      {!hasStudents && <p role="status" style={{ margin: "0 16px 8px", fontSize: 13 }}>조회 조건에 맞는 학생이 없어 학생 표를 제외합니다. 통계는 전체 기준입니다.</p>}
+      {selected.students && narrowed && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 범위">
         <span>학생 표</span>
         <button type="button" data-kdn-bare role="radio" aria-checked={scope === "all"} className={scope === "all" ? "is-on" : ""} onClick={() => setScope("all")}>전체 {total}명</button>
         <button type="button" data-kdn-bare role="radio" aria-checked={scope === "filtered"} className={scope === "filtered" ? "is-on" : ""} onClick={() => setScope("filtered")}>걸러 본 {filtered}명</button>
       </div>}
-      {items.students && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 순서">
+      {selected.students && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 순서">
         <span>학생 순서</span>
         {[["sid", "학번순"], ["rank", "석차순"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare role="radio" aria-checked={order === key} className={order === key ? "is-on" : ""} onClick={() => setOrder(key)}>{label}</button>)}
       </div>}
-      {items.students && filtered > 0 && <p style={{ margin: "0 16px 8px", fontSize: 13 }}>학생 표에만 선택 범위가 적용됩니다. 요약과 분포는 전체 기준입니다.</p>}
+      {selected.students && narrowed && <p style={{ margin: "0 16px 8px", fontSize: 13 }}>학생 표에만 선택 범위가 적용됩니다. 요약과 분포는 전체 기준입니다.</p>}
       <p style={{ margin: "0 16px 8px", fontSize: 13 }}>인쇄 창에서 ‘PDF로 저장’을 선택하면 파일로 저장됩니다.</p>
       <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄 / PDF 저장</button></div>
     </div>

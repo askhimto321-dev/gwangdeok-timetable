@@ -57,7 +57,7 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
       <section className="ln-home-box ln-home-classes">
         <div className="ln-home-title"><h2>{selected ? (state.kind==="weekend" ? "월요일" : "오늘")+" 시간표" : "학급 시간표"}</h2>
           {selected && <select value={selected} onChange={e=>choose(e.target.value)} aria-label="시간표 학급">{groups.map(key=><option key={key} value={key}>{grade}학년 {key}반</option>)}</select>}
-          {route("timetable") && <button onClick={route("timetable").onClick}>시간표 열기 <ArrowUpRight size={15}/></button>}
+          {route("timetable") && <button onClick={selected ? () => schoolDay.openClass(selected) : route("timetable").onClick}>시간표 열기 <ArrowUpRight size={15}/></button>}
         </div>
         {selected ? <table aria-label={grade+"학년 "+selected+"반 "+weekday+"요일 학급 시간표"}>
           <colgroup><col/><col/><col/><col/></colgroup>

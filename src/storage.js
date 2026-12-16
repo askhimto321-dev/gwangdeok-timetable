@@ -96,7 +96,7 @@ async function removeChunkBatch(key, manifest) {
 const BACKUP_INTERVAL_MS = 30 * 60 * 1000;
 const BACKUP_SKIP = /^(__|kd_tgw_presence)/;
 const backupIndexId = key => `__bkindex__${key}`;
-const BACKUP_KEYS_DOC = "__bkkeys__";
+const BACKUP_KEYS_DOC = "__bkkeys__v2";
 const lastBackupAt = new Map();
 
 function parseList(snap, label, valid) {
@@ -192,9 +192,15 @@ export async function readBackup(key, entry) {
 // 목록: [{ id: 'YYYYMMDD-HHmm', at, keys: [{ key, bytes, chunked, chunks, batchId, updatedAt }] }] (최근 것부터)
 export async function listSnapshots() {
   await ensureStorageIdentity();
-  const snap = await withTimeout(getDoc(doc(db, COLLECTION, "__snapindex__")), 15000, "스냅샷 목록 읽기");
-  return parseList(snap, "스냅샷 목록", item => typeof item?.id === "string" && Array.isArray(item.keys)
-    && item.keys.every(k => typeof k?.key === "string" && !!k.key)).sort((a, b) => b.id.localeCompare(a.id));
+  const snap = await withTimeout(getDoc(doc(db, COLLECTION, "__snapindex__v2")), 15000, "스냅샷 목록 읽기");
+  const list = parseList(snap, "스냅샷 목록", item => /^\d{8}-\d{4}-\d{5}-[a-f0-9]{12}$/.test(item?.id) &&
+    Number.isFinite(Date.parse(item.at)) && Number.isSafeInteger(item.count) && item.count > 0);
+  return Promise.all(list.sort((a, b) => b.id.localeCompare(a.id)).map(async item => {
+    const meta = await withTimeout(getDoc(doc(db, COLLECTION, `__snapmeta__${item.id}`)), 15000, "스냅샷 자료 목록 읽기");
+    const keys = parseList(meta, "스냅샷 자료 목록", k => typeof k?.key === "string" && !!k.key);
+    if (keys.length !== item.count) throw new Error("스냅샷 자료 개수가 일치하지 않습니다.");
+    return { ...item, keys };
+  }));
 }
 const snapDocId = (snapId, key) => `__snap__${snapId}__${key}`;
 export async function readSnapshotValue(snapId, meta) {

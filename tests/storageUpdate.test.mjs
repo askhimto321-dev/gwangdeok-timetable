@@ -13,7 +13,7 @@ const FAKE = {
     const snapOf = id => { const hit = store.get(id); return { exists: () => !!hit, data: () => structuredClone(hit?.data) }; };
     const put = (id, data) => store.set(id, { data: structuredClone(data), v: (store.get(id)?.v || 0) + 1 });
     export const initializeFirestore = () => ({});
-    export const doc = (db, col, id) => id;
+    export const doc = (db, col, id) => { if (/^__.*__$/.test(id)) throw new Error("예약된 문서 이름"); return id; };
     export const getDoc = async id => snapOf(id);
     export const setDoc = async (id, data) => { if (hooks.failSet?.(id)) throw new Error("끊김"); put(id, data); };
     export const deleteDoc = async id => { store.delete(id); };
@@ -35,7 +35,7 @@ const out = await build({ entryPoints: ["src/storage.js"], bundle: true, write: 
   b.onResolve({ filter: /^firebase\// }, a => ({ path: a.path, namespace: "fake" }));
   b.onLoad({ filter: /.*/, namespace: "fake" }, a => ({ contents: FAKE[a.path] }));
 } }] });
-const { readStorage, updateStorage, writeStorage, listBackups, listBackupKeys, readBackup, restoreBackup, restoreSnapshotKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { readStorage, updateStorage, writeStorage, listBackups, listBackupKeys, listSnapshots, readBackup, restoreBackup, restoreSnapshotKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 const big = (tag, kb) => tag + "가".repeat(Math.round(kb * 1024 / 3));
 const chunksOf = key => [...docs.keys()].filter(id => id.startsWith(`${key}__chunk__`));
@@ -168,4 +168,34 @@ test("같은 원본을 동시에 교체해도 백업된 조각을 지우지 않�
   await Promise.all([writeStorage(key, { v: 1 }), writeStorage(key, { v: 2 })]);
   const [entry] = await listBackups(key);
   assert.deepEqual(await readBackup(key, entry), source);
+});
+
+test("서버에서 만든 분할 스냅샷을 화면에서 열고 이전 값도 보관한다", async () => {
+  const {runSnapshot} = await import("../netlify/lib/snapshot.mjs");
+  const key = "kd_example_sync";
+  const before = {body:big("backup", 710)};
+  await writeStorage(key,before);
+  const ref = id => ({id, exists:docs.has(id), data:()=>docs.get(id)?.data});
+  const put = async (doc, data) => docs.set(doc.id,{v:1,data});
+  const col = {
+    doc: id => { assert.doesNotMatch(id,/^__.*__$/); return ref(id); },
+    where: (_,op,bound) => ({get:async()=>({docs:[...docs.keys()].filter(k=>k.startsWith(key)&&(op === "<" ? k<bound : k>=bound)).map(ref)})}),
+  };
+  const db = {
+    collection:()=>col,
+    bulkWriter:()=>({set:put,close:async()=>{}}),
+    runTransaction:fn=>fn({get:doc=>ref(doc.id),set:put}),
+  };
+  const {snapId} = await runSnapshot(db,{scheduled:true});
+  const [item] = await listSnapshots();
+  assert.equal(item.id,snapId);
+  assert.equal(item.scheduled,true);
+  assert.equal(item.keys[0].key,key);
+  await writeStorage(key,{body:"new"});
+  assert.ok((await listBackupKeys()).includes(key));
+  assert.equal((await restoreSnapshotKey(snapId,item.keys[0])).ok,true);
+  assert.ok((await readStorage(key,{})).body===before.body);
+  assert.equal((await readBackup(key,(await listBackups(key))[0])).body,"new");
+  docs.delete("__snapmeta__"+snapId);
+  await assert.rejects(listSnapshots(),/개수/);
 });

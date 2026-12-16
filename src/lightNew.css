@@ -257,3 +257,22 @@ html[data-kd-theme="light-new"] .kdl .kd-signup-link b {color:#006651}
   html[data-kd-theme="light-new"] .kdr-rail .kdr-group+.kdr-group {margin-top:5px;padding-top:5px}
   html[data-kd-theme="light-new"] .kdr-rail .kdr-h {margin-bottom:2px}
 }
+
+/* 글자 크기 확대 후 실제로 남은 폭에 따라 보조 메뉴를 축약합니다. */
+@media screen and (min-width:761px) {
+  html[data-kd-theme="light-new"] .kdn-top-nav {container: schoolnav / inline-size}
+  @container schoolnav (max-width:1500px) {
+    .kdn-nav-actions .kdn-nav-label, .kdn-nav-find kbd {display:none!important}
+    .kdn-nav-find {min-width:0!important}
+  }
+  @container schoolnav (max-width:1230px) {
+    .kdn-nav-actions .kdn-mode-long, .kdn-nav-find span {display:none!important}
+    html[data-kd-theme="light-new"] .kdn-top-nav .kdn-nav-inner {padding-inline:12px!important;gap:10px!important}
+    .kdn-top-nav .kdn-nav-actions {gap:5px!important}
+    html[data-kd-theme="light-new"] .kdn-top-nav .kdn-nav-tabs>button {padding-inline:8px!important}
+  }
+  @container schoolnav (max-width:1010px) {
+    html[data-kd-theme="light-new"] .kdn-top-nav .kdn-nav-tabs>button {padding-inline:5px!important}
+    html[data-kd-theme="light-new"] .kdn-top-nav .kd-as-btn {font-size:0!important;gap:0!important;padding-inline:9px!important}
+  }
+}

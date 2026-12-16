@@ -47,7 +47,7 @@ export function CounselDesk({ sid, identity, roster, onSelect, records, notes, s
     requestAnimationFrame(()=>{if(!area.isConnected) return;area.focus();area.setSelectionRange(start+changed.length-markers.length,start+changed.length-markers.length)});
   }
   function choose(id) {
-    if (sid!==id && (!pending || window.confirm("작성 중인 상담 기록을 저장하지 않고 학생을 바꿀까요?"))) onSelect(id);
+    if (sid!==id && (!pending || window.confirm("학생을 바꿀까요? 작성 중인 내용은 이 화면에서만 임시로 유지됩니다."))) onSelect(id);
   }
   const interests=survey?.answers?.interests || survey?.answers?.topChoice;
   return <section className="v7-notes no-print">
