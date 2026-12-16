@@ -112,7 +112,7 @@ export default function InstallPrompt() {
 }
 
 const INSTALL_CSS = `
-.kd-ins{position:fixed;inset:0;z-index:110;display:flex;align-items:flex-end;justify-content:center}
+.kd-ins{position:fixed;inset:0;z-index:140;display:flex;align-items:flex-end;justify-content:center}
 .kd-ins-back{position:absolute;inset:0;background:rgba(10,14,22,.5);animation:kdInsFade .25s ease-out}
 .kd-ins-sheet{position:relative;width:100%;max-width:440px;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:20px 18px 12px;border-radius:22px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2430);box-shadow:0 24px 60px rgba(10,14,22,.35);display:grid;gap:12px;animation:kdInsUp .32s cubic-bezier(.2,.8,.2,1)}
 @keyframes kdInsUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}

@@ -113,7 +113,19 @@ function RecipientPicker({ recipients, value, onChange }) {
   </div>;
 }
 
+// 창이 떠 있는 동안 Esc로 닫기(한글 조합 중에 누른 Esc는 조합 취소라 넘겨요)
+function useEscClose(active, onClose) {
+  const ref = React.useRef(onClose); ref.current = onClose;
+  React.useEffect(() => {
+    if (!active) return undefined;
+    const onKey = event => { if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) ref.current?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active]);
+}
+
 function ItemForm({ form, setForm, isNew, assignMode, recipients, owner, ownerName, busy, onSave, onDelete, onClose }) {
+  useEscClose(true, onClose);
   const [linkDraft, setLinkDraft] = React.useState("");
   const [uploading, setUploading] = React.useState(false);
   const [fileError, setFileError] = React.useState("");
@@ -184,8 +196,9 @@ export function PlannerReminders({ owner, onOpen }) {
       new Notification("KDTIME 오늘 할 일", { body: `${pending[0].title}${pending.length > 1 ? ` 외 ${pending.length - 1}건` : ""}`, tag: "kd-planner" });
     } catch { /* 화면 창으로도 보입니다 */ }
   }, [all, owner, today, todays]);
-  if (!owner || !all) return null;
   const closePopup = () => { const next = [...seen, ...popups.map(item => item.occKey)]; setSeen(next); try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* ignore */ } };
+  useEscClose(!!owner && popups.length > 0, closePopup);
+  if (!owner || !all) return null;
   const toggleDock = () => setOpen(value => { try { localStorage.setItem("kd_planner_dock_open", value ? "0" : "1"); } catch { /* ignore */ } return !value; });
   const pending = todays.filter(item => !item.done).length;
   return <>

@@ -1849,9 +1849,11 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
   </div>;
 }
 
+// 빠른 찾기에서 정한 탭은 한 번만 열어요(화면을 나갔다 와도 다시 그 탭으로 끌려가지 않게)
+let usedTabRequest = 0;
 // 점검 탭: 기재 점검 | 동아리 찾기
 // ── 바깥 틀 ─────────────────────────────────────────────────────────────────
-export default function RecordWriter({ readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null }) {
+export default function RecordWriter({ readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null, tabRequest = null }) {
   const year = schoolYearOf();
   const by = actor?.name || teacher?.name || "";
   const homeroomGrade = String(teacher?.roleGrade || teacher?.homeroomGrade || grade);
@@ -1877,6 +1879,7 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
   const canHomeroom = isAdmin || !!teacher?.homeroomClass;
   const tabs = [canHomeroom && ["homeroom", "학급담임", "자율·자치 · 진로 · 행발"], ["subject", "교과담임", "반·분반별 과세특"], ["check", "점검", "엑셀로 한 번에 점검"], ["volunteer", "봉사활동", "확인서로 학생별 점검"], ["club", "동아리", "동아리 · 지도교사"], ["grade", "학년 자료", legacy ? "행사 세특 · 활동 배정 · 소감문" : "행사 세특 · 반별 확인"]].filter(Boolean);
   const [tab, setTab] = useState(() => { try { const raw = localStorage.getItem("kd_rec_tab_v1"); const saved = raw === "events" || raw === "legacy" ? "grade" : raw; return tabs.some(t => t[0] === saved) ? saved : tabs[0][0]; } catch { return tabs[0][0]; } });
+  useEffect(() => { if (!tabRequest?.recordTab || tabRequest.at === usedTabRequest) return; usedTabRequest = tabRequest.at; if (tabs.some(t => t[0] === tabRequest.recordTab)) setTab(tabRequest.recordTab); }, [tabRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState("student"); // 들어올 때는 늘 학생별 보기로 시작
   const [lastScope, setLastScope] = useState(""); // 점검 탭 기본 반: 마지막으로 연 담임 반 또는 과목·반
   const checkScopes = useMemo(() => [

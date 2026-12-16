@@ -346,9 +346,10 @@ test("파일 수정본 짝짓기: 활동·학생으로 먼저, 다음 쪽 번호
     { id: "n4", page: 4, content: "새 활동", rows: [row(8)] },
   ];
   const { pairs, addOnly, dropOld } = planFileFix(olds, news);
-  assert.deepEqual([...pairs].map(([k, v]) => [k, v.id]), [["n1", "o1"], ["n2", "o2"], ["n3", "o3"]]);
-  assert.deepEqual(addOnly.map(f => f.id), ["n4"]);
-  assert.deepEqual(dropOld.map(f => f.id), []);
+  assert.deepEqual([...pairs].map(([k, v]) => [k, v.id]), [["n1", "o1"], ["n2", "o2"]]);
+  // 쪽 번호만 같고 활동도 학생도 다르면 다른 확인서예요
+  assert.deepEqual(addOnly.map(f => f.id), ["n3", "n4"]);
+  assert.deepEqual(dropOld.map(f => f.id), ["o3"]);
 });
 
 test("수정본을 다 읽지 못했으면 기존 확인서를 지우지 않게 까닭을 알림", async () => {
@@ -359,4 +360,37 @@ test("수정본을 다 읽지 못했으면 기존 확인서를 지우지 않게 
   assert.equal(unreadReason({ done: true, stopped: true, failed: [] }), "읽기가 중간에 멈춰");
   assert.equal(unreadReason({ done: false }), "읽기가 중간에 멈춰");
   assert.equal(unreadReason(null), "읽기가 중간에 멈춰");
+});
+
+test("쪽 번호 짝: 활동명이 비슷하거나 같은 학생이 있을 때, 또는 못 읽어 비교할 수 없을 때", async () => {
+  const { planFileFix } = await import("../src/volunteerOcr.js");
+  const row = no => ({ grade: 2, cls: 1, no, name: `학생${no}`, hours: 2 });
+  const old = { id: "o", page: 1, content: "도서관 정리", rows: [row(1), row(2), row(3), row(4)] };
+  const pairOf = nf => planFileFix([old], [{ id: "n", page: 1, ...nf }]).pairs.get("n")?.id;
+  assert.equal(pairOf({ content: "급식 도우미", rows: [row(1), row(8), row(9), row(10)] }), "o"); // 활동명을 고친 수정본
+  assert.equal(pairOf({ content: "도서관 정리", rows: [row(8)] }), "o"); // 학생을 고친 수정본
+  assert.equal(pairOf({ content: "", rows: [] }), "o");
+  assert.equal(pairOf({ content: "급식 도우미", rows: [row(8)] }), undefined);
+});
+
+test("읽는 동안 다른 선생님이 고치고 확인한 것은 다시 읽기에도 그대로", async () => {
+  const { applyFormChanges, applyReread } = await import("../src/volunteerOcr.js");
+  const row = (no, more = {}) => ({ grade: 2, cls: 1, no, name: `학생${no}`, hours: 2, ...more });
+  const rec = { content: "도서관 정리", start: "2026-09-01", end: "", place: "", file: "a.pdf", page: 1, pdfKey: "k", preview: "사진", rows: [row(1, { crop: "c1" }), row(2, { crop: "c2" })] };
+  // 읽기 시작할 때는 hours 2였지만 저장할 때 보니 다른 선생님이 4로 고치고 메모를 남긴 상태
+  const latest = [{ id: "f", content: "도서관 정리", start: "2026-09-01", issue: { text: "메모" }, rows: [row(1, { hours: 4, edited: true }), row(2)] }, { id: "g", rows: [] }];
+  let imgs;
+  const next = applyFormChanges(latest, new Map([["f", { build: cur => { const r = applyReread(cur, rec); imgs = r.imgs; return r.form; } }]]));
+  assert.deepEqual(next[0].rows.map(r => r.hours), [4, 2]);
+  assert.equal(next[0].issue.text, "메모");
+  assert.equal(next[0].pdfKey, "k");
+  assert.ok(next[0].rows.every(r => !("crop" in r)));
+  assert.deepEqual(imgs, { preview: "사진", rows: { 0: "c1", 1: "c2" } });
+  assert.equal(next[1], latest[1]);
+});
+
+test("바꾸려던 확인서를 그사이 다른 선생님이 지웠으면 수정본을 새로 넣음", async () => {
+  const { applyFormChanges } = await import("../src/volunteerOcr.js");
+  const changes = new Map([["gone", { build: f => f, lost: { id: "gone", content: "수정본" } }], ["none", { build: f => f }]]);
+  assert.deepEqual(applyFormChanges([{ id: "a" }], changes).map(f => f.id), ["a", "gone"]);
 });

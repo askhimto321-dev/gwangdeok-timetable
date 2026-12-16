@@ -1823,10 +1823,9 @@ const SHARED_NEW_CSS = `
   .admission-case-ui .admission-case-print-control select{min-width:88px;font-size:13px!important;padding-right:22px!important}
   .admission-case-ui .admission-case-print-control .admission-case-print-button{flex:none;width:auto!important;white-space:nowrap;font-size:12.5px!important}
   .admission-case-ui .admission-case-compact-control>span,.admission-case-ui .admission-case-compact-control label>span{font-size:11.5px!important}
-  body{padding-bottom:120px}
+  .kdn-app .kdr-page{padding-bottom:0!important} /* 아래 여백은 .kdn-app 한 곳에서만(오른쪽 아래 + 버튼 자리) */
   .kd-history-edge{top:auto!important;bottom:20px!important;transform:none!important;width:40px!important;height:40px!important;border-radius:999px!important;box-shadow:0 4px 14px rgba(20,24,33,.12)}
   .kd-history-edge-left{left:18px!important}.kd-history-edge-right{left:64px!important;right:auto!important}
-  @media print{body{padding-bottom:0}}
   .kdn-tz{display:grid;gap:14px}
   .kdn-tz-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 22px;border-radius:20px;background:radial-gradient(420px 160px at 100% 0%,rgba(226,83,26,.35),transparent),linear-gradient(160deg,#17181d,#2a221c);color:#f4f1ea}
   .kdn-tz-hero .av{width:46px;height:46px;border-radius:14px;background:#e2531a;color:#fff;display:grid;place-items:center;flex:none}

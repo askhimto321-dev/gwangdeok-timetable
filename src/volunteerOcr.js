@@ -680,7 +680,9 @@ export function planFileFix(olds, news) {
   const pairs = new Map(); const taken = new Set();
   const overlap = (a, b) => { const x = stuOf(a), y = stuOf(b); if (!x.size || !y.size) return false; let hit = 0; y.forEach(k => { if (x.has(k)) hit++; }); return hit >= Math.ceil(Math.min(x.size, y.size) / 2); };
   (news || []).forEach(nf => { const o = (olds || []).find(o => !taken.has(o.id) && similar(o.content, nf.content) >= 0.6 && overlap(o, nf)); if (o) { pairs.set(nf.id, o); taken.add(o.id); } });
-  (news || []).forEach(nf => { if (pairs.has(nf.id) || !nf.page) return; const o = (olds || []).find(o => !taken.has(o.id) && o.page === nf.page); if (o) { pairs.set(nf.id, o); taken.add(o.id); } });
+  // 쪽 번호로 짝지을 때도 활동명이 비슷하거나 같은 학생이 있어야 해요(한쪽을 못 읽어 비교할 수 없으면 쪽 번호를 믿어요)
+  const related = (a, b) => { const x = stuOf(a), y = stuOf(b); if ((!a.content || !b.content) && (!x.size || !y.size)) return true; return (!!a.content && !!b.content && similar(a.content, b.content) >= 0.5) || [...y].some(k => x.has(k)); };
+  (news || []).forEach(nf => { if (pairs.has(nf.id) || !nf.page) return; const o = (olds || []).find(o => !taken.has(o.id) && o.page === nf.page && related(o, nf)); if (o) { pairs.set(nf.id, o); taken.add(o.id); } });
   return { pairs, addOnly: (news || []).filter(nf => !pairs.has(nf.id)), dropOld: (olds || []).filter(o => !taken.has(o.id)) };
 }
 
@@ -703,6 +705,23 @@ export function mergeReread(saved, rec) {
   keep.forEach((r, i) => { if (!used.has(i)) rows.push(r); });
   const head = saved.edited ? {} : { content: rec.content || saved.content, start: rec.start || saved.start, end: rec.end ?? saved.end, place: rec.place || saved.place };
   return { form: { ...saved, ...head, rows, rereadAt: Date.now() }, rowMap };
+}
+
+// 다시 읽은 쪽(rec)을 저장된 확인서에 합친 확인서와 줄 사진. 저장하는 순간의 최신 확인서(saved)로 불러야
+// 읽는 동안 다른 선생님이 고치거나 확인한 줄·오류 메모가 되돌아가지 않아요. imgs: 새 사진이 없으면 null
+export function applyReread(saved, rec) {
+  const { form, rowMap } = mergeReread(saved, rec);
+  const rows = {};
+  form.rows.forEach((r, i) => { const ni = rowMap[i]; const crop = ni != null ? rec.rows[ni]?.crop : null; if (crop) rows[i] = crop; });
+  const imgs = rec.preview || Object.keys(rows).length ? { preview: rec.preview || "", rows } : null;
+  return { form: { ...form, hasImg: !!imgs || !!saved.hasImg, pdfKey: rec.pdfKey || saved.pdfKey || "", file: rec.file || saved.file, page: rec.page || saved.page }, imgs };
+}
+
+// 확인서 바꾸기: changes는 Map(id → { build(최신 확인서), lost }). 그사이 다른 선생님이 그 확인서를 지웠으면 lost를 새로 넣어요
+export function applyFormChanges(forms, changes) {
+  const seen = new Set();
+  const next = (forms || []).map(f => { const c = changes.get(f.id); if (!c) return f; seen.add(f.id); return c.build(f); });
+  return [...next, ...[...changes].filter(([id, c]) => !seen.has(id) && c.lost).map(([, c]) => c.lost)];
 }
 
 // 이어지는 명단 쪽 찾기(선 어둡기를 바꿔 다시)
