@@ -1702,11 +1702,11 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
 
   // 항목을 골라 인쇄: 화면을 그대로 찍지 않고 인쇄 전용 밝은 시트(요약·등급컷·분포·반별·성취도·학생 표)를 만들어 뽑아요
-  const printResult = (items, scope) => {
+  const printResult = (items, scope, order) => {
     const scoreOf = activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score;
     const viewTitle = activeView === "combined" ? "학기말 성적" : (selectedWritten?.title || "지필평가");
     printHtml(buildGradePrintHtml({ items, subject: context?.subject, viewTitle, rows: filteredRows, allRows: eligibleActiveRows, scoreOf, cutoffs: gradeDistribution, system: settings.gradeSystem,
-      maxScore: activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100), combined: activeView === "combined", achievement: achievementDistribution, studentScope: scope }), `${context?.subject || "성적"} 인쇄`);
+      maxScore: activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100), combined: activeView === "combined", achievement: achievementDistribution, studentScope: scope, studentOrder: order }), `${context?.subject || "성적"} 인쇄`);
   };
 
   const resetWorkspace = () => {

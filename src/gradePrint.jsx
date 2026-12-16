@@ -2,6 +2,7 @@
 // 화면 스타일(다크 모드 포함)을 가져가지 않고, 인쇄 전용 밝은 스타일만 써서 어느 화면에서 눌러도 같은 모양이 나옵니다.
 import React from "react";
 import { Printer, X } from "lucide-react";
+import { sortPrintRows } from "./gradePrintOrder.js";
 
 const Q5 = ["#d15c56", "#e18344", "#e1b850", "#42a878", "#4682cc"];
 const N9 = ["#bc484b", "#d15d4d", "#df7940", "#e49839", "#deba50", "#8fb763", "#3da97b", "#0099ae", "#407bc5"];
@@ -72,7 +73,9 @@ function histogramSvg(points, cutoffs, system, maxScore, average) {
   return `${out}</svg>`;
 }
 
-const CSS = `@page{size:A4 portrait;margin:12mm 11mm}
+// 여백은 문서 안(바깥 표의 좌우 안쪽 여백 + 쪽마다 되풀이되는 빈 머리·꼬리 줄)에 둡니다.
+// @page 여백에 맡기면 인쇄 창에서 여백을 '없음'으로 두었을 때 양옆이 종이 끝에 붙어 잘려요.
+const CSS = `@page{size:A4 portrait;margin:0}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:#191f28;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:11pt;line-height:1.45}
@@ -81,7 +84,7 @@ header h1{margin:0;font-size:16pt;font-weight:800;letter-spacing:-.01em}
 header p{margin:2px 0 0;font-size:10pt;color:#4e5968}
 header time{font-size:9.5pt;color:#6b7684;font-variant-numeric:tabular-nums}
 section{margin:0 0 7px;break-inside:avoid}
-section.long{break-inside:auto;break-before:page}
+section.long{break-inside:auto}section+section.long{break-before:page}
 h2{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:11.5pt;font-weight:800}
 .avgkey{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:9.5pt;font-weight:600;color:#4e5968}.avgkey i{width:18px;border-top:2px dashed #c2410c}.avgkey b{color:#c2410c;font-weight:800}
 h2::before{content:"";width:4px;height:13px;border-radius:2px;background:var(--c,#c2410c)}
@@ -90,6 +93,8 @@ th,td{border:1px solid #c9d0db;padding:2px 6px;text-align:center;vertical-align:
 th{font-weight:700;font-size:9.5pt;background:var(--h,#f3f5f8)}
 td{font-size:9.5pt}
 thead{display:table-header-group}tr{break-inside:avoid}
+.sheet>thead>tr>td,.sheet>tbody>tr>td,.sheet>tfoot>tr>td{border:0;padding:0 11mm;text-align:left;vertical-align:top;font-size:inherit}
+.sheet>thead>tr>td{height:12mm}.sheet>tfoot>tr>td{height:10mm}.sheet>tfoot{display:table-footer-group}.sheet>tbody>tr{break-inside:auto}
 .kpi th{width:16.6%}.kpi td{font-size:12pt;font-weight:800}
 .dot{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;vertical-align:1px}
 .mean{display:flex;align-items:center;gap:6px}.mean i{flex:1;height:8px;border-radius:4px;background:#eef0f3;position:relative;overflow:hidden}.mean i b{position:absolute;left:0;top:0;bottom:0;background:#2457c5;border-radius:4px}.mean span{min-width:38px;text-align:right;font-weight:700}
@@ -99,7 +104,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
 .students tbody tr:nth-child(even) td{background:#fafbfc}
 .note{margin:4px 0 0;font-size:9pt;color:#6b7684}`;
 
-export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, scoreOf, cutoffs, system, maxScore, combined, achievement, studentScope }) {
+export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, scoreOf, cutoffs, system, maxScore, combined, achievement, studentScope, studentOrder = "sid" }) {
   const scored = allRows.map(row => ({ row, score: scoreOf(row), grade: row.grade })).filter(p => Number.isFinite(p.score));
   const st = statsOf(scored.map(p => p.score));
   const digits = combined ? 2 : 1;
@@ -125,11 +130,11 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   }
   if (items.students) {
     const list = (studentScope === "filtered" ? rows : allRows).filter(row => !row.excluded);
-    const sorted = studentScope === "filtered" ? list : [...list].sort((a, b) => (Number(a.classNumber) || 99) - (Number(b.classNumber) || 99) || (Number(a.number) || 99) - (Number(b.number) || 99));
-    parts.push(`<section class="long" style="--c:#191f28"><h2>학생 표 · ${sorted.length}명</h2><table class="students"><thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>${combined ? "환산점수" : "점수"}</th>${combined ? "<th>원점수</th>" : ""}<th>석차</th><th>등급</th>${combined ? "<th>성취도</th>" : ""}</tr></thead><tbody>${sorted.map(row => `<tr><td>${esc(row.classNumber || "-")}</td><td>${esc(row.number || "-")}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "")}</td><td><b>${fmt(scoreOf(row), digits)}</b></td>${combined ? `<td>${esc(row.officialScore ?? "-")}</td>` : ""}<td>${row.rank || "-"}${row.tieCount > 1 ? ` (${row.tieCount})` : ""}</td><td>${row.grade ? `<span class="g" style="background:${gradeHex(row.grade, system)}22;color:#191f28;box-shadow:inset 0 0 0 1px ${gradeHex(row.grade, system)}">${row.grade}</span>` : "-"}</td>${combined ? `<td>${esc(row.achievement || "-")}</td>` : ""}</tr>`).join("")}</tbody></table>${studentScope === "filtered" ? `<p class="note">화면에서 걸러 본 학생만 인쇄했습니다.</p>` : ""}</section>`);
+    const sorted = sortPrintRows(list, studentOrder);
+    parts.push(`<section class="long" style="--c:#191f28"><h2>학생 표 · ${sorted.length}명 · ${studentOrder === "rank" ? "석차순" : "학번순"}</h2><table class="students"><thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>${combined ? "환산점수" : "점수"}</th>${combined ? "<th>원점수</th>" : ""}<th>석차</th><th>등급</th>${combined ? "<th>성취도</th>" : ""}</tr></thead><tbody>${sorted.map(row => `<tr><td>${esc(row.classNumber || "-")}</td><td>${esc(row.number || "-")}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "")}</td><td><b>${fmt(scoreOf(row), digits)}</b></td>${combined ? `<td>${esc(row.officialScore ?? "-")}</td>` : ""}<td>${row.rank || "-"}${row.tieCount > 1 ? ` (${row.tieCount})` : ""}</td><td>${row.grade ? `<span class="g" style="background:${gradeHex(row.grade, system)}22;color:#191f28;box-shadow:inset 0 0 0 1px ${gradeHex(row.grade, system)}">${row.grade}</span>` : "-"}</td>${combined ? `<td>${esc(row.achievement || "-")}</td>` : ""}</tr>`).join("")}</tbody></table>${studentScope === "filtered" ? `<p class="note">화면에서 걸러 본 학생만 인쇄했습니다.</p>` : ""}</section>`);
   }
   const title = `${subject || "과목"} · ${viewTitle}`;
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 성적</title><style>${CSS}</style></head><body><header><div><h1>${esc(subject || "과목")} 성적 결과</h1><p>${esc(viewTitle)} · 산출 ${st.count}명</p></div><time>${stamp} 출력</time></header>${parts.join("") || "<p>인쇄할 항목을 골라 주세요.</p>"}</body></html>`;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 성적</title><style>${CSS}</style></head><body><table class="sheet"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td><header><div><h1>${esc(subject || "과목")} 성적 결과</h1><p>${esc(viewTitle)} · 산출 ${st.count}명</p></div><time>${stamp} 출력</time></header>${parts.join("") || "<p>인쇄할 항목을 골라 주세요.</p>"}</td></tr></tbody></table></body></html>`;
 }
 
 export function printHtml(html, title = "성적 인쇄") {
@@ -149,6 +154,7 @@ const readPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)
 export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, total }) {
   const [items, setItems] = React.useState(() => readPrefs()?.items || { summary: true, cutoffs: true, histogram: true, classes: true, achievement: true, students: false });
   const [scope, setScope] = React.useState(() => readPrefs()?.scope || "all");
+  const [order, setOrder] = React.useState(() => (readPrefs()?.order === "rank" ? "rank" : "sid"));
   const firstRef = React.useRef(null);
   React.useEffect(() => {
     if (!open) return undefined;
@@ -160,7 +166,7 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
   if (!open) return null;
   const list = PRINT_ITEMS.filter(([key]) => key !== "achievement" || combined);
   const any = list.some(([key]) => items[key]);
-  const go = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ items, scope })); } catch { /* 기억 못 해도 인쇄는 그대로 */ } onPrint(items, scope); onClose(); };
+  const go = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ items, scope, order })); } catch { /* 기억 못 해도 인쇄는 그대로 */ } onPrint(items, scope, order); onClose(); };
   return <div className="kpd-back" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="kpd" role="dialog" aria-modal="true" aria-labelledby="kpd-title">
       <div className="kpd-head"><b id="kpd-title"><Printer size={17} aria-hidden="true" /> 인쇄할 항목</b><button type="button" data-kdn-bare className="kpd-x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
@@ -174,6 +180,10 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
         <span>학생 표</span>
         <button type="button" data-kdn-bare role="radio" aria-checked={scope === "all"} className={scope === "all" ? "is-on" : ""} onClick={() => setScope("all")}>전체 {total}명</button>
         <button type="button" data-kdn-bare role="radio" aria-checked={scope === "filtered"} className={scope === "filtered" ? "is-on" : ""} onClick={() => setScope("filtered")}>걸러 본 {filtered}명</button>
+      </div>}
+      {items.students && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 순서">
+        <span>학생 순서</span>
+        {[["sid", "학번순"], ["rank", "석차순"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare role="radio" aria-checked={order === key} className={order === key ? "is-on" : ""} onClick={() => setOrder(key)}>{label}</button>)}
       </div>}
       <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button></div>
     </div>
