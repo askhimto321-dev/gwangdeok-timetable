@@ -593,7 +593,11 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
       & th.ln-name {white-space:normal;overflow-wrap:anywhere;word-break:keep-all;max-width:8em}
       & tbody[data-current=true] th {background:#e0f2ec;color:#005849}
       & tbody[data-current=true] .ln-sid {box-shadow:inset 3px 0 #00745e}
-      & tbody+tbody tr:first-child > * {border-top:1px solid #7c98a9}
+      @media (min-width:601px) {
+        /* 병합된 학번·이름 옆 과목은 둘째 줄부터 첫 자식이 되므로 열 경계를 직접 지정한다. */
+        & tbody tr > :is(th,td) {border:0!important;border-bottom:1px solid #dce5e9!important;border-right:1px solid #e2e9ee!important}
+        & tbody tr:last-child td, & tbody th[rowspan] {border-bottom-color:#adbfcb!important}
+      }
       & .ln-course button {font-weight:600;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.3;padding:4px}
       & .ln-course button[aria-pressed=false] {background:transparent}
       & .ln-course button:focus-visible {outline:2px solid #2354a8;outline-offset:1px}

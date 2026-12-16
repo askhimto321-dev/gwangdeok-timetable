@@ -1,4 +1,5 @@
 import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
+import StudentAccountDesk from "./StudentAccountDesk.jsx";
 import { CURRENT_ACADEMIC_YEAR, DEFAULT_COHORT_SETTINGS, normalizeCohortSettings, cohortDataKey, legacyFor, cohortRecord, entryYearForGrade } from "./gradeCohorts.js";
 import { CounselDesk, CounselCards, NoteBody } from "./LnCounsel.jsx";
 import { useLayoutEffect } from "react";
@@ -7414,7 +7415,7 @@ function ClassStudentAccounts({ homeroomClass, accounts, roster, onGrades }) {
 /* ============================================================
    관리자: 학생 계정 관리 (엑셀 일괄 발급)
    ============================================================ */
-export function AdminStudentAccounts({ accounts, persistAccounts, showToast, roster, db, persist, scopeKey }) {
+export function AdminStudentAccounts({ accounts, persistAccounts, showToast, roster, db, persist, scopeKey, staffGuard }) {
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
@@ -7452,7 +7453,7 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
     }
   };
 
-  const handleExcel = async (file) => {
+  const handleExcel = async (file, review) => {
     setBusy(true);
     try {
       const XLSX = await loadXLSX();
@@ -7463,16 +7464,23 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
       const idx = {}; rows[hi].forEach((h, i) => { if (h) idx[String(h).trim()] = i; });
       const pwCol = idx["초기비밀번호"] != null ? idx["초기비밀번호"] : idx["비밀번호"];
       if (idx["학번"] == null || idx["이름"] == null || pwCol == null) { showToast("학번/이름/초기비밀번호 열을 찾지 못했습니다.", "error"); setBusy(false); return; }
-      const existing = new Map((accounts.students || []).map(student => [student.id, student]));
-      let added = 0, updated = 0;
+      const existing = new Map((accounts.students || []).map(student => [String(student.id), student]));
+      const seen = new Set();
+      let added = 0, updated = 0, resets = 0, skipped = 0;
       const issued = []; // 이번에 자동으로 만든 초기 비밀번호(관리자에게 파일로 전달)
       for (let i = hi + 1; i < rows.length; i++) {
         const row = rows[i]; if (!row) continue;
-        const sidRaw = row[idx["학번"]]; if (!sidRaw) continue;
-        const sid = String(sidRaw).trim();
-        const name = row[idx["이름"]]; if (!name) continue;
+        const sid = String(row[idx["학번"]] ?? "").trim();
+        const name = String(row[idx["이름"]] ?? "").trim();
+        if (!sid || !name) {
+          if (row.some(cell => String(cell ?? "").trim())) skipped++;
+          continue;
+        }
+        if (review && seen.has(sid)) throw new Error(`${i + 1}행의 학번이 앞 행과 중복됩니다. 한 줄로 합쳐 주세요.`);
+        seen.add(sid);
         const previous = existing.get(sid) || {};
         let pw = String(row[pwCol] ?? "").trim();
+        if (pw && existing.has(sid)) resets++;
         if (!pw && previous.pw) pw = previous.pw;
         if (!pw) { pw = randomInitialPassword(); issued.push([sid, String(name).trim(), pw]); }
         const rosterInfo = roster?.[sid] || {};
@@ -7490,7 +7498,11 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
         if (existing.has(sid)) updated++; else added++;
         existing.set(sid, rec);
       }
-      const ok = await persistAccounts({ ...accounts, students: Array.from(existing.values()) });
+      if (review) {
+        if (!added && !updated) throw new Error("학번과 이름이 있는 학생이 없습니다.");
+        if (!await review({ fileName: file.name, added, updated, resets, skipped, issued: issued.length })) return;
+      }
+      const ok = await persistAccounts({ ...accounts, students: Array.from(existing.values()) }, { base: accounts });
       if (ok) showToast(`학생 계정 ${added}명 추가, ${updated}명 갱신했습니다.${issued.length ? ` 초기 비밀번호 ${issued.length}명 목록을 내려받아요.` : ""}`, "success");
       if (ok && issued.length) {
         const XLSX = await loadXLSX();
@@ -7502,8 +7514,9 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
       }
     } catch (e) {
       showToast(`파일 오류: ${e.message}`, "error");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const resetPw = async (sid) => {
@@ -7543,7 +7556,7 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
     const nextStudents = (accounts.students || []).map(item => item.id === student.id
       ? { ...item, class: classNumber, number: studentNumber }
       : item);
-    const accountOk = await persistAccounts({ ...accounts, students: nextStudents });
+    const accountOk = await persistAccounts({ ...accounts, students: nextStudents }, { base: accounts });
     if (!accountOk) {
       showToast("명단은 저장됐지만 학생 계정 정보 저장에 실패했습니다. 다시 저장해주세요.", "error");
       return false;
@@ -7551,6 +7564,12 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
     showToast(`${student.id} ${student.name} 학생을 ${classNumber}반 ${studentNumber}번으로 저장했습니다.`, "success");
     return true;
   };
+
+  if (getUiMode() === "light-new") return <StudentAccountDesk
+    key={scopeKey} scopeKey={scopeKey} students={accounts.students || []} guard={staffGuard} roster={roster} busy={busy}
+    onSave={savePlacement} onReset={resetPw} onTemplate={downloadStudentAccountTemplate}
+    onUpload={handleExcel} showToast={showToast}
+  />;
 
   const students = (accounts.students || []).slice().sort((a, b) => {
     const aClass = positiveInt(roster?.[a.id]?.class) ?? positiveInt(a.class) ?? 999;

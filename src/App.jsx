@@ -1,9 +1,11 @@
 import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { parseRegisterSheets } from "./registerImport.js";
 import AccountSwitcher, { ImpersonationBar } from "./AccountSwitcher.jsx";
 import { latestMockUpload } from "./mockImport.js";
 import { entryYearForGrade, cohortRecord } from "./gradeCohorts.js";
 import "./adminAccounts.css";
+import StaffDirectory from "./StaffDirectory.jsx";
 import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRoleOf } from "./staffPermissions.js";
 import { mergeAccounts } from "./accountsMerge.js";
 import { officialSubjectName, checkClassAgainstCurriculum, curriculumApplies, curriculumColumn, curriculumSubjects, ALTERNATE_PAIRS, subjectCategory } from "./curriculum.js";
@@ -1185,23 +1187,35 @@ function normalizeQuickHref(value) {
   const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
   try { const url = new URL(withScheme); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; } catch { return ""; }
 }
-function QuickLinksDock({ userKey = "", isAdmin = false, showToast }) {
+function QuickLinksDock({ userKey = "", isAdmin = false, showToast, homeSlot }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { const toggle = () => setOpen(value => !value); window.addEventListener("kd:quicklinks", toggle); return () => window.removeEventListener("kd:quicklinks", toggle); }, []);
   const [editing, setEditing] = useState(false);
   const [shared, setShared] = useState(null);
   const [mine, setMine] = useState(null);
+  const [linkError, setLinkError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const retryLinks = <button type="button" data-kdn-bare className="ln-dock-empty" onClick={()=>setRetry(n=>n+1)}>불러오기 실패 · 다시 시도</button>;
   const [draft, setDraft] = useState({ title: "", href: "", target: "mine" });
   useEffect(() => {
-    if (!open || (shared && mine)) return;
+    if ((!open && !homeSlot) || (shared && mine)) return;
     let alive = true;
-    Promise.all([readStorage("kd_quick_links_default", null), readStorage(quickLinkKey(userKey), [])]).then(([defaults, own]) => {
+    setLinkError(false);
+    // 읽기 실패를 빈 목록으로 편집해 덮어쓰지 않도록 두 목록 모두 준비되면 표시한다.
+    const options = { throwOnError: true };
+    Promise.all([readStorage("kd_quick_links_default", null, options), readStorage(quickLinkKey(userKey), [], options)]).then(([defaults, own]) => {
       if (!alive) return;
       setShared(Array.isArray(defaults) ? defaults : QUICK_LINK_SEED);
       setMine(Array.isArray(own) ? own : []);
-    });
+    }).catch(()=>{ if (alive) setLinkError(true); });
     return () => { alive = false; };
-  }, [open, userKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, userKey, homeSlot, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    const esc = e => { if (e.key==="Escape") { setOpen(false); setEditing(false); } };
+    document.addEventListener("keydown",esc);
+    return () => document.removeEventListener("keydown",esc);
+  },[open]);
   const save = async (which, list) => {
     const before = which === "shared" ? shared : mine;
     (which === "shared" ? setShared : setMine)(list);
@@ -1234,12 +1248,25 @@ function QuickLinksDock({ userKey = "", isAdmin = false, showToast }) {
         </div>)}</div>}
     </div>;
   };
-  return (
+  return (<>
+    {homeSlot && createPortal(<section className="ln-dock-links">
+      <button type="button" data-kdn-bare className="ln-dock-heading" aria-expanded={open}
+        onClick={()=>setOpen(!open)}>
+        <Link2 size={16}/>업무 바로가기<small>전체</small><ChevronRight size={14}/>
+      </button>
+      {mine && shared ? <>
+        {!(mine.length + shared.length) && <button type="button" data-kdn-bare className="ln-dock-empty" onClick={()=>{ setOpen(true); setEditing(true); }}>바로가기 추가</button>}
+        {[...mine,...shared].slice(0,6).map((item,i)=>
+          <a key={i+"-"+item.id} href={normalizeQuickHref(item.href)||undefined} rel="noopener noreferrer" target="_blank" title={item.title+" (새 창)"}>
+            <span>{item.title}</span><ArrowRight size={15} aria-hidden="true"/>
+          </a>)}
+      </> : linkError ? retryLinks : <span className="ln-dock-empty">불러오는 중…</span>}
+    </section>,homeSlot)}
     <aside className={`kd-quick-links no-print ${open ? "is-open" : ""}`} aria-label="업무 바로가기">
       {open && <div className="kd-quick-links-panel">
         <div className="kd-quick-links-head"><div><b>업무 바로가기</b><span>내 계정에 저장돼 어느 기기에서나 같아요.</span></div>
           <span style={{ display: "flex", gap: 6 }}><button type="button" className="kd-ql-edit" onClick={() => setEditing(value => !value)}>{editing ? "완료" : "편집"}</button><button type="button" onClick={() => { setOpen(false); setEditing(false); }} aria-label="바로가기 닫기"><X size={15}/></button></span></div>
-        {shared == null || mine == null ? <p className="kd-ql-empty">불러오는 중…</p> : <>
+        {linkError ? retryLinks : shared == null || mine == null ? <p className="kd-ql-empty">불러오는 중…</p> : <>
           {section("mine", "내 바로가기", mine)}
           {section("shared", "학교 공용", shared)}
           {editing && <form className="kd-ql-add" onSubmit={add}>
@@ -1253,7 +1280,7 @@ function QuickLinksDock({ userKey = "", isAdmin = false, showToast }) {
       <button type="button" className="kd-quick-links-trigger" onClick={() => setOpen(value => !value)} aria-expanded={open} title="업무 바로가기">
         <Link2 size={19}/><span>바로가기</span>
       </button>
-    </aside>
+    </aside></>
   );
 }
 
@@ -1274,6 +1301,7 @@ export default function App() {
   // 업데이트 안내 팝업이 닫힌 뒤에 다른 안내 팝업(모의고사·성적 확인)을 띄웁니다.
   const [patchPopupDone, setPatchPopupDone] = useState(false);
   const [plannerSlot, setPlannerSlot] = useState(null);
+  const [homeSlot, setHomeSlot] = useState(null);
   const [siteNoticeOpen, setSiteNoticeOpen] = useState(false); // 학교 안내 창이 떠 있으면 업데이트 안내는 그 뒤에
   const [db, setDb] = useState(EMPTY_DB);
   const [gdb, setGdb] = useState(null); // 성적 데이터 (lazily loaded when first needed)
@@ -2241,7 +2269,7 @@ export default function App() {
   const staffViewer = loggedInTeacher || (loggedInDepartment ? {...loggedInDepartment, accountType:"department"} : null);
   const dashboardProps = {
     schoolDay: {
-      pinOwner:overlayUserKey, actions:paletteMenus.filter(item => staffWorkspaceEnabled || !item.key.startsWith("view-")),
+      setHomeSlot, pinOwner:overlayUserKey, actions:paletteMenus.filter(item => staffWorkspaceEnabled || !item.key.startsWith("view-")),
       grade, tables:canViewStudentTimetableTools ? timetables : {}, names:abbrevMap,
       room:loggedInTeacher?.homeroomClass, canSearch:staffWorkspaceEnabled,
       openClass: room => switchSection("timetable", room),
@@ -2354,13 +2382,13 @@ export default function App() {
           onOpen={latest => { const year = new Date().getFullYear(); const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = placementGradesOf; return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
         {patchPopupDone && loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
-        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={() => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); }} />}
+        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders key={overlayUserKey} homeSlot={homeSlot} headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={date => { setTeacherZoneRequest({ mode: "planner", plannerDate: typeof date === "string" ? date : "", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
           homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
           onOpenClassExam={() => { const g = teacherRoleGrade(loggedInTeacher); if (g) setGrade(String(g)); openTeacherTool("classGrades", "examAll"); }}
-          onOpen={(step, id, toGrade) => { if (toGrade) setGrade(String(toGrade)); setTeacherZoneRequest({ mode: "grades", step, id, at: Date.now() }); switchSection("teacherZone"); }} />}
+          onOpen={(step, id, toGrade) => { setTeacherZoneRequest({ mode: "grades", step, id, at: Date.now() }); switchSection("teacherZone"); if (toGrade) setGrade(String(toGrade)); }} />}
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
-      {!loggedInStudent && <QuickLinksDock isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
+      {!loggedInStudent && <QuickLinksDock key={overlayUserKey} homeSlot={homeSlot} isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={accounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
       <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
@@ -2502,6 +2530,7 @@ export default function App() {
             compact={staffWorkspaceEnabled}
           />
           <div style={styles.body} className={getUiMode() === "light-new" ? "ln-tt-body" : undefined}>
+            {tab === "teacherWeek" && getUiMode() === "light-new" && <style>{CLASS_WEEK_PRINT}</style>}
             {tab === "student" && (canViewStudentTimetableTools
               ? <StudentView
                   key={scopeKey}
@@ -3354,10 +3383,12 @@ function TeacherZoneWorkspace({
   const [plannerDraft, setPlannerDraft] = useState(null);
   React.useLayoutEffect(() => { if (modeRequest?.mode) openWorkspaceMode(modeRequest.mode); if (modeRequest?.placementGrade) setPlacementGrade(String(modeRequest.placementGrade)); }, [modeRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // 홈에서 성적 산출 단계·과목으로 바로 가기: { step, id, nonce }를 성적 산출 화면에 넘깁니다.
+  // 이전에 선택한 계정이나 학기의 과목으로 다시 열리지 않도록 요청도 같은 범위로 제한합니다.
+  const gradeScope = (g = grade) => JSON.stringify([activeAccessRole, actor?.id, String(g), semester]);
   const [gradeJump, setGradeJump] = useState(null);
-  const openGradeAt = (step, id = "", toGrade = "") => { if (toGrade && String(toGrade) !== String(grade)) setGrade(String(toGrade)); setGradeJump({ step, id, nonce: Date.now() }); setWorkspaceMode("grades"); };
+  const openGradeAt = (step, id = "", toGrade = "") => { if (toGrade && String(toGrade) !== String(grade)) setGrade(String(toGrade)); setGradeJump({ step, id, nonce: Date.now(), scope: gradeScope(toGrade || grade) }); setWorkspaceMode("grades"); };
   // 바깥(성적 확인 팝업 등)에서 단계·과목까지 정해 열어 달라고 하면 그대로 이어 줍니다.
-  useEffect(() => { if (modeRequest?.step) setGradeJump({ step: modeRequest.step, id: modeRequest.id || "", nonce: modeRequest.at }); }, [modeRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (modeRequest?.step) setGradeJump({ step: modeRequest.step, id: modeRequest.id || "", nonce: modeRequest.at, scope: gradeScope() }); }, [modeRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lastDepartmentToolView, setLastDepartmentToolView] = useState(() => ["contacts", "records", "gradeData"].includes(workspaceMode) ? workspaceMode : "contacts");
   React.useLayoutEffect(() => {
     setVisitedWorkspaceModes(current => current.includes(workspaceMode) ? current : [...current, workspaceMode]);
@@ -3476,10 +3507,10 @@ function TeacherZoneWorkspace({
     </div>
     {workspaceMode === "home" && <TeacherZoneHome key={modeRequest?.mode === "home" ? modeRequest.at : "board"} subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
-      <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={`tga-${grade}-${semester}`} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
+      <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={gradeScope()} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
         homeroomClass={activeTeacher?.homeroomClass || ""}
-        jumpRequest={gradeJump}
+        jumpRequest={gradeJump?.scope === gradeScope() ? gradeJump : null}
         canViewAllSubjects={!!(loggedInAdmin || loggedInDepartment || loggedInMonitor || (activeTeacher && ["homeroom","gradeHead"].includes(normalizedTeacherRole(activeTeacher))))} /></DeferredPanel>
     </div>}
     {(activeTeacher || loggedInAdmin) && visitedWorkspaceModes.includes("stamps") && <div style={{ display: workspaceMode === "stamps" ? "block" : "none" }} aria-hidden={workspaceMode !== "stamps"}>
@@ -3494,7 +3525,7 @@ function TeacherZoneWorkspace({
         : <div style={styles.warnBanner}><Loader2 size={14} /> 성적 자료를 불러오는 중입니다.</div>}
     </div>}
     {canUseNotice && visitedWorkspaceModes.includes("notice") && <div style={{ display: workspaceMode === "notice" ? "block" : "none" }} aria-hidden={workspaceMode !== "notice"}>{noticeContent}</div>}
-    {plannerOwner && workspaceMode === "planner" && <TeacherPlanner initialDraft={plannerDraft && !(modeRequest?.draft && modeRequest.at > plannerDraft.nonce) ? plannerDraft : (modeRequest?.draft ? { ...modeRequest.draft, nonce: modeRequest.at } : null)} owner={plannerOwner} ownerName={plannerUser?.name || ""} calendar={db?.academicCalendar} showToast={showToast} canAssign={canAssignPlanner} recipients={plannerRecipients} />}
+    {plannerOwner && workspaceMode === "planner" && <TeacherPlanner initialDate={modeRequest?.plannerDate} initialDraft={plannerDraft && !((modeRequest?.draft || modeRequest?.plannerDate) && modeRequest.at > plannerDraft.nonce) ? plannerDraft : (modeRequest?.draft ? { ...modeRequest.draft, nonce: modeRequest.at } : null)} owner={plannerOwner} ownerName={plannerUser?.name || ""} calendar={db?.academicCalendar} showToast={showToast} canAssign={canAssignPlanner} recipients={plannerRecipients} />}
     {canUseSeparation && ["placement", "separation"].includes(workspaceMode) && <DeferredPanel label="반편성 화면을 불러오는 중입니다.">
       {placementGrades.length > 1 && <div role="tablist" aria-label="반편성 학년" style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>{placementGrades.map(g => <button key={g} type="button" role="tab" aria-selected={placementGrade === g} onClick={() => setPlacementGrade(g)} style={{ minHeight: 40, padding: "0 18px", borderRadius: 999, border: placementGrade === g ? "1.5px solid #2563eb" : "1px solid #d1d5db", background: placementGrade === g ? "#eff6ff" : "#fff", color: placementGrade === g ? "#1d4ed8" : "#374151", font: "inherit", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>지금 {g}학년 → 내년 {Number(g) + 1}학년</button>)}</div>}
       <ClassPlacement key={`pl-${placementGrade}`} grade={placementGrade} roster={separationRoster} actor={actor} homeroomClass={separationHomeroom} canManage={!!(loggedInAdmin || deptCanPlacementGrade(placementGrade) || staffOfGrade(placementGrade, ["gradeHead"]))} showToast={showToast}
@@ -3932,7 +3963,7 @@ function NewUiDashboard({ schoolDay, kind, name, roleLabel, lesson, openStudent,
   const zoneKeys = new Set(["classGrades", "gradeLookup"]);
   const listedShortcuts = exam ? shortcuts.filter(item => !zoneKeys.has(item.key)) : shortcuts;
   // 휴대폰: 인사 + 진한 카드(다음 수업 / 최근 학생) + 바로가기 칸 + 다가오는 일정으로 짧게
-  if (mobileDash) return <MobileDashboard onOpenRecords={onOpenRecords} student={student} name={name} lesson={lesson} openStudent={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}
+  if (mobileDash) return <MobileDashboard setHomeSlot={schoolDay?.setHomeSlot} onOpenRecords={onOpenRecords} student={student} name={name} lesson={lesson} openStudent={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}
     shortcuts={listedShortcuts} exam={exam} examZone={examZone} now={now} academicCalendar={academicCalendar} />;
   if (getUiMode()==="light-new" && !student && schoolDay) return <LnSchoolHome key={schoolDay.pinOwner + ":" + schoolDay.grade} schoolDay={schoolDay}
     now={now} exam={exam} examZone={examZone} shortcuts={shortcuts} onOpenRecords={onOpenRecords} events={upcomingAcademicEvents(academicCalendar,now,8)} />;
@@ -4174,10 +4205,11 @@ const STAFF_HOME_CSS = `
 `;
 
 const WEEK_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-function MobileDashboard({ onOpenRecords = null, student, name, lesson, openStudent, onNavigate, onOpenStudentView, shortcuts = [], exam, examZone = [], now, academicCalendar }) {
+function MobileDashboard({ setHomeSlot, onOpenRecords = null, student, name, lesson, openStudent, onNavigate, onOpenStudentView, shortcuts = [], exam, examZone = [], now, academicCalendar }) {
   const date = `${WEEK_EN[now.getDay()]} · ${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
   return <main className="kdm-dash">
     <header className="kdm-dash-head">{getUiMode() === "light-new" && <CampusScenes />}<small>{date}</small><b>{student ? `${name || ""}님, 안녕하세요` : `안녕하세요${name ? `, ${name}` : ""}`}</b></header>
+    {!student && getUiMode()==="light-new" && <aside ref={setHomeSlot} className="ln-home-dock no-print" aria-label="오늘 할 일과 바로가기" />}
     {exam && <DashboardExamStrip exam={exam} now={now} onStart={examZone[0]?.onClick} />}
     {!student && onOpenRecords && <RecordDeadlineStrip now={now} onOpen={onOpenRecords} />}
     <section className={`kdm-hero${student ? " is-lesson" : ""}`}>
@@ -4257,7 +4289,7 @@ function DashboardExamStrip({ exam, now, onStart }) {
   const title = exam.phase === "before" ? (exam.d === 1 ? "내일부터 시험 기간이에요" : `시험까지 ${exam.d}일 남았어요`)
     : exam.phase === "today" ? (dayIndex >= 0 ? `오늘은 시험 ${dayIndex + 1}일차예요` : "시험 기간이에요")
     : "시험이 끝났어요 · 성적 처리 기간";
-  const sub = exam.phase === "after" ? "성적 산출과 결과 확인을 이어서 하세요" : "시험이 끝나고 6일 동안 성적 메뉴를 먼저 보여줘요";
+  const sub = exam.phase === "after" ? "성적 산출과 결과 확인을 이어서 하세요" : "시험이 끝난 다음 주 수요일까지 성적 메뉴를 먼저 보여줘요";
   return <section className="kdn-dash-exam" aria-label="정기시험 일정">
     <div className="kdn-dash-exam-dd"><small>정기시험</small><b>{exam.dLabel === "D-day" ? "D-DAY" : exam.dLabel}</b></div>
     <div className="kdn-dash-exam-text">
@@ -4795,7 +4827,7 @@ function AdminTemplateDownloads({ showToast }) {
 function ScopeGroup({ label, children }) { return <div className="kd-scope" role="group" aria-label={label} style={styles.scopeGroup}><span className="kd-scope-label" style={styles.scopeLabel}>{label}</span><div className="kd-scope-row" style={styles.scopeBtnRow}>{children}</div></div>; }
 function ScopeBtn({ active, onClick, children, disabled }) { return <button type="button" className="kd-scope-btn" aria-pressed={!!active && !disabled} onClick={disabled ? undefined : onClick} disabled={disabled} style={{ ...styles.scopeBtn, ...(active && !disabled ? styles.scopeBtnActive : {}), ...(disabled ? styles.scopeBtnDisabled : {}) }}>{children}</button>; }
 function SemesterScope({ semester, setSemester }) { return <ScopeGroup label="학기"><ScopeBtn active={semester === "sem1"} onClick={() => setSemester("sem1")}>1학기</ScopeBtn><ScopeBtn active={semester === "sem2"} onClick={() => setSemester("sem2")}>2학기</ScopeBtn></ScopeGroup>; }
-function NavBtn({ active, onClick, icon, label }) { return <button onClick={onClick} style={{ ...styles.navBtn, ...(active ? styles.navBtnActive : {}) }}>{icon}<span>{label}</span></button>; }
+function NavBtn({ active, onClick, icon, label }) { return <button aria-pressed={active} onClick={onClick} style={{ ...styles.navBtn, ...(active ? styles.navBtnActive : {}) }}>{icon}<span>{label}</span></button>; }
 
 function EmptyState() { return <div style={styles.emptyBox}><Database size={28} color="#c4bfae" /><div style={{ fontWeight: 700, marginTop: 10 }}>등록된 데이터가 없습니다</div><div style={{ fontSize: 13, color: "#8a8578", marginTop: 4 }}>관리자 탭에서 이동수업 명단(엑셀)과 학급 시간표(PDF/한글/엑셀)를 업로드하면 조회가 가능해집니다.</div></div>; }
 
@@ -4881,6 +4913,7 @@ function StudentView({
         {query && matches.length === 0 && !sid && <div style={{ fontSize: 12.5, color: "#a39d8c", marginTop: 8 }}>일치하는 학생이 없습니다.</div>}
       </div>
       {sid && !result && <div style={styles.warnBanner}><AlertTriangle size={14} /> 선택한 학생의 현재 학년·학기 시간표 데이터가 없습니다.</div>}
+      {result && getUiMode() === "light-new" && <style>{"@page classTimetable {size:A4 portrait;margin:6mm 10mm}"}</style>}
       {result && <TimetableCard result={result} sid={sid} />}
     </div>
   );
@@ -4890,24 +4923,25 @@ function StudentView({
 const CLASS_WEEK_PRINT = `
 @media print {
   @page classWeek {size:A4 portrait;margin:14mm 11mm}
-  body:has(.ln-class-preview) :not(:has(#print-area), #print-area, #print-area *) {display:none!important}
-  body:has(.ln-class-preview), body:has(.ln-class-preview) :has(#print-area) {
+  body:has(.ln-class-preview, .ln-teacher-week) :not(:has(#print-area), #print-area, #print-area *) {display:none!important}
+  body:has(.ln-class-preview, .ln-teacher-week), body:has(.ln-class-preview, .ln-teacher-week) :has(#print-area) {
     display:block!important;position:static!important;overflow:visible!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:white!important;transform:none!important
   }
-  .ln-class-preview #print-area {page:classWeek;color:#153347;font:11pt/1.4 Pretendard,"Malgun Gothic",sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .ln-class-preview #print-area h2 {font-size:20pt;margin:0 0 5mm;border-bottom:1.5pt solid #006b58;padding:3mm 0}
-  .ln-class-preview #print-area h2 small {float:right;font:10pt/2.8 Pretendard,sans-serif}
-  .ln-class-preview #print-area .kdz-week h3 {display:none}
-  .ln-class-preview #print-area table {border-collapse:collapse;table-layout:fixed;width:100%;font:inherit}
-  .ln-class-preview #print-area :is(th,td) {text-align:center;vertical-align:middle;padding:2mm;border:.75pt solid #9cb2bf;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-  .ln-class-preview #print-area th {background:#e8eff3;font-weight:700}
-  .ln-class-preview #print-area thead th:first-child {width:18mm}
-  .ln-class-preview #print-area tbody tr {height:29mm;break-inside:avoid}
-  .ln-class-preview #print-area tbody tr:nth-child(4) > * {border-bottom:1.6pt solid #7799a5}
-  .ln-class-preview #print-area tbody th b::after {content:"교시"}
-  .ln-class-preview #print-area tbody small {display:block;font-size:9pt;color:#406277}
-  .ln-class-preview #print-area td small::before {content:"이동 "}
-  .ln-class-preview #print-area .is-today {background:#edf8f4}
+  .ln-tt-body #print-area {page:classWeek;color:#153347;font:11pt/1.4 Pretendard,"Malgun Gothic",sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .ln-tt-body #print-area :is(h1,h2) {font-size:20pt;margin:0 0 5mm;border-bottom:1.5pt solid #006b58;padding:3mm 0}
+  .ln-tt-body #print-area :is(h1,h2) small {float:right;font:10pt/2.8 Pretendard,sans-serif}
+  .ln-tt-body #print-area .kdz-week tbody th :is(b,small) {display:block!important;margin:0}
+  .ln-tt-body #print-area .kdz-week h3 {display:none}
+  .ln-tt-body #print-area table {border-collapse:collapse;table-layout:fixed;width:100%;font:inherit}
+  .ln-tt-body #print-area :is(th,td) {text-align:center;vertical-align:middle;padding:2mm;border:.75pt solid #9cb2bf;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  .ln-tt-body #print-area th {background:#e8eff3;font-weight:700}
+  .ln-tt-body #print-area thead th:first-child {width:18mm}
+  .ln-tt-body #print-area tbody tr {height:29mm;break-inside:avoid}
+  .ln-tt-body #print-area tbody tr:nth-child(4) > * {border-bottom:1.6pt solid #7799a5}
+  .ln-tt-body #print-area tbody th b::after {content:"교시"}
+  .ln-tt-body #print-area tbody small {display:block;font-size:9pt;color:#406277}
+  .ln-tt-body #print-area td small::before {content:"이동 "}
+  .ln-tt-body #print-area .is-today {background:#edf8f4}
 }
 `;
 
@@ -4990,6 +5024,7 @@ function ClassPrintView({ initialRoom, grade, semester, tables, names, roster, b
           return <div key={d}><strong>{d}요일</strong>{moves.length ? moves.map(t=><span key={t}>{t}</span>) : <span>—</span>}</div>;
         })}</aside>
       </div>}
+      {!showingWeek && getUiMode() === "light-new" && <style>{`@page classTimetable {size:${printPaper} portrait;margin:${printPaper === "B4" ? "7mm 9mm" : "5mm 7mm"}}`}</style>}
       {!showingWeek && <div id="print-area" className={`class-print-root per-page-${printPerPage}`}>{sel != null && printPages.map((page,pageIndex) => <section key={`page-${pageIndex}`} className={`class-print-sheet ${printPerPage===2?"is-two":"is-one"}${isNewUi() && page.some(item => item.id === shownSid) ? " is-preview" : ""}`}>
         {page.map(item => <div key={item.id} className="class-print-slot"><TimetableCard result={item.result} sid={item.id} /></div>)}
         {printPerPage===2 && page.length===1 && <div className="class-print-slot is-empty" aria-hidden="true"/>}
@@ -5958,38 +5993,88 @@ function ttPlace(c) {
   if (c.type === "move") return c.roomLabel || "";
   return c.location || "";
 }
+// 주간표의 과목 강조. 한 번만 Tab으로 진입하고 방향키로 빈 시간을 건너뛴다.
+function moveWeekFocus(event, di, pi) {
+  const delta = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0]}[event.key];
+  if (!delta || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  const grid = event.currentTarget.parentElement;
+  for (;;) {
+    di += delta[0]; pi += delta[1];
+    if (!DAYS[di] || !PERIODS[pi]) return;
+    const target = grid.querySelector(`button[data-period="${pi}-${di}"]`);
+    if (target) { target.focus(); return; }
+  }
+}
 function TimetableBoard({ grid, slot, homeroomLabel, print = false }) {
+  const [filter, highlight] = useState(null);
+  const [anchor, remember] = useState("");
   const mobile = useIsMobile();
   if (mobile && !print) return <MobileDayTimetable grid={grid} slot={slot} homeroomLabel={homeroomLabel} />;
   if (print) slot = null;
+  const lightPrint = print && getUiMode() === "light-new";
   const lightWeek = !print && getUiMode() === "light-new";
   const todayIdx = print ? -1 : slot ? DAYS.indexOf(slot.day) : (() => { const d = new Date().getDay() - 1; return d >= 0 && d <= 4 ? d : -1; })();
   const nowPi = slot?.state === "now" ? slot.pi : -1;
-  const passedPi = slot ? (slot.state === "now" ? slot.pi : slot.pi) : (todayIdx >= 0 ? PERIODS.length : -1);
-  return rawColors(() => <div className={print ? "kdn-ttb is-print" : "kdn-ttb"}>
-    <div className="kdn-ttb-grid">
-      <div>{lightWeek && "교시"}</div>
+  const passedPi = slot ? slot.pi : (todayIdx >= 0 ? PERIODS.length : -1);
+  const lessons = lightWeek ? DAYS.flatMap((d,di) => PERIODS.flatMap((p,pi) => {
+    const c = grid?.[d]?.[pi];
+    return c ? [{ key:`${pi}-${di}`, when:`${d} ${p}교시`, subject:c.displaySubject || c.subject, move:c.type === "move" && c.moved }] : [];
+  })) : [];
+  const matches = filter ? lessons.filter(l => filter.move ? l.move : l.subject === filter.subject) : [];
+  const moveCount = lessons.filter(l => l.move).length;
+  const tabStop = [anchor, `${nowPi}-${todayIdx}`].find(key => lessons.some(l => l.key === key)) ?? lessons[0]?.key;
+  const Cell = lightWeek ? "button" : "div";
+  return rawColors(() => <div className={print ? "kdn-ttb is-print" : "kdn-ttb"}
+    onKeyDown={lightWeek && filter ? e => { if (e.key === "Escape") highlight(null); } : undefined}>
+    <div className="kdn-ttb-grid" role={lightWeek ? "group" : undefined} aria-label={lightWeek ? "주간 시간표. 방향키로 이동하고 과목을 선택해 같은 수업을 강조합니다." : undefined}>
+      <div>{(lightWeek || lightPrint) && "교시"}</div>
       {DAYS.map((d, di) => <div key={d} className={`kdn-ttb-dh${di === todayIdx ? " is-today" : ""}`}>{d}{di === todayIdx && <span>오늘</span>}</div>)}
       {PERIODS.map((p, pi) => <React.Fragment key={p}>
         <div className="kdn-ttb-pt" data-tt-live={lightWeek && pi === nowPi ? "now" : undefined}><b>{p}{lightWeek && "교시"}</b><small>{PERIOD_TIME[p]}</small></div>
         {DAYS.map((d, di) => {
           const c = grid?.[d]?.[pi];
           const today = di === todayIdx;
-          if (!c) return <div key={d} className={`kdn-ttb-cell is-empty${today ? " is-today" : ""}`} />;
-          const tone = ttTone(c.subject);
+          if (!c) return <div key={d} className={`kdn-ttb-cell is-empty${today ? " is-today" : ""}`}>{lightWeek && <span aria-label="수업 없음">—</span>}</div>;
+          const tone = lightWeek ? null : lightPrint ? { bg:"#fff", fg:"#1c3545" } : ttTone(c.subject);
           const now = today && pi === nowPi;
           const past = today && pi < passedPi && !now;
           const place = ttPlace(c);
-          return <div key={d} className={`kdn-ttb-cell${today ? " is-today" : ""}${now ? " is-now" : ""}${past ? " is-past" : ""}`} data-tt-subject={lightWeek ? c.displaySubject || c.subject : undefined} aria-current={lightWeek && now ? "time" : undefined} style={{ "--bg": tone.bg, "--fg": tone.fg }} title={[c.displaySubject || c.subject, c.group, place].filter(Boolean).join(" · ")}>
-            <b>{renderTimetableSubject(c.displaySubject || c.subject)}</b>
+          const subject = c.displaySubject || c.subject;
+          const key = `${pi}-${di}`;
+          const next = lightWeek && today && slot?.state === "next" && slot.pi === pi;
+          const selected = !!filter && !filter.move && filter.subject === subject;
+          const mark = lightWeek && (filter?.move ? c.type === "move" && c.moved : selected);
+          return <Cell key={d} className={`kdn-ttb-cell${today ? " is-today" : ""}${now ? " is-now" : ""}${past ? " is-past" : ""}${next ? " is-next" : ""}${mark ? " is-marked" : ""}`}
+            title={[subject, c.group, place].filter(Boolean).join(" · ")}
+            {...(lightWeek ? {
+              type:"button", "data-kdn-bare":true, "data-period":key, "data-tt-subject":subject,
+              "aria-label":[d+"요일 "+p+"교시", now ? "지금" : next ? "다음" : "", subject, c.group && c.group+"반", c.moved && "이동", place || (c.type === "move" ? "교실 확인" : homeroomLabel)].filter(Boolean).join(" · "),
+              "aria-current":now ? "time" : undefined, "aria-pressed":selected,
+              tabIndex:tabStop === key ? 0 : -1,
+              onFocus:() => remember(key), onKeyDown:e => moveWeekFocus(e, di, pi),
+              onClick:() => highlight(selected ? null : {subject}),
+            } : {style:{ "--bg":tone.bg, "--fg":tone.fg }})}>
+            <b>{renderTimetableSubject(subject)}</b>
             {c.type === "move" ? <span className="mv">{c.group && <span className="g">{c.group}반</span>}<span className={c.moved ? "rm go" : "rm"}>{c.moved ? (lightWeek ? "이동 · " : "→ ") : ""}{place || "교실 확인"}</span></span> : <small>{place || homeroomLabel}</small>}
             {!lightWeek && c.type === "move" && c.moved && <em>이동</em>}
             {now && !lightWeek && <i>지금</i>}
-          </div>;
+          </Cell>;
         })}
       </React.Fragment>)}
     </div>
-    <div className="kdn-ttb-legend"><span><i style={{ background: "#dff4f7", borderColor: "#0e7490" }} />과학</span><span><i style={{ background: "#e0ecff", borderColor: "#1d4ed8" }} />수학</span><span><i style={{ background: "#fde8e8", borderColor: "#b42318" }} />국어</span><span><i style={{ background: "#e6f6ec", borderColor: "#15803d" }} />영어</span>{lightWeek ? <span className="em">진한 초록 = 지금 수업</span> : <span className="em">이동 = 교실 이동 수업</span>}{print ? <span className="r">→ 표시 = 그 교실로 이동 · 빗금 = 수업 없음</span> : <span className="r">흐린 칸 = 지난 수업 · 빗금 = 수업 없음</span>}</div>
+    {lightWeek ? <div className="ln-week-key">
+      <span role="status">{matches.length ? <>
+        <strong>{filter.move ? "교실 이동" : filter.subject}</strong> 주 {matches.length}회
+        {matches.length <= 4 && <small>{matches.map(l => l.when).join(" · ")}</small>}
+      </> : lessons.length ? <><Search size={15} aria-hidden="true"/>과목을 누르면 같은 수업이 표시됩니다.</> : "등록된 수업이 없습니다."}</span>
+      {filter && !filter.move && <button type="button" data-kdn-bare onClick={() => highlight(null)}><X size={14}/>강조 해제</button>}
+      {moveCount > 0 && <button type="button" data-kdn-bare className="ln-move-only" aria-pressed={!!filter?.move}
+        onClick={() => highlight(filter?.move ? null : {move:true})}>
+        {filter?.move ? <><X size={14}/>강조 해제</> : <><ArrowLeftRight size={15}/>교실 이동 {moveCount}회</>}
+      </button>}
+    </div> : lightPrint ? <div className="kdn-ttb-legend">→ 교실 이동　·　빗금은 수업이 없는 시간입니다.</div> :
+    <div className="kdn-ttb-legend"><span><i style={{ background: "#dff4f7", borderColor: "#0e7490" }} />과학</span><span><i style={{ background: "#e0ecff", borderColor: "#1d4ed8" }} />수학</span><span><i style={{ background: "#fde8e8", borderColor: "#b42318" }} />국어</span><span><i style={{ background: "#e6f6ec", borderColor: "#15803d" }} />영어</span><span className="em">이동 = 교실 이동 수업</span>{print ? <span className="r">→ 표시 = 그 교실로 이동 · 빗금 = 수업 없음</span> : <span className="r">흐린 칸 = 지난 수업 · 빗금 = 수업 없음</span>}</div>}
   </div>);
 }
 // 휴대폰 세로 시간표: 요일을 고르고 그날 수업을 위에서 아래로 봅니다. 가로로 돌리면 주간 표가 나옵니다.
@@ -6015,11 +6100,11 @@ function MobileDayTimetable({ grid, slot, homeroomLabel }) {
         const focus = pi === focusPi;
         const past = !focus && isToday && minutes >= start + LESSON_MINUTES;
         const place = c ? (ttPlace(c) || (c.type === "move" ? "교실 확인" : homeroomLabel)) : "";
-        const tone = c ? ttTone(c.subject) : null;
+        const tone = c && !lightWeek ? ttTone(c.subject) : null;
         const row = <li key={p} className={`${past ? "is-past" : ""}${focus ? " is-focus" : ""}`}>
           <time>{PERIOD_TIME[p]}</time>
           {!c ? <div className="cell is-empty"><b>{p}</b><span>수업 없음</span></div>
-            : <div className="cell" data-tt-subject={lightWeek ? c.displaySubject || c.subject : undefined} aria-current={lightWeek && focus && slot.state === "now" ? "time" : undefined} style={{ "--fg": tone.fg, "--bg": tone.bg }}>
+            : <div className="cell" data-tt-subject={lightWeek ? c.displaySubject || c.subject : undefined} aria-current={lightWeek && focus && slot.state === "now" ? "time" : undefined} style={tone ? { "--fg": tone.fg, "--bg": tone.bg } : undefined}>
               <b>{p}</b>
               <div className="tx"><strong>{c.displaySubject || c.subject}</strong><small>{c.type === "move" && c.group ? `${c.group}반 · ` : ""}{c.type === "move" && c.moved ? "→ " : ""}{place}{focus ? ` · ~${clockText(start + LESSON_MINUTES)}` : ""}</small></div>
               {focus ? <em>{slot.state === "now" ? "지금" : `${Math.max(0, start - minutes)}분 뒤`}</em> : c.type === "move" && c.moved ? <i>이동</i> : null}
@@ -6086,7 +6171,7 @@ function TimetableCard({ result, sid }) {
           {!hasTimetable && <div style={styles.warnBanner}><AlertTriangle size={14} /> {student.class}반 시간표 데이터가 없습니다.</div>}
           {hasTimetable && !isNewUi() && <NowLessonCard grid={grid} slot={lessonSlot} />}
           {isNewUi() && hasTimetable && <div className="kdn-ttb-layout no-print">
-            <TimetableBoard grid={grid} slot={lessonSlot} homeroomLabel={`${student.class}반 교실`} />
+            <TimetableBoard key={sid} grid={grid} slot={lessonSlot} homeroomLabel={`${student.class}반 교실`} />
             <aside className="kdn-ttb-side">
               <LiveLessonCard grid={grid} slot={lessonSlot} />
               <TodayRoute grid={grid} slot={lessonSlot} homeroomLabel={`${student.class}반 교실`} />
@@ -6866,7 +6951,12 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   </div>;
 }
 function AdminConsole(props) {
-  const [section, setSub] = useState(() => (isNewUi() ? "home" : "timetable"));
+  const staffGuard = useRef(null);
+  const [section, setSection] = useState(() => (isNewUi() ? "home" : "timetable"));
+  const setSub = next => {
+    if (next !== section && !mayLeaveStaff(staffGuard)) return;
+    setSection(next);
+  };
   const sub = section === "admissionCases" ? "grades" : section;
   return (
     <div className="kdr-page" style={styles.body}>
@@ -6920,7 +7010,7 @@ function AdminConsole(props) {
       {sub === "classGrades" && (props.gdb
         ? <DeferredPanel label="반별 성적 화면을 불러오는 중입니다."><ClassGradeOverviewPanel gdb={props.gdb} examWorkspaces={props.db?.teacherGradeWorkspaces} roster={props.roster} currentGrade={props.grade} isAdmin /></DeferredPanel>
         : <div style={{ padding: 20, textAlign: "center" }}><Loader2 className="spin" size={18} /></div>)}
-      {sub === "accounts" && <AdminAccountConsole {...props} />}
+      {sub === "accounts" && <AdminAccountConsole {...props} staffGuard={staffGuard} />}
       {sub === "staffNotices" && <AdminStaffNoticePanel accounts={props.accounts} notices={props.db.staffNotices || []} persist={props.persist} showToast={props.showToast} />}
       {sub === "academicCalendar" && <AdminAcademicCalendar calendar={props.db.academicCalendar || {}} persist={props.persist} showToast={props.showToast} />}
       {sub === "siteAnnouncements" && <AdminSiteAnnouncementPanel announcements={props.db.siteAnnouncements || []} persist={props.persist} showToast={props.showToast} />}
@@ -7034,18 +7124,28 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
   </div>;
 }
 
+function mayLeaveStaff(guard) {
+  if (guard?.current?.busy) return false;
+  return !guard?.current?.dirty || window.confirm("저장하지 않은 계정 변경을 취소하고 이동할까요?");
+}
+
 function AdminAccountConsole(props) {
   const [sub, setSub] = useState("staff");
+  const modern = getUiMode() === "light-new";
   return (
-    <div>
-      <div style={{ ...styles.adminTabs, marginBottom: 14 }}>
-        <button onClick={() => setSub("staff")} style={{ ...styles.adminTabBtn, ...(sub === "staff" ? styles.adminTabBtnActive : {}) }}><Users size={14} /> 교직원 계정·권한</button>
-        <button onClick={() => setSub("students")} style={{ ...styles.adminTabBtn, ...(sub === "students" ? styles.adminTabBtnActive : {}) }}><Users size={14} /> 학생 계정</button>
-        <button onClick={() => setSub("templates")} style={{ ...styles.adminTabBtn, ...(sub === "templates" ? styles.adminTabBtnActive : {}) }}><Download size={14} /> 양식·연결 진단</button>
-      </div>
+    <div className={modern ? "account-workspace" : undefined}>
+      <nav className={modern ? "account-nav" : undefined} style={modern ? undefined : { ...styles.adminTabs, marginBottom: 14 }} aria-label="계정 관리">
+        {[["staff","교직원 계정·권한",Users],["students","학생 계정",Users],["templates","양식·연결 진단",Download]].map(([key,label,Icon])=>
+          <button key={key} type="button" aria-pressed={sub===key}
+            onClick={()=>{ if(key!==sub && mayLeaveStaff(props.staffGuard)) setSub(key); }}
+            style={modern ? undefined : {...styles.adminTabBtn,...(sub===key ? styles.adminTabBtnActive : {})}}>
+            <Icon size={15}/>{label}
+          </button>)}
+      </nav>
       {sub === "staff" && <AdminAccounts {...props} />}
       {sub === "students" && (
         <DeferredPanel label="학생 계정 화면을 불러오는 중입니다."><AdminStudentAccounts
+          staffGuard={props.staffGuard}
           accounts={props.accounts}
           persistAccounts={props.persistAccounts}
           showToast={props.showToast}
@@ -7762,7 +7862,7 @@ function ImeSafeInput({ value, onValueChange, ...props }) {
   );
 }
 
-function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeKey, semester, onViewAs }) {
+function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeKey, semester, onViewAs, staffGuard }) {
   const normalizeTeachers = list => (list || []).map(teacher => applyAutomaticTeacherAccess(teacher, teacherRoleGrade(teacher) || grade));
   const [admins, setAdmins] = useState(accounts.admin);
   const [departments, setDepartments] = useState(() => (accounts.departments || []).map(item => ({
@@ -7776,7 +7876,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
   const accountsDirty = JSON.stringify(teachers) !== JSON.stringify(normalizeTeachers(accounts.teacher))
     || JSON.stringify(admins) !== JSON.stringify(accounts.admin)
     || JSON.stringify(departments.map(item => ({ ...item, gradeAccessGrades: normalizeGradeAccessList(item.gradeAccessGrades), timetableAccessGrades: normalizeGradeAccessList(item.timetableAccessGrades) }))) !== JSON.stringify((accounts.departments || []).map(item => ({ ...item, gradeAccessGrades: normalizeGradeAccessList(item.gradeAccessGrades), timetableAccessGrades: normalizeGradeAccessList(item.timetableAccessGrades) })));
-  useEffect(() => {
+  const revert = () => {
     setAdmins(accounts.admin);
     setDepartments((accounts.departments || []).map(item => ({
       ...item,
@@ -7784,7 +7884,8 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
       timetableAccessGrades: normalizeGradeAccessList(item.timetableAccessGrades),
     })));
     setTeachers(normalizeTeachers(accounts.teacher));
-  }, [accounts]); // eslint-disable-line
+  };
+  useEffect(revert, [accounts]); // eslint-disable-line
 
   const save = async () => {
     const cleanAdmins = list => list.filter(item => item.id.trim() && item.pw).map(item => ({ id: item.id.trim(), pw: item.pw, permissions: item.permissions || [] }));
@@ -7817,6 +7918,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
       teacherPending: accounts.teacherPending || [], monitors: accounts.monitors || [], students: accounts.students || [],
     }, { base });
     if (ok) showToast("저장했습니다.", "success");
+    return ok;
   };
 
   // 전체 초기화: 같은 비밀번호 하나로 바꾸지 않고 계정마다 다른 코드로 바꾼 뒤 목록 파일을 내려받습니다.
@@ -7827,7 +7929,6 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
     const nextAdmins = admins.map(withCode("관리자"));
     const nextDepartments = departments.map(withCode("부서"));
     const nextTeachers = teachers.map(withCode("선생님"));
-    setAdmins(nextAdmins); setDepartments(nextDepartments); setTeachers(nextTeachers);
     const ok = await persistAccounts({
       admin: nextAdmins, classView: accounts.classView || [], departments: nextDepartments, teacher: nextTeachers,
       teacherPending: accounts.teacherPending || [], monitors: accounts.monitors || [], students: accounts.students || [],
@@ -7851,6 +7952,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
       teacherPending: newPending, monitors: accounts.monitors || [], students: accounts.students || [],
     });
     if (ok) { await clearSignup(req.id); showToast(`${req.name} 선생님 계정을 승인했습니다.`, "success"); }
+    return ok;
   };
   // 서버가 받은 가입 신청 목록에서도 지웁니다.
   const clearSignup = id => updateStorage("kd_teacher_signups", [], list => (Array.isArray(list) ? list.filter(item => String(item?.id) !== String(id)) : [])).catch(() => null);
@@ -7858,6 +7960,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
     const newPending = (accounts.teacherPending || []).filter(item => item.id !== req.id);
     const ok = await persistAccounts({ ...accounts, teacherPending: newPending });
     if (ok) { await clearSignup(req.id); showToast("가입 신청을 거절했습니다.", "success"); }
+    return ok;
   };
 
   const addTeacher = () => setTeachers(current => [...current, applyAutomaticTeacherAccess({
@@ -7918,6 +8021,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
     }
   };
   const handleTeacherExcel = async file => {
+    let imported = 0;
     setTeacherUploadBusy(true);
     try {
       const XLSX = await loadXLSX();
@@ -7977,6 +8081,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
       }
       const added = Array.from(pendingById.values());
       if (!added.length) { showToast("추가할 새 계정을 찾지 못했습니다. (아이디 중복 또는 필수값 누락)", "error"); setTeacherUploadBusy(false); return; }
+      imported = added.length;
       setTeachers(current => [...current, ...added]);
       showToast(`${added.length}명의 선생님 계정을 추가했습니다. 역할·학년·담당 과목을 확인한 뒤 저장해주세요.${issuedPasswords.length ? " 자동으로 만든 초기 비밀번호 목록을 내려받아요." : ""}`, "success");
       if (issuedPasswords.length) await downloadPasswordList([["이름", "아이디", "초기 비밀번호"], ...issuedPasswords], "선생님_초기비밀번호");
@@ -7984,7 +8089,18 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
       showToast(`파일 오류: ${error.message}`, "error");
     }
     setTeacherUploadBusy(false);
+    return imported;
   };
+
+  if (getUiMode() === "light-new") return <StaffDirectory
+    accounts={accounts} guard={staffGuard} adminTabs={ADMIN_TABS}
+    drafts={{admin:admins,departments,teacher:teachers,teacherPending:accounts.teacherPending||[]}}
+    setters={{admin:setAdmins,departments:setDepartments,teacher:setTeachers}}
+    classOptions={g=>extractClasses(db,`${g}-${semester}`)}
+    renderAssignments={(item,change)=><AssignmentsEditor assignments={item.assignments||[]} setAssignments={change} db={db} scopeKey={scopeKey}
+      semesterLabel={`${grade}학년 ${semester==="sem1"?"1학기":"2학기"}`}/>}
+    {...{addTeacher,updateTeacherRole,accountsDirty,save,revert,resetAll,approve,reject,onViewAs,
+      downloadTeacherAccountTemplate,handleTeacherExcel,teacherUploadBusy,showToast}}/>;
 
   const visibleTeachers = teachers
     .map((teacher, index) => ({ teacher, index }))
@@ -8576,6 +8692,21 @@ const globalCss = `
   .class-print-layout-control button{min-width:44px;border:1px solid transparent;border-radius:7px;padding:6px 8px;background:transparent;color:#586d84;font-size:10.5px;font-weight:900;cursor:pointer}
   .class-print-layout-control button.active{background:#315f95;color:#fff;box-shadow:0 3px 8px rgba(49,95,149,.18)}
   @media print {
+    /* 학생 조회에서 브라우저로 바로 인쇄할 때 화면용 최소 높이가 표를 다음 장으로 밀지 않게 한다. */
+    :is(body:not(.print-single-timetable),body:not(.print-single-timetable) *):has(.ln-tt-body > div > :is(.student-timetable-card,.class-print-root)),
+    .ln-tt-body:has(> div > :is(.student-timetable-card,.class-print-root)) {
+      display:block!important;position:static!important;overflow:visible!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:white!important;
+    }
+    .ln-tt-body > div > :is(.student-timetable-card,.class-print-root) {page:classTimetable}
+    html[data-kd-theme="light-new"] .kdn-ttb.is-print .kdn-ttb-cell em {display:none}
+    html[data-kd-theme="light-new"] .kdn-ttb.is-print .kdn-ttb-grid {gap:0!important;border:1px solid #acbcc3;border-width:1px 0 0 1px}
+    html[data-kd-theme="light-new"] .kdn-ttb.is-print .kdn-ttb-grid > div {
+      display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+      border:1px solid #acbcc3!important;border-width:0 1px 1px 0!important;border-radius:0!important;min-width:0;
+    }
+    html[data-kd-theme="light-new"] .kdn-ttb.is-print .kdn-ttb-grid > div:nth-child(n+25):nth-child(-n+30) {border-bottom:2px solid #79909e!important}
+    html[data-kd-theme="light-new"] .kdn-ttb.is-print .kdn-ttb-pt {background:#f3f6f7}
+    html[data-kd-theme="light-new"] .kdn-ttb.is-print .kdn-ttb-cell .mv {justify-content:center}
     body.print-single-timetable #root { display: none !important; }
     body.print-single-timetable > .single-timetable-print-clone {
       display: block !important;

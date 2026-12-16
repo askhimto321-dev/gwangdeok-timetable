@@ -1,0 +1,219 @@
+@media screen {
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-admin-main .account-workspace {
+    --staff-green:#006b58;--staff-ink:#19364a;--staff-sub:#506878;--staff-line:#dce5ea;--staff-edge:#bdced7;
+    min-width:0;container:accounts / inline-size;color:var(--staff-ink);
+    & .account-nav {display:flex;align-items:stretch;gap:18px;border-bottom:1px solid #c4d2d9;margin-bottom:10px}
+    & .account-nav button {
+      display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;
+      border-radius:0;padding:8px 4px 10px;min-width:0;cursor:pointer;
+      line-height:1.35;font-family:inherit;font-size:15px;font-weight:660;color:var(--staff-sub);
+    }
+    & .account-nav button[aria-pressed=true] {box-shadow:inset 0 -3px var(--staff-green);color:var(--staff-green);font-weight:770}
+    & .account-nav button:hover {background:#eaf3f3}
+    & :is(.staff-desk,.account-nav) button:focus-visible {outline:2px solid var(--staff-green);outline-offset:-2px}
+    & .staff-desk {
+      font-size:14px;line-height:1.4;color:var(--staff-ink);background:#fff;
+      border:1px solid #cfdae1;border-radius:10px;min-width:0;
+      & *,& *::before,& *::after {box-sizing:border-box;min-width:0}
+      & :is(button,input[type=search],input:not([type]),input[type=password],select) {
+        color:var(--staff-ink);background:white;font:inherit;line-height:1.35;font-weight:550;
+        border:1px solid var(--staff-edge);padding:6px 10px;min-height:34px;border-radius:6px;box-shadow:none;
+      }
+      & button {
+        display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:650;white-space:nowrap;cursor:pointer;
+        transition:color .12s ease,background-color .12s ease,border-color .12s ease;
+      }
+      & button:not(:disabled):hover {color:#035641;background:#eef7f3;border-color:#8bb3ac}
+      & button.staff-quiet {border-color:transparent;background:transparent;color:#375364}
+      & button.staff-fill {background:var(--staff-green);border-color:var(--staff-green);color:white}
+      & button.staff-fill:not(:disabled):hover {background:#005142;color:white}
+      & button:disabled {cursor:default;color:#506573;background:#eff4f6;border-color:#dce5ea}
+      & :is(input,select):focus-visible {outline:2px solid #107967;outline-offset:-1px}
+      & input[type=checkbox] {margin:0;min-width:16px;width:16px;height:16px;accent-color:var(--staff-green);cursor:pointer}
+      & input[type=checkbox]:disabled {cursor:default}
+      & input::placeholder {color:#6a7d88;font-weight:450;font-size:13px}
+      & .staff-top,& .staff-head,& .staff-foot,& .staff-save {
+        display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;
+      }
+      & .staff-top {border-bottom:1px solid var(--staff-line)}
+      & .staff-switch,& .staff-actions {display:flex;align-items:center;gap:7px}
+      & .staff-switch button {
+        background:transparent;border:0;gap:7px;color:#455e6d;font-size:15px;padding-inline:11px;
+        & b {font-size:14px;font-weight:670;color:#526677}
+        &[aria-pressed=true] {background:#173747;color:white}
+        &[aria-pressed=true] b {color:#b3eadc}
+      }
+      & .staff-switch button:last-child b:not(:empty) {color:#9f591b}
+      & .staff-switch button:last-child[aria-pressed=true] b {color:white}
+      & .staff-main {display:grid;grid-template-columns:minmax(0,1.38fr) minmax(390px,1fr);height:clamp(436px,calc(100dvh - 256px),820px)}
+      & .staff-roster,& .staff-editor {display:flex;flex-direction:column;min-height:0;container:staff-pane / inline-size}
+      & .staff-roster {border-right:1px solid #cbd9e0}
+      & .staff-filters {display:flex;gap:7px;padding:12px 14px}
+      & .staff-filters label {position:relative;flex:1}
+      & .staff-filters label svg {position:absolute;top:50%;left:10px;transform:translateY(-50%);color:#526d7b}
+      & .staff-filters label input {padding-left:33px;width:100%}
+      & .staff-filters select {width:112px;font-size:13px}
+      & .staff-list,& .staff-scroll {overflow:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#a7bcc8 transparent;overscroll-behavior:contain}
+      & .staff-list {scroll-padding-top:36px}
+      & .staff-row,& .staff-labels {
+        display:grid;grid-template-columns:1.05fr 1.26fr 1.3fr 1.65fr 52px 52px 16px;
+        align-items:center;gap:6px;width:100%;padding:6px 12px 6px 16px;min-height:42px;
+        border:0;border-radius:0;border-bottom:1px solid #e2eaee;font-size:14px;font-weight:500;text-align:left;
+        &>span,&>b {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+        &>:nth-child(n+5) {text-align:center}
+        &>svg {color:#66808e}
+      }
+      & .staff-labels {
+        position:sticky;top:0;z-index:1;min-height:34px;background:#eef3f6;
+        font-weight:650;font-size:13px;color:#425e6c;border-block:1px solid #dce5ea;
+      }
+      & .staff-role {display:flex;align-items:center;gap:3px;font-size:13px}
+      & .staff-role svg {color:#006b58;flex:none}
+      & .staff-id {color:#536877;font-weight:450;font-size:13px}
+      & .staff-years {font-weight:610;color:#244e64}
+      & .staff-years[data-empty=true] {color:#6a7d88}
+      & .staff-row[aria-pressed=true] {color:#004f40;background:#e0f3ec;box-shadow:inset 3px 0 var(--staff-green)}
+      & .staff-row[aria-pressed=true] > svg {color:var(--staff-green)}
+      &[data-kind=admin] :is(.staff-row,.staff-labels) {grid-template-columns:minmax(100px,.45fr) 1fr 16px}
+      &[data-kind=departments] :is(.staff-row,.staff-labels) {grid-template-columns:1.5fr 1fr 86px 86px 16px}
+      &[data-kind=departments] :is(.staff-row,.staff-labels)>:nth-child(n+3) {text-align:center}
+      &[data-kind=teacherPending] :is(.staff-row,.staff-labels) {grid-template-columns:1fr 1fr 1.45fr 16px}
+      & .staff-foot,& .staff-save {border-top:1px solid var(--staff-line);font-size:13px;color:var(--staff-sub);min-height:54px;padding-block:8px;flex-wrap:wrap}
+      & .staff-foot b {color:#005942}
+      & .staff-save {justify-content:flex-end}
+      & .staff-save span {margin-right:auto}
+      & .staff-save span[data-dirty=true] {color:#945115;font-weight:650}
+      & .staff-head {min-height:58px;background:#f4f8f9;border-radius:0 10px 0 0}
+      & .staff-head>div {display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+      & .staff-head strong {font-size:19px;font-weight:770;letter-spacing:-.03em;line-height:1.25}
+      & .staff-head span {color:var(--staff-sub);font-size:13px}
+      & .staff-head button {font-size:13px;color:#006b58;padding:4px}
+      & .staff-back,& .staff-mobile-save {display:none}
+      & .staff-sections {display:flex;gap:14px;padding-inline:16px;border-bottom:1px solid var(--staff-line)}
+      & .staff-sections button {padding:9px 3px;border:0;border-radius:0;color:var(--staff-sub)}
+      & .staff-sections button[aria-pressed=true] {color:var(--staff-green);box-shadow:inset 0 -3px var(--staff-green)}
+      & .staff-sections small {font-size:13px}
+      & .staff-scroll {margin:0;padding:14px 16px;border:0}
+      & .staff-scroll :is(button,input,select) {scroll-margin-block:8px}
+      & .staff-fields,& .staff-grades {display:grid;gap:10px 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+      & .staff-grades {gap:6px}
+      & .staff-grades>label:only-child {grid-column:1/-1}
+      & .staff-fields label {display:grid;gap:4px;font-size:13px;color:#465e6b;font-weight:650}
+      & .staff-fields :is(input,select) {font-size:14px;width:100%;padding-inline:8px}
+      &[data-kind=teacher] .staff-password {grid-column:1/-1}
+      &[data-kind=departments] .staff-password {grid-column:1/-1}
+      & .staff-matrix {
+        display:grid;grid-template-columns:1.5fr repeat(3,1fr);margin-top:15px;border-block:1px solid #cfdde4;font-size:13px;
+        & > * {display:flex;align-items:center;justify-content:center;min-height:32px}
+        & span {background:#eff4f6;color:#415b6b;font-weight:660}
+        & b,& label {border-top:1px solid #e1e9ec}
+        & b,& span:first-child {justify-content:flex-start;padding-left:10px}
+        & label:has(:enabled) {cursor:pointer}
+        & label:has(:enabled):hover {background:#f1f9f7}
+        & label:has(:disabled:checked) {background:#e4f3ee}
+      }
+      & .staff-checks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+      & .staff-checks label,& .staff-elevate {
+        display:flex;align-items:center;gap:7px;padding:10px 0;border-bottom:1px solid var(--staff-line);cursor:pointer;
+      }
+      & .staff-checks small {color:#874507}
+      & .staff-scroll h4 {font-size:15px;margin:20px 0 2px}
+      & .staff-scroll h4:first-child {margin-top:0}
+      & p {margin:7px 0 12px;color:var(--staff-sub);font-size:13px;line-height:1.5}
+      & dl {display:grid;grid-template-columns:76px 1fr;gap:12px}
+      & dd {margin:0;font-weight:620}
+      & .staff-empty {display:grid;place-content:center;text-align:center;gap:10px;min-height:160px;color:var(--staff-sub)}
+      & .staff-issue,& .staff-note,& .staff-warning {padding:8px 10px;color:#924609;background:#fff5df;font-size:13px;margin-bottom:8px}
+      & button.staff-remove {margin-top:12px;padding:4px;color:#94352c;border-color:transparent;font-size:13px}
+      & button.staff-remove:hover {background:#fff1ed;color:#94352c}
+      & .staff-modal {
+        width:min(456px,94vw);border-radius:12px;border:1px solid #bdcfd8;color:var(--staff-ink);
+        padding:18px;max-height:90dvh;box-shadow:0 18px 60px #12344422;
+        &::backdrop {background:#0b23345c}
+        & header,&>div:not(.kd-link-card) {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        & header {justify-content:space-between;font-size:18px}
+        & h3 {font-size:16px;margin:18px 0 6px}
+        & hr {margin:20px 0;border:0;border-bottom:1px solid var(--staff-line)}
+        & .kd-link-card {border:0!important;box-shadow:none!important;margin:12px 0 0!important;padding:0!important}
+      }
+      & .staff-subjects :is(span,button,select,input,div) {font-size:13px!important}
+      & .staff-subjects button {white-space:normal;overflow-wrap:anywhere}
+      & .staff-subjects div[style*="grid-template-columns"] {grid-template-columns:minmax(0,1fr)!important}
+      @container staff-pane (max-width:550px) {
+        & .staff-filters select {width:96px;padding-inline:5px}
+        &[data-kind=teacher] :is(.staff-row,.staff-labels) {grid-template-columns:1fr 1fr 1.15fr 46px 46px 13px}
+        &[data-kind=teacher] :is(.staff-row,.staff-labels)>:nth-child(2) {display:none}
+        & .staff-row,& .staff-labels {padding-inline:10px;gap:4px}
+        & .staff-save button {font-size:13px;padding-inline:7px}
+      }
+      @container accounts (max-width:870px) {
+        & .staff-main {grid-template-columns:minmax(0,1fr);height:auto;min-height:345px}
+        & .staff-top {flex-wrap:wrap;gap:6px;padding:8px}
+        & .staff-roster {border-right:0}
+        & .staff-back {display:inline-flex}
+        & .staff-mobile-save {display:block}
+        & .staff-head {border-radius:0}
+        &[data-detail=false] .staff-editor,&[data-detail=true] .staff-roster {display:none}
+        & .staff-list {max-height:clamp(310px,calc(100dvh - 360px),600px)}
+        & .staff-scroll {overflow:visible}
+        & .staff-save {position:sticky;bottom:0;background:#fff;z-index:2}
+        &[data-detail=true] .staff-top {display:none}
+      }
+      @container accounts (max-width:595px) {
+        & .staff-switch {width:100%;justify-content:space-between;gap:0}
+        & .staff-switch button {font-size:13px;padding-inline:5px;gap:4px}
+        & .staff-switch button b {font-size:13px}
+        & .staff-top .staff-actions {display:flex;width:100%;gap:5px;justify-content:space-between}
+        & .staff-actions button {padding-inline:7px;font-size:13px}
+        & .staff-filters {display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+        & .staff-filters>label {grid-column:1/-1}
+        & .staff-filters select {width:100%}
+        & .staff-fields {gap:8px}
+        & .staff-head {padding:8px}
+        & .staff-head strong {font-size:17px}
+        & .staff-head span {display:none}
+        & .staff-scroll {padding:10px}
+        & .staff-sections {padding-inline:8px;justify-content:space-between;gap:3px}
+        & .staff-sections button {font-size:13px}
+        & .staff-checks {grid-template-columns:1fr}
+        & .staff-save,.staff-foot {padding-inline:8px;gap:4px}
+        & .staff-foot {font-size:12px}
+        & .staff-head button {font-size:13px}
+        & .staff-row,& .staff-labels {font-size:13px;line-height:1.45}
+        & .staff-head strong {overflow-wrap:anywhere}
+        & .staff-roster .staff-labels,& .staff-roster .staff-row {padding-inline:8px}
+        & .staff-row {min-height:44px}
+        & .staff-role {word-break:keep-all}
+        & .staff-row b {white-space:normal;overflow-wrap:anywhere}
+        & .staff-save,& .staff-mobile-save {position:sticky;bottom:calc(82px + env(safe-area-inset-bottom));background:white;z-index:2}
+        & .staff-mobile-save .staff-save {position:static}
+        & .staff-list {overscroll-behavior:auto}
+        & .staff-role {white-space:normal!important}
+        &[data-kind=departments] :is(.staff-row,.staff-labels) {grid-template-columns:1.5fr 1fr 68px 68px 12px}
+        & .staff-fields label {display:flex;flex-direction:column;justify-content:flex-end}
+      }
+      @container accounts (max-width:415px) {
+        &[data-kind=teacher] :is(.staff-row,.staff-labels) {grid-template-columns:1fr 1.12fr 1.25fr 12px}
+        &[data-kind=teacher] :is(.staff-row,.staff-labels)>:nth-child(n+5):nth-child(-n+6),& .staff-foot span+span {display:none}
+        &[data-kind=departments] :is(.staff-row,.staff-labels) {grid-template-columns:1fr 65px 65px 12px}
+        &[data-kind=departments] :is(.staff-row,.staff-labels)>:nth-child(2) {display:none}
+        & .staff-row .staff-role {display:block}
+        & .staff-row .staff-role svg {display:none}
+        & .staff-switch button {padding-inline:3px;gap:2px}
+        & .staff-switch {flex-wrap:wrap}
+      }
+      @container accounts (max-width:370px) {
+        & .staff-head button svg,& .staff-actions button svg {display:none}
+        & .staff-switch button {padding-inline:3px;gap:2px}
+        & .staff-roster .staff-labels,& .staff-roster .staff-row {gap:3px;padding-inline:6px}
+        & .staff-save span {flex-basis:100%}
+        & .staff-fields {grid-template-columns:1fr}
+      }
+    }
+    @container accounts (max-width:595px) {
+      & .account-nav {gap:8px;justify-content:space-between}
+      & .account-nav button {font-size:13px;white-space:normal;word-break:keep-all;padding-inline:0}
+      & .account-nav button svg {display:none}
+    }
+  }
+}

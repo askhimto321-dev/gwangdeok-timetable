@@ -1,42 +1,104 @@
 import React, { useState } from "react";
 import { ChevronDown, CircleAlert } from "lucide-react";
-import { scoreBins } from "./scoreBins.js";
+import { scoreBins, cumulativeScores } from "./scoreBins.js";
 
 const scoreText = (v, digits = 1) => v == null || !Number.isFinite(+v) ? "—" : Number(v).toFixed(digits);
 
-function Distribution({ rows, maxScore, combined, average, digits, gradeFilter, nine }) {
-  const [active, setActive] = useState(null);
-  const bins = scoreBins(rows, maxScore, combined);
-  const peak = Math.max(1, ...bins.map(b => b.count));
-  const mean = Math.max(0, Math.min(100, (average / maxScore) * 100));
-  const selected = gradeFilter !== "all";
-  const describe = (bin, i) => {
-    const parts = Object.entries(bin.byGrade).map(([g, n]) => `${+g ? g + "등급" : "미지정"} ${n}명`);
-    return [`${bin.lo}점 이상 ${bin.hi}점 ${i === 9 ? "이하" : "미만"}`, `총 ${bin.count}명`, ...parts].join(" · ");
-  };
-  return <section className="so-distribution" aria-label="점수 분포"
-    style={selected ? { "--selected-grade": `var(--${nine ? "n" : "q"}${gradeFilter})` } : undefined}>
-    <div className="so-heading"><strong>점수 분포</strong>
-      <span className="so-series">{selected ? `${gradeFilter}등급 인원` : "학생 수"}</span>
-      <span className="so-mean">평균 {scoreText(average, digits)}점</span>
+function ScoreAxis({ maximum }) {
+  return <div className="so-axis" aria-hidden="true">
+    {[0,1,2,3,4,5].map(i=><span key={i}>{+(maximum*i/5).toFixed(6)}{i===5 && "점"}</span>)}
+  </div>;
+}
+
+function Staircase({ rows, maxScore, combined, gradeFilter, digits, average }) {
+  const curve = React.useMemo(()=>cumulativeScores(rows,maxScore,combined,gradeFilter), [rows,maxScore,combined,gradeFilter]);
+  const [value,choose] = useState(null);
+  if (!curve.total) return <p>선택한 등급에 학생이 없습니다.</p>;
+  const fallback = +Number(average ?? 0).toFixed(digits);
+  const threshold = Math.min(maxScore, Math.max(0, value === "" || value === null ? fallback : +value));
+  const count = curve.atLeast(threshold);
+  const share = 100*count/curve.total;
+  const step = digits===2 ? .01 : .1;
+  const text = threshold+"점 이상 "+count+"명 / "+curve.total+"명";
+  return <div className="so-step">
+    <div className="so-readout" aria-live="polite">
+      <label><input aria-label="누적 기준 점수" type="number" min="0" max={maxScore} step={step}
+        value={value ?? threshold} onChange={e=>{
+          const next = e.currentTarget.value;
+          choose(next === "" ? "" : +next > maxScore ? maxScore : +next < 0 ? 0 : next);
+        }} onBlur={()=>choose(threshold)}
+        onKeyDown={e=>{if (e.key==="Enter") e.currentTarget.blur();}}/>점 이상</label>
+      <span><b>{count}명</b> / {curve.total}명　{share.toFixed(1)}%</span>
     </div>
-    <div className="so-plot" onMouseLeave={() => setActive(null)}>
-      {bins.map((b, i) => {
-        const count = b.byGrade[gradeFilter] || 0;
-        return <button type="button" key={i} data-kdn-bare className="so-bin" aria-label={describe(b, i)}
-          onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
-          onClick={() => setActive(i)} onKeyDown={e => { if (e.key === "Escape") setActive(null); }}>
-          <span className="so-bar" data-peak={b.count === peak} data-filtered={selected}
-            style={{ height: `${b.count / peak * 100}%` }}>
-            {selected && count > 0 && <i style={{ height: `${count / b.count * 100}%` }}><b>{count}</b></i>}
-            {!selected && b.count > 0 && <b>{b.count}</b>}
+    <div className="so-curve" style={{"--point":threshold/maxScore*100+"%", "--share":share+"%"}}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d={curve.path+" V100 H0Z"} fill="#d5eee7"/>
+        <path d={curve.path} vectorEffect="non-scaling-stroke" stroke="#0a665f" strokeWidth="2" fill="none"/>
+      </svg>
+      <i aria-hidden="true"/><b aria-hidden="true"/>
+      <input type="range" min="0" max={maxScore} step={step} value={threshold} aria-label="점수별 누적 인원" aria-valuetext={text}
+        title="끌거나 방향키를 눌러 기준 점수 변경" onChange={e=>choose(e.target.value)}/>
+    </div>
+    <ScoreAxis maximum={maxScore}/>
+  </div>;
+}
+
+function Histogram({ rows, maxScore, combined, average, digits, gradeFilter }) {
+  const [active, setActive] = useState(null);
+  const bins = scoreBins(rows,maxScore,combined);
+  const selected = gradeFilter!=="all";
+  const mean = Math.min(100,Math.max(0,average/maxScore*100));
+  const peak = Math.max(1,...bins.map(b=>b.count));
+  const size = b => selected ? b.byGrade[gradeFilter] || 0 : b.count;
+  const range = i => {
+    const b = bins[i];
+    return b.lo+"점 이상 "+b.hi+"점 "+(i===9 ? "이하" : "미만");
+  };
+  const describe = (b,i) => {
+    const parts=Object.entries(b.byGrade).map(([g,n]) => (+g ? g+"등급" : "미지정")+" "+n+"명");
+    return [range(i),"총 "+b.count+"명",...parts].join(" · ");
+  };
+  const hovered=active===null ? null : bins[active];
+  return <>
+    <div className="so-bin-head">
+      <span className="so-series">{hovered ? range(active)+" · "+size(hovered)+"명" : selected ? gradeFilter+"등급 인원" : "구간별 인원"}</span>
+      <span className="so-mean">평균 {scoreText(average,digits)}점</span>
+    </div>
+    <div className="so-plot" onMouseLeave={()=>setActive(null)}>
+      {bins.map((b,i)=>{
+        const n = size(b);
+        return <button type="button" key={i} data-kdn-bare className="so-bin" aria-label={describe(b,i)} title={describe(b,i)}
+          onMouseEnter={()=>setActive(i)} onFocus={()=>setActive(i)} onBlur={()=>setActive(null)}
+          onClick={()=>setActive(i)} onKeyDown={e=>{
+            if(e.key==="Escape") setActive(null);
+            if(e.key==="ArrowRight") e.currentTarget.nextElementSibling?.focus();
+            if(e.key==="ArrowLeft") e.currentTarget.previousElementSibling?.focus();
+          }}>
+          <span className="so-stick">
+            <i data-peak={b.count===peak} data-filtered={selected} style={{height:b.count/peak*100+"%"}}/>
+            {selected && <i data-choice="" style={{height:n/peak*100+"%"}}/>}
           </span>
+          <b data-empty={!n}>{n}</b>
         </button>;
       })}
-      {Number.isFinite(mean) && <i className="so-marker" aria-hidden="true" style={{ left: `${mean}%` }}/>}
-      {active !== null && <div className="so-tip" aria-hidden="true">{describe(bins[active], active)}</div>}
+      {Number.isFinite(mean) && <i className="so-marker" aria-hidden="true" style={{left:mean+"%"}}/>}
     </div>
-    <div className="so-axis" aria-hidden="true">{bins.map((b, i) => i % 2 === 0 && <span key={i} style={{ left: `${10 * i}%` }}>{b.lo}</span>)}<span>{maxScore}점</span></div>
+    <ScoreAxis maximum={maxScore}/>
+  </>;
+}
+
+function Distribution(props) {
+  const [cumulative, setCumulative] = useState(false);
+  const {maxScore,combined,gradeFilter}=props;
+  return <section className="so-distribution" aria-label="점수 분포">
+    <div className="so-heading"><strong>점수 분포</strong>
+      {cumulative && gradeFilter!=="all" && <span>{gradeFilter}등급</span>}
+      <div role="group" aria-label="분포 표시 방식">
+        <button type="button" data-kdn-bare aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>구간별</button>
+        <button type="button" data-kdn-bare aria-pressed={cumulative} onClick={()=>setCumulative(true)} title="기준 점수 이상인 인원 보기">누적</button>
+      </div>
+    </div>
+    {cumulative ? <Staircase key={String(combined)+maxScore} {...props}/> : <Histogram {...props}/>}
   </section>;
 }
 
@@ -70,7 +132,7 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
               const current = gradeFilter === String(item.grade);
               const note = `${item.grade}등급 · 기준 ${item.target}명 · 실제 ${item.count}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""}`;
               return <button type="button" className="so-cols" data-kdn-bare key={item.grade} aria-pressed={current}
-                style={{ "--grade": `var(--${nine ? "n" : "q"}${item.grade})`, "--share": `${pct}%` }}
+                style={{ "--share": `${pct}%` }}
                 onClick={() => onGrade(current ? "all" : String(item.grade))} title={note}
                 aria-label={`${note} · 최저점 ${scoreText(item.min,2)} · ${pct}% · ${current ? "선택 해제" : "학생 보기"}`}>
                 <span>{item.grade}</span>
@@ -80,7 +142,7 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
           </div>)}
         </div>}
       </section>
-      {total > 0 && <Distribution {...{ rows, combined, maxScore, average: stats.average, digits, gradeFilter, nine }}/>}
+      {total > 0 && <Distribution {...{ rows, combined, maxScore, average: stats.average, digits, gradeFilter }}/>}
       {achievements && <section className="so-ach">
         <strong>성취도 <small>{achievementLabel}</small></strong>
         {achievements.map(item => <div key={item.label}><b>{item.label}</b><span><i style={{ width: `${item.count / peak * 100}%` }}/></span>{item.count}명</div>)}

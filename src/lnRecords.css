@@ -1,7 +1,7 @@
 /* Keep the submission window, writing tools and all six workspaces in view. */
 html[data-kd-theme="light-new"] body .kdn-app {
   & :is(.krw,.kho,.kdp) {
-    --rec-line: #cbd8df;
+    --rec-line: #dbe4e9;
     --rec-muted: #526979;
     --rec-ink: #172f40;
     --rec-green: #006d59;
@@ -77,6 +77,11 @@ html[data-kd-theme="light-new"] body .kdn-app {
   }
   & .krw .krw-table-wrap { max-height: max(275px,68dvh); }
   & .krw .kvt { min-width: 660px; }
+  @media screen {
+    & .krw .kvt-wrap .kvt tr.kvt-row:has(+tr.kvt-nv)>td,
+    & .krw .kvt-wrap .kvt tr.kvt-nv>td {border-width:1px!important}
+    & .krw .kvt-wrap .kvt td.is-diff {box-shadow:none;color:#982721}
+  }
   & .krw .kvc-rows { min-width: 540px; }
   & .krw .kvc-rows:has(th.img) { min-width: 860px; }
   & .krw .kvc-rows input[inputmode=numeric] { min-width: 36px; }
@@ -458,8 +463,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
 
 /* PDF comparison. Keep the student's navigation and both data sources in view. */
 html[data-kd-theme="light-new"] body .kdn-app {
-  & .kvc .kvc-classbar { gap: 5px 8px; }
-  & .kvc .kvc-cls button { height: 40px; min-width: 54px; padding-inline: 8px; }
   & .kvc :is(.kvc-grade button,.kvt-btn,.kvc-btn) { font-size: 13px; padding-inline: 9px; }
   & :is(.kvc-compare-tabs,.kdp-period) { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 9px; background: #e6edf3; }
   & :is(.kvc-compare-tabs,.kdp-period) button {
@@ -637,15 +640,61 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
 @media screen {
   html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     container: volunteer / inline-size;
-    & .kvc-classbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto auto; gap: 6px; }
-    & .kvc-classbar button { white-space: nowrap; }
-    & .kvc-classbar .kvc-cls { display: grid; grid-template-columns: repeat(auto-fit,minmax(54px,1fr)); gap: 4px; }
-    & .kvc-classbar .kvc-cls button { min-width: 0; padding: 0 1px; }
-    & .kvc-classbar .kvc-cls button[aria-checked=true].s-none small { color: white; }
-    & .kvc-classbar .kvc-compare-tabs { flex-wrap: nowrap; }
+    /* 학년별 도구와 반별 상태를 분리한다. 숫자는 활동 수가 아닌 불일치 학생 수다. */
+    & .kvc-classbar {
+      display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;
+      grid-template-areas:"grade key view one all" "classes classes classes classes classes";
+      gap:5px 8px;padding:6px 8px 0;border:1px solid #d6e1e5;border-radius:9px;
+      font-variant-numeric:tabular-nums;
+    }
+    & .kvc-classbar button { white-space:nowrap; }
+    & .kvc-classbar .kvc-grade {grid-area:grade;background:#eef2f5;border-radius:7px}
+    & .kvc-classbar .kvc-grade button {height:30px;padding:0 10px;border-radius:5px;font-size:14px}
+    & .kvc-class-key {
+      grid-area:key;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+      gap:4px 14px;padding-inline:9px;color:#465d6b;font-size:13px;font-weight:550;
+    }
+    & .kvc-class-key span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+    & .kvc-class-key b, & .kvc-cls button.s-bad small {
+      padding:2px 5px;color:#9c381d;background:#fdefe8;border-radius:5px;font-weight:680;
+    }
+    & .kvc-class-key b[data-clear=true] {color:#006650;background:#e1f4ec}
+    & .kvc-class-key i {font-size:17px;font-weight:650;font-style:normal}
+    & .kvc-class-key .lucide-check {color:#006650}
+    & .kvc-class-key .lucide-triangle-alert {color:#95610d}
+    & .kvc-classbar .kvc-compare-tabs {grid-area:view;flex-wrap:nowrap;border:0;background:#edf2f4;border-radius:7px}
+    & .kvc-classbar .kvc-compare-tabs button {height:30px;min-height:30px;padding-inline:10px}
+    & .kvc-classbar .kvt-btn {height:34px;gap:5px;justify-content:center}
+    & .kvc-classbar .kvc-student-print {grid-area:one}
+    & .kvc-classbar .kvc-clsprint {grid-area:all;margin-left:0}
+    & .kvc-classbar .kvc-cls {
+      grid-area:classes;display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:0;
+      border-top:1px solid #e2e9ec;
+    }
+    & .kvc-classbar .kvc-cls:empty {display:none}
+    & .kvc-cls button {
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      height:40px;min-width:0;padding:0;border:0;background:transparent;border-radius:0;color:#264255;
+      transition:background-color .12s ease,color .12s ease;
+    }
+    & .kvc-cls button b {font-size:15px;font-weight:660}
+    & .kvc-cls button small {
+      display:inline-flex;justify-content:center;align-items:center;
+      min-width:22px;font-size:13px;line-height:1.2;font-weight:650;
+    }
+    & .kvc-cls button.s-pass small {color:#006650}
+    & .kvc-cls button.s-none small {color:#647783;font-size:17px}
+    & .kvc-cls button.s-warn small {color:#94600a}
+    & .kvc-cls button:is(.s-bad,.s-pass,.s-warn,.s-none):hover {background:#f1f6f7}
+    & .kvc-cls button[aria-checked=true], & .kvc-cls button[aria-checked=true]:hover {
+      background:#e4f4ef;color:#005c4a;box-shadow:inset 0 -3px #00725b;
+    }
+    & .kvc-cls button[aria-checked=true] b {font-weight:800}
+    & .kvc-classbar button:focus-visible {outline:2px solid #106c62;outline-offset:-2px}
+    @media(prefers-reduced-motion:reduce) {
+      & .kvc-classbar .kvc-cls button {transition:none;transform:none}
+    }
     & .kvc-match select:focus { outline: 2px solid #167866; outline-offset: 1px; }
-    & .kvc-classbar .kvt-btn { height: 38px; gap: 4px; justify-content: center; }
-    & .kvc-classbar .kvc-clsprint { margin-left: 0; }
     & .kvc-main .kvc-sheet { scroll-margin-top: 78px; }
     & .kvc-main .kvc-open[data-current=true] { background: #e4f5ef; border-color: #17806e; }
     @media (min-width: 961px) { & .kvc-main { grid-template-columns: clamp(305px,24%,350px) minmax(0,1fr); } }
@@ -664,23 +713,58 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .kvc-match .kvc-compare-tabs button { padding-inline: 6px; }
     & .kvc-match .kvc-compare-picker select { min-width: 0; width: 132px; }
     & .kvc-match>header>select { flex-basis: 155px; text-overflow: ellipsis; }
-    @container volunteer (max-width: 1190px) {
-      & .kvc-classbar { padding-inline: 5px; gap: 4px; }
-      & .kvc-classbar .kvc-grade button, & .kvc-classbar .kvc-compare-tabs button, & .kvc-classbar .kvt-btn { padding-inline: 5px; }
-      & .kvc-classbar .kvc-cls { gap: 3px; }
-      & .kvc-bar .kvc-stat { display: none; }
+    @container volunteer (max-width:1190px) {
+      & .kvc-bar .kvc-stat {display:none}
     }
-    @container volunteer (max-width: 1110px) {
-      & .kvc-classbar .kvc-compare-tabs button span, & .kvc-classbar .kvt-btn svg { display: none; }
+    @container volunteer (min-width:711px) and (max-width:909px) {
+      & .kvc-classbar[data-few] .kvc-cls {grid-template-columns:repeat(auto-fit,minmax(72px,130px))}
     }
-    @container volunteer (max-width: 1010px) {
-      & .kvc-classbar { grid-template-columns: 1fr auto auto auto; }
-      & .kvc-classbar .kvc-grade { justify-self: start; }
-      & .kvc-classbar .kvc-cls { grid-column: 1/-1; grid-row: 2; }
-      & .kvc-bar .kvc-acts { justify-content: flex-end; }
+    @container volunteer (min-width:910px) {
+      & .kvc-classbar[data-few] {
+        grid-template-columns:auto auto minmax(0,1fr) auto auto auto;
+        grid-template-areas:"grade classes key view one all";
+        padding-bottom:6px;
+      }
+      & .kvc-classbar[data-few] .kvc-cls {display:flex;flex-wrap:nowrap;border:0}
+      & .kvc-classbar[data-few] .kvc-cls:empty {display:none}
+      & .kvc-classbar[data-few] .kvc-cls button {min-width:74px;height:36px}
+      & .kvc-classbar[data-few] .kvc-cls button:only-child small {display:none}
+    }
+    @container volunteer (max-width:970px) {
+      & .kvc-bar .kvc-acts {justify-content:flex-end}
+      & .kvc-classbar {gap:5px}
+      & .kvc-classbar .kvc-grade button, & .kvc-classbar .kvc-compare-tabs button, & .kvc-classbar .kvt-btn {padding-inline:6px}
+      & .kvc-class-key {padding-inline:4px;gap:3px 9px}
+      & .kvc-classbar .kvc-cls {grid-template-columns:repeat(auto-fit,minmax(63px,1fr))}
+      & .kvc-classbar .kvc-cls button {gap:4px}
+    }
+    @container volunteer (max-width:805px) {
+      & .kvc-classbar .kvc-compare-tabs button span, & .kvc-classbar .kvt-btn svg {display:none}
+    }
+    @container volunteer (max-width:710px) {
+      & .kvc-classbar {
+        grid-template-columns:1fr 1fr 1fr 1fr;
+        grid-template-areas:"grade grade view view" "classes classes classes classes" "key key one all";
+        padding:5px;
+      }
+      & .kvc-classbar .kvc-grade, & .kvc-classbar .kvc-compare-tabs {justify-self:stretch}
+      & .kvc-classbar .kvc-grade button, & .kvc-classbar .kvc-compare-tabs button {flex:1;padding-inline:0}
+      & .kvc-classbar .kvc-cls {grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid #e2e9ec}
+      & .kvc-classbar .kvc-cls button {height:38px}
+      & .kvc-classbar .kvc-cls button b {font-size:14px}
+      & .kvc-classbar .kvt-btn {height:34px;padding-inline:1px}
+      & .kvc-classbar .kvc-class-key {font-size:13px;padding-inline:2px;gap:2px 8px}
+    }
+    @container volunteer (max-width:540px) {
+      & .kvc-class-key span:not(:first-child) {display:none}
+      & .kvc-classbar .kvc-cls button {gap:3px}
+    }
+    @container volunteer (max-width:360px) {
+      & .kvc-classbar .kvc-cls button {gap:1px}
+      & .kvc-classbar .kvc-cls button small {min-width:19px;padding-inline:2px}
+      & .kvc-classbar {gap:4px;padding-inline:3px}
     }
     @container volunteer (max-width: 625px) {
-      & .kvc-classbar { grid-template-columns: repeat(2,minmax(0,1fr)); }
       & .kvc-bar .kvc-acts { width: 100%; }
       & .kvc-bar .kvc-acts>.kvc-btn, & .kvc-bar .kvc-acts .kvc-pair, & .kvc-acts .kvc-pair .kvc-btn { flex: 1 0 auto; justify-content: center; }
       & .kvc-bar .kvc-tabs { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
@@ -690,14 +774,6 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
       & .kvc-match .kvc-compare-tabs { flex: 1 0 198px; }
       & .kvc-match .kvc-compare-tabs button { flex: 1 0 auto; padding-inline: 1px; }
       & .kvc-match>header>select, & .kvc-match .kvc-compare-picker { flex-basis: 100%; }
-      & .kvc-classbar .kvc-grade, & .kvc-classbar .kvc-compare-tabs { justify-self: stretch; }
-      & .kvc-classbar .kvc-grade button, & .kvc-classbar .kvc-compare-tabs button { flex: 1; padding-inline: 0; }
-      & .kvc-classbar .kvc-cls { grid-template-columns: repeat(5,minmax(0,1fr)); }
-      & .kvc-classbar .kvt-btn { height: 34px; }
-    }
-    @container volunteer (max-width: 322px) {
-      & .kvc-classbar .kvc-cls { grid-template-columns: repeat(auto-fit,minmax(60px,1fr)); }
-      & .kvc-classbar .kvc-grade, & .kvc-classbar .kvc-compare-tabs { grid-column: 1/-1; }
     }
     @container (max-width: 665px) {
       & .kvc-match .kvt-d { grid-template-columns: minmax(0,1fr); }
@@ -734,7 +810,19 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-filter button em {padding:0;background:transparent!important;color:inherit!important}
     & .krw-filter button:hover {background:#edf3f6}
     & .krw-search-position .krw-find.is-inline {width:162px;min-width:0;min-height:32px;padding-inline:8px;border-radius:7px}
-    & .krw-list .krw-status-labels>b + b {border-left:1px solid #c4d2d9}
+    /* 명단·기록·작성 근거는 하나의 작업면이다. 스크롤과 sticky 위치는 각 열에 유지한다. */
+    & .krw-bar {box-shadow:none!important;border-color:#dbe4e8!important;border-radius:8px!important}
+    @media(min-width:961px) {
+      & .krw-split {gap:0;background:#fff;border:1px solid #d3dfe4;border-radius:10px}
+      & .krw-split :is(.krw-list,.krw-pane,.krw-side) {border:0;border-radius:0}
+      & .krw-split .krw-list {border-radius:10px 0 0 10px;border-right:1px solid #dbe4e8}
+      & .krw-split .krw-pane {padding-inline:15px;border-radius:10px}
+      & .krw-split.has-side .krw-side {border-left:1px solid #dbe4e8;border-radius:0 10px 10px 0;background:#f8fafb}
+    }
+    @media(min-width:961px) and (max-width:1160px) {
+      & .krw-split.has-side .krw-side {border:0;border-top:1px solid #dbe4e8;border-radius:0 0 10px 10px}
+    }
+    & .krw-list .krw-status-labels>b + b {border-left:1px solid #dce5e9}
     & .krw-list .krw-status-labels>b {width:100%}
     & .krw-operations .krw-btn .lb {white-space:nowrap}
     & .krw-focus button::before {display:none}
@@ -744,9 +832,11 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-dupbar button {display:flex;align-items:center;gap:3px;width:auto;border:0;background:none;color:#844109;font-size:13px;padding:0 2px}
     & .krw-dupbar button:hover {text-decoration:underline}
     & .krw-list[data-homeroom] {--columns:35px minmax(0,1fr) 97px}
-    & .krw-list .krw-columns, & .krw-list>button {border-color:#bfced7}
-    & .krw-list .krw-columns span:nth-child(2), & .krw-list>button .nm {border-inline-color:#c4d2d9;font-size:13px}
-    & .krw-list>button:not(.is-on):nth-child(odd):not(:hover) {background:#f7fafb}
+    & .krw-list .krw-columns, & .krw-list>button {border:0;border-bottom:1px solid #e4eaed}
+    & .krw-list .krw-columns {background:#f0f4f6;color:#465e6e;border-color:#cbd8dd;border-radius:5px 5px 0 0}
+    & .krw-list>button .no {color:#526978}
+    & :is(.krw-list,.krw-focus) .krw-dot.is-warn {background:#fff0d6;color:#894504;border-radius:5px}
+    & .krw-list .krw-columns span:nth-child(2), & .krw-list>button .nm {border-inline:0;font-size:14px}
     & .krw-list[data-homeroom] :is(.krw-status-labels,.krw-status) {display:grid;grid-template-columns:1fr 1fr 1fr;justify-items:center;align-items:center;gap:0;padding:3px 0;font-size:13px}
     & .krw-list[data-homeroom] .krw-status-labels b {font-weight:650}
     & .krw-list[data-homeroom] .krw-status .fill {width:auto;font-size:13px;color:#315870}
@@ -755,10 +845,11 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-pane {gap:7px;padding:10px}
     & .krw-pane .krw-hope {font-size:13px;padding:2px 9px;border-radius:6px}
     & .krw-pane .krw-dupnote {padding:4px 8px;border:0;border-left:3px solid #d9902a;border-radius:4px;background:#fff7e5}
-    & .krw-focus {padding:0;gap:0;border-radius:6px;border:1px solid #c1d0d9;background:#f8fafb}
+    & .krw-focus {padding:0;gap:0;border-radius:4px 4px 0 0;border:0;border-bottom:1px solid #d4e0e5;background:#f5f8f9}
     & .krw-focus button {border:0;border-radius:0;padding:7px 9px;text-align:left}
-    & .krw-focus button+button {border-left:1px solid #c1d0d9}
+    & .krw-focus button+button {border-left:1px solid #e2e9ed}
     & .krw-focus button[aria-selected="true"] {background:#e7f4f0!important;color:#005a47;box-shadow:inset 0 -3px #00705b!important}
+    & .krw-pane .krw-field textarea:not(:focus) {border-color:#bccfd6}
     & .krw-pane .krw-field textarea {min-height:172px;max-height:32dvh;padding:10px 12px;line-height:1.72;font-size:16px;border-radius:6px}
     & .krw-pane .krw-field textarea:focus {max-height:none;height:clamp(185px,32dvh,330px)}
     & .krw-pane .krw-evbox {border-radius:7px;padding:8px}
@@ -775,7 +866,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-area .krw-field-hd {gap:5px}
     & .krw-area .krw-ok {margin:0;font-size:12px}
     & .krw-table-wrap:has(.krw-grid) {max-height:max(328px,calc(100dvh - 362px));border-radius:8px}
-    & .krw-grid tbody tr>:is(td,th) {padding:6px 8px!important;border-color:#bfcfd8!important}
+    & .krw-grid tbody tr>:is(td,th) {padding:6px 8px!important;border-color:#d7e2e7!important;border-right-color:#e1e9ed!important}
     & .krw-grid textarea {padding:6px 8px;border-radius:6px;font-size:15px!important}
     & .krw-grid th.nm b {overflow-wrap:anywhere;word-break:keep-all}
     @media(min-width:1161px) {

@@ -83,7 +83,7 @@ function WorkDetail({item,exam,results,onOpenGrade}) {
       </label>}
       <div className="lnz-steps">{item.steps.map(([label,go],n)=>{
         const step = [2,1,3][n];
-        const open = current && step !== 1 && onOpenGrade ? ()=>onOpenGrade(step,current.id,current.grade) : go;
+        const open = current && onOpenGrade ? ()=>onOpenGrade(step,current.id,current.grade) : go;
         return <button type="button" data-kdn-bare key={label} aria-current={n===stage ? "step":undefined} onClick={open}>{label}</button>;
       })}</div>
     </> : <button className="lnz-visit" type="button" data-kdn-bare onClick={item.open}>{item.cta} 열기 <ArrowUpRight size={16}/></button>}

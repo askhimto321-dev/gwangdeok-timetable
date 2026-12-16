@@ -151,13 +151,24 @@ const eventTone = label => /시험|고사|평가/.test(label) ? "exam" : /휴|�
 
 export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditSchool = false, onOpenSchoolEditor }) {
   const [open, setOpen] = useState(false);
+  const [focusDay, setFocusDay] = useState(null);
   const [month, setMonth] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1); });
   const [mine, setMine] = useState(null);
   const [draft, setDraft] = useState({ date: ymd(new Date()), endDate: "", label: "" });
   const [saving, setSaving] = useState(false);
   const key = personalEventsKey(userKey);
   useEffect(() => {
-    const onOpen = () => setOpen(true);
+    const onOpen = event => {
+      const target = event.detail?.focusDate;
+      const day = Number.isFinite(target) ? new Date(target) : null;
+      setFocusDay(day?.getTime() ?? null);
+      if (day) {
+        setMonth(new Date(day.getFullYear(),day.getMonth(),1));
+        // 날짜를 바로 열어도 입력 중인 개인 일정은 그대로 둔다.
+        setDraft(current => current.label || current.endDate ? current : { ...current, date: ymd(day) });
+      }
+      setOpen(true);
+    };
     window.addEventListener("kd:calendar", onOpen);
     return () => window.removeEventListener("kd:calendar", onOpen);
   }, []);
@@ -220,7 +231,9 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
             {days.slice(0, lastRow).map(date => {
               const list = eventsOn(date);
               const out = date.getMonth() !== month.getMonth();
-              return <div key={ymd(date)} className={`d${out ? " out" : ""}${date.getTime() === today.getTime() ? " today" : ""}`} onClick={() => setDraft(current => ({ ...current, date: ymd(date) }))} title="눌러서 내 일정 날짜로">
+              return <div key={ymd(date)} role="button" tabIndex={0} aria-label={mdw(date)+" · "+(list.map(e=>e.label).join(", ")||"일정 없음")+" · 내 일정 날짜로 선택"}
+                onKeyDown={event=>{ if(event.key==="Enter" || event.key===" "){event.preventDefault();event.currentTarget.click();} }}
+                data-focused-date={date.getTime() === focusDay || undefined} className={`d${out ? " out" : ""}${date.getTime() === today.getTime() ? " today" : ""}`} onClick={() => { setFocusDay(date.getTime()); setDraft(current => ({ ...current, date: ymd(date) })); }} title="눌러서 내 일정 날짜로">
                 <span className={`n${date.getDay() === 0 ? " sun" : date.getDay() === 6 ? " sat" : ""}`}>{date.getDate()}</span>
                 {list.slice(0, 2).map(event => { const multi = event.end > event.start; const nth = Math.round((date - event.start) / 86400000) + 1; const short = String(event.label).split(/\s+/).slice(-1)[0]; return <em key={`${event.scope}-${event.id || event.label}-${event.date}`} className={event.tone} title={event.label}>{multi ? `${short} ${nth}일` : event.label}</em>; })}
                 {list.length > 2 && <small className="more">+{list.length - 2}</small>}

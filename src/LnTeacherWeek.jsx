@@ -142,7 +142,8 @@ export default function LnTeacherWeek({ tables, names, grade, semester, owner, p
           {days.map(d=>{
             const lesson=read(d,i);
             const open=available(d,i);
-            return <td key={d} className={d===day && i+1===state.cur?.no?"is-now":""} title={lesson?.title}>
+            const live = lesson && d===day && i+1===state.cur?.no;
+            return <td key={d} className={live ? "is-now" : d===day ? "is-today" : ""} title={lesson?.title}>
               {draft && open.length ? <select aria-label={time(d,i)} value={lesson?.room || ""} onChange={e=>change(d,i,e.target.value)}>
                 <option value="">—</option>
                 {open.map(r=><option key={r} value={r}>{r}반 · {meeting(tables[r][d][i],names)}</option>)}
@@ -151,7 +152,7 @@ export default function LnTeacherWeek({ tables, names, grade, semester, owner, p
           })}
         </tr>)}</tbody>
       </table></div></div>
-      <aside>
+      <aside className="no-print">
         <div className="ln-now">{current ? "지금 수업" : "다음 수업"}<b>{next ? next.title : "—"}</b>
           {next && <span>{next.i+1}교시 · {next.room}반<br/>{next.from} – {next.to}</span>}</div>
         {plannerOwner && <TeacherTodayMemo key={plannerOwner} owner={plannerOwner} now={now}/>}

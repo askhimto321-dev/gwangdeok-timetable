@@ -408,7 +408,18 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & dl div {display:flex;justify-content:space-between;align-items:baseline;gap:4px}
       & dt {font-size:13px;color:#40596b;font-weight:560}
       & dd {margin:0;font-size:16px;font-weight:730;line-height:1.55}
+      & .so-cuts .so-heading {min-height:27px;margin-bottom:3px}
       & .so-groups {display:flex;gap:10px}
+      &:not([data-folded]) .so-stat {
+        background:linear-gradient(115deg,#123a3e,#15504b);border-color:#103d3f;color:white;
+        & .so-heading, & .so-key, & dt {color:#cde3df}
+        & .so-heading strong, & .so-key strong, & .so-key b {color:white}
+        & .tg-fold, & .so-key small {color:#a3ebd4}
+        & .tg-fold:focus-visible {outline:2px solid white}
+        & .so-key {align-items:baseline;padding-block:6px}
+        & .so-key strong {font-size:clamp(30px,2.6vw,40px);font-weight:720}
+        & dl {border-top-color:#ffffff40}
+      }
       & .so-groups>div {flex:1;min-width:0;container:tg-levels / inline-size}
       @container tg-levels (min-width:260px) {
         & .so-cols {grid-template-columns:36px 1fr 1fr 1.6fr}
@@ -416,7 +427,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
           display:flex;align-items:center;gap:8px;justify-content:end;
           &::before {
             content:"";width:calc(100% - 52px);height:6px;border-radius:4px;
-            background:linear-gradient(to right,var(--grade) var(--share),#e2e9f0 var(--share));
+            background:linear-gradient(to right,#137b68 var(--share),#e2e9f0 var(--share));
           }
         }
       }
@@ -430,38 +441,86 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & button.so-cols {
         border:0!important;border-bottom:1px solid #d9e2e9!important;background:white!important;cursor:pointer;
         min-height:24px!important;color:#364f65!important;box-shadow:none!important;border-radius:0!important;
-        & span:first-child {color:#182f41;font-weight:750;border-left:4px solid var(--grade);background:color-mix(in srgb,var(--grade) 11%,white);border-radius:2px;line-height:18px;margin-inline:4px}
+        & span:first-child {color:#182f41;font-weight:750;line-height:22px;background:#eaf2f4;border-right:1px solid #c8d5dc}
         & b {color:#192f45;font-size:14px}
         &:hover {background:#eff8f6!important}
-        &[aria-pressed=true] {background:#dcf4ec!important;box-shadow:inset 0 0 0 1px #28866b!important}
+        &[aria-pressed=true] {background:#def3ec!important;box-shadow:inset 0 0 0 1px #28866b!important}
+        &[aria-pressed=true] span:first-child {background:#086458;color:white}
       }
-      & .so-distribution {border-left:1px solid #cedae2;padding-left:17px;display:flex;flex-direction:column}
-      & .so-mean, & .so-series {display:inline-flex;align-items:center;gap:5px;font-weight:620}
-      & .so-series::before {content:"";width:9px;height:9px;background:var(--selected-grade,#417fc9);border-radius:2px}
-      & .so-mean {color:#a0380b}
-      & .so-mean::before {content:"";width:16px;border-top:2px dashed #cb4e13}
+      & .so-distribution {
+        border-left:1px solid #c9d7db;padding-left:15px;display:flex;flex-direction:column;
+        container:so-chart / inline-size;
+        & .so-heading {flex-wrap:wrap;gap:6px}
+        & [role=group] {display:flex;gap:2px;padding:2px;background:#e7efee;border-radius:7px;margin-left:auto}
+        & [role=group] button {color:#3c5662;background:transparent;border:none;box-shadow:none;padding:3px 9px;border-radius:5px;min-height:23px;font-size:13px;font-weight:680;line-height:1.25;cursor:pointer}
+        & [role=group] button[aria-pressed=true] {color:white;background:#153d47}
+        & button:focus-visible {outline:2px solid #0a719a;outline-offset:1px}
+      }
+      & .so-bin-head, & .so-readout {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 5px;min-height:26px;margin-block:3px;line-height:1.24;color:#344f60;font-size:13px}
+      & .so-series {font-weight:600}
+      & .so-mean {color:#94440b;display:inline-flex;align-items:center;gap:5px;font-weight:660}
+      & .so-mean:before {content:"";width:15px;border-top:2px dashed #bf641d}
       & .so-plot {
-        position:relative;display:flex;align-items:end;min-height:91px;flex:auto;margin:23px 12px 0 5px;
-        border-bottom:1px solid #859aaf;background:linear-gradient(#dfe7f0 1px, transparent 1px) top/100% 25%;
+        position:relative;display:flex;min-height:80px;flex:1;margin-inline:7px;
+        --label-height:21px;
       }
       & .so-bin {
-        display:flex!important;align-items:end!important;justify-content:center;position:relative;
-        flex:1;width:10%;height:100%;margin:0;padding:0 2px!important;
-        border:0!important;box-shadow:none!important;background:none!important;cursor:help;
-        &:is(:hover,:focus-visible) {background:#e8f3ff!important}
+        display:flex!important;flex-direction:column;align-items:center!important;justify-content:stretch;position:relative;
+        flex:1;min-width:0;align-self:stretch;min-height:0!important;margin:0!important;padding:0!important;gap:0!important;
+        border:0!important;box-shadow:none!important;background:none!important;cursor:crosshair;border-radius:0!important;
+        &:is(:hover,:focus-visible) .so-stick {background-color:#e6f4ee}
+        & b {font-weight:720;line-height:var(--label-height);font-size:14px;color:#163748}
+        & b[data-empty=true] {color:#9badb6}
       }
-      & .so-bar {position:relative;display:flex;align-items:end;width:100%;background:#4987cc;border-radius:4px 4px 0 0}
-      & .so-bar[data-peak=true] {background:#194e96}
-      & .so-bar[data-filtered=true] {background:#d3e1f0}
-      & .so-bar i {position:relative;font-style:normal;width:100%;background:var(--selected-grade,#2065ae);border-radius:3px 3px 0 0}
-      & .so-bar b {position:absolute;bottom:100%;line-height:18px;font-size:13px;font-weight:740;color:#163456;background:white;left:50%;transform:translateX(-50%);padding:0 2px;border-radius:3px;z-index:2}
-      & .so-bar[data-filtered=true] b {font-size:12px;padding:0 1px}
-      & .so-marker {position:absolute;pointer-events:none;top:-17px;bottom:0;border-left:2px dashed #c54a12;background:white;box-shadow:0 0 0 1px white;transform:translateX(-1px)}
-      & .so-tip {position:absolute;pointer-events:none;z-index:4;inset:auto 0 100%;padding:6px 9px;font-size:13px;line-height:1.5;color:#fff;background:#162f48;border-radius:5px}
-      & .so-axis {position:relative;height:22px;margin:3px 0 0 5px;color:#445e76;font-size:13px}
-      & .so-axis span {position:absolute;transform:translateX(-50%)}
+      & .so-stick {
+        flex:1;display:flex;position:relative;width:100%;align-items:end;
+        background:linear-gradient(#d7e2e6 1px,transparent 1px) top/100% 50%;border-bottom:1px solid #8198a5;
+        & i {display:block;position:absolute;inset:auto 5% 0;background:#497988;border-radius:3px 3px 0 0}
+        & i[data-peak=true] {background:#173c4c}
+        & i[data-filtered=true] {background:#dae5e8}
+        & i[data-choice] {background:#007661}
+      }
+      & .so-marker {pointer-events:none;position:absolute;top:-2px;bottom:var(--label-height);border-left:2px dashed #bf5e12;box-shadow:0 0 0 1px #fff9;transform:translateX(-1px)}
+      & .so-marker:before {content:"";position:absolute;border:4px solid transparent;border-top-color:#bf5e12;left:-5px;top:-2px}
+      & .so-axis {
+        display:flex;justify-content:space-between;align-items:center;position:relative;min-height:20px;
+        margin-inline:7px;font-size:12px;font-weight:540;color:#455f70;
+        & span {position:absolute;transform:translateX(-50%);white-space:nowrap}
+        & span:first-child {left:-3px;transform:none}
+        & span:nth-child(2){left:20%}
+        & span:nth-child(3){left:40%}
+        & span:nth-child(4){left:60%}
+        & span:nth-child(5){left:80%}
+        & span:last-child {right:-6px;transform:none}
+      }
+      & .so-step {display:flex;flex-direction:column;flex:1}
+      & .so-readout {
+        margin-block:5px 9px;
+        & label {display:flex;align-items:center;gap:4px}
+        & b {font-weight:760;color:#006556;font-size:16px}
+        & input {
+          width:77px;min-width:0;border-radius:6px;border:1px solid #90b4b0;
+          color:#004c41;background:white;padding:2px 4px;min-height:26px;box-sizing:border-box;
+          text-align:center;font:inherit;font-weight:730;font-size:14px;
+        }
+      }
+      & .so-curve {
+        flex:1;min-height:72px;position:relative;margin:1px 9px 4px;
+        border-block-end:1px solid #8ba2af;
+        background:linear-gradient(#d7e2e6 1px,transparent 1px) top/100% 50%;
+        & svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+        & i {position:absolute;left:var(--point);top:0;bottom:0;border-left:1.5px dashed #a85515}
+        & b {position:absolute;left:var(--point);bottom:var(--share);transform:translate(-50%,50%);height:10px;width:10px;box-sizing:border-box;border:2px solid white;box-shadow:0 0 0 1px #ad570e;background:#b35412;border-radius:50%}
+        & input[type=range] {position:absolute;box-sizing:border-box;inset:-6px -8px;cursor:ew-resize;opacity:0;width:calc(100% + 16px);height:calc(100% + 12px);margin:0;padding:0;touch-action:pan-y}
+        &:has(input:focus-visible) {outline:2px solid #0966ac;outline-offset:4px}
+      }
+      @container so-chart (max-width:310px) {
+        & .so-bin-head {font-size:12px}
+        & .so-readout {font-size:12px}
+        & .so-marker:before {display:none}
+        & .so-bin b {font-size:12px}
+      }
       & .so-cols sup {font-size:10px;color:#974313;font-weight:700}
-      & .so-axis span:last-child {right:0;transform:none}
       & .so-ach {grid-column:1/-1;display:flex;align-items:center;gap:16px;border-top:1px solid #cbd7df;padding-top:8px}
       & .so-ach small {font-weight:540;color:#476075}
       & .so-ach div {display:flex;align-items:center;gap:7px;flex:1;font-size:13px;white-space:nowrap}
@@ -486,7 +545,6 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .tg-summary .so-distribution {padding-left:8px}
       & .tg-summary .so-ach {gap:9px}
       & .tg-summary .so-cols {grid-template-columns:34px 1fr .85fr 1fr;padding-inline:0 3px!important}
-      & .tg-summary .so-series {gap:3px;font-size:11px}
       & .tg-summary .so-heading {gap:4px}
       & .tg-summary .so-mean::before {width:10px}
       & .tg-summary[data-nine]:not([data-folded]) {grid-template-columns:1fr 1fr}

@@ -89,6 +89,122 @@
     & .kse-foot {padding-block:10px}
     & .kse-id-hint {color:#405d70}
     & .tg-chart-links {justify-content:flex-start}
+    /* 점수·반영 내역만 강조하고 학번과 석차는 같은 자리에서 눈으로 따라가게 한다. */
+    & .tg-results .kgr-main .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
+      --written:#254a63;--performance:#07836e;
+      min-width:calc(820px + var(--tg-written-count,2)*82px)!important;
+      border-collapse:separate!important;border-spacing:0!important;border:0!important;
+      & thead th {
+        background:#eef3f6!important;color:#2a4454!important;font-weight:670!important;
+        box-shadow:none;
+      }
+      & thead :is(th.score-head.is-final,th.tg-gap-head) {
+        background:#dcefe9!important;color:#064f45!important;box-shadow:inset 0 -2px #33806e;
+      }
+      & :is(th,td) {border:0!important;border-right:1px solid #e3eaee!important;border-bottom:1px solid #d7e1e6!important;padding-inline:4px!important}
+      & :is(th,td):last-child {border-right:0!important}
+      & thead th {border-bottom-color:#b6c9d3!important}
+      & tbody td {letter-spacing:0}
+      & :is(.student-name-cell,.student-name-head) {
+        position:sticky;left:0;z-index:1;border-right:1px solid #b8cbd5!important;
+      }
+      & th.student-name-head {z-index:3;max-width:none!important}
+      & .tg-student-link {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+      & :is(.class-cell,.class-head) {width:54px!important;min-width:54px!important;padding-inline:2px!important}
+      & .class-cell .kgr-cls {
+        display:inline!important;background:none!important;color:#475f70;font-weight:600;
+        padding:0!important;white-space:nowrap;
+        &::before {content:none}
+      }
+      & th.student-id-head {width:65px!important}
+      & th.rank-head {width:82px!important}
+      & td.rank-cell {white-space:nowrap!important}
+      & td.rank-cell small.kgr-tie {
+        margin-left:3px!important;padding-inline:3px!important;border-radius:3px!important;
+        font-size:12px!important;white-space:nowrap;
+      }
+      & th.grade-head {width:64px!important}
+      & th.achievement-head {width:60px!important}
+      & th.status-head {width:88px!important}
+      & th.edit-head {width:46px!important}
+      & :is(.tg-miss,.enrollment-status-badge,.kdn-recog,.kdn-recog-btn) {
+        font-size:12px!important;max-width:100%;padding:3px 4px;gap:2px;
+        border-radius:4px;white-space:normal;line-height:1.3;word-break:keep-all;
+      }
+      & .enrollment-status-badge {padding-inline:0;background:none;letter-spacing:-.04em}
+      & .kdn-recog, & .kdn-recog-btn {margin-left:0}
+      & .kdn-recog-btn {display:block;margin:2px auto 0;color:#18576c;border-color:#99b6c1}
+      & .tg-achievement[data-fail] {font-size:13px!important;padding:3px 4px!important}
+      & :is(.kdn-gbadge,.tg-achievement:not([data-fail])) {
+        min-width:0!important;background:none!important;color:#203b4e!important;font-weight:670!important;
+        border:0!important;padding:0!important;box-shadow:none!important;border-radius:0!important;font-size:14px!important;
+      }
+      & .kdn-gbadge i {display:none!important}
+      & td.score-cell.is-w, & td.performance-score-cell>b {font-size:14px!important;font-weight:560!important;color:#223d50!important}
+      & th.score-head.is-w {width:96px!important}
+      & th.score-head.is-raw {width:59px!important}
+      & th.performance-score-head {width:65px!important}
+      & td.score-cell.is-final b {font-weight:760!important;letter-spacing:0;color:#064f45!important;font-size:15px!important}
+      & :is(.tg-score-key,.tg-score-key span) {display:inline-flex;align-items:center;gap:4px}
+      & .tg-score-key {
+        font-size:12px;color:#23494e;margin-inline-start:6px;gap:6px;font-weight:600;
+        & span::before {content:"";width:8px;height:8px;background:var(--written)}
+        & span+span::before {background:var(--performance)}
+      }
+      & .tg-score-mix {
+        display:flex;align-items:center;gap:7px;max-width:260px;margin-inline:auto;padding-inline:4px;cursor:help;
+        &>span {display:flex;flex:1;height:8px;border-radius:2px;overflow:hidden;background:#dce4e9}
+        & i {background:var(--written)}
+        & i+i {background:var(--performance)}
+        & b {min-width:6ch;text-align:right}
+      }
+      &.is-written {
+        min-width:678px!important;
+        & th.score-head {background:#eef3f6!important;color:#203f54!important}
+        & td.score-cell b {color:#173e50!important;font-size:16px!important}
+      }
+      & .tg-gap-data {
+        --delta:var(--performance);padding-inline:5px;gap:7px;
+        &[data-sign="-1"] {--delta:var(--written)}
+        & span {
+          height:2px;background:#c5d2d9;
+          &::after {top:-6px;bottom:-6px;background:#587384}
+        }
+        & i {top:-1px;bottom:-1px}
+        & i::after {
+          content:"";position:absolute;top:50%;right:0;transform:translate(50%,-50%);
+          width:8px;height:8px;border-radius:50%;background:var(--delta);z-index:1;
+        }
+        &[data-sign="-1"] i::after {left:0;right:auto;transform:translate(-50%,-50%)}
+      }
+      @container tg-result (min-width:1131px) {
+        &:not(.is-written) {min-width:calc(895px + var(--tg-written-count,2)*96px)!important}
+        & th.student-id-head {width:74px!important}
+        & th.student-name-head {width:136px!important}
+        & th.performance-score-head {width:74px!important}
+        & th.rank-head {width:86px!important}
+        & th.grade-head {width:70px!important}
+        & th.achievement-head {width:66px!important}
+        & th.status-head {width:94px!important}
+      }
+      @container tg-result (min-width:1260px) {
+        &:not(.is-written) {min-width:calc(1002px + var(--tg-written-count,2)*122px)!important}
+        & th.student-name-head {width:152px!important}
+        & th.score-head.is-w {width:122px!important}
+        & th.score-head.is-raw {width:74px!important}
+        & th.performance-score-head {width:88px!important}
+        & th.grade-head {width:76px!important}
+        & th.achievement-head {width:74px!important}
+        & th.status-head {width:99px!important}
+      }
+      @container tg-result (max-width:1130px) {
+        & th.student-name-head {width:103px!important}
+        & th.score-head.is-w {width:82px!important}
+        & td.score-cell.is-w, & th.score-head.is-w {padding-inline:2px!important}
+        & th.score-head.is-raw {width:56px!important}
+        & th.performance-score-head {width:60px!important}
+      }
+    }
     @container tg-result (min-width:925px) {
       & .tg-results .kgr-main table.teacher-grade-result-table.is-written:not(.teacher-grade-minimum-table) {
         & th.student-name-head {width:154px!important;max-width:none!important}

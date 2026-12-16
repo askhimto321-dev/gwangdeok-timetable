@@ -24,6 +24,19 @@ function OrigImg({ year, formId, rowIndex = null, head = false, alt = "확인서
   if (!src) return <span className="kvc-orig-none">원본 그림 없음</span>;
   return head ? <img className="kvc-orig-head" src={src} alt={alt} /> : <RowShot src={src} alt={alt}>{children}</RowShot>;
 }
+// 도구 사이에서는 Tab으로, 한 묶음 안에서는 화살표로 이동한다.
+function stepRadio(event) {
+  const { key, currentTarget, target } = event;
+  if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(key)) return;
+  const buttons = Array.from(currentTarget.querySelectorAll('button[role="radio"]'));
+  const index = buttons.indexOf(target);
+  if (index < 0) return;
+  event.preventDefault();
+  const delta = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+  const next = key === "Home" ? 0 : key === "End" ? buttons.length - 1 : (index + delta + buttons.length) % buttons.length;
+  buttons[next].focus();
+  if (next !== index) buttons[next].click();
+}
 const EMPTY = { forms: [], neis: null, pdfs: [] };
 const LOAD_FAILED = Symbol("load-failed");
 const neisDot = d => d ? `${d.replaceAll("-", ".")}.` : "";
@@ -202,9 +215,25 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       return { ...s, name: s.name || led?.name || cmp?.name || "", total: led?.total || 0, count: led?.items.length || 0, neisHours: cmp && !cmp.noNeis && !cmp.notInNeis ? cmp.neisTotal : null, problems: cmp?.problems ?? null, counts: cmp?.counts || {}, flags: led ? led.items.filter(i => i.flags.length).length : 0 };
     }).sort((a, b) => a.cls - b.cls || a.no - b.no);
   }, [rosterFor, grade, ledger, compared]);
-  const classes = useMemo(() => [...new Set(students.map(s => s.cls))].sort((a, b) => a - b), [students]);
   const neisClassSet = useMemo(() => new Set((doc.neis?.rows || []).map(r => `${r.grade}-${r.cls}`)), [doc.neis]);
-  useEffect(() => { if (!classes.length) return; if (!cls || !classes.includes(Number(cls))) setCls(String(classes[0])); }, [classes, cls]);
+  const classStats = useMemo(() => {
+    // 활동 한 건이 아니라 학생 한 명당 한 번만 센다. students는 반·번호순이다.
+    const groups = new Map();
+    for (const s of students) {
+      if (!groups.has(s.cls)) groups.set(s.cls, { c: s.cls, bad: 0, warn: 0 });
+      const group = groups.get(s.cls);
+      if (s.problems > 0) group.bad++;
+      if (s.flags > 0) group.warn++;
+    }
+    return [...groups.values()].map(({ c, bad, warn }) => ({
+      c, bad, warn, status: bad ? "bad" : warn ? "warn" : neisClassSet.has(`${grade}-${c}`) ? "pass" : "none",
+    }));
+  }, [students, neisClassSet, grade]);
+  const gradeProblems = classStats.reduce((sum, item) => sum + item.bad, 0);
+  const hasComparison = classStats.some(item => neisClassSet.has(`${grade}-${item.c}`));
+  useEffect(() => {
+    if (!classStats.some(item => String(item.c) === cls)) setCls(classStats.length ? String(classStats[0].c) : "");
+  }, [classStats, cls]);
   const matches = s => neisClassSet.has(`${s.grade}-${s.cls}`) && s.count > 0 && !s.problems && !s.flags;
   const shown = students.filter(s => String(s.cls) === cls && (!query || s.name.includes(query) || String(s.no) === query) && (!issueFilter || (issueFilter === "match" ? matches(s) : issueFilter === "any" ? s.problems > 0 : issueFilter === "flag" ? s.flags > 0 : (s.counts[issueFilter] || 0) > 0)));
   if (modern && stuOrder === "name") shown.sort((a,b) => String(a.name).localeCompare(String(b.name),"ko") || a.no-b.no);
@@ -579,12 +608,36 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       <input ref={neisRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { uploadNeis([...e.target.files]); e.target.value = ""; }} />
     </div>
     {guideOpen && <NeisGuide onClose={() => setGuideOpen(false)} />}
-    {shownView === "students" && !loadFailed && <div className="kvc-classbar">
-      <div className="kvc-grade" role="radiogroup" aria-label="학년">{["1", "2", "3"].map(g => <button key={g} type="button" data-kdn-bare role="radio" aria-checked={grade === g} onClick={() => { setGrade(g); changeScope(); }}>{g}학년</button>)}</div>
-      <div className="kvc-cls" role="radiogroup" aria-label="반">{classes.map(c => { const cs = students.filter(x => x.cls === c); const bad = cs.filter(x => x.problems > 0).length; const warn = cs.filter(x => x.flags > 0).length;
-        const hasN = neisClassSet.has(`${grade}-${c}`); const st = bad ? "bad" : warn ? "warn" : hasN ? "pass" : "none";
-        const label = st === "bad" ? `불일치 ${bad}` : st === "warn" ? `확인 ${warn}` : st === "pass" ? "통과" : modern ? "미등록" : "나이스 없음";
-        return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={cls === String(c)} className={`s-${st}`} onClick={() => { setCls(String(c)); changeScope(); }} title={st === "bad" ? `나이스와 불일치 학생 ${bad}명` : st === "warn" ? `인식 확인 줄 있는 학생 ${warn}명` : st === "pass" ? "나이스와 모두 같고 인식 확인 줄이 없어요" : "이 반 나이스 엑셀을 올리지 않았어요"}><b>{c}반</b><small>{st === "pass" && <Check size={11} strokeWidth={3} aria-hidden="true" />}{label}</small></button>; })}</div>
+    {shownView === "students" && !loadFailed && <div className="kvc-classbar" data-few={modern && classStats.length <= 4 ? "" : undefined}>
+      <div className="kvc-grade" role="radiogroup" aria-label="학년" onKeyDown={modern ? stepRadio : undefined}>
+        {["1", "2", "3"].map(g => <button key={g} type="button" data-kdn-bare role="radio" aria-checked={grade === g}
+          tabIndex={modern && grade !== g ? -1 : 0} onClick={() => { setGrade(g); changeScope(); }}>{g}학년</button>)}
+      </div>
+      {modern && <div className="kvc-class-key">
+        {classStats.length ? <>
+          {hasComparison && <span>불일치 <b data-clear={!gradeProblems}>{gradeProblems}명</b></span>}
+          {classStats.some(item => item.status === "pass") && <span><Check size={15} strokeWidth={2.5} aria-hidden="true"/>일치</span>}
+          {classStats.some(item => item.status === "warn") && <span><AlertTriangle size={14} aria-hidden="true"/>인식 확인</span>}
+          {classStats.some(item => item.status === "none") && <span><i aria-hidden="true">−</i>{hasComparison ? "미등록" : "나이스 미등록"}</span>}
+        </> : loaded ? "반 정보가 없습니다" : "반 정보 불러오는 중"}
+      </div>}
+      <div className="kvc-cls" role="radiogroup" aria-label="반" onKeyDown={modern ? stepRadio : undefined}>
+        {classStats.map(({ c, bad, warn, status }) => {
+          const selected = cls === String(c);
+          const title = status === "bad" ? `나이스와 불일치 학생 ${bad}명` : status === "warn" ? `인식 확인이 필요한 학생 ${warn}명` :
+            status === "pass" ? "나이스와 일치" : "나이스 엑셀 미등록";
+          const label = status === "bad" ? `불일치 ${bad}` : status === "warn" ? `확인 ${warn}` : status === "pass" ? "통과" : "나이스 없음";
+          return <button key={c} type="button" data-kdn-bare role="radio" aria-checked={selected}
+            tabIndex={modern && !selected ? -1 : 0} className={`s-${status}`} onClick={() => { setCls(String(c)); changeScope(); }}
+            aria-label={`${c}반 · ${title}`} title={title}>
+            <b>{c}반</b>
+            <small aria-hidden="true">{modern ? (
+              status === "bad" ? bad : status === "warn" ? <AlertTriangle size={15} /> :
+              status === "pass" ? <Check size={16} strokeWidth={2.5} /> : "−"
+            ) : <>{status === "pass" && <Check size={11} strokeWidth={3} />}{label}</>}</small>
+          </button>;
+        })}
+      </div>
       {ready && <div className="kvc-compare-tabs" role="group" aria-label="학생별 보기">
         <button data-kdn-bare type="button" aria-label="학생별 모아보기" aria-pressed={!compareMode} onClick={() => setCompareMode(false)}><span>학생별 </span>모아보기</button>
         <button data-kdn-bare type="button" aria-pressed={compareMode} onClick={() => setCompareMode(true)}>확인서 대조</button>
