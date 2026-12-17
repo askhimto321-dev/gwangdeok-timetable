@@ -189,6 +189,42 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kpa,.kpa-hd,.kpa-pane,.k
   grid-template-columns:minmax(0,1fr);
 }
 html[data-kd-theme="light-new"] .kdn-app .kdr-page :is(.kpa-tw,.kap-tw) { max-width:100%; min-width:0; overflow:auto; }
+/* 과목명과 합계 폭을 먼저 정하고 나머지를 학급 수로 균등하게 배분한다. */
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area :is(.ln-aw,.kmd-tw,.kdm-heat .tw) table.ln-room-grid {
+  --subject-width:clamp(100px,15vw,200px);
+  --total-width:64px;
+  --room-min:42px;
+  table-layout:fixed;
+  min-width:calc(var(--subject-width) + var(--total-width) + var(--room-count) * var(--room-min))!important;
+  font-variant-numeric:tabular-nums;
+  & thead th:first-child {width:var(--subject-width);z-index:3}
+  & thead th:last-child {width:var(--total-width)}
+  & th:first-child {position:sticky;left:0;z-index:1;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  &.kmd-t {
+    --total-width:96px;
+    --room-min:76px;
+    & td {padding-inline:4px!important}
+    & td small {flex-wrap:wrap}
+  }
+  &:where(.kdm-heat table) {
+    --room-min:50px;
+    & tbody th {background:var(--kdn-surface)}
+    & td:not(.sum) {padding-inline:3px!important}
+    & td button {min-width:0;max-width:160px;padding-inline:2px}
+  }
+}
+/* 운영 설정을 펼쳐도 긴 표만 스크롤하고 입력 영역의 너비는 유지한다. */
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kap-main details[open] {
+  grid-template-columns:minmax(0,1fr);
+  overflow-wrap:anywhere;
+}
+html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-current-step {
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;
+  padding:10px 12px;border-inline-start:3px solid var(--ka);background:var(--ks);
+  color:var(--ki);font-size:14px;line-height:1.55;word-break:keep-all;
+  & span {color:var(--kis);font-size:13px;font-variant-numeric:tabular-nums}
+  & p {width:100%;margin:0}
+}
 
 html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-notice-layout .kdn-notice-hero h1 { font-size:clamp(21px,2vw,25px)!important; }
 html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-notice-layout .kdn-kind {

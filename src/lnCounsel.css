@@ -268,18 +268,20 @@
     & .ln-min-filter button[data-kdn-bare] span {margin-left:3px;font-variant-numeric:tabular-nums;font-weight:750}
     & .ln-min-filter button[data-kdn-bare]:hover {background:#edf4f4}
     & .ln-min-filter button[data-kdn-bare][aria-pressed="true"] {color:#005b47;background:#dcf3ea;border-color:#95cbbb}
-    & .ln-college .ln-college-scroll:not(.ln-compare) table {
-      font-variant-numeric:tabular-nums;min-width:754px!important;
-      & tr>:is(th,td):not([colspan]) {font-size:14px!important;line-height:1.42!important;padding:7px 6px!important}
-      & tr>:is(th,td):is(:nth-child(2),:nth-child(3)) {text-align:left!important;padding-inline:11px!important}
-      & tr>:nth-child(2) {width:16%}
-      & tr>:nth-child(3) {width:24%}
-      & tr>:is(:nth-child(5),:nth-child(6)) {width:9%}
-      & tr>:nth-child(8) {width:12%}
-      & tr>td:nth-child(3) button {color:#006650!important;text-align:left}
-      & tr>td:nth-child(2) button {text-align:left}
-      & tr:hover td {background:#eef9f4!important}
-      & tr>td:is(:nth-child(5),:nth-child(6)) {font-weight:700}
+    @container college-list (min-width:754px) {
+      & .ln-college .ln-college-scroll:not(.ln-compare) table {
+        min-width:754px!important;
+        & tr>:is(th,td):not([colspan]) {font-size:14px!important;line-height:1.42!important;padding:7px 6px!important}
+        & tr>:is(th,td):is(:nth-child(2),:nth-child(3)) {text-align:left!important;padding-inline:11px!important}
+        & tr>:nth-child(2) {width:16%}
+        & tr>:nth-child(3) {width:24%}
+        & tr>:is(:nth-child(5),:nth-child(6)) {width:9%}
+        & tr>:nth-child(8) {width:12%}
+        & tr>td:nth-child(3) button {color:#006650!important;text-align:left}
+        & tr>td:nth-child(2) button {text-align:left}
+        & tr:hover td {background:#eef9f4!important}
+        & tr>td:is(:nth-child(5),:nth-child(6)) {font-weight:700}
+      }
     }
   }
 }
@@ -312,7 +314,7 @@
   }
 }
 
-/* 대학 근거와 기록을 함께 볼 공간은 사이드바를 제외한 본문 폭으로 판단합니다. */
+/* 목록과 상세를 오가도 작성 중인 상담 기록이 보이도록 본문 폭을 기준으로 나눕니다. */
 @media screen {
   html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui[data-ln-layout="explorer"] {
     container: ln-consult / inline-size;
@@ -326,7 +328,7 @@
     }
   }
   @container ln-consult (min-width:1020px) {
-    html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui[data-ln-layout="explorer"]:has(.ln-major-wrap,.ln-college-back) {
+    html:root[data-kd-theme="light-new"] .kdn-app .kd-consultation-ui[data-ln-layout="explorer"]:has(.ln-college,.ln-major-wrap,.ln-college-back) {
       & .ln-consult-nav .ln-notes-toggle {
         display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;min-height:33px;
         background:white;color:var(--lc-accent);border:1px solid #89b5ac;border-radius:7px;

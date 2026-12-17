@@ -147,6 +147,7 @@ export default function ForecastDistribution({ preview, rows, now, grades, achie
   const active = [...grades, ...achievement].find(row => groupLabel(row) === selection);
   const choose = label => select(current => current === label ? "" : label);
   const total = rows.length;
+  const hasTies = rows.some(row => row.tieCount > 1);
   return <div className="fp" data-nine={grades.length>5 || undefined} data-preview={preview || undefined}
     onKeyDown={e => {if (e.key === "Escape") select("");}}>
     <ScorePlot rows={rows} now={now} active={active} preview={preview} nine={grades.length>5} clear={() => select("")}/>
@@ -159,7 +160,11 @@ export default function ForecastDistribution({ preview, rows, now, grades, achie
       </div>
       <div className="fc-sub"><h4>산출 대상 {total}명</h4><span>제외 {excluded}명 · 가상 점수 {filled}칸</span></div>
     </> : <>
-      <div className="fp-heading"><span>등급·성취도를 선택하면 해당 인원을 강조합니다.</span><span>가상 점수 {filled}칸</span></div>
+      <div className="fp-heading">
+        <span>등급·성취도를 선택하면 해당 인원을 강조합니다.</span>
+        <span>가상 점수 {filled}칸</span>
+        {hasTies && <span className="fp-ties">예상 등급은 총점이 같으면 동석차로 계산해 동점자 우선순위를 적용한 성적표와 다를 수 있습니다.</span>}
+      </div>
       <div className="fp-tables">
         <SummaryTable grades list={grades} active={active} choose={choose} total={total}/>
         {achievement.some(row => row.count) ?

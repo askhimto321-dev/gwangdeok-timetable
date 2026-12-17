@@ -31,6 +31,11 @@ const PRINT_CSS = `
   body>.ln-min-report p {margin:2mm 0}
   body>.ln-min-report .ln-min-summary {padding:3mm 4mm;background:#edf5f5;border-radius:2mm;margin:4mm 0;break-inside:avoid}
   body>.ln-min-report table {border-collapse:collapse;width:100%;table-layout:auto;min-width:0;font:inherit;font-size:9pt;margin:2mm 0}
+  body>.ln-min-report table.ln-room-grid {table-layout:fixed;font-variant-numeric:tabular-nums}
+  body>.ln-min-report .ln-room-grid thead th:first-child {width:26%}
+  body>.ln-min-report .ln-room-grid thead th:last-child {width:9%}
+  body>.ln-min-report .ln-room-grid :is(th,td) {padding-inline:.7mm}
+  body>.ln-min-report .ln-room-grid tbody th:first-child {word-break:keep-all}
   body>.ln-min-report thead {display:table-header-group}
   body>.ln-min-report tr,body>.ln-min-report .ln-students tbody {break-inside:avoid}
   body>.ln-min-report .ln-students tbody+tbody tr:first-child > * {border-top:1.2pt solid #6c8798}

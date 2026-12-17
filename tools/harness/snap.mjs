@@ -1,5 +1,5 @@
 // 테스트 앱 화면 찍기(실제 사이트·자료 없이). 먼저 tools/harness/setup.sh로 테스트 앱을 켜요.
-// 쓰는 법: node tools/harness/snap.mjs <저장폴더> [dark|light]
+// 쓰는 법: node tools/harness/snap.mjs <저장폴더> [dark|light-new]
 //   ZONE="생기부 작성"   선생님 ZONE 왼쪽 메뉴 이름(없으면 TAB만)
 //   TAB="최소성취수준"   상단 탭 이름
 //   W=1366 H=800        화면 크기,  NAME=파일이름,  CSS=추가할 css 파일(시안 비교용)
@@ -9,7 +9,7 @@ import { chromium } from "/opt/node22/lib/node_modules/playwright/index.mjs";
 import fs from "node:fs";
 
 const OUT = (process.argv[2] || "./shots").replace(/\/?$/, "/");
-const MODE = process.argv[3] || "dark";
+const MODE = process.argv[3] === "light" ? "light-new" : process.argv[3] || "dark";
 fs.mkdirSync(OUT, { recursive: true });
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: +(process.env.W || 1366), height: +(process.env.H || 800) } });

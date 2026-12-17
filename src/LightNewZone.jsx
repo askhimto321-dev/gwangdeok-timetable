@@ -4,6 +4,7 @@ import { ClassWeekCard, fullSubject, schoolDayState } from "./ZoneToday.jsx";
 import { dateKey, shiftKey } from "./teacherPlanner.js";
 import { makeAgenda, atMidnight, compactDate, startOfWeek } from "./zoneAgenda.js";
 import { PERIOD_TIMES } from "./lessonStamps.js";
+import { fireOverlay } from "./AppOverlays.jsx";
 
 const week = "일월화수목금토";
 const until = left => left === 0 ? "오늘" : `D-${left}`;
@@ -69,12 +70,14 @@ function SchoolDay({ now, grid, gridLabel, names, openWeek, focus }) {
   </section>;
 }
 
-function WorkDetail({item,exam,results,onOpenGrade}) {
+function WorkDetail({item,exam,results,onOpenGrade,date,now}) {
   const stage = { before:0,today:1,after:2 }[exam?.phase];
   const [chosen,choose] = useState("");
   const current = results.find(r=>String(r.id)===chosen) || results[0];
+  const beforeExam = item.key==="grades" && exam?.phase==="before";
+  const minutes = Math.max(0, Math.floor((atMidnight(beforeExam ? date : shiftKey(date,1)) - now) / 60000));
   return <div className="lnz-detail">
-    <div>{item.range}</div>
+    <div>{item.range} · <strong role="timer">{beforeExam ? "시험일까지" : "마감까지"} {Math.floor(minutes/1440)}일 {Math.floor(minutes/60)%24}시간 {minutes%60}분</strong></div>
     {item.steps ? <>
       {current && <label className="lnz-results">저장한 과목
         <select aria-label="저장한 과목 선택" value={current.id} onChange={e=>choose(e.target.value)}>
@@ -145,19 +148,23 @@ function Agenda({now, calendar, personal, work, deadlines, onProfile, onPlanner,
         const same=shown[i-1]?.date===row.date;
         const isJob=row.kind==="work";
         const dateLabel=row.diff===0?"오늘":row.diff===1?"내일":stamp;
-        const clickable = isJob || row.kind==="tasks";
-        const Tag=clickable ? "button" : "div";
         const open=expanded===row.key;
-        const handler=()=>isJob ? expand(open?"":row.key) : row.profile ? row.profile() : row.record ? onOpen("records") : onPlanner?.();
+        const handler=()=>{
+          if (isJob) return expand(open?"":row.key);
+          if (row.kind==="events") return fireOverlay("kd:calendar", { focusDate:day.getTime() });
+          if (row.profile) return row.profile();
+          if (row.record) return onOpen("records");
+          onPlanner?.();
+        };
         return <div className={"lnz-line"+(same?" is-same":"")+(isJob?" lnz-job":"")} key={row.key} data-kind={row.kind} data-today={row.diff===0 || undefined}>
           <div className="lnz-stamp">{!same && <><b>{dateLabel}</b><small>{row.diff===0 || row.diff===1 ? compactDate(row.date) : week[day.getDay()]+"요일"}</small></>}</div>
-          <Tag {...(clickable?{type:"button","data-kdn-bare":true,onClick:handler}: {})} aria-expanded={isJob?open:undefined} className="lnz-entry">
+          <button type="button" data-kdn-bare onClick={handler} aria-expanded={isJob?open:undefined} className="lnz-entry">
             <span><small><i data-kind={row.kind}/>{group(row.kind)}</small><b>{row.time && <time>{row.time} </time>}{row.title}</b></span>
             {isJob && <em>{row.item.badge==="D-0"?"오늘":row.item.badge}</em>}
             {row.diff<0 && row.kind==="tasks" && <em>기한 지남</em>}
-            {clickable && <ChevronRight size={16} aria-hidden="true"/>}
-          </Tag>
-          {isJob && open && <WorkDetail item={row.item} exam={exam} results={results} onOpenGrade={onOpenGrade}/>}
+            <ChevronRight size={16} aria-hidden="true"/>
+          </button>
+          {isJob && open && <WorkDetail item={row.item} exam={exam} results={results} onOpenGrade={onOpenGrade} date={row.date} now={now}/>}
         </div>;
       })}
       {!shown.length && <div className="lnz-empty">

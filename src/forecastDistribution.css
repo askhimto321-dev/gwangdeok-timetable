@@ -32,6 +32,7 @@ html[data-kd-theme="light-new"] .kdn-app .teacher-grade-analyzer .fc-main .fp {
     padding:7px 12px 5px;border-top:1px solid var(--fp-rule);
   }
   & .fp-heading span {font-size:13px;color:#465f70}
+  & .fp-heading .fp-ties {flex-basis:100%;color:#84490b;line-height:1.45;word-break:keep-all}
   & .fp-tables {padding:0 12px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
   & table.fp-values {
     width:100%;margin:0;min-width:0;

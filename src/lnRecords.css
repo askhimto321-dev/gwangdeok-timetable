@@ -77,6 +77,26 @@ html[data-kd-theme="light-new"] body .kdn-app {
   }
   & .krw .krw-table-wrap { max-height: max(275px,68dvh); }
   & .krw .kvt { min-width: 660px; }
+  & .krw .kvr-t thead th { white-space: nowrap; padding-inline: 5px; }
+  & .krw .kvr-t td.in input[aria-label="이름"] { min-width: 85px; }
+  & .krw .kvr-step select { min-width: 0; max-width: min(420px,100%); }
+  @media screen and (max-width:760px) {
+    & .krw .kvr-step { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
+    & .krw .kvr-step select { grid-area: 2/1/3/-1; width: 100%; max-width: none; }
+    & .krw .kvr-t, & .krw .kvr-t :is(thead,tbody) { display: block; min-width: 0; }
+    & .krw .kvr-t colgroup { display: none; }
+    & .krw .kvr-t tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) minmax(88px,2fr) minmax(0,1fr); }
+    & .krw .kvr-t thead th { padding: 7px 0; }
+    & .krw .kvr-t thead th:last-child, & .krw .kvr-t:has(col.c-img) thead th:first-child { display: none; }
+    & .krw .kvr-t :is(.kvr-gh th,td.img,td.do) { grid-column: 1/-1; white-space: normal; }
+    & .krw .kvr-t tr.kvr-gh th { padding: 8px; }
+    & .krw .kvr-t tr.kvr-gh .ttl { display: block; }
+    & .krw .kvr-t tr.kvr-gh .per { display: block; margin: 2px 0; }
+    & .krw .kvr-t tr.kvr-gh .kvt-btn, & .krw .kvr-t td.do .kvt-btn { float: none; margin: 2px; }
+    & .krw .kvr-t td.do { padding: 6px 0; }
+    & .krw .kvr-t td.in input { min-width: 0; font-size: 14px; padding: 0; }
+    & .krw .kvr-t td.in input[aria-label="이름"] { min-width: 0; }
+  }
   @media screen {
     & .krw .kvt-wrap .kvt tr.kvt-row:has(+tr.kvt-nv)>td,
     & .krw .kvt-wrap .kvt tr.kvt-nv>td {border-width:1px!important}
@@ -188,9 +208,42 @@ html[data-kd-theme="light-new"] body .kdn-app {
   & .krw-head.is-top { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; }
   & .krw-dl { display: contents; }
   & .krw-dl .tt { grid-area: 1 / 1; }
-  & .krw-dl .cd { grid-area: 1 / 3; }
-  & .krw-dl .cd b { font-size: 14px; }
-  & .krw-dl :is(.days,.sc), & .krw-head .krw-tabs button small { display: none; }
+  & .krw-dl .cd {
+    grid-area: 1 / 3; min-height: 36px; cursor: pointer; white-space: nowrap;
+    font: inherit; color: var(--rec-green); padding: 4px 7px; border: 1px solid var(--rec-line);
+    border-radius: 7px; background: white;
+  }
+  & .krw-dl .cd:hover, & .krw-dl .cd[aria-expanded="true"] { background: var(--rec-ice); border-color: var(--rec-green); }
+  & .krw-dl .cd b { font-size: 13px; border-radius: 5px; padding: 4px 6px; }
+  & .krw-dl .cd svg:last-child { order: 3; }
+  & .krw-dl .cd[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  & .krw-calendar:not([hidden]) {
+    grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center;
+    gap: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff;
+    color: var(--rec-ink); border: 1px solid var(--rec-line); border-radius: 8px;
+  }
+  & .krw-calendar > div { display: grid; gap: 4px; font-size: 14px; }
+  & .krw-calendar > div span { font-size: 13px; color: var(--rec-muted); }
+  & .krw-calendar .days { grid-area: auto; gap: 3px; }
+  & .krw-calendar .days li { grid-template-rows: auto auto 18px; padding: 5px 0; border-radius: 6px; background: #f2f6f8; box-shadow: none; }
+  & .krw-calendar .days li :is(small,b) { color: var(--rec-ink); opacity: 1; }
+  & .krw-calendar .days li.is-off :is(small,b) { color: var(--rec-muted); }
+  & .krw-calendar .days li.is-end { background: #fff1e3; }
+  & .krw-calendar .days li.is-today { background: var(--rec-ice); box-shadow: inset 0 0 0 2px var(--rec-green); }
+  & .krw-calendar .days li em { position: static; background: none; color: var(--rec-green); }
+  & .krw-calendar .days li.is-end em { color: #91411c; }
+  @media (max-width:760px) {
+    & .krw-calendar:not([hidden]) { grid-template-columns: minmax(0,1fr); padding: 8px; gap: 6px; }
+    & .krw-calendar > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    & .krw-calendar .days { grid-auto-flow: row; grid-template-columns: repeat(4,minmax(0,1fr)); }
+    & .krw-calendar .days li { grid-template-rows: auto 18px; grid-template-columns: auto auto; justify-content: center; gap: 0 5px; align-items: baseline; }
+    & .krw-calendar .days li em { grid-column: 1/-1; }
+  }
+  @media (max-width:400px) {
+    & .krw-dl h2 { font-size: 19px; }
+    & .krw-dl .cd svg:first-child { display: none; }
+  }
+  & .krw-head .krw-tabs button small { display: none; }
   & .krw-head .krw-tabs, & .kho-layout {
     grid-area: 1 / 2; display: flex; flex-wrap: wrap; justify-self: start;
     border: 0; background: #e7edf2; border-radius: 10px; padding: 4px; gap: 2px;
@@ -1018,7 +1071,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
       }
       @container (max-width:409px) {
         & .krw-pane-hd {gap:4px}
-        & .krw-pane-hd .krw-hope {flex-basis:112px}
+        & .krw-pane-hd .krw-hope {flex-basis:126px}
         & .krw-pane-hd div {display:grid;gap:2px}
         & .krw-focus {grid-template-columns:repeat(3,minmax(0,1fr)) auto}
         & .krw-focus button {padding:5px 4px;gap:3px}

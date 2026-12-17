@@ -5,6 +5,7 @@ import { CampusScenes } from "./LightNewCampus.jsx";
 import { schoolDayState, cellText, fullSubject } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
 import { homeDeadlines } from "./homeDeadlines.js";
+import { isExamEvent } from "./examPeriod.js";
 import { fireOverlay } from "./AppOverlays.jsx";
 
 const week = "일월화수목금토";
@@ -47,12 +48,24 @@ function DeskCalendar({ date }) {
   </svg>;
 }
 
+// 주말을 사이에 두고 이어지는 정기시험은 평일만 센다. 일반 행사는 전체 기간으로 표시한다.
+function progressDays(item) {
+  const count = Math.round((item.end - item.date) / 86400000) + 1;
+  if (!item.priority || !isExamEvent(item.title)) return {span:count, elapsed:Math.min(1-item.days,count)};
+  const first = new Date(item.date).getDay();
+  const weekdays = n => {
+    let days = Math.floor(n / 7) * 5;
+    for (let i=0; i<n%7; i++) if (![0,6].includes((first+i)%7)) days++;
+    return days;
+  };
+  return {span:weekdays(count), elapsed:weekdays(Math.min(1-item.days,count))};
+}
+
 function AgendaList({ due, now }) {
   const [main,...rest]=due;
   const days = main?.days;
   const inProgress = main && days <= 0 && main.end > main.date;
-  const span = inProgress ? Math.round((main.end - main.date) / 86400000) + 1 : 0;
-  const elapsed = inProgress ? Math.min(1-days, span) : 0;
+  const {span, elapsed} = inProgress ? progressDays(main) : {};
   const open = item => item.open === calendar
     ? fireOverlay("kd:calendar", { focusDate:item.date }) : item.open();
   const range = item => dayNumber(item.date) + (item.end > item.date ? " – " + dayNumber(item.end) : "");
@@ -65,10 +78,10 @@ function AgendaList({ due, now }) {
         <span><b>{inProgress ? "진행 중" : countdown(days)}</b>{range(main)}</span>
         <strong>{main.title}</strong>
         {main.detail && <small>{main.detail}</small>}
-        {inProgress && <span className="ln-lead-phase">
+        {span>0 && <span className="ln-lead-phase">
           <span aria-hidden="true">{Array.from({length:Math.min(12,span)},(_,i)=>
             <i key={i} style={{"--done": Math.max(0, Math.min(1, elapsed/span*Math.min(12,span)-i))*100+"%"}}/>)}</span>
-          {span}일 중 {elapsed}일째
+          {span}일 중 {elapsed}일{main.priority && [0,6].includes(now.getDay()) ? " 진행" : "째"}
         </span>}
       </span> : <span className="ln-lead-info"><strong>오늘은 {week[now.getDay()]}요일</strong><small>45일 안에 예정된 학사일정이 없습니다.</small></span>}
       <ArrowUpRight size={18} aria-hidden="true"/>
@@ -168,7 +181,25 @@ function HomeLinks({ schoolDay, shortcuts, exam, examZone }) {
   </nav>;
 }
 
-export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, shortcuts, onOpenRecords }) {
+function StudentLinks({ student, onNavigate, onOpenStudentView }) {
+  const detail = student && [student.sid, student.classLabel].filter(Boolean).join(" · ");
+  const links = student
+    ? [["grades", "성적 리포트"], ["consultation", "관심대학·상담"], ["susiNaviBeta", "NAVI 분석"], ["timetable", "개인 시간표"]]
+    : [["susiNaviBeta", "2027 수시 NAVI"]];
+  return <nav className="ln-home-box ln-student-links" aria-label="학생 바로 찾기">
+    <button type="button" data-kdn-bare onClick={()=>onNavigate("grades", { focusSearch:true })}
+      title={student ? [student.name, detail, "다른 학생 찾기"].filter(Boolean).join(" · ") : undefined}>
+      <Search size={16} aria-hidden="true"/>
+      <strong>{student ? student.name || "이름 미등록" : "학생 찾기"}</strong>
+      <span>{student ? detail : "학번이나 이름 검색"}</span>
+    </button>
+    <div>{links.map(([view,label])=><button key={view} type="button" data-kdn-bare onClick={()=>onOpenStudentView(view)}>
+      {label}{!student && <ArrowUpRight size={15} aria-hidden="true"/>}
+    </button>)}</div>
+  </nav>;
+}
+
+export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, shortcuts, onOpenRecords, openStudent, onNavigate, onOpenStudentView }) {
   const { tables, grade, names, room, notices } = schoolDay;
   const groups = Object.keys(tables).filter(key=>tables[key] && [..."월화수목금"].some(d=>tables[key][d]?.some(Boolean))).sort((a,b)=>Number(a)-Number(b));
   const [picked, choose] = useState("");
@@ -190,6 +221,7 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
         <h1>{period ? (state.cur ? "" : "다음 ") + period.no+"교시 "+course(period.no) : clock} <small>{status}</small></h1>
         <span>{period ? period.from+" – "+period.to+"　·　"+state.left+"분 후 "+(state.cur?"종료":"시작") : state.kind==="weekend" ? "월요일 학급 시간표를 확인하세요." : "오늘 수업이 끝났습니다."}</span>
       </header>
+      {schoolDay.canSearch && <StudentLinks student={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}/>}
       <section className="ln-home-box ln-home-classes">
         <div className="ln-home-title"><h2>{selected ? (state.kind==="weekend" ? "월요일" : "오늘")+" 시간표" : "학급 시간표"}</h2>
           {selected && state.cur && state.next && <span className="ln-home-next">다음 {state.next.no}교시 · {state.next.start - now.getHours()*60 - now.getMinutes()}분 후</span>}

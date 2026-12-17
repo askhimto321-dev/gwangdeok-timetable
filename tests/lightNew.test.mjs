@@ -5,7 +5,7 @@ import { UI_MODES, DEFAULT_UI_MODE, mapStyleObject } from "../src/uiMode.js";
 
 test("저장한 선택이 없을 때 라이트(NEW)로 연다", () => {
   assert.equal(DEFAULT_UI_MODE, "light-new");
-  assert.deepEqual(UI_MODES.map(m => m.key).sort(), ["dark", "light", "light-new"]);
+  assert.deepEqual(UI_MODES.map(m => m.key).sort(), ["dark", "light-new"]);
   assert.equal(UI_MODES.find(m => m.key === "light-new").label, "라이트(NEW)");
   const style = { color: "#252525", background: "#fff", borderRadius: 16, border: "1px solid #eee" };
   assert.deepEqual(mapStyleObject({ ...style }, "light-new"), mapStyleObject({ ...style }, "light"));
@@ -40,7 +40,7 @@ test("기존·신규 브라우저 모두 처음 한 번만 라이트(NEW)로 전
     assert.equal(ui.getUiMode(), "light-new");
     assert.equal(saved.get("kd_ui_mode"), "light-new");
     assert.equal(reloads(), changes);
-    for (const next of ["dark", "light", "light-new"]) {
+    for (const next of ["dark", "light-new"]) {
       ui.setUiMode(next);
       assert.equal(reloads(), ++changes);
       assert.equal(saved.get("kd_ui_mode"), next);
@@ -49,12 +49,32 @@ test("기존·신규 브라우저 모두 처음 한 번만 라이트(NEW)로 전
       assert.equal(ui.getUiMode(), next);
       ui.setUiMode(next);
       ui.setUiMode("unknown");
+      ui.setUiMode("light");
       assert.equal(writes, before);
       assert.equal(reloads(), changes);
     }
   }
   saved.set("kd_ui_mode", "invalid");
   assert.equal((await import("../src/uiMode.js?invalid")).getUiMode(), "light-new");
+});
+
+test("기본값 전환 후 구 라이트를 다시 선택한 기기도 통합하고 다크 선택은 보존한다", async t => {
+  const saved = new Map([["kd_ui_mode_default_v2", "light-new"], ["kd_ui_mode", "light"]]);
+  const reloads = mockBrowser(t, {
+    getItem: key => saved.get(key) ?? null,
+    setItem: (key, value) => saved.set(key, value),
+  });
+  const ui = await import("../src/uiMode.js?retired");
+  assert.equal(ui.getUiMode(), "light-new");
+  assert.equal(saved.get("kd_ui_mode"), "light-new");
+  ui.setUiMode("light");
+  assert.equal(reloads(), 0);
+  ui.setUiMode("dark");
+  const dark = await import("../src/uiMode.js?dark-revisit");
+  assert.equal(dark.getUiMode(), "dark");
+  dark.setUiMode("light");
+  assert.equal(saved.get("kd_ui_mode"), "dark");
+  assert.equal(reloads(), 1);
 });
 
 test("저장소가 막혀도 기본 화면을 열고 저장이 실패하면 새로고침하지 않는다", async t => {

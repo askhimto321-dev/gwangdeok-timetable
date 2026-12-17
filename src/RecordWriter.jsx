@@ -851,7 +851,7 @@ function DupStudentNote({ dups, sid, onPick }) {
   const Caption = Tag === "details" ? "summary" : "b";
   return <Tag className="krw-dupnote" role="alert">
     <Caption><AlertTriangle size={15} /> 이 학생 글의 문장 {mine.length}개가 다른 학생(또는 다른 영역)과 {mine.every(item => item.similar) ? "비슷해요" : "같아요"}</Caption>
-    <ul>{mine.slice(0, 3).map((item, index) => <li key={index}>{myAreas(item).map(label => <span key={label} className="krw-dup-area">{label}</span>)}<q>{item.sentence}</q><span>{others(item).map(p => <button key={p.sid} type="button" data-kdn-bare onClick={() => onPick(p.sid, p.area)}>{p.label}</button>)}</span></li>)}{mine.length > 3 && <li className="more">외 {mine.length - 3}개 · 위쪽 '어떤 문장인지 보기'에서 모두 봐요</li>}</ul>
+    <ul>{mine.slice(0, 3).map((item, index) => <li key={index}>{myAreas(item).map(label => <span key={label} className="krw-dup-area">{label}</span>)}<q>{item.sentence}</q><span>{others(item).map(p => <button key={p.sid} type="button" data-kdn-bare onClick={() => onPick(p.sid, p.area)}>{p.label}</button>)}</span></li>)}{mine.length > 3 && <li className="more">외 {mine.length - 3}개 · 위쪽 ‘{getUiMode() === "light-new" ? "문장 비교" : "어떤 문장인지 보기"}’에서 모두 봐요</li>}</ul>
   </Tag>;
 }
 
@@ -1985,7 +1985,48 @@ function CheckWriter({ year, scopes, initialKey, showToast }) {
 
 // 빠른 찾기에서 정한 탭은 한 번만 열어요(화면을 나갔다 와도 다시 그 탭으로 끌려가지 않게)
 let usedTabRequest = 0;
-// 점검 탭: 기재 점검 | 동아리 찾기
+
+function SubmissionSchedule({ grade, semester, tab }) {
+  const [open, setOpen] = useState(false);
+  const id = React.useId();
+  const modern = getUiMode() === "light-new";
+  const w = recordWindow();
+  const before = w.toStart > 0, after = w.toEnd < 0;
+  const days = [];
+  for (let t = w.start; t <= w.end; t += 86400000) days.push(t);
+  const term = `${grade}학년 · ${semester === "sem2" ? "2학기" : "1학기"}`;
+  const status = before ? `제출 시작까지 ${w.toStart}일` : after ? "제출 기간 끝" : `제출 마감까지 ${w.toEnd}일`;
+  const Counter = modern ? "button" : "div";
+  const calendar = <ol className="days" aria-label={`제출 기간 ${w.from}부터 ${w.to}까지`}>{days.map(t => {
+    const d = new Date(t);
+    const state = t < w.today ? "done" : t === w.today ? "today" : "next";
+    const off = d.getDay() === 0 || d.getDay() === 6;
+    return <li key={t} className={`is-${state}${off ? " is-off" : ""}${t === w.end ? " is-end" : ""}${t === w.start ? " is-start" : ""}`}>
+      <small>{"일월화수목금토"[d.getDay()]}</small><b>{d.getDate()}</b>
+      {t === w.today ? <em>오늘</em> : t === w.end ? <em>마감</em> : t === w.start ? <em>시작</em> : null}
+    </li>;
+  })}</ol>;
+  return <div className="krw-dl">
+    <div className="tt">
+      {!modern && <span className="sc">{term}</span>}
+      <h2>{modern && tab === "volunteer" ? "봉사활동 대조" : "생기부 작성"}</h2>
+    </div>
+    <Counter className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`}
+      aria-label={modern ? `${term} 생기부 제출 일정 ${w.from}부터 ${w.to}까지 · ${status}` : status}
+      {...(modern && { type: "button", "data-kdn-bare": true, "aria-controls": id, "aria-expanded": open,
+        onClick: () => setOpen(v => !v), onKeyDown: e => { if (e.key === "Escape") setOpen(false); } })}>
+      {modern && <CalendarCheck size={16} />}
+      <span>{before ? `${w.from} 시작` : `${w.to} 마감`}</span>
+      <b>{before ? `D-${w.toStart}` : after ? (modern ? "종료" : "끝") : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`}</b>
+      {modern && <ChevronDown size={15} />}
+    </Counter>
+    {modern ? <div id={id} className="krw-calendar" hidden={!open}>
+      <div><strong>생기부 제출 일정</strong><span>{term} · {w.from} – {w.to}</span></div>
+      {calendar}
+    </div> : calendar}
+  </div>;
+}
+
 // ── 바깥 틀 ─────────────────────────────────────────────────────────────────
 export default function RecordWriter({ readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null, tabRequest = null, onTabChange }) {
   const year = schoolYearOf();
@@ -2057,22 +2098,8 @@ export default function RecordWriter({ readOnly = false, teacher = null, isAdmin
     <style>{CSS}</style>
     {readOnly && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
     <header className="krw-head is-top">
-      {(() => { const w = recordWindow(); const day = 86400000; const before = w.toStart > 0, after = w.toEnd < 0;
-        const days = []; for (let t = w.start; t <= w.end; t += day) days.push(t);
-        const wk = "일월화수목금토";
-        return <div className="krw-dl">
-          <div className="tt">
-            <span className="sc">{grade}학년 · {semester === "sem2" ? "2학기" : "1학기"}</span>
-            <h2>{getUiMode() === "light-new" && tab === "volunteer" ? "봉사활동 대조" : "생기부 작성"}</h2>
-          </div>
-          <div className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`} aria-label={before ? `제출 시작까지 ${w.toStart}일` : after ? "제출 기간 끝" : `제출 마감까지 ${w.toEnd}일`}>
-            <b>{before ? `D-${w.toStart}` : after ? "끝" : w.toEnd === 0 ? "D-DAY" : `D-${w.toEnd}`}</b>
-            <span>{before ? `${w.from} 시작` : `${w.to} 마감`}</span>
-          </div>
-          <ol className="days" aria-label={`제출 기간 ${w.from}부터 ${w.to}까지`}>{days.map(t => { const d = new Date(t); const state = t < w.today ? "done" : t === w.today ? "today" : "next"; const off = d.getDay() === 0 || d.getDay() === 6;
-            return <li key={t} className={`is-${state}${off ? " is-off" : ""}${t === w.end ? " is-end" : ""}${t === w.start ? " is-start" : ""}`}><small>{wk[d.getDay()]}</small><b>{d.getDate()}</b>{t === w.today ? <em>오늘</em> : t === w.end ? <em>마감</em> : t === w.start ? <em>시작</em> : null}</li>; })}</ol>
-        </div>; })()}
-      <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={`t-${key}`} onClick={() => pickTab(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
+      <SubmissionSchedule grade={grade} semester={semester} tab={tab} />
+      <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" title={sub} aria-selected={tab === key} className={`t-${key}`} onClick={() => pickTab(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
     </header>
     {tab !== "grade" && tab !== "volunteer" && tab !== "club" && <TourGuide id="records-v6" steps={TOUR_STEPS} startToken={tourToken} />}
     {stdOpen && <StandardsModal grade={grade} semester={semester} subjectName={tab === "subject" ? (books[0]?.subject || "") : ""} onClose={() => setStdOpen(false)} />}

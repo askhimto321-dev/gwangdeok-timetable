@@ -229,6 +229,8 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
   );
   if (selected && renderMajor) return renderMajor(selected,{caption,onBack:()=>setDetail(false),onMore:()=>setDetail(true)});
   if (detail===true) return <div className="ln-college-back no-print"><button type="button" onClick={()=>setDetail(false)}><ArrowLeft size={15}/> {caption} 목록</button></div>;
+  const metrics = admission ? ["지역","반영 과목"] : ["50% 컷","70% 컷"];
+  const labels = [...metrics, "수능 최저", "모의 판정"];
   return <section className="ln-college no-print" aria-label={caption}>
     <header><b>{caption} <em>{filtered.length.toLocaleString()}건</em></b>
       {!admission && <input type="search" aria-label="관심 대학 검색" placeholder="대학·학과·전형 검색" value={query} onChange={e=>{setScope({query:e.target.value,filter});setPage(0);}}/>}
@@ -239,9 +241,8 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
         onClick={()=>{setScope({query,filter:id});setPage(0);}}>{label} <span>{id?searched.filter(row=>bucket(row)===id).length:searched.length}</span></button>)}
     </div>}
     {compare.grid || <><div className="ln-college-scroll" tabIndex={0} role="region" aria-label={caption+" 표"}>
-      <table><thead><tr><th>비교</th><th>대학</th><th>모집단위</th><th>전형</th>
-        {admission ? <><th>지역</th><th>반영 과목</th></> : <><th>50% 컷</th><th>70% 컷</th></>}
-        <th>수능 최저</th><th>모의 판정</th>{onFavorite && <th>관심</th>}
+      <table className="ln-college-list"><thead><tr><th>비교</th><th>대학</th><th>모집단위</th><th>전형</th>
+        {labels.map(label=><th key={label} scope="col">{label}</th>)}{onFavorite && <th>관심</th>}
       </tr></thead>
       <tbody>{filtered.slice(first,first+countPerPage).map(row=>{
         const item=details(row);
@@ -251,9 +252,11 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
           <td><button type="button" onClick={open}>{row.university}</button></td>
           <td><button type="button" onClick={open}>{row.department || "전체"}</button></td>
           <td>{item.fields["전형"]}</td>
-          {admission ? <><td>{row.region || "–"}</td><td>{item.fields["반영 과목"]}</td></> : <><td>{item.fields["50% 컷"]}</td><td>{item.fields["70% 컷"]}</td></>}
-          <td>{item.fields["수능 최저"]}</td><td><span className={"ln-judge "+item.status}>{item.fields["모의 판정"]}</span></td>
-          {onFavorite && <td><button type="button" aria-label={row.university+" 관심 저장"} aria-pressed={chosen} onClick={()=>onFavorite(row)}><Star size={15} fill={chosen?"currentColor":"none"}/></button></td>}
+          {labels.map(label=><td key={label} className="ln-college-value">
+            <span className="ln-college-key" aria-hidden="true">{label}</span>
+            {label==="지역" ? row.region || "–" : label==="모의 판정" ? <span className={"ln-judge "+item.status}>{item.fields[label]}</span> : item.fields[label]}
+          </td>)}
+          {onFavorite && <td><button type="button" aria-label={`${row.university} ${row.department || ""} 관심 저장`} aria-pressed={chosen} onClick={()=>onFavorite(row)}><Star size={15} fill={chosen?"currentColor":"none"}/></button></td>}
         </tr>;
       })}{!filtered.length && <tr><td colSpan={onFavorite?9:8}>조건에 맞는 대학이 없습니다. 검색어나 판정을 바꿔 보세요.</td></tr>}</tbody></table>
     </div><footer><span>{filtered.length ? first+1 : 0}–{Math.min(filtered.length,first+countPerPage)} / {filtered.length}건</span>
