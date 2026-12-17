@@ -280,3 +280,25 @@ html[data-kd-theme="light-new"] .lnz .lnz-focus + .lnz-period-strip {border-top:
     & .lnz-next svg {display:none}
   }
 }
+
+/* 바로가기와 일정 필터에 같은 탭 경계를 사용한다. 편집 버튼은 별도 동작으로 둔다. */
+@media screen {
+  html[data-kd-theme="light-new"] .lnz {
+    & .lnz-pin-head,& .lnz-tabs {gap:5px;align-items:center;padding-block:6px}
+    & :is(.lnz-pin-head,.lnz-tabs) button[aria-pressed] {
+      align-self:center;min-height:35px;padding:0 4px;border:1px solid #acbfc5;border-radius:7px;
+      background:#fff;color:#3a515f;font-weight:650;white-space:nowrap
+    }
+    & .lnz-pin-head button[aria-pressed] {padding-inline:12px}
+    & :is(.lnz-pin-head,.lnz-tabs) button[aria-pressed=false]:hover {background:#eef7f3;border-color:var(--accent);color:var(--accent)}
+    & :is(.lnz-pin-head,.lnz-tabs) button[aria-pressed=true] {color:white;background:var(--accent);border-color:var(--accent);font-weight:730}
+    & .lnz-tabs button[aria-pressed=true] span {color:inherit}
+    & :is(.lnz-pin-head,.lnz-tabs) button:focus-visible {outline-offset:1px}
+    & .lnz-week button:not([aria-pressed=true],[aria-current=date]) {box-shadow:inset 0 0 0 1px #c7d6d9}
+    @container(max-width:540px) {
+      & .lnz-pin-head button[aria-pressed] {padding-inline:8px}
+      & .lnz-tabs {gap:4px}
+      & .lnz-tabs button[aria-pressed] {font-size:13px;gap:3px;padding-inline:1px}
+    }
+  }
+}

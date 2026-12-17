@@ -1,0 +1,77 @@
+/* 관리자·반편성·최소성취수준. 도구 카드와 달리 탭은 눌러 보지 않아도 범위가 드러나게 한다. */
+@media screen {
+  html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdn-app {
+    & :is(
+      .admin-scope-sticky .kd-scope-row,
+      .kdn-admin-nav, .kdn-admin-main nav[aria-label="계정 관리"],
+      .kdn-admin-main .staff-desk :is(.staff-switch,.staff-sections),
+      .kdn-admin-main :is(.kdn-admin-aux-tabs,.kdn-admin-steps,.kd-tcard-tabs),
+      [role=tablist][aria-label="반편성 학년"],
+      .kpl :is(.kpl-views,.kpl-ctabs2,.seg),
+      .minimum-achievement .minimum-module-toolbar>div,
+      .minimum-achievement.minimum-dashboard-print-area .kpa-hd .band :is(.kpa-ctl .seg,.kpa-pills),
+      .minimum-achievement :is(.kdn-substeps,.kpa-steps,.kpa-wz-steps>li,.kpa-seg[role=tablist],.kpa-utabs,.kpa-bigtabs,.ln-map>header>div,.kap-list>li)
+    )>button {
+      box-sizing:border-box;
+      border:1px solid var(--work-edge)!important;
+      border-radius:7px!important;
+      box-shadow:none!important;
+      &:is(.on,.is-active,[aria-selected=true],[aria-pressed=true],[aria-current=step]) {
+        border-color:var(--work-active)!important;
+      }
+      &:not(:disabled):hover {border-color:var(--work-active)!important}
+      &:focus-visible {outline:2px solid currentColor!important;outline-offset:-4px}
+    }
+    & :is(.kdn-admin-layout .kdn-admin-main [data-ln-admin-tool] .kdn-admin-steps,
+      .kpa-steps,.kpl-views,.staff-switch,.kpa-ctl .seg,.ln-map>header>div) {gap:4px!important}
+    & :is(.kdn-admin-steps,.kpa-steps,.kpl-views) {
+      border:0!important;
+      background:transparent!important;
+      padding:0!important;
+    }
+    & .kpl .kpl-views button+button::before {display:none}
+    & :is(.kpa-steps,.kdn-admin-steps,.kpl-views,.staff-switch,.staff-sections,.account-nav,.kpa-utabs,.kpa-ctl .seg,.ln-map>header>div)>button:not(.on,.is-active,[aria-selected=true],[aria-pressed=true]) {
+      background:var(--work-surface)!important;
+    }
+    & :is(.kdn-admin-steps,.kpa-steps,.kpa-wz-steps>li,.staff-sections,.account-nav)>button:is(.on,.is-active,[aria-pressed=true]),
+    & [role=tablist][aria-label="반편성 학년"]>button[aria-selected=true] {
+      color:var(--work-active)!important;
+      background:var(--work-selected)!important;
+    }
+    & .kdr-page .kdn-admin-main .account-workspace :is(.account-nav,.staff-sections) {
+      gap:5px!important;border-bottom:none!important;
+      & button {padding:7px 10px!important}
+    }
+    & .kdn-admin-main .kdn-admin-steps>button:not(.is-active) {
+      background:var(--work-surface)!important;
+    }
+    & .kdn-admin-main .account-workspace .staff-sections {padding-block:6px}
+    @media(max-width:760px) {
+      & .kdr-page .kdn-admin-main .account-workspace :is(.account-nav,.staff-sections)>button {padding-inline:4px!important;flex:auto}
+      & .kdn-admin-main .account-workspace .staff-switch {flex-wrap:wrap;justify-content:flex-start}
+      & .minimum-achievement .minimum-module-toolbar>div {gap:4px}
+    }
+  }
+  html[data-kd-ui="dark"] .kdn-app {
+    & .kpl .kpl-views button.on .vi {color:var(--work-active)}
+    /* 항목 제목과 부연 설명은 각각 같은 높이에 맞춰 마지막 탭까지 보인다. */
+    & .kpl .kpl-views {
+      display:grid!important;
+      grid-auto-flow:column;
+      grid-auto-columns:minmax(0,1fr);
+      & button {min-width:0;flex-direction:column!important;gap:2px!important;padding:4px!important}
+      & button :is(b,span) {white-space:normal;word-break:keep-all}
+      & button .vi {display:none}
+      @media(max-width:1150px) {
+        grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));
+      }
+      @media(max-width:440px) {grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    & .minimum-achievement .kap-list button[aria-selected=true] small {color:var(--kdn-ink-soft)}
+    & .minimum-achievement .kap-list button[aria-selected=true],
+    & .minimum-achievement .kpa .kpa-bigtabs button.on,
+    & .minimum-achievement .kpa .kpa-utabs button.on {
+      color:var(--work-active)!important;background:var(--work-selected)!important;
+    }
+  }
+}

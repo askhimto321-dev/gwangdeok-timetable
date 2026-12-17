@@ -1,0 +1,68 @@
+/* 그래파이트 성적·진학 화면. 선택 상태만 공통 강조색을 쓰고 성적 구간과 판정색은 분리한다. */
+@media screen {
+  html:root[data-kd-ui="dark"] body .kdn-app {
+    & .teacher-grade-analyzer {
+      & .tg-subj-cur>i {background:var(--kdn-accent-soft)!important; color:var(--kdn-accent)!important}
+      & .kdn-save-bar.is-shared>b {background:var(--kdn-accent-soft)!important; color:var(--kdn-accent)!important}
+      & .kdn-calc-steps .is-locked small {color:#edbe83!important}
+      & .kdn-cc-bar i.is-w.n1 {background:#3462c0!important; color:white!important}
+      & .kdn-cc-bar i.is-p.n1 {background:#1f7654!important; color:white!important}
+      & .kgr-cuts .cnt em.over, & .kdg-tile.is-fail .v {color:#ffa49a!important}
+      & .kgr-cuts .cnt em.under {color:#9abbff!important}
+      & table.teacher-grade-result-table {font-variant-numeric:tabular-nums}
+      & .kdn-gr-gcells>span:not(.is-zero) {
+        background:color-mix(in srgb,var(--gcx) calc(9% + var(--gk,0) * 25%),var(--kdn-surface));
+      }
+      & .kdn-gr-dist {background:var(--kdn-surface)!important; border:1px solid var(--kdn-line)}
+      & .kdn-gr-dist-head>div:first-child>span {color:var(--kdn-accent)}
+      & .kdn-gr-plot .cut span, & .kdn-gr-dist-foot .tip {
+        color:var(--kdn-ink); background:var(--kdn-surface-2); box-shadow:0 0 0 1px var(--kdn-control-line);
+      }
+      & .kdn-gr-plot .cut span b, & .kdn-gr-dist-foot .tip b {color:var(--kdn-accent)}
+      & .kdn-gr-dist-foot .tip span {color:var(--kdn-ink-soft)}
+      & .kdn-gr-plot .axis span:first-child {transform:none}
+      & .kdn-gr-plot .axis span:last-child {transform:translateX(-100%)}
+      & .kdn-gr-plot .hbar>b {background:var(--kdn-surface); border-radius:4px; padding-inline:3px; z-index:4}
+      & .kdn-gr-plot .hbar:is(:focus-visible,.is-on) {outline:2px solid var(--kdn-ink); outline-offset:1px}
+    }
+
+    /* 학생 요약의 내 위치 표식과 연결되는 범례 */
+    & .kdn-sumb {
+      background:var(--kdn-surface)!important; border:1px solid var(--kdn-line)!important;
+      & :is(.kdn-sumb-stats,.kdn-sumb-stats>div) {border-color:var(--kdn-line)}
+      & .kdn-sumb-stats b.is-accent {color:var(--kdn-accent)!important}
+      & :is(.kdn-sumb-cta,.kdn-sumb-chips .is-accent,.kdn-gauge .bub) {
+        color:var(--kdn-accent-ink)!important; background:var(--kdn-accent)!important;
+      }
+      & .kdn-gauge .bub::after, & .kdn-gauge .knob::after, & .kdn-gauge-key .k-now {background:var(--kdn-accent)}
+      & .kdn-gauge .knob, & .kdn-gauge-key .k-now {box-shadow:0 0 0 4px var(--kdn-accent-soft)}
+      & .kdn-gauge .knob {background:var(--kdn-surface)}
+      & .kdn-gauge .rng {background:var(--kdn-accent-soft); box-shadow:inset 0 0 0 1px var(--kdn-accent)}
+      & .kdn-gauge .trk span {background:#434749}
+      & .kdn-gauge .trk span.in {background:#687262}
+    }
+    & .susi-beta-view-tabs button>span {background:var(--kdn-surface-2)!important; color:var(--kdn-ink)!important}
+    & .susi-beta-view-tabs button[aria-selected="true"]>span,
+    & .kdn-rmap-me,
+    & .kdn-rmap-me-tip {background:var(--kdn-accent)!important; color:var(--kdn-accent-ink)!important}
+    & .susi-beta-beta-notice span, & .kd-fav-list .it small, & .kdx-kpi small, & .kdn-minb-row .dep span, & .kdn-cs-table td.ud {
+      white-space:normal; overflow-wrap:anywhere; word-break:keep-all; line-height:1.45;
+    }
+    & .kdx-kpi>div {align-content:start; grid-template-rows:1fr auto auto}
+    & .kdn-case-a-main {grid-template-columns:minmax(0,1fr)}
+    & .kdn-case-a-main>*, & .kdn-case-a-main .admission-current-support {min-width:0}
+    & .kdn-case-a-main>div:has(>.admission-current-support) {grid-template-columns:minmax(0,1fr)}
+    & .kdn-case-a-brand {background:linear-gradient(140deg,var(--kdn-accent-soft),var(--kdn-surface)); margin-bottom:0}
+    & .kdn-case-a-brand small {color:var(--kdn-accent)}
+    & .kdn-rcard-gap b {color:color-mix(in srgb,var(--band) 48%,white)}
+    & .kdn-rcard-foot button[aria-pressed="true"] {color:#f4cf7c!important; background:#3e3522!important}
+    & .kdn-rcard-foot .is-ok {background:#203a32; color:#96dfbd}
+    & .kdn-rcard-foot .is-bad {background:#422d2c; color:#ffa49a}
+    & :is(.kdn-case-table,.kdx-table,.kdn-cutstrip-row) {font-variant-numeric:tabular-nums}
+    & .kdn-cutstrip-head {color:var(--kdn-muted)}
+    & .kdn-cutstrip-row:hover {background:var(--kdn-surface-2)!important}
+    & .kdn-minb-sum .ok b, & .kdn-case-table td.ok, & .kdn-gband-row .rt b {color:#8ad9b6!important}
+    & .kdn-minb-sum .no b, & .kdn-case-table td.no {color:#ffa49a!important}
+    & .kdn-minb-sum .rv b {color:#f1ce8d!important}
+  }
+}

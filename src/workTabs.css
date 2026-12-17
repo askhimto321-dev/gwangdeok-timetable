@@ -1,0 +1,112 @@
+@import "./opsTabs.css";
+
+/* 업무 종류가 바뀌어도 선택 가능한 범위와 현재 위치를 구분할 수 있게 한다. */
+html[data-kd-theme="light-new"] {
+  --work-edge:#b2c4cd;
+  --work-active:#006652;
+  --work-selected:#e2f3ee;
+  --work-surface:#fff;
+}
+html[data-kd-ui="dark"] {
+  --work-edge:#575c5f;
+  --work-active:var(--kdn-accent);
+  --work-selected:var(--kdn-accent-soft);
+  --work-surface:var(--kdn-surface);
+}
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body {
+  /* 기록을 떠나도 작성 중인 내용은 마운트되어 있다. 실제 보이는 동안만 넓힌다. */
+  @media (min-width:761px) {
+    & .kdn-app[data-kd-sec="teacherZone"] .kdr-page:has(>[aria-hidden="false"]>.krw[data-record-tab]) {
+      width:100%!important;max-width:1600px!important;margin-inline:auto!important;
+      box-sizing:border-box;min-width:0;padding-inline:clamp(12px,calc(2vw - 14px),20px)!important;
+    }
+  }
+  @media (min-width:761px) and (max-width:1550px) {
+    & .kdn-app[data-kd-sec="teacherZone"]:has(.kdr-rail:not([data-folded])) {
+      --kdr-w:192px;
+      & .kdr-item {padding-inline:8px;gap:8px}
+      & .kdr-sel select {padding-inline:4px}
+    }
+  }
+
+  /* 한 줄에 고정된 집단 버튼에는 안쪽 경계를 써서 칸 너비와 줄 수를 유지한다. */
+  & :is(.kdn-grade-pick,.kdn-wtabs,.kdn-report-pages,.kdn-seg,.kdn-sim-tabs,
+    .kdn-view-switch,.cg-seg,.mk-seg,.mk-tabs,.mk-rounds,.v7-seg,
+    .susi-beta-view-tabs,.susi-beta-detail-tabs,.kdn-conn-seg,.kdn-audit-tabs,
+    .kdn-case-a-nav,.kdn-case-tabs,.kdn-case-c-tabs,.kdn-csb-seg,.kdn-cc-seg,
+    .kd-consult-modes,.ln-min-filter,.kdm-viewtoggle,.kdn-cbar-quick .seg,.kdn-viewprefs .seg,.kd-survey-tabs,.kdx-tabs,.kdx-depts,
+    .kcf-parts,.kcf-seg,.kcf-cls,.kcs-classes,.kcs-tabs,.kcs-seg,.gdx-tabs,.gdx-pills,
+    .krw-views,.krw-side-tabs,.krw-gdseg,.krw-chk-view,.krw-refl-seg,.kvc-compare-tabs,.kvc-grade,.kvc-tabs,
+    .ls-tabs3,.ls-seg,.ls-view,.ls-stabs,.ls-books,.ls-sortseg,
+    .kho-tabs,.kho .depts,.kdp-views,.kdp-modal .seg,.kdn-cmdk-tabs,.kdn-notice-steps,
+    .kap-seg,.kse-seg,.kpd-scope,.kdn-app:not([data-kd-sec="admin"]) .kd-scope-row
+  )>button {
+    box-sizing:border-box;
+    box-shadow:inset 0 0 0 1px var(--work-edge)!important;
+    border-radius:6px!important;
+    &:is([aria-selected=true],[aria-pressed=true],[aria-checked=true],[aria-current=step],.is-active,.is-on,.on) {
+      box-shadow:inset 0 0 0 1.5px var(--work-active)!important;
+    }
+    &:not(:disabled):hover {box-shadow:inset 0 0 0 1px var(--work-active)!important}
+    &:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:-2px!important}
+  }
+  & :is(.kcf-cls,.kcs-classes,.gdx-pills,.ls-books) {
+    gap:5px!important;font-variant-numeric:tabular-nums;
+    &>button {
+      min-height:34px;
+      &:is(.is-on,.on,[aria-selected=true],[aria-checked=true]) {
+        background:var(--work-selected)!important;color:var(--work-active)!important;
+        box-shadow:inset 0 0 0 1px var(--work-active),inset 0 -3px var(--work-active)!important;
+      }
+      &:not(.is-on,.on,[aria-selected=true],[aria-checked=true]) {background:var(--work-surface)!important}
+    }
+  }
+  & .kdn-app .kd-consultation-ui[data-ln-layout] .ln-consult-nav .kd-consult-modes {
+    gap:4px!important;
+    & button[data-kdn-bare] {
+      border:1px solid var(--work-edge)!important;
+      box-shadow:none!important;
+      border-radius:7px!important;
+      &.is-on {border-color:var(--work-active)!important;background:var(--work-selected)!important;color:var(--work-active)!important}
+    }
+  }
+  & .krw .krw-chk {
+    & .krw-chk-table tbody th.nm b {display:block;max-width:4em;margin-inline:auto;white-space:normal;word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
+    & .krw-list :is(.krw-columns,button[aria-current],button:has(>.nm)) {
+      display:grid;grid-template-columns:38px 76px minmax(0,1fr);gap:0;padding:0;
+      height:auto;min-height:36px;align-items:center;text-align:center;
+      border-bottom:1px solid var(--kdn-line);border-radius:0;
+    }
+    & .krw-list .krw-columns {font-size:13px;font-weight:650;background:var(--kdn-surface-2)}
+    & .krw-list button>.nm {
+      display:block;white-space:normal;word-break:normal;overflow-wrap:anywhere;text-wrap:balance;
+      padding:6px 9px;line-height:1.4;height:auto;overflow:visible;font-size:14px;
+    }
+    & .krw-list .krw-status {display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
+    & .krw-list button.is-on {background:var(--work-selected)!important;color:var(--work-active)!important;box-shadow:inset 3px 0 var(--work-active)}
+    & .krw-list button.is-on :is(.no,.nm,.b) {color:inherit!important}
+    & .krw-pane-hd b {overflow-wrap:anywhere}
+  }
+
+  /* 주 메뉴와 세로 탐색은 행 전체를 두르지 않고 인접한 항목 사이만 구분한다. */
+  & .kdn-top-nav .kdn-nav-tabs>button+button {
+    background-image:linear-gradient(var(--kdn-line),var(--kdn-line))!important;
+    background-size:1px 17px!important;background-position:left center!important;background-repeat:no-repeat!important;
+  }
+  & .kdr-rail .kdr-group .kdr-item+.kdr-item:not([aria-current=page]) {border-top:1px solid #ffffff18}
+  & .kdr-rail .kdr-sel select {border:1px solid #677577!important}
+  & .kdr-rail .kdr-item[aria-current=page] {box-shadow:inset 3px 0 currentColor}
+  & .kdn-app .kd-tz-toolbar .kd-tz-tab {box-shadow:inset 0 0 0 1px var(--work-edge)!important;border-radius:6px!important}
+  & .kdn-app .kd-tz-toolbar .kd-tz-tab[aria-current=page] {box-shadow:inset 0 0 0 1px var(--work-active)!important}
+}
+
+@media(max-width:760px) {
+  html:root[data-kd-ui="dark"] .kdn-app {
+    & :is(.kdn-mtool,.kd-consult-side,.kd-consult-side>section) {
+      min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr);box-sizing:border-box;
+    }
+    & .kdn-mtool :is(.row,.srch,select,.kdn-seg),& .kd-consult-side :is(.add,.links,button) {min-width:0;max-width:100%;box-sizing:border-box}
+    & .kdn-mtool .kdn-seg {flex-wrap:wrap}
+    & .kd-consult-side .add button {flex:none}
+  }
+}

@@ -526,6 +526,20 @@ function buildSubjectPrompt({ area, subject, activity, budget, fill, noteLines, 
   ].join("\n");
 }
 
+// 점검 화면에는 선택한 명단의 글과 인정 표시만 넘긴다. 누가기록·소감문·삭제한 활동은 제외한다.
+export function recordCheckRows(scope, doc, year) {
+  const columns = scope.columns.map(({ key, label }) => ({ label, limit: areaLimit(key, scope.grade, year) }));
+  const activities = (doc?.activities || []).filter(act => !act.removed);
+  const rows = scope.students.map(({ sid, name, number }) => {
+    const fields = doc?.students?.[sid] || {};
+    const texts = scope.columns.map(({ key }) => key === "subject"
+      ? mergeActivities(activities, Object.fromEntries(activities.map(act => [act.id, fields[act.id]?.t])))
+      : fields[key]?.t || "");
+    return { sid, name, no: String(number), texts, accepted: fields.ok?.t };
+  });
+  return { columns, rows };
+}
+
 // 점검 탭: 엑셀 첫 시트(2차원 배열)에서 학생 줄과 글 칸 찾기
 const ID_HEADERS = ["번호", "학번", "이름", "반", "성명"];
 const limitForHeader = (label, grade = "") => {

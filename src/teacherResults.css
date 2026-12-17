@@ -1,0 +1,64 @@
+/* 성적 산출 내에서만 단계, 결과 탭, 보기 선택을 구분한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer {
+    --tg-divider:color-mix(in srgb,var(--kdn-muted) 47%,transparent);
+    --tg-row-rule:color-mix(in srgb,var(--kdn-muted) 23%,transparent);
+    & :is(.kdn-calc-steps,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.fc-seg,.kdn-gr-cls-sort,.kdg-gtabs,.so-heading [role=group])>button {
+      position:relative;
+      white-space:nowrap;
+    }
+    & :is(.kdn-calc-steps,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.fc-seg,.kdn-gr-cls-sort,.kdg-gtabs,.so-heading [role=group])
+      >button:not([aria-selected=true],[aria-pressed=true])+button:not([aria-selected=true],[aria-pressed=true])::before {
+      content:"";position:absolute;inset-block:20%;left:-1px;
+      width:1px;background:var(--tg-divider);pointer-events:none;
+    }
+    & :is(.kdn-calc-steps,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.fc-seg,.kdn-gr-cls-sort,.kdg-gtabs,.so-heading [role=group])>button:focus-visible {
+      outline:2px solid var(--kdn-accent);outline-offset:1px;z-index:1;
+    }
+    & .so-distribution .so-axis span:last-child {right:0}
+    & .so-distribution .so-axis span:first-child {left:0}
+    & :is(.kdn-gr-cls-chart,.kdn-gr-cls-table,.kgr-side,.kdn-fc-list table,.teacher-grade-result-table) {font-variant-numeric:tabular-nums}
+    & .kdn-gr-cls-row .lbl {white-space:nowrap}
+    & .kdn-gr-cls-chart :is(.kdn-gr-cls-row,.kdn-gr-cls-colhead)>:last-child {
+      border-left:1px solid var(--tg-row-rule);padding-left:7px;
+    }
+    & .kdn-gr-cls-row:hover {background:var(--kdn-accent-soft)}
+    & .kdn-fc-list {overflow-x:auto}
+    & .kdn-fc-list table :is(td,th) {text-align:center;white-space:nowrap}
+    & .kdn-fc-list table td {border-bottom:1px solid var(--tg-row-rule)}
+    & .kdn-fc-list tbody tr:hover {background:var(--kdn-accent-soft)}
+    & .kdn-fc-list td:nth-child(4) {font-weight:750;color:var(--kdn-accent-text)}
+    & .tg-forecast-stats {font-variant-numeric:tabular-nums}
+    & .tg-forecast-stats b {color:var(--kdn-accent-text)}
+    & .kdn-gr-cls-table tbody tr+tr :is(td,th) {border-top:1px solid var(--tg-row-rule)}
+    & .kdn-gr-cls-table tbody tr:hover {background:var(--kdn-accent-soft)}
+    & table.teacher-grade-result-table tbody tr+tr>td {border-top-color:var(--tg-row-rule)!important}
+    & table.teacher-grade-result-table tbody :is(.class-cell,.student-id-cell,.rank-cell,.grade-cell) {white-space:nowrap!important}
+    & table.teacher-grade-result-table tbody :is(.student-name-cell,.performance-score-cell) {border-right:1px solid var(--tg-divider)!important}
+    & table.teacher-grade-result-table tbody tr:focus-within>td {background:var(--kdn-accent-soft)!important}
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer {
+    & .kdn-rs-head :is(.kdn-rs-tabs,.kdn-rs-looks) {
+      border:1px solid var(--kdn-line)!important;background:var(--kdn-surface-2)!important;
+      padding:3px!important;border-radius:9px!important;gap:2px!important;
+    }
+    & .kdn-rs-head :is(.kdn-rs-tabs,.kdn-rs-looks)>button {
+      border:0!important;min-height:32px!important;margin:0!important;border-radius:6px!important;
+    }
+    & .kdn-rs-head :is(.kdn-rs-tabs,.kdn-rs-looks)>button:is([aria-selected=true],[aria-pressed=true]) {
+      color:var(--kdn-accent-ink)!important;background:var(--kdn-accent)!important;box-shadow:none!important;
+    }
+    & .kdn-rs-head .kdn-rs-looks>button[aria-pressed=true] {
+      background:var(--kdn-accent-soft)!important;color:var(--kdn-accent)!important;
+      box-shadow:inset 0 0 0 1px var(--kdn-accent)!important;
+    }
+    & .kgr-side .kgr-box {background:var(--kdn-surface);border:1px solid var(--kdn-line)}
+    & .kgr-side .kgr-box h3 {padding-bottom:7px;border-bottom:1px solid var(--tg-row-rule)}
+    & .kgr-cuts li+li, & .kgr-ach li+li {border-top:1px solid var(--tg-row-rule)}
+    & .kdn-fc2 :is(.fc-card,.fc-grid,.fc-main) {min-width:0}
+    & .kdn-fc2[data-preview] .fc-grid {grid-template-columns:minmax(0,1fr)!important}
+    @media (max-width:1000px) {
+      & .kdn-fc2 .fc-main {order:-1}
+    }
+  }
+}

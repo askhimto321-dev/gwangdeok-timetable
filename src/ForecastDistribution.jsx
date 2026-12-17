@@ -13,113 +13,136 @@ function belongs(student, row) {
   return !row || (row.grade ? student.grade === row.grade : student.fAch === row.label);
 }
 
-// 등급 경계에서 점수를 역산하지 않는다. 동점 처리까지 마친 학생별 등급을 그대로 쓴다.
+// 원본 행의 등급과 성취도를 사용한다. 좁은 차트에서는 이웃한 두 구간을 합치되
+// 경계 점수와 만점의 소속은 forecastBins에서 결정한 그대로 유지한다.
 function ScorePlot({ rows, now, active, preview, nine, clear }) {
   const host = useRef(null);
   const [width, resize] = useState(600);
   const [hover, inspect] = useState(null);
+  const [pinned, pin] = useState(null);
+  const selection = active ? groupLabel(active) : "";
   useEffect(() => {
+    inspect(null);
+    pin(null);
+  }, [selection]);
+  useEffect(() => {
+    const element = host.current;
+    resize(element.clientWidth);
     if (!window.ResizeObserver) return;
-    const observer = new ResizeObserver(([entry]) => resize(Math.max(1, entry.contentRect.width)));
-    observer.observe(host.current);
+    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width));
+    observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
   const { bins: allBins, step, max } = forecastBins(rows, now);
-  // 첫 점수보다 낮은 빈 구간만 생략한다. 0이 아닌 시작점에는 축 생략 표시를 붙인다.
   const first = allBins.findIndex(bin => bin.students.length || bin.current);
   const start = Math.min(12, Math.max(0, Math.floor((first - 1) / 2) * 2));
-  const bins = allBins.slice(start);
-  const peak = Math.max(1, ...bins.map(b => b.students.length), ...bins.map(b => b.current));
-  const xStep = width / bins.length;
-  const height = preview ? 78 : nine ? 94 : 114;
+  const stride = width / (allBins.length - start) < 27 ? 2 : 1;
+  const bins = [];
+  for (let i = start; i < allBins.length; i += stride) {
+    const group = allBins.slice(i, i + stride);
+    const students = group.flatMap(bin => bin.students);
+    bins.push({
+      lo: group[0].lo, hi: group[group.length - 1].hi,
+      current: group.reduce((sum, bin) => sum + bin.current, 0),
+      count: students.length,
+      selected: active ? students.filter(s => belongs(s, active)).length : students.length,
+      students,
+    });
+  }
+  const peak = Math.max(1, ...bins.map(b => Math.max(b.count, b.current)));
+  const xStep = Math.max(width, 1) / bins.length;
+  const height = preview ? 80 : nine ? 98 : 120;
   const reference = now.length > 0;
-  const offset = reference ? Math.min(xStep * .22, 6) : 0;
-  const available = xStep - offset;
-  // 한 줄에 점을 1~4개씩 배치한다. 점이 너무 작아지면 인원 비례 막대로 바꾼다.
-  const columns = Math.ceil(peak / Math.floor(height / 7));
-  const dotSize = Math.min(10, (available - 2) / columns, height / Math.ceil(peak / columns));
-  const dots = columns <= 4 && dotSize >= 5.6;
-  const pitch = Math.min(11, height / Math.ceil(peak / columns));
-  const y = count => height - (dots ? Math.ceil(count / columns) * pitch : count * height / peak);
-  const tick = Math.ceil(46 / (2 * xStep)) * 2;
-  const current = bins[hover];
-  const marker = active?.min == null ? null : width*(active.min - bins[0].lo)/(max - bins[0].lo);
+  const barWidth = Math.min(58, xStep * (reference ? .51 : .74));
+  const gap = reference ? Math.max(2, xStep * .06) : 0;
+  const previousWidth = reference ? Math.min(16, xStep * .22) : 0;
+  const left = (xStep - barWidth - gap - previousWidth) / 2;
+  const y = count => height - (count * height / peak);
+  const tick = Math.max(1, Math.ceil(44 / xStep));
+  const position = score => bins.findIndex(b => b.lo === score);
+  const pinnedAt = position(pinned);
+  const hoveredAt = position(hover);
+  const peakAt = bins.reduce((best, bin, i) => bin.selected > bins[best].selected ? i : best, 0);
+  const index = hoveredAt >= 0 ? hoveredAt : pinnedAt >= 0 ? pinnedAt : peakAt;
+  const current = bins[index];
+  const marker = active?.min == null ? null : width * (active.min - bins[0].lo) / (max - bins[0].lo);
   const activeDetail = active?.grade
     ? (active.min == null ? "" : "최저 "+points(active.min)+"점")
     : active?.range?.replace("↑"," 이상");
+  const interval = bin => bin.lo + "점 이상 " + bin.hi + "점 " + (bin.hi === max ? "이하" : "미만");
   const description = bin => {
     const counts = new Map();
     for (const student of bin.students) counts.set(student.grade, (counts.get(student.grade) || 0) + 1);
     return [
-      bin.lo + "점 이상 " + bin.hi + "점 " + (bin.hi === max ? "이하" : "미만"),
-      "예상 " + bin.students.length + "명",
-      ...Array.from(counts, ([grade,n]) => grade + "등급 " + n + "명"),
+      interval(bin), "예상 " + bin.count + "명",
+      ...(active ? [selection + " " + bin.selected + "명"] : []),
+      ...Array.from(counts, ([grade,n]) => grade === active?.grade ? "" : grade + "등급 " + n + "명").filter(Boolean),
       ...(reference ? ["현재 " + bin.current + "명"] : []),
     ].join(" · ");
   };
   const cursor = event => {
-    const index = current ? hover : 0;
-    if (event.key === "Escape") inspect(null);
     const dest = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1,
       ArrowUp: index + 1, Home: 0, End: bins.length - 1 };
-    if (event.key in dest) {
+    if (event.key === "Escape") { inspect(null); pin(null); }
+    if (Object.hasOwn(dest, event.key)) {
       event.preventDefault();
-      inspect(Math.min(bins.length - 1, Math.max(0, dest[event.key])));
+      inspect(null);
+      pin(bins[Math.min(bins.length - 1, Math.max(0, dest[event.key]))].lo);
     }
   };
   return <figure className="fp-plot">
     <figcaption>
-      <span className="fp-key" data-dot={dots}>{dots ? "점 하나에 1명" : "예상 인원"}</span>
+      <span className="fp-key">예상 인원</span>
       {reference && <span className="fp-now">현재 득점률{now.length !== rows.length && " "+now.length+"명"}</span>}
-      {active ? <button type="button" data-kdn-bare className="fp-reset" onClick={clear}>
+      {active && <button type="button" data-kdn-bare className="fp-reset" onClick={clear}>
         {groupLabel(active)} {active.count}명{activeDetail && " · " + activeDetail} <span>전체 보기</span>
-      </button> : <span className="fp-step">{step}점 간격</span>}
+      </button>}
+      <span className="fp-step">{step * stride}점 간격</span>
     </figcaption>
     <div className="fp-axis" ref={host} role="slider" tabIndex={0}
       aria-label="점수 구간별 인원" aria-valuemin={0} aria-valuemax={bins.length - 1}
-      aria-valuenow={current ? hover : 0} aria-valuetext={description(current || bins[0])}
-      onKeyDown={cursor} onFocus={() => inspect(i => bins[i] ? i : 0)} onBlur={() => inspect(null)}
-      onPointerLeave={e => {if (e.pointerType === "mouse") inspect(null);}}>
-      <svg width="100%" height={height+41} aria-hidden="true">
-        <g transform="translate(0 18)">
+      aria-valuenow={index} aria-valuetext={description(current)} onKeyDown={cursor}
+      onPointerLeave={() => inspect(null)} onBlur={() => inspect(null)}>
+      <svg width="100%" height={height+42} aria-hidden="true">
+        <g transform="translate(0 19)">
           {[.25,.5,.75].map(n => <line key={n} x2={width} y1={n*height} y2={n*height} className="fp-gridline"/>)}
-          {marker != null && <line x1={marker} x2={marker} y2={height} stroke="#985300" strokeWidth="1.5" strokeDasharray="3 3"/>}
+          {marker != null && <line x1={marker} x2={marker} y2={height} className="fp-marker" strokeDasharray="3 3"/>}
           {bins.map((bin,i) => {
-            const count = bin.students.length;
-            const students = active ? bin.students.filter(s => belongs(s, active)).length : count;
-            const mid = (xStep + offset) / 2;
-            const label = students;
-            const fill = !active ? "#174a64" : students ? "#007969" : "#bfced6";
-            return <g key={i} transform={`translate(${i*xStep} 0)`}>
-              {reference && bin.current > 0 && <rect x=".5" width={Math.max(1,offset-1)} y={dots ? height-bin.current*pitch/columns : y(bin.current)}
-                height={dots ? bin.current*pitch/columns : height-y(bin.current)} fill="#90a1ae" />}
-              {dots ? bin.students.map((s,j) =>
-                <circle key={j} r={dotSize*.39} cx={mid + (j%columns-(columns-1)/2)*dotSize}
-                  cy={height-(Math.floor(j/columns)+.5)*pitch} fill={belongs(s,active) ? fill : "#cbd7de"}/>)
-                : count > 0 && <>
-                  <rect x={offset+available*.1} width={available*.8} y={y(count)} height={height-y(count)}
-                    rx="1" fill={active ? "#d6e1e6" : fill}/>
-                  {active && students > 0 && <rect x={offset+available*.1} width={available*.8} y={y(students)}
-                    height={height-y(students)} rx="1" fill={fill}/>}
-                </>}
+            const x = left + previousWidth + gap;
+            const label = bin.selected;
+            return <g key={bin.lo} transform={`translate(${i*xStep} 0)`} data-current={i === index}>
+              {i === index && <rect y="-17" width={xStep} height={height+17} rx="4" className="fp-focus"/>}
+              {reference && bin.current > 0 && <rect x={left} width={previousWidth} y={y(bin.current)}
+                height={height-y(bin.current)} rx="2" className="fp-reference"/>}
+              {bin.count > 0 && <rect x={x} width={barWidth} y={y(bin.count)} height={height-y(bin.count)}
+                rx="3" className={active ? "fp-rest" : "fp-bar"}/>}
+              {active && label > 0 && <rect x={x} width={barWidth} y={y(label)}
+                height={height-y(label)} rx="2" className="fp-selected"/>}
               {label > 0 && xStep >= String(label).length * 7.5 + 1 &&
-                <text x={mid} y={y(count)-4} textAnchor="middle"
-                  style={{fill,paintOrder:"stroke",stroke:"white",strokeWidth:3}} className="fp-n">{label}</text>}
-              {i%tick === 0 && (bins.length-i)*xStep>36 &&
-                <text x={0} y={height+17} textAnchor={i===0?"start":"middle"}>{bin.lo}</text>}
-              <rect x="0" y="-17" width={xStep} height={height+38} fill={i===hover ? "#00796913" : "transparent"}
-                onPointerMove={() => inspect(i)} onClick={() => inspect(i)} />
+                <text x={Math.min(x + barWidth/2, xStep - String(label).length * 3.9)}
+                  y={y(label)-4} textAnchor="middle" className="fp-n">{label}</text>}
+              {i%tick === 0 && (bins.length-i)*xStep>34 &&
+                <text x={0} y={height+18} textAnchor={i===0?"start":"middle"}>{bin.lo}</text>}
+              <rect x="0" y="-17" width={xStep} height={height+38} fill="transparent"
+                onPointerMove={e => { if (e.pointerType !== "touch") inspect(bin.lo); }}
+                onClick={() => pin(pinnedAt === i ? null : bin.lo)}>
+                <title>{description(bin)}</title>
+              </rect>
             </g>;
           })}
-          <line x2={width} y1={height} y2={height} stroke="#8fa2ae"/>
-          {start>0 && <path d={`M0 ${height} l3 -4 4 8 3 -4`} fill="none" stroke="#536b7b" />}
-          {marker != null && <g pointerEvents="none">
-            <path d={`M${marker} ${height}l-4 6h8z`} fill="#985300"/>
-          </g>}
-          <text x={width} y={height+17} textAnchor="end">{max}점</text>
+          <line x2={width} y1={height} y2={height} className="fp-baseline"/>
+          {start>0 && <path d={`M0 ${height} l3 -4 4 8 3 -4`} fill="none" className="fp-baseline"/>}
+          {marker != null && <path d={`M${marker} ${height}l-4 6h8z`} className="fp-marker"/>}
+          <text x={width} y={height+18} textAnchor="end">{max}점</text>
         </g>
       </svg>
-      {current && <div className="fp-tip" aria-hidden="true">{description(current)}</div>}
+    </div>
+    <div className="fp-readout" aria-hidden="true">
+      <strong>{interval(current)}</strong><span>예상 {current.count}명</span>
+      {active && <b>{groupLabel(active)} {current.selected}명</b>}
+      {reference && <span>현재 {current.current}명</span>}
+      {hoveredAt < 0 && pinnedAt < 0 && current.selected > 0 && <small>최다 구간</small>}
     </div>
   </figure>;
 }

@@ -127,15 +127,35 @@ const NEW_UI_SWAPS = {
   "#fff4e9": "#fff0e6",
   "#c36e3e": "#ef8a55",
 };
-const DARK_PAGE_BG = "#111215";
-const WARM_HUE = (55 * Math.PI) / 180;
+// 그래파이트에서는 화면의 깊이는 무채색 명도로, 작업 선택은 연두색으로 구분한다.
+// 차트와 점검 상태에 쓰이는 실제 색은 아래의 밝기 보정만 거친다.
+const GRAPHITE = {
+  page: "#151516", surface: "#202122", raised: "#292b2c", line: "#393b3e", edge: "#4a4d4f",
+  ink: "#f2f3ed", dim: "#babdbd", accent: "#c4e59d", onAccent: "#1e2814", selected: "#354233",
+};
+function graphiteColor(key, role) {
+  if (role === "bg") {
+    if (key === "#faf8f3") return GRAPHITE.page;
+    if (key === "#ffffff") return GRAPHITE.surface;
+    if (key === "#eaf0e8") return GRAPHITE.selected;
+    if (key === "#3d5c3a") return "#395434"; // 기존 흰색 글자가 있는 채움
+  }
+  if (role === "text") {
+    if (key === "#2b2620") return GRAPHITE.ink;
+    if (key === "#3d5c3a") return GRAPHITE.accent;
+  }
+  if (role === "graphic" && key === "#3d5c3a") return GRAPHITE.accent;
+  if (role === "border" && key === "#3d5c3a") return "#779367";
+  return null;
+}
 
 function swapKey(rgb, a) { return a >= 0.999 ? formatColor(rgb, 1) : null; }
 
 // 다크 모드: 역할별 밝기 재배치. L/C는 OKLCH 기준(0~1).
 function darkMap(role, [L, C, H]) {
   if (role === "bg") {
-    if (L >= 0.8) return [0.225 + (1 - L) * 1.0, Math.min(C * 1.6, 0.06), H];
+    if (L >= 0.8 && C < 0.028) return [0.248 + (1 - L) * 0.72, 0.003, 230 * Math.PI / 180];
+    if (L >= 0.8) return [0.245 + (1 - L) * 0.85, Math.min(C * 1.4, 0.06), H];
     if (L >= 0.55) return [0.4 + (0.8 - L) * 0.4, C * 0.9, H];
     if (C < 0.03 && L < 0.42) return [0.42, C, H];
     return [L, C, H];
@@ -147,8 +167,8 @@ function darkMap(role, [L, C, H]) {
     return [L, C, H];
   }
   if (role === "border") {
-    // 옅은 회색 선은 어두운 바탕에서 주황빛이 도는 가는 선으로(따뜻한 경계선)
-    if (L >= 0.75) return C < 0.03 ? [0.34 + (1 - L) * 0.3, 0.03, WARM_HUE] : [0.36 + (1 - L) * 0.3, C * 0.8, H];
+    // 밝은 표의 가로·세로선은 카드와 같은 색조의 회색을 사용한다.
+    if (L >= 0.75) return C < 0.035 ? [0.34 + (1 - L) * 0.23, 0.005, 245 * Math.PI / 180] : [0.36 + (1 - L) * 0.3, C * 0.8, H];
     if (C < 0.03 && L < 0.45) return [0.5, C, H];
     return [L, C, H];
   }
@@ -180,11 +200,13 @@ export function mapColor(token, role, mode = ACTIVE_MODE) {
   const parsed = parseColor(token);
   if (parsed && parsed[3] > 0.02) {
     let rgb = parsed.slice(0, 3), a = parsed[3];
-    const swap = NEW_UI_SWAPS[swapKey(rgb, a)];
-    if (swap) rgb = parseColor(swap).slice(0, 3);
-    if (mode === "dark" && role === "bg" && swap === "#f4f5f8") {
-      result = DARK_PAGE_BG;
+    const key = swapKey(rgb, a);
+    const graphite = mode === "dark" && graphiteColor(key, role);
+    if (graphite) {
+      result = graphite;
     } else {
+      const swap = NEW_UI_SWAPS[key];
+      if (swap) rgb = parseColor(swap).slice(0, 3);
       const lch = rgbToOklch(rgb);
       result = formatColor(oklchToRgb(mode === "dark" ? darkMap(role, lch) : lightMap(role, lch)), a);
     }
@@ -507,13 +529,18 @@ function mapSheet(sheet, mode) {
 
 const BASE_CSS = {
   dark: `
-    :root{color-scheme:dark;--kdn-bg:#111215;--kdn-surface:#18191d;--kdn-surface-2:#212227;--kdn-line:#3a2d24;--kdn-ink:#f4f1ea;--kdn-ink-soft:#e8e5df;--kdn-muted:#cfccc5;--kdn-accent:#ff7a3d;--kdn-accent-ink:#1b1006;--kdn-accent-soft:#3a2a20;--kdn-accent-text:#ffb089;--kdn-hero-art:#1f2238;--kdn-panel:#2e3040;--kdn-control-line:#50525f}
-    html,body{background:#111215;color:#f4f1ea;word-break:keep-all;overflow-wrap:break-word}
-    /* 위쪽에 은은한 주황 빛 번짐(어두운 바탕 + 강조색 글로우) */
-    body,.kdn-app{background:radial-gradient(1100px 520px at 18% -40px,rgba(255,122,61,.13) 0,rgba(255,122,61,0) 70%),#111215!important;background-repeat:no-repeat!important}
-    .kdn-top-nav{background:rgba(10,10,12,.88)!important;border-bottom-color:#3a2a1e!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-    .kdn-work-bar{background:rgba(17,18,21,.82)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-    ::selection{background:#ff7a3d55}`,
+    :root{color-scheme:dark;
+      --kdn-bg:${GRAPHITE.page};--kdn-surface:${GRAPHITE.surface};--kdn-surface-2:${GRAPHITE.raised};
+      --kdn-line:${GRAPHITE.line};--kdn-control-line:${GRAPHITE.edge};
+      --kdn-ink:${GRAPHITE.ink};--kdn-ink-soft:#dfe1df;--kdn-muted:${GRAPHITE.dim};
+      --kdn-accent:${GRAPHITE.accent};--kdn-accent-ink:${GRAPHITE.onAccent};
+      --kdn-accent-soft:${GRAPHITE.selected};--kdn-accent-text:var(--kdn-accent);
+      --kdn-hero-art:#262c2a;--kdn-panel:#313637}
+    html,body{background:var(--kdn-bg);color:var(--kdn-ink);word-break:keep-all;overflow-wrap:break-word}
+    body,.kdn-app{background:var(--kdn-bg)!important}
+    .kdn-top-nav{background:var(--kdn-bg)!important;border-bottom-color:var(--kdn-line)!important}
+    .kdn-work-bar{background:var(--kdn-surface)!important}
+    ::selection{background:#c4e59d;color:#1e2814}`,
   light: `
     :root{color-scheme:light;--kdn-bg:#f4f5f8;--kdn-surface:#ffffff;--kdn-surface-2:#f0f1f5;--kdn-line:#dfe2e8;--kdn-ink:#1f2430;--kdn-ink-soft:#3a4150;--kdn-muted:#5d6574;--kdn-accent:#cf4a12;--kdn-accent-ink:#ffffff;--kdn-accent-soft:#fff0e6;--kdn-accent-text:#b23e0c;--kdn-hero-art:#1f2238;--kdn-panel:#2a3040;--kdn-control-line:#c3c9d3}
     html,body{background:#f4f5f8;color:#1f2430;word-break:keep-all;overflow-wrap:break-word}
@@ -3569,10 +3596,9 @@ const SHARED_NEW_CSS = `
   .kdn-app[data-kd-sec="grades"]{--kdr-sec:#1d4ed8;--kdn-accent:#1d4ed8;--kdn-accent-ink:#ffffff;--kdn-accent-soft:#eaf0fd;--kdn-accent-text:#1e40af}
   .kdn-app[data-kd-sec="timetable"]{--kdr-sec:#0b6e64;--kdn-accent:#0b6e64;--kdn-accent-ink:#ffffff;--kdn-accent-soft:#e3f4f1;--kdn-accent-text:#0a5f56}
   .kdn-app[data-kd-sec="admin"]{--kdr-sec:#334155;--kdn-accent:#334155;--kdn-accent-ink:#ffffff;--kdn-accent-soft:#edf0f4;--kdn-accent-text:#1e293b}
-  :root[data-kd-ui="dark"] .kdn-app{--kdr-sec:#ff7a3d}
-  :root[data-kd-ui="dark"] .kdn-app[data-kd-sec="grades"]{--kdr-sec:#7aa2ff;--kdn-accent:#7aa2ff;--kdn-accent-ink:#0b1430;--kdn-accent-soft:#1b2540;--kdn-accent-text:#b3c8ff}
-  :root[data-kd-ui="dark"] .kdn-app[data-kd-sec="timetable"]{--kdr-sec:#4fd1c0;--kdn-accent:#4fd1c0;--kdn-accent-ink:#06201c;--kdn-accent-soft:#13302c;--kdn-accent-text:#8de3d6}
-  :root[data-kd-ui="dark"] .kdn-app[data-kd-sec="admin"]{--kdr-sec:#a8b4c6;--kdn-accent:#a8b4c6;--kdn-accent-ink:#111418;--kdn-accent-soft:#252a33;--kdn-accent-text:#cdd6e3}
+  :root[data-kd-ui="dark"] .kdn-app[data-kd-sec]{
+    --kdr-sec:var(--kdn-accent);--kdn-accent:inherit;--kdn-accent-ink:inherit;--kdn-accent-soft:inherit;--kdn-accent-text:inherit
+  }
   .kdn-app[data-kd-sec]>.kdn-top-nav{box-shadow:inset 0 3px 0 var(--kdr-sec)}
   /* 왼쪽 메뉴: 위쪽 메뉴 바로 아래부터 화면 끝까지 고정. 761px 이상에서만(폰은 위쪽 탭 그대로) */
   .kdr-rail{display:none}
@@ -6422,7 +6448,7 @@ const SHARED_NEW_CSS = `
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-wswap button{transition:none}}
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-cc-x,.kdn-app .teacher-grade-analyzer .kdn-cc-seg button{transition:none}.kdn-app .teacher-grade-analyzer :is(.kdn-step-next button,.kdn-gate-steps li button):active{transform:none}}`;
 
-export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "") {
+export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "", graphiteCss = "") {
   if (typeof document === "undefined") return;
   // 새 모드에서도 기존 밝은 바탕용 대비와 인쇄 규칙을 공유합니다.
   const isLightNew = selection === "light-new" || selection === "light";
@@ -6436,6 +6462,7 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "")
     base.id = "kd-ui-mode-base";
     base.textContent = (BASE_CSS[mode] || "") + crispSharedText(floorSharedFonts(SHARED_NEW_CSS));
     if (isLightNew && lightNewCss) base.textContent += "\n@media screen {\n" + lightNewCss + "\n}";
+    if (mode === "dark" && graphiteCss) base.textContent += "\n@media screen {\n" + graphiteCss + "\n}";
     document.head.appendChild(base);
   }
   const sweep = () => { for (const sheet of Array.from(document.styleSheets)) mapSheet(sheet, mode); };

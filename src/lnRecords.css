@@ -697,7 +697,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .kvc-classbar {
       display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;
       grid-template-areas:"grade key view one all" "classes classes classes classes classes";
-      gap:5px 8px;padding:6px 8px 0;border:1px solid #d6e1e5;border-radius:9px;
+      gap:8px;padding:8px;border:1px solid #d6e1e5;border-radius:9px;
       font-variant-numeric:tabular-nums;
     }
     & .kvc-classbar button { white-space:nowrap; }
@@ -721,13 +721,12 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .kvc-classbar .kvc-student-print {grid-area:one}
     & .kvc-classbar .kvc-clsprint {grid-area:all;margin-left:0}
     & .kvc-classbar .kvc-cls {
-      grid-area:classes;display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:0;
-      border-top:1px solid #e2e9ec;
+      grid-area:classes;display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:5px;
     }
     & .kvc-classbar .kvc-cls:empty {display:none}
     & .kvc-cls button {
       display:flex;align-items:center;justify-content:center;gap:8px;
-      height:40px;min-width:0;padding:0;border:0;background:transparent;border-radius:0;color:#264255;
+      height:40px;min-width:0;padding:0;border:1px solid #c2d1d8;background:#fff;border-radius:6px;color:#264255;
       transition:background-color .12s ease,color .12s ease;
     }
     & .kvc-cls button b {font-size:15px;font-weight:660}
@@ -740,7 +739,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .kvc-cls button.s-warn small {color:#94600a}
     & .kvc-cls button:is(.s-bad,.s-pass,.s-warn,.s-none):hover {background:#f1f6f7}
     & .kvc-cls button[aria-checked=true], & .kvc-cls button[aria-checked=true]:hover {
-      background:#e4f4ef;color:#005c4a;box-shadow:inset 0 -3px #00725b;
+      background:#e4f4ef;color:#005c4a;border-color:#00725b;box-shadow:inset 0 -2px #00725b;
     }
     & .kvc-cls button[aria-checked=true] b {font-weight:800}
     & .kvc-classbar button:focus-visible {outline:2px solid #106c62;outline-offset:-2px}
@@ -751,8 +750,8 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .kvc-main .kvc-sheet { scroll-margin-top: 78px; }
     & .kvc-main .kvc-open[data-current=true] { background: #e4f5ef; border-color: #17806e; }
     @media (min-width: 961px) { & .kvc-main { grid-template-columns: clamp(305px,24%,350px) minmax(0,1fr); } }
-    & .kvc-main :is(.kvl-h,.kvl button) { grid-template-columns: 31px minmax(0,1fr) 58px 43px 43px; }
-    & .kvc-main .kvl button .nm { display: grid !important; align-content: center; line-height: 1.3; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+    & .kvc-main :is(.kvl-h,.kvl button) { grid-template-columns: 38px 76px minmax(58px,1.25fr) repeat(2,minmax(43px,1fr)); }
+    & .kvc-main .kvl button .nm { display:block!important;align-content:center;padding:6px 9px;font-size:14px;white-space:normal;word-break:normal;overflow-wrap:anywhere;text-wrap:balance;line-height:1.35;overflow:visible;text-overflow:clip; }
     & .kvc-match .kvt-d .kvt-cmp :is(th,td) { padding-inline: 3px; overflow-wrap: anywhere; word-break: keep-all; border-color: var(--kv-border); }
     & .kvc-match .kvt-d .kvt-cmp th:first-child { width: 20%; }
     & .kvc-match .kvt-d .kvt-cmp th:last-child { width: 19%; }
@@ -802,7 +801,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
       }
       & .kvc-classbar .kvc-grade, & .kvc-classbar .kvc-compare-tabs {justify-self:stretch}
       & .kvc-classbar .kvc-grade button, & .kvc-classbar .kvc-compare-tabs button {flex:1;padding-inline:0}
-      & .kvc-classbar .kvc-cls {grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid #e2e9ec}
+      & .kvc-classbar .kvc-cls {grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
       & .kvc-classbar .kvc-cls button {height:38px}
       & .kvc-classbar .kvc-cls button b {font-size:14px}
       & .kvc-classbar .kvt-btn {height:34px;padding-inline:1px}
@@ -839,12 +838,20 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
 
 /* 생기부에서는 작성 방식과 이동할 업무를 구분하고 본문부터 읽을 수 있게 배치합니다. */
 @media screen {
+  html:root[data-kd-theme="light-new"] body .kdn-app .krw[data-record-tab] {
+    & .krw-head.is-top {border:0!important;border-bottom:1px solid #d4dfe4!important;padding-bottom:9px;border-radius:0!important;background:none!important;box-shadow:none!important}
+    & .krw-head.is-top .krw-tabs {gap:5px;padding:0;border:0;background:none!important}
+    & .krw-head.is-top .krw-tabs button {min-height:38px;padding:8px 11px;border:1px solid #c2d1d8;border-radius:7px;background:white!important}
+    & .krw-head.is-top .krw-tabs button[aria-selected=true] {color:#006854!important;border-color:#00725b;box-shadow:none!important;background:#e4f4ef!important}
+    & .krw-head.is-top .krw-tabs button b {font-size:15px}
+    & .krw-head.is-top .krw-tabs button:focus-visible {outline:2px solid #006854;outline-offset:-2px}
+    @media(max-width:1080px) {
+      & .krw-head.is-top .krw-tabs button {padding:6px;min-height:35px}
+      & .krw-head.is-top .krw-tabs button b {font-size:14px}
+      & .krw-head.is-top .krw-tabs {gap:3px}
+    }
+  }
   html:root[data-kd-theme="light-new"] body .kdn-app .krw[data-record-tab]:not([data-record-tab="volunteer"],[data-record-tab="club"]) {
-    & .krw-head.is-top {border:0!important;border-bottom:1px solid #bdcdd6!important;border-radius:0!important;background:none!important;box-shadow:none!important}
-    & .krw-head .krw-tabs {gap:4px;padding:0;border:0;background:none!important}
-    & .krw-head .krw-tabs button {padding:10px 12px;border:0;border-radius:0;background:none!important}
-    & .krw-head .krw-tabs button[aria-selected=true] {color:#006854!important;box-shadow:inset 0 -3px #006854!important;background:none!important}
-    & .krw-head .krw-tabs button b {font-size:15px}
     & .krw-opts :is(.krw-check,.krw-std-btn,.krw-help-btn) {border:0;background:transparent!important;box-shadow:none!important;color:#415c70;border-radius:5px}
     & .krw-opts .krw-check.is-on {color:var(--rec-green)}
     & .krw-opts :is(.krw-check,.krw-std-btn,.krw-help-btn):hover {background:#e1ecef!important}
@@ -875,7 +882,6 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     @media(min-width:961px) and (max-width:1160px) {
       & .krw-split.has-side .krw-side {border:0;border-top:1px solid #dbe4e8;border-radius:0 0 10px 10px}
     }
-    & .krw-list .krw-status-labels>b + b {border-left:1px solid #dce5e9}
     & .krw-list .krw-status-labels>b {width:100%}
     & .krw-operations .krw-btn .lb {white-space:nowrap}
     & .krw-focus button::before {display:none}
@@ -884,12 +890,10 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-dupbar>div {gap:4px 10px}
     & .krw-dupbar button {display:flex;align-items:center;gap:3px;width:auto;border:0;background:none;color:#844109;font-size:13px;padding:0 2px}
     & .krw-dupbar button:hover {text-decoration:underline}
-    & .krw-list[data-homeroom] {--columns:35px minmax(0,1fr) 97px}
     & .krw-list .krw-columns, & .krw-list>button {border:0;border-bottom:1px solid #e4eaed}
     & .krw-list .krw-columns {background:#f0f4f6;color:#465e6e;border-color:#cbd8dd;border-radius:5px 5px 0 0}
     & .krw-list>button .no {color:#526978}
     & :is(.krw-list,.krw-focus) .krw-dot.is-warn {background:#fff0d6;color:#894504;border-radius:5px}
-    & .krw-list .krw-columns span:nth-child(2), & .krw-list>button .nm {border-inline:0;font-size:14px}
     & .krw-list[data-homeroom] :is(.krw-status-labels,.krw-status) {display:grid;grid-template-columns:1fr 1fr 1fr;justify-items:center;align-items:center;gap:0;padding:3px 0;font-size:13px}
     & .krw-list[data-homeroom] .krw-status-labels b {font-weight:650}
     & .krw-list[data-homeroom] .krw-status .fill {width:auto;font-size:13px;color:#315870}
@@ -1007,7 +1011,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
         field-sizing:fixed;height:calc(3em + 8px)!important;overflow:hidden;resize:none;
       }
       & .krw-grid td:focus-within textarea {min-height:7em;max-height:max(125px,38dvh)}
-      & .krw-grid td:not(:focus-within) .krw-iss-mini, & .krw-grid td:focus-within .krw-grid-count {display:none}
+      & .krw-grid td:focus-within .krw-grid-count {display:none}
       & .krw-grid .cellft {margin-top:2px;gap:5px;flex-wrap:wrap}
       & .krw-grid .cellft .krw-mini {min-height:21px;border:0;border-radius:4px;background:transparent;padding:1px 4px;font-size:12px}
       & .krw-grid .cellft .krw-mini:hover {background:#dcebe5;color:#005a47}
