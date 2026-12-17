@@ -7,21 +7,35 @@
    - .css 파일: 문서에 붙은 스타일시트 규칙을 CSSOM으로 한 번 변환 (나중에 붙는 시트도 감시)
    '기존 UI'(classic)를 고르면 아무것도 바꾸지 않으므로 이전 화면과 완전히 같습니다. */
 
-// 화면 모드: 예전 classic 설정은 라이트로 옮기고, 라이트(NEW)는 별도 선택값으로 보관합니다.
+// 모드는 같은 브라우저에서 로그인 전후에 공통으로 사용합니다.
 export const UI_MODES = [
   { key: "light", label: "라이트 모드", short: "라이트" },
   { key: "light-new", label: "라이트(NEW)", short: "라이트(NEW)" },
   { key: "dark", label: "다크 모드", short: "다크" },
 ];
 const STORAGE_KEY = "kd_ui_mode";
-// 저장된 모드가 없을 때만 새 기본값을 사용합니다.
+const DEFAULT_MIGRATION_KEY = "kd_ui_mode_default_v2";
 export const DEFAULT_UI_MODE = "light-new";
+
+function saveMode(storage, mode) {
+  // 모드 저장에 실패하면 전환 완료로 표시하지 않습니다.
+  storage.setItem(STORAGE_KEY, mode);
+  if (storage.getItem(DEFAULT_MIGRATION_KEY) !== DEFAULT_UI_MODE) {
+    storage.setItem(DEFAULT_MIGRATION_KEY, DEFAULT_UI_MODE);
+  }
+}
 
 function readStoredMode() {
   try {
-    const value = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (value === "classic") { globalThis.localStorage?.setItem(STORAGE_KEY, "light"); return "light"; }
-    if (UI_MODES.some(mode => mode.key === value)) return value;
+    const storage = globalThis.localStorage;
+    if (!storage) return DEFAULT_UI_MODE;
+    // 이전 버전이 저장한 라이트·다크도 최초 한 번만 전환합니다.
+    // 이후 직접 선택한 모드는 다음 로그인과 배포에서도 유지합니다.
+    if (storage.getItem(DEFAULT_MIGRATION_KEY) === DEFAULT_UI_MODE) {
+      const value = storage.getItem(STORAGE_KEY);
+      if (UI_MODES.some(mode => mode.key === value)) return value;
+    }
+    saveMode(storage, DEFAULT_UI_MODE);
   } catch { /* localStorage unavailable */ }
   return DEFAULT_UI_MODE;
 }
@@ -35,7 +49,7 @@ export function isNewUi(mode = ACTIVE_MODE) { return mode !== "classic"; }
 
 export function setUiMode(next) {
   if (!UI_MODES.some(mode => mode.key === next) || next === ACTIVE_MODE) return;
-  try { localStorage.setItem(STORAGE_KEY, next); } catch { /* localStorage unavailable */ }
+  try { saveMode(globalThis.localStorage, next); } catch { return; }
   window.location.reload();
 }
 

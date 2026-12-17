@@ -15,6 +15,86 @@ const dayNumber = time => {
 const calendar = () => fireOverlay("kd:calendar");
 const search = () => fireOverlay("kd:search", { tab: "student" });
 
+// 숫자는 일정 날짜에서 가져온다. 날짜와 이동 동작은 그림 옆에도 텍스트로 표시한다.
+function DeskCalendar({ date }) {
+  const id = React.useId().replace(/:/g,"");
+  return <svg viewBox="0 0 116 92" className="ln-desk" aria-hidden="true">
+    <defs>
+      <linearGradient id={id+"page"} x2=".18" y2="1">
+        <stop stopColor="#d9e7e1"/><stop offset=".33" stopColor="#fff"/><stop offset="1" stopColor="#f6f5e9"/>
+      </linearGradient>
+      <linearGradient id={id+"rim"} x2=".86" y2=".85">
+        <stop stopColor="#379989"/><stop offset=".7" stopColor="#087062"/><stop offset="1" stopColor="#095548"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="62" cy="78" rx="49" ry="8" fill="#006044" opacity=".09"/>
+    <path d="M24 70 77 62 109 69 80 83 13 79Z" fill="#082d25" opacity=".13"/>
+    <path d="M80 16 91 17Q96 18 96 24L107 69Q108 73 103 74L79 80Z" fill="#0b4e45"/>
+    <g className="ln-desk-leaf" transform="matrix(1 .068 -.19 1 24 6)">
+      <rect x="2" y="7" width="73" height="63" rx="6" fill="#76a29a"/>
+      <rect y="4" width="73" height="63" rx="6" fill="#c2cfc9" stroke="#b3c8c2"/>
+      <rect y="1" width="73" height="63" rx="6" fill={`url(#${id}page)`}/>
+      <path d="M0 18V7Q0 1 6 1H67Q73 1 73 7V18Z" fill={`url(#${id}rim)`}/>
+      {[13,60].map(x=><g key={x}>
+        <circle cx={x} cy="9" r="3" fill="#073a31"/>
+        <path d={`M${x} 9V0q0-5 5-5t5 6`} fill="none" stroke="#113a34" strokeWidth="4" strokeLinecap="round"/>
+        <path d={`M${x-.5} 8V0q0-5 5-5`} fill="none" stroke="#b1d8c9" strokeWidth="1.6" strokeLinecap="round"/>
+      </g>)}
+      <text x="36" y="14" fontSize="11" fontWeight="700" textAnchor="middle" fill="white">{date.getMonth()+1}월</text>
+      <text x="36" y="54" fontSize="38" fontWeight="790" letterSpacing="-1.5" textAnchor="middle" fill="#153b37">{date.getDate()}</text>
+      <path d="M62 64 73 53Q65 56 62 64" fill="#d5e2db"/>
+    </g>
+  </svg>;
+}
+
+function AgendaList({ due, now }) {
+  const [main,...rest]=due;
+  const days = main?.days;
+  const inProgress = main && days <= 0 && main.end > main.date;
+  const span = inProgress ? Math.round((main.end - main.date) / 86400000) + 1 : 0;
+  const elapsed = inProgress ? Math.min(1-days, span) : 0;
+  const open = item => item.open === calendar
+    ? fireOverlay("kd:calendar", { focusDate:item.date }) : item.open();
+  const range = item => dayNumber(item.date) + (item.end > item.date ? " – " + dayNumber(item.end) : "");
+  const countdown = n => n<0 ? "진행 중" : n===0 ? "오늘" : "D-"+n;
+  return <section className="ln-home-events">
+    <div className="ln-home-title"><h2>다가오는 일정</h2><button type="button" onClick={calendar}><CalendarDays size={15}/> 달력 열기</button></div>
+    <button type="button" data-kdn-bare className="ln-home-lead" onClick={()=>main ? open(main) : calendar()}>
+      <DeskCalendar date={main ? new Date(main.date) : now}/>
+      {main ? <span className="ln-lead-info">
+        <span><b>{inProgress ? "진행 중" : countdown(days)}</b>{range(main)}</span>
+        <strong>{main.title}</strong>
+        {main.detail && <small>{main.detail}</small>}
+        {inProgress && <span className="ln-lead-phase">
+          <span aria-hidden="true">{Array.from({length:Math.min(12,span)},(_,i)=>
+            <i key={i} style={{"--done": Math.max(0, Math.min(1, elapsed/span*Math.min(12,span)-i))*100+"%"}}/>)}</span>
+          {span}일 중 {elapsed}일째
+        </span>}
+      </span> : <span className="ln-lead-info"><strong>오늘은 {week[now.getDay()]}요일</strong><small>45일 안에 예정된 학사일정이 없습니다.</small></span>}
+      <ArrowUpRight size={18} aria-hidden="true"/>
+    </button>
+    {rest.map((item,i)=><button type="button" data-kdn-bare className="ln-home-event" onClick={()=>open(item)} key={item.title+item.date+i}>
+      <span className="ln-home-date">{dayNumber(item.date)}{item.end>item.date && <small>– {dayNumber(item.end)}</small>}</span>
+      <span>{item.title}{item.detail && <small>{item.detail}</small>}</span>
+      <b data-near={item.days<=2||undefined}>{countdown(item.days)}</b>
+      <ChevronRight size={15} aria-hidden="true"/>
+    </button>)}
+  </section>;
+}
+
+function moveShortcut(e) {
+  if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const keys = [...e.currentTarget.querySelectorAll('button')];
+  const index = keys.indexOf(e.target);
+  if (index < 0) return;
+  const step = {ArrowUp:-2, ArrowDown:2, ArrowLeft:-1, ArrowRight:1}[e.key];
+  if (!step) return;
+  e.preventDefault();
+  for (let i = index + step; i >= 0 && i < keys.length; i += step) {
+    if (!keys[i].disabled) { keys[i].focus(); break; }
+  }
+}
+
 const taskIcons = {
   "z-records": BookOpen, "z-rec-volunteer": CheckCheck, "z-rec-club": Users,
   "z-rec-check": FileCheck2, "z-placement": LayoutGrid, "z-notice": Megaphone,
@@ -73,7 +153,7 @@ function HomeLinks({ schoolDay, shortcuts, exam, examZone }) {
     </div>
     {draft && <p>선택한 순서로 최대 6개까지 표시합니다. 시험 기간에는 성적 업무가 앞에 추가됩니다.</p>}
     {error && !draft && <p role="status">이 기기에 저장하지 못했습니다. 현재 화면에만 적용됩니다.</p>}
-    <div className="ln-home-links">
+    <div className="ln-home-links" onKeyDown={moveShortcut}>
       {(draft ? [...items.keys()] : pinned).map(key=>{
         const s=items.get(key);
         const order=draft?.indexOf(key);
@@ -81,7 +161,7 @@ function HomeLinks({ schoolDay, shortcuts, exam, examZone }) {
           aria-pressed={draft ? order>=0 : undefined} disabled={!!draft && order<0 && draft.length>=6}
           onClick={draft ? ()=>edit(order>=0 ? draft.filter(k=>k!==key) : [...draft,key]) : s.onClick}
           data-exam={!draft && priority.includes(key) ? true : undefined}>
-          {s.icon}{s.title}{draft ? <b>{order>=0 ? order+1 : ""}</b> : <ChevronRight size={15} aria-hidden="true"/>}
+          <span className="ln-slot-icon">{s.icon}</span><span>{s.title}</span>{draft ? <b>{order>=0 ? order+1 : ""}</b> : <ArrowUpRight size={15} aria-hidden="true"/>}
         </button>;
       })}
     </div>
@@ -135,18 +215,10 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
         </table> : <p>표시할 학급 시간표가 없습니다.</p>}
       </section>
     </div>
-    <div className="ln-day-column" data-posts={notices.length>0 || undefined}>
-      <section className="ln-home-box ln-home-events">
-        <div className="ln-home-title"><h2>다가오는 일정</h2><button onClick={calendar}><CalendarDays size={15}/> 달력 열기</button></div>
-        {due.map(({title,date,days,end,open,priority,detail},i)=><button type="button" data-kdn-bare className="ln-home-event" data-priority={priority} onClick={open} key={title+date+i}>
-          <span className="ln-home-date">{dayNumber(date)}{end>date && <small>– {dayNumber(end)}</small>}</span>
-          <span>{title}{detail && <small>{detail}</small>}</span>
-          <b data-status={days<0?"active":days===0?"today":days<=2?"soon":undefined}>{days<0?"진행 중":days===0?"오늘":"D-"+days}</b>
-          <ChevronRight size={16} aria-hidden="true"/>
-        </button>)}
-        {!due.length && <p><CalendarDays size={18} aria-hidden="true"/>45일 안에 예정된 학사일정이 없습니다.</p>}
-      </section>
-      <section className="ln-home-box ln-home-news">
+    <div className="ln-day-column ln-home-secondary" data-posts={notices.length>0 || undefined}>
+      <div className="ln-home-box ln-bulletin">
+        <AgendaList due={due} now={now}/>
+        <section className="ln-home-news">
         {notices.length ? <>
           <div className="ln-home-title"><h2>교직원 공지</h2></div>
           {notices.slice(0,3).map((n,i)=><details key={n.id||i}>
@@ -156,7 +228,9 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
         </> : <div className="ln-home-empty">
           <Inbox size={20} aria-hidden="true"/><h2>교직원 공지</h2><p>등록된 공지가 없습니다.</p>
         </div>}
-      </section>
+        </section>
+      </div>
+      <aside ref={schoolDay.setHomeSlot} className="ln-home-dock no-print" aria-label="오늘 할 일과 바로가기"/>
       <HomeLinks schoolDay={schoolDay} shortcuts={shortcuts} exam={exam} examZone={examZone}/>
     </div>
   </main>;

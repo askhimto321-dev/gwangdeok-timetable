@@ -1,0 +1,115 @@
+/* 라이트(NEW) 예상 결과. 산출 기준의 작은 미리보기도 같은 점수 축을 사용한다. */
+html[data-kd-theme="light-new"] .kdn-app .teacher-grade-analyzer .fc-main .fp {
+  container: fp / inline-size;
+  font-variant-numeric:tabular-nums;
+  color:#183347;
+  font-size:14px;
+  --fp-rule:#c5d1d7;
+  --fp-mark:#006d5f;
+
+  & .fp-plot {margin:0;padding:6px 16px 4px}
+  & figcaption {display:flex;gap:5px 16px;flex-wrap:wrap;align-items:center;min-height:28px;color:#425d6d;font-size:13px}
+  & .fp-key, & .fp-now {display:inline-flex;align-items:center;gap:6px}
+  & .fp-key:before, & .fp-now:before {content:"";height:11px;width:6px;background:#174a64}
+  & .fp-key[data-dot="true"]:before {width:9px;height:9px;border-radius:50%}
+  & .fp-now:before {background:#90a1ae}
+  & .fp-step, & .fp-reset {margin-left:auto}
+  & .fp-reset {color:var(--fp-mark);background:none;border:0;font:inherit;font-weight:700;cursor:pointer;padding:3px 0}
+  & .fp-reset span {margin-left:5px;text-decoration:underline;text-underline-offset:3px}
+  & .fp-axis {position:relative;cursor:crosshair}
+  & .fp-axis:focus-visible {outline:2px solid var(--fp-mark);outline-offset:3px}
+  & .fp-axis svg {display:block}
+  & .fp-axis text {font-size:13px;font-weight:530;fill:#496171;pointer-events:none}
+  & .fp-axis text.fp-n {font-size:13px;font-weight:760}
+  & .fp-gridline {stroke:#dce5e8;stroke-dasharray:3 3}
+  & .fp-tip {
+    position:absolute;top:-27px;left:-4px;max-width:calc(100% + 8px);
+    font:inherit;font-size:13px;font-weight:650;line-height:1.4;
+    color:white;background:#15394a;border-radius:5px;padding:4px 9px;pointer-events:none;
+  }
+  & .fp-heading {
+    display:flex;gap:5px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+    padding:7px 12px 5px;border-top:1px solid var(--fp-rule);
+  }
+  & .fp-heading span {font-size:13px;color:#465f70}
+  & .fp-tables {padding:0 12px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+  & table.fp-values {
+    width:100%;margin:0;min-width:0;
+    border-collapse:collapse;border-top:1px solid #859eac;
+    table-layout:fixed;font-size:14px;
+  }
+  & .fp-values :is(td,th) {
+    font-size:inherit;line-height:1.3;font-weight:550;
+    padding:0 6px;height:31px;
+    border:0;border-bottom:1px solid var(--fp-rule);
+    text-align:right;vertical-align:middle;
+    background:white;color:#183347;white-space:nowrap;
+  }
+  & .fp-values :is(td,th)+:is(td,th) {border-left:1px solid #dce5e9}
+  & .fp-values th:first-child {width:21%;text-align:center;padding:0}
+  & .fp-values tr>:nth-child(2) {width:25%}
+  & .fp-values tr>:nth-child(3) {width:20%}
+  & .fp-values tbody td:nth-child(3) {font-weight:740}
+  & .fp-values thead th {color:#395469;font-size:13px;font-weight:680;background:#edf4f6;border-bottom:1px solid #afc3cc;height:27px}
+  & .fp-values button {
+    display:block;width:100%;height:100%;min-height:30px;
+    font:inherit;font-weight:730;letter-spacing:-.02em;
+    color:#065e56;background:none;border:0;border-radius:0;cursor:pointer;padding:0;
+  }
+  & .fp-values tr:has(button:hover)>* {background:#f2f8f7}
+  & .fp-values tr[data-selected="true"]>* {background:#e5f4ef}
+  & .fp-values button[aria-pressed="true"], & .fp-compact button[aria-pressed="true"] {
+    background:var(--fp-mark);color:white;
+  }
+  & .fp-values button:focus-visible, & .fp-compact button:focus-visible {outline:2px solid #007969;outline-offset:2px}
+  & .fp-values td>span {display:grid;grid-template-columns:1fr 4em;align-items:center;justify-content:flex-end;gap:4px}
+  & .fp-values tbody tr {position:relative}
+  & .fp-values th button:after {content:"";position:absolute;inset:0}
+  &[data-nine] .fp-values :is(td,th) {height:27px}
+  &[data-nine] .fp-values button {min-height:26px}
+  & .fp-values i {
+    height:6px;flex:1;border-radius:2px;
+    background:linear-gradient(to right,#148373 var(--rate),#e1e9ed var(--rate));
+  }
+
+  & .fp-compact {display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  & .fp-compact button {
+    display:grid;gap:2px;justify-items:center;padding:5px 0;
+    background:#f7fafb;border:1px solid var(--fp-rule);border-width:1px 1px 0 0;border-radius:0;
+    font:inherit;font-size:13px;color:#1e4352;cursor:pointer;
+  }
+  &[data-nine] .fp-compact {grid-template-columns:repeat(9,minmax(0,1fr))}
+  & .fp-compact button:hover {box-shadow:inset 0 2px var(--fp-mark)}
+  & .fp-compact strong {font-size:14px}
+  @media (max-height:740px) and (min-width:1000px) {
+    &[data-nine] .fp-heading {padding-block:3px}
+    &[data-nine] .fp-values :is(td,th) {height:25px}
+    &[data-nine] .fp-values button {min-height:24px}
+    &[data-nine] .fp-plot {padding-block:2px 1px}
+  }
+  @container fp (max-width:500px) {
+    &[data-nine] .fp-compact {grid-template-columns:repeat(5,minmax(0,1fr))}
+    & .fp-reset {line-height:1.55}
+  }
+  @container fp (max-width:675px) {
+    & .fp-tables {padding:0 7px 8px;gap:8px}
+    & .fp-values :is(td,th) {font-size:13px;padding-inline:4px}
+  }
+  @container fp (max-width:565px) {
+    & .fp-plot {padding-inline:10px}
+    & .fp-tables {grid-template-columns:minmax(0,1fr)}
+    & .fp-values :is(td,th) {height:32px}
+    & .fp-values tr>:nth-child(2) {width:28%}
+    & .fp-values tr>:nth-child(3) {width:19%}
+    & .fp-values i {max-width:120px}
+    & figcaption {gap:3px 9px}
+  }
+  @container fp (max-width:310px) {
+    & .fp-tables {padding-inline:4px}
+    & .fp-values i {display:none}
+    & .fp-values td>span {display:block}
+    & .fp-values :is(td,th) {padding-inline:3px}
+    & .fp-values tr>:nth-child(2) {width:32%}
+    & .fp-values tr>:nth-child(3) {width:21%}
+  }
+}

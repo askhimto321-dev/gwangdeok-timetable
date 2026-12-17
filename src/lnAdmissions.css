@@ -1,6 +1,6 @@
 /* 진학 상담 화면. 표의 최소 폭은 패널 안에서만 적용한다. */
 html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,section:has(>.susi-beta-hero)) {
-  --ln-deep:#0b564c; --ln-soft:#e2f4ed; --ln-grid:#c8d7df;
+  --ln-deep:#0b564c; --ln-soft:#e2f4ed; --ln-grid:#d6e0e6;
   min-width:0!important;max-width:100%;font-variant-numeric:tabular-nums;
 }
 html[data-kd-theme="light-new"] .kdn-app :is(.admission-print-root,.kd-consultation-ui,.admission-case-ui,section:has(>.susi-beta-hero)) :is(div,aside,section,article,main,header,footer) {
@@ -408,9 +408,8 @@ html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th.ln-cut {background:#e6f1ff!important}
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list td.ln-cut[data-basis] {font-weight:830!important;color:#13385f!important;font-size:15px!important}
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th.ln-cut[data-basis] {background:#d6e7ff!important;box-shadow:inset 0 -3px #38679d!important}
-html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list :is(th,td).ln-track {min-width:116px;width:14%;border-left:1px solid #8aa8c6!important}
+html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list :is(th,td).ln-track {min-width:116px;width:14%}
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list .ln-track small {display:block;color:#506981;font-size:12px!important}
-html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list :is(th,td).ln-cut+.ln-cut {border-right:2px solid #8aa8c6!important}
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th:first-child {width:44px;white-space:nowrap!important}
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th:nth-child(3) {width:19%}
 html[data-kd-theme="light-new"] .kdn-app .susi-beta-tab-panel table.ln-navi-list th:last-child {width:82px!important}

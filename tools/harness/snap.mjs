@@ -18,7 +18,7 @@ const errs = [];
 p.on("pageerror", e => errs.push("PAGEERR " + e.message));
 await p.route("**/*", r => (r.request().url().startsWith("http://localhost:5174/") ? r.continue() : r.abort()));
 await p.route(/\/api\/auth\/(login|session)/, r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, kind: "admin", id: "tadmin", roles: [{ kind: "admin", id: "tadmin" }, { kind: "teacher", id: "tadmin" }], session: "fake" }) }));
-await p.addInitScript(m => { try { localStorage.setItem("kd_ui_mode", m); } catch {} }, MODE);
+await p.addInitScript(m => { try { localStorage.setItem("kd_ui_mode", m); localStorage.setItem("kd_ui_mode_default_v2", "light-new"); } catch {} }, MODE);
 await p.goto("http://localhost:5174/app.html");
 await p.waitForTimeout(500);
 await p.evaluate(() => {

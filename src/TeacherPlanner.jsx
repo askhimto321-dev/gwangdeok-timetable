@@ -182,20 +182,38 @@ export function PlannerHomeStrip({ owner, onOpen }) {
 
 // 알림 버튼만 메뉴에 넣고, 목록은 사용자가 열었을 때만 표시합니다.
 // 기본 대화상자가 Esc와 닫은 뒤의 키보드 초점 복귀를 처리합니다.
-function TodayTasks({ slot, items, pending, onToggle, onOpen }) {
+function TodayTasks({ slot, homeSlot, items, upcoming, pending, onToggle, onOpen }) {
   const dialog = React.useRef(null);
   const [open, setOpen] = React.useState(false);
   const [error, setError] = React.useState(false);
-  const summary = pending ? `${pending}건 남음` : "모두 끝냄";
+  const summary = pending ? `${pending}건 남음` : items.length ? "모두 끝냄" : "일정 없음";
+  const show = () => { setOpen(true); dialog.current.showModal(); };
+  const active = items.filter(item=>!item.done);
+  const first = active.length ? active : items;
   const close = () => dialog.current.close();
   const toggle = async item => {
     try { setError((await onToggle(item)) === false); }
     catch { setError(true); }
   };
   return <>
+    {homeSlot && createPortal(<section className="ln-dock-today">
+      <button type="button" data-kdn-bare className="ln-dock-heading" aria-label={`오늘 할 일 전체 보기 · ${summary}`} onClick={show} aria-haspopup="dialog" aria-expanded={open}>
+        <CalendarDays size={16}/>오늘 할 일<small>{pending || (items.length ? "완료" : "0")}</small><ChevronRight size={14}/>
+      </button>
+      {!items.length && <button type="button" data-kdn-bare className="ln-dock-empty" onClick={onOpen}>내 일정 열기</button>}
+      {first.slice(0,5).map(item=><button type="button" key={item.occKey} data-kdn-bare className="ln-dock-check" onClick={()=>toggle(item)}
+        aria-pressed={item.done} title={item.title+(item.done ? " · 완료 취소" : " · 완료로 표시")}>
+        <i>{item.done && <Check size={13}/>}</i><span>{item.overdue && <em>기한 지남 </em>}{item.title}</span>
+      </button>)}
+      {error && !open && <div role="alert">저장하지 못했습니다. 다시 시도해 주세요.</div>}
+      {upcoming.length>0 && <div className="ln-dock-soon"><strong>다음 7일</strong>
+        {upcoming.map(item=><button type="button" key={item.occKey} data-kdn-bare onClick={()=>onOpen(item.date)}><b>{item.date.slice(5).replace("-",".")}</b><span>{item.title}</span></button>)}
+      </div>}
+      {items.length>0 && <button className="ln-dock-more" type="button" data-kdn-bare onClick={onOpen}>내 일정 열기 <ChevronRight size={14}/></button>}
+    </section>,homeSlot)}
     {createPortal(<button type="button" data-kdn-bare className="kdp-today-trigger" aria-haspopup="dialog"
       aria-label={`오늘 할 일 ${summary}`} title={`오늘 할 일 · ${summary}`} aria-expanded={open}
-      onClick={() => { setOpen(true); dialog.current.showModal(); }}>
+      onClick={show}>
       <CalendarDays size={18} /><span>오늘 할 일</span>
       <b>{pending ? pending > 99 ? "99+" : pending : <Check size={12}/>}</b>
     </button>, slot)}
@@ -204,6 +222,7 @@ function TodayTasks({ slot, items, pending, onToggle, onOpen }) {
       <header><strong>오늘 할 일</strong><span role="status">{summary}</span>
         <button type="button" data-kdn-bare onClick={close} aria-label="닫기"><X size={18}/></button>
       </header>
+      {!items.length && <p>오늘 등록된 할 일이 없습니다.</p>}
       {open && <div className="kdp-list">{items.map(item => <ItemRow key={item.occKey} item={item} compact onToggle={toggle} showDate={item.overdue} />)}</div>}
       {error && <div role="alert">저장하지 못했습니다. 다시 시도해 주세요.</div>}
       {onOpen && <footer><button type="button" data-kdn-bare className="kdp-dock-go" onClick={() => { close(); onOpen(); }}>내 일정 전체 보기 <ChevronRight size={16}/></button></footer>}
@@ -212,14 +231,15 @@ function TodayTasks({ slot, items, pending, onToggle, onOpen }) {
 }
 
 // 마감 2일·1일 전 팝업(하루 한 번) + 오늘 할 일
-export function PlannerReminders({ owner, onOpen, headerSlot }) {
+export function PlannerReminders({ owner, onOpen, headerSlot, homeSlot }) {
   const { all, toggleDone } = usePlannerData(owner);
   const today = dateKey(new Date());
   const seenKey = `kd_planner_popup_${owner}_${today}`;
   const [seen, setSeen] = React.useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
   const [open, setOpen] = React.useState(() => { try { const saved = localStorage.getItem("kd_planner_dock_open"); return saved == null ? getUiMode() !== "light-new" : saved !== "0"; } catch { return getUiMode() !== "light-new"; } });
   const popups = React.useMemo(() => popupItems(all || []).filter(item => !seen.includes(item.occKey)), [all, seen]);
-  const todays = React.useMemo(() => todayItems(all || []), [all]);
+  const todays = React.useMemo(() => todayItems(all || []), [all,today]);
+  const upcoming = React.useMemo(()=>homeSlot ? expandOccurrences(all || [],shiftKey(today,1),shiftKey(today,7)).filter(item=>!item.done).slice(0,4) : [],[all,today,homeSlot]);
   React.useEffect(() => { // 브라우저 알림(허용한 경우): 하루 한 번
     try {
       if (!all || typeof Notification === "undefined" || Notification.permission !== "granted") return;
@@ -245,8 +265,8 @@ export function PlannerReminders({ owner, onOpen, headerSlot }) {
         <div className="ft"><span className="sp" /><button type="button" className="kdp-btn" onClick={() => { closePopup(); onOpen?.(); }}>내 일정 열기</button><button type="button" className="kdp-btn pri" onClick={closePopup}>확인했어요</button></div>
       </div>
     </div>}
-    {todays.length > 0 && (getUiMode() === "light-new"
-      ? headerSlot && <TodayTasks slot={headerSlot} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
+    {(getUiMode() === "light-new" || todays.length > 0) && (getUiMode() === "light-new"
+      ? headerSlot && <TodayTasks slot={headerSlot} homeSlot={homeSlot} upcoming={upcoming} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
       : <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">
       <button type="button" data-kdn-bare className="kdp-dock-hd" aria-expanded={open} onClick={toggleDock}><CalendarDays size={16} /><b>오늘 할 일</b><em className={pending ? "" : "ok"}>{pending ? `${pending}건 남음` : "모두 끝냄"}</em><span className="sp" />{open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>
       {open && <div className="kdp-dock-body">
@@ -294,15 +314,16 @@ function PlannerPrint({ view, period, periodName, dates, byDate, school, cells, 
   </RecordWorkspacePrint>;
 }
 
-export default function TeacherPlanner({ owner, ownerName = "", calendar, showToast, canAssign = false, recipients = [], initialDraft = null }) {
+export default function TeacherPlanner({ owner, ownerName = "", calendar, showToast, canAssign = false, recipients = [], initialDraft = null, initialDate = "" }) {
   const { items, assigns, received, all, savePersonal, saveShared, toggleDone } = usePlannerData(owner);
   const now = new Date();
   const todayKey = dateKey(now);
   const modern = getUiMode() === "light-new";
   const [period, setPeriod] = React.useState("month");
-  const [cursor, setCursor] = React.useState(() => ({ y: now.getFullYear(), m: now.getMonth() }));
-  const [selected, setSelected] = React.useState(todayKey);
-  const [view, setView] = React.useState(() => { try { return localStorage.getItem("kd_planner_view") || "month"; } catch { return "month"; } });
+  const startDate = initialDraft?.date || initialDate || todayKey;
+  const [cursor, setCursor] = React.useState(() => ({ y: +startDate.slice(0,4), m: +startDate.slice(5,7)-1 }));
+  const [selected, setSelected] = React.useState(startDate);
+  const [view, setView] = React.useState(() => { if (initialDate) return "month"; try { return localStorage.getItem("kd_planner_view") || "month"; } catch { return "month"; } });
   const [form, setForm] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [perm, setPerm] = React.useState(() => (typeof Notification === "undefined" ? "unsupported" : Notification.permission));
@@ -316,7 +337,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   const switchView = value => { setView(value); try { localStorage.setItem("kd_planner_view", value); } catch { /* ignore */ } };
 
   // Ctrl+K에서 "11/5 협의회"처럼 적어 들어오면 그 내용으로 추가 창을 바로 엽니다.
-  React.useEffect(() => { if (initialDraft?.nonce) { const d = initialDraft; setForm({ date: d.date || todayKey, time: d.time || "", title: d.title || "", memo: d.memo || "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false }); if (d.date) setSelected(d.date); } }, [initialDraft?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (initialDraft?.nonce) { const d = initialDraft; setForm({ date: d.date || todayKey, time: d.time || "", title: d.title || "", memo: d.memo || "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false }); if (d.date) goDate(d.date); } }, [initialDraft?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const newItem = (date, assign = false) => setForm({ date: date || selected, time: "", title: "", memo: "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false, ...(assign ? { assign: true, to: [] } : {}) });
   const editItem = item => {
     if (item.shared) { if (item.from.owner === owner) setForm({ ...assigns.find(a => a.id === item.id), assign: true }); return; }
