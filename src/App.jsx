@@ -2485,6 +2485,7 @@ export default function App() {
         />
       ) : activeSection === "teacherZone" ? (
         <TeacherZoneWorkspace
+          recordPlannerSlot={getUiMode() === "dark" ? setPlannerSlot : undefined}
           subjectNames={abbrevForSemester(abbrevMaps[String((loggedInTeacher && teacherRoleGrade(loggedInTeacher)) || grade)] || {}, semester)}
           onModeChange={setTeacherZoneMode}
           onBoard={() => setTeacherZoneRequest({ mode: "home", at: Date.now() })}
@@ -3337,6 +3338,7 @@ export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0
   return null;
 }
 function TeacherZoneWorkspace({
+  recordPlannerSlot,
   subjectNames = {},
   onModeChange, modeRequest, onBoard, onOpenMinimum, onEditProfile, gdb, canUseMock = false, mockGradeOptions = [],
   loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor,
@@ -3555,7 +3557,7 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계를 불러오는 중입니다."><Handover onAddToPlanner={plannerOwner ? draft => { setPlannerDraft({ ...draft, nonce: Date.now() }); openWorkspaceMode("planner"); } : null} actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && visitedWorkspaceModes.includes("records") && <div style={{ display: workspaceMode === "records" ? "block" : "none" }} aria-hidden={workspaceMode !== "records"}>
-      <DeferredPanel label="생기부 작성을 불러오는 중입니다."><RecordWriter tabRequest={recordRequest} onTabChange={lightNewZone ? setShownRecordTab : undefined} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
+      <DeferredPanel label="생기부 작성을 불러오는 중입니다."><RecordWriter plannerSlot={workspaceMode === "records" ? recordPlannerSlot : undefined} tabRequest={recordRequest} onTabChange={lightNewZone ? setShownRecordTab : undefined} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
         legacy={canUseGradeDepartmentTools ? <GradeDepartmentTools view="records" db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /> : null} /></DeferredPanel>
     </div>}
   </div>;

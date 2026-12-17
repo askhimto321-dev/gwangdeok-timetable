@@ -265,15 +265,15 @@ export function PlannerReminders({ owner, onOpen, headerSlot, homeSlot }) {
         <div className="ft"><span className="sp" /><button type="button" className="kdp-btn" onClick={() => { closePopup(); onOpen?.(); }}>내 일정 열기</button><button type="button" className="kdp-btn pri" onClick={closePopup}>확인했어요</button></div>
       </div>
     </div>}
-    {(getUiMode() === "light-new" || todays.length > 0) && (getUiMode() === "light-new"
-      ? headerSlot && <TodayTasks slot={headerSlot} homeSlot={homeSlot} upcoming={upcoming} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
-      : <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">
+    {headerSlot
+      ? <TodayTasks slot={headerSlot} homeSlot={homeSlot} upcoming={upcoming} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
+      : getUiMode() !== "light-new" && todays.length > 0 && <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">
       <button type="button" data-kdn-bare className="kdp-dock-hd" aria-expanded={open} onClick={toggleDock}><CalendarDays size={16} /><b>오늘 할 일</b><em className={pending ? "" : "ok"}>{pending ? `${pending}건 남음` : "모두 끝냄"}</em><span className="sp" />{open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>
       {open && <div className="kdp-dock-body">
         <div className="kdp-list">{todays.map(item => <ItemRow key={item.occKey} item={item} compact onToggle={toggleDone} showDate={item.overdue} />)}</div>
         {onOpen && <button type="button" data-kdn-bare className="kdp-dock-go" onClick={onOpen}>내 일정 전체 보기 →</button>}
       </div>}
-    </aside>)}
+    </aside>}
   </>;
 }
 
