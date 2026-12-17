@@ -13,7 +13,7 @@ test("기존 UI는 색을 전혀 바꾸지 않는다", () => {
 test("다크: 밝은 배경은 어둡게, 어두운 글자는 밝게", () => {
   assert.ok(lightness(mapColor("#ffffff", "bg", "dark")) < 70);
   assert.ok(lightness(mapColor("#2b2620", "text", "dark")) > 200);
-  assert.equal(mapColor("#faf8f3", "bg", "dark"), "#111215");
+  assert.equal(mapColor("#faf8f3", "bg", "dark"), "#151516");
   // 흰 글자(진한 버튼 위)는 그대로 둔다
   assert.equal(mapColor("#fff", "text", "dark"), "#ffffff");
 });
@@ -22,7 +22,7 @@ test("다크: 흰 카드가 페이지 바탕보다 한 단계 밝다", () => {
   assert.ok(lightness(mapColor("#ffffff", "bg", "dark")) > lightness(mapColor("#faf8f3", "bg", "dark")));
 });
 
-test("새 UI는 기존 초록 강조색을 주황으로 바꾼다", () => {
+test("라이트는 기존 초록 강조색을 주황으로 바꾼다", () => {
   const light = mapColor("#3d5c3a", "bg", "light");
   const n = parseInt(light.slice(1), 16);
   assert.ok((n >> 16) > ((n >> 8) & 255) && (n >> 16) > (n & 255));
@@ -117,4 +117,23 @@ test("type hierarchy: headings stay heavy, small labels lighter, gray secondary 
   assert.equal(softenType({ fontSize: 13, fontWeight: 800, color: "#1c4aa8" }).fontWeight, 800);
   const plain = { fontSize: 13, fontWeight: 400 };
   assert.equal(softenType(plain), plain);
+});
+
+test("그래파이트는 브랜드 글자와 아이콘을 통일하고 표의 회색 선은 무채색으로 유지한다", () => {
+  assert.equal(mapColor("#fff", "bg", "dark"), "#202122");
+  assert.equal(mapColor("#3d5c3a", "text", "dark"), "#c4e59d");
+  assert.equal(mapColor("#3d5c3a", "graphic", "dark"), "#c4e59d");
+  for (const token of ["#e6e1d3", "#ddd", "#e2e8f0"]) {
+    const channels = mapColor(token, "border", "dark").slice(1).match(/../g).map(v => parseInt(v, 16));
+    assert.ok(Math.max(...channels) - Math.min(...channels) < 6);
+  }
+});
+
+test("그래파이트는 주의·완료·정보의 색과 반투명도를 보존한다", () => {
+  const tones = ["#dc2626", "#16a34a", "#2563eb"].map(c => mapColor(c, "text", "dark"));
+  for (const [i, tone] of tones.entries()) {
+    const rgb = tone.slice(1).match(/../g).map(v => parseInt(v, 16));
+    assert.equal(rgb.indexOf(Math.max(...rgb)), i);
+  }
+  assert.match(mapColor("rgba(61,92,58,.65)", "text", "dark"), /^rgba\(.*0\.65\)$/);
 });

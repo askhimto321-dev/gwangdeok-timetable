@@ -232,6 +232,15 @@ function TodayTasks({ slot, homeSlot, items, upcoming, pending, onToggle, onOpen
 
 // 마감 2일·1일 전 팝업(하루 한 번) + 오늘 할 일
 export function PlannerReminders({ owner, onOpen, headerSlot, homeSlot }) {
+  // 생기부 도구줄과 라이트의 전용 위치를 우선 사용하고, 다크의 다른 화면에서는
+  // 공통 주 메뉴에 같은 버튼을 렌더링한다. 별도 할 일 목록이나 저장 상태를 만들지 않는다.
+  const [navActions, setNavActions] = React.useState(null);
+  React.useLayoutEffect(() => {
+    if (getUiMode() === "dark" && !headerSlot) {
+      setNavActions(document.querySelector(".kdn-top-nav .kdn-nav-actions"));
+    }
+  }, [owner, headerSlot]);
+  const taskSlot = headerSlot || navActions;
   const { all, toggleDone } = usePlannerData(owner);
   const today = dateKey(new Date());
   const seenKey = `kd_planner_popup_${owner}_${today}`;
@@ -265,8 +274,8 @@ export function PlannerReminders({ owner, onOpen, headerSlot, homeSlot }) {
         <div className="ft"><span className="sp" /><button type="button" className="kdp-btn" onClick={() => { closePopup(); onOpen?.(); }}>내 일정 열기</button><button type="button" className="kdp-btn pri" onClick={closePopup}>확인했어요</button></div>
       </div>
     </div>}
-    {headerSlot
-      ? <TodayTasks slot={headerSlot} homeSlot={homeSlot} upcoming={upcoming} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
+    {taskSlot
+      ? <TodayTasks slot={taskSlot} homeSlot={homeSlot} upcoming={upcoming} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
       : getUiMode() !== "light-new" && todays.length > 0 && <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">
       <button type="button" data-kdn-bare className="kdp-dock-hd" aria-expanded={open} onClick={toggleDock}><CalendarDays size={16} /><b>오늘 할 일</b><em className={pending ? "" : "ok"}>{pending ? `${pending}건 남음` : "모두 끝냄"}</em><span className="sp" />{open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>
       {open && <div className="kdp-dock-body">

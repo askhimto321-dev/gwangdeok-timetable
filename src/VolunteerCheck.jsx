@@ -1,6 +1,6 @@
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
-import { getUiMode } from "./uiMode.js";
+import { isNewUi } from "./uiMode.js";
 import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -120,7 +120,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [grade, setGrade] = useState(String(defaultGrade || "1"));
   const [cls, setCls] = useState("");
   const [clsPrinting, setClsPrinting] = useState(false);
-  const modern = getUiMode() === "light-new";
+  const modern = isNewUi();
   const [summary, setSummary] = useState(false);
   const [compareMode,setCompareMode] = useState(false);
   const listRef = useRef(null);
@@ -1236,7 +1236,7 @@ function VolunteerPrint({ year,view,picked,lines,forms,neis,compared,todo }) {
 }
 
 function LineDetail({ featured = false, student, children, year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
-  const modern = getUiMode() === "light-new";
+  const modern = isNewUi();
   const rosterDiff = !!(rosterNm && f.name && !sameName(f.name, rosterNm));
   const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
   const rows = [];

@@ -1,0 +1,40 @@
+/* 학급 시간표와 학생별 조회에서 반을 바꿔도 선택 행의 위치와 폭을 유지한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) {
+    & .kdn-app[data-kd-sec="timetable"] .no-print:has(+ .ln-class-week,> div > .class-print-layout-control) {
+      & > div:nth-child(2) {gap:6px!important}
+      & > div:nth-child(2) > button {
+        flex:0 0 56px;min-height:34px;white-space:nowrap;padding-inline:3px!important;
+        border-color:var(--work-edge)!important;border-radius:7px!important;box-shadow:none!important;
+        font-weight:650!important;font-variant-numeric:tabular-nums
+      }
+      & .kdc-pick button {border-color:var(--work-edge)}
+      & .kdc-pick button[aria-pressed=true] {border-color:var(--work-active);box-shadow:inset 3px 0 var(--work-active)}
+      & .class-print-layout-control,& .ln-class-switch {gap:4px;border:1px solid var(--work-edge);background:var(--kdn-surface-2)}
+      & .class-print-layout-control button:not(.active),& .ln-class-switch button[aria-pressed=false] {
+        border:1px solid var(--work-edge);background:var(--work-surface);color:var(--kdn-ink-soft)
+      }
+      & .class-print-layout-control button.active {background:var(--work-selected);border-color:var(--work-active);color:var(--work-active);box-shadow:none}
+      & .ln-class-switch button[aria-pressed=false] {padding-block:7px}
+      & button:enabled:hover {border-color:var(--work-active)!important}
+      & button:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:1px}
+      @media(max-width:760px) {
+        & > div:nth-child(2) {display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))}
+        & > div:nth-child(2) > button {min-width:0;min-height:38px}
+        & .class-print-layout-control {gap:3px;padding:3px;white-space:nowrap}
+        & .class-print-layout-control button {min-width:36px;padding-inline:5px}
+        & .class-print-layout-control span {padding-inline:3px}
+      }
+    }
+
+    /* 버튼과 미리보기는 같은 printableStudents 순서다. 두 명씩 보여줄 때도 선택한 학생만 표시한다. */
+    & .no-print:has(> .kdc-pick > button:nth-child(odd)[aria-pressed=true]) ~ .class-print-root .is-two.is-preview > .class-print-slot:first-child,
+    & .no-print:has(> .kdc-pick > button:nth-child(even)[aria-pressed=true]) ~ .class-print-root .is-two.is-preview > .class-print-slot:nth-child(2) {
+      border-radius:12px;outline:2px solid var(--work-active);outline-offset:1px
+    }
+    & .kdm-tt-days button:not([aria-pressed=true]) {border:1px solid var(--work-edge);background:var(--work-surface);border-radius:10px}
+    @media(max-width:760px) {
+      & .kdn-app[data-kd-sec="timetable"] .kdr-tt-bar .kdr-legacy-nav button {border:1px solid var(--work-edge)!important;min-height:36px}
+    }
+  }
+}

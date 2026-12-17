@@ -1,42 +1,82 @@
-/* 라이트(NEW) 예상 결과. 산출 기준의 작은 미리보기도 같은 점수 축을 사용한다. */
-html[data-kd-theme="light-new"] .kdn-app .teacher-grade-analyzer .fc-main .fp {
+/* 점수 가정과 결과의 공통 분포. 색 외에도 가로 위치와 폭으로 예상·현재를 구분한다. */
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer .fc-main .fp {
   container: fp / inline-size;
   font-variant-numeric:tabular-nums;
-  color:#183347;
   font-size:14px;
-  --fp-rule:#c5d1d7;
+  --fp-rule:#d6e0e6;
+  --fp-surface:#fff;
+  --fp-alt:#f2f6f8;
+  --fp-focus:#e8f2f5;
+  --fp-ink:#183347;
+  --fp-muted:#445f70;
+  --fp-bar:#36769d;
+  --fp-strong:#164e70;
+  --fp-previous:#889eab;
+  --fp-pale:#d5e1e8;
+  --fp-active:#e4f5ee;
   --fp-mark:#006d5f;
+  --fp-on-mark:#fff;
+  --fp-note:#874807;
+  color:var(--fp-ink);
+  &:is(html[data-kd-ui="dark"] *) {
+    --fp-rule:var(--kdn-line);
+    --fp-surface:var(--kdn-surface);
+    --fp-alt:var(--kdn-surface-2);
+    --fp-focus:#273942;
+    --fp-ink:var(--kdn-ink);
+    --fp-muted:var(--kdn-muted);
+    --fp-bar:#71b2d8;
+    --fp-strong:#abe0ff;
+    --fp-previous:#899598;
+    --fp-pale:#40525b;
+    --fp-active:var(--kdn-accent-soft);
+    --fp-mark:var(--kdn-accent);
+    --fp-on-mark:var(--kdn-accent-ink);
+    --fp-note:#edbd80;
+  }
 
-  & .fp-plot {margin:0;padding:6px 16px 4px}
-  & figcaption {display:flex;gap:5px 16px;flex-wrap:wrap;align-items:center;min-height:28px;color:#425d6d;font-size:13px}
+  & .fp-plot {margin:0;padding:6px 14px 8px}
+  & figcaption {display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center;min-height:28px;color:var(--fp-muted);font-size:13px}
   & .fp-key, & .fp-now {display:inline-flex;align-items:center;gap:6px}
-  & .fp-key:before, & .fp-now:before {content:"";height:11px;width:6px;background:#174a64}
-  & .fp-key[data-dot="true"]:before {width:9px;height:9px;border-radius:50%}
-  & .fp-now:before {background:#90a1ae}
-  & .fp-step, & .fp-reset {margin-left:auto}
-  & .fp-reset {color:var(--fp-mark);background:none;border:0;font:inherit;font-weight:700;cursor:pointer;padding:3px 0}
+  & .fp-key:before, & .fp-now:before {content:"";height:11px;width:11px;background:var(--fp-bar);border-radius:2px}
+  & .fp-now:before {background:var(--fp-previous);width:5px}
+  & figcaption:has(.fp-reset) .fp-key:before {background:var(--fp-pale)}
+  & .fp-step {margin-left:auto}
+  & .fp-reset {color:var(--fp-mark);background:var(--fp-active);border:0;font:inherit;font-weight:700;cursor:pointer;padding:3px 8px;border-radius:5px}
   & .fp-reset span {margin-left:5px;text-decoration:underline;text-underline-offset:3px}
-  & .fp-axis {position:relative;cursor:crosshair}
+  & .fp-axis {cursor:pointer}
   & .fp-axis:focus-visible {outline:2px solid var(--fp-mark);outline-offset:3px}
   & .fp-axis svg {display:block}
-  & .fp-axis text {font-size:13px;font-weight:530;fill:#496171;pointer-events:none}
-  & .fp-axis text.fp-n {font-size:13px;font-weight:760}
-  & .fp-gridline {stroke:#dce5e8;stroke-dasharray:3 3}
-  & .fp-tip {
-    position:absolute;top:-27px;left:-4px;max-width:calc(100% + 8px);
-    font:inherit;font-size:13px;font-weight:650;line-height:1.4;
-    color:white;background:#15394a;border-radius:5px;padding:4px 9px;pointer-events:none;
+  & .fp-axis text {font-size:13px;font-weight:530;fill:var(--fp-muted);pointer-events:none}
+  & .fp-axis text.fp-n {font-size:13px;font-weight:750;fill:var(--fp-ink);paint-order:stroke;stroke:var(--fp-surface);stroke-width:3}
+  & .fp-axis :is(line,path) {pointer-events:none}
+  & .fp-gridline {stroke:var(--fp-rule);stroke-dasharray:3 3}
+  & .fp-baseline {stroke:var(--fp-previous)}
+  & .fp-marker {stroke:var(--fp-note);stroke-width:1.5;fill:var(--fp-note)}
+  & .fp-focus {fill:var(--fp-focus)}
+  & .fp-bar {fill:var(--fp-bar)}
+  & [data-current="true"] .fp-bar {fill:var(--fp-strong)}
+  & .fp-reference {fill:var(--fp-previous)}
+  & .fp-selected {fill:var(--fp-mark)}
+  & .fp-rest {fill:var(--fp-pale)}
+  & .fp-readout {
+    display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin-top:5px;
+    padding:5px 9px;border-radius:5px;background:var(--fp-alt);
+    font-size:13px;color:var(--fp-muted);line-height:1.45;
   }
+  & .fp-readout strong {color:var(--fp-ink)}
+  & .fp-readout b {color:var(--fp-mark)}
+  & .fp-readout small {font-size:12px;color:var(--fp-strong);margin-left:auto;font-weight:700}
   & .fp-heading {
     display:flex;gap:5px;align-items:center;justify-content:space-between;flex-wrap:wrap;
     padding:7px 12px 5px;border-top:1px solid var(--fp-rule);
   }
-  & .fp-heading span {font-size:13px;color:#465f70}
-  & .fp-heading .fp-ties {flex-basis:100%;color:#84490b;line-height:1.45;word-break:keep-all}
+  & .fp-heading span {font-size:13px;color:var(--fp-muted)}
+  & .fp-heading .fp-ties {flex-basis:100%;color:var(--fp-note);line-height:1.45;word-break:keep-all}
   & .fp-tables {padding:0 12px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
   & table.fp-values {
     width:100%;margin:0;min-width:0;
-    border-collapse:collapse;border-top:1px solid #859eac;
+    border-collapse:collapse;border-top:1px solid var(--fp-previous);
     table-layout:fixed;font-size:14px;
   }
   & .fp-values :is(td,th) {
@@ -44,25 +84,24 @@ html[data-kd-theme="light-new"] .kdn-app .teacher-grade-analyzer .fc-main .fp {
     padding:0 6px;height:31px;
     border:0;border-bottom:1px solid var(--fp-rule);
     text-align:right;vertical-align:middle;
-    background:white;color:#183347;white-space:nowrap;
+    background:var(--fp-surface);color:var(--fp-ink);white-space:nowrap;
   }
-  & .fp-values :is(td,th)+:is(td,th) {border-left:1px solid #dce5e9}
   & .fp-values th:first-child {width:21%;text-align:center;padding:0}
   & .fp-values tr>:nth-child(2) {width:25%}
   & .fp-values tr>:nth-child(3) {width:20%}
   & .fp-values tbody td:nth-child(3) {font-weight:740}
-  & .fp-values thead th {color:#395469;font-size:13px;font-weight:680;background:#edf4f6;border-bottom:1px solid #afc3cc;height:27px}
+  & .fp-values thead th {color:var(--fp-muted);font-size:13px;font-weight:680;background:var(--fp-alt);border-bottom:1px solid var(--fp-rule);height:27px}
   & .fp-values button {
     display:block;width:100%;height:100%;min-height:30px;
     font:inherit;font-weight:730;letter-spacing:-.02em;
-    color:#065e56;background:none;border:0;border-radius:0;cursor:pointer;padding:0;
+    color:var(--fp-mark);background:none;border:0;border-radius:0;cursor:pointer;padding:0;
   }
-  & .fp-values tr:has(button:hover)>* {background:#f2f8f7}
-  & .fp-values tr[data-selected="true"]>* {background:#e5f4ef}
+  & .fp-values tr:has(button:hover)>* {background:var(--fp-focus)}
+  & .fp-values tr[data-selected="true"]>* {background:var(--fp-active)}
   & .fp-values button[aria-pressed="true"], & .fp-compact button[aria-pressed="true"] {
-    background:var(--fp-mark);color:white;
+    background:var(--fp-mark);color:var(--fp-on-mark);
   }
-  & .fp-values button:focus-visible, & .fp-compact button:focus-visible {outline:2px solid #007969;outline-offset:2px}
+  & .fp-values button:focus-visible, & .fp-compact button:focus-visible {outline:2px solid var(--fp-mark);outline-offset:2px}
   & .fp-values td>span {display:grid;grid-template-columns:1fr 4em;align-items:center;justify-content:flex-end;gap:4px}
   & .fp-values tbody tr {position:relative}
   & .fp-values th button:after {content:"";position:absolute;inset:0}
@@ -70,14 +109,14 @@ html[data-kd-theme="light-new"] .kdn-app .teacher-grade-analyzer .fc-main .fp {
   &[data-nine] .fp-values button {min-height:26px}
   & .fp-values i {
     height:6px;flex:1;border-radius:2px;
-    background:linear-gradient(to right,#148373 var(--rate),#e1e9ed var(--rate));
+    background:linear-gradient(to right,var(--fp-mark) var(--rate),var(--fp-pale) var(--rate));
   }
 
   & .fp-compact {display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
   & .fp-compact button {
     display:grid;gap:2px;justify-items:center;padding:5px 0;
-    background:#f7fafb;border:1px solid var(--fp-rule);border-width:1px 1px 0 0;border-radius:0;
-    font:inherit;font-size:13px;color:#1e4352;cursor:pointer;
+    background:var(--fp-alt);border:1px solid var(--fp-rule);border-width:1px 1px 0 0;border-radius:0;
+    font:inherit;font-size:13px;color:var(--fp-ink);cursor:pointer;
   }
   &[data-nine] .fp-compact {grid-template-columns:repeat(9,minmax(0,1fr))}
   & .fp-compact button:hover {box-shadow:inset 0 2px var(--fp-mark)}

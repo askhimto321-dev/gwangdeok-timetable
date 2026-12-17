@@ -1,0 +1,92 @@
+@import "./graphiteHome.css";
+@import "./graphiteAdmin.css";
+@import "./graphiteGrades.css";
+
+/* 어두운 화면의 공통 탐색과 입력 도구. 인쇄와 라이트에는 이 시트를 넣지 않는다. */
+html:root[data-kd-ui="dark"] {
+  & body {accent-color:var(--kdn-accent);scrollbar-color:#55595a var(--kdn-bg)}
+  & .kdn-app[data-kd-sec]>.kdn-top-nav {box-shadow:none}
+  & .kdn-nav-tabs>button[aria-current=page] {color:var(--kdn-accent)!important;border-bottom-color:var(--kdn-accent)!important}
+  & .kdn-nav-clock-sem {background:var(--kdn-accent-soft);color:var(--kdn-accent)}
+  & .kdn-nav-actions :is(button.kdn-nav-find,.kd-as-btn) {border-color:var(--kdn-control-line)!important}
+  & .kdr-rail {background:#1c1d1e;border-color:var(--kdn-line)}
+  & .kdr-group+.kdr-group {border-color:var(--kdn-line)}
+  & .kdr-h {color:var(--kdn-muted)}
+  & .kdr-item:hover {background:var(--kdn-surface-2)}
+  & .kdr-item[aria-current=page] {background:var(--kdn-accent-soft);color:var(--kdn-accent)}
+  & .kdr-b.cnt {color:var(--kdn-accent-ink)}
+  & .kdr-b:is(.rec,.dd:not(.hot)) {background:var(--kdn-surface-2);color:var(--kdn-ink-soft)}
+  & :is(.kdr-scroll,.kdn-rail) {scrollbar-color:#545959 transparent}
+  & .kdn-tabbar {background:#202122fa;border:1px solid var(--kdn-line);box-shadow:0 4px 18px #0003}
+  & .kdn-tabbar button {color:var(--kdn-muted)}
+  & .kdn-tabbar button.is-on {color:var(--kdn-accent)}
+  & .kdn-tabbar button.is-on i {background:var(--kdn-accent)}
+  & .kdn-fab-btn {background:var(--kdn-accent);color:var(--kdn-accent-ink);width:42px;height:42px;box-shadow:0 3px 14px #0005}
+  & .kdn-fab {bottom:12px;right:12px}
+  & .kho {--kho-acc:var(--kdn-accent);--kho-acc-ink:var(--kdn-accent)}
+  & .kdn-app :is(.kdn-kind,.kdn-ntc-prev .k) {
+    &.k0 {--kc:#98c1ff}
+    &.k1 {--kc:#ffae81}
+    &.k2 {--kc:#83dbad}
+    &.k3 {--kc:#89d8de}
+    &.k4 {--kc:#ffd28a}
+  }
+
+  /* 작성 화면에서는 학생 도구 옆으로 이동하는 같은 버튼이다. */
+  & .kdn-nav-actions button.kdp-today-trigger {background:var(--kdn-accent-soft);color:var(--kdn-accent);border:1px solid #55674e;border-radius:9px}
+  & .kdp-today-trigger b {background:var(--kdn-accent);color:var(--kdn-accent-ink)}
+  & .kdp-today {
+    background:var(--kdn-surface);color:var(--kdn-ink);border:1px solid var(--kdn-line);
+    & header span,& footer button {color:var(--kdn-accent)}
+    & .kdp-item+.kdp-item {border-top-color:var(--kdn-line)}
+    & .kdp-item time {color:var(--kdn-ink-soft)}
+    & .kdp-item .when {color:#ffd2a1;background:#473324}
+    & [role=alert] {color:#ffb5ad;background:#472826}
+    &>p {margin:20px 18px;color:var(--kdn-muted)}
+  }
+  & .kdp-item .chk {border-color:color-mix(in srgb,var(--c) 60%,white)}
+  & .kdp-modal-bg {z-index:160;background:rgb(0 0 0 / 55%)}
+  & .kdp-modal {box-sizing:border-box;min-width:0;max-width:100vw}
+  & .kdp-modal .seg button[aria-pressed=true] {color:var(--kdn-accent-ink)}
+  & .kdp-modal :is(input,textarea,select):focus-visible {outline:2px solid var(--kdn-accent);outline-offset:-2px}
+  & .kdp-btn.pri {background:var(--kdn-accent);border-color:var(--kdn-accent);color:var(--kdn-accent-ink);box-shadow:none}
+  & .kdp-grid .w0,& .kdp-grid .cell.w0 .d,& .kdp-stats .late b,& .kdp-btn.del,& .kdp-item .tags em.late {color:#ffa9a8}
+  & .kdp-grid .w6,& .kdp-grid .cell.w6 .d {color:#96c1ff}
+  & .kdp-stats .recv b {color:#d5baff}
+  & .kdp-stats .hot b,& .kdp-stats .kdp-due {color:#ffc287}
+  & .kdp-grid .alldone,& .kdp-perm {color:#91e3b5}
+  & .kdp-item .tags em.today {background:var(--kdn-accent-soft);color:var(--kdn-accent)}
+  & .kdp-item time {color:color-mix(in srgb,var(--c) 40%,white)}
+  & .kdp-grid .cell.is-sel {background:var(--kdn-accent-soft);border-color:var(--kdn-accent)}
+  & .kdp-grid .cell.is-sel .d {color:var(--kdn-accent)!important}
+  & .kdp-grid .cell .me {color:color-mix(in srgb,var(--c) 40%,white)}
+  /* 작은 화면에서 학년·학기는 고정하고 업무 메뉴만 옆으로 이동한다. */
+  @media(max-width:760px) {
+    & .kdr-page:has(>.kd-tz-toolbar) {padding:10px 10px 0!important;margin-inline:auto!important;max-width:100%!important;width:100%!important;box-sizing:border-box}
+    & .kd-tz-toolbar {padding:3px!important;min-width:0;max-width:100%;overflow:auto!important;scrollbar-width:thin;margin-bottom:10px!important}
+    & .kd-tz-toolbar .kd-tz-tabs {min-width:0!important;max-width:100%!important;overflow:auto!important;scrollbar-width:thin}
+    & .kd-tz-toolbar :is(.kd-tz-tabs,.kd-tz-group,.kd-tz-row) {display:flex!important;flex-wrap:nowrap!important;gap:4px!important;align-items:center!important;flex:none!important;width:max-content!important;padding:0!important;margin:0!important}
+    & .kd-tz-toolbar .kd-tz-label {display:none!important}
+    & .kd-tz-toolbar .kd-tz-tab {white-space:nowrap!important;padding:6px 9px!important}
+    & .kdn-nav-inner:has(.kdp-today-trigger) {flex-wrap:nowrap!important;gap:6px!important;padding-inline:10px!important}
+    & .kdn-nav-actions:has(.kdp-today-trigger) {flex-wrap:nowrap!important;gap:5px!important}
+    & .kdn-nav-actions:has(.kdp-today-trigger) :is(button[aria-haspopup=menu],.kd-as-btn,.kdn-nav-find) {min-width:34px!important;padding-inline:6px!important}
+    & .kdn-brand-home {gap:6px!important}
+    & .kdp-head .acts {display:flex;flex-wrap:wrap;gap:6px;overflow:visible}
+    & .kdp-head .acts .kdp-btn {min-height:37px;height:auto;border-radius:9px;font-size:13px;padding:0 8px}
+    & .kdp-head .acts .kdp-btn.pri {position:static;box-shadow:none;order:-1}
+    & .kdp-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .kdp-views {max-width:100%}
+    & .kdp-views button {padding-inline:8px}
+    & .kdp-views button[aria-selected=true] {color:var(--kdn-accent);background:var(--kdn-accent-soft)}
+    & .kdp-grid .cell .me {background:color-mix(in srgb,var(--c) 65%,white)!important}
+    @media(max-width:375px) {
+      & .kdn-nav-inner:has(.kdp-today-trigger) .kdn-brand-home>span:first-child {display:none!important}
+      & .kdp-views button {padding-inline:5px}
+    }
+    & .kdn-tabbar {padding-right:52px}
+    & .kdn-tabbar button {min-width:0;padding-inline:2px;white-space:nowrap}
+    & .kdn-fab {bottom:calc(25px + env(safe-area-inset-bottom))!important;right:21px}
+    & .kdn-fab-btn {height:40px;width:40px}
+  }
+}

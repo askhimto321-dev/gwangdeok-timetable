@@ -1,0 +1,98 @@
+/* 범위 선택과 작업 대상은 같은 방식으로 표시하고, 경고색은 그대로 둔다. */
+@media screen {
+  html[data-kd-ui="dark"] .kdn-app {
+    & .admin-scope-sticky {
+      background:var(--kdn-surface)!important;
+      border-color:var(--kdn-line)!important;
+      box-shadow:none!important;
+      gap:10px 16px!important;
+    }
+    & .admin-scope-sticky>div:first-child {color:var(--kdn-accent)!important}
+    & .admin-scope-sticky>div:first-child b {font-size:14px!important}
+    & .admin-scope-sticky>div:first-child span {color:var(--kdn-muted)!important}
+    & .admin-scope-sticky>div:last-child {background:var(--kdn-bg)!important;border-color:var(--kdn-line)!important;color:var(--kdn-ink-soft)!important}
+    & .kdn-admin-main {font-variant-numeric:tabular-nums;min-width:0}
+    & .kdn-admin-main :is(input,select,textarea) {min-width:0;max-width:100%}
+    & .kdn-admin-main[data-ln-admin="accounts"] :is(input,select) {
+      background:var(--kdn-bg)!important;
+      border-color:var(--kdn-control-line)!important;
+      color:var(--kdn-ink)!important;
+      min-height:34px;
+    }
+    & .kdn-admin-main[data-ln-admin="accounts"] :is(input,select):focus-visible {
+      outline:2px solid var(--kdn-accent)!important;outline-offset:1px;
+    }
+    & .kdn-admin-main[data-ln-admin="accounts"] button small {color:var(--kdn-ink-soft)}
+    & .kpa .kpa-list button.on .worst small {color:var(--kdn-ink-soft)!important}
+    & .kpa .kpa-list button.on .worst.k-fine {color:#a2c8ff!important}
+    & .kdn-admin-main input::placeholder {color:var(--kdn-muted)}
+    & .kdn-admin-main[data-ln-admin="accounts"] .kd-link-card+div {
+      margin-top:12px;
+      & >div {background:var(--kdn-surface)!important;border-color:var(--kdn-line)!important}
+    }
+    & .kda-account-save {background:var(--kdn-surface-2)!important;border-color:var(--kdn-control-line)!important}
+    & .kdn-ah-card:not(:hover) {border-color:var(--kdn-line)!important}
+
+    & .admin-scope-sticky .kd-scope-btn[aria-pressed=true],
+    & .kpa-hd .kpa-ctl .seg button[aria-pressed=true],
+    & .kpa-hd .kpa-pill.on, & .kpa-btn.pri, & .kpl-btn.pri {
+      background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;
+      border-color:var(--kdn-accent)!important;
+    }
+    & .kpa :is(.kpa-steps button.on i,.kpa-wz-steps button.on i,.kpa-tw2-panel .st i,
+      .kpa-pcal .chip.new,.kpa-formula .t.s3,.kpa-formula .t.s3 small,.kpa-eq li>i,.kpa-eq .v.s3 :is(b,small)) {
+      color:var(--kdn-accent-ink)!important;
+    }
+    & .kpa-hd .band {
+      background:var(--kdn-surface)!important;
+      border:1px solid var(--kdn-line);
+      border-radius:12px;
+      gap:12px;
+    }
+    & .kpa-hd .band .ey {background:var(--kdn-accent-soft);color:var(--kdn-accent)}
+    & .kpa-hd .kpa-pill svg {color:var(--kdn-accent)!important}
+    & .kpa-hd .kpa-pill.on svg {color:inherit!important}
+    & .kpa-hd .prog u {background:var(--kdn-accent)}
+    & .kpa :is(.kpa-list,.kpa-tw2-list) button.on,
+    & .kpl .kpl-ctabs2 button.on, & .kpl .kpl-views button.on {
+      background:var(--kdn-accent-soft)!important;
+      color:var(--kdn-accent)!important;
+      border-color:var(--kdn-accent)!important;
+      box-shadow:inset 0 -2px var(--kdn-accent)!important;
+    }
+    & .kpa :is(.kpa-list,.kpa-tw2-list) button.on {
+      box-shadow:inset 3px 0 var(--kdn-accent)!important;
+    }
+    & .kpa :is(.kpa-list,.kpa-tw2-list) button.on :is(.nm b,.tx b,.nm small,.tx small) {color:var(--kdn-ink)!important}
+    & .kpa .kpa-tw2-list button.on .ic {border-color:var(--kdn-accent)!important;color:var(--kdn-accent)!important}
+    & .kpa .kpa-list button.on em {background:var(--kdn-surface)!important;color:var(--kdn-ink-soft)!important}
+    & .kpa .kpa-list button.on em.k-bad {color:var(--bad)!important}
+    & .kpa .kpa-list button.on em.k-mid {color:var(--mid)!important}
+    & .kpl .kpl-ctabs2 {gap:10px;padding:4px 4px 0 0;font-variant-numeric:tabular-nums}
+    & .kpl .kpl-ctabs2 button {white-space:nowrap}
+    & .kpl .kpl-views {overflow-x:auto;scrollbar-width:thin}
+    & .kpl .kpl-views button {flex-shrink:0}
+    & .kpl .kpl-views button.on:not(.alert) span {background:var(--kdn-surface)!important;color:var(--kdn-ink)!important}
+    @media(min-width:901px) and (max-width:1450px) {
+      & .kpl .kpl-views button {gap:4px!important;padding-inline:5px!important}
+      & .kpl .kpl-views button span {padding-inline:4px!important}
+    }
+    @media(max-width:760px) {
+      & .kdr-page:has(>.admin-scope-sticky) {padding-inline:12px!important}
+      & .admin-scope-sticky {position:static!important;padding:10px!important;gap:8px!important}
+      & .admin-scope-sticky>div:last-child {display:none!important}
+      & .admin-scope-sticky .kd-scope-row {flex:1}
+      & .admin-scope-sticky .kd-scope {width:100%}
+      & .admin-scope-sticky .kd-scope-btn {flex:1}
+      & .kda-account-save {bottom:82px!important}
+      & .kpa, & .kpa-hd, & .kpa-hd .band {min-width:0;grid-template-columns:minmax(0,1fr)}
+      & .kpa-hd .band {padding:12px}
+      & .kpa-hd .mid {gap:10px}
+      & .kpa-hd .kpa-ctl {flex-wrap:wrap;max-width:100%}
+      & .kpa-hd .kpa-ctl :is(button,label.dt) {white-space:nowrap}
+      & .kpa-hd .kpa-ctl .seg button {padding-inline:8px}
+      & .kpa-hd .nums dt {text-align:center}
+      & .kpa-hd .kpa-steps button {padding:8px;gap:6px}
+    }
+  }
+}

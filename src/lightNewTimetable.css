@@ -1,3 +1,5 @@
+@import "./timetableTabs.css";
+
 /* 개인 시간표. 셀 사이의 선은 1픽셀, 교시와 점심 경계는 2픽셀로 유지한다. */
 html[data-kd-theme="light-new"] .kdn-ttb-layout {
   grid-template-columns: minmax(0,1fr) clamp(252px,21vw,294px);
@@ -225,8 +227,6 @@ html[data-kd-theme="light-new"] .student-timetable-card > .kdn-ttb-layout {margi
     & h1 {font-size:21px!important;min-width:7.3em;margin:0!important;line-height:1.3}
     & .ln-class-switch {margin:0;white-space:nowrap}
     & p {order:2;font-size:14px!important;line-height:1.4;margin:0!important}
-    & > div:nth-child(2) {gap:5px!important}
-    & > div:nth-child(2) button {white-space:nowrap;min-width:53px;border-radius:7px!important;box-shadow:none!important}
     & .kdc-pick {grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
     & .kdc-pick button {gap:6px;padding:4px 7px;overflow-wrap:anywhere}
   }
@@ -239,8 +239,6 @@ html[data-kd-theme="light-new"] .student-timetable-card > .kdn-ttb-layout {margi
     & .class-print-layout-control {margin:0!important;justify-self:start}
     & > div:has(> .class-print-layout-control) > :is(button,div:nth-child(2)) {justify-self:end}
     & .ln-class-switch button {padding:9px 7px;font-size:13px}
-    & > div:nth-child(2) {display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))}
-    & > div:nth-child(2) button {min-width:0;padding:7px 2px!important}
   }
 }
 
@@ -263,4 +261,8 @@ html[data-kd-theme="light-new"] .student-timetable-card > .kdn-ttb-layout {margi
     grid-auto-flow:column;grid-template-columns:none;
     & button {font-size:13px!important}
   }
+}
+
+@media screen {
+  html[data-kd-theme="light-new"] .ln-home-classes .ln-home-title select {border-color:#9aafb6;min-height:32px;font-weight:650}
 }
