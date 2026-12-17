@@ -1,0 +1,209 @@
+/* 내신 평균·성적 리포트. 인쇄는 StudentGradePrintSheet 전용 양식을 사용한다. */
+@media screen {
+@media (max-width:760px) {
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec="grades"] {
+    & .kdn-work-bar>div {padding-inline:10px!important}
+    & .kdn-work-bar .kdn-grade-pick+div {min-width:0!important;max-width:100%!important}
+    & .kdn-work-bar #kdn-student-search {min-width:0!important;width:0}
+    & .ln-report .kdn-report-pages {
+      display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+      &>button {min-width:0!important;padding:4px!important;justify-content:center!important}
+    }
+  }
+}
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-report .kdrp {
+  --edge:color-mix(in srgb,var(--work-edge) 68%,var(--work-surface));
+  --wash:color-mix(in srgb,var(--kdn-accent-soft) 58%,var(--work-surface));
+  --soft:var(--kdn-surface-2);
+  --ink:var(--kdn-ink);
+  --muted:var(--kdn-muted);
+  --accent:var(--kdn-accent-text);
+  container: report / inline-size;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;
+  padding:clamp(10px,1.3vw,20px);margin-bottom:15px;
+  border:1px solid var(--edge);border-radius:12px;background:var(--work-surface);color:var(--ink);
+  font-size:14px;font-variant-numeric:tabular-nums;line-height:1.45;
+  & :is(h4,section) {margin:0;min-width:0}
+  & h4 {font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.03em}
+  & :is(.kdrp-scale-line,.kdrp-beta,.kdrp-key,.kdrp-heading,.kdrp-latest,.kdrp-dist) {
+    display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);
+    & b {color:var(--accent)}
+  }
+  & :is(.kdrp-key,.kdrp-heading)>span:last-child {margin-left:auto}
+  & .kdrp-heading {margin:0 0 10px}
+  & .kdrp-empty {padding:30px 0;color:var(--muted);text-align:center}
+  & .kdrp-switch {display:flex;gap:5px;flex-wrap:wrap}
+  &>.kdrp-switch {border-bottom:1px solid var(--edge);padding-bottom:12px}
+  & :is(.kdrp-switch,.kdrp-matrix)>button {
+    color:var(--ink)!important;background:var(--work-surface)!important;
+    font:inherit!important;font-weight:650!important;box-shadow:none!important;
+    padding:6px 13px!important;border-radius:6px!important;cursor:pointer;
+    border:1px solid var(--work-edge)!important;min-height:35px;white-space:normal!important;word-break:keep-all;
+    &:hover:not(:disabled) {border-color:var(--work-active)!important;background:var(--wash)!important}
+    &[aria-pressed=true] {
+      background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;
+      border-color:var(--kdn-accent)!important;font-weight:800!important;
+    }
+    &:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:1px!important}
+    &:disabled {color:var(--muted)!important;cursor:default}
+  }
+  & .kdrp-scale-line {
+    & strong {font-size:14px;color:var(--ink)}
+    & .kdrp-switch>button[aria-pressed=true] {
+      background:var(--kdn-accent-soft)!important;color:var(--accent)!important;
+    }
+  }
+  & .kdrp-beta {margin-top:10px;padding:10px;background:var(--soft);border-radius:6px}
+  & :is(.kdrp-heading,.kdrp-key,.kdrp-beta) select {
+    margin-left:6px;min-height:34px;max-width:100%;border:1px solid var(--work-edge);
+    background:var(--work-surface);color:var(--ink);font-weight:700;font-size:14px;border-radius:6px;
+  }
+  & .kdrp-key {
+    border-top:1px solid var(--edge);padding-top:12px;margin-bottom:-6px;
+    & select {display:none}
+    & span+span {margin-left:auto}
+  }
+
+  /* 교과·계열 평균은 같은 학기 열이 맞물리도록 표 너비·행 높이를 공유한다. */
+  & :is(.kdrp-comparison,.kdrp-insights) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px;
+  }
+  & .kdrp-comparison h4 {margin-bottom:10px}
+  & table.kdrp-table {
+    width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:0;
+    border:1px solid var(--edge)!important;border-radius:8px;overflow:hidden;line-height:1.35;
+    & :is(th,td) {
+      padding:6px 3px!important;height:38px;vertical-align:middle;text-align:center;
+      border:0!important;border-bottom:1px solid var(--edge)!important;
+      border-right:1px solid color-mix(in srgb,var(--edge) 64%,transparent)!important;
+      color:var(--ink)!important;background:var(--work-surface)!important;
+      font-size:14px!important;font-weight:550;letter-spacing:normal;white-space:normal;overflow-wrap:anywhere;
+    }
+    & tr>:last-child {border-right:0!important}
+    & tbody tr:last-child>* {border-bottom:0!important}
+    & th:first-child {width:108px}
+    & thead th {background:var(--soft)!important;font-weight:750;border-bottom-color:var(--work-edge)!important}
+    & tbody th {font-size:13px!important;font-weight:750}
+    & tbody tr:hover>:is(th,td) {background:var(--soft)!important}
+    & small {display:block;font-weight:500;font-size:12px;color:var(--muted)}
+    & .kdrp-missing {color:var(--muted)}
+  }
+  & .kdrp-comparison .kdrp-table {
+    & thead th {height:26px;padding:3px!important}
+    & thead th[scope=colgroup] {font-size:13px!important;color:var(--muted)!important;font-weight:600;border-bottom-color:var(--edge)!important}
+    & thead tr:last-child th:first-child {width:auto}
+  }
+  & .kdrp-comparison .kdrp-table :is(thead tr:first-child,tbody tr)>:last-child {
+    position:relative;width:78px;background:var(--wash)!important;color:var(--accent)!important;font-weight:800;
+    & [role=img] {position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:12px}
+  }
+
+  & .kdrp-insights {grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);gap:26px}
+  & .kdrp-trend {min-width:0}
+  & .kdrp-latest {gap:5px 12px}
+  & .kdrp-latest>strong {font-size:24px;color:var(--accent);font-weight:850;line-height:1.2}
+  & .kdrp-rounds {margin-top:8px;align-items:center;text-align:center;justify-content:center}
+  & .kdrp-scroll {overflow-x:auto;overscroll-behavior-x:contain;padding:34px 4px 50px 38px}
+  & .kdrp-plot {
+    height:clamp(150px,16cqi,170px);position:relative;
+    & svg {position:absolute;inset:0;width:100%;height:100%;stroke:var(--kdn-accent);stroke-width:2.5;stroke-linejoin:round}
+    & .kdrp-gridline {
+      position:absolute;width:100%;border-top:1px dashed var(--edge);
+      & span {position:absolute;right:calc(100% + 7px);transform:translateY(-50%);color:var(--muted);font-size:12px}
+    }
+    & .kdrp-observation {
+      position:absolute;top:0;bottom:0;
+      &>span:not(.kdrp-gap) {
+        display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);
+        width:11px;height:11px;border:2.5px solid var(--kdn-accent);border-radius:50%;background:var(--work-surface);
+        & b {position:absolute;bottom:9px;color:var(--ink);font-weight:800;background:var(--work-surface);padding-inline:2px}
+      }
+      & .kdrp-gap {position:absolute;top:50%;transform:translate(-50%,-50%);color:var(--muted)}
+      &>strong {position:absolute;top:calc(100% + 10px);transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:13px}
+      & small {display:block;color:var(--muted);font-size:12px;font-weight:500}
+      &[data-latest=true] {
+        &>strong,&>span b {color:var(--accent)}
+        &>span {background:var(--kdn-accent)}
+      }
+    }
+  }
+  & .kdrp-matrix {
+    display:grid;
+    &>:is(div,button) {
+      display:grid!important;grid-template-columns:1fr .85fr .85fr 1.3fr;align-items:center;text-align:center!important;
+      min-height:39px!important;gap:3px!important;font-weight:550!important;letter-spacing:normal;
+      padding:6px!important;border-radius:0!important;border:1px solid var(--edge)!important;border-top:0!important;
+      & span[data-better=true] {color:var(--accent)!important;font-weight:750}
+      &[aria-pressed=true] {
+        background:var(--wash)!important;color:var(--accent)!important;
+        box-shadow:inset 3px 0 var(--work-active)!important;border-bottom:1px solid var(--edge)!important;
+      }
+    }
+    &>div {background:var(--soft);font-weight:700!important;border-top:1px solid var(--edge)!important;border-radius:8px 8px 0 0!important}
+    &>button:last-child {border-radius:0 0 8px 8px!important}
+    &>button:focus-visible {outline-offset:-2px!important}
+  }
+  & .kdrp-notes {
+    display:flex;flex-wrap:wrap;border-block:1px solid var(--edge);padding:10px 0;
+    &>div {flex:1 1 200px;text-align:center;font-size:13px;word-break:keep-all}
+    &>div+div {border-left:1px solid var(--edge)}
+    & span {color:var(--muted);margin-right:10px}
+    & b {margin-right:4px}
+  }
+  & .kdrp-heatmap {
+    & .kdrp-table td {padding:6px 9px!important}
+    & td small {display:none}
+    & td>div>div {display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;font-size:13px}
+    & td>div>div+div {margin-top:6px}
+    & b[data-level] {
+      display:inline-block;min-width:2em;padding:3px 5px;text-align:center;border-radius:4px;font-size:13px;
+      background:color-mix(in srgb,var(--kdn-accent) var(--intensity,0%),var(--soft));color:var(--ink);
+      &[data-level="1"] {background:var(--kdn-accent);color:var(--kdn-accent-ink)}
+      &[data-level="2"] {--intensity:30%}
+      &[data-level="3"] {--intensity:18%}
+      &[data-level="4"] {--intensity:8%}
+      &[data-level="0"] {background:transparent;border:1px dashed var(--work-edge)}
+    }
+    & .kdrp-dist {margin-top:12px}
+  }
+
+  @container report (max-width:950px) {
+    & .kdrp-comparison {grid-template-columns:minmax(0,1fr)}
+  }
+  @container report (max-width:760px) {
+    & .kdrp-insights {grid-template-columns:minmax(0,1fr);gap:10px}
+    & .kdrp-heatmap .kdrp-table {
+      display:block;
+      & thead {display:none}
+      & :is(tbody,tr) {display:block;width:100%}
+      & th:first-child {width:100%;background:var(--soft)!important;display:flex;align-items:center;justify-content:space-between;padding-inline:8px!important}
+      & tbody tr td {display:grid;grid-template-columns:minmax(80px,1fr) 2fr;align-items:center;gap:4px 10px;height:auto}
+      & td>small {display:block;grid-column:1;grid-row:1}
+      & td>div {grid-column:2;min-width:0}
+      & tbody tr:last-child>td:not(:last-child) {border-bottom:1px solid var(--edge)!important}
+    }
+  }
+  @container report (max-width:620px) {
+    & .kdrp-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+    &>.kdrp-switch {grid-template-columns:repeat(6,minmax(0,1fr))}
+    &>.kdrp-switch button {grid-column:span 2}
+    &>.kdrp-switch button:nth-child(n+4) {grid-column:span 3}
+    & .kdrp-switch button {padding:5px 3px!important;font-size:13px!important}
+    & .kdrp-notes {display:grid;gap:10px}
+    & .kdrp-notes>div {text-align:left;border:none!important}
+    & .kdrp-notes span {display:inline-block;width:84px}
+    & .kdrp-matrix {font-size:13px}
+    & .kdrp-key>span+span {margin-left:0}
+    & .kdrp-heading>span:last-child {margin-left:0}
+  }
+  @container report (max-width:460px) {
+    & .kdrp-key select {display:block;margin-left:auto}
+    & .kdrp-comparison .kdrp-table {
+      & tr>[data-year-hidden=true] {display:none}
+      & :is(thead tr:first-child,tbody tr)>:last-child {width:70px}
+      & th:first-child {width:96px;word-break:normal}
+      & tr>:is(th,td) {font-size:13px!important}
+    }
+  }
+}
+}

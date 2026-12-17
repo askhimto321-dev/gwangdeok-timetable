@@ -1,0 +1,100 @@
+/* 성적 산출에서 과목 전환과 저장 알림은 같은 위치에 둔다. */
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer .tg-subj-bar {
+  align-items:center!important;gap:8px 16px!important;padding:7px 10px!important;
+  color:var(--kdn-ink);font-size:13px;line-height:1.45;
+  & button[data-kdn-bare] {border:0;border-radius:6px;background:none;font:inherit;color:inherit;cursor:pointer;padding:0;min-width:0}
+  & button[data-kdn-bare]:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:-2px!important}
+  & .tg-subj-cur[data-kdn-bare] {
+    display:flex!important;align-items:center!important;gap:10px!important;
+    min-height:36px!important;max-width:100%;height:auto!important;padding:6px 11px!important;
+    background:var(--work-surface)!important;border:1px solid var(--work-edge)!important;border-radius:8px!important;
+    & span {color:var(--kdn-ink-soft)!important;white-space:nowrap;font-size:13px!important;font-weight:600!important}
+    & b {color:var(--work-active)!important;font-size:15px!important;font-weight:800;overflow-wrap:anywhere;white-space:normal!important;text-align:left}
+    & svg {flex:none;margin-left:auto;color:var(--work-active)}
+    &:hover,&[aria-expanded=true] {background:var(--work-selected)!important;border-color:var(--work-active)!important}
+  }
+  & :is(.gs-status,.gs-save,.gs-info) {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;color:var(--kdn-ink-soft);font-size:13px;min-width:0}
+  & .gs-info {margin-left:auto}
+  & :is(.gs-status,.gs-save,.gs-info)>span {display:inline-flex;align-items:center;gap:5px;overflow-wrap:anywhere}
+  & .gs-save span:first-child {color:var(--work-active);font-weight:650}
+  & .gs-save span+span {border-left:1px solid var(--work-edge);padding-left:12px}
+  & .gs-status button {display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--work-active);min-height:30px}
+  & .gs-status button:hover {text-decoration:underline;text-underline-offset:3px}
+  & .gs-status button:disabled {opacity:.65;cursor:wait}
+  & .gs-info svg {flex:none}
+  & .gs-menu {
+    position:fixed;inset:0;max-width:calc(100vw - 24px);width:480px;max-height:calc(100dvh - 42px);
+    margin:auto;padding:0;box-sizing:border-box;overflow:hidden;
+    color:var(--kdn-ink);background:var(--work-surface);border:1px solid var(--work-edge);border-radius:12px;
+    font:inherit;box-shadow:0 12px 32px rgb(13 26 38 / 18%);
+    &::backdrop {background:rgb(11 19 27 / 30%)}
+    &[data-anchored] {margin:0;bottom:auto;right:auto}
+    &[data-anchored]::backdrop {background:transparent}
+    & .gs-layout {display:flex;flex-direction:column;max-height:inherit}
+    & .gs-tools {display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--kdn-line)}
+    & .gs-tools button {display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:3px 10px;font-weight:670;font-size:14px;color:var(--kdn-ink-soft);white-space:nowrap}
+    & .gs-tools button:hover {background:var(--kdn-surface-2)}
+    & .gs-tools button[aria-pressed=true] {background:var(--work-selected);color:var(--work-active)}
+    & .gs-manage,& .gs-tools :not(.gs-manage)+button:last-child {margin-left:auto}
+    & .gs-tools button:last-child {padding-inline:7px}
+    & .gs-list {overflow:auto;overscroll-behavior:contain;max-height:430px;padding:0 10px 8px;scroll-padding:36px 0 6px}
+    & .gs-row,& .gs-labels {display:grid;grid-template-columns:minmax(0,1fr) 72px 52px 52px;align-items:center;text-align:center}
+    & .gs-labels {position:sticky;top:0;z-index:1;font-weight:620;color:var(--kdn-muted);height:34px;background:var(--work-surface);font-size:13px;border-bottom:1px solid var(--kdn-line)}
+    & .gs-labels span:first-child,& .gs-open b {padding-left:10px;text-align:left}
+    & .gs-row {min-height:42px;position:relative;font-variant-numeric:tabular-nums}
+    & .gs-row+.gs-row {border-top:1px solid var(--kdn-line)}
+    & .gs-row:hover {border-radius:6px;background:var(--kdn-surface-2)}
+    & .gs-row.is-current {border-radius:6px;background:var(--work-selected);color:var(--work-active)}
+    & .gs-open {display:grid;grid-column:1 / 3;grid-template-columns:subgrid;align-items:center;padding-block:8px;min-height:42px;font-size:14px}
+    & .gs-open b {overflow-wrap:anywhere;white-space:normal;font-weight:650;color:inherit}
+    & .gs-open span,& .gs-row>span {font-size:13px;color:var(--kdn-ink-soft)}
+    & .gs-open::after {content:"";position:absolute;inset:0;border-radius:6px}
+    & .gs-open:focus-visible::after {box-shadow:inset 0 0 0 2px var(--work-active)}
+    & .gs-open:focus-visible {outline:none!important}
+    & .gs-row>span {display:flex;align-items:center;justify-content:center}
+    & .gs-row>span svg {color:var(--work-active)}
+    & .gs-read {grid-column:3 / 5}
+    & .gs-remove {position:relative;justify-self:center;display:grid;place-items:center;width:32px;height:32px;color:var(--kdn-danger,var(--kdn-ink-soft))}
+    & .gs-remove:hover {background:var(--work-surface)}
+    & .kd-sp-panel {position:static;max-height:none;width:auto;min-width:0;box-shadow:none;border:0;background:none;padding:10px 0}
+    & .kd-sp-search {min-width:0;box-sizing:border-box}
+    & .kd-sp-search input {width:0!important;min-width:0!important;flex:1!important}
+    & .kd-sp-search:focus-within {border-color:var(--work-active)}
+    & .kd-sp-panel section,& .kd-sp-panel .kd-sp-group {border:0;background:none;box-shadow:none;min-width:0;padding:0}
+    & .kd-sp-panel h4,& .kd-sp-group>small {font-size:13px}
+    & .kd-sp-chips button,& .kd-sp-free {font-size:13px;font-weight:620;border:1px solid var(--kdn-line);padding:6px 8px;white-space:normal;overflow-wrap:anywhere}
+    & .kd-sp-list button {padding:8px}
+    & .kd-sp-panel button:hover {background:var(--kdn-surface-2)}
+    & .kd-sp-panel button.is-on {background:var(--work-selected);color:var(--work-active)}
+    & .kd-sp-name {flex-wrap:wrap}
+    & .kd-sp-meta,& .kd-sp-name small {white-space:normal;overflow-wrap:anywhere}
+  }
+  @media(max-width:800px) {
+    & .gs-status {order:3;flex-basis:100%}
+    & .gs-info {flex-wrap:nowrap}
+    & .gs-menu {
+      & .gs-row,& .gs-labels {grid-template-columns:minmax(0,1fr) 50px 40px 40px}
+      & .gs-tools {padding:6px;gap:2px}
+      & .gs-tools button {padding-inline:7px}
+      & .gs-list {padding-inline:6px}
+    }
+  }
+  @media(max-width:520px) {
+    & .tg-subj-cur {width:100%}
+    & .gs-info {margin:0;justify-content:space-between;width:100%}
+    & .gs-save span+span {padding:0;border:0}
+  }
+}
+
+/* 휴대폰에서 과목별 업로드 영역의 여백을 뺀 실제 폭은 300px 미만일 수 있다. */
+@media (max-width:480px) {
+  html[data-kd-ui="dark"] .kdn-app .teacher-grade-analyzer {
+    & div:has(> .teacher-grade-analyzer-upload) {grid-template-columns:minmax(0,1fr)!important}
+    & .teacher-grade-analyzer-upload {
+      min-width:0;display:grid!important;grid-template-columns:minmax(0,1fr);gap:8px!important;
+      & > div:first-child {display:none!important}
+      & .tg-path span {white-space:normal;overflow-wrap:anywhere}
+      & > button {justify-content:center}
+    }
+  }
+}

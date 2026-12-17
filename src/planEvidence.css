@@ -1,0 +1,56 @@
+/* 대학 공개 자료와 우리 학교 사례는 같은 행끼리 직접 비교하는 지표가 아니다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .kdn-pv-evidence.kpe {
+    container: plan-evidence / inline-size;
+    --kpe-line:color-mix(in srgb,var(--work-edge) 65%,var(--kdn-surface));
+    display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:10px;
+    box-sizing:border-box;padding:14px;border-radius:10px;
+    text-align:left;white-space:normal;font-size:13px;line-height:1.45;
+    font-variant-numeric:tabular-nums;color:var(--kdn-ink);
+    & h5 {
+      display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;margin:0;
+      font-size:16px;font-weight:760;color:var(--kdn-ink);
+      & span {color:var(--kdn-muted);font-size:13px;font-weight:550}
+    }
+    & .kpe-sources {
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;
+      &>div {--source:var(--kdn-accent-text);min-width:0}
+      &>div:first-child {--source:light-dark(#27548b,#9fc8ff)}
+      & table {
+        width:100%!important;min-width:0!important;table-layout:fixed!important;
+        border-collapse:collapse!important;border:0!important;border-radius:0!important;
+        background:transparent!important;box-shadow:none!important;
+      }
+      & caption {
+        display:table-caption!important;caption-side:top;text-align:left;
+        border:0!important;padding:7px 10px!important;
+        background:color-mix(in srgb,var(--source) 9%,var(--kdn-surface))!important;
+        color:var(--source)!important;box-shadow:inset 3px 0 var(--source);
+        font-size:14px;font-weight:750;line-height:1.4;
+        & b {color:inherit!important}
+        & span {font-size:13px;float:right;font-weight:550;padding-top:1px;white-space:nowrap}
+      }
+      & tr {background:transparent!important;border-bottom:1px solid var(--kpe-line)!important;cursor:auto!important}
+      & tr>:is(th,td) {
+        padding:7px 6px!important;border:0!important;background:transparent!important;
+        color:var(--kdn-ink)!important;font-size:13px!important;line-height:1.45!important;
+        text-align:right!important;vertical-align:middle!important;
+        white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;
+        position:static!important;box-shadow:none!important;font-weight:600;
+      }
+      & tr>th[scope=row] {text-align:left!important;width:98px!important;color:var(--kdn-muted)!important;font-weight:550!important}
+      & td :is(strong,b) {font-weight:800;color:var(--source)!important}
+      & td strong {font-size:15px}
+      & td span {display:block;color:var(--kdn-muted);font-weight:500}
+      & small {display:block;margin-top:7px;color:var(--kdn-muted);font-size:13px;line-height:1.45;word-break:keep-all}
+    }
+    & .kpe-note {font-size:13px;font-weight:650;line-height:1.45;color:var(--kdn-ink-soft);word-break:keep-all}
+    @container plan-evidence (max-width:570px) {
+      & .kpe-sources {grid-template-columns:minmax(0,1fr)}
+    }
+    @container plan-evidence (max-width:280px) {
+      & .kpe-sources caption span {display:block;float:none}
+      & .kpe-sources tr>th[scope=row] {width:76px!important}
+    }
+  }
+}

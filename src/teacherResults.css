@@ -36,6 +36,50 @@
     & table.teacher-grade-result-table tbody :is(.class-cell,.student-id-cell,.rank-cell,.grade-cell) {white-space:nowrap!important}
     & table.teacher-grade-result-table tbody :is(.student-name-cell,.performance-score-cell) {border-right:1px solid var(--tg-divider)!important}
     & table.teacher-grade-result-table tbody tr:focus-within>td {background:var(--kdn-accent-soft)!important}
+    /* 정기시험은 반·학번부터 수정까지 같은 열 비율로 읽고, 평균 차이는 숫자로만 표시한다. */
+    & .minimum-print-area .kgr .kgr-main .tg-table-scroll table.teacher-grade-result-table.is-written {
+      min-width:678px!important;table-layout:fixed!important;
+      & col.tg-class-col {width:7%}
+      & col.tg-id-col {width:10%}
+      & col.tg-name-col {width:15%}
+      & col.tg-score-col {width:16%}
+      & col.tg-rank-col {width:13%}
+      & col.tg-grade-col {width:10%}
+      & col.tg-difference-col {width:13%}
+      & col.tg-status-col {width:10%}
+      & col.tg-edit-col {width:6%}
+      & thead th {width:auto!important}
+      & :is(.class-head,.class-cell) {left:auto}
+      & :is(.student-name-head,.student-name-cell) {position:sticky;left:0;z-index:1}
+      & th.student-name-head {z-index:3}
+      & thead th[scope=col].score-head {
+        color:color-mix(in srgb,var(--kd-w) 60%,var(--kdn-ink))!important;
+        background:color-mix(in srgb,var(--kd-w) 12%,var(--kdn-surface))!important;
+      }
+      & thead th[scope=col]:is(.rank-head,.grade-head) {
+        color:color-mix(in srgb,var(--kd-r) 38%,var(--kdn-ink))!important;
+        background:color-mix(in srgb,var(--kd-r) 9%,var(--kdn-surface))!important;
+      }
+      & :is(th,td) {padding-inline:4px!important}
+      & td.class-cell .kgr-cls {padding:0!important;background:none!important}
+      & td.class-cell .kgr-cls::before {content:none}
+      & td.rank-cell {padding-inline:2px!important}
+      & td.rank-cell small.kgr-tie {margin-left:3px!important;padding-inline:3px!important;white-space:nowrap}
+      & .kdn-gbadge {min-width:0!important;padding-inline:4px!important;gap:3px!important}
+      & th.tg-difference-head {white-space:normal!important;word-break:keep-all;text-wrap:balance}
+      & th.tg-difference-head small {display:inline-block;margin-inline-start:3px;white-space:nowrap;font-size:12px;font-weight:550}
+      & td.tg-difference {font-size:14px!important;font-weight:620!important;white-space:nowrap}
+      & td.tg-difference[data-sign="1"] {color:var(--kdn-accent-text)!important}
+      & td.student-name-cell b {white-space:normal!important;overflow-wrap:anywhere}
+      & td.tg-written-status {white-space:normal!important;word-break:keep-all}
+      & td.tg-written-status :is(.enrollment-status-badge,.kdn-recog) {
+        max-width:100%;margin:0;padding:2px 3px;border-radius:4px;
+        white-space:normal;word-break:keep-all;text-wrap:balance;line-height:1.35;font-size:12px;
+      }
+      & td.tg-written-status .kdn-recog-btn {
+        display:block;max-width:100%;margin:2px auto 0;white-space:normal;padding-inline:3px;font-size:12px;
+      }
+    }
     /* 통계는 카드 폭에 맞춰 정렬한다. 등급이 9개여도 머리글과 셀은 같은 열을 쓴다. */
     & .kdn-gr-cls-chart {container:classes / inline-size;min-width:0}
     & .kdn-gr-cls-colhead {text-align:center;word-break:keep-all}
@@ -90,6 +134,14 @@
     }
   }
   html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer {
+    /* 그래파이트의 반투명 줄무늬 아래로 가로 스크롤 중인 숫자가 비치지 않도록 한다. */
+    & table.teacher-grade-result-table.is-written td.student-name-cell::before {
+      content:"";position:absolute;inset:0;z-index:-1;background:var(--kdn-surface);
+    }
+    & table.teacher-grade-result-table.is-written tr:nth-child(even) td.student-name-cell::before {
+      background:color-mix(in srgb,white 5%,var(--kdn-surface));
+    }
+    & table.teacher-grade-result-table.is-written tr:hover td.student-name-cell::before {background:var(--kdn-accent-soft)}
     /* 분포도에서는 등급과 컷을 같은 범례로 묶고 평균선은 숫자 뒤로 보낸다. */
     & .kdn-gr-dist {padding:16px;gap:12px;font-variant-numeric:tabular-nums}
     & .tg-dist-title {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;color:var(--kdn-muted);font-size:14px}
@@ -127,9 +179,6 @@
     }
     & .kdn-gr-cls-row .avgline {opacity:1;background:var(--kdn-surface);box-shadow:0 0 0 1px var(--kdn-surface)}
     & .kdn-gr-cls-table th {white-space:nowrap}
-    & table.teacher-grade-result-table.is-written {min-width:670px!important}
-    & table.teacher-grade-result-table.is-written th.rank-head {width:104px!important}
-    & table.teacher-grade-result-table.is-written th.edit-head {width:56px!important}
     @container classes (max-width:690px) {
       & .kdn-gr-cls-row .class-mean {display:block;text-align:center}
       & .kdn-gr-cls-chart .legend {display:none}

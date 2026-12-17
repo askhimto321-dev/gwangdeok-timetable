@@ -1,7 +1,10 @@
+import { universityIdentityKey } from './universityIdentity.js';
+import Actions, { planUniversityLabel } from './PlanActions.jsx';
+import { ChevronDown, ChevronUp, Landmark, List } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { gradeGapLabel, validGrade, SUPPORT_BAND_META, trackAccentKey } from './admissionMetrics.js';
-import { minimumDisplay, minimumYearLabel, shortSubjectName } from './naviMinimum.js';
-import { MinimumFacts, RecommendedCourseDetails } from './SupportDecisionCard.jsx';
+import { minimumDisplay, shortSubjectName } from './naviMinimum.js';
+import { PlanMinimum, PlanCourses } from './SupportDecisionCard.jsx';
 
 // 새 UI 수시 지원 구성의 판정 카드 보기 3종(A 컴팩트 카드 · B 한 줄 표 · C 목록+상세).
 // 예전 큰 카드(SupportDecisionCard)는 한 장이 화면 반을 차지해 6장을 훑기 어려웠습니다.
@@ -9,7 +12,7 @@ import { MinimumFacts, RecommendedCourseDetails } from './SupportDecisionCard.js
 
 const fmt = value => validGrade(value) == null ? '—' : Number(value).toFixed(2);
 const signed = value => value == null ? '' : `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(2)}`;
-const keyOf = item => [item.stored.university, item.stored.department, item.stored.admissionType, item.stored.track].join('|');
+const keyOf = item => [universityIdentityKey(item.stored.university, item.stored.region || ""), item.stored.department, item.stored.admissionType, item.stored.track].join('|');
 
 export const PLAN_VIEWS = [['compact', '컴팩트'], ['table', '한 줄 표'], ['split', '목록+상세'], ['card', '큰 카드']];
 
@@ -24,6 +27,7 @@ function minimumShort(ev, minimum) {
 }
 
 function courseShort(progress, status) {
+  if (progress?.total && !progress.studentCourseCount) return "확인 불가";
   if (progress?.total) return `${progress.matched}/${progress.total}${progress.estimated ? ' (추정)' : ''}`;
   if (status === 'idle' || status === 'loading') return '연결 중';
   return '자료 없음';
@@ -54,11 +58,42 @@ function Band({ facts, withDiff = true }) {
 function MinChip({ facts }) {
   return <span className={`kdn-pv-min is-${facts.min.tone}`}>{facts.min.text}</span>;
 }
-function Actions({ item, busy, onRemove, onOpenCases, extra = null }) {
-  return <span className="kdn-pv-acts">{extra}
-    {onOpenCases && (item.stored.source === '광덕고 별도 사례' || item.schoolMatch?.total > 0) && <button type="button" data-kdn-bare className="case" onClick={() => onOpenCases(item.stored.university, item.stored.department, item.stored.track)}>광덕고 사례 ›</button>}
-    <button type="button" data-kdn-bare disabled={busy} onClick={() => onRemove(item.stored)} aria-label={`${item.stored.university} ${item.stored.track || ''} 지원 구성에서 삭제`}>삭제</button>
-  </span>;
+
+function PlanEvidence({ item, school, facts, studentGrade, cutoffBasis }) {
+  const grade = school?.acceptedGrade;
+  const compare = validGrade(studentGrade) != null && validGrade(grade?.avg) != null;
+  return <section className="kdn-pv-dbox kdn-pv-evidence kpe">
+    <h5>출처·사례 근거 <span>담은 경로 · {item.stored.source || '미제공'}</span></h5>
+    <div className="kpe-sources">
+      <div>
+        <table>
+          <caption><b>NAVI 공개 결과</b><span>2026년</span></caption>
+          <tbody>
+            <tr><th scope="row">전형</th><td>{[item.stored.admissionType, item.stored.track].filter(Boolean).join(' · ') || '미제공'}</td></tr>
+            <tr><th scope="row">{cutoffBasis}% 컷</th><td><strong>{fmt(facts.cut)}</strong></td></tr>
+            <tr><th scope="row">{facts.altLabel}% 컷</th><td>{fmt(facts.altCut)}</td></tr>
+            <tr><th scope="row">통합 사례</th><td>{item.naviCaseCount != null ? `${item.naviCaseCount}건` : (item.comparisonEvidence?.naviReason || '미연결')}</td></tr>
+          </tbody>
+        </table>
+        <small>대학·전형·계열별 통합 건수로, 해당 학과의 합격자 수와 다릅니다.</small>
+      </div>
+      <div>
+        <table>
+          <caption><b>광덕고 대입결과</b>{school?.years && <span>{school.years}</span>}</caption>
+          <tbody>
+            <tr><th scope="row">비교 범위</th><td>{school?.tier && <b>{school.tier} · </b>}{school?.label || '연결 자료 없음'}</td></tr>
+            {school?.total > 0 && <tr><th scope="row">지원 / 합격</th><td>{school.total}건 / <strong>{school.accepted}건</strong></td></tr>}
+            {grade && <tr><th scope="row">합격자 전교과</th><td>평균 <strong>{fmt(grade.avg)}</strong><span>{fmt(grade.min)}~{fmt(grade.max)} · {grade.n}명</span></td></tr>}
+            {compare && <tr><th scope="row">내 환산등급</th><td>{fmt(studentGrade)}<span>합격자 평균 대비 {signed(Number(studentGrade) - grade.avg)}</span></td></tr>}
+            {school?.tier && school.tier !== 'A' && school.units?.length > 0 &&
+              <tr><th scope="row">사례 모집단위</th><td>{school.units.join(', ')}</td></tr>}
+          </tbody>
+        </table>
+        <small>비교 범위가 A에 가까울수록 지원 전형과 유사합니다.</small>
+      </div>
+    </div>
+    <div className="kpe-note">최종 판단은 실제 지원 연도의 모집요강을 우선하세요.</div>
+  </section>;
 }
 
 // 세 보기가 함께 쓰는 상세: 수능최저(판정 근거) · 권장과목(열 때 자동으로 펼침) · 출처·사례 근거.
@@ -66,30 +101,9 @@ export function PlanDetail({ item, facts, student, studentGrade, cutoffBasis = '
   const { ev, minimum } = facts;
   const school = item.schoolMatch || (item.schoolTrend?.total ? { tier: null, label: '광덕고 별도 사례', total: item.schoolTrend.total, accepted: item.schoolTrend.accepted } : null);
   return <div className="kdn-pv-detail">
-    <section className={`kdn-pv-dbox kd-decision-minimum is-${minimum.status}`}>
-      <h5>수능최저 <span className="kdn-pv-year">{minimumYearLabel(ev, student)}</span></h5>
-      <MinimumFacts minimum={minimum} ev={ev} student={student} />
-    </section>
-    <section className="kdn-pv-dbox"><RecommendedCourseDetails progress={item.recommendationProgress} status={item.recommendationStatus} defaultOpen /></section>
-    <section className="kdn-pv-dbox kdn-pv-evidence">
-      <h5>출처·사례 근거 <span className="kdn-pv-year">담은 경로 · {item.stored.source || '미제공'}</span></h5>
-      {/* 같은 전형을 기준으로 NAVI(전국 공개 결과)와 광덕고(우리 학교 지원 사례)를 나란히 놓습니다. */}
-      <div className="kdn-pv-ev2">
-        <div className="col is-navi"><b>NAVI · 2026 공개 결과</b>
-          <p><span>전형</span>{item.stored.admissionType || '-'} · {item.stored.track || '-'}</p>
-          <p><span>{cutoffBasis}%컷</span>{fmt(facts.cut)}<em>{facts.altLabel}%컷 {fmt(facts.altCut)}</em></p>
-          <p><span>통합 사례</span>{item.naviCaseCount != null ? `${item.naviCaseCount}건` : (item.comparisonEvidence?.naviReason || '미연결')}</p>
-        </div>
-        <div className={`col is-school${school?.tier ? ` tier-${school.tier}` : ' is-none'}`}><b>광덕고 대입결과 {school?.tier && <i className="tier">{school.tier}</i>}</b>
-          <p className="lv">{school?.label || '연결 자료 없음'}</p>
-          {school?.total > 0 && <p><span>지원·합격</span>지원 {school.total} · 합격 {school.accepted}{school.years ? <em>{school.years}</em> : null}</p>}
-          {school?.acceptedGrade && <p><span>합격자 전교과</span>평균 {fmt(school.acceptedGrade.avg)}<em>{fmt(school.acceptedGrade.min)}~{fmt(school.acceptedGrade.max)} · {school.acceptedGrade.n}명</em></p>}
-          {school?.acceptedGrade && validGrade(studentGrade) != null && <p className="me"><span>내 환산과 비교</span>{fmt(studentGrade)} vs {fmt(school.acceptedGrade.avg)} <em>{signed(Number(studentGrade) - school.acceptedGrade.avg)}</em></p>}
-          {school?.tier && school.tier !== 'A' && school.units?.length > 0 && <p><span>사례 모집단위</span>{school.units.join(', ')}</p>}
-        </div>
-      </div>
-      <small>NAVI: 대학·전형·계열 기준(학과 합격자 수 아님) · 광덕고: A에 가까울수록 직접 비교 적합 · 실제 지원연도 요강 우선</small>
-    </section>
+    <PlanMinimum minimum={minimum} ev={ev} student={student} />
+    <PlanCourses progress={item.recommendationProgress} status={item.recommendationStatus} />
+    <PlanEvidence item={item} school={school} facts={facts} studentGrade={studentGrade} cutoffBasis={cutoffBasis} />
     {item.trackMissing && <p className="kdn-pv-warn">NAVI 전형 미연결 · 다른 전형의 컷을 대신 사용하지 않습니다.</p>}
   </div>;
 }
@@ -102,7 +116,7 @@ function CompactView({ entries, studentGrade, cutoffBasis, student, busy, onRemo
     const facts = planFacts(item, studentGrade, cutoffBasis), key = keyOf(item), expanded = open.has(key);
     return <article key={key} className={`kdn-pv-tile is-${facts.bandKey}${expanded ? ' is-open' : ''}`}>
       <span className="kdn-pv-no">{index + 1}</span>
-      <div className="kdn-pv-name"><b>{item.stored.university}</b><small>{item.stored.department}</small></div>
+      <div className="kdn-pv-name"><b>{planUniversityLabel(item.stored)}</b><small>{item.stored.department}</small></div>
       <div><Track stored={item.stored} /></div>
       <div className="kdn-pv-cmp">
         <span className="v me"><small>내 환산</small><b>{fmt(studentGrade)}</b></span><i>vs</i>
@@ -110,7 +124,7 @@ function CompactView({ entries, studentGrade, cutoffBasis, student, busy, onRemo
         <span className="r"><Band facts={facts} /><small>{facts.altLabel}%컷 {fmt(facts.altCut)}</small></span>
       </div>
       <div className="kdn-pv-line"><MinChip facts={facts} />{facts.studentMin && <small>{facts.studentMin}</small>}</div>
-      <div className="kdn-pv-foot"><span>권장과목 <b>{facts.course}</b></span><Actions item={item} busy={busy} onRemove={onRemove} onOpenCases={onOpenCases} extra={<button type="button" data-kdn-bare aria-expanded={expanded} onClick={() => toggle(key)}>{expanded ? '접기 ▴' : '근거 ▾'}</button>} /></div>
+      <div className="kdn-pv-foot"><span>권장과목 <b>{facts.course}</b></span><Actions item={item} busy={busy} onRemove={onRemove} onOpenCases={onOpenCases} extra={<button type="button" data-kdn-bare aria-expanded={expanded} onClick={() => toggle(key)}>{expanded ? <>접기<ChevronUp size={14}/></> : <>상세<ChevronDown size={14}/></>}</button>} /></div>
       {expanded && <PlanDetail item={item} facts={facts} student={student} studentGrade={studentGrade} cutoffBasis={cutoffBasis} />}
     </article>;
   })}</div>;
@@ -145,16 +159,16 @@ function TableView({ entries, studentGrade, cutoffBasis, student, busy, onRemove
       return <React.Fragment key={key}>
         <tr className={open ? 'is-open' : ''}>
           <td className="c"><span className={`kdn-pv-no is-${facts.bandKey}`}>{index + 1}</span></td>
-          <td><b className="u">{item.stored.university}</b><small className="d">{item.stored.department}</small></td>
+          <td><b className="u">{planUniversityLabel(item.stored)}</b><small className="d">{item.stored.department}</small></td>
           <td><Track stored={item.stored} /></td>
           <td className="n"><b className="me">{fmt(studentGrade)}</b> <span className="sl">/</span> <b>{fmt(facts.cut)}</b><small className="d">{facts.altLabel}%컷 {fmt(facts.altCut)}</small></td>
           <td><CutScale me={studentGrade} cut={facts.cut} pos={pos} label={`내 환산 ${fmt(studentGrade)} · ${cutoffBasis}%컷 ${fmt(facts.cut)}`} /></td>
           <td className="nw"><Band facts={facts} withDiff={false} />{facts.diff != null && <small className="df">{gradeGapLabel(facts.diff)}</small>}</td>
           <td><MinChip facts={facts} /></td>
           <td className="nw">{facts.course}</td>
-          <td className="nw"><button type="button" data-kdn-bare className="kdn-pv-more" aria-expanded={open} onClick={() => setOpenKey(open ? '' : key)}>{open ? '접기 ▴' : '자세히 ▾'}</button></td>
+          <td className="nw"><button type="button" data-kdn-bare className="kdn-pv-more" aria-expanded={open} onClick={() => setOpenKey(open ? '' : key)}>{open ? <>접기<ChevronUp size={14}/></> : <>상세<ChevronDown size={14}/></>}</button></td>
         </tr>
-        {open && <tr className="kdn-pv-detailrow"><td colSpan={9}><div className="kdn-pv-rowacts"><b>{item.stored.university} {item.stored.department} · 상세</b><Actions item={item} busy={busy} onRemove={onRemove} onOpenCases={onOpenCases} /></div><PlanDetail item={item} facts={facts} student={student} studentGrade={studentGrade} cutoffBasis={cutoffBasis} /></td></tr>}
+        {open && <tr className="kdn-pv-detailrow"><td colSpan={9}><div className="kdn-pv-rowacts"><b>{planUniversityLabel(item.stored)} {item.stored.department} · 상세</b><Actions item={item} busy={busy} onRemove={onRemove} onOpenCases={onOpenCases} /></div><PlanDetail item={item} facts={facts} student={student} studentGrade={studentGrade} cutoffBasis={cutoffBasis} /></td></tr>}
       </React.Fragment>;
     })}</tbody>
   </table></div>;
@@ -165,24 +179,64 @@ function SplitView({ entries, studentGrade, cutoffBasis, student, busy, onRemove
   const [selected, setSelected] = useState('');
   const active = entries.find(entry => keyOf(entry.item) === selected) || entries[0];
   const facts = active ? planFacts(active.item, studentGrade, cutoffBasis) : null;
+  const list=React.useRef(null);
+  const pane=React.useRef(null);
+  const paneId=React.useId();
+  const showDetail=key=>{
+    setSelected(key);
+    // When stacked, keep the selected item reachable from the detail header.
+    if (pane.current.getBoundingClientRect().top>=list.current.getBoundingClientRect().bottom-1) {
+      pane.current.focus({preventScroll:true});
+      pane.current.scrollIntoView({block:"start",behavior:"instant"});
+    }
+  };
+  const move=event=>{
+    const options=Array.from(list.current.querySelectorAll('[role="option"]'));
+    const i=options.indexOf(event.target);
+    const end=options.length-1;
+    const next={ArrowDown:Math.min(end,i+1),ArrowRight:Math.min(end,i+1),ArrowUp:Math.max(0,i-1),ArrowLeft:Math.max(0,i-1),Home:0,End:end}[event.key];
+    if (next==null || !entries[next] || i<0) return;
+    event.preventDefault();
+    setSelected(keyOf(entries[next].item));
+    options[next].focus();
+  };
   return <div className="kdn-pv-split">
-    <div className="kdn-pv-list" role="listbox" aria-label="지원 구성 목록">{entries.map(({ item, index }) => {
+    <div className="kdn-pv-list" ref={list} onKeyDown={move} role="listbox" aria-label="지원 구성 목록">{entries.map(({ item, index }) => {
       const f = planFacts(item, studentGrade, cutoffBasis), key = keyOf(item), on = active && keyOf(active.item) === key;
-      return <button key={key} type="button" data-kdn-bare role="option" aria-selected={on} className={`kdn-pv-item${on ? ' is-on' : ''}`} onClick={() => setSelected(key)}>
+      const route=[item.stored.admissionType,item.stored.track].filter(Boolean).join(" · ");
+      return <button key={key} type="button" data-kdn-bare role="option" aria-selected={on} aria-controls={paneId} tabIndex={on?0:-1}
+        className={`kdn-pv-item${on ? ' is-on' : ''}`} onClick={() => showDetail(key)}>
         <span className={`kdn-pv-no is-${f.bandKey}`}>{index + 1}</span>
-        <span className="t"><b>{item.stored.university}</b><small>{item.stored.department} · {item.stored.admissionType || '전형 확인'}</small></span>
+        <span className="t"><b>{planUniversityLabel(item.stored)}</b><small>{item.stored.department}<span className="pv-route">{route || '전형 확인'}</span></small></span>
         <span className="r"><Band facts={f} withDiff={false} /><span className={`kdn-pv-min is-${f.min.tone}`}>{f.min.text.split(' · ')[0]}</span></span>
       </button>;
     })}</div>
-    {active && <section className={`kdn-pv-pane is-${facts.bandKey}`}>
-      <div className="kdn-pv-panehead"><div><h3>{active.item.stored.university} · {active.item.stored.department}</h3><div className="sub"><Track stored={active.item.stored} /> <span>2026 공개 결과 기준</span></div></div><Actions item={active.item} busy={busy} onRemove={onRemove} onOpenCases={onOpenCases} /></div>
-      <div className="kdn-pv-kpis">
-        <span className="me"><small>내 환산</small><b>{fmt(studentGrade)}</b></span>
-        <span><small>{cutoffBasis}%컷</small><b>{fmt(facts.cut)}</b></span>
-        <span><small>{facts.altLabel}%컷</small><b>{fmt(facts.altCut)}</b></span>
-        <span className={`band is-${facts.bandKey}`}><small>지원 구간</small><b>{facts.band || '판정 없음'}{facts.diff != null ? ` ${gradeGapLabel(facts.diff)}` : ''}</b></span>
+    {active && <section ref={pane} id={paneId} tabIndex={-1} aria-labelledby={paneId+'-title'} className={`kdn-pv-pane is-${facts.bandKey}`}>
+      <div className="kdn-pv-panehead">
+        <div className="pc-id">
+          <span className="pc-building"><Landmark size={21} aria-hidden="true"/></span>
+          <div>
+            <h3 id={paneId+'-title'}>{planUniversityLabel(active.item.stored)} <span>{active.item.stored.department}</span></h3>
+            <div className="sub"><Track stored={active.item.stored}/><span>2026 공개 결과</span></div>
+          </div>
+        </div>
+        <button data-kdn-bare type="button" className="pc-to-list" onClick={()=>{
+          const selected=list.current.querySelector('[aria-selected="true"]');
+          selected?.focus({preventScroll:true});
+          selected?.scrollIntoView({block:"center",behavior:"instant"});
+        }}><List size={15}/>목록</button>
+        <Actions item={active.item} busy={busy} onRemove={onRemove} onOpenCases={onOpenCases}/>
       </div>
-      <PlanDetail item={active.item} facts={facts} student={student} studentGrade={studentGrade} cutoffBasis={cutoffBasis} />
+      <dl className="pc-comparison">
+        <div className="pc-grade"><dt>내 환산등급</dt><dd>{fmt(studentGrade)}</dd></div>
+        <div className="pc-cut"><dt>{cutoffBasis}% 컷 <em>기준</em></dt><dd>{fmt(facts.cut)}</dd></div>
+        <div><dt>{facts.altLabel}% 컷</dt><dd>{fmt(facts.altCut)}</dd></div>
+        <div className="pc-result" data-band={facts.bandKey}>
+          <dt>지원 구간</dt><dd><strong>{facts.band || '판정 없음'}</strong>
+          {facts.diff!=null && <span>{gradeGapLabel(facts.diff)}</span>}</dd>
+        </div>
+      </dl>
+      <PlanDetail key={keyOf(active.item)} item={active.item} facts={facts} student={student} studentGrade={studentGrade} cutoffBasis={cutoffBasis} />
     </section>}
   </div>;
 }
