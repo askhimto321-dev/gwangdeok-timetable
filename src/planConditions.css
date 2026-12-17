@@ -1,0 +1,67 @@
+/* 수시 지원 목록과 큰 카드의 공통 판정 패널 */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app :is(.kdn-pv-detail,.kd-decision-card) :is(.pc-min,.pc-courses) {
+    --pc-line:#c8d7df;--pc-bg:#fff;--pc-dim:#f2f6f8;--pc-note:#496174;
+    --pc-ok:#00634f;--pc-ok-bg:#e1f3eb;--pc-check:#854709;--pc-check-bg:#fff1d8;
+    --pc-fail:#99382a;--pc-fail-bg:#ffefe9;
+    container:pc / inline-size;display:flex;flex-direction:column;align-items:stretch;gap:10px;
+    min-width:0;box-sizing:border-box;padding:14px;border-radius:10px;
+    border:1px solid var(--pc-line)!important;background:var(--pc-bg)!important;
+    color:var(--kdn-ink)!important;line-height:1.5;text-align:left;font-size:14px;
+    white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+    & .pc-head,& .pc-meta,& .pc-verdict {display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;color:var(--pc-note);font-size:13px}
+    & .pc-head h5 {font-size:16px!important;line-height:1.45!important;font-weight:760;margin:0;color:var(--kdn-ink)!important}
+    & .pc-verdict {justify-content:start;gap:6px 14px}
+    & .pc-verdict>b {font-size:13px;line-height:1.6;font-weight:720;padding:3px 8px;color:var(--pc-check);background:var(--pc-check-bg);border-radius:6px}
+    & .pc-verdict>b[data-state=satisfied],& th[data-state=yes] {color:var(--pc-ok)!important;background:var(--pc-ok-bg)!important}
+    & .pc-verdict>b[data-state=unsatisfied] {color:var(--pc-fail);background:var(--pc-fail-bg)}
+    & .pc-verdict>b[data-state=no-minimum] {color:var(--pc-note);background:var(--pc-dim)}
+    & .pc-verdict strong {font-size:16px;color:var(--kdn-ink);margin-left:3px}
+    & p,& ul {font-size:13px!important;color:var(--pc-note)!important;line-height:1.55!important;margin:0!important}
+    & ul {padding-left:16px}
+    & .pc-mock {margin-top:2px}
+    & .pc-meta {margin-bottom:6px}
+    & .pc-meta b {color:var(--pc-ok)}
+    & dl {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:1px;margin:0;border-radius:7px;background:var(--pc-line);overflow:hidden}
+    & dl>div {background:var(--pc-dim);padding:8px 2px;text-align:center;font-size:13px;color:var(--pc-note)}
+    & dd {font-size:15px;font-weight:720;margin:0;color:var(--kdn-ink)}
+    & [data-counted=true] {background:var(--pc-ok-bg);color:var(--pc-ok);box-shadow:inset 0 3px var(--pc-ok)}
+    & [data-counted=true] dd {color:var(--pc-ok)}
+    & details {padding:0;border:none;background:transparent;font-size:13px}
+    & summary {cursor:pointer;font-weight:700;color:var(--pc-ok);min-height:24px}
+    & summary:focus-visible {outline:2px solid var(--pc-ok);outline-offset:2px}
+    & table {min-width:0!important;max-width:100%!important;width:100%!important;table-layout:fixed;border-collapse:collapse}
+    & table :is(th,td) {
+      position:static!important;width:auto!important;min-width:0!important;height:auto!important;
+      text-align:center!important;padding:8px 4px!important;color:var(--kdn-ink)!important;
+      white-space:normal!important;font-size:13px!important;line-height:1.5!important;word-break:keep-all!important;
+      background:var(--pc-bg)!important;border:1px solid var(--pc-line)!important;box-shadow:none!important;
+    }
+    & table th {font-weight:710!important;background:var(--pc-dim)!important}
+    & table th:first-child {width:19%!important}
+    & table th[data-state=unknown] {color:var(--pc-check)!important;background:var(--pc-check-bg)!important}
+    & table th b {white-space:nowrap}
+    & td span {display:inline-block;max-width:100%;padding:1px 7px;box-sizing:border-box}
+    & td span+span {border-left:1px solid var(--pc-line)}
+    @container pc (max-width:475px) {
+      & .pc-verdict {gap:6px 9px}
+      & .pc-verdict strong {font-size:15px;margin-left:0}
+      & dl {grid-template-columns:repeat(3,minmax(0,1fr))}
+      & dl>div {padding-block:5px}
+      & table th:first-child {width:23%!important}
+      & table th b {display:block}
+      & td span {display:block;border:0!important;padding:2px 0}
+    }
+    @container pc (max-width:310px) {
+      & .pc-verdict {gap:4px}
+      & .pc-verdict span {width:100%;display:flex;justify-content:space-between;align-items:baseline}
+      & .pc-head h5 {font-size:15px!important}
+      & table :is(th,td) {padding:6px 2px!important}
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app :is(.kdn-pv-detail,.kd-decision-card) :is(.pc-min,.pc-courses) {
+    --pc-bg:var(--kdn-surface);--pc-dim:var(--kdn-surface-2);--pc-line:#4a5051;
+    --pc-note:#bbc1c5;--pc-ok:#c4e59d;--pc-ok-bg:#303e2b;
+    --pc-check:#ffcf87;--pc-check-bg:#423422;--pc-fail:#ffa998;--pc-fail-bg:#462b26;
+  }
+}

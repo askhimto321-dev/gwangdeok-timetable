@@ -10,6 +10,7 @@ import {
   Database,
   FileSpreadsheet,
   LayoutGrid,
+  BarChart3, FolderOpen, PanelsTopLeft, PanelLeft, Plus, Table2,
   Loader2,
   RefreshCw,
   Search,
@@ -4626,18 +4627,20 @@ function planAdvice({ planItems, supportCounts, minimumCounts }) {
   if (minimumCounts.unsatisfied) tips.push(`수능최저 미충족 ${minimumCounts.unsatisfied}장 — 최근 모평 기준이니 다음 모평 결과로 다시 확인하세요.`);
   return tips;
 }
-function PlanOverview({ student, convertedGrade, cutoffBasis, planItems, slots, supportCounts, admissionCounts, minimumCounts, uniqueUniversityCount, tools }) {
+const PLAN_CONTROLS = { compact: [LayoutGrid, "요약"], table: [Table2, "표"], split: [PanelLeft, "목록 + 상세"], card: [PanelsTopLeft, "큰 카드"] };
+
+function PlanOverview({ presets, student, convertedGrade, cutoffBasis, planItems, slots, supportCounts, admissionCounts, minimumCounts, uniqueUniversityCount, tools }) {
   const judged = PLAN_BAND_ORDER.reduce((sum, label) => sum + (supportCounts[label] || 0), 0);
   const tips = planAdvice({ planItems, supportCounts, minimumCounts });
   const grade = validGrade(convertedGrade) != null ? Number(convertedGrade).toFixed(2) : "-";
   const manual = (minimumCounts.manual || 0) + (minimumCounts.unlinked || 0);
   return <section className="kdn-spw">
     <div className="kdn-spw-head">
-      <div><small>수시 지원 구성{student?.sid ? ` · ${student.sid} ${student.name || ""}` : ""}</small><b>6장 중 {planItems.length}장 담음 <span>· 환산 {grade} · {cutoffBasis}%컷 판정{student?.latestMockLabel ? ` · ${student.latestMockLabel}` : ""}</span></b></div>
+      <div><small>수시 지원 구성{student?.sid ? ` · ${student.sid} ${student.name || ""}` : ""}</small><b>{planItems.length} / 6장 <span>환산 {grade} · {cutoffBasis}%컷 판정{student?.latestMockLabel ? ` · ${student.latestMockLabel}` : ""}</span></b></div>
       <div className="kdn-spw-tools">{tools}</div>
     </div>
-    <CollegeFold className="nv-plan-overview" label={`지원 구성과 균형 · ${uniqueUniversityCount}개 대학 · 수능최저 충족 ${minimumCounts.satisfied || 0}건`}
-      short={`지원 현황 · ${uniqueUniversityCount}개 대학 · 최저 충족 ${minimumCounts.satisfied || 0}건`}>
+    <div className="pc-fold-row">
+    <CollegeFold graphite className="nv-plan-overview" label={<><BarChart3 size={16} aria-hidden="true"/>지원 균형 <small>{uniqueUniversityCount}개 대학 · 최저 충족 {minimumCounts.satisfied || 0}건</small></>}>
     <div className="kdn-spw-slots">{slots.map((item, index) => {
       if (!item) return <div key={`empty-${index}`} className="kdn-spw-slot is-empty"><b>＋ {index + 1}번 비어 있음</b><small>대학 상세·광덕고 대입결과에서 담기</small></div>;
       const band = item.support?.label;
@@ -4650,7 +4653,9 @@ function PlanOverview({ student, convertedGrade, cutoffBasis, planItems, slots, 
       <div className="kdn-spw-stat"><small>대학 분산</small><b>{planItems.length ? `${uniqueUniversityCount}개 대학 · ${planItems.length}전형` : "지원 후보 없음"}</b></div>
     </div>
     </CollegeFold>
-    {tips.map(tip => <p key={tip} className="kdn-spw-tip">{tip}</p>)}
+    {presets}
+    </div>
+    {!!tips.length && <div className="pc-tips"><AlertTriangle size={16} aria-hidden="true"/><div>{tips.map(tip => <p key={tip}>{tip}</p>)}</div></div>}
   </section>;
 }
 
@@ -4718,9 +4723,12 @@ function SupportDecisionWorkspace({
   // 판정 카드 보기(컴팩트·한 줄 표·목록+상세·큰 카드)는 선생님마다 이 브라우저에 기억합니다.
   const [planView, setPlanViewState] = useState(() => { try { const saved = localStorage.getItem("kd_plan_view"); return PLAN_VIEWS.some(([key]) => key === saved) ? saved : "compact"; } catch { return "compact"; } });
   const setPlanView = value => { setPlanViewState(value); try { localStorage.setItem("kd_plan_view", value); } catch { /* localStorage unavailable */ } };
-  const focusButton = <button type="button" className="kd-plan-action is-focus" aria-pressed={planFocused} onClick={()=>{setPlanFocused(value=>!value);requestAnimationFrame(()=>goToSection(planSectionRef));}}><LayoutGrid size={15}/>{planFocused ? '전체 작업 화면' : '6장 모아보기'}</button>;
+  const presets = selectedStudent?.sid && <CollegeFold graphite={newUi} key={selectedStudent.sid} className="nv-plan-presets no-print" label={<><FolderOpen size={16} aria-hidden="true"/>지원안 저장·불러오기</>}>
+        <SupportPlanPresets sid={selectedStudent.sid} items={planItems.map(item => item.stored)} />
+      </CollegeFold>;
+  const focusButton = <button type="button" className="kd-plan-action is-focus" aria-pressed={planFocused} onClick={()=>{setPlanFocused(value=>!value);requestAnimationFrame(()=>goToSection(planSectionRef));}}><LayoutGrid size={15}/>{planFocused ? '전체 화면 복귀' : '모아보기'}</button>;
   const printButton = <SupportPlanPrint items={printItems} student={selectedStudent} studentGrade={convertedGrade} cutoffBasis={cutoffBasis} disabled={!printItems.some(Boolean)}/>;
-  const summaryPrintButton = <button type="button" className="kd-plan-action is-summary-print" disabled={!planItems.length} onClick={()=>triggerSectionPrint('kd-print-target-plan')}><Printer size={14}/>간단 요약표 인쇄</button>;
+  const summaryPrintButton = <button type="button" className="kd-plan-action is-summary-print" title="전체 지원 구성 요약표 인쇄" disabled={!planItems.length} onClick={()=>triggerSectionPrint('kd-print-target-plan')}><Printer size={14}/>전체 요약표 인쇄</button>;
   return <div className={`susi-beta-tab-panel susi-beta-workspace${planFocused ? ' is-plan-focused' : ''}`} style={ui.tabPanel}>
     <div className="susi-beta-workspace-hero kdn-hide-new" style={ui.workspaceHero}>
       <div><span style={ui.workspaceEyebrow}>상담 전략 · Patch95</span><h3>전형 비교와 수시 지원 구성</h3><p>관심 대학의 전형별 근거를 비교하고, 상담할 지원 후보를 최대 6개로 정리하세요.</p></div>
@@ -4739,27 +4747,32 @@ function SupportDecisionWorkspace({
     {workspaceMessage && <div role="status" style={ui.workspaceMessage}>{workspaceBusy && <Loader2 size={13} className="spin"/>}{workspaceMessage}</div>}
 
     <section className="kd-plan-section" ref={planSectionRef} tabIndex={-1} aria-label="수시 지원 구성" style={{...ui.workspaceSection,scrollMarginTop:12}}>
-      {newUi && <PlanOverview student={selectedStudent} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} planItems={planItems} slots={slots} supportCounts={supportCounts} admissionCounts={admissionCounts} minimumCounts={minimumCounts} uniqueUniversityCount={uniqueUniversityCount} tools={<>{focusButton}{printButton}{summaryPrintButton}</>}/>}
+      {newUi && <PlanOverview presets={presets} student={selectedStudent} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} planItems={planItems} slots={slots} supportCounts={supportCounts} admissionCounts={admissionCounts} minimumCounts={minimumCounts} uniqueUniversityCount={uniqueUniversityCount} tools={<>{focusButton}{printButton}{summaryPrintButton}</>}/>}
       <div className={newUi ? "kdn-hide-new" : undefined} style={ui.workspaceSectionHead}><div><b>수시 지원 구성</b><span>교과·종합·논술·실기 등 상담에서 검토할 전형을 최대 6개까지 정리합니다.</span></div><span style={ui.workspaceCount}>{planItems.length}/6</span></div>
       {!newUi && <div className="kd-plan-tools is-primary">{focusButton}{printButton}<small className="kd-plan-student-context">{selectedStudent?.sid} {selectedStudent?.name} · {selectedStudent?.latestMockLabel || '모평 미선택'}</small></div>}
-      {selectedStudent?.sid && <CollegeFold key={selectedStudent.sid} className="nv-plan-presets no-print" label="지원 구성 저장·불러오기">
-        <SupportPlanPresets sid={selectedStudent.sid} items={planItems.map(item => item.stored)} />
-      </CollegeFold>}
-      {/* 15번 요청: 카드 전체를 인쇄할지 상담 중인 일부 전형만 인쇄할지 선택합니다. */}
-      {planItems.length > 0 && <div className="kd-plan-tools" style={{ flexWrap: "wrap", gap: 8 }}>
-        <span style={{ fontSize: 11.5, color: "#6b7688", fontWeight: 700 }}>인쇄 대상</span>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 }}><input type="radio" checked={printAll} onChange={() => setPrintAll(true)} />전체 {planItems.length}개</label>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 }}><input type="radio" checked={!printAll} onChange={() => setPrintAll(false)} />선택한 전형만 ({printSelection.size}개)</label>
-        {!printAll && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%" }}>
-          {planItems.map(item => {
+      {!newUi && presets}
+      <div className="kdn-pv-bar pc-viewbar no-print">
+        {newUi && <div className="kdn-view-switch" role="group" aria-label="판정 카드 보기">
+          {PLAN_VIEWS.map(([key, label]) => {
+            const [Icon, name] = PLAN_CONTROLS[key];
+            return <button key={key} type="button" data-kdn-bare className={planView === key ? "is-on" : ""} aria-pressed={planView === key} title={label} onClick={() => setPlanView(key)}><Icon size={15} aria-hidden="true"/>{name}</button>;
+          })}
+        </div>}
+        {planItems.length > 0 && <div className="pc-print-target" role="radiogroup" aria-label="카드 인쇄 대상">
+          <b>카드 인쇄</b>
+          <label><input name="kd-plan-print-scope" type="radio" checked={printAll} onChange={() => setPrintAll(true)} />전체 {planItems.length}장</label>
+          <label><input name="kd-plan-print-scope" type="radio" checked={!printAll} onChange={() => setPrintAll(false)} />선택 {planItems.filter(item => printSelection.has(supportPlanItemKey(item.stored))).length}장</label>
+        </div>}
+        {!printAll && planItems.length > 0 && <div className="pc-print-picks" role="group" aria-label="인쇄할 전형 선택">
+          {planItems.map((item, index) => {
             const itemKey = supportPlanItemKey(item.stored);
-            return <label key={itemKey} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, border: "1px solid #d7e1ea", borderRadius: 8, padding: "3px 8px" }}>
+            return <label key={itemKey}>
               <input type="checkbox" checked={printSelection.has(itemKey)} onChange={() => togglePrintSelection(itemKey)} />
-              {item.stored.university} {item.stored.department}
+              <span>{index + 1}. {item.stored.university} {item.stored.department}{item.stored.track ? " · " + item.stored.track : ""}</span>
             </label>;
           })}
         </div>}
-      </div>}
+      </div>
       {!newUi && <div className="kd-plan-tools is-summary">{summaryPrintButton}</div>}
       <PrintPlanSheet items={slots} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} student={selectedStudent}/>
       {/* 1번 요청: 긴 문장 하나를 그대로 넣으면 좁은 칸에서 단어 중간이 아니라 " · " 뒤에서
@@ -4791,13 +4804,12 @@ function SupportDecisionWorkspace({
         </div></div>
         <div><small>대학 분산</small><b>{planItems.length ? `${uniqueUniversityCount}개 대학 · ${planItems.length}개 전형` : "지원 후보 없음"}</b></div>
       </div>
-      {newUi && <div className="kdn-pv-bar"><b>판정 카드</b><div className="kdn-view-switch" role="group" aria-label="판정 카드 보기"><span>보기</span>{PLAN_VIEWS.map(([key, label]) => <button key={key} type="button" data-kdn-bare className={planView === key ? "is-on" : ""} aria-pressed={planView === key} onClick={() => setPlanView(key)}>{label}</button>)}</div></div>}
       {newUi && planView !== "card" ? <SupportPlanViews view={planView} planItems={slots} studentGrade={convertedGrade} cutoffBasis={cutoffBasis} student={selectedStudent} busy={workspaceBusy} onRemove={onRemovePlan} onOpenCases={onOpenCases}/> :
       <div className="susi-beta-plan-grid" style={ui.planGrid}>{slots.map((item, index) => {
         if (!item) return <article className={newUi ? "susi-beta-plan-empty kdn-hide-new" : "susi-beta-plan-empty"} key={`empty-${index}`} style={ui.planEmpty}><span>{index + 1}</span><b>비어 있음</b><small>아래 전형 비교, NAVI 대학 상세 또는 광덕고 대입결과에서 ‘수시지원 추가’를 눌러 담으세요.</small></article>;
         return <SupportDecisionCard key={supportPlanItemKey(item.stored)} item={item} index={index} studentGrade={convertedGrade} cutoffBasis={cutoffBasis} student={selectedStudent} busy={workspaceBusy} onRemove={onRemovePlan} onOpenCases={onOpenCases}/>;
       })}</div>}
-      <div className="kd-plan-footer" style={ui.workspaceFooter}><span>지원 구간은 현재 학생 환산등급과 선택한 {cutoffBasis}%컷을 기준으로 다시 계산됩니다.</span><button type="button" style={ui.workspaceSecondary} onClick={onGoResults}>대학 상세에서 추가</button></div>
+      <div className="kd-plan-footer" style={ui.workspaceFooter}><span>지원 구간은 현재 학생 환산등급과 선택한 {cutoffBasis}%컷을 기준으로 다시 계산됩니다.</span><button type="button" style={ui.workspaceSecondary} onClick={onGoResults}><Plus size={15} aria-hidden="true"/>대학 상세에서 추가</button></div>
     </section>
 
     <div ref={comparisonSectionRef} tabIndex={-1} aria-label="전형별 비교 영역" style={{minWidth:0,scrollMarginTop:100}}>

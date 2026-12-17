@@ -1,12 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Check, ChevronDown, Search } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, Check, ChevronDown, Search, Trash2, X } from "lucide-react";
 
 // 성적 산출 과목 고르기: 편제표 정식 이름으로 보여주고, 시간표 이름이 다르면 작게 함께 표시합니다.
 // mine: [{ subject, label, semester, targets }] (담당 과목) · curriculum: [{ name, credit, kind, group }]
 const semName = sem => (sem === "sem2" ? "2학기" : sem === "sem1" ? "1학기" : "");
 const norm = value => String(value || "").replace(/\s+/g, "").toLowerCase();
 
-export default function SubjectPicker({ value, onChange, mine = [], curriculum = [], others = [], allowFree = false, grade = "", semester = "sem1", disabled = false, emptyText = "담당과목 없음" }) {
+export default function SubjectPicker({ inline = false, value, onChange, mine = [], curriculum = [], others = [], allowFree = false, grade = "", semester = "sem1", disabled = false, emptyText = "담당과목 없음" }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const boxRef = useRef(null);
@@ -63,13 +63,13 @@ export default function SubjectPicker({ value, onChange, mine = [], curriculum =
 
   return <div className="kd-sp" ref={boxRef}>
     <style>{SP_CSS}</style>
-    <button type="button" data-kdn-bare className={`kd-sp-trigger${open ? " is-open" : ""}`} disabled={disabled || nothing} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(on => !on)}>
+    {!inline && <button type="button" data-kdn-bare className={`kd-sp-trigger${open ? " is-open" : ""}`} disabled={disabled || nothing} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(on => !on)}>
       <BookOpen size={14} aria-hidden="true" />
       <span className="kd-sp-value">{value ? <b>{value}</b> : <em>{nothing ? emptyText : "과목 선택"}</em>}{current?.labels.size ? <small>시간표 {Array.from(current.labels).join("·")}</small> : null}</span>
       <ChevronDown size={14} aria-hidden="true" className="kd-sp-caret" />
-    </button>
-    {open && <div className="kd-sp-panel" role="listbox" aria-label="과목">
-      {allowFree && <label className="kd-sp-search"><Search size={13} aria-hidden="true" /><input ref={inputRef} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && query.trim()) pick(query.trim()); }} placeholder="과목 검색 · 없으면 입력 후 Enter" /></label>}
+    </button>}
+    {(open || inline) && <div className="kd-sp-panel" role="listbox" aria-label="과목">
+      {allowFree && <label className="kd-sp-search"><Search size={13} aria-hidden="true" /><input ref={inputRef} aria-label="과목 검색" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && query.trim()) { event.preventDefault(); pick(query.trim()); } }} placeholder="과목 검색 · 없으면 입력 후 Enter" /></label>}
       {mineRows.some(row => hit(row.subject)) && <section>
         <h4>내 담당 과목</h4>
         <ul className="kd-sp-list">{mineRows.filter(row => hit(row.subject)).map(row => <li key={row.subject}>
@@ -95,6 +95,108 @@ export default function SubjectPicker({ value, onChange, mine = [], curriculum =
       {!mineRows.length && !curriculum.length && !extra.length && !allowFree && <p className="kd-sp-empty">담당 과목이 없어요. 내 정보에서 담당 과목을 골라 주세요.</p>}
     </div>}
   </div>;
+}
+
+// 저장본을 여는 동작과 삭제 동작을 분리한다. 창을 닫으면 관리 모드와 검색어도 초기화된다.
+export function GradeSubjectMenu({ triggerRef, close, tabs, viewTabs, selectedId, onOpen, onRemoveLocal, onRemoveShared, canRemoveShared, children }) {
+  const dialogRef = useRef(null);
+  const count = tabs.length + viewTabs.length;
+  const [finding, setFinding] = useState(() => !count && !!children);
+  const [manage, setManage] = useState(false);
+  const showPicker = !!children && (finding || !count);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    const trigger = triggerRef.current;
+    const position = () => {
+      const { left, bottom } = trigger.getBoundingClientRect();
+      const zoom = trigger.currentCSSZoom || 1;
+      // 좁은 화면이나 하단에서는 현재 과목 단추 아래 대신 화면 가운데에 연다.
+      const anchored = window.innerWidth > 620 && window.innerHeight - bottom > 310;
+      dialog.style.left = anchored ? Math.min(left, window.innerWidth - 480 * zoom - 16) / zoom + "px" : "";
+      dialog.style.top = anchored ? (bottom + 6) / zoom + "px" : "";
+      dialog.style.maxHeight = anchored ? (window.innerHeight - bottom - 22) / zoom + "px" : "";
+      dialog.toggleAttribute("data-anchored", anchored);
+    };
+    position();
+    dialog.showModal();
+    window.addEventListener("resize", position);
+    return () => {
+      window.removeEventListener("resize", position);
+      dialog.close();
+    };
+  }, [triggerRef]);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    const target = dialog.querySelector("input, .gs-open[aria-current=true], [aria-selected=true]") || dialog.querySelector(".gs-open, [role=option]");
+    target?.focus();
+  }, [showPicker]);
+
+  const navigate = event => {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    const moves = ["ArrowDown", "ArrowUp", "Home", "End"];
+    if (!moves.includes(event.key)) return;
+    if (event.target.matches("input") && event.key !== "ArrowDown") return;
+    if (!event.target.matches("input, .gs-open, [role=option]")) return;
+    const list = [...event.currentTarget.querySelectorAll(".gs-open, [role=option]")];
+    if (!list.length) return;
+    event.preventDefault();
+    const index = list.indexOf(event.target);
+    const next = event.key === "End" ? list.length - 1 : event.key === "Home" ? 0 : Math.max(0, Math.min(list.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
+    list[next].focus();
+  };
+
+  const renderRow = (tab, readOnly = false) => {
+    const { id, subject, local, shared } = tab;
+    const source = shared || local;
+    const updated = source?.updatedAt && new Date(source.updatedAt);
+    const editor = source?.lastEditedName || source?.ownerName;
+    const current = id === selectedId;
+    const date = updated && Number.isFinite(updated.getTime()) ? <time dateTime={updated.toISOString()}>{updated.getMonth() + 1}.{String(updated.getDate()).padStart(2, "0")}</time> : "–";
+    const copy = (item, isShared) => {
+      const title = isShared ? "학교 공동본" : "개인 임시본";
+      if (!item) return <span aria-label={title + " 없음"}>–</span>;
+      if (manage && (!isShared || canRemoveShared(item))) return <button type="button" data-kdn-bare className="gs-remove"
+        title={isShared ? "학교 공동본 삭제 (같은 과목 선생님 화면에서도 사라짐)" : "개인 임시본 삭제"}
+        aria-label={subject + " " + title + " 삭제"} onClick={() => isShared ? onRemoveShared(item) : onRemoveLocal(item)}><Trash2 size={15} /></button>;
+      return <span title={title + " 있음"} aria-label={title + " 있음"}><Check size={15} strokeWidth={2.4} /></span>;
+    };
+    return <div key={id} className={`gs-row${current ? " is-current" : ""}`}>
+      <button type="button" data-kdn-bare className="gs-open" aria-current={current}
+        onClick={() => onOpen(`${local ? "local" : "shared"}:${id}`)}
+        title={`${subject} · ${tab.year || "-"}학년도 ${tab.semester || "-"}학기${editor ? " · 마지막 수정 " + editor : ""}`}>
+        <b>{subject || "과목 미정"}</b><span>{date}</span>
+      </button>
+      {readOnly ? <span className="gs-read">결과 보기</span> : <>{copy(local, false)}{copy(shared, true)}</>}
+    </div>;
+  };
+
+  return <dialog ref={dialogRef} className="gs-menu no-print" aria-label="과목 고르기" onCancel={close} onKeyDown={navigate}
+    onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <div className="gs-layout">
+      <div className="gs-tools">
+        {count > 0 && <button type="button" data-kdn-bare aria-pressed={!showPicker} onClick={() => setFinding(false)}>저장 과목 <b>{count}</b></button>}
+        {children && <button type="button" data-kdn-bare aria-pressed={showPicker} onClick={() => { setFinding(true); setManage(false); }}>과목 찾기</button>}
+        {!count && !children && <b>저장 과목</b>}
+        {!showPicker && tabs.length > 0 && <button type="button" data-kdn-bare className="gs-manage" onClick={() => setManage(!manage)}>{manage ? "완료" : "관리"}</button>}
+        <button type="button" data-kdn-bare aria-label="과목 선택 닫기" onClick={close}><X size={17} /></button>
+      </div>
+      <div className="gs-list">
+        {showPicker ? children : <>
+          {tabs.length > 0 && <>
+            <div className="gs-labels"><span>과목명</span><span>수정일</span><span title="개인 임시본">개인</span><span title="학교 공동본">공동</span></div>
+            {tabs.map(tab => renderRow(tab))}
+          </>}
+          {viewTabs.length > 0 && <>
+            <div className="gs-labels"><span>열람 전용</span><span>수정일</span></div>
+            {viewTabs.map(item => renderRow({ ...item, shared: item }, true))}
+          </>}
+          {!count && <p>이 학기에 열람할 과목이 없습니다.</p>}
+        </>}
+      </div>
+    </div>
+  </dialog>;
 }
 
 const SP_CSS = `

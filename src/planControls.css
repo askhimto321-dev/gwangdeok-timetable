@@ -1,0 +1,92 @@
+/* 지원 구성의 화면 보기와 인쇄 범위를 나란히 두고, 두 동작을 구분한다. */
+@media screen {
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .susi-beta-workspace .kd-plan-section {
+  grid-template-columns:minmax(0,1fr)!important;gap:10px!important;min-width:0;max-width:100%;
+  & .kdn-spw {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:0!important;border:0!important;margin:0!important;background:transparent!important;box-shadow:none!important}
+  & .kdn-spw-head {gap:8px 12px}
+  & .kdn-spw-head>div:first-child {display:flex;flex-direction:column;gap:3px}
+  & .kdn-spw-head small {color:var(--kdn-ink-soft)!important;font-size:13px!important}
+  & .kdn-spw-head b {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:19px!important;font-variant-numeric:tabular-nums}
+  & .kdn-spw-head b span {font-size:13px!important;color:var(--kdn-ink-soft)!important}
+  & .kdn-spw-tools {margin-left:auto;display:flex;align-items:center;gap:6px;max-width:100%}
+  & :is(.kdn-spw-tools,.pc-viewbar,.pc-fold-row>.ln-college-fold,.kd-plan-footer)>button,
+  & :is(.kd-plan-print-choice,.pc-viewbar .kdn-view-switch)>button,
+  & :is(.pc-print-target,.pc-print-picks)>label {
+    display:inline-flex!important;justify-content:center;align-items:center;gap:6px!important;min-height:36px!important;
+    line-height:1.35!important;font-size:13px!important;font-weight:680!important;
+    padding:6px 10px!important;box-sizing:border-box;cursor:pointer;
+    border:1px solid var(--work-edge)!important;border-radius:7px!important;
+    color:var(--kdn-ink)!important;background:var(--work-surface)!important;box-shadow:none!important;
+    & svg {flex:none}
+    &:not(:disabled):hover,&:has(:focus-visible),&:focus-visible {border-color:var(--work-active)!important;background:var(--work-selected)!important}
+    &:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:2px}
+    &[aria-expanded=true],&[aria-pressed=true],&:has(input:checked) {background:var(--work-selected)!important;border-color:var(--work-active)!important;color:var(--work-active)!important}
+  }
+  & .kdn-spw-tools button.is-print:not(:disabled),& .pc-viewbar .kdn-view-switch button[aria-pressed=true] {
+    background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;border-color:var(--kdn-accent)!important
+  }
+  & .kdn-spw-tools .kd-plan-print-choice {display:flex;gap:4px;padding:0;border:0;background:none;box-shadow:none}
+  & .pc-fold-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,30%);gap:8px}
+  & .pc-fold-row>.ln-college-fold {
+    min-width:0;
+    &.is-open,&:only-child {grid-column:1/-1}
+    &>button {width:100%;justify-content:flex-start;text-align:left}
+    &>button span {margin-left:auto;font-size:16px;color:var(--work-active)}
+    &>button small {color:var(--kdn-ink-soft);font-size:13px;font-weight:550}
+    &:not(.is-open)>div {display:none!important}
+    &.is-open>div {margin-top:8px;display:grid;gap:8px;min-width:0}
+  }
+  & .pc-fold-row:has(.is-open) {grid-template-columns:minmax(0,1fr)}
+  & .pc-tips {display:flex;align-items:flex-start;padding:7px 10px;gap:8px;border-radius:7px;border-left:3px solid #c59036;background:color-mix(in srgb,#e7af49 10%,var(--work-surface))}
+  & .pc-tips svg {flex:none;margin-top:2px;color:var(--kdn-ink-soft)}
+  & .pc-tips p {font-size:13px!important;line-height:1.55!important;font-weight:550;color:var(--kdn-ink-soft)!important;margin:0}
+  & .pc-viewbar {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0!important}
+  & .pc-viewbar .kdn-view-switch,& .pc-print-target {display:flex;align-items:center;flex-wrap:wrap;gap:5px!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important;margin:0!important}
+  & .pc-print-target {margin-left:auto!important}
+  & .pc-print-target b {padding-right:4px;font-size:13px;color:var(--kdn-ink-soft)}
+  & .pc-viewbar input {margin:0;flex:none;width:14px;height:14px;accent-color:var(--work-active)}
+  & .pc-print-picks {display:grid;gap:6px;flex-basis:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+  & .pc-print-picks label {justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  & .kd-plan-footer {gap:10px!important;flex-wrap:wrap;min-width:0;color:var(--kdn-ink-soft)!important}
+  & .kd-plan-footer>button {color:var(--work-active)!important;border-color:var(--work-active)!important}
+  @media(max-width:1050px){
+    & .kdn-spw-tools {margin-left:0}
+  }
+  @media(max-width:760px) {
+    padding:8px!important;
+    & .pc-fold-row {grid-template-columns:minmax(0,1fr)}
+    & .pc-viewbar .kdn-view-switch {width:100%;display:grid!important;grid-template-columns:1fr .78fr 1.65fr 1fr}
+    & .pc-viewbar .kdn-view-switch button {min-width:0!important;padding:5px 2px!important}
+    & .pc-print-target {margin-left:0!important}
+    & .kdn-spw-tools {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+    & .kdn-spw-tools button {min-width:0!important;padding-inline:3px!important;gap:4px!important}
+    & .kdn-spw-tools .kd-plan-print-choice button {flex:1}
+    & .kdn-spw-tools .kd-plan-print-message {grid-column:1/-1}
+    & .kd-plan-footer>button {width:100%}
+    & .pc-fold-row>.ln-college-fold>button {padding-inline:7px!important}
+  }
+  @media(max-width:480px) {
+    & .pc-viewbar .kdn-view-switch button svg {display:none}
+    & .kdn-spw-head b span {font-size:12px!important}
+  }
+}
+}
+@media screen and (min-width:1220px) {
+  .kd-plan-section .kdn-spw-tools .kd-plan-print-choice::before {content:"한 쪽에";align-self:center;font-size:13px;color:var(--kdn-ink-soft);margin:0 3px 0 6px}
+}
+
+@media screen and (max-width:760px) {
+  html[data-kd-ui="dark"] .kdn-app .ln-grades-content {
+    & :has(> .susi-beta-workspace), & .susi-beta-workspace {
+      min-width:0!important;grid-template-columns:minmax(0,1fr)!important;
+    }
+    & .susi-beta-workspace > * {min-width:0}
+  }
+}
+
+@media screen and (max-width:480px) {
+  html[data-kd-ui="dark"] .kdn-app section:has(> .susi-beta-workspace) .susi-beta-hero .kd-support-plan-entry-actions {
+    width:100%;min-width:0;max-width:100%;
+    & > div {flex-wrap:wrap!important;justify-content:flex-start;max-width:100%;row-gap:5px!important}
+  }
+}

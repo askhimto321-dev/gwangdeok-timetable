@@ -146,8 +146,8 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
           const sameYear=ev?.year && year===student?.admissionYear+"학년도 기준";
           return <tr key={label+i}>
             <td>{String(i+1).padStart(2,"0")}</td>
-            <th scope="row"><button type="button" data-kdn-bare className="ln-choice-link" onClick={()=>onOpen(item.university,item.department)} aria-label={label+" NAVI에서 상세 보기"}>
-              <b>{item.university} <ArrowUpRight size={14} className="no-print"/></b>
+            <th scope="row"><button type="button" data-kdn-bare className="ln-choice-link" title="수시 NAVI에서 상세 보기" onClick={()=>onOpen(item.university,item.department)} aria-label={label+" NAVI에서 상세 보기"}>
+              <b>{item.university} <span className="no-print cs-navi">NAVI <ArrowUpRight size={13}/></span></b>
               <span>{item.department||"학과 미선택"}</span>
             </button></th>
             <td>{type && <small>{type}</small>}<span>{track || (!type && "전형 미지정")}</span></td>

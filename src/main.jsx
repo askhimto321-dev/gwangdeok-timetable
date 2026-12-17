@@ -8,6 +8,15 @@ import { applyUiModeToDocument } from './uiMode.js'
 import { applyViewPrefs } from './viewPrefs.js'
 import { installChunkReloadHandler } from './chunkReload.js'
 
+import gradeSubjects from './gradeSubjects.css?inline'
+import reportReadability from './reportReadability.css?inline'
+import courseProgress from './courseProgress.css?inline'
+import consultFlow from './consultFlow.css?inline'
+import planControls from './planControls.css?inline'
+import planList from './planList.css?inline'
+import planConditions from './planConditions.css?inline'
+import planEvidence from './planEvidence.css?inline'
+import planCards from './planCards.css?inline'
 import admitOutputs from './admitOutputs.css?inline'
 import workTabs from './workTabs.css?inline'
 import graphite from './graphite.css?inline'
@@ -24,7 +33,7 @@ import lnRecords from './lnRecords.css?inline'
 import lnClasses from './lnClasses.css?inline'
 import lnNotices from './lnNotices.css?inline'
 
-applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs].join('\n'), [graphite, workTabs, admitOutputs].join('\n'))
+applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards].join('\n'), [graphite, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards].join('\n'))
 applyViewPrefs()
 // 배포 확인용: 개발자 도구에서 document.documentElement.dataset.build로 지금 올라간 버전을 봅니다.
 try { document.documentElement.dataset.build = __KD_BUILD__ } catch { /* ignore */ }
