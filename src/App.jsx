@@ -1292,6 +1292,7 @@ function DeferredPanel({ children, label = "화면을 불러오는 중입니다.
 
 /* ============================================================ */
 export default function App() {
+  const staffGuard = useRef(null);
   const [section, setSection] = useState(null); // null = not chosen yet | "grades" | "timetable"
   const [tab, setTab] = useState("student");
   const [homeClass, setHomeClass] = useState(null);
@@ -1525,8 +1526,10 @@ export default function App() {
       originalReplaceState({ ...(browserHistory.state || {}), kdDepth: 0, kdAppInternal: true }, "", window.location.href);
     }
     let maxDepth = currentDepth;
+    let restoringDepth = null;
     const syncMeta = () => {
       const depth = Math.max(0, Number(browserHistory.state?.kdDepth || 0));
+      currentDepth = depth;
       setHistoryMeta({ depth, maxDepth });
     };
     browserHistory.pushState = function patchedPushState(state, title, url) {
@@ -1538,9 +1541,18 @@ export default function App() {
     };
     const handlePopState = event => {
       const depth = Math.max(0, Number(event.state?.kdDepth || 0));
+      // 취소하면 이전 기록 위치로 돌아간다. 복귀 이벤트에서 화면을 다시 열면 입력이 사라진다.
+      if (restoringDepth === depth) { restoringDepth = null; return; }
+      const route = event.state?.kdAppRoute;
+      if (route && currentDepth !== depth && !mayLeaveStaff(staffGuard)) {
+        restoringDepth = currentDepth;
+        browserHistory.go(currentDepth - depth);
+        return;
+      }
+      restoringDepth = null;
+      currentDepth = depth;
       maxDepth = Math.max(maxDepth, depth);
       setHistoryMeta({ depth, maxDepth });
-      const route = event.state?.kdAppRoute;
       if (!route) return;
       historyApplyingRef.current = true;
       if (route.section !== undefined) setSection(route.section);
@@ -2037,7 +2049,7 @@ export default function App() {
   };
   const viewAsAccount = (kind, account) => {
     const admin = impersonation?.admin || loggedInAdmin;
-    if (!admin || !account) return;
+    if (!admin || !account || !mayLeaveStaff(staffGuard)) return;
     clearAllLogins();
     if (kind === "teacher") setLoggedInTeacher(account);
     else if (kind === "department") setLoggedInDepartment(account);
@@ -2060,6 +2072,7 @@ export default function App() {
   };
   const impersonatedAccount = impersonation ? ({ teacher: loggedInTeacher, department: loggedInDepartment, monitor: loggedInMonitor, student: loggedInStudent })[impersonation.kind] : null;
   const globalLogout = () => {
+    if (!mayLeaveStaff(staffGuard)) return;
     setImpersonation(null);
     setLoggedInAdmin(null); setLoggedInTeacher(null); setLoggedInDepartment(null); setLoggedInMonitor(null); setClassAuthed(false); setLoggedInStudent(null); setViewedTeacher(null);
     setSelectedStudentSid(null);
@@ -2089,7 +2102,7 @@ export default function App() {
   const openTeacherTool = (key, preset = "") => { setTeacherTool(key); setGradeTabRequest(current => ({ tab: key, nonce: current.nonce + 1, preset })); switchSection("grades"); };
   const workspaceAllowedGrades = loggedInAdmin ? GRADES : Array.from(new Set([...(staffGradeAccessList || []), ...(staffTimetableAccessList || [])]));
   const changeStudentWorkspaceView = (view) => {
-    if (!STUDENT_WORKSPACE_VIEW_KEYS.includes(view)) return;
+    if (!STUDENT_WORKSPACE_VIEW_KEYS.includes(view) || !mayLeaveStaff(staffGuard)) return;
     setTeacherTool("");
     prepareWorkspaceViewChange(view);
     const nextTabs = studentWorkspaceTabs.includes(view) ? studentWorkspaceTabs : [...studentWorkspaceTabs, view];
@@ -2139,6 +2152,8 @@ export default function App() {
     }
   };
   const switchSection = (s, room = "") => {
+    if (s === "admin" && section === s) return;
+    if (s !== section && !mayLeaveStaff(staffGuard)) return false;
     const targetClass = s === "timetable" && room && canViewStudentTimetableTools && timetables[room]
       ? { scopeKey, room } : null;
     setHomeClass(targetClass);
@@ -2182,7 +2197,7 @@ export default function App() {
     if (target === "teacherZone" && isNewUi()) {
       setTeacherZoneRequest({ mode: "home", at: Date.now() });
     }
-    switchSection(target);
+    if (switchSection(target) === false) return;
     // 학생 검색창(새 UI 작업 줄)으로 이동합니다. 화면 전환 직후라 그려질 때까지 몇 번 다시 시도합니다.
     if (options.focusSearch) {
       let tries = 0;
@@ -2198,7 +2213,11 @@ export default function App() {
   const canUseMockAnalysis = !!(loggedInAdmin || ((loggedInTeacher || loggedInDepartment) && (staffGradeAccessList || []).length && featureAllowed(loggedInTeacher || { ...loggedInDepartment, accountType: "department" }, "mockAnalysis")));
   const overlayUserKey = loggedInStudent ? `student_${loggedInStudent.sid || loggedInStudent.id || ""}` : (loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? (loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared") : "";
   const paletteStudents = staffWorkspaceEnabled ? Object.entries(roster || {}).map(([sid, info]) => ({ sid, name: info?.name, class: info?.class, number: info?.number })).filter(student => student.name) : [];
-  const openZone = (mode, extra = {}) => { setTeacherZoneRequest({ mode, ...extra, at: Date.now() }); switchSection("teacherZone"); };
+  const openZone = (mode, extra = {}) => {
+    if (switchSection("teacherZone") === false) return false;
+    setTeacherZoneRequest({ mode, ...extra, at: Date.now() });
+    return true;
+  };
   // 반편성·분리희망을 볼 수 있는 학년(관리자는 모두, 부서는 맡은 학년, 선생님은 그 학년 담임·부장)
   const placementGradesOf = ["1", "2"].filter(g => loggedInAdmin || (loggedInDepartment && (!departmentGradeAccess(loggedInDepartment).length || departmentGradeAccess(loggedInDepartment).includes(g))) || (loggedInTeacher && teacherRoleGrade(loggedInTeacher) === g && ["homeroom", "gradeHead"].includes(normalizedTeacherRole(loggedInTeacher))));
   const zoneStaff = !!(loggedInAdmin || loggedInTeacher || loggedInDepartment);
@@ -2207,7 +2226,7 @@ export default function App() {
     { key: "z-grades", label: "성적 산출", sub: "선생님 ZONE · 지필 · 수행 · 반영비율 · 등급", run: () => openZone("grades") },
     { key: "z-notice", label: "공지·수업자료", sub: "선생님 ZONE · 학급 · 과목 공지 쓰기", run: () => openZone("notice") },
     ...(loggedInAdmin || loggedInTeacher ? [{ key: "z-stamps", label: "수업 포트폴리오", sub: "선생님 ZONE", run: () => openZone("stamps") }] : []),
-    ...(placementGradesOf.includes("2") ? [{ key: "z-contacts", label: "학생 비상연락망", sub: "선생님 ZONE · 2학년 연락처", run: () => { setGrade("2"); openZone("contacts"); } }] : []),
+    ...(placementGradesOf.includes("2") ? [{ key: "z-contacts", label: "학생 비상연락망", sub: "선생님 ZONE · 2학년 연락처", run: () => { if (openZone("contacts")) setGrade("2"); } }] : []),
     ...(placementGradesOf.length ? [{ key: "z-placement", label: "반편성·분리희망", sub: "선생님 ZONE", run: () => openZone("placement") }] : []),
     ...(zoneStaff ? [
       { key: "z-records", label: "생기부 작성", sub: "선생님 ZONE · 세특 · 자율 · 진로 · 행발", run: () => openZone("records") },
@@ -2386,7 +2405,7 @@ export default function App() {
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
           homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
           onOpenClassExam={() => { const g = teacherRoleGrade(loggedInTeacher); if (g) setGrade(String(g)); openTeacherTool("classGrades", "examAll"); }}
-          onOpen={(step, id, toGrade) => { setTeacherZoneRequest({ mode: "grades", step, id, at: Date.now() }); switchSection("teacherZone"); if (toGrade) setGrade(String(toGrade)); }} />}
+          onOpen={(step, id, toGrade) => { if (openZone("grades", { step, id }) && toGrade) setGrade(String(toGrade)); }} />}
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
       {!loggedInStudent && <QuickLinksDock key={overlayUserKey} homeSlot={homeSlot} isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={accounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
@@ -2457,7 +2476,7 @@ export default function App() {
           <NewUiDashboard {...dashboardProps} />
         </>
       ) : activeSection === "admin" ? (
-        <AdminConsole
+        <AdminConsole staffGuard={staffGuard}
           onViewAs={viewAsAccount}
           db={db} persist={persist} showToast={showToast} grade={grade} setGrade={setGrade} semester={semester} setSemester={setSemester}
           scopeKey={scopeKey} roster={roster} enrollments={enrollments} timetables={timetables} abbrevMap={abbrevMap} persistAbbrev={persistAbbrev}
@@ -3966,6 +3985,7 @@ function NewUiDashboard({ schoolDay, kind, name, roleLabel, lesson, openStudent,
   if (mobileDash) return <MobileDashboard setHomeSlot={schoolDay?.setHomeSlot} onOpenRecords={onOpenRecords} student={student} name={name} lesson={lesson} openStudent={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}
     shortcuts={listedShortcuts} exam={exam} examZone={examZone} now={now} academicCalendar={academicCalendar} />;
   if (getUiMode()==="light-new" && !student && schoolDay) return <LnSchoolHome key={schoolDay.pinOwner + ":" + schoolDay.grade} schoolDay={schoolDay}
+    openStudent={openStudent} onOpenStudentView={onOpenStudentView} onNavigate={onNavigate}
     now={now} exam={exam} examZone={examZone} shortcuts={shortcuts} onOpenRecords={onOpenRecords} events={upcomingAcademicEvents(academicCalendar,now,8)} />;
   const headline = student
     ? [`${name || ""} 학생,`, "오늘 수업과 공지를", "한 번에 확인해요."]
@@ -6951,7 +6971,7 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
   </div>;
 }
 function AdminConsole(props) {
-  const staffGuard = useRef(null);
+  const { staffGuard } = props;
   const [section, setSection] = useState(() => (isNewUi() ? "home" : "timetable"));
   const setSub = next => {
     if (next !== section && !mayLeaveStaff(staffGuard)) return;
@@ -6964,8 +6984,8 @@ function AdminConsole(props) {
       <p className="kdr-hide-wide" style={styles.pMuted}>시간표·성적 데이터와 계정·접근 권한을 한 곳에서 관리합니다.</p>
       <div className="admin-scope-sticky" style={styles.adminScopePanel}>
         <div style={styles.adminScopeIdentity}><Calendar size={16} /><div><b style={{ display: "block", fontSize: 11 }}>{getUiMode() === "light-new" ? ({home:"관리 홈",timetable:"시간표 관리",grades:"성적 데이터",classGrades:"반별 성적",accounts:"계정 관리",staffNotices:"교직원 공지",academicCalendar:"학사일정",siteAnnouncements:"전체 공지 팝업",susiNaviBeta:"수시 NAVI 자료",feedback:"건의·버그",backup:"백업·복원"})[sub] || "관리 범위" : "관리 범위"}</b><span style={{ display: "block", marginTop: 2, fontSize: 9.5, color: "#8a8578" }}>아래 선택은 모든 관리자 메뉴에 공통 적용됩니다.</span></div></div>
-        <ScopeGroup label="학년">{GRADES.map(g => <ScopeBtn key={g} active={props.grade === g} disabled={DISABLED_GRADES.includes(g)} onClick={() => props.setGrade(g)}>{g}학년{DISABLED_GRADES.includes(g) ? " (준비중)" : ""}</ScopeBtn>)}</ScopeGroup>
-        <SemesterScope semester={props.semester} setSemester={props.setSemester} />
+        <ScopeGroup label="학년">{GRADES.map(g => <ScopeBtn key={g} active={props.grade === g} disabled={DISABLED_GRADES.includes(g)} onClick={() => { if (g !== props.grade && mayLeaveStaff(staffGuard)) props.setGrade(g); }}>{g}학년{DISABLED_GRADES.includes(g) ? " (준비중)" : ""}</ScopeBtn>)}</ScopeGroup>
+        <SemesterScope semester={props.semester} setSemester={next => { if (next !== props.semester && mayLeaveStaff(staffGuard)) props.setSemester(next); }} />
         <div style={styles.adminScopeCaption}><span>현재</span><strong>{props.grade}학년 · {props.semester === "sem1" ? "1학기" : "2학기"}</strong></div>
       </div>
       {isNewUi() && <WorkRail label="관리자 메뉴" groups={[

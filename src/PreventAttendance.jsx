@@ -155,13 +155,14 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
 
   const has = sids.length > 0;
   const tourSteps = [
-    { sel: ".kpa-steps", title: "5단계로 진행해요", body: "자료 올리기 → 현황 보기 → 출결 입력 → 예방지도 출석부 → 추가학습 계획서 순서예요. 단계를 누르면 언제든 그 화면으로 가요." },
+    { sel: ".kpa-steps", title: `${STEPS.length}단계로 진행해요`, body: `${STEPS.map(([, label]) => label).join(" → ")} 순서예요. 단계를 누르면 언제든 그 화면으로 가요.` },
     { sel: ".kpa-ctl", title: "학기와 마지막 수업일", body: "남은 등교일과 남은 수업은 여기 날짜로 계산해요." },
-    has && { go: () => setStep("status"), sel: ".kpa-sum", title: "현황 보기", body: "수업 출석만으로 학기 말 이수 판정을 미리 계산해요. 미도달 학생이 예방지도 대상이에요." },
-    has && { go: () => setStep("status"), sel: ".kpa-pane .kpa-split", title: "학생별 · 과목별로 보기", body: "왼쪽에서 학생(또는 과목)을 고르면 과목마다 이수 기준 출석, 현재 출석, 결석 가능 시간이 나와요." },
+    has && { go: () => setStep("status"), sel: ".kpa-sum2", title: "현황 보기", body: "수업 출석만으로 학기 말 이수 판정을 미리 계산해요. 미도달 학생이 예방지도 대상이에요." },
+    has && { go: () => { setStep("status"); setUi({ sview: "student" }); }, sel: ".kpa-pane .kpa-split", title: "학생별 · 과목별로 보기", body: "왼쪽에서 학생(또는 과목)을 고르면 과목마다 이수 기준 출석, 현재 출석, 결석 가능 시간이 나와요." },
     has && { go: () => setStep("attend"), sel: ".kpa-pane", title: "출결 입력", body: "나이스 기준일 다음 날부터의 결석·출석정지를 적어요. 달력에서 날짜를 누르면 지각·조퇴와 시간표 변경(교체·보강)도 적을 수 있고, 적는 대로 판정이 바로 바뀌어요." },
     has && { go: () => setStep("book"), sel: ".kpa-bigtabs", title: "예방지도 출석부", body: "학생별로 만들기는 학생 한 명의 과목마다 날짜를 채우고, 과목별 출석부는 과목 하나를 고치고 인쇄해요." },
-    has && { go: () => setStep("book"), sel: ".kpa-tbin", title: "채우기 설정", body: "날짜를 고르는 방식, 기간, 운영 방법을 여기서 바로 바꿔요." },
+    has && { go: () => { setStep("book"); setUi({ book: "student" }); }, sel: '.kpa-tbin[aria-label="채우기 설정"]', title: "채우기 설정", body: "날짜를 고르는 방식, 기간, 운영 방법을 여기서 바로 바꿔요." },
+    has && { go: () => setStep("plan"), sel: ".kap-batch-open", title: "추가학습 계획서", body: "차시 일괄 입력에서 여러 차시의 날짜와 담당 교사를 한꺼번에 지정하거나 엑셀을 붙여넣을 수 있어요." },
     { sel: ".kpa-tour-btn", title: "언제든 다시 보기", body: "이 안내는 '둘러보기'로, 예방지도와 추가학습의 관계는 '전체 흐름 보기'로 다시 볼 수 있어요." },
   ].filter(Boolean);
   const endTour = () => { try { localStorage.setItem(TOUR_KEY, "1"); } catch { /* 저장소를 못 쓰면 다음에 또 보여요 */ } if (tour) { setStep(tour.step || cur); setUiRaw(tour.ui || {}); } setTour(null); };
@@ -193,9 +194,14 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
           </div>
           {startIso && endDate && <div className="prog" title={`학기 ${pct}% 지남`}><span>{md(startIso)}</span><i><u style={{ width: `${Math.max(2, pct)}%` }} /></i><span>{md(endDate)} 마지막 수업</span></div>}
         </div>
-        <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
+        {compact && flowOpen && <div className="kpa-current-step">
+          <b>{STEPS.find(([key]) => key === cur)?.[1]} 안내</b>
+          {startIso && endDate && <span>{md(startIso)} – {md(endDate)} · 학기 진행률 {pct}%</span>}
+          <p>{STEP_HINT[cur](linkRate)}</p>
+        </div>}
+        <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} title={note} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
       </section>; })()}
-    {flowOpen && <FlowGuide cur={cur} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
+    {flowOpen && <FlowGuide cur={cur} steps={STEPS} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
     {prev && <div className="kpa-back"><button type="button" data-kdn-bare onClick={back} title="바로 전에 보던 화면으로 돌아가요"><ArrowLeft size={15} /> 이전 화면<span>{placeOf(prev)}</span></button></div>}
     <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
@@ -346,13 +352,14 @@ const STEP_HINT = {
   book: r => `학기 중 예방지도 출석부를 만들어요. 예방지도에 참여한 시수는 추가학습 시수(학점 × 3)의 ${r}%까지 추가학습에 참여한 것으로 인정돼요.`,
   plan: () => "과목 대표 교사 한 분이 학교 양식대로 과목별 추가학습 계획(학점 × 3시수)을 적고 한글 파일로 받아요. 담당교사 성명은 모두 적어요.",
 };
-function FlowGuide({ cur, linkRate, setRate, onClose }) {
+function FlowGuide({ cur, steps, linkRate, setRate, onClose }) {
+  const position = key => steps.findIndex(([id]) => id === key) + 1;
   const ex = Math.floor((12 * linkRate) / 100);
-  const stage = cur === "book" ? 0 : cur === "upload" ? -1 : 1;
+  const stage = { book: 0, status: 1, sort: 1, attend: 1, plan: 2 }[cur] ?? -1;
   const lanes = [
-    { n: 1, when: "학기 중", title: "예방지도", tone: "g", here: "4단계에서", rows: [["대상", <>미도달 <u>예상</u> 학생 (희망·동의)</>], ["방법", "정서지원(교수부 프로그램) · 보충과제 · 온라인 콘텐츠"], ["기록", "예방지도 출석부"]] },
-    { n: 2, when: "학기 말", title: "이수 판정", tone: "b", here: "2·3단계에서", rows: [["출석률", "수업 출석 ≥ 학점 × 16회의 2/3 (출석인정 결석 포함)"], ["성취율", "40% 이상"], ["미리 보기", "이 탭에서 날마다 다시 계산"]] },
-    { n: 3, when: "학기 말 ~ 다음 학기 전", title: "보충지도 · 추가학습", tone: "o", here: "", rows: [["보충지도", "성취율 40% 미달"], ["추가학습", "출석률 2/3 미달"], ["운영", "학점 × 3시수, 그중 2/3 이상 참여하면 이수"]] },
+    { n: 1, when: "학기 중", title: "예방지도", tone: "g", here: `${position("book")}단계에서`, rows: [["대상", <>미도달 <u>예상</u> 학생 (희망·동의)</>], ["방법", "정서지원(교수부 프로그램) · 보충과제 · 온라인 콘텐츠"], ["기록", "예방지도 출석부"]] },
+    { n: 2, when: "학기 말", title: "이수 판정", tone: "b", here: `${position("status")}~${position("attend")}단계에서`, rows: [["출석률", "수업 출석 ≥ 학점 × 16회의 2/3 (출석인정 결석 포함)"], ["성취율", "40% 이상"], ["미리 보기", "이 탭에서 날마다 다시 계산"]] },
+    { n: 3, when: "학기 말 ~ 다음 학기 전", title: "보충지도 · 추가학습", tone: "o", here: `${position("plan")}단계에서`, rows: [["보충지도", "성취율 40% 미달"], ["추가학습", "출석률 2/3 미달"], ["운영", "학점 × 3시수, 그중 2/3 이상 참여하면 이수"]] },
   ];
   return <section className="kpa-flow" aria-label="최성보 흐름">
     <header><b>한눈에 보는 흐름</b><span className="src">교육부 지침 기준</span><button type="button" data-kdn-bare className="kpa-x" onClick={onClose}><X size={14} /> 접기</button></header>
@@ -565,12 +572,13 @@ function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav
       </tr>)}
     </tbody>)}
   </table>;
-  const matrixTable = matrix && <table><thead><tr><th>과목</th>{rooms.map(c=><th key={c}>{c}반</th>)}<th>합계</th></tr></thead>
-        <tbody>{subjects.map(s=><tr key={s}><th>{s}</th>{rooms.map(c=>{
+  const matrixTable = matrix && <table className="ln-room-grid" style={{"--room-count":rooms.length}} aria-label="과목·학급별 출결 확인 건수">
+        <thead><tr><th scope="col">과목</th>{rooms.map(c=><th scope="col" key={c}>{c}반</th>)}<th scope="col">합계</th></tr></thead>
+        <tbody>{subjects.map(s=><tr key={s}><th scope="row">{s}</th>{rooms.map(c=>{
           const list = grouped.get(s+"|"+c);
           return <td key={c}>{list && <button type="button" aria-label={s+" "+c+"반 "+list.length+"명"} aria-pressed={current?.subject===s && current.cls===c} data-level={Math.min(3,list.length)} onClick={()=>setPick({subject:s,cls:c})}>{list.length}</button>}</td>;
         })}<th>{active.filter(r=>r.subject===s).length}</th></tr>)}
-          <tr><th>합계</th>{rooms.map(c=><th key={c}>{active.filter(r=>r.cls===c).length}</th>)}<th>{active.length}</th></tr>
+          <tr><th scope="row">합계</th>{rooms.map(c=><th key={c}>{active.filter(r=>r.cls===c).length}</th>)}<th>{active.length}</th></tr>
         </tbody></table>;
   return <div className="ln-attendance" key={matrix?"matrix":"list"}>
     <MinimumPrint>{()=><>

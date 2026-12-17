@@ -227,14 +227,34 @@
       & .kdn-admin-steps button small {display:none!important}
     }
     @media (max-width:760px) {
-      padding-inline:10px!important;
+      /* 모바일에서는 공통 본문의 24px 여백과 관리자 패딩을 한 번만 적용한다. */
+      width:100%!important;max-width:none!important;margin:0!important;
+      padding:2px clamp(10px,3vw,16px) 0!important;
       & .kdr-hide-wide {display:none!important}
-      & .admin-scope-sticky {position:static!important;gap:5px!important}
-      & .admin-scope-sticky>div:first-child {flex-basis:100%;margin-bottom:3px}
-      & .admin-scope-sticky .kd-scope {gap:3px!important}
-      & .admin-scope-sticky .kd-scope-btn {padding-inline:6px!important}
-      & .kdn-admin-layout .kdn-admin-nav {padding:5px!important;margin:0!important;max-width:100%}
+      & .admin-scope-sticky {
+        position:static!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;
+        gap:6px!important;padding:0!important;margin:0 0 8px!important;align-items:center;
+      }
+      & .admin-scope-sticky>div:first-child b {font-size:clamp(17px,5vw,21px)!important;line-height:1.25;word-break:keep-all}
+      & .admin-scope-sticky .kd-scope {gap:4px!important}
+      & .admin-scope-sticky .kd-scope-btn {padding-inline:clamp(4px,calc(3vw - 6px),9px)!important;min-height:34px}
+      @media(max-width:460px) {
+        & .admin-scope-sticky .kd-scope-row {gap:1px!important;padding:2px!important}
+        & .admin-scope-sticky .kd-scope-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      }
+      & .kdn-admin-layout .kdn-admin-nav {padding:4px!important;margin:0!important;max-width:100%;scroll-padding-inline:8px}
       & .kdn-admin-layout>.kdn-admin-nav>button {min-height:36px;padding:0 9px!important}
+      & :is([data-ln-admin=home],[data-ln-admin=academicCalendar]) .kdhx {margin:0!important}
+      & :is([data-ln-admin=home],[data-ln-admin=academicCalendar]) .kdhx .hero {padding:12px 14px!important;gap:10px}
+      & :is([data-ln-admin=home],[data-ln-admin=academicCalendar]) .kdhx .tx {gap:4px;max-width:none;min-width:0}
+      & :is([data-ln-admin=home],[data-ln-admin=academicCalendar]) .kdhx .body {padding:8px!important}
+      & :is([data-ln-admin=home],[data-ln-admin=academicCalendar]) .kdhx .stats>div {padding-block:6px!important}
+      & .kdn-ah .kdhx .stats b {line-height:1.25!important;font-size:18px!important}
+      & .kdn-ah .kdhx .stats small {font-size:12px!important}
+      & [data-ln-admin=accounts] .staff-desk .staff-roster button.staff-row {
+        border-radius:0!important;border:0!important;border-bottom:1px solid #dce5eb!important;min-height:40px;
+      }
+      & [data-ln-admin=accounts] .staff-desk .staff-roster button.staff-row[aria-pressed=true] {box-shadow:inset 3px 0 0 var(--adm-green)}
       & [data-ln-admin=academicCalendar] .kda-ev {display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px!important}
       & [data-ln-admin=academicCalendar] .kda-ev input[type=date] {width:100%!important;font-size:13px!important}
       & [data-ln-admin=academicCalendar] .kda-ev input:not([type=date]) {grid-column:1/3}
@@ -427,7 +447,9 @@
       & .ln-popup-preview .ln-dialog h2 {font-size:19px}
       & .ln-day-label :is(span,strong) {display:none}
       & .ln-day-label small {display:block;font-size:12px!important}
-      & .ln-academic-month header button {padding-inline:6px!important}
+      & .ln-academic-month header button {padding-inline:7px!important;min-width:36px}
+      & .ln-academic-month tbody td {height:clamp(36px,5.3dvh,52px);padding:3px 1px!important}
+      & .ln-academic-month .ln-day-label {margin-top:1px;padding:1px}
     }
   }
 }

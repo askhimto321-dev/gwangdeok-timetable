@@ -1,5 +1,5 @@
 // 성적 산출 화면 찍기(가짜 자료만, 바깥 주소는 막아요). 먼저: bash tools/harness/setup.sh && npx vite --config harness.config.js (포트 5174)
-// 쓰는 법: ZONE="성적 산출" node tools/harness/grade.mjs <저장폴더> light|dark
+// 쓰는 법: ZONE="성적 산출" node tools/harness/grade.mjs <저장폴더> light-new|dark
 //   LOOK=dashboard|list|lookup|classes  결과 보기 방식      CLICKS="3결과|…"  차례로 누를 버튼·탭 이름(앞부분)
 //   SORT=class  정렬 고르기,  PICK=<선택자> 누르기,  SEL=<선택자> 그 위치로 스크롤,  COLS=1 표 칸 너비 출력
 //   W=1366 H=900 화면 크기,  NAME=파일이름,  CSS=덧입힐 css 파일(시안 비교),  FULL=1 전체 페이지
@@ -9,7 +9,7 @@ import { chromium } from "/opt/node22/lib/node_modules/playwright/index.mjs";
 import fs from "node:fs";
 
 const OUT = (process.argv[2] || "./shots").replace(/\/?$/, "/");
-const MODE = process.argv[3] || "dark";
+const MODE = process.argv[3] === "light" ? "light-new" : process.argv[3] || "dark";
 fs.mkdirSync(OUT, { recursive: true });
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: +(process.env.W || 1366), height: +(process.env.H || 800) } });

@@ -306,7 +306,9 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   return <div className="minimum-achievement minimum-dashboard-print-area" style={ui.root}>
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
-      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:compact&&view==="matrix"?"과목별 현황":compact&&view==="plan"?"추가학습 계획서":"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>학급별·과목별 주의 대상과 미도달 학생을 확인합니다.</p></div>
+      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:compact&&view==="matrix"?"과목별 현황":compact&&view==="plan"?"추가학습 계획서":"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>{panelMode === "prevent" && view === "plan" ? "과목별 차시와 담당 교사를 입력하고 계획서를 한글 파일로 받습니다."
+        : panelMode === "data" ? "과목별 성적과 출결 자료를 확인하고 관리합니다."
+        : "학급별·과목별 주의 대상과 미도달 학생을 확인합니다."}</p></div>
       <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button>{panelMode==="status"&&(!isNewUi()||minPage==="detail")&&<button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button>}</div>
     </header>
     {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[
@@ -427,7 +429,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         const max=Math.max(1,...subs.flatMap(([ws])=>cls.map(c=>{const v=cell(ws,c);return v.fail+v.risk})));
         return <section className={`kdm-heat no-minimum-dashboard-print${mOff("overview")}`} aria-label="과목·반별 주의·미도달">
           <div className="hd"><b>어디가 급한가요</b><span className="lg"><i className="f"/>미도달<i className="r"/>주의 · 진할수록 많아요</span></div>
-          <div className="tw"><table><thead><tr><th scope="col">과목</th>{cls.map(c=><th key={c} scope="col">{c}반</th>)}<th scope="col">합계</th></tr></thead>
+          <div className="tw"><table className="ln-room-grid" style={{"--room-count":cls.length}}><thead><tr><th scope="col">과목</th>{cls.map(c=><th key={c} scope="col">{c}반</th>)}<th scope="col">합계</th></tr></thead>
             <tbody>{subs.map(([ws,name])=>{let tf=0,tr=0;return <tr key={ws}><th scope="row">{name}</th>{cls.map(c=>{const v=cell(ws,c);tf+=v.fail;tr+=v.risk;const n=v.fail+v.risk;return <td key={c}>{n?<button type="button" className={v.fail?"f":"r"} style={{"--a":(0.14+0.41*n/max).toFixed(2)}} title={`${name} ${c}반 · 미도달 ${v.fail} · 주의 ${v.risk}`} onClick={()=>{setSubjectFilter(ws);setClassFilter(String(c));setStatusFilter("attention");setMinPage?.("detail")}}>{v.fail?<b>{v.fail}</b>:null}{v.risk?<em>{v.risk}</em>:null}</button>:<span className="z">·</span>}</td>})}<td className="sum"><b>{tf}</b> · {tr}</td></tr>})}</tbody></table></div>
         </section>})()}
       {!!attentionRows.length&&<section className={`minimum-attention-panel${mOff("overview")}`} style={ui.attentionPanel}>
@@ -461,7 +463,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
           </>}</MinimumPrint>}
           <div className="kmd-sum"><div><small>과목</small><b>{subjectsList.length}</b></div><div><small>판정</small><b>{all.total}</b></div><div className="r"><small>도달</small><b>{all.reached}</b></div><div className="c"><small>확인</small><b>{all.check}</b></div><div className="k"><small>주의</small><b>{all.risk}</b></div><div className="f"><small>미도달</small><b>{all.fail}</b></div>
             <p className="kmd-leg"><i className="r"/>도달<i className="c"/>확인<i className="k"/>주의<i className="f"/>미도달</p></div>
-          {managedGroups.length>0&&<div className="kmd-tw"><table className="kmd-t"><thead><tr><th>과목</th>{cols.map(c=><th key={c}>{c?`${c}반`:"미확인"}</th>)}<th className="tot">합계</th></tr></thead>
+          {managedGroups.length>0&&<div className="kmd-tw"><table className="kmd-t ln-room-grid" style={{"--room-count":cols.length}}><thead><tr><th>과목</th>{cols.map(c=><th key={c}>{c?`${c}반`:"미확인"}</th>)}<th className="tot">합계</th></tr></thead>
             <tbody>{subjectsList.map(sj=>{const row=cols.map(c=>byKey[`${sj.id}|${c}`]);const t=sum(row);return <tr key={sj.id}><th scope="row">{sj.subject}</th>{row.map((g,i)=>cell(g,cols[i]))}<td className={`tot${t.fail?" is-fail":t.risk?" is-risk":""}`}><b>{t.total}</b>{(t.fail||t.risk)?<small>{t.fail?<em className="f">미도달 {t.fail}</em>:null}{t.risk?<em className="k">주의 {t.risk}</em>:null}</small>:null}</td></tr>;})}</tbody>
           </table></div>}
         </>;})():<div style={ui.dataGrid}>{managedGroups.map(group=><article key={`${group.workspaceId}-${group.classNumber}`} style={ui.dataCard}><div><b>{group.subject}</b><span>{group.classNumber?`${group.classNumber}반`:"학급 미확인"}</span></div><strong>{group.total}명</strong><div><span>주의 {group.risk||0}</span><span>미도달 {group.fail||0}</span><span>확인 {group.check||0}</span><span>도달 {group.reached||0}</span></div></article>)}</div>}

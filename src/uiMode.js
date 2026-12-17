@@ -1,4 +1,4 @@
-/* 화면 모드(다크 / 라이트 / 라이트(NEW)) 선택과 색 변환 엔진.
+/* 화면 모드(라이트(NEW) / 다크) 선택과 색 변환 엔진.
 
    이 앱의 색은 대부분 컴포넌트마다 인라인 style 객체에 직접 적힌 hex 값(4천 개 이상)이라
    화면을 하나씩 고치는 대신, 색이 쓰이는 "역할"(배경 · 글자 · 테두리 · 그래픽)을 보고
@@ -9,7 +9,6 @@
 
 // 모드는 같은 브라우저에서 로그인 전후에 공통으로 사용합니다.
 export const UI_MODES = [
-  { key: "light", label: "라이트 모드", short: "라이트" },
   { key: "light-new", label: "라이트(NEW)", short: "라이트(NEW)" },
   { key: "dark", label: "다크 모드", short: "다크" },
 ];
@@ -30,7 +29,7 @@ function readStoredMode() {
     const storage = globalThis.localStorage;
     if (!storage) return DEFAULT_UI_MODE;
     // 이전 버전이 저장한 라이트·다크도 최초 한 번만 전환합니다.
-    // 이후 직접 선택한 모드는 다음 로그인과 배포에서도 유지합니다.
+    // 지원 중인 선택은 그대로 유지합니다. 구 라이트로 다시 바꿨던 기기도 새 화면으로 옮깁니다.
     if (storage.getItem(DEFAULT_MIGRATION_KEY) === DEFAULT_UI_MODE) {
       const value = storage.getItem(STORAGE_KEY);
       if (UI_MODES.some(mode => mode.key === value)) return value;
@@ -6426,10 +6425,10 @@ const SHARED_NEW_CSS = `
 export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "") {
   if (typeof document === "undefined") return;
   // 새 모드에서도 기존 밝은 바탕용 대비와 인쇄 규칙을 공유합니다.
-  const isLightNew = selection === "light-new";
+  const isLightNew = selection === "light-new" || selection === "light";
   const mode = isLightNew ? "light" : selection;
   document.documentElement.dataset.kdUi = mode;
-  if (isLightNew) document.documentElement.dataset.kdTheme = selection;
+  if (isLightNew) document.documentElement.dataset.kdTheme = "light-new";
   else delete document.documentElement.dataset.kdTheme;
   if (mode === "classic") return;
   if (!document.getElementById("kd-ui-mode-base")) {
