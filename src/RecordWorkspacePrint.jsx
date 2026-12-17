@@ -1,5 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { rawColors } from "./uiMode.js";
 
 // Print a document owned by the mounted workspace. Keep controls, dialogs, and
 // other students' records out of the selected student's printed comparison.
@@ -19,7 +20,7 @@ export default function RecordWorkspacePrint({ title, subtitle, children }) {
     return () => observer.disconnect();
   }, []);
   return <><span hidden ref={anchor} />{active && createPortal(<section className="kdrw-paper">
-    <style>{PRINT_CSS}</style>
+    {rawColors(() => <style>{PRINT_CSS}</style>)}
     <header><div><small>KDTIME</small><h1>{title}</h1></div><b>{subtitle}</b></header>
     {children}
   </section>, document.body)}</>;
@@ -31,7 +32,7 @@ const PRINT_CSS = `
 @media print{
   html:has(body>.kdrw-paper),body:has(>.kdrw-paper){margin:0!important;padding:0!important;height:auto!important;overflow:visible!important;background:white!important}
   body:has(>.kdrw-paper)>:not(.kdrw-paper){display:none!important}
-  body>.kdrw-paper{display:block!important;page:kdRecordDocument;background:white;color:#132c40;font:10pt/1.45 "Pretendard","Noto Sans CJK KR",sans-serif;font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body>.kdrw-paper{--kdn-ink:#132c40;display:block!important;page:kdRecordDocument;background:white;color:var(--kdn-ink);font:10pt/1.45 "Pretendard","Noto Sans CJK KR",sans-serif;font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .kdrw-paper *{box-sizing:border-box}
   .kdrw-paper header{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:3mm;border-bottom:2px solid #163746;margin-bottom:4mm}
   .kdrw-paper header div{display:flex;align-items:baseline;gap:4mm}
@@ -41,7 +42,7 @@ const PRINT_CSS = `
   .kdrw-paper table{width:100%;border-collapse:collapse;table-layout:fixed}
   .kdrw-paper thead{display:table-header-group}
   .kdrw-paper tr,.kdrw-paper tbody.group{break-inside:avoid}
-  .kdrw-paper :is(th,td){padding:2mm;border:1px solid #96aebc;text-align:center;vertical-align:middle;overflow-wrap:anywhere;word-break:keep-all}
+  .kdrw-paper :is(th,td){padding:2mm;border:1px solid #96aebc;text-align:center;vertical-align:middle;overflow-wrap:anywhere;word-break:keep-all;box-shadow:none!important}
   .kdrw-paper th{font-weight:700;background:#e5eef3}
   .kdrw-paper tbody:nth-child(even) .first{background:#f2f6f8}
   .kdrw-paper th.cert{background:#dff3eb;color:#00543f}

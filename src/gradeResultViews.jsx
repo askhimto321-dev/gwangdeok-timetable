@@ -93,7 +93,8 @@ export function ResultDistribution({ onGrade, rows = [], scoreOf, maxScore = 100
   const points = React.useMemo(() => rows.map(row => ({ row, score: scoreOf(row) })).filter(point => Number.isFinite(point.score)), [rows, scoreOf]);
   const [hover, setHover] = React.useState(null);
   if (!points.length) return <div className="kdn-gr-empty">점수가 있는 학생이 없습니다.</div>;
-  const compact = getUiMode() === "light-new";
+  // 두 테마에서 등급컷을 축 위에 겹쳐 쓰지 않고 같은 등급별 범례로 제공한다.
+  const compact = ["light-new", "dark"].includes(getUiMode());
   const maximum = Number(maxScore) > 0 ? Number(maxScore) : 100;
   const low = Math.max(0, Math.min(maximum - 10, Math.floor(Math.min(...points.map(p => p.score)) / 10) * 10));
   const high = Math.min(maximum, Math.max(low + 10, Math.ceil(Math.max(...points.map(p => p.score)) / 10) * 10));
@@ -273,7 +274,9 @@ const classCompareStyles = `
 `;
 
 export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100, gradeSystem = 5, written = [], combined = false, title = "" }) {
-  const lightNew = getUiMode() === "light-new";
+  const mode = getUiMode();
+  const lightNew = mode === "light-new";
+  const separateMean = lightNew || mode === "dark";
   const [sortKey, setSortKey] = React.useState("mean");
   const stats = React.useMemo(() => classStatsOf(rows, scoreOf, gradeSystem), [rows, scoreOf, gradeSystem]);
   if (stats.length < 2) return <div className="kdn-gr-empty">반이 2개 이상일 때 반별 비교를 볼 수 있습니다.</div>;
@@ -298,11 +301,11 @@ export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100
     </div>
     {/* 반별 평균 막대(0점 기준, 값은 막대 끝에) + 등급 구성 100% 막대. 세부 통계는 아래 표에서 봅니다. */}
     <div className="kdn-gr-cls-chart">
-      <div className="kdn-gr-cls-colhead"><span>{lightNew && "평균 순위 · 반 · 인원"}</span><span>{lightNew ? <>평균<small> 점수 (점선은 전체 평균)</small></> : <>평균 점수 <small>(점선 = 전체 평균 {fmt(overall, 1)})</small></>}</span><span>{lightNew ? "평균차" : "전체 대비"}</span><span className="kdn-gr-gcells is-head" style={{ "--gn": gradeSystem }}>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <em key={index} style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{index + 1}<span>등급</span></em>))}</span></div>
+      <div className="kdn-gr-cls-colhead"><span>{separateMean && "평균 순위 · 반 · 인원"}</span><span>{separateMean ? <>평균<small> 점수 (점선은 전체 평균)</small></> : <>평균 점수 <small>(점선 = 전체 평균 {fmt(overall, 1)})</small></>}</span><span>{separateMean ? "평균차" : "전체 대비"}</span><span className="kdn-gr-gcells is-head" style={{ "--gn": gradeSystem }}>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <em key={index} style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{index + 1}<span>등급</span></em>))}</span></div>
       {ordered.map(stat => { const rank = rankOf.get(stat.classNo); const gap = stat.mean - overall; return <div key={stat.classNo} className={`kdn-gr-cls-row${rank <= 3 ? " is-top" : ""}`}>
         <div className="lbl"><span className={`rk${rank <= 3 ? " top" : ""}`}>{rank}</span>{stat.classNo === "?" ? <b>미지정</b> :
           <button className="tg-open-group" data-kdn-bare type="button" aria-label={`${stat.classNo}반 학생 목록 열기`} onClick={() => onClass(stat.classNo)}>{stat.classNo}반</button>}<small>{stat.n}명</small></div>
-        {lightNew ? <div className="class-mean">
+        {separateMean ? <div className="class-mean">
           <div className="bartrack" aria-hidden="true">
             <i className="avgline" style={{left:`${overall / barMax * 100}%`}}/>
             <span className="bar" style={{width:`${stat.mean / barMax * 100}%`}}/>

@@ -1,4 +1,5 @@
 @import "./opsTabs.css";
+@import "./navigation.css";
 
 /* 업무 종류가 바뀌어도 선택 가능한 범위와 현재 위치를 구분할 수 있게 한다. */
 html[data-kd-theme="light-new"] {
@@ -88,11 +89,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body {
     & .krw-pane-hd b {overflow-wrap:anywhere}
   }
 
-  /* 주 메뉴와 세로 탐색은 행 전체를 두르지 않고 인접한 항목 사이만 구분한다. */
-  & .kdn-top-nav .kdn-nav-tabs>button+button {
-    background-image:linear-gradient(var(--kdn-line),var(--kdn-line))!important;
-    background-size:1px 17px!important;background-position:left center!important;background-repeat:no-repeat!important;
-  }
+  /* 세로 탐색은 인접한 항목 사이만 구분한다. */
   & .kdr-rail .kdr-group .kdr-item+.kdr-item:not([aria-current=page]) {border-top:1px solid #ffffff18}
   & .kdr-rail .kdr-sel select {border:1px solid #677577!important}
   & .kdr-rail .kdr-item[aria-current=page] {box-shadow:inset 3px 0 currentColor}

@@ -287,7 +287,14 @@ html:root[data-kd-ui="dark"] body .kdn-app .kdr-page .krw:is(.krw-writing,[data-
   & .krw-search-position {display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:100%}
   & .krw-search-position .krw-find {min-width:0;max-width:100%;width:158px}
   & .krw-search-position .krw-find input {min-width:0;width:100%}
-  & .krw-menus .krw-menu-pop {background:var(--rw-paper);color:var(--rw-ink)}
+  & .krw-menus .krw-menu-pop {
+    background:var(--rw-paper);color:var(--rw-ink);border-color:var(--rw-edge);border-radius:10px;
+    min-width:min(252px,94vw);max-height:60dvh;overflow:auto;gap:4px;
+    & .one {border:1px solid var(--rw-line);background:var(--rw-field);color:var(--rw-ink);min-height:38px}
+    & .one:is(:hover,:focus-visible) {border-color:var(--rw-accent);color:var(--rw-accent);background:var(--rw-pale)}
+    & small {color:var(--rw-dim);font-size:13px;padding:4px;line-height:1.5}
+  }
+  & .krw-menus .krw-menu>button[aria-expanded=true] {border-color:var(--rw-accent);background:var(--rw-pale);color:var(--rw-accent)}
   & .krw-opts .krw-compare {background:var(--rw-alert);color:var(--rw-warn)}
   & .krw-acts {grid-template-columns:minmax(0,1fr);min-width:0}
   & .krw-acts :is(.add,.chip,.hd select) {max-width:100%;min-width:0}

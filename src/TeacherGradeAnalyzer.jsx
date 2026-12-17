@@ -1,6 +1,7 @@
 import { studentDraft, scoreEntryIssue } from "./teacherScoreEntry.js";
 import "./teacherScoreEntry.css";
 import "./teacherResults.css";
+import "./gradePrint.css";
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { subjectToken, officialSubjectName, curriculumSubjects, curriculumApplies } from "./curriculum.js";
 import { inferSubjectType } from "./gradeEngine.js";
@@ -1858,8 +1859,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     activeView === "forecast" ? "예상 결과를 인쇄해요. 학생별 예상 보기를 펼치면 표도 함께 인쇄해요" :
     "인쇄할 항목을 골라 인쇄하거나 PDF로 저장해요";
 
-  const printButton = (inResults = false) => <button type="button"
-    className={`no-minimum-print tg-print-now${inResults ? " kdn-rs-print" : ""}`}
+  const printButton = <button type="button" className="no-minimum-print tg-print-now"
+    style={lightNew ? undefined : ui.lightButton}
+    aria-haspopup={!printingData && !preparing && !["minimum", "forecast"].includes(activeView) ? "dialog" : undefined}
     disabled={!printable}
     onClick={printActive} title={printable ? printHint : "인쇄할 평가 자료가 없습니다"}>
     <Printer size={16} aria-hidden="true" /> PDF/인쇄
@@ -1992,10 +1994,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>
           {!newUi && <button type="button" className="is-primary" style={ui.publishButton} onClick={publishWorkspace} disabled={!context || !canEditCurrentSubject}><Check size={15} /> 학교 공동 저장</button>}
           <button type="button" style={ui.lightButton} onClick={exportWorkbook}><Download size={15} /> 결과 엑셀</button>
-          {newUi && !lightNew && <button type="button" style={ui.lightButton} disabled={!printable} title={printable ? printHint : "인쇄할 평가 자료가 없습니다"} onClick={printActive}><Printer size={15} /> 인쇄·PDF</button>}
+          {newUi && !lightNew && printButton}
           <span className="kgr-act-sep" aria-hidden="true" /><button type="button" className="kgr-danger" style={{ ...ui.lightButton, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>
         </div>
-        {lightNew && (preparing || panelMode === "data") && printButton()}
+        {lightNew && printButton}
       </div>
 
       {!newUi && moduleTabs}
@@ -2240,7 +2242,6 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               </button>
             ))}
           </div>}
-          {lightNew ? printButton(true) : <button type="button" className="no-minimum-print kdn-rs-print" onClick={printActive} title={printHint}><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button>}
         </div> : <div style={ui.resultTabs}>
           {sortedWritten.map(item => <button key={item.id} type="button" onClick={() => setActiveView(item.id)} style={{ ...ui.resultTab, ...(activeView === item.id ? ui.resultTabActive : {}) }}>{item.title}</button>)}
           <button type="button" onClick={() => setActiveView("combined")} style={{ ...ui.resultTab, ...(activeView === "combined" ? ui.resultTabActive : {}) }}>학기말 성적</button>

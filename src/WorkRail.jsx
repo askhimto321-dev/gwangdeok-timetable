@@ -34,7 +34,10 @@ function useRailTop() {
     const root = document.documentElement;
     const update = () => {
       const nav = document.querySelector(".kdn-top-nav");
-      const bottom = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 68;
+      // getBoundingClientRect에는 큰 글자 보기의 #root 배율이 반영돼 있다.
+      const rect = nav?.getBoundingClientRect();
+      const scale = nav?.currentCSSZoom || (rect?.height && nav.offsetHeight ? rect.height / nav.offsetHeight : 1);
+      const bottom = rect ? Math.max(0, rect.bottom / scale) : 68;
       root.style.setProperty("--kdr-top", `${Math.round(bottom)}px`);
     };
     update();
