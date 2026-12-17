@@ -1,0 +1,73 @@
+/* 인쇄 설정 화면에만 적용한다. 출력 문서의 용지와 색은 gradePrint.jsx에서 지정한다. */
+@media screen {
+  html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer .teacher-grade-hero .tg-print-now {
+    border-color:var(--kdn-accent)!important;
+    background:var(--kdn-accent-soft)!important;
+    color:var(--kdn-accent)!important;
+    white-space:nowrap;
+    &:hover:not(:disabled) {background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important}
+  }
+  @media (max-width:540px) {
+    html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer .teacher-grade-hero-actions:has(.tg-print-now) {
+      display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;
+      & .kgr-act-sep {display:none}
+      & button {justify-content:center;padding-inline:6px!important}
+    }
+  }
+
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer .kpd-back {
+    /* 짧은 화면에서도 제목과 실행 버튼은 남고 선택 항목만 스크롤된다. */
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+    padding:12px;
+    & .kpd {
+      display:flex;flex-direction:column;
+      width:min(448px,100%);max-height:100%;overflow:hidden;
+      border:1px solid var(--kdn-control-line);
+      background:var(--kdn-surface)!important;color:var(--kdn-ink)!important;
+    }
+    & :is(.kpd-head,.kpd-foot) {
+      flex:none;background:var(--kdn-surface)!important;border-color:var(--kdn-line)!important;
+      padding:12px 16px;
+    }
+    & .kpd-head b svg {color:var(--kdn-accent)}
+    & .kpd-body {overflow-y:auto;overscroll-behavior:contain;min-height:0}
+    & .kpd-list {
+      grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr));
+      padding:14px 16px;gap:8px;
+    }
+    & .kpd-list label {
+      min-width:0;line-height:1.35;padding:6px 10px;gap:8px;font-size:14px;
+      border:1px solid var(--kdn-control-line)!important;
+      border-radius:8px;color:var(--kdn-ink);
+      &:has(:disabled) {color:var(--kdn-muted);cursor:default}
+      &.is-on {
+        background:color-mix(in srgb,var(--kdn-accent-soft) 60%,var(--kdn-surface))!important;
+        border-color:color-mix(in srgb,var(--kdn-accent) 46%,var(--kdn-line))!important;
+      }
+      &:hover:not(:has(:disabled)) {border-color:var(--kdn-accent)!important}
+      & input {flex:none;accent-color:var(--kdn-accent)}
+    }
+    & .kpd-scope {padding:0 16px 10px}
+    & .kpd-scope>span {min-width:60px}
+    & :is(.kpd-cancel,.kpd-scope button) {
+      background:var(--kdn-surface)!important;color:var(--kdn-ink)!important;
+      border-color:var(--kdn-control-line)!important;box-shadow:none!important;
+    }
+    & :is(.kpd-go,.kpd-scope button.is-on) {
+      background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important;
+      border-color:var(--kdn-accent)!important;
+    }
+    & .kpd-hint {margin:0 16px 14px;color:var(--kdn-muted);font-size:13px;word-break:keep-all}
+    & :is(button,input):focus-visible {outline:2px solid var(--kdn-accent);outline-offset:2px}
+    @media (max-width:400px) {
+      & .kpd-scope>span {flex-basis:100%}
+      & .kpd-foot button {padding-inline:10px}
+    }
+    @media (max-height:480px) {
+      & :is(.kpd-head,.kpd-foot) {padding-block:6px}
+      & .kpd-list {padding-block:10px;gap:5px}
+      & .kpd-list label {min-height:36px}
+    }
+  }
+}

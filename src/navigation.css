@@ -1,0 +1,167 @@
+/* 상단 탐색은 업무 탭과 분리한다. 실제 높이는 WorkRail이 재서 고정 메뉴에 전달한다. */
+html[data-kd-font="large"] {--nav-zoom:1.08}
+html[data-kd-font="xlarge"] {--nav-zoom:1.16}
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data-kd-sec] {
+  --nav-space:clamp(22px,3.1vh,32px);
+  & >.kdn-top-nav {
+    & .kdn-nav-inner {container-type:inline-size}
+    & .kdn-brand-home {flex:none;cursor:pointer!important}
+    & .kdn-nav-actions {flex-wrap:nowrap!important}
+    & .kdn-nav-actions :is(button[aria-haspopup=menu],.kd-as-btn,button.kdp-today-trigger,.kdn-nav-find) {
+      justify-content:center;white-space:nowrap;box-sizing:border-box;
+    }
+    & button[aria-haspopup=menu][aria-expanded=true] {
+      border-color:var(--work-active)!important;background:var(--work-selected)!important;
+    }
+    & :is(.kdn-mode-wrap,.kdn-account-menu)>[role=menu] {
+      box-sizing:border-box;top:calc(100% + 12px)!important;
+      max-height:calc(100dvh / var(--nav-zoom,1) - 106px)!important;overflow-y:auto;overscroll-behavior:contain;
+      box-shadow:0 12px 28px #07142224,0 2px 6px #0714220d!important;
+    }
+    & .kdn-mode-wrap>[role=menu] {width:min(326px,100vw - 24px)!important;padding:11px!important}
+    & [role=menuitemradio] {
+      border:1px solid var(--work-edge)!important;border-radius:9px!important;
+    }
+    & [role=menuitemradio]+[role=menuitemradio] {margin-top:6px}
+    & [role=menuitemradio][aria-checked=true] {
+      border-color:var(--work-active)!important;background:var(--work-selected)!important;color:var(--work-active)!important;
+    }
+    & :is([role=menuitemradio],[role=menuitem]):hover {background:var(--kdn-surface-2)!important}
+    & .kdn-viewprefs .seg button {min-height:36px}
+  }
+  @media(min-width:761px) {
+    & >.kdn-top-nav {
+      & .kdn-nav-inner {
+        box-sizing:border-box;min-height:74px!important;padding-block:12px!important;
+        column-gap:clamp(20px,2vw,40px)!important;
+      }
+      & .kdn-nav-tabs {
+        align-items:center!important;gap:clamp(6px,.55vw,10px)!important;
+        flex-wrap:nowrap!important;min-width:0;overflow-x:auto;scrollbar-width:none;
+      }
+      & .kdn-nav-tabs>button {
+        flex:none;min-height:44px!important;line-height:1.32!important;
+        padding:10px clamp(12px,1vw,20px)!important;white-space:nowrap;
+        border:0!important;border-radius:9px!important;font-weight:720!important;
+      }
+      & .kdn-nav-tabs>button:hover {background:var(--kdn-surface-2)!important;color:var(--kdn-ink)!important}
+      & .kdn-nav-tabs>button[aria-current=page] {
+        color:var(--work-active)!important;background:var(--work-selected)!important;
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--work-active) 35%,transparent)!important;
+        font-weight:820!important;
+      }
+      & .kdn-nav-tabs>button:focus-visible {outline-offset:-3px}
+      & .kdn-nav-actions {gap:10px!important}
+      & .kdn-nav-actions .kdn-savestate {white-space:nowrap}
+      & .kdn-nav-actions .kdn-fab-btn {width:40px;height:40px;border-radius:10px}
+      & .kdn-nav-actions :is(button[aria-haspopup=menu],.kd-as-btn,button.kdp-today-trigger,.kdn-nav-find) {
+        min-height:40px!important;border-radius:10px!important;
+      }
+      & .kdn-nav-actions .kdn-mode-long {display:inline!important}
+    }
+    & >.ln-school-home {padding-top:var(--nav-space)!important}
+    & >.kdn-top-nav ~ :is(.kdr-page,.ln-tt-body) {padding-top:var(--nav-space)!important}
+    & >.kdn-top-nav ~ .kdn-work-bar {top:var(--kdr-top,75px)!important}
+    & >.kdn-top-nav ~ .kdn-work-bar>div {padding-block:10px!important}
+    & .kdr-rail .ln-rail-toggle {min-height:54px!important}
+    & .kdr-rail .kdr-group:first-of-type {padding-top:12px}
+  }
+  @media(min-width:1410px) {
+    & >.kdn-top-nav .kdn-nav-actions .kdn-nav-label {display:inline!important}
+  }
+  @media(min-width:1025px) and (max-width:1409px) {
+    & >.kdn-top-nav {
+      & .kdn-nav-inner {padding-inline:18px!important;column-gap:18px!important;min-height:70px!important}
+      & .kdn-nav-tabs {gap:6px!important}
+      & .kdn-nav-tabs>button {padding-inline:11px!important}
+      & .kdn-nav-actions {gap:8px!important}
+      & .kdn-nav-actions .kdn-nav-find span {display:none!important}
+    }
+  }
+  @media(min-width:1025px) and (max-width:1300px) {
+    & >.kdn-top-nav {
+      & .kdn-nav-clock-period, & .kdn-nav-clock-date {display:none}
+      & .kdn-nav-actions button[aria-haspopup=menu] {padding-inline:10px!important}
+      & .kdn-nav-tabs>button {font-size:14px!important}
+    }
+  }
+  @media(min-width:761px) and (max-width:1024px) {
+    & >.kdn-top-nav {
+      & .kdn-nav-inner {padding:10px 18px!important;row-gap:8px!important}
+      & .kdn-nav-tabs {gap:8px!important;border-top:1px solid var(--kdn-line);padding-top:8px}
+      & .kdn-nav-tabs>button {min-height:38px!important;padding:8px 16px!important}
+      & .kdn-nav-actions .kdn-nav-label {display:inline!important}
+    }
+  }
+  /* 보기 설정의 확대 배율과 저장 표시를 반영해 보조 설명부터 접는다. */
+  @media(min-width:1025px) {
+    @container (max-width:1499px) {
+      & >.kdn-top-nav .kdn-nav-actions .kdn-nav-find {min-width:40px!important}
+      & >.kdn-top-nav .kdn-nav-actions .kdn-nav-find :is(span,kbd) {display:none!important}
+    }
+    @container (max-width:1370px) {
+      & >.kdn-top-nav .kdn-nav-actions .kdn-nav-label,
+      & >.kdn-top-nav .kdn-nav-clock-period {display:none!important}
+      & >.kdn-top-nav .kdn-nav-tabs>button {padding-inline:11px!important}
+      & >.kdn-top-nav .kdn-nav-tabs {gap:6px!important}
+    }
+    @container (max-width:1260px) {
+      & >.kdn-top-nav .kdn-nav-clock-date {display:none!important}
+    }
+    @container (max-width:1110px) {
+      & >.kdn-top-nav .kdn-nav-actions .kd-as-btn {font-size:0!important;gap:0!important;padding-inline:9px!important}
+      & >.kdn-top-nav .kdn-nav-tabs>button {padding-inline:9px!important}
+    }
+    @container (max-width:965px) {
+      & >.kdn-top-nav .kdn-nav-actions .kdn-mode-long {display:none!important}
+    }
+    & >.kdn-top-nav .kdn-nav-actions:has(.kdn-savestate) {
+      & .kdn-nav-find {min-width:40px!important}
+      & :is(.kdn-nav-find span,.kdn-nav-find kbd,.kdn-nav-label) {display:none!important}
+    }
+  }
+  @container (max-width:1510px) {
+    & >.kdn-top-nav .kdn-nav-actions:has(.kdn-savestate) {
+      position:relative;padding-bottom:20px;
+      & .kdn-savestate {position:absolute;right:0;bottom:0;min-height:18px;white-space:nowrap}
+    }
+  }
+  @media(max-height:740px) and (min-width:761px) {
+    --nav-space:18px;
+    & >.kdn-top-nav .kdn-nav-inner {min-height:62px!important;padding-block:8px!important}
+  }
+  @media(max-width:760px) {
+    & >.kdn-top-nav {
+      & .kdn-nav-actions {gap:6px!important}
+      & .kdn-mode-wrap>[role=menu] {width:min(326px,100vw / var(--nav-zoom,1) - 28px)!important}
+      & .kdn-nav-inner {padding-inline:12px!important;min-height:66px!important}
+      & :is(.kdn-mode-wrap,.kdn-account-menu)>[role=menu] {top:calc(100% + 17px)!important}
+    }
+  }
+  @media(max-width:410px) {
+    & >.kdn-top-nav .kdn-nav-inner {padding-inline:8px!important}
+    & >.kdn-top-nav .kdn-nav-actions {gap:4px!important}
+  }
+}
+
+/* 그래파이트 화면은 본문 바깥에 이미 여백이 있다. 작은 기기에서도 홈을 남긴다. */
+@media(max-width:760px) {
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec]>.kdn-top-nav {
+    & .kdn-nav-inner {max-width:100%!important;padding-inline:9px!important;column-gap:6px!important;flex-wrap:nowrap!important}
+    & .kdn-brand-home>span:last-child {display:flex!important}
+  }
+}
+@media(max-width:375px) {
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec]>.kdn-top-nav .kdn-brand-home>span:first-child {display:none!important}
+}
+
+@media(max-width:480px) {
+  html:root[data-kd-font]:is([data-kd-font=large],[data-kd-font=xlarge]) .kdn-app[data-kd-sec]>.kdn-top-nav {
+    & .kdn-brand-home .ln-mark, & .kdn-brand-home>span:first-child {display:none!important}
+    @container (max-width:301px) {
+      & .kdn-brand-home>span:last-child {display:none!important}
+      & .kdn-brand-home .ln-mark {display:block!important}
+      & .kdn-brand-home>span:first-child {display:inline-flex!important}
+    }
+  }
+}

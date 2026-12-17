@@ -15,8 +15,8 @@
     & :is(.kdn-calc-steps,.kdn-rs-tabs,.kdn-rs-looks,.kdn-cc-seg,.fc-seg,.kdn-gr-cls-sort,.kdg-gtabs,.so-heading [role=group])>button:focus-visible {
       outline:2px solid var(--kdn-accent);outline-offset:1px;z-index:1;
     }
-    & .so-distribution .so-axis span:last-child {right:0}
-    & .so-distribution .so-axis span:first-child {left:0}
+    & .so-axis span:last-child {right:0!important}
+    & .so-axis span:first-child {left:0!important}
     & :is(.kdn-gr-cls-chart,.kdn-gr-cls-table,.kgr-side,.kdn-fc-list table,.teacher-grade-result-table) {font-variant-numeric:tabular-nums}
     & .kdn-gr-cls-row .lbl {white-space:nowrap}
     & .kdn-gr-cls-chart :is(.kdn-gr-cls-row,.kdn-gr-cls-colhead)>:last-child {
@@ -36,8 +36,109 @@
     & table.teacher-grade-result-table tbody :is(.class-cell,.student-id-cell,.rank-cell,.grade-cell) {white-space:nowrap!important}
     & table.teacher-grade-result-table tbody :is(.student-name-cell,.performance-score-cell) {border-right:1px solid var(--tg-divider)!important}
     & table.teacher-grade-result-table tbody tr:focus-within>td {background:var(--kdn-accent-soft)!important}
+    /* 통계는 카드 폭에 맞춰 정렬한다. 등급이 9개여도 머리글과 셀은 같은 열을 쓴다. */
+    & .kdn-gr-cls-chart {container:classes / inline-size;min-width:0}
+    & .kdn-gr-cls-colhead {text-align:center;word-break:keep-all}
+    & .kdn-gr-gcells.is-head em {white-space:nowrap}
+    & .kdn-gr-cls-row .gap {text-align:center;white-space:nowrap}
+    & .kdn-gr-cls-row .lbl {text-align:center}
+    @container classes (max-width:950px) {
+      & .kdn-gr-gcells.is-head:has(em:nth-child(6)) em span {display:none}
+      & .kdn-gr-gcells.is-head:has(em:nth-child(6))::before {content:"등급별 인원 (명)";grid-column:1/-1}
+    }
+    @container classes (max-width:690px) {
+      & .kdn-gr-cls-chart :is(.kdn-gr-cls-row,.kdn-gr-cls-colhead) {
+        grid-template-columns:110px minmax(0,1fr) 58px;gap:5px;padding:7px!important;
+      }
+      & .kdn-gr-cls-row .lbl {display:grid;grid-template-columns:24px 38px 1fr;gap:2px}
+      & .kdn-gr-cls-chart .kdn-gr-gcells {grid-column:1/-1;border:0!important;padding:0!important}
+      & .kdn-gr-cls-colhead small, & .kdn-gr-gcells.is-head em span {display:none}
+      & .kdn-gr-gcells.is-head::before {content:"등급별 인원 (명)";grid-column:1/-1}
+      & .kdn-gr-cls-row .class-mean {font-size:14px;text-align:center}
+      & .kdn-gr-cls-row .class-mean .bartrack {display:none}
+    }
+    /* 작은 화면에서도 같은 등급의 인원과 최저점을 하나의 열로 읽는다. */
+    & .kdn-gr-dist {container:distribution / inline-size}
+    @container distribution (max-width:580px) {
+      & .kdn-gr-dist-foot {grid-template-columns:repeat(2,minmax(0,1fr))}
+      & .kdn-gr-dist-foot .tip {grid-column:1/-1}
+    }
+    @container distribution (max-width:920px) {
+      & .tg-dist-key:has(>div:nth-child(6)) {grid-template-columns:repeat(9,minmax(0,1fr))}
+      & .tg-dist-key:has(>div:nth-child(6))>div {grid-template-columns:minmax(0,1fr);padding-inline:1px;word-break:keep-all}
+    }
+    @container distribution (max-width:540px) {
+      & .tg-dist-key:not(:has(>div:nth-child(6))) {grid-template-columns:repeat(5,minmax(0,1fr))}
+      & .tg-dist-key:not(:has(>div:nth-child(6)))>div {grid-template-columns:minmax(0,1fr);padding-inline:1px;word-break:keep-all}
+      & .tg-dist-key:has(>div:nth-child(6)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+      & .tg-dist-key:has(>div:nth-child(6))>div {grid-template-columns:auto auto}
+      & .tg-dist-key b {font-size:14px}
+      & .tg-dist-key small {font-size:12px}
+    }
+    & .kdn-gr-plot .hbar {container:score-bin / inline-size}
+    @container score-bin (max-width:21px) {
+      & .kdn-gr-plot .hbar:not(.is-on)>b {display:none}
+    }
+    & .kdn-gr-detail {container:score-detail / inline-size}
+    & .kgl .kdn-gr-detail .kdn-gr-part>span {white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+    @container score-detail (max-width:480px) {
+      & .kgl .kdn-gr-detail .kdn-gr-part {grid-template-columns:minmax(0,1fr) auto!important;gap:4px}
+      & .kgl .kdn-gr-detail .kdn-gr-part .bar {grid-column:1/-1;grid-row:2}
+      & .kgl .kdn-gr-detail-head {flex-wrap:wrap;gap:8px;padding:12px}
+      & .kgl .kdn-gr-detail-head>div {min-width:min(140px,100%);overflow-wrap:anywhere}
+      & .kgl .kdn-gr-detail>:not(.kdn-gr-detail-head) {margin-inline:12px}
+    }
   }
   html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer {
+    /* 분포도에서는 등급과 컷을 같은 범례로 묶고 평균선은 숫자 뒤로 보낸다. */
+    & .kdn-gr-dist {padding:16px;gap:12px;font-variant-numeric:tabular-nums}
+    & .tg-dist-title {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;color:var(--kdn-muted);font-size:14px}
+    & .tg-dist-title strong {font-size:18px;color:var(--kdn-ink)}
+    & .tg-dist-title b {margin-left:auto;color:#ffbe88}
+    & .tg-dist-title b::before {content:"";display:inline-block;width:20px;border-top:2px dashed;margin:0 6px 4px 0}
+    & .tg-dist-key {
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(min(94px,100%),1fr));
+      border:1px solid var(--kdn-line);border-radius:8px;overflow:hidden;
+    }
+    & .tg-dist-key>div {
+      display:grid;grid-template-columns:auto auto;align-items:center;text-align:center;gap:3px;
+      border-top:3px solid var(--grade);padding:6px 4px;background:var(--kdn-surface-2);
+      box-shadow:inset 1px 0 var(--kdn-line);color:var(--kdn-ink);font-size:14px;
+    }
+    & .tg-dist-key small {grid-column:1/-1;color:var(--kdn-muted);font-size:13px}
+    & .kdn-gr-plot.is-hist {margin:0!important}
+    & .kdn-gr-plot.is-hist .zone {background:linear-gradient(var(--tg-row-rule) 1px,transparent 1px) top/100% 25%;border-top:2px solid var(--zc)}
+    & .kdn-gr-plot.is-hist .cut {border-left:1px dashed var(--zc)}
+    & .kdn-gr-plot.is-hist .avg {bottom:26px!important;border-color:#ffbe88;box-shadow:0 0 0 1px var(--kdn-surface);background:var(--kdn-surface)}
+    & .kdn-gr-plot.is-hist .hbars {z-index:auto}
+    & .kdn-gr-plot.is-hist .hbar {filter:none!important}
+    & .kdn-gr-plot.is-hist .hbar>b {color:var(--kdn-ink);font-size:14px;z-index:4}
+    & .kdn-gr-plot.is-hist .axis span {color:var(--kdn-muted)}
+    & .kdn-gr-cls-chart {padding:0;gap:0;border-radius:10px}
+    & .kdn-gr-cls-chart :is(.kdn-gr-cls-colhead,.kdn-gr-cls-row) {gap:10px;padding:6px 10px!important}
+    & .kdn-gr-cls-colhead {background:var(--kdn-surface-2);color:var(--kdn-ink-soft)}
+    & .kdn-gr-cls-row .class-mean {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 46px;text-align:right}
+    & .kdn-gr-cls-row .class-mean .bartrack {height:14px!important}
+    & .kdn-gr-cls-row .bartrack .bar {padding:0;border-radius:4px;background:#7099b4!important}
+    & .kdn-gr-cls-row.is-top .bartrack .bar, & .kdn-gr-cls-chart .legend i.bar {background:var(--kdn-accent)!important}
+    & .kdn-gr-cls-chart .legend {padding:8px 10px}
+    & :is(.kdn-gr-cls-row,.kdn-gr-cls-table) .rk.top {
+      background:var(--kdn-accent-soft)!important;color:var(--kdn-accent)!important;box-shadow:none;
+    }
+    & .kdn-gr-cls-row .avgline {opacity:1;background:var(--kdn-surface);box-shadow:0 0 0 1px var(--kdn-surface)}
+    & .kdn-gr-cls-table th {white-space:nowrap}
+    & table.teacher-grade-result-table.is-written {min-width:670px!important}
+    & table.teacher-grade-result-table.is-written th.rank-head {width:104px!important}
+    & table.teacher-grade-result-table.is-written th.edit-head {width:56px!important}
+    @container classes (max-width:690px) {
+      & .kdn-gr-cls-row .class-mean {display:block;text-align:center}
+      & .kdn-gr-cls-chart .legend {display:none}
+    }
+    @media (max-width:540px) {
+      & .kdn-gr-dist {padding:9px}
+      & .kdn-gr-cls-sort {gap:4px}
+      & .kdn-gr-cls-sort button {padding-inline:7px}
+    }
     & .kdn-rs-head :is(.kdn-rs-tabs,.kdn-rs-looks) {
       border:1px solid var(--kdn-line)!important;background:var(--kdn-surface-2)!important;
       padding:3px!important;border-radius:9px!important;gap:2px!important;

@@ -103,16 +103,17 @@ function classComparison(list, cutoffs, mean, digits) {
     <tbody>${rows.join("")}</tbody></table></section>`;
 }
 
-// 여백은 문서 안(바깥 표의 좌우 안쪽 여백 + 쪽마다 되풀이되는 빈 머리·꼬리 줄)에 둡니다.
-// @page 여백에 맡기면 인쇄 창에서 여백을 '없음'으로 두었을 때 양옆이 종이 끝에 붙어 잘려요.
-const CSS = `@page{size:A4 portrait;margin:0}
+// 쪽 번호만 용지 여백에 두고, 여백 '없음'에서도 본문이 잘리지 않도록 표 안쪽 여백을 유지한다.
+const CSS = `@page{size:A4 portrait;margin:0 0 9mm;
+  @bottom-center{content:counter(page) " / " counter(pages);font:9pt sans-serif;color:#455e68;vertical-align:top}
+}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:#142e40;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:11pt;line-height:1.45}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:6px;margin-bottom:9px;border-bottom:2px solid #142e40}
 header h1{margin:0;font-size:16pt;font-weight:800;letter-spacing:-.01em}
 header p{margin:2px 0 0;font-size:10pt;color:#4e5968}
-header time{font-size:9.5pt;color:#6b7684;font-variant-numeric:tabular-nums}
+header time{font-size:9.5pt;color:#516674;font-variant-numeric:tabular-nums;white-space:nowrap}
 section{margin:0 0 7px;break-inside:avoid}
 section.long{break-inside:auto}section+section.long{break-before:page}
 section.long.continue{break-before:auto}
@@ -126,6 +127,13 @@ table.minimum{table-layout:fixed}table.minimum td,table.minimum th{padding:2.5px
 h2 small{font-size:9pt;color:#455e68;font-weight:500}.right{margin-left:auto}
 .tone tbody th,.class-grid tbody th{background:#f4f7f8}
 .tone,.kpi{table-layout:fixed}
+.tone .fraction{display:block;margin:3px 0 2px;background:#e4ecee;height:4px}
+.fraction i{display:block;height:100%;background:#16746c}
+.assumptions{table-layout:fixed}
+.assumptions :is(td,th){padding:5px 6px;word-break:keep-all}
+.assumptions th:first-child{width:41%}.assumptions th:last-child{width:34%}
+.assumptions td:first-child{text-align:left}
+.assumptions tbody tr:nth-child(even){background:#f5f8f9}
 .kpi th,.kpi td,.tone :is(td,th),.cut-table :is(td,th),.class-grid :is(td,th){line-height:1.4}
 .delta,.share{display:flex;align-items:center;gap:6px}
 .delta i,.share i{position:relative;flex:1;background:#e4ecee;height:8px}
@@ -149,10 +157,16 @@ th{font-weight:700;font-size:9.5pt;background:var(--h,#eaf0f3)}
 td{font-size:9.5pt}
 thead{display:table-header-group}tr{break-inside:avoid}
 .sheet>thead>tr>td,.sheet>tbody>tr>td,.sheet>tfoot>tr>td{border:0;padding:0 11mm;text-align:left;vertical-align:top;font-size:inherit}
-.sheet>thead>tr>td{padding-top:9mm}.sheet>tfoot>tr>td{height:10mm}.sheet>tfoot{display:table-footer-group}.sheet>tbody>tr{break-inside:auto}
+.sheet>thead>tr>td{padding-top:9mm}.sheet>tfoot>tr>td{height:5mm}.sheet>tfoot{display:table-footer-group}.sheet>tbody>tr{break-inside:auto}
 .kpi th{width:16.6%}.kpi td:nth-child(2){background:#eaf5f1;color:#0b514a}.kpi td{font-size:12pt;font-weight:800}
 .students td,.students th{padding:2.5px 5px;font-size:9.5pt}
-.students tbody tr:nth-child(even) td{background:#fafbfc}
+.students:not(.minimum){table-layout:fixed}
+.students:not(.minimum) th.name{width:20%}
+.students:not(.minimum) th.rank{width:13%}
+.students:not(.minimum) th.score{width:14%}
+.students tbody tr:nth-child(even) td{background:#f3f7f8}
+.students:not(.minimum) td.score{color:#084d43;background:#edf6f3;font-weight:700}
+.students:not(.minimum) td,.students:not(.minimum) th{border-inline-color:#d5e0e3}
 .note{margin:4px 0 0;font-size:9pt;color:#6b7684}`;
 
 export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, scoreOf, cutoffs, maxScore, combined, achievement, studentScope, studentOrder = "sid" }) {
@@ -190,7 +204,7 @@ export function buildGradePrintHtml({ items, subject, viewTitle, rows, allRows, 
   if (items.students && rows.some(row => !row.excluded)) {
     const list = (studentScope === "all" ? allRows : rows).filter(row => !row.excluded);
     const sorted = sortPrintRows(list, studentOrder);
-    parts.push(`<section class="long" style="--c:#191f28"><h2>학생 표 · ${sorted.length}명 · ${studentOrder === "rank" ? "석차순" : "학번순"}</h2><table class="students"><thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>${combined ? "환산점수" : "점수"}</th>${combined ? "<th>원점수</th>" : ""}<th>석차</th><th>등급</th>${combined ? "<th>성취도</th>" : ""}</tr></thead><tbody>${sorted.map(row => `<tr><td>${esc(row.classNumber || "-")}</td><td>${esc(row.number || "-")}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "")}</td><td><b>${fmt(scoreOf(row), digits)}</b></td>${combined ? `<td>${esc(row.officialScore ?? "-")}</td>` : ""}<td>${row.rank || "-"}${row.tieCount > 1 ? ` (${row.tieCount})` : ""}</td><td>${row.grade ? `<b>${esc(row.grade)}</b>` : "-"}</td>${combined ? `<td>${esc(row.achievement || "-")}</td>` : ""}</tr>`).join("")}</tbody></table>${studentScope === "filtered" ? `<p class="note">화면에서 걸러 본 학생만 인쇄했습니다.</p>` : ""}</section>`);
+    parts.push(`<section class="long" style="--c:#191f28"><h2>학생 표 · ${sorted.length}명 · ${studentOrder === "rank" ? "석차순" : "학번순"}</h2><table class="students"><thead><tr><th>반</th><th>번호</th><th>학번</th><th class="name">이름</th><th class="score">${combined ? "환산점수" : "점수"}</th>${combined ? "<th>원점수</th>" : ""}<th class="rank">석차</th><th>등급</th>${combined ? "<th>성취도</th>" : ""}</tr></thead><tbody>${sorted.map(row => `<tr><td>${esc(row.classNumber || "-")}</td><td>${esc(row.number || "-")}</td><td>${esc(row.sid)}</td><td>${esc(row.name || "")}</td><td class="score"><b>${fmt(scoreOf(row), digits)}</b></td>${combined ? `<td>${esc(row.officialScore ?? "-")}</td>` : ""}<td>${esc(row.rank || "-")}${row.tieCount > 1 ? ` (${esc(row.tieCount)})` : ""}</td><td>${row.grade ? `<b>${esc(row.grade)}</b>` : "-"}</td>${combined ? `<td>${esc(row.achievement || "-")}</td>` : ""}</tr>`).join("")}</tbody></table>${studentScope === "filtered" ? `<p class="note">화면에서 걸러 본 학생만 인쇄했습니다.</p>` : ""}</section>`);
   }
   return printSheet(subject, viewTitle, `전체 산출 ${st.count}명 · ${Number(maxScore) || 100}점 만점`, parts);
 }
@@ -271,25 +285,29 @@ export function buildMinimumPrintHtml({ subject, rows, total, summary, courseTyp
 // 화면에서 계산한 동일한 예상값을 사용하고 학생별 표는 펼친 경우에만 인쇄합니다.
 export function buildForecastPrintHtml({ subject, rows, assumptions, weight, fake, filled, cutoffs, achievement, showStudents }) {
   const avg = statsOf(rows.map(row => row.fTotal)).mean;
+  const ratioCell = ({ count }) => {
+    const percent = rows.length ? 100 * count / rows.length : 0;
+    return `<td>${fmt(percent)}%<span class="fraction" aria-hidden="true"><i style="width:${percent}%"></i></span></td>`;
+  };
   const detail = `${fake ? "가상 학생 " : "학생 "}${rows.length}명 · 예상 평균 ${fmt(avg)}점 · 가상 점수 ${filled}칸 · 반영비율 ${weight}%`;
   const parts = [
     distribution("예상 학기말 점수 분포", forecastBins(rows).bins.map(b => ({ lo:b.lo, hi:b.hi, count:b.students.length })), avg, 1),
     `<section><h2>예상 등급컷<small>${cutoffs.length}등급제</small></h2><table class="tone"><thead><tr><th>등급</th>${cutoffs.map(c => `<th>${c.grade}등급</th>`).join("")}</tr></thead>
       <tbody><tr><th>최저점</th>${cutoffs.map(c => `<td><b>${fmt(c.min, 2)}</b></td>`).join("")}</tr>
       <tr><th>인원</th>${cutoffs.map(c => `<td>${c.count}명</td>`).join("")}</tr>
-      <tr><th>비율</th>${cutoffs.map(c => `<td>${rows.length ? fmt(100 * c.count / rows.length) : "0.0"}%</td>`).join("")}</tr></tbody></table></section>`,
+      <tr><th>비율</th>${cutoffs.map(ratioCell).join("")}</tr></tbody></table></section>`,
     `<section><h2>예상 성취도</h2><table class="tone"><thead><tr><th>성취도</th>${achievement.map(a => `<th>${esc(a.label)}</th>`).join("")}</tr></thead>
       <tbody><tr><th>기준</th>${achievement.map(a => `<td>${esc(a.range || "-")}</td>`).join("")}</tr>
       <tr><th>인원</th>${achievement.map(a => `<td>${a.count}명</td>`).join("")}</tr>
-      <tr><th>비율</th>${achievement.map(a => `<td>${rows.length ? fmt(100 * a.count / rows.length) : "0.0"}%</td>`).join("")}</tr></tbody></table></section>`,
-    `<section><h2>평가별 점수 가정</h2><table><thead><tr><th>평가</th><th>반영비율</th><th>만점</th><th>점수 적용 방식</th></tr></thead>
+      <tr><th>비율</th>${achievement.map(ratioCell).join("")}</tr></tbody></table></section>`,
+    `<section><h2>평가별 점수 가정</h2><table class="assumptions"><thead><tr><th>평가</th><th>반영비율</th><th>만점</th><th>점수 적용 방식</th></tr></thead>
       <tbody>${assumptions.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.weight)}%</td><td>${esc(a.max)}</td><td>${esc(a.note)}</td></tr>`).join("")}</tbody></table></section>`,
   ];
   if (showStudents) parts.push(`<section class="long"><h2>학생별 예상 · ${rows.length}명</h2><table class="students">
-    <thead><tr><th>반-번호</th><th>학번</th><th>이름</th><th>지금까지 비율</th><th>예상 총점</th><th>예상 등급</th><th>예상 성취도</th></tr></thead>
+    <thead><tr><th>반-번호</th><th>학번</th><th class="name">이름</th><th style="width:16%">지금까지 비율</th><th class="score">예상 총점</th><th>예상 등급</th><th>예상 성취도</th></tr></thead>
     <tbody>${[...rows].sort((a,b) => (a.rank || 0) - (b.rank || 0)).map(row => `<tr><td>${esc(row.classNumber)}-${esc(row.number)}</td>
       <td>${esc(row.sid)}</td><td>${esc(row.name || "-")}</td><td>${row.progressRate == null ? "-" : fmt(row.progressRate) + "%"}</td>
-      <td>${fmt(row.fTotal, 2)}</td><td>${esc(row.grade)}등급</td><td>${esc(row.fAch)}</td></tr>`).join("")}</tbody></table></section>`);
+      <td class="score">${fmt(row.fTotal, 2)}</td><td>${esc(row.grade)}등급</td><td>${esc(row.fAch)}</td></tr>`).join("")}</tbody></table></section>`);
   return printSheet(subject, "예상 결과", detail, parts);
 }
 
@@ -297,11 +315,23 @@ export function printHtml(html, title = "성적 인쇄") {
   if (typeof document === "undefined") return;
   const frame = document.createElement("iframe");
   frame.title = title;
+  frame.tabIndex = -1;
   frame.style.cssText = "position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0";
-  frame.onload = () => { window.setTimeout(() => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { frame.remove(); } }, 300); };
+  // 출력이 끝난 학생 명단을 문서에 남기지 않는다. afterprint가 없는 환경에서만 만료 시간을 쓴다.
+  const expire = window.setTimeout(() => frame.remove(), 300000);
+  const dispose = () => { window.clearTimeout(expire); frame.remove(); };
+  frame.onload = () => {
+    window.setTimeout(() => {
+      if (!frame.contentWindow) return dispose();
+      try {
+        frame.contentWindow.addEventListener("afterprint", dispose, { once: true });
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch { dispose(); }
+    }, 300);
+  };
   frame.srcdoc = html;
   document.body.appendChild(frame);
-  window.setTimeout(() => frame.remove(), 300000);
 }
 
 const PREF_KEY = "kd_grade_print_items_v1";
@@ -314,12 +344,23 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
   const [order, setOrder] = React.useState(() => (readPrefs()?.order === "rank" ? "rank" : "sid"));
   const firstRef = React.useRef(null);
   const dialogRef = React.useRef(null);
+  const closeRef = React.useRef(onClose);
+  React.useEffect(() => { closeRef.current = onClose; }, [onClose]);
   React.useEffect(() => {
     if (!open) return undefined;
     const trigger = document.activeElement;
     firstRef.current?.focus();
     const onKey = event => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeRef.current?.();
+      if (event.target?.getAttribute?.("role") === "radio" && dialogRef.current?.contains(event.target) &&
+        ["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(event.key)) {
+        const options = [...event.target.parentElement.querySelectorAll('[role="radio"]')];
+        const offset = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
+        const next = options[(options.indexOf(event.target) + offset + options.length) % options.length];
+        event.preventDefault();
+        next.focus();
+        next.click();
+      }
       if (event.key !== "Tab") return;
       const controls = [...(dialogRef.current?.querySelectorAll("button:enabled,input:enabled") || [])];
       const first = controls[0], last = controls[controls.length - 1];
@@ -328,7 +369,7 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
     };
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); trigger?.focus({ preventScroll: true }); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   const list = PRINT_ITEMS.filter(([key]) => key !== "achievement" || combined);
   const hasStudents = filtered > 0 && total > 0;
@@ -344,26 +385,28 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
   return <div className="kpd-back" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="kpd" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="kpd-title">
       <div className="kpd-head"><b id="kpd-title"><Printer size={17} aria-hidden="true" /> 인쇄할 항목</b><button type="button" data-kdn-bare className="kpd-x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
-      <div className="kpd-list">
-        {list.map(([key, label], index) => <label key={key} className={selected[key] ? "is-on" : ""}>
-          <input ref={index === 0 ? firstRef : undefined} type="checkbox" checked={!!selected[key]}
-            disabled={key === "students" && !hasStudents}
-            onChange={event => setItems(current => ({ ...current, [key]: event.target.checked }))} />
-          <span>{label}{key === "students" && !hasStudents && " · 조회 0명"}</span>
-        </label>)}
+      <div className="kpd-body">
+        <div className="kpd-list">
+          {list.map(([key, label], index) => <label key={key} className={selected[key] ? "is-on" : ""}>
+            <input ref={index === 0 ? firstRef : undefined} type="checkbox" checked={!!selected[key]}
+              disabled={key === "students" && !hasStudents}
+              onChange={event => setItems(current => ({ ...current, [key]: event.target.checked }))} />
+            <span>{label}{key === "students" && (hasStudents ? " · 이름 포함" : " · 조회 0명")}</span>
+          </label>)}
+        </div>
+        {!hasStudents && <p role="status" style={{ margin: "0 16px 8px", fontSize: 13 }}>조회 조건에 맞는 학생이 없어 학생 표를 제외합니다. 통계는 전체 기준입니다.</p>}
+        {selected.students && narrowed && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 범위">
+          <span>학생 표</span>
+          <button type="button" data-kdn-bare role="radio" aria-checked={scope === "all"} className={scope === "all" ? "is-on" : ""} onClick={() => setScope("all")}>전체 {total}명</button>
+          <button type="button" data-kdn-bare role="radio" aria-checked={scope === "filtered"} className={scope === "filtered" ? "is-on" : ""} onClick={() => setScope("filtered")}>걸러 본 {filtered}명</button>
+        </div>}
+        {selected.students && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 순서">
+          <span>학생 순서</span>
+          {[["sid", "학번순"], ["rank", "석차순"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare role="radio" aria-checked={order === key} className={order === key ? "is-on" : ""} onClick={() => setOrder(key)}>{label}</button>)}
+        </div>}
+        {selected.students && narrowed && <p style={{ margin: "0 16px 8px", fontSize: 13 }}>학생 표에만 선택 범위가 적용됩니다. 요약과 분포는 전체 기준입니다.</p>}
+        <p className="kpd-hint">인쇄 창에서 ‘PDF로 저장’을 선택할 수 있습니다.</p>
       </div>
-      {!hasStudents && <p role="status" style={{ margin: "0 16px 8px", fontSize: 13 }}>조회 조건에 맞는 학생이 없어 학생 표를 제외합니다. 통계는 전체 기준입니다.</p>}
-      {selected.students && narrowed && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 범위">
-        <span>학생 표</span>
-        <button type="button" data-kdn-bare role="radio" aria-checked={scope === "all"} className={scope === "all" ? "is-on" : ""} onClick={() => setScope("all")}>전체 {total}명</button>
-        <button type="button" data-kdn-bare role="radio" aria-checked={scope === "filtered"} className={scope === "filtered" ? "is-on" : ""} onClick={() => setScope("filtered")}>걸러 본 {filtered}명</button>
-      </div>}
-      {selected.students && <div className="kpd-scope" role="radiogroup" aria-label="학생 표 순서">
-        <span>학생 순서</span>
-        {[["sid", "학번순"], ["rank", "석차순"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare role="radio" aria-checked={order === key} className={order === key ? "is-on" : ""} onClick={() => setOrder(key)}>{label}</button>)}
-      </div>}
-      {selected.students && narrowed && <p style={{ margin: "0 16px 8px", fontSize: 13 }}>학생 표에만 선택 범위가 적용됩니다. 요약과 분포는 전체 기준입니다.</p>}
-      <p style={{ margin: "0 16px 8px", fontSize: 13 }}>인쇄 창에서 ‘PDF로 저장’을 선택하면 파일로 저장됩니다.</p>
       <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄 / PDF 저장</button></div>
     </div>
   </div>;

@@ -1,0 +1,96 @@
+/* 성적·진학의 선택 창은 용지 크기나 항목 수에 관계없이 하단 실행 버튼을 노출한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    & :is(.grade-print-option-overlay,.counseling-print-option-overlay[aria-label="상담 인쇄 항목 선택"]) {
+      box-sizing:border-box;display:grid!important;grid-template: minmax(0,1fr) / minmax(0,1fr);
+      padding:12px!important;max-height:100dvh;place-items:center;
+      & > :is(.grade-print-option-modal,.counseling-print-option-modal) {
+        box-sizing:border-box;display:flex!important;flex-direction:column;
+        max-height:calc(100dvh - 24px)!important;min-width:0;max-width:100%;margin:0!important;
+        border-radius:16px!important;
+      }
+      & > .grade-print-option-modal {width:min(600px,100%)}
+      & :is(.grade-print-option-body,.counseling-print-option-body) {
+        flex:1 1 auto;min-height:0;max-height:none!important;overflow:auto!important;
+        overscroll-behavior:contain;gap:7px;padding:12px 16px;
+        & > label {padding:8px 11px;align-items:center}
+        & > label input {width:16px;height:16px;margin:0;accent-color:var(--work-active)}
+        & > label > span > b {font-size:13px}
+        & > label > span > span {font-size:12px;line-height:1.4}
+        & > label:focus-within {outline:2px solid var(--work-active);outline-offset:1px}
+      }
+      & :is(.grade-print-option-head,.counseling-print-option-head,.grade-print-option-actions,.counseling-print-option-actions) {
+        flex:none;padding:12px 16px;
+        & button {min-height:36px;min-width:36px;font-size:13px;box-sizing:border-box}
+      }
+      & :is(.grade-print-option-actions,.counseling-print-option-actions) button.primary:not(:disabled) {
+        color:var(--work-surface)!important;background:var(--work-active)!important;border-color:var(--work-active)!important;
+      }
+      & .grade-print-option-actions>button:not(.primary) {
+        background:var(--work-surface)!important;color:var(--work-active)!important;border-color:var(--work-edge)!important;
+      }
+      & .grade-print-option-actions button {white-space:nowrap}
+      & :is(.grade-print-paper-row,.counseling-print-paper-row) button {min-height:34px;min-width:46px}
+      & .grade-print-conversion-options button {padding:8px 10px}
+      & :is(.grade-print-paper-row,.counseling-print-paper-row,.grade-print-conversion-options) button.is-active {
+        border-color:var(--work-active)!important;background:var(--work-selected)!important;color:var(--work-active)!important;
+        & :is(b,small) {color:inherit!important}
+      }
+      @media (max-width:640px) {
+        & :is(.grade-print-option-head,.counseling-print-option-head,.grade-print-option-actions,.counseling-print-option-actions,.grade-print-option-body,.counseling-print-option-body) {padding:10px 12px}
+        & .grade-print-option-actions {flex-direction:row;align-items:center}
+        & .grade-print-option-actions>div {display:flex;gap:6px}
+        & .grade-print-option-actions button {padding-inline:8px}
+      }
+      @media (min-width:360px) {
+        & .grade-print-conversion-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      @media (max-width:359px) {
+        & .grade-print-option-actions {flex-wrap:wrap}
+        & .grade-print-option-actions>div {margin-left:auto}
+      }
+    }
+    & :is(.kd-rhead,.susi-beta-view-actions) button[title*="PDF"],
+    & button.kd-consult-action.is-print,
+    & .ln-plan-actions > button:last-child,
+    & button.kd-plan-action.is-print {
+      min-height:36px;white-space:nowrap;justify-content:center;
+      &:not(:disabled) {color:var(--work-active)!important;border:1px solid var(--work-active)!important;background:var(--work-surface)!important}
+      &:not(:disabled):hover {background:var(--work-selected)!important}
+      &:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:2px}
+    }
+  }
+  /* 구간·결과에 사용되는 주황색과 탐색 중인 탭의 강조색을 구분한다. */
+  html:root[data-kd-ui="dark"] body .kdn-app {
+    & :is(.susi-beta-view-tabs,.kdn-report-pages)>button[aria-selected=true] {
+      color:var(--kdn-accent)!important;background:var(--kdn-accent-soft)!important;border-color:transparent!important;
+      & b {color:var(--kdn-accent)!important}
+      & small {color:var(--kdn-ink-soft)!important}
+    }
+    & .susi-beta-view-tabs>button[aria-selected=true]>span {background:var(--kdn-accent)!important;color:var(--kdn-accent-ink)!important}
+    & .kd-plan-print-choice button[aria-pressed=true] {color:var(--kdn-accent)!important;background:var(--kdn-accent-soft)!important}
+    @media (max-width:760px) {
+      /* 한 학생의 요약이 성적표와 진학 도구를 화면 두 장 아래까지 밀어내지 않도록 한다. */
+      & .ln-grades-content:has(.kdn-sumb) {max-width:100%!important;padding:12px 10px!important;box-sizing:border-box}
+      & .kd-rhead .kd-rhead-facts {order:4;gap:6px}
+      & .kd-rhead .kd-rhead-facts>span {padding-inline:8px}
+      & .kdn-sumb {gap:10px;padding:12px;border-radius:14px}
+      & .kdn-sumb-top {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+      & .kdn-sumb-id {display:contents}
+      & .kdn-sumb-eyebrow {display:none}
+      & .kdn-sumb-name {gap:3px 8px;overflow-wrap:anywhere}
+      & .kdn-sumb-name b {font-size:20px}
+      & .kdn-sumb-name span {font-size:13px}
+      & .kdn-sumb-actions {grid-area:1/2}
+      & .kdn-sumb-cta {font-size:13px;min-height:36px;padding:6px 9px}
+      & .kdn-sumb-chips {grid-column:1/-1;gap:4px}
+      & .kdn-sumb-chips span {padding:3px 6px;font-size:12px;line-height:1.4}
+      & .kdn-sumb-scale {gap:3px}
+      & .kdn-sumb-stats {grid-template-columns:repeat(2,minmax(0,1fr));padding-top:6px;gap:6px 12px}
+      & .kdn-sumb-stats>div {gap:2px;padding:3px 0}
+      & .kdn-sumb-stats>div:nth-child(5) {grid-column:1/-1}
+      & .kdn-sumb-stats b {font-size:18px}
+      & .kdn-sumb-stats span {font-size:12px;line-height:1.4}
+    }
+  }
+}

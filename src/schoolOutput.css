@@ -1,0 +1,51 @@
+/* 화면 테마와 무관하게 인쇄 용지와 재단 여백은 흰색으로 유지한다. */
+@media print {
+  html:root[data-kd-ui] {color-scheme:light!important;background:#fff!important}
+  html:root[data-kd-ui] body {background:#fff!important}
+
+  /* 시간표의 화면 여백과 최소 높이는 학생별 페이지 구분에 영향을 주지 않아야 한다. */
+  html[data-kd-ui="dark"] .kdn-app[data-kd-sec="timetable"]:has(.student-timetable-card),
+  html[data-kd-ui="dark"] .kdn-app[data-kd-sec="timetable"] :has(.student-timetable-card):not(.class-print-root,.class-print-root *) {
+    display:block!important;position:static!important;overflow:visible!important;
+    width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;
+    margin:0!important;padding:0!important;border:0!important;background:white!important
+  }
+  html[data-kd-ui="dark"] .class-print-sheet.is-two::before {background:#fff}
+  html[data-kd-ui="dark"] .class-print-sheet.is-two::after {color:#54697b;border-color:#94a5ae}
+
+  /* 단축키 인쇄에도 나중에 로드되는 기본 @page보다 학급용 용지를 우선한다. */
+  @page kdClassA4 {size:A4 portrait!important;margin:5mm 7mm!important}
+  @page kdClassB4 {size:B4 portrait!important;margin:7mm 9mm!important}
+  html[data-kd-ui="dark"] .class-print-root {page:kdClassA4}
+  html[data-kd-ui="dark"] .class-print-root .class-print-sheet {page:inherit}
+  html[data-kd-ui="dark"] body.print-paper-b4 .class-print-root,
+  html[data-kd-ui="dark"] .no-print:has(.class-print-layout-control:nth-child(2) > button.active:last-child) ~ .class-print-root {page:kdClassB4}
+
+  /* 학생 한 명을 크게 인쇄할 때와 한 장을 둘로 나눌 때의 행 높이를 따로 잡는다. */
+  .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell {min-height:24mm!important}
+  .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell b {font-size:12pt!important}
+  .per-page-2 .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell {min-height:10.5mm!important}
+  .per-page-2 .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell b {font-size:9pt!important}
+  body.print-paper-b4 .per-page-2 .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell {min-height:14mm!important}
+  body.print-paper-b4 .per-page-2 .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell b {font-size:10pt!important}
+
+  /* 교실 이동은 종이의 배경색을 인쇄하지 않아도 화살표와 테두리로 구분한다. */
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-grid {
+    gap:0!important;border:solid #acbcc3;border-width:1px 0 0 1px
+  }
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-grid > div {
+    --fg:#1c3545!important;--bg:#fff!important;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;min-width:0;color:#1c3545;
+    border:solid #acbcc3!important;border-width:0 1px 1px 0!important;border-radius:0!important
+  }
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-grid > div:nth-child(n+25):nth-child(-n+30) {border-bottom:2px solid #79909e!important}
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-grid > div:first-child::before {content:"교시";font-size:9pt}
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-pt {background:#f3f6f7}
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-cell .mv {justify-content:center}
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-cell em,
+  html[data-kd-ui="dark"] .kdn-ttb.is-print .kdn-ttb-legend span:not(.r) {display:none}
+  .student-timetable-card .kdn-ttb.is-print .kdn-ttb-cell .mv .rm.go {
+    background:white!important;color:#095748!important;border:1px solid currentColor!important
+  }
+}

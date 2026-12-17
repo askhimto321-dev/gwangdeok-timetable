@@ -1,3 +1,5 @@
+import { isPrintOnly, mapScreenBlocks } from "./printStyles.js";
+
 /* 화면 모드(라이트(NEW) / 다크) 선택과 색 변환 엔진.
 
    이 앱의 색은 대부분 컴포넌트마다 인라인 style 객체에 직접 적힌 hex 값(4천 개 이상)이라
@@ -364,12 +366,12 @@ export function mapCssText(css, mode = ACTIVE_MODE) {
   if (mode === "classic" || typeof css !== "string") return css;
   const cacheKey = `${mode}|${css}`;
   if (cssTextCache.has(cacheKey)) return cssTextCache.get(cacheKey);
-  const result = css.replace(/([a-zA-Z-]+)(\s*:\s*)([^;{}]+)/g, (whole, prop, sep, value) => {
+  const result = mapScreenBlocks(css, block => block.replace(/([a-zA-Z-]+)(\s*:\s*)([^;{}]+)/g, (whole, prop, sep, value) => {
     if (prop.toLowerCase() === "font-family") return prop + sep + mapFontFamily(value, mode);
     if (prop.toLowerCase() === "font-size") return prop + sep + readableFontSize(value.trim());
     const role = roleForProperty(prop);
     return role ? prop + sep + mapColorsInValue(value, role, mode) : whole;
-  });
+  }));
   if (cssTextCache.size > 200) cssTextCache.clear();
   cssTextCache.set(cacheKey, result);
   return result;
@@ -463,7 +465,7 @@ export function mapElementProps(type, props, mode = ACTIVE_MODE) {
     set("style", base === props.style ? mapStyleObject(props.style, mode) : mapStyleObject(base, mode));
   }
   if (typeof type === "string") {
-    if (type === "style" && typeof props.children === "string") set("children", mapCssText(props.children, mode));
+    if (type === "style" && !isPrintOnly(props.media) && typeof props.children === "string") set("children", mapCssText(props.children, mode));
     for (const attr of GRAPHIC_ATTRS) if (typeof props[attr] === "string") set(attr, mapColorsInValue(props[attr], "graphic", mode));
   } else if (typeof props.color === "string" && props.color !== "currentColor") {
     // lucide 아이콘 등 color prop으로 색을 받는 컴포넌트
@@ -506,12 +508,13 @@ function crispSharedText(css) {
 function floorSharedFonts(css) {
   return css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel, body) => (PRINT_SELECTOR.test(sel.replace(/\/\*[\s\S]*?\*\//g, "")) ? all : `${sel}{${body.replace(/font-size:\s*(\d+(?:\.\d+)?)px/g, (m, n) => (Number(n) >= 11 && Number(n) < 13 ? "font-size:13px" : m))}}`));
 }
-function mapRules(rules, mode, inPrint = false) {
+function mapRules(rules, mode) {
   for (const rule of Array.from(rules || [])) {
-    if (rule.cssRules && !rule.style) { mapRules(rule.cssRules, mode, inPrint || /print/i.test(rule.conditionText || rule.media?.mediaText || "")); continue; }
+    if (isPrintOnly(rule.media?.mediaText) || rule.type === 6 /* CSSRule.PAGE_RULE */) continue;
+    if (rule.cssRules && !rule.style) { mapRules(rule.cssRules, mode); continue; }
     const style = rule.style;
     if (!style) continue;
-    const printish = inPrint || PRINT_SELECTOR.test(rule.selectorText || "");
+    const printish = PRINT_SELECTOR.test(rule.selectorText || "");
     for (let i = 0; i < style.length; i++) {
       const name = style[i];
       const value = style.getPropertyValue(name);
@@ -522,7 +525,7 @@ function mapRules(rules, mode, inPrint = false) {
   }
 }
 function mapSheet(sheet, mode) {
-  if (!sheet || processedSheets.has(sheet)) return;
+  if (!sheet || processedSheets.has(sheet) || isPrintOnly(sheet.media?.mediaText)) return;
   if (sheet.ownerNode?.id === "kd-ui-mode-base") { processedSheets.add(sheet); return; }
   try { mapRules(sheet.cssRules, mode); processedSheets.add(sheet); } catch { /* 다른 출처(CDN 폰트) 시트는 읽을 수 없음 */ }
 }
@@ -6475,7 +6478,7 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "",
     }
   }).observe(document.head, { childList: true });
   // 화면 안에서 붙는 <style>(각 화면이 직접 넣는 CSS)도 글자 하한(13px)만 맞춰요. 색은 건드리지 않아요.
-  const floorStyle = el => { if (el?.sheet && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } } };
+  const floorStyle = el => { if (el?.sheet && !isPrintOnly(el.media) && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } } };
   Array.from(document.body?.getElementsByTagName("style") || []).forEach(floorStyle);
   if (document.body) new MutationObserver(records => {
     for (const record of records) for (const node of record.addedNodes) {
@@ -6485,11 +6488,12 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "",
   }).observe(document.body, { childList: true, subtree: true });
 }
 const floored = new WeakSet();
-function floorRules(rules, inPrint = false) {
+function floorRules(rules) {
   for (const rule of Array.from(rules || [])) {
-    if (rule.cssRules && !rule.style) { floorRules(rule.cssRules, inPrint || /print/i.test(rule.conditionText || rule.media?.mediaText || "")); continue; }
+    if (isPrintOnly(rule.media?.mediaText) || rule.type === 6) continue;
+    if (rule.cssRules && !rule.style) { floorRules(rule.cssRules); continue; }
     const style = rule.style;
-    if (!style || inPrint || PRINT_SELECTOR.test(rule.selectorText || "")) continue;
+    if (!style || PRINT_SELECTOR.test(rule.selectorText || "")) continue;
     const value = style.getPropertyValue("font-size");
     const next = value ? screenFontFloor(value) : value;
     if (next && next !== value) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));

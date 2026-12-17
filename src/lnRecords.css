@@ -463,7 +463,7 @@ html[data-kd-theme="light-new"] body .kdn-app {
     justify-content: center; text-align: center;
   }
   & .kdp .kdp-grid .cell .d { justify-content: center; font-size: 14px; }
-  & .kdp .kdp-grid .cell.out { background: #f1f5f8; opacity: 1; color: #94a4af; }
+  & .kdp .kdp-grid .cell.out { background: #f1f5f8; opacity: 1; color: #536b7b; }
   & .kdp .kdp-grid .cell.is-sel { box-shadow: inset 0 0 0 2px #008566; }
   & .kdp .kdp-grid .cell :is(.me,.sch) { font-size: 12px; line-height: 1.4; border-radius: 5px; padding: 2px; border: 0; }
   & .kdp .kdp-day .kdhx .body { padding: 8px 0 0; }
@@ -1100,4 +1100,10 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & > .kd-tz-toolbar .kd-tz-sel {gap:0}
     & > [aria-hidden=false] {grid-column:1/-1;min-width:0}
   }
+}
+
+html[data-kd-theme="light-new"] body .kdn-app {
+  & .kdp .kdhx .body button.go {background:#fff!important;color:#005844!important;border-color:#77a99e!important}
+  & .kdp .kdp-grid :is(.wd.w0,.cell.w0 .d) {color:#ad3438}
+  & .krw .krw-btn .krw-cnt {background:#ffe9ba;color:#794205}
 }

@@ -10,6 +10,13 @@
       }
       & .kdc-pick button {border-color:var(--work-edge)}
       & .kdc-pick button[aria-pressed=true] {border-color:var(--work-active);box-shadow:inset 3px 0 var(--work-active)}
+      /* 용지와 한 페이지당 인원은 반 전체 인쇄에 쓰는 한 묶음이다. */
+      & > div:has(> .class-print-layout-control) {
+        gap:8px;justify-content:flex-end!important;
+        & > div:first-child {margin-right:auto}
+        & .class-print-layout-control {margin-left:0}
+        & > button {min-height:38px;white-space:nowrap;border:1px solid var(--work-active)!important;background:var(--work-active)!important;color:var(--kdn-accent-ink,#fff)!important}
+      }
       & .class-print-layout-control,& .ln-class-switch {gap:4px;border:1px solid var(--work-edge);background:var(--kdn-surface-2)}
       & .class-print-layout-control button:not(.active),& .ln-class-switch button[aria-pressed=false] {
         border:1px solid var(--work-edge);background:var(--work-surface);color:var(--kdn-ink-soft)
@@ -19,11 +26,22 @@
       & button:enabled:hover {border-color:var(--work-active)!important}
       & button:focus-visible {outline:2px solid var(--work-active)!important;outline-offset:1px}
       @media(max-width:760px) {
+        & > div:has(> .class-print-layout-control) {
+          display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+          & > div:first-child {grid-column:1/-1}
+          & .class-print-layout-control {justify-content:center}
+          & > button {grid-column:1/-1;justify-content:center}
+        }
         & > div:nth-child(2) {display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))}
         & > div:nth-child(2) > button {min-width:0;min-height:38px}
         & .class-print-layout-control {gap:3px;padding:3px;white-space:nowrap}
         & .class-print-layout-control button {min-width:36px;padding-inline:5px}
         & .class-print-layout-control span {padding-inline:3px}
+      }
+      @media(max-width:380px) {
+        & .class-print-layout-control {flex-wrap:wrap}
+        & .class-print-layout-control span {width:100%;text-align:center}
+        & .class-print-layout-control button {flex:1}
       }
     }
 

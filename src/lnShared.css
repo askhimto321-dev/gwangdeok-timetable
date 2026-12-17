@@ -351,3 +351,8 @@ html[data-kd-theme="light-new"] .ln-teacher-week aside button{margin-top:12px;wi
   html[data-kd-theme="light-new"] .kdr-page .kd-tz-toolbar .kd-tz-scope {display:flex!important;align-items:center;justify-content:space-between;width:100%}
   html[data-kd-theme="light-new"] .kdr-page .kd-tz-toolbar .kd-tz-sel {display:flex;gap:6px}
 }
+
+html[data-kd-theme="light-new"] body .kdn-app {
+  & .kdr-h2-chip.is-scope span {color:#0a6770}
+  & .kd-tt-source tbody td:not(:first-child)>span:only-child {color:#596e79!important}
+}

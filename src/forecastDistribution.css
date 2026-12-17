@@ -11,7 +11,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
   --fp-muted:#445f70;
   --fp-bar:#36769d;
   --fp-strong:#164e70;
-  --fp-previous:#889eab;
+  --fp-previous:#6b7e89;
   --fp-pale:#d5e1e8;
   --fp-active:#e4f5ee;
   --fp-mark:#006d5f;
@@ -53,7 +53,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
   & .fp-gridline {stroke:var(--fp-rule);stroke-dasharray:3 3}
   & .fp-baseline {stroke:var(--fp-previous)}
   & .fp-marker {stroke:var(--fp-note);stroke-width:1.5;fill:var(--fp-note)}
-  & .fp-focus {fill:var(--fp-focus)}
+  & .fp-focus {fill:var(--fp-focus);fill-opacity:.75}
   & .fp-bar {fill:var(--fp-bar)}
   & [data-current="true"] .fp-bar {fill:var(--fp-strong)}
   & .fp-reference {fill:var(--fp-previous)}
@@ -83,7 +83,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
     font-size:inherit;line-height:1.3;font-weight:550;
     padding:0 6px;height:31px;
     border:0;border-bottom:1px solid var(--fp-rule);
-    text-align:right;vertical-align:middle;
+    text-align:center;vertical-align:middle;
     background:var(--fp-surface);color:var(--fp-ink);white-space:nowrap;
   }
   & .fp-values th:first-child {width:21%;text-align:center;padding:0}
@@ -97,12 +97,12 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
     color:var(--fp-mark);background:none;border:0;border-radius:0;cursor:pointer;padding:0;
   }
   & .fp-values tr:has(button:hover)>* {background:var(--fp-focus)}
-  & .fp-values tr[data-selected="true"]>* {background:var(--fp-active)}
+  & .fp-values tr[data-selected="true"]>* {background:var(--fp-active);box-shadow:inset 0 1px var(--fp-mark),inset 0 -1px var(--fp-mark)}
   & .fp-values button[aria-pressed="true"], & .fp-compact button[aria-pressed="true"] {
     background:var(--fp-mark);color:var(--fp-on-mark);
   }
-  & .fp-values button:focus-visible, & .fp-compact button:focus-visible {outline:2px solid var(--fp-mark);outline-offset:2px}
-  & .fp-values td>span {display:grid;grid-template-columns:1fr 4em;align-items:center;justify-content:flex-end;gap:4px}
+  & .fp-values button:focus-visible::after, & .fp-compact button:focus-visible {outline:2px solid var(--fp-mark);outline-offset:-2px}
+  & .fp-values td>span {display:grid;text-align:right;grid-template-columns:1fr 4em;align-items:center;justify-content:flex-end;gap:4px}
   & .fp-values tbody tr {position:relative}
   & .fp-values th button:after {content:"";position:absolute;inset:0}
   &[data-nine] .fp-values :is(td,th) {height:27px}
@@ -147,7 +147,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
   @container fp (max-width:310px) {
     & .fp-tables {padding-inline:4px}
     & .fp-values i {display:none}
-    & .fp-values td>span {display:block}
+    & .fp-values td>span {display:block;text-align:center}
     & .fp-values :is(td,th) {padding-inline:3px}
     & .fp-values tr>:nth-child(2) {width:32%}
     & .fp-values tr>:nth-child(3) {width:21%}
