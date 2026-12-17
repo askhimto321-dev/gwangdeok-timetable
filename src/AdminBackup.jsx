@@ -4,7 +4,7 @@ import { snapshotStatus, SNAP_RUN_KEY, MANUAL_RUN_KEY, jobActive, stageLabel } f
 import React, { useEffect, useRef, useState } from "react";
 import { Archive, Download, RotateCcw, Loader2, History, Camera } from "lucide-react";
 import { listBackupKeys, listBackups, readBackup, restoreBackup, readStorage, updateStorage, listSnapshots, restoreSnapshotKey } from "./storage.js";
-import { backupExportKeys, collectBackupData } from "./backupPolicy.js";
+import { backupExportKeys, collectBackupData, isAdmissionFile } from "./backupPolicy.js";
 import { schoolYearOf } from "./curriculum.js";
 import { getAuthSession } from "./authClient.js";
 import { mergeSessions, sessionCount } from "./preventAttendance.js";
@@ -36,7 +36,7 @@ const CORE_KEYS = Object.keys(KEY_LABELS);
 const preventLabel = key => { const m = key.match(/^kd_min_prevent_v1:(\d{4}):(\d)(?::g(\d))?$/); return m ? `최성보 출결·예방지도 · ${m[1]}학년도 ${m[2]}학기 ${m[3] || 2}학년` : ""; };
 const isPreventKey = key => /^kd_min_prevent_v1:/.test(String(key || ""));
 const planLabel = key => { const m = key.match(/^kd_addplan_v1:(\d{4}):([12]):g([123])$/); return m ? `추가학습 계획서 · ${m[1]}학년도 ${m[2]}학기 ${m[3]}학년` : ""; };
-const labelOf = key => KEY_LABELS[key] || planLabel(key) || preventLabel(key) || recordLabel(key) || (key.startsWith("kd_stamps__") ? `수업 포트폴리오 · ${key.slice(11).replace(/^(\d)-sem(\d)-/, "$1학년 $2학기 ")}` : key.replace(/^kd_/, ""));
+const labelOf = key => isAdmissionFile(key) ? "대입 첨부파일 · 누락 시 복구" : KEY_LABELS[key] || planLabel(key) || preventLabel(key) || recordLabel(key) || (key.startsWith("kd_stamps__") ? `수업 포트폴리오 · ${key.slice(11).replace(/^(\d)-sem(\d)-/, "$1학년 $2학기 ")}` : key.replace(/^kd_/, ""));
 const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const when = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "-" : kst.format(d); };
 const sizeOf = bytes => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
@@ -149,18 +149,30 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   };
   const restore = async () => {
     if (!snap || !chosen.length) return;
-    if (!window.confirm(`${snapLabel(snap)} 기준으로 자료 ${chosen.length}개를 되돌릴까요?\n되돌리기 전에 지금 자료를 파일로 먼저 내려받아 둬요.`)) return;
-    if (!window.confirm("정말 되돌릴까요? 그 시각 뒤에 선생님들이 저장한 내용도 그 시각으로 돌아가요.")) return;
+    const files = chosen.filter(k => isAdmissionFile(k.key));
+    const records = chosen.filter(k => !isAdmissionFile(k.key));
+    const note = files.length ? `\n대입 첨부파일 ${files.length}개는 누락된 파일만 채웁니다. 같은 키로 보관 중인 원본은 유지합니다.` : "";
+    if (!window.confirm(`${snapLabel(snap)} 기준으로 선택한 ${chosen.length}개 항목을 복구할까요?${note}`)) return;
+    if (records.length && !window.confirm(`일반 자료 ${records.length}개를 되돌릴까요? 이후에 저장한 변경 사항은 사라집니다. 현재 자료는 먼저 JSON 파일로 내려받습니다.`)) return;
     setBusy("restore");
     try {
-      // 안전장치: 지금 자료를 먼저 파일로
-      const { data } = await collectBackupData(chosen.map(k => k.key), readStorage);
-      const now = { exportedAt: new Date().toISOString(), site: "kdtime", before: snap.id, data };
-      download(`kdtime-before-restore-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.json`, now);
-      let ok = 0; const failed = [];
-      for (const k of chosen) { try { const r = await restoreSnapshotKey(snap.id, k); if (r?.ok === false) throw new Error(r.error); ok += 1; } catch (e) { failed.push(`${labelOf(k.key)}: ${e?.message || "오류"}`); } }
+      if (records.length) {
+        const { data } = await collectBackupData(records.map(k => k.key), readStorage);
+        const now = { exportedAt: new Date().toISOString(), site: "kdtime", before: snap.id, data };
+        download(`kdtime-before-restore-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.json`, now);
+      }
+      let ok = 0, kept = 0;
+      const failed = [];
+      for (const k of [...files, ...records]) {
+        try {
+          const r = await restoreSnapshotKey(snap.id, k);
+          if (!r?.ok) throw new Error(r?.error || "복구 결과 확인 필요");
+          if (r.kept) kept++; else ok++;
+        } catch (e) { failed.push(`${labelOf(k.key)} · ${e?.message || "오류"}`); }
+      }
       if (ok) onRestored();
-      showToast?.(failed.length ? `${ok}개 되돌림, ${failed.length}개 실패 — ${failed.slice(0, 2).join(" / ")}` : `${ok}개 자료를 ${snapLabel(snap)} 기준으로 되돌렸어요. 새로고침하면 반영돼요.`, failed.length ? "error" : "success");
+      const summary = `${ok}개 복구${kept ? " · 원본 "+kept+"개 유지" : ""}`;
+      showToast?.(failed.length ? `${summary} · ${failed.length}개 실패 — ${failed.slice(0, 2).join(" / ")}` : summary+(ok ? " · 새로고침하면 반영됩니다." : ""), failed.length ? "error" : "success");
     } catch (error) {
       showToast?.(`현재 자료를 백업할 수 없어 복원을 시작하지 않았습니다. ${error?.message || ""}`, "error");
     } finally { setBusy(""); }
@@ -185,6 +197,7 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
         {snap && <div className="kd-snap-keys">
           <div className="bar"><label><input type="checkbox" disabled={!!busy || !snap.keys.length} checked={!!chosen.length && chosen.length === snap.keys.length} onChange={e => setPick(Object.fromEntries(snap.keys.map(k => [k.key, e.target.checked])))} /> 모두</label><span>{chosen.length}개 고름</span>
             <button type="button" data-kdn-bare className="pri" disabled={!chosen.length || !!busy} onClick={restore}>{busy === "restore" ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}{snapLabel(snap)} 기준으로 되돌리기</button></div>
+          {snap.keys.some(k => isAdmissionFile(k.key)) && <span className="kd-bk-note">대입 첨부파일은 누락된 파일만 채웁니다. 보관 중인 파일은 그대로 유지합니다.</span>}
           <table><thead><tr><th /><th>자료</th><th>그때 저장된 시각</th><th>크기</th></tr></thead>
             <tbody>{snap.keys.slice().sort((a, b) => labelOf(a.key).localeCompare(labelOf(b.key), "ko")).map(k => <tr key={k.key}><td><input type="checkbox" disabled={!!busy} checked={!!pick[k.key]} onChange={e => setPick(p => ({ ...p, [k.key]: e.target.checked }))} aria-label={`${labelOf(k.key)} 고르기`} /></td><td className="l"><b>{labelOf(k.key)}</b><small>{k.key}</small></td><td>{k.updatedAt ? when(k.updatedAt) : "-"}</td><td>{sizeOf(k.bytes || 0)}</td></tr>)}</tbody></table>
         </div>}

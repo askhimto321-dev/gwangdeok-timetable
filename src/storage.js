@@ -3,7 +3,7 @@ import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction } f
 import { getStorage, ref as storageRef, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig.js";
-import { pruneBackups } from "./backupPolicy.js";
+import { pruneBackups, isAdmissionFile } from "./backupPolicy.js";
 
 const app = initializeApp(firebaseConfig);
 // 학교·기관 네트워크에서 Firestore 스트리밍 연결이 막히는 경우를 대비해
@@ -218,8 +218,54 @@ export async function readSnapshotValue(snapId, meta) {
   bytes.forEach(b => { merged.set(b, offset); offset += b.length; });
   return JSON.parse(new TextDecoder().decode(merged));
 }
+// 대입 원본은 업로드할 때마다 새 키가 생긴다. 현재 파일은 유지하고, 사라진 파일만
+// 별도 조각으로 준비한 뒤 해당 키가 여전히 비어 있을 때만 등록한다.
+async function restoreAdmissionFile(snapId, meta) {
+  await ensureStorageIdentity();
+  const { key } = meta;
+  const kept = { ok:true, kept:true };
+  if (await readManifest(key)) return kept;
+  const saved = await readManifest(snapDocId(snapId,key));
+  if (!saved?.binary || !saved.chunked || saved.encoding !== "base64-binary" || saved.snapOf !== key
+    || saved.updatedAt !== meta.updatedAt || saved.batchId !== meta.batchId || !saved.batchId
+    || !Number.isSafeInteger(saved.byteLength) || saved.byteLength < 1 || saved.byteLength > ADMISSION_FIRESTORE_FILE_LIMIT_BYTES
+    || saved.byteLength !== meta.bytes || !Number.isSafeInteger(saved.chunks) || saved.chunks < 1
+    || saved.chunks !== meta.chunks || saved.chunks > 128) throw new Error("첨부파일 정보가 스냅샷 목록과 일치하지 않습니다.");
+  const batchId = crypto.randomUUID();
+  const target = { ...saved, batchId, updatedAt:new Date().toISOString() };
+  delete target.snapOf;
+  delete target.snapAt;
+  let length = 0, attempted = 0;
+  const discard = () => removeChunkBatch(key,{...target,chunks:attempted});
+  try {
+    for (let index = 0; index < saved.chunks; index++) {
+      const part = await readManifest(snapDocId(snapId,chunkDocumentId(key,saved.batchId,index)));
+      if (!part?.binary || part.key !== key || part.index !== index || part.batchId !== saved.batchId
+        || !part.data || typeof part.data !== "string") throw new Error("잘못된 첨부파일 조각입니다.");
+      length += base64ToBytes(part.data).length;
+      if (length > saved.byteLength) throw new Error("첨부파일의 크기가 다릅니다.");
+      attempted++;
+      await withTimeout(setDoc(doc(db,COLLECTION,chunkDocumentId(key,batchId,index)),{...part,batchId}),45000,"첨부파일 복구");
+    }
+    if (length !== saved.byteLength) throw new Error("첨부파일의 크기가 다릅니다.");
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+  // 응답만 유실되었을 수 있으므로 트랜잭션 자체가 실패했을 때 조각을 지우지 않는다.
+  const created = await runTransaction(db,async tx=>{
+    const ref = doc(db,COLLECTION,key);
+    if ((await tx.get(ref)).exists()) return false;
+    tx.set(ref,target);
+    return true;
+  });
+  if (!created) { await discard(); return kept; }
+  return { ok:true };
+}
+
 // 스냅샷 내용으로 되돌리기(지금 내용은 저장 과정에서 자동 백업으로 남아요)
 export async function restoreSnapshotKey(snapId, meta) {
+  if (isAdmissionFile(meta.key)) return restoreAdmissionFile(snapId,meta);
   const value = await readSnapshotValue(snapId, meta);
   return updateStorage(meta.key, undefined, () => value, { requireLoaded: true, backupBeforeRestore: true });
 }

@@ -56,3 +56,27 @@
   .kdrw-paper .kv-summary-print :is(td,th) { padding:1.1mm; }
 }
 @page kvSummary { size:A4 portrait; margin:10mm; }
+
+/* 기존 라이트·다크의 봉사활동은 표 안에서만 가로로 이동합니다. */
+@media screen and (max-width: 760px) {
+  html:not([data-kd-theme="light-new"]) .krw:has(.kvc) {
+    grid-template-columns: minmax(0, 1fr);
+    & :is(.kvc, .kvc-main, .kvc-main > *, .kvc > *) { min-width: 0; }
+    & :is(.kvc, .kvc-main, .kvc-forms) { grid-template-columns: minmax(0, 1fr); }
+    & :is(.kvc-tabs, .kvc-acts) { flex-wrap: wrap; max-width: 100%; }
+    & .kvc-bar > .kvc-tabs button { height: 34px; padding: 0 8px; font-size: 13px; }
+    & :is(.kvt-wrap, .kvc-classbar, .kvc-bar) { max-width: 100%; overflow-x: auto; }
+    & .kvc-card.is-detail .kvc-card-t { min-width: 0; flex-basis: 100%; gap: 5px 10px; }
+    & .kvc-card-t :is(.c-fl, .c-nm) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    & .kvc-cacts { margin-left: auto; }
+    & :is(.kvc-card-b, .kvc-head2.has-img) { grid-template-columns: minmax(0, 1fr); }
+    & .kvc-fields, & .kvc-fields tbody { display: block; }
+    & .kvc-fields tr { display: grid; grid-template-columns: 78px minmax(0, 1fr); }
+    & .kvc-fields :is(th,td) { width: auto; min-width: 0; align-content: center; }
+    & .kvc-fields :is(input,select) { min-width: 0; max-width: 100%; }
+    & .kvc-card-b > * { min-width: 0; max-width: 100%; overflow-x: auto; }
+    & .kvl .nm { align-self: center; padding: 5px 3px; line-height: 1.4; }
+    & :is(.kvl, .kvc-fi) .nm { white-space: normal; overflow-wrap: anywhere; }
+    & .kvc-forms > * { min-width: 0; overflow-x: auto; }
+  }
+}
