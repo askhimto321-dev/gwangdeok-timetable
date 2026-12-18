@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { defaultSplit, buildRows, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
+import { defaultSplit, buildRows, hiddenPlanSlots, reconfigurePlan, splitFor, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
 
 const template = fs.readFileSync(new URL("../public/forms/addplan-template.hwpx", import.meta.url));
 const texts = xml => [...xml.matchAll(/<hp:t>(.*?)<\/hp:t>/gs)].map(m => m[1]);
@@ -128,4 +128,59 @@ test("정서 운영시기: 8시수면 두 시기를 함께 적어요", () => {
   assert.equal(emoWhenText({ emoWhen: "1월 5일", emoWhen2: "1월 6일", split: { emo: 8 } }), "1월 5일 / 1월 6일");
   assert.equal(emoWhenText({ emoWhen: "1월 5일", emoWhen2: "1월 6일", split: { emo: 4 } }), "1월 5일");
   assert.equal(emoWhenText({ emoWhen: "1월 5일", emoWhen2: "", split: { emo: 8 } }), "1월 5일");
+});
+
+test("방법을 바꾸면 숨길 차시를 알리고 저장·재진입 후에도 내용과 링크를 같은 순서로 되살린다", async () => {
+  const before = freshPlan("수학", 4, "담당");
+  before.rows = before.rows.map((r, i) => ({
+    ...r, date: `2026-12-${i+10}`, teacher: `담당${i+1}`,
+    ...(r.method === "online" && { topic: `강의${i+1}`, link: `https://example.org/lesson/${i+1}` }),
+  }));
+  const tasks = splitFor(4, "task");
+  assert.deepEqual(hiddenPlanSlots(before, tasks), [9,10,11,12]);
+  const saved = JSON.parse(JSON.stringify({ ...before, ...reconfigurePlan(before, tasks) }));
+  assert.equal(saved.rows[11].link, "");
+  assert.equal(saved.rows[11].teacher, "담당12");
+  assert.equal(saved.rows[11].date, "2026-12-21");
+  const files = await unzip(await buildAddPlanHwpx(template, saved));
+  const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
+  assert.doesNotMatch(xml, /example\.org|강의12/);
+  const restored = reconfigurePlan(saved, before.split);
+  assert.deepEqual(restored.rows, before.rows);
+  assert.deepEqual(restored.inactive, {});
+  restored.rows[11].link = "";
+  const back = reconfigurePlan(reconfigurePlan(restored, tasks), before.split);
+  assert.equal(back.rows[11].link, "");
+});
+
+test("학점·시수를 줄였다가 늘려도 마지막 날짜·담당은 차시에, 과제는 방법 안의 순서에 남는다", () => {
+  const p = freshPlan("수학", 4, "담당");
+  p.rows[4].topic = "첫 과제";
+  p.rows[11].date = "2026-12-25";
+  p.rows[11].teacher = "담당";
+  const small = reconfigurePlan(p, splitFor(1, "task"));
+  assert.equal(small.rows[1].topic, "첫 과제");
+  assert.equal(small.rows.length, 3);
+  const restored = reconfigurePlan(JSON.parse(JSON.stringify(small)), p.split);
+  assert.deepEqual(restored.rows, p.rows);
+  assert.deepEqual(restored.inactive, {});
+});
+
+test("한글 개별·합본은 학점별 시수 및 본문 불일치를 거부하고 초안에는 마지막 차시를 남긴다", async () => {
+  const valid = freshPlan("수학", 4);
+  const excess = { ...valid, subject:"과학", ...reconfigurePlan(valid, { ...valid.split, online:5 }) };
+  excess.rows[12].topic = "추가 강의";
+  await assert.rejects(buildAddPlanHwpx(template, excess), /과학.*13시수.*12시수/);
+  await assert.rejects(buildAddPlanHwpxMany(template, [valid, excess]), /과학.*13시수/);
+  assert.equal(excess.rows[12].topic, "추가 강의");
+  await assert.rejects(buildAddPlanHwpx(template, { ...valid, rows:valid.rows.slice(0,11) }), /실제 차시/);
+  await assert.rejects(buildAddPlanHwpx(template, { ...valid, split:{ emo:4, task:3, online:5 } }), /실제 차시/);
+});
+
+test("지운 운영시기는 빈칸으로 내보내며 양식 예시를 되살리지 않는다", async () => {
+  const plan = { ...freshPlan("수학", 4), when:"", emoWhen:"" };
+  const files = await unzip(await buildAddPlanHwpxMany(template, [plan, { ...plan, subject:"과학", when:"여름 & 겨울" }]));
+  const section = i => new TextDecoder().decode(files.find(f=>f.name===`Contents/section${i}.xml`).bytes);
+  assert.doesNotMatch(section(0), /학기 말\(SLAT 포함\), 방학 중|12월 31일\(목\) 1-4교시/);
+  assert.match(section(1), /여름 &amp; 겨울/);
 });

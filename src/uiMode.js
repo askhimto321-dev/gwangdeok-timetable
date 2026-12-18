@@ -228,7 +228,14 @@ export function mapColorsInValue(value, role, mode = ACTIVE_MODE) {
 // 새 UI 본문 서체: 둥근 서체는 작은 글씨에서 뭉개져 보여, 획이 또렷한 Pretendard를 맨 앞에 둡니다
 // (index.html에서 이미 불러오는 서체입니다).
 const NEW_UI_FONT = "'Pretendard'";
+const propertyRoles = new Map();
 function roleForProperty(name) {
+  if (propertyRoles.has(name)) return propertyRoles.get(name);
+  const role = classifyProperty(name);
+  if (propertyRoles.size < 512) propertyRoles.set(name, role);
+  return role;
+}
+function classifyProperty(name) {
   const p = name.toLowerCase().replace(/-/g, "");
   if (p === "color" || p === "caretcolor" || p === "textdecorationcolor" || p === "webkittextfillcolor") return "text";
   if (p.startsWith("background")) return "bg";
@@ -246,14 +253,24 @@ function mapFontFamily(value, mode) {
    화면마다 제각각이던 파랑 · 초록 · 갈색 · 보라 대신 하나의 강조색(주황)으로 맞춥니다.
    빨강(경고)과 초록(충족)처럼 의미가 있는 상태색은 그대로 둡니다.
    그라데이션 배너(섹션 머리)는 강조색 대신 차분한 단색 패널로 바꿉니다. */
+// 표와 명단의 각 행마다 같은 색의 명도·채도를 반복 계산하지 않는다.
+const tones = new Map();
+function toneFor(token) {
+  if (typeof token !== "string") return null;
+  if (tones.has(token)) return tones.get(token);
+  const color = parseColor(token);
+  const tone = color ? [...rgbToOklch(color), color[3]] : null;
+  if (token.length <= 80 && tones.size < 512) tones.set(token, tone);
+  return tone;
+}
 const isWhiteish = value => {
-  const c = typeof value === "string" ? parseColor(value.trim()) : null;
-  return !!c && c[3] > 0.9 && rgbToOklch(c).at(0) > 0.92;
+  const tone = toneFor(value);
+  return !!tone && tone[3] > 0.9 && tone[0] > 0.92;
 };
 function emphasisKind(token) {
-  const c = parseColor(token);
-  if (!c || c[3] < 0.9) return null;
-  const [L, C, H] = rgbToOklch(c);
+  const tone = toneFor(token);
+  if (!tone || tone[3] < 0.9) return null;
+  const [L, C, H] = tone;
   if (L < 0.18 || L > 0.66) return null;
   const hue = ((H * 180) / Math.PI + 360) % 360;
   const semanticRed = C >= 0.1 && (hue < 45 || hue > 345);
@@ -302,9 +319,9 @@ export function softenType(style) {
   const size = pxOf(style.fontSize);
   if (size != null && size >= 18) return style;
   let next = weight >= 850 ? 750 : weight;
-  const color = typeof style.color === "string" ? parseColor(style.color.trim()) : null;
+  const color = toneFor(style.color);
   if (color && color[3] > 0.5) {
-    const [L, C] = rgbToOklch(color);
+    const [L, C] = color;
     if (L >= 0.42 && L <= 0.78 && C < 0.06) next = 500;
   }
   return next === weight ? style : { ...style, fontWeight: next };
@@ -6451,6 +6468,11 @@ const SHARED_NEW_CSS = `
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-wswap button{transition:none}}
   @media (prefers-reduced-motion:reduce){.kdn-app .teacher-grade-analyzer .kdn-cc-x,.kdn-app .teacher-grade-analyzer .kdn-cc-seg button{transition:none}.kdn-app .teacher-grade-analyzer :is(.kdn-step-next button,.kdn-gate-steps li button):active{transform:none}}`;
 
+// 배포 빌드에서 한 번 계산한다. 개발 서버와 테스트는 동일한 함수를 직접 쓴다.
+export function compileSharedTheme() {
+  return crispSharedText(floorSharedFonts(SHARED_NEW_CSS));
+}
+
 export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "", graphiteCss = "") {
   if (typeof document === "undefined") return;
   // 새 모드에서도 기존 밝은 바탕용 대비와 인쇄 규칙을 공유합니다.
@@ -6463,7 +6485,8 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "",
   if (!document.getElementById("kd-ui-mode-base")) {
     const base = document.createElement("style");
     base.id = "kd-ui-mode-base";
-    base.textContent = (BASE_CSS[mode] || "") + crispSharedText(floorSharedFonts(SHARED_NEW_CSS));
+    const shared = typeof __KD_STATIC_THEME__ === "string" ? __KD_STATIC_THEME__ : compileSharedTheme();
+    base.textContent = (BASE_CSS[mode] || "") + shared;
     if (isLightNew && lightNewCss) base.textContent += "\n@media screen {\n" + lightNewCss + "\n}";
     if (mode === "dark" && graphiteCss) base.textContent += "\n@media screen {\n" + graphiteCss + "\n}";
     document.head.appendChild(base);

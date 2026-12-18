@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Link2, MessageSquare, ArrowLeft, ArrowRight, Calendar, Search, X, Trash2, User, LayoutGrid, ChevronRight } from "lucide-react";
-import { readStorage, writeStorage } from "./storage.js";
+import { readStorage, updateStorage } from "./storage.js";
 
 // 새 UI 전용 화면 위 요소 세 가지
 // 1) FabHub: 오른쪽 아래 둥근 버튼 하나 → 업무 바로가기 · 학사일정 · 검색 · 건의·버그 · 이전/다음 화면
 // 2) CommandPalette: 어디서나 Ctrl+K(⌘K) → 학생 · 메뉴를 한 칸에서 찾아 이동
-// 3) AcademicCalendarModal: 학사일정 달력(학교 공용 + 내 일정) · 다가오는 일정
+// 3) AcademicCalendarModal: 학사일정 달력(학교 공용 + 학사일정 메모) · 다가오는 일정
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = value => String(value).padStart(2, "0");
@@ -29,7 +29,7 @@ export function FabHub({ depth = 0, maxDepth = 0, hasQuickLinks = false, hasSear
   const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || "");
   const items = [
     hasQuickLinks && { key: "links", icon: <Link2 size={17} />, title: "업무 바로가기", sub: "나이스 · 에듀파인 · 내 바로가기", action: () => fireOverlay("kd:quicklinks") },
-    { key: "cal", icon: <Calendar size={17} />, title: "학사일정", sub: "달력 · 내 일정", action: () => fireOverlay("kd:calendar") },
+    { key: "cal", icon: <Calendar size={17} />, title: "학사일정", sub: "달력 · 학사일정 메모", action: () => fireOverlay("kd:calendar") },
     hasSearch && { key: "search", icon: <Search size={17} />, title: "검색", sub: `학생 · 메뉴 · ${mac ? "⌘" : "Ctrl"}+K`, action: () => fireOverlay("kd:search") },
     { key: "fb", icon: <MessageSquare size={17} />, title: "건의 · 버그 보내기", sub: "화면 캡처 붙여넣기 가능", action: () => fireOverlay("kd:feedback") },
   ].filter(Boolean);
@@ -157,6 +157,11 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
   const [draft, setDraft] = useState({ date: ymd(new Date()), endDate: "", label: "" });
   const [saving, setSaving] = useState(false);
   const key = personalEventsKey(userKey);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    setMine(null);
+    setDraft({ date: ymd(new Date()), endDate: "", label: "" });
+  }, [key]);
   useEffect(() => {
     const onOpen = event => {
       const target = event.detail?.focusDate;
@@ -175,7 +180,13 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
   useEffect(() => {
     if (!open || !userKey) return undefined;
     let alive = true;
-    readStorage(key, []).then(value => { if (alive) setMine(Array.isArray(value) ? value : []); }).catch(() => alive && setMine([]));
+    setLoadError(false);
+    setMine(null);
+    readStorage(key, [], { throwOnError: true }).then(value => {
+      if (!alive) return;
+      if (Array.isArray(value)) setMine(value);
+      else setLoadError(true);
+    }).catch(() => alive && setLoadError(true));
     return () => { alive = false; };
   }, [open, key, userKey]);
   useEffect(() => {
@@ -197,27 +208,37 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
   const lastRow = days.slice(35).every(date => date.getMonth() !== month.getMonth()) ? 35 : 42;
   const eventsOn = date => events.filter(event => event.start <= date && date <= event.end);
   const upcoming = events.filter(event => event.end >= today).slice(0, 8);
-  const persistMine = async next => {
+  const persistMine = async change => {
+    if (saving || !mine || !userKey) return false;
     setSaving(true);
-    const result = await writeStorage(key, next).catch(() => ({ ok: false }));
-    setSaving(false);
-    if (result?.ok) setMine(next);
-    else window.alert(result?.error || "내 일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    try {
+      const result = await updateStorage(key, [], current => {
+        if (!Array.isArray(current)) throw new Error("기존 메모를 읽지 못해 저장하지 않았어요.");
+        return change(current);
+      });
+      if (!result?.ok) throw new Error(result?.error);
+      setMine(result.value);
+      return true;
+    } catch (error) {
+      window.alert(`학사일정 메모를 저장하지 못했어요. 다시 시도해 주세요. ${error?.message || ""}`);
+      return false;
+    } finally { setSaving(false); }
   };
   const add = async event => {
     event.preventDefault();
     const label = draft.label.trim();
     if (!label || !parseDay(draft.date)) return;
     const item = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date: draft.date, endDate: draft.endDate && draft.endDate > draft.date ? draft.endDate : "", label: label.slice(0, 60) };
-    await persistMine([...(mine || []), item]);
-    setDraft(current => ({ ...current, label: "", endDate: "" }));
+    if (await persistMine(current => [...current, item])) {
+      setDraft(current => current === draft ? { ...current, label: "", endDate: "" } : current);
+    }
   };
-  const remove = id => persistMine((mine || []).filter(item => item.id !== id));
+  const remove = id => persistMine(current => current.filter(item => item.id !== id));
   return <div className="kdn-cal-overlay no-print" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
     <section className="kdn-cal" role="dialog" aria-label="학사일정">
       <header className="kdn-cal-head">
         <b>학사일정</b>
-        <span className="lg"><i className="exam" />시험 <i className="off" />휴일·방학 <i className="csat" />수능·모의 <i className="etc" />행사 <i className="mine" />내 일정</span>
+        <span className="lg"><i className="exam" />시험 <i className="off" />휴일·방학 <i className="csat" />수능·모의 <i className="etc" />행사 <i className="mine" />개인 메모</span>
         <button type="button" data-kdn-bare className="x" aria-label="닫기" onClick={() => setOpen(false)}><X size={18} /></button>
       </header>
       <div className="kdn-cal-body">
@@ -231,9 +252,9 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
             {days.slice(0, lastRow).map(date => {
               const list = eventsOn(date);
               const out = date.getMonth() !== month.getMonth();
-              return <div key={ymd(date)} role="button" tabIndex={0} aria-label={mdw(date)+" · "+(list.map(e=>e.label).join(", ")||"일정 없음")+" · 내 일정 날짜로 선택"}
+              return <div key={ymd(date)} role="button" tabIndex={0} aria-label={mdw(date)+" · "+(list.map(e=>e.label).join(", ")||"일정 없음")+" · 학사일정 메모 날짜로 선택"}
                 onKeyDown={event=>{ if(event.key==="Enter" || event.key===" "){event.preventDefault();event.currentTarget.click();} }}
-                data-focused-date={date.getTime() === focusDay || undefined} className={`d${out ? " out" : ""}${date.getTime() === today.getTime() ? " today" : ""}`} onClick={() => { setFocusDay(date.getTime()); setDraft(current => ({ ...current, date: ymd(date) })); }} title="눌러서 내 일정 날짜로">
+                data-focused-date={date.getTime() === focusDay || undefined} className={`d${out ? " out" : ""}${date.getTime() === today.getTime() ? " today" : ""}`} onClick={() => { setFocusDay(date.getTime()); setDraft(current => ({ ...current, date: ymd(date) })); }} title="눌러서 학사일정 메모 날짜로">
                 <span className={`n${date.getDay() === 0 ? " sun" : date.getDay() === 6 ? " sat" : ""}`}>{date.getDate()}</span>
                 {list.slice(0, 2).map(event => { const multi = event.end > event.start; const nth = Math.round((date - event.start) / 86400000) + 1; const short = String(event.label).split(/\s+/).slice(-1)[0]; return <em key={`${event.scope}-${event.id || event.label}-${event.date}`} className={event.tone} title={event.label}>{multi ? `${short} ${nth}일` : event.label}</em>; })}
                 {list.length > 2 && <small className="more">+{list.length - 2}</small>}
@@ -247,16 +268,18 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
             const days = Math.round((event.start - today) / 86400000);
             const ongoing = event.start <= today && today <= event.end;
             return <li key={`${event.scope}-${event.id || event.label}-${event.date}`} className={event.tone}>
-              <span><b>{event.label}</b><small>{mdw(event.start)}{event.end > event.start ? ` ~ ${mdw(event.end)}` : ""}{event.scope === "mine" ? " · 내 일정" : ""}</small></span>
+              <span><b>{event.label}</b><small>{mdw(event.start)}{event.end > event.start ? ` ~ ${mdw(event.end)}` : ""}{event.scope === "mine" ? " · 개인 메모" : ""}</small></span>
               <em className={ongoing ? "now" : days <= 7 ? "soon" : ""}>{ongoing ? "진행 중" : days === 0 ? "D-DAY" : `D-${days}`}</em>
-              {event.scope === "mine" && <button type="button" data-kdn-bare aria-label={`${event.label} 지우기`} onClick={() => remove(event.id)}><Trash2 size={14} /></button>}
+              {event.scope === "mine" && <button type="button" data-kdn-bare aria-label={`${event.label} 지우기`} disabled={saving} onClick={() => remove(event.id)}><Trash2 size={14} /></button>}
             </li>;
           })}</ul>}
           {userKey ? <form className="add" onSubmit={add}>
-            <h4>내 일정 추가 <small>나만 보여요</small></h4>
+            <h4>학사일정 메모 추가 <small>나만 보여요</small></h4>
+            <p className="note">이 달력에만 표시됩니다. 알림과 캘린더 파일은 ‘내 일정’에서 이용하세요.</p>
+            {loadError && <p role="alert">메모를 불러오지 못했어요. 달력을 다시 열어 주세요.</p>}
             <div className="row"><input type="date" value={draft.date} onChange={event => setDraft(current => ({ ...current, date: event.target.value }))} aria-label="날짜" /><span>~</span><input type="date" value={draft.endDate} min={draft.date} onChange={event => setDraft(current => ({ ...current, endDate: event.target.value }))} aria-label="끝나는 날(선택)" /></div>
-            <div className="row"><input value={draft.label} onChange={event => setDraft(current => ({ ...current, label: event.target.value }))} placeholder="예: 3반 상담 주간" maxLength={60} aria-label="일정 이름" /><button type="submit" disabled={saving || !draft.label.trim()}>{saving ? "저장 중" : "추가"}</button></div>
-          </form> : <p className="empty">로그인하면 내 일정을 적을 수 있어요.</p>}
+            <div className="row"><input value={draft.label} onChange={event => setDraft(current => ({ ...current, label: event.target.value }))} placeholder="예: 3반 상담 주간" maxLength={60} aria-label="일정 이름" /><button type="submit" disabled={saving || !mine || !draft.label.trim()}>{saving ? "저장 중" : "추가"}</button></div>
+          </form> : <p className="empty">로그인하면 학사일정 메모를 적을 수 있어요.</p>}
           <p className="note">학교 일정은 관리자가 학사일정에 일괄 입력하면 모든 사람에게 보여요.{canEditSchool && onOpenSchoolEditor && <> <button type="button" data-kdn-bare className="link" onClick={() => { setOpen(false); onOpenSchoolEditor(); }}>학교 일정 관리 ›</button></>}</p>
         </aside>
       </div>

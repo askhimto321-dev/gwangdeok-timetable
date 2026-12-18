@@ -21,6 +21,20 @@ export const dayNo = key => { const [y, m, d] = String(key).split("-").map(Numbe
 export const REPEAT_OPTIONS = [["none", "반복 안 함"], ["weekly", "매주"], ["monthly", "매월"]];
 const cleanUrl = value => { const text = String(value || "").trim(); if (!text) return ""; const url = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`; return /^https?:\/\//i.test(url) ? url.slice(0, 600) : ""; };
 export const normalizeLinks = list => (Array.isArray(list) ? list : []).map(link => ({ url: cleanUrl(link?.url ?? link), label: String(link?.label || "").trim().slice(0, 60) })).filter(link => link.url).slice(0, 8);
+// 링크를 입력하고 바로 저장해도 '추가'를 누른 경우와 같은 결과를 만든다.
+export function withPlannerLink(form, draft) {
+  const text = String(draft || "").trim();
+  if (!text) return form;
+  const url = cleanUrl(text);
+  if (!url || text.length > 600 || (text.length > 592 && !/^https?:\/\//i.test(text)) || /[\r\n\t]/.test(text)) return null;
+  try {
+    const parsed = new URL(url);
+    if (!parsed.hostname || parsed.username || parsed.password) return null;
+  } catch { return null; }
+  const links = form.links || [];
+  if (links.some(link => link.url === url)) return form;
+  return links.length < 8 ? { ...form, links: [...links, { url, label: "" }] } : null;
+}
 const normalizeFiles = list => (Array.isArray(list) ? list : []).filter(file => file && (file.dataKey || file.url || file.path)).map(file => ({ fileName: String(file.fileName || "첨부파일").slice(0, 120), dataKey: file.dataKey || "", url: file.url || "", path: file.path || "", size: Number(file.size) || 0 })).slice(0, 5);
 
 export function normalizeItem(raw = {}) {
@@ -111,9 +125,12 @@ export function assignedFor(owner, assigns = []) {
 const icsText = value => String(value || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
 const compactDate = key => key.replace(/-/g, "");
 const timeStamp = (key, time) => `${compactDate(key)}T${time.replace(":", "")}00`;
-const plusHour = time => { const [h, m] = time.split(":").map(Number); return `${pad(Math.min(23, h + 1))}:${pad(m)}`; };
+const endStamp = ({ date, time }) => {
+  const [h, m] = time.split(":").map(Number);
+  return timeStamp(h === 23 ? shiftKey(date, 1) : date, `${pad((h + 1) % 24)}:${pad(m)}`);
+};
 export function googleCalendarUrl(item) {
-  const dates = item.time ? `${timeStamp(item.date, item.time)}/${timeStamp(item.date, plusHour(item.time))}` : `${compactDate(item.date)}/${compactDate(shiftKey(item.date, 1))}`;
+  const dates = item.time ? `${timeStamp(item.date, item.time)}/${endStamp(item)}` : `${compactDate(item.date)}/${compactDate(shiftKey(item.date, 1))}`;
   const details = [item.memo, ...(item.links || []).map(link => link.url)].filter(Boolean).join("\n");
   const params = new URLSearchParams({ action: "TEMPLATE", text: item.title, dates, details, ctz: "Asia/Seoul" });
   if (item.repeat === "weekly") params.set("recur", "RRULE:FREQ=WEEKLY");
@@ -124,7 +141,7 @@ export function plannerIcs(items, name = "KDTIME 내 일정") {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KDTIME//Planner//KO", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${icsText(name)}`, "X-WR-TIMEZONE:Asia/Seoul"];
   normalizeItems(items).forEach(item => {
     lines.push("BEGIN:VEVENT", `UID:${item.id}@kdtime`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`);
-    if (item.time) lines.push(`DTSTART;TZID=Asia/Seoul:${timeStamp(item.date, item.time)}`, `DTEND;TZID=Asia/Seoul:${timeStamp(item.date, plusHour(item.time))}`);
+    if (item.time) lines.push(`DTSTART;TZID=Asia/Seoul:${timeStamp(item.date, item.time)}`, `DTEND;TZID=Asia/Seoul:${endStamp(item)}`);
     else lines.push(`DTSTART;VALUE=DATE:${compactDate(item.date)}`, `DTEND;VALUE=DATE:${compactDate(shiftKey(item.date, 1))}`);
     lines.push(`SUMMARY:${icsText(item.title)}`);
     const desc = [item.memo, ...(item.links || []).map(link => link.url)].filter(Boolean).join("\n");

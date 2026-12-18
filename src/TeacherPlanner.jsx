@@ -12,7 +12,7 @@ import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import DetailHero from "./DetailHero.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import { examPeriodFromCalendar } from "./examPeriod.js";
-import { plannerKey, normalizeItem, normalizeItems, normalizeAssign, assignedFor, ASSIGN_KEY, expandOccurrences, plannerAlerts, popupItems, todayItems, toggleDoneIn, dLabel, monthCells, schoolEventsByDate, dateKey, shiftKey, dayNo, REMIND_OPTIONS, REPEAT_OPTIONS, PLANNER_COLORS, googleCalendarUrl, plannerIcs } from "./teacherPlanner.js";
+import { plannerKey, normalizeItem, normalizeItems, normalizeAssign, assignedFor, ASSIGN_KEY, expandOccurrences, plannerAlerts, popupItems, todayItems, toggleDoneIn, dLabel, monthCells, schoolEventsByDate, dateKey, shiftKey, dayNo, REMIND_OPTIONS, REPEAT_OPTIONS, PLANNER_COLORS, googleCalendarUrl, plannerIcs, withPlannerLink } from "./teacherPlanner.js";
 
 const COLOR_HEX = { orange: "#ea580c", blue: "#2563eb", green: "#16a34a", purple: "#7c3aed", red: "#dc2626" };
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
@@ -132,7 +132,15 @@ function ItemForm({ form, setForm, isNew, assignMode, recipients, owner, ownerNa
   const [linkDraft, setLinkDraft] = React.useState("");
   const [uploading, setUploading] = React.useState(false);
   const [fileError, setFileError] = React.useState("");
-  const addLink = () => { const text = linkDraft.trim(); if (!text) return; setForm({ ...form, links: [...(form.links || []), { url: text, label: "" }].slice(0, 8) }); setLinkDraft(""); };
+  const [linkError, setLinkError] = React.useState("");
+  const submitLinks = save => {
+    const next = withPlannerLink(form, linkDraft);
+    if (!next) { setLinkError("올바른 웹 주소를 600자 이내로 입력해 주세요."); return; }
+    setLinkError("");
+    if (save) onSave(next);
+    else { setForm(next); setLinkDraft(""); }
+  };
+  const addLink = () => submitLinks(false);
   const addFiles = async list => {
     setFileError(""); setUploading(true);
     const uploaded = [];
@@ -152,13 +160,13 @@ function ItemForm({ form, setForm, isNew, assignMode, recipients, owner, ownerNa
         <label>미리 알림<div className="seg">{REMIND_OPTIONS.map(([value, text]) => <button key={value} type="button" data-kdn-bare aria-pressed={Number(form.remind) === value} onClick={() => setForm({ ...form, remind: value })}>{text}</button>)}</div><small className="hint">마감 2일 전·1일 전에는 팝업으로, 당일에는 [오늘 할 일] 창으로도 알려 드려요.</small></label>
         {!assignMode && <label>색<div className="colors">{PLANNER_COLORS.map(color => <button key={color} type="button" data-kdn-bare aria-label={color} aria-pressed={form.color === color} style={{ "--c": COLOR_HEX[color] }} onClick={() => setForm({ ...form, color })} />)}</div></label>}
         <label>링크<div className="links">{(form.links || []).map((link, index) => <span key={index} className="chip"><Link2 size={12} />{link.url}<button type="button" data-kdn-bare aria-label="링크 빼기" onClick={() => setForm({ ...form, links: form.links.filter((_, i) => i !== index) })}><X size={12} /></button></span>)}
-          {(form.links || []).length < 8 && <span className="add"><input value={linkDraft} placeholder="https:// 구글 드라이브·공문·설문 주소" onChange={event => setLinkDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addLink(); } }} /><button type="button" data-kdn-bare onClick={addLink} disabled={!linkDraft.trim()}>추가</button></span>}</div></label>
+          {(form.links || []).length < 8 && <span className="add"><input value={linkDraft} placeholder="https:// 구글 드라이브·공문·설문 주소" aria-invalid={!!linkError} onChange={event => { setLinkError(""); setLinkDraft(event.target.value); }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addLink(); } }} /><button type="button" data-kdn-bare onClick={addLink} disabled={!linkDraft.trim()}>추가</button></span>}{linkError && <small role="alert">{linkError}</small>}</div></label>
         <label>파일 첨부<div className="files">{(form.files || []).map(file => <span key={file.dataKey || file.url || file.fileName} className="chip"><Paperclip size={12} />{file.fileName}<button type="button" data-kdn-bare aria-label="파일 빼기" onClick={() => removeFile(file)}><X size={12} /></button></span>)}
           {(form.files || []).length < 5 && <label className="pick">{uploading ? <Loader2 size={13} className="spin" /> : <Paperclip size={13} />}{uploading ? "올리는 중…" : "파일 고르기"}<input hidden type="file" multiple disabled={uploading} accept=".pdf,.hwp,.hwpx,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,image/*" onChange={event => { addFiles(event.target.files); event.target.value = ""; }} /></label>}
           <small className="hint">개별 30MB 이하 · 최대 5개{fileError ? ` · ${fileError}` : ""}</small></div></label>
         <label>메모(선택)<textarea rows={3} value={form.memo} maxLength={500} onChange={event => setForm({ ...form, memo: event.target.value })} /></label>
       </div>
-      <div className="ft">{!isNew && <button type="button" className="kdp-btn del" onClick={onDelete}><Trash2 size={14} />{assignMode ? "보낸 일정 취소" : "지우기"}</button>}<span className="sp" /><button type="button" className="kdp-btn" onClick={onClose}>취소</button><button type="button" className="kdp-btn pri" disabled={busy || uploading || !String(form.title).trim() || !form.date || (assignMode && !(form.to || []).length)} onClick={onSave}>{busy ? <Loader2 size={14} className="spin" /> : assignMode ? <Send size={14} /> : null}{assignMode ? `${(form.to || []).length}명에게 보내기` : "저장"}</button></div>
+      <div className="ft">{!isNew && <button type="button" className="kdp-btn del" onClick={onDelete}><Trash2 size={14} />{assignMode ? "보낸 일정 취소" : "지우기"}</button>}<span className="sp" /><button type="button" className="kdp-btn" onClick={onClose}>취소</button><button type="button" className="kdp-btn pri" disabled={busy || uploading || !String(form.title).trim() || !form.date || (assignMode && !(form.to || []).length)} onClick={() => submitLinks(true)}>{busy ? <Loader2 size={14} className="spin" /> : assignMode ? <Send size={14} /> : null}{assignMode ? `${(form.to || []).length}명에게 보내기` : "저장"}</button></div>
     </div>
   </div>;
 }
@@ -354,20 +362,20 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     if (base) setForm({ ...base });
   };
   const isNew = form && !(form.assign ? assigns.some(a => a.id === form.id) : (items || []).some(entry => entry.id === form.id));
-  const save = async () => {
+  const save = async draft => {
     setBusy(true);
     let ok;
-    if (form.assign) {
-      const entry = normalizeAssign({ ...form, from: form.from?.owner ? form.from : { owner, name: ownerName }, toLabel: `${(form.to || []).length}명` });
+    if (draft.assign) {
+      const entry = normalizeAssign({ ...draft, from: draft.from?.owner ? draft.from : { owner, name: ownerName }, toLabel: `${(draft.to || []).length}명` });
       ok = await saveShared(list => [...list.filter(a => a.id !== entry.id), { ...entry, doneBy: assigns.find(a => a.id === entry.id)?.doneBy || {} }]);
     } else {
-      const entry = normalizeItem(form);
+      const entry = normalizeItem(draft);
       ok = await savePersonal(list => [...list.filter(e => e.id !== entry.id), entry], ownerName);
     }
     setBusy(false);
     if (!ok) { showToast?.("저장하지 못했어요. 다시 시도해 주세요.", "error"); return; }
-    showToast?.(form.assign ? `${(form.to || []).length}명에게 일정을 보냈어요.` : "내 일정을 저장했어요.", "success");
-    setSelected(form.date); setForm(null);
+    showToast?.(draft.assign ? `${(draft.to || []).length}명에게 일정을 보냈어요.` : "내 일정을 저장했어요.", "success");
+    setSelected(draft.date); setForm(null);
   };
   const remove = async () => {
     // 내 일정: 바로 지우고 알림의 '되돌리기'로 살립니다. 보낸 일정은 받은 사람 달력에서도 사라지니 한 번 묻습니다.

@@ -33,21 +33,29 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data
     & >.kdn-top-nav {
       & .kdn-nav-inner {
         box-sizing:border-box;min-height:74px!important;padding-block:12px!important;
-        column-gap:clamp(20px,2vw,40px)!important;
+        column-gap:clamp(18px,1.6vw,32px)!important;row-gap:9px!important;flex-wrap:wrap!important;
       }
+      & .kdn-nav-inner[data-stack-tabs] .kdn-nav-tabs {
+        order:3;justify-content:center;margin-inline:auto;
+      }
+      & .kdn-nav-inner[data-stack-tabs]::before {
+        content:"";order:2;flex-basis:100%;height:0;margin-block:-4.5px;
+      }
+      & .kdn-nav-inner[data-stack-tabs] .kdn-nav-actions {order:1}
       & .kdn-nav-tabs {
         align-items:center!important;gap:clamp(6px,.55vw,10px)!important;
-        flex-wrap:nowrap!important;min-width:0;overflow-x:auto;scrollbar-width:none;
+        flex:0 0 auto!important;width:max-content;max-width:100%;flex-wrap:wrap!important;
+        overflow:visible!important;box-sizing:border-box;
       }
       & .kdn-nav-tabs>button {
-        flex:none;min-height:44px!important;line-height:1.32!important;
+        background:var(--kdn-surface)!important;flex:none;min-height:44px!important;line-height:1.32!important;
         padding:10px clamp(12px,1vw,20px)!important;white-space:nowrap;
-        border:0!important;border-radius:9px!important;font-weight:720!important;
+        border:1px solid var(--work-edge)!important;border-radius:9px!important;font-weight:720!important;
       }
       & .kdn-nav-tabs>button:hover {background:var(--kdn-surface-2)!important;color:var(--kdn-ink)!important}
       & .kdn-nav-tabs>button[aria-current=page] {
         color:var(--work-active)!important;background:var(--work-selected)!important;
-        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--work-active) 35%,transparent)!important;
+        border-color:var(--work-active)!important;box-shadow:inset 0 -3px 0 var(--work-active)!important;
         font-weight:820!important;
       }
       & .kdn-nav-tabs>button:focus-visible {outline-offset:-3px}
@@ -88,7 +96,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data
   @media(min-width:761px) and (max-width:1024px) {
     & >.kdn-top-nav {
       & .kdn-nav-inner {padding:10px 18px!important;row-gap:8px!important}
-      & .kdn-nav-tabs {gap:8px!important;border-top:1px solid var(--kdn-line);padding-top:8px}
+      & .kdn-nav-tabs {gap:8px!important;justify-content:center;margin-inline:auto;padding:0!important}
       & .kdn-nav-tabs>button {min-height:38px!important;padding:8px 16px!important}
       & .kdn-nav-actions .kdn-nav-label {display:inline!important}
     }

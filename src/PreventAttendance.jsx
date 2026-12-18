@@ -3,7 +3,8 @@
 // → ③ 출결 입력(남은 등교일 표·달력) → ④ 예방지도 출석부(최대 인정 시수만큼 등교한 날로 자동 채우기·인쇄)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import MinimumPrint from "./MinimumPrint.jsx";
-import { getUiMode } from "./uiMode.js";
+import { isNewUi } from "./uiMode.js";
+import "./graphiteMinimum.css";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
@@ -113,7 +114,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   };
   const subjects = useMemo(() => { const set = []; sids.forEach(sid => (data.students[sid].subjects || []).forEach(r => { if (!set.some(s => sameSubject(s, r.subject))) set.push(r.subject); })); return set.sort((a, b) => a.localeCompare(b, "ko")); }, [data?.students, sids]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const compact = getUiMode() === "light-new";
+  const compact = isNewUi();
   const lastRoute = useRef(null);
   useEffect(() => {
     if (!data || !compact || !route || route === lastRoute.current) return;
@@ -507,11 +508,32 @@ function NoticeButton({ sids, info, label, by, year, sem, showToast }) {
 // 한 학생이 여러 과목에 포함될 수 있으므로 집계 단위는 학생·과목이다.
 const participationFor = r => { const need2 = Math.ceil((r.max * 2) / 3); const done = r.prog + r.got; const credited = Math.min(r.cap, done); return { need2, done, over: Math.max(0, done - r.cap), credited, still: Math.max(0, need2 - credited), room: Math.max(minOne(r.st, r.got), r.cap - r.prog - r.got) }; };
 
+const attendanceTag = st => st.status==="fail" ? "미도달" : st.status==="possible" && st.safe<=2 ? "위험" : st.status==="ok" ? "도달" : "가능";
+
+function AttendanceTable({grouped, nameOf, chosen, selectCourse}) {
+  return <table className="ln-students" aria-label="학생별 과목 출결 요약">
+    <thead><tr>{["학번","이름","과목","현재 출석","남은 수업","이수 기준","판정"].map(l=><th key={l} scope="col">{l}</th>)}</tr></thead>
+    {Array.from(grouped,([sid,list])=><tbody key={sid} data-current={chosen?.sid===sid}>
+      {list.map((r,i)=><tr key={r.row.subject} style={{"--ln-row":i}} data-on={r===chosen} onClick={selectCourse && (e=>{ if (chosen?.sid!==sid || !e.target.closest("th")) selectCourse(r); })}>
+        {i===0 && <>
+          <th scope="rowgroup" rowSpan={list.length} className="ln-sid"><span>{sid}</span></th>
+          <th scope="rowgroup" rowSpan={list.length} className="ln-name"><span>{nameOf(sid)}</span></th>
+        </>}
+        <td className="ln-course">{selectCourse ? <button type="button" aria-label={sid+" "+nameOf(sid)+" "+r.subject} aria-pressed={r===chosen}>{r.subject}</button> : r.subject}</td>
+        <td data-label="현재 출석">{r.st.att}시간</td>
+        <td data-label="남은 수업">{r.st.future}시간</td>
+        <td data-label="이수 기준">{r.st.need}시간</td>
+        <td className="ln-verdict"><em data-tag={r.tag}>{r.tag}</em></td>
+      </tr>)}
+    </tbody>)}
+  </table>;
+}
+
 function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav, ui, setUi, focus, setFocus, data, linkRate}) {
   const matrix = ui.sview === "matrix";
   const rows = sids.flatMap(sid=>info[sid].list.map(({row,st})=>({
     sid, cls:Number(sid.slice(1,3)), subject:subjects.find(name=>sameSubject(name,row.subject)) || row.subject, row, st,
-    tag:st.status==="fail" ? "미도달" : st.status==="possible" && st.safe<=2 ? "위험" : st.status==="ok" ? "도달" : "가능"
+    tag:attendanceTag(st)
   })));
   const rooms = [...new Set(rows.map(r=>r.cls))].sort((a,b)=>a-b);
   const [type,setType] = useState("");
@@ -556,22 +578,7 @@ function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav
   const detail = !matrix && chosen ? reportRowsFor({data, sid:chosen.sid, info, subjects, linkRate})
     .find(r=>r.row===chosen.row) : null;
   const participation = detail ? participationFor(detail) : null;
-  const attendanceTable = !matrix && <table className="ln-students" aria-label="학생별 과목 출결 요약">
-    <thead><tr>{["학번","이름","과목","현재 출석","남은 수업","이수 기준","판정"].map(l=><th key={l} scope="col">{l}</th>)}</tr></thead>
-    {Array.from(grouped,([sid,list])=><tbody key={sid} data-current={chosen?.sid===sid}>
-      {list.map((r,i)=><tr key={r.row.subject} style={{"--ln-row":i}} data-on={r===chosen} onClick={e=>{ if (chosen?.sid!==sid || !e.target.closest("th")) selectCourse(r); }}>
-        {i===0 && <>
-          <th scope="rowgroup" rowSpan={list.length} className="ln-sid"><span>{sid}</span></th>
-          <th scope="rowgroup" rowSpan={list.length} className="ln-name"><span>{nameOf(sid)}</span></th>
-        </>}
-        <td className="ln-course"><button type="button" aria-label={sid+" "+nameOf(sid)+" "+r.subject} aria-pressed={r===chosen}>{r.subject}</button></td>
-        <td data-label="현재 출석">{r.st.att}시간</td>
-        <td data-label="남은 수업">{r.st.future}시간</td>
-        <td data-label="이수 기준">{r.st.need}시간</td>
-        <td className="ln-verdict"><em data-tag={r.tag}>{r.tag}</em></td>
-      </tr>)}
-    </tbody>)}
-  </table>;
+  const attendanceTable = !matrix && <AttendanceTable {...{grouped, nameOf, chosen, selectCourse}}/>;
   const matrixTable = matrix && <table className="ln-room-grid" style={{"--room-count":rooms.length}} aria-label="과목·학급별 출결 확인 건수">
         <thead><tr><th scope="col">과목</th>{rooms.map(c=><th scope="col" key={c}>{c}반</th>)}<th scope="col">합계</th></tr></thead>
         <tbody>{subjects.map(s=><tr key={s}><th scope="row">{s}</th>{rooms.map(c=>{
@@ -643,7 +650,7 @@ function AttendanceOverview({year, sem, grade, info, sids, nameOf, subjects, nav
 }
 
 function StatusStep({ grade, linkRate, ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids, label, info, failN, riskN, leftDays, year, sem, nameOf, focus, setFocus, flt, setFlt, subjects, go, by, showToast, acadOf = () => null, hasAcad = false }) {
-  const compact = getUiMode()==="light-new";
+  const compact = isNewUi();
   const view = compact ? ui.sview || "summary" : ui.sview === "subject" ? "subject" : "student"; const setView = v => { if (v !== view) nav({ ui: { sview: v } }); };
   const [showOk, setShowOk] = useState(false);
   const subj = ui.ssubj || ""; const setSubj = v => setUi({ ssubj: v });
@@ -656,6 +663,21 @@ function StatusStep({ grade, linkRate, ui = {}, setUi = () => {}, nav = () => {}
   const head = first => <thead><tr><th className="c-name">{first}</th><th>상태{hasAcad ? " (출결)" : ""}</th>{hasAcad && <th>학업성취율<small>공통과목 40%</small></th>}<th title="앞으로 더 결석해도 이수 기준을 지킬 수 있는 시간">결석 가능<small>시간</small></th><th className="h-need" title="학점 × 16회의 2/3(올림)">이수 기준 출석</th><th className="h-att" title="지금까지 수업에 출석한 시간(출석인정 포함)">현재 출석</th><th>남은 수업</th><th title="교수부 프로그램 + 예방지도 출석부. 이수 판정에는 넣지 않아요">예방지도<small>참고</small></th>{first === "학생" && <th />}</tr></thead>;
   const okRow = (n, what, cols) => n > 0 && <tr className="kpa-okrow"><td colSpan={cols}><button type="button" data-kdn-bare onClick={() => setShowOk(v => !v)}>{showOk ? `충족 ${what} 접기` : `충족 ${n}${what === "과목" ? "과목" : "명"} 더 보기`}</button></td></tr>;
   return <>
+    {compact && ["student","subject"].includes(view) && <MinimumPrint>{()=>{
+      // 이전에 저장한 학생별/과목별 화면도 선택한 목록 전체를 출력한다.
+      const entries = view === "subject"
+        ? (cur?.rows || []).map(r => [r.sid, [r]])
+        : ids.map(sid => [sid, info[sid].list]);
+      const grouped = entries.map(([sid,list]) => [sid, list.map(({row,st}) => ({
+        row, st, subject:row.subject, tag:attendanceTag(st),
+      }))]);
+      const count = grouped.reduce((n,[,list]) => n + list.length, 0);
+      return <>
+        <h1>출결·예방지도 · {view === "subject" ? cur?.s : "학생별 현황"}</h1>
+        <p>{year}학년도 {sem}학기 · {grade}학년 · {grouped.length}명 · {count}건{data.baseDate ? " · "+data.baseDate+" 기준" : ""}</p>
+        <AttendanceTable grouped={grouped} nameOf={nameOf}/>
+      </>;
+    }}</MinimumPrint>}
     <div className="kpa-sum2">
       <div className="kpa-utabs" role="tablist">{[...(compact ? [["summary","출결 요약",Table2],["matrix","과목별 현황",ClipboardCheck]]:[]),["student", "학생별로 보기", User], ["subject", "과목별로 보기", BookOpen]].map(([k, l, Ic]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => { setView(k); setShowOk(false); }}><Ic size={18} /><span>{l}</span></button>)}</div>
       <span className="stats"><span className={`st${failN ? " bad" : ""}`}><i />미도달 확정 <b>{failN}</b>과목</span><span className={`st${riskN ? " mid" : ""}`} title="결석 가능 시간이 2시간 이하"><i />위험 <b>{riskN}</b>과목</span></span>

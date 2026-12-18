@@ -1,0 +1,97 @@
+/* 그래파이트에서도 요약·과목별 화면을 공용으로 쓴다. 인쇄용 보고서는 별도 레이아웃이다. */
+@media screen {
+  html:root[data-kd-ui="dark"] .minimum-achievement {
+    & .kpa-current-step {padding:10px;background:var(--kdn-surface-2);border-radius:8px}
+    & .kpa-current-step span {margin-left:12px;color:var(--kdn-muted)}
+    & .kpa-current-step p {margin:6px 0 0}
+    & .kpa-sum2:has(+.ln-attendance) .stats {display:none}
+    & .ln-attendance {
+      display:grid;grid-template-columns:minmax(0,1.95fr) minmax(295px,1fr);gap:12px;
+      color:var(--kdn-ink);font-size:14px;font-variant-numeric:tabular-nums;
+      & section {min-width:0;background:var(--kdn-surface);border:1px solid var(--kdn-line);border-radius:11px;padding:12px}
+      & :is(header,footer) {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+      & header b {font-size:16px}
+      & header>div {display:flex;gap:4px;flex-wrap:wrap}
+      & :is(button,select) {cursor:pointer;color:var(--kdn-ink);background:var(--kdn-surface-2);border:1px solid var(--kdn-control-line);border-radius:7px;padding:6px 9px;font:inherit;font-weight:600}
+      & :is(button,select):focus-visible {outline:2px solid var(--kdn-accent);outline-offset:-2px}
+      & button[aria-pressed=true],& .ln-map-side button:last-child {background:var(--kdn-accent);color:var(--kdn-accent-ink)}
+      & :is(footer span,small) {color:var(--kdn-muted);font-size:13px}
+      & em {font-size:13px;white-space:nowrap;font-style:normal;font-weight:640;padding:3px 6px;border-radius:5px;color:#a4eacc;background:#1c4035}
+      & em[data-tag="미도달"] {background:#492828;color:#ffb7b2}
+      & em[data-tag="위험"] {background:#473321;color:#ffd291}
+      & .ln-aw {overflow:auto;max-height:clamp(260px,calc(100dvh - 455px),600px);margin:10px 0;scrollbar-width:thin}
+      & .ln-aw table {width:100%!important;min-width:0!important;border-collapse:separate;border-spacing:0}
+      & .ln-aw :is(th,td) {padding:5px 4px!important;min-width:0!important;text-align:center;vertical-align:middle;height:36px;white-space:nowrap;border-bottom:1px solid var(--kdn-line);font:inherit}
+      & th {background:var(--kdn-surface-2);font-weight:650}
+      & thead th {position:sticky;top:0;z-index:2}
+      & tbody th {vertical-align:top}
+      & tbody th span {position:sticky;top:40px;display:block;padding:4px 0}
+      & th.ln-name {max-width:7em;white-space:normal;overflow-wrap:anywhere}
+      & tr[data-on] {cursor:pointer}
+      & tr[data-on=false]:hover td {background:var(--kdn-surface-2)}
+      & tr[data-on=true] td,& tbody[data-current=true] th {color:var(--kdn-accent);background:var(--kdn-accent-soft)}
+      & tbody[data-current=true] .ln-sid {box-shadow:inset 3px 0 var(--kdn-accent)}
+      & table button {width:100%;padding:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;border:0}
+      & .ln-course button[aria-pressed=false] {background:transparent}
+      & .ln-aw td:has([data-level]) {padding:1px!important}
+      & button[data-level] {border-radius:4px;height:100%;background:var(--kdn-accent-soft);color:var(--kdn-accent)}
+      & button[data-level="2"] {background:#365333;color:#e5f8dc}
+      & button[data-level="3"] {background:#456b3d;color:#fff}
+      & button[data-level][aria-pressed=true] {background:var(--kdn-accent);color:var(--kdn-accent-ink)}
+      & .ln-map-side {overflow:auto;max-height:clamp(375px,calc(100dvh - 325px),720px);scrollbar-width:thin}
+      & article {display:grid;gap:9px;padding:6px 0}
+      & article+article,& article header:not(:first-child) {border-top:1px solid var(--kdn-line);padding-top:10px}
+      & article p {margin:0}
+      & article p strong {float:right;color:var(--kdn-accent)}
+      & article footer button {font-size:13px;min-height:34px}
+      & .ln-abar {display:flex;height:18px;background:#e9837c;border-radius:4px;overflow:hidden}
+      & .ln-abar i {background:var(--kdn-accent)}
+      & .ln-abar i+i {background:#89a9cb}
+      & .ln-credit {display:grid;gap:7px}
+      & .ln-astats {display:flex;justify-content:space-between;gap:6px;color:var(--kdn-muted);font-size:13px}
+      & .ln-astats b {display:block;color:var(--kdn-ink);font-size:16px}
+      & .ln-hourbar {display:flex;gap:3px}
+      & .ln-hourbar i {flex:1;height:11px;border-radius:2px;background:#526b55}
+      & .ln-hourbar [data-filled=yes] {background:var(--kdn-accent)}
+      & .ln-hourbar [data-filled=required] {background:#666f76}
+      & .ln-still {display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;padding:9px;border-radius:8px;background:var(--kdn-surface-2)}
+      & .ln-still b {white-space:nowrap;color:var(--kdn-accent);font-size:17px}
+      @media (max-width:1040px) {
+        grid-template-columns:minmax(0,1fr);
+        & .ln-aw {max-height:300px}
+        & .ln-map-side {max-height:390px}
+      }
+    }
+  }
+}
+@media screen and (max-width:760px) {
+  html:root[data-kd-ui="dark"] {
+    & .kap-pv-bar {flex-wrap:wrap;padding:9px;gap:6px}
+    & .kap-pv-bar b {width:100%}
+    & .kap-pv-pages {padding:8px;grid-template-columns:minmax(0,1fr);justify-items:center}
+    & .kap-pv-pages .pg {padding:24px 12px 55px;min-width:0;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+    & .kap-pv-pages table {table-layout:fixed;overflow-wrap:anywhere}
+    & .kap-pv-pages :is(th,td) {padding:4px 2px;font-size:13px}
+    & .kap-pv-pages .rows th:first-child {width:9%}
+    & .minimum-achievement .kpa .kpa-utabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+    & .minimum-achievement .kpa .kpa-utabs button {padding:7px 2px;font-size:13px;justify-content:center}
+  }
+}
+@media screen and (max-width:600px) {
+  html:root[data-kd-ui="dark"] .minimum-achievement .ln-map table.ln-students {
+    display:block;
+    & thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    & tbody {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;border:1px solid var(--kdn-line);border-radius:7px}
+    & tbody[data-current=true] {border-color:var(--kdn-accent)}
+    & tbody tr {display:contents}
+    & tbody tr :is(th,td) {height:auto!important;white-space:normal;overflow-wrap:anywhere}
+    & tbody tr th {position:sticky;top:0;z-index:1}
+    & tbody th span {position:static}
+    & tbody .ln-name {grid-column:2/4;max-width:none;text-align:left}
+    & tbody .ln-course {grid-column:1/3}
+    & tbody .ln-verdict {grid-column:3;display:grid;place-items:center}
+    & tbody tr :is(.ln-course,.ln-verdict) {order:calc(var(--ln-row) * 2)}
+    & tbody tr td[data-label] {order:calc(var(--ln-row) * 2 + 1)}
+    & td[data-label]::before {content:attr(data-label);display:block;color:var(--kdn-muted);font-size:12px}
+  }
+}

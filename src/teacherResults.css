@@ -212,3 +212,39 @@
     }
   }
 }
+
+.teacher-grade-analyzer .tg-sticky-id {display:none!important}
+.teacher-grade-analyzer .tg-export-dialog {
+  width:min(380px,calc(100vw - 32px));max-height:85dvh;box-sizing:border-box;padding:22px;
+  color:var(--kdn-ink,#163642);background:var(--kdn-surface,#fff);border:1px solid var(--tg-divider,#cad6db);
+  border-radius:16px;box-shadow:0 20px 70px #0d212c33;text-align:left;
+}
+.teacher-grade-analyzer .tg-export-dialog::backdrop {background:#0b1f2f75}
+.teacher-grade-analyzer .tg-export-dialog strong {font-size:18px}
+.teacher-grade-analyzer .tg-export-dialog p {color:var(--kdn-muted,#445268);font-size:14px;line-height:1.55;margin:8px 0}
+.teacher-grade-analyzer .tg-export-dialog button {
+  display:block;width:100%;padding:11px;font:inherit;font-weight:650;cursor:pointer;
+  margin-top:10px;background:transparent;color:inherit;border:1px solid var(--tg-divider,#cad6db);border-radius:9px;
+}
+.teacher-grade-analyzer .tg-export-dialog button:first-of-type {background:#006952;color:white;border-color:#006952}
+.teacher-grade-analyzer .tg-export-dialog button:last-of-type {border-color:transparent}
+.teacher-grade-analyzer .tg-export-dialog button:hover {box-shadow:inset 0 0 0 2px var(--tg-divider,#83a7a1)}
+.teacher-grade-analyzer .tg-export-dialog button:focus-visible {outline:2px solid var(--kdn-accent,#006952);outline-offset:2px}
+
+/* 좁은 화면에서 반·학번·이름 대신 학번과 이름을 한 열에 고정한다. */
+@media screen and (max-width: 900px) {
+  html:root body .kdn-app .teacher-grade-analyzer .minimum-print-area .tg-table-scroll table.teacher-grade-result-table {
+    & :is(.class-head,.class-cell,.student-id-head,.student-id-cell,col.tg-class-col,col.tg-id-col) {display:none!important}
+    & :is(th.student-name-head,td.student-name-cell) {
+      position:sticky!important;left:0!important;z-index:2!important;
+      min-width:96px!important;width:96px!important;max-width:112px!important;
+      border-right:1px solid var(--tg-divider)!important;background:var(--kdn-surface)!important;
+    }
+    & th.student-name-head {z-index:4!important}
+    & th.student-name-head::before {content:"학번 · "}
+    & td.student-name-cell .tg-sticky-id {
+      display:block!important;line-height:1.35;color:var(--kdn-muted);font-variant-numeric:tabular-nums;
+      font-size:12px;letter-spacing:.04em;font-weight:550;
+    }
+  }
+}

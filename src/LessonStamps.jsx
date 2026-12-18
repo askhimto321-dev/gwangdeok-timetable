@@ -8,12 +8,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
+import { stampQueue } from "./lessonStampQueue.js";
 import DetailHero from "./DetailHero.jsx";
 import { getUiMode } from "./uiMode.js";
 import { sessionClosed, sessionClosingRevision, withClosingVersions, closingRevision, canApplyOp, CHECK_STATES, checkLabel, parseSlotLines, templateOp, unitGroup, bigUnitName, looksSwapped, slotName, slotGroups, booksForAssignment, emptyBook, normalizeBook, sessionsAsc, sessionHeld, stampStats, stampScore, stampMax, itemScore, itemMax, totalFor, totalMax, nextMark, markOf, markAt, markBy, applyOp, nextSessionFor, periodAt, localIso, presetPortfolio, PERIOD_TIMES, MATH_UNITS, ITEM_TEMPLATES } from "./lessonStamps.js";
 
 const storeKey = id => `kd_stamps__${id}`;
-const queueKey = id => `kd_stamps_q__${id}`;
 const conflictKey = id => `kd_stamps_conflicts__${id}`;
 const copyKey = id => `kd_stamps_copy__${id}`;
 const readLocal = (key, fallback) => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } };
@@ -43,6 +43,8 @@ const subjectKeyOf = value => String(value || "").normalize("NFC").replace(/\s+/
 
 export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = "2", semester = "sem1", showToast }) {
   const wide = useWide();
+  const mobile = useWide("(max-width: 640px)");
+  const [showOverview, setShowOverview] = useState(false);
   const scope = `${grade}-${semester}`;
   const roster = db?.roster?.[scope] || {};
   const enrollments = db?.enrollments?.[scope] || {};
@@ -86,6 +88,8 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
   const info = meta ? { id: meta.id, subject: meta.subject, target: meta.target, grade, semester } : null;
   const [serverBook, setServerBook] = useState(null);
   const [pending, setPending] = useState([]);
+  const queue = useMemo(() => stampQueue(teacher?.id || ""), [teacher?.id]);
+  const [deviceError, setDeviceError] = useState(false);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const [save, setSave] = useState({ state: "idle", at: "", error: "", offline: false });
@@ -97,54 +101,60 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
 
   // 서버 저장: 기기에 적어 둔 바꾸기 묶음을 서버 최신본에 적용해 한 번에 저장(트랜잭션)
   const flush = useCallback(async () => {
-    const id = idRef.current;
-    if (!id || !info) return;
+    const id = info?.id;
+    if (!id || id !== idRef.current) return;
     if (flushing.current) { again.current = true; return; }
-    const batch = readLocal(queueKey(id), []);
+    const batch = queue.read(id);
     if (!batch.length) return;
+    // 전송 실패 후 재시도할 때 기기 공간이 확보됐으면 먼저 로컬 대기열을 복원한다.
+    if (queue.inMemory(id) && queue.write(id, batch)) setDeviceError(false);
     flushing.current = true;
     setSave(current => ({ ...current, state: "saving" }));
     let rejected = [];
     const result = await withTimeout(updateStorage(storeKey(id), emptyBook(info), current => {
       rejected = [];
       return batch.reduce((book, op) => { if (!canApplyOp(book, op)) rejected.push(op); return applyOp(book, op); }, clone(normalizeBook(current, info)));
-    }), 20000);
+    }), 20000).catch(error => ({ ok: false, error: error?.message }));
     flushing.current = false;
-    if (idRef.current !== id) return;
     if (result.ok) {
       if (rejected.length) {
         writeLocal(conflictKey(id), [...readLocal(conflictKey(id), []), ...rejected]);
         showToast?.(`마감 상태가 변경되어 대기 중 수정 ${rejected.length}건을 반영하지 않았어요. 기기에 별도 보관했습니다.`, "info");
       }
-      const rest = readLocal(queueKey(id), []).slice(batch.length);
-      writeLocal(queueKey(id), rest);
-      setPending(rest);
+      const rest = queue.acknowledge(id, batch);
       const value = normalizeBook(result.value, info);
-      setServerBook(value);
       writeLocal(copyKey(id), value);
+      if (idRef.current !== id) { flushRef.current?.(); return; }
+      setPending(rest);
+      if (queue.inMemory(id)) setDeviceError(true);
+      setServerBook(value);
       setSave({ state: rest.length ? "saving" : "saved", at: new Date().toISOString(), error: "", offline: false });
       if (rest.length || again.current) { again.current = false; flush(); }
     } else {
+      if (idRef.current !== id) { flushRef.current?.(); return; }
       setSave(current => ({ ...current, state: "error", error: result.error || "저장 실패" }));
       window.clearTimeout(retryTimer.current);
       retryTimer.current = window.setTimeout(() => flush(), 8000);
     }
-  }, [info?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [info?.id, queue]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
 
   // 지금 열지 않은 반의 저장 대기분 보내기
   const sendOther = async id => {
-    const batch = readLocal(queueKey(id), []);
+    const batch = queue.read(id);
     if (!batch.length) return;
     let rejected = [];
     const result = await withTimeout(updateStorage(storeKey(id), emptyBook({ id }), current => {
       rejected = [];
       return batch.reduce((acc, op) => { if (!canApplyOp(acc, op)) rejected.push(op); return applyOp(acc, op); }, clone(normalizeBook(current, { id })));
-    }), 20000);
+    }), 20000).catch(error => ({ ok: false, error: error?.message }));
     if (result.ok && rejected.length) {
       writeLocal(conflictKey(id), [...readLocal(conflictKey(id), []), ...rejected]);
       showToast?.("다른 반의 마감 상태가 변경되어 일부 양식·대기 기록을 반영하지 않았어요.", "info");
     }
-    if (result.ok) { writeLocal(queueKey(id), readLocal(queueKey(id), []).slice(batch.length)); writeLocal(copyKey(id), normalizeBook(result.value, { id })); }
+    if (result.ok) { queue.acknowledge(id, batch); writeLocal(copyKey(id), normalizeBook(result.value, { id })); }
+    else if (queue.inMemory(id)) showToast?.("다른 반의 기기·서버 저장에 실패했어요. 해당 반을 열어 다시 저장해 주세요.", "error");
   };
 
   // 도장부 불러오기(+ 기기에 남은 저장 대기분 다시 보내기) · 20초마다 다른 선생님 변경 반영
@@ -153,24 +163,27 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
     let alive = true;
     const id = meta.id;
     setServerBook(null);
-    setPending(readLocal(queueKey(id), []));
+    setPending(queue.read(id));
+    setDeviceError(queue.inMemory(id));
     setSave({ state: "idle", at: "", error: "", offline: false });
     const load = () => readStorage(storeKey(id), null, { throwOnError: true })
-      .then(value => { if (!alive) return; const book = normalizeBook(value, info); setServerBook(book); writeLocal(copyKey(id), book); setSave(current => ({ ...current, offline: false })); if (readLocal(queueKey(id), []).length) flush(); })
-      .catch(() => { if (!alive) return; const copy = readLocal(copyKey(id), null); setServerBook(current => current || normalizeBook(copy, info)); setSave(current => ({ ...current, offline: true })); if (readLocal(queueKey(id), []).length) flush(); });
+      .then(value => { if (!alive) return; const book = normalizeBook(value, info); setServerBook(book); writeLocal(copyKey(id), book); setSave(current => ({ ...current, offline: false })); if (queue.read(id).length) flush(); })
+      .catch(() => { if (!alive) return; const copy = readLocal(copyKey(id), null); setServerBook(current => current || normalizeBook(copy, info)); setSave(current => ({ ...current, offline: true })); if (queue.read(id).length) flush(); });
     load();
     const timer = window.setInterval(() => { if (!document.hidden) load(); }, 20000);
     const onOnline = () => { load(); flush(); };
     window.addEventListener("online", onOnline);
     return () => { alive = false; window.clearInterval(timer); window.clearTimeout(retryTimer.current); window.removeEventListener("online", onOnline); };
-  }, [meta?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [meta?.id, queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 다른 반·분반에 남은 저장 대기분도 열 때 바로 보냅니다(그 반을 다시 열지 않아도 저장되게).
   useEffect(() => {
     let keys = [];
     try { keys = Object.keys(localStorage).filter(key => key.startsWith("kd_stamps_q__")); } catch { keys = []; }
-    keys.forEach(key => { const id = key.slice("kd_stamps_q__".length); if (id !== idRef.current) sendOther(id); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const ids = new Set(keys.map(key => key.slice("kd_stamps_q__".length)));
+    books.forEach(other => { if (queue.inMemory(other.id)) ids.add(other.id); });
+    ids.forEach(id => { if (id !== idRef.current) sendOther(id); });
+  }, [queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 같은 과목 다른 반: 양식(도장 칸·채점 기준) 맞추기
   const siblings = useMemo(() => (meta && !meta.readOnly ? books.filter(other => other.id !== meta.id && subjectKeyOf(other.subject) === subjectKeyOf(meta.subject)) : []), [books, meta?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -186,7 +199,7 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
       // 반드시 대상 반의 최신 마감 회차를 사용합니다(원본 반의 회차와 다를 수 있음).
       readStorage(storeKey(id), null, { throwOnError: true }).then(target => {
         if (target?.closure?.closed || Object.values(target?.sessionClosures || {}).some(x => x.closed)) { showToast?.("마감된 반은 양식 맞추기에서 제외했어요.", "info"); return; }
-        writeLocal(queueKey(id), [...readLocal(queueKey(id), []), withClosingVersions(target, op)]); sendOther(id);
+        queue.write(id, [...queue.read(id), withClosingVersions(target, op)]); sendOther(id);
       }).catch(() => showToast?.("다른 반의 마감 상태를 확인하지 못해 양식을 보내지 않았어요. 연결 후 다시 시도하세요.", "error"));
     });
     return ids.length;
@@ -195,10 +208,10 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
 
   // 페이지를 닫으려는데 저장 대기분이 있으면 한 번 묻습니다(기기에는 남아 있어 다음에 열면 다시 보냄).
   useEffect(() => {
-    const onLeave = event => { if (readLocal(queueKey(idRef.current), []).length) { event.preventDefault(); event.returnValue = ""; } };
+    const onLeave = event => { if (queue.read(idRef.current).length) { event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
-  }, []);
+  }, [queue]);
 
   const book = useMemo(() => (serverBook ? pending.reduce((acc, op) => applyOp(acc, op), clone(serverBook)) : null), [serverBook, pending]);
   bookRef.current = book;
@@ -206,7 +219,7 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
   useEffect(() => { if (book?.closure?.closed) window.clearTimeout(syncTimer.current); }, [book?.closure?.closed]);
   const toggleClosing = async (scope = null) => {
     if (!book || readOnly || closingRef.current) return;
-    if (save.offline || navigator.onLine === false || flushing.current || readLocal(queueKey(meta.id), []).length) {
+    if (save.offline || navigator.onLine === false || flushing.current || queue.read(meta.id).length) {
       showToast?.("인터넷 연결과 저장 완료를 확인한 뒤 마감 상태를 변경해 주세요.", "info"); return;
     }
     if (scope && book.closure?.closed) { showToast?.("전체 마감을 먼저 해제해 주세요.", "info"); return; }
@@ -238,8 +251,8 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
     if (!book || book.closure?.closed || closingRef.current) { showToast?.("마감된 도장부예요. 마감 해제 후 수정해 주세요.", "info"); return; }
     const versioned = withClosingVersions(book, op);
     if (!canApplyOp(book, versioned)) { showToast?.("마감된 차시가 포함되어 수정할 수 없어요. 해당 차시·단원의 마감을 해제해 주세요.", "info"); return; }
-    const next = [...readLocal(queueKey(meta.id), []), versioned];
-    writeLocal(queueKey(meta.id), next);
+    const next = [...queue.read(meta.id), versioned];
+    setDeviceError(!queue.write(meta.id, next));
     setPending(next);
     flush();
     // 자동 맞추기: 칸 이름·단원·순서·채점 기준을 바꾸면 같은 과목 다른 반에도(잠시 뒤 한 번에)
@@ -270,9 +283,10 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
           {viewBooks.map(item => <option key={item.id} value={item.id}>{item.subject} {item.label.split(" · ")[0]} · {item.owners.join("·")} 선생님</option>)}
         </select>}
       </div>
+      {mobile && book && <button type="button" data-kdn-bare className="ls-chip ls-overview" aria-expanded={showOverview} onClick={() => setShowOverview(value => !value)}>{showOverview ? "요약 접기" : "요약"}</button>}
       <button type="button" data-kdn-bare className="ls-gear" onClick={() => openSettings("")} aria-label="설정"><Settings2 size={17} /><span>설정</span></button>
     </div>
-    {book && meta && (() => { const all = sessionsAsc(book); const held = all.filter(x => sessionHeld(book, x)); const n = meta.students.length; const slots = held.length * n; const stamped = held.reduce((t, x) => t + Object.values(book.marks?.[x.id] || {}).filter(v => markOf(v) === "stamp").length, 0); const pct = slots ? Math.round((stamped / slots) * 100) : 0;
+    {book && meta && (!mobile || showOverview) && (() => { const all = sessionsAsc(book); const held = all.filter(x => sessionHeld(book, x)); const n = meta.students.length; const slots = held.length * n; const stamped = held.reduce((t, x) => t + Object.values(book.marks?.[x.id] || {}).filter(v => markOf(v) === "stamp").length, 0); const pct = slots ? Math.round((stamped / slots) * 100) : 0;
       return <DetailHero compact className="is-row" tone="g" chip={meta.label.split(" · ")[0]} chipIcon={<Stamp aria-hidden="true" />} title={`${meta.subject} 수업 포트폴리오`} sub={book.closure?.closed ? "전체 마감 · 수정 잠금" : readOnly ? "조회 전용" : "도장 찍기 · 채점 · 현황"}
         ring={{ value: pct, label: `${pct}%`, small: "도장", aria: `지난 차시 ${held.length}개 · 도장 ${stamped}/${slots}` }}
         stats={[["학생", `${n}명`], ["지난 차시", `${held.length}/${all.length}`], ["도장", `${stamped}개`], ["채점 항목", `${(book.scoring?.items || []).length}개`]]} />; })()}
@@ -301,7 +315,12 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
       <ClosingScopes key={meta.id} book={book} readOnly={readOnly} busy={closing || !!pending.length || save.offline} onChange={toggleClosing} />
     </div>}
     {book && !locked && !Object.keys(book.sessions || {}).length && (() => { const src = siblings.map(x => ({ x, copy: readLocal(copyKey(x.id), null) })).find(item => item.copy && Object.keys(item.copy.sessions || {}).length); return src ? <div className="ls-note is-info">이 반은 아직 도장 칸이 없어요. <b>{src.x.label.split(" · ")[0]}</b> 양식({Object.keys(src.copy.sessions).length}칸·채점 기준)을 그대로 불러올까요? <button type="button" data-kdn-bare onClick={() => { act(templateOp(normalizeBook(src.copy, { id: src.x.id }), { at: new Date().toISOString(), by: who })); showToast?.("양식을 불러왔어요.", "success"); }}>불러오기</button></div> : null; })()}
-    {waiting > 0 && save.state === "error" && <div className="ls-note is-warn">연결이 안 돼서 이 기기에 {waiting}건을 보관 중이에요. 연결되면 자동으로 저장돼요(창을 닫아도 다음에 열면 이어서 저장).</div>}
+    {deviceError ? <div className="ls-note is-warn" role="alert">
+      <b>기기 임시 저장 실패</b> · {waiting
+        ? <>{waiting}건을 이 창에만 보관 중입니다. 서버 저장 전까지 창을 닫지 마세요.
+          <button type="button" data-kdn-bare disabled={save.state === "saving"} onClick={() => flush()}>다시 저장</button></>
+        : "서버 처리가 끝났습니다. 기기의 저장 공간과 브라우저 설정을 확인해 주세요."}
+    </div> : waiting > 0 && save.state === "error" && <div className="ls-note is-warn">이 기기에 {waiting}건을 보관 중입니다. 연결되면 자동으로 다시 저장합니다.</div>}
     {!book ? <div className="ls-note">불러오는 중…</div>
       : tab === "stamp" ? <StampTab onOpenStudent={sid => setSheet({ type: "student", id: sid })} wide={wide} readOnly={locked} book={book} meta={meta} act={act} who={who} sessionId={sessionId} setSessionId={setSessionId} onEditSession={id => setSheet({ type: "session", id })} onOpenSettings={openSettings}  onBulk={() => setSheet({ type: "bulk" })} />
       : tab === "score" ? <fieldset className="ls-lock-fields" disabled={locked}><ScoreTab wide={wide} book={book} meta={meta} act={act} onOpenSettings={() => openSettings("score")} onOpenStudent={sid => setSheet({ type: "student", id: sid })} /></fieldset>
@@ -460,9 +479,9 @@ function StampTab({ onOpenStudent, wide, readOnly, book, meta, act, who, session
         {curTitle}
         <button type="button" data-kdn-bare className="ls-arrow" disabled={pos < 0 || pos >= asc.length - 1} onClick={() => go(1)} aria-label="다음 수업"><ChevronRight size={20} /></button>
       </div>
-      {strip}
+      {asc.length > 1 && strip}
       <div className="ls-picker-row">{startButton}{viewToggle}</div>
-      {bulkButton && <div className="ls-picker-row">{bulkButton}{editButton}</div>}
+      {bulkButton && <details className="ls-edit-slots"><summary>도장 칸 관리</summary><div className="ls-picker-row">{bulkButton}{editButton}</div></details>}
     </div>
     {body}
   </div>;
@@ -633,7 +652,7 @@ function StatusTab({ wide, book, meta, onOpenStudent }) {
       <span className="rt"><span className="ls-rate"><i style={{ width: `${Math.min(100, r.s.rate)}%` }} /></span><small>{Math.round(r.s.rate)}%</small></span>
       <span className="sc"><b>{r.total}</b><small>/{max}</small></span>
     </button></li>)}</ul>}
-    <p className="ls-foot ls-bfoot">줄을 누르면 그 학생의 차시별 도장과 점수를 보고 고칠 수 있어요. 엑셀 내보내기는 설정에 있어요.</p>
+    <p className="ls-foot ls-bfoot">줄을 누르면 그 학생의 차시별 도장과 점수를 보고 고칠 수 있어요. 엑셀용 표 복사는 설정의 내보내기에서 할 수 있어요.</p>
   </div>;
 }
 
@@ -1265,8 +1284,18 @@ const LS_CSS = `
 .ls-board th.usum,.ls-board td.usum{padding:4px 8px;font-size:13px;font-weight:850;white-space:nowrap}
 .ls-board td.usum small{font-size:11px;color:var(--kdn-muted,#5d6574)}
 .ls-board td.usum.full{color:#15803d}
+.ls-edit-slots summary{cursor:pointer;font-size:13px;line-height:32px;font-weight:700}
+.ls-edit-slots[open] summary{margin-bottom:6px}
 /* 휴대폰 */
 @media (max-width:640px){
+  .ls .ls-overview{flex:none;min-height:38px}
+  .ls .ls-nav{gap:6px}
+  .ls .ls-save{order:0;margin-left:0}
+  .ls .ls-navr{margin-left:0;margin-right:auto}
+  .ls .ls-card.ls-picker{gap:6px;padding:8px 10px}
+  .ls .ls-stamp{gap:6px}
+  .ls .ls-count{gap:6px 10px}
+  .ls .ls-roll{padding:8px 10px 80px}
   .ls-nav{flex-wrap:wrap;border-bottom:0;padding:0}.ls-save{order:-1;margin-left:auto}
   .ls-tabs3{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px;border-radius:14px;background:var(--kdn-surface-2,#f0f1f5)}
   .ls-tabs3 button{justify-content:center;height:42px;padding:0 6px;margin:0;border:0;border-radius:10px;font-size:14px}

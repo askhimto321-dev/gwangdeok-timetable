@@ -1,4 +1,4 @@
-import { batchRows, PLAN_COLUMNS } from "./addPlanBatch.js";
+import { batchRows, PLAN_COLUMNS, isContentLink } from "./addPlanBatch.js";
 import MinimumPrint from "./MinimumPrint.jsx";
 import { getUiMode } from "./uiMode.js";
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
+import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
@@ -155,8 +155,26 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   // 단원 목록: 과목마다 저장(없으면 2022 개정 교육과정 참고 영역). 보충과제 주제를 차례로 채워요.
   const unitsText = plan.units ?? builtInUnits(subject, { year, grade }).join("\n");
   const unitList = String(unitsText).split("\n").map(x => x.trim()).filter(Boolean);
-  const setCredit = c => { const split = splitFor(c, modeOf(plan.mode)); edit({ credit: c, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
-  const setSplit = (k, v) => { const val = Math.max(0, Math.min(k === "emo" ? Math.min(EMO_MAX, total) : total, v)); const split = k === "emo" ? splitFor(credit, modeOf(plan.mode), val) : { ...plan.split, [k]: val }; edit({ split, rows: emoNames(buildRows(split, plan.rows), shared.emoTopic, shared.emoTopic2) }); if (k === "emo") setShared({ emoHours: val }); };
+  const repartition = (p, split, units) => {
+    const change = reconfigurePlan(p, split);
+    const rows = emoNames(change.rows, shared.emoTopic, shared.emoTopic2);
+    return { ...change, rows: units ? fillTaskTopics(rows, units) : rows };
+  };
+  const confirmChange = split => {
+    const slots = hiddenPlanSlots(plan, split);
+    return !slots.length || window.confirm(`기존 ${slots.join(", ")}차시의 일부 입력이 새 계획서에서 빠집니다. 변경할까요?\n\n빠진 내용은 초안에 보관하고, 같은 구성으로 돌아오면 복원합니다.`);
+  };
+  const setCredit = c => {
+    const split = splitFor(c, modeOf(plan.mode), shared.emoHours);
+    if (confirmChange(split)) edit({ credit: c, ...repartition(plan, split, unitList) });
+  };
+  const setSplit = (k, v) => {
+    const val = Math.max(0, Math.min(k === "emo" ? Math.min(EMO_MAX, total) : total, v));
+    const split = k === "emo" ? splitFor(credit, modeOf(plan.mode), val) : { ...plan.split, [k]: val };
+    if (!confirmChange(split)) return;
+    edit(repartition(plan, split));
+    if (k === "emo") setShared({ emoHours: val });
+  };
   const setRow = (i, patch) => edit({ rows: plan.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   // 공통 값 바꾸기: 저장된 모든 과목 계획의 정서 지원 줄 · 운영시기를 한 번에 바꿔요
   const setShared = patch => {
@@ -171,7 +189,10 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   const setEmoAll = topic => setShared({ emoTopic: topic });
   const setEmo2All = topic => setShared({ emoTopic2: topic });
 
-  const resplit = (mode = modeOf(plan.mode)) => { const split = splitFor(credit, mode, Number(plan.split?.emo) || null); edit({ mode, split, rows: fillTaskTopics(buildRows(split, plan.rows), unitList) }); };
+  const resplit = (mode = modeOf(plan.mode)) => {
+    const split = splitFor(credit, mode, plan.split?.emo ?? null);
+    if (confirmChange(split)) edit({ mode, ...repartition(plan, split, unitList) });
+  };
   const fillUnits = () => {
     if (!unitList.length) { setUnitsOpen(true); showToast("단원 목록을 먼저 적어 주세요(한 줄에 하나).", "info"); return; }
     const empty = plan.rows.some(r => r.method === "task" && !String(r.topic || "").trim());
@@ -187,11 +208,22 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
     if (!subjects.length) return;
     const missing = subjects.filter(s => !all?.[s]);
     const existing = subjects.filter(s => all?.[s]);
-    const redo = existing.length > 0 && window.confirm(`이미 만든 ${existing.length}과목도 '${SPLIT_MODES.find(([k]) => k === allMode)?.[1]}' 구성으로 다시 나눌까요?${allFill ? " 비어 있는 보충과제 주제는 단원으로 채워요." : ""} 운영 방법이 달라진 차시는 기존 학습 내용과 링크가 바뀔 수 있습니다.\n\n취소를 누르면 계획이 없는 과목만 만들어요.`);
+    const changes = existing.map(s => {
+      const p = planOf(s);
+      const split = splitFor(Number(p.credit) || 4, allMode, shared.emoHours ?? p.split?.emo ?? null);
+      return { s, p, split, slots: hiddenPlanSlots(p, split) };
+    });
+    const hidden = changes.filter(change => change.slots.length)
+      .map(({ s, slots }) => `${s} · 기존 ${slots.join(", ")}차시`).join("\n");
+    const warning = hidden ? `\n\n아래 차시에서 빠지는 입력은 초안에 보관하고 같은 구성으로 돌아오면 복원합니다.\n${hidden}` : "";
+    const redo = existing.length > 0 && window.confirm(`이미 만든 ${existing.length}과목도 '${SPLIT_MODES.find(([k]) => k === allMode)?.[1]}' 구성으로 다시 나눌까요?${allFill ? " 비어 있는 보충과제 주제는 단원으로 채워요." : ""}${warning}\n\n취소를 누르면 계획이 없는 과목만 만들어요.`);
     if (!missing.length && !redo) { showToast("모든 과목에 계획이 이미 있어요.", "info"); return; }
     const stamp = { updatedAt: new Date().toISOString(), updatedBy: by };
     const add = Object.fromEntries(missing.map(s => [s, { ...freshOf(s, allMode, allFill), ...stamp }]));
-    if (redo) existing.forEach(s => { const p = planOf(s); const split = splitFor(Number(p.credit) || 4, allMode, shared.emoHours ?? (Number(p.split?.emo) || null)); const units = String(p.units ?? builtInUnits(s, { year, grade }).join("\n")).split("\n").map(x => x.trim()).filter(Boolean); const rows = buildRows(split, p.rows); add[s] = { ...p, mode: allMode, split, rows: allFill ? fillTaskTopics(rows, units) : rows, ...stamp }; });
+    if (redo) changes.forEach(({ s, p, split }) => {
+      const units = String(p.units ?? builtInUnits(s, { year, grade }).join("\n")).split("\n").map(x => x.trim()).filter(Boolean);
+      add[s] = { ...p, mode: allMode, ...repartition(p, split, allFill ? units : null), ...stamp };
+    });
     const ok = await stage(cur => ({ ...cur, ...add }), true);
     if (ok) showToast(`${Object.keys(add).length}과목 계획을 ${redo ? "만들고 다시 나눴어요" : "학점대로 만들었어요"}.`, "success");
   };
@@ -329,18 +361,18 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
         <td><span className="kap-tag">{ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
           : <textarea rows={2} className="kap-in kap-topic" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
-        <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
+        <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" aria-invalid={!isContentLink(row.link)} id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
         <td><input className="kap-in" list="kap-teacher-options" placeholder="교사명" aria-label={`${i+1}차시 담당 교사`} value={row.teacher || ""} onChange={e=>setRow(i,{teacher:e.target.value})}/></td>
       </tr>)}</tbody>
     </table></div>
 
-    {issues.length > 0 && (() => { const noTopic = plan.rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i : -1)).filter(i => i >= 0); const noLink = plan.rows.map((r, i) => (r.method === "online" && !/^https?:\/\//.test(String(r.link || "").trim()) ? i : -1)).filter(i => i >= 0);
+    {issues.length > 0 && (() => { const noTopic = plan.rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i : -1)).filter(i => i >= 0); const noLink = plan.rows.map((r, i) => (r.method === "online" && !isContentLink(r.link) ? i : -1)).filter(i => i >= 0);
       const other = issues.filter(t => !t.startsWith("학습 내용") && !t.startsWith("온라인 콘텐츠 링크"));
       const jump = (i, what) => document.getElementById(`kap-${what}-${i}`)?.focus();
       return <div className="kap-check" role="status"><b className="hd">점검 {issues.length}</b>
         {other.map(t => <div key={t} className="row"><span className="tag">확인</span><span className="tx">{t}</span></div>)}
         {noTopic.length > 0 && <div className="row"><span className="tag">학습 내용</span><span className="chips">{noTopic.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "topic")}>{i + 1}시수</button>)}</span></div>}
-        {noLink.length > 0 && <div className="row"><span className="tag">콘텐츠 링크</span><span className="chips">{noLink.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "link")}>{i + 1}시수</button>)}</span></div>}
+        {noLink.length > 0 && <div className="row"><span className="tag">콘텐츠 링크</span><span className="chips">http:// 또는 https://로 시작하는 주소를 확인해 주세요. {noLink.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "link")}>{i + 1}시수</button>)}</span></div>}
       </div>; })()}
     </div>
   </section>;
@@ -416,7 +448,7 @@ function PlanBatch({ rows, initial, onApply, onClose }) {
 function PlanPreview({ plan, onClose, onDownload }) {
   useEffect(() => { const esc = e => e.key === "Escape" && onClose(); document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc); }, [onClose]);
   return createPortal(<div className="kap-pv-back" role="dialog" aria-modal="true" aria-label="추가학습 계획서 미리보기" onClick={e => e.target === e.currentTarget && onClose()}><style>{PV_CSS}</style>
-    <div className="kap-pv-bar"><b>미리보기 · {plan.subject}</b><span className="sp" />{getUiMode()==="light-new" && <button type="button" data-kdn-bare onClick={()=>window.print()}>인쇄·PDF</button>}<button type="button" data-kdn-bare onClick={onDownload}><Download size={15} /> 한글로 받기</button><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
+    <div className="kap-pv-bar"><b>미리보기 · {plan.subject}</b><span className="sp" /><button type="button" data-kdn-bare onClick={()=>window.print()}>인쇄·PDF</button><button type="button" data-kdn-bare onClick={onDownload}><Download size={15} /> 한글로 받기</button><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div>
     <PlanPages plan={plan}/>
   </div>, document.body);
 }

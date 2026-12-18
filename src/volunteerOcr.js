@@ -517,6 +517,39 @@ export function parseNeisVolunteerRows(rows, fallback = {}) {
   return out;
 }
 
+// 파일명·시트명·행 순서가 달라도 반 전체의 내용과 각 행의 등장 횟수가 같으면 사본이다.
+// 한 원본에 여러 번 적혀 있는 같은 활동은 줄 단위로 지우지 않는다.
+export function planNeisUpload(sheets) {
+  const groups = new Map(), conflicts = [], split = [], rows = [], fileOf = {};
+  let duplicates = 0;
+  for (const sheet of sheets) {
+    const classes = new Map();
+    for (const row of sheet.rows) {
+      const key = `${row.grade}-${row.cls}`;
+      if (!classes.has(key)) classes.set(key, []);
+      classes.get(key).push(row);
+    }
+    for (const [key, batch] of classes) {
+      const lines = batch.map(r => JSON.stringify([r.no, r.name, r.start, r.end, r.area, r.content, r.place, r.hours])).sort();
+      const signature = JSON.stringify(lines);
+      if (!groups.has(key)) groups.set(key, { lines: new Set(), signatures: new Set(), names: new Set() });
+      const seen = groups.get(key);
+      if (seen.signatures.has(signature)) { duplicates++; continue; }
+      if (seen.signatures.size) {
+        const title = `${batch[0].grade}학년 ${batch[0].cls}반`;
+        if (lines.some(line => seen.lines.has(line))) conflicts.push(title);
+        else split.push(title);
+      }
+      seen.signatures.add(signature);
+      lines.forEach(line => seen.lines.add(line));
+      seen.names.add(sheet.file);
+      fileOf[key] = [...seen.names].join(", ");
+      rows.push(...batch);
+    }
+  }
+  return { rows, fileOf, duplicates, conflicts: [...new Set(conflicts)], split: [...new Set(split)] };
+}
+
 const norm = text => String(text || "").replace(/[\s·.,()\-]/g, "").toLowerCase();
 export function similar(a, b) {
   const x = norm(a), y = norm(b); if (!x || !y) return 0; if (x === y) return 1;
