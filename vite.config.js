@@ -3,6 +3,28 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { compileSharedTheme } from './src/uiMode.js'
+import { PATCH_NOTES, SHOW_DAYS } from './src/patchNotes.js'
+
+// 큰 문자열을 모든 모듈에 주입하지 않고 필요한 파일 두 개만 빌드할 때 준비한다.
+const staticUi = {
+  name: 'kd-static-ui',
+  apply: 'build',
+  enforce: 'pre',
+  transform(source, id) {
+    if (id.endsWith('/src/uiMode.js')) {
+      return { code: `const __KD_STATIC_THEME__ = ${JSON.stringify(compileSharedTheme())};\n${source}`, map: null }
+    }
+    if (id.endsWith('/src/patchNotes.js')) {
+      // 자정의 시간대 차이를 넉넉히 포함한다. 실제 노출은 브라우저가 기존 기준으로 판단한다.
+      const cutoff = Date.now() - (SHOW_DAYS + 1) * 86400000
+      const notes = PATCH_NOTES.filter(note => !(Date.parse(note.date) < cutoff))
+      const declaration = /^export const PATCH_NOTES = \[[\s\S]*?^\];/m
+      if (!declaration.test(source)) return null
+      return { code: source.replace(declaration, () => `export const PATCH_NOTES = ${JSON.stringify(notes)};`), map: null }
+    }
+  },
+}
 
 // 봉사활동 확인서 글자 읽기(OCR) 파일: 외부 CDN 없이 사이트에서 바로 받게 /ocr/ 아래로 내보냅니다.
 const OCR_FILES = {
@@ -35,6 +57,7 @@ export default defineConfig({
   plugins: [
     react({ jsxImportSource: '@kdjsx' }),
     ocrAssets,
+    staticUi,
     { name: 'kd-build-meta', transformIndexHtml: html => html.replace('</head>', `  <meta name="kd-build" content="${BUILD_ID}">\n</head>`) },
   ],
   define: { __KD_BUILD__: JSON.stringify(BUILD_ID) },

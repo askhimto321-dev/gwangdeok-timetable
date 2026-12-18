@@ -541,33 +541,90 @@ export function recordCheckRows(scope, doc, year) {
 }
 
 // 점검 탭: 엑셀 첫 시트(2차원 배열)에서 학생 줄과 글 칸 찾기
-const ID_HEADERS = ["번호", "학번", "이름", "반", "성명"];
-const limitForHeader = (label, grade = "") => {
-  const v = String(label || "").replace(/\s+/g, "");
-  if (/자율|자치/.test(v)) return areaLimit("autonomy", grade);
-  if (/진로/.test(v)) return areaLimit("career", grade);
-  if (/행동|행발|종합의견/.test(v)) return areaLimit("behavior", grade);
-  return areaLimit("subject", grade);
+const ID_HEADERS = ["번호", "학번", "이름", "학년", "반", "학급", "성명"];
+const headerKey = label => String(label ?? "").replace(/\s+/g, "");
+const numericId = value => String(value ?? "").trim().replace(/^(\d+)\.0+$/, "$1");
+const gradeFromSid = sid => /^[1-3]\d{4}$/.test(sid) ? sid[0] : "";
+const areaForHeader = label => {
+  const v = headerKey(label);
+  if (/자율|자치/.test(v)) return "autonomy";
+  if (/진로/.test(v)) return "career";
+  if (/행동|행발|종합의견/.test(v)) return "behavior";
+  return "subject";
 };
-export function parseCheckSheet(aoa = [], { grade = "" } = {}) {
-  const headerRow = aoa.findIndex(row => (row || []).some(cell => /이름|성명|학번/.test(String(cell || ""))));
+export function parseCheckSheet(aoa = [], { grade = "", year } = {}) {
+  const headerRow = aoa.findIndex(row => (row || []).some(cell => ["이름", "성명", "학번"].includes(headerKey(cell))));
   if (headerRow < 0) return { error: "첫 줄(머리글)에 '이름' 또는 '학번' 칸이 있어야 해요. 양식을 받아 써 주세요." };
   const header = aoa[headerRow].map(cell => String(cell ?? "").trim());
-  const idx = name => header.findIndex(h => h.replace(/\s+/g, "") === name);
-  const nameCol = idx("이름") >= 0 ? idx("이름") : idx("성명");
-  const sidCol = idx("학번"), noCol = idx("번호");
-  const textCols = header.map((label, col) => ({ label, col })).filter(({ label }) => label && !ID_HEADERS.includes(label.replace(/\s+/g, "")) && !/바이트|글자|점검/.test(label));
+  const keys = header.map(headerKey);
+  const identifiers = keys.filter(label => ID_HEADERS.includes(label)).map(label => ({ 성명: "이름", 학급: "반" }[label] || label));
+  if (new Set(identifiers).size !== identifiers.length) return { error: "학생 정보 열이 중복됩니다. 학년·반·번호·학번·이름은 각각 한 열만 남겨 주세요." };
+  const textCols = header.map((label, col) => ({ label, col, area: areaForHeader(label) })).filter(({ label, col }) =>
+    label && !ID_HEADERS.includes(keys[col]) && !/바이트|글자|점검|^겹친문장$/.test(keys[col]));
   if (!textCols.length) return { error: "점검할 글 칸(예: 과세특, 자율·자치활동)을 찾지 못했어요." };
-  const rows = aoa.slice(headerRow + 1).map(row => ({
-    no: noCol >= 0 ? String(row?.[noCol] ?? "").trim() : "",
-    sid: sidCol >= 0 ? String(row?.[sidCol] ?? "").trim() : "",
-    name: nameCol >= 0 ? String(row?.[nameCol] ?? "").trim() : "",
-    texts: textCols.map(({ col }) => String(row?.[col] ?? "").replace(/\r\n?/g, "\n").trim()),
-  })).filter(row => row.name || row.sid || row.texts.some(Boolean));
-  // 학년을 모르면 학번 첫 자리로(가장 많은 학년)
-  let g = String(grade || "");
-  if (!g) { const count = {}; rows.forEach(row => { const d = String(row.sid).charAt(0); if (/[1-3]/.test(d)) count[d] = (count[d] || 0) + 1; }); g = Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || ""; }
-  return { columns: textCols.map(({ label }) => ({ label, limit: limitForHeader(label, g) })), rows };
+  const counts = new Map();
+  const rows = aoa.slice(headerRow + 1).map((row, i) => {
+    const field = key => String(row?.[keys.indexOf(key)] ?? "").trim();
+    const sid = numericId(field("학번"));
+    const sheetGrade = field("학년").replace(/학년$/, "").trim();
+    const studentGrade = gradeFromSid(sid) || (/^[1-3]$/.test(sheetGrade) ? sheetGrade : String(grade || ""));
+    if (sid) counts.set(sid, (counts.get(sid) || 0) + 1);
+    return {
+      sheetRow: headerRow + i + 2, sid, name: field("이름") || field("성명"), no: field("번호"),
+      cls: field("반") || field("학급"), sheetGrade, grade: studentGrade,
+      gradeMismatch: Boolean(studentGrade && ((grade && String(grade) !== studentGrade) || (sheetGrade && sheetGrade !== studentGrade))),
+      limits: textCols.map(({ area }) => areaLimit(area, studentGrade, year)),
+      // 공백과 줄바꿈도 나이스 바이트에 포함한다.
+      texts: textCols.map(({ col }) => String(row?.[col] ?? "").replace(/\r\n?/g, "\n")),
+    };
+  }).filter(row => row.name || row.sid || row.texts.some(text => text.trim()));
+  rows.forEach(row => { row.duplicateSid = counts.get(row.sid) > 1; });
+  const columns = textCols.map(({ label, area }, i) => {
+    const limit = rows[0]?.limits[i] ?? areaLimit(area, grade, year);
+    return { label, limit, mixed: rows.some(row => row.limits[i] !== limit) };
+  });
+  return { columns, rows };
+}
+
+// 학번이 있으면 이름이나 번호로 대체하지 않는다. 이름만 있으면 명단에서 유일해야 한다.
+export function matchSubjectSheetRows(parsedRows, students) {
+  const nameKey = value => String(value || "").normalize("NFC").replace(/\s+/g, "");
+  const bySid = new Map(), byName = new Map();
+  const add = (index, key, st) => { if (key) index.set(key, index.has(key) ? null : st); };
+  students.forEach(st => { add(bySid, numericId(st.sid), st); add(byName, nameKey(st.name), st); });
+  const agrees = (value, expected, suffix) => {
+    if (!value) return true;
+    const digits = numericId(value.replace(suffix, ""));
+    return /^\d+$/.test(digits) && Number(digits) === Number(expected);
+  };
+  const candidates = [], conflicts = [], seen = new Set(), repeated = new Set();
+  for (const row of parsedRows) {
+    if (!row.texts.some(text => text.trim())) continue;
+    const st = row.sid ? bySid.get(row.sid) : byName.get(nameKey(row.name));
+    const sid = numericId(st?.sid);
+    const validSid = gradeFromSid(sid);
+    let reason = "";
+    if (!st || !sid) reason = row.sid ? "학번 불일치 또는 중복" : "이름 누락·불일치 또는 동명이인";
+    else if (row.name && nameKey(row.name) !== nameKey(st.name)) reason = "이름 불일치";
+    else if (!agrees(row.sheetGrade, st.grade || validSid, /학년$/)) reason = "학년 불일치";
+    else if (!agrees(row.cls, st.class || (validSid && sid.slice(1, 3)), /반$/)) reason = "반 불일치";
+    else if (!agrees(row.no, st.number || (validSid && sid.slice(-2)), /번$/)) reason = "번호 불일치";
+    else if (row.duplicateSid) reason = "학번 중복";
+    if (reason) { conflicts.push({ sheetRow: row.sheetRow, reason }); continue; }
+    if (seen.has(sid)) repeated.add(sid);
+    seen.add(sid);
+    candidates.push({ st, texts: row.texts, sheetRow: row.sheetRow });
+  }
+  const rows = candidates.filter(row => {
+    if (!repeated.has(numericId(row.st.sid))) return true;
+    conflicts.push({ sheetRow: row.sheetRow, reason: "같은 학생 중복" });
+    return false;
+  });
+  return { rows, conflicts: conflicts.sort((a, b) => a.sheetRow - b.sheetRow) };
+}
+
+export function recordFileDate(date = new Date()) {
+  return new Date(date.getTime() + 9 * 3600000).toISOString().slice(0, 10);
 }
 
 

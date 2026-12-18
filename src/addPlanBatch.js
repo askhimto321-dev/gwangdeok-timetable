@@ -1,6 +1,18 @@
 // 차시별 값만 고친다. 학년 공통 프로그램과 과목의 운영 방법은 별도 설정에서 관리한다.
 export const PLAN_COLUMNS = { date: "운영일", topic: "학습 내용", link: "콘텐츠 링크", teacher: "담당 교사" };
 
+// URL은 https:///path처럼 호스트가 비어도 경로를 호스트로 보정하므로 앞부분도 검사한다.
+export function isContentLink(value) {
+  const text = String(value ?? "").trim();
+  if (!/^https?:\/\/[^/?#\s]/i.test(text) || /[\s\\]/.test(text)) return false;
+  try {
+    const url = new URL(text);
+    return Boolean(url.hostname && url.hostname !== ".");
+  } catch {
+    return false;
+  }
+}
+
 function normalDate(text) {
   const match = /^(\d{4})[./-]\s*(\d{1,2})[./-]\s*(\d{1,2})\.?$/.exec(text);
   if (!match) return "";
@@ -58,7 +70,7 @@ export function batchRows(rows, { start = 1, end = rows.length, method = "", ove
         value = normalDate(value);
         if (!value) return { error: `${i + 1}차시 운영일을 확인하세요. 연도부터 입력해 주세요.` };
       }
-      if (field === "link" && !/^https?:\/\/\S+$/i.test(value)) return { error: `${i + 1}차시 콘텐츠 링크를 확인하세요.` };
+      if (field === "link" && !isContentLink(value)) return { error: `${i + 1}차시 콘텐츠 링크를 확인하세요.` };
       if (value === row[field]) continue;
       if (String(row[field] || "").trim()) {
         if (!overwrite) { kept++; continue; }

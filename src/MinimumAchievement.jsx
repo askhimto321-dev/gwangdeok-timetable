@@ -19,7 +19,7 @@ import {
   Users,
   FileSpreadsheet,
 } from "lucide-react";
-import { isNewUi, getUiMode } from "./uiMode.js";
+import { isNewUi } from "./uiMode.js";
 import WorkRail from "./WorkRail.jsx";
 import MinimumPrint from "./MinimumPrint.jsx";
 import DetailHero from "./DetailHero.jsx";
@@ -165,7 +165,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     setBulkNote("");
     setBulkClass(isHomeroom?String(homeroomClass):"all");
   },[grade,isHomeroom,homeroomClass]);
-  const compact = getUiMode()==="light-new";
+  const compact = isNewUi();
   const [route, setRoute] = useState(null);
   const [view, setView] = useState("prevent");
   const openPrevention = target => {setRoute({target});setPanelMode("prevent");};

@@ -1,3 +1,5 @@
+import { headerKey, hasCell, templateColumns, templateStudent, templateNumber } from "./gradeTemplate.js";
+
 // 모의고사 원점수 파일 읽기 + 등급컷으로 등급 매기기 (순수 함수, node 테스트용)
 // 지원 형식
 //  A) 원점수 원본(교육청 성적 처리 파일): 학년·반·번호·이름 + 국어점수·수학점수·영어점수·한국사점수
@@ -27,10 +29,46 @@ function inquirySubject(name) {
 export function detectMockFormat(rows) {
   for (let r = 0; r < Math.min(rows.length, 6); r += 1) {
     const header = (rows[r] || []).map(clean);
+    if (header.some(h => /^(신)?학번$/.test(h)) && MOCK_SUBJECTS.some(s => header.includes(s + "등급"))) {
+      return { format: "graded", headerRow: r };
+    }
     if (header.includes("반") && header.includes("번호") && header.some(h => /^국어(점수|원점수)?$/.test(h))) return { format: "raw", headerRow: r };
     if (header.some(h => /^(신)?학번$/.test(h))) return { format: "legacy", headerRow: r };
   }
   return { format: "", headerRow: 0 };
+}
+
+// '국어 등급'과 '국어 원점수'는 별개의 측정값이다. 입력한 등급에 학교 추정 컷을 적용하지 않는다.
+export function parseGradedMock(rows, start = 0) {
+  const header = rows[start];
+  const columns = templateColumns(header, [header.map(headerKey).includes("학번") ? "학번" : "신학번"]);
+  const metrics = mockMetricReader(header);
+  const students = {};
+  let schoolGrade;
+  for (let r = start + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row?.some(hasCell)) continue;
+    const read = key => row[columns.get(key)];
+    const line = r + 1;
+    const { sid, grade: year } = templateStudent(read, line);
+    schoolGrade ??= year;
+    if (year !== schoolGrade) throw new Error(`${line}행에 다른 학년의 학번이 있습니다. 입학연도별로 분리해 주세요.`);
+    if (students[sid]) throw new Error(`${line}행의 모의고사 학번이 중복되었습니다.`);
+    const result = {};
+    const scores = {};
+    for (const subject of MOCK_SUBJECTS) {
+      const grade = templateNumber(read(subject+"등급"), line, subject+" 등급", 1, 9, true);
+      const score = templateNumber(read(subject+"원점수") ?? read(subject+"점수"), line, subject+" 원점수", 0, 100);
+      if (grade != null) result[subject] = grade;
+      if (score != null) scores[subject] = score;
+    }
+    if (!Object.keys(result).length && !Object.keys(scores).length) throw new Error(`${line}행에 등급 또는 원점수를 입력해 주세요.`);
+    if (Object.keys(scores).length) result._scores = scores;
+    const total = templateNumber(read("총점") ?? read("합계"), line, "총점", 0, 600);
+    if (total != null) result._total = total;
+    students[sid] = { ...result, ...metrics(row) };
+  }
+  return students;
 }
 
 // 명시된 열만 사용한다. 학교 석차나 원점수로 전국 백분위·표준점수를 추정하지 않는다.
@@ -127,7 +165,7 @@ export function applyCuts(students, cuts) {
   const out = {};
   Object.entries(students || {}).forEach(([sid, st]) => {
     const next = { ...st };
-    MOCK_SUBJECTS.forEach(subject => { delete next[subject]; });
+    // 원점수가 없는 과목은 등록된 등급을 유지한다.
     Object.entries(st?._scores || {}).forEach(([subject, score]) => {
       if (!MOCK_SUBJECTS.includes(subject) || !cuts?.[subject]) return;
       const g = gradeFor(score, cuts[subject]);

@@ -1,3 +1,5 @@
+import { isContentLink } from "./addPlanBatch.js";
+
 // 추가학습 운영 계획(학교 양식 HWPX) 채우기.
 // public/forms/addplan-template.hwpx(학교에서 쓰는 양식)를 그대로 두고, 표 칸의 글만 바꿔 같은 모양의 한글 파일을 만듭니다.
 // 표 순서: 0 제목 · 1 담당교사 · 2 운영 개요(학점별 4줄) · 3 운영 방법별 시수 · 4 추가학습 내용(시수별 12줄)
@@ -61,22 +63,78 @@ export function buildRows(split, prev = []) {
   }));
 }
 
+// 현재 입력 중 변경 후 계획서에서 보이지 않을 차시를 미리 안내한다.
+export function hiddenPlanSlots(plan, split) {
+  const remaining = Object.fromEntries(ADD_METHODS.map(([key]) => [key, Number(split[key] || 0)]));
+  const total = Object.values(remaining).reduce((n, v) => n + v, 0);
+  return (plan.rows || []).flatMap(({ method, topic, link, date, teacher }, i) => {
+    const hidesContent = --remaining[method] < 0 && (topic || link);
+    const hidesSchedule = i >= total && (date || teacher);
+    return hidesContent || hidesSchedule ? [i + 1] : [];
+  });
+}
+
+// 화면에서 빠진 입력만 초안에 남긴다. 내용·링크는 같은 방법 내 순서, 날짜·담당은 차시 번호를 따른다.
+// 별도로 저장하므로 자동 저장 후 다시 열어도 복원되고, 출력에는 현재 차시만 포함된다.
+export function reconfigurePlan(plan, split) {
+  const inactive = { ...plan.inactive };
+  const ordinal = () => {
+    const counts = new Map();
+    return method => {
+      const n = (counts.get(method) || 0) + 1;
+      counts.set(method, n);
+      return method + n;
+    };
+  };
+  const previous = ordinal();
+  (plan.rows || []).forEach(({ method, topic, link, date, teacher }, i) => {
+    const key = previous(method);
+    if (topic || link) inactive[key] = { topic: topic ?? "", link: link ?? "" };
+    else delete inactive[key];
+    if (date || teacher) inactive["slot" + i] = { date: date ?? "", teacher: teacher ?? "" };
+    else delete inactive["slot" + i];
+  });
+  const current = ordinal();
+  const rows = buildRows(split, plan.rows).map((row, i) => {
+    const key = current(row.method), slot = "slot" + i;
+    const restored = { ...row, ...inactive[key], ...inactive[slot] };
+    delete inactive[key];
+    delete inactive[slot];
+    return restored;
+  });
+  return { split, rows, inactive };
+}
+
+// 초안은 보관하되 양식의 학점·요약과 본문이 일치할 때만 내보낸다.
+export function planHoursError(plan) {
+  const credit = Number(plan.credit ?? 4);
+  if (!CREDIT_TABLE[credit]) return "학점은 1~4 중에서 선택해 주세요";
+  const total = hoursOf(credit), split = plan.split || defaultSplit(credit);
+  const counts = ADD_METHODS.map(([key]) => Number(split[key] ?? 0));
+  if (counts.some(n => !Number.isInteger(n) || n < 0)) return "운영 방법별 시수를 0 이상의 정수로 입력해 주세요";
+  const sum = counts.reduce((a, b) => a + b, 0);
+  if (sum !== total) return `시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3)가 되어야 해요`;
+  if (counts[0] > EMO_MAX) return `정서적 지원 프로그램은 ${EMO_MAX}시수까지 적을 수 있어요`;
+  if (plan.rows && (plan.rows.length !== total || ADD_METHODS.some(([key], i) =>
+    plan.rows.filter(r => r.method === key).length !== counts[i]))) {
+    return "운영 방법별 시수와 실제 차시가 다릅니다. 시수를 다시 나눠 주세요";
+  }
+  return "";
+}
+
 // 계획 점검: 맞지 않는 것만 짧게
 export function checkPlan(plan) {
-  const credit = Number(plan.credit) || 4, total = hoursOf(credit);
-  const split = plan.split || defaultSplit(credit);
-  const sum = (Number(split.emo) || 0) + (Number(split.task) || 0) + (Number(split.online) || 0);
   const issues = [];
   if (!String(plan.subject || "").trim()) issues.push("과목명을 적어 주세요");
   if (!String(plan.teachers || "").trim()) issues.push("담당교사 성명을 모두 적어 주세요");
-  if (sum !== total) issues.push(`시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3)가 되어야 해요`);
-  if ((Number(split.emo) || 0) > EMO_MAX) issues.push(`정서적 지원 프로그램은 ${EMO_MAX}시수까지 적을 수 있어요`);
+  const hoursError = planHoursError(plan);
+  if (hoursError) issues.push(hoursError);
   { const emoRows = (plan.rows || []).filter(r => r.method === "emo"); if (emoRows.length > EMO_BLOCK && !String(emoRows[EMO_BLOCK]?.topic || "").trim()) issues.push("정서적 지원 두 번째 프로그램(5~8시수) 이름을 적어 주세요"); }
   const rows = plan.rows || [];
   const noTopic = rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i + 1 : 0)).filter(Boolean);
-  const noLink = rows.map((r, i) => (r.method === "online" && !/^https?:\/\//.test(String(r.link || "").trim()) ? i + 1 : 0)).filter(Boolean);
+  const noLink = rows.map((r, i) => (r.method === "online" && !isContentLink(r.link) ? i + 1 : 0)).filter(Boolean);
   if (noTopic.length) issues.push(`학습 내용(단원명 또는 학습 주제)이 빈 시수: ${noTopic.join(", ")}`);
-  if (noLink.length) issues.push(`온라인 콘텐츠 링크가 빈 시수: ${noLink.join(", ")} (EBSi 최성보 콘텐츠, 없으면 20분 이상 콘텐츠 · 학관위 심의)`);
+  if (noLink.length) issues.push(`온라인 콘텐츠 링크가 없거나 올바르지 않은 시수: ${noLink.join(", ")} (EBSi 최성보 콘텐츠, 없으면 20분 이상 콘텐츠 · 학관위 심의)`);
   return issues;
 }
 
@@ -99,10 +157,10 @@ export function setCellText(cell, text, paraPr = null, charPr = null) {
   if (paraPr != null) firstP = firstP.replace(/paraPrIDRef="\d+"/, `paraPrIDRef="${paraPr}"`);
   const charId = charPr != null ? String(charPr) : (sub[1].match(/<hp:run charPrIDRef="(\d+)"/)?.[1] || "0");
   const paras = lines.map(line => `${firstP}<hp:run charPrIDRef="${charId}">${line ? `<hp:t>${esc(line)}</hp:t>` : ""}</hp:run></hp:p>`).join("");
-  return cell.replace(sub[1], paras);
+  return cell.replace(sub[1], () => paras);
 }
 // 글 하나만 바꾸기(메모가 있는 칸처럼 구조를 건드리면 안 될 때)
-const replaceT = (s, from, to) => s.replace(`<hp:t>${from}</hp:t>`, `<hp:t>${esc(to)}</hp:t>`);
+const replaceT = (s, from, to) => s.replace(`<hp:t>${from}</hp:t>`, () => `<hp:t>${esc(to)}</hp:t>`);
 
 // 양식의 빨강·파랑 예시 글씨를 모두 검정으로(받은 파일은 그대로 제출하는 문서라서)
 export const blackText = headerXml => headerXml.replace(/textColor="#(?!000000")[0-9A-Fa-f]{6}"/g, 'textColor="#000000"');
@@ -113,6 +171,8 @@ export function stripMemos(xml) {
 }
 
 export function fillSection(xml, plan) {
+  const issue = planHoursError(plan);
+  if (issue) throw new Error(`${plan.subject || "계획서"} · ${issue}`);
   const credit = Number(plan.credit) || 4;
   const split = plan.split || defaultSplit(credit);
   const rows = plan.rows || buildRows(split);
@@ -163,12 +223,13 @@ export function fillSection(xml, plan) {
     row = splice(row, c[2], setCellText(row.slice(...c[2]), String(Number(split.task) || 0))); c = cellsOf(row);
     row = splice(row, c[1], setCellText(row.slice(...c[1]), String(Number(split.online) || 0)));
     tbl = splice(tbl, rs[1], row);
-    if (plan.when) tbl = replaceT(tbl, "학기 말(SLAT 포함), 방학 중", plan.when);
-    if (emoWhenText(plan)) tbl = replaceT(tbl, "12월 31일(목) 1-4교시", emoWhenText(plan));
+    tbl = replaceT(tbl, "학기 말(SLAT 포함), 방학 중", plan.when ?? "");
+    tbl = replaceT(tbl, "12월 31일(목) 1-4교시", emoWhenText(plan));
     out = splice(out, [a, b], tbl); }
   T = tablesOf(out);
   // 4) 추가학습 내용: 시수만큼 줄을 채우고 남는 줄은 지워요(표 줄 수 · 높이도 맞춤)
-  { const [a, b] = T[3 + 1]; let tbl = out.slice(a, b); let rs = rowsOf(tbl); const keep = Math.min(rows.length, rs.length - 1);
+  { const [a, b] = T[3 + 1]; let tbl = out.slice(a, b); let rs = rowsOf(tbl); const keep = rows.length;
+    if (keep > rs.length - 1) throw new Error(`${plan.subject || "계획서"} · 이 양식에는 ${rs.length - 1}차시까지만 담을 수 있어요`);
     for (let i = rs.length - 1; i > keep; i -= 1) tbl = splice(tbl, rs[i], "");
     const removed = (rs.length - 1) - keep;
     tbl = tbl.replace(/rowCnt="\d+"/, `rowCnt="${keep + 1}"`).replace(/(<hp:sz width="\d+" widthRelTo="\w+" height=")(\d+)"/, (m, p, h) => `${p}${Math.max(1000, Number(h) - removed * 1382)}"`);

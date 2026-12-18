@@ -1,3 +1,5 @@
+import { headerKey, hasCell, templateColumns, templateStudent, templateNumber } from "./gradeTemplate.js";
+
 // ============================================================
 // 성적 계산 엔진 (Grade Computation Engine)
 // 구글시트 성적 자료의 계산 로직을 화면과 분리해 둔 순수 함수 모음입니다.
@@ -96,11 +98,73 @@ export function formatRawScore(subject) {
   return value == null ? "-" : String(Math.round(value * 100) / 100);
 }
 
+// 성적 통합 양식은 한 학생당 여러 행을 사용한다. 동일 과목 중복은 덮어쓰지 않는다.
+function parseSemesterTemplate(rows, start) {
+  const columns = templateColumns(rows[start], ["학번", "이름", "반", "번호", "과목", "학점", "원점수", "성취도", "석차등급"]);
+  const students = {};
+  const subjectsByStudent = new Map();
+  let schoolGrade;
+  for (let r = start + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row?.some(hasCell)) continue;
+    const read = key => row[columns.get(key)];
+    const line = r + 1;
+    const { sid, grade: year, group, number } = templateStudent(read, line);
+    schoolGrade ??= year;
+    if (year !== schoolGrade) throw new Error(`${line}행에 다른 학년의 학번이 있습니다. 입학연도별로 분리해 주세요.`);
+    const name = String(read("이름") ?? "").trim();
+    const subject = String(read("과목") ?? "").trim();
+    const credit = templateNumber(read("학점"), line, "학점", 0, 99);
+    if (!name || !subject || !credit || typeof read("과목") !== "string") {
+      throw new Error(`${line}행의 이름·과목명·학점을 확인해 주세요.`);
+    }
+    const score = templateNumber(read("원점수"), line, "원점수", 0, 100);
+    const grade = templateNumber(read("석차등급"), line, "석차등급", 1, 9, true);
+    const achievement = String(read("성취도") ?? "").trim() || null;
+    if (score == null && grade == null && (!achievement || achievement === "-")) {
+      throw new Error(`${line}행에 원점수·성취도·석차등급 중 하나를 입력해 주세요.`);
+    }
+    const classSize = templateNumber(read("수강자수"), line, "수강자수", 1, 99999, true);
+    const rank = hasCell(read("석차")) ? read("석차") : null;
+    if (rank != null && rank !== "-" && (!/^\d+(?:\(\d+\))?$/.test(headerKey(rank)) ||
+      parseInt(rank, 10) < 1 || (classSize && parseInt(rank, 10) > classSize))) {
+      throw new Error(`${line}행의 석차와 수강자수를 확인해 주세요.`);
+    }
+    if (!students[sid]) {
+      students[sid] = { name, grade: year, class: group, number, subjects: [] };
+      subjectsByStudent.set(sid, new Set());
+    }
+    if (name !== students[sid].name) throw new Error(`${line}행에 같은 학번의 이름이 다르게 입력되어 있습니다.`);
+    const seen = subjectsByStudent.get(sid);
+    if (seen.has(headerKey(subject))) throw new Error(`${line}행의 학번과 과목이 중복되었습니다.`);
+    seen.add(headerKey(subject));
+    students[sid].subjects.push({
+      subject, credit, category: normalizeCategory(read("교과"), subject),
+      subjectType: inferSubjectType(subject, read("과목유형")),
+      raw: null, score, achievement, grade, grade5: grade, rank, classSize,
+    });
+  }
+  return students;
+}
+
 // ---------- 원본 데이터 파싱 (엑셀 '학기 성적' 시트 형식) ----------
 // 시트 레이아웃: A~E = 학번,학년,학급,번호,이름
 // F열부터 6칸씩 반복: 합계,원점수,성취도,석차등급,석차(동석차수),수강자수
 // row1 = "과목N"/"학점수" 라벨, row2 = [과목명, 학점수, 교과, ,, ], row3 = 컬럼명, row4+ = 데이터
 export function parseSemesterSheet(rows) {
+  const first = rows.findIndex(row => row?.some(hasCell));
+  if (first < 0) return {};
+  for (let r = first; r < Math.min(first + 6, rows.length); r++) {
+    const header = (rows[r] || []).map(headerKey);
+    if (header.includes("학번") && header.indexOf("이름") === 4 && header.includes("학년")) break;
+    if (header.includes("과목") || (header.includes("학점") && header.includes("석차등급"))) {
+      return parseSemesterTemplate(rows, r);
+    }
+    // 모의고사/잘못된 행 단위 양식을 6열 고정 블록으로 오인하지 않도록 차단한다.
+    if (header.includes("학번") && header.indexOf("이름") === 1) {
+      throw new Error("학기 성적 양식의 과목·학점·석차등급 열을 확인해 주세요.");
+    }
+  }
   const students = {};
   const blocks = [];
   const headerRow = rows[1] || [];
@@ -111,6 +175,9 @@ export function parseSemesterSheet(rows) {
     if (subj == null || subj === "") {
       c += 1;
       continue;
+    }
+    if (typeof subj !== "string" || /^\d+(?:\.\d+)?$/.test(subj.trim())) {
+      throw new Error("학기 성적 양식의 두 번째 행에 과목명이 없습니다. 열 제목과 파일 종류를 확인해 주세요.");
     }
     const credit = headerRow[c + 1];
     const category = headerRow[c + 2] || inferCategory(subj);

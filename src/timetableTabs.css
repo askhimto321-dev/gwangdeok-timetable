@@ -56,3 +56,64 @@
     }
   }
 }
+
+/* 그래파이트에서도 주간표 선택·편집·인쇄 동선을 그대로 유지한다. */
+@media screen {
+  html:root[data-kd-ui="dark"] {
+    & .ln-class-preview>div.no-print:first-child>div>div:first-child {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+    & .ln-class-preview h1 {margin:0!important}
+    & .ln-class-preview .ln-class-switch {margin:0}
+    & .ln-class-switch {display:inline-flex;align-items:center;gap:4px;margin:0 8px 8px 0;padding:3px;border-radius:8px}
+    & :is(.ln-class-switch,.ln-teacher-week) button {
+      display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;
+      padding:8px 12px;font:inherit;font-size:14px;font-weight:650;border-radius:6px;
+      border:1px solid var(--work-edge);background:var(--work-surface);color:var(--kdn-ink)
+    }
+    & .ln-class-switch button[aria-pressed=true], & .ln-teacher-week button.primary {
+      border-color:var(--work-active);color:var(--kdn-accent-ink);background:var(--work-active)
+    }
+    & .ln-class-week {display:grid;grid-template-columns:minmax(0,1fr) 23%;gap:14px}
+    & .ln-class-week :is(aside,.kdz-week) {min-width:0;padding:16px;background:var(--kdn-surface);border:1px solid var(--work-edge);border-radius:12px}
+    & .ln-class-week h3 {margin:0 0 14px;font-size:17px;line-height:1.35}
+    & .ln-class-week aside>div {border-top:1px solid var(--work-edge);display:grid;gap:5px;font-size:14px;line-height:1.42;padding:10px 0;overflow-wrap:anywhere}
+    & .ln-class-week aside strong {color:var(--work-active)}
+    & .ln-class-week .kdz-week-tw {overflow-x:auto}
+    & .ln-class-week table {border-collapse:collapse;table-layout:fixed;width:100%}
+    & .ln-class-week :is(td,th) {border:1px solid var(--work-edge);white-space:normal;overflow-wrap:anywhere;text-align:center;padding:6px;font-size:14px}
+    & .ln-class-week tbody tr {height:clamp(42px,7.1vh,78px)}
+    & .ln-class-week tbody tr:nth-child(4)>* {border-bottom-width:2px}
+    & .ln-class-week tbody small {display:block;font-size:12px;color:var(--kdn-muted)}
+    & .ln-class-week th:first-child {width:60px}
+    & .ln-class-week th {background:var(--kdn-surface-2)}
+    & .ln-class-week .is-today {background:var(--work-selected);color:var(--work-active)}
+    & .ln-class-week .is-now {outline:2px solid var(--work-active);outline-offset:-2px}
+    & .ln-teacher-week>header {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    & .ln-teacher-week h1 {font-size:22px;margin:0 auto 0 0}
+    & .ln-teacher-week h1 small {font-weight:550;font-size:14px;margin-left:12px;color:var(--kdn-muted)}
+    & .ln-teacher-week>p {font-size:14px;line-height:1.5;margin:8px 0 12px}
+    & .ln-teacher-week td select {font:inherit;width:100%;border:1px solid var(--work-edge);background:var(--kdn-bg);color:var(--kdn-ink);min-height:34px;padding:3px;border-radius:5px}
+    & .ln-teacher-week aside .ln-now {background:var(--work-selected);margin:-16px -16px 16px;padding:18px;border-radius:11px}
+    & .ln-teacher-week aside .ln-now b {font-size:21px}
+    & .ln-teacher-week aside>button {margin-top:12px;width:100%}
+    & .ln-teacher-week aside .ln-week-memo {
+      font-size:14px;line-height:1.5;margin-bottom:16px;overflow-wrap:anywhere;
+      & header, & footer {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+      & h3 {margin:0;font-size:16px}
+      & button {margin:0;padding:7px;width:auto;min-height:33px}
+      & ul {list-style:none;margin:8px 0 0;padding:0;max-height:27vh;overflow-y:auto}
+      & li {border-top:1px solid var(--work-edge);padding:8px 0}
+      & strong {display:block;font-size:13px}
+      & form {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px 0}
+      & input {display:block;width:100%;min-width:0;padding:6px;border-radius:6px;border:1px solid var(--work-edge);font:inherit;box-sizing:border-box}
+      & p,& small,& label {color:var(--kdn-muted);font-size:13px;margin:7px 0 0}
+    }
+    @media(max-width:1000px){ & .ln-class-week {grid-template-columns:minmax(0,1fr)} }
+    @media(max-width:700px){
+      & .ln-class-week .kdz-week {padding:6px}
+      & .ln-class-week table:has(select) {min-width:570px}
+      & .ln-class-week :is(td,th) {padding:3px;font-size:13px}
+      & .ln-class-week th:first-child {width:42px}
+      & .ln-teacher-week h1 {width:100%}
+    }
+  }
+}

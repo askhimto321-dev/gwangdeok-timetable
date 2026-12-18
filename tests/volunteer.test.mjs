@@ -394,3 +394,21 @@ test("바꾸려던 확인서를 그사이 다른 선생님이 지웠으면 수�
   const changes = new Map([["gone", { build: f => f, lost: { id: "gone", content: "수정본" } }], ["none", { build: f => f }]]);
   assert.deepEqual(applyFormChanges([{ id: "a" }], changes).map(f => f.id), ["a", "gone"]);
 });
+
+test("나이스 같은 반의 복제 파일만 제외하고 한 원본 안의 정상 반복과 다른 반은 유지한다", async () => {
+  const { planNeisUpload } = await import("../src/volunteerOcr.js");
+  const rows = (cls, n) => Array.from({ length: n }, (_, i) => ({ grade: 2, cls, no: i + 1, hours: 2, content: "테스트" }));
+  const first = rows(1, 14), second = rows(2, 8);
+  const duplicate = planNeisUpload([
+    { file: "원본", rows: [...first, ...second] },
+    { file: "다른 이름", rows: [...first].reverse() },
+  ]);
+  assert.equal(duplicate.duplicates, 1);
+  assert.equal(duplicate.rows.length, 22);
+  assert.equal(duplicate.fileOf["2-1"], "원본");
+  const partial = planNeisUpload([{ file: "A", rows: first }, { file: "B", rows: first.slice(1) }]);
+  assert.deepEqual(partial.conflicts, ["2학년 1반"]);
+  const disjoint = planNeisUpload([{ file: "C", rows: [first[0], first[0]] }, { file: "D", rows: first.slice(1) }]);
+  assert.deepEqual(disjoint.split, ["2학년 1반"]);
+  assert.equal(disjoint.rows.length, 15);
+});

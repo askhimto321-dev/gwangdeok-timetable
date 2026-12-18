@@ -56,3 +56,18 @@ test("날짜 오류, 초과 행·열 또는 알맞지 않은 링크가 있으면
     assert.equal(result.rows,undefined);
   }
 });
+
+test("개별 점검과 일괄 입력은 호스트가 있는 HTTP(S) 링크만 허용한다", async () => {
+  const { freshPlan, checkPlan } = await import("../src/addPlanHwpx.js");
+  const plan = freshPlan("수학", 1, "담당");
+  for (const [link, ok] of [
+    ["https://",false], ["https://?id=1",false], ["https:///lecture",false],
+    ["https://host invalid",false], ["ftp://example.org",false],
+    ["https://example.org:abc",false], ["HTTP://example.org/path?x=2&y=3",true],
+    ["https://예시.한국/강의",true],
+  ]) {
+    plan.rows[2].link = link;
+    assert.equal(!checkPlan(plan).some(i => i.includes("콘텐츠 링크")), ok, link);
+    assert.equal(!batchRows(rows, { values:{ link } }).error, ok, link);
+  }
+});

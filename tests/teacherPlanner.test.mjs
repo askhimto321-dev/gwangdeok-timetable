@@ -91,3 +91,23 @@ test("빠른 입력에서 날짜·시간·제목 찾기", () => {
   assert.equal(parseQuickTodo("김선아", now), null);
   assert.equal(parseQuickTodo("11/5", now), null);
 });
+
+test("밤 11시대 약속은 ICS와 구글 캘린더에서 다음날로 이어지고 미확정 링크가 포함된다", async () => {
+  const { googleCalendarUrl, plannerIcs, withPlannerLink } = await import("../src/teacherPlanner.js");
+  const form = { id: "test", title: "테스트", date: "2026-12-31", time: "23:30", repeat: "weekly", links: [] };
+  const item = withPlannerLink(form, "example.org/demo");
+  assert.equal(form.links.length, 0);
+  assert.equal(withPlannerLink(item, "https://example.org/demo"), item);
+  assert.equal(withPlannerLink(item, ""), item);
+  for (const bad of ["javascript:void(0)", "https://", "https://user:pass@example.org", "https://example.org/" + "x".repeat(600)]) {
+    assert.equal(withPlannerLink(form, bad), null);
+  }
+  const ics = plannerIcs([item]);
+  assert.match(ics, /DTEND;TZID=Asia\/Seoul:20270101T003000/);
+  assert.match(ics, /DESCRIPTION:https:\/\/example.org\/demo/);
+  assert.match(ics, /RRULE:FREQ=WEEKLY/);
+  const params = new URL(googleCalendarUrl(item)).searchParams;
+  assert.equal(params.get("dates"), "20261231T233000/20270101T003000");
+  assert.equal(params.get("details"), "https://example.org/demo");
+  assert.equal(new URL(googleCalendarUrl({ ...item, time: "22:30" })).searchParams.get("dates"), "20261231T223000/20261231T233000");
+});

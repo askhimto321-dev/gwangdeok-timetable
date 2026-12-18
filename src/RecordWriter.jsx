@@ -17,7 +17,7 @@ import TourGuide from "./TourGuide.jsx";
 import VolunteerCheck from "./VolunteerCheck.jsx";
 import ClubFinder from "./ClubFinder.jsx";
 import { recordWindow } from "./recordDeadlines.js";
-import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, recordCheckRows, parseCheckSheet, parseEventSheets, mergeEventItems, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
+import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, recordCheckRows, parseCheckSheet, matchSubjectSheetRows, recordFileDate, parseEventSheets, mergeEventItems, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
 
 const writingDesk = ["light-new", "dark"].includes(getUiMode());
 const DRAFT_PREFIX = "kd_rec_pending_v1:";
@@ -1171,7 +1171,7 @@ function ClearModal({ fields, students, current, rec, title, backupName, extra =
     const who = scope === "student" ? `${current.number}번 학생` : `${title} 학생 ${people}명`;
     if (!window.confirm(`${who}의 ${fields.filter(f => pick[f.key]).map(f => f.label).join(" · ")} 칸 ${targets.length}개를 지울까요?\n지운 글은 되돌리기 어려워요.${backup ? " 지우기 전에 반 자료 백업 파일을 내려받아요." : ""}`)) return;
     if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
-    if (backup) downloadJson(`${backupName}_지우기전_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc());
+    if (backup) downloadJson(`${backupName}_지우기전_${recordFileDate()}.json`, rec.backupDoc());
     targets.forEach(([sid, key]) => rec.edit(`s|${sid}|${key}`, ""));
     if (withExtra && extra) extra.run(list);
     showToast?.(`${targets.length}칸을 지웠어요.`, "success");
@@ -1233,7 +1233,7 @@ function NeisImportModal({ students, rec, grade, cls, backupName, limitOf, showT
     if (!picked.length && !hopeCount) return;
     if (!window.confirm(`${picked.length ? `고른 ${picked.length}칸을 나이스 글로 바꿀까요?` : ""}${hopeCount ? `${picked.length ? "\n" : ""}진로희망 ${hopeCount}명을 나이스 '희망분야'로 채울까요?` : ""}\n바꾸기 전에 반 자료 백업 파일을 내려받아요.`)) return;
     if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
-    downloadJson(`${backupName}_나이스반영전_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc());
+    downloadJson(`${backupName}_나이스반영전_${recordFileDate()}.json`, rec.backupDoc());
     picked.forEach(r => rec.edit(`s|${r.sid}|${r.area}`, r.text));
     if (hopeCount) Object.entries(hopes).forEach(([sid, hope]) => rec.edit(`s|${sid}|hope`, hope));
     showToast?.(`나이스 글 ${picked.length}칸${hopeCount ? ` · 진로희망 ${hopeCount}명` : ""}을 반영했어요.`, "success");
@@ -1263,7 +1263,7 @@ function NeisImportModal({ students, rec, grade, cls, backupName, limitOf, showT
 // 엑셀 머리글이 활동 이름과 같으면 그 활동에, 없는 이름은 새 활동으로 만들 수 있어요. '총합본' 칸은 읽지 않아요.
 function SubjectExcelModal({ acts, students, rec, book, fileLabel, showToast, onClose }) {
   const [withText, setWithText] = useState(true);
-  const [plan, setPlan] = useState(null); // { cols: [{ label, actId|null, use }], rows: [{ st, texts }], unmatched }
+  const [plan, setPlan] = useState(null); // { cols: [{ label, actId|null, use }], rows: [{ st, texts }], conflicts }
   const [busy, setBusy] = useState(false);
   const inputRef = useRef(null);
   const download = async () => {
@@ -1272,7 +1272,7 @@ function SubjectExcelModal({ acts, students, rec, book, fileLabel, showToast, on
       rows: students.map(st => [st.number, st.sid, st.name, ...acts.map(act => (withText ? rec.textOf(st.sid, act.id) : ""))]) }]);
   };
   const read = async file => {
-    setBusy(true);
+    setPlan(null); setBusy(true);
     try {
       const mod = await import("xlsx-js-style"); const XLSX = mod.default?.utils ? mod.default : mod;
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
@@ -1280,28 +1280,22 @@ function SubjectExcelModal({ acts, students, rec, book, fileLabel, showToast, on
       if (parsed.error) { showToast?.(parsed.error, "error"); setBusy(false); return; }
       const key = v => String(v || "").replace(/\s+/g, "");
       const cols = parsed.columns.map(col => { const total = /총합|합계/.test(col.label); const act = acts.find(a => key(a.name) === key(col.label)); return { label: col.label, actId: act?.id || null, use: !total, total }; });
-      const bySid = new Map(students.map(st => [String(st.sid), st]));
-      const byName = new Map(); students.forEach(st => { byName.set(st.name, byName.has(st.name) ? null : st); });
-      const byNo = new Map(students.map(st => [String(st.number), st]));
-      let unmatched = 0;
-      const rows = parsed.rows.map(row => {
-        const sid = String(row.sid || "").replace(/\.0+$/, "").replace(/\D/g, "");
-        const st = (sid && bySid.get(sid)) || (row.name && byName.get(row.name)) || (book?.kind === "common" && row.no && byNo.get(String(Number(row.no)))) || null;
-        if (!st) unmatched += 1;
-        return { st, texts: row.texts };
-      }).filter(row => row.st && row.texts.some(Boolean));
-      setPlan({ cols, rows, unmatched });
+      setPlan({ cols, ...matchSubjectSheetRows(parsed.rows, students) });
     } catch (error) { showToast?.(`파일을 읽지 못했어요. (${error?.message || error})`, "error"); }
     setBusy(false);
   };
-  const changes = plan ? plan.rows.reduce((n, row) => n + plan.cols.filter((col, i) => col.use && row.texts[i] && (!col.actId || normText(rec.textOf(row.st.sid, col.actId)) !== normText(row.texts[i]))).length, 0) : 0;
+  const changed = (row, col, i) => col.use && row.texts[i].trim() &&
+    (!col.actId || normText(rec.textOf(row.st.sid, col.actId)) !== normText(row.texts[i]));
+  const changes = plan ? plan.rows.reduce((n, row) => n + plan.cols.filter((col, i) => changed(row, col, i)).length, 0) : 0;
   const apply = async () => {
+    if (busy || !changes) return;
     const newActs = []; const ids = plan.cols.map(col => { if (!col.use) return null; if (col.actId) return col.actId; const id = uid(); newActs.push({ id, name: col.label }); return id; });
     if (!window.confirm(`엑셀 글 ${changes}칸을 활동 칸에 넣을까요?${newActs.length ? `\n새 활동 ${newActs.length}개(${newActs.map(a => a.name).join(", ")})를 만들어요.` : ""}\n바꾸기 전에 반 자료 백업 파일을 내려받아요.`)) return;
-    if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
-    downloadJson(`과세특_${fileLabel}_엑셀반영전_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc());
+    setBusy(true);
+    if (!await rec.save()) { setBusy(false); return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error"); }
+    downloadJson(`과세특_${fileLabel}_엑셀반영전_${recordFileDate()}.json`, rec.backupDoc());
     if (newActs.length) rec.edit("acts", [...rec.activities, ...newActs]);
-    plan.rows.forEach(row => plan.cols.forEach((col, i) => { const id = ids[i]; const text = String(row.texts[i] || "").trim(); if (id && text) rec.edit(`s|${row.st.sid}|${id}`, text); }));
+    plan.rows.forEach(row => plan.cols.forEach((col, i) => { const id = ids[i]; const text = String(row.texts[i] || "").trim(); if (id && changed(row, col, i)) rec.edit(`s|${row.st.sid}|${id}`, text); }));
     showToast?.(`엑셀 글을 반영했어요(${plan.rows.length}명).`, "success");
     onClose();
   };
@@ -1313,8 +1307,12 @@ function SubjectExcelModal({ acts, students, rec, book, fileLabel, showToast, on
       <div className="row"><button type="button" data-kdn-bare className="krw-btn pri" disabled={busy} onClick={() => inputRef.current?.click()}>{busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />} 엑셀 고르기</button><input ref={inputRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) read(file); }} /></div>
       {plan && <>
         <ul className="cols">{plan.cols.map((col, i) => <li key={i} className={col.use ? "" : "off"}><label><input type="checkbox" checked={col.use} onChange={() => setPlan(v => ({ ...v, cols: v.cols.map((c, j) => j === i ? { ...c, use: !c.use } : c) }))} /><b>{col.label}</b></label><span>{col.total ? "총합본(읽지 않음)" : col.actId ? "→ 같은 이름 활동" : "→ 새 활동으로"}</span></li>)}</ul>
-        <p className="sum">학생 {plan.rows.length}명 · 바뀌는 칸 {changes}개{plan.unmatched ? ` · 명단에서 못 찾은 줄 ${plan.unmatched}개(빼고 넣어요)` : ""}</p>
-        <div className="ft"><span>같은 글인 칸은 그대로 두고, 엑셀에 빈칸이면 지우지 않아요.</span><button type="button" data-kdn-bare className="krw-btn pri" disabled={!changes} onClick={apply}><Check size={14} /> 활동 칸에 넣기</button></div>
+        <p className="sum">학생 {plan.rows.length}명 · 바뀌는 칸 {changes}개</p>
+        {plan.conflicts.length > 0 && <div className="krw-alert" role="alert">
+          <b>학생 정보가 맞지 않는 {plan.conflicts.length}행은 제외합니다.</b>
+          <div>{plan.conflicts.slice(0, 8).map(c => `${c.sheetRow}행 ${c.reason}`).join(" · ")}{plan.conflicts.length > 8 && " 외 " + (plan.conflicts.length - 8) + "행"}</div>
+        </div>}
+        <div className="ft"><span>같은 글인 칸은 그대로 두고, 엑셀에 빈칸이면 지우지 않아요.</span><button type="button" data-kdn-bare className="krw-btn pri" disabled={busy || !changes} onClick={apply}><Check size={14} /> 활동 칸에 넣기</button></div>
       </>}
     </section>
   </div></div>, document.body);
@@ -1549,7 +1547,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
     if (!list.length) return showToast?.("출력할 학생이 없어요.", "error");
     const title = `${grade}학년 ${cls}반 학급담임 생기부`;
     if (kind === "print") { if (!printRecords({ title, subtitle: `${year}학년도 · ${scope === "student" ? `${current.number}번 ${current.name}` : `${list.length}명`}`, blocks: blocksFor(list) })) showToast?.("인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.", "error"); return; }
-    exportXlsx(`${title}.xlsx`, [{ name: `${cls}반`, header: ["번호", "학번", "이름", ...HOMEROOM_AREAS.flatMap(key => [RECORD_AREAS[key].label, "바이트"])], widths: [6, 9, 10, ...HOMEROOM_AREAS.flatMap(() => [60, 8])],
+    exportXlsx(`${title}_${scope === "student" ? `${current.number}번` : "반전체"}.xlsx`, [{ name: `${cls}반`, header: ["번호", "학번", "이름", ...HOMEROOM_AREAS.flatMap(key => [RECORD_AREAS[key].label, "바이트"])], widths: [6, 9, 10, ...HOMEROOM_AREAS.flatMap(() => [60, 8])],
       rows: list.map(s => [s.number, s.sid, s.name, ...HOMEROOM_AREAS.flatMap(key => { const text = rec.textOf(s.sid, key); return [text, neisBytes(text)]; })]) }]);
   };
 
@@ -1570,7 +1568,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
       <RecordTools>
         <button type="button" data-kdn-bare className="krw-btn" data-tour="rw-evbtn" onClick={() => setEvOpen(true)} title="부서별 행사 특기사항 취합 파일 올리기 · 반 확인 현황"><CalendarCheck size={15} /><span className="lb">행사</span>{classEvents > 0 && <em className="krw-cnt">{students.filter(test.event).length || "✓"}</em>}</button>
         <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setDupOpen(true)} title="같은 문장 점검: 여러 학생에게 똑같이 들어간 문장 찾기"><Search size={15} /><span className="lb">같은 문장</span></button>
-        <button type="button" data-kdn-bare className="krw-btn sec ico" disabled={!rec.loaded} aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`생기부_${grade}-${cls}_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc())}><Download size={15} /><span className="lb">백업</span></button>
+        <button type="button" data-kdn-bare className="krw-btn sec ico" disabled={!rec.loaded} aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`생기부_${grade}-${cls}_${recordFileDate()}.json`, rec.backupDoc())}><Download size={15} /><span className="lb">백업</span></button>
         {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-neis" title="나이스 파일 반영: 나이스에서 내려받은 엑셀로 고친 글 다시 맞추기" onClick={() => setNeisOpen(true)}><FileSpreadsheet size={15} /><span className="lb">나이스 반영</span></button>}
         {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="지우기" data-tour="rw-clear" title="특기사항 일괄 지우기(지금 학생 또는 반 전체)" onClick={() => setClearOpen(true)}><Trash2 size={15} /><span className="lb">지우기</span></button>}
       </RecordTools>
@@ -1879,7 +1877,8 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
     if (!targets.some(t => t.list.length)) return showToast?.("출력할 학생이 없어요.", "error");
     const title = `${book.subject} 과목별 세부능력 및 특기사항`;
     if (kind === "print") { if (!printRecords({ title, subtitle: `${year}학년도 · ${scope === "all" ? "담당 반 전체" : book.label}`, blocks: targets.flatMap(t => blocksFor(t.list.map(s => ({ ...s, number: Number(s.number) || Number(String(s.sid).slice(-2)) })), t.b, t.rd)) })) showToast?.("인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.", "error"); return; }
-    exportXlsx(`${title}.xlsx`, targets.map(t => {
+    const range = scope === "student" ? `${current.sid}번` : scope === "all" ? "담당반전체" : `${book.label}_반전체`;
+    exportXlsx(`${title}_${range.replace(/[\\/?*\[\]:]/g, " ")}.xlsx`, targets.map(t => {
       const actList = (t.rd.activities || []).filter(act => !act.removed);
       return { name: t.b.label.replace(/[\\/?*[\]:]/g, " "), header: ["반", "번호", "학번", "이름", "과세특 총합본", "바이트", ...actList.map(act => act.name)], widths: [6, 6, 9, 10, 70, 8, ...actList.map(() => 40)],
         rows: t.list.map(s => { const tx = actList.map(act => t.rd.textOf(s.sid, act.id)); const total = mergeActivities(actList, Object.fromEntries(actList.map((act, i) => [act.id, tx[i]]))); return [s.class, Number(s.number) || Number(String(s.sid).slice(-2)), s.sid, s.name, total, neisBytes(total), ...tx]; }) };
@@ -1900,7 +1899,7 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
       <PrintMenu busy={busy} onPick={output} scopes={[["student", "지금 학생"], ["class", `${book?.label || "이 반"} 전체`], ["all", "담당 반 전체"]]} />
       <RecordTools>
         <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setDupOpen(true)} title="같은 문장 점검: 여러 학생에게 똑같이 들어간 문장 찾기"><Search size={15} /><span className="lb">같은 문장</span></button>
-        <button type="button" data-kdn-bare className="krw-btn sec ico" disabled={!rec.loaded} aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`과세특_${book?.subject}_${book?.target}_${new Date().toISOString().slice(0, 10)}.json`, rec.backupDoc())}><Download size={15} /><span className="lb">백업</span></button>
+        <button type="button" data-kdn-bare className="krw-btn sec ico" disabled={!rec.loaded} aria-label="백업" title="백업: 이 반 자료를 파일로 내려받아 따로 보관" onClick={() => downloadJson(`과세특_${book?.subject}_${book?.target}_${recordFileDate()}.json`, rec.backupDoc())}><Download size={15} /><span className="lb">백업</span></button>
         {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-sjx" title="엑셀: 활동별 양식 받기 · 이미 쓴 엑셀 올리기" onClick={() => setXlOpen(true)}><FileSpreadsheet size={15} /><span className="lb">엑셀</span></button>}
         {!readOnlyView && acts.length > 0 && <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="지우기" data-tour="rw-clear" title="과세특 일괄 지우기(활동별 · 지금 학생 또는 반 전체)" onClick={() => setClearOpen(true)}><Trash2 size={15} /><span className="lb">지우기</span></button>}
       </RecordTools>
@@ -1961,7 +1960,9 @@ function CheckWriter({ year, scopes, previous, showToast }) {
   const result = source?.storageKey && source.storageKey !== scope?.storageKey ? null : source;
   const [only, setOnly] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState("table");
+  const [view, setView] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches ? "student" : "table");
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [pickId, setPickId] = useState("");
   const [find, setFind] = useState("");
   const inputRef = useRef(null);
@@ -1999,7 +2000,7 @@ function CheckWriter({ year, scopes, previous, showToast }) {
       const XLSX = mod.default?.read ? mod.default : mod;
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const parsed = parseCheckSheet(XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false }), { grade: scope?.grade || "" });
+      const parsed = parseCheckSheet(XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false }), { grade: scope?.grade || "", year });
       if (parsed.error || !parsed.rows.length) { setError(parsed.error || "점검할 학생이 없습니다. 첫 시트의 학생 명단을 확인하세요."); return; }
       present({ fileName: file.name, label: file.name, ...parsed });
       showToast?.(`${parsed.rows.length}명 · ${parsed.columns.length}칸을 점검했어요.`, "success");
@@ -2009,12 +2010,12 @@ function CheckWriter({ year, scopes, previous, showToast }) {
 
   const checked = useMemo(() => {
     if (!result) return null;
-    const rows = result.rows.map(row => ({ ...row, cells: row.texts.map((text, i) => { const issues = activeIssues(text, parseOk(row.accepted)); const bytes = neisBytes(text); return { text, bytes, limit: result.columns[i].limit, issues, over: bytes > result.columns[i].limit, block: issues.some(it => it.level === "block") }; }) }));
+    const rows = result.rows.map(row => ({ ...row, cells: row.texts.map((text, i) => { const issues = activeIssues(text, parseOk(row.accepted)); const bytes = neisBytes(text); const limit = row.limits?.[i] ?? result.columns[i].limit; return { text, bytes, limit, issues, over: bytes > limit, block: issues.some(it => it.level === "block") }; }) }));
     const short = label => { const v = String(label || "").replace(/\s+/g, ""); return /자율|자치/.test(v) ? "자율·자치" : /진로/.test(v) ? "진로" : /행동|행발|종합의견/.test(v) ? "행발" : result.columns.length > 1 ? String(label).slice(0, 8) : ""; };
     // 같은 문장은 '다른 학생'끼리만: 한 학생의 종합본 칸에 다른 칸 글이 그대로 들어가는 건 정상이에요
     const dups = findDuplicateSentences(rows.flatMap((row, i) => row.texts.map((text, c) => ({ sid: row.sid || `r${i}`, label: row.no ? `${row.no}번` : row.name || `${i + 1}행`, area: String(c), areaLabel: short(result.columns[c]?.label), text })))).filter(item => new Set(item.people.map(p => p.sid)).size > 1);
-    rows.forEach((row, i) => { const id = row.sid || `r${i}`; row.id = id; row.dups = dups.filter(item => item.people.some(p => p.sid === id)); row.problem = row.cells.some(c => c.over || c.issues.length) || row.dups.length > 0; row.empty = row.cells.every(c => !c.text); });
-    return { rows, dups, sum: { total: rows.length, empty: rows.filter(r => r.empty).length, over: rows.filter(r => r.cells.some(c => c.over)).length, block: rows.filter(r => r.cells.some(c => c.block)).length, warn: rows.filter(r => r.cells.some(c => c.issues.some(item => item.level === "warn"))).length, dup: rows.filter(r => r.dups.length).length, ok: rows.filter(r => !r.problem && !r.empty).length } };
+    rows.forEach((row, i) => { const id = row.sid || `r${i}`; row.personId = id; row.id = `row-${i}`; row.dups = dups.filter(item => item.people.some(p => p.sid === id)); row.problem = row.duplicateSid || row.cells.some(c => c.over || c.issues.length) || row.dups.length > 0; row.empty = row.cells.every(c => !c.text); });
+    return { rows, dups, duplicateCount: rows.filter(r => r.duplicateSid).length, mismatchCount: rows.filter(r => r.gradeMismatch).length, sum: { total: rows.length, empty: rows.filter(r => r.empty).length, over: rows.filter(r => r.cells.some(c => c.over)).length, block: rows.filter(r => r.cells.some(c => c.block)).length, warn: rows.filter(r => r.cells.some(c => c.issues.some(item => item.level === "warn"))).length, dup: rows.filter(r => r.dups.length).length, ok: rows.filter(r => !r.problem && !r.empty).length } };
   }, [result]);
 
   const exportResult = () => {
@@ -2025,6 +2026,9 @@ function CheckWriter({ year, scopes, previous, showToast }) {
 
   const shown = checked ? checked.rows.filter(row => !only || row.problem) : [];
   return <div className="krw-body krw-chk">
+    {checked && <button type="button" data-kdn-bare className="krw-btn krw-source-toggle" aria-expanded={sourceOpen} onClick={() => setSourceOpen(value => !value)}>
+      {sourceOpen ? "점검 자료 접기" : "반 선택 · 저장본 점검 · 엑셀 올리기"} <ChevronDown size={15} />
+    </button>}
     <section className="krw-chk-steps">
       <div className="step"><div>
         {scopes.length ? <div className="row">
@@ -2054,7 +2058,10 @@ function CheckWriter({ year, scopes, previous, showToast }) {
       </div>}
     </div>
     {checked && <>
+      {checked.mismatchCount > 0 && <p className="krw-alert" role="status">{checked.mismatchCount}행의 학년이 다릅니다. 학번의 학년을 우선하고 학번이 없으면 파일의 학년, 선택한 반 순으로 한도를 적용했습니다.</p>}
+      {checked.duplicateCount > 0 && <p className="krw-alert" role="alert">학번 중복 {checked.duplicateCount}행 · 원본의 행 번호로 구분했습니다. 학번을 확인해 주세요.</p>}
       <div className="krw-chk-sum">
+        <button type="button" data-kdn-bare className="krw-btn krw-summary-toggle" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(value => !value)}>요약 {summaryOpen ? "접기" : "보기"}</button>
         <dl className="kpis">
           <div><dt>학생</dt><dd>{checked.sum.total}</dd></div>
           <div className="ok"><dt>통과</dt><dd>{checked.sum.ok}</dd></div>
@@ -2069,18 +2076,18 @@ function CheckWriter({ year, scopes, previous, showToast }) {
         <button type="button" data-kdn-bare className="krw-btn" onClick={exportResult}><FileSpreadsheet size={15} /> 결과 엑셀</button>
       </div>
       {view === "student" ? (() => {
-        const list = shown.filter(row => !find || String(row.name || "").includes(find) || String(row.no) === find.trim());
+        const list = shown.filter(row => !find || String(row.name || "").includes(find) || String(row.sid || "").includes(find.trim()) || String(row.no) === find.trim());
         const idx = Math.max(0, list.findIndex(row => row.id === pickId));
         const row = list[idx] || null;
         const go = d => { const next = list[idx + d]; if (next) setPickId(next.id); };
         const issueCount = r => r.cells.reduce((n, c) => n + c.issues.length + (c.over ? 1 : 0), 0);
         return <div className="krw-split">
-          <StudentList statusLabel="점검" items={list.map(r => ({ ...r, sid: r.id, label: r.no || "", name: r.name || r.sid }))} current={row?.id} onPick={setPickId} find={find} setFind={setFind}
+          <StudentList collapsible statusLabel="점검" items={list.map(r => ({ ...r, sid: r.id, label: r.no || "", name: r.duplicateSid ? `${r.name || r.sid} (${r.sheetRow}행)` : r.name || r.sid }))} current={row?.id} onPick={setPickId} find={find} setFind={setFind}
             meter={r => ({ over: r.cells.some(c => c.over), tip: r.cells.map((c, i) => `${result.columns[i].label} ${c.bytes.toLocaleString()}/${c.limit.toLocaleString()}`).join(" · ") })}
             renderRight={r => <>{r.empty ? <span className="b">미작성</span> : r.problem ? <>{r.cells.some(c => c.block || c.over) ? <i className="krw-dot is-block" title="한도 초과·기재 불가">{issueCount(r) || "!"}</i> : issueCount(r) > 0 ? <i className="krw-dot is-warn" title="고치기 권장">{issueCount(r)}</i> : null}{r.dups.length > 0 && <i className="krw-dot is-dup" title="다른 학생과 겹친 문장">겹침 {r.dups.length}</i>}</> : <Check size={13} className="okc" />}</>} />
           {row ? <section className="krw-pane krw-chk-pane">
             <header className="krw-pane-hd"><button type="button" data-kdn-bare disabled={idx <= 0} onClick={() => go(-1)} aria-label="이전 학생"><ChevronLeft size={18} /></button>
-              <div><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid} · {idx + 1}/{list.length}명 · {row.empty ? "미작성" : row.problem ? "고칠 곳 있음" : "문제 없음"}</small></div>
+              <div><b>{row.no ? `${row.no}번 ` : ""}{row.name}</b><small>{row.sid}{row.duplicateSid && ` · 학번 중복 ${row.sheetRow}행`} · {idx + 1}/{list.length}명 · {row.empty ? "미작성" : row.problem ? "고칠 곳 있음" : "문제 없음"}</small></div>
               <button type="button" data-kdn-bare disabled={idx >= list.length - 1} onClick={() => go(1)} aria-label="다음 학생">다음 <ChevronRight size={18} /></button></header>
             {row.cells.map((c, i) => <article key={i} className={`krw-chk-card${c.over || c.block ? " is-bad" : c.issues.length ? " is-warn" : c.text ? " is-ok" : ""}`}>
               <header><b>{result.columns[i].label}</b>
@@ -2091,14 +2098,14 @@ function CheckWriter({ year, scopes, previous, showToast }) {
               {c.text && <p className="txt">{c.text}</p>}
               {c.issues.length > 0 && <IssueMini issues={c.issues} />}
             </article>)}
-            {row.dups.length > 0 && <div className="krw-chk-dups is-one"><b><AlertTriangle size={15} /> 다른 학생과 겹친 문장 {row.dups.length}</b><ul>{row.dups.map((d, k) => <li key={k}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.filter(p => p.sid !== row.id).map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
+            {row.dups.length > 0 && <div className="krw-chk-dups is-one"><b><AlertTriangle size={15} /> 다른 학생과 겹친 문장 {row.dups.length}</b><ul>{row.dups.map((d, k) => <li key={k}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.filter(p => p.sid !== row.personId).map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
           </section> : <div className="krw-empty"><Users size={20} /><b>조건에 맞는 학생이 없어요.</b></div>}
         </div>;
       })() : <>
       <div className="krw-table-wrap"><table className="krw-table krw-chk-table" aria-label="생기부 점검 결과" style={{ minWidth: `${100 + result.columns.length * 224}px` }}><colgroup><col className="c-nm" />{result.columns.map(col => <col key={col.label} />)}</colgroup>
-        <thead><tr><th className="nm">학생</th>{result.columns.map(col => <th key={col.label}>{col.label}<small>한도 {col.limit.toLocaleString()}</small></th>)}</tr></thead>
+        <thead><tr><th className="nm">학생</th>{result.columns.map(col => <th key={col.label}>{col.label}<small>{col.mixed ? "학년별 한도" : `한도 ${col.limit.toLocaleString()}`}</small></th>)}</tr></thead>
         <tbody>{shown.map(row => <tr key={row.id} className={row.problem ? "is-problem" : ""}>
-          <th className="nm" scope="row">{row.no && <small>{row.no}번</small>}<b>{row.name}</b><small>{row.sid}</small>{row.dups.length > 0 && <em className="dup">겹친 문장 {row.dups.length}</em>}</th>
+          <th className="nm" scope="row">{row.no && <small>{row.no}번</small>}<b>{row.name}</b><small>{row.sid}</small>{row.duplicateSid && <em className="dup">학번 중복 {row.sheetRow}행</em>}{row.dups.length > 0 && <em className="dup">겹친 문장 {row.dups.length}</em>}</th>
           {row.cells.map((c, i) => <td key={i}>{c.text ? <><p>{c.text}</p><div className="cellft"><span className={`krw-bytes sm${c.over ? " is-over" : ""}`}><b>{c.bytes.toLocaleString()}</b> / {c.limit.toLocaleString()}{c.over ? ` · ${(c.bytes - c.limit).toLocaleString()} 초과` : ""}</span>{!c.issues.length && !c.over && <span className="okmark"><Check size={12} /> 통과</span>}</div>{c.issues.length > 0 && <IssueMini issues={c.issues} />}</> : <span className="empty">미작성</span>}</td>)}
         </tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">고칠 학생이 없어요.</p>}</div>
       {checked.dups.length > 0 && <div className="krw-chk-dups"><b><AlertTriangle size={15} /> 여러 학생에게 겹친 문장</b><ul>{checked.dups.map((d, i) => <li key={i}><span className="tag">{d.similar ? "비슷" : "같음"}</span><q>{d.sentence}</q><em>{[...new Set(d.people.map(p => p.label))].join(", ")}</em></li>)}</ul></div>}
@@ -2693,7 +2700,16 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw .krw-chk .krw-chk-sum .kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));flex:1 1 630px}
 .krw .krw-chk .krw-chk-sum .kpis>div{min-width:0;padding:6px 2px}
 @media(max-width:1100px){.krw .krw-chk .krw-chk-steps{grid-template-columns:minmax(0,1fr)}}
+.krw .krw-chk :is(.krw-summary-toggle,.krw-roster-toggle,.krw-source-toggle){display:none!important}
 @media(max-width:760px){
+  .krw .krw-chk{gap:8px;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .krw .krw-chk .krw-split{grid-template-columns:minmax(0,1fr);gap:8px}
+  .krw .krw-chk .krw-roster-toggle{display:flex!important;align-items:center;justify-content:center;gap:6px;min-height:38px;border-radius:8px;border:1px solid var(--kdn-control-line,#bdced4);color:inherit;background:var(--kdn-surface,#fff);font:inherit;font-weight:700}
+  .krw .krw-chk :is(.krw-source-toggle,.krw-summary-toggle){display:inline-flex!important}
+  .krw .krw-chk .krw-source-toggle[aria-expanded=false]+.krw-chk-steps,
+  .krw .krw-chk .krw-summary-toggle[aria-expanded=false]+.kpis,
+  .krw .krw-chk .krw-roster-toggle[aria-expanded=false]+.krw-list{display:none!important}
+  .krw .krw-chk .krw-chk-sum .kpis{order:1;flex-basis:100%}
   .krw .krw-chk .krw-chk-sum .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
   .krw .krw-chk .krw-chk-sum{gap:6px;padding:6px}
   .krw .krw-chk .krw-chk-sum .kpis>div{padding:3px 1px}
