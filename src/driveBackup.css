@@ -1,0 +1,31 @@
+.kd-bk .ya-panel.dbk {font-variant-numeric:tabular-nums;overflow-wrap:anywhere;word-break:keep-all}
+.kd-bk .dbk :is(.ya-detail,.ya-actions,.ya-top)>* {min-width:0;max-width:100%;box-sizing:border-box}
+.kd-bk .dbk .ya-actions :is(b,summary),.kd-bk .dbk summary {font-size:16px;font-weight:700}
+.kd-bk .dbk .ya-actions span {flex:1 1 240px;color:var(--kdn-muted,#506675)}
+.kd-bk .dbk :is(label,button) {min-height:40px;display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.kd-bk .dbk input[type=checkbox] {width:17px;height:17px;margin:0;flex:none;accent-color:var(--ya-key)}
+.kd-bk .dbk input:is([type=file],[type=password]) {width:auto;flex:1 1 220px;min-height:40px}
+.kd-bk .dbk input[type=file] {text-overflow:ellipsis}
+.kd-bk .dbk select:not(.dbk-files) {flex:0 1 auto}
+.kd-bk .dbk :is(button,summary,input,select):focus-visible {outline:2px solid var(--ya-key);outline-offset:2px}
+.kd-bk .dbk summary {cursor:pointer;width:fit-content;padding-block:4px}
+.kd-bk .dbk details[open]>:not(summary) {margin-top:10px}
+.kd-bk .dbk .ya-detail>details {display:block}
+.kd-bk .dbk [role=alert] {border-inline-start:3px solid #bf7617;padding-inline-start:10px;font-weight:650}
+.kd-bk .dbk button.dbk-primary {color:var(--ya-bg);background:var(--ya-key);border-color:var(--ya-key)}
+.kd-bk .dbk button:enabled:active {background:var(--ya-key);color:var(--ya-bg)}
+.kd-bk .dbk .ya-table {max-height:320px}
+.kd-bk .dbk .ya-table :is(th,td) {white-space:normal}
+.kd-bk .dbk .ya-table th {position:sticky;top:0}
+.kd-bk .dbk .ya-table td input {vertical-align:middle}
+@container annual (max-width:460px) {
+  .kd-bk .dbk .ya-actions {gap:8px}
+  .kd-bk .dbk .ya-actions :is(button,input:not([type=checkbox]),.dbk-files) {flex:1 0 100%;width:100%}
+  .kd-bk .dbk .ya-table :is(th,td) {font-size:13px;padding:8px 4px}
+  .kd-bk .dbk .ya-table :is(th,td):first-child {min-width:2.3em}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .kd-bk .dbk button {transition:background-color 120ms,color 120ms,border-color 120ms}
+}
+.kd-bk .dbk .dbk-save {flex:1 0 100%;padding:12px;border:1px solid var(--ya-key);border-radius:8px}
+.kd-bk .dbk .dbk-save>input {width:100%;max-width:68ch;box-sizing:border-box;font:15px/1.6 monospace;padding:6px 8px;margin-bottom:8px}

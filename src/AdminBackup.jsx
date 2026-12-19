@@ -1,4 +1,5 @@
 import { restoreSelection, restoreKeys, restoreNotice } from "./rolloverSafety.js";
+import DriveBackup from "./DriveBackup.jsx";
 import YearArchive from "./YearArchive.jsx";
 import { activeBackupKey, WORK_YEAR } from "./schoolYear.js";
 import { snapshotStatus, SNAP_RUN_KEY, MANUAL_RUN_KEY, jobActive, stageLabel } from "./snapshotSchedule.js";
@@ -297,6 +298,7 @@ export default function AdminBackup({ showToast }) {
   return <div className="kd-bk">
     <style>{BK_CSS}</style>
     <YearArchive inventory={() => currentInventory(true)} />
+    <DriveBackup inventory={() => currentInventory(true)} showToast={showToast} busy={busy} setBusy={setBusy} onRestored={refresh} />
     <SnapshotRestore showToast={showToast} busy={busy} setBusy={setBusy} onRestored={refresh} />
     <div className="kd-bk-head">
       <div><b><Archive size={16} aria-hidden="true" /> 자료별 자동 백업{!keyError && keys?.length > 0 ? ` · 자료 ${keys.length}종` : ""}</b>
