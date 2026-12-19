@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { photo } from "./projectPhotoFixture.mjs";
 import { projectsHandler,config } from "../netlify/functions/projects.mjs";
 
 const base = "https://kdtime.netlify.app";
@@ -38,8 +39,9 @@ function fixture(options={}) {
     runTransaction:async fn=>{
       const run = wait.then(async ()=>{
         const changes = [];
-        const result = await fn({get,set:(ref,v)=>changes.push([ref.path,structuredClone(v)])});
-        for (const [path,data] of changes) { writes.push(path); docs.set(path,data); }
+        const result = await fn({get,set:(ref,v)=>changes.push([ref.path,structuredClone(v)]),
+          delete:ref=>changes.push([ref.path,null])});
+        for (const [path,data] of changes) { writes.push(path); if(data===null) docs.delete(path); else docs.set(path,data); }
         return result;
       });
       wait = run.catch(()=>{});
@@ -509,4 +511,131 @@ test("대표와 부대표를 교체·해제하고 각 학생에게 자신의 역
   assert.equal(returned.status,"planReturned");
   assert.equal((await run("apply",{...returned,deputySid:""})).status,409);
   assert.deepEqual((await f.call()).projects,[returned]);
+});
+
+const photoQuery=p=>({op:"photos",id:p.id,revision:p.revision});
+async function reportReady(type="service") {
+  const f=fixture();
+  const first=(await f.call({op:"apply",project:{...draftProject,type,members}})).projects[0];
+  const plan=(await f.call({op:"submitPlan",project:{...first,...draftPlan}})).projects[0];
+  const p=(await f.call({op:"acceptPlan",project:plan},"teacher/v")).projects[0];
+  f.at="2027-05-01T00:00:00Z";
+  f.reads.length=f.writes.length=0;
+  return {f,p,path:root+"/photos/"+p.id};
+}
+
+test("보고서와 사진을 함께 저장하고 본인·검토자만 현재 버전으로 사진 한 묶음을 읽는다",async()=>{
+  const {f,p,path}=await reportReady();
+  const photos=[photo(8,5,"가상 안내서 시안"),photo(4,6,"가상 서가 배치도")];
+  const saved=await f.call({op:"saveReport",project:{...p,photos,photoCount:77,photoRevision:99}});
+  const draft=saved.projects[0];
+  assert.equal(draft.photoCount,2);
+  assert.equal(draft.photoRevision,draft.revision);
+  assert.deepEqual(f.writes,[path,rows+p.id,root]);
+  assert.equal(JSON.parse(f.docs.get(rows+p.id).value).photos,undefined);
+  assert.doesNotMatch(JSON.stringify(saved),/가상 안내서|data:image/);
+  const q=photoQuery(draft);
+  f.reads.length=0;
+  for (const session of ["teacher/t","admin/a","teacher/u","students/10101"]) {
+    const listed=await f.call({},session);
+    assert.doesNotMatch(JSON.stringify(listed),/가상 안내서|data:image/);
+    if (session==="students/10101") assert.equal(listed.projects[0].photoCount,undefined);
+  }
+  for (const session of ["teacher/u","students/10101"])
+    assert.equal((await f.call({...q,actor:{admin:true},reviewer:true},session)).status,403);
+  assert.equal((await f.call({...q,id:"../wrong"})).status,403);
+  assert.equal((await f.call({...q,workYear:2026})).status,409);
+  assert.equal((await f.call(photoQuery(p))).status,409);
+  assert.ok(!f.reads.includes(path));
+  for (const session of ["teacher/t","admin/a","teacher/v","departments/c"]) {
+    const result=await f.call(q,session);
+    assert.equal(result.id,p.id);
+    assert.equal(result.revision,draft.revision);
+    assert.equal(result.year,2027);
+    assert.equal(result.prepare,false);
+    assert.deepEqual(result.photos,photos);
+    assert.equal(result.projects,undefined);
+  }
+  const {rules}=await f.call({},"admin/a");
+  const change=(reviewerIds,rulesRevision)=>f.call({op:"rules",rulesRevision,rules:{...rules,reviewerIds}},"admin/a");
+  assert.ok((await change(["u"],0)).ok);
+  assert.ok((await f.call(q,"teacher/u")).actor.reviewer);
+  assert.ok((await change([],1)).ok);
+  assert.equal((await f.call(q,"teacher/u")).status,403);
+});
+
+test("사진이 있는 학주프의 구버전 저장·제출·확정은 첨부를 보존하며 학생에게 공개하지 않는다",async()=>{
+  const {f,p,path}=await reportReady("research");
+  const photos=[photo(7,6,"가상 실험 준비")];
+  const draft=(await f.call({op:"saveReport",project:{...p,photos}})).projects[0];
+  const next=(await f.call({op:"saveReport",project:{...draft,photoCount:0,result:"활동 결과"}})).projects[0];
+  assert.equal(next.photoCount,1);
+  const done=(await f.call({op:"submitReport",project:{...next,actual:p.plan,reflection:"긴 소감문 ".repeat(500)}})).projects[0];
+  const reviewed=(await f.call({op:"review",project:{...done,photos:[]}},"teacher/v")).projects[0];
+  const approved=(await f.call({op:"approve",project:{...reviewed,photos:[]}},"admin/a")).projects[0];
+  assert.equal(approved.status,"approved");
+  assert.deepEqual((await f.call(photoQuery(approved))).photos,photos);
+  assert.equal(f.writes.filter(v=>v===path).length,1);
+  assert.equal((await f.call({op:"saveReport",project:{...approved,photos:[]}})).status,409);
+  const student=await f.call({},"students/10101");
+  assert.equal(student.projects[0].status,"approved");
+  assert.doesNotMatch(JSON.stringify(student),/photo|가상 실험|data:image/);
+});
+
+test("사진만 있는 초안도 참여자 변경을 막으며 사진 교체·제거는 최신 버전에만 반영한다",async()=>{
+  const {f,p,path}=await reportReady();
+  const photos=[photo(5,6,"가상 활동 기록")];
+  const write=(project,photos)=>f.call({op:"saveReport",project:{...project,photos}});
+  const draft=(await write(p,photos)).projects[0];
+  const changed=[photo(6,5,"가상 수정 기록")];
+  const results=await Promise.all([write(draft,changed),write(draft,[])]);
+  assert.deepEqual(results.map(r=>r.status),[200,409]);
+  const current=results[0].projects[0];
+  assert.deepEqual((await f.call(photoQuery(current))).photos,changed);
+  const returned=(await f.call({op:"returnPlan",project:current,note:"일정 교정"},"teacher/v")).projects[0];
+  assert.equal((await f.call({op:"apply",project:{...returned,members:members.slice(1)}})).status,409);
+  const submitted=(await f.call({op:"submitPlan",project:returned})).projects[0];
+  const again=(await f.call({op:"acceptPlan",project:submitted},"teacher/v")).projects[0];
+  const cleared=(await write(again,[])).projects[0];
+  assert.equal(cleared.photoCount,0);
+  assert.equal(f.docs.has(path),false);
+  assert.deepEqual((await f.call(photoQuery(cleared))).photos,[]);
+});
+
+test("잘못된 첨부와 유실된 사진은 보고서나 첨부를 덮어쓰거나 내용을 응답하지 않는다",async()=>{
+  const {f,p,path}=await reportReady();
+  const item=photo(6,8,"공개 금지 가상 자료"), photos=[item];
+  const write=(project,photos)=>f.call({op:"saveReport",project:{...project,photos}});
+  for(const bad of [null,[{...item,width:3}],[{...item,dataUrl:"data:image/jpeg;base64,AAAA"}],Array(7).fill(item)]) {
+    const reply=await write(p,bad);
+    assert.equal(reply.status,409);
+    assert.doesNotMatch(JSON.stringify(reply),/data:image|공개 금지/);
+  }
+  assert.deepEqual(f.writes,[]);
+  const draft=(await write(p,photos)).projects[0];
+  const original=JSON.parse(f.docs.get(path).value);
+  f.writes.length=0;
+  for (const broken of [null,{...original,year:2026},{...original,revision:0},{...original,id:"b"},{...original,photos:[]}]) {
+    if (broken) f.docs.set(path,value(broken)); else f.docs.delete(path);
+    assert.equal((await f.call(photoQuery(draft))).status,409);
+    assert.equal((await write(draft,[])).status,409);
+  }
+  assert.deepEqual(f.writes,[]);
+});
+
+test("사진 요청은 길이 헤더가 없어도 바이트 수를 검사하며 2027년 준비 화면에서는 관리자만 읽는다",async()=>{
+  const {f,p}=await reportReady();
+  const photos=[photo(8,6,"연습 활동")];
+  const draft=(await f.call({op:"saveReport",project:{...p,photos}})).projects[0];
+  const query=photoQuery(draft);
+  f.at=early;
+  f.reads.length=0;
+  assert.equal((await f.call({...preparation,...query})).status,403);
+  assert.equal((await f.call({...preparation,...query,extra:"가".repeat(700000)},"admin/a")).status,413);
+  assert.deepEqual(f.reads,[]);
+  const result=await f.call({...preparation,...query},"admin/a");
+  assert.equal(result.prepare,true);
+  assert.equal(result.year,2027);
+  assert.deepEqual(result.photos,photos);
+  assert.ok(f.reads.every(path=>path===root || path.startsWith(root+"/")));
 });

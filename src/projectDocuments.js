@@ -3,6 +3,8 @@ import { slotMinutes } from "./projectRules.js";
 import { projectMembers, memberRole } from "./projectMembers.js";
 import { escXml } from "./addPlanHwpx.js";
 import { buildProjectHwpx } from "./projectHwpx.js";
+import { normalizeProjectPhotos } from "./projectPhotos.js";
+import { photoPages } from "./projectPhotoPages.js";
 
 const clean = value => String(value ?? "").replace(/\r\n?/g,"\n").replace(/\t/g,"    ")
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\ud800-\udfff]/gu,"");
@@ -86,7 +88,13 @@ export function projectDocument(record,kind) {
   const shortTitle = blank ? "빈 양식" : Array.from(clean(p.title||"프로젝트")).slice(0,38).join("");
   const filename = ((p.preview?"연습용_":p.status==="draft"?"초안_":"")+p.year+"_"+shortTitle+"_"+title)
     .replace(/[\\/:*?"<>|\n]/g,"_").replace(/\s+/g," ");
-  return {banner,title,filename,blocks,notice,sign};
+  const doc={banner,title,filename,blocks,notice,sign};
+  if(kind==="report" && !blank) {
+    if(p.photoCount>0 && p.photos?.length!==p.photoCount)
+      throw new Error("활동 사진을 모두 불러오지 못했습니다. 다시 조회한 뒤 출력하세요.");
+    if(p.photos?.length) doc.photos=normalizeProjectPhotos(p.photos);
+  }
+  return doc;
 }
 
 function downloadFile(content,type,filename) {
@@ -128,11 +136,22 @@ const printCss = `
   th{background:#e4f2ed;color:#123e39;font-weight:700}
   thead{display:table-header-group;break-after:avoid}
   tr{break-inside:avoid}
-  main>:has(+footer){break-after:avoid}
-  footer{border-top:1px solid #9db1ae;margin-top:5mm;padding-top:3mm;break-inside:avoid;text-align:right}
+  /* 마지막 문단 두 줄 또는 표의 마지막 행을 날짜·서명과 한 쪽에 남긴다. */
+  .ending{white-space:pre-wrap;orphans:2;widows:3}
+  main>table:has(+footer) tbody tr:last-child{break-after:avoid}
+  footer{display:inline-block;width:100%;vertical-align:top;border-top:1px solid #9db1ae;margin-top:5mm;padding-top:3mm;break-inside:avoid;text-align:right}
   footer p{margin-bottom:3mm}
-  footer span{float:left;font-size:9pt;color:#38564f}
+  footer p:first-child{display:flex;justify-content:flex-end;align-items:baseline}
+  footer span{margin-right:auto;font-size:9pt;color:#38564f}
   footer p:last-child{font-weight:bold;margin:0}
+  .photos{break-before:page;break-inside:avoid;border-top:2px solid #164f48}
+  .photos h2{margin:3mm 0 4mm}
+  figure{margin:0;break-inside:avoid;text-align:center}
+  figure+figure{margin-top:6mm}
+  figure img{display:block;width:100%;height:auto;max-height:224mm;object-fit:contain}
+  .pair img{max-height:103mm}
+  figcaption{line-height:1.4;margin-top:2mm;word-break:break-all}
+  figcaption b{margin-right:3mm}
   /* 8회 일정도 빈 양식의 필기 공간과 글자 크기를 유지한 채 A4 한 쪽에 맞춘다. */
   main:has(table:nth-of-type(2) tbody tr:nth-child(8)) header{padding:3mm 0}
   main:has(table:nth-of-type(2) tbody tr:nth-child(8)) h2{margin:3mm 0 1mm}
@@ -143,29 +162,56 @@ const printCss = `
 `;
 
 export function projectPrintHtml(doc) {
-  const contents = doc.blocks.map(b=>{
+  const footer="<footer><p>"+(doc.notice ? "<span>"+escXml(doc.notice)+"</span>" : "")+
+    "20       년      월      일</p><p>"+escXml(doc.sign)+"</p></footer>";
+  const contents = doc.blocks.map((b,i)=>{
     const label = b.label ? "<h2>"+escXml(b.label)+"</h2>" : "";
-    if (!b.headers) return label+"<p>"+escXml(b.text.trim() ? b.text : "")+"</p>";
+    if (!b.headers) {
+      const text=escXml(b.text.trim() ? b.text : "");
+      return label+(i===doc.blocks.length-1 ? '<div class="ending">'+(text || '<p></p>')+footer+'</div>' : "<p>"+text+"</p>");
+    }
     return label+"<table><colgroup>"+b.widths.map(width=>'<col style="width:'+width+'%">').join("")+
       "</colgroup><thead><tr>"+b.headers.map(t=>'<th scope="col">'+escXml(t)+"</th>").join("")+
       "</tr></thead><tbody>"+b.rows.map(row=>"<tr>"+row.map(cell=>"<td>"+escXml(cell)+"</td>").join("")+"</tr>").join("")+
       "</tbody></table>";
   }).join("");
+  let index=0;
+  const attachments=photoPages(doc.photos).map(sheet=>
+    '<section class="photos'+(sheet.length===2?' pair':'')+'"><h2>활동 사진</h2>'+
+      sheet.map(photo=>{
+        const label="사진 "+(++index);
+        return '<figure><img alt="'+label+'" src="'+escXml(photo.dataUrl)+'"><figcaption><b>'+label+
+          '</b>'+escXml(photo.caption)+'</figcaption></figure>';
+      }).join("")+"</section>"
+  ).join("");
   return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'+escXml(doc.filename)+
     "</title><style>"+printCss+"</style></head><body><main><header><b>"+escXml(doc.banner)+
-    "</b><h1>"+escXml(doc.title)+"</h1></header>"+contents+"<footer>"+
-    "<p>"+(doc.notice ? "<span>"+escXml(doc.notice)+"</span>" : "")+"20       년      월      일</p><p>"+
-    escXml(doc.sign)+"</p></footer></main></body></html>";
+    "</b><h1>"+escXml(doc.title)+"</h1></header>"+contents+
+    (doc.blocks.at(-1).headers?footer:"")+attachments+"</main></body></html>";
 }
 
-export function printProject(project,kind) {
-  const html = projectPrintHtml(projectDocument(project,kind));
-  const popup = window.open("","_blank");
+export async function printProject(project,kind,opened) {
+  if(opened?.closed) return;
+  let html;
+  try { html=projectPrintHtml(projectDocument(project,kind)); }
+  catch(e) { opened?.close(); throw e; }
+  const popup = opened || window.open("","_blank");
   if (!popup) throw new Error("팝업을 허용한 뒤 다시 인쇄하세요.");
+  if (popup.closed) return;
   popup.opener = null;
   popup.document.open();
   popup.document.write(html);
   popup.document.close();
+  // 인쇄 미리보기가 사진보다 먼저 열려 빈 칸으로 출력되지 않도록 한다.
+  try {
+    await Promise.all(Array.from(popup.document.images,image=>image.decode()));
+    await popup.document.fonts.ready;
+  } catch {
+    if(popup.closed) return;
+    popup.close();
+    throw new Error("인쇄할 사진이나 글꼴을 준비하지 못했습니다. 다시 시도하세요.");
+  }
+  if(popup.closed) return;
   popup.focus();
   popup.print();
 }

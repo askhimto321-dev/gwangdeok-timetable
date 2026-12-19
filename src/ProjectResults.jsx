@@ -1,5 +1,5 @@
 import React, { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Download } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Users, ClipboardCheck, GraduationCap } from "lucide-react";
 import { formatMinutes as duration, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
 import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
@@ -218,7 +218,7 @@ export default function ProjectResults({data,onOpen,onDocument}) {
     <div className="vp-head">
       <div role="group" aria-label="결과 보기" className="vpr-tabs"><h3>학년도 집계</h3>{views.map(([key,label])=>
         <button type="button" data-kdn-bare key={key} className="vp-btn" aria-pressed={view===key} onClick={()=>select(key)}>
-          {label}{key==="review" && pending>0 ? " "+pending : ""}
+          {key==="students"?<GraduationCap size={17}/>:key==="review"?<ClipboardCheck size={17}/>:<Users size={17}/>}{label}{key==="review" && pending>0 ? " "+pending : ""}
         </button>)}</div>
       <div className="vp-actions">
         {students && <button type="button" data-kdn-bare className="vp-btn small" disabled={!rows.some(r=>r.done.length)} onClick={downloadDetails}><Download size={15}/>활동별 CSV</button>}
@@ -234,9 +234,9 @@ export default function ProjectResults({data,onOpen,onDocument}) {
       </div>
       <span className="vp-note" aria-live="polite">{scope} · {rows.length}{review?"건":"명"}</span>
     </div>
-    <p className="vp-note">{students ? "진행 중인 프로젝트도 건수에 포함합니다. 봉사시간은 확정된 프봉의 참석 시간만 합산합니다."
-      : review ? "증빙 점검은 현재 등록된 일정과 입력 자료를 기준으로 합니다."
-      : "다면평가 참고용입니다. 담당 건수는 철회 건을 제외하며 최종 인정 여부는 위원회에서 결정합니다."}</p>
+    <p className="vp-note">{students ? "건수는 진행 중 포함 · 봉사시간은 확정된 프봉만 합산"
+      : review ? "증빙 점검 기준 · 등록된 일정과 입력 자료"
+      : "다면평가 참고용 · 철회 건 제외 · 최종 인정은 위원회 결정"}</p>
     {!rows.length ? <div className="vpr-empty">{query ? "검색 결과가 없습니다." : review && filter==="pending" ? "검토 대기 중인 프로젝트가 없습니다." : "해당하는 내역이 없습니다."}</div>
       : review ? <ProjectList list={visible} reviewer={data.actor.reviewer} onOpen={onOpen} checks={checks} compact={compact}/>
       : <div className="vp-tablewrap vpr-summary" data-students={students}><table aria-label={students?"학생별 프로젝트 참여와 봉사시간":"교사별 프로젝트 담당 건수"}>

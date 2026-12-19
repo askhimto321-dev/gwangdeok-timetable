@@ -30,7 +30,7 @@
 }
 .vp .vpf .vpf-labels {
   font-size:13px; font-weight:700; padding:8px 0; text-align:center;
-  background:var(--vp-bg); color:var(--vp-muted);
+  background:var(--vp-tint); color:var(--vp-key);
 }
 .vp .vpf .vpf-labels span:is(:nth-child(6),:nth-child(7)) { text-align:left; padding-inline-start:8px; }
 .vp .vpf .vpf-session {
@@ -77,20 +77,25 @@
 .vp .vpf .vpf-absent { padding-block:6px; background:var(--vp-bg); }
 .vp .vpf .vpf-absent label { display:inline-flex; gap:6px; align-items:center; min-height:32px; cursor:pointer; }
 .vp .vpf .vpf-absent input[type="checkbox"] { width:17px; height:17px; min-height:0; margin:0; accent-color:var(--vp-key); }
-.vp .vpf .vpf-change { color:var(--vp-warn); }
+.vp .vpf .vpf-change{color:var(--vp-muted);font-size:13px;gap:4px 14px}
+.vp .vpf .vpf-change .vpf-missed{color:var(--vp-warn);font-weight:650}
+.vp .vpf .vpf-row .vpf-attendance{background:var(--vp-tint)}
+.vp .vpf .vpf-row .vpf-attendance[data-partial=true]{background:var(--vp-amber);color:var(--vp-warn)}
 .vp .vpf .vpf-status .vpf-copied { color:var(--vp-key); }
 .vp .vpf .vpf-error { display:flex; gap:6px; color:var(--vp-bad); font-weight:600; }
 .vp .vpf .vpf-error svg { flex-shrink:0; margin-top:3px; }
 .vp .vpf .vpf-invalid .vpf-number { color:var(--vp-bad); }
 .vp .vpf .vpf-missing { margin-top:10px; }
-.vp .vpf .vpf-foot {
-  display:flex; align-items:baseline; gap:4px 16px; flex-wrap:wrap;
-  margin-top:8px; font-size:13px; color:var(--vp-muted);
-}
-.vp .vpf .vpf-foot summary { width:fit-content; border-radius:4px; font-size:13px; padding:3px 0; }
-.vp .vpf .vpf-foot summary:hover { color:var(--vp-key); }
-.vp .vpf .vpf-foot p { margin-top:3px; }
 
+.vp .vpf .vpf-add .vpf-rules{color:var(--vp-muted);border-color:transparent;background:transparent}
+.vp .vpf .vpf-add .vpf-rules.limited{background:var(--vp-amber);color:var(--vp-warn)}
+.vp .vpf .vpf-add .vpf-rules[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.vp .vpf .vpf-rules-body:not([hidden]){display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px;padding:12px 15px;margin-bottom:10px;background:var(--vp-bg);border-radius:8px}
+.vp .vpf-rules-body dl{flex:1 1 340px;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px;margin:0}
+.vp .vpf-rules-body dt{font-weight:700}
+.vp .vpf-rules-body dd{margin:0;color:var(--vp-muted);word-break:keep-all;overflow-wrap:anywhere}
+.vp .vpf .vpf-add .vpf-from-plan{color:var(--vp-key);background:var(--vp-tint);border-color:transparent}
+.vp .vpf .vpf-add .vpf-from-plan:hover{border-color:var(--vp-key)}
 @container project-forms (max-width:959px) {
   .vp .vpf .vpf-grid {
     --vpf-gap:5px;
@@ -155,8 +160,8 @@
 }
 
 .vp .vpf .vpf-hint {margin-bottom:9px;font-size:13px;color:var(--vp-muted)}
-.vp .vpf .vpf-add .vpf-repeat {color:var(--vp-key);border-color:var(--vp-key)}
-.vp .vpf .vpf-add .vpf-repeat[aria-expanded=true] {background:var(--vp-tint)}
+.vp .vpf .vpf-add .vpf-repeat {color:var(--vp-key);background:var(--vp-tint);border-color:transparent}
+.vp .vpf .vpf-add .vpf-repeat[aria-expanded=true] {color:white;background:#075e50}
 .vp .vpf .vpf-add:has(.vpf-repeat) .vpf-new {color:var(--vp-ink);border-color:var(--vp-line)}
 .vp .vpf-session[data-blank=true] :is(.vpf-number,.vpf-duration) {color:var(--vp-muted);font-weight:500}
 .vp .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) :is(textarea,input)::placeholder {opacity:0}
