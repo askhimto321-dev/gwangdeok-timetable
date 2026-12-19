@@ -12,7 +12,9 @@ const compiled = await build({
       import SupportPlanViews from "./src/SupportPlanViews.jsx";
       const render = (Component,props) => renderToStaticMarkup(React.createElement(Component,props));
       export const plan = (planItems,cutoffBasis="70",view="split") => render(SupportPlanViews,{view,planItems,studentGrade:2.16,cutoffBasis,student:{}});
-      export const major = progress => render(CollegeMajor, {inline:true,progress,university:"예시대",department:"예시학과"});
+      export const major = (progress,tracks) => render(CollegeMajor, {inline:true,progress,tracks,university:"예시대",department:"예시학과"});
+      export const admissions = rows => render(CollegeTable,{rows,admission:true,caption:"대학 탐색",
+        statusTabs:React.createElement("div",null,"모의 판정 필터"),details:row=>row,isFavorite:()=>true,onFavorite:()=>{}});
       export const trend = values => render(ReportTrend, {values,labels:["1-1","1-2","2-1"],scale:5,title:"등급"});
       export const list = (rows,scope) => render(CollegeTable, {rows,scope,caption:"관심 대학",
         renderMajor:()=>null,statusFor:row=>row.status,details:row=>({...row,key:row.id,fields:{"모집단위":row.department}})});
@@ -24,7 +26,7 @@ const compiled = await build({
   define:{ "process.env.NODE_ENV": '"production"' },
 });
 const source = Buffer.from(compiled.outputFiles[0].contents).toString("base64");
-const { major, trend, list, filterCollegeRows, plan } = await import("data:text/javascript;base64," + source);
+const { major, trend, list, admissions, filterCollegeRows, plan } = await import("data:text/javascript;base64," + source);
 
 const courses={courseGroups:[["핵심과목",["대수","영어"]],["권장과목",["기하"]]]};
 
@@ -54,6 +56,36 @@ test("관심 대학은 검색과 최저 판정 필터를 먼저 적용하고 상
   assert.match(html,/상세 보기/);
   assert.match(html,/type="checkbox"/);
   assert.equal(list(rows,{}).match(/aria-expanded="false"/g).length,8);
+});
+
+test("검색어를 여러 칸에 걸쳐 입력해도 판정별 건수와 인쇄 대상이 같은 결과를 쓴다",()=>{
+  const rows=["satisfied","no-minimum","manual"].map((status,id)=>({
+    id,university:"예시대",department:id===2?"음악과":"AI공학과",track:"학교장추천",status,
+  }));
+  const scope={query:"  추천   ai  예시대 ",filter:"no-minimum"};
+  const {searched,filtered}=filterCollegeRows(rows,row=>row.status,scope);
+  assert.deepEqual(searched,rows.slice(0,2));
+  assert.deepEqual(filtered,[rows[1]]);
+  const html=list(rows,scope);
+  assert.match(html,/전체<span>2<\/span>/);
+  assert.match(html,/최저 없음<span>1<\/span>/);
+  assert.equal(html.match(/type="checkbox"/g).length,1);
+});
+
+test("대학 탐색은 빈 결과에서도 판정 탭을 유지하고 관심·비교·반영 과목을 구분한다",()=>{
+  assert.match(admissions([]),/모의 판정 필터.*조건에 맞는 대학이 없습니다/);
+  const html=admissions([{key:"one",_index:0,university:"예시대",department:"경제학과",region:"광주",
+    status:"satisfied",fields:{"전형":"종합","반영 과목":"수학·영어","수능 최저":"2합 6","모의 판정":"충족"}}]);
+  for(const value of ["경제학과","광주","수학·영어","2합 6","충족",'type="checkbox"','관심 저장" aria-pressed="true"'])
+    assert.ok(html.includes(value));
+});
+
+test("전형 상세에서 기준과 같은 단독 숫자는 반복하지 않고 원문 부가 조건은 유지한다",()=>{
+  const result={status:"satisfied",count:2,studentSum:5,threshold:6};
+  const html=major(null,[{evaluation:{...result,ruleText:"6"}}]);
+  assert.match(html,/2합 6 이내/);
+  assert.doesNotMatch(html,/<p>6<\/p>/);
+  assert.match(major(null,[{evaluation:{...result,ruleText:"탐구 2과목 평균"}}]),/탐구 2과목 평균/);
 });
 
 test("연속된 학기의 성적만 선으로 연결하고 중간 결측을 표시한다",()=>{

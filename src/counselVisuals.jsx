@@ -66,8 +66,8 @@ export function CounselStudentSummary(props) {
 }
 
 // 시안 B: 진한 리포트 머리 + 9등급 눈금 위 학생 위치 + 아래 한 줄 지표. 색은 uiMode.js의 .kdn-sumb 규칙이 정합니다.
-function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade }) {
-  const lightNew = getUiMode() === "light-new";
+function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade, compact = false }) {
+  const collapsible = compact || getUiMode() === "light-new";
   const [expanded, setExpanded] = React.useState(false);
   const groups = student.grade5ByGroup || {};
   const isFiveScale = student.gradeSystem !== 9;
@@ -81,8 +81,8 @@ function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount,
   const mock = student.latestMockSums;
   const methodText = !isFiveScale ? "9등급제 성적" : naviGrade?.method === "statistical" ? `통계 기반 Beta · ${naviGrade.group || "전교과"}` : "기존 환산 2×내신−1";
   return (
-    <section className="kdn-sumb" aria-label="학생 요약" data-compact={lightNew && !expanded || undefined}>
-      {lightNew && <div className="ln-summary-line no-print">
+    <section className="kdn-sumb" aria-label="학생 요약" data-compact={collapsible && !expanded || undefined}>
+      {collapsible && <div className="ln-summary-line no-print">
         <b>{student.name || "이름 미등록"} <span>{student.sid}</span></b>
         <span>전교과 <strong>{fmt(total)}</strong> <small>{isFiveScale ? "5등급제" : "9등급제"}</small></span>
         {isFiveScale && <span title={methodText}>9등급 환산 <strong>{ok(grade9) ? fmt(grade9) : "–"}</strong></span>}

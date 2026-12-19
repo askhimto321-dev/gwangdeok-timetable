@@ -1,5 +1,6 @@
 import React, { useId, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp, Search, X, PanelLeft, List } from "lucide-react";
+import "./collegeOverview.css";
 
 const isLight = () => typeof document !== "undefined" && document.documentElement.dataset.kdTheme === "light-new";
 function subscribe(callback) {
@@ -167,6 +168,10 @@ function MajorMinimum({ result, grades, round }) {
   const each=ruleType==="each";
   const hasRule=count>0 && threshold!=null && status!=="no-minimum";
   const showSum=count>0 && studentSum!=null && !each;
+  // 일부 전형표는 원문에 등급 합 숫자만 둔다. 위에 표시한 기준을 단독 숫자로 반복하지 않는다.
+  const numericRule=/^\d+(?:\.\d+)?$/.test(String(ruleText??"").trim());
+  const note=numericRule ? (hasRule && Number(ruleText)===Number(threshold) ? "" : "원문 기준 "+ruleText)
+    : ruleText || reason || "전형별 수능 최저 기준을 확인하세요.";
   return <section className="ln-major-test">
     <div className="ln-major-heading"><h3>수능 최저 모의 판정</h3>
       <span>{!!reflected.size && <span className="ln-reflected">● 반영 영역 </span>}{round}</span>
@@ -176,7 +181,7 @@ function MajorMinimum({ result, grades, round }) {
       {hasRule && <span>대학 기준 <strong>{each?`${count}개 각 ${threshold}등급`:`${count}합 ${threshold}`} 이내</strong></span>}
       {showSum && <span>학생 성적 <strong>{count}합 {studentSum}</strong></span>}
     </div>
-    {status!=="no-minimum" && <p>{ruleText || reason || "전형별 수능 최저 기준을 확인하세요."}</p>}
+    {status!=="no-minimum" && note && <p>{note}</p>}
     {hasGrades ? <dl className="ln-mock-tests">{gradeLabels.map(label=>
       <div key={label} data-counted={reflected.has(label)}>
         <dt>{reflected.has(label) && <span aria-label="판정 반영">● </span>}{label}</dt>
@@ -234,9 +239,10 @@ export function CollegeMajor({university,department,region,fields=[],tracks=[],g
   </section>;
 }
 
-export function useCollegeCompare(context="") {
+export function useCollegeCompare(context="",resolve) {
   const paper=useRef(null);
-  const [selected,setSelected] = useState([]);
+  const [picked,setSelected] = useState([]);
+  const selected=resolve ? picked.map(resolve) : picked;
   const [comparing,setComparing] = useState(false);
   const [differences,setDifferences] = useState(false);
   const reset=()=>{setSelected([]);setComparing(false);setDifferences(false);};
@@ -248,7 +254,7 @@ export function useCollegeCompare(context="") {
   const check = row => {
     const checked = selected.some(item=>item.key===row.key);
     return <input type="checkbox" checked={checked} disabled={!checked && selected.length>=3}
-      aria-label={`${row.university} ${row.department} 비교`} onChange={()=>{
+      aria-label={[row.university,row.department,row.fields["전형"],"비교"].filter(Boolean).join(" ")} onChange={()=>{
         setSelected(items=>checked ? items.filter(item=>item.key!==row.key) : [...items,row].slice(0,3));
       }}/>;
   };
@@ -259,7 +265,7 @@ export function useCollegeCompare(context="") {
     </div>}
     {comparing && <SheetButton source={paper} title="대학·전형 비교" subtitle={`${selected.length}개 선택 · ${differences ? "차이만 보기" : "전체 항목"}`}>비교표 인쇄·PDF</SheetButton>}
     {selected.length>0 && <button type="button" onClick={reset}>선택 해제</button>}
-    <button type="button" className="primary" disabled={selected.length<2} onClick={()=>{setComparing(!comparing);setDifferences(false);}}>
+    <button type="button" className="primary" disabled={selected.length<2} title={selected.length<2?"2~3건을 선택하면 비교할 수 있습니다.":undefined} onClick={()=>{setComparing(!comparing);setDifferences(false);}}>
       <Columns3 size={14}/>{comparing ? "목록으로" : `대학 비교 ${selected.length}/3`}
     </button>
   </div>;
@@ -270,13 +276,18 @@ export function useCollegeCompare(context="") {
         {selected.map(item=><td key={item.key}>{value(item,label)}</td>)}</tr>)}</tbody>
     </table>
   </div>;
-  return {check,actions,grid};
+  const remove=key=>setSelected(items=>items.filter(item=>item.key!==key));
+  return {check,actions,grid,selected,remove};
 }
 
 const countPerPage=8;
 // 상담 카드와 인쇄물도 페이지를 나누기 전의 같은 검색·판정 결과를 사용합니다.
 export function filterCollegeRows(rows, statusFor, {query="",filter=""}={}) {
-  const searched=query ? rows.filter(row=>[row.university,row.department,row.track,row.admissionType].join(" ").includes(query.trim())) : rows;
+  const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searched=terms.length ? rows.filter(row=>{
+    const text=[row.university,row.department,row.track,row.admissionType].join(" ").toLowerCase();
+    return terms.every(term=>text.includes(term));
+  }) : rows;
   const bucket=row=>{
     const status=statusFor?.(row);
     return ["satisfied","unsatisfied","no-minimum"].includes(status)?status:"other";
@@ -284,72 +295,91 @@ export function filterCollegeRows(rows, statusFor, {query="",filter=""}={}) {
   const filtered=statusFor && filter ? searched.filter(row=>bucket(row)===filter) : searched;
   return {searched,filtered,bucket};
 }
-export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption, statusFor, scope, onScopeChange}) {
-  const light = useLightCollege();
+export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption, statusFor, scope, onScopeChange, statusTabs}) {
   const [detail,setDetail] = useState(false);
   const [page,setPage] = useState(0);
   const [localScope,setLocalScope] = useState({});
   const {query="",filter=""}=scope ?? localScope;
   const setScope=onScopeChange ?? setLocalScope;
-  const compare=useCollegeCompare();
+  // NAVI 컷과 판정 데이터가 늦게 연결되어도 비교·인쇄에는 최신 값을 사용한다.
+  const compare=useCollegeCompare("",item=>{
+    const row=rows.find(row=>(admission?row._index:row.id)===item.sourceId);
+    const current=row && details(row);
+    return current?.key===item.key ? current : item;
+  });
+  useEffect(()=>{if (admission) setPage(0);},[admission,rows]);
   const counseling=!admission && !!renderMajor;
-  if ((!light && !counseling) || !rows.length) return null;
+  if (!rows.length && !statusTabs) return null;
   const filters=[["","전체"],["satisfied","충족"],["unsatisfied","미충족"],["no-minimum","최저 없음"],["other","확인 필요"]];
   const {searched,filtered,bucket}=filterCollegeRows(rows,statusFor,{query,filter});
-  const index=Math.min(page, Math.max(0,Math.ceil(filtered.length/countPerPage)-1));
+  const counts={"":searched.length};
+  if (statusFor) for (const row of searched) {
+    const id=bucket(row);
+    counts[id]=(counts[id] || 0)+1;
+  }
+  const changeScope=next=>{setScope(next);setPage(0);};
+  const pages=Math.ceil(filtered.length/countPerPage);
+  const index=Math.min(page,Math.max(0,pages-1));
   const first=index*countPerPage;
   const selected=detail && typeof detail==="object" && rows.find(row=>
     admission ? row._index===detail._index : row.id===detail.id
   );
   if (!counseling && selected && renderMajor) return renderMajor(selected,{caption,onBack:()=>setDetail(false),onMore:()=>setDetail(true)});
-  if (detail===true) return <div className="ln-college-back no-print"><button type="button" onClick={()=>setDetail(false)}><ArrowLeft size={15}/> {caption} 목록</button></div>;
-  const metrics = admission ? ["지역","반영 과목"] : ["50% 컷","70% 컷"];
-  const labels = [...metrics, "수능 최저", "모의 판정"];
-  return <section className={counseling?"ln-college consult-schools no-print":"ln-college no-print"} aria-label={caption}>
-    <header><b>{caption} <em>{filtered.length.toLocaleString()}건</em></b>
-      {!admission && <input type="search" aria-label="관심 대학 검색" placeholder="대학·학과·전형 검색" value={query} onChange={e=>{setScope({query:e.target.value,filter});setPage(0);}}/>}
-      <div className="ln-college-actions"><button type="button" onClick={()=>setDetail(true)}>{counseling ? "전체 전형·근거" : "목록 + 상세"}</button>{compare.actions}</div>
-    </header>
-    {statusFor && !compare.grid && <div className="ln-min-filter" role="group" aria-label="수능 최저 모의 판정 필터">
+  if (detail===true && rows.length) return <>{statusTabs}<div className="ln-college-back no-print"><button type="button" onClick={()=>setDetail(false)}><ArrowLeft size={15}/> {caption} 목록</button></div></>;
+  const comparing=!!compare.grid;
+  const ActionIcon=counseling?List:PanelLeft;
+  return <section className={`ln-college co-overview no-print${counseling?" consult-schools":""}`} aria-label={caption}>
+    <div className="co-toolbar">
+      <h3>{comparing?"대학 비교":caption}<span aria-live="polite">{(comparing?compare.selected.length:filtered.length).toLocaleString()}건</span></h3>
+      {!admission && !comparing && <label className="co-search">
+        <Search size={17} aria-hidden="true"/>
+        <input type="search" aria-label="관심 대학 검색" placeholder="대학·학과·전형 검색" value={query}
+          onChange={e=>changeScope({query:e.target.value,filter})}/>
+      </label>}
+      <div className="co-tools">
+        {!comparing && <button type="button" disabled={!filtered.length} onClick={()=>setDetail(true)}><ActionIcon size={16} aria-hidden="true"/>{counseling?"전체 전형·근거":"목록 + 상세"}</button>}
+        {compare.actions}
+      </div>
+    </div>
+    {!comparing && statusTabs}
+    {statusFor && !comparing && <div className="co-filters" role="group" aria-label="수능 최저 모의 판정 필터">
       <b>수능 최저</b>{filters.map(([id,label])=><button key={id} data-kdn-bare type="button" aria-pressed={filter===id}
-        onClick={()=>{setScope({query,filter:id});setPage(0);}}>{label} <span>{id?searched.filter(row=>bucket(row)===id).length:searched.length}</span></button>)}
+        onClick={()=>changeScope({query,filter:id})}>{label}<span>{(counts[id] || 0).toLocaleString()}</span></button>)}
     </div>}
-    {compare.grid || <>{counseling
-      ? <ConsultSchools key={JSON.stringify([index,query,filter])} rows={filtered.slice(first,first+countPerPage)}
-          details={details} compare={compare} renderMajor={renderMajor} caption={caption}
-          onSelect={onSelect} onMore={()=>setDetail(true)}/>
-      : <div className="ln-college-scroll" tabIndex={0} role="region" aria-label={caption+" 표"}>
-      <table className="ln-college-list"><thead><tr><th>비교</th><th>대학</th><th>모집단위</th><th>전형</th>
-        {labels.map(label=><th key={label} scope="col">{label}</th>)}{onFavorite && <th>관심</th>}
-      </tr></thead>
-      <tbody>{filtered.slice(first,first+countPerPage).map(row=>{
-        const item=details(row);
-        const chosen=onFavorite && isFavorite(row);
-        const open=()=>{onSelect(row);setDetail(renderMajor ? row : true);};
-        return <tr key={item.key}><td>{compare.check(item)}</td>
-          <td><button type="button" onClick={open}>{row.university}</button></td>
-          <td><button type="button" onClick={open}>{row.department || "전체"}</button></td>
-          <td>{item.fields["전형"]}</td>
-          {labels.map(label=><td key={label} className="ln-college-value">
-            <span className="ln-college-key" aria-hidden="true">{label}</span>
-            {label==="지역" ? row.region || "–" : label==="모의 판정" ? <span className={"ln-judge "+item.status}>{item.fields[label]}</span> : item.fields[label]}
-          </td>)}
-          {onFavorite && <td><button type="button" aria-label={`${row.university} ${row.department || ""} 관심 저장`} aria-pressed={chosen} onClick={()=>onFavorite(row)}><Star size={15} fill={chosen?"currentColor":"none"}/></button></td>}
-        </tr>;
-      })}{!filtered.length && <tr><td colSpan={onFavorite?9:8}>조건에 맞는 대학이 없습니다. 검색어나 판정을 바꿔 보세요.</td></tr>}</tbody></table>
-    </div>}<footer><span>{filtered.length ? first+1 : 0}–{Math.min(filtered.length,first+countPerPage)} / {filtered.length}건</span>
-      {filtered.length>countPerPage && <><button type="button" disabled={!index} onClick={()=>setPage(index-1)}>이전</button>
-      <button type="button" disabled={first+countPerPage>=filtered.length} onClick={()=>setPage(index+1)}>다음</button></>}
-      {!counseling && <span>대학명이나 모집단위를 눌러 상세 정보를 확인하세요.</span>}</footer></>}
+    {!comparing && compare.selected.length>0 && <div className="co-picked" role="group" aria-label="비교할 전형">
+      <b>{compare.selected.length===1?"1건 더 선택하세요":"비교할 전형"}</b>
+      {compare.selected.map(item=>{
+        const name=[item.university,item.fields["지역"],item.department,item.fields["전형"]].filter(value=>value && value!=="–").join(" · ");
+        return <button type="button" key={item.key} aria-label={name+" 비교에서 빼기"} onClick={()=>compare.remove(item.key)}>
+          {name}<X size={14} aria-hidden="true"/>
+        </button>;
+      })}
+    </div>}
+    {compare.grid || <>
+      {filtered.length ? <CollegeRows key={JSON.stringify([index,query,filter])} rows={filtered.slice(first,first+countPerPage)}
+        details={details} compare={compare} renderMajor={renderMajor} caption={caption} counseling={counseling} admission={admission}
+        onSelect={onSelect} onFavorite={onFavorite} isFavorite={isFavorite} setDetail={setDetail}/>
+        : <div className="co-empty"><span role="status">조건에 맞는 대학이 없습니다.</span>
+          {!admission && <button type="button" onClick={()=>changeScope({})}>검색·판정 초기화</button>}</div>}
+      {!!filtered.length && <div className="co-pages">
+        <span>{first+1}–{Math.min(filtered.length,first+countPerPage)} / {filtered.length.toLocaleString()}건</span>
+        {pages>1 && <>
+          <button type="button" disabled={!index} onClick={()=>setPage(index-1)}><ChevronLeft size={15} aria-hidden="true"/>이전</button>
+          <b aria-live="polite">{index+1} / {pages}</b>
+          <button type="button" disabled={index+1>=pages} onClick={()=>setPage(index+1)}>다음<ChevronRight size={15} aria-hidden="true"/></button>
+        </>}
+      </div>}
+    </>}
   </section>;
 }
 
-// Keep the comparison inputs independent of the row's disclosure button.
-function ConsultSchools({rows,details,compare,renderMajor,caption,onSelect,onMore}) {
+// 한 행의 비교·관심 저장은 상세 열기와 독립적이다. 인쇄는 기존 상담 카드와 전형표를 사용한다.
+function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admission,onSelect,onFavorite,isFavorite,setDetail}) {
   const [active,setActive]=useState(null);
   const panel=useId();
   const trigger=useRef(null);
-  const columns=["대학","모집단위","전형","50% 컷","70% 컷","수능 최저","모의 판정"];
+  const metrics=admission?["지역","반영 과목"]:["50% 컷","70% 컷"];
+  const columns=["전형",...metrics,"수능 최저","모의 판정"];
   useLayoutEffect(()=>{
     const button=trigger.current;
     if (!button || !button.getClientRects().length) return;
@@ -357,38 +387,57 @@ function ConsultSchools({rows,details,compare,renderMajor,caption,onSelect,onMor
     if (top<145 || bottom>window.innerHeight*.48) button.scrollIntoView({block:"start",behavior:"instant"});
     if (!active) button.focus({preventScroll:true});
   },[active]);
-  if (!rows.length) return <p role="status">조건에 맞는 대학이 없습니다. 검색어나 판정을 바꿔 보세요.</p>;
-  return <div className="cs-rows">
-    <div aria-hidden="true" className="cs-head"><span>비교</span>{columns.map(key=><span key={key}>{key}</span>)}<span>상세</span></div>
-    {rows.map(row=>{
-      const item=details(row);
-      const open=active===item.key;
-      const close=()=>setActive(null);
-      return <div className="cs-school" key={item.key} data-expanded={open}>
-        <div className="cs-line">
-          <label>{compare.check(item)}</label>
-          <button type="button" data-kdn-bare className="cs-trigger" aria-expanded={open} aria-controls={open?panel:undefined}
-            aria-label={[item.university,...columns.slice(1).map(key=>key+" "+item.fields[key]),open?"상세 접기":"상세 보기"].join(", ")}
-            onClick={e=>{
-              trigger.current=e.currentTarget;
-              if (open) return close();
-              onSelect(row);
-              setActive(item.key);
-            }}>
-            <strong>{row.university}</strong><b>{item.fields["모집단위"]}</b>
-            {columns.slice(2).map(label=><span key={label} className="cs-value">
-              <small>{label}</small><span className={label==="모의 판정"?"ln-judge "+item.status:undefined}>{item.fields[label]}</span>
-            </span>)}
-            <span className="cs-expand">{open?"접기":"상세 보기"}<ChevronDown size={15} aria-hidden="true"/></span>
-          </button>
-        </div>
-        {open && <div id={panel} className="cs-detail" onKeyDown={event=>{
-          if (event.key==="Escape" && !event.defaultPrevented && event.target.tagName!=="SELECT") {
-            event.stopPropagation();
-            close();
-          }
-        }}>{renderMajor(row,{inline:true,caption,onBack:close,onMore})}</div>}
-      </div>;
-    })}
+  const close=()=>setActive(null);
+  return <div className="co-grid">
+    <table className="co-table" data-kind={admission?"admission":"favorites"} aria-label={caption+" 표"}>
+      <thead><tr>
+        <th scope="col" title="전형 2~3건을 고르면 비교할 수 있습니다">비교</th><th scope="col">대학</th><th scope="col">모집단위</th>
+        {columns.map(label=><th scope="col" key={label}>{label}</th>)}
+        {counseling && <th scope="col">상세</th>}{onFavorite && <th scope="col">관심</th>}
+      </tr></thead>
+      <tbody>{rows.map(row=>{
+        const item=details(row);
+        const open=active===item.key;
+        const chosen=onFavorite && isFavorite(row);
+        const show=event=>{
+          if (event.target.closest("td[data-control]")) return;
+          if (open) return close();
+          onSelect(row);
+          if (!counseling) return setDetail(renderMajor?row:true);
+          trigger.current=event.currentTarget.querySelector(".co-open");
+          setActive(item.key);
+        };
+        const title=[item.university,item.department,item.fields["전형"]].filter(Boolean).join(" ");
+        return <React.Fragment key={item.key}>
+          <tr className="co-row" data-expanded={open} onClick={show}>
+            <td data-control="compare"><label>{compare.check({...item,sourceId:admission?row._index:row.id})}</label></td>
+            <td><button type="button" className="co-open" data-kdn-bare aria-expanded={counseling?open:undefined}
+              aria-controls={open?panel:undefined} aria-label={title+(open?" 상세 접기":" 상세 보기")}>
+              {row.university}{!counseling && <ChevronRight size={15} aria-hidden="true"/>}
+            </button></td>
+            <td>{item.fields["모집단위"] || row.department || "전체"}</td>
+            {columns.map(label=>{
+              const value=label==="지역" ? row.region : item.fields[label];
+              const empty=value==null || value==="" || value==="–" || value==="-";
+              return <td key={label} className="co-value">
+                <small aria-hidden="true">{label}</small>
+                {empty ? <span className="co-missing" aria-label="자료 없음">–</span>
+                  : label==="모의 판정" ? <span className="co-state" data-status={item.status}>{value}</span> : value}
+              </td>;
+            })}
+            {counseling && <td className="co-expand"><span>{open?"접기":"상세 보기"}<ChevronDown size={15} aria-hidden="true"/></span></td>}
+            {onFavorite && <td data-control="favorite"><button type="button" data-kdn-bare
+              aria-label={title+" 관심 저장"} aria-pressed={!!chosen} title={chosen?"관심 해제":"관심 대학에 저장"}
+              onClick={()=>onFavorite(row)}><Star size={18} fill={chosen?"currentColor":"none"}/></button></td>}
+          </tr>
+          {open && <tr><td colSpan={9+(onFavorite?1:0)} id={panel} className="co-detail" onKeyDown={event=>{
+            if (event.key==="Escape" && !event.defaultPrevented && event.target.tagName!=="SELECT") {
+              event.stopPropagation();
+              close();
+            }
+          }}>{renderMajor(row,{inline:true,caption,onBack:close,onMore:()=>setDetail(true)})}</td></tr>}
+        </React.Fragment>;
+      })}</tbody>
+    </table>
   </div>;
 }
