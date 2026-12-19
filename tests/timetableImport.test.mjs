@@ -84,3 +84,29 @@ test("반영 직전에도 번호, 빈 시간표, 개별 변경량을 확인한�
   assert.ok(timetableChanges(source,target).error);
   assert.ok(timetableChanges(source,{}).error);
 });
+
+test("시간표·이동수업 명단의 대상 시트 제목과 머리글에서 잘못된 학년도만 차단한다",()=>{
+  const title=["2026학년도 2학기"];
+  const move=sheets=>parseMoveRoster(XLSX,workbook(sheets),2,2027);
+  const schedule=sheets=>parseTimetableWorkbook(XLSX,workbook(sheets),2027);
+  assert.throws(()=>move({"학생 명단":[title,official,student]}),/2026학년도.*2027학년도/);
+  assert.throws(()=>move({...officialSheet,"2026학년도 학생 명단":[official,student]}),/2026학년도/);
+  assert.throws(()=>move({"2026학년도 기하_2반_A":[official,student]}),/2026학년도/);
+  assert.throws(()=>schedule({"1반":[title,header,...periods]}),/2026학년도.*2027학년도/);
+  assert.throws(()=>schedule({"2026학년도 1반":[header,...periods]}),/2026학년도/);
+  assert.deepEqual(move({"2027학년도 학생 명단":[official,student],"2026학년도 안내":[title]}),parse(officialSheet));
+  assert.deepEqual(schedule({"2027학년도 1반":[header,...periods],"2026학년도 안내":[title]}),timetable({1:[header,...periods]}));
+  assert.deepEqual(move({"2027학년도 기하_2반_A":[official,student]}),parse(officialSheet));
+});
+
+test("이동수업 명단 전체 교체 시 학번이 재사용된 학생에게 이전 학생의 정보를 넘기지 않는다",()=>{
+  const prior={20101:{name:"기존 학생",class:1,number:1,memo:"이전 기록"}};
+  const plan=rosterPreview(parse(officialSheet),new Set(["A"]),prior,{},true);
+  assert.match(plan.error,/이름/);
+  assert.equal(plan.nr[20101]?.memo,undefined);
+  assert.equal(prior[20101].memo,"이전 기록");
+  const known={20101:{...prior[20101],name:"가상학생"}};
+  const valid=rosterPreview(parse(officialSheet),new Set(["A"]),known,{},true);
+  assert.equal(valid.error,"");
+  assert.equal(valid.nr[20101].memo,"이전 기록");
+});

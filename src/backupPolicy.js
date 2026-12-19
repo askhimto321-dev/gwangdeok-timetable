@@ -1,3 +1,4 @@
+import { storageScope, schoolStorageKey } from "./yearScope.js";
 // 자동 백업 보관 규칙(순수 함수, node 테스트용): 최근 20개 + 30일 동안 날짜마다 가장 늦은 1개.
 export const BACKUP_KEEP_RECENT = 20;
 export const BACKUP_KEEP_DAYS = 30;
@@ -44,6 +45,7 @@ const patterns = [
   [/^kd_rec_sj_v1:(\d{4}):([123]-sem[12]-.+)$/, (y, book) => `생기부 교과 · ${y}학년도 ${book}`],
   [/^kd_stamps__([123])-sem([12])-(.+)$/, (g, s, name) => `수업 포트폴리오 · ${g}학년 ${s}학기 ${name}`],
   [/^kd_susi_support_plan(_presets)?_v1:(\d{5}|staff)$/, (preset, id) => `수시 지원 ${preset ? "구성" : "카드"} · ${student(id)}`],
+  [/^kd_susi_compare_tray_v1:(\d{5}|staff)$/, id => `수시 대학 비교 · ${student(id)}`],
   [/^kd_counsel_todos_v1:(\d{5})$/, id => `상담 확인할 일 · ${student(id)}`],
   [/^kd_grade_sim_presets_v1:(\d{5})$/, id => `성적 시뮬레이션 · ${student(id)}`],
   [/^kd_class_placement(_review|_enroll)?_v1:(\d{4})(?::g([123]))?$/, (type, y, g = 2) => `반편성${type === "_review" ? " 점검" : type ? " 수강" : ""} · ${y}학년도 ${g}학년`],
@@ -54,6 +56,12 @@ const patterns = [
 
 export function backupLabel(key) {
   if (typeof key !== "string" || !key.startsWith("kd_") || key.includes("__chunk__") || /[\/\\\r\n]/.test(key)) return "";
+  const scope = storageScope(key);
+  if (!scope) return "";
+  if (scope.key !== key) {
+    const title = backupLabel(scope.key);
+    return title ? `${scope.year}학년도 · ${title}` : "";
+  }
   if (Object.hasOwn(BACKUP_LABELS, key)) return BACKUP_LABELS[key];
   for (const [pattern, label] of patterns) {
     const match = key.match(pattern);
@@ -67,7 +75,7 @@ export const backupFileStamp = (date = new Date()) =>
 
 // 새 계획서는 두 번째 저장 전까지 자동 백업 색인에 없을 수 있습니다.
 export function backupExportKeys(core, indexed, snapshots, year) {
-  const keys = new Set([...core, ...indexed]);
+  const keys = new Set([...core.filter(isBackupKey).map(key => schoolStorageKey(key, year)), ...indexed]);
   for (const sem of [1, 2]) for (const grade of [1, 2, 3]) {
     keys.add(`kd_addplan_v1:${year}:${sem}:g${grade}`);
     keys.add(`kd_min_prevent_v1:${year}:${sem}${grade === 2 ? "" : `:g${grade}`}`);

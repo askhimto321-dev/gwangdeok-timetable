@@ -34,5 +34,5 @@ export async function runScheduledSnapshot(db, { now = new Date(), copy, enqueue
   });
   if (!claim) return { skipped:true };
 
-  return enqueue ? enqueue(db,claim) : executeJob(db,claim,copy);
+  return enqueue ? enqueue(db,claim) : executeJob(db,claim,copy,now);
 }

@@ -1,3 +1,4 @@
+import { currentStudentAccounts } from "../../src/studentAccountYear.js";
 // 로그인 서버 공통 계산(파이어베이스 없이 동작 — node 테스트용)
 import crypto from "node:crypto";
 import { HASHED_PW } from "../../src/accountSecret.js";
@@ -74,18 +75,22 @@ const adminEntries = (accounts, bootstrapPw) => {
   return all.length ? all : [bootstrapAdmin(bootstrapPw)].filter(Boolean);
 };
 
-export function candidates(accounts, id, { bootstrapPw = "" } = {}) {
+function accountsForRole(accounts, kind, { bootstrapPw = "", workYear } = {}) {
+  if (kind === "admin") return adminEntries(accounts, bootstrapPw);
+  const entries = Array.isArray(accounts?.[kind]) ? accounts[kind] : [];
+  if (kind === "students" || kind === "monitors") return currentStudentAccounts(entries, workYear);
+  return entries;
+}
+export function candidates(accounts, id, options) {
   const list = [];
   LOGIN_KINDS.forEach(kind => {
-    let entries = Array.isArray(accounts?.[kind]) ? accounts[kind] : [];
-    if (kind === "admin") entries = adminEntries(accounts, bootstrapPw);
+    const entries = accountsForRole(accounts, kind, options);
     entries.forEach(entry => { if (entry && String(entry.id ?? "") === id) list.push({ kind, entry }); });
   });
   return list;
 }
-export function findAccount(accounts, kind, id, { bootstrapPw = "" } = {}) {
-  const entries = Array.isArray(accounts?.[kind]) ? accounts[kind] : [];
-  const list = kind === "admin" ? adminEntries(accounts, bootstrapPw) : entries;
+export function findAccount(accounts, kind, id, options) {
+  const list = accountsForRole(accounts, kind, options);
   return list.find(entry => String(entry?.id ?? "") === String(id)) || null;
 }
 

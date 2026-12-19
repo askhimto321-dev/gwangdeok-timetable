@@ -1,6 +1,11 @@
+import { calendarCarry } from "./rolloverSafety.js";
+import { currentStudentAccount, currentStudentAccounts, visibleAccounts } from "./studentAccountYear.js";
+import { assertGradeYear } from "./gradeYear.js";
+import { WORK_YEAR, localYearKey, yearSession, schoolYearAt, yearChangedMessage } from "./schoolYear.js";
 import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { parseMoveRoster, rosterPreview, validRoom, parseTimetableWorkbook, timetableChanges } from "./timetableImport.js";
+import { checkRosterNames } from "./rolloverSafety.js";
 import { parseRegisterSheets } from "./registerImport.js";
 import AccountSwitcher, { ImpersonationBar } from "./AccountSwitcher.jsx";
 import { latestMockUpload } from "./mockImport.js";
@@ -12,7 +17,7 @@ import { mergeAccounts } from "./accountsMerge.js";
 import { officialSubjectName, checkClassAgainstCurriculum, curriculumApplies, curriculumColumn, curriculumSubjects, ALTERNATE_PAIRS, subjectCategory } from "./curriculum.js";
 import { examPeriodFromCalendar, gradeCheckDone } from "./examPeriod.js";
 import { activePatchNotes, groupPatchNotes, PATCH_NOTES } from "./patchNotes.js";
-import { currentRelease } from "./currentRelease.js";
+import { currentRelease, previousRelease } from "./currentRelease.js";
 import { parseCalendarRows, semesterStartsFromEvents } from "./academicCalendarImport.js";
 import { useIsMobile } from "./useMobile.js";
 import { FabHub, CommandPalette, AcademicCalendarModal, fireOverlay, SaveStatus, MobileTabBar, MobileMoreSheet, PageTrail } from "./AppOverlays.jsx";
@@ -20,8 +25,8 @@ import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, sh
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES, FONT_FACES } from "./viewPrefs.js";
 import { Phone, Moon, Sun, ChevronDown, ChevronRight, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
-import { saveByGrade, saveShared } from "./sharedSave.js";
-import { readStorage, writeStorage, updateStorage, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
+import { saveShared } from "./sharedSave.js";
+import { readStorage, writeStorage, updateStorage, updateStorageGroup, readPriorCalendar, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
 import { TILE_TONES } from "./counselVisuals.jsx";
 
@@ -516,14 +521,14 @@ function asMaterialArray(v) {
   return [];
 }
 function getReadIds(sid) {
-  try { return new Set(JSON.parse(localStorage.getItem(`kd_read_${sid}`) || "[]")); }
+  try { return new Set(JSON.parse(localStorage.getItem(localYearKey(`kd_read_${sid}`)) || "[]")); }
   catch { return new Set(); }
 }
 function markRead(sid, ids) {
   try {
     const cur = getReadIds(sid);
     ids.forEach(id => cur.add(id));
-    localStorage.setItem(`kd_read_${sid}`, JSON.stringify(Array.from(cur)));
+    localStorage.setItem(localYearKey(`kd_read_${sid}`), JSON.stringify(Array.from(cur)));
     window.dispatchEvent(new CustomEvent("kd-notice-read", { detail: { sid } }));
   } catch { /* localStorage unavailable */ }
 }
@@ -1280,6 +1285,18 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [grade, setGrade] = useState("2");
   const [semester, setSemester] = useState(() => semesterForDate());
+  useEffect(() => {
+    let warned = false;
+    const checkYear = () => {
+      if (!warned && schoolYearAt() !== WORK_YEAR) {
+        warned = true;
+        window.alert(yearChangedMessage);
+      }
+    };
+    const timer = window.setInterval(checkYear, 60000);
+    window.addEventListener("focus", checkYear);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", checkYear); };
+  }, []);
   // 업데이트 안내 팝업이 닫힌 뒤에 다른 안내 팝업(모의고사·성적 확인)을 띄웁니다.
   const [patchPopupDone, setPatchPopupDone] = useState(false);
   const [plannerSlot, setPlannerSlot] = useState(null);
@@ -1294,6 +1311,7 @@ export default function App() {
   const [loggedInTeacher, setLoggedInTeacher] = useState(null);
   const [loggedInDepartment, setLoggedInDepartment] = useState(null);
   // 관리자 계정 전환(보기 모드) 상태 — 훅은 아래 로딩 return보다 위에 있어야 합니다.
+  const availableAccounts = useMemo(() => visibleAccounts(accounts), [accounts]);
   const [impersonation, setImpersonation] = useState(null); // { admin, kind, id }
   const [loggedInMonitor, setLoggedInMonitor] = useState(null);
   const [loggedInStudent, setLoggedInStudent] = useState(null);
@@ -1305,7 +1323,7 @@ export default function App() {
   const [workspaceViewNonce, setWorkspaceViewNonce] = useState(0);
   const [studentWorkspaceTabs, setStudentWorkspaceTabs] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem("kd_session") || "{}");
+      const saved = yearSession(JSON.parse(localStorage.getItem("kd_session") || "{}"));
       const restored = Array.isArray(saved.studentWorkspaceTabs)
         ? saved.studentWorkspaceTabs.filter(view => STUDENT_WORKSPACE_VIEW_KEYS.includes(view))
         : [];
@@ -1396,7 +1414,7 @@ export default function App() {
       // 새로고침 때 로그인 되살리기: 브라우저에 남은 기록만 믿지 않고 로그인 서버가 세션을 확인한 계정만 되살립니다.
       let verifiedLogin = null;
       try {
-        const savedLogin = JSON.parse(localStorage.getItem("kd_session") || "{}");
+        const savedLogin = yearSession(JSON.parse(localStorage.getItem("kd_session") || "{}"));
         if (Object.values(LOGIN_SESSION_KEYS).some(key => savedLogin[key])) {
           const check = await verifySession();
           if (check.status === "ok") verifiedLogin = { roles: (check.data.roles?.length ? check.data.roles : [{ kind: check.data.kind, id: check.data.id }]).map(r => ({ kind: r.kind, id: String(r.id) })) };
@@ -1422,11 +1440,12 @@ export default function App() {
       if (!sessionRestoredRef.current) {
         sessionRestoredRef.current = true;
         try {
-          const saved = JSON.parse(localStorage.getItem("kd_session") || "{}");
+          const saved = yearSession(JSON.parse(localStorage.getItem("kd_session") || "{}"));
           if (verifiedLogin) {
             let restored = 0;
+            const available = visibleAccounts(normalizedAccounts);
             verifiedLogin.roles.forEach(({ kind, id }) => {
-              const acc = kind === "admin" ? adminAccountFor(normalizedAccounts, id) : (normalizedAccounts[kind] || []).find(item => String(item?.id) === id) || null;
+              const acc = kind === "admin" ? adminAccountFor(normalizedAccounts, id) : (available[kind] || []).find(item => String(item?.id) === id) || null;
               if (!acc) return;
               restored += 1;
               if (kind === "admin") setLoggedInAdmin(acc);
@@ -1589,8 +1608,8 @@ export default function App() {
   const saveSession = (patch) => {
     if (["adminId", "teacherId", "departmentId", "monitorId", "classViewId", "studentId"].some(key => key in patch && patch[key] == null)) signOutAccount();
     try {
-      const current = JSON.parse(localStorage.getItem("kd_session") || "{}");
-      localStorage.setItem("kd_session", JSON.stringify({ ...current, ...patch }));
+      const current = yearSession(JSON.parse(localStorage.getItem("kd_session") || "{}"));
+      localStorage.setItem("kd_session", JSON.stringify({ ...current, ...patch, workYear: WORK_YEAR }));
     } catch { /* localStorage unavailable */ }
   };
 
@@ -1631,7 +1650,8 @@ export default function App() {
     const fresh = await readAccountsList(unread);
     let list = accountsRef.current;
     if (fresh !== unread && fresh && typeof fresh === "object") { list = { ...EMPTY_ACCOUNTS, ...fresh }; setAccounts(list); }
-    const findIn = (k, i) => (k === "admin" ? adminAccountFor(list, i) : (list[k] || []).find(item => String(item.id) === String(i)) || null);
+    const available = visibleAccounts(list);
+    const findIn = (k, i) => (k === "admin" ? adminAccountFor(list, i) : (available[k] || []).find(item => String(item.id) === String(i)) || null);
     const all = Array.isArray(roles) && roles.length ? roles : [{ kind, id }];
     const others = all.filter(r => !(r.kind === kind && String(r.id) === String(id)));
     others.forEach(r => activateAccount(r.kind, findIn(r.kind, r.id)));
@@ -1642,7 +1662,7 @@ export default function App() {
     if (!isLocalDev()) return { error: "로그인 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
     const ok = a => a.id === id && a.pw === pw && !isHashedPw(a.pw);
     const adminList = accounts.admin;
-    for (const [kind, entries] of [["admin", adminList], ["teacher", accounts.teacher], ["departments", accounts.departments], ["monitors", accounts.monitors], ["classView", accounts.classView], ["students", accounts.students]]) {
+    for (const [kind, entries] of [["admin", adminList], ["teacher", accounts.teacher], ["departments", accounts.departments], ["monitors", availableAccounts.monitors], ["classView", accounts.classView], ["students", availableAccounts.students]]) {
       const match = (entries || []).find(ok);
       if (match) return activateAccount(kind, match);
     }
@@ -1672,7 +1692,7 @@ export default function App() {
   const dbRef = useRef(db);
   dbRef.current = db;
   const persist = useCallback(async (patch) => {
-    const { failed, saved } = await saveShared({ specs: SHARED_DB, patch, base: dbRef.current, update: updateStorage });
+    const { failed, saved } = await saveShared({ updateGroup:updateStorageGroup, specs: SHARED_DB, patch, base: dbRef.current, update: updateStorage });
     if (Object.keys(saved).length) setDb(d => ({ ...d, ...saved })); // 저장된 것만, 그사이 다른 선생님이 바꾼 내용까지 함께 보여요
     if (failed) { showToast(`실패했습니다. (${failed.error})`, "error"); return false; }
     return true;
@@ -1733,13 +1753,10 @@ export default function App() {
   const persistGrades = useCallback(async (patch) => {
     const base = gdbRef.current || {};
     const byGrade = [["admissionRows", "kd_grades_admission"], ["admissionDocs", "kd_grades_admission_docs"]].filter(([name]) => patch[name]);
-    const [{ failed, saved }, ...graded] = await Promise.all([
-      saveShared({ specs: SHARED_GRADES, patch, base, update: updateStorage }),
-      ...byGrade.map(([name, key]) => saveByGrade({ key, change: patch[name], base: base[name], update: updateStorage })),
-    ]);
-    byGrade.forEach(([name], index) => { if (graded[index].value) saved[name] = graded[index].value; });
+    const { failed:problem, saved } = await saveShared({
+      updateGroup:updateStorageGroup, specs:SHARED_GRADES, patch, base, update:updateStorage, byGrade,
+    });
     if (Object.keys(saved).length) setGdb(d => ({ ...d, ...saved }));
-    const problem = failed || graded.find(result => result.failed)?.failed;
     if (problem) {
       showToast(`성적 데이터 저장에 실패했습니다. (${problem.error || "원인 미상"})`, "error");
       return false;
@@ -2030,6 +2047,7 @@ export default function App() {
   };
   const viewAsAccount = (kind, account) => {
     const admin = impersonation?.admin || loggedInAdmin;
+    if ((kind === "student" || kind === "monitor") && !currentStudentAccount(account)) return;
     if (!admin || !account || !mayLeaveStaff(staffGuard)) return;
     clearAllLogins();
     if (kind === "teacher") setLoggedInTeacher(account);
@@ -2379,7 +2397,7 @@ export default function App() {
         <AcademicCalendarModal calendar={db.academicCalendar || {}} userKey={overlayUserKey} canEditSchool={!!loggedInAdmin} onOpenSchoolEditor={() => switchSection("admin")} />
         {overlayUserKey && !siteNoticeOpen && <PatchNotesPopup userKey={overlayUserKey} audience={loggedInStudent ? "student" : "staff"} onDone={() => setPatchPopupDone(true)} />}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && !loggedInAdmin && canUseMockAnalysis && gdb?.mockData && <MockUploadPopup mockData={gdb.mockData} userKey={overlayUserKey}
-          onOpen={latest => { const year = new Date().getFullYear(); const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
+          onOpen={latest => { const year = WORK_YEAR; const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
         {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = placementGradesOf; return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
         {patchPopupDone && loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
         {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders key={overlayUserKey} homeSlot={homeSlot} headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={date => { setTeacherZoneRequest({ mode: "planner", plannerDate: typeof date === "string" ? date : "", at: Date.now() }); switchSection("teacherZone"); }} />}
@@ -2389,8 +2407,8 @@ export default function App() {
           onOpen={(step, id, toGrade) => { if (openZone("grades", { step, id }) && toGrade) setGrade(String(toGrade)); }} />}
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
       {!loggedInStudent && <QuickLinksDock key={overlayUserKey} homeSlot={homeSlot} isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
-      {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={accounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
-      <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={accounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
+      {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={availableAccounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
+      <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={availableAccounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
       <SiteAnnouncementModal onActiveChange={setSiteNoticeOpen} announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
@@ -3255,7 +3273,7 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
 }
 
 // 새 UI 학생 작업 줄: 최근 연 학생(이 브라우저에만 저장, 최대 8명).
-const RECENT_STUDENTS_KEY = "kd_recent_students_v1";
+const RECENT_STUDENTS_KEY = localYearKey("kd_recent_students_v1");
 function readRecentStudents() {
   try { const value = JSON.parse(localStorage.getItem(RECENT_STUDENTS_KEY) || "[]"); return Array.isArray(value) ? value.map(String).slice(0, 8) : []; } catch { return []; }
 }
@@ -3469,7 +3487,7 @@ function TeacherZoneWorkspace({
   const zoneRail = isNewUi() ? <WorkRail compact={lightNewZone} label="선생님 ZONE 메뉴" groups={lightNewZone ? [
     zoneGroups[0],
     ...zoneDirectory.map(([label,keys]) => ({label, items: keys.map(key => zoneItems.get(key))})),
-  ] : zoneGroups} footer={<div className="kdr-scope"><span className="kdr-h">보는 학년·학기</span><div className="kdr-sel">
+  ] : zoneGroups} footer={<div className="kdr-scope"><span className="kdr-h">{WORK_YEAR}학년도</span><div className="kdr-sel">
     <select aria-label="보는 학년" value={String(grade)} onChange={event => setGrade(event.target.value)}>{visibleGrades.map(item => <option key={item} value={item}>{item}학년</option>)}</select>
     {setSemester && <select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select>}
   </div></div>} /> : null;
@@ -3508,7 +3526,7 @@ function TeacherZoneWorkspace({
         </div>}
       </div>
       <div className="kd-tz-scope kd-tz-group" style={teacherZoneWorkspaceStyles.gradeGroup}>
-        <small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>보는 학년·학기</small>
+        <small className="kd-tz-label" style={teacherZoneWorkspaceStyles.modeGroupLabel}>{WORK_YEAR}학년도</small>
         <div className="kd-tz-sel">
           <select aria-label="보는 학년" value={String(grade)} onChange={event => setGrade(event.target.value)}>{visibleGrades.map(item => <option key={item} value={item}>{item}학년</option>)}</select>
           {setSemester && <select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select>}
@@ -3556,8 +3574,7 @@ function TeacherZoneWorkspace({
 // 홈 '결과 바로 보기': 이번 학기 학교 공동본 중 내 과목(관리자는 전부). 담당 과목 이름은 띄어쓰기·로마숫자만 맞춰 비교합니다.
 const zoneSubjectKey = value => String(value || "").normalize("NFC").replace(/Ⅰ/g, "1").replace(/Ⅱ/g, "2").replace(/[\s·ㆍ()]/g, "").toLowerCase();
 function myGradeWorkspaces(workspaces, teacher, grade, semester, isAdmin) {
-  const now = new Date();
-  const year = now.getMonth() + 1 >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const year = WORK_YEAR;
   const semNo = String(semester) === "sem2" ? 2 : 1;
   const mine = (teacher?.assignments || []).map(item => zoneSubjectKey(item?.subject)).filter(Boolean);
   return Object.values(workspaces || {})
@@ -3573,7 +3590,7 @@ const groupByGrade = list => Array.from(list.reduce((map, ws) => { const g = Str
 function PatchNotesPopup({ userKey, audience, onDone }) {
   const seenKey = `kd_patch_seen_${userKey || "anon"}`;
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
-  const notes = activePatchNotes({ notes: [currentRelease, ...PATCH_NOTES], audience, seen: Array.isArray(seen) ? seen : [] });
+  const notes = activePatchNotes({ notes: [currentRelease, previousRelease, ...PATCH_NOTES], audience, seen: Array.isArray(seen) ? seen : [] });
   useEffect(() => { if (!notes.length) onDone?.(); }, [notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // 닫으면(확인·바깥 누르기·Esc) 지금 보인 안내만 다시 띄우지 않아요. 그 뒤에 올라오는 새 안내는 그대로 떠요.
   const close = () => {
@@ -4554,11 +4571,12 @@ function semesterForDate(date = new Date(), calendar = null) {
   // 관리자 > 학사일정에 개학일이 있으면 그 날짜(월·일)를 기준으로, 없으면 기본 규칙으로 판단합니다.
   const md = value => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || "")); return m ? Number(m[2]) * 100 + Number(m[3]) : null; };
   const s1 = md(calendar?.sem1Start), s2 = md(calendar?.sem2Start);
+  const kst = new Date(+date + 9 * 3600000);
   if (s1 && s2) {
-    const today = (date.getMonth() + 1) * 100 + date.getDate();
+    const today = (kst.getUTCMonth() + 1) * 100 + kst.getUTCDate();
     return today >= s1 && today < s2 ? "sem1" : "sem2";
   }
-  const month = date.getMonth() + 1, day = date.getDate();
+  const month = kst.getUTCMonth() + 1, day = kst.getUTCDate();
   if (month >= 3 && month <= 7) return "sem1";
   if (month === 8) return day <= 15 ? "sem1" : "sem2";
   return "sem2";
@@ -4719,7 +4737,7 @@ function TopBar({ teacherWeek = false, tab, setTab, grade, setGrade, semester, s
     { key: "student", label: "학생 조회", icon: <Search size={18} />, active: tab === "student", onClick: () => setTab("student") },
     { key: "classPrint", label: "학급별 조회", icon: <Users size={18} />, active: tab === "classPrint", onClick: () => setTab("classPrint") },
     { key: "subjectGroup", label: "이동수업반별 명단", icon: <ClipboardList size={18} />, active: tab === "subjectGroup", onClick: () => setTab("subjectGroup") },
-  ] }]} footer={<div className="kdr-scope"><span className="kdr-h">보는 학기</span><div className="kdr-sel"><select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select></div></div>} /> : null;
+  ] }]} footer={<div className="kdr-scope"><span className="kdr-h">{WORK_YEAR}학년도</span><div className="kdr-sel"><select aria-label="보는 학기" value={semester} onChange={event => setSemester(event.target.value)}><option value="sem1">1학기</option><option value="sem2">2학기</option></select></div></div>} /> : null;
   const navigation = <nav className="kdr-legacy-nav" style={{ ...styles.nav, ...(compact ? styles.navCompact : {}) }}>
     {onBackToSections && <NavBtn active={false} onClick={onBackToSections} icon={<ArrowRight size={15} style={{ transform: "rotate(180deg)" }} />} label="메뉴로" />}
     {teacherWeek && <NavBtn active={tab === "teacherWeek"} onClick={()=>setTab("teacherWeek")} icon={<Calendar size={15} />} label="교사 시간표" />}
@@ -4782,15 +4800,15 @@ function AdminTemplateDownloads({ showToast }) {
         ], [14, 16, 14, 13, 10, 10, 16, 16, 18, 16]);
         addSheet("작성 안내", [["학교역할", "학급담임 / 학년부장 / 교과담임 중 하나"], ["권한 학년", "여러 학년은 1,2처럼 쉼표로 구분"], ["담당과목·대상반", "여러 과목은 행을 나누어 등록하거나 홈페이지에서 추가 수정"]], [22, 58]);
       } else if (type === "student") {
-        fileName = "학생_계정_업로드양식.xlsx";
+        fileName = `${WORK_YEAR}학년도_학생_계정_업로드양식.xlsx`;
         addSheet("학생 계정", [["학번", "이름", "초기비밀번호", "학년", "반", "번호", "입학연도"]], [12, 14, 16, 9, 9, 9, 12]);
         addSheet("작성 안내", [["입력 방법", "열 제목을 유지하고 두 번째 줄부터 한 학생씩 작성합니다."], ["학번", "학교에서 사용하는 다섯 자리 학번을 입력합니다."], ["초기비밀번호", "빈칸으로 두면 새 계정마다 다른 코드가 생성됩니다."]], [20, 64]);
       } else if (type === "roster") {
-        fileName = "이동수업_명단_업로드양식.xlsx";
+        fileName = `${WORK_YEAR}학년도_이동수업_명단_업로드양식.xlsx`;
         addSheet("학생 명단", [["학번", "이름", "원소속반", "번호", "과목", "분반", "개설반"]], [12, 14, 12, 9, 18, 10, 10]);
         addSheet("작성 안내", [["입력 방법", "시트 이름과 열 제목을 유지하고 두 번째 줄부터 학생별 수강 과목을 한 줄씩 입력합니다."], ["원소속반", "학생의 소속 학급 번호를 숫자로 입력합니다."], ["분반·개설반", "분반에는 이동수업 기호를, 개설반에는 수업이 열리는 반 번호를 입력합니다."]], [20, 70]);
       } else if (type === "grades") {
-        fileName = "성적_통합_업로드양식.xlsx";
+        fileName = `${WORK_YEAR}학년도_성적_통합_업로드양식.xlsx`;
         addSheet("1-1 성적", [["학번", "이름", "반", "번호", "과목", "학점", "원점수", "성취도", "석차등급", "석차", "수강자수", "과목유형"]], [12, 14, 8, 8, 20, 8, 10, 10, 12, 9, 11, 13]);
         addSheet("2학년 3월 모의고사", [["학번", "이름", "반", "번호", "국어 등급", "국어 원점수", "수학 등급", "수학 원점수", "영어 등급", "영어 원점수", "한국사 등급", "통합사회 등급", "통합과학 등급"]], [12, 14, 8, 8, 12, 13, 12, 13, 12, 13, 13, 15, 15]);
         addSheet("업로드 안내", [["시트명", "예: 1-1 성적, 2-1 성적, 2학년 3월 모의고사"], ["교과 성적", "학생별로 과목마다 한 줄씩 작성합니다."], ["모의고사", "시트 이름에 학년과 응시 월을 적고 한 학생을 한 줄에 작성합니다."]], [20, 64]);
@@ -5265,6 +5283,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
     setSaving(true);
     setSavingStage(noticeFiles.length ? "첨부파일 저장 중" : "게시글 저장 중");
     const uploaded = [];
+    let submittedForSave = false;
     try {
       for (let index = 0; index < noticeFiles.length; index += 1) {
         const file = noticeFiles[index];
@@ -5298,11 +5317,9 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
         updatedAt: now,
       };
       setSavingStage("게시글 저장 중");
+      submittedForSave = true;
       const ok = await persist({ announcements: editNotices(scopeKey, targetKey, list => [...list, entry]) });
-      if (!ok) {
-        await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
-        return;
-      }
+      if (!ok) return; // 게시 응답이 끊겼더라도 이미 연결된 첨부일 수 있습니다.
       const fallbackCount = uploaded.filter(file => file.storageMode === "firestore-attachment").length;
       showToast(uploaded.length
         ? (fallbackCount ? `공지와 첨부파일을 등록했습니다. (${fallbackCount}개는 Firestore 대체 저장)` : "공지와 첨부파일을 등록했습니다.")
@@ -5318,7 +5335,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
       // 등록 결과를 바로 확인할 수 있도록 내 공지 관리 화면으로 이동합니다.
       setZoneMode("manage");
     } catch (error) {
-      await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
+      if (!submittedForSave) await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
       showToast(`등록 오류: ${classroomUploadErrorMessage(error)}`, "error");
     } finally {
       setSaving(false);
@@ -5601,7 +5618,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
 
 function MonitorManager({ targetKey, subject, group, label, roster, enrollments, accounts, persistAccounts, showToast, teacherName }) {
   const [query, setQuery] = useState("");
-  const monitors = (accounts.monitors || []).filter(m => m.targetKey === targetKey);
+  const monitors = currentStudentAccounts(accounts.monitors).filter(m => m.targetKey === targetKey);
 
   // Candidates: students actually enrolled in this exact subject+group, not already a monitor here.
   const candidates = useMemo(() => {
@@ -5620,19 +5637,22 @@ function MonitorManager({ targetKey, subject, group, label, roster, enrollments,
   const addMonitor = async (sid, s) => {
     if (monitors.length >= 2) { showToast("교과부장은 최대 2명까지 지정할 수 있습니다.", "error"); return; }
     const pw = genPw();
-    const idTaken = [...(accounts.admin || []), ...(accounts.teacher || []), ...(accounts.monitors || [])].some(a => a.id === sid);
+    const idTaken = [...(accounts.admin || []), ...(accounts.teacher || []), ...(accounts.monitors || [])].some(a => String(a.id) === String(sid));
     if (idTaken) { showToast("이미 사용 중인 아이디(학번)입니다.", "error"); return; }
-    const newMonitor = { id: sid, pw, targetKey, subject, group, studentName: s.name, teacherName };
+    const newMonitor = { id: sid, pw, targetKey, subject, group, studentName: s.name, teacherName, entryYear: WORK_YEAR - Number(sid[0]) + 1 };
+    if (!currentStudentAccount(newMonitor)) { showToast("교과부장의 학번을 확인하세요.", "error"); return; }
     const ok = await persistAccounts({ ...accounts, monitors: [...(accounts.monitors || []), newMonitor] });
     if (ok) { showToast(`${s.name} 학생을 교과부장으로 지정했습니다. (비밀번호: ${pw})`, "success"); setQuery(""); }
   };
 
   const removeMonitor = async (id) => {
+    if (!monitors.some(m => m.id === id)) return;
     const ok = await persistAccounts({ ...accounts, monitors: (accounts.monitors || []).filter(m => m.id !== id) });
     if (ok) showToast("교과부장 지정을 해제했습니다.", "success");
   };
 
   const resetMonitorPw = async (id) => {
+    if (!monitors.some(m => m.id === id)) return;
     const pw = genPw();
     const ok = await persistAccounts({ ...accounts, monitors: (accounts.monitors || []).map(m => m.id === id ? { ...m, pw } : m) });
     if (ok) showToast(`비밀번호가 초기화되었습니다: ${pw}`, "success");
@@ -5807,6 +5827,7 @@ function PersonalNoticeComposer({ roster, db, persist, showToast, scopeKey, teac
     if (!selected.length) { showToast("학생을 한 명 이상 선택해주세요.", "error"); return; }
     setSaving(true);
     const uploaded = [];
+    let submittedForSave = false;
     try {
       for (const file of files) {
         uploaded.push(await uploadClassroomAttachment(file, {
@@ -5830,19 +5851,17 @@ function PersonalNoticeComposer({ roster, db, persist, showToast, scopeKey, teac
         targetLabel: `${selected.length}명 개인 공지`,
         updatedAt: new Date().toISOString(),
       };
+      submittedForSave = true;
       const ok = await persist({ announcements: all => selected.reduce((next, student) => {
         const key = `STUDENT_${student.sid}`;
         return editNotices(scopeKey, key, list => [...list, { ...newEntry, targetKey: key }])(next);
       }, all) });
-      if (!ok) {
-        await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
-        return;
-      }
+      if (!ok) return; // 게시 응답이 끊겼더라도 이미 연결된 첨부일 수 있습니다.
       showToast(`${selected.length}명에게 전송했습니다.`, "success");
       setTitle(""); setText(""); setDueDate(""); setSelected([]); setFiles([]);
       if (fileRef.current) fileRef.current.value = "";
     } catch (error) {
-      await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
+      if (!submittedForSave) await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)));
       showToast(`전송 오류: ${classroomUploadErrorMessage(error)}`, "error");
     }
     setSaving(false);
@@ -6493,6 +6512,7 @@ function FeedbackLauncher({ feedback, persist, showToast, reporter, context }) {
     if (!text.trim()) { showToast("내용을 입력해주세요.", "error"); return; }
     setBusy(true);
     const uploaded = [];
+    let submittedForSave = false;
     try {
       for (const image of images) {
         uploaded.push(await uploadClassroomAttachment(image.file, {
@@ -6524,12 +6544,13 @@ function FeedbackLauncher({ feedback, persist, showToast, reporter, context }) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
+      submittedForSave = true;
       const ok = await persist({ feedback: list => [...list, entry] });
       if (!ok) throw new Error("제보 내용을 저장하지 못했습니다.");
       showToast("건의사항이 관리자에게 접수되었습니다.", "success");
       setTitle(""); setText(""); setType("버그 신고"); clearImages(); setOpen(false);
     } catch (error) {
-      await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
+      if (!submittedForSave) await Promise.all(uploaded.map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
       showToast(`접수 실패: ${error?.message || error}`, "error");
     }
     setBusy(false);
@@ -7063,6 +7084,19 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
   const [events, setEvents] = useState(() => (calendar.events || []).map((event, index) => ({ id: event.id || `ev-${index}`, ...event })));
   const [saving, setSaving] = useState(false);
   const eventInputs = useRef([]);
+  const [prior,setPrior]=useState(null);
+  const [priorError,setPriorError]=useState("");
+  useEffect(()=>{
+    if (WORK_YEAR<=2026) return;
+    let active=true;
+    readPriorCalendar().then(value=>{
+      if (!active || !value) return;
+      calendarCarry(value,{events:[]});
+      setPrior(value);
+    }).catch(()=>{if(active)setPriorError("이전 학년도 일정을 읽지 못했습니다. 새로고침 후 다시 확인하세요.");});
+    return ()=>{active=false;};
+  },[]);
+  const carry = prior && calendarCarry(prior,{events,sem1Start,sem2Start});
   const focusEvent = index => {
     const field = eventInputs.current[index];
     field?.focus({ preventScroll: true });
@@ -7122,6 +7156,16 @@ function AdminAcademicCalendar({ calendar, persist, showToast }) {
       stats={[["전체 일정", `${events.length}개`], ["30일 안", `${upcoming.filter(event => event.d <= 30).length}개`], ["학기 시작", semStartIso ? `${Number(semStartIso.slice(5, 7))}.${Number(semStartIso.slice(8))}` : "-"]]} />}
     {getUiMode() === "light-new" && <AcademicMonth events={events} sem1Start={sem1Start} sem2Start={sem2Start} focusEvent={focusEvent} />}
     <div style={{ ...styles.card, border: `1.5px dashed ${COLORS.line}` }}>
+      {priorError && <p role="alert">{priorError}</p>}
+      {carry && (carry.count>0 || Object.keys(carry.starts).length>0) && <div style={{marginBottom:14}}>
+        <button type="button" style={styles.smallBtn} disabled={saving} onClick={()=>{
+          setEvents(carry.events);
+          if (carry.starts.sem1Start) setSem1Start(carry.starts.sem1Start);
+          if (carry.starts.sem2Start) setSem2Start(carry.starts.sem2Start);
+          setImportNote(`일정 ${carry.count}개와 개학일 ${Object.keys(carry.starts).length}개를 추가했습니다. 중복·형식 오류 ${carry.skipped}개는 제외했습니다. 확인 후 학사일정을 저장하세요.`);
+        }}>전년도에 미리 등록한 올해 일정 가져오기 · 일정 {carry.count}개 · 개학일 {Object.keys(carry.starts).length}개</button>
+        <p style={styles.pMuted}>현재 목록에 추가한 뒤 저장할 수 있습니다. 전년도 자료는 그대로 남습니다.</p>
+      </div>}
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>학사일정 파일로 불러오기</div>
       <p style={{ ...styles.pMuted, marginTop: 0 }}>엑셀(.xlsx)·CSV 첫 시트에 <b>날짜 · 종료일 · 일정 · 구분</b> 열이 있으면 일정 목록을 한 번에 바꿉니다. 여러 날 일정(정기시험 등)은 종료일을 넣으면 기간 전체가 반영되고, '개학식' 일정으로 학기 기준일도 채워집니다. 불러온 뒤 확인하고 저장하세요.</p>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -7314,10 +7358,11 @@ function RegisterUpload({ scopeKey, db, persist, showToast }) {
     setBusy(true);
     setPreview(null);
     try {
+      assertGradeYear(file.name, WORK_YEAR);
       const XLSX = await loadXLSX();
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       const sheets = wb.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null }) }));
-      const result = parseRegisterSheets(sheets, gradeKey);
+      const result = parseRegisterSheets(sheets, gradeKey, WORK_YEAR);
       if (!result.count) {
         showToast(result.serialNumber
           ? "이 파일의 '구분(번호)'은 반별 출석번호가 아니라 전체 연번이라 학번을 만들 수 없어요. 반배정 순서는 실제 번호와 달라 추정하지 않습니다. 학번이 들어 있는 파일(성적·모의고사 엑셀 등)을 올려 주세요."
@@ -7330,11 +7375,15 @@ function RegisterUpload({ scopeKey, db, persist, showToast }) {
   const apply = async () => {
     if (busy || !preview) return;
     const scopes = bothSemesters ? [`${gradeKey}-sem1`, `${gradeKey}-sem2`] : [scopeKey];
+    for (const scope of scopes) {
+      try { checkRosterNames(db.roster?.[scope], preview.roster); }
+      catch (e) { showToast(e.message, "error"); return; }
+    }
     const summary = scopes.map(key => {
       const current = Object.keys(db.roster?.[key] || {});
       return `${scopeLabel(key)} ${current.length}명 → ${preview.count}명 (제외 ${current.filter(id => !preview.roster[id]).length}명)`;
     });
-    if (!preview.count || !window.confirm(`학적 파일로 명단을 교체할까요?\n${summary.join("\n")}\n이동수업 출석부(선택과목 기록)는 그대로 둡니다.`)) return;
+    if (!preview.count || !window.confirm(`${WORK_YEAR}학년도 학적 파일로 명단을 교체할까요?\n${summary.join("\n")}\n이동수업 출석부(선택과목 기록)는 그대로 둡니다.`)) return;
     const nextRoster = { ...db.roster };
     const nextMeta = { ...db.meta };
     scopes.forEach(key => { nextRoster[key] = Object.fromEntries(Object.entries(preview.roster).map(([sid, st]) => [sid, { ...(db.roster?.[key]?.[sid] || {}), ...st }])); nextMeta[key] = { ...(db.meta?.[key] || {}), updatedAt: new Date().toISOString(), rosterSource: "register" }; });
@@ -7379,8 +7428,9 @@ function AdminRoster({ scopeKey, db, persist, showToast, roster, enrollments, se
     setReplace(false);
     try {
       const XLSX = await loadXLSX();
+      assertGradeYear(file.name,WORK_YEAR);
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-      const sheets = parseMoveRoster(XLSX, wb, scopeKey.split("-")[0]);
+      const sheets = parseMoveRoster(XLSX, wb, scopeKey.split("-")[0], WORK_YEAR);
       const letters = [...new Set(sheets.map(s => s.letter))].sort();
       // 1·2학기 통합 출석부는 선택 학기 그룹부터 제안한다.
       const semesterGroup = semester === "sem2" ? /^[G-L]/ : /^[A-F]/;
@@ -7399,7 +7449,7 @@ function AdminRoster({ scopeKey, db, persist, showToast, roster, enrollments, se
   const apply = async () => {
     if (busy || !filteredStats?.incoming || filteredStats.error) return;
     const action = replace ? "학기 명단과 수강 내역 전체를 선택한 자료로 교체" : "기존 명단에 추가";
-    if (!window.confirm(`${scopeLabel(scopeKey)} · ${action}할까요?\n${filteredStats.summary}`)) return;
+    if (!window.confirm(`${WORK_YEAR}학년도 ${scopeLabel(scopeKey)} · ${action}할까요?\n${filteredStats.summary}`)) return;
     setBusy(true);
     try {
       const ok = await persist({
@@ -7687,6 +7737,7 @@ function AdminTimetable({ scopeKey, db, persist, showToast, timetables, grade, e
     setApplied(false);
     setSkipped([]);
     try {
+      assertGradeYear(file.name,WORK_YEAR);
       const buf = await file.arrayBuffer();
       let result;
       if (/\.hwp$/i.test(file.name)) {
@@ -7701,7 +7752,7 @@ function AdminTimetable({ scopeKey, db, persist, showToast, timetables, grade, e
         if (parsedPdf.failures?.length) console.warn("PDF 시간표 일부 페이지 인식 경고", parsedPdf.failures);
       } else {
         const XLSX = await loadXLSX();
-        const parsed = parseTimetableWorkbook(XLSX, XLSX.read(buf, { type: "array" }));
+        const parsed = parseTimetableWorkbook(XLSX, XLSX.read(buf, { type: "array" }), WORK_YEAR);
         result = parsed.grids;
         setSkipped(parsed.skipped);
       }
@@ -7726,7 +7777,7 @@ function AdminTimetable({ scopeKey, db, persist, showToast, timetables, grade, e
     if (busy) return false;
     const check = timetableChanges(timetables, gridsMap);
     if (check.error) { showToast(check.error, "error"); return false; }
-    if (!window.confirm(`${scopeLabel(scopeKey)} 시간표를 반영할까요?\n${check.summary}`)) return false;
+    if (!window.confirm(`${WORK_YEAR}학년도 ${scopeLabel(scopeKey)} 시간표를 반영할까요?\n${check.summary}`)) return false;
     setBusy(true);
     try { return await saveGrids(check.grids); }
     finally { setBusy(false); }

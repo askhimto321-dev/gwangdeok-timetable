@@ -211,7 +211,9 @@ export function parseSemesterSheet(rows) {
       });
     });
 
-    students[String(sid).trim().replace(/\.0$/, "")] = {
+    const id = String(sid).trim().replace(/\.0+$/, "");
+    if (Object.hasOwn(students,id)) throw new Error(`${r+1}행의 학번이 중복되었습니다. 과목별 여러 행은 통합 양식을 사용해 주세요.`);
+    students[id] = {
       name: row[4],
       grade: toNumberOrNull(row[1]) ?? row[1],
       class: toNumberOrNull(row[2]) ?? row[2],

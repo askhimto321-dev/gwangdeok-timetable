@@ -1,3 +1,5 @@
+import { assertGradeYear } from "./gradeYear.js";
+
 // 이동수업 명단과 시간표의 미리보기 및 저장 직전 검증. 실제 학기 데이터는 변경하지 않는다.
 const days = [..."월화수목금"];
 const text = value => String(value ?? "").trim();
@@ -6,11 +8,16 @@ const rowsOf = (XLSX, wb, title) => XLSX.utils.sheet_to_json(wb.Sheets[title], {
 export const validRoom = room => /^\d{1,2}$/.test(text(room)) && Number(room) >= 1 && Number(room) <= 30;
 const hasLesson = grid => days.some(day => grid?.[day]?.some(lesson));
 
-export function parseTimetableWorkbook(XLSX, wb) {
+// 학년도를 덧붙인 시트도 대상에 포함한다. 표지·안내 시트에 적힌 다른 연도는 검사하지 않는다.
+const sheetLabel = (title, workYear) => workYear == null ? title :
+  title.replace(/^\s*\(?20\d{2}\s*학\s*년\s*도\)?[\s_-]*/, "").replace(/[\s_-]*\(?20\d{2}\s*학\s*년\s*도\)?\s*$/, "");
+
+export function parseTimetableWorkbook(XLSX, wb, workYear) {
   const grids = {}, skipped = [], seen = new Set();
   for (const title of wb.SheetNames) {
-    const match = title.match(/^\s*(\d+)\s*(?:반)?\s*$/);
+    const match = sheetLabel(title,workYear).match(/^\s*(\d+)\s*(?:반)?\s*$/);
     if (!match) continue;
+    if (workYear != null) assertGradeYear(title,workYear);
     const room = String(Number(match[1]));
     if (!validRoom(match[1]) || seen.has(room)) throw new Error(`${title} 시트의 반 번호가 잘못되었거나 중복됩니다. 1~30반을 확인하세요.`);
     seen.add(room);
@@ -18,6 +25,7 @@ export function parseTimetableWorkbook(XLSX, wb) {
     if (!rows.some(row => row.some(text))) { skipped.push(room); continue; }
     const header = rows.findIndex(row => days.every((day, i) => text(row[i+1]).replace(/요일$/, "") === day) && /^교시(?:\s*[/·]\s*요일)?$/.test(text(row[0])));
     if (header < 0) throw new Error(`${room}반 머리글을 확인하세요. 교시, 월, 화, 수, 목, 금 순서입니다.`);
+    if (workYear != null) assertGradeYear(rows.slice(0, header + 1).flat().join(" "),workYear);
     if (!rows.slice(header + 1).some(row => row.slice(1, 6).some(lesson))) {
       skipped.push(room);
       continue;
@@ -57,13 +65,16 @@ export function timetableChanges(current, incoming) {
 }
 
 // 공식 양식은 한 시트에 수강 건별로, 기존 출석부는 과목명_N반_그룹 시트별로 들어온다.
-export function parseMoveRoster(XLSX, wb, grade) {
+export function parseMoveRoster(XLSX, wb, grade, workYear) {
   const groups = new Map(), people = new Map(), assigned = new Set();
   for (const title of wb.SheetNames) {
-    const legacy = title.match(/^(.+)_(\d+)반_(.+)$/);
-    if (!legacy && title.trim() !== "학생 명단") continue;
+    const label = sheetLabel(title,workYear);
+    const legacy = label.match(/^(.+)_(\d+)반_(.+)$/);
+    if (!legacy && label.trim() !== "학생 명단") continue;
+    if (workYear != null) assertGradeYear(title,workYear);
     const rows = rowsOf(XLSX, wb, title);
     const hi = rows.findIndex(row => row.some(cell => text(cell).replace(/\s/g, "") === "학번"));
+    if (workYear != null) assertGradeYear(rows.slice(0, hi + 1).flat().join(" "),workYear);
     const headers = (rows[hi] || []).map(cell => text(cell).replace(/\s/g, ""));
     const column = (...names) => headers.findIndex(h => names.includes(h));
     const sidCol = column("학번"), nameCol = column("이름", "성명"), classCol = column("원소속반", "반"), numCol = column("번호");
@@ -77,7 +88,7 @@ export function parseMoveRoster(XLSX, wb, grade) {
       const row = rows[i];
       if (!row.some(text)) continue;
       const line = `${title} ${i + 1}행`;
-      const sid = text(row[sidCol]), name = text(row[nameCol]), cls = text(row[classCol]), number = text(row[numCol]);
+      const sid = text(row[sidCol]), name = text(row[nameCol]).normalize("NFC"), cls = text(row[classCol]), number = text(row[numCol]);
       const subject = text(official ? row[subjectCol] : legacy[1]);
       const group = text(official ? row[groupCol] : legacy[3]).toUpperCase();
       const host = text(official ? row[hostCol] : legacy[2]);
@@ -118,9 +129,13 @@ export function rosterPreview(sheets, selected, roster, enrollments, replace) {
     sheetCount++;
     for (const { sid, ...student } of students) {
       const prev = roster[sid];
+      if (prev && text(prev.name).normalize("NFC") !== student.name) {
+        error = "같은 학번의 기존 이름과 새 이름이 다릅니다. 두 명단의 학년도와 학생 정보를 확인하세요.";
+        continue;
+      }
       const course = { subject, group, hostClass: host };
       const existing = ne[sid] || [];
-      if (prev && (prev.name !== student.name || +prev.class !== student.class || +prev.number !== student.number ||
+      if (prev && (+prev.class !== student.class || +prev.number !== student.number ||
         (student.gender && prev.gender && student.gender !== prev.gender))) changed.add(sid);
       if (!replace && !error && (changed.has(sid) || existing.some(c => c.group === group && !sameCourse(c, course)))) {
         error = `${sid}번의 기존 학생 정보 또는 ${group}그룹 수강 정보가 다릅니다. 파일과 기존 명단을 확인하세요.`;
@@ -130,7 +145,7 @@ export function rosterPreview(sheets, selected, roster, enrollments, replace) {
       if (!existing.some(c => sameCourse(c, course))) ne[sid] = [...existing, course];
     }
   }
-  if (!incoming.size) error = "반영할 학생이 있는 그룹을 선택하세요.";
+  if (!incoming.size && !error) error = "반영할 학생이 있는 그룹을 선택하세요.";
   const removed = Object.keys(roster).filter(sid => !nr[sid]).length;
   const added = [...incoming].filter(sid => !roster[sid]).length;
   const dropped = replace ? Object.entries(enrollments).reduce((n,[sid, courses]) => n + courses.filter(c => !ne[sid]?.some(next => sameCourse(c, next))).length, 0) : 0;

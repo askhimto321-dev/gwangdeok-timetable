@@ -38,6 +38,7 @@ process.env.KAKAO_CLIENT_SECRET = "kakao-secret";
 
 const { HASHED_PW } = await import("../src/accountSecret.js");
 const login = (await import("../netlify/functions/auth-login.mjs")).default;
+const accountApi = (await import("../netlify/functions/auth-accounts.mjs")).default;
 const password = (await import("../netlify/functions/auth-password.mjs")).default;
 const google = (await import("../netlify/functions/auth-google.mjs")).default;
 const links = (await import("../netlify/functions/auth-links.mjs")).default;
@@ -52,6 +53,46 @@ function seed() {
   const value = JSON.stringify({ admin: [{ id: "boss", pw: "a1" }], teacher: [{ id: "kim", pw: "pw1", name: "김" }, { id: "lee", pw: "pw2" }], students: [{ id: "20101", pw: "kd2026" }] });
   store.set("kd_timetable_kv/kd_accounts", { value, chunked: false });
 }
+
+test("공개 목록이 손상돼도 검증한 원본으로 다시 만들고 다음 저장에서도 계정과 암호를 유지한다", async () => {
+  seed();
+  const path = "kd_timetable_kv/kd_accounts_public";
+  const original = accounts();
+  store.set(path, {value:"{"});
+  const sync = await post(accountApi, "/api/auth/accounts", {op:"sync"});
+  assert.equal(sync.status, 200);
+  const shown = (await sync.json()).accounts;
+  assert.deepEqual(JSON.parse(store.get(path).value), shown);
+  assert.deepEqual(shown.teacher.map(t => t.id), original.teacher.map(t => t.id));
+  assert.ok(shown.teacher.every(t => t.pw === HASHED_PW));
+  const {session} = await (await post(login, "/api/auth/login", {id:"kim", pw:"pw1"})).json();
+  const orphan = path + "__chunk__old__0000";
+  store.set(orphan, {data:Buffer.from("{}").toString("base64")});
+  store.set(path, {chunked:true, chunks:2, batchId:"old"});
+  shown.teacher[0].assignments = [{subject:"수학"}];
+  const saved = await post(accountApi, "/api/auth/accounts", {op:"save", session, accounts:shown});
+  assert.equal(saved.status, 200);
+  assert.ok(store.has(orphan));
+  assert.deepEqual(accounts().teacher, shown.teacher);
+  assert.deepEqual(JSON.parse(store.get(path).value), shown);
+  assert.equal((await post(login, "/api/auth/login", {id:"lee", pw:"pw2"})).status, 200);
+});
+
+test("예전 교과부장 목록이 null이어도 교사 로그인 후 첫 교과부장을 저장하고 기존 학생을 유지한다", async () => {
+  seed();
+  const path = "kd_timetable_kv/kd_accounts";
+  store.set(path, {value:JSON.stringify({...accounts(), monitors:null})});
+  const res = await post(login, "/api/auth/login", {id:"kim", pw:"pw1"});
+  assert.equal(res.status, 200);
+  const {session, workYear} = await res.json();
+  const monitors = [{id:"20102", grade:2, entryYear:workYear-1, pw:"test123"}];
+  const saved = await post(accountApi, "/api/auth/accounts", {op:"save", session, accounts:{monitors}});
+  assert.equal(saved.status, 200);
+  assert.deepEqual(accounts().monitors, [{...monitors[0], pw:HASHED_PW}]);
+  assert.deepEqual(accounts().students.map(s => s.id), ["20101"]);
+  assert.deepEqual(accounts().teacher.map(t => t.id), ["kim", "lee"]);
+  assert.deepEqual(JSON.parse(store.get(path+"_public").value).monitors, accounts().monitors);
+});
 
 test("아이디 로그인 → 평문은 암호화로 옮기고, 다음부터 암호로 확인", async () => {
   seed();

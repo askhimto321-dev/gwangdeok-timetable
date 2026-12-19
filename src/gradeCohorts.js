@@ -1,9 +1,5 @@
 // 관리 홈과 성적 화면에서 같은 입학연도의 자료를 조회합니다.
-function getAcademicYear() {
-  const now = new Date();
-  return now.getMonth() < 2 ? now.getFullYear() - 1 : now.getFullYear();
-}
-const CURRENT_ACADEMIC_YEAR = getAcademicYear();
+import { WORK_YEAR as CURRENT_ACADEMIC_YEAR, schoolYearAt } from "./yearScope.js";
 const DEFAULT_COHORT_SETTINGS = {
   academicYear: CURRENT_ACADEMIC_YEAR,
   cohorts: [
@@ -35,7 +31,7 @@ function legacyOwnerYear(record) {
     Object.keys(record.students || {}).forEach(sid => { const g = String(sid).charAt(0); if (/[1-3]/.test(g)) counts[g] = (counts[g] || 0) + 1; });
     const grade = Number(Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]);
     const at = record.updatedAt ? new Date(record.updatedAt) : null;
-    const schoolYear = at && !Number.isNaN(at.getTime()) ? (at.getMonth() + 1 >= 3 ? at.getFullYear() : at.getFullYear() - 1) : CURRENT_ACADEMIC_YEAR;
+    const schoolYear = at && !Number.isNaN(at.getTime()) ? schoolYearAt(at) : CURRENT_ACADEMIC_YEAR;
     owner = grade ? schoolYear - grade + 1 : null;
   }
   legacyOwnerCache.set(record, owner);

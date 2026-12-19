@@ -1,3 +1,4 @@
+import { WORK_YEAR, localYearKey } from "./schoolYear.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import NeisRecordHelper from "./NeisRecordHelper.jsx";
@@ -745,7 +746,7 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
   const [bulkLeadershipRole, setBulkLeadershipRole] = useState("없음");
   const mobile = useIsMobile();
   const dataRevision = cleanText(data?.appliedAt || data?.updatedAt || data?.sourceName || "shared").replace(/[^0-9A-Za-z가-힣_-]/g, "_").slice(-48);
-  const roleDraftKey = `kd_contact_role_draft_v32_${actor?.id || actor?.name || "shared"}_${dataRevision}`;
+  const roleDraftKey = localYearKey(`kd_contact_role_draft_v32_${actor?.id || actor?.name || "shared"}_${dataRevision}`);
   const [leadershipDraft, setLeadershipDraft] = useState(() => {
     try { return JSON.parse(localStorage.getItem(roleDraftKey) || "{}"); }
     catch { return {}; }
@@ -1128,7 +1129,7 @@ function RecordsWorkspace({ data, showToast, canManage, onUpdateData, section = 
     </div></>}
     {tab === "activities" && <>
       <div className="gdt-toolbar"><select value={category} onChange={event=>setCategory(event.target.value)}><option value="전체">전체 영역</option>{categories.map(value=><option key={value}>{value}</option>)}</select><div className="gdt-search"><Search size={16}/><span>누가기록 검색</span><input value={activityQuery} onChange={event=>setActivityQuery(event.target.value)} placeholder="활동명 입력"/></div><button type="button" className="gdt-neis-btn" onClick={()=>setNeisOpen(true)} title="나이스 누가기록 일괄등록 창 옆에 띄워 두는 작은 창: 한 활동씩 크게 보고 복사 · 입력함 표시"><ExternalLink size={15}/>나이스 입력 도우미</button></div>
-      {neisOpen && <NeisRecordHelper items={filteredActivities} schoolYear={new Date().getMonth() + 1 >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1} onClose={why=>{ setNeisOpen(false); if (why==="blocked") showToast("새 창을 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.", "error"); }}/>}
+      {neisOpen && <NeisRecordHelper items={filteredActivities} schoolYear={WORK_YEAR} onClose={why=>{ setNeisOpen(false); if (why==="blocked") showToast("새 창을 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.", "error"); }}/>}
       <div className="gdt-table-wrap"><table className="gdt-table activities"><thead><tr><th>영역</th><th>일자</th><th>교시</th><th>이수시간</th><th>누가기록</th><th>학생용 폼</th><th>응답시트</th><th>링크 관리</th><th>복사</th></tr></thead><tbody>{filteredActivities.map(item=><tr key={item.id}><td><span className="gdt-type-pill">{item.category}</span></td><td>{item.date||"-"}</td><td>{item.period ? `${item.period}교시` : "-"}</td><td><b>{item.hours ? `${item.hours}시간` : "-"}</b></td><td className="record"><strong>{item.record}</strong></td><td>{item.formUrl?<a className="gdt-link-button" href={item.formUrl} target="_blank" rel="noreferrer"><ExternalLink size={12}/>열기</a>:<span className="gdt-unregistered">미등록</span>}</td><td>{item.responseUrl?<a className="gdt-link-button response" href={item.responseUrl} target="_blank" rel="noreferrer"><ExternalLink size={12}/>확인</a>:<span className="gdt-unregistered">미등록</span>}</td><td>{canManage?<button type="button" className="gdt-mini-action" onClick={()=>startActivityLinkEdit(item)}><Pencil size={12}/>{item.formUrl||item.responseUrl?"수정":"등록"}</button>:<span className="gdt-muted">-</span>}</td><td><button type="button" className="gdt-copy-button" title="누가기록 복사" onClick={async()=>{await copyText(item.record);showToast("누가기록을 복사했습니다.","success")}}><Copy size={12}/></button></td></tr>)}</tbody></table></div>
       {editingActivityId && activityLinkDraft && <div className="gdt-activity-link-editor"><div><Link2 size={16}/><span><b>활동 링크 {activityLinkDraft.formUrl || activityLinkDraft.responseUrl ? "수정" : "등록"}</b><small>{activityLinkDraft.record}</small></span></div><label>학생용 폼<input value={activityLinkDraft.formUrl} onChange={event=>setActivityLinkDraft({...activityLinkDraft,formUrl:event.target.value})} placeholder="https://"/></label><label>응답시트<input value={activityLinkDraft.responseUrl} onChange={event=>setActivityLinkDraft({...activityLinkDraft,responseUrl:event.target.value})} placeholder="https://"/></label><div className="gdt-edit-actions"><button type="button" onClick={saveActivityLinkEdit}><Save size={13}/>저장</button><button type="button" onClick={()=>{setEditingActivityId("");setActivityLinkDraft(null)}}><X size={13}/>취소</button></div></div>}
       {activityLinks.length > 0 && <div className="gdt-link-manager"><div className="gdt-section-heading compact"><div><Link2 size={17}/><span><b>진로활동 폼·응답시트</b><small>응답시트 링크가 별도 셀에 있는 항목을 관리합니다.</small></span></div></div>{activityLinks.map(item => {
@@ -1149,7 +1150,7 @@ function RecordsWorkspace({ data, showToast, canManage, onUpdateData, section = 
 export default function GradeDepartmentTools({ view, db, persist, showToast, actor, accessRole, homeroomClass, section = "" }) {
   const appliedData = db?.gradeDepartmentData?.["2"] || null;
   const canManage = ["admin", "department", "gradeHead"].includes(accessRole);
-  const draftKey = `kd_grade_department_draft_v22_${actor?.id || actor?.name || "shared"}`;
+  const draftKey = localYearKey(`kd_grade_department_draft_v22_${actor?.id || actor?.name || "shared"}`);
   const [draft, setDraft] = useState(() => {
     try { return JSON.parse(localStorage.getItem(draftKey) || "null") || appliedData; }
     catch { return appliedData; }

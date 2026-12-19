@@ -1,3 +1,5 @@
+import { assertGradeYear } from "./gradeYear.js";
+
 // 학적(학생 명렬표) 엑셀 → 학생 명단(roster).
 // 1학년처럼 이동수업이 없는 학년은 출석부 시트가 없어 명단을 만들 수 없었습니다.
 // 시트마다 '성명/이름'과 ('학번' 또는 '반'+'번호')가 있는 머리글 줄을 찾아 읽습니다.
@@ -33,7 +35,7 @@ function findHeader(rows) {
 
 // sheets: [{ name, rows: [[...]] }], grade: "1"
 // → { roster: { sid: {name, class, number, gender} }, count, sheetsUsed, skipped: [문장], otherGrade }
-export function parseRegisterSheets(sheets = [], grade = "") {
+export function parseRegisterSheets(sheets = [], grade = "", workYear) {
   const roster = {};
   const skipped = [];
   let sheetsUsed = 0;
@@ -46,6 +48,10 @@ export function parseRegisterSheets(sheets = [], grade = "") {
     if (!header) return;
     sheetsUsed += 1;
     const { at, col } = header;
+    if (workYear != null) {
+      assertGradeYear(sheet.name, workYear);
+      assertGradeYear(rows.slice(0, at + 1).flat().join(" "), workYear);
+    }
     // '구분'·'번호'가 반마다 다시 1부터 시작하지 않는 연번(1~263)이면 출석번호가 아니므로 쓰지 않습니다.
     // (반배정 명단의 순서는 실제 NEIS 번호와 달라, 추정하면 다른 학생 성적이 연결될 수 있습니다.)
     if (col.number != null) {
@@ -54,7 +60,7 @@ export function parseRegisterSheets(sheets = [], grade = "") {
     }
     for (let r = at + 1; r < rows.length; r++) {
       const row = rows[r] || [];
-      const name = String(row[col.name] ?? "").trim();
+      const name = String(row[col.name] ?? "").normalize("NFC").trim();
       if (!name || clean(name) === "성명") continue;
       if (col.status != null && left.test(String(row[col.status] ?? ""))) { skipped.push(`${name}: ${String(row[col.status]).trim()} (제외)`); continue; }
       let sid = col.sid != null ? String(toInt(row[col.sid]) ?? "") : "";
@@ -66,11 +72,17 @@ export function parseRegisterSheets(sheets = [], grade = "") {
         if (g != null) sid = `${g}${String(classNo).padStart(2, "0")}${String(number).padStart(2, "0")}`;
       }
       if (!/^\d{5}$/.test(sid)) { skipped.push(`${name}: 학번·번호 없음`); continue; }
+      if (rowGrade != null && rowGrade !== Number(sid[0])) throw new Error(`${sheet.name} ${r+1}행의 학번과 학년이 다릅니다.`);
       if (grade && sid.charAt(0) !== String(grade)) { otherGrade += 1; continue; }
+      const room = Number(sid.slice(1,3)), seat = Number(sid.slice(3));
+      if (!room || room > 30 || !seat || (classNo != null && classNo !== room) || (number != null && number !== seat)) {
+        throw new Error(`${sheet.name} ${r+1}행의 학번과 반·번호를 확인해 주세요.`);
+      }
+      // 과목별 성적표의 반복 행은 한 학생으로 모으고, 나중 행의 빈칸으로 앞 행을 지우지 않는다.
+      if (roster[sid] && roster[sid].name !== name) throw new Error(`${sheet.name} ${r+1}행에 같은 학번의 이름이 다르게 입력되었습니다.`);
       roster[sid] = {
-        name,
-        class: classNo ?? Number(sid.slice(1, 3)),
-        number: number ?? Number(sid.slice(3, 5)),
+        ...roster[sid],
+        name, class:room, number:seat,
         ...(col.gender != null && row[col.gender] ? { gender: String(row[col.gender]).trim() } : {}),
       };
     }

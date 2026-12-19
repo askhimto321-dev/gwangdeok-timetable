@@ -1,5 +1,6 @@
 // 최성보 예방지도 알림 팝업: '출결·예방지도'에서 보낸 알림 중 내 반(담임)·내 과목(교과 담당) 학생이 있으면 로그인 뒤 띄워요.
 // '오늘 그만 보기'(오늘만) · '이 알림은 그만 보기'(새 알림이 오면 다시 떠요)
+import { localYearKey } from "./schoolYear.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { ShieldAlert, X } from "lucide-react";
@@ -10,7 +11,8 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMo
 
 export default function PreventNotice({ userKey = "", teacherName = "", homeroom = "", canOpen = false, onOpen }) {
   const [n, setN] = React.useState(null);
-  const kDay = `kd_prevent_notice_day_${userKey}`, kSeen = `kd_prevent_notice_seen_${userKey}`;
+  const kDay = localYearKey(`kd_prevent_notice_day_${userKey}`);
+  const kSeen = localYearKey(`kd_prevent_notice_seen_${userKey}`);
   React.useEffect(() => {
     let on = true;
     (async () => {

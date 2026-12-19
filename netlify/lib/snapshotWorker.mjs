@@ -28,7 +28,7 @@ async function transition(db, job, state, changes) {
     return true;
   });
 }
-export async function executeJob(db, job, copy=runSnapshot) {
+export async function executeJob(db, job, copy=runSnapshot, startedAt) {
   const acquired = await transition(db,job,"queued",{state:"running",stage:"reading",claimedAt:new Date().toISOString()});
   if (!acquired) return { skipped:true };
   const onProgress = async stage => {
@@ -36,7 +36,8 @@ export async function executeJob(db, job, copy=runSnapshot) {
   };
   let result;
   try {
-    result=await copy(db,{scheduled:job.scheduled,now:new Date(job.started),onProgress});
+    // 대기열에 들어간 뒤 학년도가 바뀔 수 있다. 회차는 실제 복사를 시작한 시각으로 기록한다.
+    result=await copy(db,{scheduled:job.scheduled,now:startedAt ?? new Date(),onProgress});
   } catch (err) {
     await transition(db,job,"running",{state:"failed"});
     throw err;

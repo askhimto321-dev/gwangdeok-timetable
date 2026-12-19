@@ -1,7 +1,8 @@
+import { localYearKey } from "./schoolYear.js";
 import { readStorage, updateStorage } from "./storage.js";
 
 const EVENT_NAME = "kd:susi-support-plan-updated";
-const SIGNAL_KEY = "kd_susi_support_plan_signal_v67";
+const SIGNAL_KEY = localYearKey("kd_susi_support_plan_signal_v67");
 export const supportPlanStorageKey = sid => `kd_susi_support_plan_v1:${String(sid || "staff")}`;
 export const compareTrayStorageKey = sid => `kd_susi_compare_tray_v1:${String(sid || "staff")}`;
 

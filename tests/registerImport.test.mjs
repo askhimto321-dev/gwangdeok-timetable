@@ -32,3 +32,25 @@ test("성적·모의고사 파일의 학번·이름 열로 명단", () => {
   const out = parseRegisterSheets([{ name: "3월 모의고사", rows: [["연번", "학번", "학년", "반", "번호", "이름", "국어"], [1, 10101, 1, 1, 1, "가", 40], [2, 10102, 1, 1, 2, "나", 50]] }], "1");
   assert.deepEqual(Object.keys(out.roster), ["10101", "10102"]);
 });
+
+test("명렬표에 있는 학년도를 확인하고 관계없는 표지와 표시가 없는 파일은 허용한다",()=>{
+  const rows=[["학번","이름"],[10101,"가상"]];
+  const parse=(name,head=[])=>parseRegisterSheets([{name:"2025학년도 표지",rows:[["표지"]]},{name,rows:[...head,...rows]}],1,2027);
+  assert.equal(parse("2027학년도 명렬표").count,1);
+  assert.equal(parse("명렬표").count,1);
+  assert.throws(()=>parse("2026학년도 명렬표"),/2026학년도.*2027학년도/);
+  assert.throws(()=>parse("2027학년도 명렬표",[["2026 학 년 도 명부"]]),/2026학년도/);
+  assert.equal(parseRegisterSheets([{name:"2026학년도",rows}],1).count,1);
+});
+
+test("명렬표의 과목별 반복 행은 유지하고 같은 학번의 이름·학년·반·번호 충돌은 중단한다",()=>{
+  const head=["학번","이름","학년","반","번호","성별","과목"];
+  const first=[10101,"가상",1,1,1,"여","수학"];
+  const parse=second=>parseRegisterSheets([{name:"시트1",rows:[head,first,first]},{name:"시트2",rows:[head,second]}],1,2027);
+  const good=parse(first.with(1," 가상 ".normalize("NFD")).with(5,null).with(6,"영어"));
+  assert.equal(good.count,1);
+  assert.deepEqual(good.roster[10101],{name:"가상",class:1,number:1,gender:"여"});
+  for(const [col,value] of [[1,"다른 이름"],[2,2],[3,2],[4,2]]) {
+    assert.throws(()=>parse(first.with(col,value)),/2행.*학번/);
+  }
+});

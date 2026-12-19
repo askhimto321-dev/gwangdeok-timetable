@@ -74,6 +74,7 @@ export function parseNeisClassReport(rows = []) {
         classSize: classSize === "" ? null : classSize ?? null,
       });
     });
+    if (Object.hasOwn(students,sid)) throw new Error(`${r+1}행의 일람표 번호가 중복되었습니다.`);
     students[sid] = { name, grade, class: classNo, number, subjects };
   }
   return { grade, classNo, semester, students, subjects: blocks.map(block => block.subject) };

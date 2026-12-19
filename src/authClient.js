@@ -1,3 +1,4 @@
+import { WORK_YEAR } from "./yearScope.js";
 // 로그인 서버(/api/auth/*)와 이야기하는 화면 쪽 도우미.
 // - 아이디·비밀번호는 서버에서 확인합니다(비밀번호는 서버에서 암호화해 보관).
 // - 구글·카카오 계정을 KDTIME 아이디에 연결해 두면 버튼 하나로 로그인합니다.
@@ -18,6 +19,9 @@ async function call(path, body) {
   // 함수가 없음(404 HTML)·설정 전(503)·게이트웨이 오류 → 서버 없음으로 봅니다.
   if (!data || res.status === 503 || res.status === 502 || res.status === 504) return { status: "unavailable", error: data?.error };
   if (!res.ok || data.ok === false) return { status: "fail", error: data.error || "요청을 처리하지 못했습니다.", code: data.code, http: res.status };
+  if (data.workYear != null && data.workYear !== WORK_YEAR) {
+    return { status:"fail", error:"서버 학년도와 다릅니다. 기기 날짜를 확인한 뒤 새로고침해 주세요.", http:409 };
+  }
   return { status: "ok", data };
 }
 

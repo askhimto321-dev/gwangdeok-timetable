@@ -1,3 +1,5 @@
+import { WORK_YEAR, localYearKey } from "./schoolYear.js";
+import { assertGradeYear, isGradeWorkspace, removeGradeWorkspaces } from "./gradeYear.js";
 import { studentDraft, scoreEntryIssue } from "./teacherScoreEntry.js";
 import "./teacherScoreEntry.css";
 import "./teacherResults.css";
@@ -202,8 +204,6 @@ function parsePerformanceWorkbook(XLSX, workbook, fileName, selected) {
     uploadedAt: new Date().toISOString(),
   };
 }
-// 학년도: 3월부터 새 학년도(1·2월은 전 학년도)
-function currentAcademicYear(date = new Date()) { return date.getMonth() + 1 >= 3 ? date.getFullYear() : date.getFullYear() - 1; }
 function contextKey(item) {
   return [item?.year, item?.semester, item?.grade, subjectToken(item?.subject)].join(":");
 }
@@ -292,7 +292,7 @@ function safeLoadWorkspaceStore(key, legacyKey, fallbackGrade) {
       // 예전에 작업 학년을 바꿀 때 다른 학년 임시본이 이 학년 칸에 섞여 저장된 적이 있어,
       // 학년이 다른 작업은 제 학년 칸으로 옮기고(그쪽에 없을 때만) 여기서는 뺍니다.
       const all = Object.entries(parsed?.workspaces || {});
-      const misplaced = all.filter(([, value]) => value?.grade && fallbackGrade && String(value.grade) !== String(fallbackGrade));
+      const misplaced = all.filter(([, value]) => value?.grade && fallbackGrade && String(value.grade) !== String(fallbackGrade) && isGradeWorkspace(value, WORK_YEAR, value.grade));
       misplaced.forEach(([id, value]) => {
         const otherKey = key.replace(/_[123]$/, `_${value.grade}`);
         if (otherKey === key) return;
@@ -409,11 +409,11 @@ const GRADE_CALC_TOUR = [
   { target: "tg-save", title: "4. 자동 저장", body: "고친 내용은 이 브라우저에 바로 저장되고, 학교 공동 저장을 한 과목은 같은 과목 선생님과 자동으로 합쳐져요." },
 ];
 export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], roster = {}, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
-  const storageKey = `kd_teacher_grade_workspace_v2_${teacher?.id || "shared"}_${grade}`;
-  const legacyStorageKey = `kd_teacher_grade_workspace_v1_${teacher?.id || "shared"}_${grade}`;
+  const storageKey = localYearKey(`kd_teacher_grade_workspace_v2_${teacher?.id || "shared"}_${grade}`);
+  const legacyStorageKey = localYearKey(`kd_teacher_grade_workspace_v1_${teacher?.id || "shared"}_${grade}`);
   const initialRef = useRef(null);
   const currentSemesterNumber = semester === "sem2" ? 2 : 1;
-  const activeTerm = { year: currentAcademicYear(), semester: currentSemesterNumber, grade: Number(grade) };
+  const activeTerm = { year: WORK_YEAR, semester: currentSemesterNumber, grade: Number(grade) };
   if (!initialRef.current) {
     const store = safeLoadWorkspaceStore(storageKey, legacyStorageKey, grade);
     // 학년별 임시 저장소에는 여러 학기가 함께 들어 있다. 과거 자료는 그대로 두고 현재 학기만 자동 선택한다.
@@ -435,8 +435,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [classFilter, setClassFilter] = useState("all");
   const [gradeFilter, setGradeFilter] = useState("all");
   // 결과표 정렬: 석차순(기본) · 학번순 · 반·번호순. 브라우저에 기억합니다.
-  const [rowSort, setRowSortState] = useState(() => { try { return ["rank", "sid", "class"].includes(localStorage.getItem("kd_grade_row_sort")) ? localStorage.getItem("kd_grade_row_sort") : "rank"; } catch { return "rank"; } });
-  const setRowSort = value => { setRowSortState(value); try { localStorage.setItem("kd_grade_row_sort", value); } catch { /* 저장 실패해도 정렬은 됨 */ } };
+  const [rowSort, setRowSortState] = useState(() => { try { return ["rank", "sid", "class"].includes(localStorage.getItem(localYearKey("kd_grade_row_sort"))) ? localStorage.getItem(localYearKey("kd_grade_row_sort")) : "rank"; } catch { return "rank"; } });
+  const setRowSort = value => { setRowSortState(value); try { localStorage.setItem(localYearKey("kd_grade_row_sort"), value); } catch { /* 저장 실패해도 정렬은 됨 */ } };
   const [minimumFilter, setMinimumFilter] = useState("all");
   const [selectedSharedId, setSelectedSharedId] = useState("");
   const [uploadMessages, setUploadMessages] = useState([]);
@@ -458,7 +458,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [printOpen, setPrintOpen] = useState(false);
   const forecastPrintRef = useRef(null);
   const exportDialogRef = useRef(null);
-  const [resultLook, setResultLookState] = useState(() => { try { const saved = localStorage.getItem("kd_grade_result_look"); return ["dashboard", "list", "chart", "classes", "lookup"].includes(saved) ? saved : "dashboard"; } catch { return "dashboard"; } });
+  const [resultLook, setResultLookState] = useState(() => { try { const saved = localStorage.getItem(localYearKey("kd_grade_result_look")); return ["dashboard", "list", "chart", "classes", "lookup"].includes(saved) ? saved : "dashboard"; } catch { return "dashboard"; } });
   useEffect(() => {
     const head = rsHeadRef.current; if (!head || typeof window === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -466,7 +466,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     while (el && list.length < 6) { list.push(el); el = el.nextElementSibling; }
     list.forEach(node => node.animate?.([{ opacity: 0.35, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.23,1,.32,1)" }));
   }, [activeView, resultLook]);
-  const setResultLook = useCallback(value => { setResultLookState(value); try { localStorage.setItem("kd_grade_result_look", value); } catch { /* 저장 실패해도 화면 전환은 됨 */ } }, []);
+  const setResultLook = useCallback(value => { setResultLookState(value); try { localStorage.setItem(localYearKey("kd_grade_result_look"), value); } catch { /* 저장 실패해도 화면 전환은 됨 */ } }, []);
   const [dataSubjectFilter, setDataSubjectFilter] = useState("all");
   const [dataClassFilter, setDataClassFilter] = useState("all");
   const writtenInputRef = useRef(null);
@@ -509,7 +509,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const schoolWorkspaces = refreshed && refreshed.base === db?.teacherGradeWorkspaces ? refreshed.map : db?.teacherGradeWorkspaces;
   const sharedWorkspaces = useMemo(() => Object.entries(schoolWorkspaces || {}).map(([id, item]) => ({ ...item, id }))
     // 성적 권한으로 이 화면에 들어온 선생님은 그 학년 학교 공동본을 모두 열람합니다(수정은 담당 교사·관리자만).
-    .filter(item => String(item?.grade || "") === String(grade))
+    .filter(item => isGradeWorkspace(item, WORK_YEAR, grade))
     .sort((a, b) => String(a?.subject || "").localeCompare(String(b?.subject || ""), "ko") || String(b?.updatedAt || "").localeCompare(String(a?.updatedAt || ""))), [schoolWorkspaces, grade]);
   const selectedShared = sharedWorkspaces.find(item => item.id === selectedSharedId) || null;
 
@@ -527,7 +527,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const nextMeta = {
         ...(current.workspaceMeta || {}),
         // 파일이 들어온 작업은 파일(written/performance)의 학기가 기준이라, 메타는 화면 학기를 따라가게 둡니다.
-        year: currentAcademicYear(),
+        year: WORK_YEAR,
         semester: semester === "sem2" ? 2 : 1,
         grade: Number(grade),
         subject: draftSubject || current.workspaceMeta?.subject || "",
@@ -539,7 +539,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   useEffect(() => {
     if (!selectedLocalId || !localWorkspaces[selectedLocalId]) return;
     const saveContext = written[0] || performance[0] || (draftSubject ? {
-      year: currentAcademicYear(),
+      year: WORK_YEAR,
       semester: semester === "sem2" ? 2 : 1,
       grade: Number(grade),
       subject: draftSubject,
@@ -584,7 +584,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   // 이미 저장된 작업은 원래 키를 유지한다. 새 작업은 과목 번호(Ⅰ, Ⅱ 등)를 구분한다.
   const workspaceId = selectedId && matchesWorkspace(schoolWorkspaces?.[selectedId] || localWorkspaces[selectedId], context)
     ? selectedId : workspaceIdFromContext(context, grade);
-  const canEditCurrentSubject = context ? canEditSubject(context.subject) : canCreateWorkspace;
+  const canEditCurrentSubject = context ? isGradeWorkspace(context, WORK_YEAR, grade) && canEditSubject(context.subject) : canCreateWorkspace;
   const readOnlyWorkspace = !canEditCurrentSubject;
   const plannedWritten = useMemo(() => Array.isArray(settings.plannedWritten) ? settings.plannedWritten : [], [settings.plannedWritten]);
   const subjectCollaborators = useMemo(() => {
@@ -592,7 +592,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     return (teacherAccounts || []).filter(account => teacherHandlesSubject(account, context.subject, grade, semester));
   }, [teacherAccounts, context?.subject]);
   const localWorkspaceList = useMemo(() => Object.values(localWorkspaces || {})
-    .filter(item => !item?.grade || String(item.grade) === String(grade))
+    .filter(item => isGradeWorkspace(item, WORK_YEAR, grade))
     .sort((a, b) => String(a?.subject || "").localeCompare(String(b?.subject || ""), "ko") || String(b?.updatedAt || "").localeCompare(String(a?.updatedAt || ""))), [localWorkspaces, grade]);
   const managedWorkspaces = useMemo(() => [
     ...localWorkspaceList.map(item => summarizeManagedWorkspace(item, "local", grade)),
@@ -878,7 +878,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
   const restoreBackup = () => {
     const item = lastBackup?.item;
-    if (!item?.id) return;
+    if (!item?.id || !isGradeWorkspace(item,WORK_YEAR,grade)) return;
     if (!window.confirm(`${clockOf(lastBackup.savedAt)}에 보관한 이 컴퓨터의 이전 임시본으로 되돌릴까요? 되돌린 내용이 학교 공동본에도 반영됩니다.`)) return;
     const shared = sharedWorkspaces.find(entry => entry.id === item.id);
     applyWorkspace(item);
@@ -889,6 +889,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
   const openWorkspace = (id, shared = sharedWorkspaces.find(entry => entry.id === id)) => {
     const local = localWorkspaces[id];
+    if ([local, shared].some(item => item && !isGradeWorkspace(item, WORK_YEAR, grade))) {
+      showToast?.(`${WORK_YEAR}학년도 ${grade}학년 자료만 열 수 있습니다.`, "error");
+      return false;
+    }
     if (local && shared && !matchesWorkspace(local, workspaceScope(shared))) {
       showToast?.("같은 저장 키의 과목 정보가 달라 두 자료를 합치지 않았습니다. 데이터 관리에서 확인해 주세요.", "error");
       return false;
@@ -967,7 +971,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       : draftSubject);
     setDraftSubject(nextSubject);
     fresh.settings.workspaceMeta = {
-      year: currentAcademicYear(),
+      year: WORK_YEAR,
       semester: semester === "sem2" ? 2 : 1,
       grade: Number(grade),
       subject: nextSubject,
@@ -1012,7 +1016,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
   const deleteLocalWorkspaceById = item => {
     const id = item?.id;
-    if (!id || !localWorkspaces[id]) return;
+    if (!id || !isGradeWorkspace(localWorkspaces[id], WORK_YEAR, grade)) return;
     if (!window.confirm(`${item.subject || "이 과목"} 개인 임시본을 삭제할까요?`)) return;
     setLocalWorkspaces(current => { const next = { ...current }; delete next[id]; return next; });
     if (selectedLocalId === id) startNewWorkspace();
@@ -1020,34 +1024,34 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
   const deleteSharedWorkspace = async item => {
     const id = item?.id;
-    if (!id || !schoolWorkspaces?.[id]) return;
+    if (!id || !isGradeWorkspace(schoolWorkspaces?.[id], WORK_YEAR, grade)) return;
     if (!(accessRole === "admin" || canEditSubject(item.subject))) { showToast?.("이 과목 담당 교사 또는 관리자만 학교 공동본을 삭제할 수 있습니다.", "error"); return; }
     if (!window.confirm(`${item.subject || "이 과목"} 학교 공동본을 삭제할까요? 같은 과목 담당 교사 화면에서도 제거됩니다.`)) return;
     // 그사이 다른 선생님이 저장한 다른 과목을 덮어쓰지 않도록 최신본을 다시 읽어 이 과목만 뺍니다.
     const unread = {};
     const fresh = await readStorage("kd_teacher_grade_workspaces", unread);
     if (fresh === unread) { showToast?.("학교 공동본을 읽지 못해 삭제를 미뤘어요. 잠시 뒤 다시 시도해 주세요.", "error"); return; }
-    const ok = await persist?.({ teacherGradeWorkspaces: current => { const next = { ...current }; delete next[id]; return next; } });
+    const ok = await persist?.({ teacherGradeWorkspaces: current => removeGradeWorkspaces(current, [id], WORK_YEAR, grade) });
     if (ok === false) return;
     if (selectedSharedId === id) startNewWorkspace();
     showToast?.("학교 공동본을 삭제했습니다.", "success");
   };
   const clearCurrentGradeLocalData = () => {
-    const count = Object.keys(localWorkspaces || {}).length;
+    const count = localWorkspaceList.length;
     if (!count) return;
-    if (!window.confirm(`${grade}학년 개인 임시본 ${count}개를 모두 삭제할까요? 학교 공동본은 유지됩니다.`)) return;
-    setLocalWorkspaces({});
+    if (!window.confirm(`${WORK_YEAR}학년도 ${grade}학년 개인 임시본 ${count}개를 모두 삭제할까요? 학교 공동본은 유지됩니다.`)) return;
+    const ids = localWorkspaceList.map(item => item.id);
+    setLocalWorkspaces(current => removeGradeWorkspaces(current, ids, WORK_YEAR, grade));
     startNewWorkspace();
     showToast?.(`${grade}학년 개인 임시본을 모두 초기화했습니다.`, "success");
   };
   const clearCurrentGradeSharedData = async () => {
     if (accessRole !== "admin") return;
-    const source = schoolWorkspaces || {};
-    const targetIds = Object.entries(source).filter(([, item]) => String(item?.grade || item?.settings?.workspaceMeta?.grade || "") === String(grade)).map(([id]) => id);
+    const targetIds = sharedWorkspaces.map(item => item.id);
     if (!targetIds.length) return;
-    if (!window.confirm(`${grade}학년 학교 공동본 ${targetIds.length}개를 모두 삭제할까요? 이 작업은 모든 담당 교사에게 적용됩니다.`)) return;
-    // 저장소 최신본에서 이 학년 과목만 빼요(화면에 늦게 보인 다른 학년 · 새로 저장된 과목은 그대로)
-    const ok = await persist?.({ teacherGradeWorkspaces: current => Object.fromEntries(Object.entries(current).filter(([, item]) => String(item?.grade || item?.settings?.workspaceMeta?.grade || "") !== String(grade))) });
+    if (!window.confirm(`${WORK_YEAR}학년도 ${grade}학년 학교 공동본 ${targetIds.length}개를 모두 삭제할까요? 이 작업은 모든 담당 교사에게 적용됩니다.`)) return;
+    // 확인한 목록만 지운다. 그사이 추가된 과목과 다른 학년도 자료는 보존한다.
+    const ok = await persist?.({ teacherGradeWorkspaces: current => removeGradeWorkspaces(current, targetIds, WORK_YEAR, grade) });
     if (ok === false) return;
     if (targetIds.includes(selectedSharedId)) startNewWorkspace();
     showToast?.(`${grade}학년 학교 공동본을 모두 초기화했습니다.`, "success");
@@ -1296,6 +1300,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const XLSX = await import("xlsx");
       const parsed = [];
       for (const file of Array.from(files)) {
+        try {
+          assertGradeYear(file.name, WORK_YEAR);
+        } catch (error) {
+          addUploadMessage({ type: "error", text: error.message });
+          showToast?.(error.message, "error");
+          return;
+        }
         try {
           const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
           const item = kind === "written" ? parseWrittenWorkbook(XLSX, workbook, file.name, activeTerm) : parsePerformanceWorkbook(XLSX, workbook, file.name, activeTerm);
@@ -1699,10 +1710,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     window.requestAnimationFrame(() => rsHeadRef.current?.querySelector('[aria-pressed="true"]')?.focus());
   };
   // 요약 곁 칸 접기: 학기말 표는 칸이 많아 처음엔 접어 두고, 고른 상태는 이 컴퓨터에 기억해요
-  const [sideFold, setSideFold] = useState(() => { try { return { ...(JSON.parse(localStorage.getItem("kd_grade_side_fold_v2") || "{}") || {}) }; } catch { return {}; } });
+  const [sideFold, setSideFold] = useState(() => { try { return { ...(JSON.parse(localStorage.getItem(localYearKey("kd_grade_side_fold_v2")) || "{}") || {}) }; } catch { return {}; } });
   const foldKey = activeView === "combined" ? "combined" : "written";
   const sideFolded = !!sideFold[foldKey];
-  const setSideFolded = value => setSideFold(current => { const next = { ...current, [foldKey]: value }; try { localStorage.setItem("kd_grade_side_fold_v2", JSON.stringify(next)); } catch { /* 저장 못 해도 화면은 그대로 */ } return next; });
+  const setSideFolded = value => setSideFold(current => { const next = { ...current, [foldKey]: value }; try { localStorage.setItem(localYearKey("kd_grade_side_fold_v2"), JSON.stringify(next)); } catch { /* 저장 못 해도 화면은 그대로 */ } return next; });
   const classes = useMemo(() => Array.from(new Set(activeRows.map(row => row.classNumber).filter(Boolean))).sort((a, b) => a - b), [activeRows]);
   const activeStats = useMemo(() => activeView === "combined"
     ? assessmentStats(completeActiveRows.map(row => row.convertedScore))
@@ -1988,7 +1999,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       {newUi && <TourGuide id="gradeCalc" startToken={tourToken} steps={GRADE_CALC_TOUR} />}
       {newUi ? <div className="teacher-grade-workspace-browser tg-subj-bar" data-tour="tg-subject">
         <button type="button" data-kdn-bare className="tg-subj-cur" ref={subjectTrigger} title="과목 변경" aria-haspopup="dialog" aria-expanded={subjOpen} onClick={() => setSubjOpen(true)}>
-          <span>{context?.grade || grade}학년 · {currentSemesterNumber}학기</span>
+          <span>{WORK_YEAR}학년도 · {context?.grade || grade}학년 · {currentSemesterNumber}학기</span>
           <b>{context?.subject || "과목 선택"}</b>
           <ChevronDown size={16} aria-hidden="true" />
         </button>
@@ -2377,7 +2388,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       </div>
 
       {panelMode==="data" && <section className="teacher-grade-data-management" style={ui.section}>
-        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}><Database size={13}/></span><strong style={ui.sectionTitle}>{grade}학년 성적 데이터 관리</strong><p style={ui.sectionHint}>과목·학급별 저장 상태를 확인하고 개인 임시본 또는 학교 공동본을 정리합니다.</p></div><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeLocalData} disabled={!Object.keys(localWorkspaces||{}).length}><Trash2 size={14}/> 개인 임시본 전체 초기화</button>{accessRole==="admin"&&<button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeSharedData} disabled={!sharedWorkspaces.length}><Trash2 size={14}/> 학교 공동본 전체 초기화</button>}</div></div>
+        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}><Database size={13}/></span><strong style={ui.sectionTitle}>{WORK_YEAR}학년도 {grade}학년 성적 데이터 관리</strong><p style={ui.sectionHint}>과목·학급별 저장 상태를 확인하고 개인 임시본 또는 학교 공동본을 정리합니다.</p></div><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeLocalData} disabled={!Object.keys(localWorkspaces||{}).length}><Trash2 size={14}/> 개인 임시본 전체 초기화</button>{accessRole==="admin"&&<button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeSharedData} disabled={!sharedWorkspaces.length}><Trash2 size={14}/> 학교 공동본 전체 초기화</button>}</div></div>
         <div style={ui.dataFilterBar}><label>과목<select value={dataSubjectFilter} onChange={event=>setDataSubjectFilter(event.target.value)}><option value="all">전체 과목</option>{dataSubjects.map(subject=><option key={subject} value={subject}>{subject}</option>)}</select></label><label>학급<select value={dataClassFilter} onChange={event=>setDataClassFilter(event.target.value)}><option value="all">전체 학급</option>{dataClasses.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select></label><span>{filteredManagedWorkspaces.length}개 저장본</span></div>
         {filteredManagedWorkspaces.length > 0 && <div className="kdm-wrap"><table className="kdm-t">
           <thead><tr><th>구분</th><th>과목</th><th>학년도·학기</th><th>학년</th><th>학급</th><th>학생</th><th>지필</th><th>수행</th><th>마지막 저장</th><th>지우기</th></tr></thead>

@@ -1,3 +1,4 @@
+import { WORK_YEAR } from "./schoolYear.js";
 import React, { useEffect, useState } from "react";
 import { CalendarDays, Pencil, Printer } from "lucide-react";
 import { fullSubject, schoolDayState } from "./ZoneToday.jsx";
@@ -82,8 +83,7 @@ export default function LnTeacherWeek({ tables, names, grade, semester, owner, p
     const id=setInterval(()=>tick(new Date()),30000);
     return ()=>clearInterval(id);
   },[]);
-  const [year] = useState(()=>now.getFullYear() - (now.getMonth()<2 ? 1 : 0));
-  const storageKey = JSON.stringify(["kd.teacherWeek",owner,year,grade,semester]);
+  const storageKey = JSON.stringify(["kd.teacherWeek",owner,WORK_YEAR,grade,semester]);
   const [picked, save] = useState(()=>{
     try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
     catch { return {}; }
