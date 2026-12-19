@@ -14,6 +14,7 @@ import { ArrowRight, Search, Upload, FileSpreadsheet, Loader2, Save, FileText, E
 import { readStorage, updateStorage, uploadAdmissionDocument, readAdmissionDocument, deleteAdmissionPdf, diagnoseStorageConnection, diagnoseAdmissionFileBackends, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import SupportPlanButton, { useSupportPlanCount } from "./SupportPlanButton.jsx";
 import DetailHero from "./DetailHero.jsx";
+import "./collegeWorkspace.css";
 import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./LnCollege.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
 import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
@@ -855,7 +856,7 @@ export default function GradesSection({
       </div>
 
       <div className="ln-grades-content" style={{ padding: 20, maxWidth: 1040, margin: "0 auto" }}>
-        {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
+        {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader collegeView={["consultation","lookupAdmission","admission"].includes(tab)} sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
         {activeStudentSid && <div className="kd-counsel-flow no-print" style={counselFlow.wrap}>
           {!isNewUi() && <div style={counselFlow.head}><div><b>학생 상담 흐름</b><span>{activeFlowStudentName ? `${activeFlowStudentName} 학생 · ` : ""}성적 확인부터 관심대학·NAVI 분석·상담 기록까지 같은 흐름에서 이어집니다.</span></div><div className="kd-support-plan-entry-actions"><span style={counselFlow.favoriteCount}><Star size={12} fill="currentColor"/> 관심 {activeFlowFavoriteCount}</span><SupportPlanButton onClick={() => openSusiNaviWorkspace(tab === "consultation")} count={activeSupportPlanCount}/></div></div>}
           <div style={counselFlow.steps}>{counselingFlowItems.map((item,index)=><button key={item.key} type="button" onClick={()=>navigateGradeTab(item.key)} style={{...counselFlow.step,...(tab===item.key?counselFlow.stepActive:{})}}><span style={{...counselFlow.stepNumber,...(tab===item.key?counselFlow.stepNumberActive:{})}}>{index+1}</span><span style={counselFlow.stepText}><b>{item.label}</b><small>{item.sub}</small></span>{index<counselingFlowItems.length-1&&<em style={counselFlow.arrow}>›</em>}</button>)}</div>
@@ -4690,7 +4691,8 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
   }, [gdb.admissionCases]);
   const caseLinkForRow = row => admissionCaseLinkForRow(caseIndexByUniversity, row);
   const favoriteActive = item => (favorites || []).some(value => favoriteSemanticKey(value) === favoriteSemanticKey(item));
-  const filteredRows = useMemo(() => {
+  // 판정 탭의 건수는 검색·지역·계열·최저 유형으로 거른 뒤, 탭을 선택하기 전 기준으로 계산합니다.
+  const candidates = useMemo(() => {
     const q = query.trim().toLowerCase();
     return evaluatedRows.filter(row => {
       const haystack = [
@@ -4712,34 +4714,34 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
       if (admissionViewMode === "mock") {
         if (requirementFilter === "none" && row.evaluation.status !== "no-minimum") return false;
         if (!["all", "none"].includes(requirementFilter) && Number(row.evaluation.count) !== Number(requirementFilter)) return false;
-        if (statusFilter === "satisfied") return row.evaluation.status === "satisfied" || row.evaluation.status === "no-minimum";
-        if (statusFilter === "unsatisfied") return row.evaluation.status === "unsatisfied";
-        if (statusFilter === "review") return ["manual", "unavailable", "unlinked"].includes(row.evaluation.status);
       }
       return true;
     });
-  }, [evaluatedRows, query, statusFilter, regionFilter, fieldFilters, requirementFilter, admissionViewMode]);
+  }, [evaluatedRows, query, regionFilter, fieldFilters, requirementFilter, admissionViewMode]);
 
   const displayRows = useMemo(() => {
-    const rows = filteredRows.slice();
+    const rows = admissionViewMode === "mock" && statusFilter !== "all"
+      ? candidates.filter(row => mockResultGroup(row) === statusFilter) : candidates.slice();
     rows.sort((a, b) => (
       String(a.university || "").localeCompare(String(b.university || ""), "ko")
       || String(a.department || a.track || "").localeCompare(String(b.department || b.track || ""), "ko")
       || Number(a._index) - Number(b._index)
     ));
     return rows;
-  }, [filteredRows]);
+  }, [candidates, admissionViewMode, statusFilter]);
 
   const regionOptions = useMemo(() => Array.from(new Set([
     ...evaluatedRows.map(row => row.region || "미지정"),
     ...scopedAdmissionDocs.map(docItem => docItem.region || "미지정"),
   ])).filter(Boolean).sort((a, b) => a.localeCompare(b, "ko")), [evaluatedRows, scopedAdmissionDocs]);
 
-  const statusCounts = useMemo(() => ({
-    satisfied: evaluatedRows.filter(row => ["satisfied", "no-minimum"].includes(row.evaluation.status)).length,
-    unsatisfied: evaluatedRows.filter(row => row.evaluation.status === "unsatisfied").length,
-    review: evaluatedRows.filter(row => ["manual", "unavailable", "unlinked"].includes(row.evaluation.status)).length,
-  }), [evaluatedRows]);
+  const statusCounts = useMemo(() => mockResultCounts(evaluatedRows), [evaluatedRows]);
+  const candidateCounts = useMemo(() => mockResultCounts(candidates), [candidates]);
+  const activeConditions = [query.trim(), regionFilter !== "all", fieldFilters.length, requirementFilter !== "all"].filter(Boolean).length;
+  const resetConditions = () => {
+    setQuery(""); setRegionFilter("all"); setFieldFilters([]); setRequirementFilter("all"); setStatusFilter("all");
+    if (focusUniversity) onClearFocus?.();
+  };
 
   const requirementCounts = useMemo(() => ({
     all: evaluatedRows.length,
@@ -4837,7 +4839,7 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
         )}
       />
 
-      <CollegeFold label={admissionViewMode==="mock" ? `판정 회차 · ${latestMockKey ? mockCalendarLabel(latestMockKey, entryYear) : "성적 미등록"} · 등급 합 보기` : "과목 유형별 반영 현황 · 성취도 해석"}>
+      <CollegeFold graphite={isNewUi()} className="cw-round" label={admissionViewMode==="mock" ? `판정 회차 · ${latestMockKey ? mockCalendarLabel(latestMockKey, entryYear) : "성적 미등록"} · 등급 합 보기` : "과목 유형별 반영 현황 · 성취도 해석"}>
       <div style={{ ...card, ...admissionHero.card }}>
         <div style={admissionHero.headerRow}>
           <div style={admissionHero.heading}>
@@ -4925,19 +4927,29 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
             ? "최저 유형별로 대학을 나누어 볼 수 있습니다. (사·과)처럼 괄호로 묶인 과목은 두 과목 중 더 높은 등급(숫자가 작은 등급) 1개만 반영합니다."
             : "대학명순으로 정렬되며, 핵심 열 보기와 전체 열 보기를 전환해 비교할 수 있습니다."}
         />
-        {isNewUi() && admissionViewMode === "mock" && <CollegeFold label="대학·학과 검색 · 계열 · 지역 · 최저 유형" className="ln-mobile-fold"><div className="no-print kdn-mtool">
-          <div className="row">
-            <label className="srch"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="대학·학과 검색" aria-label="대학·학과 검색" /></label>
-            <span className="lbl">계열</span>
-            <div className="kdn-seg sm">{[["all", "전체"], ...ADMISSION_FIELD_FILTERS.map(field => [field, field])].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={key === "all" ? fieldFilters.length === 0 : fieldFilters.includes(key)} onClick={() => setFieldFilters(current => key === "all" ? [] : current.includes(key) ? current.filter(value => value !== key) : [...current, key])}>{label}<i>{fieldCounts[key] || 0}</i></button>)}</div>
-            <span className="lbl push">지역</span>
-            <select value={regionFilter} onChange={event => setRegionFilter(event.target.value)} aria-label="지역 선택"><option value="all">전체 지역</option>{regionOptions.map(regionName => <option key={regionName} value={regionName}>{regionName}</option>)}</select>
+        {isNewUi() && admissionViewMode === "mock" && <CollegeFold graphite className="ln-mobile-fold cw-filter-fold"
+          label={activeConditions ? `대학·학과 검색 및 조건 · ${activeConditions}개 적용` : "대학·학과 검색 및 조건"}>
+          <div className="no-print cw-filters" role="group" aria-label="대학 탐색 조건">
+            <div className="cw-search">
+              <label><Search size={17} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.target.value)}
+                placeholder="대학·학과 검색" aria-label="대학·학과 검색" /></label>
+              <div>
+                <select value={regionFilter} onChange={event => setRegionFilter(event.target.value)} aria-label="지역 선택">
+                  <option value="all">전체 지역</option>
+                  {regionOptions.map(regionName => <option key={regionName} value={regionName}>{regionName}</option>)}
+                </select>
+                <button type="button" data-kdn-bare onClick={resetConditions} disabled={!activeConditions && statusFilter==="all"}>조건 초기화</button>
+              </div>
+            </div>
+            <div className="cw-options">
+              <CollegeOptions label="계열" options={[["all","전체"], ...ADMISSION_FIELD_FILTERS.map(field => [field,field])]}
+                counts={fieldCounts} selected={key => key === "all" ? !fieldFilters.length : fieldFilters.includes(key)}
+                onSelect={key => setFieldFilters(current => key === "all" ? [] : current.includes(key) ? current.filter(value => value !== key) : [...current, key])} />
+              <CollegeOptions label="최저 유형" options={[["all","전체"],["1","1합"],["2","2합"],["3","3합"],["4","4합"],["none","최저 없음"]]}
+                counts={requirementCounts} selected={key => requirementFilter === key} onSelect={setRequirementFilter} />
+            </div>
           </div>
-          <div className="row">
-            <span className="lbl">최저 유형</span>
-            <div className="kdn-seg sm">{[["all", "전체"], ["1", "1합"], ["2", "2합"], ["3", "3합"], ["4", "4합"], ["none", "최저 없음"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={requirementFilter === key} onClick={() => setRequirementFilter(key)}>{label}<i>{requirementCounts[key] || 0}</i></button>)}</div>
-          </div>
-        </div></CollegeFold>}
+        </CollegeFold>}
         <div className={isNewUi() && admissionViewMode === "mock" ? "no-print kdn-hide-new" : "no-print"} style={admissionToolbar.box}>
           <div style={admissionToolbar.primaryRow}>
             <div style={{ ...searchBox.box, width: 215, minWidth: 185 }}>
@@ -5020,11 +5032,11 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
 
         {!scopedAdmissionRows.length ? (
           <EmptyBox text="관리자가 대학별 입시전형표를 아직 등록하지 않았습니다." />
-        ) : !displayRows.length ? (
-          <div style={chartEmpty}>검색 조건에 맞는 전형이 없습니다.</div>
         ) : admissionViewMode === "mock" && isNewUi() ? (
           <AdmissionMinimumBoard key={sid+"-"+latestMockKey} mockGrades={latestMockGrades}
-            round={activeMockExam?.label} subjects={semesterRecords.flatMap(record=>record?.subjects||[])} rows={displayRows} statusCounts={statusCounts} total={evaluatedRows.length} statusFilter={statusFilter} onStatusFilter={setStatusFilter} onToggleFavorite={onToggleFavorite} favoriteActive={favoriteActive} caseLinkForRow={caseLinkForRow} onOpenCases={onOpenCases} />
+            round={activeMockExam?.label} subjects={semesterRecords.flatMap(record=>record?.subjects||[])} rows={displayRows} statusCounts={candidateCounts} statusFilter={statusFilter} onStatusFilter={setStatusFilter} onToggleFavorite={onToggleFavorite} favoriteActive={favoriteActive} caseLinkForRow={caseLinkForRow} onOpenCases={onOpenCases} />
+        ) : !displayRows.length ? (
+          <div style={chartEmpty}>검색 조건에 맞는 전형이 없습니다.</div>
         ) : admissionViewMode === "mock" ? (
           <div style={{ ...table.scroll, overflowX: "visible" }}>
             <table style={{ ...admissionTable.base, width:"100%", tableLayout:"fixed", fontSize: admissionTableView === "full" ? 8.9 : 9.8, minWidth:0 }}>
@@ -5187,7 +5199,7 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
       </div>
 
       {extraDocumentGroups.length > 0 && (
-        <div style={card}>
+        <div className={isNewUi() ? "cw-documents" : undefined} style={card}>
           <SectionHeading title={`추가 대학 자료 · ${inferredGrade}학년`} description="현재 학년 전형표에는 없지만 관리자가 별도로 등록한 자료입니다. 광덕고 과거 사례가 있으면 같은 캠퍼스 기준으로 연결합니다." />
           {isNewUi() ? <div className="kdn-xdocs">{extraDocumentGroups.map(group => { const campus = admissionCampusLabel(group.university, group.region); const openCases = () => onOpenCases?.(admissionCaseFocusUniversity({ university: group.university, region: group.region }), "", ""); return <article key={universityDocumentKey(group.university, group.region)} className="kdn-xdoc">
             <header><b>{group.university}</b><span className="rg">{group.region || "미지정"}{campus ? ` · ${campus}캠퍼스` : ""}</span></header>
@@ -5255,7 +5267,32 @@ function AdmissionMajor({row,subjects,grades,round,selected,onFavorite,...naviga
   </CollegeMajor>;
 }
 
-function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], statusCounts = {}, total = 0, statusFilter, onStatusFilter, onToggleFavorite, favoriteActive, caseLinkForRow, onOpenCases }) {
+function CollegeOptions({ label, options, selected, counts, onSelect }) {
+  return <div role="group" aria-label={label}>
+    <b>{label}</b>
+    <div>{options.map(([key, name]) =>
+      <button key={key} type="button" data-kdn-bare aria-pressed={selected(key)} onClick={() => onSelect(key)}>
+        {name}<span>{(counts[key] || 0).toLocaleString("ko-KR")}</span>
+      </button>)}</div>
+  </div>;
+}
+
+function mockResultGroup(row) {
+  const status = row.evaluation.status;
+  if (status === "no-minimum") return "satisfied";
+  if (["manual","unavailable","unlinked"].includes(status)) return "review";
+  return status;
+}
+function mockResultCounts(rows) {
+  const counts = { all:rows.length, satisfied:0, unsatisfied:0, review:0 };
+  for (const row of rows) {
+    const group = mockResultGroup(row);
+    if (group !== "all" && Object.hasOwn(counts,group)) counts[group]++;
+  }
+  return counts;
+}
+
+function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], statusCounts, statusFilter, onStatusFilter, onToggleFavorite, favoriteActive, caseLinkForRow, onOpenCases }) {
   // 상담 D안처럼: 왼쪽 대학 목록에서 고르면 오른쪽에 그 대학의 전형 행만 크게 보여 줍니다(페이지 나눔 없음).
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(() => new Set());
@@ -5278,17 +5315,23 @@ function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], 
   // 전형이 3개 이하인 대학은 고르자마자 근거를 펼쳐 오른쪽 상세를 채웁니다.
   useEffect(() => { if (active && active.items.length <= 3) setOpen(new Set(active.items.map(row => `${row.university}-${row._index}`))); }, [active?.university]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = key => setOpen(current => { const next = new Set(current); next.has(key) ? next.delete(key) : next.add(key); return next; });
-  const summary = [["all", "전체", total, ""], ["satisfied", "충족", statusCounts.satisfied, "ok"], ["unsatisfied", "미충족", statusCounts.unsatisfied, "no"], ["review", "별도 확인", statusCounts.review, "rv"]];
+  const statusTabs = <div className="co-filters cw-judgment no-print" role="group" aria-label="모의 판정 필터">
+    <b>모의 판정</b>
+    {[["all","전체"],["satisfied","충족"],["unsatisfied","미충족"],["review","별도 확인"]].map(([key,label]) =>
+      <button key={key} type="button" data-kdn-bare aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>
+        {label} <span>{statusCounts[key].toLocaleString("ko-KR")}</span>
+      </button>)}
+    <small>충족에 최저 없음 포함</small>
+  </div>;
   return <div className="kdn-minb">
-    <div className="kdn-minb-sum">{summary.map(([key, label, count, tone]) => <button key={key} type="button" data-kdn-bare className={`${tone} ${statusFilter === key ? "is-on" : ""}`} onClick={() => onStatusFilter(key)}><small>{label}</small><b>{Number(count || 0).toLocaleString()}</b></button>)}<span className="hint">충족에는 최저 없음 전형이 포함됩니다.</span></div>
-    <CollegeTable caption="대학 탐색" rows={rows} admission
+    <CollegeTable caption="대학 탐색" rows={rows} admission statusTabs={statusTabs}
       renderMajor={(row,navigation)=><AdmissionMajor {...navigation} row={row} subjects={subjects} grades={mockGrades} round={round}
         selected={favoriteActive(collegeFavorite(row))} onFavorite={onToggleFavorite ? ()=>onToggleFavorite(collegeFavorite(row)) : null}/>}
       details={row=>collegeRecord(row,row.evaluation)}
       onSelect={row=>setPicked(row.university || "대학 미지정")}
       isFavorite={row=>favoriteActive(collegeFavorite(row))}
       onFavorite={onToggleFavorite ? (row=>onToggleFavorite(collegeFavorite(row))) : null} />
-    {!groups.length ? <div className="kdn-minb-empty">조건에 맞는 대학이 없습니다.</div> : <div className="kdn-minb-ex">
+    {groups.length > 0 && <div className="kdn-minb-ex">
     <aside className="kdn-minb-list" aria-label="대학 목록">
       <div className="hd"><b>대학 {groups.length}곳</b><small>전형 {rows.length}개</small></div>
       {groups.map(group => { const ok = okCount(group), bad = badCount(group), n = group.items.length, region = group.items[0]?.region; return <button key={group.university} type="button" data-kdn-bare className={`it${group === active ? " is-on" : ""}`} onClick={() => setPicked(group.university)}>
@@ -5698,7 +5741,7 @@ function StudentLookup({
 
 
 // 새 UI 상담 화면 맨 위: 학생 요약 카드(+ 관심대학·상담 단계에서는 수시 지원 구성 6칸을 옆에).
-function NewCounselHeader({ sid, gdb, student, studentInfo, favoriteCount, showPlan, onOpenPlan }) {
+function NewCounselHeader({ collegeView, sid, gdb, student, studentInfo, favoriteCount, showPlan, onOpenPlan }) {
   const planItems = useSupportPlanItems(sid);
   const identity = studentViewIdentityMeta({ sid, gdb, studentInfo });
   // 요약 카드의 '9등급 환산'은 NAVI와 같은 환산 방식(기존/통계 기반)과 자료를 씁니다.
@@ -5706,8 +5749,8 @@ function NewCounselHeader({ sid, gdb, student, studentInfo, favoriteCount, showP
   useEffect(() => { let active = true; loadSusiNaviBetaData().then(value => { if (active) setNaviData(value || null); }).catch(() => {}); return () => { active = false; }; }, []);
   const naviGrade = useMemo(() => student ? studentNaviGrade(naviData, student) : null, [naviData, student]);
   // 요약 카드 한 줄 + (관심대학·상담 단계에서는) 지원 구성 6칸 한 줄을 위아래로 붙여 둡니다.
-  return <div className="no-print" style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-    <CounselStudentSummary student={student} identity={identity} favoriteCount={favoriteCount} planCount={planItems?.length} onOpenPlan={onOpenPlan} naviGrade={naviGrade} />
+  return <div className={collegeView ? "no-print cw-summary" : "no-print"} style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+    <CounselStudentSummary compact={collegeView} student={student} identity={identity} favoriteCount={favoriteCount} planCount={planItems?.length} onOpenPlan={onOpenPlan} naviGrade={naviGrade} />
     <GradeSimPresetChips sid={student?.sid} />
     {showPlan && <SupportPlanSlots items={planItems} onOpen={onOpenPlan} />}
   </div>;
@@ -6539,7 +6582,7 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
     ? <EmptyBox text="아직 저장한 관심 대학·학과가 없어요. 대학 탐색이나 NAVI에서 별 아이콘을 누르면 여기에 상담 후보로 모여요." action={onOpenAdmission ? { label: "대학 탐색 열기", onClick: () => onOpenAdmission("") } : null} />
     : <div className="favorite-print-section" style={card}>
         <div className={explorer ? "kdn-print-only" : undefined}><SectionHeading title="관심 대학·학과" description="저장한 관심 대학을 중심으로 대학 지원 기준, NAVI 컷, 광덕고 실제 사례를 한 카드에서 연결해 상담할 수 있습니다." /></div>
-        {favoriteNaviStatus !== 'ready' && <div className="no-print" role="status" style={{fontSize:12,color:'#49617b',marginBottom:10}}>{favoriteNaviStatus === 'loading' ? 'NAVI 컷 자료 연결 중…' : <>NAVI 컷 자료를 불러오지 못했습니다. <button type="button" onClick={()=>setFavoriteRetry(value=>value+1)}>다시 불러오기</button></>}</div>}
+        {favoriteNaviStatus !== 'ready' && <div className="no-print cw-navi-feedback" role="status" style={{fontSize:12,color:'#49617b',marginBottom:10}}>{favoriteNaviStatus === 'loading' ? 'NAVI 컷 자료 연결 중…' : <>NAVI 컷 자료를 불러오지 못했습니다. <button type="button" onClick={()=>setFavoriteRetry(value=>value+1)}>다시 불러오기</button></>}</div>}
         {!explorer && <div className="no-print" style={favoriteView.filters}>{["전체","대학","학과","전형"].map(value=><button key={value} type="button" onClick={()=>setFavoriteFilter(value)} style={{...favoriteView.filterButton,...(favoriteFilter===value?favoriteView.filterActive:{})}}>{value}<span>{categoryCounts[value]||0}</span></button>)}</div>}
         {explorer && <CollegeTable key={sid} rows={categoryFavorites} scope={scope} onScopeChange={setScope} caption="관심 대학" statusFor={row=>favoriteEvaluation(row)?.status}
           renderMajor={(row,navigation)=>{
@@ -7100,7 +7143,7 @@ export function StudentConsultationView({
     <style>{SURVEY_CSS + SURVEY_FORM_CSS}</style>
     {surveyFormOpen && <SurveyFormDialog onClose={()=>setSurveyFormOpen(false)} />}
     <TourGuide id="consultation" startToken={consultTour} steps={CONSULT_TOUR.filter(step => canEdit || !step.staff)} />
-    <div className="ln-consult-nav" style={{display:"contents"}}>
+    <div className="ln-consult-nav cw-nav" style={{display:"contents"}}>
     {newUi && <div ref={modeBar} className="kd-consult-modes no-print" role="group" aria-label="화면 구성" data-tour="cs-layout">{CONSULT_LAYOUTS.map(([key,label,hint])=><button key={key} type="button" data-kdn-bare className={consultLayout===key?"is-on":""} aria-pressed={consultLayout===key} onClick={()=>setConsultLayout(key)}><b>{label}</b><span>{key==="explorer"?favorites.length:key==="workbench"?notes.length:(supportPlanCount??"–")+"/6"}</span><small>{hint}</small></button>)}</div>}
     {canPair && <button type="button" data-kdn-bare className="ln-notes-toggle no-print" aria-expanded={sideOpen} onClick={()=>setSideOpen(open=>!open)}>
       <MessageSquare size={15}/>{sideOpen ? "기록 접기" : "상담 함께 쓰기"}

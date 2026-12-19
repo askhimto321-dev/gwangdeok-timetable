@@ -1,12 +1,14 @@
 import { restoreSelection, restoreKeys, restoreNotice } from "./rolloverSafety.js";
+import { storageScope } from "./yearScope.js";
+import "./snapshotRestore.css";
 import DriveBackup from "./DriveBackup.jsx";
 import YearArchive from "./YearArchive.jsx";
 import { activeBackupKey, WORK_YEAR } from "./schoolYear.js";
 import { snapshotStatus, SNAP_RUN_KEY, MANUAL_RUN_KEY, jobActive, stageLabel } from "./snapshotSchedule.js";
 // 관리자 › 백업·복원: 자료를 덮어쓸 때 자동으로 남는 이전 버전(최근 20개 + 30일간 하루 1개)을 보고,
 // 내려받거나 그 시점으로 되돌립니다. '전체 내려받기'로 지금 자료를 한 파일로 따로 보관할 수 있습니다.
-import React, { useEffect, useRef, useState } from "react";
-import { Archive, Download, RotateCcw, Loader2, History, Camera } from "lucide-react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Archive, Download, RotateCcw, Loader2, History, Camera, Clock, AlertCircle, RefreshCw, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Search } from "lucide-react";
 import { listBackupKeys, listBackups, readBackup, readStorage, updateStorage, listSnapshots, readSnapshotValue, updateStorageGroup } from "./storage.js";
 import { BACKUP_LABELS, backupLabel as labelOf, isBackupKey, backupFileStamp, backupExportKeys, collectBackupData } from "./backupPolicy.js";
 import { schoolYearOf } from "./curriculum.js";
@@ -46,30 +48,212 @@ const download = (name, value) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 };
 
-// 같은 분에 수동·예약 저장이 겹칠 수 있어 복원할 때에도 구분을 표시합니다.
+// 시점과 원본의 저장 시각은 모두 한국 시간으로 표시한다.
 const snapType = item => item.scheduled === true ? "예약" : item.scheduled === false ? "수동" : "미분류";
-const snapLabel = item => `${snapType(item)} ${when(item.at)}`;
+function snapTime(value, seconds = false) {
+  const time = +new Date(value);
+  if (value == null || !Number.isFinite(time)) return "기록 없음";
+  return new Date(time + 9 * 3600000).toISOString().slice(0, seconds ? 23 : 16).replace(/-/g, ".").replace("T", " ");
+}
+const snapLabel = item => `${snapTime(item.at, item.sameMinute)} · ${snapType(item)}`;
+const snapshotSize = bytes => !Number.isFinite(bytes) ? "—" : bytes < 1024 ? bytes+" B" : sizeOf(bytes);
 const restorableKeys = item => item.keys.filter(k => activeBackupKey(k.key));
 
-// 예약 시각 이후 수동으로 저장했어도 자동 실행으로 표시하지 않습니다.
-function SnapshotStatus({ list, run, checkedAt, onRefresh, busy }) {
+// 같은 분에 여러 회차가 생기면 초 단위까지 구분한다. 수동 저장은 예약 상태에 포함하지 않는다.
+function orderSnapshots(list) {
+  const counts = new Map();
+  for (const item of list) {
+    const at = snapTime(item.at);
+    counts.set(at, (counts.get(at) || 0) + 1);
+  }
+  return list.map(item => ({ ...item, sameMinute: counts.get(snapTime(item.at)) > 1 }))
+    .sort((a,b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));
+}
+
+function SnapshotStatus({ list, run, checkedAt, manual, active }) {
   const { auto, next, warn, label, note } = snapshotStatus(list, run, checkedAt);
   const latest = list[0];
-  return <div className="kd-snap-status" role="status">
-    <div><strong>{latest ? "최근 "+snapLabel(latest)+" · 복원 대상 "+restorableKeys(latest).length+"개" : "목록에 등록된 스냅샷이 없습니다."}</strong>
-      <b className={warn ? "warn" : ""}>{label}</b>
-      <button type="button" data-kdn-bare onClick={onRefresh} disabled={busy}>다시 조회</button>
+  const manualStatus = !manual ? "" : manual.unavailable ? "수동 스냅샷 상태를 읽지 못했습니다. 다시 조회해 주세요."
+    : active ? "수동 백업 중 · "+stageLabel(manual)+" · 화면을 닫아도 계속됩니다."
+    : manual.state !== "complete" ? "수동 백업 중단 · "+stageLabel(manual)+" · 다시 시도해 주세요."
+    : !list.some(s => s.id === manual.snapId && s.scheduled === false) ? "마지막 수동 스냅샷이 현재 보관 목록에 없습니다."
+    : manual.cleanupWarning ? "수동 백업 완료 · 이전 사본 정리 필요" : "";
+  return <>
+    <div className="sr-summary" role="status">
+      <div><span>최근 저장</span><strong>{latest ? snapLabel(latest) : "기록 없음"}</strong></div>
+      <div><span>다음 예약</span><strong>{snapTime(next)}</strong></div>
+      <div><span>보관 시점</span><strong>{list.length}회</strong></div>
+      <span className="sr-status" data-warn={warn}>{warn ? <AlertCircle size={16}/> : <Clock size={16}/>}{label}</span>
     </div>
-    <span>마지막 자동 백업 {auto ? when(auto.at) : "기록 없음"} · 다음 예약 {when(next)} · 조회 {when(checkedAt)}</span>
-    {latest && <span>보관 {list.length}회 · 가장 오래된 기록 {when(list.at(-1).at)}</span>}
-    {note && <span className="kd-snap-note">{note}</span>}
+    {(note || manualStatus) && <div className="sr-message" role="status" data-warn={warn || !!manualStatus && !active}>
+      {note && <div>{note}</div>}{manualStatus && <div>{manualStatus}</div>}
+    </div>}
+    <details className="sr-policy">
+      <summary>보관 기준과 저장 기록</summary>
+      <p>한국 시간 기준 최근 예약 저장 {auto ? snapTime(auto.at) : "기록 없음"}
+        {manual?.state === "complete" && " · 수동 저장 요청 "+snapTime(manual.started)}
+        {latest && " · 가장 오래된 기록 "+snapTime(list.at(-1).at)} · 조회 {snapTime(checkedAt)}</p>
+      <p>매일 12시와 18시에 자동 저장합니다. 서버가 5분마다 점검하고 중단된 작업은 최대 2회 다시 시도합니다.
+        수동 저장을 포함한 최근 28회와 학년도별 마지막 시점 1회씩을 보관합니다.</p>
+      <p>{WORK_YEAR}학년도와 공통 학교 업무 자료만 복원할 수 있습니다. 계정·개인 자료·첨부 원본은 제외됩니다.</p>
+    </details>
+  </>;
+}
+
+const names = new Intl.Collator("ko", {numeric:true});
+const groups = [
+  ["학생·수업", /^kd_(?:roster|enroll|tt|meta|rooms|abbrev|stamps|materials|class_|club|volunteer)/],
+  ["생기부", /^kd_rec_/],
+  ["진학·상담", /^kd_(?:grades_(?:admission|counsel|minimum)|susi_|counsel_|2028_)/],
+  ["성적", /^kd_(?:grades_|grade_sim_|teacher_grade_)/],
+  ["최성보", /^kd_(?:minimum_|min_|addplan_)/],
+];
+const normalize = text => text.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+function snapshotRows(keys) {
+  return keys.map(meta => {
+    const logical = storageScope(meta.key).key;
+    const label = labelOf(logical);
+    const group = groups.find(([,re]) => re.test(logical))?.[0] || "기타";
+    return { ...meta, label, group, search: normalize(labelOf(meta.key) + " " + meta.key) };
+  });
+}
+
+function filteredRows(rows, query, group, picked, sort) {
+  const term = normalize(query);
+  return rows.filter(row => (!term || row.search.includes(term))
+    && (!group || (group === "선택한 자료" ? picked.has(row.key) : row.group === group)))
+    .sort((a,b) => {
+      const byName = names.compare(a.label, b.label) || names.compare(a.key, b.key);
+      const direction = sort.asc ? 1 : -1;
+      if (sort.field === "name") return byName * direction;
+      const timeA = Date.parse(a.updatedAt), timeB = Date.parse(b.updatedAt);
+      if (!Number.isFinite(timeA)) return Number.isFinite(timeB) ? 1 : byName;
+      if (!Number.isFinite(timeB)) return -1;
+      return (timeA - timeB) * direction || byName;
+    });
+}
+
+function updatePick(picked, rows, checked) {
+  const copy = new Set(picked);
+  for (const {key} of rows) {
+    if (checked) copy.add(key);
+    else copy.delete(key);
+  }
+  return copy;
+}
+
+function SnapshotPicker({ list, snap, setSel, busy, restore }) {
+  const [picked, setPicked] = useState(new Set());
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("");
+  const [sort, setSort] = useState({field:"name",asc:true});
+  const [keysShown, setKeysShown] = useState(false);
+  const rows = useMemo(() => snapshotRows(snap.keys), [snap.keys]);
+  const visible = useMemo(() => filteredRows(rows,query,group,picked,sort), [rows,query,group,picked,sort]);
+  const groupsInUse = useMemo(() => [...new Set(rows.map(row => row.group))].sort(names.compare), [rows]);
+  const chosen = snap.keys.filter(row => picked.has(row.key));
+  const inView = visible.filter(row => picked.has(row.key)).length;
+  const hidden = chosen.length - inView;
+  const all = visible.length > 0 && inView === visible.length;
+  const disabled = !!busy;
+  const index = list.findIndex(item => item.id === snap.id);
+  const grid = useRef(null);
+  const bulk = useRef(null);
+  const prefix = useId();
+  useEffect(() => { if (grid.current) grid.current.scrollTop = 0; }, [query, group, sort]);
+  useEffect(() => { if (bulk.current) bulk.current.indeterminate = !!inView && !all; }, [inView, all]);
+  function changeTime(id) {
+    if (disabled || id === snap.id || !list.some(s => s.id === id)) return;
+    if (chosen.length && !window.confirm(`시점을 바꾸면 지금 선택한 자료 ${chosen.length}개가 선택 해제됩니다. 시점을 바꿀까요?`)) return;
+    setSel(id);
+  }
+  function choose(items, checked) {
+    const next = updatePick(picked,items,checked);
+    setPicked(next);
+    if (!next.size && group === "선택한 자료") { setGroup(""); setQuery(""); }
+  }
+  function viewSelected() { setQuery(""); setGroup("선택한 자료"); }
+  async function restorePicked() {
+    if (disabled || hidden || !chosen.length) return;
+    if (await restore(chosen)) choose(chosen,false);
+  }
+  function sortHeader(field, label) {
+    const sorted = sort.field === field;
+    const Icon = !sorted ? ArrowUpDown : sort.asc ? ArrowUp : ArrowDown;
+    return <th scope="col" aria-sort={!sorted ? "none" : sort.asc ? "ascending" : "descending"}>
+      <button type="button" data-kdn-bare disabled={disabled} aria-label={label+" 정렬"}
+        onClick={() => setSort({field,asc:sorted ? !sort.asc : field === "name"})}>{label}<Icon size={14} aria-hidden="true"/></button>
+    </th>;
+  }
+  return <div className="sr-picker">
+    <div className="sr-actions">
+      <div className="sr-time">
+        <label htmlFor={prefix+"time"}>복원 시점</label>
+        <select id={prefix+"time"} value={snap.id} disabled={disabled} onChange={e=>changeTime(e.target.value)}>
+          {list.map(item => <option key={item.id} value={item.id}>{snapLabel(item)} · {restorableKeys(item).length}개</option>)}
+        </select>
+        <button data-kdn-bare type="button" aria-label="이전 시점" title="이전 시점" disabled={disabled || !list[index+1]} onClick={()=>changeTime(list[index+1].id)}><ChevronLeft size={17}/></button>
+        <button data-kdn-bare type="button" aria-label="다음 시점" title="다음 시점" disabled={disabled || !list[index-1]} onClick={()=>changeTime(list[index-1].id)}><ChevronRight size={17}/></button>
+      </div>
+      <div className="sr-chosen">
+        <strong role="status">선택 {chosen.length}개</strong>
+        <button data-kdn-bare type="button" className="sr-clear" disabled={disabled || !chosen.length} onClick={()=>choose(chosen,false)}>선택 해제</button>
+        <button data-kdn-bare type="button" className="sr-restore" disabled={disabled || !chosen.length || !!hidden} onClick={restorePicked}>
+          {busy === "restore" ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}선택 자료 복원
+        </button>
+      </div>
+      {hidden > 0 && <div className="sr-hidden" role="status">
+        <span>선택한 자료 중 {hidden}개가 숨겨져 있습니다.</span>
+        <button data-kdn-bare type="button" disabled={disabled} onClick={viewSelected}>선택한 {chosen.length}개 모두 확인</button>
+      </div>}
+    </div>
+    {rows.length ? <>
+      <div className="sr-filters">
+        <label className="sr-search"><Search size={17} aria-hidden="true"/>
+          <input type="search" aria-label="자료명 또는 식별자 검색" placeholder="자료명 또는 식별자 검색" disabled={disabled} value={query} onChange={e=>setQuery(e.target.value)}/>
+        </label>
+        <select aria-label="자료 분류" disabled={disabled} value={group} onChange={e=>e.target.value === "선택한 자료" ? viewSelected() : setGroup(e.target.value)}>
+          <option value="">전체 자료 ({rows.length})</option>
+          <option value="선택한 자료" disabled={!chosen.length}>선택한 자료 ({chosen.length})</option>
+          {groupsInUse.map(g=><option key={g} value={g}>{g}</option>)}
+        </select>
+        <button type="button" data-kdn-bare disabled={disabled} aria-pressed={keysShown} onClick={()=>setKeysShown(v=>!v)}>{keysShown ? "식별자 숨기기" : "식별자 보기"}</button>
+      </div>
+      <div className="sr-grid" ref={grid} tabIndex={0} role="region" aria-label="복원 가능 자료">
+        <table aria-label="시점별 복원 자료">
+          <colgroup><col className="sr-check-col"/><col/><col className="sr-time-col"/><col className="sr-size-col"/></colgroup>
+          <thead><tr><th scope="col"><label className="sr-all">
+            <input type="checkbox" ref={bulk} disabled={disabled || !visible.length} checked={all}
+              aria-label={`표시된 자료 ${visible.length}개 전체 선택`} onChange={e => choose(visible,e.target.checked)}/>
+            <span><span className="sr-wide">표시 </span>{visible.length}개</span>
+          </label></th>
+          {sortHeader("name","자료명")}{sortHeader("time","저장 시각")}<th scope="col">크기</th></tr></thead>
+          <tbody>{visible.map((row,i) => {
+            const checked = picked.has(row.key);
+            const id = prefix + i;
+            const time = snapTime(row.updatedAt);
+            return <tr key={row.key} data-selected={checked}>
+              <td><label className="sr-box"><input id={id} type="checkbox" disabled={disabled} checked={checked}
+                onChange={e=>choose([row],e.target.checked)} aria-label={row.label+" 고르기"}/></label></td>
+              <td><label className="sr-name" htmlFor={id} title={row.key}>{row.label}</label>{keysShown && <code>{row.key}</code>}</td>
+              <td>{time === "기록 없음" ? "—" : <time dateTime={row.updatedAt}>{time.slice(0,10)} <span>{time.slice(11)}</span></time>}
+                <span className="sr-compact">{snapshotSize(row.bytes)}</span></td>
+              <td>{snapshotSize(row.bytes)}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+        {!visible.length && <div className="sr-empty" role="status">조건에 맞는 자료가 없습니다.
+          <button type="button" data-kdn-bare disabled={disabled} onClick={()=>{setGroup(""); setQuery("");}}>필터 초기화</button>
+        </div>}
+      </div>
+    </> : <p className="sr-empty" role="status">이 시점에는 {WORK_YEAR}학년도에 복원할 수 있는 업무 자료가 없습니다.</p>}
   </div>;
 }
+
 // 시각 기준 되돌리기: 서버가 매일 12:00 · 18:00(그리고 '지금 찍기' 때) 찍은 전체 스냅샷에서 자료를 골라 되살려요.
 function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   const [list, setList] = useState(null);
   const [sel, setSel] = useState("");
-  const [pick, setPick] = useState({});
   const [listError, setListError] = useState(false);
   const [run, setRun] = useState(null);
   const [checkedAt, setCheckedAt] = useState(0);
@@ -85,7 +269,7 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
     try {
       // 상태 변경이 먼저 보이고 목록만 이전 시점인 경우를 피합니다.
       const [status, last] = await Promise.all([statusOf(SNAP_RUN_KEY), statusOf(MANUAL_RUN_KEY)]);
-      const next = await listSnapshots();
+      const next = orderSnapshots(await listSnapshots());
       if (generation.current !== id) return;
       setRun(status);
       setManual(last);
@@ -97,7 +281,6 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
         requested.current = null;
         showToast?.("수동 스냅샷을 보관했습니다. 복원 대상 "+restorableKeys(saved).length+"개", "success");
       }
-      setPick({});
       setSel(old => saved ? saved.id : next.some(s => s.id === old) ? old : next[0]?.id || "");
       return next;
     } catch { if (generation.current === id) setListError(true); }
@@ -123,7 +306,6 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
   // 복원 전 안전 사본으로 내려받을 수 있는 업무만 선택한다.
   const rawSnap = (list || []).find(s => s.id === sel);
   const snap = rawSnap ? { ...rawSnap, keys: restorableKeys(rawSnap) } : null;
-  const chosen = snap ? snap.keys.filter(k => pick[k.key]) : [];
   const takeNow = async () => {
     setBusy("now");
     try {
@@ -145,10 +327,10 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       showToast?.(`스냅샷 목록에 기록되었습니다. 복원 대상 ${restorableKeys(saved).length}개 ${out.cleanupWarning || ""}`, "info");
     } catch (error) { showToast?.(`스냅샷을 찍지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
   };
-  const restore = async () => {
-    if (!snap || !chosen.length) return;
+  const restore = async chosen => {
+    if (busy || !snap || !chosen.length) return;
     if (!window.confirm(`${snapLabel(snap)} 기준으로 자료 ${chosen.length}개를 되돌릴까요?\n되돌리기 전에 지금 자료를 파일로 먼저 내려받아 둬요.`)) return;
-    const names = chosen.map(k => labelOf(k.key));
+    const names = chosen.map(k => labelOf(storageScope(k.key).key));
     const scope = names.length <= 12 ? names.join("\n") : [...new Set(names.map(name => name.split(" · ")[0]))].join(", ");
     if (!window.confirm(`${snapLabel(snap)} 기준으로 다음 ${chosen.length}개 자료를 되돌립니다. 이후에 저장한 내용은 덮어씁니다.\n\n${scope}\n\n${restoreNotice(chosen)}정말 되돌릴까요?`)) return;
     setBusy("restore");
@@ -162,35 +344,29 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       if (!count) return;
       onRestored();
       showToast?.(`${count}개 자료를 ${snapLabel(snap)} 기준으로 함께 되돌렸습니다. 새로고침하면 반영됩니다.`,"success");
+      return true;
     } catch (error) {
       showToast?.(`복원 완료를 확인할 수 없습니다. ${error?.message || ""} 재시도 전에 최신 상태를 확인하세요.`,"error");
     } finally { setBusy(""); }
   };
-  return <div className="kd-snap">
-    <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 스냅샷 · 시각 기준 되돌리기</b><span>{WORK_YEAR}학년도와 공통 자료만 복원할 수 있습니다.</span>
-      <span>매일 한국 시각 12:00·18:00에 서버가 자동 저장합니다. 5분마다 확인하고 중단된 작업은 최대 2회 다시 시도합니다.</span>
-      <span>수동 저장을 포함해 최근 28회와 각 학년도 마지막 스냅샷 1회씩을 보관합니다. 학교 업무 자료만 복원할 수 있습니다. 계정·개인 자료·첨부 원본은 제외됩니다.</span></div>
-      <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy || active || !checkedAt}>{busy === "now" || active ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
-    {listError ? <p className="kd-bk-note" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 시도</button></p>
-      : !checkedAt || list == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 스냅샷 목록을 읽는 중…</p>
-      : <><SnapshotStatus list={list} run={run} checkedAt={checkedAt} onRefresh={load} busy={!!busy} />
-      {manual && <p className="kd-bk-note" role="status">{manual.unavailable ? "수동 스냅샷 상태를 읽지 못했습니다. 다시 조회해 주세요."
-        : active ? "수동 백업 중 · "+stageLabel(manual)+" · 화면을 닫아도 계속됩니다."
-        : manual.state === "complete" ? (list.some(s => s.id === manual.snapId && s.scheduled === false)
-          ? "수동 백업 완료 · "+when(manual.started)+(manual.cleanupWarning ? " · 이전 사본 정리 필요" : "")
-          : "마지막 수동 스냅샷이 현재 보관 목록에 없습니다.")
-        : "수동 백업 중단 · "+stageLabel(manual)+" · 다시 시도해 주세요."}</p>}
-      {list.length > 0 &&
-      <div className="kd-snap-body">
-        <div className="kd-snap-times" role="listbox" aria-label="스냅샷 시각">{list.map(s => <button key={s.id} type="button" data-kdn-bare role="option" disabled={!!busy} aria-selected={s.id === sel} className={s.id === sel ? "is-on" : ""} onClick={() => { setPick({}); setSel(s.id); }}><b>{snapLabel(s)}</b><small>{restorableKeys(s).length}개</small></button>)}</div>
-        {snap && <div className="kd-snap-keys">
-          <div className="bar"><label><input type="checkbox" disabled={!!busy || !snap.keys.length} checked={!!chosen.length && chosen.length === snap.keys.length} onChange={e => setPick(Object.fromEntries(snap.keys.map(k => [k.key, e.target.checked])))} /> 전체 선택</label><span>{chosen.length} / {snap.keys.length}개 선택</span>
-            <button type="button" data-kdn-bare className="pri" disabled={!chosen.length || !!busy} onClick={restore}>{busy === "restore" ? <Loader2 size={13} className="spin" /> : <RotateCcw size={13} />}{snapLabel(snap)} 기준으로 되돌리기</button></div>
-          <table><thead><tr><th /><th>자료</th><th>그때 저장된 시각</th><th>크기</th></tr></thead>
-            <tbody>{snap.keys.slice().sort((a, b) => labelOf(a.key).localeCompare(labelOf(b.key), "ko")).map(k => <tr key={k.key}><td><input type="checkbox" disabled={!!busy} checked={!!pick[k.key]} onChange={e => setPick(p => ({ ...p, [k.key]: e.target.checked }))} aria-label={`${labelOf(k.key)} 고르기`} /></td><td className="l"><b>{labelOf(k.key)}</b><details><summary>식별자</summary><small>{k.key}</small></details></td><td>{k.updatedAt ? when(k.updatedAt) : "-"}</td><td>{sizeOf(k.bytes || 0)}</td></tr>)}</tbody></table>
-        </div>}
-      </div>}</>}
-  </div>;
+  return <section className="snap-restore" aria-label="시점별 복원">
+    <div className="sr-head">
+      <h2><History size={20} aria-hidden="true" />시점별 복원</h2>
+      <div>
+        <button type="button" data-kdn-bare onClick={load} disabled={!!busy || (!listError && !checkedAt)}><RefreshCw size={15}/>{listError ? "다시 시도" : "다시 조회"}</button>
+        <button type="button" data-kdn-bare className="sr-camera" onClick={takeNow} disabled={!!busy || active || !checkedAt}>
+          {busy === "now" || active ? <Loader2 size={16} className="spin" /> : <Camera size={16} />}지금 스냅샷 찍기
+        </button>
+      </div>
+    </div>
+    {listError ? <p className="sr-empty" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다.</p>
+      : !checkedAt || list == null ? <p className="sr-empty" role="status"><Loader2 size={16} className="spin" />스냅샷 목록을 읽는 중…</p>
+      : <>
+        <SnapshotStatus list={list} run={run} checkedAt={checkedAt} manual={manual} active={active} />
+        {snap ? <SnapshotPicker key={sel} list={list} snap={snap} setSel={setSel} busy={busy} restore={restore}/>
+          : <p className="sr-empty" role="status">목록에 등록된 스냅샷이 없습니다.</p>}
+      </>}
+  </section>;
 }
 
 export default function AdminBackup({ showToast }) {
@@ -327,15 +503,6 @@ export default function AdminBackup({ showToast }) {
 }
 
 const BK_CSS = `
-.kd-snap-keys summary{font-size:12px;cursor:pointer;color:var(--kdn-muted,#5d6574)}
-.kd-snap{display:grid;gap:12px;padding:16px 18px;border:1px solid var(--kdn-line,#e5e8eb);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kd-snap-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.kd-snap-head>div{display:grid;gap:4px}.kd-snap-head b{display:flex;align-items:center;gap:6px;font-size:16px}.kd-snap-head span{font-size:13.5px;color:var(--kdn-muted,#6b7684)}
-.kd-snap-head button,.kd-snap-keys .bar button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#e5e8eb);background:var(--kdn-surface,#fff);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-.kd-snap-keys .bar button.pri{background:#d9561a;border-color:#d9561a;color:#fff}.kd-snap-keys .bar button:disabled,.kd-snap-head button:disabled{opacity:.5;cursor:default}
-.kd-snap-body{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px}@media (max-width:820px){.kd-snap-body{grid-template-columns:1fr}}
-.kd-snap-times{display:grid;gap:4px;align-content:start;max-height:420px;overflow:auto}.kd-snap-times button{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border:1px solid transparent;border-radius:10px;background:transparent;font:inherit;font-size:14px;cursor:pointer;text-align:left}.kd-snap-times button.is-on{border-color:#d9561a;background:color-mix(in srgb,#d9561a 8%,transparent)}.kd-snap-times small{font-size:12.5px;color:var(--kdn-muted,#6b7684)}
-.kd-snap-keys{display:grid;gap:10px;min-width:0;overflow:auto}.kd-snap-keys td.l{overflow-wrap:anywhere}.kd-snap-keys :is(th,td):last-child{white-space:nowrap}.kd-snap-keys :is(th,td):nth-child(3){word-break:keep-all}.kd-snap-keys .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.kd-snap-keys .bar span{font-size:13.5px;color:var(--kdn-muted,#6b7684);margin-right:auto}
-.kd-snap-keys table{width:100%;border-collapse:collapse;font-size:14px}.kd-snap-keys th,.kd-snap-keys td{border:1px solid var(--kdn-line,#e5e8eb);padding:7px 10px;text-align:center;font-variant-numeric:tabular-nums}.kd-snap-keys th{background:var(--kdn-surface-2,#f4f5f7);font-size:13px}.kd-snap-keys td.l{text-align:left}.kd-snap-keys td.l small{display:block;font-size:12px;color:var(--kdn-muted,#6b7684)}
 .kd-bk{display:grid;gap:14px}
 .kd-bk-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--kdn-line,#dfe2e8);border-radius:16px;background:var(--kdn-surface,#fff)}
 .kd-bk-head>div{display:grid;gap:4px;flex:1 1 320px}
@@ -365,12 +532,6 @@ const BK_CSS = `
   .kd-bk-list td.act button{margin:0!important;padding-inline:9px}
 }
 .kd-bk-note{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0;padding:14px;font-size:13px;color:var(--kdn-muted,#5d6574)}
-.kd-snap-status{display:grid;gap:4px;padding:11px 14px;border:1px solid var(--kdn-line,#bccfcb);border-radius:9px;background:var(--kdn-surface,#fff);font-variant-numeric:tabular-nums;word-break:keep-all}
-.kd-snap-status>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:15px}
-.kd-snap-status b{padding:3px 8px;border-radius:5px;background:#e5eff9;color:#234f7c;font-size:13px}
-.kd-snap-status b.warn{background:#ffebd6;color:#863709}
-.kd-snap-status span{font-size:13px;line-height:1.5;color:var(--kdn-muted,#52656c)}
-.kd-snap-status button,.kd-bk-note button{margin-left:auto;padding:5px 10px;border:1px solid var(--kdn-control-line,#b5c9c8);border-radius:6px;color:inherit;background:var(--kdn-surface,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.kd-bk-note button{margin-left:auto;padding:5px 10px;border:1px solid var(--kdn-control-line,#b5c9c8);border-radius:6px;color:inherit;background:var(--kdn-surface,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 @media (max-width:760px){.kd-bk-body{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:540px){.kd-snap{padding:12px}.kd-snap-keys th,.kd-snap-keys td{padding:7px 4px}.kd-snap-keys :is(th,td):nth-child(3){width:76px}}
 `;
