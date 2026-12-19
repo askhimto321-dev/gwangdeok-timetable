@@ -1,32 +1,41 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
+import { reportPhotos } from "./projectClient.js";
 import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
 import "./projectTools.css";
 
 const steps=[
-  ["apply","프로젝트 신청","유형 · 담당교사 · 학생"],
-  ["plan","계획서 입력","활동 계획 · 일정 검토"],
-  ["actual","보고서 입력","실제 활동 · 출결 · 결과"],
+  ["apply","프로젝트 신청","담당교사 · 학생 명단"],
+  ["plan","계획서 입력","활동 계획 · 반복 일정"],
+  ["actual","보고서 입력","출결 · 후기 · 사진"],
   ["results","결과 확인","학생 실적 · 교사 현황"],
 ];
-export function ProjectSteps({step,go,waiting,busy}) {
+export function ProjectSteps({project,step,go,waiting,busy}) {
+  const {id,status}=project;
+  const done=id && status!=="withdrawn" ? [
+    status!=="draft",
+    ["planned","reportSubmitted","reviewed","approved","reportReturned"].includes(status),
+    ["reportSubmitted","reviewed","approved"].includes(status),
+    status==="approved",
+  ] : [];
   return <nav className="vp-steps" aria-label="프로젝트 업무 단계">
-    {steps.map(([key,label,hint],i)=><button type="button" data-kdn-bare key={key} data-vp-guide={key} title={hint}
+    {steps.map(([key,label,hint],i)=><button type="button" data-kdn-bare key={key} data-vp-guide={key} data-complete={!!done[i]} title={hint}
       aria-current={step===key?"step":undefined} disabled={busy} onClick={()=>{if(step!==key)go(key);}}>
-      <span className="vp-index">{i+1}</span>
+      <span className="vp-index">{done[i]?<Check size={18} strokeWidth={2.6} aria-label="완료"/>:i+1}</span>
       <span className="vp-caption"><b>{label}{key==="results" && waiting>0 && <small>대기 {waiting}</small>}</b>
+        <span className="vp-stage-hint">{hint}</span>
       </span>
-      {i<steps.length-1 && <span className="vp-chevron" aria-hidden="true"/>}
+      {i<steps.length-1 && <ChevronRight className="vp-chevron" size={18} aria-hidden="true"/>}
     </button>)}
   </nav>;
 }
 
 const guideLines=[
-  ["apply","프로젝트를 신청하세요","프봉과 학주프 중 유형을 고르고 담당교사와 참여 학생을 등록합니다. 처음 추가한 학생이 대표입니다. 선택한 학생의 역할 칸에서 대표와 부대표를 바꿀 수 있습니다."],
+  ["apply","프로젝트를 신청하세요","유형과 담당교사를 고르세요. 참여 학생을 추가한 뒤 역할 칸에서 대표와 부대표를 정합니다."],
   ["create","새 프로젝트 만들기","‘새 신청’을 누르면 빈 신청서가 열립니다. 기존 신청은 목록에서 골라 이어서 작업하세요."],
-  ["plan","계획을 세우고 제출하세요","‘작성 예시’를 보며 목적과 운영 방법, 기대 효과를 적으세요. ‘반복 일정’에서 매주 또는 격주로 활동할 요일을 정하세요. 한 회차만 복사하려면 ‘행 복사’를 누르세요."],
-  ["actual","실제 활동을 기록하세요","계획 승인 후 일정을 불러와 실제 활동일과 시간으로 고치세요. 행을 복사해도 불참 명단은 복사되지 않으니 매 회차 출결을 확인하세요."],
+  ["plan","계획을 세우고 제출하세요","매주·격주는 ‘반복 일정’, 한 회차는 ‘행 복사’를 이용하세요. 빈 줄은 저장하지 않습니다."],
+  ["actual","실제 활동을 기록하세요","계획서 일정을 불러온 뒤 출결을 확인하세요. 활동 후기에는 사진을 6장까지 첨부할 수 있습니다."],
   ["results","검토와 실적 확인","학생별 봉사 인정 시간과 교사별 담당 건수를 확인합니다. 검토 담당자는 보완을 요청하거나 심의를 마친 프봉을 확정할 수 있습니다."],
   ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다."],
   ["output","작성한 문서 내려받기","저장한 문서를 선택해 한글이나 PDF로 받으세요. 프봉 확인서는 결과를 확정하면 받을 수 있습니다."],
@@ -46,7 +55,7 @@ export function ProjectTour({root,close,prepare}) {
   const [stops]=useState(()=>guideLines.flatMap(([key,title,body])=>{
     const el=root.current.querySelector('[data-vp-guide="'+key+'"]');
     if(!el || !el.getClientRects().length) return [];
-    return [{el,title,body:key==="apply"&&prepare?"이 화면은 2027학년도에 실제로 저장됩니다. 학생 명단이 없어도 담당교사와 프로젝트명을 정하면 신청과 계획을 초안으로 보관할 수 있습니다.":body}];
+    return [{el,title,body:key==="apply"&&prepare?"2027학년도에 실제 저장됩니다. 준비 초안은 2026 명단으로도 작성할 수 있습니다.":body}];
   }));
   const [index,setIndex]=useState(0);
   const [startY]=useState(()=>window.scrollY);
@@ -113,8 +122,22 @@ const groups=[["service","프로젝트 봉사활동","프봉"],["research","학�
 const templates=groups.flatMap(([type,,label])=>Object.keys(kinds).filter(k=>k!=="certificate"||type==="service")
   .map(kind=>({type,kind,id:type+"-"+kind,title:label+" "+kinds[kind]+" · 빈 양식"})));
 const formats=[["hwpx","한글",FileDown],["pdf","PDF",FileText],["print","인쇄",Printer]];
-export async function projectOutput(record,kind,format){
-  if(format==="print") return printProject(record,kind);
+export async function projectOutput(record,kind,format,{prepare=false}={}){
+  let popup;
+  if(kind==="report" && record.photoCount){
+    if(format==="print"){
+      popup=window.open("","_blank");
+      if(!popup) throw new Error("팝업을 허용한 뒤 다시 인쇄하세요.");
+      popup.opener=null;
+      popup.document.title="활동 사진 불러오는 중";
+      popup.document.body.textContent="인쇄할 사진을 불러오고 있습니다.";
+    }
+    try{
+      const photos=await reportPhotos(record,{prepare,preview:record.preview});
+      record={...record,photos};
+    }catch(e){ popup?.close();throw e; }
+  }
+  if(format==="print") return printProject(record,kind,popup);
   if(format==="pdf") return downloadProjectPdf(record,kind);
   return downloadProjectHwpx(record,kind);
 }
@@ -154,7 +177,7 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome}){
     setBusy(true);setMessage(null);
     try {
       const source=show ? blankProjectDocument(d.type,data.year) : {...d.record,preview};
-      await projectOutput(source,d.kind,format);
+      await projectOutput(source,d.kind,format,{prepare:data.prepare});
     } catch(e) {
       setMessage(<p className="vp-warn" role="alert">{e.message||"문서를 만들 수 없습니다."}</p>);
     } finally {setBusy(false);}

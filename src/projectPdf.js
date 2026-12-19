@@ -1,5 +1,6 @@
 // 프로젝트 표를 A4로 조판한다. 입력 내용이나 글꼴을 외부 서비스로 보내지 않는다.
 // PDF 연산자는 ASCII만 쓰고, 문서 글자는 글꼴의 문자 코드로만 참조한다.
+import { photoPages } from "./projectPhotoPages.js";
 const pageWidth=595.28, pageHeight=841.89, margin=45, bottom=785;
 const width=pageWidth-2*margin;
 const ink=".08 .17 .2", green=".07 .31 .27", rule=".57 .68 .66";
@@ -8,14 +9,35 @@ const hex=(n,length=2)=>n.toString(16).padStart(length,"0");
 const ref=id=>id+" 0 R";
 const stream=data=>`<< /Length ${data.length} >>\nstream\n${data}\nendstream`;
 
+// JPEG는 재압축 없이 이진 스트림으로 넣는다. 객체의 위치는 실제 바이트 수 기준이다.
+function jpegObject({dataUrl,width,height}) {
+  const bytes=Uint8Array.from(atob(dataUrl.split(",")[1]),c=>c.charCodeAt(0));
+  return [`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`,
+    bytes,"\nendstream"];
+}
 function pdfFile(objects) {
-  let pdf="%PDF-1.4\n", index="0000000000 65535 f \n";
+  const encoder=new TextEncoder(), parts=[];
+  let length=0,index="0000000000 65535 f \n";
+  function append(data) {
+    const bytes=typeof data==="string" ? encoder.encode(data) : data;
+    parts.push(bytes);
+    length+=bytes.length;
+  }
+  append("%PDF-1.4\n");
+  append(Uint8Array.of(37,226,227,207,211,10)); // PDF 이진 본문 표시
   objects.forEach((o,i)=>{
-    index+=String(pdf.length).padStart(10,"0")+" 00000 n \n";
-    pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n";
+    index+=String(length).padStart(10,"0")+" 00000 n \n";
+    append((i+1)+" 0 obj\n");
+    if(Array.isArray(o)) o.forEach(append);
+    else append(o);
+    append("\nendobj\n");
   });
   const count=objects.length+1;
-  return new TextEncoder().encode(pdf+`xref\n0 ${count}\n${index}trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`);
+  append(`xref\n0 ${count}\n${index}trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`);
+  const pdf=new Uint8Array(length);
+  let offset=0;
+  for(const part of parts) { pdf.set(part,offset); offset+=part.length; }
+  return pdf;
 }
 
 // 브라우저에서 사용한 글자만 고해상도 마스크로 그려 넣는다. 받는 기기의
@@ -116,8 +138,8 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
     page.push("<"+codes+"> Tj ET");
   }
   const bar=(top,height=0.5,color=rule)=>page.push(`${color} rg ${margin} ${num(pageHeight-top-height)} ${num(width)} ${height} re f`);
-  function newPage() {
-    page=[]; pages.push(page);
+  function newPage(photos=[]) {
+    page=[]; pages.push({commands:page,photos});
     bar(40,2,green);
     if(pages.length===1) {
       text(book.shape(doc.banner,true),pageWidth/2,63,9.5,.5,green);
@@ -237,17 +259,34 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
     if(y+16>bottom) newPage();
     text(line,margin+width,y+11,10,1); y+=16;
   }
-  pages.forEach((commands,i)=>{
+  let photoIndex=0;
+  for(const sheet of photoPages(doc.photos)) {
+    newPage(sheet);
+    label({label:"활동 사진"});
+    y+=6;
+    const gap=18, available=(bottom-y-gap*(sheet.length-1))/sheet.length;
+    sheet.forEach(({width:w,height:h,caption},i)=>{
+      const lines=wrap("사진 "+(++photoIndex)+(caption?"    "+caption:""),10,width,book);
+      const scale=Math.min(width/w,(available-lines.length*15-8)/h);
+      const iw=w*scale, ih=h*scale;
+      page.push(`q ${num(iw)} 0 0 ${num(ih)} ${num((pageWidth-iw)/2)} ${num(pageHeight-y-ih)} cm /Photo${i} Do Q`);
+      y+=ih+8;
+      for(const line of lines) { text(line,pageWidth/2,y+10,10,.5); y+=15; }
+      y+=gap;
+    });
+  }
+  pages.forEach(({commands},i)=>{
     page=commands;
     text(book.shape((i+1)+" / "+pages.length),pageWidth/2,812,8.5,.5,green);
   });
   const objects=["<< /Type /Catalog /Pages 2 0 R >>",""];
   const add=object=>objects.push(object);
-  const fonts=book.write(add);
-  const ids=pages.map(commands=>{
+  const fonts=ref(add(`<< ${book.write(add)} >>`));
+  const ids=pages.map(({commands,photos})=>{
+    const images=photos.map((photo,i)=>"/Photo"+i+" "+ref(add(jpegObject(photo)))).join(" ");
     const contents=add(stream(commands.join("\n")));
-    return ref(add(`<< /Type /Page /Parent 2 0 R /Contents ${ref(contents)} >>`));
+    return ref(add(`<< /Type /Page /Parent 2 0 R /Contents ${ref(contents)} /Resources << /Font ${fonts} /XObject << ${images} >> >> >>`));
   });
-  objects[1]=`<< /Type /Pages /Kids [${ids.join(" ")}] /Count ${pages.length} /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << ${fonts} >> >> >>`;
+  objects[1]=`<< /Type /Pages /Kids [${ids.join(" ")}] /Count ${pages.length} /MediaBox [0 0 ${pageWidth} ${pageHeight}] >>`;
   return pdfFile(objects);
 }

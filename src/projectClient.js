@@ -61,3 +61,18 @@ export function practice() {
     return {...projectView(state,ctx),preview:true};
   };
 }
+
+// 목록에는 장수만 담고, 보고서 열람·출력 시 저장된 버전의 사진만 가져온다.
+export async function reportPhotos(project,{prepare=false,preview=false}={}) {
+  const count=project.photoCount || 0;
+  if(!count) return [];
+  if(preview){
+    if(project.photos?.length===count)return project.photos;
+    throw new Error("연습 보고서의 사진을 확인하세요.");
+  }
+  const {id,revision}=project;
+  const result=await projectCall({op:"photos",id,revision},{prepare});
+  if(result.id!==id || result.revision!==revision || !Array.isArray(result.photos) || result.photos.length!==count)
+    throw new Error("보고서의 사진이 변경되었습니다. 새로고침 후 다시 확인하세요.");
+  return result.photos;
+}

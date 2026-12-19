@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { admin, HttpError, json, readJson } from "../lib/kdServer.mjs";
+import { admin, HttpError, json } from "../lib/kdServer.mjs";
 import { requireSession, sessionRoles } from "../lib/session.mjs";
 import { decodeStoredJson } from "../lib/kv.mjs";
 import { schoolStorageKey, schoolYearAt } from "../../src/yearScope.js";
 import { currentStudentAccounts } from "../../src/studentAccountYear.js";
 import { rosterName } from "../../src/studentYearLinks.js";
 import { defaultRules } from "../../src/projectRules.js";
-import { applyProjectAction, projectView } from "../../src/projectFlow.js";
+import { MAX_PHOTOS, normalizeProjectPhotos } from "../../src/projectPhotos.js";
+import { applyProjectAction, isProjectReviewer, projectView } from "../../src/projectFlow.js";
 
 const text = value => typeof value === "string" ? value.normalize("NFC").trim() : "";
 const valid = ok => { if (!ok) throw new HttpError(409,"프로젝트 자료 또는 학년도별 명단과 일정을 확인하세요."); };
@@ -79,6 +80,67 @@ function encoded(value) {
   return json;
 }
 
+// 사진과 본문은 각각 900 KiB 이내다. 길이 헤더가 없어도 실제 전송량으로 제한한다.
+async function projectRequest(req) {
+  if (req.method!=="POST") throw new HttpError(405,"POST만 받습니다.");
+  const max=2*1024*1024;
+  const tooLarge=()=>new HttpError(413,"보고서와 사진의 크기를 줄여 다시 시도하세요.");
+  if (Number(req.headers.get("content-length"))>max) throw tooLarge();
+  const chunks=[];
+  let size=0;
+  for await (const chunk of req.body ?? []) {
+    size+=chunk.byteLength;
+    if (size>max) throw tooLarge();
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks)));
+  } catch { throw new HttpError(400,"요청 형식이 올바르지 않습니다."); }
+}
+
+function projectRules(meta) {
+  const rules=meta.rulesRevision ? JSON.parse(meta.rules) : defaultRules();
+  valid(rules && typeof rules==="object" && !Array.isArray(rules));
+  valid(rules.reviewerIds==null || Array.isArray(rules.reviewerIds));
+  return rules;
+}
+
+function projectRecord(row,id,year) {
+  const p=JSON.parse(row.data().value);
+  valid(p.year===year && p.id===id && Number.isSafeInteger(p.revision) && p.revision>0);
+  // 목록에는 사진 파일과 설명이 들어가지 않는다. 첨부의 마지막 수정 버전만 남긴다.
+  valid(!Object.hasOwn(p,"photos"));
+  if (Object.hasOwn(p,"photoCount"))
+    valid(Number.isInteger(p.photoCount) && p.photoCount>=0 && p.photoCount<=MAX_PHOTOS);
+  if (p.photoCount)
+    valid(Number.isSafeInteger(p.photoRevision) && p.photoRevision>0 && p.photoRevision<=p.revision);
+  return p;
+}
+
+async function readPhotos(tx,root,p) {
+  if (!p.photoCount) return [];
+  const record=await tx.get(root.collection("photos").doc(p.id));
+  const saved=record.exists && JSON.parse(record.data().value);
+  if (!saved || saved.year!==p.year || saved.id!==p.id || saved.revision!==p.photoRevision ||
+      !Array.isArray(saved.photos) || saved.photos.length!==p.photoCount)
+    throw new HttpError(409,"보고서와 사진 정보가 일치하지 않습니다. 새로고침 후 다시 확인하세요.");
+  return normalizeProjectPhotos(saved.photos);
+}
+
+// 해당 보고서와 검토 권한만 조회한다. 권한이나 화면 버전이 다르면 파일도 읽지 않는다.
+async function photoView(tx,root,body,actor,year,prepare) {
+  const {id,revision}=body;
+  if (actor.student || typeof id!=="string" || !/^[a-zA-Z0-9_-]{1,90}$/.test(id)) throw denied();
+  const [parent,row]=await Promise.all([tx.get(root),tx.get(root.collection("projects").doc(id))]);
+  if (!parent.exists || !row.exists) throw denied();
+  const p=projectRecord(row,id,year), meta=parent.data();
+  valid(meta.year===year && Number.isSafeInteger(meta.rulesRevision) && meta.rulesRevision>=0);
+  const reviewer=isProjectReviewer({rules:projectRules(meta)},actor);
+  if (!reviewer && !(actor.teacher && actor.id===p.teacherId)) throw denied();
+  if (revision!==p.revision) throw new HttpError(409,"보고서가 수정되었습니다. 새로 조회한 뒤 사진을 확인하세요.");
+  return {ok:true,year,prepare,actor:{...actor,reviewer},id,revision,photos:await readPhotos(tx,root,p)};
+}
+
 export function projectsHandler({authenticate=requireSession,store=admin,clock=()=>new Date(),
   apply=applyProjectAction,view=projectView}={}) {
   return async req=>{
@@ -86,7 +148,7 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
       if (req.headers.get("origin") !== new URL(req.url).origin) throw denied();
       if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json")
         throw new HttpError(415,"JSON 요청만 받습니다.");
-      const body = await readJson(req);
+      const body = await projectRequest(req);
       const workYear = body?.workYear, prepareYear = body?.prepareYear;
       const checkYear = ()=>permittedYear(workYear,prepareYear,clock);
       checkYear();
@@ -108,6 +170,11 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
       const id = randomUUID();
       const result = await db.runTransaction(async tx=>{
         checkYear();
+        if (body.op==="photos") {
+          const result=await photoView(tx,root,body,actor,year,prepare);
+          checkYear();
+          return result;
+        }
         // 요청한 경우에만 구학년도 명단을 읽고, 저장 시 같은 트랜잭션에서 재확인한다.
         const priorList=(loadPrevious || checkPrevious)
           ? listRoster(await schoolData(db,tx,workYear,"kd_roster"),workYear) : null;
@@ -125,13 +192,8 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
         if (actor.student && !roster.some(r=>r.sid===actor.sid && r.name===actor.name)) throw denied();
         const events = calendar.events ?? [];
         valid(Array.isArray(events));
-        const projects = rows.docs.map(row=>{
-          const project = JSON.parse(row.data().value);
-          valid(project.year===year && project.id===row.id && Number.isSafeInteger(project.revision) && project.revision>0);
-          return project;
-        });
-        const rules = metadata.rulesRevision ? JSON.parse(metadata.rules) : defaultRules();
-        valid(rules && typeof rules === "object" && !Array.isArray(rules));
+        const projects = rows.docs.map(row=>projectRecord(row,row.id,year));
+        const rules = projectRules(metadata);
         const state = {year,projects,rules,rulesRevision:metadata.rulesRevision};
         const context = {year,prepare,actor,teachers,previousRoster:priorList?.roster,roster,rosterExcluded,events,now:new Date(clock()).toISOString(),id};
         checkYear();
@@ -145,6 +207,24 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
           const prior = projects.find(p=>p.id===next.savedId);
           valid(project && project.year===year && (prior || project.id===id) &&
             project.revision===(prior?.revision || 0)+1);
+          // 제출·검토 전 기존 첨부가 유실되지 않았는지 확인한다. 사진 변경은 보고서와
+          // 같은 트랜잭션에서만 수행하고 응답이나 목록 문서에 원본을 싣지 않는다.
+          if (prior?.photoCount && ["saveReport","submitReport","review","approve"].includes(body.op)) {
+            await readPhotos(tx,root,prior);
+            checkYear();
+          }
+          if (Object.hasOwn(project,"photos")) {
+            valid(["saveReport","submitReport"].includes(body.op) && project.photos.length===project.photoCount);
+            const ref=root.collection("photos").doc(project.id);
+            if (project.photoCount) {
+              project.photoRevision=project.revision;
+              tx.set(ref,{value:encoded({id:project.id,year,revision:project.revision,photos:project.photos})});
+            } else {
+              delete project.photoRevision;
+              if (prior?.photoCount) tx.delete(ref);
+            }
+            delete project.photos;
+          }
           tx.set(entries.doc(project.id),{value:encoded(project)});
         }
         tx.set(root,{year,revision:metadata.revision+1,count:next.projects.length,

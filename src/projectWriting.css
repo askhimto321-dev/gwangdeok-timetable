@@ -10,7 +10,10 @@
 .vp .vpw .vpf-description{border-block:1px solid var(--vp-line)}
 .vp .vpw .vpw-field{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:stretch}
 .vp .vpw .vpw-field+.vpw-field{border-top:1px solid var(--vp-line)}
-.vp .vpw .vpw-field label{font-weight:650;font-size:14px;padding-top:17px}
+.vp .vpw .vpw-field label{font-weight:650;font-size:14px}
+.vp .vpw .vpw-label{padding-top:16px;display:flex;flex-direction:column;gap:4px}
+.vp .vpw .vpw-label small{font-size:13px;color:var(--vp-muted)}
+.vp .vpw .vpw-field textarea[data-vp-field]{max-height:340px;scrollbar-width:thin}
 .vp .vpw .vpw-field textarea{
  margin:7px 0;min-height:58px;field-sizing:content;line-height:1.55;
  padding:7px 10px;font-weight:400;font-size:15px;overflow-wrap:anywhere
@@ -39,7 +42,7 @@
 
 @container project-writing (max-width: 740px) {
   .vp .vpw .vpw-field,.vp .vpw .vpf-description[data-examples=true] .vpw-field{grid-template-columns:1fr;gap:6px;padding:10px 0}
-  .vp .vpw .vpw-field label{padding-top:0}
+  .vp .vpw .vpw-label{padding-top:0;flex-direction:row;justify-content:space-between}
   .vp .vpw .vpw-field textarea{min-height:76px;margin:0}
   .vp .vpw .vpw-field .vpw-example{padding:8px 10px}
   .vp .vpw .vpw-field .vpw-example::before{content:"예시　";font-weight:700}

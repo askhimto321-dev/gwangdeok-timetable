@@ -1,3 +1,4 @@
+import { normalizeProjectPhotos } from "./projectPhotos.js";
 import { memberRole } from "./projectMembers.js";
 import { defaultRules, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
@@ -26,7 +27,7 @@ const text=(v,max)=>{
   return s;
 };
 const unique=values=>new Set(values).size===values.length;
-const reviewer=(state,actor)=>!actor.student && !!(actor.admin || actor.reviewer || (actor.teacher && state.rules.reviewerIds?.includes(actor.id)));
+export const isProjectReviewer=(state,actor)=>!actor.student && !!(actor.admin || actor.reviewer || (actor.teacher && state.rules.reviewerIds?.includes(actor.id)));
 const plans=["draft","applied","planReturned"], reports=["planned","reportReturned"];
 const moves={
   apply:[plans,"applied"], savePlan:[plans,"applied"], submitPlan:[plans,"planSubmitted"],
@@ -97,7 +98,7 @@ function slots(rows,actual) {
 }
 function setRules(state,ctx,body) {
   const {rules}=body;
-  ensure(reviewer(state,ctx.actor),"검토 담당자만 설정할 수 있습니다.");
+  ensure(isProjectReviewer(state,ctx.actor),"검토 담당자만 설정할 수 있습니다.");
   ensure(body.rulesRevision===state.rulesRevision,"다른 담당자가 설정을 변경했습니다. 새로고침해 주세요.");
   const issue=validateRules(rules,state.year)[0];
   ensure(!issue,issue);
@@ -124,7 +125,7 @@ export function applyProjectAction(state,ctx,body) {
   ensure(found || (!input.id && op==="apply" && ctx.id),"등록된 신청 내역을 찾지 못했습니다.");
   const p=found?{...found}:blankProject(state.year);
   ensure((input.revision??0)===p.revision,"다른 화면에서 수정했습니다. 새로 조회한 뒤 다시 확인하세요.");
-  const actor={...ctx.actor,reviewer:reviewer(state,ctx.actor)};
+  const actor={...ctx.actor,reviewer:isProjectReviewer(state,ctx.actor)};
   ensure(canAct(p,op,actor),"이 단계는 담당교사 또는 검토 담당자만 처리할 수 있습니다.");
   const context={...ctx,projects:state.projects,rules:state.rules};
   let field="apply";
@@ -155,7 +156,7 @@ export function applyProjectAction(state,ctx,body) {
     }
     const deputySid=text(input.deputySid ?? (hadPrevious!==!!previousMembers.length ? "" : p.deputySid),5);
     // 학생이 바뀌어도 기존 보고서가 새 학번에 자동 연결되지 않도록 한다.
-    if(found && (p.actual.length || p.result || p.reflection || Object.keys(p.observations).length))
+    if(found && (p.actual.length || p.result || p.reflection || p.photoCount || Object.keys(p.observations).length))
       ensure(p.type===input.type && p.teacherId===t.id && (p.deputySid||"")===deputySid && JSON.stringify(members)===JSON.stringify(p.members),"보고서 작성 후에는 참여자·유형·담당교사를 교체할 수 없습니다.");
     if(previousMembers.length) p.previousMembers=previousMembers;
     else delete p.previousMembers;
@@ -169,6 +170,11 @@ export function applyProjectAction(state,ctx,body) {
     const observations={};
     for (const {sid} of p.members) if (input.observations?.[sid]) observations[sid]=text(input.observations[sid],1500);
     Object.assign(p,{result:text(input.result,3000),reflection:text(input.reflection,3000),observations,actual:slots(input.actual,true)});
+    // 이전 화면이 사진 없이 보고서를 보내도 저장된 첨부를 유지한다. []만 전체 제거다.
+    if (Object.hasOwn(input,"photos")) {
+      p.photos=normalizeProjectPhotos(input.photos);
+      p.photoCount=p.photos.length;
+    }
     field="actual";
   } else if (op==="acceptPlan") field="plan";
   else if (["review","approve"].includes(op)) field="actual";
@@ -196,7 +202,7 @@ export function applyProjectAction(state,ctx,body) {
 }
 
 export function projectView(state,ctx) {
-  const actor={...ctx.actor,reviewer:reviewer(state,ctx.actor)};
+  const actor={...ctx.actor,reviewer:isProjectReviewer(state,ctx.actor)};
   const year=state.year;
   const base={ok:true,actor,year,today:today(ctx),prepare:!!ctx.prepare};
   const ordered=[...state.projects].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));

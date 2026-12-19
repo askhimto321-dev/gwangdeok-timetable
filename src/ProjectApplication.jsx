@@ -1,5 +1,5 @@
 import React,{useId,useState} from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search, Users, ClipboardList, BookOpen, HandHeart, Microscope, FolderInput } from "lucide-react";
 import { memberRole,setMemberRole,toggleMember } from "./projectMembers.js";
 import { projectCall } from "./projectClient.js";
 import { typeLabels } from "./projectFlow.js";
@@ -65,19 +65,19 @@ function Participants({data,project:p,locked,change,original}){
   }
   return <section className="vp-card" data-vp-guide="members">
     <div className="vp-head">
-      <h3>참여 학생 <span className="vpa-count" aria-live="polite">{members.length}명</span></h3>
-      {editing && !!members.length && <span className="vp-note">역할 칸에서 대표와 부대표를 지정하세요.</span>}
+      <h3><Users size={18}/>참여 학생 <span className="vpa-count" aria-live="polite">{members.length}명</span></h3>
+      {editing && !!members.length && <span className="vp-note">역할 선택 · 대표 1명, 부대표 최대 1명</span>}
     </div>
     {(canLoad || isPrevious || oldList.length>0) && <div className="vpa-source">
       <b>{source}학년도 명단</b>
       {canLoad && (!isPrevious || !prior) && <button type="button" data-kdn-bare className="vp-btn small"
         disabled={loading || !!p.members.length} onClick={loadPrevious}>
-        {loading?"불러오는 중…":"2026 명단 불러오기"}</button>}
-      {isPrevious && !locked && <button type="button" data-kdn-bare className="vp-btn small" disabled={loading || !data.roster.length} onClick={useCurrent}>
+        <FolderInput size={16}/>{loading?"불러오는 중…":"2026 명단 불러오기"}</button>}
+      {isPrevious && !locked && <button type="button" data-kdn-bare className="vp-btn small" data-vp-convert disabled={loading || !data.roster.length} onClick={useCurrent}>
         2027 명단으로 전환</button>}
-      {isPrevious && <span>구학번은 초안에만 저장됩니다. 제출 전 2027학년도로 전환하세요.</span>}
-      {canLoad && p.members.length>0 && <span>새 명단을 모두 제외한 뒤 이전 명단을 불러올 수 있습니다.</span>}
-      {isPrevious && !prior && !locked && canLoad && <span>학생을 추가하려면 명단을 다시 불러오세요.</span>}
+      {isPrevious && <span>{data.roster.length?"2026학번은 초안에만 사용":"2027 명단 등록 대기 중"}</span>}
+      {canLoad && p.members.length>0 && <span>2027 학생을 모두 제외하면 2026 명단 선택 가능</span>}
+      {isPrevious && !prior && !locked && canLoad && <span>추가하려면 명단 불러오기</span>}
       {!isPrevious && oldList.length>0 && <div className="vpa-prior">
         <strong>기존 신청 명단</strong>{oldList.map(m=><span key={m.sid}>{m.sid} {m.name} · {memberRole(original,m)}</span>)}
       </div>}
@@ -87,8 +87,8 @@ function Participants({data,project:p,locked,change,original}){
     {empty ?
       <div className="vpa-row vpa-empty">
         <strong>학교 명단</strong>
-        <div>{isPrevious?<p>불러올 수 있는 2026학년도 학생이 없습니다.</p>:canDraft?<><b>신청서와 계획서는 초안으로 저장할 수 있습니다.</b>
-          <p>{data.year}학년도 명단이 등록되면 참여 학생을 추가한 뒤 계획서를 제출하세요.</p></>:
+        <div>{isPrevious?<p>불러올 수 있는 2026학년도 학생이 없습니다.</p>:canDraft?<><b>신청·계획 초안 저장 가능</b>
+          <p>제출 전 {data.year}학번 확인 필요</p></>:
           <p>{data.year}학년도 학생 명단이 없습니다. {!locked && "학교 명단을 등록한 뒤 참여 학생을 선택하세요."}</p>}</div>
       </div> :
       <div className={"vp-members"+(!editing?" locked":isPrevious && !prior?" reference":"")}>
@@ -134,15 +134,15 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
   const [guide,setGuide]=useState(false);
   const guideId=useId();
   const change=patch=>onChange({...p,...patch});
-  const locked=readOnly || !!(p.actual.length || p.result || p.reflection || Object.keys(p.observations).length);
+  const locked=readOnly || !!(p.actual.length || p.photoCount || p.result || p.reflection || Object.keys(p.observations).length);
   const service=p.type==="service";
   return <div className="vp-stack vpa">
     <section className="vp-card" data-vp-guide="application">
       <div className="vp-head">
-        <h3>신청 정보</h3>
+        <h3><ClipboardList size={18}/>신청 정보</h3>
         <button type="button" data-kdn-bare className="vpp-guide-btn" aria-expanded={guide}
           aria-controls={guide?guideId:undefined} title="프로젝트명 예시와 기재 안내" onClick={()=>setGuide(v=>!v)}>
-          작성 예시<ChevronDown size={16} aria-hidden="true"/>
+          <BookOpen size={16}/>작성 예시<ChevronDown size={16} aria-hidden="true"/>
         </button>
       </div>
       {guide && <ApplicationGuide id={guideId} service={service}/>}
@@ -151,11 +151,11 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
         <div>
           <div className="vp-type" role="group" aria-label="프로젝트 유형">
             {Object.entries(typeLabels).map(([k,name])=>
-              <button key={k} type="button" data-kdn-bare disabled={locked} aria-pressed={p.type===k} onClick={()=>{if(p.type!==k) change({type:k});}}>{name}</button>)}
+              <button key={k} type="button" data-kdn-bare disabled={locked} aria-pressed={p.type===k} onClick={()=>{if(p.type!==k) change({type:k});}}>{k==="service"?<HandHeart size={18}/>:<Microscope size={18}/>}{name}</button>)}
           </div>
           <p className="vpa-rules">
             <b>{service?"봉사시간 인정":"봉사시간 미인정"}</b>
-            <span>{service?"자율·자치 및 진로활동 특기사항 기재 제외":"자율·자치 또는 진로활동 특기사항 기재"}</span>
+            <span>{service?"자율·자치 / 진로 특기사항 제외":"자율·자치 또는 진로 특기사항 기재"}</span>
             <span>{service?"행발에 활동명 기재 가능":"행발 반영 가능"}</span>
           </p>
         </div>
@@ -171,7 +171,7 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
           }}><option value="">교사 선택</option>{data.teachers.map(t=><option key={t.id} value={t.id}>{t.name}{t.id===data.actor.id?" (나)":""}{data.teachers.some(x=>x.id!==t.id && x.name===t.name)?" · "+t.id:""}</option>)}</select>
         </label>
       </div>
-      {locked && !readOnly && <p className="vp-warn">보고서 작성 후에는 유형, 명단, 담당교사를 바꿀 수 없습니다. 잘못 등록했다면 신청을 철회하고 다시 신청하세요.</p>}
+      {locked && !readOnly && <p className="vp-warn">보고서 작성 후 유형·명단·담당교사 변경 불가</p>}
     </section>
     <Participants data={data} project={p} locked={locked} change={change} original={data.projects.find(q=>q.id===p.id)}/>
   </div>;

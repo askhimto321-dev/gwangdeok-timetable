@@ -1,4 +1,5 @@
 import { escXml, unzip, zipStored } from "./addPlanHwpx.js";
+import { photoPages } from "./projectPhotoPages.js";
 
 // 기존 한글 문서에서 판형, 글꼴 및 표 서식만 사용한다. 본문과 파일 속성, 미리보기는 새로 만든다.
 const required = value => {
@@ -35,6 +36,9 @@ function styles(xml) {
       .replace(/<hh:fontRef [^>]+>/,tag=>tag.replace(/"\d+"/g,'"0"'));
   }).replace(/<hh:borderFill id="(4|12)"[\s\S]*?<\/hh:borderFill>/g,m=>
     m.replaceAll('color="#000000"','color="#88A49F"').replace(/faceColor="[^"]+"/,'faceColor="#E4F2ED"'))
+    // 긴 소감은 쪽 경계에서 이어 쓰되 문단의 첫 줄·마지막 줄만 홀로 남기지 않는다.
+    .replace(/<hh:paraPr id="0"[\s\S]*?<\/hh:paraPr>/,m=>
+      m.replace('widowOrphan="0"','widowOrphan="1"').replaceAll('"KEEP_WORD"','"BREAK_WORD"'))
     .replace(/<hh:paraPr id="(20|25|28)"[\s\S]*?<\/hh:paraPr>/g,(m,id)=>{
       // 원본의 내어쓰기와 글머리표는 쓰지 않는다. 서명일과 서명란은 함께 넘긴다.
       m = m.replace('keepWithNext="0"','keepWithNext="1"')
@@ -49,12 +53,63 @@ function styles(xml) {
     });
 }
 
-function section(xml,doc) {
+// 사진과 설명은 한 쌍으로 넘긴다. 마지막 서명은 다음 쪽의 사진 제목에 딸려가지 않게 한다.
+function photoStyles(xml) {
+  const first = Number(required(xml.match(/<hh:paraProperties itemCnt="(\d+)"/)?.[1]));
+  const centered = required(xml.match(/<hh:paraPr id="21"[\s\S]*?<\/hh:paraPr>/)?.[0]);
+  const right = required(xml.match(/<hh:paraPr id="20"[\s\S]*?<\/hh:paraPr>/)?.[0]);
+  const image = centered.replace('id="21"',`id="${first}"`).replace('keepWithNext="0"','keepWithNext="1"')
+    .replaceAll('type="PERCENT" value="150"','type="PERCENT" value="100"');
+  const caption = centered.replace('id="21"',`id="${first+1}"`).replace('keepLines="0"','keepLines="1"')
+    .replaceAll('"KEEP_WORD"','"BREAK_WORD"')
+    .replace(/<hp:(case|default)\b[\s\S]*?<\/hp:\1>/g,(part,tag)=>{
+      const scale = tag==="default" ? 2 : 1;
+      return part.replace('<hc:prev value="0"',`<hc:prev value="${scale*500}"`)
+        .replace('<hc:next value="0"',`<hc:next value="${scale*1200}"`);
+    });
+  const signature = right.replace('id="20"',`id="${first+2}"`).replace('keepWithNext="1"','keepWithNext="0"');
+  return {image:first,caption:first+1,signature:first+2,
+    xml:xml.replace(/<hh:paraProperties itemCnt="\d+"/,`<hh:paraProperties itemCnt="${first+3}"`)
+      .replace("</hh:paraProperties>",()=>image+caption+signature+"</hh:paraProperties>")};
+}
+
+function photoBytes(photo) {
+  const prefix = "data:image/jpeg;base64,";
+  const valid = Number.isSafeInteger(photo.width) && photo.width>0 && Number.isSafeInteger(photo.height) && photo.height>0;
+  if (valid && photo.dataUrl?.startsWith(prefix)) {
+    const bytes = Uint8Array.from(atob(photo.dataUrl.slice(prefix.length)),ch=>ch.charCodeAt(0));
+    if (bytes[0]===255 && bytes[1]===216 && bytes[2]===255 && bytes.at(-2)===255 && bytes.at(-1)===217) return bytes;
+  }
+  throw new Error("활동 사진을 불러오지 못했습니다. 보고서의 사진을 확인하세요.");
+}
+
+function picture(photo,index,id,paired) {
+  // A4 본문에서 제목, 설명(80자), 위아래 간격을 뺀 영역에 원본 비율로 맞춘다.
+  const scale = Math.min((bodyWidth-500)/photo.width, (paired?28000:59500)/photo.height);
+  const w = Math.max(1,Math.round(photo.width*scale)), h = Math.max(1,Math.round(photo.height*scale));
+  // 자르기 좌표는 표시 크기가 아닌 원본 96 dpi 기준 한글 단위이다.
+  const sourceW = photo.width*75, sourceH = photo.height*75;
+  const identity = 'e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"';
+  const margin = 'left="0" right="0" top="0" bottom="0"';
+  return `<hp:pic id="${id}" zOrder="${id}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${id}" reverse="0">`+
+    `<hp:offset x="0" y="0"/><hp:orgSz width="${w}" height="${h}"/><hp:curSz width="${w}" height="${h}"/>`+
+    `<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${Math.floor(w/2)}" centerY="${Math.floor(h/2)}" rotateimage="0"/>`+
+    `<hp:renderingInfo><hc:transMatrix ${identity}/><hc:scaMatrix ${identity}/><hc:rotMatrix ${identity}/></hp:renderingInfo>`+
+    `<hc:img binaryItemIDRef="image${index}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>`+
+    `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${w}" y="0"/><hc:pt2 x="${w}" y="${h}"/><hc:pt3 x="0" y="${h}"/></hp:imgRect>`+
+    `<hp:imgClip left="0" right="${sourceW}" top="0" bottom="${sourceH}"/><hp:inMargin ${margin}/>`+
+    `<hp:imgDim dimwidth="${sourceW}" dimheight="${sourceH}"/><hp:effects/>`+
+    `<hp:sz width="${w}" widthRelTo="ABSOLUTE" height="${h}" heightRelTo="ABSOLUTE" protect="0"/>`+
+    '<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="CENTER" vertOffset="0" horzOffset="0"/>'+
+    `<hp:outMargin ${margin}/></hp:pic><hp:t/>`;
+}
+
+function section(xml,doc,format) {
   const prefix = required(xml.match(/^[\s\S]*?<hs:sec\b[^>]*>/)?.[0]);
   const layout = required(xml.match(/<hp:secPr\b[\s\S]*?<\/hp:secPr><hp:ctrl><hp:colPr\b[^>]*\/><\/hp:ctrl>/)?.[0])
     .replace(/<hp:margin [^>]+\/>/,'<hp:margin header="0" footer="0" gutter="0" left="4535" right="4535" top="4252" bottom="4252"/>');
   let nextId = 1;
-  const paragraph = (content,para) => `<hp:p id="${nextId++}" paraPrIDRef="${para}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">${content}</hp:p>`;
+  const paragraph = (content,para,pageBreak=0) => `<hp:p id="${nextId++}" paraPrIDRef="${para}" styleIDRef="0" pageBreak="${pageBreak}" columnBreak="0" merged="0">${content}</hp:p>`;
   const run = (content,font) => `<hp:run charPrIDRef="${font}">${content}</hp:run>`;
   const text = (value,font=1,para=0) => value.split("\n").map(line=>
     paragraph(run("<hp:t>"+escXml(line)+"</hp:t>",font),para)).join("");
@@ -91,7 +146,16 @@ function section(xml,doc) {
   }
   body.push(text("",2,11));
   if (doc.notice) body.push(text(doc.notice,1,20));
-  body.push(text("20       년      월      일",1,20),text(doc.sign,1,20));
+  body.push(text("20       년      월      일",1,20),text(doc.sign,1,format.signature??20));
+  let index = 0;
+  for (const page of photoPages(doc.photos||[])) {
+    body.push(paragraph(run("<hp:t>활동 사진</hp:t>",19),25,1));
+    for (const photo of page) {
+      const label = "사진 "+(++index)+(photo.caption ? "    "+photo.caption : "");
+      body.push(paragraph(run(picture(photo,index,nextId++,page.length>1),1),format.image),
+        text(label,26,format.caption));
+    }
+  }
   return prefix+body.join("")+"</hs:sec>";
 }
 
@@ -99,15 +163,24 @@ export async function buildProjectHwpx(template,doc) {
   const files = new Map((await unzip(template)).map(f=>[f.name,f.bytes]));
   const decode = name => new TextDecoder().decode(required(files.get(name)));
   const encode = text => new TextEncoder().encode(text);
-  const manifest = decode("Contents/content.hpf");
+  let manifest = decode("Contents/content.hpf");
   required(manifest.includes("<opf:metadata>") && manifest.includes("</opf:metadata>"));
+  const images = (doc.photos||[]).map((photo,i)=>({name:`BinData/image${i+1}.jpg`,bytes:photoBytes(photo)}));
+  const header = styles(decode("Contents/header.xml"));
+  const format = images.length ? photoStyles(header) : {xml:header};
+  if (images.length) {
+    required(manifest.includes("</opf:manifest>"));
+    const items = images.map(({name},i)=>`<opf:item id="image${i+1}" href="${name}" media-type="image/jpeg" isEmbeded="1"/>`);
+    manifest = manifest.replace("</opf:manifest>",items.join("")+"</opf:manifest>");
+  }
   const keep = ["mimetype","version.xml","settings.xml","META-INF/container.rdf","META-INF/container.xml","META-INF/manifest.xml"];
   return zipStored([
     ...keep.map(name=>({name,bytes:required(files.get(name))})),
     {name:"Contents/content.hpf",bytes:encode(manifest.replace(/<opf:metadata>[\s\S]*?<\/opf:metadata>/,
       ()=>"<opf:metadata><opf:title>"+escXml(doc.title)+"</opf:title><opf:language>ko</opf:language></opf:metadata>"))},
-    {name:"Contents/header.xml",bytes:encode(styles(decode("Contents/header.xml")))},
-    {name:"Contents/section0.xml",bytes:encode(section(decode("Contents/section0.xml"),doc))},
+    {name:"Contents/header.xml",bytes:encode(format.xml)},
+    {name:"Contents/section0.xml",bytes:encode(section(decode("Contents/section0.xml"),doc,format))},
+    ...images,
     {name:"Preview/PrvText.txt",bytes:encode(doc.banner+"\n"+doc.title)},
   ]);
 }

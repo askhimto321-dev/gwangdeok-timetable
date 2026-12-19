@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, Copy, Plus, Repeat, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, CalendarCheck, FileInput, ChevronDown, CalendarPlus, Settings2, Copy, Plus, Repeat, Trash2 } from "lucide-react";
 import { slotMinutes, validateSlots } from "./projectRules.js";
 import { activeSessionRows, appendSessions, copySessionRow, emptySession, hasSessionData, initialSessionRows, MAX_SESSIONS } from "./projectSessionRows.js";
 import { PlanOverview, ReportOverview } from "./ProjectWriting.jsx";
@@ -21,7 +21,7 @@ const differences = (slot, plan) => {
   return changes.join(" · ");
 };
 
-export default function ProjectForms({data,project,field,onChange,readOnly=false}) {
+export default function ProjectForms({data,project,field,onChange,readOnly=false,photoState,showSettings}) {
   const [attendance,setAttendance] = useState(null);
   const [copied,setCopied] = useState(null);
   const list = useRef(null);
@@ -32,6 +32,7 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const example = research ? "환기 전후 이산화탄소 농도 비교" : "책 빌리는 순서를 그림으로 정리";
   const copyHint = "시간·장소·활동 내용을 복사합니다. 날짜"+(report ? "와 불참 학생은" : "는")+" 다시 선택하세요.";
   const slots = project[field] || [];
+  const [showRules,setShowRules]=useState(false);
   const [weekly,setWeekly]=useState(false);
   // 회차 입력 순서와 행의 위치를 분리한다. 중간 줄을 먼저 입력해도 커서가 이동하지 않는다.
   const [layout,setLayout]=useState(()=>initialSessionRows(project,field,readOnly).map((_,i)=>({
@@ -128,31 +129,41 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
     <section className="vp-card" data-vp-sessions>
       <div className="vp-head">
         <div className="vpf-caption">
-          <h3>{report ? "실제 활동 내역" : "회차별 활동 계획"}</h3>
+          <h3><CalendarDays size={18}/>{report ? "실제 활동 내역" : "회차별 활동 계획"}</h3>
           <strong aria-live="polite">{accepted.length}회 · {duration(total)}</strong>
           {rejected>0 && <span className="vpf-excluded">합계 제외 {rejected}회</span>}
           {dates.length>0 && <span className="vpf-range">{short(dates[0])}{dates.length>1 && " – "+short(dates.at(-1))}</span>}
         </div>
         {!readOnly && <div className="vp-actions vpf-add">
+          <button type="button" data-kdn-bare className={"vp-btn vpf-rules"+(!data.events?.length?" limited":"")}
+            aria-expanded={showRules} aria-controls={uid+"-checks"} onClick={()=>setShowRules(!showRules)}>
+            <CalendarCheck size={16}/>{data.events?.length?"일정 점검 기준":"학사일정 미등록"}<ChevronDown size={14}/></button>
           {!report && <button type="button" data-kdn-bare className="vp-btn vpf-repeat"
             aria-expanded={weekly} aria-controls={weekly?uid+"-weekly":undefined}
             disabled={limit && !weekly} onClick={()=>setWeekly(!weekly)}>
             <Repeat size={15} aria-hidden="true"/>반복 일정</button>}
-          {report && plan.length>0 && <button data-kdn-bare className="vp-btn" type="button" onClick={copyPlan}>
-            계획서 일정 불러오기</button>}
+          {report && plan.length>0 && <button data-kdn-bare className="vp-btn vpf-from-plan" type="button" onClick={copyPlan}>
+            <FileInput size={16}/>계획서 일정 불러오기</button>}
           {nextDate && nextDate<=lastDate && !limit && <button data-kdn-bare type="button" className="vp-btn" onClick={()=>add(true)}
-            title="마지막 회차의 시간과 장소를 복사합니다.">한 주 뒤 추가</button>}
+            title="마지막 회차의 시간과 장소를 복사합니다."><CalendarPlus size={15}/>한 주 뒤 추가</button>}
           <button data-kdn-bare type="button" className="vp-btn vpf-new" disabled={limit} onClick={()=>add(false)}>
             <Plus size={15} aria-hidden="true"/>{limit ? "최대 "+MAX_SESSIONS+"회" : "회차 추가"}</button>
         </div>}
       </div>
+      {!readOnly && <div className="vpf-rules-body" id={uid+"-checks"} hidden={!showRules}>
+        <dl>
+          <dt>자동 대조</dt><dd>공휴일 · 수업 시간 · 중복 날짜와 시간</dd>
+          <dt>학교 일정</dt><dd>{data.events?.length?"등록한 휴교일과 휴업일":"미등록 · 휴교일과 휴업일을 따로 확인하세요."}</dd>
+          <dt>등록한 제한 시간</dt><dd>교직원회의 · 보충 · 공동교육과정 · 복무 · 다른 평가 활동</dd>
+          {research && <><dt>학주프</dt><dd>점심시간 제외 · 1시간 단위</dd></>}
+        </dl>
+        {showSettings && <button type="button" className="vp-btn small" data-kdn-bare onClick={showSettings}><Settings2 size={16}/>일정 설정</button>}
+      </div>}
       {weekly && !report && !readOnly && <ProjectWeekly id={uid+"-weekly"}
         {...{data,project,nextDate,last,lastDate}} onAdd={addWeekly} onCancel={()=>setWeekly(false)}/>}
-      {!report && !weekly && rows.length>slots.length && <p className="vpf-hint">
-        같은 요일에는 ‘반복 일정’으로 한 번에 입력하세요. 빈 줄은 제외하고 작성한 순서대로 저장합니다.
-      </p>}
+      {research && !readOnly && !showRules && <p className="vpf-hint">학주프 · 점심시간 제외 · 1시간 단위</p>}
       {!rows.length ? <p className="vpf-empty">{readOnly ? "등록한 일정이 없습니다." :
-        report && plan.length ? "계획서에서 일정을 불러오거나 실제 회차를 추가하세요." : "첫 회차를 추가해 활동 날짜와 시간을 입력하세요."}</p> :
+        report && plan.length ? "계획서 "+plan.length+"회 불러오기 가능" : "등록한 회차가 없습니다."}</p> :
       <div ref={list} className="vpf-grid">
         <div className="vpf-labels" aria-hidden="true">
           <span>회차</span><span>날짜</span><span>시작</span><span>종료</span><span>시간</span>
@@ -200,7 +211,7 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
                 <input {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : research ? "예) 교실" : "예) 도서관"}/></label>
               <label className="vpf-content"><span className="vpf-mobile">활동 내용</span>
                 <textarea rows={1} {...props("content","활동 내용")} maxLength={1500} placeholder={readOnly ? "미작성" : "예) "+example}/></label>
-              {report && <button data-kdn-bare type="button" className="vp-btn small vpf-attendance" aria-controls={expanded ? panel : undefined} aria-expanded={expanded}
+              {report && <button data-kdn-bare type="button" className="vp-btn small vpf-attendance" data-partial={absent.length>0} aria-controls={expanded ? panel : undefined} aria-expanded={expanded}
                 aria-label={n+" 참여 인원 "+(members.length-absent.length)+"명, 불참자 "+(readOnly ? "보기" : "선택")}
                 onClick={()=>setAttendance(expanded ? null : i)}>
                 <span className="vpf-mobile">참여</span>{members.length-absent.length}/{members.length}
@@ -222,7 +233,7 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
                   {m.sid} {m.name}</label>)}
             </div>}
             {(change || names.length>0) && <div className="vpf-change">
-              {change && <span>{change}</span>}{names.length>0 && <span>불참 {names.join(", ")}</span>}
+              {change && <span>{change}</span>}{names.length>0 && <span className="vpf-missed">불참 {names.join(", ")}</span>}
             </div>}
             {errors.length>0 && <div className="vpf-status" id={errId}>
               {messages.map(issue=><p key={issue.code} className="vpf-error">
@@ -236,14 +247,7 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
         })}
       </div>}
       {missing.length>0 && <p className="vp-note vpf-missing">계획에만 있는 날짜 · {missing.map(p=>short(p.date)).join(", ")}</p>}
-      {!readOnly && <div className="vpf-foot">
-        {research && <span>학주프는 점심시간을 피해 1시간 단위로 입력하세요.</span>}
-        <details>
-          <summary>일정 점검 기준</summary>
-          <p>휴일·수업 시간과 중복 일정을 확인합니다. 회의·보충·공동교육과정·복무·다른 평가 활동은 등록된 제한 시간만 대조합니다.</p>
-        </details>
-      </div>}
     </section>
-    {report && <ReportOverview {...{project,accepted,readOnly,update,duration}}/>}
+    {report && <ReportOverview {...{project,accepted,readOnly,update,duration,photoState}}/>}
   </div>;
 }

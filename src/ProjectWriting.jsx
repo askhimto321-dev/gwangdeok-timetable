@@ -1,5 +1,6 @@
 import React, { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import ProjectPhotoEditor from "./ProjectPhotoEditor.jsx";
+import { ChevronDown, BookOpen, Camera, NotebookPen, Users } from "lucide-react";
 import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectWriting.css";
@@ -43,7 +44,7 @@ const guides = {
 function ExampleButton({type, open, toggle, controls, children}) {
   return <button type="button" data-kdn-bare className={"vpp-guide-btn "+type}
     aria-expanded={open} aria-controls={controls} onClick={toggle}>
-    {children}<ChevronDown size={16} aria-hidden="true"/>
+    <BookOpen size={16}/>{children}<ChevronDown size={16} aria-hidden="true"/>
   </button>;
 }
 
@@ -56,7 +57,7 @@ function Overview({project, readOnly, update, report=false}) {
   const samples = [id+"-title", ...fields.map(([key])=>id+"-"+key+"-example"), id+"-activity"];
   return <section className={"vp-card vpw "+project.type}>
     <div className="vp-head">
-      <h3>{report ? "운영 보고서" : "계획서 개요"}</h3>
+      <h3><NotebookPen size={18}/>{report ? "활동 후기" : "계획서 개요"}</h3>
       {!readOnly && <ExampleButton type={project.type} open={open} controls={samples.join(" ")}
         toggle={()=>setExpanded(!open)}>작성 예시</ExampleButton>}
     </div>
@@ -68,8 +69,9 @@ function Overview({project, readOnly, update, report=false}) {
         const [hint,example] = guide[key];
         const input = id+"-"+key;
         return <div key={key} className="vpw-field">
-          <label htmlFor={input}>{label}</label>
-          <textarea id={input} rows={2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
+          <div className="vpw-label"><label htmlFor={input}>{label}</label>
+            {report && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
+          <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
             aria-describedby={open ? input+"-example" : undefined}
             value={project[key] || ""} placeholder={readOnly ? "미작성" : hint}
             onChange={e=>update({[key]:e.target.value})}/>
@@ -89,7 +91,7 @@ function Participation({project, accepted, readOnly, update, duration}) {
   const id = useId();
   return <section className={"vp-card vpw "+type}>
     <div className="vp-head">
-      <h3>학생별 참여 내역</h3>
+      <h3><Users size={18}/>학생별 참여 내역</h3>
       {!readOnly && <ExampleButton type={type} open={open} controls={id} toggle={()=>setOpen(!open)}>
         관찰 예시
       </ExampleButton>}
@@ -123,8 +125,20 @@ export function PlanOverview(props) {
 }
 
 export function ReportOverview(props) {
+  const {project,update,readOnly,photoState={}}=props;
   return <>
     <Overview {...props} report/>
+    {(!readOnly || project.photoCount>0 || project.photos?.length>0) && <section data-vp-photos tabIndex={-1}>
+      {photoState.awaiting ?
+        <div className="vp-head">
+          <h3><Camera size={18}/>활동 사진 {project.photoCount}장</h3>
+          {photoState.photoError?<><p role="alert" className="vp-warn">{photoState.photoError}</p>
+            <button type="button" data-kdn-bare className="vp-btn" onClick={photoState.refreshPhotos}>사진 다시 불러오기</button></>
+            :<span role="status">사진 불러오는 중…</span>}
+        </div> :
+        <ProjectPhotoEditor key={project.id} photos={project.photos || []} readOnly={readOnly}
+          onChange={photos=>update({photos,photoCount:photos.length})} onBusy={photoState.onBusy}/>}
+    </section>}
     <Participation {...props}/>
   </>;
 }
