@@ -1,6 +1,7 @@
 // 관리자는 저장을 승인하고, 개인 스크립트는 승인된 예약분의 암호문만 가져간다.
 // 구글 계정 정보·세션·복구 키·확인 번호 원문은 연결 문서에 저장하지 않는다.
 import { createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { env } from "./env.mjs";
 import { teacherAdmins, bootstrapAdmin } from "./authCore.mjs";
 import { HttpError, secret, readAccounts, authOptions } from "./kdServer.mjs";
@@ -8,6 +9,9 @@ import { digest } from "./driveConnection.mjs";
 import { snapshotIndex } from "./snapshot.mjs";
 import { issueJob, verifyJob } from "./snapshotWorker.mjs";
 import { stageScriptFile, readScriptPart, clearScriptParts } from "./scriptParts.mjs";
+import { snapshotBundle } from "./driveBundle.mjs";
+import { verifyRestore } from "./restoreCheck.mjs";
+import { READ_PART, unsealBundle } from "../../src/driveCodec.js";
 import { schoolYearAt } from "../../src/yearScope.js";
 
 const destination="https://kdtime.netlify.app/.netlify/functions/script-backup-background";
@@ -42,15 +46,14 @@ function view(s,owner) {
   return {ok:true,state:s.state||"off",mine:!s.owner || s.owner===owner,revision:s.revision||"",
     expiresAt:s.expiresAt||0,lastSeen:s.lastSeen||0,last:s.last||null,missed:s.missed||null,queued:!!s.requested && !s.job};
 }
-async function scheduled(tx,index,ms) {
-  const doc=await tx.get(index);
+function scheduled(doc,ms) {
   if (doc.exists && !doc.data().sha256) throw new Error("백업 목록 확인 필요");
   return snapshotIndex(doc).filter(r=>r.scheduled===true && r.manifestSha256 &&
     Date.parse(r.at)<=ms && schoolYearAt(Date.parse(r.at))>=schoolYearAt(ms)-1)
     .sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
 }
 
-export function scriptBackup(db,{master=env("KDTIME_DRIVE_ENCRYPTION_KEY")||secret(),
+export function scriptBackup(db,{master=env("KDTIME_DRIVE_ENCRYPTION_KEY")||secret(),collect=snapshotBundle,
   now=Date.now,request=fetch,authorized=stillAdmin,stage=stageScriptFile,read=readScriptPart,clear=clearScriptParts}={}) {
   if (typeof master!=="string" || master.length<24) throw new HttpError(503,"서버의 백업 보호 설정을 확인하세요.");
   const ref=db.collection("kd_auth").doc("script_backup_v1");
@@ -78,6 +81,47 @@ export function scriptBackup(db,{master=env("KDTIME_DRIVE_ENCRYPTION_KEY")||secr
   const cleanup=async id=>{ if (id) await clear(db,id).catch(()=>{}); };
 
   const keyChanged=s=>!!s.salt && digest(keyOf(s))!==s.keyCheck;
+
+  // 검사 경로에서는 상태를 저장하거나 연결을 정리하지 않는다. 복원 함수에는 DB를 넘기지 않는다.
+  async function verifyFile(id,{op,revision,workYear,data}) {
+    if (op!=="verify") throw new HttpError(400,"검사 요청을 확인하세요.");
+    const owner=ownerId(id);
+    async function connection() {
+      const s=await current();
+      if (owner!==s.owner || !await authorized(owner))
+        throw new HttpError(403,"드라이브를 연결한 관리자만 검사할 수 있습니다.");
+      if (!["active","paused"].includes(s.state) || !s.token || !s.salt || keyChanged(s) ||
+          !revision || revision!==s.revision || workYear!==schoolYearAt(now())) throw stale();
+      return s;
+    }
+    const s=await connection();
+    const invalid=()=>new HttpError(422,"이 연결에서 만든 온전한 백업 파일인지 확인하세요.");
+    if (typeof data!=="string" || !data || data.length%4) throw invalid();
+    if (data.length>4*Math.ceil(READ_PART/3)) throw new HttpError(413,"한 파일이 3MB 이하여야 합니다.");
+    const bytes=Buffer.from(data,"base64");
+    if (bytes.length>READ_PART || bytes.toString("base64")!==data) throw invalid();
+    const {bundle,packed}=await unsealBundle(bytes,keyOf(s)).catch(()=>{throw invalid();});
+    packed.fill(0);
+    const {year,exportedAt,snapId}=bundle;
+    if (year!==workYear || Date.parse(exportedAt)>now()) throw invalid();
+
+    // 파일에 담긴 시점으로만 대조한다. 보관 기한이 지났을 때도 복원 자체는 따로 확인할 수 있다.
+    let source="unavailable", sourceCount=0;
+    try {
+      const record=scheduled(await index.get(),now()).find(r=>r.id===snapId);
+      if (!record) source="missing";
+      else {
+        const original=await collect(db,record.id);
+        sourceCount=original.count;
+        source=record.at===exportedAt && isDeepStrictEqual(original,bundle) ? "match" : "different";
+      }
+    } catch { /* 비교 불가와 자료 불일치를 구분한다. */ }
+    const report=await verifyRestore(bundle);
+    const latest=await connection();
+    if (latest.token!==s.token || latest.salt!==s.salt) throw stale();
+    return {ok:true,...report,year,exportedAt,source,sourceCount,passed:source==="match" && report.passed};
+  }
+
   // 설치한 관리자의 권한이 사라지면 다음 파일부터 차단하고 이 연결만 해제한다.
   // 계정 목록 조회 자체가 실패했을 때는 예외를 그대로 전달해 다음 요청에서 재확인한다.
   async function canDeliver(s) {
@@ -139,7 +183,7 @@ export function scriptBackup(db,{master=env("KDTIME_DRIVE_ENCRYPTION_KEY")||secr
         next={...s};
       } else throw stale();
       if (op==="latest" || (op==="activate" && body.includeLatest===true)) {
-        const latest=(await scheduled(tx,index,ms)).at(-1);
+        const latest=scheduled(await tx.get(index),ms).at(-1);
         if (!latest && op==="latest") throw new HttpError(409,"완료된 예약 백업이 없습니다.");
         if (latest && latest.id===s.completed) throw new HttpError(409,"최근 예약분은 이미 백업했습니다.");
         if (latest) next.requested=latest.id;
@@ -267,7 +311,7 @@ export function scriptBackup(db,{master=env("KDTIME_DRIVE_ENCRYPTION_KEY")||secr
       if (old?.state==="ready") {
         if (ms-old.started<7*86400000 && !(old.failures>=3)) return;
       } else if (old && ms-old.started<(old.state==="running" ? 16 : 5)*60000) return;
-      const rows=await scheduled(tx,index,ms);
+      const rows=scheduled(await tx.get(index),ms);
       // 계속 실패하는 파일이 다음 예약분의 저장까지 막지 않도록 한다.
       const finished=old?.state==="ready";
       if (finished) {
@@ -301,5 +345,5 @@ export function scriptBackup(db,{master=env("KDTIME_DRIVE_ENCRYPTION_KEY")||secr
       await abandon(run.token,"queued");
     }
   }
-  return {action,sync,kick,worker,verify:body=>verifyJob(body,signingKey,now())};
+  return {action,sync,kick,worker,verifyFile,verify:body=>verifyJob(body,signingKey,now())};
 }
