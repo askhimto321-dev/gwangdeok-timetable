@@ -265,3 +265,124 @@ test("학생 역할도 함께 인증한 교과부장은 같은 학번으로만 �
   assert.equal(own.actor.student,true);
   assert.equal(own.teachers,undefined);
 });
+
+const preparation = {workYear:2026,prepareYear:2027};
+const early = "2026-12-19T12:00:00Z";
+const newYear = "2027-02-28T15:00:00Z";
+const draftProject = {year:2027,title:"새 학년도 연구",type:"research",teacherId:"t",members:[]};
+const draftPlan = {purpose:"관찰",method:"측정",expected:"질문 도출",plan:[
+  {date:"2027-04-06",start:"16:30",end:"17:30",place:"도서관",content:"자료 정리"},
+]};
+test("준비 화면은 명시적인 2027 요청과 현재 로그인한 같은 아이디의 관리자 권한을 모두 요구한다",async()=>{
+  const f=fixture();
+  f.at=early;
+  const admin="admin/a";
+  for (const body of [{workYear:2026},{...preparation,prepareYear:2026},{...preparation,prepareYear:2028},
+    {...preparation,prepareYear:"2027"},{...preparation,prepareYear:null},{...preparation,workYear:2027}])
+    assert.equal((await f.call(body,admin)).status,409);
+  for (const role of ["teacher/t","teacher/v","students/10101","departments/c","monitors/10101"])
+    assert.equal((await f.call({...preparation,actor:{admin:true},admin:true,op:"apply",project:draftProject},role)).status,403);
+  assert.equal((await f.call({...preparation,session:""})).status,401);
+  f.at=newYear;
+  assert.equal((await f.call(preparation,admin)).status,409);
+  assert.equal((await f.call({prepareYear:2027},admin)).status,409);
+  assert.deepEqual(f.reads,[]);
+  assert.deepEqual(f.writes,[]);
+  const other=fixture({authenticate:async()=>({kind:"teacher",id:"t",accounts,extras:[{kind:"admin",id:"a"}]})});
+  other.at=early;
+  assert.equal((await other.call(preparation)).status,403);
+  assert.deepEqual(other.reads,[]);
+});
+
+test("관리자 겸임 교사의 현재 권한을 반영하며 2027년 준비 도중 학년도가 바뀌면 저장하지 않는다",async()=>{
+  const {withImplied}=await import("../netlify/lib/session.mjs");
+  const f=fixture({authenticate:async()=>({kind:"teacher",id:"t",accounts:f.accounts,
+    extras:withImplied("teacher","t",[],f.accounts)})});
+  f.at=early;
+  f.accounts.teacher[0].adminPermissions=[];
+  const data=await f.call(preparation);
+  assert.equal(data.status,200);
+  assert.equal(data.prepare,true);
+  assert.equal(data.year,2027);
+  assert.equal(data.actor.admin,true);
+  assert.equal(data.actor.teacher,true);
+  assert.deepEqual(data.teachers[0],{id:"t",name:teacher.name});
+  assert.ok(f.reads.every(k=>[roster,calendar,root,rows.slice(0,-1)].includes(k)));
+  delete f.accounts.teacher[0].adminPermissions;
+  assert.equal((await f.call({...preparation,op:"apply",project:draftProject})).status,403);
+  assert.deepEqual(f.writes,[]);
+  const boundary=fixture({authenticate:async()=>{
+    boundary.at=newYear;
+    return {kind:"admin",id:"a",accounts};
+  }});
+  boundary.at=early;
+  assert.equal((await boundary.call(preparation)).status,409);
+  assert.deepEqual(boundary.reads,[]);
+  assert.deepEqual(boundary.writes,[]);
+});
+
+test("2027 명단이 없어도 초안을 저장·재조회하고 개시 후 명단을 등록해 같은 계획을 이어 쓴다",async()=>{
+  const f=fixture();
+  f.at=early;
+  const official=f.docs.get(roster);
+  f.docs.delete(roster);
+  f.docs.delete(calendar);
+  f.docs.set("kd_timetable_kv/kd_roster",official);
+  const run=(op="list",project)=>f.call({...preparation,op,project},"admin/a");
+  const empty=await run();
+  assert.deepEqual(empty.roster,[]);
+  assert.deepEqual(empty.events,[]);
+  for (const patch of [{teacherId:""},{teacherId:"x"},{year:2026},{members},{title:"  "}])
+    assert.equal((await run("apply",{...draftProject,...patch})).status,409);
+  assert.deepEqual(f.writes,[]);
+  const added=await run("apply",draftProject);
+  const p=added.projects[0];
+  assert.equal(p.status,"draft");
+  assert.equal(p.year,2027);
+  assert.equal((await run("savePlan",{...p,...draftPlan})).status,200);
+  const saved=(await run()).projects[0];
+  assert.equal(saved.status,"draft");
+  assert.equal(saved.purpose,draftPlan.purpose);
+  assert.deepEqual(saved.members,[]);
+  assert.deepEqual(JSON.parse(f.docs.get(rows+p.id).value),saved);
+  assert.deepEqual(f.writes,[rows+p.id,root,rows+p.id,root]);
+  assert.ok(f.reads.every(k=>[roster,calendar,root,rows.slice(0,-1)].includes(k)));
+  for (const op of ["submitPlan","acceptPlan","submitReport","approve"]) {
+    assert.equal((await run(op,{...saved,members})).status,409);
+  }
+  f.at=newYear;
+  f.docs.set(roster,official);
+  assert.equal((await run()).status,409);
+  const current=await f.call();
+  assert.equal(current.prepare,false);
+  assert.deepEqual(current.projects[0],saved);
+  assert.deepEqual((await f.call({},"students/10101")).projects,[]);
+  assert.equal((await f.call({op:"apply",project:draftProject},"admin/a")).status,409);
+  assert.equal((await f.call({op:"apply",project:{...saved,members:[{sid:"10101",name:"다른이름"}]}})).status,409);
+  assert.equal((await f.call({op:"submitPlan",project:{...saved,members}})).status,409);
+  const ready=(await f.call({op:"apply",project:{...saved,members}})).projects[0];
+  assert.equal(ready.id,p.id);
+  assert.equal(ready.status,"applied");
+  assert.deepEqual(ready.members,members);
+  assert.deepEqual(ready.plan,saved.plan);
+  assert.equal((await f.call({op:"submitPlan",project:ready})).projects[0].status,"planSubmitted");
+  assert.ok(f.writes.every(path=>path===root || path===rows+p.id));
+});
+
+test("준비 화면에서 검증된 명단으로 계획 검토까지 이어가되 미래 실적은 제출할 수 없다",async()=>{
+  const f=fixture();
+  f.at=early;
+  const run=(op,project)=>f.call({...preparation,op,project},"admin/a");
+  const draft=(await run("apply",draftProject)).projects[0];
+  const saved=(await run("savePlan",{...draft,...draftPlan})).projects[0];
+  assert.equal((await run("apply",{...saved,members:[{sid:"10101",name:"잘못된이름"}]})).status,409);
+  const filled=(await run("apply",{...saved,members})).projects[0];
+  assert.equal(filled.status,"applied");
+  assert.deepEqual(filled.plan,saved.plan);
+  const submitted=(await run("submitPlan",filled)).projects[0];
+  const plan=(await run("acceptPlan",submitted)).projects[0];
+  assert.equal(plan.status,"planned");
+  assert.equal((await run("submitReport",{...plan,result:"결과",reflection:"성찰",actual:plan.plan})).status,409);
+  assert.deepEqual((await run("list")).projects[0],plan);
+  assert.ok(f.writes.every(path=>path===root || path===rows+plan.id));
+});

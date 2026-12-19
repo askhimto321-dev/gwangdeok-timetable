@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { projectDocument, projectPrintHtml } from "../src/projectDocuments.js";
+import { blankProjectDocument, projectDocument, projectPrintHtml } from "../src/projectDocuments.js";
+import { buildProjectPdf } from "../src/projectPdf.js";
 import { buildProjectHwpx } from "../src/projectHwpx.js";
 import { unzip } from "../src/addPlanHwpx.js";
 
@@ -72,4 +73,57 @@ test("긴 회차와 여러 줄을 빠짐없이 출력하고 서식 원문의 미
     assert.equal(block.widths.reduce((n,x)=>n+x,0),100);
     assert.ok(block.rows.every(row=>row.length===block.headers.length));
   }
+});
+
+test("다섯 빈 양식의 인쇄·한글 파일은 선택 프로젝트와 연습 자료를 가져오지 않는다",async()=>{
+  for(const type of ["service","research"]) for(const kind of ["plan","report","certificate"]) {
+    const input={...sample,preview:true,...blankProjectDocument(type)};
+    if(type==="research" && kind==="certificate") {
+      assert.throws(()=>projectDocument(input,kind),/확인서/);
+      continue;
+    }
+    const doc=projectDocument(input,kind);
+    assert.match(doc.filename,/2027_빈 양식/);
+    assert.ok(doc.blocks.filter(b=>b.headers).every(b=>b.rows.every(r=>r.every(c=>c===""))));
+    const files=await unzip(await buildProjectHwpx(template,doc));
+    const body=decode(files.find(e=>e.name==="Contents/section0.xml").bytes);
+    for(const content of [body,projectPrintHtml(doc)]) {
+      assert.doesNotMatch(content,/심의 완료|연습용|신청 철회|대표 학생|참여 학생<|10101|학교 주변|0시간|미정|0명|담당자|자료 배포/);
+      assert.ok(content.includes(doc.title) && content.includes("참여 학생 인적사항"));
+      if(kind==="report") assert.match(content,/학생별 관찰 기록/);
+    }
+  }
+});
+
+test("직접 생성한 PDF에서 한글·불참 시간·연습용 표기와 여러 쪽에 걸친 긴 셀을 읽을 수 있다",async()=>{
+  const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const data=new Uint8ClampedArray(144*120*4);
+  const canvas={getContext:()=>({measureText:()=>({width:96}),fillText(){},clearRect(){},getImageData:()=>({data})})};
+  const letters=Array.from({length:270},(_,i)=>String.fromCharCode(44032+i)).join("");
+  const doc=projectDocument({...sample,preview:true,result:letters,
+    actual:[sample.actual[0],{...lesson,content:"교내 활동 조사 ".repeat(170)+"최종 정리"}]},"report");
+  const pdf=await getDocument({data:buildProjectPdf(doc,canvas),isEvalSupported:false}).promise;
+  try {
+    assert.ok(pdf.numPages>1);
+    let all="";
+    for(let n=1;n<=pdf.numPages;n++) {
+      const page=await pdf.getPage(n);
+      assert.deepEqual(page.view,[0,0,595.28,841.89]);
+      const text=(await page.getTextContent()).items.map(v=>v.str).join("").replace(/\s/g,"");
+      assert.match(text,/연습용/);
+      all+=text;
+    }
+    assert.match(all,/최종정리/);
+    assert.match(all,/209072학년9반7번참여학생1회1시간/);
+    for(const char of letters) assert.ok(all.includes(char));
+  } finally { await pdf.destroy(); }
+});
+
+test("명단 등록 전 저장한 계획서에는 초안 표시를 남기고 확인서를 발행할 수 없다",()=>{
+  const p={year:2027,type:"service",title:"숲 기록",status:"draft",members:[],plan:[],purpose:"학교 숲을 기록한다."};
+  const result=projectDocument(p,"plan");
+  assert.match(result.banner,/초안 · 명단 등록 전/);
+  assert.match(result.filename,/^초안_/);
+  assert.ok(result.blocks.some(b=>b.text===p.purpose));
+  assert.throws(()=>projectDocument(p,"certificate"),/심의/);
 });

@@ -12,9 +12,11 @@ const text = value => typeof value === "string" ? value.normalize("NFC").trim() 
 const valid = ok => { if (!ok) throw new HttpError(409,"프로젝트 자료 또는 학년도별 명단과 일정을 확인하세요."); };
 const denied = () => new HttpError(403,"프로젝트 이용 권한과 현재 학년도 계정을 확인하세요.");
 const curriculum = name => text(name).replace(/\s/g,"") === "교육과정부";
-const permittedYear = (year,clock) => {
-  if (year !== schoolYearAt(clock()) || year < 2027)
-    throw new HttpError(409,"2027학년도부터 현재 학년도 자료만 이용할 수 있습니다.");
+// 로그인 학년도는 그대로 둔다. 개시 전 관리자의 명시적인 2027 준비 요청만 별도 허용한다.
+const permittedYear = (workYear,prepareYear,clock) => {
+  if (workYear !== schoolYearAt(clock()) ||
+      (prepareYear === undefined ? workYear < 2027 : workYear !== 2026 || prepareYear !== 2027))
+    throw new HttpError(409,"프로젝트 학년도가 변경되었거나 현재 열 수 없습니다. 새로고침하세요.");
 };
 
 // 관리자의 학생 화면 전환이나 요청 본문의 역할·학번을 권한 근거로 사용하지 않는다.
@@ -31,7 +33,8 @@ function identity(who,year) {
   }
   const roles = sessionRoles(who).filter(role => role.id === id);
   const has = kind => roles.some(role => role.kind === kind);
-  const teacher = has("teacher") && accounts.teacher?.find(row=>String(row.id)===id);
+  const teacher = (has("teacher") || (has("admin") && who.entry?.viaTeacher)) &&
+    accounts.teacher?.find(row=>String(row.id)===id);
   const dept = has("departments") && accounts.departments?.find(row=>String(row.id)===id);
   const reviewer = has("admin") || curriculum(dept?.name) || curriculum(teacher?.department);
   if (!teacher && !reviewer) throw denied();
@@ -84,21 +87,24 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
       if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json")
         throw new HttpError(415,"JSON 요청만 받습니다.");
       const body = await readJson(req);
-      const year = body?.workYear;
-      permittedYear(year,clock);
+      const workYear = body?.workYear, prepareYear = body?.prepareYear;
+      const checkYear = ()=>permittedYear(workYear,prepareYear,clock);
+      checkYear();
+      const prepare = prepareYear !== undefined, year = prepare ? prepareYear : workYear;
       if (!text(body.session)) throw new HttpError(401,"다시 로그인하세요.");
       const who = await authenticate(body.session);
-      const actor = identity(who,year);
+      const actor = identity(who,workYear);
+      if (prepare && !actor.admin) throw denied();
       const teachers = (who.accounts?.teacher || []).filter(t=>t?.id && text(t.name))
         .map(t=>({id:String(t.id),name:text(t.name)}));
       valid(new Set(teachers.map(t=>t.id)).size===teachers.length);
-      permittedYear(year,clock);
+      checkYear();
       const {db} = store();
       const root = db.collection("kd_auth").doc("projects_"+year);
       const entries = root.collection("projects");
       const id = randomUUID();
       const result = await db.runTransaction(async tx=>{
-        permittedYear(year,clock);
+        checkYear();
         const [parent,source,calendar,rows] = await Promise.all([
           tx.get(root),schoolData(db,tx,year,"kd_roster"),
           schoolData(db,tx,year,"kd_academic_calendar"),tx.get(entries),
@@ -119,10 +125,11 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
         const rules = metadata.rulesRevision ? JSON.parse(metadata.rules) : defaultRules();
         valid(rules && typeof rules === "object" && !Array.isArray(rules));
         const state = {year,projects,rules,rulesRevision:metadata.rulesRevision};
-        const context = {year,actor,teachers,roster,rosterExcluded,events,now:new Date(clock()).toISOString(),id};
-        permittedYear(year,clock);
+        const context = {year,prepare,actor,teachers,roster,rosterExcluded,events,now:new Date(clock()).toISOString(),id};
+        checkYear();
         if (body.op==="list") return view(state,context);
         const next = apply(state,context,body);
+        checkYear();
         if (body.op==="rules") {
           valid(next.rulesRevision===state.rulesRevision+1);
         } else {

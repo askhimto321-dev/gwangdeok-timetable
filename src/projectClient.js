@@ -3,16 +3,17 @@ import { WORK_YEAR, assertWorkYear } from "./schoolYear.js";
 import { defaultRules } from "./projectRules.js";
 import { blankProject, projectView, applyProjectAction } from "./projectFlow.js";
 
-export async function projectCall(body) {
+export async function projectCall(body,{prepare=false}={}) {
   assertWorkYear();
   const session=getAuthSession();
-  if(!session || WORK_YEAR<2027) throw new Error("현재 학년도와 로그인 상태를 확인하세요.");
+  if(!session || (prepare ? WORK_YEAR!==2026 : WORK_YEAR<2027)) throw new Error("현재 학년도와 로그인 상태를 확인하세요.");
+  const prepareYear=prepare?2027:undefined;
   const res=await fetch("/api/projects",{method:"POST",cache:"no-store",credentials:"same-origin",redirect:"error",
-    headers:{"content-type":"application/json"},body:JSON.stringify({...body,session,workYear:WORK_YEAR})});
+    headers:{"content-type":"application/json"},body:JSON.stringify({...body,session,workYear:WORK_YEAR,prepareYear})});
   const data=await res.json().catch(()=>null);
   assertWorkYear();
   if(getAuthSession()!==session) throw new Error("계정이 변경됐습니다. 다시 여세요.");
-  if(!res.ok || !data?.ok || data.year!==WORK_YEAR)
+  if(!res.ok || !data?.ok || data.year!==(prepareYear??WORK_YEAR) || !!data.prepare!==prepare || (prepare && !data.actor?.admin))
     throw new Error(data?.error || "프로젝트를 불러오지 못했습니다. 잠시 후 다시 조회하세요.");
   return data;
 }

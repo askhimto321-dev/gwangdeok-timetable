@@ -1,6 +1,6 @@
 import { defaultRules, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
-export const statusLabels={applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
+export const statusLabels={draft:"신청 초안",applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
   reviewed:"최종 확인 대기",approved:"확정",planReturned:"계획 보완",reportReturned:"보고서 보완",withdrawn:"철회"};
 export const typeLabels={service:"프로젝트 봉사활동",research:"학생주도성프로젝트"};
 export const actionLabels={apply:"신청 등록",savePlan:"계획 임시 저장",submitPlan:"계획 제출",returnPlan:"계획 보완 요청",acceptPlan:"계획 승인",
@@ -26,13 +26,13 @@ const text=(v,max)=>{
 };
 const unique=values=>new Set(values).size===values.length;
 const reviewer=(state,actor)=>!actor.student && !!(actor.admin || actor.reviewer || (actor.teacher && state.rules.reviewerIds?.includes(actor.id)));
-const plans=["applied","planReturned"], reports=["planned","reportReturned"];
+const plans=["draft","applied","planReturned"], reports=["planned","reportReturned"];
 const moves={
   apply:[plans,"applied"], savePlan:[plans,"applied"], submitPlan:[plans,"planSubmitted"],
   acceptPlan:[["planSubmitted"],"planned"],returnPlan:[["planSubmitted","planned","reportSubmitted","reviewed","reportReturned"],"planReturned"],
   saveReport:[reports,"planned"],submitReport:[reports,"reportSubmitted"],
   review:[["reportSubmitted"],"reviewed"],returnReport:[["reportSubmitted","reviewed"],"reportReturned"],
-  approve:[["reviewed"],"approved"],withdraw:[["applied","planSubmitted","planReturned","planned","reportReturned"],"withdrawn"],
+  approve:[["reviewed"],"approved"],withdraw:[["draft","applied","planSubmitted","planReturned","planned","reportReturned"],"withdrawn"],
 };
 export function canAct(p,op,actor) {
   if (!actor || actor.student || !Object.hasOwn(moves,op) || !moves[op][0].includes(p.status)) return false;
@@ -40,11 +40,12 @@ export function canAct(p,op,actor) {
   if (["review","acceptPlan","returnPlan","returnReport","approve"].includes(op)) return !!actor.reviewer;
   return !!(actor.reviewer || (actor.teacher && (!p.id || p.teacherId===actor.id)));
 }
-function applicationIssues(p,ctx) {
+function applicationIssues(p,ctx,allowDraft=false) {
   const errors=[];
   if (!Object.hasOwn(typeLabels,p.type) || !p.title?.trim()) errors.push("프로젝트 유형과 명칭을 입력하세요.");
   if (!ctx.teachers.some(t=>t.id===p.teacherId && t.name===p.teacherName)) errors.push("담당교사를 현재 교사 명단에서 선택하세요.");
-  if (!p.members.length) errors.push("참여 학생을 한 명 이상 선택하세요.");
+  if (!p.members.length && !(allowDraft && ctx.prepare && ctx.actor?.admin))
+    errors.push(p.status==="draft"?"신청 탭에서 참여 학생을 등록한 뒤 계획서를 제출하세요.":"참여 학생을 한 명 이상 선택하세요.");
   if (!unique(p.members.map(m=>m.sid))) errors.push("중복된 학번을 확인하세요.");
   const roster=new Map(ctx.roster.map(s=>[s.sid,s.name]));
   if (p.members.some(m=>!/^[123]\d{4}$/.test(m.sid) || !m.name || roster.get(m.sid)!==m.name))
@@ -56,7 +57,7 @@ function applicationIssues(p,ctx) {
   return errors;
 }
 export function projectIssues(p,field,ctx) {
-  const errors=applicationIssues(p,ctx);
+  const errors=applicationIssues(p,ctx,field==="apply");
   if (field==="apply") return errors;
   const actual=field==="actual";
   if (!actual && (!p.purpose || !p.method || !p.expected)) errors.push("목적·운영 방법·기대 효과를 모두 입력하세요.");
@@ -133,7 +134,7 @@ export function applyProjectAction(state,ctx,body) {
   const note=text(body.note,600);
   if (["returnPlan","returnReport","withdraw"].includes(op)) ensure(note,"보완 또는 철회 사유를 입력하세요.");
   else {
-    const issue=["savePlan","saveReport"].includes(op) ? applicationIssues(p,context)[0] : projectIssues(p,field,context)[0];
+    const issue=["savePlan","saveReport"].includes(op) ? applicationIssues(p,context,op==="savePlan")[0] : projectIssues(p,field,context)[0];
     ensure(!issue,issue);
     if (op==="savePlan" || op==="saveReport") {
       const invalid=validateSlots(p,field,context).find(x=>!["empty","date","time"].includes(x.code) ||
@@ -141,7 +142,12 @@ export function applyProjectAction(state,ctx,body) {
       ensure(!invalid,invalid?.message);
     }
   }
-  const status=["savePlan","saveReport"].includes(op) || (found && op==="apply") ? p.status : moves[op][1];
+  // 미리 작성한 초안은 명단 대조를 통과한 신청과 구분한다. 계획 저장만으로는 신청이 완료되지 않는다.
+  let status=["savePlan","saveReport"].includes(op) || (found && op==="apply") ? p.status : moves[op][1];
+  if (op==="apply") {
+    if (!p.members.length) status="draft";
+    else if (p.status==="draft") status="applied";
+  }
   const record={action:op,by:actor.name,at:ctx.now,note};
   p.history=[...p.history,record];
   Object.assign(p,{id:p.id||ctx.id,revision:p.revision+1,status,updatedAt:ctx.now,note:status===p.status?p.note:note});
@@ -151,7 +157,7 @@ export function applyProjectAction(state,ctx,body) {
 export function projectView(state,ctx) {
   const actor={...ctx.actor,reviewer:reviewer(state,ctx.actor)};
   const year=state.year;
-  const base={ok:true,actor,year,today:today(ctx)};
+  const base={ok:true,actor,year,today:today(ctx),prepare:!!ctx.prepare};
   const ordered=[...state.projects].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   if (actor.student) {
     const projects=ordered.filter(p=>p.status!=="withdrawn" && p.members.some(m=>m.sid===actor.sid && m.name===actor.name))

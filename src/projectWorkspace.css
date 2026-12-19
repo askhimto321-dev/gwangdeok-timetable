@@ -24,8 +24,8 @@
 .vp .vp-head,.vp .vp-practice{justify-content:space-between}
 .vp .vp-head{margin-bottom:14px}
 .vp .vp-head.vp-title,.vp .vp-stack>.vp-head,.vp.vp-stack>.vp-head{margin-bottom:0}
-.vp .vp-title h2{letter-spacing:-.05em}
-.vp .vp-title span,.vp .vp-note{font-size:13px;color:var(--vp-muted)}
+
+.vp .vp-note{font-size:13px;color:var(--vp-muted)}
 .vp .vp-warn,.vp .vp-good,.vp .vp-practice{background:var(--vp-amber);color:var(--vp-warn);padding:11px 14px;border-radius:9px;font-size:14px;overflow-wrap:anywhere}
 .vp .vp-good{color:var(--vp-key);background:var(--vp-tint)}
 .vp .vp-practice{padding:9px 13px;color:var(--vp-violet);background:var(--vp-lilac);font-size:13px}
@@ -42,12 +42,6 @@
 .vp .vp-field{display:grid;gap:6px;font-size:14px;font-weight:650}
 .vp .vp-field :is(input,select,textarea){font-weight:450}
 .vp .vp-fieldset{display:block;border:0;padding:0;margin:0;min-inline-size:0;width:100%}
-.vp .vp-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--vp-paper);border-radius:12px;border:1px solid var(--vp-line);padding:5px}
-.vp .vp-steps button{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px;background:transparent;border:0;border-radius:8px;font-weight:700;color:var(--vp-muted);font-size:15px}
-.vp .vp-steps button span{border-radius:50%;background:var(--vp-bg);border:1px solid var(--vp-line);width:24px;height:24px;line-height:22px;font-size:13px;flex-shrink:0}
-.vp .vp-steps button:hover{background:var(--vp-bg)}.vp .vp-steps button[aria-current]{color:var(--vp-key);background:var(--vp-tint)}
-.vp .vp-steps button[aria-current] span{background:#096b59;color:white;border-color:#096b59}
-.vp .vp-steps small{color:var(--vp-warn);background:var(--vp-amber);border-radius:6px;font-size:13px;padding:3px 6px}
 .vp .vp-desk{display:grid;grid-template-columns:clamp(225px,22%,300px) minmax(0,1fr);gap:18px;align-items:start}
 .vp .vp-rail{padding:14px}.vp .vp-rail .vp-head span{color:var(--vp-key)}
 .vp .vp-rail select{margin:7px 0 10px;font-size:13px}
@@ -86,11 +80,9 @@
  .vp .vp-choices button{min-width:200px;max-width:240px}
 }
 @media(max-width:680px){
- .vp .vp-steps{grid-template-columns:1fr 1fr}.vp .vp-steps button{font-size:14px;padding:9px 3px;gap:5px}
- .vp .vp-steps small{display:none}
  .vp .vp-type,.vp .vp-basic,.vp .vp-members{grid-template-columns:1fr}
  .vp .vp-card{padding:12px}.vp .vp-type button{padding:12px}
- .vp .vp-head.vp-title h2{font-size:19px}.vp .vp-practice select{width:100%}
+ .vp .vp-practice select{width:100%}
  .vp .vp-rail{grid-template-columns:1fr 110px}
  .vp .vp-choices button{min-width:175px;padding:9px}
  .vp .vp-choices button b{font-size:13px;max-height:40px;overflow:auto}
