@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Cloud, Download, FolderOpen, Monitor, RefreshCw, RotateCcw } from "lucide-react";
 import DriveLink from "./DriveLink.jsx";
+import ScriptBackup from "./ScriptBackup.jsx";
 import { backupFileStamp } from "./backupPolicy.js";
 import { sealBundle, unsealBundle } from "./driveCodec.js";
-import { latestLocalBundle, driveCall, loadDriveBundle, openLocalBundle } from "./driveClient.js";
+import { latestLocalBundle, driveCall, loadDriveBundle, localFilePlan, openLocalBundle } from "./driveClient.js";
 import { driveRows, prepareDriveRestore } from "./driveRestore.js";
 import { assertWorkYear, FIRST_YEAR, WORK_YEAR } from "./schoolYear.js";
 import { listSnapshots, readSnapshotValue, readStorage, updateStorageGroup } from "./storage.js";
@@ -143,33 +144,42 @@ function BackupContents({source, disabled, run, inventory, close, restored, read
 // 키는 이 입력칸에서만 읽는다. 서버 요청과 브라우저 저장소에 포함하지 않는다.
 function LocalFile({disabled, run, show, clear}) {
   const fileInput = useRef(null), keyInput = useRef(null);
-  const [ready,setReady] = useState(false);
-  function reset() {
-    fileInput.current.value = "";
-    keyInput.current.value = "";
-    setReady(false);
+  const [count,setCount] = useState(0), [issue,setIssue] = useState("");
+  useEffect(()=>{
+    fileInput.current.focus({preventScroll:true});
+    fileInput.current.scrollIntoView({block:"center"});
+  },[]);
+  function select(files) {
+    clear(); setIssue(""); setCount(0);
+    if (keyInput.current) keyInput.current.value="";
+    if (!files.length) return;
+    try { setCount(localFilePlan(files).files.length); }
+    catch (e) { setIssue(e.message); }
   }
   const open = () => run("이 기기에서 파일을 확인하고 있습니다.",async () => {
     clear();
-    const file = fileInput.current.files?.[0];
+    const files = Array.from(fileInput.current.files);
     const key = keyInput.current.value.trim();
-    reset();
-    if (!file || !/\.kdt$/i.test(file.name)) throw new Error(".kdt 백업 파일을 선택하세요.");
+    keyInput.current.value = "";
     if (!/^[a-f0-9]{64}$/i.test(key)) throw new Error("복구 키는 숫자와 영문 A~F로 된 64자리입니다.");
     let bundle;
-    try { bundle = await openLocalBundle(file, key); }
-    catch { throw new Error("파일을 열 수 없습니다. 백업 파일과 복구 키를 다시 확인하세요."); }
+    try { bundle = await openLocalBundle(files, key); }
+    catch { throw new Error("파일을 열 수 없습니다. 파일 이름과 내용, 복구 키를 다시 확인하세요."); }
     show(bundle);
   });
   return <div className="dbk-local">
-    <p>PC에 보관한 .kdt 파일을 선택하세요.</p>
-    <div className="ya-actions">
-      <input type="file" aria-label="백업 파일" accept=".kdt" ref={fileInput} disabled={disabled}
-        onChange={e=>{clear();if(keyInput.current) keyInput.current.value="";setReady(!!e.target.files.length);}}/>
-      {ready && <input type="password" aria-label="복구 키" placeholder="64자리 복구 키" autoComplete="off" spellCheck="false" ref={keyInput} disabled={disabled}/>}
-      <button type="button" data-kdn-bare disabled={disabled || !ready} onClick={open}>파일 열기</button>
+    <div id="dbk-local-help">
+      <p>Apps Script 백업은 내 드라이브의 <b>KDTIME 자동백업</b> 폴더에서 내려받으세요. ZIP은 먼저 압축을 푸세요.</p>
+      <p><b>.kdt 파일 하나</b> 또는 <b>같은 회차의 모든 조각</b>을 한 번에 선택하세요. 조각 순서는 상관없습니다.</p>
     </div>
-    {ready && <p>복구 키는 이 브라우저에서만 사용하며 서버에 보내지 않습니다.</p>}
+    <div className="ya-actions">
+      <input type="file" aria-label="백업 파일" aria-describedby="dbk-local-help" multiple ref={fileInput} disabled={disabled}
+        onChange={e=>select(e.target.files)}/>
+      {count>0 && <input type="password" aria-label="복구 키" placeholder="64자리 복구 키" autoComplete="off" spellCheck="false" ref={keyInput} disabled={disabled}/>}
+      <button type="button" data-kdn-bare className="dbk-primary" disabled={disabled || !count} onClick={open}>파일 열기</button>
+    </div>
+    {issue && <p role="alert">{issue}</p>}
+    {count>0 && <p role="status">{count>1 && `조각 ${count}개가 모두 준비됐습니다. `}복구 키는 이 브라우저에서만 사용하며 서버에 보내지 않습니다.</p>}
   </div>;
 }
 
@@ -181,8 +191,10 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
   const [skipped,setSkipped] = useState(0);
   const [source,setSource] = useState(null), [message,setMessage] = useState(""), [error,setError] = useState("");
   const [linking,setLinking] = useState(false), [loading,setLoading] = useState(true);
+  const [scriptSetup,setScriptSetup] = useState(false), [localSession,setLocalSession] = useState(0);
   const lock = useRef(false);
-  const disabled = !!busy || !!message || linking || loading;
+  const scriptDisabled = !!busy || !!message || linking || loading;
+  const disabled = scriptDisabled || scriptSetup;
   const readOnly = status?.web?.linked && !status.web.mine;
   const inProgress = pending(status?.last);
   const last = status?.last;
@@ -191,6 +203,10 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
   const driveRequest = (op,args={}) => driveCall(op,{...args,revision});
   function clear() { setSource(null); setError(""); }
   function clearFiles() { clear(); setFiles(null); setFileId(""); setSkipped(0); }
+  function openLocal() {
+    if (lock.current || disabled) return;
+    clearFiles(); setOpen(false); setLocal(true); setLocalSession(i=>i+1);
+  }
   async function run(label, action) {
     if (lock.current || busy || linking) return;
     lock.current = true;
@@ -320,9 +336,10 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
   const contents = source && <BackupContents key={source.bundle.snapId} source={source} disabled={disabled} run={run} inventory={inventory} close={clear} restored={restored} readOnly={readOnly}/>;
   const pcSource = source?.pc || source?.fromPC;
   return <section className="ya-panel dbk" aria-label="Google 드라이브 백업과 PC 백업">
-    <DriveLink status={status} disabled={!!busy || !!message || loading} open={open} toggle={toggle}
+    {!linking && <ScriptBackup disabled={scriptDisabled} webActive={!!status?.enabled} onSetupChange={setScriptSetup} onOpenLocal={openLocal}/>}
+    <DriveLink status={status} disabled={!!busy || !!message || loading || scriptSetup} open={open} toggle={toggle}
       update={linked} onBusy={setLinking} notify={showToast} refresh={refresh} backup={backup} inProgress={inProgress}>
-      <b><Cloud size={20} aria-hidden="true"/>구글 드라이브 백업</b>
+      <b><Cloud size={20} aria-hidden="true"/>구글 드라이브 백업 · 웹 앱</b>
       {status && <strong data-enabled={status.enabled}>{status.enabled ? status.automatic ? "자동 백업 켜짐" : "수동 백업" : status.configured ? "백업 꺼짐" : "연결 전"}</strong>}
       {status?.enabled && status.excel && <span>암호화하지 않은 Excel 포함</span>}
     </DriveLink>
@@ -379,11 +396,11 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
         <div className="dbk-title"><b><Monitor size={20} aria-hidden="true"/>내 PC 백업</b><span>암호화 파일 · Excel</span></div>
         <div className="ya-actions dbk-nav">
           <button type="button" data-kdn-bare disabled={disabled || !status} onClick={latest}><Download size={16}/>PC에 저장</button>
-          <button type="button" data-kdn-bare disabled={disabled || !status} aria-expanded={local}
-            onClick={()=>{clearFiles();setOpen(false);setLocal(!local);}}><FolderOpen size={16}/>{local?"파일 선택 닫기":"백업 파일 열기"}</button>
+          <button type="button" data-kdn-bare disabled={disabled || (!status && !local)} aria-expanded={local}
+            onClick={local?()=>{clearFiles();setLocal(false);}:openLocal}><FolderOpen size={16}/>{local?"파일 선택 닫기":"백업 파일 열기"}</button>
         </div>
       </div>
-      {local && <LocalFile disabled={disabled} run={run} show={bundle=>show(bundle,true)} clear={clear}/>}
+      {local && <LocalFile key={localSession} disabled={disabled} run={run} show={bundle=>show(bundle,true)} clear={clear}/>}
       {pcSource && contents}
     </div>}
     {message && <p role="status">{message}</p>}

@@ -1,3 +1,5 @@
+import { scriptBackup } from "../lib/scriptBackup.mjs";
+import { clearExpiredScriptParts } from "../lib/scriptParts.mjs";
 import { queueDrive } from "../lib/driveJobs.mjs";
 import { activeDriveSettings } from "../lib/driveWeb.mjs";
 import { closeLastYear } from "../lib/annualClose.mjs";
@@ -23,7 +25,15 @@ export default async req => {
   try {
     const { db } = admin();
     const result = await executeJob(db,job);
-    if (job.scheduled && !result.skipped) await afterScheduledSnapshot(db,result.snapId);
+    if (job.scheduled && !result.skipped) {
+      // 외부 저장을 승인한 경우에만 암호화한다. 원본 성공 여부와 학년도 마감에 영향을 주지 않는다.
+      const [,transfer,cleanup]=await Promise.allSettled([
+        afterScheduledSnapshot(db,result.snapId),
+        Promise.resolve().then(()=>scriptBackup(db).kick(true)),
+        clearExpiredScriptParts(db),
+      ]);
+      if (transfer.status==="rejected" || cleanup.status==="rejected") console.error("script backup pending");
+    }
   } catch (err) {
     // 재시도는 예약 함수가 회차의 상태를 확인한 뒤 결정한다.
     console.error("snapshot worker failed",err?.code || "copy_failed");

@@ -59,7 +59,10 @@
 .kd-bk .dbk .dbk-title strong {padding:3px 9px;color:var(--ya-key);background:var(--ya-bg);border-radius:6px}
 .kd-bk .dbk .dbk-title strong[data-enabled=false] {background:var(--kdn-surface-2,#f1f4f6);color:var(--kdn-muted,#506675)}
 .kd-bk .dbk .dbk-title span {color:var(--kdn-muted,#506675)}
-.kd-bk .dbk .dbk-local {display:grid;gap:8px}
+.kd-bk .dbk .dbk-local {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.kd-bk .dbk .dbk-local p+p {margin-top:4px}
+.kd-bk .dbk .dbk-local p b {color:var(--kdn-ink,#163348)}
+.kd-bk .dbk .dbk-local [role=status] {color:var(--ya-key)}
 .kd-bk .dbk .dbk-nav button {padding-inline:14px}
 .kd-bk .dbk .dbk-nav .dbk-primary {padding-inline:18px}
 .kd-bk .dbk button.dbk-restore {background:#b44719;border-color:#b44719;color:#fff}
