@@ -14,10 +14,61 @@ export async function driveCall(op,args={}) {
   assertWorkYear();
   return result;
 }
-export async function openLocalBundle(file,key) {
-  if (!file?.size || file.size > MAX_FILE) throw new Error("64MB 이하의 KDTIME 백업 파일을 선택하세요.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  return (await unsealBundle(bytes,key.trim())).bundle;
+
+// Apps Script 분할본은 파일 이름과 크기를 먼저 검사하고, 복호화 후 실제 회차를 다시 대조한다.
+const localName = /^KDTIME_(\d{4})학년도_(\d{8}-\d{4}-\d{5}-[a-f0-9]{12})\.kdt(?:\.(\d{3})-of-(\d{3}))?$/;
+const maxParts = Math.ceil(MAX_FILE / READ_PART);
+export function localFilePlan(input) {
+  const files = typeof input?.arrayBuffer === "function" ? [input] : Array.from(input ?? []);
+  if (!files.length || files.length>maxParts) throw new Error(`백업 한 회차만 선택하세요. 최대 ${maxParts}개까지 열 수 있습니다.`);
+  let size = 0, year, snapId, total;
+  const ordered = [];
+  for (const file of files) {
+    if (!Number.isSafeInteger(file?.size) || file.size<1) throw new Error("빈 파일은 열 수 없습니다.");
+    size += file.size;
+    if (size>MAX_FILE) throw new Error("백업 한 회차의 전체 크기는 64MB 이하여야 합니다.");
+    const name = (file.name ?? "").normalize("NFC");
+    const match = localName.exec(name);
+    // 기존 PC·웹 앱 백업과 이름을 바꾼 단일 .kdt도 계속 지원한다.
+    if (files.length===1 && (/\.kdt$/i.test(name) || file.name===undefined))
+      return match ? {files, size, year:Number(match[1]), snapId:match[2]} : {files, size};
+    if (/\.zip$/i.test(name)) throw new Error("압축을 먼저 풀고 같은 회차의 백업 파일을 모두 선택하세요.");
+    if (!match?.[3]) throw new Error(".kdt 파일 하나 또는 같은 회차의 분할 파일 전체를 원래 이름으로 선택하세요.");
+    const index = Number(match[3]), count = Number(match[4]);
+    if (count<2 || count>maxParts || index<1 || index>count)
+      throw new Error("분할 번호가 올바르지 않습니다. 드라이브에서 다시 내려받으세요.");
+    if (!total) {
+      year = Number(match[1]);
+      snapId = match[2];
+      total = count;
+    } else if (year!==Number(match[1]) || snapId!==match[2] || total!==count) {
+      throw new Error("다른 학년도나 회차의 파일이 섞였습니다. 같은 백업의 조각만 선택하세요.");
+    }
+    if (ordered[index-1]) throw new Error(`${index}번 조각이 중복되었습니다. 각 조각을 한 번씩만 선택하세요.`);
+    if (file.size>READ_PART || (index<count && file.size!==READ_PART))
+      throw new Error(`${index}번 조각의 크기가 맞지 않습니다. 드라이브에서 다시 내려받으세요.`);
+    ordered[index-1] = file;
+  }
+  if (files.length!==total) {
+    const missing = Array.from({length:total},(_,i)=>i+1).filter(i=>!ordered[i-1]);
+    throw new Error(`총 ${total}개 중 ${missing.join(", ")}번이 빠졌습니다. 모든 조각을 한 번에 선택하세요.`);
+  }
+  return {files:ordered, size, year, snapId};
+}
+export async function openLocalBundle(input,key) {
+  const {files, size, year, snapId} = localFilePlan(input);
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const file of files) {
+    const part = new Uint8Array(await file.arrayBuffer());
+    if (part.byteLength!==file.size) throw new Error("백업 파일을 끝까지 읽지 못했습니다.");
+    bytes.set(part,offset);
+    offset += part.byteLength;
+  }
+  const {bundle} = await unsealBundle(bytes,key.trim());
+  if (snapId && (bundle.year!==year || bundle.snapId!==snapId))
+    throw new Error("파일 이름과 백업의 학년도 또는 회차가 일치하지 않습니다.");
+  return bundle;
 }
 
 // 함수 응답 크기를 제한한다. 같은 회차의 모든 조각이 도착한 뒤에만 자료를 열 수 있다.
