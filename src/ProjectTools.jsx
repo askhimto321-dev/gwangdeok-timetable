@@ -1,14 +1,14 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Check, Compass, Download, FileDown, Files, FileText, Printer, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
 import { projectIssues } from "./projectFlow.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
 import "./projectTools.css";
 
 const steps=[
-  ["apply","프로젝트 신청","유형 · 담당교사 · 참여 학생"],
+  ["apply","프로젝트 신청","유형 · 담당교사 · 학생"],
   ["plan","계획서 입력","활동 계획 · 일정 검토"],
   ["actual","보고서 입력","실제 활동 · 출결 · 결과"],
-  ["results","결과 확인","학생별 실적 · 교사별 현황"],
+  ["results","결과 확인","학생 실적 · 교사 현황"],
 ];
 export function ProjectSteps({step,go,waiting,busy}) {
   return <nav className="vp-steps" aria-label="프로젝트 업무 단계">
@@ -24,8 +24,8 @@ export function ProjectSteps({step,go,waiting,busy}) {
 const guideLines=[
   ["apply","프로젝트를 신청하세요","프봉과 학주프 중 유형을 고르고 담당교사와 참여 학생을 등록합니다. 첫 학생이 대표가 되며 이후 변경할 수 있습니다."],
   ["create","새 프로젝트 만들기","‘새 신청’을 누르면 빈 신청서가 열립니다. 기존 신청은 목록에서 골라 이어서 작업하세요."],
-  ["plan","계획을 세우고 제출하세요","활동 목적과 운영 방법, 기대 효과를 적고 회차별 일정을 추가하세요. 시간과 장소를 확인한 뒤 계획서를 제출합니다."],
-  ["actual","실제 활동을 기록하세요","계획 승인 후 일정을 불러와 실제 활동일과 시간으로 고치세요. 회차별 불참 학생을 표시하고 결과와 느낀 점을 작성합니다."],
+  ["plan","계획을 세우고 제출하세요","‘작성 예시’를 보며 목적과 운영 방법, 기대 효과를 적으세요. 반복되는 활동은 ‘행 복사’ 후 새 날짜를 선택하세요."],
+  ["actual","실제 활동을 기록하세요","계획 승인 후 일정을 불러와 실제 활동일과 시간으로 고치세요. 행을 복사해도 불참 명단은 복사되지 않으니 매 회차 출결을 확인하세요."],
   ["results","검토와 실적 확인","학생별 봉사 인정 시간과 교사별 담당 건수를 확인합니다. 검토 담당자는 보완을 요청하거나 심의를 마친 프봉을 확정할 수 있습니다."],
   ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다."],
   ["output","작성한 문서 내려받기","목록에서 출력할 문서를 고르세요. 작성본은 저장 후에, 프봉 확인서는 결과 확정 후에 받을 수 있습니다. 한글과 PDF는 바로 다운로드됩니다."],
@@ -175,8 +175,10 @@ export function ProjectFiles({data,project,step,dirty,preview}){
   }
   const feedback=busy?<span className="vp-note" role="status">문서를 만드는 중입니다.</span>:message;
   return <div className="vp-files" data-vp-guide="output">
-    <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates" onClick={()=>{setMessage(null);setShow(true);}} aria-haspopup="dialog">
-      <Files size={18}/> 양식 다운로드<Download size={16}/></button>
+    <div className="vp-file-label">
+      <b>문서 출력</b>
+      {dirty && <span role="status">저장 전<span>에는</span> 빈 양식만<span> 출력됩니다.</span></span>}
+    </div>
     <div className="vp-output">
       <select aria-label="출력할 문서" value={item.id} onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
         {available.length>0 && <optgroup label={results?"확정한 프봉":"작성 문서"}>{available.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}</optgroup>}
@@ -184,7 +186,8 @@ export function ProjectFiles({data,project,step,dirty,preview}){
       </select>
       <OutputButtons {...{item,onRun,busy}}/>
     </div>
+    <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates" onClick={()=>{setMessage(null);setShow(true);}} aria-haspopup="dialog">
+      <Files size={18}/>양식 다운로드</button>
     {show?<TemplateList close={()=>{setShow(false);setMessage(null);}} {...{onRun,busy}} message={feedback}/>:feedback}
-    {dirty && <p className="vp-note vp-output-hint" role="status">저장 전에는 빈 양식만 출력됩니다. 작성본은 저장 후 선택하세요.</p>}
   </div>;
 }
