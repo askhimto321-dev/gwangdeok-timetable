@@ -1,16 +1,16 @@
 import React, { useId, useState } from "react";
-import { BookOpen, ChevronDown, ClipboardCheck, ListChecks, MessageCircle, Sprout, Target } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { slotMinutes } from "./projectRules.js";
 import "./projectWriting.css";
 
 const planFields = [
-  ["purpose", "활동 목적", Target],
-  ["method", "운영 방법", ListChecks],
-  ["expected", "기대 효과", Sprout],
+  ["purpose", "활동 목적"],
+  ["method", "운영 방법"],
+  ["expected", "기대 효과"],
 ];
 const reportFields = [
-  ["result", "활동 결과", ClipboardCheck],
-  ["reflection", "느낀 점", MessageCircle],
+  ["result", "활동 결과"],
+  ["reflection", "느낀 점"],
 ];
 
 // 참고 문장은 화면에서만 보여 주고 프로젝트나 출력 문서에 넣지 않는다.
@@ -42,7 +42,7 @@ const guides = {
 function ExampleButton({type, open, toggle, controls, children}) {
   return <button type="button" data-kdn-bare className={"vpp-guide-btn "+type}
     aria-expanded={open} aria-controls={controls} onClick={toggle}>
-    <BookOpen size={17} aria-hidden="true"/>{children}<ChevronDown size={16} aria-hidden="true"/>
+    {children}<ChevronDown size={16} aria-hidden="true"/>
   </button>;
 }
 
@@ -62,17 +62,17 @@ function Overview({project, readOnly, update, report=false}) {
     <p hidden={!open} className="vpw-example-title" id={id+"-title"}>
       <b>{project.type==="service" ? "프봉" : "학주프"} 예시</b>{guide.title}
     </p>
-    <div className="vpf-description">
-      {fields.map(([key,label,Icon])=>{
+    <div className="vpf-description" data-examples={open}>
+      {fields.map(([key,label])=>{
         const [hint,example] = guide[key];
         const input = id+"-"+key;
         return <div key={key} className="vpw-field">
-          <label htmlFor={input}><Icon size={17} aria-hidden="true"/>{label}</label>
-          <p hidden={!open} id={input+"-example"} className="vpw-example">{example}</p>
-          <textarea id={input} rows={3} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
+          <label htmlFor={input}>{label}</label>
+          <textarea id={input} rows={2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
             aria-describedby={open ? input+"-example" : undefined}
             value={project[key] || ""} placeholder={readOnly ? "미작성" : hint}
             onChange={e=>update({[key]:e.target.value})}/>
+          <p hidden={!open} id={input+"-example"} className="vpw-example">{example}</p>
         </div>;
       })}
     </div>

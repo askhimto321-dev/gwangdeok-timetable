@@ -42,7 +42,10 @@ test("승인된 프봉에만 확인서를 허용하고 학주프 문서는 참�
   for (const override of [{status:"reviewed"},{type:"research"},{actual:[]},{members:[]}])
     assert.throws(()=>projectDocument({...sample,...override},"certificate"),/확인서/);
   const doc = projectDocument({...sample,type:"research",preview:true},"report");
-  assert.match(doc.banner,/연습용/);
+  assert.match(doc.banner,/연습용.*실적 확정/);
+  assert.doesNotMatch(doc.banner,/심의/);
+  assert.match(projectDocument({...sample,type:"research",status:"reviewed"},"report").banner,/확정 전/);
+  assert.match(projectDocument(sample,"report").banner,/심의 완료/);
   assert.match(projectPrintHtml(doc),/참여 시간/);
   assert.doesNotMatch(projectPrintHtml(doc),/봉사 인정/);
   assert.match(doc.notice,/봉사시간에 포함되지 않습니다/);
