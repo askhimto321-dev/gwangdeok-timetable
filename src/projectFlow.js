@@ -1,0 +1,177 @@
+import { defaultRules, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
+
+export const statusLabels={applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
+  reviewed:"최종 확인 대기",approved:"확정",planReturned:"계획 보완",reportReturned:"보고서 보완",withdrawn:"철회"};
+export const typeLabels={service:"프로젝트 봉사활동",research:"학생주도성프로젝트"};
+export const actionLabels={apply:"신청 등록",savePlan:"계획 임시 저장",submitPlan:"계획 제출",returnPlan:"계획 보완 요청",acceptPlan:"계획 승인",
+  saveReport:"보고서 임시 저장",submitReport:"보고서 제출",review:"검토 완료",returnReport:"보고서 보완 요청",approve:"결과 확정",withdraw:"신청 철회"};
+export const blankSlot=()=>({date:"",start:"16:30",end:"17:30",place:"",content:"",absent:[]});
+export const blankProject=year=>({year,id:"",type:"service",title:"",members:[],teacherId:"",teacherName:"",
+  purpose:"",method:"",expected:"",plan:[],actual:[],result:"",reflection:"",observations:{},status:"applied",revision:0,history:[],note:""});
+export function studentStats(p,sid) {
+  const sessions=p.members.some(m=>m.sid===sid) ? p.actual.filter(a=>!a.absent?.includes(sid)) : [];
+  const minutes=sessions.reduce((v,s)=>v+slotMinutes(s),0);
+  return {count:sessions.length,minutes,volunteerMinutes:p.type==="service" && p.status==="approved" ? minutes : 0};
+}
+export const formatMinutes=n=>[n>=60?Math.floor(n/60)+"시간":"",n%60?n%60+"분":""].filter(Boolean).join(" ") || "0시간";
+const today=ctx=>ctx.today || new Date(Date.parse(ctx.now)+32400000).toISOString().slice(0,10);
+function ensure(ok,message="입력 항목의 형식을 확인하세요.") {
+  if (!ok) throw Object.assign(new Error(message),{projectError:true});
+}
+const text=(v,max)=>{
+  ensure(v==null || typeof v==="string");
+  const s=(v||"").normalize("NFC").trim();
+  ensure(s.length<=max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s),"입력 길이와 특수문자를 확인하세요.");
+  return s;
+};
+const unique=values=>new Set(values).size===values.length;
+const reviewer=(state,actor)=>!actor.student && !!(actor.admin || actor.reviewer || (actor.teacher && state.rules.reviewerIds?.includes(actor.id)));
+const plans=["applied","planReturned"], reports=["planned","reportReturned"];
+const moves={
+  apply:[plans,"applied"], savePlan:[plans,"applied"], submitPlan:[plans,"planSubmitted"],
+  acceptPlan:[["planSubmitted"],"planned"],returnPlan:[["planSubmitted","planned","reportSubmitted","reviewed","reportReturned"],"planReturned"],
+  saveReport:[reports,"planned"],submitReport:[reports,"reportSubmitted"],
+  review:[["reportSubmitted"],"reviewed"],returnReport:[["reportSubmitted","reviewed"],"reportReturned"],
+  approve:[["reviewed"],"approved"],withdraw:[["applied","planSubmitted","planReturned","planned","reportReturned"],"withdrawn"],
+};
+export function canAct(p,op,actor) {
+  if (!actor || actor.student || !Object.hasOwn(moves,op) || !moves[op][0].includes(p.status)) return false;
+  if (!p.id && op!=="apply") return false;
+  if (["review","acceptPlan","returnPlan","returnReport","approve"].includes(op)) return !!actor.reviewer;
+  return !!(actor.reviewer || (actor.teacher && (!p.id || p.teacherId===actor.id)));
+}
+function applicationIssues(p,ctx) {
+  const errors=[];
+  if (!Object.hasOwn(typeLabels,p.type) || !p.title?.trim()) errors.push("프로젝트 유형과 명칭을 입력하세요.");
+  if (!ctx.teachers.some(t=>t.id===p.teacherId && t.name===p.teacherName)) errors.push("담당교사를 현재 교사 명단에서 선택하세요.");
+  if (!p.members.length) errors.push("참여 학생을 한 명 이상 선택하세요.");
+  if (!unique(p.members.map(m=>m.sid))) errors.push("중복된 학번을 확인하세요.");
+  const roster=new Map(ctx.roster.map(s=>[s.sid,s.name]));
+  if (p.members.some(m=>!/^[123]\d{4}$/.test(m.sid) || !m.name || roster.get(m.sid)!==m.name))
+    errors.push("현재 명단과 학번·이름이 맞지 않는 학생이 있습니다. 신청 명단을 확인하세요.");
+  const norm=s=>s.replace(/\s/g,"").toLowerCase();
+  if (ctx.projects?.some(q=>q.id!==p.id && q.status!=="withdrawn" && q.type===p.type &&
+      norm(q.title)===norm(p.title) && q.members.some(a=>p.members.some(b=>a.sid===b.sid))))
+    errors.push("같은 유형과 명칭에 이미 신청한 학생이 있습니다. 중복 신청을 확인하세요.");
+  return errors;
+}
+export function projectIssues(p,field,ctx) {
+  const errors=applicationIssues(p,ctx);
+  if (field==="apply") return errors;
+  const actual=field==="actual";
+  if (!actual && (!p.purpose || !p.method || !p.expected)) errors.push("목적·운영 방법·기대 효과를 모두 입력하세요.");
+  if (actual && (!p.result || !p.reflection)) errors.push("활동 결과와 느낀 점을 모두 입력하세요.");
+  for(const {index,message} of validateSlots(p,field,ctx)) errors.push((p[field].length?(index+1)+"회차 · ":"")+message);
+  p[field].forEach((row,i)=>{
+    if (!row.place?.trim() || !row.content?.trim()) errors.push((i+1)+"회차 · 장소와 활동 내용을 입력하세요.");
+    if (actual && row.date>today(ctx)) errors.push((i+1)+"회차 · 미래 날짜로 실적을 제출할 수 없습니다.");
+  });
+  return [...new Set(errors)];
+}
+
+function slots(rows,actual) {
+  ensure(Array.isArray(rows) && rows.length<=60,"일정은 최대 60회까지 등록할 수 있습니다.");
+  return rows.map(r=>{
+    ensure(r && (!actual || Array.isArray(r.absent??[])));
+    return {date:text(r.date,10),start:text(r.start,5),end:text(r.end,5),place:text(r.place,100),content:text(r.content,1500),
+      absent:actual ? (r.absent||[]).map(s=>text(s,5)) : []};
+  });
+}
+function setRules(state,ctx,body) {
+  const {rules}=body;
+  ensure(reviewer(state,ctx.actor),"검토 담당자만 설정할 수 있습니다.");
+  ensure(body.rulesRevision===state.rulesRevision,"다른 담당자가 설정을 변경했습니다. 새로고침해 주세요.");
+  const issue=validateRules(rules,state.year)[0];
+  ensure(!issue,issue);
+  const ids=rules.reviewerIds??[];
+  ensure(Array.isArray(ids) && unique(ids) && ids.every(id=>ctx.teachers.some(t=>t.id===id)),"검토 담당 교사를 확인하세요.");
+  ensure(ctx.actor.admin || JSON.stringify(ids)===JSON.stringify(state.rules.reviewerIds||[]),"관리자만 검토 담당자를 변경할 수 있습니다.");
+  const blocks=rules.blocks.map(b=>{
+    ensure((!b.teacherId || ctx.teachers.some(t=>t.id===b.teacherId)) && (!b.sid || ctx.roster.some(m=>m.sid===b.sid)),"제한 일정에 등록된 교사와 학번을 확인하세요.");
+    return {id:text(b.id,90),kind:b.kind,label:text(b.label,100),date:b.date,endDate:b.endDate||"",start:text(b.start,5),end:text(b.end,5),teacherId:b.teacherId||"",sid:b.sid||""};
+  });
+  const clean={blocks,week:rules.week,lunch:rules.lunch,reviewerIds:ids};
+  ensure(!validateRules(clean,state.year).length);
+  return {...state,savedId:"",rules:clean,rulesRevision:state.rulesRevision+1};
+}
+
+// 전이는 항상 서버가 읽은 직전 버전 기준이다. 검토 요청으로 계획·참여자·시간을 동시에 바꿀 수 없다.
+export function applyProjectAction(state,ctx,body) {
+  ensure(state.year===ctx.year && ctx.year>=2027 && !ctx.actor.student,"교직원만 현재 학년도 자료를 변경할 수 있습니다.");
+  const {op,project:input}=body;
+  if (op==="rules") return setRules(state,ctx,body);
+  ensure(input && typeof input==="object" && typeof op==="string");
+  ensure(input.year==null || input.year===ctx.year,"다른 학년도의 프로젝트는 등록할 수 없습니다.");
+  const found=state.projects.find(p=>p.id===input.id);
+  ensure(found || (!input.id && op==="apply" && ctx.id),"등록된 신청 내역을 찾지 못했습니다.");
+  const p=found?{...found}:blankProject(state.year);
+  ensure((input.revision??0)===p.revision,"다른 화면에서 수정했습니다. 새로 조회한 뒤 다시 확인하세요.");
+  const actor={...ctx.actor,reviewer:reviewer(state,ctx.actor)};
+  ensure(canAct(p,op,actor),"이 단계는 담당교사 또는 검토 담당자만 처리할 수 있습니다.");
+  const context={...ctx,projects:state.projects,rules:state.rules};
+  let field="apply";
+  if(op==="apply"){
+    ensure(typeof input.type==="string" && Object.hasOwn(typeLabels,input.type));
+    const t=ctx.teachers.find(t=>t.id===input.teacherId);
+    ensure(t && (actor.reviewer || t.id===actor.id),"담당교사를 확인하세요.");
+    ensure(Array.isArray(input.members) && input.members.length<=ctx.roster.length,"참여 명단과 중복 학번을 확인하세요.");
+    const members=input.members.map(m=>({sid:text(m?.sid,5),name:text(m?.name,100)}));
+    // 학생이 바뀌어도 기존 보고서가 새 학번에 자동 연결되지 않도록 한다.
+    if(found && (p.actual.length || p.result || p.reflection || Object.keys(p.observations).length))
+      ensure(p.type===input.type && p.teacherId===t.id && JSON.stringify(members)===JSON.stringify(p.members),"보고서 작성 후에는 참여자·유형·담당교사를 교체할 수 없습니다.");
+    Object.assign(p,{title:text(input.title,120),type:input.type,teacherId:t.id,teacherName:t.name,members});
+  } else if (["submitPlan","savePlan"].includes(op)){
+    Object.assign(p,{purpose:text(input.purpose,3000),method:text(input.method,3000),expected:text(input.expected,3000),plan:slots(input.plan,false)});
+    field="plan";
+  } else if (["submitReport","saveReport"].includes(op)){
+    const observations={};
+    for (const {sid} of p.members) if (input.observations?.[sid]) observations[sid]=text(input.observations[sid],1500);
+    Object.assign(p,{result:text(input.result,3000),reflection:text(input.reflection,3000),observations,actual:slots(input.actual,true)});
+    field="actual";
+  } else if (op==="acceptPlan") field="plan";
+  else if (["review","approve"].includes(op)) field="actual";
+  const note=text(body.note,600);
+  if (["returnPlan","returnReport","withdraw"].includes(op)) ensure(note,"보완 또는 철회 사유를 입력하세요.");
+  else {
+    const issue=["savePlan","saveReport"].includes(op) ? applicationIssues(p,context)[0] : projectIssues(p,field,context)[0];
+    ensure(!issue,issue);
+    if (op==="savePlan" || op==="saveReport") {
+      const invalid=validateSlots(p,field,context).find(x=>!["empty","date","time"].includes(x.code) ||
+        (x.code==="date" && p[field][x.index]?.date) || (x.code==="time" && p[field][x.index]?.start && p[field][x.index]?.end));
+      ensure(!invalid,invalid?.message);
+    }
+  }
+  const status=["savePlan","saveReport"].includes(op) || (found && op==="apply") ? p.status : moves[op][1];
+  const record={action:op,by:actor.name,at:ctx.now,note};
+  p.history=[...p.history,record];
+  Object.assign(p,{id:p.id||ctx.id,revision:p.revision+1,status,updatedAt:ctx.now,note:status===p.status?p.note:note});
+  return {...state,savedId:p.id,projects:[p,...state.projects.filter(q=>q.id!==p.id)]};
+}
+
+export function projectView(state,ctx) {
+  const actor={...ctx.actor,reviewer:reviewer(state,ctx.actor)};
+  const year=state.year;
+  const base={ok:true,actor,year,today:today(ctx)};
+  const ordered=[...state.projects].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  if (actor.student) {
+    const projects=ordered.filter(p=>p.status!=="withdrawn" && p.members.some(m=>m.sid===actor.sid && m.name===actor.name))
+      .map(p=>({id:p.id,type:p.type,title:p.title,status:p.status,teacherName:p.teacherName,...studentStats(p,actor.sid),
+        actual:p.status==="approved"?p.actual.filter(s=>!s.absent.includes(actor.sid)).map(({date,start,end,place})=>({date,start,end,place})):[]}));
+    return {...base,projects:projects.map(p=>p.status==="approved"?p:{...p,minutes:0,count:0})};
+  }
+  const projects=ordered.filter(p=>actor.reviewer || p.teacherId===actor.id);
+  const assigned=new Set(projects.filter(p=>p.status!=="withdrawn").flatMap(p=>p.members.map(m=>m.sid)));
+  const conflicts=[];
+  if (!actor.reviewer) for (const p of ordered) {
+    if (p.teacherId===actor.id || !["planSubmitted","planned","reportReturned","reportSubmitted","reviewed","approved"].includes(p.status)) continue;
+    const members=p.members.filter(m=>assigned.has(m.sid)).map(({sid})=>({sid}));
+    if (!members.length) continue;
+    const times=rows=>rows.map(({date,start,end,absent})=>({date,start,end,absent:absent.filter(s=>assigned.has(s))}));
+    conflicts.push({status:p.status,members,plan:times(p.plan),actual:times(p.actual)});
+  }
+  const rules=state.rules||defaultRules();
+  const visible=actor.reviewer?rules:{week:rules.week,lunch:rules.lunch,blocks:rules.blocks.filter(b=>
+    (!b.teacherId || b.teacherId===actor.id) && (!b.sid || assigned.has(b.sid))).map(b=>({...b,label:""}))};
+  return {...base,projects,conflicts,rules:visible,rulesRevision:state.rulesRevision,teachers:ctx.teachers,roster:ctx.roster,
+    rosterExcluded:ctx.rosterExcluded||0,events:ctx.events,savedId:state.savedId||""};
+}

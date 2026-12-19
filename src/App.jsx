@@ -69,6 +69,7 @@ const MinimumAchievement = lazy(() => import("./MinimumAchievement.jsx"));
 const GradeDepartmentTools = lazy(() => import("./GradeDepartmentTools.jsx"));
 const AdminBackup = lazy(() => import("./AdminBackup.jsx"));
 const LessonStamps = lazy(() => import("./LessonStamps.jsx"));
+const StudentProjects = lazy(() => import("./StudentProjects.jsx"));
 const RecordWriter = lazy(() => import("./RecordWriter.jsx"));
 const Handover = lazy(() => import("./Handover.jsx"));
 const ClassPlacement = lazy(() => import("./ClassPlacement.jsx"));
@@ -2229,7 +2230,7 @@ export default function App() {
     ...(placementGradesOf.length ? [{ key: "z-placement", label: "반편성·분리희망", sub: "선생님 ZONE", run: () => openZone("placement") }] : []),
     ...(zoneStaff ? [
       { key: "z-records", label: "생기부 작성", sub: "선생님 ZONE · 세특 · 자율 · 진로 · 행발", run: () => openZone("records") },
-      { key: "z-rec-volunteer", label: "봉사활동", sub: "생기부 작성 › 확인서 점검 · 나이스 대조", run: () => openZone("records", { recordTab: "volunteer" }) },
+      { key: "z-rec-volunteer", label: "봉사활동", sub: "프봉 · 학주프 · 확인서 점검 · 나이스 대조", run: () => openZone("records", { recordTab: "volunteer" }) },
       { key: "z-rec-club", label: "동아리", sub: "생기부 작성 › 학생별 동아리 · 지도교사", run: () => openZone("records", { recordTab: "club" }) },
       { key: "z-rec-check", label: "생기부 점검", sub: "생기부 작성 › 엑셀로 한 번에 점검", run: () => openZone("records", { recordTab: "check" }) },
       { key: "z-handover", label: "업무 인수인계", sub: "선생님 ZONE", run: () => openZone("handover") },
@@ -2411,6 +2412,8 @@ export default function App() {
       <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={availableAccounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
       <SiteAnnouncementModal onActiveChange={setSiteNoticeOpen} announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
+      {WORK_YEAR>=2027 && loggedInStudent && !staffWorkspaceEnabled && !impersonation && (activeSection==="home" || activeSection==="timetable") &&
+        <Suspense fallback={null}><StudentProjects key={loggedInStudent.id} sid={loggedInStudent.id}/></Suspense>}
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <StaffStudentWorkspaceBar
         allRosters={db.roster}
@@ -3324,7 +3327,7 @@ const newBar = {
 };
 
 // 선생님 ZONE 안의 업무 이름(경로 표시용)
-const TEACHER_ZONE_MODE_LABELS = { home: "홈", grades: "성적 산출", stamps: "수업 포트폴리오", mock: "모의고사 분석", notice: "공지·수업자료", contacts: "학생 비상연락망", separation: "분리희망학생", records: "생기부 작성", volunteer: "봉사활동 대조", club: "동아리", planner: "내 일정", handover: "업무 인수인계", placement: "반편성 · 분리희망" };
+const TEACHER_ZONE_MODE_LABELS = { home: "홈", grades: "성적 산출", stamps: "수업 포트폴리오", mock: "모의고사 분석", notice: "공지·수업자료", contacts: "학생 비상연락망", separation: "분리희망학생", records: "생기부 작성", volunteer: "봉사활동", club: "동아리", planner: "내 일정", handover: "업무 인수인계", placement: "반편성 · 분리희망" };
 // 선생님 ZONE 메뉴 표시. 새로 바뀐 기능(N)은 적어 둔 날짜까지만 보여 줍니다.
 const ZONE_RAIL_NEW = { minimum: "2026-12-18" };
 // 최성보 예방지도·추가학습 진행 기간(이번 학기: 학기 시작 ~ 마지막 수업일)
@@ -3477,7 +3480,7 @@ function TeacherZoneWorkspace({
     ] },
     { label: "내 업무", items: [
       (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "records", label: "생기부 작성", icon: <BookOpen size={18} />, active: activeMenu === "records", onClick: () => openRecords(), onHover: () => prefetchWork("records"), badge: zoneBadge("records") },
-      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "volunteer", label: "봉사활동 대조", icon: <CheckCheck size={18} />, active: activeMenu === "volunteer", onClick: () => openRecords("volunteer"), onHover: () => prefetchWork("records") },
+      (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "volunteer", label: "봉사활동", icon: <CheckCheck size={18} />, active: activeMenu === "volunteer", onClick: () => openRecords("volunteer"), onHover: () => prefetchWork("records") },
       (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "club", label: "동아리", icon: <Users size={18} />, active: activeMenu === "club", onClick: () => openRecords("club"), onHover: () => prefetchWork("records") },
       (activeTeacher || loggedInAdmin || loggedInDepartment) && { key: "handover", label: "업무 인수인계", icon: <ArrowLeftRight size={18} />, active: workspaceMode === "handover", onClick: () => setWorkspaceMode("handover"), onHover: () => prefetchWork("handover"), badge: zoneBadge("handover") },
       plannerOwner && { key: "planner", label: "내 일정", icon: <CalendarDays size={18} />, active: workspaceMode === "planner", onClick: () => setWorkspaceMode("planner"), badge: zoneBadge("planner") },

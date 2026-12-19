@@ -1,0 +1,141 @@
+// 한글과 PDF가 같은 회차·출결·합계를 사용하도록 먼저 출력용 표를 만든다.
+import { slotMinutes } from "./projectRules.js";
+import { escXml } from "./addPlanHwpx.js";
+import { buildProjectHwpx } from "./projectHwpx.js";
+
+const clean = value => String(value ?? "").replace(/\r\n?/g,"\n").replace(/\t/g,"    ")
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\ud800-\udfff]/gu,"");
+const showDate = date => date ? date.replaceAll("-",".") : "미정";
+const duration = n => [n >= 60 && Math.floor(n/60)+"시간", n%60 && n%60+"분"].filter(Boolean).join(" ") || "0시간";
+const summary = slots => duration(slots.reduce((n,slot)=>n+slotMinutes(slot),0));
+const classText = sid => /^[123]\d{4}$/.test(sid) ?
+  sid[0]+"학년 "+Number(sid.slice(1,3))+"반 "+Number(sid.slice(3))+"번" : "학번 확인";
+
+export function projectDocument(p,kind) {
+  const plan = kind==="plan", certificate = kind==="certificate", service = p.type==="service";
+  if (!["plan","report","certificate"].includes(kind) || !["service","research"].includes(p.type))
+    throw new Error("출력할 프로젝트와 서식을 확인하세요.");
+  if (certificate && (!service || p.status!=="approved"))
+    throw new Error("심의가 끝난 프로젝트 봉사활동만 확인서를 발급할 수 있습니다.");
+
+  const members = p.members || [];
+  const slots = [...(plan ? p.plan : p.actual) || []].sort((a,b)=>
+    String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
+  if (certificate && (!members.length || !slots.length || slots.some(s=>!slotMinutes(s))))
+    throw new Error("확인서에 필요한 참여 명단과 활동 시간을 확인하세요.");
+  const title = certificate ? "프로젝트 봉사활동 실시 확인서" :
+    (service ? "학생주도 프로젝트 봉사활동" : "학생주도성프로젝트") + (plan ? " 운영 계획서" : " 운영 보고서");
+  const status = p.status==="approved" ? "심의 완료" :
+    plan ? (["planned","reportSubmitted","reviewed","reportReturned"].includes(p.status) ? "계획 승인" :
+      p.status==="planSubmitted" ? "계획 제출" : "계획안") : "심의 전";
+  const banner = [p.preview && "연습용", p.year+"학년도", "광덕고등학교", p.status==="withdrawn" ? "신청 철회" : status].filter(Boolean).join("   ·   ");
+  const period = slots.length ? [...new Set([showDate(slots[0].date),showDate(slots.at(-1).date)])].join(" ~ ") : "미정";
+  const blocks = [];
+  function table(label,widths,headers,rows) {
+    blocks.push({label,widths,headers,rows:rows.map(row=>row.map(v=>clean(v)||"—"))});
+  }
+  function paragraph(label,text) {
+    blocks.push({label,text:clean(text) || "—"});
+  }
+  table("",[52,18,15,15],["프로젝트명","담당교사","참여 인원","총 활동 시간"],[
+    [p.title,p.teacherName,members.length+"명",summary(slots)],
+  ]);
+  if (plan) {
+    paragraph("활동 목적",p.purpose);
+    paragraph("운영 방법",p.method);
+  }
+  const activity = s => [showDate(s.date)+"\n"+(s.start||"—")+" ~ "+(s.end||"—"),s.place,s.content,duration(slotMinutes(s))];
+  const attendance = slots.some(s=>s.absent?.length) && !plan;
+  const scheduleTitle = (plan ? "활동 계획" : "활동 내용")+"   ·   "+period+"   ·   "+slots.length+"회";
+  table(scheduleTitle,attendance?[22,15,36,12,15]:[23,18,45,14],
+    ["일시","장소","활동 내용","시간",...(attendance?["불참 학번"]:[])],
+    slots.map(s=>[...activity(s),...(attendance?[(s.absent||[]).join(", ")]:[])]));
+  table("참여 학생 인적사항",plan?[15,20,40,25]:[13,15,27,17,12,16],
+    ["역할","학번","학년 · 반 · 번호","성명",...(plan?[]:["참여 횟수",service && p.status==="approved" ? "봉사 인정" : "참여 시간"])],
+    members.map(({sid,name},i)=>{
+      const joined = slots.filter(s=>!s.absent?.includes(sid));
+      return [i===0?"대표":"참여",sid,classText(String(sid)),name,...(plan ? [] : [joined.length+"회",summary(joined)])];
+    }));
+  if (plan) paragraph("기대 효과",p.expected);
+  else if (!certificate) {
+    paragraph("활동 결과",p.result);
+    paragraph("느낀점",p.reflection);
+    const notes = members.filter(m=>p.observations?.[m.sid]?.trim());
+    if (notes.length) table("학생별 관찰 기록",[16,17,67],["학번","성명","관찰 내용"],
+      notes.map(m=>[m.sid,m.name,p.observations[m.sid]]));
+  }
+  const notice = certificate ? "위 학생의 봉사활동 참여 내역을 확인합니다." :
+    !service ? "학생주도성프로젝트의 활동 시간은 봉사시간에 포함되지 않습니다." :
+    p.status!=="approved" ? "학생별 봉사 인정 시간은 심의 후 확정됩니다." : "";
+  const sign = "담당교사   "+clean(p.teacherName)+"   (서명)       확인자                     (서명)";
+  // 긴 프로젝트명은 파일명에서만 줄인다. 확장자와 서식 종류, 본문 원문은 유지한다.
+  const shortTitle = Array.from(clean(p.title||"프로젝트")).slice(0,38).join("");
+  const filename = ((p.preview?"연습용_":"")+p.year+"_"+shortTitle+"_"+title)
+    .replace(/[\\/:*?"<>|\n]/g,"_").replace(/\s+/g," ");
+  return {banner,title,filename,blocks,notice,sign};
+}
+
+export async function downloadProjectHwpx(project,kind) {
+  const doc = projectDocument(project,kind);
+  const res = await fetch("/forms/addplan-template.hwpx",{credentials:"same-origin",redirect:"error"});
+  if (!res.ok) throw new Error("한글 문서 서식을 불러오지 못했습니다.");
+  const bytes = await buildProjectHwpx(await res.arrayBuffer(),doc);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([bytes],{type:"application/hwp+zip"}));
+  link.download = doc.filename+".hwpx";
+  document.body.append(link);
+  try { link.click(); }
+  finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
+}
+
+const printCss = `
+  @page{size:A4 portrait;margin:15mm 16mm}
+  *{box-sizing:border-box}
+  body{margin:0;color:#152c33;font:10pt/1.52 "Malgun Gothic","Noto Sans CJK KR",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  main{max-width:178mm;margin:auto}
+  header{text-align:center;border-top:3px solid #164f48;padding:4mm 0 5mm;break-after:avoid}
+  b{color:#155b51;font-size:9.5pt}
+  h1{font-size:19pt;line-height:1.4;letter-spacing:-.035em;margin:1.8mm 0 0}
+  h2{font-size:11pt;color:#154e46;margin:5mm 0 1.8mm;break-after:avoid}
+  p{margin:0;white-space:pre-wrap;orphans:2;widows:2}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9.5pt}
+  th,td{border:.2mm solid #97adaa;text-align:center;white-space:pre-wrap;vertical-align:middle;padding:1.6mm 1mm}
+  th{background:#e4f2ed;color:#123e39;font-weight:700}
+  thead{display:table-header-group;break-after:avoid}
+  tr{break-inside:avoid}
+  main>:has(+footer){break-after:avoid}
+  footer{border-top:1px solid #9db1ae;margin-top:5mm;padding-top:3mm;break-inside:avoid;text-align:right}
+  footer p{margin-bottom:3mm}
+  footer span{float:left;font-size:9pt;color:#38564f}
+  footer p:last-child{font-weight:bold;margin:0}
+  @media screen{html{background:#e6eceb}body{max-width:210mm;margin:8mm auto;padding:15mm 16mm;background:white}}
+  @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+`;
+
+export function projectPrintHtml(doc) {
+  const contents = doc.blocks.map(b=>{
+    const label = b.label ? "<h2>"+escXml(b.label)+"</h2>" : "";
+    if (!b.headers) return label+"<p>"+escXml(b.text)+"</p>";
+    return label+"<table><colgroup>"+b.widths.map(width=>'<col style="width:'+width+'%">').join("")+
+      "</colgroup><thead><tr>"+b.headers.map(t=>'<th scope="col">'+escXml(t)+"</th>").join("")+
+      "</tr></thead><tbody>"+b.rows.map(row=>"<tr>"+row.map(cell=>"<td>"+escXml(cell)+"</td>").join("")+"</tr>").join("")+
+      "</tbody></table>";
+  }).join("");
+  return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'+escXml(doc.filename)+
+    "</title><style>"+printCss+"</style></head><body><main><header><b>"+escXml(doc.banner)+
+    "</b><h1>"+escXml(doc.title)+"</h1></header>"+contents+"<footer>"+
+    "<p>"+(doc.notice ? "<span>"+escXml(doc.notice)+"</span>" : "")+"20       년      월      일</p><p>"+
+    escXml(doc.sign)+"</p></footer></main></body></html>";
+}
+
+export function printProject(project,kind) {
+  const html = projectPrintHtml(projectDocument(project,kind));
+  const popup = window.open("","_blank");
+  if (!popup) throw new Error("팝업을 허용한 뒤 다시 인쇄하세요.");
+  popup.opener = null;
+  popup.document.open();
+  popup.document.write(html);
+  popup.document.close();
+  popup.focus();
+  popup.print();
+}
