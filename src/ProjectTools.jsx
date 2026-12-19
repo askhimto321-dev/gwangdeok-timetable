@@ -14,17 +14,18 @@ export function ProjectSteps({step,go,waiting,busy}) {
   return <nav className="vp-steps" aria-label="프로젝트 업무 단계">
     {steps.map(([key,label,hint],i)=><button type="button" data-kdn-bare key={key} data-vp-guide={key} title={hint}
       aria-current={step===key?"step":undefined} disabled={busy} onClick={()=>{if(step!==key)go(key);}}>
-      <span className="vp-index">0{i+1}</span>
+      <span className="vp-index">{i+1}</span>
       <span className="vp-caption"><b>{label}{key==="results" && waiting>0 && <small>대기 {waiting}</small>}</b>
       </span>
+      {i<steps.length-1 && <span className="vp-chevron" aria-hidden="true"/>}
     </button>)}
   </nav>;
 }
 
 const guideLines=[
-  ["apply","프로젝트를 신청하세요","프봉과 학주프 중 유형을 고르고 담당교사와 참여 학생을 등록합니다. 첫 학생이 대표가 되며 이후 변경할 수 있습니다."],
+  ["apply","프로젝트를 신청하세요","프봉과 학주프 중 유형을 고르고 담당교사와 참여 학생을 등록합니다. 처음 추가한 학생이 대표입니다. 선택한 학생의 역할 칸에서 대표와 부대표를 바꿀 수 있습니다."],
   ["create","새 프로젝트 만들기","‘새 신청’을 누르면 빈 신청서가 열립니다. 기존 신청은 목록에서 골라 이어서 작업하세요."],
-  ["plan","계획을 세우고 제출하세요","‘작성 예시’를 보며 목적과 운영 방법, 기대 효과를 적으세요. 반복되는 활동은 ‘행 복사’ 후 새 날짜를 선택하세요."],
+  ["plan","계획을 세우고 제출하세요","‘작성 예시’를 보며 목적과 운영 방법, 기대 효과를 적으세요. ‘반복 일정’에서 매주 또는 격주로 활동할 요일을 정하세요. 한 회차만 복사하려면 ‘행 복사’를 누르세요."],
   ["actual","실제 활동을 기록하세요","계획 승인 후 일정을 불러와 실제 활동일과 시간으로 고치세요. 행을 복사해도 불참 명단은 복사되지 않으니 매 회차 출결을 확인하세요."],
   ["results","검토와 실적 확인","학생별 봉사 인정 시간과 교사별 담당 건수를 확인합니다. 검토 담당자는 보완을 요청하거나 심의를 마친 프봉을 확정할 수 있습니다."],
   ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다."],

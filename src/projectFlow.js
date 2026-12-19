@@ -1,3 +1,4 @@
+import { memberRole } from "./projectMembers.js";
 import { defaultRules, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
 export const statusLabels={draft:"신청 초안",applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
@@ -44,13 +45,25 @@ function applicationIssues(p,ctx,allowDraft=false) {
   const errors=[];
   if (!Object.hasOwn(typeLabels,p.type) || !p.title?.trim()) errors.push("프로젝트 유형과 명칭을 입력하세요.");
   if (!ctx.teachers.some(t=>t.id===p.teacherId && t.name===p.teacherName)) errors.push("담당교사를 현재 교사 명단에서 선택하세요.");
-  if (!p.members.length && !(allowDraft && ctx.prepare && ctx.actor?.admin))
+  const provisional=!!p.previousMembers?.length;
+  const draftAllowed=allowDraft && (ctx.prepare && ctx.actor?.admin || provisional && p.status==="draft");
+  if(provisional && p.members.length) errors.push("2026학년도 명단과 새 명단을 함께 등록할 수 없습니다.");
+  if(!p.members.length && !draftAllowed && provisional)
+    errors.push("신청 화면에서 2027학년도 학번을 확인하고 학생을 등록한 뒤 제출하세요.");
+  else if (!p.members.length && !draftAllowed)
     errors.push(p.status==="draft"?"신청 탭에서 참여 학생을 등록한 뒤 계획서를 제출하세요.":"참여 학생을 한 명 이상 선택하세요.");
   if (!unique(p.members.map(m=>m.sid))) errors.push("중복된 학번을 확인하세요.");
+  const listed=provisional?p.previousMembers:p.members;
+  if(p.deputySid && !listed.slice(1).some(m=>m.sid===p.deputySid))
+    errors.push("부대표는 대표를 제외한 참여 학생 중 한 명을 지정하세요.");
+  const norm=s=>s.replace(/\s/g,"").toLowerCase();
+  if(provisional && ctx.projects?.some(q=>q.id!==p.id && q.status==="draft" && q.type===p.type &&
+      norm(q.title)===norm(p.title) &&
+      q.previousMembers?.some(a=>listed.some(b=>a.sid===b.sid))))
+    errors.push("같은 유형과 명칭에 이미 등록한 2026학년도 학생이 있습니다.");
   const roster=new Map(ctx.roster.map(s=>[s.sid,s.name]));
   if (p.members.some(m=>!/^[123]\d{4}$/.test(m.sid) || !m.name || roster.get(m.sid)!==m.name))
     errors.push("현재 명단과 학번·이름이 맞지 않는 학생이 있습니다. 신청 명단을 확인하세요.");
-  const norm=s=>s.replace(/\s/g,"").toLowerCase();
   if (ctx.projects?.some(q=>q.id!==p.id && q.status!=="withdrawn" && q.type===p.type &&
       norm(q.title)===norm(p.title) && q.members.some(a=>p.members.some(b=>a.sid===b.sid))))
     errors.push("같은 유형과 명칭에 이미 신청한 학생이 있습니다. 중복 신청을 확인하세요.");
@@ -58,7 +71,11 @@ function applicationIssues(p,ctx,allowDraft=false) {
 }
 export function projectIssues(p,field,ctx) {
   const errors=applicationIssues(p,ctx,field==="apply");
-  if (field==="apply") return errors;
+  if (field==="apply"){
+    if(p.previousMembers?.length && !(ctx.prepare && ctx.actor?.admin))
+      errors.push("신청을 수정하려면 2027학년도 명단으로 전환하세요.");
+    return errors;
+  }
   const actual=field==="actual";
   if (!actual && (!p.purpose || !p.method || !p.expected)) errors.push("목적·운영 방법·기대 효과를 모두 입력하세요.");
   if (actual && (!p.result || !p.reflection)) errors.push("활동 결과와 느낀 점을 모두 입력하세요.");
@@ -117,9 +134,33 @@ export function applyProjectAction(state,ctx,body) {
     ensure(t && (actor.reviewer || t.id===actor.id),"담당교사를 확인하세요.");
     ensure(Array.isArray(input.members) && input.members.length<=ctx.roster.length,"참여 명단과 중복 학번을 확인하세요.");
     const members=input.members.map(m=>({sid:text(m?.sid,5),name:text(m?.name,100)}));
+    const previous=input.previousMembers??[];
+    ensure(Array.isArray(previous),"준비 명단을 확인하세요.");
+    const hadPrevious=!!found?.previousMembers?.length;
+    const previousMembers=[];
+    if(previous.length){
+      ensure(ctx.prepare && ctx.actor.admin && ctx.year===2027 && !members.length &&
+        (!found || found.status==="draft") && previous.length<=(ctx.previousRoster?.length||0),
+        "2026학년도 명단은 관리자가 2027학년도 준비 초안에만 등록할 수 있습니다.");
+      const original=new Map(ctx.previousRoster.map(m=>[m.sid,m.name]));
+      for(const row of previous){
+        const sid=text(row?.sid,5),name=text(row?.name,100);
+        ensure(name && /^[123]\d{4}$/.test(sid) && original.get(sid)===name,"2026학년도 명단의 학번과 이름을 다시 확인하세요.");
+        previousMembers.push({sid,name});
+      }
+      ensure(unique(previousMembers.map(m=>m.sid)),"2026학년도 명단에 중복된 학번이 있습니다.");
+    }else if(hadPrevious){
+      ensure(members.length ? body.confirmNewRoster===true : ctx.prepare && ctx.actor.admin && Array.isArray(input.previousMembers),
+        "기존 2026학년도 명단을 확인한 뒤 새 명단으로 전환하세요.");
+    }
+    const deputySid=text(input.deputySid ?? (hadPrevious!==!!previousMembers.length ? "" : p.deputySid),5);
     // 학생이 바뀌어도 기존 보고서가 새 학번에 자동 연결되지 않도록 한다.
     if(found && (p.actual.length || p.result || p.reflection || Object.keys(p.observations).length))
-      ensure(p.type===input.type && p.teacherId===t.id && JSON.stringify(members)===JSON.stringify(p.members),"보고서 작성 후에는 참여자·유형·담당교사를 교체할 수 없습니다.");
+      ensure(p.type===input.type && p.teacherId===t.id && (p.deputySid||"")===deputySid && JSON.stringify(members)===JSON.stringify(p.members),"보고서 작성 후에는 참여자·유형·담당교사를 교체할 수 없습니다.");
+    if(previousMembers.length) p.previousMembers=previousMembers;
+    else delete p.previousMembers;
+    if(deputySid) p.deputySid=deputySid;
+    else delete p.deputySid;
     Object.assign(p,{title:text(input.title,120),type:input.type,teacherId:t.id,teacherName:t.name,members});
   } else if (["submitPlan","savePlan"].includes(op)){
     Object.assign(p,{purpose:text(input.purpose,3000),method:text(input.method,3000),expected:text(input.expected,3000),plan:slots(input.plan,false)});
@@ -160,8 +201,8 @@ export function projectView(state,ctx) {
   const base={ok:true,actor,year,today:today(ctx),prepare:!!ctx.prepare};
   const ordered=[...state.projects].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   if (actor.student) {
-    const projects=ordered.filter(p=>p.status!=="withdrawn" && p.members.some(m=>m.sid===actor.sid && m.name===actor.name))
-      .map(p=>({id:p.id,type:p.type,title:p.title,status:p.status,teacherName:p.teacherName,...studentStats(p,actor.sid),
+    const projects=ordered.filter(p=>p.status!=="withdrawn" && p.status!=="draft" && p.members.some(m=>m.sid===actor.sid && m.name===actor.name))
+      .map(p=>({id:p.id,type:p.type,title:p.title,status:p.status,teacherName:p.teacherName,role:memberRole(p,actor),...studentStats(p,actor.sid),
         actual:p.status==="approved"?p.actual.filter(s=>!s.absent.includes(actor.sid)).map(({date,start,end,place})=>({date,start,end,place})):[]}));
     return {...base,projects:projects.map(p=>p.status==="approved"?p:{...p,minutes:0,count:0})};
   }

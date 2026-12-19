@@ -1,5 +1,6 @@
 import React, { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectWriting.css";
 
@@ -103,7 +104,7 @@ function Participation({project, accepted, readOnly, update, duration}) {
         <tbody>{members.map(({sid,name})=>{
           const present = accepted.filter(s=>!s.absent?.includes(sid));
           return <tr key={sid}>
-            <td>{sid}</td><th scope="row">{name}</th><td>{present.length}회</td>
+            <td>{sid}</td><th scope="row">{name}{memberRole(project,{sid})!=="참여" && <small> {memberRole(project,{sid})}</small>}</th><td>{present.length}회</td>
             <td>{duration(present.reduce((m,s)=>m+slotMinutes(s),0))}</td>
             <td>{readOnly ? <div className="vpf-text">{observations[sid] || "—"}</div> :
               <textarea aria-label={sid+" "+name+" 개별 관찰 기록"} maxLength={1500} rows={1}

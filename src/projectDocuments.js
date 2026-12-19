@@ -1,5 +1,6 @@
 // 한글과 PDF가 같은 회차·출결·합계를 사용하도록 먼저 출력용 표를 만든다.
 import { slotMinutes } from "./projectRules.js";
+import { projectMembers, memberRole } from "./projectMembers.js";
 import { escXml } from "./addPlanHwpx.js";
 import { buildProjectHwpx } from "./projectHwpx.js";
 
@@ -25,14 +26,16 @@ export function projectDocument(record,kind) {
   if (certificate && (!service || (!blank && p.status!=="approved")))
     throw new Error("심의가 끝난 프로젝트 봉사활동만 확인서를 발급할 수 있습니다.");
 
-  const members = p.members || [];
+  // 구학번은 준비용 계획서에서만 표시하고 결과나 확인서에는 사용하지 않는다.
+  const members = plan ? projectMembers(p) : p.members || [];
+  const previous = !p.members?.length && members.length>0;
   const slots = [...(plan ? p.plan : p.actual) || []].sort((a,b)=>
     String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
   if (certificate && !blank && (!members.length || !slots.length || slots.some(s=>!slotMinutes(s))))
     throw new Error("확인서에 필요한 참여 명단과 활동 시간을 확인하세요.");
   const title = certificate ? "프로젝트 봉사활동 실시 확인서" :
     (service ? "학생주도 프로젝트 봉사활동" : "학생주도성프로젝트") + (plan ? " 운영 계획서" : " 운영 보고서");
-  const status = p.status==="draft" ? "초안 · 명단 등록 전" : p.status==="approved" ? (service ? "심의 완료" : "실적 확정") :
+  const status = p.status==="draft" ? (previous ? "초안 · 2026학년도 명단" : "초안 · 명단 등록 전") : p.status==="approved" ? (service ? "심의 완료" : "실적 확정") :
     plan ? (["planned","reportSubmitted","reviewed","reportReturned"].includes(p.status) ? "계획 승인" :
       p.status==="planSubmitted" ? "계획 제출" : "계획안") : service ? "심의 전" : "확정 전";
   const banner = blank ? p.year+"학년도   ·   광덕고등학교   ·   양식" : [p.preview && "연습용", p.year+"학년도", "광덕고등학교", p.status==="withdrawn" ? "신청 철회" : status].filter(Boolean).join("   ·   ");
@@ -58,12 +61,14 @@ export function projectDocument(record,kind) {
   const scheduleTitle = (plan ? "활동 계획" : "활동 내용")+(blank ? "" : "   ·   "+period+"   ·   "+slots.length+"회");
   table(scheduleTitle,attendance?[22,15,36,12,15]:[23,18,45,14],
     ["일시","장소","활동 내용","시간",...(attendance?["불참 학번"]:[])],
-    slots.map(s=>[...activity(s),...(attendance?[(s.absent||[]).join(", ")]:[])]),4);
+    slots.map(s=>[...activity(s),...(attendance?[(s.absent||[]).join(", ")]:[])]),service && plan ? 8 : 4);
   table("참여 학생 인적사항",plan?[15,20,40,25]:[13,15,27,17,12,16],
-    ["역할","학번","학년 · 반 · 번호","성명",...(plan?[]:["참여 횟수",service && (p.status==="approved" || certificate) ? "봉사 인정" : "참여 시간"])],
-    members.map(({sid,name},i)=>{
+    ["역할",previous?"2026학년도 학번":"학번",previous?"2026학년도 학년 · 반 · 번호":"학년 · 반 · 번호","성명",
+      ...(plan?[]:["참여 횟수",service && (p.status==="approved" || certificate) ? "봉사 인정" : "참여 시간"])],
+    members.map(member=>{
+      const {sid,name}=member;
       const joined = slots.filter(s=>!s.absent?.includes(sid));
-      return [i===0?"대표":"참여",sid,classText(String(sid)),name,...(plan ? [] : [joined.length+"회",summary(joined)])];
+      return [memberRole(p,member),sid,classText(String(sid)),name,...(plan ? [] : [joined.length+"회",summary(joined)])];
     }),4);
   if (plan) paragraph("기대 효과",p.expected);
   else if (!certificate) {
@@ -128,6 +133,11 @@ const printCss = `
   footer p{margin-bottom:3mm}
   footer span{float:left;font-size:9pt;color:#38564f}
   footer p:last-child{font-weight:bold;margin:0}
+  /* 8회 일정도 빈 양식의 필기 공간과 글자 크기를 유지한 채 A4 한 쪽에 맞춘다. */
+  main:has(table:nth-of-type(2) tbody tr:nth-child(8)) header{padding:3mm 0}
+  main:has(table:nth-of-type(2) tbody tr:nth-child(8)) h2{margin:3mm 0 1mm}
+  main:has(table:nth-of-type(2) tbody tr:nth-child(8)) table{line-height:1.28}
+  main:has(table:nth-of-type(2) tbody tr:nth-child(8)) :is(th,td){padding:1mm}
   @media screen{html{background:#e6eceb}body{max-width:210mm;margin:8mm auto;padding:15mm 16mm;background:white}}
   @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;

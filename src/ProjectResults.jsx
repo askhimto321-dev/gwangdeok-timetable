@@ -1,6 +1,7 @@
 import React, { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Download } from "lucide-react";
 import { formatMinutes as duration, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
+import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectResults.css";
 
@@ -70,7 +71,7 @@ function ActivityList({row,onOpen,onDocument,compact}) {
     const stats = approved(p) && studentStats(p,row.id);
     return <article key={p.id}>
       <div className="vpr-bar">
-        <div><strong>{p.title}</strong> · {p.teacherName} · {typeLabels[p.type]}</div>
+        <div><strong>{p.title}</strong> · {p.teacherName} · {typeLabels[p.type]} · {memberRole(p,{sid:row.id})}</div>
         <div className="vp-actions">
           {stats && p.type==="service" && <>
             <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","hwpx")}>확인서 한글 다운로드</button>
@@ -128,7 +129,7 @@ function ProjectList({list,onOpen,checks,reviewer,compact}) {
         </>}
       </tr>
       {open && <tr><td colSpan={compact?2:7} className="vpr-detail">
-        <div className="vpr-members">{p.members.map(m=><span key={m.sid}>{m.sid} {m.name}</span>)}</div>
+        <div className="vpr-members">{p.members.map(m=><span key={m.sid}>{m.sid} {m.name} · {memberRole(p,m)}</span>)}</div>
         {alerts?.length>0 && <ul className="vp-warn">{alerts.map((message,i)=><li key={i}>{message}</li>)}</ul>}
       </td></tr>}</Fragment>;
     })}</tbody>
@@ -149,7 +150,7 @@ export function ProjectOutcome({project:p}) {
           const stats=studentStats(p,m.sid);
           const absent=p.actual.filter(a=>a.absent?.includes(m.sid)).map(a=>a.date).sort();
           return <tr key={m.sid}>
-            <th scope="row"><span>{m.sid}</span> {m.name}</th>
+            <th scope="row"><span>{m.sid}</span> {m.name}{memberRole(p,m)!=="참여" && <small> {memberRole(p,m)}</small>}</th>
             <td>{stats.count}회</td>
             <td>{absent.length?absent.map(d=><time key={d} dateTime={d}>{d.slice(5).replace("-",".")}</time>):"—"}</td>
             <td>{duration(stats.minutes)}</td>
@@ -209,9 +210,9 @@ export default function ProjectResults({data,onOpen,onDocument}) {
       ...rows.map(r=>[r.name,r.list.length,r.service,r.research,r.waiting,r.returned,typeCount(r.done,"service"),typeCount(r.done,"research"),r.done.length,count(r.done,p=>checks.get(p.id)?.length)])]);
   }
   function downloadDetails() {
-    saveTable(exportName+"_활동별", [["학번","학생명","구분","프로젝트명","담당교사","활동일","시작","종료","장소","활동 내용","출결","참석(분)","봉사 인정(분)","현재 명단 대조"],
+    saveTable(exportName+"_활동별", [["학번","학생명","구분","프로젝트명","담당교사","활동일","시작","종료","장소","활동 내용","출결","참석(분)","봉사 인정(분)","현재 명단 대조","역할"],
       ...rows.flatMap(r=>r.done.flatMap(p=>sessions(p,r.id).map(s=>[r.id,r.name,typeLabels[p.type],p.title,p.teacherName,s.date,s.start,s.end,s.place,s.content,
-        s.absent?"결석":"참석",s.absent?0:slotMinutes(s),s.credit,r.mismatch?"확인 필요":"일치"])))]);
+        s.absent?"결석":"참석",s.absent?0:slotMinutes(s),s.credit,r.mismatch?"확인 필요":"일치",memberRole(p,{sid:r.id})])))]);
   }
   return <section ref={panel} className="vp-card vpr" data-compact={compact} aria-label="프로젝트 결과 확인">
     <div className="vp-head">

@@ -17,6 +17,7 @@ const iso = date => text(date) && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
   Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
 const belongs = (date,year) => Number.isInteger(year) && year >= 2027 && year < 9999 &&
   date >= year+"-03-01" && date < (year+1)+"-03-01";
+export const isProjectDate = (date,year) => iso(date) && belongs(date,year);
 const minutes = value => text(value) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ?
   Number(value.slice(0,2))*60 + Number(value.slice(3)) : -1;
 const validRange = pair => Array.isArray(pair) && pair.length===2 && minutes(pair[0])>=0 && minutes(pair[1])>minutes(pair[0]);
@@ -70,16 +71,19 @@ const holiday = new Map([
   ["2028-01-26","설 연휴"], ["2028-01-27","설날"], ["2028-01-28","설 연휴"],
 ]);
 const compact = value => String(value??"").replace(/\s+/g,"");
+// 이전 학사일정에는 행사명이 label 대신 title로 저장된 경우가 있다.
+const eventName = ev => compact(ev.label) || compact(ev.title);
 const closed = ev => /^(holiday|closed|off)$/i.test(compact(ev.kind)) ||
-  /휴교|휴업|공휴일|휴무일|대체휴일|재량휴일|노동절|근로자의날|개교기념일|연휴|설날|추석|성탄절|크리스마스|신정|어린이날|현충일|광복절|개천절|한글날|삼일절|제헌절|부처님오신날|석가탄신일/.test(compact(ev.kind)+" "+compact(ev.label));
+  /휴교|휴업|공휴일|휴무일|대체휴일|재량휴일|노동절|근로자의날|개교기념일|연휴|설날|추석|성탄절|크리스마스|신정|어린이날|현충일|광복절|개천절|한글날|삼일절|제헌절|부처님오신날|석가탄신일/.test(compact(ev.kind)+" "+eventName(ev));
 // 학사일정에 시각까지 표시된 전 교직원 필수 행사는 별도 등록 없이 검사한다.
 function timedMeeting(event) {
-  if (!/교직원회의|전체교원회의|전학공|전문적학습공동체|대토론회/.test(compact(event.label))) return null;
-  const found = compact(event.label).match(/(\d{1,2}:\d{2})[~∼–-](\d{1,2}:\d{2})/);
+  const name = eventName(event);
+  if (!/교직원회의|전체교원회의|전학공|전문적학습공동체|대토론회/.test(name)) return null;
+  const found = name.match(/(\d{1,2}:\d{2})[~∼～–-](\d{1,2}:\d{2})/);
   const pair = [event.startTime || found?.[1],event.endTime || found?.[2]].map(t=>String(t||"").padStart(5,"0"));
   return validRange(pair) ? pair : null;
 }
-const vacation = ev => ev.kind==="vacation" || /^(?:[가-힣0-9]*학기)?(?:여름|겨울|봄|학년말|하계|동계)?방학(?:기간|중)?$/.test(compact(ev.label)) || compact(ev.kind)==="방학";
+const vacation = ev => ev.kind==="vacation" || /^(?:[가-힣0-9]*학기)?(?:여름|겨울|봄|학년말|하계|동계)?방학(?:기간|중)?$/.test(eventName(ev)) || compact(ev.kind)==="방학";
 const present = (p,slot) => {
   const absent = new Set(list(slot?.absent));
   return new Set(list(p?.members).map(member=>member?.sid).filter(sid=>sid && !absent.has(sid)));

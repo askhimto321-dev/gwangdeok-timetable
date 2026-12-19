@@ -13,7 +13,7 @@ export function StudentLedger({data}) {
     {!projects.length && <p className="vp-note">담당교사가 등록한 참여 내역이 없습니다.</p>}
     {projects.map(p=><article key={p.id} className="vp-stack">
       <div><b>{p.title}</b> <span className="vp-badge">{statusLabels[p.status]}</span>
-        <p className="vp-note">{typeLabels[p.type]} · {p.teacherName} 선생님 · {p.type==="research"?"봉사시간 미반영":p.status==="approved"?"봉사 "+formatMinutes(p.volunteerMinutes):"확정 후 시간 반영"}</p></div>
+        <p className="vp-note">{typeLabels[p.type]} · {p.teacherName} 선생님 · {p.role} · {p.type==="research"?"봉사시간 미반영":p.status==="approved"?"봉사 "+formatMinutes(p.volunteerMinutes):"확정 후 시간 반영"}</p></div>
       {!!p.actual.length && <div className="vp-tablewrap"><table><thead><tr><th>참여일</th><th>시각</th><th>장소</th><th>활동 시간</th></tr></thead>
         <tbody>{p.actual.map(s=><tr key={s.date}><td>{s.date}</td><td>{s.start}–{s.end}</td><td>{s.place}</td><td>{formatMinutes(slotMinutes(s))}</td></tr>)}</tbody></table></div>}
     </article>)}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copySessionRow } from "../src/projectSessionRows.js";
+import { activeSessionRows, appendSessions, emptySession, initialSessionRows, copySessionRow } from "../src/projectSessionRows.js";
 import { validateSlots } from "../src/projectRules.js";
 
 const first = Object.freeze({
@@ -40,4 +40,31 @@ test("60회에 도달하거나 복사할 행이 없으면 추가하지 않는다
   assert.deepEqual(copySessionRow([], 0), []);
   assert.deepEqual(copySessionRow([first], -1), [first]);
   assert.deepEqual(copySessionRow([first], 1), [first]);
+});
+
+
+test("프봉 계획서의 편집용 8줄은 저장·시간 집계에 포함되지 않는다",()=>{
+  const project={type:"service",plan:[],actual:[]};
+  const slots=initialSessionRows(project,"plan",false);
+  assert.equal(slots.length,8);
+  assert.deepEqual(activeSessionRows(slots,"plan"),[]);
+  assert.deepEqual(project.plan,[]);
+  assert.equal(initialSessionRows({...project,type:"research"},"plan",false).length,0);
+  assert.equal(initialSessionRows(project,"actual",false).length,0);
+  assert.equal(initialSessionRows({...project,plan:[first]},"plan",true).length,1);
+  slots[7]=first;
+  slots[2].place="도서관";
+  slots[4].content="  ";
+  assert.deepEqual(activeSessionRows(slots,"plan"),[{...emptySession(),place:"도서관"},first]);
+  assert.equal(activeSessionRows(slots,"actual").length,8);
+});
+
+test("반복 일정은 기존 기록을 유지하고 뒤에 남은 줄을 활용한다",()=>{
+  const rows=initialSessionRows({type:"service",plan:[first]},"plan",false);
+  const next=appendSessions(rows,[second]);
+  assert.equal(next.length,8);
+  assert.deepEqual(activeSessionRows(next,"plan"),[first,second]);
+  assert.deepEqual(activeSessionRows(rows,"plan"),[first]);
+  assert.equal(appendSessions(rows,Array(8).fill(second)).length,9);
+  assert.equal(appendSessions([...Array.from({length:59},emptySession),first],[second]).length,2);
 });

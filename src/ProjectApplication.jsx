@@ -1,5 +1,7 @@
 import React,{useId,useState} from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { memberRole,setMemberRole,toggleMember } from "./projectMembers.js";
+import { projectCall } from "./projectClient.js";
 import { typeLabels } from "./projectFlow.js";
 import "./projectApplication.css";
 
@@ -16,38 +18,81 @@ function ApplicationGuide({id,service}){
   </dl>;
 }
 
-function Participants({data,members,locked,update}){
+function Participants({data,project:p,locked,change,original}){
   const [search,setSearch]=useState("");
+  const [source,setSource]=useState(p.previousMembers?.length?2026:data.year);
+  const [prior,setPrior]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState("");
+  const canLoad=data.prepare && data.actor.admin && !locked && (!p.id || p.status==="draft");
+  const isPrevious=source===2026;
+  const members=isPrevious?p.previousMembers||[]:p.members;
+  const roster=isPrevious?prior?.roster||[]:data.roster;
+  const excluded=isPrevious?prior?.rosterExcluded:data.rosterExcluded;
   const canDraft=data.prepare && data.actor.admin && !locked && !members.length;
   const chosen=new Set(members.map(s=>s.sid));
-  const hits=data.roster.filter(s=>[s.sid,s.name].some(t=>t.includes(search.trim())));
-  const empty=!data.roster.length && !members.length;
+  const hits=roster.filter(s=>[s.sid,s.name].some(t=>t.includes(search.trim())));
+  const empty=!roster.length && !members.length;
+  const editing=!locked && (!isPrevious || canLoad);
+  const oldList=original?.previousMembers?.length?original.previousMembers:[];
+  async function loadPrevious(){
+    if(loading || !canLoad) return;
+    setLoading(true);setError("");
+    try{
+      const result=await projectCall({op:"previousRoster"},{prepare:true});
+      if(result.rosterYear!==2026 || !Array.isArray(result.roster))throw new Error("2026학년도 명단을 확인할 수 없습니다.");
+      setPrior(result);setSource(2026);setSearch("");
+    }catch(e){setError(e.message || "2026학년도 명단을 불러오지 못했습니다.");}
+    finally{setLoading(false);}
+  }
+  function useCurrent(){
+    if(!isPrevious) return;
+    if(members.length && !window.confirm("2027학년도 명단에서 학생과 역할을 다시 지정할까요? 저장한 2026학년도 명단은 신청 등록을 마치기 전까지 유지됩니다."))return;
+    setSearch("");setSource(data.year);setError("");
+    if(members.length)change({previousMembers:[],deputySid:""});
+  }
+  function update({members:list,deputySid}){
+    if(!editing)return;
+    change(isPrevious?{members:[],previousMembers:list,deputySid}:{members:list,previousMembers:[],deputySid});
+  }
   function toggle(s){
-    if(locked) return;
-    update(chosen.has(s.sid)?members.filter(m=>m.sid!==s.sid):[...members,s]);
+    update(toggleMember(members,p.deputySid||"",s));
   }
   function addMatch(e){
     if(e.key!=="Enter" || e.nativeEvent.isComposing || !search.trim()) return;
     e.preventDefault();
-    if(locked || hits.length!==1 || chosen.has(hits[0].sid)) return;
+    if(!editing || hits.length!==1 || chosen.has(hits[0].sid)) return;
     toggle(hits[0]);
     setSearch("");
   }
   return <section className="vp-card" data-vp-guide="members">
     <div className="vp-head">
       <h3>참여 학생 <span className="vpa-count" aria-live="polite">{members.length}명</span></h3>
-      {!locked && !empty && <span className="vp-note">{canDraft?"학생을 선택하지 않아도 초안을 저장할 수 있습니다.":members.length?"검색 결과가 한 명이면 Enter로 추가할 수 있습니다.":"처음 선택한 학생이 대표가 됩니다."}</span>}
+      {editing && !!members.length && <span className="vp-note">역할 칸에서 대표와 부대표를 지정하세요.</span>}
     </div>
-    {data.rosterExcluded>0 && <p className="vp-warn">학번이나 이름 확인이 필요한 {data.rosterExcluded}명을 제외했습니다. 학교 명단을 먼저 정정하세요.</p>}
+    {(canLoad || isPrevious || oldList.length>0) && <div className="vpa-source">
+      <b>{source}학년도 명단</b>
+      {canLoad && (!isPrevious || !prior) && <button type="button" data-kdn-bare className="vp-btn small"
+        disabled={loading || !!p.members.length} onClick={loadPrevious}>
+        {loading?"불러오는 중…":"2026 명단 불러오기"}</button>}
+      {isPrevious && !locked && <button type="button" data-kdn-bare className="vp-btn small" disabled={loading || !data.roster.length} onClick={useCurrent}>
+        2027 명단으로 전환</button>}
+      {isPrevious && <span>구학번은 초안에만 저장됩니다. 제출 전 2027학년도로 전환하세요.</span>}
+      {canLoad && p.members.length>0 && <span>새 명단을 모두 제외한 뒤 이전 명단을 불러올 수 있습니다.</span>}
+      {isPrevious && !prior && !locked && canLoad && <span>학생을 추가하려면 명단을 다시 불러오세요.</span>}
+      {!isPrevious && oldList.length>0 && <div className="vpa-prior">
+        <strong>기존 신청 명단</strong>{oldList.map(m=><span key={m.sid}>{m.sid} {m.name} · {memberRole(original,m)}</span>)}
+      </div>}
+    </div>}
+    {error && <p className="vp-warn" role="alert">{error}</p>}
+    {excluded>0 && <p className="vp-warn">학번이나 이름 확인이 필요한 {excluded}명을 제외했습니다. 학교 명단을 먼저 정정하세요.</p>}
     {empty ?
       <div className="vpa-row vpa-empty">
         <strong>학교 명단</strong>
-        <div>{canDraft?<><b>신청서와 계획서는 초안으로 저장할 수 있습니다.</b>
+        <div>{isPrevious?<p>불러올 수 있는 2026학년도 학생이 없습니다.</p>:canDraft?<><b>신청서와 계획서는 초안으로 저장할 수 있습니다.</b>
           <p>{data.year}학년도 명단이 등록되면 참여 학생을 추가한 뒤 계획서를 제출하세요.</p></>:
           <p>{data.year}학년도 학생 명단이 없습니다. {!locked && "학교 명단을 등록한 뒤 참여 학생을 선택하세요."}</p>}</div>
       </div> :
-      <div className={"vp-members"+(locked?" locked":"")}>
-        {!locked && <div>
+      <div className={"vp-members"+(!editing?" locked":isPrevious && !prior?" reference":"")}>
+        {editing && (!isPrevious || !!prior) && <div>
           <label className="vpa-search"><Search size={16} aria-hidden="true"/>
             <input type="search" value={search} aria-label="학번 또는 이름 검색" placeholder="학번 또는 이름 검색"
               onChange={e=>setSearch(e.target.value)} onKeyDown={addMatch}/>
@@ -58,22 +103,26 @@ function Participants({data,members,locked,update}){
                 <span>{s.sid}</span><span>{s.name}</span>
                 {chosen.has(s.sid)?<Check size={16} aria-hidden="true"/>:<span>추가</span>}
               </button>)}
-            {!hits.length && <p className="vp-note">{data.roster.length?"일치하는 학생이 없습니다.":"학년도 학생 명단이 필요합니다."}</p>}
+            {!hits.length && <p className="vp-note">{roster.length?"일치하는 학생이 없습니다.":"학년도 학생 명단이 필요합니다."}</p>}
             {hits.length>60 && <p className="vp-note">검색하면 더 많은 학생을 찾을 수 있습니다.</p>}
           </div>
         </div>}
         <div>
-          <div className="vpa-roster-head" aria-hidden="true"><span>순번</span><span>학번</span><span>이름</span><span>역할</span>{!locked && <span>제외</span>}</div>
+          <div className="vpa-roster-head" aria-hidden="true"><span>순번</span><span>학번</span><span>이름</span><span>역할</span>{editing && <span>제외</span>}</div>
           <div className="vp-picks" role={members.length?"list":"group"} aria-label="선택한 참여 학생">
             {!members.length && <p className="vp-note">학교 명단에서 참여 학생을 선택하세요.</p>}
             {members.map((s,i)=><div key={s.sid} role="listitem" data-order={i+1}>
               <span>{s.sid}</span>
               <span>{s.name}
-                {!data.roster.some(r=>r.sid===s.sid && r.name===s.name) && <b className="vpa-mismatch">명단 불일치</b>}
+                {(!isPrevious || prior) && !roster.some(r=>r.sid===s.sid && r.name===s.name) && <b className="vpa-mismatch">명단 불일치</b>}
               </span>
-              {!i?<strong>대표</strong>:locked?<span>참여</span>:
-                <button type="button" data-kdn-bare onClick={()=>update([s,...members.filter(m=>m!==s)])}>대표 지정</button>}
-              {!locked && <button type="button" data-kdn-bare aria-label={s.sid+" 제외"} onClick={()=>toggle(s)}>제외</button>}
+              {editing?<select aria-label={s.sid+" "+s.name+" 역할"} className="vpa-role" data-lead={!i}
+                value={!i?"대표":s.sid===p.deputySid?"부대표":"참여"}
+                onChange={e=>update(setMemberRole(members,p.deputySid||"",s.sid,e.target.value))}
+                disabled={!i} title={!i?"다른 학생의 역할을 대표로 선택하면 변경됩니다.":undefined}>
+                <option>대표</option><option>부대표</option><option>참여</option>
+              </select>:<strong>{memberRole(p,s)}</strong>}
+              {editing && <button type="button" data-kdn-bare aria-label={s.sid+" 제외"} onClick={()=>toggle(s)}>제외</button>}
             </div>)}
           </div>
         </div>
@@ -124,6 +173,6 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
       </div>
       {locked && !readOnly && <p className="vp-warn">보고서 작성 후에는 유형, 명단, 담당교사를 바꿀 수 없습니다. 잘못 등록했다면 신청을 철회하고 다시 신청하세요.</p>}
     </section>
-    <Participants data={data} members={p.members} locked={locked} update={members=>change({members})}/>
+    <Participants data={data} project={p} locked={locked} change={change} original={data.projects.find(q=>q.id===p.id)}/>
   </div>;
 }

@@ -158,3 +158,18 @@
   .vp .vpa .vp-members.locked {--roster-cols:32px 54px minmax(0,1fr) 60px}
   .vp .vpa .vpa-roster-head {font-size:13px}
 }
+
+.vp .vpa .vpa-source,.vp .vpa .vpa-prior{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.vp .vpa .vpa-source{padding:9px 0;border-top:1px solid var(--vp-line);font-size:14px}
+.vp .vpa .vpa-source span{color:var(--vp-muted)}
+.vp .vpa .vpa-source .vp-btn{color:var(--vp-key);border-color:var(--vp-key);font-size:14px}
+.vp .vpa .vpa-source .vp-btn:disabled{color:var(--vp-muted);border-color:var(--vp-line);opacity:1}
+.vp .vpa .vpa-prior{width:100%;padding:8px 12px;background:var(--vp-bg);font-size:14px}
+.vp .vpa .vp-members.reference{grid-template-columns:1fr}
+.vp .vpa .vp-picks .vpa-role{justify-self:center;width:80px;font-size:14px;padding:4px 2px;min-height:32px;cursor:pointer}
+.vp .vpa .vp-picks .vpa-role:disabled{appearance:none;text-align:center;border-color:transparent;font-weight:700;background:transparent;color:var(--vp-key);cursor:default}
+.vp .vpa .vp-picks .vpa-role:not(:disabled):has(option:nth-child(2):checked){color:var(--vp-key);background:var(--vp-tint);border-color:transparent;font-weight:700}
+@container application (max-width:520px){
+ .vp .vpa .vp-members:not(.locked){--roster-cols:28px 51px minmax(0,1fr) 70px 32px}
+ .vp .vpa .vp-picks .vpa-role{width:66px;font-size:13px}
+}
