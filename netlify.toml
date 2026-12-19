@@ -16,7 +16,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  external_node_modules = ["firebase-admin"]
+  external_node_modules = ["firebase-admin", "xlsx-js-style"]
 
 [context.deploy-preview]
   ignore = "exit 0"
