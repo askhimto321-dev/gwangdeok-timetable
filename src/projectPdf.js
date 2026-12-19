@@ -129,65 +129,106 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
       y=72;
     }
   }
-  function label(block,continued=false) {
-    if(!block.label) return;
-    text(book.shape(block.label+(continued?"   (계속)":""),true),margin,y+20,11,0,green);
-    y+=28;
-  }
-  function table(block) {
+  // 본문의 실제 줄 수로 먼저 높이를 잰다. 한 쪽에서 조금 넘칠 때만
+  // 자간이나 글자 크기는 유지하고 셀과 소제목의 여백을 줄인다.
+  const signs=wrap(doc.sign,10,width,book,true), signHeight=37+16*Math.min(3,signs.length);
+  const count=row=>Math.max(...row.map(cell=>cell.length));
+  const blocks=doc.blocks.map(block=>{
+    if(!block.headers) return {...block,lines:wrap(block.text,10,width,book)};
     const widths=block.widths.map(share=>width*share/100);
     const cells=(row,bold=false)=>row.map((value,i)=>wrap(value,9.5,widths[i]-8,book,bold));
-    const height=lines=>lines*14+9;
-    function draw(row,lines,header=false) {
+    const rows=block.rows.length ? block.rows : [block.headers.map(()=>"—")];
+    return {...block,widths,header:cells(block.headers,true),rows:rows.map(row=>cells(row))};
+  });
+  let padding=9, labelHeight=28;
+  const height=lines=>lines*14+padding;
+  const blockHeight=block=>(block.label?labelHeight:0)+(block.lines ? block.lines.length*16 :
+    block.rows.reduce((sum,row)=>sum+height(count(row)),height(count(block.header))));
+  newPage();
+  const total=()=>blocks.reduce((sum,block)=>sum+blockHeight(block),y+signHeight);
+  if(total()>bottom) {
+    padding=7; labelHeight=26;
+    if(total()>bottom) { padding=9; labelHeight=28; }
+  }
+  // 짧은 마지막 표·문단은 서명란과 함께 넘긴다. 큰 표는 끝의 한두 행,
+  // 긴 문단은 마지막 몇 줄만 서명란과 묶어 빈 쪽이 생기지 않도록 한다.
+  let keepFrom=blocks.length, tail=signHeight;
+  while(keepFrom>0 && tail<150) {
+    const h=blockHeight(blocks[keepFrom-1]);
+    if(tail+h>320) break;
+    tail+=h; keepFrom--;
+  }
+  function label(block,continued=false) {
+    if(!block.label) return;
+    text(book.shape(block.label+(continued?"   (계속)":""),true),margin,y+labelHeight-8,11,0,green);
+    y+=labelHeight;
+  }
+  function table(block,last) {
+    const {widths,header,rows}=block;
+    const proseColumns=widths.map((w,i)=>w>=width*.35 && rows.some(row=>row[i].length>1));
+    function draw(row,lines,heading=false) {
       let x=margin;
       const h=height(lines);
       row.forEach((cell,i)=>{
         const rect=`${num(x)} ${num(pageHeight-y-h)} ${num(widths[i])} ${h} re`;
-        if(header) page.push(".89 .95 .93 rg "+rect+" f");
+        if(heading) page.push(".89 .95 .93 rg "+rect+" f");
         page.push(rule+" RG .45 w "+rect+" S");
         const top=y+(h-cell.length*14)/2+10.5;
-        cell.forEach((line,j)=>text(line,x+widths[i]/2,top+j*14,9.5,.5,header?green:ink));
+        const prose=!heading && proseColumns[i];
+        cell.forEach((line,j)=>text(line,prose?x+4:x+widths[i]/2,top+j*14,9.5,prose?0:.5,heading?green:ink));
         x+=widths[i];
       });
       y+=h;
     }
-    const header=cells(block.headers,true), count=row=>Math.max(...row.map(cell=>cell.length));
     function start(continued) {
       label(block,continued);
       draw(header,count(header),true);
     }
-    const titleHeight=(block.label?28:0)+height(count(header));
-    for(const [i,values] of block.rows.entries()) {
-      const row=cells(values), n=count(row);
+    const titleHeight=(block.label?labelHeight:0)+height(count(header));
+    for(const [i,row] of rows.entries()) {
+      const limit=last && i===rows.length-1 ? bottom-signHeight : bottom;
+      const n=count(row);
       // 한 쪽에 들어가는 행은 통째로 옮긴다. 한 행만으로도 길면 줄 단위로 나눈다.
-      const fitsPage=72+titleHeight+height(n)<=bottom;
+      const fitsPage=72+titleHeight+height(n)<=limit;
+      if(last && i===rows.length-2) {
+        const pair=height(n)+height(count(rows[i+1]))+signHeight;
+        if(72+titleHeight+pair<=bottom && y+pair+(i===0?titleHeight:0)>bottom) {
+          newPage();
+          if(i>0) start(true);
+        }
+      }
       if(i===0) {
-        if(y+titleHeight+height(fitsPage?n:2)>bottom) newPage();
+        if(y+titleHeight+height(fitsPage?n:2)>limit) newPage();
         start(false);
-      } else if(y+height(n)>bottom && fitsPage) {
+      } else if(y+height(n)>limit && fitsPage) {
         newPage(); start(true);
       }
       for(let offset=0;offset<n;) {
-        if(y+height(1)>bottom) { newPage(); start(true); }
-        const take=Math.min(n-offset,Math.floor((bottom-y-9)/14));
-        draw(row.map(c=>c.slice(offset,offset+take)),take);
+        if(y+height(Math.min(n-offset,2))>limit) { newPage(); start(true); }
+        let take=Math.min(n-offset,Math.floor((limit-y-padding)/14));
+        if(n-offset-take===1 && take>2) take--;
+        const part=row.map(c=>c.slice(offset,offset+take));
+        // 활동 내용이나 학생별 기록이 한 쪽보다 길면 이어지는 쪽에 일자·학번을 표시한다.
+        if(offset && !part[0].length && take>=2 && block.label)
+          part[0]=[row[0][0],book.shape("(계속)")];
+        draw(part,take);
         offset+=take;
       }
     }
   }
-  newPage();
-  for(const block of doc.blocks) {
-    if(block.headers) { table(block); continue; }
-    const lines=wrap(block.text,10,width,book);
-    if(y+28+16*Math.min(2,lines.length)>bottom) newPage();
+  for(const [i,block] of blocks.entries()) {
+    const last=i===blocks.length-1;
+    if(i===keepFrom && y+tail>bottom) newPage();
+    if(block.headers) { table(block,last); continue; }
+    const limit=last ? bottom-signHeight : bottom;
+    const {lines}=block;
+    if(y+labelHeight+16*Math.min(2,lines.length)>limit) newPage();
     label(block);
-    for(const line of lines) {
-      if(y+16>bottom) { newPage(); label(block,true); }
+    for(const [j,line] of lines.entries()) {
+      if(y+16>limit || (j===lines.length-2 && y+32>limit)) { newPage(); label(block,true); }
       text(line,margin,y+11); y+=16;
     }
   }
-  const signs=wrap(doc.sign,10,width,book,true);
-  if(y+42+16*signs.length>bottom) newPage();
   bar(y+12);
   text(book.shape(doc.notice),margin,y+30,9,0,green);
   text(book.shape("20       년      월      일"),margin+width,y+30,10,1);

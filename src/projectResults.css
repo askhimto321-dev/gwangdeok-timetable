@@ -12,15 +12,17 @@
   min-width:0;
 }
 .vp .vpr .vpr-bar {justify-content:space-between}
+.vp .vpr .vpr-tabs h3 {margin-right:14px}
+.vp .vpr .vpr-tabs .vp-btn {background:transparent;border:0;border-radius:0;padding:8px 5px;color:var(--vp-muted)}
 .vp .vpr .vpr-tabs .vp-btn[aria-pressed=true] {
   border-color:var(--vp-key);
   color:var(--vp-key);
-  background:var(--vp-tint);
+  background:transparent;
   box-shadow:inset 0 -2px var(--vp-key);
 }
 .vp .vpr .vpr-search input[type=search] {width:min(262px,100%);min-width:0}
 .vp .vpr .vpr-search select {width:auto}
-.vp .vpr .vpr-search label {font-size:13px;cursor:pointer}
+.vp .vpr .vpr-search label {font-size:14px;cursor:pointer;width:auto}
 .vp .vpr .vpr-search input[type=checkbox] {
   width:16px;
   height:16px;
@@ -81,4 +83,26 @@
   .vp .vpr .vpr-tabs svg {display:none}
   .vp .vpr .vpr-search {width:100%}
   .vp .vpr .vpr-search input[type=search] {width:100%}
+}
+
+.vp .vpr-outcome {margin-top:16px;container:outcome / inline-size}
+.vp .vpr-outcome summary {font-weight:500;line-height:1.7}
+.vp .vpr-outcome summary span {font-size:17px;color:var(--vp-ink);font-weight:750;margin-right:10px;overflow-wrap:anywhere}
+.vp .vpr-outcome summary b,.vp .vpr-outcome td b {color:var(--vp-key)}
+.vp .vpr-outcome .vp-tablewrap {max-height:275px;margin:8px 0;border-radius:0}
+.vp .vpr-outcome table {table-layout:fixed;font-size:14px}
+.vp .vpr-outcome table :is(th,td) {border-inline:0;padding:7px 8px;white-space:normal;overflow-wrap:anywhere}
+.vp .vpr-outcome thead th {position:sticky;top:0}
+.vp .vpr-outcome tr :first-child:is(th) {width:26%;text-align:left}
+.vp .vpr-outcome tbody th {color:var(--vp-ink);background:var(--vp-paper)}
+.vp .vpr-outcome tbody th span {color:var(--vp-muted);font-weight:500;margin-right:6px}
+.vp .vpr-outcome time {display:inline-block;margin:0 4px;color:var(--vp-warn)}
+@container outcome (max-width:580px) {
+ .vp .vpr-outcome table {font-size:13px;word-break:keep-all}
+ .vp .vpr-outcome table :is(th,td) {padding:6px 2px}
+ .vp .vpr-outcome tbody th span {display:block}
+ .vp .vpr-outcome time {margin:0}
+}
+@container (max-width:550px) {
+ .vp .vpr .vpr-tabs h3 {width:100%;margin:0}
 }

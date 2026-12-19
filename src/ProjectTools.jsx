@@ -1,6 +1,6 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
 import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
-import { projectIssues } from "./projectFlow.js";
+import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
 import "./projectTools.css";
 
@@ -12,11 +12,11 @@ const steps=[
 ];
 export function ProjectSteps({step,go,waiting,busy}) {
   return <nav className="vp-steps" aria-label="프로젝트 업무 단계">
-    {steps.map(([key,label,hint],i)=><button type="button" data-kdn-bare key={key} data-vp-guide={key}
+    {steps.map(([key,label,hint],i)=><button type="button" data-kdn-bare key={key} data-vp-guide={key} title={hint}
       aria-current={step===key?"step":undefined} disabled={busy} onClick={()=>{if(step!==key)go(key);}}>
-      <span className="vp-index">{i+1}</span>
+      <span className="vp-index">0{i+1}</span>
       <span className="vp-caption"><b>{label}{key==="results" && waiting>0 && <small>대기 {waiting}</small>}</b>
-        <span>{hint}</span></span>
+      </span>
     </button>)}
   </nav>;
 }
@@ -28,7 +28,7 @@ const guideLines=[
   ["actual","실제 활동을 기록하세요","계획 승인 후 일정을 불러와 실제 활동일과 시간으로 고치세요. 행을 복사해도 불참 명단은 복사되지 않으니 매 회차 출결을 확인하세요."],
   ["results","검토와 실적 확인","학생별 봉사 인정 시간과 교사별 담당 건수를 확인합니다. 검토 담당자는 보완을 요청하거나 심의를 마친 프봉을 확정할 수 있습니다."],
   ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다."],
-  ["output","작성한 문서 내려받기","목록에서 출력할 문서를 고르세요. 작성본은 저장 후에, 프봉 확인서는 결과 확정 후에 받을 수 있습니다. 한글과 PDF는 바로 다운로드됩니다."],
+  ["output","작성한 문서 내려받기","저장한 문서를 선택해 한글이나 PDF로 받으세요. 프봉 확인서는 결과를 확정하면 받을 수 있습니다."],
   ["settings","활동할 수 없는 시간 지정","학교 일정과 수업시간을 점검하고 출장·연가·보충수업 등 추가로 피해야 할 시간을 등록하세요."],
 ];
 function useModal(ref) {
@@ -108,7 +108,6 @@ export function ProjectTour({root,close,prepare}) {
   </dialog>;
 }
 
-const kinds={plan:"계획서",report:"보고서",certificate:"확인서"};
 const groups=[["service","프로젝트 봉사활동","프봉"],["research","학생주도성프로젝트","학주프"]];
 const templates=groups.flatMap(([type,,label])=>Object.keys(kinds).filter(k=>k!=="certificate"||type==="service")
   .map(kind=>({type,kind,id:type+"-"+kind,title:label+" "+kinds[kind]+" · 빈 양식"})));
@@ -119,9 +118,9 @@ export async function projectOutput(record,kind,format){
   return downloadProjectHwpx(record,kind);
 }
 function OutputButtons({compact=false,item,onRun,busy}) {
-  return <div role="group" className="vp-formats" aria-label={item.title+" 출력"}>
+  return <div role="group" className="vp-formats" aria-label={item ? item.title+" 출력" : "작성 문서 출력"}>
     {formats.map(([format,label,Icon])=><button key={format} className={"vp-btn "+format} type="button" data-kdn-bare
-      disabled={busy} onClick={()=>onRun(item,format)}><Icon size={16} aria-hidden="true"/>{label}{!compact && format!=="print"?" 다운로드":""}</button>)}
+      disabled={busy || !item} onClick={()=>onRun(item,format)}><Icon size={16} aria-hidden="true"/>{label}{!compact && format!=="print"?" 다운로드":""}</button>)}
   </div>;
 }
 function TemplateList({close,onRun,busy,message}) {
@@ -141,53 +140,45 @@ function TemplateList({close,onRun,busy,message}) {
     </section>
   </dialog>;
 }
-export function ProjectFiles({data,project,step,dirty,preview}){
+export function ProjectFiles({data,project,step,dirty,preview,outcome}){
   const [show,setShow]=useState(false),[choice,setChoice]=useState("");
+  const [projectId,setProjectId]=useState(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(null);
-  const results=step==="results";
-  const written=[];
-  // 결과 화면에는 직전에 열었던 신청이 아니라 선택 가능한 확정 프봉만 표시한다.
-  for (const p of dirty?[]:results?data.projects:[project]){
-    if (!p?.id || p.status==="withdrawn") continue;
-    for(const [kind,field] of [["plan","plan"],["report","actual"],["certificate","actual"]]){
-      if(results && kind!=="certificate") continue;
-      if(kind==="certificate" && (p.type!=="service" || p.status!=="approved"))continue;
-      const draft=kind==="plan" && p.status==="draft" && (p.purpose || p.method || p.expected || p.plan.length);
-      if(draft || (p[field]?.length && (kind==="certificate" || !projectIssues(p,field,data).length))){
-        const name=(p.type==="service"?"프봉 ":"학주프 ")+kinds[kind];
-        written.push({kind,id:p.id+"-"+kind,record:p,title:results?name+" · "+p.title+" ("+p.teacherName+")":name+(draft?" · 초안":" · 작성본")});
-      }
-    }
-  }
-  const preferred=step==="actual"?"report":results?"certificate":"plan";
-  const available=written;
-  const options=[...available,...templates];
-  const item=options.find(d=>d.id===choice) || available.find(d=>d.kind===preferred) ||
-    (results?available[0]:null) || templates.find(d=>d.kind===preferred && (results||d.type===project.type));
+  const files=projectFileOptions({data,project,step,dirty,projectId,choice});
+  const {item,projects,options,hint}=files;
   async function onRun(d,format){
-    if(busy) return;
+    if(busy || !d)return;
+    // 빈 양식은 양식 대화상자에서만 만들고 작성본은 선택한 저장 자료만 사용한다.
+    if(show ? !templates.includes(d) : d!==item)return;
     setBusy(true);setMessage(null);
     try {
-      await projectOutput(d.record?{...d.record,preview}:blankProjectDocument(d.type,data.year),d.kind,format);
+      const source=show ? blankProjectDocument(d.type,data.year) : {...d.record,preview};
+      await projectOutput(source,d.kind,format);
     } catch(e) {
       setMessage(<p className="vp-warn" role="alert">{e.message||"문서를 만들 수 없습니다."}</p>);
     } finally {setBusy(false);}
   }
   const feedback=busy?<span className="vp-note" role="status">문서를 만드는 중입니다.</span>:message;
-  return <div className="vp-files" data-vp-guide="output">
-    <div className="vp-file-label">
-      <b>문서 출력</b>
-      {dirty && <span role="status">저장 전<span>에는</span> 빈 양식만<span> 출력됩니다.</span></span>}
-    </div>
-    <div className="vp-output">
-      <select aria-label="출력할 문서" value={item.id} onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
-        {available.length>0 && <optgroup label={results?"확정한 프봉":"작성 문서"}>{available.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}</optgroup>}
-        <optgroup label="빈 양식">{templates.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}</optgroup>
+  const selected=outcome && projects.find(p=>p.id===files.projectId);
+  return <><div className="vp-files">
+    <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates"
+      onClick={()=>{setMessage(null);setShow(true);}} disabled={busy} aria-label="양식 다운로드" aria-haspopup="dialog">
+      <Files size={18}/>빈 양식 다운로드</button>
+    <div className="vp-output" data-vp-guide="output">
+      {step==="results" && <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
+        disabled={busy || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
+        <option value="">{projects.length?"확정 프로젝트 선택":"확정된 프로젝트 없음"}</option>
+        {projects.map(p=><option key={p.id} value={p.id}>{p.type==="service"?"프봉":"학주프"} · {p.title} ({p.teacherName})</option>)}
+      </select>}
+      <select className="vp-print-kind" aria-label="출력할 문서" value={item?.id||""} disabled={busy || !options.length}
+        onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
+        {!item && <option value="" disabled>{hint}</option>}
+        {options.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}
       </select>
       <OutputButtons {...{item,onRun,busy}}/>
     </div>
-    <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates" onClick={()=>{setMessage(null);setShow(true);}} aria-haspopup="dialog">
-      <Files size={18}/>양식 다운로드</button>
     {show?<TemplateList close={()=>{setShow(false);setMessage(null);}} {...{onRun,busy}} message={feedback}/>:feedback}
-  </div>;
+  </div>
+    {selected && outcome(selected)}
+  </>;
 }

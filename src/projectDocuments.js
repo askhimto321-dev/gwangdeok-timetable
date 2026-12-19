@@ -32,9 +32,9 @@ export function projectDocument(record,kind) {
     throw new Error("확인서에 필요한 참여 명단과 활동 시간을 확인하세요.");
   const title = certificate ? "프로젝트 봉사활동 실시 확인서" :
     (service ? "학생주도 프로젝트 봉사활동" : "학생주도성프로젝트") + (plan ? " 운영 계획서" : " 운영 보고서");
-  const status = p.status==="draft" ? "초안 · 명단 등록 전" : p.status==="approved" ? "심의 완료" :
+  const status = p.status==="draft" ? "초안 · 명단 등록 전" : p.status==="approved" ? (service ? "심의 완료" : "실적 확정") :
     plan ? (["planned","reportSubmitted","reviewed","reportReturned"].includes(p.status) ? "계획 승인" :
-      p.status==="planSubmitted" ? "계획 제출" : "계획안") : "심의 전";
+      p.status==="planSubmitted" ? "계획 제출" : "계획안") : service ? "심의 전" : "확정 전";
   const banner = blank ? p.year+"학년도   ·   광덕고등학교   ·   양식" : [p.preview && "연습용", p.year+"학년도", "광덕고등학교", p.status==="withdrawn" ? "신청 철회" : status].filter(Boolean).join("   ·   ");
   const period = slots.length ? [...new Set([showDate(slots[0].date),showDate(slots.at(-1).date)])].join(" ~ ") : "미정";
   const blocks = [];
@@ -68,7 +68,7 @@ export function projectDocument(record,kind) {
   if (plan) paragraph("기대 효과",p.expected);
   else if (!certificate) {
     paragraph("활동 결과",p.result);
-    paragraph("느낀점",p.reflection);
+    paragraph("느낀 점",p.reflection);
     const notes = members.filter(m=>p.observations?.[m.sid]?.trim());
     if (blank || notes.length) table("학생별 관찰 기록",[16,17,67],["학번","성명","관찰 내용"],
       notes.map(m=>[m.sid,m.name,p.observations[m.sid]]),2);

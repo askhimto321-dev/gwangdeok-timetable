@@ -1,10 +1,10 @@
 import React, { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, ClipboardCheck, Download, Users, UserRound } from "lucide-react";
+import { ChevronDown, ChevronUp, Download } from "lucide-react";
 import { formatMinutes as duration, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectResults.css";
 
-const views = [["students","학생별 실적",Users],["staff","담당교사별 현황",UserRound],["review","검토 현황",ClipboardCheck]];
+const views = [["students","학생별 실적"],["staff","담당교사별 현황"],["review","검토 현황"]];
 const waiting = ["planSubmitted","reportSubmitted","reviewed"];
 const returned = ["planReturned","reportReturned"];
 const reviewOptions = {pending:"검토 대기",planSubmitted:"계획서 검토",reportSubmitted:"보고서 검토",reviewed:"최종 확인 대기",returned:"보완 요청",approved:"결과 확정",all:"전체"};
@@ -135,6 +135,33 @@ function ProjectList({list,onOpen,checks,reviewer,compact}) {
   </table></div>;
 }
 
+// 확정 직후에는 이 프로젝트의 출결과 연간 누계를 구분해 보여 준다.
+export function ProjectOutcome({project:p}) {
+  if(!approved(p)) return null;
+  const service=p.type==="service";
+  return <details open className="vpr-outcome">
+    <summary><span>{p.title}</span> <b>확정 내역</b> · {p.members.length}명 · {p.actual.length}회</summary>
+    <div className="vp-tablewrap">
+      <table aria-label="선택한 프로젝트의 확정 내역">
+        <thead><tr><th scope="col">참여 학생</th><th scope="col">참석</th><th scope="col">불참일</th>
+          <th scope="col">활동 시간</th><th scope="col">봉사 인정</th></tr></thead>
+        <tbody>{p.members.map(m=>{
+          const stats=studentStats(p,m.sid);
+          const absent=p.actual.filter(a=>a.absent?.includes(m.sid)).map(a=>a.date).sort();
+          return <tr key={m.sid}>
+            <th scope="row"><span>{m.sid}</span> {m.name}</th>
+            <td>{stats.count}회</td>
+            <td>{absent.length?absent.map(d=><time key={d} dateTime={d}>{d.slice(5).replace("-",".")}</time>):"—"}</td>
+            <td>{duration(stats.minutes)}</td>
+            <td><b>{duration(stats.volunteerMinutes)}</b></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    {!service && <p className="vp-note">학주프는 활동 시간만 기록하며 봉사시간에 합산하지 않습니다.</p>}
+  </details>;
+}
+
 export default function ProjectResults({data,onOpen,onDocument}) {
   const panel = useRef(null);
   const [compact,setCompact] = useState(false);
@@ -188,9 +215,9 @@ export default function ProjectResults({data,onOpen,onDocument}) {
   }
   return <section ref={panel} className="vp-card vpr" data-compact={compact} aria-label="프로젝트 결과 확인">
     <div className="vp-head">
-      <div role="group" aria-label="결과 보기" className="vpr-tabs">{views.map(([key,label,Icon])=>
+      <div role="group" aria-label="결과 보기" className="vpr-tabs"><h3>학년도 집계</h3>{views.map(([key,label])=>
         <button type="button" data-kdn-bare key={key} className="vp-btn" aria-pressed={view===key} onClick={()=>select(key)}>
-          <Icon size={16} aria-hidden="true"/>{label}{key==="review" && pending>0 ? " "+pending : ""}
+          {label}{key==="review" && pending>0 ? " "+pending : ""}
         </button>)}</div>
       <div className="vp-actions">
         {students && <button type="button" data-kdn-bare className="vp-btn small" disabled={!rows.some(r=>r.done.length)} onClick={downloadDetails}><Download size={15}/>활동별 CSV</button>}
@@ -206,7 +233,7 @@ export default function ProjectResults({data,onOpen,onDocument}) {
       </div>
       <span className="vp-note" aria-live="polite">{scope} · {rows.length}{review?"건":"명"}</span>
     </div>
-    <p className="vp-note">{students ? "참여 건수는 진행 중인 프로젝트를 포함합니다. 봉사시간은 확정된 프봉에서 실제 참석한 시간만 합산합니다."
+    <p className="vp-note">{students ? "진행 중인 프로젝트도 건수에 포함합니다. 봉사시간은 확정된 프봉의 참석 시간만 합산합니다."
       : review ? "증빙 점검은 현재 등록된 일정과 입력 자료를 기준으로 합니다."
       : "다면평가 참고용입니다. 담당 건수는 철회 건을 제외하며 최종 인정 여부는 위원회에서 결정합니다."}</p>
     {!rows.length ? <div className="vpr-empty">{query ? "검색 결과가 없습니다." : review && filter==="pending" ? "검토 대기 중인 프로젝트가 없습니다." : "해당하는 내역이 없습니다."}</div>
