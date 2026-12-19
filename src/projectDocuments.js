@@ -11,31 +11,40 @@ const summary = slots => duration(slots.reduce((n,slot)=>n+slotMinutes(slot),0))
 const classText = sid => /^[123]\d{4}$/.test(sid) ?
   sid[0]+"학년 "+Number(sid.slice(1,3))+"반 "+Number(sid.slice(3))+"번" : "학번 확인";
 
-export function projectDocument(p,kind) {
+// 빈 양식은 저장된 프로젝트와 분리한다. 실수로 입력된 이름이나 시수도 양식에 섞이지 않는다.
+export function blankProjectDocument(type, year=2027) {
+  return {blank:true,type,year};
+}
+
+export function projectDocument(record,kind) {
+  const blank = record.blank===true;
+  const p = blank ? blankProjectDocument(record.type,record.year) : record;
   const plan = kind==="plan", certificate = kind==="certificate", service = p.type==="service";
   if (!["plan","report","certificate"].includes(kind) || !["service","research"].includes(p.type))
     throw new Error("출력할 프로젝트와 서식을 확인하세요.");
-  if (certificate && (!service || p.status!=="approved"))
+  if (certificate && (!service || (!blank && p.status!=="approved")))
     throw new Error("심의가 끝난 프로젝트 봉사활동만 확인서를 발급할 수 있습니다.");
 
   const members = p.members || [];
   const slots = [...(plan ? p.plan : p.actual) || []].sort((a,b)=>
     String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
-  if (certificate && (!members.length || !slots.length || slots.some(s=>!slotMinutes(s))))
+  if (certificate && !blank && (!members.length || !slots.length || slots.some(s=>!slotMinutes(s))))
     throw new Error("확인서에 필요한 참여 명단과 활동 시간을 확인하세요.");
   const title = certificate ? "프로젝트 봉사활동 실시 확인서" :
     (service ? "학생주도 프로젝트 봉사활동" : "학생주도성프로젝트") + (plan ? " 운영 계획서" : " 운영 보고서");
-  const status = p.status==="approved" ? "심의 완료" :
+  const status = p.status==="draft" ? "초안 · 명단 등록 전" : p.status==="approved" ? "심의 완료" :
     plan ? (["planned","reportSubmitted","reviewed","reportReturned"].includes(p.status) ? "계획 승인" :
       p.status==="planSubmitted" ? "계획 제출" : "계획안") : "심의 전";
-  const banner = [p.preview && "연습용", p.year+"학년도", "광덕고등학교", p.status==="withdrawn" ? "신청 철회" : status].filter(Boolean).join("   ·   ");
+  const banner = blank ? p.year+"학년도   ·   광덕고등학교   ·   양식" : [p.preview && "연습용", p.year+"학년도", "광덕고등학교", p.status==="withdrawn" ? "신청 철회" : status].filter(Boolean).join("   ·   ");
   const period = slots.length ? [...new Set([showDate(slots[0].date),showDate(slots.at(-1).date)])].join(" ~ ") : "미정";
   const blocks = [];
-  function table(label,widths,headers,rows) {
-    blocks.push({label,widths,headers,rows:rows.map(row=>row.map(v=>clean(v)||"—"))});
+  function table(label,widths,headers,rows,blankRows=1) {
+    const cells = blank ? Array.from({length:blankRows},()=>headers.map(()=>"")) :
+      rows.map(row=>row.map(v=>clean(v)||"—"));
+    blocks.push({label,widths,headers,rows:cells});
   }
   function paragraph(label,text) {
-    blocks.push({label,text:clean(text) || "—"});
+    blocks.push({label,text:blank ? "\n" : clean(text) || "—"});
   }
   table("",[52,18,15,15],["프로젝트명","담당교사","참여 인원","총 활동 시간"],[
     [p.title,p.teacherName,members.length+"명",summary(slots)],
@@ -45,34 +54,49 @@ export function projectDocument(p,kind) {
     paragraph("운영 방법",p.method);
   }
   const activity = s => [showDate(s.date)+"\n"+(s.start||"—")+" ~ "+(s.end||"—"),s.place,s.content,duration(slotMinutes(s))];
-  const attendance = slots.some(s=>s.absent?.length) && !plan;
-  const scheduleTitle = (plan ? "활동 계획" : "활동 내용")+"   ·   "+period+"   ·   "+slots.length+"회";
+  const attendance = !plan && (blank || slots.some(s=>s.absent?.length));
+  const scheduleTitle = (plan ? "활동 계획" : "활동 내용")+(blank ? "" : "   ·   "+period+"   ·   "+slots.length+"회");
   table(scheduleTitle,attendance?[22,15,36,12,15]:[23,18,45,14],
     ["일시","장소","활동 내용","시간",...(attendance?["불참 학번"]:[])],
-    slots.map(s=>[...activity(s),...(attendance?[(s.absent||[]).join(", ")]:[])]));
+    slots.map(s=>[...activity(s),...(attendance?[(s.absent||[]).join(", ")]:[])]),4);
   table("참여 학생 인적사항",plan?[15,20,40,25]:[13,15,27,17,12,16],
-    ["역할","학번","학년 · 반 · 번호","성명",...(plan?[]:["참여 횟수",service && p.status==="approved" ? "봉사 인정" : "참여 시간"])],
+    ["역할","학번","학년 · 반 · 번호","성명",...(plan?[]:["참여 횟수",service && (p.status==="approved" || certificate) ? "봉사 인정" : "참여 시간"])],
     members.map(({sid,name},i)=>{
       const joined = slots.filter(s=>!s.absent?.includes(sid));
       return [i===0?"대표":"참여",sid,classText(String(sid)),name,...(plan ? [] : [joined.length+"회",summary(joined)])];
-    }));
+    }),4);
   if (plan) paragraph("기대 효과",p.expected);
   else if (!certificate) {
     paragraph("활동 결과",p.result);
     paragraph("느낀점",p.reflection);
     const notes = members.filter(m=>p.observations?.[m.sid]?.trim());
-    if (notes.length) table("학생별 관찰 기록",[16,17,67],["학번","성명","관찰 내용"],
-      notes.map(m=>[m.sid,m.name,p.observations[m.sid]]));
+    if (blank || notes.length) table("학생별 관찰 기록",[16,17,67],["학번","성명","관찰 내용"],
+      notes.map(m=>[m.sid,m.name,p.observations[m.sid]]),2);
   }
   const notice = certificate ? "위 학생의 봉사활동 참여 내역을 확인합니다." :
     !service ? "학생주도성프로젝트의 활동 시간은 봉사시간에 포함되지 않습니다." :
     p.status!=="approved" ? "학생별 봉사 인정 시간은 심의 후 확정됩니다." : "";
-  const sign = "담당교사   "+clean(p.teacherName)+"   (서명)       확인자                     (서명)";
+  const sign = "담당교사   "+(blank ? "                    " : clean(p.teacherName))+"   (서명)       확인자                     (서명)";
   // 긴 프로젝트명은 파일명에서만 줄인다. 확장자와 서식 종류, 본문 원문은 유지한다.
-  const shortTitle = Array.from(clean(p.title||"프로젝트")).slice(0,38).join("");
-  const filename = ((p.preview?"연습용_":"")+p.year+"_"+shortTitle+"_"+title)
+  const shortTitle = blank ? "빈 양식" : Array.from(clean(p.title||"프로젝트")).slice(0,38).join("");
+  const filename = ((p.preview?"연습용_":p.status==="draft"?"초안_":"")+p.year+"_"+shortTitle+"_"+title)
     .replace(/[\\/:*?"<>|\n]/g,"_").replace(/\s+/g," ");
   return {banner,title,filename,blocks,notice,sign};
+}
+
+function downloadFile(content,type,filename) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content],{type}));
+  link.download = filename;
+  document.body.append(link);
+  try { link.click(); }
+  finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
+}
+
+export async function downloadProjectPdf(project,kind) {
+  const doc = projectDocument(project,kind);
+  const {buildProjectPdf} = await import("./projectPdf.js");
+  downloadFile(buildProjectPdf(doc),"application/pdf",doc.filename+".pdf");
 }
 
 export async function downloadProjectHwpx(project,kind) {
@@ -80,12 +104,7 @@ export async function downloadProjectHwpx(project,kind) {
   const res = await fetch("/forms/addplan-template.hwpx",{credentials:"same-origin",redirect:"error"});
   if (!res.ok) throw new Error("한글 문서 서식을 불러오지 못했습니다.");
   const bytes = await buildProjectHwpx(await res.arrayBuffer(),doc);
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([bytes],{type:"application/hwp+zip"}));
-  link.download = doc.filename+".hwpx";
-  document.body.append(link);
-  try { link.click(); }
-  finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
+  downloadFile(bytes,"application/hwp+zip",doc.filename+".hwpx");
 }
 
 const printCss = `
@@ -98,6 +117,7 @@ const printCss = `
   h1{font-size:19pt;line-height:1.4;letter-spacing:-.035em;margin:1.8mm 0 0}
   h2{font-size:11pt;color:#154e46;margin:5mm 0 1.8mm;break-after:avoid}
   p{margin:0;white-space:pre-wrap;orphans:2;widows:2}
+  p:empty{height:2.4em} td:empty{height:8mm}
   table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9.5pt}
   th,td{border:.2mm solid #97adaa;text-align:center;white-space:pre-wrap;vertical-align:middle;padding:1.6mm 1mm}
   th{background:#e4f2ed;color:#123e39;font-weight:700}
@@ -115,7 +135,7 @@ const printCss = `
 export function projectPrintHtml(doc) {
   const contents = doc.blocks.map(b=>{
     const label = b.label ? "<h2>"+escXml(b.label)+"</h2>" : "";
-    if (!b.headers) return label+"<p>"+escXml(b.text)+"</p>";
+    if (!b.headers) return label+"<p>"+escXml(b.text.trim() ? b.text : "")+"</p>";
     return label+"<table><colgroup>"+b.widths.map(width=>'<col style="width:'+width+'%">').join("")+
       "</colgroup><thead><tr>"+b.headers.map(t=>'<th scope="col">'+escXml(t)+"</th>").join("")+
       "</tr></thead><tbody>"+b.rows.map(row=>"<tr>"+row.map(cell=>"<td>"+escXml(cell)+"</td>").join("")+"</tr>").join("")+

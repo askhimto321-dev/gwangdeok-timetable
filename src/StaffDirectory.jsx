@@ -3,7 +3,7 @@ import { ArrowLeft, Check, ChevronRight, Download, Eye, FileSpreadsheet, KeyRoun
 import { isHashedPw } from "./accountSecret.js";
 import { SocialLinkCard } from "./SocialLogin.jsx";
 import { featureAllowed, featureDefault, STAFF_FEATURES, staffRoleOf, toggleFeature } from "./staffPermissions.js";
-import { accessGrades, invalidStaffRow, roleLabels, staffLabels, staffRows, subjectNames } from "./staffDirectory.js";
+import { accessGrades, adminDirectory, invalidStaffRow, roleLabels, staffLabels, staffRows, subjectNames } from "./staffDirectory.js";
 import "./staffDirectory.css";
 
 const years = ["1","2","3"];
@@ -79,10 +79,11 @@ function DirectoryRow({row,kind,tabs,active,choose}) {
   const subjects = subjectNames(item).join(" · ");
   const isTeacher=kind==="teacher";
   const admin=kind==="admin";
-  const primary=(admin ? item.id : item.name) || "신규 입력";
+  const primary=item.name || (admin && item.id) || "신규 입력";
   const summary=admin ? tabs.filter(([key])=>item.permissions?.includes(key)).map(t=>t[2]).join(" · ") || "선택한 탭 없음" : subjects;
   return <button type="button" className="staff-row" aria-pressed={active} onClick={choose}>
-    <b title={primary}>{primary}</b>
+    <b title={primary}>{primary}{admin && item.name && <span className="staff-id" title={item.id}>{item.id}</span>}</b>
+    {admin && <span className="staff-role">{item.teacherIndex!=null?"교사 겸임":"전용"}</span>}
     {!admin && <span className="staff-id" title={item.id}>{item.id||"—"}</span>}
     {isTeacher && <span className="staff-role">{roleName(item)}{Array.isArray(item.adminPermissions)&&<ShieldCheck size={14} aria-label="관리자 겸임"/>}</span>}
     {kind!=="departments" && <span className="staff-classes" title={summary}>{summary || "—"}</span>}
@@ -113,18 +114,20 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
   const list=useRef(null);
   const lock=useRef(false);
   const teacher=kind==="teacher",pending=kind==="teacherPending",admin=kind==="admin",department=kind==="departments";
-  const items=drafts[kind];
+  const admins=adminDirectory(drafts);
+  const items=admin ? admins : drafts[kind];
   const rows=staffRows(items,{...filters,kind});
   // 검색어에 걸린 이름을 수정하더라도 현재 편집 중인 행은 유지한다.
   const pinned=selected!=null && items[selected] && !rows.some(row=>row.index===selected);
   const displayRows=pinned?[{item:items[selected],index:selected},...rows]:rows;
   const index=selected!=null && items[selected] ? selected : rows[0]?.index;
-  const item=items[index];
+  const teacherAdmin=admin && items[index]?.teacherIndex!=null;
+  const item=teacherAdmin ? items[index] : drafts[kind][index];
   const role=staffRoleOf(item);
   const automatic=role==="gradeHead"||role==="homeroom";
   const busy=teacherUploadBusy||saving;
   const label=staffLabels[kind];
-  const saved=item && originals[kind]?.[index];
+  const saved=!teacherAdmin && item && originals[kind]?.[index];
   const renamed=saved && saved.id!==item.id.trim();
   const activeId=useRef(null);
   useEffect(()=>{
@@ -146,8 +149,8 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
     return ()=>{guard.current=null;window.removeEventListener("beforeunload",warn);};
   },[guard,accountsDirty,busy]);
   useEffect(()=>{if(scroller.current)scroller.current.scrollTop=0;},[kind,index,section]);
-  function change(next,position=null) {
-    setKind(next);setSelected(position);setFilters(blankFilter);setSection("info");setDetail(position!=null);
+  function change(next,position=null,tab="info") {
+    setKind(next);setSelected(position);setFilters(blankFilter);setSection(tab);setDetail(position!=null);
     if(list.current) list.current.scrollTop=0;
     if(position!=null) requestAnimationFrame(()=>list.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({block:"nearest"}));
   }
@@ -158,7 +161,7 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
   function add() {
     if(teacher) addTeacher();
     else setters[kind](prev=>[...prev,admin ? {id:"",pw:"",permissions:[]} : {id:"",pw:"",name:"",gradeAccessGrades:[],timetableAccessGrades:[]}]);
-    change(kind,items.length);
+    change(kind,drafts[kind].length);
     requestAnimationFrame(()=>scroller.current?.querySelector("input")?.focus({preventScroll:true}));
   }
   function remove() {
@@ -190,7 +193,7 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
   }
   const selfAction=!accountsDirty && !busy;
   const activate=fn=>run(async()=>{if(await fn(item)) { setSelected(null);setDetail(false); }});
-  const cols=teacher?["이름","아이디","역할","담당 과목","성적","시간표"]:department?["부서명","아이디","성적 설정","시간표 설정"]:admin?["아이디","시간표 관리 메뉴"]:["신청자","아이디","담당 과목"];
+  const cols=teacher?["이름","아이디","역할","담당 과목","성적","시간표"]:department?["부서명","아이디","성적 설정","시간표 설정"]:admin?["이름·아이디","구분","시간표 관리 메뉴"]:["신청자","아이디","담당 과목"];
   const saveBar=<div className="staff-save">
           <span role="status" data-dirty={accountsDirty}>{saving ? "처리 중…" : accountsDirty ? "저장 전 변경 있음" : "변경 사항 없음"}</span>
           {accountsDirty && <button type="button" disabled={busy} className="staff-quiet" onClick={()=>{
@@ -201,7 +204,7 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
   return <section className="staff-desk" data-detail={detail&&!!item} data-kind={kind} aria-label="교직원 계정 관리">
     <div className="staff-top">
       <div className="staff-switch" role="group" aria-label="계정 유형">{Object.entries(staffLabels).map(([key,text])=>
-        <button type="button" key={key} aria-pressed={key===kind} onClick={()=>change(key)}>{text}<b>{drafts[key].length}</b></button>
+        <button type="button" key={key} aria-pressed={key===kind} onClick={()=>change(key)}>{text}<b>{key==="admin"?admins.length:drafts[key].length}</b></button>
       )}</div>
       <div className="staff-actions">
         <button type="button" className="staff-quiet" onClick={()=>setTool("social")}><Link2 size={16}/>간편 로그인</button>
@@ -209,11 +212,11 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
         {!pending && <button type="button" className="staff-fill" onClick={add} disabled={busy}><Plus size={16}/>{label} 추가</button>}
       </div>
     </div>
-    {!accounts.admin.length && <div role="alert" className="staff-note">관리자 계정이 없습니다. 관리자 탭에서 첫 계정을 등록해 주세요.</div>}
+    {!adminDirectory(accounts).length && <div role="alert" className="staff-note">관리자 계정이 없습니다. 관리자 탭에서 첫 계정을 등록해 주세요.</div>}
     <div className="staff-main">
       <section className="staff-roster" aria-label={label+" 목록"}>
         <div className="staff-filters">
-          <label><Search size={16}/><input type="search" aria-label="계정 검색" placeholder={admin?"아이디 검색":department?"부서명·아이디 검색":"이름·아이디·과목 검색"} value={filters.query} onChange={e=>filter({query:e.target.value})}/></label>
+          <label><Search size={16}/><input type="search" aria-label="계정 검색" placeholder={admin?"이름·아이디·구분 검색":department?"부서명·아이디 검색":"이름·아이디·과목 검색"} value={filters.query} onChange={e=>filter({query:e.target.value})}/></label>
           {teacher && <><select aria-label="역할 필터" value={filters.role} onChange={e=>filter({role:e.target.value})}>
             <option value="">전체 역할</option>{Object.entries(roleLabels).map(([key,text])=><option key={key} value={key}>{text}</option>)}<option value="admin">관리자 겸임</option>
           </select><select aria-label="조회 학년 필터" value={filters.grade} onChange={e=>filter({grade:e.target.value})}>
@@ -239,7 +242,7 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
         {!item ? <div className="staff-empty">목록에서 {label==="승인 대기" ? "신청을" : "계정을"} 선택하세요.</div> : <>
           <header className="staff-head">
             <button type="button" className="staff-back" onClick={()=>setDetail(false)}><ArrowLeft size={15}/>목록</button>
-            <div><strong>{(admin ? item.id : item.name) || label+" 추가"}</strong>
+            <div><strong>{(admin ? items[index].name || item.id : item.name) || label+" 추가"}</strong>
               {teacher && <span>{roleName(item)}</span>}</div>
             {teacher && onViewAs && <button type="button" className="staff-quiet" disabled={!saved||!selfAction||renamed}
               title={selfAction?"저장된 계정으로 보기":"편집을 마친 뒤 볼 수 있습니다."} onClick={()=>onViewAs("teacher",saved)}>
@@ -253,7 +256,12 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
           </div>}
           <fieldset key={kind+index} disabled={busy} ref={scroller} className="staff-scroll">
             {issue?.kind===kind && issue.index===index && <div className="staff-issue" role="alert">{issue.message}</div>}
-            {pending ? <>
+            {teacherAdmin ? <>
+              <h4>교사 겸임 관리자</h4>
+              <dl><dt>아이디</dt><dd>{item.id}</dd><dt>시간표 메뉴</dt>
+                <dd>{adminTabs.filter(([key])=>item.permissions.includes(key)).map(t=>t[2]).join(" · ") || "선택한 탭 없음"}</dd></dl>
+              <button type="button" onClick={()=>change("teacher",item.teacherIndex,"permissions")}><ShieldCheck size={16}/>선생님 계정에서 권한 관리</button>
+            </> : pending ? <>
               <h4>가입 신청</h4>
               <dl><dt>아이디</dt><dd>{item.id}</dd><dt>학교 역할</dt><dd>{roleName(item)}</dd><dt>담당 과목</dt>
                 <dd>{(item.assignments||[]).map(a=>[a.subject,a.targets].filter(Boolean).join(" · ")).join(", ")||"—"}</dd></dl>

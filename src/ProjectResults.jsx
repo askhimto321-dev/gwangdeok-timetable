@@ -73,8 +73,9 @@ function ActivityList({row,onOpen,onDocument,compact}) {
         <div><strong>{p.title}</strong> · {p.teacherName} · {typeLabels[p.type]}</div>
         <div className="vp-actions">
           {stats && p.type==="service" && <>
-            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","hwpx")}>프로젝트 확인서 한글</button>
-            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","pdf")}>프로젝트 확인서 PDF</button>
+            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","hwpx")}>확인서 한글 다운로드</button>
+            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","pdf")}>확인서 PDF 다운로드</button>
+            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","print")}>확인서 인쇄</button>
           </>}
           <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onOpen(p,field(p))}>{field(p)==="plan"?"계획서":"보고서"} 보기</button>
         </div>
@@ -150,7 +151,7 @@ export default function ProjectResults({data,onOpen,onDocument}) {
   const [expanded,setExpanded] = useState(null);
   const [page,setPage] = useState(0);
   const students = view==="students", review = view==="review";
-  const active = useMemo(()=>data.projects.filter(p=>p.status!=="withdrawn"),[data.projects]);
+  const active = useMemo(()=>data.projects.filter(p=>p.status!=="withdrawn" && p.status!=="draft"),[data.projects]);
   const pending = count(active,p=>waiting.includes(p.status));
   const checks = useMemo(()=>{
     const found = new Map();

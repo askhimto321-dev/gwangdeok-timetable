@@ -13,6 +13,24 @@ export function accessGrades(item, field) {
   return ["1","2","3"].filter(g => (item[field] || []).map(String).includes(g));
 }
 
+// 화면용 명단. 전용 계정의 편집 인덱스는 그대로 두고 교사 겸임 행은 뒤에 붙인다.
+// 같은 아이디가 양쪽에 남아 있으면 로그인 때와 같이 전용 계정의 메뉴를 우선한다.
+export function adminDirectory({admin=[],teacher=[]}={}) {
+  const teachers = new Map(teacher.map(t=>[String(t.id),t]));
+  const rows = admin.map(a=>({
+    id:a.id, name:(a.id && teachers.get(String(a.id))?.name) || a.name || "",
+    permissions:a.permissions || [],
+  }));
+  const ids = new Set(rows.map(row=>String(row.id)));
+  teacher.forEach((t,teacherIndex)=>{
+    const id = String(t.id ?? "");
+    if (!id.trim() || !Array.isArray(t.adminPermissions) || ids.has(id)) return;
+    rows.push({id, name:t.name || "", permissions:t.adminPermissions, teacherIndex});
+    ids.add(id);
+  });
+  return rows;
+}
+
 // 원본 위치를 보존해야 검색·정렬 중에도 선택한 계정에 입력한다.
 export function staffRows(items, { query="", role="", grade="", kind="teacher" } = {}) {
   const words = query.toLowerCase().trim().split(/\s+/);
@@ -23,7 +41,8 @@ export function staffRows(items, { query="", role="", grade="", kind="teacher" }
       if (grade && !["gradeAccessGrades","timetableAccessGrades"].some(k => accessGrades(item,k).includes(grade))) return false;
     }
     const scope = key === "homeroom" ? [item.roleGrade+"학년", item.homeroomClass && item.homeroomClass+"반", item.roleGrade+"-"+item.homeroomClass] : [];
-    const haystack = [item.name,item.id,roleLabels[key],...scope,...subjectNames(item)].filter(Boolean).join(" ").toLowerCase();
+    const haystack = (kind==="admin" ? [item.name,item.id,item.teacherIndex!=null?"교사 겸임":"전용"] :
+      [item.name,item.id,roleLabels[key],...scope,...subjectNames(item)]).filter(Boolean).join(" ").toLowerCase();
     return words.every(word => haystack.includes(word));
   });
 }

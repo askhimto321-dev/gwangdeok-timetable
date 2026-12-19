@@ -1,12 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accessGrades, staffRows, invalidStaffRow, subjectNames } from "../src/staffDirectory.js";
+import { accessGrades, adminDirectory, staffRows, invalidStaffRow, subjectNames } from "../src/staffDirectory.js";
 
 const teacher = [
   {id:"one",teacherRole:"other",gradeAccessGrades:["1"],timetableAccessGrades:[2],assignments:[{subject:"기하"},{subject:"기하"}]},
   {id:"two",teacherRole:"homeroom",roleGrade:"2",homeroomClass:"10",gradeAccessGrades:["1"],adminPermissions:[]},
 ];
 const keys = filters => staffRows(teacher,filters).map(row=>row.index);
+test("전용 관리자가 없어도 관리자 메뉴를 선택하지 않은 겸임 교사를 이름과 아이디로 찾는다",()=>{
+  const accounts={admin:[],teacher:[teacher[0],{...teacher[1],name:"예시교사",pw:"test-only"}]};
+  const original=structuredClone(accounts);
+  const entries=adminDirectory(accounts);
+  assert.deepEqual(entries,[{id:"two",name:"예시교사",permissions:[],teacherIndex:1}]);
+  for(const query of ["예시교사","TWO","겸임 예시"]) {
+    const rows=staffRows(entries,{query,kind:"admin"});
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].item.teacherIndex,1);
+  }
+  assert.deepEqual(accounts,original);
+  assert.deepEqual(adminDirectory({teacher:[teacher[0],{...teacher[1],adminPermissions:undefined}]}),[]);
+});
+test("전용과 겸임이 같은 아이디이면 권한 합치기 전후 모두 한 명으로 표시한다",async()=>{
+  const {mergeAdminsIntoTeachers}=await import("../netlify/lib/accountsCore.mjs");
+  const accounts={admin:[{id:"two",permissions:["calendar"]},{id:"desk"}],teacher:[teacher[0],{...teacher[1],name:"예시교사"}]};
+  const before=adminDirectory(accounts);
+  assert.deepEqual(before,[{id:"two",name:"예시교사",permissions:["calendar"]},{id:"desk",name:"",permissions:[]}]);
+  const after=adminDirectory(mergeAdminsIntoTeachers(structuredClone(accounts)));
+  assert.deepEqual(after,[before[1],{...before[0],teacherIndex:1}]);
+});
+test("관리자 검색·추가 중 전용 관리자의 원래 편집 위치와 겸임 교사의 위치를 구분한다",()=>{
+  const accounts={admin:[{id:"first",pw:true},{id:"second",pw:true},{id:"",permissions:[]}],teacher:[teacher[1],teacher[0]]};
+  const entries=adminDirectory(accounts);
+  assert.equal(entries.length,4);
+  assert.equal(staffRows(entries,{kind:"admin",query:"second"})[0].index,1);
+  assert.equal(entries[2].id,"");
+  assert.equal(entries[3].teacherIndex,0);
+  assert.equal(entries[3].id,"two");
+  const bad=invalidStaffRow({...accounts,departments:[],teacher:[]});
+  assert.equal(bad.kind,"admin");
+  assert.equal(bad.index,2);
+});
 test("계정 관리에서 여러 검색어와 필터를 함께 사용해도 원본 위치를 유지한다",()=>{
   assert.deepEqual(keys({query:"  TWO  2학년 10반 "}),[1]);
   assert.deepEqual(keys({role:"admin"}),[1]);

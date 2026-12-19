@@ -1,20 +1,32 @@
-import React,{lazy,Suspense,useState} from "react";
-import {ClipboardList,Files} from "lucide-react";
+import React,{lazy,Suspense,useCallback,useState} from "react";
+import {ClipboardList,Files,GraduationCap} from "lucide-react";
 import VolunteerCheck from "./VolunteerCheck.jsx";
 import "./projectWorkspace.css";
 const Workspace=lazy(()=>import("./ProjectWorkspace.jsx"));
 
-export default function VolunteerHub(props) {
-  const [show,setShow]=useState(false),[dirty,setDirty]=useState(false);
-  const [visited,setVisited]=useState(false);
+function ProjectTab({active,mode,onDirty}) {
+  const report=useCallback(value=>onDirty(prev=>({...prev,[mode]:value})),[mode,onDirty]);
+  return <div hidden={!active}><Suspense fallback={<p>프로젝트를 불러오는 중입니다.</p>}>
+    <Workspace mode={mode} onDirty={report}/>
+  </Suspense></div>;
+}
+
+export default function VolunteerHub({isAdmin,...props}) {
+  const [tab,setTab]=useState("check"),[dirty,setDirty]=useState({});
+  const [visited,setVisited]=useState({});
+  const early=props.year<2027;
+  const items=[
+    ["check","확인서·나이스 대조",Files],
+    ...(!early||isAdmin ? [[early?"prepare":"live",early?"2027 프봉·학주프 관리":"프봉·학주프 관리",ClipboardList]] : []),
+    ...(early ? [["practice",isAdmin?"가상 자료 연습":"2027 프봉·학주프 미리보기",GraduationCap]] : []),
+  ];
   return <>
     <div className="vp-switch" role="group" aria-label="봉사활동 업무">
-      <button type="button" data-kdn-bare aria-pressed={!show} onClick={()=>setShow(false)}>
-        <Files size={16}/>확인서·나이스 대조</button>
-      <button type="button" data-kdn-bare aria-pressed={show} onClick={()=>{setVisited(true);setShow(true);}}>
-        <ClipboardList size={16}/>{props.year<2027?"2027 프봉·학주프 미리보기":"프봉·학주프 관리"}{dirty?" · 저장 전":""}</button>
+      {items.map(([id,title,Icon])=><button type="button" data-kdn-bare key={id} aria-pressed={tab===id}
+        onClick={()=>{setVisited(prev=>({...prev,[id]:true}));setTab(id);}}>
+        <Icon size={17} aria-hidden="true"/>{title}{dirty[id]?" · 저장 전":""}</button>)}
     </div>
-    <div hidden={show}><VolunteerCheck {...props}/></div>
-    {visited && <div hidden={!show}><Suspense fallback={<p>프로젝트를 불러오는 중입니다.</p>}><Workspace onDirty={setDirty}/></Suspense></div>}
+    <div hidden={tab!=="check"}><VolunteerCheck {...props}/></div>
+    {items.slice(1).map(([id])=>visited[id] && <ProjectTab key={id} mode={id} active={tab===id} onDirty={setDirty}/>)}
   </>;
 }

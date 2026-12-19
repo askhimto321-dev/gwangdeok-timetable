@@ -12,6 +12,7 @@ import { latestMockUpload } from "./mockImport.js";
 import { entryYearForGrade, cohortRecord } from "./gradeCohorts.js";
 import "./adminAccounts.css";
 import StaffDirectory from "./StaffDirectory.jsx";
+import { adminDirectory, staffRows } from "./staffDirectory.js";
 import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRoleOf } from "./staffPermissions.js";
 import { mergeAccounts } from "./accountsMerge.js";
 import { officialSubjectName, checkClassAgainstCurriculum, curriculumApplies, curriculumColumn, curriculumSubjects, ALTERNATE_PAIRS, subjectCategory } from "./curriculum.js";
@@ -8224,6 +8225,7 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
     {...{addTeacher,updateTeacherRole,accountsDirty,save,revert,resetAll,approve,reject,onViewAs,
       downloadTeacherAccountTemplate,handleTeacherExcel,teacherUploadBusy,showToast}}/>;
 
+  const adminEntries = adminDirectory({admin:admins,teacher:teachers});
   const visibleTeachers = teachers
     .map((teacher, index) => ({ teacher, index }))
     .filter(({ teacher }) => {
@@ -8237,12 +8239,12 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
 
   return (
     <div>
-      {!accounts.admin.length && <div style={styles.warnBanner}><AlertTriangle size={14} /> 관리자 계정이 없어 서버의 첫 관리자 비밀번호로 접속 중입니다. 지금 관리자 계정을 등록해 주세요.</div>}
+      {!adminDirectory(accounts).length && <div style={styles.warnBanner}><AlertTriangle size={14} /> 관리자 계정이 없어 서버의 첫 관리자 비밀번호로 접속 중입니다. 지금 관리자 계정을 등록해 주세요.</div>}
 
       <SocialLinkCard showToast={showToast} />
       <div style={accountConsole.summaryGrid}>
         {[
-          ["관리자", admins.length, "전체 설정"],
+          ["관리자", adminEntries.length, "전용·교사 겸임"],
           ["부서 계정", departments.length, "성적·시간표 개별 권한"],
           ["선생님", teachers.length, "역할 기반 권한"],
         ].map(([label, count, caption]) => (
@@ -8258,12 +8260,11 @@ function AdminAccounts({ accounts, persistAccounts, showToast, db, grade, scopeK
         <div style={accountConsole.panelHeader}>
           <div>
             <div style={accountConsole.panelTitle}>관리자 계정</div>
-            <div style={accountConsole.panelDescription}>계정별로 시간표 관리에서 표시할 탭을 선택하세요.</div>
+            <div style={accountConsole.panelDescription}>교사 겸임 관리자의 권한은 아래 선생님 계정에서 설정하세요.</div>
           </div>
-          <span style={accountConsole.count}>{admins.length}개</span>
+          <span style={accountConsole.count}>{adminEntries.length}개</span>
         </div>
-        <AdminAccountTable list={admins} setList={setAdmins} />
-        <button style={styles.secondaryBtn} onClick={() => setAdmins(current => [...current, { id: "", pw: "", permissions: [] }])}>+ 관리자 추가</button>
+        <AdminAccountTable list={admins} entries={adminEntries} setList={setAdmins} />
       </div>
 
       <div style={accountConsole.panel}>
@@ -8519,8 +8520,12 @@ function AccountTable({ list, setList }) {
     </table>
   );
 }
-function AdminAccountTable({ list, setList }) {
-  if (!list.length) return <div style={{ fontSize: 12, color: "#a39d8c", marginBottom: 8 }}>등록된 계정이 없습니다.</div>;
+function AdminAccountTable({ list, entries, setList }) {
+  const [query,setQuery] = useState("");
+  const [editing,setEditing] = useState(null);
+  const rows = staffRows(entries,{kind:"admin",query});
+  if (editing != null && list[editing] && !rows.some(r=>r.index===editing))
+    rows.unshift({index:editing,item:entries[editing]});
   const togglePerm = (i, key) => setList(l => l.map((x, j) => {
     if (j !== i) return x;
     const perms = x.permissions || [];
@@ -8529,21 +8534,32 @@ function AdminAccountTable({ list, setList }) {
   }));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {list.map((a, i) => (
+      <input aria-label="관리자 검색" type="search" style={accountConsole.input} placeholder="이름·아이디·구분 검색" value={query}
+        onChange={e=>{setQuery(e.target.value);setEditing(null);}}/>
+      {!rows.length && <div style={accountConsole.empty}>{entries.length?"검색 결과가 없습니다.":"등록된 계정이 없습니다."}</div>}
+      {rows.map(({item,index:i}) => item.teacherIndex!=null ? (
+        <div key={"linked-"+i} style={{...accountConsole.identityRow,flexWrap:"wrap",overflowWrap:"anywhere"}}>
+          <strong>{item.name || item.id}</strong>{item.name && <span>{item.id}</span>}
+          <span style={accountConsole.autoBadge}>교사 겸임</span>
+          <span>{ADMIN_TABS.filter(([key])=>item.permissions.includes(key)).map(t=>t[2]).join(" · ") || "선택한 탭 없음"}</span>
+        </div>
+      ) : (
         <div key={i} style={{ border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: 10, background: "#fff" }}>
+          {item.name && <strong>{item.name}</strong>}
           <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }}>
-            <input value={a.id} onChange={e => setList(l => l.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} placeholder="아이디" style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 6, flex: 1 }} />
-            <input value={pwShown(a.pw)} onChange={e => setList(l => l.map((x, j) => j === i ? { ...x, pw: pwInput(e.target.value, x.pw) } : x))} placeholder={pwHint(a.pw)} style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 6, flex: 1 }} />
-            <button style={styles.iconBtn} onClick={() => setList(l => l.filter((_, j) => j !== i))}><X size={14} /></button>
+            <input value={item.id} onFocus={()=>setEditing(i)} onChange={e => setList(l => l.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} placeholder="아이디" style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 6, flex: 1 }} />
+            <input value={pwShown(list[i].pw)} onChange={e => setList(l => l.map((x, j) => j === i ? { ...x, pw: pwInput(e.target.value, x.pw) } : x))} placeholder={pwHint(list[i].pw)} style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 6, flex: 1 }} />
+            <button aria-label="전용 관리자 삭제" style={styles.iconBtn} onClick={() => {setEditing(null);setList(l => l.filter((_, j) => j !== i));}}><X size={14} /></button>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
             {ADMIN_TABS.map(([key, , label]) => {
-              const active = (a.permissions || []).includes(key);
+              const active = item.permissions.includes(key);
               return <button key={key} type="button" onClick={() => togglePerm(i, key)} style={{ ...styles.classChip, padding: "4px 10px", fontSize: 11, ...(active ? styles.classChipActive : {}) }}>{label}</button>;
             })}
           </div>
         </div>
       ))}
+      <button type="button" style={styles.secondaryBtn} onClick={() => {setQuery("");setEditing(null);setList(current => [...current, { id: "", pw: "", permissions: [] }]);}}>+ 관리자 추가</button>
     </div>
   );
 }

@@ -74,7 +74,9 @@
       & .staff-years[data-empty=true] {color:#6a7d88}
       & .staff-row[aria-pressed=true] {color:#004f40;background:#e0f3ec;box-shadow:inset 3px 0 var(--staff-green)}
       & .staff-row[aria-pressed=true] > svg {color:var(--staff-green)}
-      &[data-kind=admin] :is(.staff-row,.staff-labels) {grid-template-columns:minmax(100px,.45fr) 1fr 16px}
+      &[data-kind=admin] :is(.staff-row,.staff-labels) {grid-template-columns:minmax(90px,.7fr) 62px 1fr 16px}
+      &[data-kind=admin] .staff-id {display:block;overflow:hidden;text-overflow:ellipsis}
+      &[data-kind=admin] :is(dd,strong) {overflow-wrap:anywhere}
       &[data-kind=departments] :is(.staff-row,.staff-labels) {grid-template-columns:1.5fr 1fr 86px 86px 16px}
       &[data-kind=departments] :is(.staff-row,.staff-labels)>:nth-child(n+3) {text-align:center}
       &[data-kind=teacherPending] :is(.staff-row,.staff-labels) {grid-template-columns:1fr 1fr 1.45fr 16px}

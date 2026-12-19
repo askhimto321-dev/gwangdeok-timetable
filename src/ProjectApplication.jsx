@@ -40,10 +40,12 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
         <p>학주프는 정규 교과에서 다루기 어려운 범교과·융합 탐구에 적합합니다. 기록은 학교의 해당 학년도 기재 기준을 확인한 뒤 작성하세요.</p>
       </details>
     </section>
-    <section className="vp-card">
+    <section className="vp-card" data-vp-guide="members">
       <div className="vp-head"><h3>참여 학생 <span className="vp-badge">{p.members.length}명</span></h3>
-        {!locked && <span className="vp-note">학교 명단에서 선택 · 첫 학생이 대표</span>}</div>
+        {!locked && <span className="vp-note">{data.prepare && !p.members.length?"명단 없이 초안 저장 가능":"학교 명단에서 선택 · 첫 학생이 대표"}</span>}</div>
       {data.rosterExcluded>0 && <p className="vp-warn">학번이나 이름 확인이 필요한 {data.rosterExcluded}명을 제외했습니다. 학교 명단을 먼저 정정하세요.</p>}
+      {data.prepare && !data.roster.length && !p.members.length ?
+        <p className="vp-note">2027학년도 학생 명단을 등록한 뒤 이곳에서 참여 학생을 추가하세요. 지금은 신청 내용과 계획서를 초안으로 저장할 수 있습니다.</p> :
       <div className={"vp-members"+(locked?" locked":"")}>
         {!locked && <div>
           <label className="vp-search"><Search size={16}/><input value={search} aria-label="학번 또는 이름 검색" placeholder="학번 또는 이름 검색" onChange={e=>setSearch(e.target.value)}/></label>
@@ -59,7 +61,7 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
             {!i?<span className="vp-badge">대표</span>:!locked && <button type="button" className="vp-btn small plain" data-kdn-bare onClick={()=>change({members:[s,...p.members.filter(m=>m!==s)]})}>대표 지정</button>}
             {!locked && <button type="button" className="vp-btn small plain" data-kdn-bare aria-label={s.sid+" 제외"} onClick={()=>toggle(s)}><X size={15}/></button>}</div>)}
         </div>
-      </div>
+      </div>}
     </section>
   </div>;
 }
