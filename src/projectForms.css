@@ -153,3 +153,19 @@
   .vp .vpf .vpf-copy svg { display:none; }
   .vp .vpf .vpf-number { font-size:13px; }
 }
+
+.vp .vpf .vpf-hint {margin-bottom:9px;font-size:13px;color:var(--vp-muted)}
+.vp .vpf .vpf-add .vpf-repeat {color:var(--vp-key);border-color:var(--vp-key)}
+.vp .vpf .vpf-add .vpf-repeat[aria-expanded=true] {background:var(--vp-tint)}
+.vp .vpf .vpf-add:has(.vpf-repeat) .vpf-new {color:var(--vp-ink);border-color:var(--vp-line)}
+.vp .vpf-session[data-blank=true] :is(.vpf-number,.vpf-duration) {color:var(--vp-muted);font-weight:500}
+.vp .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) :is(textarea,input)::placeholder {opacity:0}
+.vp .vpf-session[data-blank=true]:not(:focus-within) .vpf-row :is(input,textarea) {color:var(--vp-muted);border-color:color-mix(in srgb,var(--vp-line) 55%,transparent)}
+.vp .vpf-session[data-blank=true]:hover .vpf-row :is(input,textarea) {border-color:var(--vp-line)}
+.vp .vpf-session[data-blank=true] .vpf-copy:disabled {visibility:hidden}
+@container project-forms (max-width:630px){
+  .vp .vpf .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) {padding:6px 0}
+  .vp .vpf .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) .vpf-row .vpf-date {grid-column:3/11;grid-row:1;grid-template-columns:1fr}
+  .vp .vpf .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) .vpf-row .vpf-controls {grid-column:11/-1;grid-row:1}
+  .vp .vpf .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) :is(.vpf-copy,.vpf-start,.vpf-end,.vpf-place,.vpf-content,.vpf-duration,.vpf-date .vpf-mobile) {display:none}
+}

@@ -95,6 +95,9 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
       const who = await authenticate(body.session);
       const actor = identity(who,workYear);
       if (prepare && !actor.admin) throw denied();
+      const loadPrevious=body.op==="previousRoster";
+      const checkPrevious=body.op==="apply" && !!body.project?.previousMembers?.length;
+      if ((loadPrevious || checkPrevious) && (!prepare || !actor.admin)) throw denied();
       const teachers = (who.accounts?.teacher || []).filter(t=>t?.id && text(t.name))
         .map(t=>({id:String(t.id),name:text(t.name)}));
       valid(new Set(teachers.map(t=>t.id)).size===teachers.length);
@@ -105,6 +108,11 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
       const id = randomUUID();
       const result = await db.runTransaction(async tx=>{
         checkYear();
+        // 요청한 경우에만 구학년도 명단을 읽고, 저장 시 같은 트랜잭션에서 재확인한다.
+        const priorList=(loadPrevious || checkPrevious)
+          ? listRoster(await schoolData(db,tx,workYear,"kd_roster"),workYear) : null;
+        checkYear();
+        if(loadPrevious) return {ok:true,prepare,year,actor,rosterYear:workYear,...priorList};
         const [parent,source,calendar,rows] = await Promise.all([
           tx.get(root),schoolData(db,tx,year,"kd_roster"),
           schoolData(db,tx,year,"kd_academic_calendar"),tx.get(entries),
@@ -125,7 +133,7 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
         const rules = metadata.rulesRevision ? JSON.parse(metadata.rules) : defaultRules();
         valid(rules && typeof rules === "object" && !Array.isArray(rules));
         const state = {year,projects,rules,rulesRevision:metadata.rulesRevision};
-        const context = {year,prepare,actor,teachers,roster,rosterExcluded,events,now:new Date(clock()).toISOString(),id};
+        const context = {year,prepare,actor,teachers,previousRoster:priorList?.roster,roster,rosterExcluded,events,now:new Date(clock()).toISOString(),id};
         checkYear();
         if (body.op==="list") return view(state,context);
         const next = apply(state,context,body);

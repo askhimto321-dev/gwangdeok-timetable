@@ -386,3 +386,127 @@ test("준비 화면에서 검증된 명단으로 계획 검토까지 이어가�
   assert.deepEqual((await run("list")).projects[0],plan);
   assert.ok(f.writes.every(path=>path===root || path===rows+plan.id));
 });
+
+const oldRoster = "kd_timetable_kv/kd_roster";
+const provisional = {...draftProject,previousMembers:members,deputySid:members[1].sid};
+
+test("2026 명단은 준비 화면에서 관리자가 요청할 때만 읽고 이름과 학번만 반환한다",async()=>{
+  const f=fixture();
+  f.at=early;
+  f.docs.set(oldRoster,value({
+    "1-sem1":{"10101":{...members[0],memo:"비공개"},"10102":members[1]},
+    "1-sem2":{"10102":{name:"다른이름"}},
+  }));
+  const forged={actor:{admin:true},admin:true,previousRoster:members};
+  for (const session of ["teacher/t","teacher/v","departments/c","students/10101"]) {
+    for (const op of ["previousRoster","apply"])
+      assert.equal((await f.call({...preparation,...forged,op,project:provisional},session)).status,403);
+  }
+  assert.deepEqual(f.reads,[]);
+  const initial=await f.call({...preparation,...forged},"admin/a");
+  assert.deepEqual(initial.roster,members);
+  assert.equal(initial.previousRoster,undefined);
+  assert.ok(!f.reads.includes(oldRoster));
+  f.reads.length=0;
+  const response=await f.call({...preparation,op:"previousRoster"},"admin/a");
+  assert.equal(response.status,200);
+  assert.equal(response.rosterYear,2026);
+  assert.equal(response.year,2027);
+  assert.deepEqual(response.roster,[members[0]]);
+  assert.equal(response.rosterExcluded,1);
+  assert.doesNotMatch(JSON.stringify(response),/비공개|다른이름/);
+  assert.deepEqual(f.reads,[oldRoster]);
+  f.at=newYear;
+  assert.equal((await f.call({op:"previousRoster"},"admin/a")).status,403);
+  assert.equal((await f.call({...preparation,op:"previousRoster"},"admin/a")).status,409);
+  assert.equal((await f.call({op:"apply",project:provisional,...forged},"admin/a")).status,403);
+  assert.deepEqual(f.reads,[oldRoster]);
+  assert.deepEqual(f.writes,[]);
+});
+
+test("준비 명단 저장 시 2026 원본을 재확인하고 명단 혼합·중복·잘못된 부대표를 거절한다",async()=>{
+  const f=fixture();
+  f.at=early;
+  const original=f.docs.get(roster);
+  f.docs.set(oldRoster,original);
+  const save=project=>f.call({...preparation,op:"apply",project,previousRoster:members},"admin/a");
+  const loaded=await f.call({...preparation,op:"previousRoster"},"admin/a");
+  f.docs.set(oldRoster,value({"1-sem1":{"10101":members[0],"10102":{name:"변경된이름"}}}));
+  assert.equal((await save({...provisional,previousMembers:loaded.roster})).status,409);
+  f.docs.set(oldRoster,original);
+  for(const patch of [{members},{previousMembers:[members[0],members[0]]},{previousMembers:{}},
+    {deputySid:"10101"},{deputySid:"10103"},{deputySid:10102}])
+    assert.equal((await save({...provisional,...patch})).status,409);
+  assert.deepEqual(f.writes,[]);
+  const p=(await save({...provisional,previousMembers:members.map(m=>({...m,role:"대표"}))})).projects[0];
+  assert.equal(p.status,"draft");
+  assert.deepEqual(p.previousMembers,members);
+  assert.deepEqual(p.members,[]);
+  assert.equal(p.deputySid,"10102");
+  assert.equal((await save({...provisional,title:"새학년도연구"})).status,409);
+  assert.deepEqual(f.writes,[rows+p.id,root]);
+  assert.equal(f.docs.get(oldRoster),original);
+});
+
+test("학번·이름이 양 학년도에 동일해도 준비 명단과 부대표는 명시적으로 전환하기 전까지 학생에게 연결되지 않는다",async()=>{
+  const f=fixture();
+  f.at=early;
+  f.docs.set(oldRoster,f.docs.get(roster));
+  const draft=(await f.call({...preparation,op:"apply",project:provisional},"admin/a")).projects[0];
+  f.reads.length=0;
+  const saved=(await f.call({...preparation,op:"savePlan",project:{...draft,...draftPlan}},"admin/a")).projects[0];
+  f.at=newYear;
+  assert.deepEqual((await f.call()).projects,[saved]);
+  assert.deepEqual((await f.call({},"teacher/u")).projects,[]);
+  for(const m of members) assert.deepEqual((await f.call({},"students/"+m.sid)).projects,[]);
+  const resaved=(await f.call({op:"savePlan",project:{...saved,previousMembers:[],members,deputySid:"",purpose:"추가 관찰"}})).projects[0];
+  assert.equal(resaved.purpose,"추가 관찰");
+  assert.deepEqual(resaved.previousMembers,members);
+  assert.deepEqual(resaved.members,[]);
+  assert.equal(resaved.deputySid,"10102");
+  assert.equal(resaved.status,"draft");
+  const project={...resaved,previousMembers:[],members};
+  delete project.deputySid;
+  assert.equal((await f.call({op:"submitPlan",project,confirmNewRoster:true})).status,409);
+  assert.equal((await f.call({op:"apply",project:{...project,confirmNewRoster:true}})).status,409);
+  assert.equal((await f.call({op:"apply",project,confirmNewRoster:"true"})).status,409);
+  assert.equal((await f.call({op:"apply",project:{...project,members:[{sid:"10101",name:"다른이름"}]},confirmNewRoster:true})).status,409);
+  assert.deepEqual((await f.call()).projects,[resaved]);
+  const current=(await f.call({op:"apply",project,confirmNewRoster:true})).projects[0];
+  assert.equal(current.id,draft.id);
+  assert.equal(current.status,"applied");
+  assert.deepEqual(current.members,members);
+  assert.equal(current.previousMembers,undefined);
+  assert.equal(current.deputySid,undefined);
+  assert.deepEqual(current.plan,saved.plan);
+  assert.equal((await f.call({op:"submitPlan",project:current})).projects[0].status,"planSubmitted");
+  assert.ok(!f.reads.includes(oldRoster));
+  assert.ok(f.writes.every(k=>k===root || k===rows+draft.id));
+});
+
+test("대표와 부대표를 교체·해제하고 각 학생에게 자신의 역할만 표시하며 보고서 작성 뒤 변경을 막는다",async()=>{
+  const f=fixture();
+  const run=(op,project,session="teacher/t")=>f.call({op,project,note:"계획 보완"},session);
+  const initial={...draftProject,members};
+  for(const deputySid of ["10101","10103",10102])
+    assert.equal((await run("apply",{...initial,deputySid})).status,409);
+  const created=(await run("apply",{...initial,deputySid:"10102"})).projects[0];
+  assert.equal((await run("apply",{...created,members:[members[0]]})).status,409);
+  const cleared=(await run("apply",{...created,deputySid:""})).projects[0];
+  assert.equal(cleared.deputySid,undefined);
+  const swapped=(await run("apply",{...cleared,members:[...members].reverse(),deputySid:"10101"})).projects[0];
+  for (const [m,other,role] of [[members[0],members[1],"부대표"],[members[1],members[0],"대표"]]) {
+    const own=await f.call({},"students/"+m.sid);
+    assert.equal(own.projects[0].role,role);
+    assert.doesNotMatch(JSON.stringify(own),new RegExp("deputySid|"+other.sid+"|"+other.name));
+  }
+  const submitted=(await run("submitPlan",{...swapped,...draftPlan,deputySid:""})).projects[0];
+  assert.equal(submitted.deputySid,"10101");
+  const approved=(await run("acceptPlan",submitted,"teacher/v")).projects[0];
+  f.at="2027-05-01T00:00:00Z";
+  const report=(await run("saveReport",{...approved,result:"조사 결과",actual:approved.plan})).projects[0];
+  const returned=(await run("returnPlan",report,"teacher/v")).projects[0];
+  assert.equal(returned.status,"planReturned");
+  assert.equal((await run("apply",{...returned,deputySid:""})).status,409);
+  assert.deepEqual((await f.call()).projects,[returned]);
+});
