@@ -29,6 +29,7 @@ function fixture() {
   const master=randomBytes(32).toString("hex");
   f.rotated=()=>scriptBackup(db,{master:randomBytes(32).toString("hex"),now:()=>f.ms});
   const service=scriptBackup(db,{master,now:()=>f.ms,authorized:async()=>!f.revoked,
+    collect:async (_db,id)=>f.collect ? f.collect(id) : sample(f.rows.find(r=>r.id===id)),
     request:async (url,opts)=>{
       const body=JSON.parse(opts.body);
       f.sent.push(body);
@@ -251,5 +252,80 @@ test("준비나 저장이 계속 실패한 경우 다음 회차는 진행하고 
     assert.equal(state.missed.snapId,first.id);
     assert.equal(state.last.state,"complete");
     assert.equal(f.files.size,0);
+  }
+});
+
+async function inspection(t) {
+  const f=fixture();
+  t.mock.timers.enable({apis:["Date"],now:f.ms});
+  const {revision,token,recoveryKey,next}=await active(f,true);
+  const {job}=await f.call(next);
+  const data=Buffer.from(f.files.get(job.id)).toString("base64");
+  assert.ok((await f.call({op:"done",id:job.id,token,hashes:job.parts.map(p=>p.sha256)})).ok);
+  const body={op:"verify",workYear:2026,data,revision};
+  const run=(changes={},id="test-admin")=>f.verifyFile(id,{...body,...changes});
+  return {f,run,body,token,recoveryKey};
+}
+test("수신 완료한 파일을 원본과 대조하고 두 번 복원해도 연결·저장 자료는 그대로다",async t=>{
+  const {f,run,body,token,recoveryKey}=await inspection(t);
+  const state=()=>structuredClone([f.saved,f.rows,f.files,f.sent,f.cleared]);
+  const before=state();
+  const result=await run();
+  assert.deepEqual(result,{ok:true,passed:true,year:2026,exportedAt:first.at,source:"match",sourceCount:1,
+    total:1,restored:1,identical:1,normalized:0,different:0,missing:0,empty:0,linked:0,repeated:1,safety:1,issue:""});
+  for (const value of [body.data,token,recoveryKey,body.revision,"가상 자료","kd_staff_notices"])
+    assert.ok(!JSON.stringify(result).includes(value));
+  assert.deepEqual(state(),before);
+  const paused=await f.call({op:"pause",revision:body.revision});
+  assert.ok((await run({revision:paused.revision})).passed);
+  assert.equal(f.saved.state,"paused");
+});
+test("검사 권한과 연결 상태를 시작과 종료 시점에 확인하고 자동 백업에는 개입하지 않는다",async t=>{
+  const {f,run,body,token}=await inspection(t);
+  const before=structuredClone(f.saved);
+  await assert.rejects(run({},"other"),{status:403});
+  await assert.rejects(run({},token),{status:403});
+  await assert.rejects(run({op:"latest"}),{status:400});
+  for (const change of [{revision:""},{revision:"old"},{workYear:2027}])
+    await assert.rejects(run(change),{status:409});
+  f.revoked=true;
+  await assert.rejects(run(),{status:403});
+  assert.deepEqual(f.saved,before);
+  f.revoked=false;
+  f.collect=()=>{f.revoked=true;return sample(first);};
+  await assert.rejects(run(),{status:403});
+  assert.deepEqual(f.saved,before);
+  f.revoked=false;
+  f.collect=async()=>{await f.call({op:"disconnect",revision:body.revision,confirm:true});return sample(first);};
+  await assert.rejects(run(),{status:403});
+  assert.deepEqual(f.saved,{});
+});
+test("파일 손상·잘못된 연결·학년도 오류는 원본을 조회하기 전에 차단한다",async t=>{
+  const {f,run,body,recoveryKey}=await inspection(t);
+  const encode=bytes=>Buffer.from(bytes).toString("base64");
+  const corrupt=Buffer.from(body.data,"base64");
+  corrupt[corrupt.length-1]^=1;
+  let calls=0;
+  f.collect=()=>{calls++;return sample(first);};
+  for (const data of ["",null,body.data+"    ",body.data.slice(0,-4),encode(corrupt),
+      encode(await sealBundle(sample(first),randomBytes(32).toString("hex"))),
+      encode(await sealBundle(sample(second),recoveryKey))])
+    await assert.rejects(run({data}),{status:422});
+  await assert.rejects(run({data:"A".repeat(4*1024*1024+4)}),{status:413});
+  f.saved.keyCheck="";
+  await assert.rejects(run(),{status:409});
+  assert.equal(calls,0);
+});
+test("원본이 다르거나 조회할 수 없으면 임시 복원에 성공해도 전체 통과로 표시하지 않는다",async t=>{
+  const {f,run}=await inspection(t);
+  f.collect=()=>({...sample(first),data:{kd_staff_notices:["다른 값"]}});
+  for (const expected of ["different","unavailable","missing"]) {
+    if (expected==="unavailable") f.collect=()=>{throw new Error("비공개");};
+    if (expected==="missing") f.rows=[second];
+    const result=await run();
+    assert.equal(result.passed,false);
+    assert.equal(result.restored,1);
+    assert.equal(result.source,expected);
+    assert.doesNotMatch(JSON.stringify(result),/비공개|다른 값|가상 자료/);
   }
 });

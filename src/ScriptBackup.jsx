@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Cloud, Copy, ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
 import { scriptCall } from "./scriptBackupClient.js";
+import DriveRestoreCheck from "./DriveRestoreCheck.jsx";
 import "./scriptBackup.css";
 
 const states = {off:"연결 전", pending:"연결 중", paired:"승인 대기", active:"자동 백업 켜짐", paused:"일시 정지"};
@@ -120,6 +121,7 @@ function Manage({status,disabled,run,openLocal}) {
         onClick={paused?resume:()=>run("pause",{authorized:true})}>{paused?"자동 백업 재개":"일시 정지"}</button>
       <button type="button" data-kdn-bare disabled={disabled} onClick={disconnect}>간편 연결 해제</button>
     </div>}
+    {status.mine && !status.keyChanged && <DriveRestoreCheck key={status.revision} revision={status.revision} disabled={disabled}/>}
     <div className="ya-actions">
       <button type="button" data-kdn-bare disabled={disabled} onClick={openLocal}><FolderOpen size={16} aria-hidden="true"/>내려받은 파일 열기</button>
       <span>.kdt 파일을 내려받고 복구 키로 여세요. .kdt.001-of-…로 나뉜 파일은 같은 회차의 조각을 모두 선택하세요.</span>

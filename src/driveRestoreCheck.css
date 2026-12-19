@@ -1,0 +1,5 @@
+.kd-bk .dbk .drc {padding-bottom:12px;border-bottom:1px solid var(--ya-line)}
+.kd-bk .dbk .drc .drc-result {display:grid;gap:8px;min-width:0}
+.kd-bk .dbk .drc [role=status] b {color:var(--ya-key)}
+.kd-bk .dbk .drc .ya-table {max-width:600px}
+.kd-bk .dbk .drc .ya-table table {table-layout:fixed}
