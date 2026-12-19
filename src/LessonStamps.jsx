@@ -8,14 +8,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { stampQueue } from "./lessonStampQueue.js";
+import { stampLocalPrefix, stampQueue } from "./lessonStampQueue.js";
+import { localYearKey } from "./schoolYear.js";
 import DetailHero from "./DetailHero.jsx";
 import { getUiMode } from "./uiMode.js";
 import { sessionClosed, sessionClosingRevision, withClosingVersions, closingRevision, canApplyOp, CHECK_STATES, checkLabel, parseSlotLines, templateOp, unitGroup, bigUnitName, looksSwapped, slotName, slotGroups, booksForAssignment, emptyBook, normalizeBook, sessionsAsc, sessionHeld, stampStats, stampScore, stampMax, itemScore, itemMax, totalFor, totalMax, nextMark, markOf, markAt, markBy, applyOp, nextSessionFor, periodAt, localIso, presetPortfolio, PERIOD_TIMES, MATH_UNITS, ITEM_TEMPLATES } from "./lessonStamps.js";
 
 const storeKey = id => `kd_stamps__${id}`;
-const conflictKey = id => `kd_stamps_conflicts__${id}`;
-const copyKey = id => `kd_stamps_copy__${id}`;
 const readLocal = (key, fallback) => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } };
 const writeLocal = (key, value) => { try { if (value == null || (Array.isArray(value) && !value.length)) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* 기기 저장 공간 부족 등 */ } };
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
@@ -73,10 +72,11 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
     });
     return { coTeachers: co, viewBooks: others.sort((a, b) => a.subject.localeCompare(b.subject, "ko") || String(a.target).localeCompare(String(b.target), "ko", { numeric: true })) };
   }, [accounts, teacher, books, roster, enrollments, grade, semester]);
-  const [pickedId, setPickedId] = useState(() => { try { return localStorage.getItem(`kd_stamps_last_${teacher?.id || "t"}`) || ""; } catch { return ""; } });
+  const pickedKey = localYearKey(`kd_stamps_last_${teacher?.id || "t"}`);
+  const [pickedId, setPickedId] = useState(() => { try { return localStorage.getItem(pickedKey) || ""; } catch { return ""; } });
   const meta = books.find(book => book.id === pickedId) || viewBooks.find(book => book.id === pickedId) || books[0] || null;
   const readOnly = !!meta?.readOnly;
-  useEffect(() => { if (meta) try { localStorage.setItem(`kd_stamps_last_${teacher?.id || "t"}`, meta.id); } catch { /* 기억 못 해도 됨 */ } }, [meta?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (meta) try { localStorage.setItem(pickedKey, meta.id); } catch { /* 기억 못 해도 됨 */ } }, [pickedKey, meta?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // 탭 3개: 도장(오늘 수업·도장판) · 채점 · 현황(학생별)
   const [closeOpen, setCloseOpen] = useState(false);
   const [tab, setTab] = useState(() => { try { const saved = localStorage.getItem("kd_stamps_tab2"); return ["stamp", "score", "status"].includes(saved) ? saved : "stamp"; } catch { return "stamp"; } });
@@ -89,6 +89,8 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
   const [serverBook, setServerBook] = useState(null);
   const [pending, setPending] = useState([]);
   const queue = useMemo(() => stampQueue(teacher?.id || ""), [teacher?.id]);
+  const conflictKey = id => stampLocalPrefix("conflicts", teacher?.id || "") + id;
+  const copyKey = id => stampLocalPrefix("copy", teacher?.id || "") + id;
   const [deviceError, setDeviceError] = useState(false);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
@@ -178,16 +180,14 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
 
   // 다른 반·분반에 남은 저장 대기분도 열 때 바로 보냅니다(그 반을 다시 열지 않아도 저장되게).
   useEffect(() => {
-    let keys = [];
-    try { keys = Object.keys(localStorage).filter(key => key.startsWith("kd_stamps_q__")); } catch { keys = []; }
-    const ids = new Set(keys.map(key => key.slice("kd_stamps_q__".length)));
+    const ids = new Set(queue.pendingIds());
     books.forEach(other => { if (queue.inMemory(other.id)) ids.add(other.id); });
     ids.forEach(id => { if (id !== idRef.current) sendOther(id); });
   }, [queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 같은 과목 다른 반: 양식(도장 칸·채점 기준) 맞추기
   const siblings = useMemo(() => (meta && !meta.readOnly ? books.filter(other => other.id !== meta.id && subjectKeyOf(other.subject) === subjectKeyOf(meta.subject)) : []), [books, meta?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const syncKey = meta ? `kd_stamps_sync_${teacher?.id || "t"}_${grade}-${semester}_${subjectKeyOf(meta.subject)}` : "";
+  const syncKey = meta ? localYearKey(`kd_stamps_sync_${teacher?.id || "t"}_${grade}-${semester}_${subjectKeyOf(meta.subject)}`) : "";
   const [syncOn, setSyncOnState] = useState(false);
   useEffect(() => { setSyncOnState(!!readLocal(syncKey, false)); }, [syncKey]);
   const bookRef = useRef(null);

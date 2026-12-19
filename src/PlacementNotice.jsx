@@ -1,5 +1,6 @@
 // 반편성 결과 알림 팝업: 반편성 결과가 올라와 있으면 2학년 담임·부장·부서·관리자에게 로그인 뒤 한 번 띄워요.
 // '오늘 그만 보기'(오늘만) · '이 결과는 그만 보기'(새 파일·이동이 생기면 다시 떠요)
+import { localYearKey } from "./schoolYear.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
@@ -13,7 +14,7 @@ export default function PlacementNotice({ userKey = "", grades = ["2"], onOpen }
   const year = schoolYearOf();
   // 학년마다 따로 기억해요(2학년은 예전 키 그대로)
   const kOf = g => (String(g) === "2" ? "" : `_g${g}`);
-  const kDay = `kd_placement_notice_day_${userKey}`;
+  const kDay = localYearKey(`kd_placement_notice_day_${userKey}`);
   React.useEffect(() => {
     let on = true;
     (async () => {
@@ -23,7 +24,7 @@ export default function PlacementNotice({ userKey = "", grades = ["2"], onOpen }
         if (!on) return;
         if (!p || !(p.students || p.bySid)) continue;
         const stamp = `${p.at || ""}|${(p.moves || []).length}`;
-        const kSeen = `kd_placement_notice_seen_${userKey}${kOf(g)}`;
+        const kSeen = localYearKey(`kd_placement_notice_seen_${userKey}${kOf(g)}`);
         try { if (localStorage.getItem(kSeen) === stamp) continue; } catch { /* 기억 못 해도 띄워요 */ }
         const students = p.students ? Object.values(p.students) : Object.values(p.bySid);
         const counts = new Map();

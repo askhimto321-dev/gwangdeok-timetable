@@ -1,3 +1,4 @@
+import { WORK_YEAR } from "./yearScope.js";
 // 생기부 글 도우미: 나이스 바이트 수, 영역별 기본 한도, 기재요령 점검, 활동별 세특 합치기.
 // 기재요령 근거: 광덕고 "한눈으로 파악하는 학교생활기록부 기재 요령 연수"(2026.05.08.) 9~10쪽.
 
@@ -25,9 +26,8 @@ export const RECORD_AREAS = {
 };
 export const HOMEROOM_AREAS = ["autonomy", "career", "behavior"];
 const LEGACY_LIMITS = { career: 2100, behavior: 1500 };
-const schoolYearNow = (date = new Date()) => (date.getMonth() + 1 >= 3 ? date.getFullYear() : date.getFullYear() - 1);
 // 학년에 맞는 한도: 3학년은 2027학년도 전까지 예전 한도
-export function areaLimit(key, grade = "", year = schoolYearNow()) {
+export function areaLimit(key, grade = "", year = WORK_YEAR) {
   if (String(grade) === "3" && year < 2027 && LEGACY_LIMITS[key]) return LEGACY_LIMITS[key];
   return RECORD_AREAS[key]?.limit || RECORD_AREAS.subject.limit;
 }

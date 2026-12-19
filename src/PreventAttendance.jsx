@@ -14,7 +14,7 @@ import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
 
-const semesterNow = (d = new Date()) => (d.getMonth() + 1 >= 3 && d.getMonth() + 1 <= 7 ? "1" : "2");
+import { preventionSemester as semesterNow } from "./rolloverSafety.js";
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
 const keyOf = (year, sem, grade = "2") => `kd_min_prevent_v1:${year}:${sem}${String(grade) === "2" ? "" : `:g${grade}`}`;
 const EMPTY = { baseDate: "", endDate: "", offDays: [], students: {}, absences: {}, programs: {}, sessions: {}, teachers: {}, maxHours: {}, uploads: {} };

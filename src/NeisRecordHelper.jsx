@@ -1,11 +1,12 @@
 // 나이스 누가기록 입력 도우미: 나이스 '누가기록 일괄등록' 창 옆에 띄워 두는 작은 새 창.
 // 한 번에 한 활동만 크게(일자 · 교시 · 이수시간 · 활동내용) 보여 주고, 복사 · 입력함 표시 · 다음으로 넘기기를 해요.
 // 입력함 표시는 이 브라우저에만 기억해요(학생 정보 없음, 활동 id만).
+import { localYearKey } from "./schoolYear.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { neisDate, neisWeekday } from "./neisDate.js";
 
-const DONE_KEY = "kd_neis_record_done_v1";
+const DONE_KEY = localYearKey("kd_neis_record_done_v1");
 const readDone = () => { try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) || "[]")); } catch { return new Set(); } };
 const writeDone = set => { try { localStorage.setItem(DONE_KEY, JSON.stringify([...set])); } catch { /* 기억 못 해도 동작 */ } };
 
@@ -90,7 +91,7 @@ export default function NeisRecordHelper({ items, schoolYear, onClose }) {
   const [root, setRoot] = useState(null);
   const winRef = useRef(null);
   useEffect(() => {
-    const win = window.open("", "kd_neis_record_helper", "width=470,height=760,resizable=yes,scrollbars=yes");
+    const win = window.open("", localYearKey("kd_neis_record_helper"), "width=470,height=760,resizable=yes,scrollbars=yes");
     if (!win) { onClose?.("blocked"); return undefined; }
     winRef.current = win;
     win.document.title = "나이스 누가기록 입력 도우미";

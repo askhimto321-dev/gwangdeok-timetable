@@ -114,6 +114,7 @@ export function parseRawMock(rows, { grade = "" } = {}) {
   header.forEach((h, i) => { if (/^탐구\d점수$/.test(h)) inquiry.push({ scoreCol: i, nameCol: header[i - 1] === "선택과목" ? i - 1 : -1 }); });
   const students = {};
   const absent = [];
+  const seen = new Set();
   const subjects = new Set();
   const maxScores = {};
   for (let r = headerRow + 1; r < rows.length; r += 1) {
@@ -122,6 +123,8 @@ export function parseRawMock(rows, { grade = "" } = {}) {
     const g = numberOf(row[gradeCol]) ?? numberOf(grade);
     if (!ban || !num || !g) continue;
     const sid = `${g}${String(ban).padStart(2, "0")}${String(num).padStart(2, "0")}`;
+    if (seen.has(sid)) throw new Error(`${r+1}행의 모의고사 학번이 중복되었습니다.`);
+    seen.add(sid);
     const scores = {};
     direct.forEach(([subject, i]) => { const v = numberOf(row[i]); if (v != null) scores[subject] = v; });
     inquiry.forEach(({ scoreCol, nameCol }, k) => {

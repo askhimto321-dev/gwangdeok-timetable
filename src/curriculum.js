@@ -1,3 +1,4 @@
+import { schoolYearAt, WORK_YEAR } from "./yearScope.js";
 // 광덕고 교육과정 편제표(2026학년도 입학생, 2022 개정)와 시간표 약칭 → 정식 과목명 매핑.
 // 시간표 칸에는 "미적", "독작", "확통"처럼 줄인 이름이 들어가므로, 같은 학년·학기 편제표 과목 중
 // 하나로만 맞아떨어질 때 정식 이름으로 바꿉니다. 애매하면(후보 2개 이상) 원래 이름을 그대로 둡니다.
@@ -52,7 +53,7 @@ export const CURRICULUM_2026 = {
 
 const semesterNo = semester => (String(semester) === "sem2" || String(semester) === "2" ? "2" : "1");
 // 3월에 학년도가 바뀝니다.
-export const schoolYearOf = (date = new Date()) => (date.getMonth() + 1 >= 3 ? date.getFullYear() : date.getFullYear() - 1);
+export const schoolYearOf = date => date === undefined ? WORK_YEAR : schoolYearAt(date);
 // 2022 개정 교육과정(2025 입학생부터) 학년만 편제표를 씁니다. 2015 개정 학년(예: 2026년 3학년)은 이름이 달라 매핑하지 않습니다.
 export function curriculumApplies(grade, year = schoolYearOf()) {
   const g = Number(grade);

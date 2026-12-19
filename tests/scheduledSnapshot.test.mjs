@@ -145,3 +145,23 @@ test("접수 오류나 시간 초과를 완료로 기록하지 않는다. 이전
     assert.equal(m.state().tries,1);
   }
 });
+
+test("2월 28일 대기열에서 3월 1일에 시작한 수동 작업은 지난 학년도 마지막 회차를 밀어내지 않는다", async t=>{
+  const cut = Date.parse("2027-03-01T00:00:00+09:00");
+  t.mock.timers.enable({ apis:["Date"], now:cut-1000 });
+  const m = memory();
+  let body;
+  await requestManualSnapshot(m.db,"test",new Date(),async(_,options)=>{
+    body=JSON.parse(options.body);
+    return {status:202};
+  });
+  t.mock.timers.setTime(cut+1000);
+  const job=verifyJob(body,"test");
+  let copiedAt;
+  await executeJob(m.db,job,async(_,opts)=>{
+    copiedAt=+opts.now;
+    return {snapId:"20270301-0000-01000-888888888888",keys:1};
+  });
+  assert.equal(copiedAt,cut+1000);
+  assert.equal(m.manual().state,"complete");
+});

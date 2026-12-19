@@ -1,15 +1,15 @@
 // 생기부 › 동아리: 반별 · 동아리별로 학생의 동아리·지도교사를 찾아요.
 // 자료 두 가지: ① 동아리 최종 신청 결과(반별 시트 엑셀) ② 동아리 목록(지도교사) — 구글 시트 주소나 엑셀·CSV
 // 학교 전체가 같이 쓰는 자료라 저장소 한 곳(kd_club_v1:연도)에 두고, 저장은 updateStorage로 최신 값에 고쳐 넣어요.
+import { localYearKey } from "./schoolYear.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, FileSpreadsheet, LayoutGrid, Link2, Loader2, RefreshCw, Save, Search, Upload, Users } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { parseClubStudents, parseClubList, clubTable, sheetCsvUrl, parseCsv } from "./clubFinder.js";
 
-const EMPTY = { students: [], clubs: [], fix: {}, studentsSrc: null, clubsSrc: null };
-const keyOf = year => `kd_club_v1:${year}`;
+import { emptyClub as EMPTY, loadClub, saveClub } from "./clubStorage.js";
 // 고른 화면·학년·반은 이 브라우저에 기억해요(저장 뒤 화면이 다시 그려져도 그대로)
-const UI_KEY = "kd_club_ui_v1";
+const UI_KEY = localYearKey("kd_club_ui_v1");
 const readUi = () => { try { return JSON.parse(localStorage.getItem(UI_KEY) || "{}") || {}; } catch { return {}; } };
 const writeUi = patch => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...readUi(), ...patch })); } catch { /* 기억은 편의 기능 */ } };
 
@@ -22,7 +22,7 @@ async function readSheets(file) {
 
 export default function ClubFinder({ year, by = "", canEdit = true, showToast = () => {}, defaultGrade = "", defaultCls = "" }) {
   const [doc, setDoc] = useState(EMPTY);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedYear, setLoadedYear] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState("");
   const ui0 = useMemo(readUi, []);
@@ -43,15 +43,19 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
 
   useEffect(() => {
     let alive = true;
-    readStorage(keyOf(year), EMPTY).then(v => { if (!alive) return; setDoc({ ...EMPTY, ...(v || {}) }); setUrl(v?.clubsSrc?.url || ""); setLoaded(true); })
-      .catch(() => { if (alive) { setLoadFailed(true); setLoaded(true); } });
+    setLoadFailed(false); setLoadedYear(null); setFixDraft({}); setDoc(EMPTY); setUrl("");
+    loadClub(readStorage,year).then(v => { if (!alive) return; setDoc(v); setUrl(v.clubsSrc?.url || ""); setLoadedYear(year); })
+      .catch(() => { if (alive) { setLoadFailed(true); } });
     return () => { alive = false; };
   }, [year]);
 
   const save = async fn => {
-    if (loadFailed) { showToast("저장된 자료를 읽지 못해 저장하지 않았어요. 새로고침 뒤 다시 해 주세요."); return false; }
-    try { const next = await updateStorage(keyOf(year), EMPTY, cur => fn({ ...EMPTY, ...(cur || {}) })); setDoc({ ...EMPTY, ...(next || {}) }); return true; }
-    catch { showToast("저장하지 못했어요. 잠시 뒤 다시 해 주세요."); return false; }
+    if (loadFailed || loadedYear !== year) { showToast("저장된 자료를 읽지 못해 저장하지 않았어요. 새로고침 뒤 다시 해 주세요."); return false; }
+    try {
+      const next = await saveClub(updateStorage, year, doc, fn);
+      setDoc(next);
+      return true;
+    } catch (error) { showToast(error?.message || "저장하지 못했어요. 잠시 뒤 다시 해 주세요."); return false; }
   };
 
   const uploadStudents = async file => {
@@ -129,7 +133,8 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
   };
   const goClub = name => { setPickClub(name); setClubQ(""); setView("club"); };
 
-  if (!loaded) return <div className="kcf-empty"><Loader2 size={18} className="spin" /> 불러오는 중…</div>;
+  if (loadFailed) return <div role="alert" className="kcf-empty">동아리 자료를 불러오지 못했습니다. 저장한 자료를 확인하려면 새로고침해 주세요.</div>;
+  if (loadedYear !== year) return <div className="kcf-empty"><Loader2 size={18} className="spin" /> 불러오는 중…</div>;
   const fmt = t => { if (!t) return ""; const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()}`; };
   const hasData = doc.students.length > 0;
   const split = (list, max, per0 = 12) => { const n = Math.min(max, Math.max(1, Math.ceil(list.length / per0))); const per = Math.ceil(list.length / n); return Array.from({ length: n }, (_, k) => list.slice(k * per, (k + 1) * per)).filter(x => x.length); };

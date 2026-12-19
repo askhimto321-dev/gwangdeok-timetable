@@ -1,3 +1,4 @@
+import { localYearKey } from "./schoolYear.js";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   AlertTriangle,
@@ -92,7 +93,7 @@ const OFFICIAL_RECOMMENDED_SOURCE_URL = "https://www.adiga.kr/uct/ces/archiveVie
 const NAVI_VIEW_STATE_PREFIX = "kd_susi_navi_view_state_patch64";
 
 function naviViewStateKey(studentSid = "") {
-  return `${NAVI_VIEW_STATE_PREFIX}:${String(studentSid || "staff")}`;
+  return localYearKey(`${NAVI_VIEW_STATE_PREFIX}:${String(studentSid || "staff")}`);
 }
 function readNaviViewState(studentSid = "") {
   if (typeof window === "undefined") return null;

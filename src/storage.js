@@ -1,3 +1,5 @@
+import { FIRST_YEAR, WORK_YEAR, assertWorkYear, schoolStorageKey, storageScope, schoolYearAt } from "./yearScope.js";
+import { schoolArchiveKey } from "./schoolYear.js";
 import { initializeApp } from "firebase/app";
 import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
@@ -55,6 +57,13 @@ function utf8Bytes(text) {
   return new TextEncoder().encode(String(text || ""));
 }
 
+// 분할 전의 원문 바이트를 검사합니다. 조각 경계나 Base64 표기와 무관하게 서버와 같은 값입니다.
+async function sha256Hex(bytes) {
+  if (!globalThis.crypto?.subtle) throw new Error("자료 무결성을 확인할 수 없습니다. HTTPS로 다시 접속해 주세요.");
+  const hash = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+}
+
 function bytesToBase64(bytes) {
   let binary = "";
   const block = 0x8000;
@@ -94,7 +103,7 @@ async function removeChunkBatch(key, manifest) {
 // 같은 자료는 30분에 한 번만 남기고, 최근 20개 + 30일 동안 하루 1개씩 보관합니다.
 // 큰(분할) 자료는 이전 조각을 지우지 않고 그대로 백업으로 돌려 씁니다.
 const BACKUP_INTERVAL_MS = 30 * 60 * 1000;
-const BACKUP_SKIP = /^(__|kd_tgw_presence)/;
+const BACKUP_SKIP = /^(__|(?:kd_y\d{4}__)?kd_tgw_presence)/;
 const backupIndexId = key => `__bkindex__${key}`;
 const BACKUP_KEYS_DOC = "__bkkeys__v2";
 const lastBackupAt = new Map();
@@ -111,34 +120,47 @@ const backupRows = (snap, key) => parseList(snap, "백업 목록", item =>
   typeof item?.id === "string" && item.id.startsWith(`__bk__${key}__`) && Number.isFinite(Date.parse(item.at)));
 const backupKeys = snap => parseList(snap, "백업 자료 목록", key => typeof key === "string" && !!key);
 
-// 복원 시에는 이 쓰기들을 원본 교체와 같은 트랜잭션에 넣습니다.
-// 일반 백업도 같은 색인을 읽고 갱신하므로 동시 저장이 복원 직전본을 목록에서 지우지 않습니다.
-async function stageBackup(transaction, key, previous, force) {
-  const indexDoc = doc(db, COLLECTION, backupIndexId(key));
-  const index = backupRows(await transaction.get(indexDoc), key);
-  const latest = index.reduce((max, item) => Math.max(max, Date.parse(item.at)), 0);
+// 자료별 백업 목록을 먼저 읽고 공통 색인은 한 번만 갱신합니다. Firestore 트랜잭션은
+// 첫 쓰기 뒤에 추가로 읽을 수 없으므로 묶음에 든 모든 문서의 읽기를 먼저 마칩니다.
+async function stageBackups(transaction, rows) {
   const now = Date.now();
-  if (!force && now - latest < BACKUP_INTERVAL_MS) {
-    // 두 창이 같은 원본을 교체했다면 다른 창이 이미 보관한 조각을 삭제하면 안 됩니다.
-    const retained = previous.chunked && index.some(row => row.chunked && row.batchId === previous.batchId);
-    return retained ? { now: latest, kept: index, removed: [] } : null;
+  const plans = [];
+  for (const row of rows) {
+    const { key, previous, backupBeforeRestore: force } = row;
+    if (!previous || (!force && BACKUP_SKIP.test(key))) continue;
+    if (!force && !previous.chunked && now - (lastBackupAt.get(key) || 0) < BACKUP_INTERVAL_MS) continue;
+    const indexDoc = doc(db, COLLECTION, backupIndexId(key));
+    const index = backupRows(await transaction.get(indexDoc), key);
+    const latest = index.reduce((max, item) => Math.max(max, Date.parse(item.at)), 0);
+    if (!force && now - latest < BACKUP_INTERVAL_MS) {
+      // 이전 버전의 화면이 같은 묶음을 이미 보관했다면 정리하지 않습니다.
+      if (previous.chunked && index.some(i => i.batchId === previous.batchId))
+        row.checkpoint = { now: latest, kept: index, removed: [] };
+      continue;
+    }
+    plans.push({row, indexDoc, index});
   }
-
+  if (!plans.length) return;
   const keysDoc = doc(db, COLLECTION, BACKUP_KEYS_DOC);
-  const keys = backupKeys(await transaction.get(keysDoc));
+  const keys = new Set(backupKeys(await transaction.get(keysDoc)));
+  const size = keys.size;
   const at = new Date(now).toISOString();
-  const id = `__bk__${key}__${newBatchId()}`;
-  const entry = { id, at, chunked: !!previous.chunked, bytes: Number(previous.byteLength) || 0, sourceAt: previous.updatedAt || "" };
-  if (previous.chunked) Object.assign(entry, { batchId: previous.batchId, chunks: Number(previous.chunks) || 0 });
-  const { kept, removed } = pruneBackups([entry, ...index], now);
-  if (!kept.includes(entry)) throw new Error("백업 시각을 확인할 수 없습니다.");
-  const contents = entry.chunked
-    ? { batchId: entry.batchId, chunks: entry.chunks, encoding: previous.encoding || "base64-utf8" }
-    : { value: previous.value };
-  transaction.set(doc(db, COLLECTION, id), { ...contents, backupOf: key, chunked: entry.chunked, byteLength: entry.bytes, createdAt: at, sourceAt: entry.sourceAt });
-  transaction.set(indexDoc, { value: JSON.stringify(kept), chunked: false, updatedAt: at });
-  if (!keys.includes(key)) transaction.set(keysDoc, { value: JSON.stringify([...keys, key].sort()), chunked: false, updatedAt: at });
-  return { now, kept, removed };
+  for (const {row, indexDoc, index} of plans) {
+    const { key, previous } = row;
+    const id = `__bk__${key}__${newBatchId()}`;
+    const entry = { id, at, chunked: !!previous.chunked, bytes: Number(previous.byteLength) || 0, sourceAt: previous.updatedAt || "", sha256: previous.sha256 };
+    if (previous.chunked) Object.assign(entry, { batchId: previous.batchId, chunks: Number(previous.chunks) || 0 });
+    const { kept, removed } = pruneBackups([entry, ...index], now);
+    if (!kept.includes(entry)) throw new Error("백업 시각을 확인할 수 없습니다.");
+    const contents = entry.chunked
+      ? { batchId: entry.batchId, chunks: entry.chunks, encoding: previous.encoding || "base64-utf8" }
+      : { value: previous.value };
+    transaction.set(doc(db, COLLECTION, id), { ...contents, backupOf: key, chunked: entry.chunked, byteLength: entry.bytes, sha256: entry.sha256, createdAt: at, sourceAt: entry.sourceAt });
+    transaction.set(indexDoc, { value: JSON.stringify(kept), chunked: false, updatedAt: at });
+    keys.add(key);
+    row.checkpoint = { now, kept, removed };
+  }
+  if (keys.size !== size) transaction.set(keysDoc, { value: JSON.stringify([...keys].sort()), chunked: false, updatedAt: at });
 }
 
 async function finishBackup(key, result) {
@@ -149,82 +171,136 @@ async function finishBackup(key, result) {
   }));
 }
 
-async function backupPrevious(key, previous) {
-  if (!previous || BACKUP_SKIP.test(key)) return false;
-  if (!previous.chunked && typeof previous.value !== "string") return false;
-  if (!previous.chunked && Date.now() - (lastBackupAt.get(key) || 0) < BACKUP_INTERVAL_MS) return false;
-  try {
-    const result = await runTransaction(db, tx => stageBackup(tx, key, previous, false));
-    if (!result) return false;
-    await finishBackup(key, result);
-    return true;
-  } catch (error) {
-    console.warn("backup skipped", key, error);
-    // 색인을 확인하지 못했으면 백업이 참조할 수 있는 조각은 유지합니다.
-    return !!previous.chunked;
-  }
+// 이전 창에서도 실제 한국 시각으로 보관 기한을 판단한다. 공통 자료는 학년도와 무관하다.
+function backupInReview(key, year = schoolYearAt()) {
+  const sourceYear = storageScope(key)?.year;
+  return sourceYear != null && sourceYear < year - 1;
 }
+function checkBackupRead(key) {
+  if (backupInReview(key)) throw new Error("보관 기간이 지난 학년도입니다.");
+}
+
 export async function listBackupKeys() {
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, BACKUP_KEYS_DOC)), 15000, "백업 목록 읽기");
-  return backupKeys(snap);
+  const year = schoolYearAt();
+  return backupKeys(snap).filter(key => !backupInReview(key, year));
 }
 export async function listBackups(key) {
+  checkBackupRead(key);
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, backupIndexId(key))), 15000, "백업 목록 읽기");
+  checkBackupRead(key);
   return backupRows(snap, key).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 export async function readBackup(key, entry) {
+  checkBackupRead(key);
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, entry.id)), 20000, "백업 읽기");
   if (!snap.exists()) throw new Error("백업 문서를 찾지 못했습니다.");
   const data = snap.data();
   if (data.backupOf !== key) throw new Error("선택한 자료와 백업이 일치하지 않습니다. 목록을 다시 불러오세요.");
-  if (!data.chunked) return JSON.parse(data.value);
-  const parts = await withTimeout(Promise.all(Array.from({ length: Number(data.chunks) || 0 }, (_, index) => getDoc(doc(db, COLLECTION, chunkDocumentId(key, data.batchId, index))))), 60000, "백업 조각 읽기");
-  const bytes = parts.map((part, index) => { if (!part.exists()) throw new Error(`백업 조각 ${index + 1} 누락`); return base64ToBytes(part.data()?.data || ""); });
-  const merged = new Uint8Array(bytes.reduce((sum, b) => sum + b.length, 0));
-  let offset = 0;
-  bytes.forEach(b => { merged.set(b, offset); offset += b.length; });
-  return JSON.parse(new TextDecoder().decode(merged));
+  const value = await readStoredJson(key, data, { expected: entry });
+  checkBackupRead(key);
+  return value;
 }
 // ── 서버 스냅샷(매일 12:00 · 18:00, 관리자 '지금 찍기') ──
 // 목록: [{ id: 'YYYYMMDD-HHmm', at, keys: [{ key, bytes, chunked, chunks, batchId, updatedAt }] }] (최근 것부터)
-export async function listSnapshots() {
-  await ensureStorageIdentity();
+const snapshotIdPattern = /^\d{8}-\d{4}-\d{5}-[a-f0-9]{12}$/;
+async function snapshotIndex() {
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, "__snapindex__v2")), 15000, "스냅샷 목록 읽기");
-  const list = parseList(snap, "스냅샷 목록", item => /^\d{8}-\d{4}-\d{5}-[a-f0-9]{12}$/.test(item?.id) &&
+  const index = snap.data();
+  if (index?.sha256 !== undefined && index.sha256 !== await sha256Hex(utf8Bytes(index.value)))
+    throw new Error("스냅샷 목록 검증값이 일치하지 않습니다.");
+  const list = parseList(snap, "스냅샷 목록", item => snapshotIdPattern.test(item?.id) &&
     Number.isFinite(Date.parse(item.at)) && Number.isSafeInteger(item.count) && item.count > 0);
-  return Promise.all(list.sort((a, b) => b.id.localeCompare(a.id)).map(async item => {
-    const meta = await withTimeout(getDoc(doc(db, COLLECTION, `__snapmeta__${item.id}`)), 15000, "스냅샷 자료 목록 읽기");
-    const keys = parseList(meta, "스냅샷 자료 목록", k => typeof k?.key === "string" && !!k.key);
-    if (keys.length !== item.count) throw new Error("스냅샷 자료 개수가 일치하지 않습니다.");
-    return { ...item, keys };
-  }));
+  if (new Set(list.map(item => item.id)).size !== list.length) throw new Error("스냅샷 회차가 중복되었습니다.");
+  return list;
+}
+async function snapshotManifest(item) {
+  const meta = await withTimeout(getDoc(doc(db, COLLECTION, `__snapmeta__${item.id}`)), 15000, "스냅샷 자료 목록 읽기");
+  if (!meta.exists()) throw new Error("스냅샷 자료 개수가 일치하지 않습니다.");
+  if (item.manifestSha256 !== undefined && item.manifestSha256 !== await sha256Hex(utf8Bytes(meta.data().value)))
+    throw new Error("스냅샷 자료 목록 검증값이 일치하지 않습니다.");
+  const keys = parseList(meta, "스냅샷 자료 목록", k => typeof k?.key === "string" && !!k.key);
+  if (keys.length !== item.count) throw new Error("스냅샷 자료 개수가 일치하지 않습니다.");
+  if (new Set(keys.map(k => k.key)).size !== keys.length) throw new Error("스냅샷에 같은 자료가 중복되었습니다.");
+  if (keys.some(k => k.key.includes("/") || k.key.startsWith("__") || k.key.includes("__chunk__") ||
+      !Number.isSafeInteger(k.chunks) || k.chunks < 0 || k.chunks > 4096 ||
+      (k.chunked != null && k.chunked !== (k.chunks > 0)) ||
+      (k.chunks > 0 && (typeof k.batchId !== "string" || !/^[\w-]+$/.test(k.batchId))) ||
+      (k.sha256 !== undefined && !/^[a-f0-9]{64}$/.test(k.sha256))))
+    throw new Error("스냅샷 자료 목록 형식을 확인할 수 없습니다.");
+  return keys;
+}
+const inReview = item => schoolYearAt(Date.parse(item.at)) < WORK_YEAR - 1;
+export async function listSnapshots() {
+  assertWorkYear();
+  await ensureStorageIdentity();
+  const list = (await snapshotIndex()).filter(item => !inReview(item));
+  return Promise.all(list.sort((a, b) => b.id.localeCompare(a.id)).map(async item =>
+    ({...item,keys:await snapshotManifest(item)})));
+}
+// 다른 회차의 목록에 문제가 있어도 직전 학년도 마지막 자료의 대조와 내려받기는 유지한다.
+export async function readPriorSnapshotIndex() {
+  assertWorkYear();
+  await ensureStorageIdentity();
+  const year = WORK_YEAR - 1;
+  if (year < FIRST_YEAR) return null;
+  const latest = (await snapshotIndex()).filter(item => schoolYearAt(Date.parse(item.at)) === year)
+    .sort((a,b) => b.id.localeCompare(a.id))[0];
+  if (!latest) return null;
+  const keys = (await snapshotManifest(latest)).filter(meta => schoolArchiveKey(meta.key,year));
+  assertWorkYear();
+  return {...latest,keys};
 }
 const snapDocId = (snapId, key) => `__snap__${snapId}__${key}`;
-export async function readSnapshotValue(snapId, meta) {
+export async function readSnapshotValue(snapId, meta, checks = new Map()) {
   await ensureStorageIdentity();
+  assertWorkYear();
   const key = meta.key;
+  checkBackupRead(key);
+  // 현재 형식의 회차는 복원 직전에도 등록 여부와 목록을 검증한다. 확인 결과는 이번 선택에만 공유한다.
+  let record;
+  if (snapshotIdPattern.test(snapId)) {
+    if (!checks.has(snapId)) {
+      const item = (await snapshotIndex()).find(r => r.id === snapId);
+      if (!item) throw new Error("해당 스냅샷이 보관 목록에서 사라졌습니다.");
+      const keys = await snapshotManifest(item);
+      checks.set(snapId,{item, keys:new Map(keys.map(k => [k.key,k]))});
+    }
+    record = checks.get(snapId);
+    if (inReview(record.item)) throw new Error("보관 기간이 지난 스냅샷입니다.");
+    const selected = record.keys.get(key);
+    if (!selected || Object.keys(meta).some(field => meta[field] !== selected[field]))
+      throw new Error("선택한 스냅샷 자료 목록이 변경됐습니다. 목록을 다시 불러오세요.");
+    meta = selected;
+  }
   const snap = await withTimeout(getDoc(doc(db, COLLECTION, snapDocId(snapId, key))), 20000, "스냅샷 읽기");
   if (!snap.exists()) throw new Error(`스냅샷에 ${key} 자료가 없어요.`);
   const data = snap.data();
+  if (record?.item.manifestSha256 && (data.snapAt !== record.item.at || !data.sha256))
+    throw new Error("스냅샷의 보관 시각 또는 검증값을 확인할 수 없습니다.");
   if (data.snapOf !== key || (meta.updatedAt && meta.updatedAt !== data.updatedAt)) throw new Error("선택한 자료와 백업이 일치하지 않습니다. 목록을 다시 불러오세요.");
-  if (!data.chunked) return JSON.parse(data.value);
-  const parts = await withTimeout(Promise.all(Array.from({ length: Number(data.chunks) || 0 }, (_, index) => getDoc(doc(db, COLLECTION, snapDocId(snapId, chunkDocumentId(key, data.batchId, index)))))), 60000, "스냅샷 조각 읽기");
-  const bytes = parts.map((part, index) => { if (!part.exists()) throw new Error(`스냅샷 조각 ${index + 1} 누락`); return base64ToBytes(part.data()?.data || ""); });
-  const merged = new Uint8Array(bytes.reduce((sum, b) => sum + b.length, 0));
-  let offset = 0;
-  bytes.forEach(b => { merged.set(b, offset); offset += b.length; });
-  return JSON.parse(new TextDecoder().decode(merged));
+  const value = await readStoredJson(key, data, { expected: meta, snapId });
+  assertWorkYear();
+  return value;
 }
 // 스냅샷 내용으로 되돌리기(지금 내용은 저장 과정에서 자동 백업으로 남아요)
+// 색인의 이름은 이미 물리 키다. 예전 명단을 새 연도의 논리 이름으로 다시 해석하지 않는다.
+function checkRestoreYear(key) {
+  assertWorkYear();
+  const scope = storageScope(key);
+  if (!scope || scope.year !== null && scope.year !== WORK_YEAR) throw new Error("다른 학년도 자료는 복원할 수 없습니다.");
+}
 export async function restoreSnapshotKey(snapId, meta) {
+  checkRestoreYear(meta.key);
   const value = await readSnapshotValue(snapId, meta);
   return updateStorage(meta.key, undefined, () => value, { requireLoaded: true, backupBeforeRestore: true });
 }
 // 되돌리기: 백업 내용을 다시 저장합니다(지금 내용은 그 저장 과정에서 또 백업됨).
 export async function restoreBackup(key, entry) {
+  checkRestoreYear(key);
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   const value = await readBackup(key, entry);
   return updateStorage(key, undefined, () => value, { requireLoaded: true, backupBeforeRestore: true });
@@ -236,34 +312,89 @@ const failedReadKeys = new Set();
 function noteLoad(key, started, data) {
   try { (window.__kdLoadStats ||= {})[key] = { bytes: Number(data?.byteLength) || (typeof data?.value === "string" ? data.value.length : 0), chunks: Number(data?.chunks) || 0, ms: Math.round(performance.now() - started) }; } catch { /* 기록은 편의 기능 */ }
 }
-// 나눠 저장된 자료(650KB 초과)의 조각을 모아 읽기. 그사이 다른 화면이 새로 저장해 옛 조각이 지워졌으면 chunkMissing으로 알려요
-async function readChunkedValue(key, data) {
-  const chunkCount = Number(data.chunks || 0);
-  if (!chunkCount || !data.batchId) throw new Error("분할 데이터 목록이 올바르지 않습니다.");
-  const snaps = await withTimeout(Promise.all(Array.from({ length: chunkCount }, (_, index) => (
-    getDoc(doc(db, COLLECTION, chunkDocumentId(key, data.batchId, index)))
-  ))), Math.max(30000, chunkCount * 7000), "분할 데이터 읽기");
+// 원본과 복원본 모두 저장 당시 크기와 조각 소속을 먼저 확인합니다. 누락된 값이 우연히
+// 올바른 JSON이 되거나 잘린 UTF-8 문자가 대체 문자로 바뀌어 저장되는 것을 방지합니다.
+async function readStoredJson(key, data, { expected, snapId, prepareBackup = false } = {}) {
+  if (data.binary || (data.chunked != null && typeof data.chunked !== "boolean")
+      || (expected?.chunked != null && expected.chunked !== !!data.chunked))
+    throw new Error("자료의 저장 방식이 일치하지 않습니다.");
+  const verify = async bytes => {
+    // 예전 백업은 원본 크기가 없을 때 0으로 기록했습니다.
+    for (const n of [data.byteLength, expected?.bytes]) {
+      if (n != null && n !== 0 && n !== bytes.length) throw new Error("자료의 저장 크기가 일치하지 않습니다.");
+    }
+    if (expected?.sha256 !== undefined && data.sha256 !== expected.sha256) throw new Error("백업 목록과 자료의 검증값이 일치하지 않습니다.");
+    if (data.sha256 !== undefined) {
+      if (data.sha256 !== await sha256Hex(bytes)) throw new Error("저장된 자료의 검증값과 내용이 일치하지 않습니다.");
+    } else if (prepareBackup) {
+      // 구버전 원본은 수정하지 않고 복원 직전 사본에 넣을 값을 계산합니다.
+      data.sha256 = await sha256Hex(bytes);
+      data.byteLength = bytes.length;
+    }
+  };
+  if (!data.chunked) {
+    if (typeof data.value !== "string") throw new Error("저장 데이터 형식을 확인할 수 없습니다.");
+    await verify(utf8Bytes(data.value));
+    return JSON.parse(data.value);
+  }
+  const count = data.chunks;
+  if (!Number.isSafeInteger(count) || count < 1 || count > 4096 || typeof data.batchId !== "string" || !/^[\w-]+$/.test(data.batchId)
+      || (data.encoding && data.encoding !== "base64-utf8") || (expected?.batchId && data.batchId !== expected.batchId)
+      || (expected?.chunks && count !== expected.chunks)) throw new Error("자료 조각 목록이 일치하지 않습니다.");
+  const snaps = await withTimeout(Promise.all(Array.from({ length: count }, (_, index) => {
+    const id = chunkDocumentId(key, data.batchId, index);
+    return getDoc(doc(db, COLLECTION, snapId ? snapDocId(snapId, id) : id));
+  })), Math.max(expected ? 60000 : 30000, count * 7000), "자료 조각 읽기");
   const parts = snaps.map((snap, index) => {
-    if (!snap.exists()) throw Object.assign(new Error(`분할 데이터 ${index + 1}/${chunkCount} 누락`), { chunkMissing: true });
-    return base64ToBytes(snap.data()?.data || "");
+    if (!snap.exists()) throw Object.assign(new Error(`자료 조각 ${index + 1}/${count} 누락`), { chunkMissing: true });
+    const part = snap.data();
+    if (!part?.data || typeof part.data !== "string" || part.binary || (part.index != null && part.index !== index)
+        || (part.batchId != null && part.batchId !== data.batchId) || (part.key != null && part.key !== key))
+      throw new Error("자료 조각 소속이 일치하지 않습니다.");
+    const bytes = base64ToBytes(part.data);
+    if (expected && bytesToBase64(bytes) !== part.data) throw new Error("백업 조각 형식이 올바르지 않습니다.");
+    return bytes;
   });
-  const merged = new Uint8Array(parts.reduce((sum, bytes) => sum + bytes.length, 0));
+  const size = parts.reduce((sum, bytes) => sum + bytes.length, 0);
+  const merged = new Uint8Array(size);
   let offset = 0;
   parts.forEach(bytes => { merged.set(bytes, offset); offset += bytes.length; });
-  return JSON.parse(new TextDecoder().decode(merged));
+  await verify(merged);
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(merged));
 }
 const CHUNK_READ_TRIES = 3;
 
+// 새 학년도에 미리 등록한 일정을 대조할 때만 씁니다. 조회 키나 학년도는 외부에서 받지 않습니다.
+export async function readPriorCalendar() {
+  if (WORK_YEAR <= FIRST_YEAR) return null;
+  assertWorkYear();
+  await ensureStorageIdentity();
+  const key = schoolStorageKey("kd_academic_calendar", WORK_YEAR - 1);
+  const data = await readManifest(key);
+  if (!data) return null;
+  const calendar = await readStoredJson(key, data);
+  const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+  if (!calendar || typeof calendar !== "object" || Array.isArray(calendar)
+    || [calendar.sem1Start, calendar.sem2Start].some(v => v != null && v !== "" && !isDate(v))
+    || (calendar.events !== undefined && (!Array.isArray(calendar.events) || calendar.events.some(event =>
+      !isDate(event?.date) || typeof event?.label !== "string" || !event.label.trim()
+      || (event.endDate != null && event.endDate !== "" && (!isDate(event.endDate) || event.endDate < event.date))))))
+    throw new Error("지난 학년도 학사일정의 날짜와 행사명을 확인해 주세요.");
+  assertWorkYear();
+  return calendar;
+}
+
 export async function readStorage(key, fallback, options = {}) {
+  key = schoolStorageKey(key);
   const started = typeof performance !== "undefined" ? performance.now() : 0;
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   try {
     for (let attempt = 1; ; attempt += 1) {
       const data = await readManifest(key);
       if (!data) { failedReadKeys.delete(key); return fallback; }
-      if (!data.chunked && typeof data.value !== "string") throw new Error("저장 데이터 형식을 확인할 수 없습니다.");
       try {
-        const value = data.chunked ? await readChunkedValue(key, data) : JSON.parse(data.value);
+        const value = await readStoredJson(key, data);
         failedReadKeys.delete(key);
         noteLoad(key, started, data);
         return value;
@@ -307,112 +438,146 @@ async function writeChunkBatch(key, bytes, batchId) {
   }
   return { chunked: true, encoding: "base64-utf8", chunks: chunks.length, batchId, byteLength: bytes.length, updatedAt: new Date().toISOString() };
 }
-const newBatchId = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+const RECENT_WRITE_LIMIT = 16;
+const newBatchId = () => globalThis.crypto?.randomUUID?.().replaceAll("-", "") || `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
 
-async function writeStorageRaw(key, value) {
-  await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
-  const blocked = blockedReason(key);
-  if (blocked) return { ok: false, error: blocked };
-  let previousManifest = null;
-  try {
-    const serialized = JSON.stringify(value);
-    const bytes = utf8Bytes(serialized);
-    previousManifest = await readManifest(key);
-
-    if (bytes.length <= DIRECT_VALUE_LIMIT_BYTES) {
-      await withTimeout(setDoc(doc(db, COLLECTION, key), {
-        value: serialized,
-        chunked: false,
-        byteLength: bytes.length,
-        updatedAt: new Date().toISOString(),
-      }), 30000, "저장");
-      const keptAsBackup = await backupPrevious(key, previousManifest);
-      if (!(keptAsBackup && previousManifest?.chunked)) await removeChunkBatch(key, previousManifest);
-      return { ok: true, mode: "direct", bytes: bytes.length };
-    }
-
-    // 새 청크를 먼저 모두 저장한 뒤 마지막에 원본 키의 manifest를 교체합니다.
-    // 중간 실패 시 기존 데이터가 그대로 남아 있어 대용량 성적 업로드가 원자적으로 동작합니다.
-    const manifest = await writeChunkBatch(key, bytes, newBatchId());
-    await withTimeout(setDoc(doc(db, COLLECTION, key), manifest), 30000, "분할 데이터 목록 저장");
-    const keptAsBackup = await backupPrevious(key, previousManifest);
-    if (!(keptAsBackup && previousManifest?.chunked)) await removeChunkBatch(key, previousManifest);
-    return { ok: true, mode: "chunked", bytes: bytes.length, chunks: manifest.chunks };
-  } catch (error) {
-    console.error("storage write failed", key, error);
-    const detail = error?.code || error?.message || String(error);
-    return { ok: false, error: detail };
-  }
-}
-
-// 여러 선생님이 같이 쓰는 자료: 화면의 옛 사본이 아니라 저장소의 최신 값에 고쳐 넣어요.
-// 650KB가 넘으면 조각으로 나눠 저장해요(조각을 먼저 올리고, 목록만 트랜잭션으로 바꿔 그사이 저장된 내용을 덮지 않아요).
-// requireLoaded: 화면이 그 자료를 다 불러오지 못했으면 저장하지 않아요.
-async function updateStorageRaw(key, fallback, updater, { requireLoaded = false, backupBeforeRestore = false } = {}) {
-  await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
-  const blocked = requireLoaded ? blockedReason(key) : "";
-  if (blocked) return { ok: false, error: blocked };
-  const batches = []; // 이번에 올린 조각 묶음(다시 시도하면 여러 개)
+// 전체 교체, 최신본 병합, 묶음 저장 모두 이 경로로 확정합니다. 큰 자료는 새 묶음으로
+// 미리 올립니다. 기존 자료와 백업 색인은 마지막 트랜잭션이 성공할 때만 함께 바뀝니다.
+async function commitChanges(changes) {
+  if (new Set(changes.map(c => c.key)).size !== changes.length) throw new Error("저장할 자료가 중복되었습니다.");
+  await ensureStorageIdentity();
+  const batches = [];
+  const writeId = newBatchId();
+  let submitted;
   const attempt = () => runTransaction(db, async transaction => {
-    const target = doc(db, COLLECTION, key);
-    const snap = await transaction.get(target);
-    const data = snap.exists() ? snap.data() : null;
-    if (data && !data.chunked && typeof data.value !== "string") throw new Error("저장 목록 형식을 확인할 수 없습니다. 기존 자료는 유지됩니다.");
-    const current = !data ? fallback : data.chunked ? await readChunkedValue(key, data) : JSON.parse(data.value);
-    const value = updater(current);
-    if (value === current) return { value, changed: false };
-    const serialized = JSON.stringify(value);
-    const bytes = utf8Bytes(serialized);
-    let manifest = { value: serialized, chunked: false, byteLength: bytes.length, updatedAt: new Date().toISOString() };
-    if (bytes.length > DIRECT_VALUE_LIMIT_BYTES) {
-      const batchId = newBatchId();
-      batches.push({ chunked: true, batchId, chunks: Math.ceil(bytes.length / CHUNK_RAW_BYTES) });
-      manifest = await writeChunkBatch(key, bytes, batchId);
+    assertWorkYear();
+    const rows = await Promise.all(changes.map(async change => {
+      const { key, requireLoaded } = change;
+      const blocked = requireLoaded && blockedReason(key);
+      if (blocked) throw new Error(blocked);
+      const target = doc(db, COLLECTION, key);
+      const snap = await transaction.get(target);
+      return { ...change, target, previous: snap.exists() ? snap.data() : null };
+    }));
+    // 승인 응답만 사라져 SDK가 같은 요청을 다시 보내는 경우 누적 연산을 중복 실행하지 않습니다.
+    // 재시도 전에 다른 창에서 먼저 저장한 경우도 최근 요청 ID로 확인한다.
+    if (submitted && rows.some(({previous}) => previous?.writeId === writeId ||
+        (Array.isArray(previous?.recentWrites) && previous.recentWrites.includes(writeId)))) {
+      if (submitted.some((r, i) => (r.manifest || r.previous)?.writeId !== rows[i].previous?.writeId))
+        throw new Error("저장 직후 다른 변경이 발생했습니다. 최신 자료를 확인해 주세요.");
+      return submitted;
     }
-    // 백업 기록 하나라도 실패하면 원본도 바뀌지 않습니다. 복원은 30분 간격을 적용하지 않습니다.
-    const checkpoint = data && backupBeforeRestore ? await stageBackup(transaction, key, data, true) : null;
-    transaction.set(target, manifest);
-    return { value, changed: true, previous: data, batchId: manifest.batchId || "", checkpoint };
+    // 학년별 대입 자료는 하나의 최신 목록에서 전체본과 학년별 사본을 함께 만든다.
+    // 트랜잭션 재시도 때마다 새로 읽어 다른 화면의 변경분을 포함한다.
+    const group = new Map();
+    for (const row of rows) if (row.withGroup) {
+      group.set(row.key, row.previous ? await readStoredJson(row.key, row.previous, {prepareBackup:true}) : row.fallback);
+    }
+    for (const [i, row] of rows.entries()) {
+      const { key, previous, fallback, updater, replace } = row;
+      if (replace) {
+        const original = changes[i].original;
+        if (original === undefined) changes[i].original = previous;
+        else if (original?.batchId !== previous?.batchId || original?.updatedAt !== previous?.updatedAt || original?.value !== previous?.value)
+          throw new Error("저장 중 다른 화면에서 자료를 수정했습니다. 최신 자료를 확인하고 다시 저장해 주세요.");
+      }
+      const current = row.withGroup ? group.get(key) : previous ? await readStoredJson(key, previous, {prepareBackup:true}) : fallback;
+      const value = row.value = row.withGroup ? updater(current, group) : updater(current);
+      if (row.grouped && value === undefined) throw new Error("묶음 안에 저장할 값이 없는 자료가 있습니다.");
+      if (!replace && value === current) continue;
+      const serialized = JSON.stringify(value);
+      if (typeof serialized !== "string" || typeof value?.then === "function") throw new Error("저장할 자료의 형식을 확인할 수 없습니다.");
+      const bytes = utf8Bytes(serialized);
+      if (bytes.length <= DIRECT_VALUE_LIMIT_BYTES) {
+        row.manifest = { value: serialized, chunked: false, byteLength: bytes.length, updatedAt: new Date().toISOString() };
+      } else {
+        row.batch = { key, chunked: true, batchId: newBatchId(), chunks: Math.ceil(bytes.length / CHUNK_RAW_BYTES) };
+        batches.push(row.batch);
+        row.manifest = await writeChunkBatch(key, bytes, row.batch.batchId);
+      }
+      row.manifest.sha256 = await sha256Hex(bytes);
+      row.manifest.writeId = writeId;
+      if (previous?.writeId) {
+        const recent = Array.isArray(previous.recentWrites) ? previous.recentWrites : [];
+        row.manifest.recentWrites = [previous.writeId, ...recent].slice(0, RECENT_WRITE_LIMIT);
+      }
+    }
+    const changed = rows.filter(row => row.manifest);
+    await stageBackups(transaction, changed);
+    assertWorkYear();
+    for (const row of rows) {
+      const blocked = row.requireLoaded && blockedReason(row.key);
+      if (blocked) throw new Error(blocked);
+    }
+    for (const row of changed) transaction.set(row.target, row.manifest);
+    for (const row of changed) if (row.batch) row.batch.submitted = true;
+    submitted = rows;
+    return rows;
   });
   try {
-    let result = null;
-    for (let tries = 1; !result; tries += 1) {
-      try { result = await attempt(); } catch (error) { if (!error?.chunkMissing || tries >= CHUNK_READ_TRIES) throw error; }
+    let rows;
+    for (let tries = 1; !rows; tries += 1) {
+      try { rows = await attempt(); } catch (error) { if (!error?.chunkMissing || tries >= CHUNK_READ_TRIES) throw error; }
     }
-    const { previous, batchId, checkpoint, ...rest } = result;
-    // 정리는 저장 뒤에 따로: 이전 값 백업, 안 쓰는 조각 지우기
-    (async () => {
+    // 확정한 뒤, 새 원본이나 백업이 참조하지 않는 묶음만 정리합니다.
+    Promise.allSettled(rows.map(async ({ key, manifest, previous, checkpoint }) => {
       if (checkpoint) await finishBackup(key, checkpoint);
-      else if (result.changed && previous) {
-        const kept = await backupPrevious(key, previous);
-        if (previous.chunked && !kept) await removeChunkBatch(key, previous);
-      }
-      await Promise.all(batches.filter(batch => batch.batchId !== batchId).map(batch => removeChunkBatch(key, batch)));
-    })().catch(() => null);
-    return { ok: true, ...rest };
+      else if (manifest && previous?.chunked) await removeChunkBatch(key, previous);
+      const active = manifest || previous;
+      const unused = batches.filter(b => b.key === key && b.batchId !== active?.batchId);
+      if (!unused.length) return;
+      const kept = await listBackups(key);
+      await Promise.all(unused.filter(b => !kept.some(k => k.batchId === b.batchId)).map(b => removeChunkBatch(key, b)));
+    }));
+    return rows;
   } catch (error) {
-    // 실패로 보여도 서버에는 저장됐을 수 있어요(응답만 끊긴 경우): 지금 쓰는 조각이 아닌 것만 지워요
-    if (batches.length) {
-      readManifest(key).then(now => Promise.all(batches.filter(batch => batch.batchId !== now?.batchId).map(batch => removeChunkBatch(key, batch)))).catch(() => null);
-    }
-    return { ok: false, error: error?.message || error?.code || "목록 저장 실패" };
+    // 응답이 끊긴 사이 실제로 확정되어 다른 창의 복원 직전본이 되었을 수도 있습니다.
+    // 현재 원본만 보고 지우지 않고, 확정 요청을 보내지 않은 묶음만 정리합니다.
+    Promise.allSettled(batches.filter(b => !b.submitted).map(b => removeChunkBatch(b.key, b)));
+    throw error;
   }
 }
 
 // 저장 상태 알림(시안 3): 화면 위쪽 '저장 중… / 저장됨 · 방금'이 듣는 신호. 접속 표시 같은 자동 기록은 빼고 알립니다.
-const QUIET_SAVE = /^(__|kd_tgw_presence)/;
+const QUIET_SAVE = /^(__|(?:kd_y\d{4}__)?kd_tgw_presence)/;
 function announceSave(key, state, error = "") {
   if (typeof window === "undefined" || QUIET_SAVE.test(String(key || ""))) return;
   try { window.dispatchEvent(new CustomEvent("kd:save", { detail: { key: String(key), state, error } })); } catch { /* 알림 실패는 저장과 무관 */ }
 }
-async function withSaveSignal(key, run) {
-  announceSave(key, "start");
-  const result = await run();
-  announceSave(key, result?.ok === false ? "error" : "ok", result?.error || "");
+async function withSaveSignals(keys, run) {
+  for (const key of keys) announceSave(key, "start");
+  let result;
+  try {
+    assertWorkYear();
+    result = await run(keys.map(key => schoolStorageKey(key)));
+  } catch (error) {
+    result = { ok: false, error: error?.message || "저장할 수 없습니다." };
+  }
+  for (const key of keys) announceSave(key, result.ok ? "ok" : "error", result.error || "");
   return result;
 }
-export const writeStorage = (key, value) => withSaveSignal(key, () => writeStorageRaw(key, value));
-export const updateStorage = (key, fallback, updater, options) => withSaveSignal(key, () => updateStorageRaw(key, fallback, updater, options));
+export const writeStorage = (key, value) => withSaveSignals([key], async ([target]) => {
+  const [{manifest}] = await commitChanges([{ key:target, replace:true, requireLoaded:true, updater:() => value }]);
+  return { ok:true, mode:manifest.chunked ? "chunked" : "direct", bytes:manifest.byteLength,
+    ...(manifest.chunked && {chunks:manifest.chunks}) };
+});
+export const updateStorage = (key, fallback, updater, options = {}) => withSaveSignals([key], async ([target]) => {
+  if (options.backupBeforeRestore) checkRestoreYear(key);
+  const [row] = await commitChanges([{ key:target, fallback, updater, requireLoaded:options.requireLoaded, backupBeforeRestore:options.backupBeforeRestore }]);
+  return { ok:true, changed:!!row.manifest, value:row.value };
+});
+export async function updateStorageGroup(changes, { requireLoaded = true, backupBeforeRestore = false } = {}) {
+  if (!Array.isArray(changes) || !changes.length || changes.some(c => typeof c?.updater !== "function"))
+    return { ok:false, error:"저장할 자료 목록을 확인해 주세요." };
+  return withSaveSignals(changes.map(c => c.key), async keys => {
+    for (const c of changes) if (c.backupBeforeRestore ?? backupBeforeRestore) checkRestoreYear(c.key);
+    const rows = await commitChanges(changes.map((c, i) => ({
+      key:keys[i], fallback:c.fallback, updater:c.updater, grouped:true, withGroup:c.withGroup,
+      requireLoaded:c.requireLoaded ?? requireLoaded, backupBeforeRestore:c.backupBeforeRestore ?? backupBeforeRestore,
+    })));
+    return { ok:true, values:rows.map(row => row.value) };
+  });
+}
 
 function safeFilePart(value) {
   return String(value || "file")
@@ -569,8 +734,10 @@ const ADMISSION_FIRESTORE_FILE_LIMIT_BYTES = 30 * 1024 * 1024;
 
 async function writeBinaryAttachment(key, file, metadata = {}, options = {}) {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const previousManifest = await readManifest(key);
-  const batchId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  if (!bytes.length || bytes.length !== file.size) throw new Error("첨부파일 크기를 확인해 주세요.");
+  assertWorkYear();
+  const batchId = newBatchId();
+  let submitted = false, cancelled = false;
   const chunks = [];
   for (let offset = 0; offset < bytes.length; offset += CHUNK_RAW_BYTES) {
     chunks.push(bytes.subarray(offset, Math.min(offset + CHUNK_RAW_BYTES, bytes.length)));
@@ -599,10 +766,11 @@ async function writeBinaryAttachment(key, file, metadata = {}, options = {}) {
         });
       }
     }
-    await withTimeout(setDoc(doc(db, COLLECTION, key), {
+    const manifest = {
       binary: true,
       chunked: true,
       encoding: "base64-binary",
+      sha256: await sha256Hex(bytes),
       chunks: chunks.length,
       batchId,
       byteLength: bytes.length,
@@ -611,32 +779,76 @@ async function writeBinaryAttachment(key, file, metadata = {}, options = {}) {
       contentType: metadata.contentType || attachmentContentType(file),
       metadata,
       updatedAt: new Date().toISOString(),
+    };
+    // 파일 키는 업로드마다 새로 발급합니다. 이미 존재하는 키는 교체하지 않습니다.
+    await withTimeout(runTransaction(db, async tx => {
+      const ref = doc(db, COLLECTION, key);
+      if ((await tx.get(ref)).exists()) throw new Error("같은 파일 키가 존재합니다. 다시 저장해 주세요.");
+      if (cancelled) throw new Error("파일 저장이 취소되었습니다.");
+      assertWorkYear();
+      tx.set(ref, manifest);
+      submitted = true;
     }), 30000, "파일 목록 저장");
-    await removeChunkBatch(key, previousManifest);
     return { ok: true, chunks: chunks.length, bytes: bytes.length };
   } catch (error) {
-    await removeChunkBatch(key, { chunked: true, batchId, chunks: chunks.length }).catch(() => null);
+    cancelled = true;
+    if (!submitted) await removeChunkBatch(key, { chunked: true, batchId, chunks: chunks.length }).catch(() => null);
     throw error;
   }
 }
 
+function verifyBinaryManifest(manifest) {
+  if (!manifest?.binary || !manifest.chunked || typeof manifest.batchId !== "string" || !/^[\w-]+$/.test(manifest.batchId)
+      || !Number.isSafeInteger(manifest.chunks) || manifest.chunks < 1 || manifest.chunks > 4096
+      || (manifest.encoding && manifest.encoding !== "base64-binary")) {
+    throw new Error("저장된 파일 정보를 확인할 수 없습니다.");
+  }
+}
+
+// 먼저 목록을 원자적으로 삭제한다. 삭제가 확정되지 않으면 원본 조각을 건드리지 않는다.
+async function deleteBinaryAttachment(key) {
+  try {
+    assertWorkYear();
+    await ensureStorageIdentity();
+    const target = doc(db, COLLECTION, key);
+    let initial;
+    const removed = await runTransaction(db, async tx => {
+      const snap = await tx.get(target);
+      if (!snap.exists()) return null;
+      const manifest = snap.data();
+      verifyBinaryManifest(manifest);
+      if (initial && initial !== manifest.batchId) throw new Error("삭제 중 첨부 원본이 변경되었습니다.");
+      initial = manifest.batchId;
+      assertWorkYear();
+      tx.delete(target);
+      return manifest;
+    });
+    if (removed) await removeChunkBatch(key, removed);
+    return { ok:true };
+  } catch (error) { return { ok:false, error:error?.code || error?.message || String(error) }; }
+}
+
 async function readBinaryAttachment(key) {
   const manifest = await readManifest(key);
-  if (!manifest?.binary || !manifest?.chunked || !manifest?.batchId || !Number(manifest?.chunks)) {
-    throw new Error("저장된 파일 정보를 찾지 못했습니다.");
-  }
-  const chunkCount = Number(manifest.chunks);
+  verifyBinaryManifest(manifest);
+  const chunkCount = manifest.chunks;
   const snaps = await withTimeout(Promise.all(Array.from({ length: chunkCount }, (_, index) => (
     getDoc(doc(db, COLLECTION, chunkDocumentId(key, manifest.batchId, index)))
   ))), Math.max(30000, chunkCount * 7000), "저장 파일 읽기");
   const parts = snaps.map((snap, index) => {
     if (!snap.exists()) throw new Error(`저장 파일 ${index + 1}/${chunkCount} 누락`);
-    return base64ToBytes(snap.data()?.data || "");
+    const part = snap.data();
+    if (!part?.data || typeof part.data !== "string" || (part.binary != null && part.binary !== true)
+        || (part.key != null && part.key !== key) || (part.index != null && part.index !== index)
+        || (part.batchId != null && part.batchId !== manifest.batchId)) throw new Error("저장 파일 조각 소속이 일치하지 않습니다.");
+    return base64ToBytes(part.data);
   });
   const totalLength = parts.reduce((sum, bytes) => sum + bytes.length, 0);
   const merged = new Uint8Array(totalLength);
   let offset = 0;
   parts.forEach(bytes => { merged.set(bytes, offset); offset += bytes.length; });
+  if ([manifest.byteLength, manifest.size].some(n => n != null && n !== totalLength)) throw new Error("저장 파일 크기가 일치하지 않습니다.");
+  if (manifest.sha256 !== undefined && manifest.sha256 !== await sha256Hex(merged)) throw new Error("저장 파일 검증값이 일치하지 않습니다.");
   return new Blob([merged], { type: manifest.contentType || "application/pdf" });
 }
 
@@ -684,13 +896,7 @@ export async function readVolunteerPdf(dataKey) {
 // 저장된 확인서 PDF 원본 지우기(나눠 저장한 조각까지)
 export async function deleteVolunteerPdf(dataKey) {
   if (!String(dataKey || "").startsWith("kd_volunteer_pdf_")) return { ok: false, error: "봉사 확인서 파일이 아니에요." };
-  await ensureStorageIdentity();
-  try {
-    const manifest = await readManifest(dataKey).catch(() => null);
-    await removeChunkBatch(dataKey, manifest);
-    await deleteDoc(doc(db, COLLECTION, dataKey));
-    return { ok: true };
-  } catch (error) { return { ok: false, error: error?.code || error?.message || String(error) }; }
+  return deleteBinaryAttachment(String(dataKey));
 }
 
 export async function readAdmissionDocument(dataKey) {
@@ -894,6 +1100,7 @@ export async function deleteClassroomAttachment(identifier) {
     return result?.ok ? { ok: true } : { ok: false, error: result?.error || "대체 첨부파일 삭제 실패" };
   }
   try {
+    assertWorkYear();
     await deleteObject(storageRef(fileStorage, identifier));
     return { ok: true };
   } catch (error) {
@@ -905,16 +1112,10 @@ export async function deleteClassroomAttachment(identifier) {
 export async function deleteAdmissionPdf(identifier, bucketName = "") {
   if (!identifier) return { ok: true };
   if (String(identifier).startsWith("kd_admission_document_")) {
-    try {
-      const manifest = await readManifest(String(identifier)).catch(() => null);
-      await removeChunkBatch(String(identifier), manifest);
-      await deleteDoc(doc(db, COLLECTION, String(identifier)));
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error: error?.code || error?.message || String(error) };
-    }
+    return deleteBinaryAttachment(String(identifier));
   }
   try {
+    assertWorkYear();
     const targetStorage = bucketName ? getAdmissionStorage(bucketName) : getAdmissionStorage(firebaseConfig.storageBucket);
     await deleteObject(storageRef(targetStorage, identifier));
     return { ok: true };
@@ -930,8 +1131,13 @@ export function resetAnonymousAuth() { anonymousAuthPromise = null; }
 // 로그인 전에 권한이 없어 못 읽은 자료가 있으면, 로그인 뒤에는 다시 읽고 저장할 수 있게 표시를 지웁니다.
 export function resetReadFailures() { failedReadKeys.clear(); }
 // 로그인 뒤 첫 화면을 빨리 띄우려고 나중에 받는 큰 자료: 다 받기 전에는 그 자료를 저장하지 않아요(빈 값으로 덮어쓰기 방지).
-const backgroundKeys = new Set();
+const backgroundKeys = new Map();
 export function readStorageInBackground(key, fallback) {
-  backgroundKeys.add(key);
-  return readStorage(key, fallback).finally(() => backgroundKeys.delete(key));
+  key = schoolStorageKey(key);
+  backgroundKeys.set(key, (backgroundKeys.get(key) || 0) + 1);
+  return readStorage(key, fallback).finally(() => {
+    const left = backgroundKeys.get(key) - 1;
+    if (left) backgroundKeys.set(key,left);
+    else backgroundKeys.delete(key);
+  });
 }

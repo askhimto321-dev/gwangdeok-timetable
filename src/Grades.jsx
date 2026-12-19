@@ -1,6 +1,9 @@
+import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
 import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
 import StudentAccountDesk from "./StudentAccountDesk.jsx";
-import { CURRENT_ACADEMIC_YEAR, DEFAULT_COHORT_SETTINGS, normalizeCohortSettings, cohortDataKey, legacyFor, cohortRecord, entryYearForGrade } from "./gradeCohorts.js";
+import { WORK_YEAR, FIRST_YEAR, localYearKey } from "./schoolYear.js";
+import { assertGradeYear, assertGradeTarget, cohortSettingsIssue } from "./gradeYear.js";
+import { DEFAULT_COHORT_SETTINGS, normalizeCohortSettings, cohortDataKey, legacyFor, cohortRecord as legacyCohortRecord, entryYearForGrade } from "./gradeCohorts.js";
 import { CounselDesk, CounselCards, NoteBody } from "./LnCounsel.jsx";
 import { useLayoutEffect } from "react";
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
@@ -239,10 +242,16 @@ const REGION_KEYWORDS = [
   ["경북", "경북"], ["부산", "부산"], ["울산", "울산"], ["경남", "경남"], ["제주", "제주"],
 ];
 
+// 2026년까지 저장한 구형 자료에만 학번 기반 호환 조회를 허용한다.
+function cohortRecord(data, entryYear, key) {
+  if (WORK_YEAR === FIRST_YEAR) return legacyCohortRecord(data, entryYear, key);
+  return data?.[cohortDataKey(entryYear, key)] || null;
+}
 function semesterCohortRecord(data, entryYear, key) {
   const scopedKey = cohortDataKey(entryYear, key);
   const scopedContainer = data?.[scopedKey];
   if (scopedContainer) return scopedContainer;
+  if (WORK_YEAR > FIRST_YEAR) return null;
 
   const scopedKeys = Object.keys(data || {})
     .filter(value => value.startsWith(`${Number(entryYear)}:`))
@@ -264,6 +273,8 @@ function semesterStudentRecord(data, entryYear, key, sid) {
   return semesterCohortRecord(data, entryYear, key)?.students?.[sid] || null;
 }
 function inferEntryYear({ studentInfo, metaRecord, sid, latestSemesterRecord, cohortSettings }) {
+  // 새 학년도의 재사용 학번에 이전 학생의 메타데이터를 이어 붙이지 않는다.
+  if (WORK_YEAR > FIRST_YEAR && /^[123]\d{4}$/.test(String(sid))) return WORK_YEAR - Number(String(sid)[0]) + 1;
   const direct = asNumber(studentInfo?.entryYear ?? metaRecord?.entryYear ?? latestSemesterRecord?.entryYear);
   if (direct) return direct;
   const grade = asNumber(studentInfo?.grade) ?? asNumber(String(sid || "").charAt(0)) ?? asNumber(latestSemesterRecord?.grade ?? metaRecord?.grade) ?? 1;
@@ -289,7 +300,7 @@ function mergeScopedAdmissionStorage(legacyItems = [], scopedItems = []) {
   return (legacyItems || []).map(item => ({ ...item, targetGrade: normalizeAdmissionTargetGrade(item?.targetGrade, 2) }));
 }
 function admissionYearForGrade(grade) {
-  return CURRENT_ACADEMIC_YEAR + (4 - normalizeAdmissionTargetGrade(grade));
+  return WORK_YEAR + (4 - normalizeAdmissionTargetGrade(grade));
 }
 
 
@@ -616,7 +627,7 @@ export default function GradesSection({
     const metaRecord = Array.isArray(gdb.studentAccounts)
       ? gdb.studentAccounts.find(student => String(student.id) === sid)
       : gdb.studentAccounts?.[sid];
-    const legacyRecords = SEMESTER_KEYS.map(key => gdb.semesterData?.[key]?.students?.[sid] || null);
+    const legacyRecords = WORK_YEAR > FIRST_YEAR ? [] : SEMESTER_KEYS.map(key => gdb.semesterData?.[key]?.students?.[sid] || null);
     const legacyLatest = legacyRecords.slice().reverse().find(Boolean) || null;
     const entryYear = inferEntryYear({ studentInfo, metaRecord, sid, latestSemesterRecord: legacyLatest, cohortSettings: gdb.cohortSettings });
     const semesterRecords = SEMESTER_KEYS.map(key => semesterStudentRecord(gdb.semesterData, entryYear, key, sid));
@@ -991,7 +1002,7 @@ function mockStudentName(sid, roster, gdb, entryYear) {
 }
 function buildStudentComparisonRow(sid, studentInfo, gdb) {
   if (!sid || !gdb) return null;
-  const legacySemesterRecords = SEMESTER_KEYS.map(key => gdb.semesterData?.[key]?.students?.[sid] || null);
+  const legacySemesterRecords = WORK_YEAR > FIRST_YEAR ? [] : SEMESTER_KEYS.map(key => gdb.semesterData?.[key]?.students?.[sid] || null);
   const legacyLatest = legacySemesterRecords.slice().reverse().find(Boolean) || null;
   const metaRecord = Array.isArray(gdb.studentAccounts)
     ? gdb.studentAccounts.find(student => String(student.id) === String(sid))
@@ -1585,7 +1596,7 @@ function ClassGradeHistogram({ metricLabel = "전교과",  bins, counts, total, 
 }
 // 직전 학기 → 최근 학기 값과 변화량(낮을수록 좋은 성적).
 // 엑셀 받기: 누르면 '받을 항목' 고르는 창(상담 인쇄 항목 고르기처럼). 고른 항목은 기억해요.
-const XLSX_OFF_KEY = "kd_xlsx_off_cols";
+const XLSX_OFF_KEY = localYearKey("kd_xlsx_off_cols");
 const XLSX_DIALOG_CSS = `.kd-xlsx-overlay{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;padding:20px;background:rgba(24,34,49,.42)}
 .kd-xlsx-modal{width:min(620px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #d6e0ec;border-radius:16px;background:#fff;color:#1f2430;box-shadow:0 22px 60px rgba(29,43,61,.22)}
 .kd-xlsx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 17px 12px;border-bottom:1px solid #e6ebf1}.kd-xlsx-head b{display:block;font-size:16px;color:#263b56}.kd-xlsx-head span{display:block;margin-top:4px;font-size:12.5px;color:#7b8796}
@@ -1737,7 +1748,7 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
   const loadedSemesters = useMemo(() => new Set(SEMESTER_KEYS.filter((key, index) => allRows.some(row => row.semesterSubjects?.[index]?.length))), [allRows]);
   // 정기시험 과목 보기: 선생님 ZONE 학교 공동본의 지필 원점수(학기 성적이 오기 전 2-2 중간고사 등)
   const isExam = metric.startsWith(EXAM_METRIC);
-  const examSubjects = useMemo(() => { const now = new Date(); return examSubjectScores(examWorkspaces || {}, currentGrade, now.getMonth() + 1 >= 3 ? now.getFullYear() : now.getFullYear() - 1).filter(item => !loadedSemesters.has(`${currentGrade}-${item.semester}`)); }, [examWorkspaces, currentGrade, loadedSemesters]);
+  const examSubjects = useMemo(() => { return examSubjectScores(examWorkspaces || {}, currentGrade, WORK_YEAR).filter(item => !loadedSemesters.has(`${currentGrade}-${item.semester}`)); }, [examWorkspaces, currentGrade, loadedSemesters]);
   const examPick = isExam ? examSubjects.find(item => `${EXAM_METRIC}${item.id}` === metric) || null : null;
   // '전 과목 보기': 한 정기시험에서 저장된 과목을 모두 학생별로 나란히
   const EXAM_ALL = `${EXAM_METRIC}ALL|`;
@@ -1882,7 +1893,7 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
   // 선생님 ZONE에 저장한 정기시험(학교 공동본)도 같은 칩에 '2-2 1차'처럼 붙입니다. 학기 성적보다 최근 시험이면 그 시험을 먼저 보여 줍니다.
   const classExams = useMemo(() => buildClassExamCompare(examWorkspaces || {}, currentGrade, roster || {})
     // 지금 이 학년 학생들 시험만(작년 같은 학년 시험은 다른 학생들이라 뺌)
-    .filter(exam => { const now = new Date(); const year = now.getMonth() + 1 >= 3 ? now.getFullYear() : now.getFullYear() - 1; return !exam.year || Number(exam.year) === year; })
+    .filter(exam => Number(exam.year) === WORK_YEAR || (!exam.year && WORK_YEAR === FIRST_YEAR))
     .map(exam => ({ ...exam, chip: `exam:${exam.key}`, gradeSem: `${currentGrade}-${exam.semester}` }))
     .filter(exam => !loadedSemesters.has(exam.gradeSem)), [examWorkspaces, currentGrade, roster, loadedSemesters]);
   const latestSem = subjectSemesters[subjectSemesters.length - 1] || "";
@@ -2109,7 +2120,7 @@ function ClassSubjectCompare({ matrix = [], classes = [], semesters = [], semest
 
 const REPORT_TONES = ["#00816b","#3970c6","#9251b8","#a94b10","#04778c","#a07200","#bc286f","#455b74"];
 function StudentGradeComparison({ gdb, roster, currentGrade }) {
-  const storageKey = `kd_grade_compare_${currentGrade}`;
+  const storageKey = localYearKey(`kd_grade_compare_${currentGrade}`);
   const [selectedSids, setSelectedSids] = useState(() => {
     try { const saved = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(saved) ? saved.map(String).slice(0, 8) : []; } catch { return []; }
   });
@@ -3435,7 +3446,7 @@ function HomeroomAccounts({ students, homeroomClass, onGrades }) {
 function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   const { semesterData, mockData, admissionRows, studentAccounts, cohortSettings } = gdb;
 
-  const legacySemesterRecords = SEMESTER_KEYS.map(key => semesterData[key]?.students?.[sid] || null);
+  const legacySemesterRecords = WORK_YEAR > FIRST_YEAR ? [] : SEMESTER_KEYS.map(key => semesterData[key]?.students?.[sid] || null);
   const legacyLatestSemesterRecord = legacySemesterRecords.slice().reverse().find(Boolean) || null;
   const metaRecord = Array.isArray(studentAccounts)
     ? studentAccounts.find(student => String(student.id) === String(sid))
@@ -4581,7 +4592,7 @@ function admissionDocumentType(docItem) {
 
 export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites = [], onToggleFavorite, onOpenCases, focusUniversity = "", onBackToConsultation, onClearFocus }) {
   const { semesterData, mockData, admissionRows = [], admissionDocs = [], studentAccounts, cohortSettings } = gdb;
-  const legacySemesterRecords = SEMESTER_KEYS.map(key => semesterData[key]?.students?.[sid] || null);
+  const legacySemesterRecords = WORK_YEAR > FIRST_YEAR ? [] : SEMESTER_KEYS.map(key => semesterData[key]?.students?.[sid] || null);
   const legacyLatestSemesterRecord = legacySemesterRecords.slice().reverse().find(Boolean) || null;
   const metaRecord = Array.isArray(studentAccounts)
     ? studentAccounts.find(student => String(student.id) === String(sid))
@@ -5703,7 +5714,7 @@ function NewCounselHeader({ sid, gdb, student, studentInfo, favoriteCount, showP
 }
 
 function studentViewIdentityMeta({ sid, gdb, studentInfo }) {
-  const semesterCandidates = SEMESTER_KEYS.map(key => gdb.semesterData?.[key]?.students?.[sid] || null).filter(Boolean);
+  const semesterCandidates = WORK_YEAR > FIRST_YEAR ? [] : SEMESTER_KEYS.map(key => gdb.semesterData?.[key]?.students?.[sid] || null).filter(Boolean);
   const latestSemesterRecord = semesterCandidates.slice().reverse()[0] || null;
   const metaRecord = Array.isArray(gdb.studentAccounts)
     ? gdb.studentAccounts.find(student => String(student.id) === String(sid))
@@ -6631,7 +6642,7 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
 }
 
 // 새 UI 관심대학·상담 화면 구성: D 목록+상세(기본) · A 2단 작업대 · B 상담 타임라인 · C 수시 6장 보드. 브라우저마다 기억합니다.
-const CONSULT_LAYOUT_KEY = "kd_consult_layout";
+const CONSULT_LAYOUT_KEY = localYearKey("kd_consult_layout");
 // 상담 화면 구성은 하는 일 기준 세 가지: 대학을 고르며 보기 · 상담 기록 중심 · 수시 6장 채우기.
 // 세 구성 모두 관심 대학은 '목록 + 상세'로 보여 주고(긴 카드 나열 없음), 바뀌는 건 함께 놓는 칸뿐입니다.
 const CONSULT_LAYOUTS = [["explorer", "관심 대학", "대학을 고르며 상담"], ["workbench", "상담 기록", "기록·확인할 일을 크게"], ["board", "수시지원 카드", "지원 구성 채우기"]];
@@ -6840,7 +6851,7 @@ const SURVEY_FORM_CSS = `
 .kd-sform-msg{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#16a34a 12%,transparent);font-size:13px;font-weight:700;color:var(--kdn-ink,#1f2430)}
 `;
 // 진학상담 사전 설문 카드: 묶음(기본·희망·지원·학습·상담)별로 학생 답을 보여 주고, 희망 대학은 NAVI·대학 탐색으로 바로 엽니다.
-const SURVEY_OPEN_KEY = "kd_counsel_survey_open";
+const SURVEY_OPEN_KEY = localYearKey("kd_counsel_survey_open");
 function CounselSurveyCard({ entry, onOpenSusiNavi, onOpenAdmission }) {
   // 접기/펼치기는 이 브라우저에 기억합니다(학생을 바꿔도 같은 상태).
   const [open, setOpenState] = useState(() => { try { return localStorage.getItem(SURVEY_OPEN_KEY) !== "0"; } catch { return true; } });
@@ -7016,6 +7027,7 @@ export function StudentConsultationView({
     setSaving(true);
     setFileError("");
     const uploaded = [];
+    let submittedForSave = false;
     try {
       for (const file of noteFiles) {
         uploaded.push(await uploadClassroomAttachment(file, {
@@ -7031,6 +7043,7 @@ export function StudentConsultationView({
         author: authorName,
         createdAt: new Date().toISOString(),
       };
+      submittedForSave = true;
       const ok = await persistGrades({
         admissionCounseling: all => ({ ...(all || {}), [String(sid)]: [newNote, ...(all?.[String(sid)] || [])] }),
       });
@@ -7040,7 +7053,7 @@ export function StudentConsultationView({
       setNoteFiles([]);
       setMeta({kind:"학생 상담",topic:"수시 지원",nextDate:""});
     } catch (error) {
-      await Promise.allSettled(uploaded.map(async file => deleteClassroomAttachment(file.path || file.dataKey)));
+      if (!submittedForSave) await Promise.allSettled(uploaded.map(async file => deleteClassroomAttachment(file.path || file.dataKey)));
       setFileError(error?.message || "상담 첨부파일 저장 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);
@@ -7176,7 +7189,7 @@ export function StudentConsultationView({
    ============================================================ */
 function ClassStudentAccounts({ homeroomClass, accounts, roster, onGrades }) {
   if (!homeroomClass) return <EmptyBox text="담당 학급이 지정되어 있지 않습니다." />;
-  const students = (accounts.students || []).filter(s => String(s.class) === String(homeroomClass));
+  const students = currentStudentAccounts(accounts.students).filter(s => String(s.class) === String(homeroomClass));
   if (getUiMode() === "light-new") return <HomeroomAccounts students={students} homeroomClass={homeroomClass} onGrades={onGrades}/>;
   return (
     <div style={card}>
@@ -7199,6 +7212,7 @@ function ClassStudentAccounts({ homeroomClass, accounts, roster, onGrades }) {
    관리자: 학생 계정 관리 (엑셀 일괄 발급)
    ============================================================ */
 export function AdminStudentAccounts({ accounts, persistAccounts, showToast, roster, db, persist, scopeKey, staffGuard }) {
+  const active = useMemo(() => currentStudentAccounts(accounts.students), [accounts.students]);
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
@@ -7225,11 +7239,11 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
         ["필수 열", "학번, 이름, 초기비밀번호"],
         ["선택 열", "학년, 반, 번호, 입학연도"],
         ["초기 비밀번호", "비워 두면 학생마다 다른 8자리 코드가 자동으로 만들어지고, 등록 뒤 '초기 비밀번호 목록' 파일이 내려받아져요. 이미 있는 학생은 비워 두면 비밀번호가 그대로예요."],
-        ["기존 학번", "같은 학번이 이미 있으면 이름·반·번호 등의 정보가 갱신됩니다."],
+        ["기존 학번", "같은 학년도 계정만 갱신합니다. 이전 학년도에 사용하던 학번은 기존 계정과 연결하지 않습니다."],
       ]);
       guide["!cols"] = [{ wch: 18 }, { wch: 62 }];
       XLSX.utils.book_append_sheet(workbook, guide, "작성 안내");
-      XLSX.writeFile(workbook, "학생_계정_업로드양식.xlsx");
+      XLSX.writeFile(workbook, `${WORK_YEAR}학년도_학생_계정_업로드양식.xlsx`);
       showToast("학생 계정 업로드 양식 다운로드를 시작했습니다.", "success");
     } catch (error) {
       showToast(`양식 생성 실패: ${error?.message || error}`, "error");
@@ -7242,12 +7256,15 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
       const XLSX = await loadXLSX();
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null });
+      assertGradeYear(file.name, WORK_YEAR);
       const hi = rows.findIndex(r => r && r.some(c => ["학번", "이름", "초기비밀번호", "비밀번호"].includes(String(c || "").trim())));
       if (hi === -1) { showToast('첫 행에 "학번","이름","초기비밀번호" 열이 있어야 합니다.', "error"); setBusy(false); return; }
+      assertGradeYear(rows.slice(0, hi).flat().join(" "), WORK_YEAR);
       const idx = {}; rows[hi].forEach((h, i) => { if (h) idx[String(h).trim()] = i; });
       const pwCol = idx["초기비밀번호"] != null ? idx["초기비밀번호"] : idx["비밀번호"];
       if (idx["학번"] == null || idx["이름"] == null || pwCol == null) { showToast("학번/이름/초기비밀번호 열을 찾지 못했습니다.", "error"); setBusy(false); return; }
       const existing = new Map((accounts.students || []).map(student => [String(student.id), student]));
+      if (existing.size !== (accounts.students || []).length) throw new Error("기존 계정 목록에 중복 학번이 있어 변경하지 않았습니다.");
       const seen = new Set();
       let added = 0, updated = 0, resets = 0, skipped = 0;
       const issued = []; // 이번에 자동으로 만든 초기 비밀번호(관리자에게 파일로 전달)
@@ -7259,9 +7276,16 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
           if (row.some(cell => String(cell ?? "").trim())) skipped++;
           continue;
         }
-        if (review && seen.has(sid)) throw new Error(`${i + 1}행의 학번이 앞 행과 중복됩니다. 한 줄로 합쳐 주세요.`);
+        if (seen.has(sid)) throw new Error(`${i + 1}행의 학번이 앞 행과 중복됩니다. 한 줄로 합쳐 주세요.`);
         seen.add(sid);
         const previous = existing.get(sid) || {};
+        const studentGrade = Number(sid[0]);
+        const entry = WORK_YEAR - studentGrade + 1;
+        if (!/^[123]\d{4}$/.test(sid) || (row[idx["학년"]] && Number(row[idx["학년"]]) !== studentGrade)
+          || (row[idx["입학연도"]] && Number(row[idx["입학연도"]]) !== entry)
+          || (existing.has(sid) && !currentStudentAccount(previous))) {
+          throw new Error(`${i + 1}행의 학번·학년·입학연도가 ${WORK_YEAR}학년도와 맞지 않습니다. 학생 정보를 확인해 주세요.`);
+        }
         let pw = String(row[pwCol] ?? "").trim();
         if (pw && existing.has(sid)) resets++;
         if (!pw && previous.pw) pw = previous.pw;
@@ -7273,8 +7297,8 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
           id: sid,
           pw,
           name: String(name).trim(),
-          grade: positiveInt(row[idx["학년"]]) ?? positiveInt(previous.grade),
-          entryYear: positiveInt(row[idx["입학연도"]]) ?? positiveInt(previous.entryYear),
+          grade: studentGrade,
+          entryYear: entry,
           class: positiveInt(row[idx["반"]]) ?? positiveInt(rosterInfo.class) ?? positiveInt(previous.class) ?? inferred.class,
           number: positiveInt(row[idx["번호"]]) ?? positiveInt(rosterInfo.number) ?? positiveInt(previous.number) ?? inferred.number,
         };
@@ -7293,7 +7317,7 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
         const sheet = XLSX.utils.aoa_to_sheet([["학번", "이름", "초기 비밀번호"], ...issued]);
         sheet["!cols"] = [{ wch: 10 }, { wch: 12 }, { wch: 14 }];
         XLSX.utils.book_append_sheet(book, sheet, "초기 비밀번호");
-        XLSX.writeFile(book, `학생_초기비밀번호_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        XLSX.writeFile(book, `${WORK_YEAR}학년도_학생_초기비밀번호_${new Date().toISOString().slice(0, 10)}.xlsx`);
       }
     } catch (e) {
       showToast(`파일 오류: ${e.message}`, "error");
@@ -7303,9 +7327,11 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
   };
 
   const resetPw = async (sid) => {
+    const matched = active.find(student => String(student.id) === String(sid));
+    if (!matched) { showToast("현재 학년도 학생 계정을 확인하세요.", "error"); return; }
     const code = randomInitialPassword();
-    const updated = (accounts.students || []).map(student => student.id === sid ? { ...student, pw: code } : student);
-    const ok = await persistAccounts({ ...accounts, students: updated });
+    const updated = accounts.students.map(student => student === matched ? { ...student, pw: code } : student);
+    const ok = await persistAccounts({ ...accounts, students: updated }, { base: accounts });
     if (ok) showToast(`새 비밀번호: ${code} — 학생에게 직접 전달해 주세요.`, "success", { label: "복사", onClick: () => navigator.clipboard?.writeText(code) });
   };
 
@@ -7320,23 +7346,16 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
       showToast("현재 학기 명단 저장 기능을 불러오지 못했습니다.", "error");
       return false;
     }
-    const scopeRoster = db.roster?.[scopeKey] || {};
-    const previousRoster = scopeRoster[student.id] || {};
-    const rosterOk = await persist({ roster: all => ({
-      ...all,
-      [scopeKey]: {
-        ...(all[scopeKey] || {}),
-        [student.id]: {
-          ...(all[scopeKey]?.[student.id] || {}),
-          name: previousRoster.name || student.name,
-          class: classNumber,
-          number: studentNumber,
-        },
-      },
-    }) });
+    if (!active.includes(student)) {
+      showToast("현재 학년도 학생 계정을 확인하세요.", "error");
+      return false;
+    }
+    const previous = db.roster?.[scopeKey]?.[student.id];
+    const rosterOk = await persist({ roster: all =>
+      placeStudent(all, scopeKey, student, previous, classNumber, studentNumber) });
     if (!rosterOk) return false;
 
-    const nextStudents = (accounts.students || []).map(item => item.id === student.id
+    const nextStudents = accounts.students.map(item => item === student
       ? { ...item, class: classNumber, number: studentNumber }
       : item);
     const accountOk = await persistAccounts({ ...accounts, students: nextStudents }, { base: accounts });
@@ -7349,12 +7368,12 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
   };
 
   if (getUiMode() === "light-new") return <StudentAccountDesk
-    key={scopeKey} scopeKey={scopeKey} students={accounts.students || []} guard={staffGuard} roster={roster} busy={busy}
+    key={scopeKey} scopeKey={scopeKey} students={active} guard={staffGuard} roster={roster} busy={busy}
     onSave={savePlacement} onReset={resetPw} onTemplate={downloadStudentAccountTemplate}
     onUpload={handleExcel} showToast={showToast}
   />;
 
-  const students = (accounts.students || []).slice().sort((a, b) => {
+  const students = active.slice().sort((a, b) => {
     const aClass = positiveInt(roster?.[a.id]?.class) ?? positiveInt(a.class) ?? 999;
     const bClass = positiveInt(roster?.[b.id]?.class) ?? positiveInt(b.class) ?? 999;
     const aNumber = positiveInt(roster?.[a.id]?.number) ?? positiveInt(a.number) ?? 999;
@@ -7475,25 +7494,13 @@ export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, 
 
 function CohortManager({ gdb, persistGrades, showToast }) {
   const initial = normalizeCohortSettings(gdb.cohortSettings);
-  const [academicYear, setAcademicYear] = useState(initial.academicYear);
   const [rows, setRows] = useState(initial.cohorts);
   const update = (index, field, value) => setRows(current => current.map((row, i) => i === index ? { ...row, [field]: value } : row));
-  const add = () => setRows(current => [...current, { entryYear: academicYear, currentGrade: 1, status: "재학" }]);
-  const advance = () => {
-    const nextYear = Number(academicYear) + 1;
-    setAcademicYear(nextYear);
-    setRows(current => {
-      const advanced = current.map(row => {
-        if (row.status !== "재학" || !row.currentGrade) return row;
-        if (Number(row.currentGrade) >= 3) return { ...row, currentGrade: null, status: "졸업" };
-        return { ...row, currentGrade: Number(row.currentGrade) + 1 };
-      });
-      if (!advanced.some(row => Number(row.entryYear) === nextYear)) advanced.push({ entryYear: nextYear, currentGrade: 1, status: "재학" });
-      return advanced;
-    });
-  };
+  const add = () => setRows(current => [...current, { entryYear: Math.min(WORK_YEAR - 2, ...current.map(row => row.entryYear || WORK_YEAR)) - 1, currentGrade: null, status: "졸업" }]);
   const save = async () => {
-    const value = normalizeCohortSettings({ academicYear, cohorts: rows });
+    const issue = cohortSettingsIssue(rows, WORK_YEAR);
+    if (issue) { showToast(issue, "error"); return; }
+    const value = normalizeCohortSettings({ academicYear: WORK_YEAR, cohorts: rows });
     const ok = await persistGrades({ cohortSettings: value });
     if (ok) showToast("입학연도별 학년 설정을 저장했습니다.", "success");
   };
@@ -7502,10 +7509,10 @@ function CohortManager({ gdb, persistGrades, showToast }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, paddingBottom: 16, borderBottom: "1px solid #e6e1d3" }}>
         <span style={{ width: 38, height: 38, borderRadius: 12, display: "grid", placeItems: "center", background: "#eaf2e8" }}><GraduationCap size={20} color="#3d5c3a" /></span><div><div style={{ fontWeight: 950, fontSize: 16 }}>입학연도별 학생 데이터 관리</div><div style={{ fontSize: 11.5, color: "#8a8578", marginTop: 5 }}>성적과 모의고사는 입학연도별로 분리 저장되어 신입생·진급·졸업 후에도 이전 자료가 유지됩니다.</div></div>
       </div>
-      <label style={{ display: "grid", gap: 7, width: 190, fontSize: 11, fontWeight: 850, color: "#746d61", marginBottom: 18 }}>현재 학년도<input type="number" value={academicYear} onChange={e => setAcademicYear(Number(e.target.value))} style={btn.input} /></label>
+      <p style={{ fontSize: 14, marginBottom: 16 }}><strong>{WORK_YEAR}학년도</strong> · 새 학년도는 3월 1일부터 별도로 열립니다. 이 화면에서 다음 학년도로 변경할 수 없습니다.</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {rows.map((row, index) => (
-          <div key={`${row.entryYear}-${index}`} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 44px", gap: 12, padding: 14, border: "1px solid #e6e1d3", borderRadius: 11, background: "#fbfaf6", alignItems: "end" }}>
+          <div key={index} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 44px", gap: 12, padding: 14, border: "1px solid #e6e1d3", borderRadius: 11, background: "#fbfaf6", alignItems: "end" }}>
             <label style={{ display: "grid", gap: 7, fontSize: 10.5, fontWeight: 850, color: "#746d61" }}>입학연도<input type="number" value={row.entryYear || ""} onChange={e => update(index, "entryYear", Number(e.target.value))} style={btn.input} /></label>
             <label style={{ display: "grid", gap: 7, fontSize: 10.5, fontWeight: 850, color: "#746d61" }}>현재 학년<select value={row.currentGrade || ""} onChange={e => update(index, "currentGrade", e.target.value ? Number(e.target.value) : null)} style={btn.input}><option value="">졸업/기타</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select></label>
             <label style={{ display: "grid", gap: 7, fontSize: 10.5, fontWeight: 850, color: "#746d61" }}>상태<select value={row.status || "재학"} onChange={e => update(index, "status", e.target.value)} style={btn.input}><option>재학</option><option>졸업</option><option>휴학/기타</option></select></label>
@@ -7513,7 +7520,7 @@ function CohortManager({ gdb, persistGrades, showToast }) {
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}><button style={btn.secondary} onClick={add}>+ 입학연도 추가</button><button style={btn.secondary} onClick={advance}>다음 학년도 진급 반영</button><button style={btn.primary} onClick={save}><Save size={14} /> 저장</button></div>
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}><button style={btn.secondary} onClick={add}>+ 입학연도 추가</button><button style={btn.primary} onClick={save}><Save size={14} /> 저장</button></div>
     </div>
   );
 }
@@ -8062,16 +8069,43 @@ function parseAdmissionRows(rows) {
 }
 
 
-function CohortSelector({ value, onChange, cohortSettings, label = "대상 입학연도" }) {
+import { assertReportOverlap, gradeImpact, gradeUploadPlan } from "./gradeReplacement.js";
+
+function GradeReplacementNotice({plan}) {
+  if (!plan.warnings.length) return null;
+  return <div role="alert" style={{ borderLeft:"4px solid #d97706", padding:"8px 12px", marginBottom:12, lineHeight:1.6, fontSize:14 }}>
+    <strong>{plan.destructive ? "전체 교체 시 빠지는 성적을 확인하세요." : "파일의 학년도를 확인하세요."}</strong>
+    {plan.warnings.map(text => <div key={text}>{text}</div>)}
+  </div>;
+}
+
+async function applyGradeUpload(plan, gdb, persistGrades, showToast, summary) {
+  try {
+    const patch = plan.approvedPatch(gdb, message => window.confirm(message), summary);
+    return patch ? await persistGrades(patch) : false;
+  } catch (error) {
+    showToast(error.message, "error");
+    return false;
+  }
+}
+
+function checkGradeFile(file, rows, students, entryYear, key, unmarked) {
+  const named = assertGradeYear(file.name, WORK_YEAR);
+  const marked = assertGradeYear(rows.slice(0, 9).flat().join(" "), WORK_YEAR);
+  assertGradeTarget({ students, entryYear, key, workYear: WORK_YEAR });
+  if (!named && !marked) unmarked.add(cohortDataKey(entryYear,key));
+}
+
+function CohortSelector({ value, onChange, cohortSettings, disabled, label = `${WORK_YEAR}학년도 · 대상 입학연도` }) {
   const settings = normalizeCohortSettings(cohortSettings);
   const options = settings.cohorts.slice().sort((a, b) => b.entryYear - a.entryYear);
-  return <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11.5, color: "#746d61", fontWeight: 800, marginBottom: 10 }}>{label}<select value={value} onChange={e => onChange(Number(e.target.value))} style={{ ...btn.input, width: 170 }}>{options.map(row => <option key={row.entryYear} value={row.entryYear}>{row.entryYear}년 입학생 · {row.currentGrade ? `${row.currentGrade}학년` : row.status}</option>)}</select></label>;
+  return <label style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, marginBlock: 8 }}>{label}<select disabled={disabled} value={value} onChange={e => onChange(Number(e.target.value))} style={{ ...btn.input, width: 170 }}>{options.map(row => <option key={row.entryYear} value={row.entryYear}>{row.entryYear}년 입학생 · {row.currentGrade ? `${row.currentGrade}학년` : row.status}</option>)}</select></label>;
 }
 function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
   const [entryYear, setEntryYear] = useState(entryYearForGrade(gdb.cohortSettings, Number(currentGrade) || 2));
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState(null); // { newSemesterData, newMockData, newAdmissionRows, found, skipped }
+  const [preview, setPreview] = useState(null); // { plan, found, skipped }
   const [applying, setApplying] = useState(false);
 
   // 여러 파일을 한 번에(예: NEIS 반별 일람표 101·102·…) 받아 같은 미리보기에 모읍니다.
@@ -8082,9 +8116,10 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
     setPreview(null);
     try {
       const XLSX = await loadXLSX();
-      const newSemesterData = { ...gdb.semesterData };
-      const newMockData = { ...gdb.mockData };
-      let newAdmissionRows = gdb.admissionRows;
+      const unmarked = new Set();
+      const newSemesterData = {};
+      const newMockData = {};
+      let newAdmissionRows;
       const found = [];
       const skipped = [];
       // 학번 앞자리(현재 학년)로 입학연도를 정합니다. 선택한 입학연도와 다르면 자동으로 바꾸고 알려 줍니다.
@@ -8121,11 +8156,14 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
           // NEIS '전과목 성적 일람표' 반별 파일: 같은 학기 다른 반과 합쳐 저장
           const report = parseNeisClassReport(rows);
           if (report && Object.keys(report.students).length) {
-            const semKey = `${report.grade}-${report.semester || 1}`;
+            if (!report.semester) throw new Error("일람표의 학기를 확인할 수 없습니다. 학기별 성적표 업로드에서 학기를 선택해 주세요.");
+            const semKey = `${report.grade}-${report.semester}`;
             const { year, note } = cohortOf(report.students, report.grade);
+            checkGradeFile(file, rows, report.students, year, semKey, unmarked);
             const key = cohortDataKey(year, semKey);
-            reportStudentsByKey[key] = { ...(reportStudentsByKey[key] || {}), ...report.students };
-            newSemesterData[key] = { students: { ...(newSemesterData[key]?.students || {}), ...report.students }, entryYear: year, updatedAt: new Date().toISOString() };
+            reportStudentsByKey[key] = collect("report:" + key,report.students);
+            const existing = newSemesterData[key] || cohortRecord(gdb.semesterData, year, semKey);
+            newSemesterData[key] = { students: { ...(existing?.students || {}), ...report.students }, entryYear: year, updatedAt: new Date().toISOString() };
             found.push(`${prefix}${year}년 입학생 · ${SEMESTER_LABELS[semKey] || semKey} 성적 · ${report.grade}학년 ${report.classNo}반 일람표 — ${Object.keys(report.students).length}명 · ${report.subjects.length}과목${note}`);
           } else skipped.push(`${prefix}${name}`);
           return;
@@ -8135,6 +8173,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
           const count = Object.keys(students).length;
           if (count) {
             const { year, note } = cohortOf(students, cls.key.charAt(0));
+            checkGradeFile(file, rows, students, year, cls.key, unmarked);
             const sheetKey = cohortDataKey(year, cls.key);
             newSemesterData[sheetKey] = { students: { ...collect("semester:" + sheetKey, students), ...(reportStudentsByKey[sheetKey] || {}) }, entryYear: year, updatedAt: new Date().toISOString() };
             found.push(`${prefix}${year}년 입학생 · ${SEMESTER_LABELS[cls.key] || cls.key} 성적 — ${count}명 · ${semesterSummary(students)}${note}`);
@@ -8146,6 +8185,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
           const sheetGrade = cls.key ? cls.key.split("-")[0] : (Object.keys(students)[0] || "").charAt(0);
           const key = cls.key || `${sheetGrade}-${cls.month}`;
           if (count && MOCK_MONTH_KEYS.includes(key)) {
+            checkGradeFile(file, rows, students, year, key, unmarked);
             const sheetKey = cohortDataKey(year, key);
             newMockData[sheetKey] = { students: collect("mock:" + sheetKey, students), entryYear: year, updatedAt: new Date().toISOString() };
             found.push(`${prefix}${year}년 입학생 · ${MOCK_MONTH_LABELS[key] || key} 모의고사 — ${count}명${detectMockFormat(rows).format === "graded" ? " · " + mockImportSummary(students) : ""}${note}`);
@@ -8155,7 +8195,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
 
       const workbookAdmissionRows = parseAdmissionWorkbook(wb, XLSX);
       if (workbookAdmissionRows && workbookAdmissionRows.length) {
-        if (newAdmissionRows !== gdb.admissionRows) throw new Error("여러 파일에서 대입 전형표를 찾았습니다. 전형표를 한 파일로 합쳐 주세요.");
+        if (newAdmissionRows) throw new Error("여러 파일에서 대입 전형표를 찾았습니다. 전형표를 한 파일로 합쳐 주세요.");
         const targetGrade = gradeForEntryYear(gdb.cohortSettings, entryYear, currentGrade);
         const scopedRows = workbookAdmissionRows.map(row => ({ ...row, targetGrade, admissionYear: admissionYearForGrade(targetGrade) }));
         newAdmissionRows = [
@@ -8174,7 +8214,11 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
         setBusy(false);
         return;
       }
-      setPreview({ newSemesterData, newMockData, newAdmissionRows, found, skipped, fileCount: files.length });
+      for (const [key,reports] of Object.entries(reportStudentsByKey)) {
+        assertReportOverlap(uploads.get("semester:"+key),reports);
+      }
+      const plan = gradeUploadPlan(gdb,{unmarked, semesterData:newSemesterData, mockData:newMockData, admissionRows:newAdmissionRows});
+      setPreview({ plan, found, skipped, fileCount: files.length });
       showToast(`${found.length}개 시트를 인식했습니다. 아래에서 확인 후 "반영하기"를 눌러주세요.`, "success");
     } catch (e) {
       showToast(`파일 오류: ${e.message}`, "error");
@@ -8184,8 +8228,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
 
   const apply = async () => {
     setApplying(true);
-    const { newSemesterData, newMockData, newAdmissionRows } = preview;
-    const ok = await persistGrades({ semesterData: newSemesterData, mockData: newMockData, admissionRows: newAdmissionRows });
+    const ok = await applyGradeUpload(preview.plan, gdb, persistGrades, showToast);
     if (ok) { showToast(`저장했습니다. (${preview.found.length}개 시트 반영됨)`, "success"); setPreview(null); }
     setApplying(false);
   };
@@ -8195,14 +8238,14 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
       <div style={{ ...card, display: "flex", flexDirection: "column", alignItems: "center", border: `1.5px dashed #e6e1d3` }}>
         <FileSpreadsheet size={22} color="#8a8578" />
         <div style={{ fontWeight: 700, marginTop: 8 }}>원본 성적 엑셀 파일 통째로 업로드</div>
-        <CohortSelector value={entryYear} onChange={setEntryYear} cohortSettings={gdb.cohortSettings} />
+        <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
         <div style={{ fontSize: 12, color: "#8a8578", margin: "6px 0 12px", textAlign: "center", maxWidth: 480 }}>
-          "1-1 성적"부터 "3-2 성적"까지의 학기 성적 시트와 "N학년 N월"·"N월 모의고사"(모의고사), "2028 대입 전형" 시트가 들어있는 원본 파일을 그대로 올려주세요.
+          "1-1 성적"부터 "3-2 성적"까지의 학기 성적 시트와 "N학년 N월"·"N월 모의고사"(모의고사), "{admissionYearForGrade(currentGrade)} 대입 전형" 시트가 들어있는 원본 파일을 그대로 올려주세요.
           NEIS 반별 '전과목 성적 일람표'(101, 102 …)는 여러 개를 한꺼번에 골라 올리면 반끼리 합쳐집니다. 입학연도는 학번 앞자리로 자동으로 맞춥니다.
           시트 이름을 보고 자동으로 종류를 구분해서 한 번에 전부 반영합니다.
         </div>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={e => { if (e.target.files?.length) handleFile(e.target.files); e.target.value = ""; }} />
-        <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} 파일 선택 (여러 개 가능)</button>
+        <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} 파일 선택 (여러 개 가능)</button>
       </div>
       {preview && (
         <div style={card}>
@@ -8214,9 +8257,10 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
               <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 12.5, color: "#a39d8c" }}>{preview.skipped.map((f, i) => <li key={i}>{f}</li>)}</ul>
             </>
           )}
+          <GradeReplacementNotice plan={preview.plan} />
           <div style={{ display: "flex", gap: 8 }}>
             <button style={btn.primary} onClick={apply} disabled={applying}>{applying ? <Loader2 size={14} className="spin" /> : <Save size={14} />} 반영하기</button>
-            <button style={btn.secondary} onClick={() => setPreview(null)}>취소</button>
+            <button style={btn.secondary} onClick={() => setPreview(null)} disabled={applying}>취소</button>
           </div>
         </div>
       )}
@@ -8240,6 +8284,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
     setPreview(null);
     try {
       const XLSX = await loadXLSX();
+      const unmarked = new Set();
       const reportStudents = {};
       const reportClasses = new Set();
       let reportKey = null, reportGrade = null;
@@ -8252,9 +8297,11 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null });
         const report = parseNeisClassReport(rows);
         if (report && Object.keys(report.students).length) {
+          const nextKey = `${report.grade}-${report.semester || semKey.split("-")[1]}`;
+          checkGradeFile(file, rows, report.students, entryYearForGrade(gdb.cohortSettings, report.grade), nextKey, unmarked);
+          if (Object.keys(report.students).some(sid => reportStudents[sid])) throw new Error("일람표에 같은 학번이 중복되었습니다. 같은 반의 파일을 다시 확인해 주세요.");
           Object.assign(reportStudents, report.students);
           reportClasses.add(report.classNo);
-          const nextKey = `${report.grade}-${report.semester || 1}`;
           if ((sheetKey || reportKey) && (sheetKey || reportKey) !== nextKey) throw new Error("서로 다른 학기는 전체 업로드에서 반영해 주세요.");
           reportKey = nextKey;
           reportGrade = report.grade;
@@ -8265,12 +8312,14 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
           const cls = classifySheetName(name);
           const nextKey = cls?.type === "semester" ? cls.key : semKey;
           if ((sheetKey || reportKey) && (sheetKey || reportKey) !== nextKey) throw new Error("서로 다른 학기는 전체 업로드에서 반영해 주세요.");
+          checkGradeFile(file, rows, students, entryYear, nextKey, unmarked);
           sheetKey = nextKey;
           if (Object.keys(students).some(id => sheetStudents?.[id])) throw new Error("여러 파일에 같은 학번이 있습니다. 학번별 과목을 한 시트에 모아 주세요.");
           sheetStudents = { ...(sheetStudents || {}), ...students };
         } else failed.push(file.name);
       }
       if (!Object.keys(reportStudents).length && !sheetStudents) { showToast("학생 데이터를 인식하지 못했습니다. 'N-N 성적' 시트나 NEIS 전과목 성적 일람표인지 확인해주세요.", "error"); return; }
+      assertReportOverlap(sheetStudents,reportStudents);
       const merge = Object.keys(reportStudents).length > 0;
       const students = merge ? { ...(sheetStudents || {}), ...reportStudents } : sheetStudents;
       let note = "";
@@ -8286,7 +8335,16 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
       }
       if (failed.length) note += `인식 못 함: ${failed.join(", ")}`;
       const count = Object.keys(students).length;
-      setPreview({ students, count, merge, classes: Array.from(reportClasses).sort((a, b) => a - b), note: note.trim() });
+      const targetYear = merge ? entryYearForGrade(gdb.cohortSettings, reportGrade) : entryYear;
+      const targetKey = reportKey || sheetKey || semKey;
+      assertGradeTarget({ students, entryYear:targetYear, key:targetKey, workYear:WORK_YEAR });
+      const before = cohortRecord(gdb.semesterData, targetYear, targetKey);
+      const finalStudents = merge ? { ...(before?.students || {}), ...students } : students;
+      const plan = gradeUploadPlan(gdb,{unmarked, semesterData:{
+        [cohortDataKey(targetYear,targetKey)]:{students:finalStudents,entryYear:targetYear,updatedAt:new Date().toISOString()},
+      }});
+      setPreview({ plan, students, count, merge, savedCount:Object.keys(finalStudents).length,
+        classes: Array.from(reportClasses).sort((a, b) => a - b), note: note.trim() });
       showToast(`${count}명분을 인식했습니다. 아래에서 확인 후 "반영하기"를 눌러주세요.`, "success");
     } catch (e) {
       showToast(`파일 오류: ${e.message}`, "error");
@@ -8298,15 +8356,10 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
 
   const apply = async () => {
     setApplying(true);
-    const key = cohortDataKey(entryYear, semKey);
-    // 일람표는 반별로 나눠 올릴 수 있어 이미 저장된 다른 반은 그대로 두고 합칩니다.
-    const updatedAt = new Date().toISOString();
-    let students = preview.students;
-    const ok = await persistGrades({ semesterData: all => {
-      students = preview.merge ? { ...(all?.[key]?.students || {}), ...preview.students } : preview.students;
-      return { ...(all || {}), [key]: { students, entryYear, updatedAt } };
-    } });
-    if (ok) { showToast(`저장했습니다. (${entryYear}년 입학생 · ${SEMESTER_LABELS[semKey]} ${Object.keys(students).length}명)`, "success"); setPreview(null); }
+    try { assertGradeTarget({ students: preview.students, entryYear, key: semKey, workYear: WORK_YEAR }); }
+    catch (error) { setApplying(false); showToast(error.message, "error"); return; }
+    const ok = await applyGradeUpload(preview.plan, gdb, persistGrades, showToast);
+    if (ok) { showToast(`저장했습니다. (${entryYear}년 입학생 · ${SEMESTER_LABELS[semKey]} ${preview.savedCount}명)`, "success"); setPreview(null); }
     setApplying(false);
   };
 
@@ -8320,7 +8373,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
   const cohorts = normalizeCohortSettings(gdb.cohortSettings).cohorts.filter(item => item.status !== "졸업").sort((a, b) => b.entryYear - a.entryYear);
   const statusCell = (year, k) => {
     const scoped = gdb.semesterData?.[cohortDataKey(year, k)];
-    const legacy = !scoped ? legacyFor(gdb.semesterData, year, k) : null;
+    const legacy = !scoped && WORK_YEAR === FIRST_YEAR ? legacyFor(gdb.semesterData, year, k) : null;
     const record = scoped || legacy;
     if (!record) return <span style={{ color: "#b8b2a6" }}>-</span>;
     const n = Object.keys(record.students || {}).length;
@@ -8336,22 +8389,23 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
       <div style={{ ...card, display: "flex", flexDirection: "column", alignItems: "center", border: `1.5px dashed #e6e1d3` }}>
         <FileSpreadsheet size={22} color="#8a8578" />
         <div style={{ fontWeight: 700, marginTop: 8 }}>학기별 성적표 업로드</div>
-        <CohortSelector value={entryYear} onChange={setEntryYear} cohortSettings={gdb.cohortSettings} />
+        <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
         <div style={{ fontSize: 12, color: "#8a8578", margin: "6px 0 12px", textAlign: "center" }}>성적 통합 양식(한 행에 한 과목), 기존 "N-N 성적" 시트(A~E: 학번,학년,학급,번호,이름 / F열부터 과목당 6칸) 또는 NEIS '전과목 성적 일람표' 반별 파일(101~110)을 올려주세요.<br />일람표는 여러 개를 한꺼번에 골라도 되고, 반별로 나눠 올려도 이미 저장된 다른 반은 그대로 둡니다.</div>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
-          {SEMESTER_KEYS.map(k => <button key={k} onClick={() => setSemKey(k)} style={{ ...btn.chip, ...(semKey === k ? btn.chipActive : {}) }}>{SEMESTER_LABELS[k]}</button>)}
+          {SEMESTER_KEYS.map(k => <button key={k} disabled={busy || applying} onClick={() => { setPreview(null); setSemKey(k); }} style={{ ...btn.chip, ...(semKey === k ? btn.chipActive : {}) }}>{SEMESTER_LABELS[k]}</button>)}
         </div>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={e => e.target.files?.length && handleFile(e.target.files)} />
-        <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {SEMESTER_LABELS[semKey]} 파일 선택 (여러 개 가능)</button>
+        <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {SEMESTER_LABELS[semKey]} 파일 선택 (여러 개 가능)</button>
       </div>
       {preview && (
         <div style={card}>
           <div style={{ fontWeight: 700, marginBottom: 6, color: "#3d5c3a" }}>{entryYear}년 입학생 · {SEMESTER_LABELS[semKey]} — {preview.count}명 · {semesterSummary(preview.students)} 인식됨{preview.classes?.length ? ` · ${preview.classes.join(", ")}반 일람표` : ""} (아직 저장되지 않았습니다)</div>
           {preview.merge && <div style={{ fontSize: 12, color: "#5d6574", marginBottom: 6 }}>이미 저장된 다른 반 성적은 그대로 두고 이 반들만 바꿉니다.</div>}
           {preview.note && <div style={{ fontSize: 12, color: "#a16207", marginBottom: 6 }}>{preview.note}</div>}
+          <GradeReplacementNotice plan={preview.plan} />
           <div style={{ display: "flex", gap: 8 }}>
             <button style={btn.primary} onClick={apply} disabled={applying}>{applying ? <Loader2 size={14} className="spin" /> : <Save size={14} />} 반영하기</button>
-            <button style={btn.secondary} onClick={() => setPreview(null)}>취소</button>
+            <button style={btn.secondary} onClick={() => setPreview(null)} disabled={applying}>취소</button>
           </div>
         </div>
       )}
@@ -8404,7 +8458,11 @@ function parseMockSheet(rows) {
     const explicitTotal = totalCol >= 0 && Number.isFinite(Number(row[totalCol])) ? Number(row[totalCol]) : null;
     const computedTotal = Object.values(scores).reduce((sum, value) => sum + Number(value || 0), 0);
     if (explicitTotal != null || Object.keys(scores).length) result._total = explicitTotal ?? computedTotal;
-    if (Object.keys(result).length) students[String(sid).trim().replace(/\.0$/, "")] = {...result,...readMetrics(row)};
+    if (Object.keys(result).length) {
+      const id = String(sid).trim().replace(/\.0+$/, "");
+      if (Object.hasOwn(students,id)) throw new Error(`${r+1}행의 모의고사 학번이 중복되었습니다.`);
+      students[id] = {...result,...readMetrics(row)};
+    }
   }
   return students;
 }
@@ -8468,15 +8526,17 @@ function MockUpload({ gdb, persistGrades, showToast }) {
     try {
       const XLSX = await loadXLSX();
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const unmarked = new Set();
       const name = selectGradeSheet(wb, "mock", monthKey);
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null });
       const { format } = detectMockFormat(rows);
       if (format === "raw") {
         const parsed = parseRawMock(rows, { grade: monthKey.split("-")[0] });
         if (!parsed.count) { showToast("학생 점수를 찾지 못했어요. 학년·반·번호와 국어점수 등의 열이 있는지 확인해주세요.", "error"); setBusy(false); return; }
+        checkGradeFile(file, rows, parsed.students, entryYear, monthKey, unmarked);
         const fileGrade = Object.keys(parsed.students)[0]?.charAt(0);
         const { cuts, kinds } = defaultCuts(parsed.students, parsed.subjects);
-        setPreview({ format, fileName: file.name, ...parsed, cuts, kinds, gradeMismatch: fileGrade && fileGrade !== monthKey.split("-")[0] ? fileGrade : "" });
+        setPreview({ unmarked, format, fileName: file.name, ...parsed, base:gdb.mockData, cuts, kinds, gradeMismatch: fileGrade && fileGrade !== monthKey.split("-")[0] ? fileGrade : "" });
         showToast(`원점수 ${parsed.count}명을 읽었어요. 등급컷을 확인하고 '반영하기'를 눌러주세요.`, "success");
       } else {
         const students = parseMockSheet(rows);
@@ -8486,9 +8546,10 @@ function MockUpload({ gdb, persistGrades, showToast }) {
           const cls = classifySheetName(name);
           const key = cls?.type === "mock" ? cls.key || `${Object.keys(students)[0][0]}-${cls.month}` : monthKey;
           if (!MOCK_MONTH_KEYS.includes(key)) throw new Error("시트 이름의 학년과 지원하는 모의고사 월을 확인해 주세요.");
+          checkGradeFile(file, rows, students, entryYear, key, unmarked);
           setMonthKey(key);
-        }
-        setPreview({ format: format || "legacy", fileName: file.name, students, count });
+        } else checkGradeFile(file, rows, students, entryYear, monthKey, unmarked);
+        setPreview({ unmarked, format: format || "legacy", fileName: file.name, students, count, base:gdb.mockData });
         showToast(`${count}명분을 인식했습니다. 아래에서 확인 후 "반영하기"를 눌러주세요.`, "success");
       }
     } catch (e) {
@@ -8499,22 +8560,32 @@ function MockUpload({ gdb, persistGrades, showToast }) {
     }
   };
 
-  const saveRecord = async (key, payload, message) => {
-    const ok = await persistGrades({ mockData: { ...gdb.mockData, [cohortDataKey(entryYear, key)]: { entryYear, updatedAt: new Date().toISOString(), ...payload } } });
+  const saveRecord = async (base, key, payload, message, unmarked, summary) => {
+    let plan;
+    try {
+      assertGradeTarget({ students: payload.students, entryYear, key, workYear: WORK_YEAR });
+      plan = gradeUploadPlan({mockData:base}, {unmarked, mockData:{
+        [cohortDataKey(entryYear, key)]: { ...payload, entryYear, updatedAt: new Date().toISOString() },
+      }});
+    } catch (error) { showToast(error.message, "error"); return false; }
+    const ok = await applyGradeUpload(plan, gdb, persistGrades, showToast, summary);
     if (ok) showToast(message, "success");
     return ok;
   };
+  const original = preview && cohortRecord(preview.base, entryYear, monthKey);
+  const impact = original && gradeImpact(original.students,preview.students);
+  const mergeNote = impact && `기존 ${impact.before}명 중 ${impact.before-impact.missing}명 갱신 · 파일에 없는 ${impact.missing}명 유지 · 신규 ${impact.added}명 추가`;
   const apply = async () => {
-    if (record(monthKey) && !window.confirm(`${MOCK_MONTH_LABELS[monthKey]} 자료가 이미 있어요. 새 파일로 바꿀까요? (바꾸기 전 내용은 자동 백업돼요)`)) return;
+    const summary = mergeNote && `${entryYear}년 입학생 · ${MOCK_MONTH_LABELS[monthKey]} 모의고사\n${mergeNote}`;
     setApplying(true);
     const payload = preview.format === "raw"
       ? { students: applyCuts(preview.students, preview.cuts), absent: preview.absent || [], source: "raw", cuts: preview.cuts, cutKinds: preview.kinds, fileName: preview.fileName }
       : { students: preview.students, source: "graded", fileName: preview.fileName };
     // 다시 올려도 지우지 않아요: 이 회차에 이미 있던 학생은 새 파일에 없으면 그대로 두고(반별로 나눠 올려도 합쳐짐), 새 파일에 있는 학생만 바꿔요
-    const old = cohortRecord(gdb.mockData, entryYear, monthKey) || {};
+    const old = original || {};
     const present = new Set(Object.keys(payload.students || {}));
     const merged = { ...old, ...payload, students: { ...(old.students || {}), ...(payload.students || {}) }, absent: Array.from(new Set([...(old.absent || []), ...(payload.absent || [])])).filter(sid => !present.has(sid) || (payload.absent || []).includes(sid)), ...(old.cuts && payload.cuts ? { cuts: { ...old.cuts, ...payload.cuts }, cutKinds: { ...(old.cutKinds || {}), ...(payload.cutKinds || {}) } } : {}) };
-    if (await saveRecord(monthKey, merged, `저장했습니다. (${MOCK_MONTH_LABELS[monthKey]} ${preview.count}명${Object.keys(old.students || {}).length ? ` · 기존 ${Object.keys(old.students || {}).length}명과 합침` : ""})`)) setPreview(null);
+    if (await saveRecord(preview.base, monthKey, merged, `저장했습니다. (${MOCK_MONTH_LABELS[monthKey]} 총 ${Object.keys(merged.students).length}명)`, preview.unmarked, summary)) setPreview(null);
     setApplying(false);
   };
   const openCutEditor = key => {
@@ -8525,12 +8596,12 @@ function MockUpload({ gdb, persistGrades, showToast }) {
     if (!subjects.length) { showToast("이 회차는 원점수 없이 등급만 올라와 있어 등급컷으로 다시 계산할 수 없어요. 원점수 파일을 다시 올려주세요.", "info"); return; }
     const base = defaultCuts(students, subjects);
     setPreview(null);
-    setEditing({ key, students, subjects, cuts: { ...base.cuts, ...(rec.cuts || {}) }, kinds: { ...base.kinds, ...(rec.cutKinds || {}) } });
+    setEditing({ base:gdb.mockData, key, students, subjects, cuts: { ...base.cuts, ...(rec.cuts || {}) }, kinds: { ...base.kinds, ...(rec.cutKinds || {}) } });
   };
   const saveCuts = async () => {
     setApplying(true);
-    const rec = record(editing.key);
-    const ok = await saveRecord(editing.key, { ...rec, students: applyCuts(editing.students, editing.cuts), cuts: editing.cuts, cutKinds: editing.kinds, source: rec?.source || "raw" }, `${MOCK_MONTH_LABELS[editing.key]} 등급컷을 바꾸고 등급을 다시 계산했어요.`);
+    const rec = cohortRecord(editing.base, entryYear, editing.key);
+    const ok = await saveRecord(editing.base, editing.key, { ...rec, students: applyCuts(editing.students, editing.cuts), cuts: editing.cuts, cutKinds: editing.kinds, source: rec?.source || "raw" }, `${MOCK_MONTH_LABELS[editing.key]} 등급컷을 바꾸고 등급을 다시 계산했어요.`);
     if (ok) setEditing(null);
     setApplying(false);
   };
@@ -8549,27 +8620,28 @@ function MockUpload({ gdb, persistGrades, showToast }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <FileSpreadsheet size={20} color="#8a8578" />
           <div style={{ fontWeight: 800, fontSize: 15 }}>모의고사 성적 올리기</div>
-          <CohortSelector value={entryYear} onChange={setEntryYear} cohortSettings={gdb.cohortSettings} />
+          <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEditing(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
         </div>
         <div style={{ display: "grid", gap: 6 }}>
           {grades.map(g => <div key={g} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <b style={{ width: 44, fontSize: 12.5, color: "#5d6574" }}>{g}학년</b>
-            {MOCK_MONTH_KEYS.filter(k => k.startsWith(`${g}-`)).map(k => <button key={k} onClick={() => { setMonthKey(k); setPreview(null); }} style={{ ...btn.chip, ...(monthKey === k ? btn.chipActive : {}) }}>{k.split("-")[1]}월{record(k) ? " ✓" : ""}</button>)}
+            {MOCK_MONTH_KEYS.filter(k => k.startsWith(`${g}-`)).map(k => <button key={k} disabled={busy || applying} onClick={() => { setMonthKey(k); setPreview(null); }} style={{ ...btn.chip, ...(monthKey === k ? btn.chipActive : {}) }}>{k.split("-")[1]}월{record(k) ? " ✓" : ""}</button>)}
           </div>)}
         </div>
         <div style={{ fontSize: 12, color: "#8a8578", lineHeight: 1.5 }}>회차를 고르고 파일을 올리세요. <b>원점수 원본 파일</b>(학년·반·번호·이름·국어점수…·탐구 선택과목·총점)은 그대로 올리면 되고, 등급은 아래 등급컷으로 계산해요. 예전 양식(학번 + 과목별 원점수·등급)도 그대로 됩니다. 국어·수학·통합사회·통합과학의 표준점수와 백분위가 있으면 맨 뒤에 ‘국어 표준점수’, ‘국어 백분위’처럼 과목별 열을 추가하세요.</div>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" style={{ display: "none" }} onChange={e => e.target.files[0] && handleFile(e.target.files[0])} />
-        <div><button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {MOCK_MONTH_LABELS[monthKey]} 파일 선택</button></div>
+        <div><button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {MOCK_MONTH_LABELS[monthKey]} 파일 선택</button></div>
       </div>
       {preview && (
         <div style={{ ...card, display: "grid", gap: 10 }}>
           <div style={{ fontWeight: 800, color: "#3d5c3a" }}>{MOCK_MONTH_LABELS[monthKey]} — {preview.count}명 {preview.format === "raw" ? "원점수" : ""} 인식됨{preview.absent?.length ? ` · 미응시 ${preview.absent.length}명` : ""} <span style={{ fontWeight: 600, color: "#8a8578" }}>(아직 저장 전 · {preview.fileName})</span></div>
           {preview.format === "graded" && <div>{mockImportSummary(preview.students)}</div>}
+          {mergeNote && <div role="status" style={{ fontSize:14, lineHeight:1.6 }}>{mergeNote}</div>}
           {preview.gradeMismatch && <div style={{ fontSize: 12.5, color: "#b45309" }}>파일은 {preview.gradeMismatch}학년 자료인데 {monthKey.split("-")[0]}학년 회차를 골랐어요. 회차를 확인해주세요.</div>}
           {preview.format === "raw" && <MockCutEditor students={preview.students} subjects={preview.subjects} cuts={preview.cuts} kinds={preview.kinds} onChange={(cuts, kinds) => setPreview(p => ({ ...p, cuts, kinds }))} />}
           <div style={{ display: "flex", gap: 8 }}>
             <button style={btn.primary} onClick={apply} disabled={applying}>{applying ? <Loader2 size={14} className="spin" /> : <Save size={14} />} 반영하기</button>
-            <button style={btn.secondary} onClick={() => setPreview(null)}>취소</button>
+            <button style={btn.secondary} onClick={() => setPreview(null)} disabled={applying}>취소</button>
           </div>
         </div>
       )}
@@ -8769,6 +8841,33 @@ function AdmissionUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) 
       </div>
     </div>
   );
+}
+
+const admissionDocId = item => item?.id || item?.url || item?.dataKey;
+// 화면에서 정규화한 대학명·학년도 표기를 맞춘 뒤, 삭제를 확인한 자료와 최신 자료를 비교한다.
+function admissionDocVersion(item) {
+  const row=normalizeAdmissionDocumentRecord(item);
+  return JSON.stringify(row, Object.keys(row).sort());
+}
+
+function sameAdmissionFile(a,b) {
+  return (a.dataKey && a.dataKey===b.dataKey) || (a.storagePath && a.storagePath===b.storagePath)
+    || (a.url && b.url && a.url.split("?")[0]===b.url.split("?")[0]);
+}
+
+// 파일 저장 후 응답만 유실될 수 있다. 이미 목록이 가리키는 파일을 실패 처리 중 삭제하지 않는다.
+async function registerAdmissionFile(doc, persistGrades) {
+  const key=admissionDocumentSemanticKey(doc);
+  let conflict=false;
+  const ok=await persistGrades({admissionDocs:list=>{
+    conflict=list.some(item=>admissionDocId(item)===doc.id || admissionDocumentSemanticKey(item)===key);
+    if (conflict) throw new Error("같은 대학 자료가 이미 등록돼 있습니다.");
+    return [...list,doc];
+  }}).catch(()=>false);
+  if (ok!==true) {
+    const reason=conflict ? "같은 자료가 먼저 등록됐습니다." : "대학 자료 목록에 반영됐는지 확인할 수 없습니다.";
+    throw new Error(reason+" 원본 파일은 남겨 두었습니다. 새로고침 후 목록을 확인하세요.");
+  }
 }
 
 function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2" }) {
@@ -9014,11 +9113,7 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
             documentType,
           });
           setBatchProgress(`${file.name} 파일 저장 완료 · 목록 저장 중`);
-          const ok = await persistGrades({ admissionDocs: list => deduplicateAdmissionDocuments([...(list || []), doc]) });
-          if (!ok) {
-            await deleteAdmissionPdf(uploaded.path || uploaded.dataKey, uploaded.storageBucket).catch(() => null);
-            throw new Error("파일은 저장됐지만 대학 자료 목록 저장에 실패했습니다.");
-          }
+          await registerAdmissionFile(doc, persistGrades);
           uploadedItems.push({ uploaded, doc });
           setBatchStats(current => ({ ...current, saved: uploadedItems.length, failed: errors.length }));
         } catch (error) {
@@ -9133,7 +9228,6 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
     });
     const failures = [];
     const completedIds = new Set(skipped.map(item => item.id));
-    let persistedDocs = existingDocs;
     let savedCount = 0;
     setBatchStats({ total: items.length, queued: queue.length, saved: 0, failed: 0, skipped: skipped.length, elapsed: 0, mode: "저장소 확인 중" });
     setBatchProgress("Firebase Storage와 Firestore 파일 저장 경로를 동시에 진단하고 있습니다.");
@@ -9180,14 +9274,8 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
             },
           });
           const docItem = makeDocumentItem(uploaded, item);
-          const checkpointDocs = deduplicateAdmissionDocuments([...persistedDocs, docItem]);
           setBatchProgress(`${item.fileName} 파일 완료 · 대학 자료 목록 저장 중`);
-          const checkpointOk = await persistGrades({ admissionDocs: list => deduplicateAdmissionDocuments([...(list || []), docItem]) });
-          if (!checkpointOk) {
-            await deleteAdmissionPdf(uploaded.path || uploaded.dataKey, uploaded.storageBucket).catch(() => null);
-            throw new Error("파일은 저장됐지만 대학 자료 목록 저장에 실패했습니다.");
-          }
-          persistedDocs = checkpointDocs;
+          await registerAdmissionFile(docItem, persistGrades);
           completedIds.add(item.id);
           savedCount += 1;
           setBatchPreview(current => (current || []).filter(currentItem => currentItem.id !== item.id));
@@ -9288,12 +9376,47 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
     if (!window.confirm(`${docItem.university}의 “${docItem.label || docItem.fileName}” 자료를 삭제할까요?`)) return;
     setBusy(true);
     try {
-      const removed = await deleteAdmissionPdf(docItem.storagePath || docItem.dataKey, docItem.storageBucket || "");
-      if (!removed.ok) throw new Error(removed.error || "Storage 파일 삭제 실패");
-      const targetKey = docItem.id || docItem.url || docItem.dataKey;
-      const ok = await persistGrades({ admissionDocs: list => (list || []).filter(item => (item.id || item.url || item.dataKey) !== targetKey) });
-      if (!ok) throw new Error("자료 목록 저장에 실패했습니다.");
-      showToast("대학 자료를 삭제했습니다.", "success");
+      const id=admissionDocId(docItem);
+      const matches=item=>admissionDocId(item)===id;
+      const expected=(gdb.admissionDocs || []).filter(matches);
+      if (!id || expected.length!==1) throw new Error("삭제할 자료를 특정할 수 없습니다. 새로고침 후 목록을 확인하세요.");
+      const target=expected[0];
+      let shared;
+      const ok=await persistGrades({admissionDocs:list=>{
+        const rows=list.filter(matches);
+        if (rows.length!==1 || admissionDocVersion(rows[0])!==admissionDocVersion(target)) {
+          throw new Error("삭제할 자료가 다른 화면에서 변경되었습니다.");
+        }
+        const rest=list.filter(item=>!matches(item));
+        shared=rest.some(item=>sameAdmissionFile(target,item));
+        return rest;
+      }}).catch(()=>false);
+      if (ok!==true || shared===undefined) throw new Error("목록 반영을 확인할 수 없어 원본 파일을 남겨 두었습니다. 새로고침 후 목록을 확인하세요.");
+
+      const identifier=target.storagePath || target.dataKey;
+      if (identifier && !shared) {
+        // 목록 저장 후 다른 화면에서 복원했거나 다른 학년에서 참조하는 경우 원본을 지우지 않는다.
+        const base="kd_grades_admission_docs";
+        const lists=await Promise.all([base,...[1,2,3].map(g=>base+"_grade_"+g)]
+          .map(key=>readStorage(key,undefined,{throwOnError:true}))).catch(()=>null);
+        if (!lists?.every(list=>Array.isArray(list) && list.every(item=>item && typeof item==="object"))) {
+          showToast("목록에서 제거했으나 다른 참조를 확인하지 못해 원본 파일은 남겨 두었습니다. 새로고침 후 확인하세요.", "error");
+          return;
+        }
+        if (lists.some(list=>list.some(matches))) {
+          showToast("목록이 다시 바뀌어 원본 파일을 남겨 두었습니다. 새로고침 후 확인하세요.", "error");
+          return;
+        }
+        shared=lists.some(list=>list.some(item=>sameAdmissionFile(target,item)));
+        if (!shared) {
+          const removed=await deleteAdmissionPdf(identifier,target.storageBucket || "").catch(()=>null);
+          if (removed?.ok!==true) {
+            showToast("목록에서 제거했으나 원본 파일 삭제 여부를 확인하지 못했습니다. 저장소를 확인하세요.", "error");
+            return;
+          }
+        }
+      }
+      showToast(shared ? "목록에서 제거했습니다. 다른 항목이 참조하는 원본 파일은 유지했습니다." : "대학 자료를 삭제했습니다.", "success");
     } catch (error) {
       showToast(`삭제 실패: ${error?.message || error}`, "error");
     } finally { setBusy(false); }

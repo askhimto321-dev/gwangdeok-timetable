@@ -7,6 +7,7 @@ import { getUiMode } from "./uiMode.js";
 import { UserX, AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ListChecks, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
+import { localYearKey } from "./schoolYear.js";
 import { LEVEL_INFO, SEPARATION_LEVELS, separationKey, separationPairs, togetherPairs } from "./classSeparation.js";
 import { printPlacement } from "./placementPrint.js";
 import PlacementSubjects from "./PlacementSubjects.jsx";
@@ -56,8 +57,9 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   const [moveTo, setMoveTo] = React.useState(0);
   const [find, setFind] = React.useState("");
   // 필터 여러 개: 같은 줄(묶음) 안에서는 '하나라도', 다른 줄끼리는 '모두' 맞는 학생. 이 브라우저에 기억해요.
-  const [rowFilter, setRowFilterRaw] = React.useState(() => { try { const v = JSON.parse(localStorage.getItem("kd_kpl_filter_v1") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } });
-  const setRowFilter = next => setRowFilterRaw(prev => { const v = typeof next === "function" ? next(prev) : next; try { localStorage.setItem("kd_kpl_filter_v1", JSON.stringify(v)); } catch { /* 저장 못 해도 화면은 그대로 */ } return v; });
+  const filterKey = localYearKey("kd_kpl_filter_v1");
+  const [rowFilter, setRowFilterRaw] = React.useState(() => { try { const v = JSON.parse(localStorage.getItem(filterKey) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } });
+  const setRowFilter = next => setRowFilterRaw(prev => { const v = typeof next === "function" ? next(prev) : next; try { localStorage.setItem(filterKey, JSON.stringify(v)); } catch { /* 저장 못 해도 화면은 그대로 */ } return v; });
   const toggleFilter = key => setRowFilter(v => (v.includes(key) ? v.filter(k => k !== key) : [...v, key]));
   const [toFilter, setToFilter] = React.useState(0);
   const [printOpen, setPrintOpen] = React.useState(false);

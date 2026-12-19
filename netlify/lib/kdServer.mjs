@@ -1,10 +1,11 @@
+import { schoolYearAt } from "../../src/yearScope.js";
 // 로그인 서버(Netlify Functions) 공통: Firebase 관리자 연결·계정 읽기/쓰기·응답 도우미
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import crypto from "node:crypto";
 import { env } from "./env.mjs";
-import { idKey, markHashed, hashPassword, normalizePrivateKey } from "./authCore.mjs";
+import { idKey, markHashed, hashPassword, normalizePrivateKey, findAccount } from "./authCore.mjs";
 
 const PROJECT_ID = "kwangdeoktimetable";
 const KV = "kd_timetable_kv";
@@ -33,7 +34,7 @@ export function admin() {
 }
 export const secret = () => config().secret;
 // 관리자 계정이 없을 때만 쓰는 첫 관리자 비밀번호(서버 환경변수)
-export const authOptions = () => ({ bootstrapPw: env("ADMIN_BOOTSTRAP_PASSWORD") });
+export const authOptions = () => ({ bootstrapPw: env("ADMIN_BOOTSTRAP_PASSWORD"), workYear: schoolYearAt() });
 
 // ── 응답 ──
 export function json(body, status = 200, headers = {}) {
@@ -63,13 +64,8 @@ export function siteOrigin(req) {
 
 // ── 계정 목록(kd_accounts) — 화면과 같은 저장 형식(직접 저장 또는 분할 저장) ──
 export async function readAccounts() {
-  const { db } = admin();
-  const snap = await db.collection(KV).doc("kd_accounts").get();
-  if (!snap.exists) return {};
-  const data = snap.data();
-  if (!data.chunked) return JSON.parse(data.value || "{}");
-  const parts = await Promise.all(Array.from({ length: Number(data.chunks) || 0 }, (_, index) => db.collection(KV).doc(`kd_accounts__chunk__${data.batchId}__${String(index).padStart(4, "0")}`).get()));
-  return JSON.parse(Buffer.concat(parts.map(part => Buffer.from(part.data()?.data || "", "base64"))).toString("utf8"));
+  const { readKv } = await import("./kv.mjs");
+  return readKv("kd_accounts", {});
 }
 
 // 비밀번호를 암호화해 서버 전용 저장소에 두고, 공개 목록의 평문은 '암호화됨' 표시로 바꿉니다.
@@ -84,19 +80,19 @@ export async function storePasswordHash(kind, id, plain, { replaceVisible = true
 export async function markVisibleHashed(kind, id, plain) {
   const { db } = admin();
   const ref = db.collection(KV).doc("kd_accounts");
+  const { readKv, writeKv, decodeStoredJson } = await import("./kv.mjs");
   let chunked = false;
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const data = snap.data();
     if (data.chunked || typeof data.value !== "string") { chunked = !!data.chunked; return; }
-    const next = markHashed(JSON.parse(data.value), kind, id, plain);
+    const next = markHashed(await decodeStoredJson(db, "kd_accounts", data), kind, id, plain);
     if (!next) return;
     const value = JSON.stringify(next);
     tx.set(ref, { value, chunked: false, byteLength: Buffer.byteLength(value), updatedAt: new Date().toISOString() });
   });
   if (!chunked) return;
-  const { readKv, writeKv } = await import("./kv.mjs");
   const current = await readKv("kd_accounts", null);
   const next = current && markHashed(current, kind, id, plain);
   if (next) await writeKv("kd_accounts", next);
@@ -177,17 +173,21 @@ export function assertKindAllowed(kind) {
 
 // 로그인 성공 → 세션(이 사이트 서명)·Firebase 로그인 토큰
 // extras: 함께 켜 둘 다른 역할 [{ kind, id }] (예: 관리자이면서 선생님). 막힌 종류(학생 등)는 뺍니다.
-export async function issueLogin(kind, id, extras = []) {
+export async function issueLogin(kind, id, extras = [], accounts) {
   assertKindAllowed(kind);
   const { signToken, bestRole } = await import("./authCore.mjs");
-  const allowed = r => { try { assertKindAllowed(r.kind); return true; } catch { return false; } };
+  // 인증이 자정을 넘긴 경우에도 이전 학년도의 역할을 새 세션에 이월하지 않는다.
+  const workYear = schoolYearAt();
+  const current = (k, i) => !STUDENT_KINDS.includes(k) || !!findAccount(accounts, k, i, {workYear});
+  if (!current(kind,id)) throw new HttpError(401, "현재 학년도 학생 계정을 확인하세요.");
+  const allowed = r => { try { assertKindAllowed(r.kind); return current(r.kind,r.id); } catch { return false; } };
   const roles = [{ kind, id: String(id) }];
   extras.filter(allowed).forEach(r => { if (!roles.some(x => x.kind === r.kind && x.id === String(r.id))) roles.push({ kind: r.kind, id: String(r.id) }); });
-  const session = signToken({ t: "s", k: kind, i: String(id), x: roles.slice(1).map(r => [r.kind, r.id]), exp: Date.now() + 90 * 86400000 }, secret());
+  const session = signToken({ t: "s", y:workYear, k: kind, i: String(id), x: roles.slice(1).map(r => [r.kind, r.id]), exp: Date.now() + 90 * 86400000 }, secret());
   const top = bestRole(roles);
   let firebaseToken = null;
-  try { firebaseToken = await admin().auth.createCustomToken(`${top.kind}.${idKey(top.id)}`.slice(0, 128), { kdk: top.kind, kdi: top.id }); }
+  try { firebaseToken = await admin().auth.createCustomToken(`${top.kind}.${idKey(top.id)}`.slice(0, 128), { kdk: top.kind, kdi: top.id, kdy:workYear }); }
   catch (error) { console.warn("custom token unavailable", error?.message || error); }
-  return { ok: true, kind, id: String(id), roles, tokenKind: top.kind, session, firebaseToken };
+  return { ok: true, kind, id: String(id), roles, tokenKind: top.kind, session, firebaseToken, workYear };
 }
 export const randomId = () => crypto.randomBytes(16).toString("base64url");

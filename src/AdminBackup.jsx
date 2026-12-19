@@ -1,9 +1,12 @@
+import { restoreSelection, restoreKeys, restoreNotice } from "./rolloverSafety.js";
+import YearArchive from "./YearArchive.jsx";
+import { activeBackupKey, WORK_YEAR } from "./schoolYear.js";
 import { snapshotStatus, SNAP_RUN_KEY, MANUAL_RUN_KEY, jobActive, stageLabel } from "./snapshotSchedule.js";
 // 관리자 › 백업·복원: 자료를 덮어쓸 때 자동으로 남는 이전 버전(최근 20개 + 30일간 하루 1개)을 보고,
 // 내려받거나 그 시점으로 되돌립니다. '전체 내려받기'로 지금 자료를 한 파일로 따로 보관할 수 있습니다.
 import React, { useEffect, useRef, useState } from "react";
 import { Archive, Download, RotateCcw, Loader2, History, Camera } from "lucide-react";
-import { listBackupKeys, listBackups, readBackup, restoreBackup, readStorage, updateStorage, listSnapshots, restoreSnapshotKey } from "./storage.js";
+import { listBackupKeys, listBackups, readBackup, readStorage, updateStorage, listSnapshots, readSnapshotValue, updateStorageGroup } from "./storage.js";
 import { BACKUP_LABELS, backupLabel as labelOf, isBackupKey, backupFileStamp, backupExportKeys, collectBackupData } from "./backupPolicy.js";
 import { schoolYearOf } from "./curriculum.js";
 import { getAuthSession } from "./authClient.js";
@@ -13,7 +16,7 @@ import { mergeRecordBlanks, isRecordKey } from "./recordRestore.js";
 const isPreventKey = key => /^kd_min_prevent_v1:/.test(String(key || ""));
 
 // 최초 저장 직후(덮어쓰기·스냅샷 이전) 문서까지 포함한다. 권한 거부 시 대체 경로를 쓰지 않는다.
-async function currentInventory() {
+async function currentInventory(strict = false) {
   const response = await fetch("/api/backup/keys", {
     method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
     body: JSON.stringify({ session: getAuthSession() }),
@@ -23,14 +26,15 @@ async function currentInventory() {
     const inventory = await response.json();
     if (!inventory?.ok || !Array.isArray(inventory.keys) || !inventory.keys.every(isBackupKey)
       || !Number.isSafeInteger(inventory.excluded) || inventory.excluded < 0) throw new Error("현재 자료 목록을 확인할 수 없습니다.");
-    return { keys: [...new Set(inventory.keys)], excluded: inventory.excluded, current: true };
+    const keys = [...new Set(inventory.keys)].filter(key=>activeBackupKey(key));
+    return { keys, excluded: inventory.excluded + inventory.keys.length - keys.length, current: true };
   }
-  if (response.status !== 404 && response.status < 500) throw new Error("현재 자료 목록을 확인할 수 없습니다.");
+  if (strict || (response.status !== 404 && response.status < 500)) throw new Error("현재 자료 목록을 확인할 수 없습니다.");
   if (!window.confirm("현재 자료 목록을 조회할 수 없습니다. 기존 색인과 스냅샷에 없는 새 자료는 누락될 수 있습니다. 확인 가능한 항목만 부분 백업할까요?")) return null;
   const [indexed, snapshots] = await Promise.all([listBackupKeys(), listSnapshots()]);
-  return { keys: backupExportKeys(Object.keys(BACKUP_LABELS), indexed, snapshots, schoolYearOf()), excluded: null, current: false };
+  return { keys: backupExportKeys(Object.keys(BACKUP_LABELS), indexed, snapshots, schoolYearOf()).filter(key=>activeBackupKey(key)), excluded: null, current: false };
 }
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const when = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "-" : kst.format(d); };
 const sizeOf = bytes => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 const download = (name, value) => {
@@ -44,7 +48,7 @@ const download = (name, value) => {
 // 같은 분에 수동·예약 저장이 겹칠 수 있어 복원할 때에도 구분을 표시합니다.
 const snapType = item => item.scheduled === true ? "예약" : item.scheduled === false ? "수동" : "미분류";
 const snapLabel = item => `${snapType(item)} ${when(item.at)}`;
-const restorableKeys = item => item.keys.filter(k => isBackupKey(k.key));
+const restorableKeys = item => item.keys.filter(k => activeBackupKey(k.key));
 
 // 예약 시각 이후 수동으로 저장했어도 자동 실행으로 표시하지 않습니다.
 function SnapshotStatus({ list, run, checkedAt, onRefresh, busy }) {
@@ -145,25 +149,26 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
     if (!window.confirm(`${snapLabel(snap)} 기준으로 자료 ${chosen.length}개를 되돌릴까요?\n되돌리기 전에 지금 자료를 파일로 먼저 내려받아 둬요.`)) return;
     const names = chosen.map(k => labelOf(k.key));
     const scope = names.length <= 12 ? names.join("\n") : [...new Set(names.map(name => name.split(" · ")[0]))].join(", ");
-    if (!window.confirm(`${snapLabel(snap)} 기준으로 다음 ${chosen.length}개 자료를 되돌립니다. 이후에 저장한 내용은 덮어씁니다.\n\n${scope}\n\n정말 되돌릴까요?`)) return;
+    if (!window.confirm(`${snapLabel(snap)} 기준으로 다음 ${chosen.length}개 자료를 되돌립니다. 이후에 저장한 내용은 덮어씁니다.\n\n${scope}\n\n${restoreNotice(chosen)}정말 되돌릴까요?`)) return;
     setBusy("restore");
     try {
       // 안전장치: 지금 자료를 먼저 파일로
-      const { data } = await collectBackupData(chosen.map(k => k.key), readStorage);
-      const now = { exportedAt: new Date().toISOString(), site: "kdtime", before: snap.id, data };
+      const { data } = await collectBackupData(restoreKeys(chosen), readStorage);
+      const now = { exportedAt: new Date().toISOString(), site: "kdtime", year:WORK_YEAR, before: snap.id, data };
       download(`kdtime-before-restore-${backupFileStamp(now.exportedAt)}.json`, now);
-      let ok = 0; const failed = [];
-      for (const k of chosen) { try { const r = await restoreSnapshotKey(snap.id, k); if (r?.ok === false) throw new Error(r.error); ok += 1; } catch (e) { failed.push(`${labelOf(k.key)}: ${e?.message || "오류"}`); } }
-      if (ok) onRestored();
-      showToast?.(failed.length ? `${ok}개 되돌림, ${failed.length}개 실패 — ${failed.slice(0, 2).join(" / ")}` : `${ok}개 자료를 ${snapLabel(snap)} 기준으로 되돌렸어요. 새로고침하면 반영돼요.`, failed.length ? "error" : "success");
+      const count = await restoreSelection({id:snap.id,chosen,before:data,read:readSnapshotValue,updateGroup:updateStorageGroup,
+        confirmRosterLoss:message=>window.confirm(message)});
+      if (!count) return;
+      onRestored();
+      showToast?.(`${count}개 자료를 ${snapLabel(snap)} 기준으로 함께 되돌렸습니다. 새로고침하면 반영됩니다.`,"success");
     } catch (error) {
-      showToast?.(`현재 자료를 백업할 수 없어 복원을 시작하지 않았습니다. ${error?.message || ""}`, "error");
+      showToast?.(`복원 완료를 확인할 수 없습니다. ${error?.message || ""} 재시도 전에 최신 상태를 확인하세요.`,"error");
     } finally { setBusy(""); }
   };
   return <div className="kd-snap">
-    <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 스냅샷 · 시각 기준 되돌리기</b>
+    <div className="kd-snap-head"><div><b><History size={16} aria-hidden="true" /> 스냅샷 · 시각 기준 되돌리기</b><span>{WORK_YEAR}학년도와 공통 자료만 복원할 수 있습니다.</span>
       <span>매일 한국 시각 12:00·18:00에 서버가 자동 저장합니다. 5분마다 확인하고 중단된 작업은 최대 2회 다시 시도합니다.</span>
-      <span>수동 저장을 포함해 최근 28회까지 보관합니다. 학교 업무 자료만 복원할 수 있습니다. 계정·개인 자료·첨부 원본은 제외됩니다.</span></div>
+      <span>수동 저장을 포함해 최근 28회와 각 학년도 마지막 스냅샷 1회씩을 보관합니다. 학교 업무 자료만 복원할 수 있습니다. 계정·개인 자료·첨부 원본은 제외됩니다.</span></div>
       <button type="button" data-kdn-bare onClick={takeNow} disabled={!!busy || active || !checkedAt}>{busy === "now" || active ? <Loader2 size={14} className="spin" /> : <Camera size={14} />}지금 스냅샷 찍기</button></div>
     {listError ? <p className="kd-bk-note" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다. <button type="button" disabled={!!busy} onClick={load}>다시 시도</button></p>
       : !checkedAt || list == null ? <p className="kd-bk-note"><Loader2 size={14} className="spin" /> 스냅샷 목록을 읽는 중…</p>
@@ -200,7 +205,7 @@ export default function AdminBackup({ showToast }) {
   useEffect(() => {
     let alive = true;
     setKeyError(false);
-    listBackupKeys().then(list => { if (alive) setKeys(Array.from(new Set(list.filter(isBackupKey))).sort((a, b) => labelOf(a).localeCompare(labelOf(b), "ko"))); }).catch(() => alive && setKeyError(true));
+    listBackupKeys().then(list => { if (alive) setKeys(Array.from(new Set(list.filter(key=>activeBackupKey(key)))).sort((a, b) => labelOf(a).localeCompare(labelOf(b), "ko"))); }).catch(() => alive && setKeyError(true));
     return () => { alive = false; };
   }, [revision]);
   useEffect(() => {
@@ -226,11 +231,11 @@ export default function AdminBackup({ showToast }) {
       if (!count) throw new Error(`${summary} · 내려받을 자료가 없습니다.`);
       if (failed.length && !window.confirm(`${summary}\n읽기 실패 · ${failed.slice(0, 10).map(labelOf).join(", ")}${failed.length > 10 ? " 외" : ""}\n정상적으로 읽은 자료만 부분 백업으로 내려받을까요?`)) return;
       const out = {
-        exportedAt: new Date().toISOString(), site: "kdtime", data, partial,
+        exportedAt: new Date().toISOString(), site: "kdtime", year:WORK_YEAR, data, partial,
         scope: { currentInventory: inventory.current, included: count, excluded: inventory.excluded, failed: failed.length },
         ...(failed.length ? { failedKeys: failed } : {}),
       };
-      download(`kdtime-${partial ? "partial-" : ""}backup-${backupFileStamp(out.exportedAt)}.json`, out);
+      download(`kdtime-${partial ? "partial-" : ""}backup-${WORK_YEAR}학년도-${backupFileStamp(out.exportedAt)}.json`, out);
       setReport(`${summary}${inventory.current ? "" : " · 현재 목록 미확인으로 첫 저장 자료가 누락될 수 있습니다."}`);
       showToast?.(summary, partial ? "error" : "success");
     } catch (error) { showToast?.(`내려받지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
@@ -242,11 +247,14 @@ export default function AdminBackup({ showToast }) {
   };
   const restore = async entry => {
     if (!window.confirm(`'${labelOf(picked)}'을(를) ${when(entry.at)} 백업으로 되돌릴까요?\n지금 내용은 되돌리기 직전에 다시 백업됩니다.`)) return;
-    if (!window.confirm("정말 되돌릴까요? 그 뒤에 다른 선생님이 저장한 내용도 이 시점으로 돌아갑니다.")) return;
+    const chosen=[{key:picked}];
+    if (!window.confirm(restoreNotice(chosen)+"정말 되돌릴까요? 그 뒤에 다른 선생님이 저장한 내용도 이 시점으로 돌아갑니다.")) return;
     setBusy(entry.id);
     try {
-      const result = await restoreBackup(picked, entry);
-      if (result?.ok === false) throw new Error(result.error);
+      const {data}=await collectBackupData(restoreKeys(chosen),readStorage);
+      const count = await restoreSelection({chosen,before:data,read:()=>readBackup(picked,entry),updateGroup:updateStorageGroup,
+        confirmRosterLoss:message=>window.confirm(message)});
+      if (!count) return;
       showToast?.("되돌렸어요. 화면을 새로고침하면 반영돼요.", "success");
       refresh();
     } catch (error) { showToast?.(`되돌리지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
@@ -288,12 +296,13 @@ export default function AdminBackup({ showToast }) {
 
   return <div className="kd-bk">
     <style>{BK_CSS}</style>
+    <YearArchive inventory={() => currentInventory(true)} />
     <SnapshotRestore showToast={showToast} busy={busy} setBusy={setBusy} onRestored={refresh} />
     <div className="kd-bk-head">
       <div><b><Archive size={16} aria-hidden="true" /> 자료별 자동 백업{!keyError && keys?.length > 0 ? ` · 자료 ${keys.length}종` : ""}</b>
         <span>기존 자료를 덮어쓸 때 직전본을 보관합니다. 일반 저장은 자료별 30분에 한 번, 복원은 매번 백업합니다.</span>
         <span>최근 20개와 지난 30일간 하루 마지막 백업 1개씩을 보관합니다.</span>
-        <span>전체 내려받기는 현재 학교 업무 자료가 대상입니다. 계정·개인 일정·개인 임시본·첨부 원본 등은 제외됩니다.</span>
+        <span>전체 내려받기는 {WORK_YEAR}학년도와 공통 업무 자료가 대상입니다. 계정·개인 일정·개인 임시본·첨부 원본 등은 제외됩니다.</span>
         {report && <strong role="status">{report}</strong>}</div>
       <button type="button" data-kdn-bare onClick={downloadAll} disabled={!!busy}>{busy === "all" ? <Loader2 size={14} className="spin" /> : <Download size={14} />}지금 전체 내려받기</button>
     </div>
