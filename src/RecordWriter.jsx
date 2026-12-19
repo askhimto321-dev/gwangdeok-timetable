@@ -14,7 +14,7 @@ import { booksForAssignment } from "./lessonStamps.js";
 import { loadExamples, exampleGroupFor, examplesFor, EXAMPLE_GROUPS } from "./sehtukExamples.js";
 import { loadStandards, matchStandardSubject, resolveStandardSubject, findStandards, standardLine } from "./standards2022.js";
 import TourGuide from "./TourGuide.jsx";
-import VolunteerCheck from "./VolunteerCheck.jsx";
+import VolunteerHub from "./VolunteerHub.jsx";
 import ClubFinder from "./ClubFinder.jsx";
 import { recordWindow } from "./recordDeadlines.js";
 import { neisBytes, charCount, RECORD_AREAS, HOMEROOM_AREAS, mergeActivities, checkRecordText, issueSummary, autoFixRecordText, parsePastedRows, recordCheckRows, parseCheckSheet, matchSubjectSheetRows, recordFileDate, parseEventSheets, mergeEventItems, parseNeisRecordSheets, parseReflectionSheets, reflectionResponse, lineBreakEvents, eventInField, areaLimit, RECORD_GUIDE, splitSentences, findDuplicateSentences, buildAiPrompt, AI_FILL, AI_FILL_DEFAULT, aiFillRange, subjectFillRange } from "./recordText.js";
@@ -2140,7 +2140,7 @@ function SubmissionSchedule({ grade, semester, tab }) {
   return <div className="krw-dl">
     <div className="tt">
       {!modern && <span className="sc">{term}</span>}
-      <h2>{modern && tab === "volunteer" ? "봉사활동 대조" : "생기부 작성"}</h2>
+      <h2>{modern && tab === "volunteer" ? "봉사활동" : "생기부 작성"}</h2>
     </div>
     <Counter className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`}
       aria-label={modern ? `${term} 생기부 제출 일정 ${w.from}부터 ${w.to}까지 · ${status}` : status}
@@ -2183,7 +2183,7 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
   }, [subjectTeacher, db?.roster, db?.enrollments, grade, semester, rosterFor]);
 
   const canHomeroom = isAdmin || !!teacher?.homeroomClass;
-  const tabs = [canHomeroom && ["homeroom", "학급담임", "자율·자치 · 진로 · 행발"], ["subject", "교과담임", "반·분반별 과세특"], ["check", "점검", "엑셀로 한 번에 점검"], ["volunteer", "봉사활동", "확인서로 학생별 점검"], ["club", "동아리", "동아리 · 지도교사"], ["grade", "학년 자료", legacy ? "행사 세특 · 활동 배정 · 소감문" : "행사 세특 · 반별 확인"]].filter(Boolean);
+  const tabs = [canHomeroom && ["homeroom", "학급담임", "자율·자치 · 진로 · 행발"], ["subject", "교과담임", "반·분반별 과세특"], ["check", "점검", "엑셀로 한 번에 점검"], ["volunteer", "봉사활동", "프봉·학주프 및 확인서 점검"], ["club", "동아리", "동아리 · 지도교사"], ["grade", "학년 자료", legacy ? "행사 세특 · 활동 배정 · 소감문" : "행사 세특 · 반별 확인"]].filter(Boolean);
   // 봉사·동아리가 별도 메뉴인 화면에서는 마지막 생기부 작성 탭을 따로 기억합니다.
   const separateMenu = key => onTabChange && (key === "volunteer" || key === "club");
   const [tab, setTab] = useState(() => {
@@ -2194,6 +2194,8 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
     } catch { /* 저장소를 쓸 수 없으면 첫 탭을 엽니다. */ }
     return tabs[0][0];
   });
+  const [visitedVolunteer,setVisitedVolunteer]=useState(tab==="volunteer");
+  useEffect(()=>{ if (tab==="volunteer") setVisitedVolunteer(true); },[tab]);
   const lastWriterTab = useRef(tab);
   React.useLayoutEffect(() => {
     if (!tabRequest || tabRequest.at === usedTabRequest) return;
@@ -2231,7 +2233,7 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
   return <ReadOnlyContext.Provider value={readOnly}><div data-record-tab={tab} data-graphite={plannerSlot ? true : undefined} className={`krw${readOnly ? " is-readonly" : ""}${editing ? " krw-writing" : ""}`}>
     <style>{CSS}</style>
     {(editing || getUiMode() === "dark") && rawColors(() => <style>{recordWritingCss}</style>)}
-    {readOnly && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
+    {readOnly && tab !== "volunteer" && <p className="krw-alert" style={{ background: "#f2f6fc", color: "#2f4b7c", borderColor: "#c9d6ea" }}><Eye size={15} /> 부서 공용 계정은 생기부를 <b>조회만</b> 할 수 있어요. 고친 내용은 저장되지 않아요.</p>}
     <header className="krw-head is-top">
       <SubmissionSchedule grade={grade} semester={semester} tab={tab} />
       {!editing && plannerSlot && <span ref={plannerSlot} className="krw-tasks" />}
@@ -2250,7 +2252,7 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
       {tab === "subject" && isAdmin && !teacher && <select className="krw-teacher" value={pickedTeacherId} onChange={event => setPickedTeacherId(event.target.value)} aria-label="선생님"><option value="">선생님 고르기</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}
     </div>}
     {tab === "grade" && <GradeDataTab legacy={legacy} events={<EventAdmin year={year} grade={hrGrade} rosterFor={rosterFor} by={by} showToast={showToast} canManage={isAdmin || ["gradeHead", "admin"].includes(String(teacher?.teacherRole || ""))} />} />}
-    {tab === "volunteer" && <VolunteerCheck year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} />}
+    {(tab === "volunteer" || visitedVolunteer) && <div hidden={tab!=="volunteer"}><VolunteerHub key={[actor?.id,teacher?.id,year,isAdmin,readOnly].join(":")} year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} /></div>}
     {tab === "check" && <CheckWriter key={`${year}-${grade}-${semester}`} year={year} scopes={checkScopes} previous={lastScope.current} showToast={showToast} />}
     {tab === "club" && <div className="krw-body"><ClubFinder year={year} by={by} canEdit={!readOnly} defaultGrade={hrGrade} defaultCls={teacher?.homeroomClass || ""} showToast={showToast} /></div>}
     {tab === "homeroom" && <HomeroomWriter findHost={findHost} gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}

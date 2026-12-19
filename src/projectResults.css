@@ -1,0 +1,84 @@
+.vp .vpr {
+  min-width:0;
+  container-type:inline-size;
+  font-variant-numeric:tabular-nums;
+  color:var(--vp-ink);
+}
+.vp .vpr :is(.vpr-tabs,.vpr-bar,.vpr-search,.vpr-search label) {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  min-width:0;
+}
+.vp .vpr .vpr-bar {justify-content:space-between}
+.vp .vpr .vpr-tabs .vp-btn[aria-pressed=true] {
+  border-color:var(--vp-key);
+  color:var(--vp-key);
+  background:var(--vp-tint);
+  box-shadow:inset 0 -2px var(--vp-key);
+}
+.vp .vpr .vpr-search input[type=search] {width:min(262px,100%);min-width:0}
+.vp .vpr .vpr-search select {width:auto}
+.vp .vpr .vpr-search label {font-size:13px;cursor:pointer}
+.vp .vpr .vpr-search input[type=checkbox] {
+  width:16px;
+  height:16px;
+  min-height:0;
+  margin:0;
+  accent-color:var(--vp-key);
+}
+.vp .vpr p {margin:12px 0;line-height:1.55;word-break:keep-all}
+.vp .vpr .vpr-empty {
+  padding:32px 12px;
+  text-align:center;
+  color:var(--vp-muted);
+  border-top:1px solid var(--vp-line);
+}
+.vp .vpr .vpr-summary > table {table-layout:fixed;min-width:0;width:100%}
+.vp .vpr .vpr-summary > table > thead th:last-child {width:88px}
+.vp .vpr .vpr-summary[data-students=true] > table > thead th:nth-last-child(2) {width:18%}
+.vp .vpr :is(th,td) {text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.vp .vpr .vpr-total {font-weight:760;color:var(--vp-key);background:var(--vp-tint)}
+.vp .vpr .vpr-summary > table > tbody > tr[data-open=true] > td {background:var(--vp-tint)}
+.vp .vpr .vpr-detail {padding:16px;text-align:left;background:var(--vp-bg)}
+.vp .vpr .vpr-detail article {min-width:0}
+.vp .vpr .vpr-detail article+article {border-top:1px solid var(--vp-line);padding-top:16px}
+.vp .vpr .vpr-members {display:flex;gap:8px 16px;flex-wrap:wrap}
+.vp .vpr .vpr-detail ul {list-style-position:inside;margin:12px 0 0}
+.vp .vpr .vpr-approved {margin-bottom:12px;font-weight:700}
+.vp .vpr .vpr-detail article > p {margin:8px 0;font-size:13px}
+.vp .vpr .vpr-detail .vpr-bar {overflow-wrap:anywhere}
+.vp .vpr .vpr-detail table {background:var(--vp-paper)}
+.vp .vpr :is(.vpr-detail,.vpr-project-list) table {width:100%;min-width:540px}
+.vp .vpr :is(.vpr-detail,.vpr-project-list) :is(th,td):not(.vpr-wrap,.vpr-detail) {white-space:nowrap}
+.vp .vpr .vpr-wrap {min-width:92px;max-width:380px;white-space:pre-wrap;overflow-wrap:anywhere}
+.vp .vpr .vpr-pages {margin-top:12px}
+.vp .vpr .vpr-mini {display:none}
+
+.vp .vpr[data-compact=true] .vpr-wide {display:none}
+.vp .vpr[data-compact=true] .vpr-mini {display:block;margin-top:4px;font-size:13px;color:var(--vp-muted)}
+.vp .vpr[data-compact=true] .vpr-summary > table > thead th:last-child {width:68px}
+.vp .vpr[data-compact=true] .vpr-summary > table > thead th:nth-last-child(2),
+.vp .vpr[data-compact=true] .vpr-summary > table > thead th:nth-last-child(3) {width:16%}
+.vp .vpr[data-compact=true] .vpr-summary[data-students=false] > table > thead th:nth-child(4) {width:22%}
+.vp .vpr[data-compact=true] .vpr-summary[data-students=true] > table > thead th:nth-last-child(2) {width:22%}
+.vp .vpr[data-compact=true] .vp-tablewrap :is(th,td) {padding:8px 4px;white-space:normal}
+.vp .vpr[data-compact=true] .vp-tablewrap .vp-btn.small {padding-inline:6px;white-space:nowrap}
+.vp .vpr[data-compact=true] .vpr-detail .vp-actions {justify-content:flex-start}
+.vp .vpr[data-compact=true] :is(.vpr-detail,.vpr-project-list) table {min-width:0;table-layout:fixed}
+.vp .vpr[data-compact=true] .vpr-project-list th:last-child {width:100px}
+.vp .vpr[data-compact=true] .vpr-sessions th:last-child {width:68px}
+.vp .vpr[data-compact=true] .vpr-sessions th:nth-child(2) {width:48px}
+.vp .vpr[data-compact=true] .vpr-wrap {min-width:0;white-space:pre-wrap;padding:10px 8px}
+.vp .vpr .vpr-state {display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;margin-top:4px;color:var(--vp-muted)}
+.vp .vpr .vpr-row-actions {display:grid;gap:6px;justify-content:stretch}
+.vp .vpr .vpr-row-actions .vp-btn {min-height:36px}
+.vp .vpr .vpr-members span {overflow-wrap:anywhere}
+@container (max-width:470px) {
+  .vp .vpr .vpr-tabs {gap:4px}
+  .vp .vpr .vpr-tabs .vp-btn {padding-inline:6px;font-size:13px}
+  .vp .vpr .vpr-tabs svg {display:none}
+  .vp .vpr .vpr-search {width:100%}
+  .vp .vpr .vpr-search input[type=search] {width:100%}
+}

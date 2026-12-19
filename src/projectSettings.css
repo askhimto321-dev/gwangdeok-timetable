@@ -1,0 +1,89 @@
+.vp .vps {
+  container-type:inline-size;
+  margin:0;padding:0;border:0;min-width:0;
+  font-variant-numeric:tabular-nums;word-break:keep-all;
+}
+.vp .vps :is(.vp-card,.vp-field,.vps-picker,.vps-hours,.vp-tablewrap,select,input) {min-width:0;max-width:100%}
+.vp .vps summary,.vp .vps .vps-sub,.vp .vps .vps-filter,.vp .vps .vps-ranges,.vp .vps .vps-range,
+.vp .vps .vps-tools,.vp .vps .vps-add-person,.vp .vps .vps-people {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+}
+.vp .vps summary {list-style:none;cursor:pointer;min-height:32px;font-size:15px;font-weight:700;color:var(--vp-ink)}
+.vp .vps summary::-webkit-details-marker {display:none}
+.vp .vps summary > svg {color:var(--vp-key)}
+.vp .vps summary:hover,.vp .vps summary:focus-visible {color:var(--vp-key)}
+.vp .vps summary::after {
+  content:"";margin:0 6px 4px auto;width:7px;height:7px;flex-shrink:0;
+  border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);
+}
+.vp .vps details[open]>summary {border-bottom:1px solid var(--vp-line);padding-bottom:12px;margin-bottom:12px}
+.vp .vps details[open]>summary::after {transform:rotate(225deg);margin-top:6px}
+.vp .vps .vps-sub {justify-content:space-between;margin-bottom:12px}
+.vp .vps .vps-filter select,.vp .vps .vps-filter input {width:auto}
+.vp .vps .vps-filter {min-width:0;max-width:100%}
+.vp .vps .vps-filter input {width:210px;flex:1 1 160px}
+.vp .vps .vps-filter .vp-note {white-space:nowrap}
+.vp .vps .vps-list {max-height:348px;overflow:auto}
+.vp .vps .vps-list thead th {position:sticky;top:0;background:var(--vp-tint);z-index:1}
+.vp .vps .vps-list td {overflow-wrap:anywhere}
+.vp .vps .vps-list td:first-child {min-width:94px}
+.vp .vps .vps-list td:nth-child(2) {min-width:112px}
+.vp .vps .vps-list .vps-tools {justify-content:center;min-width:138px}
+.vp .vps .vps-edit {
+  display:grid;gap:12px;border:1px solid var(--vp-line);border-radius:10px;
+  padding:16px;margin-bottom:12px;background:var(--vp-bg);
+}
+.vp .vps .vps-fields,.vp .vps .vps-picker {
+  display:grid;gap:12px;align-items:end;grid-template-columns:repeat(4,minmax(0,1fr));
+}
+.vp .vps .vps-picker {grid-template-columns:repeat(2,minmax(0,1fr));grid-column:span 2}
+.vp .vps .vps-add-person {align-items:flex-end}
+.vp .vps .vps-add-person .vps-picker {flex:0 1 520px}
+.vp .vps .vps-people {margin-top:12px}
+.vp .vps .vps-fields :is(input,select),.vp .vps .vps-add-person :is(select,input) {width:100%}
+.vp .vps .vps-all {justify-self:start;align-self:center}
+.vp .vps .vps-hours {display:grid;gap:6px;font-size:13px}
+.vp .vps .vps-ranges {justify-content:center;gap:12px}
+.vp .vps .vps-range {gap:4px;flex-wrap:nowrap;min-width:0}
+.vp .vps .vps-pair {display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0}
+.vp .vps .vps-pair input[type=time] {min-width:0;flex:0 1 116px;width:116px;padding-inline:4px;font-size:13px;text-align:center}
+.vp .vps .vps-range .vp-btn {padding-inline:6px}
+.vp .vps .vps-range .vp-btn:hover {color:var(--vp-bad)}
+.vp .vps :is(select,input,button,summary):focus-visible {outline:2px solid var(--vp-key);outline-offset:2px}
+@container (max-width:1150px){
+  .vp .vps .vps-fields {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .vp .vps .vps-hours {grid-column:span 2}
+}
+@container (max-width:840px){
+  .vp .vps .vps-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:520px){
+  .vp .vps .vps-fields,.vp .vps .vps-picker {grid-template-columns:minmax(0,1fr)}
+  .vp .vps .vps-picker,.vp .vps .vps-hours {grid-column:auto}
+  .vp .vps .vps-edit {padding:12px}
+  .vp .vps .vps-ranges {gap:8px}
+  .vp .vps .vps-range {width:100%;justify-content:center}
+  .vp .vps .vps-pair input[type=time] {flex:1 1 108px}
+  .vp .vps .vps-filter {width:100%}
+}
+.vp .vps .vps-mobile {display:none}
+@container (max-width:720px){
+  .vp .vps .vps-manual .vps-wide {display:none}
+  .vp .vps .vps-manual th .vps-mobile {display:inline}
+  .vp .vps .vps-manual td .vps-mobile {display:block;margin-top:4px;color:var(--vp-key)}
+  .vp .vps .vps-manual .vps-tools {min-width:36px;flex-direction:column}
+  .vp .vps .vps-manual .vps-tools .vp-btn {min-width:36px;min-height:36px;padding:4px}
+  .vp .vps .vps-manual .vps-tools .vp-btn span {display:none}
+  .vp .vps .vps-manual table {table-layout:fixed}
+  .vp .vps .vps-manual :is(td,th) {padding:8px 4px}
+  .vp .vps .vps-manual th:first-child {width:34%;min-width:100px}
+  .vp .vps .vps-manual th:last-child {width:50px}
+}
+@container (max-width:440px){
+  .vp .vps .vp-tablewrap :is(td,th) {padding-inline:4px}
+  .vp .vps .vps-pair input[type=time] {font-size:13px;width:100px;flex-basis:100px;padding-inline:2px}
+}
+@container (max-width:340px){
+  .vp .vps .vps-pair {display:inline-grid;grid-template-columns:minmax(0,1fr)}
+  .vp .vps .vps-pair span {display:none}
+}
