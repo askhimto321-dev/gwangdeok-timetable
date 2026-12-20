@@ -1682,9 +1682,9 @@ function CaseSearch({rows,comparisonRows=[],desk=false,profile,favorites=[],onTo
         <td className="ac-major">{row.department}</td>
       </> : <td className="ud" title={`${row.university} ${row.department} · ${[row.region,row.field].filter(Boolean).join(" · ")}`}><b className="u">{row.university}</b><span className="d">{row.department}</span><small className="m">{[row.region,row.field].filter(Boolean).join("·")}</small></td>}
       <td className="tp" title={`${row.admissionType} · ${row.detailType||""}`}><span className="t">{row.admissionType}</span><small className="m">{row.detailType}</small></td>
-      <td className="n gr"><b className="g">{fmt(row.overallGrade)}</b>{showBand&&<span className="admission-band-badge kdn-cs-band" title={`${fit.detail} · 이 사례 전교과 내신 ${fmt(caseGrade)}`} style={{color:fit.color,background:fit.background,borderColor:fit.border}}>{fit.label}</span>}</td>
+      <td className="n gr"><b className="g">{fmt(row.overallGrade)}</b>{showBand&&<span className="admission-band-badge kdn-cs-band" data-band={fit.label} title={`${fit.detail} · 이 사례 전교과 내신 ${fmt(caseGrade)}`} style={{color:fit.color,background:fit.background,borderColor:fit.border}}>{fit.label}</span>}</td>
       <td className="n sub2">{fmt(row.universityGrade)}<span className="sl">/</span>{fmt(row.csatAverage)}</td>
-      <td className="rs"><span className="kdn-cs-result" style={resultStyle(row.finalResultDetail)}>{row.finalResultDetail}</span>{registration.label&&registration.label!=="-"&&<small className="reg" style={{color:registration.color}}>{registration.label}</small>}</td>
+      <td className="rs"><span className="kdn-cs-result" data-result={row.finalResultDetail} style={resultStyle(row.finalResultDetail)}>{row.finalResultDetail}</span>{registration.label&&registration.label!=="-"&&<small className="reg" data-registration={registration.label} style={{color:registration.color}}>{registration.label}</small>}</td>
       <td className="act">{onOpenSusiNavi&&<button type="button" data-kdn-bare className="kdn-cs-btn" onClick={()=>onOpenSusiNavi(row.university,row.department)} title="이 모집단위를 NAVI에서 분석">NAVI</button>}{onAddSupportPlan&&<button type="button" data-kdn-bare className="kdn-cs-btn is-accent" onClick={()=>onAddSupportPlan(supportPlanFromCase(row))} title="수시 지원 구성에 추가">+ 지원</button>}</td>
     </tr>;
   });

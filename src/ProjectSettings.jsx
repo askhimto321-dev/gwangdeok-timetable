@@ -122,7 +122,7 @@ function Reviewers({teachers,ids,onChange}) {
   </details>;
 }
 
-export default function ProjectSettings({data,onSave,busy,onClose,onDirty}) {
+export default function ProjectSettings({data,onSave,busy,saving=busy,onClose,onDirty}) {
   const {year,teachers,roster,events,actor}=data;
   const [rules,setRules]=useState(()=>data.rules||defaultRules());
   const [draft,setDraft]=useState(null), [error,setError]=useState("");
@@ -169,7 +169,7 @@ export default function ProjectSettings({data,onSave,busy,onClose,onDirty}) {
         <div className="vp-actions">
           <button type="button" className="vp-btn" onClick={cancel}>닫기</button>
           <button type="button" className="vp-btn primary" disabled={!changed||!!draft||!!issues.length}
-            onClick={()=>onSave(rules)}><Check size={16}/>{busy?"저장 중":"설정 저장"}</button>
+            onClick={()=>onSave(rules)}><Check size={16}/>{saving?"저장 중":"설정 저장"}</button>
         </div>
       </div>
       <div className="vps-sub">

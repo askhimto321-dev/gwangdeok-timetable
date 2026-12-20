@@ -66,3 +66,21 @@
     & .kdn-minb-sum .rv b {color:#f1ce8d!important}
   }
 }
+
+/* PC 사례 검색에서 대학·학과·지역을 분리하고 상담 연계 버튼까지 표시한다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui="dark"] body .kdn-app .admission-case-ui .kdn-cs-table.is-compact {
+    min-width:756px;
+    & col:nth-child(3) {width:14%!important}
+    & col:nth-child(4) {width:110px!important}
+    & col:nth-child(5) {width:96px!important}
+    & col:nth-child(6) {width:118px!important}
+    & :is(th,td) {padding-inline:4px!important}
+    & td:is(.ud,.tp) {white-space:normal!important}
+    & td:is(.ud,.tp) :is(.u,.d,.m,.t) {
+      display:block!important;margin-inline:0;word-break:normal!important;text-wrap:balance;overflow-wrap:anywhere
+    }
+    & td .m {font-size:13px;white-space:nowrap}
+    & td.act .kdn-cs-btn {padding-inline:6px;font-size:13px}
+  }
+}

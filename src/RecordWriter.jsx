@@ -1,3 +1,4 @@
+import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts } from "./recordEdit.js";
 import LoadState from "./LoadState.jsx";
 // 생기부 작성: 학급담임(자율·자치 / 진로 / 행발)과 교과담임(반·분반별 과세특, 수행평가 활동별 → 총합본).
 // 저장은 학생·칸 하나씩 서버 기록에 합쳐 넣어(동시에 여러 선생님이 써도 서로 덮어쓰지 않게) 하고,
@@ -9,7 +10,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
 const ReadOnlyContext = createContext(false);
 import { ChevronDown, Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
-import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
+import { readStorage, updateStorage, watchStorage, uploadClassroomAttachment } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import { loadExamples, exampleGroupFor, examplesFor, EXAMPLE_GROUPS } from "./sehtukExamples.js";
@@ -30,7 +31,10 @@ const emptyDoc = () => ({ students: {}, activities: [] });
 const nowIso = () => new Date().toISOString();
 const uid = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-function readDraft(key) { try { return JSON.parse(localStorage.getItem(DRAFT_PREFIX + key) || "{}") || {}; } catch { return {}; } }
+function readDraft(key) {
+  try { return JSON.parse(localStorage.getItem(DRAFT_PREFIX + key) || "{}") || {}; }
+  catch { return {}; }
+}
 function writeDraft(key, pending) {
   try {
     if (Object.keys(pending).length) localStorage.setItem(DRAFT_PREFIX + key, JSON.stringify(pending));
@@ -38,34 +42,45 @@ function writeDraft(key, pending) {
     return true;
   } catch { return false; }
 }
-// path: "s|학번|칸" (학급담임 칸 또는 교과 활동 id) · "acts" (활동 목록 전체)
-function applyPending(doc, pending, by) {
-  const next = { ...(doc || emptyDoc()), students: { ...(doc?.students || {}) } };
-  Object.entries(pending).forEach(([path, entry]) => {
-    // 활동 목록: 내 목록에 없는 서버 쪽 활동(다른 선생님이 방금 추가)은 뒤에 붙여 둡니다. 활동은 지우지 않고 숨기기만 해요.
-    if (path === "acts" || path === "files") { const field = path === "acts" ? "activities" : "files"; const ids = new Set(entry.value.map(item => item.id)); next[field] = [...entry.value, ...(doc?.[field] || []).filter(item => !ids.has(item.id))]; return; }
-    const [, sid, field] = path.split("|");
-    const prev = next.students[sid] || {};
-    next.students[sid] = { ...prev, [field]: { t: entry.value, at: entry.at, by } };
-  });
-  next.updatedAt = nowIso();
-  return next;
+
+// 저장된 칸 중 이번 요청의 초안만 비운다. 다른 탭의 미전송분은 유지한다.
+function syncDraft(session, previous) {
+  const stored = readDraft(session.draftKey);
+  for (const [path, entry] of Object.entries(previous)) {
+    if (JSON.stringify(stored[path]) === JSON.stringify(entry)) delete stored[path];
+  }
+  for (const [path, entry] of Object.entries(session.pending)) {
+    if (previous[path] !== entry || !stored[path]) stored[path] = entry;
+  }
+  return writeDraft(session.draftKey, stored);
 }
 
-// 문서 하나(반 하나 또는 분반 하나)를 읽고, 고친 칸만 모아 저장합니다.
 const recordWrites = new Map();
-function useRecordDoc(key, by) {
+function useRecordDoc(key, by, owner) {
   const readOnly = useContext(ReadOnlyContext);
   const [doc, setDoc] = useState(null);
   const [pending, setPending] = useState({});
-  const [status, setStatus] = useState("idle"); // idle | loading | saving | saved | error
+  const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState("");
+  const [conflicts, setConflicts] = useState([]);
   const [attempt,retry] = React.useReducer(n=>n+1,0);
-  // 반을 옮겨도 이전 요청과 재시도 타이머는 그 반에서만 동작합니다.
-  const session = useMemo(() => ({ active:false, pending:{}, timer:null, flight:null, latest:null }), [key, readOnly]);
+  // 반 또는 작성자를 바꿔도 이전 요청은 해당 문서와 작성자의 초안만 처리한다.
+  const session = useMemo(() => ({
+    active:false, pending:{}, timer:null, flight:null, latest:null, conflicts:[],
+    draftKey: key + ":writer:" + encodeURIComponent(owner || by),
+  }), [key, readOnly, by, owner]);
+  const review = useCallback(current => {
+    session.latest = current;
+    session.conflicts = recordConflicts(current, session.pending);
+    if (session.active) {
+      setDoc(current); setConflicts(session.conflicts); setSavedAt("");
+      if (session.conflicts.length) setStatus("conflict");
+    }
+    return session.conflicts.length > 0;
+  }, [session]);
   const save = useCallback(() => {
-    if (!key || readOnly) return Promise.resolve(false);
+    if (!key || readOnly || !session.latest || session.conflicts.length) return Promise.resolve(false);
     if (session.flight) return session.flight;
     if (!Object.keys(session.pending).length) return Promise.resolve(true);
     window.clearTimeout(session.timer);
@@ -73,28 +88,37 @@ function useRecordDoc(key, by) {
       while (Object.keys(session.pending).length) {
         const snapshot = session.pending;
         if (session.active) setStatus("saving");
-        let result;
-        try { result = await updateStorage(key, emptyDoc(), current => applyPending(current, snapshot, by)); }
-        catch (err) { result = { ok:false, error:err?.message }; }
+        let result, conflictDoc;
+        try {
+          result = await updateStorage(key, emptyDoc(), current => {
+            try { return applyPending(current, snapshot, by); }
+            catch (err) {
+              if (err.recordConflict) conflictDoc = current;
+              throw err;
+            }
+          }, { requireLoaded:true });
+        } catch (err) { result = { ok:false, error:err?.message }; }
         if (!result?.ok) {
+          window.clearTimeout(session.timer);
+          if (conflictDoc) {
+            // 트랜잭션이 다시 실행돼도 마지막으로 읽은 시점까지 확인한다.
+            if (review(conflictDoc)) return false;
+            continue;
+          }
           if (session.active) {
             setStatus("error"); setError(result?.error || "저장하지 못했어요.");
-            window.clearTimeout(session.timer);
             session.timer = window.setTimeout(save, 10000);
           }
           return false;
         }
-        // 같은 밀리초에 다시 입력한 경우도 구분합니다. 다른 탭이 쓴 새 초안은 지우지 않습니다.
-        const left = Object.fromEntries(Object.entries(session.pending).filter(([path, entry]) => snapshot[path] !== entry));
-        const stored = readDraft(key);
-        for (const [path, entry] of Object.entries(snapshot)) {
-          if (stored[path]?.at === entry.at && JSON.stringify(stored[path].value) === JSON.stringify(entry.value)) delete stored[path];
-        }
-        writeDraft(key, stored);
-        session.pending = left;
+        const previous = session.pending;
+        session.pending = remainingDrafts(previous, snapshot);
+        const stored = syncDraft(session, previous);
         session.latest = result.value;
         if (session.active) {
-          setPending(left); setDoc(result.value); setError(""); setSavedAt(nowIso()); setStatus("saved");
+          setPending(session.pending); setDoc(result.value);
+          setError(stored ? "" : "이 브라우저의 임시본을 정리하지 못했습니다.");
+          setSavedAt(nowIso()); setStatus("saved");
         }
       }
       return true;
@@ -105,22 +129,30 @@ function useRecordDoc(key, by) {
     });
     recordWrites.set(key, session.flight);
     return session.flight;
-  }, [key, by, readOnly, session]);
+  }, [key, by, readOnly, session, review]);
 
   useEffect(() => {
     let alive = true;
     session.active = true;
-    setDoc(null); setPending({}); setStatus(key ? "loading" : "idle"); setError(""); setSavedAt("");
+    setDoc(null); setPending({}); setConflicts([]); setStatus(key ? "loading" : "idle"); setError(""); setSavedAt("");
     if (!key) return () => { session.active = false; };
-    // 같은 반을 즉시 다시 열면 떠날 때 시작한 저장이 끝난 뒤 최신 글을 읽습니다.
     async function load() {
       await recordWrites.get(key);
       if (!alive) return;
       const value = await readStorage(key, emptyDoc(), {throwOnError:true});
       if (!alive) return;
-      session.latest = value && typeof value === "object" ? value : emptyDoc();
-      session.pending = readOnly ? {} : readDraft(key);
-      setDoc(session.latest); setPending(session.pending);
+      const latest = value && typeof value === "object" ? value : emptyDoc();
+      session.pending = readOnly ? {} : readDraft(session.draftKey);
+      if (!readOnly && !Object.keys(session.pending).length) {
+        // 이전 버전의 기준값 없는 초안은 최신본을 덮지 않고 비교 대상으로 연다.
+        const legacy = readDraft(key);
+        if (Object.keys(legacy).length) {
+          session.pending = legacy;
+          if (writeDraft(session.draftKey, legacy)) writeDraft(key, {});
+        }
+      }
+      setPending(session.pending);
+      if (review(latest)) return;
       if (Object.keys(session.pending).length) {
         setStatus("dirty"); session.timer = window.setTimeout(save, 300);
       } else setStatus("idle");
@@ -130,19 +162,40 @@ function useRecordDoc(key, by) {
       alive = false; session.active = false; window.clearTimeout(session.timer);
       if (Object.keys(session.pending).length) save();
     };
-  }, [key, readOnly, save, session, attempt]);
+  }, [key, readOnly, save, session, attempt, review]);
 
-  const edit = useCallback((path, value) => {
+  // 저장 대기 중에는 화면 기준본을 교체하지 않는다. 저장이 끝나면 구독을
+  // 다시 시작해 요청 중 다른 학생에게 반영된 최신 변경까지 가져온다.
+  const watching = !!key && !!doc && !Object.keys(pending).length;
+  useEffect(() => {
+    if (!watching || !session.latest) return;
+    return watchStorage(key, emptyDoc(), latest => {
+      if (!session.active || session.flight || Object.keys(session.pending).length || !latest) return;
+      session.latest = latest;
+      setDoc(latest);
+    });
+  }, [key, watching, session, savedAt]);
+
+  const queue = useCallback((path, value, base, immediate) => {
     if (readOnly || !key || !session.active || !session.latest) return;
-    const next = { ...session.pending, [path]: { value, at: nowIso() } };
-    session.pending = next; setPending(next);
-    if (!writeDraft(key, next)) setError("브라우저에 임시 보관하지 못했습니다. 저장 완료를 확인한 뒤 이동하세요.");
-    setStatus("dirty");
+    const previous = session.pending;
+    session.pending = { ...previous, [path]: { value, at: nowIso(), base } };
+    setPending(session.pending);
+    setError(syncDraft(session, previous) ? "" : "브라우저에 임시 보관하지 못했습니다. 저장 완료를 확인한 뒤 이동하세요.");
     window.clearTimeout(session.timer);
-    session.timer = window.setTimeout(save, SAVE_DELAY_MS);
-  }, [key, readOnly, session, save]);
-
-  const backupDoc = useCallback(() => Object.keys(session.pending).length ? applyPending(session.latest, session.pending, by) : session.latest, [session, by]);
+    if (session.conflicts.length && review(session.latest)) return;
+    setStatus("dirty");
+    if (immediate) save();
+    else session.timer = window.setTimeout(save, SAVE_DELAY_MS);
+  }, [key, readOnly, session, save, review]);
+  const edit = useCallback((path, value) => {
+    const previous = session.pending[path];
+    queue(path, value, previous ? previous.base : recordValue(session.latest, path), false);
+  }, [session, queue]);
+  const resolve = (item, value) => {
+    if (session.conflicts.includes(item)) queue(item.path, value, item.base, true);
+  };
+  const backupDoc = useCallback(() => Object.keys(session.pending).length ? applyPending(session.latest, session.pending, by, { preview:true }) : session.latest, [session, by]);
   const textOf = useCallback((sid, field) => {
     const path = `s|${sid}|${field}`;
     if (pending[path]) return pending[path].value;
@@ -152,20 +205,78 @@ function useRecordDoc(key, by) {
   const activities = pending.acts ? pending.acts.value : (doc?.activities || []);
   const files = pending.files ? pending.files.value : (doc?.files || []);
 
-  // 창을 닫기 전 저장 안 된 글이 있으면 묻습니다.
   useEffect(() => {
     const onLeave = event => { if (Object.keys(session.pending).length) { save(); event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [save, session]);
 
-  return { doc, backupDoc, retry, loaded: doc != null && !!session.latest, pending, status, error, savedAt, save, edit, textOf, metaOf, activities, files };
+  const canOutput = () => !!session.latest && !Object.keys(session.pending).length && !session.flight;
+  return { doc, backupDoc, retry, loaded:doc != null && !!session.latest, pending, status, error, savedAt, conflicts, resolve, canOutput, save, edit, textOf, metaOf, activities, files };
+}
+
+function RecordCompare({ rec, students }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(null);
+  const dialog = useRef(null);
+  const item = rec.conflicts[0];
+  useEffect(() => {
+    if (!item || !open) return;
+    const box = dialog.current;
+    box.showModal();
+    return () => box.close();
+  }, [open, item]);
+  if (!item) return null;
+  const [, sid, field] = item.path.split("|");
+  const student = students.find(s => s.sid === sid);
+  const area = RECORD_AREAS[field]?.label || rec.activities.find(a => a.id === field)?.name;
+  const label = item.path === "acts" ? "수행평가 활동 목록" : item.path === "files" ? "활동지 목록"
+    : [sid === "__cfg" ? "반 공통" : sid, student?.name, area || (field === "hope" ? "진로 희망" : field)].filter(Boolean).join(" · ");
+  const isText = !!area || field === "hope" || field?.startsWith("memo_");
+  const final = typed ?? item.local;
+  const show = value => Array.isArray(value)
+    ? value.map((v, i) => [i + 1, v.name, v.removed && "(숨김)", v.stdSub, v.std?.join(", ")].filter(Boolean).join(" ")).join("\n")
+    : value;
+  const accept = value => {
+    setTyped(null);
+    // 다음 칸도 확인해야 하는 경우 같은 창에서 계속 검토한다.
+    if (rec.conflicts.length === 1) setOpen(false);
+    rec.resolve(item, value);
+  };
+  return <div className="krw-conflict">
+    <div role="alert"><AlertTriangle size={17}/><b>저장 보류 {rec.conflicts.length}건</b><span>{label}</span></div>
+    <button type="button" className="krw-btn sec" data-kdn-bare onClick={() => setOpen(true)}>변경 내용 비교</button>
+    {open && <dialog ref={dialog} aria-label="생기부 변경 내용 비교" onCancel={() => setOpen(false)}
+      onKeyDown={event => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") event.preventDefault();
+        event.stopPropagation();
+      }}>
+      <h2>변경 내용 비교</h2>
+      <p><b>{label}</b>　{item.legacy ? "이전 초안의 작성 기준을 확인할 수 없습니다." : "작성 중에 학교 기록이 변경됐습니다."}</p>
+      <div className="krw-conflict-pair">
+        {[[item.local, "내 초안"], [item.shared, "학교 기록"]].map(([value, title]) => <section key={title}>
+          <b>{title}</b><p>{show(value) || "(빈칸)"}</p>
+          <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => isText ? setTyped(value) : accept(value)}>{title} 사용</button>
+        </section>)}
+      </div>
+      {isText && <>
+        <div><b>저장할 글</b><span>{neisBytes(final).toLocaleString()} byte</span>
+          <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setTyped([item.local, item.shared].filter(Boolean).join("\n"))}>두 글 합치기</button></div>
+        <textarea aria-label="저장할 글" rows={4} value={final} onChange={e => setTyped(e.target.value)} />
+      </>}
+      <footer>
+        <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setOpen(false)}>나중에 확인</button>
+        {isText && <button type="button" data-kdn-bare className="krw-btn pri" onClick={() => accept(final)}>{rec.conflicts.length > 1 ? "선택 후 다음" : "최종본 저장"}</button>}
+      </footer>
+    </dialog>}
+  </div>;
 }
 
 function SaveBadge({ rec }) {
   const count = Object.keys(rec.pending).length;
   if (rec.status === "loading") return <span className="krw-save is-load"><Loader2 size={14} className="spin" /> 불러오는 중</span>;
   if (rec.status === "saving") return <span className="krw-save is-busy"><Loader2 size={14} className="spin" /> 저장 중</span>;
+  if (rec.status === "conflict") return <span className="krw-save is-err"><AlertTriangle size={14}/> 저장 보류</span>;
   if (rec.status === "error") return <span className="krw-save is-err" title={rec.error}><CloudOff size={14} /> {count ? `저장 안 됨 ${count}칸` : rec.loaded ? "저장 확인 필요" : "조회 실패"}</span>;
   if (count) return <span className="krw-save is-dirty"><Save size={14} /> 곧 저장 <span className="krw-dirty-count">({count}칸)</span></span>;
   if (rec.savedAt) {
@@ -1109,7 +1220,7 @@ function StudentList({ collapsible = false, rosterHost = null, items, current, o
   return <>
     {rosterHost ? createPortal(picker, rosterHost) : picker}
     <nav id={listId} data-folded={rosterHost && !expanded ? true : undefined} className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
-    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b></span> : <span>{statusLabel}</span>}</div></div> : search}
+    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b><b className="krw-flag-label" title="기재요령 점검 · 미확인 행사">확인</b></span> : <span>{statusLabel}</span>}</div></div> : search}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare aria-current={s.sid === current || undefined} className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => pick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm" data-long={String(s.name || "").length > 9 || undefined}>{s.name}</span>
       {lightNew ? <span className="krw-status">{renderRight(s)}</span> : renderRight(s)}
@@ -1554,7 +1665,7 @@ function groupReflections(list = []) {
     best.forEach((value, key) => { const sid = key.split("::")[0]; if (!out.has(sid)) out.set(sid, []); out.get(sid).push(value); });
     return out;
 }
-function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, view, setView, check, showToast, onScope, gradeReflections = [] }) {
+function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor, by, view, setView, check, showToast, onScope, gradeReflections = [] }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const lim = key => areaLimit(key, grade); // 2026학년도 3학년은 예전 한도
   const [cls, setCls] = useState(() => classOptions[0] || "");
@@ -1562,7 +1673,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
   const students = useMemo(() => Object.entries(rosterFor(grade) || {}).filter(([, info]) => String(info?.class) === String(cls)).map(([sid, info]) => ({ sid, name: info?.name || "", number: Number(info?.number) || Number(String(sid).slice(-2)) })).sort((a, b) => a.number - b.number), [rosterFor, grade, cls]);
   const compact = writingDesk;
   const storageKey = cls ? hrKey(year, grade, cls) : "";
-  const rec = useRecordDoc(storageKey, by);
+  const rec = useRecordDoc(storageKey, by, owner);
   useEffect(() => {
     onScope(rec.loaded ? { storageKey, snapshot: rec.backupDoc } : null);
   }, [onScope, rec.loaded, storageKey, rec.backupDoc]);
@@ -1653,6 +1764,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
 
   const blocksFor = list => list.map(s => ({ no: `${s.number}번`, name: s.name, sub: s.sid, parts: HOMEROOM_AREAS.map(key => { const text = rec.textOf(s.sid, key); return { label: RECORD_AREAS[key].label, text, bytes: neisBytes(text), limit: lim(key), issues: issueLine(text, okOf(s.sid)) }; }) }));
   const output = (scope, kind) => {
+    if (!rec.canOutput()) return showToast?.("기록을 불러오고 저장을 마친 뒤 출력하세요.", "error");
     const list = scope === "student" ? (current ? [current] : []) : students;
     if (!list.length) return showToast?.("출력할 학생이 없어요.", "error");
     const title = `${grade}학년 ${cls}반 학급담임 생기부`;
@@ -1672,7 +1784,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
       <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>
-      <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
+      <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving" || rec.status === "conflict"}><Save size={15} /> 지금 저장</button>
       <PrintMenu onPick={output} scopes={[["student", "지금 학생"], ["class", `${cls}반 전체`]]} />
       <RecordTools>
         <button type="button" data-kdn-bare className="krw-btn" data-tour="rw-evbtn" onClick={() => setEvOpen(true)} title="부서별 행사 특기사항 취합 파일 올리기 · 반 확인 현황"><CalendarCheck size={15} /><span className="lb">행사</span>{classEvents > 0 && <em className="krw-cnt">{students.filter(test.event).length || "✓"}</em>}</button>
@@ -1683,6 +1795,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
       </RecordTools>
       </WriterActions>
     </div>
+    {rec.loaded && rec.conflicts.length > 0 && <RecordCompare rec={rec} students={students}/>}
     {rec.loaded && rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner host={findHost} dups={dups} onOpen={() => setDupOpen(true)} />}
     {dupOpen && <DuplicateModal title={`${cls}반`} dups={dups} onPick={pickDup} onClose={() => setDupOpen(false)} />}
@@ -1812,6 +1925,7 @@ function SubjectReflectionModal({ year, book, books, acts, rec, by, showToast, o
         const doc = cur && typeof cur === "object" ? cur : emptyDoc(); const pending = {}; const at = nowIso();
         rows.forEach(it => { pending[`s|${it.to}|refl`] = { value: build(doc.students?.[it.to]?.refl?.t, it), at }; });
         pending["s|__cfg|reflsrc"] = { value: srcList(doc.students?.__cfg?.reflsrc?.t, rows.length), at };
+        for (const path of Object.keys(pending)) pending[path].base = recordValue(doc, path);
         return applyPending(doc, pending, by);
       });
       if (!result?.ok) failed += 1;
@@ -1935,7 +2049,7 @@ function SubjectEntries({ acts, texts, folds, limit, rec, sid, check, ok, onOk, 
   </>;
 }
 
-function SubjectWriter({ findHost, year, books, by, view, setView, check, showToast, grade = "", semester = "", onScope }) {
+function SubjectWriter({ owner, findHost, year, books, by, view, setView, check, showToast, grade = "", semester = "", onScope }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const [clearOpen, setClearOpen] = useState(false);
   const [xlOpen, setXlOpen] = useState(false);
@@ -1943,7 +2057,7 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
   useEffect(() => { if (!books.some(book => book.id === bookId)) setBookId(books[0]?.id || ""); }, [books.map(b => b.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const book = books.find(item => item.id === bookId);
   const storageKey = book ? sjKey(year, book.id) : "";
-  const rec = useRecordDoc(storageKey, by);
+  const rec = useRecordDoc(storageKey, by, owner);
   useEffect(() => {
     onScope(rec.loaded ? { storageKey, snapshot: rec.backupDoc } : null);
   }, [onScope, rec.loaded, storageKey, rec.backupDoc]);
@@ -2042,17 +2156,23 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
   const [busy, setBusy] = useState(false);
   const output = async (scope, kind) => {
     if (!book) return;
+    if (!rec.canOutput()) return showToast?.("기록을 불러오고 저장을 마친 뒤 출력하세요.", "error");
     let targets = [];
     if (scope === "student") targets = current ? [{ b: book, rd: rec, list: [current] }] : [];
     else if (scope === "class") targets = [{ b: book, rd: rec, list: students }];
     else {
       setBusy(true);
-      targets = await Promise.all(books.map(async b => {
-        if (b.id === book.id) return { b, rd: rec, list: b.students };
-        const doc = await readStorage(sjKey(year, b.id), emptyDoc()).catch(() => emptyDoc());
-        return { b, rd: { activities: doc?.activities || [], textOf: (s, f) => doc?.students?.[s]?.[f]?.t || "" }, list: b.students };
-      }));
-      setBusy(false);
+      try {
+        targets = await loadRecordBooks(books, async b => {
+          const key = sjKey(year, b.id);
+          await recordWrites.get(key);
+          if (Object.keys(readDraft(key + ":writer:" + encodeURIComponent(owner || by))).length) throw new Error("저장 보류");
+          return readStorage(key, emptyDoc(), { throwOnError:true });
+        });
+      } catch (error) {
+        showToast?.(error.message, "error");
+        return;
+      } finally { setBusy(false); }
     }
     if (!targets.some(t => t.list.length)) return showToast?.("출력할 학생이 없어요.", "error");
     const title = `${book.subject} 과목별 세부능력 및 특기사항`;
@@ -2074,7 +2194,7 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
       <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>
-      <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
+      <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving" || rec.status === "conflict"}><Save size={15} /> 지금 저장</button>
       <PrintMenu busy={busy} onPick={output} scopes={[["student", "지금 학생"], ["class", `${book?.label || "이 반"} 전체`], ["all", "담당 반 전체"]]} />
       <RecordTools>
         <button type="button" data-kdn-bare className="krw-btn sec" onClick={() => setDupOpen(true)} title="같은 문장 점검: 여러 학생에게 똑같이 들어간 문장 찾기"><Search size={15} /><span className="lb">같은 문장</span></button>
@@ -2086,6 +2206,7 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
       {xlOpen && <SubjectExcelModal acts={acts} students={students} rec={rec} book={book} fileLabel={`${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setXlOpen(false)} />}
       {clearOpen && <ClearModal fields={acts.map(act => ({ key: act.id, label: act.name }))} students={students} current={view === "student" ? current : null} rec={rec} title={book?.label || "이 반"} backupName={`과세특_${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setClearOpen(false)} />}
     </div>
+    {rec.loaded && rec.conflicts.length > 0 && <RecordCompare rec={rec} students={students}/>}
     {rec.loaded && rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner host={findHost} dups={dups} onOpen={() => setDupOpen(true)} />}
     {dupOpen && <DuplicateModal title={`${book?.subject} ${book?.label}`} dups={dups} onPick={setSid} onClose={() => setDupOpen(false)} />}
@@ -2462,9 +2583,9 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
     {(tab === "volunteer" || visitedVolunteer) && <div hidden={tab!=="volunteer"}><VolunteerHub tabRequest={tabRequest} isAdmin={isAdmin && !readOnly} key={[actor?.id,teacher?.id,year,isAdmin,readOnly].join(":")} year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} /></div>}
     {tab === "check" && <CheckWriter key={`${year}-${grade}-${semester}`} year={year} scopes={checkScopes} previous={lastScope.current} showToast={showToast} />}
     {tab === "club" && <div className="krw-body"><ClubFinder year={year} by={by} canEdit={!readOnly} defaultGrade={hrGrade} defaultCls={teacher?.homeroomClass || ""} showToast={showToast} /></div>}
-    {tab === "homeroom" && <HomeroomWriter findHost={findHost} gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
+    {tab === "homeroom" && <HomeroomWriter owner={actor?.id || teacher?.id} findHost={findHost} gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
     {tab === "subject" && (isAdmin && !teacher && !subjectTeacher ? <div className="krw-empty"><Users size={20} /><b>세특을 볼 선생님을 골라 주세요.</b></div>
-      : <SubjectWriter findHost={findHost} onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
+      : <SubjectWriter owner={actor?.id || teacher?.id} findHost={findHost} onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
 
   </div></ReadOnlyContext.Provider>;
 }
@@ -2506,6 +2627,20 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-views button{color:#3d4048}.krw-views button:hover{background:var(--kdn-surface-2,#f3f2ef)}.krw-views button[aria-pressed="true"]{background:#17181d;color:#fff;box-shadow:0 2px 8px rgba(20,24,33,.2)}
 .krw-check{border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff)}.krw-check.is-on{border-color:color-mix(in srgb,#16a34a 40%,transparent);color:#15803d;background:color-mix(in srgb,#16a34a 8%,var(--kdn-surface,#fff))}
 .krw-teacher,.krw-bar select,.krw-acts select{min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:14px;font-weight:700;max-width:100%}
+.krw .krw-conflict{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:9px;background:var(--rw-alert,#fff0d5);color:var(--rw-warn,#784315);padding:8px 14px;font-size:15px}
+.krw .krw-conflict div,.krw .krw-conflict footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.krw .krw-conflict>div>span{overflow-wrap:anywhere}
+.krw .krw-conflict button{flex:none}
+.krw .krw-conflict dialog{box-sizing:border-box;width:min(870px,92vw);max-height:90vh;padding:24px;background:var(--rw-paper,#fff);color:var(--rw-ink,#142c3e);border-radius:14px;border:1px solid var(--rw-edge,#bfced5);font:inherit;text-align:left}
+.krw .krw-conflict dialog::backdrop{background:#10273866}
+.krw .krw-conflict dialog h2{font-size:22px;margin:0 0 8px}
+.krw .krw-conflict dialog p{margin:6px 0 14px;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
+.krw .krw-conflict .krw-conflict-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;margin-bottom:18px}
+.krw .krw-conflict section{padding:15px;background:var(--rw-soft,#f4f7fa);border-radius:10px;display:flex;flex-direction:column;align-items:flex-start}
+.krw .krw-conflict section+section{background:var(--rw-pale,#e0f3ec)}
+.krw .krw-conflict section p{flex:1;max-height:25vh;overflow:auto;width:100%}
+.krw .krw-conflict dialog textarea{box-sizing:border-box;padding:12px 14px;color:inherit;background:var(--rw-field,#fff);border:1px solid var(--rw-dim,#516877);border-radius:8px;width:100%;margin-top:8px;font:inherit;line-height:1.65}
+.krw .krw-conflict footer{justify-content:flex-end;margin-top:14px}
 .krw-body{display:grid;gap:12px}
 .krw-operations,.krw-saved-state{display:contents}
 .krw-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:color-mix(in srgb,var(--kdn-surface,#fff) 94%,transparent);backdrop-filter:blur(8px);border:1px solid var(--kdn-line,#e7e5e0);box-shadow:0 6px 18px rgba(20,24,33,.05)}
@@ -2903,6 +3038,7 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw-chk-status{font-size:14px;color:var(--kdn-ink-soft);overflow-wrap:anywhere}
 .krw .krw-chk .krw-chk-table tbody th.nm{top:auto;z-index:1;overflow-wrap:anywhere}
 .krw .krw-chk .krw-chk-table col.c-nm{width:100px}
+
 .krw .krw-chk .krw-chk-table .cellft{flex-wrap:wrap}
 .krw .krw-chk .krw-chk-table td p,.krw .krw-chk-card .txt{overflow-wrap:anywhere}
 .krw .krw-chk .krw-chk-view button{border:1px solid var(--kdn-line)}

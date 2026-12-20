@@ -1,0 +1,135 @@
+/* 기본 테마와 독립된 대비 설정. 화면용 시트에만 포함한다. */
+html[data-kd-ui] .kdn-mode-wrap .kd-contrast-switch button {
+  display:flex;align-items:center;gap:5px;justify-content:center;min-height:34px;font-size:14px
+}
+html[data-kd-ui] .kdn-mode-wrap .kd-contrast-switch button[aria-pressed=true] {
+  background:#075846!important;color:white!important
+}
+html[data-kd-ui="dark"] .kdn-mode-wrap .kd-contrast-switch button[aria-pressed=true] {
+  background:#9fe9d7!important;color:#102b25!important
+}
+html[data-kd-ui] {
+  --kd-field-line:#768792;--kd-focus:#075f50;--kd-failure:#9b2035;
+}
+html[data-kd-ui="dark"] {--kd-field-line:#8197a3;--kd-focus:#94ebd0;--kd-failure:#ffb5bd}
+html[data-kd-ui][data-kd-contrast="high"] {
+  --kd-field-line:#425d71;--kd-focus:#004538;
+  --kdn-muted:#34485b;--kdn-line:#899aa9;--kdn-ink:#091829;--kdn-ink-soft:#22364a;
+  --kdn-accent-text:#004539;--kdn-accent-soft:#dff4ec;
+}
+html[data-kd-ui="dark"][data-kd-contrast="high"] {
+  --kd-field-line:#adbfca;--kd-focus:#a5f7e1;
+  --kdn-muted:#d3e2ea;--kdn-line:#6c838f;--kdn-ink:#fff;--kdn-ink-soft:#ebf6fb;
+  --kdn-accent-text:#adf7e5;--kdn-accent-soft:#163f36;
+}
+html[data-kd-ui] .kdn-app :is(.vp,.krw-pane,.krw-list,.krw-search,.kpa-st,.kpa-wrap,.kdn-mode-wrap,.kdn-cmdk-input,.kdr-rail) :is(input[type="search"],textarea,select,input[placeholder]):not(:disabled,:focus,[readonly]),
+html[data-kd-ui] .kdn-app input:is([placeholder*="검색"],[placeholder*="찾기"]):not(:disabled,:focus) {
+  border-color:var(--kd-field-line)!important
+}
+html[data-kd-ui][data-kd-contrast="high"] .kdn-app :is(input:not([type="radio"],[type="checkbox"],[type="color"]),textarea,select):not(:disabled,:focus,[readonly]){
+  border-color:var(--kd-field-line)!important
+}
+html[data-kd-ui][data-kd-contrast="high"] .kdn-app :is(input,textarea,select,button,summary):focus-visible{
+  outline:2px solid var(--kd-focus)!important;outline-offset:2px
+}
+html[data-kd-ui] .kdn-brand-home>span:last-child {position:relative}
+html[data-kd-ui] .kdn-brand-home .kd-save-indicator {
+  position:absolute;bottom:0;left:0;color:var(--kdn-ink);font-size:13px;line-height:18px;font-weight:800;white-space:nowrap
+}
+html[data-kd-ui] .kdn-brand-home .kd-save-indicator[data-failed=true]{color:var(--kd-failure)!important}
+html[data-kd-ui] .kd-save-indicator:not(:empty)~:is(.kdn-nav-clock,.kdn-brand-sub){visibility:hidden}
+@media(min-width:1025px){
+  html[data-kd-ui="dark"] .vp-office .vp-editor .vp-commit {padding-right:58px}
+}
+
+/* 담당·검토 업무의 첫 화면. 편집 단계는 프로젝트를 열었을 때만 보인다. */
+html[data-kd-ui] .vp-office{
+  --vpd-alt:#f7fafb;--vpd-heading:#eaf0f4;--vpd-blue:#1d548c;--vpd-sky:#e8f1fc;
+  --vp-key:#075f50;--vp-warn:#814309;--vp-bad:#9b2739;
+  --vp-pad:clamp(16px,1.5vw,26px);border-radius:14px;
+}
+html[data-kd-ui="dark"] .vp-office{
+  --vpd-alt:#212f38;--vpd-heading:#2a404d;--vpd-blue:#b6d7ff;--vpd-sky:#1f3a56;
+  --vp-paper:#19272f;--vp-ink:#f3f9fc;--vp-muted:#c2d2db;--vp-key:#93e8cf;--vp-warn:#ffdb98;--vp-bad:#ffb2ba;
+}
+html[data-kd-ui]:not([data-kd-ui="dark"])[data-kd-contrast="high"] .vp-office {
+  --vpd-heading:#d7e3ed;--vpd-alt:#eef4f7;--vp-ink:#07192b;--vp-muted:#243a50;--vp-line:#869da9;--vp-key:#004038;--vp-warn:#633402;
+}
+html[data-kd-ui="dark"][data-kd-contrast="high"] .vp-office{
+  --vpd-heading:#304a5b;--vp-paper:#0f1a22;--vp-ink:#fff;--vp-muted:#e4f0fc;--vp-line:#748f9f;--vp-key:#a2ffe1;--vp-warn:#ffe099;
+}
+html[data-kd-ui] .vp-office .vp-panel .vp-band {background:var(--vp-paper);border-radius:14px 14px 0 0;padding-block:9px}
+html[data-kd-ui] .vp-office .vp-panel .vp-path {gap:18px;background:var(--vp-bg)}
+html[data-kd-ui] .vp-office .vp-panel .vpd-back {min-height:32px;padding:4px 10px;flex-shrink:0}
+html[data-kd-ui] .vp-office .vp-steps button[aria-current=step] {background:var(--vp-tint);border-radius:0}
+html[data-kd-ui] .vp-office .vp-search{border-color:var(--kd-field-line)}
+html[data-kd-ui] .vp-office .vp-btn.primary:not(:disabled){background:#066654;color:#fff;border-color:#066654}
+html[data-kd-ui="dark"] .vp-office .vp-btn.primary:not(:disabled){background:var(--vp-key);color:#082f26;border-color:var(--vp-key)}
+html[data-kd-ui] .vp-office .vp-btn.primary:hover:not(:disabled){filter:brightness(.92)}
+html[data-kd-ui] .vp-office .vpd {padding:0 var(--vp-pad) 16px;line-height:1.4;text-align:left}
+html[data-kd-ui] .vpd :is(.vpd-title,.vpd-count,.vpd-buttons,.vpd-filters,.vpd-query,.vpd-tabs,.vpd-query label,.vpd-status,.vp-index-open){display:flex;align-items:center;gap:8px}
+html[data-kd-ui] .vpd .vpd-title{padding:18px 0 12px;gap:16px;flex-wrap:wrap}
+html[data-kd-ui] .vpd .vpd-title h3{font-size:22px;letter-spacing:-.045em}
+html[data-kd-ui] .vpd .vpd-count {color:var(--vp-muted);font-weight:600;gap:11px;font-size:14px}
+html[data-kd-ui] .vpd .vpd-count span+span{border-left:1px solid var(--vp-line);padding-left:11px}
+html[data-kd-ui] .vpd .vpd-count b{color:var(--vp-key);font-size:16px}
+html[data-kd-ui] .vpd .vpd-count span+span b{color:var(--vp-violet)}
+html[data-kd-ui] .vpd .vpd-buttons {margin-left:auto}
+html[data-kd-ui] .vpd .vpd-buttons .vp-files {border:0;background:none;margin:0;padding:0;width:auto}
+html[data-kd-ui] .vpd .vpd-buttons .vp-btn {border-radius:8px;font-size:14px;min-height:36px;padding:7px 12px;white-space:nowrap}
+html[data-kd-ui] .vpd .vpd-buttons .vp-blank{border-color:var(--vp-line);color:var(--vp-ink)}
+html[data-kd-ui] .vpd .vpd-filters {justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+html[data-kd-ui] .vpd .vpd-tabs {gap:4px}
+html[data-kd-ui] .vpd .vpd-tabs button {display:inline-flex;gap:6px;align-items:center;background:none;border:0;padding:7px 11px;font-size:14px;color:var(--vp-muted);font-weight:650;min-height:36px;border-radius:8px;white-space:nowrap}
+html[data-kd-ui] .vpd .vpd-tabs button:hover {background:var(--vp-bg);color:var(--vp-ink)}
+html[data-kd-ui] .vpd .vpd-tabs button[aria-pressed=true] {background:var(--vp-tint);color:var(--vp-key);font-weight:800;box-shadow:inset 0 0 0 1px var(--vp-key)}
+html[data-kd-ui] .vpd .vpd-query label{position:relative;color:var(--vp-muted)}
+html[data-kd-ui] .vpd .vpd-query label svg{position:absolute;left:10px;pointer-events:none}
+html[data-kd-ui] .vpd .vpd-query :is(select,input[type=search]){width:auto;padding:5px 10px;min-height:36px;font-size:14px;border-radius:8px}
+html[data-kd-ui] .vpd .vpd-query input[type=search]{width:clamp(190px,16vw,246px);padding-left:32px}
+html[data-kd-ui] .vpd .vpd-scroll{border:1px solid var(--vp-line);border-radius:10px;overflow:auto}
+html[data-kd-ui] .vp-office .vpd table{width:100%;min-width:770px;table-layout:fixed;border-spacing:0;border-collapse:separate;border:0;background:var(--vp-paper);font-size:15px;color:var(--vp-ink)}
+html[data-kd-ui] .vp-office .vpd table :is(th,td){background:transparent;text-align:center;font-size:15px;line-height:1.35;padding:7px 6px;vertical-align:middle;overflow-wrap:anywhere;border:0;color:var(--vp-ink)}
+html[data-kd-ui] .vp-office .vpd table thead th {font-size:14px;font-weight:700;background:var(--vpd-heading);height:37px}
+@media(min-width:1025px){
+  html[data-kd-ui] .vpd .vpd-scroll:has(tbody tr:nth-child(8)) {max-height:max(380px,calc(100dvh - 330px));scroll-padding-top:42px}
+  html[data-kd-ui] .vp-office .vpd thead th {position:sticky;top:0;z-index:1}
+}
+html[data-kd-ui] .vp-office .vpd tbody td {border-top:1px solid var(--vp-line);height:60px;font-weight:550}
+html[data-kd-ui] .vp-office .vpd tbody tr{cursor:pointer}
+html[data-kd-ui] .vp-office .vpd tbody tr:nth-child(even) {background:var(--vpd-alt)}
+html[data-kd-ui] .vp-office .vpd tbody tr:is(:focus-within,:hover){background:var(--vp-tint)}
+html[data-kd-ui] .vp-office .vpd :is(td,th):nth-child(2){text-align:left;padding-left:14px}
+html[data-kd-ui] .vpd th:nth-child(1){width:9%}
+html[data-kd-ui] .vpd th:nth-child(3){width:12%}
+html[data-kd-ui] .vpd th:nth-child(4){width:7%}
+html[data-kd-ui] .vpd th:nth-child(5){width:15%}
+html[data-kd-ui] .vpd th:nth-child(6){width:15%}
+html[data-kd-ui] .vpd th:nth-child(7){width:14%}
+html[data-kd-ui] .vpd .vpd-name {border:0;background:none;display:block;max-width:100%;font-size:16px;font-weight:750;letter-spacing:-.02em;text-align:left;white-space:normal;padding:0;word-break:keep-all;overflow-wrap:anywhere}
+html[data-kd-ui] .vpd .vpd-name:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:4px}
+html[data-kd-ui] .vpd td small{display:block;color:var(--vp-muted);font-size:13px;line-height:1.4;margin-top:2px}
+html[data-kd-ui] .vpd .vpd-date span{font-size:14px;letter-spacing:0}
+html[data-kd-ui] .vpd .vpd-status{justify-content:center;gap:5px;font-size:14px;font-weight:700;color:var(--vpd-blue)}
+html[data-kd-ui] .vpd .vpd-status svg{flex:none}
+html[data-kd-ui] .vpd [data-group=done] .vpd-status {color:var(--vp-key)}
+html[data-kd-ui] .vpd [data-group=wait] .vpd-status {color:var(--vp-warn)}
+html[data-kd-ui] .vpd [data-group=closed] .vpd-status {color:var(--vp-muted)}
+html[data-kd-ui] .vpd [data-group=fix] :is(.vpd-status,td:nth-child(2) small) {color:var(--vp-bad)}
+html[data-kd-ui] .vpd [data-group=fix] td:nth-child(2) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-kd-ui] .vpd .vp-index-open{background:none;border:1px solid var(--vp-line);margin:auto;min-height:34px;font-size:14px;justify-content:center;padding:6px 8px 6px 11px;border-radius:8px;font-weight:700;gap:4px}
+html[data-kd-ui] .vpd .vp-index-open svg{flex:none}
+html[data-kd-ui] .vpd :is([data-group=fix],[data-group=write]) .vp-index-open,
+html[data-kd-ui] .vp-office[data-review=true] .vpd [data-group=wait] .vp-index-open {background:var(--vp-tint);color:var(--vp-key);border-color:var(--vp-tint)}
+html[data-kd-ui] .vp-office .vpd .vp-index-open:hover{border-color:var(--vp-key)}
+html[data-kd-ui][data-kd-contrast=high] .vpd :is(.vp-index-open,.vpd-status,.vpd-date span){font-size:15px}
+@media(max-height:780px) and (min-width:1025px){
+  html[data-kd-ui] .vp-office .vp-panel .vp-band{padding-block:6px}
+  html[data-kd-ui] .vpd .vpd-title{padding:12px 0 10px}
+  html[data-kd-ui] .vp-office .vpd tbody td{height:54px;padding-block:5px}
+}
+@media(max-width:1024px){
+  html[data-kd-ui] .vpd :is(.vpd-buttons,.vpd-tabs,.vpd-query){flex-wrap:wrap}
+  html[data-kd-ui] .vpd .vpd-buttons {margin:0}
+  html[data-kd-ui] .vp-office .vp-panel .vp-path{gap:6px;flex-wrap:wrap}
+}

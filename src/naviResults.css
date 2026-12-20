@@ -221,3 +221,15 @@
     }
   }
 }
+
+@media screen and (min-width:1001px) {
+  html[data-kd-ui="dark"] .kdn-app table:has(>tbody>.kdn-nrt-row) {
+    &>thead>tr>th:is(:nth-child(5),:nth-child(6)) {padding-inline:4px!important;white-space:nowrap!important}
+    &>thead>tr>th:nth-child(3), &>tbody>.kdn-nrt-row>td:nth-child(3) {
+      min-width:84px;padding-inline:4px!important;word-break:keep-all
+    }
+  }
+  .kdn-app .ln-navi-list .kdn-nrt-row button.ln-unit-link>span {
+    word-break:normal!important;text-wrap:balance
+  }
+}

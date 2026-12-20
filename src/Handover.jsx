@@ -1,3 +1,4 @@
+import { createTaskEditor, taskFields } from "./handoverEdit.js";
 import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '업무 인수인계': 부서별 업무분장(담당 → 세부 업무)에서 업무를 골라
 // 한눈 요약 · 타임라인(3월→2월) · 자료 · 코멘트를 남겨 다음 해 담당에게 넘깁니다.
@@ -57,6 +58,8 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const [fold, setFold] = React.useState(() => { try { return JSON.parse(localStorage.getItem("kd_handover_fold") || "{}") || {}; } catch { return {}; } });
   const setFoldSave = next => { setFold(next); try { localStorage.setItem("kd_handover_fold", JSON.stringify(next)); } catch { /* 기억은 편의 기능 */ } };
   const myId = String(actor?.id || "");
+  // 이 계정의 인수인계 화면 안에서만, 처리 중인 초안을 업무별로 보관합니다.
+  const pendingEditors = React.useMemo(() => new Map(), [myId]);
 
   React.useEffect(() => {
     let on = true;
@@ -162,7 +165,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       </aside>}
       <main className="kho-main">
         {assignOpen && canManage ? <AssignPanel data={data} dept={dept} teachers={teachers} onMembers={(addIds, removeIds) => saveStructure(v => ({ ...v, depts: v.depts.map(d => d.id === dept.id ? { ...d, memberAdd: addIds, memberRemove: removeIds } : d) }))} onAssign={(roleId, t) => editRole(roleId, { ownerId: t ? String(t.id) : "", ownerName: t ? String(t.name) : "" })} onClose={() => setAssignOpen(false)} onOpen={id => { setAssignOpen(false); open(id); }} />
-        : found ? <TaskPanel key={`${found.duty.id}-${found.duty.group}`} onAddToPlanner={onAddToPlanner} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
+        : found ? <TaskPanel pendingEditors={pendingEditors} key={`${myId}-${found.duty.id}-${found.duty.group}`} onAddToPlanner={onAddToPlanner} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
           canEdit={canEditDuty(found.role, found.duty) || siblingDuties(data, found.duty.id).some(x => found.duty.group && x.duty.group === found.duty.group && canEditDuty(x.role, x.duty))}
           canEditOf={canEditDuty} teachers={teachers} actor={actor} showToast={showToast} onMeta={onMeta} editDuty={editDuty} onOpen={open} onClose={() => setDutyId("")} initialMonth={openMonth} />
           : <>
@@ -347,7 +350,7 @@ function printHandover({ duty, dept, roleLabel, owner, task, whoLabel, siblings 
   win.document.close();
 }
 
-function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor, showToast, onMeta, editDuty, onOpen, onClose, initialMonth = -1, onAddToPlanner = null }) {
+function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf, teachers, actor, showToast, onMeta, editDuty, onOpen, onClose, initialMonth = -1, onAddToPlanner = null }) {
   const key = taskStoreKey(duty);
   const siblings = siblingDuties(data, duty.id);
   const groupIds = duty.group ? siblings.filter(x => x.duty.group === duty.group).map(x => x.duty.id) : [duty.id];
@@ -364,33 +367,66 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
   React.useEffect(() => { if (getUiMode() === "light-new") setMonthFilter(initialMonth); }, [initialMonth]); // -1 전체, 0 시기 미정, 1-12 달
   const ref = React.useRef(null);
   const timer = React.useRef(0);
-  const dirtyRef = React.useRef(false);
-  const saveRef = React.useRef(null);
-  // 닫거나 다른 업무를 열 때 아직 저장 안 된 글이 있으면 바로 저장해요
-  React.useEffect(() => {
-    let on = true;
-    setReadFailed(false);
-    readStorage(key, null, {throwOnError:true}).then(raw => {
-      if (on) { const t = normalizeTask(raw); ref.current = t; setTask(t); }
-    }).catch(() => on && setReadFailed(true));
-    return () => { on = false; clearTimeout(timer.current); if (dirtyRef.current) saveRef.current?.(); };
-  }, [key,attempt]);
-  React.useEffect(() => { const warn = e => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ""; } }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, []);
+  const editor = React.useRef(null);
+  const [conflicts, setConflicts] = React.useState(null);
   const pushMeta = saved => onMeta(groupIds, { ...taskProgress(saved), updatedAt: saved.updatedAt, updatedBy: saved.updatedBy });
-  const save = async () => {
+  React.useEffect(() => {
+    let on = true, unsubscribe;
+    setReadFailed(false);
+    const attach = session => {
+      if (!on) return;
+      editor.current = session;
+      unsubscribe = session.subscribe(view => {
+        ref.current = view.task;
+        setTask(view.task);
+        setState(view.state);
+        setConflicts(view.conflicts);
+        if (session.dirty()) pendingEditors.set(key, session);
+        else pendingEditors.delete(key);
+      });
+    };
+    if (canEdit && pendingEditors.has(key)) attach(pendingEditors.get(key));
+    else readStorage(key, null, {throwOnError:true}).then(raw => {
+      const session = createTaskEditor({
+        initial: normalizeTask(raw),
+        write: async change => {
+          const stamp = { updatedAt: new Date().toISOString(), updatedBy: String(actor?.name || "") };
+          const result = await updateStorage(key, null, current => ({ ...change(current), ...stamp }), {requireLoaded:true});
+          if (!result?.ok) throw new Error(result?.error || "인수인계를 저장하지 못했습니다.");
+          return result.value;
+        },
+        onSaved: saved => {
+          if (!session.dirty() && pendingEditors.get(key) === session) pendingEditors.delete(key);
+          pushMeta(saved);
+        },
+        onError: error => showToast(error.message || "저장 실패 · 초안을 확인해 주세요.", "error"),
+      });
+      attach(session);
+    }).catch(() => on && setReadFailed(true));
+    const warn = e => { if (editor.current?.dirty()) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      on = false;
+      window.removeEventListener("beforeunload", warn);
+      clearTimeout(timer.current);
+      unsubscribe?.();
+      if (canEdit && editor.current?.dirty()) editor.current.save();
+    };
+  }, [key, attempt, pendingEditors, canEdit]);
+  const save = () => { clearTimeout(timer.current); return canEdit && editor.current?.save(); };
+  const edit = fn => {
+    if (!canEdit) return;
+    editor.current.edit(fn);
     clearTimeout(timer.current);
-    const draft = ref.current; if (!draft) return;
-    dirtyRef.current = false;
-    setState("saving");
-    const stamp = { updatedAt: new Date().toISOString(), updatedBy: String(actor?.name || "") };
-    const result = await updateStorage(key, null, current => { const cur = normalizeTask(current); return { ...cur, summary: draft.summary, must: draft.must, changes: draft.changes, steps: draft.steps, links: draft.links, files: draft.files, ...stamp }; });
-    if (result?.ok === false) { dirtyRef.current = true; setState("dirty"); showToast("저장하지 못했어요. 잠시 뒤 다시 해 주세요.", "error"); return; }
-    const saved = normalizeTask(result?.value);
-    ref.current = { ...draft, ...stamp, comments: saved.comments }; setTask(ref.current); setState("saved"); pushMeta(saved);
+    timer.current = setTimeout(save, 1000);
   };
-  saveRef.current = save;
-  const edit = fn => { if (!canEdit) return; const next = fn(ref.current); ref.current = next; setTask(next); dirtyRef.current = true; setState("dirty"); clearTimeout(timer.current); timer.current = setTimeout(save, 1000); };
-  const finish = async () => { if (state === "dirty") await save(); setEditing(false); };
+  const finish = async () => { if (await save()) setEditing(false); };
+  const leave = async fn => { if (!editor.current?.dirty() || await save()) fn(); };
+  const resolve = (field, mine) => {
+    if (!canEdit) return;
+    editor.current.resolve(field, mine);
+    save();
+  };
   const editStep = (id, patch) => edit(t => ({ ...t, steps: t.steps.map(s => s.id === id ? { ...s, ...patch } : s) }));
   const dupStep = id => edit(t => { const i = t.steps.findIndex(s => s.id === id); if (i < 0) return t; const copy = { ...newStep(), ...t.steps[i], id: newStep().id, done: false, title: `${t.steps[i].title}` }; const list = [...t.steps]; list.splice(i + 1, 0, copy); return { ...t, steps: list }; });
   const moveStep = (id, dir) => edit(t => { const list = [...t.steps]; const i = list.findIndex(s => s.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= list.length) return t; [list[i], list[j]] = [list[j], list[i]]; return { ...t, steps: list }; });
@@ -398,12 +434,12 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
     const c = newComment(text, actor); if (!c.text) return false;
     const result = await updateStorage(key, null, current => { const cur = normalizeTask(current); return { ...cur, comments: [...cur.comments, c] }; });
     if (result?.ok === false) { showToast("코멘트를 남기지 못했어요.", "error"); return false; }
-    const saved = normalizeTask(result?.value); ref.current = { ...ref.current, comments: saved.comments }; setTask(ref.current); pushMeta(saved); return true;
+    const saved = normalizeTask(result?.value); editor.current.comments(saved.comments); pushMeta(saved); return true;
   };
   const removeComment = async id => {
     if (!window.confirm("이 코멘트를 지울까요?")) return;
     const result = await updateStorage(key, null, current => { const cur = normalizeTask(current); return { ...cur, comments: cur.comments.filter(c => c.id !== id) }; });
-    if (result?.ok !== false) { const saved = normalizeTask(result?.value); ref.current = { ...ref.current, comments: saved.comments }; setTask(ref.current); }
+    if (result?.ok !== false) { const saved = normalizeTask(result?.value); editor.current.comments(saved.comments); }
   };
   const upload = async (list, stepId, labels = []) => {
     const files = Array.from(list || []).slice(0, 5); if (!files.length) return;
@@ -438,6 +474,19 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
   const people = stepPeople({ duty, role, siblings, roleLabel: r => roleNo(data, r) });
   const personOf = id => people.find(p => p.id === id);
   const whoLabel = id => (id === "all" ? "함께" : personOf(id)?.label || "");
+  const describeChange = value => {
+    if (!Array.isArray(value)) return value || "비어 있음";
+    return value.map((entry, index) => {
+      const details = [
+        entry.month && entry.month + "월", entry.when, entry.who && whoLabel(entry.who),
+        entry.title, entry.detail, entry.done && (entry.doneYear || "") + " 끝냄",
+        entry.label, entry.fileName || entry.url,
+        ...(entry.links || []).map(link => [link.label, link.url].filter(Boolean).join(" ")),
+        ...(entry.files || []).map(file => file.label || file.fileName),
+      ].filter(Boolean);
+      return `${index + 1}. ${details.join(" · ") || "내용 없음"}`;
+    }).join("\n") || "비어 있음";
+  };
   if (!task) return <div className="kho-task"><LoadState title="업무 내용" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry} compact/></div>;
   const brief = [["summary", "업무 요약", "무엇을, 누구와, 언제 하는 업무인지", Info], ["must", "꼭 알아둘 것", "놓치면 안 되는 점, 연락처", AlertTriangle], ["changes", "달라진 점 · 내년 제안", "예: 평가회 영상 대신 팜플렛 제작", Sparkles]];
   const filledBrief = brief.filter(([k]) => task[k].trim());
@@ -447,7 +496,7 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
 
   return <div className="kho-task">
     <section className="kho-head">
-      <button type="button" data-kdn-bare className="back" onClick={onClose}>← 목록</button>
+      <button type="button" data-kdn-bare className="back" onClick={() => leave(onClose)}>← 목록</button>
       <div className="row">
         <span className="kho-crumb">{dept?.name} · {roleNo(data, role)}</span>
         <div className="acts">
@@ -458,20 +507,36 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
               onEditors={editors => editDuty(duty.id, { editors })} />}</span>
           <button type="button" data-kdn-bare className="kho-ghost icon" title="인수인계서 인쇄·PDF" aria-label="인쇄" onClick={() => printHandover({ duty, dept, roleLabel: roleNo(data, role), owner: role.ownerName, task, whoLabel, siblings: siblings.length > 1 ? siblings.map(x => ({ no: dutyPartNo(x.duty.text), who: x.role.ownerName || roleNo(data, x.role), part: x.duty.part })) : [] })}><Printer size={15} /></button>
           {canEdit && (editing ? <button type="button" data-kdn-bare className="kho-pri" onClick={finish}><Check size={14} /> 다 했어요</button> : <button type="button" data-kdn-bare className="kho-pri" onClick={() => setEditing(true)}><Pencil size={14} /> 고치기</button>)}
-          <button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={16} /></button>
+          <button type="button" data-kdn-bare className="x" onClick={() => leave(onClose)} aria-label="닫기"><X size={16} /></button>
         </div>
       </div>
       {(() => { const n = task.steps.length; const d = task.steps.filter(x => doneNow(x)).length; const pct = n ? Math.round((d / n) * 100) : 0;
         return <DetailHero compact tone="g" chip={roleNo(data, role)} chipIcon={<ClipboardList aria-hidden="true" />} title={duty.text} sub={`${role.ownerName ? `${role.ownerName} 선생님` : "담당 미정"}${duty.editors.length ? ` · 함께 고침 ${duty.editors.map(e => e.name).join(", ")}` : ""}`}
           ring={{ value: pct, label: n ? `${d}/${n}` : "0", small: "단계", aria: `${n}단계 중 올해 ${d}단계 끝냄` }}
           stats={[["단계", `${n}개`], [`${schoolYearOf()} 끝냄`, `${d}개`], ["자료", `${fileCount}개`], ["코멘트", `${task.comments.length}개`]]} />; })()}
-      <div className="meta">{editing ? (state === "saving" ? "저장 중…" : state === "dirty" ? "고치는 중 · 자동 저장" : state === "saved" ? "저장됨" : "적으면 자동 저장돼요") : task.updatedAt ? `${fmtAt(task.updatedAt)} ${task.updatedBy || ""} 수정` : "아직 정리 전"}</div>
+      <div className="meta" role="status">{state === "conflict" ? "저장 보류 · 같은 항목 변경" : state === "failed" ? "저장 실패 · 초안 유지" : (editing || state === "dirty" || state === "saving") ? (state === "saving" ? "저장 중…" : state === "dirty" ? "고치는 중 · 자동 저장" : state === "saved" ? "저장됨" : "적으면 자동 저장돼요") : task.updatedAt ? `${fmtAt(task.updatedAt)} ${task.updatedBy || ""} 수정` : "아직 정리 전"}</div>
     </section>
 
+    {canEdit && state === "failed" && <section className="kho-parts"><button type="button" className="kho-pri" onClick={save}>초안 다시 저장</button></section>}
+    {canEdit && conflicts && <section className="kho-parts" aria-label="인수인계 변경 내용 비교">
+      <strong>같은 항목이 수정됐습니다. 남길 내용을 선택하세요.</strong>
+      {Object.entries(conflicts).map(([field, remote]) => <div key={field}>
+        <h4>{taskFields[field]}</h4>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+          {[[task[field], true], [remote, false]].map(([value, mine]) => <div key={String(mine)} style={{minWidth:0}}>
+            <b>{mine ? "내 초안" : "최근 저장된 내용"}</b>
+            <div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto",padding:"8px 0"}}>
+              {describeChange(value)}
+            </div>
+            <button type="button" className="kho-ghost" onClick={() => resolve(field, mine)}>{mine ? "내 초안 선택" : "최근 내용 선택"}</button>
+          </div>)}
+        </div>
+      </div>)}
+    </section>}
     {siblings.length > 1 && <section className="kho-parts">
       <div className="hd"><b>나눠 맡는 업무</b>{duty.group ? <span className="tag">타임라인 함께 쓰는 중</span> : null}
-        {canEdit && <button type="button" data-kdn-bare className="lnk" onClick={() => toggleShared(!duty.group)}>{duty.group ? "따로 쓰기" : "타임라인 함께 쓰기"}</button>}</div>
-      <div className="cards">{siblings.map(x => { const me = x.duty.id === duty.id; const r = x.role; return <div key={x.duty.id} className={`part${me ? " me" : ""}`} role={me ? undefined : "button"} tabIndex={me ? -1 : 0} onClick={() => !me && onOpen(x.duty.id)} onKeyDown={e => !me && e.key === "Enter" && !e.nativeEvent?.isComposing && onOpen(x.duty.id)}>
+        {canEdit && <button type="button" data-kdn-bare className="lnk" onClick={() => leave(() => toggleShared(!duty.group))}>{duty.group ? "따로 쓰기" : "타임라인 함께 쓰기"}</button>}</div>
+      <div className="cards">{siblings.map(x => { const me = x.duty.id === duty.id; const r = x.role; return <div key={x.duty.id} className={`part${me ? " me" : ""}`} role={me ? undefined : "button"} tabIndex={me ? -1 : 0} onClick={() => !me && leave(() => onOpen(x.duty.id))} onKeyDown={e => !me && e.key === "Enter" && !e.nativeEvent?.isComposing && onOpen(x.duty.id)}>
         <span className="no">{dutyPartNo(x.duty.text)}</span>
         <span className="who">{roleNo(data, r)} · {r.ownerName || "미정"}</span>
         {me && editing && canEditOf(r, x.duty) ? <input defaultValue={x.duty.part} placeholder="이 담당이 맡는 일(예: 체험처 섭외, 당일 운영)" onBlur={e => e.target.value !== x.duty.part && editDuty(x.duty.id, { part: e.target.value.trim() })} />

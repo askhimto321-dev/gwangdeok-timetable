@@ -30,3 +30,50 @@ export function scoreEntryIssue(draft, written, areas) {
   }
   return "";
 }
+
+// 편집창을 열었을 때의 표시값은 비교에만 쓰고, 실제로 바뀐 칸만 보정값에 기록한다.
+// 원본 성적은 원본 파일에 남겨 두므로 다른 시험 점수나 새로 올라온 파일을 가리지 않는다.
+const mark = raw => raw == null || raw === "" ? null : Number(raw);
+const scoreFields = ["writtenScores", "areaScores"];
+const enrollment = d => [d.enrollmentStatus || "active", d.enrollmentStatus && d.enrollmentStatus !== "active" ? d.excludeScope || "final" : null];
+
+export function studentEditPatch(opened, edited, latest, stored = {}) {
+  const value = { ...stored }, conflicts = [];
+  const put = (title, before, next, live, fn, id) => {
+    if (JSON.stringify(before) === JSON.stringify(next)) return;
+    if (JSON.stringify(before) !== JSON.stringify(live) && JSON.stringify(next) !== JSON.stringify(live)) {
+      conflicts.push({ title, id, mine: next, theirs: live });
+    }
+    fn();
+  };
+  for (const [key, title] of [["name", "성명"], ["classNumber", "반"], ["number", "번호"]]) {
+    const read = d => key === "name" ? String(d[key] || "").trim() : mark(d[key]);
+    if (!(key in stored)) value[key] = read(latest);
+    put(title, read(opened), read(edited), read(latest), () => { value[key] = read(edited); });
+  }
+  put("학적", enrollment(opened), enrollment(edited), enrollment(latest), () => {
+    const [status, scope] = enrollment(edited);
+    value.enrollmentStatus = status;
+    if (scope) value.excludeScope = scope;
+    else delete value.excludeScope;
+  });
+  for (const key of scoreFields) {
+    const written = key === "writtenScores";
+    for (const id of new Set([...Object.keys(edited[key] || {}), ...Object.keys(written && edited.recognized || {})])) {
+      const read = d => {
+        const n = mark(d[key]?.[id]);
+        return written ? [n, n !== null && !!d.recognized?.[id]] : n;
+      };
+      put(written ? "지필" : "수행", read(opened), read(edited), read(latest), () => {
+        const n = mark(edited[key]?.[id]);
+        value[key] = { ...value[key], [id]: n };
+        if (written) {
+          value.recognized = { ...value.recognized };
+          if (n !== null && edited.recognized?.[id]) value.recognized[id] = true;
+          else delete value.recognized[id];
+        }
+      }, id);
+    }
+  }
+  return { value, conflicts };
+}

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { admin, HttpError, json } from "../lib/kdServer.mjs";
 import { requireSession, sessionRoles } from "../lib/session.mjs";
 import { decodeStoredJson } from "../lib/kv.mjs";
@@ -141,8 +141,47 @@ async function photoView(tx,root,body,actor,year,prepare) {
   return {ok:true,year,prepare,actor:{...actor,reviewer},id,revision,photos:await readPhotos(tx,root,p)};
 }
 
+const lookup=op=>["list","photos","previousRoster","checkRequest"].includes(op);
+const digest=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+const catalogue=(tx,root,receipt)=>Promise.all([
+  tx.get(root),tx.get(root.collection("projects")),receipt && tx.get(receipt),
+]);
+// 여러 요청이 목록 전체의 읽기 잠금을 잡고 동시에 쓰기를 기다리면 모두 중단될 수 있다.
+// 프로젝트·규칙·사진·저장 확인 기록은 항상 학년도 문서와 원자적으로 변경된다.
+// 조회 전용 스냅샷으로 검사한 뒤 해당 학년도 문서의 updateTime이 그대로일 때만 쓴다.
+// 명단과 학사일정은 기존대로 쓰기 트랜잭션 안에서 다시 읽는다.
+function projectTransactions(){
+  const tails=new Map();
+  return async (db,root,receipt,op,checkYear,run)=>{
+    if(lookup(op)) return db.runTransaction(run,{readOnly:true});
+    const previous=tails.get(root.path) || Promise.resolve();
+    const start=Date.now();
+    const task=previous.then(async()=>{
+      for(let i=0;i<14 && Date.now()-start<14000;i++){
+        checkYear();
+        try {
+          const snapshot=await db.runTransaction(tx=>catalogue(tx,root,receipt),{readOnly:true});
+          return await db.runTransaction(tx=>run(tx,snapshot),{maxAttempts:1});
+        }
+        catch(error){
+          // ALREADY_EXISTS, FAILED_PRECONDITION, ABORTED만 전체 재검사한다.
+          if(![6,9,10].includes(error.code) || i===13)throw error;
+          await new Promise(done=>setTimeout(done,40+Math.random()*Math.min(1200,100*2**i)));
+        }
+      }
+      throw new HttpError(503,"저장 요청이 많습니다. 잠시 후 저장 여부를 확인하세요.");
+    });
+    const tail=task.then(()=>{},()=>{});
+    tails.set(root.path,tail);
+    try{return await task;}
+    finally{if(tails.get(root.path)===tail)tails.delete(root.path);}
+  };
+}
+
 export function projectsHandler({authenticate=requireSession,store=admin,clock=()=>new Date(),
   apply=applyProjectAction,view=projectView}={}) {
+  const transact=projectTransactions();
   return async req=>{
     try {
       if (req.headers.get("origin") !== new URL(req.url).origin) throw denied();
@@ -168,7 +207,20 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
       const root = db.collection("kd_auth").doc("projects_"+year);
       const entries = root.collection("projects");
       const id = randomUUID();
-      const result = await db.runTransaction(async tx=>{
+      // 세션과 학생·사진 원문은 영수증에 기록하지 않는다. 조회도 매번 본인과
+      // 현재 권한을 재확인하고 현재 화면용 데이터만 반환한다.
+      const checking=body.op==="checkRequest";
+      let receipt, signature;
+      if(checking || (!lookup(body.op) && body.requestId!==undefined)){
+        if(actor.student)throw denied();
+        if(typeof body.requestId!=="string" || !/^[a-zA-Z0-9_-]{16,80}$/.test(body.requestId))
+          throw new HttpError(400,"저장 요청 번호를 확인하세요.");
+        const key=digest([workYear,year,who.kind,actor.id,body.requestId]);
+        receipt=root.collection("requests").doc(key);
+        const {session,...payload}=body;
+        if(!checking)signature=digest(payload);
+      }
+      const result = await transact(db,root,receipt,body.op,checkYear,async (tx,snapshot)=>{
         checkYear();
         if (body.op==="photos") {
           const result=await photoView(tx,root,body,actor,year,prepare);
@@ -180,9 +232,9 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
           ? listRoster(await schoolData(db,tx,workYear,"kd_roster"),workYear) : null;
         checkYear();
         if(loadPrevious) return {ok:true,prepare,year,actor,rosterYear:workYear,...priorList};
-        const [parent,source,calendar,rows] = await Promise.all([
-          tx.get(root),schoolData(db,tx,year,"kd_roster"),
-          schoolData(db,tx,year,"kd_academic_calendar"),tx.get(entries),
+        const [[parent,rows,saved],source,calendar] = await Promise.all([
+          snapshot || catalogue(tx,root,receipt),schoolData(db,tx,year,"kd_roster"),
+          schoolData(db,tx,year,"kd_academic_calendar"),
         ]);
         const metadata = parent.exists ? parent.data() : {year,count:0,rulesRevision:0,revision:0};
         valid(metadata.year===year && metadata.count===rows.docs.length &&
@@ -198,6 +250,21 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
         const context = {year,prepare,actor,teachers,previousRoster:priorList?.roster,roster,rosterExcluded,events,now:new Date(clock()).toISOString(),id};
         checkYear();
         if (body.op==="list") return view(state,context);
+        if(receipt){
+          checkYear();
+          if(saved.exists){
+            const {hash,savedId,revision}=saved.data();
+            if(!checking && hash!==signature)
+              throw new HttpError(409,"같은 요청 번호의 내용이 다릅니다. 최신 내역을 확인하세요.");
+            const current=view({...state,savedId},context);
+            const p=savedId && current.projects.find(p=>p.id===savedId);
+            if(savedId ? !p : !current.actor.reviewer)throw denied();
+            if((savedId?p.revision:current.rulesRevision)!==revision)
+              throw new HttpError(409,"이미 저장한 뒤 다른 수정이 있었습니다. 최신 내역을 확인하세요.");
+            return {...current,recorded:true};
+          }
+          if(checking)return {ok:true,year,prepare,actor,recorded:false};
+        }
         const next = apply(state,context,body);
         checkYear();
         if (body.op==="rules") {
@@ -227,8 +294,14 @@ export function projectsHandler({authenticate=requireSession,store=admin,clock=(
           }
           tx.set(entries.doc(project.id),{value:encoded(project)});
         }
-        tx.set(root,{year,revision:metadata.revision+1,count:next.projects.length,
-          rulesRevision:next.rulesRevision,rules:encoded(next.rules)});
+        const changed={year,revision:metadata.revision+1,count:next.projects.length,
+          rulesRevision:next.rulesRevision,rules:encoded(next.rules)};
+        if(parent.exists)tx.update(root,changed,{lastUpdateTime:parent.updateTime});
+        else tx.create(root,changed);
+        if(receipt){
+          const revision=body.op==="rules"?next.rulesRevision:next.projects.find(p=>p.id===next.savedId).revision;
+          tx.set(receipt,{hash:signature,savedId:next.savedId,revision});
+        }
         return view(next,context);
       });
       return json(result);

@@ -5,6 +5,7 @@ import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
 
 const guideLines=[
+  ["desk","다음 업무를 고르세요","진행 상태로 목록을 좁히세요. 프로젝트명을 누르면 참여 명단을, 오른쪽 바로가기를 누르면 해당 문서를 엽니다."],
   ["apply","프로젝트를 신청하세요","유형과 담당교사를 고르세요. 참여 학생을 추가한 뒤 역할 칸에서 대표와 부대표를 정합니다."],
   ["create","새 프로젝트 만들기","‘새 신청’을 누르면 빈 신청서가 열립니다. 기존 신청은 목록에서 골라 이어서 작업하세요."],
   ["plan","계획을 세우고 제출하세요","매주·격주는 ‘반복 일정’, 한 회차는 ‘행 복사’를 이용하세요. 빈 줄은 저장하지 않습니다."],
@@ -138,7 +139,7 @@ function TemplateList({close,onRun,busy,message}) {
     </section>
   </dialog>;
 }
-export function ProjectFiles({data,project,step,dirty,preview,outcome,saving}){
+export function ProjectFiles({data,project,step,dirty,preview,outcome,saving,templatesOnly=false}){
   const [show,setShow]=useState(false),[choice,setChoice]=useState("");
   const [projectId,setProjectId]=useState(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(null);
@@ -161,8 +162,8 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome,saving}){
   const feedback=busy?<span className="vp-note" role="status">문서를 만드는 중입니다.</span>:message;
   const selected=outcome && projects.find(p=>p.id===files.projectId);
   return <>
-    <section className="vp-files" aria-label="문서 출력" data-results={results}>
-      <div className="vp-output" data-vp-guide="output">
+    <section className="vp-files" aria-label={templatesOnly?"빈 양식":"문서 출력"} data-results={results}>
+      {!templatesOnly && <div className="vp-output" data-vp-guide="output">
         <b>문서 출력</b>
         {results && <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
           disabled={blocked || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
@@ -175,7 +176,7 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome,saving}){
           {options.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}
         </select>}
         <OutputButtons item={item} onRun={onRun} busy={blocked}/>
-      </div>
+      </div>}
       <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates"
         onClick={()=>{setMessage(null);setShow(true);}} disabled={blocked} aria-label="빈 양식 다운로드" aria-haspopup="dialog">
         <Files size={16} aria-hidden="true"/>빈 양식</button>

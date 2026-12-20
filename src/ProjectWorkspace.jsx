@@ -1,9 +1,10 @@
 import React,{useEffect,useRef,useState} from "react";
-import { ArrowRight, Camera, Check, ChevronDown, ChevronRight, Compass, FileText, FolderOpen, ListFilter, Plus, RefreshCw, Save, Search, Settings2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, Compass, FileText, FolderOpen, ListFilter, Plus, RefreshCw, Save, Search, Settings2, X } from "lucide-react";
 import { WORK_YEAR } from "./schoolYear.js";
 import { actionLabels, blankProject, canAct, projectIssues, statusLabels } from "./projectFlow.js";
-import { practice,projectCall,reportPhotos } from "./projectClient.js";
+import { practice,projectCall,projectSubmission,reportPhotos } from "./projectClient.js";
 import { projectMembers,memberRole } from "./projectMembers.js";
+import ProjectDesk, {projectStep} from "./ProjectDesk.jsx";
 import ProjectApplication from "./ProjectApplication.jsx";
 import { ProjectHistory, ProjectChecklist, focusTask, groupIssues } from "./ProjectReview.jsx";
 import ProjectSettings from "./ProjectSettings.jsx";
@@ -48,7 +49,7 @@ function DeskList({data,selected,open,create,disabled}){
       <option value="service">프로젝트 봉사활동</option><option value="research">학생주도성프로젝트</option>
       <option value="pending">검토 대기</option>
     </select></div>
-    <div className="vp-choices">{rows.map(p=><button type="button" data-kdn-bare key={p.id} disabled={disabled} className={p.type} data-status={p.status} aria-pressed={selected===p.id} onClick={()=>{if(open(p))setExpanded(false);}}>
+    <div className="vp-choices">{rows.map(p=><button type="button" data-kdn-bare key={p.id} disabled={disabled} className={p.type} data-status={p.status} aria-pressed={selected===p.id} onClick={()=>{if(open(p,projectStep(p)))setExpanded(false);}}>
       <span><em className={p.type}>{theme(p)}</em> <small>{statusLabels[p.status]}</small></span>
       <b>{p.title}</b><span className="vp-owner">{p.teacherName} · {p.previousMembers?.length?"2026 명단 ":""}{projectMembers(p).length}명
 </span>
@@ -91,8 +92,8 @@ function Actions({p,step,data,dirty,busy,run,open}){
       <ProjectHistory records={p.history}/>
     </section>}
     <div className="vp-commit">
-    {reason?<div className="vp-stack"><label className="vp-field"><span>{actionLabels[reason]} 사유</span><textarea autoFocus rows={2} maxLength={600} value={note} onChange={e=>setNote(e.target.value)}/></label>
-      <div className="vp-actions"><button className="vp-btn" data-kdn-bare onClick={()=>{setNote("");setReason("");}}>취소</button>
+    {reason?<div className="vp-stack"><label className="vp-field"><span>{actionLabels[reason]} 사유</span><textarea autoFocus rows={2} maxLength={600} value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/></label>
+      <div className="vp-actions"><button className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>{setNote("");setReason("");}}>취소</button>
         <button className="vp-btn danger" data-kdn-bare disabled={!note.trim()||busy} onClick={()=>send(reason,note)}>{actionLabels[reason]} 확인</button></div></div>:
     <div className="vp-actions">
       {check && <button type="button" data-kdn-bare className="vp-toggle vp-summary" onClick={()=>{
@@ -121,20 +122,22 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const practiceRef=useRef(null), guard=useRef(false),ticket=useRef(0);
   if(preview&&!practiceRef.current) practiceRef.current=practice();
   const [data,setData]=useState(null),[p,setP]=useState(null),[step,setStep]=useState("apply");
-  const [role,setRole]=useState("reviewer"),[saving,setBusy]=useState(false),[dirty,setDirty]=useState(false);
+  const [overview,setOverview]=useState(true),[filters,setFilters]=useState({});
+  const [role,setRole]=useState(preview?"teacher":"reviewer"),[saving,setBusy]=useState(false),[dirty,setDirty]=useState(false);
   const [error,setError]=useState(""),[notice,setNotice]=useState(""),[settings,setSettings]=useState(false);
   const [converting,setConverting]=useState(false),[photoError,setPhotoError]=useState("");
   const [retry,refreshPhotos]=React.useReducer(n=>n+1,0);
-  const busy=saving || converting;
+  const [pending,setPending]=useState(null);
+  const busy=saving || converting || !!pending;
   const awaiting=step==="actual" && !!p?.photoCount && !Array.isArray(p.photos);
   const top=useRef(null);
   const [editorVersion,resetEditor]=React.useReducer(n=>n+1,0);
   const fresh=d=>({...blankProject(d.year),teacherId:d.actor.teacher?d.actor.id:"",teacherName:d.actor.teacher?d.actor.name:""});
-  useEffect(()=>{onDirty?.(dirty||converting);if(!dirty && !converting) return;
+  useEffect(()=>{onDirty?.(dirty||converting||!!pending);if(!dirty && !converting && !pending) return;
     const prevent=e=>{e.preventDefault();e.returnValue="";};
     window.addEventListener("beforeunload",prevent);
     return ()=>{onDirty?.(false);window.removeEventListener("beforeunload",prevent);};
-  },[dirty,converting,onDirty]);
+  },[dirty,converting,pending,onDirty]);
   useEffect(()=>{
     setPhotoError("");
     if(!awaiting || settings || data?.actor.student)return;
@@ -145,32 +148,42 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     }).catch(e=>{if(active)setPhotoError(e.message || "사진을 불러오지 못했습니다.");});
     return ()=>{active=false;};
   },[awaiting,p?.id,p?.revision,step,prepare,preview,settings,role,retry,editorVersion]);
-  const leave=()=>!converting && !guard.current && (!dirty || window.confirm("아직 저장하지 않은 입력이 있습니다. 입력을 취소하고 이동할까요?"));
+  const leave=()=>!converting && !pending && !guard.current && (!dirty || window.confirm("아직 저장하지 않은 입력이 있습니다. 입력을 취소하고 이동할까요?"));
   function open(item,where=step,focus){
     if(!leave()) return;
-    resetEditor();setDirty(false);setP(item||fresh(data));setSettings(false);setStep(where);setNotice("");setError("");
+    setOverview(where==="overview");
+    resetEditor();setDirty(false);setP(item||fresh(data));setSettings(false);setStep(where==="overview"?"apply":where);setNotice("");setError("");
     if(focus)requestAnimationFrame(()=>focusTask(top.current,focus));
-    else if (step==="results" || matchMedia("(max-width:760px)").matches || top.current?.getBoundingClientRect().top < 0)
+    else if (overview || where==="overview" || step==="results" || matchMedia("(max-width:760px)").matches || top.current?.getBoundingClientRect().top < 0)
       requestAnimationFrame(()=>top.current?.querySelector(".vp-panel")?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));
     return true;
   }
-  async function run(op,extra={},as=role,focus){
-    if(converting || guard.current || op==="list"&&!leave()) return;
+  async function run(op,extra={},as=role,focus,resume=null){
+    if(converting || guard.current || (pending && !resume) || op==="list"&&!leave()) return;
     const priorCount=op==="apply" && data.projects.find(old=>old.id===p.id)?.previousMembers?.length;
-    if(priorCount && !p.members.length && !p.previousMembers?.length &&
+    if(!resume && priorCount && !p.members.length && !p.previousMembers?.length &&
       !window.confirm("기존 2026학년도 명단 "+priorCount+"명을 모두 제외하고 빈 명단으로 저장할까요?"))return;
     const replacing=priorCount && p.members.length>0 ? priorCount : 0;
-    if(replacing && !window.confirm("기존 2026학년도 명단 "+replacing+"명을 새 명단 "+p.members.length+"명으로 전환할까요? 새 학번과 대표·부대표를 확인하세요."))return;
+    if(!resume && replacing && !window.confirm("기존 2026학년도 명단 "+replacing+"명을 새 명단 "+p.members.length+"명으로 전환할까요? 새 학번과 대표·부대표를 확인하세요."))return;
     const token=++ticket.current;
     guard.current=true;setBusy(true);setError("");setNotice("");
+    let send=resume?.send;
+    const checking=resume && !resume.retry;
     try{
       const body={op,...(replacing?{confirmNewRoster:true}:{}),...(op!=="list" && op!=="rules"?{project:p}:{}),...extra};
       if(body.project && !["saveReport","submitReport"].includes(op)){
         const {photos,...record}=body.project;
         body.project=record;
       }
-      const d=preview?practiceRef.current(body,as):await projectCall(body,{prepare});
+      if(!preview && op!=="list" && !send)send=projectSubmission(body,{prepare});
+      const d=preview?practiceRef.current(body,as):send?await send(!!checking):await projectCall(body,{prepare});
       if(ticket.current!==token) return;
+      if(checking && !d.recorded){
+        setPending({...resume,retry:true});
+        return;
+      }
+      setPending(null);
+      if(as!==role){setOverview(true);setFilters({});}
       setData(d);setRole(as);setDirty(false);setSettings(false);
       if(d.actor.student) return;
       const saved=d.projects.find(v=>v.id===(op==="list"||op==="rules"?p?.id:d.savedId)) || d.projects[0] || fresh(d);
@@ -183,13 +196,21 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
       if(op==="list" && (role==="student" || p?.id!==saved.id)) setStep("apply");
       if(op!=="list"){
         const label=op==="rules"?"일정 설정 저장":op==="apply" && saved.status==="draft"?"신청 초안 저장":actionLabels[op];
-        setNotice((preview?"연습 · ":"")+(op==="review" || op==="approve"?label:label+" 완료"));
+        setNotice((preview?"연습 · ":"")+(op==="review" || op==="approve"?label:label+" 완료")+(d.recorded?" · 저장 기록 확인됨":""));
         if(focus){
           setStep("apply");
           requestAnimationFrame(()=>focusTask(top.current,focus));
         }else top.current?.scrollIntoView({block:"start"});
       }
-    } catch(e){if(ticket.current!==token)return;setError(e.message||"요청을 처리하지 못했습니다.");top.current?.scrollIntoView({block:"start"});}
+    } catch(e){
+      if(ticket.current!==token)return;
+      if(send && e.unconfirmed)setPending({op,send,focus,retry:false});
+      else{
+        if(!checking)setPending(null);
+        setError(e.message||"요청을 처리하지 못했습니다.");
+      }
+      top.current?.scrollIntoView({block:"start"});
+    }
     finally{if(ticket.current===token){guard.current=false;setBusy(false);}}
   }
   useEffect(()=>{run("list");return ()=>{ticket.current++;guard.current=false;};},[]);
@@ -211,7 +232,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const formReady=step==="apply" || p?.id && (step==="plan" || nextStep(p)==="actual" || (p.status==="withdrawn" && (p.actual.length>0 || !!p.photoCount || p.result || p.reflection)));
   const waiting=data.projects.filter(inReview).length;
   const practiceRole=preview && <div className="vp-practice">
-    <b title="페이지를 닫으면 연습 기록이 사라집니다.">2027 미리보기</b>
+    <b title="페이지를 닫으면 연습 기록이 사라집니다.">2027 연습 · 가상 자료</b>
     <select aria-label="미리보기 권한" disabled={busy} value={role} onChange={e=>run("list",{},e.target.value)}>
       <option value="reviewer">교육과정부·관리자</option><option value="teacher">담당교사</option><option value="student">학생 본인</option>
     </select>
@@ -220,7 +241,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   if(instructor.student) return <div className="vp vp-stack" ref={top}><div className="vp-head">{practiceRole}{switcher}</div><StudentLedger data={data}/></div>;
   const files=<ProjectFiles key={[step,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
     outcome={step==="results"?item=><ProjectOutcome key={item.id} project={item}/>:null}/>;
-  return <div className="vp vp-office" ref={top} aria-busy={busy}>
+  return <div className="vp vp-office" data-review={!!instructor.reviewer} ref={top} aria-busy={saving||converting}>
     {tour && <ProjectTour root={top} close={()=>setTour(false)} prepare={prepare}/>}
     <div className="vp-panel">
       <div className="vp-band">
@@ -235,13 +256,27 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
           <OtherTasks switcher={switcher}/>
         </div>
       </div>
-      {!settings && <div className="vp-path">
+      {!settings && !overview && <div className="vp-path">
+        <button type="button" className="vp-btn vpd-back" data-kdn-bare disabled={busy} onClick={()=>open(selected,"overview")}><ArrowLeft size={16}/>목록</button>
         <ProjectSteps project={p} step={step} go={key=>open(selected,key)} waiting={instructor.reviewer?waiting:0} busy={busy}/>
       </div>}
     </div>
     {notice && <div role="status" className="vp-good">{notice}</div>}
     {error && <div className="vp-warn" role="alert">{error}</div>}
-    {settings?<ProjectSettings data={data} busy={busy} onDirty={setDirty} onClose={()=>{setDirty(false);setSettings(false);}} onSave={rules=>run("rules",{rules,rulesRevision:data.rulesRevision})}/>:<>
+    {pending && <div className="vp-warn vp-head" role="alert">
+      <span>{pending.retry?"아직 저장 기록이 없습니다. 같은 요청 번호로 다시 보낼 수 있습니다.":"저장 응답을 받지 못했습니다. 입력한 내용은 이 창에 남아 있습니다."}</span>
+      <div className="vp-actions">
+        <button type="button" className="vp-btn" data-kdn-bare disabled={saving} onClick={()=>{
+          if(window.confirm("처음 보낸 요청이 이미 저장됐을 수 있습니다. 저장 여부 확인을 중단하고 입력 화면으로 돌아갈까요?")){setPending(null);setError("");}
+        }}>확인 중단</button>
+        <button type="button" className="vp-btn primary" data-kdn-bare disabled={saving}
+          onClick={()=>run(pending.op,{},role,pending.focus,pending)}>
+          {saving?"처리 중":pending.retry?"같은 요청 다시 보내기":"저장 여부 확인"}
+        </button>
+      </div>
+    </div>}
+    {settings?<ProjectSettings data={data} busy={busy} saving={saving} onDirty={setDirty} onClose={()=>{setDirty(false);setSettings(false);}} onSave={rules=>run("rules",{rules,rulesRevision:data.rulesRevision})}/>:overview?
+        <ProjectDesk data={data} busy={busy} open={open} filters={filters} setFilters={setFilters}/>:<>
       {step==="results"?<div className="vp-results">
         <div className="vp-result-files">{files}</div>
         <ProjectResults data={data} onOpen={open} onDocument={doc}/>

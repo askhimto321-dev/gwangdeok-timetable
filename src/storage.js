@@ -385,6 +385,30 @@ export async function readPriorCalendar() {
   return calendar;
 }
 
+// 확인된 서버 변경만 전달합니다. 큰 자료를 읽는 동안 다음 버전이 오면 앞선 응답은 폐기합니다.
+export function watchStorage(key, fallback, onData, onError = () => {}) {
+  const target = schoolStorageKey(key);
+  let stopped = false, cancel, version = 0;
+  const report = error => { if (!stopped) onError(error); };
+  Promise.all([ensureStorageIdentity(), import("firebase/firestore")]).then(([, { onSnapshot }]) => {
+    if (stopped) return;
+    cancel = onSnapshot(doc(db, COLLECTION, target), { includeMetadataChanges: true }, async snap => {
+      if (stopped || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+      const reading = ++version;
+      try {
+        const value = snap.exists() ? await readStoredJson(target, snap.data()) : fallback;
+        if (stopped || version !== reading) return;
+        assertWorkYear();
+        failedReadKeys.delete(target);
+        onData(value);
+      } catch (error) {
+        if (reading === version) report(error);
+      }
+    }, report);
+  }).catch(report);
+  return () => { stopped = true; cancel?.(); };
+}
+
 export async function readStorage(key, fallback, options = {}) {
   key = schoolStorageKey(key);
   const started = typeof performance !== "undefined" ? performance.now() : 0;
@@ -538,14 +562,16 @@ async function commitChanges(changes) {
   }
 }
 
-// 저장 상태 알림(시안 3): 화면 위쪽 '저장 중… / 저장됨 · 방금'이 듣는 신호. 접속 표시 같은 자동 기록은 빼고 알립니다.
+// 공통 저장 알림. 자동 접속 기록은 표시하지 않는다.
 const QUIET_SAVE = /^(__|(?:kd_y\d{4}__)?kd_tgw_presence)/;
-function announceSave(key, state, error = "") {
+let saveSequence = 0;
+function announceSave(key, state, error, requestId) {
   if (typeof window === "undefined" || QUIET_SAVE.test(String(key || ""))) return;
-  try { window.dispatchEvent(new CustomEvent("kd:save", { detail: { key: String(key), state, error } })); } catch { /* 알림 실패는 저장과 무관 */ }
+  try { window.dispatchEvent(new CustomEvent("kd:save", { detail: { key: String(key), state, error, requestId } })); } catch { /* 알림 실패는 저장과 무관 */ }
 }
 async function withSaveSignals(keys, run) {
-  for (const key of keys) announceSave(key, "start");
+  const requestId = ++saveSequence;
+  for (const key of keys) announceSave(key, "start", "", requestId);
   let result;
   try {
     assertWorkYear();
@@ -553,7 +579,7 @@ async function withSaveSignals(keys, run) {
   } catch (error) {
     result = { ok: false, error: error?.message || "저장할 수 없습니다." };
   }
-  for (const key of keys) announceSave(key, result.ok ? "ok" : "error", result.error || "");
+  for (const key of keys) announceSave(key, result.ok ? "ok" : "error", result.error || "", requestId);
   return result;
 }
 export const writeStorage = (key, value) => withSaveSignals([key], async ([target]) => {

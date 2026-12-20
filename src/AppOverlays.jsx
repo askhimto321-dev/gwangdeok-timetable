@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Link2, MessageSquare, ArrowLeft, ArrowRight, Calendar, Search, X, Trash2, User, LayoutGrid, ChevronRight } from "lucide-react";
+import { saveFeedback, feedbackLabel } from "./saveFeedback.js";
 import { readStorage, updateStorage } from "./storage.js";
 import { composing, matchesMenu, moveSelection, searchKey } from "./commandPalette.js";
 
@@ -304,27 +305,18 @@ export function AcademicCalendarModal({ calendar = {}, userKey = "", canEditScho
   </div>;
 }
 
-// 시안 3 저장 상태: 저장하는 동안 '저장 중…', 끝나면 '저장됨 · 방금/n분 전', 실패하면 빨간 '저장 실패'.
-// 이번 접속에서 한 번이라도 저장한 뒤에만 보입니다.
+// 상단 높이를 바꾸지 않는다. 완료 여부는 각 업무의 저장 표시에서 확인한다.
 export function SaveStatus() {
-  const [state, setState] = useState({ pending: 0, at: 0, error: "" });
-  const [, setTick] = useState(0);
+  const [entries, setEntries] = useState(() => new Map());
   useEffect(() => {
-    const onSave = event => {
-      const detail = event.detail || {};
-      setState(current => detail.state === "start" ? { ...current, pending: current.pending + 1 }
-        : { pending: Math.max(0, current.pending - 1), at: detail.state === "ok" ? Date.now() : current.at, error: detail.state === "error" ? (detail.error || "저장하지 못했어요") : "" });
-    };
+    const onSave = ({detail}) => setEntries(current => saveFeedback(current, detail));
     window.addEventListener("kd:save", onSave);
-    const timer = window.setInterval(() => setTick(value => value + 1), 20000);
-    return () => { window.removeEventListener("kd:save", onSave); window.clearInterval(timer); };
+    return () => window.removeEventListener("kd:save", onSave);
   }, []);
-  if (!state.pending && !state.at && !state.error) return null;
-  const minutes = Math.floor((Date.now() - state.at) / 60000);
-  const label = state.pending ? "저장 중…" : state.error ? "저장 실패" : `저장됨 · ${minutes < 1 ? "방금" : minutes < 60 ? `${minutes}분 전` : `${Math.floor(minutes / 60)}시간 전`}`;
-  return <span className={`kdn-savestate no-print ${state.pending ? "is-busy" : state.error ? "is-error" : "is-ok"}`} role="status" aria-live="polite" title={state.error || "학교 저장소에 저장한 상태예요"}>
-    <i aria-hidden="true" />{label}
-  </span>;
+  const label = feedbackLabel(entries);
+  const failed = label.startsWith("저장 실패");
+  return <span className="kd-save-indicator" role="status" aria-live="polite" aria-atomic="true"
+    data-failed={failed} title={failed ? "저장하지 못한 항목이 있습니다. 해당 화면에서 다시 확인하세요." : undefined}>{label}</span>;
 }
 
 // 시안 5 휴대폰 하단 탭: 화면 폭이 좁을 때만 아래쪽에 자주 쓰는 4개를 둡니다(엄지가 닿는 곳).

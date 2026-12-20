@@ -1476,6 +1476,22 @@ const CSS = `
 .kpl-views:has(> :nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.four{grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.five{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-width:900px){.kpl-views.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kpl-grid th.fh{white-space:normal!important;line-height:1.25;min-width:58px}
+/* PC 반별 명단은 표시 이름과 인원수를 서로 다른 줄에 맞춘다. */
+@media screen and (min-width:1025px){
+  .kpl .kpl-side2 .kpl-memos, .kpl .kpl-side2 .kpl-memos .new{min-width:0;grid-template-columns:minmax(0,1fr)}
+  .kpl .kpl-side2 .kpl-memos .new input{width:100%;box-sizing:border-box}
+  .kpl .kpl-split2 .kpl-tbl .kpl-grid {
+    & > thead > tr > th, & > tbody > tr:not(.sub) > td {padding-inline:4px}
+    & > thead > tr > th.fh{min-width:64px;padding-inline:2px;font-size:13px;word-break:keep-all;text-align:center}
+  }
+  .kpl .kpl-split2 .kpl-tbl .kpl-grid > thead > tr > th.fh.t-bad{min-width:94px}
+  .kpl .kpl-grid th.fh small{display:block;margin:3px auto 0;width:fit-content;line-height:1.25;font-size:13px}
+  .kpl .kpl-grid td.nm .nl{flex-wrap:wrap}
+  .kpl .kpl-grid td.nm .nmb{width:max-content;max-width:205px;white-space:normal;word-break:normal;overflow-wrap:anywhere}
+}
+@media screen and (min-width:1241px) and (max-width:1400px){
+  .kpl .kpl-split2{grid-template-columns:244px minmax(0,1fr)}
+}
 .kpl-ttv{display:grid;gap:12px}
 .kpl-ttv .ctiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
 .kpl-ttv .ctiles button{display:grid;gap:2px;justify-items:start;padding:10px 12px;border-radius:12px;border:1.5px solid #bbf7d0;background:#f0fdf4;font:inherit;text-align:left;cursor:pointer}.kpl-ttv .ctiles button b{font-size:16px}.kpl-ttv .ctiles button .st{font-size:13px;font-weight:800;color:#15803d}.kpl-ttv .ctiles button small{font-size:11px;color:#64748b}

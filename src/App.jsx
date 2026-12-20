@@ -30,7 +30,9 @@ import { parseQuickTodo, todayItems as plannerTodayItems, schoolEventsByDate, sh
 import { readViewPrefs, saveViewPrefs, FONT_SCALES, DENSITIES, HERO_STYLES, FONT_FACES } from "./viewPrefs.js";
 import { Phone, Moon, Sun, ChevronDown, ChevronRight, UserRound, UserCog, LogOut, GraduationCap, ShieldCheck, BarChart3, LayoutGrid, UserX, CalendarDays, ArrowLeftRight, Home as HomeIcon, User as UserIcon, Clock as ClockIcon, MoreHorizontal, Compass, Star, Trophy, Layers } from "lucide-react";
 import { Search, Printer, Settings, AlertTriangle, ArrowRight, Users, Upload, FileSpreadsheet, FileText, Loader2, Check, X, Save, Database, Trash2, Lock, KeyRound, Eye, ClipboardList, Calendar, Paperclip, BookOpen, Download, Bug, MessageSquare, Send, Link2, Sparkles, Bell, BellRing, Megaphone, CheckCheck, Archive } from "lucide-react";
-import { saveShared } from "./sharedSave.js";
+import { saveShared, sameValue as sameSharedValue } from "./sharedSave.js";
+import { watchStorage } from "./storage.js";
+import { createAdmissionSync } from "./admissionEdits.js";
 import { readStorage, writeStorage, updateStorage, updateStorageGroup, readPriorCalendar, resetReadFailures, uploadClassroomAttachment, deleteClassroomAttachment, diagnoseStorageConnection, readStorageInBackground } from "./storage.js";
 import { UI_MODES, getUiMode, setUiMode, isNewUi, rawColors } from "./uiMode.js";
 import { TILE_TONES } from "./counselVisuals.jsx";
@@ -1755,19 +1757,26 @@ export default function App() {
 
   const gdbRef = useRef(gdb);
   gdbRef.current = gdb;
+  const admissionSync = useMemo(createAdmissionSync, [loggedInAdmin?.id, loggedInTeacher?.id, loggedInDepartment?.id, loggedInStudent?.id, loggedInStudent?.sid]);
+  const currentSync = useRef(admissionSync);
+  currentSync.current = admissionSync;
   const persistGrades = useCallback(async (patch) => {
     const base = gdbRef.current || {};
     const byGrade = [["admissionRows", "kd_grades_admission"], ["admissionDocs", "kd_grades_admission_docs"]].filter(([name]) => patch[name]);
-    const { failed:problem, saved } = await saveShared({
-      updateGroup:updateStorageGroup, specs:SHARED_GRADES, patch, base, update:updateStorage, byGrade,
+    const { failed:problem, saved } = await admissionSync.save(patch, () => {
+      if (admissionSync !== currentSync.current) return { failed: true, saved: {} };
+      return saveShared({
+        updateGroup:updateStorageGroup, specs:SHARED_GRADES, patch, base, update:updateStorage, byGrade,
+      });
     });
-    if (Object.keys(saved).length) setGdb(d => ({ ...d, ...saved }));
+    if (admissionSync !== currentSync.current) return false;
+    if (Object.keys(saved).length) setGdb(d => d && ({ ...d, ...saved }));
     if (problem) {
       showToast(`성적 데이터 저장에 실패했습니다. (${problem.error || "원인 미상"})`, "error");
       return false;
     }
     return true;
-  }, [showToast]);
+  }, [showToast, admissionSync]);
 
   const scopeKey = `${grade}-${semester}`;
   const roster = db.roster[scopeKey] || {};
@@ -1791,6 +1800,25 @@ export default function App() {
   const staffTimetableAccessList = loggedInTeacher ? teacherTimetableAccessList : departmentTimetableAccessList;
   const teacherCanViewTimetable = !loggedInTeacher || teacherTimetableAccessList.includes(String(grade));
   const departmentCanViewTimetable = !loggedInDepartment || departmentTimetableAccessList.includes(String(grade));
+
+  // 성적·진학 권한이 있는 교직원 화면에서만 구독합니다. 작성 중인 학생별 초안은 건드리지 않습니다.
+  const liveCounsel = !!(gdb && (section || (isNewUi() ? "home" : "grades")) === "grades"
+    && (loggedInAdmin || ((loggedInTeacher || loggedInDepartment) && staffGradeAccessList.includes(String(grade)))));
+  useEffect(() => {
+    if (!liveCounsel) return;
+    let warned = false;
+    const stop = ["admissionCounseling", "admissionFavorites"].map(name => {
+      const { key, empty } = SHARED_GRADES[name];
+      return watchStorage(key, empty, value => {
+        admissionSync.observed(name);
+        setGdb(prev => !prev || sameSharedValue(prev[name], value) ? prev : { ...prev, [name]: value });
+      }, () => {
+        if (!warned) showToast("상담 기록과 관심 대학 갱신이 지연됩니다. 연결을 확인하고 성적·진학을 다시 열어 주세요.", "error");
+        warned = true;
+      });
+    });
+    return () => stop.forEach(unsubscribe => unsubscribe());
+  }, [liveCounsel, showToast, admissionSync]);
 
   const updateSelectedStudentSid = useCallback((sid) => {
     const value = sid ? String(sid).trim() : null;
@@ -3919,6 +3947,7 @@ function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, s
           {getUiMode() === "light-new" ? <CampusMark /> : <span style={newUiNavStyles.logo}>KD</span>}
           <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
             <span style={{ fontWeight: 900, fontSize: 19, letterSpacing: ".02em" }}>KDTIME</span>
+            <SaveStatus />
             {semester ? <NavClock semester={semester} /> : <span className="kdn-brand-sub" style={{ fontSize: 11.5, color: "var(--kdn-muted)", fontWeight: 700 }}>{SITE_TITLE}</span>}
           </span>
         </button>
@@ -3928,7 +3957,6 @@ function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, s
           ))}
         </div>
         <div className="kdn-nav-actions" style={newUiNavStyles.actions}>
-          <SaveStatus />
           {alertsDock}
           <UiModeMenu />
           {accountSwitcher}
@@ -3995,6 +4023,13 @@ function UiModeMenu() {
         ))}
         {/* 보기 설정(이 기기에만 저장, 인쇄물은 그대로) */}
         <div className="kdn-viewprefs">
+          <div className="hd">화면 대비</div>
+          <div className="seg kd-contrast-switch" role="group" aria-label="화면 대비">
+            {[[false,"기본"],[true,"고대비"]].map(([high,label]) =>
+              <button key={label} type="button" data-kdn-bare aria-pressed={prefs.contrast===high} onClick={()=>setPref({contrast:high})}>
+                {prefs.contrast===high && <Check aria-hidden="true" size={15}/>}{label}
+              </button>)}
+          </div>
           <div className="hd">글꼴</div>
           <div className="seg">{FONT_FACES.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.face === key} onClick={() => setPref({ face: key })} style={{ fontFamily: key === "round" ? "NanumSquareRound, Pretendard, sans-serif" : "Pretendard, sans-serif" }}>{label}</button>)}</div>
           <div className="hd">글자 크기</div>
@@ -4003,7 +4038,6 @@ function UiModeMenu() {
           <div className="seg">{DENSITIES.map(([key, label, hint]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.density === key} title={hint} onClick={() => setPref({ density: key })}>{label}</button>)}</div>
           <div className="hd">머리 띠 모양</div>
           <div className="seg is-grid">{HERO_STYLES.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={prefs.hero === key} onClick={() => setPref({ hero: key })}>{label}</button>)}</div>
-          <button type="button" data-kdn-bare role="switch" aria-checked={prefs.contrast} className="sw" onClick={() => setPref({ contrast: !prefs.contrast })}><span>글자 대비 높이기</span><i aria-hidden="true" /></button>
           <small>이 기기에만 저장돼요 · 인쇄물은 그대로예요</small>
         </div>
       </div>}

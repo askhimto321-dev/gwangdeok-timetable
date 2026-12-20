@@ -194,6 +194,11 @@ html:root[data-kd-ui] body .kdn-app .kdr-page .krw.krw-writing[data-record-tab] 
   &[data-record-tab="homeroom"] .krw-split .krw-side .krw-memo-cats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   &[data-record-tab="homeroom"] .krw-split .krw-side .krw-memo-cats button {padding-inline:3px}
   & .krw-grid tbody th.nm b {max-width:4em;white-space:normal;word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
+  @media (min-width:1001px) {
+    & .krw-grid col.c-nm {width:144px}
+    & .krw-grid tbody th.nm {padding-inline:4px}
+    & .krw-grid tbody th.nm b {max-width:100%;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}
+  }
   @container record-pane (max-width:418px) {
     & .krw-split .krw-student-heading:has(.krw-hope) {grid-template-columns:minmax(0,1fr) auto}
     & .krw-split .krw-student-heading .krw-hope {grid-row:2;grid-column:1/-1;height:33px}
@@ -675,6 +680,38 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
       & .krw-status-labels b {font-size:13px;word-break:keep-all}
       & >button[aria-current=true] .nm {font-weight:800}
     }
+    & .krw-status-labels .krw-flag-label {display:none}
+    /* PC 명단에서는 작성 상태 세 칸과 확인할 건수를 분리한다. */
+    @media (min-width:1001px) {
+      &:has(>.krw-list[data-homeroom]) {--roster:clamp(366px,25vw,388px)}
+      & .krw-list {
+        --columns:42px minmax(0,1fr) 80px;
+        & .krw-columns span:nth-child(2), &>button .nm {
+          padding-inline:4px;word-break:keep-all;text-wrap:balance;overflow-wrap:anywhere;
+        }
+        & .krw-columns span:nth-child(2) {font-size:13px}
+        &>button .nm[data-long] {font-size:13px}
+        &>button :is(.no,.krw-status) {font-variant-numeric:tabular-nums}
+      }
+      & .krw-list[data-homeroom] {
+        --columns:36px minmax(0,1fr) 168px;
+        & :is(.krw-status-labels,.krw-status) {
+          grid-template-columns:repeat(3,minmax(0,1fr)) 63px;place-items:stretch;padding:0;gap:0;
+          &::before,&::after {content:none}
+          & >:not(:first-child) {border-left:1px solid var(--rw-line)}
+        }
+        & .krw-status-labels>b,& .krw-status .krw-roster-area {
+          display:grid;place-items:center;height:auto;
+        }
+        & .krw-status .krw-roster-flags {
+          display:flex;grid-column:4;flex-direction:column;justify-content:center;
+          flex-wrap:nowrap;gap:2px;padding:3px 0;
+          & :is(.krw-dot,.krw-evdot) {
+            white-space:nowrap;font-size:13px;line-height:1.15;font-weight:650;padding:2px 3px;
+          }
+        }
+      }
+    }
     & .krw-pane {gap:10px}
     & .krw-student-heading {padding:13px 16px;border:0;background:var(--rw-paper);border-bottom:1px solid var(--rw-line)}
     & .krw-identity>div span {font-size:14px;font-weight:650}
@@ -1067,4 +1104,22 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
       & .krw-quick-menu svg {right:0}
     }
   }
+}
+
+/* 학급담임 한 영역 작성 시 저장 시각과 점검 결과가 늘어나도 다음 학생 버튼을 같은 자리에 둔다. */
+@media screen and (min-width:1121px) {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab="homeroom"]
+  .krw-split .krw-pane:has(> .krw-next-student):has(> .krw-writing-fields:not([aria-labelledby$="-all"])) {
+    display:flex;flex-direction:column;align-items:stretch;
+    height:max(440px,calc(100dvh - 246px));padding-bottom:10px;
+    & > * {flex:none}
+    & > .krw-writing-fields {
+      flex:1;min-height:135px;overflow:auto;align-content:start;
+      margin:-3px;padding:3px;scrollbar-width:thin;scrollbar-color:var(--rw-edge) transparent;
+      & .krw-field textarea[rows="12"] {height:clamp(164px,calc(100dvh - 550px),430px)}
+    }
+  }
+  /* 다크 모드의 우측 하단 빠른 추가 버튼과 겹치지 않게 한다. */
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab="homeroom"]
+  .krw-split .krw-pane > .krw-next-student {padding-inline-end:44px}
 }
