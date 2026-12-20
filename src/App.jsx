@@ -1,3 +1,5 @@
+import { NoticeCenter, NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
+import { volunteerMenus } from "./commandPalette.js";
 import LoadState from "./LoadState.jsx";
 import { calendarCarry } from "./rolloverSafety.js";
 import { assertVacantPosition, currentStudentAccount, currentStudentAccounts, visibleAccounts } from "./studentAccountYear.js";
@@ -1298,11 +1300,8 @@ export default function App() {
     window.addEventListener("focus", checkYear);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", checkYear); };
   }, []);
-  // 업데이트 안내 팝업이 닫힌 뒤에 다른 안내 팝업(모의고사·성적 확인)을 띄웁니다.
-  const [patchPopupDone, setPatchPopupDone] = useState(false);
   const [plannerSlot, setPlannerSlot] = useState(null);
   const [homeSlot, setHomeSlot] = useState(null);
-  const [siteNoticeOpen, setSiteNoticeOpen] = useState(false); // 학교 안내 창이 떠 있으면 업데이트 안내는 그 뒤에
   const [db, setDb] = useState(EMPTY_DB);
   const [gradeFailed,setGradeFailed] = useState(false);
   const [gradeAttempt,retryGrades] = React.useReducer(n=>n+1,0);
@@ -2238,7 +2237,7 @@ export default function App() {
     ...(placementGradesOf.length ? [{ key: "z-placement", label: "반편성·분리희망", sub: "선생님 ZONE", run: () => openZone("placement") }] : []),
     ...(zoneStaff ? [
       { key: "z-records", label: "생기부 작성", sub: "선생님 ZONE · 세특 · 자율 · 진로 · 행발", run: () => openZone("records") },
-      { key: "z-rec-volunteer", label: "봉사활동", sub: "프봉 · 학주프 · 확인서 점검 · 나이스 대조", run: () => openZone("records", { recordTab: "volunteer" }) },
+      ...volunteerMenus(WORK_YEAR, !!loggedInAdmin, openZone),
       { key: "z-rec-club", label: "동아리", sub: "생기부 작성 › 학생별 동아리 · 지도교사", run: () => openZone("records", { recordTab: "club" }) },
       { key: "z-rec-check", label: "생기부 점검", sub: "생기부 작성 › 엑셀로 한 번에 점검", run: () => openZone("records", { recordTab: "check" }) },
       { key: "z-handover", label: "업무 인수인계", sub: "선생님 ZONE", run: () => openZone("handover") },
@@ -2256,6 +2255,7 @@ export default function App() {
     ...zoneMenus,
     { key: "calendar", label: "학사일정", sub: "달력 · 내 일정", run: () => fireOverlay("kd:calendar") },
     ...(!loggedInStudent ? [{ key: "links", label: "업무 바로가기", sub: "나이스 · 에듀파인", run: () => fireOverlay("kd:quicklinks") }] : []),
+    { key: "notices", label: "안내 모아보기", sub: "학교 공지 · 업무 알림 · 업데이트", run: () => fireOverlay("kd:notices") },
     { key: "feedback", label: "건의 · 버그 보내기", sub: "관리자에게", run: () => fireOverlay("kd:feedback") },
     ...(canSeeTeacherZone ? [
       { key: "planner", group: "할 일", label: "내 일정 열기", sub: "선생님 ZONE › 내 일정", run: () => { setTeacherZoneRequest({ mode: "planner", at: Date.now() }); switchSection("teacherZone"); } },
@@ -2282,9 +2282,9 @@ export default function App() {
       { key: "z-notice", label: "공지·자료", run: zoneGo("notice") },
       ...zoneMenus.filter(item=>item.key==="z-contacts"),
       ...(loggedInAdmin || loggedInDepartment || (loggedInTeacher && ["1", "2"].includes(teacherRoleGrade(loggedInTeacher)) && ["gradeHead", "homeroom"].includes(normalizedTeacherRole(loggedInTeacher))) ? [{ key: "z-placement", label: "반편성 · 분리희망", run: zoneGo("placement") }] : []),
-      ...zoneMenus.filter(item=>["z-records","z-rec-volunteer","z-rec-club","z-rec-check","z-handover","z-stamps"].includes(item.key)),
+      ...zoneMenus.filter(item=>["z-records","z-rec-volunteer","z-rec-project","z-rec-club","z-rec-check","z-handover","z-stamps"].includes(item.key)),
     ] }] : []),
-    { title: "그 밖", items: paletteMenus.filter(item => ["minimum", "calendar", "links", "feedback"].includes(item.key)).map(item => ({ key: item.key, label: item.label, run: item.run }))
+    { title: "그 밖", items: paletteMenus.filter(item => ["minimum", "notices", "calendar", "links", "feedback"].includes(item.key)).map(item => ({ key: item.key, label: item.label, run: item.run }))
       .concat(loggedInAdmin ? [{ key: "admin", label: "관리자", badge: "PC 권장", run: () => switchSection("admin") }] : []) },
   ];
   // 시안 3 경로 표시: 홈 › 큰 메뉴 › (선생님 ZONE 업무 | 선생님 도구 | 학생 작업 탭 · 학생)
@@ -2383,6 +2383,21 @@ export default function App() {
       <style>{globalCss}</style>
       {getUiMode() === "light-new" && <LightNewTransition section={activeSection} view={activeSection === "grades" ? teacherTool || shownWorkspaceView : ""} />}
       <InstallPrompt />
+      {overlayUserKey && <NoticeCenter key={"notices:" + overlayUserKey} classic={!isNewUi()}>
+        <SiteAnnouncementModal announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
+        {isNewUi() && <>
+          <PatchNotesPopup userKey={overlayUserKey} audience={loggedInStudent ? "student" : "staff"} />
+          {canSeeTeacherZone && !loggedInStudent && !loggedInAdmin && canUseMockAnalysis && gdb?.mockData && <MockUploadPopup mockData={gdb.mockData} userKey={overlayUserKey}
+            onOpen={latest => { const year = WORK_YEAR; const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
+          {!loggedInStudent && (() => { const noticeGrades = placementGradesOf; return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
+          {loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
+          {canSeeTeacherZone && !loggedInStudent && <PlannerReminders key={overlayUserKey} homeSlot={homeSlot} headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={date => { setTeacherZoneRequest({ mode: "planner", plannerDate: typeof date === "string" ? date : "", at: Date.now() }); switchSection("teacherZone"); }} />}
+          {canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
+            homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
+            onOpenClassExam={() => { const g = teacherRoleGrade(loggedInTeacher); if (g) setGrade(String(g)); openTeacherTool("classGrades", "examAll"); }}
+            onOpen={(step, id, toGrade) => { if (openZone("grades", { step, id }) && toGrade) setGrade(String(toGrade)); }} />}
+        </>}
+      </NoticeCenter>}
       {isNewUi() ? <>
         {getUiMode() !== "light-new" && <FabHub depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} hasQuickLinks={!loggedInStudent} hasSearch={staffWorkspaceEnabled} />}
         {overlayUserKey && getUiMode() !== "light-new" && <SideRails owner={canSeeTeacherZone && !loggedInStudent ? plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin }) : ""} calendar={db.academicCalendar}
@@ -2408,22 +2423,11 @@ export default function App() {
         {staffWorkspaceEnabled && <CommandPalette students={paletteStudents} menus={paletteMenus} recentSids={readRecentStudents()} onClearRecent={() => forgetRecentStudents()} onPickStudent={(sid, view = "grades") => { updateSelectedStudentSid(sid); changeStudentWorkspaceView(view); }}
           parseTodo={canSeeTeacherZone ? parseQuickTodo : undefined} onQuickTodo={canSeeTeacherZone ? draft => { setTeacherZoneRequest({ mode: "planner", draft, at: Date.now() }); switchSection("teacherZone"); } : undefined} />}
         <AcademicCalendarModal calendar={db.academicCalendar || {}} userKey={overlayUserKey} canEditSchool={!!loggedInAdmin} onOpenSchoolEditor={() => switchSection("admin")} />
-        {overlayUserKey && !siteNoticeOpen && <PatchNotesPopup userKey={overlayUserKey} audience={loggedInStudent ? "student" : "staff"} onDone={() => setPatchPopupDone(true)} />}
-        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && !loggedInAdmin && canUseMockAnalysis && gdb?.mockData && <MockUploadPopup mockData={gdb.mockData} userKey={overlayUserKey}
-          onOpen={latest => { const year = WORK_YEAR; const g = latest.entryYear ? String(year - latest.entryYear + 1) : ""; if (["1", "2", "3"].includes(g)) setGrade(g); setTeacherZoneRequest({ mode: "mock", at: Date.now() }); switchSection("teacherZone"); }} />}
-        {patchPopupDone && !loggedInStudent && (() => { const noticeGrades = placementGradesOf; return noticeGrades.length > 0 && <Suspense fallback={null}><PlacementNotice userKey={overlayUserKey} grades={noticeGrades} onOpen={g => { setTeacherZoneRequest({ mode: "placement", placementGrade: g, at: Date.now() }); switchSection("teacherZone"); }} /></Suspense>; })()}
-        {patchPopupDone && loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
-        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <PlannerReminders key={overlayUserKey} homeSlot={homeSlot} headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={date => { setTeacherZoneRequest({ mode: "planner", plannerDate: typeof date === "string" ? date : "", at: Date.now() }); switchSection("teacherZone"); }} />}
-        {patchPopupDone && canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
-          homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
-          onOpenClassExam={() => { const g = teacherRoleGrade(loggedInTeacher); if (g) setGrade(String(g)); openTeacherTool("classGrades", "examAll"); }}
-          onOpen={(step, id, toGrade) => { if (openZone("grades", { step, id }) && toGrade) setGrade(String(toGrade)); }} />}
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
       {!loggedInStudent && <QuickLinksDock key={overlayUserKey} homeSlot={homeSlot} isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={availableAccounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
       <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={availableAccounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
-      <SiteAnnouncementModal onActiveChange={setSiteNoticeOpen} announcements={db.siteAnnouncements || []} viewer={loggedInAdmin?{...loggedInAdmin,role:"admin"}:loggedInTeacher?{...loggedInTeacher,role:"teacher"}:loggedInDepartment?{...loggedInDepartment,role:"department"}:loggedInMonitor?{...loggedInMonitor,role:"monitor"}:loggedInStudent?{...loggedInStudent,role:"student"}:null} />
       {WORK_YEAR>=2027 && loggedInStudent && !staffWorkspaceEnabled && !impersonation && (activeSection==="home" || activeSection==="timetable") &&
         <Suspense fallback={null}><StudentProjects key={loggedInStudent.id} sid={loggedInStudent.id}/></Suspense>}
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
@@ -3602,39 +3606,27 @@ function myGradeWorkspaces(workspaces, teacher, grade, semester, isAdmin) {
 // 학년별로 묶기: [[학년, [작업…]], …] (학년 순)
 const groupByGrade = list => Array.from(list.reduce((map, ws) => { const g = String(ws.grade || ""); if (!map.has(g)) map.set(g, []); map.get(g).push(ws); return map; }, new Map())).sort((a, b) => Number(a[0]) - Number(b[0]));
 
-// 업데이트 안내 팝업: patchNotes.js에 적은 안내를 배포일부터 2일 동안 보여 줍니다. '확인했어요'를 누르면 다시 띄우지 않아요.
-function PatchNotesPopup({ userKey, audience, onDone }) {
+// 업데이트 확인은 사용자가 직접 확인한 경우에만 이 브라우저에 기록한다.
+function PatchNotesPopup({ userKey, audience }) {
   const seenKey = `kd_patch_seen_${userKey || "anon"}`;
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch { return []; } });
   const notes = activePatchNotes({ notes: [currentRelease, previousRelease, ...PATCH_NOTES], audience, seen: Array.isArray(seen) ? seen : [] });
-  useEffect(() => { if (!notes.length) onDone?.(); }, [notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 닫으면(확인·바깥 누르기·Esc) 지금 보인 안내만 다시 띄우지 않아요. 그 뒤에 올라오는 새 안내는 그대로 떠요.
   const close = () => {
     // 본 안내 id는 넉넉히 기억해요. 하루에 안내가 많으면(40개 넘게) 일부를 잊어서 팝업이 닫히지 않던 문제를 막아요.
     const next = Array.from(new Set([...(Array.isArray(seen) ? seen : []), ...notes.map(note => note.id)])).slice(-Math.max(200, notes.length));
     try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 닫힘 */ }
     setSeen(next);
   };
-  useEffect(() => { if (!userKey || !notes.length || getUiMode() === "light-new") return undefined; const onKey = event => { if (event.key === "Escape") close(); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }); // eslint-disable-line react-hooks/exhaustive-deps
   if (!userKey || !notes.length) return null;
   const groups = groupPatchNotes(notes);
   const fmtDay = value => String(value || "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${Number(m)}월 ${Number(d)}일`);
   const days = Array.from(new Set(notes.map(note => note.date)));
-  if (getUiMode() === "light-new") return <Updates groups={groups} days={days.map(fmtDay)} count={notes.length} close={close} />;
-  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="업데이트 안내" onClick={event => { if (event.target === event.currentTarget) close(); }}>
-    <div className="kdn-gcp kdn-patch">
-      <div className="kdn-gcp-head"><em>업데이트</em><b>새로 바뀐 점이 있어요</b><span>{days.map(fmtDay).join(" · ")} 업데이트 · {notes.length}건</span></div>
-      <div className="kdn-patch-list">{groups.map(group => <section key={group.area}>
-        <b>{group.area}<small>{group.notes.length}건</small></b>
-        <ul>{group.notes.map(note => <li key={note.id}><details><summary>{note.short}</summary><ul>{note.items.map((item, index) => <li key={index}>{item.text}</li>)}</ul></details></li>)}</ul>
-      </section>)}</div>
-      <div className="kdn-gcp-foot"><span className="kdn-patch-tip">줄을 누르면 자세히 보여요</span><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="go" onClick={close}>확인했어요</button></div>
-    </div>
-  </div>;
+  return <Updates groups={groups} days={days.map(fmtDay)} count={notes.length} close={close} />;
 }
 
 // 모의고사 성적이 새로 올라오면(7일 안) 선생님에게 한 번 알려 줍니다. 회차·저장 시각마다 한 번만 떠요.
 function MockUploadPopup({ mockData, userKey, onOpen }) {
+  const closeAll = useCloseNotices();
   const latest = latestMockUpload(mockData);
   const seenKey = latest ? `kd_mock_seen_${userKey || "staff"}_${latest.dataKey}_${latest.at}` : "";
   const [seen, setSeen] = useState(false);
@@ -3642,27 +3634,27 @@ function MockUploadPopup({ mockData, userKey, onOpen }) {
   if (!latest || already || seen) return null;
   const close = () => { try { localStorage.setItem(seenKey, "1"); } catch { /* 저장 못 해도 이번엔 닫힘 */ } setSeen(true); };
   const date = new Date(latest.at);
-  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="모의고사 성적 안내" onClick={event => { if (event.target === event.currentTarget) close(); }}>
-    <div className="kdn-gcp">
-      <div className="kdn-gcp-head"><em>모의고사</em><b>{latest.label} 모의고사 성적이 올라왔어요</b><span>{latest.entryYear ? `${latest.entryYear}년 입학생 · ` : ""}{latest.count}명 · {date.getMonth() + 1}월 {date.getDate()}일 반영</span></div>
-      <p className="kdn-gcp-empty">등급 분포, 반별 평균, 미응시 학생을 모의고사 분석에서 바로 볼 수 있어요.</p>
-      <div className="kdn-gcp-foot"><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="ghost" onClick={close}>닫기</button><button type="button" data-kdn-bare className="go" onClick={() => { close(); onOpen?.(latest); }}>모의고사 분석 보기 <ArrowRight size={14} /></button></div>
+  return <NoticeItem kind="mock" title={`${latest.label} 모의고사 성적`} detail={`${date.getMonth()+1}월 ${date.getDate()}일 반영`}>
+    <p>{latest.entryYear ? `${latest.entryYear}년 입학생 · ` : ""}{latest.count}명의 성적이 올라왔습니다. 등급 분포와 반별 평균, 미응시 학생을 확인하세요.</p>
+    <div className="ki-actions">
+      <button type="button" data-kdn-bare onClick={close}>확인했어요</button>
+      <button type="button" data-kdn-bare className="ki-main" onClick={() => { closeAll(); onOpen?.(latest); }}>모의고사 분석 보기 <ArrowRight size={15}/></button>
     </div>
-  </div>;
+  </NoticeItem>;
 }
 
 // 성적 확인 기간(정기시험이 끝난 뒤 D+6까지) 팝업: 내 과목 결과로 바로 가는 버튼을 학년별로 보여 줍니다. 하루 한 번, '오늘 그만 보기'로 닫을 수 있어요.
 function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, userKey, onOpen, homeroomClass = "", homeroomGrade = "", onOpenClassExam }) {
+  const closeAll = useCloseNotices();
   const exam = examPeriodFromCalendar(calendar);
   const today = new Date();
   const dayKey = `kd_grade_check_popup_${userKey || "staff"}_${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(dayKey) === "1"; } catch { return false; } });
-  const [closed, setClosed] = useState(false);
   // '산출 끝났어요'를 누르면 이번 시험(시작일 기준) 동안은 다시 띄우지 않습니다.
   const doneKey = `kd_grade_check_done_${userKey || "staff"}_${exam?.date || ""}`;
   const [doneHidden, setDoneHidden] = useState(() => { try { return !!exam?.date && localStorage.getItem(doneKey) === "1"; } catch { return false; } });
   // 성적 확인 기간 팝업은 시험이 끝난 다음 날부터 다음 주 수요일(성적 확인 기간 끝)까지만 띄웁니다.
-  if (!exam || exam.phase !== "after" || hidden || closed || doneHidden) return null;
+  if (!exam || exam.phase !== "after" || hidden || doneHidden) return null;
   const mineAll = myGradeWorkspaces(workspaces, teacher, null, semester, isAdmin);
   // 담당 과목을 모두 시험 뒤에 저장했으면(성적 산출 끝) 띄우지 않습니다.
   // 성적을 직접 산출하는 선생님에게만 띄웁니다(관리자·부서 계정은 담당 과목이 없어 '산출 끝'을 알 수 없으므로 띄우지 않음).
@@ -3677,20 +3669,22 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
   // 학급담임: 우리 반 정기시험 결과(반별 성적 › 정기시험 전 과목)로 바로
   const classExamCount = homeroomClass && homeroomGrade ? myGradeWorkspaces(workspaces, null, homeroomGrade, semester, true).length : 0;
   const hideToday = () => { try { localStorage.setItem(dayKey, "1"); } catch { /* 저장 못 해도 이번엔 닫힘 */ } setHidden(true); };
-  const go = (step, id, grade) => { setClosed(true); onOpen?.(step, id, grade); };
-  return <div className="kdn-gcp-back no-print" role="dialog" aria-modal="true" aria-label="성적 확인 기간 안내" onClick={event => { if (event.target === event.currentTarget) setClosed(true); }}>
-    <div className="kdn-gcp">
-      <div className="kdn-gcp-head"><em>{exam.label} {exam.dLabel}</em><b>성적 확인 기간이에요</b><span>저장한 과목 결과를 바로 열어 확인하세요.</span></div>
-      {homeroomClass && onOpenClassExam && <div className="kdn-gcp-class">
+  const go = (step, id, grade) => { closeAll(); onOpen?.(step, id, grade); };
+  return <NoticeItem kind="grade" title="성적 확인 기간입니다" detail={`${exam.label} ${exam.dLabel}`}>
+    {homeroomClass && onOpenClassExam && <div className="kdn-gcp-class">
         <div><b>우리 반({homeroomGrade}학년 {homeroomClass}반) 정기시험 결과</b><span>{classExamCount ? `선생님들이 저장한 ${classExamCount}과목 점수·참고 등급을 학생별로 한 표에` : "아직 저장된 과목이 없어요. 과목 선생님들이 저장하면 여기서 볼 수 있어요."}</span></div>
-        <button type="button" data-kdn-bare onClick={() => { setClosed(true); onOpenClassExam(); }}>반별 성적 열기 <ArrowRight size={14} /></button>
+        <button type="button" data-kdn-bare onClick={() => { closeAll(); onOpenClassExam(); }}>반별 성적 열기 <ArrowRight size={14} /></button>
       </div>}
       {!(homeroomClass && !groups.length) && (groups.length ? <div className="kdn-gcp-groups">{groups.map(([grade, list]) => <div key={grade} className="kdn-gcp-row"><small>{grade}학년</small><div>{list.slice(0, 8).map(ws => <button key={ws.id} type="button" data-kdn-bare onClick={() => go(3, ws.id, grade)}>{ws.subject}<ArrowRight size={13} /></button>)}</div></div>)}</div>
         : <p className="kdn-gcp-empty">이번 학기 학교 공동 저장한 과목이 아직 없어요. 성적 산출에서 지필 파일을 올려 주세요.</p>)}
-      <div className="kdn-gcp-foot"><button type="button" data-kdn-bare className="ghost" onClick={markDone} title="이번 시험 기간에는 다시 띄우지 않습니다">산출 끝났어요</button><button type="button" data-kdn-bare className="ghost" onClick={hideToday}>오늘 그만 보기</button><span style={{ flex: 1 }} /><button type="button" data-kdn-bare className="ghost" onClick={() => setClosed(true)}>닫기</button><button type="button" data-kdn-bare className="go" onClick={() => go(groups.length ? 3 : 1, groups[0]?.[1]?.[0]?.id || "", groups[0]?.[0] || "")}>성적 산출 열기 <ArrowRight size={14} /></button></div>
+    <div className="ki-actions">
+      <button type="button" data-kdn-bare onClick={markDone} title="이번 시험 기간에는 다시 띄우지 않습니다">산출 끝났어요</button>
+      <button type="button" data-kdn-bare onClick={hideToday}>오늘 그만 보기</button>
+      <button type="button" data-kdn-bare className="ki-main" onClick={() => go(groups.length ? 3 : 1, groups[0]?.[1]?.[0]?.id || "", groups[0]?.[0] || "")}>성적 산출 열기 <ArrowRight size={15}/></button>
     </div>
-  </div>;
+  </NoticeItem>;
 }
+
 function TeacherZoneHome({ subjectNames = {}, homeroomGrid = null, homeroomLabel = "", zoneBadge = () => null, plannerOwner = "", onOpenPlanner, calendar, actor, activeTeacher, grade, lastMode, canUseMock = false, canUseNotice, canUseDept, canUseSeparation = false, canUsePlacement = false, canUseHandover = false, isAdmin, onOpen, onRecordTab, onOpenMinimum, onEditProfile, onOpenGrade, workspaces, semester }) {
   const { all: plannerAll } = usePlannerData(plannerOwner || "");
   const [zoneSel, setZoneSel] = useState("");
@@ -3959,8 +3953,9 @@ function AccountMenu({ onEditProfile, onLogout }) {
   }, [open]);
   const item = { display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 42, padding: "0 12px", border: 0, borderRadius: 11, cursor: "pointer", background: "transparent", color: "var(--kdn-ink)", fontSize: 14, fontWeight: 800, textAlign: "left" };
   return <div ref={ref} className="no-print kdn-account-menu" style={{ position: "relative" }}>
-    <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)} style={newUiNavStyles.ghost} title="내 정보 · 로그아웃"><UserRound size={16} /><span className="kdn-nav-label">내 계정</span><ChevronDown size={15} /></button>
+    <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)} style={newUiNavStyles.ghost} aria-label="내 계정" title="내 계정 · 안내 모아보기"><UserRound size={16} /><span className="kdn-nav-label">내 계정</span><ChevronDown size={15} /></button>
     {open && <div role="menu" aria-label="내 계정" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 60, width: 220, padding: 6, borderRadius: 14, background: "var(--kdn-surface)", border: "1px solid var(--kdn-line)", boxShadow: "0 18px 40px rgba(0,0,0,.3)" }}>
+      <button type="button" data-kdn-bare role="menuitem" style={item} onClick={() => { setOpen(false); fireOverlay("kd:notices"); }}><Bell size={16} /> 안내 모아보기</button>
       {onEditProfile && <button type="button" data-kdn-bare role="menuitem" style={item} onClick={() => { setOpen(false); onEditProfile(); }}><UserCog size={16} /> 내 정보·과목·비밀번호</button>}
       <button type="button" data-kdn-bare role="menuitem" style={{ ...item, color: "#dc2626" }} onClick={() => { setOpen(false); onLogout?.(); }}><LogOut size={16} /> 로그아웃</button>
     </div>}
@@ -4716,7 +4711,7 @@ function ClassicMegaNav({ active, onSwitch, onLogout, onEditProfile, showAdmin, 
             </button>
           ))}
         </div>
-        <div style={megaNavStyles.accountActions}><UiModeSwitch compact />{accountSwitcher}{onEditProfile && <button style={megaNavStyles.profileButton} onClick={onEditProfile}><Settings size={13}/>내 정보 수정</button>}<button style={styles.secondaryBtn} onClick={onLogout}>로그아웃</button></div>
+        <div style={megaNavStyles.accountActions}><UiModeSwitch compact />{accountSwitcher}<button type="button" aria-label="안내 모아보기" title="안내 모아보기" style={megaNavStyles.profileButton} onClick={() => fireOverlay("kd:notices")}><Bell size={16}/></button>{onEditProfile && <button style={megaNavStyles.profileButton} onClick={onEditProfile}><Settings size={13}/>내 정보 수정</button>}<button style={styles.secondaryBtn} onClick={onLogout}>로그아웃</button></div>
       </div>
     </div>
   );
@@ -6750,21 +6745,23 @@ function siteAnnouncementAudience(item, viewer){
   return false;
 }
 function announcementDismissKey(viewer){return `kd_site_announcement_dismissed_${viewer?.role||"user"}_${viewer?.id||viewer?.name||"anonymous"}`}
-function SiteAnnouncementModal({announcements=[],viewer,onActiveChange}){
-  const [sessionClosed,setSessionClosed]=useState([]);
-  const viewerKey=`${viewer?.role||""}:${viewer?.id||viewer?.name||""}`;
-  useEffect(()=>setSessionClosed([]),[viewerKey]);
-  const dismissed=useMemo(()=>{if(!viewer)return new Set();try{return new Set(JSON.parse(localStorage.getItem(announcementDismissKey(viewer))||"[]"))}catch{return new Set()}},[viewerKey]);
-  const active=useMemo(()=>(announcements||[]).filter(item=>siteAnnouncementAudience(item,viewer)).filter(item=>!dismissed.has(item.id)&&!sessionClosed.includes(item.id)).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))),[announcements,viewer,dismissed,sessionClosed]);
-  const item=active[0];
-  const showing=!!(item&&viewer);
-  React.useLayoutEffect(()=>{onActiveChange?.(showing)},[showing]); // eslint-disable-line react-hooks/exhaustive-deps
-  if(!item||!viewer)return null;
-  const close=()=>setSessionClosed(current=>[...current,item.id]);
-  const never=()=>{const next=new Set(dismissed);next.add(item.id);try{localStorage.setItem(announcementDismissKey(viewer),JSON.stringify(Array.from(next)))}catch{}setSessionClosed(current=>[...current,item.id])};
-  if (getUiMode() === "light-new") return <SchoolNotice key={item.id} item={item} count={active.length} close={close} never={never} />;
-  return <div className="no-print" style={styles.siteAnnouncementOverlay}><section style={styles.siteAnnouncementModal}><div style={styles.siteAnnouncementIcon}><BellRing size={22}/></div><div style={{minWidth:0}}><span style={styles.siteAnnouncementEyebrow}>학교 안내</span><h2 style={styles.siteAnnouncementTitle}>{item.title||"공지사항"}</h2><p style={styles.siteAnnouncementBody}>{item.body||"내용 없음"}</p><div style={styles.siteAnnouncementMeta}>{item.createdAt?new Date(item.createdAt).toLocaleDateString("ko-KR"):""}{active.length>1?` · 남은 공지 ${active.length-1}건`:""}</div></div><div style={styles.siteAnnouncementActions}><button type="button" style={styles.secondaryBtn} onClick={close}>닫기</button><button type="button" style={styles.primaryBtn} onClick={never}>다시 보지 않음</button></div></section></div>;
+function SiteAnnouncementModal({ announcements = [], viewer }) {
+  const key = announcementDismissKey(viewer);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); }
+  });
+  if (!viewer) return null;
+  const active = announcements.filter(item => siteAnnouncementAudience(item, viewer) && !dismissed.has(item.id))
+    .sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  const never = id => {
+    const next = new Set(dismissed);
+    next.add(id);
+    try { localStorage.setItem(key, JSON.stringify([...next])); } catch { /* 이번 접속에서만 숨김 */ }
+    setDismissed(next);
+  };
+  return active.map((item, order) => <SchoolNotice key={item.id} item={item} order={order} never={() => never(item.id)} />);
 }
+
 function AdminSiteAnnouncementPanel({announcements=[],persist,showToast}){
   const [title,setTitle]=useState("");const [body,setBody]=useState("");const [audience,setAudience]=useState("all");const [busy,setBusy]=useState(false);
   const submit=async()=>{if(!title.trim()||!body.trim()){showToast("제목과 내용을 입력해주세요.","error");return}setBusy(true);const entry={id:`SITE_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,title:title.trim(),body:body.trim(),audience,enabled:true,createdAt:new Date().toISOString()};const ok=await persist({siteAnnouncements:list=>[entry,...list]});setBusy(false);if(ok){setTitle("");setBody("");showToast("전체 공지 팝업을 등록했습니다.","success")}};

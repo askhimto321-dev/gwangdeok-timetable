@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Cloud, Download, FolderOpen, Monitor, RefreshCw, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, Cloud, Download, FolderOpen, Monitor, RefreshCw, RotateCcw } from "lucide-react";
 import DriveLink from "./DriveLink.jsx";
 import ScriptBackup from "./ScriptBackup.jsx";
+import { driveBackupLayout } from "./driveBackupLayout.js";
 import { backupFileStamp } from "./backupPolicy.js";
 import { sealBundle, unsealBundle } from "./driveCodec.js";
 import { latestLocalBundle, driveCall, loadDriveBundle, localFilePlan, openLocalBundle } from "./driveClient.js";
@@ -192,6 +193,8 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
   const [source,setSource] = useState(null), [message,setMessage] = useState(""), [error,setError] = useState("");
   const [linking,setLinking] = useState(false), [loading,setLoading] = useState(true);
   const [scriptSetup,setScriptSetup] = useState(false), [localSession,setLocalSession] = useState(0);
+  const [scriptView,setScriptView] = useState("loading"), [expanded,setExpanded] = useState(null);
+  const methodId = React.useId();
   const lock = useRef(false);
   const scriptDisabled = !!busy || !!message || linking || loading;
   const disabled = scriptDisabled || scriptSetup;
@@ -335,14 +338,15 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
   }
   const contents = source && <BackupContents key={source.bundle.snapId} source={source} disabled={disabled} run={run} inventory={inventory} close={clear} restored={restored} readOnly={readOnly}/>;
   const pcSource = source?.pc || source?.fromPC;
-  return <section className="ya-panel dbk" aria-label="Google 드라이브 백업과 PC 백업">
-    {!linking && <ScriptBackup disabled={scriptDisabled} webActive={!!status?.enabled} onSetupChange={setScriptSetup} onOpenLocal={openLocal}/>}
+  const {order,alternate,waiting} = driveBackupLayout(scriptView, status, loading);
+  const webPanel = <>
     <DriveLink status={status} disabled={!!busy || !!message || loading || scriptSetup} open={open} toggle={toggle}
       update={linked} onBusy={setLinking} notify={showToast} refresh={refresh} backup={backup} inProgress={inProgress}>
-      <b><Cloud size={20} aria-hidden="true"/>구글 드라이브 백업 · 웹 앱</b>
+      <b><Cloud size={20} aria-hidden="true"/>내 드라이브 · 웹 앱</b>
       {status && <strong data-enabled={status.enabled}>{status.enabled ? status.automatic ? "자동 백업 켜짐" : "수동 백업" : status.configured ? "백업 꺼짐" : "연결 전"}</strong>}
       {status?.enabled && status.excel && <span>암호화하지 않은 Excel 포함</span>}
     </DriveLink>
+    {!status && error && <p role="alert">{error}</p>}
     {last && !linking && <p role={["failed","partial"].includes(last.state) ? "alert" : "status"}>
       최근 백업 {labels[last.state] || "상태 미확인"}{last.at && " · "+when(last.at)}{last.count > 0 && ` · ${last.count}개`}
       {last.error && " · "+last.error}
@@ -391,6 +395,30 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
       </div>}
       {!pcSource && contents}
     </>}
+  </>;
+  return <section className="ya-panel dbk" aria-label="Google 드라이브 백업과 PC 백업">
+    {waiting && !linking && <p role="status" className="dbk-wait"><Cloud size={18} aria-hidden="true"/>드라이브 연결 상태 확인 중</p>}
+    {order.map(kind=>{
+      if (linking && kind==="script") return null;
+      const isWeb = kind==="web";
+      const secondary = !linking && alternate===kind;
+      const isOpen = expanded===kind;
+      const Chevron = isOpen ? ChevronUp : ChevronDown;
+      // 두 응답을 기다리는 동안에는 연결 전 버튼을 먼저 노출하지 않는다.
+      const pendingView = isWeb ? loading || (waiting && status && !status.configured && !status.enabled)
+        : scriptView==="loading" || (waiting && scriptView==="off");
+      return <div key={kind} className="dbk-method" hidden={!linking && pendingView}>
+        {secondary && <button type="button" data-kdn-bare className="dbk-alternate"
+          aria-expanded={isOpen} aria-controls={methodId+kind} disabled={disabled}
+          onClick={()=>setExpanded(isOpen ? null : kind)}>
+          <Chevron size={16} aria-hidden="true"/>다른 연결 방식 <span>{isWeb ? "웹 앱" : "간편 연결"}</span>
+        </button>}
+        <div className="dbk-method-body" id={methodId+kind} hidden={secondary && !isOpen}>
+          {isWeb ? webPanel : <ScriptBackup disabled={scriptDisabled} webActive={!!status?.enabled}
+            onViewChange={setScriptView} onSetupChange={setScriptSetup} onOpenLocal={openLocal}/>}
+        </div>
+      </div>;
+    })}
     {!linking && <div className="ya-detail dbk-pc" role="region" aria-label="내 PC 백업">
       <div className="dbk-row">
         <div className="dbk-title"><b><Monitor size={20} aria-hidden="true"/>내 PC 백업</b><span>암호화 파일 · Excel</span></div>
@@ -404,6 +432,6 @@ export default function DriveBackup({busy, setBusy, onRestored, showToast, inven
       {pcSource && contents}
     </div>}
     {message && <p role="status">{message}</p>}
-    {error && <p role="alert">{error}</p>}
+    {status && error && <p role="alert">{error}</p>}
   </section>;
 }

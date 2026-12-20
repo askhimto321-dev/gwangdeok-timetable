@@ -129,7 +129,7 @@ function Manage({status,disabled,run,openLocal}) {
   </div>;
 }
 
-export default function ScriptBackup({disabled,webActive,onOpenLocal,onSetupChange}) {
+export default function ScriptBackup({disabled,webActive,onOpenLocal,onSetupChange,onViewChange}) {
   const [status,setStatus] = useState(null), [setup,setSetup] = useState(null);
   const [open,setOpen] = useState(false), [busy,setBusy] = useState("");
   const [error,setError] = useState(""), [notice,setNotice] = useState("");
@@ -187,6 +187,9 @@ export default function ScriptBackup({disabled,webActive,onOpenLocal,onSetupChan
     return ()=>{ request.current?.abort();request.current=null; };
   },[]);
   useLayoutEffect(()=>{onSetupChange?.(editing);},[editing,onSetupChange]);
+  // 계정 정보나 연결 코드는 넘기지 않고 표시 순서에 필요한 상태만 알린다.
+  const view = state === "off" && (error || notice) ? "notice" : state || (error ? "error" : "loading");
+  useLayoutEffect(()=>{onViewChange?.(view);},[view,onViewChange]);
   useEffect(()=>{
     if (!setup) return;
     const timer = setTimeout(()=>{
@@ -198,11 +201,11 @@ export default function ScriptBackup({disabled,webActive,onOpenLocal,onSetupChan
   },[setup,status?.expiresAt]);
 
   const Chevron = open ? ChevronUp : ChevronDown;
-  return <section className="skb" data-primary={!!status && !webActive} aria-label="내 드라이브 자동 백업" aria-busy={!!busy}>
+  return <section className="skb" aria-label="내 드라이브 자동 백업" aria-busy={!!busy}>
     <div className="dbk-row">
       <div className="dbk-title">
-        <b><Cloud size={20} aria-hidden="true"/>내 드라이브 자동 백업</b>
-        {status && <strong data-enabled={state==="active"}>{states[state]}</strong>}
+        <b><Cloud size={20} aria-hidden="true"/>내 드라이브 · 간편 연결</b>
+        {status && <strong data-enabled={state==="active" && !status.keyChanged}>{linked && status.keyChanged ? "전송 중지" : states[state]}</strong>}
         {status && !status.mine ? <span>연결한 관리자만 변경 가능</span> :
           !open && state==="off" && <span>Google Cloud 설정 없이 · 매일 12시·18시</span>}
       </div>
@@ -213,7 +216,7 @@ export default function ScriptBackup({disabled,webActive,onOpenLocal,onSetupChan
         {waiting && status.mine && <button type="button" data-kdn-bare disabled={blocked}
           onClick={()=>run("cancel")}>간편 연결 취소</button>}
         {(state==="off" || linked) && <button type="button" data-kdn-bare disabled={blocked}
-          aria-expanded={open} className={state==="off" && !open && !webActive ? "dbk-primary":""}
+          aria-expanded={open} className={!open && !webActive ? "dbk-primary":""}
           onClick={()=>{setOpen(!open); setNotice("");}}>{open?"접기":linked?"백업 관리":"간편 연결 시작"}<Chevron size={15} aria-hidden="true"/></button>}
       </div>
     </div>
@@ -225,7 +228,7 @@ export default function ScriptBackup({disabled,webActive,onOpenLocal,onSetupChan
       {!!last.at && " · "+clock(last.at)}{last.count>0 && " · 자료 "+last.count+"개"}{last.parts>1 && " · 파일 "+last.parts+"개"}
       {last.error && " · "+last.error}</p>}
     {linked && status.queued && !notice && <p role="status">다음 백업 대기 중</p>}
-    {webActive && (open || waiting || linked) && <p>웹 앱 백업도 켜져 있습니다. 두 방식은 따로 저장됩니다.</p>}
+    {webActive && (open || waiting || linked) && <p>웹 앱 백업이 켜져 있습니다. 두 방식은 따로 저장됩니다.</p>}
     {open && state==="off" && <div className="ya-detail">
       <div className="ya-top"><b>Google Cloud 설정 없이 연결</b><span>복구 키 보관 → Apps Script 실행 → 확인 번호 입력</span></div>
       <p>개인 구글 계정의 새 비공개 프로젝트에서만 실행하세요. 스크립트에 드라이브 전체 접근 권한이 필요합니다.

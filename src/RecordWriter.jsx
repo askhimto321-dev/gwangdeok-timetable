@@ -1330,7 +1330,11 @@ function GradeDataTab({ legacy, events }) {
     {parts.length > 1 && <div className="krw-gdseg is-flat" role="tablist" aria-label="학년 자료">
       {parts.map(([key, label, sub, Icon]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={part === key} onClick={() => pick(key)}><Icon size={15} /><span><b>{label}</b><small>{sub}</small></span></button>)}
     </div>}
-    {part === "events" || !legacy ? events : React.cloneElement(legacy, { section: part })}
+    {part === "events" || !legacy ? events : (
+      <React.Suspense fallback={<LoadState title={parts.find(([key]) => key === part)?.[1] || "학년 자료"} />}>
+        {React.cloneElement(legacy, { section: part })}
+      </React.Suspense>
+    )}
   </div>;
 }
 // 학급담임 '행사' 창: 우리 반 행사별 확인 현황 + 고른 행사를 반 전체 학생 칸에 한 번에 넣기
@@ -2254,7 +2258,7 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
       {tab === "subject" && isAdmin && !teacher && <select className="krw-teacher" value={pickedTeacherId} onChange={event => setPickedTeacherId(event.target.value)} aria-label="선생님"><option value="">선생님 고르기</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}
     </div>}
     {tab === "grade" && <GradeDataTab legacy={legacy} events={<EventAdmin year={year} grade={hrGrade} rosterFor={rosterFor} by={by} showToast={showToast} canManage={isAdmin || ["gradeHead", "admin"].includes(String(teacher?.teacherRole || ""))} />} />}
-    {(tab === "volunteer" || visitedVolunteer) && <div hidden={tab!=="volunteer"}><VolunteerHub isAdmin={isAdmin && !readOnly} key={[actor?.id,teacher?.id,year,isAdmin,readOnly].join(":")} year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} /></div>}
+    {(tab === "volunteer" || visitedVolunteer) && <div hidden={tab!=="volunteer"}><VolunteerHub tabRequest={tabRequest} isAdmin={isAdmin && !readOnly} key={[actor?.id,teacher?.id,year,isAdmin,readOnly].join(":")} year={year} rosterFor={rosterFor} by={by} showToast={showToast} canEdit={!readOnly} defaultGrade={hrGrade} /></div>}
     {tab === "check" && <CheckWriter key={`${year}-${grade}-${semester}`} year={year} scopes={checkScopes} previous={lastScope.current} showToast={showToast} />}
     {tab === "club" && <div className="krw-body"><ClubFinder year={year} by={by} canEdit={!readOnly} defaultGrade={hrGrade} defaultCls={teacher?.homeroomClass || ""} showToast={showToast} /></div>}
     {tab === "homeroom" && <HomeroomWriter findHost={findHost} gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}

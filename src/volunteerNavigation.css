@@ -78,3 +78,24 @@
     }
   }
 }
+
+/* 현재 대기 중인 인식 결과와 이미 확인한 줄을 분리한다. */
+@media screen {
+  .krw .kvc .kvr-status {
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+    gap:12px;padding:16px 0;border-bottom:1px solid var(--work-edge,var(--kdn-line));
+    line-height:1.5;font-variant-numeric:tabular-nums;
+  }
+  .krw .kvc .kvr-status strong {
+    display:flex;align-items:center;gap:8px;word-break:keep-all;
+    font-size:16px;color:var(--kdn-ink);
+  }
+  .krw .kvc .kvr-status[data-ready=true] strong {color:var(--work-active,var(--kdn-ink))}
+  .krw .kvc .kvr-status svg {flex-shrink:0}
+  .krw .kvc .kvr-status button[aria-expanded] {min-height:38px;font-size:14px}
+  .krw .kvc .kvr-status button[aria-expanded=true] svg {transform:rotate(180deg)}
+  .krw .kvc .kvr-status button:focus-visible {outline:2px solid var(--work-active,currentColor);outline-offset:2px}
+  @media(max-width:760px){
+    .krw .kvc .kvr-status button[aria-expanded] {width:100%;justify-content:center;min-height:42px;scroll-margin-block-end:92px}
+  }
+}

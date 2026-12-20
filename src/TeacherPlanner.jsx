@@ -1,3 +1,4 @@
+import { NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '내 일정': 학교 학사일정 위에 내 일정을 적고, 미리 알림을 받습니다.
 // - 내 일정은 선생님마다 따로 저장(다른 선생님에게 안 보임). 링크·파일 첨부, 반복(매주·매월), 중요 표시, 끝냄 체크.
@@ -269,20 +270,19 @@ export function PlannerReminders({ owner, onOpen, headerSlot, homeSlot }) {
     } catch { /* 화면 창으로도 보입니다 */ }
   }, [all, owner, today, todays]);
   const closePopup = () => { const next = [...seen, ...popups.map(item => item.occKey)]; setSeen(next); try { localStorage.setItem(seenKey, JSON.stringify(next)); } catch { /* ignore */ } };
-  useEscClose(!!owner && popups.length > 0, closePopup);
+  const closeAll = useCloseNotices();
   if (!owner || !all) return null;
   const toggleDock = () => setOpen(value => { try { localStorage.setItem("kd_planner_dock_open", value ? "0" : "1"); } catch { /* ignore */ } return !value; });
   const pending = todays.filter(item => !item.done).length;
   return <>
     <style dangerouslySetInnerHTML={{ __html: CSS }} />
-    {popups.length > 0 && <div className="kdp-modal-bg" role="dialog" aria-modal="true" aria-label="마감이 다가오는 일정">
-      <div className="kdp-modal kdp-pop">
-        <div className="hd"><span className="bell"><BellRing size={20} /></span><b>마감이 다가와요</b><button type="button" data-kdn-bare aria-label="닫기" onClick={closePopup}><X size={16} /></button></div>
-        <p className="sub">마감 2일 안에 있는 일정이에요. 끝냈으면 체크해 주세요.</p>
-        <div className="kdp-list">{popups.map(item => <ItemRow key={item.occKey} item={item} onToggle={toggleDone} />)}</div>
-        <div className="ft"><span className="sp" /><button type="button" className="kdp-btn" onClick={() => { closePopup(); onOpen?.(); }}>내 일정 열기</button><button type="button" className="kdp-btn pri" onClick={closePopup}>확인했어요</button></div>
+    {popups.length > 0 && <NoticeItem kind="planner" title="마감이 다가오는 일정" detail={`${popups.length}건`}>
+      <div className="kdp-list">{popups.map(item => <ItemRow key={item.occKey} item={item} onToggle={toggleDone} />)}</div>
+      <div className="ki-actions">
+        <button type="button" data-kdn-bare onClick={closePopup}>일정을 확인했어요</button>
+        <button type="button" data-kdn-bare className="ki-main" onClick={() => { closeAll(); onOpen?.(); }}>내 일정 열기</button>
       </div>
-    </div>}
+    </NoticeItem>}
     {taskSlot
       ? <TodayTasks slot={taskSlot} homeSlot={homeSlot} upcoming={upcoming} items={todays} pending={pending} onToggle={toggleDone} onOpen={onOpen} />
       : getUiMode() !== "light-new" && todays.length > 0 && <aside className={`kdp-dock${open ? " is-open" : ""}`} aria-label="오늘 할 일">

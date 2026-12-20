@@ -2,8 +2,6 @@
   display:grid;
   min-width:0;
   gap:10px;
-  padding-bottom:12px;
-  border-bottom:1px solid var(--ya-line);
 }
 .kd-bk .dbk .skb :is(.dbk-guide,.skb-copy,.dbk-guide li>div) {min-width:0}
 .kd-bk .dbk .skb .dbk-guide li b {font-size:inherit;color:inherit}
@@ -16,9 +14,6 @@
 .kd-bk .dbk .skb :is(b[tabindex],textarea):focus-visible {outline:2px solid var(--ya-key);outline-offset:3px}
 .kd-bk .dbk .skb .skb-pin {min-height:42px;box-sizing:border-box;letter-spacing:.12em;font-size:16px;font-weight:700;text-align:center}
 .kd-bk .dbk .skb .skb-pin::placeholder {letter-spacing:normal;font-weight:400}
-.kd-bk .dbk .skb[data-primary=true]+.dbk-row .dbk-nav .dbk-primary:not(:hover):not(:active):only-child {
-  color:var(--ya-key);background:var(--kdn-surface,#fff);border-color:var(--kdn-control-line,#bbced3)
-}
 @container annual (max-width:460px) {
   .kd-bk .dbk .skb .skb-copy .ya-actions button[data-kdn-bare] {flex:1 1 114px;width:auto;padding-inline:5px}
   .kd-bk .dbk .skb .skb-copy .ya-actions a {justify-content:center;flex:1 0 100%}

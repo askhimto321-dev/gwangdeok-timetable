@@ -61,7 +61,7 @@ function triggerSectionPrint(targetClass) {
   if (typeof document === "undefined") return;
   const selector=targetClass==='kd-print-target-plan'?'.susi-beta-plan-print-sheet':'.susi-beta-print-sheet';
   const sheet=document.querySelector(selector);
-  if(!sheet)return;
+  if(!sheet || (targetClass==="kd-print-target-result"&&!sheet.querySelector("tbody tr")))return;
   const frame=document.createElement('iframe');
   frame.title='수시NAVI 인쇄 문서';
   frame.style.cssText='position:fixed;left:-10000px;top:0;width:1100px;height:760px;border:0';
@@ -3079,6 +3079,26 @@ export default function SusiNaviBetaView({
     previousCriteria.current = resultCriteria;
   }, [resultCriteria, data, loading, pageCount]);
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const resultUpdating = query !== deferredQuery || grade5 !== deferredGrade5;
+  const canPrintResult = !!data && !loading && !viewPending && !resultUpdating && visible.length > 0;
+  const resultPrintTitle = resultUpdating || viewPending ? "검색 결과를 확인하고 있습니다." : !visible.length ? "인쇄할 모집단위가 없습니다." : `현재 페이지 ${visible.length}건 인쇄·PDF 저장`;
+  const resultInput = useRef(null);
+  const clearResultQuery = () => {
+    setQuery("");
+    setPage(1);
+    resultInput.current?.focus();
+  };
+  const clearResultFilters = () => {
+    setConnectionFocus(null);
+    setQuery("");
+    setRegionFilters([]);
+    setFieldFilters([]);
+    setAdmissionFilters([]);
+    setMinimumFilters([]);
+    setSupportFilters([]);
+    setFavoriteOnly(false);
+    setPage(1);
+  };
   const changePage = nextPage => setPage(Math.min(pageCount, Math.max(1, Number(nextPage) || 1)));
   // 성능 개선: 회차 이력·등급개선 시뮬레이션은 화면에 실제로 보이는 이 페이지의 12건에 대해서만
   // 계산합니다(전체 결과에 대해 계산하면 검색·필터를 바꿀 때마다 수천 건을 다시 계산해 느려집니다).
@@ -3140,13 +3160,20 @@ export default function SusiNaviBetaView({
         <div className="susi-beta-view-toolbar" style={ui.viewToolbar}>
           <div className="susi-beta-view-tabs" style={ui.viewTabs} role="tablist" aria-label="수시NAVI 화면 구분">
             <button type="button" role="tab" aria-selected={viewTab === "search"} onClick={() => navigateViewTab("search")} style={{ ...ui.viewTab, ...(viewTab === "search" ? ui.viewTabActive : {}) }}><span>1</span><b>기준 설정</b><small>환산·검색 조건</small></button>
-            <button type="button" role="tab" aria-selected={viewTab === "results"} onClick={() => navigateViewTab("results")} style={{ ...ui.viewTab, ...(viewTab === "results" ? ui.viewTabActive : {}) }}><span>2</span><b>대학 상세</b><small>{filtered.length.toLocaleString()}개 모집단위</small></button>
+            <button type="button" role="tab" aria-selected={viewTab === "results"} onClick={() => navigateViewTab("results")} style={{ ...ui.viewTab, ...(viewTab === "results" ? ui.viewTabActive : {}) }}><span>2</span><b>대학 상세</b><small>{resultUpdating ? "검색 중…" : `${filtered.length.toLocaleString()}개 모집단위`}</small></button>
             <button type="button" role="tab" aria-selected={viewTab === "connection"} onClick={() => navigateViewTab("connection")} style={{ ...ui.viewTab, ...(viewTab === "connection" ? ui.viewTabActive : {}) }}><span>3</span><b>지원 연결</b><small>유사 대학 탐색</small></button>
             <button type="button" className="kd-support-plan-tab" role="tab" aria-selected={viewTab === "workspace"} onClick={() => navigateViewTab("workspace")} style={isNewUi() ? { ...ui.viewTab, ...(viewTab === "workspace" ? ui.viewTabActive : {}) } : { ...ui.viewTab, background: viewTab === "workspace" ? "#9a3412" : "#fff4e9", color: viewTab === "workspace" ? "#fff" : "#8a2e0e", borderColor: "#c36e3e" }}><span>4</span><b>수시 지원 구성</b><small>지원 {supportPlan.length}/6 · 비교 {compareTray.length}/5</small></button>
           </div>
           <div className="susi-beta-view-actions" style={ui.viewToolbarActions}>
             <span className="kdn-hide-new" style={ui.cutoffStatusChip}><small>현재 지원 판정 기준</small><b>{cutoffBasis}%컷</b></span>
-            <button type="button" className={viewTab === "results" ? "" : "kdn-hide-new"} style={ui.printButton} title="대학 상세 인쇄·PDF" aria-label="대학 상세 인쇄·PDF" onClick={() => { navigateViewTab("results", { replace: true }); window.setTimeout(() => triggerSectionPrint("kd-print-target-result"), 90); }}><Printer size={16}/>대학 상세 인쇄·PDF</button>
+            <button type="button" className={viewTab === "results" ? "" : "kdn-hide-new"}
+              style={canPrintResult ? ui.printButton : { ...ui.printButton, opacity: 0.5, cursor: "not-allowed" }}
+              title={resultPrintTitle} aria-label="대학 상세 인쇄·PDF" disabled={!canPrintResult}
+              onClick={() => {
+                if (!canPrintResult) return;
+                triggerSectionPrint("kd-print-target-result");
+                if (viewTab !== "results") navigateViewTab("results", { replace: true });
+              }}><Printer size={16}/>대학 상세 인쇄·PDF</button>
           </div>
         </div>
 
@@ -3344,7 +3371,7 @@ export default function SusiNaviBetaView({
               <div className="susi-beta-result-headline" style={ui.resultHeadlineRow}>
                 <div style={ui.resultCountHero}>
                   <span style={ui.resultMetricLabel}>대학 상세 결과</span>
-                  <b style={ui.resultMetricValue}>{filtered.length.toLocaleString()}<em style={ui.resultCountUnit}>건</em></b>
+                  <b style={ui.resultMetricValue}>{resultUpdating ? "…" : filtered.length.toLocaleString()}<em style={ui.resultCountUnit}>건</em></b>
                 </div>
                 <div className="susi-beta-current-grade" style={ui.currentGradeHero}>
                   <span style={ui.currentGradeLabel}>현재 학생 내신</span>
@@ -3393,16 +3420,7 @@ export default function SusiNaviBetaView({
                 return <b key={`support-${label}`} style={{ ...ui.activeFilterChip, color: meta.color, background: meta.background, borderColor: meta.border }}>지원구간: {label}</b>;
               })}
               {!activeFilterLabels.length && !supportFilters.length && <b style={ui.activeFilterEmpty}>추가 필터 없음</b>}
-              {(activeFilterLabels.length > 0 || supportFilters.length > 0) && <button type="button" style={ui.clearFilterButton} onClick={() => {
-                setConnectionFocus(null);
-                setQuery("");
-                setRegionFilters([]);
-                setFieldFilters([]);
-                setAdmissionFilters([]);
-                setMinimumFilters([]);
-                setSupportFilters([]);
-                setFavoriteOnly(false);
-              }}>필터 전체 해제</button>}
+              {(activeFilterLabels.length > 0 || supportFilters.length > 0) && <button type="button" style={ui.clearFilterButton} onClick={clearResultFilters}>필터 전체 해제</button>}
             </div>
             <div className="nv-fold-cut" style={ui.resultCutoffControl}>
               <span>판정 컷</span>
@@ -3413,7 +3431,7 @@ export default function SusiNaviBetaView({
           </CollegeFold>
           <div className="susi-beta-detail-search" style={ui.detailSearchPanel}>
             <div style={ui.detailSearchHeading}><b>대학별 상세 조회</b><span>대학명·모집단위·전형명을 검색하거나 대학을 직접 선택하세요. 결과 수와 페이지가 즉시 갱신됩니다.</span></div>
-            <label style={ui.detailSearchBox}><Search size={18}/><input aria-label="대학명·모집단위·전형 검색" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="대학·학과·전형 검색" />{query && <button type="button" onClick={() => { setQuery(""); setPage(1); }} aria-label="검색어 지우기"><X size={15}/></button>}<strong>{filtered.length.toLocaleString()}건</strong></label>
+            <label style={ui.detailSearchBox}><Search size={18}/><input ref={resultInput} aria-label="대학명·모집단위·전형 검색" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="대학·학과·전형 검색" />{query && <button type="button" onClick={clearResultQuery} aria-label="검색어 지우기"><X size={15}/></button>}<strong role="status">{resultUpdating ? "검색 중…" : `${filtered.length.toLocaleString()}건`}</strong></label>
             <label style={ui.detailUniversitySelect}><span>대학 선택</span><select aria-label="대학 직접 선택" value={detailSelectedUniversity} onChange={event => {
               const name = event.target.value;
               setConnectionFocus(name ? { university: name, department: "", admissionType: "", source: "대학 직접 선택" } : null);
@@ -3436,7 +3454,7 @@ export default function SusiNaviBetaView({
               <button type="button" data-kdn-bare onClick={() => returnFromCard()}>‹ {cardReturn.layout === "grid" ? "카드" : cardReturn.layout === "map" ? "분포 지도" : "표"}로 돌아가기</button>
               <span>{cardReturn.label} 상세를 보는 중 · 돌아가면 보던 자리로 이동합니다</span>
             </div>}
-            {isNewUi() && resultLayout === "map" && filtered.length ? <NaviResultMap rows={filtered} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis}
+            {resultUpdating ? <div className="nv-results-empty">검색 결과를 불러오고 있습니다.</div> : isNewUi() && resultLayout === "map" && filtered.length ? <NaviResultMap rows={filtered} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis}
               isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
               : isNewUi() && resultLayout === "grid" && visibleResultRows.length ? <NaviResultGrid rows={visibleResultRows} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis} onOpenCases={onOpenCases} onOpenCard={openCardFor} mockGrades={effectiveStudent?.latestMockGrades || null}
               isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
@@ -3478,10 +3496,15 @@ export default function SusiNaviBetaView({
               onAddCompare={addCompareItem}
               compareTray={compareTray}
               onOpenWorkspace={() => navigateViewTab("workspace")}
-            />) : <div style={ui.noResult}>조건에 맞는 결과가 없습니다. 위의 ‘현재 적용 조건’을 확인하고 연결 조건이나 검색 필터를 해제해주세요.</div>)}
+            />) : <div className="nv-results-empty">
+              <strong>조건에 맞는 모집단위가 없습니다.</strong>
+              <span>검색 결과가 있을 때 인쇄하거나 PDF로 저장할 수 있습니다.</span>
+              {query.trim() ? <button type="button" onClick={clearResultQuery}>검색어 지우고 다시 보기</button> :
+                (activeFilterLabels.length > 0 || supportFilters.length > 0) && <button type="button" onClick={clearResultFilters}>필터 전체 해제</button>}
+            </div>)}
           </div>
-          {pageCount > 1 && !(isNewUi() && resultLayout === "map") && <Pagination page={page} pageCount={pageCount} onChange={changePage} />}
-          <div style={ui.resultWorkflowFooter}>
+          {!resultUpdating && pageCount > 1 && !(isNewUi() && resultLayout === "map") && <Pagination page={page} pageCount={pageCount} onChange={changePage} />}
+          <div className="nv-results-next" style={ui.resultWorkflowFooter}>
             <div style={ui.guideCopy}><b>대학 정보를 확인했나요?</b><span>현재 성적 전체 후보를 조회하거나, 각 대학 카드의 버튼으로 특정 대학과 비슷한 대학을 찾을 수 있습니다.</span></div>
             <button type="button" style={ui.resultConnectPrimary} onClick={() => { setConnectionMode("grade"); setConnectionUniversity(""); navigateViewTab("connection"); }}>다음: 지원 연결 탐색 ›</button>
           </div>
@@ -3513,7 +3536,7 @@ export default function SusiNaviBetaView({
         />}
 
         <PrintResultSheet
-          rows={visible}
+          rows={resultUpdating ? [] : visible}
           page={page}
           total={filtered.length}
           conversionMethod={conversionMethod}
@@ -5212,7 +5235,7 @@ const ui = {
   minimumStatusNeutral: { border: "1px solid #d8dce4", background: "#f4f6f8", color: "#687384" },
   minimumNote: { color: "#786e5e", lineHeight: 1.5, wordBreak: "keep-all", overflowWrap: "anywhere" },
   minimumEvaluationNote: { color: "#8a7d6a", fontSize: 10.2, fontWeight: 800 },
-  noResult: { padding: 42, borderRadius: 15, border: "1px dashed #d5dae2", background: "#fafbfc", textAlign: "center", color: "#838b99" },
+
   pagination: { display: "flex", justifyContent: "center", alignItems: "center", gap: 7, padding: "14px 8px 5px", flexWrap: "wrap" },
   pageNavBtn: { minHeight: 34, display: "inline-flex", alignItems: "center", gap: 3, padding: "0 11px", border: "1px solid #d4dce8", borderRadius: 9, background: "#fff", color: "#536075", fontSize: 11.5, fontWeight: 850, cursor: "pointer" },
   pageIconBtn: { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #d4dce8", borderRadius: 9, background: "#fff", color: "#697588", cursor: "pointer" },
@@ -5382,6 +5405,13 @@ if (isNewUi()) Object.assign(ui, {
 });
 
 const betaCss = `
+@media(max-width:520px){
+  .kdn-navi-toolbar .susi-beta-detail-search>label{grid-column:1/-1}
+  .nv-results-next{flex-direction:column;align-items:stretch!important;word-break:keep-all}
+}
+.nv-results-empty{display:grid;justify-items:center;gap:7px;text-align:center;padding:30px 16px;font-size:14px;line-height:1.55;color:var(--kdn-muted,#586780);word-break:keep-all}
+.nv-results-empty strong{color:var(--kdn-ink,#142e40);font-size:16px}
+.nv-results-empty button{font:inherit;font-weight:700;color:var(--kdn-accent,#185c62);background:transparent;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:4px;min-height:34px}
 .susi-beta-tab-panel{font-size:13px}
 .susi-beta-filter-grid input{min-width:0;flex:1;border:0;outline:0;background:transparent;font:inherit;font-size:13px;font-weight:650;color:#263244}
 .susi-beta-filter-grid select{width:100%;height:42px;border:1px solid #cdd7e6;border-radius:10px;background:#fff;padding:0 10px;font:inherit;font-size:12px;font-weight:800;color:#2f3e53;outline:0}
