@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 생기부 › 동아리: 반별 · 동아리별로 학생의 동아리·지도교사를 찾아요.
 // 자료 두 가지: ① 동아리 최종 신청 결과(반별 시트 엑셀) ② 동아리 목록(지도교사) — 구글 시트 주소나 엑셀·CSV
 // 학교 전체가 같이 쓰는 자료라 저장소 한 곳(kd_club_v1:연도)에 두고, 저장은 updateStorage로 최신 값에 고쳐 넣어요.
@@ -23,6 +24,7 @@ async function readSheets(file) {
 export default function ClubFinder({ year, by = "", canEdit = true, showToast = () => {}, defaultGrade = "", defaultCls = "" }) {
   const [doc, setDoc] = useState(EMPTY);
   const [loadedYear, setLoadedYear] = useState(null);
+  const [attempt,retry] = React.useReducer(n=>n+1,0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState("");
   const ui0 = useMemo(readUi, []);
@@ -47,7 +49,7 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
     loadClub(readStorage,year).then(v => { if (!alive) return; setDoc(v); setUrl(v.clubsSrc?.url || ""); setLoadedYear(year); })
       .catch(() => { if (alive) { setLoadFailed(true); } });
     return () => { alive = false; };
-  }, [year]);
+  }, [year,attempt]);
 
   const save = async fn => {
     if (loadFailed || loadedYear !== year) { showToast("저장된 자료를 읽지 못해 저장하지 않았어요. 새로고침 뒤 다시 해 주세요."); return false; }
@@ -133,8 +135,7 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
   };
   const goClub = name => { setPickClub(name); setClubQ(""); setView("club"); };
 
-  if (loadFailed) return <div role="alert" className="kcf-empty">동아리 자료를 불러오지 못했습니다. 저장한 자료를 확인하려면 새로고침해 주세요.</div>;
-  if (loadedYear !== year) return <div className="kcf-empty"><Loader2 size={18} className="spin" /> 불러오는 중…</div>;
+  if (loadFailed || loadedYear !== year) return <LoadState title="동아리 명단" error={loadFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry}/>;
   const fmt = t => { if (!t) return ""; const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()}`; };
   const hasData = doc.students.length > 0;
   const split = (list, max, per0 = 12) => { const n = Math.min(max, Math.max(1, Math.ceil(list.length / per0))); const per = Math.ceil(list.length / n); return Array.from({ length: n }, (_, k) => list.slice(k * per, (k + 1) * per)).filter(x => x.length); };

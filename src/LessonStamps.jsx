@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 선생님 ZONE › 수업 포트폴리오 (수학 도장노트 기능을 KDTIME으로 옮기고 넓힘) — 휴대폰에서 쓰기 좋게 세로형
 // - 반·분반 명단은 KDTIME 학생 명단(학급 고정 수업)·이동수업 출석부(이동수업)에서 바로 가져옵니다(따로 입력하지 않음).
 // - 탭 3개: 도장(◀ 수업 ▶ 고르기 · 명단에서 한 명씩 / 표로 바꾸면 학생 × 차시 도장판) · 채점 · 현황(학생별)
@@ -321,7 +322,7 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
           <button type="button" data-kdn-bare disabled={save.state === "saving"} onClick={() => flush()}>다시 저장</button></>
         : "서버 처리가 끝났습니다. 기기의 저장 공간과 브라우저 설정을 확인해 주세요."}
     </div> : waiting > 0 && save.state === "error" && <div className="ls-note is-warn">이 기기에 {waiting}건을 보관 중입니다. 연결되면 자동으로 다시 저장합니다.</div>}
-    {!book ? <div className="ls-note">불러오는 중…</div>
+    {!book ? <LoadState title="수업 포트폴리오"/>
       : tab === "stamp" ? <StampTab onOpenStudent={sid => setSheet({ type: "student", id: sid })} wide={wide} readOnly={locked} book={book} meta={meta} act={act} who={who} sessionId={sessionId} setSessionId={setSessionId} onEditSession={id => setSheet({ type: "session", id })} onOpenSettings={openSettings}  onBulk={() => setSheet({ type: "bulk" })} />
       : tab === "score" ? <fieldset className="ls-lock-fields" disabled={locked}><ScoreTab wide={wide} book={book} meta={meta} act={act} onOpenSettings={() => openSettings("score")} onOpenStudent={sid => setSheet({ type: "student", id: sid })} /></fieldset>
       : <StatusTab wide={wide} book={book} meta={meta} onOpenStudent={sid => setSheet({ type: "student", id: sid })} />}

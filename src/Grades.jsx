@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
 import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
 import StudentAccountDesk from "./StudentAccountDesk.jsx";
@@ -80,7 +81,7 @@ function loadAdmissionCasesModule() {
 const AdmissionCaseAnalytics = React.lazy(() => loadAdmissionCasesModule().then(module => ({ default: module.AdmissionCaseAnalytics })));
 const AdmissionCaseAdmin = React.lazy(() => loadAdmissionCasesModule().then(module => ({ default: module.AdmissionCaseAdmin })));
 function AdmissionCasesLoading() {
-  return <div style={{ padding: 36, textAlign: "center", color: "#415872" }}><Loader2 className="spin" size={20} /> 대입결과 자료를 불러오는 중입니다.</div>;
+  return <LoadState title="대입 결과"/>;
 }
 
 const SEMESTER_KEYS = ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"];
@@ -583,10 +584,12 @@ export default function GradesSection({
   requestedGradeTabNonce = 0,
   requestedGradePreset = "",
   onWorkspaceViewChange,
+  onStudentTabChange,
   enrolledSubjectsByStudent = {},
   persistGrades,
 }) {
   const [tab, setTab] = useState(loggedInStudent ? "grades" : "lookup");
+  useLayoutEffect(() => { onStudentTabChange?.(tab); }, [tab, onStudentTabChange]);
   const [visitedTabs, setVisitedTabs] = useState(() => [loggedInStudent ? "grades" : "lookup"]);
   const [localLookupSid, setLocalLookupSid] = useState(null);
   const [localLookupQuery, setLocalLookupQuery] = useState("");
@@ -814,8 +817,8 @@ export default function GradesSection({
     if (requestedGradeTab === "classGrades" && canClassGrades) navigateGradeTab("classGrades", { replace: true });
     else if (["gradeCompare", "mockAnalysis"].includes(requestedGradeTab) && staffOk && staffFeature(requestedGradeTab)) navigateGradeTab(requestedGradeTab, { replace: true });
     else if (requestedGradeTab === "class" && loggedInTeacher?.homeroomClass) navigateGradeTab("class", { replace: true });
-    // 모바일 학생 아래 탭('내 성적'·'진학')과 더보기의 '관심대학·상담'
-    else if (loggedInStudent && ["grades", "admission", "consultation"].includes(requestedGradeTab)) navigateGradeTab(requestedGradeTab, { replace: true });
+    // 모바일 학생 아래 탭과 더보기에서 학생 본인용 화면만 연다.
+    else if (loggedInStudent && ["grades", "admission", "consultation", "susiNaviBeta"].includes(requestedGradeTab)) navigateGradeTab(requestedGradeTab, { replace: true });
   }, [requestedGradeTab, requestedGradeTabNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const counselingFlowItems = loggedInStudent
@@ -834,7 +837,7 @@ export default function GradesSection({
   const activeFlowStudentName = loggedInStudent?.name || roster?.[activeStudentSid]?.name || "";
   const activeFlowFavoriteCount = activeStudentSid ? favoriteItemsFor(activeStudentSid).length : 0;
 
-  if (!gdb) return <div style={{ padding: 40, textAlign: "center" }}><Loader2 className="spin" size={20} /></div>;
+  if (!gdb) return <LoadState title="성적 자료"/>;
 
   return (
     <EnrolledSubjectsContext.Provider value={enrolledSubjectsByStudent}><div>
@@ -877,8 +880,8 @@ export default function GradesSection({
         )}
 
         {loggedInStudent && keepTabMounted("grades") && <div style={{ display: tab === "grades" ? "block" : "none" }}><StudentGradeReport key={loggedInStudent.id} sid={loggedInStudent.id} gdb={gdb} mode="grades" studentInfo={loggedInStudent} /></div>}
-        {loggedInStudent && keepTabMounted("admission") && <div style={{ display: tab === "admission" ? "block" : "none" }}><StudentAdmissionView key={loggedInStudent.id} sid={loggedInStudent.id} gdb={gdb} studentInfo={loggedInStudent} favorites={favoriteItemsFor(loggedInStudent.id)} onToggleFavorite={item => toggleFavorite(loggedInStudent.id,item)} onOpenCases={(name,department,admissionType)=>openCaseUniversity(name,false,department,admissionType)} focusUniversity={linkedUniversity} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></div>}
-        {loggedInStudent && keepTabMounted("consultation") && <div style={{ display: tab === "consultation" ? "block" : "none" }}><MemoStudentConsultationView consultRequest={consultRequest} sid={loggedInStudent.id} gdb={gdb} selectedStudent={susiNaviStudent} studentInfo={loggedInStudent} favorites={favoriteItemsFor(loggedInStudent.id)} onToggleFavorite={item => toggleFavorite(loggedInStudent.id,item)} onOpenAdmission={name => openAdmissionUniversity(name, true)} onOpenCases={(name,department,admissionType) => openCaseUniversity(name, true, department, admissionType)} onOpenSusiNavi={(name,department) => openSusiNaviUniversity(name, true, department)} onOpenSupportPlan={() => openSusiNaviWorkspace(true)} persistGrades={persistGrades} canEdit={false} authorName={loggedInStudent.name || "학생"} /></div>}
+        {loggedInStudent && keepTabMounted("admission") && <div style={{ display: tab === "admission" ? "block" : "none" }}><StudentAdmissionView key={loggedInStudent.id} sid={loggedInStudent.id} gdb={gdb} studentInfo={loggedInStudent} favorites={favoriteItemsFor(loggedInStudent.id)} onToggleFavorite={item => toggleFavorite(loggedInStudent.id,item)} focusUniversity={linkedUniversity} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></div>}
+        {loggedInStudent && keepTabMounted("consultation") && <div style={{ display: tab === "consultation" ? "block" : "none" }}><MemoStudentConsultationView consultRequest={consultRequest} sid={loggedInStudent.id} gdb={gdb} selectedStudent={susiNaviStudent} studentInfo={loggedInStudent} favorites={favoriteItemsFor(loggedInStudent.id)} onToggleFavorite={item => toggleFavorite(loggedInStudent.id,item)} onOpenAdmission={name => openAdmissionUniversity(name, true)} onOpenSusiNavi={(name,department) => openSusiNaviUniversity(name, true, department)} onOpenSupportPlan={() => openSusiNaviWorkspace(true)} persistGrades={persistGrades} canEdit={false} authorName={loggedInStudent.name || "학생"} /></div>}
 
         {loggedInTeacher && !teacherHasGradeAccess && (
           <EmptyBox text={`${currentGrade}학년 학생 성적 조회 권한이 없습니다. 관리자에게 역할 또는 성적 조회 권한을 요청해주세요.`} />
@@ -956,7 +959,7 @@ export default function GradesSection({
           <React.Suspense fallback={<AdmissionCasesLoading />}><MemoAdmissionCaseAnalytics gdb={gdb} roster={roster} currentGrade={currentGrade} selectedStudentSid={lookupSid} onSelectedStudentSidChange={setLookupSid} selectedStudentQuery={lookupQuery} onSelectedStudentQueryChange={setLookupQuery} favorites={favoriteItemsFor(lookupSid)} onToggleFavorite={lookupSid ? item => toggleFavorite(lookupSid,item) : undefined} onOpenAdmission={openAdmissionUniversity} onOpenSusiNavi={(name,department)=>openSusiNaviUniversity(name,false,department)} onAddSupportPlan={addCaseToSupportPlan} onOpenSupportPlan={()=>openSusiNaviWorkspace(false)} focusUniversity={tab === "admissionCases" ? linkedUniversity : ""} focusDepartment={tab === "admissionCases" ? linkedDepartment : ""} focusAdmissionType={tab === "admissionCases" ? linkedAdmissionType : ""} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></React.Suspense>
         </div>}
         {(loggedInStudent || loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess)) && keepTabMounted("susiNaviBeta") && <div style={{ display: tab === "susiNaviBeta" ? "block" : "none" }}>
-          <React.Suspense fallback={<div style={{ padding: 36, textAlign: "center" }}><Loader2 className="spin" size={20} /> 수시 NAVI를 불러오는 중입니다.</div>}><MemoSusiNaviBetaView
+          <React.Suspense fallback={<LoadState title="수시 NAVI"/>}><MemoSusiNaviBetaView
             key={activeStudentSid || "staff"}
             isAdmin={!!loggedInAdmin}
             selectedStudent={susiNaviStudent}
@@ -1043,7 +1046,7 @@ function buildStudentComparisonRow(sid, studentInfo, gdb) {
 // 담임(또는 관리자)용 학급 성적: '우리 반'(분포·순위표)과 '반 비교'(학년 전체 반별 분포·평균) 두 보기.
 // 화면 모양은 아래 CLASS_GRADE_CSS 한 곳에서 관리합니다(새 UI 변수가 없으면 기본 색으로 표시).
 const CLASS_GRADE_CSS = `
-.cg{display:grid;gap:16px;font-variant-numeric:tabular-nums}
+.cg{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;font-variant-numeric:tabular-nums}
 .cg-card{background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e3e6ec);border-radius:20px;overflow:hidden}
 .cg-board{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(300px,1.2fr) minmax(280px,1fr);border-top:1px solid var(--kdn-line,#e3e6ec)}
 .cg-pn{display:flex;flex-direction:column;gap:14px;min-width:0;padding:18px 22px 20px}
@@ -5200,11 +5203,11 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
 
       {extraDocumentGroups.length > 0 && (
         <div className={isNewUi() ? "cw-documents" : undefined} style={card}>
-          <SectionHeading title={`추가 대학 자료 · ${inferredGrade}학년`} description="현재 학년 전형표에는 없지만 관리자가 별도로 등록한 자료입니다. 광덕고 과거 사례가 있으면 같은 캠퍼스 기준으로 연결합니다." />
+          <SectionHeading title={`추가 대학 자료 · ${inferredGrade}학년`} description={onOpenCases ? "현재 학년 전형표에는 없지만 관리자가 별도로 등록한 자료입니다. 광덕고 과거 사례가 있으면 같은 캠퍼스 기준으로 연결합니다." : "현재 학년 전형표에는 없지만 관리자가 별도로 등록한 자료입니다."} />
           {isNewUi() ? <div className="kdn-xdocs">{extraDocumentGroups.map(group => { const campus = admissionCampusLabel(group.university, group.region); const openCases = () => onOpenCases?.(admissionCaseFocusUniversity({ university: group.university, region: group.region }), "", ""); return <article key={universityDocumentKey(group.university, group.region)} className="kdn-xdoc">
             <header><b>{group.university}</b><span className="rg">{group.region || "미지정"}{campus ? ` · ${campus}캠퍼스` : ""}</span></header>
             <div className="docs"><small>등록 자료</small><div>{group.docs.map(docItem => <PdfLink key={docItem.id || docItem.url || docItem.dataKey} docItem={docItem} compact />)}</div></div>
-            <footer>{group.cases.length ? <button type="button" data-kdn-bare onClick={openCases}>광덕고 사례 <b>{group.cases.length}건</b> ›</button> : <span>광덕고 사례 없음 · 자료만 등록</span>}</footer>
+            <footer>{group.cases.length && onOpenCases ? <button type="button" data-kdn-bare onClick={openCases}>광덕고 사례 <b>{group.cases.length}건</b> ›</button> : <span>{group.cases.length ? `광덕고 사례 ${group.cases.length}건` : "광덕고 사례 없음 · 자료만 등록"}</span>}</footer>
           </article>; })}</div> : <div style={admissionDocs.tableWrap}>
             <table className="admission-extra-docs-table" style={{...admissionDocs.table,minWidth:0}}>
               <colgroup><col style={{width:"22%"}}/><col style={{width:"12%"}}/><col style={{width:"28%"}}/><col style={{width:"18%"}}/><col style={{width:"20%"}}/></colgroup>
@@ -5213,8 +5216,8 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
                 <td style={admissionTable.td}><b style={admissionDocs.university}>{group.university}</b><div style={{fontSize:9.5,color:"#7b8390",marginTop:3}}>{inferredGrade}학년 자료</div></td>
                 <td style={admissionTable.td}><span style={regionBadge}>{group.region || "미지정"}</span>{admissionCampusLabel(group.university,group.region) && <div style={{fontSize:9.5,color:"#516b8f",fontWeight:850,marginTop:4}}>{admissionCampusLabel(group.university,group.region)}캠퍼스</div>}</td>
                 <td style={admissionTable.td}><div style={{display:"flex",justifyContent:"center",gap:5,flexWrap:"wrap"}}>{group.docs.map(docItem => <PdfLink key={docItem.id || docItem.url || docItem.dataKey} docItem={docItem} compact />)}</div></td>
-                <td style={admissionTable.td}>{group.cases.length ? <button type="button" onClick={()=>onOpenCases?.(admissionCaseFocusUniversity({university:group.university,region:group.region}),"","")} style={{...btn.secondary,padding:"6px 9px",fontSize:10.5,color:"#2f5d91",borderColor:"#c8d8ec"}}>사례 {group.cases.length}건</button> : <span style={admissionTable.empty}>사례 없음</span>}</td>
-                <td style={admissionTable.td}>{group.cases.length ? <button type="button" onClick={()=>onOpenCases?.(admissionCaseFocusUniversity({university:group.university,region:group.region}),"","")} style={{...btn.link,fontSize:10.5}}>광덕고 사례 연결</button> : <span style={admissionTable.empty}>자료만 등록</span>}</td>
+                <td style={admissionTable.td}>{group.cases.length && onOpenCases ? <button type="button" onClick={()=>onOpenCases?.(admissionCaseFocusUniversity({university:group.university,region:group.region}),"","")} style={{...btn.secondary,padding:"6px 9px",fontSize:10.5,color:"#2f5d91",borderColor:"#c8d8ec"}}>사례 {group.cases.length}건</button> : <span style={admissionTable.empty}>{group.cases.length ? `사례 ${group.cases.length}건` : "사례 없음"}</span>}</td>
+                <td style={admissionTable.td}>{group.cases.length && onOpenCases ? <button type="button" onClick={()=>onOpenCases?.(admissionCaseFocusUniversity({university:group.university,region:group.region}),"","")} style={{...btn.link,fontSize:10.5}}>광덕고 사례 연결</button> : <span style={admissionTable.empty}>{onOpenCases ? "자료만 등록" : "—"}</span>}</td>
               </tr>)}</tbody>
             </table>
           </div>}
@@ -7166,7 +7169,7 @@ export function StudentConsultationView({
         stats={[["관심 항목", `${favorites.length}개`], ["지원 구성", supportPlanCount == null ? "확인 필요" : `${plans}/6`], ["상담 기록", `${notes.length}건`]]} /></div>; })()}
     {/* 목록+상세 보기에서도 상담 연결(대학 탐색·NAVI·지원 구성·광덕고 사례)은 보이게 하고 설명 글만 줄입니다. */}
     <div className={`kd-consult-linkhub no-print${layout!=="classic"?" is-compact":""}`} style={consultationView.linkHub} data-tour="cs-links">
-      <div style={consultationView.linkHubCopy} className={layout!=="classic"?"kdn-hide-new":undefined}><span>상담 연결</span><b>관심 대학과 NAVI·광덕고 사례를 함께 확인하세요.</b><small>대학 탐색에서 저장한 관심 항목은 아래 카드에 모이고, 같은 대학을 NAVI와 광덕고 실제 사례로 바로 이어서 볼 수 있습니다.</small></div>
+      <div style={consultationView.linkHubCopy} className={layout!=="classic"?"kdn-hide-new":undefined}><span>상담 연결</span><b>{onOpenCases ? "관심 대학과 NAVI·광덕고 사례를 함께 확인하세요." : "관심 대학과 NAVI를 함께 확인하세요."}</b><small>대학 탐색에서 저장한 관심 항목은 아래 카드에 모이고, 같은 대학을 {onOpenCases ? "NAVI와 광덕고 실제 사례" : "NAVI"}로 바로 이어서 볼 수 있습니다.</small></div>
       <div className={`kd-consult-linkhub-stats${newUi ? " kdn-hide-new" : ""}`} style={consultationView.linkHubStats}><span><small>관심 항목</small><b>{favorites.length}개</b></span><span><small>지원 구성</small><b>{supportPlanCount == null ? "확인 필요" : `${supportPlanCount}/6`}</b></span><span><small>상담 기록</small><b>{notes.length}건</b></span></div>
       <div style={consultationView.linkHubActions}>{onOpenAdmission&&<button type="button" onClick={()=>onOpenAdmission("")} style={consultationView.linkHubButton}><GraduationCap size={13}/>대학 탐색</button>}{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi("","")} style={consultationView.linkHubButton}><BookOpen size={13}/>NAVI 분석</button>}{onOpenSupportPlan&&<SupportPlanButton onClick={newUi ? openCards : onOpenSupportPlan} count={supportPlanCount}/>}{onOpenCases&&<button type="button" onClick={()=>onOpenCases("","","")} style={consultationView.linkHubButton}><BarChart3 size={13}/>광덕고 사례</button>}</div>
     </div>

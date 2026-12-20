@@ -27,6 +27,13 @@ export function visibleAccounts(accounts, year = WORK_YEAR) {
     monitors:currentStudentAccounts(accounts?.monitors, year) };
 }
 
+// 반·번호로 봉사활동 등을 대조하므로 저장 직전의 해당 학년·학기 명단에서 확인한다.
+export function assertVacantPosition(roster, sid, room, number) {
+  const occupied = Object.entries(roster || {}).some(([id, row]) =>
+    id !== String(sid) && Number(row?.class) === Number(room) && Number(row?.number) === Number(number));
+  if (occupied) throw new Error(`${Number(room)}반 ${Number(number)}번에는 이미 다른 학생이 있습니다. 반과 번호를 확인하세요.`);
+}
+
 // 계정 화면이 열려 있는 사이 다른 교사가 수정한 명단을 옛 값으로 덮어쓰지 않는다.
 export function placeStudent(all, scope, student, expected, room, number, year = WORK_YEAR) {
   const id = String(student?.id ?? "");
@@ -39,6 +46,7 @@ export function placeStudent(all, scope, student, expected, room, number, year =
   const name = value => String(value || "").normalize("NFC").trim();
   if (!name(student.name) || (latest?.name && name(latest.name) !== name(student.name)))
     throw new Error("학생 이름이 계정과 명단에서 다릅니다. 학번과 이름을 확인하세요.");
+  assertVacantPosition(all?.[scope], id, room, number);
   return { ...all, [scope]: { ...all?.[scope],
     [id]: { ...latest, name: latest?.name || student.name, class:room, number } } };
 }

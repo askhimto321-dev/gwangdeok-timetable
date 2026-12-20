@@ -1,0 +1,20 @@
+.kd-arrival-brand span{border-left:1px solid #ffffff70;padding-left:16px;margin-left:6px;font-size:15px;font-weight:550;letter-spacing:-.025em}
+.kd-arrival .ln-mark{fill:#fff;flex-shrink:0}
+.kd-arrival .ln-mark path+path{fill:#b8f29b}
+.kd-arrival-label{display:flex;align-items:center;justify-content:space-between;font-size:16px;line-height:1.5}
+.kd-arrival-label b{font-variant-numeric:tabular-nums;font-size:16px;font-weight:650}
+.kd-arrival-delay button{background:white;color:#005b4d;padding:9px 14px;margin-left:6px;border-radius:8px;border:0;font:inherit;cursor:pointer}
+.kd-arrival-delay button:hover{background:#e1f6f0}
+.kd-arrival-delay button:focus-visible{outline:3px solid white;outline-offset:4px}
+html .kd-arrival .kd-arrival-content .ln-flight{position:absolute;bottom:90%;top:auto;left:68%;width:clamp(160px,23vw,335px);color:#ffffffbd;pointer-events:none}
+html[data-kd-ui="dark"] .kd-arrival{background-image:linear-gradient(90deg,#08161af2,#0a2224c9 50%,#0a1b1e8c),url('/images/kd-film-corridor.webp')}
+@media(prefers-reduced-motion:no-preference){.kd-arrival-track[role] i{transition:width .2s ease-out}}
+@media(max-width:820px){html .kd-arrival .kd-arrival-content .ln-flight{left:auto;right:0;bottom:103%;max-width:55%}}
+@media(max-height:515px){html .kd-arrival .kd-arrival-content .ln-flight{display:none}}
+@media(max-width:360px){.kd-arrival-brand span{font-size:13px;margin-left:0;padding-left:10px}.kd-arrival-delay button{margin:4px 0}}
+@media(max-height:515px) {
+  .kd-arrival{padding:64px 7vw 74px}
+  .kd-arrival .kd-arrival-brand{top:12px;font-size:19px}
+  .kd-arrival h1{font-size:29px;margin-bottom:12px}
+  .kd-arrival-delay{margin-top:9px}
+}

@@ -12,7 +12,8 @@ import ProjectNeis from "./ProjectNeis.jsx";
 import ProjectForms from "./ProjectForms.jsx";
 import { StudentLedger } from "./StudentProjects.jsx";
 import "./projectWorkspace.css";
-import { ProjectTour,ProjectSteps,ProjectFiles,projectOutput } from "./ProjectTools.jsx";
+import { ProjectPending, ProjectSteps } from "./ProjectFrame.jsx";
+import { ProjectTour,ProjectFiles,projectOutput } from "./ProjectTools.jsx";
 
 const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);
 const nextStep=p=>["planned","reportReturned","reportSubmitted","reviewed","approved"].includes(p.status)?"actual":"plan";
@@ -177,7 +178,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
           requestAnimationFrame(()=>focusTask(top.current,focus));
         }else top.current?.scrollIntoView({block:"start"});
       }
-    } catch(e){setError(e.message||"요청을 처리하지 못했습니다.");top.current?.scrollIntoView({block:"start"});}
+    } catch(e){if(ticket.current!==token)return;setError(e.message||"요청을 처리하지 못했습니다.");top.current?.scrollIntoView({block:"start"});}
     finally{if(ticket.current===token){guard.current=false;setBusy(false);}}
   }
   useEffect(()=>{run("list");return ()=>{ticket.current++;guard.current=false;};},[]);
@@ -187,7 +188,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
       await projectOutput({...project,preview},kind,format,{prepare});
     }catch(e){setError(e.message||"문서를 만들 수 없습니다.");}
   }
-  if(!data) return <div className="vp vp-card">{switcher}{error?<><p className="vp-warn" role="alert">{error}</p><button data-kdn-bare className="vp-btn" onClick={()=>run("list")}>다시 조회</button></>:"프로젝트 불러오는 중…"}</div>;
+  if(!data) return <ProjectPending mode={mode} switcher={switcher} error={error} onRetry={()=>run("list")}/>;
   const change=project=>{setP(project);setDirty(true);setError("");setNotice("");};
   const instructor=data.actor;
   const editor=step==="apply"?"apply":step==="plan"?"submitPlan":"submitReport";
@@ -220,7 +221,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
         <div className="vp-actions">
           {!settings && <button type="button" data-kdn-bare className="vp-btn vp-start" disabled={busy} onClick={()=>setTour(true)}><Compass size={17}/>둘러보기</button>}
           {instructor.reviewer && !settings && <button type="button" data-kdn-bare data-vp-guide="settings" className="vp-btn" disabled={busy} onClick={showSettings}><Settings2 size={16}/>일정·권한 설정</button>}
-          <button type="button" className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>run("list")} aria-label="새로고침" title="새로고침"><RefreshCw size={16}/></button>
+          <button type="button" className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>run("list")} aria-label="새로고침" title="새로고침"><RefreshCw className={saving?"spin":undefined} size={16}/></button>
           {switcher}
         </div>
       </div>

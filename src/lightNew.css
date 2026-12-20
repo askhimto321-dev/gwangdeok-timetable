@@ -12,7 +12,6 @@ html[data-kd-theme="light-new"] .kdn-top-nav {
 }
 html[data-kd-theme="light-new"] body,
 html[data-kd-theme="light-new"] .kdn-app { background:var(--kdn-bg)!important; color:var(--kdn-ink) }
-html[data-kd-theme="light-new"] body:has(.ln-start) { margin:0 }
 html[data-kd-theme="light-new"] ::selection { background:#bcecd9; color:#102f36 }
 html[data-kd-theme="light-new"] .ln-mark { display:block; fill:#006f58; flex:none }
 html[data-kd-theme="light-new"] .ln-mark.inverse { fill:white }
@@ -76,8 +75,7 @@ html[data-kd-theme="light-new"] .kdn-work-bar { background:#fff!important; backd
   html[data-kd-theme="light-new"] .kdr-h { margin-bottom:1px }
 }
 /* 사진 위에는 진행 상태와 현재 시각만 강조한다. */
-html[data-kd-theme="light-new"] .kdl-bg,
-html[data-kd-theme="light-new"] .ln-start {
+html[data-kd-theme="light-new"] .kdl-bg {
   background:linear-gradient(92deg,rgba(6,32,27,.92) 0%,rgba(9,41,34,.70) 32%,rgba(9,30,28,.15) 76%,rgba(9,30,28,.1)),url('/images/kd-film-corridor.webp') center/cover no-repeat;
   background-color:#102f29;
 }
@@ -88,24 +86,8 @@ html[data-kd-theme="light-new"] .kdl .kdl-go:hover { background:#00503f }
 html[data-kd-theme="light-new"] .kdl .kdl-field input:focus { outline:2px solid #2a967f;outline-offset:1px; box-shadow:none }
 html[data-kd-theme="light-new"] .kdl .kdl-check input { accent-color:#006d59 }
 html[data-kd-theme="light-new"] .kdl-card {border-radius:18px;box-shadow:0 16px 60px #04171338}
-html[data-kd-theme="light-new"] .ln-start {
-  position:relative; display:grid; align-content:center; min-height:100vh; min-height:100svh;
-  font:500 16px/1.5 Pretendard,"Malgun Gothic",sans-serif;
-  padding:100px clamp(26px,6vw,110px); box-sizing:border-box; color:white; isolation:isolate;
-}
-html[data-kd-theme="light-new"] .ln-start-brand{position:absolute;top:clamp(24px,6vh,68px);left:clamp(26px,6vw,110px);display:flex;align-items:center;gap:10px}
-html[data-kd-theme="light-new"] .ln-start-brand b {font-size:24px;letter-spacing:-.035em;font-weight:800}
-html[data-kd-theme="light-new"] .ln-start-brand span {font-size:15px;border-left:1px solid #ffffff66;padding-left:19px;margin-left:9px}
-html[data-kd-theme="light-new"] .ln-start section {position:relative;width:min(450px,100%);min-width:0}
-html[data-kd-theme="light-new"] .ln-start h1 {font-size:clamp(32px,5vw,62px);font-weight:690;letter-spacing:-.045em;line-height:1.21;margin:0 0 42px;color:#fff;word-break:keep-all}
-html[data-kd-theme="light-new"] .ln-progress-label {display:flex;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums}
-html[data-kd-theme="light-new"] .ln-progress {display:flex;gap:4px;margin-top:14px;height:7px}
-html[data-kd-theme="light-new"] .ln-progress i {flex:1;border-radius:2px;background:#ffffff54}
-html[data-kd-theme="light-new"] .ln-progress .done {background:#b3efac}
-html[data-kd-theme="light-new"] .ln-progress .active {background:#e9ffe6}
 html[data-kd-theme="light-new"] .ln-flight {width:clamp(130px,18vw,340px);position:absolute;left:39%;top:15%;color:#ffffffad;pointer-events:none;transform:rotate(-6deg);opacity:.95}
 html[data-kd-theme="light-new"] .kdl>.ln-flight {z-index:-1;top:18%;left:33%}
-html[data-kd-theme="light-new"] .ln-start .ln-flight {top:auto;bottom:87%;left:70%;width:clamp(164px,24vw,360px)}
 html[data-kd-theme="light-new"] .kdb-board.is-photo {min-height:clamp(242px,32vh,324px);border-radius:16px;box-shadow:none}
 html[data-kd-theme="light-new"] .kdb-board.is-photo .ln-flight {width:18%;top:35%;left:51%;z-index:-1}
 html[data-kd-theme="light-new"] .kdb-board.is-photo>.kdb-shade {background:linear-gradient(90deg,#0a2621e6 0%,#0b2e28a3 43%,transparent 95%),linear-gradient(0deg,#0a1c1bd1,transparent 60%)}
@@ -116,7 +98,6 @@ html[data-kd-theme="light-new"] .kdb-board .kdb-rail .now {color:#bbf4ad!importa
 @media(prefers-reduced-motion:no-preference) {
   html[data-kd-theme="light-new"] .ln-plane {animation:kdt-flight 1.45s cubic-bezier(.16,.7,.22,1) both}
   html[data-kd-theme="light-new"] .ln-trail {animation:kdt-trail 1.5s ease-out both}
-  html[data-kd-theme="light-new"] .ln-progress .active {animation:kdt-wait 1.3s ease-in-out infinite alternate}
 }
 @keyframes kdt-flight {
   from{opacity:0;transform:translate(-183px,74px) rotate(8deg);transform-origin:331px 35px}
@@ -124,10 +105,8 @@ html[data-kd-theme="light-new"] .kdb-board .kdb-rail .now {color:#bbf4ad!importa
   to{opacity:1;transform:translate(0,0) rotate(0);transform-origin:331px 35px}
 }
 @keyframes kdt-trail {from{opacity:0;stroke-dashoffset:30}to{opacity:1;stroke-dashoffset:0}}
-@keyframes kdt-wait {to{opacity:.44}}
 @media(max-width:760px) {
   html[data-kd-theme="light-new"] .kdl-bg {background-image:linear-gradient(180deg,#0c2a24bd,#09251ba6 64%,#061b15cf),url('/images/kd-dec-classroom.webp')}
-  html[data-kd-theme="light-new"] .ln-start .ln-flight {left:auto;right:0;bottom:103%;max-width:65%}
   html[data-kd-theme="light-new"] .kdl>.ln-flight {top:92px;left:auto;right:6%;width:26%}
   html[data-kd-theme="light-new"] .kdl .kdl-tools{gap:9px}
 }

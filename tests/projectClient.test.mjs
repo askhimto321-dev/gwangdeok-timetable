@@ -38,3 +38,36 @@ test("2027 준비 요청은 현재 학년도 로그인과 분리하고 다른 �
   await assert.rejects(list(),/학년도/);
   assert.equal(calls.length,6);
 });
+
+test("긴 조회는 취소하고 재시도할 수 있으며, 저장·제출은 조회 제한 시간으로 중단하지 않는다", async t=>{
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.parse("2026-12-20T01:00:00Z")});
+  const {projectCall}=await import("../src/projectClient.js");
+  const before=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>"sample"}});
+  t.after(()=>before ? Object.defineProperty(globalThis,"localStorage",before) : delete globalThis.localStorage);
+  const reply={ok:true,year:2027,prepare:true,actor:{admin:true}};
+  const calls=[];
+  let offline=false;
+  t.mock.method(globalThis,"fetch",async(url,{signal,body})=>{
+    const {op}=JSON.parse(body);
+    calls.push(op);
+    if(offline)throw new TypeError("offline");
+    if(["savePlan","submitReport"].includes(op)){
+      assert.equal(signal,undefined);
+    }else if(calls.length<=3){
+      return new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(signal.reason),{once:true}));
+    }
+    return Response.json(reply);
+  });
+  const run=op=>projectCall({op},{prepare:true});
+  for(const op of ["list","photos","previousRoster"]){
+    const result=assert.rejects(run(op),/시간.*중단/);
+    t.mock.timers.tick(20000);
+    await result;
+  }
+  offline=true;
+  await assert.rejects(run("list"),/연결을 확인/);
+  offline=false;
+  for(const op of ["list","savePlan","submitReport"])assert.deepEqual(await run(op),reply);
+  assert.equal(calls.length,7);
+});

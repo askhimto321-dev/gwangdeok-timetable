@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 생기부 작성: 학급담임(자율·자치 / 진로 / 행발)과 교과담임(반·분반별 과세특, 수행평가 활동별 → 총합본).
 // 저장은 학생·칸 하나씩 서버 기록에 합쳐 넣어(동시에 여러 선생님이 써도 서로 덮어쓰지 않게) 하고,
 // 저장 전 글은 이 브라우저에도 바로 보관해 새로고침·끊김에도 남게 합니다. 서버는 덮어쓸 때 이전 본을 자동 백업합니다.
@@ -60,6 +61,7 @@ function useRecordDoc(key, by) {
   const [status, setStatus] = useState("idle"); // idle | loading | saving | saved | error
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState("");
+  const [attempt,retry] = React.useReducer(n=>n+1,0);
   // 반을 옮겨도 이전 요청과 재시도 타이머는 그 반에서만 동작합니다.
   const session = useMemo(() => ({ active:false, pending:{}, timer:null, flight:null, latest:null }), [key, readOnly]);
   const save = useCallback(() => {
@@ -114,7 +116,7 @@ function useRecordDoc(key, by) {
     async function load() {
       await recordWrites.get(key);
       if (!alive) return;
-      const value = await readStorage(key, emptyDoc());
+      const value = await readStorage(key, emptyDoc(), {throwOnError:true});
       if (!alive) return;
       session.latest = value && typeof value === "object" ? value : emptyDoc();
       session.pending = readOnly ? {} : readDraft(key);
@@ -123,12 +125,12 @@ function useRecordDoc(key, by) {
         setStatus("dirty"); session.timer = window.setTimeout(save, 300);
       } else setStatus("idle");
     }
-    load().catch(err => { if (!alive) return; setStatus("error"); setError(`불러오지 못했어요. 새로고침해 주세요. (${err?.message || err})`); });
+    load().catch(() => { if (!alive) return; setStatus("error"); setError("기록을 확인할 수 없습니다. 연결을 확인하고 다시 불러오세요."); });
     return () => {
       alive = false; session.active = false; window.clearTimeout(session.timer);
       if (Object.keys(session.pending).length) save();
     };
-  }, [key, readOnly, save, session]);
+  }, [key, readOnly, save, session, attempt]);
 
   const edit = useCallback((path, value) => {
     if (readOnly || !key || !session.active || !session.latest) return;
@@ -157,14 +159,14 @@ function useRecordDoc(key, by) {
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [save, session]);
 
-  return { doc, backupDoc, loaded: doc != null && !!session.latest, pending, status, error, savedAt, save, edit, textOf, metaOf, activities, files };
+  return { doc, backupDoc, retry, loaded: doc != null && !!session.latest, pending, status, error, savedAt, save, edit, textOf, metaOf, activities, files };
 }
 
 function SaveBadge({ rec }) {
   const count = Object.keys(rec.pending).length;
   if (rec.status === "loading") return <span className="krw-save is-load"><Loader2 size={14} className="spin" /> 불러오는 중</span>;
   if (rec.status === "saving") return <span className="krw-save is-busy"><Loader2 size={14} className="spin" /> 저장 중</span>;
-  if (rec.status === "error") return <span className="krw-save is-err" title={rec.error}><CloudOff size={14} /> {count ? `저장 안 됨 ${count}칸` : "저장 확인 필요"}</span>;
+  if (rec.status === "error") return <span className="krw-save is-err" title={rec.error}><CloudOff size={14} /> {count ? `저장 안 됨 ${count}칸` : rec.loaded ? "저장 확인 필요" : "조회 실패"}</span>;
   if (count) return <span className="krw-save is-dirty"><Save size={14} /> 곧 저장 ({count}칸)</span>;
   if (rec.savedAt) return <span className="krw-save is-ok"><Check size={14} /> 저장됨 {new Date(rec.savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12:false })}</span>;
   if (writingDesk) return <span className="krw-save is-ok" title="입력한 내용은 자동 저장됩니다"><Check size={14} />자동 저장</span>;
@@ -486,7 +488,7 @@ function StandardsModal({ subjectName = "", grade = "", semester = "", picked = 
       <header><b><ListChecks size={18} /> {pickMode ? `성취기준 고르기 · ${title}` : "2022 개정 교육과정 성취기준"}</b><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></header>
       <p className="krw-std-note">성취기준은 수업이 겨냥한 <b>목표</b>예요. 문장을 그대로 세특에 옮기지 말고, 이 목표와 이어지는 학생의 구체적인 행동을 써 주세요.{pickMode ? " 고른 성취기준은 이 활동의 누가기록·AI 요청문에서 바로 쓸 수 있어요." : ""}</p>
       {error ? <p className="krw-alert"><AlertTriangle size={15} /> 성취기준 자료를 불러오지 못했어요. ({error})</p>
-        : !data ? <div className="krw-empty"><Loader2 size={18} className="spin" /> 성취기준을 불러오는 중이에요.</div>
+        : !data ? <LoadState title="성취기준" compact/>
         : <>
           <div className="krw-std-bar">
             <select value={subj} onChange={event => { setSubj(event.target.value); setDomain("__all"); }} aria-label="과목">
@@ -622,7 +624,7 @@ function ExamplesPane({ subject, picked, onPick }) {
   useEffect(() => { let alive = true; loadExamples().then(value => { if (alive) setData(value); }).catch(err => { if (alive) setError(err?.message || "불러오지 못했어요."); }); return () => { alive = false; }; }, []);
   useEffect(() => { const g = exampleGroupFor(subject); if (g) setGroup(g); }, [subject]);
   if (error) return <p className="krw-alert"><AlertTriangle size={15} /> 예시를 불러오지 못했어요. ({error})</p>;
-  if (!data) return <div className="krw-empty"><Loader2 size={16} className="spin" /> 예시를 불러오는 중이에요.</div>;
+  if (!data) return <LoadState title="작성 예시" compact/>;
   const list = examplesFor(subject, data.items, group);
   return <div className="krw-ai-body krw-ex">
     <p className="krw-side-note"><b>공식 기재 예시</b>예요. {data.note} 문장을 따라 쓰지 말고 <b>구성(성취수준 → 수행 과정·결과 → 역량 → 교사 총평)</b>과 구체성을 참고해 주세요.</p>
@@ -1574,14 +1576,14 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
       </RecordTools>
       </div>
     </div>
-    {rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
+    {rec.loaded && rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner host={findHost} dups={dups} onOpen={() => setDupOpen(true)} />}
     {dupOpen && <DuplicateModal title={`${cls}반`} dups={dups} onPick={pickDup} onClose={() => setDupOpen(false)} />}
     {neisOpen && <NeisImportModal students={students} rec={rec} grade={grade} cls={cls} backupName={`생기부_${grade}-${cls}`} limitOf={lim} showToast={showToast} onClose={() => setNeisOpen(false)} />}
     {clearOpen && <ClearModal fields={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].short }))} students={students} current={view === "student" ? current : null} rec={rec} title={`${cls}반`} backupName={`생기부_${grade}-${cls}`} showToast={showToast} onClose={() => setClearOpen(false)}
       extra={{ label: "행사 확인 표시(반영함·뺌)도 지우기", run: list => list.forEach(st => (ev.bySid.get(st.sid) || []).forEach(item => { if (rec.textOf(st.sid, evStatusKey(item))) rec.edit(`s|${st.sid}|${evStatusKey(item)}`, ""); })) }} />}
     {evOpen && <EventFilesModal ev={ev} students={students} rec={rec} showToast={showToast} onPick={pickDup} onClose={() => setEvOpen(false)} />}
-    {!rec.loaded ? <div className="krw-empty"><Loader2 size={18} className="spin" /> 불러오는 중이에요.</div>
+    {!cls ? <div className="krw-empty">학급을 선택하세요.</div> : !rec.loaded ? <LoadState title="학급 기록" error={rec.error} onRetry={rec.retry}/>
       : !students.length ? <div className="krw-empty"><Users size={20} /><b>{cls}반 명단이 없어요.</b><span>관리자 화면에서 {grade}학년 명단을 올려 주세요.</span></div>
       : view === "table" ? <div className="krw-table-wrap"><table className="krw-table krw-grid" onMouseDown={keepGridTarget}><colgroup><col className="c-nm" />{HOMEROOM_AREAS.map(key => <col key={key} />)}</colgroup>
         <thead><tr><th className="nm">학생</th>{HOMEROOM_AREAS.map(key => <th key={key} style={{ "--c": AREA_COLOR[key] }}><span className="h"><i />{RECORD_AREAS[key].label}<small>{students.filter(s => rec.textOf(s.sid, key).trim()).length}/{students.length}명 · 한도 {lim(key).toLocaleString()}</small></span></th>)}</tr></thead>
@@ -1907,13 +1909,13 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
       {clearOpen && <ClearModal fields={acts.map(act => ({ key: act.id, label: act.name }))} students={students} current={view === "student" ? current : null} rec={rec} title={book?.label || "이 반"} backupName={`과세특_${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setClearOpen(false)} />}
       </div>
     </div>
-    {rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
+    {rec.loaded && rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner host={findHost} dups={dups} onOpen={() => setDupOpen(true)} />}
     {dupOpen && <DuplicateModal title={`${book?.subject} ${book?.label}`} dups={dups} onPick={setSid} onClose={() => setDupOpen(false)} />}
     {rec.loaded && <ActivityManager host={findHost} activities={rec.activities} onChange={list => rec.edit("acts", list)} sources={sources} onImport={importFrom} onApplyAll={books.some(b => b.id !== book?.id && b.subject === book?.subject) ? applyAll : null} onStandards={setStdFor} standardsCount={act => act.std?.length || 0} />}
     {reflUp && book && <SubjectReflectionModal year={year} book={book} books={books} acts={acts} rec={rec} by={by} showToast={showToast} onClose={() => setReflUp(false)} />}
     {stdFor && <StandardsModal chosen={!!acts.find(a => a.id === stdFor)?.stdSub} grade={grade} semester={semester} subjectName={acts.find(a => a.id === stdFor)?.stdSub || book?.subject || ""} picked={acts.find(a => a.id === stdFor)?.std || []} title={acts.find(a => a.id === stdFor)?.name || "활동"} onSave={saveStandards} onClose={() => setStdFor(null)} />}
-    {!rec.loaded ? <div className="krw-empty"><Loader2 size={18} className="spin" /> 불러오는 중이에요.</div>
+    {!book ? <div className="krw-empty">담당 과목을 선택하세요.</div> : !rec.loaded ? <LoadState title="교과 기록" error={rec.error} onRetry={rec.retry}/>
       : !acts.length ? <div className="krw-empty"><b>먼저 수행평가 영역(활동)을 추가해 주세요.</b><span>다른 반에서 만든 목록이 있으면 '다른 반 활동 가져오기'로 복사할 수 있어요.</span></div>
       : view === "table" ? <div className="krw-table-wrap"><table className="krw-table krw-grid" onMouseDown={keepGridTarget} style={getUiMode() === "light-new" ? { minWidth: Math.max(960, Math.ceil((118 + acts.length * 215) / .66)) } : undefined}><colgroup><col className="c-nm" />{acts.map(act => <col key={act.id} />)}<col className="c-tot" /></colgroup>
         <thead><tr><th className="nm">학생</th>{acts.map(act => <th key={act.id} style={{ "--c": actColor(acts, act.id) }}><span className="h"><i />{act.name}<small>{students.filter(s => rec.textOf(s.sid, act.id).trim()).length}/{students.length}명 작성</small></span></th>)}<th className="tot"><span className="h">과세특 총합본<small>활동 순서대로 줄바꿈 · 한도 {limit.toLocaleString()}</small></span></th></tr></thead>

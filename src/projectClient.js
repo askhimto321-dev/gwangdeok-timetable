@@ -8,9 +8,22 @@ export async function projectCall(body,{prepare=false}={}) {
   const session=getAuthSession();
   if(!session || (prepare ? WORK_YEAR!==2026 : WORK_YEAR<2027)) throw new Error("현재 학년도와 로그인 상태를 확인하세요.");
   const prepareYear=prepare?2027:undefined;
-  const res=await fetch("/api/projects",{method:"POST",cache:"no-store",credentials:"same-origin",redirect:"error",
-    headers:{"content-type":"application/json"},body:JSON.stringify({...body,session,workYear:WORK_YEAR,prepareYear})});
-  const data=await res.json().catch(()=>null);
+  // 느린 조회만 중단한다. 제출·확정은 처리 결과가 오기 전에 재전송하지 않는다.
+  const query=["list","photos","previousRoster"].includes(body.op);
+  const controller=query?new AbortController():null;
+  const timer=query?setTimeout(()=>controller.abort(),20000):null;
+  let res,data;
+  try {
+    res=await fetch("/api/projects",{method:"POST",cache:"no-store",credentials:"same-origin",redirect:"error",
+      signal:controller?.signal,headers:{"content-type":"application/json"},body:JSON.stringify({...body,session,workYear:WORK_YEAR,prepareYear})});
+    data=await res.json().catch(()=>null);
+  } catch(error) {
+    if(!query) throw error;
+    if(!controller.signal.aborted) throw new Error("연결을 확인한 뒤 다시 조회하세요.");
+  } finally {
+    if(timer!==null) clearTimeout(timer);
+  }
+  if(controller?.signal.aborted) throw new Error("응답 시간이 길어 조회를 중단했습니다. 다시 조회하세요.");
   assertWorkYear();
   if(getAuthSession()!==session) throw new Error("계정이 변경됐습니다. 다시 여세요.");
   if(!res.ok || !data?.ok || data.year!==(prepareYear??WORK_YEAR) || !!data.prepare!==prepare || (prepare && !data.actor?.admin))

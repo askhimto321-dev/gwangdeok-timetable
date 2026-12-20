@@ -18,17 +18,48 @@
          This link makes the Pretendard styling actually take effect, and now acts as the
          safety-net fallback behind the rounder 'KDRound' face declared in src/theme.css. -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="stylesheet" as="style" crossorigin
+    <link rel="stylesheet" media="print" onload="this.media='all'" crossorigin
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
     <!-- 둥근 글꼴(나눔스퀘어라운드, OFL) — 보기 설정 '글꼴'의 기본 -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquareRound@1.0/nanumsquareround.min.css" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquareRound@1.0/nanumsquareround.min.css" />
     <!-- 첫 화면 큰 제목용 명조체(Noto Serif KR) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&family=Rajdhani:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&family=Rajdhani:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" />
+    <style>
+      body:has(.kd-arrival){margin:0}
+      .kd-arrival{position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:center;box-sizing:border-box;
+        min-height:100vh;min-height:100svh;padding:108px clamp(24px,7vw,124px);color:#fff;
+        font:500 16px/1.5 Pretendard,"Malgun Gothic",sans-serif;
+        background:linear-gradient(90deg,#061f1bec,#092d24ad 40%,#071e1b24 88%),#102f29 url("/images/kd-film-corridor.webp") center/cover}
+      .kd-arrival-brand{display:flex;align-items:center;gap:10px;position:absolute;top:clamp(24px,6vh,64px);left:clamp(24px,7vw,124px);font-size:23px;font-weight:800;letter-spacing:-.04em}
+      .kd-arrival-content{position:relative;width:min(408px,100%);min-width:0}
+      .kd-arrival h1{margin:0 0 35px;font:inherit;font-size:clamp(32px,5vw,58px);font-weight:720;letter-spacing:-.045em;line-height:1.25;word-break:keep-all}
+      .kd-arrival-track{height:5px;margin-top:13px;border-radius:4px;overflow:hidden;background:#ffffff38}
+      .kd-arrival-track i{display:block;height:100%;width:35%;background:#b8efb3;border-radius:inherit}
+      .kd-arrival-delay{display:inline-block;position:absolute;top:100%;left:0;color:white;margin-top:16px;font-size:15px}
+      a.kd-arrival-delay{visibility:hidden;animation:kd-late 0s 14s forwards}
+      @keyframes kd-late{to{visibility:visible}}
+      @media(prefers-reduced-motion:no-preference){
+        .kd-arrival-track:not([role]) i{animation:kd-arriving 1.7s ease-in-out infinite}
+        @keyframes kd-arriving{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+      }
+      @media(max-width:640px){.kd-arrival{background-image:linear-gradient(90deg,#061f1bda,#051d1866),url("/images/kd-film-corridor.webp")}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- 앱 코드가 도착하기 전에도 외부 글꼴 없이 접속 상태를 알린다. -->
+      <main class="kd-arrival">
+        <div class="kd-arrival-brand">KDTIME</div>
+        <div class="kd-arrival-content">
+          <h1>오늘의 학교를<br />준비하고 있어요</h1>
+          <div role="status">화면 준비 중</div>
+          <div class="kd-arrival-track" aria-hidden="true"><i></i></div>
+          <a class="kd-arrival-delay" href="">연결이 늦어지면 다시 열기</a>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

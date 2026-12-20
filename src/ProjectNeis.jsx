@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Files, FileSpreadsheet, ListChecks } from "lucide-react";
 import { assertWorkYear } from "./schoolYear.js";
-import { compareProjects, neisLabels, projectLedger, readProjectSheets } from "./projectNeis.js";
+import { compareProjects, neisLabels, projectLedger, openNeisExcel } from "./projectNeis.js";
 import "./projectNeis.css";
 
 const groups={check:"확인 필요",unchecked:"반 자료 미등록",ok:"일치",other:"그 밖의 활동",all:"전체"};
@@ -21,22 +21,6 @@ function display(item,key) {
     return item.hours+"시간";
   }
   return item[key] || (key==="area" ? "해당 없음" : "—");
-}
-async function openExcel(files,year,fallback) {
-  const mod=await import("xlsx"), XLSX=mod.default?.utils ? mod.default : mod;
-  const sheets=[];
-  for (const file of files) {
-    let workbook;
-    try { workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}); }
-    catch { throw new Error("엑셀 형식과 암호 설정을 확인하세요."); }
-    for (const name of workbook.SheetNames) {
-      const source=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:""});
-      const cells=source.map(row=>row.map(value=>value instanceof Date ?
-        [value.getFullYear(),value.getMonth()+1,value.getDate()].join("-") : value));
-      sheets.push({file:file.name,cells});
-    }
-  }
-  return readProjectSheets(sheets,year,fallback);
 }
 
 export default function ProjectNeis({data}) {
@@ -75,7 +59,7 @@ function Comparison({data}) {
         payload={title:"봉사활동 탭에 저장한 나이스 자료",rows:stored?.neis?.rows};
       } else if (kind==="excel" && !data.preview) {
         const [grade,cls]=fallback.split("-");
-        payload={title:"선택한 엑셀",...await openExcel(files,data.year,{grade,cls})};
+        payload={title:"선택한 엑셀",...await openNeisExcel(files,data.year,{grade,cls})};
       }
       if (!Array.isArray(payload?.rows) || !payload.rows.length) {
         setMessage("대조할 나이스 자료가 없습니다. 누가기록 엑셀을 선택하세요.");

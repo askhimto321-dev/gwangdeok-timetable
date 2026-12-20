@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 2027 반편성 '분리희망학생' 입력 (2학년 학급담임 전용).
 // 담임: 자기 반 학생마다 함께 반이 되면 안 되는 학생(최대 10명)·분리 등급(4단계)·사유를 적고 저장합니다.
 // 다른 반 담임이 우리 반 학생을 적은 경우도 그 학생 화면에 보여 줍니다(양쪽 확인).
@@ -497,7 +498,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
     </section>
     {printOpen && <SeparationPrintDialog classes={tabs} defaultClasses={canViewAll ? tabs : [viewClass]} canOverview={canViewAll && tabs.length > 1} onClose={() => setPrintOpen(false)} onPrint={printStatus} />}
 
-    {loading ? <div className="kcs-empty"><Loader2 size={16} className="spin" /> 불러오는 중입니다.</div> : failed ? <div className="kcs-empty" role="alert"><b>분리희망 자료를 불러오지 못했어요.</b> 저장된 자료는 그대로예요. <button type="button" className="kcs-btn" onClick={load}>다시 불러오기</button></div> : mode === "edit" ? <>
+    {loading ? <LoadState title="학생 분리 자료"/> : failed ? <div className="kcs-empty" role="alert"><b>분리희망 자료를 불러오지 못했어요.</b> 저장된 자료는 그대로예요. <button type="button" className="kcs-btn" onClick={load}>다시 불러오기</button></div> : mode === "edit" ? <>
       {tabs.length > 1 && <section className="kcs-classbar"><small>반 선택 · 입력 인원 / 전체 인원 · 주황색 숫자는 분리 관계 수</small><div className="kcs-classes" style={{ "--rooms": Math.min(tabs.length,10) }} role="tablist" aria-label="반 선택">{classStats.map(s => <button key={s.c} type="button" data-kdn-bare role="tab" aria-selected={s.c === viewClass} className={s.c === viewClass ? "is-on" : ""} onClick={() => changeClass(s.c)}><span className="top"><b>{s.c}반</b>{s.total > 0 && <em className="rel" title="이 반 학생이 들어간 분리 관계" aria-label={`분리 관계 ${s.total}건`}>{s.total}</em>}</span><span className="prog" aria-hidden="true"><i style={{ width: `${s.size ? Math.min(100, (s.filled / s.size) * 100) : 0}%` }} /></span><span className="sub">{s.filled}/{s.size}명</span></button>)}</div></section>}
       <div className={`kcs-split${sid ? " has-sel" : ""}`}>
         <nav className="kcs-list" aria-label={`${viewClass}반 학생`}>

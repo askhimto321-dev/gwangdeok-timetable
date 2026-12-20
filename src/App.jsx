@@ -1,5 +1,6 @@
+import LoadState from "./LoadState.jsx";
 import { calendarCarry } from "./rolloverSafety.js";
-import { currentStudentAccount, currentStudentAccounts, visibleAccounts } from "./studentAccountYear.js";
+import { assertVacantPosition, currentStudentAccount, currentStudentAccounts, visibleAccounts } from "./studentAccountYear.js";
 import { assertGradeYear } from "./gradeYear.js";
 import { WORK_YEAR, localYearKey, yearSession, schoolYearAt, yearChangedMessage } from "./schoolYear.js";
 import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -34,10 +35,9 @@ import { TILE_TONES } from "./counselVisuals.jsx";
 // 큰 분석 화면은 실제로 열 때 내려받습니다. 로그인 화면에서 NAVI·대입결과·성적분석
 // 전체 코드를 한꺼번에 파싱하던 비용을 없애고, 같은 모듈 요청은 하나의 Promise로 공유합니다.
 let gradesModulePromise;
-let gradesDataPromise;
 let susiNaviModulePromise;
-const loadGradesModule = () => gradesModulePromise || (gradesModulePromise = import("./Grades.jsx"));
-const loadGradesData = () => gradesDataPromise || (gradesDataPromise = loadGradesModule().then(module => module.loadGradesDB()).catch(error => { gradesDataPromise = null; throw error; }));
+const loadGradesModule = () => gradesModulePromise || (gradesModulePromise = import("./Grades.jsx").catch(error => { gradesModulePromise=null; throw error; }));
+const loadGradesData = () => loadGradesModule().then(module => module.loadGradesDB());
 const loadSusiNaviModule = () => susiNaviModulePromise || (susiNaviModulePromise = import("./SusiNaviBeta.jsx").catch(error => { susiNaviModulePromise = null; throw error; }));
 const preloadSusiNaviSafely = () => { loadSusiNaviModule().catch(() => {}); };
 const GradesSection = lazy(() => loadGradesModule().then(module => ({ default: module.default })));
@@ -1273,9 +1273,8 @@ function QuickLinksDock({ userKey = "", isAdmin = false, showToast, homeSlot }) 
 }
 
 
-function DeferredPanel({ children, label = "화면을 불러오는 중입니다." }) {
-  if (getUiMode()==="light-new") return <Suspense fallback={<section role="status" className="ln-wait"><span>{label}</span><i/><i/><i/></section>}>{children}</Suspense>;
-  return <Suspense fallback={<div style={styles.deferredPanel}><Loader2 className="spin" size={19} /><span>{label}</span></div>}>{children}</Suspense>;
+function DeferredPanel({ children, label = "화면" }) {
+  return <Suspense fallback={<LoadState title={label}/>}>{children}</Suspense>;
 }
 
 /* ============================================================ */
@@ -1305,6 +1304,9 @@ export default function App() {
   const [homeSlot, setHomeSlot] = useState(null);
   const [siteNoticeOpen, setSiteNoticeOpen] = useState(false); // 학교 안내 창이 떠 있으면 업데이트 안내는 그 뒤에
   const [db, setDb] = useState(EMPTY_DB);
+  const [gradeFailed,setGradeFailed] = useState(false);
+  const [gradeAttempt,retryGrades] = React.useReducer(n=>n+1,0);
+  const gradeWait = <LoadState title="성적 자료" error={gradeFailed && "연결을 확인한 뒤 다시 불러오세요."} onRetry={retryGrades}/>;
   const [gdb, setGdb] = useState(null); // 성적 데이터 (lazily loaded when first needed)
   const [abbrevMaps, setAbbrevMaps] = useState({});
   const [accounts, setAccounts] = useState({ admin: [], classView: [], departments: [], teacher: [], teacherPending: [], monitors: [], students: [] });
@@ -1509,11 +1511,12 @@ export default function App() {
     // 첫 화면 자료(dataLoaded)를 다 받은 뒤에 불러와 로그인 직후 화면이 먼저 뜨게 해요.
     if (loading || !authenticated || gdb || !dataLoaded) return undefined;
     let active = true;
+    setGradeFailed(false);
     loadGradesData()
       .then(value => { if (active) setGdb(value); })
-      .catch(() => { /* 화면의 로딩 상태를 유지하고 다음 인증 변화 때 재시도합니다. */ });
+      .catch(() => { if (active) setGradeFailed(true); });
     return () => { active = false; };
-  }, [loading, loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor, classAuthed, loggedInStudent, gdb, dataLoaded]);
+  }, [loading, loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor, classAuthed, loggedInStudent, gdb, dataLoaded, gradeAttempt]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -2155,6 +2158,10 @@ export default function App() {
   const switchSection = (s, room = "") => {
     if (s === "admin" && section === s) return;
     if (s !== section && !mayLeaveStaff(staffGuard)) return false;
+    // 홈의 성적 확인을 다시 열 때 이전 모바일 바로가기 요청을 반복하지 않는다.
+    if (loggedInStudent && !staffWorkspaceEnabled && s !== "grades" && gradeTabRequest.tab) {
+      setGradeTabRequest(current => ({ ...current, tab: "" }));
+    }
     const targetClass = s === "timetable" && room && canViewStudentTimetableTools && timetables[room]
       ? { scopeKey, room } : null;
     setHomeClass(targetClass);
@@ -2257,21 +2264,25 @@ export default function App() {
   ];
   // 모바일 '더보기' 창 묶음: 아래 탭에 없는 메뉴(진학 상담·교사용 분석·선생님 ZONE·그 밖)
   const zoneGo = mode => () => openZone(mode);
+  const openStudentGradeTab = tab => {
+    if (switchSection("grades") === false) return;
+    setStudentGradeTabHint(tab);
+    setGradeTabRequest(current => ({ tab, nonce: current.nonce + 1, preset: "" }));
+  };
   const mobileMoreSections = [
-    ...(loggedInStudent && !staffWorkspaceEnabled ? [
-      { title: "진학", items: [["consultation", "관심대학 · 상담"]].map(([tab, label]) => ({ key: `st-${tab}`, label, run: () => { setStudentGradeTabHint(tab); setGradeTabRequest(current => ({ tab, nonce: current.nonce + 1, preset: "" })); switchSection("grades"); } })) },
-    ] : []),
-    { title: "진학 상담", items: paletteMenus.filter(item => item.key.startsWith("view-")).map(item => ({ key: item.key, label: item.label, run: item.run })) },
+    // 학생은 본인의 성적 화면 안에서 이동한다. 교직원용 학생 작업 탭과 중복해서 표시하지 않는다.
+    { title: "진학 상담", items: staffWorkspaceEnabled
+      ? paletteMenus.filter(item => item.key.startsWith("view-")).map(item => ({ key: item.key, label: item.label, run: item.run }))
+      : loggedInStudent ? STUDENT_WORKSPACE_VIEWS.filter(([tab]) => ["admission", "consultation", "susiNaviBeta"].includes(tab))
+        .map(([tab, label]) => ({ key: `st-${tab}`, label, run: () => openStudentGradeTab(tab) })) : [] },
     { title: "교사용 분석", items: paletteMenus.filter(item => item.key.startsWith("tool-")).map(item => ({ key: item.key, label: item.label, run: item.run })) },
     ...(canSeeTeacherZone ? [{ title: "선생님 ZONE", grid: true, items: [
       { key: "z-home", label: getUiMode()==="light-new" ? "업무 보드" : "ZONE 홈", run: zoneGo("home") },
       { key: "z-grades", label: "성적 산출", run: zoneGo("grades") },
       { key: "z-notice", label: "공지·자료", run: zoneGo("notice") },
-      { key: "z-contacts", label: "비상연락망", run: zoneGo("contacts") },
+      ...zoneMenus.filter(item=>item.key==="z-contacts"),
       ...(loggedInAdmin || loggedInDepartment || (loggedInTeacher && ["1", "2"].includes(teacherRoleGrade(loggedInTeacher)) && ["gradeHead", "homeroom"].includes(normalizedTeacherRole(loggedInTeacher))) ? [{ key: "z-placement", label: "반편성 · 분리희망", run: zoneGo("placement") }] : []),
-      { key: "z-records", label: "생기부 작성", run: zoneGo("records") },
-      ...(loggedInAdmin || loggedInDepartment || loggedInTeacher ? [{ key: "z-handover", label: "업무 인수인계", run: zoneGo("handover") }] : []),
-      { key: "z-stamps", label: "수업 포트폴리오", run: zoneGo("stamps") },
+      ...zoneMenus.filter(item=>["z-records","z-rec-volunteer","z-rec-club","z-rec-check","z-handover","z-stamps"].includes(item.key)),
     ] }] : []),
     { title: "그 밖", items: paletteMenus.filter(item => ["minimum", "calendar", "links", "feedback"].includes(item.key)).map(item => ({ key: item.key, label: item.label, run: item.run }))
       .concat(loggedInAdmin ? [{ key: "admin", label: "관리자", badge: "PC 권장", run: () => switchSection("admin") }] : []) },
@@ -2381,8 +2392,8 @@ export default function App() {
           { key: "home", label: "홈", icon: <HomeIcon size={21} />, active: section === "home" && !mobileMoreOpen, onClick: () => switchSection("home") },
           ...(loggedInStudent && !staffWorkspaceEnabled ? [
             { key: "timetable", label: "시간표", icon: <ClockIcon size={21} />, active: section === "timetable" && !mobileMoreOpen, onClick: () => switchSection("timetable") },
-            { key: "grades", label: "내 성적", icon: <BarChart3 size={21} />, active: section === "grades" && studentGradeTabHint !== "admission" && !mobileMoreOpen, onClick: () => { setStudentGradeTabHint("grades"); setGradeTabRequest(current => ({ tab: "grades", nonce: current.nonce + 1, preset: "" })); switchSection("grades"); } },
-            { key: "admission", label: "진학", icon: <GraduationCap size={21} />, active: section === "grades" && studentGradeTabHint === "admission" && !mobileMoreOpen, onClick: () => { setStudentGradeTabHint("admission"); setGradeTabRequest(current => ({ tab: "admission", nonce: current.nonce + 1, preset: "" })); switchSection("grades"); } },
+            { key: "grades", label: "내 성적", icon: <BarChart3 size={21} />, active: section === "grades" && studentGradeTabHint === "grades" && !mobileMoreOpen, onClick: () => openStudentGradeTab("grades") },
+            { key: "admission", label: "진학", icon: <GraduationCap size={21} />, active: section === "grades" && studentGradeTabHint !== "grades" && !mobileMoreOpen, onClick: () => openStudentGradeTab("admission") },
           ] : [
             { key: "grades", label: "학생", icon: <UserIcon size={21} />, active: section === "grades" && !mobileMoreOpen, onClick: () => switchSection("grades") },
             { key: "timetable", label: "시간표", icon: <ClockIcon size={21} />, active: section === "timetable" && !mobileMoreOpen, onClick: () => switchSection("timetable") },
@@ -2436,7 +2447,7 @@ export default function App() {
       />}
       {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView)) && <WorkspaceEmptyState allRosters={db.roster} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} homeroom={loggedInTeacher?.homeroomClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: loggedInTeacher.homeroomClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div className="ln-grades-root" style={{ display: activeSection === "grades" ? "block" : "none" }}>
-        <DeferredPanel label="성적·진학 화면을 불러오는 중입니다."><GradesSection
+        <DeferredPanel label="성적·진학">{!gdb ? gradeWait : <GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
           roster={roster} accounts={accounts} showToast={showToast} onLogout={globalLogout}
           gdb={gdb} examWorkspaces={db.teacherGradeWorkspaces} currentGrade={grade} teacherGradeAccess={staffGradeAccessList}
@@ -2453,7 +2464,7 @@ export default function App() {
           onGradeChange={setGrade}
           enrolledSubjectsByStudent={enrolledSubjectsByStudent}
           persistGrades={persistGrades}
-        /></DeferredPanel>
+        />}</DeferredPanel>
       </div>}
       {activeSection === "home" ? (
         <>
@@ -2479,7 +2490,7 @@ export default function App() {
           <NewUiDashboard {...dashboardProps} />
         </>
       ) : activeSection === "admin" ? (
-        <AdminConsole staffGuard={staffGuard}
+        <AdminConsole staffGuard={staffGuard} gradeWait={gradeWait}
           onViewAs={viewAsAccount}
           db={db} persist={persist} showToast={showToast} grade={grade} setGrade={setGrade} semester={semester} setSemester={setSemester}
           scopeKey={scopeKey} roster={roster} enrollments={enrollments} timetables={timetables} abbrevMap={abbrevMap} persistAbbrev={persistAbbrev}
@@ -2487,7 +2498,7 @@ export default function App() {
           gdb={gdb} persistGrades={persistGrades}
         />
       ) : activeSection === "teacherZone" ? (
-        <TeacherZoneWorkspace
+        <TeacherZoneWorkspace gradeWait={gradeWait}
           recordPlannerSlot={getUiMode() === "dark" ? setPlannerSlot : undefined}
           subjectNames={abbrevForSemester(abbrevMaps[String((loggedInTeacher && teacherRoleGrade(loggedInTeacher)) || grade)] || {}, semester)}
           onModeChange={setTeacherZoneMode}
@@ -2510,7 +2521,7 @@ export default function App() {
         />
       ) : activeSection === "minimumAchievement" ? (
         <div className="kdr-page" style={styles.body}>
-          <DeferredPanel label="최소성취수준 화면을 불러오는 중입니다."><MinimumAchievement
+          <DeferredPanel label="최소성취수준"><MinimumAchievement
             weeklyOf={sid => { const r = buildPersonalTimetable(sid); return r?.grid ? Object.fromEntries(DAYS.map(d => [d, (r.grid[d] || []).map(c => (c ? (c.displaySubject || c.subject || c.raw || "") : ""))])) : null; }}
             db={db} persist={persist} showToast={showToast} grade={grade} roster={roster} allRosters={db.roster} accounts={accounts}
             actor={loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin}
@@ -2522,7 +2533,7 @@ export default function App() {
           /></DeferredPanel>
         </div>
       ) : activeSection === "grades" ? (
-        staffWorkspaceEnabled ? null : <DeferredPanel label="성적·진학 화면을 불러오는 중입니다."><GradesSection
+        staffWorkspaceEnabled ? null : <DeferredPanel label="성적·진학">{!gdb ? gradeWait : <GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
           roster={roster} accounts={accounts} showToast={showToast} onLogout={globalLogout}
           gdb={gdb} examWorkspaces={db.teacherGradeWorkspaces} currentGrade={grade} teacherGradeAccess={staffGradeAccessList}
@@ -2530,6 +2541,7 @@ export default function App() {
           onSelectedStudentSidChange={undefined}
           selectedStudentQuery={undefined}
           onSelectedStudentQueryChange={undefined}
+          onStudentTabChange={loggedInStudent ? setStudentGradeTabHint : undefined}
           requestedStudentView={studentWorkspaceView}
           requestedStudentViewNonce={workspaceViewNonce}
           requestedGradeTab={gradeTabRequest.tab}
@@ -2537,7 +2549,7 @@ export default function App() {
           requestedGradePreset={gradeTabRequest.preset}
           enrolledSubjectsByStudent={enrolledSubjectsByStudent}
           persistGrades={persistGrades}
-        /></DeferredPanel>
+        />}</DeferredPanel>
       ) : (loggedInStudent && !loggedInAdmin && !loggedInTeacher && !loggedInDepartment && !loggedInMonitor && !classAuthed) ? (
         <div style={styles.body}>
           <h1 style={styles.h1}>{loggedInStudent.name} 학생 시간표</h1>
@@ -3351,7 +3363,7 @@ export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0
 function TeacherZoneWorkspace({
   recordPlannerSlot,
   subjectNames = {},
-  onModeChange, modeRequest, onBoard, onOpenMinimum, onEditProfile, gdb, canUseMock = false, mockGradeOptions = [],
+  onModeChange, modeRequest, onBoard, onOpenMinimum, onEditProfile, gdb, gradeWait, canUseMock = false, mockGradeOptions = [],
   loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor,
   viewedTeacher, setViewedTeacher, db, persist, showToast, accounts, persistAccounts,
   grade, setGrade, semester, setSemester, scopeKey, roster, allRosters, enrollments, allowedGrades,
@@ -3539,7 +3551,7 @@ function TeacherZoneWorkspace({
     </div>
     {workspaceMode === "home" && <TeacherZoneHome key={modeRequest?.mode === "home" ? modeRequest.at : "board"} subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
-      <DeferredPanel label="성적 산출 도구를 불러오는 중입니다."><TeacherGradeAnalyzer key={gradeScope()} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
+      <DeferredPanel label="성적 산출 도구"><TeacherGradeAnalyzer key={gradeScope()} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
         homeroomClass={activeTeacher?.homeroomClass || ""}
         jumpRequest={gradeJump?.scope === gradeScope() ? gradeJump : null}
@@ -3547,28 +3559,28 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin) && visitedWorkspaceModes.includes("stamps") && <div style={{ display: workspaceMode === "stamps" ? "block" : "none" }} aria-hidden={workspaceMode !== "stamps"}>
       {activeTeacher
-        ? <DeferredPanel label="수업 포트폴리오를 불러오는 중입니다."><LessonStamps key={`ls-${grade}-${semester}-${activeTeacher.id || ""}`} teacher={activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} showToast={showToast} /></DeferredPanel>
+        ? <DeferredPanel label="수업 포트폴리오"><LessonStamps key={`ls-${grade}-${semester}-${activeTeacher.id || ""}`} teacher={activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} showToast={showToast} /></DeferredPanel>
         // 관리자: 수업 포트폴리오는 선생님 담당 과목별이라, 볼 선생님을 먼저 고릅니다.
         : <AdminOwnTeacher accounts={accounts} admin={loggedInAdmin} onSelect={setViewedTeacher} />}
     </div>}
     {canUseMock && visitedWorkspaceModes.includes("mock") && <div style={{ display: workspaceMode === "mock" ? "block" : "none" }} aria-hidden={workspaceMode !== "mock"}>
       {gdb
-        ? <DeferredPanel label="모의고사 분석을 불러오는 중입니다."><MockAnalysisPanel gdb={gdb} roster={mergedRoster} currentGrade={mockGradeOptions.includes(String(grade)) ? String(grade) : (mockGradeOptions[0] || String(grade))} onGradeChange={value => setGrade(String(value))} gradeOptions={mockGradeOptions} /></DeferredPanel>
-        : <div style={styles.warnBanner}><Loader2 size={14} /> 성적 자료를 불러오는 중입니다.</div>}
+        ? <DeferredPanel label="모의고사 분석"><MockAnalysisPanel gdb={gdb} roster={mergedRoster} currentGrade={mockGradeOptions.includes(String(grade)) ? String(grade) : (mockGradeOptions[0] || String(grade))} onGradeChange={value => setGrade(String(value))} gradeOptions={mockGradeOptions} /></DeferredPanel>
+        : gradeWait}
     </div>}
     {canUseNotice && visitedWorkspaceModes.includes("notice") && <div style={{ display: workspaceMode === "notice" ? "block" : "none" }} aria-hidden={workspaceMode !== "notice"}>{noticeContent}</div>}
     {plannerOwner && workspaceMode === "planner" && <TeacherPlanner initialDate={modeRequest?.plannerDate} initialDraft={plannerDraft && !((modeRequest?.draft || modeRequest?.plannerDate) && modeRequest.at > plannerDraft.nonce) ? plannerDraft : (modeRequest?.draft ? { ...modeRequest.draft, nonce: modeRequest.at } : null)} owner={plannerOwner} ownerName={plannerUser?.name || ""} calendar={db?.academicCalendar} showToast={showToast} canAssign={canAssignPlanner} recipients={plannerRecipients} />}
-    {canUseSeparation && ["placement", "separation"].includes(workspaceMode) && <DeferredPanel label="반편성 화면을 불러오는 중입니다.">
+    {canUseSeparation && ["placement", "separation"].includes(workspaceMode) && <DeferredPanel label="반편성">
       {placementGrades.length > 1 && <div role="tablist" aria-label="반편성 학년" style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>{placementGrades.map(g => <button key={g} type="button" role="tab" aria-selected={placementGrade === g} onClick={() => setPlacementGrade(g)} style={{ minHeight: 40, padding: "0 18px", borderRadius: 999, border: placementGrade === g ? "1.5px solid #2563eb" : "1px solid #d1d5db", background: placementGrade === g ? "#eff6ff" : "#fff", color: placementGrade === g ? "#1d4ed8" : "#374151", font: "inherit", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>지금 {g}학년 → 내년 {Number(g) + 1}학년</button>)}</div>}
       <ClassPlacement key={`pl-${placementGrade}`} grade={placementGrade} roster={separationRoster} actor={actor} homeroomClass={separationHomeroom} canManage={!!(loggedInAdmin || deptCanPlacementGrade(placementGrade) || staffOfGrade(placementGrade, ["gradeHead"]))} showToast={showToast}
       initialView={workspaceMode === "separation" ? "sep" : ""} viewRequest={workspaceMode === "separation" ? 1 : 0}
       separation={<ClassSeparationTool key={`sep-${placementGrade}`} grade={placementGrade} roster={separationRoster} homeroomClass={separationHomeroom} canViewAll={separationViewAll} canEditAll={!!loggedInAdmin} actor={actor} showToast={showToast} />} /></DeferredPanel>}
     {canUseGradeDepartmentTools && visitedWorkspaceModes.some(mode => ["contacts", "gradeData"].includes(mode)) && <div style={{ display: ["contacts", "gradeData"].includes(workspaceMode) ? "block" : "none" }} aria-hidden={!(["contacts", "gradeData"].includes(workspaceMode))}>
-      <DeferredPanel label="학년부 도구를 불러오는 중입니다."><GradeDepartmentTools view={lastDepartmentToolView === "records" ? "contacts" : lastDepartmentToolView} db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /></DeferredPanel>
+      <DeferredPanel label="학년부 도구"><GradeDepartmentTools view={lastDepartmentToolView === "records" ? "contacts" : lastDepartmentToolView} db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /></DeferredPanel>
     </div>}
-    {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계를 불러오는 중입니다."><Handover onAddToPlanner={plannerOwner ? draft => { setPlannerDraft({ ...draft, nonce: Date.now() }); openWorkspaceMode("planner"); } : null} actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
+    {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계"><Handover onAddToPlanner={plannerOwner ? draft => { setPlannerDraft({ ...draft, nonce: Date.now() }); openWorkspaceMode("planner"); } : null} actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && visitedWorkspaceModes.includes("records") && <div style={{ display: workspaceMode === "records" ? "block" : "none" }} aria-hidden={workspaceMode !== "records"}>
-      <DeferredPanel label="생기부 작성을 불러오는 중입니다."><RecordWriter plannerSlot={workspaceMode === "records" ? recordPlannerSlot : undefined} tabRequest={recordRequest} onTabChange={setShownRecordTab} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
+      <DeferredPanel label={recordRequest?.recordTab==="volunteer"?"봉사활동":recordRequest?.recordTab==="club"?"동아리":"생기부 작성"}><RecordWriter plannerSlot={workspaceMode === "records" ? recordPlannerSlot : undefined} tabRequest={recordRequest} onTabChange={setShownRecordTab} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
         legacy={canUseGradeDepartmentTools ? <GradeDepartmentTools view="records" db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /> : null} /></DeferredPanel>
     </div>}
   </div>;
@@ -4724,14 +4736,7 @@ const megaNavStyles = {
 // 로그인 뒤 자료 불러오기 화면: 몇 개를 받았는지 막대로 보여 줘요(멈춘 게 아니라는 걸 알 수 있게).
 const LOAD_KEYS_TOTAL = 19;
 function LoadingScreen({ done = 0, total = LOAD_KEYS_TOTAL }) {
-  if (getUiMode() === "light-new") return <CampusLoading done={done} total={total} />;
-  const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
-  return <div className="kd-loading" style={styles.loadingScreen} role="status" aria-live="polite">
-    <style>{`.kd-loading .bar{width:min(280px,70vw);height:6px;border-radius:99px;background:var(--kdn-surface-2,#eceae4);overflow:hidden}.kd-loading .bar i{display:block;height:100%;border-radius:99px;background:var(--kdn-accent,#ea580c);transition:width .3s ease}.kd-loading small{font-size:12.5px;color:var(--kdn-muted,#8a8578)}`}</style>
-    <Loader2 className="spin" size={24} />
-    <div style={styles.loadingText}>{done > 0 ? "학교 자료를 불러오는 중이에요" : "로딩 중입니다. 잠시만 기다려주세요."}</div>
-    {done > 0 && <><div className="bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div><small>{done} / {total}</small></>}
-  </div>;
+  return <CampusLoading done={done} total={total} />;
 }
 
 function TopBar({ teacherWeek = false, tab, setTab, grade, setGrade, semester, setSemester, meta, onBackToSections, canViewStudentTools = true, allowedGrades = null, compact = false }) {
@@ -5100,26 +5105,28 @@ function SubjectGroupView({ roster, enrollments, hasAnyData, announcements }) {
     return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0], "ko"));
   }, [enrollments, roster]);
   const [term, setTerm] = useState("");
-  const [sel, setSel] = useState(null);
-  useEffect(() => { if (bySubject.length && (sel === null || !bySubject.find(([k]) => k === sel))) setSel(bySubject[0][0]); }, [bySubject]); // eslint-disable-line
-  const selected = (bySubject.find(([k]) => k === sel) || [null, null])[1];
+  const [chosen, setSel] = useState(null);
+  const light = getUiMode()==="light-new";
+  const keyword = light ? term.replace(/\s/g,"").toLowerCase() : "";
+  const filtered = keyword ? bySubject.filter(([key]) => key.replace(/\s/g,"").toLowerCase().includes(keyword)) : bySubject;
+  // 제목과 명단, 인쇄 대상은 항상 같은 검색 결과에서 고른다.
+  const [sel, selected] = filtered.find(([key]) => key === chosen) || filtered[0] || [];
   const notices = selected ? (announcements || {})[targetKeyFor("elective", selected.subject, selected.group)] || [] : [];
   if (!hasAnyData) return <EmptyState />;
-  const light = getUiMode()==="light-new";
-  const filtered = bySubject.filter(([key])=>key.replace(/\s/g,"").toLowerCase().includes(term.replace(/\s/g,"").toLowerCase()));
   return (
     <div className={light ? "ln-roster" : undefined}>
       {light && <aside className="no-print">
         <h2>이동수업반</h2>
         <input type="search" placeholder="과목 또는 그룹 검색" aria-label="과목 또는 그룹 검색" value={term} onChange={e=>setTerm(e.target.value)}/>
         <div>{filtered.map(([key,v])=><button type="button" key={key} onClick={()=>setSel(key)} aria-pressed={key===sel}><span>{key}</span><small>{v.students.length}명</small></button>)}
-          {!filtered.length && <p>일치하는 수업이 없습니다.</p>}
+          {!filtered.length && <p role="status">일치하는 수업이 없습니다.</p>}
         </div>
       </aside>}
       <div className="no-print">
         <h1 style={styles.h1}>{light ? "이동수업반 명단" : "이동수업반별 명단 확인하기"}</h1>
         <p style={styles.pMuted}>이동수업 과목·그룹을 선택하면 그 수업을 듣는 학생 명단(원소속반 포함)을 확인하고 인쇄할 수 있습니다.</p>
-        <select aria-label="이동수업반" value={sel || ""} onChange={e => setSel(e.target.value)} style={{ ...styles.loginInput, maxWidth: 420, marginBottom: 12 }}>
+        <select aria-label="이동수업반" value={sel || ""} onChange={e => { setTerm(""); setSel(e.target.value); }} style={{ ...styles.loginInput, maxWidth: 420, marginBottom: 12 }}>
+          {!selected && <option value="" disabled>{bySubject.length ? "이동수업반 선택" : "등록된 이동수업반이 없습니다."}</option>}
           {bySubject.map(([key, v]) => <option key={key} value={key}>{key} — {v.students.length}명</option>)}
         </select>
         {selected && <div style={styles.printBar}><div style={{ color: "#8a8578", fontSize: 13 }}>{sel} · {selected.students.length}명</div><button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={14} /> 명단 인쇄</button></div>}
@@ -6568,13 +6575,18 @@ function FeedbackLauncher({ feedback, persist, showToast, reporter, context }) {
       </button>
       {open && (
         <div className="no-print" style={styles.feedbackOverlay} onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-          <form onSubmit={submit} onPaste={handlePaste} autoComplete="off" style={styles.feedbackModal}>
+          <form role="dialog" aria-label="건의사항·버그 제보" onKeyDown={event => {
+            if(event.key==="Escape" && !event.nativeEvent.isComposing && event.keyCode!==229) {
+              event.stopPropagation();
+              close();
+            }
+          }} onSubmit={submit} onPaste={handlePaste} autoComplete="off" style={styles.feedbackModal}>
             <div style={styles.feedbackModalHeader}>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 950 }}>건의사항·버그 제보</div>
                 <div style={{ fontSize: 11.5, color: "#8a8578", marginTop: 3 }}>화면 캡처 후 Ctrl+V로 바로 이미지를 붙여넣을 수 있습니다.</div>
               </div>
-              <button type="button" style={styles.iconBtn} onClick={close}><X size={17} /></button>
+              <button type="button" aria-label="제보 창 닫기" style={styles.iconBtn} onClick={close}><X size={17} /></button>
             </div>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               {["버그 신고", "개선 건의", "기타 문의"].map(item => (
@@ -6583,7 +6595,7 @@ function FeedbackLauncher({ feedback, persist, showToast, reporter, context }) {
             </div>
             <label style={styles.feedbackField}>
               <span>제목</span>
-              <input name="feedback_title_text" autoComplete="new-password" data-lpignore="true" value={title} onChange={event => setTitle(event.target.value)} maxLength={80} placeholder="예: 학생 시간표가 열리지 않습니다." style={styles.loginInput} />
+              <input autoFocus name="feedback_title_text" autoComplete="new-password" data-lpignore="true" value={title} onChange={event => setTitle(event.target.value)} maxLength={80} placeholder="예: 학생 시간표가 열리지 않습니다." style={styles.loginInput} />
             </label>
             <label style={styles.feedbackField}>
               <span>내용</span>
@@ -7061,19 +7073,19 @@ function AdminConsole(props) {
       <div className="kdn-admin-main" data-ln-admin={sub}>
       {sub === "home" && <AdminHome db={props.db} gdb={props.gdb} grade={props.grade} semester={props.semester} roster={props.roster} timetables={props.timetables} accounts={props.accounts} onOpen={setSub} />}
       {sub === "timetable" && <AdminView key={props.scopeKey} {...props} onLogout={null} />}
-      {sub === "backup" && <DeferredPanel label="백업 목록을 불러오는 중입니다."><AdminBackup showToast={props.showToast} /></DeferredPanel>}
+      {sub === "backup" && <DeferredPanel label="백업 목록"><AdminBackup showToast={props.showToast} /></DeferredPanel>}
       {sub === "grades" && (
-        props.gdb ? <DeferredPanel label="성적 데이터 관리 화면을 불러오는 중입니다."><AdminGradesUpload initialTab={section === "admissionCases" ? "admissionCases" : "bulk"} gdb={props.gdb} persistGrades={props.persistGrades} showToast={props.showToast} roster={props.roster} currentGrade={props.grade} /></DeferredPanel>
-          : <div style={{ padding: 20, textAlign: "center" }}><Loader2 className="spin" size={18} /></div>
+        props.gdb ? <DeferredPanel label="성적 데이터 관리"><AdminGradesUpload initialTab={section === "admissionCases" ? "admissionCases" : "bulk"} gdb={props.gdb} persistGrades={props.persistGrades} showToast={props.showToast} roster={props.roster} currentGrade={props.grade} /></DeferredPanel>
+          : props.gradeWait
       )}
       {sub === "classGrades" && (props.gdb
-        ? <DeferredPanel label="반별 성적 화면을 불러오는 중입니다."><ClassGradeOverviewPanel gdb={props.gdb} examWorkspaces={props.db?.teacherGradeWorkspaces} roster={props.roster} currentGrade={props.grade} isAdmin /></DeferredPanel>
-        : <div style={{ padding: 20, textAlign: "center" }}><Loader2 className="spin" size={18} /></div>)}
+        ? <DeferredPanel label="반별 성적"><ClassGradeOverviewPanel gdb={props.gdb} examWorkspaces={props.db?.teacherGradeWorkspaces} roster={props.roster} currentGrade={props.grade} isAdmin /></DeferredPanel>
+        : props.gradeWait)}
       {sub === "accounts" && <AdminAccountConsole {...props} staffGuard={staffGuard} />}
       {sub === "staffNotices" && <AdminStaffNoticePanel accounts={props.accounts} notices={props.db.staffNotices || []} persist={props.persist} showToast={props.showToast} />}
       {sub === "academicCalendar" && <AdminAcademicCalendar calendar={props.db.academicCalendar || {}} persist={props.persist} showToast={props.showToast} />}
       {sub === "siteAnnouncements" && <AdminSiteAnnouncementPanel announcements={props.db.siteAnnouncements || []} persist={props.persist} showToast={props.showToast} />}
-      {sub === "susiNaviBeta" && <DeferredPanel label="수시NAVI 관리 화면을 불러오는 중입니다."><SusiNaviBetaAdmin showToast={props.showToast} /></DeferredPanel>}
+      {sub === "susiNaviBeta" && <DeferredPanel label="수시NAVI 관리"><SusiNaviBetaAdmin showToast={props.showToast} /></DeferredPanel>}
       {sub === "feedback" && <FeedbackAdminPanel feedback={props.db.feedback || []} persist={props.persist} showToast={props.showToast} />}
       </div>
       </div>
@@ -7226,7 +7238,7 @@ function AdminAccountConsole(props) {
       </nav>
       {sub === "staff" && <AdminAccounts {...props} />}
       {sub === "students" && (
-        <DeferredPanel label="학생 계정 화면을 불러오는 중입니다."><AdminStudentAccounts
+        <DeferredPanel label="학생 계정"><AdminStudentAccounts
           staffGuard={props.staffGuard}
           accounts={props.accounts}
           persistAccounts={props.persistAccounts}
@@ -7581,7 +7593,12 @@ function CurrentRosterViewer({ roster, enrollments, scopeKey, db, persist, showT
     setSavingStudent(true);
     try {
       const ok = await persist({
-        roster: all => ({ ...all, [scopeKey]: { ...(all[scopeKey] || {}), [sid]: { ...(all[scopeKey]?.[sid] || {}), class: Number(classValue), number: Number(numberValue) } } }),
+        roster: all => {
+          const row = all[scopeKey]?.[sid];
+          if (!row) throw new Error("명단이 변경됐습니다. 학생 정보를 다시 확인하세요.");
+          assertVacantPosition(all[scopeKey], sid, classValue, numberValue);
+          return { ...all, [scopeKey]: { ...all[scopeKey], [sid]: { ...row, class: Number(classValue), number: Number(numberValue) } } };
+        },
         meta: { ...db.meta, [scopeKey]: { ...(db.meta?.[scopeKey] || {}), updatedAt: new Date().toISOString() } },
       });
       if (ok) {
@@ -7593,7 +7610,8 @@ function CurrentRosterViewer({ roster, enrollments, scopeKey, db, persist, showT
     }
   };
 
-  const StudentTable = ({ list }) => (
+  // 한 글자씩 입력할 때 표를 새 컴포넌트로 인식해 편집 칸의 초점이 풀리지 않도록 한다.
+  const renderStudentTable = list => (
     <table style={styles.editTable}>
       <thead><tr><th style={styles.th}>학번</th><th style={styles.th}>이름</th><th style={styles.th}>반</th><th style={styles.th}>번호</th><th style={{ ...styles.th, width: 110 }}>수정</th></tr></thead>
       <tbody>{list.map(s => {
@@ -7654,7 +7672,7 @@ function CurrentRosterViewer({ roster, enrollments, scopeKey, db, persist, showT
       {tab === "class" && (
         <div>
           <div style={styles.classChips}>{byClass.map(([cls, list]) => <button key={cls} onClick={() => setSelectedClass(cls)} style={{ ...styles.classChip, ...(selectedClass === cls ? styles.classChipActive : {}), ...(cls === "미입력/확인필요" ? { borderColor: "#d92d20", color: "#b42318", fontWeight: 800 } : {}) }}>{cls === "미입력/확인필요" ? `확인 필요 (${list.length}명)` : `${cls}반 (${list.length}명)`}</button>)}</div>
-          {selectedClass && <div style={{ maxHeight: 360, overflowY: "auto" }}><StudentTable list={(byClass.find(([c]) => c === selectedClass) || [null, []])[1]} /></div>}
+          {selectedClass && <div style={{ maxHeight: 360, overflowY: "auto" }}>{renderStudentTable(byClass.find(([c]) => c === selectedClass)?.[1] || [])}</div>}
         </div>
       )}
       {tab === "subject" && (
@@ -7662,7 +7680,7 @@ function CurrentRosterViewer({ roster, enrollments, scopeKey, db, persist, showT
           <select value={selectedSubjectKey || ""} onChange={e => setSelectedSubjectKey(e.target.value)} style={{ ...styles.loginInput, marginBottom: 10, width: "100%" }}>
             {bySubject.map(([key, list]) => <option key={key} value={key}>{key} — {list.length}명</option>)}
           </select>
-          {selectedSubjectKey && <div style={{ maxHeight: 360, overflowY: "auto" }}><StudentTable list={(bySubject.find(([k]) => k === selectedSubjectKey) || [null, []])[1]} /></div>}
+          {selectedSubjectKey && <div style={{ maxHeight: 360, overflowY: "auto" }}>{renderStudentTable(bySubject.find(([k]) => k === selectedSubjectKey)?.[1] || [])}</div>}
         </div>
       )}
     </div>
@@ -9004,9 +9022,6 @@ const styles = {
   subjectRosterTable: { width:"100%", borderCollapse:"collapse", background:"#fff", fontSize:13 },
 
   app: { minHeight: "100vh", background: COLORS.paper, color: COLORS.ink, fontFamily: "'KDRound','Pretendard','Apple SD Gothic Neo',sans-serif" },
-  deferredPanel: { minHeight: 180, display: "flex", alignItems: "center", justifyContent: "center", gap: 9, padding: 24, color: "#6f7784", fontSize: 12.5, fontWeight: 800 },
-  loadingScreen: { minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 },
-  loadingText: { fontSize: 13.5, color: "#8a8578" },
   loginBox: { textAlign: "center", padding: "36px 20px", background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 12, maxWidth: 320, margin: "20px auto", display: "flex", flexDirection: "column", alignItems: "center" },
   sectionCard: { width: 180, padding: "28px 16px", background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 14, cursor: "pointer", textAlign: "center" },
   loginInput: { width: "100%", border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: "9px 12px", fontSize: 13, marginBottom: 8 },
@@ -9078,13 +9093,13 @@ const styles = {
   warnUl: { margin: "6px 0 0", paddingLeft: 16, fontSize: 11, color: "#7d5f1a" },
   classChips: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 },
   classChip: { border: `1px solid ${COLORS.line}`, background: "#fff", padding: "7px 13px", borderRadius: 20, fontSize: 12, cursor: "pointer", fontWeight: 700, color: "#8a8578" },
-  classChipActive: { background: COLORS.accent, color: "#fff", borderColor: COLORS.accent },
+  classChipActive: { background: COLORS.accent, color: "#fff", border: `1px solid ${COLORS.accent}` },
   adminScopePanel: { position: "sticky", top: 66, zIndex: 18, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", padding: "10px 12px", margin: "12px 0 14px", border: `1px solid ${COLORS.line}`, borderRadius: 13, background: "rgba(251,250,246,.94)", backdropFilter: "blur(12px)", boxShadow: "0 7px 22px rgba(43,38,32,.08)" },
   adminScopeIdentity: { display: "flex", alignItems: "center", gap: 8, minWidth: 150, color: "#315337" },
   adminScopeCaption: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 7, fontSize: 10.5, color: "#6f695d", fontWeight: 850, whiteSpace: "nowrap", background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 999, padding: "5px 9px" },
   adminTabs: { display: "flex", gap: 6, marginBottom: 16, flexWrap: "wrap" },
   adminTabBtn: { display: "flex", alignItems: "center", gap: 6, border: `1px solid ${COLORS.line}`, background: "#fff", padding: "7px 12px", borderRadius: 8, fontSize: 12, cursor: "pointer", fontWeight: 700, color: "#8a8578" },
-  adminTabBtnActive: { background: COLORS.ink, color: "#fff", borderColor: COLORS.ink },
+  adminTabBtnActive: { background: COLORS.ink, color: "#fff", border: `1px solid ${COLORS.ink}` },
   statGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 14 },
   statCard: { background: "#fff", border: `1px solid ${COLORS.line}`, borderRadius: 10, padding: "12px 14px" },
   statValue: { fontSize: 20, fontWeight: 700, color: COLORS.accent },
@@ -9186,9 +9201,9 @@ const styles = {
   feedbackModalHeader: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 13 },
   feedbackField: { display: "grid", gap: 5, marginBottom: 10, fontSize: 11.5, color: "#6f685d", fontWeight: 850 },
   feedbackReporterInfo: { display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", borderRadius: 8, padding: "8px 10px", background: "#f5f3ed", border: `1px solid ${COLORS.line}`, fontSize: 11, color: "#716b5f" },
-  feedbackAdminSummary: { display: "grid", gridTemplateColumns: "repeat(4, minmax(100px, 1fr))", gap: 8, marginBottom: 12 },
+  feedbackAdminSummary: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 110px), 1fr))", gap: 8, marginBottom: 12 },
   feedbackSummaryCard: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, border: `1px solid ${COLORS.line}`, borderRadius: 10, padding: "10px 12px", background: "#fff", color: "#6f695d", cursor: "pointer", fontSize: 11.5, fontWeight: 800 },
-  feedbackSummaryCardActive: { background: "#edf4eb", borderColor: "#bdd1b9", color: "#315a35" },
+  feedbackSummaryCardActive: { background: "#edf4eb", border: "1px solid #bdd1b9", color: "#315a35" },
   feedbackAdminCard: { border: `1px solid ${COLORS.line}`, borderRadius: 11, padding: 13, background: "#fff" },
   feedbackAdminCardHeader: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
   feedbackTypeBadge: { display: "inline-flex", padding: "3px 7px", borderRadius: 999, background: "#f2f0ea", color: "#655f55", border: `1px solid ${COLORS.line}`, fontSize: 9.8, fontWeight: 900 },

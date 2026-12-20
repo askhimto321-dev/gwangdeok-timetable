@@ -1,12 +1,13 @@
 import React,{lazy,Suspense,useCallback,useState} from "react";
 import { ClipboardList, FileCheck2, GraduationCap } from "lucide-react";
+import { ProjectPending } from "./ProjectFrame.jsx";
 import VolunteerCheck from "./VolunteerCheck.jsx";
 import "./projectWorkspace.css";
 const Workspace=lazy(()=>import("./ProjectWorkspace.jsx"));
 
 function ProjectTab({active,mode,onDirty,switcher}) {
   const report=useCallback(value=>onDirty(prev=>({...prev,[mode]:value})),[mode,onDirty]);
-  return <div hidden={!active}><Suspense fallback={<div className="vp-switch">불러오는 중… {switcher}</div>}>
+  return <div hidden={!active}><Suspense fallback={<ProjectPending mode={mode} switcher={switcher}/>}>
     <Workspace mode={mode} onDirty={report} switcher={switcher}/>
   </Suspense></div>;
 }

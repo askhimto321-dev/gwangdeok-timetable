@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '업무 인수인계': 부서별 업무분장(담당 → 세부 업무)에서 업무를 골라
 // 한눈 요약 · 타임라인(3월→2월) · 자료 · 코멘트를 남겨 다음 해 담당에게 넘깁니다.
 // - 처음에는 읽기 화면, '고치기'를 눌러야 입력 칸이 나와요(한 화면에 글이 너무 많지 않게).
@@ -40,6 +41,8 @@ async function copyText(text) { try { await navigator.clipboard.writeText(text);
 
 export default function Handover({ actor = null, accounts = null, canManage = false, canEditStructure = canManage, isTeacher = false, showToast = () => {}, onAddToPlanner = null }) {
   const [data, setData] = React.useState(null);
+  const [readFailed,setReadFailed]=React.useState(false);
+  const [attempt,retry]=React.useReducer(n=>n+1,0);
   const [deptId, setDeptId] = React.useState("");
   const [dutyId, setDutyId] = React.useState("");
   const [layout, setLayout] = React.useState("month");
@@ -57,7 +60,8 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
 
   React.useEffect(() => {
     let on = true;
-    readStorage(HANDOVER_KEY, null).then(raw => {
+    setReadFailed(false);
+    readStorage(HANDOVER_KEY, null, {throwOnError:true}).then(raw => {
       if (!on) return;
       const v = normalizeHandover(raw); setData(v);
       // 공유 링크(?handover=업무)로 들어오면 그 업무를 열어요
@@ -66,9 +70,9 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       const hit = linked && v.roles.find(r => r.duties.some(d => d.id === linked));
       if (hit) { setDeptId(hit.deptId); setDutyId(linked); try { const u = new URL(window.location.href); u.searchParams.delete(LINK_PARAM); window.history.replaceState(window.history.state, "", u.toString()); } catch { /* 주소 정리는 편의 기능 */ } }
       else setDeptId(id => id || v.depts[0]?.id || "");
-    }).catch(() => on && setData(normalizeHandover(null)));
+    }).catch(() => on && setReadFailed(true));
     return () => { on = false; };
-  }, []);
+  }, [attempt]);
   const saveStructure = React.useCallback(async change => {
     const result = await updateStorage(HANDOVER_KEY, null, current => ({ ...change(normalizeHandover(current)), updatedAt: new Date().toISOString() }));
     if (result?.ok === false) { showToast("저장하지 못했어요. 잠시 뒤 다시 해 주세요.", "error"); return false; }
@@ -77,7 +81,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const editDuty = React.useCallback((id, patch) => saveStructure(v => ({ ...v, roles: v.roles.map(r => ({ ...r, duties: r.duties.map(d => d.id === id ? { ...d, ...(typeof patch === "function" ? patch(d) : patch) } : d) })) })), [saveStructure]);
   const onMeta = React.useCallback((ids, meta) => saveStructure(v => ({ ...v, meta: { ...(v.meta || {}), ...Object.fromEntries(ids.map(id => [id, meta])) } })), [saveStructure]);
 
-  if (!data) return <div className="kho"><style>{CSS}</style><p className="kho-loading"><Loader2 size={16} className="spin" /> 불러오는 중이에요.</p></div>;
+  if (!data) return <div className="kho"><style>{CSS}</style><LoadState title="업무 인수인계" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry}/></div>;
   const dept = data.depts.find(d => d.id === deptId) || data.depts[0];
   const roles = data.roles.filter(r => r.deptId === dept?.id);
   const q = query.trim();
@@ -306,7 +310,7 @@ function MyMonth({ data, myId, onOpen }) {
   const cols = [[now, "이번 달", pick(now)], [nextM, "다음 달", pick(nextM)]];
   return <section className="kho-mymonth">
     <header><CalendarDays size={16} /><b>내 업무 · 할 일</b><small>내 담당 업무에서 아직 끝내지 않은 단계예요</small></header>
-    {items === null ? <p className="kho-nil"><Loader2 size={14} className="spin" /> 불러오는 중이에요.</p> : <div className="cols">{cols.map(([m, label, list]) => <div key={m} className={`col ${m >= 3 && m <= 8 ? "s1" : "s2"}`}>
+    {items === null ? <LoadState title="월별 업무" compact/> : <div className="cols">{cols.map(([m, label, list]) => <div key={m} className={`col ${m >= 3 && m <= 8 ? "s1" : "s2"}`}>
       <h4><span>{m}월</span>{label}<small>{list.length}</small></h4>
       {list.length ? <ul>{list.slice(0, 6).map(x => <li key={`${x.duty.id}-${x.step.id}`}><button type="button" data-kdn-bare onClick={() => onOpen(x.duty.id, m)}><b>{x.step.title || "(제목 없음)"}</b><small>{x.duty.text}{x.step.when ? ` · ${x.step.when}` : ""}</small></button></li>)}{list.length > 6 && <li className="more">외 {list.length - 6}개</li>}</ul> : <p className="kho-nil">{m}월에 남은 단계가 없어요.</p>}
     </div>)}</div>}
@@ -348,6 +352,8 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
   const siblings = siblingDuties(data, duty.id);
   const groupIds = duty.group ? siblings.filter(x => x.duty.group === duty.group).map(x => x.duty.id) : [duty.id];
   const [task, setTask] = React.useState(null);
+  const [readFailed,setReadFailed]=React.useState(false);
+  const [attempt,retry]=React.useReducer(n=>n+1,0);
   const [state, setState] = React.useState("idle");
   const [editing, setEditing] = React.useState(false);
   const [tab, setTab] = React.useState("timeline");
@@ -361,7 +367,14 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
   const dirtyRef = React.useRef(false);
   const saveRef = React.useRef(null);
   // 닫거나 다른 업무를 열 때 아직 저장 안 된 글이 있으면 바로 저장해요
-  React.useEffect(() => { let on = true; readStorage(key, null).then(raw => { if (on) { const t = normalizeTask(raw); ref.current = t; setTask(t); } }).catch(() => on && setTask(emptyTask())); return () => { on = false; clearTimeout(timer.current); if (dirtyRef.current) saveRef.current?.(); }; }, [key]);
+  React.useEffect(() => {
+    let on = true;
+    setReadFailed(false);
+    readStorage(key, null, {throwOnError:true}).then(raw => {
+      if (on) { const t = normalizeTask(raw); ref.current = t; setTask(t); }
+    }).catch(() => on && setReadFailed(true));
+    return () => { on = false; clearTimeout(timer.current); if (dirtyRef.current) saveRef.current?.(); };
+  }, [key,attempt]);
   React.useEffect(() => { const warn = e => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ""; } }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, []);
   const pushMeta = saved => onMeta(groupIds, { ...taskProgress(saved), updatedAt: saved.updatedAt, updatedBy: saved.updatedBy });
   const save = async () => {
@@ -425,7 +438,7 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
   const people = stepPeople({ duty, role, siblings, roleLabel: r => roleNo(data, r) });
   const personOf = id => people.find(p => p.id === id);
   const whoLabel = id => (id === "all" ? "함께" : personOf(id)?.label || "");
-  if (!task) return <div className="kho-task"><p className="kho-loading"><Loader2 size={16} className="spin" /> 불러오는 중이에요.</p></div>;
+  if (!task) return <div className="kho-task"><LoadState title="업무 내용" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry} compact/></div>;
   const brief = [["summary", "업무 요약", "무엇을, 누구와, 언제 하는 업무인지", Info], ["must", "꼭 알아둘 것", "놓치면 안 되는 점, 연락처", AlertTriangle], ["changes", "달라진 점 · 내년 제안", "예: 평가회 영상 대신 팜플렛 제작", Sparkles]];
   const filledBrief = brief.filter(([k]) => task[k].trim());
   const fileCount = task.links.length + task.files.length;

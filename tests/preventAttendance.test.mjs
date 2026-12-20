@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, attendanceMark, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -103,4 +103,18 @@ test("교수부 공통 프로그램 시수는 추가학습 시수의 60%까지",
   const { programByMethod, progGenCap } = await import("../src/preventAttendance.js");
   assert.equal(progGenCap(12), 7); assert.equal(progGenCap(9), 5); assert.equal(progGenCap(10), 6);
   assert.deepEqual(programByMethod({ general: 10, subj: {}, items: [{ program: "학습코칭 프로그램", hours: 10, subject: "" }] }, "영어", 12), { "학습코칭 프로그램": 7 });
+});
+
+test("출결 표시는 빠진 교시만 묶고 교시 누락·빠진 교시 없음을 구분한다", () => {
+  const entry = { kind: "미인정결과", periods: [4, 1, 4] };
+  assert.deepEqual(attendanceMark(entry), { tone: "part", mark: "1·4", label: "미인정결과 1·4교시" });
+  assert.deepEqual(entry.periods, [4, 1, 4]);
+  assert.equal(attendanceMark({ ...entry, periods: [3] }).mark, "3");
+  assert.equal(attendanceMark({ ...entry, periods: [1, 2, 3] }).mark, "1~3");
+  assert.equal(attendanceMark({ kind: "미인정지각" }).mark, "확인");
+  assert.equal(attendanceMark({ kind: "미인정결과", noPeriods: true }).mark, "확인");
+  assert.equal(attendanceMark({ kind: "질병조퇴", periods: [], noPeriods: true }).mark, "조퇴");
+  assert.equal(attendanceMark({ kind: "출석인정지각" }).mark, "인");
+  assert.equal(attendanceMark({ kind: "등교" }).mark, "");
+  assert.equal(attendanceMark(null).mark, "");
 });

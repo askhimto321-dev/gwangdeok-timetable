@@ -94,6 +94,26 @@ export function absenceEffect(entry) {
   return { whole: false, periods: (entry.periods || []).filter(Number.isFinite) };
 }
 
+// 교시가 없는 지각·조퇴도 출결 기록이다. 교시가 누락된 기존 자료와 직접 확인한 0교시를 구별한다.
+export function attendanceMark(entry) {
+  const kind = txt(entry?.kind);
+  const { whole, periods } = absenceEffect(entry);
+  if (/출석인정/.test(kind)) return { tone: "ack", mark: "인", label: kind };
+  if (whole) return { tone: "abs", mark: /질병/.test(kind) ? "병" : "결", label: kind };
+  const partial = kind.match(/지각|조퇴|결과/)?.[0];
+  if (periods.length) {
+    const sorted = [...new Set(periods)].sort((a, b) => a - b);
+    const consecutive = sorted.length > 1 && sorted.at(-1) - sorted[0] === sorted.length - 1;
+    const mark = consecutive ? `${sorted[0]}~${sorted.at(-1)}` : sorted.join("·");
+    return { tone: "part", mark, label: `${kind} ${mark}교시` };
+  }
+  if (partial) {
+    const none = partial !== "결과" && entry.noPeriods === true;
+    return { tone: "part", mark: none ? partial : "확인", label: `${kind} · ${none ? "빠진 교시 없음" : "교시 확인"}`, missing: !none };
+  }
+  return { tone: "", mark: "", label: kind };
+}
+
 // ── 3) 교수부 '학생별 프로그램 시수' ──
 // 칸 값: '5' 또는 '2(한국사) / 5(공통수학)'. 과목이 적힌 시수는 그 과목에만, 없는 시수는 모든 과목에 인정(정서적 지원 등 학년 공통).
 // 돌려주는 값: { 학번: { general, subj: { 과목: 시수 }, items: [{ program, hours, subject }] } }

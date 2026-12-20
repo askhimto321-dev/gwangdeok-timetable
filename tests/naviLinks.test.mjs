@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
@@ -9,7 +9,7 @@ import * as audit from "../src/naviCutAudit.js";
 import * as metrics from "../src/admissionMetrics.js";
 
 const source = await readFile(new URL("../src/SusiNaviBeta.jsx", import.meta.url), "utf8");
-const { code } = await transform(source + "\nexport { naviFavoriteTarget }", { loader:"jsx",format:"cjs" });
+const { code } = await transform(source + "\nexport { naviFavoriteTarget, cutForRow, linkedSupportResults, minimumEvaluationSummary, minimumSummaryLabel }", { loader:"jsx",format:"cjs" });
 const module = { exports:{} };
 const imports = { "./uiMode.js":{isNewUi:()=>false}, "./universityIdentity.js":identity, "./favoriteAdmission.js":admission, "./naviCutAudit.js":audit, "./admissionMetrics.js":metrics };
 runInNewContext(code, { module, require:key=>imports[key] || {} });
@@ -43,4 +43,39 @@ test("동일한 교과·종합 전형명이 있으면 명시된 유형만 사용
   const resolve = buildSupportRouteResolver(records([["학교장추천",2.0,2.3]]));
   assert.equal(resolve(legacy),legacy);
   assert.equal(resolve({...favorite,admissionType:"학생부종합(학교장추천)"}).admissionType,"종합");
+});
+
+test("NAVI 환산은 내신 미등록·범위 밖 입력과 실제 1등급을 구분한다", async () => {
+  mock.module("../src/storage.js", { namedExports: { readStorage: async () => null } });
+  const { conversionDetails } = await import("../src/susiNaviData.js");
+  const data = { conversions:[[1,"","",1], [2,"","",3.15], [5,"","",9]] };
+  for (const method of ["legacy", "statistical"]) {
+    const convert = grade => conversionDetails(data, method, "전교과", grade);
+    for (const missing of [null, undefined, "", "  ", 0, "0", false, true, NaN, -1, 0.8, 5.01, "6"]) {
+      assert.equal(convert(missing), null);
+    }
+    assert.equal(convert("1.00").value, 1);
+    assert.equal(convert(2).value, method === "legacy" ? 3 : 3.15);
+    assert.equal(convert(5).value, 9);
+  }
+  assert.equal(conversionDetails({conversions:[[1,"","",0]]}, "statistical", "전교과", 1), null);
+});
+
+test("NAVI 컷 정렬에서 미등록 컷은 제외하고, 내신 미입력 시 지원 후보를 만들지 않는다", () => {
+  const { cutForRow, linkedSupportResults } = module.exports;
+  const row = records([["일반", null, 0]]).records[0];
+  assert.equal(cutForRow({row}, "50"), 2.1);
+  assert.equal(cutForRow({row}, "70"), 2.4);
+  row[7] = [];
+  assert.equal(cutForRow({row}, "70"), Infinity);
+  assert.equal(linkedSupportResults([{referenceCut:1}], null, 1).total, 0);
+});
+
+test("NAVI 수능최저 자료 미연결과 요강상 미적용은 서로 다른 표시를 쓴다", () => {
+  const { minimumSummaryLabel, minimumEvaluationSummary } = module.exports;
+  const label = (...values) => minimumSummaryLabel(minimumEvaluationSummary(values.map(status => ({status}))));
+  assert.equal(label(), "최저 자료 미연결");
+  assert.equal(label("no-minimum","no-minimum"), "최저 없음");
+  assert.equal(label("manual"), "");
+  assert.equal(label("no-minimum","unsatisfied"), "");
 });

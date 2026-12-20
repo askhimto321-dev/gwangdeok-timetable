@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectLedger,compareProjects,readProjectSheets } from "../src/projectNeis.js";
+import { projectLedger,compareProjects,readProjectSheets,openNeisExcel } from "../src/projectNeis.js";
 
 const project={id:"demo",year:2027,status:"approved",type:"service",title:"도서관 자료 정리",
   members:[{sid:"10101",name:"가상가"},{sid:"10102",name:"가상나"},{sid:"20201",name:"가상다"}],
@@ -83,4 +83,69 @@ test("같은 학생이 서로 다른 승인 내역에 동시에 있으면 겹친
 test("같은 학번을 쓴 다른 이름의 승인 내역은 한 사람의 실적으로 합치지 않는다",()=>{
   const changed={...one,id:"another",members:[{sid:one.members[0].sid,name:"가상라"}]};
   assert.throws(()=>projectLedger([one,changed],2027),/이름/);
+});
+
+test("누가기록은 명시한 학년도와 3월~다음 해 2월의 실제 활동일을 모두 검사한다",()=>{
+  const ordinary={file:"가상.xlsx",cells:[header,[1,"가상가","2026. 03. 01.(일)","2027년 2월 28일","","2028학년도 진학 행사 지원","1시간 30분"]]};
+  const target={grade:1,cls:1};
+  const result=readProjectSheets([{file:"표지",cells:[["2025학년도"]] },ordinary],2026,target);
+  const [row]=result.rows;
+  assert.deepEqual([row.start,row.end,row.hours],["2026-03-01","2027-02-28",1.5]);
+  for (const override of [
+    {file:"자료_2025학년도.xlsx"},
+    {name:"2025학년도 봉사활동"},
+    {cells:[["2025 학 년 도"],...ordinary.cells]},
+    {cells:[header,[1,"가상가","2026.02.28","","","봉사","2"]]},
+    {cells:[header,[1,"가상가","2027.02.10","2027.03.01","","봉사","2"]]},
+  ]) {
+    assert.throws(()=>readProjectSheets([ordinary,{...ordinary,...override}],2026,target),/학년도/);
+  }
+});
+
+test("시간·분과 숫자 시간을 구분하고 읽을 수 없는 활동이 있으면 반 전체 교체를 중단한다",()=>{
+  for (const [raw,hours] of [["1시간 30분",1.5],["1:30",1.5],["90분",1.5],[1.5,1.5],["30분",0.5],[0,0]]) {
+    const [r]=readProjectSheets([sheet([...a.slice(0,-1),raw])],2027).rows;
+    assert.equal(r.hours,hours);
+  }
+  for (const [col,raw] of [[6,"1:80"],[6,""],[6,"오류"],[2,"2027.04.31"],[2,""],[3,"2027.03.15"],[5,""]]) {
+    const bad=[...b];bad[col]=raw;
+    assert.throws(()=>readProjectSheets([sheet(a,bad)],2027),/인정시간|시작일|종료일|활동 내용/);
+  }
+});
+
+test("엑셀 원본의 자정과 시간 서식은 시간대 및 1904년 날짜 기준에 관계없이 유지한다",async()=>{
+  const mod=await import("xlsx"), XLSX=mod.default?.utils ? mod.default : mod;
+  for (const date1904 of [false,true]) {
+    const wb=XLSX.utils.book_new();
+    wb.Workbook={WBProps:{date1904}};
+    const ws=XLSX.utils.aoa_to_sheet([["2026학년도 1학년 1반"],header,[1,"가상가",46085-(date1904?1462:0),"","","도서관 안내",1.5/24]]);
+    ws.C3.z="yyyy-mm-dd hh:mm:ss";
+    ws.G3.z="[h]:mm";
+    XLSX.utils.book_append_sheet(wb,ws,"나이스");
+    const file={name:"가상.xlsx",arrayBuffer:async()=>XLSX.write(wb,{type:"array",bookType:"xlsx"})};
+    const [r]=(await openNeisExcel([file],2026)).rows;
+    assert.deepEqual([r.start,r.hours],["2026-03-04",1.5]);
+  }
+});
+
+test("세로 병합한 학년과 반은 선택한 다른 학급을 덮지 않고, 출력 시각은 인정시간 검사에서 제외한다",async()=>{
+  const {utils,write}=await import("xlsx");
+  for (const bookType of ["xlsx","xls"]) {
+    const wb=utils.book_new();
+    const cover=utils.aoa_to_sheet([["작성 시각",(12*3600+7)/86400]]);
+    cover.B1.z="hh:mm:ss";
+    utils.book_append_sheet(wb,cover,"표지");
+    const ws=utils.aoa_to_sheet([["학년","반",...header,"출력 시각"],[2,"03반",...a,0.56789],["","",...b]],{origin:"C3"});
+    ws.L4.z="hh:mm:ss";
+    ws["!merges"]=["C4:C5","D4:D5"].map(range=>utils.decode_range(range));
+    utils.book_append_sheet(wb,ws,"나이스");
+    const file={name:"누가기록."+bookType,arrayBuffer:async()=>write(wb,{type:"array",bookType})};
+    const read=()=>openNeisExcel([file],2027,{grade:1,cls:4});
+    assert.deepEqual((await read()).rows.map(r=>[r.grade,r.cls,r.no,r.hours]),[[2,3,1,2.75],[2,3,2,1]]);
+    ws.K4={t:"n",v:0.56789,z:"[h]:mm:ss"};
+    await assert.rejects(read(),/분 단위/);
+    ws.K4={t:"n",v:1};
+    ws["!merges"]=[];
+    await assert.rejects(read(),/학급|학년/);
+  }
 });

@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '반편성': 반편성 프로그램 결과(엑셀)를 올려 새 반 명단을 보고,
 // ① 배정가능학급(원반 과목 기준) 안에서 학생을 옮기거나 맞바꾸고 ② 분리희망이 반영됐는지 확인하고
 // ③ 선생님들이 학생·반에 검토 표시를 남기고 ④ 이동 결과를 한눈에 보고 엑셀로 받아요.
@@ -261,7 +262,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  if (placement === undefined) return <div className="kpl"><style>{CSS}</style><p className="kpl-nil"><Loader2 size={15} className="spin" /> 불러오는 중이에요.</p></div>;
+  if (placement === undefined) return <div className="kpl"><style>{CSS}</style><LoadState title="반편성 자료"/></div>;
 
   if (loadFailed) return <div className="kpl"><style>{CSS}</style><div className="kpl-empty kpl-failed" role="alert"><AlertTriangle size={20} /><b>반편성 자료를 불러오지 못했어요.</b><span>저장된 자료는 그대로예요. 인터넷 연결을 확인하고 다시 불러와 주세요.</span><button type="button" className="kpl-btn pri" onClick={() => { setPlacement(undefined); setLoadFailed(false); setReload(n => n + 1); }}><RotateCcw size={15} /> 다시 불러오기</button></div></div>;
 

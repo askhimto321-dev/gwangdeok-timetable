@@ -1,3 +1,4 @@
+import "./arrival.css";
 import React from "react";
 import { campusScenes, firstCampusScene, nextCampusScene } from "./campusScenes.js";
 
@@ -28,17 +29,21 @@ export function CampusLoading({ done, total }) {
     return ()=>clearTimeout(timeout);
   }, [done,total]);
   const count = Math.max(0, Math.min(done, total));
-  return <main className="ln-start" role="status" aria-live="polite">
-    <div className="ln-start-brand"><CampusMark inverse /><b>KDTIME</b><span>광덕고등학교</span></div>
-    <section>
-      <CampusFlight />
-      <h1>{count ? <>학교 자료를<br />불러오고 있어요</> : <>오늘의 학교를<br />준비하고 있어요</>}</h1>
-      <div className="ln-progress-label"><span>{count ? "학교 자료" : "접속 확인 중"}</span>{count > 0 && <strong>{count} / {total}</strong>}</div>
-      <div className="ln-progress" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => <i key={i} className={i < count ? "done" : i === count ? "active" : undefined} />)}
+  const progress=count > 0 && total>0;
+  return <main className="kd-arrival">
+    <div className="kd-arrival-brand"><CampusMark inverse/>KDTIME<span>광덕고등학교</span></div>
+    <div className="kd-arrival-content">
+      <CampusFlight/>
+      <h1>{progress ? <>학교 자료를<br/>불러오고 있어요</> : <>오늘의 학교를<br/>준비하고 있어요</>}</h1>
+      <div className="kd-arrival-label" role="status">
+        {progress?"학교 자료":"접속 확인 중"}
+        {progress && <b aria-hidden="true">{count} / {total}</b>}
       </div>
-      {stalled && <div className="ln-delay">연결이 지연되고 있습니다. <button type="button" onClick={()=>window.location.reload()}>다시 시도</button></div>}
-    </section>
+      {progress ? <div className="kd-arrival-track" role="progressbar" aria-label="학교 자료" aria-valuenow={count} aria-valuemin={0} aria-valuemax={total}>
+        <i style={{width:(100*count/total)+"%"}}/>
+      </div> : <div className="kd-arrival-track" aria-hidden="true"><i/></div>}
+      {stalled && <div className="kd-arrival-delay" role="status">연결이 지연되고 있습니다. <button type="button" onClick={()=>window.location.reload()}>다시 시도</button></div>}
+    </div>
   </main>;
 }
 

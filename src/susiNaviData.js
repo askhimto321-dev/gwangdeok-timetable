@@ -1,4 +1,5 @@
 import { readStorage } from "./storage.js";
+import { validGrade } from "./admissionMetrics.js";
 
 const STORAGE_KEY = "kd_susi_navi_beta_v1";
 const SCHEMA_VERSION = 1;
@@ -6,20 +7,8 @@ const SCHEMA_VERSION = 1;
 let betaCache = null;
 let betaCachePromise = null;
 
-function clampGrade(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return null;
-  return Math.min(5, Math.max(1, Math.round(num * 100) / 100));
-}
-
-function legacyConvert(value) {
-  const num = clampGrade(value);
-  return num == null ? null : Math.round((2 * num - 1) * 100) / 100;
-}
-
-function nearestConversion(conversions, grade5) {
-  const target = clampGrade(grade5);
-  if (target == null || !conversions?.length) return null;
+function nearestConversion(conversions, target) {
+  if (!conversions?.length) return null;
   let low = 0;
   let high = conversions.length - 1;
   while (low <= high) {
@@ -35,13 +24,16 @@ function nearestConversion(conversions, grade5) {
 }
 
 export function conversionDetails(data, method, group, grade5) {
-  const input = clampGrade(grade5);
-  if (input == null) return null;
-  if (method === "legacy") return { input, value: legacyConvert(input), range: "", cumulative: "", sourceGrade: input };
+  // 미등록·입력 중인 값으로 지원 가능 구간을 산출하지 않는다.
+  const grade = validGrade(grade5);
+  if (grade == null || grade > 5) return null;
+  const input = Math.round(grade * 100) / 100;
+  if (method === "legacy") return { input, value: Math.round((2 * input - 1) * 100) / 100, range: "", cumulative: "", sourceGrade: input };
   const row = nearestConversion(data?.conversions, input);
   if (!row) return null;
   const groupIndex = { 전교과: 2, 국수영사과: 4, 국수영과: 6, 국수영사: 8 }[group] ?? 2;
-  return { input, value: row[groupIndex + 1], range: row[groupIndex], cumulative: row[1], sourceGrade: row[0] };
+  const value = validGrade(row[groupIndex + 1]);
+  return value == null ? null : { input, value, range: row[groupIndex], cumulative: row[1], sourceGrade: row[0] };
 }
 
 export async function loadSusiNaviBetaData(force = false) {

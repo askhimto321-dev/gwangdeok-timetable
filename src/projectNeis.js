@@ -1,3 +1,4 @@
+import { assertGradeYear } from "./gradeYear.js";
 import { buildLedger, compareWithNeis, ISSUE_LABEL, parseNeisVolunteerRows, planNeisUpload } from "./volunteerOcr.js";
 import { slotMinutes } from "./projectRules.js";
 
@@ -105,34 +106,106 @@ export function compareProjects(ledger,neisRows) {
 
 class ProjectSheetError extends Error { name="ProjectSheetError"; }
 
+const flat=row=>row.map(c=>String(c??"").replace(/\s/g,""));
+function tableColumns(cells) {
+  const head=cells.findIndex(row=>flat(row).includes("성명") && flat(row).some(v=>/활동내용/.test(v)));
+  if (head<0) return null;
+  const header=flat(cells[head]);
+  const duration=header.findIndex(v=>/^시간$|인정시간/.test(v)), activity=header.findIndex(v=>/활동내용/.test(v));
+  const start=header.findIndex(v=>/^시작일/.test(v)), end=header.findIndex(v=>/^종료일/.test(v));
+  if (duration<0 || !header.includes("번호") || start<0)
+    throw new ProjectSheetError("번호·시작일·활동 내용·시간 열을 확인하세요.");
+  return {head,header,duration,activity,start,end};
+}
+
+// 확인서 대조와 승인 프봉 대조에서 같은 파일을 같은 날짜와 시간으로 읽는다.
+export async function openNeisExcel(files,year,fallback) {
+  const mod=await import("xlsx"), XLSX=mod.default?.utils ? mod.default : mod;
+  const sheets=[];
+  for (const file of files) {
+    let workbook;
+    try { workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellNF:true}); }
+    catch { throw new ProjectSheetError("엑셀 형식과 암호 설정을 확인하세요."); }
+    for (const name of workbook.SheetNames) {
+      const sheet=workbook.Sheets[name];
+      const cells=XLSX.utils.sheet_to_json(sheet,{header:1,defval:""});
+      const columns=tableColumns(cells);
+      if (!columns) continue;
+      const {head,header,activity,duration,start,end}=columns;
+      const origin=XLSX.utils.decode_range(sheet["!ref"]).s;
+      // XLS·XLSX의 세로 병합 범위에만 학반을 전달한다. 임의의 빈 셀에 이전 학생의 반을 복사하지 않는다.
+      for (const {s,e} of sheet["!merges"] || []) {
+        const c=s.c-origin.c, r=s.r-origin.r;
+        if (s.c!==e.c || r<=head || !["학년","반"].includes(header[c])) continue;
+        for (let i=r+1;i<=e.r-origin.r && i<cells.length;i++) {
+          if (cells[i][c]==="") cells[i][c]=cells[r][c];
+        }
+      }
+      // 표지와 출력 시각 등 관계없는 셀은 검사하지 않는다. 시간대 변환 없이 일련번호를 해석한다.
+      for (let i=head+1;i<cells.length;i++) {
+        if (!String(cells[i][activity]??"").trim() || flat(cells[i]).includes("성명")) continue;
+        for (const c of [start,end,duration]) {
+          if (c<0) continue;
+          const cell=sheet[XLSX.utils.encode_cell({r:origin.r+i,c:origin.c+c})];
+          if (cell?.t!=="n" || !cell.z || !XLSX.SSF.is_date(cell.z)) continue;
+          const date=XLSX.SSF.parse_date_code(cell.v,workbook.Workbook?.WBProps);
+          if (!date) throw new ProjectSheetError("엑셀의 날짜와 시간을 확인하세요.");
+          if (c===duration) {
+            const minutes=cell.v*1440;
+            if (date.y>=1905 || Math.abs(minutes-Math.round(minutes))>1e-6) throw new ProjectSheetError("인정시간을 분 단위로 확인하세요.");
+            cells[i][c]=Math.round(minutes)/60;
+          } else cells[i][c]=[date.y,date.m,date.d].join("-");
+        }
+      }
+      sheets.push({file:file.name,name,cells});
+    }
+  }
+  return readProjectSheets(sheets,year,fallback);
+}
+
 function hourValue(raw) {
   const value=String(raw??"").replace(/\s/g,"");
-  if (!value) return "";
-  if (/^\d+(?:\.\d+)?(?:시간)?$/.test(value)) return parseFloat(value);
-  const m=value.match(/^(?:(\d+)시간)?(\d{1,2})분$/) || value.match(/^(\d+):([0-5]\d)$/);
-  if (m && +m[2]<60) return ((+m[1]||0)*60+ +m[2])/60;
+  if (/^\d+(?:\.\d+)?(?:시간)?$/.test(value) && Number.isFinite(parseFloat(value))) return parseFloat(value);
+  if (/^\d+분$/.test(value)) return parseInt(value,10)/60;
+  const m=value.match(/^(\d+)시간(\d{1,2})분$/) || value.match(/^(\d+):([0-5]\d)(?::00)?$/);
+  if (m && +m[2]<60) return (+m[1]*60+ +m[2])/60;
   throw new ProjectSheetError("인정시간을 숫자 또는 시간·분으로 확인하세요.");
+}
+
+function activityDate(value,year) {
+  const parts=String(value??"").replace(/\s/g,"").match(/^(20\d\d)[.년/-](\d\d?)[.월/-](\d\d?)[.일]?(?:\([월화수목금토일](?:요일)?\))?$/);
+  const day=parts && [parts[1],parts[2].padStart(2,"0"),parts[3].padStart(2,"0")].join("-");
+  if (!day || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10)!==day)
+    throw new ProjectSheetError("활동 시작일과 종료일을 확인하세요.");
+  if (day<year+"-03-01" || day>=(year+1)+"-03-01")
+    throw new ProjectSheetError(year+"학년도에 해당하지 않는 활동일이 있습니다. 엑셀의 출력 기간을 확인하세요.");
+  return day;
 }
 
 export function readProjectSheets(sheets,year,fallback={}) {
   const parsed=[];
-  for (const {cells,file} of sheets) {
-    const flat=row=>row.map(c=>String(c??"").replace(/\s/g,""));
-    const head=cells.findIndex(row=>flat(row).includes("성명") && flat(row).some(v=>/활동내용/.test(v)));
-    if (head<0) continue;
-    const years=cells.flatMap(row=>row.map(cell=>/^\s*(20\d\d)\s*학년도/.exec(String(cell))?.[1])).filter(Boolean);
-    if (years.some(y=>Number(y)!==year)) throw new ProjectSheetError("다른 학년도의 엑셀이 포함되어 있습니다.");
-    const header=flat(cells[head]);
-    const duration=header.findIndex(v=>/^시간$|인정시간/.test(v));
-    const activity=header.findIndex(v=>/활동내용/.test(v));
-    if (duration<0 || !header.includes("번호") || !header.some(h=>/^시작일/.test(h)))
-      throw new ProjectSheetError("번호·시작일·활동 내용·시간 열을 확인하세요.");
+  for (const {cells,file,name} of sheets) {
+    const columns=tableColumns(cells);
+    if (!columns) continue;
+    const {head,duration,activity,start,end}=columns;
+    // 표지나 활동명에 들어 있는 연도는 자료의 학년도 표기가 아니다.
+    try { assertGradeYear([file,name,...cells.slice(0,head+1).flat()].join(" "),year); }
+    catch (error) { throw new ProjectSheetError(error.message); }
     let expected=0;
     const values=cells.map((row,i)=>{
-      if (i<=head || !row[activity] || flat(row).includes("성명")) return row;
-      if (String(row[activity]).trim()) expected++;
+      if (i<=head || flat(row).includes("성명")) return row;
+      if (!String(row[activity]??"").trim()) {
+        if (String(row[start]??"").trim()) throw new ProjectSheetError("활동 내용이 비어 있는 줄을 확인하세요.");
+        return row;
+      }
+      expected++;
       const copy=[...row];
       copy[duration]=hourValue(row[duration]);
+      copy[start]=activityDate(row[start],year);
+      if (end>=0 && String(row[end]??"").trim()) {
+        copy[end]=activityDate(row[end],year);
+        if (copy[end]<copy[start]) throw new ProjectSheetError("활동 종료일이 시작일보다 앞섭니다.");
+      }
       return copy;
     });
     const rows=parseNeisVolunteerRows(values,fallback);

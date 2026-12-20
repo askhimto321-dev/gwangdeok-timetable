@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 import React, {useState} from "react";
 import { ChevronDown, ChevronUp, ClipboardList } from "lucide-react";
 import { formatMinutes, statusLabels, typeLabels } from "./projectFlow.js";
@@ -22,17 +23,20 @@ export function StudentLedger({data}) {
 
 export default function StudentProjects({sid}) {
   const [open,setOpen]=useState(false),[data,setData]=useState(null),[error,setError]=useState("");
-  async function toggle(){
-    setOpen(!open);setError("");setData(null);
-    if(open) return;
-    try {
-      const result=await projectCall({op:"list"});
+  const [attempt,retry]=React.useReducer(n=>n+1,0);
+  React.useEffect(()=>{
+    if(!open) return;
+    let active=true;
+    projectCall({op:"list"}).then(result=>{
       if(!result.actor.student || result.actor.sid!==String(sid)) throw new Error("본인 학생 계정으로 로그인하세요.");
-      setData(result);
-    } catch(e) {setError(e.message);}
-  }
+      if(active) setData(result);
+    }).catch(e=>{if(active)setError(e.message || "다시 조회하세요.");});
+    return ()=>{active=false;};
+  },[open,sid,attempt]);
+  function toggle(){setOpen(!open);setError("");setData(null);}
   return <div className="vp vp-mine no-print">
     <button type="button" className="vp-btn" data-kdn-bare onClick={toggle} aria-expanded={open}><ClipboardList size={16}/>내 프로젝트·봉사시간 {open?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>
-    {open && (error?<p role="alert" className="vp-warn">{error}</p>:data?<StudentLedger data={data}/>:<p role="status">내역 조회 중…</p>)}
+    {open && (data?.actor.sid===String(sid)?<StudentLedger data={data}/>:
+      <LoadState title="내 프로젝트·봉사시간" compact error={error} onRetry={()=>{setError("");retry();}}/>)}
   </div>;
 }
