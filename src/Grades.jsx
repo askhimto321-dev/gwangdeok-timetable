@@ -16,6 +16,7 @@ import { readStorage, updateStorage, uploadAdmissionDocument, readAdmissionDocum
 import SupportPlanButton, { useSupportPlanCount } from "./SupportPlanButton.jsx";
 import DetailHero from "./DetailHero.jsx";
 import "./collegeWorkspace.css";
+import "./admissionDesk.css";
 import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./LnCollege.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
 import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
@@ -859,7 +860,7 @@ export default function GradesSection({
       </div>
 
       <div className="ln-grades-content" style={{ padding: 20, maxWidth: 1040, margin: "0 auto" }}>
-        {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader collegeView={["consultation","lookupAdmission","admission"].includes(tab)} sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
+        {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader canSwitchStudent={tab==="consultation" && !loggedInStudent} collegeView={["consultation","lookupAdmission","admission"].includes(tab)} sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
         {activeStudentSid && <div className="kd-counsel-flow no-print" style={counselFlow.wrap}>
           {!isNewUi() && <div style={counselFlow.head}><div><b>학생 상담 흐름</b><span>{activeFlowStudentName ? `${activeFlowStudentName} 학생 · ` : ""}성적 확인부터 관심대학·NAVI 분석·상담 기록까지 같은 흐름에서 이어집니다.</span></div><div className="kd-support-plan-entry-actions"><span style={counselFlow.favoriteCount}><Star size={12} fill="currentColor"/> 관심 {activeFlowFavoriteCount}</span><SupportPlanButton onClick={() => openSusiNaviWorkspace(tab === "consultation")} count={activeSupportPlanCount}/></div></div>}
           <div style={counselFlow.steps}>{counselingFlowItems.map((item,index)=><button key={item.key} type="button" onClick={()=>navigateGradeTab(item.key)} style={{...counselFlow.step,...(tab===item.key?counselFlow.stepActive:{})}}><span style={{...counselFlow.stepNumber,...(tab===item.key?counselFlow.stepNumberActive:{})}}>{index+1}</span><span style={counselFlow.stepText}><b>{item.label}</b><small>{item.sub}</small></span>{index<counselingFlowItems.length-1&&<em style={counselFlow.arrow}>›</em>}</button>)}</div>
@@ -2166,7 +2167,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
   const modern = getUiMode() === "light-new";
   const plotted = scope==="overall" ? rows : rows.map(r=>({...r,overall:r.coreAll,trend:r.trendsBy.coreAll}));
   const chartRanks = scope==="overall" ? ranked : new Map(plotted.filter(r=>r.overall.primary!=null).sort((a,b)=>a.overall.primary-b.overall.primary).map((r,i)=>[r.sid,i+1]));
-  return <div className="ln-compare" data-panel={modern ? (tableView?"table":"chart") : undefined} style={{display:"grid",gap:14}}>
+  return <div className="ln-compare" data-empty={modern && !rows.length || undefined} data-panel={modern ? (tableView?"table":"chart") : undefined} style={{display:"grid",gap:14}}>
     <section style={{...card,padding:0,overflow:"visible",border:"1px solid #d7e2ee"}}>
       <div style={{padding:"18px 20px",borderRadius:"12px 12px 0 0",background:"linear-gradient(135deg,#315f95,#667bb0)",color:"#fff",display:"flex",justifyContent:"space-between",gap:14,alignItems:"center",flexWrap:"wrap"}}>
         <div><div style={{display:"flex",alignItems:"center",gap:8,fontWeight:950,fontSize:19}}><UsersRound size={20}/>학생 성적 비교</div><div style={{marginTop:4,fontSize:11.5,color:"#e9f0f8"}}>최대 8명의 누적 내신과 교과 조합, 학기별 추이를 한 화면에서 비교합니다.</div></div>
@@ -2177,6 +2178,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
           <div style={{display:"flex",alignItems:"center",gap:8,border:"1px solid #cad8e8",borderRadius:11,padding:"0 11px",height:42,background:"#fff",boxShadow:"0 2px 8px rgba(43,70,104,.05)"}}><Search size={15} color="#71849a"/><input value={query} onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&/^\d{5}$/.test(query.trim()))addStudent(query.trim())}} placeholder="학번 또는 이름으로 비교 학생 추가" style={{border:0,outline:0,width:"100%",fontSize:12.5,fontWeight:750,color:"#243c59",background:"transparent"}}/>{query&&<button type="button" onClick={()=>setQuery("")} style={{border:0,background:"transparent",cursor:"pointer",color:"#8a98a8",padding:3}}><X size={14}/></button>}</div>
           {suggestions.length>0&&<div style={{position:"absolute",zIndex:20,top:46,left:0,right:0,border:"1px solid #d3deea",borderRadius:11,background:"#fff",boxShadow:"0 12px 28px rgba(42,61,83,.16)",overflow:"hidden"}}>{suggestions.map(item=><button key={item.sid} type="button" onClick={()=>addStudent(item.sid)} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 11px",border:0,borderBottom:"1px solid #eef2f6",background:"#fff",cursor:"pointer",textAlign:"left"}}><span><b style={{fontSize:12,color:"#213b59"}}>{item.name}</b><small style={{marginLeft:7,color:"#8793a1"}}>{item.sid}</small></span><span style={{fontSize:10.5,color:"#66798e",fontWeight:800}}>{item.class}반 {item.number}번</span></button>)}</div>}
         </div>
+        {modern && rows.length===0 && <span className="ac-compare-tip">1명 미리보기 · 2~8명 비교</span>}
         {selectedSids.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{selectedSids.map((sid,i)=>{const info=rosterBySid.get(sid);return <span key={sid} style={{"--student-color":modern?REPORT_TONES[i]:undefined,display:"inline-flex",alignItems:"center",gap:6,padding:"6px 8px",border:"1px solid #cedbea",borderRadius:999,background:"#f6f9fd",color:"#385977",fontSize:10.5,fontWeight:850}}>{modern && <i aria-hidden="true">{info?.name?.[0] || "학"}</i>}<b>{info?.name||sid}</b><small>{sid}</small><button type="button" aria-label={modern ? (info?.name||sid)+" 비교 해제" : undefined} onClick={()=>setSelectedSids(prev=>prev.filter(value=>value!==sid))} style={{display:"grid",placeItems:"center",width:17,height:17,padding:0,border:0,borderRadius:99,background:"#e4ebf3",color:"#6d7f91",cursor:"pointer"}}><X size={10}/></button></span>})}<button type="button" onClick={()=>setSelectedSids([])} style={{border:"1px solid #e5c9c6",borderRadius:999,padding:"6px 9px",background:"#fff7f6",color:"#a14f47",fontSize:10.5,fontWeight:900,cursor:"pointer"}}>전체 해제</button></div>}
       </div>
     </section>
@@ -2193,7 +2195,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
     {rows.length>0 && isNewUi() && (!modern || !tableView) && <CompareOverview rows={plotted} ranked={chartRanks}
       colors={modern ? REPORT_TONES : COMPARE_COLORS} compact={modern}
       group={scope==="overall" ? "전과목" : "주요 교과"}/>}
-    {rows.length===0 ? <EmptyBox text="비교할 학생을 2명 이상 검색해 추가하세요. 한 명부터도 미리 볼 수 있습니다."/> : (!modern || tableView) && <section style={{...card,padding:0,overflow:"hidden",borderTop:"4px solid #315f95"}}>
+    {rows.length===0 ? !modern && <EmptyBox text="1명 미리보기 · 2~8명 비교"/> : (!modern || tableView) && <section style={{...card,padding:0,overflow:"hidden",borderTop:"4px solid #315f95"}}>
       <div style={{padding:"13px 15px",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",borderBottom:"1px solid #e3e8ee",background:"#f8fafc"}}><div><b style={{fontSize:13.5,color:"#263f5d"}}>누적 내신 비교</b><div style={{fontSize:10.5,color:"#7b8796",marginTop:3}}>5등급제 학생은 원등급과 기존 9등급 환산을 함께 표시합니다. 숫자가 낮을수록 상위입니다.</div></div><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:10.5,fontWeight:900,color:"#526a83"}}>{currentGrade}학년 · {rows.length}명</span><button type="button" className="no-print" onClick={()=>printGradeComparison(rows,ranked,currentGrade)} style={{display:"inline-flex",alignItems:"center",gap:5,minHeight:34,padding:"0 12px",borderRadius:9,border:"1px solid #cbd5e1",background:"#fff",color:"#253b55",fontSize:12,fontWeight:850,cursor:"pointer"}}><Printer size={14}/>인쇄·PDF</button></div></div>
       <div style={{overflowX:"auto"}}><table style={{...table.base,minWidth:930,tableLayout:"fixed"}}><colgroup><col style={{width:150}}/><col style={{width:108}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:126}}/><col/></colgroup><thead><tr><th style={table.th}>학생</th><th style={table.th}>전과목 누적</th><th style={table.th}>국·영·수·사·과</th><th style={table.th}>국·영·수·과</th><th style={table.th}>국·영·수·사</th><th style={table.th}>최근 학기</th><th style={table.th}>학기별 전과목 평균</th></tr></thead><tbody>{rows.map(row=>{const rank=ranked.get(row.sid);return <tr key={row.sid}><td style={{...table.td,textAlign:"left"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{rank&&<span style={{display:"grid",placeItems:"center",width:25,height:25,borderRadius:8,background:rank===1?"#315f95":"#eef3f9",color:rank===1?"#fff":"#4f6780",fontSize:9.5,fontWeight:950}}>{rank}</span>}<div><b style={{display:"flex",alignItems:"center",gap:5,fontSize:12.5,color:"#253b55"}}><i aria-hidden="true" style={{width:8,height:8,borderRadius:99,background:(modern?REPORT_TONES:COMPARE_COLORS)[rows.indexOf(row)%COMPARE_COLORS.length]}}/>{row.name}</b><small style={{display:"block",marginTop:2,fontSize:9.5,color:"#7d8996"}}>{row.sid} · {row.classNumber}반 {row.number}번</small></div></div></td><td style={table.td}>{gradeBox(row.overall)}</td><td style={table.td}>{gradeBox(row.coreAll)}</td><td style={table.td}>{gradeBox(row.coreScience)}</td><td style={table.td}>{gradeBox(row.coreSocial)}</td><td style={table.td}><div style={{display:"grid",gap:2,justifyItems:"center"}}><small style={{fontSize:9,color:"#7b8997",fontWeight:850}}>{row.latestKey?SEMESTER_LABELS[row.latestKey]:"자료 없음"}</small><b style={{fontSize:12.5,color:"#354f6e"}}>{row.latestPrimary??"-"}</b>{row.latestConverted!=null&&<small style={{fontSize:9,color:"#7a6a91"}}>9환산 {row.latestConverted}</small>}</div></td><td style={{...table.td,textAlign:"left"}}><SemesterChips trend={row.trend}/></td></tr>})}</tbody></table></div>
     </section>}
@@ -3698,7 +3700,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
         ]}
         onPrint={() => setShowGradePrintOptions(true)}
       />}
-      {paged && hasAnyData && <div ref={reportPagerRef} className="kdn-search-steps kdn-substeps kdn-report-pages no-print" role="tablist" aria-label="성적 리포트 페이지" onKeyDown={onReportKey}>
+      {paged && hasAnyData && <div ref={reportPagerRef} className="kdn-search-steps kdn-substeps kdn-report-pages ac-steps no-print" role="tablist" aria-label="성적 리포트 페이지" onKeyDown={onReportKey}>
         {REPORT_PAGES.map(([key, label, note], index) => <button key={key} type="button" role="tab" tabIndex={reportPage === key ? 0 : -1} aria-selected={reportPage === key} className={reportPage === key ? "is-active" : ""} onClick={() => goReportPage(key)}><span>{index + 1}</span><b>{label}</b><small>{note}</small></button>)}
       </div>}
       {showGradePrintOptions && <div className="grade-print-option-overlay no-print" onMouseDown={event=>{if(event.target===event.currentTarget)setShowGradePrintOptions(false)}}>
@@ -5744,7 +5746,7 @@ function StudentLookup({
 
 
 // 새 UI 상담 화면 맨 위: 학생 요약 카드(+ 관심대학·상담 단계에서는 수시 지원 구성 6칸을 옆에).
-function NewCounselHeader({ collegeView, sid, gdb, student, studentInfo, favoriteCount, showPlan, onOpenPlan }) {
+function NewCounselHeader({ canSwitchStudent, collegeView, sid, gdb, student, studentInfo, favoriteCount, showPlan, onOpenPlan }) {
   const planItems = useSupportPlanItems(sid);
   const identity = studentViewIdentityMeta({ sid, gdb, studentInfo });
   // 요약 카드의 '9등급 환산'은 NAVI와 같은 환산 방식(기존/통계 기반)과 자료를 씁니다.
@@ -5753,7 +5755,7 @@ function NewCounselHeader({ collegeView, sid, gdb, student, studentInfo, favorit
   const naviGrade = useMemo(() => student ? studentNaviGrade(naviData, student) : null, [naviData, student]);
   // 요약 카드 한 줄 + (관심대학·상담 단계에서는) 지원 구성 6칸 한 줄을 위아래로 붙여 둡니다.
   return <div className={collegeView ? "no-print cw-summary" : "no-print"} style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-    <CounselStudentSummary compact={collegeView} student={student} identity={identity} favoriteCount={favoriteCount} planCount={planItems?.length} onOpenPlan={onOpenPlan} naviGrade={naviGrade} />
+    <CounselStudentSummary canSwitchStudent={canSwitchStudent} compact={collegeView} student={student} identity={identity} favoriteCount={favoriteCount} planCount={planItems?.length} onOpenPlan={onOpenPlan} naviGrade={naviGrade} />
     <GradeSimPresetChips sid={student?.sid} />
     {showPlan && <SupportPlanSlots items={planItems} onOpen={onOpenPlan} />}
   </div>;
@@ -6814,8 +6816,8 @@ function ConsultPlanBoard({ sid, planItems = [], status, favorites = [], onOpenS
 }
 
 const CONSULT_TOUR = [
-  { target: "cs-toolbar", title: "상담 준비 도구", body: "대학 요약 보기, 상담 인쇄·PDF, 그리고 구글 폼 ‘사전 설문 올리기’가 여기 있어요. 설문은 학번별로 이 학생 화면에 붙습니다.", staff: true },
-  { target: "cs-layout", title: "화면 구성 고르기", body: "목록+상세(대학을 고르며 상담), 상담 기록 중심, 수시 6장 보드 중 지금 하는 일에 맞는 구성을 고르세요. 고른 구성은 기억돼요." },
+  { target: "cs-toolbar", title: "상담 준비 도구", body: "상담 인쇄와 설문 관리를 할 수 있습니다. 사전 설문은 학번별로 연결됩니다.", staff: true },
+  { target: "cs-layout", title: "화면 구성 고르기", body: "관심 대학, 상담 기록, 수시지원 카드 중 마지막에 선택한 화면이 다시 열립니다." },
   { target: "cs-links", title: "다른 화면으로 바로", body: "대학 탐색·NAVI 분석·수시 지원 구성·광덕고 사례로 이 학생을 그대로 데리고 이동합니다." },
   { target: "cs-notes", title: "상담 기록", body: "상담일과 내용을 적고 파일을 붙여 저장하세요. 담임·진학 선생님이 함께 볼 수 있어요.", staff: true },
 ];
@@ -7134,9 +7136,15 @@ export function StudentConsultationView({
         {!!noteFiles.length && <div style={consultationView.pendingFiles}>{noteFiles.map((file,index)=><span key={`${file.name}-${index}`} style={consultationView.pendingFile}><Paperclip size={11}/><b>{file.name}</b><small>{formatStoredFileSize(file.size)}</small><button type="button" style={consultationView.pendingRemove} onClick={()=>setNoteFiles(list=>list.filter((_,i)=>i!==index))}><X size={11}/></button></span>)}</div>}
         {fileError && <div style={consultationView.fileError}>{fileError}</div>}
   </>;
+  const surveyCard = canEdit && survey ? <CounselSurveyCard entry={survey} onOpenSusiNavi={onOpenSusiNavi} onOpenAdmission={onOpenAdmission} />
+    : canEdit && surveyTotal > 0 && <div className="kd-survey-none no-print">사전 설문 미제출 · 전체 {surveyTotal}명 제출</div>;
+  const surveyActions = <>
+      {canEdit && persistGrades && <label className="kd-consult-action" title="구글 시트 응답을 '파일 → 다운로드 → .xlsx 또는 .csv'로 받아 올리면 학번별로 들어갑니다"><Upload size={16}/>{surveyBusy ? "설문 읽는 중…" : "사전 설문 올리기"}<input hidden type="file" accept=".xlsx,.xls,.csv" disabled={surveyBusy} onChange={event=>{ importSurvey(event.target.files?.[0]); event.target.value=""; }}/></label>}
+      {canEdit && <button type="button" className="kd-consult-action" onClick={()=>setSurveyFormOpen(true)} title="진학상담 사전 설문 구글폼을 내 드라이브에 만듭니다"><FileText size={16}/>설문 폼 만들기</button>}
+  </>;
   const noteEditor = <CounselDesk compact={side} sid={sid} identity={identity} roster={roster} onSelect={onSelectStudent}
-      records={gdb?.admissionCounseling} notes={notes} survey={survey} count={supportPlanCount}
-      onCards={openCards} onPrint={()=>setPrintOptionsOpen(true)}
+      records={gdb?.admissionCounseling} notes={notes} surveyCard={surveyCard} count={supportPlanCount}
+      onCards={openCards}
       date={noteDate} setDate={setNoteDate} text={noteText} setText={setNoteText} onSave={saveNote} saving={saving}
       attachments={noteAttachments} pending={!!(noteText.trim() || noteFiles.length)} meta={meta} setMeta={setMeta}
       onHistory={id=>{const el=notesRef.current;const record=id&&Array.from(el?.querySelectorAll("article")||[]).find(a=>a.dataset.note===String(id));(record||el)?.scrollIntoView({block:"center"});}} />;
@@ -7151,13 +7159,12 @@ export function StudentConsultationView({
     {canPair && <button type="button" data-kdn-bare className="ln-notes-toggle no-print" aria-expanded={sideOpen} onClick={()=>setSideOpen(open=>!open)}>
       <MessageSquare size={15}/>{sideOpen ? "기록 접기" : "상담 함께 쓰기"}
     </button>}
-    <CollegeFold graphite={newUi} className="ln-mobile-fold" label="상담 도구 · 인쇄 · 설문"><div className="kd-consult-toolbar no-print" data-tour="cs-toolbar">
+    <CollegeFold graphite={newUi} className={desk ? "ac-desk-tools" : "ln-mobile-fold"} label="상담 도구 · 인쇄 · 설문"><div className="kd-consult-toolbar no-print" data-tour="cs-toolbar">
       <div><h3>관심 대학·상담</h3><p>관심 대학 카드와 상담 기록을 함께 확인합니다.</p></div>
       <TourButton onClick={() => setConsultTour(Date.now())} />
       {(!modern || layout==="explorer") && <button type="button" className="kd-consult-action ln-sources" aria-pressed={cardFocus} onClick={()=>setCardFocus(value=>!value)}><LayoutGrid size={16}/>{cardFocus ? '상세 보기' : '대학 요약 보기'}</button>}
       <button type="button" className="kd-consult-action is-print" onClick={()=>setPrintOptionsOpen(true)}><Printer size={16}/>{modern?"상담 인쇄·PDF":"상담 인쇄·PDF 저장"}</button>
-      {canEdit && persistGrades && <label className="kd-consult-action" title="구글 시트 응답을 '파일 → 다운로드 → .xlsx 또는 .csv'로 받아 올리면 학번별로 들어갑니다"><Upload size={16}/>{surveyBusy ? "설문 읽는 중…" : "사전 설문 올리기"}<input hidden type="file" accept=".xlsx,.xls,.csv" disabled={surveyBusy} onChange={event=>{ importSurvey(event.target.files?.[0]); event.target.value=""; }}/></label>}
-      {canEdit && <button type="button" className="kd-consult-action" onClick={()=>setSurveyFormOpen(true)} title="진학상담 사전 설문 구글폼을 내 드라이브에 만듭니다"><FileText size={16}/>설문 폼 만들기</button>}
+      {desk ? <details className="ac-survey-actions"><summary>사전 설문</summary><div>{surveyActions}</div></details> : surveyActions}
     </div></CollegeFold>
     </div>
     {surveyMsg && <div className="kd-survey-msg no-print" role="status">{surveyMsg}<button type="button" data-kdn-bare onClick={()=>setSurveyMsg("")} aria-label="닫기">✕</button></div>}
@@ -7173,8 +7180,7 @@ export function StudentConsultationView({
       <div className={`kd-consult-linkhub-stats${newUi ? " kdn-hide-new" : ""}`} style={consultationView.linkHubStats}><span><small>관심 항목</small><b>{favorites.length}개</b></span><span><small>지원 구성</small><b>{supportPlanCount == null ? "확인 필요" : `${supportPlanCount}/6`}</b></span><span><small>상담 기록</small><b>{notes.length}건</b></span></div>
       <div style={consultationView.linkHubActions}>{onOpenAdmission&&<button type="button" onClick={()=>onOpenAdmission("")} style={consultationView.linkHubButton}><GraduationCap size={13}/>대학 탐색</button>}{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi("","")} style={consultationView.linkHubButton}><BookOpen size={13}/>NAVI 분석</button>}{onOpenSupportPlan&&<SupportPlanButton onClick={newUi ? openCards : onOpenSupportPlan} count={supportPlanCount}/>}{onOpenCases&&<button type="button" onClick={()=>onOpenCases("","","")} style={consultationView.linkHubButton}><BarChart3 size={13}/>광덕고 사례</button>}</div>
     </div>
-    {survey && canEdit ? <CounselSurveyCard entry={survey} onOpenSusiNavi={onOpenSusiNavi} onOpenAdmission={onOpenAdmission} />
-      : canEdit && surveyTotal > 0 && <div className="kd-survey-none no-print">진학상담 사전 설문: 이 학생 응답이 아직 없어요 (전체 {surveyTotal}명 제출)</div>}
+    {!desk && surveyCard}
     {desk && noteEditor}
     {layout==="board" && returnTo && <div className="cs-return no-print">
       <button type="button" onClick={()=>setConsultLayout(returnTo.layout)}><ArrowLeft size={16}/>
@@ -7513,19 +7519,17 @@ function StudentPlacementRow({ student, rosterInfo, onSave, onResetPw }) {
    ============================================================ */
 export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, currentGrade = "2", initialTab = "bulk" }) {
   const [subtab, setSubtab] = useState(initialTab);
+  const admissionTabs = [["admission","전형표"],["minimumCatalog","수능최저 자료 연결"],["admissionPdf","모집요강·반영표"],["admissionCases","대입 사례"]];
+  const inAdmissions = admissionTabs.some(([key]) => key === subtab);
+  const tab = ([key,label]) => <button data-kdn-bare key={key} type="button" aria-pressed={subtab === key || (key === "admission" && label === "대입 자료" && inAdmissions)} onClick={() => setSubtab(key)}>{label}</button>;
   return (
-    <div>
-      <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
-        <TabBtn active={subtab === "bulk"} onClick={() => setSubtab("bulk")} label="전체 파일 한번에 업로드" />
-        <TabBtn active={subtab === "semester"} onClick={() => setSubtab("semester")} label="학기별 성적표 (개별)" />
-        <TabBtn active={subtab === "mock"} onClick={() => setSubtab("mock")} label="모의고사 (개별)" />
-        <TabBtn active={subtab === "admission"} onClick={() => setSubtab("admission")} label="대입 전형표 (개별)" />
-        <TabBtn active={subtab === "minimumCatalog"} onClick={() => setSubtab("minimumCatalog")} label="수능최저 자료 연결" />
-        <TabBtn active={subtab === "admissionPdf"} onClick={() => setSubtab("admissionPdf")} label="모집요강·반영표 자료" />
-        <TabBtn active={subtab === "admissionCases"} onClick={() => setSubtab("admissionCases")} label="2024–2026 대입 사례 데이터" />
-        <TabBtn active={subtab === "cohorts"} onClick={() => setSubtab("cohorts")} label="학년·입학연도 관리" />
-      </div>
-      {subtab === "bulk" && <BulkUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} currentGrade={currentGrade} />}
+    <div className="kd-upload-work">
+      <nav aria-label="성적 자료 종류">
+        {[["bulk","일괄 업로드"],["semester","학기별 성적표"],["mock","모의고사"],["admission","대입 자료"],["cohorts","학년·입학연도"]].map(tab)}
+      </nav>
+      {inAdmissions && <nav aria-label="대입 자료 구분">{admissionTabs.map(tab)}</nav>}
+      {subtab === "bulk" && <BulkUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} currentGrade={currentGrade}
+        links={admissionTabs.map(tab)} />}
       {subtab === "semester" && <SemesterUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} />}
       {subtab === "mock" && <MockUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} />}
       {subtab === "admission" && <AdmissionUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} currentGrade={currentGrade} />}
@@ -8147,7 +8151,7 @@ function CohortSelector({ value, onChange, cohortSettings, disabled, label = `${
   const options = settings.cohorts.slice().sort((a, b) => b.entryYear - a.entryYear);
   return <label style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, marginBlock: 8 }}>{label}<select disabled={disabled} value={value} onChange={e => onChange(Number(e.target.value))} style={{ ...btn.input, width: 170 }}>{options.map(row => <option key={row.entryYear} value={row.entryYear}>{row.entryYear}년 입학생 · {row.currentGrade ? `${row.currentGrade}학년` : row.status}</option>)}</select></label>;
 }
-function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
+function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }) {
   const [entryYear, setEntryYear] = useState(entryYearForGrade(gdb.cohortSettings, Number(currentGrade) || 2));
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -8281,17 +8285,34 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2" }) {
 
   return (
     <div>
-      <div style={{ ...card, display: "flex", flexDirection: "column", alignItems: "center", border: `1.5px dashed #e6e1d3` }}>
-        <FileSpreadsheet size={22} color="#8a8578" />
-        <div style={{ fontWeight: 700, marginTop: 8 }}>원본 성적 엑셀 파일 통째로 업로드</div>
-        <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
-        <div style={{ fontSize: 12, color: "#8a8578", margin: "6px 0 12px", textAlign: "center", maxWidth: 480 }}>
-          "1-1 성적"부터 "3-2 성적"까지의 학기 성적 시트와 "N학년 N월"·"N월 모의고사"(모의고사), "{admissionYearForGrade(currentGrade)} 대입 전형" 시트가 들어있는 원본 파일을 그대로 올려주세요.
-          NEIS 반별 '전과목 성적 일람표'(101, 102 …)는 여러 개를 한꺼번에 골라 올리면 반끼리 합쳐집니다. 입학연도는 학번 앞자리로 자동으로 맞춥니다.
-          시트 이름을 보고 자동으로 종류를 구분해서 한 번에 전부 반영합니다.
-        </div>
-        <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={e => { if (e.target.files?.length) handleFile(e.target.files); e.target.value = ""; }} />
-        <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} 파일 선택 (여러 개 가능)</button>
+      <div className="kd-import-layout">
+        <section>
+          <h3>성적 엑셀 일괄 업로드</h3>
+          <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
+          <div className="kd-import-files">
+            <FileSpreadsheet size={34} aria-hidden="true" />
+            <b>원본 성적 엑셀 또는 나이스 반별 일람표</b>
+            <small>XLSX · XLS　여러 파일 선택 가능</small>
+            <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { if (e.target.files?.length) handleFile(e.target.files); e.target.value = ""; }} />
+            <button type="button" style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={16} className="spin" /> : <Upload size={16} />} {busy ? "분석 중" : "엑셀 파일 선택"}</button>
+          </div>
+          <div className="kd-import-scope"><CircleAlert size={17} aria-hidden="true" />
+            <span>인식된 <b>학기 성적·모의고사·대입 전형표</b>가 함께 반영됩니다. 미리보기에서 입학연도와 교체 범위를 확인하세요.</span>
+          </div>
+        </section>
+        <aside>
+          <section>
+            <h3>파일 확인</h3>
+            <p>학번으로 학년이 확인되면 입학연도가 자동으로 조정됩니다.</p>
+            <details><summary>지원하는 시트명</summary>
+              <p>학기 성적　1-1 성적 ~ 3-2 성적</p><p>모의고사　N학년 N월 · N월 모의고사</p><p>전형표　{admissionYearForGrade(gradeForEntryYear(gdb.cohortSettings, entryYear, currentGrade))} 대입 전형</p>
+            </details>
+            <details><summary>반별 파일 합치기 기준</summary>
+              <p>나이스 전과목 성적 일람표(101, 102 등)를 함께 선택하면 같은 학기 자료를 합칩니다. 중복 학번은 미리 확인하세요.</p>
+            </details>
+          </section>
+          <section><h3>대입 자료</h3>{links}</section>
+        </aside>
       </div>
       {preview && (
         <div style={card}>

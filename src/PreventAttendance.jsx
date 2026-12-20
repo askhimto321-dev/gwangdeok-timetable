@@ -56,6 +56,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   const pendingY = useRef(null);
   const setUi = patch => setUiRaw(u => ({ ...u, ...patch }));
   const [flowOpen, setFlowOpen] = useState(false);
+  const [semesterOpen, setSemesterOpen] = useState(false);
   // 처음 온 선생님에게 화면을 하이라이트하며 소개해요(한 번 보면 다시 뜨지 않고, '둘러보기'로 다시 볼 수 있어요)
   const [tour, setTour] = useState(null);
   // 둘러보기는 저절로 열지 않아요(다른 안내 팝업과 겹치지 않게). 위쪽 '둘러보기' 단추로 열어요.
@@ -139,6 +140,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   firstRef.current = fsid;
   const sessN = Object.values(data.sessions || {}).reduce((a, l) => a + l.length, 0);
   const cur = step || (sids.length ? "status" : "upload");
+  const planMode = compact && cur === "plan" && !tour;
   const linkRate = Number.isFinite(Number(data.linkRate)) && data.linkRate !== "" && data.linkRate != null ? Number(data.linkRate) : 60;
   const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`], ["plan", "추가학습 계획서", "학교 양식 · 한글 파일"]];
   // 1학년: 현황 보기 다음에 반별 분류(성적 미도달·예상 → 추가학습, 출결 미도달 → 예방지도)
@@ -172,8 +174,16 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   return <div className="kpa"><style>{CSS}</style>
     {tour && <Tour steps={tourSteps} onClose={endTour} />}
     {(() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
-      return <section className="kpa-hd">
-        <div className="band">
+      return <section className="kpa-hd" data-plan-mode={planMode || undefined}>
+        {planMode && <div className="kpa-plan-tools">
+          <select aria-label="최성보 단계 이동" value={cur} onChange={e=>nav({step:e.target.value},{top:true})}>
+            {STEPS.map(([k,l],i)=><option key={k} value={k}>{i+1} · {l}</option>)}
+          </select>
+          <button type="button" data-kdn-bare aria-expanded={semesterOpen} onClick={()=>setSemesterOpen(v=>!v)}>
+            {sem}학기 현황 <ChevronDown size={15}/>
+          </button>
+        </div>}
+        <div className="band" hidden={planMode && !semesterOpen}>
           <div className="top">
             <span className="ey">{year}학년도 {sem}학기 · {grade}학년 최성보</span>
             <div className="ctl">
@@ -201,7 +211,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
           {startIso && endDate && <span>{md(startIso)} – {md(endDate)} · 학기 진행률 {pct}%</span>}
           <p>{STEP_HINT[cur](linkRate)}</p>
         </div>}
-        <nav className="kpa-steps" aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} title={note} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
+        <nav className="kpa-steps" data-count={STEPS.length} aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} title={note} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{compact && k === "upload" && has && k !== cur ? <Check size={15} aria-label="자료 등록됨"/> : i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
       </section>; })()}
     {flowOpen && <FlowGuide cur={cur} steps={STEPS} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
     {prev && <div className="kpa-back"><button type="button" data-kdn-bare onClick={back} title="바로 전에 보던 화면으로 돌아가요"><ArrowLeft size={15} /> 이전 화면<span>{placeOf(prev)}</span></button></div>}

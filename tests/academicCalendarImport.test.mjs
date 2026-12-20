@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCalendarRows, normalizeCalendarDate, semesterStartsFromEvents } from '../src/academicCalendarImport.js';
+import { mergeCalendarDraft, parseCalendarRows, normalizeCalendarDate, semesterStartsFromEvents } from '../src/academicCalendarImport.js';
 
 test('날짜 형식', () => {
   assert.equal(normalizeCalendarDate('2026-03-03'), '2026-03-03');
@@ -24,4 +24,18 @@ test('한국 시간대 엑셀 날짜 하루 당김 보정', () => {
   assert.equal(normalizeCalendarDate(shifted), '2026-10-12');
   assert.equal(normalizeCalendarDate(new Date(2026, 9, 12)), '2026-10-12');
   assert.equal(normalizeCalendarDate(46307), '2026-10-12');
+});
+
+test("학사일정 가져오기는 초안과 같은 날 별도 행사를 보존하고 재가져오기에도 식별자가 겹치지 않는다", () => {
+  const draft = {id:"draft", date:"", label:"일자 협의 중"};
+  const saved = {id:"ev-2027-04-01-0", date:"2027-04-01", label:"행사"};
+  const old = {id:"plan", date:"2027-04-01", label:"연수"};
+  const current = [draft, saved, old];
+  const {events} = parseCalendarRows([["일정","날짜","종료일"], ["체험","2027.4.1",""], ["연수","2027.4.1","2027.4.2"]]);
+  const merged = mergeCalendarDraft(current, events);
+  assert.equal(new Set(merged.map(item => item.id)).size, 4);
+  assert.deepEqual(merged, [draft, saved, {...events[0], id:"ev-2027-04-01-0-1"}, {...events[1], id:old.id}]);
+  assert.deepEqual(mergeCalendarDraft(merged,events), merged);
+  assert.deepEqual(current, [draft,saved,old]);
+  assert.equal(old.endDate, undefined);
 });

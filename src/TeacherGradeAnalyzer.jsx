@@ -3,6 +3,7 @@ import { assertGradeYear, isGradeWorkspace, removeGradeWorkspaces } from "./grad
 import { studentDraft, scoreEntryIssue } from "./teacherScoreEntry.js";
 import "./teacherScoreEntry.css";
 import "./teacherResults.css";
+import "./gradeRegistration.css";
 import { readGradeTerm, uploadTermIssue, selectResultRows, resultFileName } from "./gradeResultFiles.js";
 import "./gradePrint.css";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -405,7 +406,7 @@ function defaultMinimumSettings(settings, totalWeight = 0) {
 const GRADE_CALC_TOUR = [
   { target: "tg-subject", title: "1. 과목 고르기", body: "상단 과목명을 눌러 저장 과목을 열거나 ‘과목 찾기’에서 담당 과목을 선택하세요. 열람 전용 과목은 결과만 볼 수 있어요." },
   { target: "tg-steps", title: "2. 세 단계로 진행", body: "NEIS 파일 업로드 → 산출 기준 설정 → 결과 확인 순서예요. 기준 저장과 학교 공동 저장을 마치면 결과 확인이 열려요." },
-  { target: "tg-upload", title: "3. 있는 파일만 올려도 돼요", body: "1차만 봤으면 1차만, 수행은 끝난 반부터 올려도 됩니다. 논술형 점수는 나중에 따로 넣을 수 있어요." },
+  { target: "tg-upload", title: "3. 평가 자료 등록", body: "1차만 봤으면 1차만, 수행은 끝난 반부터 올려도 됩니다. 논술형 점수는 나중에 따로 넣을 수 있어요." },
   { target: "tg-save", title: "4. 자동 저장", body: "고친 내용은 이 브라우저에 바로 저장되고, 학교 공동 저장을 한 과목은 같은 과목 선생님과 자동으로 합쳐져요." },
 ];
 export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], roster = {}, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
@@ -1944,6 +1945,19 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const resultPanel = dashSide && activeView !== "forecast" && <ResultSidePanel extended={lightNew} gradeSystem={settings.gradeSystem} grades={gradeDistribution} total={completeActiveRows.length} stats={activeStats} rows={completeActiveRows} combined={activeView === "combined"} eligible={eligibleActiveRows.length}
             achievements={activeView === "combined" ? achievementDistribution : null} achievementLabel={settings.achievementMode === "fixed" ? "고정분할" : "추정분할"} achievementWarn={activeView === "combined" ? manualCutIssue(settings) : ""} maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)}
             gradeFilter={gradeFilter} onGrade={setGradeFilter} folded={sideFolded} onFold={setSideFolded} />;
+  const calcSteps = newUi && panelMode === "analysis" && <nav className="kdn-calc-steps tg-stage-nav" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
+    {["자료 등록", "산출 기준", "결과 확인"].map((name, i) => {
+      const step = i + 1;
+      const locked = step === 3 && !gatePassed;
+      const done = step < calcStep && (step === 1 ? hasGradeData : gatePassed && criteriaSaved);
+      const hint = [`지필 ${sortedWritten.length}개 · ${performanceHint}`, `반영비율 ${weightTotal.total}%`, locked ? "기준 저장 · 공동 저장 후 확인" : `학생 ${activeRows.length}명`][i];
+      return <button key={name} type="button" data-kdn-bare role="tab" aria-selected={calcStep === step}
+        aria-current={calcStep === step ? "step" : undefined} aria-label={`${step}단계 ${name}${locked ? " · 저장 필요" : done ? " · 완료" : ""}`}
+        className={step === calcStep ? "is-active" : done ? "is-done" : ""} title={hint} onClick={() => goToStep(step)}>
+        <span aria-hidden="true">{locked ? <Lock size={13}/> : done ? <Check size={15}/> : step}</span>{name}
+      </button>;
+    })}
+  </nav>;
   const moduleTabs = <div className="teacher-grade-module-tabs no-print" style={ui.moduleTabs}>
     <button type="button" aria-pressed={lightNew ? panelMode === "analysis" : undefined} onClick={()=>setPanelMode("analysis")} style={{...ui.moduleTab,...(panelMode==="analysis"?ui.moduleTabActive:{})}}><FileSpreadsheet size={14}/> 성적 산출</button>
     <button type="button" aria-pressed={lightNew ? panelMode === "data" : undefined} onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>
@@ -1958,17 +1972,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {!lightNew && <h2 style={ui.heroTitle}>성적 산출</h2>}
           {newUi ? moduleTabs : <p style={ui.heroDescription}>지필·수행 성적을 검증하고 학기말 결과를 확인합니다.</p>}
         </div>
-        {lightNew && panelMode === "analysis" && <nav className="kdn-calc-steps tg-stage-nav" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
-          {["자료 등록", "산출 기준", "결과 확인"].map((name, i) => {
-            const step = i + 1;
-            const locked = step === 3 && !gatePassed;
-            const hint = [`지필 ${sortedWritten.length}개 · ${performanceHint}`, `반영비율 ${weightTotal.total}%`, locked ? "기준 저장 · 공동 저장 후 확인" : `학생 ${activeRows.length}명`][i];
-            return <button key={name} type="button" data-kdn-bare role="tab" aria-selected={calcStep === step}
-              className={step === calcStep ? "is-active" : step < calcStep ? "is-done" : ""} title={hint} onClick={() => goToStep(step)}>
-              <span aria-hidden="true">{locked ? <Lock size={13}/> : step < calcStep ? <Check size={15}/> : step}</span>{name}
-            </button>;
-          })}
-        </nav>}
+        {lightNew && calcSteps}
         {lightNew && <button className="tg-actions-trigger" type="button" data-kdn-bare aria-expanded={gradeToolsOpen}
           onClick={() => setGradeToolsOpen(open => !open)}>저장·엑셀 <ChevronDown size={14}/></button>}
         <div className="teacher-grade-hero-actions" data-open={gradeToolsOpen} style={ui.heroActions}>
@@ -2008,7 +2012,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             <span>{hasGradeData && autoSave.local && <Check size={15} aria-hidden="true" />}{hasGradeData ? `개인 임시본 자동 저장${autoSave.local ? " " + clockOf(autoSave.local) : ""}` : "파일 업로드 시 개인 임시 저장"}</span>
             <span title={sharedHere ? "같은 과목 선생님의 변경 사항은 항목별로 합쳐집니다." : undefined}>
               {!hasGradeData ? (sharedHere ? (hasScoreFiles(schoolWorkspaces[workspaceId]) ? "저장된 공동본 있음" : "공동본에 성적 파일 없음") : "학교 공동 저장 전")
-                : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : "산출 기준 저장 후 학교 공동 저장 필요"}
+                : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : <b className="tg-unpublished">학교 미반영</b>}
             </span>
           </div>
           {!hasGradeData && <button type="button" data-kdn-bare onClick={refreshSchool} disabled={refreshing}>{refreshing ? "확인 중…" : "학교 공동본 다시 확인"}</button>}
@@ -2072,34 +2076,36 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         {context && canEditCurrentSubject && <span style={ui.collaborationBadge}>공동 작업 · {subjectCollaborators.map(item => item.name).filter(Boolean).join(" · ") || (accessRole === "admin" ? "관리자" : "담당 교사")}</span>}{context && readOnlyWorkspace && <span style={ui.readOnlyBadge}>열람 전용</span>}
       </div>}
 
-      {/* 머리 띠는 아래 단계 탭과 같은 내용(지필·수행·반영비율·학생)이라 빼요. 학생 수는 3단계 탭에 보여요. */}
-      {newUi && !lightNew && <div className="kdn-search-steps kdn-calc-steps" role="tablist" aria-label="성적 산출 단계" data-tour="tg-steps">
-        {[[1, "NEIS 파일 업로드", `지필 ${sortedWritten.length}개 · ${performanceHint}`], [2, "산출 기준 설정", `반영비율 ${weightTotal.total}%`], [3, "결과 확인", activeRows.length ? `${activeRows.length}명` : "학생 결과"]].map(([step, label, note]) => (
-          <button key={step} type="button" role="tab" aria-selected={calcStep === step} className={`${calcStep === step ? "is-active" : step < calcStep ? "is-done" : ""}${step === 3 && !gatePassed ? " is-locked" : ""}`} onClick={() => goToStep(step)}><span>{step === 3 && !gatePassed ? <Lock size={14} strokeWidth={2.4} aria-label="잠김" /> : step < calcStep ? <Check size={15} strokeWidth={3} aria-label="끝남" /> : step}</span><b>{label}</b><small>{step === 3 && !gatePassed ? "기준 저장 · 공동 저장 후" : note}</small></button>
-        ))}
-      </div>}
+      {!lightNew && calcSteps}
       <div style={{display: !newUi || calcStep === 1 ? "contents" : "none"}}>
       <section style={ui.section}>
-        <div style={ui.sectionHeader}>
+        {newUi ? <header className="tg-register-heading">
+          <h3>평가 자료 등록</h3>
+          {context && canEditCurrentSubject && !sharedHere && persist && hasGradeData && <span><CircleAlert size={16} />{criteriaSaved ? "학교 공동 저장이 필요합니다." : "산출 기준 저장 후 학교 공동 저장이 필요합니다."}</span>}
+        </header> : <div style={ui.sectionHeader}>
           <div><span style={ui.stepBadge}>1</span><strong style={ui.sectionTitle}>NEIS 파일 업로드</strong>{!newUi && <p style={ui.sectionHint}>아래 경로에서 내려받은 XLSX Data 파일을 그대로 올려주세요.</p>}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{context && <span style={ui.contextBadge}>{context.year}학년도 {context.semester}학기 · {context.grade}학년 · {context.subject}</span>}{newUi && <span className="kdn-step-next" style={{ margin: 0, padding: 0, border: 0 }}><button type="button" onClick={() => setCalcStep(2)}>다음: 산출 기준 설정 ›</button></span>}</div>
-        </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{context && <span style={ui.contextBadge}>{context.year}학년도 {context.semester}학기 · {context.grade}학년 · {context.subject}</span>}</div>
+        </div>}
         {!newUi && <div className="neis-download-guide" aria-label="NEIS 성적 파일 다운로드 경로">
           <article><span>정기시험</span><div><b>교과담임 → 지필평가조회</b><p>교과목별일람표조회(전체 학급) → XLSX Data 다운로드</p></div></article>
           <article><span>수행평가</span><div><b>교과담임 → 수행평가조회</b><p>강의실별일람표조회(전체 영역) → XLSX Data 다운로드</p></div></article>
         </div>}
-        <div style={ui.uploadGrid}>
-          <UploadCard
+        <div className={newUi ? "tg-register" : undefined} style={newUi ? undefined : ui.uploadGrid} data-tour={newUi ? "tg-upload" : undefined}>
+          {newUi && <div className="tg-register-labels" aria-hidden="true">
+            <span>평가 구분</span><span>등록 자료</span><span>수량</span><span>상태</span><span>자료 관리</span>
+          </div>}
+          <UploadCard compact={newUi} unit="회"
+            pending={sortedWritten.some(item => isSplitWritten(item) && item.essayPending)}
             title="지필평가"
             description={newUi ? "NEIS 정기시험조회 → 교과목별일람표(전체 학급) → XLS data" : "1차·2차 정기시험 전 학급 일람표"}
             count={written.length}
-            detail={sortedWritten.length ? `${sortedWritten.length}개 시험 등록 · ${sortedWritten.map(item => item.title).join(" · ")}` : "등록된 시험 없음"}
+            detail={sortedWritten.length ? sortedWritten.map(item => item.title + (isSplitWritten(item) && item.essayPending ? " (논술형 대기)" : "")).join(" · ") : "등록된 시험 없음"}
             inputRef={writtenInputRef}
             onFiles={files => parseFiles(files, "written")}
             busy={busy}
             readOnly={readOnlyWorkspace}
           />
-          <UploadCard
+          <UploadCard compact={newUi} unit={byAreaItem ? "개 영역" : "개 반"}
             title="수행평가"
             description={newUi ? "NEIS 수행평가조회 → 교과목별일람표(전체 학급·영역마다) → XLS data" : "영역별 교과목 일람표 또는 반별 강의실 일람표"}
             count={performanceCount}
@@ -2110,25 +2116,23 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             readOnly={readOnlyWorkspace}
           />
         </div>
-        {newUi && <div className="tg-guide-row"><span>나이스에서 받는 법</span>{[["written", "지필(정기시험)"], ["performance", "수행평가"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare className="tg-guide-link" aria-expanded={perfGuide === key} onClick={() => setPerfGuide(open => open === key ? null : key)}>{label}</button>)}</div>}
-        {newUi && perfGuide && <NeisFileGuide kind={perfGuide} onClose={() => setPerfGuide(null)} />}
         <input ref={writtenPartInputRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={event => parseFiles(event.target.files, "written", writtenPartTargetRef.current)} />
-        {newUi && <div className="kdn-up-guide" data-tour="tg-upload">
-          <div className="kdn-up-guide-head">
-            <b>💡 지금 있는 파일만 올려도 돼요</b>
-            <div className="kdn-up-guide-now" aria-label="지금 등록 상태">
-              {sortedWritten.map(item => <span key={item.id} className={isSplitWritten(item) && item.essayPending ? "is-wait" : "is-ok"}>{isSplitWritten(item) && item.essayPending ? "◐" : "✓"} {item.title}{isSplitWritten(item) && item.essayPending ? " · 논술형 대기" : ""}</span>)}
-              {plannedWritten.map(item => <span key={item.id} className="is-plan">○ {item.title || "예정 시험"}</span>)}
-              {!sortedWritten.length && !plannedWritten.length && <span className="is-plan">○ 지필 없음</span>}
-              {byAreaItem ? <span className="is-ok">✓ 수행 영역 {byAreaItem.areas.length}개</span> : performance.length ? <span className="is-ok">✓ 수행 {performance.flatMap(item => item.classes).sort((a, b) => a - b).join(", ")}반</span> : <span className="is-plan">○ 수행 없음</span>}
-            </div>
-          </div>
-          <ul className="kdn-up-guide-tips">
-            <li><b>1차만 봤으면 1차만</b><span>2차는 2단계 ‘예정 시험’</span></li>
-            <li><b>논술형은 나중에</b><span>2단계 ‘객관식·논술형 나누기’</span></li>
-            <li><b>수행은 영역마다</b><span>전체 학급 일람표 여러 개를 한 번에</span></li>
-            <li><b>잘못 올렸으면</b><span>2단계 ‘파일 바꾸기’</span></li>
-          </ul>
+        {newUi && plannedWritten.length > 0 && <p className="tg-register-planned">예정 시험 · {plannedWritten.map(item => item.title || "시험명 미정").join(" · ")}</p>}
+        {newUi && <div className="tg-register-next">
+          <details key={hasGradeData ? "loaded" : "initial"} open={!hasGradeData}>
+            <summary>나이스에서 파일 받기 <ChevronDown size={15} /></summary>
+            <div className="tg-guide-row">{[["written", "지필(정기시험)"], ["performance", "수행평가"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare className="tg-guide-link" aria-expanded={perfGuide === key} onClick={() => setPerfGuide(open => open === key ? null : key)}>{label} 경로</button>)}</div>
+            {perfGuide && <NeisFileGuide kind={perfGuide} onClose={() => setPerfGuide(null)} />}
+          </details>
+          <details>
+            <summary>일부 자료로 시작하기 <ChevronDown size={15} /></summary>
+            <ul>
+              <li>지필은 1차부터, 수행은 완료한 반부터 등록할 수 있습니다.</li>
+              <li>수행평가는 영역별 전체 학급 일람표를 여러 개 선택할 수 있습니다.</li>
+              <li>예정 시험 등록, 논술형 분리, 파일 교체는 ‘산출 기준’에서 진행합니다.</li>
+            </ul>
+          </details>
+          <button type="button" data-kdn-bare onClick={() => goToStep(2)}>산출 기준 설정 <ChevronRight size={16} /></button>
         </div>}
         {!!uploadMessages.length && <div style={ui.messageList}>{uploadMessages.map((message, index) => <div key={`${message.text}-${index}`} style={{ ...ui.message, ...(message.type === "error" ? ui.messageError : message.type === "warn" ? ui.messageWarn : ui.messageOk) }}>{message.type === "ok" ? <Check size={13} /> : <AlertTriangle size={13} />}{message.text}</div>)}</div>}
       </section>
@@ -2867,7 +2871,7 @@ function NeisFileGuide({ kind, onClose }) {
     <p className="tg-guide-note">{g.note}</p>
   </section>;
 }
-function UploadCard({ title, description, count, detail, inputRef, onFiles, busy, readOnly }) {
+function UploadCard({ title, description, count, detail, inputRef, onFiles, busy, readOnly, compact, unit, pending }) {
   // 파일을 카드 위로 끌어다 놓아도 올라가요(누르는 버튼은 그대로).
   const [drag, setDrag] = useState(false);
   const canDrop = !busy && !readOnly;
@@ -2876,7 +2880,15 @@ function UploadCard({ title, description, count, detail, inputRef, onFiles, busy
     onDragLeave: event => { if (!event.currentTarget.contains(event.relatedTarget)) setDrag(false); },
     onDrop: event => { event.preventDefault(); setDrag(false); if (event.dataTransfer?.files?.length) onFiles(event.dataTransfer.files); },
   } : {};
-  return <div className={`teacher-grade-analyzer-upload${drag ? " is-drag" : ""}`} data-drop-hint={canDrop ? "여기에 놓으면 올라가요" : undefined} style={ui.uploadCard} {...dropProps}><div style={ui.uploadIcon}><Upload size={19} /></div><div style={{ minWidth: 0, flex: 1 }}><div style={ui.uploadTitle}>{title}<span>{count}개</span></div><p className="tg-path">{String(description || "").split(/\s*→\s*/).map((part, i, arr) => <React.Fragment key={i}><span>{part}</span>{i < arr.length - 1 && <ChevronRight size={13} aria-hidden="true" />}</React.Fragment>)}</p><small title={detail}>{detail}</small></div><input ref={inputRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={event => onFiles(event.target.files)} /><button type="button" disabled={busy || readOnly} style={ui.primaryButton} onClick={() => inputRef.current?.click()}><Upload size={14} /> 파일 선택</button></div>;
+  const action = <><input ref={inputRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={event => onFiles(event.target.files)} /><button type="button" title={description} aria-label={`${title} 파일 선택`} disabled={busy || readOnly} style={ui.primaryButton} onClick={() => inputRef.current?.click()}><Upload size={14} /> 파일 선택</button></>;
+  if (compact) return <div className={`tg-register-row${drag ? " is-drag" : ""}`} role="group" aria-label={`${title} 등록 자료`} {...dropProps}>
+    <b>{title}</b>
+    <span>{detail}</span>
+    <span>{count}{unit}</span>
+    <span><strong className={pending ? "wait" : count ? "ok" : ""}>{pending ? "일부 등록" : count ? "등록" : "미등록"}</strong></span>
+    <div>{action}</div>
+  </div>;
+  return <div className={`teacher-grade-analyzer-upload${drag ? " is-drag" : ""}`} data-drop-hint={canDrop ? "여기에 놓으면 올라가요" : undefined} style={ui.uploadCard} {...dropProps}><div style={ui.uploadIcon}><Upload size={19} /></div><div style={{ minWidth: 0, flex: 1 }}><div style={ui.uploadTitle}>{title}<span>{count}개</span></div><p className="tg-path">{String(description || "").split(/\s*→\s*/).map((part, i, arr) => <React.Fragment key={i}><span>{part}</span>{i < arr.length - 1 && <ChevronRight size={13} aria-hidden="true" />}</React.Fragment>)}</p><small title={detail}>{detail}</small></div>{action}</div>;
 }
 function Toggle({ value, options, onChange, disabled = false }) {
   return <div style={ui.toggle}>{options.map(option => <button key={option.value} type="button" disabled={disabled} onClick={() => onChange(option.value)} style={{ ...ui.toggleButton, ...(value === option.value ? ui.toggleButtonActive : {}) }}>{option.label}</button>)}</div>;

@@ -182,7 +182,7 @@ function rangeText({ date, endDate }) {
   if (!endDate || endDate <= date) return monthDate(date);
   return monthDate(date) + "–" + (endDate.startsWith(date.slice(0, 7)) ? endDate.slice(8, 10) : monthDate(endDate));
 }
-export function AcademicMonth({ events, sem1Start, sem2Start, focusEvent }) {
+export function AcademicMonth({ events, sem1Start, sem2Start, focusEvent, onAdd, onImport, saving }) {
   const now = new Date();
   const today = iso(now);
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
@@ -197,6 +197,11 @@ export function AcademicMonth({ events, sem1Start, sem2Start, focusEvent }) {
   const weeks = Math.ceil((month.getDay() + length) / 7);
   const move = offset => setMonth(new Date(year, number + offset, 1));
   return <section className="ln-academic-month no-print" aria-label="월별 학사일정 미리보기">
+    <div className="kd-month-actions">
+      <strong aria-live="polite">{number + 1}월 일정 {items.length}건</strong>
+      <button data-kdn-bare type="button" disabled={saving} onClick={onAdd}>+ 일정 추가</button>
+      <button data-kdn-bare type="button" onClick={onImport}>파일 불러오기</button>
+    </div>
     <div>
       <header>
         <h3 aria-live="polite">{year}년 {number + 1}월</h3>
@@ -224,15 +229,15 @@ export function AcademicMonth({ events, sem1Start, sem2Start, focusEvent }) {
       </table>
     </div>
     <aside>
-      <header><h3>{number + 1}월 주요 일정</h3><span>{items.length}건</span></header>
-      {!items.length && <p>이달에 등록된 일정이 없습니다.</p>}
+      <header><h3>주요 일정</h3></header>
+      {!items.length && <p>등록된 일정 없음</p>}
       <div className="ln-month-events">{items.map(event => {
         const active = event.date === today || (event.date < today && event.endDate >= today);
         const content = <><time>{rangeText(event)}</time><b>{event.label}</b>{event.index >= 0 && <Pencil size={14} aria-hidden="true"/>}</>;
         return event.index < 0 ? <div key={event.label}>{content}</div> :
           <button key={event.index} type="button" data-kdn-bare onClick={() => focusEvent(event.index)} data-today={active} aria-label={event.label + " 일정 편집"}>{content}</button>;
       })}</div>
-      <small>일정을 선택하면 아래 편집란으로 이동합니다.</small>
+      {items.some(e=>e.index >= 0) && <small>일정을 선택해 편집</small>}
     </aside>
   </section>;
 }

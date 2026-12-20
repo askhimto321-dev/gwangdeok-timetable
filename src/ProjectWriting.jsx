@@ -19,23 +19,23 @@ const reportFields = [
 const guides = {
   service: {
     title: "쉬운 말로 만드는 도서관 이용 안내서",
-    purpose: ["누가 어떤 불편을 겪고 있나요?", "신입생이 도서관에서 처음 책을 빌릴 때 겪는 어려움을 줄이고자 한다."],
-    method: ["역할을 어떻게 나누고, 어떤 순서로 진행하나요?", "조사팀이 자주 받는 질문을 모으면 제작팀이 그림과 쉬운 말로 안내서를 만든다."],
-    expected: ["활동 후 이용자에게 어떤 변화가 생길까요?", "신입생이 안내서를 보고 스스로 책을 빌리고 반납할 수 있다."],
+    purpose: ["대상과 필요성", "신입생이 도서관에서 처음 책을 빌릴 때 겪는 어려움을 줄이고자 한다."],
+    method: ["역할과 진행 순서", "조사팀이 자주 받는 질문을 모으면 제작팀이 그림과 쉬운 말로 안내서를 만든다."],
+    expected: ["예상 변화", "신입생이 안내서를 보고 스스로 책을 빌리고 반납할 수 있다."],
     plan: "도서관에서 책을 빌리는 순서를 확인하고 각 단계에 맞는 그림을 그린다.",
-    result: ["무슨 활동을 했고, 누구에게 어떤 도움이 됐나요?", "대출과 반납 순서를 한 장에 담아 도서관 입구에 비치했다. 신입생의 의견을 듣고 반납함 위치를 추가했다."],
-    reflection: ["참여 학생들이 활동에서 무엇을 배웠나요?", "처음에는 그림만 있으면 충분하다고 생각했지만, 신입생과 함께 걸어 보니 방향 표시도 필요하다는 걸 알았다."],
+    result: ["활동 성과와 변화", "대출과 반납 순서를 한 장에 담아 도서관 입구에 비치했다. 신입생의 의견을 듣고 반납함 위치를 추가했다."],
+    reflection: ["배운 점과 개선점", "처음에는 그림만 있으면 충분하다고 생각했지만, 신입생과 함께 걸어 보니 방향 표시도 필요하다는 걸 알았다."],
     actual: "신입생이 안내서를 보고 책을 빌리는 과정을 관찰하고 헷갈린 부분을 기록했다.",
     observation: "신입생이 반납함을 찾지 못하는 모습을 보고 입구에서 반납함까지 가는 길을 화살표로 표시함.",
   },
   research: {
     title: "교실 환기와 이산화탄소 농도 탐구",
-    purpose: ["어떤 현상에서 탐구 질문을 떠올렸나요?", "쉬는 시간에 창문을 열어 두는 시간에 따라 교실의 이산화탄소 농도가 어떻게 달라지는지 알아본다."],
-    method: ["어떤 조건을 맞추고 무엇을 비교하나요?", "같은 인원이 있는 교실에서 창문을 5분, 10분씩 연다. 측정팀은 농도를 기록하고 분석팀은 변화량을 비교한다."],
-    expected: ["탐구 결과를 어디에 활용할 수 있을까요?", "측정값을 근거로 우리 반에 적합한 쉬는 시간 환기 방법을 제안할 수 있다."],
+    purpose: ["탐구 동기와 질문", "쉬는 시간에 창문을 열어 두는 시간에 따라 교실의 이산화탄소 농도가 어떻게 달라지는지 알아본다."],
+    method: ["비교 조건과 탐구 절차", "같은 인원이 있는 교실에서 창문을 5분, 10분씩 연다. 측정팀은 농도를 기록하고 분석팀은 변화량을 비교한다."],
+    expected: ["예상 결과와 활용 방안", "측정값을 근거로 우리 반에 적합한 쉬는 시간 환기 방법을 제안할 수 있다."],
     plan: "같은 위치에 측정기를 두고 창문을 열기 전과 연 뒤의 농도를 기록한다.",
-    result: ["자료를 비교해 어떤 경향을 발견했나요?", "교실 인원이 같은 날의 측정값을 비교했다. 창문을 5분 열었을 때보다 10분 열었을 때 농도 감소 폭이 더 컸다."],
-    reflection: ["예상과 달랐던 점과 다음 탐구 과제는 무엇인가요?", "처음 농도가 다르면 환기 후 수치만으로는 비교하기 어렵다는 걸 알았다. 다음에는 바람의 세기도 함께 기록하고 싶다."],
+    result: ["자료 분석과 주요 결과", "교실 인원이 같은 날의 측정값을 비교했다. 창문을 5분 열었을 때보다 10분 열었을 때 농도 감소 폭이 더 컸다."],
+    reflection: ["발견한 한계와 후속 과제", "처음 농도가 다르면 환기 후 수치만으로는 비교하기 어렵다는 걸 알았다. 다음에는 바람의 세기도 함께 기록하고 싶다."],
     actual: "환기 전후의 농도 차이를 계산하고 환기 시간별로 그래프를 그렸다.",
     observation: "환기 전 농도가 서로 다르다는 점을 짚고, 환기 전후의 농도 차이를 기준으로 그래프를 다시 그림.",
   },
@@ -54,34 +54,32 @@ function Overview({project, readOnly, update, report=false}) {
   const id = useId();
   const guide = guides[project.type];
   const fields = report ? reportFields : planFields;
-  const samples = [id+"-title", ...fields.map(([key])=>id+"-"+key+"-example"), id+"-activity"];
   return <section className={"vp-card vpw "+project.type}>
     <div className="vp-head">
       <h3><NotebookPen size={18}/>{report ? "활동 후기" : "계획서 개요"}</h3>
-      {!readOnly && <ExampleButton type={project.type} open={open} controls={samples.join(" ")}
+      {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
         toggle={()=>setExpanded(!open)}>작성 예시</ExampleButton>}
     </div>
-    <p hidden={!open} className="vpw-example-title" id={id+"-title"}>
-      <b>{project.type==="service" ? "프봉" : "학주프"} 예시</b>{guide.title}
-    </p>
-    <div className="vpf-description" data-examples={open}>
-      {fields.map(([key,label])=>{
-        const [hint,example] = guide[key];
-        const input = id+"-"+key;
-        return <div key={key} className="vpw-field">
-          <div className="vpw-label"><label htmlFor={input}>{label}</label>
-            {report && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
-          <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
-            aria-describedby={open ? input+"-example" : undefined}
-            value={project[key] || ""} placeholder={readOnly ? "미작성" : hint}
-            onChange={e=>update({[key]:e.target.value})}/>
-          <p hidden={!open} id={input+"-example"} className="vpw-example">{example}</p>
-        </div>;
-      })}
+    <div className="vpw-layout" data-examples={open}>
+      <div className="vpf-description">
+        {fields.map(([key,label])=>{
+          const input = id+"-"+key;
+          return <div key={key} className="vpw-field">
+            <div className="vpw-label"><label htmlFor={input}>{label}</label>
+              {report && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
+            <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
+              aria-describedby={open ? input+"-example" : undefined}
+              value={project[key] || ""} placeholder={readOnly ? "미작성" : guide[key][0]}
+              onChange={e=>update({[key]:e.target.value})}/>
+          </div>;
+        })}
+      </div>
+      <aside hidden={!open} className="vpw-example" id={id}>
+        <strong>작성 예시 · {guide.title}</strong>
+        {fields.map(([key,label])=><p key={key} id={id+"-"+key+"-example"}><b>{label}</b>{guide[key][1]}</p>)}
+        <p><b>회차별 활동</b>{report ? guide.actual : guide.plan}</p>
+      </aside>
     </div>
-    <p hidden={!open} className="vpw-activity" id={id+"-activity"}>
-      <b>회차별 활동 내용 예시</b>{report ? guide.actual : guide.plan}
-    </p>
   </section>;
 }
 
@@ -110,7 +108,7 @@ function Participation({project, accepted, readOnly, update, duration}) {
             <td>{duration(present.reduce((m,s)=>m+slotMinutes(s),0))}</td>
             <td>{readOnly ? <div className="vpf-text">{observations[sid] || "—"}</div> :
               <textarea aria-label={sid+" "+name+" 개별 관찰 기록"} maxLength={1500} rows={1}
-                placeholder="개별 관찰 기록 (선택)" aria-describedby={open ? id : undefined}
+                placeholder="관찰한 행동과 변화" aria-describedby={open ? id : undefined}
                 value={observations[sid] || ""} onChange={e=>update({observations:{...observations,[sid]:e.target.value}})}/>}</td>
           </tr>;
         })}</tbody>

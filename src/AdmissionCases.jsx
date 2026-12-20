@@ -10,6 +10,7 @@ import SupportPlanButton from "./SupportPlanButton.jsx";
 import { isNewUi } from "./uiMode.js";
 import { useLightCollege } from "./LnCollege.jsx";
 import "./supportDecision.css";
+import "./admissionDesk.css";
 
 const SEMESTERS=["1-1","1-2","2-1","2-2","3-1","3-2"];
 const MOCKS=MOCK_MONTH_KEYS;
@@ -1350,8 +1351,8 @@ function StudentMatch({rows,profile,favorites=[],onToggleFavorite,onOpenAdmissio
 }
 
 // 페이지 단계 탭(새 UI 공용 스타일 kdn-substeps)
-function StepTabs({value,onChange,items}){
-  return <div className="kdn-search-steps kdn-substeps" role="tablist">{items.map(([key,label,note],index)=><button key={key} type="button" role="tab" aria-selected={value===key} className={value===key?"is-active":""} onClick={()=>onChange(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}</div>;
+function StepTabs({value,onChange,items,blocked=[]}){
+  return <div className="kdn-search-steps kdn-substeps ac-steps" role="tablist">{items.map(([key,label,note],index)=><button key={key} type="button" role="tab" disabled={blocked.includes(key)} title={note} aria-selected={value===key} className={value===key?"is-active":""} onClick={()=>onChange(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}</div>;
 }
 
 // 대학별 지원 사례 표(새 UI 기본 보기): 한 줄에 판정·50%컷 차이·사례 수·합격률을 모아 비교하고, 줄을 누르면 대학 상세로.
@@ -1527,7 +1528,7 @@ function UniversityAnalysis({rows,focusUniversity="",selectedUniversity="",onSel
   }
   const steps=[["find","대학 찾기",selected?`선택: ${selected}`:`${allUniversities.length}개 대학`],["summary","대학 요약",selected?`지원 ${selectedRows.length} · 합격 ${selectedAccepted}`:"대학을 먼저 고르세요"],["units","모집단위·전형",selected?`${details.length}개 묶음`:"대학을 먼저 고르세요"]];
   return <div className="kdn-uni" style={{display:"grid",gap:14}}>
-    <StepTabs value={step} onChange={key=>{if(key!=="find"&&!selected)return;setStep(key)}} items={steps}/>
+    <StepTabs value={step} onChange={setStep} items={steps} blocked={selected ? [] : ["summary","units"]}/>
     {step==="find"&&<section className="kdn-uni-panel">
       <div className="kdn-uni-toolbar">
         <span className="kdn-uni-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="대학명 검색 (예: 중앙대, 한양대 ERICA)"/>{query&&<button type="button" data-kdn-bare onClick={()=>setQuery("")} aria-label="검색어 지우기">×</button>}</span>
@@ -1609,11 +1610,12 @@ function gradeScopeLabel(minGrade,maxGrade){
   if(max!=null)return`전교과 ${fmt(max)} 이하`;
   return"";
 }
-function CaseSearch({rows,comparisonRows=[],profile,favorites=[],onToggleFavorite,onOpenSusiNavi,onAddSupportPlan,onOpenSupportPlan,focusUniversity="",focusDepartment="",focusAdmissionType="",onClearLinkedFocus,commonFilters,onResetFilters}){
+function CaseSearch({rows,comparisonRows=[],desk=false,profile,favorites=[],onToggleFavorite,onOpenSusiNavi,onAddSupportPlan,onOpenSupportPlan,focusUniversity="",focusDepartment="",focusAdmissionType="",onClearLinkedFocus,commonFilters,onResetFilters}){
   const[query,setQuery]=useState("");
   const deferredQuery=useDeferredValue(query);
   const[range,setRange]=useState(null);
   const[sortOrder,setSortOrder]=useState("default");
+  const[toolsOpen,setToolsOpen]=useState(false);
   const[printOrientation,setPrintOrientation]=useState("a4-portrait");
   const[printing,setPrinting]=useState(false);
   const[benchmarkScale,setBenchmarkScale]=useState("9");
@@ -1675,7 +1677,10 @@ function CaseSearch({rows,comparisonRows=[],profile,favorites=[],onToggleFavorit
     const fav=isFavorite(favorites,selectedFavorite);
     return <tr key={`modern-${row.caseId}`}>
       <td className="fv">{onToggleFavorite&&<button type="button" data-kdn-bare className={fav?"fav is-on":"fav"} onClick={()=>onToggleFavorite(selectedFavorite)} title={favoriteMode==="individual"?"이 지원 사례 한 건만 저장":"같은 대학·학과·전형 묶음 저장"} aria-label="사례 즐겨찾기"><Star size={15} fill={fav?"currentColor":"none"}/></button>}</td>
-      <td className="ud" title={`${row.university} ${row.department} · ${[row.region,row.field].filter(Boolean).join(" · ")}`}><b className="u">{row.university}</b><span className="d">{row.department}</span><small className="m">{[row.region,row.field].filter(Boolean).join("·")}</small></td>
+      {desk ? <>
+        <td className="ud"><b className="u">{row.university}</b><small className="m">{[row.region,row.field].filter(Boolean).join(" · ")}</small></td>
+        <td className="ac-major">{row.department}</td>
+      </> : <td className="ud" title={`${row.university} ${row.department} · ${[row.region,row.field].filter(Boolean).join(" · ")}`}><b className="u">{row.university}</b><span className="d">{row.department}</span><small className="m">{[row.region,row.field].filter(Boolean).join("·")}</small></td>}
       <td className="tp" title={`${row.admissionType} · ${row.detailType||""}`}><span className="t">{row.admissionType}</span><small className="m">{row.detailType}</small></td>
       <td className="n gr"><b className="g">{fmt(row.overallGrade)}</b>{showBand&&<span className="admission-band-badge kdn-cs-band" title={`${fit.detail} · 이 사례 전교과 내신 ${fmt(caseGrade)}`} style={{color:fit.color,background:fit.background,borderColor:fit.border}}>{fit.label}</span>}</td>
       <td className="n sub2">{fmt(row.universityGrade)}<span className="sl">/</span>{fmt(row.csatAverage)}</td>
@@ -1719,12 +1724,33 @@ function CaseSearch({rows,comparisonRows=[],profile,favorites=[],onToggleFavorit
   const clearQuery=()=>{setQuery("");inputRef.current?.focus()};
   const searchInput=<div className="admission-search-shell">
     <Search size={17} aria-hidden="true"/>
-    <input ref={inputRef} aria-label="대입 사례 검색" value={query} onChange={event=>setQuery(event.target.value)} placeholder={focusUniversity?"연결된 사례에서 추가 검색":"예: 건국대 경영 · 대학/학과/전형 통합 검색"}/>
+    <input ref={inputRef} aria-label="대입 사례 검색" value={query} onChange={event=>setQuery(event.target.value)} placeholder={focusUniversity?"연결된 사례에서 추가 검색":desk?"대학·학과·전형 검색":"예: 건국대 경영 · 대학/학과/전형 통합 검색"}/>
     {query&&<button type="button" data-kdn-bare className="case-query-clear" aria-label="검색어 지우기" onClick={clearQuery}><X size={16}/></button>}
     <span className="admission-search-count" role="status">{pending?"검색 중…":`검색 결과 ${sorted.length.toLocaleString()}건`}</span>
   </div>;
   return <div className="admission-case-search-root admission-case-print-root">
-    {isNewUi()&&<div className="kdn-cs-controls no-print">
+    {desk && <div className="ac-tools no-print">
+      {searchInput}
+      <button type="button" data-kdn-bare className="ac-options" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>
+        설정·인쇄 <ChevronDown size={14}/>
+      </button>
+      {profile&&<select aria-label="학생 내신 표시" value={benchmarkScale} onChange={event=>setBenchmarkScale(event.target.value)} title="비교·구간 계산에는 9등급 환산값을 씁니다.">
+        <option value="9">9등급 {fmt(profile.converted)}</option><option value="5" disabled={Number(profile.gradeSystem)!==5}>5등급 {fmt(profile.average)}</option>
+      </select>}
+      <select aria-label="비교 범위" value={range??""} onChange={event=>setRange(event.target.value ? Number(event.target.value) : null)}>
+        <option value="">비교 전체</option>{[0.3,0.5,1].map(value=><option key={value} value={value} disabled={profile?.converted==null}>내신 ±{value.toFixed(1)}</option>)}
+      </select>
+      <select aria-label="사례 정렬" value={sortOrder} onChange={event=>setSortOrder(event.target.value)}>
+        <option value="default">기본 정렬</option><option value="overallAsc">내신 낮은 순</option><option value="overallDesc">내신 높은 순</option>
+      </select>
+      <select aria-label="관심 저장 방식" title="묶음은 같은 대학·학과·전형을 함께, 개별은 한 사례만 저장합니다." value={favoriteMode} onChange={event=>setFavoriteMode(event.target.value)}>
+        <option value="group">관심 묶음</option><option value="individual">관심 개별</option>
+      </select>
+      <div className="ac-paper"><select value={printOrientation} onChange={event=>setPrintOrientation(event.target.value)} aria-label="인쇄 용지와 방향"><option value="a4-portrait">A4 세로</option><option value="a4-landscape">A4 가로</option><option value="b4-portrait">B4 세로</option><option value="b4-landscape">B4 가로</option></select>
+        <button type="button" data-kdn-bare onClick={printCases} disabled={!printable} title={printTitle}><Printer size={15}/>인쇄·PDF</button>
+      </div>
+    </div>}
+    {isNewUi()&&!desk&&<div className="kdn-cs-controls no-print">
       <div className="kdn-cs-top">{searchInput}
         <div className="kdn-cs-print"><select value={printOrientation} onChange={event=>setPrintOrientation(event.target.value)} aria-label="인쇄 용지와 방향"><option value="a4-portrait">A4 세로</option><option value="a4-landscape">A4 가로</option><option value="b4-portrait">B4 세로</option><option value="b4-landscape">B4 가로</option></select><button type="button" data-kdn-bare onClick={printCases} disabled={!printable} title={printTitle}><Printer size={14}/>인쇄·PDF</button></div>
       </div>
@@ -1767,7 +1793,10 @@ function CaseSearch({rows,comparisonRows=[],profile,favorites=[],onToggleFavorit
         :null}
     </div>:<>
       {printing&&<div className="admission-case-print-header print-only"><div><h2>대입 사례 세부 검색 결과</h2><strong>{studentPrintLabel}</strong><span>{printFilterLabel}</span></div><span>{sorted.length.toLocaleString()}건<br/>{new Date().toLocaleDateString("ko-KR")}</span></div>}
-      {isNewUi()&&<div className="screen-only kdn-case-table-wrap"><table className="kdn-case-table kdn-cs-table is-compact"><colgroup><col style={{width:44}}/><col/><col style={{width:"22%"}}/><col style={{width:118}}/><col style={{width:104}}/><col style={{width:132}}/><col style={{width:128}}/></colgroup><thead><tr><th/><th>대학 · 모집단위</th><th>전형</th><th className="n" title="상향·소신·적정·안정·하향 = 학생 9등급 환산과 이 사례 전교과 내신의 차이(대학 자체 환산점수 아님)">전교과 · 구간 ⓘ</th><th className="n">환산 / 수능</th><th>결과 · 등록</th><th>상담 연계</th></tr></thead><tbody>{renderModernRows(visible)}</tbody></table></div>}
+      {isNewUi()&&<div className="screen-only kdn-case-table-wrap"><table className={`kdn-case-table kdn-cs-table is-compact${desk?" ac-results":""}`}>
+      {desk ? <colgroup><col style={{width:48}}/><col style={{width:"14%"}}/><col/><col style={{width:"13%"}}/><col style={{width:121}}/><col style={{width:108}}/><col style={{width:135}}/><col style={{width:134}}/></colgroup> :
+      <colgroup><col style={{width:44}}/><col/><col style={{width:"22%"}}/><col style={{width:118}}/><col style={{width:104}}/><col style={{width:132}}/><col style={{width:128}}/></colgroup>}
+      <thead><tr>{desk ? <><th>관심</th><th>대학</th><th>모집단위</th></> : <><th/><th>대학 · 모집단위</th></>}<th>전형</th><th className="n" title="상향·소신·적정·안정·하향 = 학생 9등급 환산과 이 사례 전교과 내신의 차이(대학 자체 환산점수 아님)">전교과 · 구간 ⓘ</th><th className="n">환산 / 수능</th><th>결과 · 등록</th><th>상담 연계</th></tr></thead><tbody>{renderModernRows(visible)}</tbody></table></div>}
       {!isNewUi()&&<div className="screen-only"><Table className="admission-case-search-table" wrapStyle={{overflowX:"auto",width:"100%",margin:0}}><colgroup><col style={{width:"10%"}}/><col style={{width:"13%"}}/><col style={{width:"12%"}}/><col style={{width:"9%"}}/><col style={{width:"17%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"9%"}}/><col style={{width:"6%"}}/></colgroup><thead><tr><th>상담 연계</th><th>대학</th><th>모집단위</th><th>지역·계열</th><th>전형</th><th className="grade-overall">전교과·구간</th><th className="grade-university">대학 환산</th><th className="grade-csat">수능 평균</th><th>최종 결과</th><th>등록</th></tr></thead><tbody>{renderRows(visible)}</tbody></Table></div>}
       {printing&&printOrientation.includes("landscape")&&<div className="print-only print-landscape-only"><Table className="admission-case-search-table" wrapStyle={{overflow:"visible",width:"100%",margin:0,borderRadius:0}}><colgroup><col style={{width:"15%"}}/><col style={{width:"14%"}}/><col style={{width:"10%"}}/><col style={{width:"20%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"10%"}}/><col style={{width:"7%"}}/></colgroup><thead><tr><th>대학</th><th>모집단위</th><th>지역·계열</th><th>전형</th><th className="grade-overall">전교과·구간</th><th className="grade-university">대학 환산</th><th className="grade-csat">수능 평균</th><th>최종 결과</th><th>등록</th></tr></thead><tbody>{renderRows(sorted,true)}</tbody></Table></div>}
       {printing&&!printOrientation.includes("landscape")&&<div className="print-only print-portrait-only"><Table className="admission-case-search-table admission-case-portrait-table" wrapStyle={{overflow:"visible",width:"100%",margin:0,borderRadius:0}}><colgroup><col style={{width:"24%"}}/><col style={{width:"11%"}}/><col style={{width:"25%"}}/><col style={{width:"13%"}}/><col style={{width:"13%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr><th>대학·모집단위</th><th>지역·계열</th><th>전형</th><th>내신·구간</th><th>환산·수능</th><th>결과·등록</th></tr></thead><tbody>{renderPortraitRows(sorted)}</tbody></Table></div>}
@@ -2042,13 +2071,41 @@ export function AdmissionCaseAnalytics({gdb,roster={},currentGrade="2",selectedS
   const tabItems=[["student","학생 맞춤 분석"],["overview","전체 현황"],["university","대학·전형별"],["dimension","등급·지역별"],["search","사례 검색"]];
   const tabsBlock=<div className="kdn-case-tabs" style={styles.tabs}>{[["student","학생 맞춤 분석"],["overview","전체 현황"],["university","대학·전형별"],["dimension","등급·지역별"],["search","사례 검색"]].map(([key,label])=><button key={key} onClick={()=>selectTab(key)} style={{...styles.tab,...(tab===key?styles.tabActive:{})}}>{label}</button>)}</div>;
   const filterBlock=<><FilterPanel cases={cases} filters={filters} setFilters={setFilters} filteredCount={filtered.length} profile={profile}/><div className={isNewUi()?"kdn-hide-new":undefined} style={styles.filteredCount}><Filter size={13}/>전체 {cases.length.toLocaleString()}건 중 현재 조건에 해당하는 사례 <b>{filtered.length.toLocaleString()}건</b></div>{tab!=="search"&&filtered.length===0&&<div style={{display:"flex",alignItems:"center",gap:9,padding:"12px 14px",borderRadius:11,background:"#fff4ed",border:"1px solid #f1cfb7",color:"#8a4f25",fontSize:12}}><AlertTriangle size={16}/><span>조건에 해당하는 사례가 없습니다. 상단의 <b>전체 초기화</b>를 누르거나 선택 범위를 넓혀보세요.</span></div>}</>;
-  const contentBlock=<>{tab==="home"&&<CaseHomeDashboard rows={filtered} profile={profile} onUniversity={label=>navigate({tab:"university",studentUniversity:"",universitySelection:label,searchFocus:{university:"",department:"",admissionType:""}})} onStudentTab={()=>selectTab("student")}/>}{tab!=="student"&&tab!=="home"&&!isNewUi()&&<ResultQuickFilters filters={filters} setFilters={setFilters} profile={profile}/>}{tab==="student"&&<StudentMatch rows={studentFiltered} profile={profile} favorites={favorites} onToggleFavorite={onToggleFavorite} onOpenAdmission={onOpenAdmission} onOpenSusiNavi={onOpenSusiNavi} onAddSupportPlan={onAddSupportPlan} onOpenSupportPlan={onOpenSupportPlan} admissionRows={gdb?.admissionRows||[]} selectedUniversity={studentUniversity} onSelectUniversity={value=>value?navigate({tab:"student",studentUniversity:value}):setStudentUniversity("")} onBackUniversity={goBack} onOpenDepartmentCases={(university,department,admissionType)=>navigate({tab:"search",studentUniversity:"",universitySelection:"",searchFocus:{university,department,admissionType},filters:emptyCaseFilters()})} quickFilters={isNewUi()?null:<ResultQuickFilters filters={filters} setFilters={setFilters} profile={profile}/>} supportBands={filters.bands||[]}/>} {tab==="overview"&&<Overview rows={filtered}/>} {tab==="university"&&<UniversityAnalysis rows={filtered} focusUniversity={focusUniversity} selectedUniversity={universitySelection} onSelectedUniversityChange={setUniversitySelection} onOpenSusiNavi={onOpenSusiNavi} onAddSupportPlan={onAddSupportPlan} onOpenSupportPlan={onOpenSupportPlan} onOpenDepartmentCases={(university,department,admissionType)=>navigate({tab:"search",studentUniversity:"",universitySelection:"",searchFocus:{university,department,admissionType},filters:emptyCaseFilters()})}/>} {tab==="dimension"&&<DimensionAnalysis rows={filtered}/>} {tab==="search"&&<CaseSearch rows={filtered} comparisonRows={cases} profile={profile} favorites={favorites} onToggleFavorite={onToggleFavorite} onOpenSusiNavi={onOpenSusiNavi} onAddSupportPlan={onAddSupportPlan} onOpenSupportPlan={onOpenSupportPlan} focusUniversity={searchFocus.university||focusUniversity} focusDepartment={searchFocus.department||focusDepartment} focusAdmissionType={searchFocus.admissionType||focusAdmissionType} commonFilters={filters} onResetFilters={()=>setFilters(emptyCaseFilters())} onClearLinkedFocus={()=>{setSearchFocus({university:"",department:"",admissionType:""});onClearFocus?.()}}/>}</>;
+  const contentBlock=<>{tab==="home"&&<CaseHomeDashboard rows={filtered} profile={profile} onUniversity={label=>navigate({tab:"university",studentUniversity:"",universitySelection:label,searchFocus:{university:"",department:"",admissionType:""}})} onStudentTab={()=>selectTab("student")}/>}{tab!=="student"&&tab!=="home"&&!isNewUi()&&<ResultQuickFilters filters={filters} setFilters={setFilters} profile={profile}/>}{tab==="student"&&<StudentMatch rows={studentFiltered} profile={profile} favorites={favorites} onToggleFavorite={onToggleFavorite} onOpenAdmission={onOpenAdmission} onOpenSusiNavi={onOpenSusiNavi} onAddSupportPlan={onAddSupportPlan} onOpenSupportPlan={onOpenSupportPlan} admissionRows={gdb?.admissionRows||[]} selectedUniversity={studentUniversity} onSelectUniversity={value=>value?navigate({tab:"student",studentUniversity:value}):setStudentUniversity("")} onBackUniversity={goBack} onOpenDepartmentCases={(university,department,admissionType)=>navigate({tab:"search",studentUniversity:"",universitySelection:"",searchFocus:{university,department,admissionType},filters:emptyCaseFilters()})} quickFilters={isNewUi()?null:<ResultQuickFilters filters={filters} setFilters={setFilters} profile={profile}/>} supportBands={filters.bands||[]}/>} {tab==="overview"&&<Overview rows={filtered}/>} {tab==="university"&&<UniversityAnalysis rows={filtered} focusUniversity={focusUniversity} selectedUniversity={universitySelection} onSelectedUniversityChange={setUniversitySelection} onOpenSusiNavi={onOpenSusiNavi} onAddSupportPlan={onAddSupportPlan} onOpenSupportPlan={onOpenSupportPlan} onOpenDepartmentCases={(university,department,admissionType)=>navigate({tab:"search",studentUniversity:"",universitySelection:"",searchFocus:{university,department,admissionType},filters:emptyCaseFilters()})}/>} {tab==="dimension"&&<DimensionAnalysis rows={filtered}/>} {tab==="search"&&<CaseSearch rows={filtered} comparisonRows={cases} desk={compactCollege} profile={profile} favorites={favorites} onToggleFavorite={onToggleFavorite} onOpenSusiNavi={onOpenSusiNavi} onAddSupportPlan={onAddSupportPlan} onOpenSupportPlan={onOpenSupportPlan} focusUniversity={searchFocus.university||focusUniversity} focusDepartment={searchFocus.department||focusDepartment} focusAdmissionType={searchFocus.admissionType||focusAdmissionType} commonFilters={filters} onResetFilters={()=>setFilters(emptyCaseFilters())} onClearLinkedFocus={()=>{setSearchFocus({university:"",department:"",admissionType:""});onClearFocus?.()}}/>}</>;
   const newUi=isNewUi();
   const layout=newUi?caseLayout:"classic";
   const hero=<>{newUi&&<CaseHero cases={cases} filtered={filtered}/>}
     <div className={isNewUi()?"kdn-hide-new":undefined} style={styles.hero}><div><small>광덕고 상담 지원 자료</small><h2>2024–2026 광덕고 대입 결과</h2><p>과거 졸업생의 통합 지원 사례를 등급·지역·전형별로 분석합니다. 학생 수가 아니라 지원 사례 수입니다.</p></div><div style={styles.heroMeta}><b>{cases.length.toLocaleString()}</b><span>통합 지원 사례</span></div></div></>;
   const linkedSearch=newUi&&tab==="search"&&Boolean(searchFocus.university||focusUniversity);
   const switcher=newUi&&<CaseLayoutSwitch value={caseLayout} onChange={setCaseLayout}/>;
+  if(layout==="dashboard" && compactCollege){
+    const active=caseFilterLabels(filters);
+    return <div ref={caseRootRef} className="admission-case-ui kdn-case-layout-a ac-cases" style={styles.page}>
+      <style>{CSS}</style>
+      <div className="ac-heading no-print">
+        <h2>광덕고 대입 결과</h2><small>2024–2026</small>
+        {navBlock}
+        <label>보기 설정<select aria-label="보기 설정" value={caseLayout} onChange={event=>setCaseLayout(event.target.value)}>
+          {CASE_LAYOUTS.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select></label>
+      </div>
+      <div className="ac-navigation no-print">
+        <select className="ac-route" aria-label="대입 결과 메뉴" value={tab} onChange={event=>selectTab(event.target.value)}>
+          {[["home","대시보드"],...tabItems].map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select>
+        <nav aria-label="광덕고 대입 결과">
+          {[["home","대시보드"],...tabItems].map(([key,label])=><button key={key} type="button" data-kdn-bare aria-pressed={tab===key} onClick={()=>selectTab(key)}>{label}</button>)}
+        </nav>
+        <details className="ac-filter">
+          <summary><Filter size={15}/>{profile?.name?"학생·환산":"학생 연결"} · 공통 필터{active.length>0 && <b>{active.length}</b>}<ChevronDown size={14}/></summary>
+          <div>{studentBlock}{filterBlock}</div>
+        </details>
+      </div>
+      {active.length>0 && <div className="ac-active no-print"><b>필터 적용 {filtered.length.toLocaleString()} / 전체 {cases.length.toLocaleString()}건</b>
+        {active.map((item,i)=><span key={i}>{item}</span>)}<button type="button" onClick={()=>setFilters(emptyCaseFilters())}>필터 초기화</button></div>}
+      <div className="kdn-case-a-main">{contentBlock}</div>
+    </div>;
+  }
   if(layout==="dashboard")return <div ref={caseRootRef} className="admission-case-ui kdn-case-layout-a" style={styles.page}><style>{CSS}</style>
     {switcher}
     <div className="kdn-case-a-grid">
@@ -2068,10 +2125,10 @@ export function AdmissionCaseAnalytics({gdb,roster={},currentGrade="2",selectedS
     const conditionText=[...(filters.fields||[]),...(filters.admissionGroups||[]),...(filters.regions||[])].join(" · ")||"전체 사례";
     const steps=[["student","학생",profile?.name?`${profile.sid} ${profile.name} · 9환산 ${fmt(profile.converted)}`:"선택 안 함 (건너뛰기 가능)"],["filter","조건",`${conditionText} · ${filtered.length.toLocaleString()}건`],["pick","대학 고르기",profile?.name?"판정·50%컷으로 비교":"지원 많은 순으로 비교"],["detail","대학 상세",detailOpen?(studentUniversity||universitySelection):"대학을 먼저 고르세요"]];
     const goStep=key=>{if(key==="student"||key==="filter"){setWizardStep(key);return}if(key==="pick"){setWizardStep("result");navigate({tab:pickTab,studentUniversity:"",universitySelection:"",searchFocus:{university:"",department:"",admissionType:""}});return}if(detailOpen)setWizardStep("result")};
-    const guide={student:"상담할 학생을 고르면 성적과 비슷한 사례·지원 구간 판정이 함께 표시됩니다. 학생 없이 전체 자료만 볼 수도 있습니다.",filter:"필요한 조건만 고르세요. 아무것도 고르지 않으면 전체 사례로 분석합니다.",pick:"표에서 대학 한 곳을 고르면 4단계에서 모집단위·전형별 사례를 봅니다.",detail:"모집단위·전형별 사례와 합격자 내신을 확인하고, 관심 대학·수시 지원 구성에 담을 수 있습니다."}[current];
+    const guide={student:"상담할 학생을 고르면 성적과 비슷한 사례·지원 구간 판정이 함께 표시됩니다. 학생 없이 전체 사례를 볼 수도 있습니다.",filter:"필요한 조건만 고르세요. 아무것도 고르지 않으면 전체 사례로 분석합니다.",pick:"표에서 대학 한 곳을 고르면 4단계에서 모집단위·전형별 사례를 봅니다.",detail:"모집단위·전형별 사례와 합격자 내신을 확인하고, 관심 대학·수시 지원 구성에 담을 수 있습니다."}[current];
     return <div ref={caseRootRef} className="admission-case-ui kdn-case-layout-b" style={styles.page}><style>{CSS}</style>
-      <div className="kdn-case-b-top"><div><small>광덕고 대입 결과 · 2024–2026 지원 사례 {cases.length.toLocaleString()}건</small><h2>어떤 대학을 알아볼까요?</h2></div>{switcher}</div>
-      <StepTabs value={current} onChange={goStep} items={steps}/>
+      <div className="kdn-case-b-top"><div><small>2024–2026 지원 사례 {cases.length.toLocaleString()}건</small><h2>광덕고 대입 결과</h2></div>{switcher}</div>
+      <StepTabs value={current} onChange={goStep} items={steps} blocked={detailOpen ? [] : ["detail"]}/>
       <div className={`kdn-case-b-body${current==="pick"||current==="detail"?" is-wide":""}`}>
         <div className="kdn-case-b-main">
           {current==="student"&&<section className="kdn-case-b-step">{studentBlock}<div className="kdn-case-b-next"><button type="button" className="ghost" onClick={()=>setWizardStep("filter")}>학생 없이 건너뛰기</button><button type="button" onClick={()=>setWizardStep("filter")}>다음: 조건 정하기 ›</button></div></section>}

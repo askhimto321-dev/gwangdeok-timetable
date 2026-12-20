@@ -2,8 +2,9 @@ import React, { useState } from "react";
 import { ArrowUpRight, CalendarDays, ChevronRight, Inbox, Search, Pencil, BookOpen, CheckCheck, Users, FileCheck2, LayoutGrid, Megaphone, ClipboardList, Phone, ArrowLeftRight, CalendarPlus, MessagesSquare, GraduationCap } from "lucide-react";
 import "./lnSchoolHome.css";
 import { CampusScenes } from "./LightNewCampus.jsx";
-import { schoolDayState, cellText, fullSubject } from "./ZoneToday.jsx";
+import { schoolDayState, fullSubject } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
+import { schoolNoticeKind } from "./noticeOrder.js";
 import { homeDeadlines } from "./homeDeadlines.js";
 import { isExamEvent } from "./examPeriod.js";
 import { fireOverlay } from "./AppOverlays.jsx";
@@ -62,6 +63,10 @@ function progressDays(item) {
 }
 
 function AgendaList({ due, now }) {
+  if (!due.length) return <section className="ln-home-events">
+    <div className="ln-home-title"><h2>학사일정</h2><button type="button" onClick={calendar}><CalendarDays size={15}/> 달력 열기</button></div>
+    <p>45일 안에 예정된 학사일정이 없습니다.</p>
+  </section>;
   const [main,...rest]=due;
   const days = main?.days;
   const inProgress = main && days <= 0 && main.end > main.date;
@@ -72,9 +77,9 @@ function AgendaList({ due, now }) {
   const countdown = n => n<0 ? "진행 중" : n===0 ? "오늘" : "D-"+n;
   return <section className="ln-home-events">
     <div className="ln-home-title"><h2>다가오는 일정</h2><button type="button" onClick={calendar}><CalendarDays size={15}/> 달력 열기</button></div>
-    <button type="button" data-kdn-bare className="ln-home-lead" onClick={()=>main ? open(main) : calendar()}>
-      <DeskCalendar date={main ? new Date(main.date) : now}/>
-      {main ? <span className="ln-lead-info">
+    <button type="button" data-kdn-bare className="ln-home-lead" onClick={()=>open(main)}>
+      <DeskCalendar date={new Date(main.date)}/>
+      <span className="ln-lead-info">
         <span><b>{inProgress ? "진행 중" : countdown(days)}</b>{range(main)}</span>
         <strong>{main.title}</strong>
         {main.detail && <small>{main.detail}</small>}
@@ -83,7 +88,7 @@ function AgendaList({ due, now }) {
             <i key={i} style={{"--done": Math.max(0, Math.min(1, elapsed/span*Math.min(12,span)-i))*100+"%"}}/>)}</span>
           {span}일 중 {elapsed}일{main.priority && [0,6].includes(now.getDay()) ? " 진행" : "째"}
         </span>}
-      </span> : <span className="ln-lead-info"><strong>오늘은 {week[now.getDay()]}요일</strong><small>45일 안에 예정된 학사일정이 없습니다.</small></span>}
+      </span>
       <ArrowUpRight size={18} aria-hidden="true"/>
     </button>
     {rest.map((item,i)=><button type="button" data-kdn-bare className="ln-home-event" onClick={()=>open(item)} key={item.title+item.date+i}>
@@ -207,21 +212,42 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
   const state = schoolDayState(now);
   const weekday = state.kind==="weekend" ? "월" : week[now.getDay()];
   const lessons = tables[selected]?.[weekday] || [];
-  const course = no => cellText(lessons[no-1]);
-  const period = state.cur || state.next;
+  const course = no => {
+    const raw = String(lessons[no-1] || "").trim();
+    const move = raw.match(/^([A-Z])(?:\(\d+\))?_(.+)$/);
+    return raw ? fullSubject(move?.[2] || raw, names) + (move ? " · 이동 "+move[1] : "") : "수업 없음";
+  };
+  const period = selected && (state.cur || state.next);
   const status = state.cur ? "수업 중" : {before:"수업 전",lunch:"점심시간",break:"쉬는 시간",weekend:"주말",after:"방과 후"}[state.kind];
   const due = homeDeadlines({events,now,exam,openCalc:examZone.find(s=>s.key==="calc")?.onClick,openRecords:onOpenRecords,calendar});
   const route = key => shortcuts.find(s=>s.key===key);
   const clock = now.toLocaleTimeString("ko-KR",{hour12:false,hour:"2-digit",minute:"2-digit"});
+  const today = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const urgent = n => n.dueDate===today || (schoolNoticeKind(n)==="urgent" && (!n.dueDate || n.dueDate>today));
+  const visibleNotices = [...notices].sort((a,b)=>Number(urgent(b))-Number(urgent(a))).slice(0,3);
+  const priority = visibleNotices.some(urgent) || due.some(item=>item.priority || item.days <= 0);
+  const bulletin = <div className="ln-home-box ln-bulletin">
+        <AgendaList due={due} now={now}/>
+        <section className="ln-home-news">
+        {notices.length ? <>
+          <div className="ln-home-title"><h2>교직원 공지</h2></div>
+          {visibleNotices.map((n,i)=><details key={n.id||i}>
+            <summary>{n.title || "공지사항"}<ChevronRight size={16} aria-hidden="true"/></summary>
+            <div>{n.text || n.content || n.body || "알림함에서 자세한 내용을 확인하세요."}</div>
+          </details>)}
+        </> : <div className="ln-home-empty">
+          <Inbox size={20} aria-hidden="true"/><h2>교직원 공지</h2><p>등록된 공지가 없습니다.</p>
+        </div>}
+        </section>
+      </div>;
   return <main className="ln-school-home">
     <div className="ln-day-column">
       <header className="ln-home-hero">
         <CampusScenes/>
         <span>{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일{selected && "　·　"+grade+"학년 "+selected+"반"}</span>
         <h1>{period ? (state.cur ? "" : "다음 ") + period.no+"교시 "+course(period.no) : clock} <small>{status}</small></h1>
-        <span>{period ? period.from+" – "+period.to+"　·　"+state.left+"분 후 "+(state.cur?"종료":"시작") : state.kind==="weekend" ? "월요일 학급 시간표를 확인하세요." : "오늘 수업이 끝났습니다."}</span>
+        <span>{period ? period.from+" – "+period.to+"　·　"+state.left+"분 후 "+(state.cur?"종료":"시작") : !selected ? "학급 시간표 미등록" : state.kind==="weekend" ? "월요일 학급 시간표" : "오늘 수업 종료"}</span>
       </header>
-      {schoolDay.canSearch && <StudentLinks student={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}/>}
       <section className="ln-home-box ln-home-classes">
         <div className="ln-home-title"><h2>{selected ? (state.kind==="weekend" ? "월요일" : "오늘")+" 시간표" : "학급 시간표"}</h2>
           {selected && state.cur && state.next && <span className="ln-home-next">다음 {state.next.no}교시 · {state.next.start - now.getHours()*60 - now.getMinutes()}분 후</span>}
@@ -247,23 +273,12 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
         </table> : <p>표시할 학급 시간표가 없습니다.</p>}
       </section>
     </div>
-    <div className="ln-day-column ln-home-secondary" data-posts={notices.length>0 || undefined}>
-      <div className="ln-home-box ln-bulletin">
-        <AgendaList due={due} now={now}/>
-        <section className="ln-home-news">
-        {notices.length ? <>
-          <div className="ln-home-title"><h2>교직원 공지</h2></div>
-          {notices.slice(0,3).map((n,i)=><details key={n.id||i}>
-            <summary>{n.title || "공지사항"}<ChevronRight size={16} aria-hidden="true"/></summary>
-            <div>{n.text || n.content || n.body || "알림함에서 자세한 내용을 확인하세요."}</div>
-          </details>)}
-        </> : <div className="ln-home-empty">
-          <Inbox size={20} aria-hidden="true"/><h2>교직원 공지</h2><p>등록된 공지가 없습니다.</p>
-        </div>}
-        </section>
-      </div>
-      <aside ref={schoolDay.setHomeSlot} className="ln-home-dock no-print" aria-label="오늘 할 일과 바로가기"/>
+    <div className="ln-day-column ln-home-secondary" data-priority={priority || undefined} data-posts={notices.length>0 || undefined}>
+      {priority && bulletin}
+      {schoolDay.canSearch && <StudentLinks student={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}/>}
       <HomeLinks schoolDay={schoolDay} shortcuts={shortcuts} exam={exam} examZone={examZone}/>
+      <aside ref={schoolDay.setHomeSlot} className="ln-home-dock no-print" aria-label="오늘 할 일과 바로가기"/>
+      {!priority && bulletin}
     </div>
   </main>;
 }

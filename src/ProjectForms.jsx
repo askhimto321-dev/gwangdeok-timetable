@@ -29,7 +29,6 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const report = field==="actual";
   const {members=[],plan=[],year} = project;
   const research = project.type==="research";
-  const example = research ? "환기 전후 이산화탄소 농도 비교" : "책 빌리는 순서를 그림으로 정리";
   const copyHint = "시간·장소·활동 내용을 복사합니다. 날짜"+(report ? "와 불참 학생은" : "는")+" 다시 선택하세요.";
   const slots = project[field] || [];
   const [showRules,setShowRules]=useState(false);
@@ -208,9 +207,9 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
                 <input type="time" {...props("end","종료")} /></label>
               <span className="vpf-duration">{slotMinutes(s)>0 ? duration(slotMinutes(s)) : "—"}</span>
               <label className="vpf-place"><span className="vpf-mobile">장소</span>
-                <input {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : research ? "예) 교실" : "예) 도서관"}/></label>
+                <input {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : "장소 입력"}/></label>
               <label className="vpf-content"><span className="vpf-mobile">활동 내용</span>
-                <textarea rows={1} {...props("content","활동 내용")} maxLength={1500} placeholder={readOnly ? "미작성" : "예) "+example}/></label>
+                <textarea rows={1} {...props("content","활동 내용")} maxLength={1500} placeholder={readOnly ? "미작성" : "활동 내용 입력"}/></label>
               {report && <button data-kdn-bare type="button" className="vp-btn small vpf-attendance" data-partial={absent.length>0} aria-controls={expanded ? panel : undefined} aria-expanded={expanded}
                 aria-label={n+" 참여 인원 "+(members.length-absent.length)+"명, 불참자 "+(readOnly ? "보기" : "선택")}
                 onClick={()=>setAttendance(expanded ? null : i)}>

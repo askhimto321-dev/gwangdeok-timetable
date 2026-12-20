@@ -57,3 +57,20 @@ export function semesterStartsFromEvents(events = []) {
   });
   return starts;
 }
+
+// 파일을 연 시점에는 편집 중인 목록만 합친다. 날짜 미입력 행과 기존 일정의 식별자를 유지한다.
+export function mergeCalendarDraft(current, incoming) {
+  const key = row => row.date + "|" + String(row.label || "").trim();
+  const fresh = new Set(incoming.map(key));
+  const kept = current.filter(row => !row.date || !fresh.has(key(row)));
+  const known = new Map(current.map(row => [key(row), row.id]));
+  const used = new Set(kept.map(row => row.id));
+  const next = incoming.map(row => {
+    const base = known.get(key(row)) || row.id;
+    let id = base;
+    for (let suffix = 1; used.has(id); suffix++) id = base + "-" + suffix;
+    used.add(id);
+    return { ...row, id };
+  });
+  return [...kept, ...next].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+}

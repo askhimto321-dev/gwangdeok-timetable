@@ -98,3 +98,20 @@ html[data-kd-theme="light-new"] [data-ln-toast] button {color:white!important;te
 html[data-kd-theme="light-new"] .ln-sheet .ln-alert button+button{margin-left:6px}
 html[data-kd-theme="light-new"] .ln-sheet[data-kind=update] .ln-close{background:#102f3de3}
 @media (max-width:500px){html[data-kd-theme="light-new"] .ln-sheet[data-kind=update] header{background-position:34% center}}
+
+/* 작은 화면에 미확인 공지가 추가되면 오른쪽 메뉴가 잘리지 않게 홈 로고부터 줄인다. */
+@media(max-width:560px) {
+  html:root[data-kd-theme="light-new"] body .kdn-app[data-kd-sec]>.kdn-top-nav .kdn-nav-inner:has(.ln-alert-btn) {
+    column-gap:6px!important;
+    @container (max-width:455px) {
+      & .kdn-brand-home .ln-mark {display:none!important}
+    }
+    @container (max-width:360px) {
+      & .kdn-brand-home .ln-mark {display:block!important}
+      & .kdn-brand-home>span:last-child {display:none!important}
+    }
+    @container (max-width:296px) {
+      & .kdn-nav-actions {gap:2px!important}
+    }
+  }
+}

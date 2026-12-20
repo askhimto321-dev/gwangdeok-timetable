@@ -2183,8 +2183,17 @@ function EmptyData({ isAdmin }) {
   );
 }
 
+// null은 조회에 성공한 빈 반영본이다. 조회 전이나 실패한 경우만 공용 자료 교체를 막는다.
+function schoolLoadIssue(data, failed) {
+  if (failed) return "학교 반영본을 다시 조회한 뒤 반영하세요.";
+  return data === undefined ? "학교 반영본을 조회하고 있습니다." : "";
+}
+
 export function SusiNaviBetaAdmin({ showToast }) {
-  const [schoolData, setSchoolData] = useState(null);
+  const [schoolData, setSchoolData] = useState(undefined);
+  const [schoolLoadError, setSchoolLoadError] = useState(false);
+  const [schoolAttempt, setSchoolAttempt] = useState(0);
+  const applyBlock = schoolLoadIssue(schoolData, schoolLoadError);
   const [draft, setDraft] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -2196,7 +2205,18 @@ export function SusiNaviBetaAdmin({ showToast }) {
   const recommendedInputRef = useRef(null);
 
   useEffect(() => {
-    loadBetaData().then(setSchoolData).catch(() => setSchoolData(null));
+    let active = true;
+    loadBetaData(schoolAttempt > 0)
+      .then(value => { if (active) setSchoolData(value ?? null); })
+      .catch(() => { if (active) setSchoolLoadError(true); });
+    return () => { active = false; };
+  }, [schoolAttempt]);
+  const retrySchool = () => {
+    setSchoolData(undefined);
+    setSchoolLoadError(false);
+    setSchoolAttempt(attempt => attempt + 1);
+  };
+  useEffect(() => {
     loadRecommendedSubjectData().then(setRecommendedData).catch(() => setRecommendedData(null));
   }, []);
 
@@ -2215,6 +2235,7 @@ export function SusiNaviBetaAdmin({ showToast }) {
     }
   };
   const saveSchool = async () => {
+    if (applyBlock) return showToast?.(applyBlock, "warning");
     if (!draft) return showToast?.("먼저 파일을 분석해주세요.", "warning");
     setBusy(true);
     setStatus("학교 공용 자료에 저장하는 중입니다.");
@@ -2223,6 +2244,7 @@ export function SusiNaviBetaAdmin({ showToast }) {
       if (!result?.ok) throw new Error(result?.error || "저장 실패");
       const saved = { ...draft, source: { ...draft.source, savedAt: new Date().toISOString() } };
       updateBetaCache(saved);
+      setSchoolLoadError(false);
       setSchoolData(saved);
       showToast?.("수시NAVI Beta 자료를 학교 공용 자료에 반영했습니다.", "success");
     } catch (error) {
@@ -2238,6 +2260,7 @@ export function SusiNaviBetaAdmin({ showToast }) {
       const result = await writeStorage(STORAGE_KEY, null);
       if (!result?.ok) throw new Error(result?.error || "초기화 실패");
       updateBetaCache(null);
+      setSchoolLoadError(false);
       setSchoolData(null);
       setDraft(null);
       showToast?.("수시NAVI Beta 자료를 초기화했습니다.", "success");
@@ -2303,15 +2326,15 @@ export function SusiNaviBetaAdmin({ showToast }) {
         {schoolData && <button type="button" style={ui.dangerGhost} onClick={clearSchool} disabled={busy}><X size={14} /> 공용 자료 초기화</button>}
       </div>
       <div className="susi-beta-compare-grid" style={ui.compareGrid}>
-        <DataSummary title="학교 반영본" tone="school" data={schoolData} />
-        <DataSummary title="현재 업로드 미리보기" tone="draft" data={draft} />
+        <DataSummary title="학교 반영본" tone="school" data={schoolData} failed={schoolLoadError} onRetry={retrySchool} />
+        <DataSummary title="새 파일" tone="draft" data={draft} file={file} />
       </div>
       <div className="susi-beta-upload-panel" style={ui.uploadPanel}>
         <input ref={inputRef} type="file" accept=".xlsx,.xlsm" style={{ display: "none" }} onChange={event => { setFile(event.target.files?.[0] || null); setDraft(null); }} />
         <button type="button" style={ui.secondaryBtn} onClick={() => inputRef.current?.click()} disabled={busy}><FileSpreadsheet size={15} /> 파일 선택</button>
         <div style={ui.fileName}>{file ? <><b>{file.name}</b><span>{humanBytes(file.size)}</span></> : <span>경기도교육청 수시NAVI 교사용 XLSX 파일을 선택하세요.</span>}</div>
         <button type="button" style={ui.secondaryBtn} onClick={parseFile} disabled={!file || busy}>{busy ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />} 파일 분석</button>
-        <button type="button" style={ui.primaryBtn} onClick={saveSchool} disabled={!draft || busy}><Upload size={15} /> 학교 자료에 반영</button>
+        <button type="button" style={ui.primaryBtn} onClick={saveSchool} disabled={!draft || busy || !!applyBlock} title={applyBlock || undefined}><Upload size={15} /> 학교 자료에 반영</button>
       </div>
       {status && <div style={ui.statusLine}>{busy && <Loader2 size={13} className="spin" />}{status}</div>}
       <div style={ui.notice}><AlertTriangle size={15} /><span>원본 엑셀 전체를 저장하지 않고, Beta 검색에 필요한 대학·모집단위·입시결과·수능최저·통계 변환·합격사례 분포·2028 변화·교과반영·일정 자료만 추출해 저장합니다.</span></div>
@@ -2383,12 +2406,21 @@ function NaviCutAuditPanel({ data, label }) {
   </div>;
 }
 
-function DataSummary({ title, tone, data }) {
+function DataSummary({ title, tone, data, file, failed, onRetry }) {
   const school = tone === "school";
+  const state = school
+    ? data ? "반영 완료" : failed ? "조회 실패" : data === undefined ? "조회 중" : "없음"
+    : data ? "분석 완료" : file ? "미분석" : "미선택";
   return (
     <article style={{ ...ui.summaryCard, ...(school ? ui.summarySchool : ui.summaryDraft) }}>
-      <div style={ui.summaryTop}><div style={ui.summaryHeading}><span style={ui.summaryEyebrow}>{school ? "학교 공용 자료" : "업로드 확인 자료"}</span><b style={ui.summaryTitle}>{title}</b><span style={ui.summaryDescription}>{school ? "교사들이 실제 조회하는 최종 자료입니다." : "학교 반영 전 구조와 건수를 확인합니다."}</span></div><span style={{ ...ui.statePill, ...(school ? ui.stateSchool : ui.stateDraft) }}>{data ? (school ? "반영 완료" : "분석 완료") : "자료 없음"}</span></div>
-      {data ? <>
+      <div style={ui.summaryTop}>
+        <b style={ui.summaryTitle}>{title}</b>
+        <span role="status" style={{ ...ui.statePill, ...(school ? ui.stateSchool : ui.stateDraft) }}>{state}</span>
+      </div>
+      {school && failed && <button type="button" style={{...ui.secondaryBtn, justifySelf:"start"}} onClick={onRetry}>
+        <RefreshCw size={15} /> 학교 반영본 다시 조회
+      </button>}
+      {data && <>
         <div style={ui.statGrid}>
           <MiniStat label="대학" value={data.stats?.universities} />
           <MiniStat label="모집단위" value={data.stats?.records} />
@@ -2400,7 +2432,7 @@ function DataSummary({ title, tone, data }) {
           <MiniStat label="전형일정" value={data.stats?.schedules} />
         </div>
         <div style={ui.sourceMeta}><b>{data.source?.fileName}</b><span>자료 기준 {data.source?.sourceDate || "확인 필요"} · {school ? `반영 ${formatDate(data.source?.savedAt || data.source?.parsedAt)}` : `분석 ${formatDate(data.source?.parsedAt)}`}</span></div>
-      </> : <div style={ui.summaryEmpty}>등록된 자료가 없습니다.</div>}
+      </>}
     </article>
   );
 }
@@ -3081,7 +3113,7 @@ export default function SusiNaviBetaView({
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const resultUpdating = query !== deferredQuery || grade5 !== deferredGrade5;
   const canPrintResult = !!data && !loading && !viewPending && !resultUpdating && visible.length > 0;
-  const resultPrintTitle = resultUpdating || viewPending ? "검색 결과를 확인하고 있습니다." : !visible.length ? "인쇄할 모집단위가 없습니다." : `현재 페이지 ${visible.length}건 인쇄·PDF 저장`;
+  const resultPrintTitle = resultUpdating || viewPending ? "검색 결과를 확인하고 있습니다." : !visible.length ? "인쇄할 모집단위가 없습니다." : `현재 페이지 ${visible.length}건 인쇄·PDF 저장 (최대 ${PAGE_SIZE}개 모집단위)`;
   const resultInput = useRef(null);
   const clearResultQuery = () => {
     setQuery("");
@@ -3158,7 +3190,7 @@ export default function SusiNaviBetaView({
 
       {!data && viewTab !== "workspace" ? <><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={supportPlan.length}/><EmptyData isAdmin={isAdmin} /></> : <>
         <div className="susi-beta-view-toolbar" style={ui.viewToolbar}>
-          <div className="susi-beta-view-tabs" style={ui.viewTabs} role="tablist" aria-label="수시NAVI 화면 구분">
+          <div className="susi-beta-view-tabs ac-steps" style={ui.viewTabs} role="tablist" aria-label="수시NAVI 화면 구분">
             <button type="button" role="tab" aria-selected={viewTab === "search"} onClick={() => navigateViewTab("search")} style={{ ...ui.viewTab, ...(viewTab === "search" ? ui.viewTabActive : {}) }}><span>1</span><b>기준 설정</b><small>환산·검색 조건</small></button>
             <button type="button" role="tab" aria-selected={viewTab === "results"} onClick={() => navigateViewTab("results")} style={{ ...ui.viewTab, ...(viewTab === "results" ? ui.viewTabActive : {}) }}><span>2</span><b>대학 상세</b><small>{resultUpdating ? "검색 중…" : `${filtered.length.toLocaleString()}개 모집단위`}</small></button>
             <button type="button" role="tab" aria-selected={viewTab === "connection"} onClick={() => navigateViewTab("connection")} style={{ ...ui.viewTab, ...(viewTab === "connection" ? ui.viewTabActive : {}) }}><span>3</span><b>지원 연결</b><small>유사 대학 탐색</small></button>
@@ -3168,12 +3200,12 @@ export default function SusiNaviBetaView({
             <span className="kdn-hide-new" style={ui.cutoffStatusChip}><small>현재 지원 판정 기준</small><b>{cutoffBasis}%컷</b></span>
             <button type="button" className={viewTab === "results" ? "" : "kdn-hide-new"}
               style={canPrintResult ? ui.printButton : { ...ui.printButton, opacity: 0.5, cursor: "not-allowed" }}
-              title={resultPrintTitle} aria-label="대학 상세 인쇄·PDF" disabled={!canPrintResult}
+              title={resultPrintTitle} aria-label="현재 페이지 인쇄·PDF" disabled={!canPrintResult}
               onClick={() => {
                 if (!canPrintResult) return;
                 triggerSectionPrint("kd-print-target-result");
                 if (viewTab !== "results") navigateViewTab("results", { replace: true });
-              }}><Printer size={16}/>대학 상세 인쇄·PDF</button>
+              }}><Printer size={16}/>현재 페이지 인쇄·PDF <small>최대 {PAGE_SIZE}개</small></button>
           </div>
         </div>
 
@@ -3187,7 +3219,7 @@ export default function SusiNaviBetaView({
 
         {viewTab === "search" && <div className="susi-beta-tab-panel" style={ui.tabPanel}>
           <div className="susi-beta-criteria-guide kdn-hide-new" style={ui.tabGuide}><b>1단계 · 기준 설정</b><span><strong>학생의 5등급 내신을 9등급 기준으로 환산</strong>하고, 대학·지역·계열·전형 조건을 설정합니다.<br/><em>다음 단계에서 대학 상세 결과를 먼저 확인한 뒤 지원 연결 탐색으로 이어집니다.</em></span></div>
-          {isNewUi() && searchStep === 2 && <div className="kdn-search-steps kdn-substeps" role="tablist" aria-label="기준 설정 단계">
+          {isNewUi() && searchStep === 2 && <div className="kdn-search-steps kdn-substeps ac-steps" role="tablist" aria-label="기준 설정 단계">
             {[[1, "환산 기준", `${conversion?.value != null ? Number(conversion.value).toFixed(2) : "-"} · ${conversionMethodLabel(conversionMethod, conversionGroup, true)}`], [2, "대학·모집단위 검색", `${filtered.length.toLocaleString()}건`]].map(([step, label, note]) => (
               <button key={step} type="button" role="tab" aria-selected={searchStep === step} onClick={() => setSearchStep(step)} className={searchStep === step ? "is-active" : ""}>
                 <span>{step}</span><b>{label}</b><small>{note}</small>
@@ -4491,7 +4523,7 @@ function PrintResultSheet({ rows = [], page, total, conversionMethod, conversion
     <header><div><h1>2027 수시NAVI Beta 검색 결과</h1><p>2027 모집단위 · 2026 입시결과 연결 자료</p></div><div><b>현재 페이지 {page}</b><span>전체 검색 결과 {Number(total || 0).toLocaleString()}건</span></div></header>
     <div className="print-criteria"><span>학생 9등급 환산 <b>{validGrade(convertedGrade) != null ? Number(convertedGrade).toFixed(2) : "-"}</b></span><span>환산 <b>{conversionMethodLabel(conversionMethod, conversionGroup)}</b></span><span>판정 <b>{cutoffBasis}%컷</b></span>{criteria.map(label => <span key={label}>{label}</span>)}</div>
     <table><thead><tr><th>대학</th><th>2027 모집단위</th><th>지역·계열</th><th>교과전형</th><th>종합전형</th><th>정시 참고</th><th>수능최저 · 자료연도 확인</th></tr></thead><tbody>{rows.map(({ row, minimums, minimumEvaluations = [] }, index) => <tr key={`${row[3]}-${row[5]}-${index}`}><td><b>{row[3]}</b></td><td>{row[5]}</td><td>{[row[1], row[6]].filter(Boolean).join(" · ")}</td><td>{printAdmissionSummary(row[7], cutoffBasis)}</td><td>{printAdmissionSummary(row[8], cutoffBasis)}</td><td>{row[9] ? `${row[9][0] || "일반"} · 70% ${row[9][2] ?? "-"}` : "-"}</td><td>{minimums?.slice(0, 2).map((item, i) => `${minimumEvaluations[i]?.year || "연도 확인"} ${item[3] || item[2] || "전형"}: ${minimumEvaluations[i]?.ruleText || item[8] || "확인"}`).join(" / ") || "-"}</td></tr>)}</tbody></table>
-    <footer>※ 대학 공식 모집요강을 반드시 최종 확인하세요. 대학 상세 인쇄·PDF에는 현재 페이지의 모집단위가 최대 12개까지 표시됩니다.</footer>
+    <footer>※ 대학 공식 모집요강을 반드시 최종 확인하세요. 현재 페이지에서 최대 12개 모집단위를 인쇄합니다.</footer>
   </section>;
 }
 
@@ -5253,8 +5285,6 @@ const ui = {
   summarySchool: { background: "#f3faf6", borderColor: "#c9dfd1" },
   summaryDraft: { background: "#f5f8ff", borderColor: "#ccd8ec" },
   summaryTop: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" },
-  summaryHeading: { display: "grid", gap: 3, minWidth: 0 },
-  summaryEyebrow: { fontSize: 10.5, color: "#778398", fontWeight: 850 },
   summaryTitle: { fontSize: 15.5, lineHeight: 1.25, color: "#29374c", letterSpacing: "-.015em" },
   summaryDescription: { fontSize: 12, lineHeight: 1.5, color: "#738094" },
   statePill: { padding: "4px 8px", borderRadius: 999, fontSize: 10.5, fontWeight: 900 },
@@ -5265,7 +5295,6 @@ const ui = {
   miniStatLabel: { fontSize: 10.5, color: "#718095", fontWeight: 800 },
   miniStatValue: { fontSize: 19, lineHeight: 1.1, color: "#243d64", fontWeight: 900 },
   sourceMeta: { display: "grid", gap: 4, paddingTop: 2, fontSize: 12, lineHeight: 1.5, color: "#6f7888", minWidth: 0 },
-  summaryEmpty: { padding: 22, textAlign: "center", color: "#9299a6", fontSize: 12 },
   uploadPanel: { display: "grid", gridTemplateColumns: "auto 1fr auto auto", gap: 9, alignItems: "center", padding: 12, borderRadius: 13, border: "1px solid #e2e6ee", background: "#f7f8fb" },
   fileName: { minWidth: 0, display: "grid", gap: 2, fontSize: 12, color: "#737c8c", overflow: "hidden" },
   statusLine: { display: "flex", alignItems: "center", gap: 7, padding: "8px 10px", borderRadius: 9, background: "#f1f3f7", color: "#667085", fontSize: 11.5 },

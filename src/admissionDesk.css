@@ -1,0 +1,189 @@
+/* 라이트 업무용 화면에서만 적용. 기존 명단과 전용 인쇄 표는 그대로 둔다. */
+@media screen {
+  .kdn-app:not(:has(#kdn-student-search)) .cw-summary .ln-summary-line button.ac-switch[data-kdn-bare] {display:none!important}
+  html:root[data-kd-theme="light-new"] body .kdn-app {
+    & .ln-compare[data-panel][data-empty] {
+      grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
+      & .ac-compare-tip {color:#435f68;font-size:15px}
+      &>section:first-child>div:first-child>div>div:last-child {display:none}
+      &>section:first-child>div:nth-child(2) {
+        align-items:center;grid-template-columns:minmax(0,520px) auto;justify-content:start;
+        @media(max-width:800px) {grid-template-columns:minmax(0,1fr)}
+      }
+    }
+    & .cw-summary .ln-summary-line button.ac-switch[data-kdn-bare] {
+      margin-left:7px;align-self:center;white-space:nowrap;min-height:32px;padding:5px 8px!important
+    }
+    & .ac-steps[role="tablist"] {
+      display:grid!important;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))!important;
+      gap:0 10px!important;min-width:0;border:0!important;border-bottom:1px solid #c7d7d7!important;
+      padding:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;
+      &>button[role="tab"] {
+        display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+        flex-wrap:wrap;min-width:0!important;min-height:45px!important;padding:6px 5px!important;
+        color:#526775!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+        &>span {display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 23px;width:23px!important;height:23px!important;border-radius:50%!important;color:#425c67!important;background:#e4ecef!important;border:0!important;font:700 13px Arial,sans-serif!important}
+        &>b {color:inherit!important;line-height:1.34!important;font-size:15px!important;white-space:normal!important;word-break:keep-all!important}
+        &:not(:disabled):hover {background:#edf7f3!important;color:#005e50!important}
+        &[aria-selected=true] {
+          color:#006956!important;background:transparent!important;box-shadow:inset 0 -3px #006956!important;
+          &>span {background:#006956!important;color:white!important}
+          &>b {font-weight:770!important}
+        }
+        &:disabled {cursor:not-allowed;opacity:.66}
+        &:focus-visible {outline-offset:-3px}
+      }
+      &.kdn-substeps:not(.kdn-report-pages)>button>small {flex-basis:100%;text-align:center;white-space:normal;color:#546873!important}
+    }
+    & .susi-beta-view-toolbar:has(.ac-steps) {padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;align-items:center}
+    & .ac-steps.susi-beta-view-tabs {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+    & .kd-consultation-ui[data-ln-layout="workbench"] {
+      & .ac-desk-tools,& .ac-desk-tools>div {display:contents!important}
+      & .ac-desk-tools>button {display:none!important}
+      & .ac-survey-actions summary {
+        min-height:34px;box-sizing:border-box;font-size:14px;font-weight:680;cursor:pointer;padding:6px 10px;
+        background:white;border:1px solid var(--cw-control);border-radius:7px;color:var(--cw-ink)
+      }
+      & .ac-survey-actions[open] {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+      & .ac-survey-actions>div {display:flex;gap:6px;flex-wrap:wrap}
+      & .ac-notes {
+        display:grid;grid-template-columns:minmax(0,1fr) minmax(288px,29%);gap:16px;align-items:start;
+        & .v7-compose {padding:21px;gap:15px;grid-template-rows:auto auto minmax(290px,auto) auto auto}
+        & .v7-compose:has(.v7-roster) {grid-template-rows:auto auto auto minmax(290px,auto) auto auto}
+        & .v7-roster {grid-template-columns:1fr auto;grid-template-rows:auto auto auto}
+        & .v7-roster-list {grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;max-height:180px;overflow:auto}
+        & .v7-roster>.v7-between:last-child {grid-column:1/-1}
+        & .v7-history {grid-column:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:start}
+        & .v7-history>.kd-survey-none:first-child {background:white!important;color:#526775;border-color:#cbd8df}
+        & .v7-history .kd-survey {display:grid!important;order:initial;grid-template-columns:minmax(0,1fr);min-width:0}
+        & .kd-survey-grid:not([hidden]) {grid-template-columns:minmax(0,1fr)!important;max-height:340px;overflow:auto}
+        & .kd-survey-head .kd-survey-links {margin:0}
+        & .kd-survey-head b {font-size:16px!important}
+        & .kd-survey-tabs {display:flex;flex-wrap:wrap;overflow:visible}
+        & .v7-history aside:last-child button {border:0;color:#006956}
+        & button.v7-save {padding-inline:16px;min-height:38px}
+        & button.v7-save:disabled {background:#edf2f2!important;color:#4f6672!important;border:1px solid #d8e1e2!important;opacity:1}
+      }
+    }
+    & .ac-cases.admission-case-ui {
+      gap:8px!important;grid-template-columns:minmax(0,1fr);
+      & .ac-heading {display:flex;align-items:center;gap:11px;min-width:0;flex-wrap:wrap}
+      & .ac-heading h2 {margin:0;font-size:23px!important;color:#183442;font-weight:750}
+      & .ac-heading small {color:#566d79;font-size:13px}
+      & .ac-heading label {display:flex;align-items:center;gap:9px;margin-left:auto;font-size:13px;color:#546771}
+      & .admission-internal-nav {margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+      & .admission-internal-nav>div>span {display:none}
+      & .ac-navigation {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;border-bottom:1px solid #cbd8df;align-items:center}
+      & .ac-navigation>nav {display:flex;gap:clamp(12px,1.8vw,29px);flex-wrap:wrap;align-items:center}
+      & .ac-navigation>nav>button[data-kdn-bare] {
+        min-height:42px;padding:0 2px;font:inherit;color:#4c6676;font-size:15px;font-weight:620;border:0;background:none;cursor:pointer;
+        &[aria-pressed="true"] {color:#006956;box-shadow:inset 0 -3px #006956;font-weight:750}
+        &:hover {background:#eaf6ef}
+      }
+      & .ac-filter {display:contents}
+      & .ac-filter::details-content {grid-column:1/-1}
+      & .ac-filter summary {display:flex;align-items:center;gap:6px;min-height:35px;color:#005e4b;font-size:14px;font-weight:680;cursor:pointer}
+      & .ac-filter summary::-webkit-details-marker {display:none}
+      & .ac-filter[open] summary svg:last-child {transform:rotate(180deg)}
+      & .ac-filter>div {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 0}
+      & .ac-active {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#415d69}
+      & .ac-active span {background:#deeee9;padding:4px 7px;border-radius:5px;color:#005747}
+    }
+    & .ac-route,& .ac-tools .ac-options {display:none}
+    & :is(.ac-tools,.ac-heading) select,& .ac-route {
+      border:1px solid #bdced5!important;background-color:#fff!important;color:#234451!important;
+      height:36px!important;min-height:0!important;width:auto!important;max-width:100%;box-sizing:border-box;
+      font-size:14px!important;border-radius:6px!important;padding:4px 25px 4px 9px!important
+    }
+    & .ac-tools {
+      display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:4px 0 6px;
+      & .admission-search-shell {display:flex!important;gap:6px;align-items:center;flex:1 1 270px;min-width:0!important;
+        margin:0!important;min-height:36px!important;padding:0 9px!important;border:1px solid #c6d3d8!important;border-radius:6px!important;background:white!important}
+      & .admission-search-shell:focus-within {border-color:#006956!important}
+      & .admission-search-shell input {font-size:14px!important;width:100%!important;flex:1;min-width:0!important;height:34px!important;padding:0!important;border:0!important;box-shadow:none!important}
+      & .admission-search-count {color:#006956;font-weight:700;white-space:nowrap}
+      & .ac-paper {display:flex;gap:6px;align-items:center}
+      & .ac-paper button {display:flex;align-items:center;gap:6px;font:inherit;font-size:14px;font-weight:700;color:#1a3b45;background:#fff;border:1px solid #bfd0d6;border-radius:6px;min-height:36px;padding:4px 10px;cursor:pointer}
+      & .ac-paper button:disabled {opacity:.6;cursor:default}
+    }
+    & .admission-case-ui .ac-results.kdn-cs-table.is-compact {
+      width:100%;min-width:930px;font-variant-numeric:tabular-nums;
+      & th {padding:9px 4px!important;white-space:nowrap!important;font-size:14px!important}
+      & th:nth-child(5) {background:#dbf3ea!important;color:#07564c!important}
+      & th:nth-child(7) {background:#e3effb!important;color:#214f7a!important}
+      & tbody tr td {font-size:14px!important;padding:5px 4px!important;height:51px;line-height:1.35!important}
+      & tbody tr :is(td.ud,td.tp,td.ac-major,td.rs) {overflow:visible!important;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
+      & tbody tr td .m {display:block!important;margin:2px 0 0!important;font-size:12px!important}
+      & td.ac-major {font-weight:650;color:#243e4e}
+      & td.act button.kdn-cs-btn {min-height:32px;padding-inline:7px}
+    }
+    @media (max-width:1100px) {
+      & .ac-steps[role=tablist]>button[role=tab] {gap:4px!important}
+      & .ac-steps[role=tablist]>button[role=tab]>b {font-size:14px!important}
+      & .kd-consultation-ui[data-ln-layout="workbench"] .ac-notes {grid-template-columns:minmax(0,1fr)}
+      & .ac-cases.admission-case-ui .ac-navigation {grid-template-columns:minmax(0,1fr)}
+      & .ac-cases.admission-case-ui .ac-filter summary {justify-self:start}
+    }
+    @media (max-width:740px) {
+      & .ac-steps[role=tablist] {gap:0 4px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      & .susi-beta-view-toolbar:has(.ac-steps) {
+        display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+        & .susi-beta-view-actions button[aria-label] {width:auto!important;font-size:14px!important;gap:5px!important;padding:6px 10px!important}
+      }
+      & .kd-consultation-ui[data-ln-layout="workbench"] .kd-consult-action.is-print {flex:0 1 auto!important;width:auto!important;min-width:0!important}
+      & .ac-steps.susi-beta-view-tabs[role=tablist] {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+      & .ac-steps.susi-beta-view-tabs[role=tablist]>button[role=tab] {flex-direction:column;padding-inline:1px!important}
+      & .ac-steps.susi-beta-view-tabs[role=tablist]>button[role=tab]>b {font-size:13px!important;word-break:normal!important}
+      & .ac-steps[role=tablist]>button[role=tab]>span {flex-basis:20px;height:20px!important;width:20px!important;font-size:12px!important}
+      & .ac-cases.admission-case-ui {
+        & .ac-heading h2,& .ac-heading small,& .ac-navigation>nav {display:none}
+        & .ac-heading {gap:6px}
+        & .ac-navigation {grid-template-columns:minmax(0,1fr) auto;gap:6px;padding-bottom:6px}
+        & .ac-navigation .ac-route {display:block;color:#006956!important;font-weight:700;max-width:100%!important}
+        & .ac-filter summary {font-size:13px;gap:3px}
+      }
+      & .ac-tools {
+        display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+        & .admission-search-shell {grid-column:1/-1;grid-row:1;margin-right:99px!important}
+        & .admission-search-shell input {font-size:13px!important}
+        & .admission-search-count {font-size:12px}
+        & .ac-paper {grid-column:1/-1}
+        & .ac-options {
+          display:flex;align-items:center;justify-self:end;gap:4px;grid-column:2;grid-row:1;
+          background:#ebf5f2;color:#006956;border:0;min-height:36px;cursor:pointer;font:inherit;font-size:14px;font-weight:680;border-radius:6px;padding:6px 8px;
+          &[aria-expanded=false]~:is(select,.ac-paper) {display:none!important}
+          &[aria-expanded=true] svg {transform:rotate(180deg)}
+        }
+      }
+      & .admission-case-ui .kdn-case-table-wrap:has(.ac-results) {overflow:visible!important;border:0!important}
+      & .admission-case-ui .ac-results.kdn-cs-table.is-compact {
+        &, & tbody {display:block!important;width:100%!important;min-width:0!important}
+        & colgroup {display:none}
+        & thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+        & tbody tr {
+          display:grid!important;grid-template-columns:35px minmax(0,1.1fr) minmax(0,1fr);
+          grid-template-areas:'fav uni result' 'fav unit result' 'type type grade' 'act act points';
+          align-items:center;padding:9px 6px;gap:1px 6px;border-bottom:1px solid #b8cdd4;background:white!important;
+          & td {
+            height:auto!important;width:auto!important;min-width:0!important;max-width:none!important;text-align:left!important;
+            padding:2px 0!important;position:static!important;border:0!important;background:transparent!important;
+            &.fv {grid-area:fav;text-align:center!important}
+            &.ud {grid-area:uni}
+            &.ud .u {font-size:16px!important;white-space:normal!important}
+            &.ac-major {grid-area:unit}
+            &.tp {grid-area:type}
+            &.tp .m {display:inline-block!important;margin-left:4px!important}
+            &.rs {grid-area:result;text-align:right!important}
+            &.gr {grid-area:grade;text-align:right!important}
+            &.sub2 {grid-area:points;text-align:right!important}
+            &.gr::before,&.sub2::before {font-size:12px;color:#536d78;margin-right:4px}
+            &.gr::before {content:"전교과"}
+            &.sub2::before {content:"환산 / 수능"}
+            &.act {grid-area:act}
+          }
+        }
+      }
+      & .kd-consultation-ui[data-ln-layout="workbench"] .ac-notes .v7-compose {padding:12px;gap:10px}
+    }
+  }
+}
