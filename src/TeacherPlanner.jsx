@@ -1,3 +1,4 @@
+import { markAssigned, saveAssignment, cancelAssignment } from "./plannerEdit.js";
 import { NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '내 일정': 학교 학사일정 위에 내 일정을 적고, 미리 알림을 받습니다.
@@ -9,7 +10,7 @@ import { getUiMode } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Printer, Bell, BellRing, Check, ChevronLeft, ChevronRight, Plus, Trash2, X, CalendarDays, Loader2, Link2, Paperclip, Star, Send, Download, List, Repeat, ExternalLink, ChevronDown, ChevronUp, Users } from "lucide-react";
-import { readStorage, updateStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
+import { readStorage, updateStorage, watchStorage, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import DetailHero from "./DetailHero.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
@@ -21,10 +22,19 @@ const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const SHARED_COLOR = "#7c3aed";
 
 // 내 일정 + 받은 일정을 함께 불러옵니다. 다른 화면(오늘 할 일 창)에서 고치면 'kd-planner-changed'로 서로 새로 읽습니다.
-export function usePlannerData(owner) {
+export function usePlannerData(owner, live = false) {
   const [items, setItems] = React.useState(null);
   const [assigns, setAssigns] = React.useState([]);
   const [tick, setTick] = React.useState(0);
+  const sharedVersion = React.useRef(0);
+  React.useEffect(() => {
+    if (!owner || !live) return;
+    // 내 일정 화면에서만 구독합니다. 수정 중인 창과 최초 비교본은 그대로 둡니다.
+    return watchStorage(ASSIGN_KEY, { items: [] }, shared => {
+      sharedVersion.current++;
+      setAssigns((shared?.items || []).map(normalizeAssign));
+    });
+  }, [owner, live]);
   React.useEffect(() => {
     const again = () => setTick(value => value + 1);
     window.addEventListener("kd-planner-changed", again);
@@ -33,10 +43,11 @@ export function usePlannerData(owner) {
   React.useEffect(() => {
     let on = true;
     if (!owner) { setItems(null); return () => {}; }
+    const version = sharedVersion.current;
     Promise.all([readStorage(plannerKey(owner), { items: [] }).catch(() => ({ items: [] })), readStorage(ASSIGN_KEY, { items: [] }).catch(() => ({ items: [] }))]).then(([mine, shared]) => {
       if (!on) return;
       setItems(normalizeItems(mine?.items));
-      setAssigns((shared?.items || []).map(normalizeAssign));
+      if (version === sharedVersion.current) setAssigns((shared?.items || []).map(normalizeAssign));
     });
     return () => { on = false; };
   }, [owner, tick]);
@@ -48,16 +59,17 @@ export function usePlannerData(owner) {
     window.dispatchEvent(new CustomEvent("kd-planner-changed", { detail: { from: "save" } }));
     return true;
   }, [owner]);
-  const saveShared = React.useCallback(async change => {
+  const saveShared = React.useCallback(async (change, onFailure) => {
+    const version = sharedVersion.current;
     const result = await updateStorage(ASSIGN_KEY, { items: [] }, current => ({ ...(current || {}), items: change((current?.items || []).map(normalizeAssign)), updatedAt: new Date().toISOString() }));
-    if (result?.ok === false) return false;
-    setAssigns((result?.value?.items || []).map(normalizeAssign));
+    if (result?.ok === false) { onFailure?.(result.error); return false; }
+    if (version === sharedVersion.current) setAssigns((result?.value?.items || []).map(normalizeAssign));
     window.dispatchEvent(new CustomEvent("kd-planner-changed", { detail: { from: "save" } }));
     return true;
   }, []);
   // 끝냄 체크: 내 일정은 내 저장소, 받은 일정은 공용 저장소의 내 이름 칸
   const toggleDone = React.useCallback(occ => occ.shared
-    ? saveShared(list => list.map(item => { if (item.id !== occ.id) return item; const doneBy = { ...item.doneBy }; if (doneBy[owner]) delete doneBy[owner]; else doneBy[owner] = new Date().toISOString(); return { ...item, doneBy }; }))
+    ? saveShared(list => markAssigned(list, owner, occ, new Date().toISOString()))
     : savePersonal(list => toggleDoneIn(list, occ)), [owner, savePersonal, saveShared]);
   return { items, assigns, received, all: items ? [...items, ...received] : null, savePersonal, saveShared, toggleDone };
 }
@@ -150,9 +162,12 @@ function ItemForm({ form, setForm, isNew, assignMode, recipients, owner, ownerNa
     catch (error) { setFileError(error?.message || "파일을 올리지 못했어요."); }
     finally { setUploading(false); if (uploaded.length) setForm(current => ({ ...current, files: [...(current.files || []), ...uploaded] })); }
   };
-  const removeFile = file => { setForm({ ...form, files: form.files.filter(f => f !== file) }); deleteClassroomAttachment(file.path || file.dataKey)?.catch?.(() => {}); };
+  const removeFile = file => {
+    setForm({ ...form, files: form.files.filter(f => f !== file) });
+    if (!form.original?.files.includes(file)) deleteClassroomAttachment(file.path || file.dataKey)?.catch?.(() => {});
+  };
   return <div className="kdp-modal-bg" role="dialog" aria-modal="true" aria-label={assignMode ? "일정 보내기" : "내 일정"} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="kdp-modal">
+    <div className="kdp-modal" inert={busy ? "" : undefined}>
       <div className="hd"><b>{assignMode ? (isNew ? "선생님들에게 일정 보내기" : "보낸 일정 고치기") : isNew ? "일정 추가" : "일정 고치기"}</b><button type="button" data-kdn-bare className={`star${form.important ? " on" : ""}`} aria-pressed={!!form.important} title="중요 표시" onClick={() => setForm({ ...form, important: !form.important })}><Star size={16} fill={form.important ? "currentColor" : "none"} /></button><button type="button" data-kdn-bare aria-label="닫기" onClick={onClose}><X size={16} /></button></div>
       <div className="scroll">
         <label>제목<input autoFocus value={form.title} maxLength={80} placeholder={assignMode ? "예: 2학년 협의회 자료 제출" : "예: 학년 협의회, 생기부 마감"} onChange={event => setForm({ ...form, title: event.target.value })} /></label>
@@ -333,7 +348,7 @@ function PlannerPrint({ view, period, periodName, dates, byDate, school, cells, 
 }
 
 export default function TeacherPlanner({ owner, ownerName = "", calendar, showToast, canAssign = false, recipients = [], initialDraft = null, initialDate = "" }) {
-  const { items, assigns, received, all, savePersonal, saveShared, toggleDone } = usePlannerData(owner);
+  const { items, assigns, received, all, savePersonal, saveShared, toggleDone } = usePlannerData(owner, true);
   const now = new Date();
   const todayKey = dateKey(now);
   const modern = getUiMode() === "light-new";
@@ -357,24 +372,28 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
   // Ctrl+K에서 "11/5 협의회"처럼 적어 들어오면 그 내용으로 추가 창을 바로 엽니다.
   React.useEffect(() => { if (initialDraft?.nonce) { const d = initialDraft; setForm({ date: d.date || todayKey, time: d.time || "", title: d.title || "", memo: d.memo || "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false }); if (d.date) goDate(d.date); } }, [initialDraft?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const newItem = (date, assign = false) => setForm({ date: date || selected, time: "", title: "", memo: "", remind: 1, color: "orange", repeat: "none", links: [], files: [], important: false, ...(assign ? { assign: true, to: [] } : {}) });
+  const openSent = item => { if (item && item.from.owner === owner) setForm({ ...item, original: item, assign: true }); };
   const editItem = item => {
-    if (item.shared) { if (item.from.owner === owner) setForm({ ...assigns.find(a => a.id === item.id), assign: true }); return; }
+    if (item.shared) { if (item.from.owner === owner) openSent(assigns.find(a => a.id === item.id)); return; }
     const base = (items || []).find(entry => entry.id === item.id);
-    if (base) setForm({ ...base });
+    if (base) setForm({ ...base, original: base });
   };
   const isNew = form && !(form.assign ? assigns.some(a => a.id === form.id) : (items || []).some(entry => entry.id === form.id));
   const save = async draft => {
     setBusy(true);
-    let ok;
+    let ok, failure;
     if (draft.assign) {
       const entry = normalizeAssign({ ...draft, from: draft.from?.owner ? draft.from : { owner, name: ownerName }, toLabel: `${(draft.to || []).length}명` });
-      ok = await saveShared(list => [...list.filter(a => a.id !== entry.id), { ...entry, doneBy: assigns.find(a => a.id === entry.id)?.doneBy || {} }]);
+      ok = await saveShared(list => saveAssignment(list, draft.original, entry, owner), error => { failure = error; });
     } else {
       const entry = normalizeItem(draft);
       ok = await savePersonal(list => [...list.filter(e => e.id !== entry.id), entry], ownerName);
     }
     setBusy(false);
-    if (!ok) { showToast?.("저장하지 못했어요. 다시 시도해 주세요.", "error"); return; }
+    if (!ok) { showToast?.(failure || "저장하지 못했어요. 다시 시도해 주세요.", "error"); return; }
+    for (const file of draft.original?.files || []) {
+      if (!draft.files.includes(file)) deleteClassroomAttachment(file.path || file.dataKey)?.catch?.(() => {});
+    }
     showToast?.(draft.assign ? `${(draft.to || []).length}명에게 일정을 보냈어요.` : "내 일정을 저장했어요.", "success");
     setSelected(draft.date); setForm(null);
   };
@@ -383,10 +402,10 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     if (form.assign && !window.confirm("보낸 일정을 취소할까요? 받은 선생님 달력에서도 사라져요.")) return;
     setBusy(true);
     const removed = form.assign ? null : (items || []).find(e => e.id === form.id);
-    const ok = form.assign ? await saveShared(list => list.filter(a => a.id !== form.id)) : await savePersonal(list => list.filter(e => e.id !== form.id));
+    const ok = form.assign ? await saveShared(list => cancelAssignment(list, form.original, owner), message => showToast?.(message, "error")) : await savePersonal(list => list.filter(e => e.id !== form.id));
     setBusy(false);
     if (!ok) return;
-    if (form.assign) (form.files || []).forEach(file => deleteClassroomAttachment(file.path || file.dataKey)?.catch?.(() => {}));
+    if (form.assign) Array.from(new Set([...form.original.files, ...form.files])).forEach(file => deleteClassroomAttachment(file.path || file.dataKey)?.catch?.(() => {}));
     setForm(null);
     showToast?.(form.assign ? "보낸 일정을 취소했어요." : `'${form.title}' 일정을 지웠어요.`, "success", removed ? { label: "되돌리기", onClick: () => savePersonal(list => [...list.filter(e => e.id !== removed.id), removed]) } : null);
   };
@@ -454,7 +473,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
       </div>; }) : <div className="kdp-empty">앞으로 60일 안에 일정이 없어요. ‘일정 추가’로 적어 보세요.</div>}
     </section> : view === "sent" && canAssign ? <section className="kdp-agenda">
       {sent.length ? sent.map(item => { const doneCount = item.to.filter(o => item.doneBy[o]).length; return <div key={item.id} className="kdp-sent">
-        <div className="top"><b>{item.title}</b><em>{item.date.slice(5).replace("-", "/")}{item.time ? ` ${item.time}` : ""} · {dLabel(dayNo(item.date) - dayNo(todayKey))}</em><span className="sp" /><button type="button" className="kdp-btn sm" onClick={() => setForm({ ...item, assign: true })}>고치기</button></div>
+        <div className="top"><b>{item.title}</b><em>{item.date.slice(5).replace("-", "/")}{item.time ? ` ${item.time}` : ""} · {dLabel(dayNo(item.date) - dayNo(todayKey))}</em><span className="sp" /><button type="button" className="kdp-btn sm" onClick={() => openSent(item)}>고치기</button></div>
         <div className="prog"><span><i style={{ width: `${item.to.length ? (doneCount / item.to.length) * 100 : 0}%` }} /></span><small>끝냄 {doneCount}/{item.to.length}명</small></div>
         <div className="who">{item.to.map(o => <em key={o} className={item.doneBy[o] ? "ok" : ""}>{item.doneBy[o] && <Check size={11} strokeWidth={3} />}{nameOf[o] || o.replace(/^\w+\./, "")}</em>)}</div>
       </div>; }) : <div className="kdp-empty"><Users size={16} /> 아직 보낸 일정이 없어요. ‘일정 보내기’로 협의회·제출 마감을 선생님들 달력에 넣어 보세요.</div>}

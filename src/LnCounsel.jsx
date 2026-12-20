@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
-import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Check, Bookmark, AlertCircle, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Bookmark, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import "./lnCounsel.css";
+import { AdmissionStatusIcon } from "./AdmissionStatusIcon.jsx";
 import { gradeGapLabel, validGrade } from "./admissionMetrics.js";
 import { printElement } from "./tableExport.js";
 import { minimumDisplay, minimumYearLabel } from "./naviMinimum.js";
@@ -67,7 +68,7 @@ export function CounselDesk({ compact = false, sid, identity, roster, onSelect, 
     </fieldset>
     {!compact && <div className="v7-history">
       {surveyCard || <aside className="no-print"><h4>사전 설문</h4><small>아직 제출한 설문이 없습니다.</small></aside>}
-      <aside className="no-print"><h4>이전 기록 <small>{notes.length}건</small></h4>{notes.slice(0,3).map(note=><button type="button" data-kdn-bare key={note.id} onClick={()=>onHistory(note.id)}><div className="v7-between"><b>{note.topic || note.kind || "상담 기록"}</b><small>{note.date?.slice(5).replace("-",".")}</small></div><span>{note.text ? <NoteBody note={note}/> : "첨부 파일"}</span></button>)}
+      <aside className="no-print"><h4>이전 기록 <small>{notes.length}건</small></h4>{notes.slice(0,3).map((note,index)=><button type="button" data-kdn-bare key={note.id+":"+index} onClick={()=>onHistory(index)}><div className="v7-between"><b>{note.topic || note.kind || "상담 기록"}</b><small>{note.date?.slice(5).replace("-",".")}</small></div><span>{note.text ? <NoteBody note={note}/> : "첨부 파일"}</span></button>)}
       {notes.length===0?<p>아직 저장한 기록이 없습니다.</p>:<button type="button" data-kdn-bare onClick={()=>onHistory()}>전체 기록 보기 ›</button>}</aside>
       <aside className="no-print"><div className="v7-between"><span>수시지원 카드 <b>{count ?? "–"} / 6</b></span><button data-kdn-bare type="button" onClick={onCards}>카드 보기 ›</button></div></aside>
     </div>}
@@ -158,8 +159,7 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
             <td><b data-band={band?.label}>{band?.label || (validGrade(cut) ? "환산 필요" : "컷 미연결")}</b>
               {band && <small>{gradeGapLabel(band.diff)}</small>}</td>
             <td><span title={minimum.reason} data-state={minimum.status}>
-              {minimum.status==="satisfied" ? <Check size={15}/> : minimum.status==="unsatisfied" && <AlertCircle size={14}/>}
-              {minimum.label}</span>{ev?.year && !sameYear && <small>{year}</small>}</td>
+              <AdmissionStatusIcon status={minimum.status}/><span>{minimum.label}</span></span>{ev?.year && !sameYear && <small>{year}</small>}</td>
             <td className="no-print"><button data-kdn-bare type="button" aria-label={label+" 빼기"} disabled={locked}
               onClick={()=>{if(window.confirm(label+" 지원안을 뺄까요?"))onRemove(i,item);}}>
               {busy==="rm-"+i ? <Loader2 className="v7-saving" size={15}/> : <X size={16}/>}</button></td>

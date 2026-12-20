@@ -1,3 +1,7 @@
+import {
+  changeAbsence, checkChange, AttendanceConflict, changeParticipation, addPlannedSessions,
+  clearParticipation, undoParticipation, appendManualSessions, newSessionId, programCredit as progFor,
+} from "./preventEdit.js";
 import LoadState from "./LoadState.jsx";
 // 최성보 '출결·추가학습': 출석 2/3 이수 기준까지 과목별 여유(안전 카운트)를 날마다 세고, 추가학습(예방지도) 출석부를 만들어요.
 // 단계: ① 자료 올리기(나이스 과목별 이수 현황·개인별 출결 현황·학생별 프로그램 시수) → ② 현황(학생별 카드)
@@ -13,7 +17,7 @@ import { booksForAssignment } from "./lessonStamps.js";
 import AddLearningPlan from "./AddLearningPlan.jsx";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, programHours, sameSubject, absenceEffect, attendanceMark, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, sameSubject, absenceEffect, attendanceMark, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
 
 import { preventionSemester as semesterNow } from "./rolloverSafety.js";
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
@@ -23,7 +27,6 @@ const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const md = iso => { const d = dateOf(iso); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
 const creditOf = row => Math.max(1, Math.round((Number(row?.credit) || Number(row?.total) || 16) / 16));
 // 교수부 프로그램 인정 시수: 과목 없이 적힌 공통(정서지원) 시수는 추가학습 시수의 60%까지만, 과목이 적힌 시수는 그대로
-const progFor = (prog, subject, max) => { const all = programHours(prog, subject); const gen = Number(prog?.general) || 0; return Math.min(gen, progGenCap(max)) + Math.max(0, all - gen); };
 const ACAD = { reached: ["k-ok", "도달"], fail: ["k-bad", "미도달 → 보충지도"], risk: ["k-mid", "주의"], check: ["", "확인 필요"] };
 function AcadCell({ a }) {
   if (!a) return <td className="muted">–</td>;
@@ -88,8 +91,21 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   useEffect(() => { if (pendingY.current == null) return; const y = pendingY.current; pendingY.current = null; requestAnimationFrame(() => window.scrollTo?.({ top: y, behavior: "smooth" })); });
   const save = async (fn, msg) => {
     if (activeKey.current !== key) return false;
-    const result = await updateStorage(key, EMPTY, cur => fn({ ...EMPTY, ...(cur || {}) }), { requireLoaded: true })
+    let conflict = null;
+    const result = await updateStorage(key, EMPTY, cur => {
+      const current = { ...EMPTY, ...cur };
+      conflict = null;
+      try {
+        const next = fn(current);
+        return next === current ? cur : next;
+      } catch (error) {
+        if (error instanceof AttendanceConflict) conflict = current;
+        throw error;
+      }
+    }, { requireLoaded: true })
       .catch(error => ({ ok: false, error: error?.message }));
+    if (activeKey.current !== key) return false;
+    if (conflict) setData(conflict);
     if (!result?.ok) { showToast(result?.error || "저장하지 못했습니다. 다시 시도해 주세요.", "error"); return false; }
     if (activeKey.current === key) {
       setData({ ...EMPTY, ...result.value });
@@ -763,26 +779,27 @@ function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label,
   // 표를 열면 오늘(또는 고른 날) 칸이 보이도록 가로로 옮겨 줘요
   const attRef = useRef(null);
   useEffect(() => { const box = attRef.current; if (!box) return; const th = box.querySelector("thead th.sel") || box.querySelector("thead th.today"); if (!th) return; const st = box.querySelector("th.st"); const left = th.offsetLeft - (st?.offsetWidth || 0) - 120; if (left > box.scrollLeft + box.clientWidth - 200 || left < box.scrollLeft) box.scrollTo({ left: Math.max(0, left), behavior: "smooth" }); }, [selDay, days.length]);
-  const openDay = (sid, iso) => { setSelDay(iso); setPick({ sid, iso }); };
-  const patchEntry = (v, sid, iso, entry) => { const abs = { ...(v.absences || {}) }; const mine = { ...(abs[sid] || {}) }; if (entry) mine[iso] = { ...entry, by, at: new Date().toISOString(), src: "web" }; else delete mine[iso]; abs[sid] = mine; return { ...v, absences: abs }; };
+  const openDay = (sid, iso) => { setSelDay(iso); setPick({ sid, iso, opened: data }); };
   // 날짜별 시간표 변경(교체·보강 등): 그 학생(원하면 같은 반 모두)의 그날 시간표를 따로 저장해요
   const baseOf = sid => data.weekly?.[sid] || weeklyCache[sid] || {};
   const dayListOf = (sid, iso) => { const o = data.dayTT?.[sid]?.[iso]; return Array.isArray(o) ? o : (baseOf(sid)[WD[dateOf(iso).getDay()]] || []); };
   // 출결과 해당 날짜의 시간표 수정을 한 번에 반영한다. 같은 반은 바뀐 교시만 덮어쓴다.
-  const saveDay = (sid, iso, entry, timetable) => save(v => {
+  const saveDay = (sid, iso, entry, timetable, opened = data) => save(v => {
     // 시간표만 고쳤을 때는 다른 교사가 입력한 출결이나 나이스 사유·출처를 덮어쓰지 않는다.
-    const updated = entry === undefined ? v : patchEntry(v, sid, iso, entry);
+    const updated = changeAbsence(v, opened, sid, iso, entry, by);
     if (!timetable) return updated;
     const {list, withClass} = timetable;
     const all = { ...v.dayTT };
-    const changed = list.map((value, i) => (value !== (dayListOf(sid, iso)[i] || "") ? i : -1)).filter(i => i >= 0);
     const wd = WD[dateOf(iso).getDay()];
+    const previous = x => opened.dayTT?.[x]?.[iso] || (opened.weekly?.[x] || weeklyCache[x] || {})[wd] || [];
+    const changed = list.map((value, i) => value !== (previous(sid)[i] || "") ? i : -1).filter(i => i >= 0);
     const targets = withClass ? sids.filter(x => x.slice(0,3) === sid.slice(0,3)) : [sid];
     for (const x of targets) {
       const original = (v.weekly?.[x] || weeklyCache[x] || {})[wd] || [];
       const mine = { ...all[x] };
       const next = [...(mine[iso] || original)];
       for (const i of changed) {
+        checkChange(previous(x)[i] || "", next[i] || "", list[i] || "", `${x} · ${i + 1}교시`);
         while (next.length <= i) next.push("");
         next[i] = list[i] || "";
       }
@@ -793,12 +810,12 @@ function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label,
     }
     return { ...updated, dayTT: all };
   }, "출결과 시간표를 저장했습니다.");
-  const cycle = (sid, iso) => save(v => {
-    const e = v.absences?.[sid]?.[iso];
+  const cycle = (sid, iso) => {
+    const e = data.absences?.[sid]?.[iso];
     const i = e ? CYCLE.findIndex(c => c && c.kind === e.kind) : 0;
-    const nextE = CYCLE[(Math.max(0, i) + 1) % CYCLE.length];
-    return patchEntry(v, sid, iso, nextE ? { ...nextE, periods: [] } : null);
-  });
+    const next = CYCLE[(Math.max(0, i) + 1) % CYCLE.length];
+    return save(v => changeAbsence(v, data, sid, iso, next ? { ...next, periods: [] } : null, by));
+  };
   useEffect(() => { if (attRef.current) attRef.current.scrollTop = 0; }, [query, room, order, flt]);
   const weeks = []; days.forEach(iso => { const d = dateOf(iso); const monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoOf(monday); const w = weeks.find(x => x.k === k); if (w) w.days.push(iso); else weeks.push({ k, days: [iso] }); });
   return <>
@@ -827,7 +844,7 @@ function AttendStep({ data, save, sids, ids, info, subjects, flt, setFlt, label,
     <WeeklyEditor sid={sel} label={label} data={data} save={save} base={weeklyCache[sel]} selDay={selDay} today={today} onClearDay={() => setSelDay("")} /></div>}
     {pick && <DayEditor pick={pick} today={today} baseDate={data.baseDate} label={label} entry={data.absences?.[pick.sid]?.[pick.iso]}
       dayList={dayListOf(pick.sid, pick.iso)} origList={baseOf(pick.sid)[WD[dateOf(pick.iso).getDay()]] || []} subs={(data.students[pick.sid]?.subjects || []).map(r => r.subject)} classN={sids.filter(x => x !== pick.sid && x.slice(0, 3) === pick.sid.slice(0, 3)).length}
-      onClose={() => setPick(null)} onSave={(entry,tt)=>saveDay(pick.sid,pick.iso,entry,tt)} />}
+      onClose={() => setPick(null)} onSave={(entry,tt)=>saveDay(pick.sid,pick.iso,entry,tt,pick.opened)} />}
   </>;
 }
 // 요일별 시간표: 학생별 시간표에서 가져오고, 바꾸면 이 학생만 따로 저장해요(남은 수업 세기에 써요).
@@ -841,8 +858,13 @@ function WeeklyEditor({ sid, label, data, save, base, selDay = "", today = "", o
   const subs = (data.students[sid]?.subjects || []).map(r => r.subject);
   const maxP = Math.max(7, ...DAYS5.map(d => (cur[d] || []).length));
   const match = v => subs.find(x => v && sameSubject(x, v)) || "";
-  const setCell = (d, i, v) => save(x => { const w = JSON.parse(JSON.stringify(x.weekly?.[sid] || cur || {})); const list = [...(w[d] || [])]; while (list.length <= i) list.push(""); list[i] = v; w[d] = list; return { ...x, weekly: { ...(x.weekly || {}), [sid]: w } }; });
-  const reset = () => save(x => { const w = { ...(x.weekly || {}) }; delete w[sid]; return { ...x, weekly: w }; });
+  const setCell = (d, i, v) => save(x => { const w = JSON.parse(JSON.stringify(x.weekly?.[sid] || base || {})); const list = [...(w[d] || [])]; checkChange(cur[d]?.[i] || "", list[i] || "", v, "요일 시간표"); while (list.length <= i) list.push(""); list[i] = v; w[d] = list; return { ...x, weekly: { ...(x.weekly || {}), [sid]: w } }; });
+  const reset = () => save(x => {
+    const w = { ...x.weekly };
+    checkChange(own, w[sid], undefined, "초기화할 요일 시간표");
+    delete w[sid];
+    return { ...x, weekly: w };
+  });
   const count = s => DAYS5.reduce((a, d) => a + (cur[d] || []).filter(v => v && sameSubject(v, s)).length, 0);
   const none = subs.filter(s => !count(s));
   return <section className="kpa-week">
@@ -921,7 +943,7 @@ function DayEditor({ pick, today = "", baseDate = "", label, entry, onClose, onS
       {ttOpen && <><ol>{tt.map((v, i) => <li key={i} className={isSwapped(i) ? "sw" : ""}><span>{i + 1}교시</span><select value={v} onChange={e => setTT(l => l.map((x, k) => (k === i ? e.target.value : x)))} aria-label={`${i + 1}교시 과목`}>{opts(v)}</select>{isSwapped(i) && <small title={`원래: ${origList[i] || "빈칸"}`}>원래 {origList[i] ? shortSubj(origList[i]) : "빈칸"}</small>}</li>)}</ol>
         <div className="ft">{classN > 0 && <label className="ck"><input type="checkbox" checked={withClass} onChange={e => setWithClass(e.target.checked)} /> 같은 반 학생 {classN}명도 바뀐 교시를 똑같이 바꿔요</label>}<button type="button" data-kdn-bare className="kpa-x" onClick={() => setTT(Array.from({ length: nP }, (_, i) => origList[i] || ""))}><RotateCcw size={13} /> 요일 시간표로</button></div></>}
     </section>
-    {failed && <p className="kpa-warnbox" role="alert">저장되지 않았습니다. 입력한 출결과 시간표를 확인하고 다시 저장해 주세요.</p>}
+    {failed && <p className="kpa-warnbox" role="alert">저장되지 않았습니다. 다른 화면의 수정이 있으면 이 창을 닫고 최신 출결을 다시 확인하세요.</p>}
     <footer><button type="button" data-kdn-bare className="kpa-btn" onClick={onClose}>취소</button><button type="button" data-kdn-bare className="kpa-btn pri" disabled={pending || missing} onClick={async () => {
       if (!attendanceChanged && !ttChanged) { onClose(); return; }
       setPending(true);
@@ -1230,7 +1252,8 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
   const p = data.programs?.[sid];
   const totalRoom = rows.filter(r => pick.has(r.key)).reduce((a, r) => a + r.room, 0);
   const planBy = key => (plan?.items || []).filter(it => it.key === key).length;
-  const snapshot = v => Object.fromEntries(Object.entries(v.sessions || {}).map(([k, l]) => [k, l]));
+  const activeStudent = useRef(sid);
+  activeStudent.current = sid;
   const makePlan = () => {
     const chosen = rows.filter(r => pick.has(r.key) && r.room > 0);
     if (!chosen.length) { showToast("채울 과목이 없어요. 과목을 고르거나 채울 시수 기준을 확인해 주세요.", "error"); return; }
@@ -1258,44 +1281,53 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
     });
     setPlan({ items, short });
   };
-  const applyPlan = () => {
-    const items = plan?.items || []; if (!items.length) return;
-    let before = null;
-    save(v => {
-      before = snapshot(v);
-      const sessions = { ...(v.sessions || {}) };
-      // 다른 표기로 따로 있던 같은 과목 기록을 먼저 한 이름으로 합쳐요
-      new Set(items.map(it => it.key)).forEach(k => { const merged = subjSessions(sessions, k); subjKeys(sessions, k).forEach(x => { delete sessions[x]; }); sessions[k] = merged; });
-      items.forEach(it => { const list = (sessions[it.key] || []).map(s => ({ ...s })); const ex = list.find(s => s.date === it.date && !s.to && (Number(s.hours) || 1) === 1);
-        if (ex) ex.attend = { ...(ex.attend || {}), [sid]: true };
-        else list.push({ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date: it.date, method: it.method, hours: 1, attend: { [sid]: true }, auto: true });
-        sessions[it.key] = list.sort((a, b) => a.date.localeCompare(b.date)); });
-      return { ...v, sessions };
-    }).then(ok => { if (ok) { setUndo(u => [...u, { what: `${items.length}시간 저장`, sessions: before }]); showToast(`${new Set(items.map(i => i.key)).size}과목 ${items.length}시간을 저장했어요. 잘못됐으면 '되돌리기'를 눌러요.`, "success"); setPlan(null); } });
+  const applyPlan = async () => {
+    const items = plan?.items || [];
+    if (!items.length) return;
+    const requested = items.map(item => {
+      const row = rows.find(r => r.key === item.key);
+      return { ...item, sid, required: needsBook(row?.st), defaultMax: creditOf(row?.row) * 3 };
+    });
+    let changes;
+    const ok = await save(v => {
+      const result = addPlannedSessions(v, requested, { off, allowOverlap: opt.overlap !== "deny", full: opt.target === "max" });
+      changes = result.changes;
+      return result.value;
+    });
+    if (!ok || activeStudent.current !== sid) return;
+    if (changes.length) setUndo(u => [...u, { what: `${changes.length}시간 저장`, changes }]);
+    const skipped = items.length - changes.length;
+    showToast(`${changes.length}시간 저장${skipped ? ` · 중복·결석·한도 등으로 ${skipped}시간 제외` : ""}`, skipped ? "info" : "success");
+    setPlan(null);
   };
-  const restore = () => {
-    const last = undo[undo.length - 1]; if (!last) return;
-    // 이 학생 칸만 저장 전 상태로 되돌려요(그사이 다른 학생 기록은 그대로).
-    save(v => {
-      const keys = new Set([...Object.keys(v.sessions || {}), ...Object.keys(last.sessions || {})]); const sessions = {};
-      keys.forEach(k => {
-        const beforeMine = new Map((last.sessions[k] || []).filter(s => s.attend?.[sid]).map(s => [s.id || s.date, s]));
-        let list = (v.sessions?.[k] || []).map(s => { const a = { ...(s.attend || {}) }; const o = { ...(s.on || {}) }; const old = beforeMine.get(s.id || s.date); if (old) { a[sid] = old.attend[sid]; if (old.on?.[sid]) o[sid] = old.on[sid]; } else { delete a[sid]; delete o[sid]; } return { ...s, attend: a, ...(s.to ? { on: o } : {}) }; });
-        (last.sessions[k] || []).forEach(s => { if (s.attend?.[sid] && !list.some(x => (x.id || x.date) === (s.id || s.date))) list.push({ ...s, attend: { [sid]: s.attend[sid] }, ...(s.to ? { on: { [sid]: s.on?.[sid] || [] } } : {}) }); });
-        list = list.filter(s => Object.values(s.attend || {}).some(Boolean)).sort((a, b) => a.date.localeCompare(b.date));
-        sessions[k] = list;
-      });
-      return { ...v, sessions };
-    }).then(ok => { if (ok) { setUndo(u => u.slice(0, -1)); setPlan(null); showToast(`되돌렸어요(${last.what}).`, "success"); } });
+  const restore = async () => {
+    const last = undo.at(-1);
+    if (!last || last.changes.some(c => c.sid !== sid)) return;
+    const ok = await save(v => undoParticipation(v, last.changes));
+    if (!ok || activeStudent.current !== sid) return;
+    setUndo(u => u.filter(entry => entry !== last));
+    setPlan(null);
+    showToast(`${last.what} 작업을 되돌렸습니다.`, "success");
   };
-  const clear = key => { if (!window.confirm(`${label(sid)} 학생의 ${key} 예방지도를 지울까요?`)) return; let before = null; save(v => { before = snapshot(v); return withSubjSessions(v, key, l => l.map(s => { const a = { ...(s.attend || {}) }; const o = { ...(s.on || {}) }; delete a[sid]; delete o[sid]; return { ...s, attend: a, ...(s.to ? { on: o } : {}) }; }).filter(s => Object.values(s.attend).some(Boolean))); }).then(ok => { if (ok) setUndo(u => [...u, { what: `${key} 지우기`, sessions: before }]); }); };
+  const clearShown = async (key, what) => {
+    let changes;
+    const ok = await save(v => {
+      const result = clearParticipation(v, data, sid, key);
+      changes = result.changes;
+      return result.value;
+    });
+    if (!ok || activeStudent.current !== sid) return;
+    if (changes.length) setUndo(u => [...u, { what, changes }]);
+    setPlan(null);
+    showToast(`확인한 참여 기록 ${changes.length}건을 지웠습니다.`, changes.length ? "success" : "info");
+  };
+  const clear = key => {
+    if (window.confirm(`${label(sid)} 학생의 ${key} 예방지도를 지울까요?`)) return clearShown(key, `${key} 지우기`);
+  };
   const resetMine = () => {
     const n = rows.reduce((a, r) => a + r.saved.length, 0);
     if (!n) { showToast("지울 예방지도가 없어요.", "error"); return; }
-    if (!window.confirm(`${label(sid)} 학생의 예방지도 ${n}개를 모든 과목에서 지울까요?\n(바로 아래 '되돌리기'로 되살릴 수 있어요)`)) return;
-    let before = null;
-    save(v => { before = snapshot(v); const sessions = Object.fromEntries(Object.entries(v.sessions || {}).map(([k, l]) => [k, (l || []).map(s => { const a = { ...(s.attend || {}) }; const o = { ...(s.on || {}) }; delete a[sid]; delete o[sid]; return { ...s, attend: a, ...(s.to ? { on: o } : {}) }; }).filter(s => Object.values(s.attend).some(Boolean))])); return { ...v, sessions }; })
-      .then(ok => { if (ok) { setUndo(u => [...u, { what: "이 학생 초기화", sessions: before }]); setPlan(null); showToast(`${label(sid)} 학생의 예방지도를 모두 지웠어요.`, "success"); } });
+    if (window.confirm(`${label(sid)} 학생의 예방지도 ${n}개를 모든 과목에서 지울까요?\n(바로 아래 '되돌리기'로 되살릴 수 있어요)`)) return clearShown(null, "이 학생 초기화");
   };
   const printMine = () => {
     const keys = rows.filter(r => r.saved.length).map(r => r.key);
@@ -1456,7 +1488,40 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   const absentOn = (sid, iso) => absenceEffect(data.absences?.[sid]?.[iso]).whole;
   const isSchool = iso => { const w = dateOf(iso).getDay(); return w !== 0 && w !== 6 && !off.has(iso); };
   const setSessions = fn => save(v => withSubjSessions(v, subject, fn));
-  const setMethod = (idList, m, msg) => { const set = new Set(idList); save(v => withSubjSessions(v, subject, l => l.map(x => set.has(x.id) ? { ...x, method: m } : x)), msg); };
+  const activeSubject = useRef(subject);
+  activeSubject.current = subject;
+  const setMethod = async (ids, method, bulk = false) => {
+    let changes;
+    const ok = await save(v => withSubjSessions(v, subject, list => {
+      if (ids.some(id => !list.some(s => s.id === id))) throw new AttendanceConflict("변경할 차시");
+      changes = [];
+      return list.map(s => {
+        if (!ids.includes(s.id)) return s;
+        const old = sessions.find(x => x.id === s.id);
+        if (!old || old.method === method || !checkChange(old.method, s.method, method, "운영 방법")) return s;
+        changes.push({ id: s.id, before: s.method, after: method });
+        return { ...s, method };
+      });
+    }));
+    if (ok && bulk && activeSubject.current === subject) {
+      if (changes.length) setUndoM(changes);
+      showToast(`운영 방법 ${changes.length}건 변경`, changes.length ? "success" : "info");
+    }
+  };
+  const restoreMethods = async () => {
+    const ok = await setSessions(list => {
+      if (undoM.some(x => !list.some(s => s.id === x.id))) throw new AttendanceConflict("되돌릴 차시");
+      return list.map(s => {
+        const change = undoM.find(x => x.id === s.id);
+        if (!change || !checkChange(change.after, s.method, change.before, "운영 방법")) return s;
+        return { ...s, method: change.before };
+      });
+    });
+    if (ok && activeSubject.current === subject) {
+      setUndoM(null);
+      showToast("운영 방법 변경을 되돌렸습니다.", "success");
+    }
+  };
   // 기본 담당교사: 직접 고른 이름이 없으면 홈페이지 반 설정·나이스 파일에서 자동으로(학생마다 같을 때) 채워요
   const ownTeacher = subjectTeacher(data, subject);
   const autoTeachers = [...new Set(takers.map(sid => String(teacherOfMap(data, subject)[sid] || siteTeacher(subject, sid) || fileTeacher(data, subject, sid) || "").trim()).filter(Boolean))];
@@ -1471,7 +1536,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
   const pickSet = chosen || new Set();
   const targets = takers.filter(sid => pickSet.has(sid));
   const togglePick = sid => setChosen(() => { const n = new Set(pickSet); if (n.has(sid)) n.delete(sid); else n.add(sid); return n; });
-  const autoFill = () => {
+  const autoFill = async () => {
     if (!targets.length) { showToast("예방지도를 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸).", "error"); return; }
     const need = Math.max(0, ...targets.map(room));
     if (!need) { showToast("고른 학생은 모두 최대 인정 시수를 이미 채웠어요.", "error"); return; }
@@ -1482,28 +1547,81 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
     if (!dates.length) { showToast("고를 수 있는 등교일이 없어요. 기간을 넓혀 주세요(오늘 이후 날짜는 쓰지 않아요).", "error"); return; }
     const methods = opt.method === "번갈아" ? ["보충과제", "온라인 콘텐츠"] : [opt.method];
     const left = Object.fromEntries(targets.map(sid => [sid, room(sid)]));
-    const added = dates.map((iso, i) => { const attend = {}; targets.forEach(sid => { if (left[sid] > 0 && !absentOn(sid, iso)) { attend[sid] = true; left[sid] -= 1; } }); return { id: `s${Date.now().toString(36)}${i}`, date: iso, method: methods[i % methods.length], hours: 1, attend, auto: true }; }).filter(s => Object.keys(s.attend).length);
-    setSessions(list => [...list, ...added].sort((a, b) => a.date.localeCompare(b.date)));
-    setLastAdded(added.map(x => x.id)); setSview("cal");
-    showToast(`${added.length}차시를 등교한 날로 채웠어요.${dates.length < need ? ` (등교일이 모자라 ${need}차시 중 ${dates.length}차시만)` : ""} 달력에서 주황으로 보여요.`, "success");
+    const requested = dates.flatMap((date, i) => targets.filter(sid => {
+      if (left[sid] <= 0 || absentOn(sid, date)) return false;
+      left[sid] -= 1;
+      return true;
+    }).map(sid => ({ key: subject, sid, date, method: methods[i % methods.length], defaultMax: credit * 3, required: needsBook(statusOf(sid, rowOf(sid))) })));
+    let changes;
+    const ok = await save(v => {
+      const result = addPlannedSessions(v, requested, { off });
+      changes = result.changes;
+      return result.value;
+    });
+    if (!ok || activeSubject.current !== subject) return;
+    const added = [...new Set(changes.map(c => c.session.id))];
+    setLastAdded(added);
+    if (!added.length) { showToast("이미 입력됐거나 결석·한도에 해당하여 추가하지 않았습니다.", "info"); return; }
+    setSview("cal");
+    showToast(`${added.length}차시를 저장했습니다.${added.length < need ? ` 날짜·결석·한도 확인 후 ${need}차시 중 일부만 반영했습니다.` : ""}`, "success");
   };
   // 기간 차시: 학생마다 참여한 날은 기간 안 등교일에서 자동으로 정해요(결석한 날 빼고)
   const availIn = (s, sid) => schoolDays(s.date, s.to, off).filter(d => !absentOn(sid, d));
+  const appendSession = entry => save(v => {
+    for (const [sid, hours] of Object.entries(entry.attend)) {
+      if (!hours) continue;
+      if (!v.students?.[sid] || (entry.on?.[sid] || [entry.date]).some(day => absenceEffect(v.absences?.[sid]?.[day]).whole || v.offDays?.includes(day))) throw new AttendanceConflict("참여 날짜");
+    }
+    return withSubjSessions(v, subject, list => appendManualSessions(list, sessions, [entry]));
+  });
   const addPeriod = () => {
     const to = form.to; const h = Math.max(1, Number(form.hours) || 1);
     if (!to || to < form.date || to > today) { showToast("기간 끝 날짜를 확인해 주세요. 오늘 이후 날짜는 쓰지 않아요.", "error"); return; }
     if (!targets.length) { showToast("차시에 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸).", "error"); return; }
-    const base = { id: `s${Date.now().toString(36)}`, date: form.date, to, method: form.method, hours: h };
+    const base = { id: newSessionId(), date: form.date, to, method: form.method, hours: h };
     const attend = {}, on = {};
     targets.forEach(sid => { const av = availIn(base, sid); if (!av.length) return; attend[sid] = h; on[sid] = spreadDays(av, h); });
     if (!Object.keys(attend).length) { showToast("고른 학생이 그 기간에 모두 결석이에요.", "error"); return; }
-    setSessions(list => [...list, { ...base, attend, on }].sort((a, b) => a.date.localeCompare(b.date)));
+    return appendSession({ ...base, attend, on });
   };
   // 기간 차시 칸을 누르면 그 학생 시수가 0 → 1 → … → 운영시수 → 0 으로 바뀌고, 날짜도 다시 정해요
-  const bump = (id, sid) => setSessions(list => list.map(s => { if (s.id !== id) return s; const n = ((Number(s.attend?.[sid]) || 0) + 1) % ((Number(s.hours) || 1) + 1); const attend = { ...s.attend }, on = { ...(s.on || {}) }; if (n) { attend[sid] = n; on[sid] = spreadDays(availIn(s, sid), n); } else { delete attend[sid]; delete on[sid]; } return { ...s, attend, on }; }));
-  const add = () => { if (form.period) { addPeriod(); return; } if (!isSchool(form.date) || form.date > today) return; if (!targets.length) { showToast("차시에 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸).", "error"); return; } const attend = Object.fromEntries(targets.filter(sid => !absentOn(sid, form.date)).map(sid => [sid, true])); setSessions(list => [...list, { id: `s${Date.now().toString(36)}`, ...form, hours: Number(form.hours) || 1, attend }].sort((a, b) => a.date.localeCompare(b.date))); };
-  const toggle = (id, sid) => setSessions(list => list.map(s => (s.id === id ? { ...s, attend: { ...s.attend, [sid]: !s.attend?.[sid] } } : s)));
-  const remove = id => setSessions(list => list.filter(s => s.id !== id));
+  const toggle = (id, sid) => {
+    const shown = sessions.find(s => s.id === id);
+    return save(v => {
+      if (!shown || !v.students?.[sid]) throw new AttendanceConflict("출석부");
+      const available = shown.to ? schoolDays(shown.date, shown.to, off).filter(d => !v.offDays?.includes(d) && !absenceEffect(v.absences?.[sid]?.[d]).whole) : [];
+      if (!shown.to && !shown.attend?.[sid] && (v.offDays?.includes(shown.date) || absenceEffect(v.absences?.[sid]?.[shown.date]).whole)) throw new AttendanceConflict("출결");
+      return withSubjSessions(v, subject, list => changeParticipation(list, shown, sid, available));
+    });
+  };
+  const add = () => {
+    if (form.period) return addPeriod();
+    if (!isSchool(form.date) || form.date > today) return;
+    if (!targets.length) { showToast("차시에 넣을 학생을 먼저 골라 주세요(표 왼쪽 체크칸).", "error"); return; }
+    const attend = Object.fromEntries(targets.filter(sid => !absentOn(sid, form.date)).map(sid => [sid, true]));
+    if (!Object.keys(attend).length) { showToast("선택한 학생이 모두 결석한 날입니다.", "error"); return; }
+    return appendSession({ ...form, to: "", id: newSessionId(), hours: Number(form.hours) || 1, attend });
+  };
+  const remove = id => setSessions(list => list.filter(s => {
+    if (s.id !== id) return true;
+    checkChange(sessions.find(old => old.id === id), s, undefined, "지울 차시");
+    return false;
+  }));
+  const resetSubject = async () => {
+    if (!window.confirm(`${subject} 예방지도 차시 ${sessions.length}개를 모두 지울까요?`)) return;
+    const ok = await setSessions(latest => {
+      if (JSON.stringify(latest) !== JSON.stringify(sessions)) throw new AttendanceConflict("초기화할 차시");
+      return [];
+    });
+    if (ok && activeSubject.current === subject) { setUndoReset(sessions); setLastAdded([]); }
+  };
+  const restoreSubject = async () => {
+    const ok = await setSessions(latest => appendManualSessions(latest, [], undoReset));
+    if (ok && activeSubject.current === subject) {
+      setUndoReset(null);
+      showToast("초기화 전 차시를 복원했습니다.", "success");
+    }
+  };
   return <>
     <div className="kpa-card kpa-sbh">
       <div className="hd">
@@ -1527,7 +1645,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
         <button type="button" data-kdn-bare className="kpa-btn pri" onClick={autoFill}><Wand2 size={15} /> 고른 학생 자동 채우기</button>
         <button type="button" data-kdn-bare className={`kpa-btn${addOpen ? " on" : ""}`} aria-expanded={addOpen} onClick={() => setAddOpen(v => !v)}><Plus size={15} /> 직접 더하기</button>
         {sessions.length > 0 && <button type="button" data-kdn-bare className={`kpa-btn${bulkOpen ? " on" : ""}`} aria-expanded={bulkOpen} onClick={() => setBulkOpen(v => !v)}><Shuffle size={15} /> 방법 바꾸기</button>}
-        {sessions.length > 0 && <button type="button" data-kdn-bare className="kpa-btn danger" title="이 과목의 예방지도 차시를 모두 지워요" onClick={() => { if (!window.confirm(`${subject} 예방지도 차시 ${sessions.length}개를 모두 지울까요?\n(바로 '되돌리기'로 되살릴 수 있어요)`)) return; const prev = sessions; setSessions(() => []).then?.(ok => { if (ok !== false) { setUndoReset(prev); setLastAdded([]); } }); }}><Trash2 size={15} /> 초기화</button>}
+        {sessions.length > 0 && <button type="button" data-kdn-bare className="kpa-btn danger" title="이 과목의 예방지도 차시를 모두 지워요" onClick={resetSubject}><Trash2 size={15} /> 초기화</button>}
       </span>
     </div>
     {addOpen && <div className="kpa-row add">
@@ -1541,13 +1659,13 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
       {form.period && <small className="hint">고른 학생마다 기간 안 등교일에 날짜를 자동으로 나눠 넣어요. 표에서 숫자 칸을 누르면 시수가 바뀌어요.</small>}
       
     </div>}
-    {undoReset && <p className="kpa-pv warn"><b>초기화했어요</b>{subject} 차시 {undoReset.length}개를 지웠어요.<button type="button" data-kdn-bare className="kpa-x" onClick={() => { const prev = undoReset; setUndoReset(null); setSessions(cur => { const have = new Set((cur || []).map(x => x.id)); return [...(cur || []), ...prev.filter(x => !have.has(x.id))].sort((x, y) => String(x.date).localeCompare(String(y.date))); }); /* 되돌리기: 지운 차시를 지금 목록에 다시 더해요(그사이 새로 넣은 차시는 그대로) */ showToast("초기화 전으로 되돌렸어요.", "success"); }}><RotateCcw size={13} /> 되돌리기</button></p>}
+    {undoReset && <p className="kpa-pv warn"><b>초기화했어요</b>{subject} 차시 {undoReset.length}개를 지웠어요.<button type="button" data-kdn-bare className="kpa-x" onClick={restoreSubject}><RotateCcw size={13} /> 되돌리기</button></p>}
     {lastAdded.length > 0 && <p className="kpa-pv"><b>방금 채운 날짜</b>{sessions.filter(x => lastAdded.includes(x.id)).map(x => md(x.date)).join(", ")}<button type="button" data-kdn-bare className="kpa-x" onClick={() => setLastAdded([])}><X size={13} /> 표시 지우기</button></p>}
     {bulkOpen && sessions.length > 0 && <div className="kpa-tbin kpa-bulk"><span className="t">방법 한꺼번에</span>
       <span className="mix">{[...new Set(sessions.map(x => x.method))].map(m => <em key={m}>{m} <b>{sessions.filter(x => x.method === m).length}</b></em>)}</span>
       <label className="ci"><span>모든 차시를</span><select value={bulkM} onChange={e => setBulkM(e.target.value)}><MethodOptions /></select></label>
-      <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={sessions.every(x => x.method === bulkM) || undefined} onClick={() => { if (sessions.every(x => x.method === bulkM)) { showToast(`이미 모든 차시가 ${bulkM}이에요.`, "error"); return; } setUndoM(Object.fromEntries(sessions.map(x => [x.id, x.method]))); setMethod(sessions.map(x => x.id), bulkM, `${sessions.length}개 차시를 모두 '${bulkM}'(으)로 바꿨어요.`); }}><Check size={14} /> 모두 바꾸기</button>
-      {undoM && <button type="button" data-kdn-bare className="kpa-x" onClick={() => { const m = undoM; setUndoM(null); save(v => withSubjSessions(v, subject, l => l.map(x => m[x.id] ? { ...x, method: m[x.id] } : x)), "방법을 바꾸기 전으로 되돌렸어요."); }}><RotateCcw size={13} /> 되돌리기</button>}
+      <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={sessions.every(x => x.method === bulkM) || undefined} onClick={() => { if (sessions.every(x => x.method === bulkM)) { showToast(`이미 모든 차시가 ${bulkM}이에요.`, "error"); return; } setMethod(sessions.map(x => x.id), bulkM, true); }}><Check size={14} /> 모두 바꾸기</button>
+      {undoM && <button type="button" data-kdn-bare className="kpa-x" onClick={restoreMethods}><RotateCcw size={13} /> 되돌리기</button>}
     </div>}
     <div className="kpa-quick"><span>예방지도 넣을 학생 <b className="cnt">{targets.length}명</b></span><button type="button" data-kdn-bare onClick={() => setChosen(new Set(riskSids()))}>미도달 학생</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set(takers.filter(sid => room(sid) > 0)))}>채울 수 있는 학생 모두</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set())}>모두 해제</button></div>
     {sview === "cal" ? <div className="kpa-cal-wrap"><div className="ph"><b>{subject} 예방지도 달력</b><span>칩 = 그날 차시에 들어간 학생 수</span><span className="lg"><i className="new" />방금 채운<i className="saved" />저장됨<i className="off" />휴업일</span></div>
@@ -1557,7 +1675,7 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
       <div className="kpa-card scroll" ref={bookRef}>
       <table className="kpa-book"><thead><tr className="band"><th className="st" rowSpan={2}><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.length > 0 && <th colSpan={sessions.length} className="bs">예방지도 출석부 <small>칸을 눌러 넣고 빼요</small></th>}<th className="rs b1 r3">① 이수 판정</th><th colSpan={3} className="rs b2 r0w">② 추가학습 인정 <small>최대 {cap}시수</small></th></tr><tr>{sessions.map((s, i) => <th key={s.id} className="sx"><b>{i + 1}</b><small>{s.to ? spanLabel(s) : md(s.date)}</small><select className="mth" aria-label={`${i + 1}차시 운영 방법`} title="눌러서 이 차시 방법 바꾸기" value={s.method} onChange={e => setMethod([s.id], e.target.value)}><MethodOptions cur={s.method} short /></select>{(s.hours > 1 || s.to) && <small>{s.to ? `기간 · 최대 ${s.hours}시수` : `${s.hours}h`}</small>}<button type="button" data-kdn-bare className="del" aria-label="이 차시 지우기" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th className="rs r3 b1c" title="앞으로 더 결석해도 이수 기준을 지킬 수 있는 시간">결석<br />가능</th><th className="rs r2 g2" title="이 과목 예방지도 출석부에 적힌 시수">적은<br />예방지도</th><th className="rs r1" title="교수부 프로그램으로 인정되는 시수">교수부<br />프로그램</th><th className="rs r0" title={`최대 인정 ${cap}시수까지 남은 시수`}>더 넣을 수<br />있는 시수</th></tr></thead>
         <tbody>{takers.map(sid => { const st = statusOf(sid, rowOf(sid)); const h = sessionHours(sessions, sid);
-          return <tr key={sid} className={pickSet.has(sid) ? "pk-on" : ""}><th className="st"><label className="pk"><input type="checkbox" aria-label={`${label(sid)} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} /><button type="button" data-kdn-bare className="nm" onClick={() => onOpenStudent(sid)} title="이 학생의 '학생별로 만들기'로 가기">{label(sid)}</button></label></th>{sessions.map(s => { if (s.to) { const n = Number(attendHours(s, sid)) || 0; return <td key={s.id}><button type="button" data-kdn-bare className={`chk num${n ? " on" : ""}`} title="눌러서 시수 바꾸기" onClick={() => bump(s.id, sid)}>{n || ""}</button>{n > 0 && <small className="days">{(s.on?.[sid] || []).map(d => `${Number(d.slice(8))}일`).join(" ")}</small>}</td>; } const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
+          return <tr key={sid} className={pickSet.has(sid) ? "pk-on" : ""}><th className="st"><label className="pk"><input type="checkbox" aria-label={`${label(sid)} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} /><button type="button" data-kdn-bare className="nm" onClick={() => onOpenStudent(sid)} title="이 학생의 '학생별로 만들기'로 가기">{label(sid)}</button></label></th>{sessions.map(s => { if (s.to) { const n = Number(attendHours(s, sid)) || 0; return <td key={s.id}><button type="button" data-kdn-bare className={`chk num${n ? " on" : ""}`} title="눌러서 시수 바꾸기" onClick={() => toggle(s.id, sid)}>{n || ""}</button>{n > 0 && <small className="days">{(s.on?.[sid] || []).map(d => `${Number(d.slice(8))}일`).join(" ")}</small>}</td>; } const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
             <td className={`rs r3 b1c st-${toneOf(st)}`}><b>{st.status === "fail" ? `${st.short} 부족` : st.status === "ok" ? "충족" : `${st.safe}시간`}</b></td><td className="rs r2 g2"><b>{h.total}</b></td><td className="rs r1">{progFor(data.programs?.[sid], subject, maxH)}</td><td className="rs r0">{room(sid) ? <b className="room-n">{room(sid)}</b> : <span className="kpa-done"><Check size={12} /> 다 채움</span>}</td></tr>; })}</tbody></table>
       {!sessions.length && <p className="empty"><ClipboardCheck size={16} /> 아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
     </div></div>}

@@ -117,6 +117,10 @@
 .vp .vpr-outcome tr :first-child:is(th) {width:26%;text-align:left}
 .vp .vpr-outcome tbody th {color:var(--vp-ink);background:var(--vp-paper)}
 .vp .vpr-outcome tbody th span {color:var(--vp-muted);font-weight:500;margin-right:6px}
+@media screen and (min-width:1024px) {
+  .vp .vpr-outcome .vp-tablewrap tr>th:first-child {text-align:left!important;padding-inline-start:16px}
+  .vp .vpr-outcome tbody th span {display:inline-block;min-width:5ch;font-variant-numeric:tabular-nums}
+}
 .vp .vpr-outcome time {display:inline-block;margin:0 4px;color:var(--vp-warn)}
 @container outcome (max-width:580px) {
  .vp .vpr-outcome table {font-size:13px;word-break:keep-all}

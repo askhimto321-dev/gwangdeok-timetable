@@ -1,6 +1,6 @@
 import { WORK_YEAR, localYearKey } from "./schoolYear.js";
 import { assertGradeYear, isGradeWorkspace, removeGradeWorkspaces } from "./gradeYear.js";
-import { studentDraft, scoreEntryIssue } from "./teacherScoreEntry.js";
+import { studentDraft, scoreEntryIssue, studentEditPatch } from "./teacherScoreEntry.js";
 import "./teacherScoreEntry.css";
 import "./teacherResults.css";
 import "./gradeRegistration.css";
@@ -48,7 +48,7 @@ import { isAreaSheet, parseAreaSheet, mergeAreaFiles, removeAreaFile, moveAreaFi
 import CriteriaPresets from "./CriteriaPresets.jsx";
 import TourGuide, { TourButton } from "./TourGuide.jsx";
 import { readStorage, updateStorage } from "./storage.js";
-import { mergeWorkspacePayload, workspacePayload, samePayload, activeEditors } from "./gradeWorkspaceMerge.js";
+import { mergeScoreEdits, mergeWorkspacePayload, workspacePayload, samePayload, activeEditors } from "./gradeWorkspaceMerge.js";
 import { isSplitWritten, defaultWrittenSplit, splitWritten, unsplitWritten, setWrittenPart, removeWrittenPart, recombineWritten, pickWrittenPart, partLabel, countOverMax, replaceWholeWritten } from "./writtenParts.js";
 import { gradeQuotaCumulative, compareVectors, vectorKey, rankAndGrade } from "./gradeQuota.js";
 import { ResultListDetail, ResultDistribution, ResultClassCompare, ResultStudentLookup } from "./gradeResultViews.jsx";
@@ -430,6 +430,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [tieScores, setTieScores] = useState(initialSnapshot.tieScores);
   const [studentOverrides, setStudentOverrides] = useState(initialSnapshot.studentOverrides || {});
   const [studentEditor, setStudentEditor] = useState(null);
+  const [scoreReview, setScoreReview] = useState(null);
+  const editingBase = useRef(null);
   const [activeView, setActiveView] = useState("combined");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
@@ -549,6 +551,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       ...current,
       [selectedLocalId]: {
         ...current[selectedLocalId],
+        scoreBase: ancestorRef.current.id === selectedLocalId ? ancestorRef.current.payload?.studentOverrides : current[selectedLocalId]?.scoreBase,
         id: selectedLocalId,
         subject: saveContext?.subject || current[selectedLocalId]?.subject,
         year: saveContext?.year || current[selectedLocalId]?.year,
@@ -651,7 +654,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   useEffect(() => {
     if (selectedLocalId || !hasGradeData || !workspaceId || !canEditCurrentSubject) return undefined;
     const timer = window.setTimeout(() => {
-      setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...currentSnapshot(), dirty: true } }));
+      setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...currentSnapshot(), scoreBase: ancestorFor(workspaceId)?.studentOverrides, dirty: true } }));
       setSelectedLocalId(workspaceId);
     }, 800);
     return () => window.clearTimeout(timer);
@@ -687,7 +690,27 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const contentOf = payload => { const p = workspacePayload(payload); const { workspaceMeta, criteriaSavedAt, criteriaSavedBy, criteriaSavedSig, ...rest } = p.settings || {}; return { ...p, settings: rest }; };
   const otherEdit = (theirs, merged, mine) => !!theirs?.lastEditedBy && theirs.lastEditedBy !== selfEditorId && !samePayload(contentOf(merged), contentOf(mine));
   const ancestorFor = id => (ancestorRef.current.id === id ? ancestorRef.current.payload : null);
+  const reviewScores = (base, theirs, issues) => {
+    setScoreReview({ id: workspaceId, base: base?.studentOverrides || {}, remote: theirs.studentOverrides || {}, issues, decisions: {} });
+    setRemoteNote("같은 학생의 변경 사항을 확인할 때까지 자동 반영을 멈췄습니다.");
+  };
+  const acceptScores = () => {
+    if (!scoreReview || scoreReview.id !== workspaceId || !canEditCurrentSubject) return;
+    // 비교하는 동안 화면에서 다시 고친 점수에는 이전 선택을 적용하지 않는다.
+    const pending = mergeScoreEdits(scoreReview.base, studentOverrides, scoreReview.remote).issues;
+    if (pending.length && JSON.stringify(pending) !== JSON.stringify(scoreReview.issues)) {
+      setScoreReview({ ...scoreReview, issues: pending, decisions: {} });
+      return;
+    }
+    const { merged, issues } = mergeScoreEdits(scoreReview.base, studentOverrides, scoreReview.remote, scoreReview.decisions);
+    if (issues.length) { setScoreReview({ ...scoreReview, issues }); return; }
+    ancestorRef.current = { id: workspaceId, payload: { ...ancestorFor(workspaceId), studentOverrides: scoreReview.remote } };
+    setStudentOverrides(merged);
+    setScoreReview(null);
+    setRemoteNote("선택한 점수를 반영했습니다. 저장할 때 공동본을 다시 확인합니다.");
+  };
   const syncShared = async (draft = currentSnapshot()) => {
+    if (scoreReview) { showToast?.("공동본과 다른 점수를 먼저 확인하세요.", "error"); return false; }
     if (!context || !workspaceId || !persist || !canEditCurrentSubject || syncingRef.current) return false;
     // 읽기와 저장 사이에 과목을 바꾸더라도 시작할 때의 자료만 같은 과목에 반영한다.
     const epoch = workspaceEpoch.current;
@@ -708,25 +731,48 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const theirs = map[workspaceId];
       if (unsafe(theirs)) { warn(); return false; }
       let blocked = false;
-      let { merged, conflicts } = theirs ? mergeWorkspacePayload(ancestor, mine, theirs) : { merged: mine, conflicts: [] };
+      let pending = null;
+      let { merged, conflicts, scoreConflicts } = theirs ? mergeWorkspacePayload(ancestor, mine, theirs) : { merged: mine, conflicts: [] };
+      if (scoreConflicts?.length) { reviewScores(ancestor, theirs, scoreConflicts); return false; }
       let snapshot = { ...draft, ...merged };
       // 저장은 저장소의 최신 공동본에 이 과목만 고쳐 넣어요(읽은 뒤 다른 선생님이 다른 과목을 저장했어도 지워지지 않게).
       // 그사이 이 과목도 누가 바꿨으면 그 최신본과 다시 합쳐요.
       const ok = await persist({ teacherGradeWorkspaces: current => {
         const latest = current[workspaceId];
-        blocked = !!unsafe(latest);
-        if (blocked) return current;
-        if (latest && latest !== theirs && JSON.stringify(latest) !== JSON.stringify(theirs)) { const again = mergeWorkspacePayload(ancestor, mine, latest); merged = again.merged; conflicts = again.conflicts; snapshot = { ...draft, ...merged }; }
+        blocked = !!unsafe(latest) || (!latest && !!(theirs || ancestor));
+        if (blocked) throw new Error("공동본이 삭제되거나 다른 과목으로 변경되어 저장을 중단했습니다.");
+        // 트랜잭션 재시도 때마다 처음 편집한 값에서 출발한다.
+        if (latest) {
+          const again = mergeWorkspacePayload(ancestor, mine, latest);
+          if (again.scoreConflicts.length) {
+            pending = { latest, issues: again.scoreConflicts };
+            throw new Error("같은 점수가 수정되어 공동 저장을 멈췄습니다. 두 점수를 비교하세요.");
+          }
+          merged = again.merged;
+          conflicts = again.conflicts;
+          snapshot = { ...draft, ...merged };
+        }
         return { ...current, [workspaceId]: snapshot };
       } });
-      if (ok === false || workspaceEpoch.current !== epoch) return false;
+      if (workspaceEpoch.current !== epoch) return false;
+      if (pending) { reviewScores(ancestor, pending.latest, pending.issues); return false; }
+      if (ok === false) return false;
       if (blocked) { warn(); return false; }
       ancestorRef.current = { id: workspaceId, payload: workspacePayload(snapshot) }; freshStartRef.current = false;
       // 올렸으니 임시본은 이 공동본 기준으로 '수정 없음'
       const localId = selectedLocalId || workspaceId;
       const editedSince = !samePayload(mineRef.current, mine);
-      setLocalWorkspaces(current => current[localId] ? { ...current, [localId]: { ...current[localId], dirty: editedSince, syncedAt: snapshot.updatedAt } } : current);
-      if (!samePayload(merged, mine)) { applyPayload(editedSince ? mergeWorkspacePayload(mine, mineRef.current, merged).merged : merged); if (otherEdit(theirs, merged, mine)) setRemoteNote(`${theirs?.lastEditedName || "다른"} 선생님 변경 내용을 합쳤어요`); }
+      setLocalWorkspaces(current => current[localId] ? { ...current, [localId]: { ...current[localId], dirty: editedSince, syncedAt: snapshot.updatedAt, scoreBase: merged.studentOverrides } } : current);
+      if (!samePayload(merged, mine)) {
+        const current = editedSince ? mergeWorkspacePayload(mine, mineRef.current, merged) : null;
+        if (current?.scoreConflicts.length) {
+          ancestorRef.current.payload = { ...merged, studentOverrides: mine.studentOverrides };
+          reviewScores(mine, merged, current.scoreConflicts);
+          return false;
+        }
+        applyPayload(current?.merged || merged);
+        if (otherEdit(theirs, merged, mine)) setRemoteNote(`${theirs?.lastEditedName || "다른"} 선생님 변경 내용을 합쳤어요`);
+      }
       if (conflicts.length) showToast?.(`같은 항목을 함께 고친 ${conflicts.length}곳은 더 최근에 고친 내용으로 저장했어요.`, "info");
       setAutoSave(current => ({ ...current, shared: new Date().toISOString() }));
       return true;
@@ -737,7 +783,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
   // 내가 이 화면에서 고친 내용이 있으면(마지막으로 받은 학교 공동본과 다르면) 잠시 뒤 합쳐서 반영합니다.
   useEffect(() => {
-    if (!sharedHere || !canEditCurrentSubject || !persist || !hasGradeData) return undefined;
+    if (scoreReview || !sharedHere || !canEditCurrentSubject || !persist || !hasGradeData) return undefined;
     if (ancestorRef.current.id !== workspaceId) ancestorRef.current = { id: workspaceId, payload: freshStartRef.current ? null : workspacePayload(schoolWorkspaces[workspaceId]) };
     if (ancestorRef.current.payload && sameWorkspaceContent(mineRef.current, ancestorRef.current.payload)) return undefined;
     // 아직 학교 공동본에 못 올린 수정이 있다고 임시본에 표시(올리면 지움). 다음에 열 때 공동본보다 이걸 살립니다.
@@ -745,10 +791,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     if (localWorkspaces[localId] && !localWorkspaces[localId].dirty) setLocalWorkspaces(current => current[localId] ? { ...current, [localId]: { ...current[localId], dirty: true } } : current);
     const timer = window.setTimeout(() => { syncShared(); }, 2500);
     return () => window.clearTimeout(timer);
-  }, [sharedHere, canEditCurrentSubject, hasGradeData, workspaceId, written, performance, settings, tieScores, studentOverrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scoreReview, sharedHere, canEditCurrentSubject, hasGradeData, workspaceId, written, performance, settings, tieScores, studentOverrides]); // eslint-disable-line react-hooks/exhaustive-deps
   // 30초마다 학교 공동본을 다시 읽어 다른 선생님 변경을 내 화면에 합칩니다.
   useEffect(() => {
-    if (!sharedHere || !workspaceId) return undefined;
+    if (scoreReview || !sharedHere || !workspaceId) return undefined;
     let stopped = false;
     const pull = async () => {
       if (stopped || syncingRef.current || document.hidden || freshStartRef.current) return;
@@ -758,7 +804,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       if (stopped || epoch !== workspaceEpoch.current || !matchesWorkspace(theirs, context) || syncingRef.current) return;
       const ancestor = ancestorFor(workspaceId);
       if (ancestor && samePayload(theirs, ancestor)) return;
-      const { merged } = mergeWorkspacePayload(ancestor, mineRef.current, theirs);
+      const { merged, scoreConflicts } = mergeWorkspacePayload(ancestor, mineRef.current, theirs);
+      if (scoreConflicts.length) { reviewScores(ancestor, theirs, scoreConflicts); return; }
       ancestorRef.current = { id: workspaceId, payload: workspacePayload(theirs) };
       if (samePayload(merged, theirs)) { const localId = selectedLocalIdRef.current || workspaceId; setLocalWorkspaces(current => current[localId] ? { ...current, [localId]: { ...current[localId], dirty: false, syncedAt: theirs.updatedAt || "" } } : current); }
       if (!samePayload(merged, mineRef.current)) {
@@ -769,7 +816,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     };
     const timer = window.setInterval(pull, 30000);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [sharedHere, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scoreReview, sharedHere, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   // 함께 작업 중: 같은 과목 화면을 연 선생님 표시(30초마다 접속 기록, 2분 안 활동만).
   useEffect(() => {
     if (!workspaceId || !context || !canEditCurrentSubject) { setCoEditors([]); return undefined; }
@@ -803,7 +850,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     if (!context || !workspaceId) { showToast?.("담당 과목을 먼저 선택해주세요.", "error"); return; }
     if (!canEditCurrentSubject) { showToast?.("이 과목 담당 교사만 성적 산출 자료를 저장할 수 있습니다.", "error"); return; }
     if (wouldReplaceFiles()) return;
-    const snapshot = { ...currentSnapshot(), dirty: !sharedHere || !sameWorkspaceContent(mineRef.current, ancestorFor(workspaceId) || {}) };
+    const snapshot = { ...currentSnapshot(), scoreBase: ancestorFor(workspaceId)?.studentOverrides, dirty: !sharedHere || !sameWorkspaceContent(mineRef.current, ancestorFor(workspaceId) || {}) };
     setLocalWorkspaces(current => ({ ...current, [workspaceId]: snapshot }));
     setSelectedLocalId(workspaceId);
     setSelectedSharedId("");
@@ -813,7 +860,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     if (!context || !workspaceId) { showToast?.("담당 과목을 먼저 선택해주세요.", "error"); return; }
     if (!canEditCurrentSubject) { showToast?.("해당 과목 담당 교사만 학교 공동 작업 화면을 수정·반영할 수 있습니다.", "error"); return; }
     if (wouldReplaceFiles()) return;
-    setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...currentSnapshot(), dirty: true } }));
+    setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...currentSnapshot(), scoreBase: ancestorFor(workspaceId)?.studentOverrides, dirty: true } }));
     const ok = await syncShared();
     if (ok !== false) { setSelectedSharedId(workspaceId); setSelectedLocalId(""); showToast?.(`${context.subject} 자료를 학교 공동 저장본으로 반영했습니다. 같은 과목 선생님 작업과 자동으로 합쳐져요.`, "success"); }
   };
@@ -826,7 +873,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const savedSettings = { ...settings, criteriaSavedSig: criteriaSignature, criteriaSavedAt: new Date().toISOString(), criteriaSavedBy: teacher?.name || (accessRole === "admin" ? "관리자" : "") };
       setSettings(savedSettings);
       const snapshot = { ...currentSnapshot(), settings: savedSettings };
-      setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...snapshot, dirty: true } }));
+      setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...snapshot, scoreBase: ancestorFor(workspaceId)?.studentOverrides, dirty: true } }));
       setSelectedLocalId(workspaceId);
       const alreadyShared = sharedHere || !!selectedSharedId;
       if (alreadyShared && persist) {
@@ -842,6 +889,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     workspaceEpoch.current += 1;
     freshStartRef.current = false;
     setRemoteNote("");
+    setScoreReview(null);
     setAutoSave({ local: "", shared: "", syncing: false });
     const normalized = normalizeWorkspaceSnapshot(item);
     ancestorRef.current = { id: "", payload: null };
@@ -916,11 +964,19 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       setLocalWorkspaces(current => ({ ...current, [id]: { ...shared, id, dirty: false, syncedAt: shared.updatedAt || "" } }));
       return true;
     }
-    if (shared && (local.syncedAt !== (shared.updatedAt || "") || hasScoreFiles(local) !== hasScoreFiles(shared))) {
+    const scoresChanged = shared && local.scoreBase &&
+      JSON.stringify(local.scoreBase) !== JSON.stringify(shared.studentOverrides || {});
+    if (shared && (scoresChanged || local.syncedAt !== (shared.updatedAt || "") || hasScoreFiles(local) !== hasScoreFiles(shared))) {
       if (differs) backupLocal(local, "합치기 전 임시본도 보관했어요");
-      const { merged } = mergeWorkspacePayload(null, local, shared);
+      const scoreBase = local.scoreBase || {};
+      const { merged, scoreConflicts } = mergeWorkspacePayload({ studentOverrides: scoreBase }, local, shared);
       applyWorkspace({ ...shared, ...merged });
       ancestorRef.current = { id, payload: workspacePayload(shared) };
+      if (scoreConflicts.length) {
+        ancestorRef.current.payload.studentOverrides = scoreBase;
+        setScoreReview({ id, base: scoreBase, remote: shared.studentOverrides || {}, issues: scoreConflicts, decisions: {} });
+        return true;
+      }
       setRemoteNote("이 컴퓨터에 남아 있던 수정과 최신 학교 공동본을 합쳤어요");
       return true;
     }
@@ -963,6 +1019,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     workspaceEpoch.current += 1;
     setPendingJump(null);
     setRemoteNote("");
+    setScoreReview(null);
     setAutoSave({ local: "", shared: "", syncing: false });
     ancestorRef.current = { id: "", payload: null }; freshStartRef.current = true;
     const fresh = defaultWorkspace();
@@ -1894,17 +1951,20 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     studentOverrides?.[sid], rosterNames[sid]), [combinedRows, studentOverrides, rosterNames]);
   const openStudentEditor = useCallback((row = null) => {
     const sid = String(row?.sid || "");
-    setStudentEditor({ ...editorFor(sid, row || undefined), lockedSid: !!sid });
-  }, [editorFor]);
+    const initial = editorFor(sid, row || undefined);
+    editingBase.current = initial;
+    setStudentEditor({ ...initial, openedOverride: studentOverrides?.[sid], lockedSid: !!sid });
+  }, [editorFor, studentOverrides]);
   const hydrateStudentEditor = sidValue => {
     const sid = String(sidValue || "").trim();
     if (studentEditor?.lockedSid || sid === studentEditor?.sid) return;
     // 학번을 바꿀 때 이전 학생의 성적·학적·인정점이 다음 학생에게 복사되지 않게 한다.
     if (studentEditor?.originalSid || /^\d{5}$/.test(sid)) {
-      const previous = editorFor(studentEditor.originalSid);
+      const previous = editingBase.current || editorFor(studentEditor.originalSid);
       const edited = Object.keys(previous).some(key => key !== "sid" && JSON.stringify(previous[key]) !== JSON.stringify(studentEditor[key]));
       if (edited && !window.confirm("학번을 바꾸면 아직 적용하지 않은 입력이 사라집니다. 다른 학생을 불러올까요?")) return;
-      setStudentEditor(editorFor(sid));
+      editingBase.current = editorFor(sid);
+      setStudentEditor({ ...editingBase.current, openedOverride: studentOverrides?.[sid] });
     }
     else setStudentEditor(current => ({ ...current, sid }));
   };
@@ -1914,30 +1974,29 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const sid = String(studentEditor.sid || "").trim();
     if (!/^\d{5}$/.test(sid)) { showToast?.("학번은 5자리 숫자로 입력해주세요.", "error"); return; }
     if (readOnlyWorkspace) { showToast?.("담당 과목 교사 또는 관리자만 학생 성적을 수정할 수 있습니다.", "error"); return; }
-    const normalizeScores = values => Object.fromEntries(Object.entries(values || {}).map(([key,value]) => [key, value === "" || value == null ? null : asNumber(value)]));
-    setStudentOverrides(current => {
-      const next = { ...current };
-      next[sid] = {
-        name: text(studentEditor.name),
-        classNumber: asNumber(studentEditor.classNumber),
-        number: asNumber(studentEditor.number),
-        enrollmentStatus: studentEditor.enrollmentStatus || "active",
-        excludeScope: studentEditor.enrollmentStatus && studentEditor.enrollmentStatus !== "active" ? (studentEditor.excludeScope || "final") : undefined,
-        enrollmentChecked: current[studentEditor.originalSid || sid]?.enrollmentChecked,
-        writtenScores: normalizeScores(studentEditor.writtenScores),
-        areaScores: normalizeScores(studentEditor.areaScores),
-        // 결시 인정점: 해당 정기시험 점수가 인정점이라는 표시(점수 자체는 writtenScores에 들어 있음).
-        recognized: Object.fromEntries(Object.entries(studentEditor.recognized || {}).filter(([key, on]) => on && studentEditor.writtenScores?.[key] !== "" && studentEditor.writtenScores?.[key] != null)),
-        updatedBy: teacher?.name || teacher?.id || accessRole,
-        updatedAt: new Date().toISOString(),
-      };
-      return next;
-    });
+    // 입력창을 연 뒤 30초 갱신이 있어도 내가 수정한 점수만 적용한다.
+    const latest = editorFor(sid);
+    const { value, conflicts } = studentEditPatch(editingBase.current, studentEditor, latest, studentOverrides[sid]);
+    if (conflicts.length) {
+      const display = x => Array.isArray(x) ? x.length === 2 && typeof x[1] === "boolean" ? `${x[0] ?? "미입력"}${x[1] ? " (인정점)" : ""}` : x.join(" / ") : x ?? "미입력";
+      const detail = conflicts.map(c => {
+        const title = c.title === "지필" ? sortedWritten.find(x => x.id === c.id)?.title :
+          c.title === "수행" ? canonicalAreas.find(x => x.id === c.id)?.name : c.title;
+        return `${title || c.title} · 현재 ${display(c.theirs)} → 내 입력 ${display(c.mine)}`;
+      }).join("\n");
+      if (!window.confirm(`${sid} 학생의 같은 항목이 변경됐습니다.\n${detail}\n내 입력으로 바꿀까요? 취소하면 작성 중인 입력창이 유지됩니다.`)) return;
+    }
+    setStudentOverrides(current => ({ ...current, [sid]: {
+      ...value, updatedBy: teacher?.name || teacher?.id || accessRole, updatedAt: new Date().toISOString(),
+    } }));
     setStudentEditor(null);
     showToast?.(`${sid} 학생 성적·학적 정보를 화면에 반영했습니다. 저장 버튼을 눌러 확정해주세요.`, "success");
   };
   const clearStudentOverride = sid => {
     if (!studentOverrides?.[sid]) { setStudentEditor(null); return; }
+    if (JSON.stringify(studentEditor?.openedOverride) !== JSON.stringify(studentOverrides[sid])) {
+      showToast?.("수정창을 연 뒤 변경된 성적이 있습니다. 최신 점수를 다시 확인해 주세요.", "error"); return;
+    }
     if (!window.confirm(`${sid} 학생의 수기 수정값을 삭제하고 업로드 원본으로 되돌릴까요?`)) return;
     setStudentOverrides(current => { const next = { ...current }; delete next[sid]; return next; });
     setStudentEditor(null);
@@ -2000,6 +2059,26 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       {!newUi && moduleTabs}
 
       <div style={{display:panelMode==="analysis"?"contents":"none"}}>
+      {scoreReview && scoreReview.id === workspaceId && <section className="tg-score-review" role="alert" aria-label="공동 저장 전 점수 비교">
+        <strong>같은 항목이 변경됐습니다. 반영할 값을 확인하세요.</strong>
+        {scoreReview.issues.map(issue => {
+          const title = issue.kind === "written" ? sortedWritten.find(x => x.id === issue.id)?.title || "지필" :
+            issue.kind === "area" ? canonicalAreas.find(x => x.id === issue.id)?.name || "수행" :
+            issue.kind === "student" ? "수기 수정" : issue.kind === "status" ? "학적" :
+            ({ name: "성명", classNumber:"반", number:"번호", enrollmentChecked:"학적 확인" })[issue.id] || "학생 정보";
+          const label = v => issue.kind === "student" ? (v ? "유지" : "삭제") : issue.kind === "written"
+            ? (v.score === undefined ? "원본" : v.score ?? "미입력") + (v.recognized ? " (인정점)" : "")
+            : issue.kind === "status" ? ({ active:"재학", withdrawn:"자퇴", transferred:"전출" })[v[0]] || "원본"
+            : v === undefined ? "원본" : String(v ?? "미입력");
+          return <div key={issue.key}>
+            <span>{issue.sid} · {title}</span>
+            {[["school","공동본",issue.theirs],["mine","내 입력",issue.mine]].map(([id,name,val]) =>
+              <button type="button" key={id} data-kdn-bare aria-pressed={scoreReview.decisions[issue.key] === id}
+                onClick={() => setScoreReview(s => ({...s, decisions: {...s.decisions, [issue.key]:id}}))}>{name}　{label(val)}</button>)}
+          </div>;
+        })}
+        <button type="button" data-kdn-bare disabled={!scoreReview.issues.every(i => scoreReview.decisions[i.key])} onClick={acceptScores}>선택한 값 적용</button>
+      </section>}
       {newUi && <TourGuide id="gradeCalc" startToken={tourToken} steps={GRADE_CALC_TOUR} />}
       {newUi ? <div className="teacher-grade-workspace-browser tg-subj-bar" data-tour="tg-subject">
         <button type="button" data-kdn-bare className="tg-subj-cur" ref={subjectTrigger} title="과목 변경" aria-haspopup="dialog" aria-expanded={subjOpen} onClick={() => setSubjOpen(true)}>
@@ -2012,7 +2091,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             <span>{hasGradeData && autoSave.local && <Check size={15} aria-hidden="true" />}{hasGradeData ? `개인 임시본 자동 저장${autoSave.local ? " " + clockOf(autoSave.local) : ""}` : "파일 업로드 시 개인 임시 저장"}</span>
             <span title={sharedHere ? "같은 과목 선생님의 변경 사항은 항목별로 합쳐집니다." : undefined}>
               {!hasGradeData ? (sharedHere ? (hasScoreFiles(schoolWorkspaces[workspaceId]) ? "저장된 공동본 있음" : "공동본에 성적 파일 없음") : "학교 공동 저장 전")
-                : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : <b className="tg-unpublished">학교 미반영</b>}
+                : scoreReview ? <b className="tg-unpublished">점수 확인 필요 · 공동 저장 보류</b> : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : <b className="tg-unpublished">학교 미반영</b>}
             </span>
           </div>
           {!hasGradeData && <button type="button" data-kdn-bare onClick={refreshSchool} disabled={refreshing}>{refreshing ? "확인 중…" : "학교 공동본 다시 확인"}</button>}

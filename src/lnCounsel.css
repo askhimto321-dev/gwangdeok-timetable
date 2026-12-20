@@ -383,3 +383,18 @@
     }
   }
 }
+
+@media screen and (min-width:1001px) {
+  /* 할 일 입력창의 기본 너비가 옆 상담 기록을 가리지 않도록 그리드 안에서 줄인다. */
+  .kdn-app .kd-consult-body.is-workbench .kd-consult-side {
+    &, &>section {grid-template-columns:minmax(0,1fr)}
+    &>section, & .add {min-width:0;overflow-wrap:anywhere}
+    & .add input {min-width:0!important;width:0;flex:1 1 0}
+    & .add button {flex:none}
+    & section small {font-size:13px}
+  }
+  html:root .kdn-app .kd-consultation-ui[data-ln-layout="board"] {
+    & .ln-choice-link>span {display:block;word-break:normal;text-wrap:balance}
+    & .ln-choices .ln-choice-link .cs-navi, & table.ln-choices tbody td small, & .ln-candidates small {font-size:13px!important}
+  }
+}

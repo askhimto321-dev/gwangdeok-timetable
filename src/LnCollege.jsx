@@ -1,6 +1,7 @@
 import React, { useId, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronRight, ChevronLeft, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp, Search, X, PanelLeft, List } from "lucide-react";
 import "./collegeOverview.css";
+import { AdmissionStatusIcon } from "./AdmissionStatusIcon.jsx";
 
 const isLight = () => typeof document !== "undefined" && document.documentElement.dataset.kdTheme === "light-new";
 function subscribe(callback) {
@@ -177,7 +178,7 @@ function MajorMinimum({ result, grades, round }) {
       <span>{!!reflected.size && <span className="ln-reflected">● 반영 영역 </span>}{round}</span>
     </div>
     <div className="ln-major-min" role="status">
-      <b data-status={status}>{statusText[status] || "확인 필요"}</b>
+      <b data-status={status}><AdmissionStatusIcon status={status}/>{statusText[status] || "확인 필요"}</b>
       {hasRule && <span>대학 기준 <strong>{each?`${count}개 각 ${threshold}등급`:`${count}합 ${threshold}`} 이내</strong></span>}
       {showSum && <span>학생 성적 <strong>{count}합 {studentSum}</strong></span>}
     </div>
@@ -408,21 +409,23 @@ function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admiss
           setActive(item.key);
         };
         const title=[item.university,item.department,item.fields["전형"]].filter(Boolean).join(" ");
+        const campus=String(row.university || "").match(/^(.+?)(\([^()]+\))$/);
+        const resultLabel=item.status==="unlinked" && item.fields["모의 판정"]==="최저 자료 미연결" ? "자료 미연결" : item.fields["모의 판정"];
         return <React.Fragment key={item.key}>
           <tr className="co-row" data-expanded={open} onClick={show}>
             <td data-control="compare"><label>{compare.check({...item,sourceId:admission?row._index:row.id})}</label></td>
-            <td><button type="button" className="co-open" data-kdn-bare aria-expanded={counseling?open:undefined}
+            <td><button type="button" className="co-open" data-kdn-bare data-campus={campus && campus[1].length>8 ? true : undefined} aria-expanded={counseling?open:undefined}
               aria-controls={open?panel:undefined} aria-label={title+(open?" 상세 접기":" 상세 보기")}>
-              {row.university}{!counseling && <ChevronRight size={15} aria-hidden="true"/>}
+              <span>{campus ? <>{campus[1]}<wbr/><span className="ar-campus">{campus[2]}</span></> : row.university}</span>{!counseling && <ChevronRight size={15} aria-hidden="true"/>}
             </button></td>
             <td>{item.fields["모집단위"] || row.department || "전체"}</td>
             {columns.map(label=>{
               const value=label==="지역" ? row.region : item.fields[label];
               const empty=value==null || value==="" || value==="–" || value==="-";
-              return <td key={label} className="co-value">
+              return <td key={label} className="co-value" data-minimum={label==="수능 최저" && /[0-9]/.test(value) ? "rule" : undefined}>
                 <small aria-hidden="true">{label}</small>
                 {empty ? <span className="co-missing" aria-label="자료 없음">–</span>
-                  : label==="모의 판정" ? <span className="co-state" data-status={item.status}>{value}</span> : value}
+                  : label==="모의 판정" ? <span className="co-state" data-status={item.status} title={value}><AdmissionStatusIcon status={item.status}/><span>{resultLabel}</span></span> : value}
               </td>;
             })}
             {counseling && <td className="co-expand"><span>{open?"접기":"상세 보기"}<ChevronDown size={15} aria-hidden="true"/></span></td>}

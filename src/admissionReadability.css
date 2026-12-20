@@ -1,0 +1,167 @@
+/* 진학 화면. 문서 인쇄, 성적 산출표, 일반 본문에는 색상과 글자 크기를 적용하지 않는다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    --ar-ink:#162c3a;--ar-sub:#374f63;--ar-paper:#fff;--ar-alt:#f7fafc;
+    --ar-heading:#293e53;--ar-head:#e9f0f5;--ar-line:#cbd6e0;--ar-edge:#748695;
+    --ar-hover:#e8f3f3;--ar-rule:#123f80;--ar-blue:#dfedff;
+    --ar-good:#005344;--ar-mint:#ddf5ec;--ar-bad:#902336;--ar-rose:#ffebed;
+    --ar-wait:#704000;--ar-sand:#fff1d1;--ar-none:#354a60;--ar-gray:#e8eef4;
+    --ar-purple:#523775;--ar-lilac:#f2eaff;
+    --ar-tag:14px;--ar-em:16px;
+    &:is([data-kd-ui="dark"] *) {
+      --ar-ink:#f3f8fb;--ar-sub:#d1dfe6;--ar-paper:#1d282e;--ar-alt:#212f36;
+      --ar-heading:#e3f0f9;--ar-head:#2c414e;--ar-line:#415862;--ar-edge:#7a939e;
+      --ar-hover:#2d454e;--ar-rule:#b5d3ff;--ar-blue:#203955;
+      --ar-good:#94ebd0;--ar-mint:#143d35;--ar-bad:#ffb3b9;--ar-rose:#492931;
+      --ar-wait:#ffda91;--ar-sand:#45351f;--ar-none:#e2edf5;--ar-gray:#32444f;
+      --ar-purple:#e5ceff;--ar-lilac:#372b4b;
+    }
+    &:is([data-kd-contrast="high"] *) {
+      --ar-tag:15px;--ar-em:17px;
+      --ar-ink:#091829;--ar-sub:#22364a;--ar-alt:#edf3f9;
+      --ar-heading:#102639;--ar-head:#d7e3ed;--ar-line:#8296a5;--ar-edge:#445e72;
+      --ar-rule:#083769;--ar-good:#004539;--ar-mint:#dff4ec;--ar-bad:#831629;--ar-rose:#ffe7e8;
+      --ar-wait:#633700;--ar-sand:#fff1d6;--ar-none:#23374a;--ar-gray:#e6edf3;
+    }
+    &:is([data-kd-ui="dark"][data-kd-contrast="high"] *) {
+      --ar-ink:#fff;--ar-sub:#e3eff8;--ar-paper:#101c24;--ar-alt:#1a2b36;
+      --ar-heading:#fff;--ar-head:#294151;--ar-line:#6d8799;--ar-edge:#a3b7c5;
+      --ar-rule:#c4e1ff;--ar-good:#93f3d9;--ar-mint:#123b33;--ar-bad:#ffbec5;--ar-rose:#432029;
+      --ar-wait:#ffda95;--ar-sand:#3e301c;--ar-none:#f0f7ff;--ar-gray:#263948;
+    }
+
+    & .co-overview.ln-college:has(.co-grid) {
+      --co-accent:var(--ar-good);--co-muted:var(--ar-sub);--co-info:var(--ar-rule);--co-outline:var(--ar-edge);
+      --co-paper:var(--ar-paper);--co-active:var(--ar-mint);--co-hover:var(--ar-hover);
+      --co-good:var(--ar-good);--co-edge:var(--ar-line);--co-ink:var(--ar-ink);
+    }
+    /* 판정 문구는 원문을 보존한다. 폭이 좁을 때 기호 옆의 문구만 여러 줄로 표시한다. */
+    & :is(.ln-college.co-overview table.co-table tbody tr.co-row .co-state,
+          .kd-consultation-ui[data-ln-layout] table.ln-choices tbody td [data-state],
+          .ln-major .ln-major-min b[data-status]) {
+      display:inline-flex!important;align-items:center;justify-content:center;
+      gap:5px;max-width:100%;box-sizing:border-box;
+      font-size:var(--ar-tag)!important;line-height:1.4!important;font-weight:700!important;
+      padding:4px 7px;border-radius:6px;letter-spacing:-.02em;
+      white-space:normal!important;word-break:keep-all!important;overflow-wrap:anywhere;
+      color:var(--ar-wait)!important;background:var(--ar-sand)!important;
+      &>span {min-width:0;text-wrap:balance}
+      & .admission-state-icon {flex:none;stroke-width:2.35}
+      &:is([data-status="satisfied"],[data-state="satisfied"]) {color:var(--ar-good)!important;background:var(--ar-mint)!important}
+      &:is([data-status="unsatisfied"],[data-state="unsatisfied"]) {color:var(--ar-bad)!important;background:var(--ar-rose)!important}
+      &:is([data-status="no-minimum"],[data-state="no-minimum"]) {color:var(--ar-none)!important;background:var(--ar-gray)!important}
+    }
+    & .kd-consultation-ui .v7-history>aside .v7-between small,
+    & .kd-consultation-ui .counseling-print-notes time {font-size:14px!important;color:var(--ar-sub)!important}
+  }
+}
+@media screen and (min-width:1001px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    & :is(.ln-college.co-overview table.co-table,.kd-consultation-ui[data-ln-layout] table.ln-choices,
+          .admission-case-ui table.ac-results.kdn-cs-table.is-compact,table:is(.ln-navi-list,.dn-navi-list)) {
+      font-variant-numeric:tabular-nums;
+      &>thead>tr>th:nth-child(n) {
+        font-size:14px!important;line-height:1.45!important;font-weight:700!important;
+        background:var(--ar-head)!important;color:var(--ar-heading)!important;
+        border-color:var(--ar-line)!important;
+      }
+      &>tbody>tr:not(:has(>.co-detail))>:is(td,th) {border-color:var(--ar-line)!important}
+      &>tbody>tr:is(:hover,:focus-within)>:is(td,th):first-child {box-shadow:inset 3px 0 var(--ar-good)}
+      & :is(button,input):focus-visible {outline:2px solid var(--ar-rule)!important;outline-offset:2px}
+    }
+    & .ln-college.co-overview table.co-table[data-kind] {
+      &>thead>tr>th:nth-child(2) {width:15%}
+      &>thead>tr>th:nth-child(4) {width:13%}
+      &>thead>tr>th:nth-child(8) {width:max(12%,110px)}
+      &>thead>tr>th:nth-child(7) {background:var(--ar-blue)!important;color:var(--ar-rule)!important}
+      &>thead>tr>th:nth-child(8) {background:var(--ar-mint)!important;color:var(--ar-good)!important}
+      &>tbody>tr.co-row {
+        &>td:nth-child(n) {font-size:15px!important;line-height:1.42!important}
+        &>td:nth-child(2) button.co-open[data-kdn-bare] {font-size:var(--ar-em)!important;word-break:keep-all!important;text-wrap:balance}
+        &>td:nth-child(3) {font-weight:550!important}
+        &>td:nth-child(2) button.co-open[data-campus] {font-size:15px!important}
+        &>td:nth-child(2) button.co-open>span {min-width:0;overflow-wrap:anywhere}
+        &>td:nth-child(2) button.co-open .ar-campus {display:inline-block;max-width:100%}
+        &>td[data-minimum="rule"] {font-size:var(--ar-em)!important;font-weight:750!important;color:var(--ar-rule)!important}
+        &>td.co-expand span {font-size:14px!important}
+        &>td:nth-child(8) {padding:6px 4px!important}
+        & .co-state {min-width:min(92px,100%)}
+      }
+      @container college-overview (min-width:841px) {
+        &>tbody>tr.co-row:nth-child(even)>td {background:var(--ar-alt)!important}
+        &>tbody>tr.co-row:is(:hover,:focus-within)>td {background:var(--ar-hover)!important}
+        &>tbody>tr.co-row:is([data-expanded="true"],:has(input:checked))>td {background:var(--ar-mint)!important}
+      }
+      @container college-overview (min-width:841px) and (max-width:1050px) {
+        &>tbody>tr.co-row .co-state {padding-inline:4px;gap:3px}
+        &>tbody>tr.co-row>td:nth-child(8) {padding-inline:2px!important}
+      }
+    }
+    & .kd-consultation-ui[data-ln-layout] table.ln-choices,
+    & .admission-case-ui table.ac-results.kdn-cs-table.is-compact {
+      &>tbody>tr>:is(td,th) {background:var(--ar-paper)!important;color:var(--ar-ink)!important}
+      &>tbody>tr:nth-child(even)>:is(td,th) {background:var(--ar-alt)!important}
+      &>tbody>tr:is(:hover,:focus-within)>:is(td,th) {background:var(--ar-hover)!important}
+      &>tbody>tr td :is(.m,small:not(.reg)) {font-size:14px!important;color:var(--ar-sub)!important}
+    }
+    & .kd-consultation-ui[data-ln-layout] table.ln-choices {
+      & .ln-choice-link b {font-size:var(--ar-em)!important;overflow-wrap:anywhere}
+      & .ln-choice-link>span {font-size:15px!important;color:var(--ar-sub)!important}
+      & button.ln-choice-link .cs-navi {color:var(--ar-good)!important}
+    }
+    & .admission-case-ui table.ac-results.kdn-cs-table.is-compact {
+      & td.ud .u {font-size:var(--ar-em)!important}
+      & tbody tr td.ac-major {font-size:15px!important}
+      & td.tp .t {font-size:14px!important}
+      & td.n.sub2 .sl {color:var(--ar-sub)!important}
+      & td.act .kdn-cs-btn.is-accent:not(:disabled) {color:var(--ar-good)!important;background:var(--ar-mint)!important}
+      & td.rs small.reg {
+        color:var(--ar-sub)!important;
+        &[data-registration="등록"] {color:var(--ar-good)!important}
+        &[data-registration="미등록"] {color:var(--ar-wait)!important}
+      }
+      & td.rs .kdn-cs-result {
+        color:var(--ar-none)!important;background:var(--ar-gray)!important;
+        &[data-result="최초합격"] {color:var(--ar-rule)!important;background:var(--ar-blue)!important}
+        &[data-result="충원합격"] {color:var(--ar-purple)!important;background:var(--ar-lilac)!important}
+        &[data-result="불합격"] {color:var(--ar-bad)!important;background:var(--ar-rose)!important}
+      }
+    }
+    & table.dn-navi-list {
+      & thead tr th:first-child {white-space:nowrap;padding-inline:7px!important}
+      & tbody tr.kdn-nrt-row:not(:has([aria-expanded="true"]))>td {background:var(--ar-paper)!important;color:var(--ar-ink)!important}
+      & tbody tr.kdn-nrt-row:nth-child(even):not(:has([aria-expanded="true"]))>td {background:var(--ar-alt)!important}
+      & tbody tr.kdn-nrt-row:is(:hover,:focus-within):not(:has([aria-expanded="true"]))>td {background:var(--ar-hover)!important}
+      & td[data-cell-label="지원 구간"] {padding-inline:4px!important}
+      & td[data-cell-label="지원 구간"] [data-band] {padding-inline:5px!important;white-space:nowrap}
+      & td[data-cell-label="수능최저"] {padding-inline:4px!important;min-width:80px}
+    }
+    & table:is(.ln-navi-list,.dn-navi-list) thead tr th:nth-last-child(2) {
+      padding-inline:2px!important;white-space:normal!important;
+      word-break:keep-all;letter-spacing:-.03em
+    }
+    & table:is(.ln-navi-list,.dn-navi-list) tbody tr.kdn-nrt-row {
+      & td button.ln-unit-link>span {color:var(--ar-good)!important}
+      & td[data-cell-label="지원 구간"] span>span:not([data-band]) {color:var(--ar-sub)!important}
+      & td[data-cell-label="광덕고 지원→합격"] span>span {color:var(--ar-sub)!important}
+      & td [data-trend="accepted"],& td [data-trend="satisfied"] {color:var(--ar-good)!important}
+      & td [data-trend="unsatisfied"] {color:var(--ar-bad)!important}
+      & td[data-cell-label="수능최저"] {font-size:14px!important;color:var(--ar-sub)!important}
+      & td.ln-track small {font-size:14px!important;color:var(--ar-sub)!important}
+    }
+
+    /* NAVI·학교 사례·수시지원 카드의 지원 구간을 같은 색으로 읽을 수 있게 한다. */
+    & :is(table:is(.ln-navi-list,.dn-navi-list) tr.kdn-nrt-row,table.ac-results.kdn-cs-table.is-compact,
+          .kd-consultation-ui[data-ln-layout] table.ln-choices) [data-band] {
+      font-size:14px!important;line-height:1.4!important;
+      &[data-band="상향"] {color:var(--ar-bad)!important;background:var(--ar-rose)!important}
+      &[data-band="소신"] {color:var(--ar-wait)!important;background:var(--ar-sand)!important}
+      &[data-band="적정"] {color:var(--ar-good)!important;background:var(--ar-mint)!important}
+      &[data-band="안정"] {color:var(--ar-rule)!important;background:var(--ar-blue)!important}
+      &[data-band="하향"] {color:var(--ar-purple)!important;background:var(--ar-lilac)!important}
+    }
+  }
+}
+@media print {
+  .admission-state-icon {display:none!important}
+}

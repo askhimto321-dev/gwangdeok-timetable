@@ -280,3 +280,11 @@
     }
   }
 }
+
+/* 공백 없는 긴 모집단위는 한두 글자만 다음 줄로 밀리지 않게 한다. */
+@media screen and (min-width:1001px) {
+  html:root body .kdn-app .co-overview.ln-college table.co-table>tbody>tr.co-row>td:nth-child(3),
+  html:root body .kdn-app .admission-case-ui .ac-results.kdn-cs-table tr>td.ac-major {
+    word-break:normal!important;text-wrap:balance
+  }
+}

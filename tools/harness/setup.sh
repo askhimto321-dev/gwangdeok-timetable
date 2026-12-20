@@ -3,6 +3,7 @@
 # 끝나면 지우기: pkill -f "vite --config harness"; rm -rf hz harness.config.js
 set -e
 mkdir -p hz && cat > hz/storageMock.js <<'EOF'
+export function watchStorage() { return () => {}; }
 const K = k => "mock:" + k;
 export async function readStorage(key, fallback) { try { const v = sessionStorage.getItem(K(key)); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } }
 export async function writeStorage(key, value) { sessionStorage.setItem(K(key), JSON.stringify(value)); return { ok: true }; }

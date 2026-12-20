@@ -231,3 +231,21 @@
     html:root body .kdn-app .teacher-grade-analyzer .kse-title b {flex-wrap:wrap;overflow-wrap:anywhere}
   }
 }
+
+@media screen {
+  .teacher-grade-analyzer .tg-score-review {
+    padding: 14px 18px;
+    margin: 10px 0;
+    border-inline-start: 4px solid #bf7818;
+    border-radius: 8px;
+    background: #fff4db;
+    color: #633700;
+    font-size: 15px;
+  }
+  [data-kd-ui="dark"] .teacher-grade-analyzer .tg-score-review { background: #382f22; color: #ffe1ae; }
+  .tg-score-review > div { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .tg-score-review > div > span { min-width:160px; }
+  .tg-score-review button { color:inherit; background:transparent; padding:6px 12px; border:1px solid currentColor; border-radius:6px; }
+  .tg-score-review button[aria-pressed=true], .tg-score-review > button:not(:disabled) { background:#005549; color:#fff; font-weight:700; }
+  .tg-score-review > button:disabled { opacity:.65; }
+}

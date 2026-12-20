@@ -3,6 +3,7 @@ import LoadState from "./LoadState.jsx";
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import { isNewUi } from "./uiMode.js";
 import "./volunteerNavigation.css";
+import { VolunteerConflict, checkNeisClasses, mergeVolunteerForm, sameVolunteerData, setVolunteerReviewed } from "./volunteerEdits.js";
 import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -217,17 +218,38 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
 
   // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
   const saveImages = async list => { for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); })); };
-  const save = async patch => {
-    if (loadFailed) { showToast("저장소를 못 읽어 저장하지 않았어요. 새로고침해 주세요."); return false; }
-    const res = await updateStorage(storageKey(year), EMPTY, cur => {
-      const current = { ...EMPTY, ...(cur || {}) };
-      const next = patch(current);
-      // 충돌로 변경을 건너뛴 경우 원본을 반환해야 저장소도 쓰기를 생략한다.
-      return next === current ? cur : next;
-    });
-    if (res?.ok === false) { showToast("저장하지 못했어요."); return false; }
-    if (res?.value) setDoc({ ...EMPTY, ...res.value });
-    return true;
+  // 이 창의 저장 응답이 순서가 바뀌어 더 최근 입력을 덮지 않도록 직렬로 보낸다.
+  // 비교 기준은 요청을 만든 시점의 값 그대로 유지한다.
+  const writeQueue = useRef(Promise.resolve());
+  const save = (patch, onConflict) => {
+    const run = async () => {
+      if (!loaded || loadFailed || !canEdit) { showToast("저장할 수 없습니다. 읽기 상태와 수정 권한을 확인하세요."); return false; }
+      let collision = null, latest = null;
+      const res = await updateStorage(storageKey(year), EMPTY, cur => {
+        const current = { ...EMPTY, ...(cur || {}) };
+        try {
+          const next = patch(current);
+          return next === current ? cur : next;
+        } catch (error) {
+          if (error instanceof VolunteerConflict) { collision = error; latest = current; }
+          // 저장 상태 표시도 미반영으로 남겨야 한다.
+          throw error;
+        }
+      }, { requireLoaded: true }).catch(() => ({ ok: false }));
+      if (!res?.ok) {
+        if (collision) {
+          setDoc(latest);
+          onConflict?.(collision);
+        }
+        showToast(collision?.message || "저장하지 못했어요. 입력한 내용을 확인하고 다시 저장하세요.");
+        return false;
+      }
+      if (res.value) setDoc({ ...EMPTY, ...res.value });
+      return true;
+    };
+    const task = writeQueue.current.then(run, run);
+    writeQueue.current = task;
+    return task;
   };
 
   // 명단: 학교 명단(1~3학년) + 나이스 엑셀 이름. 읽은 이름으로 반·번호를 바로잡을 때 써요
@@ -256,11 +278,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       byForm.get(formId).set(rowIndex, name);
     });
     const now = Date.now();
-    let conflict = false;
     return save(cur => {
       const current = new Map(cur.forms.map(f => [f.id, f]));
-      conflict = expected.some(it => !it.row || !current.has(it.form.id) || !matchesSelection(current.get(it.form.id), [it]));
-      if (conflict) return cur;
+      if (expected.some(it => !it.row || !current.has(it.form.id) || !matchesSelection(current.get(it.form.id), [it]))) throw new VolunteerConflict();
       return { ...cur, forms: cur.forms.map(f => {
         const names = byForm.get(f.id);
         if (!names) return f;
@@ -271,8 +291,8 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
         }) };
       }) };
     }).then(ok => {
-      if (ok) showToast(conflict ? "확인서가 변경되어 이름을 수정하지 않았습니다. 다시 확인하세요." : `${list.length}줄을 전산 명단 이름으로 고쳤어요.`);
-      return ok && !conflict;
+      if (ok) showToast(`${list.length}줄을 전산 명단 이름으로 고쳤어요.`);
+      return ok;
     });
   };
   const classSize = useMemo(() => { const m = {}; people.forEach(p => { const k = `${p.grade}-${p.cls}`; (m[k] = m[k] || new Set()).add(p.no); }); return (g, c) => m[`${g}-${c}`]?.size || 0; }, [people]);
@@ -282,11 +302,16 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const [guideOpen, setGuideOpen] = useState(false);
   const [origToggle, setOrigToggle] = useState({});
   // 확인함: 학번·이름이 명단과 달라 고쳤거나 애매하게 읽은 줄의 '!'를 지워요
-  const setChecked = (formId, rowIndex, checked = true) => patchForm(formId, f => ({ ...f, rows: f.rows.map((r, j) => j === rowIndex ? { ...r, checked } : r) }), false);
+  const setChecked = (formId, rowIndex, checked = true) => {
+    const form = doc.forms.find(f => f.id === formId);
+    if (!form?.rows[rowIndex]) return;
+    return patchForm(formId, f => ({ ...f, rows: f.rows.map((r, j) => j === rowIndex ? { ...r, checked } : r) }), false,
+      [{ form, i: rowIndex, row: form.rows[rowIndex] }]);
+  };
   // 나이스대로: 확인서에서 잘못 읽은 값을 나이스 값으로 바꿔요(내용·날짜·영역은 확인서 전체, 시간은 그 학생 줄)
   const adoptNeis = (line, key) => {
     const f = line.form, n = line.neis; if (!f || !n) return;
-    if (key === "hours") { setHours(f.formId, f.rowIndex, Number(n.hours) || 0); return; } // 시간은 학생마다 달라 이 줄만
+    if (key === "hours") { setHours(f.formId, f.rowIndex, Number(n.hours) || 0, n); return; } // 시간은 학생마다 달라 이 줄만
     const patch = key === "content" ? { content: n.content } : key === "start" ? { start: n.start } : key === "end" ? { end: n.end } : key === "area" ? { areaMode: n.area ? "in" : "none" } : null;
     if (!patch) return;
     // 같은 활동(반마다 낸 확인서 포함) 모두 함께 고쳐요
@@ -295,14 +320,27 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     const people = group.reduce((sum, x) => sum + x.rows.filter(r => !r.struck).length, 0);
     const what = { content: "활동명", start: "시작일", end: "종료일", area: "영역구분" }[key];
     if (!window.confirm(`${what}을(를) 나이스 값으로 바꿀까요?\n같은 활동 확인서 ${group.length}장(학생 ${people}명)에 함께 바뀌어요. 시간은 그대로예요.`)) return;
-    save(cur => ({ ...cur, forms: cur.forms.map(x => ids.has(x.id) ? { ...x, ...patch, edited: true } : x) })).then(ok => { if (ok) showToast(`${what}을 확인서 ${group.length}장에 고쳤어요.`); });
+    save(cur => {
+      checkNeisClasses(doc.neis, cur.neis, new Set([n.grade + "-" + n.cls]));
+      if (group.some(f => !sameVolunteerData(f, cur.forms.find(item => item.id === f.id)))) throw new VolunteerConflict();
+      return { ...cur, forms: cur.forms.map(x => ids.has(x.id) ? { ...x, ...patch, edited: true } : x) };
+    }).then(ok => { if (ok) showToast(`${what}을 확인서 ${group.length}장에 고쳤어요.`); });
   };
   const editForm = id => { setFocusForm(""); setView("all"); window.setTimeout(() => setFocusForm(id), 0); };
   // 확인서 목록의 '확인 N'을 누르면 확인 대기에서 그 확인서부터
   const [reviewFocus, setReviewFocus] = useState({ id: "", n: 0 });
   const reviewForm = id => { setView("todo"); setReviewFocus(v => ({ id, n: v.n + 1 })); };
   // 0시간: 시간을 주지 않은 학생이라 확인서에서 빠진 줄(빗금과 같게)로 둬요
-  const setHours = (formId, rowIndex, hours) => patchForm(formId, f => ({ ...f, rows: f.rows.map((r, j) => j === rowIndex ? { ...r, hours, ...(hours === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (r.warn || []).filter(k => k !== "hours") } : r) }), false);
+  const setHours = (formId, rowIndex, hours, source = null) => {
+    const form = doc.forms.find(f => f.id === formId);
+    if (!form?.rows[rowIndex]) return;
+    const edited = { ...form, rows: form.rows.map((r, j) => j === rowIndex ? { ...r, hours,
+      ...(hours === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (r.warn || []).filter(k => k !== "hours") } : r) };
+    return patchForm(formId, (f, cur) => {
+      if (source) checkNeisClasses(doc.neis, cur.neis, new Set([source.grade + "-" + source.cls]));
+      return mergeVolunteerForm(form, edited, f);
+    }, false);
+  };
   const compared = useMemo(() => doc.neis?.rows?.length ? compareWithNeis(ledger, doc.neis.rows) : null, [ledger, doc.neis]);
 
   // 화면 목록: 명단 + 확인서에 나온 학생
@@ -544,7 +582,14 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       });
       if (!keepOld) fixPlan.dropOld.forEach(o => dropIds.add(o.id));
     }
-    const ok = await save(cur => { const have = new Set(cur.forms.map(sig)); return { ...cur,
+    const ok = await save(cur => {
+      // 사용자가 교체·삭제할 확인서를 살펴본 뒤 동료가 수정했으면 파일 전체를 다시 검토한다.
+      const swapping = new Set([...dropIds, ...replaced.keys(), ...(fixPlan ? [...fixPlan.pairs.values()].map(o => o.id) : [])]);
+      if (swapping.size) {
+        const before = new Map(doc.forms.map(f => [f.id, f]));
+        if (cur.forms.some(f => swapping.has(f.id) && !sameVolunteerData(before.get(f.id), f))) throw new VolunteerConflict();
+      }
+      const have = new Set(cur.forms.map(sig)); return { ...cur,
       forms: [...applyFormChanges(cur.forms.filter(f => !dropIds.has(f.id)), changes), ...freshLeft.filter(f => !have.has(sig(f)))],
       // 바꾼 파일은 목록에서 빼요(원본은 백업처럼 남겨 둬요). 남긴 확인서가 있거나 이름·크기가 같아 같은 파일로 저장된 수정본이면 그대로 둬요
       pdfs: target && !keepOld && !(target.key && fixPend.some(p => p.pdfKey === target.key)) ? (cur.pdfs || []).filter(p => !(target.key && p.key === target.key) && !(!target.key && p.name === target.name)) : cur.pdfs }; });
@@ -592,21 +637,21 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       return { ...cur, rows: cur.rows.map((r, j) => idx.has(j) ? { ...r, checked: true, memoed: true } : r), issue: { ...old, tags: [...new Set([...(old.tags || []), ...tags])], text: [...lines, ...add].join("\n"), at: Date.now(), by, done: false, doneAt: null, doneBy: "" } }; }, false, rows);
     if (ok !== false) showToast(`${rows.length}줄을 확인서 오류 메모로 넘겼어요.`);
   };
-  const patchForm = (id, fn, isPending, expected = []) => {
+  const patchForm = (id, fn, isPending, expected = [], onConflict) => {
     if (isPending) {
       setPending(cur => cur.map(f => f.id === id && matchesSelection(f, expected) ? stampChecks(f, fn(f)) : f));
       return;
     }
-    let conflict = false;
     return save(cur => {
-      const target = cur.forms.find(form => form.id === id);
-      conflict = expected.length > 0 && (!target || !matchesSelection(target, expected));
-      if (conflict) return cur;
-      return { ...cur, forms: cur.forms.map(f => f.id === id ? markEdits(f, stampChecks(f, fn(f))) : f) };
-    }).then(ok => {
-      if (ok && conflict) showToast("확인서가 변경되어 이 확인서는 처리하지 않았습니다. 다시 확인하세요.");
-      return ok && !conflict;
-    });
+      const index = cur.forms.findIndex(form => form.id === id);
+      const target = cur.forms[index];
+      if (!target || !matchesSelection(target, expected)) throw new VolunteerConflict();
+      const next = fn(target, cur);
+      if (next === target) return cur;
+      const forms = cur.forms.slice();
+      forms[index] = markEdits(target, stampChecks(target, next));
+      return { ...cur, forms };
+    }, onConflict);
   };
   // 저장된 파일 지우기: 원본 PDF와 그 파일에서 읽은 확인서(학생 누가기록 줄 포함)·사진까지
   const removeFile = async it => {
@@ -614,7 +659,10 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
     const owns = f => (key && f.pdfKey === key) || (!f.pdfKey && f.file === it.name);
     const ids = doc.forms.filter(owns).map(f => f.id);
     if (!window.confirm(`'${it.name}' 파일을 지울까요?\n이 파일에서 읽은 확인서 ${ids.length}장도 함께 지워져 학생 누가기록에서 빠져요. 되돌리려면 관리자 › 백업·복원을 써야 해요.`)) return;
-    const ok = await save(cur => ({ ...cur, forms: cur.forms.filter(f => !owns(f)), pdfs: (cur.pdfs || []).filter(p => !(key && p.key === key) && !(!key && p.name === it.name)) }));
+    const ok = await save(cur => {
+      if (!sameVolunteerData(cur.forms.filter(owns), doc.forms.filter(owns))) throw new VolunteerConflict();
+      return { ...cur, forms: cur.forms.filter(f => !owns(f)), pdfs: (cur.pdfs || []).filter(p => !(key && p.key === key) && !(!key && p.name === it.name)) };
+    });
     if (!ok) return;
     ids.forEach(id => { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); });
     if (key) { const res = await deleteVolunteerPdf(key).catch(() => ({ ok: false })); if (res?.ok === false) showToast("확인서는 지웠지만 원본 PDF 파일은 지우지 못했어요."); else showToast(`파일과 확인서 ${ids.length}장을 지웠어요.`); }
@@ -623,7 +671,10 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const removeForm = (id, isPending) => {
     if (isPending) { setPending(cur => cur.filter(f => f.id !== id)); return; }
     if (!window.confirm("이 확인서를 지울까요? 학생 누가기록에서도 빠져요.")) return;
-    save(cur => ({ ...cur, forms: cur.forms.filter(f => f.id !== id) })).then(ok => { if (ok) { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); } });
+    save(cur => {
+      if (!sameVolunteerData(cur.forms.find(f => f.id === id), doc.forms.find(f => f.id === id))) throw new VolunteerConflict();
+      return { ...cur, forms: cur.forms.filter(f => f.id !== id) };
+    }).then(ok => { if (ok) { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); } });
   };
 
   const uploadNeis = async files => {
@@ -641,7 +692,10 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       if (warnings.length && !window.confirm([...warnings, "나이스 누가기록을 반영할까요?"].join("\n"))) return;
       // 반마다 언제·누가·어떤 파일로 올렸는지 남겨요(나이스 엑셀 탭에서 보고 반별로 지울 수 있게)
       const at = Date.now(); const meta = Object.fromEntries([...classesIn].map(k => [k, { at, by, file: fileOf[k] || "" }]));
-      const ok = await save(cur => ({ ...cur, neis: { at, by, rows: [...(cur.neis?.rows || []).filter(r => !classesIn.has(`${r.grade}-${r.cls}`)), ...rows], classes: { ...(cur.neis?.classes || {}), ...meta } } }));
+      const ok = await save(cur => {
+        checkNeisClasses(doc.neis, cur.neis, classesIn);
+        return { ...cur, neis: { at, by, rows: [...(cur.neis?.rows || []).filter(r => !classesIn.has(`${r.grade}-${r.cls}`)), ...rows], classes: { ...(cur.neis?.classes || {}), ...meta } } };
+      });
       if (ok) { showToast(`나이스 누가기록 ${classesIn.size}개 반 · ${rows.length}줄을 올렸어요.${duplicates ? ` (중복 자료 ${duplicates}건 제외)` : ""}`); showUploaded(rows[0]); }
     } catch (error) { showToast(`엑셀을 읽지 못했어요: ${String(error?.message || error).slice(0, 80)}`); }
   };
@@ -650,7 +704,13 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
   const removeNeisClass = async key => {
     const [g, c] = key.split("-");
     if (!window.confirm(`나이스 누가기록 ${g}학년 ${c}반을 지울까요?\n확인서는 그대로이고, 이 반은 나이스와 대조하지 않게 돼요.`)) return;
-    const ok = await save(cur => { const rows = (cur.neis?.rows || []).filter(r => `${r.grade}-${r.cls}` !== key); if (!rows.length) return { ...cur, neis: null }; const { [key]: _gone, ...classes } = cur.neis?.classes || {}; return { ...cur, neis: { ...cur.neis, rows, classes } }; });
+    const ok = await save(cur => {
+      checkNeisClasses(doc.neis, cur.neis, new Set([key]));
+      const rows = (cur.neis?.rows || []).filter(r => `${r.grade}-${r.cls}` !== key);
+      if (!rows.length) return { ...cur, neis: null };
+      const { [key]: _gone, ...classes } = cur.neis?.classes || {};
+      return { ...cur, neis: { ...cur.neis, rows, classes } };
+    });
     if (ok) showToast(`${g}학년 ${c}반 나이스 누가기록을 지웠어요.`);
   };
   const checkRows = () => {
@@ -704,7 +764,7 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
       setPosting(true);
       try {
         const ok = await memoFromLine(line, who, pickedCmp?.neisName, note);
-        if (ok !== false) setNotes(prev => ({ ...prev, [draftKey]:"" }));
+        if (ok !== false) setNotes(prev => prev[draftKey] === note ? { ...prev, [draftKey]:"" } : prev);
       } finally { setPosting(false); }
     };
     return <LineDetail key={draftKey} featured student={picked} year={year} line={line} f={f} n={n} src={src} flag={!!f.flags?.length}
@@ -1200,6 +1260,34 @@ function reviewAction(row) {
 
 const stampOf = r => r.checkedAt ? `${new Date(r.checkedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })} ${new Date(r.checkedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}${r.checkedBy ? ` · ${r.checkedBy}` : ""}` : "";
 const kindOf = r => autoOut(r) ? "out" : (r.warn || []).some(k => ["grade", "cls", "no", "hours"].includes(k)) ? "digit" : (r.warn || []).includes("name") ? "name" : "roster";
+// 서버에 저장된 줄은 글자마다 요청하지 않고 입력을 마칠 때 한 번만 비교한다.
+// 검토 전 자료는 기존처럼 화면의 임시 명단에 바로 반영한다.
+function ReviewInput({ item, field, disabled, numeric, onEdit }) {
+  const [input, setInput] = useState(null);
+  const cancel = useRef(false);
+  const parse = value => !numeric ? value : value === "" ? null : field === "hours" ? Number(value) : Number(value) || null;
+  const commit = async () => {
+    if (!input || cancel.current) { cancel.current = false; setInput(null); return; }
+    const value = parse(input.text);
+    if (numeric && value !== null && !Number.isFinite(value)) { setInput(null); return; }
+    const ok = value === input.base.row[field] || await onEdit(input.base, field, value);
+    setInput(cur => cur !== input ? cur : ok ? null : { ...cur, failed: true });
+  };
+  return <>
+    <input inputMode={numeric ? "numeric" : undefined} disabled={disabled}
+      value={input?.text ?? item.row[field] ?? ""} aria-label={FIELD_LABEL[field]} aria-invalid={input?.failed || undefined}
+      onChange={e => {
+        const text = numeric ? e.target.value.replace(/[^\d.]/g, "") : e.target.value;
+        if (item.isPending) onEdit(item, field, parse(text));
+        else setInput(prev => ({ base: prev?.base || item, text }));
+      }} onBlur={commit} onKeyDown={e => {
+        if (e.nativeEvent.isComposing || !["Escape", "Enter"].includes(e.key)) return;
+        e.preventDefault(); cancel.current = e.key === "Escape"; e.currentTarget.blur();
+      }} />
+    {input?.failed && <small role="alert">미저장 · Esc로 취소</small>}
+  </>;
+}
+
 function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = [], canEdit, onPatch, rosterName = () => "", onOpenForm, focus = null, onMemoRows = null }) {
   const [kindPick, setKind] = useState("all");
   // 한 장씩: 확인서 하나의 줄만 보여 주고 이전·다음으로 넘겨요(세로로 길게 늘어지지 않게)
@@ -1237,8 +1325,13 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
     setSelection(next);
   };
   const excluded = selected.filter(it=>autoOut(it.row));
-  const setRow = (it, patch) => onPatch(it.form.id, f => ({ ...f, rows: f.rows.map((r, j) => j === it.i ? { ...r, ...patch } : r) }), it.isPending, "checked" in patch ? [it] : []);
-  const edit = (it, k, v) => setRow(it, { [k]: v, ...(k === "hours" && v === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (it.row.warn || []).filter(x => x !== k) });
+  const setRow = (it, patch) => onPatch(it.form.id, f => ({ ...f, rows: f.rows.map((r, j) => j === it.i ? { ...r, ...patch } : r) }), it.isPending, [it]);
+  const edit = (it, k, v) => {
+    const patch = { [k]: v, ...(k === "hours" && v === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (it.row.warn || []).filter(x => x !== k) };
+    if (it.isPending) return setRow(it, patch);
+    const draft = { ...it.form, rows: it.form.rows.map((r, i) => i === it.i ? { ...r, ...patch } : r) };
+    return onPatch(it.form.id, latest => mergeVolunteerForm(it.form, draft, latest), false);
+  };
   const changeSelected = (items, changeRow) => {
     const byForm = new Map();
     for (const it of items) {
@@ -1262,7 +1355,7 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
     const fixed = (k === "name" && r.readName) || (["cls", "no"].includes(k) && (r.movedFrom || r.moved));
     const before = k === "name" ? r.readName : (r.movedFrom || r.moved || "").match(k === "cls" ? /(\d+)반/ : /(\d+)번/)?.[1];
     return <td className={`in${warn ? " is-warn" : fixed && before ? " is-fixed" : ""}`} title={warn ? FIELD_LABEL[k]+" 확인 필요" : fixed && before ? `명단대로 고침 · 읽은 값 ${before}` : undefined}>
-      <input inputMode={numeric ? "numeric" : undefined} disabled={!canEdit} value={r[k] ?? ""} onChange={e => { const t = e.target.value.replace(/[^\d.]/g, ""); edit(it, k, numeric ? (t === "" ? null : k === "hours" ? Number(t) : Number(t) || null) : e.target.value); }} aria-label={FIELD_LABEL[k]} />
+      <ReviewInput item={it} field={k} disabled={!canEdit} numeric={numeric} onEdit={edit} />
       {fixed && before && <small>{before}</small>}
       {k === "name" && canEdit && kind !== "done" && rnOf(it) && <button type="button" data-kdn-bare className="kvc-rn" onClick={() => toRoster([it])} title="전산 명단과 이름을 맞춥니다. 다른 경고는 그대로 남습니다.">전산명 {rnOf(it)}</button>}
     </td>; };
@@ -1552,26 +1645,32 @@ function LineDetail({ featured = false, student, children, year, line, f, n, fla
 }
 
 function HoursInput({ value, onCommit }) {
-  const [v, setV] = useState(String(value ?? ""));
-  useEffect(() => { setV(String(value ?? "")); }, [value]);
-  // Escape로 포커스를 옮길 때도 blur가 발생한다. 값이 갱신되기 전에 이전 입력을 저장하지 않는다.
+  const [input, setInput] = useState(null);
   const cancel = useRef(false);
-  const commit = () => {
-    const n = Number(v);
-    if (!cancel.current && v !== "" && Number.isFinite(n) && n >= 0 && n !== Number(value)) onCommit(n);
-    else setV(String(value ?? ""));
-    cancel.current = false;
+  const commit = async () => {
+    if (!input || cancel.current) { cancel.current = false; setInput(null); return; }
+    const n = Number(input.text);
+    if (!input.text || !Number.isFinite(n) || n < 0 || n === Number(value)) { setInput(null); return; }
+    const ok = await input.submit(n);
+    // 응답이 오는 사이 새로 쓴 내용과 겹치면 초안을 유지한다.
+    setInput(cur => cur !== input ? cur : ok ? null : { ...cur, failed: true });
   };
-  return <input className="kvc-hours" inputMode="decimal" value={v} onChange={e => setV(e.target.value.replace(/[^\d.]/g, ""))} onBlur={commit}
+  return <><input className="kvc-hours" inputMode="decimal" value={input?.text ?? String(value ?? "")}
+    aria-invalid={input?.failed || undefined}
+    onChange={e => {
+      const text = e.target.value.replace(/[^\d.]/g, "");
+      setInput(prev => ({ text, submit: prev?.submit || onCommit }));
+    }} onBlur={commit}
     onKeyDown={e => {
       if (e.key !== "Enter" && e.key !== "Escape") return;
       e.preventDefault();
       cancel.current = e.key === "Escape";
       e.currentTarget.blur();
-    }} aria-label="인정 시간 고치기" title="인정 시간을 고쳐요(확인서에 저장)" />;
+    }} aria-label="인정 시간 고치기" title="인정 시간을 고쳐요(확인서에 저장)" />
+    {input?.failed && <small role="alert">미저장 · Esc로 취소</small>}
+  </>;
 }
 
-const FORM_FIELDS = ["content", "start", "end", "place", "areaMode"];
 // 확인서 목록: 확인서 자체의 오류(날짜·시간이 틀리게 적힘, 학생 빠짐, 도장 없음 등)를 메모해 두고 메모 있는 것만 골라 봐요
 const ISSUE_TAGS = ["날짜", "시간", "학번·이름 오류", "학생 빠짐", "학생 더 있음", "활동명", "서명·도장", "다시 받기"];
 const issueOpen = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && !f.issue.done);
@@ -1612,7 +1711,7 @@ function FormList({ dirtyRef, compared, onReview, year, doc, pending, failed, by
   const choose = id => {
     if (!id) return;
     if (id !== sel?.id && dirtyRef.current && !window.confirm("저장하지 않은 수정 내용이 있습니다. 변경을 취소하고 다른 확인서를 열까요?")) return;
-    if (id !== sel?.id) dirtyRef.current = false;
+    if (id !== sel?.id) { dirtyRef.current = false; setEditing(null); }
     setSelId(id);
     requestAnimationFrame(() => {
       const target = detailRef.current;
@@ -1626,8 +1725,11 @@ function FormList({ dirtyRef, compared, onReview, year, doc, pending, failed, by
   const TEST = { all: () => true, todo: f => !isReviewed(f) && !autoOk(f), reviewed: f => isReviewed(f) || autoOk(f), memo: hasMemo, open: issueOpen, mismatch: f => differences.get(f.id) > 0 };
   const qq = q.trim();
   const hit = f => !qq || [f.content, f.file, f.place, f.start].some(v => String(v || "").includes(qq)) || f.rows.some(r => String(r.name || "").includes(qq));
-  const pick = list => list.filter(f => TEST[filter](f) && hit(f));
+  // 이름·날짜 변경으로 필터에서 빠지거나 동료가 원본을 지워도 작성 중인 카드는 보존한다.
+  const [editing, setEditing] = useState(null);
+  const pick = list => list.filter(f => f.id === editing?.id || (TEST[filter](f) && hit(f)));
   const shownPending = pick(pending.slice().sort(ORDER[order])), shownSaved = pick(saved);
+  if (editing && !both.some(item => item.id === editing.id)) shownSaved.unshift(editing);
   const F = [["all", "전체"], ["todo", "확인 전"], ["reviewed", "확인 완료"], ["memo", "메모 있음"], ["open", "조치 전 메모"], ...(compared ? [["mismatch", "불일치"]] : [])].map(([k, l]) => [k, l, both.filter(TEST[k]).length]);
   const EMPTY_MSG = { mismatch: "불일치가 있는 확인서가 없습니다.", all: "찾는 확인서가 없어요.", todo: "확인 전인 확인서가 없어요.", reviewed: "확인 완료한 확인서가 없어요.", memo: "메모가 있는 확인서가 없어요.", open: "조치 전 메모가 없어요." };
     // 확인서 자체의 문제(오류 메모): '조치 전 메모'를 보고 있으면 조치 전만, 아니면 메모 있는 확인서 모두
@@ -1637,7 +1739,7 @@ function FormList({ dirtyRef, compared, onReview, year, doc, pending, failed, by
   const groups = []; shownSaved.forEach(f => { const k = order === "file" ? f.file || "" : ""; const g = groups[groups.length - 1]; if (g && g.k === k) g.list.push(f); else groups.push({ k, list: [f] }); });
   if (shownPending.length) groups.unshift({ k:"저장 전", list:shownPending, pending:true });
   const visible = [...shownPending,...shownSaved];
-  const sel = visible.find(f => f.id === selId) || visible[0];
+  const sel = visible.find(f => f.id === (editing?.id || selId)) || visible[0];
   const current = visible.indexOf(sel);
   const selectedPending = shownPending.includes(sel);
   useEffect(() => {
@@ -1648,15 +1750,14 @@ function FormList({ dirtyRef, compared, onReview, year, doc, pending, failed, by
     if (rect.top < box.top || rect.bottom > box.bottom) nav.scrollTop += rect.top - box.top - 48;
   }, [sel?.id,order,filter,q]);
   // 검색·필터로 수정 중인 확인서가 목록 밖으로 밀리면 저장하지 않은 입력이 사라진다.
-  const [editing,setEditing] = useState(false);
-  const reportDirty = dirty => { dirtyRef.current = dirty; setEditing(dirty); };
+  const reportDirty = dirty => { dirtyRef.current = dirty; setEditing(dirty ? sel : null); };
   useEffect(() => { if (!sel) reportDirty(false); }, [!!sel]);
   return <>
     {failed.length > 0 && filter === "all" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
     {editing && <p className="kv-edit-note" role="status">수정한 내용을 저장하거나 취소하면 목록 검색과 필터를 다시 사용할 수 있습니다.</p>}
     <div className="kvc-listbar">
-      <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} disabled={editing} onClick={() => setFilter(k)} title={k === "reviewed" ? "확인 완료로 누른 것 + 인식 확인 줄 없이 자동 확인된 것" : undefined}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
-      <label className="kvc-search kvc-fsearch"><Search size={14} aria-hidden="true" /><input disabled={editing} value={q} onChange={e => setQ(e.target.value)} placeholder="활동명 · 학생 · 파일 · 장소" aria-label="확인서 찾기" /></label>
+      <div className="kvc-tabs is-sub" role="tablist" aria-label="확인서 거르기">{F.map(([k, label, n]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={filter === k} disabled={!!editing} onClick={() => setFilter(k)} title={k === "reviewed" ? "확인 완료로 누른 것 + 인식 확인 줄 없이 자동 확인된 것" : undefined}>{label}<em className={k === "open" && n ? "t-warn" : k === "reviewed" && n ? "t-ok" : ""}>{n}</em></button>)}</div>
+      <label className="kvc-search kvc-fsearch"><Search size={14} aria-hidden="true" /><input disabled={!!editing} value={q} onChange={e => setQ(e.target.value)} placeholder="활동명 · 학생 · 파일 · 장소" aria-label="확인서 찾기" /></label>
       <div className="kvc-order" role="radiogroup" aria-label="정렬">{[["file", "파일별"], ["date", "날짜순"], ["name", "이름순"]].map(([k, l]) => <button key={k} type="button" data-kdn-bare role="radio" aria-checked={order === k} onClick={() => setOrder(k)} title={k === "file" ? "올린 PDF 파일별로 묶어 쪽 순서대로" : k === "name" ? "활동명 가나다순" : "시작일순"}>{l}</button>)}</div>
       <button type="button" data-kdn-bare className="kvt-btn" disabled={!memoForms.length || printing} onClick={printMemos} title="봉사 담당 선생님께 넘길 묶음: 첫 장에 수정이 필요한 확인서 목록, 뒤에 확인서마다 잘못된 부분(메모)과 확인서 사진. '조치 전 메모'를 고르면 조치 전만">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인서 수정 요청 PDF <em className="kvt-n">{memoForms.length}장</em></button>
     </div>
@@ -1686,12 +1787,13 @@ function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
   const [tags, setTags] = useState(issue?.tags || []);
   const [text, setText] = useState(issue?.text || "");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (editing) { setTags(issue?.tags || []); setText(issue?.text || ""); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const initialIssue = useRef(issue);
+  useEffect(() => { if (editing) { initialIssue.current = issue; setTags(issue?.tags || []); setText(issue?.text || ""); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const stamp = (t, who) => t ? `${new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}${who ? ` · ${who}` : ""}` : "";
-  const run = async patch => { setBusy(true); await onSave(patch); setBusy(false); };
+  const run = async patch => { setBusy(true); try { await onSave(patch, initialIssue.current); } finally { setBusy(false); } };
   if (editing) return <div className="kvc-issue is-edit">
-    <div className="tags" role="group" aria-label="오류 종류">{ISSUE_TAGS.map(t => <button key={t} type="button" data-kdn-bare aria-pressed={tags.includes(t)} onClick={() => setTags(v => v.includes(t) ? v.filter(x => x !== t) : [...v, t])}>{t}</button>)}</div>
-    <textarea rows={2} value={text} onChange={e => setText(e.target.value)} placeholder="예: 종료일이 7월인데 실제 활동은 6월까지" aria-label="오류 메모 내용" />
+    <div className="tags" role="group" aria-label="오류 종류">{ISSUE_TAGS.map(t => <button key={t} type="button" data-kdn-bare disabled={busy} aria-pressed={tags.includes(t)} onClick={() => setTags(v => v.includes(t) ? v.filter(x => x !== t) : [...v, t])}>{t}</button>)}</div>
+    <textarea rows={2} readOnly={busy} value={text} onChange={e => setText(e.target.value)} placeholder="예: 종료일이 7월인데 실제 활동은 6월까지" aria-label="오류 메모 내용" />
     <div className="acts">
       {issue && <button type="button" data-kdn-bare className="kvc-btn" disabled={busy} onClick={() => run(null)}>메모 지우기</button>}
       <span className="sp" />
@@ -1764,24 +1866,34 @@ function FormCard({ onDirty = null, onReview = null, year, form, isPending = fal
   // 저장된 확인서는 고치는 동안 이 카드 안에서만 바꾸고(입력이 바로바로), '저장'을 눌러야 저장소에 넣어요
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [collision, setCollision] = useState(null);
   const base = form;
-  if (!isPending && draft) form = draft;
+  if (!isPending && draft) form = draft.value;
   const dirty = !isPending && !!draft;
   useEffect(() => { onDirty?.(dirty || noteEdit); }, [dirty, noteEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!dirty) return; const stop = e => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", stop); return () => window.removeEventListener("beforeunload", stop); }, [dirty]);
-  const change = fn => isPending ? onPatch(base.id, fn, true) : setDraft(d => fn(d || base));
+  const change = fn => isPending ? onPatch(base.id, fn, true) :
+    setDraft(d => ({ initial: d?.initial || base, value: fn(d?.value || base) }));
   const commit = async () => {
-    if (!draft) return;
-    const d = draft;
+    if (!draft || saving) return;
     setSaving(true);
-    const ok = await onPatch(base.id, f => {
-      const out = { ...f };
-      FORM_FIELDS.forEach(k => { if (d[k] !== base[k]) out[k] = d[k]; });
-      out.rows = f.rows.map((r, j) => d.rows[j] && d.rows[j] !== base.rows[j] ? { ...r, ...d.rows[j] } : r).concat(d.rows.slice(base.rows.length));
-      return out;
-    }, false);
-    setSaving(false);
-    if (ok !== false) setDraft(null);
+    try {
+      const ok = await onPatch(base.id, latest => mergeVolunteerForm(draft.initial, draft.value, latest), false, [], setCollision);
+      if (ok) {
+        setCollision(null);
+        // 저장을 누른 뒤 입력한 값은 다음 저장의 초안으로 남긴다.
+        setDraft(current => !current || current === draft ? null : { initial: draft.value, value: current.value });
+      }
+    } finally { setSaving(false); }
+  };
+  const conflictField = collision?.field;
+  const describe = value => value === true ? "예" : value === false ? "아니요" : value == null || value === "" ? "없음" : String(value);
+  const resolveField = useMine => {
+    const { index, key, value } = conflictField;
+    const update = f => index === null ? { ...f, [key]: value } :
+      { ...f, rows: f.rows.map((row, i) => i === index ? { ...row, [key]: value } : row) };
+    setDraft(d => ({ initial: update(d.initial), value: useMine ? d.value : update(d.value) }));
+    setCollision(null);
   };
   const active = form.rows.filter(r => !r.struck && !isFillerName(r.name));
   const warn = form.rows.filter(needsCheck).length;
@@ -1796,18 +1908,23 @@ function FormCard({ onDirty = null, onReview = null, year, form, isPending = fal
   const ro = !canEdit;
   const classes = [...new Set(active.map(r => r.cls).filter(Boolean))].sort((a, b) => a - b);
   // 메모는 고치는 중인 내용(draft)과 상관없이 저장소의 확인서에 바로 넣어요
-  const saveIssue = async patch => {
+  const saveIssue = async (patch, expected) => {
     const now = Date.now();
     const ok = await onPatch(base.id, f => {
+      const previous = patch?.toggleDone ? base.issue : expected;
+      if (!sameVolunteerData(previous, f.issue)) throw new VolunteerConflict("동료가 수정한 메모가 있습니다. 입력한 내용을 복사한 뒤 메모를 다시 열어 주세요.");
       if (!patch) { const { issue: _gone, ...rest } = f; return rest; }
-      if (patch.toggleDone) { const done = !f.issue?.done; return { ...f, issue: { ...f.issue, done, doneAt: done ? now : null, doneBy: done ? by : "", fixFile: "" } }; }
+      if (patch.toggleDone) { const done = !base.issue?.done; return { ...f, issue: { ...f.issue, done, doneAt: done ? now : null, doneBy: done ? by : "", fixFile: "" } }; }
       return { ...f, issue: { ...(f.issue || {}), tags: patch.tags, text: patch.text, at: now, by, done: false, doneAt: null, doneBy: "" } };
     }, isPending);
     if (ok !== false) setNoteEdit(false);
   };
   const issue = base.issue;
   // 확인 완료: 이 확인서를 다 봤다는 표시(바로 저장, 고치는 중인 내용과 따로)
-  const toggleReviewed = () => onPatch(base.id, f => f.reviewed ? (({ reviewed: _gone, ...rest }) => rest)(f) : { ...f, reviewed: { at: Date.now(), by } }, isPending);
+  const toggleReviewed = () => {
+    const desired = base.reviewed ? null : { at: Date.now(), by };
+    return onPatch(base.id, latest => setVolunteerReviewed(base, latest, desired), isPending);
+  };
   const rnOf = r => { if (r.struck || !r.grade || !r.cls || !r.no || isFillerName(r.name)) return ""; const rn = rosterName(r.grade, r.cls, r.no); return rn && !sameName(rn, r.name) ? rn : ""; };
   const offRows = form.rows.map((r, i) => [r, i]).filter(([r]) => rnOf(r));
   const toRoster = idx => change(f => ({ ...f, rows: f.rows.map((r, j) => idx.includes(j) && rnOf(r) ? applyRosterName(r, rnOf(r)) : r) }));
@@ -1858,9 +1975,15 @@ function FormCard({ onDirty = null, onReview = null, year, form, isPending = fal
       {canEdit && offRows.length > 1 && <button type="button" data-kdn-bare className="kvc-link" onClick={() => toRoster(offRows.map(([, i]) => i))}>이름이 전산 명단과 다른 {offRows.length}줄 모두 전산 이름으로</button>}
       {canEdit && <button type="button" data-kdn-bare className="kvc-link" onClick={() => change(f => ({ ...f, rows: [...f.rows, { grade: f.rows[0]?.grade || null, cls: null, no: null, name: "", hours: f.rows[0]?.hours || null, struck: false, warn: [] }] }))}>+ 학생 줄 더하기</button>}
       {canEdit && !isPending && <div className={`kvc-savebar${dirty ? " is-on" : ""}`}>
-        <span>{dirty ? "고친 내용이 아직 저장되지 않았어요." : "고친 뒤 저장을 눌러 주세요."}</span>
-        <button type="button" data-kdn-bare className="kvc-btn" disabled={!dirty || saving} onClick={() => setDraft(null)}>되돌리기</button>
-        <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={!dirty || saving} onClick={commit}>{saving ? <Loader2 size={15} className="spin" /> : <Check size={15} />} 저장</button>
+        {collision ? <div className="kvc-collision" role="alert">
+          <strong>{collision.message}</strong>
+          {conflictField && <div>
+            <button type="button" data-kdn-bare className="kvc-btn" onClick={() => resolveField(false)}>최신값 선택 · {describe(conflictField.value)}</button>
+            <button type="button" data-kdn-bare className="kvc-btn" onClick={() => resolveField(true)}>내 값 선택 · {describe((conflictField.index === null ? form : form.rows[conflictField.index])[conflictField.key])}</button>
+          </div>}
+        </div> : <span>{saving ? "확인서를 저장하고 있습니다." : dirty ? "고친 내용이 아직 저장되지 않았어요." : "고친 뒤 저장을 눌러 주세요."}</span>}
+        <button type="button" data-kdn-bare className="kvc-btn" disabled={!dirty || saving} onClick={() => { setDraft(null); setCollision(null); }}>되돌리기</button>
+        <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={!dirty || saving || !!conflictField} onClick={commit}>{saving ? <Loader2 size={15} className="spin" /> : <Check size={15} />} 저장</button>
       </div>}
     </div>
   </article>;
@@ -2010,6 +2133,7 @@ const CSS = `
 .kvc-fsearch{width:190px}.kvc-chip.is-auto{background:#eef7f1;color:#2f7a52;font-weight:700}
 [data-kd-ui="dark"] .kvc-fg{background:#1d1f25!important;color:#b9bcc4!important}[data-kd-ui="dark"] .kvc-chip.is-auto{background:#173126!important;color:#8fd3ad!important}
 .kvc-card.has-warn{border-color:#f3c58a}.kvc-card.is-dirty{box-shadow:0 0 0 2px color-mix(in srgb,#2457c5 45%,transparent)}
+.kvc-collision{margin-right:auto;min-width:0;overflow-wrap:anywhere;font-size:14px}.kvc-collision div{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.kvc-collision .kvc-btn{white-space:normal;max-width:100%;height:auto;min-height:32px;overflow-wrap:anywhere}
 .kvc-savebar{position:sticky;bottom:8px;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px 10px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:12px;background:var(--kdn-surface,#fff)}.kvc-savebar span{margin-right:auto;font-size:13.5px;color:var(--kdn-ink-soft)}.kvc-savebar.is-on{border-color:color-mix(in srgb,#2457c5 40%,var(--kdn-line));background:color-mix(in srgb,#2457c5 6%,var(--kdn-surface,#fff));box-shadow:0 6px 18px -10px rgba(16,24,40,.35)}.kvc-savebar.is-on span{color:#1f4fa3;font-weight:700}.kvc-card{scroll-margin-top:84px}.kvc-card.is-focus{box-shadow:0 0 0 2px #d9561a}
 .kvc-edit{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:4px;vertical-align:middle;border:0;border-radius:7px;background:transparent;color:var(--kdn-muted);cursor:pointer}.kvc-edit:hover{background:color-mix(in srgb,#d9561a 12%,transparent);color:#c2410c}
 .kvc-hours{width:48px;height:30px;padding:0 4px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;font:inherit;font-weight:800;text-align:center;font-family:var(--kdn-num-font,inherit)}.kvc-hours:hover{border-color:var(--kdn-line)}.kvc-hours:focus{border-color:#d9561a;outline:none;background:var(--kdn-surface)}

@@ -126,3 +126,19 @@
     }
   }
 }
+
+/* PC 업무 바로가기에서 메뉴 이름과 보조 문구를 모두 읽을 수 있게 한다. */
+@media screen and (min-width:1025px) {
+  html:root[data-kd-ui="dark"] {
+    & .kdb-row.is-hud:has(> :nth-child(2):last-child) {
+      grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+      & > .kdb-tl {grid-column:auto}
+    }
+    & .kdb-dock .kdb-tiles:has(> :nth-child(5)) {
+      grid-template-columns:repeat(3,minmax(0,1fr));
+    }
+    & .kdb-dock .kdb-tile :is(b,small) {
+      white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-overflow:clip;line-height:1.4;
+    }
+  }
+}

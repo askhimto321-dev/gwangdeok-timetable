@@ -1244,6 +1244,32 @@ const GDT_NEW_CSS = `
 .grade-department-tools .gdt-guide-grid article{border-radius:16px;padding:18px}.grade-department-tools .gdt-guide-grid b{font-size:15.5px}.grade-department-tools .gdt-guide-grid p{font-size:13.5px;line-height:1.6}
 .grade-department-tools .gdt-link-manager,.grade-department-tools .gdt-activity-link-editor{border-radius:16px;font-size:14px}
 .grade-department-tools .gdt-empty b{font-size:16px}.grade-department-tools .gdt-empty span{font-size:13.5px}
+/* PC 연락망의 학번·연락처·편집 버튼이 성명 폭에 따라 밀리지 않게 한다. */
+@media screen and (min-width:1025px){
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdr-page .grade-department-tools .gdt-table-wrap .gdt-table.contacts {
+    min-width:1000px;
+    & :is(th,td){padding-inline:4px;vertical-align:middle;text-align:center;font-variant-numeric:tabular-nums}
+    & th:first-child{width:43px}
+    & :is(th:nth-child(2),th:nth-child(3)){width:40px}
+    & th:nth-child(4){width:59px}
+    & th:nth-child(5){width:196px}
+    & th:nth-child(7){width:155px}
+    & :is(th:nth-child(8),th:nth-child(9)){width:151px}
+    & th:nth-child(10){width:65px}
+    & td:nth-child(5) strong{font-size:14px;word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
+    & .gdt-contact-cell{gap:5px;white-space:nowrap}
+    & td select, & td input:not([type=checkbox]){padding-inline:3px;white-space:nowrap}
+    &:has(tr.editing){
+      & th:nth-child(4){width:72px}
+      & th:nth-child(5){width:130px}
+      & th:nth-child(6){width:72px}
+      & td:nth-child(7) select{font-size:13px!important;letter-spacing:-.02em}
+      & th:nth-child(10){width:50px}
+      & th:last-child{width:96px}
+      & .gdt-edit-actions button{white-space:nowrap;padding-inline:4px}
+    }
+  }
+}
 @media (max-width:720px){.gdx-head .stats{width:100%}.gdx-head .stats span{flex:1}.gdx-head .acts{width:100%}.gdx-head .acts>*{flex:1;justify-content:center}.gdx-tabs button{padding:0 12px}.gdx-tabs button b{font-size:14px}}
 @media (max-width:760px) and (orientation:portrait){.grade-department-tools .gdx-bulk,.grade-department-tools .gdx-head .stats{display:none}.grade-department-tools .gdx-head .t small{display:none}.grade-department-tools .gdx-head .acts>*{white-space:nowrap;padding-left:8px;padding-right:8px}}
 .gdm-lock{display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px;border-radius:16px;background:rgba(23,24,29,.05);font-size:13px;color:var(--kdn-ink-soft,#5b606b)}

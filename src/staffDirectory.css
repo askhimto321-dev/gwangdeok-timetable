@@ -141,6 +141,34 @@
       & .staff-subjects :is(span,button,select,input,div) {font-size:13px!important}
       & .staff-subjects button {white-space:normal;overflow-wrap:anywhere}
       & .staff-subjects div[style*="grid-template-columns"] {grid-template-columns:minmax(0,1fr)!important}
+      @media (min-width:1024px) {
+        /* 머리글과 행에 같은 여백을 적용해 일반 버튼 테두리가 열을 밀지 않게 한다. */
+        & .staff-list :is(.staff-labels,.staff-row) {padding-inline:12px}
+        & .staff-list button.staff-row {
+          border:0;border-bottom:1px solid var(--staff-line);border-radius:0;min-height:40px;
+          line-height:1.4;font-weight:500;
+        }
+        & .staff-list .staff-row b {font-weight:700}
+        & .staff-list .staff-row :is(b,.staff-id,.staff-classes,.staff-role),& .staff-head strong {
+          white-space:normal;overflow-wrap:anywhere;word-break:keep-all;
+        }
+        & .staff-head button {flex:none}
+        @container staff-pane (max-width:550px) {
+          &[data-kind=departments] .staff-fields {grid-template-columns:minmax(0,1fr)}
+        }
+        @media (max-height:850px) {
+          & .staff-scroll {padding-block:8px}
+          & .staff-fields {row-gap:6px}
+          & .staff-matrix {margin-top:10px}
+          & .staff-matrix+p {margin-bottom:4px}
+          & button.staff-remove {margin-top:4px}
+        }
+        @container staff-pane (min-width:551px) {
+          &[data-kind=teacher] :is(.staff-row,.staff-labels) {
+            grid-template-columns:1.32fr 1.38fr 1.17fr 1.53fr 48px 48px 16px;
+          }
+        }
+      }
       @container staff-pane (max-width:550px) {
         & .staff-filters select {width:96px;padding-inline:5px}
         &[data-kind=teacher] :is(.staff-row,.staff-labels) {grid-template-columns:1fr 1fr 1.15fr 46px 46px 13px}

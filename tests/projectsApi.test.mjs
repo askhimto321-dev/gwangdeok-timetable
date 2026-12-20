@@ -24,10 +24,12 @@ function fixture(options={}) {
   const writes = [], reads = [];
   const get = async ref=>{
     reads.push(ref.path);
-    if (ref.query) return {docs:[...docs.keys()].filter(k=>k.startsWith(rows)).map(k=>({
-      id:k.slice(rows.length),data:()=>structuredClone(docs.get(k)),
-    }))};
-    return {exists:docs.has(ref.path),data:()=>structuredClone(docs.get(ref.path))};
+    if (ref.query) return {docs:[...docs.keys()].filter(k=>k.startsWith(rows)).map(k=>{
+      const data=structuredClone(docs.get(k));
+      return {id:k.slice(rows.length),data:()=>structuredClone(data)};
+    })};
+    const data=structuredClone(docs.get(ref.path));
+    return {exists:docs.has(ref.path),updateTime:data?.revision,data:()=>structuredClone(data)};
   };
   function collection(path) {
     return {path,query:true,doc:id=>({path:path+"/"+id,get:()=>get({path:path+"/"+id}),
@@ -39,7 +41,17 @@ function fixture(options={}) {
     runTransaction:async fn=>{
       const run = wait.then(async ()=>{
         const changes = [];
-        const result = await fn({get,set:(ref,v)=>changes.push([ref.path,structuredClone(v)]),
+        const set=(ref,v)=>changes.push([ref.path,structuredClone(v)]);
+        const result = await fn({get,set,
+          create(ref,v){
+            if(docs.has(ref.path)) throw Object.assign(new Error("created"),{code:6});
+            set(ref,v);
+          },
+          update(ref,v,{lastUpdateTime}){
+            if(!docs.has(ref.path)||docs.get(ref.path).revision!==lastUpdateTime)
+              throw Object.assign(new Error("changed"),{code:9});
+            set(ref,{...docs.get(ref.path),...v});
+          },
           delete:ref=>changes.push([ref.path,null])});
         for (const [path,data] of changes) { writes.push(path); if(data===null) docs.delete(path); else docs.set(path,data); }
         return result;
@@ -638,4 +650,70 @@ test("사진 요청은 길이 헤더가 없어도 바이트 수를 검사하며 
   assert.equal(result.year,2027);
   assert.deepEqual(result.photos,photos);
   assert.ok(f.reads.every(path=>path===root || path.startsWith(root+"/")));
+});
+
+test("관리자의 같은 명칭 빈 초안 두 건은 하나만 남고, 다른 담당교사는 구분한다",async()=>{
+  const f=fixture();
+  f.at=early;
+  const add=project=>f.call({...preparation,op:"apply",project},"admin/a");
+  const pair=await Promise.all([add(draftProject),add({...draftProject,title:"새 학년도연구 "})]);
+  assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
+  assert.equal(f.docs.get(root).count,1);
+  assert.equal((await add({...draftProject,teacherId:"u"})).status,200);
+  assert.equal((await add(pair.find(r=>r.status===200).projects[0])).status,200);
+  assert.equal(f.docs.get(root).count,2);
+});
+
+test("응답 유실 후 같은 신청 번호를 조회하거나 재전송해도 한 번만 기록한다",async()=>{
+  const f=fixture(), requestId="2027-apply-request-0001";
+  const project={year:2027,type:"service",title:"학교숲",teacherId:"t",members};
+  const req={op:"apply",project,requestId};
+  const check={op:"checkRequest",requestId};
+  assert.equal((await f.call(check)).recorded,false);
+  const responses=await Promise.all([f.call(req),f.call(req)]);
+  assert.equal(responses[0].savedId,responses[1].savedId);
+  assert.equal(responses.filter(r=>r.recorded).length,1);
+  assert.ok(responses.every(r=>r.status===200));
+  assert.equal(f.docs.get(root).revision,1);
+  assert.equal(f.docs.get(root).count,1);
+  const saved=responses[0].projects[0];
+  const before=f.writes.slice();
+  const result=await f.call(check);
+  assert.equal(result.recorded,true);
+  assert.equal(result.savedId,saved.id);
+  assert.deepEqual(result.projects,[saved]);
+  const receipt=[...f.docs.keys()].find(k=>k.startsWith(root+"/requests/"));
+  assert.deepEqual(Object.keys(f.docs.get(receipt)).sort(),["hash","revision","savedId"]);
+  assert.doesNotMatch(JSON.stringify(result),/2027-apply-request-0001|"hash"/);
+  assert.equal((await f.call(check,"teacher/u")).recorded,false);
+  assert.equal((await f.call(check,"students/10101")).status,403);
+  assert.equal((await f.call({...req,requestId:"../"})).status,400);
+  assert.equal((await f.call({...req,project:{...project,title:"다른 제목"}})).status,409);
+  assert.deepEqual(f.writes,before);
+  assert.equal((await f.call({op:"savePlan",project:{...saved,purpose:"관찰"}})).status,200);
+  assert.equal((await f.call(check)).status,409);
+  assert.equal((await f.call(req)).status,409);
+  assert.equal(f.docs.get(root).revision,2);
+});
+
+test("다른 실행 환경이 먼저 저장하면 새 목록으로 신청 중복을 재검사하고 쓰기 전체를 취소한다",async()=>{
+  const {applyProjectAction}=await import("../src/projectFlow.js");
+  let attempts=0;
+  const f=fixture({apply(state,ctx,body){
+    attempts++;
+    const next=applyProjectAction(state,ctx,body);
+    if(attempts===1){
+      const other={...next.projects[0],id:"earlier"};
+      f.docs.set(rows+other.id,value(other));
+      f.docs.set(root,{year:2027,revision:1,count:1,rulesRevision:0});
+    }
+    return next;
+  }});
+  const request={op:"apply",project:{year:2027,type:"service",title:"교내 활동",teacherId:"t",members}};
+  const result=await f.call(request);
+  assert.equal(result.status,409);
+  assert.match(result.error,/중복/);
+  assert.equal(attempts,2);
+  assert.deepEqual(f.writes,[]);
+  assert.equal((await f.call()).projects[0].id,"earlier");
 });

@@ -1,3 +1,4 @@
+import { newConsultationId, addConsultation, removeConsultation, changeFavorite } from "./admissionEdits.js";
 import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
 import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
@@ -696,12 +697,9 @@ export default function GradesSection({
     const normalizedItem = { ...item, source };
     const key = favoriteSemanticKey(normalizedItem);
     const current = favoriteItemsFor(targetSid);
-    const exists = current.some(value => favoriteSemanticKey(value) === key);
+    const before = current.filter(value => favoriteSemanticKey(value) === key);
     const entry = { ...normalizedItem, id: key, addedAt: new Date().toISOString() };
-    return persistGrades({ admissionFavorites: all => {
-      const others = (all?.[String(targetSid)] || []).filter(value => favoriteSemanticKey(value) !== key);
-      return { ...(all || {}), [String(targetSid)]: exists ? others : [...others, entry] };
-    } });
+    return persistGrades({ admissionFavorites: all => changeFavorite(all, String(targetSid), entry, before, favoriteSemanticKey) });
   }, [persistGrades, favoriteItemsFor]);
   const gradesHistorySessionRef = useRef(`kd-grades-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const gradesHistoryDepthRef = useRef(0);
@@ -7083,7 +7081,7 @@ export function StudentConsultationView({
         }));
       }
       const newNote = {
-        id: `consult_${Date.now().toString(36)}`,
+        id: newConsultationId(),
         ...(modern ? {...meta, format:"inline-v1"} : {}),
         date: noteDate,
         text,
@@ -7093,10 +7091,12 @@ export function StudentConsultationView({
       };
       submittedForSave = true;
       const ok = await persistGrades({
-        admissionCounseling: all => ({ ...(all || {}), [String(sid)]: [newNote, ...(all?.[String(sid)] || [])] }),
+        admissionCounseling: all => addConsultation(all, String(sid), newNote),
       });
       if (ok === false) throw new Error("상담 기록 저장에 실패했습니다.");
-      if (submitted && drafts.get(String(sid))===submitted) drafts.delete(String(sid));
+      // 응답을 기다리며 입력한 다음 상담 내용은 지우지 않습니다.
+      if (drafts && drafts.get(String(sid)) !== submitted) return;
+      if (submitted) drafts.delete(String(sid));
       setNoteText("");
       setNoteFiles([]);
       setMeta({kind:"학생 상담",topic:"수시 지원",nextDate:""});
@@ -7108,21 +7108,24 @@ export function StudentConsultationView({
     }
   };
 
-  const removeNote = async noteId => {
+  const removeNote = async target => {
     if (!persistGrades || !sid) return;
-    const current = gdb?.admissionCounseling?.[String(sid)] || [];
-    const target = current.find(note => note.id === noteId);
     if (!target || !canEdit || saving) return;
     const count = target.attachments?.length || 0;
     const warning = count ? `첨부파일 ${count}개도 함께 삭제됩니다. ` : "첨부파일 0개 · ";
     if (!window.confirm(`${sid} ${identity.name || ""} · ${target.date || "날짜 미입력"} 상담 기록을 삭제할까요?\n${warning}삭제한 기록은 되돌릴 수 없습니다.`)) return;
     setSaving(true);
     try {
+      let unused = [];
       const ok = await persistGrades({
-        admissionCounseling: all => ({ ...(all || {}), [String(sid)]: (all?.[String(sid)] || []).filter(note => note.id !== noteId) }),
+        admissionCounseling: all => {
+          const result = removeConsultation(all, String(sid), target);
+          unused = result.unused;
+          return result.next;
+        },
       });
-      if (ok === false) return; // 기록이 남아 있으면 첨부파일도 남겨요
-      await Promise.all((target.attachments || []).map(file => deleteClassroomAttachment(file.path || file.dataKey)).filter(Boolean));
+      if (ok === false) return;
+      await Promise.all(unused.map(key => deleteClassroomAttachment(key)));
     } finally {
       setSaving(false);
     }
@@ -7147,7 +7150,7 @@ export function StudentConsultationView({
       onCards={openCards}
       date={noteDate} setDate={setNoteDate} text={noteText} setText={setNoteText} onSave={saveNote} saving={saving}
       attachments={noteAttachments} pending={!!(noteText.trim() || noteFiles.length)} meta={meta} setMeta={setMeta}
-      onHistory={id=>{const el=notesRef.current;const record=id&&Array.from(el?.querySelectorAll("article")||[]).find(a=>a.dataset.note===String(id));(record||el)?.scrollIntoView({block:"center"});}} />;
+      onHistory={id=>{const el=notesRef.current;const record=id!=null&&Array.from(el?.querySelectorAll("article")||[]).find(a=>a.dataset.note===String(id));(record||el)?.scrollIntoView({block:"center"});}} />;
   return <div data-ln-layout={newUi?layout:undefined} className={`kd-consultation-ui${cardFocus ? ' is-card-focus' : ''}`} style={{display:"grid",gap:14}}>
     <style>{COUNSELING_PRINT_CSS}</style>
     <style>{counselingCss}</style>
@@ -7208,8 +7211,8 @@ export function StudentConsultationView({
       </div>}
       {!canEdit && <div className="no-print" style={consultationView.readOnlyNotice}>상담 기록은 담임 선생님 또는 관리자가 작성합니다.</div>}
       <div className="kdn-note-timeline" style={consultationView.notes}>
-        {notes.length ? notes.map(note=><article className="counseling-print-note" data-note={note.id} key={note.id} style={consultationView.note}>
-          <div style={consultationView.noteHeader}><div style={consultationView.noteMeta}><b>{note.date || "날짜 미입력"}</b><span>{note.author || "작성자 미입력"}</span></div>{canEdit&&<button type="button" className="no-print" disabled={saving} onClick={()=>removeNote(note.id)} style={consultationView.deleteButton}>삭제</button>}</div>
+        {notes.length ? notes.map((note,index)=><article className="counseling-print-note" data-note={index} key={note.id+":"+index} style={consultationView.note}>
+          <div style={consultationView.noteHeader}><div style={consultationView.noteMeta}><b>{note.date || "날짜 미입력"}</b><span>{note.author || "작성자 미입력"}</span></div>{canEdit&&<button type="button" className="no-print" disabled={saving} onClick={()=>removeNote(note)} style={consultationView.deleteButton}>삭제</button>}</div>
           {note.kind && <div className="v7-note-meta">{note.kind} · {note.topic}{note.nextDate && <b>　다음 상담 {note.nextDate}</b>}</div>}
           {note.text && <p className="counseling-print-note-text" style={consultationView.noteText}><NoteBody note={note}/></p>}
           <CounselingAttachmentList attachments={note.attachments || []} />

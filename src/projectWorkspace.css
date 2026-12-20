@@ -43,6 +43,14 @@
 .vp .vp-fieldset{display:block;border:0;padding:0;margin:0;min-inline-size:0;width:100%}
 .vp .vp-empty{text-align:center;display:grid;justify-items:center;padding:45px 16px;gap:14px}
 .vp.vp-mine{margin:10px auto;max-width:1260px;padding:0 10px}
+@media screen and (min-width:1001px){
+  /* 학생이 여러 프로젝트의 참여일과 시간을 같은 열에서 비교할 수 있게 한다. */
+  .vp.vp-mine>.vp-card{margin-top:8px}
+  .vp.vp-mine .vp-tablewrap table{table-layout:fixed}
+  .vp.vp-mine .vp-tablewrap th{width:21%}
+  .vp.vp-mine .vp-tablewrap th:nth-child(3){width:37%}
+  .vp.vp-mine .vp-tablewrap td,.vp.vp-mine article b{word-break:keep-all;overflow-wrap:anywhere}
+}
 
 /* 봉사활동 안의 업무 선택과 단계 선택을 시각적으로 구분한다. */
 html:root[data-kd-theme="light-new"] body .kdn-app .krw[data-record-tab="volunteer"]>.krw-head.is-top .krw-tabs[data-tour] button[role="tab"]{

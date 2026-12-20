@@ -71,3 +71,34 @@ test("긴 조회는 취소하고 재시도할 수 있으며, 저장·제출은 �
   for(const op of ["list","savePlan","submitReport"])assert.deepEqual(await run(op),reply);
   assert.equal(calls.length,7);
 });
+
+test("전송 결과가 불명확할 때 본문 없이 저장 여부를 확인하고 같은 내용·같은 요청 번호로 재시도한다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-12-20T01:00:00Z")});
+  const {projectSubmission}=await import("../src/projectClient.js");
+  const before=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  let token="sample";
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>token}});
+  t.after(()=>before ? Object.defineProperty(globalThis,"localStorage",before) : delete globalThis.localStorage);
+  const requests=[];
+  t.mock.method(globalThis,"fetch",async(url,{body})=>{
+    requests.push(JSON.parse(body));
+    if(requests.length===1)throw new TypeError("offline");
+    if(requests.length===3)return Response.json({ok:false},{status:503});
+    return Response.json({ok:true,year:2027,prepare:true,actor:{admin:true},recorded:false});
+  });
+  const project={title:"초안",members:[]};
+  const send=projectSubmission({op:"apply",project},{prepare:true});
+  await assert.rejects(send(),{unconfirmed:true});
+  project.title="수정한 글";
+  assert.equal((await send(true)).recorded,false);
+  await assert.rejects(send(),{unconfirmed:true});
+  assert.equal(requests.length,3);
+  assert.ok(requests[0].requestId);
+  assert.equal(requests[1].op,"checkRequest");
+  assert.equal(requests[1].project,undefined);
+  assert.equal(requests[1].requestId,requests[0].requestId);
+  assert.deepEqual(requests[2],requests[0]);
+  token="another";
+  await assert.rejects(send(),/계정/);
+  assert.equal(requests.length,3);
+});

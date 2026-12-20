@@ -23,6 +23,41 @@
       --mf-warn:#ffdb8b;
       --mf-alert:#433520;
     }
+    @media (min-width:1024px) {
+      /* 출석부의 과목·채우기 제목도 입력란과 같은 줄 배치에 참여시킨다. */
+      & .kpa-sbh .kpa-tbin .t {position:static}
+      @media (min-width:1181px) {
+        & .kpa-split {grid-template-columns:clamp(228px,18.5vw,260px) minmax(0,1fr)}
+        & .kpa-detail {padding-inline:clamp(10px,calc(5vw - 54px),16px)}
+        & .ln-aw table.ln-students th.ln-name {
+          max-width:12em;
+          & > span {width:max-content;max-width:12em;margin-inline:auto;overflow-wrap:break-word}
+        }
+      }
+      /* 긴 이름에는 한 줄 전체를 주고, 판정과 시수는 그 아래 양끝에 맞춘다. */
+      & .kpa-list {
+        & .nm {display:contents}
+        & .nm b {grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+        & .chips {grid-column:1}
+        & .worst {display:flex;align-items:baseline;gap:5px;justify-content:flex-end;font-size:16px;font-variant-numeric:tabular-nums}
+        & .worst small {font-size:13px}
+        & button.on .worst {color:inherit}
+      }
+      & .kpa-detail > .kpa-tw > .kpa-st {
+        min-width:0!important;
+        &:not(.combo) {
+          & :is(td,th) {padding-inline:5px}
+          & .c-name {white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+        }
+      }
+      & :is(.kpa-book,.kpa-st.combo) thead tr.band th:is(.b1,.b2,.bs) {
+        color:white!important;
+        & small {color:inherit!important;opacity:1}
+        &.bs {background:#395164!important}
+        &.b1 {background:#2557b6!important}
+        &.b2 {background:#087345!important}
+      }
+    }
     & :is(.kpa-hd .kpa-steps,.kpa .kpa-wz-steps,.kdn-search-steps.kdn-substeps) {
       display:grid;
       padding:0!important;

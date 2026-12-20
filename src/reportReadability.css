@@ -207,3 +207,46 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-
   }
 }
 }
+
+/* PC 성적표는 긴 이름도 학번과 같은 한 줄에 놓고, 더 긴 이름만 단어 단위로 줄바꿈한다. */
+@media screen and (min-width:1001px) {
+  html[data-kd-theme="light-new"] .v7-matrix table.v7-grid {
+    min-width:calc(342px + 52px * var(--subject-count))!important;
+    & th:nth-child(2) {width:156px}
+    & td:nth-child(2) button {word-break:keep-all;overflow-wrap:anywhere}
+  }
+  html[data-kd-ui="dark"] .kdn-app {
+    & .cg-table.cg-semtable col:nth-child(3) {width:164px!important}
+    & .cg-table td.cg-sj-name {padding-inline:8px!important}
+    & .kdn-sumb .kdn-sumb-stats>div {padding-inline:5px!important;text-align:center;align-items:center}
+    & .kdn-sumb .kdn-sumb-stats>div>span {word-break:keep-all}
+    & .kdn-sumb .kdn-sumb-stats {grid-template-columns:1fr 1.2fr 1fr 1fr!important}
+    & .kdn-sumb .kdn-sumb-stats:has(>:nth-child(5)) {grid-template-columns:1fr 1fr 1.25fr 1fr 1fr!important}
+  }
+}
+
+/* 학생 비교에서 이름 뒤 학급·번호가 잘리지 않게 하고 9개 등급과 응시 수를 함께 표시한다. */
+@media screen and (min-width:1001px) {
+  html:root .kdn-app .ln-compare .kdn-cmp-bars .kdn-cmp-bar {
+    grid-template-columns:22px 212px minmax(0,1fr) 134px;
+    & .nm {white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+    & .nm small {white-space:nowrap;flex:none}
+  }
+  html:root .kdn-app .ln-compare>section:last-child table {
+    & col:first-child {width:204px!important}
+    & td:first-child>div>div {min-width:0;white-space:normal;overflow-wrap:anywhere}
+  }
+  html:root .kdn-app .mk-scroll table.mk-table.mk-gradetable {
+    min-width:534px!important;
+    & :is(th,td) {min-width:46px!important;padding-inline:4px!important}
+  }
+  html[data-kd-theme="light-new"] .ln-compare[data-panel]>section:first-child div:has(>svg+input) {
+    padding-inline:7px!important;gap:4px!important;
+    & input {min-width:0;padding-inline:0!important}
+  }
+  html:root[data-kd-theme="light-new"] .kdn-app .ln-compare[data-panel=table] table {
+    & col:first-child {width:188px!important}
+    & col:nth-child(3) {width:15%!important}
+  }
+  html[data-kd-theme="light-new"] .v7-matrix table.v7-grid th {word-break:normal!important;text-wrap:balance}
+}

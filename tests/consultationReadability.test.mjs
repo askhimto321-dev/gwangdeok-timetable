@@ -80,6 +80,22 @@ test("대학 탐색은 빈 결과에서도 판정 탭을 유지하고 관심·�
     assert.ok(html.includes(value));
 });
 
+test("수능 최저 숫자를 구분하고 색을 구별하지 않아도 모의 판정을 읽을 수 있다",()=>{
+  const labels={"satisfied":"충족","unsatisfied":"미충족","no-minimum":"최저 없음","manual":"확인 필요","unlinked":"최저 자료 미연결","unavailable":"성적 미입력"};
+  const html=admissions(Object.entries(labels).map(([status,label],i)=>({
+    key:status,_index:i,university:"예시대",department:"경제학과",status,
+    fields:{"수능 최저":i<2?"2합 6":"없음","모의 판정":label},
+  })));
+  assert.equal(html.match(/data-minimum="rule"/g)?.length,2);
+  for(const [status,label] of Object.entries(labels)){
+    assert.ok(html.includes('data-status="'+status+'" title="'+label+'"'));
+    assert.ok(html.includes('<span>'+(status==="unlinked"?"자료 미연결":label)+'</span>'));
+  }
+  assert.equal(html.match(/admission-state-icon/g)?.length,6);
+  assert.match(html,/lucide-circle-check/);
+  assert.match(html,/lucide-circle-x/);
+});
+
 test("전형 상세에서 기준과 같은 단독 숫자는 반복하지 않고 원문 부가 조건은 유지한다",()=>{
   const result={status:"satisfied",count:2,studentSum:5,threshold:6};
   const html=major(null,[{evaluation:{...result,ruleText:"6"}}]);

@@ -1,3 +1,29 @@
+/* PC에서 점검·누계 열은 고정하고 명단의 여유 폭을 긴 이름에 배정한다. */
+@media screen and (min-width:1024px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab="volunteer"] .kvc {
+    @container volunteer (min-width:966px) {
+      & .kvc-main {grid-template-columns:clamp(358px,29%,392px) minmax(0,1fr)!important}
+      & .kvc-main :is(.kvl-h,.kvl button) {grid-template-columns:36px minmax(0,1fr) 64px repeat(2,46px)!important}
+      & .kvc-main .kvl button .nm {padding-inline:4px;word-break:keep-all;overflow-wrap:anywhere}
+      & .kvc-main .kvc-match .kvc-compare-picker select {width:194px;text-overflow:ellipsis}
+      & .kvc-main .kvc-match>header>select {flex-basis:220px;text-overflow:ellipsis}
+    }
+    /* 시간·누계를 두 개씩 표시할 때도 활동명의 여백을 확보한다. */
+    @container volunteer (min-width:966px) and (max-width:1140px) {
+      & .kvc-main .kvs-t.is-two {
+        & col.c-d {width:92px}
+        & col.c-a {width:60px}
+        & col.c-h {width:43px}
+        & col.c-s {width:96px}
+        & col.c-view {width:62px}
+      }
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .kdr-page .krw[data-record-tab="volunteer"] .kvc .kvc-bar .kvc-output .kvc-print:enabled {
+    background:var(--rw-solid)!important;color:var(--rw-inverse)!important;border-color:var(--rw-solid)!important
+  }
+}
+
 /* 학생 선택은 유지하고 누가기록과 대조 작업만 전환한다. */
 @media screen {
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .krw .kvc {

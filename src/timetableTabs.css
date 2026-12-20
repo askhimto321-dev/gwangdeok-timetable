@@ -117,3 +117,36 @@
     }
   }
 }
+
+/* PC 학생 선택 목록. 번호와 학번은 줄을 고정하고 이름에 남은 폭을 배정한다. */
+@media screen and (min-width:1025px) {
+  html[data-kd-theme="light-new"] .ln-class-desk:has(> .ln-class-students) {
+    grid-template-columns:clamp(260px,23.5vw,316px) minmax(0,1fr);
+    & .ln-class-students .kdc-pick {grid-template-columns:minmax(0,1fr)}
+    & .kdc-pick button {
+      display:grid;grid-template-columns:24px minmax(0,1fr) 42px;gap:6px;
+      font-variant-numeric:tabular-nums;line-height:1.35;word-break:normal;overflow-wrap:anywhere
+    }
+    & .kdc-pick button :is(em,small) {white-space:nowrap;font-size:13px}
+  }
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdn-app[data-kd-sec="timetable"] {
+    & :is(.ln-class-choice,.class-print-layout-control) button {width:48px;min-height:34px;padding-inline:5px}
+  }
+  /* 두 명을 한 장에 인쇄할 때도 화면에는 현재 선택한 학생을 먼저 보여준다. */
+  html[data-kd-ui="dark"] .kdn-app[data-kd-sec="timetable"] {
+    & .no-print:has(> .kdc-pick > button:nth-child(odd)[aria-pressed=true]) ~ .class-print-root .is-two.is-preview > .class-print-slot:nth-child(2),
+    & .no-print:has(> .kdc-pick > button:nth-child(even)[aria-pressed=true]) ~ .class-print-root .is-two.is-preview > .class-print-slot:first-child {display:none}
+  }
+  html[data-kd-ui="dark"] .kdn-app[data-kd-sec="timetable"] .kdc-pick {
+    grid-template-columns:repeat(auto-fill,minmax(min(244px,100%),1fr));
+    & button {white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:left;line-height:1.35;padding-block:6px}
+  }
+  html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .elective-print > div > .no-print:first-child > div > span:first-child {
+    font-size:13px!important;line-height:1.35;opacity:1!important
+  }
+  html[data-kd-theme="light-new"] .ln-roster .ln-roster-grid.no-print {
+    grid-template-columns:repeat(auto-fill,minmax(min(222px,100%),1fr));padding:10px;
+    & > div {grid-template-columns:minmax(0,1fr);align-content:start}
+    & b {overflow-wrap:anywhere;word-break:normal}
+  }
+}

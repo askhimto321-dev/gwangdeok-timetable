@@ -58,6 +58,9 @@ function applicationIssues(p,ctx,allowDraft=false) {
   if(p.deputySid && !listed.slice(1).some(m=>m.sid===p.deputySid))
     errors.push("부대표는 대표를 제외한 참여 학생 중 한 명을 지정하세요.");
   const norm=s=>s.replace(/\s/g,"").toLowerCase();
+  if(!listed.length && ctx.projects?.some(q=>q.id!==p.id && q.status==="draft" && q.type===p.type &&
+      q.teacherId===p.teacherId && !q.members.length && !q.previousMembers?.length && norm(q.title)===norm(p.title)))
+    errors.push("같은 담당교사·유형·명칭으로 저장한 빈 초안이 있습니다. 기존 초안을 열어 수정하세요.");
   if(provisional && ctx.projects?.some(q=>q.id!==p.id && q.status==="draft" && q.type===p.type &&
       norm(q.title)===norm(p.title) &&
       q.previousMembers?.some(a=>listed.some(b=>a.sid===b.sid))))
