@@ -499,7 +499,13 @@ export function parseNeisVolunteerRows(rows, fallback = {}) {
   rows.forEach(row => {
     const line = row.map(v => String(v ?? "").trim());
     const joined = line.join(" ");
-    const gm = joined.match(/([1-3])\s*학년\s*0?(\d{1,2})\s*반/); if (gm && !col?.grade) { grade = Number(gm[1]); cls = Number(gm[2]); }
+    // 활동명이나 장소의 '1학년 4반'은 누가기록의 학반이 아니다. 자료 행을 머리글로 읽지 않는다.
+    const isActivity = col && (line[col.content] || line[col.start] || /^\d+$/.test(line[col.no]));
+    const gm = !isActivity && joined.match(/([1-3])\s*학년\s*0?(\d{1,2})\s*반/);
+    if (gm && col?.grade == null) {
+      if (grade !== Number(gm[1]) || cls !== Number(gm[2])) cur = null;
+      grade = Number(gm[1]); cls = Number(gm[2]);
+    }
     if (find(line, /^성명$/) >= 0 && find(line, /봉사활동내용|활동내용/) >= 0) {
       col = { no: find(line, /^번호$/), name: find(line, /^성명$/), start: find(line, /^시작일/), end: find(line, /^종료일/), area: find(line, /영역/), content: find(line, /봉사활동내용|활동내용/), place: find(line, /장소|기관/), hours: find(line, /^시간$|인정시간/), grade: find(line, /^학년$/), cls: find(line, /^반$/) };
       if (col.grade < 0) col.grade = null; if (col.cls < 0) col.cls = null;
@@ -507,8 +513,13 @@ export function parseNeisVolunteerRows(rows, fallback = {}) {
     }
     if (!col) return;
     const at = k => (col[k] == null || col[k] < 0 ? "" : line[col[k]] || "");
-    const no = at("no"); const g = col.grade != null ? Number(at("grade")) || grade : grade; const c = col.cls != null ? Number(String(at("cls")).replace(/\D/g, "")) || cls : cls;
-    if (/^\d+$/.test(no)) cur = { grade: g, cls: c, no: Number(no), name: at("name") || "" };
+    // 표시한 학급은 학년·반 열 자체가 없는 파일에만 쓴다. 값이 비거나 잘못된 열은 기존 반에 합치지 않는다.
+    const no = at("no");
+    if (/^\d+$/.test(no)) {
+      const g = col.grade == null ? grade : Number(at("grade").match(/^(\d+)\s*(?:학년)?$/)?.[1]);
+      const c = col.cls == null ? cls : Number(at("cls").match(/^(\d+)\s*반?$/)?.[1]);
+      cur = { grade: g, cls: c, no: Number(no), name: at("name") || "" };
+    }
     else if (cur && at("name") && at("name") !== cur.name) cur = null; // 번호 없이 다른 이름이면 새 학생인데 번호를 모름
     const content = at("content");
     if (!cur || !content || !cur.grade || !cur.cls) return;

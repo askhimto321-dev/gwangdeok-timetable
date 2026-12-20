@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 import { localYearKey } from "./schoolYear.js";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -554,6 +555,13 @@ function indexedUniversityRows(index, university, region = "") {
 }
 function cutoffValue(item, cutoffBasis = "50") {
   return item?.[cutoffBasis === "70" ? 2 : 1] ?? null;
+}
+// 공개 컷이 없는 전형은 0등급으로 정렬하지 않는다.
+function cutForRow({ row }, basis) {
+  const values = [...(row?.[7] || []), ...(row?.[8] || [])]
+    .map(item => validGrade(cutoffValue(item, basis)))
+    .filter(value => value != null);
+  return values.length ? Math.min(...values) : Number.POSITIVE_INFINITY;
 }
 function rowSupportLabels(row, convertedGrade, cutoffBasis = "50") {
   return unique([...(row?.[7] || []), ...(row?.[8] || [])]
@@ -1822,6 +1830,12 @@ function minimumEvaluationSummary(evaluations = []) {
     noMinimum: valid.filter(item => item.status === "no-minimum").length,
   };
 }
+// 자료가 연결되지 않은 경우와 요강에 미적용이 명시된 경우를 구분한다.
+function minimumSummaryLabel(summary) {
+  if (!summary.total) return "최저 자료 미연결";
+  if (summary.noMinimum === summary.total) return "최저 없음";
+  return "";
+}
 function naviMinimumStatusMeta(status) {
   if (status === "unsatisfied") return { label: "최저 미충족", style: ui.minimumStatusDanger };
   if (status === "satisfied") return { label: "최저 충족", style: ui.minimumStatusSuccess };
@@ -1956,8 +1970,8 @@ function supportConnectionEntries(enrichedRows, cutoffBasis, conversionGroup) {
     const append = (items, admissionType) => items.forEach(item => {
       const stat = bestCaseStat(caseStats, university, region, item?.[0], admissionType, conversionGroup);
       const cuts = caseCutForGroup(stat, conversionGroup);
-      const officialCut = numberOrNull(cutoffValue(item, cutoffBasis));
-      const linkedCut = numberOrNull(cuts?.[cutoffBasis === "70" ? 3 : 2]);
+      const officialCut = validGrade(cutoffValue(item, cutoffBasis));
+      const linkedCut = validGrade(cuts?.[cutoffBasis === "70" ? 3 : 2]);
       const referenceCut = officialCut ?? linkedCut;
       if (referenceCut == null) return;
       const official = officialCut != null;
@@ -2088,7 +2102,7 @@ function connectionResultSet(matches, range, mode = "grade") {
 }
 
 function linkedSupportResults(entries, convertedGrade, range) {
-  const grade = Number(convertedGrade);
+  const grade = validGrade(convertedGrade);
   const width = Number(range);
   if (!Number.isFinite(grade) || !Number.isFinite(width)) return connectionResultSet([], width, "grade");
   const matches = entries
@@ -2438,7 +2452,7 @@ export default function SusiNaviBetaView({
   const restoredSupportFilters = Array.isArray(restoredViewState?.supportFilters)
     ? restoredViewState.supportFilters.filter(label => SUPPORT_META[label])
     : (restoredViewState?.supportFilter && restoredViewState.supportFilter !== "전체" && SUPPORT_META[restoredViewState.supportFilter] ? [restoredViewState.supportFilter] : []);
-  const [grade5, setGrade5] = useState("1.80");
+  const [grade5, setGrade5] = useState("");
   const deferredGrade5 = useDeferredValue(grade5);
   const [conversionMethod, setConversionMethod] = useState(["legacy", "statistical"].includes(restoredViewState?.conversionMethod) ? restoredViewState.conversionMethod : conversionPreference.method);
   const [conversionGroup, setConversionGroup] = useState(CONVERSION_GROUPS.includes(restoredViewState?.conversionGroup) ? restoredViewState.conversionGroup : conversionPreference.group);
@@ -2959,17 +2973,11 @@ export default function SusiNaviBetaView({
       if (!queryMatchesRow(visibleRow, deferredQuery)) return [];
       return [{ ...entry, row: visibleRow }];
     });
-    const cutForRow = (entry, basis) => {
-      const row = entry.row;
-      const values = [...(row?.[7] || []), ...(row?.[8] || [])]
-        .map(item => Number(cutoffValue(item, basis)))
-        .filter(Number.isFinite);
-      return values.length ? Math.min(...values) : Number.POSITIVE_INFINITY;
-    };
     const supportOrder = { 상향: 0, 소신: 1, 적정: 2, 안정: 3, 하향: 4 };
     const supportRank = entry => {
       const labels = rowSupportLabels(entry.row, conversion?.value, cutoffBasis);
-      return labels.length ? Math.min(...labels.map(label => supportOrder[label] ?? 9)) : 9;
+      if (!labels.length) return resultSort === "supportDown" ? -1 : 9;
+      return Math.min(...labels.map(label => supportOrder[label] ?? 9));
     };
     const sorted = [...matches];
     if (resultSort === "cut50") sorted.sort((a, b) => cutForRow(a, "50") - cutForRow(b, "50") || a.row[3].localeCompare(b.row[3], "ko"));
@@ -3110,8 +3118,7 @@ export default function SusiNaviBetaView({
   const listingCompare = useCollegeCompare(`${selectedStudent?.sid}:${cutoffBasis}:${conversion?.value}:${JSON.stringify(effectiveStudent?.latestMockGrades || null)}`);
 
 
-  if (loading) return <div style={ui.loading}><Loader2 className="spin" size={22} /> 수시NAVI 기본 자료를 불러오는 중입니다.</div>;
-  if (dataLoadError) return <div style={{...ui.loading,flexDirection:"column",textAlign:"center"}}><AlertTriangle size={24} color="#a94b42"/><b>수시 NAVI 자료 연결이 지연되고 있습니다.</b><small>{dataLoadError}</small><button type="button" style={ui.retryButton} onClick={()=>setDataReload(value=>value+1)}>다시 불러오기</button></div>;
+  if (loading || dataLoadError) return <LoadState title="수시 NAVI" error={!loading && dataLoadError} onRetry={()=>setDataReload(value=>value+1)}/>;
 
   return (
     <section style={ui.root} aria-busy={viewPending}>
@@ -4056,6 +4063,8 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
         const counts = {};
         [...teaching, ...holistic].forEach(item => { const label = supportBand(convertedGrade, cutoffValue(item, cutoffBasis))?.label; if (label) counts[label] = (counts[label] || 0) + 1; });
         const minimum = minimumEvaluationSummary(minimumEvaluations || []);
+        const minimumLabel = minimumSummaryLabel(minimum);
+        const needsReview = minimum.total - minimum.satisfied - minimum.unsatisfied - minimum.noMinimum;
         const favorite = isFavorite?.(row);
         const favoriteItem = { source: "susiNaviBeta", university, universityKey: universityIdentityKey(university, region), campus: universityCampus(university, region), department: unit2027, admissionType: "", sourceLabel: "수시NAVI Beta", region, field, note: "2027 수시NAVI Beta 모집단위" };
         return <React.Fragment key={key}>
@@ -4063,7 +4072,7 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
             {light && <td className="no-print" data-cell-label="비교">{compare.check({key,university,department:unit2027,fields:{
               "모집단위":unit2027,"지역":region,"계열":field,"대표 전형":shown?.name,
               "50% 컷":shown?.cut50?.toFixed(2),"70% 컷":shown?.cut70?.toFixed(2),
-              "지원 구간":primary?.band?.label,"수능 최저":minimum.total ? `충족 ${minimum.satisfied} / ${minimum.total}개` : "자료 없음"
+              "지원 구간":primary?.band?.label,"수능 최저":minimumLabel || `충족 ${minimum.satisfied} / ${minimum.total - minimum.noMinimum}개`
             }})}</td>}
             <td style={{ padding: "10px 8px 10px 16px" }}><button type="button" aria-label={favorite ? `${university} 관심 해제` : `${university} 관심 저장`} aria-pressed={!!favorite} disabled={!favoriteEnabled} onClick={() => onToggleFavorite?.(favoriteItem)} style={{ width: 36, height: 36, border: 0, borderRadius: 10, background: "transparent", color: favorite ? "#e0a000" : "var(--kdn-muted)", cursor: favoriteEnabled ? "pointer" : "default", opacity: favoriteEnabled ? 1 : .45 }}><Star size={17} fill={favorite ? "currentColor" : "none"} /></button></td>
             <td style={{ padding: "10px" }}>{light ?
@@ -4088,7 +4097,7 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
             </>}
             <td className={light ? "ln-cut-original" : undefined} style={{ padding: "10px" }}>{primary ? <span style={{ display: "grid", gap: 1, justifyItems: "center", textAlign: "center" }}><span style={{ fontSize: 12.5, color: "var(--kdn-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 170 }}>{primary.kind} {primary.name}</span><span style={{ display: "inline-grid", gridTemplateColumns: "auto auto", alignItems: "baseline", gap: 8 }}><b style={{ fontSize: 16, fontWeight: 800, color: "var(--kdn-ink)", fontVariantNumeric: "tabular-nums" }}>{primary.cut.toFixed(2)}</b>{primary.gap != null && <span style={{ fontSize: 13.5, fontWeight: 800, color: primary.gap >= 0 ? "#15803d" : "#b91c1c", whiteSpace: "nowrap" }}>{Math.abs(primary.gap).toFixed(2)} {primary.gap >= 0 ? "여유" : "부족"}</span>}</span></span> : <span style={{ color: "var(--kdn-muted)" }}>컷 없음</span>}</td>
             <td data-cell-label="지원 구간" style={{ padding: "10px" }}><span style={{ display: "flex", flexWrap: "wrap", gap: 5, justifyContent: "center" }}>{order.filter(label => counts[label]).map(label => { const meta = SUPPORT_META[label]; return <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 999, border: `1px solid ${meta.border}`, background: meta.background, color: meta.color, fontSize: 12.5, fontWeight: 800 }}>{label} {counts[label]}</span>; })}{!Object.keys(counts).length && <span style={{ color: "var(--kdn-muted)" }}>{convertedGrade == null ? "학생 내신 없음" : "-"}</span>}</span></td>
-            <td data-cell-label="수능최저" style={{ padding: "10px", color: "var(--kdn-ink-soft)", fontWeight: 600 }}>{!minimum.total ? "없음" : <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>{minimum.satisfied > 0 && <span style={{ color: "#287348", fontWeight: 800 }}>충족 {minimum.satisfied}</span>}{minimum.unsatisfied > 0 && <span style={{ color: "#b05244", fontWeight: 800 }}>미충족 {minimum.unsatisfied}</span>}{minimum.total - minimum.satisfied - minimum.unsatisfied > 0 && <span>확인 {minimum.total - minimum.satisfied - minimum.unsatisfied}</span>}</span>}</td>
+            <td data-cell-label="수능최저" style={{ padding: "10px", color: "var(--kdn-ink-soft)", fontWeight: 600 }}>{minimumLabel || <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>{minimum.satisfied > 0 && <span style={{ color: "#287348", fontWeight: 800 }}>충족 {minimum.satisfied}</span>}{minimum.unsatisfied > 0 && <span style={{ color: "#b05244", fontWeight: 800 }}>미충족 {minimum.unsatisfied}</span>}{minimum.noMinimum > 0 && <span>최저 없음 {minimum.noMinimum}</span>}{needsReview > 0 && <span>확인 {needsReview}</span>}</span>}</td>
             <td data-cell-label="광덕고 지원→합격" style={{ padding: "10px", textAlign: "center" }}><SchoolTrendCell trend={schoolTrend} /></td>
             <td style={{ padding: "10px 16px 10px 10px", textAlign: "right" }}><button type="button" aria-expanded={open} onClick={() => light && !open ? setMajorKey(key) : setOpenKey(open ? "" : key)} style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 36, padding: "0 10px", whiteSpace: "nowrap", borderRadius: 10, border: "1px solid var(--kdn-line)", background: "transparent", color: "var(--kdn-ink)", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>{open ? "접기" : "상세"}{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button></td>
           </tr>
@@ -4141,7 +4150,7 @@ export function NaviResultGrid({ rows = [], convertedGrade, cutoffBasis = "70", 
       <div className="kdn-rcard-scale" aria-hidden="true"><i className="t" />{zone && <i className="z" style={{ left: scalePos(zone[0]), width: `calc(${scalePos(zone[1])} - ${scalePos(zone[0])})` }} />}{grade != null && <i className="me" style={{ left: scalePos(grade) }} />}</div>
       <div className="kdn-rcard-axis" aria-hidden="true">{RESULT_TICKS.map(value => <span key={value}>{value}</span>)}</div>
       <div className="kdn-rcard-foot">
-        <span className={minimum.unsatisfied > 0 ? "is-bad" : minimum.total ? "is-ok" : ""}>{!minimum.total ? "수능최저 없음" : minimum.unsatisfied > 0 ? `최저 미충족 ${minimum.unsatisfied}` : minimum.satisfied > 0 ? `최저 충족 ${minimum.satisfied}` : "최저 확인 필요"}</span>
+        <span className={minimum.unsatisfied > 0 ? "is-bad" : minimum.satisfied > 0 ? "is-ok" : ""}>{minimumSummaryLabel(minimum) || (minimum.unsatisfied > 0 ? `최저 미충족 ${minimum.unsatisfied}` : minimum.satisfied > 0 ? `최저 충족 ${minimum.satisfied}` : "최저 확인 필요")}</span>
         <small>{[region, field].filter(Boolean).join(" · ")}{track?.count > 1 ? ` · 전형 ${track.count}개` : ""}</small>
         <button type="button" aria-pressed={!!favorite} disabled={!favoriteEnabled} onClick={() => onToggleFavorite?.(rowFavoriteItem(row))}><Star size={15} fill={favorite ? "currentColor" : "none"} />{favorite ? "저장됨" : "관심"}</button>
         <button type="button" className="kdn-rcard-more" aria-expanded={openKey === key} onClick={() => setOpenKey(openKey === key ? "" : key)}>{openKey === key ? "접기" : "상세"}</button>

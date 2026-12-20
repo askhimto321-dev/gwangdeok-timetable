@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 import { batchRows, PLAN_COLUMNS, isContentLink } from "./addPlanBatch.js";
 import MinimumPrint from "./MinimumPrint.jsx";
 import { getUiMode } from "./uiMode.js";
@@ -259,7 +260,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   };
 
   if (loadError) return <section className="kpa-card kap"><div role="alert">계획을 불러오지 못했습니다. <button type="button" className="kap-b" onClick={retry}>다시 불러오기</button></div></section>;
-  if (all == null) return <section className="kpa-card kap"><p className="kap-load"><Loader2 size={16} className="spin" /> 불러오는 중이에요.</p></section>;
+  if (all == null) return <section className="kpa-card kap"><LoadState title="추가학습 계획"/></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const compact = getUiMode() === "light-new";
   const Layout = compact ? "details" : React.Fragment;

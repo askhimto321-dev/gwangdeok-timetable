@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Link2, MessageSquare, ArrowLeft, ArrowRight, Calendar, Search, X, Trash2, User, LayoutGrid, ChevronRight } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
+import { composing, moveSelection, searchKey } from "./commandPalette.js";
 
 // 새 UI 전용 화면 위 요소 세 가지
 // 1) FabHub: 오른쪽 아래 둥근 버튼 하나 → 업무 바로가기 · 학사일정 · 검색 · 건의·버그 · 이전/다음 화면
@@ -59,11 +60,12 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
   const [cursor, setCursor] = useState(0);
   const [tab, setTab] = useState("all");
   const inputRef = useRef(null);
+  const listRef = useRef(null);
   const startQuery = useRef("");
   const startTab = useRef("all");
   useEffect(() => {
     const onKey = event => {
-      if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "k") { event.preventDefault(); startQuery.current = ""; setOpen(value => !value); }
+      if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "k" && !composing(event)) { event.preventDefault(); startQuery.current = ""; setOpen(value => !value); }
     };
     // 옆 패널·위쪽 찾기 칸에서 글자를 치기 시작하면 그 글자를 넣은 채로 엽니다.
     const onOpen = event => { startQuery.current = String(event?.detail?.query || ""); startTab.current = event?.detail?.tab === "student" ? "student" : "all"; setOpen(true); };
@@ -74,26 +76,29 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
   useEffect(() => { if (open) { setQuery(startQuery.current); startQuery.current = ""; setCursor(0); setTab(startTab.current); startTab.current = "all"; window.setTimeout(() => inputRef.current?.focus(), 20); } }, [open]);
   const bySid = useMemo(() => new Map(students.map(student => [String(student.sid), student])), [students]);
   const results = useMemo(() => {
-    const q = query.trim().replace(/\s+/g, "");
+    const q = searchKey(query);
     const studentEntry = (student, recent) => ({ type: "student", key: `s-${student.sid}`, title: student.name || "이름 없음", sub: `${student.sid} · ${student.class}반 ${student.number}번${recent ? " · 최근 본 학생" : ""}`, student });
     const recentList = recentSids.map(sid => bySid.get(String(sid))).filter(Boolean);
     const studentHits = !q ? recentList.slice(0, 5).map(student => studentEntry(student, true)) : students.filter(student => {
       const classNo = `${student.class}-${student.number}`;
-      return String(student.name || "").replace(/\s+/g, "").includes(q) || String(student.sid || "").startsWith(q) || classNo === q || `${student.class}반${student.number}번` === q;
+      return searchKey(student.name).includes(q) || String(student.sid || "").startsWith(q) || classNo === q || `${student.class}반${student.number}번` === q;
     }).sort((a, b) => (recentSids.includes(String(b.sid)) ? 1 : 0) - (recentSids.includes(String(a.sid)) ? 1 : 0)).slice(0, tab === "student" ? 20 : 6).map(student => studentEntry(student, recentSids.includes(String(student.sid))));
-    const menuHits = menus.filter(item => item.group !== "할 일" && (!q || `${item.label}${item.sub || ""}${item.group || ""}`.replace(/\s+/g, "").includes(q)))
-      .sort((a, b) => (q ? Number(b.label.replace(/\s+/g, "").includes(q)) - Number(a.label.replace(/\s+/g, "").includes(q)) : 0)) // 이름이 맞는 메뉴를 설명만 맞는 메뉴보다 위로
+    const menuHits = menus.filter(item => item.group !== "할 일" && (!q || searchKey(`${item.label}${item.sub || ""}${item.group || ""}`).includes(q)))
+      .sort((a, b) => (q ? Number(searchKey(b.label).includes(q)) - Number(searchKey(a.label).includes(q)) : 0)) // 이름이 맞는 메뉴를 설명만 맞는 메뉴보다 위로
       .slice(0, q ? 8 : 7).map(item => ({ type: "menu", key: `m-${item.key}`, title: item.label, sub: item.sub, item }));
     const quick = query.trim() && parseTodo ? parseTodo(query) : null;
     const todoHits = [
       ...(quick && onQuickTodo ? [{ type: "todo", key: "quick", title: `내 일정에 추가: ${quick.title}`, sub: `${Number(quick.date.slice(5, 7))}월 ${Number(quick.date.slice(8))}일${quick.time ? ` ${quick.time}` : ""} · Enter로 바로 추가`, quick }] : []),
-      ...menus.filter(item => item.group === "할 일" && (!q || `${item.label}${item.sub || ""}`.replace(/\s+/g, "").includes(q))).map(item => ({ type: "todo", key: `t-${item.key}`, title: item.label, sub: item.sub, item })),
+      ...menus.filter(item => item.group === "할 일" && (!q || searchKey(`${item.label}${item.sub || ""}`).includes(q))).map(item => ({ type: "todo", key: `t-${item.key}`, title: item.label, sub: item.sub, item })),
     ];
     const pick = { student: studentHits, menu: menuHits, todo: todoHits }[tab];
     // 날짜로 시작하면 '할 일'을 맨 위로
     return pick || (quick ? [...todoHits, ...studentHits, ...menuHits] : [...studentHits, ...menuHits, ...todoHits]);
   }, [query, students, menus, recentSids, bySid, tab, parseTodo, onQuickTodo]);
-  useEffect(() => { setCursor(0); }, [query, tab]);
+  useEffect(() => {
+    setCursor(0);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query, tab]);
   if (!open) return null;
   const choose = (entry, view = "grades") => {
     if (!entry) return;
@@ -103,10 +108,13 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
     else entry.item?.run?.();
   };
   const onKeyDown = event => {
+    if (composing(event)) return;
     if (event.key === "Escape") { setOpen(false); return; }
     if (event.key === "Tab") { event.preventDefault(); const index = PALETTE_TABS.findIndex(([key]) => key === tab); setTab(PALETTE_TABS[(index + (event.shiftKey ? PALETTE_TABS.length - 1 : 1)) % PALETTE_TABS.length][0]); return; }
-    if (event.key === "ArrowDown") { event.preventDefault(); setCursor(value => Math.min(results.length - 1, value + 1)); }
-    if (event.key === "ArrowUp") { event.preventDefault(); setCursor(value => Math.max(0, value - 1)); }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setCursor(moveSelection(listRef.current, cursor, event.key === "ArrowDown" ? 1 : -1));
+    }
     if (event.key === "Enter") { event.preventDefault(); choose(results[cursor]); }
   };
   const groupName = entry => entry.type === "student" ? (query ? "학생" : "최근 본 학생") : entry.type === "todo" ? "할 일" : query ? "메뉴" : "자주 쓰는 메뉴";
@@ -116,14 +124,14 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
     <div className="kdn-cmdk" role="dialog" aria-label="찾기">
       <label className="kdn-cmdk-input"><Search size={19} /><input ref={inputRef} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={onKeyDown} placeholder="학생 이름·학번 · 메뉴 · '11/5 협의회'로 일정 추가" aria-label="학생·메뉴·할 일 찾기" /><kbd>Esc</kbd></label>
       <div className="kdn-cmdk-tabs" role="tablist" aria-label="분류">{PALETTE_TABS.map(([key, label]) => <button key={key} type="button" role="tab" data-kdn-bare aria-selected={tab === key} onClick={() => { setTab(key); inputRef.current?.focus(); }}>{label}</button>)}</div>
-      <div className="kdn-cmdk-list">
+      <div className="kdn-cmdk-list" ref={listRef}>
         {!results.length && <p className="kdn-cmdk-empty">{query ? "찾는 결과가 없어요. 이름 대신 학번이나 '2-5'(반-번호)로도 찾을 수 있어요." : "최근 본 학생이 없어요. 이름이나 학번을 적어 보세요."}</p>}
         {results.map((entry, index) => {
           const head = entry.type !== lastType ? groupName(entry) : null;
           lastType = entry.type;
           return <React.Fragment key={entry.key}>
             {head && <small className="kdn-cmdk-group">{head}{head === "최근 본 학생" && onClearRecent && <button type="button" data-kdn-bare className="kdn-cmdk-clear" onClick={() => { onClearRecent(); setClearedKey(recentKey); inputRef.current?.focus(); }}>지우기</button>}</small>}
-            <div className={`kdn-cmdk-row${index === cursor ? " is-on" : ""}`} onMouseEnter={() => setCursor(index)}>
+            <div className={`kdn-cmdk-row${index === cursor ? " is-on" : ""}`} onMouseMove={() => { if (index !== cursor) setCursor(index); }}>
               <button type="button" data-kdn-bare className="main" onClick={() => choose(entry)}>
                 <i className={`t-${entry.type}`}>{entry.type === "student" ? String(entry.title).charAt(0) : entry.type === "todo" ? <Plus size={16} /> : <LayoutGrid size={16} />}</i>
                 <span><b>{entry.title}</b>{entry.sub && <small>{entry.sub}</small>}</span>

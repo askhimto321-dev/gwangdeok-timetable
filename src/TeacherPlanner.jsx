@@ -1,3 +1,4 @@
+import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '내 일정': 학교 학사일정 위에 내 일정을 적고, 미리 알림을 받습니다.
 // - 내 일정은 선생님마다 따로 저장(다른 선생님에게 안 보임). 링크·파일 첨부, 반복(매주·매월), 중요 표시, 끝냄 체크.
 // - 관리자·학년부장·부서 계정은 고른 선생님들에게 일정을 '보내기'(받은 선생님 달력에 들어가고, 끝냄 여부를 보낸 사람이 확인).
@@ -446,7 +447,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     </section>
     <div className="kdp-views" role="tablist" aria-label="보기"><button type="button" data-kdn-bare role="tab" aria-selected={view === "month"} onClick={() => switchView("month")}><CalendarDays size={15} />달력</button><button type="button" data-kdn-bare role="tab" aria-selected={view === "list"} onClick={() => switchView("list")}><List size={15} />할 일 목록</button>{canAssign && <button type="button" data-kdn-bare role="tab" aria-selected={view === "sent"} onClick={() => switchView("sent")}><Send size={15} />보낸 일정 {sent.length > 0 && <small>{sent.length}</small>}</button>}</div>
 
-    {all == null ? <div className="kdp-empty"><Loader2 size={16} className="spin" /> 불러오는 중…</div> : view === "list" ? <section className="kdp-agenda">
+    {all == null ? <LoadState title="내 일정" compact/> : view === "list" ? <section className="kdp-agenda">
       {agendaGroups.length ? agendaGroups.map(([date, list]) => { const d = new Date(`${date}T00:00:00`); const diff = dayNo(date) - dayNo(todayKey); return <div key={date} className={`grp${diff < 0 ? " late" : diff === 0 ? " today" : ""}`}>
         <div className="gh"><b>{d.getMonth() + 1}월 {d.getDate()}일 ({WEEK[d.getDay()]})</b><em>{dLabel(diff)}</em>{(school[date] || []).map((label, i) => <span key={i} className="sch">{label}</span>)}</div>
         <div className="kdp-list">{list.map(item => <ItemRow key={item.occKey} item={item} onToggle={toggleDone} onOpen={editItem} />)}</div>

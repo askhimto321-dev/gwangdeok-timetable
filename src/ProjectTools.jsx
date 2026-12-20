@@ -1,35 +1,8 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
 import { reportPhotos } from "./projectClient.js";
 import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
-import "./projectTools.css";
-
-const steps=[
-  ["apply","프로젝트 신청","담당교사 · 학생 명단"],
-  ["plan","계획서 입력","활동 계획 · 반복 일정"],
-  ["actual","보고서 입력","출결 · 후기 · 사진"],
-  ["results","결과 확인","학생 실적 · 교사 현황"],
-];
-export function ProjectSteps({project,step,go,waiting,busy}) {
-  const {id,status}=project;
-  const done=id && status!=="withdrawn" ? [
-    status!=="draft",
-    ["planned","reportSubmitted","reviewed","approved","reportReturned"].includes(status),
-    ["reportSubmitted","reviewed","approved"].includes(status),
-    status==="approved",
-  ] : [];
-  return <nav className="vp-steps" aria-label="프로젝트 업무 단계">
-    {steps.map(([key,label,hint],i)=><button type="button" data-kdn-bare key={key} data-vp-guide={key} data-complete={!!done[i]} title={hint}
-      aria-current={step===key?"step":undefined} disabled={busy} onClick={()=>{if(step!==key)go(key);}}>
-      <span className="vp-index">{done[i]?<Check size={18} strokeWidth={2.6} aria-label="완료"/>:i+1}</span>
-      <span className="vp-caption"><b>{label}{key==="results" && waiting>0 && <small>대기 {waiting}</small>}</b>
-        <span className="vp-stage-hint">{hint}</span>
-      </span>
-      {i<steps.length-1 && <ChevronRight className="vp-chevron" size={18} aria-hidden="true"/>}
-    </button>)}
-  </nav>;
-}
 
 const guideLines=[
   ["apply","프로젝트를 신청하세요","유형과 담당교사를 고르세요. 참여 학생을 추가한 뒤 역할 칸에서 대표와 부대표를 정합니다."],
