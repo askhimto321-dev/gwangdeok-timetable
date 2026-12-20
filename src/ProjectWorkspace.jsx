@@ -12,12 +12,23 @@ import ProjectNeis from "./ProjectNeis.jsx";
 import ProjectForms from "./ProjectForms.jsx";
 import { StudentLedger } from "./StudentProjects.jsx";
 import "./projectWorkspace.css";
-import { ProjectPending, ProjectSteps } from "./ProjectFrame.jsx";
+import { ProjectHeading, ProjectPending, ProjectSteps } from "./ProjectFrame.jsx";
 import { ProjectTour,ProjectFiles,projectOutput } from "./ProjectTools.jsx";
 
 const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);
 const nextStep=p=>["planned","reportReturned","reportSubmitted","reviewed","approved"].includes(p.status)?"actual":"plan";
 const theme=p=>p.type==="service"?"프봉":"학주프";
+
+function OtherTasks({switcher}){
+  const [expanded,setExpanded]=useState(false);
+  if(!switcher) return null;
+  return <>
+    <button type="button" data-kdn-bare className="vp-btn vp-switch-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      다른 업무<ChevronDown size={15} aria-hidden="true"/>
+    </button>
+    <div className="vp-other-tasks" onClick={e=>{if(e.target.closest("button"))setExpanded(false);}}>{switcher}</div>
+  </>;
+}
 
 function DeskList({data,selected,open,create,disabled}){
   const [q,setQ]=useState(""),[filter,setFilter]=useState("all");
@@ -207,33 +218,32 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
 
   </div>;
   if(instructor.student) return <div className="vp vp-stack" ref={top}><div className="vp-head">{practiceRole}{switcher}</div><StudentLedger data={data}/></div>;
-  const files=<ProjectFiles key={[step,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview}
+  const files=<ProjectFiles key={[step,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
     outcome={step==="results"?item=><ProjectOutcome key={item.id} project={item}/>:null}/>;
   return <div className="vp vp-office" ref={top} aria-busy={busy}>
     {tour && <ProjectTour root={top} close={()=>setTour(false)} prepare={prepare}/>}
     <div className="vp-panel">
       <div className="vp-band">
-        <div className="vp-heading">
-          {!preview && <span>{data.year}학년도</span>}<h2>프봉·학주프</h2>
+        <ProjectHeading mode={mode} year={data.year}>
           {practiceRole}
-          {prepare ? <strong className="vp-real">관리자 · 실제 저장</strong> : !preview && <span>{instructor.name} · {instructor.admin?"관리자":instructor.reviewer?"검토 담당":"담당교사"}</span>}
-        </div>
+          {!prepare && !preview && <span>{instructor.name} · {instructor.admin?"관리자":instructor.reviewer?"검토 담당":"담당교사"}</span>}
+        </ProjectHeading>
         <div className="vp-actions">
           {!settings && <button type="button" data-kdn-bare className="vp-btn vp-start" disabled={busy} onClick={()=>setTour(true)}><Compass size={17}/>둘러보기</button>}
           {instructor.reviewer && !settings && <button type="button" data-kdn-bare data-vp-guide="settings" className="vp-btn" disabled={busy} onClick={showSettings}><Settings2 size={16}/>일정·권한 설정</button>}
           <button type="button" className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>run("list")} aria-label="새로고침" title="새로고침"><RefreshCw className={saving?"spin":undefined} size={16}/></button>
-          {switcher}
+          <OtherTasks switcher={switcher}/>
         </div>
       </div>
       {!settings && <div className="vp-path">
         <ProjectSteps project={p} step={step} go={key=>open(selected,key)} waiting={instructor.reviewer?waiting:0} busy={busy}/>
-        {files}
       </div>}
     </div>
     {notice && <div role="status" className="vp-good">{notice}</div>}
     {error && <div className="vp-warn" role="alert">{error}</div>}
     {settings?<ProjectSettings data={data} busy={busy} onDirty={setDirty} onClose={()=>{setDirty(false);setSettings(false);}} onSave={rules=>run("rules",{rules,rulesRevision:data.rulesRevision})}/>:<>
       {step==="results"?<div className="vp-results">
+        <div className="vp-result-files">{files}</div>
         <ProjectResults data={data} onOpen={open} onDocument={doc}/>
         {instructor.reviewer && !prepare && <ProjectNeis data={data}/>}
       </div>:<div className="vp-desk">
@@ -254,6 +264,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
                 {dirty?<strong>저장 전</strong>:p.id && <b>{statusLabels[p.status]}</b>}
               </div>
             </header>
+            {files}
           </div>
           {!!p.note && <div className="vp-warn">{p.status==="withdrawn"?"철회":"보완 요청"} · {p.note}</div>}
           {formReady?<><fieldset className="vp-fieldset" disabled={busy}>

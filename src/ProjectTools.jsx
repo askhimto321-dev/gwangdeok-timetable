@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
 import { reportPhotos } from "./projectClient.js";
 import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
@@ -11,7 +11,7 @@ const guideLines=[
   ["actual","실제 활동을 기록하세요","계획서 일정을 불러온 뒤 출결을 확인하세요. 활동 후기에는 사진을 6장까지 첨부할 수 있습니다."],
   ["results","검토와 실적 확인","학생별 봉사 인정 시간과 교사별 담당 건수를 확인합니다. 검토 담당자는 보완을 요청하거나 심의를 마친 프봉을 확정할 수 있습니다."],
   ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다."],
-  ["output","작성한 문서 내려받기","저장한 문서를 선택해 한글이나 PDF로 받으세요. 프봉 확인서는 결과를 확정하면 받을 수 있습니다."],
+  ["output","작성한 문서 내려받기","문서를 고르고 한글·PDF·인쇄 중 하나를 누르세요. 프봉 확인서는 결과를 확정하면 받을 수 있습니다."],
   ["settings","활동할 수 없는 시간 지정","학교 일정과 수업시간을 점검하고 출장·연가·보충수업 등 추가로 피해야 할 시간을 등록하세요."],
 ];
 function useModal(ref) {
@@ -114,10 +114,11 @@ export async function projectOutput(record,kind,format,{prepare=false}={}){
   if(format==="pdf") return downloadProjectPdf(record,kind);
   return downloadProjectHwpx(record,kind);
 }
-function OutputButtons({compact=false,item,onRun,busy}) {
+function OutputButtons({item,onRun,busy}) {
   return <div role="group" className="vp-formats" aria-label={item ? item.title+" 출력" : "작성 문서 출력"}>
     {formats.map(([format,label,Icon])=><button key={format} className={"vp-btn "+format} type="button" data-kdn-bare
-      disabled={busy || !item} onClick={()=>onRun(item,format)}><Icon size={16} aria-hidden="true"/>{label}{!compact && format!=="print"?" 다운로드":""}</button>)}
+      aria-label={format==="print"?"인쇄":label+" 다운로드"} title={format==="hwpx"?"한글 다운로드 (HWPX)":undefined}
+      disabled={busy || !item} onClick={()=>onRun(item,format)}><Icon size={17} aria-hidden="true"/>{label}</button>)}
   </div>;
 }
 function TemplateList({close,onRun,busy,message}) {
@@ -130,33 +131,23 @@ function TemplateList({close,onRun,busy,message}) {
       <p className="vp-note">학생 정보와 작성 내용이 없는 양식입니다. 한글 파일은 HWPX로 저장됩니다.</p>
       {groups.map(([type,name])=><section key={type}><h3>{name}</h3>
         {templates.filter(d=>d.type===type).map(item=><div key={item.id} className="vp-template-row">
-          <b>{kinds[item.kind]}</b><OutputButtons compact {...{item,onRun,busy}}/>
+          <b>{kinds[item.kind]}</b><OutputButtons {...{item,onRun,busy}}/>
         </div>)}
       </section>)}
       {message}
     </section>
   </dialog>;
 }
-function OutputDialog({close,children}) {
-  const ref=useRef(null);
-  useModal(ref);
-  return <dialog className="vp-templates" ref={ref} aria-label="작성 문서 출력" onCancel={close} onClick={e=>{if(e.target===ref.current)close();}}>
-    <section className="vp-card">
-      <div className="vp-head"><h2>한글 · PDF · 인쇄</h2>
-        <button type="button" data-kdn-bare className="vp-btn small plain" aria-label="출력 창 닫기" onClick={close}><X size={20}/></button></div>
-      <div className="vp-output">{children}</div>
-    </section>
-  </dialog>;
-}
-export function ProjectFiles({data,project,step,dirty,preview,outcome}){
-  const [output,setOutput]=useState(false);
+export function ProjectFiles({data,project,step,dirty,preview,outcome,saving}){
   const [show,setShow]=useState(false),[choice,setChoice]=useState("");
   const [projectId,setProjectId]=useState(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(null);
   const files=projectFileOptions({data,project,step,dirty,projectId,choice});
   const {item,projects,options,hint}=files;
+  const results=step==="results";
+  const blocked=saving || busy;
   async function onRun(d,format){
-    if(busy || !d)return;
+    if(blocked || !d)return;
     // 빈 양식은 양식 대화상자에서만 만들고 작성본은 선택한 저장 자료만 사용한다.
     if(show ? !templates.includes(d) : d!==item)return;
     setBusy(true);setMessage(null);
@@ -170,33 +161,27 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome}){
   const feedback=busy?<span className="vp-note" role="status">문서를 만드는 중입니다.</span>:message;
   const selected=outcome && projects.find(p=>p.id===files.projectId);
   return <>
-    <div className="vp-files">
-        <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates"
-          onClick={()=>{setMessage(null);setShow(true);}} disabled={busy} aria-label="빈 양식 다운로드" aria-haspopup="dialog">
-          <Files size={16}/>빈 양식</button>
-        <button type="button" data-kdn-bare className="vp-btn" data-vp-guide="output"
-          onClick={()=>{setMessage(null);setOutput(true);}} disabled={busy} aria-haspopup="dialog">
-          <Printer size={16}/>한글 · PDF · 인쇄 <ChevronDown size={14}/></button>
-    </div>
-    {show && <TemplateList close={()=>{setShow(false);setMessage(null);}} {...{onRun,busy}} message={feedback}/>}
-    {output && <OutputDialog close={()=>setOutput(false)}>
-      {step==="results" ? <label>확정 프로젝트
-        <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
-          disabled={busy || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
-          <option value="">{projects.length?"프로젝트 선택":"확정된 프로젝트 없음"}</option>
+    <section className="vp-files" aria-label="문서 출력" data-results={results}>
+      <div className="vp-output" data-vp-guide="output">
+        <b>문서 출력</b>
+        {results && <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
+          disabled={blocked || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
+          <option value="">{projects.length?"확정 프로젝트 선택":"확정된 프로젝트 없음"}</option>
           {projects.map(p=><option key={p.id} value={p.id}>{p.type==="service"?"프봉":"학주프"} · {p.title} ({p.teacherName})</option>)}
-        </select>
-      </label> : <b>{project.title || "새 프로젝트"}</b>}
-      {(step!=="results" || selected) && <label>출력 문서
-        <select className="vp-print-kind" aria-label="출력할 문서" value={item?.id||""} disabled={busy || !options.length}
-          onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
+        </select>}
+        {(!results || selected) && <select className="vp-print-kind" aria-label="출력할 문서" value={item?.id||""}
+          disabled={blocked || !options.length} onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
           {!item && <option value="" disabled>{hint}</option>}
           {options.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}
-        </select>
-      </label>}
-      <OutputButtons {...{item,onRun,busy}}/>
-      {feedback}
-    </OutputDialog>}
+        </select>}
+        <OutputButtons item={item} onRun={onRun} busy={blocked}/>
+      </div>
+      <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates"
+        onClick={()=>{setMessage(null);setShow(true);}} disabled={blocked} aria-label="빈 양식 다운로드" aria-haspopup="dialog">
+        <Files size={16} aria-hidden="true"/>빈 양식</button>
+    </section>
+    {!show && feedback}
+    {show && <TemplateList close={()=>{setShow(false);setMessage(null);}} onRun={onRun} busy={blocked} message={feedback}/>}
     {selected && outcome(selected)}
   </>;
 }

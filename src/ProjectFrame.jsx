@@ -1,5 +1,5 @@
 import React from "react";
-import { Check } from "lucide-react";
+import { Check, ClipboardCheck } from "lucide-react";
 import LoadState from "./LoadState.jsx";
 import { WORK_YEAR } from "./schoolYear.js";
 import "./projectTools.css";
@@ -29,17 +29,27 @@ export function ProjectSteps({project,step,go,waiting,busy}) {
   </nav>;
 }
 
+export function ProjectHeading({year,mode,children}){
+  return <div className="vp-heading">
+    <div className="vp-name">
+      <ClipboardCheck size={23} aria-hidden="true"/>
+      <h2>프봉·학주프</h2>
+      {mode!=="practice" && <span>{year}학년도</span>}
+    </div>
+    {mode==="prepare" && <strong className="vp-real">관리자 · 실제 저장</strong>}
+    {children}
+  </div>;
+}
+
 // 코드와 자료를 순서대로 불러올 때도 다른 업무로 이동할 수 있게 같은 머리글을 쓴다.
 export function ProjectPending({mode, switcher, error, onRetry}) {
   const practice=mode==="practice";
   return <div className="vp vp-office">
     <div className="vp-panel">
       <div className="vp-band">
-        <div className="vp-heading">
-          {!practice && <span>{mode==="prepare"?2027:WORK_YEAR}학년도</span>}<h2>프봉·학주프</h2>
+        <ProjectHeading mode={mode} year={mode==="prepare"?2027:WORK_YEAR}>
           {practice && <div className="vp-practice"><b>2027 미리보기</b></div>}
-          {mode==="prepare" && <strong className="vp-real">관리자 · 실제 저장</strong>}
-        </div>
+        </ProjectHeading>
         <div className="vp-actions">{switcher}</div>
       </div>
       <div className="vp-path"><ProjectSteps project={{}} busy/></div>

@@ -176,3 +176,45 @@
     }
   }
 }
+
+/* 자료 등록과 학년 전체 출력을 구분한다. 학생·학급 PDF는 선택한 반 옆에 둔다. */
+@media screen {
+  @container volunteer (min-width:601px) and (max-width:960px) {
+    html:root body .kdn-app .krw .kvc .kvc-bar {
+      & > .kvc-tabs {width:100%;justify-content:space-between}
+      & > .kvc-tabs button {flex:auto;justify-content:center}
+      & .kvc-acts {width:100%;justify-content:space-between}
+      & .kvc-acts .kvc-menu-body {left:0;right:auto}
+    }
+  }
+  html:root body .kdn-app .krw .kvc .kvc-bar .kvc-acts {
+    & .kvc-output {display:flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto}
+    & .kvc-menu + .kvc-output {margin-left:6px;padding-left:12px;border-left:1px solid var(--kdn-line)}
+    & .kvc-output strong {color:var(--kdn-ink);font-size:14px;margin-right:4px}
+    & .kvc-output button, & .kvc-menu>button {
+      justify-content:center;min-height:38px;gap:6px;padding:0 11px;border-radius:7px;font-size:14px
+    }
+    & .kvc-print:enabled {
+      color:var(--kdn-accent-ink,#fff)!important;
+      background:var(--work-active,var(--kdn-accent))!important;
+      border-color:var(--work-active,var(--kdn-accent))!important
+    }
+    & .kvc-print:enabled:hover {filter:brightness(.91)}
+    & button:focus-visible {outline:2px solid var(--work-active,currentColor);outline-offset:2px}
+    @container volunteer (max-width:600px) {
+      & .kvc-output button {min-width:42px}
+      & .kvc-menu + .kvc-output {padding-left:0;margin-left:0;border:0}
+      & .kvc-output strong {font-size:13px;margin-right:0}
+      & .kvc-output button, & .kvc-menu>button {gap:4px;padding:0 6px;font-size:13px}
+    }
+    @container volunteer (max-width:357px) {
+      & .kvc-output strong span {display:none}
+      & .kvc-menu>button svg:first-child {display:none}
+    }
+    @container volunteer (max-width:337px) {
+      & .kvc-output, & .kvc-output button, & .kvc-menu>button {gap:3px}
+      & .kvc-output button, & .kvc-menu>button {padding-inline:4px}
+      & .kvc-output button:last-child svg {display:none}
+    }
+  }
+}

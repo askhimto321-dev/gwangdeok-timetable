@@ -746,10 +746,9 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
               const bar=event.currentTarget.closest(".kvc-bar");
               requestAnimationFrame(()=>bar?.scrollIntoView({block:"start"}));
             }
-          }}>{label}{n != null && loaded && !loadFailed && <em className={n ? `t-${tone}` : ""}>{n}{k === "todo" && "건"}</em>}</button>)}
+          }}>{label}{n != null && loaded && !loadFailed && <em className={n ? `t-${tone}` : ""}>{k === "neis" ? (n ? `${n}개 반` : "없음") : k === "todo" ? `${n}건` : n}</em>}</button>)}
       </div>
       <span className="sp" />
-      {!loadFailed && <span className="kvc-stat" title={neisTitle}>나이스 엑셀 {neisClasses ? <><b>{neisClasses}</b>개 반</> : <b>없음</b>}</span>}
       <div className="kvc-acts">
         {canEdit && <VolunteerMenu title={<><Upload size={15}/>자료 올리기</>}>
           <button type="button" data-kdn-bare className="kvc-btn" disabled={busy || !loaded || loadFailed} onClick={()=>fileRef.current?.click()}>
@@ -759,12 +758,15 @@ export default function VolunteerCheck({ year, rosterFor, by = "", showToast = (
           <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={guideOpen} onClick={()=>setGuideOpen(v=>!v)}>
             <HelpCircle size={15}/>나이스 엑셀 받는 곳</button>
         </VolunteerMenu>}
-        <VolunteerMenu title={<><Printer size={15}/>결과 출력</>}>
-          <button type="button" data-kdn-bare className="kvc-btn" onClick={printCheck} disabled={!ledger.length && !compared}>
-            <Printer size={15}/>{grade}학년 결과 인쇄 · PDF</button>
-          <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared}>
-            <Download size={15}/>{grade}학년 결과 엑셀</button>
-        </VolunteerMenu>
+        <div className="kvc-output" role="group" aria-label={`${grade}학년 결과 출력`}>
+          <strong>{grade}학년<span> 결과</span></strong>
+          <button type="button" data-kdn-bare className="kvc-btn kvc-print" onClick={printCheck} disabled={!ledger.length && !compared}
+            aria-label={`${grade}학년 결과 인쇄 · PDF`} title="학년 전체 점검 결과를 인쇄하거나 PDF로 저장">
+            <Printer size={16} aria-hidden="true"/>인쇄·PDF</button>
+          <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!ledger.length && !compared}
+            aria-label={`${grade}학년 결과 엑셀`} title="학년 전체 점검 결과를 엑셀로 다운로드">
+            <FileSpreadsheet size={16} aria-hidden="true"/>엑셀</button>
+        </div>
       </div>
       <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg" multiple hidden onChange={e => { startScan(e.target.files); e.target.value = ""; }} />
       <input ref={fixRef} type="file" accept=".pdf" hidden onChange={e => { const t = fixTargetRef.current; const f = e.target.files?.[0]; e.target.value = ""; if (!t || !f) return; if (pending.length) { showToast("검토 중인 확인서를 먼저 저장하거나 버려 주세요."); return; } showToast(`'${t.name}' 수정본을 읽어요. 검토한 뒤 '검토 끝, 저장'을 누르면 바꿔요.`); startScan([f], { fixFor: { name: t.name, key: t.pdf?.key || "" } }); }} />
@@ -1922,12 +1924,10 @@ const CSS = `
 .kvc-bar>.kvc-tabs button[aria-selected="true"] em{background:rgba(255,255,255,.18);color:#fff}
 .kvc-bar>.kvc-tabs button[aria-selected="true"] em.t-warn{background:#f59e0b;color:#1f1300}
 .kvc-bar>.sp{flex:0 0 100%;height:1px;background:var(--kdn-line,#e7e5e0)}
-.kvc-bar .kvc-stat{padding-left:6px;white-space:nowrap}
 .kvc-bar>.kvc-acts{margin-left:auto}
 [data-kd-ui="dark"] .kvc-bar>.kvc-tabs{background:#1b1d22!important;border-color:#30333b!important}
 [data-kd-ui="dark"] .kvc-bar>.kvc-tabs button[aria-selected="true"]{background:#ece9e2!important;color:#17181d!important}
 [data-kd-ui="dark"] .kvc-bar>.kvc-tabs button[aria-selected="true"] em{background:rgba(0,0,0,.12)!important;color:#17181d!important}
-.kvc-stat{font-size:13.5px;color:var(--kdn-ink-soft);white-space:nowrap}.kvc-stat b{color:var(--kdn-ink);font-family:var(--kdn-num-font,inherit)}
 .kvc-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .kvc-pair{display:inline-flex;align-items:center;gap:2px}.kvc-pair.is-join{gap:6px}
 .kvc-help{display:grid;place-items:center;width:30px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--kdn-muted,#8a8f99);cursor:pointer}.kvc-help:hover,.kvc-help[aria-expanded="true"]{color:#c2410c;background:color-mix(in srgb,#d9561a 10%,transparent)}
