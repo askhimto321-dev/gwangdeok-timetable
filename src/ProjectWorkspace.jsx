@@ -139,7 +139,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     if(!leave()) return;
     resetEditor();setDirty(false);setP(item||fresh(data));setSettings(false);setStep(where);setNotice("");setError("");
     if(focus)requestAnimationFrame(()=>focusTask(top.current,focus));
-    else if (step==="results" || top.current?.getBoundingClientRect().top < 0)
+    else if (step==="results" || matchMedia("(max-width:760px)").matches || top.current?.getBoundingClientRect().top < 0)
       requestAnimationFrame(()=>top.current?.querySelector(".vp-panel")?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));
     return true;
   }
@@ -214,7 +214,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     <div className="vp-panel">
       <div className="vp-band">
         <div className="vp-heading">
-          {!preview && <span>{data.year}학년도</span>}<h2>프로젝트 관리</h2>
+          {!preview && <span>{data.year}학년도</span>}<h2>프봉·학주프</h2>
           {practiceRole}
           {prepare ? <strong className="vp-real">관리자 · 실제 저장</strong> : !preview && <span>{instructor.name} · {instructor.admin?"관리자":instructor.reviewer?"검토 담당":"담당교사"}</span>}
         </div>
@@ -225,13 +225,15 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
           {switcher}
         </div>
       </div>
-      {!settings && <ProjectSteps project={p} step={step} go={key=>open(selected,key)} waiting={instructor.reviewer?waiting:0} busy={busy}/>}
+      {!settings && <div className="vp-path">
+        <ProjectSteps project={p} step={step} go={key=>open(selected,key)} waiting={instructor.reviewer?waiting:0} busy={busy}/>
+        {files}
+      </div>}
     </div>
     {notice && <div role="status" className="vp-good">{notice}</div>}
     {error && <div className="vp-warn" role="alert">{error}</div>}
     {settings?<ProjectSettings data={data} busy={busy} onDirty={setDirty} onClose={()=>{setDirty(false);setSettings(false);}} onSave={rules=>run("rules",{rules,rulesRevision:data.rulesRevision})}/>:<>
       {step==="results"?<div className="vp-results">
-        {files}
         <ProjectResults data={data} onOpen={open} onDocument={doc}/>
         {instructor.reviewer && !prepare && <ProjectNeis data={data}/>}
       </div>:<div className="vp-desk">
@@ -252,7 +254,6 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
                 {dirty?<strong>저장 전</strong>:p.id && <b>{statusLabels[p.status]}</b>}
               </div>
             </header>
-            {files}
           </div>
           {!!p.note && <div className="vp-warn">{p.status==="withdrawn"?"철회":"보완 요청"} · {p.note}</div>}
           {formReady?<><fieldset className="vp-fieldset" disabled={busy}>

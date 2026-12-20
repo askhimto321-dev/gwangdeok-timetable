@@ -299,3 +299,54 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
     }
   }
 }
+
+/* 학생 검색과 바로가기를 업무 쪽에서 이어 본다. 당일 일정·제출 기한·공지는 앞으로 보낸다. */
+@media screen {
+  html[data-kd-theme="light-new"] .ln-school-home {
+    grid-template-columns:minmax(0,1.53fr) minmax(370px,1fr);gap:20px;
+    & .ln-home-hero {height:clamp(140px,21vh,200px)}
+    & .ln-student-links {grid-column:1;padding:12px}
+    & .ln-student-links>button {background:#f2f6f6;border:1px solid #d6e2e3;border-radius:8px;min-height:41px;flex:auto;justify-content:start}
+    & .ln-student-links>button:hover {background:#e2f5ed}
+    & .ln-home-secondary:not([data-priority]) .ln-home-tools {order:-1}
+    & .ln-home-secondary .ln-student-links {order:-2}
+    & .ln-home-secondary[data-priority] .ln-bulletin {order:-3}
+    & .ln-bulletin .ln-home-events:has(> p) .ln-home-title {margin-bottom:0}
+    & .ln-bulletin .ln-home-events>p {margin:2px 0 10px}
+    & .ln-home-tools .ln-home-links button {min-height:44px}
+    & .ln-home-tools .ln-home-links button:first-child:not([aria-pressed]) {border-color:#cbdcda;background:#f7f9f9;color:inherit}
+    & .ln-home-tools .ln-home-links button:first-child:not([aria-pressed]) svg {color:#386059}
+    & .ln-home-tools .ln-home-links button:enabled:is(:hover,:focus-visible) {background:#e1f3ec;color:#074c41}
+    & .ln-home-links button>svg:last-child {display:none}
+  }
+  @media(min-width:1510px) {
+    html[data-kd-theme="light-new"] .kdn-app[data-kd-sec=home] .ln-school-home:has(.ln-home-dock:not(:empty)) .ln-home-dock {grid-row:1/4}
+  }
+  @media(max-width:1110px) {
+    html[data-kd-theme="light-new"] .ln-school-home {grid-template-columns:minmax(0,1.15fr) minmax(350px,1fr);gap:12px}
+  }
+  @media(max-width:940px) {
+    html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="home"] .ln-school-home {
+      display:flex;flex-direction:column;gap:10px;padding:12px 12px 20px!important;align-items:stretch;
+      & .ln-day-column {display:contents}
+      & .ln-home-hero {order:-6;flex:none;height:auto;min-height:146px;max-height:none;padding:14px 14px 49px;gap:7px}
+      & .ln-home-hero>span:first-of-type {max-width:100%;font-size:13px}
+      & .ln-home-hero .ln-scene-tools {top:auto;bottom:7px;right:8px}
+      & .ln-home-hero h1 {font-size:clamp(20px,5.9vw,23px);max-width:100%;word-break:keep-all;text-wrap:pretty}
+      & .ln-home-hero h1 small {display:inline-block;font-size:13px}
+      & .ln-home-hero>span:last-of-type {font-size:13px;max-width:100%}
+      & .ln-home-tools .ln-home-links button {min-height:42px;font-size:14px}
+      & .ln-home-tools .ln-home-title {gap:8px}
+      & .ln-home-tools .ln-home-title h2 {font-size:16px}
+      & .ln-home-dock {order:-1}
+      & .ln-home-secondary:not([data-priority]) .ln-home-tools {order:-2}
+      & .ln-home-secondary .ln-student-links {order:-3}
+      & .ln-home-secondary[data-priority] .ln-bulletin {order:-4}
+      & .ln-home-secondary:not([data-priority]) .ln-bulletin {order:2}
+      & .ln-home-classes col:nth-child(2) {width:33%}
+      & .ln-home-classes tbody td:nth-child(2) {font-size:12px;white-space:normal}
+      & .ln-home-classes .ln-home-move {min-width:0;padding-inline:4px}
+      & .ln-home-dock section {padding-inline:9px}
+    }
+  }
+}

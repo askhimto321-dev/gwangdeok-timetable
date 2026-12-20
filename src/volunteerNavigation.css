@@ -99,3 +99,80 @@
     .krw .kvc .kvr-status button[aria-expanded] {width:100%;justify-content:center;min-height:42px;scroll-margin-block-end:92px}
   }
 }
+
+/* 인식 결과는 학생의 값과 확인 사유를 한 행에서 검토한다. */
+@media screen {
+  html:root body .kdn-app .krw .kvc {
+    & .kvc-menu{position:relative}
+    & .kvc-menu-body{position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:4px;width:max-content;min-width:172px;max-width:min(262px,85vw);padding:5px;z-index:10;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line);box-shadow:0 6px 20px #132c3524;border-radius:9px}
+    & .kvc-menu-body button{justify-content:flex-start;min-height:38px;border-color:transparent;font-size:14px}
+    & .kvc-menu button[aria-expanded=true], & .kvc-menu-body button:hover{background:var(--work-selected,var(--kdn-surface-2))!important;color:var(--work-active,var(--kdn-accent))!important}
+    & .kvc-menu>button{padding-inline:12px;gap:8px;min-height:37px}
+    & .kvr-bar{justify-content:flex-end;gap:10px}
+    & .kvr-bar strong{font-size:17px;margin-right:auto;color:var(--kdn-ink)}
+    & .kvr-bar select{width:auto;max-width:100%;font:inherit;min-height:36px;padding:5px 8px;font-size:14px;border-radius:7px;background:var(--kdn-surface);color:var(--kdn-ink);border:1px solid var(--work-edge,var(--kdn-line))}
+    & .kvr-selected{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:14px;padding:8px;border-radius:8px;background:var(--work-selected,var(--kdn-surface-2))}
+    & .kvr-selected strong{margin-right:auto}
+    & .kvr-t .c-pick{width:44px}
+    & .kvr-t .c-n{width:62px}
+    & .kvr-t .c-nm{width:140px}
+    & .kvr-t .c-do{width:275px}
+    & .kvr-t .c-reason{width:138px}
+    & .kvr-t .c-img{width:230px}
+    & .kvr-t td.do{padding:8px 3px;white-space:normal}
+    & .kvr-t .kvr-pick{padding:0}
+    & .kvr-pick input{display:block;width:17px;height:17px;min-height:17px;padding:0;cursor:pointer;margin:6px auto;accent-color:var(--work-active,#006956)}
+    & .kvr-t .kvr-more{display:inline-block;vertical-align:middle}
+    & .kvr-t .kvr-more[open]{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:7px auto 0}
+    & .kvr-more summary{list-style:none}
+    & .kvr-more summary::-webkit-details-marker{display:none}
+    & .kvr-more .is-danger{color:var(--rw-error,#b52b27)!important}
+    & .kvr-t :is(.kvr-why,.kvr-why span){white-space:normal;word-break:keep-all;line-height:1.55;text-decoration:none!important}
+    & .kvr-t .kvr-why span{font-size:13px;font-weight:700;padding:5px 8px}
+    & .kvr-t .kvr-accept{background:var(--work-selected,#e2f3ee)!important;color:var(--work-active,#006956)!important;border-color:var(--work-edge,#bdd4ce)}
+    & .kvr-t .kvr-gh .ttl{font-size:16px}
+    & .kvr-t tr:has(.kvr-pick input:checked) td:not(.is-warn,.is-fixed){background:var(--work-selected,var(--kdn-surface-2))!important}
+    @container volunteer (max-width:940px) {
+      & .kvr .kvr-t, & .kvr .kvr-t :is(thead,tbody){display:block;width:100%;min-width:0!important}
+      & .kvr .kvr-t colgroup{display:none}
+      & .kvr .kvr-t tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(75px,2.5fr) minmax(38px,1fr)}
+      & .kvr .kvr-t:has(.kvr-pick) tr{grid-template-columns:30px repeat(3,minmax(0,1fr)) minmax(72px,2.6fr) minmax(38px,1fr)}
+      & .kvr .kvr-t thead th{padding:7px 0;font-size:13px}
+      & .kvr .kvr-t thead :is(th:last-child,.kvr-img,.kvr-why){display:none}
+      & .kvr .kvr-t thead th.kvr-pick{display:table-cell;padding-block:3px}
+      & .kvr .kvr-t :is(.kvr-gh th,td.img,td.do,td.kvr-why){grid-column:1/-1;white-space:normal}
+      & .kvr .kvr-t td.img{grid-row:1}
+      & .kvr .kvr-t td.img:empty{display:none}
+      & .kvr .kvr-t tr.kvr-gh th{padding:8px;white-space:normal!important;overflow-wrap:anywhere}
+      & .kvr .kvr-t .kvr-gh :is(.ttl,.per){display:block;margin:0 0 5px}
+      & .kvr .kvr-t .kvr-gh .kvt-btn{float:none;margin:2px}
+      & .kvr .kvr-t td.in input{min-width:0;font-size:14px;padding:1px}
+      & .kvr .kvr-t td.in .kvc-rn{max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+      & .kvr .kvr-t td.do{padding:4px 1px 8px}
+      & .kvr .kvr-t td.kvr-why{border-bottom:none;padding:6px 2px 2px}
+      & .kvr .kvr-t td.kvr-why+td{border-top:none}
+      & .kvr .kvr-t td.do .kvt-btn{padding-inline:7px;min-height:36px}
+    }
+    @container volunteer (max-width:600px) {
+      & .kvc-acts{display:flex;justify-content:stretch;width:100%}
+      & .kvc-menu{flex:auto}
+      & .kvc-menu>button{width:100%;padding-inline:4px;gap:4px}
+      & .kvc-menu:first-child .kvc-menu-body{left:0;right:auto}
+      & .kvr-bar strong{flex:1 0 100%;font-size:15px}
+      & .kvr-bar select{flex:auto;font-size:13px;padding-inline:3px}
+      & .kvr-bar{justify-content:flex-start;gap:6px}
+    }
+  }
+}
+@media screen and (max-width:760px) {
+  .krw .kvc .kvc-bar{scroll-margin-top:calc(var(--kdr-top,70px) + 6px)}
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .krw[data-record-tab="volunteer"]>.krw-head.is-top {
+    gap:5px!important;padding-bottom:6px!important;
+    & .krw-tabs[data-tour]{gap:3px!important}
+    & .krw-tabs[data-tour] button[role=tab]{padding:5px 2px!important;min-height:35px!important}
+    & .krw-tabs[data-tour] button[role=tab] b{font-size:13px!important;white-space:nowrap}
+    @media(min-width:380px){
+      & .krw-tabs[data-tour]{display:grid!important;grid-template-columns:repeat(6,auto)!important}
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
 import { reportPhotos } from "./projectClient.js";
 import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
@@ -137,7 +137,19 @@ function TemplateList({close,onRun,busy,message}) {
     </section>
   </dialog>;
 }
+function OutputDialog({close,children}) {
+  const ref=useRef(null);
+  useModal(ref);
+  return <dialog className="vp-templates" ref={ref} aria-label="작성 문서 출력" onCancel={close} onClick={e=>{if(e.target===ref.current)close();}}>
+    <section className="vp-card">
+      <div className="vp-head"><h2>한글 · PDF · 인쇄</h2>
+        <button type="button" data-kdn-bare className="vp-btn small plain" aria-label="출력 창 닫기" onClick={close}><X size={20}/></button></div>
+      <div className="vp-output">{children}</div>
+    </section>
+  </dialog>;
+}
 export function ProjectFiles({data,project,step,dirty,preview,outcome}){
+  const [output,setOutput]=useState(false);
   const [show,setShow]=useState(false),[choice,setChoice]=useState("");
   const [projectId,setProjectId]=useState(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(null);
@@ -157,25 +169,34 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome}){
   }
   const feedback=busy?<span className="vp-note" role="status">문서를 만드는 중입니다.</span>:message;
   const selected=outcome && projects.find(p=>p.id===files.projectId);
-  return <><div className="vp-files">
-    <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates"
-      onClick={()=>{setMessage(null);setShow(true);}} disabled={busy} aria-label="양식 다운로드" aria-haspopup="dialog">
-      <Files size={18}/>빈 양식 다운로드</button>
-    <div className="vp-output" data-vp-guide="output">
-      {step==="results" && <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
-        disabled={busy || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
-        <option value="">{projects.length?"확정 프로젝트 선택":"확정된 프로젝트 없음"}</option>
-        {projects.map(p=><option key={p.id} value={p.id}>{p.type==="service"?"프봉":"학주프"} · {p.title} ({p.teacherName})</option>)}
-      </select>}
-      <select className="vp-print-kind" aria-label="출력할 문서" value={item?.id||""} disabled={busy || !options.length}
-        onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
-        {!item && <option value="" disabled>{hint}</option>}
-        {options.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}
-      </select>
-      <OutputButtons {...{item,onRun,busy}}/>
+  return <>
+    <div className="vp-files">
+        <button type="button" data-kdn-bare className="vp-btn vp-blank" data-vp-guide="templates"
+          onClick={()=>{setMessage(null);setShow(true);}} disabled={busy} aria-label="빈 양식 다운로드" aria-haspopup="dialog">
+          <Files size={16}/>빈 양식</button>
+        <button type="button" data-kdn-bare className="vp-btn" data-vp-guide="output"
+          onClick={()=>{setMessage(null);setOutput(true);}} disabled={busy} aria-haspopup="dialog">
+          <Printer size={16}/>한글 · PDF · 인쇄 <ChevronDown size={14}/></button>
     </div>
-    {show?<TemplateList close={()=>{setShow(false);setMessage(null);}} {...{onRun,busy}} message={feedback}/>:feedback}
-  </div>
+    {show && <TemplateList close={()=>{setShow(false);setMessage(null);}} {...{onRun,busy}} message={feedback}/>}
+    {output && <OutputDialog close={()=>setOutput(false)}>
+      {step==="results" ? <label>확정 프로젝트
+        <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
+          disabled={busy || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
+          <option value="">{projects.length?"프로젝트 선택":"확정된 프로젝트 없음"}</option>
+          {projects.map(p=><option key={p.id} value={p.id}>{p.type==="service"?"프봉":"학주프"} · {p.title} ({p.teacherName})</option>)}
+        </select>
+      </label> : <b>{project.title || "새 프로젝트"}</b>}
+      {(step!=="results" || selected) && <label>출력 문서
+        <select className="vp-print-kind" aria-label="출력할 문서" value={item?.id||""} disabled={busy || !options.length}
+          onChange={e=>{setMessage(null);setChoice(e.target.value);}}>
+          {!item && <option value="" disabled>{hint}</option>}
+          {options.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}
+        </select>
+      </label>}
+      <OutputButtons {...{item,onRun,busy}}/>
+      {feedback}
+    </OutputDialog>}
     {selected && outcome(selected)}
   </>;
 }

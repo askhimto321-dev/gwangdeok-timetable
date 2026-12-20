@@ -34,7 +34,7 @@ function Roster({ roster, sid, onSelect, records, disabled }) {
   </aside>;
 }
 
-export function CounselDesk({ compact = false, sid, identity, roster, onSelect, records, notes, survey, count, onCards, onPrint,
+export function CounselDesk({ compact = false, sid, identity, roster, onSelect, records, notes, surveyCard, count, onCards,
   date, setDate, text, setText, onSave, saving, attachments, onHistory, pending, meta, setMeta }) {
   const ref=useRef(null);
   function format(action) {
@@ -49,24 +49,27 @@ export function CounselDesk({ compact = false, sid, identity, roster, onSelect, 
   function choose(id) {
     if (sid!==id && (!pending || window.confirm("학생을 바꿀까요? 작성 중인 내용은 이 화면에서만 임시로 유지됩니다."))) onSelect(id);
   }
-  const interests=survey?.answers?.interests || survey?.answers?.topChoice;
-  return <section className={`v7-notes no-print${compact ? " ln-side-notes" : ""}`}>
-    {!compact && roster && <Roster sid={sid} roster={roster} records={records} onSelect={choose} disabled={saving}/>}
-    <fieldset disabled={saving} className="v7-compose" aria-label="상담 기록 작성">
-      <div className="v7-between"><h4>{identity.name} <small>{sid}</small></h4><input type="date" aria-label="상담일" value={date} onChange={e=>setDate(e.target.value)}/></div>
+  const [showRoster,setShowRoster]=useState(false);
+  return <section className={`v7-notes${compact ? " ln-side-notes no-print" : " ac-notes"}`} data-tour="cs-notes">
+    <fieldset disabled={saving} className="v7-compose no-print" aria-label="상담 기록 작성">
+      <div className="v7-between"><div><h4>{compact ? identity.name : "새 상담 기록"}</h4>
+        {!compact && roster && <button type="button" data-kdn-bare aria-expanded={showRoster} onClick={()=>setShowRoster(!showRoster)}><Search size={14}/> 학생 목록</button>}
+      </div><input type="date" aria-label="상담일" value={date} onChange={e=>setDate(e.target.value)}/></div>
+      {!compact && roster && showRoster && <Roster sid={sid} roster={roster} records={records} onSelect={choose} disabled={saving}/>}
       <div className="v7-between"><div className="v7-seg">{["학생 상담","학부모 상담","기타"].map(kind=><button type="button" data-kdn-bare key={kind} aria-label={kind} aria-pressed={meta.kind===kind} onClick={()=>setMeta({...meta,kind})}>{kind}</button>)}</div>
       <select value={meta.topic} onChange={e=>setMeta({...meta,topic:e.target.value})} aria-label="상담 주제">{["수시 지원","진로 탐색","교과 선택","모의고사","학습 상담","기타"].map(t=><option key={t}>{t}</option>)}</select></div>
       <div className="v7-editor"><div className="v7-between"><div>{[Bold,Italic,List,ListOrdered].map((Icon,i)=><button type="button" key={i} data-kdn-bare title={["굵게","기울임","글머리표","번호 매기기"][i]} onClick={()=>format(i)}><Icon size={16}/></button>)}</div><small>상담 기록</small></div>
-      <textarea ref={ref} value={text} onChange={e=>setText(e.target.value)} placeholder="상담 내용과 다음 상담 전 확인할 일을 적어 주세요." aria-label="상담 내용"/>
+      <textarea ref={ref} value={text} onChange={e=>setText(e.target.value)} placeholder="상담 내용과 다음에 확인할 사항" aria-label="상담 내용"/>
       {attachments}</div>
       <div className="v7-between"><label htmlFor="v7-next">다음 상담</label><input type="date" id="v7-next" aria-label="다음 상담" min={date} value={meta.nextDate} onChange={e=>setMeta({...meta,nextDate:e.target.value})}/></div>
       <div className="v7-between"><small role="status">{saving ? "상담 내용을 저장하고 있습니다." : meta.nextDate && meta.nextDate<date ? "다음 상담일을 확인하세요." : pending ? "저장 전" : "저장된 기록 "+notes.length+"건"}</small>
-      <div><button type="button" data-kdn-bare onClick={onPrint}><Printer size={15}/> 인쇄</button><button type="button" data-kdn-bare className="v7-save" disabled={saving || !pending || !!(meta.nextDate && meta.nextDate<date)} onClick={onSave}>{saving ? <Loader2 aria-hidden="true" className="v7-saving" size={15}/> : <Save size={15}/>}{saving?"저장 중":"기록 저장"}</button></div></div>
+      <div><button type="button" data-kdn-bare className="v7-save" disabled={saving || !pending || !!(meta.nextDate && meta.nextDate<date)} onClick={onSave}>{saving ? <Loader2 aria-hidden="true" className="v7-saving" size={15}/> : <Save size={15}/>}{saving?"저장 중":"기록 저장"}</button></div></div>
     </fieldset>
     {!compact && <div className="v7-history">
-      <div><small>관심 학과·직업</small><b>{interests || "설문 응답 없음"}</b><div className="v7-between"><span>지원 카드 <b>{count ?? "–"} / 6</b></span><button data-kdn-bare type="button" onClick={onCards}>카드 보기 ›</button></div></div>
-      <aside><h4>이전 기록</h4>{notes.slice(0,3).map(note=><button type="button" data-kdn-bare key={note.id} onClick={()=>onHistory(note.id)}><div className="v7-between"><b>{note.topic || note.kind || "상담 기록"}</b><small>{note.date?.slice(5).replace("-",".")}</small></div><span>{note.text ? <NoteBody note={note}/> : "첨부 파일"}</span></button>)}
-      {notes.length===0?<p>아직 저장한 기록이 없습니다.</p>:<button type="button" data-kdn-bare onClick={()=>onHistory()}>전체 기록 {notes.length}건 보기 ›</button>}</aside>
+      {surveyCard || <aside className="no-print"><h4>사전 설문</h4><small>아직 제출한 설문이 없습니다.</small></aside>}
+      <aside className="no-print"><h4>이전 기록 <small>{notes.length}건</small></h4>{notes.slice(0,3).map(note=><button type="button" data-kdn-bare key={note.id} onClick={()=>onHistory(note.id)}><div className="v7-between"><b>{note.topic || note.kind || "상담 기록"}</b><small>{note.date?.slice(5).replace("-",".")}</small></div><span>{note.text ? <NoteBody note={note}/> : "첨부 파일"}</span></button>)}
+      {notes.length===0?<p>아직 저장한 기록이 없습니다.</p>:<button type="button" data-kdn-bare onClick={()=>onHistory()}>전체 기록 보기 ›</button>}</aside>
+      <aside className="no-print"><div className="v7-between"><span>수시지원 카드 <b>{count ?? "–"} / 6</b></span><button data-kdn-bare type="button" onClick={onCards}>카드 보기 ›</button></div></aside>
     </div>}
   </section>;
 }

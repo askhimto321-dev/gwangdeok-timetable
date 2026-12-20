@@ -266,3 +266,157 @@ html[data-kd-theme="light-new"] .student-timetable-card > .kdn-ttb-layout {margi
 @media screen {
   html[data-kd-theme="light-new"] .ln-home-classes .ln-home-title select {border-color:#9aafb6;min-height:32px;font-weight:650}
 }
+
+/* 학급 명단은 왼쪽에서만 검색한다. 인쇄 영역에는 반 전체를 그대로 보존한다. */
+@media screen {
+  html[data-kd-theme="light-new"] .ln-class-desk {
+    display:grid;grid-template-columns:clamp(180px,15vw,236px) minmax(0,1fr);
+    gap:12px 16px;align-items:start;
+    & > .ln-class-head, & > .ln-class-week, & .ln-class-unavailable {grid-column:1/-1}
+    & > .class-print-root {grid-column:2;min-width:0}
+    & .ln-class-head {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+    & .ln-class-head .ln-class-title {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    & .ln-class-title {margin-right:auto}
+    & .ln-class-title h1 {font-size:22px;letter-spacing:-.04em;line-height:1.4;margin:0 8px 0 0;color:#172f40}
+    & .ln-class-title select, & .ln-class-students input {
+      min-width:0;color:inherit;background:white;border:1px solid #b7cbd2;border-radius:7px;
+      height:37px;padding:0 10px;font:inherit;font-size:14px
+    }
+    & .ln-class-title span {font-size:14px;font-weight:650;color:#475e6d}
+    & .ln-class-actions {display:flex;align-items:start;gap:6px 12px;flex-basis:100%;border-bottom:1px solid #c3d2da;flex-wrap:wrap}
+    & .ln-class-options {margin-left:auto;min-width:0}
+    & .ln-class-options summary {display:flex;align-items:center;gap:5px;min-height:37px;cursor:pointer;color:#006452;font-size:14px;font-weight:650}
+    & .ln-class-options summary::-webkit-details-marker {display:none}
+    & .ln-class-options[open] summary svg {transform:rotate(180deg)}
+    & .ln-class-options>div {display:flex;gap:12px;flex-wrap:wrap;padding-bottom:10px}
+    & .ln-class-choice {display:flex;align-items:center;gap:5px;color:#425966;font-size:14px}
+    & .ln-class-choice button {font:inherit;border:1px solid #cad8de;min-height:36px;background:white;border-radius:6px;padding:4px 11px;cursor:pointer}
+    & .ln-class-choice button.active {color:#005749;background:#def4ee;border-color:#087461;font-weight:700}
+    & .ln-class-head button:disabled {opacity:.5;cursor:not-allowed}
+    & .ln-class-head .ln-class-views {
+      background:none;display:flex;gap:16px;border:0;
+      border-radius:0;margin:0;padding:0
+    }
+    & .ln-class-views button {
+      cursor:pointer;font:inherit;padding:7px 3px 9px;border:0;border-bottom:3px solid transparent;min-height:38px;
+      border-radius:0;background:transparent;color:#40596a;font-weight:620;font-size:15px
+    }
+    & .ln-class-views button[aria-pressed=true] {color:#006452;border-color:#006956;font-weight:740}
+    & :is(button,summary,input,select):focus-visible {outline:2px solid #1b6194!important;outline-offset:-2px!important}
+    & .ln-class-students {
+      padding:10px;min-width:0;background:white;border:1px solid #cedadd;
+      border-radius:12px;position:sticky;top:140px
+    }
+    & .ln-class-students input {width:100%}
+    & .ln-class-students .kdc-pick {
+      grid-template-columns:1fr;gap:0;margin:8px 0 0;max-height:clamp(220px,calc(100dvh - 348px),685px);
+      overflow:auto;scrollbar-width:thin;scroll-padding:5px
+    }
+    & .kdc-pick button {font-size:14px;border:0;border-radius:6px;padding:7px 5px;min-width:0;text-align:left;overflow-wrap:anywhere}
+    & .kdc-pick button em {font-weight:580;color:#47606c;background:none}
+    & .kdc-pick button small {margin-left:auto;font-weight:500;font-size:12px;color:#526a76}
+    & .kdc-pick p {font-size:14px;color:#425864;text-align:center}
+    & .kdc-pick button[aria-pressed=true], & .kdc-pick button:hover {background:#dff3ed;color:#045445}
+    & .kdc-pick button[aria-pressed=true] {box-shadow:inset 3px 0 #006956}
+    & .class-print-slot:not([data-preview]) {display:none!important}
+    & .student-timetable-card {padding:12px 16px!important;gap:9px}
+    & .kdn-ttb-layout {grid-template-columns:minmax(0,1fr);gap:6px}
+    & .kdn-ttb-layout>.kdn-ttb-side {position:static;display:flex;flex-direction:column;gap:7px;margin:0}
+    & .kdn-ttb-layout .kdn-ttb-cell {min-height:clamp(46px,6.3vh,68px);padding-block:3px}
+    & .ln-class-route summary {cursor:pointer;font-weight:650;color:#006453;font-size:14px;padding:6px 0}
+    & .ln-class-route[open] {display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,1.8fr);gap:10px}
+    & .ln-class-route summary {grid-column:1/-1}
+    @media(max-width:960px) {
+      grid-template-columns:minmax(0,1fr);gap:8px;
+      & > .class-print-root {grid-column:1}
+      & .ln-class-students {position:static;padding:7px;display:grid;grid-template-columns:minmax(105px,30%) minmax(0,1fr);gap:6px;align-items:center}
+      & .ln-class-students input {font-size:14px;padding:0 6px}
+      & .ln-class-students .kdc-pick {display:flex;align-items:center;gap:5px;margin:0;overflow-x:auto}
+      & .kdc-pick p {margin:0}
+      & .kdc-pick button {flex:none;white-space:nowrap;padding:5px 8px 5px 3px;border:1px solid #cedbdc;min-height:38px}
+      & .kdc-pick button small {display:none}
+      & .student-timetable-card {padding:8px!important}
+    }
+    @media(max-width:760px) {
+      & .ln-class-title h1 {font-size:18px}
+      & .ln-class-head .ln-class-views {gap:10px}
+      & .ln-class-head h1 {min-width:0!important;font-size:16px!important;margin:0}
+      & .ln-class-head .ln-class-title {gap:5px}
+      & .ln-class-title select {padding:0 3px;font-size:13px}
+      & .ln-class-head>button {font-size:13px!important;padding-inline:7px!important;gap:4px!important}
+      & .ln-class-views button {font-size:13px;padding-inline:0}
+      & .ln-class-options summary {font-size:13px}
+      & .ln-class-choice button {padding-inline:7px}
+      & .ln-class-options[open] {margin:0}
+      & .ln-class-route[open] {display:block}
+    }
+  }
+}
+/* 오늘을 볼 때에만 현재 수업을 표시한다. 요일을 바꾸면 해당 요일 수업에 자리를 내준다. */
+@media screen and (max-width:760px) and (orientation:portrait) {
+  html[data-kd-theme="light-new"] .ln-own-schedule {
+    width:100%!important;max-width:none!important;box-sizing:border-box;padding:0 12px 22px!important;margin:0!important;
+    & > h1 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0!important}
+  }
+  html[data-kd-theme="light-new"] .kdn-app:has(.ln-own-schedule) {
+    & .kdn-trail {display:none!important}
+    & .vp.vp-mine {margin-block:5px}
+    & .student-timetable-card {border:none!important;border-radius:12px!important}
+    & .timetable-print-header {gap:4px!important}
+  }
+  html[data-kd-theme="light-new"] .kdn-app .student-timetable-card:has(.kdm-tt) {
+    grid-template-columns:minmax(0,1fr);padding:9px!important;gap:8px;
+    & .kdn-ttb-layout {gap:0;grid-template-columns:minmax(0,1fr)}
+    & .kdn-ttb-side {margin:0;display:block;position:static}
+    & .kdn-ttb-side :is(.kdn-ttl-x,.ln-class-route) {display:none}
+    & .kdm-tt {gap:7px}
+    & .kdm-tt-days button {min-height:46px;gap:0;border-radius:8px;font-size:14px}
+    & .kdm-tt-days button:not([aria-pressed=true]) {background:white;border-color:transparent}
+    & .kdm-tt-days button:hover {border-color:#006452}
+    & .kdm-tt-days button.is-today:not([aria-pressed=true]) {border-color:#087461}
+    & .kdm-tt-list {gap:0}
+    & .kdm-tt-list li {
+      padding-inline:5px;gap:1px;min-height:43px;border-bottom:1px solid #d9e4e4;grid-template-columns:45px minmax(0,1fr)
+    }
+    & .kdm-tt-list li.is-lunch {background:#f5f7f7;min-height:28px}
+    & .kdm-tt-list li.is-focus {background:#e2f6ee;border-radius:6px}
+    & .kdm-tt-list li .cell, & .kdm-tt-list li.is-focus .cell:is([aria-current],:not([aria-current])) {
+      min-height:42px;border:none;border-radius:0;background:none;color:#142e39;box-shadow:none;padding:5px 0;gap:7px
+    }
+    & .kdm-tt-list .cell b {white-space:nowrap}
+    & .kdm-tt-list .cell .tx {flex:1;flex-flow:row wrap;align-items:center;gap:2px 8px}
+    & .kdm-tt-list .cell .tx small {margin-left:auto}
+    & .kdm-tt-list li.is-focus .cell[aria-current] :is(b,strong,small), & .kdm-tt-list li.is-focus .cell em {color:#065842}
+    & .kdm-tt-list li .cell em {background:none;padding:0}
+    & .kdm-hint {display:none}
+  }
+  html[data-kd-theme="light-new"] .ln-lesson-focus {
+    background:#065646;color:white;font-size:14px;padding:12px 16px 13px;border-radius:12px;
+    font-variant-numeric:tabular-nums;line-height:1.4;overflow-wrap:anywhere;
+    & div {display:flex;align-items:center;gap:5px 12px;justify-content:space-between;flex-wrap:wrap}
+    & div:nth-child(2) {font-size:18px;margin:4px 0 3px}
+    & div strong {font-size:26px;letter-spacing:-.04em;line-height:1.3}
+    & .ln-lesson-next {margin-top:9px;border-top:1px solid #4b8578;padding-top:8px;color:#e9fff8}
+  }
+}
+@media screen {
+  html[data-kd-theme="light-new"] .ln-class-desk {
+    & .ln-class-next {font-size:13px;color:#075e4b;font-weight:680;background:#e2f4ec;line-height:1.4;overflow-wrap:anywhere;border-radius:6px;padding:5px 9px;margin-left:auto}
+    & .timetable-print-header>button {background:#006956!important;border-color:#006956!important;color:white!important}
+    & .timetable-print-header>button:hover {background:#044d40!important}
+    & .ln-class-title h1 {min-width:0}
+    & .ln-class-views button:hover {background:#e6f1ed}
+    @media(max-width:1100px) {
+      & .ln-class-next {display:none}
+    }
+    @media(max-width:760px) {
+      & .ln-class-options summary span {display:none}
+      & .ln-class-title h1 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    }
+    @media(max-width:360px) {
+      & .ln-class-options summary {font-size:12px;gap:0}
+      & .ln-class-head .ln-class-views {gap:5px}
+      & .ln-class-actions {gap:5px}
+    }
+  }
+}

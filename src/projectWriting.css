@@ -19,12 +19,13 @@
  padding:7px 10px;font-weight:400;font-size:15px;overflow-wrap:anywhere
 }
 .vp .vpw .vpw-field textarea:read-only{border:0;resize:none;padding-left:0;min-height:36px}
-.vp .vpw .vpf-description[data-examples=true] .vpw-field{grid-template-columns:110px minmax(0,1fr) 36%}
-.vp .vpw :is(.vpw-example,.vpw-example-title,.vpw-activity){
- padding:10px 14px;line-height:1.6;color:var(--vp-example-ink);background:var(--vp-example);font-size:14px
-}
-.vp .vpw .vpw-example-title:not([hidden]),.vp .vpw .vpw-activity:not([hidden]){display:flex;flex-wrap:wrap;gap:3px 14px}
-.vp .vpw .vpw-activity b{min-width:110px}
+.vp .vpw .vpw-layout{display:grid;gap:16px;align-items:start}
+.vp .vpw .vpw-layout[data-examples=true]{grid-template-columns:minmax(0,1fr) minmax(310px,40%)}
+.vp .vpw .vpw-example{border-radius:10px;padding:14px 16px;line-height:1.65;color:var(--vp-example-ink);background:var(--vp-example);font-size:14px}
+.vp .vpw .vpw-example p{margin-top:10px}
+.vp .vpw .vpw-example p b{margin-right:9px;white-space:nowrap}
+.vp .vpw .vpw-layout[data-examples=true] .vpw-field{grid-template-columns:86px minmax(0,1fr)}
+.vp .vpw .vpw-layout[data-examples=true] textarea:not(:read-only){min-height:72px}
 .vp .vpw .vpw-observation{margin-bottom:10px}
 .vp .vpw .vpw-observation b{display:block;margin-bottom:4px}
 .vp .vpw .vpf-people textarea{field-sizing:content;line-height:1.5}
@@ -41,11 +42,11 @@
 .vp .vpw .vp-note { margin-top: 12px; font-size: 14px; }
 
 @container project-writing (max-width: 740px) {
-  .vp .vpw .vpw-field,.vp .vpw .vpf-description[data-examples=true] .vpw-field{grid-template-columns:1fr;gap:6px;padding:10px 0}
+  .vp .vpw .vpw-field,.vp .vpw .vpw-layout[data-examples=true] .vpw-field{grid-template-columns:1fr;gap:6px;padding:10px 0}
   .vp .vpw .vpw-label{padding-top:0;flex-direction:row;justify-content:space-between}
   .vp .vpw .vpw-field textarea{min-height:76px;margin:0}
-  .vp .vpw .vpw-field .vpw-example{padding:8px 10px}
-  .vp .vpw .vpw-field .vpw-example::before{content:"예시　";font-weight:700}
+  .vp .vpw .vpw-layout[data-examples=true]{grid-template-columns:minmax(0,1fr)}
+  .vp .vpw .vpw-layout .vpw-example{grid-row:1}
   .vp .vpw .vpf-people { display: block; }
   .vp .vpw .vpf-people thead { display: none; }
   .vp .vpw .vpf-people tbody { display: grid; gap: 12px; }

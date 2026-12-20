@@ -489,11 +489,11 @@ function TaskPanel({ data, duty, role, dept, canEdit, canEditOf, teachers, actor
 
       {tab === "timeline" && <>
         {task.steps.length === 0 && <div className="kho-empty">
-          <p>{canEdit ? "달마다 한 일을 단계로 적어 두면 다음 담당이 그대로 따라 할 수 있어요." : "아직 정리된 타임라인이 없어요."}</p>
+          {!canEdit && <p>등록된 업무 단계가 없습니다.</p>}
           {canEdit && <div className="row">
-            <button type="button" data-kdn-bare className="kho-pri" onClick={() => setPasteOpen(true)}><ClipboardPaste size={14} /> 시트에서 붙여넣기</button>
-            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시 틀로 시작</button>
-            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { setEditing(true); edit(t => ({ ...t, steps: [newStep()] })); }}><Plus size={14} /> 직접 적기</button>
+            <button type="button" data-kdn-bare className="kho-pri" onClick={() => { setEditing(true); edit(t => ({ ...t, steps: [newStep()] })); }}><Plus size={14} /> 첫 단계 추가</button>
+            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => setPasteOpen(true)}><ClipboardPaste size={14} /> 시트 붙여넣기</button>
+            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시 사용</button>
           </div>}
         </div>}
         {task.steps.length > 0 && (() => { const nowM = new Date().getMonth() + 1; const cnt = m => task.steps.filter(s => (s.month || 0) === m).length; return <div className="kho-month-filter" role="group" aria-label="달별 보기">
@@ -1109,4 +1109,16 @@ const CSS = `
 /* 목록 칸보다 넓은 줄이 있어도 옆으로 밀리거나 잘리지 않게(칸 안에서 줄바꿈) */
 .kho-list{grid-template-columns:minmax(0,1fr);overflow-x:hidden!important}.kho-list>*{min-width:0}.kho-list .tools .srch{min-width:0}.kho-list .tools>button{flex:none;white-space:nowrap}
 @media (max-width:960px){.kho-body{grid-template-columns:1fr!important;gap:16px!important}.kho-main{padding-left:0;border-left:0}}
+
+@media screen and (max-width:640px) {
+  .kho .kho-top {gap:7px; padding:0}
+  .kho .kho-top .depts {flex:1 1 100%; max-width:100%}
+  .kho .kho-top .dept-new {flex-wrap:wrap;max-width:100%}
+  .kho .kho-top .dept-new input {min-width:0;flex:1}
+  .kho .kho-top .kho-layout {width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .kho .kho-top .kho-layout button {min-height:38px;padding-inline:2px}
+  .kho .kho-top>.kho-ghost {min-height:38px;padding-inline:7px}
+  .kho .kho-empty .row {display:grid;grid-template-columns:1fr;gap:6px}
+  .kho .kho-empty .row button {min-height:42px;justify-content:center}
+}
 `;

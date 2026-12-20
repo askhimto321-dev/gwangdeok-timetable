@@ -5,7 +5,7 @@ import LoadState from "./LoadState.jsx";
 // 관리자·2학년부: 전체 현황(등급별·반별·분리 관계)을 한눈에 보고, 학교 양식 그대로 엑셀로 받습니다.
 import React from "react";
 import "./placementSeparation.css";
-import { Download, Plus, Save, Trash2, Users, X, Loader2, Search, ArrowLeftRight, ArrowRight, Printer, Upload } from "lucide-react";
+import { Download, Plus, Save, Trash2, X, Loader2, Search, UserRoundSearch, BookOpen, ChevronDown, ArrowLeftRight, ArrowRight, Printer, Upload } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { enrollmentKey, withdrawnSet, omitSids } from "./classPlacement.js";
@@ -31,19 +31,6 @@ const CSS = `
 .kcs-seg button.is-on{background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);box-shadow:0 1px 4px rgba(15,23,42,.14)}
 .kcs-btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#d5dbe3);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#1f2937);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .kcs-btn.pri{background:var(--kdn-accent,#2563eb);border-color:var(--kdn-accent,#2563eb);color:#fff}.kcs-btn:disabled{opacity:.5;cursor:default}.kcs-btn.pri:disabled{opacity:1;background:var(--kdn-surface-2,#eef2f7);border-color:var(--kdn-line,#d5dbe3);color:var(--kdn-muted,#94a3b8)}.kcs-btn.ghost{background:transparent}.kcs-btn.sm{min-height:32px;padding:0 10px;font-size:13px}
-.kcs-classbar{display:grid;gap:8px;padding:12px 14px;border-radius:16px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff)}
-.kcs-classbar>small{font-size:12.5px;font-weight:700;color:var(--kdn-muted,#64748b)}
-.kcs-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
-.kcs-classes button{display:grid;gap:7px;min-height:76px;padding:11px 13px;border-radius:14px;border:1.5px solid var(--kdn-line,#d5dbe3);background:var(--kdn-surface,#fff);font:inherit;color:var(--kdn-ink,#1f2937);cursor:pointer;text-align:left}
-.kcs-classes button:hover{border-color:color-mix(in srgb,var(--kdn-accent,#2563eb) 45%,var(--kdn-line,#d5dbe3))}
-.kcs-classes .top{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.kcs-classes .top b{font-size:17px;font-weight:800;line-height:1.1}
-.kcs-classes .rel{padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;font-style:normal;background:color-mix(in srgb,#dc2626 13%,transparent);color:#b91c1c;white-space:nowrap}
-[data-kd-ui="dark"] .kcs-classes .rel{color:#fca5a5}
-.kcs-classes .prog{display:block;height:6px;border-radius:99px;background:var(--kdn-surface-2,#eef2f7);overflow:hidden}.kcs-classes .prog i{display:block;height:100%;border-radius:99px;background:#16a34a}
-.kcs-classes .sub{font-size:12.5px;font-weight:600;color:var(--kdn-muted,#64748b);line-height:1.2}
-.kcs-classes button.is-on{border-color:var(--kdn-accent,#2563eb);background:color-mix(in srgb,var(--kdn-accent,#2563eb) 9%,var(--kdn-surface,#fff));box-shadow:0 0 0 3px color-mix(in srgb,var(--kdn-accent,#2563eb) 15%,transparent)}
-.kcs-classes button.is-on .top b{color:var(--kdn-accent,#1d4ed8)}
 .kcs-split{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:14px;align-items:start}
 .kcs-list{display:grid;gap:2px;max-height:680px;overflow:auto;padding:8px;border-radius:16px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff)}
 .kcs-list-find{position:sticky;top:-8px;z-index:2;margin:-8px -8px 4px;padding:8px;background:var(--kdn-surface,#fff);border-bottom:1px solid var(--kdn-line,#e2e8f0)}
@@ -81,8 +68,6 @@ const CSS = `
 .kcs-recv-card .what{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:14.5px}
 .kcs-recv-card .by{display:grid;gap:6px;justify-items:end;text-align:right}.kcs-recv-card .by small{font-size:12.5px;color:var(--kdn-muted,#64748b)}.kcs-recv-card .ok{font-size:13px;font-weight:700;color:#15803d}
 .kcs-scale{display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface-2,#f8fafc)}
-.kcs-scale-hd{display:flex;align-items:center;gap:8px}.kcs-scale-hd b{font-size:13.5px;font-weight:800}.kcs-scale-hd small{font-size:12px;color:var(--kdn-muted,#64748b)}.kcs-scale-hd .sp{flex:1}
-.kcs-scale-hd button{min-height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--kdn-line,#d5dbe3);background:var(--kdn-surface,#fff);font:inherit;font-size:12.5px;font-weight:700;color:var(--kdn-ink-soft,#334155);cursor:pointer}
 .kcs-scale ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
 .kcs-scale li{display:grid;gap:3px;align-content:start;padding:9px 12px 2px;border-top:4px solid var(--c);position:relative}
 .kcs-scale li+li{border-left:1px solid var(--kdn-line,#e2e8f0)}
@@ -108,7 +93,6 @@ const CSS = `
 .kcs-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kcs-foot .sp{flex:1}
 .kcs-note{margin:0;font-size:13px;line-height:1.55;color:var(--kdn-muted,#64748b)}
 .kcs-guide{display:grid;gap:14px;justify-items:center;padding:22px 8px;text-align:center}.kcs-guide>b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800}.kcs-guide>small{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:var(--kdn-muted,#64748b)}.kcs-guide .kcs-scale{width:100%;text-align:left}
-.kcs-guide>ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.kcs-guide>ol>li{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--kdn-surface-2,#f1f5f9);font-size:13.5px;font-weight:700}.kcs-guide>ol>li>i{display:grid;place-items:center;width:20px;height:20px;border-radius:99px;background:var(--kdn-accent,#2563eb);color:#fff;font-style:normal;font-size:12px}
 .kcs-empty{padding:28px;text-align:center;color:var(--kdn-muted,#64748b);font-size:14px}
 .kcs-kpis{display:grid;grid-template-columns:minmax(200px,1.25fr) repeat(4,minmax(150px,1fr));gap:12px}
 .kcs-kpi{position:relative;display:grid;align-content:start;gap:6px;padding:16px 18px 14px;border-radius:16px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);text-align:left;font:inherit;color:inherit;cursor:pointer;overflow:hidden;transition:box-shadow .15s,transform .15s}
@@ -153,8 +137,8 @@ const CSS = `
 .kcs-bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--kdn-surface-2,#eef2f7)}.kcs-bar i{display:block;height:100%}
 .kcs-back{display:none}
 @media (max-width:640px){.kcs-list{max-height:none!important}.kcs-split:not(.has-sel) .kcs-pane,.kcs-split.has-sel .kcs-list{display:none}.kcs-back{display:inline-flex;align-items:center;min-height:40px;margin:0 0 6px;padding:0 4px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:800;color:var(--kdn-accent-text,#c2410c);cursor:pointer}.kcs-list>button{min-height:52px}}
-@media (max-width:900px){.kcs-split,.kcs-grid2{grid-template-columns:minmax(0,1fr)}.kcs-list{max-height:280px}.kcs-scale ol{grid-template-columns:repeat(2,minmax(0,1fr))}.kcs-scale-hd small{display:none}.kcs-scale li:nth-child(3){border-left:0}
-  .kcs-row{grid-template-columns:24px minmax(0,1fr) 38px;grid-template-areas:"i pick del" "i lv lv" "i rs rs"}.kcs-recv-card{grid-template-columns:minmax(0,1fr)}.kcs-recv-card .by{justify-items:start;text-align:left}.kcs-tabs button{min-height:54px;padding:8px 8px;flex-direction:column;gap:4px}.kcs-tabs button b{font-size:13.5px}.kcs-classes{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+@media (max-width:900px){.kcs-split,.kcs-grid2{grid-template-columns:minmax(0,1fr)}.kcs-list{max-height:280px}.kcs-scale ol{grid-template-columns:repeat(2,minmax(0,1fr))}.kcs-scale li:nth-child(3){border-left:0}
+  .kcs-row{grid-template-columns:24px minmax(0,1fr) 38px;grid-template-areas:"i pick del" "i lv lv" "i rs rs"}.kcs-recv-card{grid-template-columns:minmax(0,1fr)}.kcs-recv-card .by{justify-items:start;text-align:left}.kcs-tabs button{min-height:54px;padding:8px 8px;flex-direction:column;gap:4px}.kcs-tabs button b{font-size:13.5px}}
 
 .kcs-imp{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,.45)}
 .kcs-imp .box{display:grid;gap:12px;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;border-radius:18px;background:var(--kdn-surface,#fff);box-shadow:0 24px 60px rgba(15,23,42,.3)}
@@ -206,15 +190,19 @@ function ReasonPicker({ value, disabled, onChange }) {
   </>;
 }
 
-// 분리 등급 기준: 강한 등급부터 색 띠로 이어 보여 주고, 예시는 필요할 때 펼칩니다(이 브라우저에 기억).
+// 실제 입력 건수와 범례에 쓰는 예시 숫자를 구별한다.
 function LevelScale() {
-  const [open, setOpen] = React.useState(() => { try { return localStorage.getItem("kd_sep_scale_open") === "1"; } catch { return false; } });
-  const toggle = () => setOpen(value => { try { localStorage.setItem("kd_sep_scale_open", value ? "0" : "1"); } catch { /* ignore */ } return !value; });
-  return <div className="kcs-scale" aria-label="분리 등급 기준">
-    <div className="kcs-scale-hd"><b>분리 등급 기준</b><small>왼쪽일수록 강하게 분리</small><span className="sp" /><button type="button" data-kdn-bare onClick={toggle} aria-expanded={open}>{open ? "예시 접기" : "등급별 예시 보기"}</button></div>
-    <ol>{SEPARATION_LEVELS.map(level => <li key={level} style={{ "--c": BAR_COLORS[toneOf(level)] }}><b><i />{level}</b><span>{LEVEL_INFO[level].hint}</span>{open && <small>예: {LEVEL_INFO[level].example}</small>}</li>)}</ol>
-    <div className="kcs-together"><b><i />{TOGETHER_LEVEL}</b><span>분리와 반대예요. 두 학생을 같은 반에 배정하면 좋은 관계(세트)</span>{open && <small>예: {LEVEL_INFO[TOGETHER_LEVEL].example}</small>}</div>
-  </div>;
+  return <details className="kcs-example">
+    <summary><BookOpen size={16} /> 분리 등급 기준과 예시 <ChevronDown size={16} /></summary>
+    <div className="kcs-scale">
+      <ol>{SEPARATION_LEVELS.map(level => <li key={level} style={{ "--c": BAR_COLORS[toneOf(level)] }}><b><i />{level}</b><span>{LEVEL_INFO[level].hint}</span><small>예시 · {LEVEL_INFO[level].example}</small></li>)}</ol>
+      <div className="kcs-together"><b><i />{TOGETHER_LEVEL}</b><span>두 학생을 같은 반에 배정</span><small>예시 · {LEVEL_INFO[TOGETHER_LEVEL].example}</small></div>
+      <div className="kcs-example-key"><b>명단 표시 예시</b>
+        <span><b className="kcs-badge t-must">분리 2</b> 이 학생의 분리 대상 2명</span>
+        <span><b className="kcs-badge rev t-high">지목 1</b> 이 학생을 지목한 상대 1명</span>
+      </div>
+    </div>
+  </details>;
 }
 
 // ---- 인쇄·PDF: 고른 반마다 한 쪽씩(분리 관계 표), 맨 앞에 전체 요약 ----
@@ -274,6 +262,19 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
   const [busy, setBusy] = React.useState(false);
   // 엑셀로 한 번에 넣기(관리자): 학년부에서 모은 분리희망 시트를 읽어 미리 보고 반영
   const importRef = React.useRef(null);
+  const exportMenu = React.useRef(null);
+  React.useEffect(() => {
+    const closeOutside = event => {
+      const menu = exportMenu.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
   const [imp, setImp] = React.useState(null); // { file, rows, skipped, unknown, merge }
   const readImport = async file => {
     if (!file) return;
@@ -433,6 +434,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
     return { c, filled: Object.keys(data[c]?.entries || {}).length, total: related.length, byLevel, size: Object.values(roster || {}).filter(st => classOf(st) === c).length };
   });
   const maxTotal = Math.max(1, ...classStats.map(s => s.total));
+  const currentStats = classStats.find(s => s.c === viewClass);
   const totalFilled = classStats.reduce((sum, s) => sum + s.filled, 0);
   const startedClasses = classStats.filter(s => s.filled).length;
   const printStatus = (classList, overview) => {
@@ -483,23 +485,42 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
       <footer><button type="button" className="kcs-btn" onClick={() => setImp(null)} disabled={busy}>취소</button><button type="button" className="kcs-btn pri" onClick={applyImport} disabled={busy}>{busy ? <Loader2 size={15} className="spin" /> : <Save size={15} />} 넣기</button></footer>
     </div></div>}
     <section className="kcs-head">
-      <div className="t"><b>{year + 1} 반편성 · 분리희망학생</b><small>{canViewAll ? `${ownClass && !canEditAll ? `${ownClass}반 담임(우리 반만 입력) · ` : ""}${GRADE}학년 ${tabs.length}개 반 · 입력 ${startedClasses}개 반 ${totalFilled}명 · 분리 ${pairs.length}건` : `${ownClass}반 담임 · 입력한 학생 ${classStats[0]?.filled || 0}명 · 우리 반 관련 분리 관계 ${scopePairs.length}건`}</small></div>
+      <div className="t">
+        {mode === "edit" ? <>
+          {tabs.length > 1 ? <select value={viewClass} aria-label="분리희망 반 선택" onChange={event => changeClass(Number(event.target.value))}>
+            {classStats.map(s => <option key={s.c} value={s.c}>{GRADE}학년 {s.c}반 · 입력 {s.filled}/{s.size}명</option>)}
+          </select> : <b>{GRADE}학년 {viewClass}반 · {students.length}명</b>}
+          {!loading && !failed && currentStats && <span className="kcs-count">분리희망 {currentStats.total}쌍</span>}
+          {viewClass && !canEdit ? <small>조회 전용</small> : null}
+        </> : <><b>{canViewAll ? `${GRADE}학년 전체` : `${viewClass}반`} · 분리희망</b>
+          {!loading && !failed && <small>{canViewAll ? `입력 ${startedClasses}/${tabs.length}개 반 · ${totalFilled}명` : `입력 ${classStats[0]?.filled || 0}명`}</small>}
+        </>}
+      </div>
       <div className="kcs-seg" role="tablist" aria-label="화면 선택">
         <button type="button" data-kdn-bare role="tab" aria-selected={mode === "edit"} className={mode === "edit" ? "is-on" : ""} onClick={() => setMode("edit")}>학생별 입력</button>
         <button type="button" data-kdn-bare role="tab" aria-selected={mode === "summary"} className={mode === "summary" ? "is-on" : ""} onClick={() => setMode("summary")}>{canViewAll ? "전체 현황" : "우리 반 현황"}</button>
       </div>
       <div className="acts">
-        <button type="button" className="kcs-btn" onClick={() => exportXlsx("class")} disabled={loading || failed || !viewClass}><Download size={15} />{viewClass}반 엑셀</button>
-        {canViewAll && <button type="button" className="kcs-btn" onClick={() => exportXlsx("all")} disabled={loading || failed}><Download size={15} />전체 엑셀(학교 양식)</button>}
-        {canEditAll && <button type="button" className="kcs-btn" onClick={() => importRef.current?.click()} disabled={loading || failed || busy}><Upload size={15} />엑셀로 한 번에 넣기</button>}
+        {canEditAll && <button type="button" className="kcs-btn" onClick={() => importRef.current?.click()} disabled={loading || failed || busy}><Upload size={15} />엑셀로 일괄 입력</button>}
         <input ref={importRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; readImport(f); }} />
-        <button type="button" className="kcs-btn" onClick={() => setPrintOpen(true)} disabled={loading || failed}><Printer size={15} />현황 인쇄·PDF</button>
+        <details ref={exportMenu} className="kcs-exports" onKeyDown={event => {
+          if (event.key === "Escape") {
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary").focus();
+          }
+        }}>
+          <summary className="kcs-btn"><Download size={15}/> 엑셀 · 인쇄 <ChevronDown size={14}/></summary>
+          <div onClick={event => { if (event.target.closest("button")) event.currentTarget.parentElement.open = false; }}>
+            <button type="button" className="kcs-btn" onClick={() => exportXlsx("class")} disabled={loading || failed || !viewClass}><Download size={15} />{viewClass}반 엑셀</button>
+            {canViewAll && <button type="button" className="kcs-btn" onClick={() => exportXlsx("all")} disabled={loading || failed}><Download size={15} />전체 엑셀(학교 양식)</button>}
+            <button type="button" className="kcs-btn" onClick={() => setPrintOpen(true)} disabled={loading || failed}><Printer size={15} />현황 인쇄·PDF</button>
+          </div>
+        </details>
       </div>
     </section>
     {printOpen && <SeparationPrintDialog classes={tabs} defaultClasses={canViewAll ? tabs : [viewClass]} canOverview={canViewAll && tabs.length > 1} onClose={() => setPrintOpen(false)} onPrint={printStatus} />}
 
     {loading ? <LoadState title="학생 분리 자료"/> : failed ? <div className="kcs-empty" role="alert"><b>분리희망 자료를 불러오지 못했어요.</b> 저장된 자료는 그대로예요. <button type="button" className="kcs-btn" onClick={load}>다시 불러오기</button></div> : mode === "edit" ? <>
-      {tabs.length > 1 && <section className="kcs-classbar"><small>반 선택 · 입력 인원 / 전체 인원 · 주황색 숫자는 분리 관계 수</small><div className="kcs-classes" style={{ "--rooms": Math.min(tabs.length,10) }} role="tablist" aria-label="반 선택">{classStats.map(s => <button key={s.c} type="button" data-kdn-bare role="tab" aria-selected={s.c === viewClass} className={s.c === viewClass ? "is-on" : ""} onClick={() => changeClass(s.c)}><span className="top"><b>{s.c}반</b>{s.total > 0 && <em className="rel" title="이 반 학생이 들어간 분리 관계" aria-label={`분리 관계 ${s.total}건`}>{s.total}</em>}</span><span className="prog" aria-hidden="true"><i style={{ width: `${s.size ? Math.min(100, (s.filled / s.size) * 100) : 0}%` }} /></span><span className="sub">{s.filled}/{s.size}명</span></button>)}</div></section>}
       <div className={`kcs-split${sid ? " has-sel" : ""}`}>
         <nav className="kcs-list" aria-label={`${viewClass}반 학생`}>
           <div className="kcs-list-find"><input value={findText} placeholder={`${viewClass}반에서 이름·학번 찾기`} aria-label="학생 찾기" onChange={event => setFindText(event.target.value)} /></div>
@@ -511,9 +532,9 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
         </nav>
         <section className="kcs-pane">
           {!sid ? <div className="kcs-guide">
-            <b><Users size={18} /> 왼쪽 명단에서 학생을 고르세요</b>
-            <ol><li><i>1</i>학생 고르기</li><li><i>2</i>분리할 학생 · 등급 · 사유 입력</li><li><i>3</i>저장</li></ol>
-            <small><span className="kcs-badge t-must">분리 2</span> 이 학생의 분리 대상 수 <span className="kcs-badge rev t-high">지목 1</span> 다른 학생 쪽에서 이 학생을 분리 대상으로 등록한 수 · 색은 가장 강한 등급</small>
+            <div className="kcs-prompt"><UserRoundSearch size={31} aria-hidden="true"/><b>명단에서 학생을 선택하세요</b>
+              <small>이름이나 학번으로 검색할 수 있습니다.</small>
+            </div>
             <LevelScale />
           </div> : <>
             <button type="button" data-kdn-bare className="kcs-back" onClick={() => { if (!confirmLeave()) return; setSid(""); setDraft([]); setDirty(false); }}>← {viewClass}반 명단</button>
@@ -537,7 +558,7 @@ export default function ClassSeparationTool({ grade: GRADE = "2", roster: roster
               </> : <div className="kcs-empty">이 학생을 분리 대상으로 등록한 다른 학생은 없습니다.</div>}
             </div> : <>
             <div className="kcs-sec">
-              <p className="kcs-note">같은 반이 되면 안 되는 학생을 최대 {MAX_TARGETS}명까지 적어 주세요. 등급과 사유를 고른 뒤 저장을 누르면 됩니다.</p>
+              <p className="kcs-note">분리 또는 같은 반 희망 · 최대 {MAX_TARGETS}명</p>
               <div className="kcs-rows">{draft.map((item, index) => <div key={index} className="kcs-row">
                 <span className="i">{index + 1}</span>
                 {canEdit ? <TargetPicker value={item.sid} roster={roster} exclude={[sid, ...draft.map(t => t.sid).filter(Boolean)]} onChange={value => edit(index, { sid: value })} /> : <div className="kcs-chosen pick">{label(item.sid, roster)} <small>{classOf(roster?.[item.sid])}반</small></div>}

@@ -1,0 +1,106 @@
+/* 성적 산출의 단계 이동과 자료 등록. 저장 상태는 다른 단계로 이동해도 표시한다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .teacher-grade-analyzer {
+    --reg-edge:var(--work-edge,#cad9df);
+    --reg-ink:var(--kdn-ink,#183442);
+    --reg-active:var(--work-active,#006956);
+    --reg-warn:#86430e;
+    --reg-amber:#fff3de;
+    --reg-green:#006956;
+    --reg-mint:#e4f4ef;
+    & .teacher-grade-hero .tg-stage-nav {order:4}
+    & .kdn-calc-steps.tg-stage-nav {
+      display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0!important;
+      width:100%!important; border-bottom:1px solid var(--reg-edge)!important;
+      &>button[role=tab] {
+        display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
+        font:inherit;color:var(--kdn-muted,#415d70);font-weight:650;box-shadow:none;
+        font-size:15px!important; min-height:44px!important; border:0!important;
+        padding:7px 3px!important;background:none!important;
+        position:relative;border-radius:0!important;
+        &::before {display:none!important}
+        & span {display:grid;place-items:center;border-radius:50%;width:23px;height:23px;background:var(--kdn-surface-2,#eaf1f3);color:inherit}
+        &.is-active {box-shadow:inset 0 -3px var(--reg-green)!important;color:var(--reg-green)!important}
+        &.is-active span {background:#006956!important;color:white!important}
+        &.is-done span {background:var(--reg-mint);color:var(--reg-green)}
+        &:hover {background:var(--reg-mint)!important}
+      }
+    }
+    & .tg-unpublished, & .tg-register-heading span {
+      padding:4px 8px;border-radius:5px;background:var(--reg-amber);color:var(--reg-warn);
+      display:inline-flex;align-items:center;gap:7px;
+      & svg {flex-shrink:0}
+    }
+    & .tg-register-heading {
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      font-size:14px;color:var(--reg-ink);margin-bottom:16px;
+      & h3 {margin:0;font-size:19px;font-weight:750}
+    }
+    & .tg-register {
+      border:1px solid var(--reg-edge);border-radius:9px;overflow:hidden;
+      font-size:15px;color:var(--reg-ink);line-height:1.55;
+      &>div {
+        display:grid; grid-template-columns:minmax(98px,17%) minmax(0,1fr) minmax(89px,13%) minmax(91px,13%) minmax(126px,18%);
+        &>* {min-width:0;display:flex;align-items:center;justify-content:center;padding:13px 9px;overflow-wrap:anywhere}
+        &>*+* {border-left:1px solid var(--reg-edge)}
+      }
+      & .tg-register-labels {font-size:14px;font-weight:650;background:var(--kdn-surface-2,#f4f7f9)}
+      & .tg-register-row {
+        border-top:1px solid var(--reg-edge);
+        & b {color:var(--reg-green);background:var(--reg-mint)}
+        & strong {font-size:14px;border-radius:5px;padding:3px 8px;background:var(--kdn-surface-2,#eef3f6);white-space:nowrap}
+        & strong.ok {color:var(--reg-green);background:var(--reg-mint)}
+        & strong.wait {color:var(--reg-warn);background:var(--reg-amber)}
+        & button {min-height:38px!important;border-radius:7px!important;padding:6px 12px!important;font-size:14px!important;border:1px solid var(--reg-edge)!important;background:var(--kdn-surface,#fff)!important;color:var(--reg-ink)!important}
+        & button:hover:not(:disabled) {background:var(--reg-mint)!important;color:var(--reg-green)!important}
+        &.is-drag {box-shadow:inset 0 0 0 3px var(--reg-green);background:var(--reg-mint)}
+      }
+    }
+    & .tg-register-planned {margin:12px 0 0;color:var(--reg-ink)}
+    & .tg-register-next {
+      margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:7px 22px;
+      & summary, & button {cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px;font-size:14px;font-weight:650}
+      & summary {color:var(--reg-active);list-style:none}
+      & summary::-webkit-details-marker {display:none}
+      & details[open] {width:100%}
+      & details[open] summary svg {transform:rotate(180deg)}
+      & details ul {margin:6px 0;padding-left:20px;font-size:14px;color:var(--reg-ink);line-height:1.6}
+      & .tg-guide-row {justify-content:flex-start;flex-wrap:wrap;margin:0}
+      & .tg-guide-link {color:var(--reg-active)}
+      &>button {margin-left:auto;background:#006956;color:#fff;border:0;border-radius:7px;padding:8px 14px}
+      &>button:hover {background:#004e40}
+    }
+    @media(max-width:900px) {
+      & .kdn-calc-steps.tg-stage-nav>button[role=tab] {
+        font-size:13px!important;letter-spacing:-.03em;gap:4px!important;
+        & span {width:19px;height:19px;font-size:12px}
+      }
+      & .tg-register-heading {margin-bottom:10px}
+      & .tg-register {
+        & .tg-register-labels {display:none}
+        & .tg-register-row {
+          grid-template-columns:auto minmax(0,1fr) auto;
+          grid-template-areas:"kind count status" "info info action";
+          gap:10px 4px;padding:12px 10px;align-items:center;
+          &:nth-child(2) {border-top:none}
+          &>* {padding:0; border:0;font-size:14px}
+          & b {grid-area:kind;background:none;font-size:16px}
+          & span:nth-child(2) {grid-area:info;justify-content:start}
+          & span:nth-child(3) {grid-area:count;justify-content:start;margin-left:6px}
+          & span:nth-child(4) {grid-area:status;justify-content:end}
+          & div {grid-area:action;justify-content:end}
+          & button {min-height:42px!important;padding-inline:8px!important}
+        }
+      }
+      & .tg-register-next {gap:4px 16px}
+      & .tg-register-next>button {width:100%;justify-content:center;min-height:44px;margin-top:6px}
+    }
+  }
+  html:root[data-kd-ui=dark] body .kdn-app .kdr-page .teacher-grade-analyzer {
+    --reg-warn:#ffdaa7;
+    --reg-active:#a1f0da;
+    --reg-amber:#493628;
+    --reg-green:#a1f0da;
+    --reg-mint:#153e38;
+  }
+}

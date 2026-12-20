@@ -6,7 +6,7 @@ import { getUiMode } from "./uiMode.js";
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
+import { Check, ChevronDown, Settings2, ListChecks, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
@@ -113,13 +113,26 @@ export default function AddLearningPlan(props) {
 
 function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
   const [batch, setBatch] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const teacherRef = useRef(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const key = keyOf(year, sem, grade);
   const { all, saved, stage, flush, loadError, retry } = usePlanStorage(key, showToast);
-  const [subject, setSubject] = useState(subjects.includes(initialSubject) ? initialSubject : subjects[0] || "");
+  const [subject, setSubjectName] = useState(subjects.includes(initialSubject) ? initialSubject : subjects[0] || "");
+  const [addName, setAddName] = useState("");
+  const [unitsOpen, setUnitsOpen] = useState(false);
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (subjects.length && !subjects.includes(subject)) setSubject(subjects[0]); }, [subjects, subject]);
-  useEffect(() => { setBatch(null); setUnitsOpen(false); setAddName(""); }, [subject]);
+  // 새 과목의 첫 렌더부터 이전 과목의 붙여넣기 미리보기가 섞이지 않게 함께 전환한다.
+  const setSubject = React.useCallback(next => {
+    setBatch(null);
+    setUnitsOpen(false);
+    setAddName("");
+    setSubjectName(next);
+  }, []);
+  useEffect(() => { if (subjects.length && !subjects.includes(subject)) setSubject(subjects[0]); }, [subjects, subject, setSubject]);
 
   // 학점에 따라 자동 배정: 과목 자료의 학점으로 시수 · 방법별 시수 · 시수별 줄을 바로 만들어요
   const modeOf = m => (!m || m === "base" ? "mix" : m === "taskEmo" ? "task" : m);
@@ -132,9 +145,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   const teachersAll = s => [...new Set([...allTeachersOf(s), ...teachersOf(s)].map(x => String(x).trim()).filter(Boolean))];
   const freshOf = (s, mode = "mix", fill = true) => { const p0 = freshPlan(s, Number(creditOf(s)) || 4, teachersAll(s).join(", "), mode); const sp = splitFor(p0.credit, mode, shared.emoHours ?? null); const p = { ...p0, split: sp, rows: buildRows(sp) }; return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
   const [allMode, setAllMode] = useState("mix");
-  const [addName, setAddName] = useState("");
   const [allFill, setAllFill] = useState(true);
-  const [unitsOpen, setUnitsOpen] = useState(false);
   const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoWhen2, shared.emoHours]); // eslint-disable-line react-hooks/exhaustive-deps
   const planOf = s => ({ ...freshOf(s), ...(all?.[s] || {}) });
   const [memoOpen, setMemoOpen] = useState(false);
@@ -262,8 +273,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   if (loadError) return <section className="kpa-card kap"><div role="alert">계획을 불러오지 못했습니다. <button type="button" className="kap-b" onClick={retry}>다시 불러오기</button></div></section>;
   if (all == null) return <section className="kpa-card kap"><LoadState title="추가학습 계획"/></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
-  const compact = getUiMode() === "light-new";
-  const Layout = compact ? "details" : React.Fragment;
+  const compact = getUiMode() !== "classic";
   const printPlan = { ...plan, subject, year, sem, grade };
   const names = [...new Set([...teachersAll(subject), ...(plan.teacherPool || []), ...String(plan.teachers || "").split(/[,·、]/)].map(x=>x.trim()).filter(Boolean))];
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
@@ -279,36 +289,109 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
     const start = e.target.closest("tr").rowIndex;
     setBatch(previous => ({ start, paste:text, column:field, version:(previous?.version || 0) + 1 }));
   };
+  const selectSubject = next => {
+    if (next === subject) return;
+    flush();
+    setSubject(next);
+    setSettingsOpen(false);
+    setReviewOpen(false);
+    setFilesOpen(false);
+    setToolsOpen(false);
+    setMemoOpen(false);
+  };
+  const makeButtons = <span className="kap-mk"><select value={allMode} onChange={e => setAllMode(e.target.value)} aria-label="일괄 구성" title="정서적 지원은 학점 상한으로 고정, 나머지 시수를 채우는 방법">{SPLIT_MODES.map(([k, l]) => <option key={k} value={k}>정서+{k === "mix" ? "보충·온라인" : l}</option>)}</select><label className="kap-ck" title="보충과제 주제를 2022 개정 교육과정 단원으로(빈 칸만)"><input type="checkbox" checked={allFill} onChange={e => setAllFill(e.target.checked)} /> 단원 채우기</label><button type="button" data-kdn-bare className="kap-b" onClick={makeAll} disabled={!subjects.length}><Wand2 size={15} /> 전체 과목 일괄 만들기</button></span>;
+  const resetButtons = <div className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></div>;
+  const memoButton = <button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(v => !v)} aria-expanded={memoOpen}><StickyNote size={15} /> 양식 메모 {MEMO_GUIDE.length}</button>;
+  const blankButton = <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>;
+  const combinedButton = <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>;
+  const downloadButton = <button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>;
+  const saveStatus = <span className="kap-save" role="status" data-state={saved}>{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" && plan.updatedAt ? "저장됨" : saved === "error" ? "저장 실패 · 다시 저장하세요" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span>;
+  const saveButton = <button type="button" data-kdn-bare className={`kap-b kap-save-b${saved === "dirty" ? " is-dirty" : ""}`} onClick={saveNow} disabled={!subject || saved === "saving"}>{saved === "saving" ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {saved === "saving" ? "저장 중" : <>{compact && subject && <span className="kap-mobile-name">{subject} 계획서 </span>}저장</>}</button>;
+  const previewButton = <button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button>;
+  const batchButton = <button type="button" data-kdn-bare className="kap-mini kap-batch-open" aria-expanded={!!batch} onClick={()=>setBatch(batch ? null : {})}>차시 일괄 입력</button>;
+  const unitButtons = plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>;
+  const unitEditor = unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject, { year, grade }).length ? `${Number(year) - Number(grade) + 1 < 2025 ? "2015" : "2022"} 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장).` : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>;
+  const noTopic = plan.rows.flatMap((r, i) => r.method !== "emo" && !String(r.topic || "").trim() ? [i] : []);
+  const noLink = plan.rows.flatMap((r, i) => r.method === "online" && !isContentLink(r.link) ? [i] : []);
+  const showTeacher = () => {
+    setSettingsOpen(true);
+    requestAnimationFrame(() => {
+      teacherRef.current?.focus();
+      teacherRef.current?.scrollIntoView({ block:"center", inline:"nearest" });
+    });
+  };
+  const report = issues.length > 0 && (() => {
+      const other = issues.filter(t => !t.startsWith("학습 내용") && !t.startsWith("온라인 콘텐츠 링크"));
+      const jump = (i, what) => document.getElementById(`kap-${what}-${i}`)?.focus();
+      return <div className="kap-check" role="status"><b className="hd">점검 {issues.length}</b>
+        {other.map(t => <div key={t} className="row">{compact && t.startsWith("담당교사") ? <button type="button" data-kdn-bare className="kap-b" onClick={showTeacher}>담당교사 입력</button> : <span className="tag">확인</span>}<span className="tx">{t}</span></div>)}
+        {noTopic.length > 0 && <div className="row"><span className="tag">학습 내용</span><span className="chips">{noTopic.map(i => <button key={i} type="button" aria-label={`${i+1}차시 학습 내용 입력`} data-kdn-bare onClick={() => jump(i, "topic")}>{i + 1}시수</button>)}</span></div>}
+        {noLink.length > 0 && <div className="row"><span className="tag">콘텐츠 링크</span><span className="chips">http:// 또는 https://로 시작하는 주소를 확인해 주세요. {noLink.map(i => <button key={i} type="button" aria-label={`${i+1}차시 콘텐츠 링크 입력`} data-kdn-bare onClick={() => jump(i, "link")}>{i + 1}시수</button>)}</span></div>}
+      </div>; })();
+  const reviewNames = [
+    !String(subject || "").trim() && "과목명",
+    !String(plan.teachers || "").trim() && "담당교사",
+    noTopic.length && "학습 내용",
+    noLink.length && "콘텐츠 링크",
+  ].filter(Boolean);
+  if (issues.length > reviewNames.length) reviewNames.push("운영 설정");
   return <section className="kpa-card kap"><style>{CSS}</style>
     <MinimumPrint>{()=><PlanPages plan={printPlan}/>}</MinimumPrint>
     <aside className="kap-side" aria-label="과목">
-      <div className="hd"><b>과목</b><span>다 적음 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
+      <div className="hd"><b>과목</b><span>완료 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
-      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => { if (x !== subject) {flush(); setSubject(x);} }}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수</small></button></li>; })}</ul>
+      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수</small></button></li>; })}</ul>
         : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
+      {compact && <button type="button" className="kap-tools-toggle" data-kdn-bare onClick={()=>setToolsOpen(v=>!v)} aria-expanded={toolsOpen}>전체 과목 작업 <ChevronDown size={14}/></button>}
+      {compact && blankButton}
       {compact && <div className="ln-plan-check">
-        <strong>계획서 점검 <em>{issues.length ? "확인 "+issues.length+"건" : "통과"}</em></strong>
         <span>운영 시수 <b>{sum} / {total}</b></span>
         <span>운영일 입력 <b>{plan.rows.filter(r=>r.date).length} / {plan.rows.length}</b></span>
         <span>차시별 담당 <b>{plan.rows.filter(r=>r.teacher).length} / {plan.rows.length}</b></span>
-        <small>차시별 날짜와 담당 교사는 선택 사항입니다.</small>
       </div>}
-      <div className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></div>
+      {!compact && resetButtons}
     </aside>
     <div className="kap-main">
-    <div className="kap-title"><b>{subject || "과목"}</b><span className="kap-save" role="status" data-state={saved}>{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" && plan.updatedAt ? "저장됨" : saved === "error" ? "저장 실패 · 다시 저장하세요" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span><span className="sp" /><button type="button" data-kdn-bare className={`kap-b kap-save-b${saved === "dirty" ? " is-dirty" : ""}`} onClick={saveNow} disabled={!subject || saved === "saving"}>{saved === "saving" ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {saved === "saving" ? "저장 중" : "저장"}</button><button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button><button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button></div>
+    {compact ? <>
+      <div className="kap-title">
+        <b className="kap-current">{subject || "과목"}</b>
+        {subjects.length > 0
+          ? <select className="kap-choose" aria-label="계획서 과목" value={subject} onChange={e=>selectSubject(e.target.value)}>
+            {subjects.map(x=><option key={x} value={x}>{x} · {hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수{done(x)?" · 완료":""}</option>)}
+          </select>
+          : <input className="kap-choose" value={subject} placeholder="과목명" onChange={e=>setSubject(e.target.value)} aria-label="과목명" />}
+        <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>
+        <span className="sp" />
+        <button type="button" data-kdn-bare className="kap-b kap-settings" title="운영 설정" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)} aria-label="운영 설정"><Settings2 size={15}/><span>운영 설정</span></button>
+        {batchButton}
+        <button type="button" data-kdn-bare className="kap-b kap-files-toggle" title="한글 파일 · 빈 양식 · 양식 메모" aria-expanded={filesOpen} onClick={()=>{setFilesOpen(v=>!v);setMemoOpen(false);}}><Download size={15}/>한글<ChevronDown size={14}/></button>
+        <button type="button" className="kap-b kap-tools-mobile" data-kdn-bare aria-label="전체 과목 작업" title="전체 과목 작업" onClick={()=>setToolsOpen(v=>!v)} aria-expanded={toolsOpen}><Files size={15}/></button>
+        <div className="kap-primary">{saveStatus}{previewButton}{saveButton}</div>
+      </div>
+      {filesOpen && <div className="kap-bar">{downloadButton}{combinedButton}{blankButton}{memoButton}</div>}
+      {toolsOpen && <div className="kap-bar kap-bulk-tools"><b>전체 과목 작업</b>{makeButtons}{resetButtons}</div>}
+      {issues.length ? <>
+        <button type="button" data-kdn-bare className="kap-review" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>
+          <b><ListChecks size={16}/>점검 {issues.length}건</b>
+          <span>{reviewNames.join(" · ")}</span>
+          <strong>점검 항목 보기</strong><ChevronDown size={15}/>
+        </button>
+        {reviewOpen && report}
+      </> : <div className="kap-review pass" role="status"><b><Check size={16}/>계획서 점검 통과</b></div>}
+    </> : <>
+    <div className="kap-title"><b>{subject || "과목"}</b>{saveStatus}<span className="sp" />{saveButton}{previewButton}{downloadButton}</div>
     <div className="kap-bar">
-      <span className="kap-mk"><select value={allMode} onChange={e => setAllMode(e.target.value)} aria-label="일괄 구성" title="정서적 지원은 학점 상한으로 고정, 나머지 시수를 채우는 방법">{SPLIT_MODES.map(([k, l]) => <option key={k} value={k}>정서+{k === "mix" ? "보충·온라인" : l}</option>)}</select><label className="kap-ck" title="보충과제 주제를 2022 개정 교육과정 단원으로(빈 칸만)"><input type="checkbox" checked={allFill} onChange={e => setAllFill(e.target.checked)} /> 단원 채우기</label><button type="button" data-kdn-bare className="kap-b" onClick={makeAll} disabled={!subjects.length}><Wand2 size={15} /> 전체 과목 일괄 만들기</button></span>
-      <button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(v => !v)} aria-expanded={memoOpen}><StickyNote size={15} /> 양식 메모 {MEMO_GUIDE.length}</button>
-      <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>
+      {makeButtons}
+      {memoButton}
+      {blankButton}
       <span className="sp" />
-      <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>
+      {combinedButton}
     </div>
+    </>}
     {preview && <PlanPreview plan={printPlan} onClose={() => setPreview(false)} onDownload={download} />}
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
-    <Layout>
-    {compact && <summary className="ln-plan-summary">운영 설정 · {credit}학점 · {sum}/{total}시수 · {plan.teachers || "담당 교사 지정"}</summary>}
+    {(!compact || settingsOpen) && <>
     <h4 className="kap-h">1. 운영 개요</h4>
     <div className="kap-tw"><table className="kap-t">
       <thead><tr><th>과목명</th><th>학년</th><th>학점 수</th><th className="r">추가학습 시수</th><th>예방지도 인정</th><th>정서 지원 인정</th><th>이수 기준</th><th>담당교사</th></tr></thead>
@@ -316,7 +399,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
         <td><b>{plan.subject || "-"}</b></td><td>{grade}</td>
         <td><span className="kap-seg" role="group" aria-label="학점 수">{[4, 3, 2, 1].map(c => <button key={c} type="button" data-kdn-bare aria-pressed={credit === c} onClick={() => setCredit(c)}>{c}</button>)}</span></td>
         <td className="r num">{CREDIT_TABLE[credit][0]}</td><td className="num">{CREDIT_TABLE[credit][1]}</td><td className="num">{CREDIT_TABLE[credit][2]}</td><td className="num">{CREDIT_TABLE[credit][3]}</td>
-        <td><input className="kap-in w-t" value={plan.teachers || ""} placeholder="담당교사 모두" onChange={e => edit({ teachers: e.target.value })} aria-label="담당교사" title="과목 대표 교사 1인이 작성하고, 담당교사 성명은 모두 적어요(대상 학생 유무와 관계없이)" /></td>
+        <td><input ref={teacherRef} className="kap-in w-t" value={plan.teachers || ""} placeholder="담당교사 모두" onChange={e => edit({ teachers: e.target.value })} aria-label="담당교사" title="과목 대표 교사 1인이 작성하고, 담당교사 성명은 모두 적어요(대상 학생 유무와 관계없이)" /></td>
       </tr></tbody>
     </table></div>
     {(() => { // 담당교사 확인: 그 과목을 맡은 모든 반 선생님(홈페이지 계정) + 대상 학생 선생님. 누르면 넣고 빼요
@@ -344,11 +427,9 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
       </tbody>
     </table></div>
 
-    </Layout>
-    <h4 className="kap-h">{compact?"추가학습 내용":"3. 추가학습 내용"}
-      <button type="button" data-kdn-bare className="kap-mini kap-batch-open" aria-expanded={!!batch} onClick={()=>setBatch(batch ? null : {})}>차시 일괄 입력</button>
-      {plan.rows.some(r => r.method === "task") && <><button type="button" data-kdn-bare className="kap-mini is-strong" onClick={fillUnits} title="단원 목록으로 보충과제 주제를 차례로 채워요(빈 칸만, 다 적혀 있으면 물어봐요)"><Wand2 size={13} /> 단원으로 보충과제 채우기</button><button type="button" data-kdn-bare className="kap-mini" onClick={() => setUnitsOpen(v => !v)} aria-expanded={unitsOpen}>단원 목록 {unitList.length}</button></>}</h4>
-    {unitsOpen && <div className="kap-units"><textarea rows={Math.min(8, Math.max(3, unitList.length + 1))} value={unitsText} onChange={e => edit({ units: e.target.value })} placeholder={"한 줄에 단원 하나\n예) 함수의 극한과 연속\n미분\n적분"} aria-label="단원 목록" /><small>{builtInUnits(subject, { year, grade }).length ? `${Number(year) - Number(grade) + 1 < 2025 ? "2015" : "2022"} 개정 교육과정 영역·성취기준으로 넣어 두었어요. 학교 교과서 단원과 다르면 고쳐 쓰세요(과목마다 저장).` : "이 과목은 단원 목록이 없어요. 교과서 대단원을 한 줄에 하나씩 적으면 과목마다 저장돼요."}</small></div>}
+    </>}
+    {!compact && <h4 className="kap-h">3. 추가학습 내용 {batchButton}{unitButtons}</h4>}
+    {!compact && unitEditor}
     {batch && <PlanBatch key={subject + "|" + (batch.version || 0)} rows={plan.rows} initial={batch} onClose={()=>setBatch(null)} onApply={rows=>{
       setBatch(null);
       save({ ...plan, rows }, true);
@@ -359,7 +440,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
         <td className="num">{i + 1}</td>
         <td><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>
-        <td><span className="kap-tag">{ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
+        <td><span className="kap-tag">{compact && row.method==="emo" ? "정서적 지원 · 공통" : ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
           : <textarea rows={2} className="kap-in kap-topic" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
         <td>{row.method === "online" ? <input className="kap-in mono" value={row.link || ""} placeholder="https://" aria-invalid={!isContentLink(row.link)} id={`kap-link-${i}`} onChange={e => setRow(i, { link: e.target.value })} aria-label={`${i + 1}시수 콘텐츠 링크`} title="EBSi 최소 성취수준 보장지도 콘텐츠. 없는 과목은 20분 이상 콘텐츠 링크(학관위 심의 후 활용)" /> : <span className="kap-na">-</span>}</td>
@@ -367,14 +448,11 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
       </tr>)}</tbody>
     </table></div>
 
-    {issues.length > 0 && (() => { const noTopic = plan.rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i : -1)).filter(i => i >= 0); const noLink = plan.rows.map((r, i) => (r.method === "online" && !isContentLink(r.link) ? i : -1)).filter(i => i >= 0);
-      const other = issues.filter(t => !t.startsWith("학습 내용") && !t.startsWith("온라인 콘텐츠 링크"));
-      const jump = (i, what) => document.getElementById(`kap-${what}-${i}`)?.focus();
-      return <div className="kap-check" role="status"><b className="hd">점검 {issues.length}</b>
-        {other.map(t => <div key={t} className="row"><span className="tag">확인</span><span className="tx">{t}</span></div>)}
-        {noTopic.length > 0 && <div className="row"><span className="tag">학습 내용</span><span className="chips">{noTopic.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "topic")}>{i + 1}시수</button>)}</span></div>}
-        {noLink.length > 0 && <div className="row"><span className="tag">콘텐츠 링크</span><span className="chips">http:// 또는 https://로 시작하는 주소를 확인해 주세요. {noLink.map(i => <button key={i} type="button" data-kdn-bare onClick={() => jump(i, "link")}>{i + 1}시수</button>)}</span></div>}
-      </div>; })()}
+    {compact ? <div className="kap-session-foot">
+      <span>차시별 날짜와 담당 교사는 선택 사항입니다.</span>
+      {unitButtons}
+    </div> : report}
+    {compact && unitEditor}
     </div>
   </section>;
 }

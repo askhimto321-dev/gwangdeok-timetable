@@ -1,0 +1,155 @@
+/* 단계 이동은 숫자와 밑줄, 작업 선택은 버튼으로 구분한다. */
+.kdn-app {
+  --flow-ink:var(--kdn-ink,#152f3b);
+  --flow-muted:var(--kdn-muted,#536974);
+  --flow-active:var(--work-active,#006855);
+  --flow-line:var(--kdn-line,#d2dfe3);
+  --flow-paper:var(--kdn-surface,#fff);
+  --flow-soft:var(--work-selected,#e7f5f0);
+  --flow-warn:#8b4709;
+  --flow-pale:#fff3de;
+}
+html[data-kd-ui="dark"] .kdn-app {
+  --flow-warn:#ffc987;--flow-pale:#493420;
+}
+.kd-admin-desk,.kd-import-layout {
+  display:grid;grid-template-columns:minmax(0,1.82fr) minmax(290px,1fr);
+  gap:18px;align-items:start;line-height:1.5;color:var(--flow-ink);
+}
+.kd-admin-desk>div,.kd-import-layout>aside {display:grid;gap:16px;min-width:0}
+.kd-admin-desk section,.kd-import-layout section {
+  background:var(--flow-paper);border:1px solid var(--flow-line);border-radius:12px;
+  padding:22px 24px;min-width:0;overflow-wrap:anywhere;
+}
+.kd-admin-desk h2,.kd-import-layout h3 {
+  font-size:18px;line-height:1.45;letter-spacing:-.025em;margin:0 0 14px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+}
+.kd-admin-desk h2 strong {color:var(--flow-warn)}
+.kd-admin-desk h2 small {margin-left:auto}
+.kd-admin-desk small,.kd-import-layout :is(p,small) {display:block;font-size:14px;color:var(--flow-muted);font-weight:500;line-height:1.55}
+.kd-admin-desk button,.kd-upload-work button[data-kdn-bare],.kd-month-actions button {
+  font:inherit;font-size:15px;color:inherit;background:transparent;cursor:pointer;
+  border:none;text-align:left;letter-spacing:inherit;
+}
+.kd-admin-desk section>button,.kd-import-layout aside button[data-kdn-bare] {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  border-top:1px solid var(--flow-line);padding:14px 0;border-radius:0;min-height:44px;
+}
+.kd-admin-desk button>b,.kd-import-layout aside button[data-kdn-bare] {font-weight:700;color:var(--flow-active)}
+.kd-admin-desk button>b {flex-shrink:0;display:flex;align-items:center;gap:8px}
+.kd-admin-desk section>.kd-action-row {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;padding-block:23px;gap:16px;
+}
+.kd-action-row>svg {background:var(--flow-pale);color:var(--flow-warn);padding:11px;box-sizing:content-box;border-radius:10px}
+.kd-action-row span>b {font-size:17px}
+.kd-action-row small {margin-top:5px}
+.kd-action-row strong,.kd-month-actions button {
+  font-size:14px;display:flex;gap:8px;align-items:center;color:var(--flow-active);
+  border-radius:7px;border:1px solid var(--flow-line);background:var(--flow-soft);padding:10px 14px;font-weight:700;
+}
+.kd-admin-desk button:hover span,.kd-import-layout aside button:hover,.kd-admin-desk button:focus-visible span {text-decoration:underline;text-underline-offset:4px}
+.kd-month-actions {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;grid-column:1/-1;
+}
+.kd-month-actions strong {font-size:18px;margin-right:auto}
+.kd-month-actions button:first-of-type {color:white;background:#006956}
+.kd-upload-work {min-width:0;line-height:1.5;color:var(--flow-ink)}
+.kd-upload-work nav {display:flex;gap:8px 22px;align-items:stretch;flex-wrap:wrap;border-bottom:1px solid var(--flow-line);margin:0 0 15px}
+.kd-upload-work nav button[data-kdn-bare] {padding:9px 4px 12px;min-height:43px;border-radius:0;font-weight:600;font-size:15px;color:var(--flow-muted)}
+.kd-upload-work nav button[aria-pressed=true] {color:var(--flow-active);font-weight:bold;box-shadow:inset 0 -3px var(--flow-active)}
+.kd-upload-work nav button:hover {color:var(--flow-active);background:var(--flow-soft)}
+.kd-import-layout {margin-bottom:16px;grid-template-columns:minmax(0,2.2fr) minmax(280px,1fr)}
+.kd-import-layout section>label {justify-content:flex-start!important;font-size:14px!important}
+.kd-import-layout section>label select {max-width:100%}
+.kd-import-layout summary {padding-block:14px;font-size:15px;border-top:1px solid var(--flow-line);font-weight:650;cursor:pointer}
+.kd-import-layout details p {margin:0 0 8px}
+.kd-import-files {
+  display:flex;gap:10px;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:clamp(28px,6vh,68px) 12px;background:var(--flow-soft);border:1.5px dashed var(--flow-active);border-radius:10px;margin:20px 0 14px;
+}
+.kd-import-files>svg {color:var(--flow-active)}
+.kd-import-files>b {font-size:17px}
+.kd-import-files button {margin-top:10px;min-height:42px}
+.kd-import-scope {display:flex;align-items:flex-start;gap:10px;background:var(--flow-pale);color:var(--flow-warn);font-size:14px;padding:14px;border-radius:8px}
+.kd-import-scope svg {flex-shrink:0;margin-top:2px}
+@media(max-width:1060px) {
+  .kd-admin-desk,.kd-import-layout {grid-template-columns:minmax(0,1fr);gap:12px}
+  .kd-admin-desk section,.kd-import-layout section {padding:16px}
+}
+@media(max-width:620px) {
+  .kd-admin-desk section>.kd-action-row {grid-template-columns:minmax(0,1fr) auto;gap:6px;padding-block:16px}
+  .kd-action-row>svg {display:none}
+  .kd-action-row strong {padding:10px 8px;gap:3px}
+  .kd-action-row span>b {font-size:15px}
+  .kd-admin-desk h2 small {font-size:13px}
+  .kd-month-actions {gap:6px}
+  .kd-month-actions button {padding:10px 8px}
+  .kd-month-actions strong {font-size:15px}
+  .kd-upload-work nav {gap:2px 8px}
+  .kd-upload-work nav button[data-kdn-bare] {font-size:14px;padding-inline:2px}
+}
+@media screen {
+  html:root body .kdn-app[data-kd-sec] .kdr-page .kd-progress-nav.kdn-search-steps[role=tablist] {
+    display:flex!important;gap:0!important;flex-wrap:nowrap;align-items:stretch;min-width:0;
+    border:0!important;border-bottom:1px solid var(--flow-line)!important;
+    border-radius:0!important;background:transparent!important;padding:0!important;
+    & >button[role=tab] {
+      flex:1 1 0;display:flex!important;gap:9px!important;align-items:center;justify-content:center;min-width:0;
+      min-height:48px!important;padding:8px 6px!important;line-height:1.35;position:relative;
+      border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+      color:var(--flow-muted)!important;font-size:15px!important;font-weight:650;white-space:normal!important;word-break:keep-all;
+    }
+    & >button>b {font-size:15px!important;color:inherit!important;font-weight:inherit}
+    & >button>small {font-size:13px!important;color:var(--flow-active)!important}
+    & >button:not(:disabled):hover {background:var(--flow-soft)!important;color:var(--flow-active)!important}
+    & >button:focus-visible {outline:2px solid var(--flow-active)!important;outline-offset:-3px}
+    & >button>span {
+      display:grid!important;place-items:center;flex-shrink:0;border-radius:50%;width:24px!important;height:24px!important;
+      font-size:13px!important;font-weight:bold;background:var(--kdn-surface-2,#e8eef1)!important;color:var(--flow-muted)!important;
+    }
+    & >button[role=tab].is-active {
+      color:var(--flow-active)!important;box-shadow:inset 0 -3px var(--flow-active)!important;font-weight:800!important;
+    }
+    & >button.is-active>span {background:var(--flow-active)!important;color:var(--kdn-accent-ink,#fff)!important}
+    & >button>b {color:inherit!important}
+    @media(max-width:760px) {
+      & >button[role=tab] {flex-direction:column;gap:5px!important;font-size:13px!important;text-align:center!important;padding:7px 2px 10px!important}
+      & >button>b {font-size:13px!important}
+      & >button>small {display:none!important}
+    }
+  }
+  html[data-kd-theme="light-new"] .kdn-app .kd-progress-nav {--kdn-accent-ink:#fff}
+}
+@media screen and (max-width:760px) {
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page:has(>.ln-work-menu)>.kdn-admin-layout>.kdn-admin-nav {display:none!important}
+  html[data-kd-theme="light-new"] .kdn-app .kdr-page:has(.kdn-admin-layout)>.ln-work-menu {margin-bottom:10px}
+  .kd-import-layout>section {display:flex;flex-direction:column}
+  .kd-import-layout section>label {margin:0 0 12px!important}
+  .kd-import-scope {order:1;padding:10px;gap:7px}
+  .kd-import-files {order:2;margin:12px 0 0;padding:16px 10px;gap:5px}
+  .kd-import-files>b {font-size:15px}
+  .kd-import-files>svg {display:none}
+  .kd-upload-work nav {gap:0;justify-content:space-between}
+  .kd-upload-work nav button[data-kdn-bare] {font-size:13px;padding-inline:2px}
+  .kd-upload-work nav button {white-space:nowrap}
+}
+
+/* 파일 상태 표시는 상단의 이동 가능한 업무 탭보다 작게 두고 별도 번호를 쓰지 않는다. */
+.kd-file-progress {
+  display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0;
+  color:var(--flow-muted);font-size:14px;line-height:1.45;
+  & >span+span::before {content:"›";margin-right:10px;color:var(--flow-muted);font-weight:400}
+  & .is-active {color:var(--flow-active);font-weight:800}
+  & .is-done b {color:var(--flow-active)}
+  @media(max-width:480px) {
+    font-size:13px;gap:6px;
+    & >span+span::before {margin-right:6px}
+  }
+}
+.kd-file-rules,.kd-file-limit {
+  max-width:540px;margin:8px auto;color:var(--kdn-muted,#52636d);font-size:14px;line-height:1.65;word-break:keep-all;
+}
+.kd-file-rules {
+  & summary {cursor:pointer;color:var(--kdn-accent-text,#006855);font-weight:700;padding:5px}
+  & >div {text-align:left;margin:5px 0}
+}

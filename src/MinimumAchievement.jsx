@@ -1,3 +1,4 @@
+import "./minimumFlow.css";
 import LoadState from "./LoadState.jsx";
 import { minimumSummary, groupMinimumRows, bulkAttendanceChanges } from "./minimumReview.js";
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
@@ -171,6 +172,9 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const [view, setView] = useState("prevent");
   const openPrevention = target => {setRoute({target});setPanelMode("prevent");};
   const [panelMode,setPanelMode]=useState("prevent");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const planVisible = compact && panelMode === "prevent" && view === "plan";
+  useEffect(() => { setMenuOpen(false); }, [planVisible, grade]);
   const [dataSubjectFilter,setDataSubjectFilter]=useState("all");
   const [dataClassFilter,setDataClassFilter]=useState("all");
   useEffect(()=>setAttendanceDraft(db.minimumAchievementAttendance||{}),[db.minimumAchievementAttendance]);
@@ -304,13 +308,15 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     if(ok!==false){setAttendanceDraft(next);showToast?.("선택 조건의 출결 확인 데이터를 초기화했습니다.","success")};
   };
 
-  return <div className="minimum-achievement minimum-dashboard-print-area" style={ui.root}>
+  return <div className="minimum-achievement minimum-dashboard-print-area" data-plan={planVisible || undefined} style={ui.root}>
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
       <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:compact&&view==="matrix"?"과목별 현황":compact&&view==="plan"?"추가학습 계획서":"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>{panelMode === "prevent" && view === "plan" ? "과목별 차시와 담당 교사를 입력하고 계획서를 한글 파일로 받습니다."
         : panelMode === "data" ? "과목별 성적과 출결 자료를 확인하고 관리합니다."
         : "학급별·과목별 주의 대상과 미도달 학생을 확인합니다."}</p></div>
-      <div className="minimum-hero-actions" style={ui.heroActions}><button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button>{panelMode==="status"&&(!isNewUi()||minPage==="detail")&&<button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button>}</div>
+      <div className="minimum-hero-actions" style={ui.heroActions}>
+        {planVisible && <button type="button" className="minimum-switch" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}>{grade}학년 · 메뉴 <ChevronDown size={14}/></button>}
+        <button type="button" className="no-minimum-dashboard-print" style={ui.printButton} onClick={printDashboard}><Printer size={15}/>인쇄·PDF</button>{panelMode==="status"&&(!isNewUi()||minPage==="detail")&&<button type="button" className="no-minimum-dashboard-print" style={{...ui.saveButton,...((!canManageAttendance||saving)?ui.saveButtonDisabled:{})}} disabled={!canManageAttendance||saving} onClick={saveAttendance}><Save size={15}/>{saving?"저장 중":"출결 확인 저장"}</button>}</div>
     </header>
     {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[
       {label:"최소성취수준",items:[
@@ -322,7 +328,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
       ]},
       {label:"바로가기",items:[onOpenGradeCalc&&{key:"calc",label:"성적 산출",external:"선생님 ZONE",icon:<FileSpreadsheet size={18}/>,onClick:onOpenGradeCalc}]},
     ]} footer={gradeTabs.length>1?<div className="kdr-scope"><span className="kdr-h">보는 학년</span><div className="kdr-sel"><select aria-label="보는 학년" value={String(grade)} onChange={event=>setGrade?.(event.target.value)}>{gradeTabs.map(value=><option key={value} value={value}>{value}학년</option>)}</select></div></div>:null}/>}
-    <div className="no-minimum-dashboard-print minimum-module-toolbar" style={ui.moduleToolbar}>
+    <div className="no-minimum-dashboard-print minimum-module-toolbar" data-expanded={menuOpen} style={ui.moduleToolbar}>
       <div style={ui.moduleTabs}><button type="button" onClick={()=>compact?openPrevention("summary"):setPanelMode("prevent")} style={{...ui.moduleTab,...(panelMode==="prevent"?ui.moduleTabActive:{})}}><CalendarCheck size={14}/> 출결·예방지도</button><button type="button" onClick={()=>setPanelMode("status")} style={{...ui.moduleTab,...(panelMode==="status"?ui.moduleTabActive:{})}}><ShieldCheck size={14}/> 현황 확인</button><button type="button" onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>{onOpenGradeCalc&&<button type="button" className="minimum-open-gradecalc" title="선생님 ZONE 성적 산출로 이동" onClick={onOpenGradeCalc} style={{...ui.moduleTab,marginLeft:6}}><FileSpreadsheet size={14}/> 성적 산출 ↗</button>}</div>
       <div style={ui.gradeTabs}><span>학년</span>{gradeTabs.map(value=><button key={value} type="button" onClick={()=>setGrade?.(value)} style={{...ui.gradeTab,...(String(grade)===value?ui.gradeTabActive:{})}}>{value}학년</button>)}</div>
     </div>

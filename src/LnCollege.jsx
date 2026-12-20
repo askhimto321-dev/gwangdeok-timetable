@@ -214,7 +214,7 @@ export function CollegeMajor({university,department,region,fields=[],tracks=[],g
         : <button type="button" data-back onClick={onBack}><ArrowLeft size={14} aria-hidden="true"/>{caption} 목록</button>}
       {onMore && <button type="button" onClick={onMore}>전체 전형·근거</button>}
       {inline && children}
-      <SheetButton source={paper} title="모집단위 상세" subtitle={round || "대학·전형 상담 자료"}>상세 인쇄·PDF</SheetButton>
+      <SheetButton source={paper} title="모집단위 상세" subtitle={round || "대학·전형 상담 자료"}>이 모집단위 인쇄·PDF</SheetButton>
     </div>
     <article className="ln-major" tabIndex={-1} ref={paper}>
       <div className={inline?"ln-major-title ln-on-paper":"ln-major-title"}>

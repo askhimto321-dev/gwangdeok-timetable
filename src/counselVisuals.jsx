@@ -2,7 +2,7 @@
 // 값은 Grades.jsx가 이미 계산한 상담용 학생 정보(susiNaviStudent)와 지원 구성 저장소를 그대로 씁니다.
 import React from "react";
 import { getUiMode } from "./uiMode.js";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { loadSupportPlan, subscribeSupportPlanChanges } from "./supportPlanStore.js";
 
 const PLAN_LIMIT = 6;
@@ -66,7 +66,7 @@ export function CounselStudentSummary(props) {
 }
 
 // 시안 B: 진한 리포트 머리 + 9등급 눈금 위 학생 위치 + 아래 한 줄 지표. 색은 uiMode.js의 .kdn-sumb 규칙이 정합니다.
-function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade, compact = false }) {
+function CounselSummaryReport({ student, canSwitchStudent, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade, compact = false }) {
   const collapsible = compact || getUiMode() === "light-new";
   const [expanded, setExpanded] = React.useState(false);
   const groups = student.grade5ByGroup || {};
@@ -83,7 +83,13 @@ function CounselSummaryReport({ student, identity, favoriteCount = 0, planCount,
   return (
     <section className="kdn-sumb" aria-label="학생 요약" data-compact={collapsible && !expanded || undefined}>
       {collapsible && <div className="ln-summary-line no-print">
-        <b>{student.name || "이름 미등록"} <span>{student.sid}</span></b>
+        <b>{student.name || "이름 미등록"} <span>{student.sid}</span>
+          {canSwitchStudent && <button type="button" data-kdn-bare className="ac-switch" onClick={()=>{
+            const input=document.getElementById("kdn-student-search");
+            input?.focus();
+            input?.select();
+          }}><Search size={14}/>학생 변경</button>}
+        </b>
         <span>전교과 <strong>{fmt(total)}</strong> <small>{isFiveScale ? "5등급제" : "9등급제"}</small></span>
         {isFiveScale && <span title={methodText}>9등급 환산 <strong>{ok(grade9) ? fmt(grade9) : "–"}</strong></span>}
         <span className="ln-extra">3합 <strong>{mock?.sum3 ?? "–"}</strong></span>

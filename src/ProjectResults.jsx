@@ -14,7 +14,7 @@ const approved = p => p.status === "approved";
 const lower = str => String(str || "").replace(/\s/g,"").toLowerCase();
 const count = (list,check) => list.filter(check).length;
 const typeCount = (list,type) => count(list,p=>p.type===type);
-const pageSize = 15;
+const pageSize = 9;
 
 // CSV에서 셀 구분 문자가 열을 나누거나 첫 문자가 수식으로 해석되지 않도록 한다.
 function csvCell(value) {
@@ -214,36 +214,44 @@ export default function ProjectResults({data,onOpen,onDocument}) {
       ...rows.flatMap(r=>r.done.flatMap(p=>sessions(p,r.id).map(s=>[r.id,r.name,typeLabels[p.type],p.title,p.teacherName,s.date,s.start,s.end,s.place,s.content,
         s.absent?"결석":"참석",s.absent?0:slotMinutes(s),s.credit,r.mismatch?"확인 필요":"일치",memberRole(p,{sid:r.id})])))]);
   }
-  return <section ref={panel} className="vp-card vpr" data-compact={compact} aria-label="프로젝트 결과 확인">
-    <div className="vp-head">
-      <div role="group" aria-label="결과 보기" className="vpr-tabs"><h3>학년도 집계</h3>{views.map(([key,label])=>
-        <button type="button" data-kdn-bare key={key} className="vp-btn" aria-pressed={view===key} onClick={()=>select(key)}>
-          {key==="students"?<GraduationCap size={17}/>:key==="review"?<ClipboardCheck size={17}/>:<Users size={17}/>}{label}{key==="review" && pending>0 ? " "+pending : ""}
-        </button>)}</div>
-      <div className="vp-actions">
+  const exportMenu = <details className="vpr-export" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false;}}
+        onKeyDown={e=>{if(e.key==="Escape"){e.currentTarget.open=false;e.currentTarget.querySelector("summary").focus();}}}>
+        <summary className="vp-btn small" aria-label="CSV 내보내기"><Download size={15}/>{compact?"CSV":"CSV 내보내기"}<ChevronDown size={14}/></summary>
+        <div onClick={e=>{if(e.target.closest("button"))e.currentTarget.parentElement.open=false;}}>
         {students && <button type="button" data-kdn-bare className="vp-btn small" disabled={!rows.some(r=>r.done.length)} onClick={downloadDetails}><Download size={15}/>활동별 CSV</button>}
         <button type="button" data-kdn-bare className="vp-btn small" disabled={!rows.length} onClick={download}><Download size={15}/>집계 CSV</button>
-      </div>
+        </div>
+      </details>;
+  return <section ref={panel} className="vp-card vpr" data-compact={compact} aria-label="프로젝트 결과 확인">
+    <div className="vp-head">
+      <div role="group" aria-label="결과 보기" className="vpr-tabs">{views.map(([key,label])=>
+        <button type="button" data-kdn-bare key={key} className="vp-btn" aria-pressed={view===key} onClick={()=>select(key)}>
+          {key==="students"?<GraduationCap size={17}/>:key==="review"?<ClipboardCheck size={17}/>:<Users size={17}/>}{label}
+          {key==="review" && pending>0 && <b className="vp-badge amber">대기 {pending}</b>}
+          {view===key && !review && <b>{rows.length}명</b>}
+        </button>)}</div>
+      {!compact && exportMenu}
     </div>
     <div className="vpr-bar">
       <div className="vpr-search">
         <input type="search" aria-label={prompt} placeholder={prompt} value={query} onChange={e=>{setQuery(e.target.value);reset();}}/>
+        {compact && exportMenu}
         {review ? <select aria-label="검토 상태" value={filter} onChange={e=>{setFilter(e.target.value);reset();}}>
           {Object.entries(reviewOptions).map(([key,label])=><option key={key} value={key}>{label}</option>)}
         </select> : data.actor.reviewer && <label><input type="checkbox" checked={all} onChange={e=>{setAll(e.target.checked);reset();}}/>{students?"미참여 학생 포함":"미담당 교사 포함"}</label>}
       </div>
-      <span className="vp-note" aria-live="polite">{scope} · {rows.length}{review?"건":"명"}</span>
+      <span className="vp-note" aria-live="polite">{scope}{review && " · "+rows.length+"건"}</span>
+      <span className="vp-note">{students ? <>진행 중 포함 · <strong>봉사시간은 확정된 프봉만 합산</strong></>
+        : review ? "증빙 점검 기준 · 등록된 일정과 입력 자료"
+        : "다면평가 참고용 · 철회 건 제외 · 최종 인정은 위원회 결정"}</span>
     </div>
-    <p className="vp-note">{students ? "건수는 진행 중 포함 · 봉사시간은 확정된 프봉만 합산"
-      : review ? "증빙 점검 기준 · 등록된 일정과 입력 자료"
-      : "다면평가 참고용 · 철회 건 제외 · 최종 인정은 위원회 결정"}</p>
     {!rows.length ? <div className="vpr-empty">{query ? "검색 결과가 없습니다." : review && filter==="pending" ? "검토 대기 중인 프로젝트가 없습니다." : "해당하는 내역이 없습니다."}</div>
       : review ? <ProjectList list={visible} reviewer={data.actor.reviewer} onOpen={onOpen} checks={checks} compact={compact}/>
       : <div className="vp-tablewrap vpr-summary" data-students={students}><table aria-label={students?"학생별 프로젝트 참여와 봉사시간":"교사별 프로젝트 담당 건수"}>
         <thead><tr>
           {students && <th className="vpr-wide">학번</th>}<th>{students?"이름":"담당교사"}</th><th className="vpr-wide">프봉</th><th className="vpr-wide">학주프</th>
           {!students && <><th>담당 합계</th><th className="vpr-wide">검토 대기</th><th className="vpr-wide">보완</th></>}
-          <th>확정</th>{students && <th>봉사 인정</th>}<th>상세</th>
+          <th>확정</th>{students && <th>{compact?"봉사 인정":"인정 봉사시간"}</th>}<th>상세</th>
         </tr></thead>
         <tbody>{visible.map(row=>{
           const open = expanded===row.key;
@@ -266,6 +274,7 @@ export default function ProjectResults({data,onOpen,onDocument}) {
         })}</tbody>
       </table></div>}
     {pages>1 && <div className="vp-actions vpr-pages">
+      <span>{current*pageSize+1}–{current*pageSize+visible.length} / 전체 {rows.length}{review?"건":"명"}</span>
       <button type="button" data-kdn-bare className="vp-btn small" disabled={!current} onClick={()=>{setPage(current-1);setExpanded(null);}}>이전</button>
       <span>{current+1} / {pages}</span>
       <button type="button" data-kdn-bare className="vp-btn small" disabled={current===pages-1} onClick={()=>{setPage(current+1);setExpanded(null);}}>다음</button>

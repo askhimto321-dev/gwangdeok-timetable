@@ -356,6 +356,20 @@ function RecordTools({ children }) {
   </details>;
 }
 
+// 저장 상태는 접지 않는다. 좁은 화면에서도 저장 오류와 미반영 항목을 바로 볼 수 있다.
+function WriterActions({ children, status, rosterRef }) {
+  const [open, setOpen] = useState(false);
+  const id = React.useId();
+  if (!writingDesk) return <div className="krw-operations">{status}{children}</div>;
+  return <div className="krw-operations">
+    <span className="krw-roster-slot" ref={rosterRef} />
+    {status}
+    <button type="button" data-kdn-bare className="krw-output-toggle" onKeyDown={event => { if (event.key === "Escape") setOpen(false); }} aria-expanded={open}
+      aria-controls={id} onClick={() => setOpen(v => !v)}>저장·출력 <ChevronDown size={14}/></button>
+    <div className="krw-output-options" id={id}>{children}</div>
+  </div>;
+}
+
 function CopyBtn({ text, label = "복사" }) {
   const [done, setDone] = useState(false);
   return <button type="button" data-kdn-bare className="krw-mini" disabled={!String(text || "").trim()} title="이 칸 글 복사" onClick={async () => { try { await navigator.clipboard.writeText(String(text || "").trim()); setDone(true); window.setTimeout(() => setDone(false), 1400); } catch { /* 복사 권한이 없으면 무시 */ } }}>{done ? <Check size={12} /> : <Copy size={12} />} {done ? "복사됨" : label}</button>;
@@ -371,7 +385,7 @@ function Field({ label, text, limit, onChange, check, rows = 6, readOnly = false
       {text.trim() && <CopyBtn text={text} />}
       {!writing && fixButton}
       {share ? <span className="krw-part" title="이 활동 바이트 (한도는 총합본 기준)"><b>{neisBytes(text).toLocaleString()}</b> byte{share.total ? <span>{` · 합계의 ${Math.round((neisBytes(text) / share.total) * 100)}%`}</span> : null}</span> : <ByteMeter text={text} limit={limit} />}</div>
-    <textarea aria-label={label} value={text} rows={rows} readOnly={locked} spellCheck={false} onChange={event => onChange?.(event.target.value)} placeholder={locked ? "" : `${hint || label} 내용을 적어 주세요. 자동으로 저장돼요.`} />
+    <textarea aria-label={label} value={text} rows={rows} readOnly={locked} spellCheck={false} onChange={event => onChange?.(event.target.value)} placeholder={locked ? "" : writing ? `${hint || label} 입력` : `${hint || label} 내용을 적어 주세요. 자동으로 저장돼요.`} />
     {writing && (metaLine || fixButton) && <div className="krw-field-foot">{metaLine}{fixButton}</div>}
     {check && <IssueList text={text} ok={ok} onToggle={locked ? null : onOk} />}
   </div>;
@@ -558,7 +572,7 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
   const putIntoField = () => {
     const el = memoRef.current;
     const picked = el && el.selectionEnd > el.selectionStart ? el.value.slice(el.selectionStart, el.selectionEnd) : (el?.value || "");
-    if (!putText(picked)) showToast?.("누가기록에서 넣을 글을 먼저 골라(드래그) 주세요.", "error");
+    if (!putText(picked)) showToast?.("누가기록에 내용을 입력하세요.", "error");
   };
   const files = rec.files.filter(file => !file.removed && (!file.sid || file.sid === sid));
   const readOnlyView = useContext(ReadOnlyContext);
@@ -582,7 +596,11 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
     } catch (error) { showToast?.(error?.message || "열지 못했어요.", "error"); }
   };
   return <aside className="krw-side" data-tour="rw-side">
-    <header className="krw-evidence"><b>작성 근거</b><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="자료 칸 닫기" title="작성 근거 접기"><PanelRightClose size={16} /></button></header>
+    <header className="krw-evidence"><b>작성 근거</b><button type="button" data-kdn-bare className="x" onClick={event => {
+      const split = event.currentTarget.closest(".krw-split");
+      onClose();
+      requestAnimationFrame(() => split?.querySelector(".krw-student-actions .side")?.focus());
+    }} aria-label="자료 칸 닫기" title="작성 근거 접기"><PanelRightClose size={16} /></button></header>
     <div className="krw-side-tabs" role="group" aria-label="작성 근거 종류">
       <button type="button" data-kdn-bare aria-pressed={tab === "memo"} onClick={() => setTab("memo")}><FileText size={14} /> 누가기록</button>
       <button type="button" data-kdn-bare aria-pressed={tab === "ai"} onClick={() => setTab("ai")}><Sparkles size={14} /> AI 도우미</button>
@@ -596,8 +614,8 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
         <header><b>{item.label}</b><button type="button" data-kdn-bare className="krw-mini" onClick={() => setCatKey(item.key)}>고치기</button><CopyBtn text={rec.textOf(sid, item.key)} />{item.target && <button type="button" data-kdn-bare className="krw-mini" onClick={() => putText(rec.textOf(sid, item.key), "append", item.target)}><ChevronLeft size={12} /> 칸에 넣기</button>}</header>
         <p>{rec.textOf(sid, item.key)}</p>
       </section>) : <p className="krw-side-empty">{studentLabel} 누가기록이 아직 없어요.</p>}</div> : <>
-      <p className="krw-side-note"><b>{studentLabel} · {cat.label}</b> 누가기록은 생기부에 자동 반영되지 않아요. 필요한 문장을 선택해 넣을 수 있어요.</p>
-      <textarea aria-label={`${cat.label} 누가기록`} ref={memoRef} value={memo} spellCheck={false} placeholder={cat.key === "memo_att" ? "예)\n9.5 발표 때 친구 의견을 메모하며 경청\n9.19 모둠 과제에서 자료 정리를 먼저 맡음\n10.2 질문을 자주 하며 개념을 확인" : cat.target ? `'${cat.label}' 활동 관찰을 날짜별로 적어요.\n예)\n9.12 주제 선정 이유를 구체적으로 설명\n10.3 자료 출처를 비교하며 근거 보완\n\n(AI가 써 준 초안을 붙여 두고 고쳐 써도 좋아요)` : "예)\n9.12 모둠 토론에서 반대 측 근거를 정리해 발표\n10.3 실험 보고서 오차 원인을 스스로 분석\n\n(AI가 써 준 초안을 붙여 두고 고쳐 써도 좋아요)"} onChange={event => rec.edit(`s|${sid}|${cat.key}`, event.target.value)} />
+      <p className="krw-side-note"><b>{studentLabel} · {cat.label}</b><br/>문장을 선택하지 않으면 이 칸의 전체 내용이 들어갑니다.</p>
+      <textarea aria-label={`${cat.label} 누가기록`} ref={memoRef} value={memo} spellCheck={false} placeholder={cat.key === "memo_att" ? "예)\n9.5 발표 때 친구 의견을 메모하며 경청\n9.19 모둠 과제에서 자료 정리를 먼저 맡음\n10.2 질문을 자주 하며 개념을 확인" : cat.target ? `'${cat.label}' 활동 관찰을 날짜별로 적어요.\n예)\n9.12 주제 선정 이유를 구체적으로 설명\n10.3 자료 출처를 비교하며 근거 보완` : "예)\n9.12 모둠 토론에서 반대 측 근거를 정리해 발표\n10.3 실험 보고서 오차 원인을 스스로 분석"} onChange={event => rec.edit(`s|${sid}|${cat.key}`, event.target.value)} />
       <div className="krw-put">{targets.length > 0 && <><select value={targetKey} onChange={event => setTarget(event.target.value)} aria-label="넣을 칸">{targets.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select><button type="button" data-kdn-bare className="krw-btn pri" onClick={putIntoField} title="드래그한 글(없으면 전체)을 고른 칸 끝에 붙여요"><ChevronLeft size={14} /> 칸에 넣기</button></>}</div>
       <button type="button" data-kdn-bare className="krw-btn ghost" onClick={() => rec.edit(`s|${sid}|${cat.key}`, `${memo}${memo && !memo.endsWith("\n") ? "\n" : ""}${todayLabel()} `)}><Plus size={14} /> 오늘 날짜로 한 줄 추가</button></>}
     </div> : tab === "std" && standardsFor ? <StandardsTab targets={targets} targetKey={targetKey} setTarget={setTarget} standardsFor={standardsFor} onPick={onPickStandards}
@@ -855,7 +873,7 @@ function DupStudentNote({ dups, sid, onPick }) {
   const Tag = writingDesk ? "details" : "div";
   const Caption = Tag === "details" ? "summary" : "b";
   return <Tag className="krw-dupnote" role="alert">
-    <Caption><AlertTriangle size={15} /> 이 학생 글의 문장 {mine.length}개가 다른 학생(또는 다른 영역)과 {mine.every(item => item.similar) ? "비슷해요" : "같아요"}</Caption>
+    <Caption><AlertTriangle size={15} /> {mine.every(item => item.similar) ? "유사 문장" : "중복·유사 문장"} {mine.length}건 · 다른 학생 또는 영역과 비교</Caption>
     <ul>{mine.slice(0, 3).map((item, index) => <li key={index}>{myAreas(item).map(label => <span key={label} className="krw-dup-area">{label}</span>)}<q>{item.sentence}</q><span>{others(item).map(p => <button key={p.sid} type="button" data-kdn-bare onClick={() => onPick(p.sid, p.area)}>{p.label}</button>)}</span></li>)}{mine.length > 3 && <li className="more">외 {mine.length - 3}개 · 위쪽 ‘{getUiMode() === "light-new" ? "문장 비교" : "어떤 문장인지 보기"}’에서 모두 봐요</li>}</ul>
   </Tag>;
 }
@@ -889,7 +907,10 @@ function PasteModal({ students, title, onApply, onClose }) {
 function Progress({ done, total, filter, setFilter, counts = {} }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   const chips = [["all", "전체", total], ["empty", "덜 쓴 학생", counts.empty], ["over", "한도 초과", counts.over], ["issue", "점검 필요", counts.issue], ["event", "행사 미확인", counts.event]].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key)); // 0명인 거르기는 숨겨 한 줄에
-  return <div className="krw-progress"><span>작성 <b>{done}</b> / {total}명</span><i><em style={{ width: `${pct}%` }} /></i>
+  return <div className="krw-progress"><span title="모든 영역 또는 활동에 내용을 입력한 학생 수">{writingDesk ? "작성 완료 " : "작성 "}<b>{done}</b> / {total}명</span><i><em style={{ width: `${pct}%` }} /></i>
+    {writingDesk && <select className="krw-filter-picker" aria-label="학생 필터" value={filter} onChange={e => setFilter(e.target.value)}>
+      {chips.map(([key, label, n]) => <option key={key} value={key} title={label}>{({empty:"미완료",over:"초과",issue:"점검",event:"행사"})[key] || label} {n}명</option>)}
+    </select>}
     <span className="krw-filter" role="group" aria-label="학생 거르기">{chips.map(([key, label, n]) => <button key={key} type="button" data-kdn-bare aria-pressed={filter === key} className={`${key !== "all" && !n ? "is-zero" : ""} f-${key}`} onClick={() => setFilter(filter === key ? "all" : key)}>{label}{key !== "all" && <span className="n">{n}</span>}</button>)}</span></div>;
 }
 const overLimit = (text, limit) => neisBytes(text) > limit;
@@ -903,6 +924,8 @@ function FindBox({ find, setFind, host }) {
 function useWriterKeys({ onNext, onPrev, onSave }) {
   useEffect(() => {
     const onKey = event => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.altKey && event.target?.closest?.("select,[role=combobox],[role=listbox]")) return;
       if (event.altKey && event.key === "ArrowDown") { event.preventDefault(); onNext(); }
       else if (event.altKey && event.key === "ArrowUp") { event.preventDefault(); onPrev(); }
       else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); onSave(); }
@@ -919,6 +942,7 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
     showSide();
     requestAnimationFrame(() => {
       const evidence = split?.querySelector(".krw-side");
+      evidence?.querySelector(".krw-evidence button")?.focus({ preventScroll: true });
       if (evidence && evidence.getBoundingClientRect().top >= window.innerHeight * 0.8) {
         evidence.scrollIntoView({ block: "start" });
       }
@@ -931,7 +955,7 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
     </div>
     {children}
     <div className="krw-student-actions">
-      {showSide && <button type="button" data-kdn-bare className="side" onClick={openEvidence} aria-label="작성 근거 열기" title="작성 근거 열기"><PanelRightOpen size={16} /> 자료</button>}
+      {showSide && <button type="button" data-kdn-bare className="side" data-tour="rw-side" onClick={openEvidence} aria-label="작성 근거 열기" title="작성 근거 열기"><PanelRightOpen size={16} /> 작성 근거 열기</button>}
       <button type="button" data-kdn-bare disabled={index <= 0} onClick={() => onStep(-1)} aria-label="이전 학생" title="이전 학생 (Alt+↑)"><ChevronLeft size={18} /></button>
       <button type="button" data-kdn-bare disabled={index >= count - 1} onClick={() => onStep(1)} aria-label="다음 학생" title="다음 학생 (Alt+↓)"><ChevronRight size={18} /></button>
     </div>
@@ -965,14 +989,31 @@ function WritingAreas({ student, rec, focus, setFocus, eventsOf, limitOf, check,
         {left > 0 && <em title={`확인 안 한 행사 특기사항 ${left}개`}><span>행사 </span><CalendarCheck aria-hidden="true" size={13} />{left}</em>}
         {check && <IssueDot ok={ok} text={text} />}
         <small className={bytes > limit ? "over" : text.trim() ? "on" : ""}>
-          {bytes.toLocaleString()}<span> / {limit.toLocaleString()}</span>{bytes > limit && " 초과"}
+          {writingDesk ? (text.trim() ? `${bytes.toLocaleString()} B` : "미작성") : <>{bytes.toLocaleString()}<span> / {limit.toLocaleString()}</span></>}{bytes > limit && " 초과"}
         </small>
       </button>;
     })}
   </div>;
 }
 
-function StudentList({ collapsible = false, items, current, onPick, find, setFind, renderRight, meter, statusLabel = "상태" }) {
+function RosterAreas({ sid, rec, check, ok, remaining }) {
+  const texts = HOMEROOM_AREAS.map(key => rec.textOf(sid, key));
+  return <>
+    {HOMEROOM_AREAS.map((key, i) => {
+      const filled = !!texts[i].trim();
+      const label = RECORD_AREAS[key].label + (filled ? " 작성" : " 미작성");
+      return <span key={key} className="krw-roster-area" data-filled={filled} title={label} role="img" aria-label={label}>
+        {filled ? <Check size={16} strokeWidth={2.7} aria-hidden="true" /> : "–"}
+      </span>;
+    })}
+    <span className="krw-roster-flags">
+      {check && <IssueDot ok={ok} texts={texts}/>}
+      {remaining > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${remaining}개`}>행사 {remaining}</span>}
+    </span>
+  </>;
+}
+
+function StudentList({ collapsible = false, rosterHost = null, items, current, onPick, find, setFind, renderRight, meter, statusLabel = "상태" }) {
   const ref = useRef(null);
   const lightNew = writingDesk;
   const [expanded, setExpanded] = useState(false);
@@ -989,7 +1030,7 @@ function StudentList({ collapsible = false, items, current, onPick, find, setFin
     else if (bottom > end) list.scrollTop += bottom - end;
   }, [current, lightNew, expanded]);
   const homeroom = lightNew && statusLabel==="상태";
-  const search = <label className="krw-find"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} aria-label="이름·번호 찾기" placeholder="이름·번호 찾기" /></label>;
+  const search = <label className="krw-find"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} aria-label="이름·번호 찾기" placeholder="이름·번호 찾기" />{find && lightNew && <button type="button" data-kdn-bare onClick={()=>setFind("")} aria-label="학생 검색 지우기"><X size={15}/></button>}</label>;
   const toggle = useRef(null);
   const listId = React.useId();
   const pick = id => {
@@ -1002,12 +1043,15 @@ function StudentList({ collapsible = false, items, current, onPick, find, setFin
       if (pane && pane.getBoundingClientRect().top > window.innerHeight / 3) pane.scrollIntoView({ block: "start" });
     });
   };
+  const picker = lightNew && collapsible && <button type="button" className="krw-roster-toggle" data-kdn-bare ref={toggle}
+    onClick={() => setExpanded(value => !value)} aria-controls={listId} aria-expanded={expanded}>
+    <Users size={16}/> {rosterHost ? (find ? "검색 결과" : "학생 선택") : `학생 선택 · ${items.length}명`}
+    {find && <span>{rosterHost ? items.length : "검색 중"}</span>} <ChevronDown size={16}/>
+  </button>;
   return <>
-    {lightNew && collapsible && <button type="button" className="krw-roster-toggle" data-kdn-bare ref={toggle} onClick={() => setExpanded(value => !value)} aria-controls={listId} aria-expanded={expanded}>
-      <Users size={16}/> 학생 선택 · {items.length}명 {find && <span>검색 중</span>} <ChevronDown size={16}/>
-    </button>}
-    <nav id={listId} className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
-    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b>작성</b><b>점검</b><b>행사</b></span> : <span>{statusLabel}</span>}</div></div> : search}
+    {rosterHost ? createPortal(picker, rosterHost) : picker}
+    <nav id={listId} data-folded={rosterHost && !expanded ? true : undefined} className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
+    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b></span> : <span>{statusLabel}</span>}</div></div> : search}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare aria-current={s.sid === current || undefined} className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => pick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm" data-long={String(s.name || "").length > 9 || undefined}>{s.name}</span>
       {lightNew ? <span className="krw-status">{renderRight(s)}</span> : renderRight(s)}
@@ -1486,8 +1530,9 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
   const [sid, setSid] = useState("");
   const [area, setArea] = useState("autonomy");
   const [find, setFind] = useState("");
+  const [rosterHost, setRosterHost] = useState(null);
   const [filter, setFilter] = useState("all");
-  const [side, setSide] = useState(true);
+  const [side, setSide] = useState(!writingDesk);
   const [paste, setPaste] = useState(false);
   const [dupOpen, setDupOpen] = useState(false);
   const [evOpen, setEvOpen] = useState(false);
@@ -1567,8 +1612,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
       {rec.loaded && students.length > 0 && <Progress done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
-      <div className="krw-operations">
-      <span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>
+      <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>
       <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
       <PrintMenu onPick={output} scopes={[["student", "지금 학생"], ["class", `${cls}반 전체`]]} />
       <RecordTools>
@@ -1578,7 +1622,7 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
         {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-neis" title="나이스 파일 반영: 나이스에서 내려받은 엑셀로 고친 글 다시 맞추기" onClick={() => setNeisOpen(true)}><FileSpreadsheet size={15} /><span className="lb">나이스 반영</span></button>}
         {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="지우기" data-tour="rw-clear" title="특기사항 일괄 지우기(지금 학생 또는 반 전체)" onClick={() => setClearOpen(true)}><Trash2 size={15} /><span className="lb">지우기</span></button>}
       </RecordTools>
-      </div>
+      </WriterActions>
     </div>
     {rec.loaded && rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner host={findHost} dups={dups} onOpen={() => setDupOpen(true)} />}
@@ -1598,9 +1642,9 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
         {paste && <PasteModal students={students} title={RECORD_AREAS[area].label} onClose={() => setPaste(false)} onApply={rows => rows.forEach(row => rec.edit(`s|${row.sid}|${area}`, row.text))} />}
       </div>
       : <div className={`krw-split${side ? " has-side" : ""}`}>
-        <StudentList collapsible items={shown.map(s => ({ ...s, label: s.number }))} current={sid} onPick={pickStudent} find={find} setFind={setFind}
+        <StudentList collapsible rosterHost={rosterHost} items={shown.map(s => ({ ...s, label: s.number }))} current={sid} onPick={pickStudent} find={find} setFind={setFind}
           meter={s => { const parts = HOMEROOM_AREAS.map(key => [{ ...RECORD_AREAS[key], limit: lim(key) }, neisBytes(rec.textOf(s.sid, key))]); const used = parts.reduce((sum, [, b]) => sum + b, 0); const cap = parts.reduce((sum, [area]) => sum + area.limit, 0); return { bar: false, p: cap ? used / cap : 0, over: parts.some(([area, b]) => b > area.limit), tip: parts.map(([area, b]) => `${area.short || area.label} ${b.toLocaleString()}/${area.limit.toLocaleString()}`).join(" · ") }; }}
-          renderRight={s => <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{compact ? `${filled(s)}/${HOMEROOM_AREAS.length}` : HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{eventLeft(s) > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${eventLeft(s)}개`}>{eventLeft(s)}</span>}</>} />
+          renderRight={s => compact ? <RosterAreas sid={s.sid} rec={rec} check={check} ok={okOf(s.sid)} remaining={eventLeft(s)}/> : <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{eventLeft(s) > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${eventLeft(s)}개`}>{eventLeft(s)}</span>}</>} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={`${filled(current)}/${HOMEROOM_AREAS.length} 영역 작성`}
             index={idx} count={order.length} onStep={go} showSide={side ? null : () => setSide(true)}>
@@ -1617,6 +1661,15 @@ function HomeroomWriter({ findHost, year, grade, classOptions, rosterFor, by, vi
             {compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}
             </React.Fragment>)}
           </div>
+          {compact && <div className="krw-next-student">
+            <small>{idx + 1} / {order.length}명</small>
+            <button type="button" data-kdn-bare className="krw-btn pri" disabled={idx >= order.length - 1}
+              onClick={event => {
+                const pane = event.currentTarget.closest(".krw-pane");
+                go(1);
+                pane?.scrollIntoView({ block: "start" });
+              }}>다음 학생 <ChevronRight size={16} /></button>
+          </div>}
         </section>}
         {current && side && <SidePanel aiContext={{ hope: rec.textOf(current.sid, "hope"), next: idx < order.length - 1 ? () => go(1) : null }} targets={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].label }))} budgetFor={key => lim(key)} focus={focus === "all" ? "" : focus} onBulkReflections={bulkReflections} studentName={current.name} reflections={reflectionsBySid.get(sidKey(current.sid)) || []} onUploadReflections={readOnlyView ? null : uploadReflections} reflSources={classRefl.sources} rec={rec} sid={current.sid} studentLabel={`${current.number}번 ${current.name}`} scopeLabel={`${grade}-${cls} 학급`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
       </div>}
@@ -1781,9 +1834,10 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
   const [sid, setSid] = useState("");
   const [actId, setActId] = useState("");
   const [find, setFind] = useState("");
+  const [rosterHost, setRosterHost] = useState(null);
   const [copied, setCopied] = useState(false);
   const [filter, setFilter] = useState("all");
-  const [side, setSide] = useState(true);
+  const [side, setSide] = useState(!writingDesk);
   const [paste, setPaste] = useState(false);
   const [dupOpen, setDupOpen] = useState(false);
   const [stdFor, setStdFor] = useState(null); // 성취기준 고르는 활동 id
@@ -1899,8 +1953,7 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
       {rec.loaded && acts.length > 0 && <Progress done={students.filter(doneOf).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
-      <div className="krw-operations">
-      <span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>
+      <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>
       <button type="button" data-kdn-bare className="krw-btn pri" onClick={saveNow} disabled={!Object.keys(rec.pending).length || rec.status === "saving"}><Save size={15} /> 지금 저장</button>
       <PrintMenu busy={busy} onPick={output} scopes={[["student", "지금 학생"], ["class", `${book?.label || "이 반"} 전체`], ["all", "담당 반 전체"]]} />
       <RecordTools>
@@ -1909,9 +1962,9 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
         {!readOnlyView && <button type="button" data-kdn-bare className="krw-btn sec" data-tour="rw-sjx" title="엑셀: 활동별 양식 받기 · 이미 쓴 엑셀 올리기" onClick={() => setXlOpen(true)}><FileSpreadsheet size={15} /><span className="lb">엑셀</span></button>}
         {!readOnlyView && acts.length > 0 && <button type="button" data-kdn-bare className="krw-btn sec ico" aria-label="지우기" data-tour="rw-clear" title="과세특 일괄 지우기(활동별 · 지금 학생 또는 반 전체)" onClick={() => setClearOpen(true)}><Trash2 size={15} /><span className="lb">지우기</span></button>}
       </RecordTools>
+      </WriterActions>
       {xlOpen && <SubjectExcelModal acts={acts} students={students} rec={rec} book={book} fileLabel={`${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setXlOpen(false)} />}
       {clearOpen && <ClearModal fields={acts.map(act => ({ key: act.id, label: act.name }))} students={students} current={view === "student" ? current : null} rec={rec} title={book?.label || "이 반"} backupName={`과세특_${book?.subject}_${book?.target}`} showToast={showToast} onClose={() => setClearOpen(false)} />}
-      </div>
     </div>
     {rec.loaded && rec.error && <p className="krw-alert"><AlertTriangle size={15} /> {rec.error}</p>}
     {rec.loaded && <DupBanner host={findHost} dups={dups} onOpen={() => setDupOpen(true)} />}
@@ -1931,7 +1984,7 @@ function SubjectWriter({ findHost, year, books, by, view, setView, check, showTo
         {paste && <PasteModal students={students} title={acts.find(a => a.id === actId)?.name || "활동"} onClose={() => setPaste(false)} onApply={rows => rows.forEach(row => rec.edit(`s|${row.sid}|${actId}`, row.text))} />}
       </div>
       : <div className={`krw-split${side ? " has-side" : ""}`}>
-        <StudentList collapsible statusLabel="바이트" items={shown.map(s => ({ ...s, label: book.kind === "common" ? s.number : `${s.class}-${s.number}` }))} current={sid} onPick={setSid} find={find} setFind={setFind}
+        <StudentList collapsible rosterHost={rosterHost} statusLabel="바이트" items={shown.map(s => ({ ...s, label: book.kind === "common" ? s.number : `${s.class}-${s.number}` }))} current={sid} onPick={setSid} find={find} setFind={setFind}
           meter={s => { const b = neisBytes(totalOf(s)); return { p: limit ? b / limit : 0, over: b > limit, tip: `${b.toLocaleString()} / ${limit.toLocaleString()} byte · ${acts.filter(act => rec.textOf(s.sid, act.id).trim()).length}/${acts.length}개 활동 작성` }; }}
           renderRight={s => { const total = totalOf(s); const b = neisBytes(total); return <><span className={`b${b > limit ? " over" : ""}`}>{b ? b.toLocaleString() : ""}</span>{check && <IssueDot ok={okOf(s.sid)} text={total} />}</>; }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
@@ -2243,7 +2296,15 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
     <header className="krw-head is-top">
       <SubmissionSchedule grade={grade} semester={semester} tab={tab} />
       {!editing && plannerSlot && <span ref={plannerSlot} className="krw-tasks" />}
-      <div className="krw-tabs" role="tablist" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" title={sub} aria-selected={tab === key} className={`t-${key}`} onClick={() => pickTab(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
+      {editing && <>
+        <select className="krw-section-picker" aria-label="생기부 메뉴" value={tab} onChange={e => pickTab(e.target.value)}>
+          {tabs.map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <select className="krw-view-picker" aria-label="보는 형태" value={view} onChange={e => setView(e.target.value)}>
+          {VIEWS.map(([key,label]) => <option key={key} value={key} title={label}>{key === "area" ? "영역별" : label}</option>)}
+        </select>
+      </>}
+      <div className="krw-tabs" role="tablist" aria-label="생기부 메뉴" data-tour="rw-tabs">{tabs.map(([key, label, sub]) => <button key={key} type="button" data-kdn-bare role="tab" title={sub} aria-selected={tab === key} className={`t-${key}`} onClick={() => pickTab(key)}><b>{label}</b><small>{sub}</small></button>)}</div>
     </header>
     {tab !== "grade" && tab !== "volunteer" && tab !== "club" && <TourGuide id="records-v6" steps={TOUR_STEPS} startToken={tourToken} />}
     {stdOpen && <StandardsModal grade={grade} semester={semester} subjectName={tab === "subject" ? (books[0]?.subject || "") : ""} onClose={() => setStdOpen(false)} />}
