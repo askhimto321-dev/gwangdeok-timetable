@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Link2, MessageSquare, ArrowLeft, ArrowRight, Calendar, Search, X, Trash2, User, LayoutGrid, ChevronRight } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { composing, moveSelection, searchKey } from "./commandPalette.js";
+import { composing, matchesMenu, moveSelection, searchKey } from "./commandPalette.js";
 
 // 새 UI 전용 화면 위 요소 세 가지
 // 1) FabHub: 오른쪽 아래 둥근 버튼 하나 → 업무 바로가기 · 학사일정 · 검색 · 건의·버그 · 이전/다음 화면
@@ -61,19 +61,28 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
   const [tab, setTab] = useState("all");
   const inputRef = useRef(null);
   const listRef = useRef(null);
-  const startQuery = useRef("");
-  const startTab = useRef("all");
   useEffect(() => {
-    const onKey = event => {
-      if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "k" && !composing(event)) { event.preventDefault(); startQuery.current = ""; setOpen(value => !value); }
+    const reset = (value = "", section = "all") => {
+      setQuery(value);
+      setTab(section);
+      setCursor(0);
     };
-    // 옆 패널·위쪽 찾기 칸에서 글자를 치기 시작하면 그 글자를 넣은 채로 엽니다.
-    const onOpen = event => { startQuery.current = String(event?.detail?.query || ""); startTab.current = event?.detail?.tab === "student" ? "student" : "all"; setOpen(true); };
+    const onKey = event => {
+      if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "k" && !composing(event)) {
+        event.preventDefault();
+        reset();
+        setOpen(value => !value);
+      }
+    };
+    const onOpen = event => {
+      reset(String(event?.detail?.query || ""), event?.detail?.tab === "student" ? "student" : "all");
+      setOpen(true);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("kd:search", onOpen);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("kd:search", onOpen); };
   }, []);
-  useEffect(() => { if (open) { setQuery(startQuery.current); startQuery.current = ""; setCursor(0); setTab(startTab.current); startTab.current = "all"; window.setTimeout(() => inputRef.current?.focus(), 20); } }, [open]);
+  React.useLayoutEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
   const bySid = useMemo(() => new Map(students.map(student => [String(student.sid), student])), [students]);
   const results = useMemo(() => {
     const q = searchKey(query);
@@ -83,7 +92,7 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
       const classNo = `${student.class}-${student.number}`;
       return searchKey(student.name).includes(q) || String(student.sid || "").startsWith(q) || classNo === q || `${student.class}반${student.number}번` === q;
     }).sort((a, b) => (recentSids.includes(String(b.sid)) ? 1 : 0) - (recentSids.includes(String(a.sid)) ? 1 : 0)).slice(0, tab === "student" ? 20 : 6).map(student => studentEntry(student, recentSids.includes(String(student.sid))));
-    const menuHits = menus.filter(item => item.group !== "할 일" && (!q || searchKey(`${item.label}${item.sub || ""}${item.group || ""}`).includes(q)))
+    const menuHits = menus.filter(item => item.group !== "할 일" && matchesMenu(item, q))
       .sort((a, b) => (q ? Number(searchKey(b.label).includes(q)) - Number(searchKey(a.label).includes(q)) : 0)) // 이름이 맞는 메뉴를 설명만 맞는 메뉴보다 위로
       .slice(0, q ? 8 : 7).map(item => ({ type: "menu", key: `m-${item.key}`, title: item.label, sub: item.sub, item }));
     const quick = query.trim() && parseTodo ? parseTodo(query) : null;
@@ -95,7 +104,7 @@ export function CommandPalette({ students = [], menus = [], recentSids: recentPr
     // 날짜로 시작하면 '할 일'을 맨 위로
     return pick || (quick ? [...todoHits, ...studentHits, ...menuHits] : [...studentHits, ...menuHits, ...todoHits]);
   }, [query, students, menus, recentSids, bySid, tab, parseTodo, onQuickTodo]);
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     setCursor(0);
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [query, tab]);

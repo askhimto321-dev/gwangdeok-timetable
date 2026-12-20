@@ -1,3 +1,5 @@
+import { NoticeItem } from "./NoticeCenter.jsx";
+import { schoolNoticeKind } from "./noticeOrder.js";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { BellRing, Check, CheckCheck, ChevronDown, Megaphone, NotebookPen, X } from "lucide-react";
 
@@ -27,26 +29,23 @@ function NoticeSheet({ label, title, subtitle, kind, children, footer, close }) 
   </dialog>;
 }
 
-export function SchoolNotice({ item, count, close, never }) {
+export function SchoolNotice({ item, order, never }) {
   const stamp = new Date(item.createdAt);
   const date = item.createdAt && Number.isFinite(stamp.getTime()) ? stamp.toLocaleDateString("ko-KR", {year:"numeric", month:"long", day:"numeric"}) : "";
-  return <NoticeSheet kind="school" label="학교 공지" title={item.title || "공지사항"}
-    subtitle={[date, count > 1 && `다음 공지 ${count-1}건`].filter(Boolean).join("  ·  ")} close={close}
-    footer={<><button type="button" data-kdn-bare className="ln-quiet" onClick={never}>다시 보지 않음</button>
-      <button type="button" data-kdn-bare className="ln-primary" onClick={close}>{count > 1 ? "다음 공지" : "확인"}</button></>}>
-    <p className="ln-letter">{item.body || "내용 없음"}</p>
-  </NoticeSheet>;
+  return <NoticeItem kind={schoolNoticeKind(item)} id={`school-${item.id}`} order={order} title={item.title || "공지사항"} detail={date}>
+    <p className="ki-letter">{item.body || "내용 없음"}</p>
+    <div className="ki-actions">
+      <button type="button" data-kdn-bare onClick={never}>이 공지 다시 보지 않기</button>
+    </div>
+  </NoticeItem>;
 }
 
 export function Updates({ groups, days, count, close }) {
   const [area, setArea] = useState("");
   const visible = groups.filter(group => !area || area === group.area);
-  return <NoticeSheet kind="update" label="업데이트 안내" title="새로 바뀐 점"
-    subtitle={`${days.join(" · ")}   /   전체 ${count}건`} close={close}
-    footer={<><span>제목을 누르면 세부 내용이 열려요.</span>
-      <button type="button" data-kdn-bare className="ln-primary" onClick={close}><Check size={17}/>확인했어요</button></>}>
+  return <NoticeItem kind="updates" title="새로 바뀐 점" detail={`${days.join(" · ")} · ${count}건`}>
     {groups.length > 1 && <label className="ln-filter">업무별 보기
-      <select value={area} onChange={e => {setArea(e.target.value); e.currentTarget.closest(".ln-message").scrollTop=0;}}>
+      <select value={area} onChange={e => {setArea(e.target.value); e.currentTarget.closest(".ki-body")?.scrollTo(0,0);}}>
         <option value="">전체 업무</option>
         {groups.map(g => <option key={g.area} value={g.area}>{g.area} ({g.notes.length})</option>)}
       </select></label>}
@@ -56,7 +55,8 @@ export function Updates({ groups, days, count, close }) {
         <ul>{note.items.map((item,i) => <li key={i}>{item.text}</li>)}</ul>
       </details>)}
     </section>)}
-  </NoticeSheet>;
+    <div className="ki-actions"><button type="button" data-kdn-bare onClick={close}><Check size={16}/>업데이트 확인했어요</button></div>
+  </NoticeItem>;
 }
 
 function AlertBody({item, preview}) {

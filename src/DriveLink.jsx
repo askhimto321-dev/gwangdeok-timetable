@@ -187,8 +187,8 @@ export default function DriveLink({children,status,disabled,open,toggle,update,o
         {legacy && <span>기존 서버 연결</span>}
       </div>
       {!linking && <div className="ya-actions dbk-nav">
-        {!legacy && !web?.linked && !otherApp &&
-          <button type="button" data-kdn-bare className="dbk-primary" disabled={disabled || !status} onClick={connect}>구글 드라이브 연결</button>}
+        {status && !legacy && !web?.linked && !otherApp &&
+          <button type="button" data-kdn-bare className="dbk-primary" disabled={disabled} onClick={connect}>구글 드라이브 연결</button>}
         {!legacy && web?.linked && web.mine && open &&
           <button type="button" data-kdn-bare disabled={disabled || inProgress} onClick={connect}>구글 드라이브 재인증</button>}
         {!legacy && web?.ready && !web.linked && !web.env && web.clientOwned &&
