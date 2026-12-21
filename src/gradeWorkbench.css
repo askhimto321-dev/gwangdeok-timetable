@@ -218,7 +218,7 @@
           padding-bottom:0!important;scrollbar-gutter:auto!important;scrollbar-width:thin;box-shadow:none!important;
         }
         & .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
-          & :is(td,th) {border-color:#e0e8ed!important}
+          & :is(td,th) {border-color:var(--kdn-line)!important}
           & td {height:38px!important}
           & td .kdn-gbadge {
             background:color-mix(in srgb,var(--gc,var(--tg-grade-color)) 10%,white)!important;
