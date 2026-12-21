@@ -40,8 +40,9 @@ export default function VolunteerHub({isAdmin,tabRequest,...props}) {
   </div>;
   return <>
     {visited.check && <div hidden={tab!=="check"}>
-      <div className="vp-switch vp-entry"><h3>확인서·나이스 대조</h3>{links("check")}</div>
-      <VolunteerCheck {...props}/>
+      <VolunteerCheck {...props} entry={<div className="vp-switch vp-entry">
+        <h3>확인서·나이스 대조</h3>{links("check")}
+      </div>}/>
     </div>}
     {items.slice(1).map(([id])=>visited[id] && <ProjectTab key={id} mode={id} active={tab===id} onDirty={setDirty} switcher={links(id)}/>)}
   </>;

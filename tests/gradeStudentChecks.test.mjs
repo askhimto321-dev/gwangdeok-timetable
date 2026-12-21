@@ -17,7 +17,7 @@ test("서로 다른 학번이 빠져 인원은 같아도 평가별 원인을 알
   const list = check(input);
   assert.deepEqual(list.map(r => r.sid), ["20401", "20402"]);
   assert.deepEqual(list[0].issues.map(i => i.kind), ["missing", "range"]);
-  assert.equal(list[0].issues[0].reason, "결시");
+  assert.equal(list[0].issues[0].reason, "인정결");
   assert.deepEqual(list[1].issues.map(i => i.kind), ["identity", "roster"]);
   assert.equal(list[1].issues[1].label, "2차");
   assert.deepEqual(input, before);
@@ -68,4 +68,13 @@ test("중복 학번과 식별 불가한 원본 칸에는 추정 이름과 수정
   assert.ok(list.every(row=>!row.name && !row.editable));
   assert.equal(list.length,2);
   assert.equal(list[1].issues[0].reason,"C1, C2");
+});
+
+test("인정결과 일반 결시, 오기입을 구별하고 인정점을 반영하면 경고를 지운다", () => {
+  for (const [status, expected] of [["인정결", "인정결"],["출석 인정 결석","인정결"],["미인정결시","결시"],["결시","결시"],["85점","점수 형식 확인"]]) {
+    const written = [{ ...first, students: { 20401: { status } } }];
+    const rows = [student("20401", { writtenScores:{ a:null } })];
+    assert.equal(check({rows, written})[0].issues[0].reason, expected);
+    assert.deepEqual(check({rows:[student("20401")], written, overrides:{20401:{writtenScores:{a:0},recognized:{a:true}}}}),[]);
+  }
 });

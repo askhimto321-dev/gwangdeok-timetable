@@ -1,0 +1,267 @@
+/* 월과 검색 조건은 업무 목록과 함께 이동한다. 인계 문서의 필터는 그 문서 안에서만 적용한다. */
+html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
+  --paper:var(--desk-paper,var(--kdn-surface));
+  --soft:var(--desk-soft,var(--choice-bed));
+  --ink:var(--desk-ink,var(--kdn-ink));
+  --quiet:var(--desk-muted,var(--choice-ink));
+  --line:var(--desk-line,var(--choice-line));
+  --accent:var(--desk-accent,var(--choice-key));
+  --inverse:var(--desk-on,var(--choice-on));
+  --blue:var(--desk-link,var(--choice-report));
+  --attention:var(--desk-warn,var(--choice-virtual));
+  --picked:var(--desk-tint,color-mix(in srgb,var(--blue) 10%,var(--paper)));
+  --hair:color-mix(in srgb,var(--line) 74%,var(--paper));
+  --notice:color-mix(in srgb,var(--attention) 9%,var(--paper));
+  & :is(.ho-period,.ho-result,.ho-adjacent,.ho-progress,.ho-period-select) button {
+    appearance:none; display:inline-flex; gap:5px; align-items:center; justify-content:center;
+    border:0; background:transparent; color:var(--blue); font:inherit; font-weight:600; font-size:14px; padding:0; min-height:29px;
+  }
+  & :is(.ho-period,.ho-result,.ho-adjacent,.ho-progress) button:enabled:hover { text-decoration:underline; text-underline-offset:3px; }
+  & .ho-period, & .ho-period-select, & .ho-result, & .ho-adjacent header { display:flex; align-items:center; gap:6px; }
+  & .ho-period { margin-bottom:10px; }
+  & .ho-period-select { flex:1; color:var(--blue); min-width:0; }
+  & .ho-period-select select {
+    cursor:pointer; font:inherit; font-size:16px; font-weight:700; line-height:1.3; min-width:0; padding:1px 3px;
+    height:32px; border:none; background-color:transparent; color:var(--ink); box-shadow:none;
+  }
+  & select option { background:var(--paper); color:var(--ink); }
+  & .ho-period button { min-width:30px; min-height:31px; color:var(--ink); border-radius:6px; }
+  & .ho-period button:disabled { opacity:.4; }
+  & .ho-period button:enabled:hover { background:var(--picked); color:var(--blue); }
+  & .ho-label { margin:0; }
+  & .ho-label .ho-search { min-width:0; flex:1; }
+  & .ho-label .ho-search svg { flex-shrink:0; }
+  & .ho-label :is(select,input) { height:34px; font-size:14px; font-weight:500; }
+  & .ho-result { justify-content:space-between; margin-top:5px; color:var(--quiet); font-size:14px; }
+  & .ho-result [role=status] { display:flex; flex-wrap:wrap; gap:3px 9px; }
+  & .ho-result button { white-space:nowrap; }
+  & .ho-items .ho-item {
+    grid-template-columns:43px minmax(0,1fr); gap:4px 10px; align-items:center;
+    padding:11px 14px 11px 10px; box-shadow:none; font-size:15px;
+  }
+  & .ho-item strong { font-size:15px; font-weight:600; }
+  & .ho-item .ho-date {
+    grid-row:1/3; display:grid; justify-items:center; text-align:center; gap:1px; font-size:16px;
+    font-weight:650; color:var(--quiet); line-height:1.3; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+  }
+  & .ho-item .ho-date small { font-size:14px; line-height:1.3; }
+  & .ho-info { font-size:14px; font-weight:450; }
+  & .ho-item[aria-current=true] { background:var(--picked); box-shadow:none; }
+  & .ho-item[aria-current=true] :is(strong,.ho-date) { color:var(--blue); font-weight:750; }
+  & .ho-item:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--blue) 7%,var(--paper)); }
+  & .ho-state { font-size:14px; font-weight:600; }
+  & .ho-state.is-todo { color:var(--attention); }
+  & .ho-adjacent { padding-top:12px; border-top:1px solid var(--line); margin-top:8px; }
+  & .ho-adjacent header { justify-content:space-between; margin-bottom:6px; flex-wrap:wrap; }
+  & .ho-adjacent h3 { font-size:15px; }
+  & .ho-adjacent > button {
+    width:100%; min-height:38px; padding:7px 4px; display:grid; gap:8px; text-align:left;
+    grid-template-columns:minmax(72px,16%) minmax(0,1fr) auto 16px; font-weight:500; color:var(--ink);
+  }
+  & .ho-adjacent > button:enabled:hover { text-decoration:none; color:var(--blue); background:var(--picked); }
+  & .ho-adjacent :is(time,small,svg) { color:var(--quiet); font-size:14px; }
+  & .ho-notes-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+}
+
+@media screen and (min-width:961px) {
+  html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
+    gap:10px!important;
+    --hdesk-height:max(480px,calc(100dvh - 128px));
+    & .kho-top { gap:8px 14px!important; }
+    & .kho-top h1 { font-weight:720; }
+    & .kho-top .ho-dept { font-size:15px; font-weight:600; }
+    & .ho-modes { background:transparent; padding:0; }
+    & .ho-modes button { min-height:36px; font-size:15px; font-weight:550; padding-inline:10px; }
+    & .ho-modes button[aria-pressed=true] { color:var(--blue)!important; background:var(--picked)!important; font-weight:700; }
+    & .ho-actions .kho-ghost, & .kho-head .acts .kho-ghost { background:transparent; color:var(--quiet); border-color:transparent; padding-inline:7px; }
+    & .ho-actions button:hover, & .kho-head .acts button.kho-ghost:hover { color:var(--blue); background:var(--picked); }
+    & .kho-body {
+      gap:0!important; align-items:stretch; background:var(--paper);
+      grid-template-columns:clamp(316px,31%,421px) minmax(0,1fr)!important;
+      border:1px solid var(--line); border-radius:11px;
+    }
+    & :is(.ho-index,.kho-list,.kho-task,.ho-overview,.kho-assign,.kho-mymonth,.ho-placeholder) { border:0; box-shadow:none; border-radius:0; }
+    & .kho-body.ho-manage { grid-template-columns:minmax(374px,38%) minmax(0,1fr)!important; }
+    & .ho-index, & .kho-list {
+      position:static; min-height:0; height:var(--hdesk-height); max-height:none;
+      border-inline-end:1px solid var(--line); border-radius:11px 0 0 11px;
+    }
+    & .ho-index > header { padding:12px 14px 4px; }
+    & .ho-items { border-radius:0 0 0 11px; padding:0; }
+    & .ho-items .ho-item:last-child { border-bottom:0; }
+    & .kho-main { max-height:var(--hdesk-height); overflow:auto; scrollbar-width:thin; border-radius:0 11px 11px 0; scroll-padding-top:106px; }
+    & .ho-placeholder { font-size:16px; align-content:center; height:100%; }
+    & .kho-task { padding:0 clamp(16px,1.65vw,32px) 18px; }
+    & .kho-head {
+      position:sticky; top:0; z-index:5; background:var(--paper); padding-block:15px 9px;
+      border-bottom:1px solid var(--hair); gap:6px;
+    }
+    & .ho-title { gap:4px; flex:1 1 220px; }
+    & .ho-title h2 { font-size:22px; font-weight:720; line-height:1.4; }
+    & .ho-title span, & .ho-progress, & .kho-head .meta { font-size:14px; font-weight:500; }
+    & .kho-head .acts { align-self:flex-start; gap:3px; }
+    & .kho-head .acts :is(.kho-pri,.kho-ghost) { font-size:14px; }
+    & .kho-head .acts .kho-pri { font-weight:650; padding-inline:13px; }
+    & .kho-head .acts .kho-pri:enabled:hover { filter:brightness(1.12); }
+    & .kho-head .acts .x { height:32px; width:30px; }
+    & .ho-progress { gap:4px 10px; min-height:26px; }
+    & .ho-progress progress { width:76px; background:var(--line); }
+    & .ho-progress progress::-webkit-progress-bar { background:var(--line); }
+    & .ho-progress .ho-notes-toggle { margin-left:4px; min-height:26px; }
+    & .ho-progress b { font-weight:600; }
+    & .ho-notes { border:0; padding:7px 0 4px; }
+    & .ho-notes > div { grid-template-columns:96px minmax(0,1fr); padding:5px 10px; align-items:baseline; }
+    & .ho-notes .k-must { background:var(--notice); }
+    & .ho-notes b { font-weight:600; }
+    & .ho-notes p { font-size:16px; font-weight:450; line-height:1.6; }
+    & .ho-notes textarea { font-size:16px; min-height:40px; padding:7px 10px; }
+    & .kho-task[data-editing] .ho-notes > div { padding-block:4px; }
+    & .ho-tools { padding:5px 0; margin-bottom:0; gap:6px; }
+    & .ho-sections { gap:3px; flex-wrap:wrap; }
+    & .ho-sections button { min-height:37px; font-size:15px; font-weight:500; padding-inline:8px; border-radius:6px; }
+    & .ho-sections button[aria-pressed=true] { font-weight:700; color:var(--blue); }
+    & .ho-sections button[aria-pressed=true]::after { height:2px; }
+    & .ho-sections button[aria-pressed=true] small { color:inherit; }
+    & .ho-sections button small { font-size:14px; }
+    & .ho-limits select { font-size:14px; max-width:132px; height:32px; font-weight:500; }
+    & .kho-tl:not(.is-edit) > li { grid-template-columns:54px minmax(0,1fr); gap:10px; }
+    & .kho-tl:not(.is-edit) .steps { padding:0; gap:0; }
+    & .kho-tl:not(.is-edit) .mo { font-size:15px; background:var(--soft); margin-top:12px; }
+    & .kho-tl:not(.is-edit) > li::before { background:var(--hair); width:1px; top:41px; }
+    & .kho-tl:not(.is-edit) > li .kho-step {
+      padding:10px 0; box-shadow:none; background:transparent!important; border:0; border-radius:0;
+      gap:12px;
+    }
+    & .kho-tl:not(.is-edit) > li .kho-step + .kho-step { border-top:1px solid var(--hair); }
+    & .kho-step .bd { gap:5px; }
+    & .kho-step .bd .hl .tt { flex-basis:184px; font-size:17px; font-weight:670; }
+    & .kho-step.done .bd .hl .tt { font-weight:500; color:var(--quiet); }
+    & .kho-step .ck { margin-top:2px; border-radius:5px; }
+    & .kho-step .ck:enabled:hover { border-color:var(--blue); }
+    & .kho-step .hl { align-items:baseline; }
+    & .kho-step .hl :is(.wh,.mt,.kho-cal) { font-size:14px; }
+    & .kho-step .hl .wh { font-weight:650; background:transparent; color:var(--blue); padding-inline:5px; }
+    & .kho-step .kho-detail, & .kho-detail :is(.dp, .dl) { font-size:16px; line-height:1.6; color:var(--ink); }
+    & .kho-step .kho-detail .dn { font-size:15px; line-height:1.55; background:var(--soft); border:0; color:var(--quiet); font-weight:450; }
+    & .kho-tl.is-edit > li { display:block; }
+    & .kho-tl.is-edit :is(.mo), & .kho-tl.is-edit > li::before { display:none; }
+    & .kho-tl .steps .kho-step.edit { padding:12px; border:1px solid var(--line); }
+    & .kho-step.edit :is(input,select,textarea) { font-size:15px; }
+    & .kho-step.edit .er input.tt { min-width:min(208px,100%); }
+    & .kho-step.edit .er .ops { margin-inline-start:auto; }
+    & .kho-step.edit input.wh { width:76px; }
+    & .kho-de { background:var(--soft); border-radius:5px; }
+    & .kho-list { padding:14px; align-content:start; }
+    & .kho-list .tools, & .kho-list .srch { min-width:0; }
+    & .kho-role { border:0; box-shadow:none; }
+    & .kho-role > header { background:var(--soft); border-radius:5px; }
+    & .kho-role li button[aria-current=true] { color:var(--blue); background:var(--picked); }
+    & .kho-role .tx, & .ho-overview button, & .kho-mymonth .mine .tx { font-size:15px; font-weight:500; }
+    & .kho-role .tx { white-space:normal; overflow-wrap:anywhere; }
+    & .ho-overview { padding:18px 24px; }
+    & .ho-overview section { grid-template-columns:minmax(92px,23%) minmax(0,1fr); }
+    & .kho-cm li, & .kho-cm li.me { border:0; border-radius:5px; background:var(--soft); }
+    & .kho-cm li p { font-size:16px; }
+    & .kho-mymonth .col { border-radius:0; border:none; padding:0; }
+    & .kho-mymonth li button { border-radius:4px; }
+    & .kho-parts { border:0; margin:10px 0 4px; padding:10px; background:var(--soft); border-radius:6px; }
+    & .kho-parts .part { padding:8px 10px; border-radius:6px; min-width:0; overflow-wrap:anywhere; }
+    & .kho-parts .part.me { border-color:var(--blue); box-shadow:none; }
+    & .kho-parts .hd { flex-wrap:wrap; }
+    & .kho-parts :is(.who,.lnk,.tag) { font-size:14px; }
+    & .kho-main .kho-card { min-width:0; grid-template-columns:minmax(0,1fr); }
+    @media (max-width:1140px) {
+      & .kho-head .acts :is(.kho-pri,.kho-ghost) { padding-inline:6px; }
+      & .kho-top { gap:8px!important; }
+      & .ho-modes button { padding-inline:7px; }
+      & .ho-modes svg { display:none; }
+      & .kho-body.ho-manage { grid-template-columns:350px minmax(0,1fr)!important; }
+    }
+    @media (max-height:660px) {
+      & .kho-head { position:static; }
+    }
+  }
+}
+
+/* 인계 문서 넓게 읽기 · 목록은 숨겨도 같은 업무와 필터를 유지한다. */
+.ho-pane-toggle { display:none; }
+html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
+  --ho-late:#af322c;
+  --ho-action:var(--desk-active,color-mix(in srgb,var(--accent) 11%,var(--paper)));
+  & .ho-item[data-timing] .ho-date { color:var(--blue); }
+  & .ho-item[data-timing="지남"] .ho-date { color:var(--ho-late); }
+  & .ho-item .ho-date small.ho-day-hint { font-size:13px; font-weight:660; }
+  & .kho-step .hl .wh[data-timing] { height:auto; line-height:1.5; gap:6px; flex-wrap:wrap; }
+  & .kho-step .wh[data-timing="지남"] { color:var(--ho-late); }
+  & .ho-next {
+    display:inline-flex; padding:2px 7px; margin-right:8px; line-height:1.4; border-radius:5px;
+    font-weight:680; font-size:14px; color:var(--inverse); background:var(--accent); vertical-align:2px;
+  }
+}
+@media screen and (min-width:961px) {
+  html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
+    & button.ho-pane-toggle {
+      display:inline-flex; align-items:center; justify-content:center; gap:6px;
+      font:inherit; font-size:14px; font-weight:680; white-space:nowrap;
+      background:var(--paper); border:1px solid color-mix(in srgb,var(--accent) 48%,var(--paper));
+      color:var(--accent); padding:0 9px; min-height:34px; border-radius:7px;
+    }
+    & button.ho-pane-toggle:disabled { color:var(--quiet); border-color:var(--line); }
+    & button.ho-pane-toggle:enabled:hover { background:var(--ho-action); border-color:var(--accent); }
+    & button.ho-pane-toggle[aria-expanded=false] { background:var(--accent); color:var(--inverse); border-color:var(--accent); }
+    & button.ho-pane-toggle[aria-expanded=false]:hover { filter:brightness(1.08); }
+    & .kho-body[data-wide] { grid-template-columns:minmax(0,1fr)!important; }
+    & .kho-body[data-wide] > aside { display:none!important; }
+    & .kho-body[data-wide] > .kho-main { height:var(--hdesk-height); border-radius:11px; }
+    & .kho-body[data-wide] .kho-task { padding-inline:clamp(22px,2vw,40px); }
+    & .kho-body[data-wide] .ho-title h2 { font-size:24px; }
+    & .kho-body[data-wide] .kho-step .bd .hl .tt { font-size:18px; }
+    & .kho-body[data-wide] .kho-detail :is(.dl,.dp) { font-size:17px; }
+    & .kho-body[data-wide] .kho-step.edit :is(input,select,textarea) { font-size:16px; }
+    & .ho-items .ho-item { padding-block:10px; }
+    & .ho-items .ho-item[aria-current=true], & .kho-role li button[aria-current=true] {
+      box-shadow:inset 4px 0 var(--blue); background:var(--picked);
+    }
+    & .ho-item[aria-current=true] .ho-date {
+      padding:4px 0; border-radius:7px; background:var(--blue); color:var(--inverse);
+    }
+    & .ho-item[aria-current=true][data-timing="지남"] .ho-date { background:var(--ho-late); color:var(--inverse); }
+    & .ho-item .ho-state.is-todo { color:var(--quiet); }
+    & .ho-item[data-timing] .ho-state.is-todo { color:var(--blue); }
+    & .ho-item[data-timing="지남"] .ho-state.is-todo { color:var(--ho-late); }
+    & .ho-title h2 { font-size:23px; font-weight:750; }
+    & .ho-progress progress { width:94px; height:8px; }
+    & .ho-notes > div { border-left:4px solid transparent; }
+    & .ho-notes b { font-size:15px; font-weight:660; }
+    & .ho-notes .k-summary b { color:var(--blue); }
+    & .ho-notes .k-changes b { color:var(--accent); }
+    & .ho-notes .k-must {
+      background:color-mix(in srgb,#ffb02f 17%,var(--paper));
+      border-left-color:color-mix(in srgb,var(--attention) 56%,#ffb02f);
+    }
+    & .ho-notes .k-must p { color:var(--ink); font-weight:630; }
+    & .ho-sections button[aria-pressed=true] { background:var(--picked); }
+    & .kho-tl:not(.is-edit) .mo { background:var(--ho-action); color:var(--accent); }
+    & .kho-tl:not(.is-edit) .kho-step[data-next] .ck { border-color:var(--accent); }
+    & .kho-step .hl .wh[data-timing] { background:var(--picked); border-radius:5px; padding:1px 7px; }
+    & .kho-step .hl .wh[data-timing="지남"] { background:color-mix(in srgb,var(--ho-late) 11%,var(--paper)); }
+    & .kho-step.done .hl .wh { color:var(--quiet); }
+    & .kho-step .hl .tt { overflow-wrap:anywhere; }
+    @media (min-width:1190px) {
+      & .kho-body[data-wide] .kho-task:not([data-editing]) .ho-notes {
+        display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; padding-block:14px 8px;
+      }
+      & .kho-body[data-wide] .kho-task:not([data-editing]) .ho-notes > div {
+        grid-template-columns:minmax(0,1fr); align-content:start; gap:6px; padding:9px 13px;
+      }
+      & .kho-body[data-wide] .kho-task:not([data-editing]) .ho-notes > div:not(.k-must) {
+        border-left-width:0; background:var(--soft); border-radius:6px;
+      }
+    }
+    @media (max-width:1240px) {
+      & .kho-top { gap:8px!important; }
+      & .ho-modes button { padding-inline:7px; }
+    }
+  }
+}
+html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work { --ho-late:#ffaaa0; }

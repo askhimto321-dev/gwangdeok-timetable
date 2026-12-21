@@ -31,11 +31,22 @@ function Summary({project:p}){
     <small>{actual.length?"실시":"계획"} {rows.length}회 · {formatMinutes(total)}</small></div>;
 }
 
+export function DeskActions({data,busy,open}){
+  const result=data.projects.find(p=>p.status==="approved")||data.projects[0];
+  return <div className="vpd-buttons">
+    <ProjectFiles templatesOnly data={data} project={{}} step="apply" saving={busy}/>
+    <button type="button" data-kdn-bare className="vp-btn" disabled={busy} data-vp-guide="results"
+      onClick={()=>open(result,"results")}><ClipboardCheck size={17}/>결과·실적</button>
+    <button type="button" data-kdn-bare className="vp-btn primary vp-project-new" disabled={busy} data-vp-guide="create"
+      onClick={()=>open(null,"apply")}><Plus size={17}/>새 신청</button>
+  </div>;
+}
+
 export default function ProjectDesk({data,busy,open,filters,setFilters}){
   const review=data.actor.reviewer;
   const {q="",kind="all",state="all"}=filters;
   const filter=values=>setFilters(prev=>({...prev,...values}));
-  const labels={all:"전체",write:"작성할 일",wait:review?"검토 대기":"검토 중",done:"확정",closed:"철회"};
+  const labels={all:"전체",write:"작성 중",wait:review?"검토 대기":"검토 중",done:"확정",closed:"철회"};
   const priority=review ? ["wait","fix","write","done","closed"] : ["fix","write","wait","done","closed"];
   const order=p=>priority.indexOf(groupOf(p));
   const query=q.replace(/\s/g,"").toLowerCase();
@@ -47,23 +58,16 @@ export default function ProjectDesk({data,busy,open,filters,setFilters}){
   const count=type=>active.filter(p=>p.type===type).length;
   const tabs=review?["all","wait","write","done"]:["all","write","wait","done"];
   if(state==="closed"||tasksOf("closed").length)tabs.push("closed");
-  const create=()=>open(null,"apply");
-  return <section className="vpd" aria-label="프로젝트 목록">
-    <div className="vpd-title">
-      <h3>{review?"전체 프로젝트":"내 프로젝트"}</h3>
-      <div className="vpd-count"><span>프봉 <b>{count("service")}</b></span><span>학주프 <b>{count("research")}</b></span></div>
-      <div className="vpd-buttons">
-        <ProjectFiles templatesOnly data={data} project={{}} step="apply" saving={busy}/>
-        <button type="button" data-kdn-bare className="vp-btn" disabled={busy} data-vp-guide="results" onClick={()=>open(data.projects.find(p=>p.status==="approved")||data.projects[0],"results")}><ClipboardCheck size={17}/>결과·실적</button>
-        <button type="button" data-kdn-bare className="vp-btn primary vp-project-new" disabled={busy} data-vp-guide="create" onClick={create}><Plus size={17}/>새 신청</button>
-      </div>
-    </div>
+  return <section className="vpd" aria-label={review?"전체 프로젝트 목록":"내 프로젝트 목록"}>
     <div className="vpd-filters">
       <div className="vpd-tabs" role="group" aria-label="진행 상태" data-vp-guide="desk">
         {tabs.map(key=><button type="button" key={key} data-kdn-bare aria-pressed={key===state} onClick={()=>filter({state:key})}>
           {labels[key]}<b>{tasksOf(key).length}</b></button>)}
       </div>
       <div className="vpd-query">
+        <div className="vpd-count" aria-label="철회 제외">
+          <span>프봉 <b>{count("service")}</b></span><span>학주프 <b>{count("research")}</b></span>
+        </div>
         <select aria-label="목록 필터" value={kind} onChange={e=>filter({kind:e.target.value})}>
           <option value="all">전체 유형</option><option value="service">프봉</option><option value="research">학주프</option>
           {review && data.actor.teacher && <option value="mine">내 담당</option>}
@@ -74,7 +78,7 @@ export default function ProjectDesk({data,busy,open,filters,setFilters}){
     {projects.length?<div className="vpd-scroll"><table aria-label="프로젝트별 활동 현황">
       <thead><tr><th scope="col">유형</th><th scope="col">프로젝트명</th>
         <th scope="col">{review?"담당교사":"대표 학생"}</th><th scope="col">참여</th>
-        <th scope="col">활동 일정</th><th scope="col">진행 상태</th><th scope="col">바로가기</th>
+        <th scope="col">활동 일정</th><th scope="col">진행 상태</th><th scope="col">다음 업무</th>
       </tr></thead>
       <tbody>{projects.map(p=>{
         const group=groupOf(p),Icon=icons[group],members=projectMembers(p);
@@ -94,7 +98,7 @@ export default function ProjectDesk({data,busy,open,filters,setFilters}){
         </tr>;
       })}</tbody>
     </table></div>:<div className="vp-empty vpd-empty" role="status"><h3>{data.projects.length?"조건에 맞는 프로젝트가 없습니다.":"아직 등록한 프로젝트가 없습니다."}</h3>
-      {data.projects.length?<button className="vp-btn" data-kdn-bare type="button" onClick={()=>setFilters({})}>전체 목록 보기</button>:<button className="vp-btn" data-kdn-bare type="button" disabled={busy} onClick={create}>첫 프로젝트 신청</button>}
+      {data.projects.length?<button className="vp-btn" data-kdn-bare type="button" onClick={()=>setFilters({})}>전체 목록 보기</button>:<button className="vp-btn" data-kdn-bare type="button" disabled={busy} onClick={()=>open(null,"apply")}>첫 프로젝트 신청</button>}
     </div>}
   </section>;
 }

@@ -14,6 +14,7 @@ function watchDesktop(update) {
   return () => desktop?.removeEventListener?.("change", update);
 }
 const isDesktop = () => !!desktop?.matches;
+export const useDesktopRail = () => React.useSyncExternalStore(watchDesktop, isDesktop, () => false);
 const railPreference = "kd_light_new_rail_collapsed";
 
 function readRailPreference() {
@@ -66,8 +67,15 @@ function openItem(item) {
 
 export default function WorkRail({ label = "메뉴", compact = false, groups = [], footer = null, legend = true }) {
   useRailTop();
+  const navigation = React.useContext(WorkspaceNavigation);
   const canFold = getUiMode() === "light-new";
-  const [folded, setFolded] = React.useState(() => canFold && readRailPreference());
+  const [preference, setFolded] = React.useState(readRailPreference);
+  const activeItem = groups.flatMap(group => group.items || []).find(item => item?.active)?.key;
+  // 바로가기가 있는 홈과 작성 화면에서는 임시로 폭을 넓힌다. 사용자가 선택한 다른 업무의 메뉴 너비는 유지한다.
+  const autoFold = navigation?.current === "home" || (navigation?.current === "teacherZone" && activeItem === "records");
+  const [showInFocus, setShowInFocus] = React.useState(false);
+  React.useEffect(() => { if (!autoFold) setShowInFocus(false); }, [autoFold]);
+  const folded = autoFold ? !showInFocus : (navigation || canFold) && preference;
   const [resizing, setResizing] = React.useState(false);
   React.useEffect(() => {
     if (!resizing) return;
@@ -79,6 +87,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   const ToggleIcon = folded ? PanelLeftOpen : PanelLeftClose;
   function toggleRail() {
     setResizing(true);
+    if (autoFold) { setShowInFocus(folded); return; }
     setFolded(!folded);
     try { localStorage.setItem(railPreference, folded ? "0" : "1"); }
     catch { /* 설정을 저장할 수 없어도 현재 화면에서는 접고 펼칠 수 있습니다. */ }
@@ -87,9 +96,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   const used = new Set(shown.flatMap(group => group.items.map(item => (item.badge && typeof item.badge === "object" ? item.badge.kind : item.badge ? "cnt" : ""))).filter(Boolean));
   const heading = label.replace(/ 메뉴$/, "");
   const entries = shown.flatMap(group => group.items);
-  const navigation = React.useContext(WorkspaceNavigation);
-  const wide = React.useSyncExternalStore(watchDesktop, isDesktop, () => false);
-  const unified = wide && navigation;
+  const unified = !!navigation;
   // 홈과 선생님 ZONE의 같은 목적지 바로가기는 주 메뉴에 이미 있다.
   const visibleGroups = unified ? shown.map(group => ({ ...group, items: group.items.filter(item =>
     !(navigation.current === "home" && ["home", "timetable"].includes(item.key)) &&
@@ -105,7 +112,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
       <RailBadge badge={item.badge} />
     </button>)}
   </div>);
-  if (unified) return <WorkspaceRail key={navigation.current} navigation={navigation} label={label} activeItem={entries.find(item => item.active)?.key}
+  if (unified) return <WorkspaceRail key={navigation.current} navigation={navigation} label={label} activeItem={activeItem}
     folded={folded} resizing={resizing} onToggle={toggleRail} listId={listId} footer={footer}>
     {workGroups}
   </WorkspaceRail>;

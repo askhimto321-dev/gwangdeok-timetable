@@ -4,7 +4,7 @@ import App from './App.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import './theme.css'
 import './schoolOutput.css'
-import { applyUiModeToDocument } from './uiMode.js'
+import { applyUiModeToDocument, getUiMode, mapCssText } from './uiMode.js'
 import { applyViewPrefs } from './viewPrefs.js'
 import { installChunkReloadHandler } from './chunkReload.js'
 
@@ -21,6 +21,7 @@ import admitOutputs from './admitOutputs.css?inline'
 import workTabs from './workTabs.css?inline'
 import graphite from './graphite.css?inline'
 import lightNew from './lightNew.css?inline'
+import schoolHome from './lnSchoolHome.css?inline'
 import lightNewZone from './lightNewZone.css?inline'
 import lightNewTimetable from './lightNewTimetable.css?inline'
 
@@ -37,7 +38,23 @@ import lnClasses from './lnClasses.css?inline'
 import tableReadability from './tableReadability.css?inline'
 import lnNotices from './lnNotices.css?inline'
 
-applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls, tableReadability].join('\n'), [graphite, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls, tableReadability].join('\n'))
+import workspaceRail from './workspaceRail.css?inline'
+import deskShell from './deskShell.css?inline'
+import deskGrades from './deskGrades.css?inline'
+import deskRecords from './deskRecords.css?inline'
+import deskVolunteer from './deskVolunteer.css?inline'
+import deskProjects from './deskProjects.css?inline'
+import deskHandover from './deskHandover.css?inline'
+
+const teacherDesk = [workspaceRail, deskShell, deskGrades, deskRecords, deskVolunteer, deskProjects, deskHandover].join('\n')
+// 두 보드의 레이아웃을 공유하고 색만 현재 모드에 맞춘다.
+const boards = [schoolHome, lightNewZone].join('\n')
+// Vite는 배포용 CSS 선택자에서 속성값 양쪽 따옴표를 제거한다.
+const lightBoardScope = /html\[data-kd-theme=["']?light-new["']?\]/g
+const darkBoards = getUiMode() === 'dark'
+  ? mapCssText(boards.replace(lightBoardScope, 'html[data-kd-ui="dark"]'), 'dark')
+  : ''
+applyUiModeToDocument(undefined, [lightNew, boards, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls, tableReadability, teacherDesk].join('\n'), [graphite, lnTeaching, darkBoards, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls, tableReadability, teacherDesk].join('\n'))
 applyViewPrefs()
 // 배포 확인용: 개발자 도구에서 document.documentElement.dataset.build로 지금 올라간 버전을 봅니다.
 try { document.documentElement.dataset.build = __KD_BUILD__ } catch { /* ignore */ }

@@ -81,6 +81,14 @@ export function expandOccurrences(items, fromKey, toKey) {
 }
 export const shiftKey = (key, days) => keyOfDay(dayNo(key) + days);
 
+// 이동 후 날짜와 달력·상세·인쇄 기간을 일치시킵니다. 다음 달에 없는 날짜는 말일로 맞춥니다.
+export function movePlannerDate(key, period, delta) {
+  if (period !== "month") return shiftKey(key, delta * (period === "week" ? 7 : 1));
+  const [year, month, day] = key.split("-").map(Number);
+  const last = new Date(year, month + delta, 0).getDate();
+  return dateKey(new Date(year, month - 1 + delta, Math.min(day, last)));
+}
+
 // 홈 알림: 아직 안 끝낸 일정 중 (1) 미리 알림 날짜가 된 것 (2) 날짜가 지났는데 안 끝낸 것(최근 14일).
 export function plannerAlerts(items, now = new Date()) {
   const todayKey = dateKey(now), today = dayNo(todayKey);

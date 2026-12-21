@@ -130,7 +130,7 @@ function TemplateList({close,onRun,busy,message}) {
     <section className="vp-card">
       <div className="vp-head"><h2>빈 양식 다운로드</h2>
         <button type="button" data-kdn-bare className="vp-btn small plain" aria-label="양식 창 닫기" onClick={close}><X size={20}/></button></div>
-      <p className="vp-note">학생 정보와 작성 내용이 없는 양식입니다. 한글 파일은 HWPX로 저장됩니다.</p>
+      <p className="vp-note">학생 정보 미포함 · 한글 파일은 HWPX 형식</p>
       {groups.map(([type,name])=><section key={type}><h3>{name}</h3>
         {templates.filter(d=>d.type===type).map(item=><div key={item.id} className="vp-template-row">
           <b>{kinds[item.kind]}</b><OutputButtons {...{item,onRun,busy}}/>
@@ -165,7 +165,7 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome,saving,tem
   return <>
     <section className="vp-files" aria-label={templatesOnly?"빈 양식":"문서 출력"} data-results={results}>
       {!templatesOnly && <div className="vp-output" data-vp-guide="output">
-        <b>문서 출력</b>
+        <b>{results?"결과 출력":"문서 출력"}</b>
         {results && <select className="vp-print-project" aria-label="출력할 프로젝트" value={files.projectId}
           disabled={blocked || !projects.length} onChange={e=>{setMessage(null);setProjectId(e.target.value);setChoice("");}}>
           <option value="">{projects.length?"확정 프로젝트 선택":"확정된 프로젝트 없음"}</option>

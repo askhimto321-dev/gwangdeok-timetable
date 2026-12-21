@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plannerAlerts, upcomingItems, monthCells, schoolEventsByDate, normalizeItems, dLabel, plannerKey } from "../src/teacherPlanner.js";
+import { plannerAlerts, upcomingItems, monthCells, schoolEventsByDate, normalizeItems, dLabel, plannerKey, movePlannerDate } from "../src/teacherPlanner.js";
 
 const now = new Date(2026, 9, 28, 10, 0); // 2026-10-28
 
@@ -110,4 +110,12 @@ test("밤 11시대 약속은 ICS와 구글 캘린더에서 다음날로 이어�
   assert.equal(params.get("dates"), "20261231T233000/20270101T003000");
   assert.equal(params.get("details"), "https://example.org/demo");
   assert.equal(new URL(googleCalendarUrl({ ...item, time: "22:30" })).searchParams.get("dates"), "20261231T223000/20261231T233000");
+});
+
+test("달력 이동 시 말일·윤년·연도를 반영해 상세와 인쇄에 쓸 날짜를 정한다", () => {
+  assert.equal(movePlannerDate("2026-01-31", "month", 1), "2026-02-28");
+  assert.equal(movePlannerDate("2028-03-31", "month", -1), "2028-02-29");
+  assert.equal(movePlannerDate("2026-12-21", "month", 1), "2027-01-21");
+  assert.equal(movePlannerDate("2026-12-31", "week", 1), "2027-01-07");
+  assert.equal(movePlannerDate("2026-03-01", "day", -1), "2026-02-28");
 });

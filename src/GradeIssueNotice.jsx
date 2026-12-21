@@ -9,19 +9,23 @@ const reasons = {
 const reference = issue => issue.kind === "excluded" || issue.kind === "waiting";
 const normalize = text => text.normalize("NFKC").replace(/\s/g, "").toLowerCase();
 
-export default function GradeIssueNotice({ entries, counts, activeView, onEdit, nameControls, onRefresh, refreshing }) {
+export default function GradeIssueNotice({ pendingOnly, onClosePending, entries, counts, activeView, onEdit, nameControls, onRefresh, refreshing }) {
   const id = useId();
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(pendingOnly);
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
   if (!entries.length) return null;
   const people = entries.filter(entry => entry.sid);
   const needsCheck = entry => entry.issues.some(issue => !reference(issue));
   const inView = issue => activeView && issue.examId === activeView;
+  const recognition = issue => issue.kind === "missing" && issue.reason === "인정결";
+  const matching = entries.filter(entry => entry.issues.some(recognition));
   const unresolved = entries.find(needsCheck);
-  const sample = entries.find(entry => entry.issues.some(inView)) || unresolved || entries[0];
-  const issue = sample.issues.find(inView) || sample.issues.find(i => !reference(i)) || sample.issues[0];
-  const head = [sample.sid, sample.name, issue.label, issue.reason].filter(Boolean).join(" · ");
+  const sample = entries.find(entry => entry.issues.some(inView)) || matching[0] || unresolved || entries[0];
+  const issue = sample.issues.find(inView) || sample.issues.find(recognition) || sample.issues.find(i => !reference(i)) || sample.issues[0];
+  const prompt = recognition(issue);
+  const recognitionOnly = prompt && entries.every(entry => entry.sid && entry.issues.every(item => reference(item) || recognition(item)));
+  const head = [sample.sid, sample.name, issue.label, issue.reason, prompt && !recognitionOnly && "인정점 미입력"].filter(Boolean).join(" · ");
   const options = Object.entries(reasons).filter(([key]) => entries.some(entry => entry.issues.some(i => i.kind === key)));
   const selection = options.some(([key]) => key === category) ? category : "";
   const visible = opened ? entries.filter(entry => {
@@ -40,12 +44,14 @@ export default function GradeIssueNotice({ entries, counts, activeView, onEdit, 
   return <section className="tg-issues no-print no-minimum-print" data-note={!unresolved || undefined} aria-label="과목별 학생 점검">
     <div className="gi-bar">
       <button data-kdn-bare type="button" className="gi-trigger" aria-controls={id} aria-expanded={opened}
-        onClick={() => { setOpened(!opened); setCategory(""); setQuery(""); }}>
+        onClick={() => { if (pendingOnly) { onClosePending(); return; } setOpened(!opened); setCategory(""); setQuery(""); }}>
         <Icon size={17} aria-hidden="true"/>
-        <strong>{unresolved ? "성적 점검" : "산출 안내"} {countText}</strong>
+        <strong>{pendingOnly ? "미산출 " + people.length + "명" : (recognitionOnly ? "인정점 입력 필요 " : unresolved ? "성적 점검 " : "산출 안내 ") + countText}</strong>
         <span role="status" className="gi-sample" title={head}>{head}</span>
         <b>{opened ? "내역 접기" : "학생별 내역"}<ChevronDown size={16} aria-hidden="true"/></b>
       </button>
+      {prompt && onEdit && sample.editable && !opened && <button type="button" data-kdn-bare className="gi-recognize"
+        aria-label={sample.sid + " " + issue.label + " 인정점 입력"} onClick={() => onEdit(sample.sid, issue.examId)}>인정점 입력</button>}
       {hasNames && <div className="gi-names">
         {nameControls && <button type="button" data-kdn-bare className="tg-enter-names" onClick={() => nameControls.open("")}>이름 입력</button>}
         <button type="button" data-kdn-bare disabled={refreshing} onClick={onRefresh}>
@@ -55,15 +61,15 @@ export default function GradeIssueNotice({ entries, counts, activeView, onEdit, 
     </div>
     <div id={id} hidden={!opened}>
       {opened && <>
-        <div className="gi-tools">
+        {(entries.length > 1 || query) && <div className="gi-tools">
           <strong className="gi-counts">학생별 산출 여부</strong>
-          <select aria-label="점검 사유" value={selection} onChange={e => setCategory(e.target.value)}>
+          {options.length > 1 && <select aria-label="점검 사유" value={selection} onChange={e => setCategory(e.target.value)}>
             <option value="">모든 사유</option>
             {options.map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
+          </select>}
           <label><Search size={15} aria-hidden="true"/><input type="search" autoComplete="off" placeholder="학번·이름·사유" aria-label="점검 학생 검색"
             value={query} onChange={e => setQuery(e.target.value)}/></label>
-        </div>
+        </div>}
         <div className="gi-scroll">
           <table aria-label="성적 점검 학생별 내역" style={{ minWidth: 490 + counts.length * 106 }}>
             <thead><tr><th scope="col">학번</th><th scope="col">이름</th>
@@ -75,8 +81,12 @@ export default function GradeIssueNotice({ entries, counts, activeView, onEdit, 
                 const status = item.status.get(entry.sid) || (entry.sid ? "명단 없음" : "—");
                 return <td key={item.id} data-result={status}>{status}</td>;
               })}
-              <td>{entry.issues.map(({kind,label,reason},index) => <div className="gi-reason" key={index}>
+              <td>{entry.issues.map(({kind,label,reason,examId},index) => <div className="gi-reason" key={index}>
                 <b data-info={reference({kind}) || undefined}>{label}</b> {reason}
+                {recognition({kind,reason}) && (entry.editable && onEdit
+                  ? <button type="button" data-kdn-bare aria-label={entry.sid + " " + label + " 인정점 입력"}
+                      onClick={() => onEdit(entry.sid, examId)}>인정점 입력</button>
+                  : " · 인정점 미입력")}
               </div>)}</td>
               {onEdit && <td>{entry.editable && nameControls?.ids.has(entry.sid)
                 ? <button type="button" data-kdn-bare aria-label={entry.sid + " 이름 직접 입력"}

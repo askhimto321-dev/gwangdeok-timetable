@@ -1,0 +1,109 @@
+/* 교직원 도구 공통 색. 밝기와 관계없이 위치, 선택 상태, 글자 크기는 동일하다. */
+@media screen {
+  html[data-kd-theme="light-new"] {
+    --desk-ink:#162e42; --desk-muted:#4e6476; --desk-line:#cbd6df; --desk-paper:#fff;
+    --desk-soft:#f3f6f9; --desk-accent:#006857; --desk-link:#155aab; --desk-warn:#944108;
+    --desk-tint:#e8f1ff; --desk-on:#fff; --desk-active:#e0f3ed;
+  }
+  html[data-kd-ui="dark"] {
+    --desk-ink:#edf2f5; --desk-muted:#b8c8d4; --desk-line:#46505a; --desk-paper:#20262c;
+    --desk-soft:#171d23; --desk-accent:#7ce1c5; --desk-link:#9ecaff; --desk-warn:#ffbf7e;
+    --desk-tint:#233e59; --desk-on:#06241e; --desk-active:#183f3a;
+  }
+  html[data-kd-theme="light-new"][data-kd-contrast="high"] {
+    --desk-ink:#051121; --desk-muted:#223749; --desk-line:#637587; --desk-link:#003e83; --desk-accent:#004639;
+  }
+  html[data-kd-ui="dark"][data-kd-contrast="high"] {
+    --desk-ink:white; --desk-muted:#e5eef4; --desk-line:#8396a7; --desk-paper:#13181b; --desk-soft:#080c11;
+  }
+}
+
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scenes {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scenes img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 55%;opacity:0}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scenes img.show {opacity:1}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scenes:after {content:"";position:absolute;inset:0;background:linear-gradient(93deg,#062523e3 0,#0d24259e 32%,#09212b0a 71%),linear-gradient(0deg,#04171c80,transparent 36%)}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools {position:absolute;z-index:1;right:28px;bottom:91px;display:flex;align-items:center;padding:0 2px;gap:1px;background:#071e21aa;border:1px solid #ffffff54;backdrop-filter:blur(6px);border-radius:10px;color:white}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools>span {font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button {padding:0;display:grid;place-items:center;min-width:32px;min-height:32px;border:0;background:transparent;border-radius:50%;color:white;cursor:pointer}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button:hover, html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button:focus-visible {background:#ffffff38;outline:1px solid white}
+html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button svg {width:18px;height:18px}
+
+@media screen and (min-width:1100px) {
+  html:root body .kdn-app[data-kd-sec]:has(.kw-rail) {background:var(--desk-soft)}
+  html:root body .kdn-app[data-kd-sec] .ln-school-home {
+    --home-fg:var(--desk-ink);--home-green:var(--desk-accent);--home-edge:var(--desk-line);--home-hair:var(--desk-line);
+    & .ln-home-tools .ln-home-links button {font-size:15px; font-weight:590}
+    & .ln-home-tools .ln-home-links button svg:first-child {color:var(--desk-accent)}
+    & .ln-home-hero {border-radius:14px}
+    & .ln-home-box {background:var(--desk-paper);border-color:var(--desk-line)}
+  }
+  html[data-kd-ui="dark"] body .kdn-app[data-kd-sec] .ln-school-home {
+    & .ln-home-hero, & .ln-home-hero h1 {color:white}
+    & .ln-home-dock section, & .ln-bulletin .ln-home-event {background:var(--desk-paper);border-color:var(--desk-line)}
+    & .ln-home-tools .ln-home-links button, & .ln-student-links button:first-child {background:var(--desk-soft);border-color:var(--desk-line);color:var(--desk-ink)}
+    & .ln-home-tools .ln-home-links button:enabled:is(:hover,:focus-visible,[aria-pressed=true]), & .ln-bulletin .ln-home-event:hover {color:var(--desk-accent);background:var(--desk-active);border-color:var(--desk-accent)}
+    & .ln-home-title select {color:var(--desk-ink);background:var(--desk-soft);border-color:var(--desk-line)}
+    & .ln-bulletin .ln-home-lead {background:linear-gradient(112deg,#153e39,#203932);border-color:#37725e;color:var(--desk-ink)}
+    & .ln-bulletin .ln-home-lead:is(:hover,:focus-visible){background:var(--desk-active);border-color:var(--desk-accent)}
+    & .ln-bulletin .ln-desk-leaf rect:last-of-type {fill:#eff6f2}
+    & .ln-bulletin .ln-desk-leaf text:first-of-type {fill:#fff}
+    & .ln-bulletin .ln-desk-leaf text:last-of-type {fill:#123734}
+    & .ln-bulletin .ln-home-lead>svg:last-child {color:var(--desk-accent)}
+  }
+  html[data-kd-ui="dark"] body .kdn-app .lnz {
+    --line:var(--desk-line);--dim:var(--desk-muted);--ink:var(--desk-ink);--accent:var(--desk-accent);
+    & :is(.lnz-day,.lnz-agenda,.lnz-index) {background:var(--desk-paper)}
+    & .lnz-photo {color:white}
+    & .lnz-week button:not([aria-pressed=true],[aria-current=date]) {box-shadow:inset 0 0 0 1px var(--desk-line)!important}
+    & .lnz-week button[aria-pressed=true] span {color:inherit!important}
+    & :is(.lnz-tabs,.lnz-pin-head) button[aria-pressed=true] {background:var(--desk-accent)!important;color:var(--desk-on)!important}
+    & .lnz-pin-head button.lnz-save, & .lnz-action[aria-pressed=true] .lnz-order,
+    & .lnz-detail button[aria-current], & .lnz-week button[aria-pressed=true] {color:var(--desk-on);background:var(--desk-accent)}
+  }
+}
+
+/* 로그인 화면의 계정 신청서만 조정한다. 과목 편집기는 가입 후에도 여러 화면에서 재사용한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdl .kd-teacher-signup {
+    background:transparent!important; border:0!important; padding:0!important; margin:0 auto!important;
+    color:var(--desk-ink)!important;
+    & > svg {display:none}
+    & > div:first-of-type {font-size:20px!important; margin-top:0!important}
+    & .kd-signup-fields > input, & .kd-assignment-row :is(input,select) {
+      color:var(--desk-ink)!important; background:var(--desk-soft)!important;
+      border:1px solid var(--desk-line)!important; font-size:15px!important; min-height:38px;
+      min-width:0; max-width:100%;
+    }
+    & input::placeholder {color:var(--desk-muted)!important; opacity:1!important}
+    & .kd-signup-fields :is(span,small), & .kd-signup-fields div[style*="font-size"] {
+      font-size:13px!important; color:var(--desk-muted)!important; opacity:1!important;
+    }
+    & .kd-subj-title {margin:15px 0 10px}
+    & .kd-subj-title b {font-size:16px; color:var(--desk-ink)!important}
+    & .kd-subj-title span {font-size:14px!important; word-break:keep-all}
+    & .kd-subj-pick, & .kd-assignment-row {
+      background:var(--desk-soft)!important; border:1px solid var(--desk-line)!important; border-radius:9px;
+    }
+    & .kd-subj-pick-h b {color:var(--desk-ink)!important; line-height:1.55; word-break:keep-all}
+    & .kd-subj-pick-h span {color:var(--desk-accent)!important}
+    & .kd-subj-pick-g > small {font-weight:700}
+    & button[aria-pressed] {
+      color:var(--desk-ink)!important; background:var(--desk-paper)!important;
+      border:1px solid var(--desk-line)!important; font-weight:620!important;
+      font-size:14px!important; min-height:32px; border-radius:7px!important;
+    }
+    & button[aria-pressed=false]:hover {background:var(--desk-active)!important; border-color:var(--desk-accent)!important}
+    & button[aria-pressed=true], & .kd-signup-fields > button {
+      color:var(--desk-on)!important; background:var(--desk-accent)!important; border-color:var(--desk-accent)!important;
+    }
+    & .kd-signup-fields button[aria-pressed=true] small {color:inherit!important}
+    & :is(button,input,select):focus-visible {outline:2px solid var(--desk-link)!important; outline-offset:2px!important}
+    & .kd-subj-pick-g button {padding:5px 9px; max-width:100%; white-space:normal; word-break:keep-all}
+    & .kd-assignment-row > div:first-child {flex-wrap:wrap}
+    & .kd-assignment-row > div:first-child > :nth-child(3) {min-width:min(126px,100%)}
+  }
+  @media (min-width:1100px) {
+    html:root body .kdl .kdl-card:has(.kd-teacher-signup) {flex-basis:528px; max-width:528px; padding:24px 30px}
+    html:root body .kdl .kd-teacher-signup {max-width:100%!important}
+  }
+}

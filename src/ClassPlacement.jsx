@@ -74,44 +74,54 @@ function PlacementWorkTabs({ current, onSelect, pairs, enrolled, placement, clas
   </div>;
 }
 
-function PlacementClassTabs({ rows, selected, onSelect, changed }) {
+function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const tabsId = React.useId();
   const labelFor = ({ cls, n, m, f, inn, out, miss, blocked }) => [
     cls === "all" ? "전체" : `${cls}반`, `${n}명`, m || f ? `남 ${m} 여 ${f}` : "성별 미등록",
     cls === "all" ? `이동 ${changed}명` : inOutText(inn, out),
     miss && `분리 미반영 ${miss}명`, blocked && `수강 불가 ${blocked}명`,
   ].filter(Boolean).join(" · ");
-  return <div className="kpl-nav">
+  return <div className="kpl-nav kpl-roster-bar" data-expanded={expanded || undefined}>
     <label className="kpl-class-picker">새 반
       <select aria-label="새 반 선택" value={selected ?? ""} onChange={event => onSelect(event.target.value)}>
         {selected == null && <option value="" disabled>검색·구반 결과</option>}
         {rows.map(row => <option key={row.cls} value={row.cls}>{labelFor(row)}</option>)}
       </select>
     </label>
-    <div className="kpl-class-tabs" role="tablist" aria-label="새 반" onKeyDown={movePlacementTab}
-      style={{ "--half": Math.ceil(rows.length / 2) }}>
+    <div id={tabsId} className="kpl-class-tabs" role="tablist" aria-label="새 반" onKeyDown={movePlacementTab}>
       {rows.map(row => {
         const { cls, n, m, f, inn, out, miss, blocked } = row;
         const all = cls === "all";
         const label = all ? "전체" : `${cls}반`;
-        const gender = m || f ? `남 ${m} · 여 ${f}` : "성별 미등록";
+        const gender = m || f ? <><span>남 {m}</span> <span>여 {f}</span></> : "성별 미등록";
         const info = labelFor(row);
         return <button key={cls} type="button" data-kdn-bare role="tab" aria-label={info} title={info}
           aria-selected={selected === cls} tabIndex={selected === cls || (!selected && all) ? 0 : -1} onClick={() => onSelect(cls)}>
           <b>{label}<span>{n}명</span></b>
-          <small>{gender}</small>
-          {!!changed && <span className="kpl-class-moves">
+          {expanded && <small>{gender}</small>}
+          {expanded && !!changed && <span className="kpl-class-moves">
             {all ? <span data-tone="change">이동 {changed}명</span> : <>
               {!!inn && <span data-tone="change">+{inn}</span>}
               {!!out && <span data-tone="out">−{out}</span>}
             </>}
           </span>}
-          {(!!miss || !!blocked) && <span className="kpl-class-issues">
+          {expanded && (!!miss || !!blocked) && <span className="kpl-class-issues">
             {!!miss && <span data-tone="warn">미분리 {miss}</span>}
             {!!blocked && <span data-tone="out">수강 불가 {blocked}</span>}
           </span>}
+          {!expanded && (!!miss || !!blocked) && <span className="kpl-class-alert" aria-hidden="true">!</span>}
         </button>;
       })}
     </div>
+    <button type="button" data-kdn-bare className="kpl-class-more" aria-controls={tabsId}
+      aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+      <b>이동 {changed}명</b><span>반별 상세 {expanded ? "▴" : "▾"}</span>
+    </button>
+    <label className="kpl-find"><Search size={15} />
+      <input type="search" value={find} onChange={e => onFind(e.target.value)}
+        placeholder="이름·구반-번호 검색" aria-label="전체 반에서 이름·구반-번호 검색" />
+    </label>
   </div>;
 }
 
@@ -150,7 +160,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   const [toFilter, setToFilter] = React.useState(0);
   const [printOpen, setPrintOpen] = React.useState(false);
   const [ttSel, setTtSel] = React.useState(0);
-  const [fOpen, setFOpenRaw] = React.useState(() => { try { const state = localStorage.getItem("kd_kpl_fopen_v1"); return state === null ? getUiMode() !== "light-new" || !!rowFilter.length : state !== "0"; } catch { return true; } });
+  const [fOpen, setFOpenRaw] = React.useState(() => { try { return localStorage.getItem("kd_kpl_fopen_v1") === "1"; } catch { return false; } });
   const setFOpen = f => setFOpenRaw(v => { const n = typeof f === "function" ? f(v) : f; try { localStorage.setItem("kd_kpl_fopen_v1", n ? "1" : "0"); } catch { /* 저장 못 해도 그대로 */ } return n; });
   const [printOpt, setPrintOpt] = React.useState({ scope: "all", overview: true, roster: true, memos: true }); // 이 반으로 옮길 수 있는 학생만
   const input = React.useRef(null);
@@ -506,7 +516,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
   };
   const curTab = classes.includes(tab) ? tab : classes[0];
 
-  return <div className="kpl"><style>{CSS}</style>
+  return <div className="kpl" data-roster={curView === "roster" || undefined}><style>{CSS}</style>
     {head}{previewBox}
     {groupEdit && <GroupModal group={groupEdit} placement={placement} nameOf={nameOf} curTab={curTab} onSave={saveGroup} onRemove={groupEdit.id ? () => removeGroup(groupEdit.id) : null} onClose={() => setGroupEdit(null)} />}
     {printOpen && <div className="kpl-modal" role="dialog" aria-modal="true" aria-label="인쇄·PDF" onClick={e => e.target === e.currentTarget && setPrintOpen(false)}><div className="box prn">
@@ -560,6 +570,8 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
       // '옮길 반'까지 건 학생(필터 칩 숫자도 이 학생들 기준)
       const inTo = ([sid, x]) => !toF || (canGo(sid, toF) && Number(x.cls) !== toF);
       const baseTo = base.filter(inTo);
+      // 구반을 고르면 새 반 제한이 풀리므로 구반 인원도 같은 범위에서 센다.
+      const oldCandidates = wide ? baseTo : Object.entries(placement.students);
       const list = baseTo.filter(e => passes(e)).sort((a, b) => (oldOn && !allView && !q ? a[0].localeCompare(b[0]) : 0) || (wide ? a[1].cls - b[1].cls : 0) || (a[1].no || 99) - (b[1].no || 99) || a[0].localeCompare(b[0]));
       const sm = summary.find(s => s.cls === curTab) || {};
       const cls = review.classes[curTab] || {};
@@ -569,7 +581,6 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
       const ob = placement.classOb?.[curTab] || [];
       const cols = wide ? 11 : 10;
       const total = summary.reduce((t, x) => ({ n: t.n + (x.n || 0), m: t.m + (x.m || 0), f: t.f + (x.f || 0) }), { n: 0, m: 0, f: 0 });
-      const modern = getUiMode() === "light-new";
       const counts = new Map(summary.map(s => [s.cls, { miss: 0, blocked: 0 }]));
       let totalMiss = 0;
       for (const [id, student] of Object.entries(placement.students)) {
@@ -591,7 +602,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
       const Stat = ({ icon = "", label, n, unit = "", tone = "", hint = "" }) => <div className={`st-row ${tone}`} title={hint}><i className={`ic-${icon}`} /><span>{label}</span><b>{n}<small>{unit}</small></b></div>;
       return <>
         {placement.kind === "program" && !placement.rooms && <div className="kpl-noinfo"><AlertTriangle size={16} /><div><b>수강 확인 정보가 없어요</b><small>이 반편성은 과목·강의실 배정 정보가 들어오기 전에 올린 거예요. {canManage ? "같은 반편성 파일을 '다시 올리기'로 올리고 확인 창에서 '확인'을 누르면 이동 기록은 그대로 두고 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요." : "관리자·부장님이 같은 파일을 다시 올리면 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요."}</small></div>{canManage && <button type="button" data-kdn-bare className="kpl-btn pri" onClick={() => input.current?.click()}><Upload size={14} /> 같은 파일 다시 올리기</button>}</div>}
-        <PlacementClassTabs rows={classRows} changed={changedIds.length} onSelect={chooseClass}
+        <PlacementClassTabs rows={classRows} changed={changedIds.length} onSelect={chooseClass} find={find} onFind={setFind}
           selected={q || oldOn ? null : allView ? "all" : curTab} />
         <div className={`kpl-split2${wide ? " searching" : ""}`}>
           {!wide && <aside className="kpl-side2">
@@ -622,15 +633,20 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
             <details className="blk fold"><summary><h5>반 의견</h5><small>{(cls.memos || []).length ? `${(cls.memos || []).length}개` : "없음"}</small></summary><Memos item={cls} me={me} onAdd={t => addMemo("classes", curTab, t)} onRemove={at => removeMemo("classes", curTab, at)} placeholder="예: 리더 후보가 없어 교환 검토" /></details>
           </aside>}
           <section className="kpl-tbl">
-            <div className="tools2"><label className="kpl-find"><Search size={14} /><input value={find} onChange={e => setFind(e.target.value)} placeholder="이름·구반-번호로 전체에서 찾기" /></label>
-              <button type="button" data-kdn-bare className={`tb${fOpen ? " open" : ""}${picked.length ? " act" : ""}`} onClick={() => setFOpen(v => !v)} aria-expanded={fOpen}>필터{picked.length ? <em>{picked.length}</em> : null}<span className="car">{fOpen ? "▴" : "▾"}</span></button>
+            <div className="tools2">
+              <div className="kpl-list-count">
+                <b role="status">{q ? "전체 반 검색" : oldOn ? "구반 명단" : allView ? "전체 학생" : `${curTab}반 명단`} <span>{list.length}명</span></b>
+                {q && <button type="button" data-kdn-bare onClick={() => setFind("")}><X size={14} />검색 지우기</button>}
+                {!q && oldOn && <button type="button" data-kdn-bare onClick={() => setRowFilter(v => v.filter(k => !/^o\d+$/.test(k)))}><X size={14} />구반 필터 끄기</button>}
+              </div>
+              <button type="button" data-kdn-bare className={`tb${fOpen ? " open" : ""}${picked.length ? " act" : ""}`} onClick={() => setFOpen(v => !v)} aria-expanded={fOpen}>상세 필터{picked.length ? <em>{picked.length}</em> : null}<span className="car">{fOpen ? "▴" : "▾"}</span></button>
               {(!wide || (allView && !q)) && (placement.kind === "program" || Object.values(placement.students).some(x => x.can)) && <label className={`tsel${toF ? " act" : ""}`}><span>{allView ? "옮길 반" : `${curTab}반 →`}</span><select value={toF || 0} onChange={e => { setToFilter(Number(e.target.value)); setOpenSid(""); }}>
                 <option value={0}>{allView ? "전체" : "옮길 반 전체"}</option>
                 {(allView ? classes : classes.filter(c => c !== curTab)).map(c => { const fb = base.filter(e => passes(e)); const n = allView ? fb.filter(([sid, x]) => Number(x.cls) !== c && canGo(sid, c)).length : fb.filter(([sid]) => canGo(sid, c)).length; return <option key={c} value={c} disabled={!n && toF !== c}>{allView ? `${c}반으로 갈 수 있는 학생 (${n}명)` : `${c}반 (${n}명 가능)`}</option>; })}
               </select></label>}
               {Number(homeroomClass) > 0 && oldClasses.includes(Number(homeroomClass)) && (() => { const k = `o${Number(homeroomClass)}`; const on = rowFilter.includes(k); return <button type="button" data-kdn-bare className={`tb mine${on ? " act" : ""}`} aria-pressed={on} onClick={() => toggleFilter(k)} title="지금 우리 반(구반) 학생을 새 반과 상관없이 모아 봐요">{on ? <Check size={14} /> : <Users size={14} />} 우리 반(구반 {Number(homeroomClass)}반)</button>; })()}
               <button type="button" data-kdn-bare className="tb grp" onClick={() => setGroupEdit({ name: "", memo: "", members: [] })}><Users size={14} /> 조합 그룹</button></div>
-            {(picked.length > 0 || !!toF) && <div className="achips"><span className="res">{list.length}명</span>{picked.map(f => <button key={f.key} type="button" data-kdn-bare className={`t-${f.tone}`} onClick={() => toggleFilter(f.key)}>{f.label}<X size={11} /></button>)}{toF ? <button type="button" data-kdn-bare className="t-info" onClick={() => setToFilter(0)}>{allView ? `${toF}반으로 갈 수 있음` : `${curTab}반 → ${toF}반 가능`}<X size={11} /></button> : null}<button type="button" data-kdn-bare className="clr" onClick={() => { setRowFilter([]); setToFilter(0); }}>모두 지우기</button></div>}
+            {(picked.length > 0 || !!toF) && <div className="achips">{picked.map(f => <button key={f.key} type="button" data-kdn-bare className={`t-${f.tone}`} onClick={() => toggleFilter(f.key)}>{f.label}<X size={11} /></button>)}{toF ? <button type="button" data-kdn-bare className="t-info" onClick={() => setToFilter(0)}>{allView ? `${toF}반으로 갈 수 있음` : `${curTab}반 → ${toF}반 가능`}<X size={11} /></button> : null}<button type="button" data-kdn-bare className="clr" onClick={() => { setRowFilter([]); setToFilter(0); }}>모두 지우기</button></div>}
             {(() => { const related = (review.groups || []).filter(g => wide || g.members.some(m => Number(placement.students[m]?.cls) === curTab)); return related.length > 0 && <div className="kpl-groups"><small>조합 그룹</small>{related.map(g => { const here = g.members.filter(m => Number(placement.students[m]?.cls) === curTab); return <button key={g.id} type="button" data-kdn-bare className={here.length >= 2 ? "hot" : ""} onClick={() => setGroupEdit({ ...g })} title={g.members.map(m => `${nameOf(m)}(${placement.students[m]?.cls || "?"}반)`).join("\n")}><Users size={13} /><b>{g.name}</b><span>{here.length >= 2 ? `이 반에 ${here.length}명` : `${g.members.length}명`}</span></button>; })}</div>; })()}
             {!wide && (() => { const mv = (placement.moves || []).filter(m => Number(m.from) === curTab || Number(m.to) === curTab).slice().reverse(); return mv.length > 0 && <details className="kpl-mvlog">
               <summary><ArrowLeftRight size={14} /><b>{curTab}반 이동 기록 {mv.length}건</b><small>{inOutText(sm.inn, sm.out) || "초기 엑셀과 같아요(갔다가 돌아온 이동만 있어요)"}</small></summary>
@@ -639,14 +655,11 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
                   : outMe ? <><span className="out">보냄 <b>{nameOf(m.sid)}</b> → {m.to}반</span><em className="one">옮기기만</em></> : <><span className="in">받음 <b>{nameOf(m.sid)}</b> ← {m.from}반</span><em className="one">옮기기만</em></>}
                 <small>{m.by} · {fmt(m.at)}</small></li>; })}</ul>
             </details>; })()}
-            {oldOn && !allView && !q && <div className="kpl-sres old"><Users size={15} /><b>{oldPicked.map(k => `구반 ${k.slice(1)}반`).join(" · ")} 학생 {list.length}명{picked.some(f => f.group !== "old") ? ` · '${picked.filter(f => f.group !== "old").map(f => f.label).join(" · ")}'` : ""}</b><small>새 반과 상관없이 모아 봐요. '생활지도 주의' 칸을 눌러 표시할 수 있어요.</small><button type="button" data-kdn-bare onClick={() => setRowFilter(v => v.filter(k => !/^o\d+$/.test(k)))}><X size={13} /> 구반 필터 끄기</button></div>}
-            {allView && !q && <div className="kpl-sres all"><Users size={15} /><b>{toF ? `${toF}반으로 옮길 수 있는 학생 ${list.length}명` : `전체 학생 ${list.length}명`}{activeF ? ` · '${activeF.label}'` : ""}</b><small>모든 반을 한 번에 봐요. 새 반을 누르면 그 반으로 가요.</small></div>}
-            {q && <div className="kpl-sres"><Search size={15} /><b>'{q}' 검색 결과 {list.length}명</b><small>모든 반에서 찾았어요. 새 반을 누르면 그 반으로 가요.</small><button type="button" data-kdn-bare onClick={() => setFind("")}><X size={13} /> 검색 지우기</button></div>}
             {fOpen && <div className="kpl-filter multi" role="group" aria-label="학생 필터">
               <div className="fhd"><small>같은 줄은 하나라도, 다른 줄끼리는 모두 맞는 학생</small></div>
-              {FGROUPS.map(([g, gl]) => <div key={g} className="frow"><small>{gl}</small>{FILTERS.filter(f => f.group === g).map(f => { const on = rowFilter.includes(f.key); const n = baseTo.filter(e => passes(e, g) && f.test(e)).length; return <button key={f.key} type="button" data-kdn-bare aria-pressed={on} disabled={!n && !on} className={`t-${f.tone}${on ? " on" : ""}`} onClick={() => toggleFilter(f.key)}>{on && <Check size={12} />}{f.label} <b>{n}</b></button>; })}</div>)}
+              {FGROUPS.map(([g, gl]) => <div key={g} className="frow"><small>{gl}</small>{FILTERS.filter(f => f.group === g).map(f => { const on = rowFilter.includes(f.key); const n = (g === "old" ? oldCandidates : baseTo).filter(e => passes(e, g) && f.test(e)).length; return <button key={f.key} type="button" data-kdn-bare aria-pressed={on} disabled={!n && !on} className={`t-${f.tone}${on ? " on" : ""}`} onClick={() => toggleFilter(f.key)}>{on && <Check size={12} />}{f.label} <b>{n}</b></button>; })}</div>)}
             </div>}
-            {wide && activeF && <div className="kpl-dist" aria-label="반별 인원"><small>반별</small>{classes.map(c => { const n = list.filter(([, x]) => Number(x.cls) === c).length; return <button key={c} type="button" data-kdn-bare className={n ? "has" : ""} onClick={() => goClass(c)} title={`${c}반 명단으로`}>{c}반 <b>{n}</b></button>; })}</div>}
+            {fOpen && wide && activeF && <div className="kpl-dist" aria-label="반별 인원"><small>반별</small>{classes.map(c => { const n = list.filter(([, x]) => Number(x.cls) === c).length; return <button key={c} type="button" data-kdn-bare className={n ? "has" : ""} onClick={() => chooseClass(c)} title={`${c}반 명단으로`}>{c}반 <b>{n}</b></button>; })}</div>}
             <div className="scroll"><table className="kpl-grid">
               <thead><tr>{wide && <th className="c">새 반</th>}<th className="c">구반-번호</th><th>이름</th><th className="c">분리희망</th>{STUDENT_FLAGS.map(f => <th key={f.key} className={`c fh t-${f.tone}`} title={f.hint}>{f.label}<small>{list.filter(([sid]) => (review.students[sid]?.marks?.[f.key] || []).length).length}</small></th>)}<th className="c">메모</th><th className="c">이동</th></tr></thead>
               <tbody>{list.map(([sid, s]) => { const item = review.students[sid] || {}; const memoN = (item.memos || []).length; const r = resultOf(sid); const moved = Number(s.cls) !== Number(s.orig); const targets = movableOk(sid); const g = genderOf(sid); const cs = combosOf(sid); const same = comboSame(sid); return <React.Fragment key={sid}>
@@ -664,9 +677,9 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
                   </td>; })}
                   <td className="c"><button type="button" data-kdn-bare className={`ic${memoN ? " has" : ""}${openSid === sid && openKind === "memo" ? " on" : ""}`} onClick={() => { openPanel(sid, "memo"); setMoveSid(""); }} title="메모"><MessageSquare size={14} />{memoN ? <small>{memoN}</small> : null}</button></td>
                   <td className="c">{canMove && <button type="button" data-kdn-bare className={`mvb${moveSid === sid ? " on" : ""}`}
-                    disabled={!modern && !targets.length} title={targets.length ? `갈 수 있는 반: ${targets.join(", ")}반` : "원반 과목·시간표 규칙상 갈 수 있는 다른 반이 없어요"}
+                    title={targets.length ? `갈 수 있는 반: ${targets.join(", ")}반` : "원반 과목·시간표 규칙상 갈 수 있는 다른 반이 없어요"}
                     onClick={() => { setMoveSid(v => (v === sid ? "" : sid)); setMoveTo(toF && targets.includes(toF) ? toF : 0); setOpenSid(""); }}>
-                    {modern && !targets.length ? <><AlertTriangle size={13} /> 사유</> : <><ArrowLeftRight size={13} /> 이동</>}
+                    {!targets.length ? <><AlertTriangle size={13} /> 사유</> : <><ArrowLeftRight size={13} /> 이동</>}
                   </button>}{canMove && moved && <button type="button" data-kdn-bare className="rst" onClick={() => restoreOrig(sid)} title={`원래 배정 반(${s.orig}반)으로 되돌리기`}><RotateCcw size={12} /> {s.orig}반으로</button>}</td>
                 </tr>
                 {openSid === sid && openKind === "sep" && <tr className="sub"><td colSpan={cols}><div className="panel2 sepp">
@@ -1083,7 +1096,8 @@ function MovePanel({ course = null, setMates = [], setNum = 0, canGoTo = () => t
   const allCands = to ? swapCandidates(placement, sid, to) : [];
   const cands = allCands.filter(x => !course || Number(s.cls) === Number(x.orig) || course(x.sid, s.cls)?.ok !== false);
   const cutN = allCands.length - cands.length;
-  if (getUiMode() === "light-new") {
+  // 이동 불가 학생은 두 테마 모두 조정 창의 읽기 전용 사유만 표시한다.
+  if (getUiMode() === "light-new" || !targets.some(c => canGoTo(sid, c))) {
     return <MoveComparison {...{ placement, sid, to, setTo, targets, size, nameOf, genderOf, missSet, flagsOf,
       pairs, course, canGoTo, clash, candidates: cands, cutN, setMates, setNum, onMove, onClose }} />;
   }
@@ -1385,7 +1399,6 @@ const CSS = `
 .kpl-side2 .chk small{grid-column:2;font-size:11.5px;color:var(--kdn-muted,#64748b)}
 .kpl-side2 .kpl-memos .new{flex-direction:column}.kpl-side2 .kpl-memos .new input{flex:none;height:38px}.kpl-side2 .kpl-memos .new .kpl-btn{align-self:flex-end;min-height:32px}
 .kpl-tbl{display:grid;gap:10px;min-width:0}
-.kpl-tbl .kpl-find{max-width:none}
 .kpl-tbl .scroll{overflow-x:auto;border-radius:14px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff)}
 .kpl-grid{width:100%;border-collapse:collapse;font-size:14px;min-width:0}
 .kpl-grid th{position:sticky;top:0;z-index:1;padding:9px 8px;background:var(--kdn-surface-2,#f6f8fb);border-bottom:1px solid var(--kdn-line,#e2e8f0);font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft,#334155);text-align:left;white-space:nowrap}
@@ -1610,19 +1623,14 @@ const CSS = `
 .kpl-filter.kpl-to>small em{font-style:normal;font-weight:600;color:var(--kdn-muted,#64748b);margin-left:6px}
 
 .kpl-split2.searching{grid-template-columns:1fr!important}
-.kpl-sres.all{color:var(--kdn-ink,#111827);background:var(--kdn-surface-2,#f1f5f9);border-color:var(--kdn-line,#e2e8f0)}
 .kpl-dist{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpl-dist small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b);margin-right:2px}
 .kpl-dist button{height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);color:var(--kdn-muted,#64748b);font:inherit;font-size:12.5px;cursor:pointer}
 .kpl-dist button b{margin-left:3px;font-variant-numeric:tabular-nums}.kpl-dist button.has{color:var(--kdn-ink,#111827);border-color:#93c5fd}.kpl-dist button.has b{color:#1d4ed8}
-.kpl-sres{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,#2563eb 7%,var(--kdn-surface,#fff));border:1px solid #bfdbfe;color:#1d4ed8}
-.kpl-sres b{font-size:14.5px}.kpl-sres small{font-size:12.5px;color:var(--kdn-ink-soft,#334155)}
-.kpl-sres button{margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 12px;border-radius:9px;border:1px solid #93c5fd;background:var(--kdn-surface,#fff);color:#1d4ed8;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
 .kpl-grid .go-cls{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:99px;border:0;background:#2563eb;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
 .kpl-filter.kpl-to button{min-width:52px;justify-content:center;font-size:13.5px;font-weight:800}
 
 /* ── 리디자인(차분하게) ── */
 .tools2{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.tools2 .kpl-find{flex:1 1 240px;height:38px!important;border-radius:10px!important}
 .tools2 .tb{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 .tools2 .tb em{font-style:normal;min-width:18px;padding:0 6px;border-radius:99px;background:#2563eb;color:#fff;font-size:11.5px;text-align:center}.tools2 .tb .car{font-size:10px;color:var(--kdn-muted,#9ca3af)}
 .tools2 .tb.open,.tools2 .tb.act{border-color:#93c5fd;background:#eff6ff}.tools2 .tb.grp{color:#92400e}

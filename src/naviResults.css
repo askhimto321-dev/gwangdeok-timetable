@@ -89,11 +89,19 @@
 
 /* 대학 상세에서는 학생과 검색 조건을 확인한 뒤 바로 비교할 수 있게 합니다. */
 @media screen {
-  html:root[data-kd-theme="light-new"] body .kdn-app .ln-grades-content:has(.ln-navi-results,.susi-beta-workspace) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-grades-content:has(.ln-navi-results,.susi-beta-workspace) {
     padding-top:8px!important;
     & > div:has(> .kdn-sumb[data-compact]) {margin-bottom:7px!important}
     & .kdn-sumb[data-compact] .ln-summary-line {padding-block:5px}
     & .ln-navi-results .kdn-navi-toolbar {padding:3px 6px!important}
+    & .ln-navi-results .nv-active-conditions {
+      display:flex;align-items:center;gap:10px;min-width:0;padding-inline:10px;font-size:14px;
+      & b {white-space:nowrap;color:var(--kdn-accent-text)}
+      & span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      & button {background:none;border:0;color:var(--kdn-accent-text);font:inherit;white-space:nowrap;cursor:pointer;min-height:32px;text-decoration:underline}
+    }
+    & .ln-navi-results:has(.kdn-navi-toolbar .is-open,.ln-major-wrap) .nv-active-conditions {display:none}
+    & .ln-navi-results > div > .kdn-view-switch {padding:2px 3px 2px 10px!important}
     & .ln-navi-results .kdn-navi-toolbar .susi-beta-detail-search label:last-child {min-height:38px!important}
     @media (min-width:940px) {
       & .susi-beta-view-toolbar :is(.susi-beta-view-actions,.susi-beta-view-tabs)>button {
@@ -231,5 +239,69 @@
   }
   .kdn-app .ln-navi-list .kdn-nrt-row button.ln-unit-link>span {
     word-break:normal!important;text-wrap:balance
+  }
+}
+
+/* 기준과 필터를 접어도 기존 입력값과 인쇄 내용은 유지합니다. */
+@media screen {
+  html:root[data-kd-ui="dark"] body .kdn-app .nv-main {
+    & > .ln-college-fold, & .ln-navi-results .ln-college-fold {
+      min-width:0;
+      &:not(.is-open)>div {display:none!important}
+      &.is-open>div {display:grid;gap:10px;margin-block:8px}
+      & > button {
+        display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+        min-height:38px;padding:6px 11px!important;font-size:14px!important;line-height:1.45;
+        border:1px solid var(--kdn-line)!important;border-radius:8px!important;
+        color:var(--kdn-ink)!important;background:var(--kdn-surface-2)!important;
+      }
+      & > button:is(:hover,[aria-expanded="true"]) {border-color:var(--kdn-accent)!important}
+      & > button span {color:var(--kdn-accent);font-size:16px}
+      & .ln-fold-small {display:none}
+    }
+    & .nv-cut-choice {display:none}
+    @media (min-width:901px) {
+      display:grid;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;gap:6px!important;
+      & > :not(.susi-beta-hero,.ln-college-fold), & > .ln-college-fold.is-open {grid-column:1/-1}
+      & .susi-beta-hero {
+        min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;
+        & > div:first-child > :not(h2), & .kd-support-plan-entry-actions small {display:none!important}
+        & h2 {font-size:19px!important;margin:0!important}
+        & .kd-support-plan-entry-actions > div {display:flex!important;align-items:center;gap:9px}
+        & .kd-support-plan-entry-actions :is(b,span) {font-size:14px!important}
+      }
+      & .susi-beta-view-toolbar {padding:4px!important;min-height:0!important}
+      & .susi-beta-view-tabs button[role=tab] {
+        display:flex!important;align-items:center;gap:8px!important;min-height:36px!important;padding:5px 9px!important;
+        & small {display:none!important}
+      }
+      & .ln-navi-results {
+        gap:6px!important;min-width:0;
+        & .kdn-navi-toolbar {
+          min-width:0;gap:7px!important;
+          &:has(.ln-college-fold:not(.is-open)) {
+            display:grid!important;align-items:center;grid-template-columns:minmax(0,1fr) max(190px,21%)!important;
+          }
+        }
+        & .susi-beta-detail-search {
+          display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important;
+          align-items:center;order:-1;gap:8px!important;min-width:0!important;padding:0!important;
+          & > div:first-child {display:none!important}
+          & label {display:flex!important;align-items:center;min-width:0;gap:6px!important;min-height:38px!important;height:38px!important}
+          & label span {white-space:nowrap}
+          & :is(select,input) {min-width:0!important;flex:1}
+          & select {height:38px!important;min-height:38px!important}
+        }
+        & .kdn-view-switch {width:100%;gap:4px;margin:0!important}
+        & table.dn-navi-list :is(thead th,.kdn-nrt-row td) {padding-block:6px!important}
+        & .nv-fold-cut {display:none!important}
+        & .nv-cut-choice {
+          display:inline-flex;align-items:center;gap:4px;margin-left:auto;
+          & span {font-size:14px;margin-right:4px;color:var(--kdn-muted)}
+          & button {font-variant-numeric:tabular-nums}
+          & button[aria-pressed=true] {background:var(--kdn-accent)!important;color:var(--kdn-surface)!important}
+        }
+      }
+    }
   }
 }

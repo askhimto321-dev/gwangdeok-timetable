@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeHandover, normalizeTask, schoolYearOf } from "../src/handover.js";
-import { boardCounts, boardRows, boardUnits, filterRoles } from "../src/handoverBoard.js";
+import { boardCounts, boardRows, boardUnits, filterRoles, stepTiming } from "../src/handoverBoard.js";
 
 const roles = normalizeHandover({ depts: [], roles: [
   { title: "기획", ownerId: "A", ownerName: "교사 A", duties: [
@@ -68,4 +68,27 @@ test("읽기 실패, 자료만 있는 업무, 미작성을 구분한다", () => 
   const tasks = tasksFor([{ changes: "변경" }, { files: [{}] }, { summary: "  " }]);
   assert.deepEqual(boardRows(units, tasks, -1).map(r => r.status), ["written", "written", "blank", "error"]);
   assert.deepEqual(ids(boardRows(units, tasks, -1, "", "blank")), ["d"]);
+});
+
+test("인수인계는 학년도에 맞는 명확한 미완료 예정일만 강조한다", () => {
+  const today = new Date(2026, 11, 21, 15);
+  const label = (when, extra = {}) => stepTiming({ month: 12, when, ...extra }, today);
+  for (const when of ["20일", "12.20.", "2026-12-20"]) assert.equal(label(when), "지남");
+  for (const when of ["21", "12월 21일", "12/21"]) assert.equal(label(when), "오늘");
+  assert.equal(label("22일"), "내일");
+  assert.equal(label("20일", { done: true, doneYear: 2026 }), "");
+  assert.equal(label("20일", { done: true, doneYear: 2025 }), "지남");
+  for (const when of ["중순", "매주", "1일~5일", "미정", "0일", "11/20", "2025-12-21", "12.32", "28일"]) {
+    assert.equal(label(when), "", when);
+  }
+  assert.equal(label("1일", { month: 0 }), "");
+  assert.equal(label("1일", { month: -1 }), "");
+});
+
+test("인수인계의 1·2월은 학년도 다음 해로 계산하고 존재하지 않는 날은 제외한다", () => {
+  const dec31 = new Date(2026, 11, 31, 15);
+  assert.equal(stepTiming({ month: 1, when: "1일" }, dec31), "내일");
+  assert.equal(stepTiming({ month: 12, when: "31일" }, new Date(2027, 0, 1)), "지남");
+  assert.equal(stepTiming({ month: 2, when: "29일" }, new Date(2027, 1, 28)), "");
+  assert.equal(stepTiming({ month: 2, when: "29일" }, new Date(2028, 1, 28)), "내일");
 });

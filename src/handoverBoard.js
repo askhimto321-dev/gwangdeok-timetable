@@ -1,4 +1,19 @@
-import { doneNow, monthRank, SCHOOL_MONTHS, taskStoreKey } from "./handover.js";
+import { doneNow, schoolYearOf, monthRank, SCHOOL_MONTHS, taskStoreKey } from "./handover.js";
+
+// ‘중순’, ‘매주’, 기간 표시는 일자로 추측하지 않는다. 명시한 학년도와 월이 맞는 날짜만 강조한다.
+export function stepTiming(step, now = new Date()) {
+  const month = Number(step?.month);
+  if (!Number.isInteger(month) || month < 1 || month > 12 || doneNow(step, schoolYearOf(now))) return "";
+  const year = schoolYearOf(now) + (month < 3 ? 1 : 0);
+  const value = String(step.when || "").trim();
+  const simple = value.match(/^(\d{1,2})\s*일?$/);
+  const date = value.match(/^(?:(\d{4})[./-])?(\d{1,2})(?:[./-]|월\s*)(\d{1,2})[.일]?$/);
+  if (!simple && (!date || (date[1] && Number(date[1]) !== year) || Number(date[2]) !== month)) return "";
+  const day = Number(simple ? simple[1] : date[3]);
+  if (day < 1 || day > new Date(year, month, 0).getDate()) return "";
+  const delta = Date.UTC(year, month - 1, day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return delta < 0 ? "지남" : delta === 0 ? "오늘" : delta === 86400000 ? "내일" : "";
+}
 
 const searchText = value => String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const matchesRole = (role, q) => searchText(role.title).includes(q) || searchText(role.ownerName).includes(q);

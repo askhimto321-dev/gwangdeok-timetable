@@ -1183,8 +1183,8 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
 
 /* PC 작성 화면은 본문과 작성 근거를 나란히 두고, 왼쪽 업무 메뉴를 펼쳐도 학생 이름 폭을 확보한다. */
 @media screen and (min-width:1001px) {
-  html:root[data-kd-theme="light-new"] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab] {
-    --rw-blue:#195797;
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab] {
+    --rw-blue:var(--desk-link,#195797);
     &[data-compact-nav] {
       & .krw-head.is-top .krw-dl .tt {display:flex!important;margin-right:8px}
       & .krw-head.is-top .tt h2 {font-size:20px;letter-spacing:-.035em;white-space:nowrap}
@@ -1198,9 +1198,9 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
     & .krw-body .krw-bar {
       padding:7px 10px;gap:6px;
       & .krw-menus .krw-menu:first-child button.sec {
-        color:white!important;background:var(--rw-blue)!important;border-color:var(--rw-blue);
+        color:var(--desk-on,white)!important;background:var(--rw-blue)!important;border-color:var(--rw-blue);
       }
-      & .krw-menus .krw-menu:first-child button.sec:hover {background:#124676!important}
+      & .krw-menus .krw-menu:first-child button.sec:hover {filter:brightness(.93)}
     }
     & .krw-split {
       --roster:clamp(224px,19%,270px);

@@ -1,0 +1,174 @@
+/* 학생별 대조, 원본 검토와 출력에 동일한 학급과 선택 학생을 사용한다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab="volunteer"] .kvc[data-desk] {
+    --vd-edge:var(--desk-line);
+    --vd-danger:var(--rw-error, #a93423);
+    --vd-caution:color-mix(in srgb,var(--desk-warn) 10%,var(--desk-paper));
+    gap:10px;
+    & button:enabled:focus-visible, & select:focus-visible {outline:2px solid var(--desk-link);outline-offset:1px}
+    & button:disabled {cursor:default;opacity:.5}
+    & :is(input,textarea)::placeholder {color:var(--desk-muted)!important;opacity:1}
+    & .kvc-search:focus-within {outline:2px solid var(--desk-link);outline-offset:1px}
+
+    /* 첫 줄에서 업무를 전환하고 두 번째 줄에서 대조 범위를 선택한다. */
+    & .kvc-bar {
+      display:grid;grid-template-areas:"task actions" "tabs scope";grid-template-columns:1fr auto;
+      gap:5px 12px;padding:0;margin:0;background:none!important;border:0!important;border-radius:0;
+      border-bottom:1px solid var(--vd-edge)!important;
+    }
+    & .kvc-bar > .sp {display:none}
+    & .vp-entry {
+      grid-area:task;justify-content:flex-start;gap:14px;margin:0;
+      & h3 {font-size:17px;color:var(--desk-ink);font-weight:700;white-space:nowrap}
+      & .vp-switch {border-inline-start:1px solid var(--vd-edge);padding-inline-start:8px;gap:0}
+      & button {
+        padding:5px 9px;border:none!important;box-shadow:none!important;
+        color:var(--desk-link)!important;background:transparent!important;min-height:32px;font-size:14px;font-weight:600;
+      }
+      & button[data-mode=practice] {color:var(--vp-violet)!important}
+      & button:enabled:hover {background:var(--desk-tint)!important}
+    }
+    & .kvc-bar .kvc-acts {grid-area:actions;width:auto;justify-self:end;flex-wrap:nowrap;gap:8px}
+    & .kvc-bar .kvc-acts .kvc-menu>button {font-size:14px;min-height:36px;border:1px solid var(--vd-edge)!important;background:var(--desk-paper)!important;color:var(--desk-ink)!important;gap:7px}
+    & .kvc-bar .kvc-acts .kvc-menu[data-output]>button {color:var(--desk-on)!important;background:var(--desk-accent)!important;border-color:transparent!important}
+    & .kvc-bar .kvc-menu>button:hover {filter:brightness(.94)}
+    & .kvc-bar .kvc-acts .kvc-menu-body {
+      left:auto;right:0;padding:6px;gap:0;min-width:216px;border-color:var(--vd-edge);background:var(--desk-paper)!important;
+      & >span {font-size:14px;color:var(--desk-muted);padding:7px 10px;font-weight:650;overflow-wrap:anywhere}
+      & button+span {border-top:1px solid var(--vd-edge);margin-top:4px;padding-top:11px}
+      & .kvc-output {display:contents}
+      & button, & .kvc-output .kvc-print:enabled {
+        justify-content:flex-start;margin:0;min-height:36px;height:auto;padding:7px 9px;gap:8px;
+        font-size:14px;background:transparent!important;color:var(--desk-ink)!important;border:none!important;
+      }
+      & button:enabled:is(:hover,:focus-visible), & .kvc-output .kvc-print:enabled:is(:hover,:focus-visible) {background:var(--desk-tint)!important;color:var(--desk-link)!important}
+    }
+    & .kvc-bar>.kvc-tabs {
+      grid-area:tabs;width:auto;justify-content:flex-start;flex-wrap:wrap;gap:4px;padding:0;
+      border:0!important;border-radius:0;background:none!important;overflow:visible;
+      & button[role=tab] {
+        flex:none;gap:6px;min-height:42px;height:auto;padding:5px 10px!important;font-size:14px;
+        font-weight:560;background:none!important;color:var(--desk-muted)!important;
+        border:none!important;box-shadow:none!important;border-radius:0!important;
+      }
+      & button[role=tab]:hover {background:var(--desk-tint)!important}
+      & button[role=tab][aria-selected=true] {color:var(--desk-link)!important;box-shadow:inset 0 -3px var(--desk-link)!important;font-weight:700}
+      & button[role=tab] em {min-width:0;font-size:14px;font-weight:600;padding:0;color:inherit!important;background:none!important}
+      & button[role=tab] em.t-warn {padding:1px 6px;border-radius:5px;background:var(--vd-caution)!important;color:var(--desk-warn)!important}
+    }
+    & .vd-scope {grid-area:scope;display:flex;align-items:center;justify-self:end;gap:5px;padding-bottom:4px}
+    & .vd-scope :is(select,button) {
+      border:1px solid var(--vd-edge);font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:6px;
+      min-height:32px;background:var(--desk-paper)!important;color:var(--desk-ink)!important;
+    }
+    & .vd-scope select {padding:3px 8px}
+    & .vd-scope button {display:grid;place-items:center;width:32px;padding:0}
+    & .vd-scope button:enabled:hover {background:var(--desk-tint)!important;color:var(--desk-link)!important}
+
+    /* 한쪽은 학급 명단, 반대쪽은 선택 학생의 활동과 확인서 원본이다. */
+    & .kvc-main {grid-template-columns:clamp(332px,28%,378px) minmax(0,1fr)!important;gap:10px}
+    & .kvc-main :is(.kvc-side,.kvc-sheet) {padding:12px;background:var(--desk-paper)!important;border:1px solid var(--vd-edge);border-radius:10px;gap:9px}
+    & .kvc-main .kvc-side {
+      grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);top:calc(var(--kdr-top,60px) + 8px);
+      & :is(.kvc-roster-title,.kvl-box,.kvc-note) {grid-column:1/-1}
+      & .kvc-roster-title {justify-content:flex-start;gap:9px;padding:0;min-height:34px}
+      & .kvc-roster-title strong {font-size:17px;color:var(--desk-ink)}
+      & .kvc-roster-title span {font-size:14px;font-weight:500;color:var(--desk-muted)}
+      & .kvc-roster-title button {margin-left:auto;border:0!important;color:var(--desk-link)!important;font-size:14px;background:none!important}
+      & .kvc-roster-title button:enabled:hover {background:var(--desk-tint)!important}
+      & :is(.kvc-only,.kvc-search) {grid-row:2;min-height:35px;min-width:0;padding:0 7px;gap:5px;border-color:var(--vd-edge)}
+      & .kvc-only select {width:100%;font-size:14px;text-overflow:ellipsis}
+      & .kvc-only svg {display:none}
+      & .kvc-only.is-on {background:var(--desk-tint)!important;color:var(--desk-link)!important}
+      & .kvl {max-height:clamp(212px,calc(100dvh - 380px),800px)}
+      & :is(.kvl-h,.kvl button) {grid-template-columns:35px minmax(0,1fr) 68px repeat(2,49px)!important;font-size:14px!important}
+      & .kvl-h>* {padding-inline:1px;min-height:35px;font-size:14px}
+      & .kvl button .nm {font-weight:570;padding:4px 2px}
+      & .kvl button .sd i {font-size:14px;font-weight:600;padding-inline:0;background:none!important}
+      & .kvl button .sd.s-bad i {color:var(--vd-danger)!important}
+      & .kvl button .sd.s-warn i {color:var(--desk-warn)!important}
+      & .kvl button {min-height:37px}
+      & .kvl button:hover {background:var(--desk-soft)!important}
+      & .kvl button[aria-current=true] {background:var(--desk-tint)!important;box-shadow:none!important}
+      & .kvl button[aria-current=true] :is(.no,.nm) {color:var(--desk-link)!important;font-weight:720}
+    }
+    & .kvc-sheet-h {
+      min-height:34px;gap:8px;padding:0;border:0;align-items:center;
+      & h3 {font-size:18px;color:var(--desk-ink);font-weight:700}
+      & .who, & .tot {padding:0;color:var(--desk-muted)!important;background:none!important;font-size:14px;font-weight:520}
+      & .cmp {margin-left:auto;gap:9px}
+      & .cmp>span {background:none!important;padding:0 4px;font-size:14px;font-weight:560;white-space:nowrap}
+      & .cmp b {font-size:18px}
+      & .cmp>span.k-n:not(.is-diff) {color:var(--desk-accent)!important}
+      & .cmp>span.k-f {color:var(--desk-link)!important}
+      & .vd-mode {min-height:34px;height:auto;font-size:14px;gap:5px;padding:5px 10px;border:1px solid var(--vd-edge);color:var(--desk-link)!important}
+      & .vd-mode:hover {background:var(--desk-tint)!important}
+    }
+    & .kvc-main .kvs-t {
+      & col.c-d {width:110px!important}
+      & col.c-a {width:116px!important}
+      & col.c-h {width:clamp(50px,6.8cqi,72px)!important}
+      & col.c-s {width:102px!important}
+      & col.c-view {width:67px!important}
+      & .vd-until {display:block;font-size:14px;white-space:nowrap}
+      &>thead>tr>th, &>tbody>tr:not(.kvt-detail)>td {
+        height:36px;font-size:14px!important;border:1px solid var(--vd-edge)!important;
+        padding:5px 2px!important;line-height:1.45;text-align:center;font-variant-numeric:tabular-nums;
+      }
+      &>thead>tr>th {font-weight:620;white-space:nowrap}
+      &>tbody>tr.kvt-row>td:not(.is-diff) {background:var(--desk-paper)!important}
+      &>tbody>tr.kvt-row>td.c {padding-inline:6px!important;overflow-wrap:anywhere;font-weight:610}
+      &>tbody>tr.kvt-row>td.n {font-weight:650;font-size:15px!important}
+      &>tbody>tr.kvt-nv>td.d .nv-v {display:grid;justify-items:center}
+      &>tbody>tr.kvt-nv>td .nv-v {font-size:14px!important;gap:3px;white-space:normal}
+      &>tbody>tr.kvt-nv>td .nv-v :is(em,b) {font-size:14px!important}
+      &>tbody>tr.kvt-nv>td .nv-v:not(.is-blank) em {font-weight:520;color:var(--desk-muted)!important;padding:0;background:none!important}
+      /* 나이스 빈칸은 기존 청록색 출처와 주황 점선으로 구분한다. */
+      &>tbody>tr.kvt-nv>td .nv-v.is-blank {
+        align-items:center;gap:4px;
+        & :is(em,b) {white-space:nowrap;line-height:1.35;font-weight:700}
+        & em {padding:2px 5px}
+        & b {padding:1px 6px;color:var(--desk-warn)}
+      }
+      &>tbody>tr.kvt-row>td.s .kvt-st {font-size:14px;line-height:1.45;padding:3px;gap:1px;border:none;background:none!important}
+      & .kvc-open {font-size:14px;color:var(--desk-link)!important;padding:0 4px!important;border:none!important;background:transparent!important}
+      & .kvc-open:is(:hover,[data-current=true]) {background:var(--desk-tint)!important}
+    }
+    & .vd-empty {
+      display:grid;justify-items:center;text-align:center;align-content:center;gap:13px;padding:34px 18px;
+      min-height:260px;background:var(--desk-soft);color:var(--desk-muted);border-radius:7px;
+      & strong {font-size:17px;color:var(--desk-ink)}
+      & div {display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+      & button {min-height:36px;padding:6px 11px;font-size:14px}
+      & div button:first-child {background:var(--desk-accent)!important;color:var(--desk-on)!important;border-color:transparent}
+    }
+    & .kv-summary {width:min(780px,90vw);background:var(--desk-paper)!important;color:var(--desk-ink)}
+    & .kv-summary header {padding:16px}
+    & .kv-summary header button {font-size:14px}
+    & .kv-summary header small, & .kv-summary footer {color:var(--desk-muted);font-size:14px}
+    & .kv-summary-grid :is(th,td) {height:38px;font-size:14px}
+    & .kv-summary-grid td button {color:var(--desk-link)!important}
+    @container volunteer (max-width: 980px) {
+      & .kvc-bar {grid-template-columns:minmax(0,1fr) auto;gap:5px}
+      & .kvc-bar>.kvc-tabs button[role=tab] {padding-inline:6px!important;gap:3px}
+      & .vp-entry {gap:6px}
+      & .vp-entry button {padding-inline:4px}
+      & .kvc-main {grid-template-columns:minmax(298px,34%) minmax(0,1fr)!important}
+      & .kvc-main .kvc-side :is(.kvl-h,.kvl button) {grid-template-columns:32px minmax(0,1fr) 60px repeat(2,46px)!important}
+    }
+    @container volunteer (max-width: 855px) {
+      & .kvc-bar {grid-template-areas:"task actions" "tabs tabs" "scope scope"}
+      & .vd-scope {justify-self:start}
+    }
+    @container (max-width: 690px) {
+      & .kvc-sheet>.kvt-wrap {display:none}
+      & .kvc-compact-ledger {display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+      & .kvc-compact-ledger :is(th,td,small,strong) {font-size:14px}
+      & .kvc-compact-ledger .kv-hour {width:76px}
+      & .kvc-compact-ledger .kv-status {width:105px}
+      & .kvc-compact-ledger small {display:block}
+      & .kvc-compact-ledger :is(th,td) {border:1px solid var(--vd-edge);text-align:center;padding:6px 3px;overflow-wrap:anywhere}
+      & .kvc-compact-ledger strong[data-issue=true] {color:var(--vd-danger)}
+    }
+  }
+}
