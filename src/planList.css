@@ -128,3 +128,29 @@
     --pl-up:#ffa7a7;--pl-reach:#efb599;--pl-fit:#c3bbff;--pl-safe:#88d9bb;--pl-down:#9fc5f5;
   }
 }
+
+/* 수시 지원 비교표는 항목별 기준과 근거를 같은 크기로 읽을 수 있게 한다. */
+@media screen and (min-width:1024px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    & .kdn-pv-tablewrap table.kdn-pv-table {
+      min-width:845px;
+      &>thead>tr>th, &>tbody>tr:not(.kdn-pv-detailrow)>td {
+        font-size:14px!important;padding:9px 5px;line-height:1.42;
+        &:not(:last-child) {border-right:1px solid var(--pl-rule)}
+        & :is(small,.kdn-pv-no,.kdn-pv-track,.kdn-pv-band,.kdn-pv-min,.kdn-pv-more,.kdn-pv-scale em) {font-size:14px!important}
+      }
+      &>thead>tr>th:nth-child(4) {width:118px}
+      &>thead>tr>th:nth-child(5) {width:17%}
+      &>thead>tr>th:nth-child(9) {width:86px}
+      & .kdn-pv-track {overflow-wrap:anywhere}
+      & .kdn-pv-more {min-width:66px}
+    }
+    & .kdn-pv-evidence.kpe .kpe-sources {
+      & table tr>:is(th,td), & table caption span, & small {font-size:14px!important}
+      & table tr>:is(th,td) {height:36px}
+    }
+    & :is(.kdn-pv-detail,.kd-decision-card) .pc-courses table tr>:is(th,td),
+    & :is(.ln-major-wrap,.co-major-wrap) table.ln-course-table tr>:is(th,td),
+    & .ln-major table.ln-course-table :is(small,b) {font-size:14px!important;overflow-wrap:anywhere}
+  }
+}

@@ -630,7 +630,7 @@ function ScoreTab({ wide, book, meta, act, onOpenSettings, onOpenStudent }) {
     </div>
     {!items.length && <div className="ls-card ls-hint"><span>도장판 외에 오답노트·모의고사 같은 항목을 더하려면</span><button type="button" data-kdn-bare className="ls-chip" onClick={usePreset}><Sparkles size={14} />예시로 시작: 도장판 8 + 3항목 1점씩</button></div>}
     {items.filter(it => it.type === "check").length > 0 && <div className="ls-allrow">{items.filter(it => it.type === "check").map(it => <button key={it.id} type="button" data-kdn-bare className="ls-chip" onClick={() => allOn(it)}><Check size={13} />{it.name} 모두 제출</button>)}</div>}
-    {wide ? <div className="ls-card ls-tcard"><div className="ls-table-wrap"><table className="ls-table ls-ptable">
+    {wide ? <div className="ls-card ls-tcard"><div className="ls-table-wrap ls-scoring" role="region" aria-label="학생별 채점표" tabIndex={0}><table className="ls-table ls-ptable">
       <thead><tr><th>번호</th><th className="l">이름</th>{cfg.enabled && <th>{cfg.name || "도장판"}<small>/{stampMax(book)}</small></th>}{items.map(it => <th key={it.id}>{it.name}<small>/{itemMax(it)}</small></th>)}<th>합계<small>/{max}</small></th></tr></thead>
       <tbody>{meta.students.map(st => <tr key={st.sid}>
         <td className="dim">{seatOf(meta, st)}</td>

@@ -67,7 +67,6 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   const setUi = patch => setUiRaw(u => ({ ...u, ...patch }));
   const [flowOpen, setFlowOpen] = useState(false);
   const [semesterOpen, setSemesterOpen] = useState(false);
-  const [bookStatsOpen, setBookStatsOpen] = useState(false);
   const statsId = React.useId();
   // 처음 온 선생님에게 화면을 하이라이트하며 소개해요(한 번 보면 다시 뜨지 않고, '둘러보기'로 다시 볼 수 있어요)
   const [tour, setTour] = useState(null);
@@ -146,7 +145,11 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   useEffect(() => {
     if (!data || !compact || !route || route === lastRoute.current) return;
     lastRoute.current = route;
-    setStep(route.target==="plan" ? "plan" : sids.length ? "status" : "upload");
+    const nextStep = route.target === "plan" ? "plan" : sids.length ? "status" : "upload";
+    if (step && (step !== nextStep || (step === "status" && (ui.sview === "matrix") !== (route.target === "matrix")))) {
+      setHist(h => [...h.slice(-19), {step, focus, ui, y:0}]);
+    }
+    setStep(nextStep);
     setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:"",planRecognition:false});
   }, [route, data, compact]);
   useEffect(() => {
@@ -201,7 +204,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   const back = () => { const last = hist[hist.length - 1]; if (!last) return; setHist(h => h.slice(0, -1)); setStep(last.step); setFocus(last.focus); setUiRaw(last.ui || {}); pendingY.current = last.y; };
   const placeOf = x => { if (!x) return ""; const nm = (STEPS.find(s => s[0] === x.step) || [])[1] || ""; if (x.step === "book") return x.ui?.book === "subject" ? `과목별 출석부${x.ui?.bsub ? ` · ${x.ui.bsub}` : ""}` : `학생별로 만들기${x.focus && sids.includes(x.focus) ? ` · ${label(x.focus)}` : ""}`; if (x.step === "status") return `현황 보기 · ${({summary:"출결 요약",matrix:"과목별 현황",subject:"과목별",student:"학생별"})[x.ui?.sview] || (compact ? "출결 요약" : "학생별")}`; return nm; };
   const prev = hist[hist.length - 1];
-  const backButton = prev && <div className="kpa-back"><button type="button" data-kdn-bare onClick={back} title={`이전 화면 · ${placeOf(prev)}`}><ArrowLeft size={15} /> 이전 화면<span>{placeOf(prev)}</span></button></div>;
+  const backButton = (prev || compact) && <div className="kpa-back"><button type="button" data-kdn-bare disabled={!prev} onClick={back} title={`이전 화면 · ${placeOf(prev)}`}><ArrowLeft size={15} /> 이전 화면<span>{placeOf(prev)}</span></button></div>;
   const common = { resolveName, ui, setUi, nav, weeklyCache, data, save, sids, ids, info, label, nameOf, statusOf, days, off, today, subjects, endDate, by, showToast, year, sem, focus: fsid, setFocus, flt, setFlt, linkRate, academicCalendar, acadOf, hasAcad, grade, go: k => nav({ step: k }, { top: true }) };
 
   const has = sids.length > 0;
@@ -222,15 +225,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {tour && <Tour steps={tourSteps} onClose={endTour} />}
     {(() => { const startIso = data.attFrom || data.baseDate || ""; const t0 = startIso ? dateOf(startIso).getTime() : 0, t1 = endDate ? dateOf(endDate).getTime() : 0, tn = dateOf(today).getTime(); const pct = t0 && t1 > t0 ? Math.round(Math.max(0, Math.min(1, (tn - t0) / (t1 - t0))) * 100) : 0;
       return <section className="kpa-hd" data-plan-mode={planMode || undefined}>
-        {planMode && <div className="kpa-plan-tools">
-          <select aria-label="최성보 단계 이동" value={cur} onChange={e=>nav({step:e.target.value},{top:true})}>
-            {STEPS.map(([k,l],i)=><option key={k} value={k}>{i+1} · {l}</option>)}
-          </select>
-          <button type="button" data-kdn-bare aria-expanded={semesterOpen} onClick={()=>setSemesterOpen(v=>!v)}>
-            {sem}학기 현황 <ChevronDown size={15}/>
-          </button>
-        </div>}
-        <div className="band" id={statsId} hidden={(planMode && !semesterOpen) || (bookMode && !bookStatsOpen)}>
+        <div className="band" id={statsId} hidden={compact && !tour && !semesterOpen}>
           <div className="top">
             <span className="ey">{year}학년도 {sem}학기 · {grade}학년 최성보</span>
             <div className="ctl">
@@ -259,14 +254,16 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
           <p>{STEP_HINT[cur](linkRate)}</p>
         </div>}
         <nav className="kpa-steps" data-count={STEPS.length} aria-label="단계">{STEPS.map(([k, l, note], i) => <button key={k} title={note} type="button" data-kdn-bare aria-current={cur === k ? "step" : undefined} className={cur === k ? "on" : ""} onClick={() => { if (k !== cur) nav({ step: k }); }}><i>{compact && k === "upload" && has && k !== cur ? <Check size={15} aria-label="자료 등록됨"/> : i + 1}</i><span><b>{l}</b><small>{note}</small></span></button>)}</nav>
-        {bookMode ? <div className="kpa-book-tools">
-          <button type="button" data-kdn-bare className="kpa-book-toggle" aria-expanded={bookStatsOpen} aria-controls={statsId}
-            onClick={()=>setBookStatsOpen(v=>!v)}>{sem}학기 현황 <ChevronDown size={15} /></button>
+        {compact ? <div className={`kpa-stage-tools kpa-book-tools${planMode ? " kpa-plan-tools" : ""}`}>
+          {planMode && <select aria-label="최성보 단계 이동" value={cur} onChange={e => nav({step:e.target.value},{top:true})}>
+            {STEPS.map(([k,l],i)=><option key={k} value={k}>{i+1} · {l}</option>)}
+          </select>}
+          <button type="button" data-kdn-bare className="kpa-book-toggle" aria-expanded={semesterOpen} aria-controls={statsId}
+            onClick={()=>setSemesterOpen(v=>!v)}>{sem}학기 현황 <ChevronDown size={15} /></button>
           {backButton}
-        </div> : !planMode && backButton}
+        </div> : backButton}
       </section>; })()}
     {flowOpen && <FlowGuide cur={cur} steps={STEPS} linkRate={linkRate} setRate={v => save(d => ({ ...d, linkRate: v }))} onClose={() => setFlowOpen(false)} />}
-    {planMode && backButton}
     {!bookMode && <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>}
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
     <div className="kpa-pane" key={cur}>

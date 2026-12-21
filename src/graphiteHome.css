@@ -58,7 +58,7 @@
       & .kh-side .v[aria-pressed=true] .n {background:var(--kdn-accent);color:var(--kdn-accent-ink)}
     }
 
-    /* 시간표 범례와 연결되는 과목색은 왼쪽 띠에만 표시한다. */
+    /* 모바일 시간표와 오늘 수업 목록 */
     & .kdm-tt-days button[aria-pressed=true] {background:var(--kdn-accent);color:var(--kdn-accent-ink);box-shadow:none}
     & .kdm-tt-days button[aria-pressed=true] span {color:inherit}
     & .kdm-tt-list {
@@ -73,20 +73,6 @@
     & .kdn-ttr .row.done {opacity:.82}
     & .kdn-ttr .row.cur b {color:var(--kdn-accent)}
     & .kdn-ttr .row.cur i {background:var(--kdn-accent);border-color:var(--kdn-accent);box-shadow:0 0 0 4px var(--kdn-accent-soft)}
-    & .kdn-ttb:not(.is-print) {
-      & .kdn-ttb-cell:not(.is-empty) {
-        background:var(--kdn-surface-2);border-left-color:color-mix(in srgb,var(--fg) 65%,white);
-        & b {color:var(--kdn-ink)}
-        & small,& .mv .g {color:var(--kdn-muted)}
-        & em,& .mv .rm {background:var(--kdn-bg);border-color:var(--kdn-control-line);color:var(--kdn-ink-soft)}
-        & .mv .rm.go {background:var(--kdn-line);color:var(--kdn-ink)}
-      }
-      & .kdn-ttb-cell.is-past {opacity:.82}
-      & .kdn-ttb-cell.is-today {box-shadow:inset 0 0 0 1px #647458}
-      & .kdn-ttb-cell.is-now {outline:none;background:var(--kdn-accent-soft);box-shadow:inset 0 0 0 2px var(--kdn-accent)}
-      & .kdn-ttb-dh.is-today {color:var(--kdn-accent);background:var(--kdn-accent-soft)}
-      & .kdn-ttb-cell.is-now i,& .kdn-ttb-dh.is-today span {color:var(--kdn-accent-ink);background:var(--kdn-accent)}
-    }
   }
 }
 

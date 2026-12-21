@@ -932,7 +932,7 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
             <td><input value={formatPhone(editRow.studentPhone)} onChange={event=>setEditRow({...editRow,studentPhone:event.target.value})}/></td>
             <td><input value={formatPhone(editRow.guardianPhone)} onChange={event=>setEditRow({...editRow,guardianPhone:event.target.value})}/></td>
             <td className="gdt-note"><textarea value={editRow.note || ""} onChange={event=>setEditRow({...editRow,note:event.target.value})}/></td>
-            <td><div className="gdt-edit-actions"><button type="button" onClick={saveEdit}><Save size={12}/>저장</button><button type="button" onClick={cancelEdit}><X size={12}/></button></div></td>
+            <td><div className="gdt-edit-actions"><button type="button" onClick={saveEdit}><Save size={12}/>저장</button><button type="button" aria-label="수정 취소" onClick={cancelEdit}><X size={12}/></button></div></td>
           </> : <>
             <td><input type="checkbox" aria-label={`${item.name} ${item.sid} 선택`} checked={selected.includes(item.sid)} onChange={()=>toggle(item.sid)}/></td>
             <td><b>{item.classNumber}반</b></td><td><b>{item.number}번</b></td><td>{item.sid}</td><td><strong>{item.name}</strong></td>
@@ -1245,28 +1245,45 @@ const GDT_NEW_CSS = `
 .grade-department-tools .gdt-link-manager,.grade-department-tools .gdt-activity-link-editor{border-radius:16px;font-size:14px}
 .grade-department-tools .gdt-empty b{font-size:16px}.grade-department-tools .gdt-empty span{font-size:13.5px}
 /* PC 연락망의 학번·연락처·편집 버튼이 성명 폭에 따라 밀리지 않게 한다. */
-@media screen and (min-width:1025px){
+@media screen and (min-width:1001px){
+  html:root[data-kd-ui] .kdr-page .grade-department-tools .gdt-table-wrap {
+    min-width:0; max-width:100%; overflow:auto;
+    & .gdt-table :is(th,td) {height:36px; font-size:14px; font-variant-numeric:tabular-nums}
+    & .gdt-table td {font-weight:550;overflow-wrap:anywhere}
+    & .gdt-table td :is(input:not([type=checkbox]),textarea,select) {min-width:0;max-width:100%;font-size:14px!important}
+  }
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdr-page .grade-department-tools .gdt-table-wrap .gdt-table.contacts {
-    min-width:1000px;
+    min-width:980px;
     & :is(th,td){padding-inline:4px;vertical-align:middle;text-align:center;font-variant-numeric:tabular-nums}
     & th:first-child{width:43px}
     & :is(th:nth-child(2),th:nth-child(3)){width:40px}
     & th:nth-child(4){width:59px}
-    & th:nth-child(5){width:196px}
+    & th:nth-child(5){width:auto}
     & th:nth-child(7){width:155px}
     & :is(th:nth-child(8),th:nth-child(9)){width:151px}
     & th:nth-child(10){width:65px}
-    & td:nth-child(5) strong{font-size:14px;word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
-    & .gdt-contact-cell{gap:5px;white-space:nowrap}
+    & td:nth-child(5) strong{font-size:15px;word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
+    & .gdt-contact-cell{gap:4px;white-space:nowrap;font-weight:600}
+    & .gdt-contact-cell button{flex:none}
+    & .gdt-note textarea{width:100%;padding-inline:3px}
+    @media (max-width:1270px){
+      &:not(:has(tr.editing)) {
+        min-width:872px;
+        & th:nth-child(7){width:137px}
+        & th:nth-child(10){width:54px}
+        & th:last-child{width:42px}
+        & :is(th,td){padding-inline:3px}
+      }
+    }
     & td select, & td input:not([type=checkbox]){padding-inline:3px;white-space:nowrap}
     &:has(tr.editing){
       & th:nth-child(4){width:72px}
-      & th:nth-child(5){width:130px}
       & th:nth-child(6){width:72px}
-      & td:nth-child(7) select{font-size:13px!important;letter-spacing:-.02em}
-      & th:nth-child(10){width:50px}
-      & th:last-child{width:96px}
-      & .gdt-edit-actions button{white-space:nowrap;padding-inline:4px}
+      & td:nth-child(7) select{letter-spacing:-.02em}
+      & th:nth-child(10){width:72px}
+      & th:last-child{width:108px}
+      & .gdt-edit-actions button{white-space:nowrap;padding-inline:4px;flex:none;min-width:26px}
+      & .gdt-edit-actions button:first-child{min-width:56px}
     }
   }
 }

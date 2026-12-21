@@ -1,0 +1,245 @@
+.minimum-work-title { display:none }
+@media screen and (max-width:1000px) { .minimum-scope-title { display:none!important } }
+.kap-work-tools { display:contents }
+
+/* 출결 5단계(1학년 6단계)와 왼쪽 바로가기가 같은 제목·이동 줄을 쓴다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area {
+    gap:9px!important;
+    --min-grid:#a9becb;
+    --min-rule:#7b98ac;
+    --min-table-head:#e6eff5;
+    --min-table-ink:#18394e;
+    --min-table-muted:#415e70;
+    --min-focus:#1958a2;
+    --min-chosen:#e7f1ff;
+    --min-alt:#f6f9fb;
+    &:is([data-kd-ui="dark"] *) {
+      --min-grid:#526572;
+      --min-rule:#8da8b9;
+      --min-table-head:#253946;
+      --min-table-ink:#ecf5fa;
+      --min-table-muted:#c2d3df;
+      --min-focus:#b1d7ff;
+      --min-chosen:#1e3e61;
+      --min-alt:#222a2d;
+    }
+    &:is([data-kd-contrast="high"] *) {
+      --min-grid:var(--kd-field-line);
+      --min-rule:var(--kd-field-line);
+    }
+    & .minimum-work-title {display:inline!important;color:inherit;font:inherit}
+    & .minimum-local-title {display:none!important}
+    & .minimum-hero-actions {display:flex;align-items:center;flex-direction:row-reverse}
+    & .minimum-hero-actions button.no-minimum-dashboard-print:first-of-type,
+    & .minimum-hero-actions .minimum-switch + button.no-minimum-dashboard-print {
+      border:1px solid var(--mf-edge)!important;color:var(--min-table-ink)!important;
+      background:var(--mf-page)!important;min-height:42px!important;
+    }
+    & .kdn-search-steps.kdn-substeps[role=tablist] {
+      margin:0!important;
+      & > button[role=tab] {
+        min-height:40px!important;padding-block:4px!important;
+        & b {font-size:15px!important}
+      }
+    }
+    & .kpa {
+      gap:9px!important;
+      & .kpa-hint {display:none!important}
+      & .kpa-hd {
+        display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+        gap:8px!important;align-items:center;
+        & > :is(.band,.kpa-current-step) {grid-column:1/-1;grid-row:auto;order:1}
+        & > .kpa-stage-tools {
+          grid-area:1/2!important;display:flex;flex-wrap:nowrap;gap:5px;margin:0;
+          & .kpa-book-toggle {min-height:34px!important;height:34px;padding:4px 8px!important;border:1px solid var(--min-grid)!important}
+          & .kpa-back {margin:0;min-width:85px}
+          & .kpa-back button {
+            display:flex;align-items:center;justify-content:center;gap:4px;
+            width:100%;min-height:34px;padding:4px!important;border:0!important;border-radius:6px;
+            font-weight:650;font-size:14px;color:var(--min-table-muted)!important;
+            background:transparent!important;white-space:nowrap;
+            &:disabled {opacity:.54;cursor:default}
+            &:not(:disabled):hover {background:var(--mf-soft)!important;color:var(--mf-active)!important}
+            & span {display:none!important}
+          }
+        }
+        & > .kpa-steps[data-count] {
+          grid-area:1/1!important;display:grid!important;
+          grid-template-columns:repeat(3,minmax(0,1fr)) repeat(2,minmax(0,1.23fr))!important;
+          &[data-count="6"] {grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,minmax(0,1.25fr))!important}
+          align-items:stretch;gap:0!important;min-width:0;
+          background:transparent!important;border:0!important;border-radius:0!important;box-shadow:inset 0 -1px var(--min-grid)!important;
+          & > button[data-kdn-bare] {
+            display:flex;align-items:center;justify-content:center;
+            flex-direction:row!important;gap:6px!important;
+            min-width:0!important;min-height:40px!important;height:40px!important;
+            padding:4px 2px!important;border:0!important;border-radius:6px 6px 0 0!important;
+            box-shadow:none!important;background:transparent!important;color:var(--min-table-muted)!important;
+            &::before, &::after, & small {display:none!important}
+            & i {display:grid!important;place-items:center;width:21px!important;height:21px!important;font-size:13px!important;flex:none}
+            & b {font-size:15px!important;font-weight:640;color:inherit!important;white-space:nowrap}
+            &:hover {background:var(--mf-soft)!important;color:var(--mf-active)!important}
+            &[aria-current=step] {
+              color:var(--mf-active)!important;background:var(--mf-soft)!important;
+              box-shadow:inset 0 -3px var(--mf-active)!important;
+              & b {font-weight:780}
+            }
+          }
+        }
+      }
+      @media (max-width:1250px) {
+        & .kpa-hd > .kpa-steps[data-count] > button[data-kdn-bare] {
+          gap:3px!important;
+          & b {font-size:14px!important}
+          & i {width:19px!important;height:19px!important}
+        }
+      }
+    }
+
+    /* 과목 이름은 여러 줄로 표시하고, 저장과 편집 도구는 서로 다른 줄에 고정한다. */
+    & .kpa .kpa-card.kap {
+      grid-template-columns:clamp(201px,16vw,250px) minmax(0,1fr)!important;
+      gap:12px!important;
+      & .kap-side, & .kap-main {padding:12px!important;min-width:0;border-color:var(--min-grid)!important}
+      & .kap-side {
+        & .kap-list {gap:2px;max-height:clamp(285px,52vh,540px)}
+        & :is(.hd,.kap-find input,.kap-b,.ln-plan-check,.kap-tools-toggle,.hd span) {font-size:14px!important}
+        & .kap-list li button[role=tab] {
+          padding:6px 5px!important;grid-template-columns:17px minmax(0,1fr) auto;gap:6px!important;
+          min-height:40px;font-size:15px!important;color:var(--min-table-ink);
+          & span {white-space:normal!important;overflow:visible;text-overflow:clip;
+            text-align:left;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4;font-size:15px!important}
+          & small {font-size:14px!important;color:var(--min-table-muted)}
+          &[aria-selected=true] {box-shadow:inset 3px 0 var(--mf-active)!important;font-weight:740}
+        }
+      }
+      & .kap-main {
+        align-content:start;gap:8px!important;
+        & .kap-title {
+          gap:6px 10px;align-items:center;
+          & .kap-credit,& .kap-save {font-size:14px;color:var(--min-table-muted)}
+          & button {min-height:36px;font-size:14px!important;white-space:nowrap}
+          & .kap-work-tools {
+            display:flex;gap:6px;flex-wrap:wrap;order:3;flex-basis:100%;
+            & .kap-files-toggle {margin-inline-start:auto}
+            & .kap-settings span {display:inline}
+            & .kap-batch-open {margin-left:0}
+          }
+          & .kap-primary {margin-left:auto}
+        }
+        & .kap-session-foot, & .kap-review strong {font-size:14px}
+      }
+      &[data-recognition=true] .kap-work-tools {flex-basis:auto}
+    }
+
+    /* 1px 칸선과 구역선 대비를 분리한다. 인쇄 양식에는 적용하지 않는다. */
+    & :is(.kap-t,.ln-students,.ln-room-grid,.kpa-table,.kpa-st,.kpa-tt-table,.kpa-att,.minimum-final-table,.kmd-t) {
+      font-variant-numeric:tabular-nums;
+      & :is(td,th) {border-color:var(--min-grid)!important;font-size:14px}
+      & thead th {border-bottom-color:var(--min-rule)!important}
+      & tbody :is(td,th) {min-height:38px}
+    }
+    & :is(.ln-students,.ln-room-grid,.kpa-table,.kpa-tt-table,.minimum-final-table) {
+      & tbody :is(td,th) {height:41px}
+      & tbody :is(.ln-name,.c-name) {white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+    }
+    & .kap-main .kap-sessions.kap-tw {
+      overflow:auto;scroll-padding-top:44px;max-height:clamp(315px,calc(100dvh - 345px),750px);
+      border:1px solid var(--min-rule)!important;border-radius:8px;
+      & table.kap-t.is-rows {
+        width:100%;table-layout:fixed;min-width:0!important;
+        &:is([data-kd-font="large"] *,[data-kd-font="xlarge"] *) {min-width:680px!important}
+        border-collapse:separate!important;border-spacing:0;
+        & :is(td,th) {
+          border:0!important;
+          border-bottom:1px solid var(--min-grid)!important;
+          border-left:1px solid var(--min-grid)!important;
+          color:var(--min-table-ink)!important;
+          padding:4px 6px!important;text-align:center;line-height:1.4;
+        }
+        & tr>:first-child {border-left:0!important}
+        & tbody tr:last-child td {border-bottom:0!important}
+        & thead th {
+          position:sticky;top:0;z-index:2;font-size:15px!important;font-weight:730;
+          height:40px;background:var(--min-table-head)!important;
+          border-bottom:1px solid var(--min-rule)!important;
+          &:first-child {width:49px}
+          &:nth-child(2) {width:151px}
+          &:nth-child(3) {width:135px}
+          &:nth-child(4) {background:var(--mf-soft)!important;color:var(--mf-active)!important}
+          &:nth-child(5) {width:112px}
+          &:nth-child(6) {width:103px}
+        }
+        & tbody td {height:46px;font-size:15px!important;background:var(--mf-page)!important}
+        & tbody tr:nth-child(even) td {background:var(--min-alt)!important}
+        & tbody tr:is(:hover,:focus-within) td {background:var(--min-chosen)!important}
+        & tbody td:nth-child(4) {text-align:left!important}
+        & input::placeholder, & textarea::placeholder {color:var(--min-table-muted);opacity:.86}
+        @supports selector(input::-webkit-datetime-edit) {
+          & td[data-date-empty]:not(:focus-within):not(:has(input:invalid)) {
+            position:relative;
+            & input::-webkit-datetime-edit {opacity:0}
+            &::after {
+              content:"날짜 선택";position:absolute;top:50%;transform:translateY(-50%);
+              inset-inline:9px 26px;color:var(--min-table-muted);font-size:14px;pointer-events:none;
+            }
+          }
+        }
+        & :is(.kap-in,.kap-tag,.kap-same) {font-size:15px!important}
+        & .kap-tag {white-space:normal;word-break:keep-all;line-height:1.3}
+        & .kap-in {
+          min-width:0!important;max-width:100%;min-height:35px;
+          border:1px solid var(--min-grid)!important;border-radius:6px!important;
+          color:var(--min-table-ink)!important;background:var(--mf-page)!important;
+          &:focus {border-color:var(--min-focus)!important;outline:1px solid var(--min-focus)}
+        }
+        & .kap-in[type=date] {padding-inline:5px!important;font-size:14px!important}
+        & .kap-same {display:block;padding-inline:9px;color:var(--min-table-muted)}
+        & .kap-na {color:var(--min-table-muted)}
+      }
+    }
+    @media (max-width:1320px) {
+      & .kpa .kpa-card.kap {gap:8px!important}
+      & .kpa .kpa-card.kap :is(.kap-side,.kap-main) {padding:9px!important}
+      & .kap-main .kap-sessions.kap-tw table.kap-t.is-rows {
+        & thead th:first-child {width:44px}
+        & thead th:nth-child(2) {width:143px}
+        & thead th:nth-child(3) {width:111px}
+        & thead th:nth-child(5) {width:98px}
+        & thead th:nth-child(6) {width:93px}
+        & :is(th,td) {padding-inline:4px!important}
+      }
+    }
+  }
+}
+
+/* 좁은 PC에서는 설정·요약 표의 빈 폭만 줄인다. 날짜별 출결표는 기존 가로 스크롤을 유지한다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area {
+    & .kpa .kpa-tw table:is(.kpa-table,.kpa-wk) {width:100%;min-width:630px!important}
+    & .kpa table.kpa-wk td span,
+    & table.minimum-final-table :is(th,td) {
+      white-space:normal;word-break:keep-all;overflow-wrap:anywhere;
+    }
+    @media (max-width:1450px) {
+      & .kpa .kpa-detail table.kpa-st:not(.book3) .c-name {min-width:100px!important}
+    }
+    & table.minimum-final-table {min-width:850px!important}
+    & :is(.ln-aw,.kmd-tw,.kdm-heat .tw) table.ln-room-grid {
+      min-width:calc(var(--subject-width,150px) + var(--total-width,80px) + var(--room-count) * var(--room-min,58px))!important;
+    }
+    & .kap-main .kap-tw table.kap-t:not(.is-rows) {
+      width:100%;min-width:0!important;table-layout:auto;
+      & :is(th,td) {
+        white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;
+        line-height:1.4;padding:6px 4px!important;font-size:14px!important;
+      }
+      & td .kap-in {min-width:0!important;max-width:100%;width:100%!important;padding-inline:5px}
+      & td .kap-in.w-t {min-width:96px!important}
+      & .kap-seg button {padding-inline:4px!important;min-width:25px;width:27px}
+      & .kap-step {gap:4px}
+      &.kap-memo th[scope=row] {width:22%}
+    }
+  }
+}

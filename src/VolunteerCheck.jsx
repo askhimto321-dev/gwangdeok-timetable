@@ -3,6 +3,7 @@ import LoadState from "./LoadState.jsx";
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import { isNewUi } from "./uiMode.js";
 import "./volunteerNavigation.css";
+import { neisDot, shortPeriod, volunteerPeriod } from "./volunteerPeriod.js";
 import { VolunteerConflict, checkNeisClasses, mergeVolunteerForm, sameVolunteerData, setVolunteerReviewed } from "./volunteerEdits.js";
 import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
@@ -63,14 +64,6 @@ function stepRadio(event) {
 }
 const EMPTY = { forms: [], neis: null, pdfs: [] };
 const LOAD_FAILED = Symbol("load-failed");
-const neisDot = d => d ? `${d.replaceAll("-", ".")}.` : "";
-// 목록 줄의 기간: 같은 해면 '3.16 ~ 7.15', 해가 다르면 '26.12.28 ~ 27.1.5'
-const shortPeriod = (a, b) => {
-  const p = d => { const [y, m, dd] = String(d || "").split("-"); return y ? { y, md: `${+m}.${+dd}` } : null; };
-  const s = p(a), e = p(b); if (!s) return "";
-  if (!e || (e.y === s.y && e.md === s.md)) return s.md;
-  return e.y === s.y ? `${s.md} ~ ${e.md}` : `${s.y.slice(2)}.${s.md} ~ ${e.y.slice(2)}.${e.md}`;
-};
 const sameName = (a, b) => String(a || "").replace(/\s/g, "") === String(b || "").replace(/\s/g, "");
 const CLASS_WIDE_HINT = form => areaFor({ ...form, areaMode: "auto" }) ? "자율·자치활동" : "해당없음";
 const FLAG_SHORT = { id: "학번", name: "이름", grade: "학년", cls: "반", no: "번호", hours: "시간" };
@@ -1023,7 +1016,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
                 const nv = k => { if (!has(k)) return null; const v = k === "start" || k === "end" ? neisDot(n[k]) : n[k]; return v ? <span className="nv-v"><em>나이스</em>{v}</span> : <span className="nv-v is-blank" title="나이스 엑셀의 이 칸이 비어 있어요"><em>나이스</em><b>안 적힘</b></span>; };
                 const periodChanged = has("start") || has("end");
-                const period = row => <>{neisDot(row.start) || "–"}{row.end !== row.start && <span className="vd-until">~ {neisDot(row.end) || "–"}</span>}</>;
+                const period = row => volunteerPeriod(row.start, row.end, { multiline: true }) || "–";
                 const nvRow = !!n && ["start", "end", "area", "content"].some(has);
                 // 나이스 줄이 있으면 같은 값(다르지 않은 칸)은 두 줄을 하나로 합쳐 보여 줘요
                 const rs = k => nvRow && !has(k) ? 2 : undefined;
@@ -1142,6 +1135,8 @@ function printResult(title, rows, compared) {
   const isBad = r => compared && r[15] && r[15] !== "일치" && r[15] !== UNREGISTERED;
   const wrapArea = v => esc(v).replace(/·/g, "·<wbr>");
   const diff = (r, k) => isBad(r) && String(r[15]).includes(ISSUE_LABEL[k]);
+  // 시작일과 종료일을 구분하는 학년 출력표에서는 대조에 필요한 종료일만 남긴다.
+  const endCell = (r, start, end) => start === end && !diff(r, "end") ? "" : end;
   const cellOf = (r, fv, nv, k, fmt = esc) => {
     const f = r[4] || r[9] !== "" ? fv : "", hasF = !!(r[4] || r[9] !== "");
     const top = hasF ? (f ? fmt(f) : "") : `<span class="mu">${nv ? fmt(nv) : ""}</span>`;
@@ -1158,7 +1153,7 @@ function printResult(title, rows, compared) {
       const nb = st.rows.filter(isBad).length;
       const sf = st.rows.reduce((n, r) => n + (Number(r[9]) || 0), 0), sn = st.rows.reduce((n, r) => n + (Number(r[14]) || 0), 0);
       const head = `<tr class="sh${nb ? " is-bad" : ""}"><th colspan="${cols}"><span class="who"><b>${esc(st.no)}번</b> ${esc(st.name)}</span><span class="sum">확인서 <b>${sf}시간</b>${paired ? ` · 나이스 <b>${sn}시간</b>` : ""}</span>${paired ? `<span class="chip ${nb ? "bad" : "ok"}">${nb ? `불일치 ${nb}줄` : "모두 일치"}</span>` : ""}</th></tr>`;
-      const body = st.rows.map(r => `<tr class="${isBad(r) ? "bad" : ""}"><td class="d">${cellOf(r, r[5], r[10], "start")}</td><td class="d">${cellOf(r, r[6], r[11], "end")}</td><td class="a">${cellOf(r, r[7], r[12], "area", wrapArea)}</td><td class="c">${cellOf(r, r[8], r[13], "content")}</td><td class="h">${r[9] === "" ? "<span class=\"mu\">–</span>" : esc(r[9])}</td>${paired ? `<td class="h n">${r[14] === "" ? "<span class=\"mu\">–</span>" : esc(r[14])}</td><td class="st">${isBad(r) ? esc(r[15]).replace(/, /g, "<br>") : "일치"}</td>` : ""}</tr>`).join("");
+      const body = st.rows.map(r => `<tr class="${isBad(r) ? "bad" : ""}"><td class="d">${cellOf(r, r[5], r[10], "start")}</td><td class="d">${cellOf(r, endCell(r, r[5], r[6]), endCell(r, r[10], r[11]), "end")}</td><td class="a">${cellOf(r, r[7], r[12], "area", wrapArea)}</td><td class="c">${cellOf(r, r[8], r[13], "content")}</td><td class="h">${r[9] === "" ? "<span class=\"mu\">–</span>" : esc(r[9])}</td>${paired ? `<td class="h n">${r[14] === "" ? "<span class=\"mu\">–</span>" : esc(r[14])}</td><td class="st">${isBad(r) ? esc(r[15]).replace(/, /g, "<br>") : "일치"}</td>` : ""}</tr>`).join("");
       return `<tbody class="stu">${head}${body}</tbody>`;
     }).join("");
     return `<section><h2>${list[0][0]}학년 ${list[0][1]}반<span class="m">${studs.length}명</span>${paired ? `<span class="m ${badStuds ? "bad" : "ok"}">${badStuds ? `불일치 학생 ${badStuds}명 · ${badLines}줄` : "모두 일치"}</span>` : `<span class="m">${UNREGISTERED}</span>`}</h2><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:10%"><col>${paired ? `<col style="width:6.5%"><col style="width:6.5%"><col style="width:13%">` : `<col style="width:8%">`}</colgroup><thead><tr class="section-name"><th colspan="${cols}">${esc(list[0][0])}학년 ${esc(list[0][1])}반 · ${paired ? "확인서와 나이스 대조" : UNREGISTERED}</th></tr><tr><th>시작일</th><th>종료일</th><th>영역</th><th>봉사활동 내용</th>${paired ? `<th class="kf">확인서<br>시간</th><th class="kn">나이스<br>시간</th><th>점검</th>` : `<th>시간</th>`}</tr></thead>${blocks}</table></section>`;
@@ -1198,7 +1193,7 @@ async function printClassForms({ year, forms, pdfs = [], grade, cls }) {
     const full = pages[`${keyOf(f)}#${f.page}`];
     const orig = full ? `<img class="pg" src="${full}" alt="확인서 원본">` : imgs?.preview ? `<img class="pg head" src="${imgs.preview}" alt="확인서 머리 부분"><p class="note">원본 PDF가 저장되지 않아 머리 부분만 보여요.</p>` : `<p class="note">원본 그림이 없어요.</p>`;
     const rows = mine(f);
-    sections.push(`<section class="one"><header><span class="no">${i + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
+    sections.push(`<section class="one"><header><span class="no">${i + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(volunteerPeriod(f.start, f.end))}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
       + `<table class="meta"><tr><th>PDF 파일</th><td class="fn">${esc(f.file || "파일 이름 없음")}</td><th>쪽</th><td class="pgno">${f.page ? `${f.page}쪽` : "-"}</td></tr><tr><th>우리 반</th><td colspan="3" class="st">${rows.map(r => `<span>${r.no ?? "?"}번 ${esc(r.name)} <b>${r.hours ?? "-"}시간</b></span>`).join("")}</td></tr></table>`
       + `<div class="photo">${orig}</div></section>`);
   }
@@ -1257,7 +1252,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
     }).join("");
     const table = items.length ? `<table><thead><tr>${hasShot ? "<th>원본 줄</th>" : ""}<th>학번</th><th>이름</th><th>시간</th><th>고친 점</th><th>처리</th><th>확인</th></tr></thead><tbody>${body}</tbody></table>` : "";
     if (summary) { // 담당 선생님께 넘기는 쪽: 맨 위에 잘못된 부분(메모), 그 아래 확인서 사진을 크게
-      const head = `<header><span class="no">수정 ${list.indexOf(f) + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
+      const head = `<header><span class="no">수정 ${list.indexOf(f) + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(volunteerPeriod(f.start, f.end))}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
         + `<table class="meta"><tr><th>PDF 파일</th><td class="fn">${esc(f.file || "파일 이름 없음")}</td><th>잘못된 쪽</th><td class="pgno">${f.page ? `${f.page}쪽` : "-"}</td></tr></table>`;
       // 잘못된 쪽의 부분: 날짜·활동명 문제는 확인서 위쪽(기간·장소·활동명 칸), 학생 문제는 메모·확인에 나온 학번의 명단 줄을 잘라 크게
       const tags = f.issue?.tags || [], txt = f.issue?.text || "";
@@ -1273,7 +1268,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
       sections.push(`<section class="ho">${head}${fix}${zoom}<div class="photo"><p class="cap">${esc(f.file || "")}${f.page ? ` · ${f.page}쪽 전체` : ""}</p>${orig}</div></section>`);
       continue;
     }
-    sections.push(`<section><header><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(neisDot(f.start))}${f.end ? ` ~ ${esc(neisDot(f.end))}` : ""}${f.place ? ` · ${esc(f.place)}` : ""}${f.file ? ` · ${esc(f.file)}${f.page ? ` ${f.page}쪽` : ""}` : ""}</p></header><div class="cols"><div class="orig">${orig}</div><div class="fix">${memo}${table}</div></div></section>`);
+    sections.push(`<section><header><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(volunteerPeriod(f.start, f.end))}${f.place ? ` · ${esc(f.place)}` : ""}${f.file ? ` · ${esc(f.file)}${f.page ? ` ${f.page}쪽` : ""}` : ""}</p></header><div class="cols"><div class="orig">${orig}</div><div class="fix">${memo}${table}</div></div></section>`);
   }
   const today = new Date().toLocaleDateString("ko-KR");
   // 확인서 문제 모아 보기: 첫 장에 문제 목록 표(활동 담당 선생님께 돌려줄 때), 그 뒤에 확인서마다 원본
@@ -1474,7 +1469,7 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
         const picked = g.items.filter(it=>chosen.has(selectionKey(it)));
         return <tbody key={g.form.id} className="kvr-g">
         <tr className="kvr-gh"><th colSpan={cols} title={g.form.file ? `${g.form.file} · ${g.form.page}쪽` : undefined}>
-          <span className="ttl">{g.form.content || "활동명을 읽지 못했어요"}</span><span className="per">{neisDot(g.form.start)}{g.form.end ? ` ~ ${neisDot(g.form.end)}` : ""}</span>{g.isPending && <span className="kvt-st t-info">저장 전</span>}
+          <span className="ttl">{g.form.content || "활동명을 읽지 못했어요"}</span><span className="per">{volunteerPeriod(g.form.start, g.form.end)}</span>{g.isPending && <span className="kvt-st t-info">저장 전</span>}
           {!g.isPending && onOpenForm && <button type="button" data-kdn-bare className="kvt-btn sm ghost kvr-open" onClick={() => onOpenForm(g.form.id)} title="확인서 목록에서 이 확인서를 펼쳐요">확인서 열기<ChevronRight size={14} aria-hidden="true" /></button>}
           {canEdit && kind !== "done" && !g.isPending && onMemoRows && !!picked.length && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onMemoRows(g.form.id, picked)} title="인식 오류가 아니라 확인서가 실제로 잘못 적힌 줄이면, 이 줄들을 확인서 목록의 오류 메모로 넘기고 확인한 것으로 해요"><StickyNote size={13} /> 선택 {picked.length}건 메모로</button>}
         </th></tr>
@@ -1606,7 +1601,7 @@ function CompactLedger({lines, selected, compared, onOpen}) {
       const status = line.issues.map(k => ISSUE_LABEL[k]).join(" · ") ||
         (f?.flags?.length ? "인식 확인" : compared ? "일치" : "나이스 없음");
       return <tr key={i}>
-        <td>{src.content || "활동명 없음"}<small>{shortPeriod(src.start,src.end)}{src.area && " · "+src.area}</small></td>
+        <td>{src.content || "활동명 없음"}<small title={volunteerPeriod(src.start, src.end)}>{[shortPeriod(src.start, src.end), src.area].filter(Boolean).join(" · ")}</small></td>
         <td className="k-f">{f ? <>{f.hours}<small>({formSum})</small></> : "–"}</td>
         {compared && <td className={line.issues.includes("hours") ? "is-diff" : "k-n"}>{n ? <>{n.hours}<small>({neisSum})</small></> : "–"}</td>}
         <td><strong data-issue={!!(line.issues.length || f?.flags?.length)}>{status}</strong>
@@ -1635,7 +1630,7 @@ function VolunteerPrint({ year,view,picked,lines,forms,neis,compared,todo }) {
         return <tbody className="group" key={i}>
           {[l.form,l.neis].map((x,j) => <tr key={j}>
             <th className={j ? "neis" : "cert"}>{j ? "나이스" : "확인서"}</th><td>{x?.name || "–"}</td>
-            <td>{x ? neisDot(x.start)+(x.end && x.end!==x.start ? " ~ "+neisDot(x.end) : "") : "–"}</td>
+            <td>{volunteerPeriod(x?.start, x?.end) || "–"}</td>
             <td className="left">{x ? [x.content,x.area].filter(Boolean).join(" · ") : "기록 없음"}</td>
             <td className={l.issues.includes("hours") ? "bad" : ""}>{x?.hours ?? "–"}</td>
             {!j && <td rowSpan={2} className={l.issues.length ? "bad" : ""}>{label}</td>}
@@ -2002,7 +1997,7 @@ function FormCard({ onDirty = null, onReview = null, year, form, isPending = fal
       <div className="kvc-card-t">
         <span className="c-nm" title={form.content || ""}>{form.content || <i className="mu">활동명을 읽지 못했어요</i>}</span>
         <span className="c-fl" title={form.file ? `${form.file} · ${form.page}쪽` : undefined}>{form.file ? <>{form.file.replace(/\.pdf$/i, "")}<i> · {form.page}쪽</i></> : "–"}</span>
-        <span className="c-dt" title={`${neisDot(form.start)}${form.end ? ` ~ ${neisDot(form.end)}` : ""}`}>{shortPeriod(form.start, form.end) || "–"}</span>
+        <span className="c-dt" title={volunteerPeriod(form.start, form.end)}>{shortPeriod(form.start, form.end) || "–"}</span>
         <span className="c-cl">{active[0]?.grade || "?"}학년 {classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ")}</span>
         <span className="c-n">{active.length}<small>명</small></span>
         <span className="c-st">{warn > 0 && <span className="kvc-chip is-warn">확인 {warn}</span>}{dirty && <span className="kvc-chip is-info">저장 안 함</span>}{issueOpen(base) && <span className="kvc-chip is-memo">오류 메모</span>}{rv && <span className="kvc-chip is-ok" title={`${new Date(rv.at).toLocaleString("ko-KR")}${rv.by ? ` · ${rv.by}` : ""}`}><Check size={12} strokeWidth={2.8} /> 확인 완료</span>}{!warn && !dirty && !issueOpen(base) && !rv && (autoOk(base) ? <span className="kvc-chip is-auto" title="인식 확인 줄이 없어 읽은 그대로 맞아요"><Check size={12} strokeWidth={2.8} /> 자동 확인</span> : <span className="none">–</span>)}</span>

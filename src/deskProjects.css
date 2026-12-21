@@ -16,6 +16,16 @@
     --vpd-alt:color-mix(in srgb,var(--vp-bg) 40%,var(--vp-paper));
     --vp-tint:color-mix(in srgb,var(--vp-key) 10%,var(--vp-paper));
     --vp-pad:16px;
+    & .vp-tablewrap {
+      min-width:0; max-width:100%; overflow-x:auto;
+      & :is(td,th) {height:36px; font-size:14px; line-height:1.45; font-variant-numeric:tabular-nums}
+      & td {font-weight:550}
+      & td :is(button,small,input,select) {font-size:14px}
+    }
+    & .vpf {
+      & :is(.vpf-labels,.vpf-row label,.vpf-mobile,.vpf-day,.vpf-duration) {font-size:14px}
+      & .vpf-row :is(input,textarea) {font-weight:540}
+    }
     border-radius:10px;box-shadow:none;letter-spacing:normal;
     & .vp-panel .vp-band {padding-block:8px;gap:7px 10px;border-radius:10px 10px 0 0;border-bottom:0}
     & .vp-panel .vp-name h2 {font-size:19px;font-weight:700;letter-spacing:-.025em}
@@ -67,7 +77,7 @@
     & .vpd table :is(td,th):nth-child(2) {text-align:center;padding-inline:8px}
     & .vpd table th:nth-child(6) {background:var(--vpd-sky);color:var(--vpd-blue)}
     & .vpd table th:last-child {background:var(--vp-tint);color:var(--vp-key)}
-    & .vpd table tbody td {height:52px;font-size:15px;font-weight:480;padding-block:6px}
+    & .vpd table tbody td {height:52px;font-size:15px;font-weight:560;padding-block:6px}
     & .vpd .vpd-name {margin:auto;text-align:center;font-weight:640;font-size:15px}
     & .vpd .vp-kind {padding:2px 7px;font-weight:640;border-radius:4px}
     & .vpd .vpd-date small {font-size:14px;margin-top:1px}

@@ -5078,8 +5078,8 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
         ) : !displayRows.length ? (
           <div style={chartEmpty}>검색 조건에 맞는 전형이 없습니다.</div>
         ) : admissionViewMode === "mock" ? (
-          <div style={{ ...table.scroll, overflowX: "visible" }}>
-            <table style={{ ...admissionTable.base, width:"100%", tableLayout:"fixed", fontSize: admissionTableView === "full" ? 8.9 : 9.8, minWidth:0 }}>
+          <div className="admission-rule-scroll" style={{ ...table.scroll, overflowX: "visible" }}>
+            <table data-view={admissionTableView} style={{ ...admissionTable.base, width:"100%", tableLayout:"fixed", fontSize: admissionTableView === "full" ? 8.9 : 9.8, minWidth:0 }}>
               <colgroup>
                 {admissionTableView === "focus" ? <>
                   <col style={{ width: "4%" }} /><col style={{ width: "12%" }} /><col style={{ width: "6%" }} /><col style={{ width: "6%" }} /><col style={{ width: "20%" }} /><col style={{ width: "12%" }} /><col style={{ width: "10%" }} /><col style={{ width: "10%" }} /><col style={{ width: "12%" }} /><col style={{ width: "8%" }} />
@@ -5173,8 +5173,8 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
             </table>
           </div>
         ) : (
-          <div style={{ ...table.scroll, overflowX: "visible" }}>
-            <table style={{ ...admissionTable.base, width:"100%", tableLayout:"fixed", fontSize: admissionTableView === "full" ? 8.9 : 9.7, minWidth:0 }}>
+          <div className="admission-rule-scroll" style={{ ...table.scroll, overflowX: "visible" }}>
+            <table data-view={admissionTableView} style={{ ...admissionTable.base, width:"100%", tableLayout:"fixed", fontSize: admissionTableView === "full" ? 8.9 : 9.7, minWidth:0 }}>
               <colgroup>
                 {admissionTableView === "focus" ? <>
                   <col style={{ width: "4%" }} /><col style={{ width: "12%" }} /><col style={{ width: "5%" }} /><col style={{ width: "5%" }} /><col style={{ width: "16%" }} /><col style={{ width: "9%" }} /><col style={{ width: "9%" }} /><col style={{ width: "9%" }} /><col style={{ width: "9%" }} /><col style={{ width: "16%" }} /><col style={{ width: "6%" }} />
@@ -5358,7 +5358,7 @@ function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], 
   const statusTabs = <div className="co-filters cw-judgment no-print" role="group" aria-label="모의 판정 필터">
     <b>모의 판정</b>
     {[["all","전체"],["satisfied","충족"],["unsatisfied","미충족"],["review","별도 확인"]].map(([key,label]) =>
-      <button key={key} type="button" data-kdn-bare aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>
+      <button key={key} type="button" data-kdn-bare data-judgment={key} aria-pressed={statusFilter === key} onClick={() => onStatusFilter(key)}>
         {label} <span>{statusCounts[key].toLocaleString("ko-KR")}</span>
       </button>)}
     <small>충족에 최저 없음 포함</small>
@@ -8173,7 +8173,7 @@ function GradeLossList({group}) {
   return <details className="no-print" style={{marginTop:6}} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary style={{cursor:"pointer",fontWeight:600}}>{group.label} · 영향을 받는 학생 {group.rows.length}명</summary>
     {open && <div style={{maxHeight:240,overflow:"auto",marginTop:6}}>
-      <table aria-label={group.label+" 교체 상세"} style={{width:"100%",textAlign:"center",borderSpacing:"8px 4px"}}>
+      <table className="grade-change-detail" aria-label={group.label+" 교체 상세"} style={{width:"100%",textAlign:"center",borderSpacing:"8px 4px"}}>
         <thead><tr><th scope="col">학번</th><th scope="col">이름</th><th scope="col">교체 시 빠지는 자료</th></tr></thead>
         <tbody>{group.rows.map(({sid,name,reasons})=><tr key={sid}>
           <td style={{whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{sid}</td>
@@ -9669,7 +9669,7 @@ function AdmissionPdfManager({ gdb, persistGrades, showToast, currentGrade = "2"
       {batchPreview && (
         <div style={card}>
           <SectionHeading title={`ZIP 업로드 확인 (${batchPreview.length}건)`} description="Storage를 10초 안에 확인한 뒤, 연결되지 않으면 파일별 Firestore 분할 저장으로 자동 전환합니다. 완료된 묶음은 즉시 저장됩니다." />
-          <div style={table.scroll}><table style={{ ...table.base, minWidth: 920 }}><thead><tr><th style={table.th}>파일명</th><th style={table.th}>대학명</th><th style={table.th}>캠퍼스</th><th style={table.th}>지역</th><th style={table.th}>표시 이름</th><th style={table.th}></th></tr></thead><tbody>
+          <div style={table.scroll}><table className="admission-file-preview" style={{ ...table.base, minWidth: 920 }}><thead><tr><th style={table.th}>파일명</th><th style={table.th}>대학명</th><th style={table.th}>캠퍼스</th><th style={table.th}>지역</th><th style={table.th}>표시 이름</th><th style={table.th}></th></tr></thead><tbody>
             {batchPreview.map(item => <tr key={item.id}><td style={{ ...table.tdLabel, maxWidth: 210, whiteSpace: "normal", wordBreak: "break-all" }}>{item.fileName}{item.error && <div style={{ color: "#9a4242", fontSize: 10.5, marginTop: 4 }}>{item.error}</div>}</td><td style={table.td}><input value={resolveKnownUniversityBaseName(item.university, universityEntryOptions)} onChange={event => { const base=resolveKnownUniversityBaseName(event.target.value, universityEntryOptions); const nextUniversity=universityNameWithCampus(base,item.campus); updateBatchItem(item.id, { university: nextUniversity, label: admissionDocumentDisplayLabel("guide", item.year, nextUniversity) }); }} style={{ ...pdfAdmin.input, minWidth: 145 }} /></td><td style={table.td}><select value={item.campus || ""} onChange={event => { const nextCampus=event.target.value; const nextUniversity=universityNameWithCampus(item.university,nextCampus); const nextRegion=nextCampus?regionForAdmissionCampus(nextUniversity,nextCampus,item.region||"미지정"):(item.region||"미지정"); updateBatchItem(item.id,{campus:nextCampus,university:nextUniversity,region:nextRegion,label:admissionDocumentDisplayLabel("guide",item.year,nextUniversity)}); }} style={{ ...pdfAdmin.input, minWidth: 92 }}><option value="">미지정</option>{ADMISSION_CAMPUS_ALIASES.map(name=><option key={name} value={name}>{name}</option>)}</select></td><td style={table.td}><select value={item.region || "미지정"} onChange={event => { const nextRegion=event.target.value; const mapped=admissionCampusLabel(item.university,nextRegion); const nextUniversity=mapped?universityNameWithCampus(item.university,mapped):item.university; updateBatchItem(item.id, { region: nextRegion, campus:mapped||item.campus||"", university:nextUniversity, label:admissionDocumentDisplayLabel("guide",item.year,nextUniversity) }); }} style={{ ...pdfAdmin.input, minWidth: 100 }}>{ADMISSION_REGIONS.map(name => <option key={name} value={name}>{name}</option>)}</select></td><td style={table.td}><input value={item.label || ""} onChange={event => updateBatchItem(item.id, { label: event.target.value })} style={{ ...pdfAdmin.input, minWidth: 165 }} /></td><td style={table.td}><button style={pdfAdmin.deleteButton} onClick={() => removeBatchItem(item.id)} disabled={busy}><Trash2 size={12} /> 제외</button></td></tr>)}
           </tbody></table></div>
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}><button style={btn.primary} onClick={uploadBatch} disabled={busy || !batchPreview.length}><Upload size={14} /> 확인한 PDF 일괄 업로드</button><button style={btn.secondary} onClick={() => setBatchPreview(null)} disabled={busy}>취소</button></div>

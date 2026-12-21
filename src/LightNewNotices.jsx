@@ -44,16 +44,18 @@ export function Updates({ groups, days, count, close }) {
   const [area, setArea] = useState("");
   const visible = groups.filter(group => !area || area === group.area);
   return <NoticeItem kind="updates" title="새로 바뀐 점" detail={`${days.join(" · ")} · ${count}건`}>
-    {groups.length > 1 && <label className="ln-filter">업무별 보기
+    {groups.length > 1 && <label className="ln-filter"><span>업무별 보기</span>
       <select value={area} onChange={e => {setArea(e.target.value); e.currentTarget.closest(".ki-body")?.scrollTo(0,0);}}>
         <option value="">전체 업무</option>
         {groups.map(g => <option key={g.area} value={g.area}>{g.area} ({g.notes.length})</option>)}
       </select></label>}
     {visible.map(group => <section key={group.area} className="ln-release">
       <h3>{group.area}<small>{group.notes.length}건</small></h3>
-      {group.notes.map(note => <details key={note.id}><summary>{note.short}<ChevronDown size={17}/></summary>
+      <div className="ki-notes">
+      {group.notes.map(note => <details key={note.id}><summary><span>{note.short}</span><ChevronDown size={17} aria-hidden="true"/></summary>
         <ul>{note.items.map((item,i) => <li key={i}>{item.text}</li>)}</ul>
       </details>)}
+      </div>
     </section>)}
     <div className="ki-actions"><button type="button" data-kdn-bare onClick={close}><Check size={16}/>업데이트 확인했어요</button></div>
   </NoticeItem>;

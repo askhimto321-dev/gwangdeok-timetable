@@ -382,7 +382,7 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
     </div>
     {!comparing && statusTabs}
     {statusFor && !comparing && <div className="co-filters" role="group" aria-label="수능 최저 모의 판정 필터">
-      <b>수능 최저</b>{filters.map(([id,label])=><button key={id} data-kdn-bare type="button" aria-pressed={filter===id}
+      <b>수능 최저</b>{filters.map(([id,label])=><button key={id} data-kdn-bare data-judgment={id} type="button" aria-pressed={filter===id}
         onClick={()=>changeScope({query,filter:id})}>{label}<span>{(counts[id] || 0).toLocaleString()}</span></button>)}
     </div>}
     {!comparing && compare.selected.length>0 && <div className="co-picked" role="group" aria-label="비교할 전형">
@@ -408,7 +408,7 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
           : <div className="co-empty"><span role="status">조건에 맞는 대학이 없습니다.</span>
             {!admission && <button type="button" onClick={()=>changeScope({})}>검색·판정 초기화</button>}</div>}
         {!!filtered.length && <div className="co-pages">
-          <span>{first+1}–{Math.min(filtered.length,first+countPerPage)} / {filtered.length.toLocaleString()}건</span>
+          <span><strong>{first+1}–{Math.min(filtered.length,first+countPerPage)}</strong> / {filtered.length.toLocaleString()}건</span>
           {pages>1 && <>
             <button type="button" disabled={!index} onClick={()=>setPage(index-1)}><ChevronLeft size={15} aria-hidden="true"/>이전</button>
             <b aria-live="polite">{index+1} / {pages}</b>
@@ -460,6 +460,8 @@ function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admiss
         };
         const title=[item.university,item.department,item.fields["전형"]].filter(Boolean).join(" ");
         const campus=String(row.university || "").match(/^(.+?)(\([^()]+\))$/);
+        const department=String(item.fields["모집단위"] || row.department || "전체");
+        const specialty=department.match(/^(.+?)(\([^()]+\))$/);
         const resultLabel=item.status==="unlinked" && item.fields["모의 판정"]==="최저 자료 미연결" ? "자료 미연결" : item.fields["모의 판정"];
         return <React.Fragment key={item.key}>
           <tr className="co-row" data-expanded={open} onClick={show}>
@@ -468,12 +470,12 @@ function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admiss
               aria-controls={open?(dock?.id || panel):undefined} aria-label={title+(open?" 상세 접기":" 상세 보기")}>
               <span>{campus ? <>{campus[1]}<wbr/><span className="ar-campus">{campus[2]}</span></> : row.university}</span>{!counseling && <ChevronRight size={15} aria-hidden="true"/>}
             </button>{dock && admission && row.region && <small className="co-secondary">{row.region}</small>}</td>
-            <td>{item.fields["모집단위"] || row.department || "전체"}
+            <td><span className="co-department">{specialty ? <>{specialty[1]}<wbr/><span className="co-specialty">{specialty[2]}</span></> : department}</span>
               {dock && item.fields["전형"]!=="–" && <small className="co-secondary">{item.fields["전형"]}</small>}</td>
             {columns.map(label=>{
               const value=label==="지역" ? row.region : item.fields[label];
               const empty=value==null || value==="" || value==="–" || value==="-";
-              return <td key={label} className="co-value" data-minimum={label==="수능 최저" && /[0-9]/.test(value) ? "rule" : undefined}>
+              return <td key={label} className="co-value" data-cut={!admission && metrics.includes(label) ? (String(value).includes("–") ? "range" : "single") : undefined} data-minimum={label==="수능 최저" && /[0-9]/.test(value) ? "rule" : undefined}>
                 <small aria-hidden="true">{label}</small>
                 {empty ? <span className="co-missing" aria-label="자료 없음">–</span>
                   : label==="모의 판정" ? <span className="co-state" data-status={item.status} title={value}><AdmissionStatusIcon status={item.status}/><span>{resultLabel}</span></span> : value}

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import "./publishedNotices.css";
 import { CalendarDays, ChevronLeft, ChevronRight, Eye, Megaphone, Paperclip, Pencil, Search, Trash2, X } from "lucide-react";
 
 const pad = n => String(n).padStart(2, "0");
@@ -34,6 +35,8 @@ export function PublishedNotices({ items, onDelete, renderAttachments, onCreate 
   const grade = String(selected?.scopeKey || "").split("-")[0] + "학년 ";
   const recipient = selected?.targetLabel?.startsWith(grade) ? selected.targetLabel.slice(grade.length) : selected?.targetLabel;
   const today = iso(new Date());
+  const withDue = items.filter(({ notice }) => notice.dueDate);
+  const open = withDue.filter(({ notice }) => notice.dueDate >= today).length;
   const select = item => {
     setChoice(noticeKey(item));
     if (window.matchMedia("(max-width: 760px)").matches) {
@@ -46,9 +49,10 @@ export function PublishedNotices({ items, onDelete, renderAttachments, onCreate 
   return <section className="ln-published" aria-label="내가 올린 모든 공지">
     <header>
       <h2>내가 올린 공지 <small>{items.length}건</small></h2>
-      <span>마감 남음 {items.filter(({ notice }) => notice.dueDate && notice.dueDate >= today).length}건</span>
-      <span>마감 지남 {items.filter(({ notice }) => notice.dueDate && notice.dueDate < today).length}건</span>
-      <span>첨부·링크 {items.filter(({ notice }) => notice.attachments?.length).length}건</span>
+      <span>마감 남음 <b>{open}건</b></span>
+      <span>마감 지남 <b>{withDue.length - open}건</b></span>
+      {!!withDue.length && <progress value={open} max={withDue.length} aria-label="마감이 있는 공지 중 진행 중인 공지"/>}
+      <span>첨부·링크 <b>{items.filter(({ notice }) => notice.attachments?.length).length}건</b></span>
       <button type="button" data-kdn-bare onClick={onCreate}><Pencil size={15}/> 새 공지 작성</button>
     </header>
     <div className="ln-posts">
@@ -65,7 +69,7 @@ export function PublishedNotices({ items, onDelete, renderAttachments, onCreate 
             const n = item.notice;
             return <button key={noticeKey(item)} data-kdn-bare type="button" aria-pressed={item === selected} onClick={() => select(item)}>
               <span><em data-kind={n.category}>{n.category || "공지"}</em>{item.targetLabel}
-                <time>{noticeTime(n.updatedAt, true)}</time></span>
+                {n.dueDate === today ? <strong className="ln-post-urgent">오늘 마감</strong> : <time>{noticeTime(n.updatedAt, true)}</time>}</span>
               <b>{n.title || n.text || "제목 없음"}{!!n.attachments?.length && <Paperclip size={14} aria-label="첨부 있음"/>}</b>
             </button>;
           })}
@@ -80,13 +84,13 @@ export function PublishedNotices({ items, onDelete, renderAttachments, onCreate 
           </header>
           <h3>{current.title || current.category || "공지사항"}</h3>
           <div className="ln-post-target">{scopeName(selected.scopeKey)} · {recipient}</div>
+          {current.dueDate && <footer data-done={current.dueDate < today} data-today={current.dueDate === today}>
+            <CalendarDays size={16}/> 마감 {current.dueDate} {Number.isFinite(Date.parse(current.dueDate)) && `(${weekdays[new Date(current.dueDate + "T12:00:00").getDay()]})`} <b>{current.dueDate < today ? "마감됨" : current.dueDate === today ? "오늘 마감" : "진행 중"}</b>
+          </footer>}
           {current.text && <p>{current.text}</p>}
           {!!current.attachments?.length && <div className="ln-post-files" key={noticeKey(selected)}>
             <strong>첨부·링크 {current.attachments.length}건</strong>{renderAttachments(current.attachments)}
           </div>}
-          {current.dueDate && <footer data-done={current.dueDate < today}>
-            <CalendarDays size={16}/> 마감 {current.dueDate} <b>{current.dueDate < today ? "마감됨" : current.dueDate === today ? "오늘 마감" : "진행 중"}</b>
-          </footer>}
         </> : <p className="ln-post-empty">{items.length ? "검색 조건에 맞는 공지가 없습니다." : "아직 작성한 공지가 없습니다."}</p>}
       </article>
     </div>

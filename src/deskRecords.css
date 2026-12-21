@@ -90,21 +90,80 @@
       & .krw-list {
         border-radius:10px 0 0 10px; border-right:1px solid var(--rw-line);
         & .krw-list-top {padding-top:8px}
-        & > button .nm { font-size:14px; font-weight:560; }
-        & > button .no { font-size:14px; }
-        & >button[aria-current=true] .nm {font-weight:710}
+        /* 명단의 머리글과 학생별 상태가 같은 열 너비를 쓰도록 한다. */
+        &:is([data-homeroom],[data-subject]) {
+          --roster-divider:color-mix(in srgb,var(--rw-line) 76%,var(--rw-dim));
+          & .krw-columns {
+            min-height:37px; background:color-mix(in srgb,var(--rw-ink) 8%,var(--rw-paper));
+            border-block:1px solid var(--roster-divider); overflow:hidden;
+            color:var(--rw-ink); font-size:14px; font-weight:730;
+            & > span:nth-child(2), & .krw-status-labels b {font-size:14px; font-weight:730}
+          }
+          & .krw-status-labels, & >button .krw-status {
+            display:grid; grid-template-columns:var(--status-columns); gap:0;
+            place-items:stretch; padding:0;
+            & >b, & :is(.krw-issue-cell,.krw-event-cell,.b) {
+              display:flex; align-items:center; justify-content:center;
+            }
+            & >b {
+              color:var(--rw-accent); background:var(--rw-pale);
+              &.krw-issue-heading {color:var(--rw-warn); background:var(--rw-alert)}
+              &.krw-event-heading {color:var(--rw-note); background:var(--rw-lilac)}
+            }
+            & :is(.krw-issue-heading,.krw-issue-cell,.krw-event-heading,.krw-event-cell) {
+              border-inline-start:1px solid var(--roster-divider);
+            }
+            & :is(.krw-issue-cell,.krw-event-cell,.b):empty::after {
+              content:"–"; color:var(--rw-dim); font-size:14px; font-weight:550;
+            }
+            & .krw-issue-cell .krw-dot {
+              min-width:21px; min-height:22px; padding:2px 4px; border-radius:5px;
+              font-size:14px; line-height:1.2; font-weight:760;
+              &::before {content:none}
+            }
+          }
+          & .krw-columns>span:nth-child(2), & >button .nm {border-inline-color:var(--roster-divider)}
+          & >button {
+            & .nm, & .nm[data-long] {font-size:15px; font-weight:680}
+            & .no {font-size:14px; font-weight:650; color:var(--rw-ink)}
+            &:nth-of-type(even) {background:color-mix(in srgb,var(--rw-ink) 3%,var(--rw-paper))}
+            &:hover {background:color-mix(in srgb,var(--rw-accent) 8%,var(--rw-paper))}
+            &[aria-current=true] {
+              background:var(--desk-active); box-shadow:inset 4px 0 var(--rw-accent);
+              & .no, & .nm {font-weight:790; color:var(--rw-accent)}
+              &.is-over .nm {color:var(--rw-error)}
+            }
+          }
+        }
+        &[data-subject] {
+          /* 이동수업의 반-번호(10-24)가 줄바꿈되지 않는 폭을 확보한다. */
+          --columns:44px minmax(0,1fr) 91px;
+          --status-columns:minmax(0,1fr) 37px;
+          padding-inline:3px;
+          & .krw-columns .krw-status-labels>b:first-child {color:var(--desk-link); background:var(--desk-tint)}
+          & >button .nm {padding-inline:1px}
+          & >button .no {letter-spacing:-.02em; white-space:nowrap}
+          & >button .krw-status .b {
+            color:var(--rw-ink); font-size:14px; font-weight:670; letter-spacing:0;
+            &.over {color:var(--rw-error); background:var(--rw-stop); font-weight:770}
+          }
+        }
         &[data-homeroom] {
           --columns:36px minmax(0,1fr) 180px;
-          & :is(.krw-status-labels,.krw-status) {grid-template-columns:repeat(5,minmax(0,1fr))}
+          --status-columns:repeat(5,minmax(0,1fr));
+          & .krw-status .krw-roster-area[data-filled=true] svg {
+            box-sizing:border-box; height:21px; width:21px; padding:2px;
+            color:var(--rw-accent); background:color-mix(in srgb,var(--rw-accent) 10%,transparent);
+            border-radius:50%;
+          }
+          & .krw-status .krw-roster-area[data-filled=false] {color:var(--rw-dim); font-weight:550}
           & .krw-status .krw-roster-flags {
             display:contents;
-            & > span {
-              display:flex; align-items:center; justify-content:center; border-left:1px solid var(--rw-line);
-              &:empty::after {content:"–"; color:var(--rw-dim)}
+            & .krw-event-count {font-size:15px; font-weight:740; line-height:1.25}
+            & .krw-event-count:has(.krw-evdot) {
+              min-width:22px; padding:2px 3px; background:var(--rw-lilac); border-radius:5px;
+              text-decoration:underline dotted; text-underline-offset:3px;
             }
-            & .krw-dot::before {content:none}
-            & .krw-dot, & .krw-event-count {font-size:14px; font-weight:710; line-height:1.25;}
-            & .krw-event-count:has(.krw-evdot) {border-bottom:2px dotted currentColor;}
             & .krw-event-count :is(.krw-evdot,.krw-event-prefix) {display:none}
           }
         }
@@ -218,6 +277,43 @@
       & .krw-split .krw-student-heading .krw-hope {grid-column:1/-1; grid-row:2}
       & .krw-split .krw-pane .krw-focus[role=tablist] button[role=tab] b {font-size:14px}
       & .krw-next-student .krw-sequence small {display:none}
+    }
+  }
+}
+
+/* 한눈에 표는 긴 본문도 스크롤로 읽고, 편집하는 칸만 넓힌다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab] {
+    & :is(.krw-evf-tbl,.krw-neis-tbl,.krw-evgrid table,.krw-chk-table) {
+      --kd-cell-size:14px;
+      & :is(th,td) {height:36px; font-size:14px; font-variant-numeric:tabular-nums}
+      & th {font-weight:700}
+      & td {font-weight:550}
+      & :is(.tag,small,button) {font-size:14px}
+    }
+    & .krw-grid {
+      & thead th {font-weight:700; overflow-wrap:anywhere}
+      & tbody th.nm b {font-size:15px; font-weight:700; overflow-wrap:anywhere}
+      & tbody th.nm .top {gap:4px}
+      & tbody th.nm .open {position:static; transform:none; opacity:1}
+      & tbody tr>:is(td,th) {padding:5px 7px!important}
+      & td textarea {
+        overflow-y:auto; scrollbar-width:thin; padding:4px 6px;
+        font-size:15px; font-weight:500; line-height:1.5; min-height:0;
+      }
+      & td:not(:focus-within) textarea {field-sizing:fixed; height:calc(3em + 10px)!important; overflow-y:auto!important; resize:none}
+      & td:focus-within textarea {min-height:7em; max-height:max(125px,38dvh)}
+      & .cellft {gap:5px; flex-wrap:wrap; margin-top:3px}
+      & .cellft .krw-mini {min-height:25px; font-size:14px}
+      & td.tot:not(:focus-within) .krw-total-sm {
+        display:block; max-height:3.3em; overflow:auto; scrollbar-width:thin; -webkit-line-clamp:unset;
+      }
+      & td.tot .krw-total-sm {padding:2px 6px; font-size:15px; line-height:1.5; overflow-wrap:anywhere}
+      & .krw-grid-review {
+        margin-top:4px; text-align:left;
+        & summary {padding:4px 7px; background:var(--rw-alert); color:var(--rw-warn); font-size:14px; font-weight:700; border-radius:5px; cursor:pointer}
+        &.has-block summary {background:var(--rw-stop); color:var(--rw-error)}
+      }
     }
   }
 }

@@ -366,3 +366,131 @@
     }
   }
 }
+
+/* 대학 탐색과 관심 대학의 PC 비교표. 양쪽에서 같은 열과 같은 판정 색을 따라간다. */
+@media screen and (min-width:1024px) {
+  html:root[data-kd-ui] body .kdn-app section.ln-college.co-overview {
+    --co-grid:color-mix(in srgb,var(--ar-line) 78%,var(--ar-edge));
+    --co-divider:color-mix(in srgb,var(--ar-line) 52%,var(--ar-edge));
+    gap:10px;
+    & .co-toolbar {gap:8px 14px}
+    & .co-toolbar h3 span {color:var(--ar-good);font-weight:750}
+    & .co-tools button, & .co-search input[type=search] {min-height:34px;font-size:14px!important}
+    & .co-filters[role=group] {
+      display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:0;
+      padding:0 0 1px;border-bottom:1px solid var(--co-grid);
+      & b,& small {font-size:14px;line-height:1.45;color:var(--ar-sub)}
+      & b {margin-right:6px;font-weight:700}
+      & button[data-judgment] {
+        font-size:14px!important;font-weight:650!important;color:var(--ar-sub)!important;
+        min-height:38px;padding:0 8px!important;gap:6px!important;
+        & span {
+          min-width:23px;padding:1px 5px;line-height:1.4;border-radius:5px;
+          color:var(--ar-heading);background:var(--ar-head);font-size:14px;font-weight:720;
+        }
+        &[data-judgment=satisfied] span {color:var(--ar-good);background:var(--ar-mint)}
+        &[data-judgment=unsatisfied] span {color:var(--ar-bad);background:var(--ar-rose)}
+        &:is([data-judgment=review],[data-judgment=other]) span {color:var(--ar-wait);background:var(--ar-sand)}
+        &:hover {background:var(--ar-hover)!important}
+        &[aria-pressed=true] {
+          color:var(--ar-good)!important;font-weight:770!important;
+          box-shadow:inset 0 -3px currentColor!important;
+          & span {background:var(--co-accent);color:var(--co-on)}
+        }
+      }
+    }
+    & .co-left {gap:8px}
+    & .co-pages {
+      font-size:14px;min-height:32px;
+      & strong {color:var(--ar-ink)}
+      & button {font-size:14px!important}
+    }
+    & .co-results[data-docked=true] {
+      grid-template-columns:minmax(0,1fr) clamp(298px,31%,394px);gap:12px;
+      & .co-dock {
+        border-color:var(--co-divider);border-radius:9px;
+        min-height:clamp(390px,100dvh - 276px,580px);max-height:clamp(415px,100dvh - 265px,610px);
+        align-self:stretch;contain:size;
+      }
+      & .co-major-wrap {
+        & .ln-major-top {background:var(--ar-mint);border-color:var(--co-grid);padding:7px 11px}
+        & .ln-major-top strong {color:var(--ar-good);font-size:16px}
+        & :is(.ln-major-top,.ln-major-title) button {font-size:14px!important}
+        & .ln-major-title {gap:7px;padding:10px 13px}
+        & .ln-major-title h2 small {font-size:14px!important;color:var(--ar-sub)!important}
+        & .ln-major-body>section {padding:11px 13px;border-color:var(--co-grid)}
+        & .ln-major-heading {display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
+        & .ln-major-heading h3 {font-size:16px!important;color:var(--ar-ink)!important}
+        & .ln-major-heading span,& .ln-major-body :is(p,dt,dd,button,select,small,.ln-major-min span) {
+          font-size:14px!important;line-height:1.45!important;overflow-wrap:anywhere;
+        }
+        & .ln-major-body :is(.ln-major-facts dd,.ln-track-name) {font-size:15px!important;font-weight:680}
+        & .ln-major-body :is(.ln-major-cuts dd,.ln-mock-tests dd) {font-size:16px!important;font-weight:760}
+        & .ln-major-body :is(.ln-mock-tests,.ln-major-cuts,.ln-major-facts)>div {border-color:var(--co-grid)}
+        & .ln-major-min strong {font-size:16px!important;color:var(--ar-rule)!important}
+      }
+    }
+    @container college-overview (min-width:841px) {
+      & .co-results[data-docked] .co-grid table.co-table[data-kind] {
+        &>thead>tr>th:nth-child(n),&>tbody>tr.co-row>td:nth-child(n) {
+          border:1px solid var(--co-grid)!important;padding:6px!important;
+          line-height:1.36!important;text-wrap:pretty;
+        }
+        &>thead>tr>th:nth-child(n) {
+          background:var(--ar-head)!important;color:var(--ar-heading)!important;font-size:14px!important;
+          height:38px;font-weight:720!important;border-bottom-color:var(--co-divider)!important;
+        }
+        &>thead>tr>th:nth-child(7) {background:var(--ar-blue)!important;color:var(--ar-rule)!important}
+        &>thead>tr>th:nth-child(8) {background:var(--ar-mint)!important;color:var(--ar-good)!important}
+        &[data-kind=favorites]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {
+          color:var(--ar-purple)!important;background:color-mix(in srgb,var(--ar-head) 38%,var(--ar-lilac))!important;
+        }
+        &>thead>tr>th:is(:nth-child(2),:nth-child(3)),&>tbody>tr.co-row>td:is(:nth-child(2),:nth-child(3)) {
+          padding-inline:clamp(7px,.85cqi,14px)!important;text-align:left!important;
+        }
+        &>thead>tr>th:is(:nth-child(3),:nth-child(6)),&>tbody>tr.co-row>td:is(:nth-child(3),:nth-child(6)) {
+          border-right-color:var(--co-divider)!important;
+        }
+        &>tbody>tr.co-row {
+          &>td[data-control] {padding:0!important}
+          &>td:nth-child(2) button.co-open[data-kdn-bare] {
+            font-size:15px!important;font-weight:750!important;text-align:left!important;justify-content:flex-start;
+            color:var(--ar-rule)!important;line-height:1.38!important;text-wrap:pretty;
+          }
+          & .co-department {font-weight:670;color:var(--ar-ink);word-break:keep-all;overflow-wrap:anywhere}
+          & .co-specialty {display:inline-block;max-width:100%}
+          &>td .co-secondary {font-size:14px;color:var(--ar-sub);font-weight:500;margin-top:1px}
+          &>td.co-value[data-cut] {font-size:15px!important;font-weight:720!important}
+          &>td.co-value[data-cut=range] {font-size:14px!important;letter-spacing:-.02em;padding-inline:2px!important}
+          &>td.co-value[data-minimum=rule] {font-size:16px!important;font-weight:760!important;color:var(--ar-rule)!important}
+          &>td .co-state {min-width:min(78px,100%);padding:4px 6px;gap:4px;font-size:14px!important}
+          &:not([data-expanded=true]):has(input:checked)>td:nth-child(n) {background:color-mix(in srgb,var(--ar-blue) 57%,var(--ar-paper))!important}
+          &[data-expanded=true]>td:nth-child(n) {
+            background:var(--ar-mint)!important;border-block-color:var(--co-divider)!important;
+          }
+          &[data-expanded=true]>td:nth-child(2) button.co-open[data-kdn-bare] {color:var(--ar-good)!important}
+          &[data-expanded=true] .co-state[data-status=satisfied] {background:var(--ar-paper)!important}
+        }
+      }
+      & .co-results[data-docked=true] .co-grid table.co-table[data-kind] {
+        &>thead>tr>th:nth-child(8) {width:15%}
+        &>thead>tr>th:nth-child(7) {width:13%}
+        &>thead>tr>th:nth-child(2) {width:17%}
+        &>thead>tr>th:nth-child(3) {width:auto}
+        &[data-kind=favorites]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:13%}
+        &[data-kind=admission]>thead>tr>th:nth-child(6) {width:20%}
+      }
+    }
+    @container college-overview (max-width:1000px) {
+      & .co-toolbar,& .co-tools {gap:6px 8px}
+      & .co-toolbar .co-tools button {padding-inline:8px!important}
+      & .co-results[data-docked=true] .co-grid table.co-table[data-kind] {
+        &>thead>tr>th:nth-child(8) {width:100px}
+        &>thead>tr>th:nth-child(7) {width:74px}
+        &[data-kind=favorites]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:78px}
+        &>tbody>tr.co-row>td:nth-child(8) {padding-inline:2px!important}
+        &>tbody>tr.co-row>td .co-state {padding-inline:4px;gap:3px}
+      }
+    }
+  }
+}

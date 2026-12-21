@@ -698,7 +698,7 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
     & .ln-map .ln-aw table :is(td,th) {padding-inline:2px!important;font-size:13px}
   }
 }
-@media screen and (max-width:1250px) {
+@media screen and (max-width:1000px) {
   html[data-kd-theme="light-new"] .kdn-app .minimum-achievement.minimum-dashboard-print-area .kap-main {
     & .kap-tw:has(.is-rows) {max-height:clamp(330px,55dvh,540px)}
     & .kap-tw table.kap-t.is-rows {

@@ -15,9 +15,33 @@
     .krw-table, .krw-evf-tbl, .krw-evgrid table, .kcf-t, .kvt, .kvt-cmp,
     .kvc-fields, .kvc-rows, .vpd-scroll table, .vp-tablewrap table, .vpf-people,
     .ln-home-classes table, .stu-paper, .kd-bk-list table, .kd-name-audit table,
+    .admission-rule-scroll table, .admission-extra-docs-table, .admission-docs-table, .admission-file-preview,
+    .grade-change-detail, .mock-cut-editor .grade-cutoff-table, .kd-bk .ya-table table,
     .kd-minimum-table, .sr-grid table, .kv-summary-grid table
   ) {
     --kd-cell-size: 14px;
+  }
+
+  /* 조건을 모두 표시한 대학별 전형표는 학교명 열을 남겨 두고 표 안에서만 옆으로 넘긴다. */
+  html[data-kd-ui] body .admission-rule-scroll {
+    max-width:100%; min-width:0; overflow-x:auto!important;
+    & table { min-width:1040px!important; }
+    & table[data-view="full"] { min-width:1220px!important; }
+    & :is(th,td) { overflow-wrap:anywhere; }
+    & td button { max-width:100%; white-space:normal!important; }
+  }
+  html[data-kd-ui] body :is(
+    .admission-rule-scroll table, .admission-extra-docs-table, .admission-docs-table, .admission-file-preview,
+    .grade-change-detail, .mock-cut-editor .grade-cutoff-table, .kd-bk .ya-table table
+  ) {
+    & :is(th,td) {height:36px;font-size:14px;line-height:1.4;vertical-align:middle;}
+    & th {font-weight:680;}
+  }
+  html[data-kd-ui] body .grade-change-detail {
+    border-collapse:collapse;
+    & :is(th,td) {border:1px solid var(--desk-line,var(--kdn-line));padding:6px 8px;}
+    & th {background:var(--desk-soft,var(--kdn-surface));}
+    & td:first-child {font-variant-numeric:tabular-nums;}
   }
 
   /* 표 셀의 height는 최소 높이로 작동하므로 두 줄 이상이면 그대로 늘어납니다. */
@@ -87,5 +111,25 @@
       & .mk-bp.is-dist { grid-column: 1/-1; border-top: 1px solid var(--lc-line,var(--kdn-line)); border-left: 0; }
       & .mk-dist { height: 85px; flex: none; }
     }
+  }
+}
+
+/* 화면에서만 기본 굵기를 올린다. 각 표의 색상과 값별 강조는 그 화면에서 정한다. */
+@media screen and (min-width: 1001px) {
+  html[data-kd-theme="light-new"] .kdn-app {
+    font-weight: 500;
+    & :where(input, textarea, select) {font-weight: 500}
+    & :where(button, summary, label, [role="tab"]) {font-weight: 570}
+    & :where(table, [role="grid"]) {
+      font-weight: 550;
+      font-variant-numeric: tabular-nums;
+    }
+    & :where(th, [role="columnheader"], [role="rowheader"]) {font-weight: 690}
+  }
+  html[data-kd-theme="light-new"] .kdn-app :is(.kdr-page,.ln-grades-root) :where(td) {
+    font-weight: 550;
+  }
+  html[data-kd-theme="light-new"] .kw-rail .kw-tasks .kdr-group .kdr-item:not([aria-current]) {
+    font-weight: 590;
   }
 }

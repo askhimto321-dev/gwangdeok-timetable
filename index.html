@@ -13,13 +13,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="KDTIME" />
-    <!-- UI patch: every component already sets font-family: Pretendard, ... but the font was
-         never actually loaded anywhere, so it silently fell back to the OS default font.
-         This link makes the Pretendard styling actually take effect, and now acts as the
-         safety-net fallback behind the rounder 'KDRound' face declared in src/theme.css. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/PretendardVariable-1.3.9.woff2" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="stylesheet" media="print" onload="this.media='all'" crossorigin
-      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
     <!-- 첫 화면 큰 제목용 명조체(Noto Serif KR) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

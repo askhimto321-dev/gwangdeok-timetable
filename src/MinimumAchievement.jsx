@@ -1,5 +1,6 @@
 import { gradeOverrideIds } from "./gradeStudentNames.js";
 import "./minimumFlow.css";
+import "./minimumDesktop.css";
 import LoadState from "./LoadState.jsx";
 import { minimumSummary, groupMinimumRows, bulkAttendanceChanges } from "./minimumReview.js";
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
@@ -174,6 +175,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const openPrevention = target => {setRoute({target});setPanelMode("prevent");};
   const [panelMode,setPanelMode]=useState("prevent");
   const [menuOpen, setMenuOpen] = useState(false);
+  const scopeTitle = ({ prevent: view === "matrix" ? "과목별 현황" : view === "plan" ? "추가학습 계획서" : "출결·예방지도", status: "현황 확인", data: "데이터 관리" })[panelMode];
   const planVisible = compact && panelMode === "prevent" && view === "plan";
   useEffect(() => { setMenuOpen(false); }, [planVisible, grade]);
   const [dataSubjectFilter,setDataSubjectFilter]=useState("all");
@@ -312,7 +314,11 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   return <div className="minimum-achievement minimum-dashboard-print-area" data-plan={planVisible || undefined} style={ui.root}>
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
-      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{isNewUi()?<>{({prevent:compact&&view==="matrix"?"과목별 현황":compact&&view==="plan"?"추가학습 계획서":"출결·예방지도",status:"현황 확인",data:"데이터 관리"})[panelMode]||"최성보 현황"}<small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span>최성보</span></small></>:`${grade}학년 최성보 현황`}</h2><p>{panelMode === "prevent" && view === "plan" ? "과목별 차시와 담당 교사를 입력하고 계획서를 한글 파일로 받습니다."
+      <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{compact ? <>
+        <span className="minimum-work-title">최소성취수준</span>
+        <span className="minimum-local-title">{scopeTitle}</span>
+        <small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span className="minimum-scope-title">{scopeTitle}</span></small>
+      </> :`${grade}학년 최성보 현황`}</h2><p>{panelMode === "prevent" && view === "plan" ? "과목별 차시와 담당 교사를 입력하고 계획서를 한글 파일로 받습니다."
         : panelMode === "data" ? "과목별 성적과 출결 자료를 확인하고 관리합니다."
         : "학급별·과목별 주의 대상과 미도달 학생을 확인합니다."}</p></div>
       <div className="minimum-hero-actions" style={ui.heroActions}>
@@ -385,13 +391,13 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
         </>}
       </>;
     }}</MinimumPrint>}
+    {isNewUi()&&!!allWorkspaces.length&&<div className="kdn-search-steps kdn-substeps no-minimum-dashboard-print" role="tablist" aria-label="최성보 현황 페이지" style={{margin:"4px 0 14px"}}>
+      {[["overview","요약 · 주의 대상",`주의·미도달 ${attentionRows.length}건`],["detail","학생별 최종 확인",`${visibleRows.length}건`],...(canManageAttendance?[["attendance","출결 일괄 반영","학급별 출결 처리"]]:[])].map(([key,label,note],index)=><button key={key} type="button" role="tab" aria-selected={minPage===key} className={minPage===key?"is-active":""} onClick={()=>setMinPage(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}
+    </div>}
     {isNewUi()&&!!allWorkspaces.length&&minPage==="overview"&&
       <DetailHero tone="m" chip={isHomeroom?`${homeroomClass}반 담임`:`${grade}학년`} chipIcon={<ShieldCheck aria-hidden="true"/>} title="최소성취수준 현황" sub="공통과목 출석 2/3 + 성취율 40% · 선택과목 출석 2/3"
         ring={{value:summary.percent??0,label:summary.percent==null?"—":summary.percent+"%",small:"도달",aria:`판정 ${scopedRows.length}건 중 도달 ${summary.reached}건`}}
         stats={[["과목",`${summary.subjects}개`],["학생",`${summary.students}명`],["주의",`${summary.risk}건`,summary.risk>0],["미도달",`${summary.fail}건`,summary.fail>0]]}/>}
-    {isNewUi()&&!!allWorkspaces.length&&<div className="kdn-search-steps kdn-substeps no-minimum-dashboard-print" role="tablist" aria-label="최성보 현황 페이지" style={{margin:"4px 0 14px"}}>
-      {[["overview","요약 · 주의 대상",`주의·미도달 ${attentionRows.length}건`],["detail","학생별 최종 확인",`${visibleRows.length}건`],...(canManageAttendance?[["attendance","출결 일괄 반영","학급별 출결 처리"]]:[])].map(([key,label,note],index)=><button key={key} type="button" role="tab" aria-selected={minPage===key} className={minPage===key?"is-active":""} onClick={()=>setMinPage(key)}><span>{index+1}</span><b>{label}</b><small>{note}</small></button>)}
-    </div>}
     <section className={`minimum-rule-grid${mOff("overview")}`} style={ui.ruleGrid}>
       <div style={ui.ruleCard}><span style={ui.ruleIcon}><ShieldCheck size={18}/></span><div style={ui.ruleCopy}><span style={ui.commonRuleBadge}>공통과목</span><strong>출석 2/3 이상 + 성취율 40% 이상</strong><small>두 기준을 모두 충족해야 합니다.</small></div></div>
       <div style={ui.ruleCard}><span style={{...ui.ruleIcon,...ui.electiveIcon}}><BookOpenCheck size={18}/></span><div style={ui.ruleCopy}><span style={ui.electiveRuleBadge}>선택과목</span><strong>출석 2/3 이상</strong><small>학업성취율 기준은 적용하지 않습니다.</small></div></div>

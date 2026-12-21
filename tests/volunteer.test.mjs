@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { shortPeriod, volunteerPeriod } from "../src/volunteerPeriod.js";
 import { parsePeriod, parseNeisVolunteerRows, buildLedger, compareWithNeis, tidyRows, locateContinuation, locateForm, cleanText, mergeReread } from "../src/volunteerOcr.js";
 
 test("확인서 기간 읽기", () => {
@@ -435,4 +436,21 @@ test("학반을 명시한 표에서 값이 누락되면 화면에서 선택한 �
     [2,"오류",3,"가상다","2026.05.13","안내",1],
   ],{grade:1,cls:4});
   assert.deepEqual(rows.map(r=>[r.grade,r.cls,r.no]),[[2,3,1],[2,3,1]]);
+});
+
+test("봉사 기간 표시에서 종료일이 비었거나 시작일과 같으면 한 날짜만 쓴다", () => {
+  for (const end of [null, undefined, "", "  ", "-", " – ", "—", "0000-00-00", "N/A", "없음", "미입력", "2026-08-21", "2026.08.21."]) {
+    assert.equal(volunteerPeriod("2026-08-21", end), "2026.08.21.");
+    assert.equal(volunteerPeriod("2026-08-21", end, { multiline: true }), "2026.08.21.");
+    assert.equal(shortPeriod("2026-08-21", end), "8.21");
+  }
+  assert.equal(volunteerPeriod("", ""), "");
+  assert.equal(volunteerPeriod("", "2026-08-21"), "종료 2026.08.21.");
+});
+
+test("봉사 기간 표시에서 실제 기간과 연도가 바뀌는 활동은 끝 날짜까지 보인다", () => {
+  assert.equal(volunteerPeriod("2026-08-13", "2026-12-31"), "2026.08.13. ~ 2026.12.31.");
+  assert.equal(volunteerPeriod("2026-08-13", "2026-12-31", { multiline: true }), "2026.08.13.\n~ 2026.12.31.");
+  assert.equal(shortPeriod("2026-08-13", "2026-12-31"), "8.13 ~ 12.31");
+  assert.equal(shortPeriod("2026-12-28", "2027-01-05"), "26.12.28 ~ 27.1.5");
 });

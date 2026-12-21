@@ -234,7 +234,7 @@
     & .kgr.tg-results .kgr-main .tg-table-scroll {
       container:grade-sheet / inline-size;
       /* 학기말은 시험 수에 따라 열이 늘어납니다. 좁은 표에서는 점수와 비율 막대를 위아래로 놓습니다. */
-      @container grade-sheet (min-width:675px) and (max-width:1246px) {
+      @container grade-sheet (min-width:590px) and (max-width:1246px) {
         & table.teacher-grade-result-table:not(.teacher-grade-minimum-table,.is-written) {
           min-width:calc(max(561px,82.8cqi) + var(--tg-written-count,2)*max(57px,8.3cqi))!important;
           & :is(th,td) {padding-inline:2px!important}
@@ -256,6 +256,25 @@
           & .tg-score-mix b {text-align:center}
           & .kgr-tie {display:block;margin-inline:0!important}
           & .kdn-gbadge {padding-inline:3px!important}
+        }
+      }
+      /* 좁은 PC에서 2회 지필과 학기말 결과를 한 줄에 맞춘다.
+         시험 횟수가 더 많으면 글자를 줄이지 않고 표 안에서 스크롤한다. */
+      @container grade-sheet (min-width:590px) and (max-width:674px) {
+        & table.teacher-grade-result-table:not(.teacher-grade-minimum-table,.is-written) {
+          table-layout:fixed!important;min-width:calc(502px + var(--tg-written-count,2)*53px)!important;
+          & :is(th,td) {padding-inline:1px!important;min-width:0!important}
+          & th {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
+          & :is(th.class-head,td.class-cell) {width:34px!important;min-width:0!important}
+          & th.student-id-head {width:50px!important}
+          & th.student-name-head {width:64px!important}
+          & th.score-head.is-w {width:53px!important}
+          & th.performance-score-head {width:48px!important}
+          & :is(th.score-head.is-raw,th.rank-head,th.grade-head,th.achievement-head,th.status-head) {width:42px!important}
+          & th.edit-head {width:33px!important}
+          & .tg-score-mix b {min-width:0}
+          & td .student-row-edit {min-width:0!important;padding-inline:3px!important}
+          & td .kgr-tie {padding-inline:1px!important;white-space:normal}
         }
       }
     }

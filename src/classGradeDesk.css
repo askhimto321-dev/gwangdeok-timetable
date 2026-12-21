@@ -129,3 +129,85 @@
     }
   }
 }
+
+/* 학급 추이와 여러 학생 비교. 화면용 표에서만 긴 과목명과 학기별 수치를 나누어 표시한다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app {
+    & :is(.cg.cg-desk .cg-table, .ln-report .kd-work-table, .ln-compare .kd-work-table, .ln-report .kdrp-table) {
+      font-variant-numeric:tabular-nums;
+      & tr>:is(th,td) {border-color:color-mix(in srgb,var(--kdn-ink) 23%,var(--kdn-surface))!important}
+      & thead th {font-weight:700!important; vertical-align:middle!important}
+    }
+    & .cg.cg-desk .cg-table-wrap .cg-table {
+      & thead th {white-space:normal!important;word-break:keep-all;text-wrap:balance;padding-inline:5px!important}
+      & :is(td,th) {font-size:14px!important;line-height:1.4;min-height:36px}
+      & .cg-sj-name button {font-weight:700!important}
+      & td.cg-sj-name {overflow-wrap:anywhere}
+      & .cg-semhead span {padding-inline:4px!important;gap:3px}
+      & .cg-semhead {min-width:92px}
+      & td.cg-semcell {padding-inline:4px!important}
+      & .cg-semcell em {font-size:14px!important}
+      &.cg-subj {
+        table-layout:auto!important;min-width:100%!important;
+        & tr>:is(td,th) {padding-inline:4px!important;min-width:64px}
+        & tr>:first-child {min-width:126px;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
+        & tr>:nth-child(2) {min-width:74px}
+        & .cg-mx small {white-space:nowrap}
+      }
+      &.cg-sjt {
+        table-layout:auto!important;min-width:100%!important;
+        & tr>:is(th,td) {min-width:42px;padding-inline:3px!important}
+        & .h2 th {padding-inline:0!important;white-space:nowrap!important}
+        & .h1 th.sem, & .gstart {border-left:1px solid var(--desk-line)!important}
+        & .h1 th.sem b {white-space:normal;word-break:keep-all}
+        & tr>td.cg-sj-rk {min-width:54px;white-space:normal}
+        & .cg-sj-rk small {font-size:14px!important;white-space:nowrap}
+      }
+      &.cg-semtable, &.cg-sjt {
+        & col:nth-child(1) {width:56px!important}
+        & col:nth-child(2) {width:66px!important}
+        & col:nth-child(3) {width:106px!important}
+        & thead {position:sticky;top:0;z-index:3}
+        & thead tr th {position:static;top:auto}
+        & tbody td.cg-sj-name {position:sticky;left:0;z-index:1;background:var(--desk-paper)!important}
+        & thead tr>th:nth-child(3)[rowspan] {position:sticky;left:0;top:auto;z-index:2;background:var(--desk-soft)!important}
+      }
+    }
+    & .ln-compare>section:last-child table.kd-work-table {
+      min-width:790px!important;table-layout:fixed!important;
+      & col {width:auto!important}
+      & col:first-child {width:18%!important}
+      & col:last-child {width:256px!important}
+      & tr>:is(th,td) {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;padding:7px 4px!important;text-align:center!important}
+      & tr>td:first-child {text-align:left!important}
+      & tr>td:first-child>div>span {flex-shrink:0;font-weight:700}
+      & tr>td:first-child b {white-space:normal!important;overflow-wrap:anywhere}
+      & tr>td:first-child small {white-space:normal!important;word-break:keep-all}
+      & tbody td:not(:first-child) b {font-size:15px!important}
+      & tbody tr:hover td {background:var(--desk-tint)!important}
+      & td:last-child>div {
+        display:grid!important;gap:4px!important;grid-template-columns:repeat(2,minmax(0,1fr));
+        & span {justify-content:space-between;align-items:center;border-radius:4px!important}
+        & :is(small,b) {padding:3px!important;white-space:nowrap}
+      }
+    }
+    & .ln-report .kdrp-table tbody th {font-size:14px!important}
+    & .ln-report .kdrp-table td b {font-variant-numeric:tabular-nums}
+    & .ln-report .v7-course table.v7-grid tr>:is(th,td) {min-height:36px;height:36px}
+    & .ln-report .kdn-sim-table .kdn-sim-row :is(input,select,button,span) {font-size:14px!important;font-variant-numeric:tabular-nums}
+    @media (max-width:1300px) {
+      & .ln-compare[data-panel=table] {grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important}
+      & .ln-compare[data-panel=table]>section:first-child {
+        grid-row:auto;
+        & >div:nth-child(2)>div:nth-child(2) {display:flex!important;flex-wrap:wrap;gap:6px!important}
+        & >div:nth-child(2)>div:nth-child(2)>button {margin-top:0!important}
+      }
+      & .cg.cg-desk .cg-table-wrap .cg-table.cg-semtable {
+        min-width:0!important;
+        & tr>:is(th,td) {padding-inline:3px!important}
+        & .cg-trow {gap:4px}
+        & .cg-semhead {min-width:84px}
+      }
+    }
+  }
+}

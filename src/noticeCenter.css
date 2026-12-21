@@ -1,8 +1,8 @@
 html:has(dialog.kd-inbox[open]) {overflow:hidden;scrollbar-gutter:stable}
 dialog.kd-inbox {
   --ki-bg:#fff;--ki-tint:#f5f8f9;--ki-ink:#162e3b;--ki-muted:#506471;--ki-line:#d8e2e5;
-  --ki-key:#006454;--ki-active:#e1f3ee;--ki-warn:#a03819;
-  position:fixed;inset:0;margin:auto;padding:0;width:min(840px,calc(100vw - 32px));max-width:none;
+  --ki-key:#006454;--ki-active:#e1f3ee;--ki-warn:#9b421a;--ki-blue:#20579a;--ki-red:#a52820;
+  position:fixed;inset:0;margin:auto;padding:0;width:min(924px,calc(100vw - 32px));max-width:none;
   border:0;border-radius:16px;overflow:hidden;max-height:calc(100dvh - 28px);
   background:var(--ki-bg);color:var(--ki-ink);box-shadow:0 18px 68px #081f3045;
   font:500 15px/1.55 Pretendard,"Malgun Gothic",sans-serif;letter-spacing:-.012em;
@@ -10,12 +10,12 @@ dialog.kd-inbox {
 }
 html[data-kd-ui="dark"] dialog.kd-inbox {
   color-scheme:dark;--ki-bg:#132734;--ki-tint:#0f202c;--ki-ink:#f2f8fa;--ki-muted:#b9cbd3;
-  --ki-line:#36515b;--ki-key:#85efd5;--ki-active:#1d4142;--ki-warn:#ffb59f;
+  --ki-line:#36515b;--ki-key:#85efd5;--ki-active:#1d4142;--ki-warn:#ffd197;--ki-blue:#9dcaff;--ki-red:#ffb7ae;
 }
 dialog.kd-inbox::backdrop {background:rgba(9,30,42,.54)}
 .kd-inbox * {box-sizing:border-box;min-width:0}
 .kd-inbox .ki-window {display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 28px)}
-.kd-inbox:has(.ki-layout[data-many="false"]) {width:min(592px,calc(100vw - 28px))}
+.kd-inbox:has(.ki-layout[data-many="false"]) {width:min(686px,calc(100vw - 28px))}
 .kd-inbox button[data-kdn-bare] {
   appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
   margin:0;min-height:38px;padding:7px 12px;border:1px solid var(--ki-line);
@@ -29,41 +29,51 @@ dialog.kd-inbox::backdrop {background:rgba(9,30,42,.54)}
 .kd-inbox :is(button,summary,select,[tabindex]):focus-visible {outline:2px solid var(--ki-key);outline-offset:2px}
 .kd-inbox :is(.ki-list button,.ki-body):focus-visible {outline-offset:-3px}
 .kd-inbox :is(h2,h3,p) {color:inherit;margin:0}
-.kd-inbox .ki-head,.kd-inbox .ki-foot {display:flex;align-items:center;gap:10px;padding:12px 22px}
+.kd-inbox .ki-head,.kd-inbox .ki-foot {display:flex;align-items:center;gap:10px;padding:9px 20px}
 .ki-head {border-bottom:1px solid var(--ki-line)}
 .kd-inbox .ki-head h2 {font-size:18px;letter-spacing:-.025em;line-height:1.35}
 .ki-head>svg,.ki-head>span {color:var(--ki-key)}
 .ki-head>span {font-size:14px;font-weight:700}
 .kd-inbox .ki-head button {width:38px;margin-left:auto;border-color:transparent}
 .kd-inbox .ki-layout {display:grid;min-height:0;grid-template-columns:minmax(0,1fr)}
-.kd-inbox .ki-layout[data-many=true] {grid-template-columns:242px minmax(0,1fr);height:min(445px,60dvh)}
+.kd-inbox .ki-layout[data-many=true] {grid-template-columns:224px minmax(0,1fr);height:min(550px,66dvh)}
 .kd-inbox .ki-list,.kd-inbox .ki-body {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .kd-inbox .ki-list {display:block;background:var(--ki-tint);border-right:1px solid var(--ki-line)}
 .kd-inbox .ki-list button {
-  display:grid;grid-template-columns:17px minmax(0,1fr);justify-items:start;gap:5px 8px;width:100%;text-align:left;
+  display:grid;grid-template-columns:17px minmax(0,1fr) 16px;justify-items:start;gap:5px 6px;width:100%;text-align:left;
   background:transparent;border:0;border-bottom:1px solid var(--ki-line);border-radius:0;
-  padding:16px 18px;line-height:1.45;color:var(--ki-muted);font-size:13px
+  padding:15px 17px;line-height:1.45;color:var(--ki-tone);font-size:14px
 }
 .kd-inbox .ki-list button b {
-  grid-column:1/-1;font-size:15px;line-height:1.45;font-weight:680;color:var(--ki-ink);
+  grid-column:1/-1;font-size:16px;line-height:1.4;font-weight:680;color:var(--ki-ink);
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
 }
 .kd-inbox .ki-list button:hover {background:var(--ki-bg);border-color:var(--ki-line)}
-.kd-inbox .ki-list button[aria-current] {background:var(--ki-active);box-shadow:inset 4px 0 var(--ki-key);color:var(--ki-key)}
-.kd-inbox .ki-list button[aria-current] b {color:var(--ki-key)}
+
+.kd-inbox [data-type] {--ki-tone:var(--ki-key)}
+.kd-inbox [data-type=urgent] {--ki-tone:var(--ki-red)}
+.kd-inbox [data-type=planner],.kd-inbox [data-type=prevention] {--ki-tone:var(--ki-warn)}
+.kd-inbox [data-type=updates],.kd-inbox [data-type=grade] {--ki-tone:var(--ki-blue)}
+.kd-inbox .ki-list .ki-marker {opacity:0}
+.kd-inbox .ki-list button:is(:hover,[aria-current]) .ki-marker {opacity:1}
+.kd-inbox .ki-list button[aria-current] {
+  background:color-mix(in srgb,var(--ki-tone) 11%,var(--ki-bg));
+  box-shadow:inset 4px 0 var(--ki-tone);
+}
+.kd-inbox .ki-list button[aria-current] b {font-weight:760}
 .kd-inbox .ki-select {display:none}
-.kd-inbox .ki-body {padding:27px 30px;font-size:16px;line-height:1.7}
-.kd-inbox .ki-title {display:grid;gap:8px;padding-bottom:17px;border-bottom:1px solid var(--ki-line);margin-bottom:18px}
-.kd-inbox .ki-title>div {display:flex;flex-wrap:wrap;align-items:center;gap:7px;color:var(--ki-key);font-size:14px;font-weight:720}
-.kd-inbox .ki-title span {font-size:13px;font-weight:520;color:var(--ki-muted);margin-left:5px}
+.kd-inbox .ki-body {padding:20px 24px;font-size:16px;line-height:1.7}
+.kd-inbox .ki-title {display:grid;align-content:center;gap:4px;padding-bottom:14px;border-bottom:1px solid var(--ki-line);margin-bottom:12px}
+.kd-inbox .ki-title>div {display:flex;flex-wrap:wrap;align-items:center;gap:7px;color:var(--ki-tone);font-size:14px;font-weight:720}
+.kd-inbox .ki-title span {font-size:14px;font-weight:550;color:var(--ki-muted);margin-left:5px}
 .kd-inbox .ki-title h3 {font-size:23px;line-height:1.38;letter-spacing:-.03em;text-wrap:pretty;overflow-wrap:anywhere}
-.kd-inbox :is(.ki-title,.ki-list) [data-type="urgent"]:is(button,div),.ki-prevention .bad {color:var(--ki-warn)}
-.ki-letter {white-space:pre-wrap}
+.kd-inbox .ki-prevention .bad {color:var(--ki-red)}
+.kd-inbox .ki-letter {white-space:pre-wrap;line-height:1.85;padding-top:5px}
 .kd-inbox .ki-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;align-items:center}
 .kd-inbox .ki-actions .ki-main {margin-left:auto}
 .kd-inbox .ki-actions button:not(.ki-main) {border-color:transparent;color:var(--ki-muted);padding:7px 5px;text-decoration:underline;text-underline-offset:4px}
 .ki-foot {border-top:1px solid var(--ki-line)}
-.kd-inbox .ki-foot {padding-block:15px;gap:18px}
+.kd-inbox .ki-foot {padding-block:10px;gap:16px}
 .ki-hint {font-size:13px;color:var(--ki-muted)}
 .ki-foot .ki-main {margin-left:auto!important;flex-shrink:0}
 .ki-step {display:flex;gap:9px;align-items:center;font-size:14px}
@@ -71,7 +81,7 @@ dialog.kd-inbox::backdrop {background:rgba(9,30,42,.54)}
 .kd-inbox .ki-step button[aria-disabled=true] {opacity:.4;cursor:default;border-color:var(--ki-line)}
 .kd-inbox .ln-filter {display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:14px;color:var(--ki-muted)}
 .kd-inbox select {color:var(--ki-ink);background:var(--ki-bg);padding:6px 8px;max-width:100%;min-height:38px;font:inherit;border:1px solid var(--ki-line);border-radius:7px}
-.kd-inbox .ln-release {margin-top:16px}
+.kd-inbox .ln-release {margin-top:13px}
 .kd-inbox .ln-release h3 {font-size:16px;color:var(--ki-key);display:flex;align-items:center;gap:8px}
 .kd-inbox .ln-release small {color:var(--ki-muted);font-size:13px}
 .kd-inbox details {font-size:15px;line-height:1.6;border-bottom:1px solid var(--ki-line)}
@@ -110,4 +120,67 @@ dialog.kd-inbox::backdrop {background:rgba(9,30,42,.54)}
 @media (prefers-reduced-motion:no-preference) and (hover:hover) {
   .kd-inbox button[data-kdn-bare] {transition:background-color .13s ease-out,border-color .13s ease-out}
   .kd-inbox button[data-kdn-bare]:active:not([aria-disabled=true]) {transform:translateY(1px)}
+}
+
+/* 업데이트는 왼쪽의 업무명과 오른쪽의 변경 내용을 함께 훑어볼 수 있게 한다. */
+@media (min-width:701px) {
+  .kd-inbox .ki-body[data-topic=updates] {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;padding-top:0;
+    & .ki-message {display:contents}
+    & .ki-title, & .ln-filter {
+      position:sticky;top:0;z-index:1;margin:0;background:var(--ki-bg);
+      padding-block:15px;border-bottom:1px solid var(--ki-line)
+    }
+    & .ki-title {grid-area:1/1}
+    & .ln-filter {grid-area:1/2;align-content:center;max-width:235px;justify-content:end}
+    & .ln-filter select {max-width:165px;color:var(--ki-ink);font-weight:650}
+    & .ln-release, & .ki-actions {grid-column:1/-1}
+  }
+  .kd-inbox .ln-release {
+    display:grid;grid-template-columns:clamp(115px,24%,155px) minmax(0,1fr);
+    margin:0;border-bottom:1px solid var(--ki-line);
+  }
+  .kd-inbox .ln-release h3 {
+    align-self:start;align-items:baseline;flex-wrap:wrap;gap:1px 6px;
+    padding:13px 10px 13px 0;font-size:15px;line-height:1.5;font-weight:730;color:var(--ki-blue)
+  }
+  .kd-inbox .ln-release small {font-size:13px;white-space:nowrap;line-height:1.45;font-weight:600}
+  .kd-inbox .ln-release details {border-bottom:none;scroll-margin-block:100px 10px}
+  .kd-inbox .ln-release details+details {border-top:1px solid var(--ki-line)}
+  .kd-inbox .ln-release summary {min-height:48px;padding:10px;line-height:1.52;font-weight:600}
+  .kd-inbox .ln-release summary svg {color:var(--ki-muted)}
+  .kd-inbox .ln-release summary:hover {background:var(--ki-tint)}
+  .kd-inbox .ln-release details[open] {background:var(--ki-tint)}
+  .kd-inbox .ln-release details[open] summary {color:var(--ki-blue);font-weight:730}
+  .kd-inbox .ln-release ul {padding:0 14px 12px 28px;margin:0;font-size:15px}
+  .kd-inbox .ln-release li {margin:0}
+  .kd-inbox .ln-release li + li {margin-top:6px}
+  .kd-inbox .ln-release li::marker {color:var(--ki-blue)}
+  .kd-inbox .ki-body[data-topic=updates] .ki-actions {margin:12px 0 0;justify-content:end}
+}
+.kd-inbox .ki-actions button:not(.ki-main) {
+  color:var(--ki-key);font-size:14px;border-color:var(--ki-line);padding-inline:12px;text-decoration:none
+}
+.kd-inbox .ki-letter + .ki-actions button {color:var(--ki-muted)}
+.kd-inbox .ki-actions button:hover:not(.ki-main) {background:var(--ki-tint);border-color:currentColor}
+
+/* 일정 색상은 시각의 왼쪽 표시로만 남긴다. */
+.kd-inbox .ki-body .kdp-list {gap:0}
+.kd-inbox .ki-body .kdp-item {
+  padding:14px 3px;gap:9px;border:0;border-bottom:1px solid var(--ki-line);
+  background:none;border-radius:0;color:var(--ki-ink);
+  & .chk {min-height:22px;height:22px;width:22px;padding:0;border:1.5px solid var(--ki-muted);border-radius:6px}
+  & .chk[aria-pressed=true] {background:var(--ki-key);color:var(--ki-bg)}
+  & b {font-size:16px;line-height:1.5;font-weight:680;gap:9px}
+  & time {font-size:15px;color:var(--ki-muted);border-left:3px solid var(--c);padding-left:8px}
+  & p {color:var(--ki-muted);line-height:1.6;font-size:15px}
+  & .tags em {font-size:14px;border-radius:5px;color:var(--ki-warn);background:color-mix(in srgb,var(--ki-warn) 10%,var(--ki-bg))}
+  & .atts :is(a,button) {font-size:14px}
+}
+@media(min-width:701px) {
+  .kd-inbox .ki-body .kdp-item .body {
+    grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;
+    & .tags {max-width:175px;justify-content:end;align-self:start}
+    & :is(p,.atts) {grid-column:1/-1}
+  }
 }

@@ -413,4 +413,21 @@ const CSS = `
 [data-kd-ui="dark"] .kcf-step .no{background:#ece9e2!important;color:#17181d!important}[data-kd-ui="dark"] .kcf-step.is-done .no{background:#22c55e!important;color:#052e16!important}
 [data-kd-ui="dark"] .kcf-save.is-dirty{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
 [data-kd-ui="dark"] .kcf-club td.teach .fix.is-changed input{background:#183330!important;border-color:#2c8a80!important}
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdr-page .kcf {
+    & .kcf-cls button[aria-checked=true] small {color:inherit!important;opacity:1}
+    & .kcf-cls button small, & .kcf-clubs :is(em,small) {font-size:14px}
+    & .kcf-clubs :is(b,small) {white-space:normal;overflow-wrap:anywhere}
+    & .kcf-t {
+      & :is(th,td) {height:36px; font-size:14px; line-height:1.4; vertical-align:middle}
+      & td.n {font-weight:600; font-variant-numeric:tabular-nums}
+      & col.c-name {width:106px}
+      & col.c-teach {width:138px}
+      & td.nm {font-weight:700; font-size:15px}
+      & td:is(.nm,.teach,.club), & td.club button {
+        overflow-wrap:anywhere; white-space:normal; word-break:keep-all; text-wrap:balance; max-width:100%;
+      }
+    }
+  }
+}
 `;

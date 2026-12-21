@@ -5,6 +5,7 @@ import { SocialLinkCard } from "./SocialLogin.jsx";
 import { featureAllowed, featureDefault, STAFF_FEATURES, staffRoleOf, toggleFeature } from "./staffPermissions.js";
 import { accessGrades, adminDirectory, invalidStaffRow, roleLabels, staffLabels, staffRows, subjectNames } from "./staffDirectory.js";
 import "./staffDirectory.css";
+import "./adminWorkspace.css";
 
 const years = ["1","2","3"];
 const blankFilter = {query:"",role:"",grade:""};
@@ -26,11 +27,35 @@ function GradeMatrix({item,automatic,patch}) {
     })}
   </div>;
 }
+// 목록과 편집기에 같은 메뉴 순서를 사용한다. 전용 계정과 겸임 계정은 저장 경로가 다르다.
+function AccessColumns({tabs,selected}) {
+  const header = !selected;
+  const allowed = !header && tabs.filter(([key])=>selected.includes(key));
+  const summary = header ? "시간표 관리 메뉴" : allowed.map(t=>t[2]).join(", ") || "허용한 메뉴 없음";
+  return <span className="staff-access" aria-label={summary} title={summary}>
+    <span className="staff-access-count">{header ? "허용" : <><b>{allowed.length}</b>/{tabs.length}</>}</span>
+    {tabs.map(([key,,label])=>{
+      const on = !header && selected.includes(key);
+      return <span key={key} data-on={on} title={header ? label : label+(on?" 허용":" 미허용")}>
+        {header ? label : on ? <Check size={17} strokeWidth={2.8} aria-hidden="true"/> : "–"}
+      </span>;
+    })}
+  </span>;
+}
 function TabChecks({tabs,selected,onChange}) {
-  return <div className="staff-checks">{tabs.map(([key,,label]) =>
-    <label key={key}><input type="checkbox" checked={selected.includes(key)}
-      onChange={()=>onChange(selected.includes(key)?selected.filter(k=>k!==key):[...selected,key])}/>{label}</label>
-  )}</div>;
+  const count = tabs.filter(([key])=>selected.includes(key)).length;
+  return <div className="staff-access-editor">
+    <h4>시간표 관리 메뉴 <span aria-live="polite">{count} / {tabs.length} 허용</span></h4>
+    <div className="staff-checks">{tabs.map(([key,,label])=>{
+      const checked = selected.includes(key);
+      return onChange ? <label key={key} data-on={checked}>
+        <input type="checkbox" checked={checked} onChange={()=>onChange(checked?selected.filter(k=>k!==key):[...selected,key])}/>
+        {label}
+      </label> : <span key={key} data-on={checked}>
+        {checked ? <Check size={17} aria-label="허용"/> : <span aria-label="미허용">–</span>}{label}
+      </span>;
+    })}</div>
+  </div>;
 }
 function TeacherFeatures({item, patch, tabs}) {
   const admin = Array.isArray(item.adminPermissions);
@@ -48,7 +73,7 @@ function TeacherFeatures({item, patch, tabs}) {
       if (!admin) patch({adminPermissions:[]});
       else if (window.confirm("이 선생님의 관리자 권한을 해제할까요?")) patch({adminPermissions:undefined});
     }}/>선생님 계정으로 관리자 화면 사용</label>
-    {admin && <><p>시간표 관리에서 사용할 메뉴</p><TabChecks tabs={tabs} selected={item.adminPermissions} onChange={adminPermissions=>patch({adminPermissions})}/></>}
+    {admin && <TabChecks tabs={tabs} selected={item.adminPermissions} onChange={adminPermissions=>patch({adminPermissions})}/>}
   </>;
 }
 function DirectoryTools({mode,close,showToast,dirty,reset,download,upload,busy}) {
@@ -80,13 +105,13 @@ function DirectoryRow({row,kind,tabs,active,choose}) {
   const isTeacher=kind==="teacher";
   const admin=kind==="admin";
   const primary=item.name || (admin && item.id) || "신규 입력";
-  const summary=admin ? tabs.filter(([key])=>item.permissions?.includes(key)).map(t=>t[2]).join(" · ") || "선택한 탭 없음" : subjects;
   return <button type="button" className="staff-row" aria-pressed={active} onClick={choose}>
     <b title={primary}>{primary}{admin && item.name && <span className="staff-id" title={item.id}>{item.id}</span>}</b>
     {admin && <span className="staff-role">{item.teacherIndex!=null?"교사 겸임":"전용"}</span>}
     {!admin && <span className="staff-id" title={item.id}>{item.id||"—"}</span>}
     {isTeacher && <span className="staff-role">{roleName(item)}{Array.isArray(item.adminPermissions)&&<ShieldCheck size={14} aria-label="관리자 겸임"/>}</span>}
-    {kind!=="departments" && <span className="staff-classes" title={summary}>{summary || "—"}</span>}
+    {admin ? <AccessColumns tabs={tabs} selected={item.permissions||[]}/> :
+      kind!=="departments" && <span className="staff-classes" title={subjects}>{subjects || "—"}</span>}
     {(isTeacher||kind==="departments") && matrixRows.map(([key,label])=>{
       const values = accessGrades(item,key);
       return <span className="staff-years" key={key} data-empty={!values.length} title={label+" · "+(values.length?values.join(", ")+"학년":"선택 없음")}>
@@ -228,7 +253,8 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
           const adjacent=event.key==="ArrowDown"?event.target.nextElementSibling:event.target.previousElementSibling;
           if(adjacent?.matches(".staff-row")) { event.preventDefault();adjacent.focus();adjacent.click(); }
         }}>
-          <div className="staff-labels">{cols.map(col=><span key={col}>{col}</span>)}</div>
+          <div className="staff-labels">{cols.map((col,i)=>admin && i===2 ?
+            <AccessColumns key={col} tabs={adminTabs}/> : <span key={col}>{col}</span>)}</div>
           {displayRows.map(row=><DirectoryRow key={row.index} row={row} kind={kind} tabs={adminTabs} active={index===row.index}
             choose={()=>{setSelected(row.index);setDetail(true);}}/>)}
           {!displayRows.length && <div className="staff-empty">{items.length ? <>검색 결과가 없습니다.<button type="button" onClick={()=>filter(blankFilter)}>필터 지우기</button></> :
@@ -243,7 +269,8 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
           <header className="staff-head">
             <button type="button" className="staff-back" onClick={()=>setDetail(false)}><ArrowLeft size={15}/>목록</button>
             <div><strong>{(admin ? items[index].name || item.id : item.name) || label+" 추가"}</strong>
-              {teacher && <span>{roleName(item)}</span>}</div>
+              {teacher && <span>{roleName(item)}</span>}
+              {admin && <span className="staff-identity"><ShieldCheck size={16} aria-hidden="true"/>{teacherAdmin?"교사 겸임":"전용 관리자"}</span>}</div>
             {teacher && onViewAs && <button type="button" className="staff-quiet" disabled={!saved||!selfAction||renamed}
               title={selfAction?"저장된 계정으로 보기":"편집을 마친 뒤 볼 수 있습니다."} onClick={()=>onViewAs("teacher",saved)}>
               <Eye size={16}/>이 계정으로 보기</button>}
@@ -257,10 +284,9 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
           <fieldset key={kind+index} disabled={busy} ref={scroller} className="staff-scroll">
             {issue?.kind===kind && issue.index===index && <div className="staff-issue" role="alert">{issue.message}</div>}
             {teacherAdmin ? <>
-              <h4>교사 겸임 관리자</h4>
-              <dl><dt>아이디</dt><dd>{item.id}</dd><dt>시간표 메뉴</dt>
-                <dd>{adminTabs.filter(([key])=>item.permissions.includes(key)).map(t=>t[2]).join(" · ") || "선택한 탭 없음"}</dd></dl>
-              <button type="button" onClick={()=>change("teacher",item.teacherIndex,"permissions")}><ShieldCheck size={16}/>선생님 계정에서 권한 관리</button>
+              <dl><dt>아이디</dt><dd>{item.id}</dd></dl>
+              <TabChecks tabs={adminTabs} selected={item.permissions}/>
+              <button type="button" className="staff-manage" onClick={()=>change("teacher",item.teacherIndex,"permissions")}><ShieldCheck size={16}/>선생님 계정에서 권한 관리</button>
             </> : pending ? <>
               <h4>가입 신청</h4>
               <dl><dt>아이디</dt><dd>{item.id}</dd><dt>학교 역할</dt><dd>{roleName(item)}</dd><dt>담당 과목</dt>
@@ -292,7 +318,7 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
                     value={item.pw===saved?.pw || isHashedPw(item.pw) || item.pw===undefined ? "" : item.pw}
                     onChange={e=>{setIssue(null);patch({pw:e.target.value || saved?.pw || ""});}}/></label>
               </div>
-              {admin ? <><h4>시간표 관리 메뉴</h4><TabChecks tabs={adminTabs} selected={item.permissions||[]} onChange={permissions=>patch({permissions})}/></> :
+              {admin ? <TabChecks tabs={adminTabs} selected={item.permissions||[]} onChange={permissions=>patch({permissions})}/> :
                 <>
                   <GradeMatrix item={item} automatic={automatic} patch={patch}/>
                   {automatic && <p>{roleLabels[role]}은 담당 학년의 성적과 시간표를 자동으로 조회할 수 있습니다.</p>}
