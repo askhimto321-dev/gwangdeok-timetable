@@ -1,0 +1,153 @@
+/* 학생 상세에서만 등급 필터와 명단을 한 도구 모음으로 연결한다. */
+.tg-table-tools {display:contents}
+@media screen {
+  html:root body .kdn-app .teacher-grade-analyzer {
+    --gd-edge:var(--gw-edge,var(--kdn-line));
+    --gd-text:var(--gw-ink,var(--kdn-ink));
+    --gd-meta:var(--gw-muted,var(--kdn-ink-soft));
+    --gd-paper:var(--kdn-surface);
+    --gd-soft:var(--gw-wash,var(--kdn-surface-2));
+    --gd-selected:var(--work-selected,var(--kdn-accent-soft));
+    --gd-teal:var(--gw-green,var(--kdn-accent-text));
+    --gd-result:#a04013;
+    --gd-exam:#1c5596;
+
+    & .teacher-grade-result-table tr[data-sid]:focus {outline:2px solid var(--gd-teal);outline-offset:-2px}
+    & .tg-detail-summary {
+      margin:0 0 10px;color:var(--gd-meta);font-size:14px;
+      & dl {display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 0;margin:0;padding:10px 14px;
+        border:1px solid var(--gd-edge);border-radius:9px;background:var(--gd-paper)}
+      & dl>div {display:flex;align-items:baseline;gap:8px;line-height:1.25;padding-inline:18px}
+      & dl>div:first-child {padding-left:0}
+      & dl>div+div {border-left:1px solid var(--gd-edge)}
+      & dd {margin:0;font-variant-numeric:tabular-nums;color:var(--gd-text);font-size:15px;font-weight:710}
+      & dd small {font-size:13px;font-weight:500;color:var(--gd-meta)}
+      & [data-tone=warn] dd {color:var(--gd-result)}
+    }
+    & .tg-detail-tools {
+      container:detail-tools / inline-size;
+      display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px;
+      & .kdg-gtabs {
+        display:flex;gap:0;margin:0;padding:2px;
+        background:var(--gd-paper);border:1px solid var(--gd-edge);border-radius:9px;
+        & button {height:32px;gap:5px;padding-inline:9px;border:0;border-radius:6px;box-shadow:none!important;
+          background:none;color:var(--gd-text);font-variant-numeric:tabular-nums}
+        & button:hover {background:var(--gd-soft)}
+        & button i {height:8px;width:8px;border-radius:50%}
+        & button em {font-size:13px;color:var(--gd-meta);font-weight:520}
+        & button[aria-pressed=true] {background:var(--gd-selected);color:var(--gd-teal);font-weight:760!important;box-shadow:inset 0 0 0 1.5px currentColor!important}
+        & button[aria-pressed=true] em {color:inherit;font-weight:700}
+        & button+button::before {opacity:.55}
+      }
+      & .kdg-gtabs[data-system="9"] button {padding-inline:6px}
+      @container detail-tools (max-width:1240px) {
+        & .kdg-gtabs[data-system="9"] button {
+          display:grid;grid-template-columns:auto auto;justify-content:center;gap:1px 4px;
+          width:52px;height:42px;line-height:1.2;padding:3px 1px;font-size:13px!important;
+          &:first-child {display:flex;flex-direction:column;align-items:center}
+          & em {grid-column:1/-1}
+          & em::after {content:"명"}
+        }
+      }
+      & .teacher-result-toolbar {
+        @container detail-tools (min-width:940px) {flex-wrap:nowrap!important}
+        display:flex!important;align-items:center;gap:6px!important;background:none!important;border:none!important;
+        padding:0!important;margin:0!important;flex:1 1 435px!important;justify-content:flex-end;
+        &>div:first-child {flex:1 1 154px!important;max-width:256px!important;min-width:150px!important;margin-right:0!important;padding-inline:8px!important}
+        &>div:first-child,& select,& .student-score-edit-launch {
+          box-sizing:border-box;min-height:36px!important;height:36px!important;border-radius:7px!important;
+          font-size:14px!important;white-space:nowrap;
+        }
+        & input {font-size:14px!important;min-width:0!important}
+        & select {padding-inline:7px!important;font-weight:570!important}
+        & .student-score-edit-launch {padding-inline:10px!important;gap:4px!important}
+      }
+    }
+    & .kgl.kdn-gr-split {
+      --gd-grid:36px minmax(0,1fr) 55px 34px;
+      display:grid;grid-template-columns:clamp(270px,26%,330px) minmax(0,1fr);gap:12px;
+      font-variant-numeric:tabular-nums;
+      & .kdn-gr-list, & .kdn-gr-detail {border-radius:10px!important;background:var(--gd-paper)!important;border-color:var(--gd-edge)!important}
+      & .kdn-gr-list {scroll-padding-top:68px;scrollbar-width:thin;max-height:clamp(270px,56dvh,720px)!important}
+      & .kdn-gr-list-head {
+        display:grid;grid-template-columns:var(--gd-grid);align-items:center;gap:8px;
+        box-sizing:border-box;height:40px;flex:none;padding:0 10px;background:var(--gd-soft)!important;text-align:center;
+        & b,& span {font-size:13px;color:var(--gd-meta);font-weight:650}
+        & b {text-align:left}
+        & span:nth-child(3) {text-align:right}
+      }
+      & .kgl-gh {top:40px;font-size:13px;min-height:28px;padding:3px 12px;box-sizing:border-box;
+        color:var(--gd-text)!important;background:color-mix(in srgb,var(--gc) 7%,var(--gd-paper))!important}
+      & .kdn-gr-list>button {
+        grid-template-columns:var(--gd-grid)!important;gap:8px!important;
+        padding:6px 10px!important;min-height:50px;scroll-margin-top:0!important;
+        & .gr {justify-self:center;border-radius:6px}
+        & .sc {text-align:right;font-weight:700;font-size:15px}
+        & .who {gap:1px}
+        & .who b {font-size:15px}
+        & .who small,& .no {font-size:13px;color:var(--gd-meta)}
+        &:hover {background:var(--gd-soft)!important}
+        &.is-on {background:var(--gd-selected)!important;box-shadow:inset 3px 0 var(--gd-teal)!important}
+        &.is-on .who b {color:var(--gd-teal)}
+        &:focus-visible {outline:2px solid var(--gd-teal);outline-offset:-2px}
+      }
+      & .kdn-gr-detail {
+        gap:0;padding:0!important;
+        &>:not(.kdn-gr-detail-head) {margin:0 18px}
+        & .kdn-gr-detail-head {
+          padding:12px 18px;gap:8px;flex-wrap:wrap;background:var(--gd-paper)!important;border-bottom:1px solid var(--gd-edge)!important;
+          & button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;min-height:34px;
+            border-radius:7px;border:1px solid var(--gd-edge);font:inherit;font-size:14px;font-weight:650;white-space:nowrap;
+            background:var(--gd-paper)!important;color:var(--gd-meta);cursor:pointer}
+          & button.tg-detail-edit,& button.tg-add-name {background:var(--gd-selected)!important;color:var(--gd-teal);border-color:transparent}
+          & button:hover {border-color:currentColor}
+          & button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+          & .tg-detail-identity {flex:1 1 230px;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:5px 12px}
+          & b {font-size:22px;font-weight:760;overflow-wrap:anywhere}
+          & strong {font-size:14px;color:var(--gd-result)}
+          & small {color:var(--gd-meta);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 10px}
+          & small span {border-left:1px solid var(--gd-edge);padding-left:10px}
+        }
+        & .tg-detail-metrics {
+          display:flex;flex-wrap:wrap;gap:14px 0;padding:18px 0;
+          &>div {flex:1 1 115px;padding:0 16px;box-sizing:border-box}
+          &>div:first-child {padding-left:0}
+          &>div+div {border-left:1px solid var(--gd-edge)}
+          &>div:nth-child(2) {flex-grow:1.25;flex-basis:142px}
+          & dt {font-size:14px;color:var(--gd-meta);line-height:1.3;font-weight:600}
+          & dd {margin:5px 0 0;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;
+            font-size:26px;line-height:1.2;font-weight:750;letter-spacing:-.025em;color:var(--gd-text)}
+          & .is-result dd {color:var(--gd-result)}
+          & .is-exam dd {color:var(--gd-exam)}
+          & dd :is(small,span) {font-size:14px;font-weight:540;letter-spacing:0;color:var(--gd-meta);white-space:nowrap}
+          & dd span {font-size:13px;margin-left:4px;white-space:nowrap}
+          & dd i {align-self:center;height:10px;width:10px;border-radius:50%;background:var(--gc);margin-right:3px}
+        }
+        & :is(.kdn-gr-parts,.kdn-gr-pos) {padding:16px 0;gap:6px;border-top:1px solid var(--gd-edge)}
+        & .kdn-gr-part {grid-template-columns:minmax(120px,.8fr) minmax(110px,1.2fr) 100px;padding:8px 0}
+        & .kdn-gr-part:last-child {border:0}
+        & .kdn-gr-part .bar {height:8px}
+        & .kdn-gr-part small,& .kdn-gr-pos .axis,& .kdn-gr-parts-head span {font-size:13px;color:var(--gd-meta)}
+        & .kdn-gr-pos strong {color:var(--gd-text);font-size:15px}
+        & .kgl-track {margin-top:10px;height:12px}
+        & .kgl-track>i {height:20px}
+        & .kgl-track>span em {font-size:13px;top:16px;white-space:nowrap;color:var(--gd-meta)}
+        & .kgl-pos .axis {margin-top:16px}
+      }
+      @media (max-width:860px) {
+        grid-template-columns:minmax(0,1fr);
+        & .kdn-gr-list {max-height:210px!important}
+      }
+      @container score-detail (max-width:580px) {
+        & .kdn-gr-detail .tg-detail-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+        & .kdn-gr-detail .tg-detail-metrics>div:nth-child(odd) {padding-inline:0;border:0}
+      }
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer {
+    --gd-paper:#202224;--gd-soft:#2b3033;--gd-text:#f4f6f8;--gd-meta:#c3cdd6;--gd-edge:#464e54;
+    --gd-result:#ffb081;--gd-exam:#9cc4ff;--gd-teal:#8ae3ce;--gd-selected:#163e3e;
+    & .kgl.kdn-gr-split .kdn-gr-detail .kdn-gr-part.is-w .bar i {background:var(--gd-exam)!important}
+    & .kgl.kdn-gr-split .kdn-gr-detail .kdn-gr-part.is-p .bar i {background:var(--gd-teal)!important}
+  }
+}

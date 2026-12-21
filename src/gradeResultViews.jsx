@@ -2,11 +2,12 @@ import { NameEntryButton } from "./GradeNameEntry.jsx";
 // 성적 산출 결과(새 UI) 보기 B·C. A(대시보드)는 TeacherGradeAnalyzer.jsx의 기존 지표·등급컷·표를 그대로 씁니다.
 // B: 학생 목록 + 오른쪽 상세 / C: 점수 분포 차트(점 하나 = 학생, 세로선 = 등급컷).
 import React from "react";
+import { ArrowLeft, PencilLine } from "lucide-react";
 import { getUiMode, rawColors } from "./uiMode.js";
 
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
 // 등급 색: 결과 요약 곁 칸과 같은 단계(밝게 남색→청록→연두, 어둡게 파랑 단계). 색 값은 uiMode.js의 --q1~--q5 / --n1~--n9
-const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
+export const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
 const gradeInk = (grade, system = 5) => (Number(system) > 5 ? ([3, 4, 5, 6, 7].includes(Number(grade)) ? "var(--qt-l)" : "var(--qt-d)") : `var(--qt${Math.max(1, Math.min(5, Number(grade) || 5))})`);
 
 export function ResultListDetail({ onName, initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
@@ -19,6 +20,17 @@ export function ResultListDetail({ onName, initialSid = "", onSelect, onBack, ro
   React.useEffect(() => {
     if (onSelect) onSelect(selected?.sid || "");
   }, [onSelect, selected?.sid]);
+  // 반·등급·정렬을 바꿔도 선택 행이 목록의 고정 머리줄에 가려지지 않도록 한다.
+  React.useLayoutEffect(() => {
+    const list = listRef.current;
+    const option = list?.querySelector('[aria-selected=true]');
+    if (!option) return;
+    const top = list.getBoundingClientRect().top;
+    const bounds = option.getBoundingClientRect();
+    const header = list.querySelector(".kdn-gr-list-head").offsetHeight + list.querySelector(".kgl-gh").offsetHeight;
+    if (bounds.top < top + header) list.scrollTop -= top + header - bounds.top;
+    else if (bounds.bottom > top + list.clientHeight) list.scrollTop += bounds.bottom - top - list.clientHeight;
+  }, [rows, selected?.sid, order]);
   const onKey = event => {
     if (!selected || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
@@ -28,12 +40,12 @@ export function ResultListDetail({ onName, initialSid = "", onSelect, onBack, ro
       setSelectedSid(next.sid);
       window.requestAnimationFrame(() => {
         const option = listRef.current?.querySelector('[aria-selected="true"]');
-        if (onBack) option?.focus({ preventScroll: true });
+        option?.focus({ preventScroll: true });
         option?.scrollIntoView({ block: "nearest" });
       });
     }
   };
-  if (!sorted.length) return <div className="kdn-gr-empty">조건에 맞는 학생이 없습니다.</div>;
+  if (!sorted.length) return null;
   const system = cutoffs.length > 5 || sorted.some(item => Number(item.grade) > 5) ? 9 : 5;
   const score = selected ? scoreOf(selected) : null;
   const percentile = selected?.rank && total ? Math.max(1, Math.round((selected.rank / total) * 100)) : null;
@@ -47,15 +59,17 @@ export function ResultListDetail({ onName, initialSid = "", onSelect, onBack, ro
   const pos = selected?.rank && total ? Math.min(100, ((selected.rank - 0.5) / Math.max(1, total)) * 100) : null;
   let lastGrade = null;
   return <div className="kdn-gr-split kgl">
-    <div className="kdn-gr-list" ref={listRef} role="listbox" tabIndex={0} aria-label="학생 목록 (위·아래 화살표로 이동)" onKeyDown={onKey}>
-      <div className="kdn-gr-list-head" title="위·아래 화살표로 이동"><b>학생 <em>{sorted.length}</em>명</b><span>{byRank ? "석차순" : order === "sid" ? "학번순" : "반·번호순"}</span></div>
+    <div className="kdn-gr-list" ref={listRef} role="listbox" aria-label={`학생 목록 ${sorted.length}명 (위·아래 화살표로 이동)`} onKeyDown={onKey}>
+      <div className="kdn-gr-list-head" aria-hidden="true">
+        <span>{byRank ? "석차" : "번호"}</span><b>이름</b><span>점수</span><span>등급</span>
+      </div>
       {sorted.map(row => { const g = Number(row.grade) || 0; const key = byRank ? g : Number(row.classNumber) || 0; const head = key !== lastGrade; lastGrade = key; const cnt = head ? sorted.filter(item => (byRank ? Number(item.grade) || 0 : Number(item.classNumber) || 0) === key).length : 0;
         return <React.Fragment key={row.sid}>
           {head && (byRank ? <div className="kgl-gh" style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }}><i aria-hidden="true" />{g ? `${g}등급` : "등급 없음"}<em>{cnt}명</em></div>
             : <div className="kgl-gh is-cls" style={{ "--gc": "#64748b" }}><i aria-hidden="true" />{key ? `${key}반` : "반 없음"}<em>{cnt}명</em></div>)}
-          <button type="button" data-kdn-bare role="option" data-sid={row.sid} aria-selected={row === selected} className={row === selected ? "is-on" : ""} style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }} onClick={() => setSelectedSid(row.sid)}>
+          <button type="button" data-kdn-bare role="option" tabIndex={row === selected ? 0 : -1} data-sid={row.sid} aria-selected={row === selected} className={row === selected ? "is-on" : ""} style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }} onClick={() => setSelectedSid(row.sid)}>
             <span className="no" title={byRank ? "석차" : "번호"}>{byRank ? row.rank || "-" : row.number || "-"}</span>
-            <span className="who"><b>{row.name || row.sid}</b><small>{row.classNumber ? `${row.classNumber}반 ${row.number || ""}번` : row.sid}</small></span>
+            <span className="who"><b title={row.name || row.sid}>{row.name || row.sid}</b><small>{row.classNumber ? `${row.classNumber}반 ${row.number || ""}번` : row.sid}</small></span>
             <span className="sc">{fmt(scoreOf(row), combined ? 2 : 1)}</span>
             {row.grade ? <span className="gr" style={{ background: gradeColor(row.grade, system), color: gradeInk(row.grade, system) }}>{row.grade}</span> : <span className="gr is-none">-</span>}
           </button>
@@ -63,28 +77,41 @@ export function ResultListDetail({ onName, initialSid = "", onSelect, onBack, ro
     </div>
     {selected && <section className="kdn-gr-detail" style={{ "--gc": selected.grade ? gradeColor(selected.grade, system) : "#9aa3b3" }}>
       <div className="kdn-gr-detail-head">
-        <span className="kdn-gr-avatar">{String(selected.name || "?").charAt(0)}</span>
-        <div>{!selected.name && onName?.ids.has(selected.sid)
-          ? <NameEntryButton row={selected} open={onName.open}/>
-          : <b>{selected.name || "이름 미연결"}</b>}<small><span className="kgl-cls">{selected.classNumber || "-"}반 {selected.number || "-"}번</span>{selected.sid}{selected.excluded ? " · 산출 제외" : ""}</small></div>
-        {onBack && <button type="button" className="tg-return-sheet" data-kdn-bare onClick={() => onBack(selected.sid)}>← 성적표</button>}
-        {onEdit && <button type="button" onClick={() => onEdit(selected)}>성적 수정</button>}
+        <div className="tg-detail-identity">
+          {!selected.name && onName?.ids.has(selected.sid)
+            ? <NameEntryButton row={selected} open={onName.open}/>
+            : <b>{selected.name || "이름 미연결"}</b>}
+          <small>{selected.classNumber || "-"}반 {selected.number || "-"}번<span>학번 {selected.sid}</span></small>
+          {selected.excluded && <strong>{selected.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외</strong>}
+        </div>
+        {onBack && <button type="button" className="tg-return-sheet" data-kdn-bare onClick={() => onBack(selected.sid)}><ArrowLeft size={15} aria-hidden="true"/>성적표</button>}
+        {onEdit && <button type="button" className="tg-detail-edit" data-kdn-bare onClick={() => onEdit(selected)}><PencilLine size={14} aria-hidden="true"/>성적 수정</button>}
       </div>
-      <div className="kdn-gr-kpis kgl-kpis">
-        <div className={combined ? "is-res" : "is-w"}><span>{combined ? "환산 점수" : "점수"}</span><b>{fmt(score, combined ? 2 : 1)}<small> / {maxScore}</small></b></div>
-        <div><span>석차</span><b>{selected.rank || "-"}<small> / {total}</small></b>{(selected.tieCount > 1 || percentile) && <small className="kgl-tag">{selected.tieCount > 1 ? `동석 ${selected.tieCount}명` : `상위 ${percentile}%`}</small>}</div>
-        <div className="is-g"><span>등급</span><b>{selected.grade ? `${selected.grade}등급` : "-"}</b></div>
-        {combined && <div className="is-res"><span>성취도</span><b>{selected.achievement || "-"}</b>{selected.officialScore != null && <small className="kgl-tag">원점수 {selected.officialScore}</small>}</div>}
-      </div>
+      <dl className="tg-detail-metrics" aria-label="학생 성적 요약">
+        <div className={combined ? "is-result" : "is-exam"}>
+          <dt>{combined ? "환산 점수" : "점수"}</dt>
+          <dd>{fmt(score, combined ? 2 : 1)}<small> / {maxScore}</small></dd>
+        </div>
+        <div><dt>석차</dt>
+          <dd>{selected.rank || "–"}<small> / {total}명</small>
+            {selected.rank && (selected.tieCount > 1 || percentile) ?
+              <span>{selected.tieCount > 1 ? `동석차 ${selected.tieCount}명` : `상위 ${percentile}%`}</span> : null}
+          </dd>
+        </div>
+        <div><dt>등급</dt><dd>{selected.grade ? <><i aria-hidden="true"/>{selected.grade}등급</> : "–"}</dd></div>
+        {combined && <div><dt>성취도</dt>
+          <dd>{selected.achievement || "–"}{selected.officialScore != null && <span>원점수 {selected.officialScore}</span>}</dd>
+        </div>}
+      </dl>
       {parts.length > 0 && <div className="kdn-gr-parts">
         <div className="kdn-gr-parts-head"><b>평가별 점수</b></div>
         {parts.map(part => { const ratio = part.value == null ? 0 : Math.max(0, Math.min(1, Number(part.value) / part.max)); return <div key={part.label} className={`kdn-gr-part is-${part.kind}`} title="막대 = 만점 대비 비율"><span>{part.label}</span><div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div><b>{fmt(part.value, 1)}<small> / {part.max}</small></b></div>; })}
       </div>}
       {pos != null && <div className="kdn-gr-pos kgl-pos">
-        <div className="kdn-gr-parts-head"><b>학년 내 위치</b></div>
+        <div className="kdn-gr-parts-head"><b>수강생 내 위치</b><span>{total}명 중 <strong>{selected.rank}등</strong></span></div>
         <div className="kgl-track" title="왼쪽일수록 높은 석차 · 색 = 등급 구간">
-          {segs.length ? segs.map(item => <span key={item.grade} style={{ width: `${(item.count / segTotal) * 100}%`, background: gradeColor(item.grade, system) }}><em>{item.grade}</em></span>) : <span style={{ width: "100%" }} />}
-          <i style={{ left: `${pos}%` }}><b>{selected.rank}등</b></i>
+          {segs.length ? segs.map(item => <span key={item.grade} title={`${item.grade}등급 · ${item.count}명`} style={{ width: `${(item.count / segTotal) * 100}%`, background: gradeColor(item.grade, system) }}>{item.count / segTotal >= 0.035 && <em>{item.grade}{item.count / segTotal >= 0.085 ? "등급" : ""}</em>}</span>) : <span style={{ width: "100%" }} />}
+          <i style={{ left: `${pos}%` }} aria-hidden="true" />
         </div>
         <div className="axis"><span>1등</span><span>{total}등</span></div>
       </div>}
