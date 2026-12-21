@@ -2164,6 +2164,58 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     })}
   </nav>;
   const compactResults = lightNew && panelMode === "analysis" && calcStep === 3;
+  // PC에서는 확인이 필요한 항목만 한 줄에 모으고, 학생별 결과 아래에 과목 통계를 둔다.
+  const deskResults = compactResults && wideScreen;
+  const detailOverview = deskResults && studentDetail && filteredRows.length > 0;
+  const resultSummary = {
+    title: activeView === "combined" ? "학기말 성적" : (selectedWritten?.title || "지필평가"),
+    stats: activeStats, eligible: eligibleActiveRows.length, excluded: activeRows.length - eligibleActiveRows.length,
+    pending: activeView === "combined" ? eligibleActiveRows.length - completeActiveRows.length : 0,
+    maxScore: activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100),
+    digits: activeView === "combined" ? 2 : 1,
+  };
+  const summaryNotes = activeView === "combined" ? [
+    ...(Math.abs(weightTotal.total - 100) > 1e-9 ? [`반영비율 합계가 ${weightTotal.total}%예요 · 100%로 맞추기 전에는 검토용이에요`] : []),
+    ...((plannedWritten.length || plannedPerformance.length) ? [`아직 없는 성적 파일: ${[...plannedWritten.map(item => item.title), ...plannedPerformance.map(item => item.name)].filter(Boolean).join(", ")}`] : []),
+  ] : [];
+  const hasTieEditor = activeView === "combined" ? unresolvedTieGroups.length > 0 : writtenTieGroups.length > 0;
+  const renderTieEditor = () => <>
+    {activeView === "combined" && unresolvedTieGroups.length > 0 && (() => {
+      const tieN = unresolvedTieGroups.reduce((sum, rows) => sum + rows.length, 0);
+      const filled = unresolvedTieGroups.flat().filter(row => { const t = tieScores[row.sid] || {}; return [...(t.secondItems || []), ...(t.firstItems || [])].some(v => v !== "" && v != null) || (t.manualPriority ?? "") !== ""; }).length;
+      const setItem = (sid, key, index, value) => setTieScores(current => { const rowTie = current[sid] || {}; const nextItems = [...(rowTie[key] || [])]; nextItems[index] = value; return { ...current, [sid]: { ...rowTie, [key]: nextItems } }; });
+      // 동점자 입력: 접어 두고(필요할 때만 열기) 열면 한 학생 한 줄 표. 세로로 길어지지 않게 그룹은 왼쪽 칸 하나로 묶어요.
+      return <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
+        <summary style={newUi ? undefined : ui.tieSummary} title="고배점 문항 점수나 직접 순위로 동석차를 풀 때 열어요"><span>{deskResults ? "동점자" : <><AlertTriangle size={15} /> 동점자 문항 점수</>}</span><em>{deskResults ? `${unresolvedTieGroups.length}그룹` : `동점 그룹 ${unresolvedTieGroups.length}개`} · {tieN}명{filled ? ` · ${filled}명 입력함` : ""}</em><small>고배점 문항 점수나 직접 순위로 동석차를 풀 때만 열어요</small>{deskResults && <span className="tg-tie-action">순서 정하기<ChevronDown size={15} aria-hidden="true"/></span>}</summary>
+        <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}>
+          <p>학교 규정의 고배점 문항 점수를 넣어요. 그래도 같으면 직접 우선순위를 고르고, 비우면 동석차로 남아요.</p>
+          <div className="kdn-tie-scroll"><table className="kdn-tie-table">
+            <thead><tr><th scope="col">동점 그룹</th><th scope="col">학생</th><th scope="col" colSpan={3}>2차 고배점 문항</th><th scope="col" colSpan={3}>1차 고배점 문항</th><th scope="col">직접 순위</th></tr></thead>
+            {unresolvedTieGroups.map((rows, groupIndex) => <tbody key={vectorKey(rows[0].baseVector)}>{rows.map((row, rowIndex) => <tr key={row.sid}>
+              {rowIndex === 0 && <th scope="rowgroup" rowSpan={rows.length}><b>{groupIndex + 1}</b><small>환산 {formatScore(rows[0].convertedScore, 2)}</small></th>}
+              <td className="who"><b>{row.name || row.sid}</b><small>{row.sid} · {row.classNumber}반 {row.number}번</small></td>
+              {[0, 1, 2].map(index => <td key={`s${index}`} className="num"><input type="number" min="0" step="0.1" aria-label={`${row.name || row.sid} 2차 ${index + 1}번 문항`} value={tieScores[row.sid]?.secondItems?.[index] ?? ""} disabled={readOnlyWorkspace} onChange={event => setItem(row.sid, "secondItems", index, event.target.value)} /></td>)}
+              {[0, 1, 2].map(index => <td key={`f${index}`} className="num"><input type="number" min="0" step="0.1" aria-label={`${row.name || row.sid} 1차 ${index + 1}번 문항`} value={tieScores[row.sid]?.firstItems?.[index] ?? ""} disabled={readOnlyWorkspace} onChange={event => setItem(row.sid, "firstItems", index, event.target.value)} /></td>)}
+              <td><select aria-label={`${row.name || row.sid} 직접 우선순위`} value={tieScores[row.sid]?.manualPriority ?? ""} disabled={readOnlyWorkspace} onChange={event => setTieScores(current => { const rowTie = current[row.sid] || {}; return { ...current, [row.sid]: { ...rowTie, manualPriority: event.target.value } }; })}><option value="">동석차</option>{rows.map((_, index) => <option key={index + 1} value={index + 1}>{index + 1}순위</option>)}</select></td>
+            </tr>)}</tbody>)}
+          </table></div>
+        </div>
+      </details>;
+    })()}
+    {selectedWrittenForTie && writtenTieGroups.length > 0 && <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
+      <summary style={newUi ? undefined : ui.tieSummary} title="같은 점수 학생의 순서를 직접 정할 때만 열어요"><span>{deskResults ? "동점자" : <><AlertTriangle size={15} /> {selectedWrittenForTie.title} 동점자 우선순위</>}</span><em><b>{writtenTieGroups.length}</b>그룹</em><em><b>{writtenTieGroups.reduce((sum, rows) => sum + rows.length, 0)}</b>명</em>{!newUi && <small>같은 점수 학생의 순서를 직접 정할 때만 열어요</small>}{deskResults && <span className="tg-tie-action">순서 정하기<ChevronDown size={15} aria-hidden="true"/></span>}</summary>
+      <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}><p title="같은 순위를 고르거나 비워 두면 동석차로 남아요.">같은 점수 학생 중 먼저 둘 학생에게 순위를 정해요. 비워 두면 동석차예요.</p>
+        {/* 동점 그룹 표: 그룹 · 점수 · 학생 · 우선순위(한 줄에 한 학생, 그룹 칸은 합침) */}
+        <div className="tg-tie-wrap"><table className="tg-tie-table"><thead><tr><th scope="col">그룹</th><th scope="col">점수</th><th scope="col" title="동석차 학생들의 평균 석차(등급 산출 기준)">중간석차</th><th scope="col">학번</th><th scope="col">이름</th><th scope="col">반·번호</th><th scope="col">우선순위</th></tr></thead>
+        <tbody>{writtenTieGroups.map((rows, groupIndex) => rows.map((row, k) => <tr key={row.sid} className={k === 0 ? "is-first" : ""}>
+          {k === 0 && <td rowSpan={rows.length} className="g"><b>{groupIndex + 1}</b></td>}
+          {k === 0 && <td rowSpan={rows.length} className="sc">{formatScore(rows[0].score, 1)}</td>}
+          {k === 0 && <td rowSpan={rows.length} className="num">{rows[0].midRank ?? "-"}</td>}
+          <td className="num">{row.sid}</td><td className="nm">{row.name || row.sid}</td><td className="num">{row.classNumber}반 {row.number}번</td>
+          <td><select aria-label={`${row.name || row.sid} 우선순위`} value={tieScores[row.sid]?.writtenPriorities?.[selectedWrittenForTie.id] ?? ""} disabled={readOnlyWorkspace} onChange={event => setTieScores(current => { const rowTie = current[row.sid] || {}; return { ...current, [row.sid]: { ...rowTie, writtenPriorities: { ...(rowTie.writtenPriorities || {}), [selectedWrittenForTie.id]: event.target.value } } }; })}><option value="">동석차</option>{rows.map((_, index) => <option key={index + 1} value={index + 1}>{index + 1}순위</option>)}</select></td>
+        </tr>))}</tbody></table></div></div>
+    </details>}
+  </>;
   const localSaveButton = <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>;
   const resetButton = <button type="button" className="kgr-danger" style={{ ...ui.lightButton, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>;
   const pinnedStatus = !readOnlyWorkspace && (!sharedHere || scoreReview || remoteNote || !hasGradeData || emptyFileBlocked || (lastBackup && lastBackup.item?.id === workspaceId));
@@ -2503,16 +2555,16 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           {!noMinimumTab && <button type="button" onClick={() => setActiveView("minimum")} style={{ ...ui.resultTab, ...ui.minimumResultTab, ...(activeView === "minimum" ? ui.resultTabActive : {}) }}><ShieldCheck size={14}/> 최성보</button>}
           <button type="button" onClick={() => setActiveView("forecast")} style={{ ...ui.resultTab, ...(activeView === "forecast" ? ui.resultTabActive : {}) }}><BarChart3 size={14}/> 예상 결과</button>
         </div>}
-        {(!newUi || calcStep === 3) && issueNotice}
+        {deskResults ? (issueNotice || hasTieEditor) && <div className="tg-checkbar no-print no-minimum-print">
+          {issueNotice}
+          {hasTieEditor && renderTieEditor()}
+        </div> : (!newUi || calcStep === 3) && issueNotice}
         {activeView === "forecast" ? <GradeForecast printRef={forecastPrintRef} rows={combinedRows} written={sortedWritten} areas={uploadedAreas} plannedWritten={plannedWritten} plannedPerformance={plannedPerformance} settings={settings} weightTotal={weightTotal} /> : !activeRows.length ? <div style={ui.emptyState}><FileSpreadsheet size={30} /><b>분석할 파일을 업로드해주세요.</b><span>지필평가 파일부터 올리면 전 학급 학생 구조가 자동으로 만들어집니다.</span></div> : <>
           {!newUi && activeView === "combined" && Math.abs(weightTotal.total - 100) > 1e-9 && <div style={ui.warningBanner}><AlertTriangle size={16} /><span>반영비율 합계가 {weightTotal.total}%입니다. 100%로 맞추기 전 결과는 검토용입니다.</span></div>}
           {!newUi && activeView === "combined" && (plannedWritten.length > 0 || plannedPerformance.length > 0) && <div style={ui.warningBanner}><AlertTriangle size={16}/><span>{[...plannedWritten.map(item=>item.title),...plannedPerformance.map(item=>item.name)].filter(Boolean).join(", ")} 성적 파일이 아직 등록되지 않았습니다. 예정 반영비율은 최성보 계산과 사전 점검에 먼저 적용됩니다.</span></div>}
-          {newUi && activeView !== "minimum" ? (activeView !== "combined" && resultLook === "dashboard" ? null : <ResultSummaryCard compact={studentDetail} notesOnly={resultLook === "dashboard" || (lightNew && resultLook === "chart")} title={activeView === "combined" ? "학기말 성적" : (selectedWritten?.title || "지필평가")} stats={activeStats} eligible={eligibleActiveRows.length} excluded={activeRows.length - eligibleActiveRows.length}
-            pending={activeView === "combined" ? eligibleActiveRows.filter(row => !row.complete).length : 0} maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} digits={activeView === "combined" ? 2 : 1}
-            notes={activeView === "combined" ? [
-              ...(Math.abs(weightTotal.total - 100) > 1e-9 ? [`반영비율 합계가 ${weightTotal.total}%예요 · 100%로 맞추기 전에는 검토용이에요`] : []),
-              ...((plannedWritten.length || plannedPerformance.length) ? [`아직 없는 성적 파일: ${[...plannedWritten.map(item => item.title), ...plannedPerformance.map(item => item.name)].filter(Boolean).join(", ")}`] : []),
-            ] : []} />)
+          {newUi && activeView !== "minimum" ? (activeView !== "combined" && resultLook === "dashboard" ? null :
+            <ResultSummaryCard {...resultSummary} compact={studentDetail} notes={summaryNotes}
+              notesOnly={detailOverview || resultLook === "dashboard" || (lightNew && resultLook === "chart")} />)
           : newUi && activeView === "minimum" ? <section className="kdg-sum is-min" aria-label="최성보 요약"><div className="kdg-sum-tiles" style={{ "--n": 4 }}>
               <div className="kdg-tile is-risk"><span className="k">주의</span><b className="v">{minimumSummary.risk}<small>명</small></b></div>
               <div className="kdg-tile is-fail"><span className="k">미도달</span><b className="v">{minimumSummary.fail}<small>명</small></b></div>
@@ -2573,41 +2625,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
               </tr>)}
             </tbody></table></div>
           </details>}
-          {activeView === "combined" && unresolvedTieGroups.length > 0 && (() => {
-            const tieN = unresolvedTieGroups.reduce((sum, rows) => sum + rows.length, 0);
-            const filled = unresolvedTieGroups.flat().filter(row => { const t = tieScores[row.sid] || {}; return [...(t.secondItems || []), ...(t.firstItems || [])].some(v => v !== "" && v != null) || (t.manualPriority ?? "") !== ""; }).length;
-            const setItem = (sid, key, index, value) => setTieScores(current => { const rowTie = current[sid] || {}; const nextItems = [...(rowTie[key] || [])]; nextItems[index] = value; return { ...current, [sid]: { ...rowTie, [key]: nextItems } }; });
-            // 동점자 입력: 접어 두고(필요할 때만 열기) 열면 한 학생 한 줄 표. 세로로 길어지지 않게 그룹은 왼쪽 칸 하나로 묶어요.
-            return <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
-              <summary style={newUi ? undefined : ui.tieSummary}><span><AlertTriangle size={15} /> 동점자 문항 점수</span><em>동점 그룹 {unresolvedTieGroups.length}개 · {tieN}명{filled ? ` · ${filled}명 입력함` : ""}</em><small>고배점 문항 점수나 직접 순위로 동석차를 풀 때만 열어요</small></summary>
-              <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}>
-                <p>학교 규정의 고배점 문항 점수를 넣어요. 그래도 같으면 직접 우선순위를 고르고, 비우면 동석차로 남아요.</p>
-                <div className="kdn-tie-scroll"><table className="kdn-tie-table">
-                  <thead><tr><th scope="col">동점 그룹</th><th scope="col">학생</th><th scope="col" colSpan={3}>2차 고배점 문항</th><th scope="col" colSpan={3}>1차 고배점 문항</th><th scope="col">직접 순위</th></tr></thead>
-                  {unresolvedTieGroups.map((rows, groupIndex) => <tbody key={vectorKey(rows[0].baseVector)}>{rows.map((row, rowIndex) => <tr key={row.sid}>
-                    {rowIndex === 0 && <th scope="rowgroup" rowSpan={rows.length}><b>{groupIndex + 1}</b><small>환산 {formatScore(rows[0].convertedScore, 2)}</small></th>}
-                    <td className="who"><b>{row.name || row.sid}</b><small>{row.sid} · {row.classNumber}반 {row.number}번</small></td>
-                    {[0, 1, 2].map(index => <td key={`s${index}`} className="num"><input type="number" min="0" step="0.1" aria-label={`${row.name || row.sid} 2차 ${index + 1}번 문항`} value={tieScores[row.sid]?.secondItems?.[index] ?? ""} disabled={readOnlyWorkspace} onChange={event => setItem(row.sid, "secondItems", index, event.target.value)} /></td>)}
-                    {[0, 1, 2].map(index => <td key={`f${index}`} className="num"><input type="number" min="0" step="0.1" aria-label={`${row.name || row.sid} 1차 ${index + 1}번 문항`} value={tieScores[row.sid]?.firstItems?.[index] ?? ""} disabled={readOnlyWorkspace} onChange={event => setItem(row.sid, "firstItems", index, event.target.value)} /></td>)}
-                    <td><select aria-label={`${row.name || row.sid} 직접 우선순위`} value={tieScores[row.sid]?.manualPriority ?? ""} disabled={readOnlyWorkspace} onChange={event => setTieScores(current => { const rowTie = current[row.sid] || {}; return { ...current, [row.sid]: { ...rowTie, manualPriority: event.target.value } }; })}><option value="">동석차</option>{rows.map((_, index) => <option key={index + 1} value={index + 1}>{index + 1}순위</option>)}</select></td>
-                  </tr>)}</tbody>)}
-                </table></div>
-              </div>
-            </details>;
-          })()}
-          {selectedWrittenForTie && writtenTieGroups.length > 0 && <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
-            <summary style={newUi ? undefined : ui.tieSummary} title="같은 점수 학생의 순서를 직접 정할 때만 열어요"><span><AlertTriangle size={15} /> {selectedWrittenForTie.title} 동점자 우선순위</span><em><b>{writtenTieGroups.length}</b>그룹</em><em><b>{writtenTieGroups.reduce((sum, rows) => sum + rows.length, 0)}</b>명</em>{!newUi && <small>같은 점수 학생의 순서를 직접 정할 때만 열어요</small>}</summary>
-            <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}><p title="같은 순위를 고르거나 비워 두면 동석차로 남아요.">같은 점수 학생 중 먼저 둘 학생에게 순위를 정해요. 비워 두면 동석차예요.</p>
-              {/* 동점 그룹 표: 그룹 · 점수 · 학생 · 우선순위(한 줄에 한 학생, 그룹 칸은 합침) */}
-              <div className="tg-tie-wrap"><table className="tg-tie-table"><thead><tr><th scope="col">그룹</th><th scope="col">점수</th><th scope="col" title="동석차 학생들의 평균 석차(등급 산출 기준)">중간석차</th><th scope="col">학번</th><th scope="col">이름</th><th scope="col">반·번호</th><th scope="col">우선순위</th></tr></thead>
-              <tbody>{writtenTieGroups.map((rows, groupIndex) => rows.map((row, k) => <tr key={row.sid} className={k === 0 ? "is-first" : ""}>
-                {k === 0 && <td rowSpan={rows.length} className="g"><b>{groupIndex + 1}</b></td>}
-                {k === 0 && <td rowSpan={rows.length} className="sc">{formatScore(rows[0].score, 1)}</td>}
-                {k === 0 && <td rowSpan={rows.length} className="num">{rows[0].midRank ?? "-"}</td>}
-                <td className="num">{row.sid}</td><td className="nm">{row.name || row.sid}</td><td className="num">{row.classNumber}반 {row.number}번</td>
-                <td><select aria-label={`${row.name || row.sid} 우선순위`} value={tieScores[row.sid]?.writtenPriorities?.[selectedWrittenForTie.id] ?? ""} disabled={readOnlyWorkspace} onChange={event => setTieScores(current => { const rowTie = current[row.sid] || {}; return { ...current, [row.sid]: { ...rowTie, writtenPriorities: { ...(rowTie.writtenPriorities || {}), [selectedWrittenForTie.id]: event.target.value } } }; })}><option value="">동석차</option>{rows.map((_, index) => <option key={index + 1} value={index + 1}>{index + 1}순위</option>)}</select></td>
-              </tr>))}</tbody></table></div></div>
-          </details>}
+          {!deskResults && renderTieEditor()}
 
           {activeView === "combined" && weightSwapNote}
           {chartView && <div className="tg-chart-links">
@@ -2638,7 +2656,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
             <div className="tg-filter-empty no-print">조건에 맞는 학생이 없습니다.
               <button type="button" onClick={() => { setClassFilter("all"); setGradeFilter("all"); setMinimumFilter("all"); setSearch(""); }}>전체 {activeRows.length}명 보기</button>
             </div>}
-          {studentDetail ? <ResultListDetail onName={nameControls} initialSid={detailSid} onSelect={setDetailSid}
+          {studentDetail ? <ResultListDetail overview={detailOverview && <ResultSummaryCard compact {...resultSummary} />} onName={nameControls} initialSid={detailSid} onSelect={setDetailSid}
             onBack={sid => showResult("dashboard", sid)} rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} order={rowSort} />
           : (!newUi || (calcStep === 3 && !printingData)) && !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>

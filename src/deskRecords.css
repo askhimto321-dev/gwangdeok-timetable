@@ -116,6 +116,10 @@
             & :is(.krw-issue-cell,.krw-event-cell,.b):empty::after {
               content:"–"; color:var(--rw-dim); font-size:14px; font-weight:550;
             }
+            & .krw-issue-cell > svg {
+              box-sizing:border-box; width:20px; height:20px; padding:2px;
+              background:var(--rw-accent); color:var(--desk-on); border-radius:50%;
+            }
             & .krw-issue-cell .krw-dot {
               min-width:21px; min-height:22px; padding:2px 4px; border-radius:5px;
               font-size:14px; line-height:1.2; font-weight:760;

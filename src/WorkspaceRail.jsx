@@ -12,6 +12,7 @@ const sections = {
 export default function WorkspaceRail({ navigation, label, activeItem, folded, resizing, onToggle, listId, footer, children }) {
   const { current, items, navigate, search } = navigation;
   const list = React.useRef(null);
+  const menuToggle = React.useRef(null);
   React.useLayoutEffect(() => {
     const menu = list.current;
     const item = !folded && menu.querySelector('[aria-current="page"]');
@@ -40,11 +41,19 @@ export default function WorkspaceRail({ navigation, label, activeItem, folded, r
       {search && <button type="button" className="kw-section kw-search" data-kdn-bare title="학생·메뉴 찾기 (Ctrl K)" aria-label="학생·메뉴 찾기 (Ctrl K)" onClick={search}>
         <Search size={19} aria-hidden="true"/><span>찾기</span>
       </button>}
-      <button type="button" data-kdn-bare className="kw-fold" aria-controls={listId} aria-expanded={!folded}
+      <button type="button" data-kdn-bare ref={menuToggle} className="kw-fold" aria-controls={listId} aria-expanded={!folded}
         aria-label={toggleText} title={toggleText} onClick={onToggle}><Toggle size={19} aria-hidden="true"/><span>{folded ? "펼치기" : "접기"}</span></button>
     </div>
     <div className="kw-tasks" hidden={!!folded} id={listId}>
-      <div className="kw-title">KDTIME</div>
+      <div className="kw-title">KDTIME
+        <button type="button" data-kdn-bare className="kw-close-tasks" aria-controls={listId} aria-expanded={!folded}
+          title="왼쪽 업무 메뉴 접기" aria-label="왼쪽 업무 메뉴 접기" onClick={() => {
+            menuToggle.current?.focus({ preventScroll: true });
+            onToggle();
+          }}>
+          <PanelLeftClose size={18} aria-hidden="true"/>
+        </button>
+      </div>
       <div ref={list} className="kdr-scroll">{children}</div>
       {footer && <div className="kdr-foot">{footer}</div>}
     </div>
