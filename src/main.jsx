@@ -34,9 +34,10 @@ import lnAdmissions from './lnAdmissions.css?inline'
 import lnTeaching from './lnTeaching.css?inline'
 import lnRecords from './lnRecords.css?inline'
 import lnClasses from './lnClasses.css?inline'
+import tableReadability from './tableReadability.css?inline'
 import lnNotices from './lnNotices.css?inline'
 
-applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls].join('\n'), [graphite, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls].join('\n'))
+applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls, tableReadability].join('\n'), [graphite, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls, tableReadability].join('\n'))
 applyViewPrefs()
 // 배포 확인용: 개발자 도구에서 document.documentElement.dataset.build로 지금 올라간 버전을 봅니다.
 try { document.documentElement.dataset.build = __KD_BUILD__ } catch { /* ignore */ }

@@ -479,7 +479,10 @@ export function mapElementProps(type, props, mode = ACTIVE_MODE) {
   }
   if (props.style && typeof props.style === "object") {
     const base = type === "button" && !props["data-kdn-bare"] && !/^(menuitem|option)/.test(props.role || "") ? withControlBorder(props.style) : props.style;
-    set("style", base === props.style ? mapStyleObject(props.style, mode) : mapStyleObject(base, mode));
+    const mapped = mapStyleObject(base, mode);
+    // 실제 HTML 요소에만 적용합니다. 컴포넌트에 전달되는 수치 props와 인쇄 양식은 그대로 둡니다.
+    const size = typeof type === "string" ? tableFontSize(mapped.fontSize) : mapped.fontSize;
+    set("style", size === mapped.fontSize ? mapped : { ...mapped, fontSize: size });
   }
   if (typeof type === "string") {
     if (type === "style" && !isPrintOnly(props.media) && typeof props.children === "string") set("children", mapCssText(props.children, mode));
@@ -501,6 +504,15 @@ const PRINT_SELECTOR = { test: sel => PRINT_WORDS.test(String(sel || "").replace
 export function screenFontFloor(value) {
   const px = typeof value === "string" && /^\d+(\.\d+)?px$/.test(value.trim()) ? parseFloat(value) : null;
   return px != null && px > 0 && px < 13 ? "13px" : value;
+}
+// 글자 크기는 기존 값을 기본으로 두고, PC 업무 표 안에서만 CSS 변수가 하한을 지정합니다.
+// 숫자 강조(14px 이상), 숨김(0px), 상대 단위 및 아이콘은 바꾸지 않습니다.
+export function tableFontSize(value) {
+  const px = pxOf(value);
+  return px != null && px >= 8 && px < 14 ? `var(--kd-cell-size, ${px}px)` : value;
+}
+function tableFontRules(css) {
+  return css.replace(/(\bfont-size\s*:\s*)(\d+(?:\.\d+)?px)\b/g, (_, prop, value) => prop + tableFontSize(value));
 }
 // 공통 새 UI CSS 안의 11~12.5px 글자도 13px로(인쇄·용지 규칙은 그대로)
 // 규칙 하나: 16px 미만 글자에 800 이상 굵기 → 700, 음수 자간 → normal (인쇄용 규칙은 그대로)
@@ -539,6 +551,21 @@ function mapRules(rules, mode) {
       if (next !== value) style.setProperty(name, next, style.getPropertyPriority(name));
     }
     if (!printish && mode !== "classic") crispSmallText(style);
+    applyCellSize(style);
+    // CSS 중첩 선택자에는 색이나 굵기를 재적용하지 않고 표 안의 작은 글씨만 처리합니다.
+    if (rule.cssRules?.length) mapNestedCellSizes(rule.cssRules);
+  }
+}
+function applyCellSize(style) {
+  const size = style.getPropertyValue("font-size");
+  const next = tableFontSize(size);
+  if (size !== next) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));
+}
+function mapNestedCellSizes(rules) {
+  for (const rule of rules) {
+    if (isPrintOnly(rule.media?.mediaText) || rule.type === 6) continue;
+    if (rule.style) applyCellSize(rule.style);
+    if (rule.cssRules?.length) mapNestedCellSizes(rule.cssRules);
   }
 }
 function mapSheet(sheet, mode) {
@@ -6491,6 +6518,7 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "",
     base.textContent = (BASE_CSS[mode] || "") + shared;
     if (isLightNew && lightNewCss) base.textContent += "\n@media screen {\n" + lightNewCss + "\n}";
     if (mode === "dark" && graphiteCss) base.textContent += "\n@media screen {\n" + graphiteCss + "\n}";
+    base.textContent = tableFontRules(base.textContent);
     document.head.appendChild(base);
   }
   const sweep = () => { for (const sheet of Array.from(document.styleSheets)) mapSheet(sheet, mode); };
@@ -6517,11 +6545,14 @@ function floorRules(rules) {
   for (const rule of Array.from(rules || [])) {
     if (isPrintOnly(rule.media?.mediaText) || rule.type === 6) continue;
     if (rule.cssRules && !rule.style) { floorRules(rule.cssRules); continue; }
+    if (rule.cssRules?.length) mapNestedCellSizes(rule.cssRules);
     const style = rule.style;
-    if (!style || PRINT_SELECTOR.test(rule.selectorText || "")) continue;
+    if (!style) continue;
     const value = style.getPropertyValue("font-size");
-    const next = value ? screenFontFloor(value) : value;
+    const printish = PRINT_SELECTOR.test(rule.selectorText || "");
+    const size = printish ? value : screenFontFloor(value);
+    if (!printish) crispSmallText(style);
+    const next = tableFontSize(size);
     if (next && next !== value) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));
-    crispSmallText(style);
   }
 }

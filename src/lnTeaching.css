@@ -632,6 +632,31 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .tg-summary .so-ach {grid-template-columns:1fr 1fr}
       & .tg-summary .so-distribution {order:2}
     }
+    /* PC 확대 시 요약이 오른쪽에서 위로 이동해도 글자 크기는 유지한다.
+       등급컷이 좁으면 비율 막대만 생략하고 숫자를 같은 열에 맞춘다. */
+    @media (min-width:1001px) {
+      & .tg-summary {
+        & :is(.so-heading,.so-heading span,.so-heading button,.so-key,dt,.so-diff,
+            .so-ach div,.so-ach small,.so-ach p,.so-bin-head,.so-bin b,.so-axis,.so-readout) {
+          font-size:14px!important;
+        }
+        & :is(.so-heading strong,.so-ach strong,button.so-cols b) {font-size:16px}
+        & :is(.so-ach b,.so-ach em) {font-size:15px}
+        & .so-ach strong {flex-wrap:wrap}
+        & .so-key {flex-wrap:wrap}
+        &:not([data-folded]) .so-stat .so-key strong {font-size:38px}
+        & :is(button,div).so-cols {font-size:14px!important}
+        & div.so-cols {min-height:30px!important}
+        @container tg-levels (max-width:299px) {
+          & .so-cols {grid-template-columns:14% 25% 19% 17% 25%}
+          & button.so-cols i {min-width:22px}
+        }
+      }
+      @container tg-result (max-width:810px) {
+        & .tg-summary:not([data-folded]) {grid-template-columns:1fr 1fr}
+        & .tg-summary .so-distribution {grid-column:1/-1;border-left:none;padding:0}
+      }
+    }
     & .teacher-result-toolbar {
       padding:0!important;border:none!important;background:transparent!important;margin:0 0 8px!important;
       gap:6px!important;min-height:0!important;

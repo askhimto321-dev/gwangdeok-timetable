@@ -2891,14 +2891,14 @@ function ResultSidePanel({ extended = false, gradeSystem, grades = [], total = 0
   const sd = n ? Math.sqrt(vals.reduce((t, v) => t + (v - mean) ** 2, 0) / n) : null;
   const has = stats.count > 0;
   const digits = combined ? 2 : 1;
-  // 학기말은 PDF와 마찬가지로 원평균을 소수 둘째 자리에서 표시합니다.
+  // 두 테마 모두 이미 반올림된 통계값 대신 원평균을 한 번만 반올림해 표시합니다.
   if (extended) return <ScoreOverview {...{ gradeSystem, grades, total, stats: { ...stats, average: mean }, rows, combined, eligible, achievements,
     achievementLabel, achievementWarn, maxScore, gradeFilter, onGrade, folded, onFold, median, sd }} />;
   const gMax = Math.max(1, ...grades.map(item => item.count || 0));
   // 접힘: 표 위 한 줄 띠로 등급컷만 남겨요(누르면 그 등급만 보기)
   if (folded) { const nine = grades.length > 5; return <aside className="kgr-side is-folded" aria-label="결과 요약(접힘)">
     {has && <dl className="kgr-band-stats" aria-label="점수 요약">
-      <div className="av"><dt>평균</dt><dd>{formatScore(stats.average, digits)}</dd></div>
+      <div className="av"><dt>평균</dt><dd>{formatScore(mean, digits)}</dd></div>
       <div><dt>최고</dt><dd>{formatScore(stats.max, digits)}</dd></div>
       <div><dt>최저</dt><dd>{formatScore(stats.min, digits)}</dd></div>
       <div><dt>산출</dt><dd>{stats.count || 0}<small>/{eligible}명</small></dd></div>
@@ -2949,7 +2949,7 @@ function ResultSidePanel({ extended = false, gradeSystem, grades = [], total = 0
       <h3>점수 요약 <small>{maxScore}점 만점</small>
       </h3>
       <dl className="kgr-stats">
-        <div className="av"><dt>평균</dt><dd>{has ? formatScore(stats.average, digits) : "-"}</dd></div>
+        <div className="av"><dt>평균</dt><dd>{has ? formatScore(mean, digits) : "-"}</dd></div>
         <div><dt>중앙값</dt><dd>{n ? formatScore(median, digits) : "-"}</dd></div>
         <div><dt>표준편차</dt><dd>{n ? formatScore(sd, 1) : "-"}</dd></div>
         <div><dt>최저</dt><dd>{has ? formatScore(stats.min, digits) : "-"}</dd></div>
@@ -2962,7 +2962,7 @@ function ResultSidePanel({ extended = false, gradeSystem, grades = [], total = 0
       rows.forEach(row => { const v = Number(combined ? row.convertedScore : row.score); if (!Number.isFinite(v)) return; const k = Math.max(0, Math.min(9, Math.floor((v / maxScore) * 10))); bins[k].n += 1; const g = Number(row.grade); if (g) bins[k].g[g] = (bins[k].g[g] || 0) + 1; });
       const top = Math.max(1, ...bins.map(bin => bin.n));
       const gi = bin => { const e = Object.entries(bin.g).sort((x, y) => y[1] - x[1])[0]; return e ? Math.min(Number(e[0]) - 1, 8) : -1; };
-      const avgAt = Math.max(0, Math.min(100, (Number(stats.average) / maxScore) * 100));
+      const avgAt = Math.max(0, Math.min(100, (mean / maxScore) * 100));
       return <section className="kgr-box tg-histogram">
         <h3>점수 분포</h3>
         <div className={`kgr-hist kgr-cuts-colors${grades.length > 5 ? " is-9" : ""}`} role="img" aria-label={`점수 분포: ${bins.map(bin => `${formatScore(bin.k * maxScore / 10, 0)}점대 ${bin.n}명`).join(", ")}`}>
@@ -3323,6 +3323,28 @@ const WrittenTable = React.memo(function WrittenTable({ rangeWarnings, onName, r
 });
 
 const gradeAnalyzerCss = `
+/* PC 다크 모드의 결과 요약은 성적표와 별도의 목록·정의 목록으로 구성된다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer .kgr-side {
+    & :is(.kgr-box h3 small,.kgr-fhint,.kgr-stats dt,.kgr-stats dd small,.gd,.cnt small,.cnt em,
+        .kgr-hist em,.kgr-hist-ax,.kgr-band-stats dt,.kgr-band-stats small,.kgr-band-fig figcaption,
+        .kgr-band-axis,.kgr-band-ach span,.kgr-band-ach small,.kgr-strip-h,.kgr-strip small,.kgr-fold,.kgr-unfold) {font-size:14px!important}
+    & .kgr-box h3 {font-size:16px!important;flex-wrap:wrap}
+    & .kgr-cuts button {grid-template-columns:26px 64px minmax(0,1fr) max-content!important}
+    & .kgr-cuts .cnt {min-width:72px}
+  }
+  /* 요약을 접어도 소수 인원인 '미도달'의 글자가 잘리지 않도록 한다. */
+  html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer .kgr.is-folded {
+    container:grade-band / inline-size;
+    & .kgr-band-ach span:not(:empty) {min-width:max-content;white-space:nowrap}
+    @container grade-band (max-width:1200px) {
+      & >.kgr-side {grid-template-columns:auto minmax(0,1fr) minmax(150px,1fr) auto;grid-template-areas:"st st hi un" "ac ac ac ac" "sh sc sc sc"}
+      & .kgr-band-fig.is-ach {display:flex;align-items:center;padding-left:0;border:none;gap:14px}
+      & .kgr-band-fig.is-ach .kgr-band-ach {flex:1;margin:0}
+    }
+  }
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer .tg-detail-summary dd small {font-size:14px}
+}
 .tg-guide-row{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin:12px 0 10px;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#4e5968)}.tg-guide-link[aria-expanded="true"]{text-decoration-thickness:2px}
 .tg-guide-link{padding:0;border:0;background:transparent;color:#c2410c;font:inherit;font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .tg-guide{display:grid;gap:14px;margin:0 0 14px;padding:16px 18px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
