@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { WORK_YEAR as year } from "../src/yearScope.js";
 import { studentDraft, studentEditPatch } from "../src/teacherScoreEntry.js";
 import { mergeScoreEdits } from "../src/gradeWorkspaceMerge.js";
-import { gradeStudentIndex, gradeNameSummary, hasGradeRoster, gradeOverrideIds, gradeNameValue, addGradeName } from "../src/gradeStudentNames.js";
+import { gradeStudentIndex, gradeNameHints, gradeNameSummary, hasGradeRoster, gradeOverrideIds, gradeNameValue, addGradeName } from "../src/gradeStudentNames.js";
 
 const term = { year, grade:2, semester:2, subject:"기하" };
 const exam = students => ({...term, students});
@@ -118,4 +118,60 @@ test("동시 이름 입력은 교사 확인을 거치고 점수 입력은 별개
   assert.deepEqual(gradeOverrideIds(both.merged),["20101"]);
   assert.equal(both.merged[20101].name,"예시 가");
   assert.equal(both.merged[20101].writtenScores.a,0);
+});
+
+const other = { ...term, subject:"대수", id:"other", written:[{ students: part }],
+  studentOverrides:addGradeName({}, "20101", "예시 가", "가상") };
+const fill = (shared, drafts = [], options = {}) => run({
+  written:[exam(part)], hints:gradeNameHints({ grade:2, shared, drafts }), ...options,
+});
+
+test("다른 과목에서 직접 입력한 이름은 성적표와 관리자 집계에만 표시하고 다시 저장하지 않는다", () => {
+  const shared = { other, geo:{ ...term, written:[exam(part)] } };
+  const original = structuredClone(shared);
+  const result = fill(shared);
+  assert.deepEqual([result.missing,result.total,result.index[20101].name,result.index[20101].nameFrom], [1,2,"예시 가","대수"]);
+  const student = studentDraft("20101", {}, {}, result.index[20101]);
+  const edit = studentEditPatch(student, {...student, writtenScores:{w:71}}, student);
+  assert.equal(Object.hasOwn(edit.value,"name"), false);
+  assert.equal(fill({}, [], {studentOverrides:{20101:edit.value}}).index[20101].name, "");
+  assert.deepEqual(gradeNameSummary(shared,"2","sem2").map(s=>[s.total,s.missing]), [[2,1],[2,1]]);
+  assert.deepEqual(shared,original);
+});
+
+test("같은 학년도 다른 학기 이름은 보완해도 학년·학년도·반·번호가 모호하거나 원본이 삭제되면 제외한다", () => {
+  assert.equal(fill({other:{...other,semester:1}}).index[20101].name,"예시 가");
+  for (const change of [
+    {year:undefined}, {year:year-1}, {grade:1}, {semester:3}, {subject:"기하"},
+    {written:[{students:part, year:year-1}]}, {written:[]}, {written:[{students:{20101:{number:2}}}]},
+    ...[{sid:"20102"},{classNumber:2},{entryYear:year},{enrollmentStatus:"transferred"},{name:"이름 미연결"}]
+      .map(fields => ({studentOverrides:{20101:{...other.studentOverrides[20101], ...fields}}})),
+  ]) assert.equal(fill({other:{...other,...change}}).index[20101].name, "");
+  assert.equal(fill({other},[],{year:year+1,written:[{students:part}]}).index[20101].name,"");
+  assert.equal(fill({other},[],{written:[exam({20102:{}})]}).index[20101],undefined);
+  assert.equal(fill({other},[],{written:[exam({20101:{classNumber:2}})]}).index[20101].name,"");
+});
+
+test("현재 과목과 명단의 이름이 우선하며 다른 과목의 입력이 엇갈리면 추정하지 않는다", () => {
+  const explicit = {20101:{name:"이번 과목"}};
+  for (const options of [{studentOverrides:explicit},{roster:explicit},{written:[exam(explicit)]}]) {
+    const {index} = fill({other}, [], options);
+    assert.equal(index[20101].name,"이번 과목");
+    assert.equal(index[20101].nameFrom,undefined);
+  }
+  assert.equal(fill({other},[],{roster:names,written:[exam(explicit)]}).index[20101].name,"");
+  const conflict = {...other,subject:"미적분Ⅰ",studentOverrides:explicit};
+  for (const shared of [{other,conflict}, {conflict,other}]) assert.equal(fill(shared).index[20101].name,"");
+  assert.equal(fill({other, same:{...other,subject:"미적분Ⅰ"}}).index[20101].name,"예시 가");
+});
+
+test("본인 임시본과 공동본을 중복 집계하지 않고 이미 지워진 입력이나 동시 수정 충돌은 제외한다", () => {
+  const empty = {...other,studentOverrides:{}};
+  const pending = {...other,dirty:true,scoreBase:{}};
+  assert.equal(fill({},[other]).index[20101].name,"예시 가");
+  assert.equal(fill({other:empty},[pending]).index[20101].name,"예시 가");
+  assert.equal(fill({other:empty},[{...other,dirty:false}]).index[20101].name,"");
+  assert.equal(fill({},[{...other,syncedAt:"과거"}]).index[20101].name,"");
+  assert.equal(fill({other},[{...empty,dirty:true,scoreBase:other.studentOverrides}]).index[20101].name,"");
+  assert.equal(fill({other},[{...pending,studentOverrides:{20101:{name:"새 이름"}}}]).index[20101].name,"");
 });

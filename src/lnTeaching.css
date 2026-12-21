@@ -581,12 +581,19 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
         & .so-marker:before {display:none}
         & .so-bin b {font-size:12px}
       }
-      & .so-ach {grid-column:1/-1;display:flex;align-items:center;gap:16px;border-top:1px solid #cbd7df;padding-top:8px}
-      & .so-ach small {font-weight:540;color:#476075}
-      & .so-ach div {display:flex;align-items:center;gap:7px;flex:1;font-size:13px;white-space:nowrap}
-      & .so-ach span {background:#e2edeb;border-radius:3px;height:9px;flex:auto}
-      & .so-ach i {display:block;background:#14816a;height:100%;border-radius:3px}
-      & .so-ach b {font-size:14px}
+      & .so-ach {
+        grid-column:1/-1;display:flex;align-items:center;gap:16px;border-top:1px solid #cbd7df;padding-top:8px;
+        & strong {display:flex;gap:6px;align-items:baseline;white-space:nowrap}
+        & small, & p {font-size:13px;font-weight:540;color:#476075;margin:0}
+        & small+small {margin-left:auto}
+        & div {display:flex;align-items:center;gap:6px;flex:1;font-size:13px;color:#435d70;white-space:nowrap}
+        & span {background:#e2edeb;border-radius:3px;height:5px;flex:auto}
+        & i {display:block;background:#14816a;height:100%;border-radius:3px}
+        & b {font-size:14px;color:#162d41}
+        & em {font-style:normal;font-weight:740;color:#006453}
+        & [data-fail] :is(b,em) {color:#a13023}
+        & [data-fail] i {background:#bf4839}
+      }
       &[data-folded] {grid-template-columns:1fr}
     }
     @container tg-result (min-width:800px) {
@@ -603,7 +610,8 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .tg-summary .so-stat {padding-inline:8px}
       & .tg-summary .so-stat .so-heading span {display:none}
       & .tg-summary .so-distribution {padding-left:8px}
-      & .tg-summary .so-ach {gap:9px}
+      & .tg-summary .so-ach {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}
+      & .tg-summary .so-ach :is(strong,p) {grid-column:1/-1}
       & .tg-summary .so-heading {gap:4px}
       & .tg-summary .so-mean::before {width:10px}
     }
@@ -615,8 +623,6 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     @container tg-result (max-width:715px) {
       & .tg-summary:not([data-folded]) {grid-template-columns:1fr 1fr}
       & .tg-summary .so-distribution {grid-column:1/-1;border-left:none;padding:0}
-      & .tg-summary .so-ach {display:grid;grid-template-columns:1fr 1fr 1fr}
-      & .tg-summary .so-ach strong {grid-column:1/-1}
     }
     @container tg-result (max-width:470px) {
       & .tg-summary.tg-summary:not([data-folded]) {grid-template-columns:1fr}
