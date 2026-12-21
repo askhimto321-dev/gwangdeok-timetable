@@ -36,10 +36,10 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) {
     & :is(.kdn-seg,.kdn-view-switch,.kdn-cc-seg,.kdn-csb-seg,.kdn-viewprefs .seg,.kdn-cbar-quick .seg,
       .kdn-grade-pick,.kdn-conn-seg,.v7-seg,.cg-seg,.mk-seg,.kdrp-switch:not(.kdrp-rounds),.fc-seg,
       .kse-seg,.kpd-scope,.kcf-seg,.kcs-seg,.kvc-order,.kvc-grade,.kap-seg,.staff-switch,
-      .krw-refl-seg,.krw-gdseg,.kdp-views,.admission-grade-system-toggle,.admission-favorite-mode,
-      .ls-seg,.ls-sortseg,.so-distribution .so-heading [role=group],.tg-choice) {
+      .krw-refl-seg,.krw-gdseg,.krw-chk-view,.kdp-views,.admission-grade-system-toggle,.admission-favorite-mode,
+      .ls-seg,.ls-sortseg,.ls-view,.ls-stabs,.kpa-seg,.so-distribution .so-heading [role=group],.tg-choice) {
       --choice-fill:var(--choice-key);
-      &:is(.cg-seg,.mk-seg,.kdrp-switch,.kpd-scope,.kdn-conn-seg,.kdn-csb-seg,.admission-grade-system-toggle,.admission-favorite-mode) {
+      &:is(.cg-seg,.mk-seg,.kdrp-switch,.kpd-scope,.kdn-conn-seg,.kdn-csb-seg,.admission-grade-system-toggle,.admission-favorite-mode,.krw-chk-view,.ls-view) {
         --choice-fill:var(--choice-report);
       }
       background:var(--choice-bed)!important;
@@ -63,9 +63,56 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) {
         &:focus-visible {outline:2px solid currentColor!important;outline-offset:-4px!important}
       }
     }
-    /* 기록의 접기/펴기는 선택지와 구별한다. 펼친 도구에는 약한 바탕과 한쪽 표시만 남긴다. */
+    /* 단독 조건은 옅게, 집계 기준은 진하게 표시한다. 합격 구간·평가별 의미색은 유지한다. */
+    & :is(.admission-filter-chip,.admission-range-button,.admission-method-head,.kdn-case-strip button,.kdn-uni-sort button)[aria-pressed] {
+      font-variant-numeric:tabular-nums;
+      border-radius:7px!important;
+      transform:none!important;
+      &:enabled:hover {border-color:var(--choice-report)!important}
+      &[aria-pressed=true] {
+        background:var(--choice-report)!important;color:var(--choice-on)!important;
+        border-color:var(--choice-report)!important;box-shadow:inset 0 -2px rgb(0 0 0 / .17)!important;
+      }
+      &:focus-visible {outline:2px solid currentColor!important;outline-offset:-4px!important}
+    }
+    & .admission-case-ui :is(.admission-method-head,.admission-method-detail)[aria-pressed] {
+      & > small {font-size:12px!important;font-variant-numeric:tabular-nums;color:inherit!important;background:none!important}
+      &:not([aria-pressed=true]) {background:var(--choice-bed)!important;color:var(--choice-ink)!important}
+      &.admission-method-detail {
+        font-size:13px!important;min-height:32px;
+        &[aria-pressed=true] {
+          background:var(--choice-active)!important;color:var(--choice-accent)!important;
+          border-color:currentColor!important;
+        }
+      }
+    }
+    & .admission-case-ui {
+      & :is(.kdn-cbar-open,.kdn-case-close)[aria-expanded] {
+        &[aria-expanded=false] {color:var(--choice-ink)!important;background:var(--choice-bed)!important}
+        border:1px solid var(--choice-line)!important;border-radius:7px!important;
+        &:hover {border-color:var(--choice-accent)!important}
+      }
+      /* 자료가 없는 항목은 상위 카드와 버튼의 투명도가 겹치지 않게 한다. */
+      & .admission-method-card.is-empty {opacity:1}
+      & .admission-method-head:disabled, & .kdn-cbar-quick .band:disabled {
+        opacity:1!important;cursor:not-allowed;
+        color:var(--choice-ink)!important;background:transparent!important;
+        border:1px dashed var(--choice-line)!important;
+      }
+    }
+    & .krw .krw-opts .krw-check[aria-pressed] {
+      background:var(--choice-bed)!important;color:var(--choice-ink)!important;
+      box-shadow:inset 0 0 0 1px var(--choice-line)!important;
+      &[aria-pressed=true] {
+        background:var(--choice-active)!important;color:var(--choice-accent)!important;
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 45%,transparent)!important;
+      }
+      &:hover {box-shadow:inset 0 0 0 1px currentColor!important}
+    }
+    /* 펼친 도구는 연한 바탕과 한쪽 표시로 선택지와 구별한다. */
     & :is(.krw-fold-toggle,.krw-source-toggle,.krw-summary-toggle,.krw-preview-toggle,
-      .krw-output-toggle,.kvc-btn,.krw-collapse-nav)[aria-expanded=true] {
+      .krw-output-toggle,.kvc-btn,.krw-collapse-nav,.kpa-progress-toggle,.tg-guide-link,
+      .ls-closebtn,.kap-files-toggle,.vp-toggle,.vp-switch-toggle,.vp-review-toggle,.kdn-case-close)[aria-expanded=true] {
       background:var(--choice-active)!important;color:var(--choice-accent)!important;
       box-shadow:inset 3px 0 var(--choice-accent)!important;
     }
@@ -76,15 +123,38 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) {
     & details>summary {cursor:pointer}
     & details>summary::marker {color:var(--choice-accent)}
     & details[open]>summary::marker {color:var(--choice-report)}
+    /* 같은 크기의 스위치와 상태 문구. 손잡이 색은 어두운 화면에서 함께 반전한다. */
+    & .ls .ls-settings .ls-toggle {
+      color:var(--choice-ink);
+      & > strong[aria-hidden] {flex:none;min-width:1em;font-size:13px;font-weight:760}
+      & > input:checked ~ strong {color:var(--choice-accent)}
+      &:has(input:disabled) {cursor:not-allowed}
+      @media (forced-colors:none) {
+        & input[role=switch] {
+          background:var(--choice-off);border-color:var(--choice-off);
+          &::before {background:var(--choice-on)}
+          &:checked {background:var(--choice-key);border-color:var(--choice-key)}
+          &:disabled {cursor:not-allowed}
+        }
+      }
+    }
     & .teacher-grade-analyzer {
+      /* 좁은 점수 가정 열에서는 스위치 아래의 두 작업이 나란히 유지되게 한다. */
+      & .kdn-fc2 .fc-as > footer:has(> .fc-sw) > button:not(.fc-sw) {
+        flex:1 0 auto;justify-content:center;
+      }
       & .kdn-fc2 .fc-as footer button.fc-sw {
+        flex:1 0 100%;justify-content:flex-start;
         padding-inline:7px!important;min-height:34px;gap:8px;box-shadow:none!important;
         color:var(--choice-ink)!important;background:var(--choice-bed)!important;
-        & i {background:var(--choice-off)!important;flex:none}
-        & span {font-weight:760}
+        & i {
+          background:var(--choice-off)!important;flex:none;width:38px;height:22px;
+          &::after {background:var(--choice-on);left:3px;top:3px}
+        }
+        & span {font-weight:760;min-width:1em;margin-left:auto}
         &[aria-checked=true] {color:var(--choice-virtual)!important;border-color:currentColor!important}
         &[aria-checked=true] i {background:var(--choice-virtual)!important}
-        &[aria-checked=true] i::after {background:var(--choice-on)!important}
+        &[aria-checked=true] i::after {transform:translateX(16px)}
       }
       & .kdn-cc-opt .kdn-cc-seg button::before, & .fc-seg button::before {display:none}
       & .kdg-gtabs button[aria-pressed=true] {box-shadow:inset 0 -3px currentColor!important}
