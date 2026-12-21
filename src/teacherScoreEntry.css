@@ -249,3 +249,16 @@
   .tg-score-review button[aria-pressed=true], .tg-score-review > button:not(:disabled) { background:#005549; color:#fff; font-weight:700; }
   .tg-score-review > button:disabled { opacity:.65; }
 }
+
+@media screen {
+  .teacher-grade-analyzer .tg-name-check {
+    display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:10px 14px;
+    background:var(--flow-pale,#fff3de);color:var(--flow-warn,#754106);
+    margin-block:8px;border-radius:10px;font-size:14px;line-height:1.5;
+  }
+  .teacher-grade-analyzer .tg-name-check button {
+    display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:6px 10px;
+    background:transparent;border:1px solid currentColor;border-radius:7px;color:inherit;font:inherit;cursor:pointer;
+  }
+}
+@media print { .tg-name-check {display:none} }

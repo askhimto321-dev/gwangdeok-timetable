@@ -48,7 +48,8 @@ export function studentEditPatch(opened, edited, latest, stored = {}) {
   };
   for (const [key, title] of [["name", "성명"], ["classNumber", "반"], ["number", "번호"]]) {
     const read = d => key === "name" ? String(d[key] || "").trim() : mark(d[key]);
-    if (!(key in stored)) value[key] = read(latest);
+    // 명단으로 보완한 이름은 점수만 수정할 때 수기 입력으로 고정하지 않는다.
+    if (key !== "name" && !(key in stored)) value[key] = read(latest);
     put(title, read(opened), read(edited), read(latest), () => { value[key] = read(edited); });
   }
   put("학적", enrollment(opened), enrollment(edited), enrollment(latest), () => {

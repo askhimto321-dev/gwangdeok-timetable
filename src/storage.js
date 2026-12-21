@@ -410,16 +410,17 @@ export function watchStorage(key, fallback, onData, onError = () => {}) {
 }
 
 export async function readStorage(key, fallback, options = {}) {
+  // 표시용 재조회는 편집 화면의 첫 로드 실패에 따른 저장 차단을 해제하지 않는다.
   key = schoolStorageKey(key);
   const started = typeof performance !== "undefined" ? performance.now() : 0;
   await ensureStorageIdentity(); // 보안 규칙: 로그인(익명 또는 계정)한 화면만 자료를 읽고 씁니다
   try {
     for (let attempt = 1; ; attempt += 1) {
       const data = await readManifest(key);
-      if (!data) { failedReadKeys.delete(key); return fallback; }
+      if (!data) { if (!options.displayOnly) failedReadKeys.delete(key); return fallback; }
       try {
         const value = await readStoredJson(key, data);
-        failedReadKeys.delete(key);
+        if (!options.displayOnly) failedReadKeys.delete(key);
         noteLoad(key, started, data);
         return value;
       } catch (error) {
@@ -429,7 +430,7 @@ export async function readStorage(key, fallback, options = {}) {
     }
   } catch (error) {
     console.error("storage read failed", key, error);
-    failedReadKeys.add(key);
+    if (!options.displayOnly) failedReadKeys.add(key);
     if (options.throwOnError) throw error;
     return fallback;
   }
