@@ -10,9 +10,11 @@
       text-decoration:underline;text-decoration-color:#9ebac6;text-underline-offset:3px;
       border:0;background:none;padding:1px 0;cursor:pointer;overflow-wrap:anywhere;
     }
-    & .tg-student-link:is(:hover,:focus-visible) {color:#004f43;text-decoration-color:currentColor}
+    & .student-name-cell:hover .tg-student-link, & .tg-student-link:focus {
+      color:#004f43;text-decoration:none;outline:1px solid #08765f;outline-offset:3px;border-radius:2px;
+    }
     & .teacher-grade-result-table tr:has(.tg-student-link:focus) > td {box-shadow:inset 0 0 0 80px rgb(11 154 114 / 10%)}
-    & .tg-student-link:focus {outline:2px solid #08765f;outline-offset:2px;border-radius:2px}
+    & .tg-student-link:focus {outline-width:2px}
     & .kgl .kdn-gr-detail-head {flex-wrap:wrap;gap:8px;padding:12px 14px}
     & .kgl .kdn-gr-detail-head button {min-height:34px;padding:4px 10px;white-space:nowrap}
     & .kgl .kdn-gr-detail-head .tg-return-sheet {color:#16485d;border:1px solid #afc5cf;border-radius:7px;cursor:pointer}

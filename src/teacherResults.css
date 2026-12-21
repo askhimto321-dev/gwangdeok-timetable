@@ -134,14 +134,25 @@
     }
   }
   html:root[data-kd-ui="dark"] body .kdn-app .teacher-grade-analyzer {
-    /* 그래파이트의 반투명 줄무늬 아래로 가로 스크롤 중인 숫자가 비치지 않도록 한다. */
-    & table.teacher-grade-result-table.is-written td.student-name-cell::before {
-      content:"";position:absolute;inset:0;z-index:-1;background:var(--kdn-surface);
+    /* 고정 이름 열이 표의 공유 경계선을 덮지 않도록 각 칸의 오른쪽·아래쪽에 한 번만 그린다. */
+    & .tg-table-scroll table.teacher-grade-result-table.is-written {
+      border-collapse:separate!important;border-spacing:0!important;
+      border-width:1px 0 0 1px!important;
+      & :is(th,td) {
+        border-width:0 1px 1px 0!important;
+        border-color:var(--kdn-control-line)!important;
+      }
+      /* 가로 스크롤 중에도 이름 뒤로 점수가 비치지 않게 행 색을 불투명하게 합성한다. */
+      & td.student-name-cell::before {
+        content:"";position:absolute;inset:0;z-index:-1;background:var(--kdn-surface);
+      }
+      & tr:nth-child(even):not(.is-excluded-student) td.student-name-cell::before {
+        background:color-mix(in srgb,white 5%,var(--kdn-surface));
+      }
+      & tr:not(.is-excluded-student):hover td.student-name-cell::before {
+        background:color-mix(in srgb,rgb(255 154 99) 8%,var(--kdn-surface));
+      }
     }
-    & table.teacher-grade-result-table.is-written tr:nth-child(even) td.student-name-cell::before {
-      background:color-mix(in srgb,white 5%,var(--kdn-surface));
-    }
-    & table.teacher-grade-result-table.is-written tr:hover td.student-name-cell::before {background:var(--kdn-accent-soft)}
     /* 분포도에서는 등급과 컷을 같은 범례로 묶고 평균선은 숫자 뒤로 보낸다. */
     & .kdn-gr-dist {padding:16px;gap:12px;font-variant-numeric:tabular-nums}
     & .tg-dist-title {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;color:var(--kdn-muted);font-size:14px}
