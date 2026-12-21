@@ -135,9 +135,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
 
   & .kho { --kho-acc: #006d59; --kho-acc-ink: #005044; --kho-soft: #e6f5ee; }
   & .kho .kho-head { background: white; border-left: 1px solid var(--rec-line); gap: 10px; }
-  & .kho .kho-tabs { padding: 0 5px; background: #eef4f7; gap: 0; }
-  & .kho .kho-tabs button { padding: 5px; gap: 6px; min-height: 44px; color: var(--rec-muted); }
-  & .kho .kho-tabs button.on { color: #005746; background: var(--rec-ice); border-radius: 10px 10px 0 0; }
   & .kdp .kdp-grid { gap: 2px; }
   & .kdp .kdp-grid .cell {
     border: 1px solid #d6e1e8; background: white; border-radius: 6px;
@@ -190,8 +187,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
     & :is(.krw-views,.kcf-parts,.kdp-views,.kvc-bar>.kvc-tabs) > button {
       flex: 1 0 auto; padding-inline: 7px; font-size: 13px; gap: 4px; justify-content: center;
     }
-    & .kho .kho-tabs button b { font-size: 14px; }
-    & .kho .kho-tabs button span { min-width: 20px; padding: 1px 4px; }
   }
 }
 
@@ -395,35 +390,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
   & .kho .kho-body { gap: 14px !important; }
   & .kho .kho-main { padding: 0; border: 0; }
   & .kho .kho-task { gap: 10px !important; }
-  & .kho .kho-body:has(.kho-schedule) { grid-template-columns: minmax(0,41%) minmax(0,1fr) !important; }
-  & .kho-v7-timeline {
-    grid-column: 1/-1; display: grid; grid-template-columns: auto repeat(12,minmax(0,1fr)); gap: 4px;
-    padding: 10px 14px; border-radius: 13px; background: #163746; color: white; align-items: center;
-  }
-  & .kho-v7-timeline strong { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px; margin-right: 14px; }
-  & .kho-v7-timeline small { grid-column: 1/-1; font-size: 12px; color: #b8d1d6; }
-  & .kho-v7-timeline button {
-    display: grid; align-content: end; justify-items: center; gap: 3px; min-height: 86px; font: inherit;
-    color: #e3eef2; font-weight: 700; font-size: 13px; background: transparent; border: none; border-radius: 9px; padding: 5px 0; cursor: pointer;
-  }
-  & .kho-v7-timeline button i { width: 50%; max-width: 32px; background: #7bb4bd; border-radius: 4px 4px 0 0; }
-  & .kho-v7-timeline button:hover { background: #2a535f; }
-  & .kho-v7-timeline button[aria-pressed=true] { background: #e2f8ea; color: #045042; }
-  & .kho-v7-timeline button[aria-pressed=true] i { background: #00886a; }
-  & .kho-schedule { background: white; border: 1px solid #cbd8df; border-radius: 13px; padding: 15px; max-height: max(340px,calc(100dvh - 270px)); overflow: auto; }
-  & .kho-schedule header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 17px; }
-  & .kho-schedule :is(small,p) { color: #526979; font-size: 13px; }
-  & .kho-schedule :is(button,.columns) {
-    display: grid; grid-template-columns: 22% minmax(0,1fr) 20%; background: white; border: 1px solid #cbd8df;
-    width: 100%; color: #152c42; text-align: center; font: inherit; font-weight: 650; font-size: 14px; padding: 0;
-  }
-  & .kho-schedule button { border-top: 0; cursor: pointer; }
-  & .kho-schedule button:hover { background: #f1f8f6; }
-  & .kho-schedule :is(button,.columns) span { padding: 9px 5px; align-content: center; overflow-wrap: anywhere; }
-  & .kho-schedule :is(button,.columns) span+span { border-left: 1px solid #cbd8df; }
-  & .kho-schedule :is(button,.columns) span:last-child { font-size: 12px; }
-  & .kho-schedule .columns { background: #edf2f7; color: #3f5972; font-size: 13px; }
-  & .kho-schedule button[aria-pressed=true] { background: #e2f4ef; color: #005648; box-shadow: inset 3px 0 #006d59; }
   & .kho .kho-head { padding: 12px 14px; gap: 6px; }
   & .kho .kho-head .kdhx, & .kdp .kdp-day .kdhx { box-shadow: none !important; border: 0; margin: 0; }
   & :is(.kho .kho-head,.kdp .kdp-day) .kdhx .hero {
@@ -434,12 +400,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
   & :is(.kho .kho-head,.kdp .kdp-day) .kdhx .hero .sub { color: #e1f1ee !important; font-size: 13px; }
   & :is(.kho .kho-head,.kdp .kdp-day) .kdhx .chip { color: #006752; background: #dff4ef; }
   & :is(.kho .kho-head,.kdp .kdp-day) .kdhx .ring, & .kho .kho-head .kdhx .body { display: none; }
-  & .kho .kho-month-filter { gap: 2px; flex-wrap: wrap; }
-  & .kho .kho-month-filter button { min-width: 30px; padding: 3px; }
-  & .kho .kho-brief .it { padding: 8px 10px; }
-  & .kho .kho-brief .it p { font-size: 14px; }
-  & .kho .kho-tabs button { min-height: 39px; }
-  & .kho .kho-tabs button b { font-size: 14px; }
   & .kdp { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
   & .kdp .kdp-head { display: contents; }
   & .kdp .kdp-head .t { grid-area: 1/1; }
@@ -477,7 +437,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
     & .krw .krw-head .krw-tabs button { padding-inline: 7px; }
     & .kdp .kdp-head .acts { grid-area: 2/1/3/-1; justify-self: start; }
     & .kdp .kdp-views { grid-area: 1/2/2/-1; }
-    & .kho-v7-timeline strong { margin: 0; font-size: 14px; }
   }
   @media(max-width:960px) {
     & .krw .krw-head.is-top { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
@@ -486,12 +445,6 @@ html[data-kd-theme="light-new"] body .kdn-app {
     & .krw .krw-split, & .krw .krw-split.has-side, & .krw .kvc-main, & .kdp .kdp-main { grid-template-columns: minmax(0,1fr); }
     & .krw .krw-list { position: static; max-height: 205px; grid-template-columns: minmax(0,1fr); }
     & .krw .krw-side { position: static; max-height: none; }
-    & .kho .kho-body:has(.kho-schedule) { grid-template-columns: minmax(0,1fr) !important; }
-    & .kho-body.has-sel :is(.kho-v7-timeline,.kho-schedule) { display: none; }
-    & .kho .kho-v7-timeline { grid-template-columns: repeat(6,minmax(0,1fr)); padding: 8px; }
-    & .kho-v7-timeline strong { grid-column: 1/-1; display: flex; gap: 8px; }
-    & .kho-v7-timeline button { min-height: 70px; font-size: 12px; padding: 0; }
-    & .kho-schedule { max-height: none; padding: 9px; }
     & .kdp .kdp-grid .cell { min-height: 49px; }
     & .kdp .kdp-head .acts { flex-wrap: wrap; width: 100%; }
     & .kdp .kdp-stats div { border: 0; }

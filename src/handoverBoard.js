@@ -1,0 +1,77 @@
+import { doneNow, monthRank, SCHOOL_MONTHS, taskStoreKey } from "./handover.js";
+
+const searchText = value => String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+const matchesRole = (role, q) => searchText(role.title).includes(q) || searchText(role.ownerName).includes(q);
+const matchesDuty = (duty, q) => searchText(duty.text).includes(q) || duty.editors?.some(e => searchText(e.name).includes(q));
+
+export function filterRoles(roles, myId, mineOnly, query = "") {
+  if (mineOnly && !myId) return [];
+  const q = searchText(query);
+  return roles.flatMap(role => {
+    const matchAll = !q || matchesRole(role, q);
+    // 공동 편집자로 지정된 업무만 가져오고, 같은 담당의 다른 업무는 제외한다.
+    const duties = role.duties.filter(duty =>
+      (!mineOnly || role.ownerId === myId || duty.editors?.some(e => e.id === myId)) &&
+      (matchAll || matchesDuty(duty, q)));
+    return duties.length || (!mineOnly && matchAll) ? [{ ...role, duties }] : [];
+  });
+}
+
+export function boardUnits(roles, active) {
+  const groups = new Map();
+  for (const role of roles) {
+    for (const duty of role.duties) {
+      const key = taskStoreKey(duty);
+      const member = { duty, role };
+      if (!groups.has(key)) groups.set(key, { key, ...member, members: [] });
+      const unit = groups.get(key);
+      unit.members.push(member);
+      if (duty.id === active) Object.assign(unit, member);
+    }
+  }
+  return [...groups.values()];
+}
+
+export function boardCounts(units, tasks) {
+  const counts = Object.fromEntries([0, ...SCHOOL_MONTHS].map(m => [m, 0]));
+  counts[-1] = units.length;
+  for (const { key } of units) {
+    const months = new Set(tasks?.get(key)?.steps.map(s => s.month || 0));
+    for (const m of months) if (m === 0 || SCHOOL_MONTHS.includes(m)) counts[m]++;
+  }
+  return counts;
+}
+
+// 시기는 자유롭게 적는 칸이므로 월초·중순·말은 정렬에만 사용하고 원문 그대로 표시한다.
+function stepOrder(step) {
+  const text = String(step.when || "").trim();
+  const day = Number(text.match(/(?:^|\D)(\d{1,2})\s*일/)?.[1] ||
+    text.match(/^(?:\d{4}[./-])?\d{1,2}[./-](\d{1,2})(?!\d)/)?.[1] ||
+    text.match(/^\d{1,2}$/)?.[0]);
+  const order = day >= 1 && day <= 31 ? day : /초|상순/.test(text) ? 1 :
+    /중순|중$/.test(text) ? 15 : /말|하순/.test(text) ? 31 : 99;
+  return monthRank(step.month) * 100 + order;
+}
+
+const statusOrder = { todo: 0, done: 1, written: 2, blank: 3, error: 4 };
+export function boardRows(units, tasks, month, query = "", status = "") {
+  const q = searchText(query);
+  const rows = [];
+  for (const unit of units) {
+    const task = tasks?.get(unit.key);
+    const steps = (task?.steps || []).filter(s => month === -1 || (s.month || 0) === month);
+    if (month !== -1 && !steps.length) continue;
+    if (q && !unit.members.some(({ role, duty }) => matchesRole(role, q) || matchesDuty(duty, q))
+      && !steps.some(s => searchText(s.title).includes(q))) continue;
+    steps.sort((a, b) => stepOrder(a) - stepOrder(b));
+    const pending = steps.filter(s => !doneNow(s));
+    const written = task && (task.files.length || task.links.length ||
+      [task.summary, task.must, task.changes].some(text => String(text || "").trim()));
+    const state = !task ? "error" : pending.length ? "todo" : steps.length ? "done" : written ? "written" : "blank";
+    if (status && status !== state) continue;
+    const next = pending[0] || steps.at(-1) || null;
+    rows.push({ ...unit, steps, done: steps.length - pending.length, status: state, next });
+  }
+  return rows.sort((a, b) => statusOrder[a.status] - statusOrder[b.status] ||
+    (a.next && b.next ? stepOrder(a.next) - stepOrder(b.next) : 0));
+}

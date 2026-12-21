@@ -917,11 +917,11 @@ function SettingsBody({ readOnly, book, meta, act, who, section, showToast, onDo
       <p className="ls-mini">이 반의 도장 칸(이름·단원·순서)과 채점 기준을 같은 과목 다른 반에도 똑같이 맞춰요. 그 반에 찍힌 도장·점수·수업 날짜는 그대로예요.</p>
       <div className="ls-adds">{siblings.map(x => <label key={x.id} className="ls-check"><input type="checkbox" checked={picked.includes(x.id)} onChange={e => setPicked(list => e.target.checked ? [...list, x.id] : list.filter(id => id !== x.id))} />{x.label.split(" · ")[0]}</label>)}</div>
       <button type="button" data-kdn-bare className="ls-primary ls-sm" disabled={!picked.length} onClick={() => { if (window.confirm(`${picked.length}개 반의 도장 칸 이름·순서와 채점 기준을 이 반과 같게 맞출까요? (찍힌 도장은 그대로)`)) onPushTemplate?.(picked); }}><Copy size={15} />선택한 반에 지금 맞추기</button>
-      <label className="ls-toggle"><input type="checkbox" role="switch" checked={syncOn} onChange={e => setSyncOn?.(e.target.checked)} /><span>도장 칸·채점 기준을 같은 과목의 다른 반에 자동 반영</span></label>
+      <label className="ls-toggle"><input type="checkbox" role="switch" checked={syncOn} onChange={e => setSyncOn?.(e.target.checked)} /><span>도장 칸·채점 기준을 같은 과목의 다른 반에 자동 반영</span><strong aria-hidden="true">{syncOn ? "켬" : "끔"}</strong></label>
     </section>}
     {stab === "score" && <section ref={scoreRef}><h4>채점 기준 <small>만점 {max}점</small></h4>
       <div className="ls-it is-stamp">
-        <div className="ls-it-top"><label className="ls-toggle"><input type="checkbox" role="switch" checked={!!cfg.enabled} onChange={e => setStamp({ enabled: e.target.checked })} /><span>도장 점수 반영</span></label><BlurInput className="ls-name" value={cfg.name || "도장판"} onCommit={value => setStamp({ name: value || "도장판" })} aria-label="도장 항목 이름" /></div>
+        <div className="ls-it-top"><label className="ls-toggle"><input type="checkbox" role="switch" checked={!!cfg.enabled} onChange={e => setStamp({ enabled: e.target.checked })} /><span>도장 점수 반영</span><strong aria-hidden="true">{cfg.enabled ? "켬" : "끔"}</strong></label><BlurInput className="ls-name" value={cfg.name || "도장판"} onCommit={value => setStamp({ name: value || "도장판" })} aria-label="도장 항목 이름" /></div>
         <div className="ls-it-row">
           <div className="ls-seg" role="group" aria-label="도장 점수 산출 방식">{[["ratio", "도장률 비례"], ["rate", "구간별"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={(cfg.mode === "ratio" ? "ratio" : "rate") === key} className={(cfg.mode === "ratio" ? "ratio" : "rate") === key ? "is-on" : ""} onClick={() => setStamp({ mode: key })}>{label}</button>)}</div>
           {cfg.mode === "ratio" && <label className="ls-line">만점<BlurInput className="ls-num" type="number" inputMode="decimal" min="0" step="0.5" value={cfg.max ?? 10} onCommit={value => setStamp({ max: Number(value) || 0 })} />점</label>}
@@ -930,7 +930,7 @@ function SettingsBody({ readOnly, book, meta, act, who, section, showToast, onDo
           : <table className="ls-bands"><thead><tr><th>도장률</th><th>점수</th></tr></thead><tbody>
             {cfg.bands.map((band, i) => <tr key={i}><td><BlurInput className="ls-num" type="number" inputMode="numeric" value={band.min} onCommit={value => setBand(i, { min: Number(value) || 0 })} />% 이상</td><td><BlurInput className="ls-num" type="number" inputMode="decimal" step="0.5" value={band.score} onCommit={value => setBand(i, { score: Number(value) || 0 })} />점</td></tr>)}
             <tr><td>그 밖</td><td><BlurInput className="ls-num" type="number" inputMode="decimal" step="0.5" value={cfg.floor} onCommit={value => setStamp({ floor: Number(value) || 0 })} />점</td></tr></tbody></table>}
-        <label className="ls-toggle"><input type="checkbox" role="switch" checked={!!cfg.excludeAbsent} onChange={e => setStamp({ excludeAbsent: e.target.checked })} /><span>도장률 계산에서 결석 차시 제외</span></label>
+        <label className="ls-toggle"><input type="checkbox" role="switch" checked={!!cfg.excludeAbsent} onChange={e => setStamp({ excludeAbsent: e.target.checked })} /><span>도장률 계산에서 결석 차시 제외</span><strong aria-hidden="true">{cfg.excludeAbsent ? "켬" : "끔"}</strong></label>
       </div>
       {items.map(it => <div key={it.id} className="ls-it">
         <div className="ls-it-top"><BlurInput className="ls-name" value={it.name} onCommit={value => setItem(it.id, { name: value || "항목" })} aria-label="항목 이름" /><button type="button" data-kdn-bare className="ls-x" onClick={() => removeItem(it)} aria-label="항목 지우기"><Trash2 size={15} /></button></div>
