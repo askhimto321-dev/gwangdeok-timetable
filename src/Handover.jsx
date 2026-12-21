@@ -48,6 +48,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const [attempt,retry]=React.useReducer(n=>n+1,0);
   const detail = React.useRef(null);
   const listId = React.useId();
+  const listToggle = React.useRef(null);
   const [listFolded, setListFolded] = React.useState(false);
   const [selection, reselect] = React.useReducer(n => n + 1, 0);
   const [deptId, setDeptId] = React.useState("");
@@ -146,6 +147,17 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   // 목록을 숨길 때 컴포넌트를 유지해 검색어·선택한 달·스크롤 위치가 바뀌지 않게 한다.
   const canFold = !!found || !monthly;
   const folded = canFold && listFolded;
+  const toggleLabel = folded ? "업무 목록 펼치기" : "업무 목록 접기";
+  const listButton = <button type="button" className="ho-pane-toggle" data-kdn-bare ref={listToggle}
+    aria-label={toggleLabel} title={toggleLabel} aria-expanded={!folded} aria-controls={listId} disabled={!canFold}
+    onClick={() => {
+      setListFolded(v => !v);
+      // 버튼이 접힌 목록 바깥으로 옮겨져도 같은 키로 바로 다시 열 수 있게 한다.
+      requestAnimationFrame(() => listToggle.current?.focus({ preventScroll: true }));
+    }}>
+    {folded ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={16} />}
+    <span>{folded ? "목록 펼치기" : "접기"}</span>
+  </button>;
   const closeDetail = () => {
     setListFolded(false);
     setDutyId("");
@@ -158,13 +170,6 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   return <div className="kho ho-work"><style>{CSS}</style>
     <header className="kho-top">
       <h1>업무 인수인계</h1>
-      <button type="button" className="ho-pane-toggle" data-kdn-bare
-        aria-expanded={!folded} aria-controls={listId} disabled={!canFold}
-        title={folded ? "업무 목록 펼치기" : "업무 목록을 접고 넓게 보기"}
-        onClick={() => setListFolded(v => !v)}>
-        {folded ? <PanelLeftOpen size={17}/> : <PanelLeftClose size={17}/>}
-        <span>목록 {folded ? "펼치기" : "접기"}</span>
-      </button>
       <select aria-label="부서 선택" className="ho-dept" disabled={!dept} value={mineOnly && allDepts ? "" : dept?.id || ""}
         onChange={e => { resetView(); setAllDepts(!e.target.value); if (e.target.value) setDeptId(e.target.value); }}>
         {mineOnly && <option value="">전체 부서</option>}
@@ -182,12 +187,14 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       </div>
     </header>
     <div data-wide={folded || undefined} className={`kho-body${found ? " has-sel" : ""}${manage ? " ho-manage" : ""}`}>
-      {monthly ? <MonthBoard listId={listId} key={dept?.id} roles={roles} active={dutyId} meta={data.meta} onOpen={open} /> :
+      {monthly ? <MonthBoard listId={listId} listButton={!folded && listButton} key={dept?.id} roles={roles} active={dutyId} meta={data.meta} onOpen={open} /> :
       <aside id={listId} aria-label="담당자별 업무 목록" className={`kho-list${q ? " ho-searching" : ""}`}>
         <div className="tools">
           <label className="srch"><Search size={15} /><input type="search" value={query} onChange={e => { setQuery(e.target.value); setDutyId(""); }} placeholder="업무·담당자 검색" aria-label="업무·담당자 검색" /></label>
         {manage && (deptDraft === null ? <button type="button" data-kdn-bare className="add" onClick={() => setDeptDraft("")}><Plus size={13} /> 부서</button>
-          : <span className="dept-new"><input aria-label="새 부서 이름" autoFocus value={deptDraft} placeholder="부서 이름(예: 교무부)" onChange={e => setDeptDraft(e.target.value)} onKeyDown={onEnter(() => addDept(deptDraft))} /><button type="button" data-kdn-bare className="kho-pri" disabled={!deptDraft.trim()} onClick={() => addDept(deptDraft)}>추가</button><button type="button" data-kdn-bare className="kho-ghost" onClick={() => setDeptDraft(null)}>취소</button></span>)}</div>
+          : <span className="dept-new"><input aria-label="새 부서 이름" autoFocus value={deptDraft} placeholder="부서 이름(예: 교무부)" onChange={e => setDeptDraft(e.target.value)} onKeyDown={onEnter(() => addDept(deptDraft))} /><button type="button" data-kdn-bare className="kho-pri" disabled={!deptDraft.trim()} onClick={() => addDept(deptDraft)}>추가</button><button type="button" data-kdn-bare className="kho-ghost" onClick={() => setDeptDraft(null)}>취소</button></span>)}
+          {!folded && listButton}
+        </div>
         {manage && <p className="mng-hint">이름 변경과 업무 이동은 자동 저장됩니다.</p>}
         {manage && dept && <div className="mng-dept"><span>부서 이름</span><input aria-label="부서 이름" key={dept.id} defaultValue={dept.name} onBlur={e => renameDept(e.target.value)} onKeyDown={onEnter(() => document.activeElement?.blur())} /><button type="button" data-kdn-bare onClick={removeDept}>부서 지우기</button></div>}
         {!manage && !q && visibleRoles.length > 0 && <div className="foldbar"><small>담당 {visibleRoles.length}개</small><button type="button" data-kdn-bare onClick={() => setAll(!allOpen)}>{allOpen ? "모두 접기" : "모두 펼치기"}</button></div>}
@@ -215,6 +222,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
         {manage && dept && <button type="button" data-kdn-bare className="add-role" onClick={addRole}><Plus size={14} /> 담당 추가</button>}
         {dept?.common && !manage && !mineOnly && <p className="common"><b>공동</b> {dept.common}</p>}
       </aside>}
+      {folded && listButton}
       <main className="kho-main" ref={detail}>
         {assignOpen && canManage ? <AssignPanel data={data} dept={dept} teachers={teachers} onMembers={(addIds, removeIds) => saveStructure(v => ({ ...v, depts: v.depts.map(d => d.id === dept.id ? { ...d, memberAdd: addIds, memberRemove: removeIds } : d) }))} onAssign={(roleId, t) => editRole(roleId, { ownerId: t ? String(t.id) : "", ownerName: t ? String(t.name) : "" })} onClose={() => { setListFolded(false); setAssignOpen(false); }} onOpen={showDuty} />
         : found ? <TaskPanel pendingEditors={pendingEditors} key={`${myId}-${found.duty.id}-${found.duty.group}`} onAddToPlanner={onAddToPlanner} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
@@ -682,7 +690,7 @@ function StepSheet({ groups, next, canEdit, editStep, whoLabel, onAddToPlanner, 
         {!!count && <span className="ho-material-count" aria-label={`자료 ${count}개`}><Paperclip size={14}/>{count}</span>}
       </>;
       return <React.Fragment key={step.id}>
-        <tr className="ho-step-line" data-next={step === next || undefined} data-done={done || undefined}>
+        <tr className="ho-step-line" data-open={open || undefined} data-next={step === next || undefined} data-done={done || undefined}>
           <td className="ho-time"><strong>{group.label}</strong>{step.when && <StepWhen step={step}/>}</td>
           <td><button type="button" data-kdn-bare className="ck" disabled={!canEdit} aria-label={`${title} 올해 완료`}
             aria-pressed={done} title={canEdit ? (done ? "올해 끝냄 취소" : "올해 끝냄") : (done ? "완료" : "미완료")}

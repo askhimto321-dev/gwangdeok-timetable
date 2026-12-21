@@ -53,6 +53,24 @@ test("월별 목록은 미완료 단계 중 가장 이른 날, 완료 업무는 
   assert.equal(tasks.get(units[0].key).steps[0].when, "말");
 });
 
+test("주차와 주간 범위는 시작 주 순으로 표시하며 예정일로 처리하지 않는다", () => {
+  const labels = ["말", "1주", "1~2주", "2주", "하순"];
+  const tasks = tasksFor([
+    { steps: labels.map(when => step(3, when)) },
+    { steps: [step(3, "하순")] },
+    { steps: [step(3, "2주~3주")] },
+    { steps: [step(3, "3월 1주차", true), step(3, "3주차")] },
+  ]);
+  const rows = boardRows(units, tasks, 3);
+  assert.deepEqual(ids(rows), ["c", "d", "e", "b"]);
+  assert.deepEqual(rows.map(r => r.next.when), ["1주", "2주~3주", "3주차", "하순"]);
+  assert.deepEqual(rows[0].steps.map(s => s.when), ["1주", "1~2주", "2주", "말", "하순"]);
+  assert.deepEqual(tasks.get(units[0].key).steps.map(s => s.when), labels);
+  for (const row of rows) for (const s of row.steps) {
+    assert.equal(stepTiming(s, new Date(2026, 2, 30)), "");
+  }
+});
+
 test("단계 제목은 해당 달에서만 검색하고 전년도 완료 표시는 올해 미완료로 계산한다", () => {
   const tasks = tasksFor([
     { steps: [{ ...step(1, "2일", true), doneYear: schoolYearOf() - 1, title: "장소 섭외" }, step(12, "1일", true)] },

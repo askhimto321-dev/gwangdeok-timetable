@@ -57,14 +57,19 @@ export function boardCounts(units, tasks) {
   return counts;
 }
 
-// 시기는 자유롭게 적는 칸이므로 월초·중순·말은 정렬에만 사용하고 원문 그대로 표시한다.
+// 주차와 기간은 시작 주 기준으로 목록의 순서만 정한다. 예정일·기한 판정에는 쓰지 않는다.
+function weekRank(text) {
+  const match = text.match(/^(?:\d{1,2}\s*월\s*)?([1-5])\s*(?:(?:주차?)?\s*[~～–-]\s*[1-5]\s*)?주차?$/);
+  return match ? 1 + (Number(match[1]) - 1) * 7 : 99;
+}
+
 function stepOrder(step) {
   const text = String(step.when || "").trim();
   const day = Number(text.match(/(?:^|\D)(\d{1,2})\s*일/)?.[1] ||
     text.match(/^(?:\d{4}[./-])?\d{1,2}[./-](\d{1,2})(?!\d)/)?.[1] ||
     text.match(/^\d{1,2}$/)?.[0]);
   const order = day >= 1 && day <= 31 ? day : /초|상순/.test(text) ? 1 :
-    /중순|중$/.test(text) ? 15 : /말|하순/.test(text) ? 31 : 99;
+    /중순|중$/.test(text) ? 15 : /말|하순/.test(text) ? 31 : weekRank(text);
   return monthRank(step.month) * 100 + order;
 }
 

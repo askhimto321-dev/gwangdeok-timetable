@@ -132,3 +132,22 @@
   }
   html:root[data-kd-contrast="high"] .kdn-app .kw-rail .kdr-group .kdr-item[aria-current]{outline:2px solid currentColor;outline-offset:-2px}
 }
+
+@media screen and (min-width:1024px) {
+  html:root body .kdn-app[data-kd-sec]:has(.kw-rail) .kw-rail .kw-title .kw-close-tasks {
+    width:32px;height:32px;margin-left:auto;display:inline-grid;place-items:center;
+    color:var(--desk-accent);border:0;border-radius:6px;background:var(--desk-active);
+    &:hover {color:var(--desk-on);background:var(--desk-accent)}
+    &:focus-visible {outline:2px solid var(--desk-link);outline-offset:1px}
+  }
+  html:root[data-kd-theme="light-new"] body .kdn-app[data-kd-sec]:has(.kw-rail) .kw-rail {
+    & .kw-modules button.kw-section[aria-current] {color:#073d35;background:#a3f2d8;font-weight:750}
+    & .kw-tasks .kdr-group {
+      & .kdr-h {color:var(--desk-link);font-weight:720;font-size:14px}
+      & .kdr-h::after {background:color-mix(in srgb,var(--desk-link) 30%,transparent)}
+      & .kdr-item:not([aria-current]) .kdr-ic {color:var(--desk-link)}
+      & .kdr-item[aria-current] {background:var(--desk-accent);color:var(--desk-on)}
+      & .kdr-item[aria-current] .kdr-ic {color:inherit}
+    }
+  }
+}

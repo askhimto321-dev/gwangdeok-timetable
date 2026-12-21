@@ -151,7 +151,12 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
     & .kho-step.edit .er .ops { margin-inline-start:auto; }
     & .kho-step.edit input.wh { width:76px; }
     & .kho-de { background:var(--soft); border-radius:5px; }
-    & .kho-list { padding:14px; align-content:start; }
+    & .kho-list {
+      padding:14px; align-content:start; grid-auto-rows:max-content; scrollbar-width:thin;
+      & .kho-role :is(button,input,textarea,select) {scroll-margin-top:65px}
+      &::-webkit-scrollbar {display:block;width:7px}
+      & .tools {position:sticky;top:-14px;z-index:3;background:var(--paper);padding-block:12px 8px;margin-block:-12px -8px}
+    }
     & .kho-list .tools, & .kho-list .srch { min-width:0; }
     & .kho-role { border:0; box-shadow:none; }
     & .kho-role > header { background:var(--soft); border-radius:5px; }
@@ -185,6 +190,9 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
 
 /* 인계 문서 넓게 읽기 · 목록은 숨겨도 같은 업무와 필터를 유지한다. */
 .ho-pane-toggle { display:none; }
+@media (max-width:960px) {
+  .ho-work .ho-period button.ho-pane-toggle {display:none!important}
+}
 html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
   --ho-late:#af322c;
   --ho-action:var(--desk-active,color-mix(in srgb,var(--accent) 11%,var(--paper)));
@@ -200,19 +208,31 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
 }
 @media screen and (min-width:961px) {
   html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
-    & button.ho-pane-toggle {
-      display:inline-flex; align-items:center; justify-content:center; gap:6px;
-      font:inherit; font-size:14px; font-weight:680; white-space:nowrap;
-      background:var(--paper); border:1px solid color-mix(in srgb,var(--accent) 48%,var(--paper));
-      color:var(--accent); padding:0 9px; min-height:34px; border-radius:7px;
+    & .ho-index {container:ho-list / inline-size}
+    & .ho-index > header { padding-inline:10px; }
+    @container ho-list (max-width:318px) {
+      & .ho-period-select > svg {display:none}
     }
-    & button.ho-pane-toggle:disabled { color:var(--quiet); border-color:var(--line); }
-    & button.ho-pane-toggle:enabled:hover { background:var(--ho-action); border-color:var(--accent); }
-    & button.ho-pane-toggle[aria-expanded=false] { background:var(--accent); color:var(--inverse); border-color:var(--accent); }
-    & button.ho-pane-toggle[aria-expanded=false]:hover { filter:brightness(1.08); }
-    & .kho-body[data-wide] { grid-template-columns:minmax(0,1fr)!important; }
+    & .ho-period { gap:3px; }
+    & .ho-period-select { gap:4px; }
+    & .ho-period-select select { font-size:15px; padding-inline:1px; }
+    & .ho-period button:not(.ho-pane-toggle) { min-width:28px; }
+    & button.ho-pane-toggle {
+      flex:none; display:inline-flex; align-items:center; justify-content:center; gap:5px;
+      font:inherit; font-size:14px; font-weight:680; white-space:nowrap;
+      background:var(--ho-action); border:1px solid color-mix(in srgb,var(--accent) 48%,var(--paper));
+      color:var(--accent); padding:0 7px; min-height:32px; border-radius:6px;
+    }
+    & button.ho-pane-toggle:disabled {color:var(--quiet);background:var(--soft);border-color:var(--line);opacity:1}
+    & button.ho-pane-toggle:enabled:hover {color:var(--inverse);background:var(--accent);border-color:var(--accent);text-decoration:none}
+    & .kho-body[data-wide] { grid-template-columns:40px minmax(0,1fr)!important; }
     & .kho-body[data-wide] > aside { display:none!important; }
-    & .kho-body[data-wide] > .kho-main { height:var(--hdesk-height); border-radius:11px; }
+    & .kho-body[data-wide] > button.ho-pane-toggle {
+      border:0; border-right:1px solid var(--line); border-radius:10px 0 0 10px;
+      flex-direction:column; justify-content:flex-start; gap:9px; padding-top:18px;
+      & span { writing-mode:vertical-rl; text-orientation:upright; letter-spacing:.07em; }
+    }
+    & .kho-body[data-wide] > .kho-main { height:var(--hdesk-height); border-radius:0 11px 11px 0; }
     & .kho-body[data-wide] .kho-task { padding-inline:clamp(22px,2vw,40px); }
     & .kho-body[data-wide] .ho-title h2 { font-size:24px; }
     & .kho-body[data-wide] .kho-step .bd .hl .tt { font-size:18px; }
@@ -374,13 +394,26 @@ html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work { --ho-late:#ffaaa0; 
       & .ho-material-count {display:inline-flex;gap:3px;align-items:center;font-size:14px;font-weight:620;color:var(--blue);margin-left:auto}
       & .ho-prior {font-size:13px;font-weight:550;color:var(--quiet)}
       & .ho-step-explanation td {
-        background:var(--soft);text-align:left;padding:12px 18px 12px clamp(18px,4%,52px);
+        background:var(--soft);padding:10px 18px 11px;
         font-size:16px;font-weight:500;
-        & .kho-detail {font-size:16px;line-height:1.6;color:var(--ink);max-width:80ch}
-        & .kho-detail .dn {padding:0;line-height:1.55;background:transparent;border:none;color:var(--quiet);font-size:15px}
+        /* 공통 표의 가운데 정렬에서 설명만 제외한다. 번호와 본문을 같은 기준선에 둔다. */
+        &, & .kho-detail, & .kho-detail :is(p,li,span), & .kho-chips {text-align:left!important}
+        & .kho-detail {font-size:16px;line-height:1.6;color:var(--ink);max-width:78ch}
+        & .kho-detail .dl li {grid-template-columns:16px minmax(0,1fr);gap:7px}
+        & .kho-detail .dl .mk {text-align:center!important;color:var(--blue);font-size:14px}
+        & .kho-detail .dn {
+          padding:0;line-height:1.55;background:transparent;border:none;color:var(--quiet);font-size:15px;
+          display:grid;grid-template-columns:16px minmax(0,1fr);gap:7px;overflow-wrap:anywhere;
+        }
+        & .kho-detail .dn svg {width:16px;height:16px;margin-top:3px}
         & .kho-detail + .kho-chips {margin-top:8px}
-        & .kho-chips {margin-bottom:0}
+        & .kho-chips {justify-content:flex-start;margin-bottom:0}
         & .kho-chips li {background:var(--paper);font-size:14px;max-width:100%}
+        & .kho-chips li :is(a,.open) {
+          height:auto;min-height:28px;padding-block:4px;font-size:14px;line-height:1.4;color:var(--blue);text-align:left;
+          & svg {flex:none}
+          & span {max-width:56ch;white-space:normal;overflow-wrap:anywhere}
+        }
       }
     }
     @media(max-width:1240px) {
@@ -393,6 +426,39 @@ html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work { --ho-late:#ffaaa0; 
         & .ho-check-col {width:46px}
         & .ho-step-line .ho-next {font-size:13px}
       }
+    }
+  }
+}
+
+@media screen and (min-width:961px) {
+  html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work .ho-step-explanation .kho-detail .dn {
+    margin-inline:-8px;padding:4px 7px;
+  }
+}
+
+/* 밝은 화면은 업무 보기와 문서 안의 탭을 구분한다. */
+@media screen and (min-width:961px) {
+  html:root[data-kd-theme="light-new"] body .kdn-app div.kho.ho-work {
+    & .ho-modes {border-radius:8px;background:var(--paper);gap:2px;box-shadow:0 0 0 1px var(--line)}
+    & .ho-modes button {color:var(--ink)}
+    & .ho-modes button[aria-pressed=true] {color:var(--inverse)!important;background:var(--accent)!important}
+    & .ho-modes button:not([aria-pressed=true]):hover {background:var(--ho-action);color:var(--accent)}
+    & .ho-index > header {background:color-mix(in srgb,var(--picked) 56%,var(--paper))}
+    & .ho-items .ho-item[aria-current=true], & .kho-role li button[aria-current=true] {
+      background:color-mix(in srgb,var(--blue) 15%,var(--paper));
+    }
+    & .ho-items .ho-item[aria-current=true] strong {color:color-mix(in srgb,var(--blue) 78%,var(--ink))}
+    & .kho-role:not(.folded) > header {background:var(--picked);color:var(--blue)}
+    & .kho-role.mine:not(.folded) > header {background:var(--ho-action);color:var(--accent)}
+    & .ho-sections button[aria-pressed=true] {background:var(--picked);color:var(--blue)}
+    & .ho-sections button[aria-pressed=true]::after {height:3px}
+    & .ho-sections button:not([aria-pressed=true]) {color:var(--ink)}
+    & .ho-sections button:not([aria-pressed=true]) small {color:var(--quiet)}
+    & .ho-sheet {
+      & .ho-step-line[data-open]:not([data-next]) > * {background:var(--picked)}
+      & .ho-step-line[data-open]:not([data-next]) .ho-reveal {color:var(--blue)}
+      & .ho-step-line[data-next] > * {background:color-mix(in srgb,var(--accent) 13%,var(--paper))}
+      & .ho-step-explanation .kho-detail .dn svg {color:var(--blue)}
     }
   }
 }

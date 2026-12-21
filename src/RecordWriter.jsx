@@ -1242,10 +1242,13 @@ function RosterEventCount({ total, remaining }) {
 }
 
 function RosterIssueCell({ check, ok, texts }) {
-  const summary = check && issueSummary(texts.flatMap(text => activeIssues(text, ok)));
-  const label = !check ? "기재요령 점검 꺼짐" : summary.total ? `점검 ${summary.total}건 · 기재 불가 ${summary.block} · 권장 ${summary.warn}` : "점검 사항 없음";
+  // 작성 여부와 기재요령 통과를 구별한다. 교과는 총합본, 학급은 영역마다 작성한 내용만 점검한다.
+  const written = check ? texts.filter(text => text.trim()) : [];
+  const summary = written.length ? issueSummary(written.flatMap(text => activeIssues(text, ok))) : null;
+  const label = !check ? "기재요령 점검 꺼짐" : !summary ? "미작성"
+    : summary.total ? `점검 ${summary.total}건 · 기재 불가 ${summary.block} · 권장 ${summary.warn}` : "작성한 내용 기재요령 점검 통과";
   return <span className="krw-issue-cell" title={label} role="img" aria-label={label}>
-    {check && <IssueDot summary={summary} />}
+    {summary && (summary.total ? <IssueDot summary={summary} /> : <Check size={17} strokeWidth={2.8} aria-hidden="true" />)}
   </span>;
 }
 

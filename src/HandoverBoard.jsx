@@ -39,7 +39,7 @@ function useBoardTasks(units, meta) {
   return [tasks, retry];
 }
 
-export default function MonthBoard({ listId, roles, active, meta, onOpen }) {
+export default function MonthBoard({ listId, listButton, roles, active, meta, onOpen }) {
   const units = boardUnits(roles, active);
   const [tasks, retry] = useBoardTasks(units, meta);
   const [month, setMonth] = React.useState(null);
@@ -90,7 +90,7 @@ export default function MonthBoard({ listId, roles, active, meta, onOpen }) {
             <select value={selected} disabled={!tasks} aria-label={schoolYearOf() + "학년도 업무 기간"}
               onChange={e => filter(Number(e.target.value), query, status)}>
               {months.map(m => <option key={m} value={m}>
-                {m === -1 ? "전체 기간" : m === 0 ? "시기 미정" : monthLabel(m)}{m === current ? " (이번 달)" : ""} · {counts[m] ?? 0}건
+                {m === -1 ? "전체 기간" : m === 0 ? "시기 미정" : monthLabel(m)}{m === current ? "(이번 달)" : ""} · {counts[m] ?? 0}건
               </option>)}
             </select>
           </label>
@@ -98,6 +98,7 @@ export default function MonthBoard({ listId, roles, active, meta, onOpen }) {
             onClick={() => filter(months[index - 1], query, status)}><ChevronLeft size={18}/></button>
           <button type="button" data-kdn-bare aria-label="다음 기간" title="다음 기간" disabled={!tasks || index + 1 >= months.length}
             onClick={() => filter(months[index + 1], query, status)}><ChevronRight size={18}/></button>
+          {listButton}
         </nav>
         <div className="ho-label">
           <label className="ho-search"><Search size={16}/><input type="search" value={query} disabled={!tasks}
