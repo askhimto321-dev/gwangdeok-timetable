@@ -7,7 +7,10 @@ import "./teacherScoreEntry.css";
 import "./teacherResults.css";
 import "./gradeRegistration.css";
 import "./gradeWorkbench.css";
-import { readGradeTerm, uploadTermIssue, selectResultRows, resultFileName } from "./gradeResultFiles.js";
+import { gradeStudentChecks } from "./gradeStudentChecks.js";
+import GradeIssueNotice from "./GradeIssueNotice.jsx";
+import { parseWrittenWorkbook, parsePerformanceWorkbook, uploadStudentIssues } from "./gradeScoreUpload.js";
+import { uploadTermIssue, selectResultRows, resultFileName } from "./gradeResultFiles.js";
 import "./gradePrint.css";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { subjectToken, officialSubjectName, curriculumSubjects, curriculumApplies } from "./curriculum.js";
@@ -47,7 +50,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { getUiMode, isNewUi } from "./uiMode.js";
-import { isAreaSheet, parseAreaSheet, mergeAreaFiles, removeAreaFile, moveAreaFile } from "./performanceAreas.js";
+import { mergeAreaFiles, removeAreaFile, moveAreaFile } from "./performanceAreas.js";
 import CriteriaPresets from "./CriteriaPresets.jsx";
 import TourGuide, { TourButton } from "./TourGuide.jsx";
 import { readStorage, updateStorage } from "./storage.js";
@@ -74,139 +77,8 @@ function asNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 function text(value) { return String(value ?? "").trim(); }
-function pad2(value) { return String(Number(value)).padStart(2, "0"); }
 function normalizeToken(value) {
   return text(value).toLowerCase().replace(/[^0-9a-z가-힣]+/gi, "");
-}
-function stripSubject(value) {
-  return text(value)
-    .replace(/^.*?:/, "")
-    .replace(/\(\s*\d+\s*\)\s*$/, "")
-    .trim();
-}
-function parseYearSemesterGrade(rows, selected) {
-  const head = rows.slice(0, 9).flat().map(text).filter(Boolean).join(" ");
-  return { ...readGradeTerm(head, selected), head };
-}
-function parseWrittenWorkbook(XLSX, workbook, fileName, selected) {
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
-  const { year, semester, grade, head } = parseYearSemesterGrade(rows, selected);
-  const detail = rows.slice(0, 8).flat().map(text).find(value => /고사\s*:/.test(value) && /교과목\s*:/.test(value)) || head;
-  const title = text(detail.match(/고사\s*:\s*(.+?)\s*교과목\s*:/)?.[1]) || text(fileName).replace(/\.xlsx?$/i, "") || "지필평가";
-  const subject = stripSubject(detail.match(/교과목\s*:\s*(.+?)\s*만점\s*:/)?.[1] || "");
-  const maxScore = asNumber(detail.match(/만점\s*:\s*([\d.]+)/)?.[1]) ?? 100;
-  const headerIndex = rows.findIndex(row => row?.some(cell => normalizeToken(cell) === "반번호"));
-  if (headerIndex < 0) throw new Error("지필평가의 '반번호' 표를 찾지 못했습니다.");
-  const header = rows[headerIndex];
-  const classColumns = [];
-  for (let column = 1; column < header.length; column += 1) {
-    const classNumber = asNumber(header[column]);
-    if (classNumber == null) continue;
-    classColumns.push({ column, classNumber: Number(classNumber) });
-  }
-  if (!classColumns.length) throw new Error("지필평가 반 정보를 읽지 못했습니다.");
-  const students = {};
-  for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
-    const row = rows[rowIndex] || [];
-    const number = asNumber(row[0]);
-    if (number == null || number < 1 || number > 99) continue;
-    classColumns.forEach(({ column, classNumber }) => {
-      const raw = row[column];
-      if (raw == null || text(raw) === "") return;
-      const score = asNumber(raw);
-      const status = score == null ? text(raw) : "";
-      const sid = grade ? `${grade}${pad2(classNumber)}${pad2(number)}` : `${pad2(classNumber)}${pad2(number)}`;
-      students[sid] = {
-        sid,
-        classNumber,
-        number: Number(number),
-        score,
-        status,
-      };
-    });
-  }
-  if (!Object.keys(students).length) throw new Error("지필평가 학생 점수를 읽지 못했습니다.");
-  const id = `written:${year || "year"}:${semester || "sem"}:${grade || "grade"}:${normalizeToken(subject)}:${normalizeToken(title)}`;
-  return {
-    id,
-    kind: "written",
-    fileName,
-    title,
-    subject: subject || "과목 미상",
-    year,
-    semester,
-    grade,
-    maxScore,
-    weight: 25,
-    students,
-    uploadedAt: new Date().toISOString(),
-  };
-}
-function parsePerformanceAreaHeader(value, index) {
-  const raw = text(value);
-  const match = raw.match(/^(.*?)\(\s*만점\s*([\d.]+)\s*,\s*([\d.]+)\s*%\s*\)\s*$/);
-  if (match) {
-    return { id: `area-${index}`, name: text(match[1]) || `수행 영역 ${index + 1}`, maxScore: Number(match[2]), weight: Number(match[3]), order: index };
-  }
-  return { id: `area-${index}`, name: raw || `수행 영역 ${index + 1}`, maxScore: 100, weight: 0, order: index };
-}
-function parsePerformanceWorkbook(XLSX, workbook, fileName, selected) {
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
-  const { year, semester, grade, head } = parseYearSemesterGrade(rows, selected);
-  const subjectLine = rows.slice(0, 8).flat().map(text).find(value => /교과목\s*:/.test(value)) || head;
-  const subject = stripSubject(subjectLine.match(/교과목\s*:\s*(.+)$/)?.[1] || "");
-  // 교과목별일람표조회-전체학급(영역 하나 · 반 전체)도 받아요.
-  if (isAreaSheet(rows)) return parseAreaSheet(rows, { year, semester, grade, subject: subject || "과목 미상" }, fileName);
-  const headerIndex = rows.findIndex(row => row?.some(cell => normalizeToken(cell) === "반번호") && row?.some(cell => normalizeToken(cell) === "성명"));
-  if (headerIndex < 0) throw new Error("수행평가의 '반/번호·성명' 표를 찾지 못했습니다.");
-  const header = rows[headerIndex];
-  const totalColumn = header.findIndex(cell => normalizeToken(cell) === "합계");
-  if (totalColumn < 4) throw new Error("수행평가 합계 열을 찾지 못했습니다.");
-  const areas = [];
-  for (let column = 3; column < totalColumn; column += 1) areas.push({ ...parsePerformanceAreaHeader(header[column], areas.length), column });
-  const students = {};
-  const classSet = new Set();
-  for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
-    const row = rows[rowIndex] || [];
-    const classNumberText = text(row[0]);
-    const match = classNumberText.match(/(\d+)\s*\/\s*(\d+)/);
-    if (!match) continue;
-    const classNumber = Number(match[1]);
-    const number = Number(match[2]);
-    classSet.add(classNumber);
-    const sid = grade ? `${grade}${pad2(classNumber)}${pad2(number)}` : `${pad2(classNumber)}${pad2(number)}`;
-    const scores = {};
-    areas.forEach(area => { scores[area.id] = asNumber(row[area.column]); });
-    students[sid] = {
-      sid,
-      classNumber,
-      number,
-      neisId: text(row[1]),
-      name: text(row[2]),
-      scores,
-      total: asNumber(row[totalColumn]),
-      note: text(row[totalColumn + 1]),
-    };
-  }
-  if (!Object.keys(students).length) throw new Error("수행평가 학생 점수를 읽지 못했습니다.");
-  const classes = Array.from(classSet).sort((a, b) => a - b);
-  const classToken = classes.join("-") || "class";
-  const id = `performance:${year || "year"}:${semester || "sem"}:${grade || "grade"}:${normalizeToken(subject)}:${classToken}`;
-  return {
-    id,
-    kind: "performance",
-    fileName,
-    subject: subject || "과목 미상",
-    year,
-    semester,
-    grade,
-    classes,
-    areas: areas.map(({ column, ...area }) => area),
-    students,
-    uploadedAt: new Date().toISOString(),
-  };
 }
 function contextKey(item) {
   return [item?.year, item?.semester, item?.grade, subjectToken(item?.subject)].join(":");
@@ -448,7 +320,7 @@ function GradeSaveDetails({ label, icon, children }) {
   </div>;
 }
 
-export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], roster, semesterData, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
+export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teacher, teacherAccounts = [], roster, semesterData, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
   const storageKey = localYearKey(`kd_teacher_grade_workspace_v2_${teacher?.id || "shared"}_${grade}`);
   const legacyStorageKey = localYearKey(`kd_teacher_grade_workspace_v1_${teacher?.id || "shared"}_${grade}`);
   const initialRef = useRef(null);
@@ -483,6 +355,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [schoolOnly, setSchoolOnly] = useState(false);
   const [selectedSharedId, setSelectedSharedId] = useState("");
   const [uploadMessages, setUploadMessages] = useState([]);
+  const [uploadChecks, setUploadChecks] = useState([]);
   const [perfGuide, setPerfGuide] = useState(null);
   const [busy, setBusy] = useState(false);
   const [criteriaSaving, setCriteriaSaving] = useState(false);
@@ -973,7 +846,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     setGradeFilter("all");
     setMinimumFilter("all");
     setSearch("");
-    setUploadMessages([]);
+    setUploadMessages([]); setUploadChecks([]);
   };
   // 과목 작업 열기(편집 가능한 과목): 개인 임시본과 학교 공동본 중 무엇을 열지 정합니다.
   //  - 임시본에 아직 공동본에 못 올린 수정(dirty)이 없으면 → 학교 공동본(최신)을 엽니다.
@@ -1156,7 +1029,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       subject: nextSubject,
     };
     setSelectedLocalId(""); setSelectedSharedId(""); setWritten([]); setPerformance([]); setSettings(fresh.settings); setTieScores({}); setStudentOverrides({}); setStudentEditor(null);
-    setActiveView("combined"); setClassFilter("all"); setGradeFilter("all"); setMinimumFilter("all"); setSearch(""); setUploadMessages([]);
+    setActiveView("combined"); setClassFilter("all"); setGradeFilter("all"); setMinimumFilter("all"); setSearch(""); setUploadMessages([]); setUploadChecks([]);
   };
   const chooseSubject = subject => {
     const target = { ...activeTerm, subject };
@@ -1492,6 +1365,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           const item = kind === "written" ? parseWrittenWorkbook(XLSX, workbook, file.name, activeTerm) : parsePerformanceWorkbook(XLSX, workbook, file.name, activeTerm);
           parsed.push(item);
         } catch (error) {
+          if (epoch !== workspaceEpoch.current) return;
           addUploadMessage({ type: "error", text: `${file.name}: ${error.message || error}` });
         }
       }
@@ -1531,6 +1405,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         return true;
       });
       if (!accepted.length) return;
+      const keepChecks = file => {
+        const checks = uploadStudentIssues([file]);
+        setUploadChecks(current => [...current.filter(issue => issue.fileName !== file.fileName), ...checks]);
+      };
       if (emptyWorkspace) {
         const first = accepted[0];
         if (first.subject) setDraftSubject(first.subject);
@@ -1558,6 +1436,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           updated = replaceWholeWritten(existing, file);
           messages.push({ type: "ok", text: `${existing.title} · 파일을 바꿨습니다(${Object.values(file.students).filter(student => student.score != null).length}명).` });
         }
+        keepChecks(file);
         setWritten(current => current.map(item => item.id === existing.id ? updated : item));
         setUploadMessages(current => [...messages.reverse(), ...current].slice(0, 10));
       } else if (kind === "written") {
@@ -1572,11 +1451,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             const existing = next[index];
             const part = pickWrittenPart(existing, item.maxScore);
             if (part === "whole") {
+              keepChecks(item);
               next[index] = replaceWholeWritten(existing, item);
               messages.push({ type: "ok", text: `${item.title} · 객관식+논술형 합산 파일(${item.maxScore}점)로 바꿨습니다(${Object.values(item.students).filter(student => student.score != null).length}명).` });
               return;
             }
             if (part) {
+              keepChecks(item);
               next[index] = setWrittenPart(existing, part, item);
               messages.push({ type: "ok", text: `${item.title} ${partLabel(part)}(${item.maxScore}점) · ${Object.values(item.students).filter(student => student.score != null).length}명 점수를 ${existing.parts?.[part] ? "바꿨습니다" : "불러왔습니다"}.` });
               return;
@@ -1586,6 +1467,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               : `${item.fileName}: 같은 지필평가가 이미 있어요. 바꾸려면 2단계 산출 기준에서 ‘파일 바꾸기’를, 논술형을 따로 넣으려면 ‘객관식·논술형 나누기’를 눌러 주세요.` });
             return;
           }
+          keepChecks(item);
           const order = writtenOrder(item);
           const plannedMatch = plannedWritten.find(plan => !matchedPlannedIds.has(plan.id) && ((Number(plan.order) || 99) === order || normalizeToken(plan.title) === normalizeToken(item.title)));
           const existingCount = next.length;
@@ -1620,6 +1502,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         } else {
           const existing = performance.find(item => item.byArea) || null;
           const { item, results } = mergeAreaFiles(existing, areaItems, existing ? [] : plannedPerformance);
+          areaItems.forEach(keepChecks);
           setPerformance([item]);
           if (plannedPerformance.length) setSettings(current => ({ ...current, plannedPerformance: [] }));
           results.forEach(result => messages.push({ type: "ok", text: `수행 영역 '${result.name}' · ${result.count}명 점수를 ${result.type === "replaced" ? "바꿨습니다" : "불러왔습니다"}.` }));
@@ -1656,6 +1539,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               weight: asNumber(plannedPerformance[index]?.weight) ?? area.weight,
             }));
           }
+          keepChecks(item);
           next.push(item);
           registeredPerformance = true;
           item.classes.forEach(classNumber => occupiedClasses.add(`${contextKey(item)}:${classNumber}`));
@@ -1680,7 +1564,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [nameRefresh, setNameRefresh] = useState(null);
   const [checkingNames, setCheckingNames] = useState(false);
   const reloaded = nameRefresh?.base === db.roster ? nameRefresh?.value : null;
-  const { index: rosterNames, missing: missingNames } = useMemo(() => gradeStudentIndex({
+  const { index: rosterNames } = useMemo(() => gradeStudentIndex({
     grade, semester, roster: reloaded ? null : roster, rosters: reloaded || db.roster,
     semesterData, written: sortedWritten, performance, studentOverrides,
   }), [grade, semester, roster, db.roster, reloaded, semesterData, sortedWritten, performance, studentOverrides]);
@@ -1975,7 +1859,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     ids.forEach(sid => {
       const override = studentOverrides?.[sid] || {};
       if (override.enrollmentChecked || (override.enrollmentStatus && override.enrollmentStatus !== "active")) return;
-      const present = sortedWritten.map(item => Boolean(item.students?.[sid]));
+      const present = sortedWritten.map(item => Boolean(item.students?.[sid]) || asNumber(override.writtenScores?.[item.id]) != null);
       const first = present.indexOf(true), last = present.lastIndexOf(true);
       const info = rosterNames[sid] || {};
       const base = { sid, name: info.name || "", classNumber: asNumber(override.classNumber) || info.class || Number(sid.slice(1, 3)) || null, number: asNumber(override.number) || info.number || Number(sid.slice(3, 5)) || null };
@@ -1988,6 +1872,33 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     return list.sort((a, b) => (a.classNumber || 99) - (b.classNumber || 99) || (a.number || 99) - (b.number || 99));
   }, [sortedWritten, studentOverrides, rosterNames]);
   const setEnrollment = (sid, patch) => setStudentOverrides(current => ({ ...current, [sid]: { ...(current?.[sid] || {}), ...patch, updatedBy: teacher?.name || teacher?.id || accessRole, updatedAt: new Date().toISOString() } }));
+
+  const checks = useMemo(() => {
+    const files = new Set([...sortedWritten, ...performance].flatMap(file =>
+      [file.fileName, ...Object.values(file.parts || {}).map(part => part?.fileName), ...(file.areaFiles || []).map(area => area.fileName)]));
+    return gradeStudentChecks({ rows: combinedRows, written: sortedWritten, performance, areas: uploadedAreas,
+      overrides: studentOverrides, grade, semester, subject: context?.subject,
+      enrollments: !readOnlyWorkspace ? enrolledSubjectsByStudent : undefined,
+      names: rosterNames, uploads: uploadChecks.filter(item => files.has(item.fileName)) });
+  }, [combinedRows, sortedWritten, performance, uploadedAreas, studentOverrides, grade, semester,
+    context?.subject, readOnlyWorkspace, enrolledSubjectsByStudent, rosterNames, uploadChecks]);
+  const checkCounts = useMemo(() => {
+    if (!checks.length) return [];
+    const assessment = (id, label, rows) => {
+      const status = new Map();
+      let count = 0;
+      for (const row of rows) {
+        const included = !row.excluded && (id === "combined" ? row.complete : Number.isFinite(row.score));
+        if (included) count++;
+        status.set(row.sid, included ? "산출" : row.excluded ? "제외" : "미산출");
+      }
+      return { id, label, count, status };
+    };
+    const results = sortedWritten.map(item => assessment(item.id, item.title, writtenRowsById[item.id]));
+    if (!plannedWritten.length && !plannedPerformance.length && weightsOk)
+      results.push(assessment("combined", "학기말", combinedRows));
+    return results;
+  }, [checks, combinedRows, writtenRowsById, sortedWritten, plannedWritten, plannedPerformance, weightsOk]);
 
   const preparing = newUi && panelMode === "analysis" && calcStep < 3;
   const printingData = newUi && panelMode === "data";
@@ -2166,6 +2077,18 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     setStudentOverrides(current => { const next = { ...current }; delete next[sid]; return next; });
     setStudentEditor(null);
   };
+  const rangeWarnings = useMemo(() => {
+    const students = new Map();
+    for (const entry of checks) {
+      const issues = entry.issues.filter(item => item.kind === "range" &&
+        (activeView === "combined" || item.examId === activeView));
+      if (issues.length) students.set(entry.sid, issues.map(item => item.label + " " + item.reason).join(" · "));
+    }
+    return students;
+  }, [checks, activeView]);
+  const issueNotice = checks.length > 0 && <GradeIssueNotice key={workspaceId} entries={checks} counts={checkCounts} activeView={preparing ? "" : activeView}
+    nameControls={nameControls} refreshing={checkingNames} onRefresh={checkNames}
+    onEdit={readOnlyWorkspace || scoreReview ? null : sid => openStudentEditor({ sid })} />;
   const resultPanel = dashSide && activeView !== "forecast" && <ResultSidePanel extended={lightNew} gradeSystem={settings.gradeSystem} grades={gradeDistribution} total={completeActiveRows.length} stats={activeStats} rows={completeActiveRows} combined={activeView === "combined"} eligible={eligibleActiveRows.length}
             achievements={activeView === "combined" ? achievementDistribution : null} achievementLabel={settings.achievementMode === "fixed" ? "고정분할" : "추정분할"} achievementWarn={activeView === "combined" ? manualCutIssue(settings) : ""} maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)}
             gradeFilter={gradeFilter} onGrade={setGradeFilter} folded={sideFolded} onFold={setSideFolded} />;
@@ -2285,7 +2208,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             : issue.kind === "status" ? ({ active:"재학", withdrawn:"자퇴", transferred:"전출" })[v[0]] || "원본"
             : v === undefined ? "원본" : String(v ?? "미입력");
           return <div key={issue.key}>
-            <span>{issue.sid} · {title}</span>
+            <span>{issue.sid} {issue.id !== "name" && rosterNames[issue.sid]?.name} · {title}</span>
             {[["school","공동본",issue.theirs],["mine","내 입력",issue.mine]].map(([id,name,val]) =>
               <button type="button" key={id} data-kdn-bare aria-pressed={scoreReview.decisions[issue.key] === id}
                 onClick={() => setScoreReview(s => ({...s, decisions: {...s.decisions, [issue.key]:id}}))}>{name}　{label(val)}</button>)}
@@ -2341,6 +2264,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       </div>}
 
       {!lightNew && calcSteps}
+      {preparing && issueNotice}
       <div style={{display: !newUi || calcStep === 1 ? "contents" : "none"}}>
       <section style={ui.section}>
         {newUi ? <header className="tg-register-heading">
@@ -2497,15 +2421,6 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       <div style={{display: !newUi || calcStep === 3 ? "contents" : "none"}}>
       <section className="minimum-print-area" style={ui.section}>
         <div className={newUi ? "kdn-hide-new" : undefined} style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{!newUi && <button type="button" className="no-minimum-print" style={ui.printButton} onClick={printActive}><Printer size={14}/> 인쇄·PDF</button>}</div>
-        {missingNames > 0 && <div className="tg-name-check no-minimum-print" role="status">
-          <strong>이름 미연결 {missingNames}명</strong>
-          <span>{reloaded ? "명단과 성적 자료에서 같은 학번의 이름을 확인해 주세요." : "학교 명단에서 학번을 다시 대조할 수 있습니다."}</span>
-          {nameControls && <button type="button" data-kdn-bare className="tg-enter-names" aria-haspopup="dialog"
-            onClick={() => nameControls.open("")}><Plus size={15} aria-hidden="true"/>이름 입력</button>}
-          <button type="button" data-kdn-bare disabled={checkingNames} onClick={checkNames}>
-            <RotateCcw size={14} aria-hidden="true"/>{checkingNames ? "확인 중…" : "이름 다시 확인"}
-          </button>
-        </div>}
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
         {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}>
           {compactResults && subjectBar}
@@ -2530,6 +2445,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {!noMinimumTab && <button type="button" onClick={() => setActiveView("minimum")} style={{ ...ui.resultTab, ...ui.minimumResultTab, ...(activeView === "minimum" ? ui.resultTabActive : {}) }}><ShieldCheck size={14}/> 최성보</button>}
           <button type="button" onClick={() => setActiveView("forecast")} style={{ ...ui.resultTab, ...(activeView === "forecast" ? ui.resultTabActive : {}) }}><BarChart3 size={14}/> 예상 결과</button>
         </div>}
+        {(!newUi || calcStep === 3) && issueNotice}
         {activeView === "forecast" ? <GradeForecast printRef={forecastPrintRef} rows={combinedRows} written={sortedWritten} areas={uploadedAreas} plannedWritten={plannedWritten} plannedPerformance={plannedPerformance} settings={settings} weightTotal={weightTotal} /> : !activeRows.length ? <div style={ui.emptyState}><FileSpreadsheet size={30} /><b>분석할 파일을 업로드해주세요.</b><span>지필평가 파일부터 올리면 전 학급 학생 구조가 자동으로 만들어집니다.</span></div> : <>
           {!newUi && activeView === "combined" && Math.abs(weightTotal.total - 100) > 1e-9 && <div style={ui.warningBanner}><AlertTriangle size={16} /><span>반영비율 합계가 {weightTotal.total}%입니다. 100%로 맞추기 전 결과는 검토용입니다.</span></div>}
           {!newUi && activeView === "combined" && (plannedWritten.length > 0 || plannedPerformance.length > 0) && <div style={ui.warningBanner}><AlertTriangle size={16}/><span>{[...plannedWritten.map(item=>item.title),...plannedPerformance.map(item=>item.name)].filter(Boolean).join(", ")} 성적 파일이 아직 등록되지 않았습니다. 예정 반영비율은 최성보 계산과 사전 점검에 먼저 적용됩니다.</span></div>}
@@ -2582,7 +2498,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           <div className={lightNew && dashSide ? "kgr tg-results" : dashSide ? `kgr${sideFolded ? " is-folded" : ""}` : "kgr-off"}><div className={dashSide ? "kgr-main" : "kgr-off"}>
           {lightNew && resultPanel}
           <div className="tg-score-sheet">
-          {activeView !== "minimum" && activeView !== "forecast" && enrollmentChecks.length > 0 && <details className="kdn-enroll" open>
+          {activeView !== "minimum" && activeView !== "forecast" && enrollmentChecks.length > 0 && <details className="kdn-enroll">
             <summary title="앞뒤 시험 파일에서 사라지거나 새로 나타난 학생이에요. 자퇴·전출은 이미 본 시험 결과를 유지하고 학기말부터 빠져요."><span><UserCheck size={15} aria-hidden="true" /> 학적 변동 확인</span><em><b>{enrollmentChecks.length}</b>명</em></summary>
             <div className="kdn-enroll-scroll"><table className="kdn-enroll-table"><thead><tr><th scope="col">반·번호</th><th scope="col">학번</th><th scope="col">이름</th><th scope="col">무슨 일</th><th scope="col">처리</th></tr></thead><tbody>
               {enrollmentChecks.map(item => <tr key={item.sid} className={`is-${item.kind}`}>
@@ -2663,7 +2579,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             onBack={lightNew ? sid => showResult("dashboard", sid) : null} rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} order={rowSort} />
           : (!newUi || (calcStep === 3 && !printingData)) && !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>
-            {activeView === "combined" ? <CombinedTable onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
+            {activeView === "combined" ? <CombinedTable rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}
           </div>
           </div>{!lightNew && resultPanel}</div>
@@ -2702,7 +2618,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         <div className="student-score-editor kse">
           <div className="kse-head">
             <div className="kse-av" aria-hidden="true">{(studentEditor.name||"").replace(/[^가-힣A-Za-z]/g,"").slice(0,1)||"?"}</div>
-            <div className="kse-title"><b>{studentEditor.name||"새 학생"}{(studentEditor.classNumber||studentEditor.number)&&<small>{studentEditor.classNumber||"-"}반 {studentEditor.number||"-"}번</small>}</b><span title="수기 입력값은 업로드 원본보다 우선 적용돼요">학생 성적 입력·수정</span></div>
+            <div className="kse-title"><b>{studentEditor.name || (studentEditor.lockedSid ? "이름 미연결" : "새 학생")}{(studentEditor.classNumber||studentEditor.number)&&<small>{studentEditor.classNumber||"-"}반 {studentEditor.number||"-"}번</small>}</b><span title="수기 입력값은 업로드 원본보다 우선 적용돼요">학생 성적 입력·수정</span></div>
             <button type="button" data-kdn-bare className="kse-x" onClick={()=>setStudentEditor(null)} aria-label="닫기"><X size={18}/></button>
           </div>
           <div className="kse-body">
@@ -2737,7 +2653,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
               </div>;})}</div>{!sortedWritten.length&&<p className="kse-none">등록된 지필평가가 없어요.</p>}</div>
             <div className="kse-sec is-p"><h3>수행평가</h3><div className="kse-cards">{canonicalAreas.map(area=>{ const empty=studentEditor.areaScores?.[area.id]===""||studentEditor.areaScores?.[area.id]==null; return <div key={area.id} className={`kse-card${empty?" is-empty":""}`}><label><span>{area.name}</span><div className="kse-inp"><input className="num" type="number" min="0" max={area.maxScore||100} step="0.1" value={studentEditor.areaScores?.[area.id]??""} placeholder="점수" onChange={event=>setStudentEditor(current=>({...current,areaScores:{...(current.areaScores||{}),[area.id]:event.target.value}}))}/><em>/ {area.maxScore||100}</em></div></label></div>; })}</div>{!canonicalAreas.length&&<p className="kse-none">등록된 수행평가 영역이 없어요.</p>}</div>
           </div>
-          {scoreIssue && <div className="tg-score-issue" role="alert">{scoreIssue}</div>}
+          {scoreIssue && <div className="tg-score-issue" role="alert">{studentEditor.sid} {studentEditor.name} · {scoreIssue}</div>}
           <div className="kse-foot">{studentEditor.originalSid&&studentOverrides?.[studentEditor.originalSid]&&<button type="button" className="kse-reset" onClick={()=>clearStudentOverride(studentEditor.originalSid)}><RotateCcw size={14} aria-hidden="true"/>수기값 삭제</button>}<span/><button type="button" className="kse-cancel" onClick={()=>setStudentEditor(null)}>취소</button><button type="button" className="kse-save" disabled={!!scoreIssue} onClick={saveStudentEditor}><Check size={15} aria-hidden="true"/>화면에 적용</button></div>
         </div>
       </div>}
@@ -2768,7 +2684,7 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
   const scoreOf = (row, item) => (row.fake ? null : item.kind === "w" ? row.writtenScores?.[item.id] : item.kind === "p" ? row.areaScores?.[item.id] : null);
   const result = useMemo(() => {
     const rand = forecastRng(seed * 7919 + 17);
-    const base = real.length ? real.map(row => ({ ...row })) : Array.from({ length: Math.max(1, Math.min(600, Number(fakeN) || 0)) }, (_, i) => ({ sid: `가상${i + 1}`, name: `가상 학생 ${i + 1}`, fake: true, progressRate: null }));
+    const base = rows.length ? real.map(row => ({ ...row })) : Array.from({ length: Math.max(1, Math.min(600, Number(fakeN) || 0)) }, (_, i) => ({ sid: `가상${i + 1}`, name: `가상 학생 ${i + 1}`, fake: true, progressRate: null }));
     // 학생 실력 순서: 지금까지 비율(없으면 무작위)
     const skill = base.map(row => (Number.isFinite(row.progressRate) ? row.progressRate : null));
     const out = base.map(() => ({ total: 0, filled: 0 }));
@@ -2808,7 +2724,7 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
   const achRange = label => (label === "미도달" ? (achCut.E != null ? `${formatScore(achCut.E, 1)} 미만` : "") : achCut[label] != null ? `${formatScore(achCut[label], 1)}↑` : label === "E" && achCut.D != null ? `${formatScore(achCut.D, 1)} 미만` : "");
   const studentList = useRef(null);
   React.useImperativeHandle(printRef, () => subject => {
-    if (!items.length) return null;
+    if (!items.length || !total) return null;
     const assumptions = items.map(item => {
       const c = conf(item.key);
       const fill = result.filter(row => overwrite || asNumber(scoreOf(row, item)) == null).length;
@@ -2820,6 +2736,7 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
       filled: filledN, cutoffs: cutRows, achievement: achRows.map(a => ({ ...a, range: achRange(a.label) })),
       system: settings.gradeSystem, showStudents: studentList.current?.open });
   });
+  if (rows.length && !real.length) return <p role="status">모든 학생이 학적 변동으로 제외되어 예상 성적을 산출할 수 없습니다.</p>;
   return <div className="kdn-fc kdn-fc2" data-preview={preview || undefined}><style>{FORECAST_CSS}</style>
     {Math.abs((weightTotal.total || 0) - 100) > 1e-9 && <p className="kdn-fc-warn">반영비율 합계가 {weightTotal.total}%예요. 2단계에서 예정 시험·수행 영역까지 넣어 100%로 맞추면 더 정확해요.</p>}
     {!items.length ? <p className="kdn-fc-warn">반영비율이 있는 시험·수행 영역이 없어요. 2단계에서 정기시험·수행평가 영역(예정 포함)과 비율을 넣어 주세요.</p> : <div className="fc-grid">
@@ -3243,9 +3160,9 @@ function ConvertedScore({ row }) {
   </span>;
 }
 // 검색 입력·자동 저장 등에서 같은 학생 목록을 다시 그리지 않는다. 필터 변경은 deferredSearch가 반영된 뒤 그린다.
-const CombinedTable = React.memo(function CombinedTable({ onName, rows, written, areas, onEdit, onDetail, compact = false }) {
+const CombinedTable = React.memo(function CombinedTable({ rangeWarnings, onName, rows, written, areas, onEdit, onDetail, compact = false }) {
   // compact(요약을 펼친 요약 보기): 표가 좁아 '입력·학적'·'수정' 칸을 빼요. 미입력·제외는 이름 옆 표시로, 수정은 이름을 눌러요.
-  if (compact) return <table className="teacher-grade-result-table is-compact" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head is-w" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-final">환산점수</th><th className="score-head is-raw">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th></tr></thead><tbody>{rows.map(row => { const flag = row.excluded ? `${row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외` : !row.complete ? `미입력: ${(row.missing || []).join(", ") || "확인 필요"}` : ""; return <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><ClassCell row={row}/><td className="student-id-cell"><b>{row.sid}</b></td><td className="student-name-cell"><span className="tg-sticky-id">{row.sid}</span>{!row.name && onName?.ids.has(row.sid) ? <NameEntryButton row={row} open={onName.open}/> : onEdit ? <button type="button" className="kgr-namebtn" onClick={()=>onEdit(row)} title={`${row.name || row.sid} 성적 수정${flag ? ` · ${flag}` : ""}`}><b>{row.name || "이름 미연결"}</b></button> : <b title={flag || undefined}>{row.name || "이름 미연결"}</b>}{flag && <em className="kgr-flag" title={flag}>{row.excluded ? "제외" : "미입력"}</em>}</td>{written.map(item => <td className="score-cell is-w" key={item.id}>{tableScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell" title={areas.length ? [`반영 점수 ${tableScore(row.weightedPerformance, 2)} (영역 점수 ÷ 만점 × 반영비율)`, ...areas.map(area => `${area.name}: ${tableScore(row.areaScores[area.id], 1)} / ${area.maxScore || 100}점 · 반영 ${asNumber(area.weight) ?? 0}%`)].join("\n") : "수행평가 없음"}>{areas.length ? <b>{tableScore(row.weightedPerformance, 2)}</b> : <span className="none">-</span>}</td><td className="score-cell is-final"><b>{tableScore(row.convertedScore, 2)}</b></td><td className="score-cell is-raw">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td></tr>; })}</tbody></table>;
+  if (compact) return <table className="teacher-grade-result-table is-compact" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head is-w" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-final">환산점수</th><th className="score-head is-raw">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th></tr></thead><tbody>{rows.map(row => { const flag = row.excluded ? `${row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외` : rangeWarnings.get(row.sid) || (!row.complete ? `미입력: ${(row.missing || []).join(", ") || "확인 필요"}` : ""); return <tr key={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><ClassCell row={row}/><td className="student-id-cell"><b>{row.sid}</b></td><td className="student-name-cell"><span className="tg-sticky-id">{row.sid}</span>{!row.name && onName?.ids.has(row.sid) ? <NameEntryButton row={row} open={onName.open}/> : onEdit ? <button type="button" className="kgr-namebtn" onClick={()=>onEdit(row)} title={`${row.name || row.sid} 성적 수정${flag ? ` · ${flag}` : ""}`}><b>{row.name || "이름 미연결"}</b></button> : <b title={flag || undefined}>{row.name || "이름 미연결"}</b>}{flag && <em className="kgr-flag" title={flag}>{row.excluded ? (row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출") : rangeWarnings.has(row.sid) ? "점수 확인" : "미입력"}</em>}</td>{written.map(item => <td className="score-cell is-w" key={item.id}>{tableScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell" title={areas.length ? [`반영 점수 ${tableScore(row.weightedPerformance, 2)} (영역 점수 ÷ 만점 × 반영비율)`, ...areas.map(area => `${area.name}: ${tableScore(row.areaScores[area.id], 1)} / ${area.maxScore || 100}점 · 반영 ${asNumber(area.weight) ?? 0}%`)].join("\n") : "수행평가 없음"}>{areas.length ? <b>{tableScore(row.weightedPerformance, 2)}</b> : <span className="none">-</span>}</td><td className="score-cell is-final"><b>{tableScore(row.convertedScore, 2)}</b></td><td className="score-cell is-raw">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td></tr>; })}</tbody></table>;
   const lightNew = getUiMode() === "light-new";
   return <table className="teacher-grade-result-table" style={{...ui.table, "--tg-written-count": written.length}}>
     <thead><tr>
@@ -3284,7 +3201,7 @@ const CombinedTable = React.memo(function CombinedTable({ onName, rows, written,
         <td><GradeBadge grade={row.grade}/></td>
         <td><span className="tg-achievement" data-fail={row.achievement === "미도달" || undefined}
           style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td>
-        <td>{row.excluded ? <span className="enrollment-status-badge">{row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외</span> : <MissingState missing={row.missing} complete={row.complete}/>}</td>
+        <td>{row.excluded ? <span className="enrollment-status-badge">{row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외</span> : rangeWarnings.has(row.sid) ? <span style={ui.warnText} title={rangeWarnings.get(row.sid)}>점수 확인</span> : <MissingState missing={row.missing} complete={row.complete}/>}</td>
         {onEdit && <td><EditBtn onClick={()=>onEdit(row)} /></td>}
       </tr>;
     })}</tbody>
@@ -3307,7 +3224,7 @@ function ScoreDifference({ row, stats }) {
   </td>;
 }
 
-const WrittenTable = React.memo(function WrittenTable({ onName, rows, assessment, comparison, onEdit, onDetail }) {
+const WrittenTable = React.memo(function WrittenTable({ rangeWarnings, onName, rows, assessment, comparison, onEdit, onDetail }) {
   const average = Number.isFinite(comparison?.average) ? formatScore(comparison.average, 1) : null;
   return <table className="teacher-grade-result-table is-written" style={ui.table}>
     {comparison && <colgroup>
@@ -3343,6 +3260,8 @@ const WrittenTable = React.memo(function WrittenTable({ onName, rows, assessment
           ? <span className="enrollment-status-badge">{row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외</span>
           : row.score == null
           ? <span style={ui.warnText}>{row.status || "미입력"}{onEdit && <button type="button" className="kdn-recog-btn" onClick={()=>onEdit(row)}>인정점 입력</button>}</span>
+          : rangeWarnings.has(row.sid)
+          ? <span style={ui.warnText} title={rangeWarnings.get(row.sid)}>점수 확인</span>
           : row.recognized
           ? <span className="kdn-recog">결시 · 인정점</span>
           : <span className="kgr-ok" style={isNewUi() ? undefined : ui.okText} title="정상"><Check size={isNewUi() ? 15 : 12} aria-label="정상" />{isNewUi() ? null : " 정상"}</span>}

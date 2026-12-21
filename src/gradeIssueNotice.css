@@ -1,0 +1,50 @@
+@media screen {
+  html:root body .teacher-grade-analyzer .tg-issues {
+    --gi-paper:var(--work-surface,#fff);
+    --gi-line:var(--kdn-line,#d4dee8);
+    --gi-text:var(--kdn-ink,#1a3246);
+    --gi-accent:var(--work-active,#006453);
+    --gi-note:#83500a;
+    --gi-shade:#fff7e7;
+    margin:0 0 10px;min-width:0;max-width:100%;overflow:hidden;
+    font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums;
+    background:var(--gi-paper);color:var(--gi-text);border:1px solid var(--gi-line);border-radius:9px;
+    &[data-note]{--gi-note:var(--gi-accent);--gi-shade:var(--work-selected,#ecf5f3)}
+    & button {background:none;color:var(--gi-accent);font:inherit;font-weight:650;cursor:pointer;border:0;padding:4px 7px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+    & button:hover {text-decoration:underline;text-underline-offset:3px}
+    & button:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+    & .gi-bar {display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;background:var(--gi-shade);padding-right:8px}
+    & .gi-trigger {display:flex;flex:1 1 540px;min-width:0;gap:9px;color:var(--gi-note);padding:9px 10px 9px 13px;white-space:nowrap;text-align:left}
+    & .gi-trigger>svg {flex:none}
+    & .gi-trigger:hover {text-decoration:none;background:color-mix(in srgb,var(--gi-note) 6%,transparent)}
+    & .gi-trigger b {font-size:13px;display:inline-flex;align-items:center;gap:3px}
+    & .gi-trigger[aria-expanded=true] b svg {transform:rotate(180deg)}
+    & .gi-sample {flex:1;overflow:hidden;text-overflow:ellipsis;color:var(--gi-text);font-weight:500;padding-left:7px}
+    & .gi-names {display:flex;align-items:center;font-size:13px;padding:3px 4px}
+    & .gi-tools {display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap}
+    & .gi-tools select,& .gi-tools label {height:34px;border:1px solid var(--gi-line);background:var(--gi-paper);color:var(--gi-text);font-size:14px;display:flex;align-items:center;gap:6px;border-radius:6px;padding:0 9px;width:auto}
+    & .gi-tools input {width:160px;max-width:100%;min-width:0;font:inherit;color:inherit;background:none;border:0;padding:3px}
+    & .gi-counts {display:flex;margin-right:auto;gap:5px 18px;flex-wrap:wrap;font-size:13px}
+    & .gi-scroll {max-height:min(34vh,360px);overflow:auto}
+    & table {width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+    & th,& td {padding:7px 10px;text-align:center;vertical-align:middle;font-size:14px;border:0;border-top:1px solid var(--gi-line);overflow-wrap:anywhere}
+    & :is(th,td)+:is(th,td) {border-left:1px solid var(--gi-line)}
+    & th {position:sticky;top:0;z-index:1;background:var(--gw-wash,var(--kdn-surface-2,#eef3f6));font-weight:650;font-size:13px}
+    & th:first-child {width:92px}
+    & th:nth-child(2) {width:145px}
+    & th.gi-exam {width:106px;line-height:1.45;padding:5px 4px}
+    & th.gi-exam small {display:block;font-size:13px;font-weight:500}
+    & th.gi-action {width:105px}
+    & td:is([data-result="미산출"],[data-result="명단 없음"]) {font-weight:700;color:var(--gi-note)!important;background:var(--gi-shade)!important}
+    & td[data-result="제외"] {font-weight:650;color:var(--gi-accent)!important}
+    & .gi-reason {word-break:keep-all;overflow-wrap:anywhere}
+    & .gi-reason b {color:var(--gi-note);margin-right:5px}
+    & .gi-reason b[data-info] {color:var(--gi-accent)}
+    & .gi-scroll p {text-align:center;margin:10px}
+  }
+  html:root[data-kd-ui="dark"] body .teacher-grade-analyzer .tg-issues {
+    --gi-note:#ffce86;--gi-shade:#362d22;--gi-text:#edf4fc;--gi-line:#405061;--gi-paper:#172431;--gi-accent:#84e5ca;
+    & th {background:#223344;color:var(--gi-text)}
+  }
+}
+@media print { .tg-issues {display:none!important} }

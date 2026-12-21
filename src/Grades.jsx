@@ -8122,13 +8122,38 @@ function parseAdmissionRows(rows) {
 }
 
 
-import { assertReportOverlap, gradeImpact, gradeUploadPlan } from "./gradeReplacement.js";
+import { assertReportOverlap, gradeImpact, gradeUploadPlan, studentFileError } from "./gradeReplacement.js";
+
+function GradeFileWarning({error}) {
+  return error && <div role="alert" className="no-print" style={{ marginBlock:10, fontSize:14, lineHeight:1.6 }}>
+    <strong>학번 {error.studentId}</strong> · {error.message}
+  </div>;
+}
+
+function GradeLossList({group}) {
+  const [open,setOpen] = useState(false);
+  return <details className="no-print" style={{marginTop:6}} onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary style={{cursor:"pointer",fontWeight:600}}>{group.label} · 영향을 받는 학생 {group.rows.length}명</summary>
+    {open && <div style={{maxHeight:240,overflow:"auto",marginTop:6}}>
+      <table aria-label={group.label+" 교체 상세"} style={{width:"100%",textAlign:"center",borderSpacing:"8px 4px"}}>
+        <thead><tr><th scope="col">학번</th><th scope="col">이름</th><th scope="col">교체 시 빠지는 자료</th></tr></thead>
+        <tbody>{group.rows.map(({sid,name,reasons})=><tr key={sid}>
+          <td style={{whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{sid}</td>
+          <td>{name || "—"}</td><td>{reasons.join(" · ")}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </details>;
+}
 
 function GradeReplacementNotice({plan}) {
   if (!plan.warnings.length) return null;
-  return <div role="alert" style={{ borderLeft:"4px solid #d97706", padding:"8px 12px", marginBottom:12, lineHeight:1.6, fontSize:14 }}>
-    <strong>{plan.destructive ? "전체 교체 시 빠지는 성적을 확인하세요." : "파일의 학년도를 확인하세요."}</strong>
-    {plan.warnings.map(text => <div key={text}>{text}</div>)}
+  return <div style={{ borderLeft:"4px solid #d97706", padding:"8px 12px", marginBottom:12, lineHeight:1.6, fontSize:14 }}>
+    <div role="alert">
+      <strong>{plan.destructive ? "전체 교체 시 빠지는 성적을 확인하세요." : "파일의 학년도를 확인하세요."}</strong>
+      {plan.warnings.map(text => <div key={text}>{text}</div>)}
+    </div>
+    {plan.previewLosses().map(group=><GradeLossList key={group.label} group={group} />)}
   </div>;
 }
 
@@ -8158,6 +8183,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
   const [entryYear, setEntryYear] = useState(entryYearForGrade(gdb.cohortSettings, Number(currentGrade) || 2));
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [fileWarning, setFileWarning] = useState(null);
   const [preview, setPreview] = useState(null); // { plan, found, skipped }
   const [applying, setApplying] = useState(false);
 
@@ -8166,6 +8192,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
     const files = Array.from(fileOrList?.length != null ? fileOrList : [fileOrList]).filter(Boolean);
     if (!files.length) return;
     setBusy(true);
+    setFileWarning(null);
     setPreview(null);
     try {
       const XLSX = await loadXLSX();
@@ -8190,7 +8217,8 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
       const uploads = new Map();
       const collect = (key, students) => {
         const previous = uploads.get(key) || {};
-        if (Object.keys(students).some(sid => previous[sid])) throw new Error("같은 학기 또는 회차에 학번이 중복되었습니다. 한 학생의 자료를 한 시트에 모아 주세요.");
+        const duplicate = Object.keys(students).find(sid => previous[sid]);
+        if (duplicate != null) throw studentFileError(duplicate, "같은 학기 또는 회차에 학번이 중복되었습니다. 한 학생의 자료를 한 시트에 모아 주세요.");
         Object.assign(previous, students);
         uploads.set(key, previous);
         return previous;
@@ -8274,6 +8302,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
       setPreview({ plan, found, skipped, fileCount: files.length });
       showToast(`${found.length}개 시트를 인식했습니다. 아래에서 확인 후 "반영하기"를 눌러주세요.`, "success");
     } catch (e) {
+      if (e.studentId) setFileWarning(e);
       showToast(`파일 오류: ${e.message}`, "error");
     }
     setBusy(false);
@@ -8291,7 +8320,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
       <div className="kd-import-layout">
         <section>
           <h3>성적 엑셀 일괄 업로드</h3>
-          <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
+          <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setFileWarning(null); setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
           <div className="kd-import-files">
             <FileSpreadsheet size={34} aria-hidden="true" />
             <b>원본 성적 엑셀 또는 나이스 반별 일람표</b>
@@ -8317,6 +8346,7 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
           <section><h3>대입 자료</h3>{links}</section>
         </aside>
       </div>
+      <GradeFileWarning error={fileWarning}/>
       {preview && (
         <div style={card}>
           <div style={{ fontWeight: 700, marginBottom: 8, color: "#3d5c3a" }}>{preview.fileCount > 1 ? `파일 ${preview.fileCount}개 · ` : ""}인식된 시트 ({preview.found.length}개) — 아직 저장되지 않았습니다</div>
@@ -8343,6 +8373,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
   const [entryYear, setEntryYear] = useState(entryYearForGrade(gdb.cohortSettings, 2));
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [fileWarning, setFileWarning] = useState(null);
   const [preview, setPreview] = useState(null); // { students, count, merge, classes, note }
   const [applying, setApplying] = useState(false);
 
@@ -8351,6 +8382,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setBusy(true);
+    setFileWarning(null);
     setPreview(null);
     try {
       const XLSX = await loadXLSX();
@@ -8369,7 +8401,8 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
         if (report && Object.keys(report.students).length) {
           const nextKey = `${report.grade}-${report.semester || semKey.split("-")[1]}`;
           checkGradeFile(file, rows, report.students, entryYearForGrade(gdb.cohortSettings, report.grade), nextKey, unmarked);
-          if (Object.keys(report.students).some(sid => reportStudents[sid])) throw new Error("일람표에 같은 학번이 중복되었습니다. 같은 반의 파일을 다시 확인해 주세요.");
+          const duplicate = Object.keys(report.students).find(sid => reportStudents[sid]);
+          if (duplicate != null) throw studentFileError(duplicate, "일람표에 같은 학번이 중복되었습니다. 같은 반의 파일을 다시 확인해 주세요.");
           Object.assign(reportStudents, report.students);
           reportClasses.add(report.classNo);
           if ((sheetKey || reportKey) && (sheetKey || reportKey) !== nextKey) throw new Error("서로 다른 학기는 전체 업로드에서 반영해 주세요.");
@@ -8417,6 +8450,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
         classes: Array.from(reportClasses).sort((a, b) => a - b), note: note.trim() });
       showToast(`${count}명분을 인식했습니다. 아래에서 확인 후 "반영하기"를 눌러주세요.`, "success");
     } catch (e) {
+      if (e.studentId) setFileWarning(e);
       showToast(`파일 오류: ${e.message}`, "error");
     } finally {
       setBusy(false);
@@ -8459,14 +8493,15 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
       <div style={{ ...card, display: "flex", flexDirection: "column", alignItems: "center", border: `1.5px dashed #e6e1d3` }}>
         <FileSpreadsheet size={22} color="#8a8578" />
         <div style={{ fontWeight: 700, marginTop: 8 }}>학기별 성적표 업로드</div>
-        <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
+        <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setFileWarning(null); setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
         <div style={{ fontSize: 12, color: "#8a8578", margin: "6px 0 12px", textAlign: "center" }}>성적 통합 양식(한 행에 한 과목), 기존 "N-N 성적" 시트(A~E: 학번,학년,학급,번호,이름 / F열부터 과목당 6칸) 또는 NEIS '전과목 성적 일람표' 반별 파일(101~110)을 올려주세요.<br />일람표는 여러 개를 한꺼번에 골라도 되고, 반별로 나눠 올려도 이미 저장된 다른 반은 그대로 둡니다.</div>
         <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
-          {SEMESTER_KEYS.map(k => <button key={k} disabled={busy || applying} onClick={() => { setPreview(null); setSemKey(k); }} style={{ ...btn.chip, ...(semKey === k ? btn.chipActive : {}) }}>{SEMESTER_LABELS[k]}</button>)}
+          {SEMESTER_KEYS.map(k => <button key={k} disabled={busy || applying} onClick={() => { setFileWarning(null); setPreview(null); setSemKey(k); }} style={{ ...btn.chip, ...(semKey === k ? btn.chipActive : {}) }}>{SEMESTER_LABELS[k]}</button>)}
         </div>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={e => e.target.files?.length && handleFile(e.target.files)} />
         <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {SEMESTER_LABELS[semKey]} 파일 선택 (여러 개 가능)</button>
       </div>
+      <GradeFileWarning error={fileWarning}/>
       {preview && (
         <div style={card}>
           <div style={{ fontWeight: 700, marginBottom: 6, color: "#3d5c3a" }}>{entryYear}년 입학생 · {SEMESTER_LABELS[semKey]} — {preview.count}명 · {semesterSummary(preview.students)} 인식됨{preview.classes?.length ? ` · ${preview.classes.join(", ")}반 일람표` : ""} (아직 저장되지 않았습니다)</div>
