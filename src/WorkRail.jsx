@@ -5,7 +5,15 @@
 import React from "react";
 import { ArrowUpRight, Clock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { getUiMode } from "./uiMode.js";
+import WorkspaceRail, { WorkspaceNavigation } from "./WorkspaceRail.jsx";
+export { WorkspaceNavigation };
 
+const desktop = typeof window !== "undefined" && window.matchMedia?.("(min-width: 1100px)");
+function watchDesktop(update) {
+  desktop?.addEventListener?.("change", update);
+  return () => desktop?.removeEventListener?.("change", update);
+}
+const isDesktop = () => !!desktop?.matches;
 const railPreference = "kd_light_new_rail_collapsed";
 
 function readRailPreference() {
@@ -79,6 +87,28 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   const used = new Set(shown.flatMap(group => group.items.map(item => (item.badge && typeof item.badge === "object" ? item.badge.kind : item.badge ? "cnt" : ""))).filter(Boolean));
   const heading = label.replace(/ 메뉴$/, "");
   const entries = shown.flatMap(group => group.items);
+  const navigation = React.useContext(WorkspaceNavigation);
+  const wide = React.useSyncExternalStore(watchDesktop, isDesktop, () => false);
+  const unified = wide && navigation;
+  // 홈과 선생님 ZONE의 같은 목적지 바로가기는 주 메뉴에 이미 있다.
+  const visibleGroups = unified ? shown.map(group => ({ ...group, items: group.items.filter(item =>
+    !(navigation.current === "home" && ["home", "timetable"].includes(item.key)) &&
+    !(navigation.current === "teacherZone" && item.key === "minimum")
+  ) })).filter(group => group.items.length) : shown;
+  const workGroups = visibleGroups.map((group, index) => <div key={group.label || `g${index}`} className={`kdr-group${group.label ? "" : " is-plain"}`} role="group" aria-label={group.label || undefined}>
+    {group.label && <h4 className="kdr-h">{group.label}</h4>}
+    {group.items.map(item => <button key={item.key} type="button" data-kdn-bare className={`kdr-item${item.external ? " is-ext" : ""}`} aria-current={item.active ? "page" : undefined}
+      title={item.title || (item.external ? `${item.label} · ${item.external}(으)로 이동` : item.label)} onClick={() => openItem(item)} onMouseEnter={item.onHover} onFocus={item.onHover}>
+      <span className="kdr-ic" aria-hidden="true">{item.icon}</span>
+      <span className="kdr-tx">{item.label}</span>
+      {item.external && !item.badge ? <ArrowUpRight className="kdr-ext" size={14} aria-label="다른 메뉴로 이동" /> : null}
+      <RailBadge badge={item.badge} />
+    </button>)}
+  </div>);
+  if (unified) return <WorkspaceRail key={navigation.current} navigation={navigation} label={label} activeItem={entries.find(item => item.active)?.key}
+    folded={folded} resizing={resizing} onToggle={toggleRail} listId={listId} footer={footer}>
+    {workGroups}
+  </WorkspaceRail>;
   return <>
     {compact && <label className="ln-work-menu no-print">
       <span>{label.replace(/ 메뉴$/, "")}</span>
@@ -97,16 +127,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
       <ToggleIcon size={19} aria-hidden="true" />
     </button>}
     <div className="kdr-scroll" id={listId} style={canFold ? { "--ln-rail-count": Math.max(12, entries.length) } : undefined}>
-      {shown.map((group, index) => <div key={group.label || `g${index}`} className={`kdr-group${group.label ? "" : " is-plain"}`} role="group" aria-label={group.label || undefined}>
-        {group.label && <h4 className="kdr-h">{group.label}</h4>}
-        {group.items.map(item => <button key={item.key} type="button" data-kdn-bare className={`kdr-item${item.external ? " is-ext" : ""}`} aria-current={item.active ? "page" : undefined}
-          title={item.title || (item.external ? `${item.label} · ${item.external}(으)로 이동` : item.label)} onClick={() => openItem(item)} onMouseEnter={item.onHover} onFocus={item.onHover}>
-          <span className="kdr-ic" aria-hidden="true">{item.icon}</span>
-          <span className="kdr-tx">{item.label}</span>
-          {item.external && !item.badge ? <ArrowUpRight className="kdr-ext" size={14} aria-label="다른 메뉴로 이동" /> : null}
-          <RailBadge badge={item.badge} />
-        </button>)}
-      </div>)}
+      {workGroups}
       {footer && <div className="kdr-foot">{footer}</div>}
       {legend && !canFold && used.size > 0 && <div className="kdr-legend" aria-label="표시 뜻">
         {used.has("cnt") && <span><RailBadge badge={{ kind: "cnt", value: 2 }} />새 알림</span>}

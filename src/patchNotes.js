@@ -5,6 +5,14 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-21-c", date: "2026-12-21", area: "교사 업무", title: "PC에서 왼쪽 메뉴와 오른쪽 자료를 접고 펼쳐 보세요",
+    items: [
+      { audience:"staff", text:"라이트(NEW)에서 큰 메뉴와 세부 업무를 왼쪽에 모았습니다. KDTIME 옆 버튼을 누르면 아이콘만 남습니다." },
+      { audience:"staff", text:"성적표 옆에 등급컷과 분포를, 생기부 작성란 옆에 선택한 학생의 작성 근거를 표시합니다." },
+      { audience:"staff", text:"진학상담에서 대학별 전형을, 프봉·학주프에서 제출 전 확인할 항목을, 예방지도에서 학생별 현황을 오른쪽에서 살펴보세요." },
+    ],
+  },
+  {
     id: "2026-12-21-b", date: "2026-12-21", area: "교사 업무", title: "성적표에서 빠진 이름을 바로 입력하세요",
     items: [
       { audience:"staff", text:"성적 산출에서 이름이 비어 있으면 ‘이름 입력’을 누르세요. 담당 과목 성적표에만 반영됩니다." },

@@ -51,7 +51,7 @@ const AdminGradesUpload = lazy(() => loadGradesModule().then(module => ({ defaul
 const ClassGradeOverviewPanel = lazy(() => loadGradesModule().then(module => ({ default: module.ClassGradeOverview })));
 const ClassSeparationTool = lazy(() => import("./ClassSeparationTool.jsx"));
 import TeacherPlanner, { PlannerHomeStrip, PlannerReminders, usePlannerData } from "./TeacherPlanner.jsx";
-import WorkRail, { RailBadge } from "./WorkRail.jsx";
+import WorkRail, { RailBadge, WorkspaceNavigation } from "./WorkRail.jsx";
 import ZoneTodayBand, { ClassWeekCard, ZoneHero, schoolDayState } from "./ZoneToday.jsx";
 import { RECORD_DEADLINES } from "./recordDeadlines.js";
 import DetailHero from "./DetailHero.jsx";
@@ -2394,6 +2394,19 @@ export default function App() {
     );
   }
 
+  const showTeacherSection = !!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor);
+  const sectionItems = [
+    { key: "grades", label: "성적 · 진학" },
+    { key: "timetable", label: "시간표" },
+    ...(showTeacherSection ? [{ key: "teacherZone", label: "선생님 ZONE" }] : []),
+    ...(canSeeMinimum ? [{ key: "minimumAchievement", label: "최소성취수준" }] : []),
+    ...(loggedInAdmin ? [{ key: "admin", label: "관리자" }] : []),
+  ];
+  const workNavigation = getUiMode() === "light-new" && showTeacherSection && !loggedInStudent
+    ? { items: sectionItems, current: activeSection, navigate: dashboardNavigate,
+        search: staffWorkspaceEnabled ? () => fireOverlay("kd:search") : null }
+    : null;
+
   const alertsDock = <>
       {getUiMode() === "light-new" && <FabHub depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} hasQuickLinks={!loggedInStudent} hasSearch={staffWorkspaceEnabled} />}
       {getUiMode() === "light-new" && canSeeTeacherZone && !loggedInStudent && <span ref={setPlannerSlot} style={{ display: "contents" }} />}
@@ -2408,6 +2421,7 @@ export default function App() {
       {loggedInStudent && <StudentPersonalAlertDock sid={loggedInStudent.id} result={buildPersonalTimetable(loggedInStudent.id)} offsetTop={88} />}
   </>;
   return (
+    <WorkspaceNavigation.Provider value={workNavigation}>
     <div className="kdn-app" data-kd-sec={isNewUi() ? activeSection : undefined}
       data-ln-view={getUiMode() === "light-new" && activeSection === "grades" ? teacherTool || shownWorkspaceView : undefined} style={styles.app}>
       <style>{globalCss}</style>
@@ -2456,7 +2470,7 @@ export default function App() {
       </> : <AppHistoryEdgeControls depth={historyMeta.depth} maxDepth={historyMeta.maxDepth} />}
       {!loggedInStudent && <QuickLinksDock key={overlayUserKey} homeSlot={homeSlot} isAdmin={!!loggedInAdmin} showToast={showToast} userKey={loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared"} />}
       {impersonation && <ImpersonationBar kind={impersonation.kind} account={impersonatedAccount} adminId={impersonation.admin?.id} accounts={availableAccounts} onPick={viewAsAccount} onReturn={returnToAdmin} />}
-      <MegaNav alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={availableAccounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={!!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor)} showMinimumAchievement={canSeeMinimum} />
+      <MegaNav items={sectionItems} alertsDock={getUiMode() === "light-new" ? alertsDock : null} accountSwitcher={loggedInAdmin ? <AccountSwitcher accounts={availableAccounts} onPick={viewAsAccount} /> : null} semester={semester} primaryAction={staffWorkspaceEnabled ? { label: "학생 검색", onClick: () => dashboardNavigate("grades", { focusSearch: true }) } : null} active={activeSection} onSwitch={dashboardNavigate} onLogout={impersonation ? returnToAdmin : globalLogout} onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : null} showAdmin={!!loggedInAdmin} showTeacherZone={showTeacherSection} showMinimumAchievement={canSeeMinimum} />
       {showMyProfile && loggedInTeacher && <div className="no-print" style={styles.profileOverlay}><div style={styles.profileModal}><TeacherProfileEditor teacher={loggedInTeacher} db={db} grade={grade} scopeKey={scopeKey} accounts={accounts} persistAccounts={persistAccounts} showToast={showToast} onDone={(updated)=>{if(updated)setLoggedInTeacher(updated);setShowMyProfile(false)}} /></div></div>}
       {WORK_YEAR>=2027 && loggedInStudent && !staffWorkspaceEnabled && !impersonation && (activeSection==="home" || activeSection==="timetable") &&
         <Suspense fallback={null}><StudentProjects key={loggedInStudent.id} sid={loggedInStudent.id}/></Suspense>}
@@ -2643,6 +2657,7 @@ export default function App() {
       />
       {toast && <div role="status" data-ln-toast={toast.type} style={{ ...styles.toast, background: toast.type === "error" ? "#b3401f" : toast.type === "success" ? "#3d5c3a" : "#2b2620", display: "flex", alignItems: "center", gap: 12 }}><span>{toast.msg}</span>{toast.action && <button type="button" data-kdn-bare onClick={() => { setToast(null); toast.action.onClick?.(); }} style={{ border: 0, background: "transparent", color: "#fdba74", font: "inherit", fontWeight: 800, cursor: "pointer", minHeight: 32, padding: "0 4px" }}>{toast.action.label}</button>}</div>}
     </div>
+    </WorkspaceNavigation.Provider>
   );
 }
 
@@ -3912,7 +3927,7 @@ const newUiNavStyles = {
   ghost: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 38, padding: "0 13px", borderRadius: 12, border: "1px solid var(--kdn-line)", background: "transparent", color: "var(--kdn-ink)", fontSize: 13, fontWeight: 800, cursor: "pointer" },
 };
 
-function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, showAdmin, showTeacherZone, showMinimumAchievement, primaryAction, semester, accountSwitcher = null }) {
+function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, items, primaryAction, semester, accountSwitcher = null }) {
   const navRow = useRef(null);
   // 계정 권한, 저장 표시와 글꼴에 따라 같은 해상도에서도 탭이 차지하는 폭이 달라진다.
   React.useLayoutEffect(() => {
@@ -3933,13 +3948,6 @@ function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, s
     fit();
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
-  const items = [
-    { key: "grades", label: "성적 · 진학" },
-    { key: "timetable", label: "시간표" },
-    ...(showTeacherZone ? [{ key: "teacherZone", label: "선생님 ZONE" }] : []),
-    ...(showMinimumAchievement ? [{ key: "minimumAchievement", label: "최소성취수준" }] : []),
-    ...(showAdmin ? [{ key: "admin", label: "관리자" }] : []),
-  ];
   return (
     <nav className="no-print kdn-top-nav" aria-label="주 메뉴" style={newUiNavStyles.wrap}>
       <div ref={navRow} className="kdn-nav-inner" style={newUiNavStyles.inner}>
@@ -3947,7 +3955,8 @@ function NewUiMegaNav({ alertsDock, active, onSwitch, onLogout, onEditProfile, s
         <button type="button" data-kdn-bare className="kdn-brand-home" onClick={() => onSwitch("home")} aria-label="KDTIME 대시보드로 이동" aria-current={active === "home" ? "page" : undefined} style={{ ...newUiNavStyles.brand, border: 0, background: "transparent", padding: 0, font: "inherit", textAlign: "left", cursor: "pointer" }} title={`${SITE_TITLE} · 대시보드`}>
           {getUiMode() === "light-new" ? <CampusMark /> : <span style={newUiNavStyles.logo}>KD</span>}
           <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
-            <span style={{ fontWeight: 900, fontSize: 19, letterSpacing: ".02em" }}>KDTIME</span>
+            <span className="kdn-brand-name" style={{ fontWeight: 900, fontSize: 19, letterSpacing: ".02em" }}>KDTIME</span>
+            <span className="kdn-work-path" hidden><HomeIcon size={16} aria-hidden="true" /><ChevronRight size={14} aria-hidden="true" />{items.find(item => item.key === active)?.label || "업무 홈"}</span>
             <SaveStatus />
             {semester ? <NavClock semester={semester} /> : <span className="kdn-brand-sub" style={{ fontSize: 11.5, color: "var(--kdn-muted)", fontWeight: 700 }}>{SITE_TITLE}</span>}
           </span>

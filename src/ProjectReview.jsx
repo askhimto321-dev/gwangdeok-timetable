@@ -1,8 +1,11 @@
 import React,{useId,useState} from "react";
-import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight } from "lucide-react";
 import { actionLabels } from "./projectFlow.js";
+import { projectMembers } from "./projectMembers.js";
 
 const when=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"});
+const sections={plan:["purpose","method","expected"],actual:["result","reflection"]};
+const labels={purpose:"활동 목적",method:"운영 방법",expected:"기대 효과",result:"활동 결과",reflection:"느낀 점"};
 
 export function ProjectHistory({records}){
   const [open,setOpen]=useState(false);
@@ -41,10 +44,8 @@ function taskFor(issue,p,step){
     const reason=messages.map(s=>s==="장소와 활동 내용을 입력하세요."?"장소·활동 내용 확인":s.replace(/\.$/,"")).join(" · ");
     return {title:row+"회차",desc:reason,button:"회차 수정",selector:'[data-vp-row="'+row+'"]'};
   }
-  const labels={purpose:"목적",method:"운영 방법",expected:"기대 효과",result:"활동 결과",reflection:"느낀 점"};
   if(text.startsWith("목적·") || text.startsWith("활동 결과와")){
-    const fields=step==="plan"?["purpose","method","expected"]:["result","reflection"];
-    const missing=fields.filter(k=>!p[k]?.trim());
+    const missing=sections[step].filter(k=>!p[k]?.trim());
     return {title:step==="plan"?"계획서 개요":"활동 후기",desc:missing.map(k=>labels[k]).join(" · ")+" 미작성",
       button:"작성하기",selector:'[data-vp-field="'+missing[0]+'"]'};
   }
@@ -61,9 +62,10 @@ function taskFor(issue,p,step){
 }
 
 export function focusTask(root,selector){
-  const target=root?.querySelector(selector);
+  const match=root?.querySelector(selector);
+  const target=match?.disabled?match.closest("label"):match;
   if(!target)return;
-  const fields=Array.from(target.querySelectorAll('input:not([type=checkbox],[type=hidden],[hidden]),textarea,select'));
+  const fields=Array.from(target.querySelectorAll('input:not([type=checkbox],[type=hidden],[hidden],:disabled),textarea:enabled,select:enabled'));
   const focus=target.matches("input,textarea,select")?target:
     target.querySelector(".vph-add:not(:disabled),.vph-thumb") ||
     target.querySelector("[data-vp-convert]:not(:disabled)") ||
@@ -75,9 +77,37 @@ export function focusTask(root,selector){
   el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
 }
 
-export function ProjectChecklist({errors,reviewing,project,step,goApply,dirty,busy,canReturn,rosterReady}){
+// 회차별 판정은 제출 전 확인과 같은 결과를 쓴다. 빈 기본 행은 집계하지 않는다.
+export function ProjectProgress({project:p,step,busy,groups}){
+  const apply=step==="apply",report=step==="actual";
+  const members=projectMembers(p);
+  const rows=apply?[
+    ["프로젝트명",p.title?.trim(),".vp-basic input"],
+    ["담당교사",p.teacherId,".vp-basic select"],
+    [p.previousMembers?.length?"2026 명단":"참여 학생",members.length,'[data-vp-guide="members"]',members.length+"명"],
+  ]:sections[step].map(key=>[labels[key],p[key]?.trim(),'[data-vp-field="'+key+'"]']);
+  if(!apply){
+    const slots=p[step];
+    const filled=slots.length-groups.filter(issue=>issue.row).length;
+    rows.push([report?"실제 활동":"활동 계획",slots.length>0 && filled===slots.length,
+      "[data-vp-sessions]",slots.length?filled+" / "+slots.length+"회":"미등록"]);
+  }
+  const count=rows.filter(([,done])=>done).length;
+  return <div className="vp-progress">
+    <div className="vp-head"><h3>{apply?"신청서":report?"보고서":"계획서"} 입력 현황</h3>
+      <b>{count} / {rows.length}</b>
+    </div>
+    <progress value={count} max={rows.length} aria-label="작성한 항목 수"/>
+    {rows.map(([label,done,selector,detail])=><button key={label} type="button" data-kdn-bare disabled={busy}
+      data-filled={!!done} onClick={e=>focusTask(e.currentTarget.closest(".vp-editor"),selector)}>
+      {done?<CircleCheck size={16} aria-label="작성"/>:<CircleDashed size={16} aria-label="미작성"/>}
+      {label}<span>{detail}</span><ChevronRight size={15} aria-hidden="true"/>
+    </button>)}
+  </div>;
+}
+
+export function ProjectChecklist({groups,reviewing,project,step,goApply,dirty,busy,canReturn,rosterReady}){
   const [all,setAll]=useState(false);
-  const groups=groupIssues(errors);
   const id=useId();
   return <div className="vp-checklist" data-single={groups.length===1}>
     <div className="vp-head">

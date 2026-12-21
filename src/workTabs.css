@@ -23,7 +23,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body {
     }
   }
   @media (min-width:761px) and (max-width:1550px) {
-    & .kdn-app[data-kd-sec="teacherZone"]:has(.kdr-rail:not([data-folded])) {
+    & .kdn-app[data-kd-sec="teacherZone"]:has(.kdr-rail:not([data-folded],.kw-rail)) {
       --kdr-w:192px;
       & .kdr-item {padding-inline:8px;gap:8px}
       & .kdr-sel select {padding-inline:4px}

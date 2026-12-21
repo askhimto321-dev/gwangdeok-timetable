@@ -714,6 +714,23 @@ function StandardsTab({ targets, targetKey, setTarget, standardsFor, onPick, add
 const sidKey = value => String(value ?? "").replace(/\D/g, "");
 const memoCats = targets => [{ key: "memo", label: "공통" }, { key: "memo_att", label: "수업 태도" }, ...targets.map(t => ({ key: `memo_${t.key}`, label: t.label, target: t.key }))];
 
+// 화면 폭과 교사가 직접 선택한 열림 상태만 사용한다. 기록에는 포함하지 않는다.
+function useEvidencePanel() {
+  const [visible, setVisible] = useState(() => {
+    if (getUiMode() !== "light-new") return !writingDesk;
+    if (typeof window === "undefined" || window.innerWidth < 1200) return false;
+    try { return localStorage.getItem("kd_rec_side_open") !== "0"; }
+    catch { return true; }
+  });
+  const toggle = open => {
+    setVisible(open);
+    if (getUiMode() !== "light-new" || window.innerWidth < 1200) return;
+    try { localStorage.setItem("kd_rec_side_open", open ? "1" : "0"); }
+    catch { /* 현재 화면에서만 적용 */ }
+  };
+  return [visible, toggle];
+}
+
 function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, showToast, onClose, targets = [], budgetFor = () => 1500, aiContext = {}, standardsFor = null, onPickStandards = null, reflections = null, onUploadReflections = null, reflSources = [], focus = "", onBulkReflections = null, renderRefl = null }) {
   const [tab, setTab] = useState("memo");
   const [uploading, setUploading] = useState(false);
@@ -760,16 +777,16 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
     try {
       const url = await fileUrl(file);
       const type = String(file.contentType || "");
-      if (type.startsWith("image/") || type === "application/pdf" || /\.(pdf|png|jpe?g|gif|webp)$/i.test(file.name)) setPreview({ name: file.name, url, image: type.startsWith("image/") || /\.(png|jpe?g|gif|webp)$/i.test(file.name) });
+      if (type.startsWith("image/") || type === "application/pdf" || /\.(pdf|png|jpe?g|gif|webp)$/i.test(file.name)) setPreview({ id: file.id, name: file.name, url, image: type.startsWith("image/") || /\.(png|jpe?g|gif|webp)$/i.test(file.name) });
       else { const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); }
     } catch (error) { showToast?.(error?.message || "열지 못했어요.", "error"); }
   };
-  return <aside className="krw-side" data-tour="rw-side">
-    <header className="krw-evidence"><b>작성 근거</b><button type="button" data-kdn-bare className="x" onClick={event => {
+  return <aside className="krw-side" data-tour="rw-side" aria-label="작성 근거">
+    <header className="krw-evidence"><b>작성 근거</b><span className="krw-side-who">{studentLabel}</span><button type="button" data-kdn-bare className="x" onClick={event => {
       const split = event.currentTarget.closest(".krw-split");
       onClose();
       requestAnimationFrame(() => split?.querySelector(".krw-student-actions .side")?.focus());
-    }} aria-label="자료 칸 닫기" title="작성 근거 접기"><PanelRightClose size={16} /></button></header>
+    }} aria-label="작성 근거 접기" aria-expanded="true" title="작성 근거 접기"><PanelRightClose size={16} /><span>접기</span></button></header>
     <div className="krw-side-tabs" role="group" aria-label="작성 근거 종류">
       <button type="button" data-kdn-bare aria-pressed={tab === "memo"} onClick={() => setTab("memo")}><FileText size={14} /> 누가기록</button>
       <button type="button" data-kdn-bare aria-pressed={tab === "ai"} onClick={() => setTab("ai")}><Sparkles size={14} /> AI 도우미</button>
@@ -778,12 +795,18 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
       <button type="button" data-kdn-bare aria-pressed={tab === "files"} onClick={() => setTab("files")}><Paperclip size={14} /> 활동지 {files.length > 0 && <em>{files.length}</em>}</button>
     </div>
     {tab === "memo" ? <div className="krw-memo">
+      <label className="krw-memo-choice">기록 분류
+        <select value={showAll ? "__all" : cat.key} onChange={e => setCatKey(e.target.value)}>
+          <option value="__all">전체 보기</option>
+          {cats.map(item => <option key={item.key} value={item.key}>{item.label}{rec.textOf(sid, item.key).trim() ? " · 작성" : ""}</option>)}
+        </select>
+      </label>
       <div className="krw-memo-cats" role="group" aria-label="누가기록 갈래"><button type="button" data-kdn-bare className="all" aria-pressed={catKey === "__all"} onClick={() => setCatKey("__all")}>전체 보기</button>{cats.map(item => <button key={item.key} type="button" data-kdn-bare aria-pressed={!showAll && item.key === cat.key} onClick={() => setCatKey(item.key)} title={item.label}>{areaLabels[item.target] || item.label}{rec.textOf(sid, item.key).trim() && <i />}</button>)}</div>
       {showAll ? <div className="krw-memo-all">{cats.filter(item => rec.textOf(sid, item.key).trim()).length ? cats.filter(item => rec.textOf(sid, item.key).trim()).map(item => <section key={item.key}>
         <header><b>{item.label}</b><button type="button" data-kdn-bare className="krw-mini" onClick={() => setCatKey(item.key)}>고치기</button><CopyBtn text={rec.textOf(sid, item.key)} />{item.target && <button type="button" data-kdn-bare className="krw-mini" onClick={() => putText(rec.textOf(sid, item.key), "append", item.target)}><ChevronLeft size={12} /> 칸에 넣기</button>}</header>
         <p>{rec.textOf(sid, item.key)}</p>
       </section>) : <p className="krw-side-empty">{studentLabel} 누가기록이 아직 없어요.</p>}</div> : <>
-      <p className="krw-side-note"><b>{studentLabel} · {cat.label}</b><br/>문장을 선택하지 않으면 이 칸의 전체 내용이 들어갑니다.</p>
+      <p className="krw-side-note"><span className="krw-memo-owner"><b>{studentLabel} · {cat.label}</b><br/></span>문장을 선택하지 않으면 기록 전체를 넣습니다.</p>
       <textarea aria-label={`${cat.label} 누가기록`} ref={memoRef} value={memo} spellCheck={false} placeholder={cat.key === "memo_att" ? "예)\n9.5 발표 때 친구 의견을 메모하며 경청\n9.19 모둠 과제에서 자료 정리를 먼저 맡음\n10.2 질문을 자주 하며 개념을 확인" : cat.target ? `'${cat.label}' 활동 관찰을 날짜별로 적어요.\n예)\n9.12 주제 선정 이유를 구체적으로 설명\n10.3 자료 출처를 비교하며 근거 보완` : "예)\n9.12 모둠 토론에서 반대 측 근거를 정리해 발표\n10.3 실험 보고서 오차 원인을 스스로 분석"} onChange={event => rec.edit(`s|${sid}|${cat.key}`, event.target.value)} />
       <div className="krw-put">{targets.length > 0 && <><select value={targetKey} onChange={event => setTarget(event.target.value)} aria-label="넣을 칸">{targets.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select><button type="button" data-kdn-bare className="krw-btn pri" onClick={putIntoField} title="드래그한 글(없으면 전체)을 고른 칸 끝에 붙여요"><ChevronLeft size={14} /> 칸에 넣기</button></>}</div>
       <button type="button" data-kdn-bare className="krw-btn ghost" onClick={() => rec.edit(`s|${sid}|${cat.key}`, `${memo}${memo && !memo.endsWith("\n") ? "\n" : ""}${todayLabel()} `)}><Plus size={14} /> 오늘 날짜로 한 줄 추가</button></>}
@@ -797,7 +820,7 @@ function SidePanel({ rec, sid, studentLabel, studentName = "", scopeLabel, by, s
         <input ref={inputRef} type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.hwp,.hwpx,.doc,.docx,.xlsx,.xls,.ppt,.pptx" onChange={event => { upload(event.target.files, event.target.dataset.mode === "student"); event.target.value = ""; }} /></div>
       <p className="krw-side-note">PDF·사진은 여기서 바로 보며 쓸 수 있어요(파일 하나 30MB 이하).</p>
       {files.length ? <ul>{files.map(file => <li key={file.id}><button type="button" data-kdn-bare className="nm" onClick={() => open(file)}><FileText size={14} /> {file.name}</button><small>{file.sid ? "이 학생" : "반 공용"}</small><button type="button" data-kdn-bare className="rm" title="목록에서 빼기" onClick={() => { if (window.confirm(`'${file.name}'을(를) 목록에서 뺄까요?`)) rec.edit("files", rec.files.map(item => item.id === file.id ? { ...item, removed: true } : item)); }}><Trash2 size={13} /></button></li>)}</ul> : <p className="krw-side-empty">아직 올린 활동지가 없어요.</p>}
-      {preview && <div className="krw-preview"><header><b>{preview.name}</b><button type="button" data-kdn-bare onClick={() => setPreview(null)}><X size={14} /></button></header>{preview.image ? <img src={preview.url} alt={preview.name} /> : <iframe title={preview.name} src={preview.url} />}</div>}
+      {preview && files.some(file => file.id === preview.id) && <div className="krw-preview"><header><b>{preview.name}</b><button type="button" data-kdn-bare aria-label="활동지 미리보기 닫기" onClick={() => setPreview(null)}><X size={14} /></button></header>{preview.image ? <img src={preview.url} alt={preview.name} /> : <iframe title={preview.name} src={preview.url} />}</div>}
     </div>}
   </aside>;
 }
@@ -1124,7 +1147,7 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
     </div>
     {children}
     <div className="krw-student-actions">
-      {showSide && <button type="button" data-kdn-bare className="side" data-tour="rw-side" onClick={openEvidence} aria-label="작성 근거 열기" title="작성 근거 열기"><PanelRightOpen size={16} /> 작성 근거 열기</button>}
+      {showSide && <button type="button" data-kdn-bare className="side" data-tour="rw-side" onClick={openEvidence} aria-label="작성 근거 열기" aria-expanded="false" title="작성 근거 열기"><PanelRightOpen size={16} /> 작성 근거 열기</button>}
       <button type="button" data-kdn-bare disabled={index <= 0} onClick={() => onStep(-1)} aria-label="이전 학생" title="이전 학생 (Alt+↑)"><ChevronLeft size={18} /></button>
       <button type="button" data-kdn-bare disabled={index >= count - 1} onClick={() => onStep(1)} aria-label="다음 학생" title="다음 학생 (Alt+↓)"><ChevronRight size={18} /></button>
     </div>
@@ -1701,7 +1724,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   const [find, setFind] = useState("");
   const [rosterHost, setRosterHost] = useState(null);
   const [filter, setFilter] = useState("all");
-  const [side, setSide] = useState(!writingDesk);
+  const [side, setSide] = useEvidencePanel();
   const [paste, setPaste] = useState(false);
   const [dupOpen, setDupOpen] = useState(false);
   const [evOpen, setEvOpen] = useState(false);
@@ -2071,7 +2094,7 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
   const folds = useFieldFolds(storageKey, sid);
   const [copied, setCopied] = useState(false);
   const [filter, setFilter] = useState("all");
-  const [side, setSide] = useState(!writingDesk);
+  const [side, setSide] = useEvidencePanel();
   const [paste, setPaste] = useState(false);
   const [dupOpen, setDupOpen] = useState(false);
   const [stdFor, setStdFor] = useState(null); // 성취기준 고르는 활동 id
@@ -2533,7 +2556,10 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
   };
 
   const [compactNav, setCompactNav] = useState(() => {
-    try { return localStorage.getItem("kd_rec_compact_nav") === "1"; } catch { return false; }
+    try {
+      const saved = localStorage.getItem("kd_rec_compact_nav");
+      return saved === null ? getUiMode() === "light-new" && window.innerWidth >= 1001 : saved === "1";
+    } catch { return false; }
   });
   const toggleNav = () => {
     setCompactNav(!compactNav);
@@ -2750,6 +2776,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-acts .add{display:inline-flex;gap:4px}.krw-acts .add input{min-height:34px;padding:0 12px;border-radius:99px;border:1.5px dashed var(--kdn-line,#d8d5ce);background:transparent;font:inherit;font-size:13px;color:inherit}
 .krw-acts .add button{display:inline-flex;align-items:center;gap:3px;min-height:34px;padding:0 14px;border:0;border-radius:99px;background:#17181d;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .krw-acts .hidden{font-size:12px;color:var(--kdn-muted,#8a8f99)}.krw-acts .hidden button{display:inline-flex;gap:3px;width:auto;padding:0 8px;font-size:12px}
+.krw-side-who,.krw-evidence .x span,.krw-memo-choice{display:none}
 .krw-side{position:sticky;top:70px;display:grid;gap:10px;align-content:start;max-height:calc(100vh - 90px);overflow:auto;padding:12px;border-radius:20px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e7e5e0)}
 .krw-side>header{display:flex;align-items:center;gap:6px}.krw-side .x{display:grid;place-items:center;width:32px;height:32px;margin-left:auto;border:0;border-radius:9px;background:var(--kdn-surface-2,#f3f2ef);color:var(--kdn-ink-soft,#5b606b);cursor:pointer}
 .krw-side-tabs{display:flex;gap:2px;padding:3px;border-radius:11px;background:var(--kdn-surface-2,#f3f2ef)}

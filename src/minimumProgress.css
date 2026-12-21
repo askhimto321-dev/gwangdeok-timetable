@@ -1,0 +1,197 @@
+/* 출결·예방지도 우측 현황. 작은 화면과 인쇄에서는 기존 단일 표/명단을 유지한다. */
+.kpa .kpa-entry-layout { display:contents }
+.kpa :is(.kpa-progress,.kpa-progress-title,.kpa-progress-toggle) { display:none!important }
+
+@media screen and (min-width:1181px) {
+  html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area .kpa {
+    /* 단계 이동, 현재 화면의 탭, 표 도구를 서로 다른 층으로 구분한다. */
+    & .kpa-hd:not([data-plan-mode]) {
+      grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;
+      & > :is(.band,.kpa-current-step) {grid-column:1/-1}
+      & .kpa-back {margin:0}
+      & .kpa-back button {
+        background:transparent;border:0;border-radius:6px;
+        color:var(--mf-muted);
+        &:hover {color:var(--mf-active);background:var(--mf-soft)}
+        & span {display:none}
+      }
+      & .kpa-steps {
+        display:flex!important;
+        flex-wrap:wrap;
+        align-items:center;
+        gap:clamp(14px,2vw,30px)!important;
+        background:transparent!important;
+        box-shadow:none!important;
+        border:0!important;
+        & button[data-kdn-bare] {
+          border:0!important;
+          border-radius:6px!important;
+          box-shadow:none!important;
+          background:transparent!important;
+          padding:5px 7px!important;
+          min-height:35px!important;
+          color:var(--mf-muted)!important;
+          flex:none;
+          & i {width:21px!important;height:21px!important}
+          & b {font-weight:600}
+          & small {display:none}
+          &.on {color:var(--mf-active)!important;background:var(--mf-soft)!important}
+          &.on b {font-weight:760}
+          &:hover {background:var(--mf-soft)!important}
+          & + button::before {
+            content:"";position:absolute;right:100%;width:clamp(14px,2vw,30px);
+            height:1px;background:var(--mf-edge);
+          }
+        }
+      }
+    }
+    & .kpa-booktop .kpa-bigtabs.is-3, & .kpa-sum2 .kpa-utabs {
+      display:flex!important;
+      width:auto!important;
+      align-items:center;
+      gap:6px!important;
+      padding:0!important;
+      background:transparent!important;
+      border:none!important;
+      & button[role=tab] {
+        justify-content:center;
+        border:0!important;
+        border-radius:0!important;
+        padding:4px 10px!important;
+        background:transparent!important;
+        color:var(--mf-muted)!important;
+        box-shadow:none!important;
+        min-height:36px!important;
+        gap:5px!important;
+        &.on {color:var(--fill-blue)!important;box-shadow:inset 0 -3px var(--fill-blue)!important}
+        &:hover {background:var(--ks2)!important}
+        & :is(b,svg) {color:inherit!important}
+        & svg {width:16px}
+        & b {font-size:14px!important}
+        & small {display:none}
+      }
+    }
+    & .kpa-entry-filters {
+      & label:has(input[type=search]) {flex:1 1 142px;max-width:285px}
+      & input[type=search] {width:100%;min-width:0}
+      & .kpa-calendar-name {max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      @media (max-width:1279px) {
+        & .kpa-calendar-name {display:none}
+      }
+    }
+    @container fill (min-width:665px) and (max-width:750px) {
+      & .kpa-fill-fields[data-student=true] {
+        grid-template-columns:1fr 1fr 1.18fr;
+        & .kpa-fill-period {grid-column:span 2}
+      }
+    }
+    & .kpa-progress-title {
+      display:block!important;
+      color:var(--ki);
+      font-size:15px;
+      font-weight:750;
+      line-height:1.5;
+      padding:0 0 8px;
+      border-bottom:1px solid var(--mf-edge);
+    }
+    & button.kpa-progress-toggle {
+      display:inline-flex!important;
+      gap:5px;
+      align-items:center;
+      justify-content:center;
+      margin:0;
+      padding:5px 8px!important;
+      min-height:34px;
+      font:inherit;
+      font-size:13px!important;
+      font-weight:650;
+      line-height:1.3;
+      white-space:nowrap;
+      color:var(--mf-active)!important;
+      background:transparent!important;
+      border:1px solid var(--mf-edge)!important;
+      border-radius:7px!important;
+      cursor:pointer;
+      &:is(:hover,[aria-expanded=false]) { background:var(--mf-soft)!important }
+    }
+    & .ln-map > header > div { margin-right:auto }
+    & .ln-map-side { overflow-wrap:anywhere }
+    & .kpa-entry-layout {
+      display:grid;
+      grid-template-columns:minmax(0,1fr) clamp(300px,23vw,360px);
+      gap:12px;
+      align-items:start;
+      & .kpa-entry-sheet { min-width:0 }
+    }
+    & .kpa-progress {
+      display:block!important;
+      max-height:clamp(275px,47dvh,580px);
+      overflow:auto;
+      scrollbar-width:thin;
+      padding:12px;
+      border:1px solid var(--mf-edge);
+      border-radius:11px;
+      background:var(--mf-page);
+      color:var(--ki);
+      font-variant-numeric:tabular-nums;
+      & .kpa-progress-name {
+        display:flex;
+        align-items:baseline;
+        justify-content:space-between;
+        gap:5px;
+        margin:10px 0;
+        font-size:15px;
+        overflow-wrap:anywhere;
+        & span { font-size:13px;color:var(--mf-muted) }
+      }
+      & table {
+        width:100%;
+        min-width:0!important;
+        border-collapse:separate;
+        border-spacing:0;
+        font-size:13px;
+        line-height:1.35;
+      }
+      & :is(th,td) {
+        text-align:center;
+        white-space:nowrap;
+        padding:7px 4px;
+        border:0;
+        border-bottom:1px solid var(--mf-edge);
+        &:first-child { text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere }
+      }
+      & th { font-weight:600 }
+      & thead th {
+        position:sticky;
+        top:-12px;
+        background:var(--ks2);
+        color:var(--mf-muted);
+      }
+      & [data-tag] {
+        display:inline-block;
+        border-radius:5px;
+        font-weight:650;
+        font-size:12px;
+        padding:3px 5px;
+        color:var(--mf-active);
+        background:var(--mf-soft);
+      }
+      & [data-tag="위험"] { color:var(--mf-warn);background:var(--mf-alert) }
+      & [data-tag="미도달"] {
+        color:#a42b25;background:#ffebe8;
+        &:is([data-kd-ui="dark"] *) { color:#ffbdb2;background:#512a31 }
+      }
+      & [data-tag="가능"] { color:var(--mf-muted);background:var(--ks2) }
+    }
+    & .kpa-book-split {
+      grid-template-columns:minmax(0,1fr) clamp(228px,18.5vw,260px);
+      & .kpa-side { grid-column:2;grid-row:1;min-width:0 }
+      & .kpa-detail { grid-column:1;grid-row:1 }
+    }
+    & :is(.kpa-entry-layout,.ln-attendance,.kpa-book-split)[data-folded=true] {
+      grid-template-columns:minmax(0,1fr)!important;
+      & > :is(.kpa-progress,.ln-map-side,.kpa-side) { display:none!important }
+    }
+  }
+}
