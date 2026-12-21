@@ -1,6 +1,7 @@
 import { WORK_YEAR, localYearKey } from "./schoolYear.js";
 import { assertGradeYear, isGradeWorkspace, removeGradeWorkspaces } from "./gradeYear.js";
 import { studentDraft, scoreEntryIssue, studentEditPatch } from "./teacherScoreEntry.js";
+import { gradeStudentIndex, hasGradeRoster } from "./gradeStudentNames.js";
 import "./teacherScoreEntry.css";
 import "./teacherResults.css";
 import "./gradeRegistration.css";
@@ -409,7 +410,7 @@ const GRADE_CALC_TOUR = [
   { target: "tg-upload", title: "3. 평가 자료 등록", body: "1차만 봤으면 1차만, 수행은 끝난 반부터 올려도 됩니다. 논술형 점수는 나중에 따로 넣을 수 있어요." },
   { target: "tg-save", title: "4. 자동 저장", body: "고친 내용은 이 브라우저에 바로 저장되고, 학교 공동 저장을 한 과목은 같은 과목 선생님과 자동으로 합쳐져요." },
 ];
-export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], roster = {}, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
+export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], roster, semesterData, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
   const storageKey = localYearKey(`kd_teacher_grade_workspace_v2_${teacher?.id || "shared"}_${grade}`);
   const legacyStorageKey = localYearKey(`kd_teacher_grade_workspace_v1_${teacher?.id || "shared"}_${grade}`);
   const initialRef = useRef(null);
@@ -1554,11 +1555,26 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     }
   };
 
-  const rosterNames = useMemo(() => {
-    const map = {};
-    Object.entries(roster || {}).forEach(([sid, info]) => { map[String(sid)] = info; });
-    return map;
-  }, [roster]);
+  const [nameRefresh, setNameRefresh] = useState(null);
+  const [checkingNames, setCheckingNames] = useState(false);
+  const reloaded = nameRefresh?.base === db.roster ? nameRefresh?.value : null;
+  const { index: rosterNames, missing: missingNames } = useMemo(() => gradeStudentIndex({
+    grade, semester, roster: reloaded ? null : roster, rosters: reloaded || db.roster,
+    semesterData, written: sortedWritten, performance, studentOverrides,
+  }), [grade, semester, roster, db.roster, reloaded, semesterData, sortedWritten, performance, studentOverrides]);
+  const checkNames = async () => {
+    if (checkingNames) return;
+    setCheckingNames(true);
+    try {
+      const value = await readStorage("kd_roster", null, { throwOnError: true, displayOnly: true });
+      if (!hasGradeRoster(value, grade)) throw new Error("empty roster");
+      setNameRefresh({ base: db.roster, value });
+    } catch {
+      showToast?.("명단을 불러오지 못했습니다. 기존 표시를 유지합니다.", "error");
+    } finally {
+      setCheckingNames(false);
+    }
+  };
 
   const combinedRows = useMemo(() => {
     const studentIds = new Set(Object.keys(studentOverrides || {}));
@@ -1620,7 +1636,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const fullVector = [...preManualVector, manualPriority == null ? null : 1000 - manualPriority];
       return {
         sid,
-        name: override.name || perfStudent?.name || info.name || "",
+        name: info.name || "",
         classNumber: asNumber(override.classNumber) || perfStudent?.classNumber || Number(sid.slice(1, 3)) || info.class || null,
         number: asNumber(override.number) || perfStudent?.number || Number(sid.slice(3, 5)) || info.number || null,
         neisId: override.neisId || perfStudent?.neisId || "",
@@ -1667,7 +1683,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         const excluded = ["withdrawn", "transferred"].includes(enrollmentStatus) && !(override.excludeScope === "final" && score != null);
         return {
           sid,
-          name: override.name || info.name || student.name || "",
+          name: info.name || "",
           classNumber: asNumber(override.classNumber) || student.classNumber || Number(sid.slice(1,3)) || info.class || null,
           number: asNumber(override.number) || student.number || Number(sid.slice(3,5)) || info.number || null,
           score,
@@ -1840,7 +1856,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       const present = sortedWritten.map(item => Boolean(item.students?.[sid]));
       const first = present.indexOf(true), last = present.lastIndexOf(true);
       const info = rosterNames[sid] || {};
-      const base = { sid, name: override.name || info.name || Object.values(sortedWritten).map(item => item.students?.[sid]?.name).find(Boolean) || "", classNumber: asNumber(override.classNumber) || info.class || Number(sid.slice(1, 3)) || null, number: asNumber(override.number) || info.number || Number(sid.slice(3, 5)) || null };
+      const base = { sid, name: info.name || "", classNumber: asNumber(override.classNumber) || info.class || Number(sid.slice(1, 3)) || null, number: asNumber(override.number) || info.number || Number(sid.slice(3, 5)) || null };
       if (last < present.length - 1) list.push({ ...base, kind: "left", exam: sortedWritten[last + 1].title, took: sortedWritten[last].title });
       else if (first > 0) {
         const missingExams = sortedWritten.slice(0, first).filter(item => !Object.prototype.hasOwnProperty.call(override.writtenScores || {}, item.id) || override.writtenScores[item.id] == null);
@@ -1947,8 +1963,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     XLSX.writeFile(workbook, resultFileName({ ...activeTerm, subject: context?.subject, title: exportTitle, scope: range, count: rows.length }));
   };
 
-  const editorFor = useCallback((sid, row) => studentDraft(sid, combinedRows.find(item => String(item.sid) === sid) || row,
-    studentOverrides?.[sid], rosterNames[sid]), [combinedRows, studentOverrides, rosterNames]);
+  const editorFor = useCallback((sid, row) => ({
+    ...studentDraft(sid, combinedRows.find(item => String(item.sid) === sid) || row, studentOverrides?.[sid], rosterNames[sid]),
+    name: rosterNames[sid]?.name || "",
+  }), [combinedRows, studentOverrides, rosterNames]);
   const openStudentEditor = useCallback((row = null) => {
     const sid = String(row?.sid || "");
     const initial = editorFor(sid, row || undefined);
@@ -2312,6 +2330,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       <div style={{display: !newUi || calcStep === 3 ? "contents" : "none"}}>
       <section className="minimum-print-area" style={ui.section}>
         <div className={newUi ? "kdn-hide-new" : undefined} style={ui.sectionHeader}><div><span style={ui.stepBadge}>3</span><strong style={ui.sectionTitle}>결과 확인</strong><p className="kdn-hide-new" style={ui.sectionHint}>지필평가, 학기말 성적과 최소성취수준 예방지도를 한 화면에서 전환합니다.</p></div>{!newUi && <button type="button" className="no-minimum-print" style={ui.printButton} onClick={printActive}><Printer size={14}/> 인쇄·PDF</button>}</div>
+        {missingNames > 0 && <div className="tg-name-check no-minimum-print" role="status">
+          <strong>이름 미연결 {missingNames}명</strong>
+          <span>{reloaded ? "명단과 성적 자료에서 같은 학번의 이름을 확인해 주세요." : "학교 명단에서 학번을 다시 대조할 수 있습니다."}</span>
+          <button type="button" data-kdn-bare disabled={checkingNames} onClick={checkNames}>
+            <RotateCcw size={14} aria-hidden="true"/>{checkingNames ? "확인 중…" : "이름 다시 확인"}
+          </button>
+        </div>}
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
         {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}><div className="kdn-rs-tabs no-minimum-print" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}

@@ -3,6 +3,7 @@ import { volunteerMenus } from "./commandPalette.js";
 import LoadState from "./LoadState.jsx";
 import { calendarCarry } from "./rolloverSafety.js";
 import { assertVacantPosition, currentStudentAccount, currentStudentAccounts, visibleAccounts } from "./studentAccountYear.js";
+import { gradeNameSummary } from "./gradeStudentNames.js";
 import { assertGradeYear } from "./gradeYear.js";
 import { WORK_YEAR, localYearKey, yearSession, schoolYearAt, yearChangedMessage } from "./schoolYear.js";
 import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -3584,7 +3585,7 @@ function TeacherZoneWorkspace({
     </div>
     {workspaceMode === "home" && <TeacherZoneHome key={modeRequest?.mode === "home" ? modeRequest.at : "board"} subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
     {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
-      <DeferredPanel label="성적 산출 도구"><TeacherGradeAnalyzer key={gradeScope()} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={mergedRoster} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
+      <DeferredPanel label="성적 산출 도구"><TeacherGradeAnalyzer key={gradeScope()} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={roster} semesterData={gdb?.semesterData} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
         homeroomClass={activeTeacher?.homeroomClass || ""}
         jumpRequest={gradeJump?.scope === gradeScope() ? gradeJump : null}
@@ -7116,6 +7117,8 @@ const ADMIN_TABS = [
 ];
 // 처리할 항목과 운영 중인 항목을 분리한다. 조회 중인 자료는 미등록으로 세지 않는다.
 function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}, accounts = {}, onOpen }) {
+  const nameStats = useMemo(() => gradeNameSummary(db.teacherGradeWorkspaces, grade, semester, db.roster, gdb?.semesterData),
+    [db.teacherGradeWorkspaces, grade, semester, db.roster, gdb?.semesterData]);
   const semLabel = semester === "sem1" ? "1학기" : "2학기";
   const classes = Array.from(new Set(Object.values(roster || {}).map(info => String(info?.class || "")).filter(Boolean)));
   const ttClasses = Object.keys(timetables || {}).filter(key => timetables[key] && Object.keys(timetables[key] || {}).length);
@@ -7159,6 +7162,15 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
           <strong>{action}<ArrowRight size={15} aria-hidden="true"/></strong>
         </button>)}
       {!todos.length && <p role="status">{gdb ? "지금 확인할 일이 없습니다." : "성적과 대입 사례 확인 중"}</p>}
+      {!!nameStats.length && <details className="kd-name-audit">
+        <summary>성적 산출 · 이름 연결 점검 <small>{grade}학년 {semLabel} 공동본 {nameStats.length}과목</small></summary>
+        <table aria-label="과목별 이름 연결 현황">
+          <thead><tr><th scope="col">과목</th><th scope="col">대상</th><th scope="col">연결</th><th scope="col">미연결</th></tr></thead>
+          <tbody>{nameStats.map(({subject,total,missing}, i) =>
+            <tr key={i}><th scope="row">{subject}</th><td>{total}명</td><td>{total - missing}명</td>
+              <td data-missing={!!missing}>{missing}명</td></tr>)}</tbody>
+        </table>
+      </details>}
     </section>
     <div>
       <section aria-label="운영 현황"><h2>운영 현황</h2>

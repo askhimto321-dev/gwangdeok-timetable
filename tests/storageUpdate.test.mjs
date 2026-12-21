@@ -983,3 +983,18 @@ test("개별 자동 백업의 목록이나 마지막 조각을 읽는 동안 검
     for(const [id,row] of saved) docs.set(id,row);
   }
 });
+
+test("이름 표시 전용으로 재조회해도 처음 명단을 못 읽은 화면의 저장 차단은 유지한다", async () => {
+  const key = "roster-display-only";
+  docs.set(key, { v: 1, data: { value: "{" } });
+  const log = console.error;
+  try {
+    console.error = () => {};
+    assert.deepEqual(await readStorage(key, {}), {});
+  } finally { console.error = log; }
+  docs.set(key, { v: 2, data: { value: '{"ok":true}' } });
+  assert.deepEqual(await readStorage(key, {}, { displayOnly:true, throwOnError:true }), { ok:true });
+  const result = await updateStorage(key, {}, () => ({}), { requireLoaded:true });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /불러오지 못한/);
+});
