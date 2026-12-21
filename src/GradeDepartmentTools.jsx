@@ -906,7 +906,7 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
       </select>}
       <label className="gdx-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} aria-label="학번·이름·전화번호·학적·자치 역할로 찾기" placeholder={compact ? "학번·이름·연락처 검색" : "학번·이름·전화번호·학적·자치 역할로 찾기"}/></label>
       <select className="gdx-select" value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setSelected([])}} aria-label="학기별 학급·학생 자치 필터">{LEADERSHIP_ROLE_FILTERS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
-      {canViewAll && <div className="gdx-pills" role="tablist" aria-label="학급 선택"><button type="button" className={classFilter==="전체"?"is-on":""} onClick={()=>{setClassFilter("전체");setSelected([])}}>전체</button>{classes.map(value=><button key={value} type="button" className={classFilter===value?"is-on":""} onClick={()=>{setClassFilter(value);setSelected([])}}>{value}반</button>)}</div>}
+      {canViewAll && <div className="gdx-pills" role="group" aria-label="학급 선택"><button type="button" aria-pressed={classFilter==="전체"} className={classFilter==="전체"?"is-on":""} onClick={()=>{setClassFilter("전체");setSelected([])}}>전체</button>{classes.map(value=><button key={value} type="button" aria-pressed={classFilter===value} className={classFilter===value?"is-on":""} onClick={()=>{setClassFilter(value);setSelected([])}}>{value}반</button>)}</div>}
       {!canViewAll && lockedClass && <span className="gdx-lock">{lockedClass}반 (담임 학급)</span>}
     </section>
     <section className={`gdx-bulk${selected.length || dirtyRoleCount ? " is-active" : ""}`} aria-label="선택 학생 작업">

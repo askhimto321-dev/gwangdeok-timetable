@@ -1,0 +1,197 @@
+/* 담당 과목과 반 선택은 한 묶음, 포트폴리오 작업은 요약 바로 아래에 둔다. */
+.ls {
+  --ls-active:#006856;
+  --ls-tint:#dcf2eb;
+  --ls-progress:#12674b;
+  --ls-info:#265a90;
+  --ls-warning:#95500c;
+  --ls-error:#af281e;
+  --ls-edge:var(--work-edge,#b6c5cf);
+  --ls-side:var(--kdn-muted,#506171);
+  --ls-surface:var(--kdn-surface,#fff);
+}
+html[data-kd-ui="dark"] .ls {
+  --ls-active:#80e6ca;
+  --ls-tint:#133d37;
+  --ls-progress:#7ae3b3;
+  --ls-info:#a1caff;
+  --ls-warning:#ffbe72;
+  --ls-error:#ff9b96;
+}
+html[data-kd-contrast="high"] .ls {
+  --ls-edge:currentColor;
+  --ls-side:var(--kdn-ink);
+}
+.ls :is(.ls-pickbar,.ls-actionbar) {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  min-width:0;
+  font-variant-numeric:tabular-nums;
+  & :is(button,select) {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    font:inherit;
+    font-size:14px;
+    line-height:1.35;
+    font-weight:700;
+    padding:6px 10px;
+    min-height:36px;
+    max-width:100%;
+    color:inherit;
+    border:1px solid var(--ls-edge);
+    border-radius:8px;
+    background:var(--ls-surface);
+    cursor:pointer;
+    &:where(:not(:disabled,[aria-pressed="true"])):hover { background:var(--ls-tint); color:var(--ls-active); }
+    &:focus-visible { outline:2px solid var(--ls-active); outline-offset:2px; }
+    &:disabled { cursor:default; opacity:.65; }
+  }
+  & svg { flex:none; }
+}
+.ls .ls-courses,.ls .ls-course,.ls .ls-sections,.ls .ls-picktools {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  min-width:0;
+  gap:6px;
+}
+.ls .ls-courses { gap:8px 22px; flex:1 1 440px; }
+.ls .ls-course {
+  gap:6px 12px;
+  & > b { font-size:15px; font-weight:750; word-break:keep-all; overflow-wrap:anywhere; }
+}
+.ls .ls-sections {
+  flex:1 1 max-content;
+  max-width:100%;
+  & button {
+    border-color:var(--ls-edge);
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+  }
+  & small { font-weight:500; font-size:13px; color:var(--ls-side); }
+  & button[aria-pressed="true"] {
+    background:var(--ls-tint);
+    border-color:var(--ls-active);
+    color:var(--ls-active);
+    box-shadow:inset 0 -2px var(--ls-active);
+    & small { color:inherit; font-weight:650; }
+  }
+}
+.ls .ls-picktools {
+  margin-left:auto;
+  & select.ls-viewpick { width:9.5em; padding-inline:10px; }
+  & select.is-on { width:15em; border-color:var(--ls-info); color:var(--ls-info); }
+}
+.ls .ls-actionbar {
+  border-bottom:1px solid var(--ls-edge);
+  & .ls-modes { align-self:flex-end; display:flex; max-width:100%; gap:4px; }
+  & .ls-modes button {
+    border:0;
+    padding:9px 16px;
+    border-radius:8px 8px 0 0;
+    background:transparent;
+    color:var(--ls-side);
+    font-size:15px;
+    min-height:44px;
+    white-space:nowrap;
+    &[aria-pressed="true"] {
+      background:var(--ls-active);
+      color:var(--ls-surface);
+      box-shadow:inset 0 -3px color-mix(in srgb,currentColor 40%,transparent);
+    }
+  }
+  & .ls-activity {
+    display:flex;
+    flex:1 1 430px;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:flex-end;
+    gap:6px 16px;
+    padding-block:3px;
+    margin-left:auto;
+    min-width:0;
+    font-size:13px;
+    font-weight:600;
+  }
+  & :is(.ls-partners,.ls-record,.ls-save) { display:inline-flex; align-items:center; gap:6px; }
+  & .ls-partners {
+    color:var(--ls-info);
+    white-space:nowrap;
+    max-width:clamp(11em,100% - 27em,32em);
+    & b { color:var(--kdn-ink); font-weight:650; white-space:normal; overflow-wrap:anywhere; word-break:keep-all; }
+  }
+  & .ls-record { color:var(--ls-progress); white-space:nowrap; }
+  & .ls-record.is-open::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
+  & .ls-record.is-view { color:var(--ls-info); }
+  & .ls-save { color:var(--ls-side); white-space:nowrap; }
+  & .ls-save.is-ok svg { color:var(--ls-progress); }
+  & .ls-save.is-saving, & .ls-record.is-closed { color:var(--ls-warning); }
+  & .ls-save.is-error { color:var(--ls-error); }
+  & .ls-save button { min-height:28px; padding:3px 8px; }
+  & .ls-closebtn[aria-expanded=true] {
+    background:var(--ls-tint);
+    color:var(--ls-active);
+    border-color:currentColor;
+    & svg:last-child { transform:rotate(180deg); }
+  }
+}
+html[data-kd-ui="dark"] .ls :is(.ls-view,.ls-stabs) button.is-on {
+  color:var(--ls-active);
+  background:var(--ls-tint);
+}
+html:root .kdn-app .kdr-page .ls .ls-port-summary.kdhx.is-row .hero { align-self:stretch; }
+html:root .kdn-app .kdr-page .ls .ls-port-summary.kdhx.is-row .hero .ring {
+  width:64px;
+  height:64px;
+}
+html[data-kd-theme="light-new"] .ls .ls-port-summary .hero .ring .bg { fill:#103e3a; }
+@media (max-width:760px) {
+  .ls .ls-courses { gap:8px; }
+  .ls .ls-course { width:100%; }
+  .ls .ls-picktools { margin-left:0; }
+  .ls .ls-picktools .ls-gear span { display:none; }
+  .ls .ls-actionbar {
+    & .ls-modes { width:100%; }
+    & .ls-modes button { flex:1; padding-inline:6px; }
+    & .ls-partners { max-width:100%; }
+    & .ls-activity { justify-content:flex-start; gap:6px 12px; margin-left:0; }
+  }
+}
+
+/* 실시간 설정만 스위치로 표현하고 일괄 처리 대상은 체크박스로 유지한다. */
+.ls .ls-settings .ls-toggle { flex:none; max-width:100%; word-break:keep-all; }
+@media (forced-colors:none) {
+  .ls .ls-settings .ls-toggle input[role="switch"] {
+    appearance:none;
+    flex:none;
+    box-sizing:border-box;
+    width:38px;
+    height:22px;
+    min-height:0;
+    padding:2px;
+    margin:0;
+    border-radius:99px;
+    border:1px solid var(--ls-side);
+    background:var(--ls-surface);
+    cursor:pointer;
+    &::before {
+      display:block;
+      content:"";
+      width:16px;
+      height:16px;
+      border-radius:50%;
+      background:var(--ls-side);
+    }
+    &:checked {
+      background:var(--ls-active);
+      border-color:var(--ls-active);
+      &::before { background:var(--ls-surface); transform:translateX(16px); }
+    }
+    &:focus-visible { outline:2px solid var(--ls-active); outline-offset:2px; }
+    &:disabled { cursor:default; }
+  }
+}

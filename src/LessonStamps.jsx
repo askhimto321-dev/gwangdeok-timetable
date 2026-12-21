@@ -1,4 +1,5 @@
 import LoadState from "./LoadState.jsx";
+import lessonToolbar from "./lessonToolbar.css?inline";
 // 선생님 ZONE › 수업 포트폴리오 (수학 도장노트 기능을 KDTIME으로 옮기고 넓힘) — 휴대폰에서 쓰기 좋게 세로형
 // - 반·분반 명단은 KDTIME 학생 명단(학급 고정 수업)·이동수업 출석부(이동수업)에서 바로 가져옵니다(따로 입력하지 않음).
 // - 탭 3개: 도장(◀ 수업 ▶ 고르기 · 명단에서 한 명씩 / 표로 바꾸면 학생 × 차시 도장판) · 채점 · 현황(학생별)
@@ -7,7 +8,7 @@ import LoadState from "./LoadState.jsx";
 // - 저장: 바꾸기마다 기기에 먼저 적어 두고(저장 대기) 서버에 보냅니다. 연결이 끊겨도 기기에 남아 있다가 자동으로 다시 보냅니다.
 //   서버는 도장부마다 kd_stamps__{학년-학기-과목-반}(같은 반 선생님끼리 함께 씀), 덮어쓸 때마다 자동 백업.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users } from "lucide-react";
+import { Stamp, Plus, Trash2, Copy, Check, Download, CloudOff, Cloud, Loader2, Settings2, Sparkles, ChevronLeft, ChevronRight, X, List, Grid3x3, PencilLine, ListPlus, Lock, Users, ChevronDown } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { stampLocalPrefix, stampQueue } from "./lessonStampQueue.js";
 import { localYearKey } from "./schoolYear.js";
@@ -275,37 +276,67 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
   const waiting = pending.length;
   const saveTone = waiting ? (save.state === "error" ? "error" : "saving") : save.offline ? "error" : "ok";
   const openSettings = section => setSheet({ type: "settings", section });
+  const courses = new Map();
+  for (const item of books) {
+    if (!courses.has(item.subject)) courses.set(item.subject, []);
+    courses.get(item.subject).push(item);
+  }
+  const partners = coTeachers[meta.id]?.join(" · ");
+  const closedCount = Object.values(book?.sessionClosures || {}).filter(x => x.closed).length;
   return <div className="ls">
     <style>{LS_CSS}</style>
-    <div className="ls-head">
-      <div className="ls-books" role="tablist" aria-label="반·분반">{books.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={item.id === meta.id} className={item.id === meta.id ? "is-on" : ""} onClick={() => setPickedId(item.id)}><b>{item.subject} <span>{item.label.split(" · ")[0]}</span></b><small>{item.students.length}명{coTeachers[item.id]?.length ? ` · 공동 ${coTeachers[item.id].join("·")}` : ""}</small></button>)}
+    <div className="ls-pickbar">
+      <div className="ls-courses">
+        {Array.from(courses, ([subject, classes]) => <div className="ls-course" role="group" aria-label={subject} key={subject}>
+          <b>{subject}</b>
+          <div className="ls-sections">
+            {classes.map(item => {
+              const label = item.label.split(" · ")[0];
+              const shared = coTeachers[item.id]?.join(" · ");
+              return <button key={item.id} type="button" data-kdn-bare aria-pressed={item.id === meta.id}
+                aria-label={`${subject} ${label} ${item.students.length}명${shared ? `, 공동 담당 ${shared}` : ""}`}
+                title={shared ? `공동 담당 · ${shared}` : undefined} onClick={() => setPickedId(item.id)}>
+                {label}<small>{item.students.length}명</small>
+              </button>;
+            })}
+          </div>
+        </div>)}
+      </div>
+      <div className="ls-picktools">
         {viewBooks.length > 0 && <select className={`ls-viewpick ${readOnly ? "is-on" : ""}`} value={readOnly ? meta.id : ""} onChange={e => e.target.value && setPickedId(e.target.value)} aria-label="같은 과목 다른 반 보기">
-          <option value="">같은 과목 다른 반 보기…</option>
+          <option value="">다른 반 조회</option>
           {viewBooks.map(item => <option key={item.id} value={item.id}>{item.subject} {item.label.split(" · ")[0]} · {item.owners.join("·")} 선생님</option>)}
         </select>}
+        {mobile && book && <button type="button" data-kdn-bare className="ls-overview" aria-expanded={showOverview} onClick={() => setShowOverview(value => !value)}>{showOverview ? "요약 접기" : "요약"}</button>}
+        <button type="button" data-kdn-bare className="ls-gear" disabled={!book} onClick={() => openSettings("")} aria-label="설정"><Settings2 size={17} /><span>설정</span></button>
       </div>
-      {mobile && book && <button type="button" data-kdn-bare className="ls-chip ls-overview" aria-expanded={showOverview} onClick={() => setShowOverview(value => !value)}>{showOverview ? "요약 접기" : "요약"}</button>}
-      <button type="button" data-kdn-bare className="ls-gear" onClick={() => openSettings("")} aria-label="설정"><Settings2 size={17} /><span>설정</span></button>
     </div>
     {book && meta && (!mobile || showOverview) && (() => { const all = sessionsAsc(book); const held = all.filter(x => sessionHeld(book, x)); const n = meta.students.length; const slots = held.length * n; const stamped = held.reduce((t, x) => t + Object.values(book.marks?.[x.id] || {}).filter(v => markOf(v) === "stamp").length, 0); const pct = slots ? Math.round((stamped / slots) * 100) : 0;
-      return <DetailHero compact className="is-row" tone="g" chip={meta.label.split(" · ")[0]} chipIcon={<Stamp aria-hidden="true" />} title={`${meta.subject} 수업 포트폴리오`} sub={book.closure?.closed ? "전체 마감 · 수정 잠금" : readOnly ? "조회 전용" : "도장 찍기 · 채점 · 현황"}
+      return <DetailHero compact className="is-row ls-port-summary" tone="g" chip={meta.label.split(" · ")[0]} chipIcon={<Stamp aria-hidden="true" />} title={`${meta.subject} 수업 포트폴리오`}
         ring={{ value: pct, label: `${pct}%`, small: "도장", aria: `지난 차시 ${held.length}개 · 도장 ${stamped}/${slots}` }}
         stats={[["학생", `${n}명`], ["지난 차시", `${held.length}/${all.length}`], ["도장", `${stamped}개`], ["채점 항목", `${(book.scoring?.items || []).length}개`]]} />; })()}
-    {readOnly && <div className="ls-note is-info"><b>조회 전용</b> · {meta.subject} {meta.label.split(" · ")[0]} ({meta.owners.join("·")} 선생님 담당). 함께 기록하려면 내 정보에서 이 반을 담당 과목에 넣으면 같은 도장부를 함께 써요. <button type="button" data-kdn-bare onClick={() => setPickedId(books[0]?.id || "")}>내 반으로</button></div>}
-    <div className="ls-nav">
-      <div className="ls-tabs3" role="tablist">{[["stamp", "도장 찍기", <Stamp size={16} key="i" />], ["score", "채점", <Sparkles size={16} key="i" />], ["status", "현황", <List size={16} key="i" />]].map(([key, label, icon]) => <button key={key} type="button" data-kdn-bare role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>{icon}<span>{label}</span></button>)}</div>
-      {book && <div className="ls-navr">
-        {!readOnly && coTeachers[meta.id]?.length > 0 && <span className="ls-pill" title={`이 반은 ${coTeachers[meta.id].join("·")} 선생님과 함께 쓰는 도장부예요. 누가 찍든 같은 기록에 모이고, 도장마다 찍은 선생님이 남아요.`}><Users size={14} /> 공동 도장부 · {coTeachers[meta.id].join("·")}</span>}
-        <span className={`ls-pill ${book.closure?.closed ? "is-closed" : "is-open"}`}><i />{book.closure?.closed ? "전체 마감 · 수정 잠금" : "기록 중"}{!book.closure?.closed && Object.values(book.sessionClosures || {}).some(x => x.closed) ? ` · 차시 마감 ${Object.values(book.sessionClosures || {}).filter(x => x.closed).length}/${Object.keys(book.sessions || {}).length}` : ""}</span>
-        <button type="button" data-kdn-bare className={`ls-chip ls-closebtn${closeOpen ? " is-on" : ""}`} aria-expanded={closeOpen} onClick={() => setCloseOpen(v => !v)}><Lock size={14} /> 마감 관리</button>
-      </div>}
-      <div className={`ls-save is-${saveTone}`} role="status" title={save.error || ""}>
-        {waiting ? (save.state === "error"
-          ? <><CloudOff size={14} /><span>저장 대기 {waiting}건</span><button type="button" data-kdn-bare onClick={() => flush()}>다시</button></>
-          : <><Loader2 size={14} className="spin" /><span>저장 중</span></>)
-          : save.offline ? <><CloudOff size={14} /><span>오프라인 사본</span></>
-          : <><Cloud size={14} /><span>{save.at ? `저장됨 ${stampTime(save.at).split(" ")[1]}` : "자동 저장"}</span></>}
+    {readOnly && <div className="ls-note is-info"><b>조회 전용</b> · {meta.subject} {meta.label.split(" · ")[0]} ({meta.owners.join("·")} 선생님 담당). 공동 기록은 내 정보에서 담당 반을 추가해 주세요. <button type="button" data-kdn-bare onClick={() => setPickedId(books[0]?.id || "")}>내 반으로</button></div>}
+    <div className="ls-actionbar">
+      <div className="ls-modes" role="group" aria-label="포트폴리오 작업">
+        {[["stamp", "도장 찍기", Stamp], ["score", "채점", Sparkles], ["status", "현황", List]].map(([key, label, Icon]) =>
+          <button key={key} type="button" data-kdn-bare aria-pressed={tab === key} onClick={() => setTab(key)}><Icon size={17} aria-hidden="true" />{label}</button>)}
       </div>
+      {book && <div className="ls-activity">
+        {!readOnly && partners && <span className="ls-partners" title="공동 도장부에는 각 도장을 찍은 선생님이 기록됩니다."><Users size={16} />공동 담당 <b>{partners}</b></span>}
+        <span className={`ls-record ${book.closure?.closed ? "is-closed" : readOnly ? "is-view" : "is-open"}`}>
+          {book.closure?.closed ? <><Lock size={14} />전체 마감 · 수정 잠금</> : <>{readOnly ? "조회 전용" : "기록 중"}{closedCount > 0 && ` · 차시 마감 ${closedCount}/${Object.keys(book.sessions || {}).length}`}</>}
+        </span>
+        {(!readOnly || waiting || save.offline) && <div className={`ls-save is-${saveTone}`} role="status" title={save.error || ""}>
+          {waiting ? (save.state === "error"
+            ? <><CloudOff size={15} /><span>저장 대기 {waiting}건</span><button type="button" data-kdn-bare onClick={() => flush()}>다시</button></>
+            : <><Loader2 size={15} className="spin" /><span>저장 중</span></>)
+            : save.offline ? <><CloudOff size={15} /><span>오프라인 사본</span></>
+            : <><Cloud size={15} /><span>{save.at ? `저장됨 ${stampTime(save.at).split(" ")[1]}` : "자동 저장"}</span></>}
+        </div>}
+        <button type="button" data-kdn-bare className="ls-closebtn" aria-expanded={closeOpen} onClick={() => setCloseOpen(v => !v)}>
+          <Lock size={14} />{readOnly ? "마감 현황" : "마감 관리"}<ChevronDown size={14} aria-hidden="true" />
+        </button>
+      </div>}
     </div>
     {book && closeOpen && <div className="ls-closepanel">
       <div className={`ls-closing ${book.closure?.closed ? "is-closed" : ""}`} role="status">
@@ -433,9 +464,9 @@ function StampTab({ onOpenStudent, wide, readOnly, book, meta, act, who, session
   const bulkButton = !readOnly && <button type="button" data-kdn-bare className="ls-chip ls-bulk" onClick={onBulk}><ListPlus size={15} />도장 칸 추가</button>;
   const editButton = !readOnly && <button type="button" data-kdn-bare className="ls-chip ls-bulk" onClick={() => onOpenSettings("plan")}><Settings2 size={15} />단원·칸 편집</button>;
   const strip = asc.length > 0 && <SlotStrip book={book} sessions={asc} currentId={view === "list" ? current?.id : ""} total={meta.students.length} onPick={id => { setSessionId(id); setView("list"); }} />;
-  const viewToggle = <div className="ls-view" role="tablist" aria-label="보기">
-    <button type="button" data-kdn-bare className={view === "list" ? "is-on" : ""} onClick={() => setView("list")} title="명단으로 보기"><List size={16} />{wide && <span>명단</span>}</button>
-    <button type="button" data-kdn-bare className={view === "board" ? "is-on" : ""} onClick={() => setView("board")} title="학생 × 차시 도장판"><Grid3x3 size={16} />{wide && <span>도장판 표</span>}</button>
+  const viewToggle = <div className="ls-view" role="group" aria-label="보기">
+    <button type="button" data-kdn-bare aria-pressed={view === "list"} className={view === "list" ? "is-on" : ""} onClick={() => setView("list")} title="명단으로 보기"><List size={16} />{wide && <span>명단</span>}</button>
+    <button type="button" data-kdn-bare aria-pressed={view === "board"} className={view === "board" ? "is-on" : ""} onClick={() => setView("board")} title="학생 × 차시 도장판"><Grid3x3 size={16} />{wide && <span>도장판 표</span>}</button>
   </div>;
   const currentLocked = readOnly || (current && sessionClosed(book, current.id));
   const curTitle = current ? <button type="button" data-kdn-bare className="ls-cur" onClick={() => onEditSession(current.id)} disabled={currentLocked}>
@@ -462,7 +493,7 @@ function StampTab({ onOpenStudent, wide, readOnly, book, meta, act, who, session
       <div className="ls-side-btns">{bulkButton}{!lightNew && editButton}</div>
       <div className="ls-side-title">수업 기록 <small>{started.length}회</small></div>
       {!started.length && <p className="ls-mini">아직 수업 기록이 없어요.</p>}
-      <ul>{started.slice().reverse().map(s => { const m = book.marks?.[s.id] || {}; const stamped = Object.values(m).filter(v => markOf(v) === "stamp").length; return <li key={s.id}><button type="button" data-kdn-bare className={current?.id === s.id && view === "list" ? "is-on" : ""} onClick={() => { setSessionId(s.id); setView("list"); }}>
+      <ul>{started.slice().reverse().map(s => { const m = book.marks?.[s.id] || {}; const stamped = Object.values(m).filter(v => markOf(v) === "stamp").length; return <li key={s.id}><button type="button" data-kdn-bare aria-pressed={current?.id === s.id && view === "list"} className={current?.id === s.id && view === "list" ? "is-on" : ""} onClick={() => { setSessionId(s.id); setView("list"); }}>
         <b>{sessionName(s, indexOf(s.id))}</b><small>{s.date ? dayLabel(s.date) : "날짜 없음"}{s.period ? ` ${s.period}교시` : ""}</small><em>{stamped}/{meta.students.length}</em>
       </button></li>; })}</ul>
     </aside>}
@@ -529,7 +560,7 @@ function BoardView({ onOpenStudent, readOnly, book, meta, act, who, current, onP
   const allUnits = Array.from(new Set(allSessions.map(s => unitGroup(s.unit)).filter(Boolean)));
   const noneCount = allSessions.filter(s => !unitGroup(s.unit)).length;
   const [unitFilter, setUnitFilter] = useState("");
-  const filterOn = unitFilter && (unitFilter === "__none" ? noneCount > 0 : allUnits.includes(unitFilter));
+  const filterOn = !!unitFilter && (unitFilter === "__none" ? noneCount > 0 : allUnits.includes(unitFilter));
   const sessions = filterOn ? allSessions.filter(s => (unitFilter === "__none" ? !unitGroup(s.unit) : unitGroup(s.unit) === unitFilter)) : allSessions;
   const groups = slotGroups(sessions);
   const units = Array.from(new Set(sessions.map(s => unitGroup(s.unit)).filter(Boolean)));
@@ -551,9 +582,9 @@ function BoardView({ onOpenStudent, readOnly, book, meta, act, who, current, onP
     </header>
     {(allUnits.length > 0 || currentMarks) && <div className="ls-ufilter" role="group" aria-label={currentMarks ? "단원 보기와 선택 차시 현황" : "단원만 보기"}>
       {allUnits.length > 0 && <>
-      <button type="button" data-kdn-bare className={!filterOn ? "is-on" : ""} onClick={() => setUnitFilter("")}>전체 <small>{allSessions.length}</small></button>
-      {allUnits.map(u => <button key={u} type="button" data-kdn-bare className={filterOn && unitFilter === u ? "is-on" : ""} onClick={() => setUnitFilter(u)}>{u} <small>{allSessions.filter(x => unitGroup(x.unit) === u).length}</small></button>)}
-      {noneCount > 0 && <button type="button" data-kdn-bare className={filterOn && unitFilter === "__none" ? "is-on" : ""} onClick={() => setUnitFilter("__none")}>단원 없음 <small>{noneCount}</small></button>}
+      <button type="button" data-kdn-bare aria-pressed={!filterOn} className={!filterOn ? "is-on" : ""} onClick={() => setUnitFilter("")}>전체 <small>{allSessions.length}</small></button>
+      {allUnits.map(u => <button key={u} type="button" data-kdn-bare aria-pressed={filterOn && unitFilter === u} className={filterOn && unitFilter === u ? "is-on" : ""} onClick={() => setUnitFilter(u)}>{u} <small>{allSessions.filter(x => unitGroup(x.unit) === u).length}</small></button>)}
+      {noneCount > 0 && <button type="button" data-kdn-bare aria-pressed={filterOn && unitFilter === "__none"} className={filterOn && unitFilter === "__none" ? "is-on" : ""} onClick={() => setUnitFilter("__none")}>단원 없음 <small>{noneCount}</small></button>}
       </>}
       {currentMarks && <span className="ln-board-current">
         <b>{sessionName(current, allSessions.findIndex(s => s.id === current.id))}</b>
@@ -687,7 +718,7 @@ function UnitPicker({ subject, value = "", onChange, allowNone = false, commitOn
   const groups = MATH_UNITS[subject] || [];
   const known = groups.some(([big, smalls]) => smalls.includes(value) || bigUnitName(big) === value);
   return <div className="ls-unitpick">
-    {allowNone && <div className="grp"><div><button type="button" data-kdn-bare className={`ls-uchip${!value ? " is-on" : ""}`} onClick={() => onChange("")}>단원 없음</button></div></div>}
+    {allowNone && <div className="grp"><div><button type="button" data-kdn-bare aria-pressed={!value} className={`ls-uchip${!value ? " is-on" : ""}`} onClick={() => onChange("")}>단원 없음</button></div></div>}
     {groups.map(([big, smalls]) => <div key={big} className="grp"><div className="bigrow"><button type="button" data-kdn-bare className={`ls-uchip is-big${value === bigUnitName(big) ? " is-on" : ""}`} aria-pressed={value === bigUnitName(big)} onClick={() => onChange(bigUnitName(big))}>{big}</button></div><div>{smalls.map(u => <button key={u} type="button" data-kdn-bare className={`ls-uchip${value === u ? " is-on" : ""}`} aria-pressed={value === u} onClick={() => onChange(u)}>{u}</button>)}</div></div>)}
     {commitOnBlur ? <BlurInput className="ls-text" value={known ? "" : value} onCommit={v => onChange(v.trim())} placeholder={groups.length ? "목록에 없으면 직접 입력 (예: 형성평가)" : "단원 이름 (예: 이차곡선)"} aria-label="단원 직접 입력" />
     : <input className="ls-text" value={known ? "" : value} onChange={e => onChange(e.target.value)} placeholder={groups.length ? "목록에 없으면 직접 입력 (예: 형성평가)" : "단원 이름 (예: 이차곡선)"} aria-label="단원 직접 입력" />}
@@ -723,7 +754,7 @@ function SlotAdder({ book, meta, act, who, showToast, onAdded }) {
   };
   const preview = list => list.length > 0 && <div className="ls-preview"><small>추가될 칸 · {list.length}칸{blank && mode !== "no" ? ` (빈 칸 ${Math.min(blank, list.length)}개를 먼저 채워요)` : ""}</small><div>{list.slice(0, 40).map((slot, i) => <span key={i}>{slot.label}</span>)}{list.length > 40 && <span>…</span>}</div></div>;
   return <div className="ls-adder">
-    <div className="ls-seg ls-adder-tabs">{[["unit", "단원별"], ["no", "차시 번호"], ["lines", "여러 줄로"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare className={mode === key ? "is-on" : ""} onClick={() => setMode(key)}>{label}</button>)}</div>
+    <div className="ls-seg ls-adder-tabs" role="group" aria-label="도장 칸 추가 방식">{[["unit", "단원별"], ["no", "차시 번호"], ["lines", "여러 줄로"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={mode === key} className={mode === key ? "is-on" : ""} onClick={() => setMode(key)}>{label}</button>)}</div>
     {mode === "unit" && <>
       <div className="ls-step"><span className="ls-stepno">1</span><b>단원 고르기</b></div>
       <UnitPicker subject={meta.subject} value={unit} onChange={setUnit} />
@@ -733,7 +764,7 @@ function SlotAdder({ book, meta, act, who, showToast, onAdded }) {
     </>}
     {mode === "no" && <>
       <div className="ls-step"><b>{lastNo + 1}차시부터 몇 칸?</b><Stepper value={count} onChange={setCount} max={200} label="칸 수" /></div>
-      <div className="ls-adds">{[5, 10, 17, 34].map(k => <button key={k} type="button" data-kdn-bare className={`ls-uchip${count === k ? " is-on" : ""}`} onClick={() => setCount(k)}>{k}칸</button>)}</div>
+      <div className="ls-adds">{[5, 10, 17, 34].map(k => <button key={k} type="button" data-kdn-bare aria-pressed={count === k} className={`ls-uchip${count === k ? " is-on" : ""}`} onClick={() => setCount(k)}>{k}칸</button>)}</div>
       <p className="ls-mini">{lastNo + 1}차시 ~ {lastNo + count}차시가 생겨요.</p>
       <button type="button" data-kdn-bare className="ls-primary ls-wide" onClick={() => add(Array.from({ length: count }, () => ({})), false, `${lastNo + 1}~${lastNo + count}차시 ${count}칸을 추가했어요.`)}><Plus size={16} />{count}칸 추가</button>
     </>}
@@ -886,20 +917,20 @@ function SettingsBody({ readOnly, book, meta, act, who, section, showToast, onDo
       <p className="ls-mini">이 반의 도장 칸(이름·단원·순서)과 채점 기준을 같은 과목 다른 반에도 똑같이 맞춰요. 그 반에 찍힌 도장·점수·수업 날짜는 그대로예요.</p>
       <div className="ls-adds">{siblings.map(x => <label key={x.id} className="ls-check"><input type="checkbox" checked={picked.includes(x.id)} onChange={e => setPicked(list => e.target.checked ? [...list, x.id] : list.filter(id => id !== x.id))} />{x.label.split(" · ")[0]}</label>)}</div>
       <button type="button" data-kdn-bare className="ls-primary ls-sm" disabled={!picked.length} onClick={() => { if (window.confirm(`${picked.length}개 반의 도장 칸 이름·순서와 채점 기준을 이 반과 같게 맞출까요? (찍힌 도장은 그대로)`)) onPushTemplate?.(picked); }}><Copy size={15} />선택한 반에 지금 맞추기</button>
-      <label className="ls-toggle"><input type="checkbox" checked={syncOn} onChange={e => setSyncOn?.(e.target.checked)} /><span>앞으로 칸·채점 기준을 바꾸면 다른 반에도 자동으로 맞추기</span></label>
+      <label className="ls-toggle"><input type="checkbox" role="switch" checked={syncOn} onChange={e => setSyncOn?.(e.target.checked)} /><span>도장 칸·채점 기준을 같은 과목의 다른 반에 자동 반영</span></label>
     </section>}
     {stab === "score" && <section ref={scoreRef}><h4>채점 기준 <small>만점 {max}점</small></h4>
       <div className="ls-it is-stamp">
-        <div className="ls-it-top"><label className="ls-toggle"><input type="checkbox" checked={!!cfg.enabled} onChange={e => setStamp({ enabled: e.target.checked })} /><span>사용</span></label><BlurInput className="ls-name" value={cfg.name || "도장판"} onCommit={value => setStamp({ name: value || "도장판" })} aria-label="도장 항목 이름" /></div>
+        <div className="ls-it-top"><label className="ls-toggle"><input type="checkbox" role="switch" checked={!!cfg.enabled} onChange={e => setStamp({ enabled: e.target.checked })} /><span>도장 점수 반영</span></label><BlurInput className="ls-name" value={cfg.name || "도장판"} onCommit={value => setStamp({ name: value || "도장판" })} aria-label="도장 항목 이름" /></div>
         <div className="ls-it-row">
-          <div className="ls-seg">{[["ratio", "도장률 비례"], ["rate", "구간별"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare className={(cfg.mode === "ratio" ? "ratio" : "rate") === key ? "is-on" : ""} onClick={() => setStamp({ mode: key })}>{label}</button>)}</div>
+          <div className="ls-seg" role="group" aria-label="도장 점수 산출 방식">{[["ratio", "도장률 비례"], ["rate", "구간별"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={(cfg.mode === "ratio" ? "ratio" : "rate") === key} className={(cfg.mode === "ratio" ? "ratio" : "rate") === key ? "is-on" : ""} onClick={() => setStamp({ mode: key })}>{label}</button>)}</div>
           {cfg.mode === "ratio" && <label className="ls-line">만점<BlurInput className="ls-num" type="number" inputMode="decimal" min="0" step="0.5" value={cfg.max ?? 10} onCommit={value => setStamp({ max: Number(value) || 0 })} />점</label>}
         </div>
         {cfg.mode === "ratio" ? <p className="ls-mini">점수 = 도장률 × 만점 (예: 도장률 75%, 만점 8 → 6점)</p>
           : <table className="ls-bands"><thead><tr><th>도장률</th><th>점수</th></tr></thead><tbody>
             {cfg.bands.map((band, i) => <tr key={i}><td><BlurInput className="ls-num" type="number" inputMode="numeric" value={band.min} onCommit={value => setBand(i, { min: Number(value) || 0 })} />% 이상</td><td><BlurInput className="ls-num" type="number" inputMode="decimal" step="0.5" value={band.score} onCommit={value => setBand(i, { score: Number(value) || 0 })} />점</td></tr>)}
             <tr><td>그 밖</td><td><BlurInput className="ls-num" type="number" inputMode="decimal" step="0.5" value={cfg.floor} onCommit={value => setStamp({ floor: Number(value) || 0 })} />점</td></tr></tbody></table>}
-        <label className="ls-toggle"><input type="checkbox" checked={!!cfg.excludeAbsent} onChange={e => setStamp({ excludeAbsent: e.target.checked })} /><span>결석한 수업은 도장률에서 빼기</span></label>
+        <label className="ls-toggle"><input type="checkbox" role="switch" checked={!!cfg.excludeAbsent} onChange={e => setStamp({ excludeAbsent: e.target.checked })} /><span>도장률 계산에서 결석 차시 제외</span></label>
       </div>
       {items.map(it => <div key={it.id} className="ls-it">
         <div className="ls-it-top"><BlurInput className="ls-name" value={it.name} onCommit={value => setItem(it.id, { name: value || "항목" })} aria-label="항목 이름" /><button type="button" data-kdn-bare className="ls-x" onClick={() => removeItem(it)} aria-label="항목 지우기"><Trash2 size={15} /></button></div>
@@ -932,17 +963,14 @@ function SettingsBody({ readOnly, book, meta, act, who, section, showToast, onDo
 }
 
 const LS_CSS = `
+${lessonToolbar}
 .ls-scope-close{border:1px solid #cbd5e1;background:#fff;border-radius:14px;padding:14px 16px;margin:10px 0}
-.ls-navr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
 .ls-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:99px;border:1px solid var(--kdn-line,#dfe2e8);background:var(--kdn-surface,#fff);font-size:12.5px;font-weight:800;color:var(--kdn-ink-soft,#3a4150);white-space:nowrap}
-.ls-pill i{width:8px;height:8px;border-radius:99px;background:#16a34a}.ls-pill.is-closed{background:var(--kdn-accent-soft,#fff0e6);border-color:color-mix(in srgb,var(--kdn-accent,#cf4a12) 40%,var(--kdn-line,#dfe2e8));color:var(--kdn-accent-text,#b23e0c)}.ls-pill.is-closed i{background:#ea580c}
-.ls-closebtn{min-height:30px!important;height:30px;margin-left:0!important}.ls-closebtn.is-on{border-color:var(--kdn-accent,#cf4a12)!important;color:var(--kdn-accent-text,#b23e0c)!important;background:var(--kdn-accent-soft,#fff0e6)!important}
 .ls-closepanel{display:grid;gap:8px;padding:12px;margin:8px 0 4px;border-radius:14px;border:1px solid var(--kdn-line,#dfe2e8);background:var(--kdn-surface-2,#f6f8fb)}
 .ls-closepanel .ls-closing,.ls-closepanel .ls-scope-close{margin:0;background:var(--kdn-surface,#fff)!important;border:1px solid var(--kdn-line,#dfe2e8)!important;color:var(--kdn-ink,#1f2430)!important}
 .ls-closepanel .ls-closing small,.ls-closepanel .ls-scope-close .ls-mini,.ls-closepanel .ls-scope-title span{color:var(--kdn-muted,#5d6574)!important}
 .ls-closepanel .ls-closing.is-closed{background:var(--kdn-accent-soft,#fff0e6)!important;border-color:color-mix(in srgb,var(--kdn-accent,#cf4a12) 40%,var(--kdn-line,#dfe2e8))!important;color:var(--kdn-accent-text,#b23e0c)!important}
 .ls-closepanel .ls-scope-state{color:#15803d!important}.ls-closepanel .ls-scope-state.is-closed{color:var(--kdn-accent-text,#b23e0c)!important}
-.ls-pill i{display:inline-block;flex:none}
 .ls-closepanel .ls-scope-close .ls-mini{font-size:12.5px}
 .ls-scope-title,.ls-scope-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ls-scope-title{justify-content:space-between;margin-bottom:10px}.ls-scope-title span{font-size:12px;color:#64748b}
 .ls-scope-target{flex:1;min-width:180px;max-width:100%}.ls-scope-state{font-size:12px;font-weight:700;color:#0f766e}.ls-scope-state.is-closed{color:#9a3412}
@@ -1014,7 +1042,7 @@ const LS_CSS = `
 .ls-unitpick .grp{display:grid;gap:5px}.ls-unitpick .grp small{font-size:12px;font-weight:800;color:var(--kdn-muted,#5d6574)}
 .ls-unitpick .grp>div{display:flex;flex-wrap:wrap;gap:6px}
 .ls-uchip{min-height:36px;padding:0 13px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:999px;background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:13.5px;font-weight:750;cursor:pointer}
-.ls-uchip.is-on{background:#ea580c;border-color:#ea580c;color:#fff}
+.ls-uchip.is-on{background:var(--ls-active);border-color:var(--ls-active);color:var(--ls-surface)}
 .ls-stepper{display:inline-flex;align-items:center;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:12px;background:var(--kdn-surface,#fff);overflow:hidden}
 .ls-stepper button{width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;font-weight:700;cursor:pointer}.ls-stepper button:disabled{opacity:.3;cursor:default}
 .ls-stepper b{min-width:40px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
@@ -1024,7 +1052,7 @@ const LS_CSS = `
 .ls-ufilter{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:thin}
 .ls-ufilter button{flex:none;min-height:34px;padding:0 12px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:999px;background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:13.5px;font-weight:750;cursor:pointer}
 .ls-ufilter button small{margin-left:3px;font-size:12px;color:var(--kdn-muted,#5d6574)}
-.ls-ufilter button.is-on{background:#2b2f3a;border-color:#2b2f3a;color:#fff}.ls-ufilter button.is-on small{color:#d6d9e0}
+.ls-ufilter button.is-on{background:var(--ls-tint);border-color:var(--ls-active);color:var(--ls-active)}.ls-ufilter button.is-on small{color:inherit}
 .ls-primary.ls-sm{min-height:38px;padding:0 14px;font-size:14px;border-radius:10px}
 .ls-primary:disabled{opacity:.45;cursor:default}
 .ls-bulk{width:100%;justify-content:center;margin-top:8px}
@@ -1044,27 +1072,8 @@ const LS_CSS = `
 .ls-note.is-warn{background:color-mix(in srgb,#dc2626 9%,var(--kdn-surface,#fff));color:#b42318}
 .ls-mini{margin:0;font-size:12.5px;color:var(--kdn-muted,#5d6574);line-height:1.5}
 .ls-foot{margin:0;font-size:12px;color:var(--kdn-muted,#5d6574);line-height:1.5}
-/* 머리: 반 고르기 + 설정 */
-.ls-head{display:flex;align-items:flex-start;gap:8px;min-width:0}
-.ls-books{display:flex;gap:6px;flex:1;min-width:0;flex-wrap:wrap}
-.ls-books button{flex:none;display:grid;gap:1px;padding:7px 12px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:12px;background:var(--kdn-surface,#fff);text-align:left;font:inherit;cursor:pointer;color:inherit}
-.ls-books b{font-size:14px;font-weight:900}.ls-books b span{font-weight:700;color:var(--kdn-ink-soft,#3a4150)}.ls-books small{font-size:11.5px;color:var(--kdn-muted,#5d6574)}
-.ls-books button.is-on{border-color:var(--kdn-accent,#cf4a12);background:var(--kdn-accent-soft,#fff0e6);box-shadow:inset 0 0 0 1px var(--kdn-accent,#cf4a12)}
-.ls-books button.is-on b span{color:var(--kdn-accent-text,#b23e0c)}
-.ls-viewpick{height:44px;max-width:240px;padding:0 10px;border:1px dashed var(--kdn-control-line,#cfd5df);border-radius:12px;background:var(--kdn-surface,#fff);color:var(--kdn-muted,#5d6574);font:inherit;font-size:13px;font-weight:700}
-.ls-viewpick.is-on{border-style:solid;border-color:#2563eb;color:#1d4ed8}
-.ls-gear{flex:none;display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 13px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:12px;background:var(--kdn-surface,#fff);font:inherit;font-size:13.5px;font-weight:800;color:inherit;cursor:pointer}
 .ls-note.is-info{background:color-mix(in srgb,#2563eb 9%,var(--kdn-surface,#fff));color:var(--kdn-ink,#1f2430)}
 .ls-note button{margin-left:6px;height:28px;padding:0 10px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:8px;background:var(--kdn-surface,#fff);font:inherit;font-size:12.5px;font-weight:800;color:inherit;cursor:pointer}
-/* 탭 3개(선택된 탭은 사이트 강조색 채움) + 저장 상태 */
-.ls-nav{display:flex;align-items:center;gap:12px;padding-bottom:2px;border-bottom:1px solid var(--kdn-line,#dfe2e8)}
-.ls-tabs3{display:flex;gap:4px}
-.ls-tabs3 button{display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 18px;border:0;border-bottom:3px solid transparent;border-radius:12px 12px 0 0;background:transparent;font:inherit;font-size:15px;font-weight:850;color:var(--kdn-muted,#5d6574);cursor:pointer;margin-bottom:-3px}
-.ls-tabs3 button:hover{color:var(--kdn-ink,#1f2430);background:var(--kdn-surface-2,#f0f1f5)}
-.ls-tabs3 button.is-on{color:var(--kdn-accent-text,#b23e0c);border-bottom-color:var(--kdn-accent,#cf4a12);background:var(--kdn-accent-soft,#fff0e6)}
-.ls-save{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:750;color:var(--kdn-muted,#5d6574);white-space:nowrap}
-.ls-save.is-ok svg{color:#16a34a}.ls-save.is-saving{color:#b45309}.ls-save.is-error{color:#b42318}
-.ls-save button{height:26px;padding:0 8px;border:1px solid currentColor;border-radius:8px;background:transparent;font:inherit;font-size:12px;font-weight:800;color:inherit;cursor:pointer}
 /* PC: 왼쪽 수업 목록 + 오른쪽 명단 */
 .ls-pc{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;align-items:start}
 .ls-pc>.ls-mainhead{grid-column:1 / -1;min-width:0}
@@ -1115,9 +1124,9 @@ const LS_CSS = `
 .ls-num{width:72px;height:38px;padding:0 8px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:9px;background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:15px;text-align:right}
 .ls-select{height:38px;padding:0 8px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:9px;background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:14px}
 .ls-toggle{display:inline-flex;align-items:center;gap:7px;min-height:36px;font-size:14px;font-weight:700;cursor:pointer}
-.ls-toggle input{width:20px;height:20px;accent-color:#ea580c}
+.ls-toggle input{width:20px;height:20px;accent-color:var(--ls-active)}
 .ls-check{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
-.ls-check input{accent-color:#ea580c}
+.ls-check input{accent-color:var(--ls-active)}
 .ls-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* 도장 탭 */
 .ls-stamp{display:grid;gap:10px}
@@ -1268,7 +1277,7 @@ const LS_CSS = `
 .ls-logform .ls-primary{flex:1 1 100%}
 .ls-states{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:var(--kdn-surface-2,#f1f3f6)}
 .ls-states button{min-width:44px;height:34px;padding:0 9px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:800;color:var(--kdn-muted,#5d6574);cursor:pointer}
-.ls-states button.is-on{color:#fff}.ls-states button.s-ok{background:#16a34a}.ls-states button.s-late{background:#d97706}.ls-states button.s-poor{background:#9333ea}
+.ls-states button.is-on{color:var(--ls-surface);box-shadow:inset 0 -3px color-mix(in srgb,currentColor 40%,transparent)}.ls-states button.s-ok{background:var(--ls-progress)}.ls-states button.s-late{background:var(--ls-warning)}.ls-states button.s-poor{background:var(--ls-error)}
 .ls-pts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ls-pts label{display:inline-flex;align-items:center;gap:5px;font-size:13.5px;font-weight:800}.ls-pts .ls-num{width:60px}
 .ls-text{height:38px;min-width:0;flex:1 1 140px;padding:0 10px;border:1px solid var(--kdn-control-line,#cfd5df);border-radius:9px;background:var(--kdn-surface,#fff);color:inherit;font:inherit;font-size:14px}
 .ls-slots{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px;max-height:340px;overflow:auto}
@@ -1289,22 +1298,10 @@ const LS_CSS = `
 .ls-edit-slots[open] summary{margin-bottom:6px}
 /* 휴대폰 */
 @media (max-width:640px){
-  .ls .ls-overview{flex:none;min-height:38px}
-  .ls .ls-nav{gap:6px}
-  .ls .ls-save{order:0;margin-left:0}
-  .ls .ls-navr{margin-left:0;margin-right:auto}
   .ls .ls-card.ls-picker{gap:6px;padding:8px 10px}
   .ls .ls-stamp{gap:6px}
   .ls .ls-count{gap:6px 10px}
   .ls .ls-roll{padding:8px 10px 80px}
-  .ls-nav{flex-wrap:wrap;border-bottom:0;padding:0}.ls-save{order:-1;margin-left:auto}
-  .ls-tabs3{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px;border-radius:14px;background:var(--kdn-surface-2,#f0f1f5)}
-  .ls-tabs3 button{justify-content:center;height:42px;padding:0 6px;margin:0;border:0;border-radius:10px;font-size:14px}
-  .ls-tabs3 button svg{display:none}
-  .ls-tabs3 button.is-on{background:var(--kdn-panel,#2a3040);color:#fff}
-  .ls-books{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ls-books::-webkit-scrollbar{display:none}
-  .ls-viewpick{max-width:180px}
-  .ls-gear span{display:none}.ls-gear{width:44px;justify-content:center;padding:0}
   .ls-rows{grid-template-columns:1fr}
   .ls-scards{grid-template-columns:1fr}
   .ls-srow{grid-template-columns:28px minmax(0,1fr) 46px auto;gap:8px}.ls-srow .rt{display:none}

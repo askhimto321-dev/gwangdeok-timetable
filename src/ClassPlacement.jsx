@@ -1,11 +1,12 @@
 import LoadState from "./LoadState.jsx";
+import "./placementTabs.css";
 // 선생님 ZONE '반편성': 반편성 프로그램 결과(엑셀)를 올려 새 반 명단을 보고,
 // ① 배정가능학급(원반 과목 기준) 안에서 학생을 옮기거나 맞바꾸고 ② 분리희망이 반영됐는지 확인하고
 // ③ 선생님들이 학생·반에 검토 표시를 남기고 ④ 이동 결과를 한눈에 보고 엑셀로 받아요.
 // 보기·검토 표시·이동: 반편성 탭을 볼 수 있는 교직원(이동은 기록되고 되돌릴 수 있음) / 파일 올리기·지우기: 관리자·부서·학년부장
 import React from "react";
 import { getUiMode } from "./uiMode.js";
-import { UserX, AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ListChecks, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
+import { UserX, AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { localYearKey } from "./schoolYear.js";
@@ -29,6 +30,90 @@ const STATUS = { same: { label: "같은 반", tone: "bad", Icon: AlertTriangle }
 const fmt = iso => { const d = new Date(iso || ""); return Number.isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const oldLabel = sid => `${Number(String(sid).slice(1, 3))}-${Number(String(sid).slice(3, 5))}`;
 const ORDER = ["same", "unknown", "ok"];
+
+// 두 단계의 탭에서 현재 항목만 Tab으로 진입하고 방향키로 이웃 항목을 연다.
+function movePlacementTab(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
+  const i = tabs.indexOf(event.target);
+  if (i < 0) return;
+  const index = { Home: 0, End: tabs.length - 1, ArrowLeft: (i + tabs.length - 1) % tabs.length, ArrowRight: (i + 1) % tabs.length }[event.key];
+  if (index == null) return;
+  event.preventDefault();
+  tabs[index].focus();
+  tabs[index].click();
+}
+
+function PlacementWorkTabs({ current, onSelect, pairs, enrolled, placement, classes, changed, timetable, same, unknown }) {
+  const latest = placement?.versions?.[0];
+  const missed = latest && [...(latest.moveReq || []), ...(latest.subjReq || [])].filter(x => !x.ok).length;
+  const edited = placement && Object.values(placement.students).filter(x => x.sj0 && subjectDiff(x).length).length;
+  const items = [
+    ["sep", ClipboardList, "분리희망 입력", `${pairs}쌍`],
+    ["roster", Users, "반별 명단", placement && `${classes}개 반`],
+    placement && ["stats", BarChart3, "반별 현황", "그래프"],
+    ["moves", ArrowLeftRight, "이동 결과", placement && `${changed}명 이동`, changed && "change"],
+    placement && ["sj", BookOpen, "선택과목", edited ? `${edited}명 변경` : "보기·변경", edited && "change"],
+    placement?.rooms && ["tt", CalendarCheck, "시간표 검증", timetable ? `${timetable}개 반 점검` : "모두 가능", timetable ? "warn" : "ok"],
+    latest && ["ver", GitCompare, "파일 비교", missed ? `미반영 ${missed}건` : "모두 반영", missed ? "warn" : "ok"],
+    ["check", ShieldCheck, "분리희망 확인", placement && (same ? `미반영 ${same}쌍` : unknown ? `${unknown}쌍 확인 필요` : pairs ? "모두 반영" : "등록 없음"), (same || unknown) ? "warn" : pairs && "ok"],
+    ["enroll", UserX, "학적 변동", enrolled ? `${enrolled}명 제외` : "없음", enrolled && "change"],
+  ].filter(Boolean);
+  const entry = items.some(([key]) => key === current) ? current : items[0][0];
+  return <div className={`kpl-nav${placement ? "" : " kpl-before-import"}`}>
+    <div className="kpl-work-tabs" role="tablist" aria-label="반편성 업무" onKeyDown={movePlacementTab}>
+      {items.map(([key, Icon, label, detail, state]) => <button key={key} type="button" role="tab" data-kdn-bare
+        aria-selected={current === key} tabIndex={entry === key ? 0 : -1} onClick={() => onSelect(key)}>
+        <b><Icon aria-hidden="true" size={16} />{label}</b>
+        {detail && <span data-tone={state || undefined}>
+          {state === "warn" ? <AlertTriangle aria-hidden="true" size={14} /> : state === "ok" ? <Check aria-hidden="true" size={14} /> : null}
+          {detail}
+        </span>}
+      </button>)}
+    </div>
+  </div>;
+}
+
+function PlacementClassTabs({ rows, selected, onSelect, changed }) {
+  const labelFor = ({ cls, n, m, f, inn, out, miss, blocked }) => [
+    cls === "all" ? "전체" : `${cls}반`, `${n}명`, m || f ? `남 ${m} 여 ${f}` : "성별 미등록",
+    cls === "all" ? `이동 ${changed}명` : inOutText(inn, out),
+    miss && `분리 미반영 ${miss}명`, blocked && `수강 불가 ${blocked}명`,
+  ].filter(Boolean).join(" · ");
+  return <div className="kpl-nav">
+    <label className="kpl-class-picker">새 반
+      <select aria-label="새 반 선택" value={selected ?? ""} onChange={event => onSelect(event.target.value)}>
+        {selected == null && <option value="" disabled>검색·구반 결과</option>}
+        {rows.map(row => <option key={row.cls} value={row.cls}>{labelFor(row)}</option>)}
+      </select>
+    </label>
+    <div className="kpl-class-tabs" role="tablist" aria-label="새 반" onKeyDown={movePlacementTab}
+      style={{ "--half": Math.ceil(rows.length / 2) }}>
+      {rows.map(row => {
+        const { cls, n, m, f, inn, out, miss, blocked } = row;
+        const all = cls === "all";
+        const label = all ? "전체" : `${cls}반`;
+        const gender = m || f ? `남 ${m} · 여 ${f}` : "성별 미등록";
+        const info = labelFor(row);
+        return <button key={cls} type="button" data-kdn-bare role="tab" aria-label={info} title={info}
+          aria-selected={selected === cls} tabIndex={selected === cls || (!selected && all) ? 0 : -1} onClick={() => onSelect(cls)}>
+          <b>{label}<span>{n}명</span></b>
+          <small>{gender}</small>
+          {!!changed && <span className="kpl-class-moves">
+            {all ? <span data-tone="change">이동 {changed}명</span> : <>
+              {!!inn && <span data-tone="change">+{inn}</span>}
+              {!!out && <span data-tone="out">−{out}</span>}
+            </>}
+          </span>}
+          {(!!miss || !!blocked) && <span className="kpl-class-issues">
+            {!!miss && <span data-tone="warn">미분리 {miss}</span>}
+            {!!blocked && <span data-tone="out">수강 불가 {blocked}</span>}
+          </span>}
+        </button>;
+      })}
+    </div>
+  </div>;
+}
 
 const LOAD_FAILED = Symbol("load-failed");
 export default function ClassPlacement({ grade = "2", roster = {}, actor = null, homeroomClass = "", canManage = false, canMove = true, showToast = () => {}, separation = null, initialView = "", viewRequest = 0 }) {
@@ -301,7 +386,7 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
     onRestore={sid => changeEnroll(m => { delete m[sid]; return m; }, "다시 명단에 넣었어요.")} />;
   const curView = view || (placement ? "roster" : "sep");
   if (!placement) return <div className="kpl"><style>{CSS}</style>{head}{previewBox}
-    <div className="kpl-views four kpl-before-import" role="tablist" aria-label="반편성 업무">{[["sep", "분리희망 입력", curView === "sep" ? "" : `${sepPairsN}쌍`], ["roster", "반별 명단", ""], ["moves", "이동 결과", ""], ["check", "분리희망 확인", ""], ["enroll", "학적 변동", enrollN ? `${enrollN}명 뺌` : "없음"]].map(([k, l, sub]) => <button key={k} type="button" data-kdn-bare role="tab" aria-selected={curView === k} className={curView === k ? "on" : ""} onClick={() => setView(k)}><b>{l}</b>{sub && <span>{sub}</span>}</button>)}</div>
+    <PlacementWorkTabs current={curView} onSelect={setView} pairs={sepPairsN} enrolled={enrollN} />
     {curView === "sep" ? separation : curView === "enroll" ? enrollPanel : <p className="kpl-empty">{canManage ? "반편성 결과 파일을 올리면 새 반 명단 · 이동 · 분리희망 확인을 할 수 있어요." : "관리자·학년부장이 반편성 결과를 올리면 볼 수 있어요. 그 전까지는 분리희망 입력을 해 주세요."}</p>}
   </div>;
 
@@ -442,9 +527,9 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
       <p>반별 명단에서 '이동'으로 다른 반으로 옮기거나, 괜찮다면 그대로 두세요.</p>
       <div className="ft"><button type="button" className="kpl-btn" onClick={() => { setAlertSeen(v => ({ ...v, [groupAlert.sig]: true })); setGroupAlert(null); }}>이 반은 그만 알리기</button><button type="button" className="kpl-btn pri" onClick={() => setGroupAlert(null)}>확인</button></div>
     </div></div>}
-    <div className="kpl-views" role="tablist">
-      {[["sep", "분리희망 입력", curView === "sep" ? "" : `${pairs.length}쌍`], ["roster", "반별 명단", `${classes.length}개 반`], ["stats", "반별 현황", "그래프"], ["moves", "이동 결과", `${changedIds.length}명 바뀜`], ["sj", "선택과목", (() => { const n = Object.values(placement.students).filter(x => x.sj0 && subjectDiff(x).length).length; return n ? `${n}명 바꿈` : "보기·바꾸기"; })()], ...(placement.rooms ? [["tt", "시간표 검증", ttBadN ? `문제 ${ttBadN}개 반` : "모두 가능"]] : []), ...(placement.versions?.length ? [["ver", "파일 비교", (() => { const v = placement.versions[0]; const miss = v.moveReq.filter(x => !x.ok).length + v.subjReq.filter(x => !x.ok).length; return miss ? `엑셀 미반영 ${miss}` : "모두 반영"; })()]] : []), ["check", "분리희망 확인", count("same") ? `미반영 ${count("same")}` : "모두 반영"], ["enroll", "학적 변동", enrollN ? `${enrollN}명 뺌` : "없음"]].map(([k, l, sub]) => { const Ic = { sj: BookOpen, sep: ClipboardList, roster: Users, stats: BarChart3, moves: ArrowLeftRight, tt: CalendarCheck, check: ShieldCheck, ver: GitCompare, enroll: UserX }[k] || ListChecks; return <button key={k} type="button" data-kdn-bare role="tab" aria-selected={curView === k} className={`vt-${k}${curView === k ? " on" : ""}${(k === "check" && count("same")) || (k === "tt" && ttBadN) || (k === "ver" && /미반영/.test(sub)) ? " alert" : ""}`} onClick={() => { setView(k); if (k === "roster" && !allView) openClassAlert(curTab); }}><Ic size={16} className="vi" /><b>{l}</b><span>{sub}</span></button>; })}
-    </div>
+    <PlacementWorkTabs current={curView} pairs={pairs.length} enrolled={enrollN} placement={placement}
+      classes={classes.length} changed={changedIds.length} timetable={ttBadN} same={count("same")} unknown={count("unknown")}
+      onSelect={key => { setView(key); if (key === "roster" && !allView) openClassAlert(curTab); }} />
 
     {curView === "sep" && separation}
     {curView === "enroll" && enrollPanel}
@@ -492,35 +577,22 @@ export default function ClassPlacement({ grade = "2", roster = {}, actor = null,
         if (missSet.has(id)) { row.miss++; totalMiss++; }
         if (courseBad.has(id)) row.blocked++;
       }
-      const optionText = ({ cls, n, m, f, inn, out }) => {
-        const { miss, blocked } = counts.get(cls) || { miss: totalMiss, blocked: courseBad.size };
-        return [cls ? `${cls}반` : "전체", `${n}명`, miss && `분리 미반영 ${miss}`, blocked && `수강 불가 ${blocked}`,
-          m + f && `남 ${m} 여 ${f}`, inOutText(inn, out)].filter(Boolean).join(" · ");
-      };
+      const classRows = [
+        { ...total, cls: "all", miss: totalMiss, blocked: courseBad.size },
+        ...summary.map(s => ({ ...s, ...counts.get(s.cls) })),
+      ];
       const goClass = c => { setTab(Number(c)); setFind(""); setOpenSid(""); setMoveSid(""); openClassAlert(Number(c)); };
+      const chooseClass = c => {
+        if (oldOn) setRowFilter(v => v.filter(k => !/^o\d+$/.test(k)));
+        if (c === "all") { setTab("all"); setFind(""); setOpenSid(""); setMoveSid(""); setToFilter(0); }
+        else goClass(c);
+      };
       const mPct = sm.n ? Math.round((sm.m / sm.n) * 100) : 0;
       const Stat = ({ icon = "", label, n, unit = "", tone = "", hint = "" }) => <div className={`st-row ${tone}`} title={hint}><i className={`ic-${icon}`} /><span>{label}</span><b>{n}<small>{unit}</small></b></div>;
       return <>
         {placement.kind === "program" && !placement.rooms && <div className="kpl-noinfo"><AlertTriangle size={16} /><div><b>수강 확인 정보가 없어요</b><small>이 반편성은 과목·강의실 배정 정보가 들어오기 전에 올린 거예요. {canManage ? "같은 반편성 파일을 '다시 올리기'로 올리고 확인 창에서 '확인'을 누르면 이동 기록은 그대로 두고 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요." : "관리자·부장님이 같은 파일을 다시 올리면 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요."}</small></div>{canManage && <button type="button" data-kdn-bare className="kpl-btn pri" onClick={() => input.current?.click()}><Upload size={14} /> 같은 파일 다시 올리기</button>}</div>}
-        {modern && <label className="ln-roster-picker">새 반
-          <select aria-label="새 반 선택" value={allView ? "all" : String(curTab)} onChange={e=>{
-            setRowFilter(v => v.filter(k => !/^o\d+$/.test(k)));
-            if (e.target.value === "all") { setTab("all"); setFind(""); setOpenSid(""); setMoveSid(""); setToFilter(0); }
-            else goClass(Number(e.target.value));
-          }}>
-            <option value="all">{optionText(total)}</option>
-            {summary.map(c=><option key={c.cls} value={c.cls}>{optionText(c)}</option>)}
-          </select>
-        </label>}
-        <div className="kpl-ctabs2" role="tablist" aria-label="새 반" style={{ "--n": summary.length + 1 }}>
-          <button type="button" role="tab" aria-selected={allView && !q} data-kdn-bare className={`all${allView && !q ? " on" : ""}`} onClick={() => { setTab("all"); setFind(""); setRowFilter(v => v.filter(k => !/^o\d+$/.test(k))); setOpenSid(""); setMoveSid(""); setToFilter(0); }}>
-            {totalMiss ? <i className="dot" title={`분리 미반영 ${totalMiss}명`}>{modern && "분리 "}{totalMiss}</i> : null}
-            {courseBad.size ? <i className="cwarn" title={`수강 불가 과목이 있는 학생 ${courseBad.size}명`}>{modern ? "수강 " : "⚠ "}{courseBad.size}</i> : null}
-            <b>전체</b><span className="n">{total.n}명</span><span className="gbar"><i style={{ width: `${total.n ? Math.round((total.m / total.n) * 100) : 0}%` }} /></span><small>{total.m || total.f ? `남 ${total.m} · 여 ${total.f}` : "성별 미등록"}</small>{changedIds.length ? <span className="io"><i className="chg">바뀐 {changedIds.length}명</i></span> : null}</button>
-          {summary.map(s => { const { miss, blocked } = counts.get(s.cls); const pct = s.n ? Math.round((s.m / s.n) * 100) : 0; return <button key={s.cls} type="button" role="tab" aria-selected={s.cls === curTab && !q && !allView && !oldOn} data-kdn-bare className={s.cls === curTab && !q && !allView && !oldOn ? "on" : ""} onClick={() => { if (oldOn) setRowFilter(v => v.filter(k => !/^o\d+$/.test(k))); goClass(s.cls); }}>
-          {miss ? <i className="dot" title={`분리 미반영 ${miss}명`}>{modern && "분리 "}{miss}</i> : null}
-          {blocked ? <i className="cwarn" title={`수강 불가 과목이 있는 학생 ${blocked}명`}>{modern ? "수강 " : "⚠ "}{blocked}</i> : null}
-          <b>{s.cls}반</b><span className="n">{s.n}명</span><span className="gbar"><i style={{ width: `${pct}%` }} /></span><small>{s.m || s.f ? `남 ${s.m} · 여 ${s.f}` : "성별 미등록"}</small>{(s.inn || s.out) ? <span className="io" title={`초기 엑셀 대비 받은 학생 ${s.inn || 0}명 · 보낸 학생 ${s.out || 0}명`}>{s.inn ? <i className="in" aria-label={`${s.inn}명 받음`}>+{s.inn}{!modern && " 받음"}</i> : null}{s.out ? <i className="out" aria-label={`${s.out}명 보냄`}>−{s.out}{!modern && " 보냄"}</i> : null}</span> : null}</button>; })}</div>
+        <PlacementClassTabs rows={classRows} changed={changedIds.length} onSelect={chooseClass}
+          selected={q || oldOn ? null : allView ? "all" : curTab} />
         <div className={`kpl-split2${wide ? " searching" : ""}`}>
           {!wide && <aside className="kpl-side2">
             <header><b>{nextGrade}학년 {curTab}반</b><span>{sm.n}명</span></header>
@@ -1088,12 +1160,6 @@ const CSS = `
 .kpl-preview{display:grid;gap:8px;padding:14px 18px;border-radius:16px;border:1.5px solid #2563eb;background:color-mix(in srgb,#2563eb 5%,var(--kdn-surface,#fff))}
 .kpl-preview>b{display:flex;gap:6px;align-items:center}.kpl-preview ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:14px}.kpl-preview em{font-style:normal;font-weight:800}.kpl-preview li.warn{color:#b45309}
 .kpl-preview .ft{display:flex;justify-content:flex-end;gap:8px}
-.kpl-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.kpl-views button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:6px 8px;border-radius:14px;border:1.5px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);color:var(--kdn-muted,#64748b);font:inherit;cursor:pointer}
-.kpl-views button b{font-size:15px}.kpl-views button span{padding:1px 9px;border-radius:99px;background:var(--kdn-surface-2,#eef2f7);font-size:12.5px;font-weight:800;white-space:nowrap}
-.kpl-views button.alert span{background:#dc2626;color:#fff}
-.kpl-views button.on{border-color:var(--kdn-accent,#2563eb);color:var(--kdn-ink,#111827);box-shadow:inset 0 -3px 0 var(--kdn-accent,#2563eb)}
-@media (max-width:560px){.kpl-views button{flex-direction:column;gap:2px}}
 .kpl-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .kpl-ver{display:grid;gap:12px}.kpl-ver .vh{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}.kpl-ver .vh>div{display:grid;gap:2px}.kpl-ver .vh>div>b{font-size:17px}.kpl-ver .vh small{font-size:13px;color:var(--kdn-muted,#64748b)}.kpl-ver .vh label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--kdn-muted,#64748b)}
 .kpl-sum.ver b span{font-size:15px;color:var(--kdn-muted,#64748b);font-weight:700}
@@ -1291,17 +1357,7 @@ const CSS = `
 .kpl-combo .hits button b{font-size:13px}.kpl-combo .hits button small{font-size:11.5px;color:var(--kdn-muted,#64748b)}.kpl-combo .hits button:hover{border-color:#d97706}
 .kpl-cside .kpl-memos .new input{flex:none;height:38px}
 
-/* ── 반별 명단 v3: 같은 크기 반 탭 · 현황 목록 · 표시 열 표 ── */
-.kpl-ctabs2{display:grid;grid-template-columns:repeat(var(--n,10),minmax(0,1fr));gap:8px}
-@media (max-width:1100px){.kpl-ctabs2{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media (max-width:560px){.kpl-ctabs2{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.kpl-ctabs2 button{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;padding:10px 6px 9px;border-radius:12px;border:1.5px solid var(--kdn-line,#d9dee7);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;cursor:pointer}
-.kpl-ctabs2 button b{font-size:16px;line-height:1.1}
-.kpl-ctabs2 .n{font-size:13px;font-weight:800;color:var(--kdn-ink-soft,#334155);white-space:nowrap}
-.kpl-ctabs2 .gbar{display:block;width:100%;max-width:72px;height:5px;border-radius:99px;background:#f9a8d4;overflow:hidden}.kpl-ctabs2 .gbar i{display:block;height:100%;background:#60a5fa}
-.kpl-ctabs2 small{font-size:11.5px;color:var(--kdn-muted,#64748b);white-space:nowrap}
-.kpl-ctabs2 .dot{position:absolute;top:-7px;right:-5px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-style:normal;font-size:11px;font-weight:800;box-shadow:0 0 0 2px var(--kdn-surface,#fff)}
-.kpl-ctabs2 button.on{border-color:var(--kdn-accent,#2563eb);background:color-mix(in srgb,var(--kdn-accent,#2563eb) 8%,var(--kdn-surface,#fff));box-shadow:0 0 0 3px color-mix(in srgb,var(--kdn-accent,#2563eb) 16%,transparent)}
+/* ── 반별 명단 v3: 현황 목록 · 표시 열 표 ── */
 .kpl-split2{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:1000px){.kpl-split2{grid-template-columns:1fr}}
 .kpl-side2{position:sticky;top:76px;display:grid;border-radius:16px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);overflow:hidden}
@@ -1473,8 +1529,6 @@ const CSS = `
 .kpl-combo .find{height:38px!important;border-color:var(--kdn-line,#dfe4ec)!important;color:var(--kdn-muted,#64748b)!important}
 .kpl-combo .hits .nil{margin:0;font-size:13px;color:var(--kdn-muted,#64748b)}
 
-.kpl-views:has(> :nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.four{grid-template-columns:repeat(4,minmax(0,1fr))}.kpl-views.five{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media (max-width:900px){.kpl-views.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kpl-grid th.fh{white-space:normal!important;line-height:1.25;min-width:58px}
 /* PC 반별 명단은 표시 이름과 인원수를 서로 다른 줄에 맞춘다. */
 @media screen and (min-width:1025px){
@@ -1513,7 +1567,6 @@ const CSS = `
 .kpl-ttv .sem td.sl{background:#f1f5f9;font-weight:800;color:#475569;vertical-align:middle}.kpl-ttv .sem td.sl small,.kpl-ttv .sem td.cm small{display:block;font-size:11px;font-weight:600;color:#64748b}.kpl-ttv .sem td.cm{background:#f8fbff;vertical-align:middle}.kpl-ttv .sem td.cm b{font-size:12.5px}.kpl-ttv .sem td.ob{background:#f5f3ff;vertical-align:middle}.kpl-ttv .sem td.ob small{display:block;font-size:11px;color:#6d28d9}.kpl-ttv .sem td.empty{color:#cbd5e1;vertical-align:middle}
 .kpl-ttv .sem .sub{display:flex;justify-content:space-between;gap:4px;padding:2px 0;border-bottom:1px dotted #e2e8f0;text-align:left}.kpl-ttv .sem .sub:last-child{border-bottom:0}.kpl-ttv .sem .sub i{font-style:normal;font-weight:800;color:#64748b;font-variant-numeric:tabular-nums}
 .kpl-ttv ul.bad{list-style:none;margin:0;padding:8px 10px;border-radius:10px;background:#fff5f5;border:1px solid #fecaca;display:grid;gap:4px;font-size:13px}.kpl-ttv ul.bad em{font-style:normal;margin-left:6px;padding:1px 8px;border-radius:6px;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:700}.kpl-ttv ul.bad small{color:#64748b}
-@media (max-width:760px){.kpl-views.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpl-failed{display:grid;justify-items:center;gap:8px}.kpl-failed b{font-size:16px;color:var(--kdn-ink,#1f2430)}
 .kpl-empty{margin:0;padding:28px;border-radius:16px;border:1px dashed var(--kdn-line,#cbd5e1);text-align:center;font-size:14px;color:var(--kdn-muted,#64748b)}
 
@@ -1557,8 +1610,6 @@ const CSS = `
 .kpl-filter.kpl-to>small em{font-style:normal;font-weight:600;color:var(--kdn-muted,#64748b);margin-left:6px}
 
 .kpl-split2.searching{grid-template-columns:1fr!important}
-.kpl-ctabs2 .mvc{margin-top:2px;padding:1px 8px;border-radius:99px;background:var(--kdn-surface-2,#f1f5f9);color:var(--kdn-muted,#94a3b8);font-size:11px;font-weight:800;white-space:nowrap}.kpl-ctabs2 .mvc.on{background:#ede9fe;color:#6d28d9}
-.kpl-ctabs2 button.all b{color:var(--kdn-accent,#2563eb)}
 .kpl-sres.all{color:var(--kdn-ink,#111827);background:var(--kdn-surface-2,#f1f5f9);border-color:var(--kdn-line,#e2e8f0)}
 .kpl-dist{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpl-dist small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b);margin-right:2px}
 .kpl-dist button{height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);color:var(--kdn-muted,#64748b);font:inherit;font-size:12.5px;cursor:pointer}
@@ -1570,19 +1621,6 @@ const CSS = `
 .kpl-filter.kpl-to button{min-width:52px;justify-content:center;font-size:13.5px;font-weight:800}
 
 /* ── 리디자인(차분하게) ── */
-.kpl-views{display:flex!important;gap:4px!important;padding:4px;border-radius:12px;background:var(--kdn-surface-2,#f1f3f6);border:1px solid var(--kdn-line,#e5e7eb)}
-.kpl-views button{flex:1 1 0;min-height:40px!important;padding:0 10px!important;border:0!important;border-radius:9px!important;background:transparent!important;box-shadow:none!important;gap:8px!important;flex-direction:row!important;color:var(--kdn-muted,#6b7280)!important}
-.kpl-views button b{font-size:14px!important;font-weight:800}.kpl-views button span{padding:1px 8px!important;border-radius:99px;background:rgba(0,0,0,.06)!important;color:inherit!important;font-size:12px!important;font-weight:800}
-.kpl-views button.on{background:var(--kdn-surface,#fff)!important;color:var(--kdn-ink,#111827)!important;box-shadow:0 1px 3px rgba(15,23,42,.12)!important}.kpl-views button.on span{background:#e0e7ff!important;color:#3730a3!important}
-.kpl-views button.alert span{background:#fee2e2!important;color:#b91c1c!important}
-@media (max-width:760px){.kpl-views{flex-wrap:wrap}.kpl-views button{flex:1 1 45%}}
-.kpl-ctabs2{gap:6px!important}
-.kpl-ctabs2 button{gap:2px!important;padding:8px 4px 7px!important;border-radius:10px!important;border:1px solid var(--kdn-line,#e5e7eb)!important;box-shadow:none!important;background:var(--kdn-surface,#fff)!important}
-.kpl-ctabs2 button b{font-size:14.5px!important}.kpl-ctabs2 .n{font-size:12px!important;font-weight:700!important;color:var(--kdn-muted,#6b7280)!important}
-.kpl-ctabs2 .gbar{height:3px!important;max-width:44px!important;margin-top:2px}.kpl-ctabs2 button small{display:none!important}
-.kpl-ctabs2 .mvc{margin:3px 0 0!important;padding:0 6px!important;font-size:10.5px!important}.kpl-ctabs2 .mvc:not(.on){display:none!important}
-.kpl-ctabs2 button.on{border-color:#2563eb!important;background:#eff6ff!important;box-shadow:inset 0 0 0 1px #2563eb!important}.kpl-ctabs2 button.all b{color:inherit!important}
-.kpl-ctabs2 .dot{top:-6px!important;right:-4px!important;min-width:18px!important;height:18px!important;font-size:10.5px!important}
 .tools2{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tools2 .kpl-find{flex:1 1 240px;height:38px!important;border-radius:10px!important}
 .tools2 .tb{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
@@ -1629,13 +1667,6 @@ const CSS = `
 .kpl-ttv .ctiles .sems{display:flex;gap:4px}.kpl-ttv .ctiles .sems i{font-style:normal;padding:0 5px;border-radius:5px;font-size:10.5px;font-weight:700;white-space:nowrap}.kpl-ttv .ctiles .sems i.ok{background:#f0fdf4;color:#15803d}.kpl-ttv .ctiles .sems i.no{background:#fef2f2;color:#b91c1c}
 .kpl-ttv .ctiles button.on{border-color:#2563eb!important;background:#eff6ff!important;box-shadow:inset 0 0 0 1px #2563eb!important}
 
-.kpl-ctabs2 .cwarn{position:absolute;top:-7px;left:-5px;display:inline-flex;align-items:center;gap:2px;height:18px;padding:0 6px;border-radius:99px;background:#f59e0b;color:#fff;font-style:normal;font-size:10.5px;font-weight:900;box-shadow:0 0 0 2px var(--kdn-surface,#fff)}
-.kpl-ctabs2 button:has(.cwarn){border-color:#fbbf24!important}
-
-.kpl-ctabs2 .io{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:4px}
-.kpl-ctabs2 .io i{font-style:normal;padding:0 6px;border-radius:5px;font-size:10.5px;font-weight:800;line-height:1.6;white-space:nowrap}
-.kpl-ctabs2 .io i.in{background:#dcfce7;color:#15803d}.kpl-ctabs2 .io i.out{background:#ffedd5;color:#c2410c}.kpl-ctabs2 .io i.chg{background:#ede9fe;color:#6d28d9}
-
 .kpl-stv{display:grid;gap:12px}.kpl-stv .note{display:grid;gap:3px;padding:12px 16px;border-radius:14px;border:1px solid #bfdbfe;background:#eff6ff}.kpl-stv .note b{font-size:15px;color:#1d4ed8}.kpl-stv .note small{font-size:13px;color:#334155;line-height:1.55}
 .kpl-stv .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .kpl-stv .gcard{display:grid;gap:8px;padding:14px 16px 12px;border-radius:14px;border:1px solid var(--kdn-line,#e5e7eb);background:var(--kdn-surface,#fff)}
@@ -1677,18 +1708,6 @@ const CSS = `
 .kpl-ttv ul.bad{font-size:12.5px!important}.kpl-ttv ul.bad b{font-size:13px}
 .kpl-ttv>.kpl-nil{font-size:12px!important}
 
-/* 위 탭: 아이콘·구분선·밑줄 */
-.kpl-views{gap:0!important;padding:0!important;border-radius:14px!important;background:var(--kdn-surface,#fff)!important;border:1px solid var(--kdn-line,#e5e7eb)!important;overflow:hidden}
-.kpl-views button{position:relative;border-radius:0!important;min-height:48px!important;gap:7px!important;color:var(--kdn-ink-soft,#4b5563)!important}
-.kpl-views button+button::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--kdn-line,#e5e7eb)}
-.kpl-views button .vi{flex:none;color:var(--kdn-muted,#9ca3af)}
-.kpl-views button b{white-space:nowrap}
-@media (max-width:1560px){.kpl-views button .vi{display:none}.kpl-views button{padding:0 6px!important;gap:6px!important}}
-.kpl-views button:hover{background:var(--kdn-surface-2,#f8fafc)!important}
-.kpl-views button.on{background:#eff6ff!important;color:#1d4ed8!important;box-shadow:inset 0 -3px 0 #2563eb!important}.kpl-views button.on .vi{color:#2563eb}
-.kpl-views button.on span{background:#dbeafe!important;color:#1d4ed8!important}
-.kpl-views button.alert span{background:#fee2e2!important;color:#b91c1c!important}
-@media (max-width:900px){.kpl-views{flex-wrap:wrap}.kpl-views button{flex:1 1 32%}.kpl-views button+button::before{display:none}}
 /* 히트맵 */
 .kpl-stv .hscroll{overflow-x:auto}
 .kpl-stv .hm{width:100%;border-collapse:separate;border-spacing:3px;font-size:12.5px;min-width:560px}

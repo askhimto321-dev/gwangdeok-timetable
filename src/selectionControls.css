@@ -1,0 +1,98 @@
+/* 같은 화면에서 하나를 고르는 짧은 옵션 묶음. 업무 단계, 판정, 학생, 색상 선택은 각 화면 색을 유지한다.
+   두 화면 테마의 마지막에만 로드하며, 기존 배치와 가로 너비는 건드리지 않는다. */
+html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) {
+  --choice-bed:#edf2f5;
+  --choice-ink:#384f61;
+  --choice-line:#c3d2da;
+  --choice-hover:#d8e8ec;
+  --choice-key:#006653;
+  --choice-on:#fff;
+  --choice-report:#205892;
+  --choice-active:#e1f3ed;
+  --choice-accent:#005b49;
+  --choice-off:#657886;
+  --choice-virtual:#964604;
+  &[data-kd-ui=dark] {
+    --choice-bed:#292f34;
+    --choice-ink:#d6e1ea;
+    --choice-line:#596770;
+    --choice-hover:#3a4b56;
+    --choice-key:#8cdec9;
+    --choice-on:#092c27;
+    --choice-report:#a1cdff;
+    --choice-active:#183d38;
+    --choice-accent:#9ce7d6;
+    --choice-off:#8699a6;
+    --choice-virtual:#ffc480;
+  }
+  &[data-kd-contrast=high]:not([data-kd-ui=dark]) {
+    --choice-bed:white;--choice-ink:#112941;--choice-line:#506576;--choice-key:#004737;--choice-report:#143c73;
+  }
+  &[data-kd-contrast=high][data-kd-ui=dark] {
+    --choice-bed:#11171b;--choice-ink:white;--choice-line:#adbfca;--choice-key:#a8ffe6;--choice-on:#041a16;
+  }
+
+  & body .kdn-app {
+    & :is(.kdn-seg,.kdn-view-switch,.kdn-cc-seg,.kdn-csb-seg,.kdn-viewprefs .seg,.kdn-cbar-quick .seg,
+      .kdn-grade-pick,.kdn-conn-seg,.v7-seg,.cg-seg,.mk-seg,.kdrp-switch:not(.kdrp-rounds),.fc-seg,
+      .kse-seg,.kpd-scope,.kcf-seg,.kcs-seg,.kvc-order,.kvc-grade,.kap-seg,.staff-switch,
+      .krw-refl-seg,.krw-gdseg,.kdp-views,.admission-grade-system-toggle,.admission-favorite-mode,
+      .ls-seg,.ls-sortseg,.so-distribution .so-heading [role=group],.tg-choice) {
+      --choice-fill:var(--choice-key);
+      &:is(.cg-seg,.mk-seg,.kdrp-switch,.kpd-scope,.kdn-conn-seg,.kdn-csb-seg,.admission-grade-system-toggle,.admission-favorite-mode) {
+        --choice-fill:var(--choice-report);
+      }
+      background:var(--choice-bed)!important;
+      border-color:var(--choice-line)!important;border-radius:10px!important;
+      box-shadow:inset 0 0 0 1px var(--choice-line)!important;
+      gap:3px!important;
+      & > button:is([aria-selected],[aria-pressed],[aria-checked],.is-on,.is-active,.on) {
+        font-variant-numeric:tabular-nums;min-height:30px;
+        border-color:transparent!important;border-radius:7px!important;
+        box-shadow:none!important;background:transparent!important;color:var(--choice-ink)!important;
+        font-weight:640!important;cursor:pointer;
+        &:is([aria-selected=true],[aria-pressed=true],[aria-checked=true],.is-on,.is-active,.on) {
+          background:var(--choice-fill)!important;color:var(--choice-on)!important;
+          box-shadow:inset 0 -2px 0 rgb(0 0 0 / .17)!important;font-weight:760!important;
+          & :is(svg,b,small,em) {color:inherit!important}
+        }
+        &:enabled:not([aria-selected=true],[aria-pressed=true],[aria-checked=true],.is-on,.is-active,.on):hover {
+          background:var(--choice-hover)!important;color:var(--kdn-ink)!important;
+        }
+        &:disabled {cursor:not-allowed}
+        &:focus-visible {outline:2px solid currentColor!important;outline-offset:-4px!important}
+      }
+    }
+    /* 기록의 접기/펴기는 선택지와 구별한다. 펼친 도구에는 약한 바탕과 한쪽 표시만 남긴다. */
+    & :is(.krw-fold-toggle,.krw-source-toggle,.krw-summary-toggle,.krw-preview-toggle,
+      .krw-output-toggle,.kvc-btn,.krw-collapse-nav)[aria-expanded=true] {
+      background:var(--choice-active)!important;color:var(--choice-accent)!important;
+      box-shadow:inset 3px 0 var(--choice-accent)!important;
+    }
+    & :is(button[aria-pressed],button[aria-expanded],button[aria-checked],button[aria-selected],summary,input[type=checkbox],input[type=radio]):focus-visible {
+      outline:2px solid var(--kd-focus)!important;outline-offset:2px;
+    }
+    & :is(input[type=checkbox],input[type=radio]) {accent-color:var(--choice-key)}
+    & details>summary {cursor:pointer}
+    & details>summary::marker {color:var(--choice-accent)}
+    & details[open]>summary::marker {color:var(--choice-report)}
+    & .teacher-grade-analyzer {
+      & .kdn-fc2 .fc-as footer button.fc-sw {
+        padding-inline:7px!important;min-height:34px;gap:8px;box-shadow:none!important;
+        color:var(--choice-ink)!important;background:var(--choice-bed)!important;
+        & i {background:var(--choice-off)!important;flex:none}
+        & span {font-weight:760}
+        &[aria-checked=true] {color:var(--choice-virtual)!important;border-color:currentColor!important}
+        &[aria-checked=true] i {background:var(--choice-virtual)!important}
+        &[aria-checked=true] i::after {background:var(--choice-on)!important}
+      }
+      & .kdn-cc-opt .kdn-cc-seg button::before, & .fc-seg button::before {display:none}
+      & .kdg-gtabs button[aria-pressed=true] {box-shadow:inset 0 -3px currentColor!important}
+    }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    & .kdn-app :is(button[aria-pressed],button[aria-checked],button[aria-selected],button[aria-expanded],summary) {
+      transition:none!important;
+    }
+  }
+}

@@ -52,7 +52,7 @@ function ScorePlot({ rows, now, active, preview, nine, clear }) {
   }
   const peak = Math.max(1, ...bins.map(b => Math.max(b.count, b.current)));
   const xStep = Math.max(width, 1) / bins.length;
-  const height = preview ? 80 : nine ? 98 : 120;
+  const height = preview ? 100 : nine ? 105 : 126;
   const reference = now.length > 0;
   const barWidth = Math.min(58, xStep * (reference ? .51 : .74));
   const gap = reference ? Math.max(2, xStep * .06) : 0;
@@ -93,8 +93,8 @@ function ScorePlot({ rows, now, active, preview, nine, clear }) {
   };
   return <figure className="fp-plot">
     <figcaption>
-      <span className="fp-key">예상 인원</span>
       {reference && <span className="fp-now">현재 득점률{now.length !== rows.length && " "+now.length+"명"}</span>}
+      <span className="fp-key">예상 인원</span>
       {active && <button type="button" data-kdn-bare className="fp-reset" onClick={clear}>
         {groupLabel(active)} {active.count}명{activeDetail && " · " + activeDetail} <span>전체 보기</span>
       </button>}
@@ -139,9 +139,10 @@ function ScorePlot({ rows, now, active, preview, nine, clear }) {
       </svg>
     </div>
     <div className="fp-readout" aria-hidden="true">
-      <strong>{interval(current)}</strong><span>예상 {current.count}명</span>
+      <strong>{interval(current)}</strong>
+      {reference && <span>현재 <b>{current.current}명</b></span>}
+      <span className="fp-count">예상 <b>{current.count}명</b></span>
       {active && <b>{groupLabel(active)} {current.selected}명</b>}
-      {reference && <span>현재 {current.current}명</span>}
       {hoveredAt < 0 && pinnedAt < 0 && current.selected > 0 && <small>최다 구간</small>}
     </div>
   </figure>;
@@ -175,18 +176,20 @@ export default function ForecastDistribution({ preview, rows, now, grades, achie
     onKeyDown={e => {if (e.key === "Escape") select("");}}>
     <ScorePlot rows={rows} now={now} active={active} preview={preview} nine={grades.length>5} clear={() => select("")}/>
     {preview ? <>
-      <div className="fp-compact">
+      <div className="fp-compact" role="group" aria-label="예상 등급별 최저점 및 인원">
         {grades.map(row => <button type="button" key={row.grade} data-kdn-bare aria-pressed={row===active}
-          onClick={()=>choose(groupLabel(row))} title={groupLabel(row)+" 최저점"}>
-          {groupLabel(row)}<strong>{points(row.min)}</strong>{row.count}명
+          style={{"--level": `var(--${grades.length>5 ? "n" : "q"}${row.grade})`}}
+          onClick={()=>choose(groupLabel(row))} title={groupLabel(row)+" 최저점"}
+          aria-label={groupLabel(row)+" 최저점 "+points(row.min)+" · "+row.count+"명"}>
+          <span>{groupLabel(row)}</span><strong>{points(row.min)}</strong><small>{row.count}명</small>
         </button>)}
       </div>
       <div className="fc-sub"><h4>산출 대상 {total}명</h4><span>제외 {excluded}명 · 가상 점수 {filled}칸</span></div>
     </> : <>
       <div className="fp-heading">
-        <span>등급·성취도를 선택하면 해당 인원을 강조합니다.</span>
+        <span>등급·성취도별 분포</span>
         <span>가상 점수 {filled}칸</span>
-        {hasTies && <span className="fp-ties">예상 등급은 총점이 같으면 동석차로 계산해 동점자 우선순위를 적용한 성적표와 다를 수 있습니다.</span>}
+        {hasTies && <span className="fp-ties">예상 등급은 동점자를 같은 석차로 계산합니다. 동점자 우선순위에 따라 최종 등급이 달라질 수 있습니다.</span>}
       </div>
       <div className="fp-tables">
         <SummaryTable grades list={grades} active={active} choose={choose} total={total}/>

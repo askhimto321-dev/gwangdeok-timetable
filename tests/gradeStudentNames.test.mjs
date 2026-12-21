@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { WORK_YEAR as year } from "../src/yearScope.js";
 import { studentDraft, studentEditPatch } from "../src/teacherScoreEntry.js";
-import { gradeStudentIndex, gradeNameSummary, hasGradeRoster } from "../src/gradeStudentNames.js";
+import { mergeScoreEdits } from "../src/gradeWorkspaceMerge.js";
+import { gradeStudentIndex, gradeNameSummary, hasGradeRoster, gradeOverrideIds, gradeNameValue, addGradeName } from "../src/gradeStudentNames.js";
 
 const term = { year, grade:2, semester:2, subject:"기하" };
 const exam = students => ({...term, students});
@@ -82,4 +83,39 @@ test("점수만 바꿀 때 보완한 성명을 수기 보정값에 복사하지 
   assert.equal(Object.hasOwn(patched.value, "name"), false);
   assert.equal(patched.value.writtenScores.a,75);
   assert.equal(studentEditPatch(draft, {...edit,name:"직접 수정"},draft).value.name,"직접 수정");
+});
+
+test("이름 입력은 기존 점수·인정점·학적을 보존하고 이미 연결한 이름은 덮지 않는다", () => {
+  const before = {20101:{writtenScores:{a:0},recognized:{a:true},enrollmentStatus:"transferred"}};
+  const current = addGradeName(before, "20101", " 예시 가 ", "가상");
+  assert.equal(current[20101].name, "예시 가");
+  assert.equal(before[20101].name, undefined);
+  for (const field of Object.keys(before[20101])) assert.deepEqual(current[20101][field], before[20101][field]);
+  assert.equal(addGradeName(current, "20101", "예시 나", "가상"), current);
+  for (const bad of ["", "  ", "-", "이름 미연결", "이름 없음", "20101", "=A1"]) assert.equal(gradeNameValue(bad),"");
+  assert.equal(gradeNameValue("  EXAMPLE A-B  "), "EXAMPLE A-B");
+});
+
+test("이름만 입력한 학생은 소속된 시험에만 나오며 원본을 빼면 집계에 남지 않는다", () => {
+  const studentOverrides = addGradeName({}, "20101", "예시 가", "가상");
+  const result = run({ written:[exam(part)], studentOverrides });
+  assert.deepEqual([result.total,result.missing,result.index[20101].name], [2,1,"예시 가"]);
+  assert.deepEqual(gradeOverrideIds(studentOverrides), []);
+  assert.equal(run({written:[exam({20102:{}})],studentOverrides}).total,1);
+  assert.deepEqual(gradeOverrideIds({20101:{name:"종전 등록"}}),["20101"]);
+});
+
+test("동시 이름 입력은 교사 확인을 거치고 점수 입력은 별개로 병합한다", () => {
+  const mine = addGradeName({}, "20101", "예시 가", "가상1");
+  const other = addGradeName({}, "20101", "예시 나", "가상2");
+  const {issues} = mergeScoreEdits({}, mine, other);
+  assert.deepEqual(issues.map(issue=>issue.id), ["name"]);
+  const {merged} = mergeScoreEdits({}, mine, other, {[issues[0].key]:"school"});
+  assert.equal(merged[20101].name,"예시 나");
+  assert.deepEqual(gradeOverrideIds(merged),[]);
+  const both = mergeScoreEdits({}, mine, {20101:{writtenScores:{a:0}}});
+  assert.deepEqual(both.issues,[]);
+  assert.deepEqual(gradeOverrideIds(both.merged),["20101"]);
+  assert.equal(both.merged[20101].name,"예시 가");
+  assert.equal(both.merged[20101].writtenScores.a,0);
 });

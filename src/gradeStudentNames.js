@@ -7,6 +7,27 @@ function cleanName(row) {
   return /^(?:-|이름 (?:미연결|미등록|없음))$/.test(name) ? "" : name;
 }
 
+export function gradeNameValue(value) {
+  const name = cleanName({ name: value });
+  return /\p{L}/u.test(name) && !/^[=+@-]|[\p{Cc}\p{Cs}]/u.test(name) ? name : "";
+}
+
+// 이름만 보정한 학생은 원본에 있는 시험에만 표시한다. 기존 수기 등록은 그대로 유지한다.
+export function gradeOverrideIds(overrides) {
+  return Object.keys(overrides || {}).filter(sid => {
+    const row = overrides[sid];
+    return !row?.nameOnly || row.classNumber || row.number || row.enrollmentStatus ||
+      [row.writtenScores, row.areaScores, row.recognized].some(scores => Object.keys(scores || {}).length);
+  });
+}
+
+export function addGradeName(overrides, sid, value, by) {
+  const name = gradeNameValue(value);
+  if (!name || !/^[123]\d{4}$/.test(sid) || cleanName(overrides[sid])) return overrides;
+  const previous = overrides[sid] || { nameOnly: true };
+  return { ...overrides, [sid]: { ...previous, name, updatedBy: by, updatedAt: new Date().toISOString() } };
+}
+
 export function hasGradeRoster(rosters, grade) {
   return ["sem1", "sem2", "1", "2"].some(suffix =>
     Object.entries(rosters?.[grade + "-" + suffix] || {}).some(([sid,row]) =>
@@ -20,7 +41,7 @@ export function gradeStudentIndex({ grade, semester, year = WORK_YEAR, roster, r
   written = [], performance = [], studentOverrides = {}, includeRoster = true }) {
   const term = termNo(semester);
   const index = {};
-  const ids = new Set(Object.keys(studentOverrides || {}));
+  const ids = new Set(gradeOverrideIds(studentOverrides));
   const files = [...written, ...performance].filter(file => file &&
     (!file.year || +file.year === year) && (!file.grade || +file.grade === +grade) &&
     (!file.semester || termNo(file.semester) === term));

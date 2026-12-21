@@ -3759,18 +3759,18 @@ function SupportConnectionExplorer({
       </div>}
       {!!total && <div className="kdn-conn-second">
         <span className="lb">2차 기준</span>
-        <div className="kdn-conn-seg sm">{[["none", "성적만"], ["field", "계열별"], ["region", "지역별"]].map(([value, label]) => <button key={value} type="button" className={secondary === value ? "is-on" : ""} onClick={() => setSecondary(value)}>{label}</button>)}</div>
+        <div className="kdn-conn-seg sm" role="group" aria-label="지원 연결 2차 기준">{[["none", "성적만"], ["field", "계열별"], ["region", "지역별"]].map(([value, label]) => <button key={value} type="button" aria-pressed={secondary === value} className={secondary === value ? "is-on" : ""} onClick={() => setSecondary(value)}>{label}</button>)}</div>
         {secondary !== "none" && <div className="chips">{secondaryCounts.slice(0, 14).map(({ value, count }) => { const on = secondaryPicks.includes(value); return <button key={value} type="button" data-kdn-bare className={on ? "is-on" : ""} aria-pressed={on} onClick={() => setSecondaryPicks(current => current.includes(value) ? current.filter(entry => entry !== value) : [...current, value])}>{value}<small>{count}</small></button>; })}{secondaryPicks.length > 0 && <button type="button" data-kdn-bare className="clear" onClick={() => setSecondaryPicks([])}>선택 해제</button>}</div>}
       </div>}
       {!!total && <div className="kdn-conn-tools">
         <label className="kdn-conn-search"><Search size={16}/><input value={candidateQuery} onChange={event => { setCandidateQuery(event.target.value); setResultPage(1); }} placeholder="후보 안에서 대학·학과·전형 검색" />{candidateQuery && <button type="button" data-kdn-bare onClick={() => { setCandidateQuery(""); setResultPage(1); }} aria-label="검색어 지우기"><X size={14}/></button>}</label>
-        <div className="kdn-conn-seg sm">
-          <button type="button" className={displayMode === "all" ? "is-on" : ""} onClick={() => setMode("all")}>전체 {searchedResults.length.toLocaleString()}건</button>
-          <button type="button" className={displayMode === "representative" ? "is-on" : ""} onClick={() => setMode("representative")} title="대학이 겹치지 않게, 컷 차이·공개컷·지원 구간을 고르게 뽑은 12건">균형 요약 12건</button>
+        <div className="kdn-conn-seg sm" role="group" aria-label="후보 표시 범위">
+          <button type="button" aria-pressed={displayMode === "all"} className={displayMode === "all" ? "is-on" : ""} onClick={() => setMode("all")}>전체 {searchedResults.length.toLocaleString()}건</button>
+          <button type="button" aria-pressed={displayMode === "representative"} className={displayMode === "representative" ? "is-on" : ""} onClick={() => setMode("representative")} title="대학이 겹치지 않게, 컷 차이·공개컷·지원 구간을 고르게 뽑은 12건">균형 요약 12건</button>
         </div>
-        <div className="kdn-conn-seg sm">
-          <button type="button" className={connectionView === "table" ? "is-on" : ""} onClick={() => setConnectionView("table")}>표</button>
-          <button type="button" className={connectionView === "card" ? "is-on" : ""} onClick={() => setConnectionView("card")}>카드</button>
+        <div className="kdn-conn-seg sm" role="group" aria-label="후보 보기 방식">
+          <button type="button" aria-pressed={connectionView === "table"} className={connectionView === "table" ? "is-on" : ""} onClick={() => setConnectionView("table")}>표</button>
+          <button type="button" aria-pressed={connectionView === "card"} className={connectionView === "card" ? "is-on" : ""} onClick={() => setConnectionView("card")}>카드</button>
         </div>
       </div>}
       {!results.length ? <div className="kdn-conn-empty">{emptyText}</div> : tableView ? <div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-conn-table">
