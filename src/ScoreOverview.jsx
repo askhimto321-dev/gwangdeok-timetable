@@ -133,7 +133,7 @@ export default function ScoreOverview({ pendingShown, onPending, grades, gradeSy
         <div className="so-heading"><strong>{gradeSystem}등급제 등급컷</strong>
           {gradeFilter === "all" ? <span><Filter size={13} aria-hidden="true"/>등급별 학생 보기</span> :
             <button type="button" data-kdn-bare onClick={() => onGrade("all")} aria-label="등급 필터 해제">{gradeFilter}등급 선택 <X size={14} aria-hidden="true"/></button>}</div>
-        {!total ? <p>산출된 등급이 없습니다.</p> : <div className="so-groups">
+        {!total ? <p>산출된 등급이 없습니다.</p> : <div className="so-groups" data-has-diff={grades.some(item => item.count - item.target !== 0) || undefined}>
           {(nine ? [grades.slice(0,5), grades.slice(5)] : [grades]).map(group => <div key={group[0]?.grade}>
             <div className="so-cols"><span>등급</span><span>최저점</span><span>인원</span><span title="기준 인원과 실제 인원의 차이">차이</span><span>비율</span></div>
             {group.map(item => {

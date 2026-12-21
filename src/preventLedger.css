@@ -1,0 +1,121 @@
+/* 차시를 넘길 때도 학생, 수업 출석, 인정 시수의 열 위치는 유지한다. */
+.kpa .pl-scroll {
+  --pl-line:#aabdc8; --pl-divider:#718da1;
+  --pl-head:#eef3f6; --pl-blue:#134f98; --pl-blue-bg:#e1edff;
+  --pl-green:#00624d; --pl-green-bg:#d9f2ea;
+  --pl-red:#aa2525; --pl-red-bg:#fce8e7; --pl-gold:#8e4200; --pl-gold-bg:#fff1db;
+  border:1px solid var(--pl-divider);
+  border-radius:9px;
+  max-height:68vh;
+  min-width:0;
+  overflow:auto;
+  container-type:inline-size;
+}
+[data-kd-ui="dark"] .kpa .pl-scroll {
+  --pl-line:#526877; --pl-divider:#88a5b7;
+  --pl-head:#253846; --pl-blue:#b5d8ff; --pl-blue-bg:#1d4064;
+  --pl-green:#a1f2dd; --pl-green-bg:#15483f;
+  --pl-red:#ffbdb8; --pl-red-bg:#5c2930; --pl-gold:#ffd398; --pl-gold-bg:#55391b;
+}
+html[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement .kpa {
+  & .pl-pages, & .pl-footer {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  & .pl-footer {justify-content:space-between;color:var(--kis);font-size:14px}
+  & .pl-pages {margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+  & .pl-pages select {font:inherit;min-width:106px;height:32px;padding:0 24px 0 8px}
+  & .pl-pages button {display:grid;place-items:center;padding:0;width:32px;height:32px;border-radius:7px}
+  & .pl-pages button:disabled {opacity:.48;cursor:default}
+  & .pl-tools > :is(span,button) {font-size:14px}
+  & .kpa-book.kpa-ledger {
+    width:100%;min-width:690px;table-layout:fixed;border-collapse:separate;
+    border-spacing:0;font-variant-numeric:tabular-nums;font-size:14px;
+    & :is(td,th) {
+      box-sizing:border-box;position:static;white-space:normal;word-break:keep-all;
+      text-align:center;padding:4px 2px;line-height:1.35;
+      border:0;border-left:1px solid var(--pl-line)!important;border-bottom:1px solid var(--pl-line)!important;
+      background:var(--ks);color:var(--ki);font-size:14px;
+    }
+    & :is(td,th) b {font-size:inherit;font-weight:700}
+    & tbody tr > :first-child, & thead tr:first-child th:first-child {border-left:0!important}
+    & thead tr:first-child th:not(:first-child),
+    & thead tr:nth-child(2) th:is(:first-child,:nth-child(4),:nth-child(8)),
+    & tbody tr > :is(:nth-child(2),:nth-child(5),:nth-child(9)) {border-left:2px solid var(--pl-divider)!important}
+    & thead {position:sticky;top:0;z-index:3}
+    & thead th {font-weight:650;background:var(--pl-head);color:var(--kis);height:35px}
+    & thead tr:first-child th {font-weight:750}
+    & thead th.pl-course {background:var(--pl-blue-bg)!important;color:var(--pl-blue)!important}
+    & thead th.pl-recognition {background:var(--pl-green-bg)!important;color:var(--pl-green)!important}
+    & thead tr:last-child th {border-bottom-color:var(--pl-divider)!important}
+    & tbody :is(th,td) {height:42px;font-weight:500}
+    & tbody tr:last-child > * {border-bottom:0!important}
+    & tbody tr:is(:hover,.pl-picked) > :is(th,td) {background:color-mix(in srgb,var(--pl-green-bg) 44%,var(--ks))}
+    & button {
+      font:inherit;font-weight:700;cursor:pointer;border:0;padding:0;
+      color:var(--pl-blue);background:transparent;border-radius:5px;
+      min-height:0;min-width:0;white-space:normal;
+    }
+    & button:is(:focus-visible,:hover) {background:var(--pl-blue-bg)}
+    & .pl-person {display:flex;gap:6px;align-items:center;padding-inline:4px;justify-content:flex-start}
+    & .pl-person input {width:15px;height:15px;margin:0;flex:none;accent-color:var(--ka);cursor:pointer}
+    & .pl-person button {text-align:left;overflow-wrap:anywhere;min-height:30px}
+    & .pl-number {display:flex;gap:3px;align-items:center;justify-content:center}
+    & .pl-number button {display:grid;place-items:center;width:21px;height:21px;color:var(--kis)}
+    & .pl-number button:hover {background:var(--pl-red-bg);color:var(--pl-red)}
+    & thead select {
+      display:block;width:100%;max-width:100%;min-width:0;height:25px;
+      appearance:none;background:none;text-align:center;cursor:pointer;
+      padding:0;border:0;font:inherit;letter-spacing:-.035em;color:var(--pl-blue);
+      text-decoration:underline dotted;text-underline-offset:3px;
+    }
+    & .pl-tag {display:inline-block;border-radius:5px;font-weight:700;padding:4px 6px}
+    & .pl-bad, & td.pl-absent {color:var(--pl-red);background:var(--pl-red-bg)}
+    & .pl-fine {color:var(--pl-blue);background:var(--pl-blue-bg)}
+    & .pl-mid {color:var(--pl-gold);background:var(--pl-gold-bg)}
+    & .pl-ok, & button.pl-check[data-active=true] {color:var(--pl-green);background:var(--pl-green-bg)}
+    & .pl-check {display:inline-grid;place-items:center;width:32px;height:32px;color:var(--kis)}
+    & .pl-check:hover {outline:1px solid var(--pl-blue)}
+    & .pl-credit {display:inline-flex;justify-content:center;align-items:center;gap:2px;height:28px;width:100%}
+    & .pl-credit[aria-expanded=true] svg {transform:rotate(180deg)}
+    & .pl-over, & td.pl-required {color:var(--pl-gold);font-weight:700}
+    & .pl-room {color:var(--pl-blue)}
+    & .pl-done {color:var(--pl-green)}
+    & td.pl-detail {padding:0;text-align:left}
+  }
+}
+@container (max-width: 1000px) {
+  html[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement .kpa .kpa-book.kpa-ledger {
+    & .pl-tag {padding-inline:3px}
+    & .pl-person {gap:3px;padding-inline:0}
+    & thead tr:last-child th {padding-inline:1px}
+    & thead select {font-size:13px}
+    & .pl-credit {gap:0}
+  }
+}
+
+@container (max-width: 875px) {
+  html[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement .kpa .kpa-book.kpa-ledger {
+    & col:is(:nth-child(1)) {width:12%!important}
+    & col:is(:nth-child(2),:nth-child(13)) {width:7.5%!important}
+    & col:nth-child(4) {width:11%!important}
+    & col:nth-child(n+5):nth-child(-n+8) {width:7.2%!important}
+    & col:nth-child(9) {width:6.4%!important}
+    & col:nth-child(11) {width:7.8%!important}
+    & col:nth-child(12) {width:7%!important}
+    & thead select {letter-spacing:-.05em}
+    & .pl-credit svg {display:none}
+    & .pl-credit {text-decoration:underline dotted;text-underline-offset:3px}
+    & .pl-tag {padding:3px;word-break:keep-all}
+  }
+}
+@media screen and (min-width:1001px) and (max-width:1180px) {
+  html[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement .kpa[data-book-mode]:has(.pl-tools) {
+    & .kpa-steps button small, & .kpa-bigtabs small {display:none!important}
+    & .kpa-steps button {flex-direction:row!important}
+    & .kpa-bigtabs button {padding:6px 8px!important;gap:6px}
+    & .kpa-bigtabs button b {font-size:14px}
+    & .kpa-pane {gap:8px!important;padding:8px!important}
+    & > .kpa-pane > .kpa-pane {padding:0!important}
+    & .kpa-sbh .subj select {width:108px}
+    & .kpa-sbh .hd {gap:6px;padding:6px}
+    & .kpa-sbh .meta {letter-spacing:-.025em}
+  }
+}

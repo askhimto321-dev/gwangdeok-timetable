@@ -1,4 +1,4 @@
-/* 학급 성적은 두 테마에서 동일한 순서로 읽고, 실제 등급 색은 셀과 범례에만 사용한다. */
+/* 학급 성적은 두 테마 모두 같은 순서로 읽고, 등급색은 숫자 주위에만 쓴다. */
 @media screen {
   html:root[data-kd-ui] body .kdn-app .cg.cg-desk {
     min-width:0; gap:10px;
@@ -25,7 +25,7 @@
       & :is(.v7-seg,.cg-seg)>button {height:auto; min-height:30px; padding:3px 9px!important; border:0!important}
       & .cg-metric {--choice-fill:var(--desk-accent)}
     }
-    & :is(.cg-tools-row,.v7-between,.cg-criteria,.v7-legend,.v7-pages) {
+    & :is(.cg-tools-row,.v7-between,.cg-criteria,.v7-pages) {
       display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; color:var(--desk-muted); font-size:14px;
     }
     & .cg-tools-row {padding:10px 14px; justify-content:space-between}
@@ -36,47 +36,79 @@
     & .cg-table .cg-sj-name {min-width:94px}
     & .cg-table :is(.cg-rank small,.cg-semcell em,.cg-sj-rk small) {font-size:13px!important}
     & .v7-between {justify-content:flex-start}
-    & .v7-between:last-child {justify-content:space-between}
+    & .v7-between:last-child {justify-content:space-between; min-height:30px}
     & .v7-between>span {color:inherit; font-size:14px}
-    & .v7-legend {gap:5px; margin-left:auto}
-    & .v7-legend b {border-radius:5px; font-size:13px; padding:3px 7px; min-width:35px}
+    & .cg-color-toggle {display:inline-flex; align-items:center; gap:7px; min-height:30px; color:var(--desk-ink); font-size:14px; cursor:pointer}
+    & .cg-color-toggle input {width:17px; height:17px; margin:0; accent-color:var(--desk-accent); cursor:pointer}
     & .v7-pages {gap:3px}
     & .v7-pages button {justify-content:center; min-width:32px; padding:3px!important; background:none!important; color:inherit!important; border:0; border-radius:7px}
     & .v7-pages button:disabled {opacity:.45; cursor:default}
     & .v7-pages button:is([aria-current="page"],:enabled:hover) {background:var(--desk-active)!important; color:var(--desk-accent)!important; font-weight:750}
     & .v7-matrix {display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:10px 14px; min-width:0}
-    & .v7-scroll {min-width:0; max-width:100%; overflow:auto}
+    & .v7-scroll {
+      min-width:0; max-width:100%; max-height:max(310px,100dvh - 310px); overflow:auto;
+      scroll-padding-top:68px; border-bottom:1px solid var(--desk-line);
+    }
     & .v7-matrix table.v7-grid {
-      width:100%!important; min-width:calc(342px + 52px * var(--subject-count))!important;
+      --grid-line:color-mix(in srgb,var(--desk-line) 88%,var(--desk-muted));
+      --grid-divider:color-mix(in srgb,var(--desk-line) 65%,var(--desk-muted));
+      width:100%!important; min-width:calc(336px + 76px * var(--subject-count))!important;
       table-layout:fixed!important; border-collapse:separate!important; border-spacing:0!important;
-      border:solid var(--desk-line)!important; border-width:1px 0 0 1px!important;
+      border:solid var(--grid-line)!important; border-width:1px 0 0 1px!important;
       & tr>:is(td,th) {
-        vertical-align:middle!important; text-align:center!important; padding:5px 4px!important;
+        vertical-align:middle!important; text-align:center!important; padding:4px!important;
         font-size:15px!important; font-weight:520; line-height:1.35!important;
         white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
-        height:clamp(33px,calc((100dvh - 380px)/11),52px);
-        border:solid var(--desk-line)!important; border-width:0 1px 1px 0!important;
+        height:clamp(36px,4.6dvh,42px); font-variant-numeric:tabular-nums;
+        border:solid var(--grid-line)!important; border-width:0 1px 1px 0!important;
         color:var(--desk-ink)!important; background:var(--desk-paper)!important;
       }
-      & tr>th {font-size:14px!important; background:var(--desk-soft)!important; font-weight:700; word-break:normal; text-wrap:balance}
+      & tr>th {
+        position:sticky; top:0; z-index:2; font-size:14px!important; font-weight:700; text-wrap:balance;
+        word-break:keep-all!important; padding-inline:2px!important;
+        background:var(--desk-soft)!important; border-bottom-color:var(--grid-divider)!important;
+      }
       & th:first-child {width:64px}
-      & th:nth-child(2) {width:154px}
-      & tr>:nth-child(2) {position:sticky; left:0; z-index:1; box-shadow:1px 0 var(--desk-line)}
+      & th:nth-child(2) {width:128px}
+      & tr>:nth-child(-n+2) {position:sticky; left:0; z-index:1}
+      & tr>:nth-child(2) {left:64px; box-shadow:none; border-right-color:var(--grid-divider)!important}
+      & tr>th:nth-child(-n+2) {z-index:3}
       & tr>:nth-last-child(-n+2) {font-weight:750}
-      & tr>th:nth-last-child(-n+2) {width:62px; background:color-mix(in srgb,var(--desk-warn) 11%,var(--desk-paper))!important; color:var(--desk-warn)!important}
+      & tr>:nth-last-child(3) {border-right-color:var(--grid-divider)!important}
+      & tr>th:nth-last-child(-n+2) {width:72px; background:var(--desk-tint)!important; color:var(--desk-link)!important}
+      & tbody tr {cursor:pointer}
+      & tbody tr td:first-child {color:var(--desk-muted)!important}
+      & tbody tr:nth-child(even) td, & tbody tr td:nth-last-child(-n+2) {background:color-mix(in srgb,var(--desk-soft) 75%,var(--desk-paper))!important}
+      & .cg-student {display:flex; align-items:center; justify-content:center; gap:4px}
       & td button {
-        max-width:100%; white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
+        min-width:0; max-width:100%; min-height:26px; white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
         border:0; background:none; color:var(--desk-link)!important; font:inherit; font-weight:700; padding:0; cursor:pointer;
       }
-      & td button:hover {text-decoration:underline}
-      & tbody tr:hover td {box-shadow:inset 0 0 0 70px color-mix(in srgb,var(--desk-link) 7%,transparent)}
+      & button.cg-report-link {display:grid; place-items:center; flex:0 0 26px; border-radius:5px; color:var(--desk-muted)!important}
+      & .cg-student button[aria-pressed]:empty::after {content:"이름 없음"; color:var(--desk-muted)}
+      & button.cg-report-link:is(:hover,:focus-visible) {background:var(--desk-link); color:var(--desk-on)!important}
+      & tbody tr:is(:hover,:focus-within) td {background:var(--desk-tint)!important}
+      & tbody tr[data-selected="true"] td {background:var(--desk-active)!important; border-bottom-color:var(--desk-accent)!important}
+      & tbody tr[data-selected="true"] td:first-child {box-shadow:inset 3px 0 var(--desk-accent)}
     }
-    & .v7-matrix :is(table.v7-grid tr>td,b)[data-score] {
-      color:var(--v7-fg,#3e536a)!important; background:var(--v7-bg,#f1f4f8)!important; font-weight:700;
+    & .v7-matrix span[data-score] {
+      display:inline-block; min-width:30px; border-radius:6px; line-height:26px;
+      &[data-score="2"] {color:var(--v7-fg); font-weight:750}
+    }
+    & .v7-matrix[data-colored=true] span[data-score], & .v7-matrix span[data-score="1"] {
+      color:var(--v7-fg,#3e536a); background:var(--v7-bg,#f1f4f8); font-weight:750;
     }
     @media (max-width:1340px) {
       & .cg-hero-tools, & .v7-matrix .v7-between {
         & :is(.cg-seg,.v7-seg)>button {padding-inline:7px!important}
+      }
+    }
+    @media (min-width:1001px) and (max-width:1250px) {
+      & .v7-matrix .cg-subject-pick {max-width:146px}
+      & .v7-matrix table.v7-grid {
+        min-width:calc(292px + 55px * var(--subject-count))!important;
+        & th:nth-child(2) {width:104px}
+        & tr>th:nth-last-child(-n+2) {width:62px}
       }
     }
     @media (max-width:760px) {
@@ -84,7 +116,6 @@
       & .cg-criteria {width:100%}
       & .cg-criteria select.cg-subject-pick {max-width:100%}
       & .v7-matrix {padding:8px}
-      & .v7-legend {margin-left:0}
       & .v7-matrix table.v7-grid th:nth-child(2) {width:100px}
     }
   }

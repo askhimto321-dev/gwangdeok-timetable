@@ -8,13 +8,19 @@ import { getUiMode } from "./uiMode.js";
 import WorkspaceRail, { WorkspaceNavigation } from "./WorkspaceRail.jsx";
 export { WorkspaceNavigation };
 
-const desktop = typeof window !== "undefined" && window.matchMedia?.("(min-width: 1100px)");
-function watchDesktop(update) {
-  desktop?.addEventListener?.("change", update);
-  return () => desktop?.removeEventListener?.("change", update);
+function createMediaHook(query) {
+  const media = typeof window !== "undefined" && window.matchMedia?.(query);
+  function subscribe(update) {
+    media?.addEventListener?.("change", update);
+    return () => media?.removeEventListener?.("change", update);
+  }
+  const matches = () => !!media?.matches;
+  return function useMedia() {
+    return React.useSyncExternalStore(subscribe, matches, () => false);
+  };
 }
-const isDesktop = () => !!desktop?.matches;
-export const useDesktopRail = () => React.useSyncExternalStore(watchDesktop, isDesktop, () => false);
+export const useDesktopRail = createMediaHook("(min-width: 1024px)");
+const useNarrowRail = createMediaHook("(1024px <= width < 1180px)");
 const railPreference = "kd_light_new_rail_collapsed";
 
 function readRailPreference() {
@@ -75,7 +81,32 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   const autoFold = navigation?.current === "home" || (navigation?.current === "teacherZone" && activeItem === "records");
   const [showInFocus, setShowInFocus] = React.useState(false);
   React.useEffect(() => { if (!autoFold) setShowInFocus(false); }, [autoFold]);
-  const folded = autoFold ? !showInFocus : (navigation || canFold) && preference;
+  // 좁은 PC에서는 업무를 고르면 보조 메뉴만 닫는다. 넓은 화면의 설정은 바꾸지 않는다.
+  const narrow = useNarrowRail() && !!navigation;
+  const [dismissed, setDismissed] = React.useState(!narrow || preference);
+  React.useEffect(() => { if (!narrow) setDismissed(true); }, [narrow]);
+  const folded = autoFold ? !showInFocus : narrow ? dismissed : (navigation || canFold) && preference;
+  function closePanel() {
+    setDismissed(true);
+    setShowInFocus(false);
+  }
+  React.useEffect(() => {
+    if (!narrow || folded) return;
+    const outside = event => { if (!event.target.closest?.(".kw-rail")) closePanel(); };
+    const escape = event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.activeElement?.closest(".kw-tasks")) document.querySelector(".kw-fold")?.focus();
+      closePanel();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [narrow, folded]);
   const [resizing, setResizing] = React.useState(false);
   React.useEffect(() => {
     if (!resizing) return;
@@ -88,6 +119,7 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   function toggleRail() {
     setResizing(true);
     if (autoFold) { setShowInFocus(folded); return; }
+    if (narrow) { setDismissed(!folded); return; }
     setFolded(!folded);
     try { localStorage.setItem(railPreference, folded ? "0" : "1"); }
     catch { /* 설정을 저장할 수 없어도 현재 화면에서는 접고 펼칠 수 있습니다. */ }
@@ -105,7 +137,8 @@ export default function WorkRail({ label = "메뉴", compact = false, groups = [
   const workGroups = visibleGroups.map((group, index) => <div key={group.label || `g${index}`} className={`kdr-group${group.label ? "" : " is-plain"}`} role="group" aria-label={group.label || undefined}>
     {group.label && <h4 className="kdr-h">{group.label}</h4>}
     {group.items.map(item => <button key={item.key} type="button" data-kdn-bare className={`kdr-item${item.external ? " is-ext" : ""}`} aria-current={item.active ? "page" : undefined}
-      title={item.title || (item.external ? `${item.label} · ${item.external}(으)로 이동` : item.label)} onClick={() => openItem(item)} onMouseEnter={item.onHover} onFocus={item.onHover}>
+      title={item.title || (item.external ? `${item.label} · ${item.external}(으)로 이동` : item.label)}
+      onClick={() => { if (narrow) closePanel(); openItem(item); }} onMouseEnter={item.onHover} onFocus={item.onHover}>
       <span className="kdr-ic" aria-hidden="true">{item.icon}</span>
       <span className="kdr-tx">{item.label}</span>
       {item.external && !item.badge ? <ArrowUpRight className="kdr-ext" size={14} aria-label="다른 메뉴로 이동" /> : null}

@@ -137,7 +137,7 @@
       }
     }
 
-    @container grade-workbench (min-width: 965px) {
+    @container grade-workbench (min-width: 860px) {
       & .kgr.tg-results .kgr-main {
         background:none!important;padding:0!important;border:0!important;gap:12px!important;
         display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start;
@@ -259,7 +259,7 @@
         }
       }
     }
-    @container grade-workbench (min-width:965px) and (max-width:1190px) {
+    @container grade-workbench (min-width:860px) and (max-width:1190px) {
       & .kgr.tg-results .kgr-main .teacher-result-toolbar {
         gap:5px!important;padding-inline:9px!important;
         & .tg-table-title {display:none}

@@ -1,5 +1,5 @@
 /* 상위 업무는 왼쪽 열, 업무별 도구는 옆 목록으로 고정한다. */
-@media screen and (min-width:1100px) {
+@media screen and (min-width:1024px) {
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data-kd-sec]:has(.kw-rail) {
     --kw-width:68px;
     --kdr-w:222px;
@@ -9,6 +9,12 @@
     --kw-panel:#fbfcfd;
     --kw-strip:#103d3b;
     &:has(.kw-rail[data-folded]) {--kdr-w:var(--kw-width)}
+    @media (width < 1180px) {
+      --kdr-w:var(--kw-width);
+      & .kw-rail:not([data-folded]) {
+        width:222px!important;z-index:100;box-shadow:5px 0 14px #06192124;
+      }
+    }
     padding-left:var(--kdr-w)!important;
     & > .kdn-top-nav {
       margin-inline:0!important;

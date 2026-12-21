@@ -46,7 +46,7 @@
 }
 @media screen and (min-width:1001px) {
   html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab]:has(.krw-body) {
-    --rw-accent:var(--desk-accent); --rw-line:var(--desk-line);
+    --rw-accent:var(--desk-accent); --rw-line:color-mix(in srgb,var(--desk-line) 80%,var(--desk-muted));
     --rw-ink:var(--desk-ink); --rw-dim:var(--desk-muted); --rw-paper:var(--desk-paper);
     --rw-soft:var(--desk-soft); --rw-field:var(--desk-paper);
     --rw-desk-height:max(452px,calc(100dvh - 172px));
@@ -81,7 +81,7 @@
     & .krw-split {
       gap:0; background:var(--rw-paper); border:1px solid var(--rw-line); border-radius:10px;
       --roster:clamp(218px,19%,268px);
-      &:has(>.krw-list[data-homeroom]) { --roster:clamp(287px,22%,334px); }
+      &:has(>.krw-list[data-homeroom]) { --roster:clamp(320px,25%,356px); }
       &.has-side {grid-template-columns:var(--roster) minmax(0,1fr) clamp(292px,24%,356px)}
       & .krw-list, &.has-side .krw-side {
         top:calc(var(--kdr-top,46px) + 8px); max-height:var(--rw-desk-height);
@@ -93,9 +93,20 @@
         & > button .nm { font-size:14px; font-weight:560; }
         & > button .no { font-size:14px; }
         & >button[aria-current=true] .nm {font-weight:710}
-        &[data-homeroom] .krw-status .krw-roster-flags {
-          & .krw-event-count:has(.krw-evdot) {font-weight:750; color:var(--rw-warn); background:var(--rw-alert); padding-inline:3px; border-radius:4px;}
-          & .krw-event-count .krw-evdot {display:none}
+        &[data-homeroom] {
+          --columns:36px minmax(0,1fr) 180px;
+          & :is(.krw-status-labels,.krw-status) {grid-template-columns:repeat(5,minmax(0,1fr))}
+          & .krw-status .krw-roster-flags {
+            display:contents;
+            & > span {
+              display:flex; align-items:center; justify-content:center; border-left:1px solid var(--rw-line);
+              &:empty::after {content:"–"; color:var(--rw-dim)}
+            }
+            & .krw-dot::before {content:none}
+            & .krw-dot, & .krw-event-count {font-size:14px; font-weight:710; line-height:1.25;}
+            & .krw-event-count:has(.krw-evdot) {border-bottom:2px dotted currentColor;}
+            & .krw-event-count :is(.krw-evdot,.krw-event-prefix) {display:none}
+          }
         }
       }
       &.has-side .krw-side {
@@ -116,8 +127,9 @@
         & .krw-identity small { font-size:14px; }
         & .krw-hope {height:33px}
         & .krw-student-actions .krw-step {display:none}
+        & .krw-student-actions button.side::after {content:none}
         & .krw-student-actions button:is(.side,.krw-concentrate) {
-          width:auto; font-size:14px; white-space:nowrap; padding:0 8px; border:0; border-radius:6px;
+          width:auto; gap:4px; font-size:14px; white-space:nowrap; padding:0 8px; border:0; border-radius:6px;
           font-weight:620; background:none; color:var(--rw-dim); height:34px;
           &:hover { background:var(--rw-soft); }
           &.side, &[aria-pressed=true] {background:var(--rw-pale); color:var(--rw-accent)}
@@ -126,18 +138,27 @@
       & .krw-pane .krw-focus[role=tablist] {
         gap:0; padding:0; border:0; border-bottom:1px solid var(--rw-line); border-radius:0;
         & button[role=tab] {
-          color:var(--area-ink)!important; background:none!important; border-radius:6px 6px 0 0;
+          color:var(--rw-ink)!important; background:none!important; border-radius:6px 6px 0 0;
           border:0; gap:6px 10px; min-height:45px; flex-direction:row; flex-wrap:wrap; padding:7px 4px;
           & b {font-size:16px; font-weight:650}
-          & .krw-area-meta {font-weight:510}
-          & .krw-event-count {font-weight:560}
-          & .krw-evdot {display:none}
-          &[aria-selected=true] {
-            color:var(--area-ink)!important; box-shadow:inset 0 -3px var(--area-ink)!important;
-            background:color-mix(in srgb,var(--area-ink) 10%,var(--rw-paper))!important;
-            & b {font-weight:740}
+          & .krw-area-title svg, & .krw-area-title:has(.krw-dot) svg {
+            display:inline-block; color:var(--area-ink); box-sizing:border-box;
+            width:24px; height:24px; padding:3px; border-radius:6px;
+            background:color-mix(in srgb,var(--area-ink) 10%,var(--rw-paper));
+          }
+          & .krw-area-meta small {font-size:14px}
+          & .krw-area-meta small:not(.over) {color:var(--rw-dim)}
+          /* 영역별 건수는 접근성 이름과 도움말에 유지하고 명단에는 학생별 합계를 표시한다. */
+          & :is(.krw-event-count,.krw-dot) {
+            position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0;
           }
           &:hover {background:var(--rw-soft)!important}
+          &[aria-selected=true] {
+            color:var(--rw-accent)!important; box-shadow:inset 0 -3px var(--rw-accent)!important;
+            background:color-mix(in srgb,var(--rw-accent) 10%,var(--rw-paper))!important;
+            & b {font-weight:740}
+            & .krw-area-meta small:not(.over) {color:inherit}
+          }
           &.krw-show-all {padding-inline:10px}
           &.krw-show-all b {font-size:14px}
         }
@@ -158,6 +179,9 @@
           flex:1 1 auto; min-height:145px; overflow:auto; align-content:start;
           margin:-3px; padding:3px; scrollbar-width:thin;
           & .krw-field {gap:6px}
+          & .krw-field:has(.krw-issues) textarea[rows="12"] {
+            min-height:clamp(200px,calc(var(--rw-desk-height) - 292px),650px);
+          }
           & .krw-field-hd>b {font-size:15px; font-weight:650}
           & .krw-field-hd .krw-mini {font-size:14px}
           & .krw-field textarea[rows="12"] {
@@ -185,7 +209,7 @@
       & .krw-split.has-side .krw-side {grid-column:1/-1;position:static;min-height:0;max-height:none;border-top:1px solid var(--rw-line)}
       & .krw-split.has-side[data-concentrate] {grid-template-columns:minmax(0,1fr)}
     }
-    @container record-pane (max-width:755px) {
+    @container record-pane (max-width:650px) {
       & .krw-split .krw-pane .krw-focus[role=tablist] button[role=tab] {flex-direction:column;gap:3px}
       & .krw-split .krw-student-heading .krw-identity small span {display:none}
     }

@@ -28,7 +28,7 @@ html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button 
 html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button:hover, html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button:focus-visible {background:#ffffff38;outline:1px solid white}
 html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .ln-scene-tools button svg {width:18px;height:18px}
 
-@media screen and (min-width:1100px) {
+@media screen and (min-width:1024px) {
   html:root body .kdn-app[data-kd-sec]:has(.kw-rail) {background:var(--desk-soft)}
   html:root body .kdn-app[data-kd-sec] .ln-school-home {
     --home-fg:var(--desk-ink);--home-green:var(--desk-accent);--home-edge:var(--desk-line);--home-hair:var(--desk-line);
