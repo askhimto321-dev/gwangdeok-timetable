@@ -218,3 +218,38 @@ test("수능·대입 연도만 있는 자료는 현 학년도 표기로 판단�
   assert.equal(assertGradeYear("학기별 성적",2027),false);
   assert.throws(()=>assertGradeYear("2027학년도 2026학년도",2027),/2026학년도/);
 });
+
+test("교체 미리보기에서만 학생별 제외와 항목 유실을 묶어 보여준다",()=>{
+  const base=semester(student(math,english));
+  base.semesterData[term].students[20102]={name:"예시 학생",class:1,number:2,subjects:[math]};
+  const next=semester(student({...math,score:null,rank:"-"}));
+  const plan=gradeUploadPlan(base,next,2027);
+  const [group]=plan.previewLosses();
+  assert.equal(group.label,"2026년 입학생 · 1학년 1학기");
+  assert.deepEqual(group.rows.find(r=>r.sid==="20102"),{sid:"20102",name:"예시 학생",reasons:["기존 학생 제외"]});
+  assert.deepEqual(group.rows.find(r=>r.sid==="20101"),{sid:"20101",name:"가상 학생",reasons:["공통수학1 성적 항목 2개 삭제","공통영어1 과목 제외"]});
+  const privateText=/2010[12]|가상 학생|예시 학생|공통수학1|공통영어1/;
+  assert.doesNotMatch(JSON.stringify(plan),privateText);
+  assert.equal(plan.approvedPatch(base,text=>{assert.doesNotMatch(text,privateText);return false;}),null);
+  assert.deepEqual(gradeUploadPlan(base,base,2027).previewLosses(),[]);
+});
+
+test("모의고사 이름 충돌 및 학번과 반·번호가 다른 기존 이름은 추측하지 않는다",()=>{
+  const base=mock({name:"가상 학생",_scores:{영어:0}});
+  base.mockData[round].students[20102]={name:"예시 학생",class:1,number:3};
+  const plan=gradeUploadPlan(base,mock({name:"다른 학생"}),2027);
+  const [group]=plan.previewLosses();
+  assert.equal(group.rows.length,2);
+  assert.ok(group.rows.every(row=>row.name===""));
+  assert.deepEqual(group.rows.find(r=>r.sid==="20101").reasons,["성적 항목 1개 삭제"]);
+});
+
+test("충돌한 학번은 오류 안내에서만 쓰고 일반 메시지 및 직렬화에는 남기지 않는다",()=>{
+  const base=semester(student(math));
+  assert.throws(()=>gradeUploadPlan(base,semester({...student(math),class:2}),2027),error=>{
+    assert.equal(error.studentId,"20101");
+    assert.doesNotMatch(error.message,/20101/);
+    assert.doesNotMatch(JSON.stringify(error),/20101/);
+    return true;
+  });
+});

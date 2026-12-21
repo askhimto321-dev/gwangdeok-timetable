@@ -19,7 +19,7 @@ export function isAreaSheet(rows) {
 }
 
 // rows: sheet_to_json(header:1) 결과. meta: { year, semester, grade, subject } (부르는 쪽에서 읽은 값)
-export function parseAreaSheet(rows, meta = {}, fileName = "") {
+export function parseAreaSheet(rows, meta = {}, fileName = "", onCell) {
   const areaLine = rows.slice(0, 10).flat().map(text).find(value => /^영\s*역\s*:/.test(value)) || "";
   const maxMatch = areaLine.match(/영역\s*만점\s*:\s*([\d.]+)/);
   const name = text(areaLine.replace(/^영\s*역\s*:/, "").replace(/영역\s*만점\s*:.*$/, ""));
@@ -47,8 +47,9 @@ export function parseAreaSheet(rows, meta = {}, fileName = "") {
       const raw = row[column];
       if (raw == null || text(raw) === "") return;
       const score = asNumber(raw);
-      if (score == null) { skipped += 1; return; }
       const sid = grade ? `${grade}${pad2(classNumber)}${pad2(number)}` : `${pad2(classNumber)}${pad2(number)}`;
+      onCell?.(sid, rowIndex, column, score);
+      if (score == null) { skipped += 1; return; }
       scores[sid] = { classNumber, number, score };
       classSet.add(classNumber);
     });
