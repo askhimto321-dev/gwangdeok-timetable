@@ -1,3 +1,4 @@
+import { hasStudentRows } from "./gradeWorkspaceMerge.js";
 import { subjectToken } from "./curriculum.js";
 
 export const hasScoreFiles = item => !!(item?.written?.length || item?.performance?.length);
@@ -14,6 +15,34 @@ export function workspaceScope(item) {
     year: Number(field("year")), semester: semesterNumber(field("semester")),
     grade: Number(field("grade")), subject: String(field("subject") || "").trim(),
   };
+}
+
+// 구형 저장본은 파일 또는 설정에만 과목 정보가 있다. 원본의 명시적인 값은 바꾸지 않는다.
+export function workspaceEntry(id, item) {
+  const scope = workspaceScope(item);
+  return {
+    ...item, id, year: item?.year || scope.year, semester: item?.semester || scope.semester,
+    grade: item?.grade || scope.grade, subject: String(item?.subject || "").trim() || scope.subject,
+  };
+}
+
+const examTitle = file => String(file?.title || "").normalize("NFKC").replace(/\s/g, "");
+
+// 미전송 임시본을 열 때는 원래 시험이 어느 쪽에서 교체됐는지 판단할 수 없다.
+// 이름이 같은 두 시험을 자동으로 합치면 한 시험이 두 번 반영될 수 있다.
+export function replacedWrittenExam(local, shared) {
+  const mine = local?.written || [], school = shared?.written || [];
+  return mine.some(old => old.id && examTitle(old) && !school.some(file => file.id === old.id)
+    && school.some(file => file.id && examTitle(file) === examTitle(old) && !mine.some(item => item.id === file.id)));
+}
+
+// 공동 작업 중 시험 재등록으로 ID가 바뀌면 같은 시험명 하나만 따라간다.
+// 삭제됐거나 모호할 때는 남은 시험 중 하나를 임의로 선택하지 않는다.
+export function nextResultView(active, previous, next) {
+  if (["combined", "forecast", "minimum"].includes(active) || next.some(file => file.id === active)) return active;
+  const wanted = examTitle(previous.find(file => file.id === active));
+  const matches = wanted ? next.filter(file => file.id && examTitle(file) === wanted) : [];
+  return matches.length === 1 ? matches[0].id : "combined";
 }
 
 // 자동 열기·동기화에는 연도, 학기, 학년과 과목이 모두 필요하다.
@@ -53,10 +82,11 @@ export function savedSubjectId(tabs, target, assignments = []) {
     const scope = workspaceScope(source);
     const token = subjectToken(scope.subject);
     if (!names.has(token) || (local && shared && !matchesWorkspace(local, scope))) continue;
-    candidates.push({ id, exact: token === wanted, populated: hasScoreFiles(local) || hasScoreFiles(shared) });
+    candidates.push({ id, exact: token === wanted, rows: hasStudentRows(local) || hasStudentRows(shared), populated: hasScoreFiles(local) || hasScoreFiles(shared) });
   }
+  const withRows = candidates.filter(item => item.rows);
   const withFiles = candidates.filter(item => item.populated);
-  const matches = withFiles.length ? withFiles : candidates;
+  const matches = withRows.length ? withRows : withFiles.length ? withFiles : candidates;
   const exact = matches.filter(item => item.exact);
   const best = exact.length ? exact : matches;
   return best.length === 1 ? best[0].id : "";

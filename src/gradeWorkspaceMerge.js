@@ -37,8 +37,37 @@ function mergeMap(a = {}, m = {}, t = {}, conflicts, prefix) {
 
 const byId = list => Object.fromEntries((Array.isArray(list) ? list : []).filter(item => item?.id).map(item => [item.id, item]));
 
+// 실제 점수가 0점이거나 결시여도 학생 행이다. 영역별 수행도 화면에 쓰는 students를 기준으로 본다.
+const fileHasRows = file => !!file?.students && typeof file.students === "object" &&
+  Object.values(file.students).some(row => row != null);
+const fileLists = ["written", "performance"];
+
+export function hasStudentRows(item) {
+  return fileLists.some(key => Array.isArray(item?.[key]) && item[key].some(fileHasRows));
+}
+
+// 저장 직전과 재시도 때마다 최신 공동본과 대조한다. 일부 파일을 명시적으로 삭제한 경우와
+// 파일은 그대로인데 학생 행만 사라진 임시본을 구분한다.
+export function wouldBlankScores(mine, school) {
+  if (!hasStudentRows(school)) return false;
+  if (!hasStudentRows(mine)) return true;
+  return fileLists.some(key => {
+    const own = byId(mine[key]);
+    return Array.isArray(school[key]) && school[key].some(file =>
+      file?.id && own[file.id] && !fileHasRows(own[file.id]) && fileHasRows(file));
+  });
+}
+
 function mergeList(a, m, t, conflicts, prefix) {
-  const merged = mergeMap(byId(a), byId(m), byId(t), conflicts, prefix);
+  const mine = byId(m), school = byId(t);
+  const merged = mergeMap(byId(a), mine, school, conflicts, prefix);
+  // 같은 시험 파일에서 학생이 없는 쪽이 더 최신이어도 학생이 있는 파일 전체를 보존한다.
+  // 한쪽에 파일 자체가 없으면 기존 삭제·추가 규칙을 따른다.
+  for (const id of Object.keys(mine)) {
+    if (!school[id]) continue;
+    const ownRows = fileHasRows(mine[id]);
+    if (ownRows !== fileHasRows(school[id])) merged[id] = ownRows ? mine[id] : school[id];
+  }
   // 순서: 내 화면 순서 → 새로 생긴 것(상대 순서)
   const order = [...(m || []).map(item => item?.id), ...(t || []).map(item => item?.id)].filter(Boolean);
   return [...new Set(order)].filter(id => merged[id]).map(id => merged[id]);

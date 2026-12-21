@@ -12,7 +12,7 @@ import "./gradePrint.css";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { subjectToken, officialSubjectName, curriculumSubjects, curriculumApplies } from "./curriculum.js";
 import { inferSubjectType } from "./gradeEngine.js";
-import { hasScoreFiles, matchesWorkspace, savedSubjectId, workspaceScope } from "./gradeWorkspaceSelection.js";
+import { hasScoreFiles, matchesWorkspace, savedSubjectId, workspaceScope, workspaceEntry, nextResultView, replacedWrittenExam } from "./gradeWorkspaceSelection.js";
 import SubjectPicker, { GradeSubjectMenu } from "./SubjectPicker.jsx";
 import {
   AlertTriangle,
@@ -51,7 +51,7 @@ import { isAreaSheet, parseAreaSheet, mergeAreaFiles, removeAreaFile, moveAreaFi
 import CriteriaPresets from "./CriteriaPresets.jsx";
 import TourGuide, { TourButton } from "./TourGuide.jsx";
 import { readStorage, updateStorage } from "./storage.js";
-import { mergeScoreEdits, mergeWorkspacePayload, workspacePayload, samePayload, activeEditors } from "./gradeWorkspaceMerge.js";
+import { mergeScoreEdits, mergeWorkspacePayload, workspacePayload, samePayload, activeEditors, hasStudentRows, wouldBlankScores } from "./gradeWorkspaceMerge.js";
 import { isSplitWritten, defaultWrittenSplit, splitWritten, unsplitWritten, setWrittenPart, removeWrittenPart, recombineWritten, pickWrittenPart, partLabel, countOverMax, replaceWholeWritten } from "./writtenParts.js";
 import { gradeQuotaCumulative, compareVectors, vectorKey, rankAndGrade } from "./gradeQuota.js";
 import { ResultListDetail, ResultDistribution, ResultClassCompare, ResultStudentLookup } from "./gradeResultViews.jsx";
@@ -306,7 +306,7 @@ function safeLoadWorkspaceStore(key, legacyKey, fallbackGrade) {
         } catch { /* 옮기지 못해도 이 학년 화면에서는 빼 둡니다 */ }
       });
       const misplacedIds = new Set(misplaced.map(([id]) => id));
-      const workspaces = Object.fromEntries(all.filter(([id]) => !misplacedIds.has(id)).map(([id, value]) => [id, normalizeWorkspaceSnapshot({ ...workspaceScope(value), ...value, id })]));
+      const workspaces = Object.fromEntries(all.filter(([id]) => !misplacedIds.has(id)).map(([id, value]) => [id, normalizeWorkspaceSnapshot(workspaceEntry(id, value))]));
       const activeId = workspaces[parsed?.activeId] ? parsed.activeId : "";
       return { activeId, workspaces };
     }
@@ -480,6 +480,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [rowSort, setRowSortState] = useState(() => { try { return ["rank", "sid", "class"].includes(localStorage.getItem(localYearKey("kd_grade_row_sort"))) ? localStorage.getItem(localYearKey("kd_grade_row_sort")) : "rank"; } catch { return "rank"; } });
   const setRowSort = value => { setRowSortState(value); try { localStorage.setItem(localYearKey("kd_grade_row_sort"), value); } catch { /* 저장 실패해도 정렬은 됨 */ } };
   const [minimumFilter, setMinimumFilter] = useState("all");
+  const [schoolOnly, setSchoolOnly] = useState(false);
   const [selectedSharedId, setSelectedSharedId] = useState("");
   const [uploadMessages, setUploadMessages] = useState([]);
   const [perfGuide, setPerfGuide] = useState(null);
@@ -517,7 +518,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const writtenPartInputRef = useRef(null);
   const writtenPartTargetRef = useRef(null);
   const workspaceStorageSnapshotRef = useRef(null);
-  workspaceStorageSnapshotRef.current = { storageKey, selectedLocalId, localWorkspaces };
+  // 공동본을 잠시 조회해도 다음 접속 때 마지막으로 편집하던 개인본을 연다.
+  const previousLocalId = workspaceStorageSnapshotRef.current?.selectedLocalId;
+  const activeLocalId = schoolOnly && localWorkspaces[previousLocalId] ? previousLocalId : selectedLocalId;
+  workspaceStorageSnapshotRef.current = { storageKey, selectedLocalId: activeLocalId, localWorkspaces };
 
   useEffect(() => {
     const flush = () => {
@@ -549,7 +553,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [refreshed, setRefreshed] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const schoolWorkspaces = refreshed && refreshed.base === db?.teacherGradeWorkspaces ? refreshed.map : db?.teacherGradeWorkspaces;
-  const sharedWorkspaces = useMemo(() => Object.entries(schoolWorkspaces || {}).map(([id, item]) => ({ ...item, id }))
+  const sharedWorkspaces = useMemo(() => Object.entries(schoolWorkspaces || {}).map(([id, item]) => workspaceEntry(id, item))
     // 성적 권한으로 이 화면에 들어온 선생님은 그 학년 학교 공동본을 모두 열람합니다(수정은 담당 교사·관리자만).
     .filter(item => isGradeWorkspace(item, WORK_YEAR, grade))
     .sort((a, b) => String(a?.subject || "").localeCompare(String(b?.subject || ""), "ko") || String(b?.updatedAt || "").localeCompare(String(a?.updatedAt || ""))), [schoolWorkspaces, grade]);
@@ -559,10 +563,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     // 점수 입력 중 큰 작업공간을 매 키 입력마다 직렬화하면 메인 스레드가 멈춥니다.
     // 짧게 모아서 저장하되, 입력을 멈추면 동일한 형식으로 그대로 보존합니다.
     const timer = window.setTimeout(() => {
-      try { localStorage.setItem(storageKey, JSON.stringify({ activeId: selectedLocalId, workspaces: localWorkspaces })); } catch { /* browser storage unavailable */ }
+      try { localStorage.setItem(storageKey, JSON.stringify({ activeId: activeLocalId, workspaces: localWorkspaces })); } catch { /* browser storage unavailable */ }
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [storageKey, selectedLocalId, localWorkspaces]);
+  }, [storageKey, activeLocalId, localWorkspaces]);
 
   useEffect(() => {
     setSettings(current => {
@@ -622,12 +626,13 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     ...activeTerm,
     subject: draftSubject,
   } : null;
-  const context = written[0] || performance[0] || manualContext;
+  const firstFile = written[0] || performance[0];
+  const context = firstFile ? workspaceEntry(firstFile.id, { ...manualContext, ...firstFile }) : manualContext;
   const selectedId = selectedLocalId || selectedSharedId;
   // 이미 저장된 작업은 원래 키를 유지한다. 새 작업은 과목 번호(Ⅰ, Ⅱ 등)를 구분한다.
   const workspaceId = selectedId && matchesWorkspace(schoolWorkspaces?.[selectedId] || localWorkspaces[selectedId], context)
     ? selectedId : workspaceIdFromContext(context, grade);
-  const canEditCurrentSubject = context ? isGradeWorkspace(context, WORK_YEAR, grade) && canEditSubject(context.subject) : canCreateWorkspace;
+  const canEditCurrentSubject = !schoolOnly && (context ? isGradeWorkspace(context, WORK_YEAR, grade) && canEditSubject(context.subject) : canCreateWorkspace);
   const readOnlyWorkspace = !canEditCurrentSubject;
   const plannedWritten = useMemo(() => Array.isArray(settings.plannedWritten) ? settings.plannedWritten : [], [settings.plannedWritten]);
   const subjectCollaborators = useMemo(() => {
@@ -641,6 +646,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     ...localWorkspaceList.map(item => summarizeManagedWorkspace(item, "local", grade)),
     ...sharedWorkspaces.map(item => summarizeManagedWorkspace(item, "shared", grade)),
   ], [localWorkspaceList, sharedWorkspaces, grade]);
+  const sharedCounts = useMemo(() => new Map(managedWorkspaces
+    .filter(item => item.source === "shared").map(item => [item.id, item.studentCount])), [managedWorkspaces]);
   const dataSubjects = useMemo(() => Array.from(new Set(managedWorkspaces.map(item => item.subject).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")), [managedWorkspaces]);
   const dataClasses = useMemo(() => Array.from(new Set(managedWorkspaces.flatMap(item => item.classNumbers || []))).sort((a, b) => a - b), [managedWorkspaces]);
   const filteredManagedWorkspaces = useMemo(() => managedWorkspaces.filter(item => {
@@ -659,8 +666,15 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const map = new Map();
     const entry = item => map.get(item.id) || { id: item.id, subject: item.subject, year: item.year, semester: item.semester, local: null, shared: null };
     localWorkspaceList.forEach(item => { if (item?.id && inThisTerm(item) && canEditSubject(item.subject)) map.set(item.id, { ...entry(item), local: item }); });
-    sharedWorkspaces.forEach(item => { if (item?.id && inThisTerm(item) && canEditSubject(item.subject)) map.set(item.id, { ...entry(item), shared: item }); });
-    return [...map.values()].sort((a, b) => String(a.subject || "").localeCompare(String(b.subject || ""), "ko"));
+    sharedWorkspaces.forEach(item => {
+      if (!item?.id || !inThisTerm(item) || !canEditSubject(item.subject)) return;
+      // 다른 과목의 개인본 이름 아래에 공동본 조회 버튼을 붙이지 않는다.
+      if (map.has(item.id) && !matchesWorkspace(map.get(item.id).local, workspaceScope(item))) map.delete(item.id);
+      map.set(item.id, { ...entry(item), shared: item });
+    });
+    const populated = tab => hasStudentRows(tab.shared) || hasStudentRows(tab.local);
+    return [...map.values()].sort((a, b) => String(a.subject || "").localeCompare(String(b.subject || ""), "ko") ||
+      Number(populated(b)) - Number(populated(a)));
   }, [localWorkspaceList, sharedWorkspaces, currentSemesterNumber, accessRole, teacher, grade, semester]); // eslint-disable-line react-hooks/exhaustive-deps
   const viewTabs = useMemo(() => sharedWorkspaces.filter(item => item?.id && inThisTerm(item) && !canEditSubject(item.subject)), [sharedWorkspaces, currentSemesterNumber, accessRole, teacher, grade, semester]); // eslint-disable-line react-hooks/exhaustive-deps
   const currentSnapshot = () => {
@@ -690,6 +704,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const [autoSave, setAutoSave] = useState({ local: "", shared: "", syncing: false });
   const sharedHere = matchesWorkspace(schoolWorkspaces?.[workspaceId], context);
   const hasGradeData = written.length > 0 || performance.length > 0;
+  const emptyFileBlocked = useMemo(() => sharedHere && hasGradeData &&
+    wouldBlankScores({ written, performance }, schoolWorkspaces[workspaceId]),
+  [sharedHere, hasGradeData, written, performance, schoolWorkspaces, workspaceId]);
   useEffect(() => {
     if (selectedLocalId || !hasGradeData || !workspaceId || !canEditCurrentSubject) return undefined;
     const timer = window.setTimeout(() => {
@@ -718,6 +735,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const minePayload = () => workspacePayload({ written, performance, settings, tieScores, studentOverrides });
   mineRef.current = minePayload();
   const applyPayload = payload => {
+    setActiveView(current => nextResultView(current, written, payload.written));
     setWritten(payload.written);
     setPerformance(payload.performance);
     setSettings(normalizeWorkspaceSnapshot({ settings: payload.settings }).settings);
@@ -755,7 +773,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const epoch = workspaceEpoch.current;
     const mine = workspacePayload(draft);
     const ancestor = ancestorFor(workspaceId);
-    const unsafe = entry => entry && (!matchesWorkspace(entry, context) || (!hasScoreFiles(mine) && hasScoreFiles(entry)));
+    const unsafe = entry => entry && (!matchesWorkspace(entry, context) ||
+      (!hasScoreFiles(mine) && hasScoreFiles(entry)) || wouldBlankScores(mine, entry));
     const warn = () => showToast?.("저장된 과목 또는 성적 파일이 현재 작업과 다릅니다. 학교 공동본을 다시 확인해 주세요.", "error");
     if (!matchesWorkspace(draft, context) || unsafe(schoolWorkspaces?.[workspaceId])) { warn(); return false; }
     syncingRef.current = true;
@@ -773,6 +792,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       let pending = null;
       let { merged, conflicts, scoreConflicts } = theirs ? mergeWorkspacePayload(ancestor, mine, theirs) : { merged: mine, conflicts: [] };
       if (scoreConflicts?.length) { reviewScores(ancestor, theirs, scoreConflicts); return false; }
+      if (wouldBlankScores(merged, theirs)) { warn(); return false; }
       let snapshot = { ...draft, ...merged };
       // 저장은 저장소의 최신 공동본에 이 과목만 고쳐 넣어요(읽은 뒤 다른 선생님이 다른 과목을 저장했어도 지워지지 않게).
       // 그사이 이 과목도 누가 바꿨으면 그 최신본과 다시 합쳐요.
@@ -786,6 +806,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           if (again.scoreConflicts.length) {
             pending = { latest, issues: again.scoreConflicts };
             throw new Error("같은 점수가 수정되어 공동 저장을 멈췄습니다. 두 점수를 비교하세요.");
+          }
+          if (wouldBlankScores(again.merged, latest)) {
+            blocked = true;
+            throw new Error("학생 명단이 비어 학교 공동본 저장을 중단했습니다.");
           }
           merged = again.merged;
           conflicts = again.conflicts;
@@ -822,7 +846,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   };
   // 내가 이 화면에서 고친 내용이 있으면(마지막으로 받은 학교 공동본과 다르면) 잠시 뒤 합쳐서 반영합니다.
   useEffect(() => {
-    if (scoreReview || !sharedHere || !canEditCurrentSubject || !persist || !hasGradeData) return undefined;
+    if (scoreReview || !sharedHere || !canEditCurrentSubject || !persist || !hasGradeData || emptyFileBlocked) return undefined;
     if (ancestorRef.current.id !== workspaceId) ancestorRef.current = { id: workspaceId, payload: freshStartRef.current ? null : workspacePayload(schoolWorkspaces[workspaceId]) };
     if (ancestorRef.current.payload && sameWorkspaceContent(mineRef.current, ancestorRef.current.payload)) return undefined;
     // 아직 학교 공동본에 못 올린 수정이 있다고 임시본에 표시(올리면 지움). 다음에 열 때 공동본보다 이걸 살립니다.
@@ -830,10 +854,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     if (localWorkspaces[localId] && !localWorkspaces[localId].dirty) setLocalWorkspaces(current => current[localId] ? { ...current, [localId]: { ...current[localId], dirty: true } } : current);
     const timer = window.setTimeout(() => { syncShared(); }, 2500);
     return () => window.clearTimeout(timer);
-  }, [scoreReview, sharedHere, canEditCurrentSubject, hasGradeData, workspaceId, written, performance, settings, tieScores, studentOverrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scoreReview, sharedHere, canEditCurrentSubject, hasGradeData, emptyFileBlocked, workspaceId, written, performance, settings, tieScores, studentOverrides]); // eslint-disable-line react-hooks/exhaustive-deps
   // 30초마다 학교 공동본을 다시 읽어 다른 선생님 변경을 내 화면에 합칩니다.
   useEffect(() => {
-    if (scoreReview || !sharedHere || !workspaceId) return undefined;
+    if (schoolOnly || scoreReview || !sharedHere || !workspaceId) return undefined;
     let stopped = false;
     const pull = async () => {
       if (stopped || syncingRef.current || document.hidden || freshStartRef.current) return;
@@ -855,7 +879,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     };
     const timer = window.setInterval(pull, 30000);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [scoreReview, sharedHere, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [schoolOnly, scoreReview, sharedHere, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   // 함께 작업 중: 같은 과목 화면을 연 선생님 표시(30초마다 접속 기록, 2분 안 활동만).
   useEffect(() => {
     if (!workspaceId || !context || !canEditCurrentSubject) { setCoEditors([]); return undefined; }
@@ -881,7 +905,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   useEffect(() => { if (!remoteNote) return undefined; const timer = window.setTimeout(() => setRemoteNote(""), 12000); return () => window.clearTimeout(timer); }, [remoteNote]);
   const clockOf = iso => { if (!iso) return ""; const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const wouldReplaceFiles = () => {
-    if (hasGradeData || !(hasScoreFiles(localWorkspaces[workspaceId]) || hasScoreFiles(schoolWorkspaces?.[workspaceId]))) return false;
+    const saved = [localWorkspaces[workspaceId], schoolWorkspaces?.[workspaceId]];
+    if (!saved.some(item => (!hasGradeData && hasScoreFiles(item)) || wouldBlankScores(mineRef.current, item))) return false;
     showToast?.("저장된 성적 파일이 있어 빈 작업으로 덮어쓰지 않았습니다. 과목 변경에서 저장본을 열어 주세요.", "error");
     return true;
   };
@@ -924,7 +949,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       setCriteriaSaving(false);
     }
   };
-  const applyWorkspace = item => {
+  const applyWorkspace = (item, viewOnly = false) => {
+    setSchoolOnly(viewOnly);
     workspaceEpoch.current += 1;
     freshStartRef.current = false;
     setRemoteNote("");
@@ -940,7 +966,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     setTieScores(normalized.tieScores);
     setStudentOverrides(normalized.studentOverrides || {});
     setStudentEditor(null);
-    setActiveView((normalized.written || []).slice().sort((a, b) => writtenOrder(a) - writtenOrder(b))[0]?.id || "combined");
+    const first = [...normalized.written].sort((a, b) => writtenOrder(a) - writtenOrder(b))
+      .find(file => hasStudentRows({ written: [file] }));
+    setActiveView(first?.id || "combined");
     setClassFilter("all");
     setGradeFilter("all");
     setMinimumFilter("all");
@@ -976,8 +1004,55 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     setLastBackup(null);
     showToast?.("이전 임시본으로 되돌렸어요. 잠시 뒤 학교 공동본에도 반영됩니다.", "success");
   };
+  // 열람 전용은 임시본과 병합하지 않고 학교에 저장된 학생과 점수를 그대로 보여 준다.
+  const viewSchool = item => {
+    if (!matchesWorkspace(item, activeTerm)) return false;
+    restoredRef.current = true;
+    setPendingJump(null);
+    setSelectedLocalId("");
+    setSelectedSharedId(item.id);
+    setLastBackup(null);
+    applyWorkspace(item, true);
+    setPanelMode("analysis");
+    setResultLookState("dashboard");
+    setCalcStep(3);
+    setSubjOpen(false);
+    return true;
+  };
+  const inspectSchool = async item => {
+    if (refreshing || !matchesWorkspace(item, activeTerm)) return;
+    const epoch = workspaceEpoch.current;
+    const before = mineRef.current;
+    setRefreshing(true);
+    try {
+      const map = await readStorage("kd_teacher_grade_workspaces", null, { throwOnError: true, displayOnly: true });
+      if (epoch !== workspaceEpoch.current || !samePayload(before, mineRef.current) || !subjectTrigger.current?.isConnected ||
+          subjectTrigger.current.getAttribute("aria-expanded") !== "true") return;
+      const latest = map?.[item.id];
+      if (!matchesWorkspace(latest, workspaceScope(item)) || !viewSchool(workspaceEntry(item.id, latest))) {
+        setSubjOpen(false);
+        showToast?.("공동본이 변경되었습니다. 현재 학기와 과목을 다시 확인해 주세요.", "error");
+        return;
+      }
+      setRefreshed({ base: db?.teacherGradeWorkspaces, map });
+    } catch {
+      if (epoch === workspaceEpoch.current) {
+        setSubjOpen(false);
+        showToast?.("공동본을 읽지 못했습니다. 현재 화면의 자료를 유지합니다.", "error");
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const openWorkspace = (id, shared = sharedWorkspaces.find(entry => entry.id === id)) => {
     const local = localWorkspaces[id];
+    // 같은 키의 이전 학기 개인본 또는 비어 있는 미전송 파일은 별도로 남겨 둔다.
+    if (local && shared && matchesWorkspace(shared, activeTerm) && hasStudentRows(shared) &&
+        (!matchesWorkspace(local, activeTerm) || (local.dirty && matchesWorkspace(local, workspaceScope(shared))
+          && (wouldBlankScores(local, shared) || replacedWrittenExam(local, shared))))) {
+      showToast?.("이 컴퓨터의 임시본은 그대로 두고 학교 공동본을 열람합니다.", "info");
+      return viewSchool(shared);
+    }
     if ([local, shared].some(item => item && !isGradeWorkspace(item, WORK_YEAR, grade))) {
       showToast?.(`${WORK_YEAR}학년도 ${grade}학년 자료만 열 수 있습니다.`, "error");
       return false;
@@ -993,7 +1068,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const differs = local && shared && !sameWorkspaceContent(local, shared);
     // 빈 임시본의 기본 설정을 실제 성적이 있는 공동본에 다시 올리지 않는다.
     // 반대 경우에도 파일이 있는 임시본이 화면에서 사라지지 않게 한다.
-    const useShared = hasScoreFiles(local) === hasScoreFiles(shared) ? !local?.dirty : hasScoreFiles(shared);
+    const useShared = hasStudentRows(local) !== hasStudentRows(shared) ? hasStudentRows(shared)
+      : hasScoreFiles(local) === hasScoreFiles(shared) ? !local?.dirty : hasScoreFiles(shared);
     if (shared && useShared) {
       if (differs) backupLocal(local, "최신 학교 공동본으로 열었어요");
       // 이 컴퓨터에서 더 나중에 고친 추정분할 컷이 있으면 그 컷을 살려요(공동본에 못 올라간 채 닫았을 때)
@@ -1029,7 +1105,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     if (!value) { startNewWorkspace(); return; }
     const [source, ...idParts] = value.split(":");
     const id = idParts.join(":");
-    const subjectOfId = (localWorkspaces[id] || sharedWorkspaces.find(entry => entry.id === id))?.subject;
+    const sharedItem = sharedWorkspaces.find(entry => entry.id === id);
+    const subjectOfId = (source === "shared" ? sharedItem : localWorkspaces[id] || sharedItem)?.subject;
+    if (source === "shared" && sharedItem && localWorkspaces[id] &&
+        !matchesWorkspace(localWorkspaces[id], workspaceScope(sharedItem)) && viewSchool(sharedItem)) return;
     if (canEditSubject(subjectOfId)) {
       if (!openWorkspace(id)) return;
       setCalcStep(1);
@@ -1056,6 +1135,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     else { setCalcStep(1); setPendingJump({ step: 3, soft: true, id, tries: 0 }); }
   };
   const startNewWorkspace = subjectOverride => {
+    setSchoolOnly(false);
     workspaceEpoch.current += 1;
     setPendingJump(null);
     setRemoteNote("");
@@ -1082,28 +1162,29 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     const target = { ...activeTerm, subject };
     if (!subject || !canEditSubject(subject)) return;
     const id = savedSubjectId(workspaceTabs, target, assignedSubjects);
-    if (hasGradeData && ((id && id === selectedId) || matchesWorkspace(context, target))) { setSubjOpen(false); return; }
-    if (id) { loadWorkspaceSelection(`local:${id}`); return; }
+    if (!schoolOnly && hasStudentRows(mineRef.current) && (id ? id === selectedId : matchesWorkspace(context, target))) { setSubjOpen(false); return; }
+    if (id) { loadWorkspaceSelection(`${workspaceTabs.find(tab => tab.id === id)?.local ? "local" : "shared"}:${id}`); return; }
     startNewWorkspace(subject);
     setCalcStep(1);
     setSubjOpen(false);
   };
   const refreshSchool = async () => {
-    if (refreshing || !context || !canEditCurrentSubject || hasGradeData) return;
+    if (refreshing || !context || !canEditCurrentSubject || (hasGradeData && !emptyFileBlocked)) return;
     const epoch = workspaceEpoch.current;
     const before = mineRef.current;
     setRefreshing(true);
     try {
       const map = await readStorage("kd_teacher_grade_workspaces", {}, { throwOnError: true });
       if (epoch !== workspaceEpoch.current || !samePayload(before, mineRef.current)) return;
-      const tabs = Object.entries(map || {}).filter(([, item]) => String(item?.grade) === String(grade) && canEditSubject(item?.subject))
-        .map(([id, shared]) => ({ id, shared }));
+      const tabs = Object.entries(map || {}).map(([id, item]) => ({ id, shared: workspaceEntry(id, item) }))
+        .filter(({ shared }) => matchesWorkspace(shared, activeTerm) && canEditSubject(shared.subject));
       const id = savedSubjectId(tabs, context, assignedSubjects);
       if (!id || !hasScoreFiles(map[id])) {
         showToast?.(`${context.semester}학기 ${context.subject} 학교 공동본에서 성적 파일을 찾지 못했습니다. 올린 기기에서 학교 공동 저장을 확인해 주세요.`, "info");
         return;
       }
-      if (!openWorkspace(id, { ...map[id], id })) return;
+      const latest = workspaceEntry(id, map[id]);
+      if (emptyFileBlocked ? !viewSchool(latest) : !openWorkspace(id, latest)) return;
       setRefreshed({ base: db?.teacherGradeWorkspaces, map });
       setPendingJump({ step: 3, soft: true, id, tries: 0 });
       showToast?.(`${context.subject} 학교 공동본을 불러왔습니다.`, "success");
@@ -1216,7 +1297,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     if (pendingJump.id && workspaceId !== pendingJump.id && pendingJump.tries < 3) { setPendingJump(current => current && { ...current, tries: current.tries + 1 }); return; }
     setPendingJump(null);
     // soft: 입력·저장이 끝난 과목(기준 저장 + 공동 저장)만 결과 확인으로 열고, 아니면 지금 단계 그대로 둡니다.
-    if (pendingJump.soft) { if (hasGradeData && settings.criteriaSavedSig && gatePassed) setCalcStep(3); return; }
+    if (pendingJump.soft) { if (schoolOnly || (hasGradeData && settings.criteriaSavedSig && gatePassed)) setCalcStep(3); return; }
     if (pendingJump.step === 3) goToStep(3); else setCalcStep(pendingJump.step || 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [pendingJump, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1224,7 +1305,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   // 과목 없이 단계만 지정한 바로가기도 같은 복구를 거친다.
   useEffect(() => {
     if (restoredRef.current || freshStartRef.current || !context?.subject || !canEditCurrentSubject) return;
-    const id = (hasGradeData && selectedLocalId) || savedSubjectId(workspaceTabs, context, assignedSubjects) || selectedLocalId;
+    const id = (hasStudentRows(mineRef.current) && selectedLocalId) || savedSubjectId(workspaceTabs, context, assignedSubjects) || selectedLocalId;
     if (!id) return;
     restoredRef.current = true;
     if (openWorkspace(id) && !(jumpRequest?.nonce && !jumpRequest.id)) {
@@ -2104,17 +2185,18 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
   const compactResults = lightNew && panelMode === "analysis" && calcStep === 3;
   const localSaveButton = <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>;
   const resetButton = <button type="button" className="kgr-danger" style={{ ...ui.lightButton, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>;
-  const pinnedStatus = !readOnlyWorkspace && (!sharedHere || scoreReview || remoteNote || !hasGradeData || (lastBackup && lastBackup.item?.id === workspaceId));
+  const pinnedStatus = !readOnlyWorkspace && (!sharedHere || scoreReview || remoteNote || !hasGradeData || emptyFileBlocked || (lastBackup && lastBackup.item?.id === workspaceId));
   const workspaceStatus = <>
     {context && canEditCurrentSubject && <div className="gs-status" data-tour="tg-save">
       <div className="gs-save" role="status">
         <span>{hasGradeData && autoSave.local && <Check size={15} aria-hidden="true" />}{hasGradeData ? `개인 임시본 자동 저장${autoSave.local ? " " + clockOf(autoSave.local) : ""}` : "파일 업로드 시 개인 임시 저장"}</span>
         <span title={sharedHere ? "같은 과목 선생님의 변경 사항은 항목별로 합쳐집니다." : undefined}>
           {!hasGradeData ? (sharedHere ? (hasScoreFiles(schoolWorkspaces[workspaceId]) ? "저장된 공동본 있음" : "공동본에 성적 파일 없음") : "학교 공동 저장 전")
+            : emptyFileBlocked ? <b className="tg-unpublished">학생 명단이 빈 파일이 있어 공동 저장을 멈췄습니다.</b>
             : scoreReview ? <b className="tg-unpublished">점수 확인 필요 · 공동 저장 보류</b> : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : <b className="tg-unpublished">학교 미반영</b>}
         </span>
       </div>
-      {!hasGradeData && <button type="button" data-kdn-bare onClick={refreshSchool} disabled={refreshing}>{refreshing ? "확인 중…" : "학교 공동본 다시 확인"}</button>}
+      {(!hasGradeData || emptyFileBlocked) && <button type="button" data-kdn-bare onClick={refreshSchool} disabled={refreshing}>{refreshing ? "확인 중…" : "학교 공동본 다시 확인"}</button>}
       {!sharedHere && calcStep !== 2 && <button type="button" data-kdn-bare onClick={jumpToGate}>저장 단계로 ›</button>}
       {remoteNote && <span role="status">{remoteNote}</span>}
       {lastBackup && lastBackup.item?.id === workspaceId && <span>{lastBackup.label || "이전 임시본 보관됨"} <button type="button" data-kdn-bare onClick={restoreBackup}><RotateCcw size={13} />되돌리기</button></span>}
@@ -2135,7 +2217,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     </button>
     {!compactResults && workspaceStatus}
     {subjOpen && <GradeSubjectMenu triggerRef={subjectTrigger} close={() => setSubjOpen(false)} tabs={workspaceTabs} viewTabs={viewTabs} selectedId={selectedId}
-      onOpen={loadWorkspaceSelection} onRemoveLocal={deleteLocalWorkspaceById} onRemoveShared={deleteSharedWorkspace} canRemoveShared={item => accessRole === "admin" || canEditSubject(item.subject)}>
+      onOpen={loadWorkspaceSelection} onInspect={inspectSchool} inspecting={refreshing} sharedCounts={sharedCounts} onRemoveLocal={deleteLocalWorkspaceById} onRemoveShared={deleteSharedWorkspace} canRemoveShared={item => accessRole === "admin" || canEditSubject(item.subject)}>
       {canCreateWorkspace && <SubjectPicker inline value={draftSubject} onChange={chooseSubject} grade={grade} semester={semester}
         mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} allowFree={accessRole === "admin"}
         curriculum={accessRole === "admin" && curriculumApplies(grade) ? curriculumSubjects(grade, semester) : []}
@@ -2159,7 +2241,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         {lightNew && calcSteps}
         {compactResults && <GradeSaveDetails key={workspaceId}
           icon={readOnlyWorkspace ? <Lock size={15}/> : coEditors.length ? <Users size={15}/> : <Save size={15}/>}
-          label={readOnlyWorkspace ? "열람 전용" : pinnedStatus ? "저장 옵션" : coEditors.length
+          label={schoolOnly ? "공동본 조회 중" : readOnlyWorkspace ? "열람 전용" : pinnedStatus ? "저장 옵션" : coEditors.length
             ? `함께 작업 중 · ${coEditors.length}명` : autoSave.syncing ? "공동 반영 중…" : "공동 자동 반영"}>
           {!pinnedStatus && <div className="tg-subj-bar">{workspaceStatus}</div>}
           <div className="tg-save-actions">{localSaveButton}{resetButton}</div>
@@ -2213,6 +2295,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       </section>}
       {newUi && <TourGuide id="gradeCalc" startToken={tourToken} steps={GRADE_CALC_TOUR} />}
       {compactResults && pinnedStatus && <div className="tg-subj-bar">{workspaceStatus}</div>}
+      {schoolOnly && (!weightsOk || !criteriaSaved) && <div className="tg-subj-bar no-print" role="status">
+        <AlertTriangle size={16} aria-hidden="true" />산출 기준이 확정되지 않았습니다. 학기말 성적은 참고용입니다.
+      </div>}
       {newUi ? (!compactResults && subjectBar) : <div className="teacher-grade-workspace-browser" style={ui.workspaceBrowser} data-tour="tg-subject">
         <div style={ui.workspaceIntro}><b>과목별 공동 작업</b><span>{accessRole === "admin" ? `${grade}학년 모든 과목을 생성·수정할 수 있습니다.` : canViewAllSubjects ? `${grade}학년 전체 과목을 열람하며, 담당 과목만 수정합니다.` : "같은 과목 담당 교사가 하나의 화면을 함께 사용합니다."}</span></div>
         <div style={ui.saveTypeLegend} className="tg-pop-legend"><span className="is-local"><i style={ui.localDot}/>개인 임시본</span><span className="is-shared"><i style={ui.sharedDot}/>학교 공동본</span></div>
@@ -2570,6 +2655,10 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             <span style={newUi ? undefined : ui.resultCount} className="kgr-count" title="지금 표에 보이는 학생 수"><b>{filteredRows.length}</b>명</span>
             {newUi && activeView !== "minimum" && gradeFilter !== "all" && <button type="button" data-kdn-bare className="kgr-fchip" onClick={() => setGradeFilter("all")} aria-label={`${gradeFilter}등급만 보기 해제`}><Filter size={13} aria-hidden="true" />{gradeFilter}등급만 보는 중<X size={14} aria-hidden="true" /></button>}
           </div>}
+          {newUi && hasResultFilter && activeRows.length > 0 && !filteredRows.length && !chartView && resultLook !== "lookup" &&
+            <div className="tg-filter-empty no-print">조건에 맞는 학생이 없습니다.
+              <button type="button" onClick={() => { setClassFilter("all"); setGradeFilter("all"); setMinimumFilter("all"); setSearch(""); }}>전체 {activeRows.length}명 보기</button>
+            </div>}
           {newUi && activeView !== "minimum" && resultLook === "list" ? <ResultListDetail onName={nameControls} initialSid={lightNew ? detailSid : ""} onSelect={lightNew ? setDetailSid : null}
             onBack={lightNew ? sid => showResult("dashboard", sid) : null} rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} order={rowSort} />

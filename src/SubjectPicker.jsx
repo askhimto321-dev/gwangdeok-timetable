@@ -98,7 +98,7 @@ export default function SubjectPicker({ inline = false, value, onChange, mine = 
 }
 
 // 저장본을 여는 동작과 삭제 동작을 분리한다. 창을 닫으면 관리 모드와 검색어도 초기화된다.
-export function GradeSubjectMenu({ triggerRef, close, tabs, viewTabs, selectedId, onOpen, onRemoveLocal, onRemoveShared, canRemoveShared, children }) {
+export function GradeSubjectMenu({ triggerRef, close, tabs, viewTabs, selectedId, onOpen, onInspect, inspecting, sharedCounts, onRemoveLocal, onRemoveShared, canRemoveShared, children }) {
   const dialogRef = useRef(null);
   const count = tabs.length + viewTabs.length;
   const [finding, setFinding] = useState(() => !count && !!children);
@@ -160,13 +160,16 @@ export function GradeSubjectMenu({ triggerRef, close, tabs, viewTabs, selectedId
       if (manage && (!isShared || canRemoveShared(item))) return <button type="button" data-kdn-bare className="gs-remove"
         title={isShared ? "학교 공동본 삭제 (같은 과목 선생님 화면에서도 사라짐)" : "개인 임시본 삭제"}
         aria-label={subject + " " + title + " 삭제"} onClick={() => isShared ? onRemoveShared(item) : onRemoveLocal(item)}><Trash2 size={15} /></button>;
+      if (isShared && onInspect) return <button type="button" data-kdn-bare className="gs-inspect"
+        disabled={inspecting} title="개인 임시본을 변경하지 않고 학교 공동본만 보기"
+        aria-label={subject + " 학교 공동본 조회"} onClick={() => onInspect(item)}>공동본 조회</button>;
       return <span title={title + " 있음"} aria-label={title + " 있음"}><Check size={15} strokeWidth={2.4} /></span>;
     };
     return <div key={id} className={`gs-row${current ? " is-current" : ""}`}>
       <button type="button" data-kdn-bare className="gs-open" aria-current={current}
         onClick={() => onOpen(`${local ? "local" : "shared"}:${id}`)}
         title={`${subject} · ${tab.year || "-"}학년도 ${tab.semester || "-"}학기${editor ? " · 마지막 수정 " + editor : ""}`}>
-        <b>{subject || "과목 미정"}</b><span>{date}</span>
+        <b>{subject || "과목 미정"}{shared && sharedCounts?.has(id) && <small>{sharedCounts.get(id)}명</small>}</b><span>{date}</span>
       </button>
       {readOnly ? <span className="gs-read">결과 보기</span> : <>{copy(local, false)}{copy(shared, true)}</>}
     </div>;
@@ -185,7 +188,7 @@ export function GradeSubjectMenu({ triggerRef, close, tabs, viewTabs, selectedId
       <div className="gs-list">
         {showPicker ? children : <>
           {tabs.length > 0 && <>
-            <div className="gs-labels"><span>과목명</span><span>수정일</span><span title="개인 임시본">개인</span><span title="학교 공동본">공동</span></div>
+            <div className="gs-labels"><span>과목명</span><span>수정일</span><span title="개인 임시본">개인</span><span title="학교 공동본">{inspecting ? "조회 중…" : "학교 공동본"}</span></div>
             {tabs.map(tab => renderRow(tab))}
           </>}
           {viewTabs.length > 0 && <>
