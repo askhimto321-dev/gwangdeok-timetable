@@ -89,6 +89,7 @@
           border:1px solid var(--mf-edge)!important;
           font:600 13px/1 system-ui;
         }
+        & > small {color:inherit!important;opacity:1;font-size:13px}
         & b {color:inherit!important;line-height:1.25!important}
         &:not(:disabled):hover {background:var(--mf-soft)!important}
         &:is(.on,[aria-selected=true]) {

@@ -14,6 +14,7 @@ function rangeIssue(score, max) {
 function missingReason(status) {
   // 원본 칸에 점수 대신 긴 메모가 있더라도 경고 문구에 그대로 옮기지 않는다.
   const label = String(status || "").trim();
+  if (/^(?:출석)?인정결(?:시|석)?$/.test(label.replace(/\s/g, ""))) return "인정결";
   if (/결시|미응시|결석/.test(label)) return "결시";
   if (/전출|자퇴/.test(label)) return "학적 확인 필요";
   if (/^(객관식|논술형) 점수 없음$/.test(label)) return label;

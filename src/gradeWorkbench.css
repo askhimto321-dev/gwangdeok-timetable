@@ -1,18 +1,18 @@
 /* 성적 산출. 표와 요약 사이의 배치는 창 너비 대신 왼쪽 업무 메뉴를 제외한 실측 폭으로 고른다. */
 .tg-score-sheet { display:contents }
-.tg-table-title, .tg-summary .so-side-icon, .tg-summary .so-scale { display:none }
+.tg-table-title, .tg-summary .so-side-icon { display:none }
 
 @media screen {
-  html:root[data-kd-theme="light-new"] body .kdn-app .kdr-page .teacher-grade-analyzer[data-grade-layout="workspace"] {
+  html:root:is([data-kd-theme="light-new"], [data-kd-ui="dark"]) body .kdn-app .kdr-page .teacher-grade-analyzer[data-grade-layout="workspace"] {
     container:grade-workbench / inline-size;
-    --gw-edge:#d8e2ea;
-    --gw-blue:#195797;
-    --gw-tint:#ecf3fc;
-    --gw-panel:#fff;
-    --gw-ink:#183249;
-    --gw-muted:#465d72;
-    --gw-wash:#f1f5f8;
-    --gw-green:#006453;
+    --gw-edge:var(--desk-line,#d8e2ea);
+    --gw-blue:var(--desk-link,#195797);
+    --gw-tint:var(--desk-tint,#ecf3fc);
+    --gw-panel:var(--desk-paper,#fff);
+    --gw-ink:var(--desk-ink,#183249);
+    --gw-muted:var(--desk-muted,#465d72);
+    --gw-wash:var(--desk-soft,#f1f5f8);
+    --gw-green:var(--desk-accent,#006453);
     --gw-bar:#7c9ed6;
     & .teacher-grade-hero {position:relative;overflow:visible!important}
     & .tg-save-details>button {
@@ -137,7 +137,7 @@
       }
     }
 
-    @container grade-workbench (min-width: 1000px) {
+    @container grade-workbench (min-width: 965px) {
       & .kgr.tg-results .kgr-main {
         background:none!important;padding:0!important;border:0!important;gap:12px!important;
         display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start;
@@ -164,8 +164,6 @@
             & .so-heading strong,& .so-key strong,& .so-key small,& .so-key b,& dd {color:var(--gw-ink)}
             & .so-key strong {font-size:38px;font-weight:750}
             & .so-key {align-items:baseline;padding:4px 0 8px}
-            & .so-scale {display:block;height:5px;border-radius:4px;background:#e3eaf4;overflow:hidden}
-            & .so-scale i {display:block;height:100%;background:#3169bb;border-radius:inherit}
             & dl {border:0;gap:2px 20px;padding-top:12px}
           }
           & .so-heading strong {font-size:16px}
@@ -261,7 +259,7 @@
         }
       }
     }
-    @container grade-workbench (min-width:1000px) and (max-width:1190px) {
+    @container grade-workbench (min-width:965px) and (max-width:1190px) {
       & .kgr.tg-results .kgr-main .teacher-result-toolbar {
         gap:5px!important;padding-inline:9px!important;
         & .tg-table-title {display:none}
@@ -272,7 +270,7 @@
     }
   }
   html:root[data-kd-theme="light-new"][data-kd-contrast="high"] body .kdn-app .kdr-page .teacher-grade-analyzer[data-grade-layout="workspace"] {
-    --gw-edge:#748598;--gw-muted:#183044;--gw-ink:#0a1d2e;--gw-blue:#07447e;
+    --gw-edge:var(--desk-line,#748598);--gw-muted:var(--desk-muted,#183044);--gw-ink:var(--desk-ink,#0a1d2e);--gw-blue:var(--desk-link,#07447e);
     --gw-bar:#436dad;
     & .kgr.tg-results .kgr-main .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) :is(td,th) {
       border-color:var(--gw-edge)!important;

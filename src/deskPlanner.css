@@ -1,0 +1,80 @@
+/* 내 일정 — 테마를 바꿔도 보기와 인쇄 위치를 유지한다. */
+@media screen {
+  html:root body .kdn-app[data-kd-sec] .kdp {
+    & .kdp-cal-hd { flex-wrap: wrap; }
+    & .kdp-period {
+      display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px;
+      background: var(--desk-soft); border: 1px solid var(--desk-line);
+    }
+    & .kdp-period button { min-width: 38px; height: 32px; border: 0; color: var(--desk-muted); }
+    & .kdp-period button[aria-pressed=true] { color: var(--desk-on); background: var(--desk-accent); border-radius: 7px; }
+    & .kdp-period-list { display: grid; border: 1px solid var(--desk-line); border-radius: 10px; overflow: hidden; }
+    & .kdp-period-list article { display: grid; grid-template-columns: minmax(0,1fr) 38px; gap: 8px; align-items: center; padding: 8px 12px; }
+    & .kdp-period-list article+article { border-top: 1px solid var(--desk-line); }
+    & .kdp-period-list article.selected { background: var(--desk-active); box-shadow: inset 3px 0 var(--desk-accent); }
+    & .kdp-period-list button { border: 0; background: none; color: var(--desk-ink); cursor: pointer; }
+    & .kdp-period-list button:first-child {
+      display: grid; gap: 10px; padding: 0; grid-template-columns: min(130px,40%) minmax(0,1fr);
+      text-align: left; align-items: center; font: inherit; font-size: 14px; min-height: 48px;
+    }
+    & .kdp-period-list span { display: flex; flex-wrap: wrap; gap: 6px; color: var(--desk-muted); }
+    & .kdp-period-list em {
+      padding: 5px 8px; background: var(--desk-soft); color: var(--desk-ink); border-radius: 5px;
+      line-height: 1.5; font-style: normal; border-left: 3px solid var(--tone,var(--desk-link)); overflow-wrap: anywhere;
+    }
+    & .kdp-period-list button:last-child { min-height: 34px; border-radius: 8px; background: var(--desk-tint); color: var(--desk-link); }
+    & .kdp-period-list button:hover, & .kdp-period button[aria-pressed=false]:hover { color: var(--desk-accent); }
+    & .kdp-grid .cell :is(.me,.sch) {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+      white-space: normal; overflow-wrap: anywhere; font-size: 13px; line-height: 1.4; padding: 2px; border-radius: 5px;
+    }
+    & .kdp-grid .cell .me, & .kdp-legend .me {
+      background: color-mix(in srgb,var(--c) 13%,var(--desk-paper)); opacity: 1;
+      color: color-mix(in srgb,var(--c) 30%,var(--desk-ink)); border: 0;
+    }
+    & .kdp-grid .cell .sch, & .kdp-legend .sch { background: var(--desk-tint); color: var(--desk-link); }
+    & .kdp-grid .more, & .kdp-legend :is(.me,.sch,small), & .kdp-stats small { font-size: 13px; }
+  }
+}
+
+@media screen and (min-width:1100px) {
+  html:root body .kdn-app[data-kd-sec] .kdp {
+    grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px 14px;
+    & .kdp-head { display: contents; }
+    & .kdp-head .t { grid-area: 1/1; }
+    & .kdp-head .t small { display: none; }
+    & .kdp-head .acts { grid-area: 1/3; justify-self: end; gap: 6px; }
+    & .kdp-head .acts .kdp-btn, & .kdp-views button { font-size: 13px; padding: 0 10px; min-height: 32px; }
+    & .kdp-head .acts .kdp-print { color: var(--desk-link); background: var(--desk-tint); border-color: var(--desk-line); }
+    & .kdp-views { grid-area: 1/2; flex-wrap: wrap; }
+    & .kdp-views button[aria-selected=true] { color: var(--desk-accent); background: var(--desk-paper); }
+    & :is(.kdp-main,.kdp-agenda,.kdp-stats,.kdp-empty) { grid-column: 1/-1; }
+    & .kdp-stats { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+    & .kdp-stats div {
+      display: flex; align-items: center; gap: 6px; padding: 0 10px 0 0;
+      border: 0; border-right: 1px solid var(--desk-line); border-radius: 0; background: none;
+    }
+    & .kdp-stats div:last-child { border: 0; }
+    & .kdp-stats b { font-size: 15px; }
+    & .kdp-main { grid-template-columns: minmax(0,1fr) minmax(265px,27%); align-items: stretch; }
+    & .kdp-cal, & .kdp-day { align-content: start; border-radius: 13px; padding: 14px; }
+    & .kdp-cal-hd b { order: -1; text-align: left; min-width: auto; font-size: 20px; margin-right: 8px; }
+    & .kdp-grid { background: var(--desk-line); gap: 1px; border: 1px solid var(--desk-line); }
+    & .kdp-grid .wd { background: var(--desk-soft); padding: 7px; font-size: 13px; }
+    & .kdp-grid .cell {
+      position: relative; border: 0; border-radius: 0; padding: 4px; background: var(--desk-paper);
+      min-height: clamp(58px,calc((100dvh - 326px)/var(--weeks,6)),123px); justify-content: center; text-align: center;
+    }
+    & .kdp-grid .cell .d { justify-content: center; font-size: 14px; }
+    & .kdp-grid .cell.out { background: var(--desk-soft); opacity: 1; color: var(--desk-muted); }
+    & .kdp-grid .cell:hover { background: var(--desk-tint); }
+    & .kdp-grid .cell.is-sel { box-shadow: inset 0 0 0 2px var(--desk-accent); background: var(--desk-active); }
+    & .kdp-day .kdhx { box-shadow: none; border: 0; margin: 0; }
+    & .kdp-day .kdhx .hero .tx { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    & .kdp-day .kdhx .hero h3 { font-size: 18px; order: -1; }
+    & .kdp-day .kdhx .hero .sub { font-size: 13px; overflow-wrap: anywhere; }
+    & .kdp-day .kdhx .ring { display: none; }
+    & .kdp-day .kdhx .body { padding: 8px 0 0; }
+    & .kdp-day .kdhx .stats { border: 0; }
+  }
+}

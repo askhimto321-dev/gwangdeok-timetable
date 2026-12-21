@@ -1,9 +1,9 @@
 import React from "react";
-import { CalendarDays, CheckCircle2, ClipboardList, Search } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Search } from "lucide-react";
 import { readStorage } from "./storage.js";
 import LoadState from "./LoadState.jsx";
 import { SCHOOL_MONTHS, doneNow, groupSteps, normalizeTask, schoolYearOf } from "./handover.js";
-import { boardCounts, boardRows, boardUnits } from "./handoverBoard.js";
+import { boardCounts, boardRows, boardUnits, stepTiming } from "./handoverBoard.js";
 
 const monthLabel = month => month < 0 ? "전체" : month === 0 ? "미정" : month + "월";
 const stateLabel = { todo: "미완료", done: "완료", blank: "미작성", written: "작성됨", error: "조회 실패" };
@@ -39,7 +39,7 @@ function useBoardTasks(units, meta) {
   return [tasks, retry];
 }
 
-export default function MonthBoard({ roles, active, meta, onOpen }) {
+export default function MonthBoard({ listId, roles, active, meta, onOpen }) {
   const units = boardUnits(roles, active);
   const [tasks, retry] = useBoardTasks(units, meta);
   const [month, setMonth] = React.useState(null);
@@ -50,6 +50,9 @@ export default function MonthBoard({ roles, active, meta, onOpen }) {
   const counts = tasks ? boardCounts(units, tasks) : {};
   const selected = month ?? (!active && counts[current] ? current : -1);
   const rows = tasks ? boardRows(units, tasks, selected, query, status) : [];
+  const remaining = rows.filter(row => row.status === "todo").length;
+  const completed = rows.filter(row => row.status === "done").length;
+  const unscheduled = rows.filter(row => row.status === "written" || row.status === "blank").length;
   const missing = units.filter(u => tasks && !tasks.has(u.key)).length;
   const first = rows.find(r => r.status !== "error")?.duty.id;
   React.useEffect(() => {
@@ -68,33 +71,55 @@ export default function MonthBoard({ roles, active, meta, onOpen }) {
       onOpen(pick ? pick.duty.id : "", m);
     }
   }
-  return <>
-    <nav className="ho-months" aria-label="월별 업무">
-      <span><CalendarDays size={16}/>{schoolYearOf()}학년도</span>
-      {[-1, ...SCHOOL_MONTHS, ...(counts[0] || selected === 0 ? [0] : [])].map(m =>
-        <button key={m} type="button" data-kdn-bare disabled={!tasks}
-          aria-label={`${monthLabel(m)} 업무 ${counts[m] ?? 0}건`} aria-pressed={selected === m}
-          aria-current={m === current ? "date" : undefined} title={m === current ? "이번 달" : undefined}
-          onClick={() => { if (selected !== m) filter(m, query, status); }}>
-          {monthLabel(m)}<small>{counts[m] || "–"}</small>
-        </button>)}
-    </nav>
-    <aside className="ho-index" aria-label="업무 목록">
+  const months = [-1, ...SCHOOL_MONTHS, ...(counts[0] || selected === 0 ? [0] : [])];
+  const index = months.indexOf(selected);
+  const moveInList = event => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const buttons = Array.from(list.current.querySelectorAll(".ho-item"));
+    if (!buttons.includes(event.target)) return;
+    const n = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+      buttons.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+    event.preventDefault();
+    buttons[n]?.focus();
+  };
+  return <aside id={listId} className="ho-index" aria-label="업무 목록">
       <header>
-        <div className="ho-label"><h2>{monthLabel(selected)} 업무</h2>
-          <span role="status">{tasks && `${rows.length}건`}</span>
+        <nav className="ho-period" aria-label="월별 업무">
+          <label className="ho-period-select">
+            <CalendarDays size={18}/>
+            <select value={selected} disabled={!tasks} aria-label={schoolYearOf() + "학년도 업무 기간"}
+              onChange={e => filter(Number(e.target.value), query, status)}>
+              {months.map(m => <option key={m} value={m}>
+                {m === -1 ? "전체 기간" : m === 0 ? "시기 미정" : monthLabel(m)}{m === current ? " (이번 달)" : ""} · {counts[m] ?? 0}건
+              </option>)}
+            </select>
+          </label>
+          <button type="button" data-kdn-bare aria-label="이전 기간" title="이전 기간" disabled={!tasks || index <= 0}
+            onClick={() => filter(months[index - 1], query, status)}><ChevronLeft size={18}/></button>
+          <button type="button" data-kdn-bare aria-label="다음 기간" title="다음 기간" disabled={!tasks || index + 1 >= months.length}
+            onClick={() => filter(months[index + 1], query, status)}><ChevronRight size={18}/></button>
+        </nav>
+        <div className="ho-label">
+          <label className="ho-search"><Search size={16}/><input type="search" value={query} disabled={!tasks}
+            placeholder="업무·담당자·단계" aria-label="업무·담당자·단계 검색" onChange={e => filter(selected, e.target.value, status)} /></label>
           <select aria-label="진행 상태" value={status} disabled={!tasks} onChange={e => filter(selected, query, e.target.value)}>
             <option value="">전체 상태</option>
             <option value="todo">미완료</option><option value="done">완료</option>
             {selected < 0 && <><option value="written">작성됨</option><option value="blank">미작성</option></>}
           </select>
         </div>
-        <label className="ho-search"><Search size={16}/><input type="search" value={query} disabled={!tasks}
-          placeholder="업무·담당자·단계 검색" aria-label="업무·담당자·단계 검색" onChange={e => filter(selected, e.target.value, status)} /></label>
+        <div className="ho-result">
+          <span role="status">{tasks && (query || status ? `검색 결과 ${rows.length}건` :
+            <><span>미완료 {remaining}</span><span>완료 {completed}</span>
+              {unscheduled > 0 && <span>단계 없음 {unscheduled}</span>}</>)}</span>
+          {tasks && ((query || status) ? <button type="button" data-kdn-bare onClick={() => filter(selected, "", "")}>조건 지우기</button> :
+            selected === -1 ? <button type="button" data-kdn-bare onClick={() => filter(current, "", "")}>이번 달</button> :
+            <button type="button" data-kdn-bare onClick={() => filter(-1, "", "")}>전체 기간</button>)}
+        </div>
         {missing > 0 && <div className="ho-failed" role="alert">업무 {missing}건 조회 실패
           <button type="button" data-kdn-bare onClick={retry}>다시 시도</button></div>}
       </header>
-      <div className="ho-items" ref={list}>
+      <div className="ho-items" ref={list} onKeyDown={moveInList}>
         {!tasks ? <LoadState title="월별 업무" compact/> : !rows.length ?
           <div className="ho-none">
             {query || status ? "검색 조건에 맞는 업무가 없습니다." : selected < 0 ? "등록된 업무가 없습니다." :
@@ -102,12 +127,17 @@ export default function MonthBoard({ roles, active, meta, onOpen }) {
             {(selected >= 0 || query || status) && <button type="button" data-kdn-bare onClick={() => filter(-1, "", "")}>전체 업무 보기</button>}
           </div> : rows.map(({ key, role, duty, members, next, steps, done, status: state }) => {
             const owners = [...new Set(members.map(x => x.role.ownerName).filter(Boolean))];
-            const when = next && [selected === -1 && next.month ? next.month + "월" : "", next.when].filter(Boolean).join(" ");
-            return <button key={key} className="ho-item" type="button" data-kdn-bare
+            const when = next?.when || "";
+            const timing = stepTiming(next);
+            const stamp = selected === -1 && next?.month ? next.month + "월" : "";
+            return <button key={key} data-timing={timing || undefined} className="ho-item" type="button" data-kdn-bare
               aria-current={duty.id === active || undefined} onClick={() => onOpen(duty.id, selected)}>
+              <span className="ho-date">{stamp && <small>{stamp}</small>}
+                {when ? <time>{when}</time> : !stamp && <span aria-label="시기 미정">–</span>}
+                {timing && <small className="ho-day-hint">{timing}</small>}
+              </span>
               <strong>{duty.text}</strong>
               <span className="ho-info">
-                {when && <time>{when}</time>}
                 <span>{owners.join(", ") || role.title || "담당 미정"}</span>
                 <span className={`ho-state is-${state}`}>
                   {state === "done" && <CheckCircle2 size={14}/>}
@@ -118,8 +148,7 @@ export default function MonthBoard({ roles, active, meta, onOpen }) {
             </button>;
           })}
       </div>
-    </aside>
-  </>;
+    </aside>;
 }
 
 // 상단의 보기·부서·검색 조건을 이미 적용한 목록에서 집계합니다.

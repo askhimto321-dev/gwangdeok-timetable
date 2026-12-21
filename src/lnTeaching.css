@@ -299,7 +299,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
 
 /* V7. Keep upload, weighting, and results on one workspace rail. */
 @media screen {
-  html:root[data-kd-theme="light-new"] body .kdn-app .teacher-grade-analyzer[data-grade-layout="workspace"] {
+  html:root:is([data-kd-theme="light-new"], [data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer[data-grade-layout="workspace"] {
     --tg-edge:#c3d1dc;
     --tg-soft:#ebf2f7;
     --tg-deep:#173545;
@@ -308,13 +308,15 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     --tg-p:#046a54;
     --tg-w-s:#e4f0ff;
     --tg-p-s:#ddf4ea;
-    /* 등급컷, 학생 배지, 분포, 인쇄에서 동일한 등급 색을 사용합니다. */
+    /* 등급별 색은 테마의 기존 팔레트를 유지한다. */
+    &:is([data-kd-theme="light-new"] *) {
     --q1:#00684f; --q2:#047891; --q3:#2161ae; --q4:#514ba9; --q5:#794c93;
     --n1:#005a40; --n2:#097751; --n3:#007c73; --n4:#066d91; --n5:#2365ad;
     --n6:#3b539f; --n7:#584f9f; --n8:#754d98; --n9:#83476d;
     --a1:var(--q1); --a2:var(--q2); --a3:var(--q3); --a4:var(--q4); --a5:var(--q5);
     --qt1:white; --qt2:white; --qt3:white; --qt4:white; --qt5:white;
     --qt-l:white; --qt-d:white;
+    }
     &[data-grade-system="9"] .kdn-gbadge {--gc:var(--tg-grade-color)}
     display:grid!important;
     grid-template-columns:minmax(0,1fr)!important;
@@ -687,6 +689,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       --g0:var(--n1);--g1:var(--n2);--g2:var(--n3);--g3:var(--n4);--g4:var(--n5);
       --g5:var(--n6);--g6:var(--n7);--g7:var(--n8);--g8:var(--n9)
     }
+    &:is([data-kd-theme="light-new"] *) {
     & .tg-dist-title {display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#475f71;font-size:14px}
     & .tg-dist-title strong {font-size:18px;color:#163549}
     & .tg-dist-title b {margin-left:auto;color:#a43d0b}
@@ -712,6 +715,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .tg-dist-key {grid-template-columns:repeat(3,1fr)}
     }
     & .kdn-gr-dist {padding:12px 16px!important}
+    }
     & .tg-save-link,& .tg-actions-trigger {color:#00634f;padding:5px 8px;background:#e3f3ed;border:1px solid #aed4c8;border-radius:7px;cursor:pointer;font:inherit;font-size:13px;font-weight:660}
     & .tg-actions-trigger {display:none}
     & .teacher-grade-result-table:not(.teacher-grade-minimum-table) thead th {white-space:nowrap!important}
@@ -807,6 +811,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     & .tg-split-side .kdn-gate-steps {gap:4px!important}
     & .tg-split-side .kdn-gate-steps li {padding:6px 8px!important;gap:6px!important}
     & .kdn-gate-steps li button {height:auto!important;min-height:32px!important}
+    &:is([data-kd-theme="light-new"] *) {
     /* Keep chart, grade cutoffs and achievement table in the same viewport. */
     & .kdn-fc2 {gap:8px!important;min-width:0}
     & .kdn-fc2 .fc-grid {grid-template-columns:clamp(300px,32%,398px) minmax(0,1fr)!important;gap:12px}
@@ -874,6 +879,7 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       & .fc-achtab {margin:6px 5px 8px!important;width:calc(100% - 10px)!important}
       & .fc-ach {margin:5px!important}
       & .fc-card>header {padding-inline:8px!important}
+    }
     }
     & .tg-results .kgr-main table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
       table-layout:fixed!important;font-variant-numeric:tabular-nums;

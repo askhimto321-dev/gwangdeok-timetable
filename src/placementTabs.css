@@ -95,8 +95,10 @@ html[data-kd-contrast="high"] .kpl .kpl-nav {
 .kpl .kpl-nav .kpl-class-picker { display: none }
 .kpl .kpl-nav .kpl-class-tabs {
   display: flex;
-  flex-wrap: wrap;
-  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
   border: 1px solid var(--pl-line);
   border-radius: 10px;
   gap: 1px;
@@ -105,22 +107,39 @@ html[data-kd-contrast="high"] .kpl .kpl-nav {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    flex: 1 1 76px;
-    &:first-child { flex-basis: 107px }
-    padding: 0 0 6px;
+    flex: 1 0 52px;
+    position: relative;
+    &:first-child { flex-basis: 66px }
+    padding: 0;
     gap: 4px;
     & b {
       display: flex;
-      align-items: baseline;
+      flex-direction: column;
+      align-items: center;
       justify-content: center;
-      gap: 5px;
-      padding: 6px 0;
+      line-height: 1.35;
+      min-height: 50px;
+      padding: 0;
       background: color-mix(in srgb, var(--pl-surface) 92%, var(--pl-sub));
       font-weight: 800;
       font-size: 16px;
     }
-    & b span { font-size: 14px; font-weight: 600 }
+    & b span { font-size: 13px; font-weight: 550 }
+    &:not([aria-selected=true]):hover b { background: var(--pl-tint) }
+    & .kpl-class-alert {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      color: var(--pl-warn);
+      background: var(--pl-warn-bg);
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 16px;
+      width: 14px;
+      border-radius: 4px;
+    }
     & small { color: var(--pl-sub); font-size: 13px; font-weight: 550 }
+    & small span { display: inline-block }
     & .kpl-class-moves { min-height: 18px }
     & .kpl-class-moves, & .kpl-class-issues {
       display: flex;
@@ -145,20 +164,87 @@ html[data-kd-contrast="high"] .kpl .kpl-nav {
     }
   }
 }
-/* 좁은 화면에서는 한두 반만 다음 줄에 남지 않도록 두 줄로 나눈다. */
-.kpl .kpl-nav .kpl-class-tabs {
-  @container placement (max-width: 1350px) {
-    &:has(> :nth-child(16)) button { flex-basis: calc(100% / var(--half) - 2px) }
+/* 반 수가 많은 경우에만 새 반 목록 안에서 가로로 이동한다. */
+.kpl .kpl-nav.kpl-roster-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  &[data-expanded] .kpl-class-tabs button { padding-bottom: 6px }
+  &[data-expanded] .kpl-class-tabs small { display: grid; justify-content: center }
+  & .kpl-class-more {
+    display: grid;
+    flex: none;
+    place-content: center;
+    height: 52px;
+    padding-inline: 12px;
+    border-radius: 9px;
+    border: 1px solid var(--pl-line);
+    background: var(--pl-surface);
+    color: var(--pl-sub);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    cursor: pointer;
+    & b { font-size: 14px; color: var(--pl-changed) }
+    &:hover, &[aria-expanded=true] { background: var(--pl-tint); border-color: var(--pl-accent) }
   }
-  @container placement (max-width: 1188px) {
-    &:has(> :nth-child(14)) button { flex-basis: calc(100% / var(--half) - 2px) }
+  & .kpl-find {
+    flex: 0 0 clamp(180px, 19cqi, 280px);
+    min-width: 0;
+    margin-top: 5px;
+    height: 42px;
+    box-sizing: border-box;
+    border: 1px solid var(--pl-line);
+    color: var(--pl-sub);
+    background: var(--pl-surface);
+    &:focus-within { outline: 2px solid var(--pl-accent); outline-offset: 1px }
+    & input { width: 100%; color: var(--pl-label) }
+    & input::placeholder { color: var(--pl-sub); opacity: 1 }
   }
-  @container placement (max-width: 1040px) {
-    &:has(> :nth-child(12)) button { flex-basis: calc(100% / var(--half) - 2px) }
+}
+.kpl[data-roster] .tools2 .kpl-list-count {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-right: auto;
+  font-size: 16px;
+  & button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: inherit;
+    font-size: 14px;
+    padding: 4px 6px;
+    background: transparent;
+    border: 1px solid var(--kdn-line);
+    color: var(--desk-accent, currentColor);
+    border-radius: 6px;
+    cursor: pointer;
   }
-  @container placement (max-width: 900px) {
-    &:has(> :nth-child(9)) button { flex-basis: calc(100% / var(--half) - 2px) }
+  color: var(--kdn-ink);
+  & span { color: var(--desk-accent, currentColor); font-variant-numeric: tabular-nums }
+}
+@media screen and (min-width: 1025px) {
+  .kpl[data-roster] {
+    gap: 8px !important;
+    grid-template-columns: minmax(0,1fr);
+    & .kpl-head { background: transparent; padding: 0; border: 0 }
+    & .kpl-head .t { display: flex; align-items: baseline; min-width: 0; gap: 10px }
+    & .kpl-head .t b { white-space: nowrap }
+    & .kpl-head .t small { overflow-wrap: anywhere }
+    & .kpl-split2:not(.searching) { grid-template-columns: clamp(200px, 17vw, 244px) minmax(0, 1fr); gap: 10px !important }
+    & .kpl-tbl .scroll { max-height: clamp(280px, 100dvh - 341px, 860px) !important; overflow: auto; scrollbar-width: thin }
+    & .kpl-side2 { max-height: clamp(328px, 100dvh - 293px, 908px) !important; overflow: auto; scrollbar-width: thin }
+    & .kpl-grid td.nm { min-width: 120px }
+    & .kpl-grid td.nm :is(.nl, .tags) { justify-content: center }
+    & .kpl-filter.multi :is(small,button) { font-size: 13px }
   }
+}
+html[data-kd-ui="dark"] .kpl[data-roster] {
+  & .kpl-grid .ck:not(.on), & .kpl-grid .ic:not(.has) { border-color: #80908f }
+  & .tools2 .tb.grp { color: #ffd19b }
+  & .tools2 :is(.tb.open, .tb.act, .tsel.act) { background: #263e49; border-color: #84c5ff; color: #cce6ff }
+  & .kpl-filter.multi button:disabled { opacity: 1; color: #a3b3b0; background: transparent }
 }
 @container placement (max-width: 1120px) {
   .kpl .kpl-nav .kpl-work-tabs button b svg { display: none }
@@ -180,7 +266,11 @@ html[data-kd-contrast="high"] .kpl .kpl-nav {
     & button span:not([data-tone=warn]) { display: none }
   }
   .kpl .kpl-nav .kpl-class-tabs { display: none }
+  .kpl .kpl-nav.kpl-roster-bar .kpl-class-more { display: none }
+  .kpl .kpl-nav.kpl-roster-bar .kpl-find { flex: 1; margin-top: 0 }
   .kpl .kpl-nav .kpl-class-picker {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -197,4 +287,43 @@ html[data-kd-contrast="high"] .kpl .kpl-nav {
       padding: 8px;
     }
   }
+}
+
+/* 다크에서 공통 조정 창은 이동할 반이 없는 경우에만 열린다. */
+html[data-kd-ui="dark"] .kpl dialog.ln-move {
+  margin: auto;
+  width: min(620px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  border: 1px solid var(--kdn-line);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--kdn-surface);
+  color: var(--kdn-ink);
+  font: inherit;
+  font-size: 15px;
+  white-space: normal;
+  text-align: left;
+  &::backdrop { background: #0009 }
+  & header { display: flex; align-items: center; gap: 12px }
+  & header b { font-size: 18px }
+  & header button {
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    width: 34px;
+    height: 34px;
+    cursor: pointer;
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--kdn-line);
+    border-radius: 8px;
+  }
+  & .ln-mclass { display: none }
+  & .ln-blocked { margin-top: 12px }
+  & summary { cursor: pointer; color: #ffc18e; font-weight: 700 }
+  & dl > div { display: flex; padding: 6px 0; border-top: 1px solid var(--kdn-line) }
+  & dt { min-width: 46px; font-weight: 700 }
+  & dd { margin: 0; overflow-wrap: anywhere }
+  & .ln-fixed { margin: 12px 0 0; line-height: 1.6 }
 }

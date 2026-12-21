@@ -6,7 +6,7 @@ import { actionLabels, blankProject, canAct, projectIssues, statusLabels } from 
 import { practice,projectCall,projectSubmission,reportPhotos } from "./projectClient.js";
 import { projectMembers,memberRole } from "./projectMembers.js";
 import { projectTeacherView,teacherChoices } from "./projectTeacherView.js";
-import ProjectDesk, {projectStep} from "./ProjectDesk.jsx";
+import ProjectDesk, {DeskActions,projectStep} from "./ProjectDesk.jsx";
 import ProjectApplication from "./ProjectApplication.jsx";
 import { ProjectHistory, ProjectChecklist, ProjectProgress, focusTask, groupIssues } from "./ProjectReview.jsx";
 import ProjectSettings from "./ProjectSettings.jsx";
@@ -25,13 +25,28 @@ const theme=p=>p.type==="service"?"프봉":"학주프";
 
 function OtherTasks({switcher}){
   const [expanded,setExpanded]=useState(false);
+  const menu=useRef(null),trigger=useRef(null);
+  const id=React.useId();
+  useEffect(()=>{
+    if(!expanded)return;
+    const close=e=>{if(!menu.current?.contains(e.target))setExpanded(false);};
+    document.addEventListener("pointerdown",close);
+    document.addEventListener("focusin",close);
+    return ()=>{
+      document.removeEventListener("pointerdown",close);
+      document.removeEventListener("focusin",close);
+    };
+  },[expanded]);
   if(!switcher) return null;
-  return <>
-    <button type="button" data-kdn-bare className="vp-btn vp-switch-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+  return <div className="vp-other" ref={menu} onKeyDown={e=>{
+    if(expanded && e.key==="Escape"){e.stopPropagation();setExpanded(false);trigger.current?.focus();}
+  }}>
+    <button type="button" data-kdn-bare ref={trigger} className="vp-btn vp-switch-toggle" aria-expanded={expanded}
+      aria-controls={id} onClick={()=>setExpanded(!expanded)}>
       다른 업무<ChevronDown size={15} aria-hidden="true"/>
     </button>
-    <div className="vp-other-tasks" onClick={e=>{if(e.target.closest("button"))setExpanded(false);}}>{switcher}</div>
-  </>;
+    <div id={id} className="vp-other-tasks" onClick={e=>{if(e.target.closest("button"))setExpanded(false);}}>{switcher}</div>
+  </div>;
 }
 
 function DeskList({data,selected,open,create,disabled,picker}){
@@ -133,7 +148,7 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
     <div className="vp-actions">
       {check && <button type="button" data-kdn-bare className="vp-toggle vp-summary" onClick={reveal} aria-controls={panelId}>
         {reviewing?"검토":"제출"} 전 확인 {groups.length}건{wide?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</button>}
-      {pristine && <span className="vp-note">{data.viewOnly?"전체 관리에서 프로젝트를 신청할 수 있습니다.":data.prepare?"프로젝트명과 담당교사를 입력하세요.":"프로젝트명과 참여 학생을 입력하세요."}</span>}
+      {pristine && <span className="vp-note">{data.viewOnly?"전체 관리에서 프로젝트를 신청할 수 있습니다.":data.prepare?"프로젝트명과 담당교사를 입력하세요.":"프로젝트명 · 참여 학생 필수"}</span>}
       {apply && able("withdraw") && refuse("withdraw")}
       {(plan || reviewing) && able("returnPlan") && refuse("returnPlan")}
       {reviewing && !plan && refuse("returnReport")}
@@ -168,8 +183,11 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const awaiting=step==="actual" && !!p?.photoCount && !Array.isArray(p.photos);
   const top=useRef(null);
   const panelId=React.useId();
-  const [wide,setWide]=useState(false),[folded,setFolded]=useState(false);
-  const office=!!data && !data.actor.student && getUiMode()==="light-new";
+  const [wide,setWide]=useState(false),[reviewFold,setReviewFold]=useState({});
+  // 일정표는 가로를 모두 쓰고, 신청과 검토는 점검 목록을 먼저 보여 준다.
+  const folded=reviewFold[step] ?? (step!=="apply" && !data?.actor.reviewer);
+  const setFolded=value=>setReviewFold(prev=>({...prev,[step]:value}));
+  const office=!!data && !data.actor.student && ["light-new","dark"].includes(getUiMode());
   // 메뉴 접기와 큰 글자 설정으로 바뀌는 실제 편집 폭을 기준으로 배치한다.
   React.useLayoutEffect(()=>{
     if(!office || !top.current || typeof ResizeObserver==="undefined"){setWide(false);return;}
@@ -293,7 +311,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const waiting=data.projects.filter(inReview).length;
   const deskList=<DeskList key={teacherId} data={data} selected={p?.id} open={open} disabled={busy} create={()=>open(null,"apply")} picker={wide}/>;
   const practiceRole=preview && <div className="vp-practice">
-    <b title="페이지를 닫으면 연습 기록이 사라집니다.">2027 연습 · 가상 자료</b>
+    <b title="페이지를 닫으면 연습 기록이 사라집니다.">2027 가상 자료</b>
     <select aria-label="미리보기 권한" disabled={busy} value={role} onChange={e=>run("list",{},e.target.value)}>
       <option value="reviewer">교육과정부·관리자</option><option value="teacher">담당교사</option><option value="student">학생 본인</option>
     </select>
@@ -306,7 +324,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     {tour && <ProjectTour root={top} close={()=>setTour(false)} prepare={prepare}/>}
     <div className="vp-panel">
       <div className="vp-band">
-        <ProjectHeading mode={mode} year={data.year}>
+        <ProjectHeading mode={mode} year={data.year} scope={overview && !settings?(instructor.reviewer?"전체 프로젝트":"내 프로젝트"):null}>
           {practiceRole}
           {!prepare && !preview && <span>{source.actor.name} · {source.actor.admin?"관리자":source.actor.reviewer?"검토 담당":"담당교사"}</span>}
           {data.teacherView && <div className="vp-teacher-scope">
@@ -320,10 +338,11 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
           </div>}
         </ProjectHeading>
         <div className="vp-actions">
-          {!settings && <button type="button" data-kdn-bare className="vp-btn vp-start" disabled={busy} onClick={()=>setTour(true)}><Compass size={17}/>둘러보기</button>}
+          {!settings && <button type="button" data-kdn-bare className="vp-btn vp-start" title="둘러보기" aria-label="둘러보기" disabled={busy} onClick={()=>setTour(true)}><Compass size={17}/><span>둘러보기</span></button>}
           {instructor.reviewer && !settings && <button type="button" data-kdn-bare data-vp-guide="settings" className="vp-btn" disabled={busy} onClick={showSettings}><Settings2 size={16}/>일정·권한 설정</button>}
           <button type="button" className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>run("list")} aria-label="새로고침" title="새로고침"><RefreshCw className={saving?"spin":undefined} size={16}/></button>
           <OtherTasks switcher={switcher}/>
+          {overview && !settings && <DeskActions data={data} open={open} busy={busy}/>}
         </div>
       </div>
       {!settings && (source.actor.reviewer || !overview) && <div className="vp-path">

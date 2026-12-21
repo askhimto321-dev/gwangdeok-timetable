@@ -1,0 +1,100 @@
+/* 학급 성적은 두 테마에서 동일한 순서로 읽고, 실제 등급 색은 셀과 범례에만 사용한다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app .cg.cg-desk {
+    min-width:0; gap:10px;
+    & .cg-card {min-width:0; max-width:100%; border-radius:12px; color:var(--desk-ink); background:var(--desk-paper); border-color:var(--desk-line)}
+    & .cg-hero {
+      display:flex; align-items:center; flex-wrap:wrap;
+      padding:10px 15px!important; gap:10px 20px!important; background:var(--desk-soft)!important;
+      border-bottom:1px solid var(--desk-line)!important;
+    }
+    & .cg-hero h3 {font-size:19px; color:var(--desk-ink)!important}
+    & .cg-hero-tools {flex:1 1 auto; gap:7px!important}
+    & .cg-summary-toggle {margin-left:auto}
+    & .cg-hero-tools, & .cg-tools-row, & .v7-matrix .v7-between {
+      & :is(button,select) {font-family:inherit; font-size:14px!important; min-height:32px; cursor:pointer}
+      & :is(select,.cg-ghost,.kd-tour-help) {
+        padding:4px 10px!important; color:var(--desk-ink)!important; background:var(--desk-paper)!important;
+        border:1px solid var(--desk-line)!important; border-radius:7px!important; font-weight:600;
+      }
+      & :is(select,.cg-ghost,.kd-tour-help):hover {background:var(--desk-tint)!important; color:var(--desk-link)!important}
+      & :is(.cg-summary-toggle,.cg-subject-pick.is-on) {color:var(--desk-accent)!important; border-color:var(--desk-accent)!important}
+      & .cg-summary-toggle[aria-expanded=true] {background:var(--desk-active)!important}
+      & .cg-subject-pick {width:auto; max-width:min(25vw,190px)}
+      & :is(.v7-seg,.cg-seg) {display:inline-flex; align-items:center; padding:3px; flex-wrap:wrap}
+      & :is(.v7-seg,.cg-seg)>button {height:auto; min-height:30px; padding:3px 9px!important; border:0!important}
+      & .cg-metric {--choice-fill:var(--desk-accent)}
+    }
+    & :is(.cg-tools-row,.v7-between,.cg-criteria,.v7-legend,.v7-pages) {
+      display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; color:var(--desk-muted); font-size:14px;
+    }
+    & .cg-tools-row {padding:10px 14px; justify-content:space-between}
+    & .cg-tools-row .cg-sortbar {margin:0; gap:5px}
+    & .cg-sortbar button {border-radius:7px; padding:4px 9px}
+    & .cg-sortbar button.is-on {color:var(--desk-on)!important; background:var(--desk-link)!important}
+    & .cg-table :is(.cg-sj-name,.cg-sj-name button) {overflow-wrap:anywhere; word-break:keep-all}
+    & .cg-table .cg-sj-name {min-width:94px}
+    & .cg-table :is(.cg-rank small,.cg-semcell em,.cg-sj-rk small) {font-size:13px!important}
+    & .v7-between {justify-content:flex-start}
+    & .v7-between:last-child {justify-content:space-between}
+    & .v7-between>span {color:inherit; font-size:14px}
+    & .v7-legend {gap:5px; margin-left:auto}
+    & .v7-legend b {border-radius:5px; font-size:13px; padding:3px 7px; min-width:35px}
+    & .v7-pages {gap:3px}
+    & .v7-pages button {justify-content:center; min-width:32px; padding:3px!important; background:none!important; color:inherit!important; border:0; border-radius:7px}
+    & .v7-pages button:disabled {opacity:.45; cursor:default}
+    & .v7-pages button:is([aria-current="page"],:enabled:hover) {background:var(--desk-active)!important; color:var(--desk-accent)!important; font-weight:750}
+    & .v7-matrix {display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:10px 14px; min-width:0}
+    & .v7-scroll {min-width:0; max-width:100%; overflow:auto}
+    & .v7-matrix table.v7-grid {
+      width:100%!important; min-width:calc(342px + 52px * var(--subject-count))!important;
+      table-layout:fixed!important; border-collapse:separate!important; border-spacing:0!important;
+      border:solid var(--desk-line)!important; border-width:1px 0 0 1px!important;
+      & tr>:is(td,th) {
+        vertical-align:middle!important; text-align:center!important; padding:5px 4px!important;
+        font-size:15px!important; font-weight:520; line-height:1.35!important;
+        white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
+        height:clamp(33px,calc((100dvh - 380px)/11),52px);
+        border:solid var(--desk-line)!important; border-width:0 1px 1px 0!important;
+        color:var(--desk-ink)!important; background:var(--desk-paper)!important;
+      }
+      & tr>th {font-size:14px!important; background:var(--desk-soft)!important; font-weight:700; word-break:normal; text-wrap:balance}
+      & th:first-child {width:64px}
+      & th:nth-child(2) {width:154px}
+      & tr>:nth-child(2) {position:sticky; left:0; z-index:1; box-shadow:1px 0 var(--desk-line)}
+      & tr>:nth-last-child(-n+2) {font-weight:750}
+      & tr>th:nth-last-child(-n+2) {width:62px; background:color-mix(in srgb,var(--desk-warn) 11%,var(--desk-paper))!important; color:var(--desk-warn)!important}
+      & td button {
+        max-width:100%; white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
+        border:0; background:none; color:var(--desk-link)!important; font:inherit; font-weight:700; padding:0; cursor:pointer;
+      }
+      & td button:hover {text-decoration:underline}
+      & tbody tr:hover td {box-shadow:inset 0 0 0 70px color-mix(in srgb,var(--desk-link) 7%,transparent)}
+    }
+    & .v7-matrix :is(table.v7-grid tr>td,b)[data-score] {
+      color:var(--v7-fg,#3e536a)!important; background:var(--v7-bg,#f1f4f8)!important; font-weight:700;
+    }
+    @media (max-width:1340px) {
+      & .cg-hero-tools, & .v7-matrix .v7-between {
+        & :is(.cg-seg,.v7-seg)>button {padding-inline:7px!important}
+      }
+    }
+    @media (max-width:760px) {
+      & .cg-summary-toggle {margin-left:0}
+      & .cg-criteria {width:100%}
+      & .cg-criteria select.cg-subject-pick {max-width:100%}
+      & .v7-matrix {padding:8px}
+      & .v7-legend {margin-left:0}
+      & .v7-matrix table.v7-grid th:nth-child(2) {width:100px}
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .cg.cg-desk {
+    & .v7-matrix {
+      --v7-bg:#2b3847; --v7-fg:#e1eaf5;
+      & [data-score="1"] {--v7-bg:#133f34; --v7-fg:#99ebcb}
+      & [data-score="2"] {--v7-bg:#1c3958; --v7-fg:#afd6ff}
+      &:is([data-scale="5"]) [data-score="4"], &[data-scale="9"] :is([data-score="6"],[data-score="7"]) {--v7-bg:#49351f; --v7-fg:#ffd194}
+      &:is([data-scale="5"]) [data-score="5"], &[data-scale="9"] :is([data-score="8"],[data-score="9"]) {--v7-bg:#4c2a31; --v7-fg:#ffbfb6}
+    }
+  }
+}

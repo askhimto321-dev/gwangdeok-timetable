@@ -1,7 +1,7 @@
 /* 좁은 화면은 기존 프로젝트 목록과 제출 전 확인 영역을 그대로 쓴다. */
 .vp .vp-rail .vp-pick-body {display:contents}
 @media screen {
-  html:root[data-kd-theme="light-new"] .vp-office[data-wide=true] {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .vp-office[data-wide=true] {
     --vp-pad:16px;
     & .vp-panel .vp-band {padding-block:5px;gap:6px 10px}
     & .vp-panel .vp-heading {gap:6px 9px}
@@ -96,7 +96,7 @@
     & .vp-review .vp-history ol:not([hidden]) {padding-top:10px;padding-left:5px}
   }
   @container vp-path (max-width:1200px){
-    html:root[data-kd-theme="light-new"] .vp-office[data-wide=true] .vp-panel {
+    html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .vp-office[data-wide=true] .vp-panel {
       & .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption :is(b:not(.vp-short),small span) {display:none}
       & .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption .vp-short {display:block}
       & .vp-band .vp-switch-toggle {display:inline-flex;color:var(--vp-key)}

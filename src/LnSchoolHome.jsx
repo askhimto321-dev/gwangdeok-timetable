@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { ArrowUpRight, CalendarDays, ChevronRight, Inbox, Search, Pencil, BookOpen, CheckCheck, Users, FileCheck2, LayoutGrid, Megaphone, ClipboardList, Phone, ArrowLeftRight, CalendarPlus, MessagesSquare, GraduationCap } from "lucide-react";
-import "./lnSchoolHome.css";
 import { CampusScenes } from "./LightNewCampus.jsx";
 import { schoolDayState, fullSubject } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";

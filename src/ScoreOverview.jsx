@@ -102,10 +102,12 @@ function Distribution(props) {
   </section>;
 }
 
-export default function ScoreOverview({ grades, gradeSystem, stats, rows, total, eligible, combined, achievements,
+export default function ScoreOverview({ pendingShown, onPending, grades, gradeSystem, stats, rows, total, eligible, combined, achievements,
   achievementLabel, achievementWarn, maxScore, gradeFilter, onGrade, folded, onFold, median, sd }) {
   const digits = combined ? 2 : 1;
   const nine = grades.length > 5;
+  const meanRatio = stats.count > 0 && Number.isFinite(stats.average) && maxScore > 0
+    ? Math.min(100, Math.max(0, stats.average / maxScore * 100)) : null;
   const FoldIcon = folded ? PanelRightOpen : PanelRightClose;
   const metrics = [["중앙값", median], ["표준편차", sd, 1], ["최저점", stats.min], ["최고점", stats.max]];
   return <aside className="tg-summary" data-nine={nine || undefined} data-folded={folded || undefined} aria-label="결과 요약">
@@ -116,8 +118,14 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
           {folded ? "요약 펼치기" : "요약 접기"}<ChevronDown size={14} aria-hidden="true"/><FoldIcon className="so-side-icon" size={16} aria-hidden="true"/>
         </button></div>
       <div className="so-key"><strong>{scoreText(stats.count ? stats.average : null, digits)}<small>점</small></strong>
-        <span>산출 <b>{stats.count || 0}</b> / {eligible}명</span></div>
-      {!folded && stats.count > 0 && maxScore > 0 && <div className="so-scale" aria-hidden="true"><i style={{width: Math.min(100,Math.max(0,stats.average/maxScore*100))+"%"}}/></div>}
+        <span className="so-count"><span>산출 <b>{total}</b> / {eligible}명</span>
+          {eligible > total && <button type="button" className="so-pending" data-kdn-bare aria-expanded={pendingShown}
+            onClick={onPending} title="미산출 학생과 사유 확인">미산출 {eligible - total}명 <ChevronDown size={14} aria-hidden="true"/></button>}
+        </span></div>
+      {!folded && meanRatio !== null && <div className="so-scale" aria-hidden="true"
+        title={`평균 ${scoreText(stats.average, digits)}점 / ${maxScore}점 만점`}>
+        <i style={{ width: meanRatio + "%" }}/>
+      </div>}
       <dl>{metrics.map(([name, v, d = digits]) => <div key={name}><dt>{name}</dt><dd>{scoreText(stats.count ? v : null, d)}</dd></div>)}</dl>
     </section>
     {!folded && <>

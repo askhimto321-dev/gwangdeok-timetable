@@ -1,71 +1,76 @@
 /* 학생 계정. 학번·이름은 명단에서 읽고 변경은 선택한 한 명에게만 적용한다. */
 @media screen {
-  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-admin-main .stu-desk {
-    --green:#006b58;--ink:#19364a;--sub:#506878;--line:#dce5ea;--edge:#becfd8;
-    min-width:0;color:var(--ink);background:#fff;border:1px solid #d2dfe5;border-radius:10px;
+  html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdn-app .kdr-page .kdn-admin-main .stu-desk {
+    --green:var(--desk-accent);--ink:var(--desk-ink);--sub:var(--desk-muted);--line:var(--desk-line);
+    --edge:color-mix(in srgb,var(--desk-line) 76%,var(--desk-muted));
+    --strong:color-mix(in srgb,var(--green) 75%,var(--ink));
+    min-width:0;color:var(--ink);background:var(--desk-paper);border:1px solid var(--line);border-radius:10px;
     font-size:14px;line-height:1.45;container:students / inline-size;
     & * {box-sizing:border-box;min-width:0}
     & :is(h2,h3,h4,p,dl,dd) {margin:0;color:inherit}
     & :is(input:not([hidden]),select,button) {
       font:inherit;font-weight:550;line-height:1.35;min-height:35px;padding:6px 10px;color:var(--ink);
-      border:1px solid var(--edge);border-radius:6px;background:white;box-shadow:none;
+      border:1px solid var(--edge);border-radius:6px;background:var(--desk-paper);box-shadow:none;
     }
     & input[hidden] {display:none!important}
     & button {display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;font-weight:650}
-    & button:not(:disabled):hover {background:#eef7f5;border-color:#81afa5}
-    & button.primary {background:var(--green);border-color:var(--green);color:white}
-    & button.primary:not(:disabled):hover {background:#005344;border-color:#005344}
-    & button:disabled {background:#f2f5f6;color:#637788;border-color:#dce5ea;cursor:default;opacity:1}
-    & :is(input,select,button):focus-visible {outline:2px solid #007962;outline-offset:1px}
+    & button:not(:disabled):hover {background:var(--desk-active);border-color:var(--green)}
+    & button.primary {background:var(--green);border-color:var(--green);color:var(--desk-on)}
+    & button.primary:not(:disabled):hover {background:var(--strong);border-color:var(--strong);color:var(--desk-on)}
+    & button:disabled {background:var(--desk-soft);color:var(--sub);border-color:var(--line);cursor:default;opacity:1}
+    & :is(input,select,button):focus-visible {outline:2px solid var(--green);outline-offset:1px}
     & > header, & > header>div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
     & > header {padding:12px 16px;border-bottom:1px solid var(--line)}
     & > header h3 {font-size:18px;font-weight:760;display:flex;align-items:center;gap:10px}
     & > header h3 span {color:var(--green);font-size:16px}
-    & > header h3 .stu-pending {color:#8c480f;background:#fff4dc;font-size:13px;border:0;min-height:28px;padding:4px 7px}
+    & > header h3 .stu-pending {color:var(--desk-warn);background:var(--flow-pale);font-size:13px;border:0;min-height:28px;padding:4px 7px}
     & > header h3 small {color:var(--sub);font-size:14px;font-weight:550}
     & .stu-work {display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,32%,370px)}
     & .stu-directory:only-child {grid-column:1/-1}
     & .stu-directory {padding:0 14px 10px}
     & .stu-tools {padding:11px 0;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
-    & .stu-tools label {flex:1 1 152px;display:flex;align-items:center;background:#fff;border:1px solid var(--edge);border-radius:6px;color:var(--sub);padding:0 9px;gap:6px}
-    & .stu-tools label:focus-within {outline:2px solid #007962;outline-offset:1px}
+    & .stu-tools label {flex:1 1 152px;display:flex;align-items:center;background:var(--desk-paper);border:1px solid var(--edge);border-radius:6px;color:var(--sub);padding:0 9px;gap:6px}
+    & .stu-tools label:focus-within {outline:2px solid var(--green);outline-offset:1px}
     & .stu-tools label :is(input,button) {outline:none!important;border:none;min-height:33px;padding:0}
-    & .stu-tools input {flex:1}
+    & .stu-tools input {flex:1;background:transparent!important;color:var(--ink)}
     & .stu-tools button {padding-inline:9px}
     & .stu-tools svg {flex-shrink:0}
     & .stu-review {border-color:var(--line)}
-    & .stu-review strong, & .warn {color:#93470d;font-weight:670}
-    & .stu-review[aria-pressed=true] {background:#fff2de;border-color:#c59657;color:#793708}
+    & .stu-review strong, & .warn {color:var(--desk-warn);font-weight:670}
+    & .stu-review[aria-pressed=true] {background:var(--flow-pale);border-color:var(--desk-warn);color:var(--desk-warn)}
     & .stu-list {max-height:clamp(320px,calc(100dvh - 328px),775px);overflow:auto;scrollbar-width:thin;scroll-padding-top:42px;overscroll-behavior:contain}
     & .stu-paper h2, & .stu-mobile-only {display:none}
     & .stu-paper table {border-collapse:separate!important;border-spacing:0;width:100%;table-layout:fixed;color:var(--ink)}
     & .stu-paper :is(th,td) {
       text-align:center;padding:6px 4px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle;
-      border:0!important;border-bottom:1px solid #e1e8ec!important;font-size:14px;height:39px;
+      border:1px solid var(--line)!important;border-top:0!important;border-left:0!important;font-size:14px;height:39px;
     }
+    & .stu-paper tr>:first-child {border-left:1px solid var(--line)!important}
     & .stu-paper thead th {
-      position:sticky;top:0;z-index:1;background:#eff4f6!important;height:36px;color:#395368!important;
-      border-bottom-color:#bfced7!important;font-size:13px!important
+      border-top:1px solid var(--line)!important;
+      position:sticky;top:0;z-index:1;background:var(--desk-soft)!important;height:36px;color:var(--sub)!important;
+      border-bottom-color:var(--edge)!important;font-size:13px!important
     }
     & .stu-paper thead th:first-child {width:17%;border-radius:5px 0 0 0}
     & .stu-paper thead th:nth-child(2) {width:30%}
     & .stu-paper thead th:last-child {width:22%;border-radius:0 5px 0 0}
     & .stu-paper tbody tr {cursor:pointer}
-    & .stu-paper tbody tr:not(:hover,:focus-within,[data-active=true]) td {background:#fff!important}
+    & .stu-paper tbody tr:not(:hover,:focus-within,[data-active=true]) td {background:var(--desk-paper)!important}
     & .stu-paper tbody td:first-child {color:var(--sub);font-variant-numeric:tabular-nums}
     & .stu-paper tbody td:last-child span {font-size:13px;display:inline-flex;align-items:center;line-height:1.4;gap:3px}
-    & .stu-paper .match {color:#407367}
+    & .stu-paper .match {color:var(--green)}
     & .stu-paper tbody td:nth-child(2) {padding:0}
     & .stu-paper tbody td button {
       display:block;width:100%;background:transparent!important;border:0;border-radius:3px;padding:5px 3px;
       white-space:normal;overflow-wrap:anywhere;outline-offset:-2px!important;font-size:15px;
     }
-    & .stu-paper tbody tr[data-active=true]>td {background:#e2f4ed!important;color:#064f44}
-    & .stu-paper tbody tr[data-active=true]>td:first-child {box-shadow:inset 3px 0 #00745e;color:#064f44;font-weight:680}
-    & .stu-paper tbody tr[data-active=true] button {color:#064f44}
+    & .stu-paper tbody tr:is(:hover,:focus-within) td {background:var(--desk-tint)!important}
+    & .stu-paper tbody tr[data-active=true]>td {background:var(--desk-active)!important;color:var(--strong)}
+    & .stu-paper tbody tr[data-active=true]>td:first-child {box-shadow:inset 3px 0 var(--green);color:var(--strong);font-weight:680}
+    & .stu-paper tbody tr[data-active=true] button {color:var(--strong)}
     & .stu-empty {display:grid;justify-items:center;gap:12px;text-align:center;color:var(--sub);padding:52px 14px}
     & .stu-empty b {font-size:16px;color:var(--ink)}
-    & aside {background:#f8fafb;border-left:1px solid var(--line);border-radius:0 0 10px;padding:20px;align-self:stretch}
+    & aside {background:var(--desk-soft);border-left:1px solid var(--line);border-radius:0 0 10px;padding:20px;align-self:stretch}
     & aside header {display:flex;align-items:baseline;gap:5px 9px;flex-wrap:wrap;color:var(--sub);margin-bottom:12px}
     & aside h4 {font-size:21px;letter-spacing:-.035em;color:var(--ink)}
     & dl {display:grid;gap:7px}
@@ -80,9 +85,9 @@
     & .stu-save .primary {flex:1}
     & aside p {font-size:13px;color:var(--sub);margin:10px 0 12px}
     & aside footer {margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
-    & aside .stu-reset {border:0;background:none;color:#81502e;padding-inline:4px}
-    & aside .stu-reset:not(:disabled):hover {background:#fff0df;color:#763814}
-    & .stu-confirm {width:min(420px,94vw);max-height:90dvh;padding:24px;border:0;border-radius:12px;color:var(--ink);background:white;box-shadow:0 12px 46px #142f4238}
+    & aside .stu-reset {border:0;background:none;color:var(--desk-warn);padding-inline:4px}
+    & aside .stu-reset:not(:disabled):hover {background:var(--flow-pale);color:var(--desk-warn)}
+    & .stu-confirm {width:min(420px,94vw);max-height:90dvh;padding:24px;border:0;border-radius:12px;color:var(--ink);background:var(--desk-paper);box-shadow:0 12px 46px #142f4238}
     & .stu-confirm::backdrop {background:rgb(7 28 38/.45)}
     & .stu-confirm h3 {font-size:20px;letter-spacing:-.03em}
     & .stu-confirm p {font-size:15px;margin:12px 0;overflow-wrap:anywhere}

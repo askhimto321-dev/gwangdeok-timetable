@@ -3,6 +3,7 @@ import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
 import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
 import StudentAccountDesk from "./StudentAccountDesk.jsx";
+import "./semesterUpload.css";
 import { WORK_YEAR, FIRST_YEAR, localYearKey } from "./schoolYear.js";
 import { assertGradeYear, assertGradeTarget, cohortSettingsIssue } from "./gradeYear.js";
 import { DEFAULT_COHORT_SETTINGS, normalizeCohortSettings, cohortDataKey, legacyFor, cohortRecord as legacyCohortRecord, entryYearForGrade } from "./gradeCohorts.js";
@@ -17,6 +18,7 @@ import { readStorage, updateStorage, uploadAdmissionDocument, readAdmissionDocum
 import SupportPlanButton, { useSupportPlanCount } from "./SupportPlanButton.jsx";
 import DetailHero from "./DetailHero.jsx";
 import "./collegeWorkspace.css";
+import "./classGradeDesk.css";
 import "./admissionDesk.css";
 import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./LnCollege.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
@@ -858,7 +860,7 @@ export default function GradesSection({
       </div>
 
       <div className="ln-grades-content" style={{ padding: 20, maxWidth: 1040, margin: "0 auto" }}>
-        {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader canSwitchStudent={tab==="consultation" && !loggedInStudent} collegeView={["consultation","lookupAdmission","admission"].includes(tab)} sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
+        {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader canSwitchStudent={tab==="consultation" && !loggedInStudent} collegeView={["consultation","lookupAdmission","admission","susiNaviBeta","admissionCases"].includes(tab)} sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
         {activeStudentSid && <div className="kd-counsel-flow no-print" style={counselFlow.wrap}>
           {!isNewUi() && <div style={counselFlow.head}><div><b>학생 상담 흐름</b><span>{activeFlowStudentName ? `${activeFlowStudentName} 학생 · ` : ""}성적 확인부터 관심대학·NAVI 분석·상담 기록까지 같은 흐름에서 이어집니다.</span></div><div className="kd-support-plan-entry-actions"><span style={counselFlow.favoriteCount}><Star size={12} fill="currentColor"/> 관심 {activeFlowFavoriteCount}</span><SupportPlanButton onClick={() => openSusiNaviWorkspace(tab === "consultation")} count={activeSupportPlanCount}/></div></div>}
           <div style={counselFlow.steps}>{counselingFlowItems.map((item,index)=><button key={item.key} type="button" onClick={()=>navigateGradeTab(item.key)} style={{...counselFlow.step,...(tab===item.key?counselFlow.stepActive:{})}}><span style={{...counselFlow.stepNumber,...(tab===item.key?counselFlow.stepNumberActive:{})}}>{index+1}</span><span style={counselFlow.stepText}><b>{item.label}</b><small>{item.sub}</small></span>{index<counselingFlowItems.length-1&&<em style={counselFlow.arrow}>›</em>}</button>)}</div>
@@ -1042,8 +1044,7 @@ function buildStudentComparisonRow(sid, studentInfo, gdb) {
   };
 }
 
-// 담임(또는 관리자)용 학급 성적: '우리 반'(분포·순위표)과 '반 비교'(학년 전체 반별 분포·평균) 두 보기.
-// 화면 모양은 아래 CLASS_GRADE_CSS 한 곳에서 관리합니다(새 UI 변수가 없으면 기본 색으로 표시).
+// 담임·관리자용 학급 성적. 교과 성적표를 먼저 보여 주고, 분포와 평균은 요약에서 펼칩니다.
 const CLASS_GRADE_CSS = `
 .cg{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;font-variant-numeric:tabular-nums}
 .cg-card{background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e3e6ec);border-radius:20px;overflow:hidden}
@@ -1416,7 +1417,7 @@ function ClassGradeBoard({ metricLabel = "전교과", rows, graded, val, avg, gr
   const x = i => pts.length < 2 ? W / 2 : PX + (i * (W - PX * 2)) / (pts.length - 1);
   const y = v => PY + ((v - yMin) / Math.max(0.01, yMax - yMin)) * (H - PY * 2);
   const line = key => pts.map((item, i) => item[key] == null ? null : `${x(i)},${y(item[key])}`).filter(Boolean).join(" ");
-  return <div className="cg-board" data-tour="cg-kpis">
+  return <div className="cg-board">
     <section className="cg-pn is-avg">
       <h4>반 평균 <span>{scale}등급제 · {metricLabel}</span></h4>
       <table className="cg-sum">
@@ -1701,7 +1702,7 @@ function SemesterChange({ trend = [], compact = false }) {
 }
 // 학기별 전교과 평균: 칸 테두리 대신 얇은 구분선으로 나열하고, 앞 학기 대비 변화를 작게 적습니다.
 // 반 비교: 반마다 등급 구간별 학생 수를 가는 막대로 쌓아 비교합니다(왼쪽일수록 상위 구간).
-function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, gradeMean, highlight = "", onPick, sortKey = "mean", onSort }) {
+function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, gradeMean, highlight = "", onPick, sortKey = "mean" }) {
   const crit = CLASS_SORTS.find(item => item.key === sortKey) || CLASS_SORTS[0];
   const bands = scale === 5
     // 색은 성적 산출 등급 색(--q1~5)과 같게: 1=빨강 … 5=파랑
@@ -1709,7 +1710,6 @@ function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, 
     : [[1, 3, "1~2등급", "var(--q1)", "var(--qt1)", ""], [3, 5, "3~4등급", "var(--q2)", "var(--qt2)", ""], [5, 7, "5~6등급", "var(--q3)", "var(--qt3)", ""], [7, 9, "7~8등급", "var(--q4)", "var(--qt4)", ""], [9, 9.01, "9등급", "var(--q5)", "var(--qt5)", ""]];
   return <div className="cg-cmp">
     <div className="cg-sec-h"><b>반별 {metricLabel} 구간 비율</b><span className="cg-legend">{bands.map(([, , label, color, , range]) => <span key={label}>{rawColors(() => <i style={{ background: color }} />)}{label}{range ? ` (${range})` : ""}</span>)}{gradeMean != null && <span>학년 평균 <b style={{ fontSize: 13, color: "var(--kdn-ink,#1f2430)" }}>{gradeMean.toFixed(2)}</b></span>}</span></div>
-    <div className="cg-sortbar"><span>순위 기준</span>{CLASS_SORTS.map(item => <button key={item.key} type="button" data-kdn-bare className={sortKey === item.key ? "is-on" : ""} onClick={() => onSort?.(item.key)}>{item.label}</button>)}</div>
     {classStats.map(stat => {
       const mine = stat.no === highlight;
       const counts = bands.map(([lo, hi]) => stat.list.filter(v => v >= lo && v < hi).length);
@@ -1724,16 +1724,17 @@ function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, 
 }
 
 const CLASS_GRADES_TOUR = [
-  { target: "cg-view", title: "반 성적 · 반 비교", body: "‘반 성적’은 한 반 학생들을, ‘반 비교’는 학년 전체 반을 나란히 봅니다." },
+  { target: "cg-view", title: "반 성적 · 반 비교 · 추이와 순위", body: "반 성적에서 학기별 등급·원점수·성취도를 보고, 반끼리 비교하거나 학생별 추이와 순위를 확인합니다." },
   { target: "cg-metric", title: "교과 조합", body: "전교과, 국수영사과 같은 교과 조합을 바꾸면 순위·분포·표가 그 기준으로 바뀝니다." },
   { target: "cg-pick", title: "과목별 · 정기시험 보기", body: "과목 하나만 골라 보거나, 학기말 성적 전이라면 ‘1차 정기시험 › 전 과목 보기’로 선생님들이 저장한 시험 점수와 참고 등급을 한 표로 볼 수 있어요." },
   { target: "cg-class", title: "반 고르기", body: "다른 반이나 전체 반으로 바꿔 볼 수 있어요. 처음에는 담임 반이 열립니다." },
-  { target: "cg-kpis", title: "한눈 요약", body: "학생 수, 반 평균과 학년 평균 차이, 상위권 인원, 직전 학기보다 오르고 내린 학생 수예요." },
+  { target: "cg-kpis", title: "요약 보기", body: "누적 평균과 분포, 학기별 추이 그래프를 펼치거나 접을 수 있습니다." },
 ];
 export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = "", isAdmin = false, onOpenStudent, examWorkspaces = null, preset = "", presetNonce = 0 }) {
   const [tourToken, setTourToken] = useState(0);
   const mobileList = useIsMobile() && isNewUi();
-  const [semesterBreakdown,setSemesterBreakdown] = useState(false);
+  const [semesterBreakdown, setSemesterBreakdown] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const classes = useMemo(() => Array.from(new Set(Object.values(roster || {}).map(info => String(info?.class || "")).filter(Boolean))).sort((a, b) => Number(a) - Number(b)), [roster]);
   const [pickedClass, setPickedClass] = useState(String(homeroomClass || ""));
   const [view, setView] = useState("class");
@@ -1947,20 +1948,35 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
   }, []);
   if (!classNo && !isAdmin) return <EmptyBox text="담당 학급이 지정되어 있지 않습니다. 관리자에게 담임 학급 등록을 요청해주세요." />;
   const hasSemesterStats = sortedStats.some(stat => stat.n > 0);
-  const canMatrix = getUiMode() === "light-new" && view==="class" && metric==="overall" && rosterRows.some(r=>r.latestKey);
-  const matrix = canMatrix && !semesterBreakdown;
-  return <div className="cg" ref={cgRootRef}>
+  // 학기 자료가 있으면 테마에 관계없이 같은 보기로 시작합니다. 등급이 없는 과목도 원점수·성취도를 표시합니다.
+  const canMatrix = isNewUi() && rosterRows.some(r => r.semesterSubjects?.some(items => items?.length));
+  const matrix = canMatrix && view === "class" && metric === "overall" && !semesterBreakdown;
+  const activeTab = view === "class" && canMatrix && !matrix && !isExam && !isSubject ? "trend" : view;
+  const selectView = tab => {
+    setView(tab === "compare" ? "compare" : "class");
+    setSemesterBreakdown(tab === "trend");
+    if ((tab === "class" && canMatrix) || (tab === "trend" && (isSubject || isExam))) setMetric("overall");
+    setShowSummary(false);
+  };
+  const filters = <div className="cg-criteria">
+    <div className="cg-seg cg-metric" role="group" aria-label="교과 조합" data-tour="cg-metric">{CLASS_METRICS.map(([key, label]) => <button key={key} type="button" aria-pressed={metric === key} className={metric === key ? "is-on" : ""} onClick={() => setMetric(key)}>{label}</button>)}</div>
+    {(subjectOptions.length > 0 || (view === "class" && examSubjects.length > 0)) && <select data-tour="cg-pick" className={`cg-subject-pick${isSubject || isExam ? " is-on" : ""}`} value={isSubject || isExam ? metric : ""} onChange={event => setMetric(event.target.value || "overall")} aria-label="개별 과목"><option value="">과목별 보기…</option>{SEMESTER_KEYS.map(key => { const list = subjectOptions.filter(item => [...item.keys][0] === key); if (!list.length) return null; const [y, t] = key.split("-"); return <optgroup key={key} label={`${y}학년 ${t}학기`}>{list.map(item => <option key={item.name} value={`${SUBJECT_METRIC}${item.name}`}>{item.name}</option>)}</optgroup>; })}{view === "class" && Array.from(new Set(examSubjects.map(item => item.key))).map(key => { const list = examSubjects.filter(item => item.key === key); return <optgroup key={key} label={`${currentGrade}학년 ${list[0].semester}학기 · ${list[0].title} 정기시험`}>{list.length > 1 && <option value={`${EXAM_METRIC}ALL|${key}`}>전 과목 보기 ({list.length}과목)</option>}{list.map(item => <option key={item.id} value={`${EXAM_METRIC}${item.id}`}>{item.subject} · {item.title}</option>)}</optgroup>; })}</select>}
+  </div>;
+  return <div className="cg cg-desk" ref={cgRootRef}>
     <style>{CLASS_GRADE_CSS}</style>
     <TourGuide id="classGrades" startToken={tourToken} steps={CLASS_GRADES_TOUR} />
     <section className="cg-card">
       <div className="cg-hero">
         <div><h3 title="숫자가 낮을수록 상위"><UsersRound size={21} />{currentGrade}학년 {view === "compare" ? "반별 비교" : `${allClasses ? "전체 반" : `${classNo}반`} 성적`}</h3></div>
         <div className="cg-hero-tools">
-          <div className="cg-seg" role="tablist" aria-label="학급 성적 보기" data-tour="cg-view"><button type="button" role="tab" aria-selected={view === "class"} className={view === "class" ? "is-on" : ""} onClick={() => setView("class")}>{isAdmin ? "반 성적" : "우리 반"}</button><button type="button" role="tab" aria-selected={view === "compare"} className={view === "compare" ? "is-on" : ""} onClick={() => setView("compare")}>반 비교</button></div>
-          {canMatrix && <button type="button" className="cg-ghost no-print" onClick={()=>setSemesterBreakdown(v=>!v)}>{matrix?"추이·순위":"교과 성적"}</button>}
-          <div className="cg-seg cg-metric" role="group" aria-label="교과 조합" data-tour="cg-metric">{CLASS_METRICS.map(([key, label]) => <button key={key} type="button" aria-pressed={metric === key} className={metric === key ? "is-on" : ""} onClick={() => setMetric(key)}>{label}</button>)}</div>
-          {(subjectOptions.length > 0 || (view === "class" && examSubjects.length > 0)) && <select data-tour="cg-pick" className={`cg-subject-pick${isSubject || isExam ? " is-on" : ""}`} value={isSubject || isExam ? metric : ""} onChange={event => setMetric(event.target.value || "overall")} aria-label="개별 과목"><option value="">과목별 보기…</option>{SEMESTER_KEYS.map(key => { const list = subjectOptions.filter(item => [...item.keys][0] === key); if (!list.length) return null; const [y, t] = key.split("-"); return <optgroup key={key} label={`${y}학년 ${t}학기`}>{list.map(item => <option key={item.name} value={`${SUBJECT_METRIC}${item.name}`}>{item.name}</option>)}</optgroup>; })}{view === "class" && Array.from(new Set(examSubjects.map(item => item.key))).map(key => { const list = examSubjects.filter(item => item.key === key); return <optgroup key={key} label={`${currentGrade}학년 ${list[0].semester}학기 · ${list[0].title} 정기시험`}>{list.length > 1 && <option value={`${EXAM_METRIC}ALL|${key}`}>전 과목 보기 ({list.length}과목)</option>}{list.map(item => <option key={item.id} value={`${EXAM_METRIC}${item.id}`}>{item.subject} · {item.title}</option>)}</optgroup>; })}</select>}
+          <div className="cg-seg" role="tablist" aria-label="학급 성적 보기" data-tour="cg-view">
+            {[["class", isAdmin ? "반 성적" : "우리 반"], ["compare", "반 비교"], ...(canMatrix ? [["trend", "추이·순위"]] : [])].map(([key, label]) =>
+              <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={activeTab === key ? "is-on" : ""} onClick={() => selectView(key)}>{label}</button>)}
+          </div>
           {isAdmin && view === "class" && <select data-tour="cg-class" value={classNo} onChange={event => setPickedClass(event.target.value)} aria-label="반 선택"><option value="all">전체 반</option>{classes.map(value => <option key={value} value={value}>{value}반</option>)}</select>}
+          {!isExam && (view === "class" ? rows.length > 0 : hasSemesterStats) &&
+            <button type="button" className="cg-ghost cg-summary-toggle no-print" data-kdn-bare data-tour="cg-kpis" aria-expanded={showSummary}
+              onClick={() => setShowSummary(v => !v)}><BarChart3 size={16} />{showSummary ? "요약 접기" : "요약 보기"}</button>}
           <TourButton onClick={() => setTourToken(Date.now())} />
           <XlsxButton className="cg-ghost no-print" getRoot={() => cgRootRef.current} fileName={() => `${currentGrade}학년_${view === "compare" ? "반비교" : allClasses ? "전체반" : `${classNo}반`}_${metricLabel}_${new Date().toISOString().slice(0, 10)}`} />
           {view === "class" && <button type="button" className="cg-ghost no-print" data-kdn-bare title={matrix ? "선택 학기와 성적 항목으로 전체 학생 인쇄" : undefined} onClick={() => {
@@ -1974,16 +1990,23 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
           }} disabled={!rows.length}><Printer size={15} />인쇄·PDF</button>}
         </div>
       </div>
+      {!matrix && <div className="cg-tools-row">
+        {filters}
+        {view === "compare" && hasSemesterStats && <div className="cg-sortbar">
+          <span>순위 기준</span>
+          {CLASS_SORTS.map(item => <button key={item.key} type="button" data-kdn-bare className={cmpSort === item.key ? "is-on" : ""} aria-pressed={cmpSort === item.key} onClick={() => setCmpSort(item.key)}>{item.label}</button>)}
+        </div>}
+      </div>}
       {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="head" />}
       {view === "class" && isExam && examPick && <ClassExamStudents exam={examPick} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="head" />}
-      {matrix && <ClassTermMatrix key={currentGrade+"-"+classNo} rows={rosterRows} scale={scale} onOpenStudent={onOpenStudent}/>}
-      {view === "class" && !isExam && !matrix && <>
+      {view === "class" && !isExam && showSummary && rows.length > 0 && <>
         <ClassGradeBoard metricLabel={metricLabel} rows={rows} graded={graded} val={val} avg={avg} gradeMean={gradeMean} scale={scale} up={up} down={down} bins={bins} counts={counts} labels={integerGrades ? bins.map((_, i) => `${i + 1}등급`) : null} trend={semTrend} />
         {achievementInfo && <div className="cg-hist-split is-one"><ClassGradeHistogram metricLabel={metricLabel} bins={achievementInfo.letters.map((_, i) => [i, i + 1])} counts={achievementInfo.counts} total={achievementInfo.total} scale={5} avg={null}
           labels={achievementInfo.letters} title={`${metricLabel} 성취도 분포`} note={`${SEMESTER_LABELS[achievementInfo.lastKey] || achievementInfo.lastKey} 기준${achievementInfo.other ? ` · 그 외(P 등) ${achievementInfo.other}명` : ""}`} /></div>}
       </>}
+      {matrix && <ClassTermMatrix key={currentGrade+"-"+classNo} rows={rosterRows} scale={scale} onOpenStudent={onOpenStudent} filters={filters}/>}
       {view === "compare" && !hasSemesterStats && <div className="cg-foot">아직 올라온 학기 성적이 없어요. 아래 과목별 반 비교에서 선생님 ZONE에 저장한 정기시험을 볼 수 있어요.</div>}
-      {view === "compare" && hasSemesterStats && <ClassBandCompare metricLabel={metricLabel} classStats={sortedStats} sortKey={cmpSort} onSort={setCmpSort} scale={scale} gradeMean={gradeMean} highlight={String(homeroomClass || (isAdmin ? "" : classNo))} onPick={isAdmin ? no => { setPickedClass(no); setView("class"); } : null} />}
+      {view === "compare" && hasSemesterStats && showSummary && <ClassBandCompare metricLabel={metricLabel} classStats={sortedStats} sortKey={cmpSort} scale={scale} gradeMean={gradeMean} highlight={String(homeroomClass || (isAdmin ? "" : classNo))} onPick={isAdmin ? no => { setPickedClass(no); selectView("class"); } : null} />}
     </section>
     {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="table" />}
     {view === "class" && isExam && examPick && <ClassExamStudents exam={examPick} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="table" />}
@@ -3384,7 +3407,7 @@ function printTermMatrix(source, title) {
 }
 
 // 화면에는 한 페이지씩 보여 주되 인쇄·엑셀 내보내기는 선택 학기 전체 학생을 포함한다.
-function ClassTermMatrix({ rows, onOpenStudent, scale }) {
+function ClassTermMatrix({ rows, onOpenStudent, scale, filters }) {
   const terms = SEMESTER_KEYS.filter((_,i)=>rows.some(r=>r.semesterSubjects?.[i]?.length));
   const [term,setTerm] = useState("");
   const [mode,setMode] = useState("석차등급");
@@ -3397,10 +3420,11 @@ function ClassTermMatrix({ rows, onOpenStudent, scale }) {
   const shown = Math.min(page,pages-1);
   return <div className="v7-matrix" data-scale={scale}>
     <div className="v7-between">
+      {filters}
       <select aria-label="성적 학기" value={active} onChange={e=>{setTerm(e.target.value);setPage(0)}}>
         {terms.map(t=><option key={t} value={t}>{SEMESTER_LABELS[t]}</option>)}
       </select>
-      <div className="v7-seg">{["석차등급","원점수","성취도"].map(m=><button key={m} type="button" aria-pressed={m===mode} onClick={()=>setMode(m)}>{m}</button>)}</div>
+      <div className="v7-seg" role="group" aria-label="표시 성적">{["석차등급","원점수","성취도"].map(m=><button key={m} type="button" aria-pressed={m===mode} onClick={()=>setMode(m)}>{m}</button>)}</div>
       {mode==="석차등급" && <div className="v7-legend">{Array.from({length:scale},(_,i)=><b key={i} data-score={i+1}>{i+1}등급</b>)}</div>}
     </div>
     <div className="v7-scroll"><table className="v7-grid" style={{"--subject-count":subjects.length}} aria-label={SEMESTER_LABELS[active]+" "+mode}>
@@ -7420,7 +7444,7 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
     return true;
   };
 
-  if (getUiMode() === "light-new") return <StudentAccountDesk
+  if (isNewUi()) return <StudentAccountDesk
     key={scopeKey} scopeKey={scopeKey} students={active} guard={staffGuard} roster={roster} busy={busy}
     onSave={savePlacement} onReset={resetPw} onTemplate={downloadStudentAccountTemplate}
     onUpload={handleExcel} showToast={showToast}
@@ -7518,7 +7542,8 @@ function StudentPlacementRow({ student, rosterInfo, onSave, onResetPw }) {
 /* ============================================================
    관리자: 원본 성적 데이터 업로드 (학기별 성적표 / 모의고사 / 대입전형표)
    ============================================================ */
-export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, currentGrade = "2", initialTab = "bulk" }) {
+export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, currentGrade = "2", currentSemester, initialTab = "bulk" }) {
+  const scope = `${currentGrade}-${currentSemester === "sem1" ? 1 : 2}`;
   const [subtab, setSubtab] = useState(initialTab);
   const admissionTabs = [["admission","전형표"],["minimumCatalog","수능최저 자료 연결"],["admissionPdf","모집요강·반영표"],["admissionCases","대입 사례"]];
   const inAdmissions = admissionTabs.some(([key]) => key === subtab);
@@ -7531,7 +7556,7 @@ export function AdminGradesUpload({ gdb, persistGrades, showToast, roster = {}, 
       {inAdmissions && <nav aria-label="대입 자료 구분">{admissionTabs.map(tab)}</nav>}
       {subtab === "bulk" && <BulkUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} currentGrade={currentGrade}
         links={admissionTabs.map(tab)} />}
-      {subtab === "semester" && <SemesterUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} />}
+      {subtab === "semester" && <SemesterUpload key={scope} scope={scope} gdb={gdb} persistGrades={persistGrades} showToast={showToast} />}
       {subtab === "mock" && <MockUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} />}
       {subtab === "admission" && <AdmissionUpload gdb={gdb} persistGrades={persistGrades} showToast={showToast} currentGrade={currentGrade} />}
       {subtab === "minimumCatalog" && <MinimumCatalogAdmin gdb={gdb} persistGrades={persistGrades} showToast={showToast} />}
@@ -8366,14 +8391,24 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
   );
 }
 
-function SemesterUpload({ gdb, persistGrades, showToast }) {
-  const [semKey, setSemKey] = useState("2-1");
-  const [entryYear, setEntryYear] = useState(entryYearForGrade(gdb.cohortSettings, 2));
+function SemesterUpload({ scope, gdb, persistGrades, showToast }) {
+  // 상단 학년·학기가 바뀌면 key도 바뀐다. 이전 범위의 파일 미리보기를 새 학기에 적용하지 않는다.
+  const scopeYear = entryYearForGrade(gdb.cohortSettings, scope[0]);
+  const [semKey, setSemKey] = useState(scope);
+  const [entryYear, setEntryYear] = useState(scopeYear);
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [fileWarning, setFileWarning] = useState(null);
   const [preview, setPreview] = useState(null); // { students, count, merge, classes, note }
   const [applying, setApplying] = useState(false);
+  const target = `${entryYear}년 입학생 · ${SEMESTER_LABELS[semKey]}`;
+  const differentScope = scope !== semKey || scopeYear !== entryYear;
+  const adjusted = preview && preview.selected !== target;
+  const warning = differentScope || adjusted ? [
+    differentScope && `관리자 화면은 ${scopeYear}년 입학생 · ${SEMESTER_LABELS[scope]}입니다.`,
+    adjusted && `파일 선택 당시 대상은 ${preview.selected}입니다.`,
+    `반영 대상은 ${target}입니다.`,
+  ].filter(Boolean).join(" ") : "";
 
   // 'N-N 성적' 시트 1개, 또는 NEIS 반별 일람표(101·102 …) 여러 개
   const handleFile = async (fileList) => {
@@ -8444,9 +8479,9 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
       const plan = gradeUploadPlan(gdb,{unmarked, semesterData:{
         [cohortDataKey(targetYear,targetKey)]:{students:finalStudents,entryYear:targetYear,updatedAt:new Date().toISOString()},
       }});
-      setPreview({ plan, students, count, merge, savedCount:Object.keys(finalStudents).length,
+      setPreview({ plan, selected:target, students, count, merge, savedCount:Object.keys(finalStudents).length,
         classes: Array.from(reportClasses).sort((a, b) => a - b), note: note.trim() });
-      showToast(`${count}명분을 인식했습니다. 아래에서 확인 후 "반영하기"를 눌러주세요.`, "success");
+      showToast(`${count}명분을 인식했습니다. 아래에서 반영 대상을 확인해 주세요.`, "success");
     } catch (e) {
       if (e.studentId) setFileWarning(e);
       showToast(`파일 오류: ${e.message}`, "error");
@@ -8460,7 +8495,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
     setApplying(true);
     try { assertGradeTarget({ students: preview.students, entryYear, key: semKey, workYear: WORK_YEAR }); }
     catch (error) { setApplying(false); showToast(error.message, "error"); return; }
-    const ok = await applyGradeUpload(preview.plan, gdb, persistGrades, showToast);
+    const ok = await applyGradeUpload(preview.plan, gdb, persistGrades, showToast, warning);
     if (ok) { showToast(`저장했습니다. (${entryYear}년 입학생 · ${SEMESTER_LABELS[semKey]} ${preview.savedCount}명)`, "success"); setPreview(null); }
     setApplying(false);
   };
@@ -8477,7 +8512,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
     const scoped = gdb.semesterData?.[cohortDataKey(year, k)];
     const legacy = !scoped && WORK_YEAR === FIRST_YEAR ? legacyFor(gdb.semesterData, year, k) : null;
     const record = scoped || legacy;
-    if (!record) return <span style={{ color: "#b8b2a6" }}>-</span>;
+    if (!record) return <span aria-label="미등록">—</span>;
     const n = Object.keys(record.students || {}).length;
     const classes = new Set(Object.values(record.students || {}).map(st => st?.class).filter(value => value != null && value !== "")).size;
     return <span title={`${record.updatedAt ? new Date(record.updatedAt).toLocaleDateString("ko-KR") : ""}${legacy ? " · 입학연도 구분 전 방식으로 저장된 자료" : ""}`} style={{ color: "#3d5c3a", fontWeight: 700 }}>
@@ -8487,18 +8522,27 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
   };
 
   return (
-    <div>
-      <div style={{ ...card, display: "flex", flexDirection: "column", alignItems: "center", border: `1.5px dashed #e6e1d3` }}>
-        <FileSpreadsheet size={22} color="#8a8578" />
-        <div style={{ fontWeight: 700, marginTop: 8 }}>학기별 성적표 업로드</div>
-        <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setFileWarning(null); setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
-        <div style={{ fontSize: 12, color: "#8a8578", margin: "6px 0 12px", textAlign: "center" }}>성적 통합 양식(한 행에 한 과목), 기존 "N-N 성적" 시트(A~E: 학번,학년,학급,번호,이름 / F열부터 과목당 6칸) 또는 NEIS '전과목 성적 일람표' 반별 파일(101~110)을 올려주세요.<br />일람표는 여러 개를 한꺼번에 골라도 되고, 반별로 나눠 올려도 이미 저장된 다른 반은 그대로 둡니다.</div>
-        <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
-          {SEMESTER_KEYS.map(k => <button key={k} disabled={busy || applying} onClick={() => { setFileWarning(null); setPreview(null); setSemKey(k); }} style={{ ...btn.chip, ...(semKey === k ? btn.chipActive : {}) }}>{SEMESTER_LABELS[k]}</button>)}
+    <div className="semester-import">
+      <section className="semester-target" aria-label="학기별 성적표 업로드">
+        <header><h3><FileSpreadsheet size={19} />학기별 성적표</h3>
+          <CohortSelector disabled={busy || applying} value={entryYear} onChange={year => { setFileWarning(null); setPreview(null); setEntryYear(year); }} cohortSettings={gdb.cohortSettings} />
+        </header>
+        <div className="semester-actions">
+          <div role="group" aria-label="성적 반영 학기">
+            {SEMESTER_KEYS.map(k => <button key={k} type="button" data-kdn-bare disabled={busy || applying} aria-pressed={semKey === k}
+              onClick={() => { if (k !== semKey) { setFileWarning(null); setPreview(null); setSemKey(k); } }}>{SEMESTER_LABELS[k]}</button>)}
+          </div>
+          <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => e.target.files?.length && handleFile(e.target.files)} />
+          <button type="button" data-kdn-bare className="semester-pick" onClick={() => fileRef.current.click()} disabled={busy || applying}>
+            {busy ? <Loader2 size={16} className="spin" /> : <Upload size={16} />} {SEMESTER_LABELS[semKey]} 파일 선택
+          </button>
         </div>
-        <input ref={fileRef} type="file" accept=".xlsx,.xls" multiple style={{ display: "none" }} onChange={e => e.target.files?.length && handleFile(e.target.files)} />
-        <button style={btn.primary} onClick={() => fileRef.current.click()} disabled={busy || applying}>{busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {SEMESTER_LABELS[semKey]} 파일 선택 (여러 개 가능)</button>
-      </div>
+        {warning && <p role="alert"><CircleAlert size={16}/>{warning}</p>}
+        <details><summary>엑셀 양식과 여러 반 업로드 방법</summary>
+          성적 통합 양식(한 행에 한 과목), 기존 ‘N-N 성적’ 시트(A~E열 학번·학년·학급·번호·이름, F열부터 과목당 6칸), 나이스 전과목 성적 일람표를 받습니다.<br/>
+          반별 일람표는 여러 개를 함께 선택할 수 있습니다. 나눠 올려도 다른 반의 기존 성적은 유지됩니다.
+        </details>
+      </section>
       <GradeFileWarning error={fileWarning}/>
       {preview && (
         <div style={card}>
@@ -8507,21 +8551,21 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
           {preview.note && <div style={{ fontSize: 12, color: "#a16207", marginBottom: 6 }}>{preview.note}</div>}
           <GradeReplacementNotice plan={preview.plan} />
           <div style={{ display: "flex", gap: 8 }}>
-            <button style={btn.primary} onClick={apply} disabled={applying}>{applying ? <Loader2 size={14} className="spin" /> : <Save size={14} />} 반영하기</button>
+            <button style={btn.primary} onClick={apply} disabled={applying}>{applying ? <Loader2 size={14} className="spin" /> : <Save size={14} />} {SEMESTER_LABELS[semKey]} 반영하기</button>
             <button style={btn.secondary} onClick={() => setPreview(null)} disabled={applying}>취소</button>
           </div>
         </div>
       )}
-      <div style={{ ...card, overflowX: "auto" }}>
-        <div style={{ fontWeight: 700, marginBottom: 8 }}>현재 업로드 현황 <small style={{ fontWeight: 600, color: "#8a8578" }}>입학연도(현재 학년)별 · (이전) = 입학연도 구분 전에 올린 자료</small></div>
-        <table className="kd-work-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-          <thead><tr><th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #e6e1d3" }}>입학생</th>{SEMESTER_KEYS.map(k => <th key={k} style={{ padding: "6px 8px", borderBottom: "1px solid #e6e1d3", whiteSpace: "nowrap" }}>{SEMESTER_LABELS[k]}</th>)}</tr></thead>
-          <tbody>{cohorts.map(item => <tr key={item.entryYear} style={item.entryYear === entryYear ? { background: "#fff7ed" } : undefined}>
-            <td style={{ padding: "6px 8px", borderBottom: "1px solid #f0eee6", whiteSpace: "nowrap", fontWeight: 700 }}>{item.entryYear}년 입학 <small style={{ color: "#8a8578" }}>· 현재 {item.currentGrade}학년</small></td>
-            {SEMESTER_KEYS.map(k => <td key={k} style={{ padding: "6px 8px", borderBottom: "1px solid #f0eee6", textAlign: "center", whiteSpace: "nowrap" }}>{statusCell(item.entryYear, k)}</td>)}
+      <section className="semester-status" aria-label="현재 업로드 현황">
+        <h3>현재 업로드 현황 <small>‘이전’은 입학연도 구분 전에 올린 자료입니다.</small></h3>
+        <table className="kd-work-table" aria-label="입학연도별 학기 성적 등록 현황">
+          <thead><tr><th scope="col">입학생</th>{SEMESTER_KEYS.map(k => <th key={k} scope="col" data-active={k === semKey}>{SEMESTER_LABELS[k]}</th>)}</tr></thead>
+          <tbody>{cohorts.map(item => <tr key={item.entryYear}>
+            <th scope="row" data-active={item.entryYear === entryYear}>{item.entryYear}년 입학 <small>· 현재 {item.currentGrade}학년</small></th>
+            {SEMESTER_KEYS.map(k => <td key={k} aria-current={item.entryYear === entryYear && k === semKey}>{statusCell(item.entryYear, k)}</td>)}
           </tr>)}</tbody>
         </table>
-      </div>
+      </section>
     </div>
   );
 }

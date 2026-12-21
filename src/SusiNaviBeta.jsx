@@ -2564,8 +2564,7 @@ export default function SusiNaviBetaView({
   const [favoriteOnly, setFavoriteOnly] = useState(Boolean(restoredViewState?.favoriteOnly));
   const [searchStep, setSearchStep] = useState(1);
   const [manualGrade9, setManualGrade9] = useState("");
-  const lightCollege = useLightCollege();
-  const [viewTab, setViewTab] = useState(["search", "results", "connection", "workspace"].includes(restoredViewState?.viewTab) ? restoredViewState.viewTab : lightCollege ? "results" : "search");
+  const [viewTab, setViewTab] = useState(["search", "results", "connection", "workspace"].includes(restoredViewState?.viewTab) ? restoredViewState.viewTab : isNewUi() ? "results" : "search");
   const [connectionFocus, setConnectionFocus] = useState(restoredViewState?.connectionFocus || null);
   const [page, setPage] = useState(Math.max(1, Number(restoredViewState?.page || 1)));
   // 3순위(모평 선택·시뮬레이션): 최저 판정에 사용할 모의고사 회차를 학생이 직접 고를 수 있게 합니다.
@@ -3160,6 +3159,7 @@ export default function SusiNaviBetaView({
     minimumFilters.length ? `수능최저: ${minimumFilters.join(" · ")}` : "",
     favoriteOnly ? "즐겨찾기만" : "",
   ].filter(Boolean);
+  const appliedConditions = [...activeFilterLabels, ...supportFilters].join(" · ");
   const supportFilterDisabled = (admissionFilters.length === 1 && admissionFilters[0] === "정시") || conversion?.value == null;
 
   useEffect(() => {
@@ -3173,16 +3173,16 @@ export default function SusiNaviBetaView({
   if (loading || dataLoadError) return <LoadState title="수시 NAVI" error={!loading && dataLoadError} onRetry={()=>setDataReload(value=>value+1)}/>;
 
   return (
-    <section style={ui.root} aria-busy={viewPending}>
+    <section className="nv-main" style={ui.root} aria-busy={viewPending}>
       <style>{betaCss}</style>
       {/* 2번 요청: 왼쪽 소개 글이 자기 내용만큼만 폭을 차지하고 늘어나지 않아서, space-between이
           가운데에 큰 빈 공간을 만들고 있었습니다. 왼쪽 블록에 flex:1을 줘서 남는 폭을 항상 채우게
           하고, 오른쪽 버튼·통계 묶음은 줄바꿈 없이 한 덩어리로 붙어 다니게 고정합니다. */}
       <div className="susi-beta-hero" style={ui.hero}>
         <div style={ui.heroIntro}><div style={ui.heroEyebrow}><Sparkles size={14} /> 경기도교육청 교사용 자료 기반 · 독립 시험 운영</div><h2 style={ui.heroTitle}>2027 수시NAVI <span>Beta</span></h2><p style={ui.heroText}>경기도교육청 통합 자료를 기반으로 대학·모집단위, 전년도 입시결과와 NAVI 통합 사례를 조회합니다.</p></div>
-        <div className="kd-support-plan-entry-actions" style={ui.heroActions}><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={workspaceLoadError ? null : supportPlan.length}/>{data && <div style={ui.heroStats}><b>{data.stats?.universities?.toLocaleString()}개 대학</b><span>{data.stats?.records?.toLocaleString()}개 모집단위</span><small>자료 기준 {data.source?.sourceDate || "확인 필요"}</small></div>}</div>
+        <div className="kd-support-plan-entry-actions" style={ui.heroActions}><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={workspaceLoadError ? null : supportPlan.length}/>{data && <div style={ui.heroStats}><b>{(data.stats?.universities ?? detailUniversities.length).toLocaleString()}개 대학</b><span>{(data.stats?.records ?? enriched.length).toLocaleString()}개 모집단위</span><small>자료 기준 {data.source?.sourceDate || "확인 필요"}</small></div>}</div>
       </div>
-      <CollegeFold short="시험 운영 안내" label="시험 운영 · 2027 모집단위와 2026 입시결과를 연결한 참고자료입니다.">
+      <CollegeFold graphite={isNewUi()} short="시험 운영 안내" label="시험 운영 · 2027 모집단위와 2026 입시결과를 연결한 참고자료입니다.">
       <div className="susi-beta-beta-notice" style={ui.betaNotice}><AlertTriangle size={15} /><div><b>시험 운영 기능입니다.</b><span>2027 모집단위와 2026 입시결과를 연결한 참고자료입니다.<br/>2024–2026 광덕고 대입 결과 탭과는 별도의 데이터베이스이며, 광덕고 사례에는 영향을 주지 않습니다.</span>{data && !data.caseStats?.length && <strong>NAVI 통합 사례 분포·2028 변화 자료를 사용하려면 관리자에서 최신 원본 파일을 다시 분석·반영해주세요.</strong>}</div></div>
       </CollegeFold>
       {recommendationDisplayStatus === "loading" && <div style={ui.optionalLoadNotice}><Loader2 className="spin" size={13}/>대학별 권장과목은 백그라운드에서 추가 연결 중입니다. 대학 검색과 최저 판정은 바로 사용할 수 있습니다.</div>}
@@ -3397,7 +3397,7 @@ export default function SusiNaviBetaView({
         </div>}
 
         {viewTab === "results" && <div className="susi-beta-tab-panel ln-navi-results" style={ui.tabPanel}>
-          <CollegeFold short={`기준 · 환산 ${conversion?.value == null ? "미설정" : Number(conversion.value).toFixed(2)}`} label={`기준·출처 · 환산 ${conversion?.value == null ? "미설정" : Number(conversion.value).toFixed(2)}`}>
+          <CollegeFold graphite={isNewUi()} short={`기준 · 환산 ${conversion?.value == null ? "미설정" : Number(conversion.value).toFixed(2)}`} label={`기준·출처 · 환산 ${conversion?.value == null ? "미설정" : Number(conversion.value).toFixed(2)}`}>
           <div className="susi-beta-result-context" style={ui.resultContextGuide}>
             <div style={ui.resultContextMain}>
               <div className="susi-beta-result-headline" style={ui.resultHeadlineRow}>
@@ -3428,7 +3428,7 @@ export default function SusiNaviBetaView({
           </details>
           </CollegeFold>
           <div className="kdn-navi-toolbar" style={isNewUi() ? undefined : { display: "contents" }}>
-          <CollegeFold short={`필터·정렬 ${activeFilterLabels.length+supportFilters.length} · ${cutoffBasis}%`} label={`필터·정렬 · ${activeFilterLabels.length+supportFilters.length}개 조건`}>
+          <CollegeFold graphite={isNewUi()} short={`필터·정렬 ${activeFilterLabels.length+supportFilters.length} · ${cutoffBasis}%`} label={`필터·정렬 · ${activeFilterLabels.length+supportFilters.length}개 조건`}>
           <div className="susi-beta-result-controls" style={ui.resultControlPanel}>
             <div style={ui.resultControlHeading}><b>결과 필터·정렬</b><span>이 화면에서도 조건을 바로 조정할 수 있습니다. 복수 선택 필터는 같은 항목 안에서 OR로 적용됩니다.</span></div>
             <div style={ui.resultControlGrid}>
@@ -3472,15 +3472,19 @@ export default function SusiNaviBetaView({
             }}><option value="">전체 대학</option>{detailUniversities.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
           </div>
           </div>
+          {isNewUi() && appliedConditions && <div className="nv-active-conditions no-print">
+            <b>적용 조건</b><span title={appliedConditions}>{appliedConditions}</span>
+            <button type="button" data-kdn-bare onClick={clearResultFilters}>필터 전체 해제</button>
+          </div>}
           {connectionFocus?.department && !connectionFocusDepartmentMatched && <div style={ui.focusFallbackNotice}><AlertTriangle size={14}/><span>연결된 학과명 <b>{connectionFocus.department}</b>과 2027 모집단위명이 정확히 일치하지 않아, <strong>{connectionFocus.university} 대학 전체 모집단위</strong>를 표시합니다. 아래 목록에서 해당 학과를 다시 선택할 수 있습니다.</span></div>}
           <div style={ui.resultList}>
             {isNewUi() && <div className="kdn-view-switch" role="group" aria-label="결과 보기 방식">
               <span>보기</span>
               {[["list", "표"], ["grid", "카드"], ["card", "상세 카드"], ["map", "분포 지도"]].map(([value, label]) => <button key={value} type="button" data-kdn-bare aria-pressed={resultLayout === value} className={resultLayout === value ? "is-on" : ""} onClick={() => chooseLayout(value)}>{label}</button>)}
-              {lightCollege && <div className="nv-cut-choice" role="group" aria-label="지원 판정 기준">
+              <div className="nv-cut-choice" role="group" aria-label="지원 판정 기준">
                 <span>판정 기준</span>
                 {["50", "70"].map(key => <button key={key} type="button" data-kdn-bare aria-pressed={cutoffBasis === key} onClick={() => setCutoffBasis(key)}>{key}% 컷</button>)}
-              </div>}
+              </div>
             </div>}
             {isNewUi() && resultLayout === "card" && cardReturn && <div className="kdn-card-return" role="navigation" aria-label="이전 보기로 돌아가기">
               <button type="button" data-kdn-bare onClick={() => returnFromCard()}>‹ {cardReturn.layout === "grid" ? "카드" : cardReturn.layout === "map" ? "분포 지도" : "표"}로 돌아가기</button>
