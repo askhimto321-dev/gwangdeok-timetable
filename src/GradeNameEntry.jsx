@@ -31,7 +31,7 @@ export function GradeNameEntry({ subject, ids, initialId, onApply, onClose }) {
       <header><strong>이름 입력</strong>
         <button type="button" data-kdn-bare aria-label="닫기" onClick={onClose}><X size={18} aria-hidden="true"/></button>
       </header>
-      <p>{subject} 성적표에만 적용됩니다.</p>
+      <p>{subject}에 입력한 이름은 이번 학년도 다른 과목에서도 같은 학번의 이름이 비어 있을 때 표시됩니다. 원본 명단은 바뀌지 않습니다.</p>
       <div className="tg-name-fields">
         <label>학번
           {initialId || ids.length < 2 || !available ? <output>{sid}</output> :

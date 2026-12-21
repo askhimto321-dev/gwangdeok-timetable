@@ -186,8 +186,12 @@
             & .so-stick i[data-choice] {background:var(--gw-green)}
             & [role=group] button[aria-pressed=true] {background:var(--gw-blue)!important}
           }
-          & .so-ach {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
-          & .so-ach strong {grid-column:1/-1}
+          & .so-ach {
+            order:0;display:flex;flex-wrap:wrap;gap:6px 3px;
+            & strong {flex-basis:100%}
+            & div {flex:1 0 auto;flex-direction:column;gap:0;line-height:1.35}
+            & span {width:85%;height:4px;margin-top:4px;flex:none}
+          }
           @media (max-height:820px) {
             padding-block:10px;gap:8px;
             & .so-stat .so-key {padding-block:0 4px}

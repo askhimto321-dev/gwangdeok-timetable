@@ -107,7 +107,6 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
   const digits = combined ? 2 : 1;
   const nine = grades.length > 5;
   const FoldIcon = folded ? PanelRightOpen : PanelRightClose;
-  const peak = Math.max(1, ...(achievements || []).map(item => item.count));
   const metrics = [["중앙값", median], ["표준편차", sd, 1], ["최저점", stats.min], ["최고점", stats.max]];
   return <aside className="tg-summary" data-nine={nine || undefined} data-folded={folded || undefined} aria-label="결과 요약">
     {achievementWarn && <div className="tg-cut-warn" role="alert"><CircleAlert size={14} aria-hidden="true"/>{achievementWarn}</div>}
@@ -147,11 +146,16 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
           </div>)}
         </div>}
       </section>
-      {total > 0 && <Distribution {...{ rows, combined, maxScore, average: stats.average, digits, gradeFilter }}/>}
-      {achievements && <section className="so-ach">
-        <strong>성취도 <small>{achievementLabel}</small></strong>
-        {achievements.map(item => <div key={item.label}><b>{item.label}</b><span><i style={{ width: `${item.count / peak * 100}%` }}/></span>{item.count}명</div>)}
+      {achievements && <section className="so-ach" aria-label="성취도 분포">
+        <strong>성취도 <small>{achievementLabel}</small>{achievements.total > 0 && <small>전체 {achievements.total}명</small>}</strong>
+        {achievements.total ? achievements.items.map(({ label, count, percent }) =>
+          <div key={label} data-fail={label === "미도달" && count > 0 || undefined}>
+            <b>{label}</b><em>{percent}</em>{count}명
+            <span aria-hidden="true"><i style={{ width: percent }}/></span>
+          </div>
+        ) : <p>{total ? "성취도 기준을 입력해 주세요." : "산출된 성취도가 없습니다."}</p>}
       </section>}
+      {total > 0 && <Distribution {...{ rows, combined, maxScore, average: stats.average, digits, gradeFilter }}/>}
     </>}
   </aside>;
 }

@@ -9,7 +9,7 @@ import recordWritingCss from "./recordWriting.css?inline";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
 const ReadOnlyContext = createContext(false);
-import { ChevronDown, Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
+import { Compass, UserRoundCheck, ChevronDown, Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, watchStorage, uploadClassroomAttachment } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { booksForAssignment } from "./lessonStamps.js";
@@ -591,8 +591,8 @@ const TOUR_STEPS = [
   { target: "rw-clear", title: "특기사항 일괄 지우기", body: "지금 학생 또는 반 전체의 칸을 영역(교과는 활동)별로 골라 한 번에 지워요. 지우기 전에 반 자료 백업 파일을 받아 두고, 누가기록·소감문은 지우지 않아요." },
   { target: "rw-sjx", title: "과세특 엑셀(교과)", body: "활동마다 칸이 나뉜 엑셀 양식을 받고, 이미 엑셀로 쓴 글을 올려 활동 칸에 한 번에 채워요. 엑셀 칸 이름이 활동 이름과 같으면 그 활동에, 없으면 새 활동으로 넣어요." },
   { target: "rw-acts", title: "수행평가 활동 만들기(교과)", body: "활동을 추가해 활동별로 나눠 쓰면 총합본이 줄을 바꿔 자동으로 합쳐져요. 다른 반 목록은 '가져오기'로 복사하고, 활동마다 2022 성취기준을 연결할 수 있어요." },
-  { target: "rw-focus", title: "영역 탭", body: "자율·자치 / 진로 / 행발 중 하나만 크게 보며 써요. 탭마다 바이트와 확인 안 한 행사 수가 보이고, 오른쪽 자료 칸도 그 영역으로 맞춰져요. '모두 보기'는 세 칸을 한 화면에." },
-  { target: "rw-events", title: "이 학생의 행사 특기사항", body: "행사마다 '칸에 넣기'(넣고 반영함 표시) 또는 '빼기'(이 학생은 안 씀)를 눌러 확인해요. 표시는 '되돌리기'로 지울 수 있고, 확인 안 한 행사는 학생 목록에 보라 숫자로 남아요." },
+  { target: "rw-focus", title: "영역 탭", body: "자율·자치 / 진로 / 행발 중 하나만 크게 보며 써요. 각 탭에 사용한 바이트와 행사 수가 표시돼요. 확인할 행사가 있으면 남은 수도 보여요. '모두 보기'는 세 칸을 한 화면에." },
+  { target: "rw-events", title: "이 학생의 행사 특기사항", body: "행사마다 '칸에 넣기'(넣고 반영함 표시) 또는 '빼기'(이 학생은 안 씀)를 눌러 확인해요. 학생 목록의 ‘행사’는 전체 건수, ‘남음’은 아직 확인하지 않은 건수예요. ‘되돌리기’를 누르면 다시 미확인으로 바뀌어요." },
   { target: "rw-pane", title: "쓰기 · 자동 저장", body: "활동 제목을 눌러 접거나 펼칩니다. 접은 글도 자동 저장되고 합계에 포함됩니다. Alt+↓/↑로 학생을 바꿉니다." },
   { target: "rw-side", title: "누가기록 · AI 도우미 · 소감문 · 활동지", body: "누가기록은 공통 · 수업 태도 · 영역(활동)별로 따로 적어요. AI 도우미는 '고르기'로 넣을 자료를 골라 요청문을 만들고(학생 이름 빠짐) Claude·ChatGPT로 바로 열어요. 소감문은 학생·반 전체를 누가기록에 한 번에 담을 수 있어요." },
   { target: "rw-total", title: "총합본 · 복사", body: "활동 순서대로 합친 글을 확인하고 ‘나이스용 복사’를 누르세요." },
@@ -605,7 +605,7 @@ function HelpDialog({ onClose, onTour }) {
     <div className="krw-modal-box krw-help">
       <header><b><HelpCircle size={18} /> 생기부 작성 가이드라인</b><div className="acts"><button type="button" data-kdn-bare className="krw-btn" onClick={onTour}>단계별 안내 다시 보기</button><button type="button" data-kdn-bare className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button></div></header>
       <section><h4>이렇게 쓰면 빨라요 <small>담임 기준 순서</small></h4><ol className="tips">
-        <li><b>행사 세특 한 번에</b> — 위쪽 '행사' 버튼에서 부서 행사를 골라 반 전체 칸에 넣고, 학생마다 고쳐 써요(확인 안 한 행사는 보라 숫자).</li>
+        <li><b>행사 세특 한 번에</b> — 위쪽 '행사' 버튼에서 부서 행사를 골라 반 전체 칸에 넣고, 학생마다 고쳐 써요. 확인하지 않은 행사는 학생 목록에 ‘남음’으로 표시돼요.</li>
         <li><b>소감문 담기</b> — 자료 칸 '소감문'에서 '반 전체 담기'로 학생 글을 영역별 누가기록에 모아 둬요.</li>
         <li><b>영역 탭으로 하나씩</b> — 자율·자치 / 진로 / 행발 탭을 골라 한 영역씩 써요. 누가기록·AI 도우미도 그 영역으로 맞춰져요.</li>
         <li><b>AI 도우미</b> — '고르기'로 누가기록·소감문·성취기준을 골라 요청문을 만들고, 받은 답은 '답 점검'에서 바이트·기재요령을 확인해요.</li>
@@ -1156,6 +1156,8 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
 
 const areaLabels = { autonomy: "자율·자치", career: "진로활동", behavior: "행동특성" };
 
+const areaIcons = { autonomy: Users, career: Compass, behavior: UserRoundCheck };
+
 function WritingAreas({ student, rec, focus, setFocus, eventsOf, limitOf, check, ok, panelId }) {
   const options = [...HOMEROOM_AREAS, "all"];
   const selectByKey = event => {
@@ -1175,20 +1177,37 @@ function WritingAreas({ student, rec, focus, setFocus, eventsOf, limitOf, check,
       const text = rec.textOf(student.sid, key);
       const bytes = neisBytes(text);
       const limit = limitOf(key);
-      const left = eventsOf(student, key).filter(item => evNeeds(rec, item)).length;
-      return <button key={key} data-kdn-bare {...tab} title={`${RECORD_AREAS[key].label} · ${bytes.toLocaleString()} / ${limit.toLocaleString()} byte`}>
-        <b>{areaLabels[key]}</b>
-        {left > 0 && <em title={`확인 안 한 행사 특기사항 ${left}개`}><span>행사 </span><CalendarCheck aria-hidden="true" size={13} />{left}</em>}
-        {check && <IssueDot ok={ok} text={text} />}
-        <small className={bytes > limit ? "over" : text.trim() ? "on" : ""}>
-          {writingDesk ? (text.trim() ? `${bytes.toLocaleString()} B` : "미작성") : <>{bytes.toLocaleString()}<span> / {limit.toLocaleString()}</span></>}{bytes > limit && " 초과"}
-        </small>
+      const events = eventsOf(student, key);
+      const left = events.filter(item => evNeeds(rec, item)).length;
+      const Icon = areaIcons[key];
+      const usage = <small className={bytes > limit ? "over" : text.trim() ? "on" : ""}>
+        {writingDesk ? (text.trim() ? `${bytes.toLocaleString()} B` : "미작성") : <>{bytes.toLocaleString()}<span> / {limit.toLocaleString()}</span></>}{bytes > limit && " 초과"}
+      </small>;
+      const issue = check && <IssueDot ok={ok} text={text} />;
+      return <button key={key} data-kdn-bare {...tab} data-area={key} title={`${RECORD_AREAS[key].label} · ${bytes.toLocaleString()} / ${limit.toLocaleString()} byte`}>
+        {writingDesk ? <>
+          <span className="krw-area-title"><Icon aria-hidden="true" size={16} /><b>{areaLabels[key]}</b>{issue}</span>
+          <span className="krw-area-meta">{usage}<RosterEventCount total={events.length} remaining={left} /></span>
+        </> : <>
+          <b>{areaLabels[key]}</b>
+          {events.length > 0 && <em>행사 {events.length}{left > 0 && ` · 남음 ${left}`}</em>}
+          {issue}{usage}
+        </>}
       </button>;
     })}
   </div>;
 }
 
-function RosterAreas({ sid, rec, check, ok, remaining }) {
+function RosterEventCount({ total, remaining }) {
+  if (!total) return null;
+  const label = `행사 ${total}개 · ${remaining ? `미확인 ${remaining}개` : "모두 확인"}`;
+  return <span className="krw-event-count" title={label} role="img" aria-label={label}>
+    <span>행사 {total}</span>
+    {remaining > 0 && <span className="krw-evdot">남음 {remaining}</span>}
+  </span>;
+}
+
+function RosterAreas({ sid, rec, check, ok, events }) {
   const texts = HOMEROOM_AREAS.map(key => rec.textOf(sid, key));
   return <>
     {HOMEROOM_AREAS.map((key, i) => {
@@ -1200,7 +1219,7 @@ function RosterAreas({ sid, rec, check, ok, remaining }) {
     })}
     <span className="krw-roster-flags">
       {check && <IssueDot ok={ok} texts={texts}/>}
-      {remaining > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${remaining}개`}>행사 {remaining}</span>}
+      {events}
     </span>
   </>;
 }
@@ -1243,7 +1262,7 @@ function StudentList({ collapsible = false, rosterHost = null, items, current, o
   return <>
     {rosterHost ? createPortal(picker, rosterHost) : picker}
     <nav id={listId} data-folded={rosterHost && !expanded ? true : undefined} className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
-    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b><b className="krw-flag-label" title="기재요령 점검 · 미확인 행사">확인</b></span> : <span>{statusLabel}</span>}</div></div> : search}
+    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b><b className="krw-flag-label" title="기재요령 점검 · 전체 행사와 미확인 건수">확인</b></span> : <span>{statusLabel}</span>}</div></div> : search}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare aria-current={s.sid === current || undefined} className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => pick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm" data-long={String(s.name || "").length > 9 || undefined}>{s.name}</span>
       {lightNew ? <span className="krw-status">{renderRight(s)}</span> : renderRight(s)}
@@ -1306,7 +1325,17 @@ function useEventDoc(year, grade) {
   const [doc, setDoc] = useState({ files: [], items: [] });
   useEffect(() => { let alive = true; readStorage(key, { files: [], items: [] }).then(value => { if (alive && value && typeof value === "object") setDoc({ files: value.files || [], items: value.items || [] }); }).catch(() => null); return () => { alive = false; }; }, [key]);
   const update = async updater => { const result = await updateStorage(key, { files: [], items: [] }, current => updater({ files: current?.files || [], items: current?.items || [] })); if (result?.ok && result.value) setDoc(result.value); return result; };
-  const bySid = useMemo(() => { const map = new Map(); (doc.items || []).forEach(item => { if (!map.has(item.sid)) map.set(item.sid, []); map.get(item.sid).push(item); }); return map; }, [doc.items]);
+  const bySid = useMemo(() => {
+    // 같은 학번·행사키는 한 건으로 세고, 원본 파일과 반영 상태는 그대로 둔다.
+    const grouped = new Map();
+    for (const item of doc.items || []) {
+      const sid = String(item?.sid ?? "").trim();
+      if (!sid || !item.eventKey) continue;
+      if (!grouped.has(sid)) grouped.set(sid, new Map());
+      grouped.get(sid).set(item.eventKey, item.sid === sid ? item : { ...item, sid });
+    }
+    return new Map(Array.from(grouped, ([sid, items]) => [sid, [...items.values()]]));
+  }, [doc.items]);
   return { doc, update, bySid };
 }
 const evStatusKey = item => `ev:${item.eventKey}`;
@@ -1743,8 +1772,15 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   const folds = useFieldFolds(storageKey, sid);
   const [focus, setFocusRaw] = useState(() => { try { const v = localStorage.getItem("kd_rec_hr_focus"); return ["autonomy", "career", "behavior", "all"].includes(v) ? v : "autonomy"; } catch { return "autonomy"; } });
   const setFocus = value => { setFocusRaw(value); try { localStorage.setItem("kd_rec_hr_focus", value); } catch { /* 편의 기능 */ } };
+  const fieldsRef = useRef(null);
+  useEffect(() => {
+    if (fieldsRef.current) fieldsRef.current.scrollTop = 0;
+  }, [sid, focus]);
   const ev = useEventDoc(year, grade);
-  const eventsOf = (s, area) => (ev.bySid.get(s.sid) || []).filter(item => !area || item.area === area);
+  const eventsOf = (s, area) => {
+    const items = ev.bySid.get(s.sid) || [];
+    return area ? items.filter(item => item.area === area) : items;
+  };
   const eventLeft = s => eventsOf(s).filter(item => evNeeds(rec, item)).length;
   const classEvents = students.reduce((sum, s) => sum + eventsOf(s).length, 0);
   useEffect(() => { if (!students.some(s => s.sid === sid)) setSid(students[0]?.sid || ""); }, [students]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1757,7 +1793,9 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   const counts = { empty: students.filter(test.empty).length, over: students.filter(isOver).length, ...(check ? { issue: students.filter(isIssue).length } : {}), ...(classEvents ? { event: students.filter(test.event).length } : {}) };
   const matches = s => !find.trim() || s.name.includes(find.trim()) || s.sid.includes(find.trim()) || String(s.number) === find.trim();
   const shown = students.filter(s => matches(s) && (test[filter] || test.all)(s));
-  useEffect(() => { if (!check && filter === "issue") setFilter("all"); }, [check, filter]);
+  useEffect(() => {
+    if ((!check && filter === "issue") || (!classEvents && filter === "event")) setFilter("all");
+  }, [check, classEvents, filter]);
   // 거르는 순간과 학생 이동 때만 점검이 있는 영역으로 이동한다. 입력 중에는 포커스를 옮기지 않는다.
   const pickStudent = (id, checking = filter === "issue") => {
     setSid(id);
@@ -1802,7 +1840,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   if (!classOptions.length) return <div className="krw-empty"><Users size={20} /><b>담임 반 정보가 없어요.</b><span>내 정보에서 담임 학년·반을 확인해 주세요.</span></div>;
   return <div className="krw-body">
     <div className="krw-bar" data-tour="rw-bar">
-      {classOptions.length > 1 ? <select value={cls} onChange={event => setCls(event.target.value)} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
+      {classOptions.length > 1 ? <select className="krw-class-picker" value={cls} onChange={event => setCls(event.target.value)} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
       {rec.loaded && students.length > 0 && <Progress done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
@@ -1832,14 +1870,18 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
         <thead><tr><th className="nm">학생</th>{HOMEROOM_AREAS.map(key => <th key={key} style={{ "--c": AREA_COLOR[key] }}><span className="h"><i />{RECORD_AREAS[key].label}<small>{students.filter(s => rec.textOf(s.sid, key).trim()).length}/{students.length}명 · 한도 {lim(key).toLocaleString()}</small></span></th>)}</tr></thead>
         <tbody>{shown.map((s, i) => <tr key={s.sid} className={`${i % 2 ? "is-alt" : ""}${isOver(s) ? " is-over" : ""}`}><StudentCell no={s.number} name={s.name} done={filled(s)} total={HOMEROOM_AREAS.length} onOpen={() => openStudent(s.sid)} />{HOMEROOM_AREAS.map(key => { const text = rec.textOf(s.sid, key); return <GridCell ok={okOf(s.sid)} key={key} color={AREA_COLOR[key]} text={text} check={check} label={`${s.number}번 ${RECORD_AREAS[key].label}`} placeholder={`${RECORD_AREAS[key].short} 쓰기`} onChange={value => rec.edit(`s|${s.sid}|${key}`, value)} meter={<ByteMeter text={text} limit={lim(key)} />} />; })}</tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">조건에 맞는 학생이 없어요.</p>}</div>
       : view === "area" ? <div className="krw-area">
-        <div className="krw-seg">{HOMEROOM_AREAS.map(key => <button key={key} type="button" data-kdn-bare aria-pressed={area === key} style={{ "--c": AREA_COLOR[key] }} onClick={() => setArea(key)}>{RECORD_AREAS[key].label}<em>{students.filter(s => rec.textOf(s.sid, key).trim()).length}/{students.length}</em></button>)}<span className="sp" /><button type="button" data-kdn-bare className="krw-btn" onClick={() => setPaste(true)}><ClipboardPaste size={14} /> 엑셀에서 붙여넣기</button></div>
+        <div className="krw-seg">{HOMEROOM_AREAS.map(key => <button key={key} data-area={key} type="button" data-kdn-bare aria-pressed={area === key} style={{ "--c": AREA_COLOR[key] }} onClick={() => setArea(key)}>{RECORD_AREAS[key].label}<em>{students.filter(s => rec.textOf(s.sid, key).trim()).length}/{students.length}</em></button>)}<span className="sp" /><button type="button" data-kdn-bare className="krw-btn" onClick={() => setPaste(true)}><ClipboardPaste size={14} /> 엑셀에서 붙여넣기</button></div>
         {shown.map(s => <Field key={s.sid} label={`${s.number}번 ${s.name}`} hint={RECORD_AREAS[area].label} color={AREA_COLOR[area]} text={rec.textOf(s.sid, area)} limit={lim(area)} check={check} ok={okOf(s.sid)} onOk={toggleOk(s.sid)} rows={4} meta={rec.metaOf(s.sid, area)} onChange={value => rec.edit(`s|${s.sid}|${area}`, value)} />)}
         {paste && <PasteModal students={students} title={RECORD_AREAS[area].label} onClose={() => setPaste(false)} onApply={rows => rows.forEach(row => rec.edit(`s|${row.sid}|${area}`, row.text))} />}
       </div>
       : <div className={`krw-split${side ? " has-side" : ""}`}>
         <StudentList collapsible rosterHost={rosterHost} items={shown.map(s => ({ ...s, label: s.number }))} current={sid} onPick={pickStudent} find={find} setFind={setFind}
           meter={s => { const parts = HOMEROOM_AREAS.map(key => [{ ...RECORD_AREAS[key], limit: lim(key) }, neisBytes(rec.textOf(s.sid, key))]); const used = parts.reduce((sum, [, b]) => sum + b, 0); const cap = parts.reduce((sum, [area]) => sum + area.limit, 0); return { bar: false, p: cap ? used / cap : 0, over: parts.some(([area, b]) => b > area.limit), tip: parts.map(([area, b]) => `${area.short || area.label} ${b.toLocaleString()}/${area.limit.toLocaleString()}`).join(" · ") }; }}
-          renderRight={s => compact ? <RosterAreas sid={s.sid} rec={rec} check={check} ok={okOf(s.sid)} remaining={eventLeft(s)}/> : <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{eventLeft(s) > 0 && <span className="krw-evdot" title={`행사 특기사항 확인 안 함 ${eventLeft(s)}개`}>{eventLeft(s)}</span>}</>} />
+          renderRight={s => {
+            const events = <RosterEventCount total={eventsOf(s).length} remaining={eventLeft(s)} />;
+            if (compact) return <RosterAreas sid={s.sid} rec={rec} check={check} ok={okOf(s.sid)} events={events} />;
+            return <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{events}</>;
+          }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={`${filled(current)}/${HOMEROOM_AREAS.length} 영역 작성`}
             index={idx} count={order.length} onStep={go} showSide={side ? null : () => setSide(true)}>
@@ -1851,7 +1893,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
           <DupStudentNote dups={dups} sid={current.sid} onPick={pickDup} />
           <WritingAreas panelId={panelId} student={current} rec={rec} focus={focus} setFocus={setFocus} eventsOf={eventsOf}
             limitOf={lim} check={check} ok={okOf(current.sid)} />
-          <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${focus}`} className="krw-writing-fields">
+          <div ref={fieldsRef} role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${focus}`} className="krw-writing-fields">
           {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}>{!compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}<Field writing={compact} fold={compact && focus === "all" && folds.field(key)} label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
             {compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}
             </React.Fragment>)}

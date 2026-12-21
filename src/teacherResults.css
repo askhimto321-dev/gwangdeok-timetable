@@ -17,6 +17,9 @@
     }
     & .so-axis span:last-child {right:0!important}
     & .so-axis span:first-child {left:0!important}
+    & .tg-achievements .tg-ach-total {margin-left:auto;font-size:13px}
+    & .tg-achievements .kgr-ach li {grid-template-columns:44px minmax(0,1fr) 48px 58px}
+    & .tg-achievements .tg-ach-share {text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     & :is(.kdn-gr-cls-chart,.kdn-gr-cls-table,.kgr-side,.kdn-fc-list table,.teacher-grade-result-table) {font-variant-numeric:tabular-nums}
     & .kdn-gr-cls-row .lbl {white-space:nowrap}
     & .kdn-gr-cls-chart :is(.kdn-gr-cls-row,.kdn-gr-cls-colhead)>:last-child {

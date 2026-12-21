@@ -1,4 +1,5 @@
 import { matchesWorkspace, workspaceScope } from "./gradeWorkspaceSelection.js";
+import { subjectToken } from "./curriculum.js";
 import { FIRST_YEAR, WORK_YEAR } from "./yearScope.js";
 import { cohortDataKey, cohortRecord } from "./gradeCohorts.js";
 
@@ -36,8 +37,56 @@ export function hasGradeRoster(rosters, grade) {
 
 const termNo = value => Number(String(value).replace(/^sem/, ""));
 
+function matchesStudent(row, sid, grade, year) {
+  return (!row?.sid || String(row.sid) === sid) && (!row?.year || +row.year === year) &&
+    (!row?.entryYear || +row.entryYear === year - Number(grade) + 1) && (!row?.grade || +row.grade === +grade) &&
+    (!row?.class || +row.class === +sid.slice(1,3)) && (!row?.classNumber || +row.classNumber === +sid.slice(1,3)) &&
+    (!row?.number || +row.number === +sid.slice(3));
+}
+
+// 열람 가능한 공동본과 현재 계정의 편집 가능한 임시본만 받는다. 직접 입력한 이름만
+// 읽고, 화면에 보완한 결과를 다음 과목의 근거나 저장 대상에 포함하지 않는다.
+export function gradeNameHints({ year = WORK_YEAR, grade, shared = {}, drafts = [] }) {
+  const hints = new Map();
+  const local = new Map(drafts.filter(item => item?.id).map(item => [item.id, item]));
+  for (const id of new Set([...Object.keys(shared || {}), ...local.keys()])) {
+    const school = shared?.[id], draft = local.get(id);
+    // 학교에서 이미 삭제한 항목을 동기화된 옛 임시본에서 되살리지 않는다.
+    if (!school && (draft?.syncedAt || draft?.scoreBase)) continue;
+    const item = school || draft;
+    const scope = workspaceScope(item);
+    if (![1, 2].includes(scope.semester) || !matchesWorkspace(item, { year, grade, semester: scope.semester })) continue;
+    const dirty = school && draft?.dirty && matchesWorkspace(draft, scope);
+    const ids = new Set(Object.keys(item.studentOverrides || {}));
+    if (dirty) for (const sid of Object.keys(draft.studentOverrides || {})) ids.add(sid);
+    for (const sid of ids) {
+      if (!/^[123]\d{4}$/.test(sid) || +sid[0] !== +grade || !+sid.slice(1,3) || !+sid.slice(3)) continue;
+      let source = item;
+      if (dirty) {
+        const base = cleanName(draft.scoreBase?.[sid]);
+        const pending = cleanName(draft.studentOverrides?.[sid]);
+        const saved = cleanName(school.studentOverrides?.[sid]);
+        if (pending !== base) {
+          // 두 선생님이 같은 이름 칸을 다르게 고쳤다면 병합 결정까지 기다린다.
+          if (saved !== base && saved !== pending) { hints.set(sid, null); continue; }
+          source = draft;
+        }
+      }
+      const row = source.studentOverrides?.[sid];
+      const name = gradeNameValue(row?.name);
+      if (!name || !matchesStudent(row, sid, grade, year) || ["withdrawn","transferred"].includes(row.enrollmentStatus)) continue;
+      const files = [...(source.written || []), ...(source.performance || [])];
+      if (row.nameOnly && !files.some(file => file?.students?.[sid])) continue;
+      if (files.some(file => !matchesStudent(file?.students?.[sid], sid, grade, year))) continue;
+      if (!hints.has(sid)) hints.set(sid, { name, subject: scope.subject, year: scope.year });
+      else if (hints.get(sid)?.name !== name) hints.set(sid, null);
+    }
+  }
+  return hints;
+}
+
 // 화면에 쓸 이름만 대조한다. 원본 파일과 수기 보정값에는 이름을 채워 넣지 않는다.
-export function gradeStudentIndex({ grade, semester, year = WORK_YEAR, roster, rosters, semesterData,
+export function gradeStudentIndex({ grade, semester, year = WORK_YEAR, subject, hints, roster, rosters, semesterData,
   written = [], performance = [], studentOverrides = {}, includeRoster = true }) {
   const term = termNo(semester);
   const index = {};
@@ -65,11 +114,11 @@ export function gradeStudentIndex({ grade, semester, year = WORK_YEAR, roster, r
   if (includeRoster) for (const list of [...current, ...other]) Object.keys(list).forEach(sid => candidates.add(sid));
   for (const sid of candidates) {
     if (!/^[123]\d{4}$/.test(sid) || +sid[0] !== +grade) continue;
+    let mismatch = false;
     const lookup = list => {
       const row = list?.[sid];
-      if (!row || (row.sid && String(row.sid) !== sid) || (row.entryYear && +row.entryYear !== entry)) return "";
-      if ((row.grade && +row.grade !== +grade) || (row.class && +row.class !== +sid.slice(1,3)) ||
-          (row.classNumber && +row.classNumber !== +sid.slice(1,3)) || (row.number && +row.number !== +sid.slice(3))) return "";
+      if (!row) return "";
+      if (!matchesStudent(row, sid, grade, year)) { mismatch = true; return ""; }
       return cleanName(row);
     };
     const info = current.find(list => lookup(list))?.[sid] || other.find(list => lookup(list))?.[sid];
@@ -84,6 +133,13 @@ export function gradeStudentIndex({ grade, semester, year = WORK_YEAR, roster, r
     }
     index[sid] = { name: manual || (names.size === 1 ? [...names][0] : ""),
       class: info?.class, number: info?.number };
+    // 실제 수강생의 빈 이름만 보완한다. 명단·성적 원본끼리 충돌하는 경우도 비워 둔다.
+    const hint = hints?.get(sid);
+    if (hint?.year === year && subject && !manual && !names.size && !mismatch && ids.has(sid) &&
+        matchesStudent(studentOverrides?.[sid], sid, grade, year) && subjectToken(hint.subject) !== subjectToken(subject)) {
+      index[sid].name = hint.name;
+      index[sid].nameFrom = hint.subject;
+    }
   }
   const missing = [...ids].filter(sid => !index[sid]?.name).length;
   return { index, missing, total: ids.size };
@@ -91,10 +147,11 @@ export function gradeStudentIndex({ grade, semester, year = WORK_YEAR, roster, r
 
 // 관리자에게는 공동본별 건수만 제공한다. 편집기나 교사 접속 기록은 열지 않는다.
 export function gradeNameSummary(workspaces, grade, semester, rosters, semesterData) {
+  const hints = gradeNameHints({ grade, shared: workspaces });
   return Object.values(workspaces || {}).filter(item => matchesWorkspace(item, { year: WORK_YEAR, grade, semester }))
     .map(item => {
       const { written, performance, studentOverrides } = item;
-      const { total, missing } = gradeStudentIndex({ grade, semester, rosters, semesterData,
+      const { total, missing } = gradeStudentIndex({ grade, semester, rosters, semesterData, hints, subject: workspaceScope(item).subject,
         written: written || [], performance: performance || [], studentOverrides, includeRoster: false });
       return { subject: workspaceScope(item).subject, total, missing };
     }).filter(row => row.total)

@@ -57,30 +57,6 @@ html:root[data-kd-ui] body .kdn-app .kdr-page .krw.krw-writing[data-record-tab] 
       & button:disabled { opacity:.4; cursor:default }
       & button:not(:disabled):hover {color:var(--rw-accent);border-color:var(--rw-accent);background:var(--rw-pale)}
     }
-    /* 영역별 제목과 사용량은 다른 줄, 행사와 점검은 제목 옆에 둔다. */
-    & .krw-pane .krw-focus {
-      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto;
-      padding:0; gap:8px; border:0; background:none; box-shadow:none;
-      & button {
-        display:flex; flex-wrap:wrap; justify-content:flex-start; align-content:center; align-items:center;
-        min-width:0; min-height:62px; border:1px solid var(--rw-edge); border-radius:8px;
-        color:var(--rw-ink); background:var(--rw-paper); box-shadow:none; padding:8px 10px; gap:4px 5px;
-      }
-      & button::before {display:none}
-      & button b {font-size:15px; line-height:1.25; font-weight:720; flex:0 0 auto; white-space:nowrap; color:inherit}
-      & button small {flex:1 0 100%; color:var(--rw-dim); font-size:13px; line-height:1.2; white-space:normal; font-weight:550}
-      & button small span {display:inline}
-      & button small.over {color:var(--rw-error); font-weight:750}
-      & button:is(:hover,:focus-visible) {border-color:var(--rw-accent); background:var(--rw-hover)}
-      & button[aria-selected=true] {color:var(--rw-inverse); background:var(--rw-solid)!important; border-color:var(--rw-solid);box-shadow:none}
-      & button[aria-selected=true] small {color:var(--rw-active-muted)}
-      & button[aria-selected=true] small.over {color:var(--rw-inverse);text-decoration:underline}
-      & button.krw-show-all {flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:5px 9px}
-      & button.krw-show-all b {font-size:13px}
-      & button em svg {display:none}
-      & button em {font-size:12px; font-style:normal; padding:2px 4px; border-radius:4px; background:var(--rw-lilac); color:var(--rw-note)}
-      & button :is(em,.krw-dot) {position:static; line-height:1.18;white-space:nowrap}
-    }
     & :is(.krw-focus,.krw-list) .krw-dot {
       background:var(--rw-alert);color:var(--rw-warn);font-size:12px;min-width:17px;height:auto;
       align-items:center; justify-content:center; display:inline-flex;padding:2px 4px;border-radius:5px;
@@ -199,30 +175,11 @@ html:root[data-kd-ui] body .kdn-app .kdr-page .krw.krw-writing[data-record-tab] 
     & .krw-grid tbody th.nm {padding-inline:4px}
     & .krw-grid tbody th.nm b {max-width:100%;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}
   }
-  @container record-pane (max-width:418px) {
+  @container record-pane (max-width:385px) {
     & .krw-split .krw-student-heading:has(.krw-hope) {grid-template-columns:minmax(0,1fr) auto}
     & .krw-split .krw-student-heading .krw-hope {grid-row:2;grid-column:1/-1;height:33px}
   }
-  @container record-pane (max-width:510px) {
-    & .krw-split .krw-pane .krw-focus {gap:5px}
-    & .krw-split .krw-pane .krw-focus button {padding:6px;gap:3px}
-    & .krw-split .krw-pane .krw-focus button b {font-size:14px}
-    & .krw-split .krw-pane .krw-focus button.krw-show-all {padding:4px}
-    & .krw-split .krw-pane .krw-focus button.krw-show-all b {font-size:13px}
-  }
   @container record-pane (max-width:400px) {
-    & .krw-split .krw-pane .krw-focus {grid-template-columns:repeat(3,minmax(0,1fr)) 48px}
-    & .krw-split .krw-pane .krw-focus button {padding-inline:3px;justify-content:center;text-align:center}
-    & .krw-split .krw-pane .krw-focus button b {font-size:13px}
-    & .krw-split .krw-pane .krw-focus button:not(.krw-show-all) {gap:4px 3px}
-    & .krw-split .krw-pane .krw-focus button:not(.krw-show-all) b {flex-basis:100%;order:-2}
-    & .krw-split .krw-pane .krw-focus button small {order:-1;flex:0 1 auto}
-    & .krw-split .krw-pane .krw-focus button em {display:inline-flex;gap:1px;align-items:center;padding:2px 3px}
-    & .krw-split .krw-pane .krw-focus button em span {display:none}
-    & .krw-split .krw-pane .krw-focus button em svg {display:inline}
-    & .krw-split .krw-pane .krw-focus button small span {display:none}
-    & .krw-split .krw-pane .krw-focus button.krw-show-all b {white-space:normal;word-break:keep-all}
-    & .krw-split .krw-pane .krw-focus button.krw-show-all svg {display:none}
     & .krw-split .krw-pane .krw-field-hd {gap:4px}
     & .krw-split .krw-pane .krw-field textarea {padding:10px 11px;line-height:1.7}
     & .krw-split .krw-student-heading {padding:11px;gap:8px}
@@ -604,21 +561,7 @@ html[data-kd-ui="dark"] .kdn-app[data-kd-sec="teacherZone"]:has(.kdr-page .krw[d
       width:auto; padding:0 8px; font-size:13px;
     }
     & .krw-side {scroll-margin-top:88px}
-    & .krw-pane .krw-focus {
-      border-bottom:1px solid var(--rw-line); border-radius:0;
-      & button {
-        border:0; border-radius:0; min-height:48px; padding:4px 7px 7px;
-        background:none; color:var(--rw-dim);
-      }
-      & button[aria-selected=true] {
-        color:var(--rw-accent); background:none!important; box-shadow:inset 0 -3px var(--rw-accent);
-        & small {color:var(--rw-accent)}
-        & small.over {color:var(--rw-error)}
-      }
-    }
     @container record-pane (min-width:740px) {
-      & .krw-pane .krw-focus button:not(.krw-show-all) small {flex:0 1 auto}
-      & .krw-pane .krw-focus button.krw-show-all {flex-direction:row}
       & .krw-pane .krw-field textarea {font-size:17px;line-height:1.8}
     }
     @container record-pane (max-width:446px) {
@@ -667,6 +610,74 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
     & .krw-operations {flex-wrap:wrap}
     & .krw-output-options {display:contents}
   }
+  @media (min-width:1001px) {
+    @container record-body (max-width:1110px) {
+      & .krw-body .krw-bar .krw-progress>i {display:none}
+      & .krw-body .krw-bar .krw-filter {padding-left:4px;gap:1px}
+      & .krw-body .krw-bar .krw-filter button {padding-inline:4px;gap:3px}
+    }
+    @container record-pane (min-width:386px) and (max-width:460px) {
+      & .krw-split .krw-student-heading:has(.krw-hope) {grid-template-columns:minmax(0,1fr) 125px auto}
+    }
+  }
+  /* 학생별 보기와 영역별 몰아쓰기는 같은 영역 색을 공유한다. */
+  --area-on:#fff;
+  & [data-area=autonomy] {--area-ink:#194f90; --area-fill:#215a9c}
+  & [data-area=career] {--area-ink:#096047; --area-fill:#07664e}
+  & [data-area=behavior] {--area-ink:#664492; --area-fill:#684599}
+  &:is([data-kd-ui=dark] *) {
+    --area-on:#142332;
+    & [data-area=autonomy] {--area-ink:#acceff; --area-fill:#a2cbff}
+    & [data-area=career] {--area-ink:#83e3c2; --area-fill:#7ad9bc}
+    & [data-area=behavior] {--area-ink:#d4bcff; --area-fill:#cfb9fb}
+  }
+  & .krw-area .krw-seg button[data-area] {
+    color:var(--area-ink)!important;border:1px solid currentColor!important;
+    font-size:14px;font-weight:700;border-radius:7px;
+    &:hover {background:color-mix(in srgb,var(--area-ink) 10%,var(--rw-paper))!important}
+    &[aria-pressed=true] {background:var(--area-fill)!important;color:var(--area-on)!important;border-color:var(--area-fill)!important}
+    & em {color:inherit;opacity:1;font-size:13px}
+  }
+  &:is([data-kd-contrast=high] *) .krw-pane .krw-focus[role=tablist] button[role=tab]:not([aria-selected=true]) {border-color:currentColor}
+  & .krw-body .krw-bar select.krw-class-picker {
+    color:var(--rw-ink);background:var(--rw-soft);border-color:var(--rw-edge);font-weight:740;
+  }
+  /* 브라우저의 키보드·팝업 동작을 보존한다. 미지원 환경은 기존 선택 목록을 사용한다. */
+  @media (min-width:1001px) {
+    & select:not([multiple],[size],:disabled) {
+      cursor:pointer;
+      &:hover {border-color:var(--rw-accent)!important}
+      &:focus-visible {outline:2px solid var(--rw-accent)!important;outline-offset:2px}
+      @supports (appearance:base-select) {
+        &, &::picker(select) {appearance:base-select!important}
+        &:is(.krw-bar>select,.krw-side select,.krw-teacher) {display:inline-flex;justify-content:space-between;align-items:center;gap:3px}
+        &:open {border-color:var(--rw-accent)!important;box-shadow:0 0 0 2px var(--rw-pale)!important}
+        &::picker-icon {
+          content:"";display:inline-block;flex:none;width:7px;height:7px;margin:0 3px 3px 6px;
+          border:solid currentColor;border-width:0 1.75px 1.75px 0;transform:rotate(45deg);align-self:center;
+        }
+        &:open::picker-icon {transform:rotate(225deg);margin-block:3px 0;color:var(--rw-accent)}
+        &::picker(select) {
+          background:var(--rw-paper);color:var(--rw-ink);border:1px solid var(--rw-edge);
+          border-radius:10px;box-shadow:0 6px 24px #08192926;padding:5px;margin-block:4px;
+          min-inline-size:max(158px,anchor-size(width));max-width:min(430px,95vw);
+          max-height:min(420px,57dvh);scrollbar-width:thin;overscroll-behavior:contain;
+        }
+        & option {
+          display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:34px;
+          padding:6px 10px;border-radius:6px;background:var(--rw-paper)!important;color:var(--rw-ink)!important;
+          font:inherit;font-size:14px!important;line-height:1.45;font-weight:550;text-align:left;
+          white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+          &::checkmark {order:1;content:"✓";font-weight:800}
+          &:disabled {color:var(--rw-dim)!important;cursor:default}
+          &:enabled:hover {background:var(--rw-hover)!important}
+          &:checked {color:var(--rw-accent)!important;background:var(--rw-pale)!important;font-weight:780}
+          &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:-2px}
+        }
+      }
+    }
+
+  }
   & .krw-split {
     --roster:278px;
     & .krw-list[data-homeroom] {
@@ -674,6 +685,11 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
       & .krw-status {padding:4px 0}
       & .krw-status .krw-roster-area {display:grid;place-items:center;height:23px;min-width:21px;color:var(--rw-muted);font-size:14px}
       & .krw-roster-area[data-filled=true] {color:var(--rw-accent)}
+      & .krw-event-count {
+        display:flex;flex-direction:column;align-items:center;gap:1px;
+        color:var(--rw-note);font-size:13px;font-weight:620;line-height:1.2;font-variant-numeric:tabular-nums;
+      }
+      & .krw-status .krw-roster-flags .krw-event-count .krw-evdot {height:auto;font-weight:760;padding:1px 2px}
       & .krw-roster-flags {grid-column:1/-1;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
       & .krw-roster-flags:empty {display:none}
       & .krw-roster-flags .krw-dot::before {content:"점검";margin-right:4px}
@@ -717,18 +733,60 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
     & .krw-identity>div span {font-size:14px;font-weight:650}
     & .krw-identity strong {font-size:22px;line-height:1.35;font-weight:790}
     & .krw-student-actions button.side {color:var(--rw-accent);background:var(--rw-pale);font-weight:740}
+    /* 행사 표식과 같은 영역 색. 선택한 탭은 채우고 제목과 사용량을 고정된 두 줄로 맞춘다. */
     & .krw-pane .krw-focus[role=tablist] {
-      gap:6px;padding-bottom:0;border:0;
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+      background:none;gap:6px;padding:0;border:0;
       & button[role=tab] {
-        min-height:42px;padding:7px 10px;align-items:center;gap:4px 7px;
-        color:var(--rw-dim);border:1px solid transparent;border-radius:7px;justify-content:center;
-        & small {flex:0 1 auto;font-size:13px;color:inherit;font-weight:510}
-        & small.over {color:var(--rw-error);font-weight:750}
-        &[aria-selected=true] {border-color:var(--rw-accent)!important;background:var(--rw-pale)!important;color:var(--rw-accent)!important;box-shadow:none!important}
-        &[aria-selected=true] b {font-weight:820}
-        &:hover {background:var(--rw-hover)}
+        display:flex;flex-direction:column;justify-content:center;align-items:center;
+        padding:6px 7px;gap:3px;min-height:54px;min-width:0;text-align:center;flex-wrap:nowrap;
+        --area-line:color-mix(in srgb,var(--area-ink) 24%,var(--rw-line));
+        border:1px solid var(--area-line);border-radius:8px;box-shadow:none!important;
+        background:color-mix(in srgb,var(--area-ink) 5%,var(--rw-paper))!important;
+        color:var(--area-ink)!important;
+        &::before {display:none}
+        &:hover {border-color:var(--area-ink);background:color-mix(in srgb,var(--area-ink) 11%,var(--rw-paper))!important}
+        &:focus-visible {outline:2px solid var(--rw-ink)!important;outline-offset:1px}
+        &[aria-selected=true] {background:var(--area-fill)!important;color:var(--area-on)!important;border-color:var(--area-fill);font-weight:800}
+        & b {font-size:15px;line-height:1.3;font-weight:750;white-space:nowrap;color:inherit;flex:0 0 auto}
+        &.krw-show-all {--area-ink:var(--rw-dim);--area-fill:var(--rw-ink);--area-on:var(--rw-paper);padding-inline:10px}
+        &.krw-show-all b {font-size:13px}
+        & .krw-area-title, & .krw-area-meta, & .krw-event-count {
+          display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 6px;line-height:1.3;
+        }
+        & .krw-area-meta {font-size:13px;font-weight:620;white-space:nowrap}
+        & .krw-area-title {flex-wrap:nowrap}
+        & .krw-area-title .krw-dot {flex:none}
+        & small {font-size:13px;color:inherit;line-height:inherit;font-weight:540;white-space:nowrap}
+        & :is(.krw-dot,small.over,.krw-evdot) {position:static;border-radius:4px;white-space:nowrap;padding:1px 4px;font-size:12px;font-weight:740}
+        & small.over {background:var(--rw-stop);color:var(--rw-error)}
+        & .krw-evdot {background:var(--rw-alert);color:var(--rw-warn)}
+        & .krw-dot::before {content:"점검";margin-right:3px}
+        & .krw-event-count {font-size:13px;font-weight:710}
+        & .krw-event-count>span:first-child {border-inline-start:1px solid color-mix(in srgb,currentColor 45%,transparent);padding-inline-start:6px}
       }
-      & button.krw-show-all {gap:3px}
+    }
+    @container record-pane (max-width:580px) {
+      & .krw-pane .krw-focus[role=tablist] {
+        gap:4px;
+        & button[role=tab] {
+          padding:5px 3px;
+          & b {font-size:14px}
+          & :is(.krw-area-meta,.krw-event-count,.krw-area-title) {column-gap:4px}
+          & .krw-event-count>span:first-child {padding-inline-start:4px}
+          &.krw-show-all {padding-inline:5px}
+        }
+      }
+    }
+    @container record-pane (max-width:500px) {
+      & .krw-pane .krw-focus[role=tablist] button[role=tab] {
+        & .krw-area-title:has(.krw-dot) svg {display:none}
+        & .krw-area-meta:has(.krw-evdot,small.over) {flex-direction:column}
+        & .krw-area-meta:has(.krw-evdot,small.over) .krw-event-count>span:first-child {border:0;padding:0}
+      }
+    }
+    @container record-pane (max-width:380px) {
+      & .krw-pane .krw-focus[role=tablist] {grid-template-columns:repeat(2,minmax(0,1fr))}
     }
     & .krw-writing-fields .krw-field {
       gap:8px;
@@ -740,12 +798,6 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
       & textarea[rows="12"] {height:clamp(208px,31dvh,430px)}
     }
     @container record-pane (max-width:606px) {
-      & .krw-pane .krw-focus[role=tablist] {
-        gap:3px;
-        & button[role=tab] {padding:5px 2px;gap:3px;min-height:43px}
-        & button:not(.krw-show-all) b {flex-basis:100%;text-align:center;font-size:14px}
-        & button small {white-space:normal;overflow-wrap:anywhere}
-      }
       & .krw-student-heading {padding:10px 11px;gap:6px}
       & .krw-student-heading .krw-identity strong {font-size:18px}
     }
@@ -906,7 +958,7 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
         & .krw-dl {display:contents}
         & :is(.krw-dl .tt,.krw-tabs) {display:none!important}
         & :is(.krw-section-picker,.krw-view-picker) {
-          display:block;appearance:auto;border:1px solid var(--rw-edge);background:var(--rw-paper);
+          display:inline-flex;align-items:center;gap:4px;appearance:auto;border:1px solid var(--rw-edge);background:var(--rw-paper);
           font:inherit;font-size:14px;font-weight:680;color:var(--rw-ink);border-radius:7px;min-height:36px;
           padding:4px 7px;cursor:pointer;
         }
@@ -1113,10 +1165,15 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
     display:flex;flex-direction:column;align-items:stretch;
     height:max(440px,calc(100dvh - 246px));padding-bottom:10px;
     & > * {flex:none}
+    & > .krw-evstrip {max-height:clamp(72px,10dvh,114px);overflow:auto;scrollbar-width:thin}
     & > .krw-writing-fields {
       flex:1;min-height:135px;overflow:auto;align-content:start;
       margin:-3px;padding:3px;scrollbar-width:thin;scrollbar-color:var(--rw-edge) transparent;
       & .krw-field textarea[rows="12"] {height:clamp(164px,calc(100dvh - 550px),430px)}
+      /* 한 영역의 긴 글은 바깥 작성칸에서 한 번만 스크롤한다. */
+      @supports (field-sizing:content) {
+        & .krw-field textarea[rows="12"] {field-sizing:content;height:auto!important;min-height:clamp(164px,calc(100dvh - 550px),430px);max-height:none;resize:vertical}
+      }
     }
   }
   /* 다크 모드의 우측 하단 빠른 추가 버튼과 겹치지 않게 한다. */
@@ -1198,7 +1255,7 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
       & .krw-list, &.has-side .krw-side {max-height:max(365px,calc(100dvh - 196px))}
       & .krw-pane:has(> .krw-next-student):has(> .krw-writing-fields:not([aria-labelledby$="-all"])) {
         height:max(445px,calc(100dvh - 196px));
-        & .krw-field textarea[rows="12"] {height:clamp(190px,calc(100dvh - 495px),480px)}
+        & .krw-field textarea[rows="12"] {min-height:clamp(190px,calc(100dvh - 495px),480px)}
       }
     }
     @container record-body (max-width:965px) {
