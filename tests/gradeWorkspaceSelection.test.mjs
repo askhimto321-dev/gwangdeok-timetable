@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasScoreFiles, matchesWorkspace, savedSubjectId, workspaceScope } from "../src/gradeWorkspaceSelection.js";
+import { hasScoreFiles, matchesWorkspace, savedSubjectId, workspaceScope, workspaceEntry, nextResultView, replacedWrittenExam } from "../src/gradeWorkspaceSelection.js";
 
 const scope = { year: 2026, semester: 2, grade: 2, subject: "생명과학" };
 const entry = (overrides = {}) => ({ ...scope, written: [{ id: "exam" }], performance: [], ...overrides });
@@ -57,4 +57,43 @@ test("약칭은 이번 학기·학년의 담당 과목에 명시됐을 때만 �
   assert.equal(savedSubjectId([alias], scope, [{ ...assignment, semester: "sem1" }]), "");
   assert.equal(savedSubjectId([alias], scope, [assignment]), "alias");
   assert.equal(savedSubjectId([alias, tab("exact")], scope, [assignment]), "exact");
+});
+
+test("구형 기하 공동본의 학기와 과목을 복원하되 명시적인 불일치는 거부한다", () => {
+  const geo = { ...scope, subject: "기하" };
+  const legacy = { id: "old", written: [{ ...geo, id: "first" }] };
+  const restored = workspaceEntry("current", legacy);
+  assert.equal(restored.id, "current");
+  assert.equal(restored.subject, geo.subject);
+  assert.ok(matchesWorkspace(restored, geo));
+  assert.ok(matchesWorkspace(workspaceEntry("meta", { settings: { workspaceMeta: geo } }), geo));
+  assert.equal(matchesWorkspace(workspaceEntry("old", { ...legacy, semester: 1 }), geo), false);
+  assert.equal(matchesWorkspace(workspaceEntry("old", { ...legacy, subject: "대수" }), geo), false);
+  assert.equal(legacy.subject, undefined);
+});
+
+test("같은 과목의 파일만 있는 임시본보다 0점·결시도 포함한 학생 명단을 먼저 연다", () => {
+  const empty = { id: "empty", local: entry({ written: [{ id: "a", students: {} }] }) };
+  for (const row of [{ score: 0 }, { score: null, status: "결시" }]) {
+    const school = tab("school", { written: [{ id: "b", students: { demo: row } }] });
+    assert.equal(savedSubjectId([empty, school], scope), "school");
+    assert.equal(savedSubjectId([empty, school, { ...school, id: "other" }], scope), "");
+  }
+});
+
+test("재등록된 시험을 이름으로 다시 열고 중복·삭제·개명 시 학기말 성적으로 이동한다", () => {
+  const first = { id: "first", title: "1차 정기시험" };
+  const second = { id: "second", title: "2차 정기시험" };
+  const next = { id: "updated", title: "１차정기시험" };
+  const old = [first, second];
+  assert.equal(nextResultView(first.id, old, [second, next]), next.id);
+  assert.equal(nextResultView(first.id, old, [second]), "combined");
+  assert.equal(nextResultView(first.id, old, [{ ...next, title: "수정" }]), "combined");
+  assert.equal(nextResultView(first.id, old, [next, { ...next, id: "again" }]), "combined");
+  for (const key of ["combined", "forecast", "minimum", second.id]) {
+    assert.equal(nextResultView(key, old, [next, second]), key);
+  }
+  assert.equal(replacedWrittenExam({ written: old }, { written: [second, next] }), true);
+  assert.equal(replacedWrittenExam({ written: old }, { written: [second] }), false);
+  assert.equal(replacedWrittenExam({ written: old }, { written: [next, ...old] }), false);
 });

@@ -38,7 +38,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
     & .gs-manage,& .gs-tools :not(.gs-manage)+button:last-child {margin-left:auto}
     & .gs-tools button:last-child {padding-inline:7px}
     & .gs-list {overflow:auto;overscroll-behavior:contain;max-height:430px;padding:0 10px 8px;scroll-padding:36px 0 6px}
-    & .gs-row,& .gs-labels {display:grid;grid-template-columns:minmax(0,1fr) 72px 52px 52px;align-items:center;text-align:center}
+    & .gs-row,& .gs-labels {display:grid;grid-template-columns:minmax(0,1fr) 62px 46px 92px;align-items:center;text-align:center}
     & .gs-labels {position:sticky;top:0;z-index:1;font-weight:620;color:var(--kdn-muted);height:34px;background:var(--work-surface);font-size:13px;border-bottom:1px solid var(--kdn-line)}
     & .gs-labels span:first-child,& .gs-open b {padding-left:10px;text-align:left}
     & .gs-row {min-height:42px;position:relative;font-variant-numeric:tabular-nums}
@@ -54,6 +54,13 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
     & .gs-row>span {display:flex;align-items:center;justify-content:center}
     & .gs-row>span svg {color:var(--work-active)}
     & .gs-read {grid-column:3 / 5}
+    & .gs-open small {margin-left:7px;font-size:12px;color:var(--kdn-ink-soft);font-weight:550;white-space:nowrap}
+    & .gs-row .gs-inspect {
+      position:relative;justify-self:center;min-height:30px;padding:4px 8px;white-space:nowrap;
+      background:var(--work-selected);color:var(--work-active);font-size:13px;font-weight:700;
+      &:hover {text-decoration:underline;text-underline-offset:3px}
+      &:disabled {cursor:wait;opacity:.7}
+    }
     & .gs-remove {position:relative;justify-self:center;display:grid;place-items:center;width:32px;height:32px;color:var(--kdn-danger,var(--kdn-ink-soft))}
     & .gs-remove:hover {background:var(--work-surface)}
     & .kd-sp-panel {position:static;max-height:none;width:auto;min-width:0;box-shadow:none;border:0;background:none;padding:10px 0}
@@ -73,7 +80,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
     & .gs-status {order:3;flex-basis:100%}
     & .gs-info {flex-wrap:nowrap}
     & .gs-menu {
-      & .gs-row,& .gs-labels {grid-template-columns:minmax(0,1fr) 50px 40px 40px}
+      & .gs-row,& .gs-labels {grid-template-columns:minmax(0,1fr) 48px 36px 83px}
       & .gs-tools {padding:6px;gap:2px}
       & .gs-tools button {padding-inline:7px}
       & .gs-list {padding-inline:6px}
@@ -97,4 +104,13 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .tea
       & > button {justify-content:center}
     }
   }
+}
+
+.tg-filter-empty {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;
+  padding:12px;font-size:14px;color:var(--kdn-ink-soft);
+}
+.tg-filter-empty button {
+  background:var(--work-selected);color:var(--work-active);font:inherit;font-weight:650;
+  padding:6px 12px;border:0;border-radius:6px;cursor:pointer;
 }
