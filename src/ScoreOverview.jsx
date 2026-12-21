@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronDown, CircleAlert } from "lucide-react";
+import { ChevronDown, CircleAlert, Filter, X } from "lucide-react";
 import { scoreBins, cumulativeScores } from "./scoreBins.js";
 
 const scoreText = (v, digits = 1) => v == null || !Number.isFinite(+v) ? "—" : Number(v).toFixed(digits);
@@ -122,21 +122,24 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
     {!folded && <>
       <section className="so-cuts">
         <div className="so-heading"><strong>{gradeSystem}등급제 등급컷</strong>
-          <span>{gradeFilter === "all" ? "등급별 학생 보기" : `${gradeFilter}등급 선택 중`}</span></div>
+          {gradeFilter === "all" ? <span><Filter size={13} aria-hidden="true"/>등급별 학생 보기</span> :
+            <button type="button" data-kdn-bare onClick={() => onGrade("all")} aria-label="등급 필터 해제">{gradeFilter}등급 선택 <X size={14} aria-hidden="true"/></button>}</div>
         {!total ? <p>산출된 등급이 없습니다.</p> : <div className="so-groups">
           {(nine ? [grades.slice(0,5), grades.slice(5)] : [grades]).map(group => <div key={group[0]?.grade}>
-            <div className="so-cols"><span>등급</span><span>최저점</span><span>인원</span><span>비율</span></div>
+            <div className="so-cols"><span>등급</span><span>최저점</span><span>인원</span><span title="기준 인원과 실제 인원의 차이">차이</span><span>비율</span></div>
             {group.map(item => {
               const diff = item.count - item.target;
               const pct = (item.count * 100 / total).toFixed(1);
               const current = gradeFilter === String(item.grade);
               const note = `${item.grade}등급 · 기준 ${item.target}명 · 실제 ${item.count}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""}`;
               return <button type="button" className="so-cols" data-kdn-bare key={item.grade} aria-pressed={current}
-                style={{ "--share": `${pct}%` }}
+                style={{ "--share": `${pct}%`, "--level": `var(--${nine ? "n" : "q"}${item.grade})` }}
                 onClick={() => onGrade(current ? "all" : String(item.grade))} title={note}
                 aria-label={`${note} · 최저점 ${scoreText(item.min,2)} · ${pct}% · ${current ? "선택 해제" : "학생 보기"}`}>
-                <span>{item.grade}</span>
-                <b>{scoreText(item.min,2)}</b><span>{item.count}명{diff ? <sup title={note}>{diff > 0 ? "+" : "−"}{Math.abs(diff)}</sup> : null}</span><span className="so-pct">{pct}%</span>
+                <span><i>{item.grade}</i></span>
+                <b>{scoreText(item.min,2)}</b><span>{item.count}명</span>
+                <span className="so-diff" data-sign={Math.sign(diff)}>{diff ? (diff > 0 ? "+" : "−") + Math.abs(diff) : "–"}</span>
+                <span className="so-pct">{pct}%</span>
               </button>;
             })}
           </div>)}

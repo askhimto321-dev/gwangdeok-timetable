@@ -1765,7 +1765,7 @@ function CaseSearch({rows,comparisonRows=[],desk=false,profile,favorites=[],onTo
       {searchInput}
       <div className="admission-case-search-actions">
         {profile&&<div className="admission-case-student-benchmark" title="사례 비교와 지원 구간 계산은 항상 9등급 환산값을 사용합니다.">
-          <div className="admission-case-benchmark-head"><span>현재 학생 내신</span><div className="admission-grade-system-toggle" role="group" aria-label="내신 등급제 표시"><button type="button" className={benchmarkScale==="9"?"is-active":""} onClick={()=>setBenchmarkScale("9")}>9등급</button><button type="button" className={benchmarkScale==="5"?"is-active":""} disabled={Number(profile.gradeSystem)!==5} onClick={()=>setBenchmarkScale("5")}>5등급</button></div></div>
+          <div className="admission-case-benchmark-head"><span>현재 학생 내신</span><div className="admission-grade-system-toggle" role="group" aria-label="내신 등급제 표시"><button type="button" aria-pressed={benchmarkScale==="9"} className={benchmarkScale==="9"?"is-active":""} onClick={()=>setBenchmarkScale("9")}>9등급</button><button type="button" aria-pressed={benchmarkScale==="5"} className={benchmarkScale==="5"?"is-active":""} disabled={Number(profile.gradeSystem)!==5} onClick={()=>setBenchmarkScale("5")}>5등급</button></div></div>
           <div className="admission-case-benchmark-primary"><strong>{fmt(benchmarkScale==="5"?profile.average:profile.converted)}</strong><small>{benchmarkScale==="5"?`5등급제 · ${profile.conversionGroup}`:profile.conversionLabel}</small></div>
           <em>비교 계산은 9등급 기준</em>
         </div>}
@@ -1783,7 +1783,7 @@ function CaseSearch({rows,comparisonRows=[],desk=false,profile,favorites=[],onTo
       </span>
     </div>}
     {focusResolution.message&&<div className="admission-case-link-fallback no-print"><AlertTriangle size={15}/><span>{focusResolution.message}</span></div>}
-    {!isNewUi()&&<div className="admission-favorite-guide no-print"><span><strong>지원 구간 뱃지</strong> · 전교과 칸의 상향·소신·적정·안정·하향은 현재 학생의 9등급 환산과 화면에 표시된 해당 사례의 전교과 내신을 직접 비교한 값입니다. 대학별 자체 환산점수는 사용하지 않습니다.</span><div className="admission-favorite-mode"><button type="button" className={favoriteMode==="group"?"is-active":""} onClick={()=>setFavoriteMode("group")}>묶음 저장</button><button type="button" className={favoriteMode==="individual"?"is-active":""} onClick={()=>setFavoriteMode("individual")}>개별 저장</button></div></div>}
+    {!isNewUi()&&<div className="admission-favorite-guide no-print"><span><strong>지원 구간 뱃지</strong> · 전교과 칸의 상향·소신·적정·안정·하향은 현재 학생의 9등급 환산과 화면에 표시된 해당 사례의 전교과 내신을 직접 비교한 값입니다. 대학별 자체 환산점수는 사용하지 않습니다.</span><div className="admission-favorite-mode" role="group" aria-label="관심 사례 저장 방식"><button type="button" aria-pressed={favoriteMode==="group"} className={favoriteMode==="group"?"is-active":""} onClick={()=>setFavoriteMode("group")}>묶음 저장</button><button type="button" aria-pressed={favoriteMode==="individual"} className={favoriteMode==="individual"?"is-active":""} onClick={()=>setFavoriteMode("individual")}>개별 저장</button></div></div>}
     {pending?<div className="case-search-empty no-print">검색 결과를 불러오고 있습니다.</div>:!sorted.length?<div className="case-search-empty no-print">
       <strong>조건에 맞는 사례가 없습니다.</strong>
       <span>검색 결과가 있어야 인쇄하거나 PDF로 저장할 수 있습니다.</span>

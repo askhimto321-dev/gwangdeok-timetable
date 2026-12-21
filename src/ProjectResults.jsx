@@ -198,7 +198,7 @@ export default function ProjectResults({data,onOpen,onDocument}) {
   const visible = rows.slice(current*pageSize,(current+1)*pageSize);
   const reset = () => { setPage(0); setExpanded(null); };
   const select = key => {setView(key);setQuery("");setAll(false);setFilter("pending");reset();};
-  const scope = data.actor.reviewer ? "학교 전체" : "내 담당 프로젝트";
+  const scope = data.actor.reviewer ? "학교 전체" : data.viewOnly ? "선택한 교사의 프로젝트" : "내 담당 프로젝트";
   const prompt = review ? "프로젝트명 또는 담당교사" : students ? "학번·이름 또는 프로젝트명" : "담당교사 또는 프로젝트명";
   const exportName = (data.preview?"미리보기_":"")+data.year+"학년도_"+views.find(v=>v[0]===view)[1];
   function download() {

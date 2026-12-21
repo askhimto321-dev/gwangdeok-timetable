@@ -5,6 +5,7 @@ import { projectFileOptions, kinds } from "./projectFileOptions.js";
 import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
 
 const guideLines=[
+  ["perspective","담당교사 단계 보기","신청부터 결과 확인까지 담당교사별로 볼 수 있습니다. 다른 교사의 자료는 조회 전용입니다. 검토와 승인은 전체 관리에서 진행하세요."],
   ["desk","다음 업무를 고르세요","진행 상태로 목록을 좁히세요. 프로젝트명을 누르면 참여 명단을, 오른쪽 바로가기를 누르면 해당 문서를 엽니다."],
   ["apply","프로젝트를 신청하세요","유형과 담당교사를 고르세요. 참여 학생을 추가한 뒤 역할 칸에서 대표와 부대표를 정합니다."],
   ["create","새 프로젝트 만들기","‘새 신청’을 누르면 빈 신청서가 열립니다. 기존 신청은 목록에서 골라 이어서 작업하세요."],

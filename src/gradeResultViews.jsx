@@ -1,3 +1,4 @@
+import { NameEntryButton } from "./GradeNameEntry.jsx";
 // 성적 산출 결과(새 UI) 보기 B·C. A(대시보드)는 TeacherGradeAnalyzer.jsx의 기존 지표·등급컷·표를 그대로 씁니다.
 // B: 학생 목록 + 오른쪽 상세 / C: 점수 분포 차트(점 하나 = 학생, 세로선 = 등급컷).
 import React from "react";
@@ -8,7 +9,7 @@ const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(val
 const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
 const gradeInk = (grade, system = 5) => (Number(system) > 5 ? ([3, 4, 5, 6, 7].includes(Number(grade)) ? "var(--qt-l)" : "var(--qt-d)") : `var(--qt${Math.max(1, Math.min(5, Number(grade) || 5))})`);
 
-export function ResultListDetail({ initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
+export function ResultListDetail({ onName, initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
   // 석차순이면 등급별로 묶고, 학번·반번호순이면 위 도구 줄에서 정한 순서(rows) 그대로 반별로 묶어요.
   const byRank = order === "rank";
   const sorted = React.useMemo(() => byRank ? [...rows].sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)) : rows, [rows, scoreOf, byRank]);
@@ -63,7 +64,9 @@ export function ResultListDetail({ initialSid = "", onSelect, onBack, rows = [],
     {selected && <section className="kdn-gr-detail" style={{ "--gc": selected.grade ? gradeColor(selected.grade, system) : "#9aa3b3" }}>
       <div className="kdn-gr-detail-head">
         <span className="kdn-gr-avatar">{String(selected.name || "?").charAt(0)}</span>
-        <div><b>{selected.name || "이름 없음"}</b><small><span className="kgl-cls">{selected.classNumber || "-"}반 {selected.number || "-"}번</span>{selected.sid}{selected.excluded ? " · 산출 제외" : ""}</small></div>
+        <div>{!selected.name && onName?.ids.has(selected.sid)
+          ? <NameEntryButton row={selected} open={onName.open}/>
+          : <b>{selected.name || "이름 미연결"}</b>}<small><span className="kgl-cls">{selected.classNumber || "-"}반 {selected.number || "-"}번</span>{selected.sid}{selected.excluded ? " · 산출 제외" : ""}</small></div>
         {onBack && <button type="button" className="tg-return-sheet" data-kdn-bare onClick={() => onBack(selected.sid)}>← 성적표</button>}
         {onEdit && <button type="button" onClick={() => onEdit(selected)}>성적 수정</button>}
       </div>

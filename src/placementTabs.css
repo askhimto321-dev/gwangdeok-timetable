@@ -1,0 +1,200 @@
+/* 업무는 밑줄 탭, 새 반은 인원과 이동을 가로로 대조하는 선택 표. */
+.kpl .kpl-nav {
+  container: placement / inline-size;
+  min-width: 0;
+  --pl-surface: #fff;
+  --pl-line: #d2dfe3;
+  --pl-label: #233e4b;
+  --pl-sub: #506674;
+  --pl-accent: #00634f;
+  --pl-tint: #ddf3eb;
+  --pl-fill: #006654;
+  --pl-on-fill: #fff;
+  --pl-changed: #2158a0;
+  --pl-out: #974109;
+  --pl-warn: #a92539;
+  --pl-warn-bg: #ffebef;
+  --pl-out-bg: #fff0de;
+}
+html[data-kd-ui="dark"] .kpl .kpl-nav {
+  --pl-surface: var(--kdn-surface, #202223);
+  --pl-line: #475250;
+  --pl-label: #f3f6f5;
+  --pl-sub: #becac7;
+  --pl-accent: #bce594;
+  --pl-tint: #303e2c;
+  --pl-fill: #bee49e;
+  --pl-on-fill: #142514;
+  --pl-changed: #a3ceff;
+  --pl-out: #ffc18e;
+  --pl-warn: #ffb4bc;
+  --pl-warn-bg: #532834;
+  --pl-out-bg: #4c311c;
+}
+html[data-kd-contrast="high"] .kpl .kpl-nav {
+  --pl-sub: var(--kdn-ink);
+  --pl-line: var(--kdn-ink-soft);
+}
+.kpl .kpl-nav [role=tablist] {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  & button {
+    margin: 0;
+    min-width: 0;
+    background: var(--pl-surface);
+    color: var(--pl-label);
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+    letter-spacing: -.015em;
+    word-break: keep-all;
+    text-align: center;
+    &:hover { background: color-mix(in srgb, var(--pl-tint) 60%, var(--pl-surface)) }
+    &:active { background: var(--pl-tint) }
+    &:focus-visible {
+      outline: 3px solid var(--pl-changed) !important;
+      outline-offset: -3px;
+      z-index: 1;
+    }
+  }
+  & [data-tone="change"] { color: var(--pl-changed) }
+  & [data-tone="warn"] { color: var(--pl-warn) }
+  & [data-tone="ok"] { color: var(--pl-accent) }
+  & [data-tone="out"] { color: var(--pl-out) }
+}
+.kpl .kpl-nav .kpl-work-tabs {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  & button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 3px;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+    box-shadow: inset 0 -1px var(--pl-line);
+    & b, & span { display: inline-flex; align-items: center; justify-content: center; gap: 5px }
+    & b { font-weight: 700; font-size: 15px }
+    & b svg { color: var(--pl-sub); flex: none }
+    & span { font-size: 13px; color: var(--pl-sub); font-weight: 550 }
+    & [data-tone] { font-weight: 700 }
+    &[aria-selected=true] {
+      background: var(--pl-tint);
+      color: var(--pl-accent);
+      box-shadow: inset 0 -3px currentColor;
+      & b svg, & span:not([data-tone="warn"]) { color: inherit }
+    }
+  }
+}
+.kpl .kpl-before-import .kpl-work-tabs button { flex-direction: row; gap: 8px; min-height: 44px }
+.kpl .kpl-nav .kpl-class-picker { display: none }
+.kpl .kpl-nav .kpl-class-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  gap: 1px;
+  background: var(--pl-line);
+  & button {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1 1 76px;
+    &:first-child { flex-basis: 107px }
+    padding: 0 0 6px;
+    gap: 4px;
+    & b {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 0;
+      background: color-mix(in srgb, var(--pl-surface) 92%, var(--pl-sub));
+      font-weight: 800;
+      font-size: 16px;
+    }
+    & b span { font-size: 14px; font-weight: 600 }
+    & small { color: var(--pl-sub); font-size: 13px; font-weight: 550 }
+    & .kpl-class-moves { min-height: 18px }
+    & .kpl-class-moves, & .kpl-class-issues {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      justify-content: center;
+      color: var(--pl-sub);
+      font-size: 13px;
+      font-weight: 700;
+      & span { padding-inline: 5px; border-radius: 4px; white-space: nowrap }
+      & [data-tone="warn"] { background: var(--pl-warn-bg) }
+      & [data-tone="out"] { background: var(--pl-out-bg) }
+      & [data-tone="change"] { background: color-mix(in srgb, var(--pl-changed) 11%, var(--pl-surface)) }
+    }
+    & .kpl-class-issues span { padding-inline: 2px; white-space: normal }
+    &:first-child:not([aria-selected=true]) b { color: var(--pl-changed); background: color-mix(in srgb, var(--pl-changed) 11%, var(--pl-surface)) }
+    &[aria-selected=true] {
+      background: var(--pl-tint);
+      box-shadow: inset 0 0 0 2px var(--pl-fill);
+      & b { background: var(--pl-fill); color: var(--pl-on-fill) }
+      & small { color: var(--pl-accent) }
+    }
+  }
+}
+/* 좁은 화면에서는 한두 반만 다음 줄에 남지 않도록 두 줄로 나눈다. */
+.kpl .kpl-nav .kpl-class-tabs {
+  @container placement (max-width: 1350px) {
+    &:has(> :nth-child(16)) button { flex-basis: calc(100% / var(--half) - 2px) }
+  }
+  @container placement (max-width: 1188px) {
+    &:has(> :nth-child(14)) button { flex-basis: calc(100% / var(--half) - 2px) }
+  }
+  @container placement (max-width: 1040px) {
+    &:has(> :nth-child(12)) button { flex-basis: calc(100% / var(--half) - 2px) }
+  }
+  @container placement (max-width: 900px) {
+    &:has(> :nth-child(9)) button { flex-basis: calc(100% / var(--half) - 2px) }
+  }
+}
+@container placement (max-width: 1120px) {
+  .kpl .kpl-nav .kpl-work-tabs button b svg { display: none }
+}
+@container placement (max-width: 1000px) {
+  .kpl .kpl-nav .kpl-work-tabs button b { font-size: 14px }
+}
+@container placement (max-width: 920px) {
+  .kpl .kpl-nav .kpl-work-tabs {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit,minmax(110px,1fr));
+    &:has(> :nth-child(8)) { grid-template-columns: repeat(5,minmax(0,1fr)) }
+  }
+}
+@container placement (max-width: 740px) {
+  .kpl .kpl-nav .kpl-work-tabs, .kpl .kpl-nav .kpl-work-tabs:has(> :nth-child(8)) {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    & button { min-height: 42px; padding-block: 5px }
+    & button span:not([data-tone=warn]) { display: none }
+  }
+  .kpl .kpl-nav .kpl-class-tabs { display: none }
+  .kpl .kpl-nav .kpl-class-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    & select {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      border-radius: 8px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-line);
+      color: var(--pl-label);
+      padding: 8px;
+    }
+  }
+}

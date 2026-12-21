@@ -1,3 +1,4 @@
+import { gradeOverrideIds } from "./gradeStudentNames.js";
 import "./minimumFlow.css";
 import LoadState from "./LoadState.jsx";
 import { minimumSummary, groupMinimumRows, bulkAttendanceChanges } from "./minimumReview.js";
@@ -76,7 +77,7 @@ function analyzeWorkspace(workspace,roster={},storedSettings={},attendance={}){
   const perfMap={};
   performance.forEach(file=>Object.entries(file.students||{}).forEach(([sid,student])=>{perfMap[sid]=student}));
   const overrides=workspace?.studentOverrides||{};
-  const ids=new Set(Object.keys(overrides));
+  const ids=new Set(gradeOverrideIds(overrides));
   written.forEach(item=>Object.keys(item.students||{}).forEach(sid=>ids.add(sid)));
   performance.forEach(item=>Object.keys(item.students||{}).forEach(sid=>ids.add(sid)));
   const configuredWeight=workspaceWeight(workspace);

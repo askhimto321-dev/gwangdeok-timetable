@@ -262,3 +262,48 @@
   }
 }
 @media print { .tg-name-check {display:none} }
+
+@media screen {
+  html:root[data-kd-ui] body .kdn-app .teacher-grade-analyzer {
+    & .tg-name-check {background:var(--kdn-surface-2,#f1f6f7);color:var(--kdn-ink-soft,#365063);gap:8px 12px}
+    & .tg-name-check strong {color:var(--flow-warn,#92520d)}
+    & .tg-name-check button {margin:0;font-weight:650}
+    & .tg-name-check button:first-of-type {margin-left:auto}
+    & .tg-name-check button.tg-enter-names, & button.tg-add-name, & dialog.tg-name-dialog button[type=submit] {
+      display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;
+      border-radius:7px!important;border:1px solid transparent!important;
+      background:var(--kdn-accent,#076659)!important;color:var(--kdn-accent-ink,white)!important;
+      font-weight:700!important;padding:6px 10px;line-height:1.4;white-space:nowrap;
+    }
+    & .kdn-gr-detail-head button.tg-add-name {align-self:flex-start;width:fit-content!important}
+    & .student-name-cell button.tg-add-name {
+      padding:2px 4px!important;min-height:25px!important;font-size:13px!important;gap:3px;
+      background:var(--kdn-accent-soft,#def5ed)!important;color:var(--kdn-accent-text,#07594d)!important;
+      text-decoration:underline;text-underline-offset:3px;
+    }
+    & .student-name-cell:has(.tg-add-name) {container:tg-name-field / inline-size}
+    @container tg-name-field (max-width:81px) { & button.tg-add-name svg {display:none} }
+    & dialog.tg-name-dialog {
+      width:min(380px,90vw);padding:21px 24px;margin:auto;box-sizing:border-box;
+      color:var(--kdn-ink,#152f42);background:var(--kdn-surface,#fff);
+      box-shadow:0 16px 60px #001d2840;border:1px solid var(--kdn-line,#becfd7);border-radius:16px;
+      &::backdrop {background:rgb(9 26 38 / .4)}
+      & header, & footer {display:flex;align-items:center;gap:8px}
+      & header {justify-content:space-between;font-size:19px}
+      & p {font-size:14px;color:var(--kdn-ink-soft,#42556a);margin:4px 0 0;word-break:keep-all}
+      & [role=alert] {color:var(--kd-failure);margin-top:8px}
+      & .tg-name-fields {display:grid;grid-template-columns:94px minmax(0,1fr);gap:12px;margin-top:18px}
+      & label {display:grid;gap:6px;min-width:0;font-size:14px;font-weight:700}
+      & :is(input,select,output) {min-width:0;width:100%;box-sizing:border-box;font:inherit;height:40px;border-radius:8px;padding:6px 10px;
+        color:inherit;background:var(--kdn-surface,#fff);border:1px solid var(--kd-field-line,#6f828c)}
+      & output {display:flex;align-items:center;background:var(--kdn-surface-2,#f2f6f7);border-color:transparent}
+      & footer {justify-content:flex-end;margin-top:22px}
+      & button {cursor:pointer;background:none;color:inherit;font:inherit;border-radius:7px}
+      & header button {display:grid;place-items:center;padding:6px;border:0}
+      & footer button {font-size:14px;min-height:36px;padding:6px 14px;border:1px solid var(--kdn-line,#becfd7)}
+      & button:disabled {opacity:.56;cursor:not-allowed}
+      & :focus-visible {outline:2px solid var(--kd-focus,#076659);outline-offset:2px}
+    }
+  }
+  html[data-kd-ui=dark] .teacher-grade-analyzer .tg-name-check strong {color:#f4c481}
+}

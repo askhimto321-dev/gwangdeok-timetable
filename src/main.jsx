@@ -26,6 +26,7 @@ import lightNewTimetable from './lightNewTimetable.css?inline'
 
 import teacherReadability from './teacherReadability.css?inline'
 import admissionReadability from './admissionReadability.css?inline'
+import selectionControls from './selectionControls.css?inline'
 import lnAdmin from './lnAdmin.css?inline'
 import lnShared from './lnShared.css?inline'
 import lnReports from './lnReports.css?inline'
@@ -35,7 +36,7 @@ import lnRecords from './lnRecords.css?inline'
 import lnClasses from './lnClasses.css?inline'
 import lnNotices from './lnNotices.css?inline'
 
-applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability].join('\n'), [graphite, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability].join('\n'))
+applyUiModeToDocument(undefined, [lightNew, lightNewZone, lightNewTimetable, lnShared, lnReports, lnAdmissions, lnTeaching, lnRecords, lnClasses, lnNotices, lnAdmin, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls].join('\n'), [graphite, workTabs, admitOutputs, gradeSubjects, reportReadability, courseProgress, consultFlow, planControls, planList, planConditions, planEvidence, planCards, teacherReadability, admissionReadability, selectionControls].join('\n'))
 applyViewPrefs()
 // 배포 확인용: 개발자 도구에서 document.documentElement.dataset.build로 지금 올라간 버전을 봅니다.
 try { document.documentElement.dataset.build = __KD_BUILD__ } catch { /* ignore */ }

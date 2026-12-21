@@ -10,6 +10,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import MinimumPrint from "./MinimumPrint.jsx";
 import { isNewUi } from "./uiMode.js";
 import "./graphiteMinimum.css";
+import "./preventControls.css";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
@@ -28,10 +29,13 @@ const md = iso => { const d = dateOf(iso); return `${d.getMonth() + 1}/${d.getDa
 const creditOf = row => Math.max(1, Math.round((Number(row?.credit) || Number(row?.total) || 16) / 16));
 // 교수부 프로그램 인정 시수: 과목 없이 적힌 공통(정서지원) 시수는 추가학습 시수의 60%까지만, 과목이 적힌 시수는 그대로
 const ACAD = { reached: ["k-ok", "도달"], fail: ["k-bad", "미도달 → 보충지도"], risk: ["k-mid", "주의"], check: ["", "확인 필요"] };
-function AcadCell({ a }) {
+function AcadCell({ a, compact = false }) {
   if (!a) return <td className="muted">–</td>;
   const [cls, txt] = ACAD[a.status] || ["", "확인 필요"];
-  return <td title={a.label || ""}><em className={`tag ${cls}`}>{txt}{a.status === "reached" || a.status === "fail" ? (Number.isFinite(a.score) ? ` · ${a.score}점` : "") : ""}</em></td>;
+  const score = (a.status === "reached" || a.status === "fail") && Number.isFinite(a.score) ? ` · ${a.score}점` : "";
+  return <td title={a.label || ""}><em className={`tag ${cls}`}>{compact && a.status === "fail"
+    ? <span>미도달{score}<br />보충지도</span>
+    : txt + score}</em></td>;
 }
 const toneOf = st => (st.status === "fail" ? "bad" : st.status === "ok" ? "ok" : st.safe <= 2 ? "mid" : "fine");
 
@@ -1226,6 +1230,25 @@ function PlanCalendar({ items, from, to, off, absent, onRemove }) {
             {list.map((it, k) => <button key={k} type="button" data-kdn-bare className={`chip ${it.kind}`} title={`${it.subject} · ${it.method}${it.kind === "new" ? " (눌러서 빼기)" : " (저장됨)"}`} disabled={it.kind !== "new" || !onRemove} onClick={() => onRemove?.(it)}>{shortSubj(it.subject)}</button>)}</div>; })}</div></div>; })}</div>;
 }
 function EqV({ l, v, sub, tone = "" }) { return <span className={`v ${tone}`}><small>{l}</small><b>{v}</b>{sub && <small className="sub">{sub}</small>}</span>; }
+// 학생별·과목별 출석부에서 날짜 범위와 배정 방식을 같은 순서로 제시한다.
+function FillSettings({ opt, onChange, from, to, min, max, startTitle, children }) {
+  return <div className="kpa-fill-fields" data-student={!!children}>
+    <div className="kpa-fill-period" role="group" aria-label="지도 기간">
+      <span>지도 기간</span>
+      <div>
+        <input aria-label="지도 시작일" type="date" min={min} max={max} value={from} onChange={e => onChange({ from: e.target.value })} title={startTitle} />
+        <span aria-hidden="true">~</span>
+        <input aria-label="지도 종료일" type="date" min={min} max={max} value={to} onChange={e => onChange({ to: e.target.value })} />
+        <button type="button" data-kdn-bare onClick={() => onChange({ from: "", to: "" })} title="이번 학기 기간으로 되돌리기">학기 전체</button>
+      </div>
+    </div>
+    <label><span>날짜 배분</span><select value={opt.mode} onChange={e => onChange({ mode: e.target.value })}>
+      <option value="spread">기간에 고르게</option><option value="order">앞 날짜부터</option><option value="random">무작위</option>
+    </select></label>
+    {children}
+    <label><span>지도 방법</span><select value={opt.method} onChange={e => onChange({ method: e.target.value })}><MethodOptions alt cur={opt.method} /></select></label>
+  </div>;
+}
 function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, nameOf, info, focus, setFocus, flt, setFlt, subjects, days, off, today, year, sem, showToast, linkRate, academicCalendar, acadOf = () => null, hasAcad = false }) {
   const sid = focus;
   const keyOfSubj = s => subjects.find(x => sameSubject(x, s)) || s;
@@ -1340,41 +1363,49 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
   const removeItem = it => setPlan(pl => ({ ...pl, items: pl.items.filter(x => x !== it) }));
   const nPlan = plan?.items.length || 0;
   const ex = rows.find(r => r.key === exKey) || rows.find(r => pick.has(r.key)) || rows[0];
+  const selectedCount = rows.filter(r => pick.has(r.key) && r.room > 0).length;
+  const floorApplied = ex && ex.goal - ex.prog - ex.got < ex.room;
+  const roomNote = !floorApplied ? "기록한 시수를 제외한 나머지"
+    : ex.room ? "미도달 과목은 출석부에 최소 1시수가 필요합니다." : "이미 목표 시수를 채웠습니다.";
   return <div className="kpa-split">
     <aside className="kpa-side"><FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
     {sid && info[sid] ? <section className="kpa-detail kpa-sb">
       <header><b>{label(sid)}</b><em className="tag">교수부 인정 {p ? `공통 ${p.general}시간${Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}시간`).join(", ")}` : ""}` : "없음"}</em>
-        <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => printStudentReport({ who: label(sid), sid, year, sem, rows, p, linkRate, baseDate: data.baseDate })}><Download size={15} /> 현황 보고서 PDF</button><button type="button" data-kdn-bare className="kpa-btn" onClick={printMine}><Printer size={15} /> 이 학생 출석부 인쇄</button></span></header>
+        <span className="acts"><button type="button" data-kdn-bare className="kpa-btn report" onClick={() => printStudentReport({ who: label(sid), sid, year, sem, rows, p, linkRate, baseDate: data.baseDate })}><Download size={15} /> 현황 보고서 PDF</button><button type="button" data-kdn-bare className="kpa-btn" onClick={printMine}><Printer size={15} /> 이 학생 출석부 인쇄</button></span></header>
 
-      <details className="kpa-formula2">
-        <summary><b>계산 방법</b><span>더 넣을 수 있는 예방지도 = <em className="k">최대 인정</em> − <em className="s1">교수부 프로그램</em> − <em className="s2">적은 예방지도</em></span><u>풀어 보기</u></summary>
-        <div className="kpa-eq">
-          <div className="exsel"><span>예시 과목</span><select value={ex?.key || ""} onChange={e => setExKey(e.target.value)}>{rows.map(r => <option key={r.key} value={r.key}>{r.row.subject}</option>)}</select>{ex && <small>{creditOf(ex.row)}학점 · 이 학생 숫자로 계산했어요</small>}</div>
-          {ex && <ol>
-            <li><i>1</i><div className="tt"><b>최대 인정</b><small>예방지도로 인정되는 최대 시수 (소수점 버림)</small></div>
-              <div className="eq"><EqV l="추가학습 시수" v={ex.max} sub="학점 × 3" /><em>×</em><EqV l="인정 비율" v={`${linkRate}%`} /><em>=</em><EqV l="최대 인정" v={ex.cap} tone="k" /></div></li>
-            <li><i>2</i><div className="tt"><b>더 넣을 수 있는 예방지도</b><small>이번에 출석부에 넣을 수 있는 시수</small></div>
-              <div className="eq"><EqV l={opt.target === "max" ? "추가학습 시수" : "최대 인정"} v={ex.goal} tone="k" /><em>−</em><EqV l="교수부 프로그램" v={ex.prog} tone="s1" /><em>−</em><EqV l="적은 예방지도" v={ex.got} tone="s2" /><em>=</em><EqV l="더 넣을 수 있음" v={ex.room} tone="s3" /></div></li>
-            <li><i>3</i><div className="tt"><b>미도달 시 추가학습 참여</b><small>미도달이 되면 추가학습은 {ex.max}시수를 그대로 운영해요</small></div>
-              <div className="eq"><EqV l="이수 기준 참여(2/3)" v={Math.ceil((ex.max * 2) / 3)} /><em>−</em><EqV l="미리 인정" v={Math.min(ex.cap, ex.prog + ex.got)} sub={`최대 ${ex.cap}${ex.prog + ex.got > ex.cap ? ` · ${ex.prog + ex.got - ex.cap} 초과` : ""}`} tone="k" /><em>=</em><EqV l="추가학습 참여" v={Math.max(0, Math.ceil((ex.max * 2) / 3) - Math.min(ex.cap, ex.prog + ex.got))} tone="o" /></div></li>
-          </ol>}
-        </div>
-      </details>
+      <div className="kpa-tbin kpa-fill" role="group" aria-label="채우기 설정">
+        <details className="kpa-formula2">
+          <summary>
+            <b><Wand2 size={16} aria-hidden="true" /> 자동 채우기</b>
+            <span className="kpa-fill-total" aria-live="polite">{selectedCount}과목 · 목표 {totalRoom}시수</span>
+            <span className="kpa-fill-toggle">계산 방법 <ChevronDown size={16} aria-hidden="true" /></span>
+          </summary>
+          <div className="kpa-eq">
+            <div className="exsel"><span>과목</span><select aria-label="시수 계산 과목" value={ex?.key || ""} onChange={e => setExKey(e.target.value)}>{rows.map(r => <option key={r.key} value={r.key}>{r.row.subject}</option>)}</select>{ex && <small>{creditOf(ex.row)}학점</small>}</div>
+            {ex && <ol>
+              <li><i>1</i><div className="tt"><b>최대 인정</b><small>인정 비율 적용 후 소수점 버림</small></div>
+                <div className="eq"><EqV l="추가학습 시수" v={ex.max} sub="학점 × 3" /><em>×</em><EqV l="인정 비율" v={`${linkRate}%`} /><em>=</em><EqV l="최대 인정" v={ex.cap} tone="k" /></div></li>
+              <li><i>2</i><div className="tt"><b>채울 시수</b><small>{roomNote}</small></div>
+                <div className="eq"><EqV l={opt.target === "max" ? "추가학습 시수" : "최대 인정"} v={ex.goal} tone="k" /><em>−</em><EqV l="교수부 프로그램" v={ex.prog} tone="s1" /><em>−</em><EqV l="기록한 예방지도" v={ex.got} tone="s2" /><em>{floorApplied ? "→" : "="}</em><EqV l="채울 시수" v={ex.room} tone="s3" /></div></li>
+              <li><i>3</i><div className="tt"><b>미도달 시 추가학습 참여</b><small>추가학습 {ex.max}시수 운영 기준</small></div>
+                <div className="eq"><EqV l="이수 기준 참여(2/3)" v={Math.ceil((ex.max * 2) / 3)} /><em>−</em><EqV l="미리 인정" v={Math.min(ex.cap, ex.prog + ex.got)} sub={`최대 ${ex.cap}${ex.prog + ex.got > ex.cap ? ` · ${ex.prog + ex.got - ex.cap} 초과` : ""}`} tone="k" /><em>=</em><EqV l="추가학습 참여" v={Math.max(0, Math.ceil((ex.max * 2) / 3) - Math.min(ex.cap, ex.prog + ex.got))} tone="o" /></div></li>
+            </ol>}
+          </div>
+        </details>
 
-      <div className="kpa-tbin" role="group" aria-label="채우기 설정"><span className="t">채우기</span>
-        <label className="ci"><span>날짜</span><select value={opt.mode} onChange={e => setO({ mode: e.target.value })}><option value="spread">기간에 고르게</option><option value="order">앞 날짜부터</option><option value="random">무작위</option></select></label>
-        <label className="ci per"><span>기간</span><input type="date" min={rFrom} max={[rTo, today].sort()[0]} value={from} onChange={e => setO({ from: e.target.value })} title={range[2] ? `학사일정 개학일 ${md(rFrom)}` : "학사일정에 개학일이 없어 기본값을 써요"} /><em>~</em><input type="date" min={rFrom} max={[rTo, today].sort()[0]} value={to} onChange={e => setO({ to: e.target.value })} /><button type="button" data-kdn-bare className="mini" onClick={() => setO({ from: "", to: "" })} title="학기 시작일 ~ 오늘">학기 전체</button></label>
-        <label className="ci"><span>같은 날</span><select value={opt.overlap} onChange={e => setO({ overlap: e.target.value })}><option value="allow">여러 과목 가능</option><option value="deny">하루 1과목만</option></select></label>
-        <label className="ci"><span>채울 시수</span><select value={opt.target} onChange={e => { setO({ target: e.target.value }); setPicked(null); }}><option value="cap">최대 인정 {linkRate}%까지</option><option value="max">추가학습 시수 전체</option></select></label>
-        <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setO({ method: e.target.value })}><MethodOptions alt cur={opt.method} /></select></label>
-        {opt.target === "max" && <small className="warn">추가학습 시수 전체를 채워도 추가학습 인정은 {linkRate}%까지예요.</small>}
+        <FillSettings opt={opt} onChange={setO} from={from} to={to} min={rFrom} max={[rTo, today].sort()[0]}
+          startTitle={range[2] ? `학사일정 개학일 ${md(rFrom)}` : "학사일정에 개학일이 없어 기본값을 써요"}>
+          <label><span>같은 날</span><select value={opt.overlap} onChange={e => setO({ overlap: e.target.value })}><option value="allow">여러 과목 가능</option><option value="deny">하루 1과목만</option></select></label>
+          <label><span>채울 시수</span><select value={opt.target} onChange={e => { setO({ target: e.target.value }); setPicked(null); }}><option value="cap">최대 인정 {linkRate}%까지</option><option value="max">추가학습 시수 전체</option></select></label>
+        </FillSettings>
+        {opt.target === "max" && <small className="warn">전체를 채워도 추가학습 시수의 {linkRate}%까지만 인정됩니다.</small>}
       </div>
 
       <div className="kpa-bar2">
-        <div className="kpa-utabs" role="tablist">{[["table", "과목 표", Table2, ""], ["cal", "달력", CalendarDays, nPlan ? `미리보기 ${nPlan}` : savedItems.length ? `${savedItems.length}` : ""]].map(([k, l, Ic, n]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={18} /><span>{l}</span>{n && <em>{n}</em>}</button>)}</div>
+        <div className="kpa-utabs" role="tablist" aria-label="학생별 출석부 보기">{[["table", "과목 표", Table2, ""], ["cal", "달력", CalendarDays, nPlan ? `+${nPlan}` : savedItems.length ? `${savedItems.length}` : ""]].map(([k, l, Ic, n]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}><Ic size={18} /><span>{l}</span>{n && <em>{n}</em>}</button>)}</div>
         <span className="acts">
-          <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={!totalRoom || undefined} onClick={() => { if (!totalRoom) { showToast(opt.target === "cap" ? "고른 과목에 더 채울 시수가 없어요. 표에서 과목을 체크하거나 '채울 시수'를 '추가학습 시수 전체'로 바꿔 보세요." : "고른 과목에 더 채울 시수가 없어요. 표에서 과목을 체크해 주세요.", "error"); return; } makePlan(); setView("cal"); }}><Wand2 size={15} /> {plan ? "다시 뽑기" : `미리보기 ${totalRoom}시수`}</button>
-          <button type="button" data-kdn-bare className="kpa-btn pri" aria-disabled={!nPlan || undefined} onClick={() => { if (nPlan) { applyPlan(); return; } if (!totalRoom) { showToast("저장할 날짜가 없어요. 표에서 과목을 체크해 주세요.", "error"); return; } makePlan(); setView("cal"); showToast("먼저 미리보기를 만들었어요. 달력에서 날짜를 확인하고 '저장하기'를 한 번 더 눌러 주세요.", "success"); }}><Check size={15} /> 저장하기{nPlan ? ` ${nPlan}` : ""}</button>
+          <button type="button" data-kdn-bare className="kpa-btn preview" aria-disabled={!totalRoom || undefined} onClick={() => { if (!totalRoom) { showToast(opt.target === "cap" ? "고른 과목에 더 채울 시수가 없어요. 표에서 과목을 체크하거나 '채울 시수'를 '추가학습 시수 전체'로 바꿔 보세요." : "고른 과목에 더 채울 시수가 없어요. 표에서 과목을 체크해 주세요.", "error"); return; } makePlan(); setView("cal"); }}><Wand2 size={15} /> {plan ? "다시 배정" : "미리보기"}</button>
+          <button type="button" data-kdn-bare className="kpa-btn pri" aria-disabled={!nPlan || undefined} onClick={() => { if (nPlan) { applyPlan(); return; } if (!totalRoom) { showToast("저장할 날짜가 없어요. 표에서 과목을 체크해 주세요.", "error"); return; } makePlan(); setView("cal"); showToast("먼저 미리보기를 만들었어요. 달력에서 날짜를 확인하고 '저장하기'를 한 번 더 눌러 주세요.", "success"); }}><Check size={15} /> {nPlan ? `${nPlan}시수 저장하기` : "저장하기"}</button>
           <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={!undo.length || undefined} onClick={() => (undo.length ? restore() : showToast("되돌릴 작업이 없어요. 저장하거나 지운 뒤에 쓸 수 있어요.", "error"))} title={undo.length ? `마지막 작업(${undo[undo.length - 1].what}) 되돌리기` : "되돌릴 작업이 없어요"}><RotateCcw size={15} /> 되돌리기</button>
           <button type="button" data-kdn-bare className="kpa-btn danger" onClick={resetMine} title="이 학생의 예방지도를 모든 과목에서 지워요"><Trash2 size={15} /> 이 학생 초기화</button>
           {plan && <button type="button" data-kdn-bare className="kpa-x" onClick={() => setPlan(null)}><X size={13} /> 미리보기 취소</button>}
@@ -1385,12 +1416,12 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
       {view === "table" ? <>
         <div className="kpa-combo-top">
           
-          <div className="kpa-quick"><span>예방지도 넣을 과목</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>채울 수 있는 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
-            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />적은 예방지도</span><span><i className="s3" />새로 넣을 예방지도 (저장 전)</span><span><i className="ov" />한도 초과 (인정 안 됨)</span></span></div>
+          <div className="kpa-quick"><span>과목 선택</span><button type="button" data-kdn-bare onClick={() => { setPicked(defPick()); setPlan(null); }}>미도달 과목</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set(rows.filter(r => r.room > 0).map(r => r.key))); setPlan(null); }}>가능한 과목 모두</button><button type="button" data-kdn-bare onClick={() => { setPicked(new Set()); setPlan(null); }}>모두 해제</button>
+            <span className="kpa-legend2"><span><i className="s1" />교수부 프로그램</span><span><i className="s2" />기록한 예방지도</span><span><i className="s3" />미리보기</span><span><i className="ov" />한도 초과</span></span></div>
         </div>
         <div className="kpa-tw"><table className="kpa-st book3 combo"><thead>
-          <tr className="band"><th rowSpan={2} className="c-name">과목</th><th colSpan={hasAcad ? 5 : 4} className="b1">① 지금 이수 판정 <small>수업 출석{hasAcad ? "·성취율" : ""}만</small></th><th colSpan={7} className="b2 g2s">② 미도달 대비 · 예방지도 <small>판정과 별개</small></th></tr>
-          <tr><th>상태</th><th className="h-need" title="이수 기준 출석: 학점 × 16회의 2/3(올림)">기준<br />출석</th><th className="h-att" title="지금까지 수업에 출석한 시간">현재<br />출석</th><th title="앞으로 더 결석해도 되는 시간">결석<br />가능</th>{hasAcad && <th>성취율(40%)</th>}<th className="g2s" title="체크한 과목에 예방지도를 넣어요">넣기</th><th title="미도달이 되면 운영하는 추가학습 시수(학점 × 3)">추가학습<br />시수</th><th title="이수 기준 참여: 추가학습 시수의 2/3">기준<br />참여</th><th className="c-bar" title={`교수부 프로그램 + 적은 예방지도, 추가학습 시수의 ${linkRate}%까지`}>미리 인정 (최대 {linkRate}%)</th><th title="미도달이 되면 추가학습에서 더 참여해야 하는 시수">미도달 시<br />참여</th><th title="최대 인정까지 더 넣을 수 있는 시수">남은<br />시수</th><th title="저장된 예방지도를 과목별로 지워요">지우기</th></tr></thead>
+          <tr className="band"><th rowSpan={2} className="c-name">과목</th><th colSpan={hasAcad ? 5 : 4} className="b1">① 이수 판정 <small>수업 출석{hasAcad ? "·성취율" : ""} 기준</small></th><th colSpan={7} className="b2 g2s">② 예방지도 <small>이수 판정과 별도</small></th></tr>
+          <tr><th>상태</th><th className="h-need" title="이수 기준 출석: 학점 × 16회의 2/3(올림)">기준<br />출석</th><th className="h-att" title="지금까지 수업에 출석한 시간">현재<br />출석</th><th title="앞으로 더 결석해도 되는 시간">결석<br />가능</th>{hasAcad && <th>성취율(40%)</th>}<th className="g2s" title="체크한 과목에 예방지도를 넣어요">넣기</th><th title="미도달이 되면 운영하는 추가학습 시수(학점 × 3)">추가학습<br />시수</th><th title="이수 기준 참여: 추가학습 시수의 2/3">기준<br />참여</th><th className="c-bar" title={`교수부 프로그램과 예방지도의 합계 중 추가학습 시수의 ${linkRate}%까지만 인정됩니다.`}>{opt.target === "max" ? "채운 시수 / 전체" : `미리 인정 (최대 ${linkRate}%)`}</th><th title="미도달이 되면 추가학습에서 더 참여해야 하는 시수">미도달 시<br />참여</th><th title="선택한 목표까지 더 넣을 수 있는 시수">남은<br />시수</th><th title="저장된 예방지도를 과목별로 지워요">지우기</th></tr></thead>
           <tbody>{rows.map(r => { const np = planBy(r.key); const done = r.prog + r.got + np; const credited = Math.min(r.cap, done); const need2 = Math.ceil((r.max * 2) / 3); const still = Math.max(0, need2 - credited); const goal = Math.max(1, r.goal); const pct = v => `${(Math.max(0, Math.min(v, goal)) / goal) * 100}%`; const more = Math.max(0, r.room - np);
             const isOpen = openKey === r.key;
             const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject));
@@ -1399,13 +1430,13 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
             <th className="c-name">{r.row.subject}</th>
             <td><em className={`tag ${kc(r.st)}`} title={tagText(r.st)}>{r.st.status === "fail" ? "미도달" : tagText(r.st)}</em></td>
             <td className="c-need"><b>{r.st.need}</b></td><td className="c-att"><b>{r.st.att}</b></td><td className="big"><b>{safeText(r.st)}</b></td>
-            {hasAcad && <AcadCell a={acadOf(sid, r.row.subject)} />}
+            {hasAcad && <AcadCell compact a={acadOf(sid, r.row.subject)} />}
             <td className="g2s" title={!r.room ? `이미 다 채웠어요 (교수부 ${r.prog} + 저장된 예방지도 ${r.got})` : ""}><input type="checkbox" aria-label={`${r.row.subject} 고르기`} checked={pick.has(r.key)} disabled={!r.room && !pick.has(r.key)} onChange={() => setPick(s => { if (s.has(r.key)) s.delete(r.key); else s.add(r.key); return s; })} /></td>
             <td><b>{r.max}</b></td><td>{need2}</td>
             <td className="c-bar"><button type="button" data-kdn-bare className="fill1 btn" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : r.key)} title="눌러서 무엇이 인정됐는지 보기">
               {/* 막대 길이는 모든 줄이 같아요. 한도(목표)를 넘으면 전체를 '참여 합계' 기준으로 줄이고, 넘친 만큼을 빨간 조각으로 붙여요(세로선 = 한도) */}
               {(() => { const over = Math.max(0, done - r.goal); const tot = Math.max(goal, done); const w = v => `${(Math.max(0, v) / tot) * 100}%`; const a = Math.min(r.prog, r.goal), b2 = Math.min(r.got, Math.max(0, r.goal - r.prog)), c3 = Math.min(np, Math.max(0, r.goal - r.prog - r.got));
-                return <div className={`track${over ? " is-over" : ""}`} title={over ? `참여 ${done}시수 중 최대 ${r.goal}시수까지만 인정돼요. ${over}시수는 한도를 넘었어요.` : undefined}><i className="s1" style={{ width: w(a) }} /><i className="s2" style={{ width: w(b2) }} /><i className="s3" style={{ width: w(c3) }} />{over > 0 && <><i className="ov" style={{ marginLeft: `calc(${w(r.goal)} - ${w(a + b2 + c3)})`, width: w(over) }} /><span className="cap" style={{ left: w(r.goal) }} /></>}</div>; })()}
+                return <div className={`track${over ? " is-over" : ""}`} title={over ? `참여 ${done}시수 · 목표 ${r.goal}시수 · 인정 ${credited}시수` : undefined}><i className="s1" style={{ width: w(a) }} /><i className="s2" style={{ width: w(b2) }} /><i className="s3" style={{ width: w(c3) }} />{over > 0 && <><i className="ov" style={{ marginLeft: `calc(${w(r.goal)} - ${w(a + b2 + c3)})`, width: w(over) }} /><span className="cap" style={{ left: w(r.goal) }} /></>}</div>; })()}
               <span className="num"><b>{Math.min(done, r.goal)}</b> / {r.goal}<small className="ovn">{done > r.goal ? `+${done - r.goal}` : ""}</small></span><ChevronRight size={16} className="chev" /></button></td>
             <td>{still ? <b>{still}</b> : <span className="kpa-done"><Check size={13} /> 없음</span>}</td>
             <td>{more && minOne(r.st, r.got) && r.goal - r.prog - r.got <= 0 ? <span className="room-min" title={`교수부 프로그램 등으로 ${r.goal}시수는 이미 채웠지만, 미도달 과목은 예방지도 출석부에 1시수 이상 남겨야 해요.`}>1시수 필요</span> : more ? <b className="room-n">{more}</b> : <span className="kpa-done"><Check size={13} /> 다 채움</span>}</td>
@@ -1422,7 +1453,7 @@ function StudentBook({ ui = {}, setUi = () => {}, data, save, sids, ids, label, 
                 <p className="dim">예방지도는 출석이 아니에요 · 지금 출석 {r.st.att}/{r.st.need} (① 칸)</p></div>
             </div></td></tr>}
             </React.Fragment>; })}</tbody></table></div>
-      </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>주황 칩을 누르면 그 날짜를 빼요</span>}<span className="lg"><i className="new" />새로 넣을<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
+      </> : <div className="kpa-cal-wrap"><div className="ph"><b>{plan ? "미리보기 달력" : "저장된 예방지도 달력"}</b>{plan && <span>새로 배정한 과목을 누르면 해당 차시만 빠집니다.</span>}<span className="lg"><i className="new" />새로 배정<i className="saved" />저장됨<i className="abs" />결석<i className="off" />휴업일</span></div>
         {savedItems.length || plan ? <PlanCalendar items={[...savedItems, ...(plan?.items || [])]} from={from} to={to} off={off} absent={absentOn} onRemove={plan ? removeItem : null} /> : <p className="kpa-none">아직 저장된 예방지도가 없어요. '과목 표'에서 과목을 고르고 '미리보기'를 눌러 보세요.</p>}
       </div>}
     </section> : <p className="kpa-none">왼쪽에서 학생을 골라 주세요.</p>}
@@ -1633,14 +1664,12 @@ function SubjectBook({ ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent =
         <div className="ci tp"><span>기본 담당교사{!ownTeacher && autoTeacher ? <small className="auto"> 자동</small> : null}</span><TeacherPicker value={ownTeacher} names={knownTeachers(data, sids)} placeholder={autoTeacher || (autoTeachers.length > 1 ? `학생마다 다름 (${autoTeachers.length}명)` : "선생님 고르기")} inherited={!ownTeacher && !!autoTeacher} label={`${subject} 기본 담당교사`} onPick={name => save(v => withSubjectTeacher(v, subject, name), name.trim() ? `${subject} 기본 담당교사를 ${name.trim()} 선생님으로 정했어요.` : `${subject} 기본 담당교사를 지웠어요. 홈페이지 반 설정·나이스 파일 이름을 따라가요.`)} /></div>
         <label className="ci"><span>추가학습 시수</span><CommitInput type="number" min="0" value={String(maxH)} onCommit={val => save(v => ({ ...v, maxHours: { ...(v.maxHours || {}), [subject]: Number(val) || 0 } }))} /></label>
       </div>
-<div className="kpa-tbin" role="group" aria-label="채우기 설정"><span className="t">채우기</span>
-      <label className="ci"><span>날짜</span><select value={opt.mode} onChange={e => setOpt(o => ({ ...o, mode: e.target.value }))}><option value="spread">기간에 고르게</option><option value="order">앞 날짜부터</option><option value="random">무작위</option></select></label>
-      <label className="ci per"><span>기간</span><input type="date" min={rFrom} max={today} value={from} onChange={e => setOpt(o => ({ ...o, from: e.target.value }))} /><em>~</em><input type="date" min={rFrom} max={today} value={to} onChange={e => setOpt(o => ({ ...o, to: e.target.value }))} /><button type="button" data-kdn-bare className="mini" onClick={() => setOpt(o => ({ ...o, from: "", to: "" }))} title="학기 시작일 ~ 오늘">학기 전체</button></label>
-      <label className="ci"><span>방법</span><select value={opt.method} onChange={e => setOpt(o => ({ ...o, method: e.target.value }))}><MethodOptions alt cur={opt.method} /></select></label>
-    </div>
+      <div className="kpa-tbin kpa-fill" role="group" aria-label="채우기 설정">
+        <FillSettings opt={opt} onChange={patch => setOpt(o => ({ ...o, ...patch }))} from={from} to={to} min={rFrom} max={today} />
+      </div>
     </div>
     <div className="kpa-bar2">
-      <div className="kpa-utabs" role="tablist">{[["table", "출석부 표", Table2, `${sessions.length}차시`], ["cal", "달력", CalendarDays, lastAdded.length ? `새로 ${lastAdded.length}` : ""]].map(([k, l, Ic, n]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={sview === k} className={sview === k ? "on" : ""} onClick={() => setSview(k)}><Ic size={18} /><span>{l}</span>{n && <em>{n}</em>}</button>)}</div>
+      <div className="kpa-utabs" role="tablist" aria-label="과목별 출석부 보기">{[["table", "출석부 표", Table2, `${sessions.length}차시`], ["cal", "달력", CalendarDays, lastAdded.length ? `새로 ${lastAdded.length}` : ""]].map(([k, l, Ic, n]) => <button key={k} type="button" role="tab" data-kdn-bare aria-selected={sview === k} className={sview === k ? "on" : ""} onClick={() => setSview(k)}><Ic size={18} /><span>{l}</span>{n && <em>{n}</em>}</button>)}</div>
       <span className="acts">
         <button type="button" data-kdn-bare className="kpa-btn pri" onClick={autoFill}><Wand2 size={15} /> 고른 학생 자동 채우기</button>
         <button type="button" data-kdn-bare className={`kpa-btn${addOpen ? " on" : ""}`} aria-expanded={addOpen} onClick={() => setAddOpen(v => !v)}><Plus size={15} /> 직접 더하기</button>

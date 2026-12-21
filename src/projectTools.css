@@ -15,6 +15,31 @@
 .vp .vp-band .vp-btn{background:none;border:0;min-height:35px;font-weight:600;color:var(--vp-muted);padding:7px 9px}
 .vp .vp-band .vp-start{color:var(--vp-key)}
 .vp .vp-path{display:flex;align-items:center;justify-content:space-between;padding-inline:var(--vp-pad)}
+.vp .vp-perspective,.vp .vp-teacher-scope,.vp .vp-teacher-scope label,.vp .vp-teacher-scope strong{
+  display:flex;align-items:center;gap:8px;
+}
+.vp .vp-perspective{gap:3px;padding:3px;margin:7px 0;background:var(--vp-paper);border:1px solid var(--vp-line);border-radius:11px;flex:none}
+.vp .vp-perspective button{
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:6px 12px;
+  color:var(--vp-muted);font-size:14px;font-weight:700;min-height:35px;
+  border:1px solid transparent;border-radius:8px;background:transparent;white-space:nowrap
+}
+.vp .vp-perspective button[aria-pressed=true]{background:var(--vp-key);color:var(--vp-paper);font-weight:800}
+.vp .vp-perspective button:not([aria-pressed=true]):hover{color:var(--vp-key);background:var(--vp-tint)}
+.vp .vp-perspective button:focus-visible{outline-offset:1px}
+.vp .vp-teacher-scope{flex-wrap:wrap;font-size:14px;gap:6px}
+.vp .vp-teacher-scope label{font-weight:700;white-space:nowrap;color:var(--vp-ink)}
+.vp .vp-teacher-scope select{width:auto;max-width:210px;padding:5px 9px;min-height:34px;font-size:14px}
+.vp .vp-teacher-scope strong{border-radius:7px;background:var(--vpd-sky,var(--vp-bg));color:var(--vpd-blue,var(--vp-key));font-weight:700;font-size:14px;gap:5px;padding:5px 9px}
+@container vp-path (max-width:990px){
+  .vp .vp-panel .vp-path:has(.vp-perspective){flex-wrap:wrap;row-gap:0}
+  .vp .vp-path:has(.vp-perspective) .vp-steps{flex-basis:100%}
+  .vp .vp-panel .vp-perspective button{padding-inline:7px;gap:4px}
+}
+@container vp-path (max-width:370px){
+  .vp .vp-perspective button svg{display:none}
+  .vp .vp-teacher-scope select{max-width:150px}
+}
 .vp .vp-steps{display:flex;align-items:center;margin:0;flex:1}
 .vp .vp-steps button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px;flex:auto;background:none;border:none;border-radius:5px 5px 0 0;color:var(--vp-muted);font-size:15px}
 .vp .vp-steps button:hover{background:var(--vp-tint);color:var(--vp-key)}
