@@ -165,3 +165,62 @@
 @media print {
   .admission-state-icon {display:none!important}
 }
+
+/* PC 상담·진학 화면. 인쇄물과 판정에 쓰는 원본 값은 건드리지 않는다. */
+@media screen and (min-width:1024px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    & .kd-consultation-ui[data-ln-layout] .ln-plan table.ln-choices tbody tr>td:first-child,
+    & .kd-consultation-ui table.ln-choices .ln-choice-link .cs-navi,
+    & .kdn-conn-table .kdn-conn-school small {font-size:14px!important}
+    & .admission-case-ui {
+      & table.admission-detail-table {
+        & tr>:is(th,td) {
+          font-size:14px!important;line-height:1.4!important;
+          padding:8px 5px!important;height:37px;white-space:normal!important;
+          word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+        }
+        & tr>td :is(button,span,small) {font-size:14px!important}
+        & tbody tr>td div>span.admission-rate-label[style] {
+          font-size:14px!important;max-width:100%;padding:4px!important;white-space:normal!important;line-height:1.35;
+        }
+      }
+      & .kdn-case-table-wrap {min-width:0;max-width:100%}
+      & .kdn-case-table-wrap table.kdn-case-table:not(.kdn-cs-table,.kdn-uni-table) {
+        min-width:800px;
+        &.kdn-gst {min-width:0}
+        &>thead>tr>th {white-space:normal!important;word-break:keep-all}
+      }
+      & :is(.kdn-case-b-body,.kdn-case-b-step,.kdn-case-a-main),&.kdn-case-layout-c {
+        grid-template-columns:minmax(0,1fr);
+        &>* {min-width:0}
+      }
+      & .kdn-case-b-body:not(.is-wide) {grid-template-columns:minmax(0,1fr) 280px}
+      & .kdn-case-b-step.is-result>* {min-width:0;max-width:100%}
+    }
+    & .kdn-case-table-wrap table.kdn-case-table.kdn-conn-table {
+      min-width:845px;
+      &>thead>tr>th {white-space:normal!important;word-break:keep-all}
+      & .kdn-conn-school small {min-width:46px}
+    }
+    @media (max-width:1280px) {
+      & table.dn-navi-list {min-width:870px!important}
+      & .kdn-case-table-wrap table.kdn-case-table:not(.kdn-cs-table)>:is(thead,tbody)>tr>:is(th,td) {
+        padding-inline:6px!important;
+      }
+      & .kdn-case-table-wrap .kdn-conn-table .kdn-conn-school .rate i {width:48px!important}
+    }
+  }
+  /* 다크 모드에서 왼쪽 목록이 표를 가리던 좁은 PC는 목록을 위로 옮긴다. */
+  @media (max-width:1400px) {
+    html:root[data-kd-ui="dark"] body .kdn-app .admission-case-ui.kdn-case-layout-a {
+      & .kdn-case-a-grid {grid-template-columns:minmax(0,1fr);gap:12px}
+      & .kdn-case-a-side {display:contents}
+      & .kdn-case-a-brand {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;padding:8px 14px}
+      & .kdn-case-a-brand b {font-size:17px}
+      & .kdn-case-a-nav {display:flex;flex-wrap:wrap;gap:4px;padding:5px;border-radius:10px}
+      & .kdn-case-a-nav button {flex:1 1 auto;justify-content:center;min-height:36px;font-size:14px}
+      & .kdn-case-a-nav button svg {display:none}
+      & .kdn-case-a-cond {order:3}
+    }
+  }
+}

@@ -1,6 +1,6 @@
 /* 라이트(NEW) 업무 화면. 인쇄 스타일과 다른 모드는 건드리지 않는다. */
 html[data-kd-theme="light-new"] .kdn-app {
-  --ln-forest:#006d59;--ln-ink:#172f40;--ln-dim:#526979;--ln-border:#cbd8df;
+  --ln-forest:#006d59;--ln-ink:#10283c;--ln-dim:#41596b;--ln-border:#bdcdd8;
   --ln-photo:url('/images/ln-library.webp');
 }
 html[data-kd-theme="light-new"] .kdn-app:is([data-ln-view="admission"],[data-ln-view="admissionCases"]) {--ln-photo:url('/images/ln-campus.webp')}
@@ -16,7 +16,7 @@ html[data-kd-theme="light-new"] .kdn-work-bar .kdn-grade-pick button[aria-presse
 html[data-kd-theme="light-new"] .kdn-app:is([data-kd-sec="teacherZone"],[data-kd-sec="grades"],[data-kd-sec="minimumAchievement"]) {overflow-wrap:break-word;word-break:keep-all}
 html[data-kd-theme="light-new"] :is(.ln-grades-root,.kdr-page) :where(table) {font-variant-numeric:tabular-nums lining-nums;border-spacing:0}
 html[data-kd-theme="light-new"] :is(.ln-grades-root,.kdr-page) :where(th,td) {
-  font-variant-numeric:tabular-nums;vertical-align:middle;border:1px solid #cbd8df;
+  font-variant-numeric:tabular-nums;vertical-align:middle;border:1px solid #b5c6d1;
   text-align:center;line-height:1.45;overflow-wrap:anywhere;word-break:keep-all;
 }
 html[data-kd-theme="light-new"] :is(.ln-grades-root,.kdr-page) :where(thead th) {background:#edf4f6;color:#264454;font-weight:690}

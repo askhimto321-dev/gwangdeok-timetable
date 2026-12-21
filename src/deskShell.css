@@ -1,7 +1,7 @@
 /* 교직원 도구 공통 색. 밝기와 관계없이 위치, 선택 상태, 글자 크기는 동일하다. */
 @media screen {
   html[data-kd-theme="light-new"] {
-    --desk-ink:#162e42; --desk-muted:#4e6476; --desk-line:#cbd6df; --desk-paper:#fff;
+    --desk-ink:#10283c; --desk-muted:#42596b; --desk-line:#bdcdd8; --desk-paper:#fff;
     --desk-soft:#f3f6f9; --desk-accent:#006857; --desk-link:#155aab; --desk-warn:#944108;
     --desk-tint:#e8f1ff; --desk-on:#fff; --desk-active:#e0f3ed;
   }

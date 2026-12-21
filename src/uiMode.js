@@ -226,7 +226,7 @@ export function mapColorsInValue(value, role, mode = ACTIVE_MODE) {
 /* ---------- 스타일 속성 → 역할 ---------- */
 
 // 새 UI 본문 서체: 둥근 서체는 작은 글씨에서 뭉개져 보여, 획이 또렷한 Pretendard를 맨 앞에 둡니다
-// (index.html에서 이미 불러오는 서체입니다).
+// (theme.css에 등록한 가변 서체입니다).
 const NEW_UI_FONT = "'Pretendard'";
 const propertyRoles = new Map();
 function roleForProperty(name) {
@@ -301,7 +301,7 @@ export function wideMaxWidth(value) {
   return "min(1440px, calc(100vw - 48px))";
 }
 
-const styleCache = new WeakMap();
+const styleCaches = { light: new WeakMap(), 'light-new': new WeakMap(), dark: new WeakMap() };
 /* 라이트 모드 깊이감: 흰 바탕 + 테두리 + 둥근 모서리(14px 이상)인 '카드'에 아주 옅은 그림자를 더해
    바탕과 카드가 평평하게 붙어 보이지 않게 합니다(이미 그림자가 있으면 그대로). */
 const LIGHT_CARD_SHADOW = "0 1px 2px rgba(20,24,33,.04), 0 6px 20px rgba(20,24,33,.05)";
@@ -311,9 +311,8 @@ function lightCardShadow(style) {
   if (typeof bg !== "string" || !isWhiteish(bg) || !hasVisibleBorder(style)) return style;
   return { ...style, boxShadow: LIGHT_CARD_SHADOW };
 }
-/* 글자 위계(대시보드와 같은 규칙): 제목·큰 숫자(18px 이상)는 굵게 두고, 작은 이름표의 지나친 굵기(850~950)는
-   한 단계 낮추며, 회색 보조 글자는 보통 굵기(500)로. 화면 전체가 '전부 굵은 글씨'로 딱딱해 보이던 문제를 줄입니다. */
-export function softenType(style) {
+/* 밝은 배경에 쓰는 작은 회색 제목은 본문보다 굵게 유지한다. */
+export function softenType(style, mode = ACTIVE_MODE) {
   const weight = Number(style.fontWeight);
   if (!weight || weight < 650) return style;
   const size = pxOf(style.fontSize);
@@ -322,15 +321,16 @@ export function softenType(style) {
   const color = toneFor(style.color);
   if (color && color[3] > 0.5) {
     const [L, C] = color;
-    if (L >= 0.42 && L <= 0.78 && C < 0.06) next = 500;
+    if (L >= 0.42 && L <= 0.78 && C < 0.06) next = mode === "light-new" ? 600 : 500;
   }
   return next === weight ? style : { ...style, fontWeight: next };
 }
 export function mapStyleObject(style, mode = ACTIVE_MODE) {
   if (mode === "classic" || !style || typeof style !== "object") return style;
+  const styleCache = styleCaches[mode] ?? styleCaches.light;
   const cached = styleCache.get(style);
   if (cached) return cached;
-  const shaped = softenType(mode === "light" || mode === "light-new" ? lightCardShadow(style) : style);
+  const shaped = softenType(mode === "light" || mode === "light-new" ? lightCardShadow(style) : style, mode);
   const result = mapStyleColors(shaped, mode);
   // 화면 글자는 13px 아래로 내려가지 않게(11~12.5px 이름표·설명). 10px 안팎의 인쇄용 아주 작은 글자는 한 단계만 키워요.
   const raw = typeof result.fontSize === "number" ? result.fontSize : null;

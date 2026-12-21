@@ -154,3 +154,13 @@ test("PC 업무 표의 작은 글자만 표 안에서 14px로 올릴 수 있게 
     assert.equal(props.style.fontSize, 13);
   }
 });
+
+test("작은 회색 제목의 굵기와 색상 캐시는 밝은 화면과 어두운 화면에서 독립적이다", () => {
+  const label = Object.freeze({ fontWeight: 800, fontSize: 13, color: "#657085" });
+  const dark = mapStyleObject(label, "dark");
+  const light = mapStyleObject(label, "light-new");
+  assert.equal(dark.fontWeight, 500);
+  assert.equal(light.fontWeight, 600);
+  assert.notEqual(light.color, dark.color);
+  assert.equal(mapStyleObject(label, "dark"), dark);
+});

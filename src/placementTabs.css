@@ -327,3 +327,38 @@ html[data-kd-ui="dark"] .kpl dialog.ln-move {
   & dd { margin: 0; overflow-wrap: anywhere }
   & .ln-fixed { margin: 12px 0 0; line-height: 1.6 }
 }
+
+/* PC 반편성 표. 과목명이 길어도 행을 늘리고 조정 버튼은 끝 열에 남긴다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kpl {
+    & .kpl-stv table.ovt {
+      min-width:0;
+      & thead th {height:34px;line-height:1.3}
+      & thead tr:not(.grp) th, & thead .hd {
+        white-space:normal!important;word-break:keep-all;line-height:1.3;
+      }
+      & thead tr:not(.grp) th {padding-inline:4px!important}
+      & th.cl, & th.cl button {white-space:nowrap;min-width:44px}
+      & th.cl button {padding-inline:0}
+    }
+    & .kps-grid:not(:has(col:nth-child(15))) {min-width:0}
+    & .kps-grid :is(.sn,td.nm), & .kpl-grid td.nm .nmb {
+      overflow-wrap:anywhere;white-space:normal;line-height:1.35;
+    }
+    & .kps-legend :is(span,small), & .kps-fold summary small,
+    & .kcs :is(.kcs-chosen small,.kcs-card h4 small,.kcs-card h4 .cnt,.kcs-kpi em,.kcs-note,.kcs-list .no,.kcs-badge),
+    & .kpl-ttv :is(.ctiles .st,.sems i,.sem .gl,.sem .sub,.sub i,.cm i,.cm small),
+    & .kpl-side2 :is(.tile small,.tiles h6) {font-size:14px!important}
+  }
+}
+@media screen and (min-width:1001px) and (max-width:1240px) {
+  html:root[data-kd-ui="dark"] body .kpl {
+    & .kpl-split2:not(.searching), & .kcs-grid2 {grid-template-columns:minmax(0,1fr)!important}
+    & .kpl-tbl {order:-1}
+    & .kpl-side2 {position:static;max-height:none!important}
+    & .kcs-table-wrap:has(.narrow) {max-height:190px}
+    & .kcs-kpis {grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+    & .kcs-kpi {padding:10px;min-width:0}
+    & .kcs-kpi.is-total {grid-column:auto}
+  }
+}

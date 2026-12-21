@@ -1,6 +1,6 @@
 import { WORK_YEAR } from "./schoolYear.js";
 import React, { useEffect, useState } from "react";
-import { CalendarDays, Pencil, Printer } from "lucide-react";
+import { CalendarDays, ChevronDown, Pencil, Printer } from "lucide-react";
 import { fullSubject, schoolDayState } from "./ZoneToday.jsx";
 import { PERIOD_TIMES } from "./lessonStamps.js";
 
@@ -144,10 +144,13 @@ export default function LnTeacherWeek({ tables, names, grade, semester, owner, p
             const open=available(d,i);
             const live = lesson && d===day && i+1===state.cur?.no;
             return <td key={d} className={live ? "is-now" : d===day ? "is-today" : ""} title={lesson?.title}>
-              {draft && open.length ? <select aria-label={time(d,i)} value={lesson?.room || ""} onChange={e=>change(d,i,e.target.value)}>
-                <option value="">—</option>
-                {open.map(r=><option key={r} value={r}>{r}반 · {meeting(tables[r][d][i],names)}</option>)}
-              </select> : lesson ? <><span className="s">{lesson.title}</span><div>{lesson.room}반</div></> : <span className="none">—</span>}
+              {draft && open.length ? <span className="ln-week-pick">
+                <span hidden aria-hidden="true">{lesson ? `${lesson.room}반 · ${lesson.title}` : "—"}<ChevronDown size={14}/></span>
+                <select aria-label={time(d,i)} value={lesson?.room || ""} onChange={e=>change(d,i,e.target.value)}>
+                  <option value="">—</option>
+                  {open.map(r=><option key={r} value={r}>{r}반 · {meeting(tables[r][d][i],names)}</option>)}
+                </select>
+              </span> : lesson ? <><span className="s">{lesson.title}</span><div>{lesson.room}반</div></> : <span className="none">—</span>}
             </td>;
           })}
         </tr>)}</tbody>

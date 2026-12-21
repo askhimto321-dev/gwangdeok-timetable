@@ -1,80 +1,5 @@
 @import "./timetableTabs.css";
 
-/* 개인 시간표. 셀 사이의 선은 1픽셀, 교시와 점심 경계는 2픽셀로 유지한다. */
-html[data-kd-theme="light-new"] .kdn-ttb-layout {
-  grid-template-columns: minmax(0,1fr) clamp(252px,21vw,294px);
-  gap: 16px; align-items:start; container-type: inline-size;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb {
-  border: 1px solid #c8d3dc; border-radius: 12px; background:#fff; padding: 0; overflow:hidden;
-  gap:0; min-width:0;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-grid {
-  display:grid; gap:0; grid-template-columns:66px repeat(5,minmax(0,1fr)); font-variant-numeric: tabular-nums;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-grid > :is(div,button) {
-  margin:0; box-sizing:border-box; font:inherit; border:0; border-radius:0;
-  border-right:1px solid #e0e8ec; border-bottom:1px solid #d4dfe5;
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  min-width:0; text-align:center; line-height:1.3; gap:2px;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-grid > :nth-child(6n) {border-right:none}
-html[data-kd-theme="light-new"] .kdn-ttb-grid > div:nth-child(6n+1) {
-  background:#f5f7f8; color:#344b60; border-right:1px solid #bcced6;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-grid > div:nth-child(-n+6) {
-  height:36px; flex-direction:row; gap:6px; font-size:15px; font-weight:700;
-  background:#edf2f4; border-bottom:1px solid #bcced6; color:#30465b;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-grid > :nth-child(n+25):nth-child(-n+30) {border-bottom:2px solid #b5c9d2}
-html[data-kd-theme="light-new"] .kdn-ttb-grid .kdn-ttb-dh.is-today,
-html[data-kd-theme="light-new"] .kdn-ttb-grid .kdn-ttb-pt[data-tt-live] {background:#d8f0e7;color:#075c4c}
-html[data-kd-theme="light-new"] .kdn-ttb-dh.is-today span {background:#006750;color:#fff;border-radius:5px;padding:2px 6px;font-size:13px}
-html[data-kd-theme="light-new"] .kdn-ttb-pt b {font-size:14px;color:inherit;font-weight:700}
-html[data-kd-theme="light-new"] .kdn-ttb-pt small {font-weight:500;line-height:1.3;color:#526576;font-size:13px}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell {
-  min-height:clamp(54px,7.3vh,70px); padding:5px;
-  background:white;color:#172f40;
-  box-shadow:none;outline:none; opacity:1;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell.is-empty {background:#f7f9fa;color:#859698}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell {cursor:pointer}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell.is-today {background:#f0f9f6}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell.is-past {color:#536974}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-cell.is-next {box-shadow:inset 0 0 0 2px #087b66}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell.is-marked {background:#deedf9;box-shadow:inset 3px 0 #2f6095;color:#153d67}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell:is(:hover,:focus-visible) {outline:2px solid #306a93!important;outline-offset:-2px!important}
-@media(prefers-reduced-motion:no-preference) {
-  html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell {transition:background-color .14s,box-shadow .14s}
-}
-html[data-kd-theme="light-new"] .kdn-ttb-cell > b,
-html[data-kd-theme="light-new"] .kdn-ttb-cell > small,
-html[data-kd-theme="light-new"] .kdn-ttb-cell .mv .rm {
-  color:inherit; max-width:100%; white-space:normal; overflow:visible; overflow-wrap:anywhere;
-  text-overflow:clip; word-break:keep-all; text-wrap:balance; line-height:1.3;
-}
-html[data-kd-theme="light-new"] .kdn-ttb-cell > b {font-size:clamp(15px,1.09vw,17px);font-weight:660;letter-spacing:-.025em}
-html[data-kd-theme="light-new"] .kdn-ttb-cell > small,
-html[data-kd-theme="light-new"] .kdn-ttb-cell .mv :is(.g,.rm) {font-size:13px;color:#566a77;font-weight:490}
-html[data-kd-theme="light-new"] .kdn-ttb-cell .mv {justify-content:center;max-width:100%;gap:2px 5px}
-html[data-kd-theme="light-new"] .kdn-ttb-cell .mv .rm {border:none; background:none;padding:0}
-html[data-kd-theme="light-new"] .kdn-ttb-cell .mv .rm.go {color:#006957;font-weight:680}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell.is-now {background:#00644f;box-shadow:inset 0 0 0 2px #005842;color:white}
-html[data-kd-theme="light-new"] .kdn-ttb-layout button.kdn-ttb-cell.is-now:is(:hover,:focus-visible,.is-marked) {outline:2px solid #fff!important;outline-offset:-4px!important}
-html[data-kd-theme="light-new"] .kdn-ttb-cell.is-now :is(.mv .g,.mv .rm,small) {color:#fff}
-html[data-kd-theme="light-new"] .kdn-ttb-cell.is-now .mv .rm.go {color:#fff}
-html[data-kd-theme="light-new"] .ln-week-key {
-  display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-height:32px;padding:5px 10px;color:#475e6d;font-size:13px;
-  & span, & button {display:inline-flex;align-items:center;gap:6px}
-  & span {padding-left:4px;flex-wrap:wrap}
-  & small {font-size:13px;margin-left:5px;font-variant-numeric:tabular-nums}
-  & strong {color:#123a60;overflow-wrap:anywhere}
-  & button {font:inherit;cursor:pointer;font-weight:670;color:#254b61;min-height:32px;background:white;border:1px solid #becdd4;border-radius:7px;padding:4px 9px}
-  & .ln-move-only {margin-left:auto;color:#066354}
-  & button[aria-pressed=true] {background:#deedf9;color:#153d67;border-color:#2f6095}
-  & button:hover {border-color:currentColor}
-}
-html[data-kd-theme="light-new"] .kdn-ttb-layout .kdn-ttb-side {min-width:0;gap:12px}
 html[data-kd-theme="light-new"] .kdn-ttl-x.kdhx {--t:#086b58}
 html[data-kd-theme="light-new"] .kdn-ttl-x .hero {background:#123f39;color:white;padding:14px;gap:8px}
 html[data-kd-theme="light-new"] .kdn-ttl-x .hero :is(h3,.sub) {color:white;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
@@ -129,11 +54,6 @@ html[data-kd-theme="light-new"] .kd-tt-source td input {
 }
 html[data-kd-theme="light-new"] .kd-tt-source td input:focus-visible {outline:2px solid #00725c;outline-offset:1px}
 
-/* 표의 실제 남는 폭을 기준으로 보조 정보를 아래로 내린다. */
-@container (max-width: 945px) {
-  html[data-kd-theme="light-new"] .kdn-ttb-layout > :is(.kdn-ttb,.kdn-ttb-side) {grid-column:1/-1}
-  html[data-kd-theme="light-new"] .kdn-ttb-layout > .kdn-ttb-side {position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 @media (max-width:760px) {
   html[data-kd-theme="light-new"] .kdz-week .kdz-week-tw {overflow-x:auto}
   html[data-kd-theme="light-new"] .kdz-week .kdz-week-tw table {min-width:305px}

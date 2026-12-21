@@ -1,0 +1,209 @@
+/* 관리자 계정의 시간표 메뉴를 같은 순서로 읽고 비교할 수 있게 한다. */
+@media screen {
+  html:root .kdn-app .kdr-page .kdn-admin-main .account-workspace {
+    --staff-green:var(--work-active);
+    --staff-ink:var(--kdn-ink);
+    --staff-sub:var(--kdn-ink-soft);
+    --staff-line:color-mix(in srgb,var(--kdn-ink) 17%,var(--kdn-surface));
+    --staff-edge:color-mix(in srgb,var(--kdn-ink) 34%,var(--kdn-surface));
+    --staff-tint:color-mix(in srgb,var(--staff-green) 9%,var(--kdn-surface));
+    --staff-fill:var(--kdn-accent-ink,#fff);
+    --staff-weak:var(--kdn-muted);
+    --staff-danger:#a13025;
+    font-variant-numeric:tabular-nums;
+    & nav.account-nav[aria-label="계정 관리"] {
+      margin:0 0 10px;
+      border-bottom:1px solid var(--staff-line)!important;
+      & >button[aria-pressed] {
+        color:var(--staff-sub);
+        background:transparent!important;
+        border:0!important;border-radius:0!important;
+        padding:7px 10px 10px!important;
+        font-size:15px;
+      }
+      & >button[type=button][aria-pressed=true] {
+        color:var(--staff-green)!important;
+        box-shadow:inset 0 -3px var(--staff-green)!important;
+        background:transparent!important;
+      }
+      & button:hover {background:var(--staff-tint)!important}
+    }
+    & .staff-desk {
+      background:var(--kdn-surface);
+      border-color:var(--staff-line);
+      & :is(button,input[type=search],input:not([type]),input[type=password],select) {
+        background:var(--kdn-surface);color:var(--staff-ink);border-color:var(--staff-edge);
+      }
+      & input[type=checkbox] {min-height:0;flex:none}
+      & input::placeholder {font-size:14px;color:var(--staff-weak)}
+      & button:not(:disabled):hover {background:var(--staff-tint);color:var(--staff-green);border-color:var(--staff-green)}
+      & button.staff-quiet {color:var(--staff-sub);background:transparent;border-color:transparent}
+      & button.staff-fill:not(:disabled),& .staff-switch button[aria-pressed=true] {
+        background:var(--staff-green)!important;color:var(--staff-fill)!important;border-color:var(--staff-green)!important;
+        & b {color:inherit}
+      }
+      & button:disabled {color:var(--staff-weak);background:var(--kdn-surface-2);border-color:var(--staff-line)}
+      @media (min-width:901px) and (max-height:850px) {
+        & .staff-editor .staff-head {min-height:48px;padding-block:6px}
+        & .staff-editor .staff-scroll {padding-block:6px}
+        & .staff-editor .staff-fields label {row-gap:3px}
+        & .staff-editor .staff-matrix + p {margin:4px 0}
+        & .staff-editor .staff-matrix + p + button.staff-remove {margin-top:0}
+      }
+      & .staff-top {gap:8px;flex-wrap:wrap;padding:10px 12px}
+      & .staff-switch {
+        background:transparent!important;border:0!important;padding:0!important;
+        & button {gap:8px;border-color:var(--staff-line)!important;font-weight:700}
+        & button b {font-size:14px;color:var(--staff-sub)}
+        & button:not([aria-pressed=true]):last-child b {color:var(--flow-warn)}
+      }
+      & :is(.staff-roster,.staff-sections,.staff-foot,.staff-save) {border-color:var(--staff-line)}
+      & .staff-head {background:var(--kdn-surface-2);border-bottom:1px solid var(--staff-line);border-radius:0;min-height:54px}
+      & .staff-head span {font-size:14px}
+      & .staff-head .staff-identity {display:inline-flex;align-items:center;gap:5px;color:var(--staff-green);font-weight:700}
+      & .staff-head .staff-quiet {color:var(--staff-green);font-size:14px}
+      & .staff-sections {justify-content:flex-start;gap:6px!important;padding-inline:12px}
+      & .staff-sections button {font-size:14px;font-weight:700}
+      & .staff-sections button[aria-pressed=true] {color:var(--staff-green);background:var(--staff-tint)}
+      & .staff-filters {padding:10px 12px}
+      & .staff-filters svg {color:var(--staff-weak)}
+      & .staff-filters select {font-size:14px}
+      & .staff-list {scroll-padding-top:54px}
+      & .staff-list :is(.staff-row,.staff-labels) {
+        font-size:14px;
+        min-height:40px;
+        border-color:var(--staff-line)!important;
+        &>svg {color:var(--staff-weak)}
+      }
+      & .staff-labels {font-weight:710;background:var(--kdn-surface-2);color:var(--staff-sub)}
+      & .staff-row :is(.staff-id,.staff-role,.staff-years,.staff-years[data-empty=true]) {color:var(--staff-sub);font-size:14px}
+      & .staff-row :is(.staff-role svg,.staff-years[data-empty=false]) {color:var(--staff-green)}
+      & .staff-roster .staff-list button.staff-row[aria-pressed=true] {
+        background:var(--work-selected)!important;
+        box-shadow:inset 4px 0 var(--staff-green)!important;
+        color:var(--staff-ink);
+        &>b,&>svg {color:var(--staff-green)}
+      }
+      & .staff-list .staff-row>b {font-size:15px}
+      &[data-kind=admin] .staff-list :is(.staff-labels,.staff-row) {
+        grid-template-columns:minmax(86px,1fr) 66px minmax(0,3fr) 14px;
+        padding-block:0;
+        & > :nth-child(2) {justify-content:center;text-align:center}
+        & .staff-access {
+          display:grid;grid-template-columns:1.06fr 1fr 1.35fr 1.08fr 1fr 1fr 1fr;
+          align-self:stretch;white-space:normal;word-break:keep-all;line-height:1.25;
+          & >span {display:flex;align-items:center;justify-content:center;text-align:center;border-left:1px solid var(--staff-line)}
+          & >span:last-child {border-right:1px solid var(--staff-line)}
+        }
+      }
+      &[data-kind=admin] .staff-list {
+        & .staff-labels {min-height:49px}
+        & .staff-row {
+          min-height:51px;
+          &>b {padding-block:6px}
+          & .staff-id {font-size:14px}
+          & .staff-access span {color:var(--staff-weak)}
+          & .staff-access [data-on=true] {color:var(--staff-green)}
+          & .staff-access-count b {color:var(--staff-ink);font-weight:750}
+        }
+      }
+      & .staff-save {border-bottom-right-radius:10px}
+      & .staff-foot {border-bottom-left-radius:10px}
+      & .staff-save,& .staff-foot {font-size:14px;min-height:48px;background:var(--kdn-surface)}
+      & .staff-save [data-dirty=true] {color:var(--flow-warn)}
+      & .staff-foot b {color:var(--staff-green)}
+      & .staff-fields label,& p,& .staff-matrix,& button.staff-remove {font-size:14px;color:var(--staff-sub)}
+      & .staff-matrix {
+        border-color:var(--staff-line);
+        & >span {color:var(--staff-ink);background:var(--kdn-surface-2)}
+        & b,& label {border-color:var(--staff-line)}
+        & label:has(:disabled:checked),& label:has(:checked),& label:has(:enabled):hover {background:var(--staff-tint)}
+      }
+      & .staff-scroll h4 {font-size:16px;margin:16px 0 8px}
+      & .staff-scroll > h4:first-child {margin-top:0}
+      & .staff-access-editor {padding-top:17px}
+      & .staff-access-editor h4 {
+        display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+        & span {font-size:14px;font-weight:700;color:var(--staff-green)}
+      }
+      & .staff-checks {
+        gap:6px;
+        & > :is(label,span) {
+          display:flex;gap:9px;align-items:center;min-height:39px;padding:7px 10px;font-size:14px;
+          border-radius:6px;border:1px solid var(--staff-line);color:var(--staff-sub);
+        }
+        & > span >span {min-width:17px;text-align:center}
+        & > label:has(:checked),& > span[data-on=true] {
+          color:var(--staff-ink);font-weight:650;
+          background:var(--staff-tint);
+          border-color:color-mix(in srgb,var(--staff-green) 42%,var(--kdn-surface));
+        }
+        & label:hover {border-color:var(--staff-green)}
+        & small {color:var(--flow-warn);font-size:13px}
+        & svg {color:var(--staff-green)}
+      }
+      & .staff-elevate {border-color:var(--staff-line)}
+      & :is(.staff-warning,.staff-note,.staff-issue) {background:var(--flow-pale);color:var(--flow-warn)}
+      & button.staff-remove {margin-top:10px;color:var(--staff-danger);background:transparent;border-color:transparent}
+      & button.staff-remove:hover {color:var(--staff-danger);border-color:currentColor}
+      & .staff-manage {margin-top:16px;color:var(--staff-green);border-color:var(--staff-green)}
+      & .staff-modal {background:var(--kdn-surface);border-color:var(--staff-edge)}
+      & .staff-subjects :is(span,button,select,input,div) {font-size:14px!important}
+      @container staff-pane (max-width:590px) {
+        &[data-kind=admin] .staff-list :is(.staff-labels,.staff-row) {
+          grid-template-columns:95px 59px minmax(0,1fr) 12px;gap:2px;padding-inline:8px;
+        }
+        &[data-kind=admin] .staff-list .staff-row .staff-role {font-size:14px}
+      }
+      @container staff-pane (max-width:480px) {
+        &[data-kind=admin] .staff-list :is(.staff-labels,.staff-row) {
+          grid-template-columns:1.3fr 1fr 1fr 12px;
+          & .staff-access {display:flex;justify-content:center}
+          & .staff-access > span {border:0}
+          & .staff-access > :not(.staff-access-count) {display:none}
+        }
+      }
+    }
+  }
+  html[data-kd-ui="dark"] .kdn-app .kdr-page .kdn-admin-main .account-workspace {
+    --staff-danger:#ffa397;
+    & .staff-desk {color-scheme:dark}
+    & .staff-matrix input:disabled:checked {opacity:1;filter:brightness(1.5)}
+  }
+}
+
+/* 관리 화면 공통. 메뉴 제목과 현재 범위, 실행 항목을 구분한다. */
+@media screen and (min-width: 901px) {
+  html:root .kdn-app .kdr-page:has(.kdn-admin-layout) {
+    & .admin-scope-sticky .kd-scope-label {font-size:14px!important}
+    & .admin-scope-sticky>div:first-child span {font-size:14px!important}
+    & .kdn-admin-main .kd-admin-desk {
+      gap:16px;
+      & section {padding:16px 20px}
+      & h2 {font-size:18px;margin-bottom:10px}
+      & section>button {padding-block:12px;font-size:15px}
+      & section>.kd-action-row {padding-block:15px}
+      & .kd-action-row small {margin-top:2px}
+      & section>button:hover {background:color-mix(in srgb,var(--flow-active) 5%,var(--flow-paper))}
+      & .kd-name-audit summary small {font-size:14px}
+    }
+    & .kdn-admin-main .account-workspace {
+      & .stu-desk .stu-paper thead tr th {font-size:14px!important}
+      & .stu-desk .stu-paper td:last-child span,& .stu-desk aside p {font-size:14px}
+      & .account-nav + div:has(button strong + small) {
+        & button:has(strong + small) {
+          padding:14px!important;
+          border-color:var(--staff-line)!important;
+          border-radius:9px!important;
+        }
+        & button:has(strong + small):hover {border-color:var(--staff-green)!important}
+        & button strong {font-size:16px!important}
+        & button :is(small,small+span) {font-size:14px!important;line-height:1.45!important}
+        & button small {color:var(--staff-sub)!important}
+        & button small+span {color:var(--staff-green)!important}
+      }
+    }
+    & .kdn-admin-main :is(.kdn-admin-aux-tabs,.kdn-admin-steps) button {min-height:36px}
+    & .kdn-admin-main :is(.kdn-admin-aux-tabs button,.kdn-admin-steps button b) {font-size:14px!important}
+  }
+}

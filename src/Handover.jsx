@@ -10,6 +10,7 @@ import LoadState from "./LoadState.jsx";
 import { filterRoles, stepTiming } from "./handoverBoard.js";
 import MonthBoard, { MyMonth } from "./HandoverBoard.jsx";
 import "./handoverWorkspace.css";
+import { isNewUi } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
@@ -321,7 +322,16 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
   const [state, setState] = React.useState("idle");
   const [editing, setEditing] = React.useState(false);
   const [tab, setTab] = React.useState("timeline");
-  const [compactNotes, setCompactNotes] = React.useState(false);
+  const [desktop, setDesktop] = React.useState(() => isNewUi() && window.matchMedia("(min-width:961px)").matches);
+  React.useEffect(() => {
+    if (!isNewUi()) return;
+    const media = window.matchMedia("(min-width:961px)");
+    const resize = () => setDesktop(media.matches);
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  const [compactNotes, setCompactNotes] = React.useState(desktop);
+  const [stepVisibility, setStepVisibility] = React.useState({});
   const [shareOpen, setShareOpen] = React.useState(false);
   const [pasteOpen, setPasteOpen] = React.useState(false);
   const [whoFilter, setWhoFilter] = React.useState("");
@@ -450,6 +460,20 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
       return `${index + 1}. ${details.join(" · ") || "내용 없음"}`;
     }).join("\n") || "비어 있음";
   };
+  const sheet = desktop && !editing && !!task;
+  // 긴 업무명이나 확대 글꼴로 제목 높이가 달라져도 표 머리와 겹치지 않게 한다.
+  const panelHeader = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const header = panelHeader.current;
+    if (!sheet || tab !== "timeline" || !header || typeof ResizeObserver === "undefined") return;
+    const pane = header.closest(".kho-main");
+    if (!pane) return;
+    const observer = new ResizeObserver(() => {
+      pane.style.setProperty("--ho-head-height", header.offsetHeight + "px");
+    });
+    observer.observe(header);
+    return () => { observer.disconnect(); pane.style.removeProperty("--ho-head-height"); };
+  }, [sheet, tab]);
   if (!task) return <div className="kho-task"><LoadState title="업무 내용" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry} compact/></div>;
   const brief = [["summary", "업무 요약", "무엇을, 누구와, 언제 하는 업무인지", Info], ["must", "주의 사항", "놓치면 안 되는 점, 연락처", AlertTriangle], ["changes", "변경·제안", "예: 평가회 영상 대신 팜플렛 제작", FilePenLine]];
   const filledBrief = brief.filter(([k]) => task[k].trim());
@@ -469,11 +493,17 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
     monthSelect.current?.focus({ preventScroll: true });
     monthSelect.current?.closest(".ho-tools")?.scrollIntoView({ block: "nearest" });
   };
+  const expandable = visibleSteps.filter(hasStepDetails);
+  const showStep = step => stepVisibility[step.id] ?? (step.id === next?.id);
+  const allVisible = expandable.length > 0 && expandable.every(showStep);
+  const split = siblings.length > 1;
+  const toggleBrief = split && desktop ? `업무 분담 ${siblings.length}건${filledBrief.length ? " · 인계 메모" : ""}` : "인계 메모";
+  const sharedNotes = !editing && ((desktop && split) || (tab === "timeline" && filledBrief.some(([key]) => !desktop || key !== "must")));
   const shareLink = () => { const u = new URL(window.location.origin + window.location.pathname); u.searchParams.set(LINK_PARAM, duty.id); return u.toString(); };
   const tabs = [["timeline", "진행 단계", visibleSteps.length, ClipboardList], ["files", "자료", allFiles, Paperclip], ["comments", "코멘트", task.comments.length, MessageSquare]];
 
   return <div className="kho-task" data-editing={editing || undefined}>
-    <section className="kho-head">
+    <section className="kho-head" ref={panelHeader}>
       <button type="button" data-kdn-bare className="back" onClick={() => leave(onClose)}>← 목록</button>
       <div className="row">
         <div className="ho-title">
@@ -496,9 +526,9 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
         {task.steps.length > 0 && <><progress aria-label="올해 완료한 단계" value={finished} max={task.steps.length}/><b>연간 {finished}/{task.steps.length} 완료</b></>}
         {!canEdit && <span>읽기 전용</span>}
         {!canEdit && onFindRole && <button type="button" className="ho-find-role" data-kdn-bare onClick={onFindRole}>담당 지정 화면으로 <ChevronRight size={14}/></button>}
-        {!editing && tab === "timeline" && filledBrief.length > 0 &&
+        {sharedNotes &&
           <button type="button" data-kdn-bare className="ho-notes-toggle" aria-expanded={!compactNotes} onClick={() => setCompactNotes(v => !v)}>
-            인계 메모 {compactNotes ? "펼치기" : "접기"}<ChevronDown size={14}/>
+            {toggleBrief} {compactNotes ? "펼치기" : "접기"}<ChevronDown size={14}/>
           </button>}
         <div className="meta" role="status">{state === "conflict" ? "저장 보류 · 같은 항목 변경" : state === "failed" ? "저장 실패 · 초안 유지" : (editing || state === "dirty" || state === "saving") ? (state === "saving" ? "저장 중…" : state === "dirty" ? "고치는 중 · 자동 저장" : state === "saved" ? "저장됨" : "자동 저장") : task.updatedAt ? `${fmtAt(task.updatedAt)} ${task.updatedBy || ""} 수정` : "미작성"}</div>
       </div>
@@ -520,7 +550,7 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
         </div>
       </div>)}
     </section>}
-    {siblings.length > 1 && <section className="kho-parts">
+    {split && (!sheet || !compactNotes) && <section className="kho-parts">
       <div className="hd"><b>나눠 맡는 업무</b>{duty.group ? <span className="tag">타임라인 함께 쓰는 중</span> : null}
         {canEdit && <button type="button" data-kdn-bare className="lnk" onClick={() => leave(() => toggleShared(!duty.group))}>{duty.group ? "따로 쓰기" : "타임라인 함께 쓰기"}</button>}</div>
       <div className="cards">{siblings.map(x => { const me = x.duty.id === duty.id; const r = x.role; return <div key={x.duty.id} className={`part${me ? " me" : ""}`} role={me ? undefined : "button"} tabIndex={me ? -1 : 0} onClick={() => !me && leave(() => onOpen(x.duty.id))} onKeyDown={e => !me && e.key === "Enter" && !e.nativeEvent?.isComposing && onOpen(x.duty.id)}>
@@ -531,8 +561,9 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
       </div>; })}</div>
     </section>}
 
-    {(editing || (tab === "timeline" && !compactNotes && filledBrief.length > 0)) && <section className="ho-notes" aria-label="인계 메모">
-      {(editing ? brief : filledBrief).map(([k, label, ph, Icon]) => <div key={k} className={`k-${k}`}><b><Icon size={14} /> {label}</b>
+    {(editing || (filledBrief.length > 0 && (tab === "timeline" || (desktop && split)) &&
+      (!compactNotes || (desktop && task.must.trim())))) && <section className="ho-notes" aria-label="인계 메모">
+      {(editing ? brief : compactNotes ? filledBrief.filter(([k]) => k === "must") : filledBrief).map(([k, label, ph, Icon]) => <div key={k} className={`k-${k}`}><b><Icon size={14} /> {label}</b>
         {editing ? <AutoText label={label} value={task[k]} placeholder={ph} onChange={v => edit(t => ({ ...t, [k]: v }))} /> : <p>{task[k]}</p>}</div>)}
     </section>}
 
@@ -543,6 +574,10 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
             onClick={() => setTab(k)}><Icon size={16}/>{label}<small>{n}</small></button>)}
         </div>
         {tab === "timeline" && task.steps.length > 0 && <div className="ho-limits">
+          {sheet && expandable.length > 0 && <button type="button" data-kdn-bare className="ho-expand-all"
+            onClick={() => setStepVisibility(prev => ({ ...prev, ...Object.fromEntries(expandable.map(step => [step.id, !allVisible])) }))}>
+            {allVisible ? "모두 접기" : "모두 펼치기"}
+          </button>}
           <select ref={monthSelect} value={monthFilter} aria-label="단계 시기" onChange={e => setMonthFilter(Number(e.target.value))}>
             <option value={-1}>전체 기간</option>
             {[...SCHOOL_MONTHS, 0].map(m => {
@@ -566,7 +601,10 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
             <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시 사용</button>
           </div>}
         </div>}
-        <ol className={`kho-tl${editing ? " is-edit" : ""}`}>{byMonth.map(g => <li key={g.month} className={g.month ? (g.month >= 3 && g.month <= 8 ? "s1" : "s2") : "nil"}>
+        {sheet ? (visibleSteps.length > 0 && <StepSheet groups={byMonth} next={next} whoLabel={whoLabel}
+          canEdit={canEdit} editStep={editStep} onAddToPlanner={onAddToPlanner} duty={duty} showToast={showToast}
+          showStep={showStep} toggleStep={step => setStepVisibility(prev => ({ ...prev, [step.id]: !(prev[step.id] ?? (step.id === next?.id)) }))}/>)
+          : <ol className={`kho-tl${editing ? " is-edit" : ""}`}>{byMonth.map(g => <li key={g.month} className={g.month ? (g.month >= 3 && g.month <= 8 ? "s1" : "s2") : "nil"}>
           <span className={`mo${g.month ? (g.month >= 3 && g.month <= 8 ? " s1" : " s2") : " nil"}`}>{g.label}</span>
           <div className="steps">{g.steps.map(step => editing
             ? <StepEdit key={step.id} step={step} people={people} onChange={patch => editStep(step.id, patch)} onMove={dir => moveStep(step.id, dir)} onDup={() => dupStep(step.id)} onRemove={() => window.confirm("이 단계를 지울까요?") && edit(t => ({ ...t, steps: t.steps.filter(s => s.id !== step.id) }))} onUpload={(list, labels) => upload(list, step.id, labels)} showToast={showToast} />
@@ -575,7 +613,7 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
               <div className="bd"><div className="hl"><b className="tt">{step === next && <span className="ho-next">다음 할 일</span>}{step.title || "(제목 없음)"}</b><span className="mt">{doneNow(step) && <span className="ho-done">완료</span>}{step.who && whoLabel(step.who) ? <span className={`kho-who t${step.who === "all" ? "a" : personOf(step.who)?.tone ?? 0}`}>{whoLabel(step.who)}</span> : null}{step.when && <StepWhen step={step}/>}{doneBefore(step) && <em className="kho-last" title={`${step.doneYear}학년도에 끝냈어요(올해 진행에는 넣지 않아요)`}>{step.doneYear} 끝냄</em>}{onAddToPlanner && step.month > 0 && <button type="button" data-kdn-bare className="kho-cal" title={`내 일정에 넣기 (${stepDate(step)})`} onClick={() => onAddToPlanner({ date: stepDate(step), title: `${duty.text} · ${step.title || "할 일"}`, memo: step.detail })}><CalendarPlus size={13} /> 내 일정</button>}</span></div>{step.detail ? <Detail text={step.detail} /> : null}
                 {(step.links.length > 0 || step.files.length > 0) && <Chips links={step.links} files={step.files} showToast={showToast} />}</div>
             </article>)}</div>
-        </li>)}</ol>
+        </li>)}</ol>}
         {related.length > 0 && visibleSteps.length > 0 && <section className="ho-adjacent">
           <header><h3>다른 달의 업무 단계</h3>
             <button type="button" data-kdn-bare onClick={() => viewPeriod(-1)}>전체 단계 보기<ChevronRight size={14}/></button>
@@ -611,6 +649,61 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
 
     {pasteOpen && <PasteModal onClose={() => setPasteOpen(false)} onApply={raw => { const steps = raw.map(({ whoText, ...st }) => ({ ...st, who: st.who || matchWho(whoText, people) })); setEditing(true); edit(t => ({ ...t, steps: [...t.steps, ...steps] })); setPasteOpen(false); clearFilters(); setTab("timeline"); showToast(`${steps.length}단계를 넣었어요. 확인하고 고쳐 주세요.`, "success"); }} />}
   </div>;
+}
+
+function hasStepDetails(step) {
+  return !!(step.detail || step.links.length || step.files.length);
+}
+
+// 펼침 상태는 화면에서만 관리한다. 완료 체크와 자료 열기는 기존 단계의 동작을 공유한다.
+function StepSheet({ groups, next, canEdit, editStep, whoLabel, onAddToPlanner, duty, showToast, showStep, toggleStep }) {
+  const showOwner = groups.some(g => g.steps.some(s => s.who));
+  const showCalendar = !!onAddToPlanner && groups.some(g => g.month > 0);
+  return <table className="ho-sheet" aria-label="월별 진행 단계">
+    <colgroup>
+      <col className="ho-period-col"/><col className="ho-check-col"/><col/>
+      {showOwner && <col className="ho-owner-col"/>}
+      {showCalendar && <col className="ho-calendar-col"/>}
+    </colgroup>
+    <thead><tr>
+      <th scope="col">시기</th><th scope="col">완료</th><th scope="col">할 일</th>
+      {showOwner && <th scope="col">담당</th>}
+      {showCalendar && <th scope="col">내 일정</th>}
+    </tr></thead>
+    {groups.map(group => <tbody key={group.month}>{group.steps.map(step => {
+      const title = step.title || "(제목 없음)";
+      const done = doneNow(step);
+      const count = step.links.length + step.files.length;
+      const open = hasStepDetails(step) && showStep(step);
+      const content = <>
+        {step === next && <span className="ho-next">다음 할 일</span>}
+        <span className="ho-step-title">{title}</span>
+        {doneBefore(step) && <span className="ho-prior">{step.doneYear}학년도 완료</span>}
+        {!!count && <span className="ho-material-count" aria-label={`자료 ${count}개`}><Paperclip size={14}/>{count}</span>}
+      </>;
+      return <React.Fragment key={step.id}>
+        <tr className="ho-step-line" data-next={step === next || undefined} data-done={done || undefined}>
+          <td className="ho-time"><strong>{group.label}</strong>{step.when && <StepWhen step={step}/>}</td>
+          <td><button type="button" data-kdn-bare className="ck" disabled={!canEdit} aria-label={`${title} 올해 완료`}
+            aria-pressed={done} title={canEdit ? (done ? "올해 끝냄 취소" : "올해 끝냄") : (done ? "완료" : "미완료")}
+            onClick={() => editStep(step.id, toggleDonePatch(step))}>{done && <Check size={15}/>}</button></td>
+          <th scope="row">{hasStepDetails(step) ?
+            <button type="button" data-kdn-bare className="ho-reveal" aria-expanded={open} onClick={() => toggleStep(step)}>
+              <ChevronRight size={17} aria-hidden="true"/>{content}
+            </button> : <div className="ho-static">{content}</div>}</th>
+          {showOwner && <td className="ho-owner">{whoLabel(step.who) || "미정"}</td>}
+          {showCalendar && <td>{step.month > 0 ? <button type="button" data-kdn-bare className="ho-schedule"
+            aria-label={`${title} 내 일정에 넣기`} title={`내 일정에 넣기 (${stepDate(step)})`}
+            onClick={() => onAddToPlanner({ date: stepDate(step), title: `${duty.text} · ${step.title || "할 일"}`, memo: step.detail })}>
+            <CalendarPlus size={18}/></button> : "–"}</td>}
+        </tr>
+        {open && <tr className="ho-step-explanation"><td colSpan={3 + Number(showOwner) + Number(showCalendar)}>
+          {step.detail && <Detail text={step.detail}/>}
+          {!!count && <Chips links={step.links} files={step.files} showToast={showToast}/>}
+        </td></tr>}
+      </React.Fragment>;
+    })}</tbody>)}
+  </table>;
 }
 
 // 세부 내용 입력: 한 줄 = 한 항목. Enter로 다음 항목, 빈 줄에서 Backspace로 지우기, 앞 표시를 눌러 항목·문장·메모 바꾸기.

@@ -181,7 +181,7 @@
         & textarea:focus {height:65px}
       }
     }
-    @media(max-width:1250px) {
+    @media(max-width:1000px) {
       & .kap-main table.kap-t.is-rows {
         display:block;min-width:0!important;border:0;
         & thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

@@ -302,3 +302,8 @@ html[data-kd-theme="light-new"] .lnz .lnz-focus + .lnz-period-strip {border-top:
     }
   }
 }
+
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] .kdn-app .lnz .lnz-week button>span:first-child,
+  html:root[data-kd-ui] .kdn-app .lnz .lnz-period-strip li {font-size:14px!important}
+}

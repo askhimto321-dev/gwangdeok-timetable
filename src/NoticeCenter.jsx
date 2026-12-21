@@ -102,7 +102,7 @@ export function NoticeCenter({ children, classic }) {
               return <button key={entry.id} type="button" data-kdn-bare aria-current={current === entry ? "true" : undefined}
                 onClick={() => pick(entry)} data-type={entry.kind}>
                 <Mark size={16} aria-hidden="true"/>
-                <span>{name}</span><b>{entry.title}</b>
+                <span>{name}</span><ChevronRight size={16} className="ki-marker" aria-hidden="true"/><b>{entry.title}</b>
               </button>;
             })}
           </nav>}
@@ -110,7 +110,7 @@ export function NoticeCenter({ children, classic }) {
             <select value={current.id} onChange={e => setSelected(e.target.value)}>{entries.map(entry =>
               <option value={entry.id} key={entry.id}>{categories[entry.kind][0]} · {entry.title}</option>)}</select>
           </label>}
-          <article className="ki-body" tabIndex={0} ref={body} aria-labelledby="ki-title">
+          <article className="ki-body" data-topic={current?.kind} tabIndex={0} ref={body} aria-labelledby="ki-title">
             <div className="ki-title" aria-live="polite" aria-atomic="true">
               {current && <div data-type={current.kind}><Icon size={16} aria-hidden="true"/>{category}
                 {current.detail && <span>{current.detail}</span>}</div>}
@@ -126,7 +126,7 @@ export function NoticeCenter({ children, classic }) {
             <button data-kdn-bare type="button" aria-label="다음 안내" aria-disabled={index === entries.length-1} onClick={() => pick(entries[index+1])}><ChevronRight size={18}/></button>
           </div>}
           <span className="ki-hint">{classic ? "상단의 종 아이콘으로 다시 볼 수 있어요." : "닫은 뒤 내 계정에서 다시 볼 수 있어요."}</span>
-          <button className="ki-main" type="button" data-kdn-bare onClick={close}>{many ? "한 번에 닫기" : "닫기"}</button>
+          <button className="ki-main" type="button" data-kdn-bare onClick={close}>{many ? "모두 닫기" : "닫기"}</button>
         </footer>
       </div>
     </dialog>}

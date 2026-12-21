@@ -116,3 +116,31 @@
   html:root .kdn-mock.mk .mk-students td.mk-gc.g2 b { background: color-mix(in srgb,var(--n2) 18%,var(--kdn-surface)); }
   html[data-kd-ui="dark"] .kdn-mock.mk :is(.mk-minibar small.warn,.mk-absent) { color: #ffc48a !important; }
 }
+
+/* 과목별 학생 표와 반별 평균 비교도 점수·석차 열을 같은 기준선에 놓는다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdn-mock.mk {
+    & .mk-split .mk-scroll.is-short table.mk-table {
+      min-width:0!important;width:100%;table-layout:fixed;
+      & tr>:is(th,td) {
+        font-size:14px!important;height:39px;padding:6px 3px!important;
+        border-color:var(--mk-grid)!important;vertical-align:middle;text-align:center;
+      }
+      & tr>:not(:last-child) {border-right:1px solid var(--mk-grid)}
+      & tr>th {color:var(--kdn-ink);white-space:normal;word-break:keep-all;font-weight:700}
+      & tr>th:first-child {width:12%}
+      & tr>th:nth-child(3) {width:23%}
+      & tr>th:nth-child(5) {width:12%}
+      & tr>th:last-child {width:19%}
+      & td.name {overflow:visible;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+      & td .mk-absent {padding-inline:3px;white-space:normal;word-break:keep-all}
+    }
+    & .mk-scroll .mk-table.mk-classes {
+      & .mk-dv {grid-template-columns:50px minmax(0,1fr) 64px;gap:7px}
+      & tr>:is(th,td) {padding-inline:6px!important; border-color:var(--mk-grid)!important}
+      & tr>th {font-weight:700;white-space:normal;word-break:keep-all}
+      & th.bar,& td.bar {min-width:220px}
+    }
+  }
+  html[data-kd-ui="dark"] .kdn-mock.mk .mk-classes td.warn {color:#ffc48a!important}
+}

@@ -4,8 +4,8 @@ html[data-kd-theme="light-new"] .kdn-app[data-kd-sec],
 html[data-kd-theme="light-new"] .kdn-top-nav {
   color-scheme:light;
   --kdn-bg:#f4f7f8; --kdn-surface:#fff; --kdn-surface-2:#edf3f5;
-  --kdn-ink:#172f40; --kdn-ink-soft:#374f60; --kdn-muted:#516674;
-  --kdn-line:#d4dfe5; --kdn-control-line:#b8cbd1; --kdn-panel:#143b3c;
+  --kdn-ink:#10283c; --kdn-ink-soft:#2b4357; --kdn-muted:#42596a;
+  --kdn-line:#c4d1d9; --kdn-control-line:#a4b9c2; --kdn-panel:#143b3c;
   --kdn-accent:#006d59; --kdn-accent-text:#00644f; --kdn-accent-ink:#fff;
   --kdn-accent-soft:#dff4ec; --kdr-sec:#00735d;
   --kd-brand:#006d59; --kd-brand-dark:#005a49; --kd-brand-border:#66a797;

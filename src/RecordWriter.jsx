@@ -1241,6 +1241,14 @@ function RosterEventCount({ total, remaining }) {
   </span>;
 }
 
+function RosterIssueCell({ check, ok, texts }) {
+  const summary = check && issueSummary(texts.flatMap(text => activeIssues(text, ok)));
+  const label = !check ? "기재요령 점검 꺼짐" : summary.total ? `점검 ${summary.total}건 · 기재 불가 ${summary.block} · 권장 ${summary.warn}` : "점검 사항 없음";
+  return <span className="krw-issue-cell" title={label} role="img" aria-label={label}>
+    {check && <IssueDot summary={summary} />}
+  </span>;
+}
+
 function RosterAreas({ sid, rec, check, ok, events }) {
   const texts = HOMEROOM_AREAS.map(key => rec.textOf(sid, key));
   return <>
@@ -1252,8 +1260,8 @@ function RosterAreas({ sid, rec, check, ok, events }) {
       </span>;
     })}
     <span className="krw-roster-flags">
-      <span className="krw-issue-cell" title={check ? "기재요령 점검" : "기재요령 점검 꺼짐"}>{check && <IssueDot ok={ok} texts={texts}/>}</span>
-      <span className="krw-event-cell">{events}</span>
+      <RosterIssueCell check={check} ok={ok} texts={texts} />
+      <span className="krw-event-cell" title={events ? undefined : "행사 없음"}>{events}</span>
     </span>
   </>;
 }
@@ -1275,6 +1283,7 @@ function StudentList({ focused, collapsible = false, rosterHost = null, items, c
     else if (bottom > end) list.scrollTop += bottom - end;
   }, [current, lightNew, expanded, focused]);
   const homeroom = lightNew && statusLabel==="상태";
+  const subject = lightNew && statusLabel==="바이트";
   const search = <label className="krw-find"><Search size={14} /><input value={find} onChange={event => setFind(event.target.value)} aria-label="이름·번호 찾기" placeholder="이름·번호 찾기" />{find && lightNew && <button type="button" data-kdn-bare onClick={()=>setFind("")} aria-label="학생 검색 지우기"><X size={15}/></button>}</label>;
   const toggle = useRef(null);
   const listId = React.useId();
@@ -1295,11 +1304,11 @@ function StudentList({ focused, collapsible = false, rosterHost = null, items, c
   </button>;
   return <>
     {rosterHost ? createPortal(picker, rosterHost) : picker}
-    <nav id={listId} data-folded={rosterHost && !expanded ? true : undefined} className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
-    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels">
-      <b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b>
-      <b className="krw-flag-label" title="기재요령 점검">점검</b>
-      <b className="krw-flag-label" title="전체 행사 수 · 마우스를 올려 미확인 건수 보기">행사</b>
+    <nav id={listId} data-folded={rosterHost && !expanded ? true : undefined} className="krw-list" data-homeroom={homeroom || undefined} data-subject={subject || undefined} ref={ref} aria-label="학생 목록">
+    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom || subject ? <span className="krw-status-labels">
+      {homeroom ? <><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b></> : <b title="과세특 합계">{statusLabel}</b>}
+      <b className="krw-flag-label krw-issue-heading" title="기재요령 점검">점검</b>
+      {homeroom && <b className="krw-flag-label krw-event-heading" title="전체 행사 수 · 마우스를 올려 미확인 건수 보기">행사</b>}
     </span> : <span>{statusLabel}</span>}</div></div> : search}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare aria-current={s.sid === current || undefined} className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => pick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm" data-long={String(s.name || "").length > 9 || undefined}>{s.name}</span>
@@ -1311,7 +1320,7 @@ function StudentList({ focused, collapsible = false, rosterHost = null, items, c
 
 // 편집칸에서 버튼으로 포커스가 넘어가는 순간 행이 접혀 클릭이 빗나가지 않도록 한다.
 function keepGridTarget(event) {
-  if (getUiMode() === "light-new" && event.target.closest("button")) event.preventDefault();
+  if (writingDesk && event.target.closest("button,summary")) event.preventDefault();
 }
 
 // 한눈에 표의 학생 칸: 번호·이름만 크게, 다 쓰면 초록 번호. '자세히'는 줄에 마우스를 올리거나 쓰는 중일 때만 보여요.
@@ -1328,16 +1337,19 @@ function StudentCell({ no, name, done, total, onOpen }) {
 
 // 한눈에 표의 글 칸: 비어 있으면 입력칸만, 글이 있으면 바이트·복사, 점검에 걸리면 무엇이 걸렸는지 바로 아래에 적어요.
 function GridCell({ color, text, check, label, placeholder, onChange, meter, ok = [] }) {
-  const preview = getUiMode() === "light-new";
+  const preview = writingDesk;
   const locked = useContext(ReadOnlyContext);
   const issues = useMemo(() => (check && text.trim() ? activeIssues(text, ok) : []), [check, text, ok]);
-  const tone = issues.some(item => item.level === "block") ? "has-block" : issues.length ? "has-warn" : "";
+  const { block, warn } = issueSummary(issues);
+  const tone = block ? "has-block" : warn ? "has-warn" : "";
   return <td style={{ "--c": color }}>
     <textarea rows={2} value={text} readOnly={locked} spellCheck={false} aria-label={label} placeholder={placeholder} className={tone} onBlur={preview ? event => { event.currentTarget.scrollTop = 0; } : undefined} onChange={event => onChange(event.target.value)} />
     {text.trim() && <div className="cellft">{meter}
-      {preview && issues.length > 0 && <span className={`krw-grid-count ${tone}`}>{tone === "has-block" ? "불가" : "점검"} {issues.length}</span>}
       <CopyBtn text={text} /></div>}
-    {issues.length > 0 && <IssueMini issues={issues} />}
+    {issues.length > 0 && (preview ? <details className={`krw-grid-review ${tone}`}>
+      <summary>{[block && `기재 불가 ${block}건`, warn && `권장 ${warn}건`].filter(Boolean).join(" · ")}</summary>
+      <IssueMini issues={issues} />
+    </details> : <IssueMini issues={issues} />)}
   </td>;
 }
 function IssueMini({ issues }) {
@@ -1954,7 +1966,8 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
         <StudentList focused={focused} collapsible rosterHost={rosterHost} items={shown.map(s => ({ ...s, label: s.number }))} current={sid} onPick={pickStudent} find={find} setFind={setFind}
           meter={s => { const parts = HOMEROOM_AREAS.map(key => [{ ...RECORD_AREAS[key], limit: lim(key) }, neisBytes(rec.textOf(s.sid, key))]); const used = parts.reduce((sum, [, b]) => sum + b, 0); const cap = parts.reduce((sum, [area]) => sum + area.limit, 0); return { bar: false, p: cap ? used / cap : 0, over: parts.some(([area, b]) => b > area.limit), tip: parts.map(([area, b]) => `${area.short || area.label} ${b.toLocaleString()}/${area.limit.toLocaleString()}`).join(" · ") }; }}
           renderRight={s => {
-            const events = <RosterEventCount total={eventsOf(s).length} remaining={eventLeft(s)} />;
+            const total = eventsOf(s).length;
+            const events = total ? <RosterEventCount total={total} remaining={eventLeft(s)} /> : null;
             if (compact) return <RosterAreas sid={s.sid} rec={rec} check={check} ok={okOf(s.sid)} events={events} />;
             return <><span className="fill" role="img" aria-label={HOMEROOM_AREAS.map(key => `${RECORD_AREAS[key].label} ${rec.textOf(s.sid, key).trim() ? "작성" : "미작성"}`).join(", ")}>{HOMEROOM_AREAS.map(key => <i key={key} style={{ "--c": AREA_COLOR[key] }} className={rec.textOf(s.sid, key).trim() ? "on" : ""} />)}</span>{check && <IssueDot ok={okOf(s.sid)} texts={HOMEROOM_AREAS.map(key => rec.textOf(s.sid, key))} />}{events}</>;
           }} />
@@ -2365,10 +2378,10 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
     {stdFor && <StandardsModal chosen={!!acts.find(a => a.id === stdFor)?.stdSub} grade={grade} semester={semester} subjectName={acts.find(a => a.id === stdFor)?.stdSub || book?.subject || ""} picked={acts.find(a => a.id === stdFor)?.std || []} title={acts.find(a => a.id === stdFor)?.name || "활동"} onSave={saveStandards} onClose={() => setStdFor(null)} />}
     {!book ? <div className="krw-empty">담당 과목을 선택하세요.</div> : !rec.loaded ? <LoadState title="교과 기록" error={rec.error} onRetry={rec.retry}/>
       : !acts.length ? <div className="krw-empty"><b>먼저 수행평가 영역(활동)을 추가해 주세요.</b><span>다른 반에서 만든 목록이 있으면 '다른 반 활동 가져오기'로 복사할 수 있어요.</span></div>
-      : view === "table" ? <div className="krw-table-wrap"><table className="krw-table krw-grid" onMouseDown={keepGridTarget} style={getUiMode() === "light-new" ? { minWidth: Math.max(960, Math.ceil((118 + acts.length * 215) / .66)) } : undefined}><colgroup><col className="c-nm" />{acts.map(act => <col key={act.id} />)}<col className="c-tot" /></colgroup>
+      : view === "table" ? <div className="krw-table-wrap"><table className="krw-table krw-grid" onMouseDown={keepGridTarget} style={writingDesk ? { minWidth: Math.max(960, Math.ceil((118 + acts.length * 215) / .66)) } : undefined}><colgroup><col className="c-nm" />{acts.map(act => <col key={act.id} />)}<col className="c-tot" /></colgroup>
         <thead><tr><th className="nm">학생</th>{acts.map(act => <th key={act.id} style={{ "--c": actColor(acts, act.id) }}><span className="h"><i />{act.name}<small>{students.filter(s => rec.textOf(s.sid, act.id).trim()).length}/{students.length}명 작성</small></span></th>)}<th className="tot"><span className="h">과세특 총합본<small>활동 순서대로 줄바꿈 · 한도 {limit.toLocaleString()}</small></span></th></tr></thead>
         <tbody>{shown.map((s, i) => { const total = totalOf(s); const tb = neisBytes(total); return <tr key={s.sid} className={`${i % 2 ? "is-alt" : ""}${tb > limit ? " is-over" : ""}`}><StudentCell no={book.kind === "common" ? s.number : `${s.class}-${s.number}`} name={s.name} done={acts.filter(act => rec.textOf(s.sid, act.id).trim()).length} total={acts.length} onOpen={() => openStudent(s.sid)} />{acts.map(act => { const text = rec.textOf(s.sid, act.id); return <GridCell key={act.id} color={actColor(acts, act.id)} text={text} check={check} label={`${who(s)} ${act.name}`} placeholder={`${act.name} 쓰기`} onChange={value => rec.edit(`s|${s.sid}|${act.id}`, value)} meter={<span className="krw-bytes sm"><b>{neisBytes(text).toLocaleString()}</b> byte</span>} />; })}
-          <td className="tot"><TotalBudget acts={acts} texts={texts(s)} limit={limit} compact />{total && <><div className="krw-total-sm" tabIndex={getUiMode() === "light-new" ? 0 : undefined}>{total}</div><div className="cellft"><CopyBtn text={total} label="총합본 복사" /></div></>}</td></tr>; })}</tbody></table>{!shown.length && <p className="krw-side-empty">조건에 맞는 학생이 없어요.</p>}</div>
+          <td className="tot"><TotalBudget acts={acts} texts={texts(s)} limit={limit} compact />{total && <><div className="krw-total-sm" tabIndex={writingDesk ? 0 : undefined}>{total}</div><div className="cellft"><CopyBtn text={total} label="총합본 복사" /></div></>}</td></tr>; })}</tbody></table>{!shown.length && <p className="krw-side-empty">조건에 맞는 학생이 없어요.</p>}</div>
       : view === "area" ? <div className="krw-area">
         <div className="krw-seg">{acts.map(act => <button key={act.id} type="button" data-kdn-bare aria-pressed={actId === act.id} style={{ "--c": actColor(acts, act.id) }} onClick={() => setActId(act.id)}>{act.name}<em>{students.filter(s => rec.textOf(s.sid, act.id).trim()).length}/{students.length}</em></button>)}<span className="sp" /><button type="button" data-kdn-bare className="krw-btn" onClick={() => setPaste(true)}><ClipboardPaste size={14} /> 엑셀에서 붙여넣기</button></div>
         {shown.map(s => { const total = totalOf(s); return <div key={s.sid} className="krw-areacard"><Field label={who(s)} hint={acts.find(a => a.id === actId)?.name || "활동"} color={actColor(acts, actId)} text={rec.textOf(s.sid, actId)} limit={limit} share={{ total: neisBytes(total) }} check={check} ok={okOf(s.sid)} onOk={toggleOk(s.sid)} rows={3} meta={rec.metaOf(s.sid, actId)} onChange={value => rec.edit(`s|${s.sid}|${actId}`, value)} /><TotalBudget acts={acts} texts={texts(s)} limit={limit} compact /></div>; })}
@@ -2378,7 +2391,14 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) setFocused(false); }}>
         <StudentList focused={focused} collapsible rosterHost={rosterHost} statusLabel="바이트" items={shown.map(s => ({ ...s, label: book.kind === "common" ? s.number : `${s.class}-${s.number}` }))} current={sid} onPick={setSid} find={find} setFind={setFind}
           meter={s => { const b = neisBytes(totalOf(s)); return { p: limit ? b / limit : 0, over: b > limit, tip: `${b.toLocaleString()} / ${limit.toLocaleString()} byte · ${acts.filter(act => rec.textOf(s.sid, act.id).trim()).length}/${acts.length}개 활동 작성` }; }}
-          renderRight={s => { const total = totalOf(s); const b = neisBytes(total); return <><span className={`b${b > limit ? " over" : ""}`}>{b ? b.toLocaleString() : ""}</span>{check && <IssueDot ok={okOf(s.sid)} text={total} />}</>; }} />
+          renderRight={s => {
+            const total = totalOf(s);
+            const b = neisBytes(total);
+            return <>
+              <span className={`b${b > limit ? " over" : ""}`} title={b ? `${b.toLocaleString()} / ${limit.toLocaleString()} byte` : "미작성"}>{b ? b.toLocaleString() : ""}</span>
+              {writingDesk ? <RosterIssueCell check={check} ok={okOf(s.sid)} texts={[total]} /> : check && <IssueDot ok={okOf(s.sid)} text={total} />}
+            </>;
+          }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={book.subject} showClass={book.kind !== "common"}
             index={idx} count={order.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)} />

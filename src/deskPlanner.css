@@ -78,3 +78,16 @@
     & .kdp-day .kdhx .stats { border: 0; }
   }
 }
+
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdp {
+    & .kdp-grid :is(.wd,.d,.me,.sch,.more),
+    & .kdp-day :is(.chip,small,.gcal,.kdp-school span),
+    & .kdp-agenda :is(em,small,.kdp-empty),
+    & .kdp-legend :is(small,.me,.sch), & .kdp-stats small {
+      font-size:14px!important;line-height:1.4;
+    }
+    & .kdp-grid .cell :is(.me,.sch) {min-width:0;line-break:anywhere;overflow-wrap:anywhere;padding-inline:4px}
+    & .kdp-period-list button :is(span,em) {min-width:0;overflow-wrap:anywhere}
+  }
+}

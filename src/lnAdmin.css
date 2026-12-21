@@ -291,66 +291,20 @@
 /* 보낸 공지, 학사일정과 건의함에 있는 자료를 읽기 위한 화면. */
 @media screen {
   html:root[data-kd-theme="light-new"] body .kdn-app .kdr-page {
-    & :is(.ln-published,.ln-academic-month,.ln-feedback-columns,.ln-popup-preview,.ln-staff-read) {
+    & :is(.ln-academic-month,.ln-feedback-columns,.ln-popup-preview,.ln-staff-read) {
       --nw-line:#cbd7e0;
       --nw-ink:#162e41;
       --nw-dim:#536b7c;
       --nw-accent:#006b58;
       color:var(--nw-ink);font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere;word-break:keep-all;
     }
-    & :is(.ln-published,.ln-academic-month,.ln-feedback-columns) :is(h2,h3) {margin:0;font-size:17px;font-weight:750;letter-spacing:-.02em}
-    & :is(.ln-published,.ln-academic-month) button[data-kdn-bare] {
+    & :is(.ln-academic-month,.ln-feedback-columns) :is(h2,h3) {margin:0;font-size:17px;font-weight:750;letter-spacing:-.02em}
+    & .ln-academic-month button[data-kdn-bare] {
       display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;min-width:0;
       padding:6px 10px;border:1px solid var(--nw-line);border-radius:7px;color:inherit;
       background:white;font:inherit;font-size:14px;font-weight:650;cursor:pointer;
     }
-    & :is(.ln-published,.ln-academic-month) button[data-kdn-bare]:hover {border-color:#6ca798;background:#eef8f5}
-    & .ln-published {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
-    & .ln-published>header {display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:0 0 2px}
-    & .ln-published>header h2 {font-size:19px}
-    & .ln-published>header h2 small {display:inline-block;font-size:13px;background:#dbeee8;color:#0b5c4b;border-radius:6px;padding:3px 7px;vertical-align:middle}
-    & .ln-published>header span {color:var(--nw-dim);font-size:14px}
-    & .ln-published>header button[data-kdn-bare] {margin-left:auto;background:var(--nw-accent);color:white;border-color:var(--nw-accent);padding-inline:14px}
-    & .ln-posts {display:grid;grid-template-columns:minmax(330px,35%) minmax(0,1fr);gap:14px}
-    & .ln-posts>aside,& .ln-posts>article {min-width:0;background:white;border:1px solid var(--nw-line);border-radius:12px}
-    & .ln-posts>aside {display:flex;flex-direction:column;padding:14px 10px 0;gap:9px}
-    & .ln-post-search {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
-    & .ln-post-search label,& .ln-post-search select {
-      min-width:0;display:flex;align-items:center;padding:0 9px!important;gap:6px;border:1px solid #b9cad7!important;
-      border-radius:7px!important;background:white!important;color:var(--nw-dim)!important;font:inherit;font-size:14px!important;
-    }
-    & .ln-post-search input {width:100%;min-width:0;min-height:36px;font:inherit;font-size:14px!important;box-shadow:none!important;border:0!important;background:transparent!important;padding:0!important}
-    & .ln-post-search label:focus-within {outline:2px solid #369884;outline-offset:1px}
-    & .ln-post-list {max-height:clamp(265px,52dvh,690px);overflow:auto;scrollbar-width:thin;padding:2px;flex:1}
-    & .ln-post-list button[data-kdn-bare] {
-      display:grid!important;grid-template-columns:minmax(0,1fr);width:100%;padding:12px!important;text-align:left;
-      background:transparent!important;border:0!important;border-bottom:1px solid #d4dfe5!important;border-radius:0!important;
-    }
-    & .ln-post-list button[data-kdn-bare]:hover {background:#f1f7f9!important}
-    & .ln-post-list button[data-kdn-bare][aria-pressed=true] {background:#e5f4ef!important;box-shadow:inset 3px 0 #08745d!important;border-radius:8px!important}
-    & .ln-post-list button>span,& .ln-posts>article>header {
-      display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;color:var(--nw-dim);font-size:13px;font-weight:550;
-    }
-    & .ln-post-list button b {font-size:15px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-    & .ln-post-list button b svg {vertical-align:middle;margin-left:5px}
-    & .ln-post-list time {margin-left:auto}
-    & .ln-posts em {font-weight:700;font-size:13px;color:var(--nw-accent);background:#d4ede5;border-radius:5px;padding:3px 7px;font-style:normal}
-    & .ln-posts em:is([data-kind=제출],[data-kind=과제],[data-kind=수행평가]) {background:#ffecd8;color:#995016}
-    & .ln-posts em:is([data-kind=수업자료],[data-kind=상담]) {background:#dfedff;color:#2b5796}
-    & .ln-posts em[data-kind=신청] {background:#efe8fa;color:#624396}
-    & .ln-posts>aside footer {padding:10px 7px 14px;font-size:13px;color:var(--nw-dim);border-top:1px solid #dae4ea}
-    & .ln-posts>article {display:flex;flex-direction:column;padding:22px;scroll-margin-top:115px}
-    & .ln-posts>article>header button {margin-left:auto!important;color:#9a3e25!important}
-    & .ln-posts>article h3 {margin:20px 0 9px;font-size:22px;line-height:1.4}
-    & .ln-post-target {padding-bottom:18px;color:var(--nw-dim);font-size:14px;border-bottom:1px solid var(--nw-line)}
-    & .ln-posts>article p {margin:22px 0;font-size:16px;line-height:1.85;white-space:pre-wrap}
-    & .ln-post-files {margin-bottom:16px;font-size:14px;min-width:0}
-    & .ln-post-files :is(button,a) {max-width:100%;min-width:0}
-    & .ln-posts>article>footer {display:flex;align-items:center;gap:7px;margin-top:auto;padding:13px;background:#edf6f4;border-radius:8px;color:#075b4e;font-size:14px}
-    & .ln-posts>article>footer[data-done=true] {background:#fff2e7;color:#9e4716}
-    & .ln-posts>article>footer b {margin-left:auto}
-    & .ln-posts .ln-post-empty {margin:auto!important;color:var(--nw-dim)}
-
+    & .ln-academic-month button[data-kdn-bare]:hover {border-color:#6ca798;background:#eef8f5}
     /* 팝업 초안은 실제 팝업의 주소, 읽음 상태, 키보드 포커스에 관여하지 않는다. */
     & .ln-popup-preview {align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:12px;padding:16px 19px 24px;border-radius:12px;background:#dfe9ee;border:1px solid #c8d5dd}
     & .ln-popup-preview h3 {display:flex;align-items:center;gap:7px;color:#415e70;margin:0;font-weight:680;font-size:14px}
@@ -434,14 +388,6 @@
       & .ln-academic-month {grid-template-columns:minmax(0,1fr)}
     }
     @media (max-width:760px) {
-      & .ln-posts {grid-template-columns:minmax(0,1fr)}
-      & .ln-published>header {gap:7px 11px}
-      & .ln-published>header span {order:3;font-size:13px}
-      & .ln-published>header h2 {font-size:17px}
-      & .ln-published>header button {padding-inline:9px!important}
-      & .ln-post-list {max-height:245px}
-      & .ln-post-list button[data-kdn-bare] {padding:8px!important}
-      & .ln-posts>article h3 {font-size:19px}
       & .ln-staff-read progress {margin:0}
       & .ln-popup-preview {padding:12px}
       & .ln-popup-preview .ln-dialog h2 {font-size:19px}

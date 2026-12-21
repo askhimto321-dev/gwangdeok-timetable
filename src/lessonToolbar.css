@@ -195,3 +195,35 @@ html[data-kd-theme="light-new"] .ls .ls-port-summary .hero .ring .bg { fill:#103
     &:disabled { cursor:default; }
   }
 }
+
+/* 항목이 많은 채점표는 번호와 이름을 고정해 가로로 이동해도 학생을 확인한다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .ls {
+    & .ls-board thead th button {min-width:60px!important}
+    & .ls-board thead th button .lbl {word-break:keep-all!important;overflow-wrap:anywhere!important}
+    & .ls-scoring {
+      --seat:58px;
+      --name:114px;
+      scroll-padding-left:calc(var(--seat) + var(--name) + 4px);
+      &:focus-visible {outline:2px solid var(--ls-active);outline-offset:-2px}
+      & .ls-ptable {
+        border-collapse:separate!important;border-spacing:0;
+        & :is(th,td) {font-variant-numeric:tabular-nums}
+        & th {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}
+        & :is(th,td):nth-child(-n+2) {
+          position:sticky!important;left:0;z-index:2;box-sizing:border-box;
+          width:var(--seat);min-width:var(--seat);padding-inline:4px!important;
+        }
+        & :is(th,td):nth-child(2) {
+          left:var(--seat);min-width:var(--name);width:var(--name);
+          box-shadow:1px 0 var(--ls-edge);
+        }
+        & th:nth-child(-n+2) {z-index:3}
+        & td:nth-child(-n+2) {background:var(--desk-paper,var(--ls-surface))!important}
+        & tr:hover td:nth-child(-n+2) {background:var(--desk-soft,var(--ls-surface))!important}
+        & .ls-namebtn {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;max-width:100%;line-height:1.4}
+        & th:last-child {white-space:nowrap!important}
+      }
+    }
+  }
+}

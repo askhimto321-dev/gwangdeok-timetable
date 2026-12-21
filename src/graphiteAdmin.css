@@ -96,3 +96,17 @@
     }
   }
 }
+
+/* PC에서는 라이트와 같은 자리에 메뉴 제목과 학년·학기를 배치한다. */
+@media screen and (min-width:901px) {
+  html[data-kd-ui="dark"] .kdn-app .kdr-page:has(.kdn-admin-layout) .admin-scope-sticky {
+    background:var(--kdn-bg)!important;
+    border:0!important;padding:6px 0!important;margin-bottom:10px!important;
+    & >div:first-child {margin-right:auto;min-width:0!important;color:var(--kdn-ink)!important}
+    & >div:first-child b {font-size:23px!important;letter-spacing:-.035em;line-height:1.25}
+    & >div:first-child>svg,& >div:last-child {display:none!important}
+    @media (max-width:1100px) {
+      & >div:first-child span {display:none!important}
+    }
+  }
+}

@@ -367,6 +367,7 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, linkRat
         <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>
         <span className="sp" />
         {reviewing && saveStatus}
+        <div className="kap-work-tools">
         {canReview && <button type="button" data-kdn-bare className="kap-b kap-reco-toggle" onClick={()=>setShowRecognition(!reviewing)}>
           <ListChecks size={16}/>{reviewing ? "운영 일정 보기" : "학생별 인정 보기"}
         </button>}
@@ -375,8 +376,9 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, linkRat
         {batchButton}
         <button type="button" data-kdn-bare className="kap-b kap-files-toggle" title="한글 파일 · 빈 양식 · 양식 메모" aria-expanded={filesOpen} onClick={()=>{setFilesOpen(v=>!v);setMemoOpen(false);}}><Download size={15}/>한글<ChevronDown size={14}/></button>
         <button type="button" className="kap-b kap-tools-mobile" data-kdn-bare aria-label="전체 과목 작업" title="전체 과목 작업" onClick={()=>setToolsOpen(v=>!v)} aria-expanded={toolsOpen}><Files size={15}/></button>
-        <div className="kap-primary">{saveStatus}{previewButton}{saveButton}</div>
         </>}
+        </div>
+        {!reviewing && <div className="kap-primary">{saveStatus}{previewButton}{saveButton}</div>}
       </div>
       {reviewing ? <PlanRecognition key={subject} subject={subject} rows={recognitionOf(subject)}
         linkRate={linkRate} planHours={total} planCap={CREDIT_TABLE[credit]?.[1]} onShowBook={onShowBook}/> : <>
@@ -450,11 +452,11 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, linkRat
       save({ ...plan, rows }, true);
     }}/>}
     <datalist id="kap-teacher-options">{names.map(n=><option key={n} value={n}/>)}</datalist>
-    <div className="kap-tw kap-sessions"><table className="kap-t is-rows" onPaste={pasteRows}>
+    <div className="kap-tw kap-sessions"><table className="kap-t is-rows" aria-label={`${subject} 추가학습 운영 일정`} onPaste={pasteRows}>
       <thead><tr><th>{compact ? "차시" : "시수"}</th><th>운영일</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th><th>담당 교사</th></tr></thead>
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
         <td className="num">{i + 1}</td>
-        <td><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>
+        <td data-date-empty={!row.date || undefined}><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>
         <td><span className="kap-tag">{compact && row.method==="emo" ? "정서적 지원 · 공통" : ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
           : <textarea rows={2} className="kap-in kap-topic" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>

@@ -1,5 +1,5 @@
 @media screen {
-  html[data-kd-theme="light-new"] .kdn-app .kdr-page .kdn-admin-main .account-workspace {
+  html:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdn-app .kdr-page .kdn-admin-main .account-workspace {
     --staff-green:#006b58;--staff-ink:#19364a;--staff-sub:#506878;--staff-line:#dce5ea;--staff-edge:#bdced7;
     min-width:0;container:accounts / inline-size;color:var(--staff-ink);
     & .account-nav {display:flex;align-items:stretch;gap:18px;border-bottom:1px solid #c4d2d9;margin-bottom:10px}
