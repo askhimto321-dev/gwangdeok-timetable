@@ -1,6 +1,7 @@
 import LoadState from "./LoadState.jsx";
 import { batchRows, PLAN_COLUMNS, isContentLink } from "./addPlanBatch.js";
 import MinimumPrint from "./MinimumPrint.jsx";
+import PlanRecognition from "./PlanRecognition.jsx";
 import { getUiMode } from "./uiMode.js";
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
@@ -111,7 +112,8 @@ export default function AddLearningPlan(props) {
 }
 
 
-function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
+function PlanEditor({ initialSubject, initialRecognition, recognitionOf, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
+  const [showRecognition, setShowRecognition] = useState(!!initialRecognition);
   const [batch, setBatch] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const teacherRef = useRef(null);
@@ -274,6 +276,8 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
   if (all == null) return <section className="kpa-card kap"><LoadState title="추가학습 계획"/></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const compact = getUiMode() !== "classic";
+  const canReview = compact && typeof recognitionOf === "function" && subjects.includes(subject);
+  const reviewing = canReview && showRecognition;
   const printPlan = { ...plan, subject, year, sem, grade };
   const names = [...new Set([...teachersAll(subject), ...(plan.teacherPool || []), ...String(plan.teachers || "").split(/[,·、]/)].map(x=>x.trim()).filter(Boolean))];
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
@@ -335,14 +339,14 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
     noLink.length && "콘텐츠 링크",
   ].filter(Boolean);
   if (issues.length > reviewNames.length) reviewNames.push("운영 설정");
-  return <section className="kpa-card kap"><style>{CSS}</style>
+  return <section className="kpa-card kap" data-recognition={reviewing}><style>{CSS}</style>
     <MinimumPrint>{()=><PlanPages plan={printPlan}/>}</MinimumPrint>
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>완료 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
       {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수</small></button></li>; })}</ul>
         : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
-      {compact && <button type="button" className="kap-tools-toggle" data-kdn-bare onClick={()=>setToolsOpen(v=>!v)} aria-expanded={toolsOpen}>전체 과목 작업 <ChevronDown size={14}/></button>}
+      {compact && <button type="button" className="kap-tools-toggle" data-kdn-bare onClick={()=>{setShowRecognition(false);setToolsOpen(reviewing || !toolsOpen);}} aria-expanded={!reviewing && toolsOpen}>전체 과목 작업 <ChevronDown size={14}/></button>}
       {compact && blankButton}
       {compact && <div className="ln-plan-check">
         <span>운영 시수 <b>{sum} / {total}</b></span>
@@ -362,12 +366,20 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
           : <input className="kap-choose" value={subject} placeholder="과목명" onChange={e=>setSubject(e.target.value)} aria-label="과목명" />}
         <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>
         <span className="sp" />
+        {reviewing && saveStatus}
+        {canReview && <button type="button" data-kdn-bare className="kap-b kap-reco-toggle" onClick={()=>setShowRecognition(!reviewing)}>
+          <ListChecks size={16}/>{reviewing ? "운영 일정 보기" : "학생별 인정 보기"}
+        </button>}
+        {!reviewing && <>
         <button type="button" data-kdn-bare className="kap-b kap-settings" title="운영 설정" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)} aria-label="운영 설정"><Settings2 size={15}/><span>운영 설정</span></button>
         {batchButton}
         <button type="button" data-kdn-bare className="kap-b kap-files-toggle" title="한글 파일 · 빈 양식 · 양식 메모" aria-expanded={filesOpen} onClick={()=>{setFilesOpen(v=>!v);setMemoOpen(false);}}><Download size={15}/>한글<ChevronDown size={14}/></button>
         <button type="button" className="kap-b kap-tools-mobile" data-kdn-bare aria-label="전체 과목 작업" title="전체 과목 작업" onClick={()=>setToolsOpen(v=>!v)} aria-expanded={toolsOpen}><Files size={15}/></button>
         <div className="kap-primary">{saveStatus}{previewButton}{saveButton}</div>
+        </>}
       </div>
+      {reviewing ? <PlanRecognition key={subject} subject={subject} rows={recognitionOf(subject)}
+        linkRate={linkRate} planHours={total} planCap={CREDIT_TABLE[credit]?.[1]} onShowBook={onShowBook}/> : <>
       {filesOpen && <div className="kap-bar">{downloadButton}{combinedButton}{blankButton}{memoButton}</div>}
       {toolsOpen && <div className="kap-bar kap-bulk-tools"><b>전체 과목 작업</b>{makeButtons}{resetButtons}</div>}
       {issues.length ? <>
@@ -378,6 +390,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
         </button>
         {reviewOpen && report}
       </> : <div className="kap-review pass" role="status"><b><Check size={16}/>계획서 점검 통과</b></div>}
+      </>}
     </> : <>
     <div className="kap-title"><b>{subject || "과목"}</b>{saveStatus}<span className="sp" />{saveButton}{previewButton}{downloadButton}</div>
     <div className="kap-bar">
@@ -389,6 +402,8 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
     </div>
     </>}
     {preview && <PlanPreview plan={printPlan} onClose={() => setPreview(false)} onDownload={download} />}
+    {/* 일괄 입력 중인 값은 인정 내역을 보는 동안에도 유지한다. */}
+    <div className="kap-edit-body" hidden={reviewing}>
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{MEMO_GUIDE.map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
     {(!compact || settingsOpen) && <>
@@ -453,6 +468,7 @@ function PlanEditor({ initialSubject, year, sem, grade, subjects = [], creditOf 
       {unitButtons}
     </div> : report}
     {compact && unitEditor}
+    </div>
     </div>
   </section>;
 }

@@ -321,8 +321,8 @@ function IssueList({ text, ok = [], onToggle = null }) {
   </>;
 }
 // texts(영역별 글 목록)를 주면 영역마다 따로 점검해 더해요: 합쳐서 보면 영역 사이 경계(끝맺음 반복 등)에서 없는 지적이 생겨요
-function IssueDot({ text = "", texts = null, ok = [] }) {
-  const s = issueSummary((texts || [text]).flatMap(t => activeIssues(t, ok)));
+function IssueDot({ text = "", texts = null, ok = [], summary }) {
+  const s = summary ?? issueSummary((texts || [text]).flatMap(t => activeIssues(t, ok)));
   if (!s.total) return null;
   return <span className={`krw-dot ${s.block ? "is-block" : "is-warn"}`} title={`기재 불가 ${s.block} · 권장 ${s.warn}`}>{s.total}</span>;
 }
@@ -1210,8 +1210,11 @@ function WritingAreas({ student, rec, focus, setFocus, eventsOf, limitOf, check,
       const usage = <small className={bytes > limit ? "over" : text.trim() ? "on" : ""}>
         {writingDesk ? (text.trim() ? `${bytes.toLocaleString()} B` : "미작성") : <>{bytes.toLocaleString()}<span> / {limit.toLocaleString()}</span></>}{bytes > limit && " 초과"}
       </small>;
-      const issue = check && <IssueDot ok={ok} text={text} />;
-      return <button key={key} data-kdn-bare {...tab} data-area={key} title={`${RECORD_AREAS[key].label} · ${bytes.toLocaleString()} / ${limit.toLocaleString()} byte`}>
+      const summary = check && issueSummary(activeIssues(text, ok));
+      const issue = check && <IssueDot summary={summary} />;
+      const issueTip = summary?.total ? ` · 점검 ${summary.total}건` : "";
+      const eventTip = events.length ? ` · ${eventCountLabel(events.length, left)}` : "";
+      return <button key={key} data-kdn-bare {...tab} data-area={key} title={`${RECORD_AREAS[key].label} · ${bytes.toLocaleString()} / ${limit.toLocaleString()} byte${issueTip}${eventTip}`}>
         {writingDesk ? <>
           <span className="krw-area-title"><Icon aria-hidden="true" size={16} /><b>{areaLabels[key]}</b>{issue}</span>
           <span className="krw-area-meta">{usage}<RosterEventCount total={events.length} remaining={left} /></span>
@@ -1225,11 +1228,15 @@ function WritingAreas({ student, rec, focus, setFocus, eventsOf, limitOf, check,
   </div>;
 }
 
+function eventCountLabel(total, remaining) {
+  return `행사 ${total}개 · ${remaining ? `미확인 ${remaining}개` : "모두 확인"}`;
+}
+
 function RosterEventCount({ total, remaining }) {
   if (!total) return null;
-  const label = `행사 ${total}개 · ${remaining ? `미확인 ${remaining}개` : "모두 확인"}`;
+  const label = eventCountLabel(total, remaining);
   return <span className="krw-event-count" title={label} role="img" aria-label={label}>
-    <span>행사 {total}</span>
+    <span><span className="krw-event-prefix">행사 </span>{total}</span>
     {remaining > 0 && <span className="krw-evdot">남음 {remaining}</span>}
   </span>;
 }
@@ -1245,8 +1252,8 @@ function RosterAreas({ sid, rec, check, ok, events }) {
       </span>;
     })}
     <span className="krw-roster-flags">
-      {check && <IssueDot ok={ok} texts={texts}/>}
-      {events}
+      <span className="krw-issue-cell" title={check ? "기재요령 점검" : "기재요령 점검 꺼짐"}>{check && <IssueDot ok={ok} texts={texts}/>}</span>
+      <span className="krw-event-cell">{events}</span>
     </span>
   </>;
 }
@@ -1289,7 +1296,11 @@ function StudentList({ focused, collapsible = false, rosterHost = null, items, c
   return <>
     {rosterHost ? createPortal(picker, rosterHost) : picker}
     <nav id={listId} data-folded={rosterHost && !expanded ? true : undefined} className="krw-list" data-homeroom={homeroom || undefined} ref={ref} aria-label="학생 목록">
-    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels"><b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b><b className="krw-flag-label" title="기재요령 점검 · 전체 행사와 미확인 건수">확인</b></span> : <span>{statusLabel}</span>}</div></div> : search}
+    {lightNew ? <div className="krw-list-top">{search}<div className="krw-columns" aria-hidden="true"><span>번호</span><span>이름</span>{homeroom ? <span className="krw-status-labels">
+      <b title="자율·자치활동">자율</b><b title="진로활동">진로</b><b title="행동특성">행동</b>
+      <b className="krw-flag-label" title="기재요령 점검">점검</b>
+      <b className="krw-flag-label" title="전체 행사 수 · 마우스를 올려 미확인 건수 보기">행사</b>
+    </span> : <span>{statusLabel}</span>}</div></div> : search}
     {items.map(s => { const m = meter ? meter(s) : null; return <button key={s.sid} type="button" data-kdn-bare aria-current={s.sid === current || undefined} className={`${s.sid === current ? "is-on" : ""}${m?.over ? " is-over" : ""}`} title={m?.tip || ""} onClick={() => pick(s.sid)}>
       <span className="no">{s.label}</span><span className="nm" data-long={String(s.name || "").length > 9 || undefined}>{s.name}</span>
       {lightNew ? <span className="krw-status">{renderRight(s)}</span> : renderRight(s)}

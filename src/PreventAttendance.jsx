@@ -12,11 +12,13 @@ import { isNewUi } from "./uiMode.js";
 import "./graphiteMinimum.css";
 import "./preventControls.css";
 import "./minimumProgress.css";
+import "./preventLedger.css";
 import { createPortal } from "react-dom";
 import { PanelRightClose, PanelRightOpen, ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import AddLearningPlan from "./AddLearningPlan.jsx";
+import { RecognitionReason } from "./PlanRecognition.jsx";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, subjectStatus, sessionHours, sameSubject, absenceEffect, attendanceMark, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
@@ -145,7 +147,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     if (!data || !compact || !route || route === lastRoute.current) return;
     lastRoute.current = route;
     setStep(route.target==="plan" ? "plan" : sids.length ? "status" : "upload");
-    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:""});
+    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:"",planRecognition:false});
   }, [route, data, compact]);
   useEffect(() => {
     if (compact && data) onView?.(step==="plan"?"plan":step==="status"&&ui.sview==="matrix"?"matrix":"prevent");
@@ -166,6 +168,21 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   const planMode = compact && cur === "plan" && !tour;
   const bookMode = compact && cur === "book" && !tour;
   const linkRate = Number.isFinite(Number(data.linkRate)) && data.linkRate !== "" && data.linkRate != null ? Number(data.linkRate) : 60;
+  // 두 화면 모두 출석부의 전체 차시를 사용한다. 표시 중인 4개 차시로 합계를 제한하지 않는다.
+  const recognitionOf = requestedSubject => {
+    const subject = subjects.find(s => sameSubject(s, requestedSubject)) || requestedSubject;
+    const entries = sids.flatMap(sid => {
+      const item = info[sid].list.find(({ row }) => sameSubject(row.subject, subject));
+      return item ? [{ sid, ...item }] : [];
+    });
+    const max = Number(data.maxHours?.[subject]) || creditOf(entries[0]?.row) * 3;
+    const cap = Math.floor((max * linkRate) / 100);
+    return entries.map(({ sid, st }) => {
+      const prog = progFor(data.programs?.[sid], subject, max);
+      const row = { sid, label: label(sid), name: nameOf(sid), st, max, cap, prog, got: st.sess };
+      return { ...row, ...participationFor(row) };
+    });
+  };
   const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`], ["plan", "추가학습 계획서", "학교 양식 · 한글 파일"]];
   // 1학년: 현황 보기 다음에 반별 분류(성적 미도달·예상 → 추가학습, 출결 미도달 → 예방지도)
   if (String(grade) === "1") STEPS.splice(2, 0, ["sort", "반별 분류", sortNote(sids, info, acadOf)]);
@@ -173,6 +190,11 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   const snap = () => ({ step: cur, focus: fsid, ui, y: window.scrollY || 0 });
   const nav = ({ step: st, focus: fc, ui: u } = {}, { top = false } = {}) => {
     setHist(h => [...h.slice(-19), snap()]);
+    if (st === "plan") {
+      const fromBook = cur === "book" && ui.book === "subject";
+      const planSubject = fromBook ? subjects.find(s => s === ui.bsub) || subjects[0] : ui.planSubject;
+      setUi({ planRecognition: fromBook, planSubject });
+    }
     if (st) setStep(st); if (fc) setFocus(fc); if (u) setUi(u);
     if (top) { const el = document.querySelector(".kpa"); const y = el ? el.getBoundingClientRect().top + window.scrollY - 70 : 0; if ((window.scrollY || 0) > y) window.scrollTo?.({ top: y, behavior: "smooth" }); }
   };
@@ -252,8 +274,10 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
     {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
-    {cur === "book" && sids.length > 0 && <BookStep {...common} sessionsFor={sessionsFor} foldSettings={bookMode} />}
-    {cur === "plan" && <AddLearningPlan initialSubject={compact ? ui.planSubject : ""} year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
+    {cur === "book" && sids.length > 0 && <BookStep {...common} recognitionOf={recognitionOf} sessionsFor={sessionsFor} foldSettings={bookMode} />}
+    {cur === "plan" && <AddLearningPlan initialSubject={ui.planSubject} initialRecognition={ui.planRecognition}
+      recognitionOf={recognitionOf} linkRate={linkRate}
+      onShowBook={subject => nav({ step: "book", ui: { book: "subject", bsub: subject } }, { top: true })} year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
       creditOf={subject => { const vals = sids.flatMap(sid => (data.students[sid].subjects || []).filter(r => sameSubject(r.subject, subject)).map(r => Number(r.credit) || Number(r.total) || 0)).filter(Boolean); if (!vals.length) return 4; const v = vals.sort((a, b) => vals.filter(x => x === b).length - vals.filter(x => x === a).length)[0]; return Math.max(1, Math.min(4, v <= 4 ? v : Math.round(v / 16))); }}
       teachersOf={subject => Array.from(new Set(sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject))).map(sid => teacherFor(data, subject, sid)).filter(Boolean)))}
       allTeachersOf={subject => subjectTeacherNames(accounts, grade, sem, subject)} />}
@@ -1548,21 +1572,98 @@ function StudentBook({ foldSettings, ui = {}, setUi = () => {}, data, save, sids
   </div>;
 }
 
-// 과목별 출석부: 과목 하나의 차시 × 학생 표
-// 입력이 끝났을 때(칸을 벗어나거나 Enter) 한 번만 저장해요. 한글 입력이 끊기지 않게 글자마다 저장하지 않아요.
-// 차시가 많아 표가 넘칠 때: 몇 번째 차시까지 보이는지 알려 주고 앞뒤로 넘겨요(학생 이름·합계 칸은 고정)
-function ColPager({ boxRef, n }) {
-  const [st, setSt] = useState({ over: false, a: 1, b: n });
-  useEffect(() => {
-    const el = boxRef.current; if (!el) return undefined;
-    const calc = () => { const cols = [...el.querySelectorAll("thead th.sx")]; const L = el.getBoundingClientRect().left + (el.querySelector("th.st")?.offsetWidth || 0); const R = el.getBoundingClientRect().right - 312; const vis = cols.map((c, k) => { const r = c.getBoundingClientRect(); return r.left >= L - 2 && r.right <= R + 2 ? k + 1 : 0; }).filter(Boolean); setSt({ over: el.scrollWidth > el.clientWidth + 2, a: vis[0] || 1, b: vis[vis.length - 1] || n }); };
-    calc(); el.addEventListener("scroll", calc); window.addEventListener("resize", calc);
-    return () => { el.removeEventListener("scroll", calc); window.removeEventListener("resize", calc); };
-  }, [boxRef, n]);
-  if (!st.over) return null;
-  const go = d => { const el = boxRef.current; if (el) el.scrollBy({ left: d * 78 * 5, behavior: "smooth" }); };
-  return <div className="kpa-pager"><span><b>{st.a}–{st.b}</b>차시 보는 중 · 전체 {n}차시</span><button type="button" data-kdn-bare className="kpa-btn" disabled={st.a <= 1} onClick={() => go(-1)} aria-label="앞 차시 보기"><ChevronLeft size={15} /> 앞</button><button type="button" data-kdn-bare className="kpa-btn" disabled={st.b >= n} onClick={() => go(1)} aria-label="뒤 차시 보기">뒤 <ChevronRight size={15} /></button></div>;
+const SESSION_PAGE_SIZE = 4;
+
+function SessionHeader({ session, number, setMethod, remove }) {
+  if (!session) return <th scope="col" aria-label="차시 없음">–</th>;
+  const s = session;
+  return <th scope="col">
+    <div className="pl-number">
+      <b>{number}</b>
+      <button data-kdn-bare type="button" onClick={() => remove(s.id)} aria-label={`${number}차시 지우기`} title="이 차시 지우기"><X size={14} /></button>
+    </div>
+    <span title={s.to ? `${md(s.date)} – ${md(s.to)}` : md(s.date)}>{spanLabel(s)}</span>
+    <select aria-label={`${number}차시 운영 방법`} title={`${s.method} · 운영 방법 바꾸기`} value={s.method}
+      onChange={e => setMethod([s.id], e.target.value)}><MethodOptions cur={s.method} short /></select>
+    {(s.hours > 1 || s.to) && <div>{s.to && "최대 "}{s.hours}시수</div>}
+  </th>;
 }
+
+function SessionCell({ session, number, row, toggle, absentOn }) {
+  if (!session) return <td />;
+  const { sid, label } = row;
+  const s = session;
+  if (!s.to && absentOn(sid, s.date)) return <td className="pl-absent">결석</td>;
+  const n = s.to ? Number(attendHours(s, sid)) || 0 : Number(!!s.attend?.[sid]);
+  return <td>
+    <button type="button" data-kdn-bare className="pl-check" onClick={() => toggle(s.id, sid)}
+      aria-label={`${label} ${number}차시${s.to ? ` ${n}시수 변경` : ""}`} aria-pressed={s.to ? undefined : !!n}
+      data-active={!!n} title={s.to ? "눌러서 시수 바꾸기" : "참여 여부 바꾸기"}>
+      {!n ? "–" : s.to ? n : <Check size={17} strokeWidth={2.5} />}
+    </button>
+    {s.to && n > 0 && <div>{(s.on?.[sid] || []).map(d => `${Number(d.slice(8))}일`).join(" ")}</div>}
+  </td>;
+}
+
+function SubjectLedger({ subject, rows, sessions, start, pickSet, setChosen, togglePick, onOpenStudent,
+  setMethod, remove, toggle, absentOn, linkRate, go }) {
+  const [detail, setDetail] = useState("");
+  const slots = Array.from({ length: SESSION_PAGE_SIZE }, (_, i) => sessions[start + i]);
+  return <div className="kpa-bookwrap">
+    <div className="pl-scroll" role="region" aria-label={`${subject} 과목별 출석부`} tabIndex={0}>
+      <table className="kpa-book kpa-ledger" aria-label={`${subject} 출석과 추가학습 시수 인정`}>
+        <colgroup>{[12.5,8,6,12,6,6,6,6,7,6,8,7.5,9].map((width, i) => <col key={i} style={{ width: width + "%" }} />)}</colgroup>
+        <thead>
+          <tr>
+            <th scope="col" rowSpan={2}><label className="pl-person"><input type="checkbox" aria-label="표의 학생 모두 고르기"
+              checked={!!rows.length && rows.every(r => pickSet.has(r.sid))} onChange={e => setChosen(new Set(e.target.checked ? rows.map(r => r.sid) : []))} />학생</label></th>
+            <th scope="colgroup" colSpan={3} className="pl-course">이수 판정 · 수업 출석</th>
+            <th scope="colgroup" colSpan={4}>예방지도 출석부</th>
+            <th scope="colgroup" colSpan={5} className="pl-recognition">추가학습 시수 인정</th>
+          </tr>
+          <tr>
+            <th scope="col">현재 / 기준</th><th scope="col">남은 수업</th><th scope="col">판정 (시간)</th>
+            {slots.map((s, i) => <SessionHeader session={s} key={s?.id || i} number={start+i+1} setMethod={setMethod} remove={remove} />)}
+            <th scope="col">예방지도</th><th scope="col" title="교수부 프로그램으로 인정되는 시수">교수부</th><th scope="col">미리 인정</th>
+            <th scope="col">입력 가능<br />시수</th><th scope="col">미도달 시<br />추가 참여</th>
+          </tr>
+        </thead>
+        <tbody>{rows.map(row => {
+          const { sid, st, label, prog, got, credited, cap, room, still, over } = row;
+          const tone = toneOf(st);
+          const open = sid === detail;
+          return <React.Fragment key={sid}>
+            <tr className={pickSet.has(sid) ? "pl-picked" : ""}>
+              <th scope="row">
+                <div className="pl-person"><input type="checkbox" aria-label={`${label} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} />
+                  <button type="button" data-kdn-bare onClick={() => onOpenStudent(sid)} title={`${label} · 학생별로 만들기`}>{label}</button>
+                </div>
+              </th>
+              <td><b>{st.att} / {st.need}</b></td><td>{st.future}</td>
+              <td><span className={`pl-tag pl-${tone}`}>{tone === "bad" ? `미도달 · ${st.short} 부족` : tone === "ok" ? "충족" : `${tone === "mid" ? "위험" : "안정"} · 여유 ${st.safe}`}</span></td>
+              {slots.map((s, i) => <SessionCell key={s?.id || i} session={s} number={start+i+1} row={row} toggle={toggle} absentOn={absentOn} />)}
+              <td>{got}</td><td>{prog}</td>
+              <td><button data-kdn-bare type="button" className="pl-credit" aria-expanded={open}
+                aria-label={`${label} 미리 인정 ${credited} / ${cap}시수 계산 내역`} title="시수 계산 내역 보기" onClick={() => setDetail(open ? "" : sid)}>
+                {credited} / {cap}<ChevronDown size={13} /></button>
+                {over > 0 && <div className="pl-over">초과 {over}</div>}
+              </td>
+              <td>{room ? <b className="pl-room">{credited >= cap ? "필수 1" : room}</b> : <b className="pl-done">다 채움</b>}</td>
+              <td className={tone === "bad" ? "pl-required" : ""}>{tone === "ok" ? "–" : <b>{still}시수</b>}</td>
+            </tr>
+            {open && <tr><td colSpan={13} className="pl-detail"><RecognitionReason row={row} linkRate={linkRate} /></td></tr>}
+          </React.Fragment>;
+        })}</tbody>
+      </table>
+      {!rows.length && <p className="kpa-none">해당하는 학생이 없습니다.</p>}
+    </div>
+    <div className="pl-footer"><span>{rows.length}명 · 미리 인정 칸에서 계산 내역을 볼 수 있습니다.</span>
+      <button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("plan")}>추가학습 계획서 <ArrowRight size={15} /></button>
+    </div>
+    {!sessions.length && <p className="kpa-none"><ClipboardCheck size={16} /> 아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
+  </div>;
+}
+
 // 운영 방법 고르기: 학교 출석부 양식 순서(보충과제 · 정서적 지원 프로그램 · 학습멘토링 · 기초학력 연계)
 const SHORT_M = { 보충과제: "보충과제", "상담 프로그램": "상담", "학습코칭 프로그램": "학습코칭", 두드림학교: "두드림", 학습멘토링: "멘토링", "기초학력 연계": "기초학력", "온라인 콘텐츠": "온라인", 정서지원: "정서지원" };
 function MethodOptions({ cur = "", alt = false, short = false }) {
@@ -1579,21 +1680,27 @@ function CommitInput({ value = "", onCommit, ...rest }) {
   useEffect(() => () => { const x = live.current; if (x.editing && String(x.draft) !== String(x.value)) x.onCommit(String(x.draft)); }, []);
   return <input {...rest} value={draft} onFocus={() => setEditing(true)} onChange={e => { setEditing(true); setDraft(e.target.value); }} onBlur={commit} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.currentTarget.blur(); } }} />;
 }
-function SubjectBook({ foldSettings, ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent = () => {}, academicCalendar = {}, showToast = () => {}, data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
+function SubjectBook({ recognitionOf, go, foldSettings, ui = {}, setUi = () => {}, linkRate = 60, onOpenStudent = () => {}, academicCalendar = {}, showToast = () => {}, data, save, sids, label, nameOf, statusOf, days, off, today, subjects, year, sem }) {
   const subject = subjects.find(x => x === ui.bsub) || subjects[0] || ""; const setSubject = v => setUi({ bsub: v });
   const [bulkM, setBulkM] = useState(PREVENT_METHODS[0]);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const bookRef = useRef(null);
+  const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState("all");
   const [undoM, setUndoM] = useState(null);
   const [undoReset, setUndoReset] = useState(null);
   useEffect(() => { setUndoM(null); setUndoReset(null); }, [subject]);
   const [chosen, setChosen] = useState(null);
-  useEffect(() => { setChosen(null); }, [subject]);
-  const takers = sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject)));
+  useEffect(() => { setChosen(null); setPage(0); setFilter("all"); }, [subject]);
+  const recognition = recognitionOf(subject);
+  const takers = recognition.map(r => r.sid);
+  const rows = filter === "all" ? recognition : recognition.filter(r => toneOf(r.st) === filter);
   const rowOf = sid => (data.students[sid].subjects || []).find(r => sameSubject(r.subject, subject));
   const sessions = subjSessions(data.sessions, subject);
   const credit = creditOf(rowOf(takers[0]));
-  const maxH = Number(data.maxHours?.[subject]) || credit * 3;
+  const maxH = recognition[0]?.max ?? credit * 3;
+  const lastPage = Math.max(0, Math.ceil(sessions.length / SESSION_PAGE_SIZE) - 1);
+  const start = Math.min(page, lastPage) * SESSION_PAGE_SIZE;
+  useEffect(() => { setPage(n => Math.min(n, lastPage)); }, [lastPage]);
   // 기간: 학사일정의 학기 시작일 ~ 오늘(오늘 이후는 쓰지 않아요)
   const [rFrom, rTo] = semRange(year, sem, academicCalendar);
   const [opt, setOpt] = useState(() => ({ mode: "spread", method: "보충과제", from: "", to: "", ...(ui.bopt2 || {}) }));
@@ -1648,10 +1755,10 @@ function SubjectBook({ foldSettings, ui = {}, setUi = () => {}, linkRate = 60, o
   const autoTeacher = autoTeachers.length === 1 ? autoTeachers[0] : "";
   const tGroups = groupByTeacher(data, subject, takers.filter(sid => sessions.some(x => x.attend?.[sid])));
   // 학생마다 더 인정받을 수 있는 시수: 최대 인정(운영 기준 × 비율) − 프로그램 − 이미 받은 예방지도
-  const cap = Math.floor((maxH * linkRate) / 100);
-  const room = sid => { const got = sessionHours(sessions, sid).total; return Math.max(minOne(statusOf(sid, rowOf(sid)), got), cap - progFor(data.programs?.[sid], subject, maxH) - got); };
-  // 예방지도를 넣을 학생: 처음엔 이 과목에서 미도달이면서 더 넣을 시수가 있는 학생
-  const riskSids = () => takers.filter(sid => { const st = statusOf(sid, rowOf(sid)); return room(sid) > 0 && needsBook(st); });
+  const cap = recognition[0]?.cap ?? Math.floor((maxH * linkRate) / 100);
+  const byStudent = new Map(recognition.map(r => [r.sid, r]));
+  const room = sid => byStudent.get(sid).room;
+  const riskSids = () => recognition.filter(r => r.room > 0 && needsBook(r.st)).map(r => r.sid);
   // 처음엔 아무도 고르지 않아요(고른 학생만 들어가게). 미도달 학생은 위 버튼으로 한 번에 고를 수 있어요.
   const pickSet = chosen || new Set();
   const targets = takers.filter(sid => pickSet.has(sid));
@@ -1746,7 +1853,7 @@ function SubjectBook({ foldSettings, ui = {}, setUi = () => {}, linkRate = 60, o
     <div className="kpa-card kpa-sbh">
       <div className="hd">
         <label className="subj"><span className="sr">과목</span><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(s => <option key={s}>{s}</option>)}</select></label>
-        <span className="meta">{credit}학점 · 추가학습 <b>{credit * 3}시수</b> · 최대 인정 <b>{cap}시수</b> ({linkRate}%)</span>
+        <span className="meta">{credit}학점 · 추가학습 <b>{maxH}시수</b> · 참여 기준 <b>{Math.ceil(maxH * 2 / 3)}시수</b> · 최대 인정 <b>{cap}시수</b> ({linkRate}%)</span>
         {settings.toggle}
         <button type="button" data-kdn-bare className="kpa-btn print" onClick={() => { const books = teacherBooks({ data, subject, sessions, sids: takers, base: { year, sem, nameOf, data, credit } }); if (!books.length) { showToast("예방지도에 참여한 학생이 없어서 인쇄할 출석부가 없어요.", "error"); return; } printBooks(books, `${subject} 예방지도 출석부`); }}><Printer size={15} /> 출석부 인쇄{tGroups.length > 1 ? ` (교사 ${tGroups.length}명 · ${tGroups.length}부)` : ""}</button>
       </div>
@@ -1788,18 +1895,28 @@ function SubjectBook({ foldSettings, ui = {}, setUi = () => {}, linkRate = 60, o
       <button type="button" data-kdn-bare className="kpa-btn" aria-disabled={sessions.every(x => x.method === bulkM) || undefined} onClick={() => { if (sessions.every(x => x.method === bulkM)) { showToast(`이미 모든 차시가 ${bulkM}이에요.`, "error"); return; } setMethod(sessions.map(x => x.id), bulkM, true); }}><Check size={14} /> 모두 바꾸기</button>
       {undoM && <button type="button" data-kdn-bare className="kpa-x" onClick={restoreMethods}><RotateCcw size={13} /> 되돌리기</button>}
     </div>}
-    <div className="kpa-quick"><span>예방지도 넣을 학생 <b className="cnt">{targets.length}명</b></span><button type="button" data-kdn-bare onClick={() => setChosen(new Set(riskSids()))}>미도달 학생</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set(takers.filter(sid => room(sid) > 0)))}>채울 수 있는 학생 모두</button><button type="button" data-kdn-bare onClick={() => setChosen(new Set())}>모두 해제</button></div>
+    <div className="kpa-quick pl-tools">
+      <span>선택 <b className="cnt">{targets.length}명</b></span>
+      <button type="button" data-kdn-bare onClick={() => { setFilter("all"); setChosen(new Set(riskSids())); }}>미도달 학생</button>
+      <button type="button" data-kdn-bare onClick={() => { setFilter("all"); setChosen(new Set(takers.filter(sid => room(sid) > 0))); }}>채울 수 있는 학생 모두</button>
+      <button type="button" data-kdn-bare onClick={() => setChosen(new Set())}>모두 해제</button>
+      {sview === "table" && <div className="pl-pages">
+        <select aria-label="출석 판정별 보기" value={filter} onChange={e => { setFilter(e.target.value); setChosen(null); }}>
+          <option value="all">전체 {takers.length}명</option>
+          <option value="bad">미도달 {recognition.filter(r => toneOf(r.st) === "bad").length}명</option>
+          <option value="mid">위험 {recognition.filter(r => toneOf(r.st) === "mid").length}명</option>
+        </select>
+        {sessions.length > SESSION_PAGE_SIZE && <>
+          <button type="button" data-kdn-bare disabled={!start} aria-label="이전 차시" onClick={() => setPage(n => n - 1)}><ChevronLeft size={17} /></button>
+          <b aria-live="polite">{start+1}–{Math.min(start+SESSION_PAGE_SIZE, sessions.length)} / {sessions.length}차시</b>
+          <button type="button" data-kdn-bare disabled={page >= lastPage} aria-label="다음 차시" onClick={() => setPage(n => n + 1)}><ChevronRight size={17} /></button>
+        </>}
+      </div>}
+    </div>
     {sview === "cal" ? <div className="kpa-cal-wrap"><div className="ph"><b>{subject} 예방지도 달력</b><span>칩 = 그날 차시에 들어간 학생 수</span><span className="lg"><i className="new" />방금 채운<i className="saved" />저장됨<i className="off" />휴업일</span></div>
       {sessions.length ? <PlanCalendar items={sessions.map(x => ({ key: x.id, subject: `${Object.values(x.attend || {}).filter(Boolean).length}명`, date: x.date, method: x.method, kind: lastAdded.includes(x.id) ? "new" : "saved" }))} from={from} to={to} off={off} absent={() => false} onRemove={null} /> : <p className="kpa-none">아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
-    </div> : <div className="kpa-bookwrap">
-      <ColPager boxRef={bookRef} n={sessions.length} />
-      <div className="kpa-card scroll" ref={bookRef}>
-      <table className="kpa-book"><thead><tr className="band"><th className="st" rowSpan={2}><label className="pk"><input type="checkbox" aria-label="모두 고르기" checked={!!takers.length && targets.length === takers.length} onChange={e => setChosen(new Set(e.target.checked ? takers : []))} /> 학생</label></th>{sessions.length > 0 && <th colSpan={sessions.length} className="bs">예방지도 출석부 <small>칸을 눌러 넣고 빼요</small></th>}<th className="rs b1 r3">① 이수 판정</th><th colSpan={3} className="rs b2 r0w">② 추가학습 인정 <small>최대 {cap}시수</small></th></tr><tr>{sessions.map((s, i) => <th key={s.id} className="sx"><b>{i + 1}</b><small>{s.to ? spanLabel(s) : md(s.date)}</small><select className="mth" aria-label={`${i + 1}차시 운영 방법`} title="눌러서 이 차시 방법 바꾸기" value={s.method} onChange={e => setMethod([s.id], e.target.value)}><MethodOptions cur={s.method} short /></select>{(s.hours > 1 || s.to) && <small>{s.to ? `기간 · 최대 ${s.hours}시수` : `${s.hours}h`}</small>}<button type="button" data-kdn-bare className="del" aria-label="이 차시 지우기" onClick={() => remove(s.id)} title="이 차시 지우기"><X size={11} /></button></th>)}<th className="rs r3 b1c" title="앞으로 더 결석해도 이수 기준을 지킬 수 있는 시간">결석<br />가능</th><th className="rs r2 g2" title="이 과목 예방지도 출석부에 적힌 시수">적은<br />예방지도</th><th className="rs r1" title="교수부 프로그램으로 인정되는 시수">교수부<br />프로그램</th><th className="rs r0" title={`최대 인정 ${cap}시수까지 남은 시수`}>더 넣을 수<br />있는 시수</th></tr></thead>
-        <tbody>{takers.map(sid => { const st = statusOf(sid, rowOf(sid)); const h = sessionHours(sessions, sid);
-          return <tr key={sid} className={pickSet.has(sid) ? "pk-on" : ""}><th className="st"><label className="pk"><input type="checkbox" aria-label={`${label(sid)} 고르기`} checked={pickSet.has(sid)} onChange={() => togglePick(sid)} /><button type="button" data-kdn-bare className="nm" onClick={() => onOpenStudent(sid)} title="이 학생의 '학생별로 만들기'로 가기">{label(sid)}</button></label></th>{sessions.map(s => { if (s.to) { const n = Number(attendHours(s, sid)) || 0; return <td key={s.id}><button type="button" data-kdn-bare className={`chk num${n ? " on" : ""}`} title="눌러서 시수 바꾸기" onClick={() => toggle(s.id, sid)}>{n || ""}</button>{n > 0 && <small className="days">{(s.on?.[sid] || []).map(d => `${Number(d.slice(8))}일`).join(" ")}</small>}</td>; } const abs = absentOn(sid, s.date); return <td key={s.id} className={abs ? "absd" : ""}>{abs ? <small>결석</small> : <button type="button" data-kdn-bare className={`chk${s.attend?.[sid] ? " on" : ""}`} onClick={() => toggle(s.id, sid)}>{s.attend?.[sid] ? <Check size={13} /> : ""}</button>}</td>; })}
-            <td className={`rs r3 b1c st-${toneOf(st)}`}><b>{st.status === "fail" ? `${st.short} 부족` : st.status === "ok" ? "충족" : `${st.safe}시간`}</b></td><td className="rs r2 g2"><b>{h.total}</b></td><td className="rs r1">{progFor(data.programs?.[sid], subject, maxH)}</td><td className="rs r0">{room(sid) ? <b className="room-n">{room(sid)}</b> : <span className="kpa-done"><Check size={12} /> 다 채움</span>}</td></tr>; })}</tbody></table>
-      {!sessions.length && <p className="empty"><ClipboardCheck size={16} /> 아직 차시가 없어요. 학생을 고르고 '고른 학생 자동 채우기'를 눌러 보세요.</p>}
-    </div></div>}
+    </div> : <SubjectLedger key={subject} {...{ subject, rows, sessions, start, pickSet, setChosen, togglePick, onOpenStudent,
+      setMethod, remove, toggle, absentOn, linkRate, go }} />}
   </>;
 }
 

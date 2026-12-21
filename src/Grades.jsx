@@ -4,6 +4,7 @@ import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./s
 import SchoolGradeTrend from "./SchoolGradeTrend.jsx";
 import StudentAccountDesk from "./StudentAccountDesk.jsx";
 import "./semesterUpload.css";
+import "./mockGradeDesk.css";
 import { WORK_YEAR, FIRST_YEAR, localYearKey } from "./schoolYear.js";
 import { assertGradeYear, assertGradeTarget, cohortSettingsIssue } from "./gradeYear.js";
 import { DEFAULT_COHORT_SETTINGS, normalizeCohortSettings, cohortDataKey, legacyFor, cohortRecord as legacyCohortRecord, entryYearForGrade } from "./gradeCohorts.js";
@@ -2004,7 +2005,7 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
         {achievementInfo && <div className="cg-hist-split is-one"><ClassGradeHistogram metricLabel={metricLabel} bins={achievementInfo.letters.map((_, i) => [i, i + 1])} counts={achievementInfo.counts} total={achievementInfo.total} scale={5} avg={null}
           labels={achievementInfo.letters} title={`${metricLabel} 성취도 분포`} note={`${SEMESTER_LABELS[achievementInfo.lastKey] || achievementInfo.lastKey} 기준${achievementInfo.other ? ` · 그 외(P 등) ${achievementInfo.other}명` : ""}`} /></div>}
       </>}
-      {matrix && <ClassTermMatrix key={currentGrade+"-"+classNo} rows={rosterRows} scale={scale} onOpenStudent={onOpenStudent} filters={filters}/>}
+      {matrix && <ClassTermMatrix key={currentGrade+"-"+classNo} rows={rosterRows} allClasses={allClasses} scale={scale} onOpenStudent={onOpenStudent} filters={filters}/>}
       {view === "compare" && !hasSemesterStats && <div className="cg-foot">아직 올라온 학기 성적이 없어요. 아래 과목별 반 비교에서 선생님 ZONE에 저장한 정기시험을 볼 수 있어요.</div>}
       {view === "compare" && hasSemesterStats && showSummary && <ClassBandCompare metricLabel={metricLabel} classStats={sortedStats} sortKey={cmpSort} scale={scale} gradeMean={gradeMean} highlight={String(homeroomClass || (isAdmin ? "" : classNo))} onPick={isAdmin ? no => { setPickedClass(no); selectView("class"); } : null} />}
     </section>
@@ -2355,6 +2356,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
   const [query, setQuery] = useState("");
   const [detailSid, setDetailSid] = useState("");
   const [summaryMode, setSummaryMode] = useState("count");
+  const [studentMode, setStudentMode] = useState("grade");
   const [classMetric, setClassMetric] = useState("총점");
 
   useEffect(() => {
@@ -2569,6 +2571,9 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
       {analysisView === "students" && <section className="mk-card">
         <header className="mk-card-head">
           <div><b>학생별 총점 순위</b><span>{filtered.length}명{subjectFilter === "전체" && gradeFilter !== "all" ? ` · 한 과목이라도 ${gradeFilter}등급` : ""}</span></div>
+          <div className="mk-seg mk-view-scores" role="group" aria-label="학생별 점수 표시">
+            {[["grade", "등급"], ["score", "원점수"], ["both", "함께 보기"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={studentMode === key} onClick={() => setStudentMode(key)}>{label}</button>)}
+          </div>
           <div className="mk-picks">
             <label className="mk-search"><Search size={14} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="이름·학번 찾기" aria-label="학생 찾기" />{query && <button type="button" data-kdn-bare onClick={() => setQuery("")} aria-label="지우기">×</button>}</label>
             {pick("반", classFilter, setClassFilter, classOptions)}
@@ -2578,7 +2583,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
           </div>
         </header>
         <MockGradeLegend />
-        <div className="mk-scroll"><table className="mk-table mk-students">
+        <div className="mk-scroll"><table className="mk-table mk-students" data-student-mode={studentMode}>
           <thead><tr><th>등수</th><th>학번</th><th className="l">이름</th><th>총점</th>{MOCK_SUBJECTS.map(subject => <th key={subject} data-x-sub="등급,원점수">{subject}</th>)}</tr></thead>
           <tbody>{filtered.map(row => <tr key={row.sid} className={`is-click${row.isAbsent ? " is-absent" : row.rank != null && row.rank <= 3 ? " is-top" : ""}`} onClick={() => setDetailSid(row.sid)} title="눌러서 회차별 성적 보기">
             <td><span className="mk-rank">{row.rank ?? "-"}</span></td>
@@ -2665,12 +2670,12 @@ function MockGradeTable({ rows, cuts = {}, mode = "count", onMode, onPick }) {
       if (Number.isFinite(score) && (mins[g - 1] == null || score < mins[g - 1])) mins[g - 1] = score;
     });
     const official = Array.isArray(cuts?.[subject]) ? cuts[subject] : null;
-    return { subject, counts, mins, official, total: counts.reduce((a, b) => a + b, 0) };
+    return { subject, counts, mins, official, peak: Math.max(...counts), total: counts.reduce((a, b) => a + b, 0) };
   });
   const modes = [["count", "인원"], ["rate", "비율"], ["cut", "등급컷"]];
   const anyObserved = mode === "cut" && data.some(item => !item.official);
   return <section className="mk-card">
-    <header className="mk-card-head"><div><b>과목별 등급 분포</b><span>과목을 누르면 자세히 볼 수 있어요</span></div>
+    <header className="mk-card-head"><div><b>과목별 등급 분포</b>{!mobile && mode !== "cut" && data.length > 0 && <span className="mk-peak-key">과목별 최다 인원</span>}</div>
       <div className="mk-seg" role="group" aria-label="보기 선택">{modes.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={mode === key} onClick={() => onMode(key)}>{label}</button>)}</div></header>
     {data.length > 0 && mobile && mode !== "cut" ? (() => {
       const item = data.find(entry => entry.subject === mobileSubject) || data[0];
@@ -2683,15 +2688,17 @@ function MockGradeTable({ rows, cuts = {}, mode = "count", onMode, onPick }) {
         <button type="button" data-kdn-bare className="kdm-mkdist-go" onClick={() => onPick(item.subject)}>{item.subject} 자세히 보기 →</button>
       </div>;
     })() : !data.length ? <p className="mk-empty">등급 자료가 없어요.</p> : <div className="mk-scroll is-auto"><table className="mk-table mk-gradetable">
-      <thead><tr><th className="l">과목</th>{Array.from({ length: 9 }, (_, i) => <th key={i}>{i + 1}등급</th>)}<th>{mode === "cut" ? "기준" : "응시"}</th></tr></thead>
+      <thead><tr><th className="l">과목</th>{Array.from({ length: 9 }, (_, i) => <th key={i} style={{ "--mk-hue": `var(--n${i + 1})` }}>{i + 1}등급</th>)}<th>{mode === "cut" ? "기준" : "응시"}</th></tr></thead>
       <tbody>{data.map(item => <tr key={item.subject} className="is-click" onClick={() => onPick(item.subject)}>
-        <td className="l strong">{item.subject}</td>
+        <td className="l strong"><button type="button" data-kdn-bare className="mk-open-subject" aria-label={`${item.subject} 자세히 보기`}>{item.subject}</button></td>
         {item.counts.map((n, i) => {
           if (mode === "cut") {
             const value = i === 8 ? null : item.official ? item.official[i] : item.mins[i];
             return <td key={i} className={`mk-gc g${i + 1}`}><b>{value ?? "-"}</b></td>;
           }
-          return <td key={i} className={n ? `mk-gc g${i + 1}` : "muted"}>{n ? <b>{mode === "rate" ? `${Math.round(n / (item.total || 1) * 1000) / 10}%` : n}</b> : "0"}</td>;
+          const isPeak = n > 0 && n === item.peak;
+          const value = mode === "rate" ? `${Math.round(n / (item.total || 1) * 1000) / 10}%` : n;
+          return <td key={i} className={n ? `mk-gc g${i + 1}${isPeak ? " mk-peak" : ""}` : "muted"} title={isPeak ? "과목별 최다 인원" : undefined}>{value}</td>;
         })}
         <td className="muted">{mode === "cut" ? (item.official ? "등급컷" : "최저점*") : `${item.total}명`}</td>
       </tr>)}</tbody>
@@ -3406,44 +3413,52 @@ function printTermMatrix(source, title) {
   printElement(paper, {title:label, landscape:true});
 }
 
-// 화면에는 한 페이지씩 보여 주되 인쇄·엑셀 내보내기는 선택 학기 전체 학생을 포함한다.
-function ClassTermMatrix({ rows, onOpenStudent, scale, filters }) {
+// 한 반은 연속 목록으로 보고 전체 반만 나눈다. 인쇄·엑셀용으로 모든 행을 유지한다.
+function ClassTermMatrix({ rows, allClasses, onOpenStudent, scale, filters }) {
   const terms = SEMESTER_KEYS.filter((_,i)=>rows.some(r=>r.semesterSubjects?.[i]?.length));
   const [term,setTerm] = useState("");
   const [mode,setMode] = useState("석차등급");
   const [page,setPage] = useState(0);
+  const [colored,setColored] = useState(false);
+  const [selected,setSelected] = useState(null);
   const active = terms.includes(term) ? term : terms[terms.length-1];
   const index = SEMESTER_KEYS.indexOf(active);
   const list = rows.map(r=>({r,items:new Map((r.semesterSubjects?.[index]||[]).map(s=>[s.subject,s]))}));
   const subjects = Array.from(new Set(list.flatMap(o=>[...o.items.keys()])));
-  const pages = Math.ceil(rows.length/10);
+  const pageSize = allClasses ? 10 : Math.max(1, rows.length);
+  const pages = Math.max(1, Math.ceil(rows.length/pageSize));
   const shown = Math.min(page,pages-1);
-  return <div className="v7-matrix" data-scale={scale}>
+  return <div className="v7-matrix" data-scale={scale} data-colored={colored}>
     <div className="v7-between">
       {filters}
       <select aria-label="성적 학기" value={active} onChange={e=>{setTerm(e.target.value);setPage(0)}}>
         {terms.map(t=><option key={t} value={t}>{SEMESTER_LABELS[t]}</option>)}
       </select>
       <div className="v7-seg" role="group" aria-label="표시 성적">{["석차등급","원점수","성취도"].map(m=><button key={m} type="button" aria-pressed={m===mode} onClick={()=>setMode(m)}>{m}</button>)}</div>
-      {mode==="석차등급" && <div className="v7-legend">{Array.from({length:scale},(_,i)=><b key={i} data-score={i+1}>{i+1}등급</b>)}</div>}
     </div>
-    <div className="v7-scroll"><table className="v7-grid" style={{"--subject-count":subjects.length}} aria-label={SEMESTER_LABELS[active]+" "+mode}>
-      <thead><tr>{["학번","이름",...subjects,"학기 내신","누적 내신"].map((n,i)=><th key={i}>{n}</th>)}</tr></thead>
-      <tbody>{list.map(({r,items},i)=><tr key={r.sid} hidden={Math.floor(i/10)!==shown}>
-        <td>{r.sid}</td><td>{onOpenStudent?<button type="button" onClick={()=>onOpenStudent(r.sid)}>{r.name}</button>:r.name}</td>
+    <div className="v7-scroll" key={shown}><table className="v7-grid" style={{"--subject-count":subjects.length}} aria-label={SEMESTER_LABELS[active]+" "+mode}>
+      <thead><tr>{["학번","이름",...subjects,"학기 내신","누적 내신"].map((n,i)=><th key={i} scope="col" title={n}>{n}</th>)}</tr></thead>
+      <tbody>{list.map(({r,items},i)=><tr key={r.sid} hidden={Math.floor(i/pageSize)!==shown}
+        data-selected={selected===r.sid} onClick={()=>setSelected(selected===r.sid?null:r.sid)}>
+        <td>{r.sid}</td><td><div className="cg-student">
+          <button type="button" aria-pressed={selected===r.sid} title="이 학생의 행 강조" aria-label={r.sid+" "+(r.name || "이름 없음")+" 행 강조"}>{r.name}</button>
+          {onOpenStudent && <button type="button" className="cg-report-link" aria-label={r.sid+" "+(r.name || "이름 없음")+" 성적 리포트 열기"} title="성적 리포트 열기"
+            onClick={e=>{e.stopPropagation();onOpenStudent(r.sid)}}><ExternalLink size={15} aria-hidden="true" /></button>}
+        </div></td>
         {subjects.map(name=>{
           const s=items.get(name);
           const v=!s?null:mode==="석차등급"?getSubjectGrade(s):mode==="원점수"?formatRawScore(s):s.achievement;
-          return <td key={name} data-score={mode==="석차등급"?v:undefined}>{v ?? "–"}</td>;
+          return <td key={name}><span data-score={mode==="석차등급"?v:undefined}>{v ?? "–"}</span></td>;
         })}
         <td>{gradeFixed(r.trend.find(t=>t.key===active)?.value)}</td><td>{gradeFixed(r.overall.primary)}</td>
       </tr>)}</tbody>
     </table></div>
-    <div className="v7-between"><span>{shown*10+1} – {Math.min((shown+1)*10,rows.length)} / {rows.length}명</span>
-      <div className="v7-pages"><button type="button" aria-label="이전 페이지" disabled={shown===0} onClick={()=>setPage(shown-1)}>‹</button>
+    <div className="v7-between"><span>{pages>1 && `${shown*pageSize+1} – ${Math.min((shown+1)*pageSize,rows.length)} / `}{rows.length}명 · 전체 {subjects.length}과목</span>
+      {pages>1 && <div className="v7-pages"><button type="button" aria-label="이전 페이지" disabled={shown===0} onClick={()=>setPage(shown-1)}>‹</button>
         {Array.from({length:pages},(_,n)=>Math.abs(n-shown)<=2 && <button type="button" key={n} aria-current={shown===n?"page":undefined} onClick={()=>setPage(n)}>{n+1}</button>)}
-        <button type="button" aria-label="다음 페이지" disabled={shown===pages-1} onClick={()=>setPage(shown+1)}>›</button></div>
-      <span>전체 {subjects.length}과목</span></div>
+        <button type="button" aria-label="다음 페이지" disabled={shown===pages-1} onClick={()=>setPage(shown+1)}>›</button></div>}
+      {mode==="석차등급" && <label className="cg-color-toggle no-print"><input type="checkbox" checked={colored} onChange={e=>setColored(e.target.checked)} />모든 등급에 색 표시</label>}
+    </div>
   </div>;
 }
 
