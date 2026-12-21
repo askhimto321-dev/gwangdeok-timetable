@@ -6,6 +6,7 @@ import { gradeStudentIndex, hasGradeRoster, gradeOverrideIds, addGradeName } fro
 import "./teacherScoreEntry.css";
 import "./teacherResults.css";
 import "./gradeRegistration.css";
+import "./gradeWorkbench.css";
 import { readGradeTerm, uploadTermIssue, selectResultRows, resultFileName } from "./gradeResultFiles.js";
 import "./gradePrint.css";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -412,6 +413,41 @@ const GRADE_CALC_TOUR = [
   { target: "tg-upload", title: "3. 평가 자료 등록", body: "1차만 봤으면 1차만, 수행은 끝난 반부터 올려도 됩니다. 논술형 점수는 나중에 따로 넣을 수 있어요." },
   { target: "tg-save", title: "4. 자동 저장", body: "고친 내용은 이 브라우저에 바로 저장되고, 학교 공동 저장을 한 과목은 같은 과목 선생님과 자동으로 합쳐져요." },
 ];
+// 결과를 보면서도 자동 반영 여부는 늘 보이고, 저장 세부 내역과 드물게 쓰는 작업만 펼칩니다.
+function GradeSaveDetails({ label, icon, children }) {
+  const [open, setOpen] = useState(false);
+  const host = useRef(null);
+  const toggle = useRef(null);
+  const panelId = React.useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = event => {
+      if (!host.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
+  return <div className="tg-save-details" ref={host} onKeyDown={event => {
+    if (event.key === "Escape" && open) {
+      event.stopPropagation();
+      setOpen(false);
+      toggle.current?.focus();
+    }
+  }}>
+    <button type="button" data-kdn-bare ref={toggle} data-tour="tg-save" aria-expanded={open} aria-controls={panelId}
+      title="저장 상태 · 공동 작업 · 개인 임시 저장 · 초기화 · 사용법" onClick={() => setOpen(!open)}>
+      {icon}{label}<ChevronDown size={14} aria-hidden="true"/>
+    </button>
+    <div id={panelId} hidden={!open} className="tg-save-pop" onClick={event => {
+      if (event.target.closest("button")) { setOpen(false); toggle.current?.focus(); }
+    }}>{children}</div>
+  </div>;
+}
+
 export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], roster, semesterData, grade = "2", semester = "sem1", showToast, db = {}, persist, accessRole = "teacher", homeroomClass = "", canViewAllSubjects = false, jumpRequest = null }) {
   const storageKey = localYearKey(`kd_teacher_grade_workspace_v2_${teacher?.id || "shared"}_${grade}`);
   const legacyStorageKey = localYearKey(`kd_teacher_grade_workspace_v1_${teacher?.id || "shared"}_${grade}`);
@@ -1788,7 +1824,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
     setResultLook(lightNew ? "dashboard" : "list");
     window.requestAnimationFrame(() => rsHeadRef.current?.querySelector('[aria-pressed="true"]')?.focus());
   };
-  // 요약 곁 칸 접기: 학기말 표는 칸이 많아 처음엔 접어 두고, 고른 상태는 이 컴퓨터에 기억해요
+  // 시험별·학기말 보기에서 오른쪽 요약의 펼침 상태를 각각 기억합니다.
   const [sideFold, setSideFold] = useState(() => { try { return { ...(JSON.parse(localStorage.getItem(localYearKey("kd_grade_side_fold_v2")) || "{}") || {}) }; } catch { return {}; } });
   const foldKey = activeView === "combined" ? "combined" : "written";
   const sideFolded = !!sideFold[foldKey];
@@ -2065,6 +2101,47 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
       </button>;
     })}
   </nav>;
+  const compactResults = lightNew && panelMode === "analysis" && calcStep === 3;
+  const localSaveButton = <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>;
+  const resetButton = <button type="button" className="kgr-danger" style={{ ...ui.lightButton, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>;
+  const pinnedStatus = !readOnlyWorkspace && (!sharedHere || scoreReview || remoteNote || !hasGradeData || (lastBackup && lastBackup.item?.id === workspaceId));
+  const workspaceStatus = <>
+    {context && canEditCurrentSubject && <div className="gs-status" data-tour="tg-save">
+      <div className="gs-save" role="status">
+        <span>{hasGradeData && autoSave.local && <Check size={15} aria-hidden="true" />}{hasGradeData ? `개인 임시본 자동 저장${autoSave.local ? " " + clockOf(autoSave.local) : ""}` : "파일 업로드 시 개인 임시 저장"}</span>
+        <span title={sharedHere ? "같은 과목 선생님의 변경 사항은 항목별로 합쳐집니다." : undefined}>
+          {!hasGradeData ? (sharedHere ? (hasScoreFiles(schoolWorkspaces[workspaceId]) ? "저장된 공동본 있음" : "공동본에 성적 파일 없음") : "학교 공동 저장 전")
+            : scoreReview ? <b className="tg-unpublished">점수 확인 필요 · 공동 저장 보류</b> : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : <b className="tg-unpublished">학교 미반영</b>}
+        </span>
+      </div>
+      {!hasGradeData && <button type="button" data-kdn-bare onClick={refreshSchool} disabled={refreshing}>{refreshing ? "확인 중…" : "학교 공동본 다시 확인"}</button>}
+      {!sharedHere && calcStep !== 2 && <button type="button" data-kdn-bare onClick={jumpToGate}>저장 단계로 ›</button>}
+      {remoteNote && <span role="status">{remoteNote}</span>}
+      {lastBackup && lastBackup.item?.id === workspaceId && <span>{lastBackup.label || "이전 임시본 보관됨"} <button type="button" data-kdn-bare onClick={restoreBackup}><RotateCcw size={13} />되돌리기</button></span>}
+    </div>}
+    <div className="gs-info">
+      {context && canEditCurrentSubject && <span><Users size={15} aria-hidden="true" />{coEditors.length
+        ? "함께 작업 중 · " + coEditors.map(item => item.name).join(", ")
+        : "공동 작업 · " + (subjectCollaborators.map(item => item.name).filter(Boolean).join(", ") || (accessRole === "admin" ? "관리자" : "담당 교사"))}</span>}
+      {context && readOnlyWorkspace && <span><Lock size={14} />열람 전용</span>}
+      <TourButton onClick={() => setTourToken(Date.now())} />
+    </div>
+  </>;
+  const subjectBar = newUi && <div className="teacher-grade-workspace-browser tg-subj-bar" data-tour="tg-subject">
+    <button type="button" data-kdn-bare className="tg-subj-cur" ref={subjectTrigger} title="과목 변경" aria-haspopup="dialog" aria-expanded={subjOpen} onClick={() => setSubjOpen(true)}>
+      <span>{WORK_YEAR}학년도 · {context?.grade || grade}학년 · {currentSemesterNumber}학기</span>
+      <b>{context?.subject || "과목 선택"}</b>
+      <ChevronDown size={16} aria-hidden="true" />
+    </button>
+    {!compactResults && workspaceStatus}
+    {subjOpen && <GradeSubjectMenu triggerRef={subjectTrigger} close={() => setSubjOpen(false)} tabs={workspaceTabs} viewTabs={viewTabs} selectedId={selectedId}
+      onOpen={loadWorkspaceSelection} onRemoveLocal={deleteLocalWorkspaceById} onRemoveShared={deleteSharedWorkspace} canRemoveShared={item => accessRole === "admin" || canEditSubject(item.subject)}>
+      {canCreateWorkspace && <SubjectPicker inline value={draftSubject} onChange={chooseSubject} grade={grade} semester={semester}
+        mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} allowFree={accessRole === "admin"}
+        curriculum={accessRole === "admin" && curriculumApplies(grade) ? curriculumSubjects(grade, semester) : []}
+        others={accessRole === "admin" ? allKnownSubjectNames : []} />}
+    </GradeSubjectMenu>}
+  </div>;
   const moduleTabs = <div className="teacher-grade-module-tabs no-print" style={ui.moduleTabs}>
     <button type="button" aria-pressed={lightNew ? panelMode === "analysis" : undefined} onClick={()=>setPanelMode("analysis")} style={{...ui.moduleTab,...(panelMode==="analysis"?ui.moduleTabActive:{})}}><FileSpreadsheet size={14}/> 성적 산출</button>
     <button type="button" aria-pressed={lightNew ? panelMode === "data" : undefined} onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>
@@ -2080,10 +2157,17 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           {newUi ? moduleTabs : <p style={ui.heroDescription}>지필·수행 성적을 검증하고 학기말 결과를 확인합니다.</p>}
         </div>
         {lightNew && calcSteps}
-        {lightNew && <button className="tg-actions-trigger" type="button" data-kdn-bare aria-expanded={gradeToolsOpen}
-          onClick={() => setGradeToolsOpen(open => !open)}>저장·엑셀 <ChevronDown size={14}/></button>}
+        {compactResults && <GradeSaveDetails key={workspaceId}
+          icon={readOnlyWorkspace ? <Lock size={15}/> : coEditors.length ? <Users size={15}/> : <Save size={15}/>}
+          label={readOnlyWorkspace ? "열람 전용" : pinnedStatus ? "저장 옵션" : coEditors.length
+            ? `함께 작업 중 · ${coEditors.length}명` : autoSave.syncing ? "공동 반영 중…" : "공동 자동 반영"}>
+          {!pinnedStatus && <div className="tg-subj-bar">{workspaceStatus}</div>}
+          <div className="tg-save-actions">{localSaveButton}{resetButton}</div>
+        </GradeSaveDetails>}
+        {lightNew && (!compactResults || activeView !== "forecast") && <button className="tg-actions-trigger" type="button" data-kdn-bare aria-expanded={gradeToolsOpen}
+          onClick={() => setGradeToolsOpen(open => !open)}>{compactResults ? "엑셀" : "저장·엑셀"} <ChevronDown size={14}/></button>}
         <div className="teacher-grade-hero-actions" data-open={gradeToolsOpen} style={ui.heroActions}>
-          <button type="button" style={ui.lightButton} onClick={saveLocalWorkspace} disabled={!canEditCurrentSubject}><Save size={15} /> 개인 임시 저장</button>
+          {!compactResults && localSaveButton}
           {!newUi && <button type="button" className="is-primary" style={ui.publishButton} onClick={publishWorkspace} disabled={!context || !canEditCurrentSubject}><Check size={15} /> 학교 공동 저장</button>}
           {!printingData && activeView !== "forecast" && <button type="button" style={ui.lightButton} disabled={exportBlocked}
             title={exportHint} aria-haspopup={hasResultFilter ? "dialog" : undefined}
@@ -2091,7 +2175,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             <Download size={15} /> 결과 엑셀
           </button>}
           {newUi && !lightNew && printButton}
-          <span className="kgr-act-sep" aria-hidden="true" /><button type="button" className="kgr-danger" style={{ ...ui.lightButton, color: "#b91c1c" }} onClick={resetWorkspace} title="지금 화면의 지필·수행 자료와 설정을 비워요(묻고 나서)"><RotateCcw size={15} /> 초기화</button>
+          {!compactResults && <><span className="kgr-act-sep" aria-hidden="true" />{resetButton}</>}
         </div>
         {lightNew && printButton}
       </div>
@@ -2128,40 +2212,8 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
         <button type="button" data-kdn-bare disabled={!scoreReview.issues.every(i => scoreReview.decisions[i.key])} onClick={acceptScores}>선택한 값 적용</button>
       </section>}
       {newUi && <TourGuide id="gradeCalc" startToken={tourToken} steps={GRADE_CALC_TOUR} />}
-      {newUi ? <div className="teacher-grade-workspace-browser tg-subj-bar" data-tour="tg-subject">
-        <button type="button" data-kdn-bare className="tg-subj-cur" ref={subjectTrigger} title="과목 변경" aria-haspopup="dialog" aria-expanded={subjOpen} onClick={() => setSubjOpen(true)}>
-          <span>{WORK_YEAR}학년도 · {context?.grade || grade}학년 · {currentSemesterNumber}학기</span>
-          <b>{context?.subject || "과목 선택"}</b>
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
-        {context && canEditCurrentSubject && <div className="gs-status" data-tour="tg-save">
-          <div className="gs-save" role="status">
-            <span>{hasGradeData && autoSave.local && <Check size={15} aria-hidden="true" />}{hasGradeData ? `개인 임시본 자동 저장${autoSave.local ? " " + clockOf(autoSave.local) : ""}` : "파일 업로드 시 개인 임시 저장"}</span>
-            <span title={sharedHere ? "같은 과목 선생님의 변경 사항은 항목별로 합쳐집니다." : undefined}>
-              {!hasGradeData ? (sharedHere ? (hasScoreFiles(schoolWorkspaces[workspaceId]) ? "저장된 공동본 있음" : "공동본에 성적 파일 없음") : "학교 공동 저장 전")
-                : scoreReview ? <b className="tg-unpublished">점수 확인 필요 · 공동 저장 보류</b> : sharedHere ? `학교 공동본 ${autoSave.syncing ? "반영 중…" : "자동 반영" + (autoSave.shared ? " " + clockOf(autoSave.shared) : "")}` : <b className="tg-unpublished">학교 미반영</b>}
-            </span>
-          </div>
-          {!hasGradeData && <button type="button" data-kdn-bare onClick={refreshSchool} disabled={refreshing}>{refreshing ? "확인 중…" : "학교 공동본 다시 확인"}</button>}
-          {!sharedHere && calcStep !== 2 && <button type="button" data-kdn-bare onClick={jumpToGate}>저장 단계로 ›</button>}
-          {remoteNote && <span role="status">{remoteNote}</span>}
-          {lastBackup && lastBackup.item?.id === workspaceId && <span>{lastBackup.label || "이전 임시본 보관됨"} <button type="button" data-kdn-bare onClick={restoreBackup}><RotateCcw size={13} />되돌리기</button></span>}
-        </div>}
-        <div className="gs-info">
-          {context && canEditCurrentSubject && <span><Users size={15} aria-hidden="true" />{coEditors.length
-            ? "함께 작업 중 · " + coEditors.map(item => item.name).join(", ")
-            : "공동 작업 · " + (subjectCollaborators.map(item => item.name).filter(Boolean).join(", ") || (accessRole === "admin" ? "관리자" : "담당 교사"))}</span>}
-          {context && readOnlyWorkspace && <span><Lock size={14} />열람 전용</span>}
-          <TourButton onClick={() => setTourToken(Date.now())} />
-        </div>
-        {subjOpen && <GradeSubjectMenu triggerRef={subjectTrigger} close={() => setSubjOpen(false)} tabs={workspaceTabs} viewTabs={viewTabs} selectedId={selectedId}
-          onOpen={loadWorkspaceSelection} onRemoveLocal={deleteLocalWorkspaceById} onRemoveShared={deleteSharedWorkspace} canRemoveShared={item => accessRole === "admin" || canEditSubject(item.subject)}>
-          {canCreateWorkspace && <SubjectPicker inline value={draftSubject} onChange={chooseSubject} grade={grade} semester={semester}
-            mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} allowFree={accessRole === "admin"}
-            curriculum={accessRole === "admin" && curriculumApplies(grade) ? curriculumSubjects(grade, semester) : []}
-            others={accessRole === "admin" ? allKnownSubjectNames : []} />}
-        </GradeSubjectMenu>}
-      </div> : <div className="teacher-grade-workspace-browser" style={ui.workspaceBrowser} data-tour="tg-subject">
+      {compactResults && pinnedStatus && <div className="tg-subj-bar">{workspaceStatus}</div>}
+      {newUi ? (!compactResults && subjectBar) : <div className="teacher-grade-workspace-browser" style={ui.workspaceBrowser} data-tour="tg-subject">
         <div style={ui.workspaceIntro}><b>과목별 공동 작업</b><span>{accessRole === "admin" ? `${grade}학년 모든 과목을 생성·수정할 수 있습니다.` : canViewAllSubjects ? `${grade}학년 전체 과목을 열람하며, 담당 과목만 수정합니다.` : "같은 과목 담당 교사가 하나의 화면을 함께 사용합니다."}</span></div>
         <div style={ui.saveTypeLegend} className="tg-pop-legend"><span className="is-local"><i style={ui.localDot}/>개인 임시본</span><span className="is-shared"><i style={ui.sharedDot}/>학교 공동본</span></div>
         <div className="tg-pop-start" style={{ display: "contents" }}>
@@ -2370,7 +2422,9 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           </button>
         </div>}
         {sortedWritten.some(item => isSplitWritten(item) && item.essayPending) && <div style={{ ...ui.message, ...ui.messageWarn, margin: "0 0 12px" }}><AlertTriangle size={13} />논술형 점수가 아직 없어 객관식만으로 계산한 임시 결과예요: {sortedWritten.filter(item => isSplitWritten(item) && item.essayPending).map(item => item.title).join(", ")} · 논술형 파일은 2단계에서 올려 주세요.</div>}
-        {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}><div className="kdn-rs-tabs no-minimum-print" role="tablist" aria-label="결과 종류">
+        {newUi ? <div className="kdn-rs-head" ref={rsHeadRef}>
+          {compactResults && subjectBar}
+          <div className="kdn-rs-tabs no-minimum-print" role="tablist" aria-label="결과 종류">
           {sortedWritten.map(item => <button key={item.id} type="button" data-kdn-bare role="tab" aria-selected={activeView === item.id} onClick={() => setActiveView(item.id)}>{item.title}</button>)}
           <button type="button" data-kdn-bare role="tab" aria-selected={activeView === "combined"} onClick={() => setActiveView("combined")}>학기말 성적</button>
           {/* 선택과목은 학업성취율 기준이 없어 성적 산출과 최성보가 관계없어요 → 탭을 빼요(최성보는 최성보 메뉴에서) */}
@@ -2442,6 +2496,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
 
           <div className={lightNew && dashSide ? "kgr tg-results" : dashSide ? `kgr${sideFolded ? " is-folded" : ""}` : "kgr-off"}><div className={dashSide ? "kgr-main" : "kgr-off"}>
           {lightNew && resultPanel}
+          <div className="tg-score-sheet">
           {activeView !== "minimum" && activeView !== "forecast" && enrollmentChecks.length > 0 && <details className="kdn-enroll" open>
             <summary title="앞뒤 시험 파일에서 사라지거나 새로 나타난 학생이에요. 자퇴·전출은 이미 본 시험 결과를 유지하고 학기말부터 빠져요."><span><UserCheck size={15} aria-hidden="true" /> 학적 변동 확인</span><em><b>{enrollmentChecks.length}</b>명</em></summary>
             <div className="kdn-enroll-scroll"><table className="kdn-enroll-table"><thead><tr><th scope="col">반·번호</th><th scope="col">학번</th><th scope="col">이름</th><th scope="col">무슨 일</th><th scope="col">처리</th></tr></thead><tbody>
@@ -2506,11 +2561,12 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
             <button type="button" data-kdn-bare disabled={readOnlyWorkspace} onClick={() => openStudentEditor()}><Plus size={14}/> 학생 성적 입력·수정</button>
           </div>}
           {!chartView && !(newUi && activeView !== "minimum" && resultLook === "lookup") && <div className="teacher-result-toolbar no-minimum-print" style={ui.tableToolbar}>
-            <div style={ui.searchBox}><span style={ui.searchIcon}><Search size={15}/></span><div style={ui.searchField}><small style={ui.searchLabel}>학생 검색</small><input className="teacher-grade-analyzer-search-input" value={search} onChange={event => setSearch(event.target.value)} placeholder="학번 또는 이름을 입력하세요" /></div></div>
+            <div style={ui.searchBox}><span style={ui.searchIcon}><Search size={15}/></span><div style={ui.searchField}><small style={ui.searchLabel}>학생 검색</small><input className="teacher-grade-analyzer-search-input" value={search} onChange={event => setSearch(event.target.value)} aria-label="학번 또는 이름 검색" placeholder={lightNew && dashSide ? "학번 또는 이름 검색" : "학번 또는 이름을 입력하세요"} /></div></div>
             <select aria-label="반 선택" value={classFilter} onChange={event => setClassFilter(event.target.value)} style={ui.select}><option value="all">전체 반</option>{classes.map(classNumber => <option key={classNumber} value={String(classNumber)}>{classNumber}반</option>)}</select>
             {activeView === "minimum" ? <select value={minimumFilter} onChange={event => setMinimumFilter(event.target.value)} style={ui.select}><option value="all">전체</option><option value="risk">주의 대상자</option><option value="fail">미도달</option><option value="check">확인 필요</option><option value="reached">도달</option></select> : <select value={gradeFilter} onChange={event => setGradeFilter(event.target.value)} style={ui.select}><option value="all">전체 등급</option>{Array.from({length:Number(settings.gradeSystem)},(_,index)=><option key={index+1} value={String(index+1)}>{index+1}등급</option>)}</select>}
             <select value={rowSort} onChange={event => setRowSort(event.target.value)} style={ui.select} aria-label="정렬"><option value="rank">{activeView === "minimum" ? "기본 순서" : "석차순"}</option><option value="sid">학번순</option><option value="class">반·번호순</option></select>
             <button type="button" className="student-score-edit-launch" disabled={readOnlyWorkspace} onClick={()=>openStudentEditor()}><Plus size={13}/> 학생 성적 입력·수정</button>
+            {lightNew && dashSide && <strong className="tg-table-title">학생별 성적</strong>}
             <span style={newUi ? undefined : ui.resultCount} className="kgr-count" title="지금 표에 보이는 학생 수"><b>{filteredRows.length}</b>명</span>
             {newUi && activeView !== "minimum" && gradeFilter !== "all" && <button type="button" data-kdn-bare className="kgr-fchip" onClick={() => setGradeFilter("all")} aria-label={`${gradeFilter}등급만 보기 해제`}><Filter size={13} aria-hidden="true" />{gradeFilter}등급만 보는 중<X size={14} aria-hidden="true" /></button>}
           </div>}
@@ -2520,6 +2576,7 @@ export default function TeacherGradeAnalyzer({ teacher, teacherAccounts = [], ro
           : (!newUi || (calcStep === 3 && !printingData)) && !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>
             {activeView === "combined" ? <CombinedTable onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}
+          </div>
           </div>{!lightNew && resultPanel}</div>
         </>}
         {newUi && <div className="kdn-step-next"><button type="button" className="kdn-step-prev" onClick={() => setCalcStep(2)}>‹ 이전</button><span style={{flex:1}} /></div>}

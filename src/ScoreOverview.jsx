@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronDown, CircleAlert, Filter, X } from "lucide-react";
+import { ChevronDown, CircleAlert, Filter, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 import { scoreBins, cumulativeScores } from "./scoreBins.js";
 
 const scoreText = (v, digits = 1) => v == null || !Number.isFinite(+v) ? "—" : Number(v).toFixed(digits);
@@ -106,6 +106,7 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
   achievementLabel, achievementWarn, maxScore, gradeFilter, onGrade, folded, onFold, median, sd }) {
   const digits = combined ? 2 : 1;
   const nine = grades.length > 5;
+  const FoldIcon = folded ? PanelRightOpen : PanelRightClose;
   const peak = Math.max(1, ...(achievements || []).map(item => item.count));
   const metrics = [["중앙값", median], ["표준편차", sd, 1], ["최저점", stats.min], ["최고점", stats.max]];
   return <aside className="tg-summary" data-nine={nine || undefined} data-folded={folded || undefined} aria-label="결과 요약">
@@ -113,10 +114,11 @@ export default function ScoreOverview({ grades, gradeSystem, stats, rows, total,
     <section className="so-stat">
       <div className="so-heading"><strong>평균 점수</strong><span>{maxScore}점 만점</span>
         <button type="button" className="tg-fold" data-kdn-bare onClick={() => onFold(!folded)} aria-expanded={!folded}>
-          {folded ? "요약 펼치기" : "요약 접기"}<ChevronDown size={14} aria-hidden="true"/>
+          {folded ? "요약 펼치기" : "요약 접기"}<ChevronDown size={14} aria-hidden="true"/><FoldIcon className="so-side-icon" size={16} aria-hidden="true"/>
         </button></div>
       <div className="so-key"><strong>{scoreText(stats.count ? stats.average : null, digits)}<small>점</small></strong>
         <span>산출 <b>{stats.count || 0}</b> / {eligible}명</span></div>
+      {!folded && stats.count > 0 && maxScore > 0 && <div className="so-scale" aria-hidden="true"><i style={{width: Math.min(100,Math.max(0,stats.average/maxScore*100))+"%"}}/></div>}
       <dl>{metrics.map(([name, v, d = digits]) => <div key={name}><dt>{name}</dt><dd>{scoreText(stats.count ? v : null, d)}</dd></div>)}</dl>
     </section>
     {!folded && <>
