@@ -7491,7 +7491,7 @@ function ReadOnlyGrid({ grid }) {
   if (!grid) return null;
   const lightWeek = getUiMode() === "light-new";
   return (
-    <table className={lightWeek ? "kd-tt-source" : undefined} style={styles.editTable}>
+    <table className={lightWeek ? "kd-tt-source" : "kd-work-table kd-grid-editor"} style={styles.editTable}>
       <colgroup><col style={{ width: "13%" }} />{DAYS.map(d => <col key={d} style={{ width: "17.4%" }} />)}</colgroup>
       <thead><tr><th style={styles.thPeriod}>교시</th>{DAYS.map(d => <th key={d} style={styles.th}>{d}</th>)}</tr></thead>
       <tbody>{PERIODS.map((p, pi) => <tr key={p}><td style={styles.tdPeriod}>{p}교시</td>{DAYS.map(day => <td key={day} data-tt-subject={lightWeek ? grid[day]?.[pi] : undefined} style={styles.tdReadonly}>{(grid[day] || [])[pi] || <span style={{ color: "#d8d3c6" }}>–</span>}</td>)}</tr>)}</tbody>
@@ -7804,7 +7804,7 @@ function CurrentRosterViewer({ roster, enrollments, scopeKey, db, persist, showT
 
   // 한 글자씩 입력할 때 표를 새 컴포넌트로 인식해 편집 칸의 초점이 풀리지 않도록 한다.
   const renderStudentTable = list => (
-    <table style={styles.editTable}>
+    <table className="kd-work-table" style={styles.editTable}>
       <thead><tr><th style={styles.th}>학번</th><th style={styles.th}>이름</th><th style={styles.th}>반</th><th style={styles.th}>번호</th><th style={{ ...styles.th, width: 110 }}>수정</th></tr></thead>
       <tbody>{list.map(s => {
         const editing = editingSid === s.sid;
@@ -7902,7 +7902,7 @@ function EditableTimetableGrid({ grid, setGrid }) {
   };
   const lightWeek = getUiMode() === "light-new";
   return (
-    <table className={lightWeek ? "kd-tt-source" : undefined} style={styles.editTable}>
+    <table className={lightWeek ? "kd-tt-source" : "kd-work-table kd-grid-editor"} style={styles.editTable}>
       <colgroup><col style={{ width: "13%" }} />{DAYS.map(d => <col key={d} style={{ width: "17.4%" }} />)}</colgroup>
       <thead><tr><th style={styles.thPeriod}>교시</th>{DAYS.map(d => <th key={d} style={styles.th}>{d}</th>)}</tr></thead>
       <tbody>
@@ -8042,7 +8042,7 @@ function AdminTimetable({ scopeKey, db, persist, showToast, timetables, grade, e
           <div style={styles.classChips}>{Object.keys(filePreview).sort((a, b) => a - b).map(c => <button key={c} onClick={() => setEditing(c)} style={{ ...styles.classChip, ...(editing === c ? styles.classChipActive : {}) }}>{c}반</button>)}</div>
           {changeSummary}
           {editing && filePreview[editing] && (
-            <table style={styles.editTable}>
+            <table className="kd-work-table" style={styles.editTable}>
               <colgroup><col style={{ width: "13%" }} />{DAYS.map(d => <col key={d} style={{ width: "17.4%" }} />)}</colgroup>
               <thead><tr><th style={styles.thPeriod}>교시</th>{DAYS.map(d => <th key={d} style={styles.th}>{d}</th>)}</tr></thead>
               <tbody>{PERIODS.map((p, pi) => <tr key={p}><td style={styles.tdPeriod}>{p}교시</td>{DAYS.map(day => <td key={day} style={styles.tdEdit}><input aria-label={`${editing}반 ${day}요일 ${p}교시`} disabled={busy} value={filePreview[editing][day][pi] || ""} onChange={e => updFilePreviewCell(editing, day, pi, e.target.value)} style={styles.cellInput} placeholder="-" /></td>)}</tr>)}</tbody>
@@ -8109,7 +8109,7 @@ function RoomNameEditor({ scopeKey, db, persist, showToast, timetables }) {
     <div style={styles.infoBox}>
       <div style={{ fontWeight: 700, marginBottom: 6 }}>특별실 명칭 지정</div>
       <div style={{ fontSize: 12, color: "#8a8578", marginBottom: 10 }}>실제 학급이 아닌 이동수업 전용실(예: 11반 → 인문사회교과실2)처럼, 시간표에 표시될 이름을 반별로 바꿀 수 있습니다. 비워두면 "N반"으로 표시됩니다.</div>
-      <table style={styles.editTable}>
+      <table className="kd-work-table" style={styles.editTable}>
         <thead><tr><th style={styles.th}>반 번호</th><th style={styles.th}>표시될 이름</th></tr></thead>
         <tbody>
           {rows.map(([c, label], i) => (
@@ -8156,7 +8156,7 @@ function AdminAbbrev({ abbrevMap, persistAbbrev, showToast, db, grade }) {
           <button style={{ ...styles.secondaryBtn, padding: "4px 10px", fontSize: 11.5, marginLeft: "auto" }} onClick={autoFill}>자동 매핑</button>
         </div>
       )}
-      <table style={styles.editTable}>
+      <table className="kd-work-table" style={styles.editTable}>
         <thead><tr><th style={styles.th}>약어</th><th style={styles.th}>정식 과목명</th><th style={{ ...styles.th, width: 40 }}></th></tr></thead>
         <tbody>{rows.map(([k, v], i) => <tr key={i}><td style={styles.tdEdit}><input value={k} onChange={e => setRows(rs => { const c = [...rs]; c[i] = [e.target.value, v]; return c; })} style={styles.cellInput} /></td><td style={styles.tdEdit}><input value={v} onChange={e => setRows(rs => { const c = [...rs]; c[i] = [k, e.target.value]; return c; })} style={styles.cellInput} /></td><td style={styles.tdEdit}><button style={styles.iconBtn} onClick={() => setRows(rs => rs.filter((_, x) => x !== i))}><X size={14} /></button></td></tr>)}</tbody>
       </table>
@@ -8963,7 +8963,7 @@ function CurriculumCheckTable({ rows, grade, semester }) {
   const pairOf = name => ALTERNATE_PAIRS.find(pair => pair.includes(name));
   return <div style={{ ...styles.infoBox, marginTop: 10, overflowX: "auto" }}>
     <div style={{ fontWeight: 850, marginBottom: 7 }}>편제표 대조 · {grade}학년 {semester === "sem2" ? 2 : 1}학기 반별 주당 시수 <span style={{ fontWeight: 600, fontSize: 11.5, color: "#8a8578" }}>숫자 = 시간표 칸 수 · 빨강 = 편제표 학점과 다름 · ↔ 과목은 둘 중 하나</span></div>
-    <table style={{ borderCollapse: "collapse", fontSize: 12, minWidth: "100%" }}>
+    <table className="kd-work-table kd-curriculum-check" style={{ borderCollapse: "collapse", fontSize: 12, minWidth: "100%" }}>
       <thead><tr><th style={{ textAlign: "left", padding: "4px 8px", borderBottom: "1px solid #ddd" }}>과목 (학점)</th>{rows.map(row => <th key={row.cls} style={{ padding: "4px 6px", borderBottom: "1px solid #ddd" }}>{row.cls}반</th>)}</tr></thead>
       <tbody>{subjects.map(({ name, credit }) => {
         const pair = pairOf(name);

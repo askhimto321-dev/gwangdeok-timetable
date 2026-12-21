@@ -137,3 +137,20 @@ test("그래파이트는 주의·완료·정보의 색과 반투명도를 보존
   }
   assert.match(mapColor("rgba(61,92,58,.65)", "text", "dark"), /^rgba\(.*0\.65\)$/);
 });
+
+test("PC 업무 표의 작은 글자만 표 안에서 14px로 올릴 수 있게 하고 원래 크기를 기본값으로 둔다", async () => {
+  const { tableFontSize, rawColors } = await import("../src/uiMode.js");
+  for (const size of [12, "13px", 13.5]) {
+    assert.equal(tableFontSize(size), `var(--kd-cell-size, ${parseFloat(size)}px)`);
+  }
+  for (const size of [null, undefined, 0, 14, "14px", 18, "1em", "inherit", "var(--score)"]) {
+    assert.equal(tableFontSize(size), size);
+  }
+  for (const mode of ["light-new", "dark"]) {
+    const props = { style: { fontSize: 13 } };
+    assert.equal(mapElementProps("span", props, mode).style.fontSize, "var(--kd-cell-size, 13px)");
+    assert.equal(mapElementProps(function Label(){}, props, mode).style.fontSize, 13);
+    assert.equal(rawColors(() => mapElementProps("span", props, mode)), props);
+    assert.equal(props.style.fontSize, 13);
+  }
+});

@@ -1,0 +1,91 @@
+/* 라이트·다크 공통 화면용. 작은 px 글씨만 이 값을 참조합니다(uiMode.js).
+   출력 문서와 미리보기가 섞여 있어 업무용 표에만 지정합니다. */
+@media screen and (min-width: 1001px) {
+  :is(
+    .kd-work-table, .mk-board, .mk-table, .mk-minibar, .mk-kv,
+    .kdrp-table, .ln-compare table, .cg-table, .cg-sum, .co-table, .kdx-table, .dn-navi-list, .kdn-case-table, .ln-navi-list,
+    .ln-cuts-table, .kdn-rc-cuts, .kdn-sim-table, .nv-case-summary, .susi-beta-school-trend-heading, .susi-beta-school-trend-types, .susi-beta-school-trend-metrics,
+    .ls-table, .ls-bands, .kpl-grid, .kpl-pairs, .kps-grid, .kcs-table, .sept, .ovt,
+    .kdn-enroll-table, .tg-tie-table, .teacher-grade-result-table, .kdn-gr-cls-table,
+    .fp-values, .kdn-fc-list, .kdm-t, .gdt-table, .gi-scroll table,
+    .ln-students, .ln-room-grid, .kpa-st, .kpa-table, .kpa-att, .kpa-progress table,
+    .kpa-wk, .kpa-book, .kpa-tt-table, .minimum-final-table, .kap-t,
+    .minimum-metric-grid, .minimum-rule-grid, .minimum-attention-panel,
+    .kdz-week table, .student-timetable-table, .subject-roster-table, .kdn-ttb-grid, .ln-roster-grid,
+    .krw-table, .krw-evf-tbl, .krw-evgrid table, .kcf-t, .kvt, .kvt-cmp,
+    .kvc-fields, .kvc-rows, .vpd-scroll table, .vp-tablewrap table, .vpf-people,
+    .ln-home-classes table, .stu-paper, .kd-bk-list table, .kd-name-audit table,
+    .kd-minimum-table, .sr-grid table, .kv-summary-grid table
+  ) {
+    --kd-cell-size: 14px;
+  }
+
+  /* 표 셀의 height는 최소 높이로 작동하므로 두 줄 이상이면 그대로 늘어납니다. */
+  html[data-kd-ui] body :is(.kdrp-table, .ln-cuts-table, .ls-bands, .fp-values, .kpa-att) thead tr,
+  html[data-kd-ui] body :is(.krw-evgrid, .kd-curriculum-check, .kd-grid-editor, .kv-summary-grid, .kdn-rc-cuts) :is(th, td) {
+    height: 34px;
+  }
+  html[data-kd-ui] body .teacher-grade-analyzer .fp-values tbody tr { height: 36px; }
+  html[data-kd-ui="dark"] body .teacher-grade-result-table.is-compact .student-name-cell .kgr-flag {
+    display: block;
+    width: max-content;
+    margin: 2px auto 0;
+  }
+  html[data-kd-ui] body .kdn-sim-table .is-head > * { min-height: 34px; display: grid; align-items: center; }
+  html[data-kd-ui] body .ln-home-classes :is(tbody th, td:nth-child(2), td:last-child) { font-size: max(14px, .94em); }
+  html[data-kd-ui="dark"] body .kdn-ttb-layout .kdn-ttb-grid small { font-size: max(14px, .86em); }
+  html[data-kd-ui] body :is(
+    .kd-work-table, .ls-ptable, .kpl-grid, .kcs-table, .kd-minimum-table, .co-table
+  ) small,
+  html[data-kd-ui] body :is(
+    .kv-summary-grid td button, .kpl-dtbl .lnk, .minimum-attention-panel > button,
+    .ln-compare table thead th:first-child
+  ) { font-size: 14px; }
+  html[data-kd-ui] body .kdn-rc-cuts :is(.kdn-cutstrip-head, .kdn-cutstrip-row) { min-height: 34px; align-items: center; }
+  html[data-kd-ui] body .kvs-t.is-two col.c-view { width: 74px !important; }
+  html[data-kd-ui] body .grade-department-tools .gdt-table.activities {
+    & th:nth-child(2) { width: 112px; }
+    & th:is(:nth-child(4), :nth-child(6), :nth-child(7), :nth-child(8)) { width: 88px; }
+  }
+  html[data-kd-ui] body .kps-grid col:nth-child(2) { width: 84px !important; }
+
+  /* 좁은 모니터에서도 학기와 석차가 옆 열로 넘어가지 않도록 합니다. */
+  html[data-kd-ui="dark"] .cg {
+    & .cg-table-wrap.is-sticky { overflow-x: auto; --cg-sticky-top: 0px; }
+    & :is(.cg-sjt, .cg-semtable) { table-layout: auto !important; }
+    & .cg-semtable .cg-semhead span { padding-inline: 4px; }
+    & .cg-sjt td.cg-sj-rk { min-width: 77px; white-space: nowrap; }
+  }
+
+  /* 두 요약표를 같은 기준선에 두고 그래프가 좁아질 때만 아래로 옮깁니다. */
+  html[data-kd-ui] .kdn-mock.mk {
+    container: mocksummary / inline-size;
+    & .mk-board { grid-template-columns: minmax(248px,.91fr) minmax(329px,1.06fr) minmax(308px,1.15fr); }
+    & .mk-board .mk-bp { gap: 8px; padding: 11px 14px; }
+    & .mk-board .mk-bp h4 { font-size: 17px; font-weight: 700; line-height: 1.35; }
+    & .mk-board .mk-bt :is(th, td) { padding: 0 2px; line-height: 1.3; vertical-align: middle; white-space: nowrap; border-width: 0 !important; }
+    & .mk-board .mk-bt tr > * + * { border-left: 1px solid var(--lc-line, var(--kdn-line)) !important; }
+    & .mk-board .mk-bt td { border-top: 1px solid var(--lc-line, var(--kdn-line)) !important; }
+    & .mk-board .mk-bt th { font-size: 15px; height: 34px; font-weight: 600; }
+    & .mk-board .mk-bt td { font-size: 20px; height: 46px; font-weight: 700; }
+    & .mk-board .mk-bt td small { font-size: 14px; font-weight: 500; }
+    & .mk-board .mk-rate { margin-top: 2px; height: 7px; }
+    & .mk-board .mk-bp.is-dist { gap: 5px; }
+    & .mk-board .mk-dist { gap: 3px; height: 65px; min-height: 55px; padding-top: 13px; }
+    & .mk-board .mk-dist .c { line-height: 1.2; }
+    & .mk-board .mk-dist i { flex-shrink: 0; }
+    & .mk-board .mk-dist-x { gap: 3px; margin-top: 0; }
+    & .mk-board .mk-dist-x span { white-space: nowrap; }
+    & .mk-minibars .mk-minibar { grid-template-columns: 38px minmax(24px,1fr) 50px 72px; }
+    & .mk-board .mk-bt td.warn { color: #aa4717 !important; }
+  }
+  html[data-kd-ui="dark"] .kdn-mock.mk .mk-board .mk-bt td { font-size: 22px; }
+  html[data-kd-ui="dark"] .kdn-mock.mk .mk-board .mk-bt td.warn { color: #ffbc87 !important; }
+  @container mocksummary (max-width: 965px) {
+    html[data-kd-ui] .kdn-mock.mk .mk-board {
+      grid-template-columns: minmax(0,.89fr) minmax(0,1.05fr);
+      & .mk-bp.is-dist { grid-column: 1/-1; border-top: 1px solid var(--lc-line,var(--kdn-line)); border-left: 0; }
+      & .mk-dist { height: 85px; flex: none; }
+    }
+  }
+}

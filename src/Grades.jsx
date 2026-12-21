@@ -2195,7 +2195,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
       group={scope==="overall" ? "전과목" : "주요 교과"}/>}
     {rows.length===0 ? !modern && <EmptyBox text="1명 미리보기 · 2~8명 비교"/> : (!modern || tableView) && <section style={{...card,padding:0,overflow:"hidden",borderTop:"4px solid #315f95"}}>
       <div style={{padding:"13px 15px",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",borderBottom:"1px solid #e3e8ee",background:"#f8fafc"}}><div><b style={{fontSize:13.5,color:"#263f5d"}}>누적 내신 비교</b><div style={{fontSize:10.5,color:"#7b8796",marginTop:3}}>5등급제 학생은 원등급과 기존 9등급 환산을 함께 표시합니다. 숫자가 낮을수록 상위입니다.</div></div><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:10.5,fontWeight:900,color:"#526a83"}}>{currentGrade}학년 · {rows.length}명</span><button type="button" className="no-print" onClick={()=>printGradeComparison(rows,ranked,currentGrade)} style={{display:"inline-flex",alignItems:"center",gap:5,minHeight:34,padding:"0 12px",borderRadius:9,border:"1px solid #cbd5e1",background:"#fff",color:"#253b55",fontSize:12,fontWeight:850,cursor:"pointer"}}><Printer size={14}/>인쇄·PDF</button></div></div>
-      <div style={{overflowX:"auto"}}><table style={{...table.base,minWidth:930,tableLayout:"fixed"}}><colgroup><col style={{width:150}}/><col style={{width:108}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:126}}/><col/></colgroup><thead><tr><th style={table.th}>학생</th><th style={table.th}>전과목 누적</th><th style={table.th}>국·영·수·사·과</th><th style={table.th}>국·영·수·과</th><th style={table.th}>국·영·수·사</th><th style={table.th}>최근 학기</th><th style={table.th}>학기별 전과목 평균</th></tr></thead><tbody>{rows.map(row=>{const rank=ranked.get(row.sid);return <tr key={row.sid}><td style={{...table.td,textAlign:"left"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{rank&&<span style={{display:"grid",placeItems:"center",width:25,height:25,borderRadius:8,background:rank===1?"#315f95":"#eef3f9",color:rank===1?"#fff":"#4f6780",fontSize:9.5,fontWeight:950}}>{rank}</span>}<div><b style={{display:"flex",alignItems:"center",gap:5,fontSize:12.5,color:"#253b55"}}><i aria-hidden="true" style={{width:8,height:8,borderRadius:99,background:(modern?REPORT_TONES:COMPARE_COLORS)[rows.indexOf(row)%COMPARE_COLORS.length]}}/>{row.name}</b><small style={{display:"block",marginTop:2,fontSize:9.5,color:"#7d8996"}}>{row.sid} · {row.classNumber}반 {row.number}번</small></div></div></td><td style={table.td}>{gradeBox(row.overall)}</td><td style={table.td}>{gradeBox(row.coreAll)}</td><td style={table.td}>{gradeBox(row.coreScience)}</td><td style={table.td}>{gradeBox(row.coreSocial)}</td><td style={table.td}><div style={{display:"grid",gap:2,justifyItems:"center"}}><small style={{fontSize:9,color:"#7b8997",fontWeight:850}}>{row.latestKey?SEMESTER_LABELS[row.latestKey]:"자료 없음"}</small><b style={{fontSize:12.5,color:"#354f6e"}}>{row.latestPrimary??"-"}</b>{row.latestConverted!=null&&<small style={{fontSize:9,color:"#7a6a91"}}>9환산 {row.latestConverted}</small>}</div></td><td style={{...table.td,textAlign:"left"}}><SemesterChips trend={row.trend}/></td></tr>})}</tbody></table></div>
+      <div style={{overflowX:"auto"}}><table className="kd-work-table" style={{...table.base,minWidth:930,tableLayout:"fixed"}}><colgroup><col style={{width:150}}/><col style={{width:108}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:126}}/><col/></colgroup><thead><tr><th style={table.th}>학생</th><th style={table.th}>전과목 누적</th><th style={table.th}>국·영·수·사·과</th><th style={table.th}>국·영·수·과</th><th style={table.th}>국·영·수·사</th><th style={table.th}>최근 학기</th><th style={table.th}>학기별 전과목 평균</th></tr></thead><tbody>{rows.map(row=>{const rank=ranked.get(row.sid);return <tr key={row.sid}><td style={{...table.td,textAlign:"left"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{rank&&<span style={{display:"grid",placeItems:"center",width:25,height:25,borderRadius:8,background:rank===1?"#315f95":"#eef3f9",color:rank===1?"#fff":"#4f6780",fontSize:9.5,fontWeight:950}}>{rank}</span>}<div><b style={{display:"flex",alignItems:"center",gap:5,fontSize:12.5,color:"#253b55"}}><i aria-hidden="true" style={{width:8,height:8,borderRadius:99,background:(modern?REPORT_TONES:COMPARE_COLORS)[rows.indexOf(row)%COMPARE_COLORS.length]}}/>{row.name}</b><small style={{display:"block",marginTop:2,fontSize:9.5,color:"#7d8996"}}>{row.sid} · {row.classNumber}반 {row.number}번</small></div></div></td><td style={table.td}>{gradeBox(row.overall)}</td><td style={table.td}>{gradeBox(row.coreAll)}</td><td style={table.td}>{gradeBox(row.coreScience)}</td><td style={table.td}>{gradeBox(row.coreSocial)}</td><td style={table.td}><div style={{display:"grid",gap:2,justifyItems:"center"}}><small style={{fontSize:9,color:"#7b8997",fontWeight:850}}>{row.latestKey?SEMESTER_LABELS[row.latestKey]:"자료 없음"}</small><b style={{fontSize:12.5,color:"#354f6e"}}>{row.latestPrimary??"-"}</b>{row.latestConverted!=null&&<small style={{fontSize:9,color:"#7a6a91"}}>9환산 {row.latestConverted}</small>}</div></td><td style={{...table.td,textAlign:"left"}}><SemesterChips trend={row.trend}/></td></tr>})}</tbody></table></div>
     </section>}
   </div>;
 }
@@ -2241,10 +2241,8 @@ function MockBoard({ present = [], absent = [], title = "", round = "", summary 
     <section className="mk-bp">
       <h4>총점</h4>
       <table className="mk-bt">
-        <thead><tr><th className="hl">평균</th><th>중앙값</th></tr></thead>
-        <tbody><tr><td className="hl">{f1(mean)}</td><td>{f1(median)}</td></tr></tbody>
-        <thead><tr><th>최고</th><th>최저</th></tr></thead>
-        <tbody><tr><td>{f1(totals[totals.length - 1])}</td><td>{f1(totals[0])}</td></tr></tbody>
+        <thead><tr><th className="hl">평균</th><th>중앙값</th><th>최고</th><th>최저</th></tr></thead>
+        <tbody><tr><td className="hl">{f1(mean)}</td><td>{f1(median)}</td><td>{f1(totals[totals.length - 1])}</td><td>{f1(totals[0])}</td></tr></tbody>
       </table>
     </section>
     <section className="mk-bp is-dist">
@@ -3786,7 +3784,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
                 </div>
               </div>
               <div style={table.scroll}>
-                <table style={{ ...table.base, ...gradeTable.base, minWidth: gradeSystem === 5 ? 785 : 690, tableLayout: "fixed" }}>
+                <table className="kd-work-table" style={{ ...table.base, ...gradeTable.base, minWidth: gradeSystem === 5 ? 785 : 690, tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: 170 }} />
                     <col style={{ width: 82 }} />
@@ -3919,7 +3917,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
               </div>
               {isMobile ? <div className="kdm-mock-tiles">{mockTaken(activeMockKey) ? MOCK_SUBJECTS.map(subject => <div key={subject} className={mockGrades[subject] === 1 ? "is-top" : ""}><small>{subject}</small><b>{mockGrades[subject] ?? "-"}</b></div>) : <p>미응시 — 이 회차 점수가 없어요</p>}</div> : <>
               <div style={table.scroll}>
-                <table style={table.base}>
+                <table className="kd-work-table" style={table.base}>
                   <thead><tr>{MOCK_SUBJECTS.map(subject => <th key={subject} style={table.th}>{subject}</th>)}</tr></thead>
                   <tbody>
                     {mockTaken(activeMockKey) ? <tr>
@@ -7250,7 +7248,7 @@ function ClassStudentAccounts({ homeroomClass, accounts, roster, onGrades }) {
     <div style={card}>
       <div style={{ fontWeight: 700, marginBottom: 10 }}>{homeroomClass}반 학생 계정 ({students.length}명)</div>
       {!students.length ? <div style={{ fontSize: 12.5, color: "#a39d8c" }}>아직 등록된 학생 계정이 없습니다. 관리자에게 문의해주세요.</div> : (
-        <table style={table.base}>
+        <table className="kd-work-table" style={table.base}>
           <thead><tr><th style={table.th}>학번</th><th style={table.th}>이름</th><th style={table.th}>번호</th></tr></thead>
           <tbody>
             {students.sort((a, b) => a.number - b.number).map(s => (
@@ -7452,7 +7450,7 @@ export function AdminStudentAccounts({ accounts, persistAccounts, showToast, ros
         </div>
         {!students.length ? <div style={{ fontSize: 12.5, color: "#a39d8c" }}>등록된 계정이 없습니다.</div> : (
           <div style={{ maxHeight: 520, overflowY: "auto" }}>
-            <table style={table.base}>
+            <table className="kd-work-table" style={table.base}>
               <thead><tr><th style={table.th}>학번</th><th style={table.th}>이름</th><th style={{ ...table.th, width: 82 }}>반</th><th style={{ ...table.th, width: 82 }}>번호</th><th style={{ ...table.th, width: 190 }}>관리</th></tr></thead>
               <tbody>
                 {students.map(student => (
@@ -8516,7 +8514,7 @@ function SemesterUpload({ gdb, persistGrades, showToast }) {
       )}
       <div style={{ ...card, overflowX: "auto" }}>
         <div style={{ fontWeight: 700, marginBottom: 8 }}>현재 업로드 현황 <small style={{ fontWeight: 600, color: "#8a8578" }}>입학연도(현재 학년)별 · (이전) = 입학연도 구분 전에 올린 자료</small></div>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+        <table className="kd-work-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead><tr><th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #e6e1d3" }}>입학생</th>{SEMESTER_KEYS.map(k => <th key={k} style={{ padding: "6px 8px", borderBottom: "1px solid #e6e1d3", whiteSpace: "nowrap" }}>{SEMESTER_LABELS[k]}</th>)}</tr></thead>
           <tbody>{cohorts.map(item => <tr key={item.entryYear} style={item.entryYear === entryYear ? { background: "#fff7ed" } : undefined}>
             <td style={{ padding: "6px 8px", borderBottom: "1px solid #f0eee6", whiteSpace: "nowrap", fontWeight: 700 }}>{item.entryYear}년 입학 <small style={{ color: "#8a8578" }}>· 현재 {item.currentGrade}학년</small></td>
