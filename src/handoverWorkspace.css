@@ -221,6 +221,24 @@ html:root body .kdn-app .kho.ho-work {
     & .ho-tools { gap:10px; }
     & .kho-head .acts { flex-wrap:wrap; flex-shrink:1; }
   }
+  @media (max-width:560px) {
+    & .kho-top { gap:7px!important; }
+    & .kho-top h1 { font-size:19px; margin:0; }
+    & .ho-modes { order:1; width:100%; }
+    & .ho-modes button { flex:1; min-height:36px; padding-inline:4px; white-space:nowrap; }
+    & .ho-actions:empty { display:none; }
+    & .kho-top .ho-actions .kho-ghost { padding-inline:7px; }
+    & .kho-task { padding-inline:12px; }
+    & .kho-head { padding:12px 0 8px; }
+    /* 세로 배치에서는 제목 너비로 잡은 240px가 높이로 적용되지 않게 한다. */
+    & .kho-head .row { align-items:stretch; gap:8px; }
+    & .ho-title { flex:none; gap:2px; }
+    & .ho-title h2 { font-size:20px; line-height:1.35; }
+    & .kho-head .acts :is(.kho-ghost,.kho-pri) { padding-inline:5px; min-height:36px; }
+    & .ho-progress { gap:4px 8px; }
+    & .ho-progress progress { width:60px; }
+    & .kho-task .kho-card .ho-tools[data-views] { gap:4px; padding-block:6px; }
+  }
 }
 
 /* 업무 목록과 선택한 문서의 탐색을 한 자리에서 전환한다. */
