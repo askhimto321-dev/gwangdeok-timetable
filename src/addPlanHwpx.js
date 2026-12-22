@@ -13,8 +13,19 @@ export const EMO_CAP = { 4: 4, 3: 4, 2: 3, 1: 1 };
 export const DEFAULT_EMO_TOPIC = "기업가정신프로그램";
 // 정서적 지원(SLAT 등)은 8시수까지: 4시수씩 두 프로그램(1~4시수 · 5~8시수)으로 이름을 따로 적을 수 있어요
 export const EMO_MAX = 8, EMO_BLOCK = 4;
-// 정서 운영시기: 두 번째 프로그램(5~8시수)이 있고 시기를 따로 적었으면 둘을 함께 적어요
-export const emoWhenText = plan => { const a = String(plan?.emoWhen || "").trim(), b = String(plan?.emoWhen2 || "").trim(); return (Number(plan?.split?.emo) || 0) > EMO_BLOCK && b && b !== a ? (a ? `${a} / ${b}` : b) : a; };
+// 새 계획서의 운영시기는 차시별 날짜로 표시한다. 직접 적은 문구(빈 문자열 포함)는 항상 우선한다.
+export function programPeriod(plan, block = 0) {
+  const entered = block === 0 ? plan?.emoWhen : plan?.emoWhen2;
+  if (entered != null) return String(entered);
+  const rows = (plan?.rows || []).filter(r => r.method === "emo").slice(block * EMO_BLOCK, (block + 1) * EMO_BLOCK);
+  const dates = rows.map(r => r.date).filter(Boolean);
+  return [...new Set(dates)].map(day => String(day).replace(/^\d{4}-0?(\d+)-0?(\d+)$/, "$1월 $2일")).join(", ");
+}
+export function emoWhenText(plan) {
+  const a = programPeriod(plan).trim();
+  const b = Number(plan?.split?.emo) > EMO_BLOCK ? programPeriod(plan, 1).trim() : "";
+  return [...new Set([a, b].filter(Boolean))].join(" / ");
+}
 
 // 학교 양식(한글 파일)에 달린 작성 안내 메모 6개(화면 '양식 메모'에 그대로 보여 줘요)
 export const MEMO_GUIDE = [
@@ -38,7 +49,7 @@ export function splitFor(credit, mode = "mix", emoHours = null) {
 }
 export function freshPlan(subject, credit = 4, teachers = "", mode = "mix") {
   const c = Number(credit) || 4; const split = splitFor(c, mode);
-  return { subject, credit: c, teachers, mode, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중", emoWhen: "12월 31일(목) 1-4교시" };
+  return { subject, credit: c, teachers, mode, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중" };
 }
 
 export function hoursOf(credit) { return (CREDIT_TABLE[Number(credit)] || CREDIT_TABLE[4])[0]; }

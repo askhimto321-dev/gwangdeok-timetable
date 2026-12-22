@@ -184,3 +184,19 @@ test("지운 운영시기는 빈칸으로 내보내며 양식 예시를 되살�
   assert.doesNotMatch(section(0), /학기 말\(SLAT 포함\), 방학 중|12월 31일\(목\) 1-4교시/);
   assert.match(section(1), /여름 &amp; 겨울/);
 });
+
+test("새 계획서의 정서적 지원 운영시기는 차시별 날짜에서 가져오고 직접 입력한 문구를 우선한다", async () => {
+  const plan = freshPlan("기하", 4);
+  assert.equal(emoWhenText(plan), "");
+  plan.rows[0].date = plan.rows[1].date = "2026-12-24";
+  plan.rows[2].date = plan.rows[3].date = "2027-01-04";
+  plan.rows[4].date = "2027-01-05";
+  assert.equal(emoWhenText(plan), "12월 24일, 1월 4일");
+  const files = await unzip(await buildAddPlanHwpx(template, plan));
+  const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
+  assert.match(xml, /12월 24일, 1월 4일/);
+  assert.match(xml, /2027-01-05/);
+  assert.doesNotMatch(xml, /12월 31일/);
+  assert.equal(emoWhenText({...plan, emoWhen:"12월 31일(목) 1-4교시"}), "12월 31일(목) 1-4교시");
+  assert.equal(emoWhenText({...plan, emoWhen:""}), "");
+});

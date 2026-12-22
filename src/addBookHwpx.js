@@ -1,5 +1,5 @@
-// 학교 양식 '추가학습 출석부 및 참여시수 총괄표'(한글 HWPX)를 채워요.
-// 양식: 1구역 = 출석부(학점·구분 표 + 차시 표, 학생마다 2줄), 2구역 = 총괄표(순번·학번·이름·정서·보충과제·온라인·총계, 40줄)
+// 학교 양식 '예방지도 출석부 및 참여시수 총괄표'를 과목별로 채운다.
+// 1구역은 담당교사별 출석부, 2구역은 과목별 총괄표의 원본이다.
 // 과목 하나 = 담당교사마다 출석부 한 구역 + 과목 총괄표 한 구역. 여러 과목이면 한 파일에 이어 붙여요.
 import { unzip, zipStored, setCellText, stripMemos, blackText, tablesOf, rowsOf, cellsOf, splice, escXml } from "./addPlanHwpx.js";
 
@@ -7,74 +7,170 @@ const TPL_SUBJECT = "통합과학2", TPL_TEACHER = "김광덕";
 const BOOK_MIN_COLS = 12, BOOK_FIRST_COL = 4, BOOK_MIN_STUDENTS = 6;
 const attr = (cell, name) => Number((cell.match(new RegExp(`${name}="(\\d+)"`)) || [])[1]);
 const setAddr = (cell, col, row) => cell.replace(/<hp:cellAddr colAddr="\d+" rowAddr="\d+"\/>/, `<hp:cellAddr colAddr="${col}" rowAddr="${row}"/>`);
-const setWidth = (cell, w) => cell.replace(/(<hp:cellSz width=")\d+"/, `$1${w}"`);
 const cellList = row => cellsOf(row).map(r => row.slice(...r));
-const rowWith = (row, cells) => { const c = cellsOf(row); return row.slice(0, c[0][0]) + cells.join("") + row.slice(c[c.length - 1][1]); };
 const val = v => (v == null || v === "" ? "" : String(v));
-// 수식 칸(총계 =SUM)은 수식은 두고 보이는 값만 바꿔요
-const setFormulaText = (cell, text) => cell.replace(/(<hp:stringParam name="LastResult">)[^<]*(<\/hp:stringParam>)/, `$1${escXml(text || "0")}$2`)
-  .replace(/(<\/hp:fieldBegin><\/hp:ctrl>)(?:<hp:t>[^<]*<\/hp:t>|<hp:t\/>)?/, `$1${text ? `<hp:t>${escXml(text)}</hp:t>` : ""}`).replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, "");
-const setText = (cell, text) => (/type="FORMULA"/.test(cell) ? setFormulaText(cell, text) : setCellText(cell, text));
-const tableAttrs = (tbl, rowCnt, colCnt, addH) => tbl.replace(/rowCnt="\d+" colCnt="\d+"/, `rowCnt="${rowCnt}" colCnt="${colCnt}"`)
-  .replace(/(<hp:sz width="\d+" widthRelTo="\w+" height=")(\d+)"/, (m, p, h) => `${p}${Math.max(1000, Number(h) + addH)}"`);
 const titleYear = (xml, year, sem) => (year && sem ? xml.replace(/<hp:t>\d{4}학년도 \d학기 \( <\/hp:t>/g, `<hp:t>${year}학년도 ${sem}학기 ( </hp:t>`) : xml);
 
-// 출석부 구역: book = { year, sem, subject, teacher, credit, info: { emo, sup, on }, cols: [{ method, date, hours, vals: { sid: n } }], students: [{ sid, name, total }] }
-export function fillBookSection(xml, book) {
-  let out = titleYear(stripMemos(xml), book.year, book.sem);
-  // 양식의 예시 과목명 · 담당교사 이름 자리
-  out = out.replace(`<hp:t>${TPL_SUBJECT}</hp:t>`, `<hp:t>${escXml(book.subject || "")}</hp:t>`).replace(`<hp:t>${TPL_TEACHER}</hp:t>`, `<hp:t>${escXml(book.teacher || "")}</hp:t>`);
-  let T = tablesOf(out);
-  // 1) 학점 · 시수
-  { const [a, b] = T[0]; let tbl = out.slice(a, b); const rs = rowsOf(tbl); const row = tbl.slice(...rs[1]); const c = cellList(row);
-    const v = [val(book.credit), null, val(book.info?.emo), val(book.info?.sup), val(book.info?.on)];
-    tbl = splice(tbl, rs[1], rowWith(row, c.map((x, i) => (v[i] == null ? x : setCellText(x, v[i])))));
-    out = splice(out, [a, b], tbl); }
-  T = tablesOf(out);
-  // 2) 차시 표: 차시 칸 수 = max(12, 차시 수), 학생 = max(6, 학생 수) × 2줄
-  { const [a, b] = T[1]; let tbl = out.slice(a, b); let rs = rowsOf(tbl);
-    const cols = book.cols || [], studs = book.students || [];
-    const n = Math.max(BOOK_MIN_COLS, cols.length), extra = n - BOOK_MIN_COLS;
-    const first = cellList(tbl.slice(...rs[0])).filter(x => attr(x, "colAddr") >= BOOK_FIRST_COL && attr(x, "colAddr") < BOOK_FIRST_COL + BOOK_MIN_COLS);
-    const span = first.reduce((t, x) => t + attr(x, "width"), 0) || 56388; const w = Math.floor(span / n);
-    const head = [0, 1, 2, 3].map(i => tbl.slice(...rs[i]));
-    const pair = [tbl.slice(...rs[4]), tbl.slice(...rs[5])];
-    // 한 줄의 차시 칸을 n개로 맞추고(모자라면 마지막 칸 복제) 뒤 칸(총계) 번호를 밀어요. fill(i) = 그 차시 칸 글
-    const shape = (row, r, fill, other = {}) => { const cs = cellList(row); const before = cs.filter(x => attr(x, "colAddr") < BOOK_FIRST_COL), mid = cs.filter(x => { const k = attr(x, "colAddr"); return k >= BOOK_FIRST_COL && k < BOOK_FIRST_COL + BOOK_MIN_COLS; }), after = cs.filter(x => attr(x, "colAddr") >= BOOK_FIRST_COL + BOOK_MIN_COLS);
-      const fix = (x, col) => { const k = attr(x, "colAddr"); const t = other[k]; return setAddr(t == null ? x : setText(x, t), col, r); };
-      const m2 = mid.length ? Array.from({ length: n }, (_, i) => setWidth(setAddr(setCellText(mid[Math.min(i, mid.length - 1)], fill(i)), BOOK_FIRST_COL + i, r), w)) : [];
-      return rowWith(row, [...before.map(x => fix(x, attr(x, "colAddr"))), ...m2, ...after.map(x => fix(x, attr(x, "colAddr") + extra))]); };
-    const newHead = [
-      shape(head[0], 0, i => String(i + 1)),
-      shape(head[1], 1, i => cols[i]?.method || ""),
-      shape(head[2], 2, i => cols[i]?.date || ""),
-      shape(head[3], 3, i => val(cols[i]?.hours)),
-    ];
-    const m = Math.max(BOOK_MIN_STUDENTS, studs.length); const body = [];
-    for (let k = 0; k < m; k += 1) { const s = studs[k]; const top = 4 + 2 * k;
-      body.push(shape(pair[0], top, i => (s && cols[i] ? val(cols[i].vals?.[s.sid] ?? 0) : ""), { 0: String(k + 1), 1: s ? s.sid : "", 2: s ? s.name : "", 3: "", [BOOK_FIRST_COL + BOOK_MIN_COLS]: s ? val(s.total) : "" }));
-      body.push(shape(pair[1], top + 1, () => "", { 3: "" })); }
-    const rowH = attr(pair[0], "height") + attr(pair[1], "height");
-    const rows = [...newHead, ...body]; const all = rowsOf(tbl);
-    tbl = tbl.slice(0, all[0][0]) + rows.join("") + tbl.slice(all[all.length - 1][1]);
-    tbl = tableAttrs(tbl, 4 + 2 * m, BOOK_FIRST_COL + n + 1, (m - (rs.length - 4) / 2) * rowH);
-    out = splice(out, [a, b], tbl); }
-  return out;
+// 양식의 셀 서식은 유지하되, 두 표 모두 인쇄 화면과 같은 열 너비 비율과 병합 구조로 만든다.
+// 서식 번호는 addbook-template.hwpx의 가운데 정렬 문단과 굵은/보통 글자 모양이다.
+const sum = values => values.reduce((n, v) => n + v, 0);
+const distribute = (width, count) => Array.from({ length: count }, (_, i) =>
+  Math.round((i + 1) * width / count) - Math.round(i * width / count));
+
+function bookTable(tbl, widths, heights, draw) {
+  const rows = heights.map(() => []);
+  const prototype = cellList(tbl.slice(...rowsOf(tbl)[0]))[0];
+  const cell = (r, c, value, { across = 1, down = 1, header = false, shade = header, font = 26, formula } = {}) => {
+    const w = sum(widths.slice(c, c + across)), h = sum(heights.slice(r, r + down));
+    const xml = setAddr(prototype, c, r)
+      .replace(/header="\d+"/, `header="${header ? 1 : 0}"`)
+      .replace(/borderFillIDRef="\d+"/, `borderFillIDRef="${shade ? 30 : 3}"`)
+      .replace(/lineWrap="\w+"/, 'lineWrap="BREAK"')
+      .replace(/<hp:cellSpan[^>]*\/>/, `<hp:cellSpan colSpan="${across}" rowSpan="${down}"/>`)
+      .replace(/<hp:cellSz[^>]*\/>/, `<hp:cellSz width="${w}" height="${h}"/>`)
+      .replace(/<hp:cellMargin[^>]*\/>/, '<hp:cellMargin left="100" right="100" top="80" bottom="80"/>');
+    const text = setCellText(xml, val(value), 18, font);
+    rows[r].push(formula ? summaryFormula(text, formula.id, formula.endColumn, value) : text);
+  };
+  draw(cell);
+  const body = rows.map(row => `<hp:tr>${row.join("")}</hp:tr>`).join("");
+  return tbl.replace(/<hp:tr>[\s\S]*<\/hp:tr>/, () => body)
+    .replace(/rowCnt="\d+" colCnt="\d+"/, `rowCnt="${heights.length}" colCnt="${widths.length}"`)
+    .replace(/(<hp:sz width=")\d+(" widthRelTo="\w+" height=")\d+"/, (_, a, b) => a + sum(widths) + b + sum(heights) + '"')
+    .replace(/<hp:inMargin[^>]*\/>/, '<hp:inMargin left="100" right="100" top="80" bottom="80"/>');
 }
 
-// 총괄표 구역: sum = { year, sem, subject, rows: [{ sid, name, emo, sup, on, total }] }
-export function fillSumSection(xml, sum) {
-  let out = titleYear(stripMemos(xml), sum.year, sum.sem);
-  out = out.replace(`<hp:t>${TPL_SUBJECT}</hp:t>`, `<hp:t>${escXml(sum.subject || "")}</hp:t>`);
-  const T = tablesOf(out); const [a, b] = T[0]; let tbl = out.slice(a, b); const rs = rowsOf(tbl);
-  // 학생 수만큼만 줄(남는 줄은 지워요)
-  const list = sum.rows || []; const m = Math.max(1, list.length); const proto = tbl.slice(...rs[rs.length - 1]); const rowH = attr(proto, "height");
-  const body = Array.from({ length: m }, (_, k) => { const src = k + 1 < rs.length ? tbl.slice(...rs[k + 1]) : proto; const r = list[k];
-    const v = [String(k + 1), r?.sid, r?.name, r?.emo, r?.sup, r?.on, r?.total].map(val);
-    return rowWith(src, cellList(src).map((x, i) => setAddr(setText(x, v[i] ?? ""), attr(x, "colAddr"), k + 1))); });
-  tbl = tbl.slice(0, rs[1][0]) + body.join("") + tbl.slice(rs[rs.length - 1][1]);
-  tbl = tableAttrs(tbl, m + 1, 7, (m - (rs.length - 1)) * rowH);
-  return splice(out, [a, b], tbl);
+function bookInfo(tbl, width, book) {
+  const { sup = 0, on = 0, online = false } = book.info || {};
+  const fixed = ["학점", "구분", "보충과제", ...(online ? ["온라인 콘텐츠"] : [])];
+  const start = fixed.length;
+  const narrow = Math.round(width * .07), wide = Math.round(width * .15);
+  const widths = [narrow, narrow, ...distribute(width - 2 * narrow - wide, start + 2), wide];
+  return bookTable(tbl, widths, [1940, 1940, 2070], cell => {
+    const head = { header: true, font: 32 };
+    fixed.forEach((label, i) => cell(0, i, label, { ...head, down: 2 }));
+    cell(0, start, "정서적지원 프로그램", { ...head, across: 3 });
+    cell(0, start + 3, "학습멘토링", { ...head, down: 2 });
+    cell(0, start + 4, "기초학력 연계\n(향상도 검사 실시)", { ...head, down: 2 });
+    ["상담 프로그램", "학습코칭 프로그램", "두드림학교"].forEach((s, i) => cell(1, start + i, s, head));
+    [book.credit, "시수", sup, ...(online ? [on] : [])].forEach((v, i) => cell(2, i, v, { font: 27 }));
+    cell(2, start, "학생 선택에 따라 다름", { across: 5, font: 27 });
+  });
+}
+
+function bookGrid(tbl, width, book) {
+  const { cols = [], students = [] } = book;
+  const top = key => Math.max(0, ...students.map(s => Number(s[key]) || 0)) || "";
+  const groups = book.aggregates || [
+    { label: "정서적지원", key: "emo", hours: "개별" },
+    { label: "학습멘토링", key: "men", hours: top("men") },
+    { label: "기초학력", key: "base", hours: top("base") },
+  ];
+  const n = Math.max(BOOK_MIN_COLS, cols.length), count = Math.max(BOOK_MIN_STUDENTS, students.length);
+  const firstGroup = BOOK_FIRST_COL + n, totalCol = firstGroup + groups.length;
+  const left = [2150, 4270, 5900, 4900], right = [...groups.map(() => 4600), 3200];
+  const widths = [...left, ...distribute(width - sum(left) - sum(right), n), ...right];
+  const heights = [1530, 1510, 1510, 2440, ...Array(count * 2).fill(1740)];
+  return bookTable(tbl, widths, heights, cell => {
+    const head = { header: true, font: 33 };
+    const dataHead = { ...head, shade: false, font: 36 };
+    ["순\n번", "학번", "이름\n(서명)"].forEach((v, i) => cell(0, i, v, { ...head, down: 4 }));
+    ["차시", "운영방법", "날짜", "운영시수\n(참여시간)"].forEach((v, i) => cell(i, 3, v, head));
+    for (let i = 0; i < n; i++) {
+      const c = BOOK_FIRST_COL + i, session = cols[i];
+      cell(0, c, i + 1, head);
+      cell(1, c, session?.method, dataHead);
+      cell(2, c, session?.date, { ...dataHead, font: 20 });
+      cell(3, c, session?.hours, { ...dataHead, font: 26 });
+    }
+    groups.forEach(({ label, hours }, i) => {
+      cell(0, firstGroup + i, n + i + 1, head);
+      cell(1, firstGroup + i, label, { ...dataHead, font: 33 });
+      cell(3, firstGroup + i, hours, { ...dataHead, font: 26 });
+    });
+    cell(2, firstGroup, book.aggRange ?? (Number(book.sem) === 2 ? "9/1~11/30" : ""), { ...dataHead, across: groups.length, font: 32 });
+    cell(0, totalCol, "총계", { ...head, down: 4 });
+
+    for (let i = 0; i < count; i++) {
+      const student = students[i], r = 4 + 2 * i;
+      cell(r, 0, i + 1, { down: 2 });
+      cell(r, 1, student?.sid, { down: 2 });
+      cell(r, 2, student?.name);
+      cell(r + 1, 2, "");
+      cell(r, 3, "", { down: 2 });
+      for (let j = 0; j < n; j++) {
+        const c = BOOK_FIRST_COL + j, session = cols[j];
+        const hours = student && session ? session.vals?.[student.sid] ?? 0 : "";
+        // 빈 칸과 참여한 기간 차시는 두 줄을 두고, 하루 차시와 불참(0)은 두 줄을 합친다.
+        if (hours === "" || (session.period && Number(hours) > 0)) {
+          cell(r, c, hours);
+          cell(r + 1, c, hours === "" ? "" : session.days?.[student.sid], { font: 20 });
+        } else cell(r, c, hours, { down: 2 });
+      }
+      groups.forEach(({ key }, j) => cell(r, firstGroup + j, student ? student[key] ?? 0 : "", { down: 2, font: 32 }));
+      cell(r, totalCol, student?.total, { down: 2, font: 32 });
+    }
+  });
+}
+
+export function fillBookSection(xml, book) {
+  let out = titleYear(stripMemos(xml), book.year, book.sem)
+    .replace(") 추가학습 출석부</hp:t>", ") 예방지도 출석부</hp:t>")
+    .replace(`<hp:t>${TPL_SUBJECT}</hp:t>`, () => `<hp:t>${escXml(book.subject || "")}</hp:t>`)
+    .replace(`<hp:t>${TPL_TEACHER}</hp:t>`, () => `<hp:t>${escXml(book.teacher || "")}</hp:t>`);
+  const [info, grid] = tablesOf(out);
+  const table = out.slice(...grid), width = attr(table, "width");
+  out = splice(out, grid, bookGrid(table, width, book));
+  out = splice(out, info, bookInfo(out.slice(...info), width, book));
+  // 표의 행 수와 높이가 바뀌므로 표 바깥 문단의 배치도 한글에서 다시 계산한다.
+  return out.replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, "");
+}
+
+// 한글의 ?는 같은 행을 가리킨다. 시간 열만 더하고, 수식·캐시·화면에 같은 총계를 기록한다.
+function summaryFormula(cell, id, endColumn, total) {
+  const formula = `=SUM(D?:${endColumn}?)`;
+  const begin = `<hp:ctrl><hp:fieldBegin id="${id}" type="FORMULA" name="" editable="0" dirty="0" zorder="-1" fieldid="${id}" metaTag="">`
+    + '<hp:parameters cnt="5" name=""><hp:integerParam name="Prop">8</hp:integerParam>'
+    + `<hp:stringParam name="Command">${formula}??%g,;;${total}</hp:stringParam>`
+    + `<hp:stringParam name="Formula">${formula}</hp:stringParam>`
+    + `<hp:stringParam name="ResultFormat">%g,</hp:stringParam><hp:stringParam name="LastResult">${total}</hp:stringParam>`
+    + '</hp:parameters></hp:fieldBegin></hp:ctrl>';
+  const end = `<hp:ctrl><hp:fieldEnd beginIDRef="${id}" fieldid="${id}"/></hp:ctrl><hp:t/>`;
+  return cell.replace(/<hp:t>[^<]*<\/hp:t>/, text => begin + text + end);
+}
+
+// 구형 자료는 이미 멘토링·기초학력을 보충 과제에 합쳤으므로 기존 7열을 유지한다.
+export function fillSumSection(xml, summary, fieldOffset = 0) {
+  const { year, sem, subject, rows = [], online } = summary;
+  let out = titleYear(stripMemos(xml), year, sem)
+    .replace(" ) 추가학습 참여시수 </hp:t><hp:t>총괄표", " ) 예방지도 참여시수 총괄표")
+    .replace(`<hp:t>${TPL_SUBJECT}</hp:t>`, () => `<hp:t>${escXml(subject || "")}</hp:t>`);
+  const area = tablesOf(out)[0], source = out.slice(...area);
+  const methods = online == null
+    ? [["emo", "정서적 지원 프로그램\n(학년 공통)"], ["sup", "보충과제 부여"], ["on", "온라인 콘텐츠 수강"]]
+    : [["sup", "보충 과제"], ...(online ? [["on", "온라인 콘텐츠"]] : []),
+       ["emo", "정서적지원"], ["men", "학습멘토링"], ["base", "기초학력 연계"]];
+  const head = ["순번", "학번", "이름", ...methods.map(([, title]) => title), "총계"];
+  const endColumn = String.fromCharCode("D".charCodeAt(0) + methods.length - 1);
+  const left = [3000, 4200, 5300], totalWidth = 3500;
+  // 9pt 한글 6자와 띄어쓰기가 한 줄에 들어가도록 두 긴 항목에 한 글자씩 더 배정한다.
+  const extra = methods.map(([key]) => online != null && (key === "on" || key === "base") ? 900 : 0);
+  const equal = distribute(attr(source, "width") - sum(left) - totalWidth - sum(extra), methods.length);
+  const widths = [...left, ...equal.map((width, i) => width + extra[i]), totalWidth];
+  const count = Math.max(1, rows.length);
+  const rowHeight = Math.max(1500, Math.min(2150, Math.floor(63600 / count)));
+  const table = bookTable(source, widths, [2500, ...Array(count).fill(rowHeight)], cell => {
+    head.forEach((label, col) => cell(0, col, label, { header: true, font: 32 }));
+    for (let i = 0; i < count; i++) {
+      const student = rows[i];
+      const hours = methods.map(([key]) => student ? Number(student[key]) || 0 : "");
+      const values = [i + 1, student?.sid, student?.name, ...hours];
+      values.forEach((v, col) => cell(i + 1, col, v, { font: 1 }));
+      const total = student ? sum(hours) : "";
+      cell(i + 1, values.length, total, { font: 27, formula: student && { id: fieldOffset + i + 1, endColumn } });
+    }
+  });
+  return splice(out, area, table).replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, "");
 }
 
 // subjects: [{ year, sem, subject, books: [출석부...], sum: 총괄표 }] · part: "book"(출석부만) | "sum"(총괄표만) | "both"
@@ -82,16 +178,47 @@ export async function buildAddBookHwpx(templateBuf, subjects, part = "both") {
   const files = await unzip(templateBuf);
   const dec = new TextDecoder(), enc = new TextEncoder();
   const s0 = dec.decode(files.find(f => f.name === "Contents/section0.xml").bytes), s1 = dec.decode(files.find(f => f.name === "Contents/section1.xml").bytes);
-  const secs = subjects.flatMap(x => [...(part !== "sum" ? (x.books || []).map(bk => fillBookSection(s0, { year: x.year, sem: x.sem, subject: x.subject, ...bk })) : []), ...(part !== "book" && x.sum ? [fillSumSection(s1, { year: x.year, sem: x.sem, subject: x.subject, ...x.sum })] : [])])
+  const title = part === "book" ? "예방지도 출석부" : part === "sum" ? "예방지도 참여시수 총괄표" : "예방지도 출석부 · 참여시수 총괄표";
+  let fieldOffset = 0;
+  const secs = subjects.flatMap(x => {
+    const info = { year: x.year, sem: x.sem, subject: x.subject };
+    const pages = part === "sum" ? [] : (x.books || []).map(bk => fillBookSection(s0, { ...info, ...bk }));
+    if (part !== "book" && x.sum) {
+      pages.push(fillSumSection(s1, { ...info, ...x.sum }, fieldOffset));
+      fieldOffset += x.sum.rows?.length || 0;
+    }
+    return pages;
+  })
     .map((xml, k) => xml.replace(/<hp:tbl id="(\d+)"/g, (m, id) => `<hp:tbl id="${(Number(id) + k * 97) % 2147483000}"`));
-  const out = files.filter(f => !/^Contents\/section\d+\.xml$/.test(f.name)).map(f => {
+  const out = files.filter(f => !/^Contents\/section\d+\.xml$/.test(f.name) && f.name !== "Preview/PrvImage.png").map(f => {
     if (f.name === "Contents/content.hpf") { let c = dec.decode(f.bytes);
+      c = c.replace(/<opf:title>[^<]*<\/opf:title>/, `<opf:title>${title}</opf:title>`);
       c = c.replace(/<opf:item id="section\d+"[^>]*\/>/g, "").replace(/<opf:itemref idref="section\d+"[^>]*\/>/g, "");
       c = c.replace(/(<opf:item id="header"[^>]*\/>)/, `$1${secs.map((_, k) => `<opf:item id="section${k}" href="Contents/section${k}.xml" media-type="application/xml"/>`).join("")}`)
         .replace(/(<opf:itemref idref="header"[^>]*\/>)/, `$1${secs.map((_, k) => `<opf:itemref idref="section${k}" linear="yes"/>`).join("")}`);
       return { name: f.name, bytes: enc.encode(c) }; }
-    if (f.name === "Contents/header.xml") return { name: f.name, bytes: enc.encode(blackText(dec.decode(f.bytes)).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`)) };
-    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(subjects.map(x => `${x.subject} 추가학습 ${part === "book" ? "출석부" : part === "sum" ? "참여시수 총괄표" : "출석부 · 참여시수 총괄표"}`).join("\n")) };
+    if (f.name === "Contents/header.xml") {
+      let header = blackText(dec.decode(f.bytes)).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`);
+      // 학교 출석부 양식의 모든 문자권에 맑은 고딕(1)이 있다. 크기와 굵기는 셀마다 유지한다.
+      const faces = header.match(/<hh:fontface\b[\s\S]*?<\/hh:fontface>/g) || [];
+      if (faces.length === 7 && faces.every(f => /<hh:font id="1" face="맑은 고딕"/.test(f))) {
+        header = header.replace(/<hh:fontRef\b[^>]*\/>/g, ref => ref.replace(/="3"/g, '="1"'));
+      }
+      // 출석부와 총괄표의 머리글 배경을 학교 인쇄 양식의 회색으로 맞춘다.
+      header = header.replace(/<hh:borderFill id="30"[\s\S]*?<\/hh:borderFill>/,
+        style => style.replace(/faceColor="#[\da-f]+"/i, 'faceColor="#E8E8E8"'));
+      return { name: f.name, bytes: enc.encode(header) };
+    }
+    if (f.name === "META-INF/container.rdf") {
+      // 한 과목만 받거나 여러 교사의 출석부를 묶을 때 실제 구역 수에 맞춰 참조도 갱신한다.
+      const rdf = dec.decode(f.bytes).replace(/<rdf:Description\b[^>]*>[\s\S]*?<\/rdf:Description>/g, entry => {
+        const section = entry.match(/Contents\/section(\d+)\.xml/);
+        if (!section) return entry;
+        return section[1] === "0" ? secs.map((_, k) => entry.replace(/section0\.xml/g, `section${k}.xml`)).join("") : "";
+      });
+      return { name: f.name, bytes: enc.encode(rdf) };
+    }
+    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(subjects.map(x => `${x.subject} ${title}`).join("\n")) };
     return f;
   });
   secs.forEach((x, k) => out.push({ name: `Contents/section${k}.xml`, bytes: enc.encode(x) }));
