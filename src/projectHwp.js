@@ -90,7 +90,8 @@ function generalDocument(doc){
     push(block.widths.map(n=>n*504),rows);
   }
   if(doc.notice)line(doc.notice,1);
-  line(doc.sign,2,3000);
+  // HWPX·PDF·인쇄와 같이 서명일 줄을 서명란 위에 둔다.
+  line((doc.signDate ? doc.signDate+"\n" : "")+doc.sign,2,3000);
   for(let i=0;i<doc.photos?.length;i+=2){
     const rows=[];
     for(let j=i;j<Math.min(i+2,doc.photos.length);j++){

@@ -93,3 +93,12 @@ test("확인서의 첫 빈 성명 칸은 15명 단위로 이어지고 가득 찼
   assert.match(check.text,/검토용/);
   assert.doesNotMatch(check.text,/직인/);
 });
+
+test("계획서와 학주프 보고서 HWP에도 HWPX·PDF처럼 서명일 줄이 서명란 위에 있다",()=>{
+  for(const [type,kind] of [["service","plan"],["research","plan"],["research","report"]]){
+    for(const blank of [false,true]){
+      const {text}=read({...sample,type,blank},kind);
+      assert.match(text,/20 {7}년 {6}월 {6}일\r담당교사/);
+    }
+  }
+});

@@ -150,7 +150,7 @@ function section(xml,doc,format) {
   }
   body.push(text("",2,11));
   if (doc.notice) body.push(text(doc.notice,1,20));
-  body.push(text("20       년      월      일",1,20),text(doc.sign,1,format.signature??20));
+  body.push(text(doc.signDate||"20       년      월      일",1,20),text(doc.sign,1,format.signature??20));
   let index = 0;
   for (const page of photoPages(doc.photos||[])) {
     body.push(paragraph(run("<hp:t>활동 사진</hp:t>",19),25,1));

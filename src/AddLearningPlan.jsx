@@ -585,7 +585,7 @@ const PV_CSS = `
 .kap-pv-pages{overflow:auto;padding:24px;display:grid;justify-content:center;gap:24px}
 .kap-pv-pages .pg{position:relative;width:min(794px,92vw);min-height:1123px;padding:64px 60px;background:#fff;color:#000;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6}
 .kap-pv-pages h1{margin:0 0 26px;padding:14px 0;border-top:3px solid #2f4f8f;border-bottom:3px solid #c0504d;text-align:center;font-size:21px;font-weight:700}
-.kap-pv-pages .who{margin:0 0 18px;text-align:right;font-weight:700}.kap-pv-pages .who span{display:inline-block;min-width:180px;text-align:right}
+.kap-pv-pages .who{margin:0 0 18px;text-align:right;font-weight:700}
 .kap-pv-pages h2{margin:18px 0 8px;font-size:16px;font-weight:700}
 .kap-pv-pages .ln{margin:4px 0 4px 12px}
 .kap-pv-pages table{width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:13.5px}
