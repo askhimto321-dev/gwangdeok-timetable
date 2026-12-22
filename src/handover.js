@@ -50,14 +50,14 @@ export function normalizeTask(raw) {
   const t = { ...emptyTask(), ...(raw && typeof raw === "object" ? raw : {}) };
   return {
     ...t,
-    steps: (t.steps || []).map(s => ({ who: String(s.who || ""), id: String(s.id || uid("st_")), month: s.month ? Number(s.month) : 0, when: String(s.when || ""), title: String(s.title || ""), detail: String(s.detail || ""), done: !!s.done, doneYear: s.done ? (Number(s.doneYear) || schoolYearOf(t.updatedAt ? new Date(t.updatedAt) : new Date())) : 0, links: (s.links || []).map(normLink).filter(l => l.url), files: Array.isArray(s.files) ? s.files : [] })),
+    steps: (t.steps || []).map(s => ({ who: String(s.who || ""), id: String(s.id || uid("st_")), month: s.month ? Number(s.month) : 0, when: String(s.when || ""), title: String(s.title || ""), detail: String(s.detail || ""), caution: String(s.caution ?? ""), result: String(s.result ?? ""), done: !!s.done, doneYear: s.done ? (Number(s.doneYear) || schoolYearOf(t.updatedAt ? new Date(t.updatedAt) : new Date())) : 0, links: (s.links || []).map(normLink).filter(l => l.url), files: Array.isArray(s.files) ? s.files : [] })),
     links: (t.links || []).map(normLink).filter(l => l.url),
     files: Array.isArray(t.files) ? t.files : [],
     comments: (t.comments || []).map(c => ({ id: String(c.id || uid("cm_")), by: String(c.by || ""), byId: String(c.byId || ""), at: String(c.at || ""), text: String(c.text || "") })).filter(c => c.text),
   };
 }
 const normLink = l => ({ id: String(l?.id || uid("ln_")), label: String(l?.label || ""), url: String(l?.url || "").trim() });
-export const newStep = (patch = {}) => ({ id: uid("st_"), who: "", month: 0, when: "", title: "", detail: "", done: false, doneYear: 0, links: [], files: [], ...patch });
+export const newStep = (patch = {}) => ({ id: uid("st_"), who: "", month: 0, when: "", title: "", detail: "", caution: "", result: "", done: false, doneYear: 0, links: [], files: [], ...patch });
 // 학년도: 3월~다음 해 2월. '끝냄'은 학년도마다 따로예요(인수인계서는 해마다 다시 쓰는 문서라 작년 끝냄은 올해 진행에 넣지 않아요).
 export const schoolYearOf = (d = new Date()) => (Number.isNaN(d.getTime()) ? schoolYearOf(new Date()) : d.getMonth() + 1 >= 3 ? d.getFullYear() : d.getFullYear() - 1);
 export const doneNow = (step, year = schoolYearOf()) => !!step?.done && (!step.doneYear || Number(step.doneYear) === year);
@@ -207,7 +207,19 @@ export function taskAsText(task, title = "", whoLabel = () => "") {
   if (t.summary.trim()) lines.push("", `요약: ${t.summary.trim()}`);
   if (t.must.trim()) lines.push(`꼭 알아둘 것: ${t.must.trim()}`);
   if (t.changes.trim()) lines.push(`달라진 점: ${t.changes.trim()}`);
-  if (t.steps.length) { lines.push("", "■ 타임라인"); groupSteps(t.steps).forEach(g => g.steps.forEach(s => lines.push(`${g.label}${s.when ? ` ${s.when}` : ""} ${s.done ? "✓ " : ""}${whoLabel(s.who) ? `[${whoLabel(s.who)}] ` : ""}${s.title}${s.detail ? ` - ${s.detail.replace(/\n+/g, " ")}` : ""}${s.links.length ? ` (${s.links.map(l => l.url).join(", ")})` : ""}`))); }
+  if (t.steps.length) {
+    lines.push("", "■ 타임라인");
+    for (const group of groupSteps(t.steps)) {
+      for (const step of group.steps) {
+        const person = whoLabel(step.who);
+        const detail = step.detail.replace(/\n+/g, " ");
+        const urls = step.links.map(link => link.url).join(", ");
+        lines.push(`${group.label}${step.when ? ` ${step.when}` : ""} ${doneNow(step) ? "✓ " : ""}${person ? `[${person}] ` : ""}${step.title}${detail ? ` - ${detail}` : ""}${urls ? ` (${urls})` : ""}`);
+        if (step.caution.trim()) lines.push(`  유의사항: ${step.caution.trim()}`);
+        if (step.result.trim()) lines.push(`  완료 기준: ${step.result.trim()}`);
+      }
+    }
+  }
   if (t.links.length) { lines.push("", "■ 자료"); t.links.forEach(l => lines.push(`- ${l.label || linkKind(l.url).label}: ${l.url}`)); }
   return lines.join("\n");
 }
