@@ -1252,10 +1252,10 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
       & .krw-pane .krw-student-heading {background:var(--rw-paper);padding-block:10px}
     }
     &[data-compact-nav] .krw-split {
-      & .krw-list, &.has-side .krw-side {max-height:max(365px,calc(100dvh - 196px))}
+      & .krw-list, &.has-side .krw-side {max-height:var(--hr-height,max(365px,calc(100dvh - 196px)))}
       & .krw-pane:has(> .krw-next-student):has(> .krw-writing-fields:not([aria-labelledby$="-all"])) {
-        height:max(445px,calc(100dvh - 196px));
-        & .krw-field textarea[rows="12"] {min-height:clamp(190px,calc(100dvh - 495px),480px)}
+        height:var(--hr-height,max(445px,calc(100dvh - 196px)));
+        & .krw-field textarea[rows="12"] {min-height:var(--hr-input-height,clamp(190px,calc(100dvh - 495px),480px))}
       }
     }
     @container record-body (max-width:965px) {
