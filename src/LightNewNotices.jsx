@@ -43,7 +43,7 @@ export function SchoolNotice({ item, order, never }) {
 export function Updates({ groups, days, count, close }) {
   const [area, setArea] = useState("");
   const visible = groups.filter(group => !area || area === group.area);
-  return <NoticeItem kind="updates" title="새로 바뀐 점" detail={`${days.join(" · ")} · ${count}건`}>
+  return <NoticeItem kind="updates" title="새로 바뀐 점" detail={`${days.join(" · ")} · ${count}건`} listDetail={`${count}건`}>
     {groups.length > 1 && <label className="ln-filter"><span>업무별 보기</span>
       <select value={area} onChange={e => {setArea(e.target.value); e.currentTarget.closest(".ki-body")?.scrollTo(0,0);}}>
         <option value="">전체 업무</option>

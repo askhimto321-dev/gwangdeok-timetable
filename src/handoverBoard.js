@@ -17,7 +17,9 @@ export function stepTiming(step, now = new Date()) {
 
 const searchText = value => String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const matchesRole = (role, q) => searchText(role.title).includes(q) || searchText(role.ownerName).includes(q);
-const matchesDuty = (duty, q) => searchText(duty.text).includes(q) || duty.editors?.some(e => searchText(e.name).includes(q));
+const matchesDuty = (duty, q) => searchText(duty.text).includes(q) ||
+  (q === "따체" && searchText(duty.text).includes("따라체험")) ||
+  duty.editors?.some(e => searchText(e.name).includes(q));
 
 export function filterRoles(roles, myId, mineOnly, query = "") {
   if (mineOnly && !myId) return [];
@@ -45,6 +47,43 @@ export function boardUnits(roles, active) {
     }
   }
   return [...groups.values()];
+}
+
+// 공동 업무는 담당자마다 한 번씩 보이되 원래 구성원·저장 키는 그대로 둔다.
+export function boardPeople(units, myId) {
+  const people = new Map();
+  for (const { key, members } of units) {
+    const add = (id, name) => {
+      const value = id ? "owner:" + id : "unassigned";
+      if (!people.has(value)) people.set(value, { value, name: name || "담당 미정", mine: !!id && id === myId, keys: new Set() });
+      people.get(value).keys.add(key);
+    };
+    for (const { role, duty } of members) {
+      add(role.ownerId, role.ownerName);
+      for (const editor of duty.editors || []) if (editor.id) add(editor.id, editor.name);
+    }
+  }
+  return [...people.values()].sort((a, b) => Number(b.mine) - Number(a.mine) ||
+    Number(a.value === "unassigned") - Number(b.value === "unassigned") || a.name.localeCompare(b.name, "ko"));
+}
+
+export function personUnits(units, person, active) {
+  if (!person) return units;
+  return units.flatMap(unit => {
+    const owner = unit.members.find(({ role }) =>
+      person === (role.ownerId ? "owner:" + role.ownerId : "unassigned"));
+    const member = owner || unit.members.find(({ duty }) =>
+      duty.editors?.some(e => "owner:" + e.id === person));
+    if (!member) return [];
+    // 분담 카드에서 같은 업무의 다른 담당을 열어도 해당 문서와 선택 행을 일치시킨다.
+    return [unit.duty.id === active ? unit : { ...unit, ...member }];
+  });
+}
+
+// 개인별 보기는 기존과 같이 ‘함께’ 단계를 포함한다. 전체 진행률에서는 한 번만 센다.
+export function stepsForPerson(steps, who) {
+  if (!who) return steps;
+  return steps.filter(s => who === "none" ? !s.who : s.who === who || s.who === "all");
 }
 
 export function boardCounts(units, tasks) {
@@ -85,7 +124,7 @@ export function boardRows(units, tasks, month, query = "", status = "") {
       && !steps.some(s => searchText(s.title).includes(q))) continue;
     steps.sort((a, b) => stepOrder(a) - stepOrder(b));
     const pending = steps.filter(s => !doneNow(s));
-    const written = task && (task.files.length || task.links.length ||
+    const written = task && (task.files.length || task.links.length || task.comments?.length ||
       [task.summary, task.must, task.changes].some(text => String(text || "").trim()));
     const state = !task ? "error" : pending.length ? "todo" : steps.length ? "done" : written ? "written" : "blank";
     if (status && status !== state) continue;
