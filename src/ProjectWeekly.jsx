@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import { MAX_SESSIONS } from "./projectSessionRows.js";
+import { MAX_SESSIONS, USUAL_TIME } from "./projectSessionRows.js";
 import { suggestWeekly } from "./projectRecurrence.js";
 import "./projectWeekly.css";
 
@@ -11,7 +11,7 @@ function initialOptions(project,data,nextDate,last,lastDate){
   const today=!data.preview && data.today>first && data.today<=lastDate ? data.today : first;
   const startDate=nextDate && nextDate<=lastDate ? nextDate : today;
   return {startDate,weekday:new Date(startDate).getUTCDay() || 1,interval:1,
-    count:Math.min(8,MAX_SESSIONS-project.plan.length),start:last?.start||"16:30",end:last?.end||"17:30",
+    count:Math.min(8,MAX_SESSIONS-project.plan.length),start:last?.start||USUAL_TIME.start,end:last?.end||USUAL_TIME.end,
     place:last?.place||"",content:""};
 }
 

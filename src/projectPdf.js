@@ -302,7 +302,7 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
   function finish() {
     pages.forEach(({commands},i)=>{
       page=commands;
-      text(book.shape((i+1)+" / "+pages.length),pageWidth/2,812,8.5,.5,green);
+      if(!doc.serviceForm || pages.length>1) text(book.shape((i+1)+" / "+pages.length),pageWidth/2,812,8.5,.5,green);
     });
     return assemblePdf(book,pages);
   }

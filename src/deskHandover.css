@@ -331,3 +331,65 @@ html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work { --ho-late:#ffaaa0; 
     & .ho-index .ho-label {margin:0}
   }
 }
+
+/* 업무 한 건을 넓게 볼 때: 고른 것은 파랑, 끝낸 것은 초록으로 나누고 단추와 숫자 이름표의 높이를 맞춘다. */
+html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
+  & .kh-person {
+    &[data-tone="0"] {--tone:var(--kh-person-a,#5b3fb0)}
+    &[data-tone="1"] {--tone:var(--kh-person-b,#00697c)}
+    &[data-tone="3"] {--tone:var(--kh-person-d,#8a2a72)}
+  }
+  & .kho-main:focus {outline:none}
+  & .ho-print-menu {
+    width:190px;padding:6px;border-radius:10px;
+    & > button {align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:7px;color:var(--ink)}
+    & > button:is(:hover,:focus-visible) {background:var(--picked);color:var(--blue)}
+    & > button svg {margin:0;color:inherit}
+    & b {font-size:15px;font-weight:600}
+  }
+}
+@media screen and (min-width:961px) {
+  html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
+    & .ho-modes {gap:8px;margin-left:6px}
+    & .ho-modes button {padding-inline:12px}
+    & .ho-modes button[aria-pressed=true] {color:var(--blue)!important;box-shadow:inset 0 -3px var(--blue)}
+    & .kho-top > .ho-pane-toggle {
+      min-height:36px;padding:0 13px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;font-size:15px;font-weight:600;
+      & small {margin-left:7px;padding:1px 7px;border-radius:6px;background:var(--soft);color:var(--quiet);font-size:14px;font-weight:650}
+      &:enabled:hover {border-color:var(--blue);background:var(--picked);color:var(--blue)}
+    }
+    & .ho-items .ho-item[aria-current=true], & .kho-role li button[aria-current=true] {background:var(--picked);box-shadow:inset 4px 0 var(--blue)}
+    & .ho-item[aria-current=true] :is(strong,.ho-date), & .kho-role li button[aria-current=true] {color:var(--blue)}
+    & .kho-head {padding:16px 0 12px;gap:8px}
+    & .kho-head .acts {gap:8px}
+    & .kho-head .acts :is(.kho-ghost,.kho-pri) {height:38px;min-height:38px;padding-inline:12px;border-radius:8px;font-size:15px;font-weight:600;gap:7px}
+    & .kho-head .acts .ho-line {border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+    & .kho-head .acts button.ho-line:hover {border-color:var(--blue)}
+    & .kho-head .acts .x {width:38px;height:38px;margin-right:-11px;border-radius:8px}
+    & .kho-head .ho-progress {gap:6px 14px}
+    & .kho-head .ho-progress progress {width:130px;height:8px}
+    & .ho-tools[data-views] {gap:14px;padding:14px 0}
+    & .ho-tools[data-views] .ho-sections {gap:8px;margin-right:-12px}
+    & .ho-tools[data-views] .ho-sections button {
+      min-height:38px;gap:8px;padding:0 12px;font-size:15px;font-weight:600;border-radius:8px;color:var(--quiet);
+      & small {min-width:22px;box-sizing:border-box;padding:1px 7px;border-radius:6px;background:var(--soft);text-align:center}
+      &:hover {color:var(--blue);background:none}
+      &[aria-pressed=true] {background:var(--picked);color:var(--blue)}
+      &[aria-pressed=true] small {background:var(--blue);color:var(--inverse)}
+    }
+    & .kh-filters {
+      gap:12px;margin-bottom:18px;
+      & :is(.kh-search,select) {height:38px;min-height:38px;padding:0 12px;font-size:15px;max-width:190px}
+      & .kh-search {max-width:230px}
+      & .kh-only {gap:9px;font-size:15px}
+      & .kh-only i {width:36px;height:21px}
+      & .kh-only i::after {width:15px;height:15px}
+      & .kh-act {min-height:38px;padding-inline:14px;font-size:15px}
+    }
+  }
+}
+html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work {--kh-person-a:#c5b3ff;--kh-person-b:#73d5e8;--kh-person-d:#f2a6dc}
+html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work .kh-views {--kh-mark:#4a3f12;--kh-mark-ink:#ffe58a}
+html:root[data-kd-ui="dark"] body .kdn-app div.kho.ho-work .kh-views .kh-body .kho-detail .dn {
+  background:color-mix(in srgb,var(--blue) 9%,var(--paper))!important;border-color:color-mix(in srgb,var(--blue) 26%,var(--paper))!important;color:var(--ink)!important;
+}

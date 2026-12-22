@@ -57,7 +57,9 @@ test("다섯 빈 HWP 양식에는 현재 문서의 학생, 활동, 사진, 여�
     const {text,preview,body,tables}=read({...sample,blank:true,type},kind);
     assert.doesNotMatch(text+preview,/예시학생|학교 길잡이|담당자|이하 여백|안내문 배부|준비 사진|\( ○ \)/);
     assert.ok(!body.some(r=>r.tag===85));
-    if(kind==="plan")assert.ok(tables.some(([n,m])=>n===(type==="service"?9:5)&&m===4));
+    if(kind==="plan"&&type==="research")assert.ok(tables.some(([n,m])=>n===5&&m===4));
+    // 프봉 계획서는 학교 양식과 같은 23줄 16칸짜리 표 하나다.
+    if(kind==="plan"&&type==="service")assert.deepEqual(tables,[[23,16]]);
     if(kind==="certificate")assert.deepEqual(tables,[[26,12]]);
   }
 });
@@ -71,7 +73,7 @@ test("한글 5 보고서의 내장 그림과 설명, 빈 줄, 긴 문단 및 한
   assert.doesNotMatch(text,/관찰 기록/);
   assert.deepEqual(body.filter(r=>r.tag===85).map(r=>r.data.readUInt16LE(71)),[1,2]);
   sample.photos.forEach((img,i)=>assert.deepEqual(get("BinData/BIN000"+(i+1)+".jpg"),Buffer.from(img.dataUrl.split(",")[1],"base64")));
-  assert.match(read(sample,"plan").text,/봉사 영역.*캠페인활동/s);
+  assert.match(read(sample,"plan").text,/봉사활동 영역.*캠페인활동/s);
 });
 
 test("확인서의 첫 빈 성명 칸은 15명 단위로 이어지고 가득 찼을 때는 표시하지 않는다",()=>{
@@ -94,11 +96,22 @@ test("확인서의 첫 빈 성명 칸은 15명 단위로 이어지고 가득 찼
   assert.doesNotMatch(check.text,/직인/);
 });
 
-test("계획서와 학주프 보고서 HWP에도 HWPX·PDF처럼 서명일 줄이 서명란 위에 있다",()=>{
-  for(const [type,kind] of [["service","plan"],["research","plan"],["research","report"]]){
+test("학주프 계획서·보고서 HWP에도 HWPX·PDF처럼 서명일 줄이 서명란 위에 있다",()=>{
+  for(const [type,kind] of [["research","plan"],["research","report"]]){
     for(const blank of [false,true]){
       const {text}=read({...sample,type,blank},kind);
       assert.match(text,/20 {7}년 {6}월 {6}일\r담당교사/);
     }
+  }
+});
+
+test("프봉 계획서 HWP는 학교 양식의 칸 이름과 순서를 그대로 쓴다",()=>{
+  const labels=["학생주도 프로젝트 봉사활동 계획서","(모둠형･융합형)","담당교사","부장","프로젝트명","인적사항","순서","학번","성명","비고",
+    "활동 기간 및 시간","활동 동기 및","활동 목표","차시","활동일시","봉사활동 영역","봉사활동 내용","봉사주관기관","봉사장소",
+    "위와 같이 학생주도 프로젝트형 봉사활동 계획서를 제출합니다.","대표학생 성명","광덕고등학교장 귀하"];
+  for(const blank of [false,true]){
+    const {text}=read({...sample,blank},"plan");
+    let from=0;
+    for(const label of labels){const at=text.indexOf(label,from);assert.ok(at>=0,label);from=at+1;}
   }
 });

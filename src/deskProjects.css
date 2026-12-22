@@ -99,6 +99,11 @@
       & .vp-panel .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption b:not(.vp-short) {display:flex}
       & .vp-panel .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption .vp-short {display:none}
     }
+    /* 여섯 단계가 한 줄을 채우면 프로젝트 고르기는 앞의 ‘목록’ 단추로 모은다. */
+    @container vp-path (max-width:1330px) {
+      & .vp-panel .vp-perspective~.vp-steps[data-split=true]~.vp-rail {display:none}
+      & .vp-panel .vp-perspective~.vp-steps[data-split=true] .vp-caption small span {display:none}
+    }
     @container vp-path (max-width:1130px) {
       & .vp-panel .vp-path {gap:7px 10px}
       & .vp-panel .vp-perspective~.vp-steps {padding-left:10px}
@@ -170,15 +175,11 @@
     & .vp-formats .vp-btn:disabled svg {color:inherit}
     & .vp-formats .vp-btn:enabled:hover {box-shadow:inset 0 0 0 1px var(--format);background:color-mix(in srgb,var(--format) 9%,var(--vp-paper))}
     & .vp-files .vp-blank {color:var(--vp-muted);font-weight:550}
-    & .vp-editor .vp-fieldset :is(.vpa,.vpf) {gap:14px}
+    & .vp-editor .vp-fieldset :is(.vpa,.vpf) {gap:22px}
     & .vp-editor .vp-fieldset h3 {font:750 17px/1.35 var(--kd-title-font)!important}
-    & .vp-editor .vp-fieldset .vp-head {margin-bottom:6px}
+    & .vp-editor .vp-fieldset .vp-head {margin-bottom:14px}
     & .vp-editor .vp-fieldset .vpp-guide-btn {background:transparent;color:var(--vpd-blue);font-weight:600;padding-block:5px}
     & .vp-editor .vp-fieldset .vpp-guide-btn:is(:hover,[aria-expanded=true]) {background:var(--vpd-sky)}
-    & .vp-editor .vpw .vpw-field textarea {font-size:16px}
-    & .vp-editor .vpw .vpw-field textarea:read-only {margin-block:0;padding-block:10px}
-    & .vp-editor .vpw .vpw-label {padding-top:12px}
-    & .vp-editor .vpw .vpw-example {font-size:15px}
     & .vp-editor .vpf .vpf-session {padding-block:6px}
     & .vp-editor .vpf .vpf-grid {border-color:var(--vp-line)}
     & .vp-editor .vpf .vpf-labels {font-size:14px;font-weight:620;line-height:1.4;background:var(--vp-bg);color:var(--vp-ink)}

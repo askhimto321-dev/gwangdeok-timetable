@@ -13,6 +13,24 @@ export const hasSessionData = row => !!(row.date || row.start || row.end ||
 
 export const emptySession = () => ({date:"",start:"",end:"",place:"",content:"",absent:[]});
 
+// 바로 앞 회차를 먼저 보고, 없으면 뒤에서 가장 가까운 회차를 쓴다.
+export function previousSession(rows,index,key) {
+  const filled=row=>!!row?.[key]?.trim();
+  return rows.slice(0,index).findLast(filled) || rows.slice(index+1).find(filled);
+}
+
+// 정규 수업이 끝난 뒤의 한 시간. 앞서 적은 회차가 하나도 없을 때만 쓴다.
+export const USUAL_TIME = {start:"16:30",end:"17:30"};
+export function withUsualTime(rows,index,row) {
+  const next={...row};
+  if (!next.start && !next.end) {
+    const {start,end}=previousSession(rows.map(r=>r.start && r.end ? r : null),index,"start") || USUAL_TIME;
+    Object.assign(next,{start,end});
+  }
+  if (!next.place?.trim()) next.place=previousSession(rows,index,"place")?.place || "";
+  return next;
+}
+
 // 빈 줄은 편집 화면에만 둔다. 실제 참여 회차와 출력·저장할 회차 번호는 입력된 순서로 매긴다.
 export function initialSessionRows(project,field,readOnly) {
   const rows=project[field] || [];

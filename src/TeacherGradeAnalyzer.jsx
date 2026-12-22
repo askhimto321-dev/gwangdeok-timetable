@@ -2181,6 +2181,9 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     ...((plannedWritten.length || plannedPerformance.length) ? [`아직 없는 성적 파일: ${[...plannedWritten.map(item => item.title), ...plannedPerformance.map(item => item.name)].filter(Boolean).join(", ")}`] : []),
   ] : [];
   const hasTieEditor = activeView === "combined" ? unresolvedTieGroups.length > 0 : writtenTieGroups.length > 0;
+  // 동점자 순서는 '동석차' 보기에서 정한다. 다른 보기에서는 탭의 숫자로만 알려 화면을 밀지 않는다.
+  const tieGroupCount = activeView === "combined" ? unresolvedTieGroups.length : writtenTieGroups.length;
+  const showTieEditor = hasTieEditor && resultLook === "ties";
   const revealPriority = sid => {
     const target = rsHeadRef.current?.closest(".minimum-print-area")?.querySelector(`.kdn-tie [data-tie-sid="${CSS.escape(String(sid))}"]`);
     if (!target) return;
@@ -2557,6 +2560,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
               <button key={key} type="button" data-kdn-bare aria-pressed={resultLook === key}
                 className={resultLook === key ? "is-on" : ""} onClick={() => showResult(key)}>
                 <Icon size={15} aria-hidden="true" />{label}
+                {key === "ties" && deskResults && tieGroupCount > 0 && <em className="tg-tab-count" title={`동점 ${tieGroupCount}그룹의 순서를 정할 수 있습니다`}>{tieGroupCount}</em>}
               </button>
             ))}
           </div>}
@@ -2566,16 +2570,16 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           {!noMinimumTab && <button type="button" onClick={() => setActiveView("minimum")} style={{ ...ui.resultTab, ...ui.minimumResultTab, ...(activeView === "minimum" ? ui.resultTabActive : {}) }}><ShieldCheck size={14}/> 최성보</button>}
           <button type="button" onClick={() => setActiveView("forecast")} style={{ ...ui.resultTab, ...(activeView === "forecast" ? ui.resultTabActive : {}) }}><BarChart3 size={14}/> 예상 결과</button>
         </div>}
-        {deskResults ? (issueNotice || hasTieEditor) && <div className="tg-checkbar no-print no-minimum-print">
+        {deskResults ? (issueNotice || showTieEditor) && <div className="tg-checkbar no-print no-minimum-print">
           {issueNotice}
-          {hasTieEditor && renderTieEditor()}
+          {showTieEditor && renderTieEditor()}
         </div> : (!newUi || calcStep === 3) && issueNotice}
         {activeView === "forecast" ? <GradeForecast printRef={forecastPrintRef} rows={combinedRows} written={sortedWritten} areas={uploadedAreas} plannedWritten={plannedWritten} plannedPerformance={plannedPerformance} settings={settings} weightTotal={weightTotal} /> : !activeRows.length ? <div style={ui.emptyState}><FileSpreadsheet size={30} /><b>분석할 파일을 업로드해주세요.</b><span>지필평가 파일부터 올리면 전 학급 학생 구조가 자동으로 만들어집니다.</span></div> : <>
           {!newUi && activeView === "combined" && Math.abs(weightTotal.total - 100) > 1e-9 && <div style={ui.warningBanner}><AlertTriangle size={16} /><span>반영비율 합계가 {weightTotal.total}%입니다. 100%로 맞추기 전 결과는 검토용입니다.</span></div>}
           {!newUi && activeView === "combined" && (plannedWritten.length > 0 || plannedPerformance.length > 0) && <div style={ui.warningBanner}><AlertTriangle size={16}/><span>{[...plannedWritten.map(item=>item.title),...plannedPerformance.map(item=>item.name)].filter(Boolean).join(", ")} 성적 파일이 아직 등록되지 않았습니다. 예정 반영비율은 최성보 계산과 사전 점검에 먼저 적용됩니다.</span></div>}
           {newUi && activeView !== "minimum" ? (activeView !== "combined" && resultLook === "dashboard" ? null :
             <ResultSummaryCard {...resultSummary} compact={studentDetail} notes={summaryNotes}
-              notesOnly={detailOverview || resultLook === "ties" || resultLook === "dashboard" || (lightNew && resultLook === "chart")} />)
+              notesOnly={detailOverview || resultLook === "ties" || resultLook === "dashboard" || (lightNew && ["chart", "classes", "lookup"].includes(resultLook))} />)
           : newUi && activeView === "minimum" ? <section className="kdg-sum is-min" aria-label="최성보 요약"><div className="kdg-sum-tiles" style={{ "--n": 4 }}>
               <div className="kdg-tile is-risk"><span className="k">주의</span><b className="v">{minimumSummary.risk}<small>명</small></b></div>
               <div className="kdg-tile is-fail"><span className="k">미도달</span><b className="v">{minimumSummary.fail}<small>명</small></b></div>
@@ -2642,7 +2646,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           {!deskResults && renderTieEditor()}
 
           {activeView === "combined" && weightSwapNote}
-          {chartView && <div className="tg-chart-links">
+          {chartView && !deskResults && <div className="tg-chart-links">
             <span>통계는 전체 응시자 기준입니다.</span>
             <button type="button" data-kdn-bare onClick={() => openResultList()}>{lightNew ? "전체 성적표" : "전체 학생 목록"} <ChevronRight size={14}/></button>
             <button type="button" data-kdn-bare disabled={readOnlyWorkspace} onClick={() => openStudentEditor()}><Plus size={14}/> 학생 성적 입력·수정</button>
@@ -2679,7 +2683,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           </div>
           </div>{!lightNew && resultPanel}</div>
         </>}
-        {newUi && <div className="kdn-step-next"><button type="button" className="kdn-step-prev" onClick={() => setCalcStep(2)}>‹ 이전</button><span style={{flex:1}} /></div>}
+        {newUi && !deskResults && <div className="kdn-step-next"><button type="button" className="kdn-step-prev" onClick={() => setCalcStep(2)}>‹ 이전</button><span style={{flex:1}} /></div>}
       </section>
       </div>
       </div>

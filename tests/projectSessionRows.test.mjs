@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeSessionRows, appendSessions, emptySession, initialSessionRows, copySessionRow } from "../src/projectSessionRows.js";
+import { activeSessionRows, appendSessions, emptySession, initialSessionRows, copySessionRow, previousSession, withUsualTime } from "../src/projectSessionRows.js";
 import { validateSlots } from "../src/projectRules.js";
 
 const first = Object.freeze({
@@ -67,4 +67,20 @@ test("반복 일정은 기존 기록을 유지하고 뒤에 남은 줄을 활용
   assert.deepEqual(activeSessionRows(rows,"plan"),[first]);
   assert.equal(appendSessions(rows,Array(8).fill(second)).length,9);
   assert.equal(appendSessions([...Array.from({length:59},emptySession),first],[second]).length,2);
+});
+
+test("새 회차의 시간과 장소는 바로 앞 회차에서 가져오고 없으면 16:30~17:30이다", () => {
+  const first={...emptySession(),start:"15:00",end:"16:20",place:"도서관"},second={...emptySession(),start:"16:30",end:"18:00",place:"강당"};
+  const pick=({start,end,place})=>[start,end,place];
+  assert.deepEqual(pick(withUsualTime([],0,emptySession())),["16:30","17:30",""]);
+  assert.deepEqual(pick(withUsualTime([first,second],2,emptySession())),["16:30","18:00","강당"]);
+  assert.deepEqual(pick(withUsualTime([first,emptySession(),second],1,emptySession())),["15:00","16:20","도서관"]);
+  assert.deepEqual(pick(withUsualTime([emptySession(),second],0,emptySession())),["16:30","18:00","강당"]);
+});
+
+test("이미 적은 시간과 장소는 자동으로 바꾸지 않는다", () => {
+  const rows=[{...emptySession(),start:"15:00",end:"16:20",place:"도서관"}];
+  const mine={...emptySession(),start:"09:00",place:"운동장"};
+  assert.deepEqual(withUsualTime(rows,1,mine),mine);
+  assert.equal(previousSession(rows,1,"content"),undefined);
 });

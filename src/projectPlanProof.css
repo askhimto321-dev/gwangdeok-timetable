@@ -8,29 +8,33 @@
 }
 .vp .vppf-head {
   justify-content:space-between;
-  padding:7px 0 10px;border-bottom:1px solid var(--proof-rule);
+  padding:0 0 14px;gap:8px 16px;
 }
-.vp .vppf-head strong {font-size:15px;color:var(--vp-key);font-weight:720}
-.vp .vppf-head span {font-size:13px;color:var(--vp-warn);font-weight:580}
+.vp .vppf-head strong {font-size:17px;color:var(--vp-ink);font-weight:750}
+.vp .vppf-head strong svg {color:var(--vp-key)}
 .vp .vppf-layout {
-  padding:16px;display:grid;align-items:start;background:var(--vp-bg);
-  gap:18px;grid-template-columns:minmax(0,1fr);
+  padding:20px;display:grid;align-items:start;background:var(--vp-bg);border-radius:12px;
+  gap:20px;grid-template-columns:minmax(0,1fr);
 }
 .vp .vppf-corrections {
-  display:none;gap:12px;padding-right:18px;border-right:1px solid var(--proof-rule);
+  display:none;gap:20px;padding:18px;border:1px solid var(--vp-line);border-radius:10px;background:var(--vp-paper);
 }
 .vp .vppf-corrections strong {font-size:16px;color:var(--vp-ink)}
-.vp .vppf-corrections label {display:grid;gap:7px;padding-top:12px;border-top:1px solid var(--vp-line);font-size:14px;font-weight:680}
-.vp .vppf-corrections label textarea {height:auto;line-height:1.65;font-weight:500;min-height:100px}
+.vp .vppf-corrections label {display:grid;gap:10px}
+.vp .vppf-corrections label textarea {height:auto;min-height:112px;padding:12px 14px;border-radius:9px;font-size:15px;line-height:1.65;font-weight:450}
 @container plan-proof (min-width:918px) {
   .vp .vppf-layout[data-editable=true] {grid-template-columns:minmax(245px,29%) minmax(0,1fr)}
   .vp .vppf-corrections {display:grid}
-  .vp .vppf-actions .vppf-overview {display:none}
 }
 .vp .vppf-paper {
   background:var(--vp-paper);color:var(--vp-ink);margin:auto;width:100%;max-width:850px;
   border:1px solid var(--vp-line);box-shadow:0 3px 12px #031d3010;padding:clamp(16px,2cqi,28px);
 }
+/* 학교 양식 종이. 어두운 화면에서도 인쇄물처럼 흰 종이에 검은 글자로 둔다. */
+.vp .vppf-paper.vppf-form {
+  max-width:820px;padding:clamp(20px,4.6cqi,46px) clamp(16px,4cqi,40px);background:#fff;color:#000;overflow-x:auto;
+}
+.vp .vppf-form>div {min-width:600px}
 .vp .vppf-paper .vppf-banner {text-align:center;color:var(--vp-muted);font-size:13px;font-weight:550}
 html:root body .vp.vp-office .vp-editor .vp-fieldset .vppf .vppf-paper h3 {
   display:block;

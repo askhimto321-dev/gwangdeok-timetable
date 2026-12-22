@@ -105,7 +105,7 @@ export function projectDocument(record,kind) {
 
 // 프봉은 학교 지정 서식으로 출력한다. 교사용 관찰 메모와 결석자 학번은 제출용 파일에서 제외한다.
 export function projectOutputDocument(project,kind,options) {
-  if(project.type!=="service" || !["report","certificate"].includes(kind))return projectDocument(project,kind);
+  if(project.type!=="service")return projectDocument(project,kind);
   const form=serviceForm(project,kind,options);
   if(form.review){
     const filename=["검토용",project.preview?"연습용":"",project.year,Array.from(clean(project.title)).slice(0,38).join(""),form.title]

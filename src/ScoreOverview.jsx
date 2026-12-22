@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, CircleAlert, Filter, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 import { scoreBins, cumulativeScores } from "./scoreBins.js";
+import { gradeColor, gradeFill } from "./gradeResultViews.jsx";
 
 const scoreText = (v, digits = 1) => v == null || !Number.isFinite(+v) ? "—" : Number(v).toFixed(digits);
 
@@ -142,7 +143,7 @@ export default function ScoreOverview({ pendingShown, onPending, grades, gradeSy
               const current = gradeFilter === String(item.grade);
               const note = `${item.grade}등급 · 기준 ${item.target}명 · 실제 ${item.count}명${diff ? ` (${diff > 0 ? "+" : ""}${diff})` : ""}`;
               return <button type="button" className="so-cols" data-kdn-bare key={item.grade} aria-pressed={current}
-                style={{ "--share": `${pct}%`, "--level": `var(--${nine ? "n" : "q"}${item.grade})` }}
+                style={{ "--share": `${pct}%`, "--level": gradeColor(item.grade, grades.length), "--fill": gradeFill(item.grade, grades.length) }}
                 onClick={() => onGrade(current ? "all" : String(item.grade))} title={note}
                 aria-label={`${note} · 최저점 ${scoreText(item.min,2)} · ${pct}% · ${current ? "선택 해제" : "학생 보기"}`}>
                 <span><i>{item.grade}</i></span>

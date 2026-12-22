@@ -1,242 +1,249 @@
-/* 출력물의 구획을 입력 화면에서도 유지한다. 편집기 너비에는 점검 패널 폭이 포함되지 않는다. */
+/* 계획서 작성 화면. 왼쪽 달력과 오른쪽 회차 입력을 같은 높이의 두 상자로 나란히 둔다. */
+.vp .vp-flow-add {position:relative}
+.vp .vp-flow-add button[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.vp .vp-flow-menu:not([hidden]) {
+  position:absolute;z-index:12;top:calc(100% + 6px);right:0;width:max-content;min-width:270px;
+  display:grid;gap:2px;padding:6px;border:1px solid var(--vp-line);border-radius:10px;
+  background:var(--vp-paper);box-shadow:0 10px 28px rgb(12 28 36 / .16);
+}
+.vp .vp-flow-menu button {
+  display:grid;grid-template-columns:18px auto 1fr;align-items:center;gap:10px;
+  min-height:42px;padding:8px 12px;border:0;border-radius:7px;background:transparent;
+  color:var(--vp-ink);font-size:15px;text-align:left;
+}
+.vp .vp-flow-menu button svg {color:var(--vpd-blue,var(--vp-key))}
+.vp .vp-flow-menu button b {font-weight:680}
+.vp .vp-flow-menu button small {justify-self:end;font-size:13px;color:var(--vp-muted)}
+.vp .vp-flow-menu button:is(:hover,:focus-visible) {background:var(--vpd-sky,var(--vp-tint))}
+
 .vp .vp-editor .vp-fieldset .vpf[data-plan-flow] {
   --flow-edge:color-mix(in srgb,var(--vp-line) 79%,var(--vp-muted));
   --flow-link:var(--vpd-blue,var(--vp-key));
   --flow-tint:var(--vpd-sky,var(--vp-tint));
   & > [hidden], & .vpf-session[hidden] {display:none}
-  & .vp-flow-stages {
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:hidden;
-    border:1px solid var(--flow-edge);border-radius:8px;background:var(--vp-paper);
-  }
-  & :is(.vp-flow-stages,.vp-flow-mode,.vp-flow-picker,.vp-flow-month,.vp-flow-days) button {
-    display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;
-    color:var(--vp-muted);font-size:14px;font-weight:680;line-height:1.4;
-    padding:4px 8px;border:0;border-radius:0;background:transparent;box-shadow:none;
-    &:enabled:hover {color:var(--vp-key);background:var(--vp-tint)}
-    &:focus-visible {outline:2px solid var(--vp-key);outline-offset:-3px}
-  }
-  & .vp-flow-stages button {
-    min-height:46px;padding:7px 6px;font-size:16px;gap:9px;color:var(--vp-ink);word-break:keep-all;
-    & + button {border-left:1px solid var(--flow-edge)}
-    & span {
-      display:grid;place-items:center;background:var(--vp-bg);border:1px solid var(--vp-line);
-      flex:none;width:24px;height:24px;border-radius:50%;color:var(--vp-muted);font-size:14px;
-    }
-    & small {font-size:13px;color:var(--vp-muted);font-weight:560}
-    &[aria-pressed=true] {
-      background:var(--vp-tint);color:var(--vp-key);box-shadow:inset 0 -3px currentColor;font-weight:780;
-      & span {background:var(--vp-key);border-color:var(--vp-key);color:var(--vp-paper)}
-    }
-  }
-  & .vpw .vpw-layout {
-    gap:18px;
-    &[data-examples=true] {grid-template-columns:minmax(0,1fr) minmax(288px,33%)}
-    & .vpf-description {border-block:1px solid var(--flow-edge)}
-    & .vpw-field {
-      display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;
-      & + .vpw-field {border-top:1px solid var(--flow-edge)}
-    }
-    & .vpw-label {
-      padding:15px 10px;background:var(--vp-bg);border-right:1px solid var(--flow-edge);
-      align-items:center;justify-content:center;
-      & label {font-weight:720;font-size:15px}
-      & small {font-size:13px;font-weight:520;white-space:nowrap}
-    }
-    & .vpw-entry textarea[data-vp-field] {
-      font-weight:500;font-size:16px;line-height:1.65;min-height:88px;margin-block:10px;
-      padding:10px 12px;border-color:var(--flow-edge);
-      &:focus {border-color:var(--vp-key)}
-      &:read-only {min-height:52px;margin:0;padding:12px 0}
-    }
-    & .vpw-example {
-      grid-row:auto;background:var(--vp-bg);border-left:3px solid var(--flow-link);border-radius:0 7px 7px 0;
-      color:var(--vp-ink);padding:15px 16px;font-size:14px;font-weight:490;line-height:1.6;
-      & strong {display:block;font-size:15px;font-weight:740}
-      & p {border-top:1px solid var(--vp-line);padding-top:9px;margin-top:9px}
-      & b {color:var(--flow-link);font-weight:700}
-    }
-  }
-  & [data-vp-sessions]>.vp-head {gap:8px 12px;margin-bottom:10px}
+  & [data-vp-sessions]>.vp-head {gap:12px 16px;margin-bottom:16px}
+  & .vpf-caption {gap:8px 12px}
+  & .vpf-caption>strong {font-size:15px;color:var(--vp-muted);font-weight:600}
+  & .vpf-add {gap:12px;margin-left:0}
+  & .vpf-area {gap:10px;font-size:15px;margin-left:12px}
+  & .vpf-area :is(select,strong) {font-size:15px}
+  & .vpf-area select {min-height:38px;padding:6px 10px}
+  & .vpf-add .vp-btn {min-height:38px;padding:7px 14px;gap:6px;font-size:15px}
+  & .vpf-new {background:var(--vp-paper);border-color:var(--flow-link);color:var(--flow-link)}
+  & .vpf-new:is(:hover,[aria-expanded=true]):enabled {background:var(--flow-tint);color:var(--flow-link);border-color:var(--flow-link)}
+
   & .vp-flow-mode {
-    flex-wrap:nowrap;gap:0;border:1px solid var(--flow-edge);border-radius:6px;overflow:hidden;
-    & button {min-height:32px;padding-inline:10px;gap:5px;color:var(--vp-ink)}
-    & button + button {border-left:1px solid var(--flow-edge)}
-    & button[aria-pressed=true] {background:var(--vp-tint);color:var(--vp-key)}
+    display:flex;flex-wrap:nowrap;gap:3px;margin-left:auto;padding:3px;border-radius:9px;
+    background:color-mix(in srgb,var(--vp-line) 45%,var(--vp-paper));
+    & button {
+      display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 14px;border:0;border-radius:7px;
+      background:transparent;color:var(--vp-muted);font-size:15px;font-weight:600;
+    }
+    & button:hover {color:var(--vp-ink)}
+    & button[aria-pressed=true] {
+      background:var(--vp-paper);color:var(--flow-link);font-weight:720;box-shadow:0 1px 3px rgb(16 40 60 / .2);
+    }
+    & button:focus-visible {outline:2px solid var(--flow-link);outline-offset:-2px}
   }
-  & .vpf-add {margin-left:auto}
+
   & .vpf-grid:not([data-calendar]) {
     border-color:var(--flow-edge);
     & .vpf-session {border-top-color:var(--flow-edge)}
-    & .vpf-labels>span+span {border-left:1px solid var(--flow-edge)}
     & .vpf-row :is(input,textarea) {font-weight:530}
+    & .vpf-session[data-blank=true]:not(:hover,:focus-within) {
+      & .vpf-row :is(input,textarea) {border-color:color-mix(in srgb,var(--flow-edge) 60%,transparent)!important}
+      & .vpf-remove {opacity:0}
+    }
   }
+
   & .vpf-grid[data-calendar] {
-    display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,33%);grid-template-rows:auto 1fr;
-    border-block:1px solid var(--flow-edge);padding-block:12px;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,35%);grid-template-rows:auto 1fr;
+    column-gap:20px;border:0;padding:0;
     & .vp-flow-calendar {
-      grid-row:1/3;padding-right:18px;margin-right:18px;border-right:1px solid var(--flow-edge);
+      grid-row:1/3;display:grid;grid-template-rows:auto 1fr;overflow:hidden;
+      border:1px solid var(--vp-line);border-radius:12px;background:var(--vp-paper);
     }
     & .vp-flow-toolbar {
-      display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:5px 10px;margin-bottom:10px;
-      & p {color:var(--vp-muted);font-size:14px;font-weight:530}
+      display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:58px;padding:10px 16px;
+      & p {color:var(--vp-muted);font-size:14px;font-weight:500}
+      & .vpf-rules {
+        margin-left:auto;min-height:36px;padding:6px 10px;gap:6px;border-color:transparent;background:transparent;
+        color:var(--vp-muted);font-size:14px;font-weight:600;
+      }
+      & .vpf-rules:hover {background:var(--vp-bg);color:var(--vp-ink)}
+      & .vpf-rules.limited {background:var(--vp-amber);color:var(--vp-warn)}
+      & .vpf-rules[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
     }
-    & :is(.vp-flow-month,.vp-flow-picker) {
-      display:flex;align-items:center;justify-content:center;gap:8px;
-      & button {width:34px;flex:none;border:1px solid var(--vp-line);border-radius:6px}
-      & button:disabled {opacity:.45}
-      & strong {font-size:18px;min-width:124px;font-weight:760;text-align:center}
-    }
-    & .vp-flow-picker {margin-bottom:10px}
-    & .vp-flow-picker select {
-      font-size:15px;font-weight:700;padding:4px 6px;min-height:34px;color:var(--vp-key);
-      background:var(--vp-tint);border-color:var(--flow-edge);text-align:center;
+    & .vp-flow-month {
+      display:flex;align-items:center;gap:10px;
+      & button {
+        display:grid;place-items:center;width:36px;height:36px;padding:0;
+        border:1px solid var(--vp-line);border-radius:8px;background:var(--vp-paper);color:var(--vp-ink);
+      }
+      & button:enabled:hover {border-color:var(--flow-link);color:var(--flow-link);background:var(--flow-tint)}
+      & button:disabled {opacity:.4}
+      & strong {min-width:112px;text-align:center;font-size:18px;font-weight:740}
     }
     & .vp-flow-days {
-      display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;
-      background:var(--vp-line);border:1px solid var(--flow-edge);border-radius:7px;overflow:hidden;
+      display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(74px,1fr);
+      grid-template-rows:36px;gap:1px;background:var(--vp-line);border-top:1px solid var(--vp-line);
       & > b, & > span {background:var(--vp-bg)}
-      & > b {padding:5px 0;text-align:center;font-size:14px;font-weight:670}
+      & > b {display:grid;place-items:center;font-size:14px;font-weight:650;color:var(--vp-muted)}
       & > b:first-child {color:var(--vp-bad)}
       & > b:nth-child(7) {color:var(--flow-link)}
       & button {
-        display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;
-        background:var(--vp-paper);color:var(--vp-ink);height:66px;
-        text-align:left;align-content:start;padding:4px 6px;font-size:15px;font-weight:660;
-        & span {display:block}
-        & b, & small {display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:13px}
+        display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;
+        min-width:0;padding:6px 4px;border:0;border-radius:0;background:var(--vp-paper);color:var(--vp-ink);
+        text-align:left;font-size:15px;font-weight:600;line-height:1.3;
+        & > span {display:block;padding-inline:6px}
+        & :is(b,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
         & em {font-style:normal}
-        & small {font-weight:550}
-        &[aria-current=date] span {text-decoration:underline;text-underline-offset:3px}
-        &[data-blocked=true] {color:var(--vp-muted);background:var(--vp-bg);text-decoration:line-through}
-        &[data-planned=true] {color:var(--flow-link);background:var(--flow-tint);text-decoration:none}
-        &[data-error=true] {color:var(--vp-warn);background:var(--vp-amber)}
-        &[aria-pressed=true] {color:var(--vp-paper);background:var(--vp-key)}
-        &:enabled:hover {box-shadow:inset 0 0 0 2px var(--vp-key)}
-        &[aria-pressed=true]:focus-visible {outline-color:var(--vp-paper)}
+        &[data-blocked=true] {background:color-mix(in srgb,var(--vp-bad) 7%,var(--vp-paper));color:var(--vp-bad)}
+        &[data-blocked=true] small {padding-inline:6px;font-weight:550}
+        &[data-sunday=true] {background:var(--vp-bg)}
+        &[aria-current=date]>span {width:max-content;box-shadow:0 2px 0 currentColor}
+        /* 회차가 있는 날은 칸 전체를 칠하지 않고 이름표 하나로 표시한다. */
+        &[data-planned=true] b {
+          padding:4px 8px 0;border-radius:7px 7px 0 0;background:var(--flow-tint);color:var(--flow-link);font-weight:720;
+        }
+        &[data-planned=true] small {
+          margin-top:-3px;min-height:21px;padding:1px 8px 4px;border-radius:0 0 7px 7px;
+          background:var(--flow-tint);color:var(--flow-link);font-weight:550;
+        }
+        &[data-error=true] :is(b,small) {background:var(--vp-amber);color:var(--vp-warn)}
+        &[aria-pressed=true] :is(b,small) {background:var(--flow-link);color:var(--vp-paper)}
+        &:enabled:hover {box-shadow:inset 0 0 0 2px var(--flow-link)}
+        &:focus-visible {outline:2px solid var(--flow-link);outline-offset:-3px}
       }
     }
-    & .vpf-session:not([hidden]) {border:0;padding:0;grid-column:2}
+    & .vp-flow-picker {
+      grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:10px 18px;
+      border:1px solid var(--vp-line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--flow-tint);
+      & select {
+        width:auto;min-height:38px;padding:5px 10px;border-color:transparent;border-radius:8px;
+        background:var(--vp-paper);color:var(--flow-link);font-size:16px;font-weight:720;
+      }
+      & span {
+        padding:4px 10px;border-radius:7px;background:var(--flow-link);color:var(--vp-paper);
+        font-size:14px;font-weight:700;white-space:nowrap;
+      }
+    }
+    & .vpf-session:not([hidden]) {
+      grid-column:2;padding:18px;border:1px solid var(--vp-line);border-radius:0 0 12px 12px;background:var(--vp-paper);
+    }
+    /* 이름표 열과 입력 열을 고정해 날짜부터 내용까지 왼쪽 끝을 맞춘다. */
     & .vpf-row {
-      grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;
-      & .vpf-number {display:none}
-      & .vpf-mobile {display:block;font-size:14px;color:var(--vp-ink);font-weight:680}
-      & .vpf-day {display:block;text-align:left;margin:0 0 0 4px;color:var(--vp-key);font-weight:650}
+      display:grid;grid-template-columns:84px minmax(0,1fr) 14px minmax(0,1fr);gap:14px 10px;align-items:start;
+      & :is(.vpf-number,.vpf-duration) {display:none}
+      & label {display:grid;gap:10px;align-items:center;grid-template-columns:84px minmax(0,1fr)}
+      & .vpf-mobile {
+        display:flex;align-items:center;gap:6px;width:84px;min-height:40px;padding:0 10px;border-radius:8px;
+        border:1px solid color-mix(in srgb,var(--flow-link) 26%,var(--vp-paper));
+        background:var(--flow-tint);color:var(--flow-link);font-size:15px;font-weight:700;white-space:nowrap;
+      }
+      & label.vpf-date {grid-column:1/-1;grid-template-columns:84px minmax(0,1fr) auto}
+      & .vpf-day {display:block;margin:0;padding-right:4px;color:var(--vp-ink);font-size:15px;font-weight:650}
       & .vpf-day::after {content:"요일"}
-      & label {display:grid;gap:4px}
-      & label.vpf-date {grid-area:1 / 1 / 2 / -1;grid-template-columns:auto 1fr}
-      & .vpf-date input {grid-row:2;grid-column:1/-1;text-align:left;padding-inline:10px}
-      & :is(.vpf-start,.vpf-end) {grid-column:auto}
+      & .vpf-start {grid-column:1/3}
+      & label.vpf-end {grid-column:3/5;grid-template-columns:14px minmax(0,1fr)}
+      & .vpf-end .vpf-mobile {width:14px;padding:0;border:0;background:none;color:var(--vp-muted);justify-content:center}
       & :is(.vpf-place,.vpf-content) {grid-column:1/-1}
-      & label :is(input,textarea) {font-size:15px;font-weight:510;min-height:37px;border-color:var(--flow-edge)}
-      & label :is(input,textarea):focus {border-color:var(--vp-key)}
-      & label textarea {min-height:86px;padding:8px;line-height:1.55}
-      & .vpf-duration {
-        grid-area:1/2;align-self:start;justify-self:end;line-height:1.55;
-        font-weight:700;font-size:14px;color:var(--vp-key);pointer-events:none;
+      & .vpf-content {align-items:start}
+      & label :is(input,textarea) {
+        min-height:40px;padding:8px 12px;border-color:var(--kd-field-line,var(--flow-edge));border-radius:8px;
+        text-align:left;font-size:15px;font-weight:500;
       }
+      & label input[type=time] {padding-inline:10px 6px}
+      & label :is(input,textarea):focus {border-color:var(--flow-link)}
+      & label textarea {min-height:112px;padding-block:10px;line-height:1.6}
       & .vpf-controls {
-        grid-area:auto / 1 / auto / -1;padding-top:7px;border-top:1px solid var(--vp-line);
-        & .vp-btn {width:auto;min-height:32px;padding:4px 8px;gap:5px;font-size:14px}
+        grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:4px;padding-top:14px;border-top:1px solid var(--vp-line);
+        & .vp-btn {
+          width:auto;min-height:36px;padding:6px 10px;gap:6px;border:1px solid transparent;border-radius:8px;
+          background:transparent;color:var(--vp-muted);font-size:14px;font-weight:600;
+        }
+        & .vp-btn:hover:enabled {background:var(--vp-bg);color:var(--vp-ink)}
+        & .vpf-reuse {border-color:color-mix(in srgb,var(--flow-link) 40%,var(--vp-paper));color:var(--flow-link)}
+        & .vpf-reuse[data-used=true] {display:none}
+        & .vpf-remove {margin-left:auto}
+        & .vpf-remove:hover:enabled {color:var(--vp-bad)}
       }
     }
-    & .vpf-status {padding:0}
+    & .vpf-status {margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--vp-bg)}
   }
-  @container project-forms (max-width:1230px) {
-    & .vpf-range {display:none}
-    & [data-vp-sessions]>.vp-head {column-gap:8px}
-    & .vpf-caption {column-gap:8px}
-    & .vp-flow-mode button, & .vpf-add .vp-btn {padding-inline:7px}
-  }
-  @container project-forms (max-width:1010px) {
-    & .vpf-grid[data-calendar] .vp-flow-days em {display:none}
-  }
-  @container project-forms (max-width:965px) {
-    & .vpf-add {flex-basis:100%;justify-content:flex-end}
-  }
-  /* 낮은 PC 화면은 상단 메뉴와 하단 저장 영역 사이에 개요 세 항목과 달력이 들어가도록 줄인다. */
-  @media (min-width:1001px) and (min-height:851px) and (max-height:890px) {
+
+  /* 낮은 PC 화면에서는 날짜 칸과 줄 간격만 줄인다. 글자 크기와 이름표는 그대로 둔다. */
+  @media (min-width:1001px) and (max-height:880px) {
     & .vpf-grid[data-calendar] {
-      & .vp-flow-days button {height:62px;padding-block:2px}
-      & .vp-flow-days[data-weeks="6"] button {height:51px}
-      & .vp-flow-days[data-weeks="6"] button small {display:none}
-      & .vpf-row {
-        gap:7px 10px;
-        & label textarea {min-height:65px}
-      }
-    }
-  }
-  @media (min-width:1001px) and (max-height:850px) {
-    gap:8px;
-    & .vp-flow-stages button {min-height:39px;padding-block:5px}
-    & .vpw .vpw-layout .vpw-entry textarea[data-vp-field]:not(:read-only) {
-      min-height:70px;line-height:1.55;padding-block:8px;margin-block:7px;
-    }
-    & .vpw .vpw-layout .vpw-example {
-      padding:10px 13px;line-height:1.48;
-      & p {padding-top:7px;margin-top:7px}
-    }
-    & .vpf-grid[data-calendar] {
-      padding-block:7px;
-      & :is(.vp-flow-picker,.vp-flow-toolbar) {margin-bottom:6px}
-      & .vp-flow-days {
-        & > b {padding-block:2px}
-        & button {height:46px;line-height:1.3;padding:3px 5px}
-        &[data-weeks="6"] button {height:40px;padding-block:1px}
-        & button small {display:none}
-      }
-      & .vpf-row {
-        gap:7px 9px;
-        & label {grid-template-columns:64px minmax(0,1fr);column-gap:4px;align-items:center}
-        & label.vpf-date {grid-template-columns:64px minmax(0,1fr) 60px}
-        & .vpf-date input {grid-column:2;grid-row:1}
-        & .vpf-day {display:none}
-        & .vpf-duration {align-self:center}
-        & label:is(.vpf-start,.vpf-end) {grid-template-columns:30px minmax(0,1fr)}
-        & label :is(input,textarea) {min-height:34px;padding-block:4px;font-size:14px}
-        & label textarea {min-height:70px}
-        & label.vpf-content {align-items:start}
-        & .vpf-content .vpf-mobile {padding-top:5px}
-        & .vpf-controls {padding-top:4px}
-      }
+      & :is(.vp-flow-toolbar,.vp-flow-picker) {min-height:52px;padding-block:7px}
+      & .vp-flow-days {grid-auto-rows:minmax(64px,1fr);grid-template-rows:32px}
+      & .vp-flow-days button {padding:5px 6px;gap:3px}
+      & .vpf-session:not([hidden]) {padding-block:14px}
+      & .vpf-row {row-gap:10px}
+      & .vpf-row label textarea {min-height:84px}
     }
   }
   @media (min-width:1001px) and (max-height:740px) {
-    & .vpf-grid[data-calendar] .vpf-row label textarea {min-height:56px}
     & .vpf-grid[data-calendar] .vp-flow-days {
-      & button {height:39px;padding-block:1px}
-      &[data-weeks="6"] button {
-        height:32px;flex-direction:row;justify-content:space-between;align-items:center;
-        & em {display:none}
-      }
+      grid-auto-rows:minmax(46px,1fr);
+      & button small {display:none}
+      & button[data-planned=true] b {padding-block:2px;border-radius:6px}
     }
   }
-  @container project-forms (max-width:900px) {
-    & .vp-flow-stages button small {display:none}
-    & .vpf-grid[data-calendar] .vp-flow-toolbar {justify-content:center}
-    & .vpf-grid[data-calendar] .vp-flow-days button {padding-inline:4px}
-    & .vpf-grid[data-calendar] .vp-flow-days button small {display:none}
+  @container project-forms (max-width:1010px) {
+    & .vpf-grid[data-calendar] {grid-template-columns:minmax(0,1fr) minmax(330px,40%);column-gap:16px}
+    & .vpf-grid[data-calendar] .vp-flow-days em {display:none}
   }
   @container project-forms (max-width:760px) {
-    & .vpw .vpw-layout[data-examples=true] {grid-template-columns:minmax(0,1fr)}
-    & .vpw .vpw-layout .vpw-field {padding:0;gap:9px;grid-template-columns:94px minmax(0,1fr)}
-    & .vpw .vpw-layout .vpw-label {flex-direction:column}
     & .vpf-grid[data-calendar] {
       display:block;
-      & .vp-flow-calendar {padding:0 0 12px;margin:0 0 12px;border:0;border-bottom:1px solid var(--flow-edge)}
-      & .vp-flow-days button {height:46px;text-align:center;padding:2px 0;font-size:14px}
+      & .vp-flow-calendar {margin-bottom:16px}
+      & .vp-flow-days {grid-auto-rows:minmax(50px,1fr)}
+      & .vp-flow-days button {padding:4px;text-align:center}
+      & .vp-flow-days button small {display:none}
+      & .vp-flow-days button[data-planned=true] b {padding:2px;border-radius:6px}
     }
     & .vpf-add {justify-content:flex-start}
   }
   @container project-forms (max-width:480px) {
-    & .vp-flow-stages button {font-size:14px;padding:6px 2px;gap:4px}
-    & .vp-flow-stages button span {width:19px;height:19px;font-size:12px}
-    & .vpw .vpw-layout .vpw-field {display:block}
-    & .vpw .vpw-layout .vpw-label {flex-direction:row;justify-content:space-between;padding:8px 10px;border:0}
-    & .vpw .vpw-layout .vpw-entry textarea[data-vp-field] {margin:6px 0;min-height:76px}
-    & .vpf-grid[data-calendar] .vpf-row {gap:8px}
+    & .vpf-grid[data-calendar] .vpf-session:not([hidden]) {padding:12px}
+    & .vpf-grid[data-calendar] .vpf-row {
+      grid-template-columns:72px minmax(0,1fr) 12px minmax(0,1fr);gap:10px 6px;
+      & label, & label.vpf-date {grid-template-columns:72px minmax(0,1fr);gap:6px}
+      & .vpf-mobile {width:72px;padding:0 6px}
+      & .vpf-day {display:none}
+      & label.vpf-end {grid-template-columns:12px minmax(0,1fr)}
+      & .vpf-end .vpf-mobile {width:12px}
+    }
   }
-  @container project-forms (max-width:335px) {
-    & .vp-flow-stages button {flex-direction:column}
-    & .vpf-grid[data-calendar] .vpf-row :is(.vpf-start,.vpf-end) {grid-column:1/-1}
+}
+
+/* 회차를 표로 볼 때(계획서의 표 보기, 보고서의 활동 내용) 머리줄과 입력 줄의 칸선을 같은 자리에 세운다. */
+@container project-forms (min-width:851px) {
+  .vp .vp-editor .vp-fieldset .vpf .vpf-grid:not([data-calendar]) {
+    --edge:var(--flow-edge,color-mix(in srgb,var(--vp-line) 79%,var(--vp-muted)));
+    --vpf-gap:0px;border:1px solid var(--edge);border-radius:8px;overflow:clip;
+    --vpf-columns:40px 150px 118px 118px 56px minmax(92px,.6fr) minmax(140px,1.4fr) var(--vpf-attend) var(--vpf-edit);
+    & .vpf-labels {padding:0}
+    & .vpf-labels>span {padding:10px 4px;text-align:center}
+    & .vpf-session {padding:0!important;border-top-color:var(--edge)}
+    & .vpf-row {align-items:stretch}
+    & .vpf-row>* {align-content:center;padding:7px 6px}
+    & :is(.vpf-labels,.vpf-row)>*+* {border-left:1px solid var(--edge)}
+    & .vpf-row :is(.vpf-number,.vpf-duration) {display:grid;justify-content:center;padding-inline:2px}
+    & .vpf-row .vpf-day {text-align:center}
+    & .vpf-row .vpf-controls {align-items:center;justify-content:center;gap:4px;padding-inline:4px}
+    & .vpf-row .vpf-attendance {border-radius:0;border-left:1px solid var(--edge);justify-content:center}
+    & :is(.vpf-change,.vpf-status,.vpf-absent) {margin:0;padding:8px 12px 10px 50px}
+  }
+}
+@container project-forms (min-width:851px) and (max-width:1059px) {
+  .vp .vp-editor .vp-fieldset .vpf[data-readonly=false] .vpf-grid:not([data-calendar]) {--vpf-edit:76px}
+}
+@container project-forms (min-width:1060px) {
+  .vp .vp-editor .vp-fieldset .vpf .vpf-grid:not([data-calendar]) {
+    --vpf-columns:50px 206px 132px 132px 72px minmax(120px,.65fr) minmax(160px,1.35fr) var(--vpf-attend) var(--vpf-edit);
+    & .vpf-row>* {padding-inline:8px}
+    & .vpf-row .vpf-date {gap:8px;grid-template-columns:minmax(0,1fr) 16px}
   }
 }

@@ -66,7 +66,8 @@ export function focusTask(root,selector){
   const row=selector.startsWith("[data-vp-row=");
   const stage=row || selector==="[data-vp-sessions]" ? "schedule" :
     selector.startsWith("[data-vp-field=") ? "overview" : null;
-  const tab=stage && root?.querySelector('[data-vp-stage="'+stage+'"][aria-pressed="false"]');
+  const steps=stage && root?.closest(".vp");
+  const tab=steps?.querySelector("[data-vp-stage][aria-current]") && steps.querySelector('[data-vp-stage="'+stage+'"]:not([aria-current])');
   const grid=row && root?.querySelector('[data-vp-grid][aria-pressed="false"]');
   if(tab || grid){
     if(tab)tab.click();

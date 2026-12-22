@@ -38,9 +38,6 @@ html[data-kd-ui] .kdn-brand-home .kd-save-indicator {
 }
 html[data-kd-ui] .kdn-brand-home .kd-save-indicator[data-failed=true]{color:var(--kd-failure)!important}
 html[data-kd-ui] .kd-save-indicator:not(:empty)~:is(.kdn-nav-clock,.kdn-brand-sub){visibility:hidden}
-@media(min-width:1025px){
-  html[data-kd-ui="dark"] .vp-office .vp-editor .vp-commit {padding-right:58px}
-}
 
 /* 담당·검토 업무의 첫 화면. 편집 단계는 프로젝트를 열었을 때만 보인다. */
 html[data-kd-ui] .vp-office{
