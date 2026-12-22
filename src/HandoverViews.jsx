@@ -178,11 +178,15 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
     const count = countFiles(step);
     return <div className="kh-detail">
       {mode!=="C" && <header>
-        <div className="kh-meta"><DateStamp step={step}/>{person(step)}</div>
-        <div className="kh-detail-top">{folded && mode==="A" &&
-          <button type="button" data-kdn-bare className="kh-icon" aria-label="단계 목록 펼치기" onClick={()=>setFolded(false)}><PanelLeftOpen size={18}/></button>}
+        <div className="kh-meta">
+          {folded && mode==="A" && <button type="button" data-kdn-bare className="kh-icon" aria-label="단계 목록 펼치기" onClick={()=>setFolded(false)}><PanelLeftOpen size={18}/></button>}
+          <DateStamp step={step}/>{person(step)}
+          <span className="kh-detail-actions">{schedule(step)}{pencil(step)}</span>
+        </div>
+        <div className="kh-detail-top">
           {(mode==="B" || (mode==="A" && folded)) && check(step)}
-          <h3>{headline(step)}</h3>{schedule(step)}{pencil(step)}</div>
+          <h3>{headline(step)}</h3>
+        </div>
       </header>}
       <div className="kh-copy">
         <div className="kh-body">
@@ -220,10 +224,11 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
         <div className="kh-stack">{lane.steps.map(s=><div className="kh-ticket" key={s.id} data-done={doneNow(s)||undefined} data-current={s.id===current||undefined}>
           {check(s)}
           <button type="button" data-kdn-bare data-kh-step={s.id} onClick={()=>pick(s)} aria-haspopup="dialog">
-            <DateStamp step={s}/>
-            <span className="kh-label"><StepName step={s}/>
-              {(s.result||s.detail||s.caution) && <span className="kh-teaser">{s.result || snippet(s)}</span>}</span>
-            <FilesCount step={s}/><ChevronRight size={16}/>
+            <span className="kh-ticket-meta">
+              <DateStamp step={s}/><FilesCount step={s}/><ChevronRight size={16}/>
+            </span>
+            <StepName step={s}/>
+            {(s.result||s.detail||s.caution) && <span className="kh-teaser">{s.result || snippet(s)}</span>}
           </button>
         </div>)}</div>
       </section>)}

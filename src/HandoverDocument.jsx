@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight, ChevronRight, FolderOpen, Lightbulb, Printer } from "lucide-react";
+import { ArrowUpRight, ChevronRight, FolderOpen, Lightbulb, NotebookPen, Printer } from "lucide-react";
 import { doneNow, dutyBase, dutyPartNo, groupSteps, schoolYearOf } from "./handover.js";
 import "./handoverDocument.css";
 
@@ -22,10 +22,10 @@ async function printDocument(article, title, showToast) {
     h2,h3,h4,p{margin:0}
     p{white-space:pre-wrap;orphans:3;widows:3}
     h2{font-size:19pt;line-height:1.35}
-    h2 span{font-weight:450}
+    h2 span{font-weight:600}
     h3{margin:0 0 6pt;font-size:12pt}
-    h4{margin:12pt 0 4pt}
-    h3,h4{break-after:avoid}
+    h3{break-after:avoid}
+    .doc-caution+.doc-memo{margin-top:12pt}
     svg,button.doc-print,.doc-badge{display:none}
     .doc-heading{border-bottom:1.5pt solid;padding-bottom:8pt}
     .doc-name{display:flex;align-items:baseline;gap:6pt;justify-content:space-between;flex-wrap:wrap}
@@ -40,7 +40,8 @@ async function printDocument(article, title, showToast) {
     button{color:inherit;background:none;border:none;font:inherit;text-align:left;padding:0}
     .doc-month,.doc-archive{display:flex;gap:8pt;padding:6pt 0;width:100%;border-top:1px solid #d8ccbf;break-inside:avoid}
     .doc-month b{min-width:41pt}
-    .doc-month small{display:block;color:#4e6474;font-size:9pt}
+    .doc-month small{display:block;color:#4e6474;font-size:9pt;font-weight:600}
+    .doc-more{white-space:nowrap;font-weight:500}
     .doc-archive{margin-top:10pt}
     .doc-person{font-weight:700}
     .doc-muted{color:#647584}
@@ -81,6 +82,8 @@ export default function HandoverDocument({
   const split = base.match(/^([^()]+?)\s*\(([^()]+)\)$/);
   const heading = split ? split[1] : base;
   const groups = groupSteps(task.steps);
+  const hasCaution = !!task.must?.trim();
+  const hasMemo = !!task.changes?.trim();
   const files = task.links.length + task.files.length + task.steps.reduce((n, step) => n + step.files.length + step.links.length, 0);
   const update = key => value => edit(current => ({ ...current, [key]: value }));
   // 역할 설명은 인계서가 아닌 기존 업무분장에 속하므로 본인이 편집할 수 있는 항목에만 쓴다.
@@ -94,7 +97,7 @@ export default function HandoverDocument({
     const no = entries.length > 1 ? dutyPartNo(d.text) : "";
     const name = r.ownerName || r.title || (d.id === duty.id && roleLabel) || "담당 미정";
     return {
-      id: d.id, name, label: no ? no + "번 · " + name : name,
+      id: d.id, label: no ? no + "번 · " + name : name,
       part: parts[d.id] ?? d.part, saved: d.part, writable: writing && canEditOf(r, d),
       fallback: assignedText(no ? d.id : people.length ? "t:" + r.ownerId : ""),
     };
@@ -102,7 +105,7 @@ export default function HandoverDocument({
   if (!shared && people.length) {
     for (const person of people) {
       if (person.id === "t:" + role.ownerId) continue;
-      roles.push({ id: person.id, name: person.label, label: person.label + " · 공동 편집", fallback: assignedText(person.id) });
+      roles.push({ id: person.id, label: person.label + " · 공동 편집", fallback: assignedText(person.id) });
     }
   }
   const savePart = async item => {
@@ -144,28 +147,32 @@ export default function HandoverDocument({
         <p className={task.summary ? "doc-intro" : "doc-intro doc-muted"}>{task.summary || "업무 개요가 아직 없습니다."}</p>
         <div className="doc-roles">
           {roles.map(item => <div key={item.id} className="doc-role">
-            <div className="doc-person"><span className="doc-badge" aria-hidden="true">{item.name[0]}</span>{item.label}</div>
+            <div className="doc-person"><span className="doc-badge" aria-hidden="true"/>{item.label}</div>
             <p>{item.part || item.fallback}</p>
           </div>)}
         </div>
         <div className="doc-columns">
-          <section>
+          <section className="doc-schedule">
             <h3>연간 진행 순서</h3>
             {!groups.length && <p className="doc-muted">등록된 단계가 없습니다.</p>}
             {groups.map(({ month, label, steps }) => <button key={month} type="button" data-kdn-bare className="doc-month" onClick={() => onMonth(month)}>
               <b>{label}</b>
-              <span>
-                <strong>{steps[0].title || "제목 없는 단계"}{steps.length > 1 && " 외 " + (steps.length - 1) + "건"}</strong>
+              <span className="doc-stage">
+                <strong>{steps[0].title || "제목 없는 단계"}{steps.length > 1 && <span className="doc-more"> 외 {steps.length - 1}건</span>}</strong>
                 <small>{steps.filter(step => doneNow(step)).length} / {steps.length} 완료</small>
               </span>
               <ChevronRight aria-hidden="true" size={15}/>
             </button>)}
           </section>
-          <section>
-            <h3>후임자가 먼저 볼 내용</h3>
-            <div className="doc-caution"><Lightbulb size={19} aria-hidden="true"/><p>{task.must || "등록된 주의사항이 없습니다."}</p></div>
-            <h4>다음 담당자에게</h4>
-            <p className={task.changes ? "" : "doc-muted"}>{task.changes || "남긴 메모가 없습니다."}</p>
+          <section className="doc-notes">
+            {hasCaution && <div className="doc-caution">
+              <h3><Lightbulb size={19} aria-hidden="true"/>먼저 확인할 내용</h3>
+              <p>{task.must}</p>
+            </div>}
+            {(hasMemo || !hasCaution) && <div className="doc-memo">
+              <h3><NotebookPen size={18} aria-hidden="true"/>후임자 메모</h3>
+              <p className={hasMemo ? "" : "doc-muted"}>{hasMemo ? task.changes : "남긴 메모가 없습니다."}</p>
+            </div>}
             <button className="doc-archive" type="button" data-kdn-bare onClick={onFiles}>
               <FolderOpen size={17} aria-hidden="true"/> 관련 자료 모아보기 <b>{files}건</b><ArrowUpRight size={16} aria-hidden="true"/>
             </button>
