@@ -1,0 +1,66 @@
+/* 동아리 명단의 폭은 왼쪽 메뉴를 제외한 실제 작업 영역을 따른다. */
+@media screen {
+  html:root[data-kd-ui] body .kdr-page .krw .kcf {
+    & .kcf-classview { container-type:inline-size; min-width:0; }
+    & .kcf-classbar {
+      display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 10px;
+      & .kcf-search { grid-area:1/2; width:min(100%,240px); min-width:0; }
+      & .kcf-seg button { padding-inline:8px; }
+      & .kcf-cls { grid-column:1/-1; }
+      & .kcf-cls button { flex:1 1 46px; padding-inline:3px; min-width:46px; }
+      & .kcf-cls button.all { min-width:54px; }
+      & .kcf-cls button[aria-checked=true] small { color:inherit!important; }
+    }
+    @container (min-width:920px) {
+      & .kcf-classbar {
+        grid-template-columns:auto minmax(0,1fr) clamp(156px,17cqi,220px);
+        & .kcf-cls { grid-column:2; }
+        & .kcf-search { grid-column:3; }
+      }
+      & .kcf-cols { grid-template-columns:repeat(var(--n,1),minmax(0,1fr)); }
+    }
+    @container (min-width:920px) and (max-width:1120px) {
+      & .kcf-stu {
+        & col.c-gc, & col.c-num { width:44px; }
+        & col.c-name { width:86px; }
+        & col.c-teach { width:102px; }
+        & :is(th,td) { padding-inline:4px; }
+      }
+    }
+    @container (max-width:480px) {
+      & .kcf-classbar { grid-template-columns:minmax(0,1fr); }
+      & .kcf-classbar .kcf-search { grid-area:3/1; width:100%; }
+      & .kcf-classbar .kcf-cls button { flex-grow:0; flex-basis:calc((100% - 20px)/5); }
+      & .kcf-classbar .kcf-cls button.all { flex-grow:1; }
+    }
+    @media (max-width:1000px) {
+      & .kcf-clubs :is(b,small), & .kcf-step dd, & .kcf-t td, & .kcf-t td.club button {
+        max-width:100%; overflow-wrap:anywhere; white-space:normal; word-break:keep-all;
+      }
+      & .kcf-mh { flex-wrap:wrap; overflow-wrap:anywhere; }
+      & .kcf-mh h3 span { white-space:nowrap; }
+      & .kcf-club { min-width:480px; }
+      & .kcf-club col.c-teach2 { width:162px; }
+      & .kcf-club col.c-place { width:88px; }
+    }
+    @media (max-width:540px) {
+      & .kcf-main { padding-inline:6px; }
+      & .kcf-stu {
+        & :is(th,td) { padding-inline:2px; font-size:13px; }
+        & col.c-gc, & col.c-num { width:34px; }
+        & col.c-name, & col.c-teach { width:62px; }
+        & td.club button { padding:4px 1px; line-height:1.45; }
+      }
+    }
+  }
+}
+@media screen and (max-width:520px) {
+  /* 확인서의 날짜와 장소를 옆으로 스크롤하지 않고 입력할 수 있게 한다. */
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab] .kvc .kvc-card .kvc-head2 .kvc-fields {
+    display:block; min-width:0;
+    & tbody { display:block; }
+    & tr { display:grid; grid-template-columns:82px minmax(0,1fr); }
+    & :is(th,td) { width:auto; min-width:0; align-content:center; }
+    & :is(input,select) { min-width:0; max-width:100%; }
+  }
+}

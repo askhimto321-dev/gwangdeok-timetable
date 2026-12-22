@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts } from "../src/recordEdit.js";
+import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "../src/recordEdit.js";
 
 const key = "s|20101|autonomy";
 const activity = "s|20101|actA";
@@ -84,4 +84,16 @@ test("전체 반 출력은 반 한 곳만 누락돼도 실패하고 다시 불�
   }
   const targets = await loadRecordBooks(books, b => applyPending(empty,edit(empty,activity,b.label),"교사"));
   assert.deepEqual(targets.map(t=>t.rd.textOf("20101","actA")),["1반","2반","3반"]);
+});
+
+test("생기부 필터를 바꾸면 검색 결과 안에서 현재 학생을 유지하거나 첫 일치 학생으로 이동한다", () => {
+  const students = [{ sid: "a", done: true }, { sid: "b" }, { sid: "c" }, { sid: "d" }];
+  const matches = s => s.sid !== "b";
+  const unfinished = s => !s.done;
+  assert.equal(studentForFilter(students, "a", matches, unfinished), students[2]);
+  assert.equal(studentForFilter(students, "b", matches, unfinished), students[2]);
+  assert.equal(studentForFilter(students, "d", matches, unfinished), students[3]);
+  assert.equal(studentForFilter(students, "c", matches, s => s.done), students[0]);
+  assert.equal(studentForFilter(students, "a", () => false, unfinished), undefined);
+  assert.equal(studentForFilter([], "", matches, unfinished), undefined);
 });

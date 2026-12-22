@@ -1,3 +1,6 @@
+@import "./deskRecordReview.css";
+@import "./deskRecordActivities.css";
+
 /* 담당 교사의 한 학생 작업대. 명단·작성·근거에 같은 행과 색 체계를 사용한다. */
 @media screen {
   html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab] .krw-split .krw-pane {
@@ -387,7 +390,7 @@
       --hr-offset:225px;
       &:not([data-compact-nav]) {--hr-offset:275px}
       & :is(.krw-split,.krw-hr-area,.krw-table-wrap) {
-        --hr-height:max(395px,calc(100dvh - var(--hr-offset) - var(--hr-filter-row,0px)));
+        --hr-height:max(395px,calc(100dvh - var(--hr-offset)));
         --rw-desk-height:var(--hr-height);
         --hr-input-height:clamp(155px,calc(var(--hr-height) - 296px),650px);
       }
@@ -396,24 +399,7 @@
         & .krw-writing-fields .krw-field textarea[rows="12"] {min-height:var(--hr-input-height)}
       }
       & .krw-head.is-top select.krw-view-picker, & .krw-opts .krw-views[role=group],
-      & .krw-hr-area>.krw-seg, & .krw-body .krw-bar .krw-progress .krw-filter-picker {display:none!important}
-      & .krw-body .krw-bar .krw-progress {
-        flex-wrap:wrap; min-width:0; gap:8px;
-        & >span:first-child {white-space:nowrap}
-        & .krw-filter {
-          display:flex; align-items:center; gap:3px; flex-wrap:wrap; padding-left:8px; border-left:1px solid var(--rw-line);
-          &:has(>button:only-child) {display:none}
-          & button[aria-pressed] {
-            min-height:31px; padding:4px 8px; line-height:1.3; gap:5px; font-size:14px; font-weight:650;
-            background:none; color:var(--rw-dim); white-space:nowrap; border:1px solid transparent; border-radius:6px;
-            & .n {font-size:14px; font-weight:730; color:inherit; padding:0; background:none}
-            &:hover {background:var(--rw-soft);border-color:var(--rw-line)}
-            &:is(.f-over,.f-issue) .n {color:var(--rw-error)}
-            &.f-event .n {color:var(--rw-note)}
-            &[aria-pressed=true] {background:var(--desk-tint)!important;color:var(--desk-link)!important;border-color:var(--desk-link)}
-          }
-        }
-      }
+      & .krw-hr-area>.krw-seg {display:none!important}
       & .krw-hr-views {
         display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0; padding:4px 6px;
         background:var(--rw-paper); border:1px solid var(--rw-line); border-radius:9px;
@@ -456,7 +442,6 @@
         }
       }
       @container record-body (max-width:1150px) {
-        & .krw-body .krw-bar .krw-progress .krw-filter button[aria-pressed] {padding-inline:5px;gap:3px}
         & .krw-hr-views button {padding-inline:8px; gap:4px}
         & .krw-hr-views .krw-hr-caption {padding-inline:9px 3px; margin-left:2px}
       }
@@ -465,12 +450,154 @@
       }
       @container record-body (max-width:1050px) {
         & .krw-hr-views button:not(.krw-hr-paste) svg {display:none}
-        & .krw-bar:has(.krw-filter>button:nth-child(3)) ~ :is(.krw-split,.krw-hr-area,.krw-table-wrap) {--hr-filter-row:41px}
-        & .krw-body .krw-bar .krw-progress:has(.krw-filter>button:nth-child(3)) { display:contents; }
-        & .krw-body .krw-bar .krw-progress .krw-filter:has(>button:nth-child(3)) {
-          order:5;flex-basis:100%;border:0;padding:0;gap:6px;
+      }
+    }
+  }
+}
+
+/* 학급·교과담임은 반 전체의 작성률을 유지하고 저장·출력 옆의 남는 폭에 맞춰 필터를 바꾼다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab] .krw-body .krw-bar {
+    & > select:is(.krw-class-picker,.krw-subject-picker), & .krw-progress select.krw-filter-picker {
+      box-sizing:border-box; min-width:0; padding-block:0!important; line-height:1.4;
+      min-height:34px; border-radius:7px; font-size:14px; cursor:pointer;
+      font-family:var(--kd-data-font,inherit)!important;
+      &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:2px}
+    }
+    & > select:is(.krw-class-picker,.krw-subject-picker) {
+      color:var(--rw-ink)!important; font-weight:680!important; text-overflow:ellipsis;
+      background-color:var(--rw-soft)!important; border:1px solid var(--rw-line)!important;
+      &:is(:hover,:focus-visible) {border-color:var(--rw-accent)!important}
+    }
+    & .krw-progress .krw-completion {
+      display:grid; flex:none; grid-template-columns:auto auto; justify-content:space-between;
+      align-items:baseline; gap:5px 12px; white-space:nowrap; font-size:13px;
+      color:var(--rw-dim); font-weight:560; line-height:1.2;
+      & .krw-completion-count {color:var(--rw-ink);font-variant-numeric:tabular-nums}
+      & .krw-completion-count b {font-size:15px;font-weight:760;color:var(--rw-accent)}
+      & progress {
+        display:block; grid-column:1/-1; appearance:none; border:none; width:100%; min-width:0;
+        height:5px; border-radius:6px; overflow:hidden; accent-color:var(--rw-accent);
+        background:color-mix(in srgb,var(--rw-ink) 14%,var(--rw-paper));
+        &::-webkit-progress-bar {background:transparent}
+        &::-webkit-progress-value {border-radius:6px;background:var(--rw-accent)}
+        &::-moz-progress-bar {border-radius:6px;background:var(--rw-accent)}
+      }
+    }
+    @media (min-width:1001px) {
+      & > select:is(.krw-class-picker,.krw-subject-picker) {max-width:clamp(148px, 100% - 696px, 310px);padding-inline:10px!important;text-wrap:balance}
+      & > select:is(.krw-class-picker,.krw-subject-picker), & .krw-progress select.krw-filter-picker {
+        @supports (appearance:base-select) {display:inline-flex;align-items:center;justify-content:space-between;gap:4px}
+      }
+      & .krw-progress {
+        container:record-progress / inline-size;
+        flex:1 1 256px; min-width:0; flex-wrap:nowrap; gap:14px; align-items:center;
+        & .krw-completion {width:clamp(126px,22cqi,164px); margin:0 3px}
+        & .krw-filter-picker {
+          min-height:34px; border-color:var(--rw-line); background:var(--rw-paper);
+          color:var(--rw-ink); font-weight:580; padding-inline:7px!important;
+        }
+        & .krw-filter-picker:has(option:only-child) {display:none!important}
+        & .krw-filter {
+          flex-wrap:nowrap; align-items:center; gap:2px; padding-left:12px;
+          border-left:1px solid var(--rw-line); width:auto;
+          & button[aria-pressed] {
+            border:1px solid transparent; border-radius:7px; padding:4px 9px; gap:6px;
+            background:transparent; font-size:14px; font-weight:590; color:var(--rw-dim);
+            white-space:nowrap; min-height:32px; line-height:1.3;
+            & .n {font-size:14px; padding:0; font-weight:700; background:none; color:inherit}
+            &:is(.f-over,.f-issue):not([aria-pressed=true]) .n {color:var(--rw-error)}
+            &.f-event:not([aria-pressed=true]) .n {color:var(--rw-note)}
+            &:hover {background:var(--rw-soft); color:var(--rw-ink)}
+            &[aria-pressed=true] {background:var(--rw-pale)!important; color:var(--rw-accent)!important; font-weight:720; opacity:1}
+            &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:1px}
+          }
+        }
+        @container record-progress (min-width:360px) {
+          & .krw-filter:not(:has(>button:nth-child(3))):has(>button:nth-child(2)) {display:flex}
+          & .krw-filter-picker:not(:has(option:nth-child(3))) {display:none!important}
+        }
+        @container record-progress (min-width:555px) {
+          & .krw-filter:has(>button:nth-child(2)):not(:has(>button:nth-child(5))) {display:flex}
+          & .krw-filter-picker:not(:has(option:nth-child(5))) {display:none!important}
+        }
+        @container record-progress (min-width:670px) {
+          & .krw-filter:has(>button:nth-child(2)) {display:flex}
+          & .krw-filter-picker {display:none!important}
+        }
+      }
+      & .krw-progress ~ .sp {display:none}
+      & .krw-operations {margin-left:auto}
+      @container record-body (max-width:860px) {
+        gap:6px;
+        & .krw-progress {gap:8px; flex-basis:246px}
+        & .krw-operations .krw-output-options {
+          & > .krw-btn.pri svg, & .krw-menu>button.sec svg {display:none}
+          & .krw-menu>button.sec .lb {display:inline}
         }
       }
     }
+    @media (max-width:1000px) {
+      & .krw-progress .krw-completion {min-width:114px;gap:4px 8px}
+      & .krw-progress .krw-filter-picker {font-size:13px;max-width:112px!important}
+      & .krw-progress .krw-filter-picker:has(option:only-child) {display:none!important}
+      @media (max-width:440px) {
+        & > select:is(.krw-class-picker,.krw-subject-picker) {width:min(210px,calc(100% - 130px))!important}
+        & .krw-progress .krw-filter-picker {width:102px}
+        & .krw-operations .krw-roster-slot .krw-roster-toggle {padding-inline:4px!important;gap:2px!important}
+      }
+    }
+  }
+}
+
+/* 생기부 상단 메뉴는 펼친 작성 화면과 점검·동아리·학년 자료에서 같은 위치에 둔다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab] {
+    @media (max-width:1023px) {
+      &.krw-writing[data-compact-nav][data-record-tab=subject] .krw-head.is-top .krw-dl .tt {display:none!important}
+    }
+    & .krw-head.is-top .krw-dl .cd {
+      align-items:center; gap:6px; font-family:var(--kd-data-font)!important;
+      & svg:last-child {order:3}
+      &[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+    }
+    &:not([data-compact-nav]) .krw-head.is-top:has(>.krw-tabs) {
+      display:flex!important; align-items:center; flex-wrap:wrap; gap:6px 12px!important;
+      padding:0!important; border-bottom:1px solid var(--desk-line)!important;
+      & .krw-dl {display:contents}
+      & .krw-dl .tt {order:0}
+      & .krw-dl .tt h2 {font:800 22px/1.3 var(--kd-title-font);letter-spacing:-.03em;color:var(--desk-ink)}
+      & .krw-dl .cd {order:3;margin-left:auto;background:transparent;border:0;min-height:34px}
+      & .krw-dl .cd:is(:hover,[aria-expanded=true]) {background:var(--desk-soft)}
+      & .krw-calendar {order:4;flex-basis:100%;min-width:0}
+      & .krw-tabs[role=tablist] {
+        display:flex; align-items:stretch; gap:2px; flex-wrap:wrap; order:1; flex:0 1 auto; width:auto;
+        padding:0; border:0; background:transparent!important;
+        & button[role=tab] {
+          display:inline-flex;align-items:center; justify-content:center;
+          min-height:45px;padding:8px 12px!important;color:var(--desk-muted)!important;
+          border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;
+          & b {font:620 15px/1.4 var(--kd-title-font)!important;color:inherit!important;white-space:nowrap}
+          & small {display:none}
+          &:hover {background:var(--desk-soft)!important}
+          &:focus-visible {outline:2px solid var(--desk-accent);outline-offset:-3px}
+          &[aria-selected=true] {
+            box-shadow:inset 0 -3px currentColor!important;color:var(--desk-accent)!important;
+            & b {font-weight:800!important}
+          }
+        }
+      }
+      @media (max-width:1160px) {
+        gap:4px!important;
+        & .krw-dl .tt h2 {font-size:19px}
+        & .krw-tabs[role=tablist] button[role=tab] {padding-inline:7px!important}
+      }
+    }
+  }
+}
+@media screen {
+  .krw.krw-writing .krw-student-heading .krw-identity small.krw-outside {
+    display:inline-block; color:var(--rw-warn); background:var(--rw-alert); border-radius:5px;
+    font-weight:650; font-size:13px; padding:2px 5px; white-space:nowrap;
   }
 }
