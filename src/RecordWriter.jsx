@@ -1,4 +1,4 @@
-import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts } from "./recordEdit.js";
+import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "./recordEdit.js";
 import LoadState from "./LoadState.jsx";
 // 생기부 작성: 학급담임(자율·자치 / 진로 / 행발)과 교과담임(반·분반별 과세특, 수행평가 활동별 → 총합본).
 // 저장은 학생·칸 하나씩 서버 기록에 합쳐 넣어(동시에 여러 선생님이 써도 서로 덮어쓰지 않게) 하고,
@@ -1119,12 +1119,37 @@ function PasteModal({ students, title, onApply, onClose }) {
 // 거름: 전체 · 덜 쓴 학생 · 한도 초과 · 점검 필요 (건수가 0인 거름은 흐리게)
 function Progress({ done, total, filter, setFilter, counts = {}, homeroom = false }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const chips = [["all", "전체", total], ["empty", "덜 쓴 학생", counts.empty], ["over", "한도 초과", counts.over], ["issue", "점검 필요", counts.issue], ["event", "행사 미확인", counts.event]].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key)); // 0명인 거르기는 숨겨 한 줄에
-  return <div className="krw-progress"><span title="모든 영역 또는 활동에 내용을 입력한 학생 수">{writingDesk ? "작성 완료 " : "작성 "}<b>{done}</b> / {total}명</span><i><em style={{ width: `${pct}%` }} /></i>
+  const scope = homeroom ? "세 영역" : "모든 활동";
+  const emptyLabel = writingDesk ? "미완료" : homeroom ? "미작성" : "덜 쓴 학생";
+  const chips = [
+    ["all", "전체", total],
+    ["empty", emptyLabel, counts.empty],
+    ["over", "한도 초과", counts.over],
+    ["issue", "점검 필요", counts.issue],
+    ["event", "행사 미확인", counts.event],
+  ].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key));
+  const progressText = `전체 ${total}명 중 ${done}명이 ${scope} 작성 완료`;
+  return <div className="krw-progress">
+    {writingDesk ? <span className="krw-completion" title={`${scope}에 내용을 모두 입력한 학생 수`}>
+      <span>작성 완료</span>
+      <span className="krw-completion-count"><b>{done}</b> / {total}명</span>
+      <progress aria-label="반 전체 작성 진행률" aria-valuetext={progressText} value={done} max={total || 1} />
+    </span> : <>
+      <span title="모든 영역 또는 활동에 내용을 입력한 학생 수">작성 <b>{done}</b> / {total}명</span>
+      <i><em style={{ width: `${pct}%` }} /></i>
+    </>}
     {writingDesk && <select className="krw-filter-picker" aria-label="학생 필터" value={filter} onChange={e => setFilter(e.target.value)}>
-      {chips.map(([key, label, n]) => <option key={key} value={key} title={label}>{key === "empty" ? "미작성" : label} {n}명</option>)}
+      {chips.map(([key, label, n]) => <option key={key} value={key} title={label}>{label} {n}명</option>)}
     </select>}
-    <span className="krw-filter" role="group" aria-label="학생 거르기">{chips.map(([key, label, n]) => <button key={key} type="button" data-kdn-bare aria-pressed={filter === key} title={homeroom && key === "empty" ? "세 영역 중 한 곳 이상 미작성한 학생" : label} className={`${key !== "all" && !n ? "is-zero" : ""} f-${key}`} onClick={() => setFilter(filter === key ? "all" : key)}>{homeroom && key === "empty" ? "미작성" : label}{(homeroom || key !== "all") && <span className="n">{n}</span>}</button>)}</span></div>;
+    <span className="krw-filter" role="group" aria-label="학생 거르기">
+      {chips.map(([key, label, n]) => <button key={key} type="button" data-kdn-bare aria-pressed={filter === key}
+        title={key !== "empty" ? label : homeroom ? "세 영역 중 한 곳 이상 미작성한 학생" : "작성하지 않은 활동이 하나 이상인 학생"}
+        className={`${key !== "all" && !n ? "is-zero" : ""} f-${key}`} onClick={() => setFilter(filter === key ? "all" : key)}>
+        {label}
+        {((!writingDesk && homeroom) || key !== "all") && <span className="n">{n}</span>}
+      </button>)}
+    </span>
+  </div>;
 }
 const overLimit = (text, limit) => neisBytes(text) > limit;
 const hasIssue = (text, ok = []) => !!String(text || "").trim() && activeIssues(text, ok).length > 0;
@@ -1164,7 +1189,7 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
   };
   return <header className="krw-student-heading">
     <div className="krw-identity" aria-live="polite" aria-atomic="true">
-      <div><span>{showClass && `${student.class}반 `}{student.number}번</span><strong>{student.name}</strong></div>
+      <div><span>{showClass && `${student.class}반 `}{student.number}번</span><strong>{student.name}</strong>{index < 0 && <small className="krw-outside" title="현재 검색 또는 필터 결과에 포함되지 않는 학생">목록 외</small>}</div>
       <small>학번 {student.sid}<span>{detail}</span></small>
     </div>
     {children}
@@ -1454,6 +1479,11 @@ function useEventUpload(ev, grade, by, showToast, canManage, year) {
   return { busy, upload, remove };
 }
 // 위쪽 '행사 세특' 탭: 학년 단위로 파일을 모아 관리하고, 반별 확인 현황을 한눈에
+function eventUploadDay(at) {
+  const date = at && new Date(at);
+  return date && Number.isFinite(date.getTime()) ? date.toLocaleDateString("ko-KR") : "등록일 미상";
+}
+
 function EventAdmin({ year, grade, rosterFor, by, showToast, canManage }) {
   const ev = useEventDoc(year, grade);
   const { busy, upload, remove } = useEventUpload(ev, grade, by, showToast, canManage, year);
@@ -1487,7 +1517,7 @@ function EventAdmin({ year, grade, rosterFor, by, showToast, canManage }) {
     </div>
     <p className="krw-evadmin-note">부서별로 모은 <b>행사 특기사항 취합 파일(xlsx)</b>을 여기서 한 번에 올려요. 한 파일에 여러 학년이 있으면 학년마다 나눠 저장해요. 시트마다 '학번 · 생기부 영역 · 행사명 · 특기사항' 칸을 읽어, 담임 화면의 학생별 <b>자율·자치 / 진로</b> 칸 위에 띄워요. 같은 이름의 파일을 다시 올리면 새 내용으로 바뀌어요.{!canManage && <> 파일은 관리자·부서·학년부장 계정이 올려요.</>}</p>
     <section className="krw-card"><h4>올린 파일</h4>
-      {(ev.doc.files || []).length ? <ul className="krw-evf-files">{ev.doc.files.map(file => <li key={file.id}><FileSpreadsheet size={14} /><span><b>{file.name}</b><small>{file.count}건 · {file.by ? `${file.by} · ` : ""}{new Date(file.at).toLocaleDateString("ko-KR")}</small></span>{canManage && <button type="button" data-kdn-bare onClick={() => remove(file)} aria-label="빼기" title="이 파일에서 불러온 특기사항 빼기"><Trash2 size={13} /></button>}</li>)}</ul> : <p className="none">아직 올린 파일이 없어요.</p>}
+      {(ev.doc.files || []).length ? <ul className="krw-evf-files">{ev.doc.files.map(file => <li key={file.id}><FileSpreadsheet size={14} /><span><b>{file.name}</b><small>{file.count}건 · {file.by ? `${file.by} · ` : ""}{eventUploadDay(file.at)}</small></span>{canManage && <button type="button" data-kdn-bare onClick={() => remove(file)} aria-label="빼기" title="이 파일에서 불러온 특기사항 빼기"><Trash2 size={13} /></button>}</li>)}</ul> : <p className="none">아직 올린 파일이 없어요.</p>}
     </section>
     <section className="krw-card"><h4>반별 확인 현황 <small>담임이 '반영함' 또는 '뺌'으로 확인한 학생 수 / 대상 학생 수</small></h4>
       {events.length ? <div className="krw-table-wrap"><table className="krw-evf-tbl is-wide"><thead><tr><th>행사</th><th>영역</th>{classes.map(c => <th key={c}>{c}반</th>)}<th>합계</th></tr></thead>
@@ -1998,9 +2028,8 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   };
   const chooseFilter = next => {
     setFilter(next);
-    if (next !== "issue") return;
-    const first = students.find(s => s.sid === sid && matches(s) && isIssue(s)) || students.find(s => matches(s) && isIssue(s));
-    if (first) pickStudent(first.sid, true);
+    const target = studentForFilter(students, sid, matches, test[next]);
+    if (target) pickStudent(target.sid, next === "issue");
   };
   const openStudent = id => { pickStudent(id); setView?.("student"); };
   // 영역마다 따로 비교하고(어느 영역에서 겹쳤는지), 부서 행사 특기사항 원문에서 온 문장은 같은 문장으로 보지 않아요.
@@ -2018,9 +2047,8 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
     setView("student");
   }, [setView]);
   const current = students.find(s => s.sid === sid);
-  const order = shown.length ? shown : students;
-  const idx = order.findIndex(s => s.sid === sid);
-  const go = step => { const next = order[idx + step]; if (next) pickStudent(next.sid); };
+  const idx = shown.findIndex(s => s.sid === sid);
+  const go = step => { const next = shown[idx + step]; if (next) pickStudent(next.sid); };
   const saveNow = useCallback(async () => { if (await rec.save()) showToast?.("저장했어요.", "success"); }, [rec, showToast]);
   useWriterKeys({ onNext: () => go(1), onPrev: () => go(-1), onSave: saveNow });
 
@@ -2041,7 +2069,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   if (!classOptions.length) return <div className="krw-empty"><Users size={20} /><b>담임 반 정보가 없어요.</b><span>내 정보에서 담임 학년·반을 확인해 주세요.</span></div>;
   return <div className="krw-body">
     <div className="krw-bar" data-tour="rw-bar">
-      {classOptions.length > 1 ? <select className="krw-class-picker" value={cls} onChange={event => setCls(event.target.value)} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
+      {classOptions.length > 1 ? <select className="krw-class-picker" value={cls} onChange={event => { setCls(event.target.value); setFilter("all"); setFind(""); }} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
       {rec.loaded && students.length > 0 && <Progress homeroom done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
@@ -2092,7 +2120,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
           }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={`${filled(current)}/${HOMEROOM_AREAS.length} 영역 작성`}
-            index={idx} count={order.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)}>
+            index={idx} count={shown.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)}>
             {compact && hopeField}
           </StudentHeading>
           {!compact && hopeField}
@@ -2105,7 +2133,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
           {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}>{!compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}<Field writing={compact} fold={compact && focus === "all" && folds.field(key)} label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
             </React.Fragment>)}
           </div>
-          {compact && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={order.length} onStep={go}
+          {compact && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={shown.length} onStep={go}
             unfinished={test.empty} onIncomplete={student => {
               setSid(student.sid);
               setFocusRaw(HOMEROOM_AREAS.find(key => !rec.textOf(student.sid, key).trim()));
@@ -2114,7 +2142,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
             <StudentEvents key={sid} student={current} eventsOf={eventsOf} remaining={eventLeft(current)} rec={rec} />
           </StudentWorkflow>}
         </section>}
-        {current && side && <SidePanel aiContext={{ hope: rec.textOf(current.sid, "hope"), next: idx < order.length - 1 ? () => go(1) : null }} targets={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].label }))} budgetFor={key => lim(key)} focus={focus === "all" ? "" : focus} onBulkReflections={bulkReflections} studentName={current.name} reflections={reflectionsBySid.get(sidKey(current.sid)) || []} onUploadReflections={readOnlyView ? null : uploadReflections} reflSources={classRefl.sources} rec={rec} sid={current.sid} studentLabel={`${current.number}번 ${current.name}`} scopeLabel={`${grade}-${cls} 학급`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
+        {current && side && <SidePanel aiContext={{ hope: rec.textOf(current.sid, "hope"), next: idx < shown.length - 1 ? () => go(1) : null }} targets={HOMEROOM_AREAS.map(key => ({ key, label: RECORD_AREAS[key].label }))} budgetFor={key => lim(key)} focus={focus === "all" ? "" : focus} onBulkReflections={bulkReflections} studentName={current.name} reflections={reflectionsBySid.get(sidKey(current.sid)) || []} onUploadReflections={readOnlyView ? null : uploadReflections} reflSources={classRefl.sources} rec={rec} sid={current.sid} studentLabel={`${current.number}번 ${current.name}`} scopeLabel={`${grade}-${cls} 학급`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
       </div>}
   </div>;
 }
@@ -2378,17 +2406,15 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
   useEffect(() => { if (!check && filter === "issue") setFilter("all"); }, [check, filter]);
   const chooseFilter = next => {
     setFilter(next);
-    if (next !== "issue") return;
-    const first = students.find(s => matches(s) && isIssue(s));
-    if (first && !students.some(s => s.sid === sid && matches(s) && isIssue(s))) setSid(first.sid);
+    const target = studentForFilter(students, sid, matches, test[next]);
+    if (target) setSid(target.sid);
   };
   const openStudent = id => { setSid(id); setView?.("student"); };
   const dups = useMemo(() => findDuplicateSentences(students.map(s => ({ sid: s.sid, label: book?.kind === "common" ? `${s.number}번` : `${s.class}-${s.number}`, text: totalOf(s) }))), [students, rec.textOf, rec.activities, book?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = students.find(s => s.sid === sid);
-  const order = shown.length ? shown : students;
-  const idx = order.findIndex(s => s.sid === sid);
+  const idx = shown.findIndex(s => s.sid === sid);
   const jumpTo = useRef(null);
-  const go = step => { const next = order[idx + step]; if (next) setSid(next.sid); };
+  const go = step => { const next = shown[idx + step]; if (next) setSid(next.sid); };
   const saveNow = useCallback(async () => { if (await rec.save()) showToast?.("저장했어요.", "success"); }, [rec, showToast]);
   useWriterKeys({ onNext: () => go(1), onPrev: () => go(-1), onSave: saveNow });
   const who = s => book?.kind === "common" ? `${s.number}번 ${s.name}` : `${s.class}반 ${s.number}번 ${s.name}`;
@@ -2470,7 +2496,8 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
   if (!books.length) return <div className="krw-empty"><BookOpen size={20} /><b>이 학년·학기 담당 과목이 없어요.</b><span>내 정보에서 담당 과목·반(이동수업은 분반)을 고르면 반별로 과세특을 쓸 수 있어요.</span></div>;
   return <div className="krw-body">
     <div className="krw-bar" data-tour="rw-bar">
-      <select value={bookId} onChange={event => setBookId(event.target.value)} aria-label="과목·반">{books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.label} ({b.students.length}명)</option>)}</select>
+      <select className="krw-subject-picker" value={bookId} onChange={event => { setBookId(event.target.value); setFilter("all"); setFind(""); }} aria-label="과목·반"
+        title={book ? `${book.subject} · ${book.label} (${students.length}명)` : "과목·반 선택"}>{books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.label} ({b.students.length}명)</option>)}</select>
       {book?.kind !== "common" && <small className="krw-tag" title="이동수업 학생은 출석부(수강 목록) 기준이에요">이동수업</small>}
       {rec.loaded && acts.length > 0 && <Progress done={students.filter(doneOf).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
@@ -2520,7 +2547,7 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
           }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={book.subject} showClass={book.kind !== "common"}
-            index={idx} count={order.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)} />
+            index={idx} count={shown.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)} />
           <DupStudentNote dups={dups} sid={current.sid} onPick={setSid} />
           {writingDesk ? <SubjectEntries jumpTo={jumpTo} key={JSON.stringify([storageKey, sid])} acts={acts} texts={texts(current)}
             folds={folds} limit={limit} rec={rec} sid={sid} check={check} ok={okOf(sid)} onOk={toggleOk(sid)} showToast={showToast} /> : <>
@@ -2532,10 +2559,10 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
             {check && <IssueList text={total} ok={okOf(current.sid)} onToggle={readOnlyView ? null : toggleOk(current.sid)} />}
           </div>; })()}
           </>}
-          {writingDesk && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={order.length} onStep={go}
+          {writingDesk && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={shown.length} onStep={go}
             unfinished={test.empty} onIncomplete={student => { jumpTo.current = student.sid; setSid(student.sid); }} />}
         </section>}
-        {current && side && <SidePanel targets={acts.map(act => ({ key: act.id, label: act.name }))} budgetFor={key => { const others = acts.filter(a => a.id !== key && rec.textOf(current.sid, a.id).trim()); return limit - neisBytes(mergeActivities(others, texts(current))) - (others.length ? 2 : 0); }} aiContext={{ area: "과목별 세부능력 및 특기사항", subject: stdMatched?.n || book.subject, standardsFor, next: idx < order.length - 1 ? () => go(1) : null }} reflections={subjReflOf(rec, current.sid)} renderRefl={() => <SubjectReflectionPane items={subjReflOf(rec, current.sid)} acts={acts} rec={rec} sid={current.sid} studentLabel={who(current)} showToast={showToast} onUpload={() => setReflUp(true)} onBulk={bulkRefl} />} standardsFor={standardsFor} onPickStandards={setStdFor} studentName={current.name} rec={rec} sid={current.sid} studentLabel={who(current)} scopeLabel={`${book.subject} ${book.label}`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
+        {current && side && <SidePanel targets={acts.map(act => ({ key: act.id, label: act.name }))} budgetFor={key => { const others = acts.filter(a => a.id !== key && rec.textOf(current.sid, a.id).trim()); return limit - neisBytes(mergeActivities(others, texts(current))) - (others.length ? 2 : 0); }} aiContext={{ area: "과목별 세부능력 및 특기사항", subject: stdMatched?.n || book.subject, standardsFor, next: idx < shown.length - 1 ? () => go(1) : null }} reflections={subjReflOf(rec, current.sid)} renderRefl={() => <SubjectReflectionPane items={subjReflOf(rec, current.sid)} acts={acts} rec={rec} sid={current.sid} studentLabel={who(current)} showToast={showToast} onUpload={() => setReflUp(true)} onBulk={bulkRefl} />} standardsFor={standardsFor} onPickStandards={setStdFor} studentName={current.name} rec={rec} sid={current.sid} studentLabel={who(current)} scopeLabel={`${book.subject} ${book.label}`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
       </div>}
   </div>;
 }

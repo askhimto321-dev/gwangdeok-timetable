@@ -1,0 +1,132 @@
+/* 생기부 점검과 학년 자료 본문. 공용 명단과 학년부 도구의 다른 사용처는 유지한다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab="check"] > .krw-chk {
+    container:record-check / inline-size;
+    gap:8px;
+    & .krw-chk-steps {
+      gap:0; border:1px solid var(--desk-line); border-radius:9px; background:var(--desk-paper);
+      & .step {border:0; padding:7px 10px; background:none}
+      & .step + .step {border-radius:0; border-top:1px solid var(--desk-line)}
+      & select {min-height:36px; font-size:14px; font-weight:600}
+    }
+    & .krw-chk-steps, & .krw-chk-sum {
+      & :is(.krw-btn,.krw-ai-chk) {font-size:14px; white-space:nowrap}
+      & input[type="checkbox"] {width:16px; height:16px; accent-color:var(--desk-accent)}
+    }
+    & .krw-chk-view {padding:3px}
+    & .krw-chk-status {line-height:1.5; color:var(--desk-muted)}
+    & .krw-chk-status b {color:var(--desk-ink)}
+    & .krw-chk-sum {
+      border-radius:9px; padding:6px 10px; gap:8px 12px;
+      & .kpis {flex-basis:570px; border:0; border-radius:0; font-family:var(--kd-data-font,inherit)}
+      & .kpis > div {gap:1px; padding:2px; background:none}
+      & dt {font-size:13px; font-weight:600; color:var(--desk-muted); word-break:keep-all}
+      & dd {font-size:17px; font-weight:730}
+    }
+    & :is(.krw-table-wrap,.krw-chk-card,.krw-chk-dups) {border-radius:9px}
+    & .krw-chk-table td p {font-size:15px; font-weight:500; line-height:1.55}
+    & .krw-chk-pane {
+      gap:8px;
+      & .krw-pane-hd {
+        background:var(--desk-soft); color:var(--desk-ink); border-radius:8px;
+        padding:6px 9px;
+        & small {color:var(--desk-muted); font-size:13px}
+        & button {height:32px; background:var(--desk-paper); color:var(--desk-ink); border-radius:6px}
+      }
+      & .krw-chk-card {padding:10px 13px; gap:6px}
+      & .krw-chk-card .txt {font-weight:500; line-height:1.7}
+      & .meter {height:4px}
+    }
+    & .krw-chk-dups {
+      padding:10px 12px; border-color:color-mix(in srgb,var(--desk-warn) 40%,var(--desk-line));
+      & :is(em,q) {overflow-wrap:anywhere; font-size:14px; color:var(--desk-warn)}
+    }
+    @container record-check (max-width:355px) {
+      & .krw-chk-sum {
+        gap:6px; padding:5px;
+        & .krw-btn {padding-inline:6px}
+      }
+      & .krw-chk-card > header {gap:6px}
+    }
+    @container record-check (min-width:810px) {
+      & .krw-chk-steps {
+        grid-template-columns:minmax(0,1fr) auto;
+        & .step + .step {border-top:0; border-left:1px solid var(--desk-line)}
+      }
+      & .krw-chk-sum .sp {display:none}
+    }
+  }
+
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab="grade"] > .krw-body {
+    container:record-grade / inline-size;
+    min-width:0; grid-template-columns:minmax(0,1fr); gap:8px;
+    & .krw-gdseg.is-flat {
+      grid-template-columns:repeat(5,minmax(0,1fr)); padding:3px;
+      & button {padding:6px 9px; align-items:center; gap:7px}
+      & button b {font-size:15px; font-weight:700}
+      & button small {font-size:13px; font-weight:500; line-height:1.35}
+    }
+    & .krw-evadmin {
+      gap:8px; grid-template-columns:minmax(0,1fr);
+      & .krw-bar {padding:6px 10px}
+      & .krw-btn {font-size:14px; min-height:34px}
+      & .krw-evadmin-note {
+        padding:5px 10px; border-left:3px solid var(--desk-line); border-radius:0;
+        color:var(--desk-muted); background:none; font-size:14px; line-height:1.55; text-wrap:pretty;
+      }
+      & .krw-card {min-width:0; grid-template-columns:minmax(0,1fr); padding:10px 12px; border-radius:9px}
+      & h4 {display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; font-size:16px}
+      & h4 small {margin:0; color:var(--desk-muted); font-size:13px; line-height:1.5; font-weight:500}
+      & .krw-evf-files {
+        display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:6px;
+        & li {min-width:0; padding:6px 8px; background:var(--desk-soft); border:0; border-radius:6px}
+        & b {white-space:normal; overflow-wrap:anywhere; font-size:14px; font-weight:650}
+        & small {font-size:13px; color:var(--desk-muted); overflow-wrap:anywhere}
+        & button {width:32px; height:32px}
+      }
+      & .krw-table-wrap {min-width:0; border-radius:7px}
+      & .krw-evf-tbl.is-wide {
+        & :is(th,td):first-child {min-width:120px; max-width:240px}
+        & td:first-child b {overflow-wrap:anywhere; word-break:keep-all; text-align:left; font-weight:650}
+        & :is(th,td):not(:first-child) {white-space:nowrap; min-width:52px}
+        & td.is-left {color:var(--desk-warn)}
+        & td.is-done {color:var(--desk-accent)}
+      }
+    }
+    & .grade-department-tools {
+      & .gdt-toolbar {padding:8px 10px; gap:8px; border-radius:9px}
+      & .gdt-table-wrap {border-radius:9px}
+      & .gdt-table :is(th,td) {padding-block:8px; border-top:0; border-left:0}
+      & .gdt-table.activities {
+        min-width:890px;
+        & th:first-child {width:100px}
+        & th:nth-child(2) {width:112px}
+      }
+      & .gdt-table.reflections {
+        min-width:790px;
+        & th:is(:first-child,:nth-child(2)) {width:54px}
+        & th:nth-child(6) {width:96px}
+      }
+      & .gdt-table td.record strong {display:block; text-align:left; font-weight:550; line-height:1.55}
+      & .gdt-table .reflection-text summary {font-weight:550; line-height:1.55; color:var(--desk-ink)}
+      & .gdt-reflection-summary > span {
+        display:flex; align-items:center; justify-content:center; gap:5px;
+        min-height:36px; padding:4px 10px; border-radius:7px;
+      }
+    }
+    @container record-grade (max-width:1050px) {
+      & .krw-gdseg.is-flat button {justify-content:center; padding:6px 3px}
+      & .krw-gdseg.is-flat button small {display:none}
+    }
+    @container record-grade (max-width:660px) {
+      & .krw-gdseg.is-flat {grid-template-columns:repeat(3,minmax(0,1fr))}
+      & .krw-gdseg.is-flat button b {font-size:14px}
+      & .krw-evadmin .krw-bar .krw-scope {flex-basis:100%}
+      & .krw-evadmin .krw-bar .sp {display:none}
+      & .krw-evadmin .krw-bar .krw-btn {flex:auto; padding-inline:5px}
+    }
+    @container record-grade (max-width:425px) {
+      & .krw-gdseg.is-flat {grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+  }
+}

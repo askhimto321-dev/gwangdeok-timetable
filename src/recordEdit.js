@@ -124,3 +124,9 @@ export async function loadRecordBooks(books, load) {
   if (missing.length) throw new Error(missing.map(b => [b.subject, b.label].filter(Boolean).join(" ")).join(", ") + " 기록을 불러오지 못했습니다. 전체 출력을 중단했습니다. 다시 시도하세요.");
   return results.map(item => item.value);
 }
+
+// 필터를 직접 고를 때만 편집 대상을 맞춘다. 입력 중 필터에서 빠져도 작성 중인 학생을 유지한다.
+export function studentForFilter(students, sid, matches, test) {
+  const inList = s => matches(s) && test(s);
+  return students.find(s => s.sid === sid && inList(s)) || students.find(inList);
+}
