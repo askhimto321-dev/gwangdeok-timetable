@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shortPeriod, volunteerPeriod } from "../src/volunteerPeriod.js";
+import { ledgerDates, shortPeriod, volunteerPeriod } from "../src/volunteerPeriod.js";
 import { parsePeriod, parseNeisVolunteerRows, buildLedger, compareWithNeis, tidyRows, locateContinuation, locateForm, cleanText, mergeReread } from "../src/volunteerOcr.js";
 
 test("확인서 기간 읽기", () => {
@@ -443,9 +443,22 @@ test("봉사 기간 표시에서 종료일이 비었거나 시작일과 같으�
     assert.equal(volunteerPeriod("2026-08-21", end), "2026.08.21.");
     assert.equal(volunteerPeriod("2026-08-21", end, { multiline: true }), "2026.08.21.");
     assert.equal(shortPeriod("2026-08-21", end), "8.21");
+    assert.deepEqual(ledgerDates("2026-08-21", end), ["2026.08.21."]);
   }
   assert.equal(volunteerPeriod("", ""), "");
   assert.equal(volunteerPeriod("", "2026-08-21"), "종료 2026.08.21.");
+});
+
+test("학생별 봉사 기간은 연도가 바뀌어도 두 날짜의 연도를 모두 표시한다", () => {
+  assert.deepEqual(ledgerDates("2026-03-03", "2027-01-06"), ["2026.03.03.", "2027.01.06."]);
+  assert.deepEqual(ledgerDates("2026.3.3.", "2026-03-03"), ["2026.03.03."]);
+  assert.deepEqual(ledgerDates("", "2027-01-06"), ["–", "2027.01.06."]);
+  assert.deepEqual(ledgerDates("", ""), ["–"]);
+});
+
+test("나이스와 날짜가 다르면 두 날짜 칸을 유지해 다른 값의 위치를 맞춘다", () => {
+  assert.deepEqual(ledgerDates("2026-08-21", "", { split: true }), ["2026.08.21.", "–"]);
+  assert.deepEqual(ledgerDates("2026-08-21", "2026-08-21", { split: true }), ["2026.08.21.", "2026.08.21."]);
 });
 
 test("봉사 기간 표시에서 실제 기간과 연도가 바뀌는 활동은 끝 날짜까지 보인다", () => {

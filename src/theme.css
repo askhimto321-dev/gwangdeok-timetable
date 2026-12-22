@@ -37,6 +37,34 @@
   src:url('/fonts/PretendardVariable-1.3.9.woff2') format('woff2');
 }
 
+/* 제목·업무 탭 전용. SUITE 원본과 라이선스를 public/fonts에 함께 제공한다. */
+@font-face {
+  font-family:"SUITE";
+  src:url('/fonts/SUITE-Variable.woff2') format('woff2');
+  font-style:normal;
+  font-weight:300 900;
+  font-display:swap;
+}
+
+/* 점수, 부호와 단위 기호만 Roboto Medium·Bold로 그린다. 한글·영문은 보기 설정을 따른다.
+   Roboto 3.009 (500), 3.015 (700)의 숫자 서브셋. public/fonts/Roboto-LICENSE.txt */
+@font-face {
+  font-family:'KD Figures';
+  src:url('/fonts/KD-Figures-500.woff2') format('woff2');
+  font-style:normal;
+  font-weight:100 599;
+  font-display:swap;
+  unicode-range:U+0030-0039,U+0025,U+002B-002E,U+003A,U+2212;
+}
+@font-face {
+  font-family:'KD Figures';
+  src:url('/fonts/KD-Figures-700.woff2') format('woff2');
+  font-style:normal;
+  font-weight:600 1000;
+  font-display:swap;
+  unicode-range:U+0030-0039,U+0025,U+002B-002E,U+003A,U+2212;
+}
+
 :root{
   --kd-ink:#1f2f42;
   --kd-ink-soft:#45586d;

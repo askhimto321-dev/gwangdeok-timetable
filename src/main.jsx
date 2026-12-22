@@ -36,6 +36,9 @@ import lnTeaching from './lnTeaching.css?inline'
 import lnRecords from './lnRecords.css?inline'
 import lnClasses from './lnClasses.css?inline'
 import tableReadability from './tableReadability.css?inline'
+import dataType from './dataType.css?inline'
+import deskPlacement from './deskPlacement.css?inline'
+import deskPlacementViews from './deskPlacementViews.css?inline'
 import lnNotices from './lnNotices.css?inline'
 
 import workspaceRail from './workspaceRail.css?inline'
@@ -47,7 +50,7 @@ import deskVolunteer from './deskVolunteer.css?inline'
 import deskProjects from './deskProjects.css?inline'
 import deskHandover from './deskHandover.css?inline'
 
-const teacherDesk = [workspaceRail, deskShell, weekBoard, deskGrades, deskRecords, deskVolunteer, deskProjects, deskHandover].join('\n')
+const teacherDesk = [workspaceRail, deskShell, weekBoard, deskGrades, deskRecords, deskVolunteer, deskProjects, deskHandover, dataType, deskPlacement, deskPlacementViews].join('\n')
 // 두 보드의 레이아웃을 공유하고 색만 현재 모드에 맞춘다.
 const boards = [schoolHome, lightNewZone].join('\n')
 // Vite는 배포용 CSS 선택자에서 속성값 양쪽 따옴표를 제거한다.

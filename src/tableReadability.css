@@ -2,6 +2,8 @@
    출력 문서와 미리보기가 섞여 있어 업무용 표에만 지정합니다. */
 @media screen and (min-width: 1001px) {
   :is(
+    .v7-grid, .ho-sheet, .ln-course-table, .ln-choices, .kap-reco, .krw-neis-tbl,
+    .kpe-sources, .kdn-tie-table, .kdg-sumt, .kdg-ladder2, .kdg-ladder, .kvc-compact-ledger,
     .kd-work-table, .mk-board, .mk-table, .mk-minibar, .mk-kv,
     .kdrp-table, .ln-compare table, .cg-table, .cg-sum, .co-table, .kdx-table, .dn-navi-list, .kdn-case-table, .ln-navi-list,
     .ln-cuts-table, .kdn-rc-cuts, .kdn-sim-table, .nv-case-summary, .susi-beta-school-trend-heading, .susi-beta-school-trend-types, .susi-beta-school-trend-metrics,
@@ -17,9 +19,17 @@
     .ln-home-classes table, .stu-paper, .kd-bk-list table, .kd-name-audit table,
     .admission-rule-scroll table, .admission-extra-docs-table, .admission-docs-table, .admission-file-preview,
     .grade-change-detail, .mock-cut-editor .grade-cutoff-table, .kd-bk .ya-table table,
-    .kd-minimum-table, .sr-grid table, .kv-summary-grid table
+    .kd-minimum-table, .sr-grid table, .kv-summary-grid table,
+    .kd-comparison-table, .kpl-enroll-tw, .ln-mrows, .stbl, .ln-academic-month,
+    .kp-distribution, .pc-courses, .kdn-pv-table, .kdn-audit-wrap
   ) {
     --kd-cell-size: 14px;
+  }
+
+  /* 연락망의 첫 열은 작은 모니터에서도 선택칸 안쪽 여백을 확보한다. */
+  html[data-kd-ui="dark"] .kdn-app .gdt-table.contacts td:first-child:has(>input[type=checkbox]) {
+    padding-inline:4px!important;
+    & >input {width:16px;height:16px;margin:0;vertical-align:middle}
   }
 
   /* 조건을 모두 표시한 대학별 전형표는 학교명 열을 남겨 두고 표 안에서만 옆으로 넘긴다. */
@@ -116,18 +126,25 @@
 
 /* 화면에서만 기본 굵기를 올린다. 각 표의 색상과 값별 강조는 그 화면에서 정한다. */
 @media screen and (min-width: 1001px) {
+  html[data-kd-ui="dark"] .kdn-app {
+    & :where(table, [role="table"], [role="grid"]) {font-weight:575}
+    & :where(.semester-status button, .kdn-case-layout-switch button, .kdn-uni-sort button,
+      .mk-xlsx, .mk-link, .krw-acts-toggle, .krw-dupnote summary, .kho-list .add-duty,
+      .kho-list .add, .sr-policy summary, .kdn-cbar-open, .ln-college-back) {font-weight:580}
+    & :where(th, [role="columnheader"], [role="rowheader"]) {font-weight:660}
+  }
   html[data-kd-theme="light-new"] .kdn-app {
     font-weight: 500;
     & :where(input, textarea, select) {font-weight: 500}
     & :where(button, summary, label, [role="tab"]) {font-weight: 570}
     & :where(table, [role="grid"]) {
-      font-weight: 550;
+      font-weight: 585;
       font-variant-numeric: tabular-nums;
     }
     & :where(th, [role="columnheader"], [role="rowheader"]) {font-weight: 690}
   }
   html[data-kd-theme="light-new"] .kdn-app :is(.kdr-page,.ln-grades-root) :where(td) {
-    font-weight: 550;
+    font-weight: 585;
   }
   html[data-kd-theme="light-new"] .kw-rail .kw-tasks .kdr-group .kdr-item:not([aria-current]) {
     font-weight: 590;
