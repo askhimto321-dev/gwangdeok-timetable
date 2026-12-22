@@ -1,0 +1,213 @@
+/* 반편성 하위 화면. 명단·인쇄물·편집 모달의 배치는 바꾸지 않는다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .kpl:not([data-roster]) {
+    --pv-hair:color-mix(in srgb,var(--desk-line) 76%,var(--desk-paper));
+    --pv-title:color-mix(in srgb,var(--desk-soft) 85%,var(--desk-line));
+    --pv-stripe:color-mix(in srgb,var(--desk-paper) 88%,var(--desk-line));
+    --pv-alert:#a52625;
+    --pv-rose:#a71b56;
+    --pv-move:#6742a9;
+    & :is(.kpl-h,.kpl-stv .gcard header b,.kpl-ttv .note b,.kpl-ver .vh>div>b,.kcs-card h4) {
+      font-family:var(--kd-title-font,inherit);font-weight:720;
+    }
+
+    & :is(.kpl-sum,.kpl-students,.kpl-ttv,.kpl-enroll,.kcs-list,.kcs-kpis,.kcs-pane-hd,.kpl-ver .vh,.kps-sum) {
+      font-family:var(--kd-data-font);
+      font-variant-numeric:tabular-nums;
+    }
+    & :is(.kpl-stv,.kpl-ttv,.kpl-ver,.kpl-enroll,.kpl-diff,.kcs,.kps,.kpl-tg) {min-width:0}
+    & :is(.kpl-pairs,.kcs-table,.kpl-enroll-tw table,.ovt,.kps-grid) {
+      --kd-cell-size:14px;
+      border:1px solid var(--desk-line)!important;border-collapse:separate;border-spacing:0;
+      & tr>:is(td,th) {
+        padding:5px 6px!important;line-height:1.35;vertical-align:middle;text-align:center!important;
+        border-width:0 1px 1px 0!important;border-style:solid!important;
+        border-color:var(--desk-line) var(--pv-hair)!important;
+      }
+      & tr>:last-child {border-inline-end-width:0!important}
+      & tbody tr:last-child>* {border-bottom-width:0!important}
+      & thead th {height:35px;font-size:14px!important;font-weight:700!important;color:var(--desk-ink)!important;background:var(--pv-title)!important}
+      & tbody td {height:38px;font-size:15px;font-weight:590}
+      & tbody td b, & tbody td .lnk, & tbody .kcs-who {font-size:16px!important;font-weight:700!important}
+      & small {font-size:14px!important;font-weight:550}
+      & tbody tr:not(.chg,.badr,.miss,.kept,.bad,.is-on):is(:hover,:focus-within) >:is(th,td) {background:var(--desk-active)!important}
+      & :is(.lnk,.undo,.eb) {color:var(--desk-link)!important;background:var(--desk-tint)!important;font-weight:650}
+      & :is(.lnk,.undo,.eb):enabled:hover {box-shadow:inset 0 0 0 1px var(--desk-link)}
+      & :is(.st,.undo,.eb,.kd,.k,.lv,.cls,.ok) {font-size:14px!important;font-weight:660}
+    }
+
+    /* 반별 현황. 항목을 구별하는 색은 그룹 제목과 유의할 수치에 집중한다. */
+    & .kpl-stv {
+      & .gcard.ov {padding:10px 12px;gap:8px}
+      & .gcard header {flex-wrap:wrap}
+      & .gcard header b {font-size:16px;font-weight:720}
+      & .gcard header small, & .morecharts summary {font-size:14px!important;font-weight:560}
+      & table.ovt {
+        & tr.grp th {font-size:15px!important}
+        & tr.grp .g1 {background:var(--desk-tint)!important;color:var(--desk-link)!important}
+        & tr.grp .g2 {background:var(--desk-active)!important;color:var(--desk-accent)!important}
+        & tr.grp .g3 {background:color-mix(in srgb,var(--pv-move) 12%,var(--desk-paper))!important;color:var(--pv-move)!important}
+        & thead tr:not(.grp) th {padding:6px 3px!important;word-break:keep-all}
+        & thead th small {display:block;color:var(--desk-muted)!important}
+        & tbody :is(th,td) {padding:4px!important}
+        & tbody tr:nth-child(even)>td {background:var(--pv-stripe)!important}
+        & tbody th.cl {background:var(--desk-soft)!important}
+        & tbody th.cl button, & .nn, & .cv {font-size:16px!important;font-weight:700!important}
+        & tbody th.cl button {color:var(--desk-link)!important}
+        & .cv {min-height:28px;border-radius:5px}
+        & .cv.hot:not(.none) {color:white!important;background:color-mix(in srgb,var(--c) 69%,#112535)!important}
+        & .cv.none {font-size:14px!important;background:color-mix(in srgb,var(--pv-alert) 11%,var(--desk-paper))!important;color:var(--pv-alert)!important}
+        & .cv:hover {box-shadow:inset 0 0 0 1px currentColor}
+        & .z {color:var(--desk-muted)!important}
+        & .gd b.m {color:var(--desk-link)!important}
+        & .gd b.f {color:var(--pv-rose)!important}
+        & td.gd b, & td.io i {font-size:14px!important;font-weight:660}
+      }
+    }
+
+    /* 이동 결과·분리희망 확인·파일 비교 공통 집계. 값이 긴 파일 비교만 두 줄로 둔다. */
+    & .kpl-sum {
+      gap:0;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-paper);overflow:hidden;
+      & >div {
+        display:flex;align-items:center;justify-content:space-between;gap:5px;
+        padding:10px clamp(10px,1vw,18px);border:0;border-radius:0;min-width:0;
+        word-break:keep-all;background:transparent;
+      }
+      & >div+div {border-left:1px solid var(--desk-line)}
+      & small {font-size:14px!important;font-weight:620;color:var(--desk-muted)!important}
+      & b {font-size:22px;font-weight:730;line-height:1.25}
+      & b.sm {font-size:18px}
+      & .good b {color:var(--desk-accent)!important}
+      & .chg b {color:var(--pv-move)!important}
+      & .bad b {color:var(--pv-alert)!important}
+      &.ver>div {flex-direction:column;align-items:flex-start}
+    }
+    & .kpl-h {font-size:16px;font-weight:710;line-height:1.35}
+    & .kpl-h small, & .kpl-ver :is(.vh small,.hd2 label), & .kpl-tg header small {font-size:14px!important;font-weight:550}
+    & .kpl-diff .reset, & .kpl-bar .chips small {font-size:14px!important}
+    & .kpl-ver :is(.vh,.hd2,.kpl-h) {min-width:0;overflow-wrap:anywhere}
+    & .kpl-ver .vh>div {min-width:0}
+    & .ln-move-summary {
+      & .ln-move-table {max-height:clamp(290px,calc(100dvh - 336px),620px)}
+      & .kpl-diff .ln-move-table {max-height:clamp(200px,calc(100dvh - 426px),555px)}
+      & .kpl-diff {align-content:start;background:var(--desk-paper)!important;border:1px solid var(--desk-line)}
+      & .kpl-diff .hd {padding:2px 0}
+      & .kpl-diff .kpl-h {margin:0}
+      & .kpl-pairs :is(td,th) {padding:5px 4px!important}
+      & .kpl-pairs td b {white-space:normal;overflow-wrap:anywhere}
+    }
+    & .kpl-csum th:nth-child(3), & .kpl-dtbl th:nth-child(4), & .kpl-vt th:nth-child(5) {
+      background:var(--desk-active)!important;color:var(--desk-accent)!important;
+    }
+    & .kpl-csum th:is(:nth-child(6),:nth-child(7)), & .kpl-dtbl th:nth-child(3), & .kpl-vt th:nth-child(4) {
+      background:var(--desk-tint)!important;color:var(--desk-link)!important;
+    }
+    & .kpl-pairs .lnk {padding:3px 7px;border:0;border-radius:5px;white-space:nowrap}
+    & .kpl-pairs :is(.st,.kd,.lv) {border-radius:5px}
+    & .kpl-pairs .path {white-space:normal}
+    & .kpl-pairs .path span {white-space:nowrap;font-size:14px}
+    & .kpl-students {
+      gap:9px;
+      & article {gap:6px;padding:10px 12px;border:1px solid var(--desk-line);border-radius:9px}
+      & article.t-bad {border-color:var(--pv-alert)}
+      & article header b {font-size:17px;font-weight:720}
+      & :is(header small,header .to,.st,.go,.lv,li small,li em) {font-size:14px!important;font-weight:620}
+      & li {flex-wrap:wrap;font-size:15px;font-weight:600}
+      & .st, & .lv {border-radius:5px}
+    }
+    & .kpl-bar :is(.chips,.seg) button {
+      font-size:14px!important;font-weight:620;
+      &.on {color:var(--desk-on)!important;background:var(--desk-accent)!important}
+    }
+
+    /* 선택과목. 과목색은 원래 범례대로 남기고 이름과 변경 상태를 또렷하게 표시한다. */
+    & .kps {
+      & .kps-sum :is(.src,small), & .kps-tools label>span {font-size:14px!important;font-weight:580}
+      & .kps-tools :is(.tg,.tg b), & .kps-fold summary b {font-size:14px!important}
+      & .kps-sum>b {font-size:17px}
+      & .kps-scroll {border:0;border-radius:9px}
+      & .kps-grid {
+        & thead tr.h1 th {height:36px}
+        & th.s1 {background:var(--desk-tint)!important;color:var(--desk-link)!important}
+        & th.s2 {background:var(--desk-active)!important;color:var(--desk-accent)!important}
+        & td.g {padding:4px 3px!important}
+        & td.nm {color:var(--desk-ink)}
+        & .sn {padding:3px 4px 3px 6px;font-size:14px!important;font-weight:630;letter-spacing:0;border-radius:5px}
+        & .sn:not(.hit,.new) {background:color-mix(in srgb,var(--c) 8%,var(--desk-paper))!important;box-shadow:inset 3px 0 var(--c)}
+        & tr.brk td {border-top:1px solid var(--desk-muted)!important}
+        & .cls {color:var(--desk-accent)!important;background:var(--desk-active)!important}
+      }
+    }
+
+    /* 시간표 검증. 긴 과목명은 그룹 안에서 줄바꿈해 수강 인원과 함께 보인다. */
+    & .kpl-ttv {
+      & .note {padding:9px 12px;border-radius:9px}
+      & .note b {font-size:16px}
+      & .note small, & .kpl-nil, & ul.bad, & ul.bad small {font-size:14px!important;font-weight:550}
+      & ul.bad li {overflow-wrap:anywhere;line-height:1.55}
+      & ul.bad b {font-size:15px!important}
+      & ul.bad em {font-size:14px!important}
+      & .ctiles {grid-template-columns:repeat(auto-fit,minmax(88px,1fr))!important;gap:5px!important}
+      & .ctiles button {
+        min-width:0;grid-template-columns:minmax(0,1fr);padding:7px 3px!important;gap:5px!important;
+      }
+      & .ctiles .sems {width:100%;justify-content:space-evenly}
+      & .ctiles .sems i {padding-inline:2px}
+      & .ctiles button.on {background:var(--desk-tint)!important;box-shadow:inset 0 0 0 1px var(--desk-link)!important;border-color:var(--desk-link)!important}
+      & .ctiles .top, & .ctiles .sems {flex-wrap:wrap;gap:4px}
+      & .ctiles .top b {font-size:16px!important;font-weight:700}
+      & .ctiles .st {border-radius:5px;padding-inline:4px}
+      & .card {padding:12px 14px!important;gap:10px!important}
+      & .card header :is(span,em,.go), & .sem .obn {font-size:14px!important}
+      & .sem .gl {background:var(--desk-tint)!important;color:var(--desk-link)!important;text-align:center}
+      & .sem .g.ob .gl {background:var(--desk-active)!important;color:var(--desk-accent)!important}
+      & .sem .grid {border-color:var(--desk-line)!important}
+      & .sem .sub {padding:5px 7px!important;align-items:center;font-weight:590}
+      & .sem .sub span {white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+      & .sem .sub i {color:var(--desk-link)!important;font-size:15px!important}
+    }
+
+    /* 분리희망 입력. 명단과 선택된 학생의 위치를 일관되게 보여 준다. */
+    & .kcs {
+      & .kcs-head {padding:9px 12px;border-radius:9px;gap:9px}
+      & .kcs-split {gap:10px;grid-template-columns:clamp(258px,22vw,310px) minmax(0,1fr)}
+      & .kcs-list {gap:0;padding:6px;border-radius:10px;max-height:clamp(325px,calc(100dvh - 324px),710px)}
+      & .kcs-list-find {top:-6px;margin:-6px -6px 0;padding:7px}
+      & .kcs-list>button {
+        grid-template-columns:26px minmax(0,1fr) auto;gap:5px;padding:4px 6px;
+        min-height:40px;border:0;border-bottom:1px solid var(--pv-hair);border-radius:0;
+      }
+      & .kcs-marks {max-width:110px;flex-wrap:wrap;justify-content:flex-end}
+      & .kcs-marks .kcs-badge {padding-inline:6px}
+      & .kcs-list>button.is-on {background:var(--desk-active)!important;box-shadow:inset 3px 0 var(--desk-accent)!important;color:var(--desk-accent)!important}
+      & .kcs-list .nm {font-size:16px;font-weight:680;white-space:normal;overflow-wrap:anywhere}
+      & .kcs-pane {gap:12px;padding:14px;border-radius:10px;min-width:0}
+      & .kcs-pane-hd {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+      & .kcs-pane-hd>b {font-size:19px}
+      & .kcs-pane-hd .meta em, & .kcs-tabs button b, & .kcs-tabs button span {font-size:14px!important}
+      & .kcs-tabs button {min-height:38px}
+      & .kcs-tabs button.is-on {color:var(--desk-on)!important;background:var(--desk-accent)!important}
+      & .kcs-tabs button.is-on span {background:var(--desk-paper)!important;color:var(--desk-accent)!important}
+      & .kcs-row {gap:8px;padding:9px;border-radius:8px}
+      & .kcs-head .t small, & .kcs-row .i, & .kcs-level button, & .kcs-scale :is(span,small,b) {font-size:14px!important}
+      & .kcs-kpi b {font-size:23px}
+      & .kcs-card h4 {font-size:16px}
+      & .kcs-table.narrow td {padding-inline:4px!important}
+    }
+
+    & .kpl-enroll {
+      padding:15px;gap:14px;border-radius:10px;border-color:var(--desk-line);
+      & .kpl-enroll-lead {font-size:15px;font-weight:580;line-height:1.5;color:var(--desk-ink)}
+      & .kpl-enroll-form label>span {font-size:14px;font-weight:660}
+      & .kpl-enroll-form :is(input,select,.hits button) {font-size:15px!important;font-weight:570}
+      & .kpl-enroll-form .hits small {font-size:14px}
+      & .kpl-enroll-tw {border:0}
+      & .kpl-empty {color:var(--desk-muted);font-size:15px;font-weight:560;background:var(--desk-soft);border-radius:8px}
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .kdr-page .kpl:not([data-roster]) {
+    --pv-alert:#ffaca9;
+    --pv-rose:#ffaad5;
+    --pv-move:#d8c4ff;
+  }
+}

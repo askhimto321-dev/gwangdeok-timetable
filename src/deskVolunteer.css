@@ -1,3 +1,31 @@
+/* PC에서 업무는 페이지 제목 옆에, 대조 항목은 표 바로 위에 배치한다. */
+.vp-task-slot:empty {display:none}
+@media print {.vp-task-slot {display:none}}
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .krw[data-record-tab="volunteer"] .krw-head.is-top {
+    & .krw-quick-menu select {
+      font-family:var(--kd-title-font)!important;font-size:22px!important;font-weight:800!important;
+    }
+    & .vp-task-slot {order:1;min-width:0;margin-left:6px}
+    & .vph-tasks {
+      display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:3px;
+      background:var(--desk-paper);border:1px solid var(--desk-line);border-radius:9px;
+    }
+    & .vph-tasks button {
+      display:inline-flex;align-items:center;gap:7px;min-height:36px;white-space:nowrap;
+      padding:5px 13px;font:750 16px/1.3 var(--kd-title-font)!important;letter-spacing:-.015em;
+      background:transparent!important;border:0!important;border-radius:6px!important;
+      color:var(--desk-ink)!important;cursor:pointer;
+    }
+    & .vph-tasks button[data-mode=practice] {color:var(--vp-violet)!important}
+    & .vph-tasks button:hover {background:var(--desk-soft)!important}
+    & .vph-tasks button[aria-pressed=true] {background:var(--desk-accent)!important;color:var(--desk-on)!important}
+    & .vph-tasks button[data-mode=practice][aria-pressed=true] {background:var(--vp-violet)!important;color:var(--desk-on)!important}
+    & .vph-tasks button:focus-visible {outline:2px solid var(--desk-link);outline-offset:1px}
+    & .vph-tasks button small {font-size:13px;line-height:1.3;border-bottom:1px solid currentColor}
+  }
+}
+
 /* 학생별 대조, 원본 검토와 출력에 동일한 학급과 선택 학생을 사용한다. */
 @media screen and (min-width:1001px) {
   html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab="volunteer"] .kvc[data-desk] {
@@ -17,13 +45,51 @@
     & :is(input,textarea)::placeholder {color:var(--desk-muted)!important;opacity:1}
     & .kvc-search:focus-within {outline:2px solid var(--desk-link);outline-offset:1px}
 
-    /* 첫 줄에서 업무를 전환하고 두 번째 줄에서 대조 범위를 선택한다. */
+    /* 별도 상단 메뉴가 없는 화면에서는 기존 업무 전환 버튼을 남긴다. */
     & .kvc-bar {
       display:grid;grid-template-areas:"task actions" "tabs scope";grid-template-columns:1fr auto;
       gap:5px 12px;padding:0;margin:0;background:none!important;border:0!important;border-radius:0;
       border-bottom:1px solid var(--vd-edge)!important;
     }
     & .kvc-bar > .sp {display:none}
+    & .kvc-bar:not(:has(.vp-entry)) {
+      grid-template-areas:"tabs scope actions";grid-template-columns:minmax(0,1fr) auto auto;
+      align-items:center;gap:6px 10px;padding-block:0 7px;
+      & .vd-scope {padding:0}
+      & .kvc-tabs {padding:0;gap:3px}
+      & .kvc-tabs button[role=tab] {
+        height:37px;min-height:37px;gap:5px;padding:4px 9px!important;
+        font:730 15px/1.3 var(--kd-title-font)!important;letter-spacing:-.01em;
+        color:var(--desk-ink)!important;border-radius:6px!important;white-space:nowrap;
+      }
+      & .kvc-tabs button[role=tab][aria-selected=true] {
+        color:var(--desk-link)!important;background:var(--desk-tint)!important;
+        box-shadow:inset 0 -3px var(--desk-link)!important;
+      }
+      & .kvc-tabs button[role=tab] em {
+        height:21px;min-width:22px;padding-inline:5px;
+        font:700 14px/1 var(--kd-data-font);border-radius:5px;
+        background:var(--desk-paper)!important;color:var(--desk-muted)!important;
+        border:1px solid var(--vd-edge);
+      }
+      & .kvc-tabs button[role=tab] em.t-warn {
+        background:var(--vd-caution)!important;color:var(--desk-warn)!important;border-color:currentColor;
+      }
+      @container volunteer (max-width:1160px) {
+        & .kvc-tabs button[role=tab] {padding-inline:6px!important}
+        & .kvc-acts .kvc-menu>button {gap:4px;padding-inline:7px}
+      }
+      @container volunteer (max-width:1080px) {
+        grid-template-columns:minmax(0,1fr) auto;
+        grid-template-areas:"tabs actions";
+        &:has(.vd-scope) {grid-template-areas:"tabs actions" "scope scope"}
+        & .vd-scope {justify-self:start}
+      }
+      @container volunteer (max-width:850px) {
+        grid-template-areas:"tabs tabs" ". actions";
+        &:has(.vd-scope) {grid-template-areas:"tabs tabs" "scope actions"}
+      }
+    }
     & .vp-entry {
       grid-area:task;justify-content:flex-start;gap:14px;margin:0;
       & h3 {font-size:17px;color:var(--desk-ink);font-weight:700;white-space:nowrap}
@@ -79,7 +145,7 @@
       grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);top:calc(var(--kdr-top,60px) + 8px);
       & :is(.kvc-roster-title,.kvl-box,.kvc-note) {grid-column:1/-1}
       & .kvc-roster-title {justify-content:flex-start;gap:9px;padding:0;min-height:34px}
-      & .kvc-roster-title strong {font-size:17px;color:var(--desk-ink)}
+      & .kvc-roster-title strong {font:760 18px/1.35 var(--kd-title-font)!important;color:var(--desk-ink)}
       & .kvc-roster-title span {font-size:14px;font-weight:500;color:var(--desk-muted)}
       & .kvc-roster-title button {margin-left:auto;border:0!important;color:var(--desk-link)!important;font-size:14px;background:none!important}
       & .kvc-roster-title button:enabled:hover {background:var(--desk-tint)!important}
@@ -96,7 +162,7 @@
       & .kvl-box {border-color:var(--vd-grid)}
       & .kvl-h>* {padding-inline:1px;min-height:36px;font-size:14px;font-weight:700;border-color:var(--vd-grid)!important}
       & .kvl button>span {border-color:var(--vd-grid)!important;font-variant-numeric:tabular-nums}
-      & .kvl button .nm {font-size:15px!important;font-weight:620;padding:4px 2px}
+      & .kvl button .nm {font-size:15px!important;font-weight:670;padding:4px 2px}
       & .kvl button :is(.k-f,.k-n) {font-size:15px;font-weight:680}
       & .kvl button .hr.k-f {color:var(--desk-link)!important}
       & .kvl button .hr.k-n:not(.is-diff) {color:var(--desk-accent)!important}
@@ -110,7 +176,7 @@
     }
     & .kvc-sheet-h {
       min-height:34px;gap:8px;padding:0;border:0;align-items:center;
-      & h3 {font-size:18px;color:var(--desk-ink);font-weight:700}
+      & h3 {font-size:18px;color:var(--desk-ink);font-weight:740}
       & .who, & .tot {padding:0;color:var(--desk-muted)!important;background:none!important;font-size:14px;font-weight:520}
       & .cmp {margin-left:auto;gap:9px}
       & .cmp>span {background:none!important;padding:0 4px;font-size:14px;font-weight:560;white-space:nowrap}
@@ -122,11 +188,11 @@
     }
     & .kvc-sheet>.kvt-wrap {border-color:var(--vd-grid)!important}
     & .kvc-main .kvs-t {
-      & col.c-d {width:114px!important}
-      & col.c-a {width:104px!important}
-      & col.c-h {width:clamp(50px,6.8cqi,72px)!important}
-      & col.c-s {width:clamp(88px,10cqi,102px)!important}
-      & col.c-view {width:62px!important}
+      & col.c-d {width:clamp(94px,11cqi,108px)!important}
+      & col.c-a {width:clamp(90px,11cqi,104px)!important}
+      & col.c-h {width:clamp(47px,6.2cqi,72px)!important}
+      & col.c-s {width:clamp(80px,10cqi,102px)!important}
+      & col.c-view {width:clamp(56px,6.5cqi,62px)!important}
       &>thead>tr>th, &>tbody>tr:not(.kvt-detail)>td {
         height:36px;font-size:14px!important;border:1px solid var(--vd-grid)!important;
         padding:5px 2px!important;line-height:1.45;text-align:center;font-variant-numeric:tabular-nums;
@@ -134,12 +200,12 @@
       &>thead>tr>th {font-weight:710;white-space:nowrap}
       &>thead>tr:first-child>th {font-size:15px!important;background:var(--desk-soft)!important;color:var(--desk-ink)!important}
       &>thead>tr:first-child>th[colspan]+th[colspan],
-      &>thead>tr.sub>th:nth-child(3), &>tbody>tr>td.acc.k-f {border-left:2px solid var(--vd-group)!important}
+      &>thead>tr.sub>th.k-f:nth-last-child(2), &>tbody>tr>td.acc.k-f {border-left:2px solid var(--vd-group)!important}
       &>tbody>tr.kvt-row>td:not(.is-diff) {background:var(--desk-paper)!important}
       &>tbody>tr.kvt-row:is(:hover,:focus-within)>td:not(.is-diff) {background:var(--desk-soft)!important}
       &>tbody>tr.kvt-row>td {height:44px;font-weight:540;vertical-align:middle}
-      &>tbody>tr.kvt-row>td.d, &>tbody>tr.kvt-nv>td.d .nv-v {white-space:pre-line}
-      &>tbody>tr.kvt-row>td.d {font-size:15px!important;line-height:1.35}
+      &>thead>tr.sub>th.kv-date {color:var(--desk-ink)!important;background:var(--desk-soft)!important}
+      &>tbody>tr.kvt-row>td.d {font-size:15px!important;line-height:1.35;font-weight:580;white-space:normal;overflow-wrap:anywhere}
       &>tbody>tr.kvt-row>td.c {padding-inline:9px!important;overflow-wrap:anywhere;font-size:15px!important;font-weight:660;text-align:left!important}
       &>tbody>tr.kvt-row>td.n {font-weight:700;font-size:15px!important}
       &>tbody>tr.kvt-row>td.n.k-f:not(.is-diff) {color:var(--desk-link)!important}
@@ -157,13 +223,13 @@
         & b {padding:1px 6px;color:var(--desk-warn)}
       }
       &>tbody>tr.kvt-row>td.s .kvt-st {font-size:14px;line-height:1.45;padding:3px;gap:1px;border:none;background:none!important}
-      & .kvc-open {font-size:14px;font-weight:680;color:var(--desk-link)!important;padding:0 4px!important;border:none!important;background:transparent!important}
+      & .kvc-open {font-size:14px;font-weight:680;color:var(--desk-link)!important;white-space:nowrap!important;gap:1px;padding:0 2px!important;border:none!important;background:transparent!important}
       & .kvc-open:is(:hover,[data-current=true]) {background:var(--desk-tint)!important}
     }
     & .vd-empty {
       display:grid;justify-items:center;text-align:center;align-content:center;gap:13px;padding:34px 18px;
       min-height:260px;background:var(--desk-soft);color:var(--desk-muted);border-radius:7px;
-      & strong {font-size:17px;color:var(--desk-ink)}
+      & strong {font:760 18px/1.35 var(--kd-title-font)!important;color:var(--desk-ink)}
       & div {display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
       & button {min-height:36px;padding:6px 11px;font-size:14px}
       & div button:first-child {background:var(--desk-accent)!important;color:var(--desk-on)!important;border-color:transparent}
@@ -187,17 +253,25 @@
       & .kvc-bar {grid-template-areas:"task actions" "tabs tabs" "scope scope"}
       & .vd-scope {justify-self:start}
     }
-    @container (max-width: 690px) {
+    /* 날짜 두 칸 때문에 활동명이 좁아지는 경우 학생 목록을 표 위로 옮긴다. */
+    @container volunteer (max-width: 850px) {
+      & .kvc-main {grid-template-columns:minmax(0,1fr)!important}
+      & .kvc-main .kvc-side {position:static}
+      & .kvc-main .kvc-side .kvl {max-height:155px}
+    }
+    @container (max-width: 716px) {
       & .kvc-sheet>.kvt-wrap {display:none}
       & .kvc-compact-ledger {display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
       & .kvc-compact-ledger :is(th,td,small,strong) {font-size:14px}
-      & .kvc-compact-ledger .kv-hour {width:80px}
-      & .kvc-compact-ledger .kv-status {width:118px}
+      & .kvc-compact-ledger col.kv-date {width:clamp(90px,15cqi,96px)}
+      & .kvc-compact-ledger .kv-hour {width:clamp(62px,11cqi,78px)}
+      & .kvc-compact-ledger .kv-status {width:clamp(76px,14cqi,98px)}
       & .kvc-compact-ledger small {display:block;font-weight:500;color:var(--desk-muted)!important;line-height:1.45}
       & .kvc-compact-ledger :is(th,td) {border:1px solid var(--vd-grid)!important;text-align:center;padding:7px 3px;overflow-wrap:anywhere;vertical-align:middle}
       & .kvc-compact-ledger th {font-weight:700}
       & .kvc-compact-ledger td {font-size:15px;font-weight:660;font-variant-numeric:tabular-nums}
-      & .kvc-compact-ledger td:first-child {text-align:left!important;padding-inline:12px;line-height:1.45}
+      & .kvc-compact-ledger td.d {font-size:14px!important;font-weight:580;text-align:center!important}
+      & .kvc-compact-ledger td.kv-activity {text-align:left!important;padding-inline:12px;line-height:1.45}
       & .kvc-compact-ledger td.k-f {color:var(--desk-link)!important}
       & .kvc-compact-ledger td.k-n {color:var(--desk-accent)!important}
       & .kvc-compact-ledger strong[data-issue=false] {display:inline-block;margin:0 6px 0 0;vertical-align:middle}

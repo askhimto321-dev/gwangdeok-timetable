@@ -3,7 +3,7 @@ import LoadState from "./LoadState.jsx";
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import { isNewUi } from "./uiMode.js";
 import "./volunteerNavigation.css";
-import { neisDot, shortPeriod, volunteerPeriod } from "./volunteerPeriod.js";
+import { ledgerDates, neisDot, shortPeriod, volunteerPeriod } from "./volunteerPeriod.js";
 import { VolunteerConflict, checkNeisClasses, mergeVolunteerForm, sameVolunteerData, setVolunteerReviewed } from "./volunteerEdits.js";
 import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
@@ -380,6 +380,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const pickedLedger = picked ? ledger.find(s => s.key === picked.key) : null;
   const pickedCmp = picked && compared ? compared.find(s => s.key === picked.key) : null;
   const two = !!pickedCmp && !pickedCmp.noNeis;
+  const headerRows = desk || two ? 2 : 1;
   const pickedRoster = picked ? rosterName(picked.grade, picked.cls, picked.no) : "";
   const nameOff = f => !!(f && pickedRoster && f.name && !f.checked && !sameName(f.name, pickedRoster));
   const offLines = (pickedLedger?.items || []).filter(nameOff); // 나이스가 있는 반: 시간·누계를 확인서 / 나이스 칸으로 나눠요
@@ -388,6 +389,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const hasArea = !modern || (compared || ledger).some(s =>
     String(s.grade) === grade && String(s.cls) === cls &&
     (s.lines ? s.lines.some(l => l.form?.area || l.neis?.area || l.issues.includes("area")) : s.items.some(i => i.area)));
+  const ledgerColumns = (two ? 8 : 6) + Number(modern) + Number(hasArea);
   const classProblems = compared ? classStudents.filter(s => s.problems > 0).length : null;
   const lineItems = pickedCmp?.lines || (pickedLedger?.items || []).map(form => ({ form, issues:[] }));
   const lineKey = l => l.form ? l.form.formId+"-"+l.form.rowIndex : "neis-"+lineItems.indexOf(l);
@@ -996,13 +998,26 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
             </section> : <>
             {desk && !lineItems.length && emptyLedger}
             {(!desk || lineItems.length > 0) && <>
-            {modern && <CompactLedger lines={lineItems} selected={selectedLine} compared={two} onOpen={openActivity}/>}
+            {modern && <CompactLedger desk={desk} lines={lineItems} selected={selectedLine} compared={two} onOpen={openActivity}/>}
             <div className="kvt-wrap"><table className={`kvt kvs-t${two ? " is-two" : ""}`}>
-              <colgroup><col className="c-d" />{!desk && <col className="c-d" />}{hasArea && <col className="c-a" />}<col />{two ? <><col className="c-h" /><col className="c-h" /><col className="c-h" /><col className="c-h" /></> : <><col className="c-h" /><col className="c-h" /></>}<col className="c-s" />{modern && <col className="c-view"/>}</colgroup>
-              {two ? <thead>
-                <tr><th rowSpan={2}>{desk ? "활동 기간" : "시작일자"}</th>{!desk && <th rowSpan={2}>종료일자</th>}{hasArea && <th rowSpan={2}>영역구분</th>}<th rowSpan={2}>봉사활동 내용</th><th colSpan={2}>시간</th><th colSpan={2}>누계</th><th rowSpan={2}>점검</th>{modern && <th rowSpan={2}>상세</th>}</tr>
-                <tr className="sub"><th className="k-f">확인서</th><th className="k-n">나이스</th><th className="k-f">확인서</th><th className="k-n">나이스</th></tr>
-              </thead> : <thead><tr><th>{desk ? "활동 기간" : "시작일자"}</th>{!desk && <th>종료일자</th>}{hasArea && <th>영역구분</th>}<th>봉사활동 내용</th><th>시간</th><th>누계</th><th>점검</th>{modern && <th>상세</th>}</tr></thead>}
+              <colgroup><col className="c-d" /><col className="c-d" /></colgroup>
+              <colgroup>{hasArea && <col className="c-a" />}<col /></colgroup>
+              <colgroup><col className="c-h" />{two && <col className="c-h" />}</colgroup>
+              <colgroup><col className="c-h" />{two && <col className="c-h" />}</colgroup>
+              <colgroup><col className="c-s" />{modern && <col className="c-view"/>}</colgroup>
+              <thead>
+                <tr>
+                  {desk ? <th scope="colgroup" colSpan={2}>활동 기간</th> : <><th rowSpan={headerRows}>시작일자</th><th rowSpan={headerRows}>종료일자</th></>}
+                  {hasArea && <th rowSpan={headerRows}>영역구분</th>}<th rowSpan={headerRows}>봉사활동 내용</th>
+                  {two ? <><th scope="colgroup" colSpan={2}>시간</th><th scope="colgroup" colSpan={2}>누계</th></> :
+                    <><th rowSpan={headerRows}>시간</th><th rowSpan={headerRows}>누계</th></>}
+                  <th rowSpan={headerRows}>점검</th>{modern && <th rowSpan={headerRows}>상세</th>}
+                </tr>
+                {headerRows === 2 && <tr className="sub">
+                  {desk && <DateHeaders/>}
+                  {two && <><th className="k-f">확인서</th><th className="k-n">나이스</th><th className="k-f">확인서</th><th className="k-n">나이스</th></>}
+                </tr>}
+              </thead>
               <tbody>{lineItems.map((line, i, all) => {
                 const src = line.form || line.neis; const f = line.form; const n = line.neis;
                 const has = k => !!(f && n && line.issues.includes(k));
@@ -1015,8 +1030,6 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
                 const nv = k => { if (!has(k)) return null; const v = k === "start" || k === "end" ? neisDot(n[k]) : n[k]; return v ? <span className="nv-v"><em>나이스</em>{v}</span> : <span className="nv-v is-blank" title="나이스 엑셀의 이 칸이 비어 있어요"><em>나이스</em><b>안 적힘</b></span>; };
-                const periodChanged = has("start") || has("end");
-                const period = row => volunteerPeriod(row.start, row.end, { multiline: true }) || "–";
                 const nvRow = !!n && ["start", "end", "area", "content"].some(has);
                 // 나이스 줄이 있으면 같은 값(다르지 않은 칸)은 두 줄을 하나로 합쳐 보여 줘요
                 const rs = k => nvRow && !has(k) ? 2 : undefined;
@@ -1027,9 +1040,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                 const canOpen = !!f; // 확인한 줄·일치한 줄도 펼쳐서 확인서를 다시 볼 수 있게
                 return <React.Fragment key={i}>
                   <tr className={`kvt-row is-${problem ? tone : line.status === "extra" ? "info" : "plain"}${open ? " is-open" : ""}`}>
-                    {desk ? <td rowSpan={periodChanged ? undefined : RS} className={`d c1${periodChanged ? " is-diff" : ""}`}>{period(src)}</td> : <>
-                    <td rowSpan={rs("start")} className={`d c1${has("start") ? " is-diff" : ""}`}>{neisDot(src.start)}</td>
-                    <td rowSpan={rs("end")} className={`d${has("end") ? " is-diff" : ""}`}>{neisDot(src.end)}</td></>}
+                    <LedgerDateCells line={line} desk={desk} rows={RS}/>
                     {hasArea && <td rowSpan={rs("area")} className={`a${has("area") ? " is-diff" : ""}`}>{src.area || "–"}</td>}
                     <td rowSpan={rs("content")} className={`c${has("content") ? " is-diff" : ""}`}>{src.content || <span className="mu">활동명을 읽지 못했어요</span>}</td>
                     {two ? <>
@@ -1046,10 +1057,10 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                       : compared && line.status === "ok" ? (canOpen ? <button type="button" data-kdn-bare className="kvt-ok" aria-expanded={open} onClick={toggle} aria-label="일치 · 확인서 사진 보기" title="일치 · 누르면 확인서 사진"><Check size={16} strokeWidth={2.8} /></button> : <Check size={16} strokeWidth={2.8} className="kvt-okc" aria-label="일치" />)  : f ? <button type="button" data-kdn-bare className={`kvt-st ${f.checked ? "t-ok" : "t-mute"} is-btn`} aria-expanded={open} onClick={toggle} title="확인서 펼쳐 보기">{f.checked ? <><Check size={12} strokeWidth={2.8} /> 맞음 확인</> : "보기"}<ChevronRight size={14} aria-hidden="true" /></button>: null}</td>
                     {modern && <td rowSpan={RS}><button type="button" className="kvc-open" data-kdn-bare data-current={line === selectedLine} onClick={() => openActivity(line)} aria-label={`${i+1}번째 활동 대조 · ${src.content || "활동명 없음"}`}>대조<ChevronRight size={13}/></button></td>}
                   </tr>
-                  {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}>{desk ? periodChanged && <td className="d c1"><span className="nv-v"><em>나이스</em>{period(n)}</span></td> : <>{has("start") && <td className="d c1">{nv("start")}</td>}{has("end") && <td className="d">{nv("end")}</td>}</>}{has("area") && <td className="a">{nv("area")}</td>}{has("content") && <td className="c">{nv("content")}</td>}</tr>}
-                  {open && <tr className="kvt-detail"><td colSpan={(two ? 8 : 6) + Number(modern) + Number(hasArea) - Number(desk)}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? { pdfKey: fm.pdfKey || (doc.pdfs || []).find(p => p.name === fm.file)?.key || "", page: fm.page, file: fm.file } : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
+                  {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}>{has("start") && <td className="d c1">{nv("start")}</td>}{has("end") && <td className="d">{nv("end")}</td>}{has("area") && <td className="a">{nv("area")}</td>}{has("content") && <td className="c">{nv("content")}</td>}</tr>}
+                  {open && <tr className="kvt-detail"><td colSpan={ledgerColumns}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? { pdfKey: fm.pdfKey || (doc.pdfs || []).find(p => p.name === fm.file)?.key || "", page: fm.page, file: fm.file } : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
-                {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={(two ? 8 : 6) + Number(modern) + Number(hasArea) - Number(desk)} className="none">기록이 없어요.</td></tr>}
+                {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={ledgerColumns} className="none">기록이 없어요.</td></tr>}
               </tbody>
             </table></div>
             </>}
@@ -1586,13 +1597,29 @@ function FailedPages({ failed, canEdit, onAddBlank }) {
 // 명단 줄 사진 안 칸 위치(확인서 양식 칸 너비 비율): 순서·학년·반·번호·성명·인정시간
 // 연번 칸을 뺀 사진 기준 칸 위치(학년·반·번호 / 이름 / 시간)
 const CELL_AT = { id: [0, 0.514], name: [0.514, 0.806], hours: [0.806, 1] };
+function DateHeaders() {
+  return <><th scope="col" className="kv-date">시작일</th><th scope="col" className="kv-date">종료일</th></>;
+}
+
+function LedgerDateCells({ line, desk, rows }) {
+  const src = line.form || line.neis;
+  const changed = key => !!(line.form && line.neis && line.issues.includes(key));
+  // 날짜가 다르면 해당 칸만 나이스 원본과 위아래로 대조할 수 있게 분리한다.
+  const dates = ledgerDates(src.start, src.end, { split: !desk || changed("start") || changed("end") });
+  if (dates.length === 1) return <td className="d c1" colSpan={2} rowSpan={rows}>{dates[0]}</td>;
+  return <>
+    <td rowSpan={changed("start") ? undefined : rows} className={`d c1${changed("start") ? " is-diff" : ""}`}>{dates[0]}</td>
+    <td rowSpan={changed("end") ? undefined : rows} className={`d${changed("end") ? " is-diff" : ""}`}>{dates[1]}</td>
+  </>;
+}
+
 // 좁은 열에서는 활동별로 확인서와 나이스의 시간·누계를 나란히 놓는다.
-function CompactLedger({lines, selected, compared, onOpen}) {
+function CompactLedger({desk, lines, selected, compared, onOpen}) {
   let formSum = 0, neisSum = 0;
   if (!lines.length) return <p className="kvc-compact-ledger kvc-note">기록이 없습니다.</p>;
   return <table className="kvc-compact-ledger">
-    <colgroup><col/><col className="kv-hour"/>{compared && <col className="kv-hour"/>}<col className="kv-status"/></colgroup>
-    <thead><tr><th>봉사활동</th><th className="k-f">확인서<small>시간 (누계)</small></th>
+    <colgroup>{desk && <col className="kv-date" span={2}/>}<col/><col className="kv-hour"/>{compared && <col className="kv-hour"/>}<col className="kv-status"/></colgroup>
+    <thead><tr>{desk && <DateHeaders/>}<th>봉사활동</th><th className="k-f">확인서<small>시간 (누계)</small></th>
       {compared && <th className="k-n">나이스<small>시간 (누계)</small></th>}<th>점검</th></tr></thead>
     <tbody>{lines.map((line,i) => {
       const f = line.form, n = line.neis, src = f || n;
@@ -1601,7 +1628,9 @@ function CompactLedger({lines, selected, compared, onOpen}) {
       const status = line.issues.map(k => ISSUE_LABEL[k]).join(" · ") ||
         (f?.flags?.length ? "인식 확인" : compared ? "일치" : "나이스 없음");
       return <tr key={i}>
-        <td>{src.content || "활동명 없음"}<small title={volunteerPeriod(src.start, src.end)}>{[shortPeriod(src.start, src.end), src.area].filter(Boolean).join(" · ")}</small></td>
+        {desk && <LedgerDateCells line={line} desk/>}
+        <td className="kv-activity">{src.content || "활동명 없음"}{desk ? src.area && <small>{src.area}</small> :
+          <small title={volunteerPeriod(src.start, src.end)}>{[shortPeriod(src.start, src.end), src.area].filter(Boolean).join(" · ")}</small>}</td>
         <td className="k-f">{f ? <>{f.hours}<small>({formSum})</small></> : "–"}</td>
         {compared && <td className={line.issues.includes("hours") ? "is-diff" : "k-n"}>{n ? <>{n.hours}<small>({neisSum})</small></> : "–"}</td>}
         <td><strong data-issue={!!(line.issues.length || f?.flags?.length)}>{status}</strong>

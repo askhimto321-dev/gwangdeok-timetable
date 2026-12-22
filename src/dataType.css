@@ -1,0 +1,107 @@
+/* 표와 같은 역할을 하는 명단·점수판도 포함한다. 문장 편집기와 출력 문서는 그대로 둔다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] {
+    --kd-data-font:"KD Figures",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    --kd-title-font:"KD Figures",SUITE,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    --kdn-num-font:var(--kd-data-font);
+    &[data-kd-face="round"] {
+      --kd-data-font:"KD Figures",NanumSquareRound,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    }
+    & body :is(.kdn-app,.krw.krw-modal) :is(
+      table, [role="table"], [role="grid"], [role="treegrid"],
+      .tg-summary, .tg-detail-metrics, .tg-detail-summary, .tg-detail-identity, .tg-forecast-stats,
+      .kdn-gr-split, .kdn-gr-cls-chart, .kdn-gr-plot, .kdn-gr-gcells, .tg-issues, .kdg-gtabs,
+      .kdn-rc-cuts, .kdn-cutstrip-row, .kdn-sim-table, .kdn-gi-hero, .kdn-gi-sub, .kdn-gs-roster,
+      .kdn-cc-row, .kdn-tcmp-row, .ln-major-cuts, .ln-case-distribution, .ln-compare, .kdn-ch-kpis, .kdn-ch-tiles,
+      .mk-board, .mk-bars, .mk-minibar, .mk-kv, .cg-sum, .kdrp-table, .kdn-ttb-grid, .ln-roster-grid,
+      .kpa-list, .kpa-tw2-list, .minimum-metric-grid, .minimum-rule-grid, .kap-reco,
+      .krw-list, .krw-progress, .krw-evgrid, .krw-byte, .kvc-rows, .vpf-people,
+      .ho-items, .kho-list, .ho-progress, .staff-list, .staff-matrix, .ls-row, .kdp-grid,
+      .kvl-box, .kd-decision-numbers, .kdn-pv-list, .kdp-stats, .kdp-list, .kdn-lk-side,
+      .ln-academic-month, .kdrp-plot, .kdrp-observation, .kdn-sim-side, .kdx-kpi, .kdn-conn-bar,
+      .kdn-conn-crit, .kdn-gband, .term-plot, .kdn-csb-flow, .kdn-case-a-side, .krw-area-meta, .krw-identity
+    ):not(.school-output *, .print-only, .print-only *, .print-preview *, .kd-print-only *, .kap-pv-back *, .kap-pv-pages *) {
+      font-family:var(--kd-data-font)!important;
+      font-variant-numeric:lining-nums tabular-nums;
+      /* 내부 버튼·강조값이 따로 지정하는 본문 글꼴보다 수치 글꼴을 먼저 쓴다. */
+      & :is(th,td,button,span,b,strong,em,i,small,div,a,label,time,dt,dd,li,input,output,text,tspan):not(.mono,code *,pre *,kbd *,[contenteditable=true] *) {
+        font-family:var(--kd-data-font)!important;
+      }
+    }
+  }
+}
+
+/* 화면 단위로 글자 크기를 재지정하는 작은 보조 항목. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app {
+    & :is(.ln-day-label,.ln-day-label small,.ln-dock-check em,.cg-subhint,
+      .susi-beta-detail-search label>span,.susi-beta-view-actions small,.kdn-ch-kpis small,.kdn-ch-tiles small) {
+      font-size:14px!important;
+    }
+    & :is(.krw-list .krw-status,.krw-area-meta) .krw-evdot,
+    & .ln-compare span>b+small, & .susi-beta-detail-search label:last-child span {font-size:14px!important}
+    & :is(.term-rule span,.kdrp-gridline span,.kdrp-observation small,
+      .kdn-sim-group small,.kdn-sim-save small,.kdn-sim-presets small,.kdx-kpi small,
+      .kdn-conn-crit small,.kdn-conn-field small,.kdn-conn-total small,.kdn-gband-legend small,
+      .kdn-gband-row small,.kdn-uni-toolbar small,.kdn-case-a-brand small,.kdn-case-a-cond small,
+      .kdn-csb-cell small,.kdn-csb-res small,.kdn-csb-pick small,.kdn-cbar-chips small,
+      .kdn-csb-seg em,.ln-case-distribution :is(small,aside em),.kd-action-row small,
+      .lnz-tabs button>span,.ln-scene-tools>span,.hero .tx .chip) {font-size:13.5px!important}
+    & :is(.ln-day-label,.ln-dock-check em,.cg-subhint) {font-family:var(--kd-data-font)!important}
+  }
+}
+
+/* 넓은 표의 본문과 주요 숫자는 한 단계 키우고, 좁은 화면·보조 표기는 기존 하한을 유지한다. */
+@media screen and (min-width:1200px) {
+  html:root[data-kd-ui] body .kdn-app :is(
+    .kdrp-table,.kd-work-table,.ln-navi-list,.ln-cuts-table,.kdx-table,.kdn-case-table,.co-table,
+    .cg-table,.ls-table,.krw-table,.kpl-grid,.kpl-pairs,.ovt,.kps-grid,.gdt-table,.kcf-t,
+    .ln-students,.kpa-book,.stu-paper,.kpa-ledger,.kvt,.subject-roster-table,.kvc-rows
+  ) {
+    & tbody td:not(.tot) {font-size:15px}
+    & tbody td:is(.n,.num,.nums,.mono) {font-size:15px!important}
+  }
+}
+
+/* 제목은 SUITE의 넓은 글자꼴로, 수치와 단계 번호는 본문 표와 같은 숫자로 표시한다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app {
+    & :is(.teacher-grade-module-tabs button, .tg-subj-cur>b, .so-heading strong, .so-cols:not(button),
+      .tg-detail-metrics dt, .mk-title>b, .mk-card h4, .mk-board h4, .minimum-work-title,
+      .kpa-booktop h3, .kap-current, .krw-dl .tt h2, .krw-dl>.tt>b, .krw-area-meta>b,
+      .kpl-head .t>b, .kpl-list-count>b, .gdx-head .t>b, .kdp-head .t>b, .kho-top h1,
+      .ho-title h2, .kdn-notice-hero h1, .ln-teacher-week h1, .ln-class-head h1, .ln-roster h1,
+      .co-toolbar h3, .susi-beta-hero h2, .ac-heading h2, .cg-hero h3, .v7-between h3,
+      .staff-head strong, .ln-dialog h2, .lnz-head h1, .lnz-calhead h3, .hero>.tx>h3) {
+      font-family:var(--kd-title-font)!important;
+      font-weight:810;
+      letter-spacing:-.018em;
+    }
+    & :is([role=tab], .kdn-rs-looks button, .mk-tabs button, .mk-rounds button,
+      .kpa-steps button, .kpa-wz-steps button, .ho-sections button, .lnz-tabs button, .kpl-class-more,
+      .kdn-rc-tabs button, .krw-area-tabs button, .kdn-mock .mk-seg button, .kdr-item[aria-current]) {
+      font-family:var(--kd-title-font)!important;
+      font-weight:720;
+      &:is([aria-selected=true], [aria-pressed=true], [aria-current]) {font-weight:810}
+      & :is(b,strong,i) {font-family:inherit}
+    }
+    & .account-workspace .account-nav button,
+    & .kdn-case-a-nav button,
+    & .kdn-case-a-nav button span {
+      font-family:var(--kd-title-font)!important;
+      font-weight:730;
+    }
+    & .staff-row .staff-id {font-weight:560!important}
+    & .kdn-gs-roster button b {
+      white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+    }
+    & :is(.kpa-steps, .tg-stage-nav, .kpa-wz-steps) button :is(b,i,span) {
+      font-family:var(--kd-title-font)!important;
+    }
+    & .kpa-steps button {
+      & i {font-weight:700!important;font-size:15px!important}
+      & b {font-size:15px!important;font-weight:760!important}
+      &[aria-current] b {font-weight:850!important}
+    }
+  }
+}

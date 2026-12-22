@@ -24,3 +24,10 @@ export function volunteerPeriod(start, end, { compact = false, multiline = false
 }
 
 export const shortPeriod = (start, end) => volunteerPeriod(start, end, { compact: true });
+
+// 학생별 대조 표. 단일 날짜는 두 칸의 가운데에 한 번만 표시한다.
+export function ledgerDates(start, end, { split = false } = {}) {
+  const from = neisDot(start), to = neisDot(end);
+  if (!split && (!to || from === to)) return [from || "–"];
+  return [from || "–", to || "–"];
+}
