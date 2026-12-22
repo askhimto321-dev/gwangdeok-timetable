@@ -336,16 +336,17 @@ function IssueDot({ text = "", texts = null, ok = [], summary }) {
 // ── 인쇄·엑셀 ──────────────────────────────────────────────────────────────
 const esc = value => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 // 점검용 인쇄: 학생마다 한 줄(표), 확인 칸 · 번호·이름 · 글 · 바이트. 빈 칸은 '미작성' 한 줄, 점검 결과는 걸릴 때만.
-// blocks: [{ group, no, name, sub, parts: [{ label, text, bytes, limit, issues, lines?: [{ tag, text }] }] }]
+// blocks: [{ group, no, name, sub, complete?, parts: [{ label, text, bytes, limit, issues, lines?: [{ tag, text }] }] }]
 // 인쇄: 첫 장은 반 전체 요약표, 이어서 학생마다 한 장(영역별 글 · 바이트 막대 · 점검 내용 · 확인란)
 function printRecords({ title, subtitle, blocks }) {
   const win = window.open("", "_blank");
   if (!win) return false;
   const has = part => !!String(part.text || "").trim();
   const filled = blk => blk.parts.some(has);
+  const complete = blk => blk.complete ?? blk.parts.every(has);
   const sum = {
     total: blocks.length,
-    done: blocks.filter(blk => blk.parts.every(has)).length,
+    done: blocks.filter(complete).length,
     empty: blocks.filter(blk => !filled(blk)).length,
     over: blocks.filter(blk => blk.parts.some(part => part.bytes > part.limit)).length,
     issue: blocks.filter(blk => blk.parts.some(part => part.issues)).length,
@@ -358,7 +359,7 @@ function printRecords({ title, subtitle, blocks }) {
     return String(part.text).trim().split(/\n+/).map(line => `<p>${esc(line)}</p>`).join("");
   };
   const issues = part => part.issues ? `<ul class="iss"><li class="h">기재요령 점검</li>${String(part.issues).replace(/^점검:\s*/, "").split(/,\s+(?=[가-힣 ]+ ')/).map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
-  const statusOf = blk => !filled(blk) ? ["미작성", "s-empty"] : blk.parts.some(p => p.bytes > p.limit) ? ["한도 초과", "s-over"] : blk.parts.some(p => p.issues) ? ["점검 필요", "s-warn"] : blk.parts.every(has) ? ["다 씀", "s-ok"] : ["덜 씀", "s-part"];
+  const statusOf = blk => !filled(blk) ? ["미작성", "s-empty"] : blk.parts.some(p => p.bytes > p.limit) ? ["한도 초과", "s-over"] : blk.parts.some(p => p.issues) ? ["점검 필요", "s-warn"] : complete(blk) ? ["다 씀", "s-ok"] : ["덜 씀", "s-part"];
   const many = blocks.length > 1;
   const labels = Array.from(new Set(blocks.flatMap(blk => blk.parts.map(p => p.label))));
   const summary = many ? `<section class="page cover">
@@ -367,7 +368,7 @@ function printRecords({ title, subtitle, blocks }) {
     <table class="ov"><thead><tr><th class="c">확인</th><th>학생</th>${labels.map(l => `<th class="c">${esc(l)}</th>`).join("")}<th class="c">상태</th><th class="c">쪽</th></tr></thead><tbody>
     ${blocks.map((blk, n) => { const [st, cls] = statusOf(blk); return `<tr><td class="c"><span class="box"></span></td><td><b>${esc(blk.no)}</b> ${esc(blk.name)}${blk.group && labels.length === 1 ? `<small> ${esc(blk.group)}</small>` : ""}</td>${labels.map(l => { const part = blk.parts.find(p => p.label === l); if (!part) return `<td class="c">-</td>`; return `<td class="c ${!has(part) ? "dim" : part.bytes > part.limit ? "bad" : part.issues ? "warn" : ""}">${has(part) ? `${part.bytes.toLocaleString()}${part.issues ? " ⚠" : ""}` : "·"}</td>`; }).join("")}<td class="c"><span class="st ${cls}">${st}</span></td><td class="c">${n + 2}</td></tr>`; }).join("")}
     </tbody></table>
-    <p class="legend">숫자는 나이스 바이트예요. 빨강 = 한도 초과, 주황 ⚠ = 기재요령 점검 필요, · = 미작성. 다음 쪽부터 학생마다 한 장씩이에요.</p>
+    <p class="legend">다 씀은 모든 활동·영역에 내용이 있는 학생 수입니다. 한도 초과와 기재요령 점검 필요는 별도로 셉니다. 숫자는 나이스 바이트입니다.</p>
   </section>` : "";
   const pages = blocks.map((blk, n) => { const [st, cls] = statusOf(blk); return `<section class="page">
     <header class="top sm"><span>${esc(title)}${blk.group ? ` · ${esc(blk.group)}` : ""}</span><span>${many ? `${n + 1} / ${blocks.length}` : esc(printedAt)}</span></header>
@@ -1117,7 +1118,34 @@ function PasteModal({ students, title, onApply, onClose }) {
 }
 
 // 거름: 전체 · 덜 쓴 학생 · 한도 초과 · 점검 필요 (건수가 0인 거름은 흐리게)
-function Progress({ done, total, filter, setFilter, counts = {}, homeroom = false }) {
+function CompletionGuide({ homeroom, done, total, rows, onClose }) {
+  const dialog = useRef(null);
+  const heading = React.useId();
+  useEffect(() => {
+    const box = dialog.current;
+    box.showModal();
+    return () => box.close();
+  }, []);
+  const unit = homeroom ? "영역" : "활동";
+  return <dialog ref={dialog} className="krw-completion-guide" aria-labelledby={heading} onCancel={onClose}
+    onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div>
+      <header>
+        <h3 id={heading}>작성 완료 기준</h3>
+        <button type="button" data-kdn-bare aria-label="작성 완료 기준 닫기" onClick={onClose}><X size={18} /></button>
+      </header>
+      <p>이 반 {total}명 중 {unit} {rows.length}개를 모두 채운 학생은 <b>{done}명</b>입니다.</p>
+      <ul aria-label={`${unit}별 입력 인원`}>{rows.map(row => <li key={row.id}>
+        <span>{row.label}</span><strong>{row.count} / {total}명</strong>
+      </li>)}</ul>
+      <p>각 칸에 공백을 제외하고 한 글자 이상 있으면 입력한 것으로 셉니다.{!homeroom && " 접어 둔 활동은 포함하고, 활동 관리에서 숨긴 활동은 제외합니다."}</p>
+      <p>검색이나 필터에 관계없이 반 전체를 집계합니다. 저장 전 입력도 반영하며, 분량 한도·기재요령 점검·나이스 제출 여부는 별도로 확인하세요.</p>
+    </div>
+  </dialog>;
+}
+
+function Progress({ done, total, filter, setFilter, counts = {}, homeroom = false, getBreakdown }) {
+  const [guideOpen, setGuideOpen] = useState(false);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const scope = homeroom ? "세 영역" : "모든 활동";
   const emptyLabel = writingDesk ? "미완료" : homeroom ? "미작성" : "덜 쓴 학생";
@@ -1131,13 +1159,17 @@ function Progress({ done, total, filter, setFilter, counts = {}, homeroom = fals
   const progressText = `전체 ${total}명 중 ${done}명이 ${scope} 작성 완료`;
   return <div className="krw-progress">
     {writingDesk ? <span className="krw-completion" title={`${scope}에 내용을 모두 입력한 학생 수`}>
-      <span>작성 완료</span>
+      <button className="krw-completion-help" type="button" data-kdn-bare aria-haspopup="dialog"
+        title="작성 완료 기준과 입력 인원 보기" aria-label="작성 완료 기준 보기" onClick={() => setGuideOpen(true)}>
+        작성 완료<HelpCircle size={14} aria-hidden="true" />
+      </button>
       <span className="krw-completion-count"><b>{done}</b> / {total}명</span>
       <progress aria-label="반 전체 작성 진행률" aria-valuetext={progressText} value={done} max={total || 1} />
     </span> : <>
       <span title="모든 영역 또는 활동에 내용을 입력한 학생 수">작성 <b>{done}</b> / {total}명</span>
       <i><em style={{ width: `${pct}%` }} /></i>
     </>}
+    {guideOpen && <CompletionGuide homeroom={homeroom} total={total} done={done} rows={getBreakdown()} onClose={() => setGuideOpen(false)} />}
     {writingDesk && <select className="krw-filter-picker" aria-label="학생 필터" value={filter} onChange={e => setFilter(e.target.value)}>
       {chips.map(([key, label, n]) => <option key={key} value={key} title={label}>{label} {n}명</option>)}
     </select>}
@@ -2070,7 +2102,9 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   return <div className="krw-body">
     <div className="krw-bar" data-tour="rw-bar">
       {classOptions.length > 1 ? <select className="krw-class-picker" value={cls} onChange={event => { setCls(event.target.value); setFilter("all"); setFind(""); }} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
-      {rec.loaded && students.length > 0 && <Progress homeroom done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
+      {rec.loaded && students.length > 0 && <Progress homeroom
+        getBreakdown={() => HOMEROOM_AREAS.map(id => ({ id, label: RECORD_AREAS[id].label, count: areaCounts[id] }))}
+        done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
       <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>
@@ -2459,7 +2493,10 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
     const actList = (rd.activities || []).filter(act => !act.removed);
     const t = Object.fromEntries(actList.map(act => [act.id, rd.textOf(s.sid, act.id)]));
     const total = mergeActivities(actList, t);
-    return { group: `${b.subject} · ${b.label}`, no: b.kind === "common" ? `${s.number}번` : `${s.class}반 ${s.number}번`, name: s.name, sub: s.sid, parts: [{ label: "과세특", text: total, bytes: neisBytes(total), limit, issues: issueLine(total, parseOk(rd.textOf(s.sid, "ok"))), lines: actList.filter(act => String(t[act.id] || "").trim()).map(act => ({ tag: act.name, text: String(t[act.id]).trim() })) }] };
+    const lines = actList.filter(act => String(t[act.id] || "").trim()).map(act => ({ tag: act.name, text: String(t[act.id]).trim() }));
+    // 총합본에는 빈 활동이 빠지므로 각 반에서 숨기지 않은 활동 수와 대조한다.
+    const complete = actList.length > 0 && lines.length === actList.length;
+    return { group: `${b.subject} · ${b.label}`, no: b.kind === "common" ? `${s.number}번` : `${s.class}반 ${s.number}번`, name: s.name, sub: s.sid, complete, parts: [{ label: "과세특", text: total, bytes: neisBytes(total), limit, issues: issueLine(total, parseOk(rd.textOf(s.sid, "ok"))), lines }] };
   });
   const [busy, setBusy] = useState(false);
   const output = async (scope, kind) => {
@@ -2499,7 +2536,9 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
       <select className="krw-subject-picker" value={bookId} onChange={event => { setBookId(event.target.value); setFilter("all"); setFind(""); }} aria-label="과목·반"
         title={book ? `${book.subject} · ${book.label} (${students.length}명)` : "과목·반 선택"}>{books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.label} ({b.students.length}명)</option>)}</select>
       {book?.kind !== "common" && <small className="krw-tag" title="이동수업 학생은 출석부(수강 목록) 기준이에요">이동수업</small>}
-      {rec.loaded && acts.length > 0 && <Progress done={students.filter(doneOf).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
+      {rec.loaded && acts.length > 0 && <Progress
+        getBreakdown={() => acts.map(({ id, name }, index) => ({ id, label: name || `활동 ${index + 1}`, count: students.filter(s => rec.textOf(s.sid, id).trim()).length }))}
+        done={students.filter(doneOf).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
       <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>

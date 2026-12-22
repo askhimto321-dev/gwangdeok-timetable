@@ -471,8 +471,15 @@
     }
     & .krw-progress .krw-completion {
       display:grid; flex:none; grid-template-columns:auto auto; justify-content:space-between;
-      align-items:baseline; gap:5px 12px; white-space:nowrap; font-size:13px;
+      align-items:baseline; gap:4px; white-space:nowrap; font-size:13px;
       color:var(--rw-dim); font-weight:560; line-height:1.2;
+      & button.krw-completion-help {
+        display:inline-flex;align-items:center;gap:3px;cursor:pointer;
+        font:inherit;font-weight:600;color:inherit;padding:0;min-height:18px;border:0;
+        border-radius:3px;background:none;
+        &:hover {color:var(--rw-accent);text-decoration:underline;text-underline-offset:3px}
+        &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:2px}
+      }
       & .krw-completion-count {color:var(--rw-ink);font-variant-numeric:tabular-nums}
       & .krw-completion-count b {font-size:15px;font-weight:760;color:var(--rw-accent)}
       & progress {
@@ -538,7 +545,7 @@
       }
     }
     @media (max-width:1000px) {
-      & .krw-progress .krw-completion {min-width:114px;gap:4px 8px}
+      & .krw-progress .krw-completion {min-width:114px;gap:4px}
       & .krw-progress .krw-filter-picker {font-size:13px;max-width:112px!important}
       & .krw-progress .krw-filter-picker:has(option:only-child) {display:none!important}
       @media (max-width:440px) {
@@ -599,5 +606,26 @@
   .krw.krw-writing .krw-student-heading .krw-identity small.krw-outside {
     display:inline-block; color:var(--rw-warn); background:var(--rw-alert); border-radius:5px;
     font-weight:650; font-size:13px; padding:2px 5px; white-space:nowrap;
+  }
+}
+
+@media screen {
+  html:root[data-kd-ui] .krw.krw-writing .krw-progress dialog.krw-completion-guide {
+    margin:auto; padding:0; width:min(426px,92vw); max-height:82dvh; white-space:normal;
+    border:1px solid var(--rw-line); border-radius:14px; box-shadow:0 16px 60px #061b3230;
+    background:var(--rw-paper); color:var(--rw-ink); font:500 15px/1.6 var(--kd-data-font,system-ui);
+    word-break:keep-all;overflow-wrap:anywhere;
+    &::backdrop {background:#0a182e58}
+    & > div {display:grid;gap:14px;padding:20px 22px}
+    & header, & li {display:flex;align-items:center;justify-content:space-between;gap:10px}
+    & h3 {font-size:19px;margin:0}
+    & header button {display:grid;place-items:center;min-width:32px;height:32px;color:var(--rw-dim);background:var(--rw-soft);border:0;padding:0;border-radius:7px}
+    & ul {padding:4px 12px;margin:0;list-style:none;background:var(--rw-soft);border-radius:8px}
+    & li {padding:6px 0;font-size:14px}
+    & li+li {border-top:1px solid var(--rw-line)}
+    & strong {flex:none;font-variant-numeric:tabular-nums}
+    & b {color:var(--rw-accent)}
+    & p {margin:0}
+    & ul~p {font-size:14px;color:var(--rw-dim)}
   }
 }

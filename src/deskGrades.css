@@ -244,6 +244,13 @@
           & .acts button {padding-inline:7px!important;white-space:nowrap}
         }
       }
+      /* 학생별 결과와 옆 등급컷에서만 점수·한글을 보기 설정의 한 서체로 통일한다. */
+      & :is(.tg-summary .so-groups,.tg-score-sheet table.teacher-grade-result-table:not(.teacher-grade-minimum-table)) {
+        --kd-data-font:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+        &:is([data-kd-face="round"] *) {
+          --kd-data-font:NanumSquareRound,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+        }
+      }
       & .tg-summary {
         border-radius:8px;
         & .so-count {display:flex;align-items:flex-end;flex-direction:column;gap:7px;font-size:14px;line-height:1.35}
@@ -271,7 +278,7 @@
         & .so-stat dd {font-size:17px}
         & .so-cols {font-size:14px}
         & .so-cols:not(button) {font-weight:740}
-        & button.so-cols :is(span,.so-pct) {font-size:15px}
+        & button.so-cols :is(span,b,.so-pct) {font-size:15px; font-weight:600}
         & .so-bin b {font-size:14px}
         & .so-key strong {font-size:32px!important}
         &.tg-summary[data-folded] .so-key strong {font-size:21px!important}
@@ -283,7 +290,6 @@
         & button.so-cols {
           min-height:32px!important;font-variant-numeric:tabular-nums;
           border-top-color:var(--desk-line)!important;
-          & b {font-size:17px;font-weight:710}
           & i {min-width:23px;line-height:23px;border-radius:5px}
         }
         & .so-groups:not([data-has-diff]) button.so-cols .so-pct {
@@ -358,13 +364,36 @@
             border-inline-color:color-mix(in srgb,var(--desk-line) 68%,var(--desk-paper))!important;
           }
           & td.student-name-cell, & td.performance-score-cell {border-right-color:var(--desk-line)!important}
-          & td :is(.kdn-gbadge,.tg-achievement) {font-size:14px!important;font-weight:670!important}
-          & td.rank-cell small.kgr-tie {font-size:13px!important;font-weight:580}
-          & td.student-id-cell b, & td.class-cell .kgr-cls {font-size:15px!important;font-weight:600!important;color:var(--desk-muted)!important}
-          & td.rank-cell {font-size:16px!important;color:var(--desk-ink)!important;font-weight:650!important}
-          & td.tg-difference {font-size:15px!important;font-weight:610!important}
-          & td.score-cell:not(.is-final):not(.is-w):not(.is-raw)>b {
-            display:inline-block;min-width:4.5ch;text-align:right;
+          --sheet-type:15px;
+          @container grade-sheet (min-width:1050px) {--sheet-type:16px}
+          @container grade-sheet (max-width:720px) {
+            &:not(.is-written) {
+              --sheet-type:14px;
+              & th.student-id-head {width:54px!important}
+            }
+          }
+          & :is(th,td) {font-size:var(--sheet-type)!important; letter-spacing:0; font-variant-numeric:lining-nums tabular-nums}
+          & th {height:37px!important; font-weight:700!important}
+          & td {height:38px!important; font-weight:600!important}
+          & td :is(b,.kgr-cls,.tg-student-link,.kdn-gbadge,.tg-achievement,.tg-score-mix) {
+            font-size:var(--sheet-type)!important; font-weight:600!important; letter-spacing:0;
+          }
+          & td.student-id-cell b {color:var(--desk-muted)!important; white-space:nowrap}
+          & td.rank-cell, & td.score-cell b {color:var(--desk-ink)!important}
+          /* 동석 인원은 석차 아래에 두어 동점이 아닌 행과 숫자 중심을 맞춘다. */
+          & td.rank-cell.is-tied {line-height:1.15!important; padding-block:1px!important}
+          & td.rank-cell small.kgr-tie {
+            display:block!important; margin:0 auto!important; padding:0!important;
+            height:auto; line-height:1.2; font-size:max(13px,.875em)!important; font-weight:600!important;
+            color:var(--desk-warn)!important; background:none!important; white-space:normal; word-break:keep-all;
+          }
+          &.is-written {
+            & thead th[scope=col]:is(.score-head,.rank-head,.grade-head) {
+              color:var(--desk-ink)!important; background:color-mix(in srgb,var(--desk-line) 20%,var(--desk-paper))!important;
+            }
+            & td.score-cell > b {display:inline-block; min-width:4.5ch; text-align:right}
+            & td.tg-difference {text-align:right!important; padding-inline-end:max(3px,calc(6.5cqi - 2.25ch))!important}
+            & td.tg-difference[data-sign="1"] {color:var(--desk-accent)!important}
           }
           @container grade-sheet (max-width:690px) {
             &.is-written {
@@ -372,14 +401,7 @@
               & :is(th,td) {padding-inline:2px!important}
               & .tg-score-unit {display:none}
               & .student-row-edit {min-width:0!important;padding-inline:3px!important}
-              & .rank-cell.is-tied .kgr-tie {display:block;margin-inline:0!important}
             }
-          }
-          & th {height:37px!important;font-size:15px!important;font-weight:780!important}
-          & td {height:38px!important;font-size:15px!important;font-weight:610!important}
-          @container grade-sheet (max-width:780px) {
-            & th {font-size:14px!important}
-            & td.class-cell .kgr-cls {font-size:14px!important}
           }
           @container grade-sheet (max-width:770px) {
             & .tg-score-key {display:flex;justify-content:center;gap:5px;margin-inline:0}
@@ -387,8 +409,6 @@
             & .tg-score-key span+span {border-bottom-color:var(--tg-p)}
             & .tg-score-key span::before {display:none}
           }
-          & td.score-cell b {font-weight:700!important;font-size:17px!important;color:var(--desk-ink)!important}
-          & td.score-cell:not(.is-w,.is-raw) > b {font-size:18px!important}
           & .class-cell {text-align:center!important}
           & .kgr-cls {display:inline!important;white-space:nowrap!important;background:none!important;padding:0!important;min-width:0!important;justify-content:center!important;color:var(--desk-muted)!important}
           & .kgr-cls::before,& .kdn-gbadge i {display:none!important}
@@ -403,10 +423,8 @@
           @container grade-sheet (max-width:674px) {
             & td .kdn-gbadge {padding-inline:1px!important}
             & td .tg-student-link {padding-inline:0!important}
-            & td .tg-student-link b {letter-spacing:-.025em}
           }
-          & .tg-student-link {min-height:31px;border:none!important;box-shadow:none!important;background:transparent!important;font-size:16px!important;text-decoration:none!important;color:var(--desk-link)!important;font-weight:735!important}
-          & .tg-student-link b {font-size:inherit!important;font-weight:inherit!important}
+          & .tg-student-link {min-height:31px;border:none!important;box-shadow:none!important;background:transparent!important;text-decoration:none!important;color:var(--desk-link)!important}
           & .tg-student-link:hover {text-decoration:underline!important}
         }
       }
