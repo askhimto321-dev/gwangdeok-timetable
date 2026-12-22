@@ -134,3 +134,41 @@ export function boardRows(units, tasks, month, query = "", status = "") {
   return rows.sort((a, b) => statusOrder[a.status] - statusOrder[b.status] ||
     (a.next && b.next ? stepOrder(a.next) - stepOrder(b.next) : 0));
 }
+
+// 보기 전환이나 검색은 저장된 단계의 순서와 소속을 바꾸지 않는다.
+export function findSteps(steps, { query = "", pending = false, whoLabel = () => "" } = {}) {
+  const q = searchText(query);
+  return steps.filter(s => (!pending || !doneNow(s)) && (!q ||
+    [s.title, s.detail, s.caution, s.result, s.when, whoLabel(s.who),
+      ...s.links.flatMap(l => [l.label, l.url]), ...s.files.flatMap(f => [f.label, f.fileName])]
+      .some(value => searchText(value).includes(q))
+  )).sort((a, b) => stepOrder(a) - stepOrder(b));
+}
+
+// 공동 업무를 두 번 합산하지 않도록, 담당별 보드에는 따로 한 번만 놓는다.
+// 공동 작성자가 바뀌어 담당 정보가 사라져도 기존 단계를 숨기지 않는다.
+export function stepLanes(steps, people, soloLabel = "", who = "") {
+  const lanes = new Map(people.map(person => [person.id, { ...person, steps: [] }]));
+  const solo = !people.length && soloLabel;
+  for (const step of steps) {
+    const id = step.who;
+    if (!lanes.has(id)) {
+      const label = id === "all" ? "함께" : id ? "담당 확인 필요" : solo || "담당 미정";
+      lanes.set(id, { id, label, steps: [] });
+    }
+    lanes.get(id).steps.push(step);
+  }
+  return [...lanes.values()].filter(lane => !who || lane.steps.length || lane.id === who);
+}
+
+export function stepPeriods(steps) {
+  const periods = new Map();
+  for (const step of steps) {
+    const month = step.month ? step.month + "월" : "시기 미정";
+    const when = String(step.when || "").trim();
+    const key = [month, when].join("/");
+    if (!periods.has(key)) periods.set(key, { key, label: [month, when].filter(Boolean).join(" "), steps: [] });
+    periods.get(key).steps.push(step);
+  }
+  return [...periods.values()];
+}

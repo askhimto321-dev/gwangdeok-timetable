@@ -1,0 +1,119 @@
+/* 인계서가 차지하는 실제 폭을 기준으로 작성 폼과 본문을 나눈다. */
+html:root body .kdn-app .kho.ho-work .ho-document {
+  --doc-rust:#8c4c20;
+  --doc-line:color-mix(in srgb, var(--doc-rust) 20%, var(--paper));
+  --doc-cloud:color-mix(in srgb, var(--doc-rust) 6%, var(--paper));
+  --doc-hint:color-mix(in srgb, #dc8f33 15%, var(--paper));
+  min-width:0;
+  container:ho-doc / inline-size;
+  color:var(--ink);
+  font:inherit;
+  letter-spacing:-.015em;
+  overflow-wrap:anywhere;
+  word-break:keep-all;
+
+  & :is(h2,h3,h4,p) {margin:0}
+  & p {font-size:15px; line-height:1.7; font-weight:475; white-space:pre-wrap}
+  & h3 {font-size:18px; font-weight:730; margin-bottom:11px}
+  & h4 {font-size:16px; font-weight:680; margin:18px 0 5px}
+  & svg {flex-shrink:0}
+  & button[data-kdn-bare] {
+    display:flex; align-items:center; justify-content:flex-start; gap:10px;
+    text-align:left; white-space:normal; color:inherit; font:inherit;
+    padding:0; border:0; border-radius:0; box-shadow:none; background:none;
+  }
+  & button[data-kdn-bare]:hover {background:var(--doc-hint)}
+  & .doc-layout {
+    display:grid; align-items:start; gap:16px; padding:18px; background:var(--doc-cloud);
+    grid-template-columns:minmax(0,1fr); border-radius:12px;
+  }
+  & .doc-layout[data-writing] {grid-template-columns:minmax(285px,34%) minmax(0,1fr)}
+  & :is(.doc-editor,.doc-paper) {
+    width:100%; min-width:0; box-sizing:border-box; border:1px solid var(--doc-line);
+    border-radius:11px; box-shadow:0 4px 15px #35210708; background:var(--paper);
+  }
+  & .doc-editor {display:grid; gap:14px; padding:19px}
+  & .doc-editor-head {display:flex; align-items:center; justify-content:space-between; gap:8px}
+  & .doc-editor-head h3 {margin:0}
+  & .doc-editor-head span {color:var(--quiet); font-size:13px}
+  & .doc-field {display:grid; gap:6px; font-size:14px; font-weight:650; min-width:0}
+  & .doc-field textarea {
+    field-sizing:content; min-height:64px; resize:vertical; overflow:auto; width:100%; min-width:0;
+    border:1px solid var(--line); background:var(--paper); border-radius:7px;
+    color:var(--ink); font:inherit; font-size:15px; font-weight:480; line-height:1.55;
+    padding:9px 11px; text-align:left;
+  }
+  & .doc-field textarea:focus-visible {outline:2px solid var(--doc-rust); outline-offset:2px; box-shadow:none}
+  & .doc-paper {max-width:1120px; margin-inline:auto; padding:22px 34px 32px}
+  & .doc-heading {border-bottom:2px solid var(--ink); padding-bottom:15px}
+  & .doc-edition, & .doc-name {display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; justify-content:space-between}
+  & .doc-edition {font-size:14px; font-weight:680; color:var(--doc-rust)}
+  & .doc-edition .doc-print {
+    border:1px solid var(--doc-line); border-radius:7px; color:var(--doc-rust);
+    padding:6px 11px; gap:6px; font-size:14px; font-weight:620; min-height:33px;
+  }
+  & .doc-name {align-items:baseline; margin-top:4px}
+  & .doc-name h2 {font-size:28px; line-height:1.35; letter-spacing:-.035em; font-weight:760}
+  & .doc-name h2 span {font-weight:460; white-space:nowrap}
+  & .doc-name > strong {color:var(--quiet); font-size:16px; font-weight:510}
+  & .doc-intro {margin-block:18px; font-size:16px}
+  & .doc-roles {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 22px;
+    background:var(--doc-cloud); padding:17px 20px; border-radius:10px;
+  }
+  & .doc-role:only-child {grid-column:1/-1}
+  & .doc-role:nth-child(even) {border-left:1px solid var(--doc-line); padding-left:22px}
+  & .doc-person {display:flex; align-items:center; gap:7px; font-weight:680; font-size:15px}
+  & .doc-badge {
+    display:grid; place-items:center; flex-shrink:0; inline-size:27px; block-size:27px; border-radius:50%;
+    color:var(--blue); background:color-mix(in srgb,var(--blue) 11%,var(--paper)); font-size:13px; font-weight:730;
+  }
+  & .doc-role:nth-child(even) .doc-badge {color:var(--accent); background:var(--selected)}
+  & .doc-role p {margin-top:5px; color:var(--quiet)}
+  & .doc-columns {display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:32px; margin-top:24px}
+  & .doc-columns .doc-month {border-top:1px solid var(--doc-line); width:100%; padding:9px 0; line-height:1.45}
+  & .doc-month b {min-width:57px; flex-shrink:0; color:var(--doc-rust); font-size:14px; font-weight:680}
+  & .doc-month span {flex:1; min-width:0}
+  & .doc-month strong {font-size:15px; font-weight:640}
+  & .doc-month small {display:block; font-size:13px; margin-top:2px; font-weight:510}
+  & .doc-month :is(small,svg), & .doc-muted {color:var(--quiet)}
+  & .doc-caution {display:flex; align-items:flex-start; gap:9px; border-radius:9px; padding:14px; background:var(--doc-hint); color:var(--doc-rust)}
+  & .doc-caution svg {margin-top:3px}
+  & .doc-caution p {font-weight:540}
+  & .doc-columns .doc-archive {
+    width:100%; margin-top:19px; border-block:1px solid var(--doc-line); padding:13px 8px;
+    color:var(--doc-rust); font-weight:650; font-size:15px;
+  }
+  & .doc-archive svg:last-child {margin-left:auto}
+  & .doc-archive b {white-space:nowrap}
+  & [data-writing] .doc-paper {padding:18px 22px 24px}
+  & [data-writing] .doc-columns {gap:21px}
+  & [data-writing] .doc-name h2 {font-size:25px}
+
+  @container ho-doc (max-width:1140px) {
+    & .doc-layout {padding:12px}
+    & [data-writing] :is(.doc-columns,.doc-roles) {grid-template-columns:minmax(0,1fr)}
+    & [data-writing] .doc-role:nth-child(even) {border-left:0; padding-left:0}
+    & [data-writing] .doc-role + .doc-role {border-top:1px solid var(--doc-line); padding-top:12px}
+  }
+  @container ho-doc (max-width:850px) {
+    & .doc-layout[data-writing] {grid-template-columns:minmax(0,1fr)}
+    & .doc-paper {padding:18px 22px 24px}
+    & .doc-name h2 {font-size:24px}
+    & .doc-columns {gap:22px}
+  }
+  @container ho-doc (max-width:670px) {
+    & .doc-layout {padding:0; background:transparent}
+    & :is(.doc-columns,.doc-roles) {grid-template-columns:minmax(0,1fr)}
+    & .doc-role:nth-child(even) {border-left:0; padding-left:0}
+    & .doc-role + .doc-role {border-top:1px solid var(--doc-line); padding-top:12px}
+    & .doc-layout :is(.doc-editor,.doc-paper) {padding:16px}
+    & .doc-layout .doc-name h2 {font-size:22px}
+    & .doc-name > strong {font-size:14px}
+    & .doc-roles {padding:12px}
+  }
+}
+html:root[data-kd-ui="dark"] body .kdn-app .kho.ho-work .ho-document {
+  --doc-rust:#f2ba84;
+  --doc-hint:color-mix(in srgb, #bc772d 19%,var(--paper));
+}
