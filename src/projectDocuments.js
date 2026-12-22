@@ -17,6 +17,9 @@ const classText = sid => /^[123]\d{4}$/.test(sid) ?
   sid[0]+"학년 "+Number(sid.slice(1,3))+"반 "+Number(sid.slice(3))+"번" : "학번 확인";
 
 // 빈 양식은 저장된 프로젝트와 분리한다. 실수로 입력된 이름이나 시수도 양식에 섞이지 않는다.
+// 서명일은 손으로 적는 칸이라 HWP·HWPX·PDF·인쇄 모두 같은 빈 날짜를 쓴다.
+export const SIGN_DATE = "20       년      월      일";
+
 export function blankProjectDocument(type, year=2027) {
   return {blank:true,type,year};
 }
@@ -91,7 +94,7 @@ export function projectDocument(record,kind) {
   const shortTitle = blank ? "빈 양식" : Array.from(clean(p.title||"프로젝트")).slice(0,38).join("");
   const filename = ((p.preview?"연습용_":p.status==="draft"?"초안_":"")+p.year+"_"+shortTitle+"_"+title)
     .replace(/[\\/:*?"<>|\n]/g,"_").replace(/\s+/g," ");
-  const doc={banner,title,filename,blocks,notice,sign};
+  const doc={banner,title,filename,blocks,notice,signDate:SIGN_DATE,sign};
   if(kind==="report" && !blank) {
     if(p.photoCount>0 && p.photos?.length!==p.photoCount)
       throw new Error("활동 사진을 모두 불러오지 못했습니다. 다시 조회한 뒤 출력하세요.");
@@ -187,7 +190,7 @@ const printCss = `
 export function projectPrintHtml(doc) {
   if(doc.serviceForm)return servicePrintHtml(doc);
   const footer="<footer><p>"+(doc.notice ? "<span>"+escXml(doc.notice)+"</span>" : "")+
-    "20       년      월      일</p><p>"+escXml(doc.sign)+"</p></footer>";
+    escXml(doc.signDate||SIGN_DATE)+"</p><p>"+escXml(doc.sign)+"</p></footer>";
   const contents = doc.blocks.map((b,i)=>{
     const label = b.label ? "<h2>"+escXml(b.label)+"</h2>" : "";
     if (!b.headers) {

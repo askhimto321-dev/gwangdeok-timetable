@@ -275,7 +275,7 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
   }
   bar(y+12);
   text(book.shape(doc.notice),margin,y+30,9,0,green);
-  text(book.shape("20       년      월      일"),margin+width,y+30,10,1);
+  text(book.shape(doc.signDate||"20       년      월      일"),margin+width,y+30,10,1);
   y+=37;
   for(const line of signs) {
     if(y+16>bottom) newPage();
