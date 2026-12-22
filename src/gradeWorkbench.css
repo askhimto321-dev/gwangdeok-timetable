@@ -137,11 +137,12 @@
       }
     }
 
-    @container grade-workbench (min-width: 860px) {
+    /* 학기말 2회 지필 표, 간격, 등급컷이 한 줄에 들어갈 때만 나란히 놓는다. */
+    @container grade-workbench (min-width:916px) {
       & .kgr.tg-results .kgr-main {
         background:none!important;padding:0!important;border:0!important;gap:12px!important;
         display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start;
-        &:has(.tg-summary:not([data-folded])) {grid-template-columns:minmax(0,1fr) clamp(302px,29cqi,380px)!important}
+        &:has(.tg-summary:not([data-folded])) {grid-template-columns:minmax(0,1fr) clamp(282px,29cqi,380px)!important}
         & .tg-summary,& .tg-score-sheet {
           min-width:0;box-sizing:border-box;background:var(--gw-panel);
           border:1px solid var(--gw-edge);border-radius:11px;
@@ -158,6 +159,7 @@
           grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:12px;padding:14px;
           position:sticky;top:calc(var(--kdr-top,50px) + 10px);align-self:start;
           &+.tg-score-sheet {grid-column:1;grid-row:1}
+          @container grade-workbench (max-width:1040px) {padding-inline:9px}
           & .so-stat {
             padding:0;border:0;background:none;
             & .so-heading,& .so-key,& dt {color:var(--gw-muted)}
@@ -240,21 +242,20 @@
           & :is(th,td) {padding-inline:2px!important}
           & :is(th.class-head,td.class-cell) {width:5.6cqi!important;min-width:37px!important}
           & th.student-id-head {width:8cqi!important}
-          & th.student-name-head {width:12.4cqi!important}
-          & th.score-head.is-w {width:clamp(57px,8.3cqi,82px)!important}
-          & th.performance-score-head {width:7.6cqi!important}
+          & th.student-name-head {width:10.8cqi!important}
+          & th.score-head.is-w {width:clamp(56px,7.9cqi,82px)!important}
+          & th.performance-score-head {width:7cqi!important}
           & th.score-head.is-raw {width:6.5cqi!important}
-          & th.rank-head {width:6.5cqi!important}
-          & th.grade-head {width:7.5cqi!important}
-          & th.achievement-head {width:6.8cqi!important}
-          & th.status-head {width:7.4cqi!important}
+          & th.rank-head {width:clamp(80px,11.8cqi,116px)!important}
+          & th.grade-head {width:7cqi!important}
+          & th.achievement-head {width:6.2cqi!important}
+          & th.status-head {width:7cqi!important}
           & th.edit-head {width:5.1cqi!important}
           & .tg-score-key {display:flex;justify-content:center;margin:1px 0 0;gap:3px;font-size:11px}
           & .tg-score-key span {gap:2px}
           & .tg-score-mix {flex-direction:column-reverse;gap:2px;padding:0}
           & .tg-score-mix>span {flex:none;height:4px;width:80%}
           & .tg-score-mix b {text-align:center}
-          & .kgr-tie {display:block;margin-inline:0!important}
           & .kdn-gbadge {padding-inline:3px!important}
         }
       }
@@ -262,23 +263,23 @@
          시험 횟수가 더 많으면 글자를 줄이지 않고 표 안에서 스크롤한다. */
       @container grade-sheet (min-width:590px) and (max-width:674px) {
         & table.teacher-grade-result-table:not(.teacher-grade-minimum-table,.is-written) {
-          table-layout:fixed!important;min-width:calc(502px + var(--tg-written-count,2)*53px)!important;
+          table-layout:fixed!important;min-width:calc(506px + var(--tg-written-count,2)*54px)!important;
           & :is(th,td) {padding-inline:1px!important;min-width:0!important}
           & th {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
-          & :is(th.class-head,td.class-cell) {width:34px!important;min-width:0!important}
-          & th.student-id-head {width:50px!important}
-          & th.student-name-head {width:64px!important}
-          & th.score-head.is-w {width:53px!important}
-          & th.performance-score-head {width:48px!important}
-          & :is(th.score-head.is-raw,th.rank-head,th.grade-head,th.achievement-head,th.status-head) {width:42px!important}
-          & th.edit-head {width:33px!important}
+          & :is(th.class-head,td.class-cell) {width:32px!important;min-width:0!important}
+          & th.student-id-head {width:47px!important}
+          & th.student-name-head {width:62px!important}
+          & th.score-head.is-w {width:54px!important}
+          & th.performance-score-head {width:45px!important}
+          & th.rank-head {width:76px!important}
+          & :is(th.score-head.is-raw,th.grade-head,th.achievement-head,th.status-head) {width:40px!important}
+          & th.edit-head {width:31px!important}
           & .tg-score-mix b {min-width:0}
           & td .student-row-edit {min-width:0!important;padding-inline:3px!important}
-          & td .kgr-tie {padding-inline:1px!important;white-space:normal}
         }
       }
     }
-    @container grade-workbench (min-width:860px) and (max-width:1190px) {
+    @container grade-workbench (min-width:916px) and (max-width:1190px) {
       & .kgr.tg-results .kgr-main .teacher-result-toolbar {
         gap:5px!important;padding-inline:9px!important;
         & .tg-table-title {display:none}

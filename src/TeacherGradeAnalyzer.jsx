@@ -2660,7 +2660,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
             onBack={sid => showResult("dashboard", sid)} rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} order={rowSort} />
           : (!newUi || (calcStep === 3 && !printingData)) && !(newUi && activeView !== "minimum" && (resultLook === "chart" || resultLook === "classes" || resultLook === "lookup")) && <div className="tg-table-scroll" style={ui.tableScroll}>
-            {activeView === "combined" ? <CombinedTable workspaceLayout={lightNew} rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
+            {activeView === "combined" ? <CombinedTable splitRank={deskResults} workspaceLayout={lightNew} rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable splitRank={deskResults} rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}
           </div>
           </div>{!lightNew && resultPanel}</div>
@@ -3261,8 +3261,29 @@ function ConvertedScore({ row }) {
     <b>{formatScore(row.convertedScore, 2)}</b>
   </span>;
 }
+// 넓은 화면에서는 항목 이름을 머리글에 한 번만 쓰고 동석 인원 자리를 비워도 석차를 같은 위치에 둔다.
+function RankHeading({ split }) {
+  return <th scope="col" className="rank-head">{split ?
+    <span className="tg-rank-pair"><span>석차</span><span title="같은 석차인 학생 수 (본인 포함)">동석차</span></span> : "석차"}</th>;
+}
+
+function RankCell({ row, split, written }) {
+  const tied = !!row.rank && row.tieCount > 1;
+  const detail = `동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`;
+  const rank = row.rank || "-";
+  return <td className={tied ? "rank-cell is-tied" : "rank-cell"}>
+    {split ? <span className="tg-rank-pair">
+      <b className="tg-rank-value">{rank}</b>
+      {tied && <small className="kgr-tie" title={detail} aria-label={detail}>{row.tieCount}명</small>}
+    </span> : <>
+      {written || !row.rank ? rank : <b>{rank}</b>}
+      {tied && <small className="kgr-tie" title={detail}>동석 {row.tieCount}</small>}
+    </>}
+  </td>;
+}
+
 // 검색 입력·자동 저장 등에서 같은 학생 목록을 다시 그리지 않는다. 필터 변경은 deferredSearch가 반영된 뒤 그린다.
-const CombinedTable = React.memo(function CombinedTable({ workspaceLayout, rangeWarnings, onName, rows, written, areas, onEdit, onDetail, compact = false }) {
+const CombinedTable = React.memo(function CombinedTable({ splitRank, workspaceLayout, rangeWarnings, onName, rows, written, areas, onEdit, onDetail, compact = false }) {
   // compact(요약을 펼친 요약 보기): 표가 좁아 '입력·학적'·'수정' 칸을 빼요. 미입력·제외는 이름 옆 표시로, 수정은 이름을 눌러요.
   if (compact) return <table className="teacher-grade-result-table is-compact" style={ui.table}><thead><tr><th className="class-head">반</th><th className="student-id-head">학번</th><th className="student-name-head">이름</th>{written.map(item => <th className="score-head is-w" key={item.id}>{item.title}</th>)}<th className="performance-score-head">수행</th><th className="score-head is-final">환산점수</th><th className="score-head is-raw">원점수</th><th className="rank-head">석차</th><th className="grade-head">등급</th><th className="achievement-head">성취도</th></tr></thead><tbody>{rows.map(row => { const flag = row.excluded ? `${row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외` : rangeWarnings.get(row.sid) || (!row.complete ? `미입력: ${(row.missing || []).join(", ") || "확인 필요"}` : ""); return <tr key={row.sid} tabIndex={-1} data-sid={row.sid} className={row.excluded?"is-excluded-student":""} style={!row.complete&&!row.excluded ? ui.incompleteRow : undefined}><ClassCell row={row}/><td className="student-id-cell"><b>{row.sid}</b></td><td className="student-name-cell"><span className="tg-sticky-id">{row.sid}</span>{!row.name && onName?.ids.has(row.sid) ? <NameEntryButton row={row} open={onName.open}/> : onEdit ? <button type="button" className="kgr-namebtn" onClick={()=>onEdit(row)} title={`${row.name || row.sid} 성적 수정${flag ? ` · ${flag}` : ""}`}><b>{row.name || "이름 미연결"}</b></button> : <b title={flag || undefined}>{row.name || "이름 미연결"}</b>}{flag && <em className="kgr-flag" title={flag}>{row.excluded ? (row.enrollmentStatus === "withdrawn" ? "자퇴" : "전출") : rangeWarnings.has(row.sid) ? "점수 확인" : "미입력"}</em>}</td>{written.map(item => <td className="score-cell is-w" key={item.id}>{tableScore(row.writtenScores[item.id], 1)}{row.recognizedTitles?.includes(item.title) && <em className="kdn-recog">인정점</em>}</td>)}<td className="performance-score-cell" title={areas.length ? [`반영 점수 ${tableScore(row.weightedPerformance, 2)} (영역 점수 ÷ 만점 × 반영비율)`, ...areas.map(area => `${area.name}: ${tableScore(row.areaScores[area.id], 1)} / ${area.maxScore || 100}점 · 반영 ${asNumber(area.weight) ?? 0}%`)].join("\n") : "수행평가 없음"}>{areas.length ? <b>{tableScore(row.weightedPerformance, 2)}</b> : <span className="none">-</span>}</td><td className="score-cell is-final"><b>{tableScore(row.convertedScore, 2)}</b></td><td className="score-cell is-raw">{row.officialScore ?? "-"}</td><td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>{row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}</td><td><GradeBadge grade={row.grade}/></td><td><span style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td></tr>; })}</tbody></table>;
   const lightNew = workspaceLayout;
@@ -3275,7 +3296,7 @@ const CombinedTable = React.memo(function CombinedTable({ workspaceLayout, range
         환산점수
         {lightNew && <span className="tg-score-key"><span>지필</span><span>수행</span></span>}
       </th>
-      <th className="score-head is-raw">원점수</th><th className="rank-head">석차</th>
+      <th className="score-head is-raw">원점수</th><RankHeading split={splitRank}/>
       <th className="grade-head">등급</th><th className="achievement-head">성취도</th>
       <th className="status-head">입력·학적</th>{onEdit && <th className="edit-head">수정</th>}
     </tr></thead>
@@ -3297,9 +3318,7 @@ const CombinedTable = React.memo(function CombinedTable({ workspaceLayout, range
           {lightNew ? <ConvertedScore row={row}/> : <b>{tableScore(row.convertedScore, 2)}</b>}
         </td>
         <td className="score-cell is-raw">{row.officialScore ?? "-"}</td>
-        <td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>
-          {row.rank ? <><b>{row.rank}</b>{row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}</> : "-"}
-        </td>
+        <RankCell row={row} split={splitRank} />
         <td><GradeBadge grade={row.grade}/></td>
         <td><span className="tg-achievement" data-fail={row.achievement === "미도달" || undefined}
           style={{ ...ui.achievementBadge, ...(row.achievement === "미도달" ? ui.achievementFail : {}) }}>{row.achievement || "-"}</span></td>
@@ -3326,7 +3345,7 @@ function ScoreDifference({ row, stats }) {
   </td>;
 }
 
-const WrittenTable = React.memo(function WrittenTable({ rangeWarnings, onName, rows, assessment, comparison, onEdit, onDetail }) {
+const WrittenTable = React.memo(function WrittenTable({ splitRank, rangeWarnings, onName, rows, assessment, comparison, onEdit, onDetail }) {
   const average = Number.isFinite(comparison?.average) ? formatScore(comparison.average, 1) : null;
   return <table className="teacher-grade-result-table is-written" style={ui.table}>
     {comparison && <colgroup>
@@ -3339,7 +3358,7 @@ const WrittenTable = React.memo(function WrittenTable({ rangeWarnings, onName, r
       <th scope="col" className="student-id-head">학번</th>
       <th scope="col" className="student-name-head">이름</th>
       <th scope="col" className="score-head">{assessment?.title || "지필"}<span className="tg-score-unit"> 점수</span></th>
-      <th scope="col" className="rank-head">석차</th>
+      <RankHeading split={splitRank}/>
       <th scope="col" className="grade-head">등급</th>
       {comparison && <th scope="col" className="tg-difference-head" title={average ? `전체 평균 ${average}점과의 차이` : undefined}>
         평균 대비{average && <small>(전체 {average}점)</small>}
@@ -3351,10 +3370,7 @@ const WrittenTable = React.memo(function WrittenTable({ rangeWarnings, onName, r
       <ClassCell row={row} />
       <StudentIdentityCells onName={onName} row={row} onDetail={onDetail} />
       <td className="score-cell"><b>{tableScore(row.score, 1)}</b>{row.recognized && <em className="kdn-recog">인정점</em>}</td>
-      <td className={row.tieCount > 1 ? "rank-cell is-tied" : "rank-cell"}>
-        {row.rank || "-"}
-        {row.tieCount > 1 && <small className="kgr-tie" title={`동석차 ${row.tieCount}명 · 중간석차 ${row.midRank}`}>동석 {row.tieCount}</small>}
-      </td>
+      <RankCell row={row} split={splitRank} written />
       <td><GradeBadge grade={row.grade} /></td>
       {comparison && <ScoreDifference row={row} stats={comparison} />}
       <td className="tg-written-status">
