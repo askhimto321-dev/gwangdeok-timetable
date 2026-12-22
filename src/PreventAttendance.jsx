@@ -23,7 +23,7 @@ import AddLearningPlan from "./AddLearningPlan.jsx";
 import { RecognitionReason } from "./PlanRecognition.jsx";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, registrationDate, subjectStatus, sessionHours, sameSubject, absenceEffect, attendanceMark, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, registrationDate, subjectStatus, forecastLabel, sessionHours, sameSubject, absenceEffect, attendanceMark, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, methodGroup, attendHours, spreadDays, guidanceText, programByMethod, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
 
 import { preventionSemester as semesterNow } from "./rolloverSafety.js";
 // 학년마다 따로 저장해요(2학년은 예전 키 그대로)
@@ -588,7 +588,10 @@ function NoticeButton({ sids, info, label, by, year, sem, showToast }) {
 // 한 학생이 여러 과목에 포함될 수 있으므로 집계 단위는 학생·과목이다.
 const participationFor = r => { const need2 = Math.ceil((r.max * 2) / 3); const done = r.prog + r.got; const credited = Math.min(r.cap, done); return { need2, done, over: Math.max(0, done - r.cap), credited, still: Math.max(0, need2 - credited), room: Math.max(minOne(r.st, r.got), r.cap - r.prog - r.got) }; };
 
-const estimateOnly = st => st.forecastOnly || st.previousOnly;
+function ForecastBadge({ st }) {
+  const label = forecastLabel(st);
+  return label ? <small className="kpa-forecast">{label}</small> : null;
+}
 const attendanceTag = st => st.status === "check" ? "확인 필요" : st.status==="fail" ? "미도달" : st.status==="possible" && st.safe<=2 ? "위험" : st.status==="ok" ? "도달" : "가능";
 
 function AttendanceTable({grouped, nameOf, chosen, selectCourse}) {
@@ -604,7 +607,7 @@ function AttendanceTable({grouped, nameOf, chosen, selectCourse}) {
         <td data-label="나이스 출석"><b title={"나이스 등록일 " + (r.st.registered || "미확인")}>{r.st.att}시간</b></td>
         <td data-label="남은 수업">{r.st.remaining}시간</td>
         <td data-label="이수 기준">{r.st.need}시간</td>
-        <td className="ln-verdict"><em data-tag={r.tag}>{r.tag}</em>{estimateOnly(r.st) && <small className="kpa-forecast">예상만 충족</small>}</td>
+        <td className="ln-verdict"><em data-tag={r.tag}>{r.tag}</em><ForecastBadge st={r.st} /></td>
       </tr>)}
     </tbody>)}
   </table>;
@@ -636,8 +639,8 @@ function AttendanceOverview({save,year, sem, grade, info, sids, nameOf, subjects
   const [room,setRoom] = useState(0);
   const viewport = useRef(null);
   const byRoom = rows.filter(r=>matrix || !room || r.cls===room);
-  const matches = (r, t) => t === "예상만 충족" ? estimateOnly(r.st) : !t || r.tag === t;
-  const active = byRoom.filter(r=>type ? matches(r,type) : !matrix || ["미도달","위험","확인 필요"].includes(r.tag) || estimateOnly(r.st));
+  const matches = (r, t) => !t || r.tag === t || forecastLabel(r.st) === t;
+  const active = byRoom.filter(r=>type ? matches(r,type) : !matrix || ["미도달","위험","확인 필요"].includes(r.tag) || forecastLabel(r.st));
   const grouped = new Map();
   for (const r of active) {
     const key = matrix ? r.subject+"|"+r.cls : r.sid;
@@ -695,7 +698,7 @@ function AttendanceOverview({save,year, sem, grade, info, sids, nameOf, subjects
         {matrixTable}
         {current && <h2>{current.cls}반 · {current.subject} · {group.length}명</h2>}
         {group.length>0 && <table><thead><tr><th>학번</th><th>이름</th><th>나이스 출석</th><th>남은 수업</th><th>이수 기준</th><th>판정</th></tr></thead>
-          <tbody>{group.map(r=><tr key={r.sid}><td>{r.sid}</td><td>{nameOf(r.sid)}</td><td>{r.st.att}</td><td>{r.st.remaining}</td><td>{r.st.need}</td><td>{r.tag}{estimateOnly(r.st) && " · 예상만 충족"}</td></tr>)}</tbody></table>}
+          <tbody>{group.map(r=><tr key={r.sid}><td>{r.sid}</td><td>{nameOf(r.sid)}</td><td>{r.st.att}</td><td>{r.st.remaining}</td><td>{r.st.need}</td><td>{r.tag}{forecastLabel(r.st) && " · " + forecastLabel(r.st)}</td></tr>)}</tbody></table>}
       </> : <>
         {detail && <div className="ln-min-summary">
           <b>{chosen.sid} {nameOf(chosen.sid)} · {chosen.subject}</b>
@@ -707,7 +710,7 @@ function AttendanceOverview({save,year, sem, grade, info, sids, nameOf, subjects
     </>}</MinimumPrint>
     <section className="ln-map">
       <header>{matrix ? <b>출결 확인이 필요한 학생</b> : <select aria-label="출결 학급" value={room} onChange={e=>setRoom(Number(e.target.value))}><option value={0}>전체 학급</option>{rooms.map(c=><option key={c} value={c}>{c}반</option>)}</select>}
-        <div>{["","미도달","위험","예상만 충족"].map(t=><button type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)}>{t || (matrix?"확인 대상":"전체")}{!matrix && " "+byRoom.filter(r=>matches(r,t)).length}</button>)}</div>
+        <div>{["","미도달","위험","예상만 충족","이전 합산 제외"].map(t=><button type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)}>{t || (matrix?"확인 대상":"전체")}{!matrix && " "+byRoom.filter(r=>matches(r,t)).length}</button>)}</div>
         {panel.toggle}
       </header>
       <div className="ln-aw" ref={viewport}>
@@ -806,7 +809,7 @@ function StatusStep({ save, grade, linkRate, ui = {}, setUi = () => {}, nav = ()
           <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("attend")}><CalendarDays size={15} /> 출결 입력</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => go("book")}><ClipboardCheck size={15} /> 이 학생 예방지도 출석부</button></span></header>
         {f.list[0] && f.list[0].st.status !== "ok" && <p className={`kpa-guide ${kc(f.list[0].st)}`}><b>{f.list[0].row.subject}</b> · {guidanceText(f.list[0].st)}</p>}
         <div className="kpa-tw"><table className="kpa-st">{head("과목")}
-          <tbody>{f.list.filter(x => showOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={kc(st)}><th className="c-name">{row.subject}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em>{estimateOnly(st) && <small className="kpa-forecast">예상만 충족</small>}</td>{hasAcad && <AcadCell a={acadOf(focus, row.subject)} />}<td className="big"><b>{safeText(st)}</b></td><td className="c-need"><b>{st.need}</b></td><td className="c-att"><b>{st.att}</b></td><td>{st.remaining}{st.planned > 0 && <small className="plan">예정 결석 −{st.planned}</small>}</td><td className="muted">{credText(st)}</td></tr>)}
+          <tbody>{f.list.filter(x => showOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={kc(st)}><th className="c-name">{row.subject}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em><ForecastBadge st={st} /></td>{hasAcad && <AcadCell a={acadOf(focus, row.subject)} />}<td className="big"><b>{safeText(st)}</b></td><td className="c-need"><b>{st.need}</b></td><td className="c-att"><b>{st.att}</b></td><td>{st.remaining}{st.planned > 0 && <small className="plan">예정 결석 −{st.planned}</small>}</td><td className="muted">{credText(st)}</td></tr>)}
             {okRow(okN(f.list), "과목", hasAcad ? 8 : 7)}</tbody></table></div>
       </section> : <p className="kpa-none">명단에서 학생을 골라 주세요.</p>}
     </div> : <div className="kpa-split">
@@ -815,7 +818,7 @@ function StatusStep({ save, grade, linkRate, ui = {}, setUi = () => {}, nav = ()
       {cur && <section className="kpa-detail">
         <header><b>{cur.s}</b><em className="tag">수강 {cur.rows.length}명</em>{cur.fail > 0 && <em className="tag k-bad">미도달 확정 {cur.fail}명</em>}{cur.risk > 0 && <em className="tag k-mid">위험 {cur.risk}명</em>}{!cur.fail && !cur.risk && <em className="tag k-ok">모두 안정</em>}</header>
         <div className="kpa-tw"><table className="kpa-st">{head("학생")}
-          <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={kc(st)}><th className="c-name">{label(sid)}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em>{estimateOnly(st) && <small className="kpa-forecast">예상만 충족</small>}</td>{hasAcad && <AcadCell a={acadOf(sid, cur.s)} />}<td className="big"><b>{safeText(st)}</b></td><td className="c-need"><b>{st.need}</b></td><td className="c-att"><b>{st.att}</b></td><td>{st.remaining}{st.planned > 0 && <small className="plan">예정 결석 −{st.planned}</small>}</td><td className="muted">{credText(st)}</td>
+          <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={kc(st)}><th className="c-name">{label(sid)}</th><td><em className={`tag ${kc(st)}`}>{tagText(st)}</em><ForecastBadge st={st} /></td>{hasAcad && <AcadCell a={acadOf(sid, cur.s)} />}<td className="big"><b>{safeText(st)}</b></td><td className="c-need"><b>{st.need}</b></td><td className="c-att"><b>{st.att}</b></td><td>{st.remaining}{st.planned > 0 && <small className="plan">예정 결석 −{st.planned}</small>}</td><td className="muted">{credText(st)}</td>
             <td><button type="button" data-kdn-bare className="kpa-link" onClick={() => { nav({ focus: sid, ui: { sview: "student" } }, { top: true }); setShowOk(false); }}>학생 보기 <ArrowRight size={13} /></button></td></tr>)}
             {okRow(okN(cur.rows), "학생", hasAcad ? 9 : 8)}
             {!cur.rows.some(x => x.st.status !== "ok") && !showOk && <tr><td colSpan={hasAcad ? 9 : 8} className="muted">위험한 학생이 없어요.</td></tr>}</tbody></table></div>
@@ -848,7 +851,7 @@ function AttendanceProgress({ panel, name, sid, student }) {
           <th scope="row">{row.subject}</th>
           <td><b>{st.att}</b> / {st.need}</td>
           <td>{st.remaining}</td>
-          <td><span data-tag={tag}>{tag}</span>{estimateOnly(st) && <small className="kpa-forecast">예상만 충족</small>}</td>
+          <td><span data-tag={tag}>{tag}</span><ForecastBadge st={st} /></td>
         </tr>;
       })}</tbody>
     </table> : <p>등록된 과목이 없습니다.</p>}
@@ -1654,7 +1657,7 @@ function SubjectLedger({ subject, rows, sessions, start, pickSet, setChosen, tog
                 </div>
               </th>
               <td><b>{st.att} / {st.need}</b></td><td>{st.remaining}</td>
-              <td><span className={`pl-tag pl-${tone}`}>{st.status === "check" ? "확인 필요" : tone === "bad" ? `미도달 · ${st.short} 부족` : tone === "ok" ? "충족" : `${tone === "mid" ? "위험" : "안정"} · 여유 ${st.safe}`}</span>{estimateOnly(st) && <small className="kpa-forecast">예상만 충족</small>}</td>
+              <td><span className={`pl-tag pl-${tone}`}>{st.status === "check" ? "확인 필요" : tone === "bad" ? `미도달 · ${st.short} 부족` : tone === "ok" ? "충족" : `${tone === "mid" ? "위험" : "안정"} · 여유 ${st.safe}`}</span><ForecastBadge st={st} /></td>
               {slots.map((s, i) => <SessionCell key={s?.id || i} session={s} number={start+i+1} row={row} toggle={toggle} absentOn={absentOn} />)}
               <td>{got}</td><td>{prog}</td>
               <td><button data-kdn-bare type="button" className="pl-credit" aria-expanded={open}
@@ -1993,7 +1996,7 @@ function reportHtml({ who, sid, year, sem, rows, p, linkRate, baseDate }) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const md2 = iso => { if (!iso) return "-"; const d = new Date(`${iso}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`; };
   const tone = st => st.status === "fail" ? "bad" : st.status === "ok" ? "ok" : st.safe <= 2 ? "mid" : "fine";
-  const tag = st => tagText(st) + (estimateOnly(st) ? " · 예상만 충족" : "");
+  const tag = st => [tagText(st), forecastLabel(st)].filter(Boolean).join(" · ");
   const calc = participationFor;
   const sum = rows.map(r => { const c = calc(r); return `<tr class="${tone(r.st)}"><th>${esc(r.row.subject)}</th><td><span class="tag ${tone(r.st)}">${tag(r.st)}</span></td><td>${r.st.need}</td><td>${r.st.att}</td><td class="k">${r.st.status === "fail" ? `${r.st.short} 부족` : r.st.status === "ok" ? "–" : r.st.safe}</td><td class="gs">${r.max}</td><td>${c.need2}</td><td>${c.credited} / ${r.cap}${c.over ? `<small class="ov">+${c.over} 초과</small>` : ""}</td><td class="hot">${c.still}</td><td class="${c.room ? "" : "dim"}">${c.room || "다 채움"}</td></tr>`; }).join("");
   const blocks = rows.map(r => { const c = calc(r); const items = (p?.items || []).filter(it => !it.subject || sameSubject(it.subject, r.row.subject)); const gen = Number(p?.general) || 0, genCap = progGenCap(r.max);
