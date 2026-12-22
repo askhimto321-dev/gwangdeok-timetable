@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, registrationDate, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, attendanceMark, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, registrationDate, subjectStatus, forecastLabel, sameSubject, sessionHours, programHours, absenceEffect, attendanceMark, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -47,6 +47,21 @@ test("등록일까지의 과거 자동 합산 후보와 이후 시간표 예상�
   assert.equal(subjectStatus({ ...args, absences: { "2026-12-11": { kind: "질병결석" } } }).previousOnly, false);
   const mid = subjectStatus({ ...args, registered: "2026-12-11" });
   assert.deepEqual([mid.history.length, mid.lessons.length, mid.projected, mid.unassigned], [1, 1, 1, 1]);
+});
+
+test("이전 합산은 현재 예상과 구분하고 연말연시 휴일에 주간 시간표를 반복하지 않는다", () => {
+  const days = schoolDays("2026-12-10", "2027-01-06");
+  const args = { ...schedule, days, registered: "2026-12-22" };
+  const st = subjectStatus(args);
+  assert.deepEqual([st.att, st.need, st.status, st.projected, st.remaining], [9, 11, "possible", 0, 2]);
+  assert.deepEqual(st.history.map(i => i.iso), ["2026-12-11", "2026-12-18"]);
+  assert.equal(forecastLabel(st), "이전 합산 제외");
+  assert.equal(forecastLabel(subjectStatus({ ...args, registered: "2026-12-09" })), "예상만 충족");
+  assert.equal(forecastLabel(subjectStatus({ ...args, row: { ...sample, att: 11 } })), "");
+  const override = subjectStatus({ ...args, dayTT: { "2027-01-01": ["체육"] } });
+  assert.deepEqual([override.att, override.projected, override.status], [9, 1, "possible"]);
+  const checked = subjectStatus({ ...args, checks: { "2026-12-25-2": "held" } });
+  assert.deepEqual([checked.att, checked.projected, checked.status], [9, 1, "possible"]);
 });
 
 test("학생별 한국 날짜와 명시한 나이스 등록일을 우선하고 등록일·시간표가 없으면 임의 배정하지 않는다", () => {

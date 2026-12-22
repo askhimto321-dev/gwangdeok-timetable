@@ -191,6 +191,11 @@ function matchesLesson(value, subject, subjects) {
   return matches.length === 1 && matches[0] === subject;
 }
 
+// 현재 예상으로 기준을 채우는 경우와 이전 계산에서만 기준을 채우던 경우를 구분한다.
+export function forecastLabel(st) {
+  return st.forecastOnly ? "예상만 충족" : st.previousOnly ? "이전 합산 제외" : "";
+}
+
 // 이수 판정에는 나이스 과목별 이수 현황만 쓴다. 등록일 이후의 시간표와 출결은
 // 예상 내역이다. 수업 진행 확인, 예방지도, 추가학습도 정규 출석을 대체할 수 없다.
 export function subjectStatus({ row, registered = "", days = [], baseDate = "", absences = {}, weekly, dayTT, checks = {}, subjects }) {
@@ -220,6 +225,9 @@ export function subjectStatus({ row, registered = "", days = [], baseDate = "", 
           if (history.length < remaining) history.push({ iso, period, missed });
         } else {
           const state = checks[iso + "-" + period] || "";
+          // 학년을 넘기는 겨울 시간표에 휴일 정보가 누락돼도 주간 시간표를 그대로 반복하지 않는다.
+          // 해당 날짜의 별도 시간표와 교사가 직접 확인한 교시는 유지한다.
+          if (!changed && !state && /-(?:01-01|12-25)$/.test(iso)) return;
           lessons.push({ iso, period, missed, state, changed, included: false });
         }
       });
