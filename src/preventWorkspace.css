@@ -1,0 +1,116 @@
+/* 최성보 작업 화면 전용. 인쇄, 계획서 양식과 문서 미리보기는 각 서식을 따른다. */
+@media screen {
+  .kpa .kpa-dl-menu {
+    max-height:min(70vh, 560px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    & .it .bt {max-width:100%; flex-wrap:wrap; align-items:center}
+    & .it.kpa-sum-export .bt {width:100%}
+    & .kpa-sum-export select {flex:1 1 140px; min-width:0; max-width:none; text-overflow:ellipsis}
+    & .kpa-sum-export button:disabled {opacity:.55; cursor:not-allowed}
+  }
+}
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area .kpa {
+    --pa-line:color-mix(in srgb,var(--ki) 14%,var(--ks));
+    --pa-column:color-mix(in srgb,var(--ki) 8%,var(--ks));
+    --pa-group:color-mix(in srgb,var(--ki) 26%,var(--ks));
+    --pa-head:color-mix(in srgb,var(--ki) 4%,var(--ks));
+    &[data-book-mode] .kpa-sb {gap:6px!important; padding-block:8px!important}
+    & :is(.kpa-steps,.kpa-bigtabs,.kpa-utabs) button {
+      &:not(.on):not([aria-selected=true]), &:not(.on):not([aria-selected=true]) :is(b,span,i) {
+        font-family:var(--kd-data-font)!important; font-weight:570!important;
+      }
+      &:is(.on,[aria-selected=true]), &:is(.on,[aria-selected=true]) :is(b,span,i) {
+        font-family:var(--kd-title-font)!important; font-weight:730!important;
+      }
+    }
+    & :is(.kpa-detail > header > b,.kpa-progress-title,.kap-current) {
+      font-family:var(--kd-title-font)!important; font-weight:720!important;
+    }
+    & :is(.kpa-detail > header,.kpa-quick,.kpa-formula2 > summary,.kpa-list,.kpa-dl-menu,.kpa-bar2,.kap-list,.kap-work-tools) {
+      font-family:var(--kd-data-font)!important;
+      & :is(button,select,span,small) {font-weight:550!important}
+    }
+    & :is(.kpa-list,.kap-list) button:not(.on) b {font-weight:590!important}
+    & .kpa-sb > header {
+      & .tag {background:transparent!important; padding-inline:2px; font-weight:520!important}
+      & .acts .kpa-btn:not(:hover,:focus-visible) {color:var(--fill-note)!important; background:transparent!important; border-color:transparent!important; box-shadow:none!important}
+    }
+    & .kpa-tbin.kpa-fill {
+      & .kpa-formula2 summary > b {font-size:14px!important; font-weight:650!important}
+      & .kpa-formula2 .kpa-fill-total {font-size:14px!important; font-weight:650!important}
+    }
+    & .kpa-bar2 {
+      & .kpa-utabs button {height:32px!important; box-shadow:none!important}
+      & .kpa-btn[aria-disabled=true] {
+        color:var(--fill-note)!important; background:transparent!important;
+        border-color:var(--pa-line)!important; opacity:.65!important; cursor:help;
+      }
+      & .kpa-btn.danger:not(:hover,:focus-visible) {color:var(--fill-note)!important; border-color:transparent!important}
+    }
+    & .kpa-combo-top .kpa-quick {
+      gap:2px;
+      & > span:first-child {font-weight:650!important; margin-right:6px}
+      & button {
+        background:transparent!important; border:0!important; height:28px!important;
+        padding:0 8px!important; color:var(--fill-ink)!important;
+        &:hover {background:var(--fill-tint)!important; text-decoration:underline; text-underline-offset:3px}
+      }
+      & .kpa-legend2 {gap:4px 10px}
+      & .kpa-legend2 i {width:9px; height:9px; border-radius:2px; vertical-align:0}
+    }
+    & .ln-map > header > div button[aria-pressed=false]:not(:hover,:focus-visible) {
+      background:transparent!important; border-color:transparent!important; box-shadow:none!important;
+    }
+    & .ln-students tr[data-on=true] .ln-course button:not(:hover,:focus-visible) {
+      background:transparent!important; color:var(--fill-ink)!important; font-weight:700!important;
+    }
+    & :is(.kpa-att,.kpa-st,.ln-students,.kpa-book.kpa-ledger,.kap-reco table,.kap-sessions .kap-t.is-rows) {
+      border-color:var(--pa-line)!important;
+      & :is(th,td) {
+        font-family:var(--kd-data-font)!important; font-variant-numeric:tabular-nums;
+        border-color:var(--pa-line) var(--pa-column)!important;
+      }
+      & thead th {font-weight:640!important}
+      & tbody :is(th,td,td b) {font-weight:540!important}
+      & tbody :is(.c-name,.ln-name,.ln-sid,.pl-name,.tag,.pl-tag) {font-weight:630!important}
+      & :is(th,td):is(.g2s,.pl-course,.pl-recognition,.kap-reco-att,.kap-reco-start) {border-left:2px solid var(--pa-group)!important}
+    }
+    & .kap-main .kap-sessions.kap-tw {
+      border-color:var(--pa-group)!important;
+      & table.kap-t.is-rows :is(th,td) {border-color:var(--pa-line) var(--pa-column)!important}
+      & .kap-in:not(:hover,:focus,[aria-invalid=true]) {border-color:var(--pa-line)!important; box-shadow:none!important}
+      & :is(input,textarea,.kap-tag) {font-weight:510!important}
+    }
+    & .kpa-detail > .kpa-tw > table.kpa-st.book3.combo {
+      & :is(th,td) {
+        border-width:0 1px 1px 0!important;
+        border-style:solid!important;
+        border-color:var(--pa-line) var(--pa-column)!important;
+        box-shadow:none!important;
+      }
+      & :is(th,td):first-child:not(.g2s) {border-left-width:1px!important}
+      & :is(th,td).g2s {border-left:2px solid var(--pa-group)!important}
+      & thead th {background:var(--pa-head)!important; font-size:13.5px!important; padding-block:6px!important}
+      & thead tr.band th:is(.b1,.b2) {
+        font-size:14px!important; font-weight:700!important;
+        background:color-mix(in srgb,var(--band-ink) 8%,var(--ks))!important;
+        & small {font-weight:520!important; margin-left:6px}
+      }
+      & tbody tr:not(.kpa-why) > :is(th,td) {font-size:14px!important; padding-block:5px!important}
+      & thead th:is(.h-need,.h-att,.h-att + th) {min-width:35px!important}
+      & tbody tr:not(.kpa-why) > td > b {font-size:15px!important; font-weight:550!important}
+      & tbody tr:not(.kpa-why) > td.c-att b {font-weight:700!important; color:var(--ki)!important}
+      & :is(.c-need b,.room-n,.kpa-done) {color:var(--fill-note)!important}
+      & .kpa-link:not(:hover,:focus-visible) {color:var(--fill-note)!important; background:transparent!important}
+      & .kpa-link:is(:hover,:focus-visible) {color:var(--bad)!important}
+      & .kpa-done {background:transparent!important; font-weight:550!important; font-size:14px!important}
+      & .fill1 .track {height:10px!important}
+    }
+    &:is([data-kd-contrast=high] *) {
+      --pa-line:var(--kis); --pa-column:var(--kl); --pa-group:var(--ki);
+      & .kpa-bar2 .kpa-btn[aria-disabled=true] {opacity:1!important}
+    }
+  }
+}
