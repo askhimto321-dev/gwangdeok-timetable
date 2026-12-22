@@ -470,26 +470,23 @@
       &:is(:hover,:focus-visible) {border-color:var(--rw-accent)!important}
     }
     & .krw-progress .krw-completion {
-      display:grid; flex:none; grid-template-columns:auto auto; justify-content:space-between;
-      align-items:baseline; gap:4px; white-space:nowrap; font-size:13px;
-      color:var(--rw-dim); font-weight:560; line-height:1.2;
+      position:relative; flex:none; white-space:nowrap; line-height:1.2;
       & button.krw-completion-help {
-        display:inline-flex;align-items:center;gap:3px;cursor:pointer;
-        font:inherit;font-weight:600;color:inherit;padding:0;min-height:18px;border:0;
-        border-radius:3px;background:none;
-        &:hover {color:var(--rw-accent);text-decoration:underline;text-underline-offset:3px}
+        display:grid;grid-template-columns:32px auto;column-gap:7px;row-gap:0;
+        align-items:center;justify-items:start;cursor:pointer;text-align:left;
+        font:inherit;font-size:13px;font-weight:580;color:var(--rw-dim);padding:1px 4px;min-height:36px;
+        border:0;border-radius:7px;background:none;
+        &:hover {color:var(--rw-accent);background:var(--rw-soft)}
         &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:2px}
       }
-      & .krw-completion-count {color:var(--rw-ink);font-variant-numeric:tabular-nums}
-      & .krw-completion-count b {font-size:15px;font-weight:760;color:var(--rw-accent)}
-      & progress {
-        display:block; grid-column:1/-1; appearance:none; border:none; width:100%; min-width:0;
-        height:5px; border-radius:6px; overflow:hidden; accent-color:var(--rw-accent);
-        background:color-mix(in srgb,var(--rw-ink) 14%,var(--rw-paper));
-        &::-webkit-progress-bar {background:transparent}
-        &::-webkit-progress-value {border-radius:6px;background:var(--rw-accent)}
-        &::-moz-progress-bar {border-radius:6px;background:var(--rw-accent)}
+      & .krw-completion-ring {
+        grid-row:1 / 3;width:32px;height:32px;color:var(--rw-accent);
+        & > circle:first-child {stroke:color-mix(in srgb,var(--rw-ink) 17%,var(--rw-paper))}
       }
+      & .krw-completion-label {display:flex;align-items:center;gap:3px}
+      & .krw-completion-count {color:var(--rw-ink);font-size:14px;font-variant-numeric:tabular-nums}
+      & .krw-completion-count b {font-size:15px;font-weight:740;color:var(--rw-accent)}
+      & > progress {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
     }
     @media (min-width:1001px) {
       & > select:is(.krw-class-picker,.krw-subject-picker) {max-width:clamp(148px, 100% - 696px, 310px);padding-inline:10px!important;text-wrap:balance}
@@ -499,7 +496,7 @@
       & .krw-progress {
         container:record-progress / inline-size;
         flex:1 1 256px; min-width:0; flex-wrap:nowrap; gap:14px; align-items:center;
-        & .krw-completion {width:clamp(126px,22cqi,164px); margin:0 3px}
+        & .krw-completion {margin:0 2px}
         & .krw-filter-picker {
           min-height:34px; border-color:var(--rw-line); background:var(--rw-paper);
           color:var(--rw-ink); font-weight:580; padding-inline:7px!important;
@@ -545,7 +542,6 @@
       }
     }
     @media (max-width:1000px) {
-      & .krw-progress .krw-completion {min-width:114px;gap:4px}
       & .krw-progress .krw-filter-picker {font-size:13px;max-width:112px!important}
       & .krw-progress .krw-filter-picker:has(option:only-child) {display:none!important}
       @media (max-width:440px) {
@@ -611,21 +607,42 @@
 
 @media screen {
   html:root[data-kd-ui] .krw.krw-writing .krw-progress dialog.krw-completion-guide {
-    margin:auto; padding:0; width:min(426px,92vw); max-height:82dvh; white-space:normal;
+    margin:auto; padding:0; width:min(426px,92vw); max-height:82dvh; overscroll-behavior:contain; white-space:normal;
     border:1px solid var(--rw-line); border-radius:14px; box-shadow:0 16px 60px #061b3230;
     background:var(--rw-paper); color:var(--rw-ink); font:500 15px/1.6 var(--kd-data-font,system-ui);
     word-break:keep-all;overflow-wrap:anywhere;
     &::backdrop {background:#0a182e58}
-    & > div {display:grid;gap:14px;padding:20px 22px}
-    & header, & li {display:flex;align-items:center;justify-content:space-between;gap:10px}
+    & > div {display:grid;gap:14px;padding:clamp(14px,4vw,22px)}
+    & header {display:flex;align-items:center;justify-content:space-between;gap:10px}
     & h3 {font-size:19px;margin:0}
-    & header button {display:grid;place-items:center;min-width:32px;height:32px;color:var(--rw-dim);background:var(--rw-soft);border:0;padding:0;border-radius:7px}
-    & ul {padding:4px 12px;margin:0;list-style:none;background:var(--rw-soft);border-radius:8px}
-    & li {padding:6px 0;font-size:14px}
-    & li+li {border-top:1px solid var(--rw-line)}
-    & strong {flex:none;font-variant-numeric:tabular-nums}
+    & header button {
+      display:grid;place-items:center;min-width:32px;height:32px;cursor:pointer;
+      color:var(--rw-dim);background:var(--rw-soft);border:0;padding:0;border-radius:7px;
+      &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:2px}
+    }
+    & .krw-completion-summary {
+      margin:0;padding:12px 0;display:grid;grid-template-columns:repeat(3,1fr);
+      background:var(--rw-soft);border-radius:9px;text-align:center;
+      & div + div {border-left:1px solid var(--rw-line)}
+      & dt {font-size:13px;color:var(--rw-dim)}
+      & dd {margin:0;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+      & div:first-child dd {color:var(--rw-accent)}
+    }
+    & h4 {font-size:15px;margin:0 0 6px}
+    & ul {padding:0;margin:0;list-style:none;display:grid;gap:9px}
+    & li {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px}
+    & strong {font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+    & li progress {
+      grid-column:1/-1;appearance:none;border:none;width:100%;min-width:0;height:5px;
+      border-radius:6px;overflow:hidden;accent-color:var(--rw-accent);
+      background:color-mix(in srgb,var(--rw-ink) 14%,var(--rw-paper));
+      &::-webkit-progress-bar {background:transparent}
+      &::-webkit-progress-value {border-radius:6px;background:var(--rw-accent)}
+      &::-moz-progress-bar {border-radius:6px;background:var(--rw-accent)}
+    }
     & b {color:var(--rw-accent)}
-    & p {margin:0}
-    & ul~p {font-size:14px;color:var(--rw-dim)}
+    & p {margin:0;text-wrap:pretty}
+    & header + p {text-wrap:balance}
+    & section~p {font-size:14px;color:var(--rw-dim)}
   }
 }

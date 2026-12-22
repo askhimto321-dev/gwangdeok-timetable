@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeHandover, normalizeTask, schoolYearOf } from "../src/handover.js";
-import { boardCounts, boardRows, boardUnits, filterRoles, stepTiming } from "../src/handoverBoard.js";
+import { boardCounts, boardPeople, boardRows, boardUnits, filterRoles, personUnits, stepsForPerson, stepTiming } from "../src/handoverBoard.js";
 
 const roles = normalizeHandover({ depts: [], roles: [
   { title: "기획", ownerId: "A", ownerName: "교사 A", duties: [
@@ -109,4 +109,44 @@ test("인수인계의 1·2월은 학년도 다음 해로 계산하고 존재하�
   assert.equal(stepTiming({ month: 12, when: "31일" }, new Date(2027, 0, 1)), "지남");
   assert.equal(stepTiming({ month: 2, when: "29일" }, new Date(2027, 1, 28)), "");
   assert.equal(stepTiming({ month: 2, when: "29일" }, new Date(2028, 1, 28)), "내일");
+});
+
+test("담당자별 업무 수에서 공동 편집과 주 담당이 겹쳐도 하나의 문서로 센다", () => {
+  const people = boardPeople(units, "B");
+  assert.deepEqual(people.map(p => [p.value, p.mine, p.keys.size]), [
+    ["owner:B", true, 2], ["owner:A", false, 2], ["unassigned", false, 1],
+  ]);
+  assert.deepEqual(ids(personUnits(units, "owner:A")), ["a", "b"]);
+  assert.deepEqual(ids(personUnits(units, "owner:B")), ["c", "d"]);
+  assert.deepEqual(ids(personUnits(units, "unassigned")), ["e"]);
+  assert.deepEqual(ids(personUnits(units, "")), ["c", "b", "d", "e"]);
+  assert.deepEqual(ids(personUnits(units, "owner:A", "c")), ["c", "b"]);
+  assert.deepEqual(ids(personUnits(units, "owner:A", "d")), ["a", "b"]);
+  assert.equal(units[0].duty.id, "c");
+});
+
+test("다른 담당의 한 문서만 공동 편집할 때 나머지 개인 업무는 섞이지 않는다", () => {
+  const editOnly = boardUnits([roles[1]]);
+  assert.deepEqual(ids(personUnits(editOnly, "owner:A")), ["c"]);
+  assert.equal(boardPeople(editOnly, "A")[0].keys.size, 1);
+  assert.deepEqual(ids(personUnits(editOnly, "owner:없는담당")), []);
+});
+
+test("따체는 따라체험 업무와 연결하고 코멘트만 있는 업무도 미작성에서 제외한다", () => {
+  const sample = [{ ...roles[0], duties: [{ id: "camp", text: "따라 체험 1" }, { id: "other", text: "학년 기획" }] }];
+  const list = boardUnits(sample);
+  const tasks = new Map(list.map((unit, i) => [unit.key, normalizeTask(i ? {} : { comments: [{ text: "메모" }] })]));
+  assert.deepEqual(ids(boardRows(list, tasks, -1, "따체", "written")), ["camp"]);
+  assert.deepEqual(ids(boardRows(list, tasks, -1, "", "blank")), ["other"]);
+  assert.deepEqual(filterRoles(sample, "A", true, "따 체")[0].duties.map(d => d.id), ["camp"]);
+});
+
+test("분담 단계 중 함께는 각각의 개인 보기에만 더하고 전체와 월별에서는 중복 집계하지 않는다", () => {
+  const steps = [{ who: "a", month: 3 }, { who: "c", month: 4 }, { who: "all", month: 3 }, { who: "", month: 4 }];
+  assert.deepEqual(stepsForPerson(steps, "a"), [steps[0], steps[2]]);
+  assert.deepEqual(stepsForPerson(steps, "c"), [steps[1], steps[2]]);
+  assert.deepEqual(stepsForPerson(steps, "none"), [steps[3]]);
+  assert.deepEqual(stepsForPerson(steps, "all"), [steps[2]]);
+  assert.equal(stepsForPerson(steps, "").length, 4);
+  assert.deepEqual(stepsForPerson(steps.filter(s => s.month === 4), "a"), []);
 });

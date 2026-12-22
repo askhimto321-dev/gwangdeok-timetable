@@ -1118,7 +1118,7 @@ function PasteModal({ students, title, onApply, onClose }) {
 }
 
 // 거름: 전체 · 덜 쓴 학생 · 한도 초과 · 점검 필요 (건수가 0인 거름은 흐리게)
-function CompletionGuide({ homeroom, done, total, rows, onClose }) {
+function CompletionGuide({ homeroom, done, total, started, rows, onClose }) {
   const dialog = useRef(null);
   const heading = React.useId();
   useEffect(() => {
@@ -1126,25 +1126,43 @@ function CompletionGuide({ homeroom, done, total, rows, onClose }) {
     box.showModal();
     return () => box.close();
   }, []);
+  const dismiss = () => {
+    // DOM에서 사라지기 전에 닫아 도움말 버튼으로 키보드 포커스를 돌린다.
+    dialog.current.close();
+    onClose();
+  };
   const unit = homeroom ? "영역" : "활동";
-  return <dialog ref={dialog} className="krw-completion-guide" aria-labelledby={heading} onCancel={onClose}
-    onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+  return <dialog ref={dialog} className="krw-completion-guide" aria-labelledby={heading} onCancel={dismiss}
+    onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
     <div>
       <header>
         <h3 id={heading}>작성 완료 기준</h3>
-        <button type="button" data-kdn-bare aria-label="작성 완료 기준 닫기" onClick={onClose}><X size={18} /></button>
+        <button type="button" data-kdn-bare aria-label="작성 완료 기준 닫기" onClick={dismiss}><X size={18} /></button>
       </header>
-      <p>이 반 {total}명 중 {unit} {rows.length}개를 모두 채운 학생은 <b>{done}명</b>입니다.</p>
-      <ul aria-label={`${unit}별 입력 인원`}>{rows.map(row => <li key={row.id}>
-        <span>{row.label}</span><strong>{row.count} / {total}명</strong>
-      </li>)}</ul>
-      <p>각 칸에 공백을 제외하고 한 글자 이상 있으면 입력한 것으로 셉니다.{!homeroom && " 접어 둔 활동은 포함하고, 활동 관리에서 숨긴 활동은 제외합니다."}</p>
-      <p>검색이나 필터에 관계없이 반 전체를 집계합니다. 저장 전 입력도 반영하며, 분량 한도·기재요령 점검·나이스 제출 여부는 별도로 확인하세요.</p>
+      <p>{unit} {rows.length}개에 공백을 빼고 <b>각각 한 글자 이상</b> 쓰면 완료입니다.</p>
+      <dl className="krw-completion-summary" aria-label={`반 전체 ${total}명 작성 현황`}>
+        <div><dt>작성 완료</dt><dd>{done}명</dd></div>
+        <div><dt>일부 작성</dt><dd>{started - done}명</dd></div>
+        <div><dt>미작성</dt><dd>{total - started}명</dd></div>
+      </dl>
+      <section>
+        <h4>{unit}별 입력 인원</h4>
+        <ul aria-label={`${unit}별 입력 인원`}>{rows.map(row => <li key={row.id}>
+          <span>{row.label}</span><strong>{row.count} / {total}명</strong>
+          <progress aria-hidden="true" value={row.count} max={total || 1} />
+        </li>)}</ul>
+      </section>
+      {(done < total || !homeroom) && <p>
+        {done < total && "미완료 필터에는 일부 작성과 미작성 학생이 함께 표시됩니다. "}
+        {!homeroom && "접어 둔 활동은 집계에 포함하고 숨긴 활동은 제외합니다."}
+      </p>}
+      <p>검색·필터와 관계없이 반 전체의 저장 전 입력까지 반영합니다. 분량 한도, 기재요령 점검, 나이스 제출 여부는 별도로 확인하세요.</p>
     </div>
   </dialog>;
 }
 
-function Progress({ done, total, filter, setFilter, counts = {}, homeroom = false, getBreakdown }) {
+function Progress({ done, total, filter, setFilter, counts = {}, homeroom = false, getBreakdown, getStarted }) {
+  const countId = React.useId();
   const [guideOpen, setGuideOpen] = useState(false);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const scope = homeroom ? "세 영역" : "모든 활동";
@@ -1158,18 +1176,24 @@ function Progress({ done, total, filter, setFilter, counts = {}, homeroom = fals
   ].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key));
   const progressText = `전체 ${total}명 중 ${done}명이 ${scope} 작성 완료`;
   return <div className="krw-progress">
-    {writingDesk ? <span className="krw-completion" title={`${scope}에 내용을 모두 입력한 학생 수`}>
+    {writingDesk ? <span className="krw-completion">
       <button className="krw-completion-help" type="button" data-kdn-bare aria-haspopup="dialog"
-        title="작성 완료 기준과 입력 인원 보기" aria-label="작성 완료 기준 보기" onClick={() => setGuideOpen(true)}>
-        작성 완료<HelpCircle size={14} aria-hidden="true" />
+        title="작성 완료 기준과 입력 인원 보기" aria-label="작성 완료 기준 보기" aria-describedby={countId} onClick={() => setGuideOpen(true)}>
+        <svg className="krw-completion-ring" viewBox="0 0 32 32" fill="none" strokeWidth="3.5" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" />
+          {done > 0 && <circle cx="16" cy="16" r="13" pathLength="100" stroke="currentColor"
+            strokeDasharray={`${done / total * 100} 100`} transform="rotate(-90 16 16)" />}
+          {total > 0 && done === total && <Check x="8" y="8" size={16} strokeWidth={3} />}
+        </svg>
+        <span className="krw-completion-label">작성 완료<HelpCircle size={14} aria-hidden="true" /></span>
+        <span className="krw-completion-count" id={countId}><b>{done}</b> / {total}명</span>
       </button>
-      <span className="krw-completion-count"><b>{done}</b> / {total}명</span>
       <progress aria-label="반 전체 작성 진행률" aria-valuetext={progressText} value={done} max={total || 1} />
     </span> : <>
       <span title="모든 영역 또는 활동에 내용을 입력한 학생 수">작성 <b>{done}</b> / {total}명</span>
       <i><em style={{ width: `${pct}%` }} /></i>
     </>}
-    {guideOpen && <CompletionGuide homeroom={homeroom} total={total} done={done} rows={getBreakdown()} onClose={() => setGuideOpen(false)} />}
+    {guideOpen && <CompletionGuide homeroom={homeroom} total={total} done={done} started={getStarted()} rows={getBreakdown()} onClose={() => setGuideOpen(false)} />}
     {writingDesk && <select className="krw-filter-picker" aria-label="학생 필터" value={filter} onChange={e => setFilter(e.target.value)}>
       {chips.map(([key, label, n]) => <option key={key} value={key} title={label}>{label} {n}명</option>)}
     </select>}
@@ -2103,6 +2127,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
     <div className="krw-bar" data-tour="rw-bar">
       {classOptions.length > 1 ? <select className="krw-class-picker" value={cls} onChange={event => { setCls(event.target.value); setFilter("all"); setFind(""); }} aria-label="반">{classOptions.map(c => <option key={c} value={c}>{grade}학년 {c}반</option>)}</select> : <b className="krw-scope">{grade}학년 {cls}반 담임</b>}
       {rec.loaded && students.length > 0 && <Progress homeroom
+        getStarted={() => students.filter(s => filled(s) > 0).length}
         getBreakdown={() => HOMEROOM_AREAS.map(id => ({ id, label: RECORD_AREAS[id].label, count: areaCounts[id] }))}
         done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
@@ -2537,6 +2562,7 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
         title={book ? `${book.subject} · ${book.label} (${students.length}명)` : "과목·반 선택"}>{books.map(b => <option key={b.id} value={b.id}>{b.subject} · {b.label} ({b.students.length}명)</option>)}</select>
       {book?.kind !== "common" && <small className="krw-tag" title="이동수업 학생은 출석부(수강 목록) 기준이에요">이동수업</small>}
       {rec.loaded && acts.length > 0 && <Progress
+        getStarted={() => students.filter(s => acts.some(act => rec.textOf(s.sid, act.id).trim())).length}
         getBreakdown={() => acts.map(({ id, name }, index) => ({ id, label: name || `활동 ${index + 1}`, count: students.filter(s => rec.textOf(s.sid, id).trim()).length }))}
         done={students.filter(doneOf).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
