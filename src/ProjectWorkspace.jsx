@@ -12,11 +12,14 @@ import { ProjectHistory, ProjectChecklist, ProjectProgress, focusTask, groupIssu
 import ProjectSettings from "./ProjectSettings.jsx";
 import ProjectResults, { ProjectOutcome } from "./ProjectResults.jsx";
 import ProjectNeis from "./ProjectNeis.jsx";
+import { initialServiceReport } from "./serviceSources.js";
+import { certificateAvailable } from "./serviceForms.js";
+import ProjectCertificate from "./ProjectCertificate.jsx";
 import ProjectForms from "./ProjectForms.jsx";
 import { StudentLedger } from "./StudentProjects.jsx";
 import "./projectWorkspace.css";
 import { ProjectHeading, ProjectPending, ProjectSteps } from "./ProjectFrame.jsx";
-import { ProjectTour,ProjectFiles,projectOutput } from "./ProjectTools.jsx";
+import { ProjectTour,ProjectFiles,ReportFiles,projectOutput } from "./ProjectTools.jsx";
 import "./projectProgress.css";
 
 const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);
@@ -167,9 +170,10 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
 export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"practice":"live"}){
   const preview=mode==="practice",prepare=mode==="prepare";
   const [tour,setTour]=useState(false);
+  const [certificate,setCertificate]=useState(null);
   const practiceRef=useRef(null), guard=useRef(false),ticket=useRef(0);
   if(preview&&!practiceRef.current) practiceRef.current=practice();
-  const [source,setSource]=useState(null),[p,setP]=useState(null),[step,setStep]=useState("apply");
+  const [source,setSource]=useState(null),[draft,setP]=useState(null),[step,setStep]=useState("apply");
   const [teacherId,setTeacherId]=useState(null);
   const choices=useMemo(()=>teacherChoices(source),[source]);
   const data=useMemo(()=>projectTeacherView(source,teacherId),[source,teacherId]);
@@ -180,6 +184,8 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const [retry,refreshPhotos]=React.useReducer(n=>n+1,0);
   const [pending,setPending]=useState(null);
   const busy=saving || converting || !!pending;
+  const p=useMemo(()=>step==="actual" && draft && !dirty && canAct(draft,"submitReport",data?.actor)
+    ? initialServiceReport(draft) : draft,[draft,step,dirty,data?.actor]);
   const awaiting=step==="actual" && !!p?.photoCount && !Array.isArray(p.photos);
   const top=useRef(null);
   const panelId=React.useId();
@@ -284,11 +290,11 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     finally{if(ticket.current===token){guard.current=false;setBusy(false);}}
   }
   useEffect(()=>{run("list");return ()=>{ticket.current++;guard.current=false;};},[]);
-  async function doc(project,kind,format){
-    setError("");
-    try{
-      await projectOutput({...project,preview},kind,format,{prepare});
-    }catch(e){setError(e.message||"문서를 만들 수 없습니다.");}
+  function openCertificate(record,format="hwp"){
+    const project=data.projects.find(x=>x.id===record.id);
+    if(!project || project.revision!==record.revision || busy || dirty || data.actor.student ||
+      !certificateAvailable(project))return;
+    setCertificate({project:{...project,preview},format});
   }
   if(!data) return <ProjectPending mode={mode} switcher={switcher} error={error} onRetry={()=>run("list")}/>;
   const change=project=>{setP(project);setDirty(true);setError("");setNotice("");};
@@ -318,9 +324,14 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
 
   </div>;
   if(instructor.student) return <div className="vp vp-stack" ref={top}><div className="vp-head">{practiceRole}{switcher}</div><StudentLedger data={data}/></div>;
-  const files=<ProjectFiles key={[step,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
+  const report=step==="actual" && p.type==="service" && formReady;
+  const reportFiles=report && <ReportFiles data={data} project={p} dirty={dirty||converting}
+    saving={busy||awaiting} preview={preview} onCertificate={p.status!=="withdrawn"?openCertificate:null}/>;
+  const files=<ProjectFiles templatesOnly={report} onCertificate={openCertificate} key={[step,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
     outcome={step==="results"?item=><ProjectOutcome key={item.id} project={item}/>:null}/>;
   return <div className="vp vp-office" data-review={!!instructor.reviewer} data-wide={wide} ref={top} aria-busy={saving||converting}>
+    {certificate && <ProjectCertificate {...certificate} close={()=>setCertificate(null)}
+      onOutput={(format,settings)=>projectOutput(certificate.project,"certificate",format,{prepare,certificate:{...settings,review:certificate.project.status!=="approved"}})}/>}
     {tour && <ProjectTour root={top} close={()=>setTour(false)} prepare={prepare}/>}
     <div className="vp-panel">
       <div className="vp-band">
@@ -379,7 +390,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
         <ProjectDesk data={data} busy={busy} open={open} filters={filters} setFilters={setFilters}/>:<>
       {step==="results"?<div className="vp-results">
         <div className="vp-result-files">{files}</div>
-        <ProjectResults data={data} onOpen={open} onDocument={doc}/>
+        <ProjectResults data={data} onOpen={open} onDocument={openCertificate}/>
         {instructor.reviewer && !prepare && <ProjectNeis data={data}/>}
       </div>:<div className="vp-desk">
         {!wide && deskList}
@@ -388,11 +399,12 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
             <header className="vp-head vp-project-title">
               <div><span className={"vp-kind "+p.type}>{theme(p)}</span><h3>{p.id?p.title:"새 프로젝트 신청"}</h3></div>
               <div className="vp-meta">
+                {report && files}
                 {step==="actual" && formReady && (canAct(p,editor,instructor) || p.photoCount>0) &&
                   <button type="button" data-kdn-bare className="vp-btn vp-photos-link" onClick={()=>focusTask(top.current,"[data-vp-photos]")}>
                     <Camera size={16}/>{p.photoCount?"사진 "+p.photoCount+"장":"활동 사진"}</button>}
                 {step!=="apply" && p.id && <span>{p.teacherName} 선생님</span>}
-                {step!=="apply" && !!projectMembers(p).length && <details>
+                {step!=="apply" && !report && !!projectMembers(p).length && <details>
                   <summary>{p.previousMembers?.length?"2026 명단":"참여"} {projectMembers(p).length}명</summary>
                   <ul>{projectMembers(p).map(m=><li key={m.sid}>{m.sid} {m.name} · {memberRole(p,m)}</li>)}</ul>
                 </details>}
@@ -403,7 +415,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
                 </button>}
               </div>
             </header>
-            {files}
+            {!report && files}
           </div>
           {!!p.note && <div className="vp-warn">{p.status==="withdrawn"?"철회":"보완 요청"} · {p.note}</div>}
           {data.viewOnly && !p.id?<div className="vp-card vp-empty">
@@ -411,7 +423,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
             <button type="button" className="vp-btn primary" data-kdn-bare disabled={busy} onClick={()=>switchView(null)}>전체 관리로 돌아가기</button>
           </div>:formReady?<><fieldset className="vp-fieldset" disabled={busy}>
             {step==="apply"?<ProjectApplication data={data} project={p} onChange={change} readOnly={!canAct(p,editor,instructor)}/>:
-              <ProjectForms data={data} project={p} field={step} onChange={change} readOnly={!canAct(p,editor,instructor)} photoState={{awaiting,photoError,refreshPhotos,onBusy:setConverting}} showSettings={instructor.reviewer?showSettings:null}/>}
+              <ProjectForms autoFilled={p!==draft} reportDownload={reportFiles} data={data} project={p} field={step} onChange={change} readOnly={!canAct(p,editor,instructor)} photoState={{awaiting,photoError,refreshPhotos,onBusy:setConverting}} showSettings={instructor.reviewer?showSettings:null}/>}
             </fieldset>
             <Actions p={p} step={step} data={data} checks={source} dirty={dirty} busy={busy||awaiting} run={run} open={open}
               {...{wide,folded,setFolded,panelId}}/>

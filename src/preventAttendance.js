@@ -53,7 +53,7 @@ export function parseSubjectStatusSheets(sheets = [], { resolveName = null } = {
       const subject = txt(r?.[c.subject]); if (!subject) return null;
       const totalText = txt(r[c.total]); const total = num(totalText); if (total == null) return null;
       const credit = num((totalText.match(/\(([^)]*)\)/) || [])[1]);
-      return { subject, total, credit, teacher: c.teacher >= 0 ? txt(r[c.teacher]) : "", cur: num(r[c.cur]) ?? 0, att: num(r[c.att]) ?? 0, res: num(r[c.res]) ?? 0 };
+      return { subject, total, credit, teacher: c.teacher >= 0 ? txt(r[c.teacher]) : "", cur: num(r[c.cur]), att: num(r[c.att]), res: num(r[c.res]) ?? 0 };
     }).filter(Boolean);
     if (subjects.length) students[sid] = { name: txt(m[4]), grade: m[1], cls: Number(m[2]), no: Number(m[3]), subjects };
   });
@@ -162,7 +162,7 @@ export function schoolDays(fromIso, toIso, off = new Set()) {
   return out;
 }
 
-// ── 5) 하루 과목 수업 수: 시간표(요일별 교시 과목)가 있으면 그대로, 없으면 남은 수업을 남은 등교일에 고르게 ──
+// ── 5) 하루 과목 수업 수: 시간표에 있는 날짜와 교시만 사용한다 ──
 // weekly: { 월: ['국어', '수학', ...], ... }
 const DAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 // dayTT: 날짜별로 바뀐 시간표({ "2026-12-05": ["국어", "수학", ...] }). 있으면 그날은 요일 시간표 대신 써요.
@@ -171,41 +171,77 @@ export function periodsOf(weekly, subject, iso, dayTT = null) {
   return list.map((s, i) => (s && sameSubject(s, subject) ? i + 1 : 0)).filter(Boolean);
 }
 
-// ── 6) 한 학생·한 과목 현황 ──
-// row: 업로드한 과목 줄 · days: 기준일 다음 날부터 학기 끝까지 등교일 · today · absences: { 날짜: 출결 } · weekly: 시간표
-// extra: 인정 시수(프로그램 + 추가학습 출석부)
-// 돌려주는 값: { need, att, res, done, future, futureDays, extra, best, status: 'ok'|'possible'|'fail', slack, short }
-export function subjectStatus({ row, days = [], today, absences = {}, weekly = null, extra = 0, dayTT = null }) {
-  const total = Number(row.total) || 0;
-  // 이수 기준: 학점당 시수(나이스 '총 수업시수(학점당시수)'의 괄호 안)의 2/3 이상, 올림 — 나이스 '이수기준 충족 여부'와 같은 계산
-  const need = Math.ceil(((Number(row.credit) || total) * 2) / 3 - 1e-9);
-  let att = Number(row.att) || 0, res = Number(row.res) || 0;
-  let remaining = Math.max(0, total - (Number(row.cur) || 0));
-  const has = obj => !!obj && Object.values(obj).some(list => (list || []).some(s => s && sameSubject(s, row.subject)));
-  const useTT = has(weekly) || has(dayTT);
-  const even = days.length ? remaining / days.length : 0;
-  let carry = 0; let future = 0; let futureDays = 0; let done = 0; let planned = 0;
-  days.forEach(iso => {
-    if (remaining <= 0) return;
-    let per; let pers = [];
-    if (useTT) { pers = periodsOf(weekly, row.subject, iso, dayTT); per = pers.length; } else { carry += even; per = Math.floor(carry + 1e-9); carry -= per; }
-    per = Math.min(per, remaining);
-    if (!per) return;
-    remaining -= per;
-    const eff = absenceEffect(absences[iso]);
-    const missed = eff.whole ? per : useTT ? pers.filter(p => eff.periods.includes(p)).length : 0;
-    // 앞으로의 날: 미리 적어 둔 결석(출석정지 등)은 남은 수업에서 빼요
-    if (iso > today) { const m = Math.min(per, missed); future += per - m; planned += m; futureDays += 1; return; }
-    done += per;
-    att += per - Math.min(per, missed); res += Math.min(per, missed);
-  });
-  // 시간표로 센 수업이 총 수업시수보다 적으면 남은 만큼을 앞으로의 수업으로 봐요
-  future += remaining;
-  const have = att + extra;
-  const best = have + future;
-  const status = have >= need ? "ok" : best >= need ? "possible" : "fail";
-  // slack(안전 카운트): 앞으로 결석해도 되는 시수. 0보다 작으면 미도달 확정(short = 모자란 시수)
-  return { total, need, needHours: need, att, res, done, future, futureDays, planned, extra, best, status, slack: Math.max(0, best - need), short: Math.max(0, need - best), safe: best - need };
+// 이수 현황의 등록일은 학생마다 다르다. 출결 파일의 종료일, 다른 학생의 업로드일,
+// 브라우저의 오늘 날짜로 빈 값을 채우지 않는다.
+export function registrationDate(student) {
+  const raw = student?.neisDate || student?.uploadedAt;
+  if (typeof raw !== "string" || !/^\d{4}-\d\d-\d\d(?:T|$)/.test(raw)) return "";
+  const date = new Date(raw);
+  if (!Number.isFinite(date.getTime())) return "";
+  if (raw.length === 10) return date.toISOString().slice(0, 10) === raw ? raw : "";
+  return new Date(date.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+}
+
+// 한 교시가 줄임말로 여러 과목에 걸리면 특정 과목의 예상 시수로 세지 않는다.
+function matchesLesson(value, subject, subjects) {
+  if (!value) return false;
+  if (!subjects?.length) return sameSubject(value, subject);
+  const exact = subjects.filter(s => normSubject(s) === normSubject(value));
+  const matches = exact.length ? exact : subjects.filter(s => sameSubject(value, s));
+  return matches.length === 1 && matches[0] === subject;
+}
+
+// 이수 판정에는 나이스 과목별 이수 현황만 쓴다. 등록일 이후의 시간표와 출결은
+// 예상 내역이다. 수업 진행 확인, 예방지도, 추가학습도 정규 출석을 대체할 수 없다.
+export function subjectStatus({ row, registered = "", days = [], baseDate = "", absences = {}, weekly, dayTT, checks = {}, subjects }) {
+  const total = Number(row.total) || 0, cur = Number(row.cur) || 0;
+  const att = Number(row.att) || 0, res = Number(row.res) || 0;
+  const need = Math.ceil((Number(row.credit) || total) * 2 / 3);
+  const valid = total > 0 && need > 0 && [row.att, row.cur].every(n =>
+    n != null && txt(n) !== "" && Number.isFinite(Number(n)) && Number(n) >= 0) && att <= cur;
+  const remaining = Math.max(0, total - cur);
+  const best = att + remaining;
+  const status = !valid ? "check" : att >= need ? "ok" : best < need ? "fail" : "possible";
+  const lessons = [], history = [];
+  if (registered && remaining && valid) {
+    for (const iso of [...new Set(days)].sort()) {
+      const previous = iso <= registered;
+      if (previous && (!baseDate || iso <= baseDate || history.length >= remaining)) continue;
+      const changed = Array.isArray(dayTT?.[iso]);
+      const timetable = changed ? dayTT[iso] : weekly?.[DAY_KO[dateOf(iso).getDay()]];
+      if (!Array.isArray(timetable)) continue;
+      const eff = absenceEffect(absences[iso]);
+      timetable.forEach((value, i) => {
+        if (!matchesLesson(value, row.subject, subjects)) return;
+        const period = i + 1;
+        const missed = eff.whole || eff.periods.includes(period);
+        if (previous) {
+          // 과거 방식의 자동 가산 후보만 보여 준다. 예상과 확정 어디에도 다시 더하지 않는다.
+          if (history.length < remaining) history.push({ iso, period, missed });
+        } else {
+          const state = checks[iso + "-" + period] || "";
+          lessons.push({ iso, period, missed, state, changed, included: false });
+        }
+      });
+    }
+  }
+  // 실제 진행을 확인한 차시가 우선이며, 미실시는 다른 교시를 대체하지 않는다.
+  let unassigned = remaining, projected = 0, planned = 0;
+  for (const state of ["held", ""]) {
+    for (const item of lessons) {
+      if (!unassigned || item.state !== state) continue;
+      item.included = true;
+      unassigned -= 1;
+      if (item.missed) planned += 1;
+      else projected += 1;
+    }
+  }
+  const future = remaining - planned;
+  const safe = Math.max(0, att + future - need);
+  const forecastOnly = status === "possible" && att + projected >= need;
+  const previousOnly = status === "possible" && att + history.filter(x => !x.missed).length >= need;
+  return { registered, total, cur, need, att, res, remaining, future, planned, projected, unassigned,
+    forecastOnly, previousOnly, lessons, history, best, status, safe, slack: safe, short: Math.max(0, need - best) };
 }
 
 // 추가학습 출석부에서 그 학생·과목이 인정받은 시수(방법별)
@@ -254,7 +290,10 @@ export function programByMethod(prog, subject, max) {
 // 학생 안내 문구(구글 시트 '비고'와 같은 말)
 export function guidanceText(st) {
   if (!st) return "";
-  if (st.status === "ok") return "출석 이수 기준을 이미 채웠어요";
+  if (st.status === "check") return "나이스 과목별 이수 현황을 확인해 주세요";
+  if (st.status === "ok") return "나이스 출석으로 이수 기준을 채웠어요";
+  if (st.status === "possible" && st.att + st.future < st.need) return "예정 결석을 반영하면 출석이 부족해요. 수업과 출결을 확인해 주세요";
+  if (st.forecastOnly || st.previousOnly) return `나이스 출석이 ${st.need - st.att}시간 더 필요해요. 예상 시수는 이수 판정에서 제외합니다`;
   if (st.status === "fail") return `미도달 확정이에요(${st.short}시간 모자라요). 추가학습으로 채워야 해요`;
   return `수업은 ${st.future}회 남았고, ${st.safe + 1}회 이상 결석하면 미도달이에요`;
 }

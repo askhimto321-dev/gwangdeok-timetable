@@ -2,18 +2,19 @@ import React,{useLayoutEffect,useRef,useState} from "react";
 import { ArrowLeft, ArrowRight, Check, Compass, FileDown, Files, FileText, Printer, X } from "lucide-react";
 import { reportPhotos } from "./projectClient.js";
 import { projectFileOptions, kinds } from "./projectFileOptions.js";
-import { blankProjectDocument, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
+import { blankProjectDocument, downloadProjectHwp, downloadProjectHwpx, downloadProjectPdf, printProject } from "./projectDocuments.js";
 
+const hwpCredit="본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.";
 const guideLines=[
   ["perspective","담당교사 단계 보기","신청부터 결과 확인까지 담당교사별로 볼 수 있습니다. 다른 교사의 자료는 조회 전용입니다. 검토와 승인은 전체 관리에서 진행하세요."],
   ["desk","다음 업무를 고르세요","진행 상태로 목록을 좁히세요. 프로젝트명을 누르면 참여 명단을, 오른쪽 바로가기를 누르면 해당 문서를 엽니다."],
   ["apply","프로젝트를 신청하세요","유형과 담당교사를 고르세요. 참여 학생을 추가한 뒤 역할 칸에서 대표와 부대표를 정합니다."],
   ["create","새 프로젝트 만들기","‘새 신청’을 누르면 빈 신청서가 열립니다. 기존 신청은 목록에서 골라 이어서 작업하세요."],
   ["plan","계획을 세우고 제출하세요","매주·격주는 ‘반복 일정’, 한 회차는 ‘행 복사’를 이용하세요. 빈 줄은 저장하지 않습니다."],
-  ["actual","실제 활동을 기록하세요","계획서 일정을 불러온 뒤 출결을 확인하세요. 활동 후기에는 사진을 6장까지 첨부할 수 있습니다."],
+  ["actual","실제 활동을 기록하세요","계획서 일정을 불러온 뒤 출결을 확인하세요. 보고서에는 사진을 6장까지 첨부할 수 있습니다."],
   ["results","검토와 실적 확인","학생별 봉사 인정 시간과 교사별 담당 건수를 확인합니다. 검토 담당자는 보완을 요청하거나 심의를 마친 프봉을 확정할 수 있습니다."],
-  ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다."],
-  ["output","작성한 문서 내려받기","문서를 고르고 한글·PDF·인쇄 중 하나를 누르세요. 프봉 확인서는 결과를 확정하면 받을 수 있습니다."],
+  ["templates","빈 양식이 필요할 때","프봉과 학주프의 계획서·보고서, 프봉 확인서를 빈 양식으로 받습니다. 학생 정보는 포함되지 않습니다. "+hwpCredit],
+  ["output","작성한 문서 내려받기","문서를 고르고 HWP·HWPX·PDF·인쇄 중 하나를 누르세요. 프봉 확인서는 학생별 시간을 확인한 후 내려받으세요."],
   ["settings","활동할 수 없는 시간 지정","학교 일정과 수업시간을 점검하고 출장·연가·보충수업 등 추가로 피해야 할 시간을 등록하세요."],
 ];
 function useModal(ref) {
@@ -96,8 +97,8 @@ export function ProjectTour({root,close,prepare}) {
 const groups=[["service","프로젝트 봉사활동","프봉"],["research","학생주도성프로젝트","학주프"]];
 const templates=groups.flatMap(([type,,label])=>Object.keys(kinds).filter(k=>k!=="certificate"||type==="service")
   .map(kind=>({type,kind,id:type+"-"+kind,title:label+" "+kinds[kind]+" · 빈 양식"})));
-const formats=[["hwpx","한글",FileDown],["pdf","PDF",FileText],["print","인쇄",Printer]];
-export async function projectOutput(record,kind,format,{prepare=false}={}){
+const formats=[["hwp","HWP",FileDown],["hwpx","HWPX",FileDown],["pdf","PDF",FileText],["print","인쇄",Printer]];
+export async function projectOutput(record,kind,format,{prepare=false,certificate}={}){
   let popup;
   if(kind==="report" && record.photoCount){
     if(format==="print"){
@@ -112,14 +113,15 @@ export async function projectOutput(record,kind,format,{prepare=false}={}){
       record={...record,photos};
     }catch(e){ popup?.close();throw e; }
   }
-  if(format==="print") return printProject(record,kind,popup);
-  if(format==="pdf") return downloadProjectPdf(record,kind);
-  return downloadProjectHwpx(record,kind);
+  if(format==="print") return printProject(record,kind,popup,certificate);
+  if(format==="pdf") return downloadProjectPdf(record,kind,certificate);
+  if(format==="hwp") return downloadProjectHwp(record,kind,certificate);
+  return downloadProjectHwpx(record,kind,certificate);
 }
-function OutputButtons({item,onRun,busy}) {
+function OutputButtons({item,onRun,busy,report=false}) {
   return <div role="group" className="vp-formats" aria-label={item ? item.title+" 출력" : "작성 문서 출력"}>
     {formats.map(([format,label,Icon])=><button key={format} className={"vp-btn "+format} type="button" data-kdn-bare
-      aria-label={format==="print"?"인쇄":label+" 다운로드"} title={format==="hwpx"?"한글 다운로드 (HWPX)":undefined}
+      aria-label={(report?"보고서 ":"")+(format==="print"?"인쇄":label+" 다운로드")} title={format.startsWith("hwp")?"한글 다운로드 ("+label+")":undefined}
       disabled={busy || !item} onClick={()=>onRun(item,format)}><Icon size={17} aria-hidden="true"/>{label}</button>)}
   </div>;
 }
@@ -130,17 +132,41 @@ function TemplateList({close,onRun,busy,message}) {
     <section className="vp-card">
       <div className="vp-head"><h2>빈 양식 다운로드</h2>
         <button type="button" data-kdn-bare className="vp-btn small plain" aria-label="양식 창 닫기" onClick={close}><X size={20}/></button></div>
-      <p className="vp-note">학생 정보 미포함 · 한글 파일은 HWPX 형식</p>
+      <p className="vp-note">학생 정보가 없는 빈 양식입니다. 한글(HWP·HWPX) 또는 PDF로 받으세요.</p>
       {groups.map(([type,name])=><section key={type}><h3>{name}</h3>
         {templates.filter(d=>d.type===type).map(item=><div key={item.id} className="vp-template-row">
           <b>{kinds[item.kind]}</b><OutputButtons {...{item,onRun,busy}}/>
         </div>)}
       </section>)}
+      <p className="vp-note">{hwpCredit}</p>
       {message}
     </section>
   </dialog>;
 }
-export function ProjectFiles({data,project,step,dirty,preview,outcome,saving,templatesOnly=false}){
+// 입력 중인 문서와 이전 저장본을 혼동하지 않도록 공통 출력 검사 기준을 사용한다.
+export function ReportFiles({data,project,dirty,saving,preview,onCertificate}) {
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const {item,hint}=projectFileOptions({data,project,step:"actual",dirty});
+  const blocked=busy || saving;
+  async function run(d,format){
+    if(blocked || !d || d.kind!=="report")return;
+    setBusy(true);setError("");
+    try {await projectOutput({...d.record,preview},"report",format,{prepare:data.prepare});}
+    catch(e){setError(e.message||"문서를 만들지 못했습니다.");}
+    finally{setBusy(false);}
+  }
+  return <>
+    {(hint || busy || error) && <span className="vp-note" role={error?"alert":"status"}>
+      {error || (busy?"보고서 만드는 중":hint)}</span>}
+    <OutputButtons report item={item} busy={blocked} onRun={run}/>
+    {onCertificate && <button type="button" data-kdn-bare className="vp-btn primary" disabled={blocked || !item}
+      title={!item?hint:"참여 학생의 인정 시간을 확인하고 내려받습니다."}
+      aria-haspopup="dialog" onClick={()=>onCertificate(item.record,"hwp")}><FileDown size={16}/>{project.status==="approved"?"인정 시간·확인서":"인정 시간·확인서 (검토용)"}</button>}
+  </>;
+}
+
+export function ProjectFiles({data,project,step,dirty,preview,outcome,saving,onCertificate,templatesOnly=false}){
   const [show,setShow]=useState(false),[choice,setChoice]=useState("");
   const [projectId,setProjectId]=useState(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(null);
@@ -152,6 +178,7 @@ export function ProjectFiles({data,project,step,dirty,preview,outcome,saving,tem
     if(blocked || !d)return;
     // 빈 양식은 양식 대화상자에서만 만들고 작성본은 선택한 저장 자료만 사용한다.
     if(show ? !templates.includes(d) : d!==item)return;
+    if(!show && d.kind==="certificate")return onCertificate(d.record,format);
     setBusy(true);setMessage(null);
     try {
       const source=show ? blankProjectDocument(d.type,data.year) : {...d.record,preview};

@@ -74,3 +74,19 @@
   .vp .vpw .vpf-people tr td:nth-child(3)::before { content: "참여 "; }
   .vp .vpw .vpf-people tr td:nth-child(4)::before { content: "활동 "; }
 }
+
+.vp .vpw .vpw-field .vpw-entry { display:contents; }
+.vp .vpf[data-service-report=true] .vpw .vpw-entry { display:grid; }
+.vp .vpw .vpw-staff { color:var(--vp-muted); font-size:14px; margin-right:auto; }
+.vp .vpw .vpw-entry p { padding:10px 0 0; font-size:14px; color:var(--vp-key); font-weight:600; line-height:1.6; }
+.vp .vpf[data-service-report=true] .vpw .vpw-field textarea { font-weight:500; line-height:1.65; }
+.vp .vpf[data-service-report=true] .vph .vph-caption-hint { font-size:14px; color:var(--vp-muted); }
+@container project-writing (max-width:740px) {
+  .vp .vpw .vpw-entry p { padding:2px 0 8px; }
+}
+/* 한글 보고서와 같은 순서로 사진과 설명을 한 묶음씩 배치한다. */
+@container activity-photos (min-width:875px) {
+  .vp .vpf[data-service-report=true] .vph ol:not([data-count="1"],[data-count="2"]) {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}

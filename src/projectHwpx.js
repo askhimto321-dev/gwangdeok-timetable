@@ -1,5 +1,6 @@
 import { escXml, unzip, zipStored } from "./addPlanHwpx.js";
 import { photoPages } from "./projectPhotoPages.js";
+import { serviceSection, serviceStyles } from "./serviceHwpx.js";
 
 // 기존 한글 문서에서 판형, 글꼴 및 표 서식만 사용한다. 본문과 파일 속성, 미리보기는 새로 만든다.
 const required = value => {
@@ -83,9 +84,9 @@ function photoBytes(photo) {
   throw new Error("활동 사진을 불러오지 못했습니다. 보고서의 사진을 확인하세요.");
 }
 
-function picture(photo,index,id,paired) {
+function picture(photo,index,id,maxWidth,maxHeight) {
   // A4 본문에서 제목, 설명(80자), 위아래 간격을 뺀 영역에 원본 비율로 맞춘다.
-  const scale = Math.min((bodyWidth-500)/photo.width, (paired?28000:59500)/photo.height);
+  const scale = Math.min(maxWidth/photo.width, maxHeight/photo.height);
   const w = Math.max(1,Math.round(photo.width*scale)), h = Math.max(1,Math.round(photo.height*scale));
   // 자르기 좌표는 표시 크기가 아닌 원본 96 dpi 기준 한글 단위이다.
   const sourceW = photo.width*75, sourceH = photo.height*75;
@@ -113,6 +114,9 @@ function section(xml,doc,format) {
   const run = (content,font) => `<hp:run charPrIDRef="${font}">${content}</hp:run>`;
   const text = (value,font=1,para=0) => value.split("\n").map(line=>
     paragraph(run("<hp:t>"+escXml(line)+"</hp:t>",font),para)).join("");
+  if (doc.serviceForm) {
+    return prefix+serviceSection(doc,format,{layout,paragraph,run,text,picture,id:()=>nextId++})+"</hs:sec>";
+  }
   // 행을 정해진 개수로 자르지 않고 한글에서 쪽마다 제목 줄을 반복하도록 한다.
   function table({headers,rows,widths}) {
     const id = nextId++;
@@ -152,7 +156,7 @@ function section(xml,doc,format) {
     body.push(paragraph(run("<hp:t>활동 사진</hp:t>",19),25,1));
     for (const photo of page) {
       const label = "사진 "+(++index)+(photo.caption ? "    "+photo.caption : "");
-      body.push(paragraph(run(picture(photo,index,nextId++,page.length>1),1),format.image),
+      body.push(paragraph(run(picture(photo,index,nextId++,bodyWidth-500,page.length>1?28000:59500),1),format.image),
         text(label,26,format.caption));
     }
   }
@@ -167,7 +171,7 @@ export async function buildProjectHwpx(template,doc) {
   required(manifest.includes("<opf:metadata>") && manifest.includes("</opf:metadata>"));
   const images = (doc.photos||[]).map((photo,i)=>({name:`BinData/image${i+1}.jpg`,bytes:photoBytes(photo)}));
   const header = styles(decode("Contents/header.xml"));
-  const format = images.length ? photoStyles(header) : {xml:header};
+  const format = doc.serviceForm ? serviceStyles(header,doc.serviceForm.kind) : images.length ? photoStyles(header) : {xml:header};
   if (images.length) {
     required(manifest.includes("</opf:manifest>"));
     const items = images.map(({name},i)=>`<opf:item id="image${i+1}" href="${name}" media-type="image/jpeg" isEmbeded="1"/>`);

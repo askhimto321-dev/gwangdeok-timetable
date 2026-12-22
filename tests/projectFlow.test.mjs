@@ -218,3 +218,26 @@ test("다른 학년도 신청과 학사일정에 시각이 기재된 필수 회�
     denied(()=>act(state,"submitPlan",owner,proposal,"",{events:[{...event,date:proposal.plan[0].date}]}));
   }
 });
+
+test("프봉 계획서와 보고서의 봉사 영역을 단계별로 저장하고 예전 화면의 요청에서도 보존한다",()=>{
+  const state=act(initial(),"apply");
+  denied(()=>act(state,"savePlan",owner,{...proposal,planArea:"임의 영역"}));
+  const proposed=act(state,"savePlan",owner,{...proposal,planArea:"캠페인활동",reportArea:"이웃돕기활동"});
+  assert.equal(proposed.projects[0].planArea,"캠페인활동");
+  assert.equal(proposed.projects[0].reportArea,undefined);
+  const sent=act(proposed,"submitPlan",owner,{planArea:"환경보호활동"});
+  const ready=act(sent,"acceptPlan",reviewer,{planArea:"캠페인활동"});
+  assert.equal(ready.projects[0].planArea,"환경보호활동");
+  denied(()=>act(ready,"saveReport",owner,{...report,reportArea:"영역 오류"}));
+  const saved=act(ready,"saveReport",owner,{...report,reportArea:"이웃돕기활동",planArea:"캠페인활동"});
+  const {planArea,reportArea,...oldProject}=saved.projects[0];
+  assert.equal(planArea,"환경보호활동");
+  assert.equal(reportArea,"이웃돕기활동");
+  const resaved=applyProjectAction(saved,context(owner),{op:"saveReport",project:oldProject});
+  const result=view(resaved,owner).projects[0];
+  assert.equal(result.planArea,planArea);
+  assert.equal(result.reportArea,reportArea);
+  assert.doesNotMatch(JSON.stringify(view(resaved,student(0))),/planArea|reportArea/);
+  const research=act(act(initial(),"apply",owner,{type:"research"}),"savePlan",owner,{...proposal,planArea:"캠페인활동"});
+  assert.equal(research.projects[0].planArea,undefined);
+});

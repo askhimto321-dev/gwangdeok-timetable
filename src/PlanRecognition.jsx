@@ -5,6 +5,7 @@ import "./planRecognition.css";
 function verdict(st) {
   if (st.status === "ok") return "충족";
   if (st.status === "fail") return "미도달";
+  if (st.status !== "possible") return "확인 필요";
   return st.safe <= 2 ? "위험" : "안정";
 }
 
@@ -16,9 +17,16 @@ function requiresRecord({ room, cap, credited }) {
 export function RecognitionReason({ row, linkRate }) {
   const { st, max, got, prog, credited, cap, over, room, need2, still } = row;
   return <div className="kap-reco-reason">
-    <div><b>수업 출석 · {verdict(st)}</b>
-      <span>출석 {st.att}시간 + 남은 수업 {st.future}시간</span>
-      <span>기준 {st.need}시간 · {st.status === "ok" ? "충족" : st.status === "fail" ? `${st.short}시간 부족` : `결석 가능 ${st.safe}시간`}</span>
+    <div><b>나이스 출석 · {verdict(st)}</b>
+      <span>나이스 등록 {st.registered || "날짜 미확인"}</span>
+      {st.status !== "check" && <span>출석 {st.att} / 기준 {st.need}시간 · 남은 수업 {st.remaining}시간</span>}
+      {st.status === "possible" && <span>결석 가능 {st.safe}시간</span>}
+      {st.status === "fail" && <span>남은 수업에 모두 출석해도 {st.short}시간 부족</span>}
+      {st.status === "check" && <span>나이스 과목별 이수 현황을 확인하세요.</span>}
+      {st.status !== "check" && st.remaining > 0 && <span>
+        {st.registered ? `시간표 예상 +${st.projected}시수 · 판정 제외` : "등록일을 확인해야 출석을 예상할 수 있습니다."}
+      </span>}
+      {st.previousOnly && <span>이전 자동 합산 후보도 제외했습니다.</span>}
     </div>
     <div><b>미리 인정 {credited} / {cap}시수</b>
       <span>예방지도 {got} + 교수부 {prog}{over > 0 && ` · 초과 ${over} 제외`}</span>
@@ -42,9 +50,11 @@ function RecognitionRow({ row, open, toggle, linkRate }) {
       <th scope="row"><button type="button" data-kdn-bare aria-expanded={open} onClick={toggle}>
         {label}<ChevronDown size={14} aria-hidden="true"/>
       </button></th>
-      <td><b>{st.att}</b> / {st.need}</td>
-      <td>{st.future}</td>
-      <td><span data-status={status}>{status}{st.status === "fail" ? ` · ${st.short} 부족` : st.status === "possible" ? ` · 여유 ${st.safe}` : ""}</span></td>
+      <td>{st.status === "check" ? "–" : <><b>{st.att}</b> / {st.need}</>}</td>
+      <td>{st.status === "check" ? "–" : st.remaining}</td>
+      <td><span data-status={status}>{status}{st.status === "fail" ? ` · ${st.short} 부족` : st.status === "possible" ? ` · 여유 ${st.safe}` : ""}</span>
+        {(st.forecastOnly || st.previousOnly) && <small className="kap-reco-forecast">{st.forecastOnly ? "예상으로만 충족" : "이전 합산 제외"}</small>}
+      </td>
       <td className="kap-reco-start">{got}</td>
       <td>{prog}</td>
       <td><button type="button" data-kdn-bare aria-expanded={open} onClick={toggle}
@@ -70,7 +80,7 @@ export default function PlanRecognition({ subject, rows, linkRate, planHours, pl
   return <section className="kap-reco" aria-label={subject + " 학생별 시수 인정"}>
     <div className="kap-reco-bar">
       <select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="출석 판정">
-        {["전체","미도달","위험","안정","충족"].map(v=><option key={v} value={v}>{v} {v === "전체" ? found.length : found.filter(r=>verdict(r.st)===v).length}명</option>)}
+        {["전체","미도달","위험","안정","충족","확인 필요"].map(v=><option key={v} value={v}>{v} {v === "전체" ? found.length : found.filter(r=>verdict(r.st)===v).length}명</option>)}
       </select>
       <input type="search" aria-label="학번·학생 찾기" placeholder="학번·이름 찾기" value={query} onChange={e=>setQuery(e.target.value)}/>
       <span>출석부 운영 <b>{max}</b> · 참여 기준 <b>{need2}</b> · 미리 인정 최대 <b>{cap}시수</b> ({linkRate}%)</span>
@@ -83,9 +93,9 @@ export default function PlanRecognition({ subject, rows, linkRate, planHours, pl
         <colgroup>{[17,10,9,16,9,8,11,10,10].map((w,i)=><col key={i} style={{width:w+"%"}}/>)}</colgroup>
         <thead>
           <tr><th rowSpan={2} scope="col">학생</th>
-            <th colSpan={3} scope="colgroup" className="kap-reco-att">이수 판정 · 수업 출석</th>
+            <th colSpan={3} scope="colgroup" className="kap-reco-att">이수 판정 · 나이스 출석</th>
             <th colSpan={5} scope="colgroup" className="kap-reco-start">추가학습 시수 인정</th></tr>
-          <tr><th scope="col">현재 / 기준</th><th scope="col">남은 수업</th><th scope="col">판정 (시간)</th>
+          <tr><th scope="col">출석 / 기준</th><th scope="col">남은 수업</th><th scope="col">판정 (시간)</th>
             <th scope="col" className="kap-reco-start">예방지도</th><th scope="col">교수부</th><th scope="col">미리 인정</th>
             <th scope="col">입력 가능<br/>시수</th><th scope="col">미도달 시<br/>추가 참여</th></tr>
         </thead>

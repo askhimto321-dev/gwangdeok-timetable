@@ -4,6 +4,8 @@ import { projectMembers, memberRole } from "./projectMembers.js";
 import { escXml } from "./addPlanHwpx.js";
 import { buildProjectHwpx } from "./projectHwpx.js";
 import { normalizeProjectPhotos } from "./projectPhotos.js";
+import { serviceForm } from "./serviceForms.js";
+import { servicePrintHtml } from "./servicePrint.js";
 import { photoPages } from "./projectPhotoPages.js";
 
 const clean = value => String(value ?? "").replace(/\r\n?/g,"\n").replace(/\t/g,"    ")
@@ -51,9 +53,10 @@ export function projectDocument(record,kind) {
   function paragraph(label,text) {
     blocks.push({label,text:blank ? "\n" : clean(text) || "—"});
   }
-  table("",[52,18,15,15],["프로젝트명","담당교사","참여 인원","총 활동 시간"],[
-    [p.title,p.teacherName,members.length+"명",summary(slots)],
-  ]);
+  const withArea=plan && service && (blank || !!p.planArea);
+  table("",withArea?[34,18,15,17,16]:[52,18,15,15],
+    ["프로젝트명","담당교사","참여 인원",...(withArea?["봉사 영역"]:[]),"총 활동 시간"],
+    [[p.title,p.teacherName,members.length+"명",...(withArea?[p.planArea]:[]),summary(slots)]]);
   if (plan) {
     paragraph("활동 목적",p.purpose);
     paragraph("운영 방법",p.method);
@@ -97,6 +100,20 @@ export function projectDocument(record,kind) {
   return doc;
 }
 
+// 프봉은 학교 지정 서식으로 출력한다. 교사용 관찰 메모와 결석자 학번은 제출용 파일에서 제외한다.
+export function projectOutputDocument(project,kind,options) {
+  if(project.type!=="service" || !["report","certificate"].includes(kind))return projectDocument(project,kind);
+  const form=serviceForm(project,kind,options);
+  if(form.review){
+    const filename=["검토용",project.preview?"연습용":"",project.year,Array.from(clean(project.title)).slice(0,38).join(""),form.title]
+      .filter(Boolean).join("_").replace(/[\\/:*?"<>|\n]/g,"_");
+    return {title:form.title,banner:form.mark,filename,serviceForm:form};
+  }
+  const doc=projectDocument(project,kind);
+  return {title:form.title,banner:doc.banner,filename:doc.filename.slice(0,-doc.title.length)+form.title,
+    serviceForm:form,photos:doc.photos};
+}
+
 function downloadFile(content,type,filename) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([content],{type}));
@@ -106,14 +123,20 @@ function downloadFile(content,type,filename) {
   finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
 }
 
-export async function downloadProjectPdf(project,kind) {
-  const doc = projectDocument(project,kind);
+export async function downloadProjectPdf(project,kind,options) {
+  const doc = projectOutputDocument(project,kind,options);
   const {buildProjectPdf} = await import("./projectPdf.js");
   downloadFile(buildProjectPdf(doc),"application/pdf",doc.filename+".pdf");
 }
 
-export async function downloadProjectHwpx(project,kind) {
-  const doc = projectDocument(project,kind);
+export async function downloadProjectHwp(project,kind,options) {
+  const doc=projectOutputDocument(project,kind,options);
+  const {buildProjectHwp}=await import("./projectHwp.js");
+  downloadFile(buildProjectHwp(doc),"application/x-hwp",doc.filename+".hwp");
+}
+
+export async function downloadProjectHwpx(project,kind,options) {
+  const doc = projectOutputDocument(project,kind,options);
   const res = await fetch("/forms/addplan-template.hwpx",{credentials:"same-origin",redirect:"error"});
   if (!res.ok) throw new Error("한글 문서 서식을 불러오지 못했습니다.");
   const bytes = await buildProjectHwpx(await res.arrayBuffer(),doc);
@@ -162,6 +185,7 @@ const printCss = `
 `;
 
 export function projectPrintHtml(doc) {
+  if(doc.serviceForm)return servicePrintHtml(doc);
   const footer="<footer><p>"+(doc.notice ? "<span>"+escXml(doc.notice)+"</span>" : "")+
     "20       년      월      일</p><p>"+escXml(doc.sign)+"</p></footer>";
   const contents = doc.blocks.map((b,i)=>{
@@ -190,10 +214,10 @@ export function projectPrintHtml(doc) {
     (doc.blocks.at(-1).headers?footer:"")+attachments+"</main></body></html>";
 }
 
-export async function printProject(project,kind,opened) {
+export async function printProject(project,kind,opened,options) {
   if(opened?.closed) return;
   let html;
-  try { html=projectPrintHtml(projectDocument(project,kind)); }
+  try { html=projectPrintHtml(projectOutputDocument(project,kind,options)); }
   catch(e) { opened?.close(); throw e; }
   const popup = opened || window.open("","_blank");
   if (!popup) throw new Error("팝업을 허용한 뒤 다시 인쇄하세요.");

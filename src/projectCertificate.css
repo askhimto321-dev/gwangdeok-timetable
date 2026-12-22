@@ -1,0 +1,57 @@
+.vp dialog.vp-cert {
+  color:var(--vp-ink); background:var(--vp-paper); padding:0; border:1px solid var(--vp-line);
+  width:min(810px,96vw); max-width:none; max-height:92dvh; border-radius:10px; margin:auto;
+  box-shadow:0 18px 60px rgb(6 23 38 / .2); text-align:left; font-size:14px;
+}
+.vp .vp-cert[open]{display:flex;flex-direction:column}
+.vp .vp-cert::backdrop{background:rgb(9 26 42 / .48)}
+.vp .vp-cert>header.vp-head,.vp .vp-cert>footer.vp-actions{margin:0;padding:12px 18px;flex-shrink:0}
+.vp .vp-cert>header.vp-head{border-bottom:1px solid var(--vp-line)}
+.vp .vp-cert>header.vp-head h2{font-size:19px}
+.vp .vp-cert>footer{border-top:1px solid var(--vp-line);background:var(--vp-bg)}
+.vp .vp-cert>footer span{margin-right:auto;flex:1 1 160px;font-weight:650;color:var(--vp-key)}
+.vp .vp-cert>footer [role=alert],.vp .vp-cert td [role=alert]{color:var(--vp-bad);font-size:13px}
+.vp .vp-cert fieldset{border:0;margin:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 18px}
+.vp .vp-cert .vpc-meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.vp .vp-cert .vpc-meta strong{font-size:16px;overflow-wrap:anywhere;margin-right:auto;color:var(--vp-key)}
+.vp .vp-cert .vpc-import{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:8px 10px;background:var(--vp-tint);color:var(--vp-key);border-radius:6px}
+.vp .vp-cert .vpc-import strong{margin-right:auto}
+.vp .vp-cert .vpc-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 12px;margin:14px 0 18px}
+.vp .vp-cert .vpc-settings label{font-weight:700;display:grid;gap:4px;grid-template-rows:auto 1fr;min-width:0}
+.vp .vp-cert .vpc-content{grid-column:span 2}
+.vp .vp-cert .vpc-settings label textarea{field-sizing:content;min-height:4em;max-height:10em;overflow-wrap:anywhere;line-height:1.5}
+.vp .vp-cert .vpc-settings :is(input,select,textarea),.vp .vp-cert .vpc-time input{min-height:35px;font-size:14px;padding:5px 9px;font-weight:550}
+.vp .vp-cert fieldset .vp-head{margin:0 0 8px}
+.vp .vp-cert h3 b{color:var(--vp-key)}
+.vp .vp-cert .vp-tablewrap{border:1px solid var(--vp-line);max-height:40dvh}
+.vp .vp-cert table{table-layout:fixed;min-width:470px;font-size:14px}
+.vp .vp-cert .vp-tablewrap :is(td,th){padding:6px 5px;white-space:normal;overflow-wrap:anywhere;font-size:14px}
+.vp .vp-cert thead th{position:sticky;top:0;z-index:1;color:var(--vp-ink)}
+.vp .vp-cert thead th:last-child{background:var(--vp-tint);color:var(--vp-key)}
+.vp .vp-cert tbody th{background:var(--vp-paper);color:var(--vp-ink)}
+.vp .vp-cert .vpc-time,.vp .vp-cert .vpc-time label{display:flex;align-items:center;justify-content:center;gap:4px}
+.vp .vp-cert .vpc-time{gap:10px;white-space:nowrap;font-weight:600}
+.vp .vp-cert .vpc-time input{width:4.8em;font-variant-numeric:tabular-nums;text-align:center;font-weight:700;padding-inline:3px}
+.vp .vp-cert .vpc-time input[aria-invalid=true]{border-color:var(--vp-bad)}
+.vp .vp-cert .vp-note{margin-top:9px;font-size:13px}
+@media(max-width:640px){
+  .vp .vp-cert .vpc-settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vp .vp-cert .vpc-import strong{width:100%}
+  .vp .vp-cert .vpc-import .vp-btn{padding-inline:6px}
+  .vp .vp-cert>header.vp-head,.vp .vp-cert>footer.vp-actions,.vp .vp-cert fieldset{padding:10px}
+  .vp .vp-cert>footer .vp-btn{font-size:13px;padding:7px}
+  .vp .vp-cert>footer span:not(:empty){flex-basis:100%}
+  .vp .vp-cert>footer span:empty{display:none}
+}
+.vp .vp-cert .vpc-time input,.vp .vp-cert input[type=date],.vp .vp-cert tbody td {
+  font-family:var(--kd-data-font,Pretendard,system-ui,sans-serif);
+  font-variant-numeric:tabular-nums;
+}
+.vp .vp-cert .vp-warn{margin-bottom:8px}
+@media(min-width:641px) and (max-height:800px) {
+  .vp dialog.vp-cert{max-height:96dvh}
+  .vp .vp-cert>header.vp-head,.vp .vp-cert>footer.vp-actions,.vp .vp-cert fieldset{padding-block:8px}
+  .vp .vp-cert .vpc-import{margin-top:8px;padding-block:6px}
+  .vp .vp-cert .vpc-settings{row-gap:6px;margin-block:8px 10px}
+  .vp .vp-cert .vp-note{margin-top:6px}
+}

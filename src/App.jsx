@@ -1914,7 +1914,9 @@ export default function App() {
     }
   }, [section, tab, loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor]);
 
-  const buildPersonalTimetable = useCallback((sid) => {
+  const buildScopedTimetable = useCallback((sid, {
+    roster, enrollments, timetables, abbrevMap, roomNames, grade, semester, announcements = {}, materials = {},
+  }) => {
     const info = roster[sid];
     if (!info) return null;
     const homeTT = timetables[String(info.class)];
@@ -1996,7 +1998,25 @@ export default function App() {
     const homeroomNotices = [...homeroomOnly, ...personalNotices];
     const classroomCourses = Array.from(classroomCourseMap.values()).sort((a, b) => a.label.localeCompare(b.label, "ko"));
     return { student: info, grid, warnings, notices, homeroomNotices, classroomCourses, hasTimetable: !!homeTT };
-  }, [roster, enrollments, timetables, abbrevMap, roomNames, announcements, materials, grade, semester]);
+  }, []);
+  const buildPersonalTimetable = useCallback(sid => buildScopedTimetable(sid, {
+    roster, enrollments, timetables, abbrevMap, roomNames, announcements, materials, grade, semester,
+  }), [buildScopedTimetable, roster, enrollments, timetables, abbrevMap, roomNames, announcements, materials, grade, semester]);
+
+  // 최성보는 시간표 화면과 별개로 학기를 고른다. 선택한 학기의 명단과 시간표만 사용한다.
+  const weeklyForPrevention = useCallback((sid, sem, targetGrade) => {
+    if (String(targetGrade) !== String(grade) || !["1", "2"].includes(String(sem))) return null;
+    const term = `sem${sem}`;
+    const scope = `${grade}-${term}`;
+    if (!db.roster[scope]?.[sid] || !db.timetables[scope]) return null;
+    const { grid } = buildScopedTimetable(sid, {
+      grade, semester: term, roster: db.roster[scope], timetables: db.timetables[scope],
+      enrollments: db.enrollments[scope] || {}, roomNames: db.roomNames[scope] || {},
+      abbrevMap: abbrevForSemester(abbrevMaps[grade], term),
+    });
+    if (!DAYS.some(day => grid[day].some(Boolean))) return null;
+    return Object.fromEntries(DAYS.map(day => [day, grid[day].map(c => c?.displaySubject || c?.subject || c?.raw || "")]));
+  }, [buildScopedTimetable, grade, db.roster, db.timetables, db.enrollments, db.roomNames, abbrevMaps]);
 
   const hasAnyData = Object.keys(roster).length > 0;
   const teacherWeekOwner = loggedInTeacher?.id || loggedInAdmin?.id;
@@ -2573,7 +2593,7 @@ export default function App() {
       ) : activeSection === "minimumAchievement" ? (
         <div className="kdr-page" style={styles.body}>
           <DeferredPanel label="최소성취수준"><MinimumAchievement
-            weeklyOf={sid => { const r = buildPersonalTimetable(sid); return r?.grid ? Object.fromEntries(DAYS.map(d => [d, (r.grid[d] || []).map(c => (c ? (c.displaySubject || c.subject || c.raw || "") : ""))])) : null; }}
+            weeklyOf={weeklyForPrevention}
             db={db} persist={persist} showToast={showToast} grade={grade} roster={roster} allRosters={db.roster} accounts={accounts}
             actor={loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin}
             accessRole={loggedInAdmin ? "admin" : loggedInDepartment ? "department" : loggedInMonitor ? "monitor" : (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead") ? "gradeHead" : "teacher"}
