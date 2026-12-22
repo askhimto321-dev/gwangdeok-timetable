@@ -135,10 +135,10 @@ export default function MonthBoard({ listId, listButton, roles, active, meta, my
                 </option>)}
               </select>
             </label>}
-          <button type="button" className="ho-only" role="switch" aria-checked={focused} data-kdn-bare
-            disabled={!activeKey} onClick={() => setFocusKey(focused ? "" : activeKey)}>
+          {(activeKey || focused) && <button type="button" className="ho-only" role="switch" aria-checked={focused} data-kdn-bare
+            onClick={() => setFocusKey(focused ? "" : activeKey)}>
             이 업무만<i aria-hidden="true"/>
-          </button>
+          </button>}
           {focused && listButton}
         </div>
         {!focused && <>

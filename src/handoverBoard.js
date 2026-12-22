@@ -145,22 +145,6 @@ export function findSteps(steps, { query = "", pending = false, whoLabel = () =>
   )).sort((a, b) => stepOrder(a) - stepOrder(b));
 }
 
-// 공동 업무를 두 번 합산하지 않도록, 담당별 보드에는 따로 한 번만 놓는다.
-// 공동 작성자가 바뀌어 담당 정보가 사라져도 기존 단계를 숨기지 않는다.
-export function stepLanes(steps, people, soloLabel = "", who = "") {
-  const lanes = new Map(people.map(person => [person.id, { ...person, steps: [] }]));
-  const solo = !people.length && soloLabel;
-  for (const step of steps) {
-    const id = step.who;
-    if (!lanes.has(id)) {
-      const label = id === "all" ? "함께" : id ? "담당 확인 필요" : solo || "담당 미정";
-      lanes.set(id, { id, label, steps: [] });
-    }
-    lanes.get(id).steps.push(step);
-  }
-  return [...lanes.values()].filter(lane => !who || lane.steps.length || lane.id === who);
-}
-
 export function stepPeriods(steps) {
   const periods = new Map();
   for (const step of steps) {

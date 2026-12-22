@@ -1,6 +1,6 @@
 import React, { useId, useState } from "react";
 import ProjectPhotoEditor from "./ProjectPhotoEditor.jsx";
-import { ChevronDown, BookOpen, Camera, NotebookPen, Users } from "lucide-react";
+import { CalendarDays, ChevronDown, BookOpen, Camera, ClipboardCheck, Lightbulb, ListChecks, MessageSquareText, NotebookPen, Target, TrendingUp, Users } from "lucide-react";
 import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectWriting.css";
@@ -18,6 +18,14 @@ const serviceFields = [
   ["result", "실천 결과"],
   ["reflection", "실천 후 느낀 점"],
 ];
+
+// 항목 이름은 색 글자 대신 아이콘이 붙은 이름표로 보여 준다. 입력란과 작성 예시가 같은 이름표를 쓴다.
+const icons = {purpose:Target, method:ListChecks, expected:TrendingUp, result:ClipboardCheck, reflection:MessageSquareText, sessions:CalendarDays};
+export function FieldTag({name, children, htmlFor}) {
+  const Icon = icons[name];
+  const Tag = htmlFor ? "label" : "b";
+  return <Tag className="vp-tag" htmlFor={htmlFor}><Icon size={16} aria-hidden="true"/>{children}</Tag>;
+}
 
 // 참고 문장은 화면에서만 보여 주고 프로젝트나 출력 문서에 넣지 않는다.
 const guides = {
@@ -63,7 +71,7 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
     <div className="vp-head">
       <h3><NotebookPen size={18}/>{serviceReport ? "실천 결과 및 느낀 점" : report ? "활동 후기" : "계획서 개요"}</h3>
       {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
-        toggle={()=>setExpanded(!open)}>작성 예시</ExampleButton>}
+        toggle={()=>setExpanded(!open)}>{open ? "예시 접기" : "작성 예시"}</ExampleButton>}
     </div>
     <div className="vpw-layout" data-examples={open}>
       <div className="vpf-description">
@@ -71,7 +79,7 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
           const input = id+"-"+key;
           const reflectionHelp = serviceReport && key==="reflection" && !readOnly;
           return <div key={key} className="vpw-field">
-            <div className="vpw-label"><label htmlFor={input}>{label}</label>
+            <div className="vpw-label"><FieldTag name={key} htmlFor={input}>{label}</FieldTag>
               {(report || guided) && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
             <div className="vpw-entry">
               {reflectionHelp && <p id={input+"-help"}>참여 학생 {project.members.length}명 모두의 느낀 점을 이름과 함께 한 명씩 줄을 바꿔 작성하세요.</p>}
@@ -84,9 +92,10 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
         })}
       </div>
       <aside hidden={!open} className="vpw-example" id={id}>
-        <strong>작성 예시 · {guide.title}</strong>
-        {fields.map(([key,label])=><p key={key} id={id+"-"+key+"-example"}><b>{label}</b>{guide[key][1]}</p>)}
-        <p><b>회차별 활동</b>{report ? guide.actual : guide.plan}</p>
+        <div className="vpw-example-head"><b><Lightbulb size={16} aria-hidden="true"/>작성 예시</b><strong>{guide.title}</strong></div>
+        {fields.map(([key,label])=><section key={key}><FieldTag name={key}>{label}</FieldTag>
+          <p id={id+"-"+key+"-example"}>{guide[key][1]}</p></section>)}
+        {!guided && <section><FieldTag name="sessions">회차별 활동</FieldTag><p>{report ? guide.actual : guide.plan}</p></section>}
       </aside>
     </div>
   </section>;
@@ -104,9 +113,10 @@ function Participation({project, accepted, readOnly, update, duration}) {
         관찰 예시
       </ExampleButton>}
     </div>
-    <p hidden={!open || readOnly} className="vpw-example vpw-observation" id={id}>
-      <b>직접 관찰한 행동과 그 결과를 적으세요.</b>{guides[type].observation}
-    </p>
+    {!readOnly && <div hidden={!open} className="vpw-example vpw-observation" id={id}>
+      <div className="vpw-example-head"><b><Lightbulb size={16} aria-hidden="true"/>관찰 예시</b><strong>직접 관찰한 행동과 그 결과를 적으세요.</strong></div>
+      <section><p>{guides[type].observation}</p></section>
+    </div>}
     <div className="vp-tablewrap">
       <table aria-label="학생별 참여 내역" className="vpf-people">
         <thead><tr><th scope="col">학번</th><th scope="col">이름</th><th scope="col">참여</th>

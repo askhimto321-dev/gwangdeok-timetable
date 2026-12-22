@@ -2,12 +2,14 @@ import { NameEntryButton } from "./GradeNameEntry.jsx";
 // 성적 산출 결과(새 UI) 보기 B·C. A(대시보드)는 TeacherGradeAnalyzer.jsx의 기존 지표·등급컷·표를 그대로 씁니다.
 // B: 학생 목록 + 오른쪽 상세 / C: 점수 분포 차트(점 하나 = 학생, 세로선 = 등급컷).
 import React from "react";
-import { ArrowLeft, PencilLine } from "lucide-react";
+import { ArrowLeft, ChevronRight, PencilLine, Search } from "lucide-react";
 import { getUiMode, rawColors } from "./uiMode.js";
 
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
 // 등급 색: 결과 요약 곁 칸과 같은 단계(밝게 남색→청록→연두, 어둡게 파랑 단계). 색 값은 uiMode.js의 --q1~--q5 / --n1~--n9
 export const gradeColor = (grade, system = 5) => { const g = Math.max(1, Math.min(Number(system) > 5 ? 9 : 5, Number(grade) || 9)); return Number(system) > 5 ? `var(--n${g})` : `var(--q${g})`; };
+// 막대·띠처럼 넓게 칠하는 곳의 등급 색. 이웃한 등급이 섞여 보이지 않게 고른 --qb/--nb를 쓰고, 없는 화면은 글자용 색을 그대로 쓴다.
+export const gradeFill = (grade, system = 5) => gradeColor(grade, system).replace(/^var\(--([qn])(\d)\)$/, "var(--$1b$2,var(--$1$2))");
 const gradeInk = (grade, system = 5) => (Number(system) > 5 ? ([3, 4, 5, 6, 7].includes(Number(grade)) ? "var(--qt-l)" : "var(--qt-d)") : `var(--qt${Math.max(1, Math.min(5, Number(grade) || 5))})`);
 
 function StudentDistribution({ allRows, scoreOf, selected, maxScore, sorted, onSelect }) {
@@ -25,8 +27,10 @@ function StudentDistribution({ allRows, scoreOf, selected, maxScore, sorted, onS
     ? allRows.filter(row => row.rank === selected.rank && row.sid !== selected.sid) : [];
   return <>
     <section className="tg-detail-hist" aria-label="전체 점수 분포">
-      <header><b>전체 평균 {fmt(avg)}점</b>
-        <span>평균 대비 <strong>{gap > 0 ? "+" : ""}{fmt(gap)}점</strong></span>
+      <header><b>전체 점수 분포</b>
+        <span className="tg-hist-key"><i data-key="score" aria-hidden="true"/>이 학생 <strong>{fmt(score)}점</strong></span>
+        <span className="tg-hist-key"><i data-key="mean" aria-hidden="true"/>전체 평균 <strong>{fmt(avg)}점</strong></span>
+        <span className="tg-hist-gap">평균 대비 <strong data-sign={Math.sign(gap)}>{gap > 0 ? "+" : ""}{fmt(gap)}점</strong></span>
       </header>
       <div className="tg-detail-bars" role="img" aria-label={`전체 ${scores.length}명 중 이 학생과 같은 점수 구간 ${bins[binOf(score)]}명`}>
         {bins.map((n, index) => <i key={index} className={index === binOf(score) ? "is-score" : ""}
@@ -34,7 +38,7 @@ function StudentDistribution({ allRows, scoreOf, selected, maxScore, sorted, onS
           style={{ height: n ? `max(2px, ${n / peak * 100}%)` : 0 }}/>)}
         <span style={{ left: `${Math.max(0, avg) / max * 100}%` }} aria-hidden="true"/>
       </div>
-      <footer><span>0점</span><span>점선은 평균 · 진한 막대는 선택 학생</span><span>{max}점</span></footer>
+      <footer><span>0점</span><span>{max}점</span></footer>
     </section>
     {peers.length > 0 && <section className="tg-peers">
       <header><b>같은 석차의 다른 학생 {peers.length}명</b><span>중간석차 {selected.midRank}</span></header>
@@ -148,7 +152,7 @@ export function ResultListDetail({ allRows = [], overview, onName, initialSid = 
       {pos != null && <div className="kdn-gr-pos kgl-pos">
         <div className="kdn-gr-parts-head"><b>수강생 내 위치</b><span>{total}명 중 <strong>{selected.rank}등</strong></span></div>
         <div className="kgl-track" title="왼쪽일수록 높은 석차 · 색 = 등급 구간">
-          {segs.length ? segs.map(item => <span key={item.grade} title={`${item.grade}등급 · ${item.count}명`} style={{ width: `${(item.count / segTotal) * 100}%`, background: gradeColor(item.grade, system) }}>{item.count / segTotal >= 0.035 && <em>{item.grade}{item.count / segTotal >= 0.085 ? "등급" : ""}</em>}</span>) : <span style={{ width: "100%" }} />}
+          {segs.length ? segs.map(item => <span key={item.grade} title={`${item.grade}등급 · ${item.count}명`} style={{ width: `${(item.count / segTotal) * 100}%`, background: gradeFill(item.grade, system) }}>{item.count / segTotal >= 0.035 && <em>{item.grade}{item.count / segTotal >= 0.085 ? "등급" : ""}</em>}</span>) : <span style={{ width: "100%" }} />}
           <i style={{ left: `${pos}%` }} aria-hidden="true" />
         </div>
         <div className="axis"><span>1등</span><span>{total}등</span></div>
@@ -184,7 +188,7 @@ export function ResultDistribution({ onGrade, rows = [], scoreOf, maxScore = 100
     bin.count += 1; bin.byGrade[g] = (bin.byGrade[g] || 0) + 1;
   });
   const maxCount = Math.max(1, ...bins.map(bin => bin.count));
-  const BAR_H = compact ? 164 : 230;
+  const BAR_H = compact ? 214 : 230;
   const sortedScores = points.map(p => p.score).sort((p, q) => p - q);
   const median = sortedScores.length % 2 ? sortedScores[(sortedScores.length - 1) / 2] : (sortedScores[sortedScores.length / 2 - 1] + sortedScores[sortedScores.length / 2]) / 2;
   const mean = sortedScores.reduce((t, v) => t + v, 0) / sortedScores.length;
@@ -201,27 +205,31 @@ export function ResultDistribution({ onGrade, rows = [], scoreOf, maxScore = 100
     const hi = index === 0 ? high : ordered[index - 1].min;
     const lo = index === ordered.length - 1 ? low : item.min;
     return { grade: item.grade, lo: Math.max(low, Math.min(high, lo)), hi: Math.max(low, Math.min(high, hi)) };
-  }).filter(zone => zone.hi - zone.lo > 0.01);
+  });
+  // 등급 이름표는 아래 막대그래프의 점수 구간과 같은 폭으로 놓아, 이름표 바로 밑이 그 등급의 점수가 되게 한다.
+  const heads = zones.slice().reverse().map(zone => ({ ...zone, ...cutoffs.find(item => item.grade === zone.grade) }));
+  const drawn = zones.filter(zone => zone.hi - zone.lo > 0.01);
   return <section className="kdn-gr-dist">
     {compact ? <>
       <div className="tg-dist-title"><strong>{combined ? "학기말 환산 점수" : "지필 점수"} 분포</strong>
-        <span>{points.length}명 · {STEP}점 간격</span><b>평균 {fmt(stats.average, combined ? 2 : 1)}점</b>
+        <span>{points.length}명, {STEP}점 간격</span>
       </div>
-      <div className="tg-dist-key" role="group" aria-label="등급별 인원과 최저점 · 학생 목록 열기">{[...cutoffs].reverse().map(item =>
-        <div key={item.grade} style={{ "--grade": gradeColor(item.grade, grades) }}>
-          <button type="button" className="tg-open-group" data-kdn-bare disabled={!item.count} onClick={() => onGrade(item.grade)}
-            aria-label={`${item.grade}등급 ${item.count}명 학생 목록 열기`}>{item.grade}등급</button><b>{item.count}명</b>
-          <small>최저 {fmt(item.min, 2)}</small>
-        </div>)}</div>
+      <div className="tg-dist-key" role="group" aria-label="등급별 인원과 최저점">{heads.map(item =>
+        <button key={item.grade} type="button" data-kdn-bare onClick={() => onGrade(item.grade)}
+          style={{ "--grade": gradeColor(item.grade, grades), "--fill": gradeFill(item.grade, grades), flexGrow: item.hi - item.lo }}
+          title={`${item.grade}등급 ${item.count}명 성적표 보기`} aria-label={`${item.grade}등급 ${item.count}명, 최저 ${fmt(item.min, 2)}점. 성적표 보기`}>
+          <span><strong>{item.grade}등급</strong><b>{item.count}명</b></span>
+          <small>최저 {fmt(item.min, combined ? 2 : 1)}</small>
+        </button>)}</div>
     </> : <div className="kdn-gr-dist-head">
       <div title={`막대 = ${STEP}점 구간 학생 수 · 막대 색 = 등급 · 세로선 = 등급컷`}><span>{combined ? "학기말 환산 점수" : "지필 점수"} 분포</span><b>학생 {points.length}명은 어디에 있을까요?</b></div>
       <div className="kdn-gr-legend">{cutoffs.filter(item => item.count > 0).map(item => <span key={item.grade}><i style={{ background: gradeColor(item.grade, cutoffs.length) }} />{item.grade}등급 {item.count}</span>)}</div>
     </div>}
-    <div className="kdn-gr-plot is-hist" style={{ height: BAR_H + (compact ? 78 : 130) }}>
+    <div className="kdn-gr-plot is-hist" style={{ height: BAR_H + (compact ? 84 : 130) }}>
       {/* 등급 구간을 옅은 등급색 띠로 깔고, 띠 아래에 등급 이름을 붙여 경계가 한눈에 보이게 합니다. */}
-      {zones.map(zone => <div key={`z${zone.grade}`} className="zone" style={{ left: x(zone.lo), width: `${((zone.hi - zone.lo) / span) * 100}%`, "--zc": gradeColor(zone.grade, cutoffs.length) }}>{!compact && <em>{zone.grade}등급</em>}</div>)}
+      {drawn.map(zone => <div key={`z${zone.grade}`} className="zone" style={{ left: x(zone.lo), width: `${((zone.hi - zone.lo) / span) * 100}%`, "--zc": gradeFill(zone.grade, cutoffs.length) }}>{!compact && <em>{zone.grade}등급</em>}</div>)}
       {cutoffs.filter(item => item.grade < cutoffs.length && item.min != null && item.min > low && item.min < high).map((item, index) => <div key={item.grade} className={`cut${index % 2 ? " alt" : ""}`} style={{ left: x(item.min), "--zc": gradeColor(item.grade, cutoffs.length) }}>{!compact && <span>{item.grade}|{item.grade + 1}등급 <b>{fmt(item.min, 1)}</b></span>}</div>)}
-      {Number.isFinite(stats.average) && <div className="avg" style={{ left: x(stats.average) }}>{!compact && <span>평균 {fmt(stats.average, 1)}</span>}</div>}
+      {Number.isFinite(stats.average) && <div className="avg" style={{ left: x(stats.average) }}><span>평균 {fmt(stats.average, 1)}</span></div>}
       <div className="hbars">{bins.map(bin => {
         const label = `${bin.lo}점 이상 ${bin.hi}점 ${bin.hi === high ? "이하" : "미만"}`;
         const parts = Object.entries(bin.byGrade).sort((p, q) => Number(q[0]) - Number(p[0]));
@@ -229,17 +237,20 @@ export function ResultDistribution({ onGrade, rows = [], scoreOf, maxScore = 100
           onMouseEnter={() => setHover(bin.lo)} onFocus={() => setHover(bin.lo)} onClick={() => setHover(bin.lo)}
           style={{ left: x(bin.lo), width: `calc(${((bin.hi - bin.lo) / span) * 100}% - 3px)`, height: bin.count ? Math.max(6, (bin.count / maxCount) * BAR_H) : 0 }}>
           {bin.count > 0 && <b>{bin.count}</b>}
-          {parts.map(([g, n]) => <i key={g} style={{ flexGrow: n, background: g === "0" ? "#9aa3af" : gradeColor(Number(g), grades) }} />)}
+          {parts.map(([g, n]) => <i key={g} style={{ flexGrow: n, background: g === "0" ? "#9aa3af" : gradeFill(Number(g), grades) }} />)}
         </button>;
       })}</div>
       <div className="axis">{ticks.map(tick => <span key={tick} style={{ left: x(tick) }}>{tick}</span>)}</div>
     </div>
     <div className="kdn-gr-dist-foot">
       {shown && <div className="tip"><b>{shown.lo}점 이상 {shown.hi}점 {shown.hi === high ? "이하" : "미만"} · {shown.count}명</b><span>{Object.entries(shown.byGrade).filter(([g]) => g !== "0").sort((p, q) => Number(p[0]) - Number(q[0])).map(([g, n]) => `${g}등급 ${n}명`).join(" · ") || "학생 없음"}</span></div>}
+      <div className="stat" data-main=""><span>평균</span><b>{fmt(stats.average, 1)}</b></div>
       <div className="stat"><span>중앙값</span><b>{fmt(median, 1)}</b></div>
       <div className="stat"><span>표준편차</span><b>{fmt(sd, 1)}</b></div>
-      <div className="stat"><span>평균</span><b>{fmt(stats.average, 1)}</b></div>
-      <div className="stat"><span>산출 인원</span><b>{total}</b></div>
+      {compact ? <>
+        <div className="stat"><span>최고</span><b>{fmt(sortedScores.at(-1), 1)}</b></div>
+        <div className="stat"><span>최저</span><b>{fmt(sortedScores[0], 1)}</b></div>
+      </> : <div className="stat"><span>산출 인원</span><b>{total}</b></div>}
     </div>
   </section>;
 }
@@ -349,37 +360,34 @@ const classCompareStyles = `
 }
 `;
 
-function ClassTracker({ stat, gradeSystem, onClass, overall }) {
+function ClassTracker({ stat, rank, gradeSystem, onClass, overall }) {
   const label = stat.classNo === "?" ? "미지정" : stat.classNo + "반";
   const gap = Number((stat.mean - overall).toFixed(1));
-  let offset = 0;
-  const slices = stat.grades.map((count, index) => {
-    const start = offset;
-    offset += 100 * count / stat.n;
-    return `${gradeColor(index + 1, gradeSystem)} ${start}% ${offset}%`;
-  });
   return <section className="tg-class-tracker" aria-label="선택 반 요약">
     <div>
-      <header><strong>{label} 평균 {fmt(stat.mean)}점</strong>
-        {stat.classNo !== "?" && <button type="button" data-kdn-bare onClick={() => onClass(stat.classNo)}>{label} 성적표 보기</button>}
+      <header><strong>{label}</strong><em>평균 {rank}위</em>
+        {stat.classNo !== "?" && <button type="button" data-kdn-bare onClick={() => onClass(stat.classNo)}>{label} 성적표<ChevronRight size={15} aria-hidden="true"/></button>}
       </header>
-      <div className="tg-class-stats">
-        <span>전체 대비 <b>{gap > 0 ? "+" : ""}{fmt(gap)}점</b></span>
-        <span>중앙값 <b>{fmt(stat.median)}</b></span>
-        <span>최고점 <b>{fmt(stat.max)}</b></span>
-        <span>최저점 <b>{fmt(stat.min)}</b></span>
-      </div>
+      <dl className="tg-class-stats">
+        <div data-main=""><dt>평균</dt><dd>{fmt(stat.mean)}</dd></div>
+        <div data-sign={Math.sign(gap)}><dt>전체 대비</dt><dd>{gap > 0 ? "+" : ""}{fmt(gap)}</dd></div>
+        <div><dt>중앙값</dt><dd>{fmt(stat.median)}</dd></div>
+        <div><dt>최고</dt><dd>{fmt(stat.max)}</dd></div>
+        <div><dt>최저</dt><dd>{fmt(stat.min)}</dd></div>
+      </dl>
     </div>
     <div className="tg-class-grades">
-      {rawColors(() => <div className="tg-class-donut" style={{background: `conic-gradient(${slices.join(",")},var(--gd-edge) 0)`}}><b>{stat.n}명</b></div>)}
-      <div aria-label={`${label} 등급별 분포`}>{rawColors(() => stat.grades.map((n, index) =>
-        <span key={index} title={`${index + 1}등급 · ${fmt(n / stat.n * 100)}%`}>
-          <i style={{background: gradeColor(index + 1, gradeSystem)}}/>{index + 1}등급 <b>{n}명</b>
+      <header><strong>등급별 인원</strong><span>{stat.n}명</span></header>
+      <div role="img" aria-label={`${label} 등급별 인원 ${stat.grades.map((n, index) => `${index + 1}등급 ${n}명`).join(", ")}`}>{rawColors(() => stat.grades.map((n, index) => n > 0 &&
+        <span key={index} style={{ flexGrow: n, "--fill": gradeColor(index + 1, gradeSystem), "--on": gradeInk(index + 1, gradeSystem) }} title={`${index + 1}등급 ${n}명 · ${fmt(n / stat.n * 100)}%`}>
+          <b>{n}명</b><small>{index + 1}등급</small>
         </span>))}
       </div>
     </div>
   </section>;
 }
+
+const CLASS_ORDERS = [["mean", "평균"], ["median", "중앙값"], ["top", "1등급 비율"], ["sd", "고른 정도"], ["classNo", "반 순서"]];
 
 export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100, gradeSystem = 5, written = [], combined = false, title = "" }) {
   const mode = getUiMode();
@@ -406,15 +414,17 @@ export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100
   return <section className="kdn-gr-cls">
     {separateMean && <style>{classCompareStyles}</style>}
     <div className="kdn-gr-cls-head">
-      <div><span>{title || (combined ? "학기말 환산 점수" : "지필 점수")} · 반별 비교</span><b>{stats.length}개 반 · 전체 평균 {fmt(overall, 1)}점</b>{!separateMean && <small>막대 = 반 평균 · 점선 = 전체 평균 · 오른쪽 = 반 안의 등급 인원. 중앙값·최고·최저는 아래 표에 있습니다.</small>}</div>
-      <div className="kdn-gr-cls-sort" role="group" aria-label="반 정렬 기준"><span>정렬</span>{[["mean", "평균"], ["median", "중앙값"], ["top", "1등급 비율"], ["sd", "고른 정도"], ["classNo", "반 순서"]].map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={sortKey === key} onClick={() => setSortKey(key)}>{label}</button>)}</div>
+      <div>{separateMean ? <><b>반별 비교</b><span>{stats.length}개 반, 전체 평균 {fmt(overall, 1)}점</span></> : <><span>{title || (combined ? "학기말 환산 점수" : "지필 점수")} · 반별 비교</span><b>{stats.length}개 반 · 전체 평균 {fmt(overall, 1)}점</b></>}{!separateMean && <small>막대 = 반 평균 · 점선 = 전체 평균 · 오른쪽 = 반 안의 등급 인원. 중앙값·최고·최저는 아래 표에 있습니다.</small>}</div>
+      {separateMean ? <label className="tg-class-order">정렬<select value={sortKey} onChange={event => setSortKey(event.target.value)}>
+        {CLASS_ORDERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      : <div className="kdn-gr-cls-sort" role="group" aria-label="반 정렬 기준"><span>정렬</span>{CLASS_ORDERS.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={sortKey === key} onClick={() => setSortKey(key)}>{label}</button>)}</div>}
     </div>
-    {separateMean && <ClassTracker stat={current} overall={overall} gradeSystem={gradeSystem} onClass={onClass}/>}
+    {separateMean && <ClassTracker stat={current} rank={rankOf.get(current.classNo)} overall={overall} gradeSystem={gradeSystem} onClass={onClass}/>}
     {/* 반별 평균 막대(0점 기준, 값은 막대 끝에) + 등급 구성 100% 막대. 세부 통계는 아래 표에서 봅니다. */}
     <div className="kdn-gr-cls-chart">
-      <div className="kdn-gr-cls-colhead"><span>{separateMean && "평균 순위 · 반 · 인원"}</span><span>{separateMean ? <>평균<small> · 막대 선택 (점선은 전체 평균)</small></> : <>평균 점수 <small>(점선 = 전체 평균 {fmt(overall, 1)})</small></>}</span><span>{separateMean ? "평균차" : "전체 대비"}</span><span className="kdn-gr-gcells is-head" style={{ "--gn": gradeSystem }}>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <em key={index} style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{index + 1}<span>등급</span></em>))}</span></div>
-      {ordered.map(stat => { const rank = rankOf.get(stat.classNo); const gap = stat.mean - overall; return <div key={stat.classNo} className={`kdn-gr-cls-row${rank <= 3 ? " is-top" : ""}`}>
-        <div className="lbl"><span className={`rk${rank <= 3 ? " top" : ""}`}>{rank}</span>{stat.classNo === "?" ? <b>미지정</b> :
+      <div className="kdn-gr-cls-colhead">{separateMean ? <span className="lbl"><span>순위</span><span>반</span><span>인원</span></span> : <span/>}<span title={separateMean ? "점선은 전체 평균입니다. 막대를 누르면 위쪽에 그 반의 등급별 인원이 나옵니다." : undefined}>{separateMean ? "평균" : <>평균 점수 <small>(점선 = 전체 평균 {fmt(overall, 1)})</small></>}</span><span>{separateMean ? "평균차" : "전체 대비"}</span><span className="kdn-gr-gcells is-head" style={{ "--gn": gradeSystem }}>{rawColors(() => Array.from({ length: gradeSystem }, (_, index) => <em key={index} style={{ "--gcx": gradeColor(index + 1, gradeSystem) }}>{index + 1}<span>등급</span></em>))}</span></div>
+      {ordered.map(stat => { const rank = rankOf.get(stat.classNo); const gap = stat.mean - overall; const high = separateMean ? gap >= 0 : rank <= 3; return <div key={stat.classNo} className={`kdn-gr-cls-row${high ? " is-top" : ""}`}>
+        <div className="lbl"><span className={`rk${high ? " top" : ""}`}>{rank}</span>{stat.classNo === "?" ? <b>미지정</b> :
           <button className="tg-open-group" data-kdn-bare type="button" aria-label={`${stat.classNo}반 학생 목록 열기`} onClick={() => onClass(stat.classNo)}>{stat.classNo}반</button>}<small>{stat.n}명</small></div>
         {separateMean ? <button type="button" data-kdn-bare className="class-mean tg-class-bar"
           aria-pressed={current === stat} aria-label={`${stat.classNo === "?" ? "미지정" : stat.classNo + "반"} 평균 ${fmt(stat.mean)}점 · 등급 분포 보기`}
@@ -426,11 +436,11 @@ export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100
           <b>{fmt(stat.mean, 1)}</b>
         </button> : <div className="bartrack"><i className="avgline" style={{ left: `${(overall / barMax) * 100}%` }} /><span className="bar" style={{ width: `${Math.max(2, (stat.mean / barMax) * 100)}%` }}><b>{fmt(stat.mean, 1)}</b></span></div>}
         <div className={`gap ${gap >= 0 ? "up" : "down"}`}>{gap >= 0 ? "▲" : "▼"} {fmt(Math.abs(gap), 1)}</div>
-        <div className="grades kdn-gr-gcells" style={{ "--gn": stat.grades.length }} title={stat.grades.map((count, index) => `${index + 1}등급 ${count}명`).join(" · ")}>{rawColors(() => stat.grades.map((count, index) => <span key={index} className={count ? "" : "is-zero"} style={{ "--gcx": gradeColor(index + 1, gradeSystem), "--gk": stat.n ? Math.min(1, count / stat.n / 0.4) : 0 }}><b>{count}</b></span>))}</div>
+        <div className="grades kdn-gr-gcells" style={{ "--gn": stat.grades.length }} title={stat.grades.map((count, index) => `${index + 1}등급 ${count}명`).join(" · ")}>{rawColors(() => stat.grades.map((count, index) => <span key={index} className={count ? "" : "is-zero"} style={{ "--gcx": gradeFill(index + 1, gradeSystem), "--gk": stat.n ? Math.min(1, count / stat.n / 0.4) : 0 }}><b>{count}</b></span>))}</div>
       </div>; })}
       <div className="legend"><span><i className="bar" />반 평균</span><span><i className="avgline" />전체 평균</span></div>
     </div>
-    <ClassBreakdown compact={lightNew} label="반별 상세 통계 · 등급별 인원과 비율">
+    <ClassBreakdown compact={separateMean} label="반별 상세 통계 · 등급별 인원과 비율">
     <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
       {/* 점수 통계 + 반 평균 등급 + 등급별 인원(인원 / 반 안 비율). 0명 칸은 흐리게. */}
       <thead><tr><th rowSpan={2}>평균 순위</th><th rowSpan={2}>반</th><th rowSpan={2}>인원</th><th rowSpan={2}>평균</th><th rowSpan={2}>전체 대비</th><th rowSpan={2}>평균 등급</th><th rowSpan={2}>중앙값</th><th rowSpan={2}>최고</th><th rowSpan={2}>최저</th><th rowSpan={2}>표준편차</th><th colSpan={gradeSystem} className="grp">등급별 인원</th></tr>
@@ -438,7 +448,7 @@ export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100
       <tbody>{ordered.map(stat => <tr key={stat.classNo}><td><span className={`rk${rankOf.get(stat.classNo) <= 3 ? " top" : ""}`}>{rankOf.get(stat.classNo)}</span></td><td><b>{stat.classNo}반</b></td><td>{stat.n}명</td><td className="mean"><b>{fmt(stat.mean, 1)}</b></td><td><span className={stat.mean - overall >= 0 ? "up" : "down"}>{stat.mean - overall >= 0 ? "▲" : "▼"} {fmt(Math.abs(stat.mean - overall), 1)}</span></td>{rawColors(() => <td className="mg" style={stat.meanGrade == null ? undefined : { "--gcx": gradeColor(Math.min(gradeSystem, Math.max(1, Math.round(stat.meanGrade))), gradeSystem) }}><b>{stat.meanGrade == null ? "-" : fmt(stat.meanGrade, 2)}</b></td>)}<td>{fmt(stat.median, 1)}</td><td>{fmt(stat.max, 1)}</td><td>{fmt(stat.min, 1)}</td><td>{fmt(stat.sd, 1)}</td>{rawColors(() => stat.grades.map((count, index) => <td key={index} className={`g${count ? "" : " zero"}`} style={{ "--gcx": gradeColor(index + 1, gradeSystem), "--gk": stat.n ? `${Math.round(Math.min(1, count / stat.n / 0.5) * 34)}%` : "0%" }}>{count ? <><b>{count}</b><small>{fmt(count / stat.n * 100, 0)}%</small></> : <b className="nil">–</b>}</td>))}</tr>)}</tbody>
     </table></div>
     </ClassBreakdown>
-    {combined && written.length > 0 && <ClassBreakdown compact={lightNew} label="정기시험별 반 평균 · 점수 변화">
+    {combined && written.length > 0 && <ClassBreakdown compact={separateMean} label="정기시험별 반 평균 · 점수 변화">
     <div className="kdn-gr-cls-tablewrap"><table className="kdn-gr-cls-table">
       <caption>정기시험별 반 평균 (원점수)</caption>
       <thead><tr><th>반</th>{written.map(item => <th key={item.id}>{item.title}<small> / {item.maxScore || 100}</small></th>)}{written.length >= 2 && <th>{written[0].title} → {written[written.length - 1].title}</th>}</tr></thead>
@@ -449,8 +459,8 @@ export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100
   </section>;
 }
 
-// 시안 분포 C: 학번·이름으로 한 학생의 점수·석차·등급과 다음 등급까지 남은 점수를 바로 확인하고,
-// 오른쪽에는 등급컷 ±1점 안의 경계 학생(동점·근소 차이)을 모아 재확인할 수 있게 합니다.
+// 시안 분포 C: 학번·이름으로 한 학생의 점수·석차·등급을 바로 확인하고,
+// 오른쪽에는 등급컷 ±1점 안의 경계 학생(동점·근소 차이)을 컷별로 모아 재확인할 수 있게 합니다.
 const NINE_CUMULATIVE = [0.04, 0.11, 0.23, 0.4, 0.6, 0.77, 0.89, 0.96, 1];
 export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoffs = [], written = [], areas = [], combined = false, total = 0, gradeSystem = 5, onEdit }) {
   const points = React.useMemo(() => rows.map(row => ({ row, score: scoreOf(row) })).filter(point => Number.isFinite(point.score) && point.row.rank), [rows, scoreOf]);
@@ -462,10 +472,7 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
   const nine = React.useMemo(() => {
     if (Number(gradeSystem) === 9 || !points.length) return null;
     const count = points.length;
-    const gradeOf = rank => NINE_CUMULATIVE.findIndex(ratio => rank <= Math.max(1, Math.round(count * ratio))) + 1;
-    const mins = {};
-    for (const point of points) { const g = gradeOf(point.row.rank); mins[g] = Math.min(mins[g] ?? Infinity, point.score); }
-    return { gradeOf, mins };
+    return rank => NINE_CUMULATIVE.findIndex(ratio => rank <= Math.max(1, Math.round(count * ratio))) + 1;
   }, [points, gradeSystem]);
   const matches = React.useMemo(() => {
     const q = query.trim();
@@ -474,33 +481,17 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
   }, [points, query]);
   const selected = points.find(point => point.row.sid === selectedSid) || null;
   const pick = sid => { setSelectedSid(sid); setOpen(false); const hit = points.find(point => point.row.sid === sid); if (hit) setQuery(`${hit.row.sid} ${hit.row.name || ""}`.trim()); };
-  const cutOf = grade => cutoffs.find(item => Number(item.grade) === Number(grade))?.min ?? null;
-  const boundary = React.useMemo(() => {
-    const list = [];
-    cutoffs.slice(0, -1).forEach(item => {
-      if (item.min == null) return;
-      const atCut = points.filter(point => point.score === item.min).length;
-      points.forEach(point => {
-        const diff = point.score - item.min;
-        if (Math.abs(diff) > 1) return;
-        const tag = diff === 0 ? (atCut > 1 ? { text: `컷 동점 ${atCut}명`, tone: "tie" } : { text: "컷 학생", tone: "cut" }) : diff > 0 ? { text: `${fmt(diff, digits)} 여유`, tone: "up" } : { text: `${fmt(-diff, digits)} 부족`, tone: "down" };
-        list.push({ ...point, label: `${item.grade}/${Number(item.grade) + 1} 컷`, tag, diff });
-      });
-    });
-    return list.sort((a, b) => b.score - a.score);
-  }, [points, cutoffs, digits]);
+  // 등급컷 ±1점 안의 학생을 컷마다 모은다. 0은 컷에 걸린 학생, 음수는 컷 아래 학생이다.
+  const boundary = React.useMemo(() => cutoffs.slice(0, -1).filter(item => item.min != null).map(item => ({
+    grade: item.grade, min: item.min,
+    list: points.map(point => ({ ...point, diff: Number((point.score - item.min).toFixed(2)) }))
+      .filter(point => Math.abs(point.diff) <= 1).sort((a, b) => b.score - a.score || (a.row.rank || 0) - (b.row.rank || 0)),
+  })), [points, cutoffs]);
   const row = selected?.row;
   const score = selected?.score;
   const percent = row?.rank && total ? ((row.rank / total) * 100) : null;
-  const band = (current, next, value) => current == null || next == null || next <= current ? null : Math.max(0, Math.min(100, ((value - current) / (next - current)) * 100));
   const g5 = row?.grade || null;
-  const cur5 = g5 ? cutOf(g5) : null, next5 = g5 > 1 ? cutOf(g5 - 1) : null;
-  const g9 = nine && row ? nine.gradeOf(row.rank) : null;
-  const cur9 = g9 ? nine.mins[g9] : null, next9 = g9 > 1 ? nine.mins[g9 - 1] : null;
-  const bars = [
-    g5 && { key: "5", title: `${gradeSystem}등급제`, head: g5 === 1 ? "최상위 등급" : next5 == null ? "상위 컷 없음" : `${g5 - 1}등급까지 ${fmt(Math.max(0, next5 - score), digits)}점 · 컷 ${fmt(next5, digits)}`, foot: g5 === 1 ? `1등급 컷 ${fmt(cur5, digits)}보다 ${fmt(score - cur5, digits)}점 위` : `${g5}등급 컷 ${fmt(cur5, digits)} ↔ ${g5 - 1}등급 컷 ${fmt(next5, digits)}`, pos: g5 === 1 ? 100 : band(cur5, next5, score) },
-    g9 && { key: "9", title: "9등급제 (참고)", head: g9 === 1 ? "최상위 등급" : `${g9 - 1}등급까지 ${fmt(Math.max(0, next9 - score), digits)}점 · 컷 ${fmt(next9, digits)}`, foot: g9 === 1 ? "같은 석차를 9등급 비율로 환산" : `${g9}등급 컷 ${fmt(cur9, digits)} ↔ ${g9 - 1}등급 컷 ${fmt(next9, digits)}`, pos: g9 === 1 ? 100 : band(cur9, next9, score) },
-  ].filter(Boolean);
+  const g9 = nine && row ? nine(row.rank) : null;
   const parts = combined && row ? [
     ...written.map(item => ({ label: item.title, value: row.writtenScores?.[item.id], max: Number(item.maxScore) || 100, kind: "w" })),
     ...areas.map(area => ({ label: area.name, value: row.areaScores?.[area.id], max: Number(area.maxScore) || 100, kind: "p" })),
@@ -508,12 +499,12 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
   return <div className="kdn-lk">
     <section className="kdn-lk-main">
       <div className="kdn-lk-search">
-        <span className="ic" aria-hidden="true">⌕</span>
+        <span className="ic" aria-hidden="true"><Search size={18}/></span>
         <input value={query} placeholder="학번 또는 이름으로 등급 확인" onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setOpen(true); }}
           onKeyDown={event => { if (event.key === "Enter" && matches[0]) pick(matches[0].row.sid); }} aria-label="학생 학번 또는 이름" />
         {open && matches.length > 0 && <div className="kdn-lk-suggest" role="listbox">{matches.map(({ row: item, score: value }) => <button key={item.sid} type="button" data-kdn-bare role="option" onMouseDown={event => event.preventDefault()} onClick={() => pick(item.sid)}><b>{item.sid}</b><span>{item.name || ""}</span><small>{item.classNumber ? `${item.classNumber}반 ${item.number || ""}번` : ""}</small><em>{fmt(value, digits)}점 · {item.grade || "-"}등급</em></button>)}</div>}
       </div>
-      {!row ? <div className="kdn-lk-empty"><b>학생을 검색하세요</b><span>학번이나 이름을 입력하면 점수·석차·등급과 다음 등급까지 남은 점수를 보여줍니다. 오른쪽 경계 학생을 눌러도 됩니다.</span></div> : <>
+      {!row ? <div className="kdn-lk-empty"><b>학생을 고르세요</b><span>학번이나 이름으로 찾거나, 등급 경계 학생을 누르면 점수와 석차가 나옵니다.</span></div> : <>
         <div className="kdn-lk-who"><span className="av">{String(row.name || "?").charAt(0)}</span><div><b>{row.name || row.sid}</b><small>{row.sid} · {row.classNumber || "-"}반 {row.number || "-"}번 · {combined ? "학기말 환산 점수 기준" : "정기시험 점수 기준"}</small></div>{onEdit && <button type="button" onClick={() => onEdit(row)}>성적 수정</button>}</div>
         <div className="kdn-lk-big">
           <div><span>{combined ? "환산 점수" : "점수"}</span><b>{fmt(score, digits)}</b><small>{combined && row.officialScore != null ? `원점수 ${row.officialScore}` : `${maxScore}점 만점`}</small></div>
@@ -521,7 +512,6 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
           <div className="is-accent"><span>{gradeSystem}등급제</span><b>{g5 || "-"}<em>등급</em></b><small>{combined && row.achievement ? `성취도 ${row.achievement}` : ""}</small></div>
           {g9 && <div><span>9등급제 (참고)</span><b>{g9}<em>등급</em></b><small>같은 석차 기준</small></div>}
         </div>
-        <div className="kdn-lk-next">{bars.map(bar => <div key={bar.key}><div className="t"><b>{bar.title}</b><span>{bar.head}</span></div><div className="prog">{bar.pos != null && <i style={{ width: `${bar.pos}%` }} />}</div><small>{bar.foot}{bar.pos != null && g5 !== 1 && bar.key === "5" ? ` 사이 ${Math.round(bar.pos)}% 지점` : ""}{bar.pos != null && g9 !== 1 && bar.key === "9" ? ` 사이 ${Math.round(bar.pos)}% 지점` : ""}</small></div>)}</div>
         {parts.length > 0 && <div className="kdn-gr-parts kgl kdn-lk-bars">
           <div className="kdn-gr-parts-head"><b>평가별 점수</b></div>
           {parts.map(part => { const ratio = part.value == null ? 0 : Math.max(0, Math.min(1, Number(part.value) / part.max)); return <div key={part.label} className={`kdn-gr-part is-${part.kind}`}><span title={part.label}>{part.label}</span><div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div><b>{fmt(part.value, 1)}<small> / {part.max}</small></b></div>; })}
@@ -529,10 +519,14 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
       </>}
     </section>
     <aside className="kdn-lk-side">
-      <div className="h"><b>등급 경계 학생</b><span>컷 ±1점 안 · 동점자·재확인 대상</span></div>
-      {!boundary.length ? <p className="none">컷 ±1점 안에 있는 학생이 없습니다.</p> : <div className="list">{boundary.map(item => <button key={`${item.label}-${item.row.sid}`} type="button" data-kdn-bare className={item.row.sid === selectedSid ? "is-on" : ""} onClick={() => pick(item.row.sid)}>
-        <b className="sc">{fmt(item.score, digits)}</b><span className="nm">{item.row.name || item.row.sid}<small>{item.row.classNumber ? `${item.row.classNumber}반 · ` : ""}{item.label}</small></span><em className={`tg ${item.tag.tone}`}>{item.tag.text}</em>
-      </button>)}</div>}
+      <div className="h"><b>등급 경계 학생</b><span title="동점자를 정하거나 채점을 다시 확인할 때 봅니다.">등급컷 ±1점</span></div>
+      <div className="list">{boundary.map(cut => <section key={cut.grade}>
+        <header><b>{cut.grade}등급 컷</b><span>{fmt(cut.min, digits)}점</span></header>
+        {cut.list.map(item => <button key={item.row.sid} type="button" data-kdn-bare aria-pressed={item.row.sid === selectedSid} className={item.row.sid === selectedSid ? "is-on" : ""} onClick={() => pick(item.row.sid)}>
+          <b className="sc">{fmt(item.score, digits)}</b><span className="nm">{item.row.name || item.row.sid}</span><small>{item.row.classNumber ? `${item.row.classNumber}반 ${item.row.number || ""}번` : item.row.sid}</small>
+          <em className={`tg ${item.diff === 0 ? "cut" : ""}`}>{item.diff === 0 ? "컷" : `${item.diff > 0 ? "+" : "−"}${fmt(Math.abs(item.diff), digits)}`}</em>
+        </button>)}
+      </section>)}</div>
     </aside>
   </div>;
 }

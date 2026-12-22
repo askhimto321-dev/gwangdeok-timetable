@@ -2,7 +2,7 @@
 // 한글 5.x 이진 문서. HWPX와 같은 출력 전용 값과 표 구조를 사용한다.
 import { bytes, zeros, u8, u16, u32, utf16, record, fontIds, hwpContainer } from "./hwpBinary.js";
 import { hwpPicture } from "./hwpPicture.js";
-import { serviceTables, serviceFontSizes } from "./serviceHwpx.js";
+import { formFontSizes, planFills, serviceTables } from "./serviceHwpx.js";
 
 const sum=values=>values.reduce((n,v)=>n+v,0);
 const width=50400, limit=72900;
@@ -33,28 +33,29 @@ function breaks(value,room,size){
   }
   return starts;
 }
-function cellData(cell,available,report){
+function cellData(cell,available,kind){
+  const report=kind==="report", sizes=formFontSizes(kind);
   const pad=cell.left || report?510:141;
   const inner=available-pad*2;
   const lines=cell.lines || cell.value.split("\n").map(value=>["",value]);
-  const paragraphs=lines.map(([heading,body=""])=>{
+  const paragraphs=lines.map(([heading,body="",strong=26,left=cell.left])=>{
     const value=heading+body;
-    const font=heading ? 26 : cell.font;
-    const size=serviceFontSizes[font];
+    const font=heading ? strong : cell.font;
+    const size=sizes[font];
     const starts=breaks(value,inner,size);
-    return {value,font,size,starts,shape:cell.left?0:1,room:inner,
+    return {value,font,size,starts,shape:left?0:1,room:inner,
       next:heading && body ? heading.length : 0, height:Math.ceil(size*1.3)*starts.length};
   });
   return {...cell,pad,inner,available,paragraphs,needed:sum(paragraphs.map(p=>p.height))+380};
 }
 
-function measure({rows,columns},report){
+function measure({rows,columns},kind){
   const grid=rows.map(({min,start=0,cells})=>{
     let col=start;
     const contents=cells.map(c=>{
       const pos=col;
       col+=c.span;
-      return {...cellData(c,sum(columns.slice(pos,col)),report),pos};
+      return {...cellData(c,sum(columns.slice(pos,col)),kind),pos};
     });
     const height=Math.max(min,...contents.map(c=>c.image || c.rowSpan?0:c.needed));
     return {contents,height};
@@ -65,7 +66,7 @@ function measure({rows,columns},report){
     const last=grid.at(-1);
     if(available<signature.needed){
       const value=signature.value.replaceAll("\n\n","\n");
-      last.contents[0]=cellData({...signature,value},signature.available,false);
+      last.contents[0]=cellData({...signature,value},signature.available,kind);
     }
     last.height=Math.max(last.contents[0].needed,Math.min(last.height,available));
   }
@@ -104,14 +105,15 @@ function generalDocument(doc){
   return blocks;
 }
 
-const borderOf=style=>["title","band"].includes(style)?3:["phone","label"].includes(style)?4:2;
+const planStyles=Object.keys(planFills);
+const borderOf=(style,kind)=>kind==="plan" ? 5+planStyles.indexOf(style) : ["title","band"].includes(style)?3:["phone","label"].includes(style)?4:2;
 
 export function buildProjectHwp(doc){
-  const report=doc.serviceForm?.kind==="report";
+  const kind=doc.serviceForm?.kind, sizes=formFontSizes(kind);
   const tables=doc.serviceForm?serviceTables(doc):generalDocument(doc);
   let serial=1;
   const source=[],preview=[];
-  function paragraph({value="",font=2,size=serviceFontSizes[font],shape=0,starts=[0],room=width,
+  function paragraph({value="",font=2,size=sizes[font],shape=0,starts=[0],room=width,
     next=0,level=0,y=0,last=true,first=false,object,page=false}){
     const ctrl=first ? bytes(extended(2,controls.section),extended(2,controls.column)) : zeros(0);
     const inline=object ? extended(11,object.code) : zeros(0);
@@ -137,7 +139,7 @@ export function buildProjectHwp(doc){
   }
   let top=0;
   tables.forEach((table,i)=>{
-    const {grid,w,h,cols}=measure(table,report);
+    const {grid,w,h,cols}=measure(table,kind);
     const mark=doc.serviceForm?doc.serviceForm.mark:i===0?doc.banner:"";
     const page=i>0 && (!!doc.serviceForm || table.page || top+h>limit);
     if(page)top=0;
@@ -159,9 +161,9 @@ export function buildProjectHwp(doc){
         const span=c.rowSpan||1;
         const height=sum(grid.slice(r,r+span).map(row=>row.height));
         const count=c.image?1:c.paragraphs.length;
-        const flags=0x01000020 | (r===0 && ["title","label"].includes(c.style)?0x02000000:0);
+        const flags=0x01000020 | (r===0 && kind!=="plan" && ["title","label"].includes(c.style)?0x02000000:0);
         source.push(record(72,2,u32(count,flags),u16(c.pos,r,c.span,span),u32(c.available,height),
-          u16(c.pad,c.pad,141,141,borderOf(c.style)),u32(c.available),zeros(9)));
+          u16(c.pad,c.pad,141,141,borderOf(c.style,kind)),u32(c.available),zeros(9)));
         if(c.image){photo(c,height);continue;}
         let y=0;
         c.paragraphs.forEach((p,index)=>{

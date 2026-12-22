@@ -144,3 +144,17 @@ test("긴 이름과 여러 줄의 활동 내용이 있는 확인서에서도 0�
   assert.match(all,/총29명.*완료.*광덕고등학교장\(직인\)/);
   for(let n=1;n<30;n++) assert.equal(all.split("긴이름"+String(n).padStart(2,"0")).length-1,n===1?2:1);
 });
+
+test("프봉 계획서 PDF는 10차시까지 학교 양식처럼 한 장에 담고, 넘치면 빠짐없이 다음 장에 잇는다",async()=>{
+  const plan=n=>Array.from({length:n},(_,i)=>({date:"2027-04-"+String(i+1).padStart(2,"0"),
+    start:"16:30",end:"17:30",place:"학교 도서관",content:"차시내용"+String(i+1).padStart(2,"0")}));
+  const record={...sample,status:"planned",planArea:"캠페인활동",purpose:"처음 책을 빌리는 어려움을 줄이고자 한다.",
+    method:"자주 받는 질문을 모아 그림 안내서를 만든다.",expected:"스스로 책을 빌리고 반납할 수 있다."};
+  const one=await pages({...record,plan:plan(10)},"plan");
+  assert.equal(one.length,1);
+  assert.match(one[0].text,/활동목적.*운영방법.*기대효과.*차시내용10.*광덕고등학교장귀하/);
+  const many=await pages({...record,plan:plan(24)},"plan");
+  assert.ok(many.length>1);
+  const all=many.map(page=>page.text).join("");
+  for(const {content} of plan(24)) assert.equal(all.split(content).length-1,1);
+});

@@ -1,4 +1,5 @@
 import { escXml as esc } from "./addPlanHwpx.js";
+import { planColumns } from "./serviceHwpx.js";
 
 // 학교 서식의 행 높이는 최솟값이다. 입력이 길면 행과 쪽을 늘리고 사진과 설명은 함께 넘긴다.
 const css = `
@@ -70,6 +71,61 @@ const css = `
   @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;
 
+// 화면 미리보기도 이 표와 스타일을 그대로 쓴다. 선택자는 모두 .plan-form 안으로 묶어 다른 화면에 번지지 않게 한다.
+export const planCss = `
+  .plan-form{--line:.3mm solid #7f7f7f;--wide:.5mm solid #7f7f7f;color:#000;background:#fff;
+    font:10pt/1.45 "Malgun Gothic","Noto Sans CJK KR",sans-serif;font-variant-numeric:tabular-nums;
+    word-break:keep-all;overflow-wrap:anywhere}
+  .plan-form .mark{margin:0 0 2mm;font-weight:700;text-align:left}
+  .plan-form table{width:100%;border-collapse:collapse;table-layout:fixed;border:var(--wide);background:#fff;color:#000}
+  .plan-form :is(th,td){border:var(--line);height:7.5mm;padding:.8mm .6mm;text-align:center;vertical-align:middle;
+    white-space:pre-wrap;font-size:10pt;line-height:1.35;font-weight:400;color:#000;background:#fff}
+  .plan-form th{background:#e5e5e5;font-weight:700}
+  .plan-form .title{font-size:14pt;line-height:1.35}
+  .plan-form .title small{display:block;font-size:12pt;font-weight:700;color:#000}
+  .plan-form .head{height:4.5mm;padding-block:0}
+  .plan-form .slot{height:11.2mm;background:#e5e5e5}
+  .plan-form .before{border-right:.9mm double #7f7f7f}
+  .plan-form .goal{height:22.1mm;text-align:left;padding:1.2mm 2mm}
+  .plan-form .goal p{margin:0;padding-left:23mm;text-indent:-23mm;white-space:pre-wrap;color:#000}
+  .plan-form .goal b{display:inline-block;width:23mm;text-indent:0;color:#000}
+  .plan-form .sessions th{height:10.5mm}
+  .plan-form .session :is(th,td){height:9.9mm}
+  .plan-form .session th{font-weight:400}
+  .plan-form .sign{height:28.7mm;font-weight:700;line-height:1.75;padding:1.5mm 2mm}
+  .plan-form .sign p{margin:0;color:#000}
+  .plan-form .sign p:last-child{text-align:left}
+  .plan-form tr{break-inside:avoid}
+  .plan-form tr:has(+.signature){break-after:avoid}
+`;
+const planColgroup=planColumns.map(n=>`<col style="width:${(n/482.72).toFixed(3)}%">`).join("");
+export function planMarkup(f) {
+  const half=f.people.length/2;
+  const td=(value,span=1,name="")=>`<td${span>1?` colspan="${span}"`:""}${name?` class="${name}"`:""}>${esc(value)}</td>`;
+  const th=(value,span=1,name="",more="")=>`<th${span>1?` colspan="${span}"`:""}${name?` class="${name}"`:""}${more}>${esc(value)}</th>`;
+  const people=Array.from({length:half},(_,i)=>{
+    const [a,b]=[f.people[i],f.people[i+half]];
+    return `<tr>${td(a[0])}${td(a[1],2)}${td(a[2])}${td(a[3],1,"before")}${td(b[0])}${td(b[1],4)}${td(b[2],3)}${td(b[3])}</tr>`;
+  }).join("");
+  const spans=[1,1,2,6,3,3];
+  const names=["차시","활동일시(월/일)","봉사활동 영역","봉사활동 내용","봉사주관기관","봉사장소"];
+  return `<div class="plan-form">${f.mark?`<p class="mark">${esc(f.mark)}</p>`:""}
+    <table aria-label="${esc(f.title)}"><colgroup>${planColgroup}</colgroup><tbody>
+    <tr><th class="title" colspan="9" rowspan="2">${esc(f.title)}<small>${esc(f.subtitle)}</small></th>
+      ${th("결\n재",2,"",' rowspan="2"')}${th("담당교사",3,"head")}${th("부장",2,"head")}</tr>
+    <tr>${td("",3,"slot")}${td("",2,"slot")}</tr>
+    <tr>${th("프로젝트명",2,"",' scope="row"')}${td(f.projectName,14)}</tr>
+    <tr>${th("인적사항",2,"",` rowspan="${half+1}"`)}${th("순서")}${th("학번",2)}${th("성명")}${th("비고",1,"before")}${th("순서")}${th("학번",4)}${th("성명",3)}${th("비고")}</tr>
+    ${people}
+    <tr>${th("활동 기간 및 시간",2,"",' scope="row"')}${td(f.period,14)}</tr>
+    <tr>${th("활동 동기 및\n활동 목표",2,"",' scope="row"')}<td colspan="14" class="goal">${f.goals.map(([name,value])=>
+      `<p><b>○ ${esc(name)}</b>${esc(value)}</p>`).join("")}</td></tr>
+    <tr class="sessions">${names.map((name,i)=>th(name,spans[i])).join("")}</tr>
+    ${f.sessions.map(row=>`<tr class="session">${th(row[0])}${row.slice(1).map((v,i)=>td(v,spans[i+1])).join("")}</tr>`).join("")}
+    <tr class="signature"><td colspan="16" class="sign">${[...f.sign,f.principal].map(v=>`<p>${esc(v)}</p>`).join("")}</td></tr>
+    </tbody></table></div>`;
+}
+
 function photoRows(photos) {
   const rows=[];
   for(let i=0;i<Math.max(1,photos.length);i+=3) {
@@ -139,6 +195,6 @@ function certificate(f) {
 
 export function servicePrintHtml(doc) {
   const f=doc.serviceForm;
-  const content=f.kind==="certificate" ? certificate(f) : report(f,doc.photos||[]);
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(doc.filename)}</title><style>${css}</style></head><body>${content}</body></html>`;
+  const content=f.kind==="plan" ? planMarkup(f) : f.kind==="certificate" ? certificate(f) : report(f,doc.photos||[]);
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(doc.filename)}</title><style>${css}${f.kind==="plan"?planCss:""}</style></head><body>${content}</body></html>`;
 }

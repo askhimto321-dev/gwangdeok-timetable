@@ -1,7 +1,8 @@
-// 학교 서식 3-2와 단체봉사 확인서의 한글·PDF·인쇄용 값. 저장 객체에 출력 전용 값을 더하지 않는다.
+// 학교 계획서, 서식 3-2와 단체봉사 확인서의 한글·PDF·인쇄용 값. 저장 객체에 출력 전용 값을 더하지 않는다.
 import { slotMinutes } from "./projectRules.js";
 import { formatMinutes } from "./projectFlow.js";
 import { serviceAreas, serviceDefaults } from "./serviceSources.js";
+import { projectMembers, memberRole } from "./projectMembers.js";
 export { serviceAreas };
 const school = "광덕고등학교";
 const text = value => String(value ?? "").replace(/\r\n?/g,"\n").replace(/\t/g,"    ")
@@ -38,10 +39,49 @@ export function certificateDefaults(p) {
     }};
 }
 
+// 학교 계획서 서식의 칸 이름·순서·줄 수를 그대로 따른다. 인적사항은 10명, 차시는 10줄이 기본이고
+// 넘치는 만큼만 줄을 늘린다. 작성 중인 초안도 볼 수 있도록 빈 날짜나 시간은 오류로 막지 않는다.
+const planRowCount=10;
+const validDay=d=>/^\d{4}-\d\d-\d\d$/.test(d);
+function planForm(p,blank) {
+  const members=projectMembers(p);
+  const previous=!p.members?.length && members.length>0;
+  const slots=[...(p.plan || [])].sort((a,b)=>
+    String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)));
+  const dates=[...new Set(slots.map(s=>s.date).filter(validDay))];
+  const total=sum(slots);
+  const people=members.map((m,i)=>{
+    const role=memberRole(p,m);
+    return [String(i+1),text(m.sid),text(m.name),role==="참여"?"":role];
+  });
+  while(people.length<planRowCount || people.length%2)people.push([String(people.length+1),"","",""]);
+  const sessions=slots.map((s,i)=>[String(i+1),
+    [validDay(s.date) && Number(s.date.slice(5,7))+"/"+Number(s.date.slice(8)),
+      s.start && s.end && s.start+"~"+s.end].filter(Boolean).join("\n"),
+    text(p.planArea),text(s.content),school,text(s.place)]);
+  while(sessions.length<planRowCount)sessions.push([String(sessions.length+1),"","","","",""]);
+  const emptyDay=p.year+"년        월        일";
+  return {kind:"plan",blank,title:"학생주도 프로젝트 봉사활동 계획서",subtitle:"(모둠형･융합형)",
+    mark:blank?"":[p.preview && "연습용",p.status==="draft" && "초안",p.status==="withdrawn" && "신청 철회",
+      previous && "2026학년도 명단"].filter(Boolean).join(" · "),
+    projectName:text(p.title),people,
+    period:dates.length ? day(dates[0])+"부터 "+day(dates.at(-1))+"까지 ( "+dates.length+" )일간,  총 ( "+
+      (total%60 ? formatMinutes(total)+" )" : total/60+" )시간") :
+      emptyDay+"부터 "+emptyDay+"까지 (      )일간,  총 (      )시간",
+    // 화면의 세 항목은 학교 서식의 '활동 동기 및 활동 목표' 한 칸에 순서대로 들어간다.
+    goals:[["활동 목적",p.purpose],["운영 방법",p.method],["기대 효과",p.expected]]
+      .map(([name,value])=>[name,text(value)]).filter(([,value])=>value),
+    sessions,sign:["위와 같이 학생주도 프로젝트형 봉사활동 계획서를 제출합니다.",emptyDay,
+      "대표학생 성명 :   "+(text(members[0]?.name) || "                    ")+"   (인)",
+      "확   인   자 : 담당교사   "+(text(p.teacherName) || "                    ")],
+    principal:"광덕고등학교장 귀하"};
+}
+
 export function serviceForm(project,kind,options) {
   const blank=project.blank===true;
   const p=blank ? {year:project.year,type:project.type,members:[],actual:[]} : project;
-  if(p.type!=="service" || !["certificate","report"].includes(kind)) throw new Error("프봉 서식을 확인하세요.");
+  if(p.type!=="service" || !["plan","certificate","report"].includes(kind)) throw new Error("프봉 서식을 확인하세요.");
+  if(kind==="plan")return planForm(p,blank);
   const report=kind==="report";
   const slots=ordered(p);
   const stamp=[report?"[서식 3-2]":"",p.preview?"연습용":""].filter(Boolean);

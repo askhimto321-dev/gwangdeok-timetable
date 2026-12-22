@@ -65,5 +65,29 @@ test("프봉 제출 서식에서는 실제 기록만 날짜순으로 출력하�
   assert.doesNotMatch(JSON.stringify(f),/교사용 메모/);
   assert.throws(()=>projectOutputDocument({...p,photoCount:1},"report"),/사진/);
   assert.equal(projectOutputDocument({...p,type:"research"},"report").serviceForm,undefined);
-  assert.equal(projectOutputDocument(p,"plan").serviceForm,undefined);
+  assert.equal(projectOutputDocument({...p,type:"research"},"plan").serviceForm,undefined);
+});
+
+test("프봉 계획서는 학교 양식처럼 인적사항 10칸과 차시 10줄을 두고 넘치는 만큼만 늘린다",()=>{
+  const f=projectOutputDocument({...p,planArea:"환경보호활동",purpose:"안내",method:"",expected:"이용 증가"},"plan").serviceForm;
+  assert.equal(f.people.length,10);
+  assert.equal(f.sessions.length,10);
+  assert.deepEqual(f.people[0].slice(0,3),["1","10902","가상 학생 가"]);
+  assert.deepEqual(f.sessions[0],["1","4/20\n16:30~18:00","환경보호활동","도서 분류","광덕고등학교","도서관"]);
+  assert.deepEqual(f.sessions[9],["10","","","","",""]);
+  assert.match(f.period,/2027년 4월 20일부터 2027년 4월 20일까지 \( 1 \)일간/);
+  assert.deepEqual(f.goals.map(([name])=>name),["활동 목적","기대 효과"]);
+  const many=projectOutputDocument({...p,members:Array.from({length:11},(_,i)=>({sid:String(10101+i),name:"참여자"+i})),
+    plan:Array.from({length:12},(_,i)=>({...row,date:"2027-05-"+String(i+1).padStart(2,"0")}))},"plan").serviceForm;
+  assert.equal(many.people.length,12);
+  assert.equal(many.sessions.length,12);
+});
+
+test("빈 계획서와 날짜를 덜 적은 초안도 학교 양식으로 나온다",()=>{
+  const blank=projectOutputDocument({...p,blank:true},"plan").serviceForm;
+  assert.doesNotMatch(JSON.stringify(blank),/가상 학생|독서 봉사|예시교사|도서관/);
+  assert.match(blank.period,/2027년 +월 +일부터/);
+  const draft=projectOutputDocument({...p,status:"draft",plan:[{...row,date:"",start:"",end:""}]},"plan").serviceForm;
+  assert.equal(draft.mark,"초안");
+  assert.equal(draft.sessions[0][1],"");
 });

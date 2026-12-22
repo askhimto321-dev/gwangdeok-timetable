@@ -1,12 +1,14 @@
-// 두 학교 서식 모두 PDF의 실제 글자 폭으로 줄을 나눈다. 모든 치수는 A4의 pt 단위다.
+// 학교 서식 모두 PDF의 실제 글자 폭으로 줄을 나눈다. 모든 치수는 A4의 pt 단위다.
 export function drawServicePdf(form,photos=[],pdf) {
-  const {margin,width,bottom}=pdf;
-  const report=form.kind==="report";
-  const tableTop=form.mark?62:49, titleH=32, capacity=bottom-tableTop-titleH;
+  const {margin,width}=pdf;
+  const report=form.kind==="report", plan=form.kind==="plan";
+  // 계획서는 학교 양식처럼 10차시까지 한 장에 들어가야 한다. 줄 간격과 위아래 여백을 양식에 맞춘다.
+  const bottom=plan?797:pdf.bottom, spacing=plan?1.35:1.45, inset=plan?6:10;
+  const tableTop=form.mark?62:plan?40:49, titleH=32, capacity=bottom-tableTop-titleH;
   const border=report?".28 .64 .71":".39 .4 .42";
   const gray=".9 .9 .9", tint=report?".9 .96 .97":gray;
-  let y,images;
-  function cell(value,w,{size=10,bold=false,center=false,fill,pad=8,leading=size*1.45,color=".04 .06 .08"}={}) {
+  let y,images,leave;
+  function cell(value,w,{size=10,bold=false,center=false,fill,pad=8,leading=size*spacing,color=".04 .06 .08"}={}) {
     const lines=Array.isArray(value)?value:pdf.wrap(value,size,w-2*pad,bold);
     return {w,size,center,fill,pad,leading,lines,color};
   }
@@ -31,6 +33,7 @@ export function drawServicePdf(form,photos=[],pdf) {
     y+=h;
   }
   function start(continued=false) {
+    if(continued) leave?.();
     images=[];
     pdf.start(images);
     if(form.mark) pdf.text(pdf.shape(form.mark,true),margin,52,10);
@@ -42,15 +45,15 @@ export function drawServicePdf(form,photos=[],pdf) {
   function field(label,value,w,minHeight,options={}) {
     const left=header(label,w), right=cell(value,width-w,options);
     const n=right.lines.length;
-    const fullHeight=height([left,right],10);
+    const fullHeight=height([left,right],inset);
     if(y+fullHeight>bottom && fullHeight<=capacity) start(true);
     for(let i=0;i<n;) {
-      if(bottom-y<Math.max(minHeight,Math.min(n-i,2)*right.leading+10)) start(true);
-      let take=Math.min(n-i,Math.floor((bottom-y-10)/right.leading));
+      if(bottom-y<Math.max(minHeight,Math.min(n-i,2)*right.leading+inset)) start(true);
+      let take=Math.min(n-i,Math.floor((bottom-y-inset)/right.leading));
       if(n-i-take===1 && take>2) take--;
       if(Array.isArray(value) && i+take<n && right.lines[i+take-1][0]?.char==="○") take--;
       const cells=[left,{...right,lines:right.lines.slice(i,i+take)}];
-      row(cells,Math.max(minHeight,height(cells,10)));
+      row(cells,Math.max(minHeight,height(cells,inset)));
       i+=take;
     }
   }
@@ -212,6 +215,91 @@ export function drawServicePdf(form,photos=[],pdf) {
       }
     }
   }
+  // 원본 표는 너비 170.3 mm이다. 같은 비율로 본문 너비에 맞추고 칸 높이도 원본을 따른다.
+  function drawPlan() {
+    const mm=n=>n*width/170.3;
+    leave=()=>pdf.rect(margin,tableTop,width,y-tableTop,border,null,1.3);
+    images=[];
+    pdf.start(images);
+    if(form.mark) pdf.text(pdf.shape(form.mark,true),margin,52,10);
+    y=tableTop;
+    const titleW=mm(117.7), boxTop=mm(4.5), boxH=mm(15.7);
+    paint(cell([],titleW,{fill:gray}),margin,y,boxH);
+    pdf.text(pdf.shape(form.title,true),margin+titleW/2,y+boxH/2-3,14,.5,".04 .06 .08");
+    pdf.text(pdf.shape(form.subtitle,true),margin+titleW/2,y+boxH/2+15,12,.5,".04 .06 .08");
+    let x=margin+titleW;
+    paint(header("결\n재",mm(8.7),{pad:2}),x,y,boxH);
+    x+=mm(8.7);
+    for(const name of ["담당교사","부장"]) {
+      paint(header(name,mm(21.95),{pad:2}),x,y,boxTop);
+      paint(cell([],mm(21.95),{fill:gray}),x,y+boxTop,boxH-boxTop);
+      x+=mm(21.95);
+    }
+    y+=boxH;
+
+    const labelW=mm(38.6), line=mm(7.5);
+    field("프로젝트명",form.projectName,labelW,line,{center:true});
+    // 인적사항은 왼쪽 절반을 먼저 채운다. 가운데 이중선으로 두 묶음을 나눈다.
+    const widths=[11.1,20,20,14.9,10.9,19.9,19.9,15].map(mm);
+    const small={center:true,pad:2};
+    const half=form.people.length/2;
+    const head=["순서","학번","성명","비고"];
+    const people=[[...head,...head].map((v,i)=>header(v,widths[i],{pad:2})),
+      ...Array.from({length:half},(_,i)=>[...form.people[i],...form.people[i+half]].map((v,j)=>cell(v,widths[j],small)))];
+    for(let i=0;i<people.length;) {
+      const heights=people.slice(i).map(r=>Math.max(line,height(r,6)));
+      let n=0, total=0;
+      while(n<heights.length && y+total+heights[n]<=bottom) total+=heights[n++];
+      if(!n) { start(true); continue; }
+      const top=y;
+      paint(header("인적사항",labelW),margin,y,total);
+      for(let j=0;j<n;j++) row(people[i+j],heights[j],margin+labelW);
+      const middle=margin+labelW+widths.slice(0,4).reduce((a,b)=>a+b,0);
+      pdf.rect(middle-.9,top,1.8,total,border,"1 1 1");
+      i+=n;
+      if(i<people.length) start(true);
+    }
+    field("활동 기간 및 시간",form.period,labelW,line,{center:true});
+    // 항목 이름은 굵게, 본문은 같은 시작점에 맞춘다.
+    const indent=64;
+    const goals=form.goals.flatMap(([name,value])=>pdf.wrap(value,10,width-labelW-16-indent)
+      .map((glyphs,i)=>({glyphs,indent,...(i===0 && {label:pdf.shape("○ "+name,true),labelX:0})})));
+    field("활동 동기 및\n활동 목표",goals.length?goals:[[]],labelW,mm(22.1));
+
+    const columns=[9.3,29.3,29.2,55.4,23.5,23.6].map(mm);
+    const names=["차시","활동일시(월/일)","봉사활동 영역","봉사활동 내용","봉사주관기관","봉사장소"];
+    const top=names.map((v,i)=>header(v,columns[i],{pad:2})), topH=mm(10.5), minH=mm(9.9);
+    const sign=form.sign.map(value=>cell(value,width,{center:true,bold:true}));
+    sign.push(cell(form.principal,width,{bold:true,pad:12}));
+    const signH=Math.max(mm(28.7),sign.reduce((n,c)=>n+c.lines.length*16,12));
+    const next=()=>{ start(true); row(top,topH); };
+    if(y+topH+minH>bottom) start(true);
+    row(top,topH);
+    form.sessions.forEach((session,at)=>{
+      const cells=session.map((v,i)=>cell(v,columns[i],{center:true,pad:3,...(i===0 && {fill:gray})}));
+      const n=Math.max(1,...cells.map(c=>c.lines.length));
+      const tail=at===form.sessions.length-1 ? signH : 0;
+      const full=Math.max(minH,height(cells,5));
+      if(y+full+tail>bottom && (tableTop+titleH+topH+full+tail<=bottom || bottom-y<42)) next();
+      for(let i=0;i<n;) {
+        if(bottom-y<42) next();
+        const take=Math.min(n-i,Math.floor((bottom-y-5)/cells[0].leading));
+        const part=cells.map(c=>({...c,lines:c.lines.slice(i,i+take)}));
+        row(part,Math.max(i===0 && take===n?minH:0,height(part,5)));
+        i+=take;
+      }
+    });
+    if(y+signH>bottom) start(true);
+    pdf.rect(margin,y,width,signH,border);
+    let at=y+(signH-sign.reduce((n,c)=>n+c.lines.length*16,0))/2;
+    for(const c of sign) for(const glyphs of c.lines) {
+      pdf.text(glyphs,c.center?margin+width/2:margin+c.pad,at+11.5,c.size,c.center?.5:0,c.color);
+      at+=16;
+    }
+    y+=signH;
+    leave();
+  }
   if(report) drawReport();
+  else if(form.kind==="plan") drawPlan();
   else drawCertificate();
 }

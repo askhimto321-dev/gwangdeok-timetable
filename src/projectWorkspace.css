@@ -89,7 +89,7 @@ html:root[data-kd-theme="light-new"] body .kdn-app .krw[data-record-tab="volunte
 .vp .vp-editor .vp-fieldset h3{font-size:17px;letter-spacing:-.03em;display:flex;align-items:center;gap:7px}
 .vp .vp-editor .vp-fieldset h3>svg{color:var(--vp-key);flex:none}
 .vp .vp-editor .vp-fieldset .vpp-guide-btn{color:var(--vp-key);background:var(--vp-tint);padding:6px 10px;border-radius:7px}
-.vp .vp-editor .vp-fieldset .vpp-guide-btn:is(:hover,[aria-expanded=true]){background:var(--vp-example);color:var(--vp-example-ink)}
+.vp .vp-editor .vp-fieldset .vpp-guide-btn:is(:hover,[aria-expanded=true]){background:var(--vpd-sky,var(--vp-tint));color:var(--vpd-blue,var(--vp-key))}
 .vp .vp-choices button:is([data-status=planSubmitted],[data-status=reportSubmitted],[data-status=reviewed]) small{color:var(--vp-warn);font-weight:700}
 .vp .vp-choices button:is([data-status=reportReturned],[data-status=planReturned]) small{color:var(--vp-bad);font-weight:700}
 .vp .vp-choices button[data-status=approved] small{color:var(--vp-key);font-weight:700}

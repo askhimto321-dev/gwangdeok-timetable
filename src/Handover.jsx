@@ -53,7 +53,8 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const listId = React.useId();
   const listToggle = React.useRef(null);
   const [focusTarget, setFocusTarget] = React.useState(null);
-  const [listFolded, setListFolded] = React.useState(false);
+  // 업무를 열면 목록을 접어 본문만 보여 준다. 위의 '업무 목록'을 누르면 나란히 본다.
+  const [listFolded, setListFolded] = React.useState(true);
   const [selection, reselect] = React.useReducer(n => n + 1, 0);
   const [deptId, setDeptId] = React.useState("");
   const [dutyId, setDutyId] = React.useState("");
@@ -105,7 +106,10 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const found = data.roles.flatMap(r => r.duties.map(d => ({ duty: d, role: r }))).find(x => x.duty.id === dutyId);
   const canEditDuty = (role, duty) => !!role && (canManage || (isTeacher && myId && (role.ownerId === myId || (duty?.editors || []).some(e => e.id === myId))));
   const teachers = (accounts?.teacher || []).filter(t => t?.id && t?.name);
-  const open = (id, month = -1) => { reselect(); setOpenMonth(month); setDutyId(id); if (id && window.matchMedia?.("(max-width: 960px)").matches) window.scrollTo({ top: 0 }); };
+  const open = (id, month = -1) => { reselect(); setOpenMonth(month); setDutyId(id);
+    // 누른 목록이 접히면 초점이 사라지므로 연 업무의 본문으로 옮긴다.
+    if (id) requestAnimationFrame(() => { if (!document.activeElement?.offsetParent) detail.current?.focus({ preventScroll: true }); });
+    if (id && window.matchMedia?.("(max-width: 960px)").matches) window.scrollTo({ top: 0 }); };
 
   const claim = (role, on) => saveStructure(v => ({ ...v, roles: v.roles.map(r => r.id === role.id ? { ...r, ownerId: on ? myId : "", ownerName: on ? String(actor?.name || "") : "" } : r) }))
     .then(ok => ok && showToast(on ? "내 담당으로 정했어요." : "담당을 풀었어요.", "success"));
@@ -129,7 +133,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   const setAll = on => setFoldSave({ ...fold, ...Object.fromEntries(visibleRoles.map(r => [r.id, on])) });
   const removeDept = () => { if (roles.length) { showToast("담당이 남아 있는 부서는 지울 수 없어요.", "error"); return; } if (window.confirm(`'${dept.name}' 부서를 지울까요?`)) saveStructure(v => ({ ...v, depts: v.depts.filter(d => d.id !== dept.id) })).then(() => setDeptId("")); };
 
-  const resetView = () => { setListFolded(false); setQuery(""); setDutyId(""); setOpenMonth(-1); setDeptDraft(null); };
+  const resetView = () => { setListFolded(true); setQuery(""); setDutyId(""); setOpenMonth(-1); setDeptDraft(null); };
   const changeView = key => {
     resetView();
     setManage(key === "manage");
@@ -149,9 +153,9 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   };
 
   // 목록을 숨길 때 컴포넌트를 유지해 검색어·선택한 달·스크롤 위치가 바뀌지 않게 한다.
-  const canFold = !!found || !monthly;
+  const canFold = !!found && !manage;
   const folded = canFold && listFolded;
-  const toggleLabel = folded ? "업무 목록 펼치기" : "업무 목록 접기";
+  const toggleLabel = folded ? "업무 목록 함께 보기" : "업무 목록 접기";
   const listButton = <button type="button" className="ho-pane-toggle" data-kdn-bare ref={listToggle}
     aria-label={toggleLabel} title={toggleLabel} aria-expanded={!folded} aria-controls={listId} disabled={!canFold}
     onClick={() => {
@@ -160,10 +164,9 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
       requestAnimationFrame(() => listToggle.current?.focus({ preventScroll: true }));
     }}>
     {folded ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={16} />}
-    <span>{folded ? "목록 펼치기" : "접기"}</span>
+    <span>{folded ? <>업무 목록<small>{visibleRoles.reduce((n, r) => n + r.duties.length, 0)}</small></> : "접기"}</span>
   </button>;
   const closeDetail = () => {
-    setListFolded(false);
     setDutyId("");
     if (folded) requestAnimationFrame(() => {
       const list = document.getElementById(listId);
@@ -227,13 +230,14 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
         {manage && dept && <button type="button" data-kdn-bare className="add-role" onClick={addRole}><Plus size={14} /> 담당 추가</button>}
         {dept?.common && !manage && !mineOnly && <p className="common"><b>공동</b> {dept.common}</p>}
       </aside>}
-      <main className="kho-main" ref={detail}>
+      <main className="kho-main" ref={detail} tabIndex={-1}>
         {assignOpen && canManage ? <AssignPanel data={data} dept={dept} teachers={teachers} onMembers={(addIds, removeIds) => saveStructure(v => ({ ...v, depts: v.depts.map(d => d.id === dept.id ? { ...d, memberAdd: addIds, memberRemove: removeIds } : d) }))} onAssign={(roleId, t) => editRole(roleId, { ownerId: t ? String(t.id) : "", ownerName: t ? String(t.name) : "" })} onClose={() => { setListFolded(false); setAssignOpen(false); }} onOpen={showDuty} />
         : found ? <TaskPanel widen={() => setListFolded(true)} focusTarget={monthly && !folded ? focusTarget : null} pendingEditors={pendingEditors} key={`${myId}-${found.duty.id}-${found.duty.group}`} onAddToPlanner={onAddToPlanner} data={data} duty={found.duty} role={found.role} dept={data.depts.find(d => d.id === found.role.deptId)}
           canEdit={canEditDuty(found.role, found.duty) || siblingDuties(data, found.duty.id).some(x => found.duty.group && x.duty.group === found.duty.group && canEditDuty(x.role, x.duty))}
           canEditOf={canEditDuty} teachers={teachers} actor={actor} showToast={showToast} onMeta={onMeta} editDuty={editDuty} onOpen={showDuty} onClose={closeDetail} initialMonth={openMonth} selection={selection}
           onFindRole={monthly && isTeacher && !found.role.ownerId ? () => {
             changeView("role");
+            setListFolded(false);
             setFoldSave({ ...fold, [found.role.id]: true });
             if (!window.matchMedia("(max-width:960px)").matches) open(found.duty.id);
             requestAnimationFrame(() => document.querySelector(".ho-work .kho-role:has([aria-current=true]) .claim")?.focus());
@@ -343,7 +347,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
     return () => media.removeEventListener("change", resize);
   }, []);
   const [compactNotes, setCompactNotes] = React.useState(desktop);
-  const [mode, setMode] = React.useState(loadMode);
+  const [mode, setMode] = React.useState(loadMode); // A 목록, C 실행표, D 한 장 인계서(인쇄 메뉴에서 연다)
   const [current, select] = React.useState("");
   const [editId, setEditId] = React.useState("");
   const [documentEdit, setDocumentEdit] = React.useState(false);
@@ -530,7 +534,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
   ].filter(Boolean).join(" · ");
   const filterFromList = (person, month) => {
     setWhoFilter(person); setMonthFilter(month); setTab("timeline"); setEditId(""); select("");
-    if (mode === "D") chooseMode("C");
+    if (mode === "D") chooseMode(loadMode());
     panelHeader.current?.closest(".kho-main")?.scrollTo(0, 0);
   };
   const byMonth = groupSteps(visibleSteps);
@@ -588,12 +592,12 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
               onCopyLink={async () => showToast(await copyText(shareLink()) ? "링크를 복사했어요. 로그인한 선생님은 이 업무가 바로 열려요." : "복사하지 못했어요.", "success")}
               onCopyText={async () => showToast(await copyText(`${taskAsText(task, duty.text, whoLabel)}\n\n${shareLink()}`) ? "글로 복사했어요. 메신저에 붙여 넣으세요." : "복사하지 못했어요.", "success")}
               onEditors={editors => editDuty(duty.id, { editors })} />}</span>
-          <button type="button" data-kdn-bare className="kho-ghost" title="인수인계서 인쇄·PDF" onClick={() => printHandover({ duty, dept, roleLabel: roleNo(data, role), owner: role.ownerName, task, whoLabel, siblings: siblings.length > 1 ? siblings.map(x => ({ no: dutyPartNo(x.duty.text), who: x.role.ownerName || roleNo(data, x.role), part: x.duty.part })) : [] })}><Printer size={15} /> 인쇄·PDF</button>
+          <PrintMenu onFull={() => printHandover({ duty, dept, roleLabel: roleNo(data, role), owner: role.ownerName, task, whoLabel, siblings: siblings.length > 1 ? siblings.map(x => ({ no: dutyPartNo(x.duty.text), who: x.role.ownerName || roleNo(data, x.role), part: x.duty.part })) : [] })} onSheet={sheet ? () => chooseMode("D") : null}/>
           {canEdit && (documentView ?
             <button type="button" data-kdn-bare className="kho-pri" onClick={() => documentEdit ? leave(()=>setDocumentEdit(false)) : startDocumentEdit()}>
               {documentEdit ? <><Check size={14}/> 편집 완료</> : <><Pencil size={14}/> 인계서 편집</>}
             </button> : editing ? <button type="button" data-kdn-bare className="kho-pri" onClick={finish}><Check size={14} /> 편집 완료</button> :
-            <button type="button" data-kdn-bare className="kho-pri" onClick={() => {setEditId("");setEditing(true);}}><Pencil size={14} /> 편집</button>)}
+            <button type="button" data-kdn-bare className="kho-ghost ho-line" onClick={() => {setEditId("");setEditing(true);}}><Pencil size={14} /> 편집</button>)}
           <button type="button" data-kdn-bare className="x" onClick={() => leave(onClose)} aria-label="닫기"><X size={16} /></button>
         </div>
       </div>
@@ -898,6 +902,29 @@ function AddMaterial({ onLink, onUpload, showToast }) {
       <div className="ft"><button type="button" data-kdn-bare className="kho-ghost" onClick={() => setPending([])}>취소</button><button type="button" data-kdn-bare className="kho-pri" disabled={pending.some(p => !p.name.trim())} onClick={send}>{pending.length}개 올리기</button></div>
     </div>}
   </div>;
+}
+
+// 인쇄할 문서를 고른다. 한 장 인계서는 화면에서 내용을 확인하고 고친 뒤 인쇄한다.
+function PrintMenu({ onFull, onSheet }) {
+  const [open, setOpen] = React.useState(false);
+  const wrap = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const off = e => { if (!wrap.current?.contains(e.target)) setOpen(false); };
+    const esc = e => { if (e.key === "Escape") { setOpen(false); wrap.current?.querySelector("button")?.focus(); } };
+    document.addEventListener("pointerdown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  if (!onSheet) return <button type="button" data-kdn-bare className="kho-ghost ho-line" onClick={onFull}><Printer size={15} /> 인쇄·PDF</button>;
+  const run = action => () => { setOpen(false); action(); };
+  return <span className="share-wrap" ref={wrap}>
+    <button type="button" data-kdn-bare className="kho-ghost ho-line" aria-expanded={open} onClick={() => setOpen(v => !v)}><Printer size={15} /> 인쇄·PDF<ChevronDown size={14} aria-hidden="true"/></button>
+    {open && <div className="kho-pop ho-print-menu">
+      <button type="button" data-kdn-bare title="모든 단계의 내용과 자료 목록" onClick={run(onFull)}><FileText size={17} aria-hidden="true"/><b>전체 인계서</b></button>
+      <button type="button" data-kdn-bare title="업무 개요와 연간 순서를 한 장으로" onClick={run(onSheet)}><AlignLeft size={17} aria-hidden="true"/><b>한 장 인계서</b></button>
+    </div>}
+  </span>;
 }
 
 function SharePop({ duty, canEdit, teachers, onClose, onCopyLink, onCopyText, onEditors }) {
