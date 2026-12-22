@@ -46,7 +46,7 @@ function taskFor(issue,p,step){
   }
   if(text.startsWith("목적·") || text.startsWith("활동 결과와")){
     const missing=sections[step].filter(k=>!p[k]?.trim());
-    return {title:step==="plan"?"계획서 개요":"활동 후기",desc:missing.map(k=>labels[k]).join(" · ")+" 미작성",
+    return {title:step==="plan"?"계획서 개요":p.type==="service"?"실천 결과 및 느낀 점":"활동 후기",desc:missing.map(k=>labels[k]).join(" · ")+" 미작성",
       button:"작성하기",selector:'[data-vp-field="'+missing[0]+'"]'};
   }
   if(text.startsWith("활동 일정을")) return {title:"활동 일정",desc:"등록한 회차 없음",button:step==="plan"?"일정 입력":"활동 입력",selector:"[data-vp-sessions]"};

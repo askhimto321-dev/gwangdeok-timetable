@@ -160,11 +160,11 @@
     & .vp-files .vp-output select:disabled {color:var(--vp-muted);padding-inline:0}
     & .vp-output .vp-formats {gap:0;border-radius:6px}
     & .vp-formats .vp-btn.pdf {--format:var(--vp-bad)}
-    & .vp-formats .vp-btn.hwpx {--format:var(--vpd-blue)}
+    & .vp-formats .vp-btn:is(.hwp,.hwpx) {--format:var(--vpd-blue)}
     & .vp-formats .vp-btn.print {--format:var(--vp-key)}
-    & .vp-formats .vp-btn {border:1px solid var(--vp-line);color:var(--format);background:var(--vp-paper);font-weight:650}
+    & .vp-formats .vp-btn {font-family:var(--kd-data-font,system-ui);border:1px solid var(--vp-line);color:var(--format);background:var(--vp-paper);font-weight:650}
     & .vp-output .vp-formats .vp-btn:first-child {border-radius:6px 0 0 6px}
-    & .vp-output .vp-formats .vp-btn:nth-child(2) {border-radius:0;border-inline-width:0}
+    & .vp-output .vp-formats .vp-btn:not(:first-child) {border-left-width:0;border-radius:0}
     & .vp-output .vp-formats .vp-btn:last-child {border-radius:0 6px 6px 0}
     & .vp-formats .vp-btn:disabled {background:var(--vp-bg);color:var(--vp-muted);opacity:1}
     & .vp-formats .vp-btn:disabled svg {color:inherit}

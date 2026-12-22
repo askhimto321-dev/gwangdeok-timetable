@@ -4,6 +4,9 @@
 }
 .vp .vpf .vpf-caption { gap:6px 12px; font-size:14px; }
 .vp .vpf .vpf-caption strong { color:var(--vp-key); }
+.vp .vpf .vpf-area { display:inline-flex; gap:8px; align-items:center; white-space:nowrap; font-weight:650; }
+.vp .vpf .vpf-area select { width:auto; min-height:34px; padding:5px 9px; font-size:14px; font-weight:550; }
+.vp .vpf .vpf-add .vpf-from-plan:disabled { opacity:1; color:var(--vp-key); background:var(--vp-tint); cursor:default; }
 .vp .vpf .vpf-range { font-size:13px; color:var(--vp-muted); }
 .vp .vpf .vpf-excluded { color:var(--vp-warn); }
 .vp .vpf .vpf-add { gap:6px; }
@@ -174,3 +177,52 @@
   .vp .vpf .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) .vpf-row .vpf-controls {grid-column:11/-1;grid-row:1}
   .vp .vpf .vpf-session[data-blank=true]:not(:nth-child(2)):not(:focus-within) :is(.vpf-copy,.vpf-start,.vpf-end,.vpf-place,.vpf-content,.vpf-duration,.vpf-date .vpf-mobile) {display:none}
 }
+
+/* 서식 3-2 기본 정보와 활동 기간을 한 화면에서 대조한다. */
+.vp .vpf .vpf-report h3 { flex-wrap:wrap; }
+.vp .vpf .vpf-report .vp-head { gap:8px 12px; }
+.vp .vpf .vpf-facts {
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  border:1px solid var(--vp-line); border-radius:7px; margin:0;
+  font-size:15px; line-height:1.5; overflow:hidden;
+}
+.vp .vpf .vpf-facts>div { display:flex; }
+.vp .vpf .vpf-facts>div:nth-child(2) { grid-column:1/-1; grid-row:2; border-top:1px solid var(--vp-line); }
+.vp .vpf .vpf-facts>div:last-child { border-left:1px solid var(--vp-line); }
+.vp .vpf .vpf-facts dt,.vp .vpf .vpf-facts dd {
+  display:flex; gap:3px 14px; align-items:center; flex-wrap:wrap;
+  margin:0; padding:8px 12px; overflow-wrap:anywhere;
+}
+.vp .vpf .vpf-facts dt {
+  flex:0 0 116px; gap:5px; font-size:14px; font-weight:680; background:var(--vp-bg);
+  border-right:1px solid var(--vp-line);
+}
+.vp .vpf .vpf-facts>div:last-child dt { flex-basis:auto; }
+.vp .vpf .vpf-facts dd { font-weight:560; }
+.vp .vpf .vpf-facts>div:first-child dd { font-weight:700; }
+.vp .vpf .vpf-facts b,.vp .vpf .vpf-facts strong { color:var(--vp-key); }
+.vp .vpf .vpf-facts :is(b,strong),.vp .vpf .vpf-facts>div:last-child dd,
+.vp .vpf[data-service-report=true] .vpf-row :is(.vpf-number,.vpf-duration,.vpf-attendance,input) {
+  font-family:var(--kd-data-font,inherit); font-variant-numeric:tabular-nums;
+}
+.vp .vpf .vpf-facts dd b { color:var(--vp-muted); font-weight:560; margin-right:2px; }
+.vp .vpf .vpf-facts strong { white-space:nowrap; }
+.vp .vpf[data-service-report=true] .vpf-row :is(.vpf-content,.vpf-place) textarea { line-height:1.55; }
+.vp .vpf[data-service-report=true] .vpf-row textarea:read-only { resize:none; }
+
+@container project-forms (max-width:940px) {
+  .vp .vpf .vpf-facts { grid-template-columns:minmax(0,1fr); }
+  .vp .vpf .vpf-facts>div:last-child { border:0; border-top:1px solid var(--vp-line); }
+  .vp .vpf .vpf-facts>div:last-child dt { flex-basis:116px; }
+}
+@container project-forms (max-width:475px) {
+  .vp .vpf .vpf-facts dt,.vp .vpf .vpf-facts>div:last-child dt { flex-basis:90px; gap:0; padding:8px; align-content:center; }
+  .vp .vpf .vpf-facts dd { padding:7px 9px; font-size:14px; }
+  .vp .vpf .vpf-facts dd span { word-break:keep-all; }
+}
+
+.vp .vp-project-title .vp-meta .vp-files[aria-label="빈 양식"] {display:contents}
+.vp .vpf .vpf-row time {text-align:center;font-family:var(--kd-data-font,Pretendard,system-ui,sans-serif);font-weight:600;font-variant-numeric:tabular-nums}
+.vp .vpf .vpf-report .vp-formats {flex-wrap:wrap}
+.vp .vpf .vpf-report .vp-btn {font-size:14px;padding:6px 10px;min-height:34px}
+.vp .vpf .vpf-report .vp-note[role="alert"] {color:var(--vp-bad)}

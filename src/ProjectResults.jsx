@@ -73,11 +73,8 @@ function ActivityList({row,onOpen,onDocument,compact}) {
       <div className="vpr-bar">
         <div><strong>{p.title}</strong> · {p.teacherName} · {typeLabels[p.type]} · {memberRole(p,{sid:row.id})}</div>
         <div className="vp-actions">
-          {stats && p.type==="service" && <>
-            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","hwpx")}>확인서 한글 다운로드</button>
-            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","pdf")}>확인서 PDF 다운로드</button>
-            <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onDocument(p,"certificate","print")}>확인서 인쇄</button>
-          </>}
+          {stats && p.type==="service" && <button type="button" data-kdn-bare className="vp-btn small"
+            aria-haspopup="dialog" onClick={()=>onDocument(p)}>인정 시간·확인서</button>}
           <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>onOpen(p,field(p))}>{field(p)==="plan"?"계획서":"보고서"} 보기</button>
         </div>
       </div>

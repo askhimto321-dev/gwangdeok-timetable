@@ -14,6 +14,10 @@ const reportFields = [
   ["result", "활동 결과"],
   ["reflection", "느낀 점"],
 ];
+const serviceFields = [
+  ["result", "실천 결과"],
+  ["reflection", "실천 후 느낀 점"],
+];
 
 // 참고 문장은 화면에서만 보여 주고 프로젝트나 출력 문서에 넣지 않는다.
 const guides = {
@@ -53,10 +57,11 @@ function Overview({project, readOnly, update, report=false}) {
   const open = expanded && !readOnly;
   const id = useId();
   const guide = guides[project.type];
-  const fields = report ? reportFields : planFields;
+  const serviceReport = report && project.type==="service";
+  const fields = serviceReport ? serviceFields : report ? reportFields : planFields;
   return <section className={"vp-card vpw "+project.type}>
     <div className="vp-head">
-      <h3><NotebookPen size={18}/>{report ? "활동 후기" : "계획서 개요"}</h3>
+      <h3><NotebookPen size={18}/>{serviceReport ? "실천 결과 및 느낀 점" : report ? "활동 후기" : "계획서 개요"}</h3>
       {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
         toggle={()=>setExpanded(!open)}>작성 예시</ExampleButton>}
     </div>
@@ -64,13 +69,17 @@ function Overview({project, readOnly, update, report=false}) {
       <div className="vpf-description">
         {fields.map(([key,label])=>{
           const input = id+"-"+key;
+          const reflectionHelp = serviceReport && key==="reflection" && !readOnly;
           return <div key={key} className="vpw-field">
             <div className="vpw-label"><label htmlFor={input}>{label}</label>
               {report && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
-            <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
-              aria-describedby={open ? input+"-example" : undefined}
-              value={project[key] || ""} placeholder={readOnly ? "미작성" : guide[key][0]}
-              onChange={e=>update({[key]:e.target.value})}/>
+            <div className="vpw-entry">
+              {reflectionHelp && <p id={input+"-help"}>참여 학생 {project.members.length}명 모두의 느낀 점을 이름과 함께 한 명씩 줄을 바꿔 작성하세요.</p>}
+              <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}
+                aria-describedby={[reflectionHelp && input+"-help",open && input+"-example"].filter(Boolean).join(" ") || undefined}
+                value={project[key] || ""} placeholder={readOnly ? "미작성" : guide[key][0]}
+                onChange={e=>update({[key]:e.target.value})}/>
+            </div>
           </div>;
         })}
       </div>
@@ -90,6 +99,7 @@ function Participation({project, accepted, readOnly, update, duration}) {
   return <section className={"vp-card vpw "+type}>
     <div className="vp-head">
       <h3><Users size={18}/>학생별 참여 내역</h3>
+      {type==="service" && <span className="vpw-staff">개별 관찰 기록은 보고서에 출력되지 않습니다.</span>}
       {!readOnly && <ExampleButton type={type} open={open} controls={id} toggle={()=>setOpen(!open)}>
         관찰 예시
       </ExampleButton>}
@@ -124,8 +134,9 @@ export function PlanOverview(props) {
 
 export function ReportOverview(props) {
   const {project,update,readOnly,photoState={}}=props;
+  const service = project.type==="service";
   return <>
-    <Overview {...props} report/>
+    {!service && <Overview {...props} report/>}
     {(!readOnly || project.photoCount>0 || project.photos?.length>0) && <section data-vp-photos tabIndex={-1}>
       {photoState.awaiting ?
         <div className="vp-head">
@@ -134,9 +145,10 @@ export function ReportOverview(props) {
             <button type="button" data-kdn-bare className="vp-btn" onClick={photoState.refreshPhotos}>사진 다시 불러오기</button></>
             :<span role="status">사진 불러오는 중…</span>}
         </div> :
-        <ProjectPhotoEditor key={project.id} photos={project.photos || []} readOnly={readOnly}
+        <ProjectPhotoEditor key={project.id} photos={project.photos || []} readOnly={readOnly} service={service}
           onChange={photos=>update({photos,photoCount:photos.length})} onBusy={photoState.onBusy}/>}
     </section>}
+    {service && <Overview {...props} report/>}
     <Participation {...props}/>
   </>;
 }

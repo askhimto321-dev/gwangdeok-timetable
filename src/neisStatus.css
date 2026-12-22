@@ -1,0 +1,27 @@
+.kpa .kpa-registration {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:6px 0 12px;
+  font-size:14px; font-weight:700; color:var(--kt);
+}
+.kpa .kpa-registration input { color:inherit; padding:6px; background:var(--kp); border:1px solid var(--kl); border-radius:6px }
+.kpa .kpa-registration span { font-size:13px; font-weight:500 }
+.kpa .kpa-forecast {
+  display:block; color:var(--ki); font-size:13px; line-height:1.5; font-weight:700;
+  white-space:normal; word-break:keep-all; text-align:center;
+}
+.kpa .ln-map-side article .ln-abar.kpa-neis-bar { background:var(--kl)!important }
+.kpa .ln-map > header > div { flex-wrap:wrap }
+.kpa .ln-map > header { flex-wrap:wrap }
+/* 본문 표의 최소 폭이 오른쪽 시수 내역까지 늘리지 않도록 한다. */
+html:root body .kdn-app .minimum-achievement .kpa .ln-attendance .ln-map-side article .neis-lessons details table {
+  min-width:0!important; width:100%!important; table-layout:fixed!important;
+  & :is(td,th) { min-width:0!important; width:auto!important; overflow-wrap:anywhere }
+  & :is(td,th):first-child { width:41%!important }
+  & td select { width:100%!important; max-width:96px!important }
+}
+@media (min-width:1000px) and (max-width:1450px) {
+  html:root body .kdn-app .minimum-achievement .kpa .kpa-split .kpa-detail .kpa-tw table.kpa-st:not(.book3) {
+    min-width:0!important; width:100%!important; table-layout:auto!important;
+    & :is(th,td) { padding-inline:4px!important; min-width:0!important; white-space:normal!important; word-break:keep-all }
+    & .kpa-forecast {max-width:6em;margin:auto}
+  }
+}

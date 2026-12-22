@@ -37,7 +37,7 @@ function Preview({photos,index,select}) {
   </dialog>;
 }
 
-export default function ProjectPhotoEditor({photos=[],onChange,readOnly,onBusy}) {
+export default function ProjectPhotoEditor({photos=[],onChange,readOnly,onBusy,service=false}) {
   const input=useRef(null), pending=useRef(null);
   const title=useId();
   const [progress,setProgress]=useState("");
@@ -49,7 +49,7 @@ export default function ProjectPhotoEditor({photos=[],onChange,readOnly,onBusy})
   if (readOnly && !photos.length) return null;
   const full=photos.length>=MAX_PHOTOS;
   const busy=!!progress;
-  const pageCount=photoPages(photos).length;
+  const pageCount=service ? 0 : photoPages(photos).length;
   async function add(files) {
     if (pending.current || readOnly || !files.length) return;
     if (files.length>MAX_PHOTOS-photos.length) {
@@ -117,6 +117,8 @@ export default function ProjectPhotoEditor({photos=[],onChange,readOnly,onBusy})
     <div className="vph-line">
       <h3 id={title}><Camera size={18} aria-hidden="true"/>활동 사진 <span>{readOnly?photos.length:photos.length+" / "+MAX_PHOTOS}장</span></h3>
       {pageCount>0 && <span className="vph-pages" aria-live="polite">출력 별지 {pageCount}쪽</span>}
+      {service && !readOnly && <span className="vph-caption-hint">{photos.length ?
+        "사진마다 활동 내용이 드러나도록 설명을 적어 주세요." : "사진을 여기에 끌어 놓거나 파일을 선택하세요."}</span>}
       {!readOnly && <>
         <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/webp"
           aria-label="활동 사진 파일" disabled={full || busy}
@@ -144,9 +146,9 @@ export default function ProjectPhotoEditor({photos=[],onChange,readOnly,onBusy})
             <img src={photo.dataUrl} alt={photo.caption || label}/>
             <Expand size={20} aria-hidden="true"/>
           </button>
-          <strong>{label}</strong>
+          <strong>{label}{service && " 설명"}</strong>
           {readOnly ? <p>{photo.caption}</p> :
-            <textarea rows={1} aria-label={label+" 설명"} placeholder="사진 설명 (선택)"
+            <textarea rows={1} aria-label={label+" 설명"} placeholder={service ? "사진 내용 설명" : "사진 설명 (선택)"}
               disabled={busy} maxLength={MAX_CAPTION_LENGTH} value={photo.caption}
               onChange={e=>{
                 const caption=e.target.value.replace(/[\u0000-\u001f\u007f\ud800-\udfff\ufffe\uffff]+/gu," ");

@@ -2,6 +2,7 @@ import React, { useId, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, CalendarCheck, FileInput, ChevronDown, CalendarPlus, Settings2, Copy, Plus, Repeat, Trash2 } from "lucide-react";
 import { slotMinutes, validateSlots } from "./projectRules.js";
 import { activeSessionRows, appendSessions, copySessionRow, emptySession, hasSessionData, initialSessionRows, MAX_SESSIONS } from "./projectSessionRows.js";
+import { serviceAreas } from "./serviceSources.js";
 import { PlanOverview, ReportOverview } from "./ProjectWriting.jsx";
 import ProjectWeekly from "./ProjectWeekly.jsx";
 import "./projectForms.css";
@@ -21,7 +22,29 @@ const differences = (slot, plan) => {
   return changes.join(" · ");
 };
 
-export default function ProjectForms({data,project,field,onChange,readOnly=false,photoState,showSettings}) {
+// 보고서 인적 사항은 새 학년도 명단만 쓴다. 활동 기간과 시간은 검사를 통과한 실제 회차로 계산한다.
+function ServiceReportHeader({project,dates,total,reportDownload}) {
+  const days = [...new Set(dates)];
+  const members = project.members || [];
+  return <section className="vpf-report" aria-label="보고서 기본 정보">
+    <div className="vp-head">
+      <h3><span className="vp-badge">서식 3-2</span>학생주도 프로젝트 봉사활동 운영 보고서</h3>
+      {reportDownload && <div className="vp-actions" data-vp-guide="output">{reportDownload}</div>}
+    </div>
+    <dl className="vpf-facts">
+      <div><dt>프로젝트명</dt><dd>{project.title}</dd></div>
+      <div><dt>인적 사항 <b>{members.length}명</b></dt>
+        <dd>{members.map(m=><span key={m.sid}><b>{m.sid}</b> {m.name}</span>)}</dd>
+      </div>
+      <div><dt>활동 기간</dt><dd aria-live="polite">{days.length ?
+        <><span>{short(days[0])}{days.length>1 && " ~ "+short(days.at(-1))}</span>
+          <strong>{days.length}일간 · 총 {duration(total)}</strong></> : "실제 활동 일정을 입력하면 자동 계산됩니다."}</dd>
+      </div>
+    </dl>
+  </section>;
+}
+
+export default function ProjectForms({data,project,field,onChange,readOnly=false,photoState,showSettings,reportDownload,autoFilled=false}) {
   const [attendance,setAttendance] = useState(null);
   const [copied,setCopied] = useState(null);
   const list = useRef(null);
@@ -29,6 +52,8 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const report = field==="actual";
   const {members=[],plan=[],year} = project;
   const research = project.type==="research";
+  const serviceReport = report && project.type==="service";
+  const areaKey = report ? "reportArea" : "planArea";
   const copyHint = "시간·장소·활동 내용을 복사합니다. 날짜"+(report ? "와 불참 학생은" : "는")+" 다시 선택하세요.";
   const slots = project[field] || [];
   const [showRules,setShowRules]=useState(false);
@@ -41,16 +66,16 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const rows = layout.map(({at})=>slots[at] || emptySession());
   const lastUsedIndex = layout.findLastIndex(row=>row.at>=0);
   const update = patch => { if (!readOnly) onChange({...project,...patch}); };
-  const sync = (next,keys) => {
+  const sync = (next,keys,patch) => {
     const active=activeSessionRows(next,field);
     let order=0;
     setLayout(next.map((row,i)=>({key:keys[i],at:(report || hasSessionData(row))?order++:-1})));
-    if(active.length!==slots.length || active.some((row,i)=>row!==slots[i])) update({[field]:active});
+    if(patch || active.length!==slots.length || active.some((row,i)=>row!==slots[i])) update({[field]:active,...patch});
   };
-  const replace = (next,copyIndex=null) => {
+  const replace = (next,copyIndex=null,patch) => {
     // 날짜·시간을 일부만 입력했을 때도 브라우저가 다른 줄의 값을 재사용하지 않도록 한다.
     const keys = new Map(rows.map((row,i)=>[row,layout[i].key]));
-    sync(next,next.map(row=>keys.get(row) ?? nextKey.current++));
+    sync(next,next.map(row=>keys.get(row) ?? nextKey.current++),patch);
     setAttendance(null);
     setCopied(copyIndex);
   };
@@ -72,7 +97,8 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const missing = report && slots.some(s=>s.date) ? plan.filter(p=>p.date && !slots.some(s=>s.date===p.date)) : [];
   const copyPlan = () => {
     if (slots.some(hasSessionData) && !window.confirm("현재 입력한 실제 일정과 불참 기록을 지우고 계획서 일정으로 바꿀까요?")) return;
-    replace(plan.map(s=>({...s,absent:[]})));
+    const area=serviceReport && !project.reportArea && project.planArea ? {reportArea:project.planArea} : undefined;
+    replace(plan.map(s=>({...s,absent:[]})),null,area);
   };
   const limit = slots.length>=MAX_SESSIONS;
   const focusDate = i => requestAnimationFrame(()=>{
@@ -123,15 +149,24 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
     replace(rows.filter((_,j)=>j!==i));
   };
 
-  return <div className="vp-stack vpf" data-report={report} data-readonly={readOnly}>
+  return <div className="vp-stack vpf" data-report={report} data-readonly={readOnly} data-service-report={serviceReport}>
     {!report && <PlanOverview {...{project,readOnly,update}}/>}
+    {serviceReport && <ServiceReportHeader {...{project,dates,total,reportDownload}}/>}
     <section className="vp-card" data-vp-sessions>
       <div className="vp-head">
         <div className="vpf-caption">
-          <h3><CalendarDays size={18}/>{report ? "실제 활동 내역" : "회차별 활동 계획"}</h3>
-          <strong aria-live="polite">{accepted.length}회 · {duration(total)}</strong>
+          <h3><CalendarDays size={18}/>{serviceReport ? "활동 내용" : report ? "실제 활동 내역" : "회차별 활동 계획"}</h3>
+          <strong aria-live="polite">{serviceReport ? slots.length+"회" : accepted.length+"회 · "+duration(total)}</strong>
+          {!research && <label className="vpf-area">봉사 영역
+            {readOnly ? <strong>{project[areaKey] || "미선택"}</strong> :
+              <select value={project[areaKey] || ""} aria-label={report?"보고서 봉사 영역":"계획서 봉사 영역"}
+                onChange={e=>update({[areaKey]:e.target.value})}>
+                <option value="">영역 선택</option>
+                {serviceAreas.map(area=><option key={area}>{area}</option>)}
+              </select>}
+          </label>}
           {rejected>0 && <span className="vpf-excluded">합계 제외 {rejected}회</span>}
-          {dates.length>0 && <span className="vpf-range">{short(dates[0])}{dates.length>1 && " – "+short(dates.at(-1))}</span>}
+          {!serviceReport && dates.length>0 && <span className="vpf-range">{short(dates[0])}{dates.length>1 && " – "+short(dates.at(-1))}</span>}
         </div>
         {!readOnly && <div className="vp-actions vpf-add">
           <button type="button" data-kdn-bare className={"vp-btn vpf-rules"+(!data.events?.length?" limited":"")}
@@ -141,8 +176,8 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
             aria-expanded={weekly} aria-controls={weekly?uid+"-weekly":undefined}
             disabled={limit && !weekly} onClick={()=>setWeekly(!weekly)}>
             <Repeat size={15} aria-hidden="true"/>반복 일정</button>}
-          {report && plan.length>0 && <button data-kdn-bare className="vp-btn vpf-from-plan" type="button" onClick={copyPlan}>
-            <FileInput size={16}/>계획서 일정 불러오기</button>}
+          {report && plan.length>0 && <button data-kdn-bare className="vp-btn vpf-from-plan" type="button" onClick={copyPlan} disabled={autoFilled}>
+            <FileInput size={16}/>{autoFilled?"계획서에서 불러옴":"계획서 일정 불러오기"}</button>}
           {nextDate && nextDate<=lastDate && !limit && <button data-kdn-bare type="button" className="vp-btn" onClick={()=>add(true)}
             title="마지막 회차의 시간과 장소를 복사합니다."><CalendarPlus size={15}/>한 주 뒤 추가</button>}
           <button data-kdn-bare type="button" className="vp-btn vpf-new" disabled={limit} onClick={()=>add(false)}>
@@ -198,16 +233,19 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
               <b className="vpf-number">{number ?? "—"}{number && <span className="vpf-mobile">회차</span>}</b>
               <label className="vpf-date">
                 <span className="vpf-mobile">날짜</span>
-                <input type="date" {...props("date","날짜")} min={year+"-03-01"} max={lastDate}/>
+                {serviceReport && readOnly ? <time dateTime={s.date}>{short(s.date)}</time> :
+                  <input type="date" {...props("date","날짜")} min={year+"-03-01"} max={lastDate}/>}
                 {dayName(s.date) && <span className="vpf-day">{dayName(s.date)}</span>}
               </label>
               <label className="vpf-start"><span className="vpf-mobile">시작</span>
-                <input type="time" {...props("start","시작")} /></label>
+                {serviceReport && readOnly ? <time>{s.start}</time> : <input type="time" {...props("start","시작")} />}</label>
               <label className="vpf-end"><span className="vpf-mobile">종료</span>
-                <input type="time" {...props("end","종료")} /></label>
+                {serviceReport && readOnly ? <time>{s.end}</time> : <input type="time" {...props("end","종료")} />}</label>
               <span className="vpf-duration">{slotMinutes(s)>0 ? duration(slotMinutes(s)) : "—"}</span>
               <label className="vpf-place"><span className="vpf-mobile">장소</span>
-                <input {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : "장소 입력"}/></label>
+                {serviceReport ?
+                  <textarea rows={1} {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : "장소 입력"}/> :
+                  <input {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : "장소 입력"}/>}</label>
               <label className="vpf-content"><span className="vpf-mobile">활동 내용</span>
                 <textarea rows={1} {...props("content","활동 내용")} maxLength={1500} placeholder={readOnly ? "미작성" : "활동 내용 입력"}/></label>
               {report && <button data-kdn-bare type="button" className="vp-btn small vpf-attendance" data-partial={absent.length>0} aria-controls={expanded ? panel : undefined} aria-expanded={expanded}

@@ -107,7 +107,7 @@ function Participants({data,project:p,locked,change,original}){
             {hits.length>60 && <p className="vp-note">검색하면 더 많은 학생을 찾을 수 있습니다.</p>}
           </div>
         </div>}
-        <div>
+        <div className="vpa-roster">
           <div className="vpa-roster-head" aria-hidden="true"><span>순번</span><span>학번</span><span>이름</span><span>역할</span>{editing && <span>제외</span>}</div>
           <div className="vp-picks" role={members.length?"list":"group"} aria-label="선택한 참여 학생">
             {!members.length && <p className="vp-note">학교 명단에서 참여 학생을 선택하세요.</p>}

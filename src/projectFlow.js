@@ -1,4 +1,5 @@
 import { normalizeProjectPhotos } from "./projectPhotos.js";
+import { serviceAreas } from "./serviceSources.js";
 import { memberRole } from "./projectMembers.js";
 import { defaultRules, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
@@ -91,6 +92,14 @@ export function projectIssues(p,field,ctx) {
   return [...new Set(errors)];
 }
 
+// 봉사 영역이 없던 버전의 저장 요청은 기존 선택을 그대로 유지한다.
+function saveArea(project,input,key) {
+  if (project.type!=="service" || !Object.hasOwn(input,key)) return;
+  const value=text(input[key],30);
+  ensure(!value || serviceAreas.includes(value),"봉사 영역을 확인하세요.");
+  project[key]=value;
+}
+
 function slots(rows,actual) {
   ensure(Array.isArray(rows) && rows.length<=60,"일정은 최대 60회까지 등록할 수 있습니다.");
   return rows.map(r=>{
@@ -165,11 +174,17 @@ export function applyProjectAction(state,ctx,body) {
     else delete p.previousMembers;
     if(deputySid) p.deputySid=deputySid;
     else delete p.deputySid;
+    if(input.type!==p.type) {
+      delete p.planArea;
+      delete p.reportArea;
+    }
     Object.assign(p,{title:text(input.title,120),type:input.type,teacherId:t.id,teacherName:t.name,members});
   } else if (["submitPlan","savePlan"].includes(op)){
+    saveArea(p,input,"planArea");
     Object.assign(p,{purpose:text(input.purpose,3000),method:text(input.method,3000),expected:text(input.expected,3000),plan:slots(input.plan,false)});
     field="plan";
   } else if (["submitReport","saveReport"].includes(op)){
+    saveArea(p,input,"reportArea");
     const observations={};
     for (const {sid} of p.members) if (input.observations?.[sid]) observations[sid]=text(input.observations[sid],1500);
     Object.assign(p,{result:text(input.result,3000),reflection:text(input.reflection,3000),observations,actual:slots(input.actual,true)});

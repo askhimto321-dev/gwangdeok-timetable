@@ -115,12 +115,13 @@ html .kpa .kap-main .kap-reco {
       color:var(--kr-blue);background:var(--kr-sky);
     }
     & [data-status="미도달"] {color:var(--kr-red);background:var(--kr-pink)}
-    & [data-status="위험"] {color:var(--mf-warn);background:var(--mf-alert)}
+    & :is([data-status="위험"],[data-status="확인 필요"]) {color:var(--mf-warn);background:var(--mf-alert)}
     & [data-status="충족"] {color:var(--mf-active);background:var(--mf-soft)}
     & strong {color:var(--kr-blue)}
     & [data-full=true] {color:var(--mf-active);font-size:14px}
     & small, & [data-needed=true] {color:var(--mf-warn)}
     & small {font-size:13px}
+    & .kap-reco-forecast {display:block;font-weight:700}
   }
 }
 /* 좁은 PC에서는 오른쪽의 추가 참여 열까지 보이도록 과목 목록을 한 줄로 접는다. */

@@ -63,17 +63,31 @@
 .vp .vpa .vpa-empty {align-items:baseline;padding-block:14px}
 .vp .vpa .vpa-empty p {font-size:14px;color:var(--vp-muted);margin-top:2px}
 .vp .vpa .vp-members {
-  --roster-cols:44px 76px minmax(0,1fr) 88px 52px;
+  --roster-cols:minmax(42px,.6fr) minmax(78px,1fr) minmax(0,2fr) minmax(108px,1.35fr) minmax(54px,.8fr);
   display:grid;
   grid-template-columns:minmax(228px,38%) minmax(0,1fr);
   gap:20px;
+  font-family:var(--kd-data-font,Pretendard,system-ui,sans-serif);
+  font-variant-numeric:tabular-nums;
   font-size:14px;
 }
-.vp .vpa .vp-members.locked {grid-template-columns:minmax(0,1fr);--roster-cols:44px 76px minmax(0,1fr) 88px}
+.vp .vpa .vp-members:is(.locked,.reference) {grid-template-columns:minmax(0,1fr)}
+.vp .vpa .vp-members.locked {--roster-cols:minmax(38px,.6fr) minmax(66px,1fr) minmax(0,2fr) minmax(72px,1.2fr)}
 .vp .vpa .vpa-search {position:relative;display:block}
 .vp .vpa .vpa-search svg {position:absolute;left:11px;top:11px;color:var(--vp-muted);pointer-events:none}
 .vp .vpa .vpa-search input[type=search] {min-height:38px;border-radius:6px;padding:6px 10px 6px 34px}
-.vp .vpa :is(.vp-picks,.vp-list) {max-height:200px;overflow:auto;scrollbar-width:thin}
+.vp .vpa .vp-list {max-height:264px;overflow:auto;scrollbar-width:thin}
+/* 스크롤바가 생겨도 제목과 명단이 같은 너비를 사용한다. */
+.vp .vpa .vpa-roster {
+  container:roster / inline-size;
+  align-self:start;
+  border:1px solid var(--vp-line);
+  border-radius:7px;
+  overflow:auto;
+  max-height:304px;
+  scroll-padding-top:40px;
+  scrollbar-width:thin;
+}
 .vp .vpa :is(.vp-picks,.vp-list) .vp-note {padding:16px 10px;text-align:center}
 .vp .vpa .vp-list button,
 .vp .vpa .vpa-roster-head,
@@ -89,7 +103,22 @@
   border-bottom:1px solid var(--vp-line);
   text-align:center;
 }
-.vp .vpa .vpa-roster-head {min-height:38px;font-weight:650;background:var(--vp-bg);color:var(--vp-muted)}
+.vp .vpa .vpa-roster-head {
+  position:sticky;
+  top:0;
+  z-index:1;
+  min-height:38px;
+  font-weight:700;
+  background:var(--vp-bg);
+  color:var(--vp-ink);
+}
+.vp .vpa .vpa-roster-head span+span {border-left:1px solid var(--vp-line)}
+.vp .vpa .vp-picks > div {min-height:44px;font-weight:600;font-size:15px}
+.vp .vpa .vp-picks > div:last-child {border-bottom:0}
+.vp .vpa .vp-picks > div:nth-child(even) {background:color-mix(in srgb,var(--vp-bg) 48%,var(--vp-paper))}
+.vp .vpa .vp-picks > div:is(:hover,:focus-within) {background:var(--vp-tint)}
+.vp .vpa .vp-picks > div > span:first-child {white-space:nowrap}
+.vp .vpa .vp-picks > div > span:nth-child(2) {padding:4px;overflow-wrap:anywhere}
 .vp .vpa .vp-list button {
   grid-template-columns:62px minmax(0,1fr) 42px;
   padding:4px;
@@ -122,7 +151,7 @@
 @container application (max-width:660px) {
   .vp .vpa .vp-members {grid-template-columns:minmax(0,1fr);gap:14px}
   .vp .vpa .vp-list {max-height:160px}
-  .vp .vpa .vp-picks {max-height:none}
+  .vp .vpa .vpa-roster {max-height:none}
   .vp .vpa .vpa-rules {display:grid}
   .vp .vpa .vpa-rules span::before {content:none}
 }
@@ -133,9 +162,6 @@
   .vp .vpa .vp-basic select {max-width:none}
   .vp .vpa .vpa-guide {grid-template-columns:minmax(0,1fr);gap:2px}
   .vp .vpa .vpa-guide dt:not(:first-child) {margin-top:8px}
-  .vp .vpa .vp-members {--roster-cols:32px 54px minmax(0,1fr) 62px 34px}
-  .vp .vpa .vp-members.locked {--roster-cols:32px 54px minmax(0,1fr) 60px}
-  .vp .vpa .vpa-roster-head {font-size:13px}
 }
 
 .vp .vpa .vpa-source,.vp .vpa .vpa-prior{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
@@ -144,11 +170,16 @@
 .vp .vpa .vpa-source .vp-btn{color:var(--vp-key);border-color:var(--vp-key);font-size:14px}
 .vp .vpa .vpa-source .vp-btn:disabled{color:var(--vp-muted);border-color:var(--vp-line);opacity:1}
 .vp .vpa .vpa-prior{width:100%;padding:8px 12px;background:var(--vp-bg);font-size:14px}
-.vp .vpa .vp-members.reference{grid-template-columns:1fr}
-.vp .vpa .vp-picks .vpa-role{justify-self:center;width:80px;font-size:14px;padding:4px 2px;min-height:32px;cursor:pointer}
+.vp .vpa .vp-picks .vpa-role{justify-self:center;width:94px;font-size:14px;padding:4px 6px;min-height:32px;text-align-last:center;cursor:pointer}
 .vp .vpa .vp-picks .vpa-role:disabled{appearance:none;text-align:center;border-color:transparent;font-weight:700;background:transparent;color:var(--vp-key);cursor:default}
 .vp .vpa .vp-picks .vpa-role:not(:disabled):has(option:nth-child(2):checked){color:var(--vp-key);background:var(--vp-tint);border-color:transparent;font-weight:700}
-@container application (max-width:520px){
- .vp .vpa .vp-members:not(.locked){--roster-cols:28px 51px minmax(0,1fr) 70px 32px}
- .vp .vpa .vp-picks .vpa-role{width:66px;font-size:13px}
+@container roster (max-width:380px){
+  .vp .vpa .vp-members:not(.locked) .vpa-roster > * {--roster-cols:32px 60px minmax(0,1fr) 84px 40px}
+  .vp .vpa .vpa-roster-head {font-size:13px}
+  .vp .vpa .vp-picks > div {font-size:14px}
+  .vp .vpa .vp-picks .vpa-role {width:76px;padding-inline:2px}
+}
+@container roster (max-width:296px){
+  .vp .vpa .vp-members:not(.locked) .vpa-roster > * {--roster-cols:28px 52px minmax(0,1fr) 72px 34px}
+  .vp .vpa .vp-picks .vpa-role {width:68px;font-size:13px}
 }

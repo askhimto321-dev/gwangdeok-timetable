@@ -24,6 +24,32 @@ export function changeAbsence(doc, opened, sid, iso, entry, by) {
   return { ...doc, absences: { ...doc.absences, [sid]: mine } };
 }
 
+// 수업 진행 여부는 예상치에만 쓴다. 출결과 나이스 과목 원본에는 쓰지 않는다.
+export function changeLessonChecks(doc, opened, sid, subject, edits) {
+  const before = opened.students?.[sid], now = doc.students?.[sid];
+  const course = student => student?.subjects?.find(row => row.subject === subject);
+  if (!course(now) || !same(course(before), course(now)) || before.uploadedAt !== now.uploadedAt || before.neisDate !== now.neisDate) {
+    throw new AttendanceConflict("나이스 과목 자료");
+  }
+  const mine = doc.lessonChecks?.[sid];
+  const slots = { ...mine?.[subject] };
+  let changed = false;
+  for (const [key, state] of Object.entries(edits)) {
+    if (!/^\d{4}-\d{2}-\d{2}-[1-9]\d*$/.test(key) || !["", "held", "canceled"].includes(state)) {
+      throw new AttendanceConflict("수업 상태");
+    }
+    const iso = key.slice(0, 10);
+    if (!same(opened.weekly?.[sid], doc.weekly?.[sid]) ||
+        !same(opened.dayTT?.[sid]?.[iso], doc.dayTT?.[sid]?.[iso])) throw new AttendanceConflict("시간표");
+    if (!checkChange(opened.lessonChecks?.[sid]?.[subject]?.[key], slots[key], state || undefined, "수업 상태")) continue;
+    if (state) slots[key] = state;
+    else delete slots[key];
+    changed = true;
+  }
+  if (!changed) return doc;
+  return { ...doc, lessonChecks: { ...doc.lessonChecks, [sid]: { ...mine, [subject]: slots } } };
+}
+
 const slot = s => s.id || [s.date, s.to || "", s.hours || 1, s.method].join("~");
 const dimensions = s => [slot(s), s.date, s.to || "", s.hours || 1, s.method];
 const cell = (s, sid) => [s?.attend?.[sid], s?.on?.[sid]];

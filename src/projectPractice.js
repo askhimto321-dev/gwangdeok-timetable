@@ -3,7 +3,7 @@ import {applyProjectAction,blankProject} from "./projectFlow.js";
 // 연습 화면에서만 생성한다. 계획, 제출, 승인과 확정도 담당자 화면과 같은 검사 절차를 거친다.
 const examples = [
   {
-    title:"하천 생태 지도 만들기", type:"service", last:"savePlan", from:0, place:"학교 앞 산책로",
+    title:"하천 생태 지도 만들기", type:"service", area:"환경보호활동", last:"savePlan", from:0, place:"학교 앞 산책로",
     purpose:"산책로 이용자가 하천 주변의 생물과 쓰레기 취약 구간을 쉽게 찾을 수 있도록 안내 지도를 만든다.",
     method:"세 구간으로 나누어 생물과 쓰레기를 기록하고 위치를 지도에 표시한다. 학생회와 함께 안내판에 게시한다.",
     expected:"산책로 이용자가 쓰레기를 버리기 쉬운 구간을 알고 주변 생물을 보호할 수 있다.",
@@ -17,7 +17,7 @@ const examples = [
     dates:["06-08","06-15","06-22"],tasks:["관측 지점과 기록 단위 합의","혼잡도 그래프와 중앙값 비교","도착 시간 분산 방안 발표"]
   },
   {
-    title:"쉬운 말로 만든 도서관 안내서",type:"service",last:"acceptPlan",from:3,place:"학교 도서관",
+    title:"쉬운 말로 만든 도서관 안내서",type:"service",area:"캠페인활동",last:"acceptPlan",from:3,place:"학교 도서관",
     purpose:"신입생이 혼자서도 도서 위치를 찾고 대출할 수 있도록 안내한다.",
     method:"도서 검색부터 대출까지 직접 따라 해 보고 낯선 용어를 쉬운 표현으로 바꿔 안내서를 배포한다.",
     expected:"청구기호와 서가 위치를 연결해 처음 찾는 책도 스스로 꺼낼 수 있다.",
@@ -33,7 +33,7 @@ const examples = [
     reflection:"시작 농도가 서로 다른 두 실험으로 단정하기 어려워 반복 측정의 필요성을 기록했다."
   },
   {
-    title:"지역 아동 수학 멘토링",type:"service",last:"approve",from:6,place:"지역 아동센터",
+    title:"지역 아동 수학 멘토링",type:"service",area:"이웃돕기활동",last:"approve",from:6,place:"지역 아동센터",
     purpose:"분수의 크기 비교가 낯선 아동이 그림을 이용해 자신의 생각을 설명하도록 돕는다.",
     method:"같은 크기의 종이를 나눠 분수 띠를 만들고 짝을 지어 크기 비교 놀이를 한다.",
     expected:"분모가 달라도 기준이 되는 전체를 맞춰 크기를 비교할 수 있다.",
@@ -68,7 +68,7 @@ export function makePracticeState({year,roster,teachers,events,rules}) {
       const date=index<3?"03-"+String(10+index):e.dates.at(-1);
       const now=year+"-"+date+"T09:0"+index+":00.000Z";
       const ctx={year,roster,teachers,events,actor,now,id:"practice-"+i};
-      const project={...p,purpose:e.purpose,method:e.method,expected:e.expected,plan,actual,result:e.result,reflection:e.reflection};
+      const project={...p,planArea:e.area,reportArea:e.area,purpose:e.purpose,method:e.method,expected:e.expected,plan,actual,result:e.result,reflection:e.reflection};
       state=applyProjectAction(state,ctx,{op,project});
       p=state.projects[0];
       if(op===e.last)break;

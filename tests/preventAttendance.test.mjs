@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, attendanceMark, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
+import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, schoolDays, offDaysFrom, registrationDate, subjectStatus, sameSubject, sessionHours, programHours, absenceEffect, attendanceMark, spreadDays, periodsOf, evenPick, parseTeacherSheets } from "../src/preventAttendance.js";
 
 test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 시수", () => {
   const rows = [["과목명", "총 수업시수\n(학점당시수)", "현재 수업시수", "출석시수", "결과시수"], ["국어", "65(64)", 54, 37, 17], ["체육", "16(16)", 12, 8, 4]];
@@ -12,30 +12,90 @@ test("과목별 이수 현황: 시트 이름의 학년·반·번호, 학점당 �
   assert.equal(byName.students["20101"].subjects[0].teacher, "T");
 });
 
-test("이수 기준: 학점당 시수의 2/3 올림, 안전 카운트 = 출석 + 남은 수업 − 필요", () => {
+test("정규 출석은 나이스만 사용하고 총 수업시수와 학점당 시수를 구분한다", () => {
   const row = { subject: "국어", total: 65, credit: 64, cur: 54, att: 37, res: 17 };
-  const days = schoolDays("2026-12-02", "2026-12-31", offDaysFrom({ events: [{ date: "2026-12-25", label: "성탄절" }] }));
-  const r = subjectStatus({ row, days, today: "2026-12-01" });
-  assert.equal(r.need, 43); assert.equal(r.future, 11); assert.equal(r.safe, 5); assert.equal(r.status, "possible");
-  // 시간표: 화·목 1교시. 12/3(목) 결석, 12/8(화) 1교시 지각 → 2시간 결과
-  const weekly = { 화: ["국어"], 목: ["국어"] };
-  const r2 = subjectStatus({ row, days, today: "2026-12-08", weekly, absences: { "2026-12-03": { kind: "미인정결석" }, "2026-12-08": { kind: "미인정지각", periods: [1] } } });
-  assert.equal(r2.res, 17 + 2); assert.equal(r2.att, 37); assert.equal(r2.done, 2);
-  // 출석인정은 출석
+  const st = subjectStatus({ row, extra: 12 });
+  assert.deepEqual([st.need, st.remaining, st.safe, st.status], [43, 11, 5, "possible"]);
+  const bad = subjectStatus({ row: { ...row, att: 30, res: 24 }, extra: 15 });
+  assert.deepEqual([bad.att, bad.best, bad.status, bad.short], [30, 41, "fail", 2]);
+  assert.equal(subjectStatus({ row: { ...row, att: 43, res: 11 } }).status, "ok");
+});
+
+const sample = Object.freeze({ subject: "체육", total: 16, credit: 16, cur: 14, att: 9, res: 5 });
+const schedule = {
+  row: sample, weekly: { 금: ["", "체육"] }, baseDate: "2026-12-09",
+  days: schoolDays("2026-12-10", "2026-12-25", offDaysFrom({ events: [{ date: "2026-12-25", label: "성탄절" }] })),
+};
+
+test("9/11에서 두 차시가 지나거나 진행으로 표시돼도 등록 자료 갱신 전에는 도달이 아니다", () => {
+  const args = { ...schedule, registered: "2026-12-09", checks: { "2026-12-11-2": "held", "2026-12-18-2": "held" } };
+  const st = subjectStatus({ ...args, today: "2026-12-10" });
+  assert.deepEqual(st, subjectStatus({ ...args, today: "2027-01-04" }));
+  assert.deepEqual([st.att, st.need, st.cur, st.res, st.remaining, st.safe], [9, 11, 14, 5, 2, 0]);
+  assert.deepEqual([st.status, st.projected, st.forecastOnly, st.previousOnly], ["possible", 2, true, false]);
+  assert.deepEqual(st.lessons.map(x => [x.iso, x.period]), [["2026-12-11", 2], ["2026-12-18", 2]]);
+  assert.match(guidanceText(st), /2시간 더 필요/);
+  const updated = subjectStatus({ ...args, registered: "2026-12-22", row: { ...sample, cur: 16, att: 11 } });
+  assert.deepEqual([updated.status, updated.projected, updated.forecastOnly, updated.previousOnly], ["ok", 0, false, false]);
+});
+
+test("등록일까지의 과거 자동 합산 후보와 이후 시간표 예상은 중복되지 않는다", () => {
+  const args = { ...schedule, registered: "2026-12-18" };
+  const st = subjectStatus(args);
+  assert.deepEqual([st.att, st.status, st.previousOnly, st.forecastOnly, st.projected], [9, "possible", true, false, 0]);
+  assert.deepEqual(st.history.map(x => [x.iso, x.period]), [["2026-12-11", 2], ["2026-12-18", 2]]);
+  assert.equal(subjectStatus({ ...args, absences: { "2026-12-11": { kind: "질병결석" } } }).previousOnly, false);
+  const mid = subjectStatus({ ...args, registered: "2026-12-11" });
+  assert.deepEqual([mid.history.length, mid.lessons.length, mid.projected, mid.unassigned], [1, 1, 1, 1]);
+});
+
+test("학생별 한국 날짜와 명시한 나이스 등록일을 우선하고 등록일·시간표가 없으면 임의 배정하지 않는다", () => {
+  const dates = [{ uploadedAt: "2026-12-10T14:59:59Z" }, { uploadedAt: "2026-12-10T15:00:00Z" },
+    { uploadedAt: "2026-12-10T15:00:00Z", neisDate: "2026-12-18" }, {}, { neisDate: "2026-02-30" }].map(registrationDate);
+  assert.deepEqual(dates, ["2026-12-10", "2026-12-11", "2026-12-18", "", ""]);
+  assert.deepEqual(dates.map(registered => subjectStatus({ ...schedule, registered }).projected), [2, 1, 0, 0, 0]);
+  const unknown = subjectStatus({ ...schedule, registered: dates[0], weekly: null });
+  assert.deepEqual([unknown.att, unknown.projected, unknown.unassigned, unknown.status], [9, 0, 2, "possible"]);
+});
+
+test("결석·출석정지·지각 교시와 날짜별 수업 교체는 예상만 고친다", () => {
+  const args = { ...schedule, registered: "2026-12-09", absences: {
+    "2026-12-11": { kind: "미인정결석" }, "2026-12-18": { kind: "미인정지각", periods: [2] },
+  } };
+  const st = subjectStatus(args);
+  assert.deepEqual([st.planned, st.future, st.projected, st.res, st.att, st.status], [2, 0, 0, 5, 9, "possible"]);
+  assert.match(guidanceText(st), /예정 결석/);
+  const moved = subjectStatus({ ...args, dayTT: { "2026-12-11": ["국어"], "2026-12-18": ["체육"] } });
+  assert.deepEqual([moved.planned, moved.projected, moved.unassigned, moved.lessons[0].changed], [0, 1, 1, true]);
+  assert.deepEqual(periodsOf(null, "국어", "2026-12-04", { "2026-12-04": ["수학", "국어"] }), [2]);
+  const ack = subjectStatus({ ...args, absences: {
+    "2026-12-11": { kind: "출석인정결석" }, "2026-12-18": { kind: "출석정지" },
+  } });
+  assert.deepEqual([ack.planned, ack.projected, ack.future, ack.status], [1, 1, 1, "possible"]);
   assert.equal(absenceEffect({ kind: "출석인정결석" }).whole, false);
-  // 앞으로의 날에 미리 적은 출석정지는 남은 수업에서 빠져요(12/10 목 1시간)
-  const r3 = subjectStatus({ row, days, today: "2026-12-08", weekly, absences: { "2026-12-10": { kind: "출석정지" } } });
-  const r4 = subjectStatus({ row, days, today: "2026-12-08", weekly });
-  // 날짜별 시간표 변경: 12/3(목)에 국어가 다른 과목으로 바뀌었으면 그날 결석해도 국어 결과는 없어요
-  const sw = subjectStatus({ row, days, today: "2026-12-08", weekly, dayTT: { "2026-12-03": ["체육"] }, absences: { "2026-12-03": { kind: "미인정결석" }, "2026-12-08": { kind: "미인정지각", periods: [1] } } });
-  assert.equal(sw.res, 17 + 1);
-  assert.deepEqual(periodsOf(weekly, "국어", "2026-12-04", { "2026-12-04": ["수학", "국어"] }), [2]);
-  assert.equal(r3.planned, 1); assert.equal(r4.future - r3.future, 1); assert.equal(absenceEffect({ kind: "출석정지" }).whole, true);
-  // 남은 수업이 모자라면 미도달 확정
-  const bad = subjectStatus({ row: { ...row, att: 30 }, days, today: "2026-12-01" });
-  assert.equal(bad.status, "fail"); assert.equal(bad.short, 2);
-  // 인정 시수(프로그램·추가학습)를 더하면 다시 가능
-  assert.equal(subjectStatus({ row: { ...row, att: 30 }, days, today: "2026-12-01", extra: 3 }).status, "possible");
+  assert.equal(absenceEffect({ kind: "출석정지" }).whole, true);
+});
+
+test("중복 날짜와 미실시를 빼고 진행을 먼저 배정하되 나이스 잔여를 넘지 않는다", () => {
+  const st = subjectStatus({ ...schedule, registered: "2026-12-09", days: ["2026-12-18", "2026-12-11", "2026-12-11"],
+    weekly: { 금: ["체육", "체육"] }, checks: { "2026-12-11-1": "canceled", "2026-12-18-2": "held" } });
+  assert.deepEqual(st.lessons.map(x => x.included), [false, true, false, true]);
+  assert.deepEqual([st.att, st.projected, st.status], [9, 2, "possible"]);
+});
+
+test("학년별 불완전한 나이스 행은 확인 대상으로 두고 모호한 과목 약어는 중복 예상하지 않는다", () => {
+  const rows = [["과목명", "총 수업시수", "현재 수업시수", "출석시수"],
+    ["국어", 16, 14, ""], ["수학", 16, "", 12], ["체육", 0, 0, 0], ["영어", 16, 10, 11]];
+  const { students } = parseSubjectStatusSheets([1, 2, 3].map(grade => ({ name: grade + "학년 01반 1번_학생", rows })));
+  assert.equal(Object.keys(students).length, 3);
+  for (const student of Object.values(students)) {
+    assert.equal(student.subjects.length, 4);
+    for (const row of student.subjects) assert.equal(subjectStatus({ ...schedule, registered: "2026-12-09", row }).status, "check");
+  }
+  const subjects = ["미적분Ⅰ", "미적분Ⅱ"];
+  const projected = subjects.map(subject => subjectStatus({ ...schedule, subjects, registered: "2026-12-09",
+    row: { ...sample, subject }, days: ["2026-12-11"], weekly: { 금: ["미적", "미적분 I"] } }).projected);
+  assert.deepEqual(projected, [1, 0]);
 });
 
 test("개인별 출결 현황 읽기: 쪽마다 머리글, 교시", () => {

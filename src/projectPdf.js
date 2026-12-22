@@ -1,5 +1,6 @@
 // 프로젝트 표를 A4로 조판한다. 입력 내용이나 글꼴을 외부 서비스로 보내지 않는다.
 // PDF 연산자는 ASCII만 쓰고, 문서 글자는 글꼴의 문자 코드로만 참조한다.
+import { drawServicePdf } from "./servicePdf.js";
 import { photoPages } from "./projectPhotoPages.js";
 const pageWidth=595.28, pageHeight=841.89, margin=45, bottom=785;
 const width=pageWidth-2*margin;
@@ -136,6 +137,27 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
       codes+=g.code;
     }
     page.push("<"+codes+"> Tj ET");
+  }
+  if(doc.serviceForm) {
+    drawServicePdf(doc.serviceForm,doc.photos,{
+      width,margin,bottom,
+      start(photos) {
+        page=[];
+        pages.push({commands:page,photos});
+      },
+      shape:book.shape,
+      wrap:(value,size,limit,bold)=>wrap(value,size,limit,book,bold),
+      text,
+      rect(x,y,w,h,stroke,fill,weight=.55) {
+        const box=`${num(x)} ${num(pageHeight-y-h)} ${num(w)} ${num(h)} re`;
+        if(fill) page.push(fill+" rg "+box+" f");
+        page.push(stroke+" RG "+weight+" w "+box+" S");
+      },
+      photo(i,x,y,w,h) {
+        page.push(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(pageHeight-y-h)} cm /Photo${i} Do Q`);
+      },
+    });
+    return finish();
   }
   const bar=(top,height=0.5,color=rule)=>page.push(`${color} rg ${margin} ${num(pageHeight-top-height)} ${num(width)} ${height} re f`);
   function newPage(photos=[]) {
@@ -275,10 +297,18 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
       y+=gap;
     });
   }
-  pages.forEach(({commands},i)=>{
-    page=commands;
-    text(book.shape((i+1)+" / "+pages.length),pageWidth/2,812,8.5,.5,green);
-  });
+  return finish();
+
+  function finish() {
+    pages.forEach(({commands},i)=>{
+      page=commands;
+      text(book.shape((i+1)+" / "+pages.length),pageWidth/2,812,8.5,.5,green);
+    });
+    return assemblePdf(book,pages);
+  }
+}
+
+function assemblePdf(book,pages) {
   const objects=["<< /Type /Catalog /Pages 2 0 R >>",""];
   const add=object=>objects.push(object);
   const fonts=ref(add(`<< ${book.write(add)} >>`));
