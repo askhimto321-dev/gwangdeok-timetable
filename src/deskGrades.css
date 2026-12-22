@@ -244,13 +244,15 @@
           & .acts button {padding-inline:7px!important;white-space:nowrap}
         }
       }
-      /* 학생별 결과와 옆 등급컷에서만 점수·한글을 보기 설정의 한 서체로 통일한다. */
-      & :is(.tg-summary .so-groups,.tg-score-sheet table.teacher-grade-result-table:not(.teacher-grade-minimum-table)) {
-        --kd-data-font:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-        &:is([data-kd-face="round"] *) {
-          --kd-data-font:NanumSquareRound,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-        }
+      /* 한글은 보기 설정, 표제는 SUITE, 점수와 석차는 부호까지 같은 폭의 숫자를 쓴다. */
+      --sheet-text:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+      --sheet-heading:SUITE,var(--sheet-text);
+      --sheet-figures:"KD Figures",var(--sheet-text);
+      &:is([data-kd-face="round"] *) {
+        --sheet-text:NanumSquareRound,Pretendard,"Malgun Gothic",sans-serif;
+        --sheet-heading:var(--sheet-text);
       }
+      & .tg-summary .so-groups {--kd-data-font:var(--sheet-text)}
       & .tg-summary {
         border-radius:8px;
         & .so-count {display:flex;align-items:flex-end;flex-direction:column;gap:7px;font-size:14px;line-height:1.35}
@@ -262,7 +264,7 @@
         }
         &:not([data-folded]) .so-stat .so-key {padding-block:4px 9px}
         &:not([data-folded]) .so-stat dl {padding-top:8px}
-        @container grade-workbench (min-width:860px) {
+        @container grade-workbench (min-width:916px) {
           &[data-folded] .so-count {flex-direction:row;gap:12px;align-items:center}
         }
         & .so-pending {
@@ -273,12 +275,13 @@
           &[aria-expanded=true] svg {transform:rotate(180deg)}
         }
         & .so-key {align-items:center!important}
-        & .so-heading strong {font-size:16px;font-weight:800}
-        & .so-stat dt {font-size:14px;font-weight:600}
-        & .so-stat dd {font-size:17px}
+        & .so-heading strong {font-family:var(--sheet-heading)!important;font-size:17px;font-weight:760}
+        & .so-stat dt {font-size:14px;font-weight:500}
+        & .so-stat dd {font-size:16px;font-weight:600}
         & .so-cols {font-size:14px}
-        & .so-cols:not(button) {font-weight:740}
-        & button.so-cols :is(span,b,.so-pct) {font-size:15px; font-weight:600}
+        & .so-cols:not(button) {--kd-data-font:var(--sheet-heading);font-weight:680}
+        & button.so-cols :is(span,.so-pct) {font-size:14px;font-weight:500}
+        & button.so-cols b {--kd-data-font:var(--sheet-figures);font-size:16px;font-weight:650}
         & .so-bin b {font-size:14px}
         & .so-key strong {font-size:32px!important}
         &.tg-summary[data-folded] .so-key strong {font-size:21px!important}
@@ -327,12 +330,14 @@
       }
       & .tg-score-sheet {
         border-radius:8px;
-        /* 40px 일반 행과 표 머리글이 한 화면에 들어갈 때까지만 늘린다.
+        /* 일반 행과 표 머리글이 한 화면에 들어갈 때까지만 늘린다.
            긴 이름이나 사유가 있는 행은 내용 높이에 맞춰 그대로 늘어난다. */
-        @container grade-workbench (min-width:860px) {
+        --sheet-row:44px;
+        @media (min-height:900px) {--sheet-row:48px}
+        @container grade-workbench (min-width:916px) {
           & .tg-table-scroll:has(table.is-written) {
             --sheet-body:calc(100dvh - 244px - var(--sheet-issues,0px));
-            max-height:clamp(355px,calc(36px + round(down,var(--sheet-body),40px)),1050px)!important;
+            max-height:clamp(355px,calc(40px + round(down,var(--sheet-body),var(--sheet-row))),1050px)!important;
           }
         }
         & .teacher-result-toolbar {
@@ -358,59 +363,118 @@
           & summary::after {background:none!important;color:var(--desk-link)!important;border:none!important;font-size:14px!important;padding:1px!important}
         }
         & .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
-          /* 가로로 한 학생을 따라가도록 세로선을 한 단계 옅게 둔다. */
-          & :is(th,td) {border-color:var(--desk-line)!important}
-          & td {
-            border-inline-color:color-mix(in srgb,var(--desk-line) 68%,var(--desk-paper))!important;
+          --kd-data-font:var(--sheet-text);
+          --sheet-rule:color-mix(in srgb,var(--desk-line) 52%,var(--desk-paper));
+          --sheet-divider:transparent;
+          &:is([data-kd-contrast="high"] *) {
+            --sheet-rule:var(--desk-line);
+            --sheet-divider:var(--desk-line);
           }
-          & td.student-name-cell, & td.performance-score-cell {border-right-color:var(--desk-line)!important}
-          --sheet-type:15px;
-          @container grade-sheet (min-width:1050px) {--sheet-type:16px}
+          --sheet-label:14px;
+          --sheet-meta:14px;
+          --sheet-name:16px;
+          --sheet-value:15px;
+          --sheet-focus:18px;
+          --sheet-tie:13px;
+          @container grade-sheet (min-width:1050px) {
+            --sheet-label:15px;--sheet-name:17px;--sheet-focus:19px;--sheet-value:16px;
+          }
           @container grade-sheet (max-width:720px) {
+            --sheet-meta:13.5px;--sheet-name:15px;--sheet-focus:17px;
             &:not(.is-written) {
-              --sheet-type:14px;
-              & th.student-id-head {width:54px!important}
+              --sheet-label:13px;--sheet-name:14px;--sheet-meta:13px;
+              --sheet-value:14px;--sheet-focus:16px;--sheet-tie:12px;
             }
           }
-          & :is(th,td) {font-size:var(--sheet-type)!important; letter-spacing:0; font-variant-numeric:lining-nums tabular-nums}
-          & th {height:37px!important; font-weight:700!important}
-          & td {height:38px!important; font-weight:600!important}
-          & td :is(b,.kgr-cls,.tg-student-link,.kdn-gbadge,.tg-achievement,.tg-score-mix) {
-            font-size:var(--sheet-type)!important; font-weight:600!important; letter-spacing:0;
+          /* 가로선과 인적 사항 뒤의 구분선만 남겨 같은 학생의 값을 따라가기 쉽게 한다. */
+          & :is(th,td) {
+            border-inline-color:var(--sheet-divider)!important;border-block-color:var(--sheet-rule)!important;
+            font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;
           }
-          & td.student-id-cell b {color:var(--desk-muted)!important; white-space:nowrap}
-          & td.rank-cell, & td.score-cell b {color:var(--desk-ink)!important}
-          /* 동석 인원은 석차 아래에 두어 동점이 아닌 행과 숫자 중심을 맞춘다. */
-          & td.rank-cell.is-tied {line-height:1.15!important; padding-block:1px!important}
+          & :is(.student-name-head,.student-name-cell) {border-right-color:var(--sheet-rule)!important}
+          & thead th {
+            --kd-data-font:var(--sheet-heading);
+            height:40px!important;font-weight:700!important;font-size:var(--sheet-label)!important;
+            background:var(--desk-soft)!important;color:var(--desk-muted)!important;
+            border-bottom-color:var(--desk-line)!important;
+          }
+          & thead th.score-head:not(.is-w,.is-raw) {
+            color:var(--desk-accent)!important;background:var(--desk-active)!important;
+            box-shadow:inset 0 -2px var(--desk-accent);
+          }
+          & td {
+            height:var(--sheet-row)!important;
+            font-size:var(--sheet-value)!important;font-weight:500!important;
+          }
+          & td :is(.kgr-cls,.kdn-gbadge,.tg-achievement), & td.student-id-cell b {
+            font-size:var(--sheet-meta)!important;letter-spacing:0;
+          }
+          & td .kgr-cls, & td.student-id-cell b {
+            color:var(--desk-muted)!important;font-weight:480!important;white-space:nowrap;
+          }
+          & td.student-name-cell :is(b,.tg-student-link) {
+            font-size:var(--sheet-name)!important;font-weight:650!important;letter-spacing:-.015em;
+          }
+          & td :is(.kdn-gbadge,.tg-achievement) {font-weight:650!important}
+          & td:is(.score-cell,.performance-score-cell), & td .tg-rank-value {
+            --kd-data-font:var(--sheet-figures);color:var(--desk-ink)!important;
+          }
+          & td:is(.score-cell.is-w,.score-cell.is-raw), & td.performance-score-cell b, & td .tg-rank-value {
+            font-size:var(--sheet-value)!important;font-weight:500!important;
+          }
+          & td.score-cell b {
+            font-size:var(--sheet-focus)!important;font-weight:700!important;
+            color:var(--desk-ink)!important;line-height:1.2;
+          }
+          /* 머리글·본문은 같은 두 자리를 사용한다. 동석차가 없어도 석차 위치와 행 높이가 같다. */
+          & :is(th.rank-head,td.rank-cell) {padding-inline:1px!important}
+          & .tg-rank-pair {
+            display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;justify-items:center;
+            gap:3px;width:100%;max-width:116px;margin-inline:auto;line-height:1.35;white-space:nowrap;
+            background:none!important;
+          }
           & td.rank-cell small.kgr-tie {
-            display:block!important; margin:0 auto!important; padding:0!important;
-            height:auto; line-height:1.2; font-size:max(13px,.875em)!important; font-weight:600!important;
-            color:var(--desk-warn)!important; background:none!important; white-space:normal; word-break:keep-all;
+            display:inline-flex!important;align-items:center;justify-content:center;
+            margin:0!important;padding:0 2px!important;box-sizing:border-box;min-width:min(34px,100%);max-width:100%;
+            height:21px;white-space:nowrap!important;line-height:1;font-size:var(--sheet-tie)!important;
+            font-weight:560!important;color:var(--desk-muted)!important;
+            background:color-mix(in srgb,var(--desk-line) 32%,var(--desk-paper))!important;
+            border:0!important;border-radius:5px!important;
           }
           &.is-written {
-            & thead th[scope=col]:is(.score-head,.rank-head,.grade-head) {
-              color:var(--desk-ink)!important; background:color-mix(in srgb,var(--desk-line) 20%,var(--desk-paper))!important;
+            & col.tg-rank-col {width:15%}
+            & col.tg-name-col {width:14%}
+            & col.tg-score-col {width:15%}
+            & td.score-cell > b {display:inline-block;min-width:4.5ch;text-align:right}
+            & td.tg-difference {
+              text-align:right!important;padding-inline-end:max(3px,calc(6.5cqi - 2.25ch))!important;
+              font-size:var(--sheet-meta)!important;font-weight:550!important;
             }
-            & td.score-cell > b {display:inline-block; min-width:4.5ch; text-align:right}
-            & td.tg-difference {text-align:right!important; padding-inline-end:max(3px,calc(6.5cqi - 2.25ch))!important}
             & td.tg-difference[data-sign="1"] {color:var(--desk-accent)!important}
           }
           @container grade-sheet (max-width:690px) {
             &.is-written {
               min-width:566px!important;
               & :is(th,td) {padding-inline:2px!important}
-              & .tg-score-unit {display:none}
-              & .student-row-edit {min-width:0!important;padding-inline:3px!important}
+                & .student-row-edit {min-width:0!important;padding-inline:3px!important}
             }
           }
-          @container grade-sheet (max-width:770px) {
-            & .tg-score-key {display:flex;justify-content:center;gap:5px;margin-inline:0}
-            & .tg-score-key span {white-space:nowrap;border-bottom:2px solid var(--tg-w)}
-            & .tg-score-key span+span {border-bottom-color:var(--tg-p)}
-            & .tg-score-key span::before {display:none}
+          @container grade-sheet (max-width:762px) {
+            &.is-written .tg-score-unit {display:none}
+          }
+          & .tg-score-key span {white-space:nowrap}
+          @container grade-sheet (max-width:900px) {
+            & th.score-head.is-final .tg-score-key {
+              display:flex;justify-content:center;gap:5px;margin-inline:0;
+              & span {border-bottom:2px solid var(--written,var(--desk-link));font-size:12px}
+              & span+span {border-bottom-color:var(--performance,var(--desk-accent))}
+              & span::before {display:none}
+            }
+            & th.score-head.is-w {padding-inline:1px!important}
+            & td.rank-cell small.kgr-tie {padding-inline:1px!important}
           }
           & .class-cell {text-align:center!important}
-          & .kgr-cls {display:inline!important;white-space:nowrap!important;background:none!important;padding:0!important;min-width:0!important;justify-content:center!important;color:var(--desk-muted)!important}
+          & .kgr-cls {display:inline!important;background:none!important;padding:0!important;min-width:0!important}
           & .kgr-cls::before,& .kdn-gbadge i {display:none!important}
           & td :is(.tg-miss,.enrollment-status-badge,.kdn-recog,.kdn-recog-btn,.tg-achievement[data-fail]) {
             box-sizing:border-box;min-width:0!important;max-width:100%;padding:2px!important;
@@ -424,8 +488,8 @@
             & td .kdn-gbadge {padding-inline:1px!important}
             & td .tg-student-link {padding-inline:0!important}
           }
-          & .tg-student-link {min-height:31px;border:none!important;box-shadow:none!important;background:transparent!important;text-decoration:none!important;color:var(--desk-link)!important}
-          & .tg-student-link:hover {text-decoration:underline!important}
+          & .tg-student-link {min-height:31px;border:none!important;box-shadow:none!important;background:transparent!important;text-decoration:none!important;color:color-mix(in srgb,var(--desk-link) 40%,var(--desk-ink))!important;}
+          & .tg-student-link:hover {text-decoration:underline!important;color:var(--desk-link)!important}
         }
       }
     }
@@ -490,11 +554,8 @@
       }
       & .tg-score-sheet {
         & .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
-          & th:not(.score-head,.rank-head,.grade-head,.performance-score-head,.achievement-head) {background:var(--desk-soft)!important;color:var(--desk-muted)!important}
-          & th.score-head {background:#233951!important;color:#b9dcff!important}
-          & th.performance-score-head {background:var(--desk-active)!important;color:var(--desk-accent)!important}
-          & th:is(.rank-head,.grade-head,.achievement-head) {background:#3c3027!important;color:#ffdbb8!important}
           & .kgr-ok, & .kgr-ok svg {color:var(--desk-accent)!important}
+          & th.is-final {--written:var(--desk-link);--performance:var(--desk-accent)}
           & .tg-score-key {
             display:flex;justify-content:center;gap:4px;font-size:12px;color:var(--desk-muted);
             & span {display:inline-flex;align-items:center;gap:2px}
@@ -522,8 +583,9 @@
 /* uiMode의 공통 교차행보다 화면용 색을 우선하고, 제외된 학생의 표시를 보존한다. */
 @media screen and (min-width:1001px) {
   html:root[data-kd-ui] body #root .kdn-app .kdr-page .teacher-grade-analyzer .tg-score-sheet .tg-table-scroll table.teacher-grade-result-table {
+    & tbody tr[data-sid]:not(.is-excluded-student) >td.student-name-cell::before {background:inherit}
     & tbody tr[data-sid]:nth-child(even):not(.is-excluded-student) >td {
-      background:color-mix(in srgb,var(--desk-paper) 87%,var(--desk-line))!important;
+      background:color-mix(in srgb,var(--desk-paper) 93%,var(--desk-line))!important;
     }
     & tbody tr[data-sid]:is(:hover,:focus-within):not(.is-excluded-student)>td {
       background:var(--desk-active)!important;
