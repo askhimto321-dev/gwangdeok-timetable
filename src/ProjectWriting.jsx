@@ -5,7 +5,7 @@ import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectWriting.css";
 
-const planFields = [
+export const planFields = [
   ["purpose", "활동 목적"],
   ["method", "운영 방법"],
   ["expected", "기대 효과"],
@@ -52,14 +52,14 @@ function ExampleButton({type, open, toggle, controls, children}) {
   </button>;
 }
 
-function Overview({project, readOnly, update, report=false}) {
-  const [expanded, setExpanded] = useState(false);
+function Overview({project, readOnly, update, report=false, guided=false, hidden=false}) {
+  const [expanded, setExpanded] = useState(guided);
   const open = expanded && !readOnly;
   const id = useId();
   const guide = guides[project.type];
   const serviceReport = report && project.type==="service";
   const fields = serviceReport ? serviceFields : report ? reportFields : planFields;
-  return <section className={"vp-card vpw "+project.type}>
+  return <section hidden={hidden} className={"vp-card vpw "+project.type}>
     <div className="vp-head">
       <h3><NotebookPen size={18}/>{serviceReport ? "실천 결과 및 느낀 점" : report ? "활동 후기" : "계획서 개요"}</h3>
       {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
@@ -72,7 +72,7 @@ function Overview({project, readOnly, update, report=false}) {
           const reflectionHelp = serviceReport && key==="reflection" && !readOnly;
           return <div key={key} className="vpw-field">
             <div className="vpw-label"><label htmlFor={input}>{label}</label>
-              {report && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
+              {(report || guided) && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
             <div className="vpw-entry">
               {reflectionHelp && <p id={input+"-help"}>참여 학생 {project.members.length}명 모두의 느낀 점을 이름과 함께 한 명씩 줄을 바꿔 작성하세요.</p>}
               <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}

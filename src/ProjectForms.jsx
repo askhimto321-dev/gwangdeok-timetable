@@ -1,11 +1,14 @@
 import React, { useId, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, CalendarCheck, FileInput, ChevronDown, CalendarPlus, Settings2, Copy, Plus, Repeat, Trash2 } from "lucide-react";
-import { slotMinutes, validateSlots } from "./projectRules.js";
+import { isProjectDate, slotMinutes, validateSlots } from "./projectRules.js";
 import { activeSessionRows, appendSessions, copySessionRow, emptySession, hasSessionData, initialSessionRows, MAX_SESSIONS } from "./projectSessionRows.js";
 import { serviceAreas } from "./serviceSources.js";
 import { PlanOverview, ReportOverview } from "./ProjectWriting.jsx";
 import ProjectWeekly from "./ProjectWeekly.jsx";
+import { isNewUi } from "./uiMode.js";
 import "./projectForms.css";
+import { PlanStages, PlanCalendar, ScheduleMode, SessionPicker } from "./ProjectPlanFlow.jsx";
+import ProjectPlanProof from "./ProjectPlanProof.jsx";
 
 const duration = m => m < 60 ? m+"분" : Math.floor(m/60)+"시간"+(m%60 ? " "+m%60+"분" : "");
 const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
@@ -44,7 +47,7 @@ function ServiceReportHeader({project,dates,total,reportDownload}) {
   </section>;
 }
 
-export default function ProjectForms({data,project,field,onChange,readOnly=false,photoState,showSettings,reportDownload,autoFilled=false}) {
+export default function ProjectForms({data,project,field,onChange,readOnly=false,photoState,showSettings,reportDownload,autoFilled=false,planStage:stage,setPlanStage:onStage,dirty}) {
   const [attendance,setAttendance] = useState(null);
   const [copied,setCopied] = useState(null);
   const list = useRef(null);
@@ -53,6 +56,19 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const {members=[],plan=[],year} = project;
   const research = project.type==="research";
   const serviceReport = report && project.type==="service";
+  const guided = field==="plan" && project.type==="service" && isNewUi();
+  const [table,setTable] = useState(false);
+  const calendar = guided && !table;
+  const [selected,setSelected] = useState(0);
+  const [month,setMonth] = useState(()=>{
+    const first=plan[0]?.date;
+    if (isProjectDate(first,year)) return first.slice(0,7);
+    return isProjectDate(data.today,year) ? data.today.slice(0,7) : year+"-03";
+  });
+  const select = (i,date) => {
+    setSelected(i);
+    if (isProjectDate(date,year)) setMonth(date.slice(0,7));
+  };
   const areaKey = report ? "reportArea" : "planArea";
   const copyHint = "시간·장소·활동 내용을 복사합니다. 날짜"+(report ? "와 불참 학생은" : "는")+" 다시 선택하세요.";
   const slots = project[field] || [];
@@ -64,6 +80,7 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   })));
   const nextKey = useRef(layout.length);
   const rows = layout.map(({at})=>slots[at] || emptySession());
+  const current = Math.min(selected,rows.length-1);
   const lastUsedIndex = layout.findLastIndex(row=>row.at>=0);
   const update = patch => { if (!readOnly) onChange({...project,...patch}); };
   const sync = (next,keys,patch) => {
@@ -101,13 +118,28 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
     replace(plan.map(s=>({...s,absent:[]})),null,area);
   };
   const limit = slots.length>=MAX_SESSIONS;
-  const focusDate = i => requestAnimationFrame(()=>{
-    const row = list.current?.querySelectorAll(".vpf-session")[i];
-    row?.scrollIntoView({block:"nearest"});
-    const input = row?.querySelector("input[type=date]");
-    input?.focus({preventScroll:true});
-    input?.scrollIntoView({block:"nearest"});
-  });
+  const focusDate = (i,date) => {
+    if (guided) select(i,date);
+    requestAnimationFrame(()=>{
+      const row = list.current?.querySelectorAll(".vpf-session")[i];
+      row?.scrollIntoView({block:"nearest"});
+      const input = row?.querySelector("input[type=date]");
+      input?.focus({preventScroll:true});
+      input?.scrollIntoView({block:"nearest"});
+    });
+  };
+  const chooseDate = date => {
+    if (readOnly) return;
+    if (!rows[current].date) {
+      edit(current,{date});
+      setCopied(null);
+    } else if (!limit) {
+      const item={...emptySession(),date};
+      const next=appendSessions(rows,[item]);
+      replace(next);
+      select(next.indexOf(item),date);
+    }
+  };
   const copy = i => {
     if (readOnly || limit) return;
     const base = rows.slice();
@@ -127,6 +159,10 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
   const add = repeat => {
     if (readOnly || limit) return;
     if (!repeat) {
+      if (calendar && lastUsedIndex+1<rows.length) {
+        focusDate(lastUsedIndex+1);
+        return;
+      }
       const blank=report ? -1 : rows.findIndex(row=>!hasSessionData(row));
       if(rows.length<MAX_SESSIONS) replace([...rows,emptySession()]);
       focusDate(rows.length<MAX_SESSIONS?rows.length:blank);
@@ -135,24 +171,32 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
     const item={...emptySession(),date:nextDate,start:last.start,end:last.end,place:last.place};
     const next=report?[...rows,item]:appendSessions(rows,[item]);
     replace(next);
-    focusDate(next.indexOf(item));
+    focusDate(next.indexOf(item),item.date);
   };
   const addWeekly = items => {
     if(readOnly || report || !items.length || slots.length+items.length>MAX_SESSIONS) return;
     const next=appendSessions(rows,items);
     replace(next);
     setWeekly(false);
-    focusDate(next.indexOf(items[0]));
+    focusDate(next.indexOf(items[0]),items[0].date);
   };
   const remove = i => {
     if (hasSessionData(rows[i]) && !window.confirm((layout[i].at+1)+"회차를 삭제할까요?")) return;
-    replace(rows.filter((_,j)=>j!==i));
+    const next=rows.filter((_,j)=>j!==i);
+    if (guided) {
+      if (next.length<8) next.push(emptySession());
+      const index=next.findIndex((s,j)=>j>=i && hasSessionData(s));
+      const target=index>=0 ? index : Math.max(0,next.findLastIndex(hasSessionData));
+      select(target,next[target].date);
+    }
+    replace(next);
   };
 
-  return <div className="vp-stack vpf" data-report={report} data-readonly={readOnly} data-service-report={serviceReport}>
-    {!report && <PlanOverview {...{project,readOnly,update}}/>}
+  return <div className="vp-stack vpf" data-plan-flow={guided || undefined} data-report={report} data-readonly={readOnly} data-service-report={serviceReport}>
+    {guided && <PlanStages {...{project,stage,onStage}} accepted={accepted.length} time={duration(total)}/>}
+    {!report && <PlanOverview {...{project,readOnly,update,guided}} hidden={guided && stage!=="overview"}/>}
     {serviceReport && <ServiceReportHeader {...{project,dates,total,reportDownload}}/>}
-    <section className="vp-card" data-vp-sessions>
+    <section className="vp-card" data-vp-sessions hidden={guided && stage!=="schedule"}>
       <div className="vp-head">
         <div className="vpf-caption">
           <h3><CalendarDays size={18}/>{serviceReport ? "활동 내용" : report ? "실제 활동 내역" : "회차별 활동 계획"}</h3>
@@ -168,6 +212,7 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
           {rejected>0 && <span className="vpf-excluded">합계 제외 {rejected}회</span>}
           {!serviceReport && dates.length>0 && <span className="vpf-range">{short(dates[0])}{dates.length>1 && " – "+short(dates.at(-1))}</span>}
         </div>
+        {guided && <ScheduleMode table={table} onChange={setTable} readOnly={readOnly}/>}
         {!readOnly && <div className="vp-actions vpf-add">
           <button type="button" data-kdn-bare className={"vp-btn vpf-rules"+(!data.events?.length?" limited":"")}
             aria-expanded={showRules} aria-controls={uid+"-checks"} onClick={()=>setShowRules(!showRules)}>
@@ -198,17 +243,21 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
       {research && !readOnly && !showRules && <p className="vpf-hint">학주프 · 점심시간 제외 · 1시간 단위</p>}
       {!rows.length ? <p className="vpf-empty">{readOnly ? "등록한 일정이 없습니다." :
         report && plan.length ? "계획서 "+plan.length+"회 불러오기 가능" : "등록한 회차가 없습니다."}</p> :
-      <div ref={list} className="vpf-grid">
-        <div className="vpf-labels" aria-hidden="true">
+      <div ref={list} className="vpf-grid" data-calendar={calendar || undefined}>
+        {calendar ? <>
+          <PlanCalendar {...{project,data,month,rows,layout,current,readOnly,limit,rowErrors}}
+            onMonth={setMonth} onDate={chooseDate} onSelect={i=>select(i,rows[i].date)}/>
+          <SessionPicker {...{rows,layout,current}} onSelect={i=>select(i,rows[i].date)}/>
+        </> : <div className="vpf-labels" aria-hidden="true">
           <span>회차</span><span>날짜</span><span>시작</span><span>종료</span><span>시간</span>
           <span>장소</span><span>활동 내용</span>{report && <span>참여</span>}{!readOnly && <span>편집</span>}
-        </div>
+        </div>}
         {rows.map((s,i)=>{
           const {key,at}=layout[i];
           const errors=rowErrors[at] || [];
           const empty=at<0;
           const number = empty ? (i<lastUsedIndex ? null : i+1) : at+1;
-          const n = (i+1)+"회차";
+          const n = calendar && !empty ? (at+1)+"회차" : (i+1)+"회차";
           const canCopy=!!(s.start || s.end || s.place || s.content);
           const copiedRow = copied===i && !s.date;
           const pending = issue => (issue.code==="date" && !s.date) || (issue.code==="time" && !(s.start && s.end));
@@ -224,10 +273,12 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
             "aria-describedby":errors.length ? errId : undefined,
             onChange:e=>{
               if (key==="date" && copiedRow && e.target.value) setCopied(null);
+              if (guided) select(i,key==="date" ? e.target.value : s.date);
               edit(i,{[key]:e.target.value});
             },
           });
-          return <div key={key} data-vp-row={number} data-blank={empty} role="group" aria-label={n}
+          return <div key={key} data-vp-row={number} data-blank={!calendar && empty} role="group" aria-label={n}
+            hidden={calendar && i!==current}
             className={"vpf-session"+(messages.length ? " vpf-invalid" : "")}>
             <div className="vpf-row">
               <b className="vpf-number">{number ?? "—"}{number && <span className="vpf-mobile">회차</span>}</b>
@@ -256,9 +307,9 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
               {!readOnly && <div className="vpf-controls">
                 <button data-kdn-bare type="button" className="vp-btn small vpf-copy" aria-label={n+" 행 복사"}
                   onClick={()=>copy(i)} title={limit ? "최대 "+MAX_SESSIONS+"회까지 추가할 수 있습니다." : copyHint} disabled={limit || !canCopy}>
-                  <Copy size={14} aria-hidden="true"/>행 복사</button>
+                  <Copy size={14} aria-hidden="true"/>{calendar ? "회차 복사" : "행 복사"}</button>
                 <button data-kdn-bare type="button" className="vp-btn small plain vpf-remove" aria-label={n+" 삭제"}
-                  title={n+" 삭제"} onClick={()=>remove(i)}><Trash2 size={15} aria-hidden="true"/></button>
+                  title={n+" 삭제"} disabled={calendar && empty} onClick={()=>remove(i)}><Trash2 size={15} aria-hidden="true"/>{calendar && "삭제"}</button>
               </div>}
             </div>
             {report && expanded && <div id={panel} className="vpf-absent">
@@ -285,6 +336,8 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
       </div>}
       {missing.length>0 && <p className="vp-note vpf-missing">계획에만 있는 날짜 · {missing.map(p=>short(p.date)).join(", ")}</p>}
     </section>
+    {guided && stage==="proof" && <ProjectPlanProof {...{project,data,readOnly,update,dirty}}
+      onEditSchedule={()=>onStage("schedule")} onEditOverview={()=>onStage("overview")}/>}
     {report && <ReportOverview {...{project,accepted,readOnly,update,duration,photoState}}/>}
   </div>;
 }

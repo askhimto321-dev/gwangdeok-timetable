@@ -1,0 +1,82 @@
+.vp .vppf {
+  --proof-rule:color-mix(in srgb,var(--vp-ink) 32%,var(--vp-paper));
+  container:plan-proof / inline-size;
+  font-variant-numeric:tabular-nums;
+}
+.vp .vppf-head,.vp .vppf-actions,.vp .vppf-head strong {
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+}
+.vp .vppf-head {
+  justify-content:space-between;
+  padding:7px 0 10px;border-bottom:1px solid var(--proof-rule);
+}
+.vp .vppf-head strong {font-size:15px;color:var(--vp-key);font-weight:720}
+.vp .vppf-head span {font-size:13px;color:var(--vp-warn);font-weight:580}
+.vp .vppf-layout {
+  padding:16px;display:grid;align-items:start;background:var(--vp-bg);
+  gap:18px;grid-template-columns:minmax(0,1fr);
+}
+.vp .vppf-corrections {
+  display:none;gap:12px;padding-right:18px;border-right:1px solid var(--proof-rule);
+}
+.vp .vppf-corrections strong {font-size:16px;color:var(--vp-ink)}
+.vp .vppf-corrections label {display:grid;gap:7px;padding-top:12px;border-top:1px solid var(--vp-line);font-size:14px;font-weight:680}
+.vp .vppf-corrections label textarea {height:auto;line-height:1.65;font-weight:500;min-height:100px}
+@container plan-proof (min-width:918px) {
+  .vp .vppf-layout[data-editable=true] {grid-template-columns:minmax(245px,29%) minmax(0,1fr)}
+  .vp .vppf-corrections {display:grid}
+  .vp .vppf-actions .vppf-overview {display:none}
+}
+.vp .vppf-paper {
+  background:var(--vp-paper);color:var(--vp-ink);margin:auto;width:100%;max-width:850px;
+  border:1px solid var(--vp-line);box-shadow:0 3px 12px #031d3010;padding:clamp(16px,2cqi,28px);
+}
+.vp .vppf-paper .vppf-banner {text-align:center;color:var(--vp-muted);font-size:13px;font-weight:550}
+html:root body .vp.vp-office .vp-editor .vp-fieldset .vppf .vppf-paper h3 {
+  display:block;
+  text-align:center;padding:5px 0 14px;font-size:clamp(18px,2.2cqi,23px)!important;line-height:1.45;font-weight:770;
+  letter-spacing:-.035em;word-break:keep-all;
+}
+.vp .vppf-paper .vppf-part+.vppf-part,.vp .vppf-sign {
+  padding-top:12px;margin-top:14px;border-top:1px solid var(--vp-line);
+}
+.vp .vppf-part h4 {font-size:14px;line-height:1.55;font-weight:730;color:var(--vp-key);margin:0 0 6px;white-space:pre-wrap}
+.vp .vppf-part p,.vp .vppf-sign {font-size:14px;line-height:1.7;white-space:pre-wrap;font-weight:500;overflow-wrap:anywhere}
+.vp .vppf-grid {overflow:auto}
+.vp .vppf-paper table {
+  width:100%;table-layout:fixed;border-collapse:collapse;min-width:510px;
+  border-top:2px solid var(--vp-key);color:var(--vp-ink);
+}
+.vp .vppf-paper table :is(th,td) {
+  background:var(--vp-paper);color:inherit;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;
+  word-break:keep-all;font-size:13px;font-weight:520;line-height:1.5;
+  padding:7px 5px;border:1px solid var(--proof-rule);height:auto;
+}
+.vp .vppf-paper table th {background:var(--vp-tint);font-weight:720}
+.vp .vppf-sign {text-align:center;border-top-color:var(--proof-rule);font-size:13px;line-height:2}
+.vp .vppf-sign p {color:var(--vp-muted)}
+.vp .vppf-zoom {
+  padding:0 22px 22px;width:min(940px,96vw);max-height:92dvh;border:1px solid var(--vp-line);
+  border-radius:12px;background:var(--vp-bg);color:var(--vp-ink);overscroll-behavior:contain;
+}
+.vp .vppf-zoom::backdrop {background:rgb(8 19 30 / .58)}
+.vp .vppf-zoom .vppf-head {position:sticky;top:0;z-index:1;padding:12px 0;margin-bottom:16px;background:var(--vp-bg)}
+.vp .vppf-zoom .vppf-paper table :is(th,td) {font-size:14px;padding:8px}
+@container plan-proof (max-width:610px) {
+  .vp .vppf-layout {padding:8px 0}
+  .vp .vppf-paper {padding:12px 9px}
+  .vp .vppf-zoom {padding:0 7px 12px}
+}
+/* 좁은 화면에서는 각 행에 항목명을 붙여 일시와 활동 내용을 함께 보여 준다. */
+@container plan-proof (max-width:550px) {
+  .vp .vppf-paper table {min-width:0}
+  .vp .vppf-paper :is(table,tbody,tr) {display:block}
+  .vp .vppf-paper :is(colgroup,thead) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .vp .vppf-paper table tr {border:1px solid var(--proof-rule);border-top:0}
+  .vp .vppf-paper table td {
+    display:grid;grid-template-columns:32% minmax(0,1fr);gap:10px;
+    border:0;text-align:start;padding:7px 9px;
+  }
+  .vp .vppf-paper td+td {border-top:1px solid var(--vp-line)}
+  .vp .vppf-paper td::before {content:attr(data-label);font-weight:680;color:var(--vp-key)}
+}

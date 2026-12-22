@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, X } from "lucide-react";
-import { getUiMode } from "./uiMode.js";
+import { getUiMode, isNewUi } from "./uiMode.js";
 import { WORK_YEAR } from "./schoolYear.js";
 import { actionLabels, blankProject, canAct, projectIssues, statusLabels } from "./projectFlow.js";
 import { practice,projectCall,projectSubmission,reportPhotos } from "./projectClient.js";
@@ -174,6 +174,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const practiceRef=useRef(null), guard=useRef(false),ticket=useRef(0);
   if(preview&&!practiceRef.current) practiceRef.current=practice();
   const [source,setSource]=useState(null),[draft,setP]=useState(null),[step,setStep]=useState("apply");
+  const [planStage,setPlanStage]=useState(null);
   const [teacherId,setTeacherId]=useState(null);
   const choices=useMemo(()=>teacherChoices(source),[source]);
   const data=useMemo(()=>projectTeacherView(source,teacherId),[source,teacherId]);
@@ -224,6 +225,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   const leave=()=>!converting && !pending && !guard.current && (!dirty || window.confirm("아직 저장하지 않은 입력이 있습니다. 입력을 취소하고 이동할까요?"));
   function open(item,where=step,focus){
     if(!leave()) return;
+    setPlanStage(null);
     setOverview(where==="overview");
     resetEditor();setDirty(false);setP(item||fresh(data));setSettings(false);setStep(where==="overview"?"apply":where);setNotice("");setError("");
     if(focus)requestAnimationFrame(()=>focusTask(top.current,focus));
@@ -266,6 +268,8 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
       const keepPhotos=["saveReport","submitReport"].includes(op) && saved.id===p.id && saved.photoCount && saved.photoCount===p.photos?.length;
       setP(keepPhotos?{...saved,photos:p.photos}:saved);
       if(op==="list") resetEditor();
+      if(op==="apply" || op==="list") setPlanStage(null);
+      if(op==="submitPlan") setPlanStage("proof");
       if(op==="apply") setStep("plan");
       if(op==="acceptPlan") setStep("actual");
       if(op==="approve") setStep("results");
@@ -325,6 +329,9 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   </div>;
   if(instructor.student) return <div className="vp vp-stack" ref={top}><div className="vp-head">{practiceRole}{switcher}</div><StudentLedger data={data}/></div>;
   const report=step==="actual" && p.type==="service" && formReady;
+  const guidedPlan=step==="plan" && p.type==="service" && formReady && isNewUi();
+  const currentStage=planStage ?? (canAct(p,editor,instructor)?"overview":"proof");
+  const compactOutput=guidedPlan && currentStage!=="proof";
   const reportFiles=report && <ReportFiles data={data} project={p} dirty={dirty||converting}
     saving={busy||awaiting} preview={preview} onCertificate={p.status!=="withdrawn"?openCertificate:null}/>;
   const files=<ProjectFiles templatesOnly={report} onCertificate={openCertificate} key={[step,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
@@ -409,13 +416,15 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
                   <ul>{projectMembers(p).map(m=><li key={m.sid}>{m.sid} {m.name} · {memberRole(p,m)}</li>)}</ul>
                 </details>}
                 {dirty?<strong>저장 전</strong>:p.id && <b>{statusLabels[p.status]}</b>}
+                {compactOutput && <button type="button" data-kdn-bare className="vp-btn small" disabled={busy}
+                  onClick={()=>setPlanStage("proof")}><FileText size={15}/>문서 출력</button>}
                 {wide && formReady && !(data.viewOnly && !p.id) && <button type="button" className="vp-btn vp-review-toggle" data-kdn-bare
                   aria-expanded={!folded} aria-controls={panelId} onClick={()=>setFolded(!folded)}>
                   {folded?<PanelRightOpen size={16}/>:<PanelRightClose size={16}/>}점검 {folded?"열기":"접기"}
                 </button>}
               </div>
             </header>
-            {!report && files}
+            {!report && !compactOutput && files}
           </div>
           {!!p.note && <div className="vp-warn">{p.status==="withdrawn"?"철회":"보완 요청"} · {p.note}</div>}
           {data.viewOnly && !p.id?<div className="vp-card vp-empty">
@@ -423,7 +432,8 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
             <button type="button" className="vp-btn primary" data-kdn-bare disabled={busy} onClick={()=>switchView(null)}>전체 관리로 돌아가기</button>
           </div>:formReady?<><fieldset className="vp-fieldset" disabled={busy}>
             {step==="apply"?<ProjectApplication data={data} project={p} onChange={change} readOnly={!canAct(p,editor,instructor)}/>:
-              <ProjectForms autoFilled={p!==draft} reportDownload={reportFiles} data={data} project={p} field={step} onChange={change} readOnly={!canAct(p,editor,instructor)} photoState={{awaiting,photoError,refreshPhotos,onBusy:setConverting}} showSettings={instructor.reviewer?showSettings:null}/>}
+              <ProjectForms planStage={currentStage} setPlanStage={setPlanStage} dirty={dirty}
+                autoFilled={p!==draft} reportDownload={reportFiles} data={data} project={p} field={step} onChange={change} readOnly={!canAct(p,editor,instructor)} photoState={{awaiting,photoError,refreshPhotos,onBusy:setConverting}} showSettings={instructor.reviewer?showSettings:null}/>}
             </fieldset>
             <Actions p={p} step={step} data={data} checks={source} dirty={dirty} busy={busy||awaiting} run={run} open={open}
               {...{wide,folded,setFolded,panelId}}/>

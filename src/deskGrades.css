@@ -244,10 +244,10 @@
           & .acts button {padding-inline:7px!important;white-space:nowrap}
         }
       }
-      /* 한글은 보기 설정, 표제는 SUITE, 점수와 석차는 부호까지 같은 폭의 숫자를 쓴다. */
+      /* 설정한 한글 서체 한 종을 유지하고, 표제·이름·점수·보조 정보는 굵기와 크기로 구분한다. */
       --sheet-text:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-      --sheet-heading:SUITE,var(--sheet-text);
-      --sheet-figures:"KD Figures",var(--sheet-text);
+      --sheet-heading:var(--sheet-text);
+      --sheet-figures:var(--sheet-text);
       &:is([data-kd-face="round"] *) {
         --sheet-text:NanumSquareRound,Pretendard,"Malgun Gothic",sans-serif;
         --sheet-heading:var(--sheet-text);
@@ -365,19 +365,19 @@
         & .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
           --kd-data-font:var(--sheet-text);
           --sheet-rule:color-mix(in srgb,var(--desk-line) 52%,var(--desk-paper));
-          --sheet-divider:transparent;
+          --sheet-divider:color-mix(in srgb,var(--desk-line) 35%,var(--desk-paper));
           &:is([data-kd-contrast="high"] *) {
             --sheet-rule:var(--desk-line);
             --sheet-divider:var(--desk-line);
           }
           --sheet-label:14px;
           --sheet-meta:14px;
-          --sheet-name:16px;
+          --sheet-name:15px;
           --sheet-value:15px;
-          --sheet-focus:18px;
+          --sheet-focus:17px;
           --sheet-tie:13px;
           @container grade-sheet (min-width:1050px) {
-            --sheet-label:15px;--sheet-name:17px;--sheet-focus:19px;--sheet-value:16px;
+            --sheet-label:15px;--sheet-name:16px;--sheet-focus:18px;--sheet-value:16px;
           }
           @container grade-sheet (max-width:720px) {
             --sheet-meta:13.5px;--sheet-name:15px;--sheet-focus:17px;
@@ -386,12 +386,13 @@
               --sheet-value:14px;--sheet-focus:16px;--sheet-tie:12px;
             }
           }
-          /* 가로선과 인적 사항 뒤의 구분선만 남겨 같은 학생의 값을 따라가기 쉽게 한다. */
+          /* 학생 정보 · 점수 · 석차/동석차의 경계는 안쪽 선보다 선명하게 표시한다. */
           & :is(th,td) {
             border-inline-color:var(--sheet-divider)!important;border-block-color:var(--sheet-rule)!important;
             font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;
           }
-          & :is(.student-name-head,.student-name-cell) {border-right-color:var(--sheet-rule)!important}
+          & :is(.student-name-head,.student-name-cell,.tg-tie-heading,.tg-tie-count) {border-right:1px solid var(--desk-line)!important}
+          & :is(th.rank-head,td.rank-cell) {border-left:1px solid var(--desk-line)!important}
           & thead th {
             --kd-data-font:var(--sheet-heading);
             height:40px!important;font-weight:700!important;font-size:var(--sheet-label)!important;
@@ -404,45 +405,47 @@
           }
           & td {
             height:var(--sheet-row)!important;
-            font-size:var(--sheet-value)!important;font-weight:500!important;
+            font-size:var(--sheet-value)!important;font-weight:550!important;
           }
           & td :is(.kgr-cls,.kdn-gbadge,.tg-achievement), & td.student-id-cell b {
             font-size:var(--sheet-meta)!important;letter-spacing:0;
           }
           & td .kgr-cls, & td.student-id-cell b {
-            color:var(--desk-muted)!important;font-weight:480!important;white-space:nowrap;
+            color:var(--desk-muted)!important;font-weight:530!important;white-space:nowrap;
           }
           & td.student-name-cell :is(b,.tg-student-link) {
-            font-size:var(--sheet-name)!important;font-weight:650!important;letter-spacing:-.015em;
+            font-size:var(--sheet-name)!important;font-weight:660!important;letter-spacing:-.015em;
           }
           & td :is(.kdn-gbadge,.tg-achievement) {font-weight:650!important}
           & td:is(.score-cell,.performance-score-cell), & td .tg-rank-value {
             --kd-data-font:var(--sheet-figures);color:var(--desk-ink)!important;
           }
           & td:is(.score-cell.is-w,.score-cell.is-raw), & td.performance-score-cell b, & td .tg-rank-value {
-            font-size:var(--sheet-value)!important;font-weight:500!important;
+            font-size:var(--sheet-value)!important;font-weight:550!important;
           }
           & td.score-cell b {
             font-size:var(--sheet-focus)!important;font-weight:700!important;
             color:var(--desk-ink)!important;line-height:1.2;
           }
-          /* 머리글·본문은 같은 두 자리를 사용한다. 동석차가 없어도 석차 위치와 행 높이가 같다. */
-          & :is(th.rank-head,td.rank-cell) {padding-inline:1px!important}
-          & .tg-rank-pair {
-            display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;justify-items:center;
-            gap:3px;width:100%;max-width:116px;margin-inline:auto;line-height:1.35;white-space:nowrap;
-            background:none!important;
+          & :is(th.rank-head,td.rank-cell,th.tg-tie-heading,td.tg-tie-count) {
+            padding-inline:1px!important;white-space:nowrap!important;text-align:center!important;
           }
-          & td.rank-cell small.kgr-tie {
+          &:not(.is-written) {
+            & th.rank-head {width:clamp(33px,5cqi,54px)!important}
+            & th.tg-tie-heading {width:clamp(44px,7cqi,68px)!important}
+          }
+          & td.rank-cell .tg-rank-value {font-weight:650!important}
+          & td.tg-tie-count small.kgr-tie {
             display:inline-flex!important;align-items:center;justify-content:center;
             margin:0!important;padding:0 2px!important;box-sizing:border-box;min-width:min(34px,100%);max-width:100%;
             height:21px;white-space:nowrap!important;line-height:1;font-size:var(--sheet-tie)!important;
-            font-weight:560!important;color:var(--desk-muted)!important;
-            background:color-mix(in srgb,var(--desk-line) 32%,var(--desk-paper))!important;
+            font-weight:650!important;color:var(--desk-accent)!important;
+            background:var(--desk-active)!important;
             border:0!important;border-radius:5px!important;
           }
           &.is-written {
-            & col.tg-rank-col {width:15%}
+            & col.tg-rank-col {width:6.5%}
+            & col.tg-tie-col {width:8.5%}
             & col.tg-name-col {width:14%}
             & col.tg-score-col {width:15%}
             & td.score-cell > b {display:inline-block;min-width:4.5ch;text-align:right}
@@ -471,7 +474,7 @@
               & span::before {display:none}
             }
             & th.score-head.is-w {padding-inline:1px!important}
-            & td.rank-cell small.kgr-tie {padding-inline:1px!important}
+            & td.tg-tie-count small.kgr-tie {padding-inline:1px!important}
           }
           & .class-cell {text-align:center!important}
           & .kgr-cls {display:inline!important;background:none!important;padding:0!important;min-width:0!important}
