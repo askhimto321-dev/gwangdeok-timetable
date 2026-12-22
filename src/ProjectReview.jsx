@@ -62,6 +62,20 @@ function taskFor(issue,p,step){
 }
 
 export function focusTask(root,selector){
+  // 점검 항목의 입력란이 다른 단계에 있으면 먼저 해당 단계를 연다.
+  const row=selector.startsWith("[data-vp-row=");
+  const stage=row || selector==="[data-vp-sessions]" ? "schedule" :
+    selector.startsWith("[data-vp-field=") ? "overview" : null;
+  const tab=stage && root?.querySelector('[data-vp-stage="'+stage+'"][aria-pressed="false"]');
+  const grid=row && root?.querySelector('[data-vp-grid][aria-pressed="false"]');
+  if(tab || grid){
+    if(tab)tab.click();
+    if(grid)grid.click();
+    requestAnimationFrame(()=>focusField(root,selector));
+  }else focusField(root,selector);
+}
+
+function focusField(root,selector){
   const match=root?.querySelector(selector);
   const target=match?.disabled?match.closest("label"):match;
   if(!target)return;
