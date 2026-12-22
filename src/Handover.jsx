@@ -506,6 +506,7 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
   const allVisible = expandable.length > 0 && expandable.every(showStep);
   const split = siblings.length > 1;
   const toggleBrief = split && desktop ? `업무 분담 ${siblings.length}건${filledBrief.length ? " · 인계 메모" : ""}` : "인계 메모";
+  const briefAction = compactNotes ? "펼치기" : "접기";
   const sharedNotes = !editing && ((desktop && split) || (tab === "timeline" && filledBrief.some(([key]) => !desktop || key !== "must")));
   const shareLink = () => { const u = new URL(window.location.origin + window.location.pathname); u.searchParams.set(LINK_PARAM, duty.id); return u.toString(); };
   const tabs = [["timeline", "진행 단계", visibleSteps.length, ClipboardList], ["files", "자료", allFiles, Paperclip], ["comments", "코멘트", task.comments.length, MessageSquare]];
@@ -535,8 +536,8 @@ function TaskPanel({ pendingEditors, data, duty, role, dept, canEdit, canEditOf,
         {!canEdit && <span>읽기 전용</span>}
         {!canEdit && onFindRole && <button type="button" className="ho-find-role" data-kdn-bare onClick={onFindRole}>담당 지정 화면으로 <ChevronRight size={14}/></button>}
         {sharedNotes &&
-          <button type="button" data-kdn-bare className="ho-notes-toggle" aria-expanded={!compactNotes} onClick={() => setCompactNotes(v => !v)}>
-            {toggleBrief} {compactNotes ? "펼치기" : "접기"}<ChevronDown size={14}/>
+          <button type="button" data-kdn-bare className="ho-notes-toggle" aria-label={`${toggleBrief} ${briefAction}`} aria-expanded={!compactNotes} onClick={() => setCompactNotes(v => !v)}>
+            {toggleBrief}{!desktop && ` ${briefAction}`}<ChevronDown size={14} aria-hidden="true"/>
           </button>}
         <div className="meta" role="status">{state === "conflict" ? "저장 보류 · 같은 항목 변경" : state === "failed" ? "저장 실패 · 초안 유지" : (editing || state === "dirty" || state === "saving") ? (state === "saving" ? "저장 중…" : state === "dirty" ? "고치는 중 · 자동 저장" : state === "saved" ? "저장됨" : "자동 저장") : task.updatedAt ? `${fmtAt(task.updatedAt)} ${task.updatedBy || ""} 수정` : "미작성"}</div>
       </div>
@@ -706,8 +707,15 @@ function StepSheet({ groups, next, canEdit, editStep, whoLabel, onAddToPlanner, 
             <CalendarPlus size={18}/></button> : "–"}</td>}
         </tr>
         {open && <tr className="ho-step-explanation"><td colSpan={3 + Number(showOwner) + Number(showCalendar)}>
-          {step.detail && <Detail text={step.detail}/>}
-          {!!count && <Chips links={step.links} files={step.files} showToast={showToast}/>}
+          <div className="ho-step-body">
+            <div className="ho-step-content">
+              {step.detail && <Detail text={step.detail}/>}
+              {!!count && <div className="ho-step-resources">
+                <strong>관련 자료</strong>
+                <Chips links={step.links} files={step.files} showToast={showToast}/>
+              </div>}
+            </div>
+          </div>
         </td></tr>}
       </React.Fragment>;
     })}</tbody>)}
@@ -728,10 +736,17 @@ function DetailEditor({ value, onChange }) {
   React.useLayoutEffect(() => { if (focusId.current && refs.current[focusId.current]) { const el = refs.current[focusId.current]; el.focus(); const n = el.value.length; el.setSelectionRange(n, n); focusId.current = ""; } });
   const commit = next => { setRows(next); onChange(serializeRows(next)); };
   const nid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  const insertAfter = (i, type, text = "") => { const row = { id: nid(), type, text, marker: type === "li" && rows[i]?.type === "li" ? nextMarker(rows[i].marker) : "" }; const next = [...rows]; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); };
+  // 이미 다음 번호가 있는 사이에 끼워 넣을 때는 새 줄만 일반 항목으로 두고 기존 번호를 보존한다.
+  const markerAfter = i => {
+    if (rows[i]?.type !== "li") return "";
+    const marker = nextMarker(rows[i].marker);
+    const following = rows.slice(i + 1).find(r => r.type === "li" && r.marker && r.marker !== "•");
+    return marker === following?.marker ? "" : marker;
+  };
+  const insertAfter = (i, type, text = "") => { const row = { id: nid(), type, text, marker: type === "li" ? markerAfter(i) : "" }; const next = [...rows]; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); };
   const onKey = (e, i) => {
     const r = rows[i];
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); const at = e.target.selectionStart ?? r.text.length; const head = r.text.slice(0, at), tail = r.text.slice(at); const next = [...rows]; next[i] = { ...r, text: head }; const row = { id: nid(), type: r.type === "p" ? "li" : r.type, text: tail, marker: r.type === "li" ? nextMarker(r.marker) : "" }; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); }
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); const at = e.target.selectionStart ?? r.text.length; const head = r.text.slice(0, at), tail = r.text.slice(at); const next = [...rows]; next[i] = { ...r, text: head }; const row = { id: nid(), type: r.type === "p" ? "li" : r.type, text: tail, marker: markerAfter(i) }; next.splice(i + 1, 0, row); focusId.current = row.id; commit(next); }
     else if (e.key === "Backspace" && !r.text && rows.length > 1) { e.preventDefault(); const next = rows.filter((_, k) => k !== i); focusId.current = next[Math.max(0, i - 1)].id; commit(next); }
     else if (e.key === "ArrowUp" && i > 0 && e.target.selectionStart === 0) { focusId.current = rows[i - 1].id; setRows([...rows]); }
     else if (e.key === "ArrowDown" && i < rows.length - 1 && e.target.selectionStart === r.text.length) { focusId.current = rows[i + 1].id; setRows([...rows]); }
@@ -760,7 +775,7 @@ function Detail({ text }) {
   const blocks = formatDetail(text);
   const out = []; let list = null;
   blocks.forEach((b, i) => {
-    if (b.type === "li") { if (!list) { list = []; out.push(<ul key={`u${i}`} className="dl">{list}</ul>); } list.push(<li key={i}><span className="mk">{b.marker}</span><span>{b.text}</span></li>); return; }
+    if (b.type === "li") { if (!list) { list = []; out.push(<ul key={`u${i}`} className="dl">{list}</ul>); } list.push(<li key={i} data-enum={b.marker !== "•" || undefined}><span className="mk">{b.marker}</span><span>{b.text}</span></li>); return; }
     list = null;
     out.push(b.type === "note" ? <p key={i} className="dn"><Info size={13} /><span>{b.text}</span></p> : <p key={i} className="dp">{b.text}</p>);
   });
