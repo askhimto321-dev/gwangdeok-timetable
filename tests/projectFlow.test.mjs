@@ -191,6 +191,8 @@ test("임시 저장은 미완성 입력을 보존하되 금지된 일정과 초�
     {plan:[slot(),slot()]},{plan:Array(61).fill(slot())},{plan:[slot("2027-04-06",{content:"가".repeat(1501)})]},
     {purpose:"가".repeat(3001)},
   ]) denied(()=>act(draft,"savePlan",owner,patch));
+  assert.throws(()=>act(draft,"savePlan",owner,{plan:[slot("2027-04-10"),slot("2027-04-13"),slot("2027-04-18")]}),
+    /1회차 · 토요일에는.*3회차 · 일요일에는/);
   const saved=act(planned(),"saveReport",owner,{...report,reflection:""});
   assert.equal(saved.projects[0].status,"planned");
   assert.doesNotMatch(JSON.stringify(view(saved,student(0))),/운영 결과|개별 기록|가상 장소/);

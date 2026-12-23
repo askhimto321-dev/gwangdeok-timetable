@@ -45,6 +45,7 @@
 .vp .vpf .vpf-row label { display:grid; text-align:left; }
 .vp .vpf .vpf-row .vpf-date { grid-template-columns:1fr 19px; align-items:center; }
 .vp .vpf .vpf-day { color:var(--vp-muted); text-align:right; font-size:13px; }
+.vp .vpf .vpf-day[data-weekend=true] { color:var(--vp-bad)!important; font-weight:700; }
 .vp .vpf .vpf-mobile { display:none; }
 .vp .vpf .vpf-row :is(input,textarea) {
   display:block; width:100%; min-width:0; min-height:37px; margin:0;

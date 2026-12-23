@@ -44,15 +44,16 @@ test("학주프 점심·1시간 단위와 프봉 예외를 구분하고 수업·
   assert.deepEqual(codes({plan:[slot("16:20","18:20")]}),[]);
 });
 
-test("2027학년도 공휴일·대체공휴일·일요일과 학사일정의 연속 휴업일 양 끝을 차단한다",()=>{
+test("2027학년도 공휴일·대체공휴일·주말과 학사일정의 연속 휴업일 양 끝을 차단한다",()=>{
   for(const short of ["03-01","05-01","05-03","05-05","05-13","06-06","07-17","07-19","08-15",
-      "08-16","09-14","09-15","09-16","10-03","10-04","10-09","10-11","12-25","12-27","03-07",
+      "08-16","09-14","09-15","09-16","10-03","10-04","10-09","10-11","12-25","12-27","03-06","03-07",
       "01-01","01-26","01-27","01-28"]){
     const date=(short.startsWith("01")?"2028-":"2027-")+short;
     assert.ok(blockedDate(date),date);
     assert.deepEqual(codes({plan:[slot("18:00","19:00",date)]}),["holiday"]);
   }
-  assert.equal(blockedDate("2027-03-06"),"");
+  assert.equal(blockedDate("2027-03-06"),"토요일에는 활동할 수 없습니다.");
+  assert.equal(blockedDate("2027-03-08"),"");
   for(const event of [{label:"재량 휴업일"},{kind:"임시 공휴일"},{kind:"휴교"},{kind:"closed"}]){
     const events=[{date:day,endDate:"2027-03-04",...event}];
     for(const date of [day,"2027-03-03","2027-03-04"]){
@@ -70,7 +71,7 @@ test("수업시간을 요일별로 바꾸고 방학 기간과 방학식을 구�
   assert.deepEqual(codes({plan},{events:[{date:day,label:"여름방학식"}]}),["class"]);
   assert.deepEqual(codes({plan},{events:[{date:day,endDate:"2027-03-11",label:"여름방학"}]}),[]);
   assert.deepEqual(codes({plan}),["class"]);
-  assert.deepEqual(codes({plan:[slot("10:00","11:00","2027-03-06")]}),[]);
+  assert.deepEqual(codes({plan:[slot("10:00","11:00","2027-03-06")]}),["holiday"]);
 });
 
 test("필참 회의·교과 보충·공동교육과정·타 평가·복무·수업 제한을 대상별로 대조한다",()=>{

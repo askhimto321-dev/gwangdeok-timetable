@@ -1,6 +1,6 @@
 import { normalizeProjectPhotos } from "./projectPhotos.js";
 import { serviceAreas } from "./serviceSources.js";
-import { memberRole } from "./projectMembers.js";
+import { memberRole, sidProblem } from "./projectMembers.js";
 import { contentIssues, defaultRules, isFiller, orderIssues, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
 export const statusLabels={draft:"신청 초안",applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
@@ -67,6 +67,11 @@ export function canAct(p,op,actor) {
   if (["review","acceptPlan","returnPlan","returnReport","approve"].includes(op)) return !!actor.reviewer;
   return !!(actor.reviewer || (actor.teacher && (!p.id || p.teacherId===actor.id)));
 }
+// 어느 학생의 학번이 왜 틀렸는지 한 줄로 모은다.
+function sidErrors(members,roster) {
+  const wrong=members.map(m=>[m,sidProblem(m,roster)]).filter(([,why])=>why);
+  return wrong.length ? "학번 확인 · "+wrong.slice(0,3).map(([m,why])=>[m.sid,m.name].filter(Boolean).join(" ")+"("+why+")").join(", ")+(wrong.length>3 ? " 외 "+(wrong.length-3)+"명" : "") : "";
+}
 function applicationIssues(p,ctx,allowDraft=false) {
   const errors=[];
   if (!Object.hasOwn(typeLabels,p.type) || !p.title?.trim()) errors.push("프로젝트 유형과 명칭을 입력하세요.");
@@ -90,9 +95,8 @@ function applicationIssues(p,ctx,allowDraft=false) {
       norm(q.title)===norm(p.title) &&
       q.previousMembers?.some(a=>listed.some(b=>a.sid===b.sid))))
     errors.push("같은 유형과 명칭에 이미 등록한 2026학년도 학생이 있습니다.");
-  const roster=new Map(ctx.roster.map(s=>[s.sid,s.name]));
-  if (p.members.some(m=>!/^[123]\d{4}$/.test(m.sid) || !m.name || roster.get(m.sid)!==m.name))
-    errors.push("현재 명단과 학번·이름이 맞지 않는 학생이 있습니다. 신청 명단을 확인하세요.");
+  const wrong=sidErrors(p.members,ctx.roster);
+  if (wrong) errors.push(wrong);
   if (ctx.projects?.some(q=>q.id!==p.id && q.status!=="withdrawn" && q.type===p.type &&
       norm(q.title)===norm(p.title) && q.members.some(a=>p.members.some(b=>a.sid===b.sid))))
     errors.push("같은 유형과 명칭에 이미 신청한 학생이 있습니다. 중복 신청을 확인하세요.");
@@ -104,6 +108,9 @@ export function projectIssues(p,field,ctx) {
   const errors=applicationIssues(p,ctx,field==="apply");
   // 작성 중일 때만 보는 항목이다. 이미 제출하거나 승인한 문서의 검토와 출력을 새 기준으로 막지 않는다.
   const writing=(field==="actual" ? reports : plans).includes(p.status);
+  // 임시 저장은 막지 않도록 신청 등록과 제출에서만 본다.
+  const leaving=p.previousMembers?.length ? sidErrors(p.previousMembers) : "";
+  if (leaving) errors.push(leaving);
   if (writing && field!=="actual" && isFiller(p.title)) errors.push("프로젝트명을 구체적으로 적으세요.");
   if (field==="apply"){
     if(p.previousMembers?.length && !(ctx.prepare && ctx.actor?.admin))
@@ -256,9 +263,10 @@ export function applyProjectAction(state,ctx,body) {
     const issue=["savePlan","saveReport"].includes(op) ? applicationIssues(p,context,op==="savePlan")[0] : projectIssues(p,field,context)[0];
     ensure(!issue,issue);
     if (op==="savePlan" || op==="saveReport") {
-      const invalid=validateSlots(p,field,context).find(x=>!["empty","date","time"].includes(x.code) ||
+      const invalid=validateSlots(p,field,context).filter(x=>!["empty","date","time"].includes(x.code) ||
         (x.code==="date" && p[field][x.index]?.date) || (x.code==="time" && p[field][x.index]?.start && p[field][x.index]?.end));
-      ensure(!invalid,invalid?.message);
+      // 고칠 회차를 한 번에 알려 준다.
+      ensure(!invalid.length,"저장하지 못했습니다. "+[...new Set(invalid.map(x=>(x.index+1)+"회차 · "+x.message))].join(" "));
     }
   }
   // 미리 작성한 초안은 명단 대조를 통과한 신청과 구분한다. 계획 저장만으로는 신청이 완료되지 않는다.

@@ -89,14 +89,14 @@ function AutoCalendar({year,events}) {
     for (let t=Date.parse(first);t<=Date.parse(last);t+=86400000) {
       const day=new Date(t), date=day.toISOString().slice(0,10);
       const reason=blockedDate(date,events,defaults);
-      if (reason && day.getUTCDay()!==0) result.push([date,reason]);
+      if (reason && day.getUTCDay()%6) result.push([date,reason]);
     }
     return result;
   },[year,events]);
   return <details className="vp-card">
-    <summary><CalendarOff size={17}/>자동 제한일<span className="vp-badge">일요일 외 {dates.length}일</span>
+    <summary><CalendarOff size={17}/>자동 제한일<span className="vp-badge">주말 외 {dates.length}일</span>
       <span className={events.length?"vp-note":"vp-badge amber"}>{events.length?"학사일정 "+events.length+"건 연동":"학사일정 미등록"}</span></summary>
-    <p className="vp-note">일요일과 공휴일, 학사일정에 등록된 휴업일과 휴교일을 제외합니다. 목록에 없는 날은 제한 일정에 추가하세요.</p>
+    <p className="vp-note">주말과 공휴일, 학사일정에 등록된 휴업일과 휴교일을 제외합니다. 목록에 없는 날은 제한 일정에 추가하세요.</p>
     <div className="vp-tablewrap vps-list"><table aria-label="공휴일과 학사일정 자동 제한일">
       <thead><tr><th>날짜</th><th>제한 사유</th></tr></thead>
       <tbody>{dates.map(([date,reason])=><tr key={date}><td>{shortDate(date)}</td><td>{reason}</td></tr>)}</tbody>
