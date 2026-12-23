@@ -80,9 +80,14 @@
         padding:7px 12px!important;gap:6px!important;border:1px solid var(--gw-edge)!important;
         border-radius:10px!important;
         & .teacher-grade-hero-copy,& .teacher-grade-module-tabs {display:contents!important}
+        & .teacher-grade-module-tabs .kd-mark {order:-3;margin-right:2px}
         & .teacher-grade-module-tabs button[aria-pressed=true] {order:-2;padding:0 9px 0 0!important}
+        /* 데이터 관리에는 작업 순서가 없으므로 돌아가는 단추부터 오른쪽 끝에 모은다. */
         & .teacher-grade-module-tabs button[aria-pressed=false] {
           order:1;color:var(--gw-muted)!important;border-color:transparent!important;font-weight:610!important;
+        }
+        &[data-panel=data] .teacher-grade-module-tabs button[aria-pressed=false] {
+          margin-left:auto;padding-inline:12px!important;border:1px solid var(--gw-edge)!important;color:var(--gw-ink,var(--kdn-ink))!important;
         }
         & .teacher-grade-hero-actions {order:2}
         & .teacher-grade-hero-actions:empty {display:none!important}

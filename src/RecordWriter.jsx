@@ -13,6 +13,7 @@ const ReadOnlyContext = createContext(false);
 import { Maximize2, Minimize2, Compass, UserRoundCheck, ChevronDown, Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, watchStorage, uploadClassroomAttachment } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
+import StartPanel from "./StartPanel.jsx";
 import { booksForAssignment } from "./lessonStamps.js";
 import { loadExamples, exampleGroupFor, examplesFor, EXAMPLE_GROUPS } from "./sehtukExamples.js";
 import { loadStandards, matchStandardSubject, resolveStandardSubject, findStandards, standardLine } from "./standards2022.js";
@@ -2434,7 +2435,7 @@ function SubjectEntries({ acts, texts, folds, limit, rec, sid, check, ok, onOk, 
   </>;
 }
 
-function SubjectWriter({ owner, findHost, year, books, by, view, setView, check, showToast, grade = "", semester = "", onScope }) {
+function SubjectWriter({ onEditProfile, owner, findHost, year, books, by, view, setView, check, showToast, grade = "", semester = "", onScope }) {
   const readOnlyView = useContext(ReadOnlyContext);
   const [clearOpen, setClearOpen] = useState(false);
   const [xlOpen, setXlOpen] = useState(false);
@@ -2576,7 +2577,10 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
     }));
   };
 
-  if (!books.length) return <div className="krw-empty"><BookOpen size={20} /><b>이 학년·학기 담당 과목이 없어요.</b><span>내 정보에서 담당 과목·반(이동수업은 분반)을 고르면 반별로 과세특을 쓸 수 있어요.</span></div>;
+  if (!books.length) return <StartPanel icon={BookOpen} tone="blue" headline={`${grade}학년 ${semester === "sem2" ? "2" : "1"}학기 담당 과목이 없어요`}
+    text={onEditProfile ? "과목과 반(이동수업은 분반)을 고르면 반별로 과세특을 써요." : "내 정보에서 담당 과목과 반을 고르면 반별로 과세특을 써요."}>
+    {onEditProfile && <button type="button" data-kdn-bare className="go" onClick={onEditProfile}><Plus size={16} aria-hidden="true" />담당 과목 고르기</button>}
+  </StartPanel>;
   return <div className="krw-body">
     <div className="krw-bar" data-tour="rw-bar">
       <select className="krw-subject-picker" value={bookId} onChange={event => { setBookId(event.target.value); setFilter("all"); setFind(""); }} aria-label="과목·반"
@@ -2737,14 +2741,14 @@ function CheckWriter({ year, scopes, previous, showToast }) {
     {checked && <button type="button" data-kdn-bare className="krw-btn krw-source-toggle" aria-expanded={sourceOpen} onClick={() => setSourceOpen(value => !value)}>
       {sourceOpen ? "점검 자료 접기" : "반 선택 · 저장본 점검 · 엑셀 올리기"} <ChevronDown size={15} />
     </button>}
-    <section className="krw-chk-steps">
+    <section className="krw-chk-steps" hidden={!checked && !scopes.length}>
       <div className="step"><div>
         {scopes.length ? <div className="row">
           <select value={scope?.key || ""} disabled={busy} onChange={event => { setKey(event.target.value); present(null); }} aria-label="점검할 반">
             {!scope && <option value="">반 선택</option>}
             {scopes.map(sc => <option key={sc.key} value={sc.key}>{sc.label}</option>)}
           </select>
-          <button type="button" data-kdn-bare className="krw-btn pri" disabled={busy || !scope} onClick={inspect}><ListChecks size={15} /> 저장본 점검</button>
+          {checked && <button type="button" data-kdn-bare className="krw-btn pri" disabled={busy || !scope} onClick={inspect}><ListChecks size={15} /> 저장본 점검</button>}
         </div> : <small>담당 반이 없어도 엑셀 파일로 점검할 수 있습니다.</small>}
       </div></div>
       <div className="step"><div>
@@ -2755,16 +2759,20 @@ function CheckWriter({ year, scopes, previous, showToast }) {
       </div></div>
     </section>
     {error && <p className="krw-alert" role="alert">{error}{checked && " 아래는 이전 점검 결과입니다."}</p>}
-    <div className="krw-chk-tools">
+    <div className="krw-chk-tools" data-empty={!busy && !checked || undefined}>
     <div className="krw-chk-status" role="status">
-      {busy ? "처리 중입니다." : checked ? <><b>{result.label}</b> · {checked.sum.total}명 중 {checked.rows.filter(row => row.problem).length}명 점검 필요</> :
-        scope ? "반을 고르고 ‘저장본 점검’을 누르거나 엑셀을 올리면 점검 결과가 표시됩니다." : "첫 시트에 이름 또는 학번과 점검할 글이 있는 엑셀을 올려 주세요."}
+      {busy ? "처리 중입니다." : checked ? <><b>{result.label}</b> · {checked.sum.total}명 중 {checked.rows.filter(row => row.problem).length}명 점검 필요</> : null}
     </div>
     {checked && <div className="krw-chk-view" role="tablist" aria-label="보는 형태">
         <button type="button" data-kdn-bare role="tab" aria-selected={view === "student"} onClick={() => setView("student")}><Users size={14} /> 학생별</button>
         <button type="button" data-kdn-bare role="tab" aria-selected={view === "table"} onClick={() => setView("table")}><Table2 size={14} /> 한눈에 표</button>
       </div>}
     </div>
+    {!checked && !busy && (scopes.length ? <StartPanel icon={ListChecks} tone="blue" headline="아직 점검한 글이 없어요" text="저장한 글의 글자 수, 기재요령, 겹친 문장을 한 번에 살펴요.">
+      <button type="button" data-kdn-bare className="go" disabled={!scope} onClick={inspect}><ListChecks size={16} aria-hidden="true" />저장본 점검</button>
+    </StartPanel> : <StartPanel icon={ListChecks} tone="blue" headline="점검할 엑셀을 올려 주세요" text="첫 시트에 이름 또는 학번과 점검할 글이 있으면 돼요.">
+      <button type="button" data-kdn-bare className="go" onClick={() => inputRef.current?.click()}><Upload size={16} aria-hidden="true" />엑셀 올리기</button>
+    </StartPanel>)}
     {checked && <>
       {checked.mismatchCount > 0 && <p className="krw-alert" role="status">{checked.mismatchCount}행의 학년이 다릅니다. 학번의 학년을 우선하고 학번이 없으면 파일의 학년, 선택한 반 순으로 한도를 적용했습니다.</p>}
       {checked.duplicateCount > 0 && <p className="krw-alert" role="alert">학번 중복 {checked.duplicateCount}행 · 원본의 행 번호로 구분했습니다. 학번을 확인해 주세요.</p>}
@@ -2868,7 +2876,7 @@ function SubmissionSchedule({ grade, semester, tab, menu }) {
 }
 
 // ── 바깥 틀 ─────────────────────────────────────────────────────────────────
-export default function RecordWriter({ plannerSlot, readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null, tabRequest = null, onTabChange }) {
+export default function RecordWriter({ onEditProfile, plannerSlot, readOnly = false, teacher = null, isAdmin = false, accounts = {}, db = {}, grade = "2", semester = "sem1", actor = null, showToast, legacy = null, tabRequest = null, onTabChange }) {
   const year = schoolYearOf();
   const by = actor?.name || teacher?.name || "";
   const homeroomGrade = String(teacher?.roleGrade || teacher?.homeroomGrade || grade);
@@ -2995,8 +3003,14 @@ export default function RecordWriter({ plannerSlot, readOnly = false, teacher = 
     {tab === "check" && <CheckWriter key={`${year}-${grade}-${semester}`} year={year} scopes={checkScopes} previous={lastScope.current} showToast={showToast} />}
     {tab === "club" && <div className="krw-body"><ClubFinder year={year} by={by} canEdit={!readOnly} defaultGrade={hrGrade} defaultCls={teacher?.homeroomClass || ""} showToast={showToast} /></div>}
     {tab === "homeroom" && <HomeroomWriter owner={actor?.id || teacher?.id} findHost={findHost} gradeReflections={gradeReflections} onScope={setLastScope} year={year} grade={hrGrade} classOptions={classOptions} rosterFor={rosterFor} by={by} view={view} setView={setView} check={check} showToast={showToast} />}
-    {tab === "subject" && (isAdmin && !teacher && !subjectTeacher ? <div className="krw-empty"><Users size={20} /><b>세특을 볼 선생님을 골라 주세요.</b></div>
-      : <SubjectWriter owner={actor?.id || teacher?.id} findHost={findHost} onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
+    {tab === "subject" && (isAdmin && !teacher && !subjectTeacher ? <StartPanel icon={Users} tone="blue" headline="세특을 볼 선생님을 골라 주세요">
+        <button type="button" data-kdn-bare className="go" onClick={event => {
+          const select = event.currentTarget.closest(".krw")?.querySelector(".krw-teacher");
+          select?.focus();
+          try { select?.showPicker?.(); } catch { /* 목록을 바로 못 펴는 브라우저에서는 고르기 칸으로만 옮긴다 */ }
+        }}><UserRoundCheck size={16} aria-hidden="true" />선생님 고르기</button>
+      </StartPanel>
+      : <SubjectWriter onEditProfile={onEditProfile} owner={actor?.id || teacher?.id} findHost={findHost} onScope={setLastScope} year={year} books={books} by={by} view={view} setView={setView} check={check} showToast={showToast} grade={grade} semester={semester} />)}
 
   </div></ReadOnlyContext.Provider>;
 }
@@ -3444,6 +3458,7 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw .krw-chk .krw-chk-steps .step{padding:9px 12px;border-radius:9px}
 .krw .krw-chk .krw-chk-steps :is(.row,select){min-width:0;max-width:100%}
 .krw .krw-chk .krw-chk-steps .step>div{gap:6px 9px}
+.krw .krw-chk .krw-chk-steps[hidden],.krw .krw-chk .krw-chk-tools[data-empty]{display:none!important}
 .krw .krw-chk .krw-chk-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .krw-chk-status{font-size:14px;color:var(--kdn-ink-soft);overflow-wrap:anywhere}
 .krw .krw-chk .krw-chk-table tbody th.nm{top:auto;z-index:1;overflow-wrap:anywhere}

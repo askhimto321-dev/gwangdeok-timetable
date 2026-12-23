@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import LoadState from "./LoadState.jsx";
 import StartPanel from "./StartPanel.jsx";
 import { localYearKey } from "./schoolYear.js";
@@ -3186,7 +3187,7 @@ export default function SusiNaviBetaView({
           가운데에 큰 빈 공간을 만들고 있었습니다. 왼쪽 블록에 flex:1을 줘서 남는 폭을 항상 채우게
           하고, 오른쪽 버튼·통계 묶음은 줄바꿈 없이 한 덩어리로 붙어 다니게 고정합니다. */}
       <div className="susi-beta-hero" style={ui.hero}>
-        <div style={ui.heroIntro}><div style={ui.heroEyebrow}><Sparkles size={14} /> 경기도교육청 교사용 자료 기반 · 독립 시험 운영</div><h2 style={ui.heroTitle}>2027 수시NAVI <span>Beta</span></h2><p style={ui.heroText}>경기도교육청 통합 자료를 기반으로 대학·모집단위, 전년도 입시결과와 NAVI 통합 사례를 조회합니다.</p></div>
+        <div style={ui.heroIntro}><div style={ui.heroEyebrow}><Sparkles size={14} /> 경기도교육청 교사용 자료 기반 · 독립 시험 운영</div><h2 style={ui.heroTitle}>{isNewUi() ? <><ToolMark tool="susiNaviBeta"/>NAVI 분석 <span>2027 Beta</span></> : <>2027 수시NAVI <span>Beta</span></>}</h2><p style={ui.heroText}>경기도교육청 통합 자료를 기반으로 대학·모집단위, 전년도 입시결과와 NAVI 통합 사례를 조회합니다.</p></div>
         <div className="kd-support-plan-entry-actions" style={ui.heroActions}><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={workspaceLoadError ? null : supportPlan.length}/>{data && <div style={ui.heroStats}><b>{(data.stats?.universities ?? detailUniversities.length).toLocaleString()}개 대학</b><span>{(data.stats?.records ?? enriched.length).toLocaleString()}개 모집단위</span><small>자료 기준 {data.source?.sourceDate || "확인 필요"}</small></div>}</div>
       </div>
       <CollegeFold graphite={isNewUi()} short="시험 운영 안내" label="시험 운영 · 2027 모집단위와 2026 입시결과를 연결한 참고자료입니다.">
@@ -3212,7 +3213,7 @@ export default function SusiNaviBetaView({
                 if (!canPrintResult) return;
                 triggerSectionPrint("kd-print-target-result");
                 if (viewTab !== "results") navigateViewTab("results", { replace: true });
-              }}><Printer size={16}/>현재 페이지 인쇄·PDF <small>최대 {PAGE_SIZE}개</small></button>
+              }}><Printer size={16}/>인쇄·PDF <small>최대 {PAGE_SIZE}개</small></button>
           </div>
         </div>
 
@@ -4804,7 +4805,7 @@ function SupportDecisionWorkspace({
       </CollegeFold>;
   const focusButton = <button type="button" className="kd-plan-action is-focus" aria-pressed={planFocused} onClick={()=>{setPlanFocused(value=>!value);requestAnimationFrame(()=>goToSection(planSectionRef));}}><LayoutGrid size={15}/>{planFocused ? '전체 화면 복귀' : '모아보기'}</button>;
   const printButton = <SupportPlanPrint items={printItems} student={selectedStudent} studentGrade={convertedGrade} cutoffBasis={cutoffBasis} disabled={!printItems.some(Boolean)}/>;
-  const summaryPrintButton = <button type="button" className="kd-plan-action is-summary-print" title="전체 지원 구성 요약표 인쇄" disabled={!planItems.length} onClick={()=>triggerSectionPrint('kd-print-target-plan')}><Printer size={14}/>전체 요약표 인쇄</button>;
+  const summaryPrintButton = <button type="button" className="kd-plan-action is-summary-print" title="전체 지원 구성 요약표 인쇄" disabled={!planItems.length} onClick={()=>triggerSectionPrint('kd-print-target-plan')}><Printer size={14}/>요약표 인쇄·PDF</button>;
   return <div className={`susi-beta-tab-panel susi-beta-workspace${planFocused ? ' is-plan-focused' : ''}`} style={ui.tabPanel}>
     <div className="susi-beta-workspace-hero kdn-hide-new" style={ui.workspaceHero}>
       <div><span style={ui.workspaceEyebrow}>상담 전략 · Patch95</span><h3>전형 비교와 수시 지원 구성</h3><p>관심 대학의 전형별 근거를 비교하고, 상담할 지원 후보를 최대 6개로 정리하세요.</p></div>

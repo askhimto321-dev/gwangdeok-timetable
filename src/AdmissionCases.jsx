@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { MOCK_MONTH_KEYS } from "./mockImport.js";
@@ -2078,7 +2079,7 @@ export function AdmissionCaseAnalytics({onOpenData,gdb,roster={},currentGrade="2
     // 다른 화면의 '광덕고 사례'로 들어오면 조건 패널이 아니라 연결된 결과부터 보이게 합니다.
     if(typeof window!=="undefined")window.setTimeout(()=>{const el=caseRootRef.current?.querySelector(".admission-internal-nav");if(el)el.scrollIntoView({behavior:"smooth",block:"start"})},350);
   },[focusUniversity,focusDepartment,focusAdmissionType]);
-  if(!cases.length&&isNewUi())return <StartPanel title="광덕고 대입 결과" icon={GraduationCap} tone="violet" headline="대입 사례 자료가 아직 없어요" text={onOpenData?"":"관리자가 성적 데이터에 대입 사례 엑셀을 올리면 열려요."} steps={["대입 사례 엑셀 올리기","대학·전형별 합격 사례 보기","학생 내신과 비교하기"]}>
+  if(!cases.length&&isNewUi())return <StartPanel tool="admissionCases" title="광덕고 대입 결과" icon={GraduationCap} tone="violet" headline="대입 사례 자료가 아직 없어요" text={onOpenData?"":"관리자가 성적 데이터에 대입 사례 엑셀을 올리면 열려요."} steps={["대입 사례 엑셀 올리기","대학·전형별 합격 사례 보기","학생 내신과 비교하기"]}>
     {onOpenData&&<button type="button" className="go" onClick={()=>onOpenData("grades")}><Upload size={16}/> 대입 사례 올리기</button>}
   </StartPanel>;
   if(!cases.length)return <Empty title="아직 저장된 대입 사례 데이터가 없습니다." text="관리자 → 성적 데이터 → 2024–2026 대입 사례 데이터에서 엑셀을 업로드하세요."/>;
@@ -2105,7 +2106,7 @@ export function AdmissionCaseAnalytics({onOpenData,gdb,roster={},currentGrade="2
     return <div ref={caseRootRef} className="admission-case-ui kdn-case-layout-a ac-cases" style={styles.page}>
       <style>{CSS}</style>
       <div className="ac-heading no-print">
-        <h2>광덕고 대입 결과</h2><small>2024–2026</small>
+        <h2><ToolMark tool="admissionCases"/>광덕고 대입 결과</h2><small>2024–2026</small>
         {navBlock}
         {switcher}
       </div>

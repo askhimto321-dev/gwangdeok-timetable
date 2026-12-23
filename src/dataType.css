@@ -1,6 +1,8 @@
 /* 표와 같은 역할을 하는 명단·점수판도 포함한다. 문장 편집기와 출력 문서는 그대로 둔다. */
 @media screen and (min-width:1001px) {
   html:root[data-kd-ui] {
+    /* 글자 크기 일곱 단계. 넓은 화면에서만 정해 휴대폰과 인쇄물은 원래 크기를 쓴다(uiMode.js의 steppedFontSize). */
+    --s13:13px;--s14:14px;--s15:15px;--s17:17px;--s20:20px;--s22:22px;--s30:30px;
     --kd-data-font:"KD Figures",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
     --kd-title-font:"KD Figures",SUITE,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
     --kdn-num-font:var(--kd-data-font);
@@ -29,6 +31,11 @@
       }
     }
   }
+}
+
+/* 크기를 정하지 않은 입력칸과 단추가 브라우저 기본값(13.3px)으로 남지 않게 한다. */
+@media screen and (min-width:1001px) {
+  :where(html[data-kd-ui] .kdn-app) :where(button,input,select,textarea) {font-size:14px}
 }
 
 /* 화면 단위로 글자 크기를 재지정하는 작은 보조 항목. */

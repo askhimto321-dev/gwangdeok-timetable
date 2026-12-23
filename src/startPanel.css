@@ -8,6 +8,9 @@
 .kd-start-card {display:grid;border:1px solid var(--kdn-line,#c4d1d9);border-radius:14px;background:var(--kdn-surface,#fff);overflow:hidden}
 .kd-start-card[data-steps] {grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr)}
 .kd-start-main {display:grid;justify-items:start;align-content:center;gap:10px;padding:34px 36px;min-width:0}
+/* 하는 순서가 없는 빈 화면은 그림·안내·단추를 가운데 한 줄기로 모은다. */
+.kd-start-card:not([data-steps]) .kd-start-main {justify-items:center;padding-block:44px;text-align:center}
+.kd-start-card:not([data-steps]) .acts {justify-content:center}
 .kd-start-main .ic {display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--t-soft);color:var(--t);box-shadow:inset 0 0 0 1px var(--t-line)}
 .kd-start-main>b {font-size:19px;font-weight:800;line-height:1.45;color:var(--kdn-ink,#10283c);word-break:keep-all}
 .kd-start-main p {margin:0;max-width:52ch;font-size:15px;line-height:1.6;color:var(--kdn-muted,#42596a);word-break:keep-all}

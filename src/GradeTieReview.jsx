@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { ChevronRight, ListOrdered, Search } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, ListOrdered, Search } from "lucide-react";
+import StartPanel from "./StartPanel.jsx";
 import { tieGroupsOf } from "./gradeTieReview.js";
 
-export default function GradeTieReview({ rows, cutoffs, combined, onPriority }) {
+export default function GradeTieReview({ rows, cutoffs, combined, onPriority, onBack }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
   const [boundaryOnly, setBoundaryOnly] = useState(false);
@@ -13,7 +14,9 @@ export default function GradeTieReview({ rows, cutoffs, combined, onPriority }) 
     && (!search || group.members.some(row => [row.sid, row.name, score(row)].some(value => String(value ?? "").includes(search)))));
   const selected = visible.find(group => group.members.some(row => row.sid === picked)) || visible[0];
   const count = groups.reduce((n, group) => n + group.members.length, 0);
-  if (!groups.length) return <div className="kdn-gr-empty">현재 산출된 성적에 동석차가 없습니다.</div>;
+  if (!groups.length) return <StartPanel icon={ListOrdered} tone="amber" headline="동석차가 없어요" text="점수가 같은 학생이 생기면 여기서 순서를 정해요.">
+    {onBack && <button type="button" data-kdn-bare className="go" onClick={onBack}><FileSpreadsheet size={16} aria-hidden="true"/>성적표 보기</button>}
+  </StartPanel>;
   return <section className="tg-tie-review" aria-label="동석차 비교">
     <header>
       <strong>동석차 {groups.length}그룹 · {count}명</strong>

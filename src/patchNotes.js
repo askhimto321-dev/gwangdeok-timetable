@@ -5,6 +5,19 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-23-t",
+    date: "2026-12-23",
+    area: "선생님 ZONE",
+    title: "글꼴과 줄맞춤을 전체 화면에서 정리했습니다",
+    items: [
+      { audience: "staff", text: "프봉·학주프: 작성 칸이 위로 올라왔습니다. HWP·HWPX·PDF·인쇄와 빈 양식은 제목 오른쪽 ‘문서 출력’에 있습니다." },
+      { audience: "staff", text: "최성보: 보기 탭 이름이 ‘출결 요약 · 반별 인원 · 학생별 · 과목별’로 바뀌었고, ‘확인 필요’ 학생이 모든 탭에 같은 색으로 보입니다." },
+      { audience: "staff", text: "달력 날짜는 모두 칸 왼쪽 위에, 표 안의 글자는 가운데에 맞췄습니다." },
+      { audience: "staff", text: "큰 탭은 초록 밑줄, 작은 고르기는 진초록 칸, 작업 단계는 파랑으로 구분됩니다. 인쇄 단추 이름은 ‘인쇄·PDF’로 같습니다." },
+      { audience: "staff", text: "자료가 없는 화면에는 바로 할 일을 단추로 보여 줍니다." },
+    ],
+  },
+  {
     id: "2026-12-23-s",
     date: "2026-12-23",
     area: "선생님 ZONE",

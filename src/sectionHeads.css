@@ -23,6 +23,20 @@ html[data-kd-ui="dark"] {
       &[data-tone=teal] {--t:var(--tone-teal)}
       &[data-tone=violet] {--t:var(--tone-violet)}
     }
+    /* 화면 제목은 한 모양: 그림표와 이름의 가운데를 한 줄로 맞춘다. */
+    & :is(h1,h2,h3,b,.kd-page-title,.minimum-work-title):not(#_):has(>.kd-mark:not(.is-head)) {
+      display:flex!important;align-items:center;gap:10px!important;width:fit-content;margin:0!important;padding:0;
+      font-family:var(--kd-title-font)!important;font-size:22px!important;font-weight:750!important;line-height:34px!important;letter-spacing:-.03em!important;
+      color:var(--kdn-ink)!important;
+      &>.kd-mark {margin:0}
+      &>svg {display:none}
+      &>small {letter-spacing:0;line-height:1.4}
+    }
+    & :is(.teacher-grade-module-tabs>button[aria-pressed=true],.krw-dl>.tt>h2):not(#_) {
+      font-family:var(--kd-title-font)!important;font-size:22px!important;font-weight:750!important;letter-spacing:-.03em!important;
+    }
+    & .kd-start:not(#_) {gap:12px}
+    & .kdn-admin-main .cg-hero h3>.kd-mark:not(#_) {display:none}
     & .kdn-notice-hero:not(#_)>div:first-child {
       align-items:center!important;
       &>span {display:none!important}

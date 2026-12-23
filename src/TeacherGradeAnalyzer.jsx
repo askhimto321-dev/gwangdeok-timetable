@@ -2001,7 +2001,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     aria-haspopup={!printingData && !preparing && !["minimum", "forecast"].includes(activeView) ? "dialog" : undefined}
     disabled={!printable}
     onClick={printActive} title={printable ? printHint : "인쇄할 평가 자료가 없습니다"}>
-    <Printer size={16} aria-hidden="true" /> {showingForecast ? "예상 결과 PDF/인쇄" : "PDF/인쇄"}
+    <Printer size={16} aria-hidden="true" /> {showingForecast ? "예상 결과 인쇄·PDF" : "인쇄·PDF"}
   </button>;
 
   // 항목을 골라 인쇄: 화면을 그대로 찍지 않고 인쇄 전용 밝은 시트(요약·등급컷·분포·반별·성취도·학생 표)를 만들어 뽑아요
@@ -2301,14 +2301,15 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     </GradeSubjectMenu>}
   </div>;
   const moduleTabs = <div className="teacher-grade-module-tabs no-print" style={ui.moduleTabs}>
-    <button type="button" aria-pressed={lightNew ? panelMode === "analysis" : undefined} onClick={()=>setPanelMode("analysis")} style={{...ui.moduleTab,...(panelMode==="analysis"?ui.moduleTabActive:{})}}><ToolMark tool="grades"/><FileSpreadsheet size={14}/> 성적 산출</button>
+    {lightNew && <ToolMark tool="grades"/>}
+    <button type="button" aria-pressed={lightNew ? panelMode === "analysis" : undefined} onClick={()=>setPanelMode("analysis")} style={{...ui.moduleTab,...(panelMode==="analysis"?ui.moduleTabActive:{})}}><FileSpreadsheet size={14}/> 성적 산출{lightNew && panelMode==="data" ? "로 돌아가기" : ""}</button>
     <button type="button" aria-pressed={lightNew ? panelMode === "data" : undefined} onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>
   </div>;
   return (
     <div className="teacher-grade-analyzer" data-grade-system={settings.gradeSystem} data-grade-layout={lightNew ? "workspace" : undefined} style={ui.root}>
       <style>{gradeAnalyzerCss}</style>
       {isNewUi() && !lightNew && <p className="kdm-pc-note">성적 산출은 표가 넓어서 PC나 휴대폰 가로 화면을 권장해요. 결과 확인은 휴대폰에서도 할 수 있어요.</p>}
-      <div className="teacher-grade-hero" style={ui.hero}>
+      <div className="teacher-grade-hero" data-panel={panelMode} style={ui.hero}>
         <div className="teacher-grade-hero-copy">
           {!newUi && <div style={ui.eyebrow}>선생님 ZONE · 성적 산출</div>}
           {!lightNew && <h2 style={ui.heroTitle}>성적 산출</h2>}
@@ -2641,7 +2642,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
               {activeView === "combined" && <MetricCard label="미산출" value={`${eligibleActiveRows.filter(row => !row.complete).length}명`} caption="공란·결시 확인 필요" danger={eligibleActiveRows.some(row => !row.complete)} />}
             </>}
           </div>}
-          {newUi && activeView !== "minimum" && resultLook === "ties" && <GradeTieReview
+          {newUi && activeView !== "minimum" && resultLook === "ties" && <GradeTieReview onBack={() => setResultLook("dashboard")}
             key={workspaceId + activeView} rows={completeActiveRows} cutoffs={gradeDistribution} combined={activeView === "combined"}
             onPriority={!readOnlyWorkspace && hasTieEditor ? revealPriority : undefined} />}
           {newUi && activeView !== "minimum" && resultLook === "chart" && <ResultDistribution onGrade={grade => openResultList({ grade })} rows={eligibleActiveRows} scoreOf={activeView === "combined" ? row => (row.complete ? row.convertedScore : null) : row => row.score}
@@ -2730,8 +2731,8 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
       </div>
 
       {panelMode==="data" && <section className="teacher-grade-data-management" style={ui.section}>
-        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}><Database size={13}/></span><strong style={ui.sectionTitle}>{WORK_YEAR}학년도 {grade}학년 성적 데이터 관리</strong><p style={ui.sectionHint}>과목·학급별 저장 상태를 확인하고 개인 임시본 또는 학교 공동본을 정리합니다.</p></div><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeLocalData} disabled={!Object.keys(localWorkspaces||{}).length}><Trash2 size={14}/> 개인 임시본 전체 초기화</button>{accessRole==="admin"&&<button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeSharedData} disabled={!sharedWorkspaces.length}><Trash2 size={14}/> 학교 공동본 전체 초기화</button>}</div></div>
-        <div style={ui.dataFilterBar}><label>과목<select value={dataSubjectFilter} onChange={event=>setDataSubjectFilter(event.target.value)}><option value="all">전체 과목</option>{dataSubjects.map(subject=><option key={subject} value={subject}>{subject}</option>)}</select></label><label>학급<select value={dataClassFilter} onChange={event=>setDataClassFilter(event.target.value)}><option value="all">전체 학급</option>{dataClasses.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select></label><span>{filteredManagedWorkspaces.length}개 저장본</span></div>
+        <div style={ui.sectionHeader}><div><span style={ui.stepBadge}><Database size={13}/></span><strong style={ui.sectionTitle}>{WORK_YEAR}학년도 {grade}학년 성적 데이터 관리</strong></div><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeLocalData} disabled={!Object.keys(localWorkspaces||{}).length}><Trash2 size={14}/> 개인 임시본 전체 초기화</button>{accessRole==="admin"&&<button type="button" style={ui.dangerOutlineButton} onClick={clearCurrentGradeSharedData} disabled={!sharedWorkspaces.length}><Trash2 size={14}/> 학교 공동본 전체 초기화</button>}</div></div>
+        <div style={ui.dataFilterBar}><label>과목<select value={dataSubjectFilter} onChange={event=>setDataSubjectFilter(event.target.value)}><option value="all">전체 과목</option>{dataSubjects.map(subject=><option key={subject} value={subject}>{subject}</option>)}</select></label><label>학급<select value={dataClassFilter} onChange={event=>setDataClassFilter(event.target.value)}><option value="all">전체 학급</option>{dataClasses.map(value=><option key={value} value={String(value)}>{value}반</option>)}</select></label><span style={ui.dataFilterCount}>{filteredManagedWorkspaces.length}개 저장본</span></div>
         {filteredManagedWorkspaces.length > 0 && <div className="kdm-wrap"><table className="kdm-t">
           <thead><tr><th>구분</th><th>과목</th><th>학년도·학기</th><th>학년</th><th>학급</th><th>학생</th><th>지필</th><th>수행</th><th>마지막 저장</th><th>지우기</th></tr></thead>
           <tbody>{filteredManagedWorkspaces.map(item=><tr key={`${item.source}-${item.id}`} className={item.source==="shared"?"is-shared":"is-local"}>
@@ -3766,6 +3767,7 @@ const ui = {
   minimumStatusFail:{color:"#a23b34",background:"#fdeceb"},minimumStatusRisk:{color:"#8a5d18",background:"#fff4dc"},minimumStatusReached:{color:"#28633f",background:"#eaf7ee"},minimumStatusCheck:{color:"#5f6875",background:"#eef1f5"},
   minimumFailRow:{background:"#fff5f3"},minimumRiskRow:{background:"#fffbf1"},
   printButton:{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #bfd0e3",borderRadius:10,padding:"8px 11px",color:"#315d90",background:"#f3f8fd",fontWeight:900,cursor:"pointer"},
+  dataFilterCount:{display:"inline-flex",alignItems:"center",minHeight:38,fontSize:14,fontWeight:650},
   dataFilterBar:{display:"flex",alignItems:"end",gap:9,flexWrap:"wrap",marginBottom:12,padding:"10px 11px",border:"1px solid #e0e6ed",borderRadius:12,background:"#fafbfd"},
   dataManagementGrid:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))",gap:10},
   dataWorkspaceCard:{display:"grid",gap:9,padding:"13px",border:"1px solid #dbe3ec",borderRadius:13,background:"linear-gradient(180deg,#fff,#fafbfd)"},

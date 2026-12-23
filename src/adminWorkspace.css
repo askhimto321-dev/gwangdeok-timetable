@@ -85,6 +85,22 @@
         &>b,&>svg {color:var(--staff-green)}
       }
       & .staff-list .staff-row>b {font-size:15px}
+      /* 계정 목록도 다른 표처럼 칸마다 선을 긋고 가운데 맞춘다. */
+      @media (min-width:1001px) {
+        & .staff-list :is(.staff-row,.staff-labels) {
+          gap:0!important;padding:0 6px 0 0!important;align-items:stretch;
+          &>:not(svg) {
+            display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;padding:4px 8px;
+            border-right:1px solid var(--staff-line);text-align:center;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;
+          }
+          &>svg {align-self:center;justify-self:center}
+          & .staff-id {font-weight:560}
+        }
+        & .staff-list .staff-labels>:not(svg) {padding-inline:2px;white-space:nowrap}
+        & .staff-labels {background:color-mix(in srgb,var(--tone-blue) 9%,var(--kdn-surface))!important;color:var(--tone-blue)!important}
+        &[data-kind=admin] .staff-list :is(.staff-row,.staff-labels)>.staff-access {display:grid;padding:0;align-items:stretch}
+        &[data-kind=admin] .staff-list .staff-row>b {flex-direction:column;gap:0}
+      }
       &[data-kind=admin] .staff-list :is(.staff-labels,.staff-row) {
         grid-template-columns:minmax(86px,1fr) 66px minmax(0,3fr) 14px;
         padding-block:0;

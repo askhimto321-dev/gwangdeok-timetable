@@ -66,8 +66,8 @@
     margin: 2px auto 0;
   }
   html[data-kd-ui] body .kdn-sim-table .is-head > * { min-height: 34px; display: grid; align-items: center; }
-  html[data-kd-ui] body .ln-home-classes :is(tbody th, td:nth-child(2), td:last-child) { font-size: max(14px, .94em); }
-  html[data-kd-ui="dark"] body .kdn-ttb-layout .kdn-ttb-grid small { font-size: max(14px, .86em); }
+  html[data-kd-ui] body .ln-home-classes :is(tbody th, td:nth-child(2), td:last-child) { font-size: var(--s15,max(14px, .94em)); }
+  html[data-kd-ui="dark"] body .kdn-ttb-layout .kdn-ttb-grid small { font-size: var(--s14,max(14px, .86em)); }
   html[data-kd-ui] body :is(
     .kd-work-table, .ls-ptable, .kpl-grid, .kcs-table, .kd-minimum-table, .co-table
   ) small,

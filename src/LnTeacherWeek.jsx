@@ -125,12 +125,12 @@ export default function LnTeacherWeek({ tables, names, grade, semester, owner, p
   const next=current || today.find(l=>l.i+1>=(state.next?.no || 8));
   const stale=Object.values(picked).length>days.reduce((a,d)=>a+PERIOD_TIMES.filter((_,i)=>read(d,i)).length,0);
   return <section className="ln-teacher-week" id="print-area">
-    <header><h1><ToolMark tool="timetable"/>교사 시간표 <small>{grade}학년 · {semester==="sem1"?"1":"2"}학기</small></h1>
+    <header><h1><ToolMark tool="teacherWeek"/>교사 시간표 <small>{grade}학년 · {semester==="sem1"?"1":"2"}학기</small></h1>
       {draft ? <>
         <button className="no-print" onClick={()=>edit(null)}>취소</button>
         <button className="no-print primary" onClick={commit}>선택 저장</button>
       </> : <>
-        <button className="no-print" onClick={()=>window.print()}><Printer size={15}/> 인쇄</button>
+        <button className="no-print" onClick={()=>window.print()}><Printer size={15}/> 인쇄·PDF</button>
         <button className="no-print primary" disabled={!rooms.length} onClick={()=>{edit({...picked}); message("");}}><Pencil size={15}/> 내 수업 선택</button>
       </>}
     </header>

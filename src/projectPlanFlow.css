@@ -92,13 +92,13 @@
       & > b:is(:first-child,:nth-child(7)) {color:var(--vp-bad)}
       & button {
         display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;
-        min-width:0;padding:6px 4px;border:0;border-radius:0;background:var(--vp-paper);color:var(--vp-ink);
+        min-width:0;padding:7px 6px 5px;border:0;border-radius:0;background:var(--vp-paper);color:var(--vp-ink);
         text-align:left;font-size:15px;font-weight:600;line-height:1.3;
-        & > span {display:block;padding-inline:6px}
+        & > span {display:block;padding-inline:2px}
         & :is(b,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
         & em {font-style:normal}
         &[data-blocked=true] {background:color-mix(in srgb,var(--vp-bad) 7%,var(--vp-paper));color:var(--vp-bad)}
-        &[data-blocked=true] small {padding-inline:6px;font-weight:500}
+        &[data-blocked=true] small {padding-inline:2px;font-weight:500}
         &[data-weekend=true] {background:var(--vp-bg)}
         &[aria-current=date]>span {width:max-content;box-shadow:0 2px 0 currentColor}
         /* 회차가 있는 날은 칸 전체를 칠하지 않고 이름표 하나로 표시한다. */
@@ -138,28 +138,30 @@
     }
     /* 이름표 열과 입력 열을 고정해 날짜부터 내용까지 왼쪽 끝을 맞춘다. */
     & .vpf-row {
-      display:grid;grid-template-columns:84px minmax(0,1fr) 14px minmax(0,1fr);gap:14px 10px;align-items:start;
+      display:grid;grid-template-columns:76px minmax(0,1fr) 10px minmax(0,1fr);gap:14px 8px;align-items:start;
       & :is(.vpf-number,.vpf-duration) {display:none}
-      & label {display:grid;gap:10px;align-items:center;grid-template-columns:84px minmax(0,1fr)}
+      & label {display:grid;gap:8px;align-items:center;grid-template-columns:76px minmax(0,1fr)}
       & .vpf-mobile {
-        display:flex;align-items:center;gap:6px;width:84px;min-height:40px;padding:0 10px;border-radius:8px;
+        display:flex;align-items:center;gap:6px;width:76px;min-height:40px;padding:0 9px;border-radius:8px;
         border:1px solid color-mix(in srgb,var(--flow-link) 26%,var(--vp-paper));
         background:var(--flow-tint);color:var(--flow-link);font-size:15px;font-weight:700;white-space:nowrap;
       }
-      & label.vpf-date {grid-column:1/-1;grid-template-columns:84px minmax(0,1fr) auto}
+      & label.vpf-date {grid-column:1/-1;grid-template-columns:76px minmax(0,1fr) auto}
       & .vpf-date input {grid-area:auto}
       & .vpf-day {display:block;margin:0;padding-right:4px;color:var(--vp-ink);font-size:15px;font-weight:600}
       & .vpf-day::after {content:"요일"}
       & .vpf-start {grid-column:1/3}
-      & label.vpf-end {grid-column:3/5;grid-template-columns:14px minmax(0,1fr)}
-      & .vpf-end .vpf-mobile {width:14px;padding:0;border:0;background:none;color:var(--vp-muted);justify-content:center}
+      & label.vpf-end {grid-column:3/5;grid-template-columns:10px minmax(0,1fr)}
+      & .vpf-end .vpf-mobile {width:10px;padding:0;border:0;background:none;color:var(--vp-muted);justify-content:center}
       & :is(.vpf-place,.vpf-content) {grid-column:1/-1}
       & .vpf-content {align-items:start}
       & label :is(input,textarea) {
         min-height:40px;padding:8px 12px;border-color:var(--kd-field-line,var(--flow-edge));border-radius:8px;
         text-align:left;font-size:15px;font-weight:500;
       }
-      & label input[type=time] {padding-inline:10px 6px}
+      /* '오후 04:30'과 시계 그림이 겹치지 않게 안쪽 여백을 줄인다. */
+      & label input[type=time] {padding-inline:8px 4px;letter-spacing:-.02em}
+      & label input[type=time]::-webkit-calendar-picker-indicator {margin-inline-start:2px;padding:0}
       & label :is(input,textarea):focus {border-color:var(--flow-link)}
       & label textarea {min-height:112px;padding-block:10px;line-height:1.6}
       & .vpf-controls {

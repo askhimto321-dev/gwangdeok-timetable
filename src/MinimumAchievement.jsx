@@ -178,7 +178,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
   const openPrevention = target => {setRoute({target});setPanelMode("prevent");};
   const [panelMode,setPanelMode]=useState("prevent");
   const [menuOpen, setMenuOpen] = useState(false);
-  const scopeTitle = ({ prevent: view === "matrix" ? "과목별 현황" : view === "plan" ? "추가학습 계획서" : "출결·예방지도", status: "현황 확인", data: "데이터 관리" })[panelMode];
+  const scopeTitle = ({ prevent: view === "matrix" ? "반별 인원" : view === "plan" ? "추가학습 계획서" : "출결·예방지도", status: "현황 확인", data: "데이터 관리" })[panelMode];
   const planVisible = compact && panelMode === "prevent" && view === "plan";
   useEffect(() => { setMenuOpen(false); }, [planVisible, grade]);
   const [dataSubjectFilter,setDataSubjectFilter]=useState("all");
@@ -332,7 +332,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     </header>
     {isNewUi()&&<WorkRail label="최소성취수준 메뉴" groups={[
       {label:"최소성취수준",items:[
-        ...(compact ? [{key:"matrix",label:"과목별 현황",icon:<ListChecks size={18}/>,active:panelMode==="prevent"&&view==="matrix",onClick:()=>openPrevention("matrix")}] : []),
+        ...(compact ? [{key:"matrix",label:"반별 인원",icon:<ListChecks size={18}/>,active:panelMode==="prevent"&&view==="matrix",onClick:()=>openPrevention("matrix")}] : []),
         {key:"prevent",label:"출결·예방지도",icon:<CalendarCheck size={18}/>,active:panelMode==="prevent"&&view==="prevent",onClick:()=>compact?openPrevention("summary"):setPanelMode("prevent"),badge:new Date()<=new Date("2026-12-18T23:59:59")?{kind:"new",title:"예방지도 출석부가 새로 바뀌었어요"}:null},
         ...(compact ? [{key:"plan",label:"추가학습 계획서",icon:<BookOpenCheck size={18}/>,active:panelMode==="prevent"&&view==="plan",onClick:()=>openPrevention("plan")}] : []),
         {key:"status",label:"현황 확인",icon:<ShieldCheck size={18}/>,active:panelMode==="status",onClick:()=>setPanelMode("status")},

@@ -7,7 +7,7 @@
       gap:0; border:1px solid var(--desk-line); border-radius:9px; background:var(--desk-paper);
       & .step {border:0; padding:7px 10px; background:none}
       & .step + .step {border-radius:0; border-top:1px solid var(--desk-line)}
-      & select {min-height:36px; font-size:14px; font-weight:600}
+      & select {flex:0 1 340px!important; width:auto; min-height:36px; font-size:14px; font-weight:600}
     }
     & .krw-chk-steps, & .krw-chk-sum {
       & :is(.krw-btn,.krw-ai-chk) {font-size:14px; white-space:nowrap}

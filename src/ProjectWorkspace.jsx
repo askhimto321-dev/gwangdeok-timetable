@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, Undo2, X } from "lucide-react";
 import { getUiMode, isNewUi } from "./uiMode.js";
 import { WORK_YEAR } from "./schoolYear.js";
@@ -210,7 +211,7 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
   </>;
 }
 
-export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"practice":"live"}){
+export default function ProjectWorkspace({onDirty,switcher,slot=null,mode=WORK_YEAR<2027?"practice":"live"}){
   const preview=mode==="practice",prepare=mode==="prepare";
   const [tour,setTour]=useState(false);
   const [certificate,setCertificate]=useState(null);
@@ -385,7 +386,12 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     </select>
 
   </div>;
-  if(instructor.student) return <div className="vp vp-stack" ref={top}><div className="vp-head">{practiceRole}{switcher}</div><StudentLedger data={data}/></div>;
+  // PC에서는 누구의 자료를 보는지를 봉사활동 제목 줄에 두어 작성 칸을 위로 올린다.
+  const who=<>{practiceRole}
+    {!prepare && !preview && <span>{source.actor.name} · {source.actor.admin?"관리자":source.actor.reviewer?"검토 담당":"담당교사"}</span>}</>;
+  const heading=slot && createPortal(<div className="vp vph-who">{prepare && <strong className="vp-real">관리자 · 실제 저장</strong>}{who}</div>,slot);
+  if(instructor.student) return <div className="vp vp-stack" ref={top}>{heading}
+    {(!slot || switcher) && <div className="vp-head">{!slot && practiceRole}{switcher}</div>}<StudentLedger data={data}/></div>;
   const guidedPlan=step==="plan" && p.type==="service" && formReady && isNewUi();
   const writable=canAct(p,editor,instructor);
   const currentStage=planStage ?? (step==="actual" ? firstPart(p.type,writable) : writable ? "overview" : "proof");
@@ -403,38 +409,40 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     else if(key===step && (!dirty || saveOp(key,part)===saveOp(step,currentStage)))goStage(part);
     else if(open(selected,key) && part)setPlanStage(part);
   };
-  const files=<ProjectFiles form={paper || undefined} onCertificate={openCertificate} key={[step,currentStage,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
+  const compact=!!slot && wide && !overview && !settings;
+  const files=<ProjectFiles menu={wide && step!=="results"} form={paper || undefined} onCertificate={openCertificate} key={[step,currentStage,p.id,p.revision,p.type,role].join("-")} data={data} project={p} step={step} dirty={dirty||converting} preview={preview} saving={saving}
     outcome={step==="results"?item=><ProjectOutcome key={item.id} project={item}/>:null}/>;
+  const teacherScope=data.teacherView && <div className="vp-teacher-scope">
+    <label>담당교사
+      <select value={teacherId} disabled={busy || !choices.length} onChange={e=>switchView(e.target.value)}>
+        {!choices.some(t=>t.id===teacherId) && <option value={teacherId}>담당 프로젝트 없음</option>}
+        {choices.map(t=><option key={t.id} value={t.id}>{t.name}{t.own?" (나)":""}{choices.some(x=>x.id!==t.id && x.name===t.name)?" · "+t.id:""}</option>)}
+      </select>
+    </label>
+    {data.viewOnly && <strong><Eye size={16} aria-hidden="true"/>조회 전용</strong>}
+  </div>;
+  const tools=<div className="vp-actions">
+    {!settings && <button type="button" data-kdn-bare className="vp-btn vp-start" title="둘러보기" aria-label="둘러보기" disabled={busy} onClick={()=>setTour(true)}><Compass size={17}/>{overview && <span>둘러보기</span>}</button>}
+    {instructor.reviewer && !settings && <button type="button" data-kdn-bare data-vp-guide="settings" className="vp-btn" title="일정·권한 설정" aria-label="일정·권한 설정" disabled={busy} onClick={showSettings}><Settings2 size={16}/>{!compact && "일정·권한 설정"}</button>}
+    <button type="button" className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>run("list")} aria-label="새로고침" title="새로고침"><RefreshCw className={saving?"spin":undefined} size={16}/></button>
+    <OtherTasks switcher={switcher}/>
+    {overview && !settings && <DeskActions data={data} open={open} busy={busy}/>}
+  </div>;
   return <div className="vp vp-office" data-review={!!instructor.reviewer} data-wide={wide} ref={top} aria-busy={saving||converting}>
     {certificate && <ProjectCertificate {...certificate} close={()=>setCertificate(null)}
       hours={certificateHours(certificate.project,data.actor)} saveHours={saveCertificateHours}
       onOutput={(format,settings)=>projectOutput(certificate.project,"certificate",format,{prepare,certificate:{...settings,review:certificate.project.status!=="approved"}})}/>}
+    {heading}
     {tour && <ProjectTour root={top} close={()=>setTour(false)} prepare={prepare}/>}
     <div className="vp-panel">
-      <div className="vp-band">
-        <ProjectHeading mode={mode} year={data.year} scope={overview && !settings?(instructor.reviewer?"전체 프로젝트":"내 프로젝트"):null}>
-          {practiceRole}
-          {!prepare && !preview && <span>{source.actor.name} · {source.actor.admin?"관리자":source.actor.reviewer?"검토 담당":"담당교사"}</span>}
-          {data.teacherView && <div className="vp-teacher-scope">
-            <label>담당교사
-              <select value={teacherId} disabled={busy || !choices.length} onChange={e=>switchView(e.target.value)}>
-                {!choices.some(t=>t.id===teacherId) && <option value={teacherId}>담당 프로젝트 없음</option>}
-                {choices.map(t=><option key={t.id} value={t.id}>{t.name}{t.own?" (나)":""}{choices.some(x=>x.id!==t.id && x.name===t.name)?" · "+t.id:""}</option>)}
-              </select>
-            </label>
-            {data.viewOnly && <strong><Eye size={16} aria-hidden="true"/>조회 전용</strong>}
-          </div>}
+      {!compact && <div className="vp-band">
+        <ProjectHeading mode={mode} year={data.year} real={!slot && prepare} scope={overview && !settings?(instructor.reviewer?"전체 프로젝트":"내 프로젝트"):null}>
+          {!slot && who}{teacherScope}
         </ProjectHeading>
-        <div className="vp-actions">
-          {!settings && <button type="button" data-kdn-bare className="vp-btn vp-start" title="둘러보기" aria-label="둘러보기" disabled={busy} onClick={()=>setTour(true)}><Compass size={17}/>{overview && <span>둘러보기</span>}</button>}
-          {instructor.reviewer && !settings && <button type="button" data-kdn-bare data-vp-guide="settings" className="vp-btn" disabled={busy} onClick={showSettings}><Settings2 size={16}/>일정·권한 설정</button>}
-          <button type="button" className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>run("list")} aria-label="새로고침" title="새로고침"><RefreshCw className={saving?"spin":undefined} size={16}/></button>
-          <OtherTasks switcher={switcher}/>
-          {overview && !settings && <DeskActions data={data} open={open} busy={busy}/>}
-        </div>
-      </div>
-      {!settings && (source.actor.reviewer || !overview) && <div className="vp-path">
-        {source.actor.reviewer && <div className="vp-perspective" role="group" aria-label="프로젝트 업무 화면" data-vp-guide="perspective">
+        {tools}
+      </div>}
+      {!settings && (source.actor.reviewer || !overview) && <div className="vp-path" data-compact={compact || undefined}>
+        {source.actor.reviewer && (!compact || data.teacherView) && <div className="vp-perspective" role="group" aria-label="프로젝트 업무 화면" data-vp-guide="perspective">
           <button type="button" data-kdn-bare disabled={busy} aria-pressed={!data.teacherView} onClick={()=>switchView(null)}>
             <ClipboardList size={17} aria-hidden="true"/>전체 관리
           </button>
@@ -442,11 +450,13 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
             <ListOrdered size={17} aria-hidden="true"/>담당교사 단계
           </button>
         </div>}
+        {compact && teacherScope}
         {!overview && !data.teacherView && <button type="button" className="vp-btn vpd-back" data-kdn-bare disabled={busy} onClick={()=>open(selected,"overview")}><ArrowLeft size={16}/>목록</button>}
         <ProjectSteps project={overview?{}:p} step={overview?null:step} data={data}
           split={isNewUi()} stage={overview ? undefined : currentStage} go={goStep}
           waiting={!overview && instructor.reviewer?waiting:0} busy={busy}/>
         {wide && !overview && step!=="results" && deskList}
+        {compact && tools}
       </div>}
     </div>
     {notice && <div role="status" className="vp-good">{notice}
@@ -490,13 +500,14 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
                 </details>}
                 {dirty?<strong>저장 전</strong>:p.id && <b data-status={p.status}>{statusLabels[p.status]}</b>}
 
+                {wide && paper && files}
                 {wide && formReady && !side && !(data.viewOnly && !p.id) && <button type="button" className="vp-btn vp-review-toggle" data-kdn-bare
                   aria-expanded={!folded} aria-controls={panelId} onClick={()=>setFolded(!folded)}>
                   {folded?<PanelRightOpen size={16}/>:<PanelRightClose size={16}/>}점검 {folded?"열기":"접기"}
                 </button>}
               </div>
             </header>
-            {paper && files}
+            {!wide && paper && files}
           </div>
           {!!p.note && <div className="vp-warn">{p.status==="withdrawn"?"철회":"보완 요청"} · {p.note}</div>}
           {data.viewOnly && !p.id?<div className="vp-card vp-empty">

@@ -952,7 +952,7 @@ export default function GradesSection({
             persistGrades={persistGrades}
             canEdit
             authorName={loggedInAdmin ? "관리자" : (loggedInTeacher?.name || loggedInTeacher?.id || "선생님")}
-          /> : <div className="kd-start"><h2 className="kd-start-title">관심대학·상담</h2><ClassStudentPicker label="상담할 학생" roster={roster} homeClass={loggedInTeacher?.homeroomClass || ""} onPick={id => { setLookupQuery(id); setLookupSid(id); }} /></div>}
+          /> : <div className="kd-start"><h2 className="kd-start-title"><ToolMark tool="consultation"/>관심대학·상담</h2><ClassStudentPicker label="상담할 학생" roster={roster} homeClass={loggedInTeacher?.homeroomClass || ""} onPick={id => { setLookupQuery(id); setLookupSid(id); }} /></div>}
         </div>}
         {keepTabMounted("gradeCompare") && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess && staffFeature("gradeCompare"))) && <div style={{display:tab === "gradeCompare" ? "block" : "none"}}>
           <StudentGradeComparison gdb={gdb} roster={roster} currentGrade={currentGrade} homeClass={loggedInTeacher?.homeroomClass || ""} />
@@ -1971,7 +1971,7 @@ export function ClassGradeOverview({ gdb, roster, currentGrade, homeroomClass = 
     <TourGuide id="classGrades" startToken={tourToken} steps={CLASS_GRADES_TOUR} />
     <section className="cg-card">
       <div className="cg-hero">
-        <div><h3 title="숫자가 낮을수록 상위"><UsersRound size={21} />{currentGrade}학년 {view === "compare" ? "반별 비교" : `${allClasses ? "전체 반" : `${classNo}반`} 성적`}</h3></div>
+        <div><h3 title="숫자가 낮을수록 상위"><ToolMark tool="classGrades"/><UsersRound size={21} />{currentGrade}학년 {view === "compare" ? "반별 비교" : `${allClasses ? "전체 반" : `${classNo}반`} 성적`}</h3></div>
         <div className="cg-hero-tools">
           <div className="cg-seg" role="tablist" aria-label="학급 성적 보기" data-tour="cg-view">
             {[["class", isAdmin ? "반 성적" : "우리 반"], ["compare", "반 비교"], ...(canMatrix ? [["trend", "추이·순위"]] : [])].map(([key, label]) =>
@@ -2196,7 +2196,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
   return <div className="ln-compare" data-empty={modern && !rows.length || undefined} data-panel={modern ? (tableView?"table":"chart") : undefined} style={{display:"grid",gap:14}}>
     <section style={{...card,padding:0,overflow:"visible",border:"1px solid #d7e2ee"}}>
       <div style={{padding:"18px 20px",borderRadius:"12px 12px 0 0",background:"linear-gradient(135deg,#315f95,#667bb0)",color:"#fff",display:"flex",justifyContent:"space-between",gap:14,alignItems:"center",flexWrap:"wrap"}}>
-        <div><div style={{display:"flex",alignItems:"center",gap:8,fontWeight:950,fontSize:19}}><UsersRound size={20}/>학생 성적 비교</div><div style={{marginTop:4,fontSize:11.5,color:"#e9f0f8"}}>최대 8명의 누적 내신과 교과 조합, 학기별 추이를 한 화면에서 비교합니다.</div></div>
+        <div><div className="kd-page-title" style={{display:"flex",alignItems:"center",gap:8,fontWeight:950,fontSize:19}}><ToolMark tool="gradeCompare"/><UsersRound size={20}/>학생 성적 비교</div><div style={{marginTop:4,fontSize:11.5,color:"#e9f0f8"}}>최대 8명의 누적 내신과 교과 조합, 학기별 추이를 한 화면에서 비교합니다.</div></div>
         <span style={{padding:"7px 10px",borderRadius:999,background:"rgba(255,255,255,.16)",fontSize:11,fontWeight:900}}>선택 {rows.length}명 / 8명</span>
       </div>
       <div style={{padding:16,display:"grid",gap:10}}>
@@ -2219,7 +2219,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
       {!tableView && scope==="coreAll" && <span>국어·영어·수학·사회·과학</span>}
       <div className="v7-seg"><button type="button" aria-pressed={!tableView} onClick={()=>setTableView(false)}>추이</button>
         <button type="button" aria-pressed={tableView} onClick={()=>setTableView(true)}>표</button></div>
-      {!tableView && <button type="button" onClick={()=>printGradeComparison(rows,chartRanks,currentGrade,"",{metric:scope, group:scope==="overall"?"전과목":"주요 교과", colors:REPORT_TONES})}><Printer size={15}/> 비교표 인쇄</button>}
+      {!tableView && <button type="button" onClick={()=>printGradeComparison(rows,chartRanks,currentGrade,"",{metric:scope, group:scope==="overall"?"전과목":"주요 교과", colors:REPORT_TONES})}><Printer size={15}/> 인쇄·PDF</button>}
     </div>}
     {rows.length>0 && isNewUi() && (!modern || !tableView) && <CompareOverview rows={plotted} ranked={chartRanks}
       colors={modern ? REPORT_TONES : COMPARE_COLORS} compact={modern}
@@ -3479,7 +3479,7 @@ function HomeroomAccounts({ students, homeroomClass, onGrades }) {
   const mobile = useIsMobile();
   const size = mobile ? matching.length : Math.ceil(matching.length/4);
   return <div className="v7-homeroom">
-    <div className="v7-between"><h3>담임반 계정 <small>{homeroomClass}반</small></h3>
+    <div className="v7-between"><h3><ToolMark tool="homeroom"/>담임반 계정 <small>{homeroomClass}반</small></h3>
       {onGrades && <button type="button" onClick={onGrades}>반별 성적</button>}</div>
     <section className="v7-panel">
       <div className="v7-between"><h4><UsersRound size={20}/> 학생 계정 {matching.length}명</h4>
@@ -4873,7 +4873,7 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
         gradeSystem={gradeSystem}
         viewType="admission"
         actions={(
-          <div className="no-print" style={admissionModeSwitch.darkBox} aria-label="입시전형 보기 방식">
+          <div className="no-print kd-mode-seg" style={admissionModeSwitch.darkBox} aria-label="입시전형 보기 방식">
             <button
               aria-pressed={admissionViewMode === "mock"}
               onClick={() => setAdmissionViewMode("mock")}
@@ -5008,9 +5008,9 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
             </div>
             <div style={{ ...admissionToolbar.filterCluster, flex: "1 1 auto" }} aria-label="계열 선택">
               <span style={admissionToolbar.filterLabel}>계열</span>
-              <div style={admissionToolbar.filterGroup}>
+              <div className="kd-chip-row" style={admissionToolbar.filterGroup}>
                 {[["all", "전체"], ...ADMISSION_FIELD_FILTERS.map(field => [field, field])].map(([key, label]) => (
-                  <button key={key} onClick={() => setFieldFilters(current => {
+                  <button key={key} type="button" aria-pressed={key === "all" ? fieldFilters.length === 0 : fieldFilters.includes(key)} onClick={() => setFieldFilters(current => {
                     if (key === "all") return [];
                     return current.includes(key) ? current.filter(value => value !== key) : [...current, key];
                   })} style={{ ...fieldFilterButton.base, ...((key === "all" ? fieldFilters.length === 0 : fieldFilters.includes(key)) ? fieldFilterButton.active : {}) }}>
@@ -5028,9 +5028,9 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
             </div>
             <div className={isNewUi() && admissionViewMode === "mock" ? "kdn-hide-new" : undefined} style={admissionToolbar.filterCluster}>
               <span style={admissionToolbar.filterLabel}>표시</span>
-              <div style={admissionToolbar.filterGroup}>
-                <button type="button" onClick={() => setAdmissionTableView("focus")} style={{ ...btn.chip, ...(admissionTableView === "focus" ? btn.chipActive : {}) }}>핵심 열</button>
-                <button type="button" onClick={() => setAdmissionTableView("full")} style={{ ...btn.chip, ...(admissionTableView === "full" ? btn.chipActive : {}) }}>전체 열</button>
+              <div className="kd-chip-row" style={admissionToolbar.filterGroup}>
+                <button type="button" aria-pressed={admissionTableView === "focus"} onClick={() => setAdmissionTableView("focus")} style={{ ...btn.chip, ...(admissionTableView === "focus" ? btn.chipActive : {}) }}>핵심 열</button>
+                <button type="button" aria-pressed={admissionTableView === "full"} onClick={() => setAdmissionTableView("full")} style={{ ...btn.chip, ...(admissionTableView === "full" ? btn.chipActive : {}) }}>전체 열</button>
               </div>
             </div>
           </div>
@@ -5038,14 +5038,14 @@ export function StudentAdmissionView({ sid, gdb, studentInfo = null, favorites =
             <div style={admissionToolbar.secondaryRow}>
               <div className={isNewUi() ? "kdn-hide-new" : undefined} style={admissionToolbar.filterCluster}>
                 <span style={admissionToolbar.filterLabel}>진단 결과</span>
-                <div style={admissionToolbar.filterGroup}>
+                <div className="kd-chip-row" style={admissionToolbar.filterGroup}>
                   {[
                     ["all", "전체"],
                     ["satisfied", "충족"],
                     ["unsatisfied", "미충족"],
                     ["review", "별도 확인"],
                   ].map(([key, label]) => (
-                    <button key={key} onClick={() => setStatusFilter(key)} style={{ ...btn.chip, ...(statusFilter === key ? btn.chipActive : {}) }}>{label}</button>
+                    <button key={key} type="button" aria-pressed={statusFilter === key} onClick={() => setStatusFilter(key)} style={{ ...btn.chip, ...(statusFilter === key ? btn.chipActive : {}) }}>{label}</button>
                   ))}
                 </div>
               </div>
@@ -5320,7 +5320,7 @@ function AdmissionMajor({row,subjects,grades,round,selected,onFavorite,...naviga
 function CollegeOptions({ label, options, selected, counts, onSelect }) {
   return <div role="group" aria-label={label}>
     <b>{label}</b>
-    <div>{options.map(([key, name]) =>
+    <div className="kd-chip-row">{options.map(([key, name]) =>
       <button key={key} type="button" data-kdn-bare aria-pressed={selected(key)} onClick={() => onSelect(key)}>
         {name}<span>{(counts[key] || 0).toLocaleString("ko-KR")}</span>
       </button>)}</div>
