@@ -6217,7 +6217,7 @@ const SHARED_NEW_CSS = `
   /* 반영비율 띠: 지필은 파랑 단계, 수행은 초록 단계 */
   .kdn-app .teacher-grade-analyzer .kdn-cc-bar{height:34px!important;border-radius:9px!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-bar i{font-size:13px!important;font-weight:700!important}
-  .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n0{background:#2457c5!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n1{background:#3b74e0!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n2{background:#86a9ef!important;color:#10295e!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n0{background:#2457c5!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n1{background:#3a6fd8!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n2{background:#86a9ef!important;color:#10295e!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n0{background:#13804f!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n1{background:#2e9d68!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n2{background:#8fd0ad!important;color:#0b3d25!important}
   /* 지필·수행 두 표 */
   .kdn-app .teacher-grade-analyzer .kdn-cc-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important}

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "../src/recordEdit.js";
+import { DONE_FIELD, applyPending, loadRecordBooks, recordCompletion, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "../src/recordEdit.js";
+import { mergeRecordBlanks } from "../src/recordRestore.js";
 
 const key = "s|20101|autonomy";
 const activity = "s|20101|actA";
@@ -96,4 +97,26 @@ test("생기부 필터를 바꾸면 검색 결과 안에서 현재 학생을 유
   assert.equal(studentForFilter(students, "c", matches, s => s.done), students[0]);
   assert.equal(studentForFilter(students, "a", () => false, unfinished), undefined);
   assert.equal(studentForFilter([], "", matches, unfinished), undefined);
+});
+
+test("활동 셋 중 하나만 써도 기재 완료로 표시하면 완료로 센다", () => {
+  const keys = ["a", "b", "c"], path = `s|20101|${DONE_FIELD}`;
+  const state = doc => recordCompletion((sid, field) => recordValue(doc, `s|${sid}|${field}`), "20101", keys);
+  let doc = applyPending(empty, edit(empty, "s|20101|a", "한 활동만 1500바이트까지 채움"), "A");
+  assert.deepEqual(state(doc), { written:1, total:3, all:false, marked:false, done:false });
+  doc = applyPending(doc, edit(doc, path, "1"), "A");
+  assert.equal(state(doc).done, true);
+  assert.equal(doc.students["20101"][DONE_FIELD].by, "A");
+  // 취소는 "0"으로 남아 '빈 칸 되살리기'가 예전 완료 표시를 되돌리지 않는다.
+  const undone = applyPending(doc, edit(doc, path, "0"), "B");
+  assert.equal(state(undone).done, false);
+  assert.equal(state(mergeRecordBlanks(undone, doc).merged).done, false);
+});
+
+test("모두 쓴 학생은 저절로 완료이고 글이 없는 학생은 표시가 있어도 완료가 아니다", () => {
+  const read = cells => (sid, field) => cells[field] || "";
+  assert.equal(recordCompletion(read({ a:"글", b:"글" }), "1", ["a", "b"]).done, true);
+  assert.equal(recordCompletion(read({ a:" ", [DONE_FIELD]:"1" }), "1", ["a", "b"]).done, false);
+  // 활동이 하나도 없으면 완료가 될 수 없다.
+  assert.equal(recordCompletion(read({ [DONE_FIELD]:"1" }), "1", []).done, false);
 });
