@@ -20,7 +20,7 @@ function bookPage(plan, { teacher, from, students }) {
   <tr><th class="lb">운영방법</th>${methods.map(m => `<td class="mt">${esc(m)}</td>`).join("")}</tr>
   <tr><th class="lb">날짜</th>${printDates(plan, teacher).map(d => `<td class="dt">${d}</td>`).join("")}</tr>
   <tr><th class="lb dg"><span>운영시수</span><span>참여시간</span></th>${cells(n, "<td>1</td>")}</tr></thead>
-  <tbody>${students.map((s, k) => `<tr class="hi"><td rowspan="2">${from + k + 1}</td><td rowspan="2">${esc(s.sid)}</td><td class="nm">${esc(s.name)}</td><td rowspan="2" class="lb"></td>${methods.map((_, i) => `<td>${s.hours?.[i] ?? ""}</td>`).join("")}<td rowspan="2">${hoursIn(s.hours) ?? ""}</td></tr><tr class="lo"><td class="sg"></td>${cells(n, '<td class="lo"></td>')}</tr>`).join("")}</tbody></table></section>`;
+  <tbody>${students.map((s, k) => `<tr class="hi"><td rowspan="2">${from + k + 1}</td><td rowspan="2">${esc(s.sid)}</td><td class="nm">${esc(s.name)}</td><td rowspan="2" class="lb"></td>${methods.map((_, i) => `<td rowspan="2"${s.hours?.[i] === 0 ? ' class="no"' : ""}>${s.hours?.[i] ?? ""}</td>`).join("")}<td rowspan="2"><b>${hoursIn(s.hours) ?? ""}</b></td></tr><tr class="lo"><td class="sg"></td></tr>`).join("")}</tbody></table></section>`;
 }
 // 날짜를 다 정한 운영방법의 참여시수만 적고 나머지는 비운다.
 const sumCells = (plan, s) => { const by = methodHours(plan, s.hours); return [by.emo, by.task, by.online, hoursIn(s.hours)].map(h => `<td>${h ?? ""}</td>`).join(""); };

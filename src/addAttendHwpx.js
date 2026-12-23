@@ -98,9 +98,10 @@ function bookSection(xml, plan, { teacher, from, students }) {
   const rows = source.slice(0, HEAD).map((cells, r) => line(cells, r, (col, i) => i < 0 ? null : [i + 1, methods[i], dates[i], 1][r]));
   // 확정한 학생 수만큼만 줄을 만든다. 명단이 없으면 손으로 쓸 칸을 남긴다.
   for (let k = 0; k < (students.length || BLANK_STUDENTS); k++) {
-    const s = students[k], first = HEAD + (k ? 2 : 0), r = rows.length;
-    rows.push(line(source[first], r, (col, session) => (session >= 0 ? s?.hours?.[session] : { 0: from + k + 1, 1: s?.sid, 2: s?.name, [FIRST + SESSIONS]: hoursIn(s?.hours) }[col]) ?? ""));
-    rows.push(line(source[first + 1], r + 1, () => ""));
+    const s = students[k], row = source[HEAD + (k ? 2 : 0)];
+    // 양식의 시간 칸은 위아래 두 줄이지만 하루에 한 차시라 한 칸으로 합친다. 서명은 이름 칸 아래쪽에 한다.
+    rows.push(line(row, rows.length, (col, session) => (session >= 0 ? s?.hours?.[session] : { 0: from + k + 1, 1: s?.sid, 2: s?.name, [FIRST + SESSIONS]: hoursIn(s?.hours) }[col]) ?? "")
+      .map(cell => setHeight(cell.replace(/rowSpan="\d+"/, 'rowSpan="1"'), size(row[0], "height"))));
   }
   out = splice(out, gridAt, rebuild(grid, rows, widths));
 
