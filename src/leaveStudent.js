@@ -12,7 +12,8 @@ const without = (all, sid) => Object.fromEntries(Object.entries(record(all)).map
 
 export function dropStudent(data, sid) {
   const { [sid]: _, ...students } = record(data.students);
-  return { ...data, students, teacherOf: without(data.teacherOf, sid), addFail: without(data.addFail, sid) };
+  const { [sid]: __, ...away } = record(data.addBook?.away);
+  return { ...data, students, teacherOf: without(data.teacherOf, sid), addFail: without(data.addFail, sid), ...(data.addBook ? { addBook: { ...data.addBook, away } } : {}) };
 }
 
 // 그 과목의 대상 학생: 등록한 학생 + 명단 밖에서 직접 확정한 학생

@@ -1,6 +1,7 @@
 // 추가학습 운영 계획·출석부·총괄표 인쇄(PDF 저장). 한글 파일과 같은 시수와 명단을 쓴다.
 import { defaultSplit, planHoursError } from "./addPlanHwpx.js";
 import { attendancePages, sessionMethods } from "./addAttendHwpx.js";
+import { printDates } from "./addDates.js";
 import { BOOK_CSS, printFrame } from "./bookPrint.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -17,7 +18,7 @@ function bookPage(plan, { teacher, from, students }) {
   <table class="bk add"><colgroup><col class="c-no"><col class="c-sid"><col class="c-nm"><col class="c-lb">${cells(n, "<col>")}<col class="c-tot"></colgroup>
   <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${methods.map((_, i) => `<th>${i + 1}</th>`).join("")}<th rowspan="4">총계</th></tr>
   <tr><th class="lb">운영방법</th>${methods.map(m => `<td class="mt">${esc(m)}</td>`).join("")}</tr>
-  <tr><th class="lb">날짜</th>${cells(n)}</tr>
+  <tr><th class="lb">날짜</th>${printDates(plan, teacher).map(d => `<td class="dt">${d}</td>`).join("")}</tr>
   <tr><th class="lb dg"><span>운영시수</span><span>참여시간</span></th>${cells(n)}</tr></thead>
   <tbody>${students.map((s, k) => `<tr class="hi"><td rowspan="2">${from + k + 1}</td><td rowspan="2">${esc(s.sid)}</td><td class="nm">${esc(s.name)}</td><td rowspan="2" class="lb"></td>${cells(n)}<td rowspan="2"></td></tr><tr class="lo"><td class="sg"></td>${cells(n, '<td class="lo"></td>')}</tr>`).join("")}</tbody></table></section>`;
 }
@@ -38,6 +39,7 @@ const ADD_CSS = `
   body{margin:0}table.bk.add{border:1.6px solid #111}table.bk.add col.c-no{width:32px}table.bk.add col.c-sid{width:60px}table.bk.add col.c-nm{width:92px}table.bk.add col.c-lb{width:84px}table.bk.add col.c-tot{width:46px}
   table.bk.add thead th{font-size:12px}table.bk.add thead th.lb{font-size:11px}table.bk.add thead td{height:20px}table.bk.add thead td.mt{padding:4px 1px;font-size:9.5px;font-weight:700;letter-spacing:-.05em;white-space:nowrap}
   table.bk.add tr.hi td,table.bk.add tr.lo td,table.bk.add tr.hi td.nm,table.bk.add tr.lo td.sg{height:26px;padding:2px 4px}table.bk.add tbody tr{break-inside:avoid}table.bk.add tr.hi{break-after:avoid}
+  table.bk.add thead td.dt{padding:2px 0;font-size:11px;font-weight:700;white-space:nowrap}
   .dg{height:42px;padding:3px 4px!important;background:linear-gradient(to top right,transparent calc(50% - .5px),#333 calc(50% - .5px),#333 calc(50% + .5px),transparent calc(50% + .5px)) padding-box,#dcefe8!important}
   .dg span{display:block;font-size:10px;line-height:1.2;text-align:right}.dg span+span{margin-top:9px;text-align:left}
   .sumpg table.add{table-layout:fixed}.sumpg table.add th,.sumpg table.add td{height:28px;font-size:12px;word-break:keep-all}.sumpg table.add tbody td{background:none!important}`;
