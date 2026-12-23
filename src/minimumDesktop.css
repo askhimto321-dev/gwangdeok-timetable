@@ -122,7 +122,6 @@
           & button {min-height:36px;font-size:14px!important;white-space:nowrap}
           & .kap-work-tools {
             display:flex;gap:6px;flex-wrap:wrap;order:3;flex-basis:100%;
-            & .kap-files-toggle {margin-inline-start:auto}
             & .kap-settings span {display:inline}
             & .kap-batch-open {margin-left:0}
           }
@@ -165,27 +164,16 @@
           height:40px;background:var(--min-table-head)!important;
           border-bottom:1px solid var(--min-rule)!important;
           &:first-child {width:49px}
-          &:nth-child(2) {width:151px}
-          &:nth-child(3) {width:135px}
-          &:nth-child(4) {background:var(--mf-soft)!important;color:var(--mf-active)!important}
+          &:nth-child(2) {width:145px}
+          &:nth-child(3) {background:var(--mf-soft)!important;color:var(--mf-active)!important}
+          &:nth-child(4) {width:210px}
           &:nth-child(5) {width:112px}
-          &:nth-child(6) {width:103px}
         }
         & tbody td {height:46px;font-size:15px!important;background:var(--mf-page)!important}
         & tbody tr:nth-child(even) td {background:var(--min-alt)!important}
         & tbody tr:is(:hover,:focus-within) td {background:var(--min-chosen)!important}
-        & tbody td:nth-child(4) {text-align:left!important}
+        & tbody td:nth-child(3) {text-align:left!important}
         & input::placeholder, & textarea::placeholder {color:var(--min-table-muted);opacity:.86}
-        @supports selector(input::-webkit-datetime-edit) {
-          & td[data-date-empty]:not(:focus-within):not(:has(input:invalid)) {
-            position:relative;
-            & input::-webkit-datetime-edit {opacity:0}
-            &::after {
-              content:"날짜 선택";position:absolute;top:50%;transform:translateY(-50%);
-              inset-inline:9px 26px;color:var(--min-table-muted);font-size:14px;pointer-events:none;
-            }
-          }
-        }
         & :is(.kap-in,.kap-tag,.kap-same) {font-size:15px!important}
         & .kap-tag {white-space:normal;word-break:keep-all;line-height:1.3}
         & .kap-in {
@@ -194,7 +182,6 @@
           color:var(--min-table-ink)!important;background:var(--mf-page)!important;
           &:focus {border-color:var(--min-focus)!important;outline:1px solid var(--min-focus)}
         }
-        & .kap-in[type=date] {padding-inline:5px!important;font-size:14px!important}
         & .kap-same {display:block;padding-inline:9px;color:var(--min-table-muted)}
         & .kap-na {color:var(--min-table-muted)}
       }
@@ -204,10 +191,9 @@
       & .kpa .kpa-card.kap :is(.kap-side,.kap-main) {padding:9px!important}
       & .kap-main .kap-sessions.kap-tw table.kap-t.is-rows {
         & thead th:first-child {width:44px}
-        & thead th:nth-child(2) {width:143px}
-        & thead th:nth-child(3) {width:111px}
-        & thead th:nth-child(5) {width:98px}
-        & thead th:nth-child(6) {width:93px}
+        & thead th:nth-child(2) {width:120px}
+        & thead th:nth-child(4) {width:170px}
+        & thead th:nth-child(5) {width:100px}
         & :is(th,td) {padding-inline:4px!important}
       }
     }

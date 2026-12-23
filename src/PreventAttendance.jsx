@@ -22,6 +22,7 @@ import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import AddLearningPlan from "./AddLearningPlan.jsx";
 import { RecognitionReason } from "./PlanRecognition.jsx";
+import { confirmList, failByStudent, markFail, marksOf, verdict } from "./addFail.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { attendanceBook, partOf, spanLabel } from "./preventBook.js";
@@ -161,7 +162,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
       setHist(h => [...h.slice(-19), {step, focus, ui, y:0}]);
     }
     setStep(nextStep);
-    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:"",planRecognition:false});
+    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:"",planRecognition:false,planFail:""});
   }, [route, data, compact]);
   useEffect(() => {
     if (compact && data) onView?.(step==="plan"?"plan":step==="status"&&ui.sview==="matrix"?"matrix":"prevent");
@@ -197,14 +198,20 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
       return { ...row, ...participationFor(row) };
     });
   };
-  // 추가학습 출석부·총괄표 명단: 나이스 출석으로 미도달이 확정된 학생만 넣고, 판정을 못 한 학생은 수만 알린다.
+  // 추가학습 출석부·총괄표 명단: 선생님이 확정한 미도달 학생. 판정을 못 했고 확정하지도 않은 학생은 수만 알린다.
+  const confirmOf = subject => confirmList(recognitionOf(subject).map(({ sid, name, st }) => ({
+    sid, name, status: verdict(st), auto: st.status === "fail", need: st.need, att: st.status === "check" ? null : st.att,
+  })), marksOf(data, subject, sameSubject)).map(s => ({
+    ...s, label: `${Number(s.sid.slice(1, 3))}-${Number(s.sid.slice(3, 5))} ${s.name || nameOf(s.sid)}`, name: s.name || nameOf(s.sid), teacher: teacherFor(data, subject, s.sid),
+  }));
   const targetsOf = subject => {
-    const list = recognitionOf(subject);
+    const list = confirmOf(subject);
     return {
-      targets: list.filter(r => r.st.status === "fail").map(({ sid, name }) => ({ sid, name, teacher: teacherFor(data, subject, sid) })),
-      unsure: list.filter(r => r.st.status === "check").length,
+      targets: list.filter(s => s.on).map(({ sid, name, teacher }) => ({ sid, name, teacher })),
+      unsure: list.filter(s => !s.marked && s.status === "확인 필요").length,
     };
   };
+  const rosterNames = Object.fromEntries(Object.entries({ ...roster, ...data.students }).filter(([sid, s]) => /^\d{5}$/.test(sid) && sid[0] === String(grade) && s?.name).map(([sid, s]) => [sid, String(s.name).trim()]).sort(([a], [b]) => a.localeCompare(b)));
   const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`], ["plan", "추가학습 계획서", "학교 양식 · 한글 파일"]];
   // 1학년: 현황 보기 다음에 반별 분류(성적 미도달·예상 → 추가학습, 출결 미도달 → 예방지도)
   if (String(grade) === "1") STEPS.splice(2, 0, ["sort", "반별 분류", sortNote(sids, info, acadOf)]);
@@ -215,7 +222,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     if (st === "plan") {
       const fromBook = cur === "book" && ui.book === "subject";
       const planSubject = fromBook ? subjects.find(s => s === ui.bsub) || subjects[0] : ui.planSubject;
-      setUi({ planRecognition: fromBook, planSubject });
+      setUi({ planRecognition: fromBook, planSubject, planFail: "" });
     }
     if (st) setStep(st); if (fc) setFocus(fc); if (u) setUi(u);
     if (top) { const el = document.querySelector(".kpa"); const y = el ? el.getBoundingClientRect().top + window.scrollY - 70 : 0; if ((window.scrollY || 0) > y) window.scrollTo?.({ top: y, behavior: "smooth" }); }
@@ -235,7 +242,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     has && { go: () => setStep("attend"), sel: ".kpa-pane", title: "출결 입력", body: "나이스 이수 현황 등록일 이후의 결석·출석정지를 적어요. 달력에서 날짜를 누르면 지각·조퇴와 시간표 변경(교체·보강)도 적을 수 있고, 예상 시수에만 반영돼요." },
     has && { go: () => setStep("book"), sel: ".kpa-bigtabs", title: "예방지도 출석부", body: "학생별로 만들기는 학생 한 명의 과목마다 날짜를 채우고, 과목별 출석부는 과목 하나를 고치고 인쇄해요." },
     has && { go: () => { setStep("book"); setUi({ book: "student" }); }, sel: '.kpa-tbin[aria-label="채우기 설정"]', title: "채우기 설정", body: "날짜를 고르는 방식, 기간, 운영 방법을 여기서 바로 바꿔요." },
-    has && { go: () => setStep("plan"), sel: ".kap-batch-open", title: "추가학습 계획서", body: "차시 일괄 입력에서 여러 차시의 날짜와 담당 교사를 한꺼번에 지정하거나 엑셀을 붙여넣을 수 있어요." },
+    has && { go: () => setStep("plan"), sel: ".kap-batch-open", title: "추가학습 계획서", body: "차시 일괄 입력에서 여러 차시의 학습 내용과 담당 교사를 한꺼번에 적거나 엑셀을 붙여넣을 수 있어요." },
     { sel: ".kpa-tour-btn", title: "언제든 다시 보기", body: "이 안내는 '둘러보기'로, 예방지도와 추가학습의 관계는 '전체 흐름 보기'로 다시 볼 수 있어요." },
   ].filter(Boolean);
   const endTour = () => { try { localStorage.setItem(TOUR_KEY, "1"); } catch { /* 저장소를 못 쓰면 다음에 또 보여요 */ } if (tour) { setStep(tour.step || cur); setUiRaw(tour.ui || {}); } setTour(null); };
@@ -286,13 +293,15 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {!bookMode && <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>}
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
     <div className="kpa-pane" key={cur}>
-    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} />}
+    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} failsOf={() => new Map(failByStudent(subjects.map(s => [s, confirmOf(s)])).map(s => [s.sid, s.count]))} />}
     {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
     {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
     {cur === "book" && sids.length > 0 && <BookStep {...common} recognitionOf={recognitionOf} sessionsFor={sessionsFor} foldSettings={bookMode} />}
-    {cur === "plan" && <AddLearningPlan off={off} initialSubject={ui.planSubject} initialRecognition={ui.planRecognition}
-      recognitionOf={recognitionOf} linkRate={linkRate} targetsOf={targetsOf} teacherOf={(subject, sid) => teacherFor(data, subject, sid)}
+    {cur === "plan" && <AddLearningPlan initialSubject={ui.planSubject} initialRecognition={ui.planRecognition} initialFail={ui.planFail} registered={sids.map(sid => ({ sid, label: label(sid), name: nameOf(sid) }))}
+      recognitionOf={recognitionOf} linkRate={linkRate} targetsOf={targetsOf} confirmOf={confirmOf} rosterNames={rosterNames}
+      onConfirm={(subject, student, on) => save(v => markFail(v, subject, student, on, sameSubject))}
+      onTeacher={(subject, sid, name) => save(v => setTeacherOf(v, subject, sid, name))}
       onEditTeachers={() => nav({ step: "book", ui: { book: "teachers" } }, { top: true })}
       onShowBook={subject => nav({ step: "book", ui: { book: "subject", bsub: subject } }, { top: true })} year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
       creditOf={subject => { const vals = sids.flatMap(sid => (data.students[sid].subjects || []).filter(r => sameSubject(r.subject, subject)).map(r => Number(r.credit) || Number(r.total) || 0)).filter(Boolean); if (!vals.length) return 4; const v = vals.sort((a, b) => vals.filter(x => x === b).length - vals.filter(x => x === a).length)[0]; return Math.max(1, Math.min(4, v <= 4 ? v : Math.round(v / 16))); }}
@@ -467,7 +476,8 @@ function FlowGuide({ cur, steps, linkRate, setRate, onClose }) {
 }
 
 // ── ① 자료 올리기: 파일 3종 + 학생별 반영 상태표 ──
-function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
+function UploadStep({ data, save, sids, label, resolveName, showToast, by, nav, failsOf }) {
+  const fails = failsOf();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [neisDate, setNeisDate] = useState("");
@@ -525,14 +535,15 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
     {msg && <p className="kpa-msg">{msg}</p>}
     <div className="kpa-card">
       <div className="kpa-card-h"><b>반영 상태</b><small>학생마다 세 자료가 들어갔는지 확인해요</small></div>
-      <div className="kpa-tw"><table className="kpa-table"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th /></tr></thead>
+      <div className="kpa-tw"><table className="kpa-table kpa-upt"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th>미도달 확정</th><th /></tr></thead>
         <tbody>{sids.length ? sids.map(sid => { const s = data.students[sid]; const abs = Object.values(data.absences?.[sid] || {}); const p = data.programs?.[sid];
           return <tr key={sid}><th>{label(sid)}</th>
-            <td><span className="pill k-ok"><Check size={12} /> {s.subjects.length}과목</span> · 등록 {registrationDate(s) || "미확인"}</td>
-            <td>{abs.length ? <span className="pill k-ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill k-no">없음</span>}</td>
-            <td>{p ? <span className="pill k-ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill k-no">없음(0시간)</span>}</td>
+            <td data-th="이수 현황"><span className="pill k-ok"><Check size={12} /> {s.subjects.length}과목</span> · 등록 {registrationDate(s) || "미확인"}</td>
+            <td data-th="출결 현황">{abs.length ? <span className="pill k-ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill k-no">없음</span>}</td>
+            <td data-th="프로그램 시수">{p ? <span className="pill k-ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill k-no">없음(0시간)</span>}</td>
+            <td data-th="미도달 확정"><button type="button" data-kdn-bare className="kpa-btn" aria-label={`${label(sid)} 미도달 확정 과목 고르기`} onClick={() => nav({ step: "plan", focus: sid, ui: { planFail: sid } }, { top: true })}>{fails.get(sid) || 0}과목 <ChevronRight size={14} aria-hidden="true" /></button></td>
             <td><button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?`)) save(v => { const st = { ...v.students }; delete st[sid]; return { ...v, students: st }; }); }}><X size={13} /> 빼기</button></td></tr>; })
-          : <tr><td colSpan={5} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table></div>
+          : <tr><td colSpan={6} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table></div>
     </div>
   </>;
 }
@@ -1186,7 +1197,7 @@ function TeacherTab({ ui = {}, setUi = () => {}, data, save, sids, label, nameOf
   const setSubjectTeacher = (subject, name) => save(v => withSubjectTeacher(v, subject, name));
   // 같은 선생님으로 묶인 학생들을 한 번에 바꿔요(모아 보기 표)
   const setGroup = (subject, list, name) => save(v => { const tm = { ...(v.teacherOf || {}) }; const m = { ...(tm[subject] || {}) }; list.forEach(sid => { if (name.trim()) m[sid] = name.trim(); else delete m[sid]; }); tm[subject] = m; return { ...v, teacherOf: tm }; });
-  const setOne = (subject, sid, name) => save(v => { const tm = { ...(v.teacherOf || {}) }; const m = { ...(tm[subject] || {}) }; if (name.trim()) m[sid] = name.trim(); else delete m[sid]; tm[subject] = m; return { ...v, teacherOf: tm }; });
+  const setOne = (subject, sid, name) => save(v => setTeacherOf(v, subject, sid, name));
   // 엑셀 양식: '과목별'(과목명·담당교사명) + '학생별'(학번·이름·과목명·담당교사명), 지금 값으로 채워서
   const downloadTemplate = async () => {
     const mod = await import("xlsx"); const XLSX = mod.default?.utils ? mod.default : mod;
@@ -1319,6 +1330,7 @@ function subjectTeacherNames(accounts, grade, sem, subject) {
 }
 const siteTeacher = (subject, sid) => SITE_TEACHERS.get(siteKey(subject, sid)) || "";
 // 학생마다 담당 교사: 학생별로 적은 이름 → 과목별 담당교사 → 홈페이지 반 설정 → 나이스 파일의 담당 교사
+const setTeacherOf = (v, subject, sid, name) => { const tm = { ...(v.teacherOf || {}) }; const m = { ...(tm[subject] || {}) }; if (name.trim()) m[sid] = name.trim(); else delete m[sid]; tm[subject] = m; return { ...v, teacherOf: tm }; };
 const teacherOfMap = (data, subject) => Object.entries(data.teacherOf || {}).filter(([k]) => sameSubject(k, subject)).reduce((a, [, m]) => ({ ...a, ...(m || {}) }), {});
 const fileTeacher = (data, subject, sid) => ((data.students?.[sid]?.subjects || []).find(r => sameSubject(r.subject, subject)) || {}).teacher || "";
 const subjectTeacher = (data, subject) => Object.entries(data.teachers || {}).find(([k]) => sameSubject(k, subject))?.[1] || "";

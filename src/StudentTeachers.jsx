@@ -4,11 +4,11 @@ import { studentTeachers } from "./teacherGroups.js";
 
 // 추가학습 계획서: 학생 한 명이 만나야 할 담당 선생님을 과목과 함께 한 줄로 모아 본다.
 export default function StudentTeachers({ entries, fileName, onEdit, showToast }) {
-  const failed = useMemo(() => studentTeachers(entries, { status: "미도달" }), [entries]);
+  const failed = useMemo(() => studentTeachers(entries, { fail: true }), [entries]);
   const every = useMemo(() => studentTeachers(entries), [entries]);
-  const [status, setStatus] = useState(failed.length ? "미도달" : "");
+  const [fail, setFail] = useState(failed.length > 0);
   const [query, setQuery] = useState("");
-  const list = useMemo(() => studentTeachers(entries, { status, query }), [entries, status, query]);
+  const list = useMemo(() => studentTeachers(entries, { fail, query }), [entries, fail, query]);
   const missing = list.reduce((n, s) => n + s.teachers.filter(t => !t.teacher).reduce((m, t) => m + t.items.length, 0), 0);
   const download = async () => {
     try {
@@ -24,8 +24,8 @@ export default function StudentTeachers({ entries, fileName, onEdit, showToast }
   };
   return <section className="kap-reco kap-st" aria-label="학생별 담당 선생님">
     <div className="kap-reco-bar">
-      <select value={status} onChange={e => setStatus(e.target.value)} aria-label="볼 학생">
-        <option value="미도달">미도달 {failed.length}명</option>
+      <select value={fail ? "fail" : ""} onChange={e => setFail(e.target.value === "fail")} aria-label="볼 학생">
+        <option value="fail">미도달 확정 {failed.length}명</option>
         <option value="">전체 {every.length}명</option>
       </select>
       <input type="search" aria-label="학번 · 학생 · 선생님 찾기" placeholder="학생·선생님 찾기" value={query} onChange={e => setQuery(e.target.value)} />

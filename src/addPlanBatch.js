@@ -1,5 +1,5 @@
 // 차시별 값만 고친다. 학년 공통 프로그램과 과목의 운영 방법은 별도 설정에서 관리한다.
-export const PLAN_COLUMNS = { date: "운영일", topic: "학습 내용", link: "콘텐츠 링크", teacher: "담당 교사" };
+export const PLAN_COLUMNS = { topic: "학습 내용", link: "콘텐츠 링크", teacher: "담당 교사" };
 
 // URL은 https:///path처럼 호스트가 비어도 경로를 호스트로 보정하므로 앞부분도 검사한다.
 export function isContentLink(value) {
@@ -13,16 +13,7 @@ export function isContentLink(value) {
   }
 }
 
-function normalDate(text) {
-  const match = /^(\d{4})[./-]\s*(\d{1,2})[./-]\s*(\d{1,2})\.?$/.exec(text);
-  if (!match) return "";
-  const [, y, m, d] = match.map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
-    ? date.toISOString().slice(0, 10) : "";
-}
-
-export function batchRows(rows, { start = 1, end = rows.length, method = "", overwrite = false, values = {}, paste, column = "date" }) {
+export function batchRows(rows, { start = 1, end = rows.length, method = "", overwrite = false, values = {}, paste, column = "topic" }) {
   const slots = rows.map((r, i) => i).filter(i => i + 1 >= start && i + 1 <= end && (!method || rows[i].method === method));
   if (!slots.length) return { error: "선택한 범위에 해당하는 차시가 없습니다." };
   const columns = Object.keys(PLAN_COLUMNS);
@@ -31,7 +22,8 @@ export function batchRows(rows, { start = 1, end = rows.length, method = "", ove
     const grid = paste.replace(/\r\n?/g, "\n").split("\n").map(line => line.split("\t").map(v => v.trim()));
     while (grid.length && !grid.at(-1).some(Boolean)) grid.pop();
     if (!grid.length) return { error: "표에서 복사한 내용을 붙여넣으세요." };
-    const names = { ...PLAN_COLUMNS, slot:"차시", method:"운영 방법" };
+    // 예전 표에 있던 '운영일' 열은 받아도 쓰지 않는다.
+    const names = { ...PLAN_COLUMNS, date:"운영일", slot:"차시", method:"운영 방법" };
     const clean = value => value.replace(/\s/g,"").replace(/^시수$/,"차시");
     const header = grid[0].map(name => Object.keys(names).find(k => clean(names[k]) === clean(name)));
     const withHeader = header.every(Boolean);
@@ -60,15 +52,11 @@ export function batchRows(rows, { start = 1, end = rows.length, method = "", ove
     if (!input) continue;
     const row = rows[i];
     for (const field of columns) {
-      let value = String(input[field] || "").trim();
+      const value = String(input[field] || "").trim();
       if (!value) continue;
       if ((field === "topic" && row.method === "emo") || (field === "link" && row.method !== "online")) {
         skipped++;
         continue;
-      }
-      if (field === "date") {
-        value = normalDate(value);
-        if (!value) return { error: `${i + 1}차시 운영일을 확인하세요. 연도부터 입력해 주세요.` };
       }
       if (field === "link" && !isContentLink(value)) return { error: `${i + 1}차시 콘텐츠 링크를 확인하세요.` };
       if (value === row[field]) continue;

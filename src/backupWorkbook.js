@@ -27,7 +27,7 @@ const HEADERS = {
   "공지·수업 자료": ["업무", "학년", "학기", "대상", "분류", "제목", "내용", "작성자", "마감일", "첨부 수", "수정 시각"],
   "최성보 이수 현황": ["학년", "학기", "학번", "이름", "과목", "담당", "학점", "총 수업 시수", "현재 수업 시수", "출석 시수", "결과 시수"],
   "예방지도 출석": ["학년", "학기", "과목", "학번", "시작일", "종료일", "지도 방법", "인정 시수"],
-  "추가학습 계획": ["학년", "학기", "과목", "학점", "차시", "운영일", "지도 방법", "내용", "담당"],
+  "추가학습 계획": ["학년", "학기", "과목", "학점", "차시", "지도 방법", "내용", "담당"],
   "동아리": ["학년", "반", "번호", "이름", "동아리", "장소"],
   "봉사활동": ["학년", "반", "번호", "이름", "시작일", "종료일", "영역", "장소", "내용", "시간"],
   "대입 자료 목록": ["원본 구분", "대상 학년", "대입 연도", "대학", "캠퍼스", "지역", "제목", "수정 시각"],
@@ -299,7 +299,7 @@ function exportRows(doc) {
       if (subject === "__shared") continue;
       let n = 0;
       for (const row of objects(plan?.rows)) write("추가학습 계획", +grade[1], +semester, subject, plan.credit, ++n,
-        row.date, methodLabel(row.method), row.topic, row.teacher);
+        methodLabel(row.method), row.topic, row.teacher);
     }
   } else if (key.startsWith("kd_club_v1:")) {
     for (const s of objects(value.students)) write("동아리", s.grade, s.cls, s.no, s.name, s.club, s.place);
