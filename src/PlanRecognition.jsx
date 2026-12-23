@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import "./planRecognition.css";
 
-function verdict(st) {
+export function verdict(st) {
   if (st.status === "ok") return "충족";
   if (st.status === "fail") return "미도달";
   if (st.status !== "possible") return "확인 필요";

@@ -197,6 +197,14 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
       return { ...row, ...participationFor(row) };
     });
   };
+  // 추가학습 출석부·총괄표 명단: 나이스 출석으로 미도달이 확정된 학생만 넣고, 판정을 못 한 학생은 수만 알린다.
+  const targetsOf = subject => {
+    const list = recognitionOf(subject);
+    return {
+      targets: list.filter(r => r.st.status === "fail").map(({ sid, name }) => ({ sid, name, teacher: teacherFor(data, subject, sid) })),
+      unsure: list.filter(r => r.st.status === "check").length,
+    };
+  };
   const STEPS = [["upload", "자료 올리기", sids.length ? `학생 ${sids.length}명 · 기준일 ${data.baseDate ? md(data.baseDate) : "-"}` : "나이스 파일 3종"], ["status", "현황 보기", sids.length ? `미도달 ${failN} · 위험 ${riskN}` : "자료를 먼저 올려요"], ["attend", "출결 입력", endDate ? `남은 등교일 ${leftDays}일` : "학기 끝 날짜 필요"], ["book", "예방지도 출석부", `차시 ${sessN}개 · 인정 ${linkRate}%`], ["plan", "추가학습 계획서", "학교 양식 · 한글 파일"]];
   // 1학년: 현황 보기 다음에 반별 분류(성적 미도달·예상 → 추가학습, 출결 미도달 → 예방지도)
   if (String(grade) === "1") STEPS.splice(2, 0, ["sort", "반별 분류", sortNote(sids, info, acadOf)]);
@@ -284,7 +292,8 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
     {cur === "book" && sids.length > 0 && <BookStep {...common} recognitionOf={recognitionOf} sessionsFor={sessionsFor} foldSettings={bookMode} />}
     {cur === "plan" && <AddLearningPlan off={off} initialSubject={ui.planSubject} initialRecognition={ui.planRecognition}
-      recognitionOf={recognitionOf} linkRate={linkRate}
+      recognitionOf={recognitionOf} linkRate={linkRate} targetsOf={targetsOf} teacherOf={(subject, sid) => teacherFor(data, subject, sid)}
+      onEditTeachers={() => nav({ step: "book", ui: { book: "teachers" } }, { top: true })}
       onShowBook={subject => nav({ step: "book", ui: { book: "subject", bsub: subject } }, { top: true })} year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
       creditOf={subject => { const vals = sids.flatMap(sid => (data.students[sid].subjects || []).filter(r => sameSubject(r.subject, subject)).map(r => Number(r.credit) || Number(r.total) || 0)).filter(Boolean); if (!vals.length) return 4; const v = vals.sort((a, b) => vals.filter(x => x === b).length - vals.filter(x => x === a).length)[0]; return Math.max(1, Math.min(4, v <= 4 ? v : Math.round(v / 16))); }}
       teachersOf={subject => Array.from(new Set(sids.filter(sid => (data.students[sid].subjects || []).some(r => sameSubject(r.subject, subject))).map(sid => teacherFor(data, subject, sid)).filter(Boolean)))}

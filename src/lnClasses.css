@@ -622,7 +622,7 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
       & tr[data-on=false]:hover td {background:#f1f7fa}
     }
     & .ln-map .ln-aw table:has([data-level]) td {padding:0!important}
-    & .kap-main .kap-tw .kap-t {min-width:760px!important}
+    & .kap-main .kap-tw .kap-t:not(.kap-files) {min-width:760px!important}
     & .kap-main .kap-tw .kap-t.is-rows {min-width:660px!important}
     & .kap-main .kap-tw .kap-t :is(td,th) {padding:5px!important}
     & .kpa .kpa-tw .kpa-st {min-width:710px!important}
