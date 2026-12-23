@@ -20,9 +20,10 @@ import { createPortal } from "react-dom";
 import { PanelRightClose, PanelRightOpen, ArrowLeft, ArrowRight, BookOpen, Users, ChevronDown, Download, Compass, Bell, CalendarDays, Table2, User, Lightbulb, RotateCcw, Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FileUp, Loader2, Plus, Printer, Shuffle, Trash2, Upload, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
-import AddLearningPlan from "./AddLearningPlan.jsx";
+import AddLearningPlan, { planKeyOf } from "./AddLearningPlan.jsx";
 import { RecognitionReason } from "./PlanRecognition.jsx";
 import { confirmList, failByStudent, markFail, marksOf, verdict } from "./addFail.js";
+import { assignedTeachers, dropStudent, goneTeachers, stripPlanTeachers } from "./leaveStudent.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { attendanceBook, partOf, spanLabel } from "./preventBook.js";
@@ -139,6 +140,19 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
       if (msg) showToast(msg, "success");
     }
     return true;
+  };
+  // 학생 빼기: 그 학생의 담당 선생님 지정과 미도달 확정, 그 학생 때문에만 계획서에 들어간 담당교사까지 정리한다.
+  const removeStudent = async sid => {
+    let gone = [];
+    const ok = await save(v => {
+      gone = goneTeachers(v, sid, { teacherFor, official: s => subjectTeacherNames(accounts, grade, sem, s), same: sameSubject });
+      return dropStudent(v, sid);
+    });
+    if (!ok) return;
+    setFailDraft(d => Object.fromEntries(Object.entries(d).filter(([, e]) => e.sid !== sid)));
+    const plans = gone.length ? await updateStorage(planKeyOf(year, sem, grade), {}, cur => stripPlanTeachers(cur, gone, sameSubject), { requireLoaded: true })
+      .catch(() => ({ ok: false })) : { ok: true };
+    showToast(plans?.ok ? "학생을 대상에서 뺐습니다." : "학생은 뺐지만 추가학습 계획서의 담당교사는 고치지 못했습니다. 계획서에서 확인하세요.", plans?.ok ? "success" : "error");
   };
   const by = actor?.name || actor?.id || "교사";
   const resolveName = useMemo(() => { const map = new Map(); Object.entries(roster || {}).forEach(([sid, s]) => { const n = String(s?.name || "").trim(); if (!n) return; map.set(n, map.has(n) ? "" : sid); }); return n => map.get(String(n || "").trim()) || ""; }, [roster]);
@@ -307,7 +321,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {!bookMode && <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>}
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
     <div className="kpa-pane" key={cur}>
-    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} failsOf={() => new Map(failByStudent(subjects.map(s => [s, confirmOf(s)])).map(s => [s.sid, s.count]))} />}
+    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} onRemove={removeStudent} failsOf={() => new Map(failByStudent(subjects.map(s => [s, confirmOf(s)])).map(s => [s.sid, s.count]))} />}
     {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
     {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
@@ -491,7 +505,7 @@ function FlowGuide({ cur, steps, linkRate, setRate, onClose }) {
 }
 
 // ── ① 자료 올리기: 파일 3종 + 학생별 반영 상태표 ──
-function UploadStep({ data, save, sids, label, resolveName, showToast, by, nav, failsOf }) {
+function UploadStep({ data, save, sids, label, resolveName, showToast, by, nav, failsOf, onRemove }) {
   const fails = failsOf();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -557,7 +571,7 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by, nav, 
             <td data-th="출결 현황">{abs.length ? <span className="pill k-ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill k-no">없음</span>}</td>
             <td data-th="프로그램 시수">{p ? <span className="pill k-ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill k-no">없음(0시간)</span>}</td>
             <td data-th="미도달 확정"><button type="button" data-kdn-bare className="kpa-btn" aria-label={`${label(sid)} 미도달 확정 과목 고르기`} onClick={() => nav({ step: "plan", focus: sid, ui: { planFail: sid } }, { top: true })}>{fails.get(sid) || 0}과목 <ChevronRight size={14} aria-hidden="true" /></button></td>
-            <td><button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?`)) save(v => { const st = { ...v.students }; delete st[sid]; return { ...v, students: st }; }); }}><X size={13} /> 빼기</button></td></tr>; })
+            <td><button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?\n담당 선생님 지정과 미도달 확정도 함께 지웁니다.`)) onRemove(sid); }}><X size={13} /> 빼기</button></td></tr>; })
           : <tr><td colSpan={6} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table></div>
     </div>
   </>;
@@ -1353,7 +1367,7 @@ const teacherFor = (data, subject, sid) => String(teacherOfMap(data, subject)[si
 const teacherSource = (data, subject, sid) => teacherOfMap(data, subject)[sid] ? "학생별로 적음" : subjectTeacher(data, subject) ? "과목별 담당교사" : siteTeacher(subject, sid) ? "홈페이지 반 설정" : fileTeacher(data, subject, sid) ? "나이스 파일" : "";
 // 교사별로 묶기: 같은 교사면 한 묶음(한 출석부), 다르면 교사마다 따로
 // 고를 수 있는 선생님 이름: 학생별·과목별로 적은 이름 + 홈페이지 반 설정 + 나이스 파일
-const knownTeachers = (data, sids) => [...new Set([...Object.values(data.teacherOf || {}).flatMap(m => Object.values(m || {})), ...Object.values(data.teachers || {}), ...[...SITE_TEACHERS.values()].flatMap(v => v.split("·")), ...sids.flatMap(sid => (data.students[sid]?.subjects || []).map(r => r.teacher))].map(x => String(x || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+const knownTeachers = (data, sids) => [...new Set([...assignedTeachers(data, sameSubject), ...[...SITE_TEACHERS.values()].flatMap(v => v.split("·")), ...sids.flatMap(sid => (data.students[sid]?.subjects || []).map(r => r.teacher))].map(x => String(x || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
 const withSubjectTeacher = (v, subject, name) => { const t = { ...(v.teachers || {}) }; Object.keys(t).filter(k => sameSubject(k, subject)).forEach(k => { delete t[k]; }); if (String(name || "").trim()) t[subject] = String(name).trim(); return { ...v, teachers: t }; };
 const groupByTeacher = (data, subject, sidList) => { const g = new Map(); sidList.forEach(sid => { const t = teacherFor(data, subject, sid); if (!g.has(t)) g.set(t, []); g.get(t).push(sid); }); return [...g.entries()].map(([teacher, list]) => ({ teacher, sids: list })).sort((a, b) => (a.teacher ? 0 : 1) - (b.teacher ? 0 : 1) || a.teacher.localeCompare(b.teacher, "ko")); };
 // 인쇄할 출석부 묶음: 교사마다 그 교사 학생이 들은 차시만

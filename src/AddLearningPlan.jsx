@@ -18,7 +18,7 @@ import { ATTEND_MEMO, buildAddAttendHwpx } from "./addAttendHwpx.js";
 import { setDraft, waiting, withDraft } from "./addFail.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
-const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
+export const planKeyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
 const METHOD_TONE = { emo: "m", task: "g", online: "w" };
 
 // 과목별 입력과 학년 공통 수정은 같은 문서를 쓴다. 짧은 간격의 입력을 순서대로
@@ -114,7 +114,7 @@ function usePlanStorage(key, showToast) {
 }
 
 export default function AddLearningPlan(props) {
-  return <PlanEditor key={keyOf(props.year, props.sem, props.grade)} {...props} />;
+  return <PlanEditor key={planKeyOf(props.year, props.sem, props.grade)} {...props} />;
 }
 
 
@@ -143,7 +143,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const teacherRef = useRef(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const key = keyOf(year, sem, grade);
+  const key = planKeyOf(year, sem, grade);
   const { all, saved, stage, flush, loadError, retry } = usePlanStorage(key, showToast);
   const [subject, setSubjectName] = useState(subjects.includes(initialSubject) ? initialSubject : subjects[0] || "");
   const [addName, setAddName] = useState("");
