@@ -89,20 +89,21 @@ export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onS
         const slot=rows[index];
         const at=layout[index]?.at;
         const blocked=blockedDate(date,data.events,data.rules,project);
-        const holiday=blocked.match(/^(.+)에는 활동할 수 없습니다\.$/)?.[1] || (blocked ? "휴업일" : "");
+        const holiday=blocked.match(/^(.+?)(?: 날)?에는 활동할 수 없습니다\.$/)?.[1] || (blocked ? "휴업일" : "");
+        const weekend=holiday==="일요일" || holiday==="토요일";
         const number=slot ? (at+1)+"회" : "";
         const error=rowErrors[at]?.length || writing.some(v=>v.index===at && v.code!=="blank");
         const blank=slot && !slot.content?.trim();
         const label=[num+"월 "+day+"일",slot ? number+"차" : "",slot?.start,slot?.place,blank && "활동 내용 없음",
           blocked || (error ? "입력 확인" : "")].filter(Boolean).join(" · ");
         return <button key={n} type="button" data-kdn-bare aria-label={label} title={label}
-          data-planned={!!slot} data-error={!!error} data-blocked={!!blocked} data-sunday={holiday==="일요일"}
+          data-planned={!!slot} data-error={!!error} data-blocked={!!blocked} data-sunday={weekend}
           aria-pressed={index===current} aria-current={date===data.today?"date":undefined}
           disabled={!slot && (readOnly || !!blocked || (limit && !filling))}
           onClick={()=>slot ? onSelect(index) : onDate(date)}>
           <span>{day}</span>
           {slot ? <><b>{number}{slot.start && <em> {slot.start}</em>}</b><small data-blank={blank || undefined}>{blank ? "내용 없음" : slot.place}</small></> :
-            holiday && holiday!=="일요일" && <small>{holiday}</small>}
+            holiday && !weekend && <small>{holiday}</small>}
         </button>;
       })}
     </div>

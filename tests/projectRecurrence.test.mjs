@@ -94,5 +94,5 @@ test("잘못된 날짜·시간·주기나 깨진 설정으로 일정을 만들�
   }
   assert.ok(choose({},{year:2026}).error);
   assert.ok(choose({},{rules:{}},{...base,plan:[slot("2027-04-28")]}).error);
-  assert.deepEqual(dates(choose({weekday:6,count:1})),["2027-05-08"]);
+  assert.ok(choose({weekday:6,count:1}).error);
 });

@@ -74,7 +74,7 @@ const compact = value => String(value??"").replace(/\s+/g,"");
 // 이전 학사일정에는 행사명이 label 대신 title로 저장된 경우가 있다.
 const eventName = ev => compact(ev.label) || compact(ev.title);
 const closed = ev => /^(holiday|closed|off)$/i.test(compact(ev.kind)) ||
-  /휴교|휴업|공휴일|휴무일|대체휴일|재량휴일|노동절|근로자의날|개교기념일|연휴|설날|추석|성탄절|크리스마스|신정|어린이날|현충일|광복절|개천절|한글날|삼일절|제헌절|부처님오신날|석가탄신일/.test(compact(ev.kind)+" "+eventName(ev));
+  /휴교|휴업|휴일|휴무일|미등교|비등교|등교없음|등교하지않|재량휴일|노동절|근로자의날|개교기념일|연휴|설날|추석|성탄절|크리스마스|신정|어린이날|현충일|광복절|개천절|한글날|삼일절|제헌절|부처님오신날|석가탄신일/.test(compact(ev.kind)+" "+eventName(ev));
 // 학사일정에 시각까지 표시된 전 교직원 필수 행사는 별도 등록 없이 검사한다.
 const isMeeting = event => /교직원회의|전체교원회의|전학공|전문적학습공동체|대토론회/.test(eventName(event));
 function timedMeeting(event) {
@@ -91,9 +91,13 @@ const present = (p,slot) => {
 };
 // 한 명만 지정하면 그 사람에게, 둘을 모두 지정하면 해당 교사·학생 조합에만 적용한다.
 const applies = (b,p,attending) => (!b.teacherId || b.teacherId===p?.teacherId) && (!b.sid || attending.has(b.sid));
+// 하루 종일 학생이 다른 행사에 참여하는 날. 학사일정의 행사명으로 찾는다.
+const allDayEvent = ev => eventName(ev).match(/따라체험|어울림한마당|동아리발표회/)?.[0] || "";
 function closure(date,day,events,blocks,p,attending) {
-  const name = holiday.get(date) || (day===0 ? "일요일" : "");
+  const name = holiday.get(date) || (day===0 ? "일요일" : day===6 ? "토요일" : "");
   if (name) return {code:"holiday",message:name+"에는 활동할 수 없습니다."};
+  const event = events.map(allDayEvent).find(Boolean);
+  if (event) return {code:"event",message:event+" 날에는 활동할 수 없습니다."};
   if (events.some(closed)) return {code:"closed",message:"학사일정에 등록된 휴교·휴업일 또는 공휴일입니다."};
   if (blocks.some(b=>b.kind==="closed" && applies(b,p,attending)))
     return {code:"closed",message:"학교에서 지정한 활동 제한일입니다."};

@@ -2678,7 +2678,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
             onBack={sid => showResult("dashboard", sid)} rows={filteredRows} scoreOf={activeView === "combined" ? row => row.convertedScore : row => row.score}
             maxScore={activeView === "combined" ? 100 : (Number(selectedWritten?.maxScore) || 100)} written={sortedWritten} areas={canonicalAreas} combined={activeView === "combined"} total={completeActiveRows.length} cutoffs={gradeDistribution} onEdit={readOnlyWorkspace ? null : openStudentEditor} order={rowSort} />
           : (!newUi || (calcStep === 3 && !printingData)) && !chartView && !(newUi && activeView !== "minimum" && resultLook === "lookup") && <div className="tg-table-scroll" style={ui.tableScroll}>
-            {activeView === "combined" ? <CombinedTable splitRank={newUi} workspaceLayout={lightNew} rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable splitRank={newUi} rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
+            {activeView === "combined" ? <CombinedTable workspaceLayout={lightNew} rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} written={sortedWritten} areas={canonicalAreas} onEdit={readOnlyWorkspace?null:openStudentEditor} compact={dashSide && !sideFolded && !lightNew} /> : activeView === "minimum" ? <MinimumTable onName={nameControls} rows={filteredRows} settings={settings} minimumSettings={minimumSettings} onEdit={readOnlyWorkspace?null:openStudentEditor} /> : <WrittenTable rangeWarnings={rangeWarnings} onName={nameControls} onDetail={openDetail} rows={filteredRows} assessment={selectedWritten} comparison={newUi ? activeStats : null} onEdit={readOnlyWorkspace?null:openStudentEditor} />}
           </div>}
           </div>
           </div>{!lightNew && resultPanel}</div>
@@ -3297,7 +3297,7 @@ function RankCell({ row, split, written }) {
   </>;
   return <td className={tied ? "rank-cell is-tied" : "rank-cell"}>
     {written || !row.rank ? rank : <b>{rank}</b>}
-    {tied && <small className="kgr-tie" title={detail}>동석 {row.tieCount}</small>}
+    {tied && <small className="kgr-tie" title={detail} aria-label={detail}>({row.tieCount})</small>}
   </td>;
 }
 

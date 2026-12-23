@@ -10,7 +10,7 @@ function initialOptions(project,data,nextDate,last,lastDate){
   const first=project.year+"-03-02";
   const today=!data.preview && data.today>first && data.today<=lastDate ? data.today : first;
   const startDate=nextDate && nextDate<=lastDate ? nextDate : today;
-  return {startDate,weekday:new Date(startDate).getUTCDay() || 1,interval:1,
+  return {startDate,weekday:new Date(startDate).getUTCDay()%6 || 1,interval:1,
     count:Math.min(8,MAX_SESSIONS-project.plan.length),start:last?.start||USUAL_TIME.start,end:last?.end||USUAL_TIME.end,
     place:last?.place||"",content:""};
 }
@@ -29,7 +29,7 @@ export default function ProjectWeekly({project,data,nextDate,last,lastDate,onAdd
       const value=event.target.value;
       const patch={[key]:value};
       if(key==="weekday")setPickedDay(true);
-      if(key==="startDate" && value && !pickedDay)patch.weekday=new Date(value).getUTCDay() || 1;
+      if(key==="startDate" && value && !pickedDay)patch.weekday=new Date(value).getUTCDay()%6 || 1;
       setOptions(current=>({...current,...patch}));
     }};
   }
@@ -40,7 +40,7 @@ export default function ProjectWeekly({project,data,nextDate,last,lastDate,onAdd
         <option value="1">매주</option><option value="2">격주</option>
       </select></label>
       <label>요일<select {...control("weekday","반복 요일")}>
-        {weekdays.slice(1).map((day,i)=><option key={day} value={i+1}>{day}요일</option>)}
+        {weekdays.slice(1,6).map((day,i)=><option key={day} value={i+1}>{day}요일</option>)}
       </select></label>
       <label>추가 횟수<input type="number" {...control("count","반복 횟수")} min={1} max={MAX_SESSIONS-project.plan.length}/></label>
       <label>시작<input type="time" {...control("start","반복 시작 시각")}/></label>

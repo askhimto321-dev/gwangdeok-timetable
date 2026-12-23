@@ -52,8 +52,9 @@ test("2027학년도 공휴일·대체공휴일·일요일과 학사일정의 연
     assert.ok(blockedDate(date),date);
     assert.deepEqual(codes({plan:[slot("18:00","19:00",date)]}),["holiday"]);
   }
-  assert.equal(blockedDate("2027-03-06"),"");
-  for(const event of [{label:"재량 휴업일"},{kind:"임시 공휴일"},{kind:"휴교"},{kind:"closed"}]){
+  assert.equal(blockedDate("2027-03-06"),"토요일에는 활동할 수 없습니다.");
+  assert.equal(blockedDate("2027-03-08"),"");
+  for(const event of [{label:"재량 휴업일"},{label:"미등교일"},{kind:"임시 공휴일"},{kind:"휴교"},{kind:"closed"}]){
     const events=[{date:day,endDate:"2027-03-04",...event}];
     for(const date of [day,"2027-03-03","2027-03-04"]){
       assert.ok(blockedDate(date,events));
@@ -70,7 +71,15 @@ test("수업시간을 요일별로 바꾸고 방학 기간과 방학식을 구�
   assert.deepEqual(codes({plan},{events:[{date:day,label:"여름방학식"}]}),["class"]);
   assert.deepEqual(codes({plan},{events:[{date:day,endDate:"2027-03-11",label:"여름방학"}]}),[]);
   assert.deepEqual(codes({plan}),["class"]);
-  assert.deepEqual(codes({plan:[slot("10:00","11:00","2027-03-06")]}),[]);
+  assert.deepEqual(codes({plan:[slot("10:00","11:00","2027-03-06")]}),["holiday"]);
+});
+
+test("따라체험·어울림한마당·동아리발표회 날은 하루 종일 막는다",()=>{
+  for(const label of ["2학년 따라체험","어울림 한마당","동아리 발표회"]){
+    const events=[{date:day,label}];
+    assert.match(blockedDate(day,events),/날에는 활동할 수 없습니다\.$/);
+    assert.deepEqual(codes({plan:[slot("18:00","19:00",day)]},{events}),["event"]);
+  }
 });
 
 test("필참 회의·교과 보충·공동교육과정·타 평가·복무·수업 제한을 대상별로 대조한다",()=>{
