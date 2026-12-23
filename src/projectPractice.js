@@ -28,9 +28,12 @@ const examples = [
     purpose:"창문을 여는 방식에 따른 이산화탄소 농도 변화를 확인한다.",
     method:"측정 위치를 고정하고 한쪽 창과 맞은편 창을 함께 열었을 때의 분당 농도 변화량을 비교한다.",
     expected:"측정 조건을 통제하고 변화율을 근거로 환기 방법을 제안할 수 있다.",
-    dates:["04-07","04-14","04-21"],tasks:["센서 위치와 측정 간격 설정","환기 방식별 측정 자료 대조","변화율 그래프 발표 및 오차 검토"],
+    dates:["04-07","04-14","04-21"],hours:3,tasks:["센서 위치와 측정 간격 설정","환기 방식별 측정 자료 대조","변화율 그래프 발표 및 오차 검토"],
     result:"두 방식의 농도 변화를 한 좌표평면에 표시하고 시작 농도가 비슷한 구간을 골라 비교했다.",
-    reflection:"시작 농도가 서로 다른 두 실험으로 단정하기 어려워 반복 측정의 필요성을 기록했다."
+    reflections:[
+      "시작 농도가 다른 두 실험으로는 단정하기 어려워 반복 측정이 필요하다는 점을 배웠다.",
+      "측정 간격을 줄이자 변화가 빠른 구간이 보여 그래프의 모양을 다시 해석했다.",
+      "센서를 창가에 두면 값이 낮게 나온다는 걸 확인하고 위치를 고정하는 이유를 이해했다."]
   },
   {
     title:"지역 아동 수학 멘토링",type:"service",area:"이웃돕기활동",last:"approve",from:6,place:"지역 아동센터",
@@ -46,9 +49,12 @@ const examples = [
     purpose:"같은 색종이가 조명에 따라 달리 보이는 원인을 물리와 미술의 관점에서 설명한다.",
     method:"조명 색만 바꾸어 색표를 비교하고 반사되는 빛의 차이를 기록한다.",
     expected:"관찰 결과와 빛의 반사 원리를 연결하고 전시 조명의 영향을 설명할 수 있다.",
-    dates:["04-09","04-16"],tasks:["조명별 색표 비교 실험","반사 원리와 전시 조명 사례 발표"],
+    dates:["04-09","04-16"],hours:4,tasks:["조명별 색표 비교 실험","반사 원리와 전시 조명 사례 발표"],
     result:"세 가지 조명 아래에서 달라진 색표를 정리하고 전시 공간의 조명 선택안을 제시했다.",
-    reflection:"관찰한 색을 말로만 표현하기 어려워 명도와 채도 기준을 정한 뒤 기록을 다시 비교했다."
+    reflections:[
+      "관찰한 색을 말로만 표현하기 어려워 명도와 채도 기준을 정한 뒤 기록을 다시 비교했다.",
+      "같은 색종이도 조명에 따라 달라 보이는 까닭을 반사되는 빛으로 설명할 수 있었다.",
+      "전시 조명 사례를 찾아 실험 결과와 연결하면서 발표 순서를 새로 짰다."]
   }
 ];
 
@@ -58,7 +64,7 @@ export function makePracticeState({year,roster,teachers,events,rules}) {
   for(const [i,e] of examples.entries()){
     const members=roster.slice(e.from,e.from+3);
     if(i===5)members[1]=roster[6]; // 학생 보기에서 봉사시간이 있는 활동과 없는 활동을 함께 확인한다.
-    const plan=e.dates.map((date,k)=>({date:year+"-"+date,start:"16:30",end:"17:30",place:e.place,content:e.tasks[k],absent:[]}));
+    const plan=e.dates.map((date,k)=>({date:year+"-"+date,start:"16:30",end:(16+(e.hours||1))+":30",place:e.place,content:e.tasks[k],absent:[]}));
     const actual=plan.map((row,j)=>({...row,absent:j===1?[members[2].sid]:[]}));
     let p={...blankProject(year),title:e.title,type:e.type,teacherId:teacher.id,members,deputySid:members[1].sid};
     const steps=["apply",e.last==="savePlan"?"savePlan":"submitPlan","acceptPlan","submitReport","review","approve"];
@@ -68,7 +74,8 @@ export function makePracticeState({year,roster,teachers,events,rules}) {
       const date=index<3?"03-"+String(10+index):e.dates.at(-1);
       const now=year+"-"+date+"T09:0"+index+":00.000Z";
       const ctx={year,roster,teachers,events,actor,now,id:"practice-"+i};
-      const project={...p,planArea:e.area,reportArea:e.area,purpose:e.purpose,method:e.method,expected:e.expected,plan,actual,result:e.result,reflection:e.reflection};
+      const project={...p,planArea:e.area,reportArea:e.area,purpose:e.purpose,method:e.method,expected:e.expected,plan,actual,result:e.result,reflection:e.reflection||"",
+        reflections:Object.fromEntries(members.flatMap((m,j)=>e.reflections?.[j]?[[m.sid,e.reflections[j]]]:[]))};
       state=applyProjectAction(state,ctx,{op,project});
       p=state.projects[0];
       if(op===e.last)break;

@@ -9,7 +9,7 @@
 .vp .vp-cert>header.vp-head{border-bottom:1px solid var(--vp-line)}
 .vp .vp-cert>header.vp-head h2{font-size:19px}
 .vp .vp-cert>footer{border-top:1px solid var(--vp-line);background:var(--vp-bg)}
-.vp .vp-cert>footer span{margin-right:auto;flex:1 1 160px;font-weight:650;color:var(--vp-key)}
+.vp .vp-cert>footer span{margin-right:auto;flex:1 1 160px;font-weight:600;color:var(--vp-key)}
 .vp .vp-cert>footer [role=alert],.vp .vp-cert td [role=alert]{color:var(--vp-bad);font-size:13px}
 .vp .vp-cert fieldset{border:0;margin:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 18px}
 .vp .vp-cert .vpc-meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
@@ -20,7 +20,7 @@
 .vp .vp-cert .vpc-settings label{font-weight:700;display:grid;gap:4px;grid-template-rows:auto 1fr;min-width:0}
 .vp .vp-cert .vpc-content{grid-column:span 2}
 .vp .vp-cert .vpc-settings label textarea{field-sizing:content;min-height:4em;max-height:10em;overflow-wrap:anywhere;line-height:1.5}
-.vp .vp-cert .vpc-settings :is(input,select,textarea),.vp .vp-cert .vpc-time input{min-height:35px;font-size:14px;padding:5px 9px;font-weight:550}
+.vp .vp-cert .vpc-settings :is(input,select,textarea){min-height:35px;font-size:14px;padding:5px 9px;font-weight:500}
 .vp .vp-cert fieldset .vp-head{margin:0 0 8px}
 .vp .vp-cert h3 b{color:var(--vp-key)}
 .vp .vp-cert .vp-tablewrap{border:1px solid var(--vp-line);max-height:40dvh}
@@ -29,10 +29,6 @@
 .vp .vp-cert thead th{position:sticky;top:0;z-index:1;color:var(--vp-ink)}
 .vp .vp-cert thead th:last-child{background:var(--vp-tint);color:var(--vp-key)}
 .vp .vp-cert tbody th{background:var(--vp-paper);color:var(--vp-ink)}
-.vp .vp-cert .vpc-time,.vp .vp-cert .vpc-time label{display:flex;align-items:center;justify-content:center;gap:4px}
-.vp .vp-cert .vpc-time{gap:10px;white-space:nowrap;font-weight:600}
-.vp .vp-cert .vpc-time input{width:4.8em;font-variant-numeric:tabular-nums;text-align:center;font-weight:700;padding-inline:3px}
-.vp .vp-cert .vpc-time input[aria-invalid=true]{border-color:var(--vp-bad)}
 .vp .vp-cert .vp-note{margin-top:9px;font-size:13px}
 @media(max-width:640px){
   .vp .vp-cert .vpc-settings{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -43,7 +39,7 @@
   .vp .vp-cert>footer span:not(:empty){flex-basis:100%}
   .vp .vp-cert>footer span:empty{display:none}
 }
-.vp .vp-cert .vpc-time input,.vp .vp-cert input[type=date],.vp .vp-cert tbody td {
+.vp .vp-cert input[type=date],.vp .vp-cert tbody td {
   font-family:var(--kd-data-font,Pretendard,system-ui,sans-serif);
   font-variant-numeric:tabular-nums;
 }

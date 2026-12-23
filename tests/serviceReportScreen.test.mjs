@@ -9,7 +9,7 @@ const compiled=await build({
     import ProjectForms from "./src/ProjectForms.jsx";
     export function render(project,field="actual",readOnly=false){
       return renderToStaticMarkup(React.createElement(ProjectForms,{
-        data:{today:"2027-10-01"},project,field,readOnly,reportDownload:"한글 받기 · 확인서 받기",
+        data:{today:"2027-10-01"},project,field,readOnly,
       }));
     }`},
   loader:{".css":"empty"},bundle:true,platform:"browser",write:false,format:"esm",
@@ -23,9 +23,9 @@ const project={
   actual:[slot("2027-04-08"),slot("2027-04-01")],result:"실천한 일",reflection:"참여 소감",
 };
 
-test("프봉은 서식 3-2 순서대로 현재 학생 전원과 실제 활동 기간·총시간을 표시한다",()=>{
+test("프봉 보고서 입력은 서식 3-2 순서대로 현재 학생 전원과 실제 활동 기간·총시간을 표시한다",()=>{
   const html=render(project);
-  const fields=["서식 3-2","한글 받기","확인서 받기","프로젝트명","인적 사항","10101","예시가","10102","예시나",
+  const fields=["프로젝트명","인적 사항","10101","예시가","10102","예시나",
     "2027.04.01 ~ 2027.04.08","2일간 · 총 2시간 30분","활동 내용","활동 사진","실천 결과 및 느낀 점",
     "실천한 일","참여 학생 2명 모두","참여 소감","학생별 참여 내역"];
   let pos=-1;
@@ -46,7 +46,7 @@ test("중복일·미래 회차를 기간과 총시간에 더하지 않으며 빈
 test("열람용 보고서는 편집 버튼을 숨기며 계획서와 학주프에는 프봉 전용 동작을 표시하지 않는다",()=>{
   assert.doesNotMatch(render(project,"actual",true),/계획서 일정 불러오기|사진 추가|회차 추가|관찰 예시/);
   for(const html of [render(project,"plan"),render({...project,type:"research"})])
-    assert.doesNotMatch(html,/서식 3-2|한글 받기|확인서 받기/);
+    assert.doesNotMatch(html,/실천 결과 및 느낀 점|봉사시간/);
 });
 
 test("프봉 영역은 계획서와 보고서에서 따로 확인하며 학주프에는 노출하지 않는다",()=>{

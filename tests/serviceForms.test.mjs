@@ -58,13 +58,13 @@ test("검토용 확인서는 문구·파일명으로 구분하고 날인 칸은 
   }
 });
 
-test("프봉 제출 서식에서는 실제 기록만 날짜순으로 출력하고 교사용 메모를 제외한다",()=>{
+test("프봉 보고서는 원본처럼 시각 없이 날짜와 총 시간만, 실제 기록만 날짜순으로 출력하고 교사용 메모를 제외한다",()=>{
   const f=projectOutputDocument(p,"report");
-  assert.match(f.serviceForm.period,/4월 20일 ~ 2027년 5월 26일.*2.*총 2시간/);
-  assert.match(f.serviceForm.activities[0].date,/4월 20일/);
+  assert.match(f.serviceForm.period,/4월 20일 ~ 2027년 5월 26일 \( 2 \)일간, +총 \( 2 \)시간/);
+  assert.deepEqual(f.serviceForm.activities.map(a=>a.date),["2027년 4월 20일","2027년 5월 26일"]);
   assert.doesNotMatch(JSON.stringify(f),/교사용 메모/);
   assert.throws(()=>projectOutputDocument({...p,photoCount:1},"report"),/사진/);
-  assert.equal(projectOutputDocument({...p,type:"research"},"report").serviceForm,undefined);
+  assert.equal(projectOutputDocument({...p,type:"research"},"report").serviceForm.kind,"research-report");
   assert.equal(projectOutputDocument({...p,type:"research"},"plan").serviceForm,undefined);
 });
 
@@ -73,7 +73,7 @@ test("프봉 계획서는 학교 양식처럼 인적사항 10칸과 차시 10줄
   assert.equal(f.people.length,10);
   assert.equal(f.sessions.length,10);
   assert.deepEqual(f.people[0].slice(0,3),["1","10902","가상 학생 가"]);
-  assert.deepEqual(f.sessions[0],["1","4/20\n16:30~18:00","환경보호활동","도서 분류","광덕고등학교","도서관"]);
+  assert.deepEqual(f.sessions[0],["1","4/20","환경보호활동","도서 분류","광덕고","도서관"]);
   assert.deepEqual(f.sessions[9],["10","","","","",""]);
   assert.match(f.period,/2027년 4월 20일부터 2027년 4월 20일까지 \( 1 \)일간/);
   assert.deepEqual(f.goals.map(([name])=>name),["활동 목적","기대 효과"]);

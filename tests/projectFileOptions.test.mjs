@@ -15,11 +15,11 @@ test("학주프 확정 직후 같은 프로젝트의 보고서가 선택되고 �
   const {files,research,service}=setup();
   const result=files(research,"results");
   assert.equal(result.projectId,research.id);
-  assert.equal(result.item.title,"학주프 보고서 · 작성본");
-  assert.deepEqual(kinds(result),["plan","report"]);
+  assert.equal(result.item.title,"학주프 최종 보고서 · 작성본");
+  assert.deepEqual(kinds(result),["plan","attendance","report"]);
   assert.ok(result.options.every(d=>d.record===research));
   const changed=files(research,"results",{projectId:service.id});
-  assert.equal(changed.item.title,"프봉 확인서 · 작성본");
+  assert.equal(changed.item.title,"프봉 실시 확인서 · 작성본");
   assert.deepEqual(kinds(changed),["plan","report","certificate"]);
   assert.ok(changed.options.every(d=>d.record===service));
   assert.equal(files(service,"results",{projectId:research.id,choice:changed.item.id}).item,null);
@@ -46,7 +46,7 @@ test("문서 출력은 현재 프로젝트의 저장본으로 제한하며 빈 �
   assert.equal(files(planned,"actual",{choice:pending.options[0].id}).item.title,"프봉 계획서 · 작성본");
   const shown=files({...service,title:"저장하지 않은 편집"},"actual",{projectId:planned.id});
   assert.equal(shown.item.record,service);
-  assert.equal(shown.item.title,"프봉 보고서 · 작성본");
+  assert.equal(shown.item.title,"프봉 운영 보고서 · 작성본");
   assert.equal(files(service,"plan").item.kind,"plan");
   for(const blocked of [
     files(service,"plan",{dirty:true}),files({...service,revision:0},"actual"),
@@ -73,8 +73,9 @@ test("명단 등록 전에는 내용이 있는 신청 초안만 출력하며 철
 test("날짜가 겹치는 계획과 필수 항목이 빠진 보고서는 작성본에 포함되지 않는다",()=>{
   const {files,research}=setup();
   research.plan[1].date=research.plan[0].date;
-  assert.deepEqual(kinds(files(research,"plan")),["report"]);
+  assert.deepEqual(kinds(files(research,"plan")),["attendance","report"]);
   assert.equal(files(research,"plan").item,null);
   research.result="";
-  assert.deepEqual(kinds(files(research,"results")),[]);
+  assert.deepEqual(kinds(files(research,"results")),["attendance"]);
+  assert.equal(files(research,"results").item,null);
 });

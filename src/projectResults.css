@@ -21,7 +21,7 @@
 .vp .vpr>.vpr-bar .vpr-search{margin-right:auto;gap:8px 14px}
 .vp .vpr .vpr-tabs .vp-btn{background:transparent;border-color:transparent;padding:7px 11px;color:var(--vp-muted);font-size:15px}
 .vp .vpr .vpr-tabs .vp-btn[aria-pressed=true],.vp .vpr .vpr-tabs .vp-btn:hover{background:var(--vp-tint);color:var(--vp-key)}
-.vp .vpr .vpr-tabs .vp-btn b{font-weight:750}
+.vp .vpr .vpr-tabs .vp-btn b{font-weight:700}
 .vp .vpr .vpr-export{position:relative;margin-left:auto}
 .vp .vpr .vpr-export summary{list-style:none}
 .vp .vpr .vpr-export summary::-webkit-details-marker{display:none}
@@ -62,7 +62,7 @@
 .vp .vpr .vpr-summary > table > thead th:last-child {width:88px}
 .vp .vpr .vpr-summary[data-students=true] > table > thead th:nth-last-child(2) {width:18%}
 .vp .vpr :is(th,td) {text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-.vp .vpr .vpr-total {font-weight:760;color:var(--vp-key);background:var(--vp-tint)}
+.vp .vpr .vpr-total {font-weight:700;color:var(--vp-key);background:var(--vp-tint)}
 .vp .vpr .vpr-summary > table > tbody > tr[data-open=true] > td {background:var(--vp-tint)}
 .vp .vpr .vpr-detail {padding:16px;text-align:left;background:var(--vp-bg)}
 .vp .vpr .vpr-detail article {min-width:0}
@@ -108,17 +108,16 @@
 
 .vp .vpr-outcome {margin-top:16px;container:outcome / inline-size}
 .vp .vpr-outcome summary {font-weight:500;line-height:1.7}
-.vp .vpr-outcome summary span {font-size:17px;color:var(--vp-ink);font-weight:750;margin-right:10px;overflow-wrap:anywhere}
+.vp .vpr-outcome summary span {font-size:17px;color:var(--vp-ink);font-weight:700;margin-right:10px;overflow-wrap:anywhere}
 .vp .vpr-outcome summary b,.vp .vpr-outcome td b {color:var(--vp-key)}
 .vp .vpr-outcome .vp-tablewrap {max-height:275px;margin:8px 0;border-radius:0}
 .vp .vpr-outcome table {table-layout:fixed;font-size:14px}
-.vp .vpr-outcome table :is(th,td) {border-inline:0;padding:7px 8px;white-space:normal;overflow-wrap:anywhere}
+.vp .vpr-outcome table :is(th,td) {border:1px solid var(--vp-line);text-align:center;padding:7px 8px;white-space:normal;overflow-wrap:anywhere}
 .vp .vpr-outcome thead th {position:sticky;top:0}
-.vp .vpr-outcome tr :first-child:is(th) {width:26%;text-align:left}
+.vp .vpr-outcome tr :first-child:is(th) {width:26%}
 .vp .vpr-outcome tbody th {color:var(--vp-ink);background:var(--vp-paper)}
 .vp .vpr-outcome tbody th span {color:var(--vp-muted);font-weight:500;margin-right:6px}
 @media screen and (min-width:1024px) {
-  .vp .vpr-outcome .vp-tablewrap tr>th:first-child {text-align:left!important;padding-inline-start:16px}
   .vp .vpr-outcome tbody th span {display:inline-block;min-width:5ch;font-variant-numeric:tabular-nums}
 }
 .vp .vpr-outcome time {display:inline-block;margin:0 4px;color:var(--vp-warn)}

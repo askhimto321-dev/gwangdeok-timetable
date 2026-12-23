@@ -115,7 +115,7 @@ function section(xml,doc,format) {
   const text = (value,font=1,para=0) => value.split("\n").map(line=>
     paragraph(run("<hp:t>"+escXml(line)+"</hp:t>",font),para)).join("");
   if (doc.serviceForm) {
-    return prefix+serviceSection(doc,format,{layout,paragraph,run,text,picture,id:()=>nextId++})+"</hs:sec>";
+    return prefix+serviceSection(format,{layout,paragraph,run,picture,id:()=>nextId++})+"</hs:sec>";
   }
   // 행을 정해진 개수로 자르지 않고 한글에서 쪽마다 제목 줄을 반복하도록 한다.
   function table({headers,rows,widths}) {
@@ -171,7 +171,7 @@ export async function buildProjectHwpx(template,doc) {
   required(manifest.includes("<opf:metadata>") && manifest.includes("</opf:metadata>"));
   const images = (doc.photos||[]).map((photo,i)=>({name:`BinData/image${i+1}.jpg`,bytes:photoBytes(photo)}));
   const header = styles(decode("Contents/header.xml"));
-  const format = doc.serviceForm ? serviceStyles(header,doc.serviceForm.kind) : images.length ? photoStyles(header) : {xml:header};
+  const format = doc.serviceForm ? serviceStyles(header,doc) : images.length ? photoStyles(header) : {xml:header};
   if (images.length) {
     required(manifest.includes("</opf:manifest>"));
     const items = images.map(({name},i)=>`<opf:item id="image${i+1}" href="${name}" media-type="image/jpeg" isEmbeded="1"/>`);

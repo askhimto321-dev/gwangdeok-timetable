@@ -5,15 +5,15 @@
 .vp .vpf-week-fields,.vp .vpf-week-text{display:grid;gap:8px 12px}
 .vp .vpf-week-fields{grid-template-columns:minmax(150px,1.45fr) minmax(80px,.8fr) minmax(94px,.92fr) minmax(78px,.8fr) repeat(2,minmax(116px,1fr))}
 .vp .vpf-week-text{grid-template-columns: minmax(176px,1fr) 2fr}
-.vp .vpf-week label{display:grid;gap:4px;font-size:13px;font-weight:650;text-align:left}
-.vp .vpf .vpf-week :is(input,select){padding:6px 8px;min-height:37px;font-size:14px;font-weight:450;margin:0;min-width:0}
+.vp .vpf-week label{display:grid;gap:4px;font-size:13px;font-weight:600;text-align:left}
+.vp .vpf .vpf-week :is(input,select){padding:6px 8px;min-height:37px;font-size:14px;font-weight:500;margin:0;min-width:0}
 .vp .vpf .vpf-week input::-webkit-calendar-picker-indicator{margin:0;padding:1px}
 .vp .vpf-week-preview {display:grid;gap:5px;padding-top:9px;border-top:1px solid var(--vp-line);font-variant-numeric:tabular-nums}
 .vp .vpf-week-preview>div {display:grid;grid-template-columns:80px 1fr;gap:6px;word-break:keep-all}
 .vp .vpf-week-preview strong{color:var(--vp-key)}
 .vp .vpf-week-preview .vpf-skip, .vp .vpf-week-preview .vpf-skip strong{color:var(--vp-warn)}
 .vp .vpf-week-preview ul{margin:0;list-style:none;padding:0;max-height:118px;overflow:auto}
-.vp .vpf-week-preview b{font-weight:650;margin-right:5px}
+.vp .vpf-week-preview b{font-weight:600;margin-right:5px}
 .vp .vpf-week-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .vp .vpf-week-actions p{color:var(--vp-muted);font-size:13px}
 .vp .vpf-week-actions .vp-actions{margin-left:auto}

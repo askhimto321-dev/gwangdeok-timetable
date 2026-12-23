@@ -7,14 +7,31 @@ export const statusLabels={draft:"신청 초안",applied:"신청 완료",planSub
   reviewed:"최종 확인 대기",approved:"확정",planReturned:"계획 보완",reportReturned:"보고서 보완",withdrawn:"철회"};
 export const typeLabels={service:"프로젝트 봉사활동",research:"학생주도성프로젝트"};
 export const actionLabels={apply:"신청 등록",savePlan:"계획 임시 저장",submitPlan:"계획 제출",returnPlan:"계획 보완 요청",acceptPlan:"계획 승인",
-  saveReport:"보고서 임시 저장",submitReport:"보고서 제출",review:"검토 완료",returnReport:"보고서 보완 요청",approve:"결과 확정",withdraw:"신청 철회"};
+  saveReport:"보고서 임시 저장",submitReport:"보고서 제출",review:"검토 완료",returnReport:"보고서 보완 요청",approve:"결과 확정",withdraw:"신청 철회",
+  saveCredits:"봉사시간 저장",saveRecord:"생기부 문구 저장"};
 export const blankSlot=()=>({date:"",start:"16:30",end:"17:30",place:"",content:"",absent:[]});
 export const blankProject=year=>({year,id:"",type:"service",title:"",members:[],teacherId:"",teacherName:"",
   purpose:"",method:"",expected:"",plan:[],actual:[],result:"",reflection:"",observations:{},status:"applied",revision:0,history:[],note:""});
+// 학교 기준: 학주프는 10시간 중 7시간 이상 참여하면 이수.
+export const COMPLETE_MINUTES=420;
+const timeOf=rows=>(rows||[]).reduce((n,s)=>n+slotMinutes(s),0);
+// 인정 시간은 계획과 실제 참여 시간을 넘지 못한다. 보고서가 바뀌면 저장한 값도 새 한도에 맞춘다.
+export function creditLimit(p,sid) {
+  const attendance=timeOf(p.actual?.filter(s=>!s.absent?.includes(sid)));
+  const plan=timeOf(p.plan);
+  return plan ? Math.min(plan,attendance) : attendance;
+}
+export const savedCredit=(p,sid)=>Number.isInteger(p.credits?.[sid]) ? Math.min(p.credits[sid],creditLimit(p,sid)) : null;
+// 이수자가 아직 없으면(활동 진행 중) 참여 학생을 모두 보여 준다.
+export function reportMembers(p) {
+  const members=[...p.members || []].sort((a,b)=>a.sid.localeCompare(b.sid));
+  const complete=members.filter(m=>studentStats(p,m.sid).minutes>=COMPLETE_MINUTES);
+  return complete.length ? complete : members;
+}
 export function studentStats(p,sid) {
   const sessions=p.members.some(m=>m.sid===sid) ? p.actual.filter(a=>!a.absent?.includes(sid)) : [];
   const minutes=sessions.reduce((v,s)=>v+slotMinutes(s),0);
-  return {count:sessions.length,minutes,volunteerMinutes:p.type==="service" && p.status==="approved" ? minutes : 0};
+  return {count:sessions.length,minutes,volunteerMinutes:p.type==="service" && p.status==="approved" ? savedCredit(p,sid) ?? minutes : 0};
 }
 export const formatMinutes=n=>[n>=60?Math.floor(n/60)+"시간":"",n%60?n%60+"분":""].filter(Boolean).join(" ") || "0시간";
 const today=ctx=>ctx.today || new Date(Date.parse(ctx.now)+32400000).toISOString().slice(0,10);
@@ -35,11 +52,18 @@ const moves={
   acceptPlan:[["planSubmitted"],"planned"],returnPlan:[["planSubmitted","planned","reportSubmitted","reviewed","reportReturned"],"planReturned"],
   saveReport:[reports,"planned"],submitReport:[reports,"reportSubmitted"],
   review:[["reportSubmitted"],"reviewed"],returnReport:[["reportSubmitted","reviewed"],"reportReturned"],
-  approve:[["reviewed"],"approved"],withdraw:[["draft","applied","planSubmitted","planReturned","planned","reportReturned"],"withdrawn"],
+  approve:[["reviewed"],"approved"],
+  // 봉사시간과 생기부 문구는 보고서와 따로 저장하며 진행 상태를 바꾸지 않는다.
+  saveCredits:[["planned","reportReturned","reportSubmitted","reviewed","approved"],null],
+  saveRecord:[["planned","reportReturned","reportSubmitted","reviewed","approved"],null],
+  withdraw:[["draft","applied","planSubmitted","planReturned","planned","reportReturned"],"withdrawn"],
 };
 export function canAct(p,op,actor) {
   if (!actor || actor.student || !Object.hasOwn(moves,op) || !moves[op][0].includes(p.status)) return false;
   if (!p.id && op!=="apply") return false;
+  if (op==="saveCredits" && (p.type!=="service" || !p.actual?.length) || op==="saveRecord" && p.type!=="research") return false;
+  // 심의를 마친 봉사시간은 실적에 들어가므로 검토 담당자만 고친다.
+  if (op==="saveCredits" && p.status==="approved") return !!actor.reviewer;
   if (["review","acceptPlan","returnPlan","returnReport","approve"].includes(op)) return !!actor.reviewer;
   return !!(actor.reviewer || (actor.teacher && (!p.id || p.teacherId===actor.id)));
 }
@@ -83,7 +107,12 @@ export function projectIssues(p,field,ctx) {
   }
   const actual=field==="actual";
   if (!actual && (!p.purpose || !p.method || !p.expected)) errors.push("목적·운영 방법·기대 효과를 모두 입력하세요.");
-  if (actual && (!p.result || !p.reflection)) errors.push("활동 결과와 느낀 점을 모두 입력하세요.");
+  if (actual && p.type==="research") {
+    if (!p.result) errors.push("활동 결과를 입력하세요.");
+    // 예전 보고서는 느낀 점을 한 칸에 모아 적었다. 그 기록이 있으면 학생별 소감을 다시 요구하지 않는다.
+    const empty=p.reflection ? [] : reportMembers(p).filter(m=>!p.reflections?.[m.sid]?.trim());
+    if (empty.length) errors.push("소감 및 느낀 점을 입력하세요. 미작성 "+empty.length+"명");
+  } else if (actual && (!p.result || !p.reflection)) errors.push("활동 결과와 느낀 점을 모두 입력하세요.");
   for(const {index,message} of validateSlots(p,field,ctx)) errors.push((p[field].length?(index+1)+"회차 · ":"")+message);
   p[field].forEach((row,i)=>{
     if (!row.place?.trim() || !row.content?.trim()) errors.push((i+1)+"회차 · 장소와 활동 내용을 입력하세요.");
@@ -108,6 +137,10 @@ function slots(rows,actual) {
       absent:actual ? (r.absent||[]).map(s=>text(s,5)) : []};
   });
 }
+const byStudent=(p,values,read)=>Object.fromEntries(p.members.flatMap(({sid})=>{
+  const value=values && Object.hasOwn(values,sid) ? read(values[sid],sid) : "";
+  return value==="" ? [] : [[sid,value]];
+}));
 function setRules(state,ctx,body) {
   const {rules}=body;
   ensure(isProjectReviewer(state,ctx.actor),"검토 담당자만 설정할 수 있습니다.");
@@ -168,7 +201,8 @@ export function applyProjectAction(state,ctx,body) {
     }
     const deputySid=text(input.deputySid ?? (hadPrevious!==!!previousMembers.length ? "" : p.deputySid),5);
     // 학생이 바뀌어도 기존 보고서가 새 학번에 자동 연결되지 않도록 한다.
-    if(found && (p.actual.length || p.result || p.reflection || p.photoCount || Object.keys(p.observations).length))
+    if(found && (p.actual.length || p.result || p.reflection || p.photoCount ||
+        [p.observations,p.reflections,p.records,p.credits].some(v=>v && Object.keys(v).length)))
       ensure(p.type===input.type && p.teacherId===t.id && (p.deputySid||"")===deputySid && JSON.stringify(members)===JSON.stringify(p.members),"보고서 작성 후에는 참여자·유형·담당교사를 교체할 수 없습니다.");
     if(previousMembers.length) p.previousMembers=previousMembers;
     else delete p.previousMembers;
@@ -188,17 +222,29 @@ export function applyProjectAction(state,ctx,body) {
     const observations={};
     for (const {sid} of p.members) if (input.observations?.[sid]) observations[sid]=text(input.observations[sid],1500);
     Object.assign(p,{result:text(input.result,3000),reflection:text(input.reflection,3000),observations,actual:slots(input.actual,true)});
+    if (p.type==="research" && Object.hasOwn(input,"reflections"))
+      p.reflections=byStudent(p,input.reflections,v=>text(v,3000));
     // 이전 화면이 사진 없이 보고서를 보내도 저장된 첨부를 유지한다. []만 전체 제거다.
     if (Object.hasOwn(input,"photos")) {
       p.photos=normalizeProjectPhotos(input.photos);
       p.photoCount=p.photos.length;
     }
     field="actual";
+  } else if (op==="saveCredits"){
+    ensure(input.credits && typeof input.credits==="object","봉사시간을 입력하세요.");
+    p.credits=byStudent(p,input.credits,(n,sid)=>{
+      const limit=creditLimit(p,sid);
+      ensure(Number.isInteger(n) && n>=0 && n<=limit,sid+" 학생의 봉사시간은 최대 "+formatMinutes(limit)+"입니다.");
+      return n;
+    });
+  } else if (op==="saveRecord"){
+    ensure(input.records && typeof input.records==="object","생기부 문구를 확인하세요.");
+    p.records=byStudent(p,input.records,v=>text(v,1500));
   } else if (op==="acceptPlan") field="plan";
   else if (["review","approve"].includes(op)) field="actual";
   const note=text(body.note,600);
   if (["returnPlan","returnReport","withdraw"].includes(op)) ensure(note,"보완 또는 철회 사유를 입력하세요.");
-  else {
+  else if (moves[op][1]) {
     const issue=["savePlan","saveReport"].includes(op) ? applicationIssues(p,context,op==="savePlan")[0] : projectIssues(p,field,context)[0];
     ensure(!issue,issue);
     if (op==="savePlan" || op==="saveReport") {
@@ -208,7 +254,7 @@ export function applyProjectAction(state,ctx,body) {
     }
   }
   // 미리 작성한 초안은 명단 대조를 통과한 신청과 구분한다. 계획 저장만으로는 신청이 완료되지 않는다.
-  let status=["savePlan","saveReport"].includes(op) || (found && op==="apply") ? p.status : moves[op][1];
+  let status=["savePlan","saveReport"].includes(op) || (found && op==="apply") ? p.status : moves[op][1] ?? p.status;
   if (op==="apply") {
     if (!p.members.length) status="draft";
     else if (p.status==="draft") status="applied";

@@ -1,0 +1,29 @@
+/* 봉사시간 입력. 봉사시간 탭과 확인서 창이 함께 쓴다. */
+.vp .vhr{display:grid;gap:12px}
+.vp .vhr-saved{font-size:14px;color:var(--vp-muted)}
+.vp .vhr-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border:1px solid var(--vp-line);border-radius:8px;background:var(--vp-bg)}
+.vp .vhr-bulk strong{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700}
+.vp .vhr-bulk .vhr-apply:enabled{border-color:var(--vp-key);color:var(--vp-key)}
+.vp .vhr-bulk .vhr-apply:enabled:hover{background:var(--vp-tint)}
+.vp .vhr-bulk [role=status]{font-size:14px;color:var(--vp-muted)}
+.vp .vhr-time{display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.vp .vhr-time label{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:500}
+.vp .vhr-time input{width:64px;min-height:36px;margin:0;padding:5px 4px;border:1px solid var(--kd-field-line,var(--vp-line));border-radius:6px;background:var(--vp-paper);color:var(--vp-ink);font:inherit;font-size:15px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.vp .vhr-time input[aria-invalid=true]{border-color:var(--vp-bad)}
+.vp .vhr-time input:focus{outline:2px solid var(--vp-key);outline-offset:0;border-color:transparent}
+.vp .vhr-table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.vp .vhr-table :is(th,td){padding:7px 8px;border:1px solid var(--vp-line);text-align:center;vertical-align:middle;font-size:14px}
+.vp .vhr-table thead th{font-weight:600;background:var(--vp-bg)}
+.vp .vhr-table thead th:last-child{background:var(--vp-tint);color:var(--vp-key)}
+.vp .vhr-table td strong{display:block;margin-top:4px;font-size:13px;font-weight:600;color:var(--vp-bad)}
+.vp .vhr-table td small{display:block;margin-top:3px;font-size:13px;color:var(--vp-muted)}
+.vp .vhr-table tr[data-zero] :is(td,th):not(:last-child){color:var(--vp-muted)}
+@media(max-width:620px){
+  .vp .vhr-table :is(th,td):nth-child(4){display:none}
+  .vp .vhr-table col:nth-child(4){display:none}
+  .vp .vhr-table col{width:auto!important}
+  .vp .vhr-table col:last-child{width:46%!important}
+  .vp .vhr-table .vhr-time{gap:4px;flex-wrap:wrap}
+  .vp .vhr-time input{width:50px;min-height:40px;font-size:16px}
+}
+.vp .vp-editor .vp-empty.vp-empty{padding-block:36px}

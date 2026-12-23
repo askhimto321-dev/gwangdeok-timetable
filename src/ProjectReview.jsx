@@ -1,11 +1,12 @@
 import React,{useId,useState} from "react";
 import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight } from "lucide-react";
-import { actionLabels } from "./projectFlow.js";
+import { actionLabels, reportMembers } from "./projectFlow.js";
 import { projectMembers } from "./projectMembers.js";
 
 const when=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"});
 const sections={plan:["purpose","method","expected"],actual:["result","reflection"]};
 const labels={purpose:"활동 목적",method:"운영 방법",expected:"기대 효과",result:"활동 결과",reflection:"느낀 점"};
+const fieldsOf=(p,step)=>step==="actual" && p.type==="research" ? ["result"] : sections[step];
 
 export function ProjectHistory({records}){
   const [open,setOpen]=useState(false);
@@ -41,14 +42,19 @@ function taskFor(issue,p,step){
   const {row,messages}=issue;
   const text=messages[0];
   if(row){
+    const research=step==="actual" && p.type==="research";
+    // 학주프는 날짜·시간은 출석부 탭, 장소·내용은 최종 보고서 탭에서 고친다.
+    if(research && messages.every(s=>s==="장소와 활동 내용을 입력하세요."))
+      return {title:row+"회차",desc:"장소·활동 내용 확인",button:"내용 작성",selector:'[data-vp-detail="'+row+'"]'};
     const reason=messages.map(s=>s==="장소와 활동 내용을 입력하세요."?"장소·활동 내용 확인":s.replace(/\.$/,"")).join(" · ");
     return {title:row+"회차",desc:reason,button:"회차 수정",selector:'[data-vp-row="'+row+'"]'};
   }
-  if(text.startsWith("목적·") || text.startsWith("활동 결과와")){
-    const missing=sections[step].filter(k=>!p[k]?.trim());
-    return {title:step==="plan"?"계획서 개요":p.type==="service"?"실천 결과 및 느낀 점":"활동 후기",desc:missing.map(k=>labels[k]).join(" · ")+" 미작성",
+  if(text.startsWith("목적·") || text.startsWith("활동 결과")){
+    const missing=fieldsOf(p,step).filter(k=>!p[k]?.trim());
+    return {title:step==="plan"?"계획서 개요":p.type==="service"?"실천 결과 및 느낀 점":"활동 결과",desc:missing.map(k=>labels[k]).join(" · ")+" 미작성",
       button:"작성하기",selector:'[data-vp-field="'+missing[0]+'"]'};
   }
+  if(text.startsWith("소감 및"))return {title:"소감 및 느낀 점",desc:text.split(". ")[1],button:"작성하기",selector:"[data-vp-thoughts]"};
   if(text.startsWith("활동 일정을")) return {title:"활동 일정",desc:"등록한 회차 없음",button:step==="plan"?"일정 입력":"활동 입력",selector:"[data-vp-sessions]"};
   const school=text.startsWith("신청 화면에서 2027") || text.startsWith("신청 탭에서 참여");
   if(school)return {title:"참여 학생",desc:p.previousMembers?.length?"2027학번 확인 필요":"2027 명단 등록 필요",
@@ -64,10 +70,12 @@ function taskFor(issue,p,step){
 export function focusTask(root,selector){
   // 점검 항목의 입력란이 다른 단계에 있으면 먼저 해당 단계를 연다.
   const row=selector.startsWith("[data-vp-row=");
-  const stage=row || selector==="[data-vp-sessions]" ? "schedule" :
-    selector.startsWith("[data-vp-field=") ? "overview" : null;
-  const steps=stage && root?.closest(".vp");
-  const tab=steps?.querySelector("[data-vp-stage][aria-current]") && steps.querySelector('[data-vp-stage="'+stage+'"]:not([aria-current])');
+  const parts=row || selector==="[data-vp-sessions]" ? ["schedule","attendance","report"] :
+    /^\[data-vp-(field|detail|thoughts|photos)/.test(selector) ? ["overview","final","report"] : [];
+  const steps=root?.closest(".vp");
+  const here=steps?.querySelector("[data-vp-stage][aria-current]");
+  const wanted=here && parts.map(part=>steps.querySelector('[data-vp-key="'+here.dataset.vpKey+'"][data-vp-stage="'+part+'"]')).find(Boolean);
+  const tab=wanted && wanted!==here && wanted;
   const grid=row && root?.querySelector('[data-vp-grid][aria-pressed="false"]');
   if(tab || grid){
     if(tab)tab.click();
@@ -100,12 +108,16 @@ export function ProjectProgress({project:p,step,busy,groups}){
     ["프로젝트명",p.title?.trim(),".vp-basic input"],
     ["담당교사",p.teacherId,".vp-basic select"],
     [p.previousMembers?.length?"2026 명단":"참여 학생",members.length,'[data-vp-guide="members"]',members.length+"명"],
-  ]:sections[step].map(key=>[labels[key],p[key]?.trim(),'[data-vp-field="'+key+'"]']);
+  ]:fieldsOf(p,step).map(key=>[labels[key],p[key]?.trim(),'[data-vp-field="'+key+'"]']);
   if(!apply){
     const slots=p[step];
     const filled=slots.length-groups.filter(issue=>issue.row).length;
     rows.push([report?"실제 활동":"활동 계획",slots.length>0 && filled===slots.length,
       "[data-vp-sessions]",slots.length?filled+" / "+slots.length+"회":"미등록"]);
+    if(report && p.type==="research"){
+      const people=reportMembers(p),done=p.reflection ? people.length : people.filter(m=>p.reflections?.[m.sid]?.trim()).length;
+      rows.push(["소감 및 느낀 점",people.length>0 && done===people.length,"[data-vp-thoughts]",done+" / "+people.length+"명"]);
+    }
   }
   const count=rows.filter(([,done])=>done).length;
   return <div className="vp-progress">

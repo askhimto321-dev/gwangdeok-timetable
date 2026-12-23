@@ -1,45 +1,36 @@
 import React from "react";
-import { Check, ClipboardCheck } from "lucide-react";
+import { Check, ClipboardCheck, FileText } from "lucide-react";
 import LoadState from "./LoadState.jsx";
 import { WORK_YEAR } from "./schoolYear.js";
-import { validateSlots } from "./projectRules.js";
+import { forms, projectStages, stageDone, stageGroups } from "./projectStages.js";
 import "./projectTools.css";
+import "./projectSteps.css";
 
-const steps=[
-  ["apply","프로젝트 신청","신청","담당교사 · 학생 명단"],
-  ["plan","계획서 입력","계획서","활동 계획 · 반복 일정"],
-  ["actual","보고서 입력","보고서","출결 · 후기 · 사진"],
-  ["results","결과 확인","결과","학생 실적 · 교사 현황"],
-];
-// 프봉 계획서는 세 화면으로 나눠 쓴다. 큰 단계와 작은 단계를 두 줄로 겹치지 않고 한 줄에 순서대로 놓는다.
-const planStages=[
-  ["overview","개요 작성","개요","활동 목적 · 운영 방법 · 기대 효과"],
-  ["schedule","회차별 활동","회차","날짜 · 시간 · 장소 · 활동 내용"],
-  ["proof","확인·제출","확인","학교 양식 미리보기 · 계획 제출"],
-];
-export function ProjectSteps({project,step,go,waiting,busy,stage,data}) {
-  const {id,status}=project;
-  const done=id && status!=="withdrawn" ? [
-    status!=="draft",
-    ["planned","reportSubmitted","reviewed","approved","reportReturned"].includes(status),
-    ["reportSubmitted","reviewed","approved"].includes(status),
-    status==="approved",
-  ] : [];
-  const items=steps.flatMap(([key,label,short,hint],i)=>key==="plan" && stage ? planStages.map(([part,...text])=>({
-    key,part,text,on:step===key && stage===part,
-    done:done[1] || !!id && status!=="withdrawn" && (part==="overview" ? [project.purpose,project.method,project.expected].every(v=>v?.trim()) :
-      part==="schedule" && project.plan?.length>0 && !validateSlots(project,"plan",data).length),
-  })) : [{key,text:[label,short,hint],on:step===key,done:!!done[i]}]);
-  return <nav className="vp-steps" data-split={!!stage} aria-label="프로젝트 업무 단계">
-    {items.map(({key,part,text:[label,short,hint],on,done:finished},i)=><button type="button" data-kdn-bare key={part||key}
-      data-vp-guide={part && part!=="overview"?undefined:key} data-vp-stage={part} data-complete={finished} title={hint}
-      aria-label={label+(key==="results" && waiting>0?" 대기 "+waiting+"건":"")+(finished?" 완료":"")}
-      aria-current={on?"step":undefined} disabled={busy} onClick={()=>{if(!on)go(key,part);}}>
-      <span className="vp-index">{finished && !on?<Check size={16} strokeWidth={2.8} aria-hidden="true"/>:i+1}</span>
-      <span className="vp-caption"><b>{label}</b><b className="vp-short">{short}</b>
-        {key==="results" && waiting>0 && <small><span>대기 </span>{waiting}</small>}
-      </span>
-    </button>)}
+// 같은 양식을 채우는 탭을 한 묶음으로 두고, 묶음 위에 양식 이름을 적는다.
+export function ProjectSteps({project,step,go,waiting,busy,stage,split=false,data}) {
+  const stages=projectStages(project.type,split);
+  const kinds=forms[project.type] || {};
+  let n=0;
+  return <nav className="vp-steps" data-forms={!!project.type} aria-label="프로젝트 업무 단계">
+    {stageGroups(stages).map(({form,stages:items},g)=><div className="vp-step-group" key={g} role="group" data-form={form}
+      aria-label={kinds[form]?.title}>
+      {kinds[form] && <span className="vp-form-name" title={kinds[form].title}><FileText size={14} aria-hidden="true"/>{kinds[form].name}</span>}
+      <div>{items.map(item=>{
+        const {key,part,label,short,hint}=item,finished=stageDone(project,item,data);
+        const on=step===key && (!part || part===stage);
+        n++;
+        return <button type="button" data-kdn-bare key={part||key}
+          data-vp-guide={!part || ["overview","report","attendance"].includes(part) ? key : undefined} data-vp-key={key} data-vp-stage={part}
+          data-complete={finished} title={hint}
+          aria-label={label+(key==="results" && waiting>0?" 대기 "+waiting+"건":"")+(finished?" 완료":"")}
+          aria-current={on?"step":undefined} disabled={busy} onClick={()=>{if(!on)go(key,part);}}>
+          <span className="vp-index">{finished && !on?<Check size={14} strokeWidth={3} aria-hidden="true"/>:n}</span>
+          <span className="vp-caption"><b>{label}</b><b className="vp-short">{short}</b>
+            {key==="results" && waiting>0 && <small><span>대기 </span>{waiting}</small>}
+          </span>
+        </button>;
+      })}</div>
+    </div>)}
   </nav>;
 }
 

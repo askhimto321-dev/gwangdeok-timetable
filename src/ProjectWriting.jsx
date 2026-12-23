@@ -10,10 +10,8 @@ export const planFields = [
   ["method", "운영 방법"],
   ["expected", "기대 효과"],
 ];
-const reportFields = [
-  ["result", "활동 결과"],
-  ["reflection", "느낀 점"],
-];
+// 학주프 최종 보고서의 소감은 학생별로 따로 적는다.
+const reportFields = [["result", "활동 결과"]];
 const serviceFields = [
   ["result", "실천 결과"],
   ["reflection", "실천 후 느낀 점"],
@@ -69,7 +67,7 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
   const fields = serviceReport ? serviceFields : report ? reportFields : planFields;
   return <section hidden={hidden} className={"vp-card vpw "+project.type}>
     <div className="vp-head">
-      <h3><NotebookPen size={18}/>{serviceReport ? "실천 결과 및 느낀 점" : report ? "활동 후기" : "계획서 개요"}</h3>
+      <h3><NotebookPen size={18}/>{serviceReport ? "실천 결과 및 느낀 점" : report ? "활동 결과" : "계획서 개요"}</h3>
       {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
         toggle={()=>setExpanded(!open)}>{open ? "예시 접기" : "작성 예시"}</ExampleButton>}
     </div>
@@ -134,7 +132,6 @@ function Participation({project, accepted, readOnly, update, duration}) {
         })}</tbody>
       </table>
     </div>
-    <p className="vp-note">{type==="service" ? "봉사시간은 심의 승인 후 반영됩니다." : "학주프는 봉사시간에 포함되지 않습니다."}</p>
   </section>;
 }
 
@@ -159,6 +156,6 @@ export function ReportOverview(props) {
           onChange={photos=>update({photos,photoCount:photos.length})} onBusy={photoState.onBusy}/>}
     </section>}
     {service && <Overview {...props} report/>}
-    <Participation {...props}/>
+    {service && <Participation {...props}/>}
   </>;
 }

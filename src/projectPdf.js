@@ -1,10 +1,11 @@
 // 프로젝트 표를 A4로 조판한다. 입력 내용이나 글꼴을 외부 서비스로 보내지 않는다.
 // PDF 연산자는 ASCII만 쓰고, 문서 글자는 글꼴의 문자 코드로만 참조한다.
 import { drawServicePdf } from "./servicePdf.js";
+import { fontStack } from "./formSheet.js";
 import { photoPages } from "./projectPhotoPages.js";
 const pageWidth=595.28, pageHeight=841.89, margin=45, bottom=785;
 const width=pageWidth-2*margin;
-const ink=".08 .17 .2", green=".07 .31 .27", rule=".57 .68 .66";
+const ink=".08 .17 .2", gray=".3 .3 .3", green=".07 .31 .27", rule=".57 .68 .66";
 const num=n=>Number(n.toFixed(3));
 const hex=(n,length=2)=>n.toString(16).padStart(length,"0");
 const ref=id=>id+" 0 R";
@@ -47,15 +48,20 @@ function fontBook(canvas) {
   canvas.width=144; canvas.height=120;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   if(!ctx) throw new Error("PDF용 글꼴을 준비하지 못했습니다. 인쇄 버튼에서 PDF로 저장해 주세요.");
-  const fonts=[], styles=[new Map(),new Map()];
-  function glyph(char,bold) {
-    const cache=styles[bold?1:0];
+  const fonts=[], styles=new Map();
+  const plain={face:"malgun",bold:false}, strong={face:"malgun",bold:true};
+  let total=0;
+  function glyph(char,font) {
+    const {face,bold,italic}=font===true?strong:font||plain;
+    const key=face+(bold?"b":"")+(italic?"i":"");
+    if(!styles.has(key)) styles.set(key,new Map());
+    const cache=styles.get(key);
     if(cache.has(char)) return cache.get(char);
-    ctx.font=(bold?"bold ":"")+"96px 'Malgun Gothic','Apple SD Gothic Neo','Noto Sans CJK KR',sans-serif";
+    ctx.font=(italic?"italic ":"")+(bold?"bold ":"")+"96px "+fontStack(face);
     const w=Math.round(ctx.measureText(char).width*1000/96);
-    const entry={char,w,font:Math.floor((styles[0].size+styles[1].size)/255)};
-    const font=fonts[entry.font]??=[];
-    entry.code=hex(font.push(entry));
+    const entry={char,w,font:Math.floor(total++/255)};
+    const set=fonts[entry.font]??=[];
+    entry.code=hex(set.push(entry));
     cache.set(char,entry);
     if(char===" ") entry.proc=w+" 0 d0";
     else {
@@ -71,7 +77,7 @@ function fontBook(canvas) {
     }
     return entry;
   }
-  const shape=(line,bold=false)=>Array.from(line,c=>glyph(c,bold));
+  const shape=(line,font=false)=>Array.from(line,c=>glyph(c,font));
   function write(add) {
     return fonts.map((font,i)=>{
       const names=font.map(g=>"/g"+g.code);
@@ -121,11 +127,11 @@ function wrap(text,size,max,book,bold=false) {
 
 export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
   const book=fontBook(canvas), pages=[];
-  let page,y;
+  let page,y,high=pageHeight;
   function text(line,x,baseline,size=10,align=0,color=ink) {
     if(!line.length) return;
     x-=align*line.reduce((s,g)=>s+g.w*size/1000,0);
-    page.push(`${color} rg BT ${num(x)} ${num(pageHeight-baseline)} Td`);
+    page.push(`${color} rg BT ${num(x)} ${num(high-baseline)} Td`);
     let font=-1, codes="";
     for(const g of line) {
       if(font!==g.font) {
@@ -139,23 +145,53 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
     page.push("<"+codes+"> Tj ET");
   }
   if(doc.serviceForm) {
-    drawServicePdf(doc.serviceForm,doc.photos,{
-      width,margin,bottom,
-      start(photos) {
+    const flip=v=>num(high-v);
+    drawServicePdf(doc,{
+      start(photos,w,h) {
         page=[];
-        pages.push({commands:page,photos});
+        high=h;
+        pages.push({commands:page,photos,w,h});
       },
-      shape:book.shape,
-      wrap:(value,size,limit,bold)=>wrap(value,size,limit,book,bold),
-      text,
-      rect(x,y,w,h,stroke,fill,weight=.55) {
-        const box=`${num(x)} ${num(pageHeight-y-h)} ${num(w)} ${num(h)} re`;
-        if(fill) page.push(fill+" rg "+box+" f");
-        page.push(stroke+" RG "+weight+" w "+box+" S");
+      shape:(value,font)=>book.shape(value,font).map(g=>({...g,size:font.size/100,gap:font.gap*font.size/10000})),
+      wrapRuns(runs,max,indent=0) {
+        const lines=[];
+        let line=[],used=indent;
+        for(const g of runs.flatMap(r=>this.shape(r.text,r.font))) {
+          const w=g.w*g.size/1000+g.gap;
+          if(used+w>max+.01 && line.length) {
+            // 숫자나 영문 중간에서는 되도록 끊지 않는다.
+            const gap=line.findLastIndex(v=>v.char===" ");
+            const word=/[0-9A-Za-z:~.]/.test(g.char) && /[0-9A-Za-z:~.]/.test(line.at(-1).char);
+            const split=word && gap>=line.length*.5 ? gap+1 : line.length;
+            lines.push(line.slice(0,split));
+            line=line.slice(split);
+            used=line.reduce((v,c)=>v+c.w*c.size/1000+c.gap,0);
+            if(g.char===" ") continue;
+          }
+          line.push(g);
+          used+=w;
+        }
+        return [...lines,line];
       },
-      photo(i,x,y,w,h) {
-        page.push(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(pageHeight-y-h)} cm /Photo${i} Do Q`);
+      line(glyphs,x,baseline,align=0) {
+        if(!glyphs.length) return;
+        x-=align*glyphs.reduce((v,g)=>v+g.w*g.size/1000+g.gap,0);
+        const parts=[`0 0 0 rg BT ${num(x)} ${flip(baseline)} Td`];
+        let state="",codes="";
+        for(const g of glyphs) {
+          const next=`/F${g.font} ${num(g.size)} Tf ${num(g.gap)} Tc`;
+          if(next!==state) {
+            if(codes) parts.push("<"+codes+"> Tj");
+            parts.push(state=next);
+            codes="";
+          }
+          codes+=g.code;
+        }
+        page.push(parts.join(" ")+" <"+codes+"> Tj 0 Tc ET");
       },
+      fill:(x,y,w,h,color)=>page.push(`${color} rg ${num(x)} ${flip(y+h)} ${num(w)} ${num(h)} re f`),
+      rule:(x1,y1,x2,y2,{color,width,dash})=>page.push(`${color} RG ${width} w ${dash?"[1 1.5]":"[]"} 0 d 2 J ${num(x1)} ${flip(y1)} m ${num(x2)} ${flip(y2)} l S`),
+      photo:(i,x,y,w,h)=>page.push(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${flip(y+h)} cm /Photo${i} Do Q`),
     });
     return finish();
   }
@@ -300,9 +336,10 @@ export function buildProjectPdf(doc,canvas=document.createElement("canvas")) {
   return finish();
 
   function finish() {
-    pages.forEach(({commands},i)=>{
+    pages.forEach(({commands,w=pageWidth,h=pageHeight},i)=>{
       page=commands;
-      if(!doc.serviceForm || pages.length>1) text(book.shape((i+1)+" / "+pages.length),pageWidth/2,812,8.5,.5,green);
+      high=h;
+      if(!doc.serviceForm || pages.length>1) text(book.shape((i+1)+" / "+pages.length),w/2,h-30,8.5,.5,doc.serviceForm?gray:green);
     });
     return assemblePdf(book,pages);
   }
@@ -312,11 +349,11 @@ function assemblePdf(book,pages) {
   const objects=["<< /Type /Catalog /Pages 2 0 R >>",""];
   const add=object=>objects.push(object);
   const fonts=ref(add(`<< ${book.write(add)} >>`));
-  const ids=pages.map(({commands,photos})=>{
+  const ids=pages.map(({commands,photos,w=pageWidth,h=pageHeight})=>{
     const images=photos.map((photo,i)=>"/Photo"+i+" "+ref(add(jpegObject(photo)))).join(" ");
     const contents=add(stream(commands.join("\n")));
-    return ref(add(`<< /Type /Page /Parent 2 0 R /Contents ${ref(contents)} /Resources << /Font ${fonts} /XObject << ${images} >> >> >>`));
+    return ref(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${ref(contents)} /Resources << /Font ${fonts} /XObject << ${images} >> >> >>`));
   });
-  objects[1]=`<< /Type /Pages /Kids [${ids.join(" ")}] /Count ${pages.length} /MediaBox [0 0 ${pageWidth} ${pageHeight}] >>`;
+  objects[1]=`<< /Type /Pages /Kids [${ids.join(" ")}] /Count ${pages.length} >>`;
   return pdfFile(objects);
 }

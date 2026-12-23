@@ -46,7 +46,7 @@ test("프봉 운영 보고서 PDF에 학생, 실적 순서, 사진 세 칸과 �
   assert.equal(result.length,1);
   const {text,images}=result[0];
   assert.match(text,/서식3-2.*학생주도프로젝트봉사활동운영보고서.*도서관길잡이.*20101학생가.*21011학생나/);
-  assert.match(text,/총2시간30분.*학교본관.*지도작성.*학교도서관.*이용안내문배포.*조사.*지도완성.*전시/);
+  assert.match(text,/총\(2시간30분\).*학교본관.*지도작성.*학교도서관.*이용안내문배포.*조사.*지도완성.*전시/);
   assert.match(text,/실천결과.*길찾는시간을줄임.*실천후느낀점.*다른사람의입장을생각함/);
   assert.doesNotMatch(text,/출력제외기록|불참학번/);
   assert.deepEqual(images,[[8,6],[6,8],[8,4]]);
@@ -99,7 +99,8 @@ test("여덟 줄의 활동 내용을 입력해도 두 단의 인정 시간과 �
   const {text,lines}=result[0];
   assert.equal(lines.filter(line=>line.includes("도서관안내문배포")).length,8);
   assert.ok(lines.includes("순서학년반번호성명인정시간".repeat(2)));
-  assert.ok(lines.some(line=>line.includes("학생가2시간30분")));
+  assert.ok(lines.some(line=>line.includes("2시간30분")));
+  assert.match(text,/학생가2시간30분/);
   assert.equal(text.match(/이하여백/g)?.length,1);
   assert.match(text,/학생나1시간30분.*이하여백.*직인/);
 });
@@ -112,7 +113,7 @@ test("보고서 8회차 일지와 사진, 소감은 한 장에 배치하고 참�
   assert.equal(result.length,1);
   const {text,lines,images}=result[0];
   for(const m of members) assert.ok(lines.some(line=>line.includes(m.sid+m.name)));
-  assert.equal(text.match(/내용이용안내문배포/g)?.length,8);
+  assert.equal(text.match(/장소:학교도서관-이용안내문배포/g)?.length,8);
   assert.equal(images.length,3);
   assert.match(text,/완료.*실천후느낀점/);
 });

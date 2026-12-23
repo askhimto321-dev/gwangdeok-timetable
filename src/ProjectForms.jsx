@@ -9,6 +9,10 @@ import { isNewUi } from "./uiMode.js";
 import "./projectForms.css";
 import { AddSessions, PlanCalendar, ScheduleMode, SessionPicker } from "./ProjectPlanFlow.jsx";
 import ProjectPlanProof from "./ProjectPlanProof.jsx";
+import ProjectHours from "./ProjectHours.jsx";
+import ProjectRecords from "./ProjectRecords.jsx";
+import { AttendanceSheet, ReportSessions, StudentThoughts } from "./ProjectResearch.jsx";
+import "./projectResearch.css";
 
 const duration = m => m < 60 ? m+"분" : Math.floor(m/60)+"시간"+(m%60 ? " "+m%60+"분" : "");
 const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
@@ -26,14 +30,10 @@ const differences = (slot, plan) => {
 };
 
 // 보고서 인적 사항은 새 학년도 명단만 쓴다. 활동 기간과 시간은 검사를 통과한 실제 회차로 계산한다.
-function ServiceReportHeader({project,dates,total,reportDownload}) {
+function ServiceReportHeader({project,dates,total}) {
   const days = [...new Set(dates)];
   const members = project.members || [];
   return <section className="vpf-report" aria-label="보고서 기본 정보">
-    <div className="vp-head">
-      <h3><span className="vp-badge">서식 3-2</span>학생주도 프로젝트 봉사활동 운영 보고서</h3>
-      {reportDownload && <div className="vp-actions" data-vp-guide="output">{reportDownload}</div>}
-    </div>
     <dl className="vpf-facts">
       <div><dt>프로젝트명</dt><dd>{project.title}</dd></div>
       <div><dt>인적 사항 <b>{members.length}명</b></dt>
@@ -47,7 +47,16 @@ function ServiceReportHeader({project,dates,total,reportDownload}) {
   </section>;
 }
 
-export default function ProjectForms({data,project,field,onChange,readOnly=false,photoState,showSettings,reportDownload,autoFilled=false,planStage:stage}) {
+// 봉사시간과 생기부 문구는 회차 입력과 따로 저장하므로 화면도 나눈다.
+export default function ProjectForms({onReport,...props}) {
+  const {project,onChange,readOnly,stage}=props;
+  const update=patch=>{if(!readOnly)onChange({...project,...patch});};
+  if (stage==="hours") return <div className="vp-stack vpf"><ProjectHours {...{project,readOnly,update,onReport}}/></div>;
+  if (stage==="records") return <div className="vp-stack vpf"><ProjectRecords {...{project,readOnly,update}}/></div>;
+  return <SessionForms {...props}/>;
+}
+
+function SessionForms({data,project,field,onChange,readOnly=false,photoState,showSettings,autoFilled=false,stage}) {
   const [attendance,setAttendance] = useState(null);
   const [copied,setCopied] = useState(null);
   const list = useRef(null);
@@ -198,14 +207,14 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
     aria-expanded={showRules} aria-controls={uid+"-checks"} onClick={()=>setShowRules(!showRules)}>
     <CalendarCheck size={16}/>{data.events?.length?"점검 기준":"학사일정 미등록"}<ChevronDown size={14}/></button>;
 
-  return <div className="vp-stack vpf" data-plan-flow={guided || undefined} data-report={report} data-readonly={readOnly} data-service-report={serviceReport}>
+  return <div className="vp-stack vpf" data-plan-flow={guided || undefined} data-report={report} data-readonly={readOnly} data-service-report={serviceReport} data-part={report && research ? stage : undefined}>
 
     {!report && <PlanOverview {...{project,readOnly,update,guided}} hidden={guided && stage!=="overview"}/>}
-    {serviceReport && <ServiceReportHeader {...{project,dates,total,reportDownload}}/>}
-    <section className="vp-card" data-vp-sessions hidden={guided && stage!=="schedule"}>
+    {serviceReport && <ServiceReportHeader {...{project,dates,total}}/>}
+    <section className="vp-card" data-vp-sessions hidden={guided && stage!=="schedule" || report && research && stage!=="attendance"}>
       <div className="vp-head">
         <div className="vpf-caption">
-          <h3><CalendarDays size={18}/>{serviceReport ? "활동 내용" : report ? "실제 활동 내역" : "회차별 활동 계획"}</h3>
+          <h3><CalendarDays size={18}/>{serviceReport ? "활동 내용" : report ? "활동 날짜와 시간" : "회차별 활동 계획"}</h3>
           <strong aria-live="polite">{serviceReport ? slots.length+"회" : accepted.length+"회 · "+duration(total)}</strong>
           {!research && <label className="vpf-area">봉사 영역
             {readOnly ? <strong>{project[areaKey] || "미선택"}</strong> :
@@ -342,6 +351,9 @@ export default function ProjectForms({data,project,field,onChange,readOnly=false
       {missing.length>0 && <p className="vp-note vpf-missing">계획에만 있는 날짜 · {missing.map(p=>short(p.date)).join(", ")}</p>}
     </section>
     {guided && stage==="proof" && <ProjectPlanProof {...{project,data,readOnly,update}}/>}
-    {report && <ReportOverview {...{project,accepted,readOnly,update,duration,photoState}}/>}
+    {report && research && stage==="attendance" && <AttendanceSheet {...{project,readOnly,update}}/>}
+    {report && research && stage==="final" && <ReportSessions {...{project,readOnly,update}}/>}
+    {report && (!research || stage==="final") && <ReportOverview {...{project,accepted,readOnly,update,duration,photoState}}/>}
+    {report && research && stage==="final" && <StudentThoughts {...{project,readOnly,update}}/>}
   </div>;
 }

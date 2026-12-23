@@ -4,37 +4,39 @@
   display:flex;align-items:center;flex-wrap:wrap;gap:6px;
 }
 .vp-office .vp-band .vpd-buttons .vp-files {display:contents}
-.vp-office .vp-band .vpd-buttons .vp-btn {color:var(--vp-ink);font-weight:650}
-.vp-office .vp-band .vpd-buttons .vp-btn.primary {background:var(--vp-key);color:var(--vp-paper)}
+.vp-office .vp-band .vpd-buttons .vp-btn {color:var(--vp-ink);font-weight:600}
+.vp-office .vp-band .vpd-buttons .vp-btn.primary {background:var(--vp-key);color:var(--vp-on)}
 .vp-office .vpd .vpd-filters {padding-top:10px}
 @media screen and (min-width:1001px) {
+  html:root[data-kd-face="round"] body .kdn-app .vp-office {--kd-data-font:NanumSquareRound,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif!important}
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .vp-office {
     --vp-ink:var(--desk-ink);--vp-muted:var(--desk-muted);
     --vp-paper:var(--desk-paper);--vp-bg:var(--desk-soft);--vp-line:var(--desk-line);
-    --vp-key:var(--desk-accent);--vpd-blue:var(--desk-link);--vp-warn:var(--desk-warn);
-    --vpd-sky:var(--desk-tint);--vpd-heading:var(--desk-soft);
+    --vpd-heading:var(--desk-soft);
     --vpd-alt:color-mix(in srgb,var(--vp-bg) 40%,var(--vp-paper));
-    --vp-tint:color-mix(in srgb,var(--vp-key) 10%,var(--vp-paper));
     --vp-pad:16px;
+    /* 제목·표·입력이 서로 다른 글꼴과 숫자로 섞이지 않게 한 글꼴만 쓴다. */
+    --kd-data-font:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    --kd-title-font:var(--kd-data-font);--kdn-num-font:var(--kd-data-font);
     & .vp-tablewrap {
       min-width:0; max-width:100%; overflow-x:auto;
       & :is(td,th) {height:36px; font-size:14px; line-height:1.45; font-variant-numeric:tabular-nums}
-      & td {font-weight:550}
+      & td {font-weight:500}
       & td :is(button,small,input,select) {font-size:14px}
     }
     & .vpf {
       & :is(.vpf-labels,.vpf-row label,.vpf-mobile,.vpf-day,.vpf-duration) {font-size:14px}
-      & .vpf-row :is(input,textarea) {font-weight:540}
+      & .vpf-row :is(input,textarea) {font-weight:500}
     }
     border-radius:10px;box-shadow:none;letter-spacing:normal;
     & .vp-panel .vp-band {padding-block:8px;gap:7px 10px;border-radius:10px 10px 0 0;border-bottom:0}
-    & .vp-panel .vp-name h2 {font:800 22px/1.35 var(--kd-title-font)!important;letter-spacing:-.025em}
+    & .vp-panel .vp-name h2 {font:700 22px/1.35 var(--kd-title-font)!important;letter-spacing:-.025em}
     & .vp-panel .vp-name span {font:600 15px/1.35 var(--kd-data-font)}
     & .vp-panel .vp-real {font-weight:700;font-size:14px}
     & .vp-panel .vp-name svg {display:none}
     & .vp-panel .vp-heading {gap:6px 12px}
     & .vp-panel .vp-practice {padding:0;gap:6px;background:transparent}
-    & .vp-panel .vp-practice b {padding:4px 7px;font-weight:630;border-radius:5px;background:var(--vp-lilac)}
+    & .vp-panel .vp-practice b {padding:4px 7px;font-weight:600;border-radius:5px;background:var(--vp-lilac)}
     & .vp-panel .vp-heading select {min-height:32px;padding:4px 8px;font-size:14px;font-weight:500}
     & .vp-panel .vp-actions {gap:5px}
     & .vp-panel .vp-actions .vp-btn {min-height:34px;gap:5px;border-radius:6px;font-size:14px;padding:5px 9px}
@@ -52,77 +54,34 @@
       box-shadow:0 6px 20px rgb(12 28 36 / .14);
     }
     & .vp-panel .vp-band .vp-other-tasks .vp-switch {display:grid;gap:2px;border:0;padding:0;margin:0}
-    & .vp-panel .vp-other-tasks button {justify-content:flex-start;width:100%;color:var(--vp-ink);font-weight:550}
+    & .vp-panel .vp-other-tasks button {justify-content:flex-start;width:100%;color:var(--vp-ink);font-weight:500}
     & .vp-panel .vp-other-tasks button:is(:hover,:focus-visible) {background:var(--vpd-sky);color:var(--vpd-blue)}
-    /* 권한 보기와 단계 이동은 서로 다른 축이다. 보기 선택은 초록, 단계 이동은 파랑으로 구분한다. */
+    /* 권한 보기와 단계 이동은 서로 다른 축이다. 보기 선택은 짙은 회색, 단계 이동은 솔잎색으로 구분한다. */
     & .vp-panel .vp-path {
       padding:8px var(--vp-pad);background:var(--vp-bg);border-top:1px solid var(--vp-line);
-      gap:8px 16px;flex-wrap:wrap;align-items:center;justify-content:flex-start;
+      gap:8px 16px;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;
     }
     & .vp-panel .vp-perspective {
       border:1px solid var(--vp-line);background:var(--vp-paper);border-radius:8px;
       gap:3px;padding:3px;margin:0;flex:none;
     }
     & .vp-panel .vp-perspective button {
-      font:750 15px/1.35 var(--kd-title-font)!important;
+      font:700 15px/1.35 var(--kd-title-font)!important;
       color:var(--vp-ink);border-radius:5px;padding:5px 10px;min-height:34px;
     }
-    & .vp-panel .vp-perspective button[aria-pressed=true] {background:var(--vp-key);color:var(--desk-on)}
-    & .vp-panel .vp-perspective button[aria-pressed=false]:hover {background:var(--vp-tint);color:var(--vp-key)}
-    & .vp-panel .vp-steps {
-      display:flex;flex:1 1 auto;gap:16px;max-width:708px;
-      align-items:stretch;
-    }
-    & .vp-panel .vp-perspective~.vp-steps {border-inline-start:1px solid var(--vp-line);padding-left:16px}
-    & .vp-panel .vp-steps button {
-      flex:1 0 auto;gap:7px;color:var(--vp-ink);font-size:15px;padding:5px 8px;min-height:39px;
-      border:1px solid var(--vp-line);border-radius:7px;background:var(--vp-paper);box-shadow:none;
-    }
-    & .vp-panel .vp-steps .vp-caption b {font-family:var(--kd-title-font)!important;font-size:15px;font-weight:750!important}
-    & .vp-panel .vp-steps button+button::before {
-      content:"";position:absolute;left:-14px;width:10px;height:2px;
-      background:color-mix(in srgb,var(--vp-line) 62%,var(--vp-muted));
-    }
-    & .vp-panel .vp-steps .vp-index {
-      height:25px;min-width:25px;border:0;background:var(--vpd-sky);color:var(--vpd-blue);
-      font:700 16px/1 var(--kd-data-font)!important;font-variant-numeric:tabular-nums;
-    }
-    & .vp-panel .vp-steps button[data-complete=true]:not([aria-current]) .vp-index {background:var(--vp-key);color:var(--desk-on)}
-    & .vp-panel .vp-steps button:not([aria-current]):enabled:hover {
-      color:var(--vpd-blue);border-color:var(--vpd-blue);background:var(--vpd-sky);
-    }
-    & .vp-panel .vp-steps button[aria-current=step] {background:var(--vpd-blue);color:var(--desk-on);border-color:var(--vpd-blue)}
-    & .vp-panel .vp-steps button[aria-current=step] .vp-index {background:var(--vp-paper);color:var(--vpd-blue)}
-    & .vp-panel :is(.vp-perspective,.vp-steps) button:focus-visible {outline:2px solid var(--vpd-blue);outline-offset:2px}
-    /* 프로젝트 목록이 함께 열려도 공간이 충분하면 같은 단계명을 유지한다. */
-    @container vp-path (min-width:1080px) {
-      & .vp-panel .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption b:not(.vp-short) {display:flex}
-      & .vp-panel .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption .vp-short {display:none}
-    }
-    /* 여섯 단계가 한 줄을 채우면 프로젝트 고르기는 앞의 ‘목록’ 단추로 모은다. */
+    & .vp-panel .vp-perspective button[aria-pressed=true] {background:var(--vp-ink);color:var(--vp-paper)}
+    & .vp-panel .vp-perspective button[aria-pressed=false]:hover {background:var(--vp-bg)}
+    & .vp-panel .vp-perspective button:focus-visible {outline:2px solid var(--vp-key);outline-offset:2px}
+    /* 단계가 한 줄을 채우면 프로젝트 고르기는 앞의 ‘목록’ 단추로 모은다. */
     @container vp-path (max-width:1330px) {
-      & .vp-panel .vp-perspective~.vp-steps[data-split=true]~.vp-rail {display:none}
-      & .vp-panel .vp-perspective~.vp-steps[data-split=true] .vp-caption small span {display:none}
+      & .vp-panel .vp-perspective~.vp-steps[data-forms=true]~.vp-rail {display:none}
     }
-    @container vp-path (max-width:1130px) {
-      & .vp-panel .vp-path {gap:7px 10px}
-      & .vp-panel .vp-perspective~.vp-steps {padding-left:10px}
-      & .vp-panel .vp-steps {gap:12px}
-      & .vp-panel .vp-steps button {padding-inline:6px;gap:5px}
-      & .vp-panel .vp-steps button+button::before {left:-11px;width:8px}
-    }
-    @container vp-path (max-width:990px) {
-      & .vp-panel .vp-path .vp-perspective~.vp-steps {flex-basis:auto}
-      & .vp-panel .vp-path:has(.vp-rail) .vp-steps {order:4;flex-basis:100%;border:0;padding:0;max-width:none}
-    }
-    @container vp-path (max-width:880px) {
-      & .vp-panel .vp-path .vp-perspective~.vp-steps {order:4;flex-basis:100%;border:0;padding:0;max-width:none}
-    }
+    @container vp-path (max-width:1130px) {& .vp-panel .vp-path {gap:7px 10px}}
     & .vpd {padding:0}
     & .vpd .vpd-filters {padding:5px var(--vp-pad);margin:0;gap:6px;align-items:center}
     & .vpd .vpd-tabs {flex-wrap:wrap;gap:4px}
     & .vpd .vpd-tabs button {
-      font:720 15px/1.35 var(--kd-title-font)!important;gap:7px;color:var(--vp-muted);
+      font:700 15px/1.35 var(--kd-title-font)!important;gap:7px;color:var(--vp-muted);
       border-radius:0;min-height:40px;padding:5px 9px;background:transparent;
     }
     & .vpd .vpd-tabs button:hover {background:var(--vp-bg);color:var(--vp-ink)}
@@ -133,19 +92,19 @@
     }
     & .vpd .vpd-tabs button[aria-pressed=true] b {background:var(--vpd-sky);color:var(--vpd-blue)}
     & .vpd .vpd-count {font-size:14px;font-weight:600;gap:10px;margin-right:8px;white-space:nowrap}
-    & .vpd .vpd-query :is(select,input[type=search]) {font-weight:450;min-height:34px;border-radius:6px}
+    & .vpd .vpd-query :is(select,input[type=search]) {font-weight:500;min-height:34px;border-radius:6px}
     & .vpd .vpd-scroll {border:0;border-top:1px solid var(--vp-line);border-radius:0 0 10px 10px}
-    & .vpd table :is(th,td) {height:38px;font-size:15px;font-weight:680;text-align:center;padding:6px 8px}
+    & .vpd table :is(th,td) {height:38px;font-size:15px;font-weight:600;text-align:center;padding:6px 8px}
     & .vpd table tr > * + * {border-left:1px solid var(--vp-line)}
     & .vpd table :is(td,th):nth-child(2) {text-align:center;padding-inline:8px}
     & .vpd table th:nth-child(6) {background:var(--vpd-sky);color:var(--vpd-blue)}
     & .vpd table th:last-child {background:var(--vp-tint);color:var(--vp-key)}
-    & .vpd table tbody td {height:52px;font-size:15px;font-weight:590;padding-block:6px}
-    & .vpd .vpd-name {margin:auto;text-align:center;font-weight:690;font-size:16px}
-    & .vpd .vp-kind {padding:2px 7px;font-weight:640;border-radius:4px}
+    & .vpd table tbody td {height:52px;font-size:15px;font-weight:600;padding-block:6px}
+    & .vpd .vpd-name {margin:auto;text-align:center;font-weight:600;font-size:16px}
+    & .vpd .vp-kind {padding:2px 7px;font-weight:600;border-radius:4px}
     & .vpd .vpd-date small {font-size:14px;margin-top:1px}
-    & .vpd .vpd-status {font-weight:640}
-    & .vpd table tbody .vp-index-open {background:transparent;border:0;font-weight:550;color:var(--vp-muted)}
+    & .vpd .vpd-status {font-weight:600}
+    & .vpd table tbody .vp-index-open {background:transparent;border:0;font-weight:500;color:var(--vp-muted)}
     & .vpd table tbody tr[data-group=write] .vp-index-open,
     &[data-review=true] .vpd table tbody tr[data-group=wait] .vp-index-open {color:var(--vp-key);font-weight:700}
     & .vpd table tbody [data-group=fix] .vp-index-open {color:var(--vp-bad);font-weight:700}
@@ -154,7 +113,7 @@
     /* 출력할 문서와 파일 형식을 한 묶음으로 표시하고, 저장 전에도 빈 양식은 열어 둔다. */
     & .vp-editor {padding-top:12px;gap:12px 16px}
     & .vp-editor .vp-project-title {margin-bottom:8px}
-    & .vp-editor .vp-project-title h3 {font:780 20px/1.35 var(--kd-title-font)!important}
+    & .vp-editor .vp-project-title h3 {font:700 20px/1.35 var(--kd-title-font)!important}
     & .vp-editor .vp-project-title .vp-meta {font-weight:500}
     & .vp-editor .vp-meta .vp-btn {background:none;border-color:transparent;padding:5px 7px;font-size:14px;color:var(--vpd-blue)}
     & .vp-editor .vp-meta .vp-btn:hover {background:var(--vpd-sky)}
@@ -164,33 +123,30 @@
     & :is(.vp-editor,.vp-results) .vp-files :is(select,.vp-btn) {font-size:14px;font-weight:600;min-height:34px;padding:5px 9px}
     & .vp-files .vp-output select:disabled {color:var(--vp-muted);padding-inline:0}
     & .vp-output .vp-formats {gap:0;border-radius:6px}
-    & .vp-formats .vp-btn.pdf {--format:var(--vp-bad)}
-    & .vp-formats .vp-btn:is(.hwp,.hwpx) {--format:var(--vpd-blue)}
-    & .vp-formats .vp-btn.print {--format:var(--vp-key)}
-    & .vp-formats .vp-btn {font-family:var(--kd-data-font,system-ui);border:1px solid var(--vp-line);color:var(--format);background:var(--vp-paper);font-weight:650}
+    & .vp-formats .vp-btn {font-family:var(--kd-data-font,system-ui);border:1px solid var(--vp-line);color:var(--vp-ink);background:var(--vp-paper);font-weight:600}
     & .vp-output .vp-formats .vp-btn:first-child {border-radius:6px 0 0 6px}
     & .vp-output .vp-formats .vp-btn:not(:first-child) {border-left-width:0;border-radius:0}
     & .vp-output .vp-formats .vp-btn:last-child {border-radius:0 6px 6px 0}
     & .vp-formats .vp-btn:disabled {background:var(--vp-bg);color:var(--vp-muted);opacity:1}
     & .vp-formats .vp-btn:disabled svg {color:inherit}
-    & .vp-formats .vp-btn:enabled:hover {box-shadow:inset 0 0 0 1px var(--format);background:color-mix(in srgb,var(--format) 9%,var(--vp-paper))}
-    & .vp-files .vp-blank {color:var(--vp-muted);font-weight:550}
+    & .vp-formats .vp-btn:enabled:hover {box-shadow:inset 0 0 0 1px var(--vp-key);background:var(--vp-tint);color:var(--vp-key)}
+    & .vp-files .vp-blank {color:var(--vp-muted);font-weight:500}
     & .vp-editor .vp-fieldset :is(.vpa,.vpf) {gap:22px}
-    & .vp-editor .vp-fieldset h3 {font:750 17px/1.35 var(--kd-title-font)!important}
+    & .vp-editor .vp-fieldset h3 {font:700 17px/1.35 var(--kd-title-font)!important}
     & .vp-editor .vp-fieldset .vp-head {margin-bottom:14px}
     & .vp-editor .vp-fieldset .vpp-guide-btn {background:transparent;color:var(--vpd-blue);font-weight:600;padding-block:5px}
     & .vp-editor .vp-fieldset .vpp-guide-btn:is(:hover,[aria-expanded=true]) {background:var(--vpd-sky)}
     & .vp-editor .vpf .vpf-session {padding-block:6px}
     & .vp-editor .vpf .vpf-grid {border-color:var(--vp-line)}
-    & .vp-editor .vpf .vpf-labels {font-size:14px;font-weight:620;line-height:1.4;background:var(--vp-bg);color:var(--vp-ink)}
+    & .vp-editor .vpf .vpf-labels {font-size:14px;font-weight:600;line-height:1.4;background:var(--vp-bg);color:var(--vp-ink)}
     & .vp-editor .vpf .vpf-duration {font-size:14px;color:var(--vp-key)}
     & .vp-editor .vpf .vpf-add .vpf-repeat {color:var(--vpd-blue);background:var(--vpd-sky);border-color:transparent}
     & .vp-editor>.vp-review:not([hidden]) {background:var(--vp-bg);padding:13px;border-radius:7px;gap:10px}
     & .vp-editor>.vp-review .vp-progress button:hover {background:var(--vp-paper)}
     & .vp-editor .vp-commit {padding-block:8px}
     & .vp-editor .vp-commit .vp-actions .vp-btn {font-size:14px}
-    & .vpr .vpr-tabs .vp-btn {font-size:14px;font-weight:580;border-radius:6px}
-    & .vpr .vpr-tabs .vp-btn[aria-pressed=true] {font-weight:690;background:var(--vpd-sky);color:var(--vpd-blue)}
+    & .vpr .vpr-tabs .vp-btn {font-size:14px;font-weight:600;border-radius:6px}
+    & .vpr .vpr-tabs .vp-btn[aria-pressed=true] {font-weight:600;background:var(--vpd-sky);color:var(--vpd-blue)}
     & .vp-results .vp-result-files {margin-bottom:12px}
   }
   @container application (min-width:700px) {

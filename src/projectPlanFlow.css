@@ -12,7 +12,7 @@
   color:var(--vp-ink);font-size:15px;text-align:left;
 }
 .vp .vp-flow-menu button svg {color:var(--vpd-blue,var(--vp-key))}
-.vp .vp-flow-menu button b {font-weight:680}
+.vp .vp-flow-menu button b {font-weight:600}
 .vp .vp-flow-menu button small {justify-self:end;font-size:13px;color:var(--vp-muted)}
 .vp .vp-flow-menu button:is(:hover,:focus-visible) {background:var(--vpd-sky,var(--vp-tint))}
 
@@ -41,7 +41,7 @@
     }
     & button:hover {color:var(--vp-ink)}
     & button[aria-pressed=true] {
-      background:var(--vp-paper);color:var(--flow-link);font-weight:720;box-shadow:0 1px 3px rgb(16 40 60 / .2);
+      background:var(--vp-paper);color:var(--flow-link);font-weight:700;box-shadow:0 1px 3px rgb(16 40 60 / .2);
     }
     & button:focus-visible {outline:2px solid var(--flow-link);outline-offset:-2px}
   }
@@ -49,7 +49,7 @@
   & .vpf-grid:not([data-calendar]) {
     border-color:var(--flow-edge);
     & .vpf-session {border-top-color:var(--flow-edge)}
-    & .vpf-row :is(input,textarea) {font-weight:530}
+    & .vpf-row :is(input,textarea) {font-weight:500}
     & .vpf-session[data-blank=true]:not(:hover,:focus-within) {
       & .vpf-row :is(input,textarea) {border-color:color-mix(in srgb,var(--flow-edge) 60%,transparent)!important}
       & .vpf-remove {opacity:0}
@@ -82,13 +82,13 @@
       }
       & button:enabled:hover {border-color:var(--flow-link);color:var(--flow-link);background:var(--flow-tint)}
       & button:disabled {opacity:.4}
-      & strong {min-width:112px;text-align:center;font-size:18px;font-weight:740}
+      & strong {min-width:112px;text-align:center;font-size:18px;font-weight:700}
     }
     & .vp-flow-days {
       display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(74px,1fr);
       grid-template-rows:36px;gap:1px;background:var(--vp-line);border-top:1px solid var(--vp-line);
       & > b, & > span {background:var(--vp-bg)}
-      & > b {display:grid;place-items:center;font-size:14px;font-weight:650;color:var(--vp-muted)}
+      & > b {display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--vp-muted)}
       & > b:first-child {color:var(--vp-bad)}
       & > b:nth-child(7) {color:var(--flow-link)}
       & button {
@@ -99,16 +99,16 @@
         & :is(b,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
         & em {font-style:normal}
         &[data-blocked=true] {background:color-mix(in srgb,var(--vp-bad) 7%,var(--vp-paper));color:var(--vp-bad)}
-        &[data-blocked=true] small {padding-inline:6px;font-weight:550}
+        &[data-blocked=true] small {padding-inline:6px;font-weight:500}
         &[data-sunday=true] {background:var(--vp-bg)}
         &[aria-current=date]>span {width:max-content;box-shadow:0 2px 0 currentColor}
         /* 회차가 있는 날은 칸 전체를 칠하지 않고 이름표 하나로 표시한다. */
         &[data-planned=true] b {
-          padding:4px 8px 0;border-radius:7px 7px 0 0;background:var(--flow-tint);color:var(--flow-link);font-weight:720;
+          padding:4px 8px 0;border-radius:7px 7px 0 0;background:var(--flow-tint);color:var(--flow-link);font-weight:700;
         }
         &[data-planned=true] small {
           margin-top:-3px;min-height:21px;padding:1px 8px 4px;border-radius:0 0 7px 7px;
-          background:var(--flow-tint);color:var(--flow-link);font-weight:550;
+          background:var(--flow-tint);color:var(--flow-link);font-weight:500;
         }
         &[data-error=true] :is(b,small) {background:var(--vp-amber);color:var(--vp-warn)}
         &[aria-pressed=true] :is(b,small) {background:var(--flow-link);color:var(--vp-paper)}
@@ -121,7 +121,7 @@
       border:1px solid var(--vp-line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--flow-tint);
       & select {
         width:auto;min-height:38px;padding:5px 10px;border-color:transparent;border-radius:8px;
-        background:var(--vp-paper);color:var(--flow-link);font-size:16px;font-weight:720;
+        background:var(--vp-paper);color:var(--flow-link);font-size:16px;font-weight:700;
       }
       & span {
         padding:4px 10px;border-radius:7px;background:var(--flow-link);color:var(--vp-paper);
@@ -142,7 +142,7 @@
         background:var(--flow-tint);color:var(--flow-link);font-size:15px;font-weight:700;white-space:nowrap;
       }
       & label.vpf-date {grid-column:1/-1;grid-template-columns:84px minmax(0,1fr) auto}
-      & .vpf-day {display:block;margin:0;padding-right:4px;color:var(--vp-ink);font-size:15px;font-weight:650}
+      & .vpf-day {display:block;margin:0;padding-right:4px;color:var(--vp-ink);font-size:15px;font-weight:600}
       & .vpf-day::after {content:"요일"}
       & .vpf-start {grid-column:1/3}
       & label.vpf-end {grid-column:3/5;grid-template-columns:14px minmax(0,1fr)}

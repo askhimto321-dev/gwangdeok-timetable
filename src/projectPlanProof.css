@@ -10,7 +10,7 @@
   justify-content:space-between;
   padding:0 0 14px;gap:8px 16px;
 }
-.vp .vppf-head strong {font-size:17px;color:var(--vp-ink);font-weight:750}
+.vp .vppf-head strong {font-size:17px;color:var(--vp-ink);font-weight:700}
 .vp .vppf-head strong svg {color:var(--vp-key)}
 .vp .vppf-layout {
   padding:20px;display:grid;align-items:start;background:var(--vp-bg);border-radius:12px;
@@ -21,7 +21,7 @@
 }
 .vp .vppf-corrections strong {font-size:16px;color:var(--vp-ink)}
 .vp .vppf-corrections label {display:grid;gap:10px}
-.vp .vppf-corrections label textarea {height:auto;min-height:112px;padding:12px 14px;border-radius:9px;font-size:15px;line-height:1.65;font-weight:450}
+.vp .vppf-corrections label textarea {height:auto;min-height:112px;padding:12px 14px;border-radius:9px;font-size:15px;line-height:1.65;font-weight:500}
 @container plan-proof (min-width:918px) {
   .vp .vppf-layout[data-editable=true] {grid-template-columns:minmax(245px,29%) minmax(0,1fr)}
   .vp .vppf-corrections {display:grid}
@@ -35,16 +35,16 @@
   max-width:820px;padding:clamp(20px,4.6cqi,46px) clamp(16px,4cqi,40px);background:#fff;color:#000;overflow-x:auto;
 }
 .vp .vppf-form>div {min-width:600px}
-.vp .vppf-paper .vppf-banner {text-align:center;color:var(--vp-muted);font-size:13px;font-weight:550}
+.vp .vppf-paper .vppf-banner {text-align:center;color:var(--vp-muted);font-size:13px;font-weight:500}
 html:root body .vp.vp-office .vp-editor .vp-fieldset .vppf .vppf-paper h3 {
   display:block;
-  text-align:center;padding:5px 0 14px;font-size:clamp(18px,2.2cqi,23px)!important;line-height:1.45;font-weight:770;
+  text-align:center;padding:5px 0 14px;font-size:clamp(18px,2.2cqi,23px)!important;line-height:1.45;font-weight:700;
   letter-spacing:-.035em;word-break:keep-all;
 }
 .vp .vppf-paper .vppf-part+.vppf-part,.vp .vppf-sign {
   padding-top:12px;margin-top:14px;border-top:1px solid var(--vp-line);
 }
-.vp .vppf-part h4 {font-size:14px;line-height:1.55;font-weight:730;color:var(--vp-key);margin:0 0 6px;white-space:pre-wrap}
+.vp .vppf-part h4 {font-size:14px;line-height:1.55;font-weight:700;color:var(--vp-key);margin:0 0 6px;white-space:pre-wrap}
 .vp .vppf-part p,.vp .vppf-sign {font-size:14px;line-height:1.7;white-space:pre-wrap;font-weight:500;overflow-wrap:anywhere}
 .vp .vppf-grid {overflow:auto}
 .vp .vppf-paper table {
@@ -53,10 +53,10 @@ html:root body .vp.vp-office .vp-editor .vp-fieldset .vppf .vppf-paper h3 {
 }
 .vp .vppf-paper table :is(th,td) {
   background:var(--vp-paper);color:inherit;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;
-  word-break:keep-all;font-size:13px;font-weight:520;line-height:1.5;
+  word-break:keep-all;font-size:13px;font-weight:500;line-height:1.5;
   padding:7px 5px;border:1px solid var(--proof-rule);height:auto;
 }
-.vp .vppf-paper table th {background:var(--vp-tint);font-weight:720}
+.vp .vppf-paper table th {background:var(--vp-tint);font-weight:700}
 .vp .vppf-sign {text-align:center;border-top-color:var(--proof-rule);font-size:13px;line-height:2}
 .vp .vppf-sign p {color:var(--vp-muted)}
 .vp .vppf-zoom {
@@ -82,5 +82,5 @@ html:root body .vp.vp-office .vp-editor .vp-fieldset .vppf .vppf-paper h3 {
     border:0;text-align:start;padding:7px 9px;
   }
   .vp .vppf-paper td+td {border-top:1px solid var(--vp-line)}
-  .vp .vppf-paper td::before {content:attr(data-label);font-weight:680;color:var(--vp-key)}
+  .vp .vppf-paper td::before {content:attr(data-label);font-weight:600;color:var(--vp-key)}
 }

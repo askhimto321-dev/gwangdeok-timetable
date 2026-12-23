@@ -1,25 +1,26 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { Maximize2, X, FileCheck2 } from "lucide-react";
 import { projectOutputDocument } from "./projectDocuments.js";
-import { planCss, planMarkup } from "./servicePrint.js";
+import { sheetMarkup } from "./servicePrint.js";
 import { FieldTag, planFields } from "./ProjectWriting.jsx";
 import "./projectPlanProof.css";
 
 // 출력과 같은 블록을 사용해 정렬, 학번 전환, 봉사 영역과 서명란이 따로 바뀌지 않게 한다.
 // 프봉 계획서는 인쇄와 똑같은 학교 양식을 보여 준다. 홈페이지의 표 색과 정렬이 섞이지 않게 따로 떼어 그린다.
-// 입력값은 planMarkup에서 모두 이스케이프한다.
-function SchoolForm({form}) {
+// 입력값은 sheetMarkup에서 모두 이스케이프한다.
+export function SchoolForm({doc,label}) {
   const box=useRef(null);
-  const html="<style>"+planCss+"</style>"+planMarkup(form);
+  const {css,body}=sheetMarkup(doc);
+  const html="<style>"+css+"</style>"+body;
   useLayoutEffect(()=>{
     const root=box.current.shadowRoot || box.current.attachShadow({mode:"open"});
     root.innerHTML=html;
   },[html]);
-  return <article className="vppf-paper vppf-form" aria-label="계획서 미리보기"><div ref={box}/></article>;
+  return <article className="vppf-paper vppf-form" aria-label={label+" 미리보기"}><div ref={box}/></article>;
 }
 
 function PlanPaper({doc}) {
-  if (doc.serviceForm) return <SchoolForm form={doc.serviceForm}/>;
+  if (doc.serviceForm) return <SchoolForm doc={doc} label="계획서"/>;
   return <article className="vppf-paper" aria-label="계획서 미리보기">
     <div className="vppf-banner">{doc.banner}</div>
     <h3>{doc.title}</h3>
