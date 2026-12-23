@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { gradeOverrideIds } from "./gradeStudentNames.js";
 import "./minimumFlow.css";
 import "./minimumDesktop.css";
@@ -319,7 +320,7 @@ export default function MinimumAchievement({weeklyOf=null,db={},accounts={},pers
     <style>{css}</style>
     <header className="minimum-hero" style={ui.hero}>
       <div style={ui.heroCopy}><span style={ui.eyebrow}>최소성취수준</span><h2>{compact ? <>
-        <span className="minimum-work-title">최소성취수준</span>
+        <span className="minimum-work-title"><ToolMark tool="minimum"/>최소성취수준</span>
         <span className="minimum-local-title">{scopeTitle}</span>
         <small className="kdr-h2-chip is-scope"><span>{grade}학년</span><span className="minimum-scope-title">{scopeTitle}</span></small>
       </> :`${grade}학년 최성보 현황`}</h2><p>{panelMode === "prevent" && view === "plan" ? "과목별 차시와 담당 교사를 입력하고 계획서를 한글 파일로 받습니다."

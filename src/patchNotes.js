@@ -5,6 +5,19 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-23-s",
+    date: "2026-12-23",
+    area: "선생님 ZONE",
+    title: "안내 창과 화면 제목을 새로 디자인했습니다",
+    items: [
+      { audience: "all", text: "안내 창: 공지 종류마다 색과 그림이 다르고, 바뀐 점은 업무별로 골라 볼 수 있습니다." },
+      { audience: "staff", text: "성적 산출: 환산점수 숫자가 다른 점수와 같은 글꼴로 더 굵게 보입니다. 지필은 파랑, 수행은 초록, 환산은 주황 머리칸입니다." },
+      { audience: "staff", text: "프봉·학주프: 신청 정보와 참여 학생이 제목 띠와 표로 나뉘고, 역할과 진행 상태가 이름표로 보입니다." },
+      { audience: "staff", text: "공지·수업자료: 작성 칸마다 이름표가 붙고, 화면이 짧아졌습니다." },
+      { audience: "staff", text: "모든 업무 화면의 제목 앞에 왼쪽 메뉴와 같은 그림이 붙습니다." },
+    ],
+  },
+  {
     id: "2026-12-23-r",
     date: "2026-12-23",
     area: "선생님 ZONE",
@@ -3444,25 +3457,25 @@ export function activePatchNotes({ notes = PATCH_NOTES, now = new Date(), audien
     .filter(note => note.items.length);
 }
 
-// 같은 날 안내가 많을 때 화면(영역)별로 묶어요. 영역은 note.area가 있으면 그것, 없으면 제목 속 화면 이름으로 정해요.
-const AREAS = [
-  ["봉사활동", ["봉사활동"]],
-  ["성적 산출", ["성적 산출", "예상 결과", "추정분할", "등급컷"]],
-  ["최소성취수준", ["최성보", "추가학습", "예방지도", "출석부", "총괄표", "정서적 지원", "최소성취"]],
-  ["생기부 작성", ["생기부", "학급담임", "교과담임", "점검", "행사", "학년 자료", "누가기록"]],
-  ["업무 인수인계 · 내 일정", ["인수인계", "내 일정"]],
-  ["성적 · 진학", ["성적·진학", "성적 · 진학", "모의고사", "반 성적"]],
-  ["선생님 ZONE · 홈", ["선생님 ZONE", "ZONE", "홈"]],
-  ["백업 · 관리", ["백업", "스냅샷", "관리자"]],
+// 같은 날 안내가 많을 때 업무별로 묶어요. note.area에 업무 이름이 있으면 그것으로, 없으면 제목으로 정하고
+// 여러 업무를 함께 다룬 안내는 '그 밖의 개선'에 모읍니다.
+const FAMILIES = [
+  ["grades", "성적 산출", /성적 산출|예상 결과|추정분할|등급컷|성적표|성적·업무/],
+  ["minimum", "최소성취수준", /최성보|최소성취|추가학습|예방지도|출석부|총괄표|정서적 지원/],
+  ["volunteer", "봉사활동", /봉사|프봉|학주프/],
+  ["records", "생기부", /생기부(?! 봉사활동| 동아리)|학급담임|교과담임|누가기록|학년 자료|동아리/],
+  ["work", "학교 업무·일정", /인수인계|내 일정|반편성|분리희망|비상연락망|백업|스냅샷/],
+  ["career", "성적·진학", /성적 ?· ?진학|모의고사|반 성적|NAVI/],
 ];
-export function patchArea(note) {
-  if (note?.area) return note.area;
-  const title = String(note?.title || "");
-  const hit = AREAS.find(([, keys]) => keys.some(key => title.includes(key)));
-  return hit ? hit[0] : "그 밖의 개선";
+const COMMON = ["common", "그 밖의 개선"];
+export function patchFamily(note) {
+  const find = text => FAMILIES.filter(([, , words]) => words.test(String(text || "")));
+  const byArea = find(note?.area);
+  const found = byArea.length ? byArea : find(note?.title);
+  return found.length === 1 ? found[0] : COMMON;
 }
 // 제목 앞의 "영역: " 머리를 떼어 한 줄로 짧게 보여요.
-export function patchShortTitle(note, area = patchArea(note)) {
+export function patchShortTitle(note, area = patchFamily(note)[1]) {
   const title = String(note?.title || "");
   const m = title.match(/^([^:：]+)[:：]\s*(.+)$/);
   // 머리가 영역 이름 자체일 때만 떼요("예상 결과: …"처럼 세부 화면 이름은 남겨요)
@@ -3471,10 +3484,16 @@ export function patchShortTitle(note, area = patchArea(note)) {
 export function groupPatchNotes(notes = []) {
   const groups = [];
   notes.forEach(note => {
-    const area = patchArea(note);
-    let group = groups.find(item => item.area === area);
-    if (!group) { group = { area, notes: [] }; groups.push(group); }
+    const [key, area] = patchFamily(note);
+    let group = groups.find(item => item.key === key);
+    if (!group) { group = { key, area, notes: [] }; groups.push(group); }
     group.notes.push({ ...note, short: patchShortTitle(note, area) });
   });
-  return groups;
+  // 여러 업무를 함께 다룬 안내는 맨 뒤에 둡니다.
+  return groups.sort((x, y) => (x.key === COMMON[0]) - (y.key === COMMON[0]));
+}
+// "성적 산출: 결과 표를 …"처럼 화면 이름으로 시작하는 문장은 이름과 내용을 나눠 보여 줍니다.
+export function patchItemParts(text) {
+  const m = String(text || "").match(/^([^:.]{2,20}): +(.+)$/s);
+  return m ? { label: m[1], text: m[2] } : { label: "", text: String(text || "") };
 }

@@ -488,7 +488,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
                   <summary>{p.previousMembers?.length?"2026 명단":"참여"} {projectMembers(p).length}명</summary>
                   <ul>{projectMembers(p).map(m=><li key={m.sid}>{m.sid} {m.name} · {memberRole(p,m)}</li>)}</ul>
                 </details>}
-                {dirty?<strong>저장 전</strong>:p.id && <b>{statusLabels[p.status]}</b>}
+                {dirty?<strong>저장 전</strong>:p.id && <b data-status={p.status}>{statusLabels[p.status]}</b>}
 
                 {wide && formReady && !side && !(data.viewOnly && !p.id) && <button type="button" className="vp-btn vp-review-toggle" data-kdn-bare
                   aria-expanded={!folded} aria-controls={panelId} onClick={()=>setFolded(!folded)}>

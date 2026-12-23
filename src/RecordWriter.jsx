@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { DONE_FIELD, applyPending, loadRecordBooks, recordCompletion, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "./recordEdit.js";
 import LoadState from "./LoadState.jsx";
 // 생기부 작성: 학급담임(자율·자치 / 진로 / 행발)과 교과담임(반·분반별 과세특, 수행평가 활동별 → 총합본).
@@ -2847,7 +2848,8 @@ function SubmissionSchedule({ grade, semester, tab, menu }) {
   return <div className="krw-dl">
     <div className="tt">
       {!modern && <span className="sc">{term}</span>}
-      {menu || <h2>{modern && tab === "volunteer" ? "봉사활동" : "생기부 작성"}</h2>}
+      {modern && <ToolMark tool={tab === "volunteer" || tab === "club" ? tab : "records"}/>}
+      {menu || <h2>{modern && tab === "volunteer" ? "봉사활동" : modern && tab === "club" ? "동아리" : "생기부 작성"}</h2>}
     </div>
     <Counter className={`cd${!before && !after && w.toEnd <= 3 ? " is-hot" : ""}`}
       aria-label={modern ? `${term} 생기부 제출 일정 ${w.from}부터 ${w.to}까지 · ${status}` : status}

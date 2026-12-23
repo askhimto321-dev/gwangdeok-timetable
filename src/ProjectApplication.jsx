@@ -1,5 +1,5 @@
 import React,{useId,useState} from "react";
-import { Check, ChevronDown, Search, Users, ClipboardList, BookOpen, HandHeart, Microscope, FolderInput } from "lucide-react";
+import { Ban, Check, ChevronDown, Search, Users, ClipboardList, BookOpen, HandHeart, Microscope, FolderInput, PenLine, Shapes, UserRound } from "lucide-react";
 import { memberRole,setMemberRole,sidProblem,toggleMember } from "./projectMembers.js";
 import { projectCall } from "./projectClient.js";
 import { typeLabels } from "./projectFlow.js";
@@ -118,13 +118,13 @@ function Participants({data,project:p,locked,change,original}){
               <span>{s.name}
                 {wrong && <b className="vpa-mismatch">{wrong}</b>}
               </span>
-              {editing?<select aria-label={s.sid+" "+s.name+" 역할"} className="vpa-role" data-lead={!i}
+              <span>{editing?<select aria-label={s.sid+" "+s.name+" 역할"} className="vpa-role" data-role={memberRole(p,s)}
                 value={!i?"대표":s.sid===p.deputySid?"부대표":"참여"}
                 onChange={e=>update(setMemberRole(members,p.deputySid||"",s.sid,e.target.value))}
                 disabled={!i} title={!i?"다른 학생의 역할을 대표로 선택하면 변경됩니다.":undefined}>
                 <option>대표</option><option>부대표</option><option>참여</option>
-              </select>:<strong>{memberRole(p,s)}</strong>}
-              {editing && <button type="button" data-kdn-bare aria-label={s.sid+" 제외"} onClick={()=>toggle(s)}>제외</button>}
+              </select>:<strong className="vpa-badge" data-role={memberRole(p,s)}>{memberRole(p,s)}</strong>}</span>
+              {editing && <span><button type="button" data-kdn-bare aria-label={s.sid+" 제외"} onClick={()=>toggle(s)}>제외</button></span>}
             </div>;})}
           </div>
         </div>
@@ -149,24 +149,24 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
       </div>
       {guide && <ApplicationGuide id={guideId} service={service}/>}
       <div className="vpa-row vpa-kind">
-        <strong>프로젝트 유형</strong>
+        <strong><Shapes size={17} aria-hidden="true"/>프로젝트 유형</strong>
         <div>
           <div className="vp-type" role="group" aria-label="프로젝트 유형">
             {Object.entries(typeLabels).map(([k,name])=>
               <button key={k} type="button" data-kdn-bare disabled={locked} aria-pressed={p.type===k} onClick={()=>{if(p.type!==k) change({type:k});}}>{k==="service"?<HandHeart size={18}/>:<Microscope size={18}/>}{name}</button>)}
           </div>
           <p className="vpa-rules">
-            <b>{service?"봉사시간 인정":"봉사시간 미인정"}</b>
+            <b data-ok={service}>{service?<Check size={15} aria-hidden="true"/>:<Ban size={15} aria-hidden="true"/>}{service?"봉사시간 인정":"봉사시간 미인정"}</b>
             <span>{service?"자율·자치 / 진로 특기사항 제외":"자율·자치 또는 진로 특기사항 기재"}</span>
             <span>{service?"행발에 활동명 기재 가능":"행발 반영 가능"}</span>
           </p>
         </div>
       </div>
       <div className="vp-basic">
-        <label className="vpa-row"><strong>프로젝트명</strong>
+        <label className="vpa-row"><strong><PenLine size={17} aria-hidden="true"/>프로젝트명</strong>
           <input placeholder={service?"봉사 대상과 활동이 드러나는 제목":"탐구 대상과 주제가 드러나는 제목"} maxLength={120} readOnly={readOnly} value={p.title} onChange={e=>change({title:e.target.value})}/>
         </label>
-        <label className="vpa-row"><strong>담당교사</strong>
+        <label className="vpa-row"><strong><UserRound size={17} aria-hidden="true"/>담당교사</strong>
           <select disabled={locked || !data.actor.reviewer} value={p.teacherId} onChange={e=>{
             const t=data.teachers.find(t=>t.id===e.target.value);
             change({teacherId:t?.id||"",teacherName:t?.name||""});

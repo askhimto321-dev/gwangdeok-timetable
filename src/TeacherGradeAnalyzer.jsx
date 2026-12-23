@@ -1,3 +1,4 @@
+import ToolMark, { SectionMark } from "./ToolMark.jsx";
 import { WORK_YEAR, localYearKey } from "./schoolYear.js";
 import { assertGradeYear, isGradeWorkspace, removeGradeWorkspaces } from "./gradeYear.js";
 import { studentDraft, scoreEntryIssue, studentEditPatch } from "./teacherScoreEntry.js";
@@ -34,6 +35,8 @@ import {
   CircleAlert,
   Download,
   FileSpreadsheet,
+  PencilLine,
+  Percent,
   Database,
   Plus,
   Printer,
@@ -2298,7 +2301,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     </GradeSubjectMenu>}
   </div>;
   const moduleTabs = <div className="teacher-grade-module-tabs no-print" style={ui.moduleTabs}>
-    <button type="button" aria-pressed={lightNew ? panelMode === "analysis" : undefined} onClick={()=>setPanelMode("analysis")} style={{...ui.moduleTab,...(panelMode==="analysis"?ui.moduleTabActive:{})}}><FileSpreadsheet size={14}/> 성적 산출</button>
+    <button type="button" aria-pressed={lightNew ? panelMode === "analysis" : undefined} onClick={()=>setPanelMode("analysis")} style={{...ui.moduleTab,...(panelMode==="analysis"?ui.moduleTabActive:{})}}><ToolMark tool="grades"/><FileSpreadsheet size={14}/> 성적 산출</button>
     <button type="button" aria-pressed={lightNew ? panelMode === "data" : undefined} onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>
   </div>;
   return (
@@ -2418,7 +2421,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
       <div style={{display: !newUi || calcStep === 1 ? "contents" : "none"}}>
       <section style={ui.section}>
         {newUi ? <header className="tg-register-heading">
-          <h3>평가 자료 등록</h3>
+          <h3><SectionMark icon={FileSpreadsheet}/>평가 자료 등록</h3>
           {context && canEditCurrentSubject && !sharedHere && persist && hasGradeData && <span><CircleAlert size={16} />{criteriaSaved ? "학교 공동 저장이 필요합니다." : "산출 기준 저장 후 학교 공동 저장이 필요합니다."}</span>}
         </header> : <div style={ui.sectionHeader}>
           <div><span style={ui.stepBadge}>1</span><strong style={ui.sectionTitle}>NEIS 파일 업로드</strong>{!newUi && <p style={ui.sectionHint}>아래 경로에서 내려받은 XLSX Data 파일을 그대로 올려주세요.</p>}</div>
@@ -2482,7 +2485,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
         {newUi ? <div className="kdn-cc">
           {/* 새 UI 산출 기준: 반영비율 막대 한 줄 + 지필/수행 두 칸 + 등급 옵션 한 줄, 규칙 문장은 접어 둡니다. */}
           <div className="kdn-cc-top">
-            <div className="kdn-cc-head"><div><b>{lightNew ? "평가별 반영비율" : !weightsOk ? "반영비율을 100%로 맞추세요" : !gateRequired ? "반영비율 100%" : criteriaSaved ? (sharedHere ? "기준 저장 · 공동 저장 완료" : "기준 저장됨 · 아래에서 학교 공동 저장") : "반영비율 100% · 아래에서 산출 기준 저장"}</b></div>
+            <div className="kdn-cc-head"><div><b>{lightNew && <SectionMark icon={Percent} tone="orange"/>}{lightNew ? "평가별 반영비율" : !weightsOk ? "반영비율을 100%로 맞추세요" : !gateRequired ? "반영비율 100%" : criteriaSaved ? (sharedHere ? "기준 저장 · 공동 저장 완료" : "기준 저장됨 · 아래에서 학교 공동 저장") : "반영비율 100% · 아래에서 산출 기준 저장"}</b></div>
               <span className={`kdn-cc-total ${Math.abs(weightTotal.total - 100) < 1e-9 ? "is-ok" : "is-warn"}`}>비율 합계 {weightTotal.total}%{Math.abs(weightTotal.total - 100) < 1e-9 ? "" : ` · ${weightTotal.total < 100 ? `${+(100 - weightTotal.total).toFixed(2)}% 부족` : `${+(weightTotal.total - 100).toFixed(2)}% 초과`}`}</span>
               {lightNew && gateRequired && !gatePassed && <button type="button" data-kdn-bare className="tg-save-link" onClick={jumpToGate}>저장 단계로 ↓</button>}
               {gateRequired && <span className={`kdn-cc-savestate ${criteriaSaved ? "is-ok" : criteriaChanged ? "is-warn" : ""}`}>{criteriaSaved ? <><Check size={14} strokeWidth={2.6} aria-hidden="true" />{`기준 저장됨${settings.criteriaSavedAt ? ` ${clockOf(settings.criteriaSavedAt)}` : ""}`}</> : criteriaChanged ? (weightsOk ? "기준 바뀜 · 자동 저장 중" : "기준 바뀜 · 비율 100% 맞추기") : "기준 미저장"}</span>}</div>
@@ -2703,7 +2706,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
               {activeView === "minimum" ? <select value={minimumFilter} onChange={event => setMinimumFilter(event.target.value)} style={ui.select}><option value="all">전체</option><option value="risk">주의 대상자</option><option value="fail">미도달</option><option value="check">확인 필요</option><option value="reached">도달</option></select> : !studentDetail && <select aria-label="등급 선택" value={gradeFilter} onChange={event => setGradeFilter(event.target.value)} style={ui.select}><option value="all">전체 등급</option>{Array.from({length:Number(settings.gradeSystem)},(_,index)=><option key={index+1} value={String(index+1)}>{index+1}등급</option>)}</select>}
               <select value={rowSort} onChange={event => setRowSort(event.target.value)} style={ui.select} aria-label="정렬"><option value="rank">{activeView === "minimum" ? "기본 순서" : "석차순"}</option><option value="sid">학번순</option><option value="class">반·번호순</option></select>
               <button type="button" className="student-score-edit-launch" disabled={readOnlyWorkspace} onClick={()=>openStudentEditor()}><Plus size={13}/> {studentDetail ? "성적 입력" : <span><span className="tg-edit-prefix">학생 </span>성적 입력·수정</span>}</button>
-              {lightNew && dashSide && <strong className="tg-table-title">학생별 성적</strong>}
+              {lightNew && dashSide && <strong className="tg-table-title"><SectionMark icon={Users}/>학생별 성적</strong>}
               {!studentDetail && <span style={newUi ? undefined : ui.resultCount} className="kgr-count" title="지금 표에 보이는 학생 수"><b>{filteredRows.length}</b>명</span>}
               {!studentDetail && newUi && activeView !== "minimum" && gradeFilter !== "all" && <button type="button" data-kdn-bare className="kgr-fchip" onClick={() => setGradeFilter("all")} aria-label={`${gradeFilter}등급만 보기 해제`}><Filter size={13} aria-hidden="true" />{gradeFilter}등급만 보는 중<X size={14} aria-hidden="true" /></button>}
             </div>
@@ -2880,7 +2883,7 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
     {Math.abs((weightTotal.total || 0) - 100) > 1e-9 && <p className="kdn-fc-warn">반영비율 합계가 {weightTotal.total}%예요. 2단계에서 예정 시험·수행 영역까지 넣어 100%로 맞추면 더 정확해요.</p>}
     {!items.length ? <p className="kdn-fc-warn">반영비율이 있는 시험·수행 영역이 없어요. 2단계에서 정기시험·수행평가 영역(예정 포함)과 비율을 넣어 주세요.</p> : <div className="fc-grid">
       {!preview && <section className="fc-card fc-as" aria-label="가정">
-        <header><h3>평가별 점수 가정</h3></header>
+        <header><h3><SectionMark icon={PencilLine} tone="orange"/>평가별 점수 가정</h3></header>
         {items.map(item => { const c = conf(item.key); const n = result.filter(row => overwrite || asNumber(scoreOf(row, item)) == null).length; const kind = item.kind === "w" || item.kind === "pw" ? "w" : "p";
           return <div key={item.key} className={`fc-item is-${kind}`}>
             <div className="t"><b>{item.title}</b><em>{item.weight}% · 만점 {item.max}</em></div>
@@ -2898,7 +2901,7 @@ function GradeForecast({ printRef, preview = false, rows = [], written = [], are
         </footer>
       </section>}
       <section className="fc-card fc-main" aria-label="예상 결과">
-        <header><h3>예상 학기말 점수 분포</h3><span className="tg-forecast-stats">
+        <header><h3><SectionMark icon={BarChart3}/>예상 학기말 점수 분포</h3><span className="tg-forecast-stats">
           {total}명{!real.length && " (가상)"} · <b>평균 {formatScore(avg, 1)}점</b>
         </span></header>
         <ForecastDistribution preview={preview} rows={result} now={now} grades={cutRows}

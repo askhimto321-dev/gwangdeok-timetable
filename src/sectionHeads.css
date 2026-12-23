@@ -1,0 +1,183 @@
+/* 화면 제목의 그림표, 구역 제목의 색 띠, 항목 이름 칸. 뜻 색은 한 곳에서 정하고 밝은 화면과 다크에서 함께 쓴다. */
+.kd-mark {display:none}
+html[data-kd-ui] {
+  --tone-blue:#1e55a0;--tone-green:#006454;--tone-amber:#955006;--tone-orange:#a8410b;
+  --tone-teal:#0b6470;--tone-violet:#5b46a6;--tone-slate:#44596a;--tone-red:#a83232;--tone-on:#fff;
+}
+html[data-kd-ui="dark"] {
+  --tone-blue:#9ecaff;--tone-green:#7ce1c5;--tone-amber:#ffcf8f;--tone-orange:#ffb88f;
+  --tone-teal:#8adbe6;--tone-violet:#cdbfff;--tone-slate:#c2d3de;--tone-red:#ffb8b0;--tone-on:#13212a;
+}
+@media screen and (min-width:1001px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    & .kd-mark:not(#_) {
+      display:inline-grid;place-items:center;flex:none;width:34px;height:34px;margin:0 10px 0 0;padding:0;
+      vertical-align:middle;border-radius:10px;background:var(--t);color:var(--tone-on)!important;
+      & svg {display:block!important;width:19px;height:19px;color:inherit!important}
+      &[data-tone=blue] {--t:var(--tone-blue)}
+      &[data-tone=green] {--t:var(--tone-green)}
+      &.is-head {width:26px;height:26px;margin:-4px 8px -4px 0;border-radius:7px}
+      &.is-head svg {width:16px;height:16px}
+      &[data-tone=amber] {--t:var(--tone-amber)}
+      &[data-tone=orange] {--t:var(--tone-orange)}
+      &[data-tone=teal] {--t:var(--tone-teal)}
+      &[data-tone=violet] {--t:var(--tone-violet)}
+    }
+    & .kdn-notice-hero:not(#_)>div:first-child {
+      align-items:center!important;
+      &>span {display:none!important}
+    }
+    /* 공지 작성: 칸 이름을 작은 이름표로 두어 입력칸과 구분한다. */
+    & .teacher-composer-grid:not(#_) :is(.kd-field-name,label>span:first-child:not(:has(input)),.kdn-ntc-prev>small) {
+      display:flex;align-items:center;gap:6px;width:fit-content;padding:1px 9px;border-radius:6px;
+      font-size:14px!important;font-weight:700!important;line-height:22px;color:var(--tone-blue)!important;background:color-mix(in srgb,var(--tone-blue) 10%,var(--kdn-surface,#fff));
+      & .kd-opt {margin:0;padding:0;border:0;background:none;color:var(--tone-slate)!important;font-size:13px;font-weight:600}
+    }
+    & .teacher-composer-grid:not(#_) {
+      & .kd-field-group {display:none!important}
+      & section {display:flex!important;flex-direction:column}
+      & section label {gap:6px!important;margin:8px 0 0!important}
+      & section label:has(textarea) {flex:1}
+      & section textarea {flex:1;height:auto!important;resize:none}
+      /* 마감일자·첨부파일은 이름표와 입력칸을 한 줄에 둔다. */
+      & aside :is(div:has(>.kd-field-name:not(.kd-field-group)),div>label) {
+        display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px!important;
+        &>.kd-field-name {margin:0!important}
+        &>button~div {grid-column:1/-1}
+      }
+    }
+    & .krw-dl:not(#_) .tt {display:flex;flex-wrap:nowrap;align-items:center;gap:0}
+
+    /* 성적 산출 요약: 평균(파랑), 등급컷(주황), 성취도(초록), 분포(파랑) */
+    & .kdr-page .teacher-grade-analyzer:not(#_) {
+      & .tg-summary {
+        & :is(.so-stat,.so-distribution) {--t:var(--tone-blue)}
+        & .so-cuts {--t:var(--tone-orange)}
+        & .so-ach {--t:var(--tone-green)}
+        & :is(.so-heading strong,.so-ach>strong) {display:flex;align-items:center;gap:0;font-size:16px}
+        & .so-ach>strong small {margin-left:8px}
+        & .so-ach>strong small+small {margin-left:auto}
+        &:not([data-folded]) {
+          & :is(.so-heading,.so-ach>strong) {
+            box-sizing:border-box;min-height:34px;margin:0 0 6px;padding:3px 9px 3px 5px;border-radius:9px;
+            background:color-mix(in srgb,var(--t) 10%,var(--desk-paper));
+          }
+          & :is(.so-cuts,.so-ach,.so-distribution) {border-top:0;padding-top:2px}
+          & .so-heading>span {font-weight:600;color:var(--desk-ink)}
+        }
+      }
+      & .tg-table-title {display:flex;align-items:center;gap:0}
+
+      /* 머리칸은 지필(파랑), 수행(초록), 환산·석차·등급(주황)으로 묶어 읽는다. */
+      & .tg-table-scroll table.teacher-grade-result-table:not(.teacher-grade-minimum-table) {
+        & thead th {color:var(--desk-ink)!important}
+        & thead th.is-w,&.is-written thead th.score-head {background:color-mix(in srgb,var(--tone-blue) 12%,var(--desk-paper))!important;color:var(--tone-blue)!important}
+        & thead th.performance-score-head {background:color-mix(in srgb,var(--tone-green) 12%,var(--desk-paper))!important;color:var(--tone-green)!important}
+        & thead th:is(.is-raw,.rank-head,.grade-head,.achievement-head) {background:color-mix(in srgb,var(--tone-orange) 7%,var(--desk-paper))!important}
+        & thead th.score-head.is-final {
+          background:color-mix(in srgb,var(--tone-orange) 16%,var(--desk-paper))!important;color:var(--tone-orange)!important;
+          box-shadow:inset 0 -2px var(--tone-orange);
+        }
+        & tbody tr[data-sid]:not(:hover,:focus-within,.is-excluded-student)>td.score-cell.is-final {
+          background:color-mix(in srgb,var(--tone-orange) 6%,var(--desk-paper))!important;
+        }
+        &:is([data-kd-ui="dark"] *) tbody td.score-cell.is-final b {color:var(--tone-orange)!important}
+      }
+    }
+
+    /* 프봉·학주프: 구역 제목은 색 띠, 항목 이름은 옅은 칸, 상태와 역할은 뱃지 */
+    & .vp-office:not(#_) {
+      & :is(.vp-name h2,.vp-project-title h3,.vp-fieldset h3,.vp-progress h3) {font-weight:800!important}
+      & .vp-project-title .vp-kind {font-size:15px;padding:4px 10px}
+      & .vp-project-title .vp-meta>b {
+        --t:var(--tone-blue);padding:3px 10px;border-radius:7px;font-size:14px;font-weight:700;color:var(--t);
+        background:color-mix(in srgb,var(--t) 12%,var(--vp-paper));border:1px solid color-mix(in srgb,var(--t) 26%,var(--vp-paper));
+        &:is([data-status=planSubmitted],[data-status=reportSubmitted],[data-status=reviewed]) {--t:var(--tone-amber)}
+        &:is([data-status=planReturned],[data-status=reportReturned]) {--t:var(--tone-red)}
+        &[data-status=approved] {--t:var(--tone-green)}
+        &:is([data-status=draft],[data-status=withdrawn]) {--t:var(--tone-slate)}
+      }
+      & .vp-editor .vp-fieldset .vp-head:has(>h3>svg,>.vpf-caption>h3>svg) {
+        --t:var(--tone-blue);min-height:44px;margin-bottom:12px;padding:5px 8px;border-radius:9px;
+        background:color-mix(in srgb,var(--t) 9%,var(--vp-paper));
+        & h3 {gap:10px}
+        & h3>svg {box-sizing:border-box;width:32px;height:32px;padding:7px;border-radius:9px;background:var(--t);color:var(--tone-on)}
+        & .vp-note {color:var(--vp-ink)}
+        & .vpp-guide-btn {background:var(--vp-paper);border:1px solid color-mix(in srgb,var(--t) 30%,var(--vp-paper));color:var(--t);padding:4px 11px}
+        & .vpp-guide-btn:is(:hover,[aria-expanded=true]) {background:color-mix(in srgb,var(--t) 12%,var(--vp-paper))}
+      }
+      & .vp-fieldset [data-vp-guide=members] .vp-head {--t:var(--tone-green)!important}
+      & .vp-fieldset [data-vp-hours] .vp-head {--t:var(--tone-amber)!important}
+      & .vp-fieldset [data-vp-records] .vp-head {--t:var(--tone-violet)!important}
+
+      & .vpa {
+        gap:14px;
+        &>.vp-card {border:1px solid var(--vp-line);border-radius:11px;overflow:clip;padding:0}
+        &>.vp-card>.vp-head {margin:0!important;border-radius:0!important;border-bottom:1px solid var(--vp-line)}
+        & .vpa-guide {margin:12px}
+        & .vpa-row {
+          grid-template-columns:138px minmax(0,1fr);gap:0;padding:0;align-items:stretch;border-top:0;
+          &>strong {
+            display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:15px;font-weight:700;
+            background:var(--vp-bg);border-right:1px solid var(--vp-line);
+            & svg {flex:none;color:var(--tone-blue)}
+          }
+          &>:is(div,input,select) {margin:9px 12px;align-self:center;width:auto;max-width:none}
+        }
+        & .vp-type button:last-child[aria-pressed=true] {color:var(--tone-blue);border-color:var(--tone-blue);background:color-mix(in srgb,var(--tone-blue) 11%,var(--vp-paper))}
+        & .vp-basic {border-top:1px solid var(--vp-line);border-bottom:0}
+        & .vp-basic label+label {padding-left:0;grid-template-columns:118px minmax(0,1fr);border-left:1px solid var(--vp-line)}
+        & .vpa-empty {border-bottom:0}
+        & .vpa-rules {
+          gap:6px;margin-top:9px;
+          & :is(b,span) {
+            display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:6px;font-size:14px;font-weight:600;line-height:1.55;color:var(--vp-ink);
+            background:var(--vp-bg);border:1px solid var(--vp-line);
+          }
+          & span::before {content:none}
+          & b {--t:var(--tone-slate);font-weight:700;color:var(--t);background:color-mix(in srgb,var(--t) 11%,var(--vp-paper));border-color:color-mix(in srgb,var(--t) 28%,var(--vp-paper))}
+          & b[data-ok=true] {--t:var(--tone-green)}
+        }
+        &>.vp-card>.vp-warn {margin:10px 12px}
+        & .vpa-source {padding:9px 12px;border-top:0;border-bottom:1px solid var(--vp-line)}
+        & .vp-members {padding:12px;gap:14px}
+        /* 명단은 이미 안에서 스크롤되므로 낮은 화면에서는 높이를 줄여 화면 전체가 길어지지 않게 한다. */
+        & .vp-list {max-height:clamp(168px,calc(100dvh - 640px),264px)}
+        & .vpa-count {margin-left:0;padding:1px 9px;border-radius:7px;font-size:15px;font-weight:700;line-height:1.6;color:var(--tone-on);background:var(--tone-green)}
+        & .vpa-roster-head {
+          background:color-mix(in srgb,var(--tone-green) 11%,var(--vp-paper));color:var(--tone-green);border-bottom-color:color-mix(in srgb,var(--tone-green) 30%,var(--vp-paper));
+          & span {display:grid;place-items:center;align-self:stretch}
+        }
+        & .vp-picks>div {
+          align-items:stretch;
+          &::before,&>span {display:grid;place-items:center}
+          &>span {border-left:1px solid var(--vp-line)}
+        }
+        & .vp-list button>span:last-child {justify-self:center;padding:1px 8px;border:1px solid color-mix(in srgb,var(--vp-key) 40%,var(--vp-paper));border-radius:6px;font-weight:650;background:var(--vp-paper)}
+        & .vpa-role,& .vpa-badge {
+          min-width:70px;padding:3px 9px;border:1px solid transparent;border-radius:7px;font-size:14px;font-weight:700;text-align:center;line-height:1.5;color:var(--vp-ink);
+          &[data-role=대표] {background:var(--tone-blue);color:var(--tone-on)}
+          &[data-role=부대표] {background:color-mix(in srgb,var(--tone-blue) 13%,var(--vp-paper));color:var(--tone-blue);border-color:color-mix(in srgb,var(--tone-blue) 30%,var(--vp-paper))}
+        }
+        & .vpa-role:not(:disabled),& .vpa-badge[data-role=참여] {border-color:var(--vp-line)}
+      }
+
+      /* 오른쪽 입력 현황: 항목마다 한 칸, 채운 칸은 초록 표시 */
+      & .vp-progress {
+        & .vp-head {margin-bottom:2px}
+        & .vp-head h3 {display:flex;align-items:center;gap:9px}
+        & .vp-head h3>svg {box-sizing:border-box;width:28px;height:28px;padding:6px;border-radius:8px;background:var(--tone-green);color:var(--tone-on)}
+        & .vp-head b {padding:1px 9px;border-radius:7px;color:var(--tone-green);background:color-mix(in srgb,var(--tone-green) 13%,var(--vp-paper));font-size:15px}
+        & progress::-webkit-progress-value {background:var(--tone-green)}
+        & progress::-moz-progress-bar {background:var(--tone-green)}
+        & button {
+          min-height:38px;margin-top:6px;padding:6px 8px 6px 10px;border:1px solid var(--vp-line);border-radius:8px;background:var(--vp-paper);
+          & svg:first-child {color:var(--tone-amber)}
+          & span {font-size:14px}
+        }
+        & button[data-filled=true] svg:first-child {color:var(--tone-green)}
+        & button:hover {border-color:var(--tone-green)}
+      }
+    }
+  }
+}

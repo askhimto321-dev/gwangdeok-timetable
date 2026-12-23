@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { markAssigned, saveAssignment, cancelAssignment } from "./plannerEdit.js";
 import { NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import LoadState from "./LoadState.jsx";
@@ -477,7 +478,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     {all != null && <PlannerPrint view={view === "sent" && !canAssign ? "month" : view} period={period} periodName={periodName} dates={periodDates}
       byDate={byDate} school={school} cells={cells} agenda={agenda} sent={sent} nameOf={nameOf} />}
     <section className="kdp-head">
-      <div className="t"><b>내 일정</b><small>나만 보는 일정이에요. 링크·파일도 붙일 수 있어요(학생 개인정보는 적지 마세요).</small></div>
+      <div className="t"><b><ToolMark tool="planner"/>내 일정</b><small>나만 보는 일정이에요. 링크·파일도 붙일 수 있어요(학생 개인정보는 적지 마세요).</small></div>
       <div className="acts">
         {perm === "default" && <button type="button" className="kdp-btn" onClick={askPermission}><Bell size={15} />브라우저 알림 켜기</button>}
         {perm === "granted" && <span className="kdp-perm"><BellRing size={14} />브라우저 알림 켜짐</span>}

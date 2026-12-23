@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { createTaskEditor, taskFields } from "./handoverEdit.js";
 import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '업무 인수인계': 부서별 업무분장(담당 → 세부 업무)에서 업무를 골라
@@ -177,7 +178,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   };
   return <div className="kho ho-work"><style>{CSS}</style>
     <header className="kho-top">
-      <h1>업무 인수인계</h1>
+      <h1><ToolMark tool="handover"/>업무 인수인계</h1>
       <select aria-label="부서 선택" className="ho-dept" disabled={!dept} value={mineOnly && allDepts ? "" : dept?.id || ""}
         onChange={e => { resetView(); setAllDepts(!e.target.value); if (e.target.value) setDeptId(e.target.value); }}>
         {mineOnly && <option value="">전체 부서</option>}

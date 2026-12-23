@@ -1,5 +1,5 @@
 import React,{useId,useState} from "react";
-import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight, ListChecks } from "lucide-react";
 import { actionLabels, reportMembers } from "./projectFlow.js";
 import { projectMembers } from "./projectMembers.js";
 import { isFiller } from "./projectRules.js";
@@ -140,7 +140,7 @@ export function ProjectProgress({project:p,step,busy,groups}){
   }
   const count=rows.filter(([,done])=>done).length;
   return <div className="vp-progress">
-    <div className="vp-head"><h3>{apply?"신청서":report?"보고서":"계획서"} 입력 현황</h3>
+    <div className="vp-head"><h3><ListChecks size={16} aria-hidden="true"/>{apply?"신청서":report?"보고서":"계획서"} 입력 현황</h3>
       <b>{count} / {rows.length}</b>
     </div>
     <progress value={count} max={rows.length} aria-label="작성한 항목 수"/>

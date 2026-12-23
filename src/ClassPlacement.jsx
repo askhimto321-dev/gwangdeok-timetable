@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import LoadState from "./LoadState.jsx";
 import "./placementTabs.css";
 // 선생님 ZONE '반편성': 반편성 프로그램 결과(엑셀)를 올려 새 반 명단을 보고,
@@ -400,7 +401,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  const heading = <div className="t"><b>{year + 1}학년도 {nextGrade}학년 반편성</b>
+  const heading = <div className="t"><b><ToolMark tool="placement"/>{year + 1}학년도 {nextGrade}학년 반편성</b>
     <PlacementGradeTabs grade={grade} options={gradeOptions} onChange={onGradeChange} focusTarget={gradeFocus} />
   </div>;
   if (placement === undefined) return <div className="kpl"><style>{CSS}</style><section className="kpl-head">{heading}</section><LoadState title="반편성 자료"/></div>;

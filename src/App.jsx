@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { NoticeCenter, NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import { volunteerMenus } from "./commandPalette.js";
 import LoadState from "./LoadState.jsx";
@@ -5026,7 +5027,7 @@ function StudentView({
   return (
     <div>
       {searchInHeader ? !sid && <div className="no-print kd-tt-search-hint">
-        <h1 style={styles.h1}>학생 시간표 조회</h1>
+        <h1 style={styles.h1}><ToolMark tool="timetable"/>학생 시간표 조회</h1>
         <ClassStudentPicker roster={roster} homeClass={homeClass} onPick={id => { setSid(id); setQuery(id); }} />
       </div> : <div className={getUiMode() === "light-new" && controlledSid && controlledQuery && result ? "no-print ln-tt-repeat" : "no-print"}>
         <h1 style={styles.h1}>학생 시간표 조회</h1>
@@ -5205,7 +5206,7 @@ function ClassPrintView({ initialRoom, grade, semester, tables, names, roster, b
       </> : <div className="no-print">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <h1 style={styles.h1}>{showingWeek ? "학급 시간표" : "학급별 일괄 조회"}</h1>
+            <h1 style={styles.h1}><ToolMark tool="timetable"/>{showingWeek ? "학급 시간표" : "학급별 일괄 조회"}</h1>
             {!showingWeek && <p style={styles.pMuted}>학급을 선택하면 그 반 학생 전체의 시간표를 인쇄할 수 있습니다.</p>}
             {viewSwitch}
             {showingWeek && <button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={15} /> 학급 시간표 PDF/인쇄</button>}
@@ -5274,7 +5275,7 @@ function SubjectGroupView({ roster, enrollments, hasAnyData, announcements }) {
         </div>
       </aside>}
       <div className="no-print">
-        <h1 style={styles.h1}>{light ? "이동수업반 명단" : "이동수업반별 명단 확인하기"}</h1>
+        <h1 style={styles.h1}><ToolMark tool="timetable"/>{light ? "이동수업반 명단" : "이동수업반별 명단 확인하기"}</h1>
         <p style={styles.pMuted}>이동수업 과목·그룹을 선택하면 그 수업을 듣는 학생 명단(원소속반 포함)을 확인하고 인쇄할 수 있습니다.</p>
         <select aria-label="이동수업반" value={sel || ""} onChange={e => { setTerm(""); setSel(e.target.value); }} style={{ ...styles.loginInput, maxWidth: 420, marginBottom: 12 }}>
           {!selected && <option value="" disabled>{bySubject.length ? "이동수업반 선택" : "등록된 이동수업반이 없습니다."}</option>}
@@ -5564,7 +5565,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
       <div className="kdn-notice-hero" style={styles.noticeHero}>
         <div style={{minWidth:0}}>
           <span style={styles.noticeHeroEyebrow}>공지·수업자료</span>
-          <h1 style={styles.noticeHeroTitle}>공지 관리</h1>
+          <h1 style={styles.noticeHeroTitle}><ToolMark tool="notice"/>공지 관리</h1>
           <p style={styles.noticeHeroText}>{teacher.name} 선생님{teacher.homeroomClass ? ` · ${teacher.homeroomClass}반 담임` : ""}{viewingAsAdmin ? " · 관리자 열람" : ""}</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap:"wrap" }}>
@@ -5650,7 +5651,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
 
             <div className="teacher-composer-grid" style={styles.teacherComposerGrid}>
               <section style={styles.teacherComposerMain}>
-                <div style={styles.teacherFieldLabel}>공지 종류</div>
+                <div className="kd-field-name" style={styles.teacherFieldLabel}>공지 종류</div>
                 <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
                   {categories.map((item, index) => <button key={item} type="button" className={`kdn-kind k${index}`} aria-pressed={category === item} onClick={() => setCategory(item)} style={{ ...styles.classChip, ...(category === item ? styles.classChipActive : {}) }}>{item}</button>)}
                 </div>
@@ -5674,7 +5675,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                   </div>
                 </div>}
                 <div style={styles.teacherAsideSection}>
-                  <div style={styles.teacherFieldLabel}>게시 설정</div>
+                  <div className="kd-field-name kd-field-group" style={styles.teacherFieldLabel}>게시 설정</div>
                   <label style={styles.teacherFormField}>
                     <span>마감일자 <span className="kd-opt">선택</span></span>
                     <input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 8 }} />
@@ -5682,7 +5683,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                 </div>
 
                 <div style={styles.teacherAsideSection}>
-                  <div style={styles.teacherFieldLabel}>첨부파일</div>
+                  <div className="kd-field-name" style={styles.teacherFieldLabel}>첨부파일</div>
                   <input ref={noticeFileRef} type="file" multiple accept=".pdf,.hwp,.hwpx,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,image/*,video/*,audio/*" style={{ display: "none" }} onChange={event => setNoticeFiles(Array.from(event.target.files || []))} />
                   <button type="button" style={{ ...styles.secondaryBtn, width: "100%", justifyContent: "center" }} onClick={() => noticeFileRef.current?.click()}><Paperclip size={14} /> 파일 선택</button>
                   {noticeFiles.length > 0 && (

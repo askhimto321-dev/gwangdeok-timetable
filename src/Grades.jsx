@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { newConsultationId, addConsultation, removeConsultation, changeFavorite } from "./admissionEdits.js";
 import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
@@ -2475,7 +2476,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
   // 막대: 학년 평균을 가운데 두고 위(오른쪽 초록)·아래(왼쪽 빨강)로. 가장 멀리 떨어진 반이 끝까지.
   const classMetricSpread = (() => { const key = classMetric === "총점" ? "total" : classMetric; const avg = key === "total" ? totalAverage(rows.filter(row => !row.isAbsent)) : avgFor(rows.filter(row => !row.isAbsent), key); return Math.max(0.1, ...classSummaries.map(summary => classMetricValue(summary) == null || avg == null ? 0 : Math.abs(Number(classMetricValue(summary)) - Number(avg)))); })();
 
-  if (!available.length) return <StartPanel title="모의고사 분석" icon={BarChart3} tone="blue" headline={`${currentGrade}학년 모의고사 자료가 아직 없어요`}
+  if (!available.length) return <StartPanel tool="mock" title="모의고사 분석" icon={BarChart3} tone="blue" headline={`${currentGrade}학년 모의고사 자료가 아직 없어요`}
     text={onOpenData ? "" : "관리자가 성적 데이터에 모의고사 파일을 올리면 열려요."} steps={["모의고사 성적 엑셀 올리기", "반 평균과 등급별 인원 보기", "학생별 등급 변화 확인"]}>
     {onOpenData && <button type="button" className="go" onClick={() => onOpenData("grades")}><Upload size={16} /> 모의고사 자료 올리기</button>}
   </StartPanel>;
@@ -2541,7 +2542,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
       <style dangerouslySetInnerHTML={{ __html: MOCK_CHART_CSS + MOCK_BOARD_CSS }} />
       <section className="mk-top">
         <div className="mk-top-row">
-          <div className="mk-title"><b>모의고사 분석</b><span>{entryYear}년 입학생 · {MOCK_MONTH_LABELS[mockKey] || ""}</span></div>
+          <div className="mk-title"><b><ToolMark tool="mock"/>모의고사 분석</b><span>{entryYear}년 입학생 · {MOCK_MONTH_LABELS[mockKey] || ""}</span></div>
           <XlsxButton className="mk-xlsx" getRoot={() => mkRootRef.current} summaries={mockSummarySheets(summary, presentRows.length)} fileName={() => `모의고사_${MOCK_MONTH_LABELS[mockKey] || mockKey}_${{ summary: "한눈에", students: "학생별", subjects: `과목별_${subjectView}`, classes: "반별" }[analysisView] || ""}`} />
           <button type="button" data-kdn-bare className="mk-xlsx mk-print" onClick={() => printElement(mkRootRef.current, { title: `모의고사 ${MOCK_MONTH_LABELS[mockKey] || ""}` })} title="지금 보는 화면 그대로 인쇄하거나 PDF로 저장"><Printer size={15} />인쇄·PDF</button>
           {onGradeChange && gradeOptions.length > 1 && <div className="mk-seg" role="group" aria-label="학년 선택">

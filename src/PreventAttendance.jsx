@@ -3,6 +3,7 @@ import {
   clearParticipation, undoParticipation, undoDay, appendManualSessions, newSessionId, programCredit as progFor,
 } from "./preventEdit.js";
 import LoadState from "./LoadState.jsx";
+import { SectionMark } from "./ToolMark.jsx";
 import MoreMenu from "./MoreMenu.jsx";
 // 최성보 '출결·추가학습': 출석 2/3 이수 기준까지 과목별 여유(안전 카운트)를 나이스 등록 시수로 세고, 추가학습(예방지도) 출석부를 만들어요.
 // 단계: ① 자료 올리기(나이스 과목별 이수 현황·개인별 출결 현황·학생별 프로그램 시수) → ② 현황(학생별 카드)
@@ -790,7 +791,7 @@ function AttendanceOverview({save,year, sem, grade, info, sids, nameOf, subjects
         <button type="button" onClick={()=>setUi({sview:matrix?"summary":"matrix"})}>{matrix?"출결·예방지도":"과목별 현황"}</button></footer>
     </section>
     <section className="ln-map-side" id={panel.id}>
-      {!matrix && <div className="kpa-progress-title">학생별 이수 현황</div>}
+      {!matrix && <div className="kpa-progress-title"><SectionMark icon={User} tone="teal"/>학생별 이수 현황</div>}
       {matrix && current && <header><b>{current.cls}반 · {current.subject}</b><em>{group.length}명</em></header>}
       {!display.length && <p>조건에 해당하는 학생이 없습니다.</p>}
       {matrix && display.length > 0 && <table className="ln-group" aria-label={`${current.cls}반 ${current.subject} 학생별 출석`}>
@@ -916,7 +917,7 @@ function printGuides({ cards, label, year, sem }) {
 // ── ③ 출결 입력: 남은 등교일 표(학생 × 날짜) + 고른 학생 큰 달력 ──
 function AttendanceProgress({ panel, name, sid, student }) {
   return <aside className="kpa-progress" id={panel.id} aria-label="학생별 이수 현황">
-    <div className="kpa-progress-title">학생별 이수 현황</div>
+    <div className="kpa-progress-title"><SectionMark icon={User} tone="teal"/>학생별 이수 현황</div>
     <div className="kpa-progress-name" aria-live="polite">
       <b>{name}</b><span>{sid} · 나이스 {student.list[0]?.st.registered || "등록일 미확인"}</span>
     </div>
@@ -1584,7 +1585,7 @@ function StudentBook({ foldSettings, ui = {}, setUi = () => {}, data, save, sids
     : ex.room ? "미도달 과목은 출석부에 최소 1시수가 필요합니다." : "이미 목표 시수를 채웠습니다.";
   return <div className="kpa-split kpa-book-split" data-folded={panel.folded && !!info[sid]}>
     <aside className="kpa-side" id={panel.id}>
-      <div className="kpa-progress-title">학생별 이수 현황</div>
+      <div className="kpa-progress-title"><SectionMark icon={User} tone="teal"/>학생별 이수 현황</div>
       <FilterSelect flt={flt} setFlt={setFlt} subjects={subjects} info={info} ids={sids} /><StudentList ids={ids} info={info} label={label} focus={focus} setFocus={setFocus} /></aside>
     {sid && info[sid] ? <section className="kpa-detail kpa-sb">
       <header><b>{label(sid)}</b><em className="tag">교수부 인정 {p ? `공통 ${p.general}시간${Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}시간`).join(", ")}` : ""}` : "없음"}</em>

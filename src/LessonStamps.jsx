@@ -272,7 +272,7 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  if (!books.length) return <div className="ls"><style>{LS_CSS}</style><StartPanel title="수업 포트폴리오" icon={Stamp} tone="green" headline={`${grade}학년 ${semester === "sem2" ? "2" : "1"}학기 담당 과목이 없어요`}
+  if (!books.length) return <div className="ls"><style>{LS_CSS}</style><StartPanel tool="stamps" title="수업 포트폴리오" icon={Stamp} tone="green" headline={`${grade}학년 ${semester === "sem2" ? "2" : "1"}학기 담당 과목이 없어요`}
     text={onEditProfile ? "" : "선생님 계정의 내 정보에서 담당 과목과 반을 고르면 열려요."} steps={["담당 과목과 반 고르기", "학생 명단이 자동으로 채워져요", "차시마다 출석과 도장 기록"]}>
     {onEditProfile && <button type="button" data-kdn-bare className="go" onClick={onEditProfile}><Plus size={16} /> 담당 과목 고르기</button>}
   </StartPanel></div>;

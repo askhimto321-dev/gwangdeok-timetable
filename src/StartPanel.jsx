@@ -1,11 +1,12 @@
 // 자료가 아직 없거나 학생을 고르기 전 화면. 빈 상자 대신 화면 이름, 바로 할 일, 하는 순서를 보여 줍니다.
 import React, { useMemo, useState } from "react";
+import ToolMark from "./ToolMark.jsx";
 import "./startPanel.css";
 
 // tone: 뜻 색(blue 자료·지필, green 수업·수행, amber 결과, violet 진학)
-export default function StartPanel({ title = "", icon: Icon, tone = "green", headline, text = "", steps = [], children }) {
+export default function StartPanel({ tool = "", title = "", icon: Icon, tone = "green", headline, text = "", steps = [], children }) {
   return <section className="kd-start" data-tone={tone}>
-    {title && <h2 className="kd-start-title">{title}</h2>}
+    {title && <h2 className="kd-start-title">{tool && <ToolMark tool={tool}/>}{title}</h2>}
     <div className="kd-start-card" data-steps={steps.length > 0 || undefined}>
       <div className="kd-start-main">
         {Icon && <span className="ic" aria-hidden="true"><Icon size={24} /></span>}
