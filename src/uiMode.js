@@ -1,3 +1,4 @@
+import { convertHasSheet } from "./hasFlags.js";
 import { isPrintOnly, mapScreenBlocks } from "./printStyles.js";
 
 /* 화면 모드(라이트(NEW) / 다크) 선택과 색 변환 엔진.
@@ -570,8 +571,9 @@ function mapNestedCellSizes(rules) {
 }
 function mapSheet(sheet, mode) {
   if (!sheet || processedSheets.has(sheet) || isPrintOnly(sheet.media?.mediaText)) return;
-  if (sheet.ownerNode?.id === "kd-ui-mode-base") { processedSheets.add(sheet); return; }
+  if (sheet.ownerNode?.id === "kd-ui-mode-base") { processedSheets.add(sheet); convertHasSheet(sheet); return; }
   try { mapRules(sheet.cssRules, mode); processedSheets.add(sheet); } catch { /* 다른 출처(CDN 폰트) 시트는 읽을 수 없음 */ }
+  convertHasSheet(sheet);
 }
 
 const BASE_CSS = {
@@ -6532,11 +6534,12 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "",
     }
   }).observe(document.head, { childList: true });
   // 화면 안에서 붙는 <style>(각 화면이 직접 넣는 CSS)도 글자 하한(13px)만 맞춰요. 색은 건드리지 않아요.
-  const floorStyle = el => { if (el?.sheet && !isPrintOnly(el.media) && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } } };
+  const floorStyle = el => { if (el?.sheet && !isPrintOnly(el.media) && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } convertHasSheet(el.sheet); } };
   Array.from(document.body?.getElementsByTagName("style") || []).forEach(floorStyle);
   if (document.body) new MutationObserver(records => {
     for (const record of records) for (const node of record.addedNodes) {
       if (node.nodeName === "STYLE") floorStyle(node);
+      else if (record.target.nodeName === "STYLE") floorStyle(record.target);
       else if (node.nodeType === 1 && node.getElementsByTagName) Array.from(node.getElementsByTagName("style")).forEach(floorStyle);
     }
   }).observe(document.body, { childList: true, subtree: true });
