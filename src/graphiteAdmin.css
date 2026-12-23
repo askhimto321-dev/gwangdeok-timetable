@@ -67,7 +67,8 @@
     & .kpa .kpa-tw2-list button.on .ic {border-color:var(--kdn-accent)!important;color:var(--kdn-accent)!important}
     & .kpa .kpa-list button.on em {background:var(--kdn-surface)!important;color:var(--kdn-ink-soft)!important}
     & .kpa .kpa-list button.on em.k-bad {color:var(--bad)!important}
-    & .kpa .kpa-list button.on em.k-mid {color:var(--mid)!important}
+    & .kpa .kpa-list button.on em:is(.k-mid,.k-check) {color:var(--mid)!important}
+    & .kpa .kpa-list button.on em.k-ok {color:var(--good)!important}
     & .kpl .kpl-ctabs2 {gap:10px;padding:4px 4px 0 0;font-variant-numeric:tabular-nums}
     & .kpl .kpl-ctabs2 button {white-space:nowrap}
     & .kpl .kpl-views {overflow-x:auto;scrollbar-width:thin}

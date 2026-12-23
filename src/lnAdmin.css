@@ -308,14 +308,6 @@
     /* 팝업 초안은 실제 팝업의 주소, 읽음 상태, 키보드 포커스에 관여하지 않는다. */
     & .ln-popup-preview {align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:12px;padding:16px 19px 24px;border-radius:12px;background:#dfe9ee;border:1px solid #c8d5dd}
     & .ln-popup-preview h3 {display:flex;align-items:center;gap:7px;color:#415e70;margin:0;font-weight:680;font-size:14px}
-    & .ln-popup-preview .ln-sheet {position:static;width:100%;max-width:560px;max-height:none;box-shadow:0 7px 22px #173c4c13;border-radius:14px;overflow:hidden;align-self:center}
-    & .ln-popup-preview .ln-dialog {max-height:none}
-    & .ln-popup-preview .ln-dialog>header {padding:17px 46px 15px 19px}
-    & .ln-popup-preview .ln-mock-close {position:absolute;top:19px;right:18px}
-    & .ln-popup-preview .ln-dialog h2 {font-size:21px}
-    & .ln-popup-preview .ln-message {max-height:205px;padding:18px;min-height:100px;overflow:auto}
-    & .ln-popup-preview .ln-dialog>footer {font-size:14px;padding:10px 18px}
-    & .ln-popup-preview .ln-dialog>footer strong {margin-left:auto;color:white;background:var(--nw-accent);padding:6px 17px;border-radius:7px}
     & .ln-popup-preview+section {grid-column:1/-1}
     & .ln-popup-preview+section>div:has(>article) {grid-template-columns:repeat(auto-fit,minmax(min(385px,100%),1fr))}
     & .ln-popup-preview+section article {min-width:0;grid-template-columns:minmax(0,1fr) auto!important}
@@ -351,12 +343,13 @@
     & .ln-academic-month header span {font-size:14px;color:var(--nw-dim)}
     & .ln-academic-month table {width:100%;table-layout:fixed}
     & .ln-academic-month thead th {font-size:14px!important;padding:5px 2px!important}
-    & .ln-academic-month tbody td {height:clamp(48px,7.2dvh,74px);font-size:14px!important;padding:5px 3px!important;vertical-align:top!important}
+    & .ln-academic-month tbody td {height:clamp(48px,7.2dvh,74px);font-size:14px!important;padding:6px!important;vertical-align:top!important;text-align:left!important}
+    & .ln-academic-month tbody td>b {display:block;padding-inline:2px;line-height:1.4}
     & .ln-academic-month table :is(td,th):first-child {color:#a93d23!important}
     & .ln-academic-month table :is(td,th):last-child {color:#335f9f!important}
     & .ln-academic-month table td.ln-blank {background:#f7f9fa!important}
     & .ln-academic-month table td[aria-current=date] {box-shadow:inset 0 0 0 2px var(--nw-accent);background:#eff9f6!important}
-    & .ln-day-label {display:flex;justify-content:center;gap:2px;font-size:12px;font-weight:650;white-space:nowrap;margin-top:4px;padding:2px;border-radius:4px;background:#d8f1e9;color:#075746}
+    & .ln-day-label {display:flex;justify-content:flex-start;gap:4px;font-size:12px;font-weight:650;white-space:nowrap;margin-top:4px;padding:2px 5px;border-radius:4px;background:#d8f1e9;color:#075746}
     & .ln-day-label span {min-width:0;white-space:normal;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
     & .ln-day-label small {display:none}
     & .ln-academic-month aside {display:flex;flex-direction:column}
@@ -390,7 +383,6 @@
     @media (max-width:760px) {
       & .ln-staff-read progress {margin:0}
       & .ln-popup-preview {padding:12px}
-      & .ln-popup-preview .ln-dialog h2 {font-size:19px}
       & .ln-day-label :is(span,strong) {display:none}
       & .ln-day-label small {display:block;font-size:12px!important}
       & .ln-academic-month header button {padding-inline:7px!important;min-width:36px}

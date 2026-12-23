@@ -130,7 +130,7 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
         <div className="ln-capacity" aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i} data-filled={i<count}/>)}</div>
         <div className="ln-plan-actions no-print">
           <button data-kdn-bare type="button" onClick={onNotes}><NotebookPen size={16}/>상담 기록</button>
-          <button data-kdn-bare type="button" disabled={!count||locked} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={16}/>한 장 인쇄·PDF</button>
+          <button data-kdn-bare type="button" disabled={!count||locked} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={16}/>인쇄·PDF</button>
         </div>
       </div>
       <div className="ln-plan-meta">

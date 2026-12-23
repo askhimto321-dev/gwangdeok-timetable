@@ -407,7 +407,7 @@ export function GradePrintDialog({ open, onClose, onPrint, combined, filtered, t
         {selected.students && narrowed && <p style={{ margin: "0 16px 8px", fontSize: 13 }}>학생 표에만 선택 범위가 적용됩니다. 요약과 분포는 전체 기준입니다.</p>}
         <p className="kpd-hint">인쇄 창에서 ‘PDF로 저장’을 선택할 수 있습니다.</p>
       </div>
-      <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄 / PDF 저장</button></div>
+      <div className="kpd-foot"><button type="button" className="kpd-cancel" onClick={onClose}>취소</button><button type="button" className="kpd-go" disabled={!any} onClick={go}><Printer size={15} aria-hidden="true" /> 인쇄·PDF</button></div>
     </div>
   </div>;
 }

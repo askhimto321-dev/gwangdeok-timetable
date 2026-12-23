@@ -482,7 +482,7 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
       <div className="acts">
         {perm === "default" && <button type="button" className="kdp-btn" onClick={askPermission}><Bell size={15} />브라우저 알림 켜기</button>}
         {perm === "granted" && <span className="kdp-perm"><BellRing size={14} />브라우저 알림 켜짐</span>}
-        <button type="button" className="kdp-btn kdp-print" disabled={all == null} onClick={() => window.print()} title="보고 있는 기간의 일정 인쇄 또는 PDF 저장"><Printer size={15}/>인쇄 · PDF</button>
+        <button type="button" className="kdp-btn kdp-print" disabled={all == null} onClick={() => window.print()} title="보고 있는 기간의 일정 인쇄 또는 PDF 저장"><Printer size={15}/>인쇄·PDF</button>
         <button type="button" className="kdp-btn" onClick={exportIcs} title="휴대폰·구글·아웃룩 캘린더로 가져갈 수 있는 .ics 파일"><Download size={15} />캘린더 파일(.ics)</button>
         {canAssign && <button type="button" className="kdp-btn" onClick={() => newItem(selected, true)}><Send size={15} />일정 보내기</button>}
         <button type="button" className="kdp-btn pri" onClick={() => newItem()}><Plus size={15} />일정 추가</button>

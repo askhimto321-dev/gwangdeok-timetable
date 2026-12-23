@@ -3674,7 +3674,7 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && workspaceMode === "handover" && <DeferredPanel label="업무 인수인계"><Handover onAddToPlanner={plannerOwner ? draft => { setPlannerDraft({ ...draft, nonce: Date.now() }); openWorkspaceMode("planner"); } : null} actor={loggedInTeacher || loggedInDepartment || loggedInAdmin || actor} accounts={accounts} isTeacher={!!loggedInTeacher} canManage={!!(loggedInAdmin || loggedInDepartment || (loggedInTeacher && normalizedTeacherRole(loggedInTeacher) === "gradeHead"))} canEditStructure={!!(loggedInAdmin || loggedInDepartment || loggedInTeacher)} showToast={showToast} /></DeferredPanel>}
     {(activeTeacher || loggedInAdmin || loggedInDepartment) && visitedWorkspaceModes.includes("records") && <div style={{ display: workspaceMode === "records" ? "block" : "none" }} aria-hidden={workspaceMode !== "records"}>
-      <DeferredPanel label={recordRequest?.recordTab==="volunteer"?"봉사활동":recordRequest?.recordTab==="club"?"동아리":"생기부 작성"}><RecordWriter plannerSlot={workspaceMode === "records" ? recordPlannerSlot : undefined} tabRequest={recordRequest} onTabChange={setShownRecordTab} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
+      <DeferredPanel label={recordRequest?.recordTab==="volunteer"?"봉사활동":recordRequest?.recordTab==="club"?"동아리":"생기부 작성"}><RecordWriter onEditProfile={onEditProfile} plannerSlot={workspaceMode === "records" ? recordPlannerSlot : undefined} tabRequest={recordRequest} onTabChange={setShownRecordTab} teacher={activeTeacher} isAdmin={!!loggedInAdmin || (!!loggedInDepartment && !activeTeacher)} readOnly={!!loggedInDepartment && !loggedInAdmin && !activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} actor={actor} showToast={showToast}
         legacy={canUseGradeDepartmentTools ? <GradeDepartmentTools view="records" db={db} persist={persist} showToast={showToast} actor={actor} accessRole={activeAccessRole} homeroomClass={activeTeacher?.homeroomClass || ""} /> : null} /></DeferredPanel>
     </div>}
   </div>;
@@ -5027,7 +5027,7 @@ function StudentView({
   return (
     <div>
       {searchInHeader ? !sid && <div className="no-print kd-tt-search-hint">
-        <h1 style={styles.h1}><ToolMark tool="timetable"/>학생 시간표 조회</h1>
+        <h1 style={styles.h1}><ToolMark tool="student"/>학생 조회</h1>
         <ClassStudentPicker roster={roster} homeClass={homeClass} onPick={id => { setSid(id); setQuery(id); }} />
       </div> : <div className={getUiMode() === "light-new" && controlledSid && controlledQuery && result ? "no-print ln-tt-repeat" : "no-print"}>
         <h1 style={styles.h1}>학생 시간표 조회</h1>
@@ -5162,17 +5162,17 @@ function ClassPrintView({ initialRoom, grade, semester, tables, names, roster, b
       <button type="button" aria-pressed={printPerPage===2} className={printPerPage===2?"active":""} onClick={()=>setPrintPerPage(2)}>2명</button>
     </div>
   </>;
-  const printClass = <button type="button" disabled={!printableStudents.length} style={styles.printBtn} onClick={() => printTimetableDocument(printPaper)}><Printer size={14} /> {sel}반 전체 인쇄</button>;
+  const printClass = <button type="button" disabled={!printableStudents.length} style={styles.printBtn} onClick={() => printTimetableDocument(printPaper)}><Printer size={14} /> {sel}반 전체 인쇄·PDF</button>;
   const viewSwitch = weekAvailable && <div className={light ? "ln-class-views" : "ln-class-switch"} role="group" aria-label="학급별 조회 방식">
     <button type="button" aria-pressed={showingWeek} onClick={()=>setWeekMode(true)}>학급 시간표</button>
-    <button type="button" disabled={!students.length} aria-pressed={!showingWeek} onClick={()=>setWeekMode(false)}>학생별 조회·인쇄</button>
+    <button type="button" disabled={!students.length} aria-pressed={!showingWeek} onClick={()=>setWeekMode(false)}>학생별 조회</button>
   </div>;
   return (
     <div className={light ? "ln-class-desk"+(showingWeek ? " ln-class-preview" : "") : showingWeek ? "ln-class-preview" : undefined}>
       {light ? <>
         <header className="ln-class-head no-print">
           <div className="ln-class-title">
-            <h1>학급별 조회</h1>
+            <h1><ToolMark tool="classPrint"/>학급별 조회</h1>
             <select value={sel || ""} onChange={e=>pickClass(e.target.value)} aria-label="조회할 학급">
               {classes.map(room=><option key={room} value={room}>{grade}학년 {room}반</option>)}
             </select>
@@ -5180,7 +5180,7 @@ function ClassPrintView({ initialRoom, grade, semester, tables, names, roster, b
             {onLogout && <button type="button" style={styles.secondaryBtn} onClick={onLogout}>로그아웃</button>}
           </div>
           {showingWeek
-            ? <button type="button" style={styles.printBtn} onClick={()=>window.print()}><Printer size={15}/> 학급 시간표 PDF/인쇄</button>
+            ? <button type="button" style={styles.printBtn} onClick={()=>window.print()}><Printer size={15}/> 인쇄·PDF</button>
             : printClass}
           <div className="ln-class-actions">
             {viewSwitch}
@@ -5206,10 +5206,10 @@ function ClassPrintView({ initialRoom, grade, semester, tables, names, roster, b
       </> : <div className="no-print">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <h1 style={styles.h1}><ToolMark tool="timetable"/>{showingWeek ? "학급 시간표" : "학급별 일괄 조회"}</h1>
+            <h1 style={styles.h1}><ToolMark tool="classPrint"/>{showingWeek ? "학급 시간표" : "학급별 일괄 조회"}</h1>
             {!showingWeek && <p style={styles.pMuted}>학급을 선택하면 그 반 학생 전체의 시간표를 인쇄할 수 있습니다.</p>}
             {viewSwitch}
-            {showingWeek && <button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={15} /> 학급 시간표 PDF/인쇄</button>}
+            {showingWeek && <button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={15} /> 인쇄·PDF</button>}
           </div>
           {onLogout && <button style={styles.secondaryBtn} onClick={onLogout}>로그아웃</button>}
         </div>
@@ -5267,6 +5267,10 @@ function SubjectGroupView({ roster, enrollments, hasAnyData, announcements }) {
   if (!hasAnyData) return <EmptyState />;
   return (
     <div className={light ? "ln-roster" : undefined}>
+      {light && <header className="ln-roster-head no-print">
+        <h1><ToolMark tool="subjectGroup"/>이동수업반별 명단</h1>
+        {selected && <button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={15} /> 인쇄·PDF</button>}
+      </header>}
       {light && <aside className="no-print">
         <h2>이동수업반</h2>
         <input type="search" placeholder="과목 또는 그룹 검색" aria-label="과목 또는 그룹 검색" value={term} onChange={e=>setTerm(e.target.value)}/>
@@ -5275,13 +5279,13 @@ function SubjectGroupView({ roster, enrollments, hasAnyData, announcements }) {
         </div>
       </aside>}
       <div className="no-print">
-        <h1 style={styles.h1}><ToolMark tool="timetable"/>{light ? "이동수업반 명단" : "이동수업반별 명단 확인하기"}</h1>
+        {!light && <h1 style={styles.h1}>이동수업반별 명단 확인하기</h1>}
         <p style={styles.pMuted}>이동수업 과목·그룹을 선택하면 그 수업을 듣는 학생 명단(원소속반 포함)을 확인하고 인쇄할 수 있습니다.</p>
         <select aria-label="이동수업반" value={sel || ""} onChange={e => { setTerm(""); setSel(e.target.value); }} style={{ ...styles.loginInput, maxWidth: 420, marginBottom: 12 }}>
           {!selected && <option value="" disabled>{bySubject.length ? "이동수업반 선택" : "등록된 이동수업반이 없습니다."}</option>}
           {bySubject.map(([key, v]) => <option key={key} value={key}>{key} — {v.students.length}명</option>)}
         </select>
-        {selected && <div style={styles.printBar}><div style={{ color: "#8a8578", fontSize: 13 }}>{light ? "" : `${sel} · ${selected.students.length}명`}</div><button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={14} /> 명단 인쇄</button></div>}
+        {!light && selected && <div style={styles.printBar}><div style={{ color: "#8a8578", fontSize: 13 }}>{`${sel} · ${selected.students.length}명`}</div><button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={14} /> 인쇄·PDF</button></div>}
       </div>
       <div id="print-area" className="elective-print">
         {selected && (
@@ -5565,7 +5569,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
       <div className="kdn-notice-hero" style={styles.noticeHero}>
         <div style={{minWidth:0}}>
           <span style={styles.noticeHeroEyebrow}>공지·수업자료</span>
-          <h1 style={styles.noticeHeroTitle}><ToolMark tool="notice"/>공지 관리</h1>
+          <h1 style={styles.noticeHeroTitle}><ToolMark tool="notice"/>공지·수업자료</h1>
           <p style={styles.noticeHeroText}>{teacher.name} 선생님{teacher.homeroomClass ? ` · ${teacher.homeroomClass}반 담임` : ""}{viewingAsAdmin ? " · 관리자 열람" : ""}</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap:"wrap" }}>
@@ -5707,7 +5711,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
               </aside>
             </div>
 
-            <div style={styles.teacherComposerFooter}>
+            <div className="kdn-ntc-foot" style={styles.teacherComposerFooter}>
               <div className="kdn-hide-new" style={styles.teacherComposerFooterText}>제목·내용·기한은 선택 항목입니다. 파일이나 링크만으로도 등록할 수 있습니다.</div>
               <button style={{ ...styles.primaryBtn, minWidth: saving ? 220 : 132, justifyContent: "center" }} onClick={addNotice} disabled={saving}>{saving ? <Loader2 size={14} className="spin" /> : <Save size={14} />} {saving ? (savingStage || "저장 중") : "게시글 등록"}</button>
             </div>
@@ -6407,7 +6411,7 @@ function TimetableCard({ result, sid, classPreview = false }) {
         {focus && view === "timetable" && <span className="no-print ln-class-next">
           {lessonSlot.state === "now" ? "지금" : "다음"} {lessonSlot.period}교시　{focus.displaySubject || focus.subject} · {ttPlace(focus) || (focus.type === "move" ? "교실 확인" : student.class+"반 교실")}
         </span>}
-        <button type="button" className="no-print" style={styles.printBtn} onClick={event => printSingleTimetableCard(event.currentTarget.closest(".student-timetable-card"))}><Printer size={14} /> {classPreview ? "이 학생 인쇄" : "개별 출력 / PDF"}</button>
+        <button type="button" className="no-print" style={styles.printBtn} onClick={event => printSingleTimetableCard(event.currentTarget.closest(".student-timetable-card"))}><Printer size={14} /> {classPreview ? "이 학생 인쇄·PDF" : "인쇄·PDF"}</button>
       </div>
       <div className="no-print" style={styles.studentViewTabs}>
         <button type="button" aria-pressed={view==="timetable"} onClick={() => setView("timetable")} style={{ ...styles.studentViewTab, ...(view === "timetable" ? styles.studentViewTabActive : {}) }}><Calendar size={14} /> 시간표</button>
@@ -7013,7 +7017,7 @@ function AdminStaffNoticePanel({ accounts, notices, persist, showToast }) {
       <input value={title} onChange={event => setTitle(event.target.value)} placeholder="공지 제목" style={{ ...styles.loginInput, marginTop: 10 }} />
       <textarea value={body} onChange={event => setBody(event.target.value)} rows={5} placeholder="공지 내용을 입력하세요." style={styles.textareaInput} />
       <label style={{ display: "grid", gap: 5, marginTop: 10, maxWidth: 230, fontSize: 11, fontWeight: 850, color: "#6d665c" }}>
-        마감일자 <span style={{ fontSize: 9.5, fontWeight: 650, color: "#999184" }}>선택 · 마감 3일 전부터 개인 알림 표시</span>
+        마감일자 <span style={{ fontSize: 13, fontWeight: 650, color: "#999184" }}>선택 · 마감 3일 전부터 개인 알림 표시</span>
         <input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} style={{ ...styles.loginInput, marginTop: 0 }} />
       </label>
       <button type="button" disabled={busy} onClick={submit} style={{ ...styles.primaryBtn, marginTop: 10 }}>{busy ? <Loader2 className="spin" size={14} /> : <Send size={14} />} 공지 보내기</button>
@@ -7259,7 +7263,7 @@ function AdminConsole(props) {
       <h1 className="kdr-hide-wide" style={styles.h1}>통합 관리자</h1>
       <p className="kdr-hide-wide" style={styles.pMuted}>시간표·성적 데이터와 계정·접근 권한을 한 곳에서 관리합니다.</p>
       <div className="admin-scope-sticky" style={styles.adminScopePanel}>
-        <div style={styles.adminScopeIdentity}><Calendar size={16} /><div><b style={{ display: "block", fontSize: 11 }}>{isNewUi() ? ({home:"관리 홈",timetable:"시간표 관리",grades:"성적 데이터",classGrades:"반별 성적",accounts:"계정 관리",staffNotices:"교직원 공지",academicCalendar:"학사일정",siteAnnouncements:"전체 공지 팝업",susiNaviBeta:"수시 NAVI 자료",feedback:"건의·버그",backup:"백업·복원"})[sub] || "관리 범위" : "관리 범위"}</b><span style={{ display: "block", marginTop: 2, fontSize: 9.5, color: "#8a8578" }}>관리자 메뉴 공통 학년·학기</span></div></div>
+        <div style={styles.adminScopeIdentity}><Calendar size={16} /><div><b style={{ display: "block", fontSize: 11 }}>{isNewUi() && <ToolMark tool={`admin-${sub}`}/>}{isNewUi() ? ({home:"관리 홈",timetable:"시간표 관리",grades:"성적 데이터",classGrades:"반별 성적",accounts:"계정 관리",staffNotices:"교직원 공지",academicCalendar:"학사일정",siteAnnouncements:"전체 공지 팝업",susiNaviBeta:"수시NAVI Beta",feedback:"건의·버그",backup:"백업·복원"})[sub] || "관리 범위" : "관리 범위"}</b>{!isNewUi() && <span style={{ display: "block", marginTop: 2, fontSize: 9.5, color: "#8a8578" }}>관리자 메뉴 공통 학년·학기</span>}</div></div>
         <ScopeGroup label="학년">{GRADES.map(g => <ScopeBtn key={g} active={props.grade === g} disabled={DISABLED_GRADES.includes(g)} onClick={() => { if (g !== props.grade && mayLeaveStaff(staffGuard)) props.setGrade(g); }}>{g}학년{DISABLED_GRADES.includes(g) ? " (준비중)" : ""}</ScopeBtn>)}</ScopeGroup>
         <SemesterScope semester={props.semester} setSemester={next => { if (next !== props.semester && mayLeaveStaff(staffGuard)) props.setSemester(next); }} />
         <div style={styles.adminScopeCaption}><span>현재</span><strong>{props.grade}학년 · {props.semester === "sem1" ? "1학기" : "2학기"}</strong></div>

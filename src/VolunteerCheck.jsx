@@ -9,6 +9,7 @@ import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ListChecks, Columns2, AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
+import StartPanel from "./StartPanel.jsx";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
 import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
@@ -856,7 +857,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={guideOpen} onClick={()=>setGuideOpen(v=>!v)}>
             <HelpCircle size={15}/>나이스 엑셀 받는 곳</button>
         </VolunteerMenu>}
-        {desk ? <VolunteerMenu output title={<><Printer size={16}/>인쇄·PDF / 엑셀</>}>
+        {desk ? <VolunteerMenu output title={<><Printer size={16}/>인쇄·PDF·엑셀</>}>
           {shownView === "students" && <>
             <span>{grade}학년 {cls ? cls+"반" : ""} {picked ? "· "+picked.no+"번 "+(pickedCmp?.neisName || picked.name) : ""}</span>
             {studentPrint}
@@ -1109,13 +1110,11 @@ function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, onReview, on
       {(doc.pdfs || []).length ? <button type="button" data-kdn-bare className="kvt-btn" onClick={onReread}>저장된 PDF로 다시 읽기</button> : <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}>PDF 올리기</button>}
     </div>}
     {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
-    {shownMode === "files" && <SavedFiles doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} onFixFile={onFixFile} />}
+    {shownMode === "files" && <SavedFiles blank={!pending.length && !doc.forms.length && !busy} doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} onFixFile={onFixFile} />}
     {shownMode === "all" && <FormList dirtyRef={unsavedForm} compared={compared} onReview={onReview} rosterName={rosterName} year={year} doc={doc} pending={pending} failed={failed} by={by} canEdit={canEdit} focusId={focusId} onPatch={onPatch} onRemove={onRemove} onAddBlank={onAddBlank} />}
-    {!pending.length && !doc.forms.length && !busy && shownMode !== "neis" && !(shownMode === "todo" && failed.length) && <div className="kvc-empty kvc-drop">
-      <Upload size={22} /><b>봉사활동 실시 확인서 PDF를 올려 주세요.</b>
-      <small>PDF 원본은 올릴 때 저장합니다. 확인서에는 인식한 내용과 명단·머리글 이미지가 저장됩니다.</small>
-      {canEdit && <button type="button" data-kdn-bare className="kvc-btn is-main" onClick={onUpload}><Upload size={15} /> 확인서 올리기</button>}
-    </div>}
+    {!pending.length && !doc.forms.length && !busy && shownMode !== "neis" && !(shownMode === "todo" && failed.length) && <StartPanel icon={FileText} tone="green" headline="올린 확인서가 없어요" text="봉사활동 실시 확인서 PDF의 원본과 읽은 내용, 명단·머리글 그림을 저장해요.">
+      {canEdit && <button type="button" data-kdn-bare className="go" onClick={onUpload}><Upload size={16} aria-hidden="true" />확인서 올리기</button>}
+    </StartPanel>}
   </div>;
 }
 
@@ -1135,7 +1134,7 @@ const openPrintWindow = (title, wait = "불러오는 중…") => {
   return win;
 };
 const fillPrintWindow = async (win, title, sub, css, body) => {
-  win.document.open(); win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_BASE}${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${esc(sub)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${body}</body></html>`); win.document.close();
+  win.document.open(); win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_BASE}${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${esc(sub)}</span></div><div class="bar"><button onclick="print()">인쇄·PDF</button></div>${body}</body></html>`); win.document.close();
   await Promise.all([...win.document.images].map(im => im.complete ? null : new Promise(res => { im.onload = im.onerror = res; })));
   win.focus(); win.print();
 };
@@ -1230,7 +1229,7 @@ table.meta td.st{text-align:left;line-height:1.9}table.meta td.st span{display:i
   section.one .photo .pg:not(.head){position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;border:0}
   section.one .photo .pg.head{max-height:90%;object-fit:contain}
 }`;
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${list.length ? sections.join("") : "<p>이 반 학생이 들어 있는 확인서가 없어요.</p>"}</body></html>`;
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄·PDF</button></div>${list.length ? sections.join("") : "<p>이 반 학생이 들어 있는 확인서가 없어요.</p>"}</body></html>`;
   win.document.open(); win.document.write(html); win.document.close();
   const imgsIn = [...win.document.images];
   await Promise.all(imgsIn.map(im => im.complete ? null : new Promise(res => { im.onload = im.onerror = res; })));
@@ -1313,7 +1312,7 @@ table.meta{margin:0 0 8px;font-size:14px}table.meta th{width:86px;background:#f3
 .sumt{table-layout:fixed;font-size:13.5px;line-height:1.5}.sumt th{padding:8px 6px;font-size:13px}.sumt td{padding:9px 8px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.sumt td.n{font-weight:800}.sumt td.t{text-align:left}.sumt td.t b{display:block;font-size:14px}.sumt td small{display:block;margin-top:2px;font-size:12px;color:#5b606b}.sumt td.fl{font-size:12.5px;color:#3d4250}.sumt p{margin:0}.sumt .tgs{margin-bottom:3px}.sumt .tx{font-size:13px}.sumt tbody tr:nth-child(even) td{background:#faf9f6}.sumt tr.done td{color:#8a8f99}.tg{font-style:normal;display:inline-block;white-space:nowrap;margin:1px 3px 1px 0;padding:0 7px;border-radius:99px;background:#fde7c2;color:#7a4508;font-weight:700;font-size:11.5px}
 td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.ok{color:#13804f;font-weight:700}td.out{color:#b42318;font-weight:700}td.st{font-size:11.5px;color:#5b606b}
 @media print{.bar{display:none}body{padding:0}}`;
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄 · PDF로 저장</button></div>${sections.join("") || "<p>모을 수정사항이 없어요.</p>"}</body></html>`;
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${esc(today)}</title><style>${css}</style></head><body><div class="top"><h1>${esc(title)}</h1><span>${list.length}장 · ${esc(today)}</span></div><div class="bar"><button onclick="print()">인쇄·PDF</button></div>${sections.join("") || "<p>모을 수정사항이 없어요.</p>"}</body></html>`;
   win.document.open(); win.document.write(html); win.document.close();
   const imgsIn = [...win.document.images];
   await Promise.all(imgsIn.map(im => im.complete ? null : new Promise(res => { im.onload = im.onerror = res; })));
@@ -1512,7 +1511,7 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
   </section>;
 }
 
-function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFile, onFixFile }) {
+function SavedFiles({ blank, doc, pending = [], canEdit, busy, onRereadOne, onRemoveFile, onFixFile }) {
   const [opening, setOpening] = useState("");
   const names = new Map();
   (doc.pdfs || []).forEach(p => names.set(p.name, { name: p.name, pdf: p, forms: 0, at: p.at, by: p.by }));
@@ -1533,7 +1532,7 @@ function SavedFiles({ doc, pending = [], canEdit, busy, onRereadOne, onRemoveFil
     setOpening("");
   };
   const fmtDate = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
-  if (!list.length) return <div className="kvc-empty"><FileText size={20} /><b>올린 확인서 파일이 없어요.</b></div>;
+  if (!list.length) return blank ? null : <div className="kvc-empty"><FileText size={20} /><b>올린 확인서 파일이 없어요.</b></div>;
   const totalForms = list.reduce((t, it) => t + it.forms, 0), withPdf = list.filter(it => it.pdf).length;
   return <div className="kvf">
     <p className="kvf-sum"><span>파일 <b>{list.length}</b>개</span><span>확인서 <b>{totalForms}</b>장</span><span className={withPdf < list.length ? "is-warn" : ""} title="원본이 저장된 파일만 열기·다시 읽기·원본 사진이 돼요">원본 저장 <b>{withPdf}</b>/{list.length}</span></p>
@@ -1559,7 +1558,9 @@ function NeisFiles({ neis, canEdit, onRemove, onUpload }) {
   (neis?.rows || []).forEach(r => { const k = `${r.grade}-${r.cls}`; const g = groups.get(k) || { key: k, grade: Number(r.grade), cls: Number(r.cls), rows: 0, students: new Set() }; g.rows++; g.students.add(r.no); groups.set(k, g); });
   const list = [...groups.values()].sort((a, b) => a.grade - b.grade || a.cls - b.cls).map(g => ({ ...g, meta: neis?.classes?.[g.key] || { at: neis?.at, by: neis?.by, file: "" } }));
   const fmt = t => t ? new Date(t).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
-  if (!list.length) return <div className="kvc-empty"><FileSpreadsheet size={20} /><b>올린 나이스 누가기록 엑셀이 없어요.</b>{canEdit && <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}><Upload size={14} /> 나이스 반별 엑셀 올리기</button>}</div>;
+  if (!list.length) return <StartPanel icon={FileSpreadsheet} tone="blue" headline="올린 나이스 엑셀이 없어요" text="반별 누가기록을 올리면 확인서와 시간을 대조해요.">
+    {canEdit && <button type="button" data-kdn-bare className="go" onClick={onUpload}><Upload size={16} aria-hidden="true" />나이스 엑셀 올리기</button>}
+  </StartPanel>;
   const grades = [...new Set(list.map(it => it.grade))];
   const totalStu = list.reduce((t, it) => t + it.students.size, 0), totalRows = list.reduce((t, it) => t + it.rows, 0);
   return <div className="kvf kvn">

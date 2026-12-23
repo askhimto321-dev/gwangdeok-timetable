@@ -1,5 +1,5 @@
 html:has(dialog.kd-inbox[open]) {overflow:hidden;scrollbar-gutter:stable}
-dialog.kd-inbox {
+:is(dialog.kd-inbox,.kd-inbox.is-preview) {
   --ki-bg:#fff;--ki-tint:#f4f7f9;--ki-ink:#162e3b;--ki-muted:#506471;--ki-line:#d3dee3;
   --ki-key:#006454;--ki-active:#e1f3ee;--ki-warn:#8a4b06;--ki-blue:#1e55a0;--ki-red:#a52820;
   --ki-orange:#a8410b;--ki-teal:#0b6470;--ki-violet:#5b46a6;--ki-slate:#44596a;
@@ -10,11 +10,20 @@ dialog.kd-inbox {
   font:500 15px/1.55 Pretendard,"Malgun Gothic",sans-serif;letter-spacing:-.012em;
   font-variant-numeric:tabular-nums;overflow-wrap:anywhere;word-break:keep-all;
 }
-html[data-kd-face="round"] dialog.kd-inbox {font-family:NanumSquareRound,Pretendard,"Malgun Gothic",sans-serif}
-html[data-kd-ui="dark"] dialog.kd-inbox {
+html[data-kd-face="round"] :is(dialog.kd-inbox,.kd-inbox.is-preview) {font-family:NanumSquareRound,Pretendard,"Malgun Gothic",sans-serif}
+html[data-kd-ui="dark"] :is(dialog.kd-inbox,.kd-inbox.is-preview) {
   color-scheme:dark;--ki-bg:#132734;--ki-tint:#0f202c;--ki-ink:#f2f8fa;--ki-muted:#b9cbd3;
   --ki-line:#36515b;--ki-key:#85efd5;--ki-active:#1d4142;--ki-warn:#ffd197;--ki-blue:#9dcaff;--ki-red:#ffb7ae;
   --ki-orange:#ffb88f;--ki-teal:#8adbe6;--ki-violet:#cdbfff;--ki-slate:#c2d3de;--ki-bar:#0c2f2d;
+}
+/* 관리자 › 전체 공지 팝업의 미리보기. 실제 창과 같은 틀을 화면 안에 놓는다. */
+.kd-inbox.is-preview {
+  position:static;width:100%;max-height:none;margin:0;box-shadow:0 7px 22px #173c4c1c;align-self:center;
+  & .ki-window {max-height:none}
+  & .ki-head {padding-block:12px;& b {font-size:17px;font-weight:700}& svg:last-child {margin-left:auto;color:#fff}}
+  & .ki-body {max-height:230px}
+  & .ki-actions b {padding:7px 12px;border:1px solid var(--ki-line);border-radius:8px;color:var(--ki-muted);font-size:14px;font-weight:650}
+  & .ki-foot .ki-main {margin-left:auto;padding:7px 18px;border-radius:8px;background:#006854;color:#fff;font-size:14px;font-weight:650}
 }
 dialog.kd-inbox::backdrop {background:rgba(9,30,42,.54)}
 .kd-inbox * {box-sizing:border-box;min-width:0}

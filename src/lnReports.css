@@ -58,7 +58,7 @@ html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-hero,.kdn-sim-hero) {
   border-radius:12px!important;gap:14px;padding:20px 24px;
 }
 html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-hero-copy,.kdn-sim-hero-copy)>span {color:#a7efd4!important}
-html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-hero-copy,.kdn-sim-hero-copy)>b {font-size:clamp(21px,1.7vw,28px)!important}
+html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-hero-copy,.kdn-sim-hero-copy)>b {font-size:var(--s22,21px)!important}
 html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-hero-copy,.kdn-sim-hero-copy)>b em {color:#b7f9ce!important}
 html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-hero-copy,.kdn-sim-hero-copy)>:is(small,p) {color:#d8eee9!important}
 html[data-kd-theme="light-new"] .ln-report :is(.kdn-gi-card,.kdn-gi-sub,.kdn-sim-editor,.kdn-sim-side>section) {border-radius:12px;box-shadow:none}
@@ -259,7 +259,7 @@ html[data-kd-theme="light-new"] .v7-person-name b {font-size:19px;color:#fff!imp
 html[data-kd-theme="light-new"] .v7-person-name small {display:block;color:#d2ebe5!important;margin-top:3px;font-size:13px!important}
 html[data-kd-theme="light-new"] .v7-facts {display:grid;grid-template-columns:1fr 1fr;padding-top:12px;border-top:1px solid #ffffff42;font-size:13px}
 html[data-kd-theme="light-new"] .v7-facts span {display:block;font-size:14px;color:#d3ece6}
-html[data-kd-theme="light-new"] .v7-facts b {font-weight:750;font-size:clamp(22px,2vw,31px);color:inherit!important}
+html[data-kd-theme="light-new"] .v7-facts b {font-weight:750;font-size:var(--s30,22px);color:inherit!important}
 html[data-kd-theme="light-new"] .v7-facts>div+div {padding-left:16px;border-left:1px solid #ffffff42;color:#b6f7bd}
 html[data-kd-theme="light-new"] .v7-chart .v7-between:last-child {border-top:1px solid #d4dfe6;padding-top:12px}
 html[data-kd-theme="light-new"] .v7-course {grid-area:1/2/3;gap:10px}

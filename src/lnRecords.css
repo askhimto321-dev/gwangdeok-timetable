@@ -418,11 +418,11 @@ html[data-kd-theme="light-new"] body .kdn-app {
   & .kdp .kdp-grid { background: #bdccd8; gap: 1px; border: 1px solid #bdccd8; }
   & .kdp .kdp-grid .wd { background: #edf2f7; padding: 7px; }
   & .kdp .kdp-grid .cell {
-    position: relative; border: 0; border-radius: 0; padding: 4px;
+    position: relative; border: 0; border-radius: 0; padding: 7px 6px 5px; gap: 4px;
     min-height: clamp(58px,calc((100dvh - 326px)/var(--weeks,6)),123px);
-    justify-content: center; text-align: center;
+    justify-content: flex-start; text-align: left;
   }
-  & .kdp .kdp-grid .cell .d { justify-content: center; font-size: 14px; }
+  & .kdp .kdp-grid .cell .d { justify-content: flex-start; padding-inline: 2px; font-size: 14px; }
   & .kdp .kdp-grid .cell.out { background: #f1f5f8; opacity: 1; color: #536b7b; }
   & .kdp .kdp-grid .cell.is-sel { box-shadow: inset 0 0 0 2px #008566; }
   & .kdp .kdp-grid .cell :is(.me,.sch) { font-size: 12px; line-height: 1.4; border-radius: 5px; padding: 2px; border: 0; }

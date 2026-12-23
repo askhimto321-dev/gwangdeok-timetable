@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import React, { useEffect, useState } from "react";
 import { Pencil, CalendarDays, CheckCheck, ChevronRight, ChevronLeft, ClipboardList, ArrowUpRight, Users, ShieldCheck, X, History } from "lucide-react";
 import { ClassWeekCard, fullSubject, schoolDayState } from "./ZoneToday.jsx";
@@ -286,7 +287,7 @@ export default function LightNewZone({ pinOwner, homeLabel, grid, gridLabel, nam
   const recent = links.has(lastKey) ? { ...links.get(lastKey), key:lastKey } : null;
   return <div className="lnz">
     <div className="lnz-head">
-      <h2>{showWeek ? "학급 시간표" : <><span>업무 보드</span>{showDates && <b>주간 일정</b>}</>}</h2>
+      <h2><ToolMark tool="board"/>{showWeek ? "학급 시간표" : <><span>업무 보드</span>{showDates && <b>주간 일정</b>}</>}</h2>
       <span>{homeLabel}</span>
       {!showWeek && <button className="lnz-switch" type="button" data-kdn-bare aria-pressed={showDates}
         onClick={()=>setShowDates(value=>!value)}>

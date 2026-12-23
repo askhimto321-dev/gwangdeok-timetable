@@ -401,7 +401,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  const heading = <div className="t"><b><ToolMark tool="placement"/>{year + 1}학년도 {nextGrade}학년 반편성</b>
+  const heading = <div className="t"><b><ToolMark tool="placement"/>반편성·분리희망</b><small>{year + 1}학년도 {nextGrade}학년</small>
     <PlacementGradeTabs grade={grade} options={gradeOptions} onChange={onGradeChange} focusTarget={gradeFocus} />
   </div>;
   if (placement === undefined) return <div className="kpl"><style>{CSS}</style><section className="kpl-head">{heading}</section><LoadState title="반편성 자료"/></div>;
