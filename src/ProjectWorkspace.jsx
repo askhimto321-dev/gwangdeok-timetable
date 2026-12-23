@@ -22,6 +22,7 @@ import "./projectWorkspace.css";
 import { ProjectHeading, ProjectPending, ProjectSteps } from "./ProjectFrame.jsx";
 import { ProjectTour,ProjectFiles,projectOutput } from "./ProjectTools.jsx";
 import "./projectProgress.css";
+import "./projectTone.css";
 
 const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);
 const nextStep=p=>["planned","reportReturned","reportSubmitted","reviewed","approved"].includes(p.status)?"actual":"plan";
@@ -315,7 +316,8 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
       if(op==="submitPlan") setPlanStage("proof");
       if(op==="acceptPlan") setPlanStage(null);
       if(op==="apply") setStep("plan");
-      if(op==="acceptPlan") setStep("actual");
+      // 검토자는 승인한 계획에 머문다. 보고서 작성은 담당교사 몫이라 자기 프로젝트일 때만 넘어간다.
+      if(op==="acceptPlan" && saved.teacherId===d.actor.id) setStep("actual");
       if(op==="approve") setStep("results");
       if(op==="list" && (role==="student" || p?.id!==saved.id)) setStep("apply");
       if(op!=="list"){
@@ -363,6 +365,8 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
   }
   const formReady=step==="apply" || p?.id && (step==="plan" || nextStep(p)==="actual" || (p.status==="withdrawn" && (p.actual.length>0 || !!p.photoCount || p.result || p.reflection)));
   const waiting=data.projects.filter(inReview).length;
+  const upNext=data.projects.find(x=>inReview(x) && x.id!==p?.id);
+  const canReviewNow=!!p && inReview(p);
   const deskList=<DeskList key={teacherId} data={data} selected={p?.id} open={open} disabled={busy} create={()=>open(null,"apply")} picker={wide}/>;
   const practiceRole=preview && <div className="vp-practice">
     <b title="페이지를 닫으면 연습 기록이 사라집니다.">2027 가상 자료</b>
@@ -434,7 +438,11 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
         {wide && !overview && step!=="results" && deskList}
       </div>}
     </div>
-    {notice && <div role="status" className="vp-good">{notice}</div>}
+    {notice && <div role="status" className="vp-good">{notice}
+      {!overview && !settings && instructor.reviewer && upNext && upNext.id!==p?.id && !canReviewNow &&
+        <button type="button" className="vp-btn small" data-kdn-bare disabled={busy} onClick={()=>open(upNext,projectStep(upNext))}>
+          다음 검토: {upNext.title}{waiting>1?" 외 "+(waiting-1)+"건":""}<ChevronRight size={15} aria-hidden="true"/></button>}
+    </div>}
     {error && <div className="vp-warn" role="alert">{error}</div>}
     {pending && <div className="vp-warn vp-head" role="alert">
       <span>{pending.retry?"아직 저장 기록이 없습니다. 같은 요청 번호로 다시 보낼 수 있습니다.":"저장 응답을 받지 못했습니다. 입력한 내용은 이 창에 남아 있습니다."}</span>

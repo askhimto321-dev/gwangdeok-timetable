@@ -245,7 +245,7 @@ html[data-kd-theme="light-new"] .ln-class-week{display:grid;grid-template-column
 html[data-kd-theme="light-new"] .ln-class-week>aside, html[data-kd-theme="light-new"] .ln-class-week .kdz-week{background:white;border:1px solid #cbd9dc;border-radius:12px;padding:16px;min-width:0}
 html[data-kd-theme="light-new"] .ln-class-week h3{margin:0 0 14px;font-size:17px;line-height:1.35}
 html[data-kd-theme="light-new"] .ln-class-week .kdz-week h3 small{margin-left:10px}
-html[data-kd-theme="light-new"] .ln-class-week>aside>div{border-top:1px solid #d8e3e5;display:grid;gap:5px;font-size:14px;line-height:1.42;padding:10px 0;overflow-wrap:anywhere}
+html[data-kd-theme="light-new"] .ln-class-week>aside>div{border-top:1px solid #d8e3e5;display:grid;gap:3px;font-size:14px;line-height:1.42;padding:8px 0;overflow-wrap:anywhere}
 html[data-kd-theme="light-new"] .ln-class-week>aside>div strong{color:#006b54}
 html[data-kd-theme="light-new"] .ln-class-week .kdz-week td, html[data-kd-theme="light-new"] .ln-class-week .kdz-week tbody th{height:clamp(42px,7.1vh,78px);padding:4px!important;white-space:normal!important;overflow-wrap:anywhere}
 @media(max-width:1000px){

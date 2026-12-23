@@ -1,4 +1,5 @@
 import LoadState from "./LoadState.jsx";
+import StartPanel from "./StartPanel.jsx";
 import { localYearKey } from "./schoolYear.js";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -2173,7 +2174,12 @@ function naviFavoriteTarget(favorites, target) {
   return matches.find(item => !item.admissionType && !item.track && !item.detailType) || null;
 }
 
-function EmptyData({ isAdmin }) {
+function EmptyData({ isAdmin, onOpenData, onPlan, planCount }) {
+  if (isNewUi()) return <StartPanel icon={Database} tone="violet" headline="수시NAVI 자료가 아직 없어요" text={onOpenData ? "" : "관리자가 교사용 파일을 반영하면 열려요."}
+    steps={["경기도교육청 교사용 파일 올리기", "대학·모집단위 검색", "수시 지원 구성에 6장까지 담기"]}>
+    {onOpenData && <button type="button" className="go" onClick={() => onOpenData("susiNaviBeta")}><Upload size={16} /> 자료 올리기</button>}
+    <button type="button" onClick={onPlan}>수시 지원 구성 {planCount}/6</button>
+  </StartPanel>;
   return (
     <div style={ui.empty}>
       <Database size={34} color="#8a91a2" />
@@ -2442,6 +2448,7 @@ function MiniStat({ label, value }) {
 
 export default function SusiNaviBetaView({
   isAdmin = false,
+  onOpenData,
   selectedStudent = null,
   favorites = [],
   onToggleFavorite: toggleFavorite,
@@ -3188,7 +3195,7 @@ export default function SusiNaviBetaView({
       {recommendationDisplayStatus === "loading" && <div style={ui.optionalLoadNotice}><Loader2 className="spin" size={13}/>대학별 권장과목은 백그라운드에서 추가 연결 중입니다. 대학 검색과 최저 판정은 바로 사용할 수 있습니다.</div>}
       {recommendationDisplayStatus === "error" && <div style={{...ui.optionalLoadNotice,...ui.optionalLoadError}}><AlertTriangle size={13}/>권장과목 추가자료만 불러오지 못했습니다. 다른 NAVI 기능은 정상적으로 사용할 수 있습니다.<button type="button" onClick={()=>setRecommendedReload(value=>value+1)}>권장과목 다시 연결</button></div>}
 
-      {!data && viewTab !== "workspace" ? <><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={supportPlan.length}/><EmptyData isAdmin={isAdmin} /></> : <>
+      {!data && viewTab !== "workspace" ? <>{!isNewUi() && <SupportPlanButton onClick={() => navigateViewTab("workspace")} count={supportPlan.length}/>}<EmptyData isAdmin={isAdmin} onOpenData={onOpenData} onPlan={() => navigateViewTab("workspace")} planCount={supportPlan.length}/></> : <>
         <div className="susi-beta-view-toolbar" style={ui.viewToolbar}>
           <div className="susi-beta-view-tabs ac-steps" style={ui.viewTabs} role="tablist" aria-label="수시NAVI 화면 구분">
             <button type="button" role="tab" aria-selected={viewTab === "search"} onClick={() => navigateViewTab("search")} style={{ ...ui.viewTab, ...(viewTab === "search" ? ui.viewTabActive : {}) }}><span>1</span><b>기준 설정</b><small>환산·검색 조건</small></button>

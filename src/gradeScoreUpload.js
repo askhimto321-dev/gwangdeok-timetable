@@ -136,6 +136,13 @@ function parsePerformanceAreaHeader(value, index) {
   return { id: `area-${index}`, name: raw || `수행 영역 ${index + 1}`, maxScore: 100, weight: 0, order: index };
 }
 // 이미 올린 한 파일(보통 한 반)만 새 파일로 바꾼다. 반이나 수행 영역이 다르면 바꾸지 않고 이유를 돌려준다.
+// 지필 두 번의 비율을 아직 안 고쳤으면(처음 값 25·25) 수행평가를 뺀 나머지를 똑같이 나눕니다. 직접 고친 값은 그대로 둡니다.
+export function spreadWrittenWeights(written, areas) {
+  const rest = 100 - (areas || []).reduce((sum, area) => sum + (Number(area.weight) || 0), 0);
+  if (written.length !== 2 || rest <= 0 || rest >= 100 || !written.every(item => Number(item.weight) === 25)) return written;
+  return rest === 50 ? written : written.map(item => ({ ...item, weight: Math.round(rest * 50) / 100 }));
+}
+
 export function replacePerformanceFile(existing, file, others = []) {
   const classText = item => (item.classes || []).join(", ") + "반";
   const areaKey = item => (item.areas || []).map(area => normalizeToken(area.name) + ":" + area.maxScore).join("|");

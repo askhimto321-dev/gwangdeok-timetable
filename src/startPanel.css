@@ -1,0 +1,67 @@
+/* 빈 화면(StartPanel)과 학생 고르기(ClassStudentPicker). 색은 화면 공통 변수라 다크에서도 그대로 씁니다. */
+.kd-start,.kd-pick {--t:#0b7a5f;--t-ink:#075b47;--t-soft:color-mix(in srgb,var(--t) 11%,var(--kdn-surface,#fff));--t-line:color-mix(in srgb,var(--t) 32%,var(--kdn-surface,#fff))}
+.kd-start[data-tone="blue"],.kd-pick {--t:#2563eb;--t-ink:#1e40af}
+.kd-start[data-tone="amber"] {--t:#d97706;--t-ink:#92400e}
+.kd-start[data-tone="violet"] {--t:#7c3aed;--t-ink:#5b21b6}
+.kd-start {display:grid;gap:14px;min-width:0}
+.kd-start .kd-start-title {margin:0;font-size:22px;font-weight:800;line-height:1.35;color:var(--kdn-ink,#10283c)}
+.kd-start-card {display:grid;border:1px solid var(--kdn-line,#c4d1d9);border-radius:14px;background:var(--kdn-surface,#fff);overflow:hidden}
+.kd-start-card[data-steps] {grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr)}
+.kd-start-main {display:grid;justify-items:start;align-content:center;gap:10px;padding:34px 36px;min-width:0}
+.kd-start-main .ic {display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--t-soft);color:var(--t);box-shadow:inset 0 0 0 1px var(--t-line)}
+.kd-start-main>b {font-size:19px;font-weight:800;line-height:1.45;color:var(--kdn-ink,#10283c);word-break:keep-all}
+.kd-start-main p {margin:0;max-width:52ch;font-size:15px;line-height:1.6;color:var(--kdn-muted,#42596a);word-break:keep-all}
+.kd-start-main .acts {display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.kd-start-main .acts button {display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 18px;border:1px solid var(--kdn-control-line,#a4b9c2);border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#10283c);font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:transform .14s cubic-bezier(.23,1,.32,1),background-color .14s ease}
+.kd-start-main .acts button.go {border-color:var(--kdn-accent,#006d59);background:var(--kdn-accent,#006d59);color:var(--kdn-accent-ink,#fff)}
+.kd-start-main .acts button:active {transform:scale(.98)}
+.kd-start-steps {display:grid;align-content:center;gap:0;margin:0;padding:24px 32px;list-style:none;border-left:1px solid var(--t-line);background:var(--t-soft)}
+.kd-start-steps li {position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:14px;padding:12px 0;font-size:15.5px;font-weight:650;line-height:1.45;color:var(--kdn-ink,#10283c);word-break:keep-all}
+.kd-start-steps li+li::before {content:"";position:absolute;left:15px;top:-10px;height:20px;width:2px;background:var(--t-line)}
+.kd-start-steps i {display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--t);color:#fff;font-style:normal;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.no-print>h1:has(+.kd-pick) {margin-bottom:12px!important}
+.kd-pick-toggle {min-height:34px;margin-left:auto;padding:0 14px;border:1px solid var(--kdn-control-line,#a4b9c2);border-radius:9px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#10283c);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.kd-pick-toggle:hover {border-color:#2563eb;color:#1e40af}
+.kd-pick-toggle[aria-expanded="true"] {border-color:#2563eb;background:color-mix(in srgb,#2563eb 11%,var(--kdn-surface,#fff));color:#1e40af}
+:root[data-kd-ui="dark"] .kd-pick-toggle:is(:hover,[aria-expanded="true"]) {color:#c3d5ff}
+/* 이동수업반 명단: 원래 반끼리 묶어 한 화면에 */
+.kd-byclass {display:grid;gap:14px;padding:14px 16px 16px}
+.kd-byclass section {display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start}
+.kd-byclass section+section {padding-top:14px;border-top:1px solid var(--kdn-line,#c4d1d9)}
+.kd-byclass h3 {display:grid;justify-items:center;gap:1px;margin:0;padding:7px 4px;border-radius:9px;background:var(--c-soft);color:var(--c-ink);font-size:16px;font-weight:800;line-height:1.3}
+.kd-byclass h3 small {font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.kd-byclass .list {display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.kd-byclass .list div {display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:9px;min-height:38px;padding:3px 9px 3px 5px;border:1px solid var(--kdn-line,#c4d1d9);border-radius:9px;background:var(--kdn-surface,#fff)}
+.kd-byclass .list small {display:grid;place-items:center;height:28px;border-radius:7px;background:var(--c-soft);color:var(--c-ink);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.kd-byclass .list b {font-size:15px;font-weight:700;overflow-wrap:anywhere;line-height:1.3;color:var(--kdn-ink,#10283c)}
+.kd-byclass section {--c:#2563eb;--c-ink:#1e40af;--c-soft:color-mix(in srgb,var(--c) 11%,var(--kdn-surface,#fff))}
+.kd-byclass section:nth-child(4n+2) {--c:#0f766e;--c-ink:#115e59}
+.kd-byclass section:nth-child(4n+3) {--c:#7c3aed;--c-ink:#5b21b6}
+.kd-byclass section:nth-child(4n+4) {--c:#c2660a;--c-ink:#8a4508}
+:root[data-kd-ui="dark"] .kd-byclass section {--c-ink:color-mix(in srgb,var(--c) 38%,#fff)}
+@media (max-width:700px) {.kd-byclass section {grid-template-columns:minmax(0,1fr)} .kd-byclass h3 {display:flex;justify-content:center;align-items:baseline;gap:8px}}
+.kd-pick {display:grid;gap:14px;padding:18px 20px 20px;border:1px solid var(--kdn-line,#c4d1d9);border-radius:14px;background:var(--kdn-surface,#fff);min-width:0}
+.kd-pick header {display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.kd-pick header>b {font-size:17px;font-weight:800;color:var(--kdn-ink,#10283c)}
+.kd-pick .cls {display:flex;flex-wrap:wrap;gap:6px}
+.kd-pick .cls button {min-width:50px;height:34px;padding:0 12px;border:1px solid var(--kdn-control-line,#a4b9c2);border-radius:9px;background:var(--kdn-surface,#fff);color:var(--kdn-ink-soft,#2b4357);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.kd-pick .cls button[aria-pressed="true"] {border-color:var(--t);background:var(--t);color:#fff}
+.kd-pick .cnt {margin-left:auto;font-size:14px;font-weight:700;color:var(--kdn-muted,#42596a);font-variant-numeric:tabular-nums}
+.kd-pick .list {display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.kd-pick .list button {display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;min-height:44px;padding:4px 10px 4px 6px;border:1px solid var(--kdn-line,#c4d1d9);border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#10283c);font:inherit;text-align:left;cursor:pointer;transition:background-color .14s ease,border-color .14s ease}
+.kd-pick .list small {display:grid;place-items:center;height:28px;border-radius:7px;background:var(--t-soft);color:var(--t-ink);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.kd-pick .list b {font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kd-pick .list button[aria-pressed="true"] {border-color:var(--t);background:var(--t-soft)}
+@media (hover:hover) {
+  .kd-pick .list button:hover {border-color:var(--t);background:var(--t-soft)}
+  .kd-pick .cls button:not([aria-pressed="true"]):hover {border-color:var(--t);color:var(--t-ink)}
+  .kd-start-main .acts button:not(.go):hover {border-color:var(--kdn-ink-soft,#2b4357)}
+}
+.kd-start button:focus-visible,.kd-pick button:focus-visible {outline:3px solid var(--t);outline-offset:2px}
+:root[data-kd-ui="dark"] :is(.kd-start,.kd-pick) {--t-ink:color-mix(in srgb,var(--t) 38%,#fff)}
+@media (max-width:900px) {
+  .kd-start-card[data-steps] {grid-template-columns:minmax(0,1fr)}
+  .kd-start-main {padding:24px 20px}
+  .kd-start-steps {padding:14px 20px;border-left:0;border-top:1px solid var(--t-line)}
+}
+@media (prefers-reduced-motion:reduce) {.kd-start-main .acts button,.kd-pick .list button {transition:none}}

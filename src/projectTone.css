@@ -1,0 +1,32 @@
+/* 프봉·학주프: 상태와 항목 이름표에 뜻 색을 주고, 읽기만 하는 계획서는 이름표 옆에 글을 놓아 짧게 만든다. */
+html[data-kd-ui] .vp {
+  --pt-blue:#1e4fa3;--pt-blue-bg:#e8f0fc;--pt-blue-line:#c3d5f3;
+  --pt-green:#00604e;--pt-green-bg:#e2f3ed;--pt-green-line:#b9ddd1;
+  --pt-amber:#8a4b06;--pt-amber-bg:#fdf0dc;--pt-amber-line:#f0d3a6;
+  --pt-red:#a83232;--pt-red-bg:#fdecea;--pt-red-line:#f3c7c2;
+}
+html[data-kd-ui="dark"] .vp {
+  --pt-blue:#b6ceff;--pt-blue-bg:#1d2c49;--pt-blue-line:#38507d;
+  --pt-green:#a1f0da;--pt-green-bg:#153e38;--pt-green-line:#2c5f56;
+  --pt-amber:#ffdaa7;--pt-amber-bg:#44331f;--pt-amber-line:#6b5230;
+  --pt-red:#ffb8b0;--pt-red-bg:#48282a;--pt-red-line:#724144;
+}
+html[data-kd-ui] body .vp .vpd .vpd-status {
+  --tone:var(--pt-blue);--tone-bg:var(--pt-blue-bg);--tone-line:var(--pt-blue-line);
+  display:inline-flex;min-width:118px;justify-content:center;gap:5px;padding:3px 9px;border-radius:7px;
+  color:var(--tone)!important;background:var(--tone-bg);border:1px solid var(--tone-line);font-size:14px;font-weight:650;line-height:1.5;
+}
+html[data-kd-ui] body .vp .vpd [data-group=done] .vpd-status {--tone:var(--pt-green);--tone-bg:var(--pt-green-bg);--tone-line:var(--pt-green-line)}
+html[data-kd-ui] body .vp .vpd [data-group=wait] .vpd-status {--tone:var(--pt-amber);--tone-bg:var(--pt-amber-bg);--tone-line:var(--pt-amber-line)}
+html[data-kd-ui] body .vp .vpd [data-group=fix] .vpd-status {--tone:var(--pt-red);--tone-bg:var(--pt-red-bg);--tone-line:var(--pt-red-line)}
+html[data-kd-ui] body .vp .vpd [data-group=closed] .vpd-status {--tone:var(--vp-muted);--tone-bg:var(--vp-bg);--tone-line:var(--vp-line)}
+html[data-kd-ui] body .vp .vp-kind.research {color:var(--pt-blue);background:var(--pt-blue-bg)}
+html[data-kd-ui] body .vp .vp-tag {color:var(--pt-blue);background:var(--pt-blue-bg);border-color:var(--pt-blue-line)}
+html[data-kd-ui] body .vp .vpw-example .vp-tag {color:var(--pt-green);background:var(--pt-green-bg);border-color:var(--pt-green-line)}
+html[data-kd-ui] body .vp .vp-good {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+@media screen and (min-width:1001px) {
+  html[data-kd-ui] body .vp [data-readonly=true] .vpw .vpf-description {gap:8px}
+  html[data-kd-ui] body .vp [data-readonly=true] .vpw .vpw-field {grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:start}
+  html[data-kd-ui] body .vp [data-readonly=true] .vpw .vpw-field .vpw-label {padding-top:5px}
+  html[data-kd-ui] body .vp [data-readonly=true] .vpw .vpw-field textarea {padding:8px 14px}
+}

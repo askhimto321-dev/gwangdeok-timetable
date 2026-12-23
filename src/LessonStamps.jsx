@@ -13,6 +13,7 @@ import { readStorage, updateStorage } from "./storage.js";
 import { stampLocalPrefix, stampQueue } from "./lessonStampQueue.js";
 import { localYearKey } from "./schoolYear.js";
 import DetailHero from "./DetailHero.jsx";
+import StartPanel from "./StartPanel.jsx";
 import { getUiMode } from "./uiMode.js";
 import { sessionClosed, sessionClosingRevision, withClosingVersions, closingRevision, canApplyOp, CHECK_STATES, checkLabel, parseSlotLines, templateOp, unitGroup, bigUnitName, looksSwapped, slotName, slotGroups, booksForAssignment, emptyBook, normalizeBook, sessionsAsc, sessionHeld, stampStats, stampScore, stampMax, itemScore, itemMax, totalFor, totalMax, nextMark, markOf, markAt, markBy, applyOp, nextSessionFor, periodAt, localIso, presetPortfolio, PERIOD_TIMES, MATH_UNITS, ITEM_TEMPLATES } from "./lessonStamps.js";
 
@@ -42,7 +43,7 @@ function useWide(query = "(min-width: 900px)") {
 }
 const subjectKeyOf = value => String(value || "").normalize("NFC").replace(/\s+/g, "");
 
-export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = "2", semester = "sem1", showToast }) {
+export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = "2", semester = "sem1", showToast, onEditProfile }) {
   const wide = useWide();
   const mobile = useWide("(max-width: 640px)");
   const [showOverview, setShowOverview] = useState(false);
@@ -271,7 +272,10 @@ export default function LessonStamps({ teacher, accounts = {}, db = {}, grade = 
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  if (!books.length) return <div className="ls"><style>{LS_CSS}</style><div className="ls-empty"><Stamp size={22} /><b>{grade}학년 {semester === "sem2" ? "2" : "1"}학기 담당 과목이 없어요</b><span>내 정보에서 담당 과목과 반(분반)을 고르면, 학생 명단·이동수업 출석부로 수업 포트폴리오가 자동으로 만들어져요.</span></div></div>;
+  if (!books.length) return <div className="ls"><style>{LS_CSS}</style><StartPanel title="수업 포트폴리오" icon={Stamp} tone="green" headline={`${grade}학년 ${semester === "sem2" ? "2" : "1"}학기 담당 과목이 없어요`}
+    text={onEditProfile ? "" : "선생님 계정의 내 정보에서 담당 과목과 반을 고르면 열려요."} steps={["담당 과목과 반 고르기", "학생 명단이 자동으로 채워져요", "차시마다 출석과 도장 기록"]}>
+    {onEditProfile && <button type="button" data-kdn-bare className="go" onClick={onEditProfile}><Plus size={16} /> 담당 과목 고르기</button>}
+  </StartPanel></div>;
 
   const waiting = pending.length;
   const saveTone = waiting ? (save.state === "error" ? "error" : "saving") : save.offline ? "error" : "ok";

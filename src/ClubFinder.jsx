@@ -234,7 +234,7 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
             <div><dt>학생</dt><dd className="n">{doc.studentsSrc ? `${doc.studentsSrc.count}명` : "–"}</dd></div>
             <div><dt>불러온 날</dt><dd>{doc.studentsSrc ? `${fmt(doc.studentsSrc.at)}${doc.studentsSrc.by ? ` · ${doc.studentsSrc.by}` : ""}` : "–"}</dd></div>
           </dl>
-          {canEdit && <div className="acts"><button type="button" data-kdn-bare className="krw-btn" disabled={!!busy} onClick={() => stuRef.current?.click()}>{busy === "students" ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {doc.studentsSrc ? "엑셀 다시 올리기" : "엑셀 올리기"}</button></div>}
+          {canEdit && <div className="acts"><button type="button" data-kdn-bare className={`krw-btn${doc.studentsSrc ? "" : " pri"}`} disabled={!!busy} onClick={() => stuRef.current?.click()}>{busy === "students" ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {doc.studentsSrc ? "엑셀 다시 올리기" : "엑셀 올리기"}</button></div>}
         </article>
         <article className={`kcf-step${doc.clubsSrc ? " is-done" : ""}`}>
           <header><span className="no">{doc.clubsSrc ? <Check size={14} strokeWidth={3} /> : 2}</span><b>동아리 목록 · 지도교사</b></header>
@@ -372,6 +372,8 @@ const CSS = `
 .kcf-step>header b{font-size:16px;font-weight:800}.kcf-step>header .sp{flex:1}
 .kcf-step .no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:99px;background:#17181d;color:#fff;font-size:13px;font-weight:800}
 .kcf-step.is-done .no{background:#15803d}
+.kcf-steps .acts .krw-btn.pri{background:var(--kdn-accent,#006d59)!important;border-color:var(--kdn-accent,#006d59)!important;color:var(--kdn-accent-ink,#fff)!important}.kcf-steps .kcf-step:first-child .no{background:#1d4ed8}.kcf-steps .kcf-step:first-child dt{background:color-mix(in srgb,#1d4ed8 8%,var(--kdn-surface,#fff));color:#1e40af}.kcf-steps .kcf-step+.kcf-step .no{background:#0f766e}
+[data-kd-ui="dark"] .kcf-steps .kcf-step:first-child dt{background:#1c2a47!important;color:#c3d5ff!important}
 .kcf-step dl{display:grid;margin:0;border:1px solid var(--kdn-line,#e7e5e0);border-radius:10px;overflow:hidden}
 .kcf-step dl div{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center}
 .kcf-step dl div+div{border-top:1px solid var(--kdn-line,#e7e5e0)}

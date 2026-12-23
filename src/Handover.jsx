@@ -13,6 +13,7 @@ import "./handoverWorkspace.css";
 import HandoverViews, { loadMode, ViewSwitch } from "./HandoverViews.jsx";
 import HandoverStepForm from "./HandoverStepForm.jsx";
 import HandoverDocument from "./HandoverDocument.jsx";
+import StartPanel from "./StartPanel.jsx";
 import { isNewUi } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -677,12 +678,13 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
         onFiles={()=>{setDocumentEdit(false);setTab("files");}}/>}
       {tab === "timeline" && !documentView && <>
         {task.steps.length === 0 && <div className="kho-empty">
-          {!canEdit && <p>등록된 업무 단계가 없습니다.</p>}
-          {canEdit && <div className="row">
+          <StartPanel icon={ClipboardList} tone="amber" headline="아직 적은 단계가 없어요" steps={canEdit ? stepTemplate(duty.text).map(s => s.title).slice(0, 6) : []}>
+          {canEdit && <>
             <button type="button" data-kdn-bare className="kho-pri" onClick={sheet ? addSingle : () => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: [newStep()] })); }}><Plus size={14} /> 첫 단계 추가</button>
             <button type="button" data-kdn-bare className="kho-ghost" onClick={() => setPasteOpen(true)}><ClipboardPaste size={14} /> 시트 붙여넣기</button>
-            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시 사용</button>
-          </div>}
+            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시로 채우기</button>
+          </>}
+          </StartPanel>
         </div>}
         {sheet ? (task.steps.length > 0 && <HandoverViews
           {...{task,visibleSteps,mode,filters,setFilters,people,duty,canEdit,editStep,onAddToPlanner,whoLabel,

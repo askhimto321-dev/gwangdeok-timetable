@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { parseWrittenWorkbook, parsePerformanceWorkbook, replacePerformanceFile, uploadStudentIssues } from "../src/gradeScoreUpload.js";
+import { parseWrittenWorkbook, parsePerformanceWorkbook, replacePerformanceFile, spreadWrittenWeights, uploadStudentIssues } from "../src/gradeScoreUpload.js";
 
 const term = { year: 2026, grade: 2, semester: 2 };
 function book(rows, origin = "A1") {
@@ -83,4 +83,15 @@ test("반별 수행 파일 바꾸기는 같은 반·같은 영역만 받고 반�
   assert.match(replacePerformanceFile(old, other, [read("5/1")]).error, /영역명 또는 만점이 달라/);
   const whole = parsePerformanceWorkbook(XLSX, book([...byArea, [1, 18, 19]]), "영역.xlsx", term);
   assert.match(replacePerformanceFile(old, whole).error, /영역별\(전체 반\)/);
+});
+
+test("지필 비율을 손대지 않았으면 수행평가를 뺀 나머지를 두 시험에 똑같이 나눈다", () => {
+  const exams = [{ id: "1", weight: 25 }, { id: "2", weight: 25 }];
+  const weights = list => list.map(item => item.weight);
+  assert.deepEqual(weights(spreadWrittenWeights(exams, [{ weight: 20 }, { weight: 20 }])), [30, 30]);
+  assert.equal(spreadWrittenWeights(exams, [{ weight: 50 }]), exams);
+  assert.equal(spreadWrittenWeights(exams, []), exams);
+  const edited = [{ id: "1", weight: 35 }, { id: "2", weight: 25 }];
+  assert.equal(spreadWrittenWeights(edited, [{ weight: 40 }]), edited);
+  assert.equal(spreadWrittenWeights([exams[0]], [{ weight: 40 }]).length, 1);
 });

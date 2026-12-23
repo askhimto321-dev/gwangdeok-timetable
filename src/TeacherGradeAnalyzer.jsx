@@ -10,9 +10,11 @@ import "./gradeWorkbench.css";
 import "./gradeDetail.css";
 import GradeTieReview from "./GradeTieReview.jsx";
 import "./gradeReadability.css";
+import "./gradeFit.css";
+import { useFitTop } from "./useFitTop.js";
 import { gradeStudentChecks } from "./gradeStudentChecks.js";
 import GradeIssueNotice from "./GradeIssueNotice.jsx";
-import { parseWrittenWorkbook, parsePerformanceWorkbook, replacePerformanceFile, uploadStudentIssues } from "./gradeScoreUpload.js";
+import { parseWrittenWorkbook, parsePerformanceWorkbook, replacePerformanceFile, spreadWrittenWeights, uploadStudentIssues } from "./gradeScoreUpload.js";
 import { uploadTermIssue, selectResultRows, resultFileName } from "./gradeResultFiles.js";
 import "./gradePrint.css";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -1165,6 +1167,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     return () => window.clearTimeout(timer);
   }, [gateRequired, settings.criteriaSavedSig, criteriaSaved, weightsOk, criteriaSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   const gateRef = useRef(null);
+  const resultsRef = useFitTop();
   // 선생님 ZONE 홈의 바로가기는 같은 학기의 지정 과목 작업을 연 뒤 요청한 단계로 이동한다.
   const [pendingJump, setPendingJump] = useState(null);
   const restoredRef = useRef(false);
@@ -1495,7 +1498,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           ids.add(item.id);
           messages.push({ type: "ok", text: `${item.title} · ${Object.values(item.students).filter(student => student.score != null).length}명 점수를 불러왔습니다.` });
         });
-        setWritten(next);
+        setWritten(plannedWritten.length ? next : spreadWrittenWeights(next, performance[0]?.areas));
         if (matchedPlannedIds.size) setSettings(current => {
           const remaining = (Array.isArray(current.plannedWritten) ? current.plannedWritten : []).filter(item => !matchedPlannedIds.has(item.id));
           const first = remaining[0];
@@ -1535,6 +1538,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           const { item, results } = mergeAreaFiles(existing, areaItems, existing ? [] : plannedPerformance);
           areaItems.forEach(keepChecks);
           setPerformance([item]);
+          if (!plannedWritten.length) setWritten(current => spreadWrittenWeights(current, item.areas));
           if (plannedPerformance.length) setSettings(current => ({ ...current, plannedPerformance: [] }));
           results.forEach(result => messages.push({ type: "ok", text: `수행 영역 '${result.name}' · ${result.count}명 점수를 ${result.type === "replaced" ? "바꿨습니다" : "불러왔습니다"}.` }));
           const skipped = areaItems.reduce((sum, file) => sum + (file.skipped || 0), 0);
@@ -1577,6 +1581,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           messages.push({ type: "ok", text: `${item.classes.join(", ")}반 수행평가 · ${Object.keys(item.students).length}명을 불러왔습니다.` });
         });
         setPerformance(next);
+        if (registeredPerformance && !plannedWritten.length) setWritten(current => spreadWrittenWeights(current, next[0]?.areas));
         if (registeredPerformance && plannedPerformance.length) {
           setSettings(current => ({ ...current, plannedPerformance: [] }));
         }
@@ -2124,7 +2129,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
       ...value, updatedBy: teacher?.name || teacher?.id || accessRole, updatedAt: new Date().toISOString(),
     } }));
     setStudentEditor(null);
-    showToast?.(`${sid} 학생 성적·학적 정보를 화면에 반영했습니다. 저장 버튼을 눌러 확정해주세요.`, "success");
+    showToast?.(`${sid} 학생 성적·학적 정보를 저장했습니다.`, "success");
   };
   const clearStudentOverride = sid => {
     if (!studentOverrides?.[sid]) { setStudentEditor(null); return; }
@@ -2467,7 +2472,8 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
           </details>
           <button type="button" data-kdn-bare onClick={() => goToStep(2)}>산출 기준 설정 <ChevronRight size={16} /></button>
         </div>}
-        {!!uploadMessages.length && <div style={ui.messageList}>{uploadMessages.map((message, index) => <div key={`${message.text}-${index}`} style={{ ...ui.message, ...(message.type === "error" ? ui.messageError : message.type === "warn" ? ui.messageWarn : ui.messageOk) }}>{message.type === "ok" ? <Check size={13} /> : <AlertTriangle size={13} />}{message.text}</div>)}</div>}
+        {newUi && !!uploadMessages.length && <UploadLog messages={uploadMessages} onClear={setUploadMessages} />}
+        {!newUi && !!uploadMessages.length && <div style={ui.messageList}>{uploadMessages.map((message, index) => <div key={`${message.text}-${index}`} style={{ ...ui.message, ...(message.type === "error" ? ui.messageError : message.type === "warn" ? ui.messageWarn : ui.messageOk) }}>{message.type === "ok" ? <Check size={13} /> : <AlertTriangle size={13} />}{message.text}</div>)}</div>}
       </section>
       </div>
 
@@ -2655,7 +2661,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
             </div>}
           </div>}
 
-          <div className={lightNew && dashSide ? "kgr tg-results" : dashSide ? `kgr${sideFolded ? " is-folded" : ""}` : "kgr-off"}><div className={dashSide ? "kgr-main" : "kgr-off"}>
+          <div ref={resultsRef} className={lightNew && dashSide ? "kgr tg-results" : dashSide ? `kgr${sideFolded ? " is-folded" : ""}` : "kgr-off"}><div className={dashSide ? "kgr-main" : "kgr-off"}>
           {lightNew && resultPanel}
           <div className="tg-score-sheet">
           {activeView !== "minimum" && activeView !== "forecast" && enrollmentChecks.length > 0 && <details className="kdn-enroll">
@@ -2787,7 +2793,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
             <div className="kse-sec is-p"><h3>수행평가</h3><div className="kse-cards">{canonicalAreas.map(area=>{ const empty=studentEditor.areaScores?.[area.id]===""||studentEditor.areaScores?.[area.id]==null; return <div key={area.id} className={`kse-card${empty?" is-empty":""}`}><label><span>{area.name}</span><div className="kse-inp"><input className="num" type="number" min="0" max={area.maxScore||100} step="0.1" value={studentEditor.areaScores?.[area.id]??""} placeholder="점수" onChange={event=>setStudentEditor(current=>({...current,areaScores:{...(current.areaScores||{}),[area.id]:event.target.value}}))}/><em>/ {area.maxScore||100}</em></div></label></div>; })}</div>{!canonicalAreas.length&&<p className="kse-none">등록된 수행평가 영역이 없어요.</p>}</div>
           </div>
           {scoreIssue && <div className="tg-score-issue" role="alert">{studentEditor.sid} {studentEditor.name} · {scoreIssue}</div>}
-          <div className="kse-foot">{studentEditor.originalSid&&studentOverrides?.[studentEditor.originalSid]&&<button type="button" className="kse-reset" onClick={()=>clearStudentOverride(studentEditor.originalSid)}><RotateCcw size={14} aria-hidden="true"/>수기값 삭제</button>}<span/><button type="button" className="kse-cancel" onClick={()=>setStudentEditor(null)}>취소</button><button type="button" className="kse-save" disabled={!!scoreIssue} onClick={saveStudentEditor}><Check size={15} aria-hidden="true"/>화면에 적용</button></div>
+          <div className="kse-foot">{studentEditor.originalSid&&studentOverrides?.[studentEditor.originalSid]&&<button type="button" className="kse-reset" onClick={()=>clearStudentOverride(studentEditor.originalSid)}><RotateCcw size={14} aria-hidden="true"/>수기값 삭제</button>}<span/><button type="button" className="kse-cancel" onClick={()=>setStudentEditor(null)}>취소</button><button type="button" className="kse-save" disabled={!!scoreIssue} onClick={saveStudentEditor}><Check size={15} aria-hidden="true"/>저장</button></div>
         </div>
       </div>}
     </div>
@@ -3222,6 +3228,17 @@ function NeisFileGuide({ kind, onClose }) {
     </ol>
     <p className="tg-guide-note">{g.note}</p>
   </section>;
+}
+// 파일을 올린 결과: 확인할 것은 한 줄씩(하나씩 닫기), 잘 된 것은 한 줄에 모아서.
+function UploadLog({ messages, onClear }) {
+  const issues = messages.filter(m => m.type !== "ok"), done = messages.filter(m => m.type === "ok");
+  return <div className="tg-log" role="status">
+    {issues.map((m, i) => <p key={m.text + i} data-tone={m.type}><AlertTriangle size={16} aria-hidden="true" /><span>{m.text}</span>
+      <button type="button" data-kdn-bare aria-label="안내 닫기" onClick={() => onClear(list => list.filter(x => x !== m))}><X size={16} /></button></p>)}
+    {done.length > 0 && <p data-tone="ok"><Check size={16} aria-hidden="true" /><b>불러온 자료 {done.length}건</b>
+      <span className="chips">{done.map((m, i) => <em key={m.text + i} data-kind={/수행/.test(m.text) ? "p" : "w"} title={m.text}>{m.text.replace(/( 점수)?를 불러왔습니다\.$|을 불러왔습니다\.$/, "")}</em>)}</span>
+      <button type="button" data-kdn-bare aria-label="안내 닫기" onClick={() => onClear(list => list.filter(x => x.type !== "ok"))}><X size={16} /></button></p>}
+  </div>;
 }
 function UploadCard({ title, description, count, detail, inputRef, onFiles, busy, readOnly, compact, unit, pending }) {
   // 파일을 카드 위로 끌어다 놓아도 올라가요(누르는 버튼은 그대로).
