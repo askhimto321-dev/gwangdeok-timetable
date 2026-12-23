@@ -142,6 +142,10 @@
         & small{color:inherit!important}
       }
       & .kap-b {justify-content:center}
+      & .kap-tools-toggle {border:1px solid var(--mf-active);border-radius:8px;min-height:40px;&:hover {background:var(--mf-soft)}}
+      & .kap-side-tools {display:flex;gap:8px;flex-wrap:wrap;& > .kap-b {flex:1;white-space:nowrap;padding-inline:8px}}
+      & .kap-side-tools>.kd-more {flex:1 1 100%;& > button {width:100%;justify-content:center}}
+      & .kd-more-list {right:auto;left:0}
       & .ln-plan-check {font-size:13px;gap:4px;color:var(--mf-muted);display:grid}
       & .ln-plan-check span {display:flex;justify-content:space-between}
     }
@@ -166,7 +170,7 @@
       }
       & .kap-check button {cursor:pointer;color:var(--mf-active)}
       & .kap-bulk-tools :is(.kap-mk,.kap-reset) {display:flex;gap:6px;flex-wrap:wrap}
-      & .kap-bulk-tools .kap-reset {width:100%}
+      & .kap-bulk-tools .kap-reset {display:none}
       & .kap-session-foot {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mf-muted)}
       & .kap-session-foot span {margin-right:auto}
       & .kap-sessions.kap-tw {max-height:none;overflow:visible}
@@ -216,6 +220,7 @@
       & .kap-side, & .kap-current, & .kap-credit {display:none}
       & .kap-main .kap-choose {display:block!important;min-width:0;flex:1;max-width:240px;min-height:38px;padding-inline:5px;border-radius:7px;font-size:14px}
       & .kap-main button.kap-tools-mobile {display:inline-flex!important}
+      & .kap-main .kap-bulk-tools .kap-reset {display:flex;width:100%}
       & .kap-main button.kap-b {padding-inline:7px!important}
     }
     @media(min-width:761px) and (max-width:900px) {

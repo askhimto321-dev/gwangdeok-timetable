@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, Undo2, X } from "lucide-react";
 import { getUiMode, isNewUi } from "./uiMode.js";
 import { WORK_YEAR } from "./schoolYear.js";
 import { actionLabels, blankProject, canAct, creditLimit, projectIssues, statusLabels } from "./projectFlow.js";
@@ -133,7 +133,12 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
     if (op==="approve" && !window.confirm(p.type==="service"?"봉사활동추진위원회 심의를 마쳤나요? 확정하면 실제 참여자의 봉사시간에 반영됩니다.":"검토를 마치고 학주프 실적을 확정할까요? 봉사시간은 반영되지 않습니다.")) return;
     run(op,{note:label||""});
   };
-  const refuse=op=><button key={op} type="button" data-kdn-bare className="vp-btn danger" disabled={busy||dirty} onClick={()=>setReason(op)}>{actionLabels[op]}</button>;
+  const tone=op=>op==="withdraw"?"danger":"ask";
+  const cancelOp=plan?"cancelPlan":"cancelReport";
+  const recall=()=>{
+    if(window.confirm((plan?"계획서":"보고서")+" 제출을 취소할까요? 고친 뒤 다시 제출할 수 있습니다."))run(cancelOp,{note:""});
+  };
+  const refuse=op=><button key={op} type="button" data-kdn-bare className={"vp-btn "+tone(op)} disabled={busy||dirty} onClick={()=>setReason(op)}>{actionLabels[op]}</button>;
   const check=(!pristine || tried) && (editable || reviewing) && errors.length>0;
   const pending=!editable && !reviewing && inReview(p);
   const review=useRef(null);
@@ -176,7 +181,7 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
     <div className="vp-commit">
     {reason?<div className="vp-stack"><label className="vp-field"><span>{actionLabels[reason]} 사유</span><textarea autoFocus rows={2} maxLength={600} value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/></label>
       <div className="vp-actions"><button className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>{setNote("");setReason("");}}>취소</button>
-        <button className="vp-btn danger" data-kdn-bare disabled={!note.trim()||busy} onClick={()=>send(reason,note)}>{actionLabels[reason]} 확인</button></div></div>:
+        <button className={"vp-btn "+tone(reason)} data-kdn-bare disabled={!note.trim()||busy} onClick={()=>send(reason,note)}>{actionLabels[reason]} 확인</button></div></div>:
     <>
     {first && <p className="vp-blocked" role="alert"><CircleAlert size={16} aria-hidden="true"/>
       <span><b>{first.title}</b> {first.desc}{groups.length>1 && " 외 "+(groups.length-1)+"건"}</span></p>}
@@ -185,6 +190,7 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
         {reviewing?"검토":"제출"} 전 확인 {groups.length}건{wide?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</button>}
       {pristine && !tried && <span className="vp-note">{data.viewOnly?"전체 관리에서 프로젝트를 신청할 수 있습니다.":data.prepare?"프로젝트명과 담당교사를 입력하세요.":"프로젝트명 · 참여 학생 필수"}</span>}
       {apply && able("withdraw") && refuse("withdraw")}
+      {!apply && able(cancelOp) && <button type="button" data-kdn-bare className="vp-btn recall" disabled={busy||dirty} onClick={recall}><Undo2 size={16} aria-hidden="true"/>제출 취소</button>}
       {(plan || reviewing) && able("returnPlan") && refuse("returnPlan")}
       {reviewing && !plan && refuse("returnReport")}
       {reviewing && <button type="button" data-kdn-bare className="vp-btn primary" disabled={busy} onClick={()=>attempt(reviewOp)}><Check size={16}/>{reviewText}</button>}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { parseWrittenWorkbook, parsePerformanceWorkbook, uploadStudentIssues } from "../src/gradeScoreUpload.js";
+import { parseWrittenWorkbook, parsePerformanceWorkbook, replacePerformanceFile, uploadStudentIssues } from "../src/gradeScoreUpload.js";
 
 const term = { year: 2026, grade: 2, semester: 2 };
 function book(rows, origin = "A1") {
@@ -68,4 +68,19 @@ test("모두 잘못된 영역별 자료는 여전히 등록을 거부하며 원�
     assert.doesNotMatch(error.message, /확인용문구/);
     return true;
   });
+});
+
+test("반별 수행 파일 바꾸기는 같은 반·같은 영역만 받고 반영비율과 자리를 유지한다", () => {
+  const read = (cell, head = byClass[1], name = "수행.xlsx") => parsePerformanceWorkbook(XLSX,
+    book([byClass[0], head, [cell, null, "가상 A", 15, 15]]), name, term);
+  const old = read("4/1");
+  old.areas = old.areas.map(area => ({ ...area, weight: 35 }));
+  const { item, error } = replacePerformanceFile(old, { ...read("4/1", undefined, "새 파일.xlsx"), id: "new" }, [read("5/1")]);
+  assert.equal(error, undefined);
+  assert.deepEqual([item.id, item.fileName, item.areas[0].weight], [old.id, "새 파일.xlsx", 35]);
+  assert.match(replacePerformanceFile(old, read("5/1")).error, /5반 파일이라 4반 자리에/);
+  const other = read("4/1", ["반/번호", "학번", "성명", "발표(만점 20, 20%)", "합계"]);
+  assert.match(replacePerformanceFile(old, other, [read("5/1")]).error, /영역명 또는 만점이 달라/);
+  const whole = parsePerformanceWorkbook(XLSX, book([...byArea, [1, 18, 19]]), "영역.xlsx", term);
+  assert.match(replacePerformanceFile(old, whole).error, /영역별\(전체 반\)/);
 });

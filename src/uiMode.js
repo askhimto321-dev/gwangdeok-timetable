@@ -2236,7 +2236,6 @@ const SHARED_NEW_CSS = `
   .kdn-cc-sec h4{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:16px;color:var(--kdn-ink)}
   .kdn-cc-sec .dot{width:10px;height:10px;border-radius:3px;background:#2563eb}.kdn-cc-sec.is-p .dot{background:#e2531a}
   .kdn-cc-sec .sum{margin-left:auto;font-size:21px;color:#2563eb;font-variant-numeric:tabular-nums}.kdn-cc-sec.is-p .sum{color:var(--kdn-accent-text)}
-  .kdn-cc-file{padding:2px 9px;border-radius:7px;border:0;background:var(--kdn-surface-2);color:var(--kdn-ink-soft);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
   .kdn-cc-row{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--kdn-surface-2)}
   .kdn-cc-row>div{min-width:0}
   .kdn-cc-row b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--kdn-ink)}
@@ -6225,8 +6224,6 @@ const SHARED_NEW_CSS = `
   .kdn-app .teacher-grade-analyzer .kdn-cc-sec h4{font-size:17px!important;font-weight:700!important;gap:10px!important;margin:0 0 12px!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-sec .dot{background:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .dot{background:var(--tg-p)!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-sec .sum{font-size:20px!important;font-weight:700!important;color:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .sum{color:var(--tg-p)!important}
-  .kdn-app .teacher-grade-analyzer .kdn-cc-file{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px!important;border:1px solid var(--kdn-line)!important;font-size:13px!important;font-weight:700!important}
-  .kdn-app .teacher-grade-analyzer .kdn-cc-file:hover:not(:disabled){border-color:#dc2626!important;color:#b42318!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-row{grid-template-columns:minmax(7.5em,1fr) 80px 96px 112px 44px!important;min-height:48px}
   .kdn-app .teacher-grade-analyzer .kdn-cc-row>*{min-height:48px!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-row b{font-size:15px!important;font-weight:700!important}

@@ -1,0 +1,22 @@
+html:root body .kdn-app .kd-more, .kd-more {
+  position:relative;display:inline-flex;flex:none;
+  & > .kd-more-btn {
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:5px 10px;border-radius:8px;
+    font:inherit;font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer;
+    color:var(--ki,var(--kdn-ink));background:var(--ks,var(--kdn-surface));border:1px solid var(--kl,var(--kdn-line));
+    &:hover, &[aria-expanded=true] {background:var(--ks2,var(--kdn-surface-2))}
+  }
+  & > .kd-more-list {
+    position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:grid;gap:4px;min-width:190px;padding:6px;border-radius:10px;
+    color:var(--ki,var(--kdn-ink));background:var(--ks,var(--kdn-surface));border:1px solid var(--kl,var(--kdn-line));
+    box-shadow:0 12px 28px rgba(15,23,42,.18);
+    & > button {
+      display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border:0;border-radius:7px;
+      font:inherit;font-size:14px;font-weight:600;text-align:left;white-space:nowrap;cursor:pointer;color:inherit;background:transparent;
+      &:hover:not(:disabled) {background:var(--ks2,var(--kdn-surface-2))}
+      &.is-danger {color:#b42318}
+      &:disabled {opacity:.45;cursor:default}
+    }
+  }
+}
+html:root[data-kd-ui="dark"] body .kdn-app .kd-more .kd-more-list > button.is-danger {color:#ffb4ab!important}

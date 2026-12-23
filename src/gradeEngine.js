@@ -75,6 +75,12 @@ export function inferSubjectType(subjectName, explicitType = "") {
   return "기타";
 }
 
+// 성적 산출의 과목 구분 기본값: 공통과목은 common, 선택과목은 elective, 알 수 없으면 빈 값
+export function defaultCourseType(subjectName) {
+  const type = inferSubjectType(subjectName || "");
+  return type === "공통과목" ? "common" : type === "기타" ? "" : "elective";
+}
+
 function toNumberOrNull(value) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
