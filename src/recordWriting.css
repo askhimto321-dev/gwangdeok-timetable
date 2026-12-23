@@ -1283,3 +1283,29 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
     }
   }
 }
+
+/* 기재 완료: 일부 영역·활동만 쓰고 마칠 때 누른다. 밝은 화면과 다크가 같은 모양을 쓴다. */
+@media screen {
+html:root[data-kd-ui] body .kdn-app .kdr-page .krw.krw-writing[data-record-tab] {
+  & .krw-find input::placeholder {color:var(--rw-dim);opacity:1}
+  & .krw-done {
+    display:inline-flex;align-items:center;gap:7px;flex:none;margin:0;min-height:38px;padding:0 12px;white-space:nowrap;
+    border:1px solid var(--rw-edge);border-radius:8px;background:var(--rw-paper);color:var(--rw-ink);
+    font:inherit;font-size:14px;font-weight:650;cursor:pointer;transition:background-color .12s ease,border-color .12s ease,transform .12s ease;
+    & .box {display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--rw-dim);border-radius:5px;background:var(--rw-field)}
+    &:hover:not(:disabled) {background:var(--rw-hover)}
+    &:active:not(:disabled) {transform:scale(.98)}
+    &:focus-visible {outline:2px solid var(--rw-accent);outline-offset:2px}
+    &[aria-pressed=true] {
+      border-color:var(--rw-accent);background:var(--rw-pale);color:var(--rw-accent);
+      & .box {border-color:var(--rw-solid);background:var(--rw-solid);color:var(--rw-inverse)}
+    }
+    &:disabled {cursor:default}
+    @media (prefers-reduced-motion:reduce) {transition:none;&:active:not(:disabled) {transform:none}}
+  }
+  & .krw-split .krw-pane .krw-next-student .krw-done {margin:0;min-height:38px}
+  /* 모두 써서 완료된 학생은 누를 일이 없을 뿐 흐린 상태가 아니다. */
+  & .krw-split .krw-pane .krw-next-student .krw-done[data-all]:disabled {opacity:1;border-color:transparent}
+  & .krw-grid th.nm .krw-done {min-height:30px;margin-top:4px;padding:0 7px;gap:5px;font-size:13px;& .box {width:16px;height:16px}}
+}
+}

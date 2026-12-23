@@ -38,7 +38,7 @@
       & .tg-subj-bar+.tg-save-actions {border-top:1px solid var(--gw-edge);padding-top:10px}
     }
     & .tg-subj-bar:has(.gs-status,.gs-info):not(.teacher-grade-workspace-browser) {
-      display:flex;flex-wrap:wrap;align-items:center;background:white
+      display:flex;flex-wrap:wrap;align-items:center;background:var(--kdn-surface)
     }
     & .kdn-rs-head .tg-subj-bar {max-width:100%;box-sizing:border-box;min-width:0}
     @container grade-workbench (min-width: 810px) {

@@ -5,6 +5,17 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-23-f",
+    date: "2026-12-23",
+    area: "선생님 ZONE",
+    title: "생기부 기재 완료 버튼",
+    items: [
+      { audience: "staff", text: "영역이나 활동이 여러 개여도 일부만 쓰고 마칠 학생은 기재 완료를 누를 수 있습니다. 다시 누르면 취소됩니다." },
+      { audience: "staff", text: "기재 완료로 표시한 학생은 작성 완료 인원에 들어가고 미완료 필터와 인쇄 요약에도 반영됩니다." },
+      { audience: "staff", text: "다크 모드 성적 산출에서 저장 상태 줄 글자가 보이지 않던 문제를 고쳤습니다." },
+    ],
+  },
+  {
     id: "2026-12-23-e",
     date: "2026-12-23",
     area: "선생님 ZONE",

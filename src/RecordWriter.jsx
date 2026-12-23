@@ -1,4 +1,4 @@
-import { applyPending, loadRecordBooks, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "./recordEdit.js";
+import { DONE_FIELD, applyPending, loadRecordBooks, recordCompletion, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "./recordEdit.js";
 import LoadState from "./LoadState.jsx";
 // 생기부 작성: 학급담임(자율·자치 / 진로 / 행발)과 교과담임(반·분반별 과세특, 수행평가 활동별 → 총합본).
 // 저장은 학생·칸 하나씩 서버 기록에 합쳐 넣어(동시에 여러 선생님이 써도 서로 덮어쓰지 않게) 하고,
@@ -231,12 +231,12 @@ function RecordCompare({ rec, students }) {
   const student = students.find(s => s.sid === sid);
   const area = RECORD_AREAS[field]?.label || rec.activities.find(a => a.id === field)?.name;
   const label = item.path === "acts" ? "수행평가 활동 목록" : item.path === "files" ? "활동지 목록"
-    : [sid === "__cfg" ? "반 공통" : sid, student?.name, area || (field === "hope" ? "진로 희망" : field)].filter(Boolean).join(" · ");
+    : [sid === "__cfg" ? "반 공통" : sid, student?.name, area || ({ hope: "진로 희망", [DONE_FIELD]: "기재 완료" }[field] || field)].filter(Boolean).join(" · ");
   const isText = !!area || field === "hope" || field?.startsWith("memo_");
   const final = typed ?? item.local;
   const show = value => Array.isArray(value)
     ? value.map((v, i) => [i + 1, v.name, v.removed && "(숨김)", v.stdSub, v.std?.join(", ")].filter(Boolean).join(" ")).join("\n")
-    : value;
+    : field === DONE_FIELD ? (value === "1" ? "기재 완료" : "완료 표시 없음") : value;
   const accept = value => {
     setTyped(null);
     // 다음 칸도 확인해야 하는 경우 같은 창에서 계속 검토한다.
@@ -353,8 +353,10 @@ function printRecords({ title, subtitle, blocks }) {
   };
   const printedAt = new Date().toLocaleString("ko-KR");
   const bar = part => { const pct = Math.min(100, Math.round((part.bytes / Math.max(1, part.limit)) * 100)); const over = part.bytes > part.limit; return `<div class="meter${over ? " over" : ""}"><i style="width:${pct}%"></i></div><span class="bn${over ? " over" : ""}"><b>${part.bytes.toLocaleString()}</b> / ${part.limit.toLocaleString()} byte${over ? ` · <em>${(part.bytes - part.limit).toLocaleString()} 초과</em>` : ""}</span>`; };
-  const body = part => {
-    if (!has(part)) return `<p class="empty">미작성</p>`;
+  // 기재 완료로 표시한 학생의 빈 영역은 쓰지 않기로 한 칸이다.
+  const blank = blk => complete(blk) ? "해당 없음" : "미작성";
+  const body = (part, blk) => {
+    if (!has(part)) return `<p class="empty">${blank(blk)}</p>`;
     if (part.lines?.length > 1) return part.lines.map(line => `<p><span class="tag">${esc(line.tag)}</span>${esc(line.text)}</p>`).join("");
     return String(part.text).trim().split(/\n+/).map(line => `<p>${esc(line)}</p>`).join("");
   };
@@ -368,14 +370,14 @@ function printRecords({ title, subtitle, blocks }) {
     <table class="ov"><thead><tr><th class="c">확인</th><th>학생</th>${labels.map(l => `<th class="c">${esc(l)}</th>`).join("")}<th class="c">상태</th><th class="c">쪽</th></tr></thead><tbody>
     ${blocks.map((blk, n) => { const [st, cls] = statusOf(blk); return `<tr><td class="c"><span class="box"></span></td><td><b>${esc(blk.no)}</b> ${esc(blk.name)}${blk.group && labels.length === 1 ? `<small> ${esc(blk.group)}</small>` : ""}</td>${labels.map(l => { const part = blk.parts.find(p => p.label === l); if (!part) return `<td class="c">-</td>`; return `<td class="c ${!has(part) ? "dim" : part.bytes > part.limit ? "bad" : part.issues ? "warn" : ""}">${has(part) ? `${part.bytes.toLocaleString()}${part.issues ? " ⚠" : ""}` : "·"}</td>`; }).join("")}<td class="c"><span class="st ${cls}">${st}</span></td><td class="c">${n + 2}</td></tr>`; }).join("")}
     </tbody></table>
-    <p class="legend">다 씀은 모든 활동·영역에 내용이 있는 학생 수입니다. 한도 초과와 기재요령 점검 필요는 별도로 셉니다. 숫자는 나이스 바이트입니다.</p>
+    <p class="legend">다 씀은 모든 활동·영역을 쓰거나 기재 완료로 표시한 학생 수입니다. 한도 초과와 기재요령 점검 필요는 별도로 셉니다. 숫자는 나이스 바이트입니다.</p>
   </section>` : "";
   const pages = blocks.map((blk, n) => { const [st, cls] = statusOf(blk); return `<section class="page">
     <header class="top sm"><span>${esc(title)}${blk.group ? ` · ${esc(blk.group)}` : ""}</span><span>${many ? `${n + 1} / ${blocks.length}` : esc(printedAt)}</span></header>
     <div class="who"><div><strong><em>${esc(blk.no)}</em> ${esc(blk.name)}</strong><small>${esc(blk.sub || "")}</small></div><span class="st ${cls}">${st}</span><div class="sign"><span class="box"></span> 확인 <i></i></div></div>
     ${blk.parts.map(part => `<article class="area${has(part) ? "" : " is-empty"}${part.bytes > part.limit ? " is-over" : ""}">
       <div class="ah"><h3>${esc(part.label)}</h3>${has(part) ? bar(part) : ""}</div>
-      <div class="tx">${body(part)}</div>${issues(part)}
+      <div class="tx">${body(part, blk)}</div>${issues(part)}
     </article>`).join("")}
     <div class="memo"><span>메모</span></div>
   </section>`; }).join("");
@@ -606,7 +608,7 @@ const VIEWS = [["student", "학생별", "명단에서 학생을 골라 한 명�
 const TOUR_STEPS = [
   { target: "rw-tabs", title: "업무 선택", body: "학급담임에서 자율·자치, 진로활동, 행동특성을 작성합니다. 교과담임에서는 과목과 반을 골라 과세특을 작성합니다." },
   { target: "rw-views", title: "보는 형태 고르기", body: "학생별로 작성하거나 한눈에 표로 반 전체를 확인합니다. 학급담임은 영역별 모아보기에서 자율·자치, 진로활동, 행발을 선택하면 해당 영역의 글을 학생 순서대로 볼 수 있습니다." },
-  { target: "rw-bar", title: "학생 필터와 출력", body: "미작성, 한도 초과, 점검 필요, 행사 미확인을 골라 학생을 찾습니다. 오른쪽에서 저장하거나 인쇄·PDF와 엑셀을 선택합니다." },
+  { target: "rw-bar", title: "학생 필터와 출력", body: "미완료, 한도 초과, 점검 필요, 행사 미확인을 골라 학생을 찾습니다. 오른쪽에서 저장하거나 인쇄·PDF와 엑셀을 선택합니다." },
   { target: "rw-tools", title: "더보기", body: "행사, 문장 비교, 백업, 나이스 반영, 교과 엑셀과 일괄 지우기는 여기서 열어요. 사용할 수 있는 항목은 담당 업무에 따라 달라요." },
   { target: "rw-evbtn", title: "부서 행사 세특 · 반 전체 한 번에", body: "부서에서 보낸 행사 특기사항을 고르면 우리 반 학생 모두의 자율·자치 / 진로 칸에 한 번에 들어가요. 행사별로 몇 명을 확인했는지도 여기서 봐요." },
   { target: "rw-neis", title: "나이스 파일 반영", body: "나이스에서 바이트를 줄이는 등 고친 글을, 나이스에서 내려받은 엑셀(영역별)로 다시 맞춰요. 달라진 칸만 비교해 골라 바꾸고, 바꾸기 전에 백업 파일을 받아요." },
@@ -615,7 +617,7 @@ const TOUR_STEPS = [
   { target: "rw-acts", title: "수행평가 활동 만들기(교과)", body: "활동을 추가해 활동별로 나눠 쓰면 총합본이 줄을 바꿔 자동으로 합쳐져요. 다른 반 목록은 '가져오기'로 복사하고, 활동마다 2022 성취기준을 연결할 수 있어요." },
   { target: "rw-focus", title: "영역별 작성", body: "영역별로 사용한 바이트와 행사 수를 봅니다. 모두 보기를 누르면 세 영역을 함께 편집할 수 있습니다." },
   { target: "rw-events", title: "학생별 행사", body: "행사를 열면 영역별로 내용을 확인하고 칸에 넣거나 뺄 수 있습니다. 되돌리기를 누르면 다시 미확인이 됩니다." },
-  { target: "rw-pane", title: "집중 모드와 학생 이동", body: "집중 모드로 명단과 작성 근거를 숨기고 Esc로 돌아옵니다. 다음 미작성은 현재 목록에서 다음 학생의 첫 빈칸으로 이동합니다. Alt+↑/↓로 앞뒤 학생을 봅니다." },
+  { target: "rw-pane", title: "집중 모드와 학생 이동", body: "집중 모드로 명단과 작성 근거를 숨기고 Esc로 돌아옵니다. 영역이나 활동을 일부만 쓰고 마칠 학생은 기재 완료를 누릅니다. 다음 미완료는 현재 목록에서 완료하지 않은 다음 학생의 첫 빈칸으로 이동합니다. Alt+↑/↓로 앞뒤 학생을 봅니다." },
   { target: "rw-side", title: "작성 근거", body: "누가기록, AI 도우미, 소감문, 활동지를 엽니다. 작성 근거를 접었다가 다시 열면 선택한 학생의 자료가 보입니다." },
   { target: "rw-total", title: "총합본 · 복사", body: "활동 순서대로 합친 글을 확인하고 ‘나이스용 복사’를 누르세요." },
   { target: "rw-check", title: "기재요령 점검", body: "빨간 '기재 불가'(특수기호·대학명·상호명·대회 등)는 꼭 고치고, 주황 '고치기 권장'(과거형·학생 입장 표현·문장 끝)도 살펴요." },
@@ -1139,7 +1141,7 @@ function CompletionGuide({ homeroom, done, total, started, rows, onClose }) {
         <h3 id={heading}>작성 완료 기준</h3>
         <button type="button" data-kdn-bare aria-label="작성 완료 기준 닫기" onClick={dismiss}><X size={18} /></button>
       </header>
-      <p>{unit} {rows.length}개에 공백을 빼고 <b>각각 한 글자 이상</b> 쓰면 완료입니다.</p>
+      <p>{unit} {rows.length}개를 모두 쓰면 자동으로 완료됩니다. 일부 {unit}만 쓰고 마치는 학생은 <b>기재 완료</b>를 누르세요.</p>
       <dl className="krw-completion-summary" aria-label={`반 전체 ${total}명 작성 현황`}>
         <div><dt>작성 완료</dt><dd>{done}명</dd></div>
         <div><dt>일부 작성</dt><dd>{started - done}명</dd></div>
@@ -1153,7 +1155,7 @@ function CompletionGuide({ homeroom, done, total, started, rows, onClose }) {
         </li>)}</ul>
       </section>
       {(done < total || !homeroom) && <p>
-        {done < total && "미완료 필터에는 일부 작성과 미작성 학생이 함께 표시됩니다. "}
+        {done < total && "미완료 필터에는 기재 완료로 표시하지 않은 일부 작성 학생과 미작성 학생이 함께 표시됩니다. "}
         {!homeroom && "접어 둔 활동은 집계에 포함하고 숨긴 활동은 제외합니다."}
       </p>}
       <p>검색·필터와 관계없이 반 전체의 저장 전 입력까지 반영합니다. 분량 한도, 기재요령 점검, 나이스 제출 여부는 별도로 확인하세요.</p>
@@ -1165,16 +1167,14 @@ function Progress({ done, total, filter, setFilter, counts = {}, homeroom = fals
   const countId = React.useId();
   const [guideOpen, setGuideOpen] = useState(false);
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const scope = homeroom ? "세 영역" : "모든 활동";
-  const emptyLabel = writingDesk ? "미완료" : homeroom ? "미작성" : "덜 쓴 학생";
   const chips = [
     ["all", "전체", total],
-    ["empty", emptyLabel, counts.empty],
+    ["empty", "미완료", counts.empty],
     ["over", "한도 초과", counts.over],
     ["issue", "점검 필요", counts.issue],
     ["event", "행사 미확인", counts.event],
   ].filter(([key, , n]) => n !== undefined && (key === "all" || n > 0 || filter === key));
-  const progressText = `전체 ${total}명 중 ${done}명이 ${scope} 작성 완료`;
+  const progressText = `전체 ${total}명 중 ${done}명 작성 완료`;
   return <div className="krw-progress">
     {writingDesk ? <span className="krw-completion">
       <button className="krw-completion-help" type="button" data-kdn-bare aria-haspopup="dialog"
@@ -1190,7 +1190,7 @@ function Progress({ done, total, filter, setFilter, counts = {}, homeroom = fals
       </button>
       <progress aria-label="반 전체 작성 진행률" aria-valuetext={progressText} value={done} max={total || 1} />
     </span> : <>
-      <span title="모든 영역 또는 활동에 내용을 입력한 학생 수">작성 <b>{done}</b> / {total}명</span>
+      <span title="모두 쓰거나 기재 완료로 표시한 학생 수">작성 <b>{done}</b> / {total}명</span>
       <i><em style={{ width: `${pct}%` }} /></i>
     </>}
     {guideOpen && <CompletionGuide homeroom={homeroom} total={total} done={done} started={getStarted()} rows={getBreakdown()} onClose={() => setGuideOpen(false)} />}
@@ -1199,7 +1199,7 @@ function Progress({ done, total, filter, setFilter, counts = {}, homeroom = fals
     </select>}
     <span className="krw-filter" role="group" aria-label="학생 거르기">
       {chips.map(([key, label, n]) => <button key={key} type="button" data-kdn-bare aria-pressed={filter === key}
-        title={key !== "empty" ? label : homeroom ? "세 영역 중 한 곳 이상 미작성한 학생" : "작성하지 않은 활동이 하나 이상인 학생"}
+        title={key !== "empty" ? label : "아직 기재 완료가 아닌 학생"}
         className={`${key !== "all" && !n ? "is-zero" : ""} f-${key}`} onClick={() => setFilter(filter === key ? "all" : key)}>
         {label}
         {((!writingDesk && homeroom) || key !== "all") && <span className="n">{n}</span>}
@@ -1230,7 +1230,21 @@ function useWriterKeys({ onNext, onPrev, onSave }) {
 }
 
 // 학생 목록(한 줄에 한 명). meter(s) → { tip, over }: 마우스를 올리면 바이트, 한도를 넘으면 빨간 이름
-function StudentHeading({ student, detail, showClass, index, count, onStep, showSide, focused, setFocused, children }) {
+// 기재 완료: 일부 영역·활동만 쓰고 마칠 때 선생님이 직접 누른다. 모두 쓴 학생은 이미 완료라 누를 필요가 없다.
+const completionOf = (rec, sid, keys) => recordCompletion(rec.textOf, sid, keys);
+const markDone = (rec, sid, on) => rec.edit(`s|${sid}|${DONE_FIELD}`, on ? "1" : "0");
+function DoneButton({ rec, sid, state, unit, label }) {
+  const locked = useContext(ReadOnlyContext);
+  const title = state.all ? `${unit} ${state.total}개를 모두 써서 완료됐습니다`
+    : !state.written ? `${unit}을 하나 이상 쓰면 누를 수 있습니다`
+    : state.done ? "누르면 기재 완료를 취소합니다"
+    : `${unit} ${state.total}개 중 ${state.written}개만 쓰고 마칠 때 누릅니다`;
+  return <button type="button" data-kdn-bare className="krw-done" aria-pressed={state.done} aria-label={label} title={title}
+    disabled={locked || state.all || !state.written} data-all={state.all || undefined} onClick={() => markDone(rec, sid, !state.done)}>
+    <span className="box" aria-hidden="true">{state.done && <Check size={13} strokeWidth={3} />}</span>기재 완료</button>;
+}
+
+function StudentHeading({ student, detail, showClass, index, count, onStep, showSide, focused, setFocused, done = null, children }) {
   const openEvidence = event => {
     const split = event.currentTarget.closest(".krw-split");
     setFocused(false);
@@ -1250,6 +1264,7 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
     </div>
     {children}
     <div className="krw-student-actions">
+      {!writingDesk && done}
       {writingDesk && <button type="button" data-kdn-bare className="krw-concentrate" aria-pressed={focused}
         title={focused ? "집중 모드 종료 (Esc)" : "학생 명단과 작성 근거를 접고 넓게 쓰기"} onClick={() => setFocused(!focused)}>
         {focused ? <Minimize2 size={15} /> : <Maximize2 size={15} />}{focused ? "집중 종료" : "집중 모드"}</button>}
@@ -1261,7 +1276,7 @@ function StudentHeading({ student, detail, showClass, index, count, onStep, show
 }
 
 // 현재 검색·필터를 유지한다. 입력을 끝내 명단에서 사라진 학생의 위치도 원래 순서로 판단한다.
-function StudentWorkflow({ students, shown, sid, index, count, onStep, unfinished, onIncomplete, children }) {
+function StudentWorkflow({ students, shown, sid, index, count, onStep, unfinished, onIncomplete, done, children }) {
   const start = students.findIndex(s => s.sid === sid);
   const visible = new Set(shown.map(s => s.sid));
   const next = [...students.slice(start + 1), ...students.slice(0, start)].find(s => visible.has(s.sid) && unfinished(s));
@@ -1277,9 +1292,10 @@ function StudentWorkflow({ students, shown, sid, index, count, onStep, unfinishe
       <small>{index < 0 ? "목록 외" : `${index + 1} / ${count}명`}</small>
       <button type="button" data-kdn-bare disabled={index >= count - 1} onClick={event => move(event, () => onStep(1))} aria-label="다음 학생" title="다음 학생 (Alt+↓)">다음 학생<ChevronRight size={16}/></button>
     </span>
+    {done}
     <button type="button" data-kdn-bare className="krw-btn pri" disabled={!next}
-      title={next ? `${next.number}번 학생의 첫 미작성 칸으로 이동` : "현재 목록에 다른 미완료 학생이 없습니다"}
-      onClick={event => move(event, () => onIncomplete(next))}>다음 미작성<ChevronRight size={16}/></button>
+      title={next ? `${next.number}번 학생의 첫 빈칸으로 이동` : "현재 목록에 다른 미완료 학생이 없습니다"}
+      onClick={event => move(event, () => onIncomplete(next))}>다음 미완료<ChevronRight size={16}/></button>
   </footer>;
 }
 
@@ -1429,13 +1445,14 @@ function keepGridTarget(event) {
 }
 
 // 한눈에 표의 학생 칸: 번호·이름만 크게, 다 쓰면 초록 번호. '자세히'는 줄에 마우스를 올리거나 쓰는 중일 때만 보여요.
-function StudentCell({ no, name, done, total, onOpen }) {
-  const full = total > 0 && done === total;
+function StudentCell({ no, name, state, onOpen, children }) {
+  const full = state.done;
   return <th className="nm" scope="row">
     <div className="nm-in">
-      <span className="top"><span className={`no${full ? " is-full" : ""}`} title={`${done}/${total}칸 작성`}>{full ? <Check size={12} /> : null}{no}</span>
+      <span className="top"><span className={`no${full ? " is-full" : ""}`} title={`${state.written}/${state.total}칸 작성${full ? " · 기재 완료" : ""}`}>{full ? <Check size={12} /> : null}{no}</span>
         {onOpen && <button type="button" data-kdn-bare className="open" onClick={onOpen} aria-label={`${name} 학생별 보기로 열기`} title="학생별 보기에서 이 학생 열기(자료·AI 도우미)"><ChevronRight size={14} /></button>}</span>
       <b>{name}</b>
+      {state.written > 0 && !state.all && children}
     </div>
   </th>;
 }
@@ -1600,6 +1617,10 @@ function ClearModal({ fields, students, current, rec, title, backupName, extra =
     if (!await rec.save()) return showToast?.("기존 글을 저장하지 못해 변경을 중단했습니다.", "error");
     if (backup) downloadJson(`${backupName}_지우기전_${recordFileDate()}.json`, rec.backupDoc());
     targets.forEach(([sid, key]) => rec.edit(`s|${sid}|${key}`, ""));
+    // 글이 하나도 남지 않은 학생은 기재 완료 표시도 푼다.
+    new Set(targets.map(([sid]) => sid)).forEach(sid => {
+      if (rec.textOf(sid, DONE_FIELD) === "1" && fields.every(f => pick[f.key] || !rec.textOf(sid, f.key).trim())) markDone(rec, sid, false);
+    });
     if (withExtra && extra) extra.run(list);
     showToast?.(`${targets.length}칸을 지웠어요.`, "success");
     onClose();
@@ -2050,6 +2071,8 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   const classEvents = students.reduce((sum, s) => sum + eventsOf(s).length, 0);
   useEffect(() => { if (!students.some(s => s.sid === sid)) setSid(students[0]?.sid || ""); }, [students]); // eslint-disable-line react-hooks/exhaustive-deps
   const filled = s => HOMEROOM_AREAS.filter(key => rec.textOf(s.sid, key).trim()).length;
+  const doneState = s => completionOf(rec, s.sid, HOMEROOM_AREAS);
+  const doneButton = (s, label) => <DoneButton rec={rec} sid={s.sid} state={doneState(s)} unit="영역" label={label} />;
   const isOver = s => HOMEROOM_AREAS.some(key => overLimit(rec.textOf(s.sid, key), lim(key)));
   const okOf = sid => parseOk(rec.textOf(sid, "ok"));
   const toggleOk = sid => (sig, on) => { const list = okOf(sid).filter(x => x !== sig); rec.edit(`s|${sid}|ok`, JSON.stringify(on ? [...list, sig] : list)); };
@@ -2067,7 +2090,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
       return issue;
     });
   };
-  const test = { all: () => true, empty: s => filled(s) < HOMEROOM_AREAS.length, over: isOver, issue: isIssue, event: s => eventLeft(s) > 0 };
+  const test = { all: () => true, empty: s => !doneState(s).done, over: isOver, issue: isIssue, event: s => eventLeft(s) > 0 };
   const counts = { empty: students.filter(test.empty).length, over: students.filter(isOver).length, ...(check ? { issue: students.filter(isIssue).length } : {}), ...(classEvents ? { event: students.filter(test.event).length } : {}) };
   const matches = s => !find.trim() || s.name.includes(find.trim()) || s.sid.includes(find.trim()) || String(s.number) === find.trim();
   const shown = students.filter(s => matches(s) && (test[filter] || test.all)(s));
@@ -2108,7 +2131,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
   const saveNow = useCallback(async () => { if (await rec.save()) showToast?.("저장했어요.", "success"); }, [rec, showToast]);
   useWriterKeys({ onNext: () => go(1), onPrev: () => go(-1), onSave: saveNow });
 
-  const blocksFor = list => list.map(s => ({ no: `${s.number}번`, name: s.name, sub: s.sid, parts: HOMEROOM_AREAS.map(key => { const text = rec.textOf(s.sid, key); return { label: RECORD_AREAS[key].label, text, bytes: neisBytes(text), limit: lim(key), issues: issueLine(text, okOf(s.sid)) }; }) }));
+  const blocksFor = list => list.map(s => ({ no: `${s.number}번`, name: s.name, sub: s.sid, complete: doneState(s).done, parts: HOMEROOM_AREAS.map(key => { const text = rec.textOf(s.sid, key); return { label: RECORD_AREAS[key].label, text, bytes: neisBytes(text), limit: lim(key), issues: issueLine(text, okOf(s.sid)) }; }) }));
   const output = (scope, kind) => {
     if (!rec.canOutput()) return showToast?.("기록을 불러오고 저장을 마친 뒤 출력하세요.", "error");
     const list = scope === "student" ? (current ? [current] : []) : students;
@@ -2129,7 +2152,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
       {rec.loaded && students.length > 0 && <Progress homeroom
         getStarted={() => students.filter(s => filled(s) > 0).length}
         getBreakdown={() => HOMEROOM_AREAS.map(id => ({ id, label: RECORD_AREAS[id].label, count: areaCounts[id] }))}
-        done={students.filter(s => filled(s) === HOMEROOM_AREAS.length).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
+        done={students.filter(s => doneState(s).done).length} total={students.length} filter={filter} setFilter={chooseFilter} counts={counts} />}
       {view !== "student" && <FindBox find={find} setFind={setFind} host={findHost} />}
       <span className="sp" />
       <WriterActions rosterRef={setRosterHost} status={<span className="krw-saved-state" role="status">{readOnlyView ? "조회 전용" : <SaveBadge rec={rec} />}</span>}>
@@ -2158,7 +2181,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
       : !students.length ? <div className="krw-empty"><Users size={20} /><b>{cls}반 명단이 없어요.</b><span>관리자 화면에서 {grade}학년 명단을 올려 주세요.</span></div>
       : view === "table" ? <div className="krw-table-wrap"><table className="krw-table krw-grid" onMouseDown={keepGridTarget}><colgroup><col className="c-nm" />{HOMEROOM_AREAS.map(key => <col key={key} />)}</colgroup>
         <thead><tr><th className="nm">학생</th>{HOMEROOM_AREAS.map(key => <th key={key} style={{ "--c": AREA_COLOR[key] }}><span className="h"><i />{RECORD_AREAS[key].label}<small>{students.filter(s => rec.textOf(s.sid, key).trim()).length}/{students.length}명 · 한도 {lim(key).toLocaleString()}</small></span></th>)}</tr></thead>
-        <tbody>{shown.map((s, i) => <tr key={s.sid} className={`${i % 2 ? "is-alt" : ""}${isOver(s) ? " is-over" : ""}`}><StudentCell no={s.number} name={s.name} done={filled(s)} total={HOMEROOM_AREAS.length} onOpen={() => openStudent(s.sid)} />{HOMEROOM_AREAS.map(key => { const text = rec.textOf(s.sid, key); return <GridCell ok={okOf(s.sid)} key={key} color={AREA_COLOR[key]} text={text} check={check} label={`${s.number}번 ${RECORD_AREAS[key].label}`} placeholder={`${RECORD_AREAS[key].short} 쓰기`} onChange={value => rec.edit(`s|${s.sid}|${key}`, value)} meter={<ByteMeter text={text} limit={lim(key)} />} />; })}</tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">조건에 맞는 학생이 없어요.</p>}</div>
+        <tbody>{shown.map((s, i) => <tr key={s.sid} className={`${i % 2 ? "is-alt" : ""}${isOver(s) ? " is-over" : ""}`}><StudentCell no={s.number} name={s.name} state={doneState(s)} onOpen={() => openStudent(s.sid)}>{doneButton(s, `${s.number}번 기재 완료`)}</StudentCell>{HOMEROOM_AREAS.map(key => { const text = rec.textOf(s.sid, key); return <GridCell ok={okOf(s.sid)} key={key} color={AREA_COLOR[key]} text={text} check={check} label={`${s.number}번 ${RECORD_AREAS[key].label}`} placeholder={`${RECORD_AREAS[key].short} 쓰기`} onChange={value => rec.edit(`s|${s.sid}|${key}`, value)} meter={<ByteMeter text={text} limit={lim(key)} />} />; })}</tr>)}</tbody></table>{!shown.length && <p className="krw-side-empty">조건에 맞는 학생이 없어요.</p>}</div>
       : view === "area" ? <div key={storageKey + area} className="krw-area krw-hr-area" data-area={area} aria-label={RECORD_AREAS[area].label}>
         <div className="krw-seg">{HOMEROOM_AREAS.map(key => <button key={key} data-area={key} type="button" data-kdn-bare aria-pressed={area === key} style={{ "--c": AREA_COLOR[key] }} onClick={() => setArea(key)}>{RECORD_AREAS[key].label}<em>{areaCounts[key]}/{students.length}</em></button>)}<span className="sp" />{!readOnlyView && <button type="button" data-kdn-bare className="krw-btn" onClick={() => setPaste(true)}><ClipboardPaste size={14} /> 엑셀에서 붙여넣기</button>}</div>
         {shown.map(s => <HomeroomEntry key={s.sid} sid={s.sid} number={s.number} name={s.name} area={area} limit={lim(area)}
@@ -2179,7 +2202,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
           }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={`${filled(current)}/${HOMEROOM_AREAS.length} 영역 작성`}
-            index={idx} count={shown.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)}>
+            index={idx} count={shown.length} onStep={go} focused={focused} setFocused={setFocused} done={doneButton(current)} showSide={side && !focused ? null : () => setSide(true)}>
             {compact && hopeField}
           </StudentHeading>
           {!compact && hopeField}
@@ -2193,7 +2216,7 @@ function HomeroomWriter({ owner, findHost, year, grade, classOptions, rosterFor,
             </React.Fragment>)}
           </div>
           {compact && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={shown.length} onStep={go}
-            unfinished={test.empty} onIncomplete={student => {
+            unfinished={test.empty} done={doneButton(current)} onIncomplete={student => {
               setSid(student.sid);
               setFocusRaw(HOMEROOM_AREAS.find(key => !rec.textOf(student.sid, key).trim()));
               requestAnimationFrame(() => fieldsRef.current?.querySelector("textarea")?.focus({ preventScroll:true }));
@@ -2453,7 +2476,10 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
   useEffect(() => { if (!acts.some(a => a.id === actId)) setActId(acts[0]?.id || ""); }, [acts.map(a => a.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const texts = s => Object.fromEntries(acts.map(act => [act.id, rec.textOf(s.sid, act.id)]));
   const totalOf = s => mergeActivities(acts, texts(s));
-  const doneOf = s => acts.length > 0 && acts.every(act => rec.textOf(s.sid, act.id).trim());
+  const actIds = acts.map(act => act.id);
+  const doneState = s => completionOf(rec, s.sid, actIds);
+  const doneOf = s => doneState(s).done;
+  const doneButton = (s, label) => <DoneButton rec={rec} sid={s.sid} state={doneState(s)} unit="활동" label={label} />;
   const isOver = s => overLimit(totalOf(s), limit);
   const okOf = sid => parseOk(rec.textOf(sid, "ok"));
   const toggleOk = sid => (sig, on) => { const list = okOf(sid).filter(x => x !== sig); rec.edit(`s|${sid}|ok`, JSON.stringify(on ? [...list, sig] : list)); };
@@ -2519,8 +2545,8 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
     const t = Object.fromEntries(actList.map(act => [act.id, rd.textOf(s.sid, act.id)]));
     const total = mergeActivities(actList, t);
     const lines = actList.filter(act => String(t[act.id] || "").trim()).map(act => ({ tag: act.name, text: String(t[act.id]).trim() }));
-    // 총합본에는 빈 활동이 빠지므로 각 반에서 숨기지 않은 활동 수와 대조한다.
-    const complete = actList.length > 0 && lines.length === actList.length;
+    // 총합본에는 빈 활동이 빠지므로 각 반의 활동 목록과 기재 완료 표시로 따진다.
+    const complete = completionOf(rd, s.sid, actList.map(act => act.id)).done;
     return { group: `${b.subject} · ${b.label}`, no: b.kind === "common" ? `${s.number}번` : `${s.class}반 ${s.number}번`, name: s.name, sub: s.sid, complete, parts: [{ label: "과세특", text: total, bytes: neisBytes(total), limit, issues: issueLine(total, parseOk(rd.textOf(s.sid, "ok"))), lines }] };
   });
   const [busy, setBusy] = useState(false);
@@ -2591,7 +2617,7 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
       : !acts.length ? <div className="krw-empty"><b>먼저 수행평가 영역(활동)을 추가해 주세요.</b><span>다른 반에서 만든 목록이 있으면 '다른 반 활동 가져오기'로 복사할 수 있어요.</span></div>
       : view === "table" ? <div className="krw-table-wrap"><table className="krw-table krw-grid" onMouseDown={keepGridTarget} style={writingDesk ? { minWidth: Math.max(960, Math.ceil((118 + acts.length * 215) / .66)) } : undefined}><colgroup><col className="c-nm" />{acts.map(act => <col key={act.id} />)}<col className="c-tot" /></colgroup>
         <thead><tr><th className="nm">학생</th>{acts.map(act => <th key={act.id} style={{ "--c": actColor(acts, act.id) }}><span className="h"><i />{act.name}<small>{students.filter(s => rec.textOf(s.sid, act.id).trim()).length}/{students.length}명 작성</small></span></th>)}<th className="tot"><span className="h">과세특 총합본<small>활동 순서대로 줄바꿈 · 한도 {limit.toLocaleString()}</small></span></th></tr></thead>
-        <tbody>{shown.map((s, i) => { const total = totalOf(s); const tb = neisBytes(total); return <tr key={s.sid} className={`${i % 2 ? "is-alt" : ""}${tb > limit ? " is-over" : ""}`}><StudentCell no={book.kind === "common" ? s.number : `${s.class}-${s.number}`} name={s.name} done={acts.filter(act => rec.textOf(s.sid, act.id).trim()).length} total={acts.length} onOpen={() => openStudent(s.sid)} />{acts.map(act => { const text = rec.textOf(s.sid, act.id); return <GridCell key={act.id} color={actColor(acts, act.id)} text={text} check={check} label={`${who(s)} ${act.name}`} placeholder={`${act.name} 쓰기`} onChange={value => rec.edit(`s|${s.sid}|${act.id}`, value)} meter={<span className="krw-bytes sm"><b>{neisBytes(text).toLocaleString()}</b> byte</span>} />; })}
+        <tbody>{shown.map((s, i) => { const total = totalOf(s); const tb = neisBytes(total); return <tr key={s.sid} className={`${i % 2 ? "is-alt" : ""}${tb > limit ? " is-over" : ""}`}><StudentCell no={book.kind === "common" ? s.number : `${s.class}-${s.number}`} name={s.name} state={doneState(s)} onOpen={() => openStudent(s.sid)}>{doneButton(s, `${who(s)} 기재 완료`)}</StudentCell>{acts.map(act => { const text = rec.textOf(s.sid, act.id); return <GridCell key={act.id} color={actColor(acts, act.id)} text={text} check={check} label={`${who(s)} ${act.name}`} placeholder={/쓰기$/.test(act.name.trim()) ? act.name : `${act.name} 쓰기`} onChange={value => rec.edit(`s|${s.sid}|${act.id}`, value)} meter={<span className="krw-bytes sm"><b>{neisBytes(text).toLocaleString()}</b> byte</span>} />; })}
           <td className="tot"><TotalBudget acts={acts} texts={texts(s)} limit={limit} compact />{total && <><div className="krw-total-sm" tabIndex={writingDesk ? 0 : undefined}>{total}</div><div className="cellft"><CopyBtn text={total} label="총합본 복사" /></div></>}</td></tr>; })}</tbody></table>{!shown.length && <p className="krw-side-empty">조건에 맞는 학생이 없어요.</p>}</div>
       : view === "area" ? <div className="krw-area">
         <div className="krw-seg">{acts.map(act => <button key={act.id} type="button" data-kdn-bare aria-pressed={actId === act.id} style={{ "--c": actColor(acts, act.id) }} onClick={() => setActId(act.id)}>{act.name}<em>{students.filter(s => rec.textOf(s.sid, act.id).trim()).length}/{students.length}</em></button>)}<span className="sp" /><button type="button" data-kdn-bare className="krw-btn" onClick={() => setPaste(true)}><ClipboardPaste size={14} /> 엑셀에서 붙여넣기</button></div>
@@ -2612,7 +2638,7 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
           }} />
         {current && <section className="krw-pane" data-tour="rw-pane">
           <StudentHeading student={current} detail={book.subject} showClass={book.kind !== "common"}
-            index={idx} count={shown.length} onStep={go} focused={focused} setFocused={setFocused} showSide={side && !focused ? null : () => setSide(true)} />
+            index={idx} count={shown.length} onStep={go} focused={focused} setFocused={setFocused} done={doneButton(current)} showSide={side && !focused ? null : () => setSide(true)} />
           <DupStudentNote dups={dups} sid={current.sid} onPick={setSid} />
           {writingDesk ? <SubjectEntries jumpTo={jumpTo} key={JSON.stringify([storageKey, sid])} acts={acts} texts={texts(current)}
             folds={folds} limit={limit} rec={rec} sid={sid} check={check} ok={okOf(sid)} onOk={toggleOk(sid)} showToast={showToast} /> : <>
@@ -2625,7 +2651,7 @@ function SubjectWriter({ owner, findHost, year, books, by, view, setView, check,
           </div>; })()}
           </>}
           {writingDesk && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={shown.length} onStep={go}
-            unfinished={test.empty} onIncomplete={student => { jumpTo.current = student.sid; setSid(student.sid); }} />}
+            unfinished={test.empty} done={doneButton(current)} onIncomplete={student => { jumpTo.current = student.sid; setSid(student.sid); }} />}
         </section>}
         {current && side && <SidePanel targets={acts.map(act => ({ key: act.id, label: act.name }))} budgetFor={key => { const others = acts.filter(a => a.id !== key && rec.textOf(current.sid, a.id).trim()); return limit - neisBytes(mergeActivities(others, texts(current))) - (others.length ? 2 : 0); }} aiContext={{ area: "과목별 세부능력 및 특기사항", subject: stdMatched?.n || book.subject, standardsFor, next: idx < shown.length - 1 ? () => go(1) : null }} reflections={subjReflOf(rec, current.sid)} renderRefl={() => <SubjectReflectionPane items={subjReflOf(rec, current.sid)} acts={acts} rec={rec} sid={current.sid} studentLabel={who(current)} showToast={showToast} onUpload={() => setReflUp(true)} onBulk={bulkRefl} />} standardsFor={standardsFor} onPickStandards={setStdFor} studentName={current.name} rec={rec} sid={current.sid} studentLabel={who(current)} scopeLabel={`${book.subject} ${book.label}`} by={by} showToast={showToast} onClose={() => setSide(false)} />}
       </div>}
@@ -3101,7 +3127,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-issues{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .krw-issues li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 10px;border-radius:10px;font-size:12.5px}
 .krw-issues li.is-block{background:color-mix(in srgb,#dc2626 8%,transparent)}.krw-issues li.is-warn{background:color-mix(in srgb,#f59e0b 12%,transparent)}
-.krw-issues b{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff}.krw-issues .is-block b{background:#dc2626}.krw-issues .is-warn b{background:#d97706}
+.krw-issues b{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff}.krw-issues .is-block b{background:#dc2626}.krw-issues .is-warn b{background:#a85005}
 .krw-issues .k{font-weight:700}.krw-issues code{padding:0 5px;border-radius:5px;background:var(--kdn-surface,#fff);font-family:inherit;font-weight:800}.krw-issues em{font-style:normal;font-weight:700}.krw-issues small{color:var(--kdn-ink-soft,#5b606b)}
 .krw-ok{display:flex;align-items:center;gap:5px;margin:0;font-size:12.5px;font-weight:700;color:#15803d}
 .krw-total{border:1px solid var(--kdn-line,#e7e5e0);background:var(--kdn-surface,#fff);--c:#d0612a;padding:16px 18px}
@@ -3113,7 +3139,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-budget .of{font-size:13px;color:var(--kdn-muted,#8a8f99)}
 .krw-budget .left{margin-left:auto;padding:4px 12px;border-radius:99px;background:color-mix(in srgb,#4f8a6b 12%,transparent);color:#2f6b4c;font-size:13px;font-weight:700}
 .krw-budget .left b{font-size:17px;font-variant-numeric:tabular-nums}
-.krw-budget.is-near .left{background:color-mix(in srgb,#d97706 14%,transparent);color:#b45309}
+.krw-budget.is-near .left{background:color-mix(in srgb,#d97706 14%,transparent);color:#8f4207}
 .krw-budget.is-over{border-color:color-mix(in srgb,#dc2626 45%,transparent)}.krw-budget.is-over .nums>b{color:#b42318}.krw-budget.is-over .left{background:#dc2626;color:#fff}
 .krw-budget .bar{display:flex;height:10px;border-radius:99px;background:var(--kdn-surface-2,#eeece7);overflow:hidden}
 .krw-budget .bar i{display:block;height:100%}.krw-budget .bar i.br{background:repeating-linear-gradient(90deg,#b8b4ab 0 2px,transparent 2px 4px)}
@@ -3375,7 +3401,7 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw-grid tbody th.nm .nm-in{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
 .krw-grid tbody th.nm{vertical-align:middle;text-align:center!important}
 .krw-grid tbody th.nm .no{display:inline-flex;align-items:center;justify-content:center;gap:3px;margin:0;min-width:30px;height:24px;font-size:12.5px;background:#17181d;color:#fff}
-.krw-grid tbody th.nm .no.is-full{background:#4f8a6b}
+.krw-grid tbody th.nm .no.is-full{background:#3d7356}
 .krw-grid tbody th.nm b{font-size:15.5px;line-height:1.3}
 .krw-grid tbody th.nm .top{position:relative;display:inline-flex;align-items:center}
 .krw-grid tbody th.nm .open{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);display:grid;place-items:center;width:24px;height:24px;padding:0;border-radius:99px;border:1px solid var(--kdn-line,#e2dfd8);background:var(--kdn-surface,#fff);color:var(--kdn-ink-soft,#5b606b);cursor:pointer;transition:opacity .15s}

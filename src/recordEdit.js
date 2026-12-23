@@ -130,3 +130,14 @@ export function studentForFilter(students, sid, matches, test) {
   const inList = s => matches(s) && test(s);
   return students.find(s => s.sid === sid && inList(s)) || students.find(inList);
 }
+
+// 기재 완료: 영역·활동이 여러 개여도 쓰기로 한 칸만 채우고 마칠 수 있다.
+// 모두 쓴 학생은 저절로 완료이고, 한 글자도 없는 학생은 표시가 남아 있어도 완료로 세지 않는다.
+// 취소는 빈칸이 아니라 "0"으로 남겨 '빈 칸 되살리기'가 이전 표시를 되돌리지 않게 한다.
+export const DONE_FIELD = "done";
+export function recordCompletion(textOf, sid, keys) {
+  const written = keys.filter(key => String(textOf(sid, key) || "").trim()).length;
+  const all = keys.length > 0 && written === keys.length;
+  const marked = textOf(sid, DONE_FIELD) === "1";
+  return { written, total: keys.length, all, marked, done: all || (marked && written > 0) };
+}
