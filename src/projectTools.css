@@ -148,7 +148,7 @@
 @container vp-print (max-width:640px){
   .vp .vp-files{position:relative;padding:8px 10px;gap:6px}
   .vp .vp-files .vp-output{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px}
-  .vp .vp-files .vp-output .vp-print-project{width:100%;max-width:none}
+  .vp .vp-files .vp-output :is(.vp-print-project,.vp-print-kind){grid-column:2;width:100%;max-width:none}
   .vp .vp-files .vp-formats{grid-column:1/-1;margin:0 93px 0 0}
   .vp .vp-files .vp-formats .vp-btn{flex:1;padding-inline:4px;font-size:14px;gap:4px}
   .vp .vp-files .vp-blank{position:absolute;right:10px;bottom:8px;padding-inline:3px}
