@@ -5,6 +5,13 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-23-f", date: "2026-12-23", area: "생기부", title: "AI 도우미에서 요청문을 클립보드로만 복사합니다",
+    items: [
+      { audience: "staff", text: "외부 AI 사이트를 여는 버튼을 없앴습니다. 소감문과 누가기록을 골라 요청문을 미리 보고 복사하는 기능은 그대로입니다." },
+      { audience: "staff", text: "이름을 빼도 학생을 알아볼 수 있습니다. 학생·교직원의 개인정보와 업무자료를 외부 AI에 입력하지 마세요." },
+    ],
+  },
+  {
     id: "2026-12-23-e",
     date: "2026-12-23",
     area: "선생님 ZONE",
