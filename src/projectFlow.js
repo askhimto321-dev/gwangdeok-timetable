@@ -1,7 +1,7 @@
 import { normalizeProjectPhotos } from "./projectPhotos.js";
 import { serviceAreas } from "./serviceSources.js";
 import { memberRole } from "./projectMembers.js";
-import { defaultRules, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
+import { contentIssues, defaultRules, isFiller, orderIssues, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
 export const statusLabels={draft:"신청 초안",applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
   reviewed:"최종 확인 대기",approved:"확정",planReturned:"계획 보완",reportReturned:"보고서 보완",withdrawn:"철회"};
@@ -98,8 +98,13 @@ function applicationIssues(p,ctx,allowDraft=false) {
     errors.push("같은 유형과 명칭에 이미 신청한 학생이 있습니다. 중복 신청을 확인하세요.");
   return errors;
 }
+const written={plan:[["purpose","활동 목적을"],["method","운영 방법을"],["expected","기대 효과를"]],
+  actual:[["result","활동 결과를"],["reflection","느낀 점을"]]};
 export function projectIssues(p,field,ctx) {
   const errors=applicationIssues(p,ctx,field==="apply");
+  // 작성 중일 때만 보는 항목이다. 이미 제출하거나 승인한 문서의 검토와 출력을 새 기준으로 막지 않는다.
+  const writing=(field==="actual" ? reports : plans).includes(p.status);
+  if (writing && field!=="actual" && isFiller(p.title)) errors.push("프로젝트명을 구체적으로 적으세요.");
   if (field==="apply"){
     if(p.previousMembers?.length && !(ctx.prepare && ctx.actor?.admin))
       errors.push("신청을 수정하려면 2027학년도 명단으로 전환하세요.");
@@ -113,9 +118,12 @@ export function projectIssues(p,field,ctx) {
     const empty=p.reflection ? [] : reportMembers(p).filter(m=>!p.reflections?.[m.sid]?.trim());
     if (empty.length) errors.push("소감 및 느낀 점을 입력하세요. 미작성 "+empty.length+"명");
   } else if (actual && (!p.result || !p.reflection)) errors.push("활동 결과와 느낀 점을 모두 입력하세요.");
+  if (writing) for (const [key,label] of written[field]) if (isFiller(p[key])) errors.push(label+" 구체적으로 적으세요.");
+  if (writing && p.type==="service" && !p[actual?"reportArea":"planArea"]) errors.push("봉사 영역을 선택하세요.");
   for(const {index,message} of validateSlots(p,field,ctx)) errors.push((p[field].length?(index+1)+"회차 · ":"")+message);
+  for(const {index,code,message} of [...(writing ? orderIssues(p[field]) : []),...contentIssues(p[field])])
+    if (writing || code!=="filler") errors.push((index+1)+"회차 · "+message);
   p[field].forEach((row,i)=>{
-    if (!row.place?.trim() || !row.content?.trim()) errors.push((i+1)+"회차 · 장소와 활동 내용을 입력하세요.");
     if (actual && row.date>today(ctx)) errors.push((i+1)+"회차 · 미래 날짜로 실적을 제출할 수 없습니다.");
   });
   return [...new Set(errors)];

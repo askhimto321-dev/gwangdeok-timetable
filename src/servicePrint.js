@@ -27,7 +27,8 @@ export function sheetMarkup(doc) {
     if(!rules.has(key))rules.set(key,{name:prefix+rules.size,css});
     return rules.get(key).name;
   };
-  const font=f=>cls("f",`font:${f.italic?"italic ":""}${f.bold?700:400} ${pt(f.size)}/1 ${fontStack(f.face)};letter-spacing:${f.gap/100}em`);
+  // font 줄임 속성은 줄 간격까지 1로 되돌리므로 하나씩 적는다.
+  const font=f=>cls("f",`font-family:${fontStack(f.face)};font-size:${pt(f.size)};font-weight:${f.bold?700:400};${f.italic?"font-style:italic;":""}letter-spacing:${f.gap/100}em`);
   const paragraph=(p,first=false,last=false)=>{
     const main=p.runs.at(-1).font;
     const style=cls("p",`text-align:${p.align};line-height:${p.line/100};margin:${pt(first?-spare(p)/2:0)} ${pt(p.right/2)} ${pt(last?-spare(p)/2:0)} ${pt(p.left/2)};text-indent:${pt(p.indent/2)}`);

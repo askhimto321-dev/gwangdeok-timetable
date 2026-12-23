@@ -1,7 +1,7 @@
 import React, { useId, useRef, useState } from "react";
-import { AlertTriangle, CalendarDays, CalendarCheck, ClipboardCopy, Clock, FileInput, ChevronDown, CalendarPlus, MapPin, NotebookPen, Settings2, Copy, Plus, Repeat, Trash2 } from "lucide-react";
-import { isProjectDate, slotMinutes, validateSlots } from "./projectRules.js";
-import { activeSessionRows, appendSessions, copySessionRow, emptySession, hasSessionData, initialSessionRows, MAX_SESSIONS, previousSession, withUsualTime } from "./projectSessionRows.js";
+import { AlertTriangle, ArrowDownUp, CalendarDays, CalendarCheck, ClipboardCopy, Clock, FileInput, ChevronDown, CalendarPlus, Eye, ListPlus, MapPin, NotebookPen, Settings2, Copy, Plus, Repeat, Trash2 } from "lucide-react";
+import { contentIssues, isProjectDate, orderIssues, slotMinutes, slotNotices, validateSlots } from "./projectRules.js";
+import { activeSessionRows, appendSessions, copySessionRow, emptySession, fillable, fillBlanks, hasSessionData, initialSessionRows, MAX_SESSIONS, previousSession, sortSessions, withUsualTime } from "./projectSessionRows.js";
 import { serviceAreas } from "./serviceSources.js";
 import { PlanOverview, ReportOverview } from "./ProjectWriting.jsx";
 import ProjectWeekly from "./ProjectWeekly.jsx";
@@ -14,6 +14,8 @@ import ProjectRecords from "./ProjectRecords.jsx";
 import { AttendanceSheet, ReportSessions, StudentThoughts } from "./ProjectResearch.jsx";
 import "./projectResearch.css";
 
+// 학교 양식의 활동 내용 칸에서 네 줄을 넘기 시작하는 길이
+const LONG_CONTENT = 60;
 const duration = m => m < 60 ? m+"분" : Math.floor(m/60)+"시간"+(m%60 ? " "+m%60+"분" : "");
 const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
 const dayName = d => validDate(d) ? "일월화수목금토"[new Date(d).getUTCDay()] : "";
@@ -111,6 +113,10 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
   const end = new Date(Date.UTC(year+1,2,0)).toISOString().slice(0,10);
   const lastDate = report && data.today && data.today<end ? data.today : end;
   const issues = validateSlots(project,field,data);
+  // 순서와 빈칸은 시간 합계에서 빼지 않고, 고칠 회차에만 표시한다. 학주프 보고서의 장소·내용은 다음 탭에서 적는다.
+  const outOfOrder = readOnly ? [] : orderIssues(slots);
+  const writing = readOnly ? [] : [...outOfOrder,...(report && research ? [] : contentIssues(slots))];
+  const notices = readOnly ? [] : slotNotices(slots,data.events);
   const rowErrors = slots.map((s,i)=>{
     const errors = issues.filter(v=>v.index===i);
     if (report && s.date>lastDate && s.date<=end) errors.push({code:"future",message:"아직 진행하지 않은 활동은 보고할 수 없습니다."});
@@ -126,7 +132,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
   const copyPlan = () => {
     if (slots.some(hasSessionData) && !window.confirm("현재 입력한 실제 일정과 불참 기록을 지우고 계획서 일정으로 바꿀까요?")) return;
     const area=serviceReport && !project.reportArea && project.planArea ? {reportArea:project.planArea} : undefined;
-    replace(plan.map(s=>({...s,absent:[]})),null,area);
+    replace(sortSessions(plan.map(s=>({...s,absent:[]}))),null,area);
   };
   const limit = slots.length>=MAX_SESSIONS;
   const focusDate = (i,date) => {
@@ -141,16 +147,19 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
   };
   const chooseDate = date => {
     if (readOnly) return;
-    if (!rows[current].date) {
-      edit(current,{date});
-      setCopied(null);
-    } else if (!limit) {
-      const item=withUsualTime(rows,rows.length,{...emptySession(),date});
-      const next=appendSessions(rows,[item]);
-      replace(next);
-      select(next.indexOf(item),date);
-    }
+    const empty=!rows[current].date;
+    if (!empty && limit) return;
+    const item=withUsualTime(rows,empty?current:rows.length,empty?{...rows[current],date}:{...emptySession(),date});
+    // 달력에서는 누른 순서와 상관없이 날짜 순서대로 회차 번호를 매긴다.
+    const next=sortSessions(empty?rows.map((s,i)=>i===current?item:s):appendSessions(rows,[item]));
+    replace(next);
+    const at=next.indexOf(item);
+    select(at,date);
+    // 시간과 장소는 자동으로 들어가므로 바로 활동 내용을 쓸 수 있게 한다. 휴대전화에서는 자판이 달력을 가리므로 옮기지 않는다.
+    if (matchMedia("(pointer:fine)").matches) requestAnimationFrame(()=>
+      list.current?.querySelectorAll(".vpf-session")[at]?.querySelector(".vpf-content textarea")?.focus({preventScroll:true}));
   };
+  const fill = i => sync(fillBlanks(rows,i),layout.map(r=>r.key));
   const copy = i => {
     if (readOnly || limit) return;
     const base = rows.slice();
@@ -166,6 +175,11 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
     }
     replace(copySessionRow(base,at),at+1);
     focusDate(at+1);
+  };
+  const sort = () => {
+    const chosen=rows[current],next=sortSessions(rows);
+    replace(next);
+    if (guided) select(Math.max(0,next.indexOf(chosen)),chosen.date);
   };
   const add = repeat => {
     if (readOnly || limit) return;
@@ -186,7 +200,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
   };
   const addWeekly = items => {
     if(readOnly || report || !items.length || slots.length+items.length>MAX_SESSIONS) return;
-    const next=appendSessions(rows,items);
+    const next=sortSessions(appendSessions(rows,items));
     replace(next);
     setWeekly(false);
     focusDate(next.indexOf(items[0]),items[0].date);
@@ -216,7 +230,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
         <div className="vpf-caption">
           <h3><CalendarDays size={18}/>{serviceReport ? "활동 내용" : report ? "활동 날짜와 시간" : "회차별 활동 계획"}</h3>
           <strong aria-live="polite">{serviceReport ? slots.length+"회" : accepted.length+"회 · "+duration(total)}</strong>
-          {!research && <label className="vpf-area">봉사 영역
+          {!research && <label className="vpf-area" data-vp-area>봉사 영역
             {readOnly ? <strong>{project[areaKey] || "미선택"}</strong> :
               <select value={project[areaKey] || ""} aria-label={report?"보고서 봉사 영역":"계획서 봉사 영역"}
                 onChange={e=>update({[areaKey]:e.target.value})}>
@@ -241,9 +255,10 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
       </div>
       {!readOnly && <div className="vpf-rules-body" id={uid+"-checks"} hidden={!showRules}>
         <dl>
-          <dt>자동 대조</dt><dd>공휴일 · 수업 시간 · 중복 날짜와 시간</dd>
+          <dt>자동 대조</dt><dd>공휴일 · 수업 시간 · 회차 순서 · 빈칸 · 다른 프로젝트와 겹치는 시간</dd>
           <dt>학교 일정</dt><dd>{data.events?.length?"등록한 휴교일과 휴업일":"미등록 · 휴교일과 휴업일을 따로 확인하세요."}</dd>
-          <dt>등록한 제한 시간</dt><dd>교직원회의 · 보충 · 공동교육과정 · 복무 · 다른 평가 활동</dd>
+          <dt>등록한 제한 시간</dt><dd>{data.rules?.blocks?.length ? "전학공·교직원회의 · 보충 · 공동교육과정 · 조퇴·연가·출장 · 아침맞이·위원회" :
+            "미등록 · 전학공·교직원회의, 보충, 공동교육과정, 조퇴·연가·출장, 아침맞이·위원회 시간을 직접 확인하세요."}</dd>
           {research && <><dt>학주프</dt><dd>점심시간 제외 · 1시간 단위</dd></>}
         </dl>
         {showSettings && <button type="button" className="vp-btn small" data-kdn-bare onClick={showSettings}><Settings2 size={16}/>일정 설정</button>}
@@ -251,11 +266,15 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
       {weekly && !report && !readOnly && <ProjectWeekly id={uid+"-weekly"}
         {...{data,project,nextDate,last,lastDate}} onAdd={addWeekly} onCancel={()=>setWeekly(false)}/>}
       {research && !readOnly && !showRules && <p className="vpf-hint">학주프 · 점심시간 제외 · 1시간 단위</p>}
+      {outOfOrder.length>0 && <div className="vpf-order" role="alert">
+        <p><AlertTriangle size={16} aria-hidden="true"/><span><b>{outOfOrder.map(v=>v.index+1).join("·")}회차</b> 날짜가 앞 회차보다 빠릅니다.</span></p>
+        <button type="button" data-kdn-bare className="vp-btn small" onClick={sort}><ArrowDownUp size={15}/>날짜순 정렬</button>
+      </div>}
       {!rows.length ? <p className="vpf-empty">{readOnly ? "등록한 일정이 없습니다." :
         report && plan.length ? "계획서 "+plan.length+"회 불러오기 가능" : "등록한 회차가 없습니다."}</p> :
       <div ref={list} className="vpf-grid" data-calendar={calendar || undefined}>
         {calendar ? <>
-          <PlanCalendar {...{project,data,month,rows,layout,current,readOnly,limit,rowErrors}} tools={rulesButton}
+          <PlanCalendar {...{project,data,month,rows,layout,current,readOnly,limit,writing}} rowErrors={rowErrors} tools={rulesButton}
             onMonth={setMonth} onDate={chooseDate} onSelect={i=>select(i,rows[i].date)}/>
           <SessionPicker {...{rows,layout,current}} time={slotMinutes(rows[current])>0 && duration(slotMinutes(rows[current]))} onSelect={i=>select(i,rows[i].date)}/>
         </> : <div className="vpf-labels" aria-hidden="true">
@@ -264,16 +283,19 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
         </div>}
         {rows.map((s,i)=>{
           const {key,at}=layout[i];
-          const errors=rowErrors[at] || [];
+          const errors=[...rowErrors[at] || [],...writing.filter(v=>at>=0 && v.index===at)];
           const empty=at<0;
           const number = empty ? (i<lastUsedIndex ? null : i+1) : at+1;
           const n = calendar && !empty ? (at+1)+"회차" : (i+1)+"회차";
           const canCopy=!!(s.start || s.end || s.place || s.content);
           const copiedRow = copied===i && !s.date;
-          const pending = issue => (issue.code==="date" && !s.date) || (issue.code==="time" && !(s.start && s.end));
+          const pending = issue => issue.code==="blank" || (issue.code==="date" && !s.date) || (issue.code==="time" && !(s.start && s.end));
           const messages = errors.filter(issue=>!pending(issue));
           const needs = errors.filter(pending);
+          const blanks = [needs.some(v=>v.code==="date") && "날짜",needs.some(v=>v.code==="time") && "시작·종료 시각",
+            ...(needs.some(v=>v.code==="blank") ? [!s.place?.trim() && "장소",!s.content?.trim() && "활동 내용"] : [])].filter(Boolean);
           const change = report ? differences(s,plan) : "";
+          const others = calendar && !readOnly && !empty ? fillable(rows,i) : 0;
           const earlier = calendar && !readOnly ? previousSession(rows,i,"content")?.content : "";
           const absent = s.absent || [];
           const expanded = attendance===i;
@@ -309,7 +331,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
                   <textarea rows={1} {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : "장소 입력"}/> :
                   <input {...props("place","장소")} maxLength={100} placeholder={readOnly ? "미작성" : "장소 입력"}/>}</label>
               <label className="vpf-content"><span className="vpf-mobile">{calendar ? <><NotebookPen size={15} aria-hidden="true"/>내용</> : "활동 내용"}</span>
-                <textarea rows={1} {...props("content","활동 내용")} maxLength={1500} placeholder={readOnly ? "미작성" : "활동 내용 입력"}/></label>
+                <textarea rows={1} {...props("content","활동 내용")} maxLength={1500} placeholder={readOnly ? "미작성" : calendar ? "예) 안내문 초안 쓰기" : "한 줄로 간단히"}/></label>
               {report && <button data-kdn-bare type="button" className="vp-btn small vpf-attendance" data-partial={absent.length>0} aria-controls={expanded ? panel : undefined} aria-expanded={expanded}
                 aria-label={n+" 참여 인원 "+(members.length-absent.length)+"명, 불참자 "+(readOnly ? "보기" : "선택")}
                 onClick={()=>setAttendance(expanded ? null : i)}>
@@ -319,6 +341,9 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
                 {earlier && <button data-kdn-bare type="button" className="vp-btn small vpf-reuse" data-used={!!s.content?.trim()}
                   title={earlier} onClick={()=>edit(i,{content:earlier})}>
                   <ClipboardCopy size={14} aria-hidden="true"/>이전 내용</button>}
+                {others>0 && <button data-kdn-bare type="button" className="vp-btn small vpf-fill"
+                  title={"장소나 활동 내용이 빈 "+others+"개 회차에 같은 값을 넣습니다."} onClick={()=>fill(i)}>
+                  <ListPlus size={14} aria-hidden="true"/>빈 회차 채우기</button>}
                 <button data-kdn-bare type="button" className="vp-btn small vpf-copy" aria-label={n+" 행 복사"}
                   onClick={()=>copy(i)} title={limit ? "최대 "+MAX_SESSIONS+"회까지 추가할 수 있습니다." : copyHint} disabled={limit || !canCopy}>
                   <Copy size={14} aria-hidden="true"/>{calendar && "회차 복사"}</button>
@@ -337,17 +362,21 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
             {(change || names.length>0) && <div className="vpf-change">
               {change && <span>{change}</span>}{names.length>0 && <span className="vpf-missed">불참 {names.join(", ")}</span>}
             </div>}
+            {!readOnly && s.content?.trim().length>LONG_CONTENT && <p className="vp-note vpf-long">{s.content.trim().length}자 · 한 줄로 줄이면 양식에서 읽기 쉽습니다.</p>}
             {errors.length>0 && <div className="vpf-status" id={errId}>
-              {messages.map(issue=><p key={issue.code} className="vpf-error">
+              {messages.map(issue=><p key={issue.message} className="vpf-error">
                 <AlertTriangle size={16} aria-hidden="true"/>{issue.message}</p>)}
               {needs.length>0 && <p role="status" className={copiedRow ? "vpf-copied" : "vp-note"}>
                 {copiedRow && <><b>{at}회차에서 시간·장소·활동 내용을 복사했습니다. </b>{report && "불참 학생은 다시 선택하세요. "}</>}
-                {needs.length===2 ? "날짜와 시작·종료 시각을" : needs[0].code==="date" ? "날짜를" : "시작·종료 시각을"} 입력하세요.
+                남은 칸 <b>{blanks.join(" · ")}</b>
               </p>}
             </div>}
           </div>;
         })}
       </div>}
+      {notices.length>0 && <ul className="vpf-notices" aria-label="확인할 회차">
+        {notices.map(({index,message})=><li key={index+message}><Eye size={15} aria-hidden="true"/><b>{index+1}회차</b> {message}</li>)}
+      </ul>}
       {missing.length>0 && <p className="vp-note vpf-missing">계획에만 있는 날짜 · {missing.map(p=>short(p.date)).join(", ")}</p>}
     </section>
     {guided && stage==="proof" && <ProjectPlanProof {...{project,data,readOnly,update}}/>}

@@ -117,14 +117,20 @@
       }
     }
     & .vp-flow-picker {
-      grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:10px 18px;
+      grid-column:2;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:58px;padding:10px 18px;
       border:1px solid var(--vp-line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--flow-tint);
       & select {
         width:auto;min-height:38px;padding:5px 10px;border-color:transparent;border-radius:8px;
         background:var(--vp-paper);color:var(--flow-link);font-size:16px;font-weight:700;
       }
-      & span {
-        padding:4px 10px;border-radius:7px;background:var(--flow-link);color:var(--vp-paper);
+      & button {
+        display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;
+        border:1px solid var(--vp-line);border-radius:8px;background:var(--vp-paper);color:var(--flow-link);
+        &:hover:enabled {border-color:var(--flow-link)}
+        &:disabled {opacity:.45}
+      }
+      & > span {
+        margin-left:auto;padding:4px 10px;border-radius:7px;background:var(--flow-link);color:var(--vp-paper);
         font-size:14px;font-weight:700;white-space:nowrap;
       }
     }
@@ -142,6 +148,7 @@
         background:var(--flow-tint);color:var(--flow-link);font-size:15px;font-weight:700;white-space:nowrap;
       }
       & label.vpf-date {grid-column:1/-1;grid-template-columns:84px minmax(0,1fr) auto}
+      & .vpf-date input {grid-area:auto}
       & .vpf-day {display:block;margin:0;padding-right:4px;color:var(--vp-ink);font-size:15px;font-weight:600}
       & .vpf-day::after {content:"요일"}
       & .vpf-start {grid-column:1/3}
@@ -157,7 +164,7 @@
       & label :is(input,textarea):focus {border-color:var(--flow-link)}
       & label textarea {min-height:112px;padding-block:10px;line-height:1.6}
       & .vpf-controls {
-        grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:4px;padding-top:14px;border-top:1px solid var(--vp-line);
+        grid-column:1/-1;grid-row:auto;display:flex;align-items:center;gap:8px;margin-top:4px;padding-top:14px;border-top:1px solid var(--vp-line);
         & .vp-btn {
           width:auto;min-height:36px;padding:6px 10px;gap:6px;border:1px solid transparent;border-radius:8px;
           background:transparent;color:var(--vp-muted);font-size:14px;font-weight:600;
@@ -247,3 +254,5 @@
     & .vpf-row .vpf-date {gap:8px;grid-template-columns:minmax(0,1fr) 16px}
   }
 }
+
+.vp .vpf .vp-flow-days small[data-blank] { color:var(--vp-warn); }

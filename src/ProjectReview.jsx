@@ -2,6 +2,7 @@ import React,{useId,useState} from "react";
 import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight } from "lucide-react";
 import { actionLabels, reportMembers } from "./projectFlow.js";
 import { projectMembers } from "./projectMembers.js";
+import { isFiller } from "./projectRules.js";
 
 const when=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"});
 const sections={plan:["purpose","method","expected"],actual:["result","reflection"]};
@@ -25,7 +26,7 @@ export function ProjectHistory({records}){
   </div>;
 }
 
-// 제출 검사가 돌려준 메시지를 그대로 쓰되, 같은 회차는 한 번만 표시한다.
+// 제출 검사가 돌려준 메시지를 그대로 쓰되, 같은 회차는 한 번만 표시한다. 고칠 점이 같은 회차끼리는 한 줄로 묶는다.
 export function groupIssues(errors){
   const groups=new Map();
   for(const text of errors){
@@ -34,35 +35,51 @@ export function groupIssues(errors){
     if(!groups.has(key)) groups.set(key,{key,row:row?.[1],messages:[]});
     groups.get(key).messages.push(row?text.slice(row[0].length):text);
   }
-  return Array.from(groups.values());
+  const merged=new Map();
+  for(const {key,row,messages} of groups.values()){
+    const same=row?messages.join("|"):key;
+    if(row && merged.has(same))merged.get(same).rows.push(Number(row));
+    else merged.set(same,{key,row,rows:row?[Number(row)]:[],messages});
+  }
+  return Array.from(merged.values());
 }
+// 1, 2, 3, 5 → 1~3·5회차
+const rowsLabel=rows=>rows.reduce((list,n)=>{
+  const last=list.at(-1);
+  if(last?.[1]===n-1)last[1]=n;
+  else list.push([n,n]);
+  return list;
+},[]).map(([a,b])=>a===b?a:a+"~"+b).join("·")+"회차";
 
 // 긴 사유는 해당 입력 칸에 남기고, 검토 목록에서는 고칠 항목을 먼저 보여 준다.
-function taskFor(issue,p,step){
-  const {row,messages}=issue;
+export function taskFor(issue,p,step){
+  const {row,rows,messages}=issue;
   const text=messages[0];
   if(row){
     const research=step==="actual" && p.type==="research";
     // 학주프는 날짜·시간은 출석부 탭, 장소·내용은 최종 보고서 탭에서 고친다.
-    if(research && messages.every(s=>s==="장소와 활동 내용을 입력하세요."))
-      return {title:row+"회차",desc:"장소·활동 내용 확인",button:"내용 작성",selector:'[data-vp-detail="'+row+'"]'};
-    const reason=messages.map(s=>s==="장소와 활동 내용을 입력하세요."?"장소·활동 내용 확인":s.replace(/\.$/,"")).join(" · ");
-    return {title:row+"회차",desc:reason,button:"회차 수정",selector:'[data-vp-row="'+row+'"]'};
+    if(research && messages.every(s=>/^(장소|활동 내용)[를을와]/.test(s)))
+      return {title:rowsLabel(rows),desc:messages.map(s=>s.replace(/\.$/,"")).join(" · "),button:"내용 작성",selector:'[data-vp-detail="'+row+'"]'};
+    const reason=messages.map(s=>s.replace(/\.$/,"")).join(" · ");
+    return {title:rowsLabel(rows),desc:reason,button:"회차 수정",selector:'[data-vp-row="'+row+'"]'};
   }
+  const vague=Object.entries(labels).find(([,label])=>text.startsWith(label) && text.endsWith("구체적으로 적으세요."));
+  if(vague)return {title:vague[1],desc:"구체적인 내용으로 수정",button:"수정하기",selector:'[data-vp-field="'+vague[0]+'"]'};
   if(text.startsWith("목적·") || text.startsWith("활동 결과")){
     const missing=fieldsOf(p,step).filter(k=>!p[k]?.trim());
     return {title:step==="plan"?"계획서 개요":p.type==="service"?"실천 결과 및 느낀 점":"활동 결과",desc:missing.map(k=>labels[k]).join(" · ")+" 미작성",
       button:"작성하기",selector:'[data-vp-field="'+missing[0]+'"]'};
   }
+  if(text.startsWith("봉사 영역"))return {title:"봉사 영역",desc:"영역 미선택",button:"선택하기",selector:"[data-vp-area]"};
   if(text.startsWith("소감 및"))return {title:"소감 및 느낀 점",desc:text.split(". ")[1],button:"작성하기",selector:"[data-vp-thoughts]"};
   if(text.startsWith("활동 일정을")) return {title:"활동 일정",desc:"등록한 회차 없음",button:step==="plan"?"일정 입력":"활동 입력",selector:"[data-vp-sessions]"};
   const school=text.startsWith("신청 화면에서 2027") || text.startsWith("신청 탭에서 참여");
   if(school)return {title:"참여 학생",desc:p.previousMembers?.length?"2027학번 확인 필요":"2027 명단 등록 필요",
     button:p.previousMembers?.length?"2027 명단 전환":"학생 등록",application:true};
-  const name=text.startsWith("프로젝트 유형");
+  const vagueName=text.startsWith("프로젝트명을"),name=vagueName || text.startsWith("프로젝트 유형");
   const teacher=text.startsWith("담당교사");
   const action=name?"프로젝트명":teacher?"담당교사":"참여 학생";
-  return {title:action,desc:name?"이름 미입력":teacher?"담당교사 미선택":text,
+  return {title:action,desc:vagueName?"구체적인 이름으로 수정":name?"이름 미입력":teacher?"담당교사 미선택":text,
     selector:name?".vp-basic input":teacher?".vp-basic select":'[data-vp-guide="members"]',
     application:step!=="apply",button:step!=="apply"?"신청서 확인":"확인하기"};
 }
@@ -70,7 +87,7 @@ function taskFor(issue,p,step){
 export function focusTask(root,selector){
   // 점검 항목의 입력란이 다른 단계에 있으면 먼저 해당 단계를 연다.
   const row=selector.startsWith("[data-vp-row=");
-  const parts=row || selector==="[data-vp-sessions]" ? ["schedule","attendance","report"] :
+  const parts=row || ["[data-vp-sessions]","[data-vp-area]"].includes(selector) ? ["schedule","attendance","report"] :
     /^\[data-vp-(field|detail|thoughts|photos)/.test(selector) ? ["overview","final","report"] : [];
   const steps=root?.closest(".vp");
   const here=steps?.querySelector("[data-vp-stage][aria-current]");
@@ -108,10 +125,10 @@ export function ProjectProgress({project:p,step,busy,groups}){
     ["프로젝트명",p.title?.trim(),".vp-basic input"],
     ["담당교사",p.teacherId,".vp-basic select"],
     [p.previousMembers?.length?"2026 명단":"참여 학생",members.length,'[data-vp-guide="members"]',members.length+"명"],
-  ]:fieldsOf(p,step).map(key=>[labels[key],p[key]?.trim(),'[data-vp-field="'+key+'"]']);
+  ]:fieldsOf(p,step).map(key=>[labels[key],p[key]?.trim() && !isFiller(p[key]),'[data-vp-field="'+key+'"]']);
   if(!apply){
     const slots=p[step];
-    const filled=slots.length-groups.filter(issue=>issue.row).length;
+    const filled=slots.length-groups.reduce((n,issue)=>n+issue.rows.length,0);
     rows.push([report?"실제 활동":"활동 계획",slots.length>0 && filled===slots.length,
       "[data-vp-sessions]",slots.length?filled+" / "+slots.length+"회":"미등록"]);
     if(report && p.type==="research"){

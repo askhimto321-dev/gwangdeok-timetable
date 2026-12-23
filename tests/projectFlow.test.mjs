@@ -21,9 +21,9 @@ const application=(patch={})=>({
 const slot=(date="2027-04-06",patch={})=>({
   date,start:"16:30",end:"17:30",place:"가상 장소",content:"가상 활동 내용",absent:[],...patch,
 });
-const proposal={purpose:"목적",method:"방법",expected:"기대 효과",plan:[slot(),slot("2027-04-13")]};
+const proposal={planArea:"이웃돕기활동",purpose:"목적",method:"방법",expected:"기대 효과",plan:[slot(),slot("2027-04-13")]};
 const report={
-  result:"운영 결과",reflection:"느낀 점",observations:{"10101":"개별 기록","20103":"비참여자 기록"},
+  reportArea:"이웃돕기활동",result:"운영 결과",reflection:"느낀 점",observations:{"10101":"개별 기록","20103":"비참여자 기록"},
   actual:[slot(),slot("2027-04-13",{end:"18:30",absent:["10102"]})],
 };
 const act=(state,op,actor=owner,patch={},note="",extra={})=>applyProjectAction(state,context(actor,extra),

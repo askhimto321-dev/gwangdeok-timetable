@@ -80,7 +80,7 @@ export function lineStarts(p,room) {
 export const spare=p=>p ? Math.max(0,lineSize(p)*(p.line/100-1)) : 0;
 export function measure(sheet) {
   const {columns,rows}=sheet, {room}=pageSize(sheet);
-  const limit=room-(sheet.mark ? 1800 : 0)-300;
+  const limit=room-(sheet.mark ? 1800 : 0)-300-(sheet.reserve || 0);
   const grid=rows.map(row=>{
     let col=row.start||0;
     const cells=row.cells.map(c=>{

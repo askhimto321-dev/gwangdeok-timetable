@@ -44,16 +44,19 @@ export function ScheduleMode({table, onChange, readOnly}) {
 // 같은 날짜를 중복 입력했거나 날짜가 비어 있어도 회차 선택으로 직접 수정할 수 있다.
 export function SessionPicker({rows, layout, current, onSelect, time}) {
   const choices=layout.flatMap(({at},i)=>at>=0 || current===i ? [i] : []);
+  const place=choices.indexOf(current);
   return <div className="vp-flow-picker">
+    <button type="button" data-kdn-bare aria-label="이전 회차" title="이전 회차" disabled={place<=0} onClick={()=>onSelect(choices[place-1])}><ChevronLeft size={17}/></button>
     <select aria-label="회차 선택" value={current} onChange={e=>onSelect(Number(e.target.value))}>
       {choices.map(i=><option key={layout[i].key} value={i}>{layout[i].at<0 ? "새 회차" :
-        (layout[i].at+1)+"회차 "+(rows[i].date?.replaceAll("-",".") || "날짜 미정")}</option>)}
+        (layout[i].at+1)+"회차 "+(rows[i].date?.slice(5).replace("-",".") || "날짜 미정")}</option>)}
     </select>
+    <button type="button" data-kdn-bare aria-label="다음 회차" title="다음 회차" disabled={place>=choices.length-1} onClick={()=>onSelect(choices[place+1])}><ChevronRight size={17}/></button>
     {time && <span>{time}</span>}
   </div>;
 }
 
-export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onSelect,onDate,readOnly,limit,rowErrors,tools}) {
+export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onSelect,onDate,readOnly,limit,rowErrors,writing=[],tools}) {
   const [year,num]=month.split("-").map(Number);
   const first=new Date(Date.UTC(year,num-1,1)).getUTCDay();
   const count=new Date(Date.UTC(year,num,0)).getUTCDate();
@@ -88,8 +91,9 @@ export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onS
         const blocked=blockedDate(date,data.events,data.rules,project);
         const holiday=blocked.match(/^(.+)에는 활동할 수 없습니다\.$/)?.[1] || (blocked ? "휴업일" : "");
         const number=slot ? (at+1)+"회" : "";
-        const error=rowErrors[at]?.length;
-        const label=[num+"월 "+day+"일",slot ? number+"차" : "",slot?.start,slot?.place,
+        const error=rowErrors[at]?.length || writing.some(v=>v.index===at && v.code!=="blank");
+        const blank=slot && !slot.content?.trim();
+        const label=[num+"월 "+day+"일",slot ? number+"차" : "",slot?.start,slot?.place,blank && "활동 내용 없음",
           blocked || (error ? "입력 확인" : "")].filter(Boolean).join(" · ");
         return <button key={n} type="button" data-kdn-bare aria-label={label} title={label}
           data-planned={!!slot} data-error={!!error} data-blocked={!!blocked} data-sunday={holiday==="일요일"}
@@ -97,7 +101,7 @@ export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onS
           disabled={!slot && (readOnly || !!blocked || (limit && !filling))}
           onClick={()=>slot ? onSelect(index) : onDate(date)}>
           <span>{day}</span>
-          {slot ? <><b>{number}{slot.start && <em> {slot.start}</em>}</b><small>{slot.place}</small></> :
+          {slot ? <><b>{number}{slot.start && <em> {slot.start}</em>}</b><small data-blank={blank || undefined}>{blank ? "내용 없음" : slot.place}</small></> :
             holiday && holiday!=="일요일" && <small>{holiday}</small>}
         </button>;
       })}

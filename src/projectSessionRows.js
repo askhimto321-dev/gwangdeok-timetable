@@ -42,6 +42,25 @@ export function activeSessionRows(rows,field) {
   return field==="plan" ? rows.filter(hasSessionData) : rows;
 }
 
+// 회차 번호가 날짜 순서와 같도록 다시 놓는다. 날짜를 정하지 않은 회차는 뒤에, 빈 줄은 맨 끝에 둔다.
+export function sortSessions(rows) {
+  const key=row=>(row.date || "9999")+(row.start || "");
+  return [...rows.filter(hasSessionData).sort((a,b)=>key(a)<key(b) ? -1 : key(a)>key(b) ? 1 : 0),
+    ...rows.filter(row=>!hasSessionData(row))];
+}
+
+// 지금 회차의 장소와 활동 내용을 아직 비어 있는 다른 회차에만 넣는다.
+const shared=["place","content"];
+export const fillable=(rows,index)=>rows.filter((row,i)=>i!==index && hasSessionData(row) &&
+  shared.some(key=>rows[index]?.[key]?.trim() && !row[key]?.trim())).length;
+export function fillBlanks(rows,index) {
+  return rows.map((row,i)=>{
+    if (i===index || !hasSessionData(row)) return row;
+    const patch=shared.filter(key=>rows[index][key]?.trim() && !row[key]?.trim()).map(key=>[key,rows[index][key]]);
+    return patch.length ? {...row,...Object.fromEntries(patch)} : row;
+  });
+}
+
 // 반복 일정은 이미 작성한 줄을 그대로 두고 마지막 기록 다음의 빈 줄부터 채운다.
 export function appendSessions(rows,additional) {
   const kept=rows.slice(0,rows.findLastIndex(hasSessionData)+1);
