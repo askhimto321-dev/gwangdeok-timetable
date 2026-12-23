@@ -13,7 +13,7 @@ import ProjectSettings from "./ProjectSettings.jsx";
 import ProjectResults, { ProjectOutcome } from "./ProjectResults.jsx";
 import ProjectNeis from "./ProjectNeis.jsx";
 import { initialServiceReport } from "./serviceSources.js";
-import { certificateAvailable } from "./serviceForms.js";
+import { certificateAvailable, certificateHours } from "./serviceForms.js";
 import { firstPart, hoursIssue, saveOp, sideOps, stageForm } from "./projectStages.js";
 import ProjectCertificate from "./ProjectCertificate.jsx";
 import ProjectForms from "./ProjectForms.jsx";
@@ -328,6 +328,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
           requestAnimationFrame(()=>focusTask(top.current,focus));
         }else top.current?.scrollIntoView({block:"start"});
       }
+      return saved;
     } catch(e){
       if(ticket.current!==token)return;
       if(send && e.unconfirmed)setPending({op,send,focus,retry:false});
@@ -345,6 +346,15 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     if(!project || project.revision!==record.revision || busy || dirty || data.actor.student ||
       !certificateAvailable(project))return;
     setCertificate({project:{...project,preview},format});
+  }
+  // 확정 뒤 관리자가 고친 인정 시간은 확인서뿐 아니라 확정 기록에도 남긴다.
+  async function saveCertificateHours(credits){
+    const {id,revision}=certificate.project;
+    const project=data.projects.find(x=>x.id===id && x.revision===revision);
+    const saved=project && await run("saveCredits",{project:{...project,credits}});
+    // 저장하지 못한 까닭은 화면 위쪽 안내에 나오므로 가리고 있는 창을 닫는다.
+    setCertificate(saved ? {...certificate,project:{...saved,preview}} : null);
+    if(!project)setError("다른 사람이 먼저 고쳤습니다. 새로고침한 뒤 다시 여세요.");
   }
   if(!data) return <ProjectPending mode={mode} switcher={switcher} error={error} onRetry={()=>run("list")}/>;
   const change=project=>{setP(project);setDirty(true);setError("");setNotice("");};
@@ -397,6 +407,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
     outcome={step==="results"?item=><ProjectOutcome key={item.id} project={item}/>:null}/>;
   return <div className="vp vp-office" data-review={!!instructor.reviewer} data-wide={wide} ref={top} aria-busy={saving||converting}>
     {certificate && <ProjectCertificate {...certificate} close={()=>setCertificate(null)}
+      hours={certificateHours(certificate.project,data.actor)} saveHours={saveCertificateHours}
       onOutput={(format,settings)=>projectOutput(certificate.project,"certificate",format,{prepare,certificate:{...settings,review:certificate.project.status!=="approved"}})}/>}
     {tour && <ProjectTour root={top} close={()=>setTour(false)} prepare={prepare}/>}
     <div className="vp-panel">

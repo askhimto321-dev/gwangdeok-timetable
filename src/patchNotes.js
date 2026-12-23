@@ -5,6 +5,15 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-23-r",
+    date: "2026-12-23",
+    area: "선생님 ZONE",
+    title: "확정된 봉사 인정 시간 고치기",
+    items: [
+      { audience: "staff", text: "프봉: 확정된 봉사의 확인서 창에서는 관리자만 인정 시간을 고칩니다. 저장하면 확정 기록과 학생 실적도 함께 바뀝니다." },
+    ],
+  },
+  {
     id: "2026-12-23-q",
     date: "2026-12-23",
     area: "선생님 ZONE",
