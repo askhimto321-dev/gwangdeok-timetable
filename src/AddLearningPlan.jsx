@@ -1,19 +1,19 @@
 import LoadState from "./LoadState.jsx";
 import { batchRows, PLAN_COLUMNS, isContentLink } from "./addPlanBatch.js";
 import MinimumPrint from "./MinimumPrint.jsx";
-import PlanDates from "./PlanDates.jsx";
-import { planDates, fillPlanDates } from "./addPlanDates.js";
-import PlanRecognition, { verdict } from "./PlanRecognition.jsx";
+import PlanRecognition from "./PlanRecognition.jsx";
 import StudentTeachers from "./StudentTeachers.jsx";
+import FailConfirm from "./FailConfirm.jsx";
+import PlanDownloads from "./PlanDownloads.jsx";
 import { getUiMode } from "./uiMode.js";
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
 // 저장: kd_addplan_v1:{학년도}:{학기}:g{학년} → { [과목]: 계획 } (과목 대표 교사 1인이 작성, 같은 학년 선생님이 함께 봐요)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Check, ChevronDown, Settings2, ListChecks, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Users, Wand2, X } from "lucide-react";
+import { Check, ChevronDown, Settings2, ListChecks, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, programPeriod, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
-import { ATTEND_MEMO, attendancePages, buildAddAttendHwpx } from "./addAttendHwpx.js";
+import { ATTEND_MEMO, buildAddAttendHwpx } from "./addAttendHwpx.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
@@ -108,29 +108,7 @@ function usePlanStorage(key, showToast) {
       flush();
     };
   }, [key, reload]);
-  // 일괄 운영일은 미리 화면에 덮지 않고, 진행 중인 저장이 끝난 뒤 최신 자료에 한 번만 적용한다.
-  const commitDates = async apply => {
-    if (!await flush() || !active.current) return { ok: false, error: "먼저 계획서 저장을 완료하세요." };
-    let latest;
-    const request = updateStorage(key, {}, current => {
-      if (!validPlans(current)) throw new Error("저장된 계획서의 형식을 확인하세요.");
-      try { return apply(current); }
-      catch (error) { latest = current; throw error; }
-    }, { requireLoaded: true }).catch(e => ({ ok:false, error:e?.message }));
-    writing.set(key, request);
-    const result = await request;
-    if (writing.get(key) === request) writing.delete(key);
-    if (active.current && result?.ok) {
-      setAll(result.value);
-      setSaved("saved");
-      showToast("계획서 운영일을 저장했습니다.", "success");
-    } else if (active.current && latest) {
-      setAll(latest);
-      return { ...result, stale: true };
-    }
-    return result;
-  };
-  return { all, saved, stage, flush, commitDates, loadError, retry: () => setReload(v => v + 1) };
+  return { all, saved, stage, flush, loadError, retry: () => setReload(v => v + 1) };
 }
 
 export default function AddLearningPlan(props) {
@@ -138,18 +116,16 @@ export default function AddLearningPlan(props) {
 }
 
 
-function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, targetsOf = () => ({ targets: [], unsure: 0 }), teacherOf = () => "", onEditTeachers, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
-  // 화면: "" 운영 일정 · "credit" 학생별 인정 · "teachers" 학생별 담당 선생님
+function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirmOf, onConfirm, onTeacher, rosterNames = {}, targetsOf = () => ({ targets: [], unsure: 0 }), onEditTeachers, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
+  // 화면: "" 운영 일정 · "fail" 미도달 확정 · "credit" 학생별 인정 · "teachers" 학생별 담당 선생님
   const [view, setView] = useState(initialRecognition ? "credit" : "");
   const [batch, setBatch] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const teacherRef = useRef(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [datesOpen, setDatesOpen] = useState(false);
-  const [filesOpen, setFilesOpen] = useState(false);
   const key = keyOf(year, sem, grade);
-  const { all, saved, stage, flush, commitDates, loadError, retry } = usePlanStorage(key, showToast);
+  const { all, saved, stage, flush, loadError, retry } = usePlanStorage(key, showToast);
   const [subject, setSubjectName] = useState(subjects.includes(initialSubject) ? initialSubject : subjects[0] || "");
   const [addName, setAddName] = useState("");
   const [unitsOpen, setUnitsOpen] = useState(false);
@@ -158,7 +134,6 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
   // 새 과목의 첫 렌더부터 이전 과목의 붙여넣기 미리보기가 섞이지 않게 함께 전환한다.
   const setSubject = React.useCallback(next => {
     setBatch(null);
-    setDatesOpen(false);
     setUnitsOpen(false);
     setAddName("");
     setSubjectName(next);
@@ -171,13 +146,13 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
   const shared = all?.__shared || {};
   // 정서 줄 이름 넣기: 1~4번째 정서 줄은 첫 프로그램, 5~8번째는 둘째 프로그램
   const emoNames = (rows, a, b) => { let n = 0; return (rows || []).map(r => { if (r.method !== "emo") return r; const k = n; n += 1; const t = k < EMO_BLOCK ? a : b; return t == null ? r : { ...r, topic: t }; }); };
-  const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), ...(shared.emoWhen2 != null ? { emoWhen2: shared.emoWhen2 } : {}), rows: fillPlanDates(emoNames(p.rows, shared.emoTopic, shared.emoTopic2), planDates(shared)) });
+  const withShared = p => ({ ...p, ...(shared.emoWhen != null ? { emoWhen: shared.emoWhen } : {}), ...(shared.emoWhen2 != null ? { emoWhen2: shared.emoWhen2 } : {}), rows: emoNames(p.rows, shared.emoTopic, shared.emoTopic2) });
   // 담당교사 기본값: 그 과목을 맡은 모든 반 선생님(홈페이지 계정) + 대상 학생 선생님
   const teachersAll = s => [...new Set([...allTeachersOf(s), ...teachersOf(s)].map(x => String(x).trim()).filter(Boolean))];
   const freshOf = (s, mode = "mix", fill = true) => { const p0 = freshPlan(s, Number(creditOf(s)) || 4, teachersAll(s).join(", "), mode); const sp = splitFor(p0.credit, mode, shared.emoHours ?? null); const p = { ...p0, split: sp, rows: buildRows(sp) }; return withShared(fill ? { ...p, rows: fillTaskTopics(p.rows, builtInUnits(s, { year, grade })) } : p); };
   const [allMode, setAllMode] = useState("mix");
   const [allFill, setAllFill] = useState(true);
-  const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoWhen2, shared.emoHours, shared.sessionDates]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = useMemo(() => freshOf(subject), [subject, shared.emoTopic, shared.emoTopic2, shared.emoWhen, shared.emoWhen2, shared.emoHours]); // eslint-disable-line react-hooks/exhaustive-deps
   const planOf = s => ({ ...freshOf(s), ...(all?.[s] || {}) });
   const [memoOpen, setMemoOpen] = useState(false);
   const plan = { ...fresh, ...(all?.[subject] || {}) };
@@ -200,8 +175,7 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
   const unitList = String(unitsText).split("\n").map(x => x.trim()).filter(Boolean);
   const repartition = (p, split, units) => {
     const change = reconfigurePlan(p, split);
-    const defaults = planDates(shared).map((d, i) => i < p.rows.length || p.inactive?.["slot" + i] ? "" : d);
-    const rows = fillPlanDates(emoNames(change.rows, shared.emoTopic, shared.emoTopic2), defaults);
+    const rows = emoNames(change.rows, shared.emoTopic, shared.emoTopic2);
     return { ...change, rows: units ? fillTaskTopics(rows, units) : rows };
   };
   const confirmChange = split => {
@@ -282,18 +256,18 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
   };
   // 추가학습 출석부·총괄표: 시수는 계획서, 명단과 담당교사는 출석 자료에서 가져온다.
   const attendOf = s => ({ ...planOf(s), subject: s, year, sem, grade, ...targetsOf(s) });
-  const downloadAttend = async (part, forAll) => {
+  const downloadAttend = async (part, picked, forAll) => {
     setBusy(true);
     try {
-      const list = forAll ? subjects.map(attendOf).filter(p => p.targets.length) : [attendOf(subject)];
+      const list = picked.map(attendOf);
       const label = part === "sum" ? "추가학습 참여시수 총괄표" : "추가학습 출석부";
       const bytes = await buildAddAttendHwpx(await fetchTemplate("addbook"), list, part);
-      saveFile(bytes, `${year}학년도 ${sem}학기 ${forAll ? `${grade}학년 ` : `${subject} `}${label}${forAll ? `(${list.length}과목)` : ""}.hwpx`);
+      saveFile(bytes, `${year}학년도 ${sem}학기 ${forAll ? `${grade}학년 ` : `${picked[0]} `}${label}${forAll ? `(${list.length}과목)` : ""}.hwpx`);
       const people = list.reduce((n, p) => n + p.targets.length, 0);
       const unsure = (forAll ? subjects.map(s => targetsOf(s).unsure) : [list[0].unsure]).reduce((a, b) => a + b, 0);
       const noTeacher = part === "book" && list.some(p => p.targets.some(t => !t.teacher));
-      showToast([people ? `${label}를 받았습니다.` : `미도달 학생이 없어 명단이 빈 ${label}를 받았습니다.`,
-        unsure && `출석 판정을 확인해야 하는 학생 ${unsure}명은 빠졌습니다.`,
+      showToast([people ? `${label}를 받았습니다.` : `확정한 미도달 학생이 없어 명단이 빈 ${label}를 받았습니다.`,
+        unsure && `나이스 판정을 확인해야 하는 학생 ${unsure}명은 빠졌습니다. '미도달 확정'에서 확인하세요.`,
         noTeacher && "담당교사가 없는 출석부는 이름을 적어 주세요."].filter(Boolean).join(" "), unsure || noTeacher || !people ? "info" : "success");
     } catch (e) { showToast(e.message || "한글 파일을 만들지 못했습니다.", "error"); } finally { setBusy(false); }
   };
@@ -301,6 +275,7 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     try { saveFile(new Uint8Array(await fetchTemplate("addbook")), `${year}학년도 ${sem}학기 추가학습 출석부 및 총괄표 양식.hwpx`); showToast("출석부·총괄표 빈 양식을 받았습니다.", "success"); }
     catch (e) { showToast(e.message || "양식을 받지 못했습니다.", "error"); }
   };
+  const downloadPlans = (picked, forAll) => (forAll ? downloadAll() : download(picked[0]));
   const [preview, setPreview] = useState(false);
   // 초기화: 이 과목(또는 이 학년·학기 전체)의 저장된 계획을 지우고 학점대로 다시 시작해요
   const resetPlans = async which => {
@@ -315,21 +290,26 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     if (ok) showToast(`${list.length}과목 계획을 지웠어요.`, "success");
   };
   const downloadBlank = async () => { try { saveFile(new Uint8Array(await fetchTemplate()), `${year}학년도 ${sem}학기 (과목명) 추가학습 운영 계획 양식.hwpx`); showToast("운영 계획 빈 양식을 받았습니다.", "success"); } catch (e) { showToast(e.message || "양식을 받지 못했어요.", "error"); } };
-  const download = async () => {
+  const download = async (name = subject) => {
+    const target = { ...planOf(name), subject: name }, issues = checkPlan(target);
     setBusy(true);
     try {
-      saveFile(await buildAddPlanHwpx(await fetchTemplate(), { ...plan, year, sem, grade }), `${year}학년도 ${sem}학기 ${plan.subject || "과목"} 추가학습 운영 계획.hwpx`);
+      saveFile(await buildAddPlanHwpx(await fetchTemplate(), { ...target, year, sem, grade }), `${year}학년도 ${sem}학기 ${name || "과목"} 추가학습 운영 계획.hwpx`);
       showToast(issues.length ? `한글 파일을 받았어요. 빠진 곳 ${issues.length}개는 파일에서 채워 주세요.` : "한글 파일을 받았어요.", issues.length ? "info" : "success");
     } catch (e) { showToast(e.message || "한글 파일을 만들지 못했어요.", "error"); } finally { setBusy(false); }
   };
 
+  // 명단 계산은 출결 자료가 바뀔 때만 한다. 계획서를 적는 동안에는 다시 하지 않는다.
+  const failLists = useMemo(() => new Map([...new Set([...subjects, subject])].filter(Boolean).map(s => [s, confirmOf?.(s) || []])), [confirmOf, subjects, subject]);
   if (loadError) return <section className="kpa-card kap"><div role="alert">계획을 불러오지 못했습니다. <button type="button" className="kap-b" onClick={retry}>다시 불러오기</button></div></section>;
   if (all == null) return <section className="kpa-card kap"><LoadState title="추가학습 계획"/></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const compact = getUiMode() !== "classic";
   const canReview = compact && typeof recognitionOf === "function" && subjects.includes(subject);
-  const shown = canReview ? view : "", reviewing = !!shown;
-  const teacherEntries = shown === "teachers" ? subjects.flatMap(s => recognitionOf(s).map(r => ({ sid: r.sid, label: r.label, subject: s, teacher: teacherOf(s, r.sid), status: verdict(r.st) }))) : [];
+  const canConfirm = typeof confirmOf === "function" && !!subject;
+  const shown = (view === "fail" ? canConfirm : canReview) ? view : "", reviewing = !!shown;
+  const failOf = s => failLists.get(s) || [], failList = failOf(subject);
+  const teacherEntries = shown === "teachers" ? subjects.flatMap(s => failOf(s).map(r => ({ sid: r.sid, label: r.label, subject: s, teacher: r.teacher, status: r.status, fail: r.on }))) : [];
   const printPlan = { ...plan, subject, year, sem, grade };
   const names = [...new Set([...teachersAll(subject), ...(plan.teacherPool || []), ...String(plan.teachers || "").split(/[,·、]/)].map(x=>x.trim()).filter(Boolean))];
   const emoTopic = plan.rows.find(r => r.method === "emo")?.topic ?? DEFAULT_EMO_TOPIC;
@@ -339,7 +319,7 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     const text = e.clipboardData?.getData("text/plain") || "";
     const multiple = text.includes("\t") || /[\n\r]/.test(text.trimEnd());
     if (!multiple || !e.target.matches("input,textarea")) return;
-    const field = { 1:"date", 3:"topic", 4:"link", 5:"teacher" }[e.target.closest("td")?.cellIndex];
+    const field = { 2:"topic", 3:"link", 4:"teacher" }[e.target.closest("td")?.cellIndex];
     if (!field) return;
     e.preventDefault();
     const start = e.target.closest("tr").rowIndex;
@@ -353,40 +333,25 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     setSubject(next);
     setSettingsOpen(false);
     setReviewOpen(false);
-    setFilesOpen(false);
     setToolsOpen(false);
     setMemoOpen(false);
   };
-  const dateProps = { "aria-haspopup":"dialog", disabled:!subject || saved === "saving",
-    onClick:async () => { if (await flush()) setDatesOpen(true); } };
-  const datesButton = <button type="button" data-kdn-bare className="kap-b" {...dateProps}>
-    <CalendarDays size={15}/> 운영일 관리
-  </button>;
   const makeButtons = <span className="kap-mk"><select value={allMode} onChange={e => setAllMode(e.target.value)} aria-label="일괄 구성" title="정서적 지원은 학점 상한으로 고정, 나머지 시수를 채우는 방법">{SPLIT_MODES.map(([k, l]) => <option key={k} value={k}>정서+{k === "mix" ? "보충·온라인" : l}</option>)}</select><label className="kap-ck" title="보충과제 주제를 2022 개정 교육과정 단원으로(빈 칸만)"><input type="checkbox" checked={allFill} onChange={e => setAllFill(e.target.checked)} /> 단원 채우기</label><button type="button" data-kdn-bare className="kap-b" onClick={makeAll} disabled={!subjects.length}><Wand2 size={15} /> 전체 과목 일괄 만들기</button></span>;
   const resetButtons = <div className="kap-reset"><button type="button" data-kdn-bare onClick={() => resetPlans("one")} disabled={!all?.[subject]} title="이 과목의 저장된 계획을 지우고 학점대로 다시 시작"><RotateCcw size={14} /> 이 과목 초기화</button><button type="button" data-kdn-bare onClick={() => resetPlans("all")} disabled={!subjects.some(x => all?.[x])} title="이 학년·학기의 모든 과목 계획을 지워요"><Trash2 size={14} /> 전체 초기화</button></div>;
   const memoButton = <button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(v => !v)} aria-expanded={memoOpen}><StickyNote size={15} /> 양식 메모 {MEMO_GUIDE.length + ATTEND_MEMO.length}</button>;
   const blankButton = <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>;
   const combinedButton = <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>;
-  const downloadButton = <button type="button" data-kdn-bare className="kap-dl" onClick={download} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>;
-  const filesTable = () => {
-    const own = targetsOf(subject).targets, every = subjects.map(s => targetsOf(s).targets).filter(t => t.length);
-    const people = every.reduce((n, t) => n + t.length, 0);
-    const get = (name, text, onClick, off) => <td><button type="button" data-kdn-bare className="kap-b" aria-label={`${name} ${text}`} onClick={onClick} disabled={busy || off}><Download size={15} aria-hidden="true"/>{text}</button></td>;
-    const row = (part, name, own1, all1) => <tr key={part}><th scope="row">{name}</th>
-      {get(`${subject} ${name}`, own1, () => downloadAttend(part, false), !subject)}
-      {get(`전체 과목 ${name}`, all1, () => downloadAttend(part, true), !people)}
-      {part === "book" && <td rowSpan={2}><button type="button" data-kdn-bare className="kap-b" aria-label="출석부·총괄표 빈 양식" onClick={downloadAttendBlank}><FileDown size={15} aria-hidden="true"/>받기</button></td>}
-    </tr>;
-    const total = people ? `${every.length}과목 · ${people}명` : "미도달 없음";
-    return <div className="kap-tw"><table className="kap-t kap-files" aria-label="추가학습 한글 파일">
-      <thead><tr><th>한글 파일</th><th>{subject || "이 과목"}</th><th>전체 과목</th><th>빈 양식</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">운영 계획</th>{get(`${subject} 운영 계획`, "받기", download, !plan.subject)}{get("전체 과목 운영 계획", `${subjects.length}과목`, downloadAll, !subjects.length)}
-          <td><button type="button" data-kdn-bare className="kap-b" aria-label="운영 계획 빈 양식" onClick={downloadBlank}><FileDown size={15} aria-hidden="true"/>받기</button></td></tr>
-        {row("book", "출석부", own.length ? `미도달 ${own.length}명 · 교사 ${new Set(attendancePages(own).map(p => p.teacher)).size}명` : "빈 명단", total)}
-        {row("sum", "참여시수 총괄표", own.length ? `미도달 ${own.length}명` : "빈 명단", total)}
-      </tbody></table></div>;
-  };
+  const downloadButton = <button type="button" data-kdn-bare className="kap-dl" onClick={() => download()} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>;
+  const downloads = <PlanDownloads subject={subject} subjects={subjects} targetsOf={targetsOf} busy={busy} memoCount={MEMO_GUIDE.length + ATTEND_MEMO.length}
+    hoursText={s => { const c = Number(planOf(s).credit) || 4; return `${c}학점 · ${hoursOf(c)}시수`; }}
+    onPlan={downloadPlans} onAttend={downloadAttend} onBlank={part => (part === "book" ? downloadAttendBlank() : downloadBlank())}
+    onStudents={s => { selectSubject(s); setView("fail"); }} onMemo={() => { setView(""); setMemoOpen(true); }} />;
+  const viewTabs = canConfirm && <span className="kap-seg kap-views" role="group" aria-label="보기">
+    {[["", "운영 일정"], ["fail", "미도달 확정"], ...(canReview ? [["credit", "학생별 인정"], ["teachers", "학생별 담당 선생님"]] : [])].map(([k, name]) =>
+      <button key={k} type="button" data-kdn-bare aria-pressed={shown === k} onClick={() => setView(k)}>{name}{k === "fail" && <em>{failList.filter(s => s.on).length}</em>}</button>)}
+  </span>;
+  const failView = shown === "fail" && <FailConfirm key={subject} subject={subject} list={failList} roster={rosterNames} grade={grade} teachers={names} showToast={showToast}
+    onMark={(student, on) => onConfirm(subject, student, on)} onTeacher={(sid, name) => onTeacher(subject, sid, name)} />;
   const saveStatus = <span className="kap-save" role="status" data-state={saved}>{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" && plan.updatedAt ? "저장됨" : saved === "error" ? "저장 실패 · 다시 저장하세요" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span>;
   const saveButton = <button type="button" data-kdn-bare className={`kap-b kap-save-b${saved === "dirty" ? " is-dirty" : ""}`} onClick={saveNow} disabled={!subject || saved === "saving"}>{saved === "saving" ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {saved === "saving" ? "저장 중" : <>{compact && subject && <span className="kap-mobile-name">{subject} 계획서 </span>}저장</>}</button>;
   const previewButton = <button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button>;
@@ -422,13 +387,12 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>완료 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
-      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수</small></button></li>; })}</ul>
+      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{shown === "fail" ? `확정 ${failOf(x).filter(s => s.on).length}` : `${hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수`}</small></button></li>; })}</ul>
         : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
       {compact && <button type="button" className="kap-tools-toggle" data-kdn-bare onClick={()=>{setView("");setToolsOpen(reviewing || !toolsOpen);}} aria-expanded={!reviewing && toolsOpen}>전체 과목 작업 <ChevronDown size={14}/></button>}
       {compact && blankButton}
       {compact && <div className="ln-plan-check">
         <span>운영 시수 <b>{sum} / {total}</b></span>
-        <span>운영일 입력 <b>{plan.rows.filter(r=>r.date).length} / {plan.rows.length}</b></span>
         <span>차시별 담당 <b>{plan.rows.filter(r=>r.teacher).length} / {plan.rows.length}</b></span>
       </div>}
       {!compact && resetButtons}
@@ -436,7 +400,7 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     <div className="kap-main">
     {compact ? <>
       <div className="kap-title">
-        <b className="kap-current">{shown === "teachers" ? "학생별 담당 선생님" : subject || "과목"}</b>
+        <b className="kap-current">{shown === "teachers" ? "전체 과목" : subject || "과목"}</b>
         {subjects.length > 0
           ? <select className="kap-choose" aria-label="계획서 과목" value={subject} onChange={e=>selectSubject(e.target.value)}>
             {subjects.map(x=><option key={x} value={x}>{x} · {hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수{done(x)?" · 완료":""}</option>)}
@@ -446,26 +410,21 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
         <span className="sp" />
         {reviewing && saveStatus}
         <div className="kap-work-tools">
-        {canReview && <button type="button" data-kdn-bare className="kap-b kap-reco-toggle" onClick={()=>setView(shown === "credit" ? "" : "credit")}>
-          {shown === "credit" ? <CalendarDays size={16}/> : <ListChecks size={16}/>}{shown === "credit" ? "운영 일정 보기" : "학생별 인정 보기"}
-        </button>}
-        {canReview && <button type="button" data-kdn-bare className="kap-b kap-reco-toggle" onClick={()=>setView(shown === "teachers" ? "" : "teachers")}>
-          {shown === "teachers" ? <CalendarDays size={16}/> : <Users size={16}/>}{shown === "teachers" ? "운영 일정 보기" : "학생별 담당 선생님"}
-        </button>}
+        {viewTabs}
         {!reviewing && <>
         <button type="button" data-kdn-bare className="kap-b kap-settings" title="운영 설정" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)} aria-label="운영 설정"><Settings2 size={15}/><span>운영 설정</span></button>
         {batchButton}
-        <button type="button" data-kdn-bare className="kap-b kap-files-toggle" title="운영 계획 · 출석부 · 총괄표 한글 파일" aria-expanded={filesOpen} onClick={()=>{setFilesOpen(v=>!v);setMemoOpen(false);}}><Download size={15}/>한글 · 출석부<ChevronDown size={14}/></button>
         <button type="button" className="kap-b kap-tools-mobile" data-kdn-bare aria-label="전체 과목 작업" title="전체 과목 작업" onClick={()=>setToolsOpen(v=>!v)} aria-expanded={toolsOpen}><Files size={15}/></button>
         </>}
+        {downloads}
         </div>
         {!reviewing && <div className="kap-primary">{saveStatus}{previewButton}{saveButton}</div>}
       </div>
-      {shown === "teachers" ? <StudentTeachers entries={teacherEntries} onEdit={onEditTeachers} showToast={showToast}
+      {failView || (shown === "teachers" ? <StudentTeachers entries={teacherEntries} onEdit={onEditTeachers} showToast={showToast}
         fileName={`${year}학년도 ${sem}학기 ${grade}학년 학생별 담당 선생님`}/> : reviewing ? <PlanRecognition key={subject} subject={subject} rows={recognitionOf(subject)}
-        linkRate={linkRate} planHours={total} planCap={CREDIT_TABLE[credit]?.[1]} onShowBook={onShowBook}/> : <>
-      {filesOpen && <div className="kap-filebox">{filesTable()}{memoButton}</div>}
-      {toolsOpen && <div className="kap-bar kap-bulk-tools"><b>전체 과목 작업</b>{datesButton}{makeButtons}{resetButtons}</div>}
+        linkRate={linkRate} planHours={total} planCap={CREDIT_TABLE[credit]?.[1]} onShowBook={onShowBook}/> : null)}
+      {!reviewing && <>
+      {toolsOpen && <div className="kap-bar kap-bulk-tools"><b>전체 과목 작업</b>{makeButtons}{resetButtons}</div>}
       {issues.length ? <>
         <button type="button" data-kdn-bare className="kap-review" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>
           <b><ListChecks size={16}/>점검 {issues.length}건</b>
@@ -478,20 +437,20 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     </> : <>
     <div className="kap-title"><b>{subject || "과목"}</b>{saveStatus}<span className="sp" />{saveButton}{previewButton}{downloadButton}</div>
     <div className="kap-bar">
-      {datesButton}{makeButtons}
+      {makeButtons}
       {memoButton}
       {blankButton}
       <span className="sp" />
       {combinedButton}
+      {viewTabs}
+      {downloads}
     </div>
-    {filesTable()}
+    {failView}
     </>}
-    {datesOpen && subject && <PlanDates year={year} grade={grade} sem={sem} subject={subject} all={all} off={off} by={by}
-      plans={Object.fromEntries((subjects.length ? subjects : [subject]).map(s => [s, planOf(s)]))}
-      onApply={commitDates} onClose={()=>setDatesOpen(false)} />}
-    {preview && <PlanPreview plan={printPlan} onClose={() => setPreview(false)} onDownload={download} />}
+    {preview && <PlanPreview plan={printPlan} onClose={() => setPreview(false)} onDownload={() => download()} />}
     {/* 일괄 입력 중인 값은 인정 내역을 보는 동안에도 유지한다. */}
     <div className="kap-edit-body" hidden={reviewing}>
+    {compact && memoOpen && <div><button type="button" data-kdn-bare className="kap-b" onClick={() => setMemoOpen(false)}><X size={15} aria-hidden="true" /> 양식 메모 닫기</button></div>}
     {memoOpen && <div className="kap-tw"><table className="kap-t kap-memo"><thead><tr><th>#</th><th>어디에</th><th>양식 메모</th></tr></thead><tbody>{[...MEMO_GUIDE, ...ATTEND_MEMO].map(([where, text], i) => <tr key={where}><td className="num">{i + 1}</td><th scope="row">{where}</th><td className="l">{text}</td></tr>)}</tbody></table></div>}
 
     {(!compact || settingsOpen) && <>
@@ -526,7 +485,7 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
       <thead><tr><th>구분</th>{ADD_METHODS.slice().reverse().map(([k, label]) => <th key={k} className={`m-${METHOD_TONE[k]}`}>{label}</th>)}</tr></thead>
       <tbody>
         <tr><th scope="row">시수</th>{ADD_METHODS.slice().reverse().map(([k]) => { const v = Number(plan.split[k]) || 0; const cap = k === "emo" ? Math.min(EMO_MAX, total) : total; return <td key={k}><span className="kap-step"><button type="button" data-kdn-bare onClick={() => setSplit(k, v - 1)} disabled={v <= 0} aria-label="하나 줄이기"><Minus size={14} /></button><b className={k === "emo" && v > cap ? "bad" : ""}>{v}</b><button type="button" data-kdn-bare onClick={() => setSplit(k, v + 1)} disabled={v >= cap} aria-label="하나 늘리기"><Plus size={14} /></button></span></td>; })}</tr>
-        <tr><th scope="row">운영시기</th><td colSpan={2}><input className="kap-in" value={plan.when || ""} onChange={e => edit({ when: e.target.value })} aria-label="온라인·보충과제 운영시기" /></td><td>{(Number(plan.split.emo) || 0) > EMO_BLOCK ? <div className="kap-when2"><input className="kap-in" value={programPeriod(plan)} placeholder="차시별 날짜 연동" onChange={e => setShared({ emoWhen: e.target.value })} aria-label="첫 프로그램 운영시기" title={`학년 공통 · 1~${EMO_BLOCK}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /><input className="kap-in" value={programPeriod(plan, 1)} placeholder="두 번째 프로그램 운영시기" onChange={e => setShared({ emoWhen2: e.target.value })} aria-label="두 번째 프로그램 운영시기" title={`학년 공통 · ${EMO_BLOCK + 1}~${EMO_MAX}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /></div> : <input className="kap-in" value={programPeriod(plan)} placeholder="차시별 날짜 연동" onChange={e => setShared({ emoWhen: e.target.value })} aria-label="정서적 지원 프로그램 운영시기" title="학년 공통: 고치면 모든 과목에 같이 바뀌어요" />}</td></tr>
+        <tr><th scope="row">운영시기</th><td colSpan={2}><input className="kap-in" value={plan.when || ""} onChange={e => edit({ when: e.target.value })} aria-label="온라인·보충과제 운영시기" /></td><td>{(Number(plan.split.emo) || 0) > EMO_BLOCK ? <div className="kap-when2"><input className="kap-in" value={programPeriod(plan)} placeholder="예) 12월 31일(목) 1-4교시" onChange={e => setShared({ emoWhen: e.target.value })} aria-label="첫 프로그램 운영시기" title={`학년 공통 · 1~${EMO_BLOCK}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /><input className="kap-in" value={programPeriod(plan, 1)} placeholder="두 번째 프로그램 운영시기" onChange={e => setShared({ emoWhen2: e.target.value })} aria-label="두 번째 프로그램 운영시기" title={`학년 공통 · ${EMO_BLOCK + 1}~${EMO_MAX}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /></div> : <input className="kap-in" value={programPeriod(plan)} placeholder="예) 12월 31일(목) 1-4교시" onChange={e => setShared({ emoWhen: e.target.value })} aria-label="정서적 지원 프로그램 운영시기" title="학년 공통: 고치면 모든 과목에 같이 바뀌어요" />}</td></tr>
       </tbody>
     </table></div>
 
@@ -539,14 +498,9 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     }}/>}
     <datalist id="kap-teacher-options">{names.map(n=><option key={n} value={n}/>)}</datalist>
     <div className="kap-tw kap-sessions"><table className="kap-t is-rows" aria-label={`${subject} 추가학습 운영 일정`} onPaste={pasteRows}>
-      <thead><tr><th>{compact ? "차시" : "시수"}</th><th>
-        <button type="button" data-kdn-bare className="kap-dates-open" aria-label="차시별 운영일 관리" title="전체 과목 또는 이 과목의 운영일 채우기" {...dateProps}>
-          <CalendarDays size={15} aria-hidden="true"/> 운영일 관리
-        </button>
-      </th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th><th>담당 교사</th></tr></thead>
+      <thead><tr><th>{compact ? "차시" : "시수"}</th><th>운영 방법</th><th>학습 내용</th><th>콘텐츠 링크</th><th>담당 교사</th></tr></thead>
       <tbody>{plan.rows.map((row, i) => <tr key={i} className={`m-${METHOD_TONE[row.method]}`}>
         <td className="num">{i + 1}</td>
-        <td data-date-empty={!row.date || undefined}><input type="date" className="kap-in ln-date" aria-label={`${i+1}차시 운영일`} value={row.date || ""} onChange={e=>setRow(i,{date:e.target.value})}/></td>
         <td><span className="kap-tag">{compact && row.method==="emo" ? "정서적 지원 · 공통" : ADD_METHODS.find(([k]) => k === row.method)?.[1]}</span></td>
         <td>{row.method === "emo" ? (emoIdx[i] === 0 ? <input className="kap-in" value={emoTopic} onChange={e => setEmoAll(e.target.value)} aria-label="정서적 지원 첫 프로그램 (모든 과목 공통)" title="학년 공통: 1~4시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : emoIdx[i] === EMO_BLOCK ? <input className="kap-in" value={emoTopic2} placeholder="두 번째 프로그램 이름" onChange={e => setEmo2All(e.target.value)} aria-label="정서적 지원 두 번째 프로그램 (모든 과목 공통)" title="학년 공통: 5~8시수 프로그램. 여기서 고치면 모든 과목에 같이 바뀌어요" /> : <span className="kap-same">{emoIdx[i] < EMO_BLOCK ? emoTopic : (emoTopic2 || "두 번째 프로그램")}</span>)
           : <textarea rows={2} className="kap-in kap-topic" value={row.topic || ""} placeholder={row.method === "online" ? "강의 제목(20분 이상)" : "단원명 또는 학습 주제"} id={`kap-topic-${i}`} onChange={e => setRow(i, { topic: e.target.value })} aria-label={`${i + 1}시수 학습 내용`} />}</td>
@@ -556,7 +510,7 @@ function PlanEditor({ off, initialSubject, initialRecognition, recognitionOf, ta
     </table></div>
 
     {compact ? <div className="kap-session-foot">
-      <span>차시별 날짜와 담당 교사는 선택 사항입니다.</span>
+      <span>차시별 담당 교사는 선택 사항입니다.</span>
       {unitButtons}
     </div> : report}
     {compact && unitEditor}
@@ -575,7 +529,7 @@ function PlanBatch({ rows, initial, onApply, onClose }) {
   const [values, setValues] = useState({});
   const [sheet, setSheet] = useState(!!initial.paste);
   const [paste, setPaste] = useState(initial.paste || "");
-  const [column, setColumn] = useState(initial.column || "date");
+  const [column, setColumn] = useState(initial.column || "topic");
   const result = batchRows(rows, { start, end, method, values, overwrite, column, paste: sheet ? paste : null });
   const apply = () => {
     if (!result.count) return;
@@ -611,12 +565,12 @@ function PlanBatch({ rows, initial, onApply, onClose }) {
         <label>첫 열 <select aria-label="붙여넣기 첫 열" value={column} onChange={e=>setColumn(e.target.value)}>
           {Object.entries(PLAN_COLUMNS).map(([key, label])=><option key={key} value={key}>{label}</option>)}
         </select></label>
-        <small>운영일 → 학습 내용 → 콘텐츠 링크 → 담당 교사 순서입니다. 차시·운영 방법이 있는 표는 제목 행까지 복사하세요. 차시 번호에 맞춰 반영합니다.</small>
+        <small>학습 내용 → 콘텐츠 링크 → 담당 교사 순서입니다. 차시·운영 방법이 있는 표는 제목 행까지 복사하세요. 차시 번호에 맞춰 반영합니다.</small>
       </div>
-      <textarea value={paste} aria-label="엑셀 여러 행 붙여넣기" rows={3} onChange={e=>setPaste(e.target.value)} placeholder="한 줄에 한 차시씩 붙여넣으세요. 날짜는 연도부터 입력하세요."/>
+      <textarea value={paste} aria-label="엑셀 여러 행 붙여넣기" rows={3} onChange={e=>setPaste(e.target.value)} placeholder="한 줄에 한 차시씩 붙여넣으세요."/>
     </> : <div className="kap-batch-fields">
-      {["date","teacher","topic","link"].filter(k=>k!=="link" || rows.some(r=>r.method==="online")).map(k=><label key={k}>{PLAN_COLUMNS[k]}
-        <input type={k==="date" ? "date" : "text"} aria-label={`일괄 ${PLAN_COLUMNS[k]}`} list={k==="teacher" ? "kap-teacher-options" : undefined}
+      {["topic","link","teacher"].filter(k=>k!=="link" || rows.some(r=>r.method==="online")).map(k=><label key={k}>{PLAN_COLUMNS[k]}
+        <input type="text" aria-label={`일괄 ${PLAN_COLUMNS[k]}`} list={k==="teacher" ? "kap-teacher-options" : undefined}
           value={values[k] || ""} onChange={e=>setValues(cur=>({...cur,[k]:e.target.value}))}
           disabled={k==="topic" && method==="emo" || k==="link" && method!=="" && method!=="online"}
           placeholder={{teacher:"교사명",topic:"보충과제·온라인",link:"온라인 수업만"}[k]}/>
@@ -641,7 +595,7 @@ function PlanPreview({ plan, onClose, onDownload }) {
 }
 function PlanPages({ plan }) {
   const c = Number(plan.credit) || 4; const [tot, prev, emoCap, pass] = CREDIT_TABLE[c];
-  const hasSchedule = plan.rows.some(r=>r.date || r.teacher);
+  const hasTeacher = plan.rows.some(r => r.teacher);
   return <div className="kap-pv-pages">
       <section className="pg">
         <h1>{plan.year}학년도 {plan.sem}학기 {plan.subject} 추가학습 운영 계획</h1>
@@ -659,8 +613,8 @@ function PlanPages({ plan }) {
       </section>
       <section className="pg">
         <p className="ln">라. 추가학습 내용</p>
-        <table className="rows"><thead><tr><th>시수</th>{hasSchedule && <th>운영일</th>}<th>운영 방법</th><th>학습 내용</th>{hasSchedule && <th>담당 교사</th>}</tr></thead>
-          <tbody>{plan.rows.map((r, i) => <tr key={i}><td>{i + 1}</td>{hasSchedule && <td>{r.date || "–"}</td>}<td>{methodLabel(r.method)}</td><td className="l">{r.method === "online" && r.link ? <><span className="lk">{r.link}</span><br /></> : null}{r.topic || <span className="empty">비어 있음</span>}</td>{hasSchedule && <td>{r.teacher || "–"}</td>}</tr>)}</tbody></table>
+        <table className="rows"><thead><tr><th>시수</th><th>운영 방법</th><th>학습 내용</th>{hasTeacher && <th>담당 교사</th>}</tr></thead>
+          <tbody>{plan.rows.map((r, i) => <tr key={i}><td>{i + 1}</td><td>{methodLabel(r.method)}</td><td className="l">{r.method === "online" && r.link ? <><span className="lk">{r.link}</span><br /></> : null}{r.topic || <span className="empty">비어 있음</span>}</td>{hasTeacher && <td>{r.teacher || "–"}</td>}</tr>)}</tbody></table>
         <ul className="nt"><li>※ 실제 출석률 미도달 학생 파악 후 추가학습 프로그램 운영 시 변경하여 운영할 수 있음</li><li>※ 실제 미도달 학생의 예방 지도 참여 시수 파악 후 추가학습 프로그램 운영 시 변경하여 운영할 수 있음</li><li>※ 추가학습 프로그램은 동학년 동교과인 경우 대표교사가 운영할 수 있음</li></ul>
         <span className="pn">2 / 2</span>
       </section>
@@ -691,15 +645,14 @@ const PV_CSS = `
 const CSS = `
 @media screen{
   .kap .kap-main .kap-sessions{overflow:auto;max-height:clamp(290px,48dvh,570px);scroll-padding-top:45px}
-  .kap-main .kap-sessions .kap-t.is-rows{min-width:750px}
+  .kap-main .kap-sessions .kap-t.is-rows{min-width:640px}
   .kap .kap-sessions thead{position:sticky;top:0;z-index:2;background:var(--ks)}
   .kap .kap-sessions .kap-t.is-rows th:first-child{width:46px}
-  .kap .kap-sessions .kap-t.is-rows th:nth-child(2){width:148px}
-  .kap .kap-sessions .kap-t.is-rows th:nth-child(3){width:130px}
-  .kap .kap-sessions .kap-t.is-rows th:nth-child(5){width:134px}
-  .kap .kap-sessions .kap-t.is-rows th:nth-child(6){width:114px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(2){width:130px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(4){width:200px}
+  .kap .kap-sessions .kap-t.is-rows th:nth-child(5){width:114px}
   .kap .kap-sessions .kap-t.is-rows td .kap-in{min-width:0}
-  .kap .kap-sessions .kap-t.is-rows td:nth-child(4) input{text-align:left;padding-inline:8px}
+  .kap .kap-sessions .kap-t.is-rows td:nth-child(3) input{text-align:left;padding-inline:8px}
   html:root .kap .kap-sessions table.kap-t.is-rows td textarea.kap-topic{display:block;box-sizing:border-box;height:auto!important;min-height:34px;max-height:112px;padding:6px 8px;line-height:1.42;text-align:left;field-sizing:content;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical}
   .kap .kap-sessions .kap-t.is-rows tr:focus-within td{background:color-mix(in srgb,#19816a 9%,var(--ks))}
   .kap .kap-sessions .kap-t.is-rows tr:focus-within td:first-child{box-shadow:inset 3px 0 #19816a}
@@ -708,7 +661,7 @@ const CSS = `
 .kap-batch-row,.kap-batch-range{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .kap-batch-row .kap-ck{margin-left:auto}
 .kap-batch-row small{font-size:13px;color:#385663;line-height:1.5;flex:1 1 220px;word-break:keep-all}
-.kap-batch-fields{display:grid;grid-template-columns:1.1fr 1fr 1.8fr 1.4fr;gap:8px}
+.kap-batch-fields{display:grid;grid-template-columns:1.8fr 1.4fr 1fr;gap:8px}
 .kap-batch-fields label{display:grid;min-width:0;gap:4px;font-weight:650}
 .kap-batch-fields input,.kap-batch-row select,.kap-batch textarea{height:33px;padding:4px 6px;border:1px solid #b4c7ce;border-radius:6px;font-size:13px;font-family:inherit;color:#182d43;background:white}
 .kap-batch-fields input,.kap-batch textarea{width:100%;box-sizing:border-box;min-width:0}
@@ -750,7 +703,6 @@ const CSS = `
 .kap-reset{display:grid;gap:2px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--ki) 10%,transparent)}
 .kap-reset button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#b42318;cursor:pointer}
 @media (max-width:900px){.kap{grid-template-columns:1fr!important}.kap-side{border-right:0;border-bottom:1px solid color-mix(in srgb,var(--ki) 10%,transparent)}.kap-list{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-height:240px}}
-@media (max-width:640px){.kap .kap-files :is(th,td){padding:4px!important;word-break:keep-all;white-space:normal!important}.kap .kap-files :is(th[scope=row],thead th){padding-inline:6px!important}.kap .kap-files .kap-b{width:100%;min-height:44px;height:auto;padding:4px 6px!important;white-space:normal!important;line-height:1.3}.kap .kap-files .kap-b svg{display:none}}
 @media (prefers-reduced-motion:reduce){.kap-list button{transition:none}}
 .kap-reset button:hover{background:#fdecea}.kap-reset button:disabled{opacity:.4;cursor:default;background:transparent}
 .kap-save{font-size:13px;color:var(--kis)}
@@ -764,7 +716,6 @@ const CSS = `
 .kap-b[aria-expanded=true]{border-color:#a15c00;color:#a15c00;background:#fff4dc}
 .kap-b.is-strong{border-color:#2457c5;color:#2457c5}
 .kap-b.is-danger{color:#b42318}.kap-b.is-danger:hover{background:#fdecea}
-.kap-filebox{display:grid;justify-items:start;gap:8px}.kap-filebox .kap-tw{width:100%;max-width:100%}.kap .kap-files .kap-b{width:100%;justify-content:center}.kap .kap-files th:first-child{width:20%}.kap .kap-files thead th:last-child{width:18%}.kap-filebox .kap-files,.kap .kap-files{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important}.kap .kap-files :is(th,td){border:1px solid color-mix(in srgb,var(--ki) 22%,transparent)!important;border-radius:0!important;box-shadow:none!important}.kap .kap-files :is(th[scope=row],thead th){padding-inline:14px!important}.kap-files td .kap-b{width:100%;justify-content:center;font-variant-numeric:tabular-nums}
 .kap-memo td.l{text-align:left;white-space:normal;line-height:1.55}
 .kap-memo thead th{background:color-mix(in srgb,#a15c00 10%,var(--ks));color:#7a4500}
 .kap-memo tbody th{min-width:130px;color:#a15c00}

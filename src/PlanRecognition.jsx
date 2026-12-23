@@ -1,13 +1,7 @@
 import React, { useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
+import { verdict } from "./addFail.js";
 import "./planRecognition.css";
-
-export function verdict(st) {
-  if (st.status === "ok") return "충족";
-  if (st.status === "fail") return "미도달";
-  if (st.status !== "possible") return "확인 필요";
-  return st.safe <= 2 ? "위험" : "안정";
-}
 
 // 미도달 과목의 최소 1시수는 출석부 기록용이다. 인정 한도와 별개로 표시한다.
 function requiresRecord({ room, cap, credited }) {

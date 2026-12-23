@@ -1,0 +1,74 @@
+/* 추가학습 계획서: 보기 전환, 내려받기 창, 미도달 확정 표 */
+.kap-views { display:inline-flex; gap:2px }
+html .kpa .kap .kap-views > button { width:auto; min-height:34px; height:auto; padding:4px 11px; font-size:14px; white-space:nowrap }
+.kap-views em { margin-inline-start:5px; font-style:normal; font-variant-numeric:tabular-nums }
+
+.kap .kap-dl-box { position:relative; margin-inline-start:auto }
+html:root .kpa .kap .kap-files-toggle[aria-expanded=true] { border-color:var(--mf-active)!important; color:var(--mf-active)!important; background:var(--mf-soft)!important; box-shadow:none!important }
+/* 창이 카드보다 길어도 잘리지 않게 한다. */
+html:root body .kpa .kpa-card.kap:has(.kap-dl-menu), html:root body .kpa .kpa-pane:has(.kap-dl-menu) { overflow:visible!important }
+html:root body .minimum-achievement:has(.kap-dl-menu) { overflow-x:clip!important; overflow-y:visible!important }
+.kap .kap-dl-menu {
+  width:min(440px,calc(100vw - 32px));
+  & .it { flex-wrap:nowrap }
+  & .tx { flex:1 1 120px }
+  & .it .bt { flex-wrap:nowrap; justify-content:flex-end }
+  & .kap-dl-subject b { flex:none; font-size:14px; color:var(--ki) }
+  & .kap-dl-subject select { flex:1; min-width:0; max-width:none }
+  & button:disabled { opacity:.5; cursor:not-allowed }
+}
+
+html .kpa .kap-main .kap-reco.kap-fail {
+  & form { display:flex; gap:6px; min-width:0 }
+  & form input { width:180px }
+  & form button.kap-b { margin:0; min-height:34px; white-space:nowrap; background:#006956!important; border-color:#006956!important }
+  & table { min-width:0 }
+  & col.c-on { width:64px }
+  & col.c-att { width:19% }
+  & tbody tr[data-on] > * { background:var(--mf-soft)!important }
+  & tbody th { font-weight:700 }
+  & [data-status="직접 추가"] { color:var(--kr-text); background:var(--kr-tint) }
+  & .kap-fail-ck { display:grid; place-items:center; min-height:38px; cursor:pointer }
+  & .kap-fail-ck input { width:19px; height:19px; margin:0; accent-color:var(--mf-active); cursor:inherit }
+  & td input[list] {
+    width:min(150px,100%); min-width:0; min-height:34px; box-sizing:border-box; padding:4px 6px;
+    text-align:center; font:inherit; font-size:14px; color:var(--kr-text); background:var(--mf-page);
+    border:1px solid var(--kr-line); border-radius:6px;
+  }
+  /* 고르기 화살표 자리를 없애 이름을 칸 가운데에 둔다. 누르면 목록은 그대로 뜬다. */
+  & td input::-webkit-calendar-picker-indicator { display:none!important }
+  & td input::placeholder { color:var(--mf-warn); opacity:1 }
+  & .kap-fail-note { margin:0; font-size:14px; line-height:1.5; color:var(--mf-muted); word-break:keep-all }
+}
+
+@media screen and (max-width:1150px) {
+  .kap .kap-files-toggle .wide { display:none }
+  html .kpa .kap .kap-views > button { padding-inline:8px }
+}
+@media screen and (max-width:760px) {
+  html .kpa .kap .kap-t.kap-memo { min-width:0!important; width:100%!important; table-layout:fixed;
+    & th:first-child { width:34px }
+    & tr > :nth-child(2) { width:88px; min-width:0; white-space:normal; word-break:keep-all }
+    & td { white-space:normal; word-break:keep-all; overflow-wrap:anywhere }
+  }
+  html .kpa .kap .kap-title .kap-views {
+    grid-column:1/-1; grid-row:2; display:grid; grid-template-columns:repeat(auto-fit,minmax(74px,1fr));
+    & > button { padding:4px 3px; min-height:44px; white-space:normal; word-break:keep-all; line-height:1.25 }
+  }
+  .kap .kap-title { position:relative }
+  .kap .kap-dl-box { position:static }
+  .kap .kap-title .kap-dl-menu { inset-inline:0; width:auto; top:calc(44px + 6px) }
+  .kap .kap-dl-menu .it { gap:6px; padding:9px 6px }
+  .kap .kap-dl-menu .kpa-btn { padding:0 9px; min-height:44px; white-space:normal; line-height:1.2 }
+  html .kpa .kap-main .kap-reco.kap-fail {
+    & form { flex:1 1 100% }
+    & form { align-items:center }
+    & form :is(input,button.kap-b) { height:44px; min-height:44px; box-sizing:border-box }
+    & form input { flex:1; width:auto }
+    & .c-att { display:none }
+    & col.c-on { width:48px }
+    & .kap-fail-ck { min-height:44px }
+    & td input[list] { min-height:44px }
+  }
+}
+@media print { .kap-views, .kap-dl-box, .kap-fail { display:none!important } }

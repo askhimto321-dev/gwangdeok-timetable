@@ -112,7 +112,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) {
     /* 펼친 도구는 연한 바탕과 한쪽 표시로 선택지와 구별한다. */
     & :is(.krw-fold-toggle,.krw-source-toggle,.krw-summary-toggle,.krw-preview-toggle,
       .krw-output-toggle,.kvc-btn,.krw-collapse-nav,.kpa-progress-toggle,.tg-guide-link,
-      .ls-closebtn,.kap-files-toggle,.vp-switch-toggle,.kdn-case-close)[aria-expanded=true] {
+      .ls-closebtn,.vp-switch-toggle,.kdn-case-close)[aria-expanded=true] {
       background:var(--choice-active)!important;color:var(--choice-accent)!important;
       box-shadow:inset 3px 0 var(--choice-accent)!important;
     }

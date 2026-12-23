@@ -1,8 +1,8 @@
 // 학생마다 과목 담당 선생님을 모은다. 같은 선생님이 맡은 과목은 붙여서 보여 준다.
-// entries: [{ sid, label, subject, teacher, status }] → [{ sid, label, count, teachers: [{ teacher, items }] }]
-export function studentTeachers(entries = [], { status = "", query = "" } = {}) {
+// entries: [{ sid, label, subject, teacher, status, fail }] → [{ sid, label, count, teachers: [{ teacher, items }] }]
+export function studentTeachers(entries = [], { fail = false, query = "" } = {}) {
   const word = query.trim().toLowerCase(), students = new Map();
-  entries.filter(e => !status || e.status === status).forEach(e => {
+  entries.filter(e => !fail || e.fail).forEach(e => {
     if (!students.has(e.sid)) students.set(e.sid, { sid: e.sid, label: e.label, groups: new Map() });
     const { groups } = students.get(e.sid), teacher = String(e.teacher || "").trim();
     groups.set(teacher, [...(groups.get(teacher) || []), { subject: e.subject, status: e.status }]);

@@ -622,7 +622,7 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
       & tr[data-on=false]:hover td {background:#f1f7fa}
     }
     & .ln-map .ln-aw table:has([data-level]) td {padding:0!important}
-    & .kap-main .kap-tw .kap-t:not(.kap-files) {min-width:760px!important}
+    & .kap-main .kap-tw .kap-t:not(.kap-memo) {min-width:760px!important}
     & .kap-main .kap-tw .kap-t.is-rows {min-width:660px!important}
     & .kap-main .kap-tw .kap-t :is(td,th) {padding:5px!important}
     & .kpa .kpa-tw .kpa-st {min-width:710px!important}
@@ -662,15 +662,13 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
     & .ln-plan-check :is(b,em) {color:#006452;font-weight:680;font-style:normal}
     & .ln-plan-check small {font-size:12px;color:#5b7081;line-height:1.4}
     & .kap-side .kap-list {max-height:clamp(160px,calc(100dvh - 570px),340px)}
-    & .kap-main .kap-tw table.kap-t.is-rows {width:100%;min-width:730px!important;table-layout:fixed}
+    & .kap-main .kap-tw table.kap-t.is-rows {width:100%;min-width:620px!important;table-layout:fixed}
     & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(1) {width:46px}
-    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(2) {width:150px}
-    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(3) {width:132px}
-    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(5) {width:125px}
-    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(6) {width:112px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(2) {width:132px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(4) {width:190px}
+    & .kap-main .kap-tw table.kap-t.is-rows th:nth-child(5) {width:112px}
     & .kap-main table.is-rows .kap-tag {display:inline-block;white-space:normal;word-break:keep-all;line-height:1.4}
     & .kap-main table.is-rows .kap-in {width:100%;max-width:100%;min-width:0;padding:5px 6px;font-size:13px}
-    & .kap-main table.is-rows .ln-date {background:white;font:inherit;font-size:13px}
   }
 }
 @media screen and (max-width:900px) {
@@ -711,10 +709,9 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
       & td::before {flex:0 0 65px;color:#496577;font-size:13px;text-align:center}
       & td:first-child {grid-area:1/1;background:#e6f1f4;justify-content:center}
       & td:first-child::after {content:"차시"}
-      & td:nth-child(2)::before {content:"운영일"}
-      & td:nth-child(3) {grid-area:1/2;background:#e6f1f4}
-      & td:nth-child(4)::before {content:"학습 내용"}
-      & td:nth-child(5)::before {content:"링크"}
+      & td:nth-child(2) {grid-area:1/2;background:#e6f1f4}
+      & td:nth-child(3)::before {content:"학습 내용"}
+      & td:nth-child(4)::before {content:"링크"}
       & td:has(.kap-na) {display:none}
       & td:last-child::before {content:"담당 교사"}
       & td:last-child {border-bottom:0!important}

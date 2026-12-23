@@ -21,12 +21,6 @@ html[data-kd-ui="dark"] .kpa {
   --kr-pink:#51282b;
   --kr-text:#edf6fc;
 }
-html .kpa .kap-main .kap-title button.kap-reco-toggle {
-  background:var(--kr-sky)!important;
-  color:var(--kr-blue)!important;
-  border:1px solid color-mix(in srgb,var(--kr-blue) 55%,var(--kr-sky))!important;
-  white-space:nowrap;
-}
 html .kpa .kap-reco-reason {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));
@@ -149,10 +143,8 @@ html .kpa .kap-main .kap-reco {
   }
 }
 @media screen and (max-width:650px) {
-  html .kpa .kap .kap-title button.kap-reco-toggle {grid-column:1/3;grid-row:2;justify-content:center}
-  html .kpa .kap .kap-title button.kap-reco-toggle ~ button.kap-reco-toggle {grid-column:3/-1}
   html .kpa .kap-reco-reason > div + div {border:none;padding:0}
 }
 @media print {
-  .kap-reco, .kap-reco-toggle, .kap-reco-reason {display:none!important}
+  .kap-reco, .kap-reco-reason {display:none!important}
 }
