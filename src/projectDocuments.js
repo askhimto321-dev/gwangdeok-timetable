@@ -5,6 +5,7 @@ import { escXml } from "./addPlanHwpx.js";
 import { buildProjectHwpx } from "./projectHwpx.js";
 import { normalizeProjectPhotos } from "./projectPhotos.js";
 import { serviceForm } from "./serviceForms.js";
+import { researchForm, researchKinds } from "./researchForms.js";
 import { servicePrintHtml } from "./servicePrint.js";
 import { photoPages } from "./projectPhotoPages.js";
 
@@ -103,18 +104,24 @@ export function projectDocument(record,kind) {
   return doc;
 }
 
-// 프봉은 학교 지정 서식으로 출력한다. 교사용 관찰 메모와 결석자 학번은 제출용 파일에서 제외한다.
+function outputName(project,title,review=false) {
+  const p=project.blank===true ? {year:project.year,title:"빈 양식"} : {...project,title:project.title||"프로젝트"};
+  return [review?"검토용":"",p.preview?"연습용":p.status==="draft"?"초안":"",p.year,Array.from(clean(p.title)).slice(0,38).join(""),title]
+    .filter(Boolean).join("_").replace(/[\\/:*?"<>|\n]/g,"_").replace(/\s+/g," ");
+}
+// 학교가 정한 양식(프봉 계획서·보고서·확인서, 학주프 출석부·최종 보고서)으로 출력한다.
+// 교사용 관찰 메모, 생기부 문구와 결석자 학번은 제출용 파일에 넣지 않는다.
 export function projectOutputDocument(project,kind,options) {
-  if(project.type!=="service")return projectDocument(project,kind);
-  const form=serviceForm(project,kind,options);
-  if(form.review){
-    const filename=["검토용",project.preview?"연습용":"",project.year,Array.from(clean(project.title)).slice(0,38).join(""),form.title]
-      .filter(Boolean).join("_").replace(/[\\/:*?"<>|\n]/g,"_");
-    return {title:form.title,banner:form.mark,filename,serviceForm:form};
+  if(project.type==="research") {
+    if(!Object.hasOwn(researchKinds,kind))return projectDocument(project,kind);
+    const form=researchForm(project,kind);
+    return {title:form.title,banner:form.mark,filename:outputName(project,form.title),serviceForm:form,
+      photos:kind==="report" ? projectDocument(project,kind).photos : undefined};
   }
-  const doc=projectDocument(project,kind);
-  return {title:form.title,banner:doc.banner,filename:doc.filename.slice(0,-doc.title.length)+form.title,
-    serviceForm:form,photos:doc.photos};
+  const form=serviceForm(project,kind,options);
+  const doc=form.review ? {} : projectDocument(project,kind);
+  return {title:form.title,banner:form.review ? form.mark : doc.banner,
+    filename:outputName(project,form.title,form.review),serviceForm:form,photos:doc.photos};
 }
 
 function downloadFile(content,type,filename) {

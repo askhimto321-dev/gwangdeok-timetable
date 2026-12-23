@@ -1,0 +1,48 @@
+/* 단계 줄: 같은 양식을 채우는 탭을 한 묶음으로 잇고 위에 양식 이름을 적는다. 색은 솔잎색 하나와 회색·모래색만 쓴다. */
+.vp .vp-steps{display:flex;flex:1 1 auto;align-items:flex-end;gap:6px 10px;margin:0;min-width:0}
+.vp .vp-step-group{display:grid;gap:3px;min-width:0}
+.vp .vp-step-group>div{display:flex;border:1px solid var(--vp-line);border-radius:8px;background:var(--vp-paper);overflow:clip}
+.vp .vp-form-name{display:flex;align-items:center;gap:4px;padding-inline:3px;color:var(--vp-muted);font-size:13px;font-weight:600;line-height:1.35;white-space:nowrap}
+.vp .vp-form-name svg{flex:none}
+.vp .vp-step-group:has([aria-current]) .vp-form-name{color:var(--vp-key)}
+.vp .vp-steps button{display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:5px 11px;border:0;border-radius:0;background:transparent;color:var(--vp-ink);font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
+.vp .vp-steps button+button{border-left:1px solid var(--vp-line)}
+.vp .vp-steps button:enabled:hover{background:var(--vp-bg)}
+.vp .vp-steps button[aria-current]{background:var(--vp-key);color:var(--vp-on);cursor:default}
+.vp .vp-steps button[aria-current]:enabled:hover{background:var(--vp-key)}
+.vp .vp-steps button:focus-visible{outline:2px solid var(--vp-key);outline-offset:-3px}
+.vp .vp-steps button[aria-current]:focus-visible{outline-color:var(--vp-on)}
+.vp .vp-steps button:disabled:not([aria-current]){color:var(--vp-muted)}
+.vp .vp-index{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:transparent;color:var(--vp-muted);border:1px solid var(--vp-line);font-size:13px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.vp .vp-steps button[data-complete=true] .vp-index{background:color-mix(in srgb,var(--vp-ink) 11%,var(--vp-paper));color:var(--vp-ink);border-color:transparent}
+.vp .vp-steps button[aria-current] .vp-index{background:var(--vp-on);color:var(--vp-key);border-color:transparent}
+.vp .vp-caption{display:flex;align-items:center;gap:6px}
+.vp .vp-caption b{font-weight:inherit}
+.vp .vp-caption .vp-short{display:none}
+.vp .vp-caption small{padding:1px 6px;font-size:13px;font-weight:600;border-radius:5px;background:var(--vp-amber);color:var(--vp-warn)}
+@media(prefers-reduced-motion:no-preference){
+  .vp .vp-steps button{transition:background-color .15s ease,color .15s ease}
+  .vp .vp-steps button:enabled:not([aria-current]):active{background:var(--vp-tint)}
+}
+@container vp-path (max-width:1180px){
+  .vp .vp-path:has(.vp-perspective) .vp-steps[data-forms=true]{order:4;flex-basis:100%}
+}
+@container vp-path (max-width:880px){
+  .vp .vp-path .vp-steps{order:4;flex-basis:100%}
+  .vp .vp-steps{gap:8px 6px}
+  .vp .vp-steps button{padding-inline:8px}
+}
+@container vp-path (max-width:760px){
+  .vp .vp-caption :is(b:not(.vp-short),small span){display:none}
+  .vp .vp-caption .vp-short{display:inline}
+}
+@container vp-path (max-width:620px){
+  .vp .vp-steps{flex-wrap:wrap}
+  .vp .vp-steps button{min-height:44px;padding-inline:9px}
+  html .vp .vp-panel .vp-path.vp-path{padding-block:8px}
+}
+@container vp-path (max-width:420px){
+  .vp .vp-step-group{flex:1 1 auto}
+}
+.vp :is(.vp-path>.vp-btn,.vp-path>.vp-rail){margin-bottom:1px}
+html .vp .vp-meta details>summary::marker,html .vp .vp-meta details[open]>summary::marker{color:var(--vp-muted)!important}

@@ -134,7 +134,7 @@ export default function ProjectApplication({data,project:p,onChange,readOnly}){
   const [guide,setGuide]=useState(false);
   const guideId=useId();
   const change=patch=>onChange({...p,...patch});
-  const locked=readOnly || !!(p.actual.length || p.photoCount || p.result || p.reflection || Object.keys(p.observations).length);
+  const locked=readOnly || !!(p.actual.length || p.photoCount || p.result || p.reflection || [p.observations,p.reflections,p.records,p.credits].some(v=>v && Object.keys(v).length));
   const service=p.type==="service";
   return <div className="vp-stack vpa">
     <section className="vp-card" data-vp-guide="application">

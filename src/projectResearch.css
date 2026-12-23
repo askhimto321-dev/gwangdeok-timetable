@@ -1,0 +1,72 @@
+/* 학주프 출석부 · 최종 보고서 · 생기부 내용 */
+.vp :is(.vpt-marks,.vpt-details,.vpt-thoughts,.vpq-table){width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.vp :is(.vpt-details,.vpt-thoughts,.vpq-table){table-layout:fixed;min-width:720px}
+.vp :is(.vpt-marks,.vpt-details,.vpt-thoughts,.vpq-table) :is(th,td){padding:7px 8px;border:1px solid var(--vp-line);text-align:center;vertical-align:middle;font-size:14px;line-height:1.5}
+.vp :is(.vpt-marks,.vpt-details,.vpt-thoughts,.vpq-table) thead th{background:var(--vp-bg);font-weight:600}
+.vp :is(.vpt-marks,.vpt-details,.vpt-thoughts,.vpq-table) tbody th{font-weight:600}
+.vp :is(.vpt-marks,.vpt-details,.vpt-thoughts,.vpq-table) small{display:block;font-size:13px;font-weight:500;color:var(--vp-muted);white-space:nowrap}
+.vp .vpt-rule{font-size:14px;color:var(--vp-muted)}
+.vp .vpt-marks{width:auto;min-width:min(100%,560px)}
+.vp .vpt-marks :is(th,td){min-width:72px}
+.vp .vpt-marks thead b{display:block;font-weight:600}
+.vp .vpt-marks td:has(.vpt-mark){padding:4px 6px;min-width:104px}
+.vp .vpt-mark{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:34px;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--vp-ink);font-size:14px;font-weight:500;white-space:nowrap}
+.vp button.vpt-mark{cursor:pointer}
+.vp button.vpt-mark:hover{background:var(--vp-bg);box-shadow:inset 0 0 0 1px var(--vp-line)}
+.vp button.vpt-mark:active{background:var(--vp-line)}
+.vp button.vpt-mark:focus-visible{outline:2px solid var(--vp-key);outline-offset:-2px}
+.vp .vpt-marks td[data-absent]{background:color-mix(in srgb,var(--vp-bad) 9%,var(--vp-paper))!important}
+.vp .vpt-marks td[data-absent] .vpt-mark{color:var(--vp-bad);font-weight:600}
+.vp .vpt-marks td[data-done=true]{font-weight:600}
+.vp .vpt-marks td[data-done=false]{color:var(--vp-warn);background:var(--vp-amber)!important}
+.vp :is(.vpt-details,.vpt-thoughts,.vpq-table) textarea{display:block;width:100%;min-height:38px;max-height:320px;margin:0;padding:7px 9px;border:1px solid var(--vp-line);border-radius:6px;background:var(--vp-paper);color:var(--vp-ink);font:inherit;font-size:15px;font-weight:500;line-height:1.6;resize:vertical;field-sizing:content;overflow-wrap:anywhere;text-align:left}
+.vp :is(.vpt-details,.vpt-thoughts,.vpq-table) textarea:read-only{border-color:transparent;background:transparent;resize:none}
+.vp :is(.vpt-details,.vpt-thoughts,.vpq-table) textarea:not(:read-only):focus{outline:2px solid var(--vp-key);outline-offset:0;border-color:transparent}
+.vp .vpt-details textarea{text-align:center}
+.vp .vpt-details [data-vp-detail]{scroll-margin-block:150px 24px}
+.vp .vpt-shared{display:grid;gap:6px;margin-bottom:12px;font-size:14px}
+.vp .vpt-out{font-size:14px;color:var(--vp-muted)}
+.vp .vpq-count{font-size:14px;font-weight:600;color:var(--vp-muted)}
+.vp .vpq-table tbody th span{display:block;font-weight:500}
+.vp .vpq-table tbody th b{display:block;font-size:15px;font-weight:600}
+.vp .vpq-table tbody .vpq-notes.vpq-notes{text-align:left!important;vertical-align:top;color:var(--vp-muted)}
+.vp .vpq-notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.vp .vpq-notes p+p{margin-top:8px}
+.vp .vpq-notes b{margin-right:6px;font-weight:600;color:var(--vp-ink)}
+.vp .vpq-table tbody .vpq-entry{vertical-align:top}
+.vp .vpq-entry textarea:not(:read-only){min-height:88px}
+.vp .vpq-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px;font-size:14px;color:var(--vp-muted)}
+.vp .vpq-foot .vp-btn{margin-left:auto}
+.vp .vpq-foot b{font-weight:600;color:var(--vp-ink)}
+.vp .vpq-foot [data-over],.vp .vpq-foot [data-over] b{color:var(--vp-bad);font-weight:600}
+.vp .vpq-issue{display:inline-flex;align-items:center;gap:4px;color:var(--vp-warn)}
+.vp .vpq-table .vpf-text{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* 출석부 탭은 날짜와 시간만 적는다. 장소와 활동 내용은 최종 보고서 탭에 있다. */
+.vp .vpf[data-part=attendance] .vpf-grid.vpf-grid{--vpf-columns:50px minmax(150px,1.4fr) repeat(2,minmax(112px,1fr)) minmax(72px,.7fr) var(--vpf-edit)!important;max-width:860px}
+.vp .vpf[data-part=attendance] :is(.vpf-place,.vpf-content,.vpf-attendance,.vpf-labels span:nth-child(n+6):nth-child(-n+8),.vpf-change:not(:has(span:not(.vpf-missed))),.vpf-missed){display:none}
+.vp .vpf[data-part=attendance] .vpf-row .vpf-controls{grid-column:auto;grid-row:auto}
+
+/* 지금 탭의 양식 이름과 내려받기 */
+.vp .vp-files h4{display:flex;align-items:center;gap:7px;margin:0;font-size:16px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.vp .vp-files h4 svg{flex:none;color:var(--vp-muted)}
+.vp .vp-files[data-form] .vp-output{flex-wrap:wrap}
+@container vp-print (max-width:640px){
+  .vp .vp-files[data-form] .vp-output{display:flex;flex-wrap:wrap;gap:6px 8px}
+  .vp .vp-files[data-form] h4{flex-wrap:wrap}
+  .vp .vp-files[data-form] .vp-formats{flex:1 1 100%}
+}
+@media(max-width:860px){
+  .vp .vp-tablewrap :is(.vpt-details,.vpt-thoughts,.vpq-table){display:block;min-width:0;border:0}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) colgroup{display:none}
+  .vp .vp-tablewrap:has(.vpt-details,.vpt-thoughts,.vpq-table){border:0;background:none}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) :is(tbody,tr,td,tbody th){display:block}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) tr{padding:10px;border:1px solid var(--vp-line);border-radius:8px}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) tr+tr{margin-top:10px}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) tbody :is(td,th){padding:3px 0;border:0!important;background:var(--vp-paper)!important;text-align:left!important}
+  .vp :is(.vpt-details,.vpt-thoughts) tbody td:not(:has(textarea)){display:inline-block;margin-right:10px;font-weight:600}
+  .vp :is(.vpt-details,.vpt-thoughts,.vpq-table) tbody small,.vp .vpq-table tbody th :is(span,b){display:inline;margin-right:8px}
+  .vp :is(.vpt-details,.vpt-thoughts) tbody small{margin-left:6px}
+  .vp .vpt-thoughts tbody th{display:inline-block}
+}

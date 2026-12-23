@@ -1387,6 +1387,7 @@ const SHARED_NEW_CSS = `
   .kdn-conn-table .t{display:block;font-size:13.5px;color:var(--kdn-ink-soft)}
   .kdn-conn-table .src{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:6px;font-size:11.5px;font-weight:700}
   .kdn-conn-table .src.off{background:#e6f4ea;color:#15803d}.kdn-conn-table .src.int{background:#eef2ff;color:#4338ca}
+  [data-kd-ui="dark"] .vp .vppf-paper.vppf-form,[data-kd-ui="dark"] .vp .vppf-form .sheet{background:#fff!important;color:#000!important}
   [data-kd-ui="dark"] .kdn-conn-table .src.off{background:rgba(34,197,94,.14);color:#86efac}[data-kd-ui="dark"] .kdn-conn-table .src.int{background:rgba(129,140,248,.16);color:#c7d2fe}
   .kdn-conn-table tr.is-selected{background:var(--kdn-accent-soft)!important}
   .kdn-conn-table td.fv{width:44px}

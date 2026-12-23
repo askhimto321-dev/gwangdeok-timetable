@@ -1,7 +1,7 @@
 .vp .vpw{container:project-writing / inline-size;--vpw-key:var(--vp-key);--vpw-tint:var(--vp-bg)}
 .vp button.vpp-guide-btn{
  display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--vp-key);
- font-weight:650;border:0;background:transparent;border-radius:7px;min-height:36px;padding:6px 10px
+ font-weight:600;border:0;background:transparent;border-radius:7px;min-height:36px;padding:6px 10px
 }
 .vp button.vpp-guide-btn:is(:hover,[aria-expanded=true]){background:var(--vpd-sky,var(--vp-tint));color:var(--vpd-blue,var(--vp-key))}
 .vp button.vpp-guide-btn[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
@@ -22,7 +22,7 @@
 .vp .vpw .vpw-label small{font-size:14px;color:var(--vp-muted)}
 .vp .vpw .vpw-field textarea{
  margin:0;min-height:104px;max-height:340px;field-sizing:content;scrollbar-width:thin;
- padding:12px 14px;border-radius:9px;line-height:1.65;font-weight:450;font-size:16px;overflow-wrap:anywhere
+ padding:12px 14px;border-radius:9px;line-height:1.65;font-weight:500;font-size:16px;overflow-wrap:anywhere
 }
 .vp .vpw .vpw-field textarea:read-only{min-height:0;border-color:transparent;resize:none;background:var(--vp-bg)}
 .vp .vpw .vpw-example:not([hidden]){
@@ -35,11 +35,11 @@
  display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;border-radius:7px;
  background:var(--vpd-blue,var(--vp-key));color:var(--vp-paper);font-size:15px;font-weight:700;white-space:nowrap
 }
-.vp .vpw .vpw-example-head strong{font-size:15px;font-weight:650;line-height:1.5;word-break:keep-all}
+.vp .vpw .vpw-example-head strong{font-size:15px;font-weight:600;line-height:1.5;word-break:keep-all}
 .vp .vpw .vpw-example section{
  display:grid;justify-items:start;gap:10px;padding:14px;border:1px solid var(--vp-line);border-radius:9px;background:var(--vp-paper)
 }
-.vp .vpw .vpw-example p{font-size:15px;line-height:1.65;font-weight:450}
+.vp .vpw .vpw-example p{font-size:15px;line-height:1.65;font-weight:500}
 .vp .vpw .vpw-observation{margin-bottom:14px}
 .vp .vpw .vpf-people textarea{field-sizing:content;line-height:1.5}
 .vp .vpw .vpf-people { table-layout: fixed; font-size: 14px; }

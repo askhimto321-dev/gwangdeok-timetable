@@ -10,25 +10,11 @@
     & .vp-panel .vp-path {padding-block:5px;gap:12px;justify-content:flex-start;flex-wrap:wrap}
     & .vp-panel .vp-perspective {margin:0;padding:2px;border-radius:8px}
     & .vp-panel .vp-perspective button {padding:4px 9px;min-height:30px;border-radius:6px;gap:5px}
-    & .vp-panel .vp-steps {flex:0 1 auto;gap:16px}
-    & .vp-panel .vp-steps button {
-      border-radius:6px;min-height:34px;gap:6px;font-size:14px;box-shadow:none;
-      padding:5px 8px;background:transparent;
-    }
-    & .vp-panel .vp-steps button[aria-current=step],
-    & .vp-panel .vp-steps button:enabled:hover {background:var(--vp-tint);color:var(--vp-key)}
-    & .vp-panel .vp-steps button+button::before {
-      content:"";position:absolute;width:12px;height:1px;left:-14px;background:var(--kd-field-line);
-    }
-    & .vp-panel .vp-steps .vp-index {height:21px;min-width:21px;font-size:13px}
-    & .vp-panel .vp-steps button[aria-current=step] .vp-index {background:var(--vp-key);color:var(--vp-paper)}
-    & .vp-panel .vp-steps button:not([aria-current]) b {font-weight:560}
-    & .vp-panel .vp-steps .vp-caption small {font-size:13px}
     & .vp-panel .vp-rail {position:relative;top:auto;padding:0;margin-left:auto;background:none;border:0;display:block}
     & .vp-panel .vp-rail .vp-head {margin:0;gap:8px}
     & .vp-panel .vp-rail h3, & .vp-panel .vp-rail[data-expanded=false] .vp-pick-body {display:none}
     & .vp-panel .vp-rail .vp-list-toggle {
-      display:inline-flex;gap:4px;font-weight:620;min-height:32px;font-size:14px;color:var(--vp-muted);
+      display:inline-flex;gap:4px;font-weight:600;min-height:32px;font-size:14px;color:var(--vp-muted);
       align-items:center;background:var(--vp-paper);border:1px solid var(--vp-line);padding:4px 8px;
     }
     & .vp-panel .vp-rail .vp-list-toggle:is(:hover,[aria-expanded=true]) {background:var(--vp-tint);color:var(--vp-key)}
@@ -59,7 +45,7 @@
     & .vp-editor .vp-fieldset :is(.vpa,.vpf) {gap:17px}
     & .vp-editor .vp-commit {padding-block:9px}
     & .vp-editor .vp-commit .vp-btn {font-size:14px;min-height:35px;padding:6px 12px}
-    & .vp-review-toggle {color:var(--vp-muted);min-height:31px;padding:4px 8px;font-size:13px;font-weight:650}
+    & .vp-review-toggle {color:var(--vp-muted);min-height:31px;padding:4px 8px;font-size:13px;font-weight:600}
     & .vp-progress .vp-head {margin:0;color:var(--vp-ink)}
     & .vp-progress h3 {font-size:16px}
     & .vp-progress .vp-head b {color:var(--vpd-blue);font-size:15px}
@@ -72,12 +58,12 @@
     & .vp-progress progress::-moz-progress-bar {border-radius:4px;background:var(--vpd-blue)}
     & .vp-progress button {
       display:flex;align-items:center;gap:8px;padding:5px 4px;min-height:33px;font-size:14px;
-      font-weight:610;width:100%;text-align:left;background:none;border:0;border-radius:6px;
+      font-weight:600;width:100%;text-align:left;background:none;border:0;border-radius:6px;
     }
     & .vp-progress button:hover {background:var(--vp-bg)}
     & .vp-progress button :is(svg,span) {color:var(--vp-muted)}
     & .vp-progress button[data-filled=true] svg:first-child {color:var(--vp-key)}
-    & .vp-progress button span {margin-left:auto;font-weight:540;font-size:13px}
+    & .vp-progress button span {margin-left:auto;font-weight:500;font-size:13px}
     & .vp-review .vp-checklist {border-top:1px solid var(--vp-line);padding-top:11px}
     & .vp-review .vp-checklist .vp-head {display:flex;gap:4px;margin-bottom:6px}
     & .vp-review .vp-checklist .vp-head :is(b,button) {font-size:14px;gap:4px}
@@ -88,7 +74,7 @@
     & .vp-review .vp-checklist li button b {padding:4px 5px}
     & .vp-review .vp-checklist li button strong {padding:4px 0;max-width:120px;border:0;background:none}
     & .vp-review .vp-checklist li button span {font-size:14px}
-    & .vp-review .vp-check-ok {display:flex;gap:6px;align-items:center;font-size:14px;font-weight:660;color:var(--vp-key);padding:8px;background:var(--vp-tint);border-radius:6px}
+    & .vp-review .vp-check-ok {display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;color:var(--vp-key);padding:8px;background:var(--vp-tint);border-radius:6px}
     & .vp-review .vp-history {border-top:1px solid var(--vp-line);padding-top:8px}
     & .vp-review .vp-history .vp-toggle {padding:6px 4px;display:flex;width:100%}
     & .vp-review .vp-history .vp-toggle svg:last-child {margin-left:auto}
@@ -97,8 +83,6 @@
   }
   @container vp-path (max-width:1200px){
     html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .vp-office[data-wide=true] .vp-panel {
-      & .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption :is(b:not(.vp-short),small span) {display:none}
-      & .vp-path:has(.vp-rail):has(.vp-perspective) .vp-caption .vp-short {display:block}
       & .vp-band .vp-switch-toggle {display:inline-flex;color:var(--vp-key)}
       & .vp-switch-toggle[aria-expanded=false]+.vp-other-tasks {display:none}
     }

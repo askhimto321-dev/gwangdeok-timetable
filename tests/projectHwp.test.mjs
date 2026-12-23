@@ -53,14 +53,14 @@ function read(record,kind,options){
 }
 
 test("다섯 빈 HWP 양식에는 현재 문서의 학생, 활동, 사진, 여백 표시와 선택한 영역이 들어가지 않는다",()=>{
-  for(const type of ["service","research"]) for(const kind of type==="service"?["plan","report","certificate"]:["plan","report"]){
+  for(const type of ["service","research"]) for(const kind of type==="service"?["plan","report","certificate"]:["plan","attendance","report"]){
     const {text,preview,body,tables}=read({...sample,blank:true,type},kind);
-    assert.doesNotMatch(text+preview,/예시학생|학교 길잡이|담당자|이하 여백|안내문 배부|준비 사진|\( ○ \)/);
+    assert.doesNotMatch(text+preview,/예시학생|학교 길잡이|담당자|이하여백|여\r백|안내문 배부|준비 사진|\( ○ \)/);
     assert.ok(!body.some(r=>r.tag===85));
     if(kind==="plan"&&type==="research")assert.ok(tables.some(([n,m])=>n===5&&m===4));
     // 프봉 계획서는 학교 양식과 같은 23줄 16칸짜리 표 하나다.
     if(kind==="plan"&&type==="service")assert.deepEqual(tables,[[23,16]]);
-    if(kind==="certificate")assert.deepEqual(tables,[[26,12]]);
+    if(kind==="certificate")assert.deepEqual(tables,[[26,15]]);
   }
 });
 
@@ -68,7 +68,7 @@ test("한글 5 보고서의 내장 그림과 설명, 빈 줄, 긴 문단 및 한
   const result="한글 문단".repeat(510)+"끝";
   const {text,body,get}=read({...sample,result},"report");
   assert.ok(text.includes(result));
-  assert.match(text,/안내문 배부\r　*서가 정리/);
+  assert.match(text,/안내문 배부\r +서가 정리/);
   assert.match(text,/준비 사진.*완료 사진/s);
   assert.doesNotMatch(text,/관찰 기록/);
   assert.deepEqual(body.filter(r=>r.tag===85).map(r=>r.data.readUInt16LE(71)),[1,2]);
@@ -84,10 +84,10 @@ test("확인서의 첫 빈 성명 칸은 15명 단위로 이어지고 가득 찼
     const {text,tables}=read(project,"certificate",options);
     assert.equal(tables.length,Math.ceil(n/30));
     assert.match(text,/이웃돕기활동 \( ○ \).*안내문 배부\r서가 정리.*1시간 30분/s);
-    assert.equal(text.match(/이하 여백/g)?.length||0,n%30?1:0);
+    assert.equal(text.match(/이\r하\r여\r백/g)?.length||0,n%30?1:0);
     assert.doesNotMatch(text,/관찰 기록|독서 소감/);
     const {rows}=projectOutputDocument(project,"certificate",options).serviceForm;
-    assert.equal(rows.findIndex(row=>row[4]==="이하 여백"),n%30?n:-1);
+    assert.equal(rows.findIndex(row=>row.slice(1,5).join("")==="이하여백"),n%30?n:-1);
   }
   const draft={...sample,status:"reportSubmitted"};
   assert.throws(()=>read(draft,"certificate"),/심의/);
@@ -96,12 +96,22 @@ test("확인서의 첫 빈 성명 칸은 15명 단위로 이어지고 가득 찼
   assert.doesNotMatch(check.text,/직인/);
 });
 
-test("학주프 계획서·보고서 HWP에도 HWPX·PDF처럼 서명일 줄이 서명란 위에 있다",()=>{
-  for(const [type,kind] of [["research","plan"],["research","report"]]){
-    for(const blank of [false,true]){
-      const {text}=read({...sample,type,blank},kind);
-      assert.match(text,/20 {7}년 {6}월 {6}일\r담당교사/);
-    }
+test("학주프 계획서 HWP에도 HWPX·PDF처럼 서명일 줄이 서명란 위에 있다",()=>{
+  for(const blank of [false,true])
+    assert.match(read({...sample,type:"research",blank},"plan").text,/20 {7}년 {6}월 {6}일\r담당교사/);
+});
+
+test("학주프 출석부와 최종 보고서 HWP는 학교 양식의 칸 이름과 순서를 따르고 시각을 적는다",()=>{
+  const forms={
+    attendance:["학생 주도성 프로젝트 활동 출석부","프로젝트명","지도교사","활동내용","출석 및 확인","순서","학번","이름","시간계","날짜","시간","확인"],
+    report:["학생 주도성 프로젝트 활동 최종 보고서","활동명","지도교사","활동내용","순서","학번","이름","비고","활동 기간","세부 활동 내용 및 결과","· 장소","· 내용","소감 및 느낀점"],
+  };
+  for(const [kind,labels] of Object.entries(forms)) for(const blank of [false,true]){
+    const {text}=read({...sample,type:"research",blank},kind);
+    let from=0;
+    for(const label of labels){const at=text.indexOf(label,from);assert.ok(at>=0,kind+" "+label);from=at+1;}
+    if(!blank)assert.match(text,/10:00\r?~\r?12:00|10:00\r~12:00/);
+    assert.doesNotMatch(text,/관찰 기록|봉사/);
   }
 });
 

@@ -1,19 +1,17 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { FileDown, FileInput, FileText, Printer, RotateCcw, X } from "lucide-react";
+import { FileDown, FileInput, FileText, Printer, X } from "lucide-react";
 import { certificateDefaults } from "./serviceForms.js";
 import { serviceAreas, serviceSource } from "./serviceSources.js";
 import { formatMinutes } from "./projectFlow.js";
+import { HoursEditor, asTime, readTime } from "./ProjectHours.jsx";
 import "./projectCertificate.css";
 
 const formats=[["hwp","HWP 다운로드",FileDown],["hwpx","HWPX 다운로드",FileDown],["pdf","PDF 다운로드",FileText],["print","인쇄",Printer]];
-const asTime=n=>({hour:String(Math.floor(n/60)),minute:String(n%60)});
-const readTime=({hour,minute})=>/^\d+$/.test(hour) && /^\d{1,2}$/.test(minute) && +minute<60 ? +hour*60+Number(minute) : NaN;
 
 export default function ProjectCertificate({project,format,onOutput,close}) {
   const modal=useRef(null);
   const [{participants,options,plan}]=useState(()=>certificateDefaults(project));
-  const initial=()=>Object.fromEntries(participants.map(m=>[m.sid,asTime(m.limit)]));
-  const [values,setValues]=useState(initial);
+  const [values,setValues]=useState(()=>Object.fromEntries(participants.map(m=>[m.sid,asTime(options.minutes[m.sid])])));
   const [form,setForm]=useState(options);
   const imported=useRef(options);
   const [sources]=useState(()=>[["plan","계획서"],["actual","보고서"]].map(([field,label])=>
@@ -46,9 +44,6 @@ export default function ProjectCertificate({project,format,onOutput,close}) {
     imported.current={...imported.current,...patch};
     setError("");
     setMessage(label+"에서 불러왔습니다."+(entries.length<3?" 빈 항목은 기존 값을 유지합니다.":""));
-  }
-  function adjust(m,k,e){
-    setValues({...values,[m.sid]:{...values[m.sid],[k]:e.target.value}});
   }
   async function run(kind){
     if(reason || running)return;
@@ -85,30 +80,11 @@ export default function ProjectCertificate({project,format,onOutput,close}) {
         <label>활동 장소<textarea rows={2} {...field("place")} required/></label>
         <label className="vpc-content">활동 내용<textarea rows={2} {...field("content")} required/></label>
       </div>
-      <div className="vp-head">
-        <h3>학생별 인정 시간 <b>{count}명</b></h3>
-        <button type="button" data-kdn-bare className="vp-btn small" onClick={()=>{setValues(initial());setError("");setMessage("");}}>
-          <RotateCcw size={15}/>출결 기준으로 초기화</button>
-      </div>
-      {capped>0 && <p className="vp-warn">계획 시간을 초과한 {capped}명은 이 확인서에서 최대 {formatMinutes(plan)}까지 인정할 수 있습니다. 기존 실적은 그대로 유지됩니다.</p>}
-      <div className="vp-tablewrap">
-        <table aria-label="학생별 봉사 인정 시간">
-          <colgroup><col style={{width:"16%"}}/><col/><col style={{width:"20%"}}/><col style={{width:"36%"}}/></colgroup>
-          <thead><tr><th>학번</th><th>성명</th><th>참여 시간</th><th>인정 시간</th></tr></thead>
-          <tbody>{participants.map(m=><tr key={m.sid}>
-            <td>{m.sid}</td><th scope="row">{m.name}</th><td>{formatMinutes(m.attendance)}</td>
-            <td><div className="vpc-time">
-              {[["hour","시간"],["minute","분"]].map(([key,label])=><label key={key}>
-                <input type="number" min="0" step="1" inputMode="numeric" max={key==="hour"?Math.floor(m.limit/60):59}
-                  aria-label={m.sid+" 인정 "+label} aria-invalid={invalid(m)} value={values[m.sid][key]}
-                  onChange={e=>adjust(m,key,e)}/>{label}</label>)}
-            </div>
-            {invalid(m) ? <strong role="alert">최대 {formatMinutes(m.limit)} · 분은 0~59</strong> :
-              minutes[m.sid]===0 ? <small>명단 제외</small> : null}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-      <p className="vp-note">계획과 실제 참여 시간 범위에서 조정하세요. 0시간인 학생은 명단에서 빠집니다. 입력값은 이 확인서에만 적용됩니다.</p>
+      <h3>학생별 인정 시간 <b>{count}명</b></h3>
+      <HoursEditor rows={participants} values={values} setValues={next=>{setValues(next);setError("");setMessage("");}}>
+        {capped>0 && <p className="vp-warn">계획 시간을 넘긴 {capped}명은 최대 {formatMinutes(plan)}까지 인정됩니다.</p>}
+      </HoursEditor>
+      <p className="vp-note">여기서 고친 시간은 이 확인서에만 적용됩니다. 계속 쓸 시간은 봉사시간 탭에서 저장하세요.</p>
     </fieldset>
     <footer className="vp-actions">
       <span role={error?"alert":"status"}>{running?"문서를 만드는 중입니다.":error||reason||message}</span>

@@ -1,6 +1,6 @@
 import React, { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Users, ClipboardCheck, GraduationCap } from "lucide-react";
-import { formatMinutes as duration, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
+import { COMPLETE_MINUTES, formatMinutes as duration, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
 import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectResults.css";
@@ -79,15 +79,15 @@ function ActivityList({row,onOpen,onDocument,compact}) {
         </div>
       </div>
       {stats ? <>
-        <p>참석 {stats.count}회 · 활동 {duration(stats.minutes)} · <strong>봉사 인정 {duration(stats.volunteerMinutes)}</strong></p>
+        <p>참석 {stats.count}회 · 활동 {duration(stats.minutes)} · <strong>{p.type==="service" ? "봉사 인정 "+duration(stats.volunteerMinutes) : stats.minutes>=COMPLETE_MINUTES?"이수":"미이수"}</strong></p>
         <div className="vp-tablewrap vpr-sessions">
           <table aria-label={p.title+" 회차별 출결"}>
             <thead><tr>{compact ? <th>활동 일시 · 내용</th> : <><th>활동일</th><th>시간</th><th>활동 내용</th></>}
-              <th>출결</th><th>봉사 인정</th></tr></thead>
+              <th>출결</th>{p.type==="service" && <th>봉사 인정</th>}</tr></thead>
             <tbody>{sessions(p,row.id).map(s=><tr key={s.date}>
               {compact ? <td className="vpr-wrap"><b>{s.date}</b><div className="vp-note">{s.start}–{s.end}</div>{s.content}</td>
                 : <><td>{s.date}</td><td>{s.start}–{s.end}</td><td className="vpr-wrap">{s.content}</td></>}
-              <td>{s.absent?"결석":"참석"}</td><td>{duration(s.credit)}</td>
+              <td>{s.absent?"결석":"참석"}</td>{p.type==="service" && <td>{duration(s.credit)}</td>}
             </tr>)}</tbody>
           </table>
         </div>
@@ -142,7 +142,7 @@ export function ProjectOutcome({project:p}) {
     <div className="vp-tablewrap">
       <table aria-label="선택한 프로젝트의 확정 내역">
         <thead><tr><th scope="col">참여 학생</th><th scope="col">참석</th><th scope="col">불참일</th>
-          <th scope="col">활동 시간</th><th scope="col">봉사 인정</th></tr></thead>
+          <th scope="col">활동 시간</th><th scope="col">{service?"봉사 인정":"이수"}</th></tr></thead>
         <tbody>{p.members.map(m=>{
           const stats=studentStats(p,m.sid);
           const absent=p.actual.filter(a=>a.absent?.includes(m.sid)).map(a=>a.date).sort();
@@ -151,12 +151,11 @@ export function ProjectOutcome({project:p}) {
             <td>{stats.count}회</td>
             <td>{absent.length?absent.map(d=><time key={d} dateTime={d}>{d.slice(5).replace("-",".")}</time>):"—"}</td>
             <td>{duration(stats.minutes)}</td>
-            <td><b>{duration(stats.volunteerMinutes)}</b></td>
+            <td><b>{service ? duration(stats.volunteerMinutes) : stats.minutes>=COMPLETE_MINUTES?"이수":"미이수"}</b></td>
           </tr>;
         })}</tbody>
       </table>
     </div>
-    {!service && <p className="vp-note">학주프는 활동 시간만 기록하며 봉사시간에 합산하지 않습니다.</p>}
   </details>;
 }
 

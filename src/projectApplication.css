@@ -14,11 +14,11 @@
   padding:8px 0;
   border-top:1px solid var(--vp-line);
 }
-.vp .vpa .vpa-row > strong {font-size:14px;font-weight:650}
+.vp .vpa .vpa-row > strong {font-size:14px;font-weight:600}
 .vp .vpa :is(.vp-basic,.vpa-empty) {border-bottom:1px solid var(--vp-line)}
 .vp .vpa .vpa-kind {align-items:baseline;padding-block:5px 10px}
 .vp .vpa .vp-type{display:flex;flex-wrap:wrap;gap:7px}
-.vp .vpa .vp-type button{display:inline-flex;align-items:center;gap:7px;justify-content:center;padding:8px 12px;border-radius:7px;min-height:38px;border:1px solid var(--vp-line);color:var(--vp-muted);background:var(--vp-paper);font-size:15px;font-weight:650}
+.vp .vpa .vp-type button{display:inline-flex;align-items:center;gap:7px;justify-content:center;padding:8px 12px;border-radius:7px;min-height:38px;border:1px solid var(--vp-line);color:var(--vp-muted);background:var(--vp-paper);font-size:15px;font-weight:600}
 .vp .vpa .vp-type button[aria-pressed=true]{background:var(--vp-tint);border-color:var(--vp-key);color:var(--vp-key)}
 .vp .vpa .vp-type button:last-child[aria-pressed=true]{background:var(--vp-lilac);border-color:var(--vp-violet);color:var(--vp-violet)}
 .vp .vpa .vp-type button:hover:not(:disabled){border-color:currentColor}
@@ -30,7 +30,7 @@
   font-size:14px;
   margin-top:7px;
 }
-.vp .vpa .vpa-rules b {font-weight:650;color:var(--vp-ink)}
+.vp .vpa .vpa-rules b {font-weight:600;color:var(--vp-ink)}
 .vp .vpa .vpa-rules span::before {content:"·";margin-right:10px}
 .vp .vpa .vp-basic :is(input:not([type=checkbox]),select) {
   min-height:38px;
@@ -125,7 +125,7 @@
   background:none;
 }
 .vp .vpa .vp-list button:hover {background:var(--vp-bg)}
-.vp .vpa .vp-list button[aria-pressed=true] {background:var(--vp-tint);color:var(--vp-key);font-weight:650}
+.vp .vpa .vp-list button[aria-pressed=true] {background:var(--vp-tint);color:var(--vp-key);font-weight:600}
 .vp .vpa .vp-list button svg {justify-self:center}
 .vp .vpa .vp-list button span:last-child {font-size:13px;color:var(--vp-key)}
 .vp .vpa .vp-list button:focus-visible {outline-offset:-2px}

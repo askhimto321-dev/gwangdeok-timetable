@@ -1,6 +1,7 @@
 import { assertGradeYear } from "./gradeYear.js";
 import { buildLedger, compareWithNeis, ISSUE_LABEL, parseNeisVolunteerRows, planNeisUpload } from "./volunteerOcr.js";
 import { slotMinutes } from "./projectRules.js";
+import { savedCredit } from "./projectFlow.js";
 
 export const neisLabels = {...ISSUE_LABEL, missing:"나이스 누락", extra:"프봉 명단에 없음", id:"학번 확인",
   overlap:"참여시간 중복", duplicate:"나이스 중복 의심", projectDuplicate:"승인 내역 중복 의심", unchecked:"반 자료 미등록", other:"그 밖의 나이스 활동", ok:"일치"};
@@ -19,7 +20,10 @@ export function projectLedger(projects,year) {
       const sid=String(member.sid),name=String(member.name||"").normalize("NFC").trim();
       const attended=p.actual.filter(s=>!s.absent?.includes(sid)).sort((a,b)=>a.date.localeCompare(b.date));
       if (!attended.length) continue;
-      const minutes=attended.reduce((sum,s)=>sum+slotMinutes(s),0);
+      const present=attended.reduce((sum,s)=>sum+slotMinutes(s),0);
+      // 담당교사가 저장한 인정 시간이 있으면 나이스와 그 시간을 대조한다. 0시간은 실적이 없는 학생이다.
+      const minutes=savedCredit(p,sid) ?? present;
+      if (present && !minutes) continue;
       const grade=+sid[0],cls=+sid.slice(1,3),no=+sid.slice(3);
       if (!/^[123]\d{4}$/.test(sid) || !cls || !no || !minutes || !name || attended.some(s=>!slotMinutes(s))) throw new Error("승인한 명단과 활동시간을 확인하세요.");
       // OCR의 여백 제거 규칙은 학적 명단에 적용하지 않는다.
@@ -30,7 +34,7 @@ export function projectLedger(projects,year) {
       if (!bySid.has(sid)) bySid.set(sid,{key:parsed.key,grade,cls,no,name,items:[],total:0});
       const student=bySid.get(sid);
       if(student.name!==name) throw new Error("같은 학번에 이름이 서로 다릅니다.");
-      const item={...parsed.items[0],name,minutes};
+      const item={...parsed.items[0],name,minutes,cut:present-minutes};
       student.items.push(item);
       if (!periods.has(sid)) periods.set(sid,[]);
       for (const slot of attended) {
@@ -47,7 +51,9 @@ export function projectLedger(projects,year) {
       minutes+=Math.max(0,range.end-Math.max(range.start,latest?.end??range.start));
       if (!latest || range.end>latest.end) latest=range;
     }
-    bySid.get(sid).total=minutes/60;
+    // 인정 시간을 줄인 만큼 누계에서도 뺀다.
+    const cut=bySid.get(sid).items.reduce((n,item)=>n+item.cut,0);
+    bySid.get(sid).total=Math.max(0,minutes-cut)/60;
   }
   return [...bySid.values()];
 }

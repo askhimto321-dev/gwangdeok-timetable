@@ -2,7 +2,7 @@
 // HWP 5.1.1.0. 원본 양식의 작성자·미리보기·메모·스크립트를 복제하지 않고
 // 문서 정보와 본문을 새로 쓴다. 모든 정수와 UTF-16 코드 단위는 little endian.
 import { CFB } from "xlsx/xlsx.mjs";
-import { formFontSizes, planFills, serviceFontSizes } from "./serviceHwpx.js";
+import { faceKeys, faces } from "./formSheet.js";
 
 export function bytes(...parts) {
   const result=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));
@@ -33,37 +33,53 @@ export function record(tag,level,...parts){
   const head=tag | level<<10 | Math.min(4095,data.length)<<20;
   return bytes(data.length<4095 ? u32(head) : u32(head,data.length),data);
 }
-export const fontIds=Object.keys(serviceFontSizes).map(Number);
-function font(id,sizes){
-  const bold=[12,19,26].includes(id);
-  const scale=zeros(7).fill(100);
-  return record(21,1,zeros(14),scale,zeros(7),scale,zeros(7),
-    u32(sizes[id],bold?2:0),u8(10,10),u32(0,0,0xffffffff,0xb2b2b2),u16(1),u32(0));
+const rgb=hex=>parseInt(hex.slice(4)+hex.slice(2,4)+hex.slice(0,2),16);
+function charShape({face,size,bold,italic,gap}) {
+  const id=faceKeys.indexOf(face), scale=zeros(7).fill(100);
+  return record(21,1,u16(...Array(7).fill(id)),scale,zeros(7).fill(gap&255),scale,zeros(7),
+    u32(size,(italic?1:0)|(bold?2:0)),u8(10,10),u32(0,0,0xffffffff,0xb2b2b2),u16(1),u32(0));
 }
-// 계획서의 바깥 굵은 선(0.5 mm)과 인적사항 가운데 이중선까지 원본과 같게 둔다.
-const edgeStyles={wide:[1,7],double:[8,7]};
-function border(color,fill,weight=1,sides={}){
-  const side=name=>bytes(u8(...(edgeStyles[sides[name]] || [weight?1:0,weight])),u32(color));
-  return record(20,1,u16(0),side("left"),side("right"),side("top"),side("bottom"),u8(1,0),u32(0),
-    fill==null ? u32(0,0) : bytes(u32(1,fill,0x999999,0xffffffff,0),u8(0)));
+function borderFill({edges,fill}) {
+  const side=([type,width,color])=>bytes(u8(type,width),u32(rgb(color)));
+  return record(20,1,u16(0),side(edges.left),side(edges.right),side(edges.top),side(edges.bottom),u8(1,0),u32(0),
+    fill ? bytes(u32(1,rgb(fill),0x999999,0xffffffff,0),u8(0)) : u32(0,0));
 }
-function paragraphStyle(align,spacing){
-  return record(25,1,u32(align<<2,0,0,0,0,0,spacing),u16(0,0,1,0,0,0,0),u32(0,0,spacing,0));
+// 줄은 글자 단위로 나눈다(비트 7). 양식의 문단 여백과 첫 줄 들여쓰기를 그대로 적는다.
+const aligns={justify:0,left:1,right:2,center:3};
+function paraShape({align,line,left=0,right=0,indent=0}) {
+  return record(25,1,u32(aligns[align]<<2|128,left,right,indent,0,0,line),u16(0,0,1,0,0,0,0),u32(0,0,line,0));
 }
-function docInfo(images,kind){
-  const report=kind==="report", sizes=formFontSizes(kind);
-  const edge=report?0xccc374:0x887e73;
-  const borders=[border(0,null,0),border(edge,null,report?1:5),border(edge,0xe5e5e5,report?1:5),
-    border(edge,report?0xf6f4e7:0xf1efec,report?1:5),
-    ...(kind==="plan" ? Object.values(planFills).map(([color,sides])=>border(0x7f7f7f,color?0xe5e5e5:null,5,sides)) : [])];
-  const paragraphs=[paragraphStyle(1,130),paragraphStyle(3,130),paragraphStyle(3,100)];
-  const face=record(19,1,u8(0x61),label("맑은 고딕"),u8(2,11,5,3,2,0,0,2,0,4),label("Malgun Gothic"));
+// 문서에 실제로 쓰인 글자·문단·테두리 모양만 모아 번호를 붙인다.
+export function styleBook() {
+  const book=seed=>{
+    const ids=new Map(), list=[];
+    const add=value=>{
+      const key=JSON.stringify(value);
+      if(!ids.has(key)){ids.set(key,list.length);list.push(value);}
+      return ids.get(key);
+    };
+    add(seed);
+    return {list,add};
+  };
+  const none=[0,1,"000000"];
+  const chars=book({face:"malgun",size:1000,bold:false,italic:false,gap:0});
+  const paras=book({align:"left",line:130,left:0,right:0,indent:0});
+  const borders=book({edges:{left:none,right:none,top:none,bottom:none},fill:null});
+  return {chars,paras,borders,
+    char:({face,size,bold,italic,gap})=>chars.add({face,size,bold,italic,gap}),
+    para:({align,line,left=0,right=0,indent=0})=>paras.add({align,line,left,right,indent}),
+    border:({edges:{left,right,top,bottom},fill})=>borders.add({edges:{left,right,top,bottom},fill:fill||null})+1};
+}
+function docInfo(images,book){
+  const fonts=faceKeys.map(key=>record(19,1,u8(0x61),label(faces[key].name),u8(...faces[key].panose),label(faces[key].alias)));
+  const count=fonts.length, {chars,paras,borders}=book;
   return bytes(
     record(16,0,u16(1,1,1,1,1,1,1),u32(0,0,0)),
-    record(17,0,u32(images.length,1,1,1,1,1,1,1,borders.length,fontIds.length,1,0,0,paragraphs.length,1,0,0,0)),
+    record(17,0,u32(images.length,...Array(7).fill(count),borders.list.length,chars.list.length,1,0,0,paras.list.length,1,0,0,0)),
     ...images.map((_,i)=>record(18,1,u16(0x21,i+1),label("jpg"))),
-    ...Array(7).fill(face),...borders,...fontIds.map(id=>font(id,sizes)),record(22,1,u32(0,0)),...paragraphs,
-    record(26,1,label("바탕글"),label("Normal"),u16(0,0x0412,0,fontIds.indexOf(2),0)),
+    ...Array(7).fill(fonts).flat(),...borders.list.map(borderFill),...chars.list.map(charShape),
+    record(22,1,u32(0,0)),...paras.list.map(paraShape),
+    record(26,1,label("바탕글"),label("Normal"),u16(0,0x0412,0,0,0)),
     record(30,0,u32(0)),record(31,1,zeros(20)));
 }
 // 한글 문서 요약 정보에는 제목과 유니코드 코드 페이지만 넣는다.
@@ -99,14 +115,14 @@ function directories(file){
     all[file.FullPaths.indexOf(parent)].C=tree(0,list.length,0);
   }
 }
-export function hwpContainer(doc,section,preview){
+export function hwpContainer(doc,section,preview,book){
   const file=CFB.utils.cfb_new(),images=doc.photos||[];
   const add=(name,data)=>CFB.utils.cfb_add(file,name,data);
   const header=zeros(256);
   header.set(new TextEncoder().encode("HWP Document File"));
   header.set(u32(0x05010100,0,0,4),32);
   add("FileHeader",header);
-  add("DocInfo",docInfo(images,doc.serviceForm?.kind));
+  add("DocInfo",docInfo(images,book));
   add("BodyText/Section0",section);
   add("\x05HwpSummaryInformation",summary(doc.title));
   add("PrvText",utf16(preview.slice(0,1024).replace(/[\ud800-\udbff]$/,"")));

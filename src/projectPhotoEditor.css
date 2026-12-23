@@ -2,10 +2,10 @@
 .vp .vph .vph-line,.vp .vph-actions,.vp .vph-removed{display:flex;align-items:center;gap:8px}
 .vp .vph>.vph-line{flex-wrap:wrap;gap:8px 16px}
 .vp .vph .vph-line :is(h3,strong){margin-right:auto}
-.vp .vph h3 span{margin-left:6px;color:var(--vp-key);font-size:14px;font-weight:650;white-space:nowrap}
+.vp .vph h3 span{margin-left:6px;color:var(--vp-key);font-size:14px;font-weight:600;white-space:nowrap}
 .vp .vph .vph-formats,.vp .vph .vph-removed{font-size:13px;color:var(--vp-muted)}
-.vp .vph .vph-add{color:white;background:#086251;border-color:transparent}
-.vp .vph .vph-add:hover:not(:disabled){color:white;background:#064f43}
+.vp .vph .vph-add{color:var(--vp-key);background:var(--vp-paper);border-color:var(--vp-key)}
+.vp .vph .vph-add:hover:not(:disabled){color:var(--vp-key);background:var(--vp-tint)}
 .vp .vph .vph-pages{color:var(--vp-muted);font-size:14px;font-weight:600}
 .vp .vph .vph-line:has(.vph-pages) h3{margin-right:0}
 .vp .vph .vph-pages{margin-right:auto}
