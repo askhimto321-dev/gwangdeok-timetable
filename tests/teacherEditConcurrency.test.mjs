@@ -4,7 +4,7 @@ import { mergeScoreEdits, mergeWorkspacePayload } from "../src/gradeWorkspaceMer
 import { studentDraft, studentEditPatch } from "../src/teacherScoreEntry.js";
 import {
   addPlannedSessions, appendManualSessions, AttendanceConflict, changeAbsence, changeParticipation,
-  clearParticipation, undoParticipation,
+  clearParticipation, undoDay, undoParticipation,
 } from "../src/preventEdit.js";
 import { sessionHours } from "../src/preventAttendance.js";
 
@@ -107,4 +107,15 @@ test("학생별 초기화는 확인한 범위만 지우고 복원 시 나중에 
   const other = addPlannedSessions(clear.value, [request(a, day)]).value;
   assert.throws(() => undoParticipation(other, clear.changes), AttendanceConflict);
   assert.throws(() => appendManualSessions(other.sessions.수학, [], first.sessions.수학), AttendanceConflict);
+});
+
+test("출결 저장 되돌리기는 그 날짜만 되돌리고, 그 뒤 다른 사람이 고친 칸은 덮어쓰지 않는다", () => {
+  const saved = changeAbsence(doc, doc, a, day, { kind: "미인정결석", periods: [] }, "A");
+  const later = changeAbsence(saved, saved, a, next, { kind: "질병결석", periods: [] }, "B");
+  const undone = undoDay(later, doc, saved, day);
+  assert.equal(undone.absences[a][day], doc.absences?.[a]?.[day]);
+  assert.equal(undone.absences[a][next].kind, "질병결석");
+  assert.equal(later.absences[a][day].kind, "미인정결석");
+  const changed = changeAbsence(saved, saved, a, day, { kind: "기타결석", periods: [] }, "B");
+  assert.throws(() => undoDay(changed, doc, saved, day), AttendanceConflict);
 });

@@ -531,7 +531,7 @@ html[data-kd-theme="light-new"] .kdr-page:is([data-ln-zone="placement"],[data-ln
     & .ln-attendance header b {font-size:16px}
     & .ln-attendance button,& .ln-attendance select {font:inherit;color:#1d394f;font-weight:620;cursor:pointer;background:#fff;border:1px solid #cbd8df;border-radius:6px;padding:6px 9px}
     & .ln-attendance header button {background:#edf2f6;border:none}
-    & .ln-attendance button[aria-pressed=true],& .ln-map-side button:last-child {color:#fff;background:#006d59}
+    & .ln-attendance button[aria-pressed=true] {color:#fff;background:#006d59}
     & .ln-aw {overflow:auto;max-height:clamp(245px,calc(100dvh - 455px),600px);margin:10px 0;scrollbar-width:thin}
     & .ln-map table {width:100%;border-spacing:0;border-collapse:separate;border-top:1px solid #c6d4e0;border-left:1px solid #c6d4e0}
     & .ln-map :is(th,td) {font-size:14px;line-height:1.4;white-space:nowrap;height:40px;padding:4px 6px;border-bottom:1px solid #c6d4e0;border-right:1px solid #c6d4e0;text-align:center}

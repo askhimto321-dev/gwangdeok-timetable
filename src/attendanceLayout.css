@@ -1,0 +1,113 @@
+/* 최성보 현황·출결 입력·출석부: 화면 하나에 들어오게 하고, 바탕 줄무늬 대신 이름표와 숫자로 강조한다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area .kpa {
+    --al-line:var(--work-edge,#c4d4dd);
+    --al-warn:#8a4b00;
+    --al-warn-bg:#fff0d3;
+
+    & :is(.ln-attendance,.kpa-progress) [data-tag="확인 필요"] {color:var(--al-warn);background:var(--al-warn-bg)}
+    & :is(.ln-attendance,.kpa-progress) [data-tag="안정"] {color:#1d4ed8;background:#e8effd}
+    & .ln-attendance em[data-tag] {font-weight:700;white-space:nowrap}
+
+    /* 과목별 현황: 고른 칸의 학생 표 */
+    & .ln-map-side>header {margin-bottom:10px}
+    & .ln-map-side .ln-group {
+      width:100%;min-width:0!important;border-collapse:separate;border-spacing:0;border:1px solid var(--al-line);border-width:1px 0 0 1px;border-radius:0;
+      font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;
+      & :is(th,td) {padding:7px 5px;text-align:center;border:1px solid var(--al-line);border-width:0 1px 1px 0;white-space:nowrap;background:none;font-weight:500}
+      & thead th {font-size:13px;font-weight:700;color:#1e40af;background:#eaf0fd}
+      & td b {font-size:15px;font-weight:750}
+      & tbody th button {
+        display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:30px;padding:2px 4px;border:0;border-radius:6px;
+        background:none;color:var(--ki);font:inherit;font-weight:700;cursor:pointer;
+        & svg {flex:none;color:var(--km)}
+        &:hover {background:var(--ks2);color:#1e40af}
+        &:focus-visible {outline:2px solid #2354a8;outline-offset:-1px}
+      }
+    }
+    & .ln-map-side article footer button:last-child {background:#006d59;color:#fff;border-color:#006d59}
+
+    /* 줄 전체를 칠하지 않고 부족 시간 칸만 강조 */
+    & table.kpa-st:not(.book2,.book3) tbody tr:is(.k-bad,.k-mid,.k-fine) :is(th,td) {background:transparent!important}
+    & table.kpa-st:not(.book2,.book3) tbody tr.k-bad td.big {background:color-mix(in srgb,var(--bad) 9%,var(--ks))!important}
+    & table.kpa-st:not(.book2,.book3) tbody tr.k-mid td.big {background:color-mix(in srgb,var(--mid) 11%,var(--ks))!important}
+
+    /* 고른 학생·과목: 검은 칸 대신 옅은 바탕 */
+    & .kpa-list button.on {
+      background:var(--work-selected,#dff4ec)!important;box-shadow:inset 0 0 0 1.5px var(--work-active,#006d59)!important;color:var(--ki)!important;
+      & :is(b,.nm b) {color:var(--work-active,#00604d)!important;font-weight:750!important}
+      & em:not(.k-bad,.k-mid,.k-ok) {background:var(--ks)!important;color:var(--kis)!important}
+      & em.k-bad {background:var(--bad-bg)!important;color:var(--bad)!important}
+      & em.k-mid {background:var(--mid-bg)!important;color:var(--mid)!important}
+      & .worst :is(small) {color:var(--kis)!important}
+      & .worst.k-bad {color:var(--bad)!important}
+      & .worst.k-mid {color:var(--mid)!important}
+    }
+    & .kpa-note {font-size:13px}
+
+    @media (min-width:1001px) {
+      & .kpa-side {max-height:max(300px,100dvh - 295px)}
+      & .ln-aw {max-height:max(245px,100dvh - 443px)}
+      & .ln-map-side {max-height:max(355px,100dvh - 295px)}
+      & .kpa-entry-filters {
+        & .kpa-entry-view {display:flex;align-items:center;gap:10px;margin-left:auto}
+        & .kpa-seg button {height:30px}
+      }
+      & .kpa-entry-layout :is(.kpa-entry-sheet,.kpa-progress) {max-height:max(275px,100dvh - 370px)}
+      /* 학생 달력: 왼쪽 달력, 오른쪽 기록과 요일 시간표 */
+      & .kpa-calendar-area {
+        grid-template-columns:minmax(0,1.2fr) minmax(420px,1fr);grid-template-rows:auto 1fr;align-items:start;
+        & .kpa-cal {display:contents}
+        & .kpa-cal-main {grid-area:1/1;padding:12px;
+          & .g {grid-template-columns:.62fr repeat(5,minmax(0,1fr)) .62fr}
+          & .day {min-height:clamp(46px,6.3dvh,84px)}
+          & .day.wkend {min-height:0}
+        }
+        & .kpa-cal-side {grid-area:2/1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:start;max-height:96px;padding:8px 14px;
+          &>b {padding:6px 0;white-space:nowrap}
+          & ul {margin:0;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 16px}
+          & li {border-bottom:0;font-size:13px}
+        }
+        & .kpa-week {grid-area:1/2/3/3;padding:10px 14px;min-width:0;gap:7px;
+          &>header {flex-wrap:nowrap;& .acts {margin-left:auto;flex:none}}
+          & [aria-expanded] {display:none}
+        }
+        & table.kpa-wk {min-width:0!important;font-size:13px;
+          & :is(th,td) {padding:1px 3px;height:32px;line-height:1.15}
+          & tbody th {width:36px}
+          & td span {white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+        }
+        & .kpa-wk th.sel {background:#eaf0fd!important;color:#1e40af!important;& small {display:inline;margin-left:4px;font-size:13px}}
+        & .kpa-wk td.sel {box-shadow:none;background:#f5f8ff}
+        & .kpa-week .cnt {display:flex!important;flex-wrap:wrap;gap:5px!important;margin:0;padding-top:8px;
+          & .lb {display:none}
+          & span:not(.lb) {padding:1px 3px 1px 9px!important;border-radius:7px!important;font-size:13px;& b {min-width:0;padding:1px 6px}}
+        }
+      }
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area .kpa {
+    --al-warn:#ffd291;--al-warn-bg:#473321;
+    & :is(.ln-attendance,.kpa-progress) [data-tag="안정"] {color:#b9cfff;background:#22335a}
+    & .ln-map-side .ln-group thead th {color:#c3d5ff;background:#1c2a47}
+    & .ln-map-side .ln-group tbody th button:hover {color:#c3d5ff}
+  }
+}
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area {
+    /* 추가학습 계획서: 차시가 많아도 표만 움직인다. */
+    & .kap-main .kap-tw:has(.is-rows) {max-height:max(320px,100dvh - 402px);overflow:auto}
+    & .kpa-next {margin-top:6px}
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area .kpa .kpa-calendar-area {
+    & .kpa-wk th.sel {background:#1c2a47!important;color:#c3d5ff!important}
+    & .kpa-cal .tdy {color:#14231a!important}
+    & .kpa-wk td.sel {background:#1a2436}
+  }
+}
+@media screen and (min-width:1001px) and (max-height:880px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .minimum-achievement.minimum-dashboard-print-area .kpa .kpa-detail>.kpa-tw>table.kpa-st.book3.combo {
+    & tbody tr:not(.kpa-why)>:is(th,td) {height:36px!important;padding-block:1px!important}
+    & thead th {padding-block:3px!important}
+  }
+}

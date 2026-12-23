@@ -46,7 +46,7 @@
     & .v7-pages button:is([aria-current="page"],:enabled:hover) {background:var(--desk-active)!important; color:var(--desk-accent)!important; font-weight:750}
     & .v7-matrix {display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:10px 14px; min-width:0}
     & .v7-scroll {
-      min-width:0; max-width:100%; max-height:max(310px,100dvh - 310px); overflow:auto;
+      min-width:0; max-width:100%; max-height:max(310px,100dvh - 330px); overflow:auto;
       scroll-padding-top:68px; border-bottom:1px solid var(--desk-line);
     }
     & .v7-matrix table.v7-grid {

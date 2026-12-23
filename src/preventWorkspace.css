@@ -50,12 +50,16 @@
       & .kpa-btn.danger:not(:hover,:focus-visible) {color:var(--fill-note)!important; border-color:transparent!important}
     }
     & .kpa-combo-top .kpa-quick {
-      gap:2px;
-      & > span:first-child {font-weight:650!important; margin-right:6px}
+      gap:8px;
       & button {
         background:transparent!important; border:0!important; height:28px!important;
         padding:0 8px!important; color:var(--fill-ink)!important;
         &:hover {background:var(--fill-tint)!important; text-decoration:underline; text-underline-offset:3px}
+      }
+      & button.main {
+        display:inline-flex; align-items:center; gap:6px; height:34px!important; padding:0 12px!important; font-size:14px;
+        font-weight:680!important; background:var(--fill-tint)!important; border:1px solid var(--fill-ink)!important;
+        &:hover {text-decoration:none; background:var(--ks)!important}
       }
       & .kpa-legend2 {gap:4px 10px}
       & .kpa-legend2 i {width:9px; height:9px; border-radius:2px; vertical-align:0}

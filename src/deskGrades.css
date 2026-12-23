@@ -244,12 +244,12 @@
           & .acts button {padding-inline:7px!important;white-space:nowrap}
         }
       }
-      /* 설정한 한글 서체 한 종을 유지하고, 표제·이름·점수·보조 정보는 굵기와 크기로 구분한다. */
-      --sheet-text:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+      /* 한글은 설정한 서체 한 종으로, 숫자는 요약과 표가 같은 숫자 글꼴로 보이게 한다. */
+      --sheet-text:"KD Figures",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
       --sheet-heading:var(--sheet-text);
       --sheet-figures:var(--sheet-text);
       &:is([data-kd-face="round"] *) {
-        --sheet-text:NanumSquareRound,Pretendard,"Malgun Gothic",sans-serif;
+        --sheet-text:"KD Figures",NanumSquareRound,Pretendard,"Malgun Gothic",sans-serif;
         --sheet-heading:var(--sheet-text);
       }
       & .tg-summary .so-groups {--kd-data-font:var(--sheet-text)}
@@ -424,7 +424,7 @@
             font-size:var(--sheet-value)!important;font-weight:550!important;
           }
           & td.score-cell b {
-            font-size:var(--sheet-focus)!important;font-weight:700!important;
+            font-size:var(--sheet-focus)!important;font-weight:760!important;
             color:var(--desk-ink)!important;line-height:1.2;
           }
           & :is(th.rank-head,td.rank-cell) {

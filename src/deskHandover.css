@@ -66,7 +66,7 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
 @media screen and (min-width:961px) {
   html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
     gap:10px!important;
-    --hdesk-height:max(480px,calc(100dvh - 130px));
+    --hdesk-height:max(480px,calc(100dvh - 132px));
     & .kho-top { gap:8px 14px!important; }
     & .kho-top h1 { font-weight:720; }
     & .kho-top .ho-dept { font-size:15px; font-weight:600; }

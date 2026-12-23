@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { newConsultationId, addConsultation, removeConsultation, changeFavorite } from "./admissionEdits.js";
 import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
@@ -46,6 +47,7 @@ import { isNewUi, getUiMode, rawColors } from './uiMode.js';
 import {recommendedCourseDisplayName} from './recommendationPresentation.js';
 import {resolveAdmissionMinimum} from './admissionMinimumLink.js';
 import { LayoutGrid } from 'lucide-react';
+import StartPanel, { ClassStudentPicker } from './StartPanel.jsx';
 import { useIsMobile } from './useMobile.js';
 import { loadSupportPlan, subscribeSupportPlanChanges } from './supportPlanStore.js';
 import { evaluateStoredMinimum, minimumImprovementAdvice, minimumHistorySummary, improvementAdviceText } from "./naviMinimum.js";
@@ -592,6 +594,7 @@ export default function GradesSection({
   onStudentTabChange,
   enrolledSubjectsByStudent = {},
   persistGrades,
+  onOpenAdminData,
 }) {
   const [tab, setTab] = useState(loggedInStudent ? "grades" : "lookup");
   useLayoutEffect(() => { onStudentTabChange?.(tab); }, [tab, onStudentTabChange]);
@@ -949,21 +952,21 @@ export default function GradesSection({
             persistGrades={persistGrades}
             canEdit
             authorName={loggedInAdmin ? "관리자" : (loggedInTeacher?.name || loggedInTeacher?.id || "선생님")}
-          /> : <EmptyBox text="상담할 학생을 먼저 골라 주세요. 이름·학번으로 찾거나 Ctrl+K로 어디서나 찾을 수 있어요." action={{ label: "학생 찾기", onClick: () => window.dispatchEvent(new CustomEvent("kd:search")) }} />}
+          /> : <div className="kd-start"><h2 className="kd-start-title">관심대학·상담</h2><ClassStudentPicker label="상담할 학생" roster={roster} homeClass={loggedInTeacher?.homeroomClass || ""} onPick={id => { setLookupQuery(id); setLookupSid(id); }} /></div>}
         </div>}
         {keepTabMounted("gradeCompare") && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess && staffFeature("gradeCompare"))) && <div style={{display:tab === "gradeCompare" ? "block" : "none"}}>
-          <StudentGradeComparison gdb={gdb} roster={roster} currentGrade={currentGrade} />
+          <StudentGradeComparison gdb={gdb} roster={roster} currentGrade={currentGrade} homeClass={loggedInTeacher?.homeroomClass || ""} />
         </div>}
         {tab === "mockAnalysis" && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess && staffFeature("mockAnalysis"))) && (
-          <MockAnalysisDashboard gdb={gdb} roster={roster} currentGrade={currentGrade} onGradeChange={onGradeChange} gradeOptions={loggedInAdmin ? ["1", "2", "3"] : (teacherGradeAccess || []).map(String).sort()} />
+          <MockAnalysisDashboard gdb={gdb} roster={roster} currentGrade={currentGrade} onGradeChange={onGradeChange} gradeOptions={loggedInAdmin ? ["1", "2", "3"] : (teacherGradeAccess || []).map(String).sort()} onOpenData={onOpenAdminData} />
         )}
         {keepTabMounted("admissionCases") && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess)) && <div style={{ display: tab === "admissionCases" ? "block" : "none" }}>
-          <React.Suspense fallback={<AdmissionCasesLoading />}><MemoAdmissionCaseAnalytics gdb={gdb} roster={roster} currentGrade={currentGrade} selectedStudentSid={lookupSid} onSelectedStudentSidChange={setLookupSid} selectedStudentQuery={lookupQuery} onSelectedStudentQueryChange={setLookupQuery} favorites={favoriteItemsFor(lookupSid)} onToggleFavorite={lookupSid ? item => toggleFavorite(lookupSid,item) : undefined} onOpenAdmission={openAdmissionUniversity} onOpenSusiNavi={(name,department)=>openSusiNaviUniversity(name,false,department)} onAddSupportPlan={addCaseToSupportPlan} onOpenSupportPlan={()=>openSusiNaviWorkspace(false)} focusUniversity={tab === "admissionCases" ? linkedUniversity : ""} focusDepartment={tab === "admissionCases" ? linkedDepartment : ""} focusAdmissionType={tab === "admissionCases" ? linkedAdmissionType : ""} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></React.Suspense>
+          <React.Suspense fallback={<AdmissionCasesLoading />}><MemoAdmissionCaseAnalytics onOpenData={onOpenAdminData} gdb={gdb} roster={roster} currentGrade={currentGrade} selectedStudentSid={lookupSid} onSelectedStudentSidChange={setLookupSid} selectedStudentQuery={lookupQuery} onSelectedStudentQueryChange={setLookupQuery} favorites={favoriteItemsFor(lookupSid)} onToggleFavorite={lookupSid ? item => toggleFavorite(lookupSid,item) : undefined} onOpenAdmission={openAdmissionUniversity} onOpenSusiNavi={(name,department)=>openSusiNaviUniversity(name,false,department)} onAddSupportPlan={addCaseToSupportPlan} onOpenSupportPlan={()=>openSusiNaviWorkspace(false)} focusUniversity={tab === "admissionCases" ? linkedUniversity : ""} focusDepartment={tab === "admissionCases" ? linkedDepartment : ""} focusAdmissionType={tab === "admissionCases" ? linkedAdmissionType : ""} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></React.Suspense>
         </div>}
         {(loggedInStudent || loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess)) && keepTabMounted("susiNaviBeta") && <div style={{ display: tab === "susiNaviBeta" ? "block" : "none" }}>
           <React.Suspense fallback={<LoadState title="수시 NAVI"/>}><MemoSusiNaviBetaView
             key={activeStudentSid || "staff"}
-            isAdmin={!!loggedInAdmin}
+            isAdmin={!!loggedInAdmin} onOpenData={onOpenAdminData}
             selectedStudent={susiNaviStudent}
             workspaceRequest={workspaceRequest}
             favorites={favoriteItemsFor(activeStudentSid)}
@@ -2146,12 +2149,13 @@ function ClassSubjectCompare({ matrix = [], classes = [], semesters = [], semest
 }
 
 const REPORT_TONES = ["#00816b","#3970c6","#9251b8","#a94b10","#04778c","#a07200","#bc286f","#455b74"];
-function StudentGradeComparison({ gdb, roster, currentGrade }) {
+function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
   const storageKey = localYearKey(`kd_grade_compare_${currentGrade}`);
   const [selectedSids, setSelectedSids] = useState(() => {
     try { const saved = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(saved) ? saved.map(String).slice(0, 8) : []; } catch { return []; }
   });
   const [query, setQuery] = useState("");
+  const [picking, setPicking] = useState(() => !selectedSids.length);
   const rosterEntries = useMemo(() => Object.entries(roster || {}).map(([sid, info]) => ({ sid: String(sid), ...info })).sort((a,b) => (Number(a.class)-Number(b.class)) || (Number(a.number)-Number(b.number)) || a.sid.localeCompare(b.sid)), [roster]);
   const rosterBySid = useMemo(() => new Map(rosterEntries.map(item => [item.sid, item])), [rosterEntries]);
   useEffect(() => {
@@ -2201,9 +2205,12 @@ function StudentGradeComparison({ gdb, roster, currentGrade }) {
           {suggestions.length>0&&<div style={{position:"absolute",zIndex:20,top:46,left:0,right:0,border:"1px solid #d3deea",borderRadius:11,background:"#fff",boxShadow:"0 12px 28px rgba(42,61,83,.16)",overflow:"hidden"}}>{suggestions.map(item=><button key={item.sid} type="button" onClick={()=>addStudent(item.sid)} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 11px",border:0,borderBottom:"1px solid #eef2f6",background:"#fff",cursor:"pointer",textAlign:"left"}}><span><b style={{fontSize:12,color:"#213b59"}}>{item.name}</b><small style={{marginLeft:7,color:"#8793a1"}}>{item.sid}</small></span><span style={{fontSize:10.5,color:"#66798e",fontWeight:800}}>{item.class}반 {item.number}번</span></button>)}</div>}
         </div>
         {modern && rows.length===0 && <span className="ac-compare-tip">1명 미리보기 · 2~8명 비교</span>}
+        {modern && rows.length>0 && <button type="button" className="kd-pick-toggle" aria-expanded={picking} onClick={()=>setPicking(v=>!v)}>{picking?"학생 고르기 닫기":"반에서 더 고르기"}</button>}
         {selectedSids.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{selectedSids.map((sid,i)=>{const info=rosterBySid.get(sid);return <span key={sid} style={{"--student-color":modern?REPORT_TONES[i]:undefined,display:"inline-flex",alignItems:"center",gap:6,padding:"6px 8px",border:"1px solid #cedbea",borderRadius:999,background:"#f6f9fd",color:"#385977",fontSize:10.5,fontWeight:850}}>{modern && <i aria-hidden="true">{info?.name?.[0] || "학"}</i>}<b>{info?.name||sid}</b><small>{sid}</small><button type="button" aria-label={modern ? (info?.name||sid)+" 비교 해제" : undefined} onClick={()=>setSelectedSids(prev=>prev.filter(value=>value!==sid))} style={{display:"grid",placeItems:"center",width:17,height:17,padding:0,border:0,borderRadius:99,background:"#e4ebf3",color:"#6d7f91",cursor:"pointer"}}><X size={10}/></button></span>})}<button type="button" onClick={()=>setSelectedSids([])} style={{border:"1px solid #e5c9c6",borderRadius:999,padding:"6px 9px",background:"#fff7f6",color:"#a14f47",fontSize:10.5,fontWeight:900,cursor:"pointer"}}>전체 해제</button></div>}
       </div>
     </section>
+    {modern && (picking || rows.length===0) && <ClassStudentPicker label="비교할 학생" roster={roster} homeClass={homeClass} picked={selectedSids}
+      onPick={sid=>selectedSids.includes(sid)?setSelectedSids(prev=>prev.filter(id=>id!==sid)):addStudent(sid)}/>}
     {modern && rows.length>0 && <div className="v7-compare-options v7-between">
       {!tableView && <div className="v7-seg">
         <button type="button" aria-pressed={scope==="overall"} onClick={()=>setScope("overall")}>전 과목</button>
@@ -2339,7 +2346,7 @@ const MOCK_BOARD_CSS = `
 @media (max-width:1000px){.mk-board{grid-template-columns:1fr 1fr}.mk-bp.is-dist{grid-column:1/-1;border-left:0;border-top:1px solid var(--kdn-line,#e3e6ec)}}
 @media (max-width:640px){.mk-board{grid-template-columns:1fr}.mk-bp+.mk-bp{border-left:0;border-top:1px solid var(--kdn-line,#e3e6ec)}}
 `;
-export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange, gradeOptions = [] }) {
+export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange, gradeOptions = [], onOpenData }) {
   const entryYear = entryYearForGrade(gdb.cohortSettings, currentGrade);
   // 현재 학년까지의 누적 회차를 모두 보여줍니다. 예: 2학년은 1학년 3·6·9·10월도 함께 조회.
   const available = MOCK_MONTH_KEYS.filter(key => (
@@ -2469,7 +2476,10 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
   // 막대: 학년 평균을 가운데 두고 위(오른쪽 초록)·아래(왼쪽 빨강)로. 가장 멀리 떨어진 반이 끝까지.
   const classMetricSpread = (() => { const key = classMetric === "총점" ? "total" : classMetric; const avg = key === "total" ? totalAverage(rows.filter(row => !row.isAbsent)) : avgFor(rows.filter(row => !row.isAbsent), key); return Math.max(0.1, ...classSummaries.map(summary => classMetricValue(summary) == null || avg == null ? 0 : Math.abs(Number(classMetricValue(summary)) - Number(avg)))); })();
 
-  if (!available.length) return <EmptyBox text={`${currentGrade}학년 학생의 누적 모의고사 데이터가 없습니다. 관리자가 해당 입학연도의 모의고사 파일을 업로드하면 분석할 수 있습니다.`} />;
+  if (!available.length) return <StartPanel tool="mock" title="모의고사 분석" icon={BarChart3} tone="blue" headline={`${currentGrade}학년 모의고사 자료가 아직 없어요`}
+    text={onOpenData ? "" : "관리자가 성적 데이터에 모의고사 파일을 올리면 열려요."} steps={["모의고사 성적 엑셀 올리기", "반 평균과 등급별 인원 보기", "학생별 등급 변화 확인"]}>
+    {onOpenData && <button type="button" className="go" onClick={() => onOpenData("grades")}><Upload size={16} /> 모의고사 자료 올리기</button>}
+  </StartPanel>;
 
   const presentRows = rows.filter(row => !row.isAbsent);
   const absentRows = rows.filter(row => row.isAbsent);
@@ -2532,7 +2542,7 @@ export function MockAnalysisDashboard({ gdb, roster, currentGrade, onGradeChange
       <style dangerouslySetInnerHTML={{ __html: MOCK_CHART_CSS + MOCK_BOARD_CSS }} />
       <section className="mk-top">
         <div className="mk-top-row">
-          <div className="mk-title"><b>모의고사 분석</b><span>{entryYear}년 입학생 · {MOCK_MONTH_LABELS[mockKey] || ""}</span></div>
+          <div className="mk-title"><b><ToolMark tool="mock"/>모의고사 분석</b><span>{entryYear}년 입학생 · {MOCK_MONTH_LABELS[mockKey] || ""}</span></div>
           <XlsxButton className="mk-xlsx" getRoot={() => mkRootRef.current} summaries={mockSummarySheets(summary, presentRows.length)} fileName={() => `모의고사_${MOCK_MONTH_LABELS[mockKey] || mockKey}_${{ summary: "한눈에", students: "학생별", subjects: `과목별_${subjectView}`, classes: "반별" }[analysisView] || ""}`} />
           <button type="button" data-kdn-bare className="mk-xlsx mk-print" onClick={() => printElement(mkRootRef.current, { title: `모의고사 ${MOCK_MONTH_LABELS[mockKey] || ""}` })} title="지금 보는 화면 그대로 인쇄하거나 PDF로 저장"><Printer size={15} />인쇄·PDF</button>
           {onGradeChange && gradeOptions.length > 1 && <div className="mk-seg" role="group" aria-label="학년 선택">

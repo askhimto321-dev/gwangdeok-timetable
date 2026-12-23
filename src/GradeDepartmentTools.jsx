@@ -1,8 +1,10 @@
+import ToolMark from "./ToolMark.jsx";
 import { WORK_YEAR, localYearKey } from "./schoolYear.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import NeisRecordHelper from "./NeisRecordHelper.jsx";
 import { getUiMode } from "./uiMode.js";
+import StartPanel from "./StartPanel.jsx";
 import { useIsMobile } from "./useMobile.js";
 import {
   Upload, Search, Copy, ExternalLink, UsersRound, BookOpenCheck, ClipboardCheck,
@@ -896,7 +898,7 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
   if (!canViewAll && !lockedClass) return <EmptyState title="담임 학급이 지정되지 않았습니다." description="내 정보 수정 또는 관리자 계정관리에서 담당 학급을 먼저 지정해주세요."/>;
   return <div className="gdt-contact-workspace">
     <header className="gdx-head">
-      <div className="t"><b>학생 비상연락망</b><small>학적·학급자치 정보를 함께 보고, 연락처는 칸을 눌러 바로 복사합니다.</small></div>
+      <div className="t"><b><ToolMark tool="contacts"/>학생 비상연락망</b><small>학적·학급자치 정보를 함께 보고, 연락처는 칸을 눌러 바로 복사합니다.</small></div>
       <div className="stats"><span><small>조회</small><b>{filtered.length}</b>명</span><span><small>선택</small><b>{selected.length}</b>명</span>{dirtyRoleCount > 0 && <span className="warn"><small>자치 변경</small><b>{dirtyRoleCount}</b>건</span>}</div>
       <div className="acts"><button type="button" onClick={startAdd} disabled={Boolean(editingSid)}><UsersRound size={15}/>학생 추가</button><button type="button" onClick={printContacts}><Printer size={15}/>인쇄·PDF</button><a href={IAM_TEACHER_URL} target="_blank" rel="noreferrer"><ExternalLink size={15}/>아이엠티처</a></div>
     </header>
@@ -1172,7 +1174,9 @@ export default function GradeDepartmentTools({ view, db, persist, showToast, act
 
   // 자료 관리(업무 파일 올리기)는 따로 탭을 두지 않고 비상연락망·생기부 화면 안에서 엽니다(2학년부장·관리자만).
   const [showData, setShowData] = useState(view === "gradeData");
-  const dataPanel = canManage && <div className={`gdt-data-toggle${showData ? " is-open" : ""}`}>
+  // 자료가 없을 때는 큰 '자료 올리기' 단추 하나만 보여요(같은 단추가 위에 또 뜨지 않게)
+  const bare = !appliedData && !showData && !section;
+  const dataPanel = canManage && !bare && <div className={`gdt-data-toggle${showData ? " is-open" : ""}`}>
     <button type="button" onClick={() => setShowData(value => !value)} aria-expanded={showData}><Database size={15}/>{showData ? "자료 올리기 닫기" : "자료 올리기"}<small>2학년부 업무 파일·소감문 파일을 학교 자료로 반영</small></button>
     {showData && <DataManagementWorkspace appliedData={appliedData} draft={draft} setDraft={setDraft} canManage={canManage} actor={actor} persist={persist} db={db} showToast={showToast} draftKey={draftKey}/>}
   </div>;
@@ -1181,7 +1185,9 @@ export default function GradeDepartmentTools({ view, db, persist, showToast, act
     <style dangerouslySetInnerHTML={{ __html: GDT_NEW_CSS }} />
     {section === "files" ? (canManage ? <DataManagementWorkspace appliedData={appliedData} draft={draft} setDraft={setDraft} canManage={canManage} actor={actor} persist={persist} db={db} showToast={showToast} draftKey={draftKey}/> : <EmptyState title="파일 관리는 2학년부장 · 관리자만 할 수 있어요." description="올라온 자료는 활동·누가기록 · 학생 소감문 · 활동 배정에서 볼 수 있어요."/>)
     : <>{!section && dataPanel}
-    {!appliedData ? <EmptyState title="2학년부 자료가 아직 학교에 반영되지 않았습니다." description={canManage ? (section ? "'파일 관리'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러 주세요." : "위의 '자료 올리기'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러주세요.") : "2학년부장 또는 관리자가 자료를 먼저 반영해야 합니다."}/> : view === "records" ? <RecordsWorkspace section={section} data={appliedData} showToast={showToast} canManage={canManage} onUpdateData={updateAppliedData}/> : <ContactWorkspace data={appliedData} accessRole={accessRole} homeroomClass={homeroomClass} showToast={showToast} onUpdateData={updateAppliedData} actor={actor}/>}</>}
+    {bare ? <StartPanel tool={view === "records" ? "records" : "contacts"} title={view === "records" ? "생기부 자료" : "학생 비상연락망"} icon={FileSpreadsheet} tone="blue" headline="2학년부 자료가 아직 없어요" text={canManage ? "" : "2학년부장이나 관리자가 자료를 올리면 열려요."} steps={["2학년부 업무 파일 불러오기", "학교 자료에 반영", "반·이름으로 연락처 찾기"]}>
+      {canManage && <button type="button" className="go" onClick={() => setShowData(true)}><Upload size={16}/> 자료 올리기</button>}
+    </StartPanel> : !appliedData ? <EmptyState title="2학년부 자료가 아직 학교에 반영되지 않았습니다." description={canManage ? (section ? "'파일 관리'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러 주세요." : "위의 '자료 올리기'에서 2학년부 업무 파일을 불러온 뒤 '학교 자료에 반영'을 눌러주세요.") : "2학년부장 또는 관리자가 자료를 먼저 반영해야 합니다."}/> : view === "records" ? <RecordsWorkspace section={section} data={appliedData} showToast={showToast} canManage={canManage} onUpdateData={updateAppliedData}/> : <ContactWorkspace data={appliedData} accessRole={accessRole} homeroomClass={homeroomClass} showToast={showToast} onUpdateData={updateAppliedData} actor={actor}/>}</>}
   </section>;
 }
 

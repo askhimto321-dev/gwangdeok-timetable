@@ -2,7 +2,8 @@ import { NameEntryButton } from "./GradeNameEntry.jsx";
 // 성적 산출 결과(새 UI) 보기 B·C. A(대시보드)는 TeacherGradeAnalyzer.jsx의 기존 지표·등급컷·표를 그대로 씁니다.
 // B: 학생 목록 + 오른쪽 상세 / C: 점수 분포 차트(점 하나 = 학생, 세로선 = 등급컷).
 import React from "react";
-import { ArrowLeft, ChevronRight, PencilLine, Search } from "lucide-react";
+import { ArrowLeft, BarChart3, ChevronRight, Columns3, Layers, ListChecks, MapPin, PencilLine, Search, Target, Users } from "lucide-react";
+import { SectionMark } from "./ToolMark.jsx";
 import { getUiMode, rawColors } from "./uiMode.js";
 
 const fmt = (value, digits = 1) => (value == null || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(digits));
@@ -27,7 +28,7 @@ function StudentDistribution({ allRows, scoreOf, selected, maxScore, sorted, onS
     ? allRows.filter(row => row.rank === selected.rank && row.sid !== selected.sid) : [];
   return <>
     <section className="tg-detail-hist" aria-label="전체 점수 분포">
-      <header><b>전체 점수 분포</b>
+      <header><b><SectionMark icon={BarChart3}/>전체 점수 분포</b>
         <span className="tg-hist-key"><i data-key="score" aria-hidden="true"/>이 학생 <strong>{fmt(score)}점</strong></span>
         <span className="tg-hist-key"><i data-key="mean" aria-hidden="true"/>전체 평균 <strong>{fmt(avg)}점</strong></span>
         <span className="tg-hist-gap">평균 대비 <strong data-sign={Math.sign(gap)}>{gap > 0 ? "+" : ""}{fmt(gap)}점</strong></span>
@@ -146,11 +147,11 @@ export function ResultListDetail({ allRows = [], overview, onName, initialSid = 
         </div>}
       </dl>
       {parts.length > 0 && <div className="kdn-gr-parts">
-        <div className="kdn-gr-parts-head"><b>평가별 점수</b></div>
+        <div className="kdn-gr-parts-head"><b><SectionMark icon={ListChecks}/>평가별 점수</b></div>
         {parts.map(part => { const ratio = part.value == null ? 0 : Math.max(0, Math.min(1, Number(part.value) / part.max)); return <div key={part.label} className={`kdn-gr-part is-${part.kind}`} title="막대 = 만점 대비 비율"><span>{part.label}</span><div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div><b>{fmt(part.value, 1)}<small> / {part.max}</small></b></div>; })}
       </div>}
       {pos != null && <div className="kdn-gr-pos kgl-pos">
-        <div className="kdn-gr-parts-head"><b>수강생 내 위치</b><span>{total}명 중 <strong>{selected.rank}등</strong></span></div>
+        <div className="kdn-gr-parts-head"><b><SectionMark icon={MapPin} tone="orange"/>수강생 내 위치</b><span>{total}명 중 <strong>{selected.rank}등</strong></span></div>
         <div className="kgl-track" title="왼쪽일수록 높은 석차 · 색 = 등급 구간">
           {segs.length ? segs.map(item => <span key={item.grade} title={`${item.grade}등급 · ${item.count}명`} style={{ width: `${(item.count / segTotal) * 100}%`, background: gradeFill(item.grade, system) }}>{item.count / segTotal >= 0.035 && <em>{item.grade}{item.count / segTotal >= 0.085 ? "등급" : ""}</em>}</span>) : <span style={{ width: "100%" }} />}
           <i style={{ left: `${pos}%` }} aria-hidden="true" />
@@ -211,7 +212,7 @@ export function ResultDistribution({ onGrade, rows = [], scoreOf, maxScore = 100
   const drawn = zones.filter(zone => zone.hi - zone.lo > 0.01);
   return <section className="kdn-gr-dist">
     {compact ? <>
-      <div className="tg-dist-title"><strong>{combined ? "학기말 환산 점수" : "지필 점수"} 분포</strong>
+      <div className="tg-dist-title"><strong><SectionMark icon={BarChart3}/>{combined ? "학기말 환산 점수" : "지필 점수"} 분포</strong>
         <span>{points.length}명, {STEP}점 간격</span>
       </div>
       <div className="tg-dist-key" role="group" aria-label="등급별 인원과 최저점">{heads.map(item =>
@@ -365,7 +366,7 @@ function ClassTracker({ stat, rank, gradeSystem, onClass, overall }) {
   const gap = Number((stat.mean - overall).toFixed(1));
   return <section className="tg-class-tracker" aria-label="선택 반 요약">
     <div>
-      <header><strong>{label}</strong><em>평균 {rank}위</em>
+      <header><strong><SectionMark icon={Users}/>{label}</strong><em>평균 {rank}위</em>
         {stat.classNo !== "?" && <button type="button" data-kdn-bare onClick={() => onClass(stat.classNo)}>{label} 성적표<ChevronRight size={15} aria-hidden="true"/></button>}
       </header>
       <dl className="tg-class-stats">
@@ -377,7 +378,7 @@ function ClassTracker({ stat, rank, gradeSystem, onClass, overall }) {
       </dl>
     </div>
     <div className="tg-class-grades">
-      <header><strong>등급별 인원</strong><span>{stat.n}명</span></header>
+      <header><strong><SectionMark icon={Layers} tone="orange"/>등급별 인원</strong><span>{stat.n}명</span></header>
       <div role="img" aria-label={`${label} 등급별 인원 ${stat.grades.map((n, index) => `${index + 1}등급 ${n}명`).join(", ")}`}>{rawColors(() => stat.grades.map((n, index) => n > 0 &&
         <span key={index} style={{ flexGrow: n, "--fill": gradeColor(index + 1, gradeSystem), "--on": gradeInk(index + 1, gradeSystem) }} title={`${index + 1}등급 ${n}명 · ${fmt(n / stat.n * 100)}%`}>
           <b>{n}명</b><small>{index + 1}등급</small>
@@ -414,7 +415,7 @@ export function ResultClassCompare({ onClass, rows = [], scoreOf, maxScore = 100
   return <section className="kdn-gr-cls">
     {separateMean && <style>{classCompareStyles}</style>}
     <div className="kdn-gr-cls-head">
-      <div>{separateMean ? <><b>반별 비교</b><span>{stats.length}개 반, 전체 평균 {fmt(overall, 1)}점</span></> : <><span>{title || (combined ? "학기말 환산 점수" : "지필 점수")} · 반별 비교</span><b>{stats.length}개 반 · 전체 평균 {fmt(overall, 1)}점</b></>}{!separateMean && <small>막대 = 반 평균 · 점선 = 전체 평균 · 오른쪽 = 반 안의 등급 인원. 중앙값·최고·최저는 아래 표에 있습니다.</small>}</div>
+      <div>{separateMean ? <><b><SectionMark icon={Columns3}/>반별 비교</b><span>{stats.length}개 반, 전체 평균 {fmt(overall, 1)}점</span></> : <><span>{title || (combined ? "학기말 환산 점수" : "지필 점수")} · 반별 비교</span><b>{stats.length}개 반 · 전체 평균 {fmt(overall, 1)}점</b></>}{!separateMean && <small>막대 = 반 평균 · 점선 = 전체 평균 · 오른쪽 = 반 안의 등급 인원. 중앙값·최고·최저는 아래 표에 있습니다.</small>}</div>
       {separateMean ? <label className="tg-class-order">정렬<select value={sortKey} onChange={event => setSortKey(event.target.value)}>
         {CLASS_ORDERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       : <div className="kdn-gr-cls-sort" role="group" aria-label="반 정렬 기준"><span>정렬</span>{CLASS_ORDERS.map(([key, label]) => <button key={key} type="button" data-kdn-bare aria-pressed={sortKey === key} onClick={() => setSortKey(key)}>{label}</button>)}</div>}
@@ -513,13 +514,13 @@ export function ResultStudentLookup({ rows = [], scoreOf, maxScore = 100, cutoff
           {g9 && <div><span>9등급제 (참고)</span><b>{g9}<em>등급</em></b><small>같은 석차 기준</small></div>}
         </div>
         {parts.length > 0 && <div className="kdn-gr-parts kgl kdn-lk-bars">
-          <div className="kdn-gr-parts-head"><b>평가별 점수</b></div>
+          <div className="kdn-gr-parts-head"><b><SectionMark icon={ListChecks}/>평가별 점수</b></div>
           {parts.map(part => { const ratio = part.value == null ? 0 : Math.max(0, Math.min(1, Number(part.value) / part.max)); return <div key={part.label} className={`kdn-gr-part is-${part.kind}`}><span title={part.label}>{part.label}</span><div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div><b>{fmt(part.value, 1)}<small> / {part.max}</small></b></div>; })}
         </div>}
       </>}
     </section>
     <aside className="kdn-lk-side">
-      <div className="h"><b>등급 경계 학생</b><span title="동점자를 정하거나 채점을 다시 확인할 때 봅니다.">등급컷 ±1점</span></div>
+      <div className="h"><b><SectionMark icon={Target} tone="orange"/>등급 경계 학생</b><span title="동점자를 정하거나 채점을 다시 확인할 때 봅니다.">등급컷 ±1점</span></div>
       <div className="list">{boundary.map(cut => <section key={cut.grade}>
         <header><b>{cut.grade}등급 컷</b><span>{fmt(cut.min, digits)}점</span></header>
         {cut.list.map(item => <button key={item.row.sid} type="button" data-kdn-bare aria-pressed={item.row.sid === selectedSid} className={item.row.sid === selectedSid ? "is-on" : ""} onClick={() => pick(item.row.sid)}>

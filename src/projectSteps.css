@@ -4,18 +4,18 @@
 .vp .vp-step-group>div{display:flex;border:1px solid var(--vp-line);border-radius:8px;background:var(--vp-paper);overflow:clip}
 .vp .vp-form-name{display:flex;align-items:center;gap:4px;padding-inline:3px;color:var(--vp-muted);font-size:13px;font-weight:600;line-height:1.35;white-space:nowrap}
 .vp .vp-form-name svg{flex:none}
-.vp .vp-step-group:has([aria-current]) .vp-form-name{color:var(--vp-key)}
+.vp .vp-step-group:has([aria-current]) .vp-form-name{color:var(--vp-step)}
 .vp .vp-steps button{display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:5px 11px;border:0;border-radius:0;background:transparent;color:var(--vp-ink);font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
 .vp .vp-steps button+button{border-left:1px solid var(--vp-line)}
 .vp .vp-steps button:enabled:hover{background:var(--vp-bg)}
-.vp .vp-steps button[aria-current]{background:var(--vp-key);color:var(--vp-on);cursor:default}
-.vp .vp-steps button[aria-current]:enabled:hover{background:var(--vp-key)}
+.vp .vp-steps button[aria-current]{background:var(--vp-step);color:var(--vp-on);cursor:default}
+.vp .vp-steps button[aria-current]:enabled:hover{background:var(--vp-step)}
 .vp .vp-steps button:focus-visible{outline:2px solid var(--vp-key);outline-offset:-3px}
 .vp .vp-steps button[aria-current]:focus-visible{outline-color:var(--vp-on)}
 .vp .vp-steps button:disabled:not([aria-current]){color:var(--vp-muted)}
 .vp .vp-index{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:transparent;color:var(--vp-muted);border:1px solid var(--vp-line);font-size:13px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
 .vp .vp-steps button[data-complete=true] .vp-index{background:color-mix(in srgb,var(--vp-ink) 11%,var(--vp-paper));color:var(--vp-ink);border-color:transparent}
-.vp .vp-steps button[aria-current] .vp-index{background:var(--vp-on);color:var(--vp-key);border-color:transparent}
+.vp .vp-steps button[aria-current] .vp-index{background:var(--vp-on);color:var(--vp-step);border-color:transparent}
 .vp .vp-caption{display:flex;align-items:center;gap:6px}
 .vp .vp-caption b{font-weight:inherit}
 .vp .vp-caption .vp-short{display:none}

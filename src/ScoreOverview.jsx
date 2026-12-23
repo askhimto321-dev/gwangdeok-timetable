@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ChevronDown, CircleAlert, Filter, PanelRightClose, PanelRightOpen, X } from "lucide-react";
+import { BarChart3, ChevronDown, CircleAlert, Filter, Gauge, Layers, PanelRightClose, PanelRightOpen, Target, X } from "lucide-react";
+import { SectionMark } from "./ToolMark.jsx";
 import { scoreBins, cumulativeScores } from "./scoreBins.js";
 import { gradeColor, gradeFill } from "./gradeResultViews.jsx";
 
@@ -92,7 +93,7 @@ function Distribution(props) {
   const [cumulative, setCumulative] = useState(false);
   const {maxScore,combined,gradeFilter}=props;
   return <section className="so-distribution" aria-label="점수 분포">
-    <div className="so-heading"><strong>점수 분포</strong>
+    <div className="so-heading"><strong><SectionMark icon={BarChart3}/>점수 분포</strong>
       {cumulative && gradeFilter!=="all" && <span>{gradeFilter}등급</span>}
       <div role="group" aria-label="분포 표시 방식">
         <button type="button" data-kdn-bare aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>구간별</button>
@@ -114,7 +115,7 @@ export default function ScoreOverview({ pendingShown, onPending, grades, gradeSy
   return <aside className="tg-summary" data-nine={nine || undefined} data-folded={folded || undefined} aria-label="결과 요약">
     {achievementWarn && <div className="tg-cut-warn" role="alert"><CircleAlert size={14} aria-hidden="true"/>{achievementWarn}</div>}
     <section className="so-stat">
-      <div className="so-heading"><strong>평균 점수</strong><span>{maxScore}점 만점</span>
+      <div className="so-heading"><strong><SectionMark icon={Gauge}/>평균 점수</strong><span>{maxScore}점 만점</span>
         <button type="button" className="tg-fold" data-kdn-bare onClick={() => onFold(!folded)} aria-expanded={!folded}>
           {folded ? "요약 펼치기" : "요약 접기"}<ChevronDown size={14} aria-hidden="true"/><FoldIcon className="so-side-icon" size={16} aria-hidden="true"/>
         </button></div>
@@ -131,7 +132,7 @@ export default function ScoreOverview({ pendingShown, onPending, grades, gradeSy
     </section>
     {!folded && <>
       <section className="so-cuts">
-        <div className="so-heading"><strong>{gradeSystem}등급제 등급컷</strong>
+        <div className="so-heading"><strong><SectionMark icon={Layers} tone="orange"/>{gradeSystem}등급제 등급컷</strong>
           {gradeFilter === "all" ? <span><Filter size={13} aria-hidden="true"/>등급별 학생 보기</span> :
             <button type="button" data-kdn-bare onClick={() => onGrade("all")} aria-label="등급 필터 해제">{gradeFilter}등급 선택 <X size={14} aria-hidden="true"/></button>}</div>
         {!total ? <p>산출된 등급이 없습니다.</p> : <div className="so-groups" data-has-diff={grades.some(item => item.count - item.target !== 0) || undefined}>
@@ -156,7 +157,7 @@ export default function ScoreOverview({ pendingShown, onPending, grades, gradeSy
         </div>}
       </section>
       {achievements && <section className="so-ach" aria-label="성취도 분포">
-        <strong>성취도 <small>{achievementLabel}</small>{achievements.total > 0 && <small>전체 {achievements.total}명</small>}</strong>
+        <strong><SectionMark icon={Target} tone="green"/>성취도 <small>{achievementLabel}</small>{achievements.total > 0 && <small>전체 {achievements.total}명</small>}</strong>
         {achievements.total ? achievements.items.map(({ label, count, percent }) =>
           <div key={label} data-fail={label === "미도달" && count > 0 || undefined}>
             <b>{label}</b><em>{percent}</em>{count}명

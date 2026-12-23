@@ -30,7 +30,7 @@
     }
     & .minimum-work-title {display:inline!important;color:inherit;font:inherit}
     & .minimum-local-title {display:none!important}
-    & .minimum-hero-actions {display:flex;align-items:center;flex-direction:row-reverse}
+    & .minimum-hero-actions {display:flex;align-items:center;flex-direction:row-reverse;min-height:42px}
     & .minimum-hero-actions button.no-minimum-dashboard-print:first-of-type,
     & .minimum-hero-actions .minimum-switch + button.no-minimum-dashboard-print {
       border:1px solid var(--mf-edge)!important;color:var(--min-table-ink)!important;

@@ -8,6 +8,7 @@ import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 import { median, percentile, supportBandValue } from "./admissionMetrics.js";
 import SupportPlanButton from "./SupportPlanButton.jsx";
 import { isNewUi } from "./uiMode.js";
+import StartPanel from "./StartPanel.jsx";
 import { useLightCollege } from "./LnCollege.jsx";
 import "./supportDecision.css";
 import "./admissionDesk.css";
@@ -1994,7 +1995,7 @@ function CaseSpotlight({cases,filtered,onUniversity,onDepartment,onTab,tab,tabIt
     <div className="kdn-case-c-tabs">{tabItems.map(([key,label])=><button key={key} type="button" data-kdn-bare className={tab===key?"is-on":""} aria-pressed={tab===key} onClick={()=>onTab(key)}>{label}</button>)}</div>
   </section>;
 }
-export function AdmissionCaseAnalytics({gdb,roster={},currentGrade="2",selectedStudentSid,onSelectedStudentSidChange,selectedStudentQuery,onSelectedStudentQueryChange,favorites=[],onToggleFavorite,onOpenAdmission,onOpenSusiNavi,onAddSupportPlan,onOpenSupportPlan,focusUniversity="",focusDepartment="",focusAdmissionType="",onBackToConsultation,onClearFocus}){
+export function AdmissionCaseAnalytics({onOpenData,gdb,roster={},currentGrade="2",selectedStudentSid,onSelectedStudentSidChange,selectedStudentQuery,onSelectedStudentQueryChange,favorites=[],onToggleFavorite,onOpenAdmission,onOpenSusiNavi,onAddSupportPlan,onOpenSupportPlan,focusUniversity="",focusDepartment="",focusAdmissionType="",onBackToConsultation,onClearFocus}){
   const compactCollege=useLightCollege();
   const cases=useMemo(()=>prepareAdmissionCaseRows(gdb?.admissionCases||[]),[gdb?.admissionCases]);
   const[tab,setTab]=useState(()=>isNewUi()&&readCaseLayout()==="dashboard"?"home":"student");
@@ -2077,6 +2078,9 @@ export function AdmissionCaseAnalytics({gdb,roster={},currentGrade="2",selectedS
     // 다른 화면의 '광덕고 사례'로 들어오면 조건 패널이 아니라 연결된 결과부터 보이게 합니다.
     if(typeof window!=="undefined")window.setTimeout(()=>{const el=caseRootRef.current?.querySelector(".admission-internal-nav");if(el)el.scrollIntoView({behavior:"smooth",block:"start"})},350);
   },[focusUniversity,focusDepartment,focusAdmissionType]);
+  if(!cases.length&&isNewUi())return <StartPanel title="광덕고 대입 결과" icon={GraduationCap} tone="violet" headline="대입 사례 자료가 아직 없어요" text={onOpenData?"":"관리자가 성적 데이터에 대입 사례 엑셀을 올리면 열려요."} steps={["대입 사례 엑셀 올리기","대학·전형별 합격 사례 보기","학생 내신과 비교하기"]}>
+    {onOpenData&&<button type="button" className="go" onClick={()=>onOpenData("grades")}><Upload size={16}/> 대입 사례 올리기</button>}
+  </StartPanel>;
   if(!cases.length)return <Empty title="아직 저장된 대입 사례 데이터가 없습니다." text="관리자 → 성적 데이터 → 2024–2026 대입 사례 데이터에서 엑셀을 업로드하세요."/>;
   const tabLabel={home:"대시보드",student:"학생 맞춤 분석",overview:"전체 현황",university:"대학·전형별",dimension:"등급·지역별",search:"사례 검색"}[tab]||"대입 결과";
   const breadcrumb=["광덕고 대입 결과",tabLabel,studentUniversity||universitySelection||searchFocus.university,searchFocus.department].filter(Boolean).join("  ›  ");

@@ -238,13 +238,16 @@
     & :is(.vpf-labels,.vpf-row)>*+* {border-left:1px solid var(--edge)}
     & .vpf-row :is(.vpf-number,.vpf-duration) {display:grid;justify-content:center;padding-inline:2px}
     & .vpf-row .vpf-day {text-align:center}
-    & .vpf-row .vpf-controls {align-items:center;justify-content:center;gap:4px;padding-inline:4px}
+    & .vpf-row .vpf-controls {align-items:center;justify-content:center;gap:8px;padding-inline:4px}
+    & .vpf-row .vpf-controls>.vp-btn:is(.vpf-copy,.vpf-remove) {
+      width:32px;min-height:32px;padding:0;border:1px solid var(--edge);
+    }
     & .vpf-row .vpf-attendance {border-radius:0;border-left:1px solid var(--edge);justify-content:center}
     & :is(.vpf-change,.vpf-status,.vpf-absent) {margin:0;padding:8px 12px 10px 50px}
   }
 }
 @container project-forms (min-width:851px) and (max-width:1059px) {
-  .vp .vp-editor .vp-fieldset .vpf[data-readonly=false] .vpf-grid:not([data-calendar]) {--vpf-edit:76px}
+  .vp .vp-editor .vp-fieldset .vpf[data-readonly=false] .vpf-grid:not([data-calendar]) {--vpf-edit:84px}
 }
 @container project-forms (min-width:1060px) {
   .vp .vp-editor .vp-fieldset .vpf .vpf-grid:not([data-calendar]) {

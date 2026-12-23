@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { createTaskEditor, taskFields } from "./handoverEdit.js";
 import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '업무 인수인계': 부서별 업무분장(담당 → 세부 업무)에서 업무를 골라
@@ -13,6 +14,7 @@ import "./handoverWorkspace.css";
 import HandoverViews, { loadMode, ViewSwitch } from "./HandoverViews.jsx";
 import HandoverStepForm from "./HandoverStepForm.jsx";
 import HandoverDocument from "./HandoverDocument.jsx";
+import StartPanel from "./StartPanel.jsx";
 import { isNewUi } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -176,7 +178,7 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   };
   return <div className="kho ho-work"><style>{CSS}</style>
     <header className="kho-top">
-      <h1>업무 인수인계</h1>
+      <h1><ToolMark tool="handover"/>업무 인수인계</h1>
       <select aria-label="부서 선택" className="ho-dept" disabled={!dept} value={mineOnly && allDepts ? "" : dept?.id || ""}
         onChange={e => { resetView(); setAllDepts(!e.target.value); if (e.target.value) setDeptId(e.target.value); }}>
         {mineOnly && <option value="">전체 부서</option>}
@@ -677,12 +679,13 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
         onFiles={()=>{setDocumentEdit(false);setTab("files");}}/>}
       {tab === "timeline" && !documentView && <>
         {task.steps.length === 0 && <div className="kho-empty">
-          {!canEdit && <p>등록된 업무 단계가 없습니다.</p>}
-          {canEdit && <div className="row">
+          <StartPanel icon={ClipboardList} tone="amber" headline="아직 적은 단계가 없어요" steps={canEdit ? stepTemplate(duty.text).map(s => s.title).slice(0, 6) : []}>
+          {canEdit && <>
             <button type="button" data-kdn-bare className="kho-pri" onClick={sheet ? addSingle : () => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: [newStep()] })); }}><Plus size={14} /> 첫 단계 추가</button>
             <button type="button" data-kdn-bare className="kho-ghost" onClick={() => setPasteOpen(true)}><ClipboardPaste size={14} /> 시트 붙여넣기</button>
-            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시 사용</button>
-          </div>}
+            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시로 채우기</button>
+          </>}
+          </StartPanel>
         </div>}
         {sheet ? (task.steps.length > 0 && <HandoverViews
           {...{task,visibleSteps,mode,filters,setFilters,people,duty,canEdit,editStep,onAddToPlanner,whoLabel,

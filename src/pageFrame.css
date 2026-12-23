@@ -1,0 +1,14 @@
+/* 왼쪽 메뉴가 있는 넓은 화면의 바깥 틀. 밝은 화면과 다크 모드에 똑같이 쓴다. */
+@media screen and (min-width:1001px) {
+  /* 아래에 뜨는 단추가 없으니 휴대폰용 여백(110px)을 두지 않는다. 이 여백 때문에 거의 모든 화면이 조금씩 스크롤됐다. */
+  html:root .kdn-app:not(#_):has(.kw-rail):not([data-kd-sec="home"],:has(.lnz)) {
+    padding-bottom:max(16px,var(--kdn-float-gap,0px))!important;
+    & .kdr-page {padding-bottom:0!important}
+  }
+  /* '최근에 하던 작업' 표시는 작은 점으로 둔다. 시계 그림이 자리를 차지해 메뉴 이름이 두 줄이 됐다. */
+  html:root .kdr-rail:not(#_) .kdr-item:has(>.kdr-b.rec) {position:relative}
+  html:root .kdr-rail:not(#_) .kdr-item>.kdr-b.rec {
+    position:absolute;top:5px;right:5px;width:7px;min-width:0;height:7px;padding:0;border-radius:50%;background:#e08a1e;
+    & svg {display:none}
+  }
+}

@@ -29,7 +29,15 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
   const [rect, setRect] = useState(null);
   const [usable, setUsable] = useState([]);
   const [invite, setInvite] = useState(false); // 처음 보는 사람: 화면을 가리지 않는 '둘러보기' 제안만 먼저
+  const [spot, setSpot] = useState(null);
   const cardRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!invite || active) return undefined;
+    const place = () => setSpot(freeSpotInBar());
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [invite, active]);
 
   const begin = useCallback(() => {
     if (window.__kdTourActive) return false;
@@ -100,10 +108,10 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
   }, [active, close, next, prev]);
   useEffect(() => { if (active) cardRef.current?.focus({ preventScroll: true }); }, [active, index]);
 
-  if (!active && invite) return createPortal(<div className="kd-tour-invite" role="dialog" aria-label="사용법 안내">
+  if (!active && invite) return createPortal(<div className="kd-tour-invite no-print" data-bar={spot ? "" : undefined} style={spot || undefined} role="dialog" aria-label="사용법 안내">
     <style>{TOUR_CSS}</style>
-    <span>처음이세요? 이 화면 사용법을 짧게 안내해 드려요.</span>
-    <button type="button" data-kdn-bare className="go" onClick={() => closeInvite(true)}>둘러보기</button>
+    <HelpCircle size={17} aria-hidden="true" /><span>이 화면이 처음이세요?</span>
+    <button type="button" data-kdn-bare className="go" onClick={() => closeInvite(true)}>사용법 보기</button>
     <button type="button" data-kdn-bare className="no" onClick={() => closeInvite(false)} title="다른 화면에서도 다시 묻지 않아요. 사용법은 각 화면의 사용법·둘러보기 단추로 볼 수 있어요">괜찮아요</button>
   </div>, document.body);
   if (!active || !step) return null;
@@ -136,6 +144,22 @@ export default function TourGuide({ id, steps = [], autoStart = true, startToken
   </div>, document.body);
 }
 
+// 위쪽 줄(로고·단추 사이)에서 비어 있는 가장 넓은 곳. 자리가 모자라면 null → 오른쪽 아래 작은 상자로.
+const INVITE_MIN = 300;
+function freeSpotInBar() {
+  const bar = document.querySelector(".kdn-nav-inner");
+  const box = bar?.getBoundingClientRect();
+  if (!box || !box.height || window.innerWidth <= 760) return null;
+  const taken = [...bar.querySelectorAll("button,a,select,input,time,span,b")].map(el => el.getBoundingClientRect())
+    .filter(r => r.width && r.height && r.bottom > box.top && r.top < box.bottom).sort((a, b) => a.left - b.left);
+  let edge = box.left, best = null;
+  [...taken, { left: box.right, right: box.right }].forEach(r => {
+    if (r.left - edge > (best ? best.right - best.left : 0)) best = { left: edge, right: r.left };
+    edge = Math.max(edge, r.right);
+  });
+  return best && best.right - best.left >= INVITE_MIN + 24 ? { left: (best.left + best.right) / 2, top: box.top + box.height / 2 } : null;
+}
+
 function reduceMotion() { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } }
 
 // 탭 머리에 두는 '사용법' 버튼: 누를 때마다 투어를 처음부터.
@@ -164,10 +188,16 @@ const TOUR_CSS = `
 .kd-tour-foot{display:flex;align-items:center;gap:8px;margin-top:4px}
 .kd-tour-dots{display:flex;gap:5px;margin-right:auto}
 .kd-tour-invite{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:10px 12px 10px 16px;border-radius:14px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);border:1px solid var(--kdn-line,#e5e7eb);box-shadow:0 14px 36px rgba(0,0,0,.28);font-size:14px;font-weight:700}
-.kd-tour-invite span{flex:1;min-width:0}
+.kd-tour-invite{left:auto;right:20px;bottom:20px;transform:none}
+.kd-tour-invite>svg{flex:none;color:#c2410c}
+.kd-tour-invite span{flex:1;min-width:0;white-space:nowrap}
+.kd-tour-invite[data-bar]{right:auto;bottom:auto;transform:translate(-50%,-50%);z-index:41;gap:8px;padding:4px 5px 4px 12px;border-radius:11px;background:#fff7ed;border-color:#fdba74;color:#7c2d12;font-size:14px;box-shadow:none}
+.kd-tour-invite[data-bar] button{height:30px;padding:0 11px;border-radius:8px;font-size:13.5px}
+.kd-tour-invite[data-bar] .go{background:#c2410c;color:#fff}.kd-tour-invite[data-bar] .no{padding:0 8px;color:#7c2d12}
+[data-kd-ui="dark"] .kd-tour-invite[data-bar]{background:#3a2418!important;border-color:#8a4a22!important;color:#ffe3cf!important}[data-kd-ui="dark"] .kd-tour-invite[data-bar] .no{color:#ffe3cf!important}
 .kd-tour-invite button{height:34px;padding:0 14px;border-radius:10px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap}
 .kd-tour-invite .go{background:var(--kdn-accent,#ea580c);color:var(--kdn-accent-ink,#fff)}.kd-tour-invite .no{background:transparent;color:var(--kdn-muted,#6b7280)}
-@media (max-width:760px){.kd-tour-invite{bottom:calc(92px + env(safe-area-inset-bottom));font-size:13px}}
+@media (max-width:760px){.kd-tour-invite{left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));font-size:13px}}
 .kd-tour-dots i{width:7px;height:7px;border-radius:99px;background:var(--kdn-line,#dfe2e8);transition:width .25s}
 .kd-tour-dots i.is-done{background:#fdba74}
 .kd-tour-dots i.is-on{width:18px;background:#ea580c}

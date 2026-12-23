@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { NoticeCenter, NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import { volunteerMenus } from "./commandPalette.js";
 import LoadState from "./LoadState.jsx";
@@ -16,6 +17,8 @@ import { latestMockUpload } from "./mockImport.js";
 import { entryYearForGrade, cohortRecord } from "./gradeCohorts.js";
 import "./adminAccounts.css";
 import "./workspaceFlow.css";
+import "./pageFrame.css";
+import { ClassStudentPicker } from "./StartPanel.jsx";
 import StaffDirectory from "./StaffDirectory.jsx";
 import { adminDirectory, staffRows } from "./staffDirectory.js";
 import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRoleOf } from "./staffPermissions.js";
@@ -2091,6 +2094,7 @@ export default function App() {
     setTeacherZoneRequest({ mode: "handover", at: Date.now() });
     switchSectionRef.current("teacherZone");
   }, [loading, dataLoaded, handoverLinkStaff]);
+  const [adminRequest, setAdminRequest] = useState("");
   if (loading || (anyLoggedIn && !dataLoaded)) return <LoadingScreen done={loadDone} total={LOAD_KEYS_TOTAL} />;
 
   // 관리자 계정 전환(보기 모드): 비밀번호 없이 다른 계정 화면으로 들어갑니다. 메모리에만 두고
@@ -2248,6 +2252,8 @@ export default function App() {
   const canSeeMinimum = !!(loggedInAdmin || loggedInMonitor || ((loggedInTeacher || loggedInDepartment) && canUseFeature("minimum")));
   const canSeeTeacherZone = !!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor);
   switchSectionRef.current = switchSection;
+  // 자료가 없는 화면의 '자료 올리기' → 관리자의 해당 메뉴를 바로 엽니다.
+  const openAdminData = loggedInAdmin ? (menu = "grades") => { setAdminRequest(menu); switchSectionRef.current?.("admin"); } : undefined;
   // 최성보 화면의 '성적 산출' 버튼 → 선생님 ZONE을 성적 산출 탭으로 엽니다.
   const openGradeCalc = canSeeTeacherZone ? () => { setTeacherZoneRequest({ mode: "grades", at: Date.now() }); switchSection("teacherZone"); } : undefined;
   const dashboardNavigate = (target, options = {}) => {
@@ -2534,7 +2540,7 @@ export default function App() {
           onWorkspaceViewChange={syncStudentWorkspaceView}
           onGradeChange={setGrade}
           enrolledSubjectsByStudent={enrolledSubjectsByStudent}
-          persistGrades={persistGrades}
+          persistGrades={persistGrades} onOpenAdminData={openAdminData}
         />}</DeferredPanel>
       </div>}
       {activeSection === "home" ? (
@@ -2561,7 +2567,7 @@ export default function App() {
           <NewUiDashboard {...dashboardProps} desktopHome={staffDesktop} />
         </>
       ) : activeSection === "admin" ? (
-        <AdminConsole staffGuard={staffGuard} gradeWait={gradeWait}
+        <AdminConsole staffGuard={staffGuard} gradeWait={gradeWait} openRequest={adminRequest} onOpened={() => setAdminRequest("")}
           onViewAs={viewAsAccount}
           db={db} persist={persist} showToast={showToast} grade={grade} setGrade={setGrade} semester={semester} setSemester={setSemester}
           scopeKey={scopeKey} roster={roster} enrollments={enrollments} timetables={timetables} abbrevMap={abbrevMap} persistAbbrev={persistAbbrev}
@@ -2575,7 +2581,7 @@ export default function App() {
           onModeChange={setTeacherZoneMode}
           onBoard={() => setTeacherZoneRequest({ mode: "home", at: Date.now() })}
           modeRequest={teacherZoneRequest}
-          gdb={gdb}
+          gdb={gdb} onOpenAdminData={openAdminData}
           mockGradeOptions={loggedInAdmin ? GRADES : (staffGradeAccessList || []).map(String).sort()}
           canUseMock={canUseMockAnalysis}
           onEditProfile={loggedInTeacher ? () => setShowMyProfile(true) : undefined}
@@ -2645,6 +2651,7 @@ export default function App() {
                   hasAnyData={hasAnyData}
                   selectedSid={staffWorkspaceEnabled ? selectedStudentSid : undefined}
                   onSelectedSidChange={staffWorkspaceEnabled ? updateSelectedStudentSid : undefined}
+                  homeClass={loggedInTeacher?.homeroomClass || ""}
                   searchInHeader={staffDesktop && staffWorkspaceEnabled}
                   sharedQuery={staffWorkspaceEnabled ? selectedStudentQuery : undefined}
                   onSharedQueryChange={staffWorkspaceEnabled ? updateSelectedStudentQuery : undefined}
@@ -3435,10 +3442,18 @@ export function zoneRailBadge(key, { exam, lastMode, current, plannerPending = 0
   if (key === lastMode && key !== current) return { kind: "recent", title: "최근에 하던 작업" };
   return null;
 }
+// 새로고침·화면 모드 바꾸기로 다시 열린 경우에만 보던 업무를 이어서 엽니다(새로 로그인하면 업무 보드부터).
+const ZONE_MODES = ["grades", "stamps", "mock", "notice", "contacts", "records", "separation", "placement", "planner", "handover"];
+let zoneReloaded = false;
+try { zoneReloaded = performance.getEntriesByType?.("navigation")?.[0]?.type === "reload"; } catch { /* performance API unavailable */ }
+function zoneOnReload(key) {
+  if (!zoneReloaded || !isNewUi()) return "";
+  try { return sessionStorage.getItem(key) || ""; } catch { return ""; }
+}
 function TeacherZoneWorkspace({
   recordPlannerSlot, enrolledSubjectsByStudent,
   subjectNames = {},
-  onModeChange, modeRequest, onBoard, onOpenMinimum, onEditProfile, gdb, gradeWait, canUseMock = false, mockGradeOptions = [],
+  onModeChange, modeRequest, onBoard, onOpenMinimum, onEditProfile, gdb, gradeWait, canUseMock = false, mockGradeOptions = [], onOpenAdminData,
   loggedInAdmin, loggedInTeacher, loggedInDepartment, loggedInMonitor,
   viewedTeacher, setViewedTeacher, db, persist, showToast, accounts, persistAccounts,
   grade, setGrade, semester, setSemester, scopeKey, roster, allRosters, enrollments, allowedGrades,
@@ -3471,7 +3486,11 @@ function TeacherZoneWorkspace({
   const canUseSeparation = separationEligible;
   const desktopZone = React.useContext(WorkspaceNavigation);
   const lightNewZone = !!desktopZone || getUiMode() === "light-new";
-  const [recordJump, setRecordJump] = useState(null);
+  const modeStorageKey = `kd_teacher_zone_mode_${actor?.id || actor?.name || "shared"}`;
+  const zoneHereKey = modeStorageKey.replace("_mode_", "_here_");
+  const [resumeMenu] = useState(() => zoneOnReload(zoneHereKey));
+  useEffect(() => { zoneReloaded = false; }, []);
+  const [recordJump, setRecordJump] = useState(() => (["volunteer", "club"].includes(resumeMenu) ? { mode: "records", recordTab: resumeMenu, at: 1 } : null));
   const [shownRecordTab, setShownRecordTab] = useState("");
   const recordRequest = recordJump && recordJump.at > (modeRequest?.at || 0) ? recordJump : modeRequest;
   const openRecords = (recordTab = "") => {
@@ -3483,7 +3502,6 @@ function TeacherZoneWorkspace({
     setWorkspaceMode("records");
   };
   const openWorkspaceMode = mode => { setWorkspaceMode(mode); };
-  const modeStorageKey = `kd_teacher_zone_mode_${actor?.id || actor?.name || "shared"}`;
   // 내 일정: 로그인한 본인 것만(관리자가 다른 선생님 화면을 볼 때도 관리자 본인 일정).
   const plannerUser = loggedInTeacher || loggedInDepartment || loggedInMonitor || loggedInAdmin || null;
   const plannerOwner = plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin });
@@ -3493,8 +3511,7 @@ function TeacherZoneWorkspace({
   const [workspaceMode, setWorkspaceMode] = useState(() => {
     try {
       const saved = localStorage.getItem(modeStorageKey);
-      // 화면 모드만 바꾸는 경우 열려 있던 내 일정으로 돌아갑니다. 그 외에는 업무 홈에서 시작합니다.
-      if (isNewUi()) return plannerResume(plannerOwner) ? "planner" : "home";
+      if (isNewUi()) return plannerResume(plannerOwner) ? "planner" : ["volunteer", "club"].includes(resumeMenu) ? "records" : ZONE_MODES.includes(resumeMenu) ? resumeMenu : "home";
       return saved === "gradeData" ? "contacts" : ["grades", "stamps", "mock", "notice", "contacts", "records", "separation", "placement", "planner", "handover"].includes(saved) ? saved : "grades";
     } catch { return isNewUi() ? "home" : "grades"; }
   });
@@ -3520,6 +3537,7 @@ function TeacherZoneWorkspace({
   }, [canUseNotice, canUseMock, canUseGradeDepartmentTools, canUseSeparation, workspaceMode]);
   const activeMenu = workspaceMode === "records" && ["volunteer", "club"].includes(shownRecordTab) ? shownRecordTab : workspaceMode;
   useEffect(() => { onModeChange?.(activeMenu); }, [activeMenu, onModeChange]);
+  useEffect(() => { try { sessionStorage.setItem(zoneHereKey, activeMenu); } catch { /* sessionStorage unavailable */ } }, [zoneHereKey, activeMenu]);
   useEffect(() => {
     if (workspaceMode === "home") return;
     try { localStorage.setItem(modeStorageKey, workspaceMode); } catch { /* localStorage unavailable */ }
@@ -3636,13 +3654,13 @@ function TeacherZoneWorkspace({
     </div>}
     {(activeTeacher || loggedInAdmin) && visitedWorkspaceModes.includes("stamps") && <div style={{ display: workspaceMode === "stamps" ? "block" : "none" }} aria-hidden={workspaceMode !== "stamps"}>
       {activeTeacher
-        ? <DeferredPanel label="수업 포트폴리오"><LessonStamps key={`ls-${grade}-${semester}-${activeTeacher.id || ""}`} teacher={activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} showToast={showToast} /></DeferredPanel>
+        ? <DeferredPanel label="수업 포트폴리오"><LessonStamps key={`ls-${grade}-${semester}-${activeTeacher.id || ""}`} teacher={activeTeacher} accounts={accounts} db={db} grade={grade} semester={semester} showToast={showToast} onEditProfile={onEditProfile} /></DeferredPanel>
         // 관리자: 수업 포트폴리오는 선생님 담당 과목별이라, 볼 선생님을 먼저 고릅니다.
         : <AdminOwnTeacher accounts={accounts} admin={loggedInAdmin} onSelect={setViewedTeacher} />}
     </div>}
     {canUseMock && visitedWorkspaceModes.includes("mock") && <div style={{ display: workspaceMode === "mock" ? "block" : "none" }} aria-hidden={workspaceMode !== "mock"}>
       {gdb
-        ? <DeferredPanel label="모의고사 분석"><MockAnalysisPanel gdb={gdb} roster={mergedRoster} currentGrade={mockGradeOptions.includes(String(grade)) ? String(grade) : (mockGradeOptions[0] || String(grade))} onGradeChange={value => setGrade(String(value))} gradeOptions={mockGradeOptions} /></DeferredPanel>
+        ? <DeferredPanel label="모의고사 분석"><MockAnalysisPanel gdb={gdb} roster={mergedRoster} currentGrade={mockGradeOptions.includes(String(grade)) ? String(grade) : (mockGradeOptions[0] || String(grade))} onGradeChange={value => setGrade(String(value))} gradeOptions={mockGradeOptions} onOpenData={onOpenAdminData} /></DeferredPanel>
         : gradeWait}
     </div>}
     {canUseNotice && visitedWorkspaceModes.includes("notice") && <div style={{ display: workspaceMode === "notice" ? "block" : "none" }} aria-hidden={workspaceMode !== "notice"}>{noticeContent}</div>}
@@ -4977,6 +4995,7 @@ function StudentView({
   hasAnyData,
   selectedSid,
   onSelectedSidChange,
+  homeClass = "",
   searchInHeader = false,
   sharedQuery,
   onSharedQueryChange,
@@ -5008,8 +5027,8 @@ function StudentView({
   return (
     <div>
       {searchInHeader ? !sid && <div className="no-print kd-tt-search-hint">
-        <h1 style={styles.h1}>학생 시간표 조회</h1>
-        <p>위 검색창에 학번, 이름 또는 ‘3반 12번’을 입력하세요. <kbd>/</kbd> 키로 검색창에 바로 갈 수 있습니다.</p>
+        <h1 style={styles.h1}><ToolMark tool="timetable"/>학생 시간표 조회</h1>
+        <ClassStudentPicker roster={roster} homeClass={homeClass} onPick={id => { setSid(id); setQuery(id); }} />
       </div> : <div className={getUiMode() === "light-new" && controlledSid && controlledQuery && result ? "no-print ln-tt-repeat" : "no-print"}>
         <h1 style={styles.h1}>학생 시간표 조회</h1>
         <p style={styles.pMuted}>학번, 이름, 또는 "3반 12번"처럼 입력해 검색하세요.</p>
@@ -5187,7 +5206,7 @@ function ClassPrintView({ initialRoom, grade, semester, tables, names, roster, b
       </> : <div className="no-print">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <h1 style={styles.h1}>{showingWeek ? "학급 시간표" : "학급별 일괄 조회"}</h1>
+            <h1 style={styles.h1}><ToolMark tool="timetable"/>{showingWeek ? "학급 시간표" : "학급별 일괄 조회"}</h1>
             {!showingWeek && <p style={styles.pMuted}>학급을 선택하면 그 반 학생 전체의 시간표를 인쇄할 수 있습니다.</p>}
             {viewSwitch}
             {showingWeek && <button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={15} /> 학급 시간표 PDF/인쇄</button>}
@@ -5256,13 +5275,13 @@ function SubjectGroupView({ roster, enrollments, hasAnyData, announcements }) {
         </div>
       </aside>}
       <div className="no-print">
-        <h1 style={styles.h1}>{light ? "이동수업반 명단" : "이동수업반별 명단 확인하기"}</h1>
+        <h1 style={styles.h1}><ToolMark tool="timetable"/>{light ? "이동수업반 명단" : "이동수업반별 명단 확인하기"}</h1>
         <p style={styles.pMuted}>이동수업 과목·그룹을 선택하면 그 수업을 듣는 학생 명단(원소속반 포함)을 확인하고 인쇄할 수 있습니다.</p>
         <select aria-label="이동수업반" value={sel || ""} onChange={e => { setTerm(""); setSel(e.target.value); }} style={{ ...styles.loginInput, maxWidth: 420, marginBottom: 12 }}>
           {!selected && <option value="" disabled>{bySubject.length ? "이동수업반 선택" : "등록된 이동수업반이 없습니다."}</option>}
           {bySubject.map(([key, v]) => <option key={key} value={key}>{key} — {v.students.length}명</option>)}
         </select>
-        {selected && <div style={styles.printBar}><div style={{ color: "#8a8578", fontSize: 13 }}>{sel} · {selected.students.length}명</div><button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={14} /> 명단 인쇄</button></div>}
+        {selected && <div style={styles.printBar}><div style={{ color: "#8a8578", fontSize: 13 }}>{light ? "" : `${sel} · ${selected.students.length}명`}</div><button type="button" style={styles.printBtn} onClick={() => window.print()}><Printer size={14} /> 명단 인쇄</button></div>}
       </div>
       <div id="print-area" className="elective-print">
         {selected && (
@@ -5286,10 +5305,12 @@ function SubjectGroupView({ roster, enrollments, hasAnyData, announcements }) {
                 })}
               </div>
             )}
-            {light && <div className="ln-roster-grid no-print">
-              {selected.students.map(student=><div key={student.sid}>
-                <small>{student.sid}</small><b>{student.name}</b><span>{student.class}반 {student.number}번</span>
-              </div>)}
+            {light && <div className="kd-byclass no-print">
+              {[...new Set(selected.students.map(student => student.class))].sort((a, b) => a - b).map(cls => {
+                const list = selected.students.filter(student => student.class === cls);
+                return <section key={cls}><h3>{cls}반<small>{list.length}명</small></h3>
+                  <div className="list">{list.map(student => <div key={student.sid} title={student.sid}><small>{student.number}번</small><b>{student.name}</b></div>)}</div></section>;
+              })}
             </div>}
             <table className="subject-roster-table" style={styles.subjectRosterTable}>
               <thead>
@@ -5544,7 +5565,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
       <div className="kdn-notice-hero" style={styles.noticeHero}>
         <div style={{minWidth:0}}>
           <span style={styles.noticeHeroEyebrow}>공지·수업자료</span>
-          <h1 style={styles.noticeHeroTitle}>공지 관리</h1>
+          <h1 style={styles.noticeHeroTitle}><ToolMark tool="notice"/>공지 관리</h1>
           <p style={styles.noticeHeroText}>{teacher.name} 선생님{teacher.homeroomClass ? ` · ${teacher.homeroomClass}반 담임` : ""}{viewingAsAdmin ? " · 관리자 열람" : ""}</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap:"wrap" }}>
@@ -5630,7 +5651,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
 
             <div className="teacher-composer-grid" style={styles.teacherComposerGrid}>
               <section style={styles.teacherComposerMain}>
-                <div style={styles.teacherFieldLabel}>공지 종류</div>
+                <div className="kd-field-name" style={styles.teacherFieldLabel}>공지 종류</div>
                 <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
                   {categories.map((item, index) => <button key={item} type="button" className={`kdn-kind k${index}`} aria-pressed={category === item} onClick={() => setCategory(item)} style={{ ...styles.classChip, ...(category === item ? styles.classChipActive : {}) }}>{item}</button>)}
                 </div>
@@ -5654,7 +5675,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                   </div>
                 </div>}
                 <div style={styles.teacherAsideSection}>
-                  <div style={styles.teacherFieldLabel}>게시 설정</div>
+                  <div className="kd-field-name kd-field-group" style={styles.teacherFieldLabel}>게시 설정</div>
                   <label style={styles.teacherFormField}>
                     <span>마감일자 <span className="kd-opt">선택</span></span>
                     <input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} style={{ ...styles.cellInput, border: `1px solid ${COLORS.line}`, borderRadius: 8 }} />
@@ -5662,7 +5683,7 @@ function TeacherZoneView({ teacher, db, persist, showToast, scopeKey, grade, onL
                 </div>
 
                 <div style={styles.teacherAsideSection}>
-                  <div style={styles.teacherFieldLabel}>첨부파일</div>
+                  <div className="kd-field-name" style={styles.teacherFieldLabel}>첨부파일</div>
                   <input ref={noticeFileRef} type="file" multiple accept=".pdf,.hwp,.hwpx,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,image/*,video/*,audio/*" style={{ display: "none" }} onChange={event => setNoticeFiles(Array.from(event.target.files || []))} />
                   <button type="button" style={{ ...styles.secondaryBtn, width: "100%", justifyContent: "center" }} onClick={() => noticeFileRef.current?.click()}><Paperclip size={14} /> 파일 선택</button>
                   {noticeFiles.length > 0 && (
@@ -7226,6 +7247,8 @@ function AdminHome({ db = {}, gdb, grade, semester, roster = {}, timetables = {}
 function AdminConsole(props) {
   const { staffGuard } = props;
   const [section, setSection] = useState(() => (isNewUi() ? "home" : "timetable"));
+  const { openRequest = "", onOpened } = props;
+  useEffect(() => { if (openRequest) { setSection(openRequest); onOpened?.(); } }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const setSub = next => {
     if (next !== section && !mayLeaveStaff(staffGuard)) return;
     setSection(next);
