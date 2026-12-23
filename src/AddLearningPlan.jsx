@@ -4,6 +4,7 @@ import MinimumPrint from "./MinimumPrint.jsx";
 import PlanRecognition from "./PlanRecognition.jsx";
 import StudentTeachers from "./StudentTeachers.jsx";
 import FailConfirm from "./FailConfirm.jsx";
+import FailByStudent from "./FailByStudent.jsx";
 import PlanDownloads from "./PlanDownloads.jsx";
 import { getUiMode } from "./uiMode.js";
 // 최성보 '추가학습 계획서': 학교 양식(2026학년도 2학기 (과목명) 추가학습 운영 계획)대로 과목마다 계획을 적고 한글(HWPX)로 받아요.
@@ -116,9 +117,14 @@ export default function AddLearningPlan(props) {
 }
 
 
-function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirmOf, onConfirm, onTeacher, rosterNames = {}, targetsOf = () => ({ targets: [], unsure: 0 }), onEditTeachers, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
+function PlanEditor({ initialSubject, initialRecognition, initialFail = "", registered = [], recognitionOf, confirmOf, onConfirm, onTeacher, rosterNames = {}, targetsOf = () => ({ targets: [], unsure: 0 }), onEditTeachers, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
   // 화면: "" 운영 일정 · "fail" 미도달 확정 · "credit" 학생별 인정 · "teachers" 학생별 담당 선생님
-  const [view, setView] = useState(initialRecognition ? "credit" : "");
+  const [view, setView] = useState(initialFail ? "fail" : initialRecognition ? "credit" : "");
+  // 미도달 확정은 학생별로 과목을 고르거나 과목별로 학생을 고른다.
+  const [failBy, setFailBy] = useState("student");
+  // 여러 과목을 빠르게 이어 눌러도 누른 순서대로 하나씩 저장한다.
+  const confirmQueue = useRef(Promise.resolve());
+  const confirmFail = (...args) => (confirmQueue.current = confirmQueue.current.then(() => onConfirm(...args)).catch(() => false));
   const [batch, setBatch] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const teacherRef = useRef(null);
@@ -309,6 +315,9 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirm
   const canConfirm = typeof confirmOf === "function" && !!subject;
   const shown = (view === "fail" ? canConfirm : canReview) ? view : "", reviewing = !!shown;
   const failOf = s => failLists.get(s) || [], failList = failOf(subject);
+  // 과목 하나가 아니라 전체 과목을 함께 보는 화면
+  const failStudents = shown === "fail" && failBy === "student" && subjects.length > 0, whole = shown === "teachers" || failStudents;
+  const failTotal = new Set([...failLists.values()].flatMap(list => list.filter(s => s.on).map(s => s.sid))).size;
   const teacherEntries = shown === "teachers" ? subjects.flatMap(s => failOf(s).map(r => ({ sid: r.sid, label: r.label, subject: s, teacher: r.teacher, status: r.status, fail: r.on }))) : [];
   const printPlan = { ...plan, subject, year, sem, grade };
   const names = [...new Set([...teachersAll(subject), ...(plan.teacherPool || []), ...String(plan.teachers || "").split(/[,·、]/)].map(x=>x.trim()).filter(Boolean))];
@@ -328,6 +337,7 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirm
   const selectSubject = next => {
     // 담당 선생님 보기는 과목과 상관없으므로, 과목을 고르면 그 계획서로 돌아간다.
     if (shown === "teachers") setView("");
+    if (failStudents) setFailBy("subject");
     if (next === subject) return;
     flush();
     setSubject(next);
@@ -345,13 +355,16 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirm
   const downloads = <PlanDownloads subject={subject} subjects={subjects} targetsOf={targetsOf} busy={busy} memoCount={MEMO_GUIDE.length + ATTEND_MEMO.length}
     hoursText={s => { const c = Number(planOf(s).credit) || 4; return `${c}학점 · ${hoursOf(c)}시수`; }}
     onPlan={downloadPlans} onAttend={downloadAttend} onBlank={part => (part === "book" ? downloadAttendBlank() : downloadBlank())}
-    onStudents={s => { selectSubject(s); setView("fail"); }} onMemo={() => { setView(""); setMemoOpen(true); }} />;
+    onStudents={s => { selectSubject(s); setFailBy("subject"); setView("fail"); }} onMemo={() => { setView(""); setMemoOpen(true); }} />;
   const viewTabs = canConfirm && <span className="kap-seg kap-views" role="group" aria-label="보기">
     {[["", "운영 일정"], ["fail", "미도달 확정"], ...(canReview ? [["credit", "학생별 인정"], ["teachers", "학생별 담당 선생님"]] : [])].map(([k, name]) =>
-      <button key={k} type="button" data-kdn-bare aria-pressed={shown === k} onClick={() => setView(k)}>{name}{k === "fail" && <em>{failList.filter(s => s.on).length}</em>}</button>)}
+      <button key={k} type="button" data-kdn-bare aria-pressed={shown === k} onClick={() => setView(k)}>{name}{k === "fail" && <em>{failTotal}</em>}</button>)}
   </span>;
-  const failView = shown === "fail" && <FailConfirm key={subject} subject={subject} list={failList} roster={rosterNames} grade={grade} teachers={names} showToast={showToast}
-    onMark={(student, on) => onConfirm(subject, student, on)} onTeacher={(sid, name) => onTeacher(subject, sid, name)} />;
+  const failModes = subjects.length > 0 && <span className="kap-seg kap-fail-by" role="group" aria-label="확정 방법">
+    {[["student", "학생별"], ["subject", "과목별"]].map(([k, name]) => <button key={k} type="button" data-kdn-bare aria-pressed={failBy === k} onClick={() => setFailBy(k)}>{name}</button>)}
+  </span>;
+  const failView = failStudents ? <FailByStudent lists={failLists} registered={registered} subjects={subjects} modes={failModes} initialQuery={initialFail} onMark={confirmFail} /> : shown === "fail" && <FailConfirm key={subject} subject={subject} list={failList} roster={rosterNames} grade={grade} teachers={names} modes={failModes} showToast={showToast}
+    onMark={(student, on) => confirmFail(subject, student, on)} onTeacher={(sid, name) => onTeacher(subject, sid, name)} />;
   const saveStatus = <span className="kap-save" role="status" data-state={saved}>{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" && plan.updatedAt ? "저장됨" : saved === "error" ? "저장 실패 · 다시 저장하세요" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span>;
   const saveButton = <button type="button" data-kdn-bare className={`kap-b kap-save-b${saved === "dirty" ? " is-dirty" : ""}`} onClick={saveNow} disabled={!subject || saved === "saving"}>{saved === "saving" ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {saved === "saving" ? "저장 중" : <>{compact && subject && <span className="kap-mobile-name">{subject} 계획서 </span>}저장</>}</button>;
   const previewButton = <button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button>;
@@ -387,7 +400,7 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirm
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>완료 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
-      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{shown === "fail" ? `확정 ${failOf(x).filter(s => s.on).length}` : `${hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수`}</small></button></li>; })}</ul>
+      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject && !whole} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{shown === "fail" ? `확정 ${failOf(x).filter(s => s.on).length}` : `${hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수`}</small></button></li>; })}</ul>
         : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
       {compact && <button type="button" className="kap-tools-toggle" data-kdn-bare onClick={()=>{setView("");setToolsOpen(reviewing || !toolsOpen);}} aria-expanded={!reviewing && toolsOpen}>전체 과목 작업 <ChevronDown size={14}/></button>}
       {compact && blankButton}
@@ -400,13 +413,13 @@ function PlanEditor({ initialSubject, initialRecognition, recognitionOf, confirm
     <div className="kap-main">
     {compact ? <>
       <div className="kap-title">
-        <b className="kap-current">{shown === "teachers" ? "전체 과목" : subject || "과목"}</b>
+        <b className="kap-current">{whole ? "전체 과목" : subject || "과목"}</b>
         {subjects.length > 0
           ? <select className="kap-choose" aria-label="계획서 과목" value={subject} onChange={e=>selectSubject(e.target.value)}>
             {subjects.map(x=><option key={x} value={x}>{x} · {hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수{done(x)?" · 완료":""}</option>)}
           </select>
           : <input className="kap-choose" value={subject} placeholder="과목명" onChange={e=>setSubject(e.target.value)} aria-label="과목명" />}
-        {shown !== "teachers" && <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>}
+        {!whole && <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>}
         <span className="sp" />
         {reviewing && saveStatus}
         <div className="kap-work-tools">

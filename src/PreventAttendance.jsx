@@ -22,7 +22,7 @@ import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { booksForAssignment } from "./lessonStamps.js";
 import AddLearningPlan from "./AddLearningPlan.jsx";
 import { RecognitionReason } from "./PlanRecognition.jsx";
-import { confirmList, markFail, marksOf, verdict } from "./addFail.js";
+import { confirmList, failByStudent, markFail, marksOf, verdict } from "./addFail.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { attendanceBook, partOf, spanLabel } from "./preventBook.js";
@@ -162,7 +162,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
       setHist(h => [...h.slice(-19), {step, focus, ui, y:0}]);
     }
     setStep(nextStep);
-    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:"",planRecognition:false});
+    setUi({sview:route.target==="matrix"?"matrix":"summary",planSubject:"",planRecognition:false,planFail:""});
   }, [route, data, compact]);
   useEffect(() => {
     if (compact && data) onView?.(step==="plan"?"plan":step==="status"&&ui.sview==="matrix"?"matrix":"prevent");
@@ -222,7 +222,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     if (st === "plan") {
       const fromBook = cur === "book" && ui.book === "subject";
       const planSubject = fromBook ? subjects.find(s => s === ui.bsub) || subjects[0] : ui.planSubject;
-      setUi({ planRecognition: fromBook, planSubject });
+      setUi({ planRecognition: fromBook, planSubject, planFail: "" });
     }
     if (st) setStep(st); if (fc) setFocus(fc); if (u) setUi(u);
     if (top) { const el = document.querySelector(".kpa"); const y = el ? el.getBoundingClientRect().top + window.scrollY - 70 : 0; if ((window.scrollY || 0) > y) window.scrollTo?.({ top: y, behavior: "smooth" }); }
@@ -293,12 +293,12 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {!bookMode && <p className="kpa-hint" role="note"><Lightbulb size={16} aria-hidden="true" /><b>{STEPS.findIndex(s => s[0] === cur) + 1}단계 · 할 일</b><span>{STEP_HINT[cur](linkRate)}</span></p>}
     {!sids.length && cur !== "upload" && <p className="nil">아직 대상 학생이 없어요. ① 자료 올리기에서 나이스 '과목별 이수 현황'을 올려 주세요.</p>}
     <div className="kpa-pane" key={cur}>
-    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} />}
+    {cur === "upload" && <UploadStep {...common} resolveName={resolveName} failsOf={() => new Map(failByStudent(subjects.map(s => [s, confirmOf(s)])).map(s => [s.sid, s.count]))} />}
     {cur === "status" && sids.length > 0 && <StatusStep {...common} failN={failN} riskN={riskN} leftDays={leftDays} />}
     {cur === "sort" && sids.length > 0 && <SortStep {...common} />}
     {cur === "attend" && sids.length > 0 && <AttendStep {...common} />}
     {cur === "book" && sids.length > 0 && <BookStep {...common} recognitionOf={recognitionOf} sessionsFor={sessionsFor} foldSettings={bookMode} />}
-    {cur === "plan" && <AddLearningPlan initialSubject={ui.planSubject} initialRecognition={ui.planRecognition}
+    {cur === "plan" && <AddLearningPlan initialSubject={ui.planSubject} initialRecognition={ui.planRecognition} initialFail={ui.planFail} registered={sids.map(sid => ({ sid, label: label(sid), name: nameOf(sid) }))}
       recognitionOf={recognitionOf} linkRate={linkRate} targetsOf={targetsOf} confirmOf={confirmOf} rosterNames={rosterNames}
       onConfirm={(subject, student, on) => save(v => markFail(v, subject, student, on, sameSubject))}
       onTeacher={(subject, sid, name) => save(v => setTeacherOf(v, subject, sid, name))}
@@ -476,7 +476,8 @@ function FlowGuide({ cur, steps, linkRate, setRate, onClose }) {
 }
 
 // ── ① 자료 올리기: 파일 3종 + 학생별 반영 상태표 ──
-function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
+function UploadStep({ data, save, sids, label, resolveName, showToast, by, nav, failsOf }) {
+  const fails = failsOf();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [neisDate, setNeisDate] = useState("");
@@ -534,14 +535,15 @@ function UploadStep({ data, save, sids, label, resolveName, showToast, by }) {
     {msg && <p className="kpa-msg">{msg}</p>}
     <div className="kpa-card">
       <div className="kpa-card-h"><b>반영 상태</b><small>학생마다 세 자료가 들어갔는지 확인해요</small></div>
-      <div className="kpa-tw"><table className="kpa-table"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th /></tr></thead>
+      <div className="kpa-tw"><table className="kpa-table kpa-upt"><thead><tr><th>학생</th><th>과목 이수 현황</th><th>출결 현황</th><th>프로그램 시수</th><th>미도달 확정</th><th /></tr></thead>
         <tbody>{sids.length ? sids.map(sid => { const s = data.students[sid]; const abs = Object.values(data.absences?.[sid] || {}); const p = data.programs?.[sid];
           return <tr key={sid}><th>{label(sid)}</th>
-            <td><span className="pill k-ok"><Check size={12} /> {s.subjects.length}과목</span> · 등록 {registrationDate(s) || "미확인"}</td>
-            <td>{abs.length ? <span className="pill k-ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill k-no">없음</span>}</td>
-            <td>{p ? <span className="pill k-ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill k-no">없음(0시간)</span>}</td>
+            <td data-th="이수 현황"><span className="pill k-ok"><Check size={12} /> {s.subjects.length}과목</span> · 등록 {registrationDate(s) || "미확인"}</td>
+            <td data-th="출결 현황">{abs.length ? <span className="pill k-ok"><Check size={12} /> {abs.filter(e => absenceEffect(e).whole).length}일 결석 · 기준 {data.attBase?.[sid] ? md(data.attBase[sid]) : md(data.baseDate)}</span> : <span className="pill k-no">없음</span>}</td>
+            <td data-th="프로그램 시수">{p ? <span className="pill k-ok"><Check size={12} /> 공통 {p.general}h{Object.keys(p.subj || {}).length ? ` · ${Object.entries(p.subj).map(([k, h]) => `${k} ${h}h`).join(", ")}` : ""}</span> : <span className="pill k-no">없음(0시간)</span>}</td>
+            <td data-th="미도달 확정"><button type="button" data-kdn-bare className="kpa-btn" aria-label={`${label(sid)} 미도달 확정 과목 고르기`} onClick={() => nav({ step: "plan", focus: sid, ui: { planFail: sid } }, { top: true })}>{fails.get(sid) || 0}과목 <ChevronRight size={14} aria-hidden="true" /></button></td>
             <td><button type="button" data-kdn-bare className="kpa-x" onClick={() => { if (window.confirm(`${label(sid)} 학생을 대상에서 뺄까요?`)) save(v => { const st = { ...v.students }; delete st[sid]; return { ...v, students: st }; }); }}><X size={13} /> 빼기</button></td></tr>; })
-          : <tr><td colSpan={5} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table></div>
+          : <tr><td colSpan={6} className="empty">아직 올린 학생이 없어요.</td></tr>}</tbody></table></div>
     </div>
   </>;
 }

@@ -4,7 +4,7 @@ import { findStudent } from "./addFail.js";
 import "./addPlanFiles.css";
 
 // 추가학습 계획서 › 미도달 확정: 여기서 확정한 학생이 출석부와 총괄표에 들어간다.
-export default function FailConfirm({ subject, list, roster, grade, teachers, onMark, onTeacher, showToast }) {
+export default function FailConfirm({ subject, list, roster, grade, teachers, modes, onMark, onTeacher, showToast }) {
   const [only, setOnly] = useState(false);
   const [text, setText] = useState("");
   // 저장이 끝날 때까지 누른 상태를 먼저 보여 준다.
@@ -28,6 +28,7 @@ export default function FailConfirm({ subject, list, roster, grade, teachers, on
   const teacherSave = (student, value) => { if (value.trim() !== student.teacher) onTeacher(student.sid, value.trim()); };
   return <section className="kap-reco kap-fail" aria-label={`${subject} 미도달 확정`}>
     <div className="kap-reco-bar">
+      {modes}
       <select value={only ? "on" : ""} onChange={e => setOnly(e.target.value === "on")} aria-label="볼 학생">
         <option value="">전체 {list.length}명</option>
         <option value="on">확정 {confirmed}명</option>

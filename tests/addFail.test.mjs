@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmList, findStudent, markFail, marksOf } from "../src/addFail.js";
+import { confirmList, failByStudent, findStudent, markFail, marksOf } from "../src/addFail.js";
 
 const same = (a, b) => a.replace(/\s/g, "") === b.replace(/\s/g, "");
 const rows = [{ sid: "20103", name: "학생가", status: "미도달", auto: true }, { sid: "20101", name: "학생나", status: "위험", auto: false }];
@@ -39,4 +39,12 @@ test("학번이나 이름으로 학생을 찾고, 헷갈리면 이유를 알려 
   assert.deepEqual(findStudent("20333 전입생", roster, "2"), { sid: "20333", name: "전입생" });
   assert.match(findStudent("학생나", roster, "2").error, /2명/);
   for (const text of ["", "20333", "10101 학생", "201", "없는이름"]) assert.ok(findStudent(text, roster, "2").error, text);
+});
+
+test("학생마다 과목을 모으고, 등록했지만 과목 자료가 없는 학생도 남긴다", () => {
+  const data = markFail(markFail({}, "경제", rows[1], true, same), "경제", { sid: "20230", name: "학생다" }, true, same);
+  const lists = ["경제", "법과 사회"].map(s => [s, confirmList(rows, marksOf(data, s, same))]);
+  const list = failByStudent(lists, [{ sid: "20101", name: "학생나" }, { sid: "20105", name: "학생라" }]);
+  assert.deepEqual(list.map(s => [s.sid, s.count, s.outside]), [["20101", 1, false], ["20103", 2, false], ["20105", 0, true], ["20230", 1, true]]);
+  assert.deepEqual(list[0].items.map(i => [i.subject, i.on]), [["경제", true], ["법과 사회", false]]);
 });

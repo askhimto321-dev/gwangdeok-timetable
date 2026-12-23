@@ -37,6 +37,19 @@ export function markFail(data, subject, { sid, name = "", auto = false }, on, sa
   return { ...data, addFail: all };
 }
 
+// 과목별 명단([[과목, confirmList 결과]])을 학생마다 다시 모은다. registered: 자료 올리기에서 등록한 학생 [{ sid, label, name }].
+// outside: 나이스 과목 자료가 없어 과목을 직접 골라야 하는 학생
+export function failByStudent(lists = [], registered = []) {
+  const students = new Map(registered.map(s => [s.sid, { ...s, items: [] }]));
+  lists.forEach(([subject, list]) => list.forEach(({ sid, label, name, status, on, auto, added }) => {
+    if (!students.has(sid)) students.set(sid, { sid, label, name, items: [] });
+    students.get(sid).items.push({ subject, status, on, auto, added: !!added });
+  }));
+  return [...students.values()].map(s => ({
+    ...s, count: s.items.filter(i => i.on).length, outside: s.items.every(i => i.added),
+  })).sort(bySid);
+}
+
 // '20103', '20103 이름', '이름' 중 하나로 학생을 찾는다. 명단에 없는 학번은 이름을 함께 적으면 넣을 수 있다.
 export function findStudent(text, roster = {}, grade = "") {
   const value = String(text || "").trim().replace(/\s+/g, " ");
