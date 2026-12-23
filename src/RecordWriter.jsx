@@ -9,7 +9,7 @@ import recordWritingCss from "./recordWriting.css?inline";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
 const ReadOnlyContext = createContext(false);
-import { Maximize2, Minimize2, Compass, UserRoundCheck, ChevronDown, Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, ExternalLink, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
+import { Maximize2, Minimize2, Compass, UserRoundCheck, ChevronDown, Upload, CalendarCheck, MessageSquareText, AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardPaste, CloudOff, Copy, Download, Eye, EyeOff, FileSpreadsheet, FileText, HelpCircle, LayoutGrid, ListChecks, Loader2, Pencil, Sparkles, PanelRightClose, PanelRightOpen, Paperclip, Plus, Printer, RotateCcw, Rows3, Save, Search, Table2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, watchStorage, uploadClassroomAttachment } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { booksForAssignment } from "./lessonStamps.js";
@@ -871,7 +871,6 @@ function ExamplesPane({ subject, picked, onPick }) {
   </div>;
 }
 
-const AI_URL_MAX = 6000; // 주소가 너무 길면 일부 브라우저·사이트에서 잘려서, 그보다 길면 빈 창만 열고 붙여넣기로 안내
 // 학생 소감문(2학년부 자료에서 불러옴): 활동 이름에 '진로'가 있으면 진로활동, 아니면 자율·자치활동 칸으로 안내해요.
 const reflArea = activity => (/진로|따라\s*체험|직업|학과|전공|대학\s*탐방|멘토/.test(activity || "") ? "career" : "autonomy");
 // 활동 이름으로 짐작한 영역을 반에서 바꿔 둘 수 있어요(반 생기부 자료 '__cfg' 칸에 저장, 반 학생 모두에게 적용).
@@ -985,17 +984,14 @@ function AiHelper({ rec, sid, studentName, targets, targetKey, setTarget, budget
     refine && current.trim() && "지금 쓴 글",
   ].filter(Boolean);
   const prompt = buildAiPrompt({ area: aiContext.area || target?.label || "", subject: aiContext.subject || "", activity: aiContext.subject ? target?.label : "", budget, notes: [...notes, ...reflNotes], existing: refine ? current : "", studentName, standards: useStd ? stdList.map(standardLine) : [], example: useEx && exPick ? exPick.t : "", frame: useFrame, hope: useHope ? hope : "", multi, fill, activities: refls.filter(item => reflOn(item.key)).map(item => item.name) });
-  const copy = async () => { try { await navigator.clipboard.writeText(prompt); showToast?.("요청문을 복사했어요. 쓰시는 AI 대화창에 붙여넣어 주세요.", "success"); setStep("answer"); } catch { showToast?.("복사하지 못했어요. 아래 글을 직접 복사해 주세요.", "error"); } };
-  // 바로 열기: 팝업 차단을 피하려고 창부터 열고, 요청문은 주소(?q=)에 담고 클립보드에도 복사해 둡니다.
-  const openAi = async site => {
-    const base = site === "claude" ? "https://claude.ai/new" : "https://chatgpt.com/";
-    const q = encodeURIComponent(prompt);
-    const url = q.length <= AI_URL_MAX ? `${base}?q=${q}` : base;
-    window.open(url, "_blank", "noopener");
-    let copied = false;
-    try { await navigator.clipboard.writeText(prompt); copied = true; } catch { /* 복사 권한이 없어도 창은 열림 */ }
-    const name = site === "claude" ? "Claude" : "ChatGPT";
-    showToast?.(url === base ? `${name}를 열었어요. 요청문이 길어서 자동으로 못 넣었어요. 붙여넣기(Ctrl+V) 해 주세요.` : `${name}를 열었어요. 요청문이 안 들어가 있으면 붙여넣기(Ctrl+V) 해 주세요.${copied ? "" : " (복사는 못 했어요)"}`, "success");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      showToast?.("복사하지 못했어요. 요청문 미리 보기에서 직접 복사해 주세요.", "error");
+      return;
+    }
+    showToast?.("요청문을 클립보드에 복사했어요.", "success");
     setStep("answer");
   };
   const sentences = splitSentences(current);
@@ -1005,7 +1001,7 @@ function AiHelper({ rec, sid, studentName, targets, targetKey, setTarget, budget
     <div className="krw-ai-head"><label className="krw-ai-target">쓸 칸<select value={targetKey} onChange={event => setTarget(event.target.value)}>{targets.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label><span className="krw-ai-budget" title="이 칸에 쓸 수 있는 바이트">{budget.toLocaleString()}<small>byte</small></span></div>
     <div className="krw-ai-steps" role="tablist">{[["prompt", "1", "요청문", "요청문 만들기"], ["answer", "2", "답 점검", "AI 답 붙여넣어 점검"], ["trim", "3", "줄이기", "문장 빼서 바이트 맞추기"], ...(aiContext.subject ? [["examples", "4", "예시", "공식 기재 예시"]] : [])].map(([key, no, label, tip]) => <button key={key} type="button" data-kdn-bare role="tab" title={tip} aria-selected={step === key} onClick={() => setStep(key)}><i>{no}</i>{label}</button>)}</div>
     {step === "prompt" && <div className="krw-ai-body">
-      <p className="krw-ai-lead">누가기록·기재요령·남은 바이트를 담은 요청문이에요. <b>학생 이름은 빠져요.</b></p>
+      <p className="krw-ai-lead">복사할 자료를 고르고 미리 보기에서 내용을 확인하세요. <b>이름을 빼도 학생을 알아볼 수 있어요.</b></p>
       {budget < 400 && <p className="krw-ai-warn">같은 칸의 다른 활동 글이 자리를 거의 다 써서 이 활동에 남은 자리가 <b>{budget.toLocaleString()}바이트</b>뿐이에요. 다른 활동 글을 줄이거나 '쓸 칸'을 확인해 주세요.</p>}
       <div className={`krw-ai-sum${notes.length + reflNotes.length ? "" : " is-empty"}`}>
         <div className="hd"><ListChecks size={16} /><b>① 요청문에 넣을 것</b><span>{notes.length + reflNotes.length ? "이 자료로 요청문을 만들어요" : "아직 누가기록·소감문을 고르지 않았어요"}</span></div>
@@ -1014,7 +1010,7 @@ function AiHelper({ rec, sid, studentName, targets, targetKey, setTarget, budget
       </div>
       {pickOpen && createPortal(<div className="krw krw-modal" role="dialog" aria-modal="true" aria-label="요청문에 넣을 것 고르기" onClick={event => { if (event.target === event.currentTarget) setPickOpen(false); }}><div className="krw-modal-box krw-pick">
         <header><b><ListChecks size={17} /> 요청문에 넣을 것</b><button type="button" data-kdn-bare onClick={() => setPickOpen(false)} aria-label="닫기"><X size={16} /></button></header>
-        <p>'{target?.label}' 칸 요청문에 함께 보낼 자료를 골라요. 학생 이름은 들어가지 않아요.</p>
+        <p>'{target?.label}' 칸 요청문에 넣을 자료를 골라요. 소감문과 누가기록에 개인정보가 남아 있을 수 있어요.</p>
         <div className="krw-pick-body">
           <section><h4>누가기록 <small>선생님 관찰 기록</small></h4>{filledCats.length ? filledCats.map(c => <label key={c.key} className="opt"><input type="checkbox" checked={isPicked(c)} onChange={() => togglePick(c.key)} /><span><b>{c.label}</b><em>{clip(rec.textOf(sid, c.key), 90)}</em></span></label>) : <p className="none">이 학생 누가기록이 아직 없어요.</p>}</section>
           {refls.length > 0 && <section><h4>학생 소감문 <small>학생이 쓴 글 · 사실 확인용</small><label className="auto"><input type="checkbox" checked={reflAuto} onChange={event => { setReflAuto(event.target.checked); setReflPick(null); }} /> 학생마다 소감문 모두 자동으로 넣기</label></h4>{refls.map(item => <label key={item.key} className="opt"><input type="checkbox" checked={reflOn(item.key)} onChange={() => toggleRefl(item.key)} /><span><b>{item.name}{item.date ? ` · ${item.date}` : ""}</b><em>{clip(item.response, 90)}</em>
@@ -1028,18 +1024,16 @@ function AiHelper({ rec, sid, studentName, targets, targetKey, setTarget, budget
           <section><h4>학생 진로희망</h4>{hope ? <label className="opt"><input type="checkbox" checked={useHope} onChange={event => setUseHope(event.target.checked)} /><span><b>{hope}</b><em>관찰 기록에 있는 내용만 진로와 이어 쓰도록 알려요</em></span></label> : <p className="none">{aiContext.subject ? "교과 화면에는 진로희망이 없어요." : "학생 화면 위 '진로희망' 칸에 적으면 요청문에 넣을 수 있어요."}</p>}</section>
           <section><h4>분량 <small>칸 한도 {budget.toLocaleString()}바이트 기준</small></h4><div className="krw-fill" role="radiogroup">{Object.entries(AI_FILL).map(([key, f]) => <button key={key} type="button" data-kdn-bare role="radio" aria-checked={fill === key} className={fill === key ? "on" : ""} onClick={() => setFill(key)}><b>{f.label}{key === AI_FILL_DEFAULT ? " (기본)" : ""}</b><small>{(() => { const r = aiContext.subject && useFrame ? subjectFillRange(budget, key) : aiFillRange(budget, key); return `약 ${r.loB.toLocaleString()}-${r.hiB.toLocaleString()}바이트 · ${r.lo}-${r.hi}자`; })()}</small></button>)}</div></section>
           <section><h4>여러 활동 쓰는 법</h4><label className="opt"><input type="checkbox" checked={multi} onChange={event => setMultiPick(event.target.checked)} /><span><b>활동마다 줄 바꿔 따로 쓰기</b><em>관련 없는 활동을 '~에서는', '~에서도'로 억지로 이어 한 문단으로 만들지 않게 해요</em></span></label></section>
-          <section><h4>지금 칸에 쓴 글</h4><label className="opt"><input type="checkbox" checked={refine} onChange={event => setRefine(event.target.checked)} /><span><b>함께 보내 다듬어 달라고 하기</b><em>{current.trim() ? clip(current, 90) : "아직 비어 있어요"}</em></span></label></section>
+          <section><h4>지금 칸에 쓴 글</h4><label className="opt"><input type="checkbox" checked={refine} onChange={event => setRefine(event.target.checked)} /><span><b>지금 쓴 글을 요청문에 포함하기</b><em>{current.trim() ? clip(current, 90) : "아직 비어 있어요"}</em></span></label></section>
         </div>
         <div className="ft"><span>{incSummary.length ? incSummary.join(" · ") : "기재요령과 바이트만 들어가요"}</span><button type="button" data-kdn-bare className="krw-btn pri" onClick={() => setPickOpen(false)}>다 골랐어요</button></div>
       </div></div>, document.body)}
       <details className="krw-ai-preview"><summary>요청문 미리 보기 <small>{prompt.length.toLocaleString()}자</small></summary><pre className="krw-ai-prompt">{prompt}</pre></details>
       <div className="krw-ai-go">
         <button type="button" data-kdn-bare className="krw-btn pri copy" onClick={copy}><Copy size={14} /> 요청문 복사</button>
-        <button type="button" data-kdn-bare className="krw-btn ai-claude" onClick={() => openAi("claude")} title="요청문을 담아 Claude 새 창 열기"><ExternalLink size={14} /> Claude</button>
-        <button type="button" data-kdn-bare className="krw-btn ai-gpt" onClick={() => openAi("chatgpt")} title="요청문을 담아 ChatGPT 새 창 열기"><ExternalLink size={14} /> ChatGPT</button>
         {aiContext.next && <button type="button" data-kdn-bare className="krw-btn next" onClick={aiContext.next} title="다음 학생으로 넘어가 요청문을 바로 만들어요(Alt+↓)">다음 학생 <ChevronRight size={14} /></button>}
       </div>
-      <p className="krw-ai-tip">학교 방침에 맞는 AI를 써 주세요. 받은 답은 <button type="button" data-kdn-bare className="krw-linkbtn" onClick={() => setStep("answer")}>2 답 점검</button>에 붙여넣어 확인해요.</p>
+      <p className="krw-ai-tip">학생·교직원의 개인정보와 업무자료를 외부 AI에 입력하지 마세요. 작성한 글은 <button type="button" data-kdn-bare className="krw-linkbtn" onClick={() => setStep("answer")}>2 답 점검</button>에 붙여넣어 확인해요.</p>
     </div>}
     {step === "answer" && <div className="krw-ai-body">
       <p className="krw-ai-lead">AI 답을 붙여넣으면 바이트와 기재요령을 바로 점검해요. <b>관찰하지 않은 내용</b>이 없는지 꼭 읽어 보세요.{aiContext.next && <button type="button" data-kdn-bare className="krw-linkbtn nextlink" onClick={aiContext.next}>다음 학생 요청문으로 →</button>}</p>
@@ -3283,7 +3277,7 @@ td.is-chg{background:#fff4dc!important;color:#a15c00!important;font-weight:700}
 .krw-pick-body .none{margin:0;font-size:13px;color:var(--kdn-muted,#8a8f99)}
 .krw-refl{display:grid;gap:10px}
 .krw-pick h4 .auto{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12px;font-weight:700;color:#c2410c}.krw-pick h4 .auto input{width:14px;height:14px;accent-color:#ea580c}
-.krw-ai-go .krw-btn.next{margin-left:auto;border-color:#fdba74;color:#c2410c}.krw-ai-lead .nextlink{margin-left:8px;font-weight:800;color:#c2410c}
+.krw-ai-go .krw-btn.next{border-color:#fdba74;color:#c2410c}.krw-ai-lead .nextlink{margin-left:8px;font-weight:800;color:#c2410c}
 .krw-refl-seg{display:flex;gap:2px;padding:3px;border-radius:11px;background:var(--kdn-surface-2,#f3f2ef)}.krw-refl-seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:#3d4048;cursor:pointer}.krw-refl-seg button em{font-style:normal;font-size:11px;color:var(--kdn-muted,#8a8f99)}.krw-refl-seg button[aria-selected="true"]{background:#17181d;color:#fff}.krw-refl-seg button[aria-selected="true"] em{color:#ffb089}
 button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-tag:disabled{cursor:default}.krw-refl-bar{display:flex;gap:6px}.krw-refl-bar select{min-height:34px;padding:0 8px;border-radius:10px;border:1px solid var(--kdn-line,#dcd9d2);background:var(--kdn-surface,#fff);font:inherit;font-size:12.5px;font-weight:700;color:inherit}.krw-refl-bar .krw-btn{flex:1;min-height:34px;justify-content:center;font-size:12.5px}
 .krw-refl article{display:grid;gap:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--kdn-line,#e7e5e0)}.krw-refl header{display:flex;align-items:center;gap:6px}.krw-refl header b{font-size:13.5px}.krw-refl header small{font-size:12px;color:var(--kdn-muted,#8a8f99)}
@@ -3300,11 +3294,8 @@ button.krw-refl-tag{border:0;font-family:inherit;cursor:pointer}button.krw-refl-
 .krw-ai-body textarea{min-height:180px;padding:10px 12px;border-radius:12px;border:1px solid var(--kdn-line,#dcd9d2);background:var(--kdn-surface,#fff);font:inherit;font-size:13.5px;line-height:1.7;resize:vertical;color:inherit}
 .krw-ai-meter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;font-weight:700}
 .krw-ai-acts{display:flex;flex-wrap:wrap;gap:6px}
-.krw-ai-go{position:sticky;bottom:-12px;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 -12px;padding:8px 12px 12px;background:linear-gradient(to bottom,transparent,var(--kdn-surface,#fff) 30%)}.krw-ai-go .krw-btn{justify-content:center;min-width:0}.krw-ai-go .copy{grid-column:1/-1}
-.krw-ai-go .ai-claude{border-color:#d9a58a;color:#9a4a26;background:#fdf4ee}.krw-ai-go .ai-claude:hover{background:#fae6da}
-.krw-ai-go .ai-gpt{border-color:#9fc7b6;color:#1f6b4f;background:#effaf5}.krw-ai-go .ai-gpt:hover{background:#dff3ea}
+.krw-ai-go{position:sticky;bottom:-12px;z-index:2;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 -12px;padding:8px 12px 12px;background:linear-gradient(to bottom,transparent,var(--kdn-surface,#fff) 30%)}.krw-ai-go .krw-btn{justify-content:center;min-width:0}
 .krw-ai-tip{margin:0;font-size:11.5px;line-height:1.55;color:var(--kdn-muted,#8a8f99)}
-[data-kd-ui="dark"] .krw-ai-go .ai-claude{background:rgba(217,119,87,.12);border-color:rgba(217,119,87,.4);color:#f0b79c}[data-kd-ui="dark"] .krw-ai-go .ai-gpt{background:rgba(16,163,127,.12);border-color:rgba(16,163,127,.4);color:#8fdcc3}
 .krw-trim{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:320px;overflow:auto}
 .krw-trim li{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;border-radius:10px;background:var(--kdn-surface-2,#f6f5f3);font-size:13px;line-height:1.55}
 .krw-trim li label{flex:1;display:flex;gap:6px;cursor:pointer}.krw-trim li em{font-style:normal;font-size:11.5px;color:var(--kdn-muted,#8a8f99);font-variant-numeric:tabular-nums;white-space:nowrap}
