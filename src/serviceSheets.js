@@ -1,5 +1,5 @@
 // 학교 양식 파일에서 잰 글꼴, 자간, 줄 간격, 칸 크기다. 양식에 적혀 있던 사례와 메모는 옮기지 않는다.
-import { box, buildSheet, line, para, paras, type } from "./formSheet.js";
+import { box, buildSheet, line, measure, para, paras, type } from "./formSheet.js";
 
 const gray="E5E5E5", frame="7F7F7F";
 const frameLines={thin:[1,5,frame],wide:[1,7,frame],double:[8,7,frame]};
@@ -10,15 +10,16 @@ const head=(width,text,opts)=>box(width,paras(text,b10,{line:130}),{fill:gray,..
 // 원본보다 긴 값은 글자를 지우지 않고 한 단계만 줄여 칸 안에 둔다.
 const fit=(font,text,length,size)=>text.length>length ? {...font,size} : font;
 
-export function planSheet(form) {
-  const pad=[510,510,141,141], tight=[141,141,141,141];
+export function planSheets(form) {
+  const pad=[510,510,141,141], tight=[141,141,141,141], roomy=[141,141,450,450];
+  const name=()=>line(2131,[head(10941,"프로젝트명"),box(37331,paras(form.projectName,m10))]);
   const rows=[
     line(1282,[
-      box(33362,[para(form.title,title,{line:130}),para(form.subtitle,type("malgun",1200,{bold:true}))],{rowSpan:2,fill:gray}),
+      box(33362,[para(form.title,title,{line:170}),para(form.subtitle,type("malgun",1200,{bold:true}))],{rowSpan:2,fill:gray}),
       box(2466,paras("결\n재",b10),{rowSpan:2,fill:gray}),
       box(6208,para("담당교사",b10),{fill:gray}),box(6236,para("부장",b10),{fill:gray})]),
     line(3175,[box(6208,para("",b10),{fill:gray}),box(6236,para("",b10),{fill:gray})],{x:35828}),
-    line(2131,[head(10941,"프로젝트명"),box(37331,paras(form.projectName,m10))]),
+    name(),
   ];
   const half=form.people.length/2;
   const left=[3146,5669,5669,4223], right=[3090,5641,5641,4252];
@@ -28,23 +29,47 @@ export function planSheet(form) {
   rows.push(line(2131,[head(10941,"인적사항",{rowSpan:half+1}),...pair([...labels,...labels],(w,v,opts)=>head(w,v,{pad:tight,...opts}))]));
   for(let i=0;i<half;i++) rows.push(line(2131,pair([...form.people[i],...form.people[i+half]],
     (w,v,opts)=>box(w,para(v,fit(m10,v,5,900)),{pad:tight,...opts})),{x:10941}));
-  rows.push(line(2131,[head(10941,"활동 기간 및 시간"),box(37331,para(form.period,type("malgun",1000,{gap:4}),{align:"left",left:800,right:800}))]));
+  rows.push(line(2131,[head(10941,"활동 기간 및 시간"),box(37331,para(form.period,type("malgun",1000,{gap:4})))]));
   const goals=form.goals.flatMap(([name,value])=>value.split("\n").map((v,i)=>
     para(i ? v : [["○ "+name+" : ",b10],[v,m10]],m10,{align:"left"})));
-  rows.push(line(6261,[head(10941,"활동 동기 및\n활동 목표"),box(37331,goals.length?goals:para("",m10,{align:"left"}))]));
+  rows.push(line(6261,[head(10941,"활동 동기 및\n활동 목표"),box(37331,goals.length?goals:para("",m10,{align:"left"}),{pad:[510,510,400,400]})]));
   const widths=[2636,8305,8276,15704,6661,6690];
-  rows.push(line(2970,["차시","활동일시(월/일)","봉사활동 영역","봉사활동 내용","봉사주관기관","봉사장소"].map((name,i)=>
-    box(widths[i],para(name,i===4?{...b10,gap:-8}:b10),{fill:gray,pad:i?tight:[0,0,141,141]})),{group:"head",repeat:true}));
-  for(const values of form.sessions) rows.push(line(2801,values.map((v,i)=>{
-    const [font,opts]=[[m10],[type("malgun",1100),{align:"left",left:1600,right:200,line:100}],
-      [type("malgun",1100,{gap:-4}),{align:"left",left:734,right:200,line:100}]][i] || [fit(m11,v,34,1000)];
-    return box(widths[i],paras(v,font,opts),{fill:i?null:gray,pad:tight});
-  })));
-  rows.push(line(8132,[box(48272,[
+  const titles=()=>line(2970,["차시","활동일시(월/일)","봉사활동 영역","봉사활동 내용","봉사주관기관","봉사장소"].map((name,i)=>
+    box(widths[i],para(name,i===4?{...b10,gap:-8}:b10),{fill:gray,pad:i?tight:[0,0,141,141]})),{group:"head",repeat:true});
+  // 회차 줄은 모두 가운데로 맞춘다. 한 쪽을 조금 넘으면 줄의 위아래 여백을 고르게 줄인다.
+  const session=snug=>(values,at,all)=>line(2801,values.map((v,i)=>box(widths[i],
+    paras(v,[m10,type("malgun",1100),type("malgun",1100,{gap:-4})][i] || fit(m11,v,34,1000),i===1 || i===2?{line:130}:{}),
+    {fill:i?null:gray,pad:roomy})),{snug,...(at===all.length-1 && {group:"sign"})});
+  const sign=line(10400,[box(48272,[
     ...form.sign.map(v=>para(v,b10,{line:v.startsWith("위와")?160:180})),
-    para(" "+form.principal,b10,{align:"left"})])],{flex:true,group:"sign"}));
-  return buildSheet({title:form.title,mark:form.mark,margins:[5669,5669,4252,4252,2835,2835],
-    markFont:b10,lines:frameLines,outer:wide,rows,pad});
+    para(" "+form.principal,b10,{align:"left"})],{pad:[510,510,800,600]})],{flex:true,group:"sign"});
+  const build=list=>buildSheet({title:form.title,mark:form.mark,margins:[5669,5669,4252,4252,2835,2835],
+    markFont:b10,lines:frameLines,outer:wide,rows:list,pad,
+    // 컴퓨터마다 글꼴 너비가 조금씩 달라 한 줄이 늘어도 쪽이 넘어가지 않게 비워 둔다.
+    reserve:2400});
+  const over=list=>measure(build(list)).split;
+  const whole=[...rows,titles(),...form.sessions.map(session(true)),sign];
+  if(!over(whole))return [build(whole)];
+
+  // 한 쪽에 다 들어가지 않으면 회차 사이에서 나눈다. 다음 쪽에도 프로젝트명과 표 머리줄을 넣고,
+  // 서명란만 혼자 넘어가지 않도록 마지막 회차를 함께 둔다.
+  const pages=[], next=()=>[name(),titles()];
+  let page=[...rows,titles()], count=0;
+  const turn=start=>{pages.push(page);page=start;count=0;};
+  for(const row of form.sessions.map(session(false))) {
+    if(over([...page,row])) {
+      if(count)turn(next());
+      else if(!pages.length){page.pop();turn(next());}
+    }
+    page.push(row);
+    count++;
+  }
+  if(over([...page,sign]) && count>1) {
+    const last=page.pop();
+    turn([...next(),last]);
+  }
+  page.push(sign);
+  return [...pages,page].map(build);
 }
 
 const sky="E7F4F6", teal="74C3CC";
@@ -127,7 +152,7 @@ export function certificateSheets(form) {
 }
 
 export function serviceSheets(form,photos) {
-  if(form.kind==="plan")return [planSheet(form)];
+  if(form.kind==="plan")return planSheets(form);
   if(form.kind==="report")return [reportSheet(form,photos)];
   return certificateSheets(form);
 }

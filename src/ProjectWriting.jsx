@@ -25,6 +25,13 @@ export function FieldTag({name, children, htmlFor}) {
   return <Tag className="vp-tag" htmlFor={htmlFor}><Icon size={16} aria-hidden="true"/>{children}</Tag>;
 }
 
+// 학교 양식 한 쪽에 들어가는 분량. 넘어도 저장과 제출은 된다.
+const SHORT=100;
+function Length({value="",limit}) {
+  const n=value.trim().length, long=n>limit;
+  return <small data-long={long || undefined} title={"최대 3,000자"}>{n.toLocaleString("ko-KR")}자{limit && " · "+(long ? "줄이면 읽기 쉽습니다" : "권장 "+limit+"자")}</small>;
+}
+
 // 참고 문장은 화면에서만 보여 주고 프로젝트나 출력 문서에 넣지 않는다.
 const guides = {
   service: {
@@ -68,6 +75,7 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
   return <section hidden={hidden} className={"vp-card vpw "+project.type}>
     <div className="vp-head">
       <h3><NotebookPen size={18}/>{serviceReport ? "실천 결과 및 느낀 점" : report ? "활동 결과" : "계획서 개요"}</h3>
+      {!readOnly && !report && <span className="vpw-staff">한 칸에 한두 문장이면 충분합니다.</span>}
       {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
         toggle={()=>setExpanded(!open)}>{open ? "예시 접기" : "작성 예시"}</ExampleButton>}
     </div>
@@ -78,7 +86,7 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
           const reflectionHelp = serviceReport && key==="reflection" && !readOnly;
           return <div key={key} className="vpw-field">
             <div className="vpw-label"><FieldTag name={key} htmlFor={input}>{label}</FieldTag>
-              {(report || guided) && !readOnly && <small>{(project[key]||"").length.toLocaleString("ko-KR")} / 3,000</small>}</div>
+              {!readOnly && <Length value={project[key]} limit={report ? null : SHORT}/>}</div>
             <div className="vpw-entry">
               {reflectionHelp && <p id={input+"-help"}>참여 학생 {project.members.length}명 모두의 느낀 점을 이름과 함께 한 명씩 줄을 바꿔 작성하세요.</p>}
               <textarea id={input} rows={report?3:2} maxLength={3000} required readOnly={readOnly} data-vp-field={key}

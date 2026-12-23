@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, X } from "lucide-react";
 import { getUiMode, isNewUi } from "./uiMode.js";
 import { WORK_YEAR } from "./schoolYear.js";
 import { actionLabels, blankProject, canAct, creditLimit, projectIssues, statusLabels } from "./projectFlow.js";
@@ -8,7 +8,7 @@ import { projectMembers,memberRole } from "./projectMembers.js";
 import { projectTeacherView,teacherChoices } from "./projectTeacherView.js";
 import ProjectDesk, {DeskActions,projectStep} from "./ProjectDesk.jsx";
 import ProjectApplication from "./ProjectApplication.jsx";
-import { ProjectHistory, ProjectChecklist, ProjectProgress, focusTask, groupIssues } from "./ProjectReview.jsx";
+import { ProjectHistory, ProjectChecklist, ProjectProgress, focusTask, groupIssues, taskFor } from "./ProjectReview.jsx";
 import ProjectSettings from "./ProjectSettings.jsx";
 import ProjectResults, { ProjectOutcome } from "./ProjectResults.jsx";
 import ProjectNeis from "./ProjectNeis.jsx";
@@ -119,6 +119,7 @@ function SideActions({p,op,data,dirty,busy,run,open}) {
 
 function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,panelId,stage,goStage}){
   const [reason,setReason]=useState(""),[note,setNote]=useState("");
+  const [tried,setTried]=useState(false);
   const able=op=>canAct(p,op,data.actor);
   const plan=step==="plan", apply=step==="apply";
   const submit=apply?"apply":plan?"submitPlan":"submitReport";
@@ -133,7 +134,7 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
     run(op,{note:label||""});
   };
   const refuse=op=><button key={op} type="button" data-kdn-bare className="vp-btn danger" disabled={busy||dirty} onClick={()=>setReason(op)}>{actionLabels[op]}</button>;
-  const check=!pristine && (editable || reviewing) && errors.length>0;
+  const check=(!pristine || tried) && (editable || reviewing) && errors.length>0;
   const pending=!editable && !reviewing && inReview(p);
   const review=useRef(null);
   const canReturn=editable && !apply;
@@ -149,6 +150,13 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
       el.scrollIntoView({block:wide?"nearest":"center"});
     });
   };
+  // 단추를 잠가 두면 이유를 알 수 없다. 고칠 항목이 있으면 누를 때 그 목록을 보여 준다.
+  const attempt=op=>{
+    if(!errors.length)return send(op);
+    setTried(true);
+    reveal();
+  };
+  const first=tried && check && taskFor(groups[0],p,step);
   const goApply=async(selector='[data-vp-guide="members"]')=>{
     if(dirty && canReturn){
       await run(plan?"savePlan":"saveReport",{},undefined,selector);
@@ -169,24 +177,27 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
     {reason?<div className="vp-stack"><label className="vp-field"><span>{actionLabels[reason]} 사유</span><textarea autoFocus rows={2} maxLength={600} value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/></label>
       <div className="vp-actions"><button className="vp-btn" data-kdn-bare disabled={busy} onClick={()=>{setNote("");setReason("");}}>취소</button>
         <button className="vp-btn danger" data-kdn-bare disabled={!note.trim()||busy} onClick={()=>send(reason,note)}>{actionLabels[reason]} 확인</button></div></div>:
+    <>
+    {first && <p className="vp-blocked" role="alert"><CircleAlert size={16} aria-hidden="true"/>
+      <span><b>{first.title}</b> {first.desc}{groups.length>1 && " 외 "+(groups.length-1)+"건"}</span></p>}
     <div className="vp-actions">
       {check && <button type="button" data-kdn-bare className="vp-toggle vp-summary" onClick={reveal} aria-controls={panelId}>
         {reviewing?"검토":"제출"} 전 확인 {groups.length}건{wide?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</button>}
-      {pristine && <span className="vp-note">{data.viewOnly?"전체 관리에서 프로젝트를 신청할 수 있습니다.":data.prepare?"프로젝트명과 담당교사를 입력하세요.":"프로젝트명 · 참여 학생 필수"}</span>}
+      {pristine && !tried && <span className="vp-note">{data.viewOnly?"전체 관리에서 프로젝트를 신청할 수 있습니다.":data.prepare?"프로젝트명과 담당교사를 입력하세요.":"프로젝트명 · 참여 학생 필수"}</span>}
       {apply && able("withdraw") && refuse("withdraw")}
       {(plan || reviewing) && able("returnPlan") && refuse("returnPlan")}
       {reviewing && !plan && refuse("returnReport")}
-      {reviewing && <button type="button" data-kdn-bare className="vp-btn primary" disabled={busy||!!errors.length} onClick={()=>send(reviewOp)}><Check size={16}/>{reviewText}</button>}
+      {reviewing && <button type="button" data-kdn-bare className="vp-btn primary" disabled={busy} onClick={()=>attempt(reviewOp)}><Check size={16}/>{reviewText}</button>}
       {writing && prevStage[stage] && <button type="button" className="vp-btn" data-kdn-bare disabled={busy}
         onClick={()=>goStage(prevStage[stage])}><ArrowLeft size={16}/>이전</button>}
       {!apply && editable && <button type="button" className="vp-btn" data-kdn-bare disabled={busy||!dirty} onClick={()=>send(plan?"savePlan":"saveReport")}><Save size={16}/>임시 저장</button>}
       {writing && nextStage[stage] && <button type="button" className="vp-btn primary" data-kdn-bare disabled={busy}
         onClick={()=>goStage(nextStage[stage][0])}>다음: {nextStage[stage][1]}<ArrowRight size={16}/></button>}
-      {editable && !(writing && nextStage[stage]) && (!apply || dirty || !p.id) && <button className="vp-btn primary" data-kdn-bare disabled={busy||!!errors.length} onClick={()=>send(submit)}>
+      {editable && !(writing && nextStage[stage]) && (!apply || dirty || !p.id) && <button className="vp-btn primary" data-kdn-bare disabled={busy} onClick={()=>attempt(submit)}>
         {apply?(data.prepare&&!p.members.length?"신청 초안 저장":p.id&&p.status!=="draft"?"신청 수정":"신청 등록"):actionLabels[submit]}<ArrowRight size={16}/></button>}
       {apply && p.id && !dirty && <button data-kdn-bare className="vp-btn primary" onClick={()=>open(p,"plan")}>계획서로 <ChevronRight size={15}/></button>}
       {plan && p.id && nextStep(p)==="actual" && <button data-kdn-bare className="vp-btn primary" onClick={()=>open(p,"actual")}>보고서로 <ChevronRight size={15}/></button>}
-    </div>}
+    </div></>}
       {step==="actual" && p.status==="approved" && <button data-kdn-bare className="vp-btn primary" onClick={()=>open(p,"results")}>결과 확인 <ChevronRight size={15}/></button>}
     </div>
   </>;
@@ -471,7 +482,7 @@ export default function ProjectWorkspace({onDirty,switcher,mode=WORK_YEAR<2027?"
               <ProjectForms stage={currentStage} onReport={()=>goStep("actual","report")}
                 autoFilled={p!==draft} data={data} project={p} field={step} onChange={change} readOnly={!writable} photoState={{awaiting,photoError,refreshPhotos,onBusy:setConverting}} showSettings={instructor.reviewer?showSettings:null}/>}
             </fieldset>
-            {side ? <SideActions p={p} op={side} {...{data,dirty,busy,run,open}}/> : <Actions p={p} step={step} data={data} checks={source} dirty={dirty} busy={busy||awaiting} run={run} open={open}
+            {side ? <SideActions p={p} op={side} {...{data,dirty,busy,run,open}}/> : <Actions key={(p.id||"new")+step} p={p} step={step} data={data} checks={source} dirty={dirty} busy={busy||awaiting} run={run} open={open}
               {...{wide,folded,setFolded,panelId}} stage={guidedPlan || step==="actual"?currentStage:null} goStage={goStage}/>}
           </>:<div className="vp-card vp-empty"><FileText size={28}/><h3>{p.id?"계획 승인 후 보고서를 입력할 수 있습니다.":"먼저 신청 정보를 등록하세요."}</h3>
             <button className="vp-btn primary" data-kdn-bare onClick={()=>open(selected,p.id?"plan":"apply")}>{p.id?"계획서 확인":"신청하기"}<ChevronRight size={15}/></button></div>}

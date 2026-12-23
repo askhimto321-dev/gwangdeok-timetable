@@ -226,3 +226,10 @@
 .vp .vpf .vpf-report .vp-formats {flex-wrap:wrap}
 .vp .vpf .vpf-report .vp-btn {font-size:14px;padding:6px 10px;min-height:34px}
 .vp .vpf .vpf-report .vp-note[role="alert"] {color:var(--vp-bad)}
+
+/* 회차 순서 오류와 눈으로 확인할 회차 */
+.vp .vpf .vpf-order { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin-bottom:12px; padding:10px 12px; border:1px solid var(--vp-bad); border-radius:8px; }
+.vp .vpf .vpf-order p { display:flex; align-items:center; gap:7px; color:var(--vp-bad); font-size:14px; }
+.vp .vpf .vpf-order svg { flex:none; }
+.vp .vpf .vpf-notices { display:grid; gap:6px; margin:12px 0 0; padding:0; list-style:none; font-size:14px; color:var(--vp-warn); }
+.vp .vpf .vpf-notices li { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }

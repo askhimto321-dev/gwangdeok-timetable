@@ -76,9 +76,10 @@ const eventName = ev => compact(ev.label) || compact(ev.title);
 const closed = ev => /^(holiday|closed|off)$/i.test(compact(ev.kind)) ||
   /휴교|휴업|공휴일|휴무일|대체휴일|재량휴일|노동절|근로자의날|개교기념일|연휴|설날|추석|성탄절|크리스마스|신정|어린이날|현충일|광복절|개천절|한글날|삼일절|제헌절|부처님오신날|석가탄신일/.test(compact(ev.kind)+" "+eventName(ev));
 // 학사일정에 시각까지 표시된 전 교직원 필수 행사는 별도 등록 없이 검사한다.
+const isMeeting = event => /교직원회의|전체교원회의|전학공|전문적학습공동체|대토론회/.test(eventName(event));
 function timedMeeting(event) {
   const name = eventName(event);
-  if (!/교직원회의|전체교원회의|전학공|전문적학습공동체|대토론회/.test(name)) return null;
+  if (!isMeeting(event)) return null;
   const found = name.match(/(\d{1,2}:\d{2})[~∼～–-](\d{1,2}:\d{2})/);
   const pair = [event.startTime || found?.[1],event.endTime || found?.[2]].map(t=>String(t||"").padStart(5,"0"));
   return validRange(pair) ? pair : null;
@@ -185,4 +186,48 @@ export function validateSlots(project,field,context={}) {
     }
   });
   return issues;
+}
+
+// "ㅇㅇ", "...", "가가"처럼 칸만 채운 글. 뜻이 있는지는 판단하지 않고 분명한 경우만 고른다.
+export function isFiller(value) {
+  const s = compact(value);
+  return !!s && (!/[가-힣a-z0-9\u4e00-\u9fff]/i.test(s) || /^(.)\1+$/u.test(s));
+}
+
+const monthDay = date => Number(date.slice(5,7))+"월 "+Number(date.slice(8))+"일";
+// 회차 번호는 날짜 순서와 같아야 한다. 뒤 회차가 앞 회차보다 이른 날이면 그 회차를 알려 준다.
+export function orderIssues(rows) {
+  const issues = [];
+  let latest = -1;
+  list(rows).forEach((slot,index)=>{
+    if (!iso(slot?.date)) return;
+    if (latest>=0 && slot.date<rows[latest].date) issues.push({index,code:"order",
+      message:(latest+1)+"회차("+monthDay(rows[latest].date)+")보다 날짜가 빠릅니다. 날짜순으로 정렬하세요."});
+    else latest = index;
+  });
+  return issues;
+}
+
+export function contentIssues(rows) {
+  return list(rows).flatMap((row,index)=>{
+    const issues = [], fields = [["place","장소","를"],["content","활동 내용","을"]];
+    const empty = fields.filter(([key])=>!nonblank(row?.[key]));
+    if (empty.length) issues.push({index,code:"blank",message:empty.map(f=>f[1]).join("와 ")+empty.at(-1)[2]+" 입력하세요."});
+    for (const [key,label,josa] of fields)
+      if (isFiller(row?.[key])) issues.push({index,code:"filler",message:label+josa+" 구체적으로 적으세요."});
+    return issues;
+  });
+}
+
+// 제출을 막지는 않지만 눈으로 확인해야 하는 회차. 시각이 없는 행사는 겹치는지 자동으로 알 수 없다.
+export function slotNotices(rows,events=[]) {
+  return list(rows).flatMap((slot,index)=>{
+    const notices = [];
+    if (slotMinutes(slot) && (slot.start<"07:00" || slot.end>"22:00"))
+      notices.push({index,message:slot.start+"~"+slot.end+" · 오전과 오후를 확인하세요."});
+    if (iso(slot?.date)) for (const event of list(events))
+      if (onDate(event,slot.date) && isMeeting(event) && !timedMeeting(event))
+        notices.push({index,message:(event.label || event.title)+" 있는 날 · 활동 시간과 겹치는지 확인하세요."});
+    return notices;
+  });
 }

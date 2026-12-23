@@ -1,6 +1,6 @@
 // 업무 단계와 학교 양식의 연결. 탭 하나가 어느 양식의 어느 칸을 채우는지 여기에서만 정한다.
 import { creditLimit, savedCredit } from "./projectFlow.js";
-import { validateSlots } from "./projectRules.js";
+import { contentIssues, isFiller, orderIssues, validateSlots } from "./projectRules.js";
 
 export const forms = {
   service:{
@@ -66,8 +66,8 @@ export function stageDone(p,{key,part},data) {
   const planned=["planned","reportReturned",...rest].includes(p.status), reported=rest.includes(p.status);
   if(key==="apply")return p.status!=="draft";
   if(key==="results")return p.status==="approved";
-  if(key==="plan")return planned || (part==="overview" ? [p.purpose,p.method,p.expected].every(v=>v?.trim()) :
-    part==="schedule" ? p.plan?.length>0 && !validateSlots(p,"plan",data).length : false);
+  if(key==="plan")return planned || (part==="overview" ? [p.purpose,p.method,p.expected].every(v=>v?.trim() && !isFiller(v)) :
+    part==="schedule" ? p.plan?.length>0 && !!p.planArea && ![validateSlots(p,"plan",data),orderIssues(p.plan),contentIssues(p.plan)].flat().length : false);
   if(part==="hours")return p.members.length>0 && p.members.every(m=>savedCredit(p,m.sid)!==null);
   if(part==="records")return p.members.length>0 && p.members.every(m=>p.records?.[m.sid]?.trim());
   if(part==="attendance")return reported || planned && p.actual?.length>0 && !validateSlots(p,"actual",data).length;

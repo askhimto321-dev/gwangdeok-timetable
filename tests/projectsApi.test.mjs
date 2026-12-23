@@ -221,7 +221,7 @@ test("담당교사 신청부터 검토·확정까지 저장하고 학생에게�
   const start=await attempt("apply",data,user);
   let p=start.projects[0];
   const slot={date:"2027-03-29",start:"16:30",end:"17:30",place:"도서관",content:"표지 정리",absent:[]};
-  const plan={purpose:"사례 조사",method:"함께 기록",expected:"홍보",plan:[slot,{...slot,date:"2027-03-30"}]};
+  const plan={planArea:"이웃돕기활동",purpose:"사례 조사",method:"함께 기록",expected:"홍보",plan:[slot,{...slot,date:"2027-03-30"}]};
   const advance=async (op,session,patch={},note="")=>{
     const r=await attempt(op,{...p,...patch},session,note);
     assert.equal(r.ok,true,r.error);
@@ -233,7 +233,7 @@ test("담당교사 신청부터 검토·확정까지 저장하고 학생에게�
   assert.equal((await attempt("acceptPlan",p,user)).ok,false);
   await advance("acceptPlan",department);
   const actual=[slot,{...slot,date:"2027-03-30",absent:["10101"]}];
-  await advance("submitReport",user,{result:"공유",reflection:"배운 점",actual,observations:{"10101":"비공개 평가"}});
+  await advance("submitReport",user,{reportArea:"이웃돕기활동",result:"공유",reflection:"배운 점",actual,observations:{"10101":"비공개 평가"}});
   assert.equal((await f.call({},student)).projects[0].volunteerMinutes,0);
   assert.equal((await attempt("review",p,other)).ok,false);
   await advance("review",department,{},"평가 검토");
@@ -284,7 +284,7 @@ const preparation = {workYear:2026,prepareYear:2027};
 const early = "2026-12-19T12:00:00Z";
 const newYear = "2027-02-28T15:00:00Z";
 const draftProject = {year:2027,title:"새 학년도 연구",type:"research",teacherId:"t",members:[]};
-const draftPlan = {purpose:"관찰",method:"측정",expected:"질문 도출",plan:[
+const draftPlan = {planArea:"이웃돕기활동",purpose:"관찰",method:"측정",expected:"질문 도출",plan:[
   {date:"2027-04-06",start:"16:30",end:"17:30",place:"도서관",content:"자료 정리"},
 ]};
 test("준비 화면은 명시적인 2027 요청과 현재 로그인한 같은 아이디의 관리자 권한을 모두 요구한다",async()=>{

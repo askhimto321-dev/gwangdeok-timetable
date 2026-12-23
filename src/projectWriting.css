@@ -16,12 +16,12 @@
 .vp .vpw>.vp-head{margin-bottom:16px}
 .vp .vpw .vpw-layout{display:grid;gap:24px;align-items:start}
 .vp .vpw .vpw-layout[data-examples=true]{grid-template-columns:minmax(0,1fr) minmax(320px,35%)}
-.vp .vpw .vpf-description{display:grid;gap:24px}
+.vp .vpw .vpf-description{display:grid;gap:18px}
 .vp .vpw .vpw-field{display:grid;gap:10px}
 .vp .vpw .vpw-label{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .vp .vpw .vpw-label small{font-size:14px;color:var(--vp-muted)}
 .vp .vpw .vpw-field textarea{
- margin:0;min-height:104px;max-height:340px;field-sizing:content;scrollbar-width:thin;
+ margin:0;min-height:80px;max-height:340px;field-sizing:content;scrollbar-width:thin;
  padding:12px 14px;border-radius:9px;line-height:1.65;font-weight:500;font-size:16px;overflow-wrap:anywhere
 }
 .vp .vpw .vpw-field textarea:read-only{min-height:0;border-color:transparent;resize:none;background:var(--vp-bg)}
@@ -102,3 +102,5 @@
   }
 }
 .vp .vpw .vpw-entry>p[id$="-help"] {margin:0 0 8px}
+
+.vp .vpw .vpw-label small[data-long] { color:var(--vp-warn); font-weight:600; }

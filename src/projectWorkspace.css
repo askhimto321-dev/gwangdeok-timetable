@@ -140,6 +140,8 @@ html:root[data-kd-theme="light-new"] body .kdn-app .krw[data-record-tab="volunte
 .vp .vp-commit .danger{color:var(--vp-bad);background:transparent;margin-right:auto;border-color:transparent}
 .vp .vp-commit .danger:has(+.danger){margin-right:0}
 .vp .vp-commit .vp-summary,.vp .vp-commit .vp-note{margin-right:auto}
+.vp .vp-commit .vp-blocked{display:flex;align-items:center;gap:7px;flex:1 1 100%;color:var(--vp-bad);font-size:14px;line-height:1.5}
+.vp .vp-commit .vp-blocked svg{flex:none}
 .vp .vp-commit .vp-summary{color:var(--vp-warn);background:var(--vp-amber);padding:7px 10px}
 .vp .vp-commit .vp-summary:hover{text-decoration:underline;text-underline-offset:3px}
 .vp .vp-checklist{container:vp-review / inline-size;text-align:left}
