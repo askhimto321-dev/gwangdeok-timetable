@@ -48,6 +48,17 @@ export function freshPlan(subject, credit = 4, teachers = "", mode = "mix") {
   return { subject, credit: c, teachers, mode, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중" };
 }
 
+// 차시 표가 12줄이라 한 과목은 12시수까지 담는다.
+export const MAX_HOURS = 12;
+export const sumHours = split => ADD_METHODS.reduce((n, [key]) => n + (Number(split?.[key]) || 0), 0);
+// 시수 하나를 바꾼다. 학점 × 3은 최소 시수라 넘겨도 된다. 정서를 바꾸면 나머지를 최소 시수에 맞추되, 이미 넘긴 계획은 다른 칸을 그대로 둔다.
+export function changeSplit(credit, mode, split, key, value) {
+  const total = hoursOf(credit), others = sumHours({ ...split, [key]: 0 });
+  const v = Math.max(0, Math.min(key === "emo" ? EMO_MAX : MAX_HOURS, value)), kept = { ...split, [key]: Math.min(v, Math.max(0, MAX_HOURS - others)) };
+  if (key !== "emo" || (sumHours(split) > total && sumHours(kept) >= total)) return kept;
+  return v >= total ? { emo: v, task: 0, online: 0 } : splitFor(credit, mode, v);
+}
+
 export function hoursOf(credit) { return (CREDIT_TABLE[Number(credit)] || CREDIT_TABLE[4])[0]; }
 
 // 시수 나누기 기본값: 정서 = 상한, 남은 시수를 보충과제 · 온라인으로 반씩(보충과제 쪽이 하나 더)
@@ -116,9 +127,10 @@ export function planHoursError(plan) {
   const counts = ADD_METHODS.map(([key]) => Number(split[key] ?? 0));
   if (counts.some(n => !Number.isInteger(n) || n < 0)) return "운영 방법별 시수를 0 이상의 정수로 입력해 주세요";
   const sum = counts.reduce((a, b) => a + b, 0);
-  if (sum !== total) return `시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3)가 되어야 해요`;
+  if (sum < total) return `시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3) 이상이어야 해요`;
+  if (sum > MAX_HOURS) return `시수 합계가 ${sum}시수예요. 양식에는 ${MAX_HOURS}시수까지 담을 수 있어요`;
   if (counts[0] > EMO_MAX) return `정서적 지원 프로그램은 ${EMO_MAX}시수까지 적을 수 있어요`;
-  if (plan.rows && (plan.rows.length !== total || ADD_METHODS.some(([key], i) =>
+  if (plan.rows && (plan.rows.length !== sum || ADD_METHODS.some(([key], i) =>
     plan.rows.filter(r => r.method === key).length !== counts[i]))) {
     return "운영 방법별 시수와 실제 차시가 다릅니다. 시수를 다시 나눠 주세요";
   }
