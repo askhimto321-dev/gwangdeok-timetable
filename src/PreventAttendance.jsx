@@ -26,6 +26,7 @@ import { confirmList, failByStudent, markFail, marksOf, verdict } from "./addFai
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
 import { attendanceBook, partOf, spanLabel } from "./preventBook.js";
+import { BOOK_CSS, printFrame } from "./bookPrint.js";
 import { parseSubjectStatusSheets, parseAttendanceRows, parseProgramRows, offDaysFrom, schoolDays, registrationDate, subjectStatus, forecastLabel, sessionHours, sameSubject, absenceEffect, attendanceMark, isoOf, dateOf, PREVENT_METHODS, EMO_METHODS, parseTeacherSheets, attendHours, spreadDays, guidanceText, progGenCap, PROG_GEN_RATE, pickSessionDates } from "./preventAttendance.js";
 
 import { preventionSemester as semesterNow } from "./rolloverSafety.js";
@@ -53,6 +54,7 @@ async function readSheets(file) {
   return wb.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" }) }));
 }
 
+const NO_DRAFT = {}, failDrafts = { all: {} };
 export default function PreventAttendance({ route, onView, grade = "2", siteDb = {}, accounts = {}, roster = {}, academics = {}, academicCalendar = {}, weeklyOf = null, actor = null, showToast = () => {} }) {
   const year = schoolYearOf(); const [sem, setSem] = useState(semesterNow());
   const key = keyOf(year, sem, grade);
@@ -102,6 +104,18 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   }, [key, retryLoad]);
   useEffect(() => { if (activeKey.current !== key || !data || !step) return; try { localStorage.setItem(`kd_kpa_nav:${key}`, JSON.stringify({ step, focus, ui })); } catch { /* 저장소를 못 쓰면 기억하지 않아요 */ } }, [key, data, step, focus, ui]);
   useEffect(() => { if (pendingY.current == null) return; const y = pendingY.current; pendingY.current = null; requestAnimationFrame(() => window.scrollTo?.({ top: y, behavior: "smooth" })); });
+  // 미도달 확정에서 고르고 아직 '확정'을 누르지 않은 선택. 다른 단계나 탭에 다녀와도 남는다.
+  const draftId = `${key}|${actor?.id || ""}`;
+  const [drafts, setDrafts] = useState(failDrafts.all);
+  const failDraft = drafts[draftId] || NO_DRAFT;
+  const setFailDraft = fn => setDrafts(all => (failDrafts.all = { ...all, [draftId]: fn(all[draftId] || NO_DRAFT) }));
+  const hasDraft = Object.keys(failDraft).length > 0;
+  useEffect(() => {
+    if (!hasDraft) return undefined;
+    const leave = e => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", leave);
+    return () => window.removeEventListener("beforeunload", leave);
+  }, [hasDraft]);
   const save = async (fn, msg) => {
     if (activeKey.current !== key) return false;
     let conflict = null;
@@ -300,7 +314,8 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {cur === "book" && sids.length > 0 && <BookStep {...common} recognitionOf={recognitionOf} sessionsFor={sessionsFor} foldSettings={bookMode} />}
     {cur === "plan" && <AddLearningPlan initialSubject={ui.planSubject} initialRecognition={ui.planRecognition} initialFail={ui.planFail} registered={sids.map(sid => ({ sid, label: label(sid), name: nameOf(sid) }))}
       recognitionOf={recognitionOf} linkRate={linkRate} targetsOf={targetsOf} confirmOf={confirmOf} rosterNames={rosterNames}
-      onConfirm={(subject, student, on) => save(v => markFail(v, subject, student, on, sameSubject))}
+      draft={failDraft} setDraft={setFailDraft}
+      onConfirm={entries => save(v => entries.reduce((data, e) => markFail(data, e.subject, e, e.on, sameSubject), v))}
       onTeacher={(subject, sid, name) => save(v => setTeacherOf(v, subject, sid, name))}
       onEditTeachers={() => nav({ step: "book", ui: { book: "teachers" } }, { top: true })}
       onShowBook={subject => nav({ step: "book", ui: { book: "subject", bsub: subject } }, { top: true })} year={year} sem={sem} grade={grade} subjects={subjects} by={by} showToast={showToast}
@@ -2091,15 +2106,6 @@ function reportRowsFor({ data, sid, info, subjects, linkRate }) {
   return (info[sid]?.list || []).map(({ row, st }) => { const key = keyOfSubj(row.subject); const max = Number(data.maxHours?.[key]) || creditOf(row) * 3; const prog = progFor(data.programs?.[sid], row.subject, max); const ss = subjSessions(data.sessions, key);
     const cap = Math.floor((max * linkRate) / 100); const got = sessionHours(ss, sid).total; return { key, row, st, max, cap, goal: cap, prog, got, room: Math.max(minOne(st, got), cap - prog - got), saved: ss.filter(x => x.attend?.[sid]) }; });
 }
-// 인쇄: 새 탭을 열지 않고 보이지 않는 틀에 그려서 인쇄 창만 띄워요(탭이 하나 더 남던 문제)
-function printFrame() {
-  const old = document.getElementById("kpa-print-frame"); if (old) old.remove();
-  const f = document.createElement("iframe"); f.id = "kpa-print-frame"; f.setAttribute("aria-hidden", "true"); f.title = "인쇄";
-  Object.assign(f.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0", opacity: "0" });
-  document.body.appendChild(f);
-  const w = f.contentWindow; w.document.open();
-  return w;
-}
 // 과목별 총괄표 모음(별도 파일): 과목마다 한 장(원본 양식: 순번·학번·이름·보충 과제·정서적지원·학습멘토링·기초학력 연계·총계)
 function summaryList({ data, subjects, sids, nameOf }) {
   return subjects.map(subject => {
@@ -2147,18 +2153,6 @@ async function downloadSummaryHwpx(list, books, { year, sem, part = "sum", label
   const el = document.createElement("a"); el.href = url; el.download = `${year}학년도 ${sem}학기 ${label ? `${label} ` : subjects.length === 1 ? `${subjects[0].subject} ` : `${subjects.length}과목 `}${part === "book" ? "예방지도 출석부" : "예방지도 참여시수 총괄표"}.hwpx`.replace(/[\\/:*?"<>|]/g, " ");
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-const BOOK_CSS = `
-  @page{size:A4 landscape;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:11.5px}h1{text-align:center;font-size:20px;margin:0 0 6px;letter-spacing:-.01em}.t{text-align:right;margin:0 0 10px;font-size:13.5px}
-  table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #333;padding:4px 3px;text-align:center}th{font-weight:700}
-  .info{width:100%;table-layout:fixed}.info th{background:#dcefe8;padding:6px 8px;font-size:13px;word-break:keep-all;line-height:1.3}.info td{padding:7px 8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}.info col.i-cr,.info col.i-kd{width:7%}.info col.i-wide{width:15%}
-  .pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
-  @media screen{body{background:#e5e7eb;padding:16px}.pg{background:#fff;max-width:1100px;margin:0 auto 20px;padding:22px 26px;box-shadow:0 2px 10px rgba(0,0,0,.12)}}
-  table.bk{table-layout:fixed}table.bk col.c-no{width:28px}table.bk col.c-sid{width:56px}table.bk col.c-nm{width:80px}table.bk col.c-lb{width:62px}table.bk col.c-tot{width:44px}table.bk col.c-ag{width:60px}
-  table.bk thead th{background:#dcefe8}table.bk thead th.lb{font-size:10.5px;font-weight:700;line-height:1.25}table.bk thead td{font-size:10px;word-break:keep-all;line-height:1.2}table.bk thead td.mt{font-size:9.5px}table.bk thead th,table.bk thead td{vertical-align:middle;text-align:center;color:#111}table.bk thead td.mt.ag{font-size:10.5px;font-weight:700;white-space:nowrap;letter-spacing:-.03em}table.bk thead td.pd{font-size:11px;font-weight:700}
-  table.bk tbody td{font-size:12px}table.bk tr.hi td{height:22px}table.bk tr.lo td{height:20px;border-top:1px dotted #999}table.bk tbody td.no{color:#555;vertical-align:middle}table.bk tbody td.ag{font-weight:700;background:#f6fbf9}
-  table.bk tr.hi td.nm{text-align:center;padding:3px 4px 0;vertical-align:middle;height:22px}table.bk tr.lo td.sg{height:20px;border-top:1px dotted #bbb}table.bk td.dy{font-size:10px;letter-spacing:-.02em;white-space:nowrap}table.bk td.lb{background:#fafafa}
-  .sumpg thead th{background:#fbe4dc}.sumpg td.nm{text-align:center}.sumpg tbody tr:nth-child(even) td{background:#fafafa}
-  .sign{display:flex;justify-content:space-between;margin:4px 2px 0;font-size:12.5px}h1.sum{margin:4px 0 22px}`;
 function printBooks(list, title) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const w = printFrame(); if (!w) return;

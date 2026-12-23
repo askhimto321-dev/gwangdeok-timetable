@@ -8,7 +8,7 @@ import { packSections } from "./addBookHwpx.js";
 const METHODS = [["task", "보충과제"], ["emo", "정서지원"], ["online", "온라인 콘텐츠"]];
 const FIRST = 4, SESSIONS = 12, HEAD = 4; // 첫 차시 열 · 원본 차시 수 · 머리글 줄 수
 export const PAGE_STUDENTS = 7, SUM_ROWS = 40; // 한 쪽에 들어가는 학생 수
-const MIN_STUDENTS = 6;
+const BLANK_STUDENTS = 6, SUM_ROW_MAX = 2150; // 명단이 없을 때 남기는 학생 칸 · 총괄표 한 줄의 가장 큰 높이
 
 // 양식 뒤에 붙은 작성 메모
 export const ATTEND_MEMO = [
@@ -33,6 +33,7 @@ function pageWidth(xml) {
   const page = xml.match(/<hp:pagePr [\s\S]*?<\/hp:pagePr>/)[0];
   return num(page, page.includes('"NARROWLY"') ? "height" : "width") - num(page, "left") - num(page, "right");
 }
+const setHeight = (cell, height) => cell.replace(/(<hp:cellSz [^>]*height=")\d+"/, `$1${height}"`);
 const setWidth = (cell, width) => cell.replace(/(<hp:cellSz width=")\d+"/, `$1${width}"`);
 // 한 줄로 쓰는 칸: 좌우 여백을 줄이고, 그래도 넘치면 한글이 글자를 좁혀 한 줄에 맞춘다.
 const oneLine = cell => cell.replace(/hasMargin="\d"/, 'hasMargin="1"').replace(/lineWrap="\w+"/, 'lineWrap="SQUEEZE"')
@@ -94,7 +95,8 @@ function bookSection(xml, plan, { teacher, from, students }) {
     return [place(setWidth(next, widths[to]), to, r)];
   });
   const rows = source.slice(0, HEAD).map((cells, r) => line(cells, r, (col, i) => i < 0 ? null : [i + 1, methods[i], "", ""][r]));
-  for (let k = 0; k < Math.max(MIN_STUDENTS, students.length); k++) {
+  // 확정한 학생 수만큼만 줄을 만든다. 명단이 없으면 손으로 쓸 칸을 남긴다.
+  for (let k = 0; k < (students.length || BLANK_STUDENTS); k++) {
     const s = students[k], first = HEAD + (k ? 2 : 0), r = rows.length;
     rows.push(line(source[first], r, col => ({ 0: from + k + 1, 1: s?.sid, 2: s?.name })[col] ?? ""));
     rows.push(line(source[first + 1], r + 1, () => ""));
@@ -115,7 +117,11 @@ function sumSection(xml, plan, students, from) {
   const widths = [3400, 4600, 5600, 11400, 8200, 10600];
   widths.push(pageWidth(xml) - widths.reduce((n, w) => n + w, 0));
   const head = source[0].map((cell, col) => setWidth(oneLine(cell), widths[col]));
-  const rows = [head, ...Array.from({ length: SUM_ROWS }, (_, k) => blank.map((cell, col) =>
+  // 학생 수만큼만 줄을 만들고, 한 쪽을 넘지 않는 만큼 줄을 키운다.
+  const count = students.length || SUM_ROWS, line = size(blank[0], "height");
+  const height = Math.max(line, Math.min(SUM_ROW_MAX, Math.floor(line * SUM_ROWS / count)));
+  const row = blank.map(cell => setHeight(cell, height));
+  const rows = [head, ...Array.from({ length: count }, (_, k) => row.map((cell, col) =>
     place(setWidth(col === 2 ? nameCell(cell, students[k]?.name) : col < 2 ? setCellText(cell, [from + k + 1, students[k]?.sid][col] ?? "") : cell, widths[col]), col, k + 1)))];
   return relayout(splice(out, at, rebuild(tbl, rows, widths)));
 }

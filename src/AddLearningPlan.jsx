@@ -15,6 +15,7 @@ import { Check, ChevronDown, Settings2, ListChecks, Download, Eye, FileDown, Fil
 import { readStorage, updateStorage } from "./storage.js";
 import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, programPeriod, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { ATTEND_MEMO, buildAddAttendHwpx } from "./addAttendHwpx.js";
+import { setDraft, waiting, withDraft } from "./addFail.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
 const keyOf = (year, sem, grade) => `kd_addplan_v1:${year}:${sem}:g${grade}`;
@@ -117,14 +118,26 @@ export default function AddLearningPlan(props) {
 }
 
 
-function PlanEditor({ initialSubject, initialRecognition, initialFail = "", registered = [], recognitionOf, confirmOf, onConfirm, onTeacher, rosterNames = {}, targetsOf = () => ({ targets: [], unsure: 0 }), onEditTeachers, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
+function PlanEditor({ initialSubject, initialRecognition, initialFail = "", registered = [], recognitionOf, confirmOf, draft, setDraft: changeDraft = () => {}, onConfirm, onTeacher, rosterNames = {}, targetsOf = () => ({ targets: [], unsure: 0 }), onEditTeachers, linkRate, onShowBook, year, sem, grade, subjects = [], creditOf = () => 4, teachersOf = () => [], allTeachersOf = () => [], by = "", showToast = () => {} }) {
   // 화면: "" 운영 일정 · "fail" 미도달 확정 · "credit" 학생별 인정 · "teachers" 학생별 담당 선생님
   const [view, setView] = useState(initialFail ? "fail" : initialRecognition ? "credit" : "");
   // 미도달 확정은 학생별로 과목을 고르거나 과목별로 학생을 고른다.
   const [failBy, setFailBy] = useState("student");
-  // 여러 과목을 빠르게 이어 눌러도 누른 순서대로 하나씩 저장한다.
-  const confirmQueue = useRef(Promise.resolve());
-  const confirmFail = (...args) => (confirmQueue.current = confirmQueue.current.then(() => onConfirm(...args)).catch(() => false));
+  // 고르기는 화면에만 두고, '확정'을 눌러야 저장한다. 저장하지 못하면 고른 것은 그대로 남는다.
+  const [confirming, setConfirming] = useState(false);
+  const pickFail = (entry, saved) => changeDraft(d => setDraft(d, entry, saved));
+  const confirmFail = async entries => {
+    if (confirming || !entries.length) return false;
+    setConfirming(true);
+    const ok = await Promise.resolve(onConfirm(entries)).catch(() => false);
+    setConfirming(false);
+    if (!ok) return false;
+    changeDraft(d => entries.reduce((rest, e) => setDraft(rest, e, e.on), d));
+    const people = new Set(entries.map(e => e.sid)).size, picked = entries.filter(e => e.on);
+    const what = list => (list.length === 1 ? list[0].subject : `${list.length}과목`);
+    showToast(people > 1 ? `${people}명의 미도달 과목을 확정했습니다.` : picked.length ? `${entries[0].label} · ${what(picked)} 미도달을 확정했습니다.` : `${entries[0].label} · ${what(entries)} 확정을 해제했습니다.`, "success");
+    return true;
+  };
   const [batch, setBatch] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const teacherRef = useRef(null);
@@ -262,26 +275,35 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   };
   // 추가학습 출석부·총괄표: 시수는 계획서, 명단과 담당교사는 출석 자료에서 가져온다.
   const attendOf = s => ({ ...planOf(s), subject: s, year, sem, grade, ...targetsOf(s) });
-  const downloadAttend = async (part, picked, forAll) => {
+  const downloadAttend = async (part, picked, forAll, pdf) => {
     setBusy(true);
     try {
       const list = picked.map(attendOf);
       const label = part === "sum" ? "추가학습 참여시수 총괄표" : "추가학습 출석부";
+      if (pdf) { const { printAttend } = await import("./addPrint.js"); printAttend(list, part, `${year}학년도 ${sem}학기 ${forAll ? `${grade}학년 ` : `${picked[0]} `}${label}`); return; }
       const bytes = await buildAddAttendHwpx(await fetchTemplate("addbook"), list, part);
       saveFile(bytes, `${year}학년도 ${sem}학기 ${forAll ? `${grade}학년 ` : `${picked[0]} `}${label}${forAll ? `(${list.length}과목)` : ""}.hwpx`);
-      const people = list.reduce((n, p) => n + p.targets.length, 0);
       const unsure = (forAll ? subjects.map(s => targetsOf(s).unsure) : [list[0].unsure]).reduce((a, b) => a + b, 0);
       const noTeacher = part === "book" && list.some(p => p.targets.some(t => !t.teacher));
-      showToast([people ? `${label}를 받았습니다.` : `확정한 미도달 학생이 없어 명단이 빈 ${label}를 받았습니다.`,
+      showToast([`${label}를 받았습니다.`,
         unsure && `나이스 판정을 확인해야 하는 학생 ${unsure}명은 빠졌습니다. '미도달 확정'에서 확인하세요.`,
-        noTeacher && "담당교사가 없는 출석부는 이름을 적어 주세요."].filter(Boolean).join(" "), unsure || noTeacher || !people ? "info" : "success");
-    } catch (e) { showToast(e.message || "한글 파일을 만들지 못했습니다.", "error"); } finally { setBusy(false); }
+        noTeacher && "담당교사가 없는 출석부는 이름을 적어 주세요."].filter(Boolean).join(" "), unsure || noTeacher ? "info" : "success");
+    } catch (e) { showToast(e.message || `${pdf ? "인쇄 화면을" : "한글 파일을"} 만들지 못했습니다.`, "error"); } finally { setBusy(false); }
   };
   const downloadAttendBlank = async () => {
     try { saveFile(new Uint8Array(await fetchTemplate("addbook")), `${year}학년도 ${sem}학기 추가학습 출석부 및 총괄표 양식.hwpx`); showToast("출석부·총괄표 빈 양식을 받았습니다.", "success"); }
     catch (e) { showToast(e.message || "양식을 받지 못했습니다.", "error"); }
   };
-  const downloadPlans = (picked, forAll) => (forAll ? downloadAll() : download(picked[0]));
+  const downloadPlans = async (picked, forAll, pdf) => {
+    if (!pdf) return forAll ? downloadAll() : download(picked[0]);
+    setBusy(true);
+    try {
+      const [{ renderToStaticMarkup }, { printPlans }] = await Promise.all([import("react-dom/server"), import("./addPrint.js")]);
+      const list = picked.map(s => ({ ...planOf(s), subject: s, year, sem, grade })), open = list.filter(p => checkPlan(p).length).length;
+      printPlans(renderToStaticMarkup(<>{list.map(p => <PlanPages key={p.subject} plan={p} />)}</>), `${year}학년도 ${sem}학기 ${forAll ? `${grade}학년` : picked[0]} 추가학습 운영 계획`);
+      if (open) showToast(forAll ? `${open}과목은 빈 곳이 있습니다.` : "계획서에 빈 곳이 있습니다.", "info");
+    } catch (e) { showToast(e.message || "인쇄 화면을 만들지 못했습니다.", "error"); } finally { setBusy(false); }
+  };
   const [preview, setPreview] = useState(false);
   // 초기화: 이 과목(또는 이 학년·학기 전체)의 저장된 계획을 지우고 학점대로 다시 시작해요
   const resetPlans = async which => {
@@ -307,6 +329,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
 
   // 명단 계산은 출결 자료가 바뀔 때만 한다. 계획서를 적는 동안에는 다시 하지 않는다.
   const failLists = useMemo(() => new Map([...new Set([...subjects, subject])].filter(Boolean).map(s => [s, confirmOf?.(s) || []])), [confirmOf, subjects, subject]);
+  const failNow = useMemo(() => withDraft(failLists, draft), [failLists, draft]);
   if (loadError) return <section className="kpa-card kap"><div role="alert">계획을 불러오지 못했습니다. <button type="button" className="kap-b" onClick={retry}>다시 불러오기</button></div></section>;
   if (all == null) return <section className="kpa-card kap"><LoadState title="추가학습 계획"/></section>;
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
@@ -314,7 +337,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const canReview = compact && typeof recognitionOf === "function" && subjects.includes(subject);
   const canConfirm = typeof confirmOf === "function" && !!subject;
   const shown = (view === "fail" ? canConfirm : canReview) ? view : "", reviewing = !!shown;
-  const failOf = s => failLists.get(s) || [], failList = failOf(subject);
+  const failOf = s => failLists.get(s) || [];
   // 과목 하나가 아니라 전체 과목을 함께 보는 화면
   const failStudents = shown === "fail" && failBy === "student" && subjects.length > 0, whole = shown === "teachers" || failStudents;
   const failTotal = new Set([...failLists.values()].flatMap(list => list.filter(s => s.on).map(s => s.sid))).size;
@@ -352,10 +375,10 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const blankButton = <button type="button" data-kdn-bare className="kap-b" onClick={downloadBlank}><FileDown size={15} /> 빈 양식 받기</button>;
   const combinedButton = <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>;
   const downloadButton = <button type="button" data-kdn-bare className="kap-dl" onClick={() => download()} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>;
-  const downloads = <PlanDownloads subject={subject} subjects={subjects} targetsOf={targetsOf} busy={busy} memoCount={MEMO_GUIDE.length + ATTEND_MEMO.length}
+  const downloads = <PlanDownloads whole={whole} waitingOf={s => waiting(new Map([[s, failNow.get(s) || []]]))} onConfirm={confirmFail} subject={subject} subjects={subjects} targetsOf={targetsOf} busy={busy} memoCount={MEMO_GUIDE.length + ATTEND_MEMO.length}
     hoursText={s => { const c = Number(planOf(s).credit) || 4; return `${c}학점 · ${hoursOf(c)}시수`; }}
     onPlan={downloadPlans} onAttend={downloadAttend} onBlank={part => (part === "book" ? downloadAttendBlank() : downloadBlank())}
-    onStudents={s => { selectSubject(s); setFailBy("subject"); setView("fail"); }} onMemo={() => { setView(""); setMemoOpen(true); }} />;
+    onStudents={s => { if (s) selectSubject(s); setFailBy(s ? "subject" : "student"); setView("fail"); }} onMemo={() => { setView(""); setMemoOpen(true); }} />;
   const viewTabs = canConfirm && <span className="kap-seg kap-views" role="group" aria-label="보기">
     {[["", "운영 일정"], ["fail", "미도달 확정"], ...(canReview ? [["credit", "학생별 인정"], ["teachers", "학생별 담당 선생님"]] : [])].map(([k, name]) =>
       <button key={k} type="button" data-kdn-bare aria-pressed={shown === k} onClick={() => setView(k)}>{name}{k === "fail" && <em>{failTotal}</em>}</button>)}
@@ -363,8 +386,8 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const failModes = subjects.length > 0 && <span className="kap-seg kap-fail-by" role="group" aria-label="확정 방법">
     {[["student", "학생별"], ["subject", "과목별"]].map(([k, name]) => <button key={k} type="button" data-kdn-bare aria-pressed={failBy === k} onClick={() => setFailBy(k)}>{name}</button>)}
   </span>;
-  const failView = failStudents ? <FailByStudent lists={failLists} registered={registered} subjects={subjects} modes={failModes} initialQuery={initialFail} onMark={confirmFail} /> : shown === "fail" && <FailConfirm key={subject} subject={subject} list={failList} roster={rosterNames} grade={grade} teachers={names} modes={failModes} showToast={showToast}
-    onMark={(student, on) => confirmFail(subject, student, on)} onTeacher={(sid, name) => onTeacher(subject, sid, name)} />;
+  const failView = failStudents ? <FailByStudent lists={failNow} registered={registered} subjects={subjects} modes={failModes} initialQuery={initialFail} saving={confirming} onPick={pickFail} onConfirm={confirmFail} /> : shown === "fail" && <FailConfirm key={subject} subject={subject} list={failNow.get(subject) || []} roster={rosterNames} grade={grade} teachers={names} modes={failModes} showToast={showToast}
+    saving={confirming} onPick={pickFail} onConfirm={confirmFail} onTeacher={(sid, name) => onTeacher(subject, sid, name)} />;
   const saveStatus = <span className="kap-save" role="status" data-state={saved}>{saved === "saving" ? "저장 중" : saved === "dirty" ? "적는 중" : saved === "saved" && plan.updatedAt ? "저장됨" : saved === "error" ? "저장 실패 · 다시 저장하세요" : plan.updatedAt ? `${plan.updatedBy || ""} 저장` : ""}</span>;
   const saveButton = <button type="button" data-kdn-bare className={`kap-b kap-save-b${saved === "dirty" ? " is-dirty" : ""}`} onClick={saveNow} disabled={!subject || saved === "saving"}>{saved === "saving" ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {saved === "saving" ? "저장 중" : <>{compact && subject && <span className="kap-mobile-name">{subject} 계획서 </span>}저장</>}</button>;
   const previewButton = <button type="button" data-kdn-bare className="kap-b" onClick={() => setPreview(true)} disabled={!plan.subject}><Eye size={15} /> 미리보기</button>;
@@ -421,7 +444,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
           : <input className="kap-choose" value={subject} placeholder="과목명" onChange={e=>setSubject(e.target.value)} aria-label="과목명" />}
         {!whole && <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>}
         <span className="sp" />
-        {reviewing && saveStatus}
+        {reviewing && !whole && shown !== "fail" && saveStatus}
         <div className="kap-work-tools">
         {viewTabs}
         {!reviewing && <>

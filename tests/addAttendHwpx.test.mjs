@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { ATTEND_MEMO, attendancePages, buildAddAttendHwpx, sessionMethods } from "../src/addAttendHwpx.js";
+import { attendHtml } from "../src/addPrint.js";
 import { cellsOf, rowsOf, splitFor, tablesOf, unzip } from "../src/addPlanHwpx.js";
 
 const tpl = fs.readFileSync(new URL("../public/forms/addbook-template.hwpx", import.meta.url));
@@ -67,7 +68,7 @@ test("추가학습 출석부: 시수와 명단은 채우고 날짜·운영시수
   assert.match(text(secs[0]), /담당교사 : +교사A +\(인\)/);
   assert.deepEqual(readTable(secs[0], 0).grid[1], ["3", "시수", "4", "3", "2"]);
   const { grid } = readTable(secs[0], 1);
-  assert.equal(grid.length, 4 + 12);
+  assert.equal(grid.length, 4 + 4); // 학생 두 명 = 네 줄
   assert.deepEqual(grid[4].slice(0, 3), ["1", "20101", "학생1"]);
   assert.deepEqual(grid[6].slice(0, 3), ["2", "20102", "학생2"]);
   for (const row of [grid[2], grid[3], ...grid.slice(4)]) assert.ok(row.slice(4, -1).every(v => v === ""));
@@ -86,7 +87,7 @@ test("추가학습 출석부: 담당교사마다 나누고 8명부터 다음 쪽
   assert.equal(get("Contents/content.hpf").match(/<opf:itemref idref="section\d/g).length, 4);
 });
 
-test("추가학습 총괄표: 40줄 양식과 합계 수식을 유지하고 넘치면 다음 쪽으로 잇는다", async () => {
+test("추가학습 총괄표: 학생 수만큼 줄과 합계 수식을 만들고 40명이 넘으면 다음 쪽으로 잇는다", async () => {
   const { secs } = await sections([plan(4, people(41)), plan(2)], "sum");
   assert.equal(secs.length, 3);
   assert.match(text(secs[0]), /추가학습 참여시수 총괄표/);
@@ -94,13 +95,15 @@ test("추가학습 총괄표: 40줄 양식과 합계 수식을 유지하고 넘�
   assert.equal(first.grid.length, 41);
   assert.deepEqual([first.width, first.sized], [48190, 48190]);
   assert.deepEqual(first.grid[1], ["1", "20101", "학생1", "0", "0", "", "0"]);
-  assert.deepEqual(readTable(secs[1], 0).grid[1].slice(0, 3), ["41", "20141", "학생41"]);
+  assert.deepEqual(readTable(secs[1], 0).grid.slice(1).map(row => row.slice(0, 3)), [["41", "20141", "학생41"]]);
+  // 명단이 없으면 손으로 쓸 줄을 남긴다.
+  assert.equal(readTable(secs[2], 0).grid.length, 41);
   assert.deepEqual(readTable(secs[2], 0).grid[1].slice(0, 3), ["1", "", ""]);
   const all = secs.join(""), begins = [...all.matchAll(/<hp:fieldBegin id="(\d+)"/g)].map(m => m[1]);
-  assert.equal(begins.length, 120);
-  assert.equal(new Set(begins).size, 120);
+  assert.equal(begins.length, 81);
+  assert.equal(new Set(begins).size, 81);
   assert.deepEqual([...all.matchAll(/<hp:fieldEnd beginIDRef="(\d+)"/g)].map(m => m[1]), begins);
-  assert.equal(all.match(/=SUM\(D\?:F\?\)<\/hp:stringParam>/g).length, 120);
+  assert.equal(all.match(/=SUM\(D\?:F\?\)<\/hp:stringParam>/g).length, 81);
 });
 
 test("추가학습 출석부·총괄표: 긴 이름과 머리글도 한 줄이고 모든 칸이 가운데 정렬이다", async () => {
@@ -127,4 +130,18 @@ test("추가학습 출석부: 시수가 맞지 않는 계획서는 과목 이름
 
 test("양식 메모에는 제출받는 사람의 이름을 넣지 않는다", () => {
   assert.ok(ATTEND_MEMO.every(([where, memo]) => where && memo && !/[가-힣]{3}T/.test(memo)));
+});
+
+test("추가학습 인쇄: 확정한 학생이 있는 과목만 학생 수만큼 줄을 그린다", () => {
+  const plans = [plan(3, [...people(8), { sid: "20301", name: "<b>", teacher: "교사B" }]), plan(2, [], { subject: "경제" })];
+  const book = attendHtml(plans, "book"), sum = attendHtml(plans, "sum");
+  assert.equal(book.match(/<section/g).length, 3);
+  assert.equal(book.match(/<tr class="hi">/g).length, 9);
+  assert.equal(book.match(/<td class="mt">/g).length, 9 * 3);
+  assert.match(book, /2027학년도 1학기 \( 화학 &amp; 생활 \) 추가학습 출석부/);
+  assert.match(book, /&lt;b&gt;/);
+  assert.doesNotMatch(book, /경제/);
+  assert.equal(sum.match(/<section/g).length, 1);
+  assert.equal(sum.match(/<tbody>[\s\S]*<\/tbody>/)[0].match(/<tr>/g).length, 9);
+  assert.equal(attendHtml([plan(2)], "book"), "");
 });

@@ -9,7 +9,7 @@ html:root .kpa .kap .kap-files-toggle[aria-expanded=true] { border-color:var(--m
 html:root body .kpa .kpa-card.kap:has(.kap-dl-menu), html:root body .kpa .kpa-pane:has(.kap-dl-menu) { overflow:visible!important }
 html:root body .minimum-achievement:has(.kap-dl-menu) { overflow-x:clip!important; overflow-y:visible!important }
 .kap .kap-dl-menu {
-  width:min(440px,calc(100vw - 32px));
+  width:min(470px,calc(100vw - 32px));
   & .it { flex-wrap:nowrap }
   & .tx { flex:1 1 120px }
   & .it .bt { flex-wrap:nowrap; justify-content:flex-end }
@@ -21,11 +21,16 @@ html:root body .minimum-achievement:has(.kap-dl-menu) { overflow-x:clip!importan
 html .kpa .kap-main .kap-reco.kap-fail {
   & form { display:flex; gap:6px; min-width:0 }
   & form input { width:180px }
-  & form button.kap-b { margin:0; min-height:34px; white-space:nowrap; background:#006956!important; border-color:#006956!important }
+  & form button.kap-b { margin:0; min-height:34px; white-space:nowrap }
   & table { min-width:0 }
   & col.c-on { width:64px }
   & col.c-att { width:19% }
-  & tbody tr[data-on] > * { background:var(--mf-soft)!important }
+  & tbody tr[data-on]:not([data-wait]) > * { background:var(--mf-soft)!important }
+  & col.c-go { width:104px }
+  & .kap-reco-bar button.kap-fail-all { min-height:34px; margin-inline-start:auto; white-space:nowrap; background:#006956!important; border-color:#006956!important;
+    &:disabled { color:var(--mf-muted)!important; background:transparent!important; border-color:var(--kr-line)!important; opacity:1; cursor:default }
+  }
+  & form button.kap-b { color:var(--kr-text)!important; background:var(--mf-page)!important; border-color:var(--kr-edge)!important }
   & tbody th { font-weight:700 }
   & [data-status="직접 추가"] { color:var(--kr-text); background:var(--kr-tint) }
   & .kap-fail-ck { display:grid; place-items:center; min-height:38px; cursor:pointer }
@@ -41,18 +46,28 @@ html .kpa .kap-main .kap-reco.kap-fail {
   & .kap-fail-note { margin:0; font-size:14px; line-height:1.5; color:var(--mf-muted); word-break:keep-all }
 }
 
+/* 확정 버튼: 표의 칸과 내려받기 창에서 같은 모양으로 쓴다. */
+html .kpa .kap .kap-fail-go, html .kpa .kap-main .kap-reco.kap-fail table button.kap-fail-go {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:72px; min-height:34px; padding:4px 11px;
+  color:#fff!important; background:#006956!important; border:1px solid #006956!important; border-radius:7px; font:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer;
+  &:hover { background:#00594a!important }
+  &:active { transform:translateY(1px) }
+  &:disabled { opacity:.55; cursor:default }
+}
+.kap .kap-fail-done { display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:14px; font-weight:700; color:var(--mf-active); white-space:nowrap }
+.kap .kap-fail-none { color:var(--mf-muted) }
+
 html .kpa .kap-main .kap-reco .kap-reco-bar .kap-fail-by { display:inline-flex; margin-inline-start:0; & > button { width:auto; min-height:32px; padding:3px 11px; font-size:14px; white-space:nowrap } }
 html .kpa .kap-main .kap-reco.kap-fail-st {
   & col.c-who { width:150px }
-  & col.c-num { width:58px }
-  & .c-num b { font-size:16px; color:var(--mf-active) }
-  & .c-num b[data-none] { font-weight:500; color:var(--mf-muted) }
   & .kap-fail-subs { display:grid; grid-template-columns:repeat(auto-fill,minmax(186px,1fr)); gap:4px; padding:3px 5px }
   & .kap-fail-subs label {
     display:flex; align-items:center; gap:7px; min-width:0; min-height:34px; box-sizing:border-box; padding:4px 8px;
     border:1px solid var(--kr-line); border-radius:6px; cursor:pointer; text-align:left; line-height:1.25; font-size:14px;
     &:hover { border-color:var(--kr-edge) }
     &[data-on] { background:var(--mf-soft); border-color:var(--mf-active); font-weight:700 }
+    /* 고르고 아직 확정하지 않은 과목 */
+    &[data-wait] { background:var(--mf-page); border:1px dashed var(--mf-warn) }
     & input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--mf-active); cursor:inherit }
     & span { min-width:0; overflow-wrap:anywhere }
     & small { flex:none; margin-block:0; margin-inline-start:auto; padding:1px 6px; line-height:1.4; border-radius:5px; font-size:13px; font-weight:600; white-space:nowrap }
@@ -88,14 +103,16 @@ html .kpa .kap-main .kap-reco.kap-fail-st {
     & form input { flex:1; width:auto }
     & .c-att { display:none }
     & col.c-on { width:48px }
+    & col.c-go { width:80px }
+    & .kap-reco-bar .kap-fail-all { min-height:44px }
+    & table button.kap-fail-go { min-width:66px; min-height:44px; padding:4px 6px; white-space:normal }
     & .kap-fail-ck { min-height:44px }
     & td input[list] { min-height:44px }
   }
 }
 @media screen and (max-width:760px) {
   html .kpa .kap-main .kap-reco.kap-fail-st {
-    & col.c-who { width:82px }
-    & col.c-num { width:44px }
+    & col.c-who { width:76px }
     & .kap-fail-subs { grid-template-columns:minmax(0,1fr); padding:3px }
     & .kap-fail-subs :is(label,select) { min-height:44px }
   }

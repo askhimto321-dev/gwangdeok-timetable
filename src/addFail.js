@@ -37,13 +37,35 @@ export function markFail(data, subject, { sid, name = "", auto = false }, on, sa
   return { ...data, addFail: all };
 }
 
+// 확정 버튼을 누르기 전까지의 선택. { "과목|학번": { subject, sid, name, label, auto, on } }
+export const draftKey = (subject, sid) => `${subject}|${sid}`;
+export function setDraft(draft, entry, saved) {
+  const { [draftKey(entry.subject, entry.sid)]: _, ...rest } = draft;
+  return entry.on === saved ? rest : { ...rest, [draftKey(entry.subject, entry.sid)]: entry };
+}
+
+// 저장된 명단 위에 아직 확정하지 않은 선택을 얹는다. saved는 저장된 값, changed는 확정을 기다리는 선택이다.
+export function withDraft(lists, draft = {}) {
+  const entries = Object.values(draft);
+  return new Map([...lists].map(([subject, list]) => {
+    const known = new Set(list.map(s => s.sid));
+    return [subject, [
+      ...list.map(s => { const on = draft[draftKey(subject, s.sid)]?.on ?? s.on; return { ...s, on, saved: s.on, changed: on !== s.on }; }),
+      ...entries.filter(e => e.subject === subject && e.on && !known.has(e.sid))
+        .map(e => ({ ...e, status: "직접 추가", added: true, saved: false, changed: true })),
+    ].sort(bySid)];
+  }));
+}
+export const waiting = view => [...view].flatMap(([subject, list]) => list.filter(s => s.changed)
+  .map(({ sid, name, label, auto, on }) => ({ subject, sid, name, label, auto: !!auto, on })));
+
 // 과목별 명단([[과목, confirmList 결과]])을 학생마다 다시 모은다. registered: 자료 올리기에서 등록한 학생 [{ sid, label, name }].
 // outside: 나이스 과목 자료가 없어 과목을 직접 골라야 하는 학생
 export function failByStudent(lists = [], registered = []) {
   const students = new Map(registered.map(s => [s.sid, { ...s, items: [] }]));
-  lists.forEach(([subject, list]) => list.forEach(({ sid, label, name, status, on, auto, added }) => {
+  lists.forEach(([subject, list]) => list.forEach(({ sid, label, name, status, on, auto, added, saved = on, changed = false }) => {
     if (!students.has(sid)) students.set(sid, { sid, label, name, items: [] });
-    students.get(sid).items.push({ subject, status, on, auto, added: !!added });
+    students.get(sid).items.push({ subject, status, on, auto, added: !!added, saved, changed });
   }));
   return [...students.values()].map(s => ({
     ...s, count: s.items.filter(i => i.on).length, outside: s.items.every(i => i.added),

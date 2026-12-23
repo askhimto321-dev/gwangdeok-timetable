@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmList, failByStudent, findStudent, markFail, marksOf } from "../src/addFail.js";
+import { confirmList, failByStudent, findStudent, markFail, marksOf, setDraft, waiting, withDraft } from "../src/addFail.js";
 
 const same = (a, b) => a.replace(/\s/g, "") === b.replace(/\s/g, "");
 const rows = [{ sid: "20103", name: "학생가", status: "미도달", auto: true }, { sid: "20101", name: "학생나", status: "위험", auto: false }];
@@ -47,4 +47,22 @@ test("학생마다 과목을 모으고, 등록했지만 과목 자료가 없는 
   const list = failByStudent(lists, [{ sid: "20101", name: "학생나" }, { sid: "20105", name: "학생라" }]);
   assert.deepEqual(list.map(s => [s.sid, s.count, s.outside]), [["20101", 1, false], ["20103", 2, false], ["20105", 0, true], ["20230", 1, true]]);
   assert.deepEqual(list[0].items.map(i => [i.subject, i.on]), [["경제", true], ["법과 사회", false]]);
+});
+
+test("고르기만 하면 저장값은 그대로이고, 확정을 기다리는 선택만 모은다", () => {
+  const lists = new Map([["법과 사회", confirmList(rows, {})], ["경제", []]]);
+  const pick = (subject, sid, on, auto = false) => ({ subject, sid, name: "학생", label: "학생", auto, on });
+  let draft = setDraft({}, pick("법과 사회", "20101", true), false);
+  draft = setDraft(draft, pick("법과 사회", "20103", false, true), true);
+  draft = setDraft(draft, pick("경제", "20230", true), false);
+  const view = withDraft(lists, draft);
+  assert.deepEqual(view.get("법과 사회").map(s => [s.sid, s.saved, s.on, s.changed]), [["20101", false, true, true], ["20103", true, false, true]]);
+  assert.deepEqual(view.get("경제").map(s => [s.sid, s.status, s.saved]), [["20230", "직접 추가", false]]);
+  assert.deepEqual(waiting(view).map(e => [e.subject, e.sid, e.on]), [["법과 사회", "20101", true], ["법과 사회", "20103", false], ["경제", "20230", true]]);
+  // 확정하면 한 번에 저장되고 기다리는 선택이 없어진다.
+  const data = waiting(view).reduce((d, e) => markFail(d, e.subject, e, e.on, same), {});
+  assert.deepEqual(on(data), ["20101"]);
+  assert.deepEqual(waiting(withDraft(new Map([["법과 사회", confirmList(rows, marksOf(data, "법과 사회", same))]]), draft)), []);
+  // 다시 원래대로 돌리면 고른 것이 없는 상태다.
+  assert.deepEqual(setDraft(setDraft({}, pick("경제", "20101", true), false), pick("경제", "20101", false), false), {});
 });
