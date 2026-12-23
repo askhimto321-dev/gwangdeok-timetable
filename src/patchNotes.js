@@ -5,6 +5,15 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-23-o",
+    date: "2026-12-23",
+    area: "최소성취수준",
+    title: "추가학습 출석부 참여시간 칸 합치기",
+    items: [
+      { audience: "staff", text: "추가학습 출석부의 참여시간 칸을 예방지도 출석부처럼 위아래 한 칸으로 합쳤습니다. 한글 파일과 인쇄·PDF에 모두 적용됩니다." },
+    ],
+  },
+  {
     id: "2026-12-23-n",
     date: "2026-12-23",
     area: "최소성취수준",
