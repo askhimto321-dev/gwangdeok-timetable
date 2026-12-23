@@ -1,7 +1,7 @@
 // 추가학습 운영 계획·출석부·총괄표 인쇄(PDF 저장). 한글 파일과 같은 시수와 명단을 쓴다.
 import { defaultSplit, planHoursError } from "./addPlanHwpx.js";
 import { attendancePages, sessionMethods } from "./addAttendHwpx.js";
-import { printDates } from "./addDates.js";
+import { hoursIn, methodHours, printDates } from "./addDates.js";
 import { BOOK_CSS, printFrame } from "./bookPrint.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -19,14 +19,15 @@ function bookPage(plan, { teacher, from, students }) {
   <thead><tr><th rowspan="4">순<br>번</th><th rowspan="4">학번</th><th rowspan="4">이름<br>(서명)</th><th class="lb">차시</th>${methods.map((_, i) => `<th>${i + 1}</th>`).join("")}<th rowspan="4">총계</th></tr>
   <tr><th class="lb">운영방법</th>${methods.map(m => `<td class="mt">${esc(m)}</td>`).join("")}</tr>
   <tr><th class="lb">날짜</th>${printDates(plan, teacher).map(d => `<td class="dt">${d}</td>`).join("")}</tr>
-  <tr><th class="lb dg"><span>운영시수</span><span>참여시간</span></th>${cells(n)}</tr></thead>
-  <tbody>${students.map((s, k) => `<tr class="hi"><td rowspan="2">${from + k + 1}</td><td rowspan="2">${esc(s.sid)}</td><td class="nm">${esc(s.name)}</td><td rowspan="2" class="lb"></td>${cells(n)}<td rowspan="2"></td></tr><tr class="lo"><td class="sg"></td>${cells(n, '<td class="lo"></td>')}</tr>`).join("")}</tbody></table></section>`;
+  <tr><th class="lb dg"><span>운영시수</span><span>참여시간</span></th>${cells(n, "<td>1</td>")}</tr></thead>
+  <tbody>${students.map((s, k) => `<tr class="hi"><td rowspan="2">${from + k + 1}</td><td rowspan="2">${esc(s.sid)}</td><td class="nm">${esc(s.name)}</td><td rowspan="2" class="lb"></td>${methods.map((_, i) => `<td>${s.hours?.[i] ?? ""}</td>`).join("")}<td rowspan="2">${hoursIn(s.hours) ?? ""}</td></tr><tr class="lo"><td class="sg"></td>${cells(n, '<td class="lo"></td>')}</tr>`).join("")}</tbody></table></section>`;
 }
-// 시수는 대표 교사가 손으로 적도록 비워 둔다.
+// 날짜를 다 정한 운영방법의 참여시수만 적고 나머지는 비운다.
+const sumCells = (plan, s) => { const by = methodHours(plan, s.hours); return [by.emo, by.task, by.online, hoursIn(s.hours)].map(h => `<td>${h ?? ""}</td>`).join(""); };
 const sumPage = plan => `<section class="pg sumpg"><h1 class="sum">${heading(plan, "추가학습 참여시수 총괄표")}</h1>
   <table class="add"><colgroup><col style="width:7%"><col style="width:11%"><col style="width:15%"><col style="width:22%"><col style="width:16%"><col style="width:19%"><col></colgroup>
   <thead><tr><th>순번</th><th>학번</th><th>이름</th><th>정서적 지원 프로그램<br>(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th><th>총계</th></tr></thead>
-  <tbody>${(plan.targets || []).slice().sort(bySid).map((s, k) => `<tr><td>${k + 1}</td><td>${esc(s.sid)}</td><td>${esc(s.name)}</td>${cells(4)}</tr>`).join("")}</tbody></table></section>`;
+  <tbody>${(plan.targets || []).slice().sort(bySid).map((s, k) => `<tr><td>${k + 1}</td><td>${esc(s.sid)}</td><td>${esc(s.name)}</td>${sumCells(plan, s)}</tr>`).join("")}</tbody></table></section>`;
 
 // plans: buildAddAttendHwpx와 같다. 확정한 학생이 있는 과목만, 학생 수만큼 줄을 그린다.
 export function attendHtml(plans, part = "book") {

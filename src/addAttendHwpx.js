@@ -1,9 +1,9 @@
 // 학교 양식 '추가학습 출석부 및 참여시수 총괄표'를 원본 표 모양 그대로 채운다.
 // 1구역은 담당교사별 출석부, 2구역은 과목별 총괄표다.
-// 날짜는 홈페이지에서 정한 만큼 적고, 운영시수·참여시간은 손으로 쓰도록 비워 둔다.
+// 날짜와 참여시간은 홈페이지에서 정한 만큼 적는다. 운영시수는 차시마다 1이다.
 import { cellsOf, escXml, planHoursError, rowsOf, setCellText, splice, tablesOf, unzip, blackText, defaultSplit } from "./addPlanHwpx.js";
 import { packSections } from "./addBookHwpx.js";
-import { printDates } from "./addDates.js";
+import { hoursIn, methodHours, printDates } from "./addDates.js";
 
 // 출석부의 차시 순서와 이름(양식 예시 순서)
 const METHODS = [["task", "보충과제"], ["emo", "정서지원"], ["online", "온라인 콘텐츠"]];
@@ -95,11 +95,11 @@ function bookSection(xml, plan, { teacher, from, students }) {
     if (col === 3 && r < HEAD) next = oneLine(cell); // 차시 · 운영방법 · 날짜 · 운영시수/참여시간
     return [place(setWidth(next, widths[to]), to, r)];
   });
-  const rows = source.slice(0, HEAD).map((cells, r) => line(cells, r, (col, i) => i < 0 ? null : [i + 1, methods[i], dates[i], ""][r]));
+  const rows = source.slice(0, HEAD).map((cells, r) => line(cells, r, (col, i) => i < 0 ? null : [i + 1, methods[i], dates[i], 1][r]));
   // 확정한 학생 수만큼만 줄을 만든다. 명단이 없으면 손으로 쓸 칸을 남긴다.
   for (let k = 0; k < (students.length || BLANK_STUDENTS); k++) {
     const s = students[k], first = HEAD + (k ? 2 : 0), r = rows.length;
-    rows.push(line(source[first], r, col => ({ 0: from + k + 1, 1: s?.sid, 2: s?.name })[col] ?? ""));
+    rows.push(line(source[first], r, (col, session) => (session >= 0 ? s?.hours?.[session] : { 0: from + k + 1, 1: s?.sid, 2: s?.name, [FIRST + SESSIONS]: hoursIn(s?.hours) }[col]) ?? ""));
     rows.push(line(source[first + 1], r + 1, () => ""));
   }
   out = splice(out, gridAt, rebuild(grid, rows, widths));
@@ -112,7 +112,7 @@ function bookSection(xml, plan, { teacher, from, students }) {
 
 function sumSection(xml, plan, students, from) {
   const out = heading(xml, plan), [at] = tablesOf(out), tbl = out.slice(...at), source = parse(tbl);
-  // 양식의 빈 줄(시수 0 · 합계 수식)을 모든 줄에 쓴다. 시수는 대표 교사가 파일에 적는다.
+  // 양식의 빈 줄(시수 0 · 합계 수식)을 모든 줄에 쓰고, 날짜를 다 정한 운영방법의 참여시수를 적는다.
   const blank = source[5];
   // 원본은 '정서적 지원 프로그램'과 '온라인 콘텐츠 수강'이 두 줄로 꺾인다. 두 열을 넓혀 한 줄로 쓴다.
   const widths = [3400, 4600, 5600, 11400, 8200, 10600];
@@ -122,12 +122,22 @@ function sumSection(xml, plan, students, from) {
   const count = students.length || SUM_ROWS, line = size(blank[0], "height");
   const height = Math.max(line, Math.min(SUM_ROW_MAX, Math.floor(line * SUM_ROWS / count)));
   const row = blank.map(cell => setHeight(cell, height));
-  const rows = [head, ...Array.from({ length: count }, (_, k) => row.map((cell, col) =>
-    place(setWidth(col === 2 ? nameCell(cell, students[k]?.name) : col < 2 ? setCellText(cell, [from + k + 1, students[k]?.sid][col] ?? "") : cell, widths[col]), col, k + 1)))];
+  const rows = [head, ...Array.from({ length: count }, (_, k) => {
+    const s = students[k], by = methodHours(plan, s?.hours), hours = [by.emo, by.task, by.online];
+    const sum = hours.reduce((n, h) => n + (h || 0), 0);
+    const fill = (cell, col) => {
+      if (col === 2) return nameCell(cell, s?.name);
+      if (col < 2) return setCellText(cell, [from + k + 1, s?.sid][col] ?? "");
+      if (col < 6) return hours[col - 3] == null ? cell : setCellText(cell, hours[col - 3]);
+      // 합계 수식은 그대로 두고 저장된 결과와 보이는 값만 맞춘다.
+      return cell.replace(/(%g,;;)\d+/, `$1${sum}`).replace(/(name="LastResult">)\d+/, `$1${sum}`).replace(/<hp:t>\d+<\/hp:t>/, `<hp:t>${sum}</hp:t>`);
+    };
+    return row.map((cell, col) => place(setWidth(fill(cell, col), widths[col]), col, k + 1));
+  })];
   return relayout(splice(out, at, rebuild(tbl, rows, widths)));
 }
 
-// plans: [{ year, sem, subject, credit, split, targets: [{ sid, name, teacher }] }] · part: "book" | "sum"
+// plans: [{ year, sem, subject, credit, split, targets: [{ sid, name, teacher, hours }] }] · part: "book" | "sum"
 export async function buildAddAttendHwpx(templateBuf, plans, part = "book") {
   plans.forEach(plan => { const issue = planHoursError(plan); if (issue) throw new Error(`${plan.subject || "계획서"} · ${issue}`); });
   const files = await unzip(templateBuf), dec = new TextDecoder();

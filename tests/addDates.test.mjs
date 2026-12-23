@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assignDates, awayOf, clashes, dateGroups, daysOf, patchBook, pathKey, periodOf, printDates, programDate, withDate } from "../src/addDates.js";
+import { assignDates, awayOf, clashes, dateGroups, daysOf, hourOf, methodHours, patchBook, pathKey, periodOf, printDates, programDate, withDate, withHours } from "../src/addDates.js";
 import { dropStudent } from "../src/leaveStudent.js";
 
 const s = (sid, teacher = "교사A") => ({ sid, name: `학생${sid}`, teacher });
@@ -77,7 +77,7 @@ test("출석부에는 차시 순서대로 적고, 학생을 빼면 등교일도 
   assert.equal(programDate(p, 2026), "2026-12-31");
   assert.equal(programDate({ emoWhen: "1/5(화)" }, 2026), "2027-01-05");
   assert.equal(programDate({ emoWhen: "학기 말" }, 2026), "");
-  assert.deepEqual(dropStudent({ students: { 20101: {} }, addBook: { away: { 20101: { "2026-12-15": true }, 20102: {} } } }, "20101").addBook, { away: { 20102: {} } });
+  assert.deepEqual(dropStudent({ students: { 20101: {} }, addBook: { away: { 20101: { "2026-12-15": true }, 20102: {} }, join: { 20101: { 경제: {} } } } }, "20101").addBook, { away: { 20102: {} }, join: {} });
 });
 
 test("담당 미정일 때 정한 날짜는 선생님을 정한 뒤에도 남는다", () => {
@@ -86,4 +86,19 @@ test("담당 미정일 때 정한 날짜는 선생님을 정한 뒤에도 남는
   assert.equal(first([s("20101")], { 교사A: { task: [""] } }), "");
   assert.equal(first([s("20101"), s("20102", "")]), "");
   assert.equal(printDates(plan("경제", [s("20101")], { dates }), "교사A")[0], "12/21");
+});
+
+test("참여시간은 등교 1·결석 0이고, 고친 값은 날짜가 바뀌면 쓰지 않는다", () => {
+  const p = plan("경제", [s("20101"), s("20102")], { split: { task: 2, emo: 1, online: 0 } });
+  const book = { dates: { 경제: { 교사A: { task: ["2026-12-21", "2026-12-22"], emo: ["2026-12-31"] } } }, join: { 20101: { 경제: { task0: { d: "2026-12-21", v: 0 }, task1: { d: "2026-12-18", v: 0 } } } } };
+  const away = (sid, d) => sid === "20102" && d === "2026-12-31";
+  const out = withHours(p, book, 2026, away);
+  assert.deepEqual(out.targets.map(t => t.hours), [[0, 1, 1], [1, 1, 0]]);
+  assert.deepEqual(methodHours(p, out.targets[1].hours), { task: 2, emo: 0, online: 0 });
+  assert.deepEqual(withHours(p, {}, 2026, away).targets[0].hours, [null, null, null]);
+  assert.deepEqual(methodHours(p), { task: null, emo: null, online: null });
+  // 계획서로 정해진 정서지원 날의 결석은 참여시간 0으로 끝나고, 다시 정할 칸이 아니다.
+  const [group] = dateGroups([p], book, 2026);
+  assert.ok(group.sessions.every(x => !clashes(group, x, { days, away })));
+  assert.equal(hourOf("경제", group.sessions[2], "20102", { away }), 0);
 });

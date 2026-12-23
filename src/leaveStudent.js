@@ -10,10 +10,11 @@ const without = (all, sid) => Object.fromEntries(Object.entries(record(all)).map
   return [subject, rest];
 }));
 
+const drop = (all, sid) => { const { [sid]: _, ...rest } = record(all); return rest; };
+
 export function dropStudent(data, sid) {
-  const { [sid]: _, ...students } = record(data.students);
-  const { [sid]: __, ...away } = record(data.addBook?.away);
-  return { ...data, students, teacherOf: without(data.teacherOf, sid), addFail: without(data.addFail, sid), ...(data.addBook ? { addBook: { ...data.addBook, away } } : {}) };
+  const book = data.addBook;
+  return { ...data, students: drop(data.students, sid), teacherOf: without(data.teacherOf, sid), addFail: without(data.addFail, sid), ...(book ? { addBook: { ...book, away: drop(book.away, sid), join: drop(book.join, sid) } } : {}) };
 }
 
 // 그 과목의 대상 학생: 등록한 학생 + 명단 밖에서 직접 확정한 학생
