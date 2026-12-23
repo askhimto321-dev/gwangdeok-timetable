@@ -96,13 +96,13 @@ export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onS
         const label=[num+"월 "+day+"일",slot ? number+"차" : "",slot?.start,slot?.place,blank && "활동 내용 없음",
           blocked || (error ? "입력 확인" : "")].filter(Boolean).join(" · ");
         return <button key={n} type="button" data-kdn-bare aria-label={label} title={label}
-          data-planned={!!slot} data-error={!!error} data-blocked={!!blocked} data-sunday={holiday==="일요일"}
+          data-planned={!!slot} data-error={!!error} data-blocked={!!blocked} data-weekend={/^[토일]요일$/.test(holiday)}
           aria-pressed={index===current} aria-current={date===data.today?"date":undefined}
           disabled={!slot && (readOnly || !!blocked || (limit && !filling))}
           onClick={()=>slot ? onSelect(index) : onDate(date)}>
           <span>{day}</span>
           {slot ? <><b>{number}{slot.start && <em> {slot.start}</em>}</b><small data-blank={blank || undefined}>{blank ? "내용 없음" : slot.place}</small></> :
-            holiday && holiday!=="일요일" && <small>{holiday}</small>}
+            holiday && !/^[토일]요일$/.test(holiday) && <small>{holiday}</small>}
         </button>;
       })}
     </div>

@@ -255,7 +255,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
       </div>
       {!readOnly && <div className="vpf-rules-body" id={uid+"-checks"} hidden={!showRules}>
         <dl>
-          <dt>자동 대조</dt><dd>공휴일 · 수업 시간 · 회차 순서 · 빈칸 · 다른 프로젝트와 겹치는 시간</dd>
+          <dt>자동 대조</dt><dd>주말·공휴일 · 수업 시간 · 회차 순서 · 빈칸 · 다른 프로젝트와 겹치는 시간</dd>
           <dt>학교 일정</dt><dd>{data.events?.length?"등록한 휴교일과 휴업일":"미등록 · 휴교일과 휴업일을 따로 확인하세요."}</dd>
           <dt>등록한 제한 시간</dt><dd>{data.rules?.blocks?.length ? "전학공·교직원회의 · 보충 · 공동교육과정 · 조퇴·연가·출장 · 아침맞이·위원회" :
             "미등록 · 전학공·교직원회의, 보충, 공동교육과정, 조퇴·연가·출장, 아침맞이·위원회 시간을 직접 확인하세요."}</dd>
@@ -319,7 +319,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
                 <span className="vpf-mobile">{calendar && <CalendarDays size={15} aria-hidden="true"/>}날짜</span>
                 {serviceReport && readOnly ? <time dateTime={s.date}>{short(s.date)}</time> :
                   <input type="date" {...props("date","날짜")} min={year+"-03-01"} max={lastDate}/>}
-                {dayName(s.date) && <span className="vpf-day">{dayName(s.date)}</span>}
+                {dayName(s.date) && <span className="vpf-day" data-weekend={"토일".includes(dayName(s.date))}>{dayName(s.date)}</span>}
               </label>
               <label className="vpf-start"><span className="vpf-mobile">{calendar ? <><Clock size={15} aria-hidden="true"/>시간</> : "시작"}</span>
                 {serviceReport && readOnly ? <time>{s.start}</time> : <input type="time" {...props("start","시작")} />}</label>

@@ -89,8 +89,7 @@
       grid-template-rows:36px;gap:1px;background:var(--vp-line);border-top:1px solid var(--vp-line);
       & > b, & > span {background:var(--vp-bg)}
       & > b {display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--vp-muted)}
-      & > b:first-child {color:var(--vp-bad)}
-      & > b:nth-child(7) {color:var(--flow-link)}
+      & > b:is(:first-child,:nth-child(7)) {color:var(--vp-bad)}
       & button {
         display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;
         min-width:0;padding:6px 4px;border:0;border-radius:0;background:var(--vp-paper);color:var(--vp-ink);
@@ -100,7 +99,7 @@
         & em {font-style:normal}
         &[data-blocked=true] {background:color-mix(in srgb,var(--vp-bad) 7%,var(--vp-paper));color:var(--vp-bad)}
         &[data-blocked=true] small {padding-inline:6px;font-weight:500}
-        &[data-sunday=true] {background:var(--vp-bg)}
+        &[data-weekend=true] {background:var(--vp-bg)}
         &[aria-current=date]>span {width:max-content;box-shadow:0 2px 0 currentColor}
         /* 회차가 있는 날은 칸 전체를 칠하지 않고 이름표 하나로 표시한다. */
         &[data-planned=true] b {

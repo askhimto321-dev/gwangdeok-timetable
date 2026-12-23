@@ -386,12 +386,12 @@
               --sheet-value:14px;--sheet-focus:16px;--sheet-tie:12px;
             }
           }
-          /* 학생 정보 · 점수 · 석차/동석차의 경계는 안쪽 선보다 선명하게 표시한다. */
+          /* 학생 정보 · 점수 · 석차의 경계는 안쪽 선보다 선명하게 표시한다. */
           & :is(th,td) {
             border-inline-color:var(--sheet-divider)!important;border-block-color:var(--sheet-rule)!important;
             font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;
           }
-          & :is(.student-name-head,.student-name-cell,.tg-tie-heading,.tg-tie-count) {border-right:1px solid var(--desk-line)!important}
+          & :is(.student-name-head,.student-name-cell,.rank-head,.rank-cell) {border-right:1px solid var(--desk-line)!important}
           & :is(th.rank-head,td.rank-cell) {border-left:1px solid var(--desk-line)!important}
           & thead th {
             --kd-data-font:var(--sheet-heading);
@@ -427,25 +427,26 @@
             font-size:var(--sheet-focus)!important;font-weight:700!important;
             color:var(--desk-ink)!important;line-height:1.2;
           }
-          & :is(th.rank-head,td.rank-cell,th.tg-tie-heading,td.tg-tie-count) {
+          & :is(th.rank-head,td.rank-cell) {
             padding-inline:1px!important;white-space:nowrap!important;text-align:center!important;
           }
-          &:not(.is-written) {
-            & th.rank-head {width:clamp(33px,5cqi,54px)!important}
-            & th.tg-tie-heading {width:clamp(44px,7cqi,68px)!important}
-          }
+          &:not(.is-written) th.rank-head {width:clamp(64px,9cqi,92px)!important}
+          /* 꼬리표는 숫자 오른쪽에 띄워 석차 숫자의 세로 줄을 맞춘다. */
+          & td.rank-cell .tg-rank {position:relative;display:inline-block;padding:0!important;background:none!important}
           & td.rank-cell .tg-rank-value {font-weight:650!important}
-          & td.tg-tie-count small.kgr-tie {
+          & td.rank-cell small.kgr-tie {
+            position:absolute;left:100%;top:50%;transform:translateY(-50%);
             display:inline-flex!important;align-items:center;justify-content:center;
-            margin:0!important;padding:0 2px!important;box-sizing:border-box;min-width:min(34px,100%);max-width:100%;
-            height:21px;white-space:nowrap!important;line-height:1;font-size:var(--sheet-tie)!important;
+            margin:0 0 0 3px!important;padding:0 3px!important;height:19px!important;white-space:nowrap!important;line-height:1;font-size:var(--sheet-tie)!important;
             font-weight:650!important;color:var(--desk-accent)!important;
             background:var(--desk-active)!important;
             border:0!important;border-radius:5px!important;
           }
+          @container grade-sheet (max-width:900px) {
+            & td.rank-cell small.kgr-tie {position:static;transform:none;vertical-align:1px}
+          }
           &.is-written {
-            & col.tg-rank-col {width:6.5%}
-            & col.tg-tie-col {width:8.5%}
+            & col.tg-rank-col {width:12%}
             & col.tg-name-col {width:14%}
             & col.tg-score-col {width:15%}
             & td.score-cell > b {display:inline-block;min-width:4.5ch;text-align:right}
@@ -474,7 +475,6 @@
               & span::before {display:none}
             }
             & th.score-head.is-w {padding-inline:1px!important}
-            & td.tg-tie-count small.kgr-tie {padding-inline:1px!important}
           }
           & .class-cell {text-align:center!important}
           & .kgr-cls {display:inline!important;background:none!important;padding:0!important;min-width:0!important}

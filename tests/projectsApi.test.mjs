@@ -582,7 +582,7 @@ test("사진이 있는 학주프의 구버전 저장·제출·확정은 첨부�
   const draft=(await f.call({op:"saveReport",project:{...p,photos}})).projects[0];
   const next=(await f.call({op:"saveReport",project:{...draft,photoCount:0,result:"활동 결과"}})).projects[0];
   assert.equal(next.photoCount,1);
-  const done=(await f.call({op:"submitReport",project:{...next,actual:p.plan,reflection:"긴 소감문 ".repeat(500)}})).projects[0];
+  const done=(await f.call({op:"submitReport",project:{...next,actual:p.plan,reflection:Array.from({length:300},(_,i)=>"긴 소감문 "+i).join(" ")}})).projects[0];
   const reviewed=(await f.call({op:"review",project:{...done,photos:[]}},"teacher/v")).projects[0];
   const approved=(await f.call({op:"approve",project:{...reviewed,photos:[]}},"admin/a")).projects[0];
   assert.equal(approved.status,"approved");

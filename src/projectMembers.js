@@ -29,3 +29,13 @@ export function toggleMember(members,deputySid,member){
   }
   return {members:next,deputySid:next.slice(1).some(m=>m.sid===deputySid)?deputySid:""};
 }
+
+// 학번이 틀린 까닭. 명단을 주지 않으면 2026학년도 학번으로 보고 새 학년도에 남아 있는 학생인지만 확인한다.
+export function sidProblem({sid,name},roster) {
+  if (!/^[123]\d{4}$/.test(sid) || !+sid.slice(1,3) || !+sid.slice(3)) return "학번 형식 오류";
+  if (!roster) return sid[0]==="3" ? "2026학년도 3학년 · 졸업" : "";
+  const listed=roster.find(s=>s.sid===sid);
+  if (listed) return listed.name===name ? "" : "명단 이름 "+listed.name;
+  const same=roster.filter(s=>s.name===name);
+  return same.length===1 ? "명단 학번 "+same[0].sid : "명단에 없음";
+}

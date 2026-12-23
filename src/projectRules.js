@@ -92,7 +92,7 @@ const present = (p,slot) => {
 // 한 명만 지정하면 그 사람에게, 둘을 모두 지정하면 해당 교사·학생 조합에만 적용한다.
 const applies = (b,p,attending) => (!b.teacherId || b.teacherId===p?.teacherId) && (!b.sid || attending.has(b.sid));
 function closure(date,day,events,blocks,p,attending) {
-  const name = holiday.get(date) || (day===0 ? "일요일" : "");
+  const name = holiday.get(date) || {0:"일요일",6:"토요일"}[day];
   if (name) return {code:"holiday",message:name+"에는 활동할 수 없습니다."};
   if (events.some(closed)) return {code:"closed",message:"학사일정에 등록된 휴교·휴업일 또는 공휴일입니다."};
   if (blocks.some(b=>b.kind==="closed" && applies(b,p,attending)))
@@ -188,10 +188,10 @@ export function validateSlots(project,field,context={}) {
   return issues;
 }
 
-// "ㅇㅇ", "...", "가가"처럼 칸만 채운 글. 뜻이 있는지는 판단하지 않고 분명한 경우만 고른다.
+// "ㅇㅇ", "...", "가가", "저쩌고 저쩌고"처럼 칸만 채운 글. 뜻이 있는지는 판단하지 않고 분명한 경우만 고른다.
 export function isFiller(value) {
   const s = compact(value);
-  return !!s && (!/[가-힣a-z0-9\u4e00-\u9fff]/i.test(s) || /^(.)\1+$/u.test(s));
+  return !!s && (!/[가-힣a-z0-9\u4e00-\u9fff]/i.test(s) || /^(.{1,4})\1+$/u.test(s) || /^([어저이]쩌[고구])+$/.test(s));
 }
 
 const monthDay = date => Number(date.slice(5,7))+"월 "+Number(date.slice(8))+"일";

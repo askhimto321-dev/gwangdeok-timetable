@@ -1,6 +1,6 @@
 import React,{useId,useState} from "react";
 import { Check, ChevronDown, Search, Users, ClipboardList, BookOpen, HandHeart, Microscope, FolderInput } from "lucide-react";
-import { memberRole,setMemberRole,toggleMember } from "./projectMembers.js";
+import { memberRole,setMemberRole,sidProblem,toggleMember } from "./projectMembers.js";
 import { projectCall } from "./projectClient.js";
 import { typeLabels } from "./projectFlow.js";
 import "./projectApplication.css";
@@ -111,10 +111,12 @@ function Participants({data,project:p,locked,change,original}){
           <div className="vpa-roster-head" aria-hidden="true"><span>순번</span><span>학번</span><span>이름</span><span>역할</span>{editing && <span>제외</span>}</div>
           <div className="vp-picks" role={members.length?"list":"group"} aria-label="선택한 참여 학생">
             {!members.length && <p className="vp-note">학교 명단에서 참여 학생을 선택하세요.</p>}
-            {members.map((s,i)=><div key={s.sid} role="listitem" data-order={i+1}>
+            {members.map((s,i)=>{
+              const wrong=isPrevious?sidProblem(s) || prior && sidProblem(s,prior.roster):sidProblem(s,data.roster);
+              return <div key={s.sid} role="listitem" data-order={i+1}>
               <span>{s.sid}</span>
               <span>{s.name}
-                {(!isPrevious || prior) && !roster.some(r=>r.sid===s.sid && r.name===s.name) && <b className="vpa-mismatch">명단 불일치</b>}
+                {wrong && <b className="vpa-mismatch">{wrong}</b>}
               </span>
               {editing?<select aria-label={s.sid+" "+s.name+" 역할"} className="vpa-role" data-lead={!i}
                 value={!i?"대표":s.sid===p.deputySid?"부대표":"참여"}
@@ -123,7 +125,7 @@ function Participants({data,project:p,locked,change,original}){
                 <option>대표</option><option>부대표</option><option>참여</option>
               </select>:<strong>{memberRole(p,s)}</strong>}
               {editing && <button type="button" data-kdn-bare aria-label={s.sid+" 제외"} onClick={()=>toggle(s)}>제외</button>}
-            </div>)}
+            </div>;})}
           </div>
         </div>
       </div>}

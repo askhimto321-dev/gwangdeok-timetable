@@ -86,7 +86,7 @@ test("학년도 끝, 윤년 2월 29일과 최대 회차를 지키며 부족한 �
 test("잘못된 날짜·시간·주기나 깨진 설정으로 일정을 만들지 않는다",()=>{
   for (const patch of [{startDate:"2027-02-28"},{startDate:"2028-03-01"},{startDate:"2027-04-31"},
       {startDate:"2027-04-30T00:00Z"},{start:null},{end:"16:29"},{end:"24:00"},{count:0},{count:61},
-      {count:"1.5"},{count:true},{weekday:7},{weekday:0},{weekday:null},{interval:0},{interval:3},
+      {count:"1.5"},{count:true},{weekday:7},{weekday:0},{weekday:6},{weekday:null},{interval:0},{interval:3},
       {place:[]},{content:"가".repeat(1501)}]) {
     const out=choose(patch);
     assert.ok(out.error,JSON.stringify(patch));
@@ -94,5 +94,4 @@ test("잘못된 날짜·시간·주기나 깨진 설정으로 일정을 만들�
   }
   assert.ok(choose({},{year:2026}).error);
   assert.ok(choose({},{rules:{}},{...base,plan:[slot("2027-04-28")]}).error);
-  assert.deepEqual(dates(choose({weekday:6,count:1})),["2027-05-08"]);
 });

@@ -14,8 +14,8 @@ export function suggestWeekly(project,ctx={},options={}) {
     return invalid("프로젝트 계획을 먼저 확인하세요.");
   if (project.year!==year || !isProjectDate(startDate,year))
     return invalid("시작일은 해당 학년도 3월부터 다음 해 2월까지의 날짜로 입력하세요.");
-  if (weekday===0) return invalid("일요일에는 활동할 수 없습니다. 다른 요일을 선택하세요.");
-  if (!(weekday>=1 && weekday<=6) || ![1,2].includes(interval))
+  if (weekday===0 || weekday===6) return invalid("주말에는 활동할 수 없습니다. 다른 요일을 선택하세요.");
+  if (!(weekday>=1 && weekday<=5) || ![1,2].includes(interval))
     return invalid("요일과 반복 주기를 선택하세요.");
   const remaining=MAX_SESSIONS-project.plan.length;
   if (remaining<=0) return invalid("활동은 최대 "+MAX_SESSIONS+"회까지 등록할 수 있습니다.");
