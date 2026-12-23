@@ -1,0 +1,66 @@
+/* 추가학습 계획서 › 출석부 날짜 */
+html .kpa .kap-main .kap-reco.kap-dates {
+  & .kap-dates-period { display:inline-flex; align-items:center; gap:5px; margin-inline-start:0; & i { font-style:normal } & input { width:138px } }
+  & button.kap-dates-b {
+    display:inline-flex; align-items:center; gap:5px; min-height:34px; margin:0; padding:4px 10px; font-size:14px; white-space:nowrap;
+    color:var(--kr-text)!important; background:var(--mf-page)!important; border:1px solid var(--kr-edge)!important; border-radius:7px;
+    &:not(:disabled):hover { background:var(--mf-soft)!important }
+    &:not(:disabled):active { transform:translateY(1px) }
+    &:disabled { opacity:.5; cursor:default }
+  }
+  & .kap-dates-save { display:inline-flex; gap:6px; margin-inline-start:auto }
+  & h3 {
+    display:flex; align-items:baseline; gap:10px; margin:8px 0 0; font-size:16px; line-height:1.4; color:var(--kr-text);
+    & em, & span { font-size:14px; font-style:normal; font-weight:600; color:var(--mf-muted) }
+    & em { color:var(--mf-warn) }
+  }
+  & .kap-dates-note { margin:0; font-size:14px; line-height:1.5; color:var(--mf-muted); word-break:keep-all }
+  & .kap-dates-none { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; padding:32px 12px; border:1px solid var(--kr-line); border-radius:8px; font-size:15px }
+  & .kap-dates-days { max-height:min(46dvh,420px) }
+  & .kap-dates-days table {
+    min-width:0;
+    & col.c-who { width:128px }
+    & th:first-child { position:sticky; left:0; z-index:1; font-weight:700 }
+    & thead th:first-child { z-index:3 }
+    & :is(th,td):not(:first-child) { min-width:42px; padding:0!important; height:36px }
+    & :is(th,td) button { display:grid; place-content:center; width:100%; min-height:36px; border-radius:0; color:inherit!important; font-weight:600;
+      &:hover { text-decoration:none; background:var(--kr-tint)!important }
+      &:focus-visible { outline:2px solid var(--mf-active); outline-offset:-2px }
+    }
+    & thead button { gap:1px; padding:4px 0!important; line-height:1.2; & b { font-size:14px } & span { font-size:13px; font-weight:500 } }
+    & thead th[data-off] { color:var(--mf-muted); & b { text-decoration:line-through } }
+    & td { border-color:color-mix(in srgb,var(--kr-edge) 45%,var(--mf-page))!important }
+    & td[data-state=used] { background:var(--mf-soft)!important; color:var(--mf-active); & button { font-weight:700 } }
+    & td[data-state=gone] { background:var(--kr-pink)!important; color:var(--kr-red) }
+    & td[data-state=off] { background:var(--kr-tint)!important; color:var(--mf-muted) }
+    & td[data-clash] { outline:2px dashed var(--mf-warn); outline-offset:-3px }
+  }
+  & .kap-reco-scroll.kap-dates-list { max-height:none!important }
+  & .kap-dates-list table {
+    min-width:0;
+    & col.c-book { width:148px }
+    & tbody th { padding:6px 4px!important; & b, & span { display:block } & b { font-size:15px } & span { font-size:14px; font-weight:500; color:var(--mf-muted); overflow-wrap:anywhere } }
+  }
+  & .kap-dates-ss {
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(68px,1fr)); gap:4px; padding:4px;
+    & label { display:grid; border:1px solid var(--kr-line); border-radius:6px; overflow:hidden; background:var(--mf-page);
+      &:focus-within { outline:2px solid var(--mf-active); outline-offset:1px }
+      &[data-clash] { border:1px dashed var(--mf-warn); background:var(--mf-alert); & select { color:var(--mf-warn) } }
+    }
+    & label span { padding:2px 0; font-size:13px; font-weight:600; line-height:1.4; color:var(--kr-text); background:var(--kr-tint); border-bottom:1px solid var(--kr-line); white-space:nowrap }
+    & select { appearance:none; width:100%; min-width:0; min-height:32px; padding:2px 0; border:0; outline:0; background:transparent; color:var(--kr-text); font:inherit; font-size:15px; font-weight:700; text-align:center; text-align-last:center; cursor:pointer }
+    & option { background:var(--mf-page); color:var(--kr-text) }
+  }
+}
+@media screen and (max-width:760px) {
+  html .kpa .kap-main .kap-reco.kap-dates {
+    & .kap-reco-bar :is(input,select,button,button.kap-dates-b) { min-height:44px }
+    & .kap-dates-period { flex:1 1 100%; & input { flex:1; width:auto } }
+    & .kap-reco-bar > button.kap-dates-b { flex:1; justify-content:center }
+    & .kap-dates-save { flex:1 1 100%; & button { flex:1; justify-content:center } }
+    & .kap-dates-days table { width:max-content; min-width:100%; & col.c-who { width:108px } & col:not(.c-who) { width:46px } & :is(th,td):not(:first-child) { height:44px } & :is(th,td) button { min-height:44px } }
+    & .kap-dates-list table col.c-book { width:88px }
+    & .kap-dates-ss { grid-template-columns:repeat(auto-fill,minmax(58px,1fr)); padding:3px; gap:3px; & select { min-height:42px } }
+  }
+}
+@media print { .kap-dates { display:none!important } }

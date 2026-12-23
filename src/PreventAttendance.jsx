@@ -23,6 +23,7 @@ import { booksForAssignment } from "./lessonStamps.js";
 import AddLearningPlan, { planKeyOf } from "./AddLearningPlan.jsx";
 import { RecognitionReason } from "./PlanRecognition.jsx";
 import { confirmList, failByStudent, markFail, marksOf, verdict } from "./addFail.js";
+import { patchBook } from "./addDates.js";
 import { assignedTeachers, dropStudent, goneTeachers, stripPlanTeachers } from "./leaveStudent.js";
 import { PREVENT_NOTICE_KEY } from "./PreventNotice.jsx";
 import { schoolYearOf } from "./curriculum.js";
@@ -55,7 +56,7 @@ async function readSheets(file) {
   return wb.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" }) }));
 }
 
-const NO_DRAFT = {}, failDrafts = { all: {} };
+const NO_DRAFT = {}, failDrafts = { all: {} }, dateDraftsKept = { all: {} };
 export default function PreventAttendance({ route, onView, grade = "2", siteDb = {}, accounts = {}, roster = {}, academics = {}, academicCalendar = {}, weeklyOf = null, actor = null, showToast = () => {} }) {
   const year = schoolYearOf(); const [sem, setSem] = useState(semesterNow());
   const key = keyOf(year, sem, grade);
@@ -110,7 +111,11 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
   const [drafts, setDrafts] = useState(failDrafts.all);
   const failDraft = drafts[draftId] || NO_DRAFT;
   const setFailDraft = fn => setDrafts(all => (failDrafts.all = { ...all, [draftId]: fn(all[draftId] || NO_DRAFT) }));
-  const hasDraft = Object.keys(failDraft).length > 0;
+  // 추가학습 출석부 날짜에서 고치고 아직 저장하지 않은 값
+  const [dateDrafts, setDateDrafts] = useState(dateDraftsKept.all);
+  const dateDraft = dateDrafts[draftId] || NO_DRAFT;
+  const setDateDraft = fn => setDateDrafts(all => (dateDraftsKept.all = { ...all, [draftId]: fn(all[draftId] || NO_DRAFT) }));
+  const hasDraft = Object.keys(failDraft).length + Object.keys(dateDraft).length > 0;
   useEffect(() => {
     if (!hasDraft) return undefined;
     const leave = e => { e.preventDefault(); e.returnValue = ""; };
@@ -150,6 +155,7 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     });
     if (!ok) return;
     setFailDraft(d => Object.fromEntries(Object.entries(d).filter(([, e]) => e.sid !== sid)));
+    setDateDraft(d => Object.fromEntries(Object.entries(d).filter(([path]) => JSON.parse(path)[1] !== sid)));
     const plans = gone.length ? await updateStorage(planKeyOf(year, sem, grade), {}, cur => stripPlanTeachers(cur, gone, sameSubject), { requireLoaded: true })
       .catch(() => ({ ok: false })) : { ok: true };
     showToast(plans?.ok ? "학생을 대상에서 뺐습니다." : "학생은 뺐지만 추가학습 계획서의 담당교사는 고치지 못했습니다. 계획서에서 확인하세요.", plans?.ok ? "success" : "error");
@@ -329,6 +335,8 @@ export default function PreventAttendance({ route, onView, grade = "2", siteDb =
     {cur === "plan" && <AddLearningPlan initialSubject={ui.planSubject} initialRecognition={ui.planRecognition} initialFail={ui.planFail} registered={sids.map(sid => ({ sid, label: label(sid), name: nameOf(sid) }))}
       recognitionOf={recognitionOf} linkRate={linkRate} targetsOf={targetsOf} confirmOf={confirmOf} rosterNames={rosterNames}
       draft={failDraft} setDraft={setFailDraft}
+      dateInfo={{ saved: data.addBook, draft: dateDraft, setDraft: setDateDraft, absences: data.absences, off, endDate, basis: data.baseDate ? md(data.baseDate) : "",
+        onSave: async patch => { const ok = await save(v => ({ ...v, addBook: patchBook(v.addBook, patch) })); if (ok) setDateDraft(d => Object.fromEntries(Object.entries(d).filter(([k, x]) => patch[k] !== x))); return ok; } }}
       onConfirm={entries => save(v => entries.reduce((data, e) => markFail(data, e.subject, e, e.on, sameSubject), v))}
       onTeacher={(subject, sid, name) => save(v => setTeacherOf(v, subject, sid, name))}
       onEditTeachers={() => nav({ step: "book", ui: { book: "teachers" } }, { top: true })}

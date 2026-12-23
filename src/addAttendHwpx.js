@@ -1,8 +1,9 @@
 // 학교 양식 '추가학습 출석부 및 참여시수 총괄표'를 원본 표 모양 그대로 채운다.
 // 1구역은 담당교사별 출석부, 2구역은 과목별 총괄표다.
-// 양식 메모에 따라 날짜·운영시수·참여시간은 출력물에 손으로 쓰도록 비워 둔다.
+// 날짜는 홈페이지에서 정한 만큼 적고, 운영시수·참여시간은 손으로 쓰도록 비워 둔다.
 import { cellsOf, escXml, planHoursError, rowsOf, setCellText, splice, tablesOf, unzip, blackText, defaultSplit } from "./addPlanHwpx.js";
 import { packSections } from "./addBookHwpx.js";
+import { printDates } from "./addDates.js";
 
 // 출석부의 차시 순서와 이름(양식 예시 순서)
 const METHODS = [["task", "보충과제"], ["emo", "정서지원"], ["online", "온라인 콘텐츠"]];
@@ -74,7 +75,7 @@ export function attendancePages(targets = []) {
 }
 
 function bookSection(xml, plan, { teacher, from, students }) {
-  const split = plan.split || defaultSplit(plan.credit), methods = sessionMethods(plan), n = methods.length;
+  const split = plan.split || defaultSplit(plan.credit), methods = sessionMethods(plan), n = methods.length, dates = printDates(plan, teacher);
   let out = heading(xml, plan).replace("<hp:t>김광덕</hp:t>", () => `<hp:t>${escXml(teacher || "              ")}</hp:t>`);
   const [infoAt, gridAt] = tablesOf(out);
 
@@ -94,7 +95,7 @@ function bookSection(xml, plan, { teacher, from, students }) {
     if (col === 3 && r < HEAD) next = oneLine(cell); // 차시 · 운영방법 · 날짜 · 운영시수/참여시간
     return [place(setWidth(next, widths[to]), to, r)];
   });
-  const rows = source.slice(0, HEAD).map((cells, r) => line(cells, r, (col, i) => i < 0 ? null : [i + 1, methods[i], "", ""][r]));
+  const rows = source.slice(0, HEAD).map((cells, r) => line(cells, r, (col, i) => i < 0 ? null : [i + 1, methods[i], dates[i], ""][r]));
   // 확정한 학생 수만큼만 줄을 만든다. 명단이 없으면 손으로 쓸 칸을 남긴다.
   for (let k = 0; k < (students.length || BLANK_STUDENTS); k++) {
     const s = students[k], first = HEAD + (k ? 2 : 0), r = rows.length;
