@@ -13,7 +13,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Settings2, ListChecks, Download, Eye, FileDown, Files, Loader2, Minus, Plus, RotateCcw, Save, Search, StickyNote, Trash2, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
-import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, programPeriod, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
+import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, programPeriod, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, changeSplit, sumHours, MAX_HOURS, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { ATTEND_MEMO, buildAddAttendHwpx } from "./addAttendHwpx.js";
 import AddDates from "./AddDates.jsx";
 import { awayOf, clashes, dateGroups, daysOf, patchBook, periodOf } from "./addDates.js";
@@ -196,7 +196,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const plan = { ...fresh, ...(all?.[subject] || {}) };
   const credit = Number(plan.credit) || 4;
   const total = hoursOf(credit);
-  const sum = (Number(plan.split.emo) || 0) + (Number(plan.split.task) || 0) + (Number(plan.split.online) || 0);
+  const sum = sumHours(plan.split);
   const issues = checkPlan(plan);
 
   const save = (next, now = false) => {
@@ -225,11 +225,10 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
     if (confirmChange(split)) edit({ credit: c, ...repartition(plan, split, unitList) });
   };
   const setSplit = (k, v) => {
-    const val = Math.max(0, Math.min(k === "emo" ? Math.min(EMO_MAX, total) : total, v));
-    const split = k === "emo" ? splitFor(credit, modeOf(plan.mode), val) : { ...plan.split, [k]: val };
+    const split = changeSplit(credit, modeOf(plan.mode), plan.split, k, v);
     if (!confirmChange(split)) return;
     edit(repartition(plan, split));
-    if (k === "emo") setShared({ emoHours: val });
+    if (k === "emo") setShared({ emoHours: split.emo });
   };
   const setRow = (i, patch) => edit({ rows: plan.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   // 공통 값 바꾸기: 저장된 모든 과목 계획의 정서 지원 줄 · 운영시기를 한 번에 바꿔요
@@ -354,6 +353,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const failNow = useMemo(() => withDraft(failLists, draft), [failLists, draft]);
   if (loadError) return <section className="kpa-card kap"><div role="alert">계획을 불러오지 못했습니다. <button type="button" className="kap-b" onClick={retry}>다시 불러오기</button></div></section>;
   if (all == null) return <section className="kpa-card kap"><LoadState title="추가학습 계획"/></section>;
+  const hoursIn = s => sumHours(all?.[s]?.split) || hoursOf(Number(all?.[s]?.credit || creditOf(s)) || 4);
   const done = s => { const p = all?.[s]; return p && !checkPlan({ ...p, subject: s }).length; };
   const compact = getUiMode() !== "classic";
   const canReview = compact && typeof recognitionOf === "function" && subjects.includes(subject);
@@ -399,7 +399,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   const combinedButton = <button type="button" data-kdn-bare className="kap-b is-strong" onClick={downloadAll} disabled={busy || !subjects.length}><Files size={15} /> 합본 한글 파일({subjects.length}과목)</button>;
   const downloadButton = <button type="button" data-kdn-bare className="kap-dl" onClick={() => download()} disabled={busy || !plan.subject}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} 이 과목 한글로 받기</button>;
   const downloads = <PlanDownloads whole={whole} waitingOf={s => waiting(new Map([[s, failNow.get(s) || []]]))} onConfirm={confirmFail} subject={subject} subjects={subjects} targetsOf={targetsOf} busy={busy} memoCount={MEMO_GUIDE.length + ATTEND_MEMO.length}
-    hoursText={s => { const c = Number(planOf(s).credit) || 4; return `${c}학점 · ${hoursOf(c)}시수`; }}
+    hoursText={s => { const c = Number(planOf(s).credit) || 4; return `${c}학점 · ${sumHours(planOf(s).split) || hoursOf(c)}시수`; }}
     onPlan={downloadPlans} onAttend={downloadAttend} onBlank={part => (part === "book" ? downloadAttendBlank() : downloadBlank())}
     onStudents={s => { if (s) selectSubject(s); setFailBy(s ? "subject" : "student"); setView("fail"); }} onMemo={() => { setView(""); setMemoOpen(true); }} />;
   const viewTabs = canConfirm && <span className="kap-seg kap-views" role="group" aria-label="보기">
@@ -455,12 +455,12 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
     <aside className="kap-side" aria-label="과목">
       <div className="hd"><b>과목</b><span>완료 <em>{subjects.filter(done).length}</em> / {subjects.length}</span></div>
       {subjects.length > 6 && <label className="kap-find"><Search size={14} aria-hidden="true" /><input value={find} onChange={e => setFind(e.target.value)} placeholder="과목 찾기" aria-label="과목 찾기" />{find && <button type="button" data-kdn-bare onClick={() => setFind("")} aria-label="지우기"><X size={13} /></button>}</label>}
-      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject && !whole} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{shown === "fail" ? `확정 ${failOf(x).filter(s => s.on).length}` : `${hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수`}</small></button></li>; })}</ul>
+      {subjects.length > 0 ? <ul className="kap-list" role="tablist" aria-orientation="vertical">{subjects.filter(x => !find.trim() || x.includes(find.trim())).map(x => { const ok = done(x), started = !!all?.[x]; return <li key={x}><button type="button" data-kdn-bare role="tab" aria-selected={x === subject && !whole} onClick={() => selectSubject(x)}><i className={ok ? "ok" : started ? "wip" : ""} aria-label={ok ? "다 적음" : started ? "적는 중" : "아직"}>{ok && <Check size={11} strokeWidth={3.5} />}</i><span>{x}</span><small>{shown === "fail" ? `확정 ${failOf(x).filter(s => s.on).length}` : `${hoursIn(x)}시수`}</small></button></li>; })}</ul>
         : <input className="kap-in" value={subject} placeholder="과목명" onChange={e => setSubject(e.target.value)} aria-label="과목명" />}
       {compact && <button type="button" className="kap-tools-toggle" data-kdn-bare onClick={()=>{setView("");setToolsOpen(reviewing || !toolsOpen);}} aria-expanded={!reviewing && toolsOpen}>전체 과목 작업 <ChevronDown size={14}/></button>}
       {compact && blankButton}
       {compact && <div className="ln-plan-check">
-        <span>운영 시수 <b>{sum} / {total}</b></span>
+        <span>운영 시수 <b title={`${credit}학점은 최소 ${total}시수입니다`}>{sum} / 최소 {total}</b></span>
         <span>차시별 담당 <b>{plan.rows.filter(r=>r.teacher).length} / {plan.rows.length}</b></span>
       </div>}
       {!compact && resetButtons}
@@ -471,10 +471,10 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
         <b className="kap-current">{whole ? "전체 과목" : subject || "과목"}</b>
         {subjects.length > 0
           ? <select className="kap-choose" aria-label="계획서 과목" value={subject} onChange={e=>selectSubject(e.target.value)}>
-            {subjects.map(x=><option key={x} value={x}>{x} · {hoursOf(Number(all?.[x]?.credit || creditOf(x)) || 4)}시수{done(x)?" · 완료":""}</option>)}
+            {subjects.map(x=><option key={x} value={x}>{x} · {hoursIn(x)}시수{done(x)?" · 완료":""}</option>)}
           </select>
           : <input className="kap-choose" value={subject} placeholder="과목명" onChange={e=>setSubject(e.target.value)} aria-label="과목명" />}
-        {!whole && <span className="kap-credit">{credit}학점 · {sum}/{total}시수</span>}
+        {!whole && <span className="kap-credit">{credit}학점 · {sum}시수</span>}
         <span className="sp" />
         {reviewing && !whole && shown !== "fail" && shown !== "dates" && saveStatus}
         <div className="kap-work-tools">
@@ -548,11 +548,11 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
         <span className={`st${missing.length ? " warn" : " ok"}`} title="모든 반 담당 교사 성명을 적어요(대상 학생 유무와 관계없이)">{cand.length ? (missing.length ? `${missing.length}명 빠짐` : "모두 적음") : ""}</span>
       </div>; })()}
 
-    <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum === total ? " ok" : " bad"}`}>{sum} / {total}</span><span className="kap-fix" title="정서적 지원(SLAT 등)은 아래 칸에서 8시수까지 늘릴 수 있어요(4시수씩 두 프로그램)">정서 {Number(plan.split.emo) || 0} +</span><span className="kap-modes" role="group" aria-label="나머지 시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={modeOf(plan.mode) === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
+    <h4 className="kap-h">2. 운영 방법별 시수 <span className={`kap-sum${sum >= total && sum <= MAX_HOURS ? " ok" : " bad"}`}>{sum} / 최소 {total}</span><span className="kap-fix" title="정서적 지원(SLAT 등)은 아래 칸에서 8시수까지 늘릴 수 있어요(4시수씩 두 프로그램)">정서 {Number(plan.split.emo) || 0} +</span><span className="kap-modes" role="group" aria-label="나머지 시수 구성">{SPLIT_MODES.map(([k, l]) => <button key={k} type="button" data-kdn-bare aria-pressed={modeOf(plan.mode) === k} onClick={() => resplit(k)} title="학점 시수를 이 구성으로 다시 나눠요(적은 내용은 그대로)">{l}</button>)}</span><button type="button" data-kdn-bare className="kap-mini" onClick={() => resplit()} title="고른 구성으로 학점 시수를 다시 나눠요(적은 내용은 그대로)"><RotateCcw size={13} /> 다시 나누기</button></h4>
     <div className="kap-tw"><table className="kap-t">
       <thead><tr><th>구분</th>{ADD_METHODS.slice().reverse().map(([k, label]) => <th key={k} className={`m-${METHOD_TONE[k]}`}>{label}</th>)}</tr></thead>
       <tbody>
-        <tr><th scope="row">시수</th>{ADD_METHODS.slice().reverse().map(([k]) => { const v = Number(plan.split[k]) || 0; const cap = k === "emo" ? Math.min(EMO_MAX, total) : total; return <td key={k}><span className="kap-step"><button type="button" data-kdn-bare onClick={() => setSplit(k, v - 1)} disabled={v <= 0} aria-label="하나 줄이기"><Minus size={14} /></button><b className={k === "emo" && v > cap ? "bad" : ""}>{v}</b><button type="button" data-kdn-bare onClick={() => setSplit(k, v + 1)} disabled={v >= cap} aria-label="하나 늘리기"><Plus size={14} /></button></span></td>; })}</tr>
+        <tr><th scope="row">시수</th>{ADD_METHODS.slice().reverse().map(([k]) => { const v = Number(plan.split[k]) || 0; const cap = k === "emo" ? EMO_MAX : MAX_HOURS, full = v >= cap || (sum >= MAX_HOURS && (k !== "emo" || sum > total)); return <td key={k}><span className="kap-step"><button type="button" data-kdn-bare onClick={() => setSplit(k, v - 1)} disabled={v <= 0} aria-label="하나 줄이기"><Minus size={14} /></button><b className={k === "emo" && v > cap ? "bad" : ""}>{v}</b><button type="button" data-kdn-bare onClick={() => setSplit(k, v + 1)} disabled={full} aria-label="하나 늘리기"><Plus size={14} /></button></span></td>; })}</tr>
         <tr><th scope="row">운영시기</th><td colSpan={2}><input className="kap-in" value={plan.when || ""} onChange={e => edit({ when: e.target.value })} aria-label="온라인·보충과제 운영시기" /></td><td>{(Number(plan.split.emo) || 0) > EMO_BLOCK ? <div className="kap-when2"><input className="kap-in" value={programPeriod(plan)} placeholder="예) 12월 31일(목) 1-4교시" onChange={e => setShared({ emoWhen: e.target.value })} aria-label="첫 프로그램 운영시기" title={`학년 공통 · 1~${EMO_BLOCK}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /><input className="kap-in" value={programPeriod(plan, 1)} placeholder="두 번째 프로그램 운영시기" onChange={e => setShared({ emoWhen2: e.target.value })} aria-label="두 번째 프로그램 운영시기" title={`학년 공통 · ${EMO_BLOCK + 1}~${EMO_MAX}시수 프로그램 운영시기. 고치면 모든 과목에 같이 바뀌어요`} /></div> : <input className="kap-in" value={programPeriod(plan)} placeholder="예) 12월 31일(목) 1-4교시" onChange={e => setShared({ emoWhen: e.target.value })} aria-label="정서적 지원 프로그램 운영시기" title="학년 공통: 고치면 모든 과목에 같이 바뀌어요" />}</td></tr>
       </tbody>
     </table></div>
@@ -800,7 +800,7 @@ const CSS = `
 .kap-mk{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 0}.kap-ck{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--kis);white-space:nowrap;cursor:pointer}.kap-ck input{width:15px;height:15px;accent-color:#2457c5}.kap-mk select{height:34px;max-width:150px;border-radius:9px;border:1px solid color-mix(in srgb,var(--ki) 16%,transparent);background:var(--ks);font:inherit;font-size:13px;color:var(--ki);padding:0 6px}
 .kap-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 0;font-size:15px;font-weight:700;color:var(--ki)}
 .kap-sum{padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
-.kap-sum.ok{background:#e6f4ec;color:#13804f}.kap-sum.bad{background:#fff4dc;color:#a15c00}
+.kap-sum.ok{background:#e6f4ec;color:#0f6f43}.kap-sum.bad{background:#fff4dc;color:#a15c00}
 .kap-tw{overflow-x:auto}
 .kap-t{width:100%!important;border-collapse:collapse;font-size:14px;min-width:0}
 .kap-t :is(th,td){height:44px;padding:4px 10px;border:1px solid color-mix(in srgb,var(--ki) 14%,transparent);text-align:center;vertical-align:middle;white-space:nowrap}

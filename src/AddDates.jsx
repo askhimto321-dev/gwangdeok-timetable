@@ -17,6 +17,8 @@ export default function AddDates({ groups, subject, modes, book, period, allDays
   const context = { days, away };
   const cells = shown.flatMap(g => g.sessions.map(s => [g, s]));
   const blank = cells.filter(([, s]) => !s.date).length, bad = cells.filter(([g, s]) => clashes(g, s, context)).length;
+  // 정서지원은 계획서의 운영시기를 따르므로 결석과 겹쳐도 다른 날로 배정하지 않는다.
+  const open = cells.filter(([g, s]) => !s.date || (!s.fixed && clashes(g, s, context))).length;
   const load = new Map();
   groups.forEach(g => g.sessions.forEach(s => { if (s.date) g.students.forEach(x => load.set(`${x.sid}|${s.date}`, (load.get(`${x.sid}|${s.date}`) || 0) + 1)); }));
 
@@ -38,7 +40,7 @@ export default function AddDates({ groups, subject, modes, book, period, allDays
         <input type="date" value={period.to} min={period.from || undefined} onChange={e => setPeriod("to", e.target.value)} aria-label="종료일" />
       </span>
       <select value={mode} onChange={e => setMode(e.target.value)} aria-label="배정 방식"><option value="random">무작위</option><option value="spread">기간에 고르게</option></select>
-      <button type="button" data-kdn-bare className="kap-b kap-dates-b" disabled={saving || !(blank + bad)} onClick={() => assign(true)} title="적어 둔 날짜는 그대로 두고, 빈 칸과 결석한 날만 배정합니다"><Dices size={15} aria-hidden="true" />빈 칸 배정</button>
+      <button type="button" data-kdn-bare className="kap-b kap-dates-b" disabled={saving || !open} onClick={() => assign(true)} title="적어 둔 날짜는 그대로 두고, 빈 칸과 결석한 날만 배정합니다"><Dices size={15} aria-hidden="true" />빈 칸 배정</button>
       <button type="button" data-kdn-bare className="kap-b kap-dates-b" disabled={saving || !cells.length} onClick={() => assign(false)}><Dices size={15} aria-hidden="true" />모두 다시 배정</button>
       <span className="kap-dates-save">
         <button type="button" data-kdn-bare className="kap-b kap-dates-b" disabled={saving || !dirty} onClick={onReset}><RotateCcw size={15} aria-hidden="true" />되돌리기</button>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { defaultSplit, buildRows, hiddenPlanSlots, reconfigurePlan, splitFor, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
+import { defaultSplit, buildRows, hiddenPlanSlots, changeSplit, planHoursError, reconfigurePlan, splitFor, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
 
 const template = fs.readFileSync(new URL("../public/forms/addplan-template.hwpx", import.meta.url));
 const texts = xml => [...xml.matchAll(/<hp:t>(.*?)<\/hp:t>/gs)].map(m => m[1]);
@@ -197,4 +197,27 @@ test("양식에 없는 차시별 날짜는 예전에 저장된 값이 있어도 
   const filled = { ...plan, emoWhen: "12월 31일(목) 1-4교시" };
   assert.equal(emoWhenText(filled), "12월 31일(목) 1-4교시");
   assert.ok(!checkPlan(filled).some(t => t.includes("운영시기")));
+});
+
+test("학점 × 3은 최소 시수다: 넘겨도 되고, 모자라거나 양식의 12시수를 넘으면 막는다", async () => {
+  const of = (credit, split) => ({ subject: "가상 과목", credit, split, rows: buildRows(split) });
+  assert.equal(planHoursError(of(1, { emo: 3, task: 1, online: 0 })), "");
+  assert.match(planHoursError(of(1, { emo: 1, task: 1, online: 0 })), /3시수\(학점 × 3\) 이상/);
+  assert.equal(planHoursError(of(3, { emo: 4, task: 8, online: 0 })), "");
+  assert.match(planHoursError(of(4, { emo: 4, task: 9, online: 0 })), /12시수까지/);
+  assert.match(planHoursError({ ...of(1, { emo: 3, task: 1, online: 0 }), rows: buildRows({ emo: 3 }) }), /실제 차시가 다릅니다/);
+  const tpl = template;
+  const xml = new TextDecoder().decode((await unzip(await buildAddPlanHwpx(tpl.buffer.slice(tpl.byteOffset, tpl.byteOffset + tpl.length), of(1, { emo: 3, task: 1, online: 0 })))).find(f => f.name === "Contents/section0.xml").bytes);
+  assert.ok(xml.includes('rowCnt="5"'));
+});
+
+test("시수 바꾸기: 정서는 최소 시수에 맞춰 나머지를 나누고, 넘긴 계획은 다른 칸을 지키며 12시수에서 멈춘다", () => {
+  const exact = { emo: 1, task: 1, online: 1 };
+  assert.deepEqual(changeSplit(1, "mix", exact, "emo", 2), { emo: 2, task: 1, online: 0 });
+  assert.deepEqual(changeSplit(1, "mix", { emo: 3, task: 0, online: 0 }, "emo", 4), { emo: 4, task: 0, online: 0 });
+  assert.deepEqual(changeSplit(1, "mix", { emo: 3, task: 1, online: 0 }, "emo", 4), { emo: 4, task: 1, online: 0 });
+  assert.deepEqual(changeSplit(1, "mix", exact, "task", 2), { emo: 1, task: 2, online: 1 });
+  assert.deepEqual(changeSplit(4, "mix", { emo: 4, task: 4, online: 4 }, "emo", 5), { emo: 5, task: 4, online: 3 });
+  assert.deepEqual(changeSplit(4, "mix", { emo: 4, task: 4, online: 4 }, "task", 5), { emo: 4, task: 4, online: 4 });
+  assert.deepEqual(changeSplit(3, "mix", { emo: 4, task: 4, online: 4 }, "emo", 9), { emo: 4, task: 4, online: 4 });
 });
