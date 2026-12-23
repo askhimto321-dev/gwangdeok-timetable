@@ -1,6 +1,8 @@
 // 추가학습 출석부 날짜: 학생이 등교한 날을 정하고, 그날 가운데서 차시별 날짜를 배정한다.
+// 참여시간은 등교한 날이면 1, 결석한 날이면 0으로 채우고, 다를 때만 직접 고친 값을 쓴다.
 // 저장: 최성보 자료의 addBook
-//   { from, to, skip: { [날짜]: true }, away: { [학번]: { [날짜]: 결석 여부 } }, dates: { [과목]: { [담당교사]: { task, emo, online } } } }
+//   { from, to, skip: { [날짜]: true }, away: { [학번]: { [날짜]: 결석 여부 } }, dates: { [과목]: { [담당교사]: { task, emo, online } } },
+//     join: { [학번]: { [과목]: { [차시]: { d: 날짜, v: 0 | 1 } } } } }
 import { absenceEffect, isoOf, dateOf, schoolDays } from "./preventAttendance.js";
 import { defaultSplit, EMO_BLOCK, programPeriod } from "./addPlanHwpx.js";
 
@@ -58,9 +60,9 @@ export function dateGroups(plans, book, year) {
   });
 }
 export const absentees = (group, iso, away) => (iso ? group.students.filter(s => away(s.sid, iso)) : []);
-// 다시 정해야 하는 칸: 학생이 결석한 날이거나, 보충·온라인이 수업일이 아닌 날
-export const clashes = (group, session, { days, away }) => !!session.date
-  && (absentees(group, session.date, away).length > 0 || (!session.fixed && !days.includes(session.date)));
+// 다시 정해야 하는 칸: 학생이 결석한 날이거나 수업일이 아닌 날. 계획서로 정해진 정서지원 날은 결석이면 참여시간만 0이 된다.
+export const clashes = (group, session, { days, away }) => !!session.date && session.date !== session.fixed
+  && (absentees(group, session.date, away).length > 0 || !days.includes(session.date));
 
 const datesFrom = sessions => sessions.reduce((all, s) => { (all[s.key] ||= [])[s.k] = s.date; return all; }, {});
 export const withDate = (group, session, date) => datesFrom(group.sessions.map(s => (s === session ? { ...s, date } : s)));
@@ -102,6 +104,25 @@ export function assignDates(groups, { days, away, others = [], mode = "random", 
     }
     return { group, dates: datesFrom(sessions) };
   });
+}
+
+// 참여시간: 1 · 0, 날짜를 정하지 않았으면 null. 직접 고친 값은 그때의 날짜가 그대로일 때만 쓴다.
+export const slotOf = session => `${session.key}${session.k}`;
+export const autoHour = (session, sid, away) => (session.date ? Number(!away(sid, session.date)) : null);
+export function hourOf(subject, session, sid, { away, join }) {
+  const own = record(record(record(join)[sid])[subject])[slotOf(session)];
+  return session.date && own?.d === session.date ? Number(!!own.v) : autoHour(session, sid, away);
+}
+export const hoursIn = hours => (hours?.length && hours.every(h => h != null) ? hours.reduce((n, h) => n + h, 0) : null);
+// 출석부·총괄표에 적을 학생별 참여시간을 붙인다.
+export function withHours(plan, book, year, away) {
+  const groups = new Map(dateGroups([plan], book, year).map(g => [g.teacher, g.sessions]));
+  return { ...plan, targets: (plan.targets || []).map(t => ({ ...t, hours: groups.get(teacherKey(t)).map(s => hourOf(plan.subject, s, t.sid, { away, join: book?.join })) })) };
+}
+// 운영방법별 참여시수: 그 방법의 날짜를 다 정했을 때만 합계를 낸다.
+export function methodHours(plan, hours = []) {
+  let from = 0;
+  return Object.fromEntries(Object.entries(countsOf(plan)).map(([key, n]) => { const own = hours.slice(from, from += n); return [key, n ? hoursIn(own) : hours.length ? 0 : null]; }));
 }
 
 // 저장 전 바뀐 값: { '["away","20101","2026-12-15"]': true }. 값이 null이면 지운다.

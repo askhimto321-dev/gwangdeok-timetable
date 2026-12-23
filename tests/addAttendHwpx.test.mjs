@@ -62,7 +62,7 @@ test("추가학습 출석부: 학점에 맞춰 차시 칸을 만들고 표는 �
   }
 });
 
-test("추가학습 출석부: 시수와 명단은 채우고 날짜·운영시수·참여시간은 비운다", async () => {
+test("추가학습 출석부: 시수와 명단, 차시마다 운영시수 1을 적고 정하지 않은 날짜·참여시간은 비운다", async () => {
   const { secs, get } = await sections([plan(3, people(2))], "book");
   assert.match(text(secs[0]), /2027학년도 1학기 \( 화학 &amp; 생활 \) 추가학습 출석부/);
   assert.match(text(secs[0]), /담당교사 : +교사A +\(인\)/);
@@ -71,7 +71,8 @@ test("추가학습 출석부: 시수와 명단은 채우고 날짜·운영시수
   assert.equal(grid.length, 4 + 4); // 학생 두 명 = 네 줄
   assert.deepEqual(grid[4].slice(0, 3), ["1", "20101", "학생1"]);
   assert.deepEqual(grid[6].slice(0, 3), ["2", "20102", "학생2"]);
-  for (const row of [grid[2], grid[3], ...grid.slice(4)]) assert.ok(row.slice(4, -1).every(v => v === ""));
+  for (const row of [grid[2], ...grid.slice(4)]) assert.ok(row.slice(4).every(v => v === "" || v === "총계"));
+  assert.deepEqual(grid[3].slice(4, 13), Array(9).fill("1"));
   assert.doesNotMatch(secs[0], /김광덕|통합과학2|○|12\/14|type="MEMO"/);
   assert.doesNotMatch(get("Contents/header.xml"), /textColor="#0000FF"/i);
 });
@@ -144,4 +145,20 @@ test("추가학습 인쇄: 확정한 학생이 있는 과목만 학생 수만큼
   assert.equal(sum.match(/<section/g).length, 1);
   assert.equal(sum.match(/<tbody>[\s\S]*<\/tbody>/)[0].match(/<tr>/g).length, 9);
   assert.equal(attendHtml([plan(2)], "book"), "");
+});
+
+test("추가학습 출석부·총괄표: 참여시간과 합계를 적고, 날짜를 덜 정한 운영방법은 비운다", async () => {
+  const hours = [[1, 1, 0, 1, 1, 1, 1, 1, 1], [1, 1, 1, 0, 0, 0, 0, 1, null]];
+  const p = plan(3, people(2).map((s, i) => ({ ...s, hours: hours[i] })));
+  const grid = readTable((await sections([p], "book")).secs[0], 1).grid;
+  assert.deepEqual(grid[4].slice(4), ["1", "1", "0", "1", "1", "1", "1", "1", "1", "8"]);
+  assert.deepEqual(grid[6].slice(4), ["1", "1", "1", "0", "0", "0", "0", "1", "", ""]);
+  const { secs } = await sections([p], "sum"), sum = readTable(secs[0], 0).grid;
+  assert.deepEqual(sum[1].slice(3), ["4", "2", "2", "8"]);
+  assert.deepEqual(sum[2].slice(3), ["0", "3", "", "3"]);
+  assert.deepEqual([...secs[0].matchAll(/name="LastResult">(\d+)/g)].map(m => m[1]), ["8", "3"]);
+  assert.match(secs[0], /=SUM\(D\?:F\?\)\?\?%g,;;8</);
+  const cells = html => [...html.matchAll(/<tr class="hi">[\s\S]*?<\/tr>/g)].map(m => [...m[0].matchAll(/<td[^>]*>([^<]*)<\/td>/g)].slice(4).map(x => x[1]).join(","));
+  assert.deepEqual(cells(attendHtml([p], "book")), ["1,1,0,1,1,1,1,1,1,8", "1,1,1,0,0,0,0,1,,"]);
+  assert.match(attendHtml([p], "sum"), /학생1<\/td><td>4<\/td><td>2<\/td><td>2<\/td><td>8<\/td>/);
 });

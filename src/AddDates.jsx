@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Dices, Loader2, RotateCcw, Save, UserCheck } from "lucide-react";
-import { absentees, assignDates, clashes, pathKey, shortDate, withDate } from "./addDates.js";
+import { absentees, assignDates, autoHour, clashes, hourOf, hoursIn, pathKey, shortDate, slotOf, withDate } from "./addDates.js";
 import { dateOf } from "./preventAttendance.js";
 import "./addDates.css";
 
@@ -16,8 +16,9 @@ export default function AddDates({ groups, subject, modes, book, period, allDays
   const students = [...new Map(shown.flatMap(g => g.students).map(s => [s.sid, s])).values()].sort((a, b) => a.sid.localeCompare(b.sid));
   const context = { days, away };
   const cells = shown.flatMap(g => g.sessions.map(s => [g, s]));
+  const most = Math.max(1, ...shown.map(g => g.sessions.length));
   const blank = cells.filter(([, s]) => !s.date).length, bad = cells.filter(([g, s]) => clashes(g, s, context)).length;
-  // 정서지원은 계획서의 운영시기를 따르므로 결석과 겹쳐도 다른 날로 배정하지 않는다.
+  // 정서지원은 계획서의 운영시기를 따르므로 다른 날로 배정하지 않는다.
   const open = cells.filter(([g, s]) => !s.date || (!s.fixed && clashes(g, s, context))).length;
   const load = new Map();
   groups.forEach(g => g.sessions.forEach(s => { if (s.date) g.students.forEach(x => load.set(`${x.sid}|${s.date}`, (load.get(`${x.sid}|${s.date}`) || 0) + 1)); }));
@@ -28,6 +29,8 @@ export default function AddDates({ groups, subject, modes, book, period, allDays
     onPatch(Object.assign({}, ...assignDates(shown, { ...context, others, mode, blanksOnly }).map(({ group, dates }) => putDates(group, dates))));
   };
   const toggleAway = (sid, iso) => { const next = !away(sid, iso); onPatch({ [pathKey("away", sid, iso)]: next === recorded(sid, iso) ? null : next }); };
+  // 등교일에서 나온 값과 같아지면 직접 고친 값을 지운다.
+  const putHour = (g, s, sid, v) => onPatch({ [pathKey("join", sid, g.subject, slotOf(s))]: v === autoHour(s, sid, away) ? null : { d: s.date, v } });
   const toggleDay = iso => onPatch({ [pathKey("skip", iso)]: book.skip?.[iso] ? null : true });
   const setPeriod = (key, value) => onPatch({ [pathKey(key)]: value || null });
 
@@ -44,7 +47,7 @@ export default function AddDates({ groups, subject, modes, book, period, allDays
       <button type="button" data-kdn-bare className="kap-b kap-dates-b" disabled={saving || !cells.length} onClick={() => assign(false)}><Dices size={15} aria-hidden="true" />모두 다시 배정</button>
       <span className="kap-dates-save">
         <button type="button" data-kdn-bare className="kap-b kap-dates-b" disabled={saving || !dirty} onClick={onReset}><RotateCcw size={15} aria-hidden="true" />되돌리기</button>
-        <button type="button" data-kdn-bare className="kap-fail-go" disabled={saving || !dirty} onClick={onSave}>{saving ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}날짜 저장</button>
+        <button type="button" data-kdn-bare className="kap-fail-go" disabled={saving || !dirty} onClick={onSave}>{saving ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}저장</button>
       </span>
     </div>
     {!students.length ? <div className="kap-dates-none"><span>확정한 학생이 없습니다.</span><button type="button" data-kdn-bare className="kap-b kap-dates-b" onClick={onStudents}><UserCheck size={15} aria-hidden="true" />학생 확정하기</button></div> : <>
@@ -62,24 +65,28 @@ export default function AddDates({ groups, subject, modes, book, period, allDays
           </td>; })}</tr>)}</tbody>
       </table>
     </div>
-    <p className="kap-dates-note">칸을 누르면 등교와 결석이 바뀝니다. 숫자는 그날 배정한 차시 수입니다.{basis && ` 출결 파일은 ${basis}까지 반영했습니다. 그 뒤 결석은 직접 표시하세요.`}</p>
+    <p className="kap-dates-note">칸을 누르면 등교와 결석이 바뀝니다. 숫자는 그날 배정한 차시 수입니다. 아래 참여시간은 등교하면 1, 결석하면 0이고 눌러서 고칩니다.{basis && ` 출결 파일은 ${basis}까지 반영했습니다. 그 뒤 결석은 직접 표시하세요.`}</p>
     </>}
-    <h3>차시별 날짜{bad > 0 && <em role="status">확인할 날짜 {bad}칸</em>}{blank > 0 && <span>빈 칸 {blank}</span>}</h3>
+    <h3>차시별 날짜와 참여시간{bad > 0 && <em role="status">확인할 날짜 {bad}칸</em>}{blank > 0 && <span>빈 칸 {blank}</span>}</h3>
     <div className="kap-reco-scroll kap-dates-list">
-      <table aria-label="차시별 날짜">
-        <colgroup><col className="c-book" /><col /></colgroup>
-        <thead><tr><th scope="col">출석부</th><th scope="col">차시별 날짜</th></tr></thead>
-        <tbody>{shown.map(g => <tr key={g.id}>
-          <th scope="row"><b>{g.subject}</b><span>{g.teacher || "담당 미정"}</span><span title={g.students.map(sidLabel).join(", ")}>{g.students.length === 1 ? sidLabel(g.students[0]) : `${sidLabel(g.students[0])} 외 ${g.students.length - 1}명`}</span></th>
-          <td><div className="kap-dates-ss">{g.sessions.map(s => {
+      <table aria-label="차시별 날짜와 참여시간">
+        <colgroup><col className="c-who" />{Array.from({ length: most }, (_, i) => <col key={i} />)}<col className="c-sum" /></colgroup>
+        {shown.map(g => { const left = most - g.sessions.length, gap = left > 0 && <td colSpan={left} className="gap" aria-hidden="true" />; return <tbody key={g.id}>
+          <tr className="hd"><th colSpan={most + 2} scope="rowgroup"><span><b>{g.subject}</b> {g.teacher || "담당 미정"}</span></th></tr>
+          <tr><th scope="row">차시</th>{g.sessions.map(s => <th key={s.no} scope="col">{s.no}<small>{s.name}</small></th>)}{gap}<th scope="col">총계</th></tr>
+          <tr><th scope="row">날짜</th>{g.sessions.map(s => {
             const gone = absentees(g, s.date, away), wrong = clashes(g, s, context);
             const options = [...new Set([...days, s.fixed, s.date].filter(Boolean))].sort();
-            return <label key={s.no} data-kind={s.key} data-clash={wrong || undefined} title={wrong ? (gone.length ? `결석: ${gone.map(sidLabel).join(", ")}` : "수업일이 아닌 날짜입니다") : undefined}>
-              <span>{s.no} {s.name}</span>
+            return <td key={s.no} data-clash={wrong || undefined} title={gone.length ? `결석: ${gone.map(sidLabel).join(", ")}` : wrong ? "수업일이 아닌 날짜입니다" : undefined}>
               <select value={s.date} disabled={saving} onChange={e => onPatch(putDates(g, withDate(g, s, e.target.value)))} aria-label={`${g.subject} ${g.teacher || "담당 미정"} ${s.no}차시 날짜${gone.length ? ` · 결석 ${gone.length}명` : ""}`}>
                 <option value="">–</option>
                 {options.map(d => { const n = absentees(g, d, away).length; return <option key={d} value={d}>{shortDate(d)}{d === s.date ? "" : ` ${weekday(d)}${n ? ` · 결석 ${n}명` : ""}`}</option>; })}
-              </select></label>; })}</div></td></tr>)}</tbody>
+              </select></td>; })}{gap}<td /></tr>
+          <tr><th scope="row">운영시수</th>{g.sessions.map(s => <td key={s.no}>1</td>)}{gap}<td>{g.sessions.length}</td></tr>
+          {g.students.map(x => { const hours = g.sessions.map(s => hourOf(g.subject, s, x.sid, { away, join: book.join })); return <tr key={x.sid}><th scope="row">{sidLabel(x)}</th>
+            {g.sessions.map((s, i) => <td key={s.no} data-hour={hours[i] ?? undefined}><button type="button" data-kdn-bare disabled={saving || hours[i] == null} aria-pressed={hours[i] === 1} onClick={() => putHour(g, s, x.sid, 1 - hours[i])} aria-label={`${g.subject} ${sidLabel(x)} ${s.no}차시 참여시간 ${hours[i] ?? "없음"}`}>{hours[i] ?? "–"}</button></td>)}
+            {gap}<td className="sum">{hoursIn(hours) ?? "–"}</td></tr>; })}
+        </tbody>; })}
       </table>
     </div></>}
   </section>;

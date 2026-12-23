@@ -16,7 +16,7 @@ import { readStorage, updateStorage } from "./storage.js";
 import { ADD_METHODS, methodLabel, CREDIT_TABLE, EMO_CAP, EMO_MAX, EMO_BLOCK, programPeriod, emoWhenText, DEFAULT_EMO_TOPIC, MEMO_GUIDE, SPLIT_MODES, splitFor, changeSplit, sumHours, MAX_HOURS, hoursOf, buildRows, hiddenPlanSlots, reconfigurePlan, checkPlan, freshPlan, buildAddPlanHwpx, buildAddPlanHwpxMany } from "./addPlanHwpx.js";
 import { ATTEND_MEMO, buildAddAttendHwpx } from "./addAttendHwpx.js";
 import AddDates from "./AddDates.jsx";
-import { awayOf, clashes, dateGroups, daysOf, patchBook, periodOf } from "./addDates.js";
+import { awayOf, clashes, dateGroups, daysOf, patchBook, periodOf, withHours } from "./addDates.js";
 import { setDraft, waiting, withDraft } from "./addFail.js";
 import { builtInUnits, fillTaskTopics } from "./curriculum2022.js";
 
@@ -140,7 +140,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
     showToast(people > 1 ? `${people}명의 미도달 과목을 확정했습니다.` : picked.length ? `${entries[0].label} · ${what(picked)} 미도달을 확정했습니다.` : `${entries[0].label} · ${what(entries)} 확정을 해제했습니다.`, "success");
     return true;
   };
-  // 출석부 날짜: 고친 값은 '날짜 저장'을 누르거나 출석부를 받을 때 저장한다.
+  // 출석부 날짜: 고친 값은 저장을 누르거나 출석부·총괄표를 받을 때 저장한다.
   const [dateBy, setDateBy] = useState("all");
   const [dateSaving, setDateSaving] = useState(false);
   const { saved: savedBook, draft: dateDraft = {}, setDraft: setDateDraft = () => {}, onSave: onSaveDates, absences, off, endDate, basis } = dateInfo;
@@ -294,12 +294,13 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
   // 추가학습 출석부·총괄표: 시수는 계획서, 명단과 담당교사는 출석 자료에서 가져온다.
   const attendOf = s => ({ ...planOf(s), subject: s, year, sem, grade, ...targetsOf(s), dates: book.dates?.[s] });
   const downloadAttend = async (part, picked, forAll, pdf) => {
-    if (part === "book" && !(await saveDates())) return;
+    if (!(await saveDates())) return;
     setBusy(true);
     try {
-      const list = picked.map(attendOf);
-      const view = dateView(), wrong = part === "book" ? dateGroups(list, book, year).reduce((n, g) => n + g.sessions.filter(x => clashes(g, x, view)).length, 0) : 0;
-      const check = wrong && `결석한 학생이 있거나 수업일이 아닌 날짜가 ${wrong}칸 있습니다. '출석부 날짜'에서 확인하세요.`;
+      const view = dateView(), list = picked.map(s => withHours(attendOf(s), book, year, view.away));
+      const cells = dateGroups(list, book, year).flatMap(g => g.sessions.map(x => [g, x])), blank = cells.filter(([, x]) => !x.date).length;
+      const wrong = part === "book" ? cells.filter(([g, x]) => clashes(g, x, view)).length : 0;
+      const check = blank ? `날짜를 정하지 않은 ${blank}칸은 ${part === "book" ? "날짜와 참여시간" : "참여시수"}을 비웠습니다. '출석부 날짜'에서 배정하세요.` : wrong && `결석한 학생이 있거나 수업일이 아닌 날짜가 ${wrong}칸 있습니다. '출석부 날짜'에서 확인하세요.`;
       const label = part === "sum" ? "추가학습 참여시수 총괄표" : "추가학습 출석부";
       if (pdf) { const { printAttend } = await import("./addPrint.js"); printAttend(list, part, `${year}학년도 ${sem}학기 ${forAll ? `${grade}학년 ` : `${picked[0]} `}${label}`); if (check) showToast(check, "info"); return; }
       const bytes = await buildAddAttendHwpx(await fetchTemplate("addbook"), list, part);
@@ -415,7 +416,7 @@ function PlanEditor({ initialSubject, initialRecognition, initialFail = "", regi
     const list = [...new Set([...subjects, subject])].filter(Boolean).map(attendOf);
     return <AddDates {...dateView()} groups={dateGroups(list, book, year)} subject={dateBy === "all" ? "" : subject} book={book} basis={basis} dirty={dateDirty} saving={dateSaving} showToast={showToast}
       onPatch={patch => setDateDraft(d => ({ ...d, ...patch }))} onReset={() => setDateDraft(() => ({}))}
-      onSave={async () => { if (await saveDates()) showToast("출석부 날짜를 저장했습니다.", "success"); }} onStudents={() => setView("fail")}
+      onSave={async () => { if (await saveDates()) showToast("출석부 날짜와 참여시간을 저장했습니다.", "success"); }} onStudents={() => setView("fail")}
       modes={subjects.length > 0 && <span className="kap-seg kap-fail-by" role="group" aria-label="볼 과목">
         {[["all", "전체 과목"], ["subject", subject]].map(([k, name]) => <button key={k} type="button" data-kdn-bare aria-pressed={dateBy === k} onClick={() => setDateBy(k)}>{name}</button>)}
       </span>} />;
