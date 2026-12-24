@@ -8,11 +8,13 @@ const compiled = await build({
     contents: `
       import React from "react";
       import { renderToStaticMarkup } from "react-dom/server";
-      import { ClassTermTable, makeClassRanking } from "./src/ClassTermTable.jsx";
+      import { ClassTermChart } from "./src/ClassTermChart.jsx";
+      import { makeClassRanking } from "./src/classTermRanks.js";
+      import { chartTerms } from "./src/classTermChart.js";
       export { makeClassRanking };
       export const render = (ranking, selected, grades = false) =>
-        renderToStaticMarkup(React.createElement(ClassTermTable, {
-          ranking, metricLabel:"전교과", chart:{ selected, grades },
+        renderToStaticMarkup(React.createElement(ClassTermChart, {
+          ranking, terms:chartTerms(ranking.columns), selected, grades,
         }));
     `,
     resolveDir: process.cwd(),

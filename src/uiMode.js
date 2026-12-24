@@ -1208,34 +1208,6 @@ const SHARED_NEW_CSS = `
   .kdn-sim-chips b{font-weight:700}
   .kdn-sim-chips small{font-family:var(--kdn-num-font);font-size:13px;font-weight:700;color:var(--kdn-accent-text)}
   .kdn-sim-chips button.is-on{border-style:solid!important;background:var(--kdn-accent-soft)!important}
-  /* 학생 성적 비교 */
-  .kdn-cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px}
-  @media (max-width:900px){.kdn-cmp{grid-template-columns:minmax(0,1fr)}}
-  .kdn-cmp-card{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:18px;background:var(--kdn-surface);border:1px solid var(--kdn-line);min-width:0}
-  .kdn-cmp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-  .kdn-cmp-head b{font-size:16px;font-weight:800;color:var(--kdn-ink)}
-  .kdn-cmp-head span{font-size:12.5px;color:var(--kdn-muted)}
-  .kdn-cmp-bars{display:flex;flex-direction:column;gap:8px}
-  .kdn-cmp-bar{display:grid;grid-template-columns:24px minmax(90px,130px) minmax(0,1fr) 88px;gap:10px;align-items:center}
-  .kdn-cmp-bar .rk{font-family:var(--kdn-num-font);font-size:14px;font-weight:800;color:var(--kdn-muted);text-align:center}
-  .kdn-cmp-bar .nm{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--kdn-ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .kdn-cmp-bar .nm i{width:9px;height:9px;border-radius:99px;flex:none}
-  .kdn-cmp-bar .nm small{font-size:11.5px;font-weight:500;color:var(--kdn-muted)}
-  .kdn-cmp-bar .tr{height:14px;border-radius:999px;background:var(--kdn-surface-2);overflow:hidden}
-  .kdn-cmp-bar .tr i{display:block;height:100%;border-radius:999px}
-  .kdn-cmp-bar .vl{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
-  .kdn-cmp-bar .vl b{font-family:var(--kdn-num-font);font-size:17px;font-weight:800;color:var(--kdn-ink)}
-  .kdn-cmp-bar .vl small{font-size:11.5px;color:var(--kdn-muted)}
-  .kdn-cmp-svg{width:100%;height:auto}
-  .kdn-cmp-svg .grid{stroke:var(--kdn-line)}
-  .kdn-cmp-svg .axis,.kdn-cmp-svg .sem{fill:var(--kdn-muted);font-size:11.5px;font-family:var(--kdn-num-font)}
-  .kdn-cmp-legend{display:flex;gap:12px;flex-wrap:wrap}
-  .kdn-cmp-legend span{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--kdn-ink-soft)}
-  .kdn-cmp-legend i{width:12px;height:4px;border-radius:2px}
-  .kdn-cmp-chips{display:flex;gap:5px;flex-wrap:wrap}
-  .kdn-cmp-chip{display:inline-flex;align-items:stretch;border-radius:8px;overflow:hidden;border:1px solid var(--kdn-line)}
-  .kdn-cmp-chip small{display:flex;align-items:center;padding:4px 7px;background:var(--kdn-surface-2);font-size:11.5px;font-weight:600;color:var(--kdn-muted)}
-  .kdn-cmp-chip b{display:flex;align-items:center;padding:4px 8px;font-family:var(--kdn-num-font);font-size:14px;font-weight:800;color:var(--kdn-ink)}
   .kdn-mpage-off{display:none!important}
   @media print{body.print-minimum-dashboard .kdn-mpage-off{display:block!important}body.print-minimum-dashboard .minimum-rule-grid.kdn-mpage-off{display:grid!important}}
   /* NAVI 상세 카드(접힌 상태): 왼쪽 대학 요약 · 오른쪽 전형별 컷 비교를 나란히 두어 세로 길이를 줄입니다 */
@@ -2936,7 +2908,7 @@ const SHARED_NEW_CSS = `
   table:not(.gdt-table) td>.kdx-scale,table:not(.gdt-table) td>.kdn-pv-scale{margin-left:auto!important;margin-right:auto!important}
   table:not(.gdt-table) td .cg-name{justify-items:center;text-align:center;margin:0 auto}
   table:not(.gdt-table) td .kdn-conn-school{justify-content:center;margin:0 auto}
-  table:not(.gdt-table) td .cg-chg,table:not(.gdt-table) td .cg-ids{justify-content:center}
+  table:not(.gdt-table) td .cg-ids{justify-content:center}
   /* 시안 2 표 가독성: 같은 폭 숫자, 세 줄마다 옅은 띠(가로 읽기), 줄 간격 설정 */
   table:not(.student-timetable-table) td{font-variant-numeric:tabular-nums}
   /* :where로 우선순위 0 — 색칠된 칸(히트맵·강조)은 언제나 그 색이 이깁니다 */
@@ -4006,7 +3978,6 @@ const SHARED_NEW_CSS = `
   /* 화면 안에 직접 적힌(인라인) 작은 글자도 13px로(인쇄 영역은 그대로) */
   @media screen{.kdn-app [style*="font-size: 9px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 9.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 10.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 11.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *),.kdn-app [style*="font-size: 12.5px"]:not(#print-area *):not(.class-print-root *):not([class*="print-sheet"] *):not(.kd-print-doc *):not(.print-only *){font-size:13px!important}}
   /* 진한 그라데이션 머리 → 단색(글자 대비는 그대로) */
-  .kdn-app .cg-hero{background:#1d1f26!important}
   .kdn-app .kpa-hd .band{background:radial-gradient(520px 200px at 100% 0%,rgba(14,124,134,.42),transparent),#1d1f26!important;color:#eef3f3!important}
   .kdn-app .kpa-hd .nums{background:rgba(255,255,255,.06)!important}.kdn-app .kpa-hd .nums dd{color:#fff!important}.kdn-app .kpa-hd .kpa-ctl .seg button[aria-pressed="true"]{background:#3cc6cf!important;color:#0c2426!important}
   .kdn-app .kpa-hd .prog i{background:rgba(255,255,255,.16)!important}.kdn-app .kpa-hd .ey{background:rgba(255,255,255,.12)!important}
