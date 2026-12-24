@@ -58,7 +58,7 @@ import { SURVEY_FIELDS, SURVEY_GROUPS, parseCounselSurvey, mergeCounselSurveys, 
 import { mergeDuplicateTracks } from "./trackDedupe.js";
 import { pickUnitRecords, collapseCutRows } from "./naviCutAudit.js";
 import { featureAllowed } from "./staffPermissions.js";
-import { parseNeisClassReport } from "./neisClassReport.js";
+import { neisCourseLoads, parseNeisClassReport } from "./neisClassReport.js";
 import { admissionEligibilityInfo, SUPPORT_BAND_META } from "./admissionMetrics.js";
 import {
   parseSemesterSheet,
@@ -3200,12 +3200,13 @@ function MobileSubjectCards({ subjects = [], gradeSystem = 5 }) {
       const grade = getSubjectGrade(subject);
       const converted = grade == null || gradeSystem !== 5 ? null : Math.round(grade5to9(grade) * 100) / 100;
       const rank = asNumber(subject.rank);
+      const displayRank = rank ?? (/^\d+\s*\(\s*\d+\s*\)$/.test(String(subject.rank).trim()) ? subject.rank : null);
       const size = asNumber(subject.classSize);
       const top = rank != null && size ? Math.round((rank / size) * 1000) / 10 : null;
       return <div key={`${subject.subject}-${index}`} className="kdm-subj" style={{ "--cat": meta.color }}>
         <div className="nm"><b>{subject.subject}</b><span>{meta.label || meta.key}{typeMeta?.short ? ` · ${typeMeta.short}` : ""}{subject.credit ? ` · ${subject.credit}학점` : ""}</span></div>
         <div className="gr">{grade != null ? <><b>{grade}</b>{converted != null && <small>9등급 {converted}</small>}</> : <><b className="ach">{subject.achievement ?? "-"}</b><small>성취도</small></>}</div>
-        <div className="ft"><span>원점수 <em>{formatRawScore(subject)}</em></span>{grade != null && <span>성취도 <em>{subject.achievement ?? "-"}</em></span>}{rank != null && <span>석차 <em>{rank}{size ? `/${size}` : ""}</em>{top != null && top <= 10 ? <i>상위 {top}%</i> : null}</span>}</div>
+        <div className="ft"><span>원점수 <em>{formatRawScore(subject)}</em></span>{grade != null && <span>성취도 <em>{subject.achievement ?? "-"}</em></span>}{displayRank != null && <span>석차 <em>{displayRank}{size ? `/${size}` : ""}</em>{top != null && top <= 10 ? <i>상위 {top}%</i> : null}</span>}</div>
       </div>;
     })}
     <p className="kdm-hint">휴대폰을 가로로 돌리면 전체 표로 볼 수 있어요</p>
@@ -8293,7 +8294,8 @@ function BulkUpload({ gdb, persistGrades, showToast, currentGrade = "2", links }
             reportStudentsByKey[key] = collect("report:" + key,report.students);
             const existing = newSemesterData[key] || cohortRecord(gdb.semesterData, year, semKey);
             newSemesterData[key] = { students: { ...(existing?.students || {}), ...report.students }, entryYear: year, updatedAt: new Date().toISOString() };
-            found.push(`${prefix}${year}년 입학생 · ${SEMESTER_LABELS[semKey] || semKey} 성적 · ${report.grade}학년 ${report.classNo}반 일람표 — ${Object.keys(report.students).length}명 · ${report.subjects.length}과목${note}`);
+            const loads = neisCourseLoads(report.students).map(g => `${g.students}명 · 1인당 ${g.count}과목 ${g.credits}학점`);
+            found.push(`${prefix}${year}년 입학생 · ${SEMESTER_LABELS[semKey] || semKey} 성적 · ${report.grade}학년 ${report.classNo}반 일람표 — ${loads.join(" / ")}${note}`);
           } else skipped.push(`${prefix}${name}`);
           return;
         }
@@ -8505,7 +8507,7 @@ function SemesterUpload({ scope, gdb, persistGrades, showToast }) {
         [cohortDataKey(targetYear,targetKey)]:{students:finalStudents,entryYear:targetYear,updatedAt:new Date().toISOString()},
       }});
       setPreview({ plan, selected:target, students, count, merge, savedCount:Object.keys(finalStudents).length,
-        classes: Array.from(reportClasses).sort((a, b) => a - b), note: note.trim() });
+        classes: Array.from(reportClasses).sort((a, b) => a - b), courseLoads: neisCourseLoads(reportStudents), note: note.trim() });
       showToast(`${count}명분을 인식했습니다. 아래에서 반영 대상을 확인해 주세요.`, "success");
     } catch (e) {
       if (e.studentId) setFileWarning(e);
@@ -8565,14 +8567,19 @@ function SemesterUpload({ scope, gdb, persistGrades, showToast }) {
         {warning && <p role="alert"><CircleAlert size={16}/>{warning}</p>}
         <details><summary>엑셀 양식과 여러 반 업로드 방법</summary>
           성적 통합 양식(한 행에 한 과목), 기존 ‘N-N 성적’ 시트(A~E열 학번·학년·학급·번호·이름, F열부터 과목당 6칸), 나이스 전과목 성적 일람표를 받습니다.<br/>
-          반별 일람표는 여러 개를 함께 선택할 수 있습니다. 나눠 올려도 다른 반의 기존 성적은 유지됩니다.
+          여러 반을 함께 선택할 때는 반마다 파일 하나씩 선택하세요. 한 시트에 여러 쪽으로 나뉜 표는 자동으로 합칩니다. 나눠 올려도 다른 반의 기존 성적은 유지됩니다.
         </details>
       </section>
       <GradeFileWarning error={fileWarning}/>
       {preview && (
         <div style={card}>
           <div style={{ fontWeight: 700, marginBottom: 6, color: "#3d5c3a" }}>{entryYear}년 입학생 · {SEMESTER_LABELS[semKey]} — {preview.count}명 · {semesterSummary(preview.students)} 인식됨{preview.classes?.length ? ` · ${preview.classes.join(", ")}반 일람표` : ""} (아직 저장되지 않았습니다)</div>
-          {preview.merge && <div style={{ fontSize: 12, color: "#5d6574", marginBottom: 6 }}>이미 저장된 다른 반 성적은 그대로 두고 이 반들만 바꿉니다.</div>}
+          {preview.merge && <div style={{ fontSize: 13, lineHeight: 1.65, marginBottom: 8 }}>
+            {preview.courseLoads.map(g => <div key={`${g.count}:${g.credits}`}>
+              <strong>{g.classes.join("·")}반</strong> {g.students}명 · 1인당 <b>{g.count}과목 {g.credits}학점</b>
+            </div>)}
+            <div>이미 저장된 다른 반 성적은 그대로 두고 이 반들만 바꿉니다.</div>
+          </div>}
           {preview.note && <div style={{ fontSize: 12, color: "#a16207", marginBottom: 6 }}>{preview.note}</div>}
           <GradeReplacementNotice plan={preview.plan} />
           <div style={{ display: "flex", gap: 8 }}>
