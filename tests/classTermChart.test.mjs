@@ -78,7 +78,7 @@ test("기본 선택은 학기 자료가 있는 세 명, 직접 비교는 최대 
 });
 
 test("동석차·빈 자료와 9등급제에서도 눈금 간격이 유효하고 상위 값이 위에 놓인다", () => {
-  for (const [grades, values] of [[false,[1,null,238]],[false,[2,2]],[true,[1.01,1.09]],[true,[1,9]],[true,[null]]]) {
+  for (const [grades, values] of [[false,[1,null,238]],[false,[2,2]],[true,[1.01,1.09]],[true,[1,9]],[true,[7.7,8.2]],[true,[null]]]) {
     const {ticks,y} = chartAxis([values],grades);
     assert.ok(ticks.length >= 2 && ticks.every((v,i) => !i || v > ticks[i-1]));
     if (!grades) assert.ok(ticks.every(Number.isInteger));

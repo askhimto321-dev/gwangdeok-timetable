@@ -51,5 +51,5 @@ export function chartAxis(series, grades, limit = Infinity) {
     if (ticks[0] === 1) return {ticks:[1], y:() => 50};
     ticks[0] = Math.round((ticks[1] - step) * 100) / 100;
   }
-  return { ticks, y: value => 100 * (value - ticks[0]) / (ticks.at(-1) - ticks[0]) };
+  return { ticks, y: value => (value - ticks[0]) / (ticks.at(-1) - ticks[0]) * 100 };
 }
