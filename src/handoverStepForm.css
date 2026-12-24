@@ -7,6 +7,7 @@ html:root body .kho .ho-step-form {
   text-align:left;
   color:var(--ink);
   background:var(--paper);
+  border-radius:inherit;
   & .hsf-grid {
     display:grid;
     grid-template-columns:minmax(0,1fr);
@@ -69,11 +70,12 @@ html:root body .kho .ho-step-form {
   & .kho-de .row .rm { opacity:1; color:var(--quiet); padding:0; height:38px; }
   & .kho-de .adds { padding-left:26px; }
   & .kho-de .adds button { padding-inline:6px; color:var(--hsf-key); font-size:13px; }
-  & .kho-de .adds small { color:var(--quiet); font-size:12px; }
+  & .kho-de .adds small { color:var(--quiet); font-size:13px; }
   & .kho-de .adds button:hover { background:var(--hsf-tint); }
   & .hsf-materials .kho-chips { margin:0; }
   & .hsf-materials .kho-chips li { background:var(--paper); border-color:var(--line); }
-  & .hsf-materials .kho-chips li :is(a,.open) { font-size:13px; font-weight:550; color:var(--ink); }
+  & .hsf-materials .kho-chips li :is(a,.open) { height:auto; min-height:32px; padding-block:5px; font-size:14px; font-weight:550; line-height:1.45; text-align:left; color:var(--ink); }
+  & .hsf-materials .kho-chips li :is(a,.open) span { white-space:normal; max-width:none; }
   & .hsf-materials .kho-chips li button:not(.open) { flex:none; color:var(--quiet); }
   & .hsf-materials .kho-addmat-wrap { min-width:0; gap:8px; }
   & .hsf-footer { position:sticky; bottom:0; z-index:1; padding-block:12px; border-top:1px solid var(--hair); background:var(--paper); }

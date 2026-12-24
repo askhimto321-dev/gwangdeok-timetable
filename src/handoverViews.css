@@ -10,7 +10,8 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-switch button {display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding:0 16px;min-height:34px;border-radius:7px;font:inherit;font-size:15px;font-weight:600;color:var(--quiet);border:0;background:transparent}
   & .kh-switch button:hover {color:var(--blue)}
   & .kh-switch button[aria-pressed=true] {background:var(--blue);color:var(--inverse);font-weight:700}
-  & .kh-views {min-width:0;line-height:1.5;--kh-tint:color-mix(in srgb,var(--accent) 9%,var(--paper));--kh-highlight:color-mix(in srgb,var(--blue) 9%,var(--paper));--kh-mark:#ffec99;--kh-mark-ink:#4d3800}
+  & .kh-views {min-width:0;line-height:1.5;--kh-tint:color-mix(in srgb,var(--accent) 9%,var(--paper));--kh-highlight:color-mix(in srgb,var(--blue) 9%,var(--paper));--kh-mark:#ffec99;--kh-mark-ink:#4d3800;--kh-read:16px;--kh-measure:47em}
+  & .kho-body[data-wide] .kh-views {--kh-read:17px}
   & .kh-views :is(h3,h4,p,button,span) {letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
   & .kh-views svg {flex:none}
   & .kh-views :is(.kh-only,.kh-line,.kh-text,.kh-act,.kh-check,[data-kh-step]) {
@@ -40,7 +41,7 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-views .kh-muted {font-size:14px;color:var(--quiet);margin:8px 0 5px}
   & .kh-views .kh-name {text-wrap:balance;font-size:16px;line-height:1.45;font-weight:710;display:block;min-width:0}
   & .kh-views [data-done] .kh-name {color:var(--quiet);font-weight:500;text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--quiet) 65%,transparent)}
-  & .kh-views .kh-name small,.kh-date small {font-size:12.5px;font-weight:570;margin-left:6px;color:var(--quiet)}
+  & .kh-views .kh-name small,.kh-date small {font-size:13px;font-weight:570;margin-left:6px;color:var(--quiet)}
   & .kh-date[data-when] small {color:var(--blue);display:block;margin:0}
   & .kh-date[data-when="지남"] small {color:var(--attention)}
   & .kh-clips {margin-left:2px}
@@ -84,20 +85,23 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-detail-actions {display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
   & .kh-detail-top h3 {text-wrap:balance;font-size:22px;line-height:1.4;font-weight:750;min-width:0;margin:0}
   & .kh-body h4,.kh-assets h4 {font-size:16px;font-weight:700;line-height:1.4;color:var(--ink);margin:0 0 14px}
-  & .kh-body .kho-detail {display:grid;gap:16px;margin:0;color:var(--ink)}
-  & .kh-body .kho-detail :is(.dl,.dp,.dn,.dl li) {font-size:16px;line-height:1.7;font-weight:530;margin:0;color:var(--ink)}
+  /* 상자는 구분선·관련 자료와 같은 오른쪽 끝까지 채우고, 읽기 좋은 줄 길이는 안쪽 글에만 건다. */
+  & .kh-body .kho-detail {display:grid;gap:16px;margin:0;max-width:none;color:var(--ink)}
+  & .kh-body .kho-detail :is(.dl,.dp,.dn > span),& :is(.kh-warn,.kh-result) p {max-width:var(--kh-measure)}
+  & .kh-body .kho-detail :is(.dl,.dp,.dn,.dl li) {font-size:var(--kh-read);line-height:1.7;font-weight:530;margin:0;color:var(--ink)}
   & .kh-body .kho-detail .dl {display:grid;gap:12px;padding:0;list-style:none;counter-reset:sequence}
   & .kh-body .kho-detail .dl li {display:flex;align-items:start;gap:13px;counter-increment:sequence}
-  & .kh-body .dl li .mk {flex:none;color:var(--blue);font-size:19px;line-height:27px;font-weight:700}
+  & .kh-body .dl li .mk {flex:none;min-width:23px;color:var(--blue);font-size:inherit;line-height:inherit;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
   & .kh-body .dl li:not([data-enum]) .mk {display:none}
-  & .kh-body .dl li:not([data-enum])::before {content:counter(sequence);display:inline-grid;place-items:center;width:23px;height:23px;flex:none;font-size:14px;background:var(--kh-highlight);color:var(--blue);border-radius:100%;font-weight:700;margin-top:2px}
+  & .kh-body .dl li:not([data-enum])::before {content:counter(sequence);display:inline-grid;place-items:center;width:23px;height:23px;flex:none;font-size:14px;background:var(--kh-highlight);color:var(--blue);border-radius:100%;font-weight:700;margin-top:calc((var(--kh-read) * 1.7 - 23px) / 2)}
   /* 참고·유의사항·완료 기준: 이름표를 글 위에 따로 놓는다. */
-  & .kh-body .kho-detail .dn,& :is(.kh-warn,.kh-result) {display:grid;justify-items:start;gap:8px;margin:0;padding:14px 16px;border:1px solid;border-radius:10px;font-size:16px;line-height:1.65}
+  & .kh-body .kho-detail .dn,& :is(.kh-warn,.kh-result) {display:grid;justify-items:start;gap:8px;margin:0;padding:14px 16px;border:1px solid;border-radius:10px;font-size:var(--kh-read);line-height:1.65}
   & .kh-body .kho-detail .dn {background:var(--kh-highlight);border-color:color-mix(in srgb,var(--blue) 26%,var(--paper))}
   & .kh-body .dn svg {display:none}
   & .kh-body .dn span:has(>strong) {display:grid;justify-items:start;gap:8px}
   & .kh-body .dn strong,& :is(.kh-warn,.kh-result) strong {display:inline-flex;align-items:center;gap:6px;margin:0;padding:3px 10px;border-radius:7px;font-size:14px;font-weight:700;line-height:1.45}
   & .kh-body .dn strong {background:var(--blue);color:var(--inverse)}
+  & .kh-body .dn mark {background:var(--kh-mark);color:var(--kh-mark-ink)}
   & .kh-body .kho-detail .term {font-weight:700;color:var(--accent)}
   & :is(.kh-warn,.kh-result) {margin-top:16px}
   & .kh-warn {background:color-mix(in srgb,var(--kh-mark) 45%,var(--paper));border-color:color-mix(in srgb,var(--kh-mark-ink) 24%,var(--kh-mark))}
@@ -112,6 +116,18 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-assets .kho-chips li :is(a,button.open) span {color:var(--ink);white-space:normal;word-break:keep-all;overflow-wrap:anywhere;max-width:none}
   & .kh-assets .kho-chips li:hover {background:var(--soft);border-color:var(--blue)}
   & .kh-assets .ext {margin-left:auto}
+
+  /* 자료 탭: 이름 길이와 상관없이 칸 너비를 맞추고 긴 이름은 자르지 않고 다음 줄로 넘긴다. */
+  & .kho-files .kho-chips {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px;margin:0}
+  & .kho-files .kho-chips li {display:flex;min-width:0;border-radius:8px}
+  & .kho-files .kho-chips li:hover {background:var(--soft);border-color:var(--blue)}
+  & .kho-files .kho-chips li :is(a,button.open) {flex:1;height:auto;min-height:42px;min-width:0;gap:8px;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.45;text-align:left}
+  & .kho-files .kho-chips li :is(a,button.open) svg {flex:none}
+  & .kho-files .kho-chips li :is(a,button.open) span {white-space:normal;word-break:keep-all;overflow-wrap:anywhere;max-width:none}
+  & .kho-files .kho-chips li small {flex:none;margin-left:auto;font-size:13px;color:var(--quiet)}
+  & .kho-files .kho-chips li > button:not(.open) {flex:none;width:32px;height:auto;min-height:32px;color:var(--quiet)}
+  & .kho-files .ho-material {gap:10px;padding:16px 0 4px}
+  & .kho-files .ho-material > strong {font-size:16px;font-weight:700}
 
   /* 실행표: 주차와 같은 시기의 단계가 이어진다. */
   & .kh-ledger {--when:98px;--columns:52px minmax(0,1fr) 126px 62px}
@@ -145,7 +161,7 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-insert .kh-detail .kh-body:empty {display:none}
   & .kh-insert .kh-detail > .kh-detail-actions {margin-top:20px;justify-content:flex-end}
   @container kh-note (min-width:630px) {
-    & .kh-insert .kh-copy:has(.kh-assets) {display:flex;align-items:start;gap:28px}
+    & .kh-insert .kh-copy:has(.kh-assets) {display:flex;align-items:stretch;gap:28px}
     & .kh-insert .kh-body {min-width:0;flex:1}
     & .kh-insert .kh-body:not(:empty)+.kh-assets {width:34%;min-width:230px;border:0;border-left:1px solid var(--line);padding:0 0 0 24px;margin:0}
     & .kh-insert .kh-assets:only-child,& .kh-insert .kh-body:empty+.kh-assets {padding:0;border:0;margin:0;width:100%}

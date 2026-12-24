@@ -5,6 +5,16 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-24-a",
+    date: "2026-12-24",
+    area: "업무 인수인계",
+    title: "업무 인수인계 읽기 편하게 정리",
+    items: [
+      { audience: "staff", text: "단계 내용의 참고 상자가 중간에서 끊기지 않고 유의사항·관련 자료와 같은 너비로 나옵니다. 번호 목록의 숫자와 글 크기도 맞췄습니다." },
+      { audience: "staff", text: "자료 탭의 칸 너비를 맞추고, 긴 자료 이름을 자르지 않고 모두 보여 줍니다." },
+    ],
+  },
+  {
     id: "2026-12-23-t",
     date: "2026-12-23",
     area: "선생님 ZONE",
