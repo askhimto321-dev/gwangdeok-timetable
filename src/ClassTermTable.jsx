@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useLayoutEffect } from "react";
+import { ClassTermChart, RankChange, TermSearch } from "./ClassTermChart.jsx";
+import { chartTerms } from "./classTermChart.js";
 import { ChevronDown } from "lucide-react";
 import { buildTermRanks, classAverageRows, orderTermRows } from "./classTermRanks.js";
 
@@ -30,8 +32,42 @@ export function classRankingSheet({ columns, ordered, byRoom, group }) {
   };
 }
 
-export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpen, lastSid, onScope }) {
+// 표가 화면 밖으로 밀려 상단 메뉴 뒤로 필터가 숨지 않게, 실제 필터 높이와 배율을 반영한다.
+function useTermViewport(scrollRef, chart, expanded) {
+  useLayoutEffect(() => {
+    const el = scrollRef?.current;
+    if (!el || chart || expanded || typeof ResizeObserver === "undefined") return;
+    const desk = el.closest(".cg-desk");
+    const card = el.closest(".cg-period");
+    if (!desk || !card) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width) return;
+      const zoom = el.currentCSSZoom || (el.offsetWidth ? rect.width / el.offsetWidth : 1);
+      const foot = card.querySelector(":scope > .cg-foot")?.getBoundingClientRect().height || 0;
+      const available = window.innerHeight - rect.top - window.scrollY - foot;
+      el.style.setProperty("--term-space", Math.floor(available / zoom - 29) + "px");
+    };
+    const observer = new ResizeObserver(update);
+    for (const element of [...document.querySelectorAll(".kdn-top-nav,.kdn-work-bar,.kdn-trail"),
+      ...desk.querySelectorAll(".cg-hero,.cg-tools-row,.cg-period-bar,.cg-period > .cg-foot")]) observer.observe(element);
+    update();
+    window.addEventListener("resize",update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize",update);
+      el.style.removeProperty("--term-space");
+    };
+  },[scrollRef,chart,expanded]);
+}
+
+export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpen, lastSid, onScope,
+    chart, onChart, search = "", setSearch, expanded }) {
+  useTermViewport(scrollRef, Boolean(chart), expanded);
   const { columns, ordered, key, group, byRoom } = ranking;
+  const terms = chartTerms(columns);
+  const showDelta = terms.length > 1 && onChart;
+  const unit = byRoom ? "개 반" : "명";
   const numberLabel = byRoom ? "반 번호" : "학번";
   const active = columns.find(col => col.term === key);
   const ordering = (value, text) => <button type="button" data-kdn-bare onClick={() => setSort(value)}
@@ -40,27 +76,33 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
   </button>;
   return <section className="cg-card cg-period">
     <div className="cg-period-bar">
-      <strong>{metricLabel} · {byRoom ? "반별 평균" : "평균등급"}과 {group}</strong>
+      <strong>{metricLabel} · {chart ? (byRoom ? "학급별 추이" : "학생별 추이") : group}
+        {!chart && <small>{ordered.length}{unit}</small>}
+      </strong>
+      {!chart && setSearch && <TermSearch byRoom={byRoom} value={search} onChange={setSearch}/>}
       {onScope && <div className="cg-seg" role="group" aria-label="순위 범위">
         {["반 순위","학년 순위"].map((name,i) => <button type="button" key={name} aria-pressed={group===name}
           className={group===name ? "is-on" : ""} onClick={() => onScope(i===1)}>{name}</button>)}
       </div>}
-      <label>정렬 <select aria-label="내신 정렬 기준" value={key} onChange={event => setSort(event.target.value)}>
+      <label className="cg-term-sort">{chart ? "목록 정렬" : "정렬"} <select aria-label="내신 정렬 기준" value={key} onChange={event => setSort(event.target.value)}>
         {columns.map(col => <option key={col.term} value={col.term}>{col.label} 순위순</option>)}
         <option value="sid">{numberLabel}순</option>
       </select></label>
     </div>
+    {chart ? <ClassTermChart key={chart.context} ranking={ranking} terms={terms} onOpen={onOpen} {...chart}/> : <>
     <div className="cg-period-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={group+" 비교표"}>
-      <table className="cg-rankings" aria-label={metricLabel+" 학기별 "+group} style={{"--term-count":columns.length}}>
+      <table className="cg-rankings" aria-label={metricLabel+" 학기별 "+group} style={{"--term-count":columns.length}} data-rise={Boolean(showDelta)}>
         <thead><tr>
           <th scope="col" aria-sort={key === "sid" ? "ascending" : undefined} data-x={numberLabel}>
             {ordering("sid", byRoom ? "학급" : "학번")}
           </th>
           <th scope="col">{byRoom ? "누적 인원" : "이름"}</th>
           {columns.map(col => <th key={col.term} scope="col" aria-sort={key===col.term?"ascending":undefined}
-            data-x-heads={JSON.stringify([col.label+" · 평균등급",col.label+" · "+group])}>
-            {ordering(col.term,col.label)}<small>{col.ranks.size}{byRoom ? "개 반" : "명"}</small>
+            data-year-start={col.term.endsWith("-1")} data-x-heads={JSON.stringify([col.label+" · 평균등급",col.label+" · "+group])}>
+            <div className="cg-col-title">{ordering(col.term,col.label)}<small>{col.ranks.size}{unit}</small></div>
+            <div className="cg-pair cg-pair-head"><span>평균등급</span><span>순위</span></div>
           </th>)}
+          {showDelta && <th scope="col" className="cg-delta-head" data-x-heads="[]">순위 추이<small>{terms.at(-2).term} → {terms.at(-1).term}</small></th>}
         </tr></thead>
         <tbody>{ordered.map(row => {
           const link = onOpen ? <button type="button" data-kdn-bare title={byRoom ? "학생별 순위 보기" : "성적 리포트 열기"}
@@ -71,17 +113,20 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
             {columns.map(col => {
               const rank = col.ranks.get(row.sid);
               const value = col.value(row);
-              return <td key={col.term} data-sorted={active===col} data-x-parts={JSON.stringify([value ?? "",rank ?? ""])}>
+              return <td key={col.term} data-year-start={col.term.endsWith("-1")} data-sorted={active===col} data-x-parts={JSON.stringify([value ?? "",rank ?? ""])}>
                 {rank == null ? <span className="cg-period-empty">–</span> : <div className="cg-pair">
                   <span>{value.toFixed(2)}</span>
                   <b title={`${col.ranks.size}${byRoom ? "개 반" : "명"} 중 ${rank}위`}>{rank}위</b>
                 </div>}
               </td>;
             })}
+            {showDelta && <td data-x-parts="[]"><RankChange row={row} terms={terms} onChart={onChart}/></td>}
           </tr>;
         })}</tbody>
       </table>
+      {!ordered.length && <div className="cg-foot cg-no-match" role="status">조건에 맞는 {byRoom ? "학급" : "학생"}이 없습니다.</div>}
     </div>
-    <div className="cg-foot">{byRoom ? "현재 반별 학생 평균등급의 평균" : "현재 학급 편성 기준"} · 평균등급이 낮을수록 상위 · 같은 값은 공동 순위 · 성적이 없는 학기는 순위에서 제외</div>
+    </>}
+    <div className="cg-foot">{byRoom ? "현재 반별 학생 평균등급의 평균" : "현재 학급 편성 기준"} · 평균등급이 낮을수록 상위 · 동점은 공동 순위 · 미등록 학기 제외{!chart && showDelta && " · 추이 그래프를 누르면 크게 볼 수 있어요."}</div>
   </section>;
 }

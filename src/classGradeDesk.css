@@ -212,6 +212,41 @@
   }
 }
 
+/* 학생 검색창과 반 선택이 같은 흐름으로 움직이게 하고 스크롤은 표 안에 둔다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec="grades"]:has(.cg-desk[data-term-view]) {
+    min-height:calc(100dvh / var(--nav-zoom,1))!important;
+    & .kdn-work-bar {position:relative!important;top:auto!important}
+    & .ln-grades-content {padding-block:10px!important;max-width:var(--ln-page,1440px)!important;width:100%;box-sizing:border-box}
+    @media(min-width:1024px) {
+      & .kdn-work-bar>div {padding-block:5px!important}
+    }
+    @media(max-width:760px) {
+      & .ln-grades-content {padding-inline:8px!important}
+      & .kdn-top-nav .kdn-nav-tabs {margin-inline:-8px}
+    }
+  }
+  html:root[data-kd-ui] body .kdn-app .cg.cg-desk {
+    & .cg-hero-tools, & .cg-seg {min-width:0;max-width:100%;box-sizing:border-box}
+    & select option, & select optgroup {background:var(--desk-paper);color:var(--desk-ink)}
+    & .cg-rank-mode {display:flex;align-items:stretch;flex-wrap:wrap;gap:4px;max-width:100%}
+    & .cg-rank-mode button {
+      display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+      padding:5px 10px;border:none;background:none;color:var(--desk-muted);font-weight:650;line-height:1.45;
+      border-radius:6px;min-height:34px;
+      &:is(:hover,:focus-visible) {background:var(--desk-soft);color:var(--desk-ink)}
+      &[aria-pressed="true"] {background:var(--desk-active);color:var(--desk-accent);font-weight:760;box-shadow:inset 0 -2px var(--desk-accent)}
+    }
+    & .cg-tools-row:has(.cg-rank-mode) {padding-block:7px}
+    & .cg-tools-row .cg-criteria {max-width:100%}
+    @media(max-width:760px) {
+      & .cg-hero, & .cg-tools-row {padding-inline:9px!important}
+      & .cg-rank-mode, & .cg-tools-row .cg-metric {width:100%}
+      & .cg-rank-mode button, & .cg-tools-row .cg-metric button {flex:1 0 auto;padding-inline:5px!important}
+    }
+  }
+}
+
 /* 누적·학기별 평균과 순위는 같은 행에 두고, 가로 이동 중에도 학번과 이름을 남긴다. */
 @media screen {
   .cg.cg-desk .cg-card.cg-period {
@@ -223,11 +258,16 @@
     --period-link:var(--desk-link,#165da7);
     --period-mark:var(--desk-accent,#007565);
     --period-muted:var(--desk-muted,#496070);
-    --period-id:76px; --period-name:108px; --period-pair:126px;
+    --period-id:74px; --period-name:102px; --period-pair:135px; --period-rise:138px;
+    --period-divider:color-mix(in srgb,var(--period-line) 66%,var(--period-muted));
+    --period-stripe:color-mix(in srgb,var(--period-soft) 52%,var(--period-paper));
+    --period-active:var(--desk-active,#daf3ec);
+    container:term-card / inline-size;
     color:var(--period-ink); min-width:0; max-width:100%;
     & .cg-period-bar {
       display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px;
-      padding:10px 15px; border-bottom:1px solid var(--period-line);
+      padding:8px 14px; border-bottom:1px solid var(--period-line);
+      & strong small {font-size:14px; margin-left:8px; color:var(--period-mark); font-weight:650}
       & strong {margin-inline-end:auto; font-size:16px; line-height:1.45; font-weight:750}
       & label {display:flex; gap:8px; align-items:center; font-size:14px; font-weight:600; color:var(--period-muted)}
       & select {
@@ -237,52 +277,87 @@
       & .cg-seg>button {min-height:30px; font-size:14px; padding:4px 10px}
     }
     & .cg-period-scroll {
-      overflow:auto; max-height:max(346px,calc(100dvh - 320px)); isolation:isolate;
-      scroll-padding:60px 0 0 calc(var(--period-id) + var(--period-name));
+      overflow:auto; max-height:max(210px,var(--term-space,60dvh)); isolation:isolate;
+      scroll-padding:68px 0 0 calc(var(--period-id) + var(--period-name));
+      @media(max-width:760px) {max-height:65dvh}
     }
     & .cg-period-scroll:focus-visible {outline:2px solid var(--period-mark); outline-offset:-2px}
     & .cg-rankings {
-      width:100%; min-width:calc(var(--period-id) + var(--period-name) + var(--term-count) * var(--period-pair));
+      width:100%; min-width:calc(var(--period-id) + var(--period-name) + var(--term-count) * var(--period-pair) + var(--period-rise));
+      &[data-rise=false] {--period-rise:0px}
       table-layout:fixed; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums;
       & tr>:is(th,td) {
-        box-sizing:border-box; padding:7px 6px; text-align:center; vertical-align:middle; line-height:1.4;
+        box-sizing:border-box; padding:6px 4px; text-align:center; vertical-align:middle; line-height:1.4;
         font-size:14px; color:var(--period-ink); background:var(--period-paper);
         border:0; border-bottom:1px solid var(--period-line);
       }
       & tr>:is(th,td)+:is(th,td) {border-left:1px solid var(--period-line)}
       & tr>:first-child {position:sticky; left:0; z-index:1; width:var(--period-id)}
       & tr>:nth-child(2) {position:sticky; left:var(--period-id); z-index:1; width:var(--period-name)}
-      & thead tr>th {position:sticky; top:0; z-index:2; background:var(--period-soft); font-weight:700}
+      & tr>:is(td,th)[data-year-start=true] {border-left-color:var(--period-divider)}
+      & tr>:nth-child(2) {border-right:1px solid var(--period-divider)}
+      & tr>:is(td,th):nth-child(3) {border-left:0}
+      & thead tr>th {position:sticky; top:0; z-index:2; background:var(--period-soft); font-weight:700; border-bottom-color:var(--period-divider)}
+      & .cg-col-title {display:flex; justify-content:center; align-items:center; gap:4px; flex-wrap:wrap}
+      & .cg-col-title button {white-space:nowrap;letter-spacing:-.02em}
+      & .cg-delta-head {width:var(--period-rise);white-space:nowrap}
       & thead tr>th:nth-child(-n+2) {z-index:3}
       & thead tr>th[aria-sort] {box-shadow:inset 0 -3px var(--period-mark); color:var(--period-mark)}
       & th small {display:block; font-size:12px; font-weight:550; color:var(--period-muted)}
-      & :is(th,td)>button {
+      & :is(th,td) button {
         display:inline-flex; align-items:center; justify-content:center; max-width:100%;
         line-height:inherit; color:inherit; font:inherit; font-weight:700; border:none;
         background:none; cursor:pointer; margin:0; padding:2px; overflow-wrap:anywhere; white-space:normal;
       }
-      & td>button {color:var(--period-link)}
+      & tbody td:first-child {color:var(--period-muted);font-weight:560}
+      & td>button {color:var(--period-link);font-size:15px}
+      & th[aria-sort] {background:var(--period-active)}
+      & td button.cg-rank-rise {
+        color:var(--period-muted);font-size:13px;gap:10px;width:100%;white-space:nowrap;
+        justify-content:space-around;padding:4px 5px;min-height:27px;border-radius:5px;
+        & span {min-width:40px;text-align:right}
+        &[data-direction=up] {color:var(--period-mark)}
+        &[data-direction=down] {color:var(--period-fall)}
+        &:is(:hover,:focus-visible) {background:var(--period-paper)}
+      }
       & button:is(:hover,:focus-visible) {text-decoration:underline; text-underline-offset:3px}
       & tbody tr>td {font-weight:550}
-      & tbody tr:nth-child(even)>td {background:color-mix(in srgb,var(--period-soft) 65%,var(--period-paper))}
-      & tbody tr>td[data-sorted=true] {background:color-mix(in srgb,var(--period-tint) 50%,var(--period-paper))}
+      & tbody tr:nth-child(even)>td {background:var(--period-stripe)}
+      & tbody tr>td[data-sorted=true] {background:color-mix(in srgb,var(--period-active) 46%,var(--period-paper))}
       & tbody tr:is(:hover,:focus-within)>td {background:var(--period-tint)}
       & tbody tr[data-current=true]>td {background:var(--desk-active,#daf3ec)}
       & tbody tr[data-current=true]>td:first-child {box-shadow:inset 3px 0 var(--period-mark)}
       & .cg-pair {
-        display:grid; grid-template-columns:1fr 1fr; gap:6px; align-items:center;
-        max-width:126px; margin:auto; white-space:nowrap; font-size:15px; font-weight:600;
-        & b {
-          display:block; color:var(--period-link); font-weight:700; font-size:14px; padding:3px 1px;
-          background:color-mix(in srgb,var(--period-link) 9%,var(--period-paper)); border-radius:6px;
-        }
+        display:grid;grid-template-columns:1fr 1fr;align-items:center;
+        max-width:165px;margin:auto;white-space:nowrap;font-size:15px;font-weight:580;
+        & b {color:var(--period-link);font-weight:680;font-size:14px;border-left:1px solid var(--period-line)}
+        &.cg-pair-head {font-size:13px;font-weight:600;color:var(--period-muted);margin-top:2px}
       }
-      & [data-sorted=true] .cg-pair b {color:var(--period-mark); background:color-mix(in srgb,var(--period-mark) 12%,var(--period-paper))}
+      & [data-sorted=true] .cg-pair b {font-weight:780;color:var(--period-mark)}
+      & [data-sorted=true] .cg-pair span {font-weight:720}
       & .cg-period-empty {color:var(--period-muted)}
     }
     & .cg-foot {padding:10px 15px; color:var(--period-muted); font-size:13px; line-height:1.6; word-break:keep-all}
-    @media(max-width:720px) {
-      --period-id:60px; --period-name:80px; --period-pair:116px;
+    @container term-card (max-width:1020px) {
+      & .cg-rankings {--period-id:64px; --period-name:88px; --period-pair:114px; --period-rise:108px}
+      & .cg-rankings .cg-col-title {gap:2px;font-size:13px}
+      & .cg-rankings td button.cg-rank-rise {gap:4px}
+      & .cg-rankings .cg-mini-line {width:40px}
+      & .cg-period-bar {gap:7px}
+    }
+    @container term-card (max-width:829px) {
+      & .cg-rankings {--period-id:60px; --period-name:80px; --period-pair:103px; --period-rise:78px}
+      & .cg-rankings .cg-col-title {gap:0}
+      & .cg-rankings .cg-col-title small {display:block;width:100%}
+      & .cg-rankings .cg-pair-head {font-size:12px}
+      & .cg-rankings td button.cg-rank-rise {flex-direction:column;gap:3px;padding:2px}
+      & .cg-rankings td button.cg-rank-rise span {text-align:center;line-height:1.2}
+      & .cg-rankings .cg-mini-line {height:11px}
+    }
+    @container term-card (max-width:720px) {
+      & .cg-period-bar {padding:8px 10px}
+      & .cg-period-bar .cg-term-search {flex:1 1 125px}
+      & .cg-period-bar .cg-term-sort {gap:4px}
       & .cg-period-bar strong {width:100%}
       & .cg-rankings tr>:is(th,td) {padding-inline:3px}
     }
@@ -301,5 +376,139 @@
     background:var(--kdn-surface-2,#f3f6f9);
     & button {color:var(--kdn-ink,#163044)}
     & button.is-on {color:white; background:#006857}
+  }
+}
+
+/* 네 계열까지 같은 눈금으로 비교하며 세부 값과 범례는 아래 표에 둔다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app .cg.cg-desk .cg-period {
+    --curve-0:var(--period-mark); --curve-1:var(--period-link); --curve-2:#a65303; --curve-3:#7849b7;
+    --period-fall:#b4403b;
+    &:is([data-kd-ui="dark"] *) {--curve-2:#ffc074;--curve-3:#d5acff;--period-fall:#ffaba4}
+    & [data-series="0"] {--curve:var(--curve-0)}
+    & [data-series="1"] {--curve:var(--curve-1)}
+    & [data-series="2"] {--curve:var(--curve-2)}
+    & [data-series="3"] {--curve:var(--curve-3)}
+    & .cg-term-search {
+      display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;box-sizing:border-box;
+      padding:0 9px;height:34px;border:1px solid var(--period-line);border-radius:7px;
+      background:var(--period-paper);color:var(--period-muted);font-size:14px;
+      &:focus-within {outline:2px solid var(--period-mark);outline-offset:-1px}
+      & input {
+        border:0!important;min-width:0;width:140px;height:100%;background:transparent!important;padding:0!important;
+        font:inherit;font-weight:530;color:var(--period-ink);outline:none!important;box-shadow:none!important;
+      }
+      & input::placeholder {color:var(--period-muted)}
+    }
+    & .cg-graph {
+      display:grid;grid-template-columns:clamp(265px,24%,330px) minmax(0,1fr);
+      font-size:14px;line-height:1.45;color:var(--period-ink);border-bottom:1px solid var(--period-line);
+      & button {font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+      & button:disabled {cursor:default;opacity:.58}
+      & button:focus-visible {outline:2px solid var(--period-link);outline-offset:-2px}
+    }
+    & .cg-picker {
+      display:flex;flex-direction:column;gap:10px;padding:14px;min-width:0;
+      background:var(--period-stripe);border-right:1px solid var(--period-line);
+      & .cg-term-search input {width:100%}
+    }
+    & .cg-pick-title {
+      display:flex;align-items:center;gap:10px;
+      & strong {font-size:15px}
+      & span {color:var(--period-mark);font-weight:750}
+      & button {margin-left:auto;color:var(--period-link);font-weight:600;font-size:13px}
+    }
+    & .cg-pick-list {
+      display:flex;flex-direction:column;gap:3px;flex:1 0 auto;height:clamp(230px,35dvh,370px);
+      overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+      & button {
+        display:flex;gap:6px;align-items:center;padding:8px 7px;min-height:39px;flex:none;
+        border-radius:6px;line-height:1.4;text-align:left;
+        & b {font-size:14px;font-weight:680;overflow-wrap:anywhere;word-break:keep-all}
+        & i {
+          display:grid;place-items:center;width:17px;height:17px;border-radius:5px;border:1px solid var(--period-divider);
+          flex:none;background:var(--period-paper);box-sizing:border-box;
+        }
+        & span, & small {font-size:13px;color:var(--period-muted);white-space:nowrap}
+        & small {margin-left:auto}
+        &:enabled:hover {background:var(--period-tint)}
+        &[aria-pressed=true] {
+          background:color-mix(in srgb,var(--curve) 10%,var(--period-paper));
+          & i {background:var(--curve);color:var(--period-paper);border-color:transparent}
+          & b {color:var(--curve)}
+        }
+      }
+    }
+    & .cg-plot-panel {min-width:0;padding:14px 20px 16px}
+    & .cg-plot-head {
+      display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+      & span {color:var(--period-muted);font-size:13px;word-break:keep-all}
+      & button {padding:4px 12px}
+    }
+    & .cg-plot, & .cg-plot-empty {
+      position:relative;height:clamp(135px,24dvh,300px);margin:28px 32px 48px 58px;
+    }
+    & .cg-plot-empty {display:grid;place-items:center;margin-inline:0;color:var(--period-muted)}
+    & .cg-tick {
+      position:absolute;left:0;right:0;border-top:1px dashed var(--period-line);
+      & span {position:absolute;right:calc(100% + 10px);transform:translateY(-55%);color:var(--period-muted);font-size:13px;white-space:nowrap}
+    }
+    & .cg-guide {
+      position:absolute;top:0;bottom:0;border-left:1px solid var(--period-line);
+      & span {position:absolute;top:calc(100% + 10px);transform:translateX(-50%);font-size:14px;font-weight:650;white-space:nowrap}
+      &[data-active=true] {border-color:var(--period-mark);color:var(--period-mark)}
+    }
+    & .cg-hit {position:absolute;top:-8px;bottom:-31px;cursor:crosshair}
+    & .cg-curve {position:absolute;inset:0;color:var(--curve);pointer-events:none}
+    & .cg-mini-line {position:relative;width:60px;height:16px;flex-shrink:1}
+    & :is(.cg-mini-line,.cg-curve) {
+      & svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke-width:2.5;stroke-linejoin:round}
+      & i {
+        position:absolute;width:10px;height:10px;box-sizing:border-box;background:currentColor;
+        border:2px solid var(--period-paper);border-radius:50%;transform:translate(-50%,-50%);
+      }
+    }
+    & [data-series="1"] .cg-curve i {border-radius:2px}
+    & [data-series="2"] .cg-curve i {border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
+    & [data-series="3"] .cg-curve path {stroke-dasharray:6 4}
+    & .cg-mini-line svg {stroke-width:1.6}
+    & .cg-mini-line i {width:4px;height:4px;border:0}
+    & .cg-data-scroll {overflow:auto;border-radius:8px;border:1px solid var(--period-line)}
+    & .cg-graph-data {
+      width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;
+      & :is(td,th) {
+        white-space:nowrap;font-size:14px;min-width:62px;padding:7px 5px;text-align:center;font-weight:620;
+        color:var(--period-ink);background:var(--period-paper);box-sizing:border-box;
+      }
+      & th {padding-block:4px;font-size:13px;background:var(--period-soft);color:var(--period-muted)}
+      & tr>*:first-child {position:sticky;left:0;text-align:left;padding-left:10px}
+      & tr>*:last-child {border-left:1px solid var(--period-line);font-weight:750}
+      & td {border-top:1px solid var(--period-line)}
+      & [data-active=true] {color:var(--period-mark);background:var(--period-active)}
+      & th button {padding:3px;width:100%}
+      & td>div {display:flex;align-items:center;gap:7px;color:var(--curve);font-weight:730}
+      & td small {color:var(--period-muted);font-size:13px;font-weight:520}
+      & .cg-remove {display:grid;place-items:center;width:20px;height:20px;background:var(--curve);color:var(--period-paper);border-radius:5px}
+      & td button:hover {text-decoration:underline}
+    }
+    @media (max-height:850px) and (min-width:1001px) {
+      & .cg-plot-panel {padding-block:8px}
+      & .cg-plot {height:clamp(134px,100dvh - 623px,215px);margin-block:20px 38px}
+      & .cg-graph-data td {padding-block:4px}
+      & .cg-pick-list {height:220px}
+      & .cg-foot {padding-block:7px}
+    }
+    @container term-card (max-width:800px) {
+      & .cg-graph {grid-template-columns:minmax(0,1fr)}
+      & .cg-picker {padding:10px;border-right:0;border-bottom:1px solid var(--period-line);gap:6px}
+      & .cg-pick-list {height:124px}
+      & .cg-plot-panel {padding:12px}
+      & .cg-plot {margin-inline:50px 20px}
+      & .cg-graph-data td small {display:none}
+      & .cg-graph-data :is(th,td) {min-width:45px;padding-inline:3px}
+      & .cg-graph-data tr>*:first-child {padding-left:5px;max-width:130px}
+      & .cg-graph-data td>div {gap:4px;white-space:normal;overflow-wrap:anywhere}
+      & .cg-graph-data .cg-remove {flex:none}
+    }
   }
 }
