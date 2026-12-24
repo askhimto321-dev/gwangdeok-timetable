@@ -1,5 +1,5 @@
 import { isHashedPw } from "./accountSecret.js";
-import { staffRoleOf } from "./staffPermissions.js";
+import { gradeHeadGrade, staffRoleOf } from "./staffPermissions.js";
 
 export const staffLabels = { teacher:"선생님", departments:"부서", admin:"관리자", teacherPending:"승인 대기" };
 export const roleLabels = { homeroom:"학급담임", gradeHead:"학년부장", other:"교과담임" };
@@ -9,7 +9,8 @@ export function subjectNames(item) {
 }
 
 export function accessGrades(item, field) {
-  if (["homeroom","gradeHead"].includes(staffRoleOf(item))) return [String(item.roleGrade || "2")];
+  if (staffRoleOf(item)==="gradeHead") return [gradeHeadGrade(item)].filter(Boolean);
+  if (staffRoleOf(item)==="homeroom") return [String(item.roleGrade || "2")];
   return ["1","2","3"].filter(g => (item[field] || []).map(String).includes(g));
 }
 
