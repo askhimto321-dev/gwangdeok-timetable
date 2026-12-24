@@ -38,6 +38,7 @@ import {buildCounselingFactIndex,buildSupportRouteResolver,counselingFactsForFav
 import { CutStrip, supportBandFor } from './naviVisuals.jsx';
 import { GradeInsights, GradeHeatmap, ReportTrend, heatLevel } from './gradeInsights.jsx';
 import GradeSimulator, { GradeSimPresetChips } from './GradeSimulator.jsx';
+import { matchTermRows, selectedTermRows } from "./classTermChart.js";
 import { ClassTermTable, makeClassRanking, classRankingSheet } from "./ClassTermTable.jsx";
 import { CompareOverview, SemesterChips, printGradeComparison, COMPARE_COLORS } from './gradeCompareVisuals.jsx';
 import { collectVisibleTables, columnGroups, pickColumns, writeWorkbook, printElement, tableToAoa } from './tableExport.js';
@@ -1743,6 +1744,7 @@ function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, 
 
 const CLASS_GRADES_TOUR = [
   { target: "cg-view", title: "반 성적 · 반 비교 · 추이와 순위", body: "반 성적에서 학기별 등급·원점수·성취도를 보고, 반끼리 비교하거나 학생별 추이와 순위를 확인합니다." },
+  { target: "cg-rank-mode", title: "학기별 순위와 그래프", body: "추이·순위 또는 반 비교에서 그래프를 누르면 최대 4명 또는 4개 반의 순위와 평균등급을 비교할 수 있어요." },
   { target: "cg-metric", title: "교과 조합", body: "전교과, 국수영사과 같은 교과 조합을 바꾸면 순위·분포·표가 그 기준으로 바뀝니다." },
   { target: "cg-pick", title: "과목별 · 정기시험 보기", body: "과목 하나만 골라 보거나, 학기말 성적 전이라면 ‘1차 정기시험 › 전 과목 보기’로 선생님들이 저장한 시험 점수와 참고 등급을 한 표로 볼 수 있어요." },
   { target: "cg-class", title: "반 고르기", body: "전체 반을 고르면 학년 순위, 한 반을 고르면 반 순위와 학년 순위를 비교할 수 있어요. 학생을 보고 돌아와도 선택한 반과 학기가 유지됩니다." },
@@ -1987,14 +1989,18 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
   });
   useLayoutEffect(() => {
     if (memory.returnY == null || !allRows.length) return;
-    const top = memory.returnY;
     const frame = window.requestAnimationFrame(() => {
+      // 리포트에서 돌아왔을 때 위쪽 메뉴가 반 선택을 가리지 않도록 한다.
+      const desk = cgRootRef.current;
+      const top = desk?.querySelector(".cg-period") && window.innerWidth > 760 && !showSummary
+        ? Math.max(0, Math.min(memory.returnY, window.scrollY + desk.getBoundingClientRect().top - (parseFloat(desk.style.getPropertyValue("--cg-sticky-top")) || 0) - 6))
+        : memory.returnY;
       window.scrollTo?.({ top, behavior: "auto" });
       delete memory.returnY;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [memory, allRows.length]);
-  useEffect(() => {
+  }, [memory, allRows.length, showSummary]);
+  useLayoutEffect(() => {
     if (typeof window === "undefined") return undefined;
     const update = () => {
       let bottom = 0;
@@ -2002,7 +2008,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
         const cs = getComputedStyle(el);
         if (cs.position !== "sticky" && cs.position !== "fixed") return;
         const rect = el.getBoundingClientRect();
-        if (rect.height > 0 && rect.top <= (parseFloat(cs.top) || 0) + 1) bottom = Math.max(bottom, rect.bottom);
+        if (rect.height > 0 && rect.top <= (parseFloat(cs.top) || 0) * (el.currentCSSZoom || 1) + 1) bottom = Math.max(bottom, rect.bottom);
       });
       cgRootRef.current?.style.setProperty("--cg-sticky-top", `${Math.max(0, Math.round(bottom))}px`);
     };
@@ -2024,27 +2030,45 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
     if ((tab === "class" && canMatrix) || (tab === "trend" && (isSubject || isExam))) setMetric("overall");
     setShowSummary(false);
   };
-  const [trendRanks, setTrendRanks] = useClassChoice(memory, "trendRanks", true);
-  const [compareRanks, setCompareRanks] = useClassChoice(memory, "compareRanks", true);
+  const [trendRanks, setTrendRanks] = useClassChoice(memory, "trendRanks", "table");
+  const [compareRanks, setCompareRanks] = useClassChoice(memory, "compareRanks", "table");
   const [schoolRanks, setSchoolRanks] = useClassChoice(memory, "schoolRanks", false);
   const [studentSort, setStudentSort] = useClassChoice(memory, "studentSort", "rank");
   const [roomSort, setRoomSort] = useClassChoice(memory, "roomSort", "rank");
   const byRoom = view === "compare";
   const rankOption = !isSubject && !isExam && hasSemesterStats && (byRoom || !matrix);
-  const showRanks = rankOption && (byRoom ? compareRanks : trendRanks);
+  const rankView = byRoom ? compareRanks : trendRanks;
+  const showRanks = rankOption && rankView !== "summary";
+  const graph = showRanks && rankView === "graph";
   const setRankView = byRoom ? setCompareRanks : setTrendRanks;
   const yearWide = allClasses || (isAdmin && schoolRanks);
   const rankSort = byRoom ? roomSort : studentSort;
+  const [chartGrades, setChartGrades] = useClassChoice(memory, "chartGrades", false);
+  const [charts, setCharts] = useClassChoice(memory, "charts", {});
+  const [searches, setSearches] = useClassChoice(memory, "termSearches", {});
+  const context = byRoom ? "rooms" : "class/" + classNo;
+  const query = searches[context] || "";
+  const setSearch = q => setSearches(prev => ({ ...prev, [context]:q }));
+  const pick = ids => setCharts(prev => ({ ...prev, [context]:ids }));
   const ranking = useMemo(() => showRanks ? makeClassRanking({rows, allRows, metric, byRoom, yearWide, sort:rankSort}) : null,
     [showRanks, rows, allRows, metric, byRoom, yearWide, rankSort]);
+  // 검색은 표에 보이는 행만 좁힌다. 학년·학급 순위와 학기별 분모는 다시 계산하지 않는다.
+  const visibleRanking = ranking && !graph && query ? {...ranking, ordered:matchTermRows(ranking.ordered,query)} : ranking;
+  const selected = graph ? selectedTermRows(ranking, charts[context]) : [];
+  const openGraph = id => {
+    if (id) { pick([id]); setChartGrades(false); }
+    else if (!charts[context]?.length) pick(selectedTermRows(visibleRanking).map(row => row.sid));
+    setShowSummary(false);
+    setRankView("graph");
+  };
   const rankScroll = useRef(null);
-  useClassTableScroll(rankScroll, memory, showRanks ? [view,classNo,metric,yearWide,ranking.key].join("/") : "");
+  useClassTableScroll(rankScroll, memory, showRanks && !graph ? [view,classNo,metric,yearWide,ranking.key,query].join("/") : "");
   if (!classNo && !isAdmin) return <EmptyBox text="담당 학급이 지정되어 있지 않습니다. 관리자에게 담임 학급 등록을 요청해주세요." />;
   const filters = <div className="cg-criteria">
     <div className="cg-seg cg-metric" role="group" aria-label="교과 조합" data-tour="cg-metric">{CLASS_METRICS.map(([key, label]) => <button key={key} type="button" aria-pressed={metric === key} className={metric === key ? "is-on" : ""} onClick={() => setMetric(key)}>{label}</button>)}</div>
     {(subjectOptions.length > 0 || (view === "class" && examSubjects.length > 0)) && <select data-tour="cg-pick" className={`cg-subject-pick${isSubject || isExam ? " is-on" : ""}`} value={isSubject || isExam ? metric : ""} onChange={event => setMetric(event.target.value || "overall")} aria-label="개별 과목"><option value="">과목별 보기…</option>{SEMESTER_KEYS.map(key => { const list = subjectOptions.filter(item => [...item.keys][0] === key); if (!list.length) return null; const [y, t] = key.split("-"); return <optgroup key={key} label={`${y}학년 ${t}학기`}>{list.map(item => <option key={item.name} value={`${SUBJECT_METRIC}${item.name}`}>{item.name}</option>)}</optgroup>; })}{view === "class" && Array.from(new Set(examSubjects.map(item => item.key))).map(key => { const list = examSubjects.filter(item => item.key === key); return <optgroup key={key} label={`${currentGrade}학년 ${list[0].semester}학기 · ${list[0].title} 정기시험`}>{list.length > 1 && <option value={`${EXAM_METRIC}ALL|${key}`}>전 과목 보기 ({list.length}과목)</option>}{list.map(item => <option key={item.id} value={`${EXAM_METRIC}${item.id}`}>{item.subject} · {item.title}</option>)}</optgroup>; })}</select>}
   </div>;
-  return <div className="cg cg-desk" ref={cgRootRef}>
+  return <div className="cg cg-desk" ref={cgRootRef} data-term-view={showRanks ? graph ? "graph" : "table" : undefined}>
     <style>{CLASS_GRADE_CSS}</style>
     <TourGuide id="classGrades" startToken={tourToken} steps={CLASS_GRADES_TOUR} />
     <section className="cg-card">
@@ -2063,22 +2087,23 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
           <XlsxButton className="cg-ghost no-print" getRoot={() => cgRootRef.current} fileName={() => `${currentGrade}학년_${view === "compare" ? "반비교" : allClasses ? "전체반" : `${classNo}반`}_${metricLabel}_${new Date().toISOString().slice(0, 10)}`} />
           {(view === "class" || showRanks) && <button type="button" className="cg-ghost no-print" data-kdn-bare title={matrix ? "선택 학기와 성적 항목으로 전체 학생 인쇄" : undefined} onClick={() => {
             const title = `${currentGrade}학년 ${allClasses ? "전체 반" : `${classNo}반`} 성적`;
-            if (showRanks) printClassDetail(classRankingSheet(ranking), `${byRoom ? currentGrade+"학년 반 비교" : title} · ${metricLabel} · ${ranking.group}`);
+            if (showRanks) printClassDetail(classRankingSheet(graph ? {...ranking, ordered:selected} : visibleRanking), `${byRoom ? currentGrade+"학년 반 비교" : title} · ${metricLabel} · ${ranking.group}`);
             else if (matrix) printTermMatrix(cgRootRef.current?.querySelector(".v7-matrix table"), title);
             else if (isSubject || isExam) {
               const source = cgRootRef.current?.querySelector(".cg-table-wrap.is-sticky table");
               const detail = isSubject ? classSubjectSheet(ordered, ranked, subjectName, semCols) : classExamSheet(source);
               printClassDetail(detail, `${title} · ${metricLabel}${isExam ? " · 참고 등급" : ""}`);
             } else printGradeComparison(ordered, ranked, currentGrade, title+" ·", { metric, group: metricLabel, keepOrder: true });
-          }} disabled={showRanks ? !ranking.ordered.length : !rows.length}><Printer size={15} />인쇄·PDF</button>}
+          }} disabled={graph ? !selected.length : showRanks ? !visibleRanking.ordered.length : !rows.length}><Printer size={15} />{graph ? "선택 비교표 인쇄" : "인쇄·PDF"}</button>}
         </div>
       </div>
       {!matrix && <div className="cg-tools-row">
-        {filters}
-        {rankOption && <div className="cg-seg" role="group" aria-label="내신 비교 방식">
-          <button type="button" aria-pressed={showRanks} className={showRanks ? "is-on" : ""} onClick={() => setRankView(true)}>학기별 순위</button>
-          <button type="button" aria-pressed={!showRanks} className={!showRanks ? "is-on" : ""} onClick={() => setRankView(false)}>{byRoom ? "반별 통계" : "등급 변화"}</button>
+        {rankOption && <div className="cg-rank-mode" role="group" aria-label="내신 비교 방식" data-tour="cg-rank-mode">
+          <button type="button" data-kdn-bare aria-pressed={showRanks && !graph} onClick={() => setRankView("table")}><Grid3x3 size={16}/>학기별 순위</button>
+          <button type="button" data-kdn-bare aria-pressed={graph} onClick={() => openGraph()}><LineChart size={17}/>그래프</button>
+          <button type="button" data-kdn-bare aria-pressed={!showRanks} onClick={() => setRankView("summary")}>{byRoom ? "반별 통계" : "등급 변화"}</button>
         </div>}
+        {filters}
         {view === "compare" && hasSemesterStats && !showRanks && <div className="cg-sortbar">
           <span>순위 기준</span>
           {CLASS_SORTS.map(item => <button key={item.key} type="button" data-kdn-bare className={cmpSort === item.key ? "is-on" : ""} aria-pressed={cmpSort === item.key} onClick={() => setCmpSort(item.key)}>{item.label}</button>)}
@@ -2097,10 +2122,12 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
     </section>
     {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="table" />}
     {view === "class" && isExam && examPick && <ClassExamStudents exam={examPick} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="table" />}
-    {showRanks && <ClassTermTable ranking={ranking} metricLabel={metricLabel} scrollRef={rankScroll}
+    {showRanks && <ClassTermTable ranking={visibleRanking} metricLabel={metricLabel} scrollRef={rankScroll}
+      chart={graph ? {context, selected, onPick:pick, grades:chartGrades, onGrades:setChartGrades, scale} : null}
+      onChart={openGraph} expanded={showSummary} search={query} setSearch={setSearch}
       setSort={byRoom ? setRoomSort : setStudentSort} lastSid={byRoom ? classNo : memory.lastSid}
       onScope={!byRoom && isAdmin && !allClasses ? setSchoolRanks : null}
-      onOpen={byRoom ? (isAdmin ? no => {setPickedClass(no); setTrendRanks(true); selectView("trend");} : null) : onOpenStudent} />}
+      onOpen={byRoom ? (isAdmin ? no => {setPickedClass(no); setTrendRanks("table"); setSearches(prev => ({...prev, ["class/"+no]:""})); selectView("trend");} : null) : onOpenStudent} />}
     {view === "class" && !isExam && !matrix && !showRanks && (!rows.length ? <EmptyBox text={isSubject && takersOnly && rosterRows.length ? `${allClasses ? "전체 반" : `${classNo}반`}에 ${subjectName} 수강자가 없습니다.` : `${classNo}반 학생 명단이 없습니다.`} /> : <section className="cg-card">
       <div className="cg-tablebar"><b>{metricLabel} 기준</b>{isSubject && <button type="button" data-kdn-bare className={`cg-takers${takersOnly ? " is-on" : ""}`} aria-pressed={takersOnly} onClick={() => setTakersOnly(value => !value)}>{takersOnly ? "✓ " : ""}수강자만 <small>{rosterRows.filter(row => val(row) != null).length}/{rosterRows.length}명</small></button>}<span>정렬</span><div className="cg-seg" role="group" aria-label="학급 성적 정렬">{[["rank", "순위순"], ["sid", "학번순"]].map(([key, label]) => <button key={key} type="button" aria-pressed={tableSort === key} className={tableSort === key ? "is-on" : ""} onClick={() => setTableSort(key)}>{label}</button>)}</div></div>
       {mobileList ? <ClassRankList rows={ordered} ranked={ranked} val={val} delta={delta} isSubject={isSubject} onOpenStudent={onOpenStudent} /> : isSubject ? <div className="cg-table-wrap is-sticky"><table className="cg-table cg-sjt"><colgroup><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 170 }} />{semCols.map(key => <React.Fragment key={key}><col /><col /><col /><col /></React.Fragment>)}</colgroup>
