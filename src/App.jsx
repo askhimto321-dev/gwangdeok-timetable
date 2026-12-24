@@ -2043,6 +2043,14 @@ export default function App() {
   const [studentGradeTabHint, setStudentGradeTabHint] = useState("grades");
   // 상단 탭 바의 '교사용 분석' 묶음에서 연 도구(학생 탭을 누르면 비웁니다).
   const [teacherTool, setTeacherTool] = useState("");
+  // 로그인한 동안만 화면 선택을 기억한다. 관리자 메뉴와 교사 메뉴는 서로 덮지 않는다.
+  const classViews = useMemo(() => ({ staff: new Map(), admin: new Map() }), [
+    loggedInAdmin?.id, !!loggedInAdmin, loggedInTeacher?.id ?? loggedInTeacher?.name, loggedInDepartment?.id ?? loggedInDepartment?.name,
+  ]);
+  const syncClassTool = useCallback(tab => {
+    if (tab === "classGrades") workspaceScrollRestoreTokenRef.current += 1;
+    setTeacherTool(tool => tab === "classGrades" ? tab : tool === "classGrades" ? "" : tool);
+  }, []);
   // 새 UI 대시보드용 값(훅이라 아래 loading 조기 반환보다 먼저 호출합니다).
   const dashboardActive = isNewUi() && (section || "home") === "home";
   const dashboardLessonSlot = useLessonSlot(dashboardActive && !!loggedInStudent);
@@ -2102,6 +2110,7 @@ export default function App() {
   const clearAllLogins = () => {
     setLoggedInAdmin(null); setLoggedInTeacher(null); setLoggedInDepartment(null); setLoggedInMonitor(null); setClassAuthed(false); setLoggedInStudent(null); setViewedTeacher(null);
     setSelectedStudentSid(null); setSelectedStudentQuery(""); setStudentWorkspaceView("grades"); setStudentWorkspaceTabs(["grades"]);
+    setGradeTabRequest({ tab: "", nonce: 0, preset: "" });
     setTeacherTool(""); setSection(null);
   };
   const viewAsAccount = (kind, account) => {
@@ -2137,6 +2146,8 @@ export default function App() {
     setSelectedStudentQuery("");
     setStudentWorkspaceView("grades");
     setStudentWorkspaceTabs(["grades"]);
+    setGradeTabRequest({ tab: "", nonce: 0, preset: "" });
+    setTeacherTool("");
     setSection(null);
     signOutAccount();
     try { localStorage.removeItem("kd_session"); } catch { /* ignore */ }
@@ -2538,6 +2549,7 @@ export default function App() {
           requestedGradeTabNonce={gradeTabRequest.nonce}
           requestedGradePreset={gradeTabRequest.preset}
           onWorkspaceViewChange={syncStudentWorkspaceView}
+          viewMemory={classViews.staff} onStudentTabChange={syncClassTool}
           onGradeChange={setGrade}
           enrolledSubjectsByStudent={enrolledSubjectsByStudent}
           persistGrades={persistGrades} onOpenAdminData={openAdminData}
@@ -2567,7 +2579,7 @@ export default function App() {
           <NewUiDashboard {...dashboardProps} desktopHome={staffDesktop} />
         </>
       ) : activeSection === "admin" ? (
-        <AdminConsole staffGuard={staffGuard} gradeWait={gradeWait} openRequest={adminRequest} onOpened={() => setAdminRequest("")}
+        <AdminConsole viewMemory={classViews.admin} staffGuard={staffGuard} gradeWait={gradeWait} openRequest={adminRequest} onOpened={() => setAdminRequest("")}
           onViewAs={viewAsAccount}
           db={db} persist={persist} showToast={showToast} grade={grade} setGrade={setGrade} semester={semester} setSemester={setSemester}
           scopeKey={scopeKey} roster={roster} enrollments={enrollments} timetables={timetables} abbrevMap={abbrevMap} persistAbbrev={persistAbbrev}
@@ -7308,7 +7320,7 @@ function AdminConsole(props) {
           : props.gradeWait
       )}
       {sub === "classGrades" && (props.gdb
-        ? <DeferredPanel label="반별 성적"><ClassGradeOverviewPanel gdb={props.gdb} examWorkspaces={props.db?.teacherGradeWorkspaces} roster={props.roster} currentGrade={props.grade} isAdmin /></DeferredPanel>
+        ? <DeferredPanel label="반별 성적"><ClassGradeOverviewPanel viewMemory={props.viewMemory} gdb={props.gdb} examWorkspaces={props.db?.teacherGradeWorkspaces} roster={props.roster} currentGrade={props.grade} isAdmin /></DeferredPanel>
         : props.gradeWait)}
       {sub === "accounts" && <AdminAccountConsole {...props} staffGuard={staffGuard} />}
       {sub === "staffNotices" && <AdminStaffNoticePanel accounts={props.accounts} notices={props.db.staffNotices || []} persist={props.persist} showToast={props.showToast} />}
