@@ -1,4 +1,5 @@
 import ToolMark, { SectionMark } from "./ToolMark.jsx";
+import { managesGradeSubjects } from "./staffPermissions.js";
 import { WORK_YEAR, localYearKey } from "./schoolYear.js";
 import { assertGradeYear, isGradeWorkspace, removeGradeWorkspaces } from "./gradeYear.js";
 import { studentDraft, scoreEntryIssue, studentEditPatch } from "./teacherScoreEntry.js";
@@ -425,10 +426,12 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     return () => { window.removeEventListener("beforeunload", flush); flush(); };
   }, []);
 
+  const managesSubjects = managesGradeSubjects(accessRole, teacher, grade);
   const assignedSubjects = useMemo(() => teacherSubjectAssignments(teacher, grade, semester), [teacher, grade, semester]);
   // 이 화면 학년의 담당 과목만(학년 없이 저장된 예전 과목은 그대로 포함)
   const editableSubjectNames = useMemo(() => Array.from(new Set(assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade)).map(item => text(item.subject)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")), [assignedSubjects, grade]);
-  const allKnownSubjectNames = useMemo(() => Array.from(new Set((teacherAccounts || []).flatMap(account => teacherSubjectAssignments(account, grade, semester).map(item => text(item.subject))).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")), [teacherAccounts, grade, semester]);
+  const allKnownSubjectNames = useMemo(() => Array.from(new Set((teacherAccounts || []).flatMap(account => teacherSubjectAssignments(account, grade, semester)
+    .filter(item => accessRole !== "gradeHead" || item.grade === String(grade)).map(item => text(item.subject))).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")), [teacherAccounts, grade, semester, accessRole]);
   // 저장된 옛 이름("미적")으로 연 작업도 내 과목으로 봅니다.
   const ownsSubjectName = name => { const token = normalizeSubjectName(name); return !!token && assignedSubjects.some(item => item.token === token || item.aliasToken === token); };
   const defaultSubject = editableSubjectNames.find(name => assignedSubjects.some(item => item.subject === name
@@ -439,14 +442,16 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     if (!editableSubjectNames.length) { setDraftSubject(""); return; }
     if (!ownsSubjectName(draftSubject)) setDraftSubject(defaultSubject);
   }, [accessRole, editableSubjectNames, draftSubject, defaultSubject]);
-  const canCreateWorkspace = accessRole === "admin" || (accessRole === "teacher" && editableSubjectNames.length > 0);
-  const canStartSelectedSubject = canCreateWorkspace && (accessRole !== "admin" || !!text(draftSubject));
-  const canEditSubject = subject => accessRole === "admin" || (accessRole === "teacher" && teacherHandlesSubject(teacher, subject, grade, semester));
+  const canCreateWorkspace = managesSubjects || (accessRole === "teacher" && editableSubjectNames.length > 0);
+  const canStartSelectedSubject = canCreateWorkspace && (!managesSubjects || !!text(draftSubject));
+  const canEditSubject = subject => managesSubjects || (accessRole === "teacher" && teacherHandlesSubject(teacher, subject, grade, semester));
+  // 학교 공동본 삭제는 열람·수정과 분리한다. 부장 역할만으로 다른 교사의 공동본을 삭제할 수 없다.
+  const canDeleteSubject = subject => accessRole === "admin" || (accessRole === "teacher" && canEditSubject(subject));
   const [refreshed, setRefreshed] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const schoolWorkspaces = refreshed && refreshed.base === db?.teacherGradeWorkspaces ? refreshed.map : db?.teacherGradeWorkspaces;
   const sharedWorkspaces = useMemo(() => Object.entries(schoolWorkspaces || {}).map(([id, item]) => workspaceEntry(id, item))
-    // 성적 권한으로 이 화면에 들어온 선생님은 그 학년 학교 공동본을 모두 열람합니다(수정은 담당 교사·관리자만).
+    // 성적 권한으로 이 화면에 들어온 선생님은 그 학년 학교 공동본을 모두 열람합니다(수정은 담당 학년부장·담당 교사·관리자).
     .filter(item => isGradeWorkspace(item, WORK_YEAR, grade))
     .sort((a, b) => String(a?.subject || "").localeCompare(String(b?.subject || ""), "ko") || String(b?.updatedAt || "").localeCompare(String(a?.updatedAt || ""))), [schoolWorkspaces, grade]);
   const selectedShared = sharedWorkspaces.find(item => item.id === selectedSharedId) || null;
@@ -549,7 +554,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
   }), [managedWorkspaces, dataSubjectFilter, dataClassFilter]);
   const workspaceSelection = selectedLocalId ? `local:${selectedLocalId}` : selectedSharedId ? `shared:${selectedSharedId}` : "";
   // 저장된 과목 작업 탭: 지금 화면 학년도·학기의 작업만, 같은 작업(id)의 개인 임시본·학교 공동본을 한 탭으로 묶습니다.
-  // 작업 탭은 관리자·그 과목 담당 교사에게만, 나머지 학교 공동본은 '조회'(결과 확인 바로 열기)로 보여 줍니다.
+  // 작업 탭은 관리자·담당 학년부장·그 과목 담당 교사에게, 나머지 학교 공동본은 '조회'(결과 확인 바로 열기)로 보여 줍니다.
   const inThisTerm = item => {
     const { semester: term, year } = workspaceScope(item);
     return (!term || term === currentSemesterNumber) && (!year || year === activeTerm.year);
@@ -668,7 +673,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     const unsafe = entry => entry && (!matchesWorkspace(entry, context) ||
       (!hasScoreFiles(mine) && hasScoreFiles(entry)) || wouldBlankScores(mine, entry));
     const warn = () => showToast?.("저장된 과목 또는 성적 파일이 현재 작업과 다릅니다. 학교 공동본을 다시 확인해 주세요.", "error");
-    if (!matchesWorkspace(draft, context) || unsafe(schoolWorkspaces?.[workspaceId])) { warn(); return false; }
+    if (!isGradeWorkspace(draft, WORK_YEAR, grade) || !matchesWorkspace(draft, context) || unsafe(schoolWorkspaces?.[workspaceId])) { warn(); return false; }
     syncingRef.current = true;
     setAutoSave(current => ({ ...current, syncing: true }));
     try {
@@ -804,7 +809,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
   };
   const saveLocalWorkspace = () => {
     if (!context || !workspaceId) { showToast?.("담당 과목을 먼저 선택해주세요.", "error"); return; }
-    if (!canEditCurrentSubject) { showToast?.("이 과목 담당 교사만 성적 산출 자료를 저장할 수 있습니다.", "error"); return; }
+    if (!canEditCurrentSubject) { showToast?.("이 과목의 성적 산출 자료를 저장할 권한이 없습니다.", "error"); return; }
     if (wouldReplaceFiles()) return;
     const snapshot = { ...currentSnapshot(), scoreBase: ancestorFor(workspaceId)?.studentOverrides, dirty: !sharedHere || !sameWorkspaceContent(mineRef.current, ancestorFor(workspaceId) || {}) };
     setLocalWorkspaces(current => ({ ...current, [workspaceId]: snapshot }));
@@ -814,7 +819,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
   };
   const publishWorkspace = async () => {
     if (!context || !workspaceId) { showToast?.("담당 과목을 먼저 선택해주세요.", "error"); return; }
-    if (!canEditCurrentSubject) { showToast?.("해당 과목 담당 교사만 학교 공동 작업 화면을 수정·반영할 수 있습니다.", "error"); return; }
+    if (!canEditCurrentSubject) { showToast?.("이 과목의 학교 공동본을 수정할 권한이 없습니다.", "error"); return; }
     if (wouldReplaceFiles()) return;
     setLocalWorkspaces(current => ({ ...current, [workspaceId]: { ...currentSnapshot(), scoreBase: ancestorFor(workspaceId)?.studentOverrides, dirty: true } }));
     const ok = await syncShared();
@@ -822,7 +827,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
   };
   const saveCriteriaSettings = async () => {
     if (!context || !workspaceId) { showToast?.("담당 과목을 먼저 선택해주세요.", "error"); return; }
-    if (!canEditCurrentSubject) { showToast?.("이 과목 담당 교사만 산출 기준을 저장할 수 있습니다.", "error"); return; }
+    if (!canEditCurrentSubject) { showToast?.("이 과목의 산출 기준을 저장할 권한이 없습니다.", "error"); return; }
     if (wouldReplaceFiles()) return;
     setCriteriaSaving(true);
     try {
@@ -1099,7 +1104,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
   const deleteSharedWorkspace = async item => {
     const id = item?.id;
     if (!id || !isGradeWorkspace(schoolWorkspaces?.[id], WORK_YEAR, grade)) return;
-    if (!(accessRole === "admin" || canEditSubject(item.subject))) { showToast?.("이 과목 담당 교사 또는 관리자만 학교 공동본을 삭제할 수 있습니다.", "error"); return; }
+    if (!canDeleteSubject(schoolWorkspaces[id].subject)) { showToast?.("이 과목 담당 교사 또는 관리자만 학교 공동본을 삭제할 수 있습니다.", "error"); return; }
     if (!window.confirm(`${item.subject || "이 과목"} 학교 공동본을 삭제할까요? 같은 과목 담당 교사 화면에서도 제거됩니다.`)) return;
     // 그사이 다른 선생님이 저장한 다른 과목을 덮어쓰지 않도록 최신본을 다시 읽어 이 과목만 뺍니다.
     const unread = {};
@@ -1399,10 +1404,10 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
       }
       const unauthorized = parsed.find(item => !canEditSubject(item.subject));
       if (unauthorized) {
-        addUploadMessage({ type: "error", text: `${unauthorized.subject}: 담당 과목으로 등록된 교사만 성적 파일을 올릴 수 있습니다.` });
+        addUploadMessage({ type: "error", text: `${unauthorized.subject}: 해당 학년과 과목에 성적 파일을 올릴 권한이 없습니다.` });
         return;
       }
-      if (accessRole === "teacher" && draftSubject) {
+      if ((accessRole === "teacher" || accessRole === "gradeHead") && draftSubject) {
         const selectedToken = normalizeSubjectName(draftSubject);
         // "미적"(시간표 이름)과 "미적분Ⅰ"(NEIS 이름)처럼 한쪽이 다른 쪽을 포함하면 같은 과목으로 봅니다.
         const sameSubject = name => { const token = normalizeSubjectName(name); return token === selectedToken || token.includes(selectedToken) || selectedToken.includes(token); };
@@ -2115,7 +2120,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     if (!studentEditor || scoreIssue) return;
     const sid = String(studentEditor.sid || "").trim();
     if (!/^\d{5}$/.test(sid)) { showToast?.("학번은 5자리 숫자로 입력해주세요.", "error"); return; }
-    if (readOnlyWorkspace) { showToast?.("담당 과목 교사 또는 관리자만 학생 성적을 수정할 수 있습니다.", "error"); return; }
+    if (readOnlyWorkspace) { showToast?.("열람 전용 화면에서는 학생 성적을 수정할 수 없습니다.", "error"); return; }
     // 입력창을 연 뒤 30초 갱신이 있어도 내가 수정한 점수만 적용한다.
     const latest = editorFor(sid);
     const { value, conflicts } = studentEditPatch(editingBase.current, studentEditor, latest, studentOverrides[sid]);
@@ -2285,6 +2290,13 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
       <TourButton onClick={() => setTourToken(Date.now())} />
     </div>
   </>;
+  const subjectPickerProps = {
+    value: draftSubject, onChange: chooseSubject, grade, semester,
+    mine: assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade)),
+    allowFree: managesSubjects,
+    curriculum: managesSubjects && curriculumApplies(grade) ? curriculumSubjects(grade, semester) : [],
+    others: managesSubjects ? allKnownSubjectNames : [],
+  };
   const subjectBar = newUi && <div className="teacher-grade-workspace-browser tg-subj-bar" data-tour="tg-subject">
     <button type="button" data-kdn-bare className="tg-subj-cur" ref={subjectTrigger} title="과목 변경" aria-haspopup="dialog" aria-expanded={subjOpen} onClick={() => setSubjOpen(true)}>
       <span>{WORK_YEAR}학년도 · {context?.grade || grade}학년 · {currentSemesterNumber}학기</span>
@@ -2293,11 +2305,8 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
     </button>
     {!compactResults && workspaceStatus}
     {subjOpen && <GradeSubjectMenu triggerRef={subjectTrigger} close={() => setSubjOpen(false)} tabs={workspaceTabs} viewTabs={viewTabs} selectedId={selectedId}
-      onOpen={loadWorkspaceSelection} onInspect={inspectSchool} inspecting={refreshing} sharedCounts={sharedCounts} onRemoveLocal={deleteLocalWorkspaceById} onRemoveShared={deleteSharedWorkspace} canRemoveShared={item => accessRole === "admin" || canEditSubject(item.subject)}>
-      {canCreateWorkspace && <SubjectPicker inline value={draftSubject} onChange={chooseSubject} grade={grade} semester={semester}
-        mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} allowFree={accessRole === "admin"}
-        curriculum={accessRole === "admin" && curriculumApplies(grade) ? curriculumSubjects(grade, semester) : []}
-        others={accessRole === "admin" ? allKnownSubjectNames : []} />}
+      onOpen={loadWorkspaceSelection} onInspect={inspectSchool} inspecting={refreshing} sharedCounts={sharedCounts} onRemoveLocal={deleteLocalWorkspaceById} onRemoveShared={deleteSharedWorkspace} canRemoveShared={item => canDeleteSubject(item.subject)}>
+      {canCreateWorkspace && <SubjectPicker inline {...subjectPickerProps} />}
     </GradeSubjectMenu>}
   </div>;
   const moduleTabs = <div className="teacher-grade-module-tabs no-print" style={ui.moduleTabs}>
@@ -2376,18 +2385,18 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
         <AlertTriangle size={16} aria-hidden="true" />산출 기준이 확정되지 않았습니다. 학기말 성적은 참고용입니다.
       </div>}
       {newUi ? (!compactResults && subjectBar) : <div className="teacher-grade-workspace-browser" style={ui.workspaceBrowser} data-tour="tg-subject">
-        <div style={ui.workspaceIntro}><b>과목별 공동 작업</b><span>{accessRole === "admin" ? `${grade}학년 모든 과목을 생성·수정할 수 있습니다.` : canViewAllSubjects ? `${grade}학년 전체 과목을 열람하며, 담당 과목만 수정합니다.` : "같은 과목 담당 교사가 하나의 화면을 함께 사용합니다."}</span></div>
+        <div style={ui.workspaceIntro}><b>과목별 공동 작업</b><span>{managesSubjects ? `${grade}학년 모든 과목을 생성·수정할 수 있습니다.` : canViewAllSubjects ? `${grade}학년 전체 과목을 열람하며, 담당 과목만 수정합니다.` : "같은 과목 담당 교사가 하나의 화면을 함께 사용합니다."}</span></div>
         <div style={ui.saveTypeLegend} className="tg-pop-legend"><span className="is-local"><i style={ui.localDot}/>개인 임시본</span><span className="is-shared"><i style={ui.sharedDot}/>학교 공동본</span></div>
         <div className="tg-pop-start" style={{ display: "contents" }}>
-        {accessRole === "teacher" ? <SubjectPicker value={draftSubject} onChange={chooseSubject} mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} grade={grade} semester={semester} disabled={!editableSubjectNames.length} /> : accessRole === "admin" ? <SubjectPicker value={draftSubject} onChange={chooseSubject} allowFree mine={assignedSubjects.filter(item => !item.grade || String(item.grade) === String(grade))} curriculum={curriculumApplies(grade) ? curriculumSubjects(grade, semester) : []} others={allKnownSubjectNames} grade={grade} semester={semester} /> : <span style={ui.adminEditBadge}>열람 전용</span>}
-        <button type="button" style={ui.secondaryButton} onClick={() => chooseSubject(draftSubject)} disabled={!canStartSelectedSubject}>{accessRole === "admin" ? "과목 작업 시작" : "담당과목 작업 시작"}</button>
+        {managesSubjects || accessRole === "teacher" ? <SubjectPicker {...subjectPickerProps} disabled={!canCreateWorkspace} /> : <span style={ui.adminEditBadge}>열람 전용</span>}
+        <button type="button" style={ui.secondaryButton} onClick={() => chooseSubject(draftSubject)} disabled={!canStartSelectedSubject}>{managesSubjects ? "과목 작업 시작" : "담당과목 작업 시작"}</button>
         </div>
         {workspaceTabs.length > 0 && <div className="tg-ws-tabs" role="tablist" aria-label="저장된 과목 작업">
           <small className="tg-ws-tabs-label">{currentSemesterNumber}학기 작업 <em>{workspaceTabs.length}</em></small>
           {workspaceTabs.map(tab => {
             const on = tab.id === selectedLocalId || tab.id === selectedSharedId;
             const shared = tab.shared;
-            const canDeleteShared = !!shared && (accessRole === "admin" || canEditSubject(shared.subject));
+            const canDeleteShared = !!shared && canDeleteSubject(shared.subject);
             const editor = shared ? (shared.lastEditedName || shared.ownerName || "") : "";
             const when = (shared || tab.local)?.updatedAt ? new Date((shared || tab.local).updatedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }) : "";
             return <div key={tab.id} className={`tg-ws-tab${on ? " is-on" : ""}`} role="tab" aria-selected={on}>
@@ -2745,7 +2754,7 @@ export default function TeacherGradeAnalyzer({ enrolledSubjectsByStudent, teache
             <td className="num is-w">{(item.written||[]).length}<small>개</small></td>
             <td className="num is-p">{(item.performance||[]).length}<small>개</small></td>
             <td className="num dt">{item.updatedAt?new Date(item.updatedAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"-"}</td>
-            <td><button type="button" className="kdm-del" title="삭제" aria-label={`${item.subject||"과목 미상"} ${item.sourceLabel} 삭제`} disabled={item.source==="shared"&&!(accessRole==="admin"||canEditSubject(item.subject))} onClick={()=>item.source==="shared"?deleteSharedWorkspace(item):deleteLocalWorkspaceById(item)}><Trash2 size={15}/></button></td>
+            <td><button type="button" className="kdm-del" title="삭제" aria-label={`${item.subject||"과목 미상"} ${item.sourceLabel} 삭제`} disabled={item.source==="shared"&&!canDeleteSubject(item.subject)} onClick={()=>item.source==="shared"?deleteSharedWorkspace(item):deleteLocalWorkspaceById(item)}><Trash2 size={15}/></button></td>
           </tr>)}</tbody>
         </table></div>}
         {!filteredManagedWorkspaces.length&&<div style={ui.emptyState}><Database size={30}/><b>조건에 맞는 저장 자료가 없습니다.</b><span>성적 산출 화면에서 개인 임시 저장 또는 학교 공동 저장을 진행해주세요.</span></div>}

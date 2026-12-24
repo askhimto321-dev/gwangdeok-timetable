@@ -58,7 +58,7 @@ import TourGuide, { TourButton } from "./TourGuide.jsx";
 import { SURVEY_FIELDS, SURVEY_GROUPS, parseCounselSurvey, mergeCounselSurveys, splitChoice } from "./counselSurvey.js";
 import { mergeDuplicateTracks } from "./trackDedupe.js";
 import { pickUnitRecords, collapseCutRows } from "./naviCutAudit.js";
-import { featureAllowed } from "./staffPermissions.js";
+import { featureAllowed, gradeHeadGrade, staffRoleOf } from "./staffPermissions.js";
 import { neisCourseLoads, parseNeisClassReport } from "./neisClassReport.js";
 import { admissionEligibilityInfo, SUPPORT_BAND_META } from "./admissionMetrics.js";
 import {
@@ -593,7 +593,11 @@ export default function GradesSection({
   const [localLookupSid, setLocalLookupSid] = useState(null);
   const [localLookupQuery, setLocalLookupQuery] = useState("");
   const controlledLookup = selectedStudentSid !== undefined;
-  const lookupSid = controlledLookup ? selectedStudentSid : localLookupSid;
+  const isGradeHead = !loggedInAdmin && staffRoleOf(loggedInTeacher) === "gradeHead";
+  const headGrade = isGradeHead ? gradeHeadGrade(loggedInTeacher) : "";
+  const staffHomeClass = isGradeHead ? "" : loggedInTeacher?.homeroomClass;
+  const chosenSid = controlledLookup ? selectedStudentSid : localLookupSid;
+  const lookupSid = isGradeHead && String(chosenSid || "")[0] !== headGrade ? null : chosenSid;
   // 학생을 바꾸면 상담 화면이 다시 생성됩니다. 초안은 계정별로 이 화면의 메모리에만 둡니다.
   const staffKey = loggedInAdmin ? "admin" : String(loggedInTeacher?.id || loggedInTeacher?.name || "");
   const consultationDrafts = useMemo(() => new Map(), [staffKey]);
@@ -617,10 +621,12 @@ export default function GradesSection({
   // NAVI·대입결과·학년비교는 숨겨진 상태에서도 학생 변경 때 대량 계산을 반복하므로
   // 다른 탭으로 이동하면 해제합니다. NAVI 검색 상태는 sessionStorage에서 복원됩니다.
   const keepTabMounted = key => tab === key || (!['susiNaviBeta', 'admissionCases', 'gradeCompare'].includes(key) && visitedTabs.includes(key));
-  const teacherHasGradeAccess = !loggedInTeacher || (teacherGradeAccess || []).map(String).includes(String(currentGrade));
+  const teacherHasGradeAccess = !!loggedInAdmin || !loggedInTeacher || (isGradeHead
+    ? !!headGrade && headGrade === String(currentGrade)
+    : (teacherGradeAccess || []).map(String).includes(String(currentGrade)));
   // 기능 권한(staffPermissions): 관리자는 전부, 교직원은 역할 기본값 + 관리자가 계정별로 켜고 끈 값
   const staffFeature = key => featureAllowed(loggedInTeacher, key, { admin: !!loggedInAdmin });
-  const canClassGrades = !!loggedInAdmin || (!!loggedInTeacher && staffFeature("classGrades") && (teacherHasGradeAccess || !!loggedInTeacher.homeroomClass));
+  const canClassGrades = !!loggedInAdmin || (!!loggedInTeacher && staffFeature("classGrades") && (teacherHasGradeAccess || !!staffHomeClass));
   const [linkedUniversity, setLinkedUniversity] = useState("");
   const [linkedDepartment, setLinkedDepartment] = useState("");
   const [linkedAdmissionType, setLinkedAdmissionType] = useState("");
@@ -824,7 +830,7 @@ export default function GradesSection({
     const staffOk = loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess);
     if (requestedGradeTab === "classGrades" && canClassGrades) navigateGradeTab("classGrades", { replace: true });
     else if (["gradeCompare", "mockAnalysis"].includes(requestedGradeTab) && staffOk && staffFeature(requestedGradeTab)) navigateGradeTab(requestedGradeTab, { replace: true });
-    else if (requestedGradeTab === "class" && loggedInTeacher?.homeroomClass) navigateGradeTab("class", { replace: true });
+    else if (requestedGradeTab === "class" && staffHomeClass) navigateGradeTab("class", { replace: true });
     // 모바일 학생 아래 탭과 더보기에서 학생 본인용 화면만 연다.
     else if (loggedInStudent && ["grades", "admission", "consultation", "susiNaviBeta"].includes(requestedGradeTab)) navigateGradeTab(requestedGradeTab, { replace: true });
   }, [requestedGradeTab, requestedGradeTabNonce]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -886,8 +892,8 @@ export default function GradesSection({
               {staffFeature("mockAnalysis") && <button type="button" onClick={() => navigateGradeTab("mockAnalysis")} style={{ ...staffToolNav.button, ...(tab === "mockAnalysis" ? staffToolNav.active : {}) }}><BarChart3 size={13} /> 모의고사 성적 분석</button>}
               <button type="button" className="kdn-dup-nav" onClick={() => navigateGradeTab("admissionCases")} style={{ ...staffToolNav.button, ...(tab === "admissionCases" ? staffToolNav.active : {}) }}><GraduationCap size={13} /> 2024–2026 광덕고 대입 결과</button>
               <button type="button" className="kdn-dup-nav" onMouseEnter={preloadSusiNaviView} onFocus={preloadSusiNaviView} onClick={() => navigateGradeTab("susiNaviBeta")} style={{ ...staffToolNav.button, ...(tab === "susiNaviBeta" ? staffToolNav.active : {}) }}><BookOpen size={13} /> 2027 수시NAVI <span style={{ fontSize: 9, opacity: .78 }}>Beta</span></button>
-              {canClassGrades && <button type="button" onClick={() => navigateGradeTab("classGrades")} style={{ ...staffToolNav.button, ...(tab === "classGrades" ? staffToolNav.active : {}) }}><BarChart3 size={13} /> {loggedInTeacher?.homeroomClass ? `우리 반(${loggedInTeacher.homeroomClass}반) 성적` : "반별 성적"}</button>}
-              {loggedInTeacher && loggedInTeacher.homeroomClass && <button type="button" onClick={() => navigateGradeTab("class")} style={{ ...staffToolNav.button, ...(tab === "class" ? staffToolNav.active : {}) }}><UsersRound size={13} /> 담임반 학생 계정</button>}
+              {canClassGrades && <button type="button" onClick={() => navigateGradeTab("classGrades")} style={{ ...staffToolNav.button, ...(tab === "classGrades" ? staffToolNav.active : {}) }}><BarChart3 size={13} /> {staffHomeClass ? `우리 반(${staffHomeClass}반) 성적` : "반별 성적"}</button>}
+              {staffHomeClass && <button type="button" onClick={() => navigateGradeTab("class")} style={{ ...staffToolNav.button, ...(tab === "class" ? staffToolNav.active : {}) }}><UsersRound size={13} /> 담임반 학생 계정</button>}
             </div>
           </div>
         )}
@@ -960,13 +966,13 @@ export default function GradesSection({
             persistGrades={persistGrades}
             canEdit
             authorName={loggedInAdmin ? "관리자" : (loggedInTeacher?.name || loggedInTeacher?.id || "선생님")}
-          /> : <div className="kd-start"><h2 className="kd-start-title"><ToolMark tool="consultation"/>관심대학·상담</h2><ClassStudentPicker label="상담할 학생" roster={roster} homeClass={loggedInTeacher?.homeroomClass || ""} onPick={id => { setLookupQuery(id); setLookupSid(id); }} /></div>}
+          /> : <div className="kd-start"><h2 className="kd-start-title"><ToolMark tool="consultation"/>관심대학·상담</h2><ClassStudentPicker label="상담할 학생" roster={roster} homeClass={staffHomeClass || ""} onPick={id => { setLookupQuery(id); setLookupSid(id); }} /></div>}
         </div>}
         {keepTabMounted("gradeCompare") && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess && staffFeature("gradeCompare"))) && <div style={{display:tab === "gradeCompare" ? "block" : "none"}}>
-          <StudentGradeComparison gdb={gdb} roster={roster} currentGrade={currentGrade} homeClass={loggedInTeacher?.homeroomClass || ""} />
+          <StudentGradeComparison gdb={gdb} roster={roster} currentGrade={currentGrade} homeClass={staffHomeClass || ""} />
         </div>}
         {tab === "mockAnalysis" && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess && staffFeature("mockAnalysis"))) && (
-          <MockAnalysisDashboard gdb={gdb} roster={roster} currentGrade={currentGrade} onGradeChange={onGradeChange} gradeOptions={loggedInAdmin ? ["1", "2", "3"] : (teacherGradeAccess || []).map(String).sort()} onOpenData={onOpenAdminData} />
+          <MockAnalysisDashboard gdb={gdb} roster={roster} currentGrade={currentGrade} onGradeChange={onGradeChange} gradeOptions={loggedInAdmin ? ["1", "2", "3"] : isGradeHead ? [headGrade] : (teacherGradeAccess || []).map(String).sort()} onOpenData={onOpenAdminData} />
         )}
         {keepTabMounted("admissionCases") && (loggedInAdmin || (loggedInTeacher && teacherHasGradeAccess)) && <div style={{ display: tab === "admissionCases" ? "block" : "none" }}>
           <React.Suspense fallback={<AdmissionCasesLoading />}><MemoAdmissionCaseAnalytics onOpenData={onOpenAdminData} gdb={gdb} roster={roster} currentGrade={currentGrade} selectedStudentSid={lookupSid} onSelectedStudentSidChange={setLookupSid} selectedStudentQuery={lookupQuery} onSelectedStudentQueryChange={setLookupQuery} favorites={favoriteItemsFor(lookupSid)} onToggleFavorite={lookupSid ? item => toggleFavorite(lookupSid,item) : undefined} onOpenAdmission={openAdmissionUniversity} onOpenSusiNavi={(name,department)=>openSusiNaviUniversity(name,false,department)} onAddSupportPlan={addCaseToSupportPlan} onOpenSupportPlan={()=>openSusiNaviWorkspace(false)} focusUniversity={tab === "admissionCases" ? linkedUniversity : ""} focusDepartment={tab === "admissionCases" ? linkedDepartment : ""} focusAdmissionType={tab === "admissionCases" ? linkedAdmissionType : ""} onBackToConsultation={returnToConsultation ? returnToConsultationView : undefined} onClearFocus={clearLinkedUniversity} /></React.Suspense>
@@ -990,10 +996,10 @@ export default function GradesSection({
           /></React.Suspense>
         </div>}
         {tab === "classGrades" && canClassGrades && (
-          <ClassGradeOverview viewMemory={classViews} preset={requestedGradePreset} presetNonce={requestedGradeTabNonce} examWorkspaces={examWorkspaces} gdb={gdb} roster={roster} currentGrade={currentGrade} homeroomClass={loggedInTeacher?.homeroomClass || ""} isAdmin /* 학급담임도 관리자처럼 학년 전체 반을 고를 수 있음(처음엔 자기 반) */ onOpenStudent={sid => { setClassReportSid(sid); setLookupSid(sid); navigateGradeTab("lookup", { fromClass: true }); }} />
+          <ClassGradeOverview startAll={isGradeHead} viewMemory={classViews} preset={requestedGradePreset} presetNonce={requestedGradeTabNonce} examWorkspaces={examWorkspaces} gdb={gdb} roster={roster} currentGrade={currentGrade} homeroomClass={staffHomeClass || ""} isAdmin /* 학급담임도 관리자처럼 학년 전체 반을 고를 수 있음(처음엔 자기 반) */ onOpenStudent={sid => { setClassReportSid(sid); setLookupSid(sid); navigateGradeTab("lookup", { fromClass: true }); }} />
         )}
-        {tab === "class" && loggedInTeacher && teacherHasGradeAccess && (
-          <ClassStudentAccounts onGrades={canClassGrades ? () => navigateGradeTab("classGrades") : undefined} homeroomClass={loggedInTeacher.homeroomClass} accounts={accounts} roster={roster} />
+        {tab === "class" && staffHomeClass && teacherHasGradeAccess && (
+          <ClassStudentAccounts onGrades={canClassGrades ? () => navigateGradeTab("classGrades") : undefined} homeroomClass={staffHomeClass} accounts={accounts} roster={roster} />
         )}
       </div>
     </div></EnrolledSubjectsContext.Provider>
@@ -1770,13 +1776,13 @@ export function ClassGradeOverview({ viewMemory, ...props }) {
   return <ClassGradeView key={scope} memory={memory} {...props} />;
 }
 
-function ClassGradeView({ memory, gdb, roster, currentGrade, homeroomClass = "", isAdmin = false, onOpenStudent: openStudent, examWorkspaces = null, preset = "", presetNonce = 0 }) {
+function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, homeroomClass = "", isAdmin = false, onOpenStudent: openStudent, examWorkspaces = null, preset = "", presetNonce = 0 }) {
   const [tourToken, setTourToken] = useState(0);
   const mobileList = useIsMobile() && isNewUi();
   const [semesterBreakdown, setSemesterBreakdown] = useClassChoice(memory, "semesterBreakdown", false);
   const [showSummary, setShowSummary] = useClassChoice(memory, "showSummary", false);
   const classes = useMemo(() => Array.from(new Set(Object.values(roster || {}).map(info => String(info?.class || "")).filter(Boolean))).sort((a, b) => Number(a) - Number(b)), [roster]);
-  const [pickedClass, setPickedClass] = useClassChoice(memory, "pickedClass", String(homeroomClass || ""));
+  const [pickedClass, setPickedClass] = useClassChoice(memory, "pickedClass", startAll ? "all" : String(homeroomClass || ""));
   const [view, setView] = useClassChoice(memory, "view", "class");
   // 교과 조합 필터(기본 전교과)와 표 정렬(순위순·학번순·번호순).
   const [metric, setMetric] = useClassChoice(memory, "metric", "overall");

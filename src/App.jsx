@@ -21,7 +21,7 @@ import "./pageFrame.css";
 import { ClassStudentPicker } from "./StartPanel.jsx";
 import StaffDirectory from "./StaffDirectory.jsx";
 import { adminDirectory, staffRows } from "./staffDirectory.js";
-import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRoleOf } from "./staffPermissions.js";
+import { featureAllowed, STAFF_FEATURES, featureDefault, toggleFeature, staffRoleOf, fixedGradeFeature, gradeHeadGrade, headsGrade } from "./staffPermissions.js";
 import { mergeAccounts } from "./accountsMerge.js";
 import { officialSubjectName, checkClassAgainstCurriculum, curriculumApplies, curriculumColumn, curriculumSubjects, ALTERNATE_PAIRS, subjectCategory } from "./curriculum.js";
 import { examPeriodFromCalendar, gradeCheckDone } from "./examPeriod.js";
@@ -283,19 +283,20 @@ function normalizedTeacherRole(teacher) {
   return teacher?.homeroomClass ? "homeroom" : "other";
 }
 function teacherRoleGrade(teacher) {
+  if (staffRoleOf(teacher) === "gradeHead") return gradeHeadGrade(teacher);
   const candidate = String(teacher?.roleGrade || teacher?.homeroomGrade || teacher?.gradeHeadGrade || "2");
   return GRADES.includes(candidate) ? candidate : "2";
 }
 function teacherGradeAccess(teacher) {
   if (!teacher) return [];
   const role = normalizedTeacherRole(teacher);
-  if (role === "homeroom" || role === "gradeHead") return [teacherRoleGrade(teacher)];
+  if (role === "homeroom" || role === "gradeHead") return [teacherRoleGrade(teacher)].filter(Boolean);
   return normalizeGradeAccessList(teacher.gradeAccessGrades || teacher.studentGradeAccessGrades);
 }
 function teacherTimetableAccess(teacher) {
   if (!teacher) return [];
   const role = normalizedTeacherRole(teacher);
-  if (role === "homeroom" || role === "gradeHead") return [teacherRoleGrade(teacher)];
+  if (role === "homeroom" || role === "gradeHead") return [teacherRoleGrade(teacher)].filter(Boolean);
   return normalizeGradeAccessList(teacher.timetableAccessGrades || teacher.studentTimetableAccessGrades);
 }
 // 부서 공용 계정: 전 학년 조회(고치기는 교과담임 수준까지, 생기부는 조회 전용)
@@ -307,7 +308,8 @@ function departmentTimetableAccess(account) {
 }
 function applyAutomaticTeacherAccess(teacher, fallbackGrade = "2") {
   const role = normalizedTeacherRole(teacher);
-  const roleGrade = GRADES.includes(String(teacher?.roleGrade || "")) ? String(teacher.roleGrade) : String(fallbackGrade);
+  const roleGrade = role === "gradeHead" ? gradeHeadGrade(teacher)
+    : GRADES.includes(String(teacher?.roleGrade || "")) ? String(teacher.roleGrade) : String(fallbackGrade);
   const base = {
     ...teacher,
     teacherRole: role,
@@ -316,8 +318,8 @@ function applyAutomaticTeacherAccess(teacher, fallbackGrade = "2") {
     timetableAccessGrades: normalizeGradeAccessList(teacher?.timetableAccessGrades || teacher?.studentTimetableAccessGrades),
   };
   if (role === "homeroom" || role === "gradeHead") {
-    base.gradeAccessGrades = [roleGrade];
-    base.timetableAccessGrades = [roleGrade];
+    base.gradeAccessGrades = [roleGrade].filter(Boolean);
+    base.timetableAccessGrades = [roleGrade].filter(Boolean);
   }
   if (role !== "homeroom") base.homeroomClass = "";
   return base;
@@ -1825,8 +1827,21 @@ export default function App() {
     return () => stop.forEach(unsubscribe => unsubscribe());
   }, [liveCounsel, showToast, admissionSync]);
 
+  // 검색·최근 학생·정확한 학번으로 바로 여는 경로에 같은 담당 학년을 적용한다.
+  const headScope = !loggedInAdmin && staffRoleOf(loggedInTeacher) === "gradeHead" ? gradeHeadGrade(loggedInTeacher) : null;
+  const workspaceRosters = useMemo(() => {
+    if (headScope === null) return db.roster;
+    return Object.fromEntries(Object.entries(db.roster || {}).filter(([key]) => headScope && key.split("-")[0] === headScope));
+  }, [db.roster, headScope]);
+  useEffect(() => {
+    if (headScope !== null && selectedStudentSid && String(selectedStudentSid)[0] !== headScope) {
+      setSelectedStudentSid(null);
+      setSelectedStudentQuery("");
+    }
+  }, [headScope, selectedStudentSid]);
   const updateSelectedStudentSid = useCallback((sid) => {
     const value = sid ? String(sid).trim() : null;
+    if (value && headScope !== null && value[0] !== headScope) return;
     workspaceScrollPositionsRef.current = {};
     workspaceScrollRestoreTokenRef.current += 1;
     setSelectedStudentSid(value);
@@ -1838,13 +1853,13 @@ export default function App() {
     } else {
       saveSession({ selectedStudentSid: null });
     }
-  }, []);
+  }, [headScope]);
 
   const allStudentSidSet = useMemo(() => {
     const set = new Set();
-    Object.values(db.roster || {}).forEach(scopeRoster => Object.keys(scopeRoster || {}).forEach(sid => set.add(String(sid))));
+    Object.values(workspaceRosters || {}).forEach(scopeRoster => Object.keys(scopeRoster || {}).forEach(sid => set.add(String(sid))));
     return set;
-  }, [db.roster]);
+  }, [workspaceRosters]);
 
   const updateSelectedStudentQuery = useCallback((queryValue) => {
     const value = String(queryValue ?? "");
@@ -2162,11 +2177,14 @@ export default function App() {
   // 기능 권한(staffPermissions): 역할 기본값 + 관리자가 계정별로 켜고 끈 값
   const staffAccount = loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null);
   const canUseFeature = key => featureAllowed(staffAccount, key, { admin: !!loggedInAdmin });
+  const canOpenClassGrades = staffToolAccess && canUseFeature("classGrades");
+  const staffHomeClass = staffRoleOf(loggedInTeacher) === "gradeHead" ? "" : loggedInTeacher?.homeroomClass;
+  const classGradesLabel = staffHomeClass ? `우리 반(${staffHomeClass}반) 성적` : "반별 성적";
   const teacherTools = !isNewUi() || !staffToolAccess ? [] : [
     ...(canUseFeature("gradeCompare") ? [{ key: "gradeCompare", label: "학생 성적 비교" }] : []),
     ...(canUseFeature("mockAnalysis") ? [{ key: "mockAnalysis", label: "모의고사 분석" }] : []),
-    ...(canUseFeature("classGrades") ? [{ key: "classGrades", label: loggedInTeacher?.homeroomClass ? `우리 반(${loggedInTeacher.homeroomClass}반) 성적` : "반별 성적" }] : []),
-    ...(loggedInTeacher?.homeroomClass ? [{ key: "class", label: "담임반 계정" }] : []),
+    ...(canOpenClassGrades ? [{ key: "classGrades", label: classGradesLabel }] : []),
+    ...(staffHomeClass ? [{ key: "class", label: "담임반 계정" }] : []),
   ];
   const openTeacherTool = (key, preset = "") => { setTeacherTool(key); setGradeTabRequest(current => ({ tab: key, nonce: current.nonce + 1, preset })); switchSection("grades"); };
   const workspaceAllowedGrades = loggedInAdmin ? GRADES : Array.from(new Set([...(staffGradeAccessList || []), ...(staffTimetableAccessList || [])]));
@@ -2260,7 +2278,7 @@ export default function App() {
   };
 
   // 새 UI 대시보드(로그인 후 첫 화면)에 넘길 값. 훅은 로그인 여부와 관계없이 항상 같은 순서로 호출합니다.
-  const canSeeMinimum = !!(loggedInAdmin || loggedInMonitor || ((loggedInTeacher || loggedInDepartment) && canUseFeature("minimum")));
+  const canSeeMinimum = !!(loggedInAdmin || loggedInMonitor || (staffAccount && canUseFeature("minimum") && (headScope === null || (!!headScope && headScope === String(grade)))));
   const canSeeTeacherZone = !!(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor);
   switchSectionRef.current = switchSection;
   // 자료가 없는 화면의 '자료 올리기' → 관리자의 해당 메뉴를 바로 엽니다.
@@ -2285,9 +2303,9 @@ export default function App() {
     }
   };
   // 새 UI 빠른 메뉴·검색·학사일정에서 쓰는 값
-  const canUseMockAnalysis = !!(loggedInAdmin || ((loggedInTeacher || loggedInDepartment) && (staffGradeAccessList || []).length && featureAllowed(loggedInTeacher || { ...loggedInDepartment, accountType: "department" }, "mockAnalysis")));
+  const canUseMockAnalysis = !!(loggedInAdmin || (staffAccount && staffGradeAccessList.length && canUseFeature("mockAnalysis")));
   const overlayUserKey = loggedInStudent ? `student_${loggedInStudent.sid || loggedInStudent.id || ""}` : (loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? (loggedInAdmin ? `admin_${loggedInAdmin.id || "admin"}` : loggedInTeacher ? `teacher_${loggedInTeacher.id}` : loggedInDepartment ? `dept_${loggedInDepartment.id}` : loggedInMonitor ? `monitor_${loggedInMonitor.id}` : "shared") : "";
-  const paletteStudents = staffWorkspaceEnabled ? Object.entries(roster || {}).map(([sid, info]) => ({ sid, name: info?.name, class: info?.class, number: info?.number })).filter(student => student.name) : [];
+  const paletteStudents = staffWorkspaceEnabled ? Object.entries(workspaceRosters?.[scopeKey] || {}).map(([sid, info]) => ({ sid, name: info?.name, class: info?.class, number: info?.number })).filter(student => student.name) : [];
   const openZone = (mode, extra = {}) => {
     if (switchSection("teacherZone") === false) return false;
     setTeacherZoneRequest({ mode, ...extra, at: Date.now() });
@@ -2393,14 +2411,14 @@ export default function App() {
     // 정기시험 기간에 바로가기 맨 앞에 묶어 보여 줄 성적 메뉴(교직원만).
     examZone: canSeeTeacherZone ? [
       { key: "calc", title: "성적 산출", text: "선생님 ZONE", icon: <FileSpreadsheet size={20} />, onClick: openGradeCalc },
-      ...((staffToolAccess && canUseFeature("classGrades")) ? [{ key: "classGrades", title: loggedInTeacher?.homeroomClass ? `우리 반(${loggedInTeacher.homeroomClass}반) 성적` : "반별 성적", text: "성적 · 진학", icon: <BarChart3 size={20} />, onClick: () => openTeacherTool("classGrades") }] : []),
+      ...(canOpenClassGrades ? [{ key: "classGrades", title: classGradesLabel, text: "성적 · 진학", icon: <BarChart3 size={20} />, onClick: () => openTeacherTool("classGrades") }] : []),
       ...(canSeeMinimum ? [{ key: "minimum", title: "최소성취수준", text: "최성보 대상 · 출결", icon: <ShieldCheck size={20} />, onClick: () => switchSection("minimumAchievement") }] : []),
       { key: "report", title: "성적 리포트", text: "성적 · 진학", icon: <FileText size={20} />, onClick: () => switchSection("grades") },
     ] : [],
     shortcuts: [
       { key: "grades", tone: "blue", title: "성적 · 진학", text: "성적 리포트, 대학 탐색, 관심대학·상담, 수시 NAVI 분석", chips: ["성적 리포트", "대학 탐색", "수시 NAVI"], icon: <BookOpen size={22} />, onClick: () => switchSection("grades") },
-      (loggedInAdmin || loggedInTeacher?.homeroomClass)
-        ? { key: "classGrades", tone: "sky", title: "반별 성적", chips: ["누적 내신", "분포", "반 비교"], text: loggedInAdmin ? "반마다 누적 내신·분포·학기별 변화와 반끼리 비교" : `${loggedInTeacher.homeroomClass}반 누적 내신·분포·학기별 변화와 반 비교`, icon: <BarChart3 size={22} />, onClick: () => openTeacherTool("classGrades") }
+      (canOpenClassGrades && (loggedInAdmin || staffHomeClass || headsGrade(loggedInTeacher, grade)))
+        ? { key: "classGrades", tone: "sky", title: "반별 성적", chips: ["누적 내신", "분포", "반 비교"], text: loggedInAdmin || !staffHomeClass ? "학기별 내신과 학년 순위, 반별 평균 비교" : `${staffHomeClass}반 누적 내신·분포·학기별 변화와 반 비교`, icon: <BarChart3 size={22} />, onClick: () => openTeacherTool("classGrades") }
         : { key: "gradeLookup", tone: "sky", title: "성적 확인", chips: ["내신", "모의고사"], text: loggedInStudent ? "내 내신·모의고사 성적 리포트" : "학생 내신·모의고사 성적 리포트를 바로 열기", icon: <BarChart3 size={22} />, onClick: () => (loggedInStudent ? switchSection("grades") : staffWorkspaceEnabled ? changeStudentWorkspaceView("grades") : switchSection("grades")) },
       { key: "timetable", tone: "teal", title: "시간표", text: "학생별 · 학급별 · 이동수업반별 시간표와 학급 공지", chips: ["학생별", "학급별", "이동수업"], icon: <Calendar size={22} />, onClick: () => switchSection("timetable") },
       ...(canSeeTeacherZone ? [{ key: "teacherZone", tone: "purple", title: "선생님 ZONE", text: "성적 산출, 공지·수업자료, 비상연락망, 생기부 작성", chips: ["성적 산출", "공지·자료", "생기부"], icon: <Users size={22} />, onClick: () => dashboardNavigate("teacherZone") }] : []),
@@ -2477,7 +2495,7 @@ export default function App() {
           {loggedInTeacher && <Suspense fallback={null}><PreventNotice userKey={overlayUserKey} teacherName={loggedInTeacher.name || ""} homeroom={loggedInTeacher.homeroomClass && teacherRoleGrade(loggedInTeacher) ? `${teacherRoleGrade(loggedInTeacher)}-${Number(loggedInTeacher.homeroomClass)}` : ""} canOpen={canSeeMinimum} onOpen={() => switchSection("minimumAchievement")} /></Suspense>}
           {canSeeTeacherZone && !loggedInStudent && <PlannerReminders key={overlayUserKey} homeSlot={homeSlot} headerSlot={plannerSlot} owner={plannerOwnerOf({ loggedInTeacher, loggedInDepartment, loggedInMonitor, loggedInAdmin })} onOpen={date => { setTeacherZoneRequest({ mode: "planner", plannerDate: typeof date === "string" ? date : "", at: Date.now() }); switchSection("teacherZone"); }} />}
           {canSeeTeacherZone && !loggedInStudent && <GradeCheckPopup calendar={db.academicCalendar} workspaces={db.teacherGradeWorkspaces} teacher={loggedInTeacher || viewedTeacher} isAdmin={!!loggedInAdmin} semester={semester} userKey={overlayUserKey}
-            homeroomClass={loggedInTeacher?.homeroomClass && canUseFeature("classGrades") ? loggedInTeacher.homeroomClass : ""} homeroomGrade={loggedInTeacher?.homeroomClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
+            homeroomClass={staffHomeClass && canUseFeature("classGrades") ? staffHomeClass : ""} homeroomGrade={staffHomeClass ? (teacherRoleGrade(loggedInTeacher) || grade) : ""}
             onOpenClassExam={() => { const g = teacherRoleGrade(loggedInTeacher); if (g) setGrade(String(g)); openTeacherTool("classGrades", "examAll"); }}
             onOpen={(step, id, toGrade) => { if (openZone("grades", { step, id }) && toGrade) setGrade(String(toGrade)); }} />}
         </>}
@@ -2516,7 +2534,7 @@ export default function App() {
         <Suspense fallback={null}><StudentProjects key={loggedInStudent.id} sid={loggedInStudent.id}/></Suspense>}
       {isNewUi() && activeSection !== "home" && <PageTrail items={pageTrailItems} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <StaffStudentWorkspaceBar
-        allRosters={db.roster}
+        allRosters={workspaceRosters}
         allowedGrades={workspaceAllowedGrades}
         grade={grade}
         onGradeChange={setGrade}
@@ -2533,7 +2551,7 @@ export default function App() {
         onTool={openTeacherTool}
         hideViewTabs={activeSection === "timetable"}
       />}
-      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView)) && <WorkspaceEmptyState allRosters={db.roster} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} homeroom={loggedInTeacher?.homeroomClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: loggedInTeacher.homeroomClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
+      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView)) && <WorkspaceEmptyState allRosters={workspaceRosters} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} homeroom={staffHomeClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: staffHomeClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div className="ln-grades-root" style={{ display: activeSection === "grades" ? "block" : "none" }}>
         <DeferredPanel label="성적·진학">{!gdb ? gradeWait : <GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
@@ -2609,7 +2627,7 @@ export default function App() {
           onMonitorLogout={() => { setLoggedInMonitor(null); saveSession({ monitorId: null }); }}
         />
       ) : activeSection === "minimumAchievement" ? (
-        <div className="kdr-page" style={styles.body}>
+        canSeeMinimum && <div className="kdr-page" style={styles.body}>
           <DeferredPanel label="최소성취수준"><MinimumAchievement
             weeklyOf={weeklyForPrevention}
             db={db} persist={persist} showToast={showToast} grade={grade} roster={roster} allRosters={db.roster} accounts={accounts}
@@ -3560,7 +3578,9 @@ function TeacherZoneWorkspace({
     return Object.keys(output).length ? output : (roster || {});
   }, [allRosters, roster]);
   const hasSubjectAssignments = !!(activeTeacher?.assignments || []).some(item => String(item?.subject || "").trim());
-  const visibleGrades = ((loggedInAdmin || loggedInDepartment || loggedInMonitor || hasSubjectAssignments) ? GRADES : (allowedGrades?.length ? allowedGrades : [grade])).map(String).filter(item => GRADES.includes(item));
+  const visibleGrades = activeAccessRole === "gradeHead"
+    ? [gradeHeadGrade(activeTeacher)].filter(Boolean)
+    : ((loggedInAdmin || loggedInDepartment || loggedInMonitor || hasSubjectAssignments) ? GRADES : (allowedGrades?.length ? allowedGrades : [grade])).map(String).filter(item => GRADES.includes(item));
   // 왼쪽 메뉴 표시: 마감(D-n) · 새 알림 수 · 최근 작업 · 새로 바뀐 기능
   const { all: plannerAll } = usePlannerData(isNewUi() ? plannerOwner : "");
   const plannerPending = useMemo(() => (plannerAll ? plannerTodayItems(plannerAll).filter(item => !item.done).length : 0), [plannerAll]);
@@ -3657,7 +3677,7 @@ function TeacherZoneWorkspace({
       </div>
     </div>
     {workspaceMode === "home" && <TeacherZoneHome desktopZone={!!desktopZone} key={modeRequest?.mode === "home" ? modeRequest.at : "board"} subjectNames={subjectNames} homeroomGrid={homeroomGrid} homeroomLabel={homeroomLabel} zoneBadge={zoneBadge} plannerOwner={plannerOwner} onOpenPlanner={() => setWorkspaceMode("planner")} calendar={db?.academicCalendar} actor={actor} activeTeacher={activeTeacher} grade={grade} lastMode={lastWorkMode} canUseMock={canUseMock} canUseNotice={canUseNotice} canUseDept={canUseGradeDepartmentTools} canUseSeparation={separationEligible} canUsePlacement={!!separationEligible} canUseHandover={!!(activeTeacher || loggedInAdmin || loggedInDepartment)} isAdmin={!!loggedInAdmin} onOpen={lightNewZone ? mode => mode === "records" ? openRecords() : openWorkspaceMode(mode) : openWorkspaceMode} onRecordTab={openRecords} onOpenMinimum={onOpenMinimum}  onEditProfile={onEditProfile} onOpenGrade={openGradeAt} workspaces={db?.teacherGradeWorkspaces} semester={semester} />}
-    {visitedWorkspaceModes.includes("grades") && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
+    {visitedWorkspaceModes.includes("grades") && (activeAccessRole !== "gradeHead" || headsGrade(activeTeacher, grade)) && <div style={{ display: workspaceMode === "grades" ? "block" : "none" }} aria-hidden={workspaceMode !== "grades"}>
       <DeferredPanel label="성적 산출 도구"><TeacherGradeAnalyzer key={gradeScope()} enrolledSubjectsByStudent={enrolledSubjectsByStudent} teacher={actor} teacherAccounts={accounts?.teacher || []} roster={roster} semesterData={gdb?.semesterData} grade={grade} semester={semester} showToast={showToast} db={db} persist={persist}
         accessRole={activeAccessRole}
         homeroomClass={activeTeacher?.homeroomClass || ""}
@@ -3701,7 +3721,11 @@ function myGradeWorkspaces(workspaces, teacher, grade, semester, isAdmin) {
   const mine = (teacher?.assignments || []).map(item => zoneSubjectKey(item?.subject)).filter(Boolean);
   return Object.values(workspaces || {})
     .filter(ws => ws?.id && (!grade || String(ws.grade || "") === String(grade)) && (!ws.year || Number(ws.year) === year) && (!ws.semester || Number(ws.semester) === semNo))
-    .filter(ws => isAdmin || ws.ownerId === teacher?.id || (ws.editorIds || []).includes(teacher?.id) || mine.some(key => { const own = zoneSubjectKey(ws.subject); return own && (own === key || own.includes(key) || key.includes(own)); }))
+    .filter(ws => {
+      if (isAdmin) return true;
+      if (staffRoleOf(teacher) === "gradeHead") return headsGrade(teacher, ws.grade);
+      return ws.ownerId === teacher?.id || (ws.editorIds || []).includes(teacher?.id) || mine.some(key => { const own = zoneSubjectKey(ws.subject); return own && (own === key || own.includes(key) || key.includes(own)); });
+    })
     // 최근에 고친 과목 먼저
     .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")) || String(a.subject || "").localeCompare(String(b.subject || ""), "ko"));
 }
@@ -3769,15 +3793,17 @@ function GradeCheckPopup({ calendar, workspaces, teacher, isAdmin, semester, use
   const groups = groupByGrade(mineAll);
   const markDone = () => { try { localStorage.setItem(doneKey, "1"); } catch { /* 저장 못 해도 이번엔 닫힘 */ } setDoneHidden(true); };
   // 학급담임: 우리 반 정기시험 결과(반별 성적 › 정기시험 전 과목)로 바로
-  const classExamCount = homeroomClass && homeroomGrade ? myGradeWorkspaces(workspaces, null, homeroomGrade, semester, true).length : 0;
+  const headGrade = gradeHeadGrade(teacher);
+  const classGrade = headGrade || (homeroomClass && homeroomGrade);
+  const classExamCount = classGrade ? myGradeWorkspaces(workspaces, null, classGrade, semester, true).length : 0;
   const hideToday = () => { try { localStorage.setItem(dayKey, "1"); } catch { /* 저장 못 해도 이번엔 닫힘 */ } setHidden(true); };
   const go = (step, id, grade) => { closeAll(); onOpen?.(step, id, grade); };
   return <NoticeItem kind="grade" title="성적 확인 기간입니다" detail={`${exam.label} ${exam.dLabel}`}>
-    {homeroomClass && onOpenClassExam && <div className="kdn-gcp-class">
-        <div><b>우리 반({homeroomGrade}학년 {homeroomClass}반) 정기시험 결과</b><span>{classExamCount ? `선생님들이 저장한 ${classExamCount}과목 점수·참고 등급을 학생별로 한 표에` : "아직 저장된 과목이 없어요. 과목 선생님들이 저장하면 여기서 볼 수 있어요."}</span></div>
+    {classGrade && onOpenClassExam && <div className="kdn-gcp-class">
+        <div><b>{headGrade ? headGrade + "학년 전체 반" : `우리 반(${homeroomGrade}학년 ${homeroomClass}반)`} 정기시험 결과</b><span>{classExamCount ? `선생님들이 저장한 ${classExamCount}과목 점수·참고 등급을 학생별로 한 표에` : "아직 저장된 과목이 없어요. 과목 선생님들이 저장하면 여기서 볼 수 있어요."}</span></div>
         <button type="button" data-kdn-bare onClick={() => { closeAll(); onOpenClassExam(); }}>반별 성적 열기 <ArrowRight size={14} /></button>
       </div>}
-      {!(homeroomClass && !groups.length) && (groups.length ? <div className="kdn-gcp-groups">{groups.map(([grade, list]) => <div key={grade} className="kdn-gcp-row"><small>{grade}학년</small><div>{list.slice(0, 8).map(ws => <button key={ws.id} type="button" data-kdn-bare onClick={() => go(3, ws.id, grade)}>{ws.subject}<ArrowRight size={13} /></button>)}</div></div>)}</div>
+      {!(classGrade && !groups.length) && (groups.length ? <div className="kdn-gcp-groups">{groups.map(([grade, list]) => <div key={grade} className="kdn-gcp-row"><small>{grade}학년</small><div>{list.slice(0, 8).map(ws => <button key={ws.id} type="button" data-kdn-bare onClick={() => go(3, ws.id, grade)}>{ws.subject}<ArrowRight size={13} /></button>)}</div></div>)}</div>
         : <p className="kdn-gcp-empty">이번 학기 학교 공동 저장한 과목이 아직 없어요. 성적 산출에서 지필 파일을 올려 주세요.</p>)}
     <div className="ki-actions">
       <button type="button" data-kdn-bare onClick={markDone} title="이번 시험 기간에는 다시 띄우지 않습니다">산출 끝났어요</button>
@@ -3815,7 +3841,7 @@ function TeacherZoneHome({ desktopZone, subjectNames = {}, homeroomGrid = null, 
   const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime();
   const deadlines = RECORD_DEADLINES.map(item => { const d = new Date(`${item.date}T00:00:00`); return { ...item, d, left: Math.round((d.getTime() - todayStart) / 86400000) }; }).filter(item => item.left >= 0 && item.left <= 30);
   const todays = plannerAll ? plannerTodayItems(plannerAll).filter(item => !item.done) : [];
-  const needSubject = !!(onEditProfile && activeTeacher && !(activeTeacher.assignments || []).some(item => item?.subject));
+  const needSubject = !!(onEditProfile && activeTeacher && !headsGrade(activeTeacher, grade) && !(activeTeacher.assignments || []).some(item => item?.subject));
   const dd = left => (left === 0 ? "오늘" : `D-${left}`);
   // 지금 한창 진행 중인 업무(생기부 제출 기간 · 최성보 예방지도 학기)는 맨 위에 진행 막대로 강조합니다.
   const dayMs = 86400000;
@@ -8735,12 +8761,13 @@ function TeacherFeatureAccess({ teacher, onToggle }) {
   const role = staffRoleOf(teacher);
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 11.5, color: "#8a8578", marginBottom: 6 }}>기능 권한 <span style={{ color: "#a39d8c" }}>· {TEACHER_ROLE_LABELS[role] || "역할"} 기본값에서 바꿀 수 있어요 (권한 학년 안에서 적용)</span></div>
+      <div style={{ fontSize: 11.5, color: "#8a8578", marginBottom: 6 }}>기능 권한 <span style={{ color: "#a39d8c" }}>· {role === "gradeHead" ? "학년부장의 성적 기능은 담당 학년에 자동 적용됩니다." : (TEACHER_ROLE_LABELS[role] || "역할") + " 기본값에서 바꿀 수 있어요 (권한 학년 안에서 적용)"}</span></div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {STAFF_FEATURES.map(feature => {
           const on = featureAllowed(teacher, feature.key);
-          const custom = typeof teacher.featureAccess?.[feature.key] === "boolean" && teacher.featureAccess[feature.key] !== featureDefault(role, feature.key);
-          return <button key={feature.key} type="button" title={`${feature.hint}${custom ? " · 기본값에서 바꿈" : " · 역할 기본값"}`} aria-pressed={on} onClick={() => onToggle(feature.key)}
+          const fixed = fixedGradeFeature(teacher, feature.key);
+          const custom = !fixed && typeof teacher.featureAccess?.[feature.key] === "boolean" && teacher.featureAccess[feature.key] !== featureDefault(role, feature.key);
+          return <button key={feature.key} type="button" disabled={fixed} title={`${feature.hint}${custom ? " · 기본값에서 바꿈" : " · 역할 기본값"}`} aria-pressed={on} onClick={() => onToggle(feature.key)}
             style={{ ...styles.classChip, padding: "5px 11px", fontSize: 11.5, ...(on ? styles.classChipActive : {}), ...(custom ? { boxShadow: "0 0 0 2px #f59e0b" } : {}) }}>{on ? "✓ " : ""}{feature.label}</button>;
         })}
       </div>
