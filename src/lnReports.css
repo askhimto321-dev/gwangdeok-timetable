@@ -222,7 +222,7 @@ html[data-kd-theme="light-new"] [data-score="4"] {--v7-bg:#fff1d9;--v7-fg:#914a0
 html[data-kd-theme="light-new"] [data-score="5"] {--v7-bg:#ffe5e4;--v7-fg:#a82e29}
 html[data-kd-theme="light-new"] :is(.v7-course,.v7-exam-main) .v7-grid {height:100%}
 html[data-kd-theme="light-new"] :is(.v7-course,.v7-exam-main) table.v7-grid tr>th:last-child {background:#e0f3eb!important;color:#065f4c!important}
-html[data-kd-theme="light-new"] .v7-course table.v7-grid tr>:is(:nth-child(3),:nth-child(5)), html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>:is(:nth-child(3),:nth-last-child(2)) {border-left:1px solid #8da6b7!important}
+html[data-kd-theme="light-new"] .v7-matrix table.v7-grid tr>:is(:nth-child(3),:nth-last-child(2)) {border-left:1px solid #8da6b7!important}
 html[data-kd-theme="light-new"] .v7-school, html[data-kd-theme="light-new"] .v7-exam {display:grid;gap:14px;grid-template-columns:minmax(255px,1fr) minmax(0,2fr);grid-template-rows:auto 1fr}
 html[data-kd-theme="light-new"] .v7-person {color:white;background:linear-gradient(110deg,#123a3b,#00644d);border:0;padding:17px 21px;gap:14px}
 html[data-kd-theme="light-new"] .v7-person-name {display:flex;align-items:center;gap:10px}
