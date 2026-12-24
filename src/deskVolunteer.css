@@ -87,11 +87,11 @@
       & .kvc-tabs button[role=tab] em.t-warn {
         background:var(--vd-caution)!important;color:var(--desk-warn)!important;border-color:currentColor;
       }
-      @container volunteer (max-width:1160px) {
+      @container volunteer (max-width:1200px) {
         & .kvc-tabs button[role=tab] {padding-inline:6px!important}
         & .kvc-acts .kvc-menu>button {gap:4px;padding-inline:7px}
       }
-      @container volunteer (max-width:1080px) {
+      @container volunteer (max-width:1165px) {
         grid-template-columns:minmax(0,1fr) auto;
         grid-template-areas:"tabs actions";
         &:has(.vd-scope) {grid-template-areas:"tabs actions" "scope scope"}
@@ -217,7 +217,7 @@
       &>tbody>tr.kvt-row>td {height:44px;font-weight:540;vertical-align:middle}
       &>thead>tr.sub>th.kv-date {color:var(--desk-ink)!important;background:var(--desk-soft)!important}
       &>tbody>tr.kvt-row>td.d {font-size:15px!important;line-height:1.35;font-weight:580;white-space:normal;overflow-wrap:anywhere}
-      &>tbody>tr.kvt-row>td.c {padding-inline:9px!important;overflow-wrap:anywhere;font-size:15px!important;font-weight:660;text-align:left!important}
+      &>tbody>tr.kvt-row>td.c {padding-inline:9px!important;overflow-wrap:anywhere;font-size:15px!important;font-weight:660;text-align:center!important}
       &>tbody>tr.kvt-row>td.n {font-weight:700;font-size:15px!important}
       &>tbody>tr.kvt-row>td.n.k-f:not(.is-diff) {color:var(--desk-link)!important}
       &>tbody>tr.kvt-row>td.n.k-n:not(.is-diff) {color:var(--desk-accent)!important}
@@ -282,7 +282,7 @@
       & .kvc-compact-ledger th {font-weight:700}
       & .kvc-compact-ledger td {font-size:15px;font-weight:660;font-variant-numeric:tabular-nums}
       & .kvc-compact-ledger td.d {font-size:14px!important;font-weight:580;text-align:center!important}
-      & .kvc-compact-ledger td.kv-activity {text-align:left!important;padding-inline:12px;line-height:1.45}
+      & .kvc-compact-ledger td.kv-activity {text-align:center!important;padding-inline:8px;line-height:1.45}
       & .kvc-compact-ledger td.k-f {color:var(--desk-link)!important}
       & .kvc-compact-ledger td.k-n {color:var(--desk-accent)!important}
       & .kvc-compact-ledger strong[data-issue=false] {display:inline-block;margin:0 6px 0 0;vertical-align:middle}

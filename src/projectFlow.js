@@ -320,3 +320,4 @@ export function projectView(state,ctx) {
   return {...base,projects,conflicts,rules:visible,rulesRevision:state.rulesRevision,teachers:ctx.teachers,roster:ctx.roster,
     rosterExcluded:ctx.rosterExcluded||0,events:ctx.events,savedId:state.savedId||""};
 }
+export const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);

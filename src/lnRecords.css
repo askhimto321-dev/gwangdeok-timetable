@@ -373,8 +373,8 @@ html[data-kd-theme="light-new"] body .kdn-app {
   & .krw .kv-cert :is(dt,dd) { padding: 8px 6px; margin: 0; border-bottom: 1px solid #dce5ea; font-size: 13px; overflow-wrap: anywhere; }
   & .krw .kv-cert dt { color: #45607a; font-weight: 700; }
   & .krw .kvt-d .kvt-cmp { font-size: 13px; }
-  & .krw .kvt-d .kvt-cmp thead th:nth-child(2) { background: #e0f4ec !important; color: #006d59; }
-  & .krw .kvt-d .kvt-cmp thead th:nth-child(3) { background: #e5eeff !important; color: #2351a6; }
+  & .krw .kvt-d .kvt-cmp thead th:nth-child(2) { background: #e4efff !important; color: #155aab; }
+  & .krw .kvt-d .kvt-cmp thead th:nth-child(3) { background: #def3ee !important; color: #006452; }
   & .krw .kvt-d .kvt-cmp :is(th,td) { padding: 7px 5px; overflow-wrap: anywhere; }
   & .krw .kvt-d .kvt-cmp tbody th { width: 64px; }
   & .krw .kvt-d .kvt-cmp .is-diff td { background: #fff2d5; color: #914311; }
@@ -512,7 +512,7 @@ html[data-kd-theme="light-new"] body .kdn-app {
   & .kvc-match .kvt-d .kvt-cmp td:last-child button { width: 100%; padding: 3px; font-size: 12px; }
   & .kvc-match .kvt-d .kvt-cmp thead th { background: #edf2f7; }
   & .kvc-line-note { display: grid; gap: 5px; font-size: 14px; }
-  & .kvc-line-note :is(p,small) { font-size: 12px; color: #526879; margin: 0; }
+  & .kvc-line-note :is(p,small) { font-size: 13px; color: #526879; margin: 0; }
   & .kvc-line-note textarea { min-height: 58px; width: 100%; font: inherit; line-height: 1.5; padding: 8px; resize: vertical; background: white; color: #173b4e; border-radius: 8px; border: 1px solid #b8cbd6; }
   & .kvc-line-note>div { display: flex; justify-content: space-between; gap: 6px; align-items: center; flex-wrap: wrap; }
   & .kvc-match .kvt-d .acts { border-top: 1px solid #d7e1e6; padding-top: 8px; }
@@ -839,7 +839,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-operations .krw-btn .lb {white-space:nowrap}
     & .krw-focus button::before {display:none}
     & .krw-find.is-inline input {min-width:0;width:100%}
-    & .krw-dupbar {border:0;border-left:3px solid #d9902a;border-radius:4px;box-shadow:none;padding:2px 8px;background:#fff5df}
+    & .krw-dupbar {border:1px solid #e5c08a;border-radius:4px;box-shadow:none;padding:2px 8px;background:#fff5df}
     & .krw-dupbar>div {gap:4px 10px}
     & .krw-dupbar button {display:flex;align-items:center;gap:3px;width:auto;border:0;background:none;color:#844109;font-size:13px;padding:0 2px}
     & .krw-dupbar button:hover {text-decoration:underline}
@@ -854,7 +854,7 @@ html[data-kd-theme="light-new"] body .kdn-app .krw .kvc {
     & .krw-list>button:is(.is-on,.is-on:hover) {box-shadow:inset 3px 0 var(--rec-green);color:#004e41;background:#dff4ed}
     & .krw-pane {gap:7px;padding:10px}
     & .krw-pane .krw-hope {font-size:13px;padding:2px 9px;border-radius:6px}
-    & .krw-pane .krw-dupnote {padding:4px 8px;border:0;border-left:3px solid #d9902a;border-radius:4px;background:#fff7e5}
+    & .krw-pane .krw-dupnote {padding:4px 8px;border:1px solid #e5c08a;border-radius:4px;background:#fff7e5}
     & .krw-focus {padding:0;gap:0;border-radius:4px 4px 0 0;border:0;border-bottom:1px solid #d4e0e5;background:#f5f8f9}
     & .krw-focus button {border:0;border-radius:0;padding:7px 9px;text-align:left}
     & .krw-focus button+button {border-left:1px solid #e2e9ed}

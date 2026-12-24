@@ -71,7 +71,7 @@
       & .krw-bar {padding:6px 10px}
       & .krw-btn {font-size:14px; min-height:34px}
       & .krw-evadmin-note {
-        padding:5px 10px; border-left:3px solid var(--desk-line); border-radius:0;
+        padding:2px 10px; border:0; border-radius:0;
         color:var(--desk-muted); background:none; font-size:14px; line-height:1.55; text-wrap:pretty;
       }
       & .krw-card {min-width:0; grid-template-columns:minmax(0,1fr); padding:10px 12px; border-radius:9px}

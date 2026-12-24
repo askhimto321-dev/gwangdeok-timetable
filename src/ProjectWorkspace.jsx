@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Compass, Eye, FileText, FolderOpen, ListFilter, ListOrdered, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Save, Search, Settings2, Undo2, X } from "lucide-react";
 import { getUiMode, isNewUi } from "./uiMode.js";
 import { WORK_YEAR } from "./schoolYear.js";
-import { actionLabels, blankProject, canAct, creditLimit, projectIssues, statusLabels } from "./projectFlow.js";
+import { actionLabels, blankProject, canAct, creditLimit, inReview, projectIssues, statusLabels } from "./projectFlow.js";
 import { practice,projectCall,projectSubmission,reportPhotos } from "./projectClient.js";
 import { projectMembers,memberRole } from "./projectMembers.js";
 import { projectTeacherView,teacherChoices } from "./projectTeacherView.js";
@@ -25,7 +25,6 @@ import { ProjectTour,ProjectFiles,projectOutput } from "./ProjectTools.jsx";
 import "./projectProgress.css";
 import "./projectTone.css";
 
-const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);
 const nextStep=p=>["planned","reportReturned","reportSubmitted","reviewed","approved"].includes(p.status)?"actual":"plan";
 const theme=p=>p.type==="service"?"프봉":"학주프";
 
