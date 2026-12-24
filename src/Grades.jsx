@@ -3208,34 +3208,10 @@ function showGradesForPaging(mode) { return mode === "grades" || mode === "both"
 // 라이트(NEW) 성적 요약은 기존 엔진의 전과목·학기별 값을 그대로 사용한다.
 const gradeFixed = value => value == null ? "–" : Number(value).toFixed(2);
 
-function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, selected, subjects, onSelect, onDetail, onExam, entryYear, rosterScores }) {
-  // 과목 평균은 일람표에 명시된 값만. 등록된 점수의 산술평균은 별도 이름으로 표시한다.
-  const hasOfficial = subjects.some(s=>Number.isFinite(s.subjectAverage));
-  const registered = useMemo(()=>{
-    const values = new Map();
-    if (hasOfficial) return values;
-    for (const row of Object.values(rosterScores || {})) {
-      const seen=new Set();
-      for (const s of row?.subjects || []) {
-        const score=subjectRawScore(s);
-        if (!Number.isFinite(score) || score<0 || score>100 || seen.has(s.subject)) continue;
-        seen.add(s.subject);
-        const item=values.get(s.subject) || {sum:0,count:0};
-        item.sum+=score;
-        item.count++;
-        values.set(s.subject,item);
-      }
-    }
-    return values;
-  },[rosterScores,hasOfficial]);
-  const hasRegistered=subjects.some(s=>registered.get(s.subject)?.count>=3);
-  const column=hasOfficial?"과목 평균":hasRegistered?"등록자 평균":"석차";
-  function comparison(s) {
-    if (hasOfficial) return Number.isFinite(s.subjectAverage)?s.subjectAverage.toFixed(1):"–";
-    if (!hasRegistered) return s.rank ?? "–";
-    const value=registered.get(s.subject);
-    return value?.count>=3 ? <span title={s.subject+" 원점수 등록 "+value.count+"명"}>{(value.sum/value.count).toFixed(1)}</span> : "–";
-  }
+function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, selected, subjects, onSelect, onDetail, onExam, entryYear }) {
+  // 과목 평균은 일람표에 적힌 값이 있을 때만 보여 준다.
+  const hasAverage = subjects.some(s=>Number.isFinite(s.subjectAverage));
+  const heads = ["과목","학점","원점수",...(hasAverage?["과목 평균"]:[]),"성취도","석차","수강자수","석차등급"];
   const current = terms.find(t => t.key === selected)?.value;
   return <div className="v7-school no-print" data-scale={scale}>
     <div className="v7-person">
@@ -3248,9 +3224,9 @@ function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, 
     <section className="v7-panel v7-course">
       <div className="v7-between"><h4>교과 성적</h4><div className="v7-seg">{terms.map(t =>
         <button type="button" key={t.key} aria-label={semesterCalendarLabel(t.key,entryYear)} aria-pressed={selected===t.key} onClick={()=>onSelect(t.key)}>{SEMESTER_LABELS[t.key]}</button>)}</div></div>
-      <div className="v7-between"><span>{semesterCalendarLabel(selected,entryYear)}{hasRegistered && " · 등록자 평균은 원점수 3명 이상 기준"}</span><b>{subjects.length}과목 · {subjects.reduce((sum,s)=>sum+(asNumber(s.credit)||0),0)}학점</b></div>
-      <div className="v7-scroll"><table className="v7-grid"><thead><tr>{["과목","학점","원점수",column,"성취도","석차등급"].map(h=><th key={h} data-result={h==="석차등급"||undefined}>{h}</th>)}</tr></thead>
-        <tbody>{subjects.map((s,i)=><tr key={i}><td><b>{s.subject}</b></td><td>{s.credit ?? "–"}</td><td>{formatRawScore(s)}</td><td>{comparison(s)}</td><td>{s.achievement ?? "–"}</td><td><GradeMark value={getSubjectGrade(s)} scale={scale}/></td></tr>)}</tbody></table></div>
+      <div className="v7-between"><span>{semesterCalendarLabel(selected,entryYear)}</span><b>{subjects.length}과목 · {subjects.reduce((sum,s)=>sum+(asNumber(s.credit)||0),0)}학점</b></div>
+      <div className="v7-scroll"><table className="v7-grid"><thead><tr>{heads.map(h=><th key={h} data-result={h==="석차등급"||undefined}>{h}</th>)}</tr></thead>
+        <tbody>{subjects.map((s,i)=><tr key={i}><td><b>{s.subject}</b></td><td>{s.credit ?? "–"}</td><td>{formatRawScore(s)}</td>{hasAverage && <td>{Number.isFinite(s.subjectAverage)?s.subjectAverage.toFixed(1):"–"}</td>}<td>{s.achievement ?? "–"}</td><td>{s.rank || "–"}</td><td>{s.classSize || "–"}</td><td><GradeMark value={getSubjectGrade(s)} scale={scale}/></td></tr>)}</tbody></table></div>
       <div className="v7-between"><span><GraduationCap size={16}/> {Number(entryYear)+3}학년도 대입</span><div className="v7-actions">
         <button type="button" onClick={onExam}><BarChart3 size={15}/> 모의고사 분석</button>
         <button type="button" onClick={onDetail}>상세 성적</button>
@@ -3783,7 +3759,6 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
       {pageOn("school") && showGrades && v7Report && activeSemSubjects && !detail && (
         <ReportSnapshot name={studentName} sid={sid} grade={inferredGrade} classNumber={inferredClass}
           scale={gradeSystem} overall={overallAverage} selected={activeSemKey} subjects={activeSemSubjects}
-          rosterScores={semesterCohortRecord(semesterData,entryYear,activeSemKey)?.students}
           terms={trendTerms}
           entryYear={entryYear} onSelect={setSelSemKey} onDetail={()=>setDetail(true)} onExam={()=>goReportPage("mock")} />
       )}

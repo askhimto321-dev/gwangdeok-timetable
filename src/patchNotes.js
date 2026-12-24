@@ -5,6 +5,15 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-24-e",
+    date: "2026-12-24",
+    area: "성적 리포트",
+    title: "교과 성적 표에 석차와 수강자수 표시",
+    items: [
+      { audience: "all", text: "성적 리포트의 교과 성적 표에서 등록자 평균을 빼고 과목별 석차와 수강자수를 보여 줘요." },
+    ],
+  },
+  {
     id: "2026-12-24-d",
     date: "2026-12-24",
     area: "성적 리포트",
