@@ -1,0 +1,76 @@
+/* 생기부 작성·봉사활동: 카드 끝선, 단추 줄, 넓이를 맞춘다. 앞선 시트들보다 뒤에 놓인다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data-record-tab] {
+    /* 교과 영역별: 글 칸과 과세특 합계를 학생 한 명의 카드 하나로 묶는다. */
+    & .krw-area:not(.krw-hr-area) {
+      gap:10px;
+      & .krw-seg {margin-bottom:0}
+      & .krw-seg button[aria-pressed=true] {background:var(--rw-solid)!important;border-color:var(--rw-solid)!important;color:var(--rw-inverse)!important}
+      & .krw-ok {font-size:13px}
+      & .krw-areacard {
+        gap:0;overflow:hidden;border:1px solid var(--rw-edge);border-radius:9px;background:var(--rw-paper);
+        & .krw-field {border:0;border-radius:0;padding:10px 12px;box-shadow:none;&::before {content:none}}
+        & .krw-field textarea {field-sizing:content;min-height:56px;max-height:32dvh;line-height:1.6;font-size:15px;padding:7px 10px;border-radius:6px}
+        & .krw-budget {border:0;border-top:1px solid var(--rw-line);border-radius:0;padding:8px 12px;gap:6px;background:var(--rw-soft)}
+        & .krw-budget .bar {height:5px}
+        &:focus-within {border-color:var(--rw-accent)}
+      }
+    }
+    /* 표 칸에서는 숫자만으로 충분하다. 둥근 바탕에 잘려 보이던 막대는 뺀다. */
+    & .krw-grid .cellft .krw-bytes i {display:none}
+    @media (min-width:1001px) {
+      & .krw-opts :is(.krw-find.is-inline,.krw-compare,.krw-check,.krw-acts-toggle) {
+        box-sizing:border-box;height:34px;min-height:34px!important;
+      }
+      & .krw-opts .krw-find.is-inline input {min-height:0;height:30px}
+      @media (max-width:1160px) {
+        & .krw-opts .krw-find.is-inline {width:116px;min-width:0}
+      }
+    }
+  }
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab] {
+    & .krw-btn.pri {background:var(--desk-accent,#006857);border-color:var(--desk-accent,#006857);color:var(--desk-on,#fff)}
+    & .krw-chk-table th.nm .dup {color:var(--desk-warn,#944108);font-size:13px}
+  }
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab="volunteer"] .kvc {
+    /* 고른 단추 안의 숫자: 회색 원 대신 글자색을 옅게 깐다. */
+    & .kvc-tabs.is-sub button:is([aria-selected=true],[aria-pressed=true]) em {color:inherit!important;background:color-mix(in srgb,currentColor 8%,transparent)!important}
+    & .kvc-tabs button:not([aria-selected=true],[aria-pressed=true]) em.t-plain {color:var(--desk-ink,#10283c)!important}
+    & .kvt-btn.is-pri {background:var(--desk-accent,#006857);border-color:var(--desk-accent,#006857);color:var(--desk-on,#fff)}
+    & .kvt-btn.is-pri:enabled:hover {filter:brightness(.93)}
+    /* 대조표 머리: 확인서는 파랑, 나이스는 초록. 학생별 표와 같은 뜻 색이다. */
+    & .kvt-cmp thead th:nth-child(2) {background:color-mix(in srgb,var(--desk-link) 14%,var(--desk-paper))!important;color:var(--desk-link)}
+    & .kvt-cmp thead th:nth-child(3) {background:color-mix(in srgb,var(--desk-accent) 14%,var(--desk-paper))!important;color:var(--desk-accent)}
+    /* 확정 단추 하나만 채운다. 메모 저장은 테두리 단추로 둔다. */
+    & .kvc-line-note .kvc-btn.is-main {
+      background:var(--desk-paper,#fff)!important;color:var(--desk-ink,#10283c)!important;border-color:var(--desk-line,#bdcdd8)!important;
+      &:enabled:hover {border-color:currentColor!important}
+    }
+    & .kvc-match .kvc-fullpage-none {padding-inline:14px;font-size:13px}
+    & :is(.kvf-t,.kvn-t) td.fn .in {justify-content:center}
+    & .kvn-t td.do .kvc-icon {margin-inline:auto}
+    @media (min-width:1001px) {
+      /* 한 줄에 놓인 단추와 선택 칸의 높이를 맞춘다. */
+      & .kvc-sheet-h .kvt-btn.sm {min-height:34px}
+      & .kvr-bar :is(select,.kvt-btn) {box-sizing:border-box;height:36px;min-height:36px}
+      & select.kvr-step, & .kvr-step select {box-sizing:border-box;height:30px;min-height:30px!important}
+      & :is(.kvc-cacts,.kvf-acts) .kvc-icon {width:30px;height:30px;min-height:30px}
+      & select.kvc-compare-picker, & .kvc-compare-picker select {box-sizing:border-box;height:34px;min-height:34px!important}
+    }
+    /* 좁은 화면에서는 글자를 세로로 쪼개지 않고 표를 옆으로 넘긴다. */
+    & .kvf-t :is(th,td.n,td.dt,td.do), & .kvf-t .kvt-st {white-space:nowrap}
+    & .kvf-t td.fn {min-width:200px}
+    & .kvf-t td.fn span {white-space:normal;overflow-wrap:anywhere;text-align:left}
+    & .kv-cert-title svg {margin-right:5px;vertical-align:-2px}
+  }
+  @media (min-width:1001px) and (max-width:1160px) {
+    html:root[data-kd-ui] body .kdn-app .krw[data-record-tab="volunteer"] .krw-head.is-top {
+      justify-content:flex-start;gap:6px 8px!important;
+      & .vph-tasks {gap:0}
+      & .vph-tasks button {padding-inline:8px;font-size:15px!important}
+      & .vp-task-slot:not(:empty) {gap:6px 8px}
+      & .vph-who select {max-width:120px}
+      & .cd {margin-left:auto}
+    }
+  }
+}

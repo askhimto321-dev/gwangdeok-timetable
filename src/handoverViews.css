@@ -28,7 +28,7 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-views .kh-check:enabled:hover {box-shadow:0 0 0 3px var(--kh-tint);border-color:var(--accent)}
   & .kh-views .kh-check[aria-pressed=true] {color:var(--inverse);background:var(--accent);border-color:var(--accent)}
   & .kh-views .kh-check:disabled {opacity:.69;cursor:default}
-  & .kh-filters {display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;margin-bottom:14px}
+  & .kh-filters {display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;margin-bottom:14px;padding-top:4px}
   & .kh-filters :is(.kh-search,select) {border:1px solid var(--line);min-width:0;max-width:160px;min-height:34px;height:34px;border-radius:8px;font:inherit;font-size:14px;font-weight:550;background:var(--paper);color:var(--ink);padding:0 8px;box-shadow:none}
   & .kh-filters .kh-search {display:flex;gap:6px;align-items:center;flex:1 1 135px;max-width:248px;margin-left:auto;color:var(--quiet)}
   & .kh-filters .kh-search:focus-within {outline:2px solid var(--blue)}
@@ -222,7 +222,7 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-name small {display:inline-block;white-space:nowrap}
   @media screen and (min-width:961px) and (min-height:661px) {
     & .kho-main:has(.kh-views) {scroll-padding-top:calc(var(--ho-head-height,106px) + var(--kh-bar-height,60px) + 41px)}
-    & .ho-tools[data-views] {position:sticky;top:var(--ho-head-height,106px);z-index:3;background:var(--paper);padding-block:8px}
+    & .ho-tools[data-views] {position:sticky;top:var(--ho-head-height,106px);z-index:3;background:var(--paper);padding-block:8px 6px}
     & .kh-columns {top:calc(var(--ho-head-height,106px) + var(--kh-bar-height,60px))}
   }
   @container kh-task (min-width:1110px) {

@@ -98,7 +98,7 @@
         & :is(b,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
         & em {font-style:normal}
         &[data-blocked=true] {background:color-mix(in srgb,var(--vp-bad) 7%,var(--vp-paper));color:var(--vp-bad)}
-        &[data-blocked=true] small {padding-inline:2px;font-weight:500}
+        &[data-blocked=true] small {padding-inline:2px;font-weight:500;white-space:normal;word-break:keep-all;line-height:1.35}
         &[data-weekend=true] {background:var(--vp-bg)}
         &[aria-current=date]>span {width:max-content;box-shadow:0 2px 0 currentColor}
         /* 회차가 있는 날은 칸 전체를 칠하지 않고 이름표 하나로 표시한다. */

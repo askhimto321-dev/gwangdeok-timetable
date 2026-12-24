@@ -368,7 +368,7 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
     & .kho-head .acts .x {width:38px;height:38px;margin-right:-11px;border-radius:8px}
     & .kho-head .ho-progress {gap:6px 14px}
     & .kho-head .ho-progress progress {width:130px;height:8px}
-    & .ho-tools[data-views] {gap:14px;padding:14px 0}
+    & .ho-tools[data-views] {gap:14px;padding:14px 0 10px}
     & .ho-tools[data-views] .ho-sections {gap:8px;margin-right:-12px}
     & .ho-tools[data-views] .ho-sections button {
       min-height:38px;gap:8px;padding:0 12px;font-size:15px;font-weight:600;border-radius:8px;color:var(--quiet);

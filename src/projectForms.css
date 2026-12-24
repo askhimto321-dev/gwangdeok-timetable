@@ -56,6 +56,7 @@
 .vp .vpf .vpf-row input:is([type=date],[type=time]) { text-align:center; padding-inline:5px; }
 .vp .vpf .vpf-row input::-webkit-calendar-picker-indicator { margin-inline:0; padding:1px; opacity:.7; }
 .vp .vpf .vpf-row input[type=date] { scroll-margin-block:150px 24px; }
+.vp .vpf .vpf-row input:not(:read-only) { border-color:var(--kd-field-line,var(--vp-line)); }
 .vp .vpf .vpf-row textarea { field-sizing:content; max-height:22rem; resize:vertical; overflow-wrap:anywhere; }
 .vp .vpf .vpf-row :is(input,textarea):read-only { background:transparent; border-color:transparent; }
 .vp .vpf .vpf-row :is(input,textarea):focus {
