@@ -15,7 +15,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from "react"
 import { randomInitialPassword } from "./accountSecret.js";
 import { parseCombinedMinimum } from "./gradeTemplate.js";
 import { MOCK_MONTH_KEYS, MOCK_MONTH_LABELS, MOCK_SUBJECTS as MOCK_SUBJECT_LIST, detectMockFormat, parseGradedMock, mockMetricReader, parseRawMock, defaultCuts, applyCuts, gradeCounts, estimateCuts, ABSOLUTE_CUTS } from "./mockImport.js";
-import { ArrowRight, Search, Upload, FileSpreadsheet, Loader2, Save, FileText, ExternalLink, Trash2, BookOpen, Archive, MapPin, Printer, BarChart3, UsersRound, TrendingUp, GraduationCap, CircleAlert, CheckCircle2, Star, MessageSquare, Paperclip, Download, X, ArrowLeft } from "lucide-react";
+import { ArrowRight, Search, Upload, FileSpreadsheet, Loader2, Save, FileText, ExternalLink, Trash2, BookOpen, Archive, MapPin, Printer, BarChart3, UsersRound, TrendingUp, GraduationCap, CircleAlert, CheckCircle2, Star, MessageSquare, Paperclip, Download, X, ArrowLeft, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ClipboardCheck, Grid3x3, Lightbulb, LineChart, Minus, SlidersHorizontal } from "lucide-react";
 import { readStorage, updateStorage, uploadAdmissionDocument, readAdmissionDocument, deleteAdmissionPdf, diagnoseStorageConnection, diagnoseAdmissionFileBackends, uploadClassroomAttachment, deleteClassroomAttachment } from "./storage.js";
 import SupportPlanButton, { useSupportPlanCount } from "./SupportPlanButton.jsx";
 import DetailHero from "./DetailHero.jsx";
@@ -36,7 +36,7 @@ import themeCss from './theme.css?raw';
 import CounselingAdmissionFacts from './CounselingAdmissionFacts.jsx';
 import {buildCounselingFactIndex,buildSupportRouteResolver,counselingFactsForFavorite,loadRecommendedSubjectData,studentNaviGrade,recommendationForUnit,recommendationProgress,buildRecommendationEstimateIndexes,estimateRecommendationForUnit} from './SusiNaviBeta.jsx';
 import { CutStrip, supportBandFor } from './naviVisuals.jsx';
-import { GradeInsights, GradeHeatmap, ReportTrend } from './gradeInsights.jsx';
+import { GradeInsights, GradeHeatmap, ReportTrend, heatLevel } from './gradeInsights.jsx';
 import GradeSimulator, { GradeSimPresetChips } from './GradeSimulator.jsx';
 import { CompareOverview, SemesterChips, printGradeComparison, COMPARE_COLORS } from './gradeCompareVisuals.jsx';
 import { collectVisibleTables, columnGroups, pickColumns, writeWorkbook, printElement, tableToAoa } from './tableExport.js';
@@ -333,17 +333,6 @@ function categoryMeta(category, subject) {
   const key = resolveCategoryKey(category, subject);
   return { key, ...(CATEGORY_META[key] || CATEGORY_META.기타) };
 }
-
-// 평균 등급은 소수 구간으로 구분합니다.
-// 1.00~1.99는 초록, 2.00~2.99는 파랑, 그 외는 중립색으로 표시합니다.
-function gradeValueStyle(value) {
-  const grade = asNumber(value);
-  if (grade == null) return {};
-  if (grade >= 1 && grade < 2) return { background: "#e7f5ea", color: "#24613a", border: "1px solid #bfe2c8" };
-  if (grade >= 2 && grade < 3) return { background: "#edf3ff", color: "#315a9b", border: "1px solid #cad8f3" };
-  return { background: "#f4f2ed", color: "#5f594d", border: "1px solid #ded9cd" };
-}
-
 
 function semesterCalendarLabel(key, entryYear, compact = false) {
   const [grade, semester] = key.split("-").map(Number);
@@ -3205,7 +3194,7 @@ function MobileSubjectCards({ subjects = [], gradeSystem = 5 }) {
       const top = rank != null && size ? Math.round((rank / size) * 1000) / 10 : null;
       return <div key={`${subject.subject}-${index}`} className="kdm-subj" style={{ "--cat": meta.color }}>
         <div className="nm"><b>{subject.subject}</b><span>{meta.label || meta.key}{typeMeta?.short ? ` · ${typeMeta.short}` : ""}{subject.credit ? ` · ${subject.credit}학점` : ""}</span></div>
-        <div className="gr">{grade != null ? <><b>{grade}</b>{converted != null && <small>9등급 {converted}</small>}</> : <><b className="ach">{subject.achievement ?? "-"}</b><small>성취도</small></>}</div>
+        <div className="gr">{grade != null ? <><GradeMark value={grade} scale={gradeSystem} />{converted != null && <small>9등급 {converted}</small>}</> : <><b className="ach">{subject.achievement ?? "-"}</b><small>성취도</small></>}</div>
         <div className="ft"><span>원점수 <em>{formatRawScore(subject)}</em></span>{grade != null && <span>성취도 <em>{subject.achievement ?? "-"}</em></span>}{displayRank != null && <span>석차 <em>{displayRank}{size ? `/${size}` : ""}</em>{top != null && top <= 10 ? <i>상위 {top}%</i> : null}</span>}</div>
       </div>;
     })}
@@ -3260,14 +3249,29 @@ function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, 
       <div className="v7-between"><h4>교과 성적</h4><div className="v7-seg">{terms.map(t =>
         <button type="button" key={t.key} aria-label={semesterCalendarLabel(t.key,entryYear)} aria-pressed={selected===t.key} onClick={()=>onSelect(t.key)}>{SEMESTER_LABELS[t.key]}</button>)}</div></div>
       <div className="v7-between"><span>{semesterCalendarLabel(selected,entryYear)}{hasRegistered && " · 등록자 평균은 원점수 3명 이상 기준"}</span><b>{subjects.length}과목 · {subjects.reduce((sum,s)=>sum+(asNumber(s.credit)||0),0)}학점</b></div>
-      <div className="v7-scroll"><table className="v7-grid"><thead><tr>{["과목","학점","원점수",column,"성취도","석차등급"].map(h=><th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{subjects.map((s,i)=><tr key={i}><td><b>{s.subject}</b></td><td>{s.credit ?? "–"}</td><td>{formatRawScore(s)}</td><td>{comparison(s)}</td><td>{s.achievement ?? "–"}</td><td><b data-score={getSubjectGrade(s)}>{getSubjectGrade(s) ?? "–"}</b></td></tr>)}</tbody></table></div>
+      <div className="v7-scroll"><table className="v7-grid"><thead><tr>{["과목","학점","원점수",column,"성취도","석차등급"].map(h=><th key={h} data-result={h==="석차등급"||undefined}>{h}</th>)}</tr></thead>
+        <tbody>{subjects.map((s,i)=><tr key={i}><td><b>{s.subject}</b></td><td>{s.credit ?? "–"}</td><td>{formatRawScore(s)}</td><td>{comparison(s)}</td><td>{s.achievement ?? "–"}</td><td><GradeMark value={getSubjectGrade(s)} scale={scale}/></td></tr>)}</tbody></table></div>
       <div className="v7-between"><span><GraduationCap size={16}/> {Number(entryYear)+3}학년도 대입</span><div className="v7-actions">
         <button type="button" onClick={onExam}><BarChart3 size={15}/> 모의고사 분석</button>
         <button type="button" onClick={onDetail}>상세 성적</button>
       </div></div>
     </section>
   </div>;
+}
+
+// 등급 값 표시. 색은 다섯 단계(1 = 가장 우수)이고 9등급제도 같은 다섯 단계로 줄여 칠한다.
+function GradeMark({ value, scale }) {
+  const grade = asNumber(value);
+  return <b className="rp-grade" data-level={heatLevel(grade, Number(scale))}>{grade ?? "–"}</b>;
+}
+
+function GradeChange({ from, to }) {
+  const before = asNumber(from), now = asNumber(to);
+  if (before == null || now == null) return <span className="rp-delta">–</span>;
+  const gain = before - now;
+  if (!gain) return <span className="rp-delta"><Minus size={15} aria-hidden="true"/>유지</span>;
+  return <span className="rp-delta" data-dir={gain > 0 ? "up" : "down"}>
+    {gain > 0 ? <ArrowUp size={15} aria-hidden="true"/> : <ArrowDown size={15} aria-hidden="true"/>}{Math.abs(gain)} {gain > 0 ? "상승" : "하락"}</span>;
 }
 
 function ExamSnapshot({ rounds, selected, onSelect, record, entryYear, sums }) {
@@ -3286,15 +3290,15 @@ function ExamSnapshot({ rounds, selected, onSelect, record, entryYear, sums }) {
       </select></div>
       {percentile && <div className="v7-between"><span>국어·수학·통합사회·통합과학 평균 백분위</span><strong style={{fontSize:21,color:"#006d59"}}>{average??"–"}</strong></div>}
       {!active ? <p>미응시한 회차입니다.</p> : <div className="v7-scroll"><table className="v7-grid">
-        <thead><tr><th>영역</th><th>원점수</th>{hasMetrics?<><th>표준점수</th><th>백분위</th></>:<th>직전 등급</th>}<th>등급</th></tr></thead>
-        <tbody>{MOCK_SUBJECTS.map(s=><tr key={s}><td><b>{s}</b></td><td>{active._scores?.[s] ?? "–"}</td>{hasMetrics?<><td>{active._standardScores?.[s]??"–"}</td><td>{active._percentiles?.[s]??"–"}</td></>:<td>{(prev && record(prev)?.[s]) ?? "–"}</td>}<td><b data-score={active[s]}>{active[s] ?? "–"}</b></td></tr>)}</tbody>
+        <thead><tr><th>영역</th><th>원점수</th>{hasMetrics?<><th>표준점수</th><th>백분위</th></>:<th>직전 등급</th>}<th data-result>등급</th>{prev && <th>변화</th>}</tr></thead>
+        <tbody>{MOCK_SUBJECTS.map(s=><tr key={s}><td><b>{s}</b></td><td>{active._scores?.[s] ?? "–"}</td>{hasMetrics?<><td>{active._standardScores?.[s]??"–"}</td><td>{active._percentiles?.[s]??"–"}</td></>:<td>{(prev && record(prev)?.[s]) ?? "–"}</td>}<td><GradeMark value={active[s]} scale={9}/></td>{prev && <td><GradeChange from={record(prev)?.[s]} to={active[s]}/></td>}</tr>)}</tbody>
       </table></div>}
     </div>
     <div className="v7-panel v7-exam-chart">
-      <div className="v7-between"><h4>영역별 {percentile?"백분위":"등급"}</h4><span>{percentile?"미등록 값은 – 표시":"높은 막대가 상위 등급"}</span></div>
-      <div className="v7-key">{[prev,selected].filter(Boolean).map(k=><span key={k}>{mockCalendarLabel(k,entryYear)}</span>)}</div>
+      <div className="v7-between"><h4 title={percentile?"미등록 값은 – 표시":"높은 막대가 상위 등급"}>영역별 {percentile?"백분위":"등급"}</h4>
+        <div className="v7-key">{[prev,selected].filter(Boolean).map(k=><span key={k} data-now={k===selected||undefined}>{mockCalendarLabel(k,entryYear)}</span>)}</div></div>
       {active && subjectList.length>0 ? <div className="v7-columns">{subjectList.map(s=><div key={s}>
-        {[prev,selected].filter(Boolean).map(k=>{const v=percentile?record(k)?._percentiles?.[s]:record(k)?.[s]; const height=percentile?(v??0):v>0 && v<=9?(10-v)*10:0;return <div key={k} style={{height:height+"%"}}><b>{v ?? "–"}</b></div>})}
+        {[prev,selected].filter(Boolean).map(k=>{const v=percentile?record(k)?._percentiles?.[s]:record(k)?.[s]; const height=percentile?(v??0):v>0 && v<=9?(10-v)*10:0;return <div key={k} data-now={k===selected||undefined} style={{height:height+"%"}}><b>{v ?? "–"}</b></div>})}
         <small>{s}</small></div>)}</div> : <p>표시할 등급이 없습니다.</p>}
     </div>
     <div className="v7-exam-sum"><h4>수능 최저 · 최적 등급 합</h4><div>{[2,3,4].map(n=><span key={n}>{n}개 영역 <b>{sums["sum"+n] ?? "–"}</b></span>)}</div></div>
@@ -3649,7 +3653,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   // 교과별 그래프와 모의고사에서 각각 선택한 과목을 유지한다.
   const [trendTab, setTrendTab] = useState(() => (isNewUi() ? "insight" : "category"));
   // 새 UI: 성적 리포트를 한 화면에 길게 늘어놓지 않고 페이지(내신 → 평균 → 모의고사 → 리포트)로 나눠 봅니다.
-  const REPORT_PAGES = [["school", "내신 성적", "학기별 과목 성적"], ["average", "교과·계열 평균", "교과·조합 평균"], ["mock", "모의고사", "회차별 등급·최저합"], ["report", "성적 리포트", "인사이트·시뮬레이터"]];
+  const REPORT_PAGES = [["school", "내신 성적", "학기별 과목 성적", BookOpen], ["average", "교과·계열 평균", "교과·조합 평균", BarChart3], ["mock", "모의고사", "회차별 등급·최저합", ClipboardCheck], ["report", "성적 리포트", "인사이트·시뮬레이터", TrendingUp]];
   const [reportPage, setReportPage] = useState("school");
   const paged = isNewUi() && showGradesForPaging(mode);
   const pageOn = key => !paged || reportPage === key;
@@ -3696,8 +3700,8 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   );
   const visibleTrend = !hasAnyGrades && trendTab !== "sim" ? "mock" : trendTab;
   const reportViews = [
-    ["insight", "인사이트"], ["heatmap", "과목 × 학기"], ["sim", "성적 시뮬레이터"],
-    ["category", "교과별 그래프"], ["mock", "모의고사 추이"],
+    ["insight", "인사이트", Lightbulb], ["heatmap", "과목 × 학기", Grid3x3], ["sim", "성적 시뮬레이터", SlidersHorizontal],
+    ["category", "교과별 그래프", LineChart], ["mock", "모의고사 추이", TrendingUp],
   ];
   const onReportKey = event => {
     const last = REPORT_PAGES.length - 1;
@@ -3746,8 +3750,8 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
         ]}
         onPrint={() => setShowGradePrintOptions(true)}
       />}
-      {paged && hasAnyData && <div ref={reportPagerRef} className="kdn-search-steps kdn-substeps kdn-report-pages ac-steps no-print" role="tablist" aria-label="성적 리포트 페이지" onKeyDown={onReportKey}>
-        {REPORT_PAGES.map(([key, label, note], index) => <button key={key} type="button" role="tab" tabIndex={reportPage === key ? 0 : -1} aria-selected={reportPage === key} className={reportPage === key ? "is-active" : ""} onClick={() => goReportPage(key)}><span>{index + 1}</span><b>{label}</b><small>{note}</small></button>)}
+      {paged && hasAnyData && <div ref={reportPagerRef} className="rp-pages no-print" role="tablist" aria-label="성적 리포트 페이지" onKeyDown={onReportKey}>
+        {REPORT_PAGES.map(([key, label, note, Icon]) => <button key={key} type="button" data-kdn-bare role="tab" title={note} tabIndex={reportPage === key ? 0 : -1} aria-selected={reportPage === key} onClick={() => goReportPage(key)}><Icon size={18} aria-hidden="true" /><b>{label}</b></button>)}
       </div>}
       {showGradePrintOptions && <div className="grade-print-option-overlay no-print" onMouseDown={event=>{if(event.target===event.currentTarget)setShowGradePrintOptions(false)}}>
         <section className="grade-print-option-modal">
@@ -3790,24 +3794,17 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
       )}
       {pageOn("school") && showGrades && (!v7Report || !activeSemSubjects || detail) && (
         <div style={card}>
-          {v7Report && detail && <button type="button" className="v7-return" onClick={()=>setDetail(false)}>‹ 요약 보기</button>}
+          {v7Report && detail && <button type="button" className="v7-return" onClick={()=>setDetail(false)}><ChevronLeft size={16} aria-hidden="true"/>요약 보기</button>}
           <SectionHeading
             title="내신 성적"
-            description={gradeSystem === 5
-              ? "과목 계열을 색상으로 구분하고, 5등급제 원등급과 9등급 환산값을 함께 표시합니다."
-              : "과목 계열을 색상으로 구분하고, 9등급제 석차등급을 표시합니다."}
           />
           {!availableSemesters.length ? (
             <div style={{ fontSize: 12.5, color: "#a39d8c" }}>등록된 내신 성적이 없습니다.</div>
           ) : (
             <>
-              <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
+              <div className="v7-seg rp-seg" role="group" aria-label="학기">
                 {availableSemesters.map(key => (
-                  <button
-                    key={key}
-                    onClick={() => setSelSemKey(key)}
-                    style={{ ...btn.chip, ...(activeSemKey === key ? btn.chipActive : {}) }}
-                  >
+                  <button key={key} type="button" data-kdn-bare aria-pressed={activeSemKey === key} onClick={() => setSelSemKey(key)}>
                     {semesterCalendarLabel(key, entryYear)}
                   </button>
                 ))}
@@ -3817,24 +3814,8 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
                 <button type="button" data-kdn-bare aria-pressed={!schoolCards} onClick={() => setSchoolCards(false)}>표</button>
               </div>}
               {isMobile && schoolCards ? <MobileSubjectCards subjects={activeSemSubjects || []} gradeSystem={gradeSystem} /> : <>
-              <div style={categoryGuide.box}>
-                <div style={categoryGuide.group}>
-                  <strong style={categoryGuide.title}>교과계열</strong>
-                  {Object.entries(CATEGORY_META).filter(([key]) => key !== "기타").map(([key, meta]) => (
-                    <span key={key} style={categoryGuide.item}>
-                      <span style={{ ...categoryGuide.dot, background: meta.color }} />{meta.label}
-                    </span>
-                  ))}
-                </div>
-                <div style={categoryGuide.group}>
-                  <strong style={categoryGuide.title}>과목유형</strong>
-                  {Object.entries(SUBJECT_TYPE_META).filter(([key]) => key !== "기타").map(([key, meta]) => (
-                    <span key={key} style={{ ...courseTypeBadge.base, color: meta.color, background: meta.background, borderColor: meta.border }}>{meta.short}</span>
-                  ))}
-                </div>
-              </div>
               <div style={table.scroll}>
-                <table className="kd-work-table" style={{ ...table.base, ...gradeTable.base, minWidth: gradeSystem === 5 ? 785 : 690, tableLayout: "fixed" }}>
+                <table className="kd-work-table rp-detail" style={{ ...table.base, ...gradeTable.base, minWidth: gradeSystem === 5 ? 785 : 690, tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: 170 }} />
                     <col style={{ width: 82 }} />
@@ -3855,11 +3836,11 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
                       <th style={{ ...table.th, ...gradeTable.th }}>성취도</th>
                       {gradeSystem === 5 ? (
                         <>
-                          <th style={{ ...table.th, ...gradeTable.th }}><span>석차등급</span><br /><span style={gradeTable.thSub}>(5등급제)</span></th>
-                          <th style={{ ...table.th, ...gradeTable.th }}><span>석차등급</span><br /><span style={gradeTable.thSub}>(9등급 환산)</span></th>
+                          <th data-result style={{ ...table.th, ...gradeTable.th }}><span>석차등급</span><br /><span style={gradeTable.thSub}>(5등급제)</span></th>
+                          <th data-result style={{ ...table.th, ...gradeTable.th }}><span>석차등급</span><br /><span style={gradeTable.thSub}>(9등급 환산)</span></th>
                         </>
                       ) : (
-                        <th style={{ ...table.th, ...gradeTable.th }}><span>석차등급</span><br /><span style={gradeTable.thSub}>(9등급제)</span></th>
+                        <th data-result style={{ ...table.th, ...gradeTable.th }}><span>석차등급</span><br /><span style={gradeTable.thSub}>(9등급제)</span></th>
                       )}
                       <th style={{ ...table.th, ...gradeTable.th }}>석차</th>
                       <th style={{ ...table.th, ...gradeTable.th }}>수강자수</th>
@@ -3878,7 +3859,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
                       const topRate = rank != null && classSize ? Math.round((rank / classSize) * 1000) / 10 : null;
                       return (
                         <tr key={`${subject.subject}-${index}`} style={{ background: "#fff" }}>
-                          <td style={{ ...table.tdLabel, ...gradeTable.subjectCell, background: "#fff", borderLeft: `4px solid ${meta.color}`, color: "#2b2620" }}>
+                          <td style={{ ...table.tdLabel, ...gradeTable.subjectCell, background: "#fff", color: "#2b2620" }}>
                             <div style={gradeTable.subjectWrap}>
                               <span style={gradeTable.subjectName}>{subject.subject}</span>
                               <CourseTypeBadge meta={typeMeta} />
@@ -3903,11 +3884,11 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
                           ) : (
                             <>
                               <td style={{ ...table.td, ...gradeTable.td }}>
-                                <span style={{ ...metricPill, ...gradeValueStyle(sourceGrade) }}>{sourceGrade}</span>
+                                <GradeMark value={sourceGrade} scale={gradeSystem} />
                               </td>
                               {gradeSystem === 5 && (
                                 <td style={{ ...table.td, ...gradeTable.td }}>
-                                  <span style={{ ...metricPill, ...gradeValueStyle(convertedGrade) }}>{convertedGrade}</span>
+                                  <GradeMark value={convertedGrade} scale={9} />
                                 </td>
                               )}
                             </>
@@ -3948,32 +3929,27 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
         <div style={card}>
           <SectionHeading
             title="모의고사 성적"
-            description="선택한 회차의 과목별 등급과 최적 2합·3합·4합을 확인합니다."
           />
           {!availableMockKeys.length ? (
             <div style={{ fontSize: 12.5, color: "#a39d8c" }}>등록된 모의고사 성적이 없습니다.</div>
           ) : (
             <>
-              <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+              <div className="v7-seg rp-seg" role="group" aria-label="모의고사 회차">
                 {availableMockKeys.map(key => (
-                  <button
-                    key={key}
-                    onClick={() => setSelMockKey(key)}
-                    style={{ ...btn.chip, ...(activeMockKey === key ? btn.chipActive : {}) }}
-                  >
+                  <button key={key} type="button" data-kdn-bare aria-pressed={activeMockKey === key} onClick={() => setSelMockKey(key)}>
                     {mockCalendarLabel(key, entryYear)}{mockTaken(key) ? "" : " · 미응시"}
                   </button>
                 ))}
               </div>
               {isMobile ? <div className="kdm-mock-tiles">{mockTaken(activeMockKey) ? MOCK_SUBJECTS.map(subject => <div key={subject} className={mockGrades[subject] === 1 ? "is-top" : ""}><small>{subject}</small><b>{mockGrades[subject] ?? "-"}</b></div>) : <p>미응시 — 이 회차 점수가 없어요</p>}</div> : <>
               <div style={table.scroll}>
-                <table className="kd-work-table" style={table.base}>
+                <table className="kd-work-table rp-detail" style={table.base}>
                   <thead><tr>{MOCK_SUBJECTS.map(subject => <th key={subject} style={table.th}>{subject}</th>)}</tr></thead>
                   <tbody>
                     {mockTaken(activeMockKey) ? <tr>
                       {MOCK_SUBJECTS.map(subject => (
                         <td key={subject} style={table.td}>
-                          <span style={{ ...metricPill, ...gradeValueStyle(mockGrades[subject], 9) }}>{mockGrades[subject] ?? "-"}</span>
+                          <GradeMark value={mockGrades[subject]} scale={9} />
                         </td>
                       ))}
                     </tr> : <tr><td colSpan={MOCK_SUBJECTS.length} style={{ ...table.td, padding: "14px 8px", color: "#9a493c", fontWeight: 800 }}>미응시 — 이 회차 점수가 없어요</td></tr>}
@@ -3990,11 +3966,11 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
 
       {pageOn("report") && showGrades && hasAnyData && (
         <section className="kdrp" aria-label="성적 리포트 분석">
-          <div className="kdrp-switch" role="group" aria-label="성적 리포트 보기">
-            {reportViews.map(([key, label]) => (
+          <div className="rp-views" role="group" aria-label="성적 리포트 보기">
+            {reportViews.map(([key, label, Icon]) => (
               <button key={key} type="button" data-kdn-bare aria-pressed={visibleTrend === key}
                 disabled={key !== "mock" && !hasAnyGrades && key !== "sim"}
-                onClick={() => setTrendTab(key)}>{label}</button>
+                onClick={() => setTrendTab(key)}><Icon size={17} aria-hidden="true" />{label}</button>
             ))}
           </div>
           {["insight", "category"].includes(visibleTrend) && scaleSelector}
@@ -4021,9 +3997,9 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
       )}
 
       {paged && hasAnyData && <div className="kdn-step-next no-print" style={{ marginBottom: 16 }}>
-        {reportPageIndex > 0 ? <button type="button" className="kdn-step-prev" onClick={() => goReportPage(REPORT_PAGES[reportPageIndex - 1][0])}>‹ {REPORT_PAGES[reportPageIndex - 1][1]}</button> : <span />}
+        {reportPageIndex > 0 ? <button type="button" className="kdn-step-prev" onClick={() => goReportPage(REPORT_PAGES[reportPageIndex - 1][0])}><ChevronLeft size={17} aria-hidden="true" />{REPORT_PAGES[reportPageIndex - 1][1]}</button> : <span />}
         <span style={{ flex: 1 }} />
-        {reportPageIndex < REPORT_PAGES.length - 1 && <button type="button" onClick={() => goReportPage(REPORT_PAGES[reportPageIndex + 1][0])}>다음: {REPORT_PAGES[reportPageIndex + 1][1]} ›</button>}
+        {reportPageIndex < REPORT_PAGES.length - 1 && <button type="button" onClick={() => goReportPage(REPORT_PAGES[reportPageIndex + 1][0])}>다음: {REPORT_PAGES[reportPageIndex + 1][1]}<ChevronRight size={17} aria-hidden="true" /></button>}
       </div>}
       {showAdmission && (
         <div style={card}>
@@ -5558,19 +5534,18 @@ function AverageComparison({ groups, displaySemesterKeys, latest, entryYear, gra
   const averageField = gradeScale === 9 ? "avg9" : "avg5";
   const semesterField = gradeScale === 9 ? "perSemester9" : "perSemester5";
   const number = value => asNumber(value) == null ? <span className="kdrp-missing">–</span> : Number(value).toFixed(2);
+  const tone = value => { const level = heatLevel(asNumber(value), gradeScale); return level === 0 ? undefined : level < 3 ? "good" : level > 3 ? "low" : undefined; };
   return <>
-    <div className="kdrp-key">
-      <span>{gradeScale}등급 기준 · 학점 가중평균</span>
-      <span><b>★</b> 최우수　– 자료 없음</span>
-      {years.length > 1 && <select aria-label="표에 표시할 학년" value={currentYear} onChange={e => pickYear(e.target.value)}>
+    {years.length > 1 && <div className="kdrp-key">
+      <select aria-label="표에 표시할 학년" value={currentYear} onChange={e => pickYear(e.target.value)}>
         {years.map(year => <option key={year} value={year}>{year}학년</option>)}
-      </select>}
-    </div>
+      </select>
+    </div>}
     <div className="kdrp-comparison">
       {[["교과", CATEGORY_GROUP_NAMES], ["계열", COMBINATION_GROUP_NAMES]].map(([label, names]) => {
         const best = Math.min(...names.map(name => asNumber(groups[name]?.[averageField])).filter(n => n != null));
         return <section key={label}>
-          <h4>{label}별 평균</h4>
+          <h4 title={`${gradeScale}등급 기준 · 학점 가중평균`}>{label}별 평균</h4>
           <table aria-label={`${label}별 평균`} className="kdrp-table">
             <thead>
               <tr>
@@ -5588,10 +5563,10 @@ function AverageComparison({ groups, displaySemesterKeys, latest, entryYear, gra
               const avg = asNumber(group?.[averageField]);
               return <tr key={name}>
                 <th scope="row" title={name}>{CATEGORY_META[name]?.label || name}</th>
-                {displaySemesterKeys.map(key => <td key={key} data-year-hidden={key[0] !== currentYear}>
+                {displaySemesterKeys.map(key => <td key={key} data-year-hidden={key[0] !== currentYear} data-tone={tone(group?.[semesterField]?.[SEMESTER_KEYS.indexOf(key)])}>
                   {number(group?.[semesterField]?.[SEMESTER_KEYS.indexOf(key)])}
                 </td>)}
-                <td>{avg === best && <span role="img" aria-label="최우수" title="최우수">★</span>}{number(avg)}</td>
+                <td data-best={avg != null && avg === best || undefined} title={avg != null && avg === best ? "최우수" : undefined}>{avg != null && avg === best ? <b><Star size={13} aria-label="최우수" />{number(avg)}</b> : number(avg)}</td>
               </tr>;
             })}</tbody>
           </table>
@@ -5642,7 +5617,7 @@ function CategoryBadge({ category, showLabel = false }) {
   const parts = String(label).split("/");
   return (
     <span style={{ ...categoryBadgeBase, background: meta.background, color: meta.color, border: `1px solid ${meta.color}33` }}>
-      {parts.length > 1 ? <>{parts[0]}/<br />{parts.slice(1).join("/")}</> : label}
+      {parts.length > 1 ? <>{parts[0]}/<wbr />{parts.slice(1).join("/")}</> : label}
     </span>
   );
 }
@@ -9912,18 +9887,8 @@ const categoryBadgeBase = {
   textAlign: "center",
   boxSizing: "border-box",
 };
-const categoryGuide = {
-  box: { display: "flex", flexDirection: "column", gap: 7, margin: "0 0 12px", padding: "9px 11px", background: "#faf9f5", border: "1px solid #ebe7dc", borderRadius: 10 },
-  group: { display: "flex", alignItems: "center", gap: "6px 10px", flexWrap: "wrap" },
-  title: { fontSize: 10, color: "#514b42", minWidth: 48 },
-  item: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10.5, color: "#716b5f", fontWeight: 700 },
-  dot: { width: 7, height: 7, borderRadius: 99, display: "inline-block" },
-};
 const courseTypeBadge = {
   base: { display: "inline-flex", flex: "0 0 auto", alignItems: "center", justifyContent: "center", minWidth: 34, padding: "3px 6px", borderRadius: 999, border: "1px solid", fontSize: 8.8, fontWeight: 900, lineHeight: 1.05, whiteSpace: "nowrap" },
-};
-const metricPill = {
-  display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 32, minHeight: 25, padding: "2px 8px", borderRadius: 999, fontWeight: 900, lineHeight: 1,
 };
 const achievementPill = {
   base: { display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 28, minHeight: 24, borderRadius: 999, padding: "2px 7px", fontWeight: 900 },

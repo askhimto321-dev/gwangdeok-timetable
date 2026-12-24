@@ -31,7 +31,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body {
   }
 
   /* 한 줄에 고정된 집단 버튼에는 안쪽 경계를 써서 칸 너비와 줄 수를 유지한다. */
-  & :is(.kdn-grade-pick,.kdn-wtabs,.kdn-report-pages,.kdn-seg,.kdn-sim-tabs,
+  & :is(.kdn-grade-pick,.kdn-wtabs,.kdn-seg,.kdn-sim-tabs,
     .kdn-view-switch,.cg-seg,.mk-seg,.mk-tabs,.mk-rounds,.v7-seg,
     .susi-beta-view-tabs,.susi-beta-detail-tabs,.kdn-conn-seg,.kdn-audit-tabs,
     .kdn-case-a-nav,.kdn-case-tabs,.kdn-case-c-tabs,.kdn-csb-seg,.kdn-cc-seg,

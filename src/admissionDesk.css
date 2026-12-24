@@ -33,7 +33,7 @@
         &:disabled {cursor:not-allowed;opacity:.66}
         &:focus-visible {outline-offset:-3px}
       }
-      &.kdn-substeps:not(.kdn-report-pages)>button>small {flex-basis:100%;text-align:center;white-space:normal;color:#546873!important}
+      &.kdn-substeps>button>small {flex-basis:100%;text-align:center;white-space:normal;color:#546873!important}
     }
     & .susi-beta-view-toolbar:has(.ac-steps) {padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;align-items:center}
     & .ac-steps.susi-beta-view-tabs {grid-template-columns:repeat(4,minmax(0,1fr))!important}

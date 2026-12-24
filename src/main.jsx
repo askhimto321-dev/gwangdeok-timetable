@@ -50,8 +50,9 @@ import deskVolunteer from './deskVolunteer.css?inline'
 import deskProjects from './deskProjects.css?inline'
 import deskHandover from './deskHandover.css?inline'
 import recordFit from './recordFit.css?inline'
+import reportDesk from './reportDesk.css?inline'
 
-const teacherDesk = [workspaceRail, deskShell, weekBoard, deskGrades, deskRecords, deskVolunteer, deskProjects, deskHandover, dataType, deskPlacement, deskPlacementViews, recordFit].join('\n')
+const teacherDesk = [workspaceRail, deskShell, weekBoard, deskGrades, deskRecords, deskVolunteer, deskProjects, deskHandover, dataType, deskPlacement, deskPlacementViews, recordFit, reportDesk].join('\n')
 // 두 보드의 레이아웃을 공유하고 색만 현재 모드에 맞춘다.
 const boards = [schoolHome, lightNewZone].join('\n')
 // Vite는 배포용 CSS 선택자에서 속성값 양쪽 따옴표를 제거한다.

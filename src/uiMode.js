@@ -3108,13 +3108,6 @@ const SHARED_NEW_CSS = `
     /* 진학 상담: 화면 구성 줄을 작게 */
     .kdn-case-layout-switch>span{display:none}
     .kdn-case-layout-switch{width:100%;overflow-x:auto}
-    /* 성적 리포트 4단계 버튼: 한 줄 알약으로 */
-    .kdn-substeps.kdn-report-pages{display:flex!important;margin:12px 0 14px!important;flex-wrap:nowrap!important;gap:6px!important;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px!important;grid-template-columns:none!important}
-    .kdn-report-pages::-webkit-scrollbar{display:none}
-    .kdn-substeps.kdn-report-pages>button{flex:none!important;display:inline-flex!important;align-items:center;gap:6px;min-height:40px!important;padding:0 14px!important;border-radius:99px!important;width:auto!important}
-    .kdn-substeps.kdn-report-pages>button small{display:none!important}
-    .kdn-substeps.kdn-report-pages>button>span{width:20px!important;height:20px!important;min-width:0!important;font-size:11px!important}
-    .kdn-substeps.kdn-report-pages>button b{font-size:13px!important;white-space:nowrap}
     /* 모의고사 등급 분포: 과목 고르기 + 1~9등급 막대 */
     .kdm-mkdist{display:flex;flex-direction:column;gap:12px}
     .kdm-mkdist-subj{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}

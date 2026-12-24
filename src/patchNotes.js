@@ -5,6 +5,16 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-24-d",
+    date: "2026-12-24",
+    area: "성적 리포트",
+    title: "성적 리포트 메뉴와 표 새 디자인",
+    items: [
+      { audience: "all", text: "성적 리포트의 메뉴와 탭을 아이콘이 있는 붙은 칸으로 바꾸고, 고른 칸을 끝까지 채웠어요." },
+      { audience: "all", text: "성적표 글자를 키우고 등급은 색 칸으로, 오르고 내린 등급은 화살표로 표시해요." },
+    ],
+  },
+  {
     id: "2026-12-24-c",
     date: "2026-12-24",
     area: "성적 데이터",

@@ -1,0 +1,318 @@
+/* 성적 리포트. 페이지 탭 › 분석 메뉴 › 고르기 칸의 세 층을 크기와 칠로 구분하고, 표의 등급·변화는 한 가지 색 약속을 쓴다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .ln-report {
+    --rp-key:#006653;--rp-on:#fff;--rp-paper:#fff;--rp-ink:#10283c;--rp-muted:#42596b;--rp-line:#c3d2da;--rp-edge:#a9bec9;
+    --rp-head:#e8f1ef;--rp-tint:#e6f4ef;--rp-hover:#f1f8f5;
+    --rp-result:#fae8d6;--rp-result-cell:#fffaf4;--rp-result-ink:#7a3d0c;
+    --rp-up:#00664f;--rp-down:#9a4409;
+    --g1:#00664f;--g1i:#fff;--g2:#c9e8dc;--g2i:#00493a;--g3:#e7edf1;--g3i:#2c4456;--g4:#fbe2bd;--g4i:#733a05;--g5:#f5d0bf;--g5i:#852d10;
+    &:is([data-kd-ui="dark"] *) {
+      --rp-key:#7ce1c5;--rp-on:#10251f;--rp-paper:#20262c;--rp-ink:#edf2f5;--rp-muted:#b4c2cc;--rp-line:#465058;--rp-edge:#5d6972;
+      --rp-head:#2b3439;--rp-tint:#22403b;--rp-hover:#29363a;
+      --rp-result:#46382a;--rp-result-cell:#2a2724;--rp-result-ink:#ffd2a6;
+      --rp-up:#7ce1c5;--rp-down:#ffbd8c;
+      --g1:#7ce1c5;--g1i:#10251f;--g2:#265049;--g2i:#baf1e2;--g3:#3a454d;--g3i:#e0e9ee;--g4:#54401f;--g4i:#ffdca4;--g5:#5d3528;--g5i:#ffcab6;
+    }
+
+    /* 1층: 페이지 탭. 고른 칸은 테두리까지 가득 찬다. */
+    & .rp-pages {
+      display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:clip;margin:10px 0 14px;
+      border:1px solid var(--rp-edge);border-radius:10px;background:var(--rp-paper);
+      &>button {
+        display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:50px;padding:6px 10px;margin:0;
+        border:0;border-radius:0;background:transparent;color:var(--rp-muted);box-shadow:none;cursor:pointer;
+        font:inherit;transition:background-color .14s ease-out,color .14s ease-out;
+        & + button {border-left:1px solid var(--rp-line)}
+        & svg {flex:none}
+        & b {font-size:17px;font-weight:720;letter-spacing:-.02em;color:inherit;word-break:keep-all}
+        &:focus-visible {outline:2px solid var(--rp-key);outline-offset:-4px}
+        &[aria-selected=true] {
+          background:var(--rp-key);color:var(--rp-on);
+          & b {font-weight:820}
+          &:focus-visible {outline-color:var(--rp-on)}
+        }
+      }
+      @media (hover:hover) {&>button:not([aria-selected=true]):hover {background:var(--rp-hover);color:var(--rp-key)}}
+    }
+
+    /* 2층: 분석 메뉴. 패널 윗변에 붙어 패널의 머리가 된다. */
+    & .kdrp:has(>.rp-views) {padding-top:0;overflow:clip}
+    & .rp-views {
+      display:flex;margin:0 calc(clamp(10px,1.3vw,20px) * -1);background:var(--rp-head);border-bottom:1px solid var(--rp-edge);
+      &>button {
+        display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:6px 20px;margin:0;
+        border:0;border-right:1px solid var(--rp-line);border-radius:0;background:transparent;color:var(--rp-muted);box-shadow:none;cursor:pointer;
+        font:inherit;font-size:15px;font-weight:700;letter-spacing:-.015em;word-break:keep-all;transition:background-color .14s ease-out,color .14s ease-out;
+        & svg {flex:none}
+        &:focus-visible {outline:2px solid var(--rp-key);outline-offset:-4px}
+        &:disabled {opacity:.55;cursor:default}
+        /* 고른 메뉴는 아래 내용과 이어진 종이색. */
+        &[aria-pressed=true] {background:var(--rp-paper);color:var(--rp-key);font-weight:820;box-shadow:inset 0 3px var(--rp-key);margin-bottom:-1px}
+      }
+      @media (hover:hover) {&>button:not([aria-pressed=true],:disabled):hover {background:var(--rp-tint);color:var(--rp-key)}}
+    }
+
+    /* 등급과 변화의 공통 표시 */
+    & .rp-grade {
+      display:inline-grid;place-items:center;box-sizing:border-box;min-width:36px;height:28px;padding:0 8px;border-radius:6px;
+      background:var(--g3);color:var(--g3i);font-size:16px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;
+      &[data-level="0"] {background:none;color:var(--rp-muted);font-weight:500}
+      &[data-level="1"] {background:var(--g1);color:var(--g1i)}
+      &[data-level="2"] {background:var(--g2);color:var(--g2i)}
+      &[data-level="4"] {background:var(--g4);color:var(--g4i)}
+      &[data-level="5"] {background:var(--g5);color:var(--g5i)}
+    }
+    & .rp-delta {
+      display:inline-flex;align-items:center;gap:3px;color:var(--rp-muted);font-weight:560;white-space:nowrap;
+      & svg {flex:none}
+      &[data-dir=up] {color:var(--rp-up);font-weight:740}
+      &[data-dir=down] {color:var(--rp-down);font-weight:740}
+    }
+
+    /* 요약 표: 과목 이름 > 등급 > 나머지 숫자 순으로 눈에 들어오게 한다. */
+    & .v7-panel table.v7-grid {
+      height:auto!important;border-color:var(--rp-edge)!important;
+      & tr>:is(th,td) {height:46px!important;padding:5px 8px!important;border-color:var(--rp-line)!important}
+      & tr>th {
+        height:40px!important;background:var(--rp-head)!important;color:var(--rp-ink)!important;font-size:15px!important;font-weight:740!important;
+        border-bottom-color:var(--rp-edge)!important;
+        &[data-result] {background:var(--rp-result)!important;color:var(--rp-result-ink)!important}
+      }
+      & tr>td {font-size:16px!important;font-weight:520!important;color:var(--rp-ink)!important;background:var(--rp-paper)!important;font-variant-numeric:tabular-nums}
+      & tr>td:first-child b {font-size:16px;font-weight:780;letter-spacing:-.02em}
+      & tbody tr:hover>td {background:var(--rp-hover)!important}
+    }
+    & .v7-panel h4 {font-size:19px;font-weight:810;letter-spacing:-.025em}
+    & .v7-between>b {font-size:15px;font-weight:740}
+    & .v7-course {justify-content:flex-start;& table.v7-grid {height:100%!important}}
+
+    /* 모의고사 */
+    & .v7-exam {min-height:0;align-items:stretch}
+    & .v7-exam-main {justify-content:flex-start;& .v7-scroll {flex:1 0 auto}}
+    & .v7-exam-main table.v7-grid tr>td {height:52px!important}
+    & .v7-exam-chart {gap:6px}
+    & .v7-key {
+      font-size:14px;color:var(--rp-ink);gap:16px;
+      & span {display:inline-flex;align-items:center}
+      & span::before {width:12px;height:12px;border-radius:3px;background:#b5cbc5!important}
+      & span[data-now]::before {background:var(--rp-key)!important}
+    }
+    & .v7-columns {
+      margin:26px 0 30px;border-bottom-color:var(--rp-edge);min-height:190px;
+      &>div>div {width:30%;max-width:44px;background:#b5cbc5;border-radius:4px 4px 0 0}
+      &>div>div[data-now] {background:var(--rp-key)}
+      & b {font-size:15px;font-weight:600;color:var(--rp-muted)}
+      & [data-now] b {font-size:17px;font-weight:820;color:var(--rp-ink)}
+      & small {font-size:15px;font-weight:700;color:var(--rp-ink);bottom:-28px}
+    }
+    & .v7-exam-sum {
+      background:linear-gradient(110deg,#123a3b,#00644d);padding:14px 20px 16px;gap:12px;
+      & h4 {font-size:17px}
+      &>div {display:grid;grid-template-columns:repeat(3,1fr);gap:0;color:#d3ece6;border-top:1px solid #ffffff42;padding-top:11px}
+      &>div>span {display:flex;align-items:baseline;justify-content:center;gap:9px;font-size:15px}
+      &>div>span+span {border-left:1px solid #ffffff42}
+      & b {color:#c6f7d6!important;font-size:27px;font-weight:820;line-height:1.1;padding:0;font-variant-numeric:tabular-nums}
+    }
+
+    /* 상세 성적·모의고사 표(다크와 휴대폰의 기본 보기) */
+    & .rp-seg {display:inline-flex;flex-wrap:wrap;max-width:100%;margin-bottom:12px;&>button {padding:5px 13px!important;font-size:15px!important}}
+    & table.rp-detail {
+      & :is(th,td) {border:1px solid var(--rp-line)!important;font-size:15px!important;text-align:center!important;color:var(--rp-ink)!important;height:42px}
+      & th {
+        background:var(--rp-head)!important;font-weight:740!important;
+        &[data-result] {background:var(--rp-result)!important;color:var(--rp-result-ink)!important;& span {color:inherit!important}}
+        & span+br+span {font-size:13px!important;font-weight:620!important}
+      }
+      & td>span:not([class]) {font-size:15px!important}
+      & td:first-child>div {justify-content:center!important;&>span:first-child {font-size:16px;font-weight:780}}
+      & td span {white-space:nowrap}
+      & td:first-child>div>span:last-child {font-size:13px!important;font-weight:640!important}
+      & .rp-grade {font-size:16px}
+    }
+    & .ln-mock-sum>div {border-color:var(--rp-line)!important;background:var(--rp-hover)!important;border-radius:8px!important;
+      &>div {color:var(--rp-ink)!important;font-size:14px!important}
+      &>div:nth-child(2) {color:var(--rp-key)!important;font-size:28px!important}
+      &>div:nth-child(3) {display:none}
+    }
+
+    /* 성적 시뮬레이터: 학기 칸과 등급 단추도 같은 붙은 칸, 같은 등급 색. */
+    & .kdn-sim-hero {background:linear-gradient(110deg,#123a3b,#00644d)!important}
+    & .kdn-sim-spark {
+      & .line {stroke:#9fead0;&.is-sim {stroke:#ffd9a8}}
+      & .dot {fill:#9fead0;stroke:#0c4a40;&.is-sim {fill:#0c4a40;stroke:#ffd9a8}}
+      & .sem {fill:#cfe7e0}
+    }
+    & .kdn-sim-tabs {
+      gap:0;flex-wrap:nowrap;width:max-content;max-width:100%;overflow:clip;border:1px solid var(--rp-edge);border-radius:8px;background:var(--rp-paper);
+      &>button {
+        align-items:center;padding:8px 18px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:var(--rp-ink)!important;
+        &+button {border-left:1px solid var(--rp-line)!important}
+        & b {font-size:15px;color:inherit}
+        & small {font-size:13px;color:var(--rp-muted)}
+        &:hover:not(.is-on) {background:var(--rp-hover)!important}
+        &.is-on {background:var(--rp-key)!important;color:var(--rp-on)!important;& small {color:inherit!important}}
+        &:focus-visible {outline:2px solid currentColor!important;outline-offset:-4px!important}
+      }
+    }
+    & .kdn-sim-row.is-head {background:var(--rp-head)!important;color:var(--rp-ink)!important;border-radius:0!important;&>span {text-align:center;font-weight:740}}
+    & :is(.kdn-sim-editor,.kdn-sim-side>div) {border-radius:10px;border-color:var(--rp-line)}
+    & .kdn-sim-group :is(small.is-up) {color:var(--rp-up)}
+    & .kdn-sim-group :is(small.is-down) {color:var(--rp-down)}
+    & .kdn-sim-row .kdn-sim-del {border:1px solid var(--rp-line)!important;background:var(--rp-paper)!important;color:var(--rp-muted)!important;&:hover {color:var(--rp-down)!important;border-color:currentColor!important}}
+    & .kdn-sim-grades button.is-on {
+      box-shadow:inset 0 0 0 2px currentColor!important;
+      background:var(--g3)!important;color:var(--g3i)!important;
+      &.g1 {background:var(--g1)!important;color:var(--g1i)!important;box-shadow:none!important}
+      &.g2 {background:var(--g2)!important;color:var(--g2i)!important}
+      &.g4 {background:var(--g4)!important;color:var(--g4i)!important}
+      &.g5 {background:var(--g5)!important;color:var(--g5i)!important}
+    }
+    & .kdn-sim-grades.is-9 button.is-on {
+      &.g3 {background:var(--g2)!important;color:var(--g2i)!important}
+      &:is(.g4,.g5) {background:var(--g3)!important;color:var(--g3i)!important}
+      &:is(.g6,.g7) {background:var(--g4)!important;color:var(--g4i)!important}
+      &:is(.g8,.g9) {background:var(--g5)!important;color:var(--g5i)!important}
+    }
+
+    & .section-heading {border-left:0!important;padding-left:0!important;margin-bottom:10px!important}
+    & .kdm-mock-tiles>div {border-radius:8px;background:var(--rp-hover);border:1px solid var(--rp-line);& small {font-size:13px;color:var(--rp-muted)}
+      &.is-top {background:var(--rp-key);border-color:var(--rp-key);& :is(b,small) {color:var(--rp-on)}}}
+    & .kdm-subj {border-color:var(--rp-line);border-radius:10px;box-shadow:none;& .nm b {font-size:16px}& :is(.nm span,.ft) {font-size:13px}& .gr small {font-size:13px}}
+
+    /* 분석 패널 공통 */
+    & .kdrp {
+      border-color:var(--rp-edge);border-radius:12px;background:var(--rp-paper);
+      & h4 {font-size:18px;font-weight:810;letter-spacing:-.025em}
+      & .kdrp-heading {min-height:34px;font-size:14px;& b {font-size:16px;font-weight:800}}
+      & .kdrp-scale-line strong {font-size:15px;font-weight:740}
+      & .kdrp-scale-line .kdrp-switch>button[aria-pressed=true] {background:var(--rp-key)!important;color:var(--rp-on)!important}
+      & .kdrp-switch>button {font-size:15px!important;padding-inline:14px!important}
+      & .kdrp-latest {font-size:15px;& .rp-delta {margin-left:4px}&>strong {font-size:28px;font-weight:840;color:var(--rp-key)}}
+    }
+    & .kdrp-key {border-top:0;padding-top:0;margin:0}
+
+    /* 평균 표: 우수한 값은 초록 굵은 글씨, 처진 값은 갈색, 최우수는 가득 찬 칸. */
+    & .kdrp table.kdrp-table {
+      border-color:var(--rp-edge)!important;border-radius:0;
+      & :is(th,td) {height:42px;font-size:15.5px!important;font-weight:520;border-color:var(--rp-line)!important;color:var(--rp-ink)!important;background:var(--rp-paper)!important}
+      & thead th {background:var(--rp-head)!important;font-size:15px!important;font-weight:740;border-bottom-color:var(--rp-line)!important}
+      & thead tr:last-child th {border-bottom-color:var(--rp-edge)!important}
+      & tbody th {font-size:15px!important;font-weight:760;letter-spacing:-.02em}
+      & td[data-tone=good] {color:var(--rp-up)!important;font-weight:740}
+      & td[data-tone=low] {color:var(--rp-down)!important;font-weight:640}
+      & tbody tr:hover>:is(th,td) {background:var(--rp-hover)!important}
+    }
+    & .kdrp .kdrp-comparison table.kdrp-table {
+      & thead th {height:32px}
+      & thead th[scope=colgroup] {font-size:15px!important;color:var(--rp-ink)!important;font-weight:740;border-bottom-color:var(--rp-line)!important}
+      & :is(thead tr:first-child,tbody tr)>:last-child {width:96px;font-size:16.5px!important;font-weight:800;background:var(--rp-result-cell)!important;color:var(--rp-ink)!important}
+      & thead tr:first-child>:last-child {background:var(--rp-result)!important;color:var(--rp-result-ink)!important;font-size:15px!important;font-weight:760}
+      & td[data-best] {
+        &>b {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;background:var(--rp-key);color:var(--rp-on);font-weight:820}
+        & svg {fill:currentColor}
+      }
+    }
+
+    /* 교과별 변화 */
+    & .kdrp .kdrp-matrix {
+      border:1px solid var(--rp-edge);
+      &>:is(div,button) {
+        grid-template-columns:1fr .9fr .9fr 1.25fr;gap:0!important;min-height:42px!important;padding:0!important;font-size:15.5px!important;
+        border:0!important;border-radius:0!important;border-bottom:1px solid var(--rp-line)!important;background:var(--rp-paper)!important;color:var(--rp-ink)!important;
+        &>* {display:flex;align-items:center;justify-content:center;gap:3px;align-self:stretch}
+        &>*+* {border-left:1px solid var(--rp-line)}
+        &>b:first-child {font-size:15px;font-weight:760}
+        &>b:nth-child(3) {font-size:16.5px;font-weight:800}
+        &:last-child {border-bottom:0!important}
+      }
+      &>div {background:var(--rp-head)!important;border-bottom-color:var(--rp-edge)!important;font-size:15px!important;font-weight:740!important}
+      &>div>:nth-child(3) {background:var(--rp-result);color:var(--rp-result-ink)}
+      &>button {
+        &:hover:not(:disabled) {background:var(--rp-hover)!important}
+        &[aria-pressed=true] {background:var(--rp-tint)!important;color:var(--rp-ink)!important;box-shadow:none!important;&>b {color:var(--rp-key)}}
+      }
+    }
+    & .kdrp .kdrp-notes {
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;border:1px solid var(--rp-line);background:var(--rp-hover);
+      &>div {padding:11px 14px;font-size:15px;color:var(--rp-ink);font-variant-numeric:tabular-nums}
+      &>div+div {border-left:1px solid var(--rp-line)}
+      & span {font-size:14px;color:var(--rp-muted)}
+      & b {font-size:16px;font-weight:800;color:var(--rp-key);margin-right:6px}
+      &>div:last-child b {color:var(--rp-down)}
+    }
+
+    /* 추이 그래프 */
+    & .kdrp .kdrp-plot {
+      height:clamp(170px,17cqi,230px);
+      & .kdrp-gridline span {font-size:13px}
+      & svg {stroke:var(--rp-key)}
+      & .kdrp-observation {
+        &>span:not(.kdrp-gap) {border-color:var(--rp-key);& b {font-size:15px;bottom:11px}}
+        &>strong {font-size:14px}
+        & small {font-size:13px}
+        &[data-latest=true]>span:not(.kdrp-gap) {background:var(--rp-key);& b {font-size:17px}}
+        &[data-latest=true]>:is(strong,span) {color:var(--rp-key);& b {color:var(--rp-key)}}
+      }
+    }
+
+    /* 과목 × 학기 */
+    & .kdrp .kdrp-heatmap {
+      & .kdrp-table small {font-size:13px;color:var(--rp-muted);font-weight:560;margin-top:2px}
+      & .kdrp-table th:first-child {width:132px}
+      & .kdrp-table td>div>div {display:grid;grid-template-columns:minmax(0,9.5em) 36px;justify-content:center;gap:12px;font-size:15px}
+      & b[data-level] {min-width:36px;padding:4px 6px;border-radius:6px;font-size:15px;font-weight:800;background:var(--g3);color:var(--g3i)}
+      & b[data-level="0"] {background:none;color:var(--rp-ink);border:1px solid var(--rp-line)}
+      & b[data-level="1"] {background:var(--g1);color:var(--g1i)}
+      & b[data-level="2"] {background:var(--g2);color:var(--g2i)}
+      & b[data-level="4"] {background:var(--g4);color:var(--g4i)}
+      & b[data-level="5"] {background:var(--g5);color:var(--g5i)}
+      & .kdrp-dist {font-size:14px;gap:8px 16px;& strong {font-size:15px;color:var(--rp-ink)}& b {margin-right:3px;font-size:14px}}
+    }
+
+    /* 앞뒤 이동 */
+    & .kdn-step-next button {display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;font-size:15px}
+
+    @media (max-width:760px) {
+      & .rp-pages {
+        &>button {flex-direction:column;gap:3px;min-height:56px;padding:6px 2px}
+        & b {font-size:14px!important;line-height:1.25;text-align:center}
+      }
+      & .rp-views {
+        overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;
+        &>button {flex:none;padding-inline:13px;min-height:44px}
+      }
+      & .rp-seg {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+      & .kdrp .kdrp-comparison .kdrp-table th:first-child {width:112px}
+      & .kdrp .kdrp-notes {grid-template-columns:minmax(0,1fr);gap:0;&>div+div {border-left:0;border-top:1px solid var(--rp-line)!important}}
+      & .kdrp .kdrp-switch>button {font-size:14px!important;padding-inline:5px!important}
+      & .kdrp .kdrp-matrix>:is(div,button) {font-size:14.5px!important}
+    }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html:root[data-kd-ui] body .kdn-app .ln-report :is(.rp-pages,.rp-views)>button {transition:none}
+}
+
+/* 성적·진학의 짧은 고르기 칸. 고른 칸을 여백 없이 끝까지 채우고 칸 사이는 선 하나로 나눈다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec="grades"] :is(.kdn-grade-pick,.v7-seg,.cg-seg,.mk-seg,.mk-rounds,.kdrp-switch:not(.kdrp-rounds),.kdm-viewtoggle):not(#_#_) {
+    --choice-fill:var(--choice-key);--choice-cell:#fff;
+    &:is([data-kd-ui="dark"] *) {--choice-cell:#20262c}
+    align-items:stretch!important;overflow:clip;background:var(--choice-cell)!important;
+    border:1px solid var(--choice-line)!important;border-radius:8px!important;box-shadow:none!important;padding:0!important;gap:0!important;
+    & > :not(button) {align-self:center}
+    & > span:first-child {padding-inline:12px 8px}
+    & > button {
+      min-height:34px;height:auto!important;margin:0!important;border:0!important;border-radius:0!important;
+      background:transparent!important;color:var(--choice-ink)!important;font-variant-numeric:tabular-nums;font-weight:640!important;
+      box-shadow:1px 0 var(--choice-line),0 1px var(--choice-line)!important;
+      &:is([aria-selected=true],[aria-pressed=true],.is-on,.is-active,.on) {
+        background:var(--choice-fill)!important;color:var(--choice-on)!important;box-shadow:none!important;font-weight:760!important;
+        & :is(svg,b,small,em) {color:inherit!important}
+      }
+      &:enabled:not([aria-selected=true],[aria-pressed=true],.is-on,.is-active,.on):hover {background:var(--choice-hover)!important;color:var(--kdn-ink)!important}
+      &:focus-visible {outline:2px solid currentColor!important;outline-offset:-4px!important}
+    }
+  }
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec="grades"] .mk-rounds:not(#_#_) {width:fit-content!important;max-width:100%;&>button {flex:0 1 auto}}
+}
