@@ -248,13 +248,13 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
     & .ho-item[data-timing="지남"] .ho-state.is-todo { color:var(--ho-late); }
     & .ho-title h2 { font-size:23px; font-weight:750; }
     & .ho-progress progress { width:94px; height:8px; }
-    & .ho-notes > div { border-left:4px solid transparent; }
+    & .ho-notes > div { border:1px solid transparent; border-radius:8px; }
     & .ho-notes b { font-size:15px; font-weight:660; }
     & .ho-notes .k-summary b { color:var(--blue); }
     & .ho-notes .k-changes b { color:var(--accent); }
     & .ho-notes .k-must {
       background:color-mix(in srgb,#ffb02f 17%,var(--paper));
-      border-left-color:color-mix(in srgb,var(--attention) 56%,#ffb02f);
+      border-color:color-mix(in srgb,var(--attention) 34%,var(--paper));
     }
     & .ho-notes .k-must p { color:var(--ink); font-weight:630; }
     & .kho-tl:not(.is-edit) .mo { background:var(--ho-action); color:var(--accent); }
@@ -271,7 +271,7 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
         grid-template-columns:minmax(0,1fr); align-content:start; gap:6px; padding:9px 13px;
       }
       & .kho-body[data-wide] .kho-task:not([data-editing]) .ho-notes > div:not(.k-must) {
-        border-left-width:0; background:var(--soft); border-radius:6px;
+        background:var(--soft);
       }
     }
     @media (max-width:1240px) {

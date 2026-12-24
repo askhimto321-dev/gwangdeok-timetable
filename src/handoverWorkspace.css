@@ -109,7 +109,8 @@ html:root body .kdn-app .kho.ho-work {
   & .kho-parts { margin-bottom:12px; }
   & .ho-notes { border-block:1px solid var(--line); padding:6px 0; }
   & .ho-notes > div { display:grid; grid-template-columns:106px minmax(0,1fr); align-items:baseline; gap:10px; padding:7px 10px; }
-  & .ho-notes b { display:flex; gap:6px; align-items:center; font-size:14px; color:var(--quiet); }
+  & .ho-notes b svg { flex:none; align-self:center; }
+  & .ho-notes b { display:flex; gap:6px; align-items:baseline; font-size:14px; color:var(--quiet); }
   & .ho-notes p { font-size:15px; line-height:1.55; white-space:pre-wrap; margin:0; }
   & .ho-notes .k-must { background:color-mix(in srgb,var(--attention) 8%,var(--paper)); border-radius:6px; }
   & .ho-notes .k-must b { color:var(--attention); }
