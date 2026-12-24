@@ -1,12 +1,20 @@
 // 성적 리포트의 평균·추이는 Grades가 계산한 displayGroups, 과목별 성취 지도는 원등급을 사용한다.
 import React from "react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Minus } from "lucide-react";
 import { useIsMobile } from "./useMobile.js";
 import { schoolGradeTrend } from "./schoolGradeTrend.js";
 import { getSubjectGrade, normalizeCategory } from "./gradeEngine.js";
 
 const CATEGORIES = ["국어", "영어", "수학", "사회", "과학"];
 const fmt = value => value == null || !Number.isFinite(Number(value)) ? "–" : Number(value).toFixed(2);
-const changeText = delta => delta == null ? "–" : Math.abs(delta) < .005 ? "유지" : `${fmt(Math.abs(delta))} ${delta > 0 ? "상승" : "하락"}`;
+
+function Change({ delta }) {
+  if (delta == null) return <span className="rp-delta">–</span>;
+  if (Math.abs(delta) < .005) return <span className="rp-delta"><Minus size={15} aria-hidden="true" />유지</span>;
+  const up = delta > 0;
+  return <span className="rp-delta" data-dir={up ? "up" : "down"}>
+    {up ? <ArrowUp size={15} aria-hidden="true" /> : <ArrowDown size={15} aria-hidden="true" />}{fmt(Math.abs(delta))} {up ? "상승" : "하락"}</span>;
+}
 
 function seriesFor(groups, name, field, keys, allKeys) {
   return keys.map(key => groups?.[name]?.[field]?.[allKeys.indexOf(key)] ?? null);
@@ -26,22 +34,22 @@ export function ReportTrend({ title, values, labels, scale, gradeLabel, emptyTex
   for (let i = latest; i > 0 && values[i - 1] != null && values[i] < values[i - 1]; i--) streak++;
   return <section className="kdrp-trend">
     <div className="kdrp-heading">
-      <h4>{title}</h4>
+      <h4 title="위쪽이 우수">{title}</h4>
       {choices && <select aria-label="그래프 과목 선택" value={selected} onChange={event => onSelect(event.target.value)}>
         {choices.map(choice => <option key={choice}>{choice}</option>)}
       </select>}
-      <span>{gradeLabel} · 위쪽이 우수</span>
+      <span>{gradeLabel}</span>
     </div>
     {!segments.length ? <p className="kdrp-empty">{emptyText}</p> : <>
       <div className="kdrp-latest">
         <span>{labels[latest]}</span><strong>{fmt(values[latest])}</strong>
-        {change != null && <span>직전 기록 대비 <b>{changeText(change)}</b></span>}
+        {change != null && <span>직전 기록 대비 <Change delta={change} /></span>}
         {!choices && streak >= 2 && <b>{streak}학기 연속 상승</b>}
       </div>
       {size < labels.length && <div className="kdrp-rounds kdrp-switch">
-        <button type="button" data-kdn-bare disabled={!start} onClick={() => setOffset(offset + size - 1)}>‹ 이전</button>
+        <button type="button" data-kdn-bare disabled={!start} onClick={() => setOffset(offset + size - 1)}><ChevronLeft size={15} aria-hidden="true" />이전</button>
         <span aria-live="polite">{start + 1}–{end} / {labels.length}회</span>
-        <button type="button" data-kdn-bare disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - size + 1))}>다음 ›</button>
+        <button type="button" data-kdn-bare disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - size + 1))}>다음<ChevronRight size={15} aria-hidden="true" /></button>
       </div>}
       <div className="kdrp-scroll">
         <div role="img" className="kdrp-plot" style={{ minWidth: size * (labels[0]?.includes("월") ? 70 : 38) }}
@@ -89,7 +97,7 @@ export function GradeInsights({ groups, groupField, semesterKeys, allKeys, label
           {rows.map(row => <button key={row.name} type="button" data-kdn-bare aria-pressed={selected === row.name}
             disabled={row.avg == null && row.name !== "전과목"} onClick={() => select(row.name)}>
             <b>{row.name}</b><span>{fmt(row.first)}</span><b>{fmt(row.last)}</b>
-            <span data-better={row.delta > .005}>{changeText(row.delta)}</span>
+            <Change delta={row.delta} />
           </button>)}
         </div>
       </section>
@@ -102,10 +110,10 @@ export function GradeInsights({ groups, groupField, semesterKeys, allKeys, label
   </>;
 }
 
-function heatLevel(grade, scale) {
+export function heatLevel(grade, scale) {
   if (grade == null) return 0;
   const g = Math.round(Number(grade));
-  return Math.min(5, Math.max(1, scale === 9 ? Math.ceil(g / 2) : g));
+  return Math.min(5, Math.max(1, scale === 9 ? Math.floor(g / 2) + 1 : g));
 }
 
 const HEAT_ORDER = ["국어", "수학", "영어", "한국사", "사회", "과학", "기술가정/정보", "제2외국어/한문", "기타"];
@@ -137,7 +145,7 @@ export function GradeHeatmap({ subjectLists = [], semesterKeys = [], allKeys = [
     return credits ? all.reduce((sum, item) => sum + item.grade * item.credit, 0) / credits : null;
   };
   return <section className="kdrp-heatmap">
-    <div className="kdrp-heading"><h4>과목별 등급</h4><span>{scale}등급제 원등급 · 등급이 없으면 성취도 표시</span></div>
+    <div className="kdrp-heading"><h4 title="등급이 없으면 성취도 표시">과목별 등급</h4><span>{scale}등급제 원등급</span></div>
     <table className="kdrp-table" aria-label="교과별 학기별 등급">
       <thead><tr>
         <th scope="col">교과</th>
