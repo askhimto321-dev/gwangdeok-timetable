@@ -7,15 +7,16 @@ const compiled = await build({
     contents: `
       import React from "react";
       import { renderToStaticMarkup } from "react-dom/server";
-      import { ClassTermTable, classRankingSheet, makeClassRanking } from "./src/ClassTermTable.jsx";
+      import { classRankingSheet, makeClassRanking } from "./src/classTermRanks.js";
+      import { TotalTable } from "./src/ClassGradeScreens.jsx";
       export { classRankingSheet, makeClassRanking };
-      export const render = ranking => renderToStaticMarkup(React.createElement(ClassTermTable, {
-        ranking, metricLabel:"전교과", onOpen:()=>{},
+      export const render = ranking => renderToStaticMarkup(React.createElement(TotalTable, {
+        ranking, term:"2-2", rankTitle:ranking.group, metric:"overall", onOpen:()=>{},
       }));
     `,
     resolveDir: process.cwd(),
   },
-  bundle: true, platform: "browser", write: false, format: "esm",
+  bundle: true, platform: "browser", write: false, format: "esm", loader: { ".css": "empty" },
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const source = Buffer.from(compiled.outputFiles[0].contents).toString("base64");
@@ -39,9 +40,17 @@ test("한 반에서 학년 순위를 켜면 다른 반 학생은 순위 산정�
   assert.equal(year.columns[2].ranks.get("B"),2);
   const html = render(year);
   assert.doesNotMatch(html,/예시C/);
-  assert.match(html,/2학년 2학기 · 학년 순위/);
+  assert.match(html,/2학년 2학기 학년 순위/);
   assert.match(html,/data-x-parts="\[2,2\]"/);
-  assert.match(html,/data-x-parts="\[&quot;&quot;,&quot;&quot;\]"/);
+  // 순위 칸은 하나이고, 고른 학기의 순위만 크게 보인다.
+  assert.equal((html.match(/kg-rank/g) || []).length,1);
+  assert.match(html,/kg-rank" data-top="2">2위/);
+  // 고른 학기의 순위는 맨 앞 칸에만 있어, 엑셀에도 같은 이름의 칸이 두 번 나가지 않는다.
+  assert.match(html,/data-x-parts="\[&quot;&quot;\]"/);
+  const text = html.replaceAll("&quot;",'"');
+  const names = [...text.matchAll(/<th[^>]*?data-x="([^"]+)"/g)].map(m=>m[1]).concat([...text.matchAll(/data-x-heads="(\[.*?\])"/g)].flatMap(m=>JSON.parse(m[1])));
+  assert.ok(names.includes("2학년 2학기 학년 순위"));
+  assert.equal(new Set(names).size,names.length);
   assert.equal((html.match(/aria-sort="ascending"/g) || []).length,1);
 });
 

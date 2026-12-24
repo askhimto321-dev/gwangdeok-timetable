@@ -23,10 +23,6 @@
 .kd-start-steps li+li::before {content:"";position:absolute;left:15px;top:-10px;height:20px;width:2px;background:var(--t-line)}
 .kd-start-steps i {display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--t);color:#fff;font-style:normal;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums}
 .no-print>h1:has(+.kd-pick) {margin-bottom:12px!important}
-.kd-pick-toggle {min-height:34px;margin-left:auto;padding:0 14px;border:1px solid var(--kdn-control-line,#a4b9c2);border-radius:9px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#10283c);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-.kd-pick-toggle:hover {border-color:#2563eb;color:#1e40af}
-.kd-pick-toggle[aria-expanded="true"] {border-color:#2563eb;background:color-mix(in srgb,#2563eb 11%,var(--kdn-surface,#fff));color:#1e40af}
-:root[data-kd-ui="dark"] .kd-pick-toggle:is(:hover,[aria-expanded="true"]) {color:#c3d5ff}
 /* 이동수업반 명단: 원래 반끼리 묶어 한 화면에 */
 .kd-byclass {display:grid;gap:14px;padding:14px 16px 16px}
 .kd-byclass section {display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start}

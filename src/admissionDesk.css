@@ -2,15 +2,6 @@
 @media screen {
   .kdn-app:not(:has(#kdn-student-search)) .cw-summary .ln-summary-line button.ac-switch[data-kdn-bare] {display:none!important}
   html:root[data-kd-theme="light-new"] body .kdn-app {
-    & .ln-compare[data-panel][data-empty] {
-      grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
-      & .ac-compare-tip {color:#435f68;font-size:15px}
-      &>section:first-child>div:first-child>div>div:last-child {display:none}
-      &>section:first-child>div:nth-child(2) {
-        align-items:center;grid-template-columns:minmax(0,520px) auto;justify-content:start;
-        @media(max-width:800px) {grid-template-columns:minmax(0,1fr)}
-      }
-    }
     & .cw-summary .ln-summary-line button.ac-switch[data-kdn-bare] {
       margin-left:7px;align-self:center;white-space:nowrap;min-height:32px;padding:5px 8px!important
     }

@@ -36,7 +36,6 @@ html[data-kd-ui="dark"] {
       font-family:var(--kd-title-font)!important;font-size:22px!important;font-weight:750!important;letter-spacing:-.03em!important;
     }
     & .kd-start:not(#_) {gap:12px}
-    & .kdn-admin-main .cg-hero h3>.kd-mark:not(#_) {display:none}
     & .kdn-notice-hero:not(#_)>div:first-child {
       align-items:center!important;
       &>span {display:none!important}

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Check, Search, X } from "lucide-react";
-import { chartAxis, chartLimit, latestRise, matchTermRows, termSeries } from "./classTermChart.js";
+import { chartAxis, chartLimit, matchTermRows, termSeries } from "./classTermChart.js";
 
 const xAt = (i, n) => n < 2 ? 50 : 100 * i / (n - 1);
 function SeriesLine({ values, y, miniature = false }) {
@@ -14,21 +14,7 @@ function SeriesLine({ values, y, miniature = false }) {
   </div>;
 }
 
-export function RankChange({ terms, row, onChart }) {
-  const values = termSeries(terms, row, false);
-  const rise = latestRise(values);
-  const label = rise == null ? "–" : rise === 0 ? "유지" : (rise > 0 ? "▲ " : "▼ ") + Math.abs(rise);
-  const note = rise == null ? "직전 비교 자료 없음" : rise === 0 ? "순위 유지" : Math.abs(rise) + "계단 " + (rise > 0 ? "상승" : "하락");
-  const ranks = values.filter(Number.isFinite);
-  const min = Math.min(...ranks), max = Math.max(...ranks);
-  return <button type="button" data-kdn-bare className="cg-rank-rise" data-direction={rise > 0 ? "up" : rise < 0 ? "down" : "same"}
-    title={note + " · 그래프로 보기"} aria-label={row.name+" 순위 그래프 보기, "+note} onClick={() => onChart(row.sid)}>
-    {ranks.length > 0 && <SeriesLine miniature values={values} y={v => max === min ? 50 : 100*(v-min)/(max-min)} />}
-    <span>{label}</span>
-  </button>;
-}
-
-export function TermSearch({ byRoom, value, onChange }) {
+function TermSearch({ byRoom, value, onChange }) {
   const placeholder = byRoom ? "반 검색" : "학번·이름 검색";
   return <label className="cg-term-search"><Search size={16} aria-hidden="true"/>
     <input type="search" aria-label={placeholder} placeholder={placeholder} autoComplete="off"
@@ -83,7 +69,7 @@ export function ClassTermChart({ ranking, terms, selected, onPick, grades, onGra
           {[group,"평균등급"].map((item,i) => <button type="button" key={item} aria-pressed={grades === Boolean(i)}
             className={grades === Boolean(i) ? "is-on" : ""} onClick={() => onGrades(Boolean(i))}>{item}</button>)}
         </div>
-        <span>{terms.length === 1 ? "성적이 있는 학기가 하나입니다." : "위로 갈수록 상위 · 성적이 없는 학기는 선이 끊겨요."}</span>
+        {terms.length > 1 && series.some(line => line.some(value => value == null)) && <span>성적이 없는 학기는 선이 끊겨요</span>}
       </div>
       {hasValues ? <div className="cg-plot" role="img" aria-label={"학기별 "+label+" 추이. 자세한 수치는 그래프 아래 표에서 확인할 수 있습니다."}>
         {axis.ticks.map(v => <div className="cg-tick" key={v} style={{top:axis.y(v)+"%"}}><span>{format(v)}</span></div>)}

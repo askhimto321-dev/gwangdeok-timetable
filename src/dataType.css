@@ -41,8 +41,7 @@
 /* 화면 단위로 글자 크기를 재지정하는 작은 보조 항목. */
 @media screen and (min-width:1001px) {
   html:root[data-kd-ui] body .kdn-app {
-    & :is(.ln-day-label,.ln-day-label small,.ln-dock-check em,.cg-subhint,
-      .susi-beta-detail-search label>span,.susi-beta-view-actions small,.kdn-ch-kpis small,.kdn-ch-tiles small) {
+    & :is(.ln-day-label,.ln-day-label small,.ln-dock-check em,.susi-beta-detail-search label>span,.susi-beta-view-actions small,.kdn-ch-kpis small,.kdn-ch-tiles small) {
       font-size:14px!important;
     }
     & :is(.krw-list .krw-status,.krw-area-meta) .krw-evdot,
@@ -54,17 +53,13 @@
       .kdn-csb-cell small,.kdn-csb-res small,.kdn-csb-pick small,.kdn-cbar-chips small,
       .kdn-csb-seg em,.ln-case-distribution :is(small,aside em),.kd-action-row small,
       .lnz-tabs button>span,.ln-scene-tools>span,.hero .tx .chip) {font-size:13.5px!important}
-    & :is(.ln-day-label,.ln-dock-check em,.cg-subhint) {font-family:var(--kd-data-font)!important}
+    & :is(.ln-day-label,.ln-dock-check em) {font-family:var(--kd-data-font)!important}
   }
 }
 
 /* 넓은 표의 본문과 주요 숫자는 한 단계 키우고, 좁은 화면·보조 표기는 기존 하한을 유지한다. */
 @media screen and (min-width:1200px) {
-  html:root[data-kd-ui] body .kdn-app :is(
-    .kdrp-table,.kd-work-table,.ln-navi-list,.ln-cuts-table,.kdx-table,.kdn-case-table,.co-table,
-    .cg-table,.ls-table,.krw-table,.kpl-grid,.kpl-pairs,.ovt,.kps-grid,.gdt-table,.kcf-t,
-    .ln-students,.kpa-book,.stu-paper,.kpa-ledger,.kvt,.subject-roster-table,.kvc-rows
-  ) {
+  html:root[data-kd-ui] body .kdn-app :is(.kdrp-table,.kd-work-table,.ln-navi-list,.ln-cuts-table,.kdx-table,.kdn-case-table,.co-table,.ls-table,.krw-table,.kpl-grid,.kpl-pairs,.ovt,.kps-grid,.gdt-table,.kcf-t,.ln-students,.kpa-book,.stu-paper,.kpa-ledger,.kvt,.subject-roster-table,.kvc-rows) {
     & tbody td:not(.tot) {font-size:15px}
     & tbody td:is(.n,.num,.nums,.mono) {font-size:15px!important}
   }
@@ -73,13 +68,7 @@
 /* 제목은 SUITE의 넓은 글자꼴로, 수치와 단계 번호는 본문 표와 같은 숫자로 표시한다. */
 @media screen and (min-width:1001px) {
   html:root[data-kd-ui] body .kdn-app {
-    & :is(.teacher-grade-module-tabs button, .tg-subj-cur>b, .so-heading strong, .so-cols:not(button),
-      .tg-detail-metrics dt, .mk-title>b, .mk-card h4, .mk-board h4, .minimum-work-title,
-      .kpa-booktop h3, .kap-current, .krw-dl .tt h2, .krw-dl>.tt>b, .krw-area-meta>b,
-      .kpl-head .t>b, .kpl-list-count>b, .gdx-head .t>b, .kdp-head .t>b, .kho-top h1,
-      .ho-title h2, .kdn-notice-hero h1, .ln-teacher-week h1, .ln-class-head h1, .ln-roster h1,
-      .co-toolbar h3, .susi-beta-hero h2, .ac-heading h2, .cg-hero h3, .v7-between h3,
-      .staff-head strong, .ln-dialog h2, .lnz-head h1, .lnz-calhead h3, .hero>.tx>h3) {
+    & :is(.teacher-grade-module-tabs button,.tg-subj-cur>b,.so-heading strong,.so-cols:not(button),.tg-detail-metrics dt,.mk-title>b,.mk-card h4,.mk-board h4,.minimum-work-title,.kpa-booktop h3,.kap-current,.krw-dl .tt h2,.krw-dl>.tt>b,.krw-area-meta>b,.kpl-head .t>b,.kpl-list-count>b,.gdx-head .t>b,.kdp-head .t>b,.kho-top h1,.ho-title h2,.kdn-notice-hero h1,.ln-teacher-week h1,.ln-class-head h1,.ln-roster h1,.co-toolbar h3,.susi-beta-hero h2,.ac-heading h2,.v7-between h3,.staff-head strong,.ln-dialog h2,.lnz-head h1,.lnz-calhead h3,.hero>.tx>h3) {
       font-family:var(--kd-title-font)!important;
       font-weight:810;
       letter-spacing:-.018em;

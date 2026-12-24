@@ -88,3 +88,31 @@ export function orderTermRows(rows, model, sortKey = "rank") {
     return left === right ? idOrder.compare(a.sid, b.sid) : left - right;
   });
 }
+
+const termName = key => key === "rank" ? "누적" : key.replace("-", "학년 ") + "학기";
+
+export function makeClassRanking({ rows, allRows, metric, byRoom, yearWide, sort }) {
+  // 특정 반의 학년 순위는 학년 전체로 먼저 순위를 정하고 해당 반만 보여 준다.
+  const visible = byRoom ? classAverageRows(allRows, metric) : rows;
+  const model = buildTermRanks(!byRoom && yearWide ? allRows : visible, metric);
+  const key = model.ranks.has(sort) || sort === "sid" ? sort : "rank";
+  const group = byRoom ? "학급 순위" : yearWide ? "학년 순위" : "반 순위";
+  const columns = ["rank", ...model.terms].map(term => ({
+    term, label: termName(term), ranks: term === "rank" ? model.cumulative : model.ranks.get(term),
+    value: row => term === "rank" ? row[metric]?.primary : model.values.get(term).get(row.sid),
+  }));
+  return { group, byRoom, key, columns, ordered: orderTermRows(visible, model, key) };
+}
+
+export function classRankingSheet({ columns, ordered, byRoom, group }) {
+  return {
+    unit: byRoom ? "개 반" : "명",
+    fixed: byRoom ? ["학급", "누적 인원"] : ["학번", "이름"],
+    groups: columns.map(col => col.label),
+    fields: ["평균등급", group],
+    rows: ordered.map(row => [
+      ...(byRoom ? [row.name, row.count] : [row.sid, row.name]),
+      ...columns.flatMap(col => [col.value(row)?.toFixed(2) ?? "–", col.ranks.get(row.sid) ?? "–"]),
+    ]),
+  };
+}

@@ -1,0 +1,246 @@
+/* 내신 성적 다섯 화면(총합, 과목별, 반별 비교, 학생별 비교, 반 성적표)이 함께 쓰는 모양. */
+html:root {
+  --kg-ink:#10283c; --kg-soft-ink:#2b4055; --kg-muted:#536577; --kg-line:#d6dee7; --kg-edge:#c3ced9;
+  --kg-paper:#fff; --kg-soft:#f8fafb; --kg-head:#eaf0f4; --kg-hover:#f3f7fa;
+  --kg-on:#07634f; --kg-on-ink:#fff; --kg-link:#155aab;
+  --kg-basis:#fff8f0; --kg-basis-head:#fdeedd; --kg-basis-mark:#d07a26; --kg-basis-ink:#7a3d05; --kg-top:#b8560b; --kg-top-ink:#fff;
+  --kg-own:#eaf2fd; --kg-own-ink:#1c4a8a; --kg-own-mark:#3568b4;
+  --kg-good:#0b6b57; --kg-good-ink:#fff; --kg-low:#a34a10; --kg-track:#e6ecf1; --kg-good-bar:#2a9c86; --kg-low-bar:#dd8f4d;
+  --kg-up:#0b6b43; --kg-down:#b3372f; --kg-bar:#f0a653;
+  --kg-g1:#0a5a48; --kg-g2:#22a196; --kg-g3:#3568b4; --kg-g4:#8f97e0; --kg-g5:#d9b48a;
+  --kg-n1:#0a5a48; --kg-n2:#22a196; --kg-n3:#8fd3c9; --kg-n4:#3568b4; --kg-n5:#8fb6e8; --kg-n6:#6a5fc0; --kg-n7:#b3b0ee; --kg-n8:#a5763f; --kg-n9:#dcc09a;
+  --kg-s1:#00816b; --kg-s2:#3970c6; --kg-s3:#9251b8; --kg-s4:#a94b10; --kg-s5:#04778c; --kg-s6:#a07200; --kg-s7:#bc286f; --kg-s8:#455b74;
+}
+html[data-kd-ui="dark"] {
+  --kg-ink:#edf2f5; --kg-soft-ink:#d3dde4; --kg-muted:#aebdc8; --kg-line:#3b454e; --kg-edge:#56626d;
+  --kg-paper:#20262c; --kg-soft:#1b2127; --kg-head:#2a333b; --kg-hover:#273038;
+  --kg-on:#7ce1c5; --kg-on-ink:#06241e; --kg-link:#9ecaff;
+  --kg-basis:#2a2723; --kg-basis-head:#40321f; --kg-basis-mark:#e0a05c; --kg-basis-ink:#ffcf9c; --kg-top:#f0a45c; --kg-top-ink:#2b1804;
+  --kg-own:#233448; --kg-own-ink:#bcd7fb; --kg-own-mark:#6ea3e6;
+  --kg-good:#7ce1c5; --kg-good-ink:#06241e; --kg-low:#ffb27a; --kg-track:#39444d; --kg-good-bar:#49b8a0; --kg-low-bar:#dc9157;
+  --kg-up:#7fdcae; --kg-down:#ff9c92; --kg-bar:#dc9a4c;
+  --kg-g1:#7ce1c5; --kg-g2:#2fa596; --kg-g3:#5b93dd; --kg-g4:#a9aef0; --kg-g5:#d9b48a;
+  --kg-n1:#7ce1c5; --kg-n2:#2fa596; --kg-n3:#9cd8cf; --kg-n4:#5b93dd; --kg-n5:#a3c4ec; --kg-n6:#8d83dc; --kg-n7:#bdbaf0; --kg-n8:#c08d50; --kg-n9:#dcc09a;
+  --kg-s1:#4cc3a8; --kg-s2:#7fabf0; --kg-s3:#c391e4; --kg-s4:#e79058; --kg-s5:#55bdd3; --kg-s6:#dcb04a; --kg-s7:#ef86b3; --kg-s8:#a9bacc;
+}
+
+html:root[data-kd-ui] body .kdn-app .kg {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; padding:0; margin:0;
+  color:var(--kg-ink); font-size:15px; font-variant-numeric:tabular-nums;
+
+  & .kg-card {min-width:0; margin:0; border:1px solid var(--kg-edge); border-radius:16px; background:var(--kg-paper); overflow:clip; box-shadow:none}
+  & [data-scale="5"] {&[data-g="1"] {--g:var(--kg-g1)} &[data-g="2"] {--g:var(--kg-g2)} &[data-g="3"] {--g:var(--kg-g3)} &[data-g="4"] {--g:var(--kg-g4)} &[data-g="5"] {--g:var(--kg-g5)}}
+  & [data-scale="9"] {&[data-g="1"] {--g:var(--kg-n1)} &[data-g="2"] {--g:var(--kg-n2)} &[data-g="3"] {--g:var(--kg-n3)} &[data-g="4"] {--g:var(--kg-n4)} &[data-g="5"] {--g:var(--kg-n5)} &[data-g="6"] {--g:var(--kg-n6)} &[data-g="7"] {--g:var(--kg-n7)} &[data-g="8"] {--g:var(--kg-n8)} &[data-g="9"] {--g:var(--kg-n9)}}
+
+  & [data-tone="1"] {--s:var(--kg-s1)} & [data-tone="2"] {--s:var(--kg-s2)} & [data-tone="3"] {--s:var(--kg-s3)} & [data-tone="4"] {--s:var(--kg-s4)} & [data-tone="5"] {--s:var(--kg-s5)} & [data-tone="6"] {--s:var(--kg-s6)} & [data-tone="7"] {--s:var(--kg-s7)} & [data-tone="8"] {--s:var(--kg-s8)}
+  & .kg-card.is-open {overflow:visible; & .kg-filters:last-child,& .kg-chosen:last-child {border-radius:0 0 15px 15px}}
+
+  /* 제목 줄 */
+  & .kg-head {display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:13px 16px;
+    & h3 {display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:0; font-size:22px; line-height:1.3; font-weight:800; letter-spacing:-.02em; color:var(--kg-ink)}
+    & h3 small {font-size:15px; font-weight:600; letter-spacing:0; color:var(--kg-muted)}
+    & .kd-tour-help {height:32px; border-color:var(--kg-edge); background:transparent; color:var(--kg-muted); font-size:13px; font-weight:700}
+    & .kd-tour-help:hover {border-color:var(--kg-on); color:var(--kg-ink)}
+  }
+  & .kg-tools {display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; margin-left:auto}
+  & :is(.kg-btn,.kg-tools .cg-xlsx) {display:inline-flex; align-items:center; gap:6px; height:36px; min-height:36px; padding:0 13px; border:1px solid var(--kg-edge); border-radius:9px; background:var(--kg-paper); color:var(--kg-soft-ink); font:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; box-shadow:none; transition:background-color 120ms,border-color 120ms}
+  & :is(.kg-btn,.kg-tools .cg-xlsx):hover:not(:disabled) {border-color:var(--kg-on); background:var(--kg-hover); color:var(--kg-ink)}
+  & :is(.kg-btn,.kg-tools .cg-xlsx):disabled {opacity:.5; cursor:default}
+  & .kg-find {position:relative; display:block; width:176px; margin:0;
+    & svg {position:absolute; left:11px; top:10px; color:var(--kg-muted); pointer-events:none}
+    & input {width:100%; height:36px; min-height:36px; box-sizing:border-box; padding:0 10px 0 34px; border:1px solid var(--kg-edge); border-radius:9px; background:var(--kg-paper); color:var(--kg-ink); font:inherit; font-size:14px; font-weight:500}
+    & input::placeholder {color:var(--kg-muted); opacity:1}
+    &[data-wide] {width:210px}
+  }
+  & .kg-found {position:absolute; z-index:20; top:40px; left:0; right:0; margin:0; padding:5px; list-style:none; border:1px solid var(--kg-edge); border-radius:11px; background:var(--kg-paper); box-shadow:0 10px 26px rgb(16 40 60/.16);
+    & button {display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:38px; margin:0; padding:0 10px; border:0; border-radius:7px; background:transparent; color:var(--kg-ink); font:inherit; font-size:15px; text-align:left; cursor:pointer}
+    & button:hover {background:var(--kg-own)}
+    & small {font-size:13px; font-weight:500; color:var(--kg-muted)}
+  }
+
+  /* 고르기 줄 */
+  & .kg-filters {display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; padding:11px 16px; border-top:1px solid var(--kg-line); background:var(--kg-soft)}
+  & .kg-pick {display:flex; align-items:center; gap:9px; min-width:0; & em {flex:none; font-style:normal; font-size:14px; font-weight:700; color:var(--kg-muted)}}
+  & .kg-seg {display:inline-flex; width:auto; max-width:100%; padding:0; gap:0; border:1px solid var(--kg-edge); border-radius:9px; background:var(--kg-paper); overflow:clip;
+    & button {height:34px; min-height:34px; margin:0; padding:0 12px; border:0; border-left:1px solid var(--kg-line); border-radius:0; background:transparent; color:var(--kg-soft-ink); font:inherit; font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; box-shadow:none; transition:background-color 120ms}
+    & button:first-child {border-left:0}
+    & button:hover {background:var(--kg-hover)}
+    & button[data-own] {background:var(--kg-own); color:var(--kg-own-ink); font-weight:800}
+    & button[aria-pressed="true"] {background:var(--kg-on); color:var(--kg-on-ink); font-weight:800}
+  }
+  & .kg-chips {display:flex; flex-wrap:wrap; gap:8px; padding:11px 16px 13px; border-top:1px solid var(--kg-line);
+    & button {height:34px; min-height:34px; margin:0; padding:0 13px; border:1px solid var(--kg-edge); border-radius:9px; background:var(--kg-paper); color:var(--kg-soft-ink); font:inherit; font-size:14.5px; font-weight:600; white-space:nowrap; cursor:pointer; transition:background-color 120ms,border-color 120ms}
+    & button:hover {border-color:var(--kg-on); background:var(--kg-hover)}
+    & button[aria-pressed="true"] {border-color:var(--kg-on); background:var(--kg-on); color:var(--kg-on-ink); font-weight:800}
+  }
+  /* 학생별 비교: 고른 학생 */
+  & .kg-chosen {display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:11px 16px; border-top:1px solid var(--kg-line)}
+  & .kg-student {display:inline-flex; align-items:center; gap:8px; height:36px; box-sizing:border-box; padding:0 4px 0 11px; border:1px solid var(--kg-edge); border-radius:9px; background:var(--kg-paper); color:var(--kg-ink); white-space:nowrap;
+    & b {font-size:15px; font-weight:700} & small {font-size:13px; font-weight:500; color:var(--kg-muted)}
+    & button {display:grid; place-items:center; width:28px; height:28px; margin:0; padding:0; border:0; border-radius:7px; background:transparent; color:var(--kg-muted); cursor:pointer}
+    & button:hover {background:var(--kg-head); color:var(--kg-ink)}
+  }
+  & :is(.kg-student,.kg-person)>i {flex:none; width:11px; height:11px; border-radius:50%; background:var(--s)}
+  & .kg-person {display:inline-flex; align-items:center; gap:8px; vertical-align:middle}
+  & .kg-chosen-acts {display:inline-flex; align-items:center; gap:8px; margin-left:auto; white-space:nowrap; & small {margin-right:4px; font-size:14px; font-weight:600; color:var(--kg-muted)}}
+  & .kd-pick {gap:12px; padding:13px 16px 16px; border-color:var(--kg-edge); border-radius:16px; background:var(--kg-paper);
+    & header>b {font-size:16px}
+    & .list {gap:7px}
+    & .list button {min-height:40px}
+  }
+  & .kg-compare {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:14px; align-items:stretch; min-width:0}
+  & .kg-lines {display:block; width:100%; height:auto; max-height:min(58vh,440px);
+    & text {fill:var(--kg-muted); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums}
+    & .grid {stroke:var(--kg-line); stroke-width:1}
+    & path {fill:none; stroke:var(--s); stroke-width:2.6; stroke-linejoin:round; stroke-linecap:round}
+    & .tie {stroke-width:1; opacity:.55}
+    & circle {fill:var(--s); stroke:var(--kg-paper); stroke-width:2}
+    & :is(.who,.val) {fill:var(--kg-ink); font-weight:700}
+  }
+  & :is(button,input,.kg-scroll):focus-visible {outline:2px solid var(--kg-link); outline-offset:2px}
+  & .kg-seg button:focus-visible {outline-offset:-3px}
+  & .kg-seg button[aria-pressed="true"]:focus-visible {outline-color:var(--kg-on-ink)}
+
+  /* 표 */
+  & .kg-scroll {min-width:0}
+  /* 표가 화면보다 넓으면 표 안에서 움직이고, 머리글과 이름은 제자리에 남는다. */
+  & .kg-scroll[data-wide] {overflow:auto; max-height:max(320px,calc(100dvh / var(--nav-zoom,1) - 150px)); overscroll-behavior-x:contain; & .kg-table {min-width:var(--min)} & thead th {position:sticky; top:0; z-index:3}}
+  & .kg-table {width:100%; margin:0; table-layout:fixed; border-collapse:separate; border-spacing:0; border:0; background:var(--kg-paper); font-size:15px;
+    & :is(th,td) {box-sizing:border-box; padding:4px 8px; border:0; border-right:1px solid var(--kg-line); border-bottom:1px solid var(--kg-line); text-align:center; vertical-align:middle; font-variant-numeric:tabular-nums}
+    & tr>:last-child {border-right:0}
+    & thead th {height:44px; background:var(--kg-head)!important; color:var(--kg-soft-ink)!important; font-size:14px; font-weight:700; line-height:1.35; letter-spacing:-.01em; word-break:keep-all; overflow-wrap:anywhere; border-bottom-color:var(--kg-edge)}
+    & thead th small {display:block; margin-top:1px; font-size:13px; font-weight:600; color:var(--kg-muted)}
+    & thead th button {display:grid; align-content:center; justify-items:center; width:100%; min-height:36px; margin:0; padding:2px 4px; border:0; border-radius:7px; background:transparent; color:inherit; font:inherit; line-height:1.35; cursor:pointer}
+    & thead th button:hover {background:color-mix(in srgb,var(--kg-ink) 7%,transparent)}
+    & thead th button span {display:inline-flex; align-items:center; gap:2px}
+    & thead th.is-basis {background:var(--kg-basis-head)!important; color:var(--kg-basis-ink)!important; font-weight:800; box-shadow:inset 0 -3px 0 var(--kg-basis-mark)}
+    & tbody td {height:41px; background:var(--kg-paper); color:var(--kg-ink); font-weight:500}
+    & tbody tr:last-child td {border-bottom:0}
+    & tbody td.is-basis {background:var(--kg-basis); & b {font-size:16px; font-weight:800}}
+    & tbody td b {font-weight:700}
+    & td.is-quiet {color:var(--kg-muted)}
+    & tbody tr:hover td {background:var(--kg-hover)}
+    & tbody tr[data-own] td {background:var(--kg-own)}
+    & tbody tr[data-own]:hover td {background:color-mix(in srgb,var(--kg-own-mark) 17%,var(--kg-paper))}
+    & tbody tr[data-last] td {box-shadow:inset 0 1px 0 var(--kg-own-mark),inset 0 -1px 0 var(--kg-own-mark)}
+    & tr.is-all td {height:44px; background:var(--kg-head); font-weight:700; & b {font-weight:800}}
+    & tr.is-all:hover td {background:var(--kg-head)}
+  }
+  @media (min-width:1000px) {& .kg-scroll:not([data-wide]) .kg-table thead th {position:sticky; top:var(--cg-sticky-top,0px); z-index:3}}
+
+  & .kg-none {color:var(--kg-muted); font-weight:500}
+  & .kg-name {display:inline-block; max-width:100%; white-space:nowrap; margin:0; padding:4px 6px; border:0; border-radius:6px; background:transparent; color:var(--kg-ink); font:inherit; font-size:15px; font-weight:700; cursor:pointer; overflow-wrap:anywhere}
+  & .kg-name:hover {color:var(--kg-link); text-decoration:underline; text-underline-offset:3px}
+  & .kg-mine {display:inline-block; margin-left:4px; padding:2px 7px; border-radius:6px; background:var(--kg-own-mark); color:var(--kg-paper); font-size:13px; font-weight:700; line-height:1.3; white-space:nowrap}
+  /* 순위: 1위는 채운 배지, 2·3위는 테두리 배지, 나머지는 글자만 */
+  & :is(.kg-rank,.kg-grade,.kg-pair,.kg-score,.kg-room,.kg-name,.kg-mine,.kg-trend) {vertical-align:middle}
+  & .kg-rank {display:inline-grid; place-items:center; min-width:46px; height:27px; padding:0 9px; border-radius:99px; font-size:15px; font-weight:700; line-height:1; white-space:nowrap; color:var(--kg-ink)}
+  & .kg-rank[data-top] {font-weight:800; box-shadow:inset 0 0 0 1.5px var(--kg-top)}
+  & .kg-rank[data-top="1"] {background:var(--kg-top); color:var(--kg-top-ink); box-shadow:none}
+  & .kg-pair {display:inline-flex; align-items:baseline; justify-content:center; gap:7px; white-space:nowrap; & b {min-width:36px; font-weight:600} & small {min-width:34px; text-align:left; font-size:13px; font-weight:500; color:var(--kg-muted)}}
+  & td.is-basis .kg-pair b {font-weight:800}
+  & .kg-grade {display:inline-flex; align-items:center; gap:8px; font-size:15px; font-weight:700; white-space:nowrap; color:var(--kg-ink); & i {flex:none; width:5px; height:19px; border-radius:2px; background:var(--g,var(--kg-edge))}}
+  & .kg-score {display:inline-flex; align-items:center; justify-content:center; gap:10px; white-space:nowrap; & b {min-width:32px; text-align:right; font-weight:600} & .kg-grade {gap:6px; font-size:14px; font-weight:600; & i {width:4px; height:16px}}}
+  & .kg-trend {display:inline-grid; grid-template-columns:56px 46px; align-items:center; gap:8px; min-height:32px; margin:0; padding:0 6px; border:0; border-radius:7px; background:transparent; color:var(--kg-muted); font:inherit; font-size:14px; font-weight:700; cursor:pointer;
+    & path {fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round}
+    & circle {fill:currentColor}
+    & span {text-align:left; white-space:nowrap}
+    &[data-tone="up"] {color:var(--kg-up)} &[data-tone="down"] {color:var(--kg-down)}
+    &:hover {background:color-mix(in srgb,currentColor 12%,transparent)}
+  }
+  & .kg-change {font-size:14px; font-weight:700; white-space:nowrap; color:var(--kg-muted); &[data-tone="up"] {color:var(--kg-up)} &[data-tone="down"] {color:var(--kg-down)}}
+  & .kg-foot {display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; min-height:42px; box-sizing:border-box; padding:7px 16px; border-top:1px solid var(--kg-line); background:var(--kg-soft); color:var(--kg-muted); font-size:14px; font-weight:600;
+    & button {min-height:32px; margin:0 0 0 auto; padding:0 11px; border:1px solid var(--kg-edge); border-radius:8px; background:var(--kg-paper); color:var(--kg-soft-ink); font:inherit; font-size:14px; font-weight:700; cursor:pointer}
+    & button:hover {border-color:var(--kg-on)}
+    & label {display:inline-flex; align-items:center; gap:7px; cursor:pointer}
+  }
+  & .kg-empty {margin:0; padding:34px 16px; text-align:center; font-size:15px; font-weight:600; color:var(--kg-muted)}
+
+  /* 반별 비교: 가장 좋은 반은 채운 배지, 가장 낮은 반은 테두리 배지. 막대는 학년 평균에서 얼마나 떨어졌는지. */
+  & .is-rooms .kg-table {
+    & tbody td {height:47px; padding:4px 5px}
+    & tr.is-all td {height:42px}
+    & tbody td.is-basis .kg-room b {font-size:16px; font-weight:800}
+  }
+  & .kg-room {display:inline-grid; justify-items:center; gap:4px; width:82%; max-width:104px;
+    & b {display:inline-grid; place-items:center; min-width:48px; height:25px; box-sizing:border-box; padding:0 7px; border-radius:7px; font-size:15px; font-weight:600; line-height:1; color:var(--kg-ink)}
+    & b[data-mark="best"] {background:var(--kg-good); color:var(--kg-good-ink); font-weight:800}
+    & b[data-mark="worst"] {color:var(--kg-low); font-weight:800; box-shadow:inset 0 0 0 1.5px var(--kg-low)}
+    & i {position:relative; display:block; width:100%; height:4px; border-radius:2px; background:var(--kg-track)}
+    & i::before {content:""; position:absolute; top:0; bottom:0; width:var(--w,0%); border-radius:2px}
+    & i[data-dir="up"]::before {left:50%; background:var(--kg-good-bar)}
+    & i[data-dir="down"]::before {right:50%; background:var(--kg-low-bar)}
+    & i::after {content:""; position:absolute; left:calc(50% - .5px); top:-2px; width:1px; height:8px; background:var(--kg-muted)}
+  }
+  & .kg-keys {display:flex; flex-wrap:wrap; gap:8px 22px; margin:0; padding:0; list-style:none; & li {display:inline-flex; align-items:center; gap:8px; width:auto; max-width:none} & li>.kg-room {width:46px} & b {height:26px; font-size:14px}}
+
+  /* 과목별 순위 오른쪽 */
+  & .kg-split {display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,25.4vw,392px); gap:14px; align-items:start; min-width:0}
+  & .kg-aside {display:grid; gap:14px; min-width:0}
+  & .kg-side {padding:14px 16px 16px; & h4 {margin:0 0 10px; font-size:16px; font-weight:800; color:var(--kg-ink)}}
+  & .kg-bars {margin:0; padding:0; list-style:none; border:1px solid var(--kg-line); border-radius:10px; overflow:clip;
+    & li {display:grid; grid-template-columns:46px minmax(0,1fr) 48px; align-items:center; gap:10px; min-height:35px; padding:0 12px; border-top:1px solid var(--kg-line); font-size:15px}
+    & li:first-child {border-top:0}
+    & li[data-own] {background:var(--kg-own); font-weight:800; & i {background:var(--kg-own-mark)}}
+    & u {display:block; height:12px; border-radius:3px; background:var(--kg-track); overflow:hidden; text-decoration:none}
+    & i {display:block; height:100%; border-radius:3px; background:var(--kg-bar)}
+    & b {text-align:right; font-weight:700}
+    &.is-people li {grid-template-columns:50px 176px minmax(0,1fr) 46px; min-height:clamp(42px,calc(330px / var(--n,5)),60px);
+      & .kg-rank {min-width:44px; padding:0 7px}
+      & span:not(.kg-rank) {display:flex; align-items:baseline; gap:7px; min-width:0; white-space:nowrap}
+      & b {text-align:left; overflow:hidden; text-overflow:ellipsis} & small {font-size:13px; color:var(--kg-muted)}
+      & i {background:var(--s)} & strong {text-align:right; font-size:16px; font-weight:800}
+    }
+  }
+  & .kg-counts {display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); margin:0; border:1px solid var(--kg-line); border-radius:10px; overflow:clip;
+    & div {padding:9px 2px 10px; border-left:1px solid var(--kg-line); box-shadow:inset 0 5px 0 var(--g); text-align:center}
+    & div:first-child {border-left:0}
+    & dt {margin:4px 0 0; font-size:14px; font-weight:600; color:var(--kg-soft-ink)}
+    & dd {margin:1px 0 0; font-size:18px; font-weight:800; color:var(--kg-ink)}
+    & small {margin-left:1px; font-size:13px; font-weight:600; color:var(--kg-muted)}
+  }
+  & .kg-dist {display:flex; gap:2px; height:22px; border-radius:6px; overflow:hidden; & i {display:grid; place-items:center; min-width:4px; background:color-mix(in srgb,var(--g) 38%,var(--kg-paper)); box-shadow:inset 0 -4px 0 var(--g); color:var(--kg-ink); font-style:normal; font-size:13px; font-weight:700; line-height:1}}
+  /* 과목이 많은 표: 옆으로 움직여도 학번과 이름은 제자리에 */
+  & .is-sheet :is(th,td) {padding-inline:4px}
+  & .kg-scroll[data-wide] .kg-table.has-fixed {& td:nth-child(-n+2) {position:sticky; left:0; z-index:2} & th:nth-child(-n+2) {left:0; z-index:4} & :is(th,td):nth-child(2) {left:var(--first,70px); border-right-color:var(--kg-edge)}}
+  & .is-sheet {& .kg-grade {gap:6px; font-size:14.5px; font-weight:600; & i {width:4px; height:17px}}}
+
+  /* 화면 안 탭(관리자 화면) */
+  & .kg-tabs {display:flex; flex-wrap:wrap; gap:8px; & button {height:38px; padding:0 15px; border:1px solid var(--kg-edge); border-radius:10px; background:var(--kg-paper); color:var(--kg-soft-ink); font:inherit; font-size:15px; font-weight:700; cursor:pointer} & button:hover {border-color:var(--kg-on)} & button[aria-current="page"] {border-color:var(--kg-on); background:var(--kg-on); color:var(--kg-on-ink); font-weight:800}}
+
+  @media (max-width:1100px) {
+    & :is(.kg-split,.kg-compare) {grid-template-columns:minmax(0,1fr)}
+    & .kg-aside {grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); align-items:start}
+  }
+  @media (max-width:640px) {
+    & .kg-head,& .kg-filters,& .kg-chips {padding-inline:12px}
+    & .kg-tools {width:100%; margin:0; & .kg-find {flex:1 1 100%; width:auto}}
+    & .kg-seg:has(button:nth-child(5)) {flex-wrap:wrap}
+    & .kg-pick {align-items:flex-start; & em {padding-top:9px}}
+    & .kg-seg button {min-height:40px} & .kg-chips button {min-height:40px}
+  }
+}
+@media (prefers-reduced-motion:reduce) {html:root[data-kd-ui] body .kdn-app .kg button {transition:none}}
+
+/* 성적 첫 화면의 내신 성적 다섯 칸 */
+html:root[data-kd-ui] body .kdn-app .kdn-gs .kdn-gs-ranks {
+  display:grid; grid-template-columns:repeat(var(--n,5),minmax(0,1fr)); min-width:0; border:1px solid var(--kg-edge); border-radius:16px; background:var(--kg-paper); overflow:clip;
+  & button {display:flex; align-items:center; gap:12px; min-height:72px; margin:0; padding:12px 14px; border:0; border-left:1px solid var(--kg-line); border-radius:0; background:transparent; color:var(--kg-ink); font:inherit; font-size:16px; font-weight:800; text-align:left; cursor:pointer; transition:background-color 120ms}
+  & button:first-child {border-left:0}
+  & button:hover {background:var(--kg-hover)}
+  & button:focus-visible {outline:2px solid var(--kg-link); outline-offset:-4px}
+  & i {flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:11px; background:var(--kg-basis-head); color:var(--kg-basis-ink)}
+  & span {flex:1; min-width:0; word-break:keep-all}
+  & .ch {flex:none; color:var(--kg-muted)}
+  @media (max-width:1120px) {& button {gap:9px; padding:10px; font-size:15px} & .ch {display:none}}
+  @media (max-width:919px) {grid-template-columns:repeat(2,minmax(0,1fr)); & button {min-height:60px; border-left:0; border-top:1px solid var(--kg-line)} & button:nth-child(-n+2) {border-top:0} & button:nth-child(even) {border-left:1px solid var(--kg-line)}}
+}
+
+/* 요약 판의 평균 칸도 표의 기준 열과 같은 색으로 읽힌다. */
+.kg .kg-board .cg-sum {& th.av {background:var(--kg-basis-head)!important; color:var(--kg-basis-ink)!important; box-shadow:inset 0 -3px 0 var(--kg-basis-mark)} & td.av {background:var(--kg-basis)!important}}
+.kg .kg-board {
+  & .cg-trend :is(polyline,circle).cls {stroke:var(--kg-basis-mark)} & .cg-trend .v {fill:var(--kg-basis-ink)} & .cg-pn h4 .lg i:not(.all) {border-top-color:var(--kg-basis-mark)}
+  & .cg-sum td.av {color:var(--kg-basis-ink)!important}
+  & :is(.cg-scale .pin.cls b,.cg-dist-x .avp) {background:var(--kg-top)!important; color:var(--kg-top-ink)!important}
+  & .cg-scale .pin.cls::before {background:var(--kg-top)!important} & .cg-dist-x .avp::before {border-bottom-color:var(--kg-top)!important}
+}

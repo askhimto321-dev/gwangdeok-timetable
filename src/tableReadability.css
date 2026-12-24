@@ -1,28 +1,7 @@
 /* 라이트·다크 공통 화면용. 작은 px 글씨만 이 값을 참조합니다(uiMode.js).
    출력 문서와 미리보기가 섞여 있어 업무용 표에만 지정합니다. */
 @media screen and (min-width: 1001px) {
-  :is(
-    .v7-grid, .ho-sheet, .ln-course-table, .ln-choices, .kap-reco, .krw-neis-tbl,
-    .kpe-sources, .kdn-tie-table, .kdg-sumt, .kdg-ladder2, .kdg-ladder, .kvc-compact-ledger,
-    .kd-work-table, .mk-board, .mk-table, .mk-minibar, .mk-kv,
-    .kdrp-table, .ln-compare table, .cg-table, .cg-sum, .co-table, .kdx-table, .dn-navi-list, .kdn-case-table, .ln-navi-list,
-    .ln-cuts-table, .kdn-rc-cuts, .kdn-sim-table, .nv-case-summary, .susi-beta-school-trend-heading, .susi-beta-school-trend-types, .susi-beta-school-trend-metrics,
-    .ls-table, .ls-bands, .kpl-grid, .kpl-pairs, .kps-grid, .kcs-table, .sept, .ovt,
-    .kdn-enroll-table, .tg-tie-table, .teacher-grade-result-table, .kdn-gr-cls-table,
-    .fp-values, .kdn-fc-list, .kdm-t, .gdt-table, .gi-scroll table,
-    .ln-students, .ln-room-grid, .kpa-st, .kpa-table, .kpa-att, .kpa-progress table,
-    .kpa-wk, .kpa-book, .kpa-tt-table, .minimum-final-table, .kap-t,
-    .minimum-metric-grid, .minimum-rule-grid, .minimum-attention-panel,
-    .kdz-week table, .student-timetable-table, .subject-roster-table, .kdn-ttb-grid, .ln-roster-grid,
-    .krw-table, .krw-evf-tbl, .krw-evgrid table, .kcf-t, .kvt, .kvt-cmp,
-    .kvc-fields, .kvc-rows, .vpd-scroll table, .vp-tablewrap table, .vpf-people,
-    .ln-home-classes table, .stu-paper, .kd-bk-list table, .kd-name-audit table,
-    .admission-rule-scroll table, .admission-extra-docs-table, .admission-docs-table, .admission-file-preview,
-    .grade-change-detail, .mock-cut-editor .grade-cutoff-table, .kd-bk .ya-table table,
-    .kd-minimum-table, .sr-grid table, .kv-summary-grid table,
-    .kd-comparison-table, .kpl-enroll-tw, .ln-mrows, .stbl, .ln-academic-month,
-    .kp-distribution, .pc-courses, .kdn-pv-table, .kdn-audit-wrap
-  ) {
+  :is(.v7-grid,.ho-sheet,.ln-course-table,.ln-choices,.kap-reco,.krw-neis-tbl,.kpe-sources,.kdn-tie-table,.kdg-sumt,.kdg-ladder2,.kdg-ladder,.kvc-compact-ledger,.kd-work-table,.mk-board,.mk-table,.mk-minibar,.mk-kv,.kdrp-table,.ln-compare table,.cg-sum,.co-table,.kdx-table,.dn-navi-list,.kdn-case-table,.ln-navi-list,.ln-cuts-table,.kdn-rc-cuts,.kdn-sim-table,.nv-case-summary,.susi-beta-school-trend-heading,.susi-beta-school-trend-types,.susi-beta-school-trend-metrics,.ls-table,.ls-bands,.kpl-grid,.kpl-pairs,.kps-grid,.kcs-table,.sept,.ovt,.kdn-enroll-table,.tg-tie-table,.teacher-grade-result-table,.kdn-gr-cls-table,.fp-values,.kdn-fc-list,.kdm-t,.gdt-table,.gi-scroll table,.ln-students,.ln-room-grid,.kpa-st,.kpa-table,.kpa-att,.kpa-progress table,.kpa-wk,.kpa-book,.kpa-tt-table,.minimum-final-table,.kap-t,.minimum-metric-grid,.minimum-rule-grid,.minimum-attention-panel,.kdz-week table,.student-timetable-table,.subject-roster-table,.kdn-ttb-grid,.ln-roster-grid,.krw-table,.krw-evf-tbl,.krw-evgrid table,.kcf-t,.kvt,.kvt-cmp,.kvc-fields,.kvc-rows,.vpd-scroll table,.vp-tablewrap table,.vpf-people,.ln-home-classes table,.stu-paper,.kd-bk-list table,.kd-name-audit table,.admission-rule-scroll table,.admission-extra-docs-table,.admission-docs-table,.admission-file-preview,.grade-change-detail,.mock-cut-editor .grade-cutoff-table,.kd-bk .ya-table table,.kd-minimum-table,.sr-grid table,.kv-summary-grid table,.kd-comparison-table,.kpl-enroll-tw,.ln-mrows,.stbl,.ln-academic-month,.kp-distribution,.pc-courses,.kdn-pv-table,.kdn-audit-wrap) {
     --kd-cell-size: 14px;
   }
 
@@ -84,12 +63,6 @@
   html[data-kd-ui] body .kps-grid col:nth-child(2) { width: 84px !important; }
 
   /* 좁은 모니터에서도 학기와 석차가 옆 열로 넘어가지 않도록 합니다. */
-  html[data-kd-ui="dark"] .cg {
-    & .cg-table-wrap.is-sticky { overflow-x: auto; --cg-sticky-top: 0px; }
-    & :is(.cg-sjt, .cg-semtable) { table-layout: auto !important; }
-    & .cg-semtable .cg-semhead span { padding-inline: 4px; }
-    & .cg-sjt td.cg-sj-rk { min-width: 77px; white-space: nowrap; }
-  }
 
   /* 두 요약표를 같은 기준선에 두고 그래프가 좁아질 때만 아래로 옮깁니다. */
   html[data-kd-ui] .kdn-mock.mk {
