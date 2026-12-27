@@ -162,3 +162,18 @@ test("추가학습 출석부·총괄표: 참여시간과 합계를 적고, 날�
   assert.deepEqual(cells(attendHtml([p], "book")), ["1,1,0,1,1,1,1,1,1,8", "1,1,1,0,0,0,0,1,,"]);
   assert.match(attendHtml([p], "sum"), /학생1<\/td><td>4<\/td><td>2<\/td><td>2<\/td><td>8<\/td>/);
 });
+
+test("참여시수 총괄표는 PDF와 한글 모두 40명씩 묶고 일부 방법을 못 채우면 나머지 방법만 합산한다", async () => {
+  const targets = people(41).map(s => ({ ...s, hours: [1, 1, 1, 0, 0, 0, 0, 1, null] }));
+  const p = plan(3, targets.reverse());
+  const html = attendHtml([p], "sum");
+  const pages = [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].map(m => m[1]);
+  const { secs } = await sections([p], "sum");
+  assert.deepEqual(pages.map(text => text.match(/<tr>/g).length), [40, 1]);
+  assert.equal(pages.length, secs.length);
+  for (let i = 0; i < pages.length; i++) {
+    const values = [...pages[i].matchAll(/<tr>(.*?)<\/tr>/g)].map(r => [...r[1].matchAll(/<td>(.*?)<\/td>/g)].map(cell => cell[1]));
+    assert.deepEqual(values, readTable(secs[i], 0).grid.slice(1));
+  }
+  assert.match(pages[1], /<td>41<\/td><td>20141<\/td>/);
+});

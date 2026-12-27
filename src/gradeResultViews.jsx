@@ -53,7 +53,7 @@ function StudentDistribution({ allRows, scoreOf, selected, maxScore, sorted, onS
   </>;
 }
 
-export function ResultListDetail({ allRows = [], overview, onName, initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
+export function ResultListDetail({ studentLinks, allRows = [], overview, onName, initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
   // 석차순이면 등급별로 묶고, 학번·반번호순이면 위 도구 줄에서 정한 순서(rows) 그대로 반별로 묶어요.
   const byRank = order === "rank";
   const sorted = React.useMemo(() => byRank ? [...rows].sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)) : rows, [rows, scoreOf, byRank]);
@@ -130,6 +130,7 @@ export function ResultListDetail({ allRows = [], overview, onName, initialSid = 
         {onBack && <button type="button" className="tg-return-sheet" data-kdn-bare onClick={() => onBack(selected.sid)}><ArrowLeft size={15} aria-hidden="true"/>성적표</button>}
         {onEdit && <button type="button" className="tg-detail-edit" data-kdn-bare onClick={() => onEdit(selected)}><PencilLine size={14} aria-hidden="true"/>성적 수정</button>}
       </div>
+      {studentLinks?.(selected)}
       <dl className="tg-detail-metrics" aria-label="학생 성적 요약">
         <div className={combined ? "is-result" : "is-exam"}>
           <dt>{combined ? "환산 점수" : "점수"}</dt>

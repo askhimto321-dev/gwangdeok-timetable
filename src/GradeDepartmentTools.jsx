@@ -780,26 +780,41 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
   const tableRef = useRef(null);
   useEffect(() => { setPageIndex(0); }, [effectiveClass, query, roleFilter, mobile]);
   useEffect(() => { if (compact && tableRef.current) tableRef.current.scrollTop = 0; }, [compact, page, effectiveClass, query, roleFilter]);
-  const selectedRows = contacts.filter(item => selected.includes(item.sid));
+  const permitted = contacts.filter(item => canViewAll || String(item.classNumber) === lockedClass);
+  const selectedRows = permitted.filter(item => selected.includes(item.sid));
+  const filteredIds = new Set(filtered.map(item => item.sid));
+  const hiddenCount = rows => rows.filter(item => !filteredIds.has(item.sid)).length;
+  const confirmScope = (rows, action) => {
+    const count = hiddenCount(rows);
+    return !count || window.confirm(`조회 결과 밖 ${count}명을 포함해 총 ${rows.length}명입니다.\n${action}을 진행할까요?`);
+  };
   const toggle = sid => setSelected(prev => prev.includes(sid) ? prev.filter(value=>value!==sid) : [...prev,sid]);
+  const copyRows = selectedRows.filter(row => filteredIds.has(row.sid));
   const copySelectedGuardians = async () => {
-    const values = selectedRows.map(item=>formatPhone(item.guardianPhone)).filter(Boolean);
+    const values = copyRows.map(item=>formatPhone(item.guardianPhone)).filter(Boolean);
     if (!values.length) return showToast("선택 학생의 보호자 연락처가 없습니다.", "error");
-    await copyText(values.join("\n"));
+    const excluded = selectedRows.length - copyRows.length;
+    if (excluded && !window.confirm(`조회 결과 밖 ${excluded}명을 제외하고 현재 조회한 선택 학생 ${copyRows.length}명의 보호자 번호 ${values.length}개만 복사할까요?`)) return;
+    try { if (!await copyText(values.join("\n"))) throw new Error("copy"); }
+    catch { return showToast("번호를 복사하지 못했습니다. 클립보드 권한을 확인해 주세요.", "error"); }
     showToast(`${values.length}개 보호자 연락처를 복사했습니다.`, "success");
   };
   const setRoleValue = (sid, value) => setLeadershipDraft(current => ({ ...current, [sid]: value }));
-  const dirtyRoleCount = contacts.filter(item => roleValue(item) !== (storedRoleBySid.get(item.sid) || "없음")).length;
+  const dirtyRows = permitted.filter(item => Object.hasOwn(leadershipDraft, item.sid)
+    && roleValue(item) !== (storedRoleBySid.get(item.sid) || "없음"));
+  const dirtyRoleCount = dirtyRows.length;
   const applyRoleToSelected = () => {
-    if (!selected.length) return showToast("학급/학생 자치 역할을 적용할 학생을 먼저 선택해주세요.", "error");
+    if (!selectedRows.length) return showToast("학급/학생 자치 역할을 적용할 학생을 먼저 선택해주세요.", "error");
+    if (!confirmScope(selectedRows, "자치 역할 적용")) return;
     setLeadershipDraft(current => {
       const next = { ...current };
-      selected.forEach(sid => { next[sid] = bulkLeadershipRole; });
+      selectedRows.forEach(item => { next[item.sid] = bulkLeadershipRole; });
       return next;
     });
-    showToast(`${selected.length}명에게 '${bulkLeadershipRole}' 역할을 화면에 적용했습니다.`, "success");
+    showToast(`${selectedRows.length}명에게 '${bulkLeadershipRole}' 역할을 화면에 적용했습니다.`, "success");
   };
   const saveRoleDraft = () => {
+    if (!confirmScope(dirtyRows, "임시 저장")) return;
     try {
       localStorage.setItem(roleDraftKey, JSON.stringify(leadershipDraft));
       showToast(`학급/학생 자치 변경 ${dirtyRoleCount}건을 임시 저장했습니다.`, "success");
@@ -809,16 +824,13 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
   };
   const applyRoleDraft = async () => {
     if (!dirtyRoleCount) return showToast("학교에 반영할 학급/학생 자치 변경사항이 없습니다.", "error");
+    if (!confirmScope(dirtyRows, "학교 자료 저장")) return;
+    const changes = new Map(dirtyRows.map(item => [item.sid, roleValue(item)]));
     const editedAt = new Date().toISOString();
-    const nextContacts = contacts.map(item => {
-      const nextRole = roleValue(item);
-      const changed = nextRole !== (item.leadershipRole || "없음");
-      return normalizeContactItem({
-        ...item,
-        leadershipRole: nextRole,
-        leadershipRoleSource: changed ? "manual" : item.leadershipRoleSource,
-        leadershipRoleEditedAt: changed ? editedAt : item.leadershipRoleEditedAt,
-      });
+    const nextContacts = data.contacts.map(item => {
+      const sid = normalizeSid(item.sid);
+      if (!changes.has(sid)) return item;
+      return { ...item, leadershipRole: changes.get(sid), leadershipRoleSource: "manual", leadershipRoleEditedAt: editedAt };
     });
     const ok = await onUpdateData({ ...data, contacts: nextContacts }, `학급/학생 자치 ${dirtyRoleCount}건을 학교 자료에 반영했습니다.`);
     if (ok) {
@@ -899,7 +911,7 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
   return <div className="gdt-contact-workspace">
     <header className="gdx-head">
       <div className="t"><b><ToolMark tool="contacts"/>학생 비상연락망</b><small>학적·학급자치 정보를 함께 보고, 연락처는 칸을 눌러 바로 복사합니다.</small></div>
-      <div className="stats"><span><small>조회</small><b>{filtered.length}</b>명</span><span><small>선택</small><b>{selected.length}</b>명</span>{dirtyRoleCount > 0 && <span className="warn"><small>자치 변경</small><b>{dirtyRoleCount}</b>건</span>}</div>
+      <div className="stats"><span><small>조회</small><b>{filtered.length}</b>명</span><span><small>선택</small><b>{selectedRows.length}</b>명</span>{dirtyRoleCount > 0 && <span className="warn"><small>자치 변경</small><b>{dirtyRoleCount}</b>건</span>}</div>
       <div className="acts"><button type="button" onClick={startAdd} disabled={Boolean(editingSid)}><UsersRound size={15}/>학생 추가</button><button type="button" onClick={printContacts}><Printer size={15}/>인쇄·PDF</button><a href={IAM_TEACHER_URL} target="_blank" rel="noreferrer"><ExternalLink size={15}/>아이엠티처</a></div>
     </header>
     <section className="gdx-filter">
@@ -911,10 +923,11 @@ function ContactWorkspace({ data, accessRole, homeroomClass, showToast, onUpdate
       {canViewAll && <div className="gdx-pills" role="group" aria-label="학급 선택"><button type="button" aria-pressed={classFilter==="전체"} className={classFilter==="전체"?"is-on":""} onClick={()=>{setClassFilter("전체");setSelected([])}}>전체</button>{classes.map(value=><button key={value} type="button" aria-pressed={classFilter===value} className={classFilter===value?"is-on":""} onClick={()=>{setClassFilter(value);setSelected([])}}>{value}반</button>)}</div>}
       {!canViewAll && lockedClass && <span className="gdx-lock">{lockedClass}반 (담임 학급)</span>}
     </section>
-    <section className={`gdx-bulk${selected.length || dirtyRoleCount ? " is-active" : ""}`} aria-label="선택 학생 작업">
-      <div className="sel"><button type="button" onClick={()=>setSelected(filtered.map(item=>item.sid))}><Check size={14}/>조회한 {filtered.length}명 모두 선택</button>{selected.length > 0 && <button type="button" onClick={()=>setSelected([])}><X size={14}/>선택 해제</button>}<button type="button" onClick={copySelectedGuardians} disabled={!selected.length}><Copy size={14}/>선택 보호자 번호 복사</button></div>
-      <div className="role"><span>자치 역할</span><select value={bulkLeadershipRole} onChange={event=>setBulkLeadershipRole(event.target.value)}>{LEADERSHIP_ROLE_OPTIONS.map(value=><option key={value} value={value}>{leadershipRoleOptionLabel(value)}</option>)}</select><button type="button" onClick={applyRoleToSelected} disabled={!selected.length}><Check size={14}/>선택 {selected.length}명에 적용</button>
+    <section className={`gdx-bulk${selectedRows.length || dirtyRoleCount ? " is-active" : ""}`} aria-label="선택 학생 작업">
+      <div className="sel"><button type="button" onClick={()=>setSelected(filtered.map(item=>item.sid))}><Check size={14}/>조회한 {filtered.length}명 모두 선택</button>{selectedRows.length > 0 && <button type="button" onClick={()=>setSelected([])}><X size={14}/>선택 해제</button>}<button type="button" onClick={copySelectedGuardians} disabled={!copyRows.length}><Copy size={14}/>조회 중 선택 {copyRows.length}명 보호자 번호 복사</button></div>
+      <div className="role"><span>자치 역할</span><select value={bulkLeadershipRole} onChange={event=>setBulkLeadershipRole(event.target.value)}>{LEADERSHIP_ROLE_OPTIONS.map(value=><option key={value} value={value}>{leadershipRoleOptionLabel(value)}</option>)}</select><button type="button" onClick={applyRoleToSelected} disabled={!selectedRows.length}><Check size={14}/>선택 {selectedRows.length}명에 적용</button>
         <button type="button" onClick={saveRoleDraft} disabled={!dirtyRoleCount}><Save size={14}/>임시 저장{dirtyRoleCount ? ` ${dirtyRoleCount}` : ""}</button><button type="button" className="pri" onClick={applyRoleDraft} disabled={!dirtyRoleCount}><Save size={14}/>학교 자료에 저장{dirtyRoleCount ? ` ${dirtyRoleCount}` : ""}</button></div>
+      {hiddenCount(selectedRows) > 0 && <small role="status" className="note">선택 {selectedRows.length}명 중 조회 결과 밖 {hiddenCount(selectedRows)}명</small>}
       {roleFilter !== "전체" && <small className="note">필터: {LEADERSHIP_ROLE_FILTERS.find(([value])=>value===roleFilter)?.[1]}</small>}
     </section>
     {mobile && !(compact && editingSid === "__new__") ? <MobileContactList items={visibleRows}/> : <>
@@ -990,7 +1003,7 @@ function MobileContactList({ items }) {
 function ContactCell({ value, label, showToast }) {
   const formatted = formatPhone(value);
   if (!formatted) return <span className="gdt-muted">미등록</span>;
-  return <div className="gdt-contact-cell"><span>{getUiMode() === "light-new" ? maskPhone(value) : formatted}</span><button type="button" title={`${label} 연락처 복사`} onClick={async()=>{await copyText(formatted);showToast(`${label} 연락처를 복사했습니다.`,"success")}}><Copy size={11}/></button></div>;
+  return <div className="gdt-contact-cell"><span>{maskPhone(value)}</span><button type="button" title={`${label} 연락처 복사`} onClick={async()=>{if (!await copyText(formatted)) return showToast("연락처를 복사하지 못했습니다.", "error");showToast(`${label} 연락처를 복사했습니다.`,"success")}}><Copy size={11}/></button></div>;
 }
 
 function RecordsWorkspace({ data, showToast, canManage, onUpdateData, section = "" }) {

@@ -89,7 +89,7 @@
       & button.cg-report-link:is(:hover,:focus-visible) {background:var(--desk-link); color:var(--desk-on)!important}
       & tbody tr:is(:hover,:focus-within) td {background:var(--desk-tint)!important}
       & tbody tr[data-selected="true"] td {background:var(--desk-active)!important; border-bottom-color:var(--desk-accent)!important}
-      & tbody tr[data-selected="true"] td:first-child {box-shadow:inset 3px 0 var(--desk-accent)}
+      & tbody tr[data-selected="true"] td:first-child {color:var(--desk-accent);font-weight:750}
     }
     & .v7-matrix span[data-score] {
       display:inline-block; min-width:30px; border-radius:6px; line-height:26px;
@@ -244,6 +244,9 @@
       & .cg-rank-mode, & .cg-tools-row .cg-metric {width:100%}
       & .cg-rank-mode button, & .cg-tools-row .cg-metric button {flex:1 0 auto;padding-inline:5px!important}
     }
+    @media(max-width:440px) {
+      & .cg-tools-row .cg-seg.cg-metric {display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
   }
 }
 
@@ -326,7 +329,7 @@
       & tbody tr>td[data-sorted=true] {background:color-mix(in srgb,var(--period-active) 46%,var(--period-paper))}
       & tbody tr:is(:hover,:focus-within)>td {background:var(--period-tint)}
       & tbody tr[data-current=true]>td {background:var(--desk-active,#daf3ec)}
-      & tbody tr[data-current=true]>td:first-child {box-shadow:inset 3px 0 var(--period-mark)}
+      & tbody tr[data-current=true]>td:first-child {color:var(--period-mark);font-weight:750}
       & .cg-pair {
         display:grid;grid-template-columns:1fr 1fr;align-items:center;
         max-width:165px;margin:auto;white-space:nowrap;font-size:15px;font-weight:580;
@@ -349,7 +352,7 @@
       & .cg-rankings {--period-id:60px; --period-name:80px; --period-pair:103px; --period-rise:78px}
       & .cg-rankings .cg-col-title {gap:0}
       & .cg-rankings .cg-col-title small {display:block;width:100%}
-      & .cg-rankings .cg-pair-head {font-size:12px}
+      & .cg-rankings .cg-pair-head {font-size:13px}
       & .cg-rankings td button.cg-rank-rise {flex-direction:column;gap:3px;padding:2px}
       & .cg-rankings td button.cg-rank-rise span {text-align:center;line-height:1.2}
       & .cg-rankings .cg-mini-line {height:11px}
@@ -509,6 +512,258 @@
       & .cg-graph-data tr>*:first-child {padding-left:5px;max-width:130px}
       & .cg-graph-data td>div {gap:4px;white-space:normal;overflow-wrap:anywhere}
       & .cg-graph-data .cg-remove {flex:none}
+    }
+  }
+}
+
+
+/* 리포트에서 돌아와도 선택 학생과 해제 버튼이 한 화면에 남아야 한다. */
+@media screen and (max-width:440px) {
+  html:root[data-kd-ui] .kdn-app[data-kd-sec="grades"] .kdn-work-bar .kdn-current-student {
+    display:grid!important; grid-template-columns:minmax(0,1fr) auto auto;
+    max-width:100%!important; min-width:0!important;
+    gap:2px 9px!important; padding:5px 7px 5px 12px!important; border-radius:10px!important;
+    & > [aria-hidden=true] {display:none!important}
+    & > b {min-width:0; white-space:normal; overflow-wrap:anywhere}
+    & > .kdn-current-meta {grid-area:2/1/3/3; padding-left:0!important; border-left:0!important}
+    & > button {grid-area:1/3/3/4; width:36px!important; height:36px!important}
+  }
+}
+
+/* 반별 성적 A·B. 머리글과 행은 한 스크롤 영역에서 같은 열 너비를 사용한다. */
+@media screen {
+  html:root body #root .cg.cg-desk {
+    & .cg-rank-mode button b {
+      display:inline-grid;place-items:center;min-width:20px;height:20px;font-size:13px;
+      border-radius:5px;color:var(--desk-accent);background:var(--desk-paper);border:1px solid var(--desk-line)
+    }
+    & .cg-period {
+      --period-fall:#af4931;
+      &:is([data-kd-ui=dark] *) {--period-fall:#ffb29e}
+      & .cg-mobile-sem, & .cg-mini-id {display:none}
+      & .cg-rankings {
+        --period-id:70px;--period-name:84px;--period-rise:164px;
+        & td button.cg-rank-rise {gap:8px;padding-inline:3px;font-variant-numeric:tabular-nums}
+        & td button.cg-rank-rise span {min-width:0;white-space:nowrap;text-align:center;flex-shrink:0}
+        & .cg-mini-line {width:42px}
+        & .cg-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+        & td .cg-pair {font-feature-settings:"tnum";font-kerning:none}
+        & .cg-pair>:is(b,span) {justify-self:center;text-align:center}
+        & td:first-child button {font-size:14px;color:var(--period-muted);font-weight:560}
+        & th button {gap:3px}
+      }
+      & .cg-split-detail {
+        display:grid;grid-template-columns:min(416px,41%) minmax(0,1fr);
+        font-variant-numeric:tabular-nums; font-feature-settings:"tnum"; font-kerning:none;
+        font-size:15px;line-height:1.42;text-rendering:geometricPrecision;
+        & :where(button) {cursor:pointer;color:inherit;font:inherit;padding:0;border:0;background:none}
+        & button:disabled {opacity:.48;cursor:default}
+        & button:focus-visible {outline:2px solid var(--period-link);outline-offset:-3px}
+      }
+      & .cg-focus-list {
+        container:student-list / inline-size;position:relative;border-right:1px solid var(--period-line);
+        overflow-y:auto;overflow-x:hidden;min-height:0;max-height:max(454px,var(--term-space,58dvh));
+        scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-top:42px
+      }
+      & .cg-focus-row {
+        box-sizing:border-box; width:100%;display:grid;gap:4px;padding:0 10px;
+        grid-template-columns:54px 68px 108px 55px minmax(0,1fr);
+        align-items:center;text-align:center;border-bottom:1px solid var(--period-line);
+        & > * {min-width:0;text-align:center;letter-spacing:0}
+        & > :nth-child(3) {position:relative}
+        & > :nth-child(3)::before {content:"";position:absolute;left:-2px;top:50%;height:20px;transform:translateY(-50%);border-left:1px solid var(--period-line)}
+      }
+      & .cg-focus-label {
+        position:sticky;top:0;z-index:2;min-height:41px;background:var(--period-soft);
+        white-space:nowrap;color:var(--period-muted);font-size:13px;font-weight:660;
+        & button {height:40px;color:var(--period-mark);font-weight:720}
+        & button i {font-style:normal}
+        & button svg {position:absolute;right:0;top:50%;transform:translateY(-50%)}
+      }
+      & button.cg-student {
+        min-height:48px;color:var(--period-ink);
+        & > :first-child {font-size:13px;color:var(--period-muted);font-weight:550}
+        & > b {font-size:15px;letter-spacing:-.02em;overflow-wrap:anywhere;word-break:keep-all;font-weight:685}
+        & > em {font-style:normal;font-weight:640}
+        & > strong {font-weight:665;font-size:14px}
+        & > :last-child {display:flex;justify-content:center;color:var(--period-muted)}
+        & > [data-direction=up] {color:var(--period-mark)}
+        & > [data-direction=down] {color:var(--period-fall)}
+        & .cg-mini-line {width:min(85%,63px);height:24px}
+        &:is([aria-current=true],:hover) {
+          background:var(--period-active);color:var(--period-mark);box-shadow:inset 4px 0 var(--period-mark)
+        }
+      }
+      @container student-list (max-width:374px) {
+        & .cg-focus-row {
+          grid-template-columns:49px 64px 78px 46px minmax(0,1fr);
+          padding-inline:5px;gap:3px;
+          & > button i {display:none}
+          & > :last-child {font-size:12px}
+        }
+      }
+      @container student-list (max-width:319px) {
+        & .cg-focus-row {
+          grid-template-columns:minmax(48px,1fr) 66px minmax(78px,1.5fr) minmax(46px,1fr);
+          & > :last-child {display:none!important}
+        }
+      }
+      & .cg-focus-card {min-width:0;align-self:start}
+      & .cg-focus-intro {
+        background:linear-gradient(116deg,#113e3d,#075d50 80%,#126151);color:#fff;padding:17px 23px;
+        &:is([data-kd-ui=dark] *) {background:linear-gradient(110deg,#153838,#105449)}
+      }
+      & .cg-focus-identity {
+        display:flex;align-items:center;gap:8px;
+        & h4 {display:flex;align-items:baseline;gap:13px;flex-wrap:wrap;color:inherit;font-size:23px;font-weight:750;margin:0 auto 0 0}
+        & h4 small {color:#d3f5ea;font-size:14px;font-weight:550}
+        & select {display:none}
+        & button {display:grid;place-items:center;border:1px solid #ffffff60;border-radius:8px;width:36px;height:36px;flex:none;color:white}
+        & button:hover:enabled {background:#ffffff20}
+        & :is(select,button):focus-visible {outline-color:white;outline-offset:1px}
+      }
+      & .cg-focus-metrics {
+        display:grid;grid-template-columns:1fr 1.08fr 1.25fr;grid-template-rows:auto auto;
+        margin-top:15px;padding-top:14px;border-top:1px solid #ffffff3b;
+        & > div {display:grid;grid-template-rows:subgrid;grid-row:span 2;min-width:0;padding-inline:17px;border-left:1px solid #ffffff3b}
+        & > div:first-child {padding-left:0;border:none}
+        & > div:last-child {padding-right:0}
+        & span {color:#d6f6ee;font-size:14px;font-weight:590;align-self:end;word-break:keep-all}
+        & strong {font-size:clamp(19px,2vw,27px);color:inherit;letter-spacing:-.025em;margin-top:4px;font-weight:740;line-height:1.28}
+        & strong small {font-size:14px;color:#d6f6ee;font-weight:550;white-space:nowrap}
+        & strong[data-direction] {font-size:clamp(17px,1.65vw,23px)}
+        & > div:nth-child(2) strong,& [data-direction=up] {color:#a8f8d8}
+        & [data-direction=down] {color:#ffd1c1}
+      }
+      & .cg-focus-body {padding:14px 23px 17px;min-width:0}
+      & .cg-focus-body .cg-plot-head strong {font-size:16px;font-weight:710}
+      & .cg-focus-body .cg-plot-head button {padding:6px 11px;font-size:14px;font-weight:650}
+      & .cg-focus-body .cg-plot {
+        margin:33px 20px 38px 51px;height:clamp(114px,100dvh - 702px,225px);
+        & .cg-curve {color:var(--period-mark)}
+        & i b {font-style:normal;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:13px;line-height:1.3;background:var(--period-paper);padding:0 2px;white-space:nowrap}
+      }
+      & .cg-focus-values {
+        display:flex;align-items:stretch;border-radius:9px;background:var(--period-soft);padding-block:9px;
+        & div {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:2px 10px;flex:1 0 0;text-align:center;font-weight:670;line-height:1.4}
+        & div+div {border-left:1px solid var(--period-line)}
+        & div[data-active=true] {background:var(--period-active)}
+        & small {width:100%;font-size:13px;color:var(--period-muted)}
+        & span {color:var(--period-mark);font-size:14px;white-space:nowrap}
+      }
+      & .cg-focus-actions {
+        display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:13px;
+        & button {display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:680;padding:8px 13px;min-height:39px;
+          background:var(--period-paper);border:1px solid var(--period-line);border-radius:8px;white-space:nowrap}
+        & button+button {background:var(--period-mark);color:var(--period-paper)}
+        & button:hover {border-color:var(--period-mark)}
+        & button+button:focus-visible {outline-color:var(--period-paper)}
+      }
+      & .cg-more-pick {min-width:0;border-right:1px solid var(--period-line);background:var(--period-stripe)}
+      & .cg-more-pick summary {display:none}
+      & .cg-picker {border:0}
+      & .cg-graph:has(.cg-quick-pick) {
+        display:block;
+        & .cg-more-pick {border-right:0;background:var(--period-paper)}
+        & summary {display:list-item;color:var(--period-mark);font-weight:630;font-size:13px;padding:7px 16px;cursor:pointer}
+      }
+      & .cg-quick-pick {
+        display:flex;flex-wrap:wrap;align-items:center;padding:12px 16px 0;gap:10px 16px;
+        & label {display:flex;align-items:center;gap:8px;min-width:0}
+        & label i {height:10px;width:10px;background:var(--curve);border-radius:50%}
+        & select {min-width:156px;flex:1 1 auto;color:var(--period-ink);min-height:38px;font:inherit;
+          border-radius:8px;border:1px solid var(--period-line);padding-inline:8px;background:var(--period-paper)}
+        & button {color:var(--period-link);font-weight:640}
+      }
+      & .cg-graph-data tr>*:first-child {width:153px}
+      & .cg-graph-data tr>:last-child {background:var(--period-soft)}
+      & .cg-graph-data td button:not(.cg-remove) {white-space:nowrap}
+      & .cg-graph-data td small {font-size:12px}
+      & .cg-graph-data .cg-remove {flex:none}
+      @container term-card (max-width:1020px){
+        & .cg-rankings {--period-id:65px;--period-name:78px;--period-rise:149px}
+        & .cg-focus-intro,& .cg-focus-body {padding-inline:16px}
+        & .cg-focus-identity h4 {font-size:20px}
+        & .cg-focus-metrics > div {padding-inline:9px}
+        & .cg-focus-metrics strong {font-size:18px}
+        & .cg-focus-metrics strong[data-direction] {font-size:16px}
+        & .cg-focus-metrics strong small {font-size:12px}
+        & .cg-focus-metrics span {font-size:13px}
+      }
+      @container term-card (max-width:850px){
+        & .cg-rankings {--period-rise:112px}
+        & .cg-rankings td button.cg-rank-rise {flex-direction:column;gap:3px;font-size:12px}
+        & .cg-focus-values div {flex-direction:column}
+        & .cg-graph-data tr>*:first-child {width:105px}
+      }
+      @container term-card (max-width:710px) {
+        & .cg-split-detail {display:block}
+        & .cg-focus-list, & .cg-focus-identity h4 {display:none}
+        & .cg-focus-identity select {display:block;padding:6px 9px;min-height:44px;font:inherit;min-width:0;max-width:65%;
+          border:1px solid #ffffff88;border-radius:7px;background:#ffffff0e;color:#fff;font-weight:660;margin-right:auto}
+        & .cg-focus-identity button {width:42px;height:42px}
+        & .cg-focus-intro,& .cg-focus-body {padding:13px}
+        & .cg-focus-metrics strong {font-size:17px}
+        & .cg-focus-metrics strong[data-direction] {font-size:15px;word-break:keep-all}
+        & .cg-focus-metrics span {font-size:12px}
+        & .cg-focus-metrics > div {padding-inline:6px}
+        & .cg-focus-body .cg-plot {margin-inline:39px 15px;height:138px}
+        & .cg-focus-actions button {flex:1;min-height:44px;padding-inline:5px}
+        & .cg-focus-actions {gap:6px}
+        & .cg-quick-pick {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-inline:10px}
+        & .cg-quick-pick select {min-height:44px;font-size:15px}
+        & .cg-quick-pick button {display:none}
+        & .cg-graph-data tr>*:first-child {width:94px}
+        & .cg-graph-data :is(th,td) {font-size:13px}
+        & .cg-more-pick summary {min-height:28px}
+        & .cg-pick-list button {min-height:42px}
+      }
+      @container term-card (max-width:620px) {
+        & .cg-period-bar label.cg-mobile-sem {display:flex;font-size:13px}
+        & .cg-period-bar .cg-term-sort {font-size:13px}
+        & .cg-period-bar :is(.cg-mobile-sem,.cg-term-sort) {gap:3px}
+        & .cg-period-bar .cg-mobile-sem select {padding-inline:3px}
+        & .cg-period-bar strong small {display:inline-block;white-space:nowrap}
+        & .cg-period-bar .cg-term-sort select {padding-inline:4px}
+        & .cg-period-bar {column-gap:9px}
+        & .cg-period-bar :is(select,.cg-seg>button) {min-height:38px}
+        & .cg-period-bar label {max-width:100%}
+        & .cg-rankings[data-compact=true] {
+          min-width:0;width:100%;--period-name:75px;--period-id:0px;
+          & tr>:first-child,& tr>[data-shown=false],& tr>:last-child:is([data-x-parts="[]"],.cg-delta-head) {display:none}
+          & tr>:nth-child(2) {left:0}
+          & .cg-mini-id {display:block;font-size:12px;font-weight:530;color:var(--period-muted)}
+          & .cg-col-title button {font-size:13px;letter-spacing:-.04em}
+          & .cg-pair {font-size:14px}
+          & .cg-pair-head {font-size:12px}
+          & tr>:is(th,td) {padding-inline:1px}
+          & td .cg-pair b {font-size:13px;min-width:0;white-space:nowrap}
+        }
+      }
+      @container term-card (max-width:365px) {
+        & .cg-focus-intro,& .cg-focus-body {padding-inline:9px}
+        & .cg-focus-metrics strong {font-size:15px}
+        & .cg-focus-metrics strong[data-direction] {font-size:14px}
+        & .cg-focus-metrics strong small {font-size:11px}
+        & .cg-focus-metrics > div {padding-inline:4px}
+        & .cg-focus-metrics [data-direction] {font-size:13px;letter-spacing:-.045em}
+        & .cg-focus-identity {display:grid;grid-template-columns:minmax(0,1fr) 38px 38px;gap:4px}
+        & .cg-focus-identity button {width:38px}
+        & .cg-focus-identity select {width:100%;max-width:none;box-sizing:border-box;padding-inline:5px}
+        & .cg-focus-values[data-terms="6"], & .cg-focus-values[data-terms="5"] {display:grid;grid-template-columns:repeat(3,1fr);row-gap:9px}
+        & .cg-focus-values span {font-size:13px}
+        & .cg-focus-body .cg-plot-head strong {font-size:14px}
+        & .cg-focus-body .cg-plot-head button {font-size:13px;padding-inline:7px}
+        & .cg-focus-body .cg-plot {margin-inline:40px 16px}
+        & .cg-rankings[data-compact=true] {--period-name:69px}
+        & .cg-rankings td:nth-child(2) button {font-size:14px}
+        & .cg-rankings .cg-pair-head {letter-spacing:-.055em}
+        & .cg-period-bar strong small {display:block;margin-left:0}
+      }
+    }
+    @media(max-width:760px){
+      & .cg-rank-mode:has(>button:nth-child(4)) {display:grid!important;grid-template-columns:1fr 1fr}
+      & .cg-rank-mode button {min-height:40px}
     }
   }
 }

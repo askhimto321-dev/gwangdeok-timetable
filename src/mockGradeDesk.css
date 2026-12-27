@@ -84,7 +84,7 @@
   html:root .kdn-mock.mk .mk-scroll table.mk-students { min-width: 740px; }
   .kdn-mock.mk .mk-students[data-student-mode] th:nth-child(1) { width: 56px; }
   .kdn-mock.mk .mk-students[data-student-mode] th:nth-child(2) { width: 78px; }
-  .kdn-mock.mk .mk-students[data-student-mode] th:nth-child(3) { width: 110px; }
+  .kdn-mock.mk .mk-students[data-student-mode] th:nth-child(3) { width: 96px; }
   .kdn-mock.mk .mk-students[data-student-mode] th:nth-child(4) { width: 80px; }
   html:root .kdn-mock.mk .mk-scroll .mk-table td.name {
     white-space: normal;
@@ -248,5 +248,43 @@
     --mk-top-ink:#281310;
     --mk-next-ink:color-mix(in srgb,var(--n2) 76%,white);
     --mk-band:color-mix(in srgb,var(--desk-paper) 94%,white);
+  }
+}
+
+/* 좁은 화면에서는 아홉 구간을 줄로 나눠 100.0%도 겹치지 않게 한다. */
+.kdn-mock.mk .mk-mobile-grade-rows {
+  display:grid; gap:5px; font-size:14px; font-variant-numeric:tabular-nums;
+  & > div {display:grid; grid-template-columns:2.6em minmax(0,1fr) 4.8em; align-items:center; text-align:center}
+  & .axis {color:var(--kdn-muted); font-size:13px; padding-bottom:4px; border-bottom:1px solid var(--kdn-line)}
+  & .axis span:last-child, & b {text-align:right}
+  & .track {height:9px; background:var(--kdn-surface-2); border-radius:4px}
+  & .track i {display:block; height:100%; background:var(--kdn-ink-soft); border-radius:inherit}
+  & :is(.g1,.g2) .track i {background:var(--kdn-accent)}
+}
+
+html:root .kdn-mock.mk .mk-scroll table.mk-students[data-student-mode] :is(td,th):nth-child(3) {
+  text-align: center !important;
+  white-space: nowrap;
+}
+html:root .kdn-mock.mk .mk-scroll :is(.mk-students,.mk-gradetable,.mk-classes) {
+  font-variant-numeric: tabular-nums;
+}
+html:root .kdn-mock.mk .mk-picks.mk-summary-search {
+  display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;color:var(--kdn-muted);font-weight:550;font-size:14px;
+}
+html:root .kdn-mock.mk .mk-picks.mk-summary-search b {color:var(--kdn-ink);font-weight:730}
+html:root .kdn-mock.mk .mk-picks.mk-summary-search .mk-search {min-width:0;max-width:100%}
+@media screen and (max-width:650px) {
+  html:root .kdn-mock.mk .mk-picks.mk-summary-search {display:flex!important;flex-wrap:wrap!important}
+  html:root .kdn-mock.mk .mk-picks.mk-summary-search .mk-search {flex:1 0 140px}
+  html:root .kdn-mock.mk .mk-picks.mk-summary-search .mk-search input {min-width:0;width:100%}
+}
+@media screen and (max-width:680px) {
+  html:root body #root .kdn-app .kdn-mock.mk .mk-board {
+    grid-template-columns:minmax(0,1fr)!important;
+    & .mk-bp {padding:10px 9px!important;gap:6px!important}
+    & .mk-bp + .mk-bp {border-left:none!important;border-top:1px solid var(--kdn-line)!important}
+    & .mk-bt :is(th,td) {padding-inline:1px!important;white-space:nowrap!important;line-height:1.35!important;font-variant-numeric:tabular-nums}
+    & .mk-bt td {letter-spacing:-.02em}
   }
 }

@@ -111,6 +111,16 @@ function bookSection(xml, plan, { teacher, from, students }) {
   return relayout(splice(out, infoAt, rebuild(info, cells, cells[0].map(c => size(c, "width")))));
 }
 
+// 인쇄와 한글 파일은 과목별 같은 학생 순서, 쪽 구분, 학교 양식의 합계 수식을 따른다.
+export function summaryPages(targets = []) {
+  return chunk(targets.slice().sort(bySid), SUM_ROWS).map((students, i) => ({ students, from: i * SUM_ROWS }));
+}
+export function summaryHours(plan, student) {
+  const by = methodHours(plan, student?.hours);
+  const hours = [by.emo, by.task, by.online];
+  return { hours, sum: hours.reduce((n, h) => n + (h || 0), 0) };
+}
+
 function sumSection(xml, plan, students, from) {
   const out = heading(xml, plan), [at] = tablesOf(out), tbl = out.slice(...at), source = parse(tbl);
   // 양식의 빈 줄(시수 0 · 합계 수식)을 모든 줄에 쓰고, 날짜를 다 정한 운영방법의 참여시수를 적는다.
@@ -124,8 +134,7 @@ function sumSection(xml, plan, students, from) {
   const height = Math.max(line, Math.min(SUM_ROW_MAX, Math.floor(line * SUM_ROWS / count)));
   const row = blank.map(cell => setHeight(cell, height));
   const rows = [head, ...Array.from({ length: count }, (_, k) => {
-    const s = students[k], by = methodHours(plan, s?.hours), hours = [by.emo, by.task, by.online];
-    const sum = hours.reduce((n, h) => n + (h || 0), 0);
+    const s = students[k], { hours, sum } = summaryHours(plan, s);
     const fill = (cell, col) => {
       if (col === 2) return nameCell(cell, s?.name);
       if (col < 2) return setCellText(cell, [from + k + 1, s?.sid][col] ?? "");
@@ -145,7 +154,7 @@ export async function buildAddAttendHwpx(templateBuf, plans, part = "book") {
   const xml = dec.decode(files.find(f => f.name === `Contents/section${part === "sum" ? 1 : 0}.xml`).bytes);
   let field = 0;
   const secs = plans.flatMap(plan => part === "sum"
-    ? chunk((plan.targets || []).slice().sort(bySid), SUM_ROWS).map((students, i) => sumSection(xml, plan, students, i * SUM_ROWS))
+    ? summaryPages(plan.targets).map(({ students, from }) => sumSection(xml, plan, students, from))
     : attendancePages(plan.targets).map(page => bookSection(xml, plan, page)))
     // 합계 수식마다 번호가 달라야 한글이 줄마다 따로 계산한다.
     .map(sec => sec.replace(/(<hp:fieldBegin id=")\d+("[^>]*? fieldid=")\d+("[\s\S]*?<hp:fieldEnd beginIDRef=")\d+(" fieldid=")\d+"/g,

@@ -65,8 +65,9 @@ function ExampleButton({type, open, toggle, controls, children}) {
   </button>;
 }
 
-function Overview({project, readOnly, update, report=false, guided=false, hidden=false}) {
+function Overview({project, readOnly, update, report=false, guided=false, single=false, hidden=false}) {
   const [expanded, setExpanded] = useState(guided);
+  const [editing,setEditing]=useState("purpose");
   const open = expanded && !readOnly;
   const id = useId();
   const guide = guides[project.type];
@@ -79,12 +80,18 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
       {!readOnly && <ExampleButton type={project.type} open={open} controls={id}
         toggle={()=>setExpanded(!open)}>{open ? "예시 접기" : "작성 예시"}</ExampleButton>}
     </div>
-    <div className="vpw-layout" data-examples={open}>
+    {single && <div className="vpf-parts" role="group" aria-label="작성할 항목">
+      {fields.map(([key,label])=><button type="button" data-kdn-bare key={key}
+        data-vp-part={key} aria-pressed={key===editing} onClick={()=>setEditing(key)}>
+        {label}{!!project[key]?.trim() && <span aria-label="입력함"> ✓</span>}
+      </button>)}
+    </div>}
+    <div className="vpw-layout" data-single={single || undefined} data-examples={open}>
       <div className="vpf-description">
         {fields.map(([key,label])=>{
           const input = id+"-"+key;
           const reflectionHelp = serviceReport && key==="reflection" && !readOnly;
-          return <div key={key} className="vpw-field">
+          return <div key={key} className="vpw-field" hidden={single && key!==editing}>
             <div className="vpw-label"><FieldTag name={key} htmlFor={input}>{label}</FieldTag>
               {!readOnly && <Length value={project[key]} limit={report ? null : SHORT}/>}</div>
             <div className="vpw-entry">
@@ -99,7 +106,7 @@ function Overview({project, readOnly, update, report=false, guided=false, hidden
       </div>
       <aside hidden={!open} className="vpw-example" id={id}>
         <div className="vpw-example-head"><b><Lightbulb size={16} aria-hidden="true"/>작성 예시</b><strong>{guide.title}</strong></div>
-        {fields.map(([key,label])=><section key={key}><FieldTag name={key}>{label}</FieldTag>
+        {fields.map(([key,label])=><section key={key} hidden={single && key!==editing}><FieldTag name={key}>{label}</FieldTag>
           <p id={id+"-"+key+"-example"}>{guide[key][1]}</p></section>)}
         {!guided && <section><FieldTag name="sessions">회차별 활동</FieldTag><p>{report ? guide.actual : guide.plan}</p></section>}
       </aside>

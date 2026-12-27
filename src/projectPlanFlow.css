@@ -260,3 +260,36 @@
 }
 
 .vp .vpf .vp-flow-days small[data-blank] { color:var(--vp-warn); }
+
+/* 전체 양식과 항목별 작성 모두 같은 초안과 학교 양식을 공유한다. */
+.vp .vp-editor .vp-fieldset .vpf[data-plan-flow] {
+  & .vpf-mode-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0 12px;border-bottom:1px solid var(--flow-edge)}
+  & .vpf-mode-row span {font-size:14px;font-weight:640;color:var(--vp-muted)}
+  & .vpf-mode-row [role=group] {display:inline-flex;gap:3px;border:1px solid var(--flow-edge);border-radius:9px;padding:3px;max-width:100%}
+  & .vpf-mode-row button {min-height:36px;line-height:1.4;font-size:14px;font-weight:660;background:transparent!important;color:var(--vp-muted)!important;border:0;padding:6px 13px;border-radius:6px}
+  & .vpf-mode-row button[aria-pressed=true] {background:var(--flow-tint)!important;color:var(--flow-link)!important;box-shadow:inset 0 -2px var(--flow-link)}
+  & .vpf-mode-row button:focus-visible {outline:2px solid var(--flow-link);outline-offset:1px}
+  & .vpw:not([hidden])+[data-vp-sessions]:not([hidden]) {border-top:2px solid var(--flow-edge);padding-top:16px;margin-top:10px}
+  & .vpw,& [data-vp-sessions] {scroll-margin-block-start:175px}
+  @media(max-width:760px) {
+    & .vpf-mode-row button {min-height:44px;padding-inline:8px}
+    & .vpf-mode-row [role=group] {display:grid;grid-template-columns:1fr 1fr;width:100%}
+  }
+}
+.vp .vp-editor .vp-fieldset .vpf[data-plan-flow] .vpw {
+  & .vpf-parts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--flow-edge)}
+  & .vpf-parts button {min-height:44px;line-height:1.5;padding:5px 2px;font-size:14px;font-weight:620;word-break:keep-all;white-space:normal;border:0;color:var(--flow-link)!important;background:none!important}
+  & .vpf-parts button[aria-pressed=true] {box-shadow:inset 0 -3px var(--flow-link);background:var(--flow-tint)!important;font-weight:760}
+  & .vpf-parts button:focus-visible {outline:2px solid var(--flow-link);outline-offset:-3px}
+  & .vpw-layout[data-single] {
+    & [hidden] {display:none!important}
+    & .vpw-field:not([hidden]) {grid-row:1/5!important;border-top:0!important}
+    & .vpw-example section:not([hidden]) {grid-row:2/5!important;border-top:0!important}
+    & .vpw-entry textarea {min-height:122px}
+    @container project-writing (max-width:740px) {
+      & .vpw-field:not([hidden]) {grid-row:1!important;order:1!important}
+      & .vpw-example-head {grid-row:2!important;order:2!important}
+      & .vpw-example section:not([hidden]) {grid-row:3!important;order:3!important;border-radius:0 0 8px 8px!important}
+    }
+  }
+}

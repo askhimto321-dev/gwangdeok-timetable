@@ -315,9 +315,11 @@ export function computeAllGroupAverages(semesterSubjectLists, gradeSystem = 5) {
       perSemester: sourcePerSemester,
       avg: sourceAverage,
       perSemester5,
-      avg5: Number(gradeSystem) === 5 ? average(perSemester5) : null,
+      avg5: Number(gradeSystem) === 5 ? sourceAverage : null,
       perSemester9,
-      avg9: average(perSemester9),
+      // NAVI·상담 요약과 같이 표시된 누적 5등급을 한 번 환산한다. 학기별 환산값의 재평균은 0.01 차이를 만든다.
+      avg9: Number(gradeSystem) === 5 && sourceAverage != null
+        ? Math.round(grade5to9(sourceAverage) * 100) / 100 : sourceAverage,
     };
   });
   return result;

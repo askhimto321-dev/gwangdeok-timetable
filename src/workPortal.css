@@ -1,0 +1,92 @@
+/* The teacher portal uses the existing theme and never changes printed forms. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app[data-kd-sec] main.ln-school-home.live-hub {
+    & .lh-top, & .lh-top button, & .lh-more, & .lh-resume button, & .lh-meter, & .lh-meter button {display:flex;align-items:center;gap:8px}
+    & .lh-top {grid-column:1/-1;justify-content:space-between;min-width:0}
+    & :is(.lh-top button,.lh-now,.lh-more,.lh-meter button) {border:0;background:transparent;cursor:pointer}
+    & .lh-top h2, & .lh-resume h2 {font-size:18px;line-height:1.4;font-weight:750;margin:0;color:var(--kdrs-ink)}
+    & .lh-top h2 {font-size:22px}
+    & .lh-top button {font-weight:690;border-radius:9px;background:var(--kdrs-brand);color:var(--kdrs-on);min-height:38px;padding:0 14px}
+    & .lh-now {color:white;text-decoration:underline;text-underline-offset:4px;font-weight:650;min-height:32px}
+    & .lh-lessons,& .lh-resume>div {display:grid;min-width:0;gap:6px;grid-template-columns:repeat(7,minmax(0,1fr))}
+    & .lh-lessons button,& .lh-resume button {
+      border:1px solid var(--kdrs-rule);border-radius:10px;min-width:0;padding:12px 4px;color:var(--kdrs-ink);background:var(--kdrs-white);
+      white-space:normal;overflow-wrap:anywhere;line-height:1.4
+    }
+    & .lh-lessons button {display:flex;align-items:center;flex-direction:column;justify-content:space-between;gap:6px}
+    & .lh-lessons button b {font-size:15px;font-weight:710;word-break:keep-all;letter-spacing:-.035em}
+    & .lh-lessons button :is(span,time),& .lh-resume small {font-weight:565;color:var(--kdrs-sub);font-size:13px;font-variant-numeric:tabular-nums}
+    & :is(.lh-lessons,.lh-resume) button:hover {background:var(--kdrs-soft);border-color:var(--kdrs-fg)}
+    & .lh-lessons button[aria-pressed=true] {border-color:var(--kdrs-fg);background:var(--kdrs-mid);box-shadow:inset 0 3px var(--kdrs-fg);color:var(--kdrs-fg)}
+    & .lh-more {margin:5px 0 0 auto;min-height:36px;font-size:14px;color:var(--kdrs-fg);font-weight:650}
+    & .lh-more[aria-expanded=true] svg {transform:rotate(90deg)}
+    & .lh-resume {min-width:0;display:block;margin:16px 0}
+    & .lh-resume>div {margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+    & .lh-resume button {text-align:left;gap:9px;padding:16px 11px}
+    & .lh-resume svg {color:var(--kdrs-fg);flex:none}
+    & .lh-resume span {display:grid;flex:1;gap:4px;word-break:keep-all}
+    & .lh-resume b {font-weight:715;font-size:15px}
+    & .lh-meter {flex-wrap:wrap;padding:8px 0;gap:12px}
+    & .lh-meter span {display:grid;place-items:center;background:conic-gradient(var(--kdrs-fg) var(--lh-ratio),var(--kdrs-rule) 0);width:56px;height:56px;border-radius:50%}
+    & .lh-meter b {display:grid;place-items:center;background:var(--kdrs-white);color:var(--kdrs-ink);width:46px;height:46px;border-radius:50%;font-weight:750;font-size:13px}
+    & .lh-meter button {min-height:38px;color:var(--kdrs-ink);font-weight:635;font-size:14px}
+    & .lh-meter i {display:block;padding:3px;width:34px;border-radius:20px;background:var(--kdrs-sub)}
+    & .lh-meter i::after {content:"";background:var(--kdrs-white);width:14px;height:14px;display:block;border-radius:50%}
+    & .lh-meter button[aria-checked=true] i {background:var(--kdrs-fg)}
+    & .lh-meter button[aria-checked=true] i::after {margin-left:auto}
+    & .ln-home-classes {container-type:inline-size}
+    @container (max-width:580px) { & .lh-lessons {grid-template-columns:repeat(4,minmax(0,1fr))} }
+    @container (max-width:300px) { & .lh-lessons {grid-template-columns:repeat(3,minmax(0,1fr))} }
+    @media(max-width:940px) {
+      & .lh-top {order:-7}
+      & .ln-home-classes {order:-4}
+      & .ln-home-secondary[data-priority] .ln-bulletin {order:-5}
+      & .ln-home-dock {order:-3}
+      & .ln-home-hero {overflow-wrap:anywhere}
+      & .lh-top button, & .lh-meter button, & .lh-more, & .lh-now {min-height:44px}
+      & .lh-resume {margin:0}
+      & .lh-resume button {padding:10px 13px}
+      & .lh-lessons button {padding:9px 3px;gap:3px}
+    }
+  }
+  .kho-card .ho-tools .kh-switch select {font-size:15px;line-height:1.35;font-weight:680;min-height:38px;padding-inline:11px 27px;border-radius:7px;color:var(--hw-key,currentColor);background-color:var(--hw-soft,Canvas);max-width:100%}
+}
+@media screen {
+  .kd-group-filter {display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;color:var(--kdrs-ink,CanvasText);background:var(--kdrs-soft,Canvas)}
+  .kd-group-filter :is(input,button) {min-width:0;max-width:100%;border:1px solid var(--kdrs-rule,currentColor);padding:8px 10px;font:inherit;background:var(--kdrs-white,Canvas);color:inherit;border-radius:7px;min-height:40px}
+  .kd-group-filter strong {font-size:14px;overflow-wrap:anywhere}
+  .kd-group-filter button {color:var(--kdrs-fg,CanvasText);font-weight:660}
+}
+/* Mobile contact actions must remain reachable at large font sizes. */
+@media screen and (max-width:760px) {
+  html:root body .kdn-app .grade-department-tools:has(.gdt-contact-workspace) {
+    grid-template-columns:minmax(0,1fr);
+    min-width:0;
+    & .gdt-contact-workspace {display:grid;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+    & .gdt-contact-workspace :is(.gdx-head,.gdx-filter,.gdx-search,.gdx-select,.acts,.t,.gdx-lock) {min-width:0;max-width:100%}
+    & .gdt-contact-workspace .gdx-head {padding:12px}
+    & .gdt-contact-workspace .gdx-head .acts {display:flex;flex-wrap:wrap;gap:6px}
+    & .gdt-contact-workspace .gdx-head .acts>* {flex:1 1 76px;min-height:44px;max-width:100%;white-space:normal;word-break:keep-all;padding:5px 6px}
+    & .gdt-contact-workspace .gdx-filter {padding:10px;gap:8px}
+    & .gdt-contact-workspace .gdx-search {flex:1 1 100%}
+    & .gdm-contacts li {flex-wrap:wrap;padding:10px;gap:7px}
+    & .gdm-contacts .who {min-width:105px;overflow-wrap:anywhere}
+    & .gdm-contacts .who small {white-space:normal;overflow-wrap:anywhere}
+    & .gdm-contacts a:first-of-type {margin-left:auto}
+    & .gdm-contacts a.st {min-height:44px}
+  }
+}
+@media screen and (max-width:900px) {
+  html:root[data-kd-ui="dark"] body .staff-notice-dock.no-print {
+    width:min(300px,calc(100% - 20px))!important;
+    max-height:calc(80dvh - 90px);
+    bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;
+    pointer-events:none;
+    display:flex;
+    align-items:flex-start;
+    flex-direction:column;
+    & > * {pointer-events:auto}
+    & > div {min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+    & > button {min-height:40px;flex:none}
+  }
+}

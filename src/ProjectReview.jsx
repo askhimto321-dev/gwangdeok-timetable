@@ -103,8 +103,16 @@ export function focusTask(root,selector){
   }else focusField(root,selector);
 }
 
-function focusField(root,selector){
+function focusField(root,selector,reveal=true){
   const match=root?.querySelector(selector);
+  // 항목별 계획서도 점검에서 선택한 칸과 해당 예시를 함께 연다.
+  const part=reveal && match?.dataset.vpField;
+  const tab=part && root.querySelector('[data-vp-part="'+part+'"][aria-pressed="false"]');
+  if(tab && !tab.matches(":disabled")) {
+    tab.click();
+    requestAnimationFrame(()=>focusField(root,selector,false));
+    return;
+  }
   const target=match?.disabled?match.closest("label"):match;
   if(!target)return;
   const fields=Array.from(target.querySelectorAll('input:not([type=checkbox],[type=hidden],[hidden],:disabled),textarea:enabled,select:enabled'));
