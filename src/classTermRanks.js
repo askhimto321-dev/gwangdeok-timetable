@@ -80,11 +80,14 @@ export function classAverageRows(rows, metric = "overall") {
 const idOrder = new Intl.Collator("ko", { numeric: true });
 
 // 정렬은 표시 순서만 바꾸며 전체 집단에서 이미 매긴 순위는 유지한다.
-export function orderTermRows(rows, model, sortKey = "rank") {
+export function orderTermRows(rows, model, sortKey = "rank", descending = false) {
   const ranks = sortKey === "sid" ? null : model.ranks.get(sortKey) ?? model.cumulative;
   return rows.slice().sort((a, b) => {
     const left = ranks?.get(a.sid) ?? Infinity;
     const right = ranks?.get(b.sid) ?? Infinity;
-    return left === right ? idOrder.compare(a.sid, b.sid) : left - right;
+    if (left === right) return idOrder.compare(a.sid, b.sid) * (!ranks && descending ? -1 : 1);
+    // 역순에서도 미등록 학생은 마지막에 둔다.
+    if (left === Infinity || right === Infinity) return left - right;
+    return descending ? right - left : left - right;
   });
 }

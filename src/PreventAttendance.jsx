@@ -14,6 +14,8 @@ import MinimumPrint from "./MinimumPrint.jsx";
 import { isNewUi } from "./uiMode.js";
 import "./graphiteMinimum.css";
 import "./preventControls.css";
+import "./preventStatusReview.css";
+import { currentShortage, statusCsv } from "./preventStatusReview.js";
 import "./minimumProgress.css";
 import "./preventLedger.css";
 import "./neisStatus.css";
@@ -833,17 +835,74 @@ function AttendanceOverview({save,year, sem, grade, info, sids, nameOf, subjects
   </>;
 }
 
+function StatusReview({rows,subject,nameOf,year,sem,acadOf,hasAcad,onStudent,dates,date,onDate}) {
+  const download=()=>{
+    const csv=statusCsv(rows,nameOf,attendanceTag,year,sem);
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=`${year}학년도 ${sem}학기 ${subject} ${date||"전체 등록일"} 출결 총괄표.csv`.replace(/[\\/:*?"<>|]/g,"_");
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  return <div className="kps-review">
+    {subject ? <div className="kps-tools">
+      <label>나이스 등록일
+        <select value={date} onChange={e=>onDate(e.target.value)}>
+          <option value="">전체 등록일</option>
+          {dates.map(d=><option key={d}>{d}</option>)}
+        </select>
+      </label>
+      <span>선택 {rows.length}명 · 충족 {rows.filter(r=>r.st.status==="ok").length}명</span>
+      <button type="button" data-kdn-bare className="kpa-btn" disabled={!rows.length} onClick={download}>
+        <Download size={16}/>과목별 총괄표 CSV · {rows.length}명
+      </button>
+    </div> : <b>학생별 판정 근거 · 나이스 {rows[0]?.st.registered||"등록일 미확인"}</b>}
+    <p>출석 판정에는 나이스 출석만 반영합니다. 예상은 앞으로 더 출석할 시수이며, 교수부 프로그램과 예방지도는 별도입니다.</p>
+    <table aria-label={subject ? subject+" 과목별 출결" : "학생별 판정 근거"}>
+      <thead><tr>
+        {subject ? <><th className="kps-sid">학번</th><th className="kps-name">이름</th></> : <th className="kps-sub">과목</th>}
+        <th>출석 / 기준</th><th>현재 부족</th><th>예상 추가</th><th>남은 수업</th><th>결석 가능</th><th>출석 판정</th>
+        <th>교수부</th><th>예방지도</th>{hasAcad && <th>학업성취율</th>}
+      </tr></thead>
+      <tbody>{rows.map(({sid,row,st})=>{
+        const valid=st.status!=="check";
+        const shortage=currentShortage(st);
+        return <tr key={sid+":"+row.subject} className={kc(st)}>
+          {subject ? <><th className="kps-sid">{sid}</th><th className="kps-name">
+            <button type="button" data-kdn-bare onClick={()=>onStudent(sid)} title="학생별 판정 근거 보기">{nameOf(sid)}</button>
+          </th></> : <th className="kps-sub">{row.subject}</th>}
+          <td data-key="출석 / 기준"><strong>{valid?st.att:"–"} / {st.need||"–"}</strong>
+            {!subject && valid && <meter aria-label="출석 기준 대비 현재 출석" min="0" max={st.need} value={Math.min(st.need,st.att)}/>}
+          </td>
+          <td data-key="현재 부족" data-short={shortage>0}>{shortage??"–"}</td>
+          <td data-key="예상 추가">{valid&&st.registered ? "+"+st.projected : "–"}</td>
+          <td data-key="남은 수업">{valid?st.remaining:"–"}{st.planned>0&&<small>예정 결석 {st.planned}</small>}</td>
+          <td data-key="결석 가능">{st.status==="fail"?"–":safeText(st)}</td>
+          <td data-key="출석 판정"><em className={`tag ${kc(st)}`}>{attendanceTag(st)}</em><ForecastBadge st={st}/></td>
+          <td data-key="교수부">{st.prog}</td>
+          <td data-key="예방지도">{st.sess}</td>
+          {hasAcad && <AcadCell compact a={acadOf(sid,row.subject)}/>}
+        </tr>;
+      })}</tbody>
+    </table>
+  </div>;
+}
+
 function StatusStep({ save, grade, linkRate, ui = {}, setUi = () => {}, nav = () => {}, data, ids, sids, label, info, failN, riskN, leftDays, year, sem, nameOf, focus, setFocus, flt, setFlt, subjects, go, by, showToast, acadOf = () => null, hasAcad = false }) {
   const compact = isNewUi();
   const view = compact ? ui.sview || "summary" : ui.sview === "subject" ? "subject" : "student"; const setView = v => { if (v !== view) nav({ ui: { sview: v } }); };
   const [showOk, setShowOk] = useState(false);
-  const subj = ui.ssubj || ""; const setSubj = v => setUi({ ssubj: v });
+  const subj = ui.ssubj || ""; const setSubj = v => setUi({ ssubj: v, statusDate: "" });
   const subjStats = subjects.map(s => { const rows = sids.flatMap(sid => info[sid].list.filter(x => sameSubject(x.row.subject, s)).map(x => ({ sid, ...x }))).sort((a, b) => rankOf(a.st) - rankOf(b.st)); return { s, rows, fail: rows.filter(x => x.st.status === "fail").length, risk: rows.filter(x => x.st.status === "possible" && x.st.safe <= 2).length, check: rows.filter(x => x.st.status === "check").length }; })
     .sort((a, b) => (b.fail - a.fail) || (b.risk - a.risk) || a.s.localeCompare(b.s, "ko"));
   const cur = subjStats.find(x => x.s === subj) || subjStats[0];
   const f = info[focus];
+  const dates = [...new Set(cur?.rows.map(r=>r.st.registered||"미확인")||[])].sort();
+  const date = compact && dates.includes(ui.statusDate) ? ui.statusDate : "";
+  const visibleRows = (cur?.rows||[]).filter(r=>!date || (r.st.registered||"미확인")===date);
   const cards = view === "subject"
-    ? (cur?.rows || []).map(row => ({ sid: row.sid, list: [row] }))
+    ? visibleRows.map(row => ({ sid: row.sid, list: [row] }))
     : ids.map(sid => ({ sid, list: info[sid].list }));
   const okN = list => list.filter(x => x.st.status === "ok").length;
   const allOk = !!f && f.list.length > 0 && okN(f.list) === f.list.length;
@@ -868,7 +927,7 @@ function StatusStep({ save, grade, linkRate, ui = {}, setUi = () => {}, nav = ()
     {compact && ["student","subject"].includes(view) && <MinimumPrint>{()=>{
       // 이전에 저장한 학생별/과목별 화면도 선택한 목록 전체를 출력한다.
       const entries = view === "subject"
-        ? (cur?.rows || []).map(r => [r.sid, [r]])
+        ? visibleRows.map(r => [r.sid, [r]])
         : ids.map(sid => [sid, info[sid].list]);
       const grouped = entries.map(([sid,list]) => [sid, list.map(({row,st}) => ({
         row, st, subject:row.subject, tag:attendanceTag(st),
@@ -887,20 +946,22 @@ function StatusStep({ save, grade, linkRate, ui = {}, setUi = () => {}, nav = ()
         <header><b>{label(focus)}</b>{f.fail > 0 && <em className="tag k-bad">미도달 확정 {f.fail}과목</em>}{f.risk > 0 && <em className="tag k-mid">위험 {f.risk}과목</em>}{f.check > 0 && <em className="tag k-check">확인 필요 {f.check}과목</em>}{!f.fail && !f.risk && !f.check && <em className="tag k-ok">안정</em>}
           <span className="acts"><button type="button" data-kdn-bare className="kpa-btn" onClick={() => go("attend")}><CalendarDays size={15} /> 출결 입력</button><button type="button" data-kdn-bare className="kpa-btn pri" onClick={() => go("book")}><ClipboardCheck size={15} /> 이 학생 예방지도 출석부</button></span></header>
         {f.list[0] && f.list[0].st.status !== "ok" && <p className={`kpa-guide ${kc(f.list[0].st)}`}><b>{f.list[0].row.subject}</b> · {guidanceText(f.list[0].st)}</p>}
-        <div className="kpa-tw"><table className="kpa-st">{head("과목")}
+        {compact ? <StatusReview {...{nameOf,year,sem,acadOf,hasAcad}} rows={f.list.map(r=>({...r,sid:focus}))}/> : <div className="kpa-tw"><table className="kpa-st">{head("과목")}
           <tbody>{f.list.filter(x => showOk || allOk || x.st.status !== "ok").map(({ row, st }) => <tr key={row.subject} className={kc(st)}><th className="c-name">{row.subject}</th><td><em className={`tag ${kc(st)}`}>{shortTag(st)}</em><ForecastBadge st={st} /></td>{hasAcad && <AcadCell a={acadOf(focus, row.subject)} />}<td className="big"><b>{safeText(st)}</b></td><td className="c-need"><b>{st.need}</b></td><td className="c-att"><b>{st.att}</b></td><td>{st.remaining}{st.planned > 0 && <small className="plan">예정 결석 −{st.planned}</small>}</td><td className="muted">{credText(st)}</td></tr>)}
-            {!allOk && okRow(okN(f.list), "과목", hasAcad ? 8 : 7)}</tbody></table></div>
+            {!allOk && okRow(okN(f.list), "과목", hasAcad ? 8 : 7)}</tbody></table></div>}
       </section> : <p className="kpa-none">명단에서 학생을 골라 주세요.</p>}
     </div> : <div className="kpa-split">
       <aside className="kpa-side"><ul className="kpa-list">{subjStats.map(x => <li key={x.s}><button type="button" data-kdn-bare className={cur?.s === x.s ? "on" : ""} aria-pressed={cur?.s === x.s} onClick={() => { setSubj(x.s); setShowOk(false); }}>
         <span className="nm"><b>{x.s}</b><span className="chips">{x.fail > 0 && <em className="k-bad">미도달 {x.fail}</em>}{x.risk > 0 && <em className="k-mid">위험 {x.risk}</em>}{x.check > 0 && <em className="k-check">확인 필요 {x.check}</em>}<em>수강 {x.rows.length}명</em></span></span><Worst st={x.rows[0]?.st} /></button></li>)}</ul></aside>
       {cur && <section className="kpa-detail">
         <header><b>{cur.s}</b><em className="tag">수강 {cur.rows.length}명</em>{cur.fail > 0 && <em className="tag k-bad">미도달 확정 {cur.fail}명</em>}{cur.risk > 0 && <em className="tag k-mid">위험 {cur.risk}명</em>}{cur.check > 0 && <em className="tag k-check">확인 필요 {cur.check}명</em>}{!cur.fail && !cur.risk && !cur.check && <em className="tag k-ok">모두 안정</em>}</header>
-        <div className="kpa-tw"><table className="kpa-st">{head("학생")}
+        {compact ? <StatusReview {...{nameOf,year,sem,acadOf,hasAcad,dates,date}} subject={cur.s} rows={visibleRows}
+          onDate={statusDate=>setUi({statusDate})}
+          onStudent={sid=>nav({focus:sid,ui:{sview:"student"}},{top:true})}/> : <div className="kpa-tw"><table className="kpa-st">{head("학생")}
           <tbody>{cur.rows.filter(x => showOk || x.st.status !== "ok").map(({ sid, st }) => <tr key={sid} className={kc(st)}><th className="c-name">{label(sid)}</th><td><em className={`tag ${kc(st)}`}>{shortTag(st)}</em><ForecastBadge st={st} /></td>{hasAcad && <AcadCell a={acadOf(sid, cur.s)} />}<td className="big"><b>{safeText(st)}</b></td><td className="c-need"><b>{st.need}</b></td><td className="c-att"><b>{st.att}</b></td><td>{st.remaining}{st.planned > 0 && <small className="plan">예정 결석 −{st.planned}</small>}</td><td className="muted">{credText(st)}</td>
             <td><button type="button" data-kdn-bare className="kpa-link" onClick={() => { nav({ focus: sid, ui: { sview: "student" } }, { top: true }); setShowOk(false); }}>학생 보기 <ArrowRight size={13} /></button></td></tr>)}
             {okRow(okN(cur.rows), "학생", hasAcad ? 9 : 8)}
-            {!cur.rows.some(x => x.st.status !== "ok") && !showOk && <tr><td colSpan={hasAcad ? 9 : 8} className="muted">위험한 학생이 없어요.</td></tr>}</tbody></table></div>
+            {!cur.rows.some(x => x.st.status !== "ok") && !showOk && <tr><td colSpan={hasAcad ? 9 : 8} className="muted">위험한 학생이 없어요.</td></tr>}</tbody></table></div>}
       </section>}
     </div>}
   </>;
@@ -910,7 +971,10 @@ function printGuides({ cards, label, year, sem }) {
   const w = printFrame(); if (!w) return;
   const body = cards.map(({ sid, list }) => `<section><h1>${esc(label(sid))} · ${year}학년도 ${sem}학기 과목별 출석 이수 현황</h1><p class="d">나이스 등록일 ${esc(list[0]?.st.registered || "미확인")} · 예상 시수 제외</p>
   <table><thead><tr><th>과목명</th><th>총 수업시수</th><th>필요 출석</th><th>나이스 출석</th><th>남은 수업</th><th>결석 가능</th><th>안내</th></tr></thead><tbody>${list.map(({ row, st }) => `<tr class="${toneOf(st)}"><td>${esc(row.subject)}</td><td>${row.total}${row.credit ? `(${row.credit})` : ""}</td><td>${st.need}</td><td>${st.att}</td><td>${st.remaining}</td><td><b>${st.status === "fail" ? `−${st.short}` : st.status === "ok" ? "충족" : st.safe}</b></td><td class="g">${esc(guidanceText(st))}</td></tr>`).join("")}</tbody></table></section>`).join("");
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>학생별 출석 이수 안내</title><style>@page{size:A4;margin:14mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:12px}section{page-break-after:always}h1{font-size:17px;margin:0 0 4px}.d{margin:0 0 10px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:6px 5px;text-align:center}th{background:#eee}td.g{text-align:left}tr.bad td{background:#fde2e2}tr.mid td{background:#fff3d6}tr.ok td{background:#e6f6ea}</style></head><body>${body}<script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>학생별 출석 이수 안내</title><style>@page{size:A4;margin:14mm}body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;font-size:12px}section{page-break-after:always}h1{font-size:17px;margin:0 0 4px}.d{margin:0 0 10px;color:#555}table{border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+  th,td{box-sizing:border-box;border:1px solid #333;padding:6px 4px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;line-height:1.5}
+  th{background:#eee;width:10%}th:first-child{width:15%}th:nth-child(2),th:nth-child(4){width:12%}th:last-child{width:31%}
+  tr{break-inside:avoid}td.g{text-align:left}tr.bad td{background:#fde2e2}tr.mid td{background:#fff3d6}tr.ok td{background:#e6f6ea}</style></head><body>${body}<script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
 

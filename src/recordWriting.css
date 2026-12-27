@@ -1309,3 +1309,17 @@ html:root[data-kd-ui] body .kdn-app .kdr-page .krw.krw-writing[data-record-tab] 
   & .krw-grid th.nm .krw-done {min-height:30px;margin-top:4px;padding:0 7px;gap:5px;font-size:13px;& .box {width:16px;height:16px}}
 }
 }
+
+@media screen {
+  .krw-completion-guide .krw-batch-complete {
+    border-top:1px solid var(--kdn-control-line,#9fadb4);
+    padding-top:14px;margin-block:12px;
+    & label {display:flex;align-items:center;gap:8px;font-size:15px;min-height:38px;cursor:pointer}
+    & input {width:18px;height:18px;flex-shrink:0;accent-color:var(--kdn-accent,#006956)}
+    & > div {max-height:180px;overflow:auto;padding-inline:4px}
+    & > button {width:100%;border:1px solid var(--kdn-control-line,#9fadb4);border-radius:7px;
+      padding:9px;font-size:15px;font-weight:680;margin-top:8px}
+    & > button:enabled {background:#006956;color:white}
+    & > button:disabled {opacity:.65;cursor:default}
+  }
+}

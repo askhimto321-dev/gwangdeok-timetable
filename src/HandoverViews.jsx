@@ -1,25 +1,30 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CalendarPlus, Check, ChevronRight, ClipboardCheck, List, Paperclip, Pencil, Plus, Search, Table2, TriangleAlert } from "lucide-react";
+import { CalendarPlus, Check, ChevronRight, ClipboardCheck, Paperclip, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, SCHOOL_MONTHS } from "./handover.js";
 import { findSteps, stepPeriods, stepsForPerson, stepTiming } from "./handoverBoard.js";
 import "./handoverViews.css";
 
-const modes = [["A", "목록", List], ["C", "실행표", Table2]];
+// 기존 목록(A)과 실행표(C)의 저장된 보기 값은 유지한다.
+const modes = [["A","월별"], ["D","인계서"], ["B","담당자별"], ["C","실행표"]];
 const prefKey = "kd_handover_view";
 export function loadMode() {
   try {
     const saved = localStorage.getItem(prefKey);
-    if (modes.some(([k]) => k === saved)) return saved;
+    if (saved !== "D" && modes.some(([k]) => k === saved)) return saved;
   } catch { /* 기기 설정을 쓸 수 없어도 업무 열기 */ }
   return "A";
 }
 export function ViewSwitch({ mode, onChoose }) {
-  return <div className="kh-switch" role="group" aria-label="진행 단계 보기 방식">
-    {modes.map(([key, label, Icon]) => <button type="button" key={key} data-kdn-bare data-kh-view={key}
-      aria-pressed={mode === key} onClick={() => {
-        try { localStorage.setItem(prefKey, key); } catch { /* 저장하지 않고 전환 */ }
-        onChoose(key);
-      }}><Icon size={16} aria-hidden="true"/>{label}</button>)}
+  return <div className="kh-switch">
+    <select aria-label="업무 보기 방식" value={mode} onChange={event=>{
+      const key = event.target.value;
+      // 한 장 인계서에서 월을 누르면 직전의 진행 단계 보기로 돌아간다.
+      try { if (key !== "D") localStorage.setItem(prefKey, key); } catch { /* 저장하지 않고 전환 */ }
+      onChoose(key);
+    }}>
+      {!mode && <option value="" disabled>진행 단계 보기</option>}
+      {modes.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+    </select>
   </div>;
 }
 const headline = s => s.title || "(제목 없음)";
@@ -92,13 +97,20 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
   const editing = canEdit && editId ? task.steps.find(s => s.id === editId) : null;
   const rows = editing && !scoped.some(s=>s.id===editId) ? [...scoped,editing] : scoped;
   const active = editing || rows.find(s=>s.id===current) || rows.find(s=>!doneNow(s)) || rows[0];
-  const periods = stepPeriods(rows);
+  const byPerson = mode === "B";
+  const ownerName = s => whoLabel(s.who) || (s.who ? "담당 확인 필요" : solo || "담당 미정");
+  const periods = byPerson ? [...rows.reduce((groups,step)=>{
+    const key=step.who||"";
+    if (!groups.has(key)) groups.set(key,{key,label:ownerName(step),steps:[]});
+    groups.get(key).steps.push(step);
+    return groups;
+  },new Map()).values()].sort((a,b)=>Number(!a.key)-Number(!b.key)||a.label.localeCompare(b.label,"ko",{numeric:true})) : stepPeriods(rows);
   const criteria = task.steps.some(s=>s.result?.trim());
   const resetOpen = () => { setExpanded(null); setOpenAll(false); };
   useEffect(resetOpen, [mode, who, month]);
   useLayoutEffect(() => {
     if (!active) return;
-    if (mode === "A") {
+    if (mode !== "C") {
       const row = root.current.querySelector(".kh-qrow[data-current]");
       if (row) {
         const scroller = row.closest(".kh-scroll");
@@ -115,7 +127,7 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
     {whoLabel(s.who) || (s.who ? "담당 확인 필요" : solo || "담당 미정")}</span>;
   function pick(step) {
     select(step.id); setEditId("");
-    if (mode === "A") {
+    if (mode !== "C") {
       const detail = root.current.querySelector(".kh-aside");
       if (detail) {
         detail.scrollTop = 0;
@@ -176,7 +188,7 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
         <div className="kh-week"><b>{p.label}</b><Progress steps={p.steps}/></div>
         {p.steps.map(s=><div className="kh-qrow" key={s.id} data-current={s.id===active.id||undefined} data-done={doneNow(s)||undefined}>
           {check(s)}<button type="button" data-kdn-bare data-kh-step={s.id} onClick={()=>pick(s)} aria-current={s.id===active.id}>
-            <StepName step={s}/>{person(s)}<FilesCount step={s}/></button></div>)}
+            <StepName step={s}/>{byPerson ? <span className="kh-person">{dateLabel(s)}</span> : person(s)}<FilesCount step={s}/></button></div>)}
       </section>)}</div>
     </div>
     <div className="kh-aside">{detail(active)}</div>
@@ -210,6 +222,6 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
       expanded={openAll} onExpand={()=>{ setEditId("");setOpenAll(!openAll);setExpanded(new Set()); }}/>
     {!active ? <div className="kh-nil">조건에 맞는 단계가 없습니다.
       <button type="button" data-kdn-bare className="kh-act" onClick={()=>{setFilters({query:"",pending:false});onFilter("",-1);}}>전체 단계 보기</button></div>
-      : mode==="A" ? list() : ledger()}
+      : mode!=="C" ? list() : ledger()}
   </div>;
 }

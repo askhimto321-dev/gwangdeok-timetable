@@ -3,7 +3,7 @@ import { ChevronRight, FileSpreadsheet, ListOrdered, Search } from "lucide-react
 import StartPanel from "./StartPanel.jsx";
 import { tieGroupsOf } from "./gradeTieReview.js";
 
-export default function GradeTieReview({ rows, cutoffs, combined, onPriority, onBack }) {
+export default function GradeTieReview({ studentLinks, rows, cutoffs, combined, onPriority, onBack }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
   const [boundaryOnly, setBoundaryOnly] = useState(false);
@@ -51,11 +51,11 @@ export default function GradeTieReview({ rows, cutoffs, combined, onPriority, on
         {selected.boundaries.length > 0 && <p>{selected.boundaries.map(item => item.grade + "등급 누적 " + item.cumulativeTarget + "명").join(" · ")} 경계에 걸쳐 있습니다.</p>}
         <div className="tg-review-scroll">
           <table aria-label="동석차와 앞뒤 석차 비교">
-            <thead><tr>{["석차", "학번", "이름", combined ? "환산점수" : "점수", "동석차", "등급"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+            <thead><tr>{["석차", "학번", "이름", combined ? "환산점수" : "점수", "동석차", "등급"].map(title => <th key={title} scope="col">{title}</th>)}{studentLinks && <th scope="col">학생별 보기</th>}</tr></thead>
             <tbody>{[selected.before, ...selected.members, selected.after].filter(Boolean).map(row =>
               <tr key={row.sid} className={row.rank === selected.first.rank ? "is-member" : "is-neighbor"}>
                 <td>{row.rank}</td><td>{row.sid}</td><td>{row.name || "–"}</td><td>{score(row)}</td>
-                <td>{row.tieCount > 1 ? row.tieCount + "명" : "–"}</td><td>{row.grade || "–"}</td>
+                <td>{row.tieCount > 1 ? row.tieCount + "명" : "–"}</td><td>{row.grade || "–"}</td>{studentLinks && <td>{studentLinks(row) || "–"}</td>}
               </tr>
             )}</tbody>
           </table>

@@ -113,9 +113,13 @@ test("활동 셋 중 하나만 써도 기재 완료로 표시하면 완료로 �
   assert.equal(state(mergeRecordBlanks(undone, doc).merged).done, false);
 });
 
-test("모두 쓴 학생은 저절로 완료이고 글이 없는 학생은 표시가 있어도 완료가 아니다", () => {
+test("모두 입력해도 명시적인 기재 완료 표시가 필요하고 글이 없으면 남은 표시만으로 완료되지 않는다", () => {
   const read = cells => (sid, field) => cells[field] || "";
-  assert.equal(recordCompletion(read({ a:"글", b:"글" }), "1", ["a", "b"]).done, true);
+  assert.equal(recordCompletion(read({ a:"글", b:"글" }), "1", ["a", "b"]).done, false);
+  const saved = { a: "글", b: "글", [DONE_FIELD]: "1" };
+  assert.equal(recordCompletion(read(saved), "1", ["a","b"]).done, true);
+  assert.equal(recordCompletion(read({...saved, [DONE_FIELD]:"0"}), "1", ["a","b"]).done, false);
+  assert.equal(recordCompletion(read(saved), "1", ["a","b"]).all, true);
   assert.equal(recordCompletion(read({ a:" ", [DONE_FIELD]:"1" }), "1", ["a", "b"]).done, false);
   // 활동이 하나도 없으면 완료가 될 수 없다.
   assert.equal(recordCompletion(read({ [DONE_FIELD]:"1" }), "1", []).done, false);

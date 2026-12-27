@@ -1,0 +1,41 @@
+/* 출석·기준과 현재 부족 시수를 나란히 두고, 좁은 창에서는 학생 한 명씩 묶는다. */
+@media screen {
+  .minimum-achievement .kpa .kpa-detail .kps-review {
+    container-type:inline-size;
+    min-width:0;
+    font-variant-numeric:tabular-nums;
+    & .kps-tools, & .kps-tools label {display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    & .kps-tools select {min-height:36px;padding:4px 8px;border:1px solid var(--mf-edge);border-radius:6px;color:inherit;background:var(--mf-page);font:inherit}
+    & p {color:var(--mf-muted);font-size:14px;line-height:1.6;margin:10px 0;word-break:keep-all}
+    & table {width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed;border-collapse:collapse;text-align:center;font:inherit}
+    & :is(th,td) {box-sizing:border-box;padding:9px 3px;text-align:center;font-size:14px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.5;border-bottom:1px solid var(--mf-edge)}
+    & thead th {color:var(--mf-active);background:var(--mf-soft)}
+    & .kps-sid {width:72px}
+    & .kps-name {width:94px}
+    & .kps-sub {width:15%}
+    & .kps-name button {color:var(--mf-active);min-height:32px;max-width:100%;padding:0 3px;background:none;border:none;font:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+    & td small {display:block;white-space:normal}
+    & td .tag {display:inline-block;max-width:100%;white-space:normal;padding:3px 4px;line-height:1.4}
+    & [data-short=true] {color:var(--mf-warn);background:var(--mf-alert);font-weight:700}
+    & [data-key="교수부"] {border-left:1px solid var(--mf-edge)}
+    @container (max-width:850px) {
+      & table,& tbody {display:block!important;min-width:0!important;width:100%!important;max-width:100%!important}
+      & thead {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+      & tbody tr {display:grid!important;width:100%!important;min-width:0!important;box-sizing:border-box;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--mf-edge);border-radius:8px;margin-bottom:10px;overflow:hidden}
+      & tbody .kps-name, & tbody .kps-sid, & tbody .kps-sub {grid-column:span 2;width:auto;background:var(--mf-soft);padding-block:6px;align-content:center}
+      & tbody .kps-sub {grid-column:1/-1}
+      & tbody :is(th,td) {width:auto!important;min-width:0!important;max-width:none!important}
+      & tbody td {border-left:none;align-content:center}
+      & tbody td::before {display:block;content:attr(data-key);font-size:13px;color:var(--mf-muted);margin-bottom:3px}
+      & tbody td:not([data-key]) {grid-column:1/-1}
+      & tbody td:not([data-key])::before {content:"학업성취율"}
+      & .kps-name button {min-height:40px}
+    }
+    @container (max-width:520px) {
+      & tbody tr {grid-template-columns:repeat(2,minmax(0,1fr))}
+      & tbody .kps-name, & tbody .kps-sid {grid-column:span 1}
+      & .kps-tools > * {width:100%;justify-content:center;min-height:44px}
+    }
+  }
+}
+.minimum-achievement .kps-review meter {display:block;width:min(94%,100px);height:12px;margin:4px auto 0}

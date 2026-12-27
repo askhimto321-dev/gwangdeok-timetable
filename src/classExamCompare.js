@@ -1,3 +1,4 @@
+import { writtenResult } from "./teacherScoreEntry.js";
 import { rankAndGrade } from "./gradeQuota.js";
 // 반 비교 '정기시험' 보기: 선생님 ZONE 성적 산출에 저장된(학교 공동본) 지필 시험 점수로
 // 과목 × 반 평균을 만듭니다. 학기 성적이 아직 없어도 1차 정기시험 하나만 저장하면 바로 보입니다.
@@ -22,6 +23,17 @@ const finite = value => {
   return Number.isFinite(number) ? number : null;
 };
 
+// 파일에 없는 수기 등록도 포함한다. 이름만 보정한 경우 점수가 없어 제외된다.
+function examEntries(ws, item) {
+  const ids = new Set([...Object.keys(item?.students || {}), ...Object.keys(ws.studentOverrides || {})]);
+  const scores = {};
+  for (const sid of ids) {
+    const { score, excluded } = writtenResult(item, sid, ws.studentOverrides?.[sid] || {});
+    if (!excluded && score != null) scores[sid] = score;
+  }
+  return scores;
+}
+
 // workspaces: db.teacherGradeWorkspaces, grade: "2", roster: { sid: { class } }
 export function buildClassExamCompare(workspaces = {}, grade = "", roster = {}) {
   const exams = new Map();
@@ -36,10 +48,9 @@ export function buildClassExamCompare(workspaces = {}, grade = "", roster = {}) 
       const exam = exams.get(key);
       const classes = {};
       const all = [];
-      Object.entries(item?.students || {}).forEach(([sid, student]) => {
-        const score = finite(student?.score);
-        if (score == null) return;
-        const no = String(roster?.[sid]?.class || student?.classNumber || "").trim();
+      Object.entries(examEntries(ws, item)).forEach(([sid, score]) => {
+        const no = String(roster?.[sid]?.class || ws.studentOverrides?.[sid]?.classNumber ||
+          item?.students?.[sid]?.classNumber || Number(sid.slice(1, 3)) || "").trim();
         if (!no) return;
         (classes[no] = classes[no] || []).push(score);
         all.push(score);
@@ -63,7 +74,7 @@ export function buildClassExamCompare(workspaces = {}, grade = "", roster = {}) 
     .sort((a, b) => String(b.year).localeCompare(String(a.year)) || String(b.semester).localeCompare(String(a.semester)) || b.title.localeCompare(a.title, "ko"));
 }
 
-// 반 성적 '과목별 보기'용: 시험 × 과목마다 학생별 원점수를 그대로 돌려줍니다.
+// 반 성적 '과목별 보기'용: 시험 × 과목마다 학생별 보정 후 원점수를 돌려줍니다.
 // → [{ id, key, year, semester, title, label, subject, maxScore, pending, scores: { sid: 점수 } }]
 export function examSubjectScores(workspaces = {}, grade = "", year = null) {
   const out = [];
@@ -73,8 +84,7 @@ export function examSubjectScores(workspaces = {}, grade = "", year = null) {
     const subject = String(ws.subject || "").trim();
     if (!subject) return;
     (Array.isArray(ws.written) ? ws.written : []).forEach(item => {
-      const scores = {};
-      Object.entries(item?.students || {}).forEach(([sid, student]) => { const score = finite(student?.score); if (score != null) scores[sid] = score; });
+      const scores = examEntries(ws, item);
       if (!Object.keys(scores).length) return;
       const title = examTitleKey(item?.title);
       const key = `${ws.year || ""}-${ws.semester || ""}-${title}`;

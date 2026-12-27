@@ -1,3 +1,16 @@
+// 성적 산출과 반별 조회가 같은 지필 보정값과 학적 제외 범위를 사용한다.
+// 명시적으로 지운 칸(null)은 결시·미입력으로 남기고 0점은 유효한 점수로 본다.
+export function writtenResult(item, sid, override = {}) {
+  const scores = override.writtenScores;
+  const raw = item?.id != null && Object.prototype.hasOwnProperty.call(scores || {}, item.id)
+    ? scores[item.id] : item?.students?.[sid]?.score;
+  const text = String(raw ?? "").replace(/,/g, "").trim();
+  const score = text && Number.isFinite(Number(text)) ? Number(text) : null;
+  const excluded = ["withdrawn", "transferred"].includes(override.enrollmentStatus)
+    && !(override.excludeScope === "final" && score != null);
+  return { score, excluded };
+}
+
 // 학번이 완성되기 전에는 20112의 네 번째 자리만 읽어 '1번'을 확정하지 않는다.
 export function studentDraft(sid, base = {}, existing = {}, info = {}) {
   const complete = /^\d{5}$/.test(sid);

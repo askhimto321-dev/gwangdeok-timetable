@@ -262,7 +262,7 @@
           padding:8px;background:var(--mf-page);border:1px solid var(--mf-edge);border-radius:12px;
           box-shadow:0 3px 14px #172f4021;
         }
-        & .kap-primary .kap-save {font-size:12px;min-width:0;line-height:1.25;overflow-wrap:anywhere}
+        & .kap-primary .kap-save {font-size:13px;min-width:0;line-height:1.25;overflow-wrap:anywhere}
         & .kap-title .kap-primary button {white-space:nowrap;font-size:14px!important;height:39px;justify-content:center}
         & .kap-title .kap-save-b {flex:1;min-width:0}
         & .kap-title .kap-mobile-name {display:inline-block!important;overflow:hidden;text-overflow:ellipsis}

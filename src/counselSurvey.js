@@ -80,7 +80,7 @@ export function parseCounselSurvey(rows = [], { grade = "" } = {}) {
   for (let r = headerIndex + 1; r < rows.length; r += 1) {
     const row = rows[r] || [];
     if (!row.some(cell => clean(cell))) continue;
-    const sid = (clean(row[column.sid]).match(/\d{5}/) || [""])[0];
+    const sid = (clean(row[column.sid]).match(/^\d{5}$/) || [""])[0];
     if (!sid) { skipped.push(`${r + 1}번째 줄: 학번 5자리가 없어요`); continue; }
     if (grade && sid.charAt(0) !== String(grade)) { otherGrade += 1; continue; }
     const answers = {};
@@ -112,4 +112,45 @@ export function splitChoice(text = "") {
   const parts = value.split(/\s*[\/|,]\s*/).filter(Boolean);
   if (parts.length === 1) return /대학|대$/.test(parts[0]) ? { university: parts[0], department: "" } : { university: "", department: parts[0] };
   return { university: parts[0], department: parts[parts.length - 1] };
+}
+
+// 명단에 없는 학번과 이름 불일치는 보류한다. 일부 문항만 있는 파일로 이전 답을 비우지 않는다.
+export function previewCounselSurvey(responses, roster, before = {}) {
+  const review = { fresh: [], changed: [], same: [], older: [], undated: [], unlinked: [], blank: [], updates: {} };
+  for (const [id, entry] of Object.entries(responses)) {
+    const student = roster?.[id];
+    const studentName = typeof student === "string" ? student : student?.name;
+    const prev = before[id];
+    const names = new Set([studentName, entry.name, prev?.name].filter(Boolean).map(compact));
+    if (!student || names.size > 1) {
+      review.unlinked.push(id);
+      continue;
+    }
+    const values = Object.entries(entry.answers || {});
+    if (!values.length) { review.blank.push(id); continue; }
+    if (prev?.submittedAt && entry.submittedAt && entry.submittedAt < prev.submittedAt) {
+      review.older.push(id);
+      continue;
+    }
+    if (prev && values.every(([key, value]) => prev.answers?.[key] === value)) {
+      review.same.push(id);
+      continue;
+    }
+    if (prev?.submittedAt && !entry.submittedAt) { review.undated.push(id); continue; }
+    review[prev ? "changed" : "fresh"].push(id);
+    review.updates[id] = { ...prev, ...entry, name: entry.name || prev?.name || studentName || "",
+      submittedAt: entry.submittedAt || prev?.submittedAt || "",
+      answers: { ...prev?.answers, ...entry.answers } };
+  }
+  return review;
+}
+
+// 확인 이후 다른 교사가 바꾼 답은 새 미리보기에서 다시 확인한다.
+export function applySurveyPreview(current = {}, baseline = {}, updates = {}) {
+  const incoming = {}, conflicts = [];
+  for (const [sid, entry] of Object.entries(updates)) {
+    if (JSON.stringify(current[sid]) !== JSON.stringify(baseline[sid])) conflicts.push(sid);
+    else incoming[sid] = entry;
+  }
+  return { next: mergeCounselSurveys(current, incoming), count: Object.keys(incoming).length, conflicts };
 }

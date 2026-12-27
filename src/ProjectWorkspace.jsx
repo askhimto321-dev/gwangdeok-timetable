@@ -118,7 +118,7 @@ function SideActions({p,op,data,dirty,busy,run,open}) {
   </div></div>;
 }
 
-function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,panelId,stage,goStage}){
+function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,panelId,stage,goStage,joined}){
   const [reason,setReason]=useState(""),[note,setNote]=useState("");
   const [tried,setTried]=useState(false);
   const able=op=>canAct(p,op,data.actor);
@@ -195,7 +195,7 @@ function Actions({p,step,data,checks,dirty,busy,run,open,wide,folded,setFolded,p
       {(plan || reviewing) && able("returnPlan") && refuse("returnPlan")}
       {reviewing && !plan && refuse("returnReport")}
       {reviewing && <button type="button" data-kdn-bare className="vp-btn primary" disabled={busy} onClick={()=>attempt(reviewOp)}><Check size={16}/>{reviewText}</button>}
-      {writing && prevStage[stage] && <button type="button" className="vp-btn" data-kdn-bare disabled={busy}
+      {writing && !joined && prevStage[stage] && <button type="button" className="vp-btn" data-kdn-bare disabled={busy}
         onClick={()=>goStage(prevStage[stage])}><ArrowLeft size={16}/>이전</button>}
       {!apply && editable && <button type="button" className="vp-btn" data-kdn-bare disabled={busy||!dirty} onClick={()=>send(plan?"savePlan":"saveReport")}><Save size={16}/>임시 저장</button>}
       {writing && nextStage[stage] && <button type="button" className="vp-btn primary" data-kdn-bare disabled={busy}
@@ -218,6 +218,7 @@ export default function ProjectWorkspace({onDirty,switcher,slot=null,mode=WORK_Y
   if(preview&&!practiceRef.current) practiceRef.current=practice();
   const [source,setSource]=useState(null),[draft,setP]=useState(null),[step,setStep]=useState("apply");
   const [planStage,setPlanStage]=useState(null);
+  const [planWhole,setPlanWhole]=useState(false);
   const [teacherId,setTeacherId]=useState(null);
   const choices=useMemo(()=>teacherChoices(source),[source]);
   const data=useMemo(()=>projectTeacherView(source,teacherId),[source,teacherId]);
@@ -394,10 +395,15 @@ export default function ProjectWorkspace({onDirty,switcher,slot=null,mode=WORK_Y
   const guidedPlan=step==="plan" && p.type==="service" && formReady && isNewUi();
   const writable=canAct(p,editor,instructor);
   const currentStage=planStage ?? (step==="actual" ? firstPart(p.type,writable) : writable ? "overview" : "proof");
+  const joined=guidedPlan && planWhole && currentStage!=="proof";
   const paper=formReady && stageForm(step,currentStage);
   const goStage=value=>{
     setPlanStage(value);
     requestAnimationFrame(()=>{
+      if(guidedPlan && planWhole && value!=="proof"){
+        const block=top.current?.querySelector(value==="schedule" ? "[data-vp-sessions]" : ".vpw.service");
+        if(block) {block.scrollIntoView({block:"start"});return;}
+      }
       const el=top.current?.querySelector(".vp-panel");
       if(el?.getBoundingClientRect().top<0)el.scrollIntoView({block:"start"});
     });
@@ -514,11 +520,11 @@ export default function ProjectWorkspace({onDirty,switcher,slot=null,mode=WORK_Y
             <button type="button" className="vp-btn primary" data-kdn-bare disabled={busy} onClick={()=>switchView(null)}>전체 관리로 돌아가기</button>
           </div>:formReady?<><fieldset className="vp-fieldset" disabled={busy}>
             {step==="apply"?<ProjectApplication data={data} project={p} onChange={change} readOnly={!writable}/>:
-              <ProjectForms stage={currentStage} onReport={()=>goStep("actual","report")}
+              <ProjectForms realProject={!preview} stage={currentStage} planWhole={joined} setPlanWhole={setPlanWhole} onReport={()=>goStep("actual","report")}
                 autoFilled={p!==draft} data={data} project={p} field={step} onChange={change} readOnly={!writable} photoState={{awaiting,photoError,refreshPhotos,onBusy:setConverting}} showSettings={instructor.reviewer?showSettings:null}/>}
             </fieldset>
             {side ? <SideActions p={p} op={side} {...{data,dirty,busy,run,open}}/> : <Actions key={(p.id||"new")+step} p={p} step={step} data={data} checks={source} dirty={dirty} busy={busy||awaiting} run={run} open={open}
-              {...{wide,folded,setFolded,panelId}} stage={guidedPlan || step==="actual"?currentStage:null} goStage={goStage}/>}
+              {...{wide,folded,setFolded,panelId}} stage={joined?"schedule":guidedPlan || step==="actual"?currentStage:null} joined={joined} goStage={goStage}/>}
           </>:<div className="vp-card vp-empty"><FileText size={28}/><h3>{p.id?"계획 승인 후 보고서를 입력할 수 있습니다.":"먼저 신청 정보를 등록하세요."}</h3>
             <button className="vp-btn primary" data-kdn-bare onClick={()=>open(selected,p.id?"plan":"apply")}>{p.id?"계획서 확인":"신청하기"}<ChevronRight size={15}/></button></div>}
         </div>

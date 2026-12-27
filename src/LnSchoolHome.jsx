@@ -209,6 +209,8 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
   const [picked, choose] = useState("");
   const selected = groups.includes(picked) ? picked : groups.includes(String(room)) ? String(room) : groups[0];
   const state = schoolDayState(now);
+  const [preview, setPreview] = useState(null);
+  const [tableOpen, toggleTable] = useState(false);
   const weekday = state.kind==="weekend" ? "월" : week[now.getDay()];
   const lessons = tables[selected]?.[weekday] || [];
   const course = no => {
@@ -222,6 +224,12 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
   const route = key => shortcuts.find(s=>s.key===key);
   const clock = now.toLocaleTimeString("ko-KR",{hour12:false,hour:"2-digit",minute:"2-digit"});
   const today = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const previewKey = [today,selected,state.kind,state.cur?.no,state.next?.no].join("|");
+  const daySelection = preview?.key === previewKey ? preview.index : -1;
+  const selectedPeriod = daySelection >= 0 ? PERIOD_TIMES[daySelection] : null;
+  const activeIndex = daySelection >= 0 ? daySelection : period ? period.no-1 : -1;
+  const continued = [["z-records",BookOpen,"기재 현황 확인"],["z-handover",ArrowLeftRight,"진행 단계 확인"],["z-rec-project",ClipboardList,"계획서·회차 확인"]]
+    .map(([key,Icon,hint])=>({key,Icon,hint,link:schoolDay.actions.find(item=>item.key===key)})).filter(x=>x.link);
   const urgent = n => n.dueDate===today || (schoolNoticeKind(n)==="urgent" && (!n.dueDate || n.dueDate>today));
   const visibleNotices = [...notices].sort((a,b)=>Number(urgent(b))-Number(urgent(a))).slice(0,3);
   const priority = visibleNotices.some(urgent) || due.some(item=>item.priority || item.days <= 0);
@@ -239,13 +247,20 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
         </div>}
         </section>
       </div>;
-  return <main className="ln-school-home">
+  const shortGrades = route("classGrades") || examZone.find(item=>item.key==="classGrades");
+  return <main className="ln-school-home live-hub">
+    <div className="lh-top"><h2>업무 홈</h2>
+      {shortGrades && <button type="button" data-kdn-bare onClick={shortGrades.onClick}>반별 성적 <ArrowUpRight size={16}/></button>}
+    </div>
     <div className="ln-day-column">
       <header className="ln-home-hero">
         <CampusScenes/>
         <span>{now.getMonth()+1}월 {now.getDate()}일 {week[now.getDay()]}요일{selected && "　·　"+grade+"학년 "+selected+"반"}</span>
-        <h1>{period ? (state.cur ? "" : "다음 ") + period.no+"교시 "+course(period.no) : clock} <small>{status}</small></h1>
-        <span>{period ? period.from+" – "+period.to+"　·　"+state.left+"분 후 "+(state.cur?"종료":"시작") : !selected ? "학급 시간표 미등록" : state.kind==="weekend" ? "월요일 학급 시간표" : "오늘 수업 종료"}</span>
+        {selectedPeriod ? <>
+          <h1>{daySelection+1}교시 {course(daySelection+1)} <small>{weekday}요일 시간표</small></h1>
+          <span>{selectedPeriod.join(" – ")}　<button type="button" data-kdn-bare className="lh-now" onClick={()=>setPreview(null)}>현재 시각으로</button></span>
+        </> : <><h1>{period ? (state.cur ? "" : "다음 ") + period.no+"교시 "+course(period.no) : clock} <small>{status}</small></h1>
+        <span>{period ? period.from+" – "+period.to+"　·　"+state.left+"분 후 "+(state.cur?"종료":"시작") : !selected ? "학급 시간표 미등록" : state.kind==="weekend" ? "월요일 학급 시간표" : "오늘 수업 종료"}</span></>}
       </header>
       <section className="ln-home-box ln-home-classes">
         <div className="ln-home-title"><h2>{selected ? (state.kind==="weekend" ? "월요일" : "오늘")+" 시간표" : "학급 시간표"}</h2>
@@ -253,7 +268,15 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
           {selected && <select value={selected} onChange={e=>choose(e.target.value)} aria-label="시간표 학급">{groups.map(key=><option key={key} value={key}>{grade}학년 {key}반</option>)}</select>}
           {route("timetable") && <button onClick={selected ? () => schoolDay.openClass(selected) : route("timetable").onClick}>시간표 열기 <ArrowUpRight size={15}/></button>}
         </div>
-        {selected ? <table aria-label={grade+"학년 "+selected+"반 "+weekday+"요일 학급 시간표"}>
+        {selected && <><div className="lh-lessons">
+          {PERIOD_TIMES.map(([start,end],i)=><button key={start} type="button" data-kdn-bare
+            aria-pressed={activeIndex===i} title={course(i+1)+" · "+start+" – "+end}
+            onClick={()=>setPreview(daySelection===i ? null : {key:previewKey,index:i})}>
+            <span>{i+1}교시</span><b>{course(i+1)}</b><time>{start}</time>
+          </button>)}
+        </div><button type="button" className="lh-more" data-kdn-bare aria-expanded={tableOpen}
+          onClick={()=>toggleTable(x=>!x)}>{tableOpen ? "상세 시간표 접기" : "상세 시간표 보기"} <ChevronRight size={15}/></button></>}
+        {selected ? tableOpen && <table aria-label={grade+"학년 "+selected+"반 "+weekday+"요일 학급 시간표"}>
           <colgroup><col/><col/><col/><col/></colgroup>
           <thead><tr><th scope="col">교시</th><th scope="col">시간</th><th scope="col">과목</th><th scope="col">수업 형태</th></tr></thead>
           <tbody>{PERIOD_TIMES.map(([from,to],i)=>{
@@ -271,12 +294,18 @@ export default function LnSchoolHome({ schoolDay, now, events, exam, examZone, s
           })}</tbody>
         </table> : <p>표시할 학급 시간표가 없습니다.</p>}
       </section>
+      {continued.length>0 && <nav className="lh-resume" aria-label="이어서 하기">
+        <h2>이어서 하기</h2><div>{continued.map(({key,Icon,link,hint})=>
+          <button key={key} type="button" data-kdn-bare onClick={link.run}>
+            <Icon size={22} aria-hidden="true"/><span><b>{link.label}</b><small>{schoolDay.recentWork?.get(key)||hint}</small></span>
+            <ChevronRight size={16} aria-hidden="true"/>
+          </button>)}</div></nav>}
     </div>
     <div className="ln-day-column ln-home-secondary" data-priority={priority || undefined} data-posts={notices.length>0 || undefined}>
       {priority && bulletin}
       {schoolDay.canSearch && <StudentLinks student={openStudent} onNavigate={onNavigate} onOpenStudentView={onOpenStudentView}/>}
-      <HomeLinks schoolDay={schoolDay} shortcuts={shortcuts} exam={exam} examZone={examZone}/>
       <aside ref={schoolDay.setHomeSlot} className="ln-home-dock no-print" aria-label="오늘 할 일과 바로가기"/>
+      <HomeLinks schoolDay={schoolDay} shortcuts={shortcuts} exam={exam} examZone={examZone}/>
       {!priority && bulletin}
     </div>
   </main>;

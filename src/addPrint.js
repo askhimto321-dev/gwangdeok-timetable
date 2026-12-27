@@ -1,11 +1,10 @@
 // 추가학습 운영 계획·출석부·총괄표 인쇄(PDF 저장). 한글 파일과 같은 시수와 명단을 쓴다.
 import { defaultSplit, planHoursError } from "./addPlanHwpx.js";
-import { attendancePages, sessionMethods } from "./addAttendHwpx.js";
-import { hoursIn, methodHours, printDates } from "./addDates.js";
+import { attendancePages, sessionMethods, summaryHours, summaryPages } from "./addAttendHwpx.js";
+import { hoursIn, printDates } from "./addDates.js";
 import { BOOK_CSS, printFrame } from "./bookPrint.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const bySid = (a, b) => String(a.sid).localeCompare(String(b.sid), "ko", { numeric: true });
 const cells = (n, html = "<td></td>") => html.repeat(n);
 const heading = (p, title) => `${esc(p.year)}학년도 ${esc(p.sem)}학기 ( ${esc(p.subject)} ) ${title}`;
 
@@ -23,27 +22,27 @@ function bookPage(plan, { teacher, from, students }) {
   <tbody>${students.map((s, k) => `<tr class="hi"><td rowspan="2">${from + k + 1}</td><td rowspan="2">${esc(s.sid)}</td><td class="nm">${esc(s.name)}</td><td rowspan="2" class="lb"></td>${methods.map((_, i) => `<td rowspan="2"${s.hours?.[i] === 0 ? ' class="no"' : ""}>${s.hours?.[i] ?? ""}</td>`).join("")}<td rowspan="2"><b>${hoursIn(s.hours) ?? ""}</b></td></tr><tr class="lo"><td class="sg"></td></tr>`).join("")}</tbody></table></section>`;
 }
 // 날짜를 다 정한 운영방법의 참여시수만 적고 나머지는 비운다.
-const sumCells = (plan, s) => { const by = methodHours(plan, s.hours); return [by.emo, by.task, by.online, hoursIn(s.hours)].map(h => `<td>${h ?? ""}</td>`).join(""); };
-const sumPage = plan => `<section class="pg sumpg"><h1 class="sum">${heading(plan, "추가학습 참여시수 총괄표")}</h1>
+const sumCells = (plan, s) => { const { hours, sum } = summaryHours(plan, s); return [...hours, sum].map(h => `<td>${h ?? ""}</td>`).join(""); };
+const sumPage = (plan, { students, from }) => `<section class="pg sumpg${students.length > 30 ? " dense" : ""}"><h1 class="sum">${heading(plan, "추가학습 참여시수 총괄표")}</h1>
   <table class="add"><colgroup><col style="width:7%"><col style="width:11%"><col style="width:15%"><col style="width:22%"><col style="width:16%"><col style="width:19%"><col></colgroup>
   <thead><tr><th>순번</th><th>학번</th><th>이름</th><th>정서적 지원 프로그램<br>(학년 공통)</th><th>보충과제 부여</th><th>온라인 콘텐츠 수강</th><th>총계</th></tr></thead>
-  <tbody>${(plan.targets || []).slice().sort(bySid).map((s, k) => `<tr><td>${k + 1}</td><td>${esc(s.sid)}</td><td>${esc(s.name)}</td>${sumCells(plan, s)}</tr>`).join("")}</tbody></table></section>`;
+  <tbody>${students.map((s, k) => `<tr><td>${from + k + 1}</td><td>${esc(s.sid)}</td><td>${esc(s.name)}</td>${sumCells(plan, s)}</tr>`).join("")}</tbody></table></section>`;
 
 // plans: buildAddAttendHwpx와 같다. 확정한 학생이 있는 과목만, 학생 수만큼 줄을 그린다.
 export function attendHtml(plans, part = "book") {
   plans.forEach(plan => { const issue = planHoursError(plan); if (issue) throw new Error(`${plan.subject || "계획서"} · ${issue}`); });
   return plans.filter(p => p.targets?.length)
-    .flatMap(p => part === "sum" ? [sumPage(p)] : attendancePages(p.targets).map(page => bookPage(p, page))).join("");
+    .flatMap(p => part === "sum" ? summaryPages(p.targets).map(page => sumPage(p, page)) : attendancePages(p.targets).map(page => bookPage(p, page))).join("");
 }
 
 const ADD_CSS = `
-  body{margin:0}table.bk.add{border:1.6px solid #111}table.bk.add col.c-no{width:32px}table.bk.add col.c-sid{width:60px}table.bk.add col.c-nm{width:92px}table.bk.add col.c-lb{width:84px}table.bk.add col.c-tot{width:46px}
+  body{margin:0}table.add th,table.add td{box-sizing:border-box}table.add{margin-bottom:0}table.bk.add{border:1.6px solid #111}table.bk.add col.c-no{width:32px}table.bk.add col.c-sid{width:60px}table.bk.add col.c-nm{width:92px}table.bk.add col.c-lb{width:84px}table.bk.add col.c-tot{width:46px}
   table.bk.add thead th{font-size:12px}table.bk.add thead th.lb{font-size:11px}table.bk.add thead td{height:20px}table.bk.add thead td.mt{padding:4px 1px;font-size:9.5px;font-weight:700;letter-spacing:-.05em;white-space:nowrap}
   table.bk.add tr.hi td,table.bk.add tr.lo td,table.bk.add tr.hi td.nm,table.bk.add tr.lo td.sg{height:26px;padding:2px 4px}table.bk.add tbody tr{break-inside:avoid}table.bk.add tr.hi{break-after:avoid}
   table.bk.add thead td.dt{padding:2px 0;font-size:11px;font-weight:700;white-space:nowrap}
   .dg{height:42px;padding:3px 4px!important;background:linear-gradient(to top right,transparent calc(50% - .5px),#333 calc(50% - .5px),#333 calc(50% + .5px),transparent calc(50% + .5px)) padding-box,#dcefe8!important}
   .dg span{display:block;font-size:10px;line-height:1.2;text-align:right}.dg span+span{margin-top:9px;text-align:left}
-  .sumpg table.add{table-layout:fixed}.sumpg table.add th,.sumpg table.add td{height:28px;font-size:12px;word-break:keep-all}.sumpg table.add tbody td{background:none!important}`;
+  .sumpg table.add{table-layout:fixed}.sumpg table.add th,.sumpg table.add td{height:28px;font-size:12px;word-break:keep-all}.sumpg table.add tbody td{background:none!important;padding:2px}.sumpg.dense table.add tbody td{height:22px;padding:1px 2px;line-height:1.25}`;
 const PLAN_CSS = `
   @page{size:A4 portrait;margin:14mm 13mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{margin:0;font:12.5px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#111;word-break:keep-all}

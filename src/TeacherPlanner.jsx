@@ -216,7 +216,8 @@ function TodayTasks({ slot, homeSlot, items, upcoming, pending, onToggle, onOpen
   const summary = pending ? `${pending}건 남음` : items.length ? "모두 끝냄" : "일정 없음";
   const show = () => { setOpen(true); dialog.current.showModal(); };
   const active = items.filter(item=>!item.done);
-  const first = active.length ? active : items;
+  const [onlyLeft, filterLeft] = React.useState(false);
+  const first = onlyLeft ? active : [...active, ...items.filter(item=>item.done)];
   const close = () => dialog.current.close();
   const toggle = async item => {
     try { setError((await onToggle(item)) === false); }
@@ -227,6 +228,10 @@ function TodayTasks({ slot, homeSlot, items, upcoming, pending, onToggle, onOpen
       <button type="button" data-kdn-bare className="ln-dock-heading" aria-label={`오늘 할 일 전체 보기 · ${summary}`} onClick={show} aria-haspopup="dialog" aria-expanded={open}>
         <CalendarDays size={16}/>오늘 할 일<small>{pending || (items.length ? "완료" : "0")}</small><ChevronRight size={14}/>
       </button>
+      {items.length > 0 && <div className="lh-meter"><span role="img" aria-label={`오늘 할 일 ${items.length}건 중 ${items.length-pending}건 완료`} style={{"--lh-ratio":(items.length-pending)/items.length*100+"%"}}><b>{items.length-pending}/{items.length}</b></span>
+        <button type="button" data-kdn-bare role="switch" aria-checked={onlyLeft} onClick={()=>filterLeft(x=>!x)}><i/>남은 일만</button>
+        {!first.length && <strong>모두 완료</strong>}
+      </div>}
       {!items.length && <button type="button" data-kdn-bare className="ln-dock-empty" onClick={onOpen}>내 일정 열기</button>}
       {first.slice(0,5).map(item=><button type="button" key={item.occKey} data-kdn-bare className="ln-dock-check" onClick={()=>toggle(item)}
         aria-pressed={item.done} title={item.title+(item.done ? " · 완료 취소" : " · 완료로 표시")}>

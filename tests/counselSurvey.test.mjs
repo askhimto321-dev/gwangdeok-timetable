@@ -49,3 +49,40 @@ test("실제 폼 머리글(줄인 질문 문장)도 23문항 모두 찾음", () 
   assert.equal(a.minimum, "수능최저가 있다는 것은 알지만 정확한 기준은 모른다.");
   assert.equal(a.needSubjects, "수학");
 });
+
+import { previewCounselSurvey, applySurveyPreview } from "../src/counselSurvey.js";
+
+test("설문 미리보기와 확인 사이에 바뀐 자료, 미연결 학번과 빈 답은 보호한다", () => {
+  const row = (value, name="예시") => ({ name, answers: { plan:value } });
+  const baseline = {20101:{answers:{plan:"예전",other:"유지"}},20102:row("동일")};
+  const roster = Object.fromEntries([20101,20102,20103,20104,20105].map(id=>[id,{name:"예시"}]));
+  const input = {20101:row("변경"),20102:row("동일"),20103:row("신규"),20104:row("불일치","다른이름"),20105:{answers:{}},20106:row("미연결")};
+  const preview = previewCounselSurvey(input,roster,baseline);
+  assert.deepEqual(preview.unlinked,["20104","20106"]);
+  assert.deepEqual(preview.same,["20102"]);
+  assert.deepEqual(preview.blank,["20105"]);
+  assert.deepEqual(Object.keys(preview.updates),["20101","20103"]);
+  assert.equal(preview.updates["20101"].answers.other,"유지");
+  assert.equal(baseline["20101"].answers.plan,"예전");
+  const result = applySurveyPreview({...baseline,20101:row("다른 편집")},baseline,preview.updates);
+  assert.equal(result.next["20101"].answers.plan,"다른 편집");
+  assert.equal(result.next["20103"].answers.plan,"신규");
+  assert.equal(result.next["20102"],baseline["20102"]);
+  assert.equal(result.count,1);
+  assert.deepEqual(result.conflicts,["20101"]);
+});
+
+test("학번을 자르지 않고, 같은 학번의 이름이 달라진 기존 설문과 섞지 않는다", () => {
+  const {responses,skipped} = parseCounselSurvey([header,["","201011","", "새 답변"], ["","20101","","새 답변"]]);
+  assert.equal(skipped.length,1);
+  const review=previewCounselSurvey(responses, {20101:{name:"예시가"}}, {20101:{name:"예시나",answers:{reason:"기존"}}});
+  assert.deepEqual(review.unlinked,["20101"]);
+  assert.deepEqual(review.updates,{});
+});
+
+test("새 제출 시각을 모르면 시각이 명확한 기존 답변을 대체하지 않는다", () => {
+  const prior = {20101:{submittedAt:"2026-10-20",answers:{plan:"기존"}}};
+  const review = previewCounselSurvey({20101:{answers:{plan:"시각 없음"}}}, {20101:{name:"예시"}},prior);
+  assert.deepEqual(review.undated,["20101"]);
+  assert.deepEqual(review.updates,{});
+});

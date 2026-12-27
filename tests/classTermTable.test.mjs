@@ -9,8 +9,8 @@ const compiled = await build({
       import { renderToStaticMarkup } from "react-dom/server";
       import { ClassTermTable, classRankingSheet, makeClassRanking } from "./src/ClassTermTable.jsx";
       export { classRankingSheet, makeClassRanking };
-      export const render = ranking => renderToStaticMarkup(React.createElement(ClassTermTable, {
-        ranking, metricLabel:"전교과", onOpen:()=>{},
+      export const render = (ranking, props = {}) => renderToStaticMarkup(React.createElement(ClassTermTable, {
+        ranking, metricLabel:"전교과", onOpen:()=>{}, ...props,
       }));
     `,
     resolveDir: process.cwd(),
@@ -67,4 +67,45 @@ test("반 비교에는 학급별 평균과 학급 순위만 표시한다", () =>
   ]);
   assert.match(render(ranking),/학급 순위/);
   assert.doesNotMatch(render(ranking),/예시/);
+});
+
+test("역순에서도 미등록은 마지막, 공동 순위는 학번순이며 학년 순위를 유지한다", () => {
+  const order = sort => makeClassRanking({...opts, rows:allRows, sort, yearWide:true});
+  assert.deepEqual(order("2-2:desc").ordered.map(row=>row.sid),["B","C","A"]);
+  assert.deepEqual(order("rank:desc").ordered.map(row=>row.sid),["A","B","C"]);
+  assert.deepEqual(order("sid:desc").ordered.map(row=>row.sid),["C","B","A"]);
+  assert.deepEqual(order("2-2:desc").columns[2].ranks,order("2-2").columns[2].ranks);
+  assert.match(render(order("2-2:desc")),/aria-sort="descending"/);
+  assert.match(render(order("rank:desc")),/aria-sort="descending"/);
+});
+
+test("A 성적표와 B 학생 분석은 같은 모집단과 누적 순위, 실제 학기를 사용한다", () => {
+  const ranking = makeClassRanking({...opts,yearWide:true});
+  const a = render(ranking,{onChart:()=>{}, onAnalyze:()=>{}, mobileTerm:"2-2"});
+  assert.match(a,/B 학생 분석 열기/);
+  assert.match(a,/3위 → 2위/);
+  assert.match(a,/2위 → –/);
+  const b = render(ranking,{student:{focused:ranking.ordered[0],scale:5}});
+  assert.match(b,/누적 학년 순위/);
+  assert.match(b,/3위 → 2위/);
+  assert.match(b,/1-2/);
+  assert.match(b,/2-1/);
+  assert.match(b,/성적 리포트/);
+  assert.doesNotMatch(b,/이 학생 상담/);
+  assert.doesNotMatch(a+b,/NaN|계단|등록자 평균|예시C/);
+  const empty = render({...ranking,ordered:[]},{student:{}});
+  assert.match(empty,/조건에 맞는 학생이 없습니다/);
+});
+
+test("두 보기의 추이 비교는 선택한 사람만 값 표에 남기고 학년 전체에서 순위를 유지한다", () => {
+  const ranking = makeClassRanking({...opts,yearWide:true});
+  const chart = {context:"class/1", selected:[ranking.ordered[0]], grades:false, scale:5};
+  for (const chartLayout of ["student","table"]) {
+    const html = render(ranking,{chart,chartLayout});
+    assert.equal(html.includes("cg-quick-pick"),chartLayout==="table");
+    assert.match(html,/그래프 · 학년 순위/);
+    assert.doesNotMatch(html,/예시C|NaN/);
+    assert.match(html.split("<tbody>")[1],/예시B/);
+    assert.doesNotMatch(html.split("<tbody>")[1],/예시A/);
+  }
 });

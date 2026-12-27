@@ -57,3 +57,17 @@ test("국어를 포함하는 여섯 조합에 제2외국어를 넣지 않고 전
     assert.deepEqual(groups.전과목.perSemester, [3.2, 2.22]);
   }
 });
+
+test("누적 9등급 환산은 화면의 누적 5등급을 기준으로 하며 개별 학기·원등급은 유지한다", () => {
+  const marks = grades => grades.map(grade => ({ subject: "수학", grade, credit: 3 }));
+  const semesters = [marks([4, 5]), marks([4, 5, 5, 5]), null, null];
+  const before = structuredClone(semesters);
+  const all = computeAllGroupAverages(semesters, 5).전과목;
+  assert.deepEqual(all.perSemester5, [4.5, 4.75, null, null]);
+  assert.deepEqual(all.perSemester9, [8, 8.5, null, null]);
+  assert.equal(all.avg5, 4.63);
+  assert.equal(all.avg9, 8.26);
+  assert.equal(computeAllGroupAverages(semesters, 9).전과목.avg9, 4.63);
+  assert.equal(computeAllGroupAverages([null], 5).전과목.avg9, null);
+  assert.deepEqual(semesters, before);
+});

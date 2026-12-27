@@ -1,3 +1,4 @@
+import { useWorkSummary } from "./workSummary.js";
 import ToolMark from "./ToolMark.jsx";
 import { createTaskEditor, taskFields } from "./handoverEdit.js";
 import LoadState from "./LoadState.jsx";
@@ -349,7 +350,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
     return () => media.removeEventListener("change", resize);
   }, []);
   const [compactNotes, setCompactNotes] = React.useState(desktop);
-  const [mode, setMode] = React.useState(loadMode); // A 목록, C 실행표, D 한 장 인계서(인쇄 메뉴에서 연다)
+  const [mode, setMode] = React.useState(loadMode); // A 월별, B 담당자별, C 실행표, D 한 장 인계서
   const [current, select] = React.useState("");
   const [editId, setEditId] = React.useState("");
   const [documentEdit, setDocumentEdit] = React.useState(false);
@@ -517,6 +518,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
       pane.style.removeProperty("--kh-bar-height");
     };
   }, [sheet, tab]);
+  useWorkSummary("z-handover", task ? `최근 업무 · ${task.steps.filter(s=>doneNow(s)).length}/${task.steps.length}단계 완료` : "");
   if (!task) return <div className="kho-task"><LoadState title="업무 내용" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry} compact/></div>;
   const brief = [["summary", "업무 요약", "무엇을, 누구와, 언제 하는 업무인지", Info], ["must", "주의 사항", "놓치면 안 되는 점, 연락처", AlertTriangle], ["changes", "변경·제안", "예: 평가회 영상 대신 팜플렛 제작", FilePenLine]];
   const filledBrief = brief.filter(([k]) => task[k].trim());

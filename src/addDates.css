@@ -69,3 +69,62 @@ html .kpa .kap-main .kap-reco.kap-dates {
   }
 }
 @media print { .kap-dates { display:none!important } }
+
+.kap-period-error, html .kpa .kap-main .kap-reco.kap-dates .kap-dates-note.is-error {
+  display:block; color:var(--mf-warn, #99420d); font-size:14px; font-weight:650;
+  line-height:1.5; overflow-wrap:anywhere;
+}
+@media screen and (max-width:760px) {
+  html .kpa .kap-main .kap-reco.kap-dates {
+    & .kap-dates-period { min-width:0; flex-wrap:wrap; & input { min-width:0; flex:1 1 110px; padding-inline:2px } }
+    & .kap-reco-bar > button.kap-dates-b { flex:1 1 max-content }
+    & h3 { flex-wrap:wrap; row-gap:3px }
+  }
+}
+
+/* 차시별 보기는 전체 양식의 실제 입력칸을 그대로 사용한다. */
+html .kpa .kap-main .kap-sessions[data-single] tr[hidden] {display:none!important}
+html .kpa .kap-main .kad-display,html .kpa .kap-main .kad-date-ref {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0;
+  line-height:1.45;color:var(--lr-ink,var(--kr-text));font-size:14px;
+  & [role=group] {display:inline-flex;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--lr-rule,var(--mf-edge));border-radius:9px}
+  & button,& select {font:inherit;font-weight:640;color:var(--lr-teal,var(--mf-active))!important;padding:5px 11px!important;min-height:35px;border:none;background:transparent!important;border-radius:6px;cursor:pointer}
+  & select {background:var(--lr-soft,var(--mf-page))!important;color:inherit!important}
+  & button[aria-pressed=true] {background:var(--lr-active,var(--mf-active))!important;color:var(--lr-on,white)!important}
+  & button:disabled {opacity:.5;cursor:default}
+  & button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+  & button:hover:enabled {text-decoration:underline;text-underline-offset:3px}
+}
+html .kpa .kap-main .kad-date-ref {padding:8px 12px;border-left:3px solid var(--mf-active);background:var(--lr-soft,var(--mf-soft))}
+html .kpa .kap-main .kap-dates dialog.kad-proposal[open] {
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px;margin:auto;box-sizing:border-box;
+  width:min(654px,96vw);max-width:96vw;max-height:86dvh;padding:20px;
+  border:1px solid var(--kr-edge);border-radius:14px;background:var(--mf-page);color:var(--kr-text);
+  box-shadow:0 15px 55px #10283833;
+  &::backdrop {background:#071c2b75}
+  & :is(h3,p){margin:0}
+  & p {font-size:14px;line-height:1.55}
+  & div {overflow:auto}
+  & table {width:100%;min-width:0;border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+  & th,& td {padding:8px 6px;height:auto;min-width:0;white-space:normal;text-align:center;border:none;border-bottom:1px solid var(--kr-edge);color:inherit}
+  & th small {display:block;font-size:.9em;font-weight:530;color:var(--mf-muted)}
+  & thead th {position:sticky;top:0;z-index:1;background:var(--mf-soft)}
+  & td[data-check=true] {color:var(--mf-warn);font-weight:700;background:var(--mf-alert)}
+  & footer {display:flex;gap:8px;justify-content:flex-end}
+  & footer button {min-height:42px}
+}
+@media(max-width:760px) {
+  html .kpa .kap-main .kad-display {
+    & button,& select {min-height:42px;padding-inline:8px!important}
+    & [role=group] {flex:1 0 auto;justify-content:center}
+    & [role=group] button {flex:1}
+    & [role=group] select {width:auto}
+  }
+  html .kpa .kap-main .kap-dates dialog.kad-proposal[open] {
+    padding:12px;
+    & table {font-size:13px;table-layout:auto!important}
+    & th:nth-child(3) {width:7em}
+    & th,& td {padding:8px 3px;overflow-wrap:anywhere}
+    & td:nth-child(3) {overflow-wrap:normal;word-break:normal}
+  }
+}

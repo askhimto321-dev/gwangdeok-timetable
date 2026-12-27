@@ -2477,11 +2477,16 @@ export default function SusiNaviBetaView({
   activeSidRef.current = selectedStudent?.sid;
   const mutationBusyRef = useRef(false);
   const [workspaceMessage, setWorkspaceMessage] = useState("");
-  const onToggleFavorite = toggleFavorite && (item => {
+  const onToggleFavorite = toggleFavorite && (async item => {
     const target = naviFavoriteTarget(favorites, item);
     if (!target) return setWorkspaceMessage("이 학과에 여러 전형을 저장했습니다. 관심 대학에서 해제할 전형을 선택해 주세요.");
+    const sid = activeSidRef.current;
     setWorkspaceMessage("");
-    return toggleFavorite(target);
+    const saved = await Promise.resolve().then(() => toggleFavorite(target)).catch(() => false);
+    if (saved === false && sid === activeSidRef.current) {
+      setWorkspaceMessage(`${[target.university, target.department].filter(Boolean).join(" ")} 관심 대학 변경을 저장하지 못했습니다. 같은 별표를 다시 눌러 주세요.`);
+    }
+    return saved;
   });
   const isRowFavorite = row => {
     const target = rowFavoriteItem(row);

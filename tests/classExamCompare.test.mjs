@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildClassExamCompare } from "../src/classExamCompare.js";
+import { buildClassExamCompare, examSubjectScores } from "../src/classExamCompare.js";
 
 const st = (classNumber, score) => ({ classNumber, score });
 const ws = (subject, written, extra = {}) => ({ year: 2026, semester: 2, grade: 2, subject, written, ...extra });
@@ -59,4 +59,36 @@ test("examGrades: 학년 석차로 5등급, 동점 같은 등급", async () => {
   const tie = examGrades({ a: 90, b: 90, c: 10 });
   assert.equal(tie.a, tie.b);
   assert.ok(tie.c > tie.a);
+});
+
+test("공동본에서 보정한 지필은 반 비교와 과목별 조회에 함께 반영되며 원본은 보존된다", () => {
+  const data = { a: ws("기하", [{ id: "first", title: "1차", students: {
+    20101: st(1, 90), 20102: st(1, 83.2), 20103: st(1, 82.4), 20104: st(1, 80),
+  }}], { studentOverrides: { 20102: { writtenScores: { first: 92.5 } } } }) };
+  const before = structuredClone(data);
+  const [view] = examSubjectScores(data, 2, 2026);
+  assert.equal(view.scores["20102"], 92.5);
+  const [exam] = buildClassExamCompare(data, 2);
+  assert.equal(exam.subjects[0].mean, 86.225);
+  assert.deepEqual(exam.subjects[0].classes[1], { n: 4, mean: 86.225 });
+  assert.deepEqual(data, before);
+});
+
+test("시험별 0점·삭제·수기 등록과 전출·자퇴 제외 범위를 산출 화면과 맞춘다", () => {
+  const data = { a: ws("기하", [
+    { id: "first", title: "1차", students: { 20101: st(1, 95), 20102: st(1, 95), 20103: st(1, 78), 20104: st(1, 60) } },
+    { id: "second", title: "2차", students: { 20101: st(1, 78), 20102: st(1, 84) } },
+  ], { studentOverrides: {
+    20101: { writtenScores: { first: 0 } },
+    20102: { writtenScores: { first: null } },
+    20103: { enrollmentStatus: "transferred", excludeScope: "final" },
+    20104: { enrollmentStatus: "withdrawn", excludeScope: "all" },
+    20105: { classNumber: 2, writtenScores: { first: "70.5" }, recognized: { first: true } },
+    20106: { nameOnly: true, name: "가상" },
+  } }) };
+  const [first, second] = examSubjectScores(data, 2, 2026);
+  assert.deepEqual(first.scores, { 20101: 0, 20103: 78, 20105: 70.5 });
+  assert.deepEqual(second.scores, { 20101: 78, 20102: 84 });
+  const exam = buildClassExamCompare(data, 2).find(item => item.title === "1차");
+  assert.deepEqual(exam.subjects[0].classes, { 1: { n: 2, mean: 39 }, 2: { n: 1, mean: 70.5 } });
 });
