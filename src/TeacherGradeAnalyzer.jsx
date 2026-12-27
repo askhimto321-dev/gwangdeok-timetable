@@ -380,8 +380,9 @@ export default function TeacherGradeAnalyzer({ onOpenStudent, enrolledSubjectsBy
     screen.addEventListener("change", update);
     return () => screen.removeEventListener("change", update);
   }, []);
-  const lightNew = getUiMode() === "light-new" || (getUiMode() === "dark" && wideScreen);
   const [calcStep, setCalcStep] = useState(1);
+  // 결과 확인은 두 테마에서 같은 표·요약·보기 전환을 사용한다.
+  const lightNew = getUiMode() === "light-new" || (getUiMode() === "dark" && (wideScreen || (panelMode === "analysis" && calcStep === 3)));
   const [gradeToolsOpen, setGradeToolsOpen] = useState(false);
   const [tourToken, setTourToken] = useState(0);
   // 새 UI 과목 바: 과목 이름을 누르면 저장된 과목·새 과목 고르기가 펼쳐져요(바깥 누르기·Esc로 닫기)
@@ -1861,8 +1862,10 @@ export default function TeacherGradeAnalyzer({ onOpenStudent, enrolledSubjectsBy
   // 시험별·학기말 보기에서 오른쪽 요약의 펼침 상태를 각각 기억합니다.
   const [sideFold, setSideFold] = useState(() => { try { return { ...(JSON.parse(localStorage.getItem(localYearKey("kd_grade_side_fold_v2")) || "{}") || {}) }; } catch { return {}; } });
   const foldKey = activeView === "combined" ? "combined" : "written";
-  const sideFolded = !!sideFold[foldKey];
-  const setSideFolded = value => setSideFold(current => { const next = { ...current, [foldKey]: value }; try { localStorage.setItem(localYearKey("kd_grade_side_fold_v2"), JSON.stringify(next)); } catch { /* 저장 못 해도 화면은 그대로 */ } return next; });
+  // 작은 화면은 점수표를 먼저 보여 주고, 데스크톱과 별도로 펼침 상태를 기억한다.
+  const summaryKey = !wideScreen && newUi ? "compact-" + foldKey : foldKey;
+  const sideFolded = sideFold[summaryKey] ?? (!wideScreen && newUi);
+  const setSideFolded = value => setSideFold(current => { const next = { ...current, [summaryKey]: value }; try { localStorage.setItem(localYearKey("kd_grade_side_fold_v2"), JSON.stringify(next)); } catch { /* 저장 못 해도 화면은 그대로 */ } return next; });
   const classes = useMemo(() => Array.from(new Set(activeRows.map(row => row.classNumber).filter(Boolean))).sort((a, b) => a - b), [activeRows]);
   const activeStats = useMemo(() => activeView === "combined"
     ? assessmentStats(completeActiveRows.map(row => row.convertedScore))
@@ -2252,7 +2255,7 @@ export default function TeacherGradeAnalyzer({ onOpenStudent, enrolledSubjectsBy
       const setItem = (sid, key, index, value) => setTieScores(current => { const rowTie = current[sid] || {}; const nextItems = [...(rowTie[key] || [])]; nextItems[index] = value; return { ...current, [sid]: { ...rowTie, [key]: nextItems } }; });
       // 동점자 입력: 접어 두고(필요할 때만 열기) 열면 한 학생 한 줄 표. 세로로 길어지지 않게 그룹은 왼쪽 칸 하나로 묶어요.
       return <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
-        <summary style={newUi ? undefined : ui.tieSummary} title="고배점 문항 점수나 직접 순위로 동석차를 풀 때 열어요"><span>{deskResults ? "동점자" : <><AlertTriangle size={15} /> 동점자 문항 점수</>}</span><em>{deskResults ? `${unresolvedTieGroups.length}그룹` : `동점 그룹 ${unresolvedTieGroups.length}개`} · {tieN}명{filled ? ` · ${filled}명 입력함` : ""}</em><small>고배점 문항 점수나 직접 순위로 동석차를 풀 때만 열어요</small>{deskResults && <span className="tg-tie-action">순서 정하기<ChevronDown size={15} aria-hidden="true"/></span>}</summary>
+        <summary style={newUi ? undefined : ui.tieSummary} title="고배점 문항 점수나 직접 순위로 동석차를 풀 때 열어요"><span>{compactResults ? "동점자" : <><AlertTriangle size={15} /> 동점자 문항 점수</>}</span><em>{compactResults ? `${unresolvedTieGroups.length}그룹` : `동점 그룹 ${unresolvedTieGroups.length}개`} · {tieN}명{filled ? ` · ${filled}명 입력함` : ""}</em><small>고배점 문항 점수나 직접 순위로 동석차를 풀 때만 열어요</small>{deskResults && <span className="tg-tie-action">순서 정하기<ChevronDown size={15} aria-hidden="true"/></span>}</summary>
         <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}>
           <p>학교 규정의 고배점 문항 점수를 넣어요. 그래도 같으면 직접 우선순위를 고르고, 비우면 동석차로 남아요.</p>
           <div className="kdn-tie-scroll"><table className="kdn-tie-table">
@@ -2269,7 +2272,7 @@ export default function TeacherGradeAnalyzer({ onOpenStudent, enrolledSubjectsBy
       </details>;
     })()}
     {selectedWrittenForTie && writtenTieGroups.length > 0 && <details className="kdn-tie" style={newUi ? undefined : ui.tieDetails}>
-      <summary style={newUi ? undefined : ui.tieSummary} title="같은 점수 학생의 순서를 직접 정할 때만 열어요"><span>{deskResults ? "동점자" : <><AlertTriangle size={15} /> {selectedWrittenForTie.title} 동점자 우선순위</>}</span><em><b>{writtenTieGroups.length}</b>그룹</em><em><b>{writtenTieGroups.reduce((sum, rows) => sum + rows.length, 0)}</b>명</em>{!newUi && <small>같은 점수 학생의 순서를 직접 정할 때만 열어요</small>}{deskResults && <span className="tg-tie-action">순서 정하기<ChevronDown size={15} aria-hidden="true"/></span>}</summary>
+      <summary style={newUi ? undefined : ui.tieSummary} title="같은 점수 학생의 순서를 직접 정할 때만 열어요"><span>{compactResults ? "동점자" : <><AlertTriangle size={15} /> {selectedWrittenForTie.title} 동점자 우선순위</>}</span><em><b>{writtenTieGroups.length}</b>그룹</em><em><b>{writtenTieGroups.reduce((sum, rows) => sum + rows.length, 0)}</b>명</em>{!newUi && <small>같은 점수 학생의 순서를 직접 정할 때만 열어요</small>}{deskResults && <span className="tg-tie-action">순서 정하기<ChevronDown size={15} aria-hidden="true"/></span>}</summary>
       <div className="kdn-tie-body" style={newUi ? undefined : ui.tieBody}><p title="같은 순위를 고르거나 비워 두면 동석차로 남아요.">같은 점수 학생 중 먼저 둘 학생에게 순위를 정해요. 비워 두면 동석차예요.</p>
         {/* 동점 그룹 표: 그룹 · 점수 · 학생 · 우선순위(한 줄에 한 학생, 그룹 칸은 합침) */}
         <div className="tg-tie-wrap"><table className="tg-tie-table"><thead><tr><th scope="col">그룹</th><th scope="col">점수</th><th scope="col" title="동석차 학생들의 평균 석차">중간석차</th><th scope="col">학번</th><th scope="col">이름</th><th scope="col">반·번호</th><th scope="col">우선순위</th></tr></thead>
@@ -2333,7 +2336,7 @@ export default function TeacherGradeAnalyzer({ onOpenStudent, enrolledSubjectsBy
     <button type="button" aria-pressed={lightNew ? panelMode === "data" : undefined} onClick={()=>setPanelMode("data")} style={{...ui.moduleTab,...(panelMode==="data"?ui.moduleTabActive:{})}}><Database size={14}/> 데이터 관리</button>
   </div>;
   return (
-    <div className="teacher-grade-analyzer" data-grade-system={settings.gradeSystem} data-grade-layout={lightNew ? "workspace" : undefined} style={ui.root}>
+    <div className="teacher-grade-analyzer" data-grade-system={settings.gradeSystem} data-compact-results={compactResults && !wideScreen || undefined} data-grade-layout={lightNew ? "workspace" : undefined} style={ui.root}>
       <style>{gradeAnalyzerCss}</style>
       {isNewUi() && !lightNew && <p className="kdm-pc-note">성적 산출은 표가 넓어서 PC나 휴대폰 가로 화면을 권장해요. 결과 확인은 휴대폰에서도 할 수 있어요.</p>}
       <div className="teacher-grade-hero" data-panel={panelMode} style={ui.hero}>

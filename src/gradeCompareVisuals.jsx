@@ -1,5 +1,6 @@
 // 학생 성적 비교(교사용) 시각화와 인쇄. 값은 Grades.jsx의 buildStudentComparisonRow 결과를 그대로 씁니다.
 import React from "react";
+import { GradeTrendLine, TrendLegend, trendSegments, trendKeyText } from "./GradeTrendLine.jsx";
 
 export const COMPARE_COLORS = ["#e2531a", "#2563eb", "#16a34a", "#9333ea", "#0891b2", "#ca8a04", "#db2777", "#475569"];
 const SEMS = ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"];
@@ -25,28 +26,38 @@ function trendSvg(rows, { width = 560, height = 230 } = {}) {
 
 // 학기가 비었으면 양쪽 학기 사이를 잇지 않는다. 화면과 인쇄에 같은 선분을 그린다.
 function trendPoints(row, chart) {
-  const points = [], lines = [];
-  let line;
-  for (const key of chart.used) {
+  const slots = chart.used.map(key => {
     const value = row.trend.find(item => item.key === key)?.value;
-    if (!Number.isFinite(value)) { line = null; continue; }
-    if (!line) { line = []; lines.push(line); }
-    const x = chart.x(key), y = chart.y(value);
-    points.push({ x, y, key, value });
-    line.push(`${x},${y}`);
-  }
-  return { points, lines: lines.filter(segment => segment.length > 1).map(segment => segment.join(" ")) };
+    return Number.isFinite(value) ? { x:chart.x(key), y:chart.y(value), key, value } : null;
+  });
+  return { points:slots.filter(Boolean), slots };
 }
 
 export function CompareOverview({ rows = [], ranked, group = "전과목", colors = COMPARE_COLORS, compact = false }) {
   const scale = rowScale(rows);
   const ordered = rows.slice().sort((a, b) => (ranked.get(a.sid) || 99) - (ranked.get(b.sid) || 99));
-  const chart = trendSvg(rows, compact ? { width: 660, height: 220 } : undefined);
+  // 다크 모드에서 범례의 배경만 자동 변환되지 않도록 선·점·막대에 같은 변수를 쓴다.
+  const seriesColor = i => `var(--cmp-series-${i}, ${colors[i % colors.length]})`;
+  const panelRef = React.useRef(null);
+  const [width, setWidth] = React.useState(compact ? 660 : 560);
+  const narrow = width < 470;
+  const chart = trendSvg(rows, { width, height:narrow ? 184 : 220 });
+  const hasChart = Boolean(chart);
+  React.useEffect(() => {
+    if (!hasChart || !panelRef.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      // 뷰포트가 넓어도 학생 선택 목록이나 메뉴가 펼쳐지면 그래프 칸은 좁아진다.
+      const next = Math.round(entry.contentRect.width);
+      if (next > 0) setWidth(Math.max(180, Math.min(next,740)));
+    });
+    observer.observe(panelRef.current);
+    return () => observer.disconnect();
+  }, [hasChart]);
   return <div className="kdn-cmp">
     <section className="kdn-cmp-card">
       <div className="kdn-cmp-head"><b>선택 학생 내신 순위</b><span>{group} · 막대가 길수록 좋은 성적</span></div>
       <div className="kdn-cmp-bars">{ordered.map(row => {
-        const color = colors[rows.indexOf(row) % colors.length];
+        const color = seriesColor(rows.indexOf(row));
         const value = row.overall?.primary;
         const ratio = value == null ? 0 : Math.max(0.04, Math.min(1, (scale + 0.5 - value) / (scale - 0.5)));
         return <div key={row.sid} className="kdn-cmp-bar">
@@ -57,22 +68,23 @@ export function CompareOverview({ rows = [], ranked, group = "전과목", colors
         </div>;
       })}</div>
     </section>
-    {chart && <section className="kdn-cmp-card">
+    {chart && <section className="kdn-cmp-card" ref={panelRef}>
       <div className="kdn-cmp-head"><b>학기별 {group} 평균</b><span>위로 갈수록 좋은 성적</span></div>
+      {chart.used.length > 1 && <TrendLegend/>}
       <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="kdn-cmp-svg" role="img" aria-label={`학생별 학기 ${group} 평균 추이`}>
         {chart.ticks.map(tick => <g key={tick}><line x1={36} x2={chart.width - 12} y1={chart.y(tick)} y2={chart.y(tick)} className="grid" /><text x={2} y={chart.y(tick) + 4} className="axis">{tick.toFixed(1)}</text></g>)}
-        {chart.used.map((key, i) => <text key={key} x={chart.x(key)} y={chart.height - 8} textAnchor={chart.used.length > 1 && i === 0 ? "start" : chart.used.length > 1 && i === chart.used.length - 1 ? "end" : "middle"} className="sem">{key.replace("-", "학년 ")}학기</text>)}
+        {chart.used.map((key, i) => <text key={key} x={chart.x(key)} y={chart.height - 8} textAnchor={narrow ? "middle" : chart.used.length > 1 && i === 0 ? "start" : chart.used.length > 1 && i === chart.used.length - 1 ? "end" : "middle"} className="sem">{narrow ? key : key.replace("-", "학년 ")+"학기"}</text>)}
         {rows.map((row, index) => {
-          const color = colors[index % colors.length];
-          const { points, lines } = trendPoints(row, chart);
+          const color = seriesColor(index);
+          const { points, slots } = trendPoints(row, chart);
           return <g key={row.sid}>
-            {lines.map((segment, i) => <polyline key={i} points={segment} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />)}
+            <GradeTrendLine points={slots} stroke={color} strokeWidth={2.5}/>
             {points.map(({ x, y, key, value }) => <circle key={key} cx={x} cy={y} r="4.5" fill={color} stroke="var(--kdn-surface, #fff)" strokeWidth="2"><title>{`${row.name} ${key} ${fmt(value)}`}</title></circle>)}
-            {rows.length <= (compact ? 1 : 3) && points.map(({ x, y, key, value }, i) => <text key={`t${key}`} x={x} y={y - 9} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} fontSize="13" fontWeight="800" fill={color}>{fmt(value)}</text>)}
+            {rows.length <= (compact || narrow ? 1 : 3) && points.map(({ x, y, key, value }, i) => <text key={`t${key}`} x={x} y={y - 9} textAnchor={narrow ? "middle" : i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} fontSize="13" fontWeight="800" fill={color}>{fmt(value)}</text>)}
           </g>;
         })}
       </svg>
-      <div className="kdn-cmp-legend">{rows.map((row, index) => <span key={row.sid}><i style={{ background: colors[index % colors.length] }} />{row.name}</span>)}</div>
+      <div className="kdn-cmp-legend">{rows.map((row, index) => <span key={row.sid}><i style={{ background: seriesColor(index) }} />{row.name}{rows.some(other=>other!==row && other.name===row.name) && " "+row.sid}</span>)}</div>
     </section>}
   </div>;
 }
@@ -93,8 +105,9 @@ export function printGradeComparison(rows = [], ranked = new Map(), currentGrade
   if (metric !== "overall") rows = rows.map(row => ({ ...row, trend: row.trendsBy?.[metric] || [] }));
   const chart = rows.length <= 8 ? trendSvg(rows, { width: 700, height: 230 }) : null;
   const svg = chart ? `<svg viewBox="0 0 ${chart.width} ${chart.height}" width="100%" style="max-height:62mm">${chart.ticks.map(t => `<line x1="36" x2="${chart.width - 12}" y1="${chart.y(t)}" y2="${chart.y(t)}" stroke="#dde3ea"/><text x="2" y="${chart.y(t) + 4}" font-size="11" fill="#64748b">${t.toFixed(1)}</text>`).join("")}${chart.used.map(k => `<text x="${chart.x(k)}" y="${chart.height - 8}" font-size="11" text-anchor="middle" fill="#475569">${k}</text>`).join("")}${rows.map((row, i) => { const c = colors[i % colors.length];
-    const { points, lines } = trendPoints(row, chart);
-    return lines.map(segment => `<polyline points="${segment}" fill="none" stroke="${c}" stroke-width="2.5"/>`).join("") +
+    const { points, slots } = trendPoints(row, chart);
+    return trendSegments(slots).map(({coordinates,dash}) =>
+      `<polyline points="${coordinates}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${dash}"/>`).join("") +
       points.map(({ x, y }) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${c}"/>`).join("");
  }).join("")}</svg>` : "";
   const cell = value => (value ? `<b>${fmt(value.primary)}</b>${value.converted != null ? `<br><small>9환산 ${fmt(value.converted)}</small>` : ""}` : "-");
@@ -104,7 +117,7 @@ export function printGradeComparison(rows = [], ranked = new Map(), currentGrade
     header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f2430;padding-bottom:6px;margin-bottom:8px}h1{margin:0;font-size:15pt}header span{font-size:8.5pt;color:#64748b}
     table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:middle}th{background:#f1f5f9;font-size:8.5pt}td.c{text-align:center}small{color:#64748b;font-size:7.5pt}
     .dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:5px}.chip{display:inline-block;border:1px solid #e2e8f0;border-radius:5px;padding:1px 5px;margin:1px;font-size:8pt}`;
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>학생 성적 비교</title><style>${css}</style></head><body><header><h1>${esc(title || `학생 성적 비교 · ${currentGrade}학년`)} ${rows.length}명</h1><span>순위·추이 기준 ${esc(group)} · 출력 ${new Date().toLocaleDateString("ko-KR")}</span></header>${svg}<table><thead><tr><th>순위</th><th>학생</th><th>전과목 누적</th><th>국·영·수·사·과</th><th>국·영·수·과</th><th>국·영·수·사</th><th>학기별 ${esc(group)} 평균</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>학생 성적 비교</title><style>${css}</style></head><body><header><h1>${esc(title || `학생 성적 비교 · ${currentGrade}학년`)} ${rows.length}명</h1>${chart?.used.length>1 ? `<span>${trendKeyText}</span>` : ""}<span>순위·추이 기준 ${esc(group)} · 출력 ${new Date().toLocaleDateString("ko-KR")}</span></header>${svg}<table><thead><tr><th>순위</th><th>학생</th><th>전과목 누적</th><th>국·영·수·사·과</th><th>국·영·수·과</th><th>국·영·수·사</th><th>학기별 ${esc(group)} 평균</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
   const frame = document.createElement("iframe");
   frame.title = "학생 성적 비교 인쇄";
   frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1100px;height:760px;border:0";

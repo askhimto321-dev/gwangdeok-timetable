@@ -19,7 +19,7 @@ import StartPanel from "./StartPanel.jsx";
 import { isNewUi } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho } from "./handover.js";
 import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, deptMembers } from "./handover.js";
@@ -186,11 +186,20 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
         {!dept && <option value="">등록된 부서 없음</option>}
         {data.depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
       </select>
-      <div className="ho-modes" role="group" aria-label="업무 보기">
-        {[["month","월별 일정", CalendarDays],["role","담당자별", Users],...(isTeacher ? [["mine","내 업무", CheckCircle2]] : [])].map(([key,label,Icon]) =>
-          <button key={key} type="button" data-kdn-bare aria-pressed={!manage && !assignOpen && layout === key}
-            onClick={() => { if (manage || assignOpen || key !== layout) changeView(key); }}><Icon size={16}/>{label}</button>)}
-      </div>
+      {!folded && <label className="ho-list-group" data-has-detail={canFold || undefined}>
+        업무 목록
+        <select aria-label="업무 목록 분류" aria-controls={listId} value={manage || assignOpen ? "" : layout}
+          onChange={e => {
+            changeView(e.target.value);
+            // 월별 목록이 첫 업무를 자동으로 열어도 방금 고른 목록을 유지한다.
+            setListFolded(false);
+          }}>
+          {(manage || assignOpen) && <option value="" disabled>목록 선택</option>}
+          <option value="month">월별 일정</option>
+          <option value="role">담당자별</option>
+          {isTeacher && <option value="mine">내 업무</option>}
+        </select>
+      </label>}
       {folded && listButton}
       <div className="ho-actions">
         {canManage && <button type="button" data-kdn-bare className="kho-ghost" disabled={!dept} aria-pressed={assignOpen} onClick={() => changeView(assignOpen ? layout : "assign")}><UserCog size={15} /> 담당자 배정</button>}

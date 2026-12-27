@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { TrendLegend } from "./GradeTrendLine.jsx";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, FileText, MessagesSquare } from "lucide-react";
 import { rankLabel, rankSummary, TermPlot, TermSpark } from "./ClassTermChart.jsx";
 import { termSeries } from "./classTermChart.js";
@@ -72,6 +73,7 @@ export function ClassTermFocus({ ranking, terms, scrollRef, onOpen, onCounsel, s
       <div className="cg-focus-body">
         <div className="cg-plot-head">
           <strong>학기별 {grades ? "평균등급" : group}</strong>
+          {terms.length > 1 && <TrendLegend single/>}
           <div className="cg-seg" role="group" aria-label="학생 분석 기준">
             {["순위","평균등급"].map((text,i) => <button type="button" key={text} aria-pressed={grades===!!i} className={grades===!!i?"is-on":""} onClick={() => onGrades(!!i)}>{text}</button>)}
           </div>

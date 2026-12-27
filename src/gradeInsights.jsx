@@ -1,5 +1,6 @@
 // 성적 리포트의 평균·추이는 Grades가 계산한 displayGroups, 과목별 성취 지도는 원등급을 사용한다.
 import React from "react";
+import { GradeTrendLine, TrendLegend, labelBelow } from "./GradeTrendLine.jsx";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Minus } from "lucide-react";
 import { useIsMobile } from "./useMobile.js";
 import { schoolGradeTrend } from "./schoolGradeTrend.js";
@@ -30,6 +31,7 @@ export function ReportTrend({ title, values, labels, scale, gradeLabel, emptyTex
   const end = Math.min(labels.length, start + size);
   const terms = labels.map((key, i) => ({ key, value: values[i] }));
   const { columns, ticks, segments, change } = schoolGradeTrend(terms, labels, labels[latest], scale);
+  const shown = columns.slice(start, end);
   let streak = 0;
   for (let i = latest; i > 0 && values[i - 1] != null && values[i] < values[i - 1]; i--) streak++;
   return <section className="kdrp-trend">
@@ -51,19 +53,19 @@ export function ReportTrend({ title, values, labels, scale, gradeLabel, emptyTex
         <span aria-live="polite">{start + 1}–{end} / {labels.length}회</span>
         <button type="button" data-kdn-bare disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - size + 1))}>다음<ChevronRight size={15} aria-hidden="true" /></button>
       </div>}
+      {shown.some((c,i) => c.value != null && shown[i-1]?.value != null) && <TrendLegend single/>}
       <div className="kdrp-scroll">
         <div role="img" className="kdrp-plot" style={{ minWidth: size * (labels[0]?.includes("월") ? 70 : 38) }}
           aria-label={`${title}. ${labels.map((label, i) => label + " " + (values[i] == null ? "자료 없음" : fmt(values[i]))).join(", ")}`}>
           {ticks.map((level, i) => <div className="kdrp-gridline" key={level} style={{ top: 25 * i + "%" }}><span>{level}</span></div>)}
           <svg viewBox={`${100 * start / labels.length} 0 ${100 * size / labels.length} 100`} preserveAspectRatio="none" aria-hidden="true">
-            {segments.map(part => part.length > 1 && <polyline key={part[0].key}
-              points={part.map(c => c.x + "," + c.y).join(" ")} fill="none" vectorEffect="non-scaling-stroke" />)}
+            <GradeTrendLine points={shown}/>
           </svg>
           {labels.map((label, i) => {
             if (i < start || i >= end) return null;
             const [year, term] = label.split(" · ");
             return <div key={label} className="kdrp-observation" style={{ left: 100 * (i - start + .5) / size + "%" }} data-latest={latest === i}>
-              {columns[i].value != null ? <span style={{ top: columns[i].y + "%" }}><b>{fmt(values[i])}</b></span> : <span className="kdrp-gap">–</span>}
+              {columns[i].value != null ? <span style={{ top: columns[i].y + "%" }}><b style={labelBelow(shown,i-start) ? {top:11,bottom:"auto"} : undefined}>{fmt(values[i])}</b></span> : <span className="kdrp-gap">–</span>}
               <strong>{term || label}<small>{term ? year : ""}</small></strong>
             </div>;
           })}

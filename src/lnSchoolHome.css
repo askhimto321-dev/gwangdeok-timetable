@@ -148,12 +148,6 @@ html[data-kd-theme="light-new"] .ln-home-box button:active{background:#c8e8dc}
   html[data-kd-theme="light-new"] .ln-home-title button{font-size:13px}
   html[data-kd-theme="light-new"] .ln-home-tools .ln-home-links button{font-size:14px;gap:6px;padding:6px}
 }
-/* 공지와 시험 바로가기가 겹치는 날에도 마지막 업무가 보이도록 여백을 조절한다. */
-html[data-kd-theme="light-new"] .ln-day-column[data-posts] {--home-row:clamp(35px,4.8vh,47px);--home-pad:clamp(11px,1.4vh,16px);gap:10px}
-html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-title{min-height:25px;margin-bottom:6px}
-html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-news summary{padding-block:6px}
-html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-event{padding-block:4px;min-height:calc(var(--home-row) + 6px)}
-html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button{padding-block:5px}
 @media(max-width:940px){
   html[data-kd-theme="light-new"] .ln-school-home{grid-template-columns:minmax(0,1fr)}
 }
@@ -216,7 +210,7 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
   }
 }
 
-/* 두 위젯 모두 작업 영역의 일부다. 표 위에 고정하지 않고, 큰 화면에서만 옆으로 옮긴다. */
+/* 오늘 할 일과 업무 바로가기 공통 스타일. 홈의 두 열은 workPortal.css에서만 정의한다. */
 @media screen {
   html[data-kd-theme="light-new"] .ln-home-dock {
     display:flex;align-items:stretch;gap:10px;min-width:0;
@@ -240,14 +234,12 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
     & .ln-dock-links a svg {color:#31685c;flex:none}
     & :is(a,button):hover {color:#005641;background:#f0f8f6}
     & .ln-dock-empty {color:#526978;font-size:13px}
-    & .ln-dock-check ~ .ln-dock-check, & .ln-dock-more, & a ~ a, & .ln-dock-soon {display:none}
+    & a ~ a {display:none}
     & [role=alert] {color:#aa301c;font-size:13px}
   }
   html[data-kd-theme="light-new"] .kdp-today>p {font-size:15px;margin:22px;color:#486170}
   html[data-kd-theme="light-new"] .kd-quick-links.is-open .kd-quick-links-panel {max-height:calc(100dvh - 155px);overflow-y:auto;width:min(380px,calc(100vw - 36px));box-sizing:border-box;background:white}
   @media(max-width:1509px){
-    html[data-kd-theme="light-new"] .ln-home-secondary {gap:10px;--home-row:clamp(35px,4.85vh,44px);--home-pad:clamp(9px,1.35vh,14px)}
-    html[data-kd-theme="light-new"] .ln-home-secondary .ln-home-title {margin-bottom:6px}
     html[data-kd-theme="light-new"] .ln-bulletin .ln-home-lead {grid-template-columns:82px minmax(0,1fr) 17px;padding-block:7px}
     html[data-kd-theme="light-new"] .ln-bulletin .ln-home-news {padding-top:8px}
   }
@@ -257,24 +249,7 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
     html[data-kd-theme="light-new"] .ln-home-dock .ln-dock-heading {font-size:14px;gap:5px}
     html[data-kd-theme="light-new"] .ln-home-dock .ln-dock-heading svg:first-child {display:none}
   }
-  @media(min-width:1510px) {
-    html[data-kd-theme="light-new"] .kdn-app[data-kd-sec=home] .ln-school-home:has(.ln-home-dock:not(:empty)){
-      max-width:1660px!important;
-      grid-template-columns:minmax(0,1.24fr) minmax(0,1fr) clamp(222px,15vw,268px);
-      & .ln-home-secondary {display:grid;grid-column:span 2;grid-template-columns:subgrid;align-content:start}
-      & :is(.ln-bulletin,.ln-home-tools) {grid-column:1}
-      & .ln-home-dock {grid-column:2;grid-row:1/3;align-self:start;flex-direction:column;gap:14px}
-      & .ln-home-dock section {padding:13px 14px 9px}
-      & .ln-home-dock .ln-dock-heading {font-size:16px;padding-bottom:11px;border-bottom:1px solid #bfcfd1;margin-bottom:5px}
-      & .ln-home-dock :is(.ln-dock-check,a,.ln-dock-more) {display:flex;min-height:38px;padding-block:6px;gap:9px}
-      & .ln-home-dock :is(a,button) span {white-space:normal;overflow-wrap:anywhere}
-      & .ln-home-dock a + a {border-top:1px solid #e3e9eb}
-      & .ln-dock-soon {display:block;border-top:1px solid #c9d6db;margin:6px 0;padding:12px 0 0}
-      & .ln-dock-soon strong {font-size:13px;color:#536c77}
-      & .ln-dock-soon b {font-size:13px;color:#0a675a;min-width:40px}
-      & .ln-home-dock .ln-dock-more {font-size:13px;color:#086753;justify-content:space-between;border-top:1px solid #d5e1e4;margin-top:5px}
-    }
-  }
+
 }
 @media screen and (max-width:760px) {
   html[data-kd-theme="light-new"] .kdm-dash {
@@ -308,9 +283,6 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
     & .ln-student-links {grid-column:1;padding:12px}
     & .ln-student-links>button {background:#f2f6f6;border:1px solid #d6e2e3;border-radius:8px;min-height:41px;flex:auto;justify-content:start}
     & .ln-student-links>button:hover {background:#e2f5ed}
-    & .ln-home-secondary:not([data-priority]) .ln-home-tools {order:-1}
-    & .ln-home-secondary .ln-student-links {order:-2}
-    & .ln-home-secondary[data-priority] .ln-bulletin {order:-3}
     & .ln-bulletin .ln-home-events:has(> p) .ln-home-title {margin-bottom:0}
     & .ln-bulletin .ln-home-events>p {margin:2px 0 10px}
     & .ln-home-tools .ln-home-links button {min-height:44px}
@@ -319,16 +291,12 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
     & .ln-home-tools .ln-home-links button:enabled:is(:hover,:focus-visible) {background:#e1f3ec;color:#074c41}
     & .ln-home-links button>svg:last-child {display:none}
   }
-  @media(min-width:1510px) {
-    html[data-kd-theme="light-new"] .kdn-app[data-kd-sec=home] .ln-school-home:has(.ln-home-dock:not(:empty)) .ln-home-dock {grid-row:1/4}
-  }
   @media(max-width:1110px) {
     html[data-kd-theme="light-new"] .ln-school-home {grid-template-columns:minmax(0,1.15fr) minmax(350px,1fr);gap:12px}
   }
   @media(max-width:940px) {
     html[data-kd-theme="light-new"] .kdn-app[data-kd-sec="home"] .ln-school-home {
       display:flex;flex-direction:column;gap:10px;padding:12px 12px 20px!important;align-items:stretch;
-      & .ln-day-column {display:contents}
       & .ln-home-hero {order:-6;flex:none;height:auto;min-height:146px;max-height:none;padding:14px 14px 49px;gap:7px}
       & .ln-home-hero>span:first-of-type {max-width:100%;font-size:13px}
       & .ln-home-hero .ln-scene-tools {top:auto;bottom:7px;right:8px}
@@ -338,11 +306,6 @@ html[data-kd-theme="light-new"] .ln-day-column[data-posts] .ln-home-links button
       & .ln-home-tools .ln-home-links button {min-height:42px;font-size:14px}
       & .ln-home-tools .ln-home-title {gap:8px}
       & .ln-home-tools .ln-home-title h2 {font-size:16px}
-      & .ln-home-dock {order:-1}
-      & .ln-home-secondary:not([data-priority]) .ln-home-tools {order:-2}
-      & .ln-home-secondary .ln-student-links {order:-3}
-      & .ln-home-secondary[data-priority] .ln-bulletin {order:-4}
-      & .ln-home-secondary:not([data-priority]) .ln-bulletin {order:2}
       & .ln-home-classes col:nth-child(2) {width:33%}
       & .ln-home-classes tbody td:nth-child(2) {font-size:12px;white-space:normal}
       & .ln-home-classes .ln-home-move {min-width:0;padding-inline:4px}
