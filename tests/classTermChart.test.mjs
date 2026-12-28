@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { chartAxis, chartTerms, latestRise, matchTermRows, selectedTermRows, termSeries } from "../src/classTermChart.js";
+import { chartAxis, chartTerms, classSearchScope, latestRise, matchTermRows, selectedTermRows, termSeries } from "../src/classTermChart.js";
 
 const compiled = await build({
   stdin: {
@@ -85,4 +85,22 @@ test("동석차·빈 자료와 9등급제에서도 눈금 간격이 유효하고
     for (const value of values.filter(Number.isFinite)) assert.ok(y(value) >= 0 && y(value) <= 100);
     assert.ok(y(ticks[0]) < y(ticks.at(-1)));
   }
+});
+
+test("학생 검색은 명단만 좁히고 원래 반과 순위 기준을 유지한다", () => {
+  const roster = allRows.map((row,i) => ({...row, sid:"T"+(i+1), number:i+1}));
+  const scope = "1";
+  assert.equal(classSearchScope(roster,scope,"T4"),"2");
+  assert.equal(classSearchScope(roster,scope,""),scope);
+  assert.equal(classSearchScope(roster,scope,"일치하지 않음"),scope);
+  assert.equal(classSearchScope(roster,"all","T4"),"all");
+  assert.equal(classSearchScope(roster,scope,"예 시 D"),"2");
+  const ranking = makeClassRanking({rows:roster,allRows:roster,metric:"overall",yearWide:true});
+  const visible = matchTermRows(ranking.ordered, " 2반 4번 ");
+  assert.deepEqual(visible.map(row=>row.sid), ["T4"]);
+  assert.equal(ranking.columns[0].ranks.get(visible[0].sid),3);
+  assert.equal(ranking.columns[0].ranks.size,6);
+  assert.equal(matchTermRows(ranking.ordered,"").length,6);
+  assert.equal(matchTermRows(ranking.ordered,"T0").length,0);
+  assert.equal(matchTermRows([{classNumber:11,number:3}],"1반 3번").length,0);
 });

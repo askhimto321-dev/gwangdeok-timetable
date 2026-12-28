@@ -41,7 +41,7 @@ import { CutStrip, supportBandFor } from './naviVisuals.jsx';
 import { GradeInsights, GradeHeatmap, ReportTrend, heatLevel } from './gradeInsights.jsx';
 import GradeSimulator, { GradeSimPresetChips } from './GradeSimulator.jsx';
 import { buildTermRanks } from "./classTermRanks.js";
-import { matchTermRows, selectedTermRows } from "./classTermChart.js";
+import { classSearchScope, matchTermRows, selectedTermRows } from "./classTermChart.js";
 import { ClassTermTable, makeClassRanking, classRankingSheet } from "./ClassTermTable.jsx";
 import { CompareOverview, SemesterChips, printGradeComparison, COMPARE_COLORS } from './gradeCompareVisuals.jsx';
 import { collectVisibleTables, columnGroups, pickColumns, writeWorkbook, printElement, tableToAoa } from './tableExport.js';
@@ -585,6 +585,7 @@ export default function GradesSection({
   requestedGradeTab = "",
   requestedGradeTabNonce = 0,
   requestedGradePreset = "",
+  classQuery, clearClassQuery,
   viewMemory,
   onWorkspaceViewChange,
   onStudentTabChange,
@@ -1024,7 +1025,7 @@ export default function GradesSection({
           /></React.Suspense>
         </div>}
         {tab === "classGrades" && canClassGrades && (
-          <ClassGradeOverview startAll={isGradeHead} viewMemory={classViews} preset={requestedGradePreset} presetNonce={requestedGradeTabNonce} examWorkspaces={examWorkspaces} gdb={gdb} roster={roster} currentGrade={currentGrade} homeroomClass={staffHomeClass || ""} isAdmin /* 학급담임도 관리자처럼 학년 전체 반을 고를 수 있음(처음엔 자기 반) */ onOpenStudent={(sid,metric) => {
+          <ClassGradeOverview classQuery={classQuery} clearClassQuery={clearClassQuery} startAll={isGradeHead} viewMemory={classViews} preset={requestedGradePreset} presetNonce={requestedGradeTabNonce} examWorkspaces={examWorkspaces} gdb={gdb} roster={roster} currentGrade={currentGrade} homeroomClass={staffHomeClass || ""} isAdmin /* 학급담임도 관리자처럼 학년 전체 반을 고를 수 있음(처음엔 자기 반) */ onOpenStudent={(sid,metric) => {
             setClassReportSid(sid);
             setClassMetric(metric || "overall");
             setLookupSid(sid);
@@ -1550,7 +1551,7 @@ function CgSpark({ steps = [] }) {
 }
 // 반 성적 › 정기시험 '전 과목 보기': 한 정기시험에서 공동 저장된 과목을 학생별로 나란히(원점수·참고 등급) 보여 주고,
 // 과목 등급의 단순 평균으로 반 안 순위를 매깁니다(정기시험 파일에는 학점이 없어 가중하지 않음).
-function ClassExamAll({ exam, rosterRows = [], allClasses = false, classNo = "", tableSort = "rank", onSort, onOpenStudent, part = "head" }) {
+function ClassExamAll({ exam, rosterRows = [], query = "", allClasses = false, classNo = "", tableSort = "rank", onSort, onOpenStudent, part = "head" }) {
   const subjects = exam.subjects || [];
   const mean = list => (list.length ? list.reduce((sum, v) => sum + v, 0) / list.length : null);
   const rows = useMemo(() => rosterRows.map(row => {
@@ -1588,7 +1589,8 @@ function ClassExamAll({ exam, rosterRows = [], allClasses = false, classNo = "",
     </>;
   }
   if (!rows.length) return <EmptyBox text={`${where}에 ${exam.label} 점수가 없습니다.`} />;
-  const ordered = rows.slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : a.avg - b.avg || String(a.sid).localeCompare(String(b.sid)));
+  const ordered = matchTermRows(rows,query).slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : a.avg - b.avg || String(a.sid).localeCompare(String(b.sid)));
+  if (!ordered.length) return <div className="cg-foot cg-no-match" role="status">검색한 학생의 시험 성적이 없습니다.</div>;
   return <section className="cg-card">
     <div className="cg-tablebar"><b>{exam.label} · 전 과목 <small className="cg-subhint">원점수 · 참고 등급(과목별 학년 석차 5등급)</small></b><span>정렬</span><div className="cg-seg" role="group" aria-label="전 과목 성적 정렬">{[["rank", "평균 등급순"], ["sid", "학번순"]].map(([key, text]) => <button key={key} type="button" aria-pressed={tableSort === key} className={tableSort === key ? "is-on" : ""} onClick={() => onSort(key)}>{text}</button>)}</div></div>
     <div className="cg-table-wrap is-sticky"><table className="cg-table cg-sjt"><colgroup><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 120 }} /><col style={{ width: 96 }} />{subjects.map(item => <React.Fragment key={item.subject}><col /><col /></React.Fragment>)}</colgroup>
@@ -1608,7 +1610,7 @@ function ClassExamAll({ exam, rosterRows = [], allClasses = false, classNo = "",
   </section>;
 }
 // 반 성적 › 정기시험 과목 보기: 원점수(높을수록 좋음) KPI·분포와 순위 | 학번 | 이름 | 원점수 | 반 석차 | 학년 석차 표.
-function ClassExamStudents({ exam, rosterRows = [], allClasses = false, classNo = "", tableSort = "rank", onSort, onOpenStudent, part = "head" }) {
+function ClassExamStudents({ exam, rosterRows = [], query = "", allClasses = false, classNo = "", tableSort = "rank", onSort, onOpenStudent, part = "head" }) {
   const gradeScores = Object.values(exam.scores);
   const gradeRank = score => 1 + gradeScores.filter(other => other > score + 1e-9).length;
   // 학년 전체 원점수로 석차 → 5등급(누적 10·34·66·90%, 동점은 같은 등급). 성적 산출 화면과 같은 계산입니다.
@@ -1642,7 +1644,8 @@ function ClassExamStudents({ exam, rosterRows = [], allClasses = false, classNo 
     </>;
   }
   if (!rows.length) return <EmptyBox text={`${where}에 ${exam.subject} ${exam.title} 점수가 없습니다.`} />;
-  const ordered = rows.slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : b.score - a.score || String(a.sid).localeCompare(String(b.sid)));
+  const ordered = matchTermRows(rows,query).slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : b.score - a.score || String(a.sid).localeCompare(String(b.sid)));
+  if (!ordered.length) return <div className="cg-foot cg-no-match" role="status">검색한 학생의 시험 성적이 없습니다.</div>;
   return <section className="cg-card">
     <div className="cg-tablebar"><b>{exam.subject} {exam.label} 기준</b><span>정렬</span><div className="cg-seg" role="group" aria-label="과목별 성적 정렬">{[["rank", "순위순"], ["sid", "학번순"]].map(([key, text]) => <button key={key} type="button" aria-pressed={tableSort === key} className={tableSort === key ? "is-on" : ""} onClick={() => onSort(key)}>{text}</button>)}</div></div>
     <div className="cg-table-wrap is-sticky"><table className="cg-table cg-semtable"><colgroup><col style={{ width: 70 }} /><col style={{ width: 84 }} /><col style={{ width: 130 }} /><col /><col /><col /><col /></colgroup>
@@ -1758,12 +1761,12 @@ function changeParts(trend = []) {
   return [fmt2(prev.value), fmt2(last.value), Number((prev.value - last.value).toFixed(2))];
 }
 // 휴대폰 세로 반별 성적: 순위 · 학생 · 누적 · 직전 대비 변화만 한 줄로. 학기별 표는 가로 화면에서.
-function ClassRankList({ rows, ranked, val, delta, isSubject, onOpenStudent }) {
+function ClassRankList({ rows, ranked, val, delta, isSubject, allClasses, lastSid, onOpenStudent }) {
   return <div className="kdm-rank">
     <div className="kdm-rank-hd"><span>순위</span><span>학생</span><span>누적</span><span>변화</span></div>
     {rows.map(row => { const v = val(row); const rank = ranked.get(row.sid); const d = delta(row);
-      const body = <><span className={`r${rank && rank <= 3 ? " top" : ""}`}>{rank || "-"}</span><span className="nm"><b>{row.name}</b><small>{row.number ? `${row.number}번` : row.sid}</small></span><b className="v">{v == null ? (isSubject ? "미수강" : "-") : v.toFixed(2)}</b><em className={d == null ? "" : d > 0.004 ? "up" : d < -0.004 ? "down" : ""}>{d == null ? "–" : Math.abs(d) <= 0.004 ? "–" : `${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}`}</em></>;
-      return onOpenStudent ? <button key={row.sid} type="button" data-kdn-bare onClick={() => onOpenStudent(row.sid)}>{body}</button> : <div key={row.sid}>{body}</div>; })}
+      const body = <><span className={`r${rank && rank <= 3 ? " top" : ""}`}>{rank || "-"}</span><span className="nm"><b>{row.name}</b><small>{!allClasses && row.number ? `${row.number}번` : row.sid}</small></span><b className="v">{v == null ? (isSubject ? "미수강" : "-") : v.toFixed(2)}</b><em className={d == null ? "" : d > 0.004 ? "up" : d < -0.004 ? "down" : ""}>{d == null ? "–" : Math.abs(d) <= 0.004 ? "–" : `${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}`}</em></>;
+      return onOpenStudent ? <button key={row.sid} type="button" data-kdn-bare data-selected={lastSid === row.sid || undefined} onClick={() => onOpenStudent(row.sid)}>{body}</button> : <div key={row.sid}>{body}</div>; })}
     <p className="kdm-hint">줄을 누르면 그 학생 성적으로 · 학기별 표는 휴대폰을 가로로 돌려서 봐요</p>
   </div>;
 }
@@ -1842,7 +1845,7 @@ export function ClassGradeOverview({ viewMemory, ...props }) {
   return <ClassGradeView key={scope} memory={memory} {...props} />;
 }
 
-function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, homeroomClass = "", isAdmin = false, onOpenStudent: openStudent, onCounsel, examWorkspaces = null, preset = "", presetNonce = 0 }) {
+function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", clearClassQuery, startAll = false, homeroomClass = "", isAdmin = false, onOpenStudent: openStudent, onCounsel, examWorkspaces = null, preset = "", presetNonce = 0 }) {
   const [tourToken, setTourToken] = useState(0);
   const mobileList = useIsMobile() && isNewUi();
   const [semesterBreakdown, setSemesterBreakdown] = useClassChoice(memory, "semesterBreakdown", true);
@@ -1906,9 +1909,11 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
     return list.length ? list.reduce((sum, item) => sum + item.value, 0) / list.length : null;
   };
   const trendOf = row => isSubject ? subjectGradesOf(row, subjectName).filter(item => item.value != null) : (row?.trendsBy?.[metric] || row?.trend || []);
-  const classNo = isAdmin
+  const baseClass = isAdmin
     ? (pickedClass === "all" || classes.includes(pickedClass) ? pickedClass : classes[0] || "")
     : String(homeroomClass || "");
+  const studentQuery = view === "class" ? classQuery : "";
+  const classNo = isAdmin ? classSearchScope(allRows, baseClass, studentQuery) : baseClass;
   const allClasses = isAdmin && classNo === "all";
   // 개별 과목 목록: 학년 학생들의 학기별 과목을 모아 학기 순서로 묶습니다(수강자 3명 이상).
   const subjectOptions = useMemo(() => {
@@ -1970,7 +1975,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
     const total = letters.reduce((sum, letter) => sum + tally[letter], 0) + other;
     return total ? { lastKey, letters, counts: letters.map(letter => tally[letter]), total, other } : null;
   }, [isSubject, rows, subjectName]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ordered = rows.slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : tableSort === "number" ? ((Number(a.classNumber) || 0) - (Number(b.classNumber) || 0)) * (allClasses ? 1 : 0) || (Number(a.number) || 99) - (Number(b.number) || 99) : (ranked.get(a.sid) || 999) - (ranked.get(b.sid) || 999));
+  const ordered = matchTermRows(rows,studentQuery).slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : tableSort === "number" ? ((Number(a.classNumber) || 0) - (Number(b.classNumber) || 0)) * (allClasses ? 1 : 0) || (Number(a.number) || 99) - (Number(b.number) || 99) : (ranked.get(a.sid) || 999) - (ranked.get(b.sid) || 999));
   // 학기 열: 이 반 학생들에게 실제로 값이 있는(또는 과목 보기에서 열린) 학기만 머리글로 한 번 보여줍니다.
   // 5등급 학생의 9등급 환산값은 별도 칸으로(머리글에만 '9등급 환산'). 과목 보기 표에는 없습니다.
   const showConverted = !isSubject && rows.some(row => row?.[metric]?.converted != null);
@@ -2114,8 +2119,11 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
   const [charts, setCharts] = useClassChoice(memory, "charts", {});
   const [searches, setSearches] = useClassChoice(memory, "termSearches", {});
   const context = byRoom ? "rooms" : "class/" + classNo;
-  const query = searches[context] || "";
-  const setSearch = q => setSearches(prev => ({ ...prev, [context]:q }));
+  const query = studentQuery || searches[context] || "";
+  const setSearch = q => {
+    if (studentQuery) clearClassQuery?.();
+    setSearches(prev => ({ ...prev, [studentQuery ? "class/" + baseClass : context]:q }));
+  };
   const pick = ids => setCharts(prev => ({ ...prev, [context]:ids }));
   const ranking = useMemo(() => rankOption ? makeClassRanking({rows, allRows, metric, byRoom, yearWide, sort:rankSort}) : null,
     [rankOption, rows, allRows, metric, byRoom, yearWide, rankSort]);
@@ -2133,7 +2141,15 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
     if (!byRoom && (mode === "student" || mode === "table")) setStudentView(mode);
     setRankView(mode);
   };
-  const selected = graph ? selectedTermRows(ranking, charts[context]) : [];
+  // 직접 고른 비교 대상은 유지하고, 상단 검색은 목록과 그래프에만 잠시 반영한다.
+  const graphMatches = graph && studentQuery ? matchTermRows(ranking.ordered,studentQuery) : null;
+  const graphIds = !graphMatches ? charts[context] : graphMatches.length
+    ? [graphMatches[0].sid, ...(charts[context] || [])] : [];
+  const selected = graph ? selectedTermRows(ranking,graphIds) : [];
+  const pickComparison = ids => {
+    if (graphMatches?.length && !ids.includes(graphMatches[0].sid)) clearClassQuery?.();
+    pick(ids);
+  };
   const openGraph = id => {
     if (id) { pick([id]); setChartGrades(false); }
     else {
@@ -2173,7 +2189,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
             {[["class", isAdmin ? "반 성적" : "우리 반"], ["compare", "반 비교"], ...(canMatrix ? [["trend", "추이·순위"]] : [])].map(([key, label]) =>
               <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={activeTab === key ? "is-on" : ""} onClick={() => selectView(key)}>{label}</button>)}
           </div>
-          {isAdmin && view === "class" && <select data-tour="cg-class" value={classNo} onChange={event => setPickedClass(event.target.value)} aria-label="반 선택"><option value="all">전체 반</option>{classes.map(value => <option key={value} value={value}>{value}반</option>)}</select>}
+          {isAdmin && view === "class" && <select data-tour="cg-class" value={classNo} onChange={event => { if (studentQuery) clearClassQuery?.(); setPickedClass(event.target.value); }} aria-label="반 선택"><option value="all">전체 반</option>{classes.map(value => <option key={value} value={value}>{value}반</option>)}</select>}
           {!isExam && (view === "class" ? rows.length > 0 : hasSemesterStats) &&
             <button type="button" className="cg-ghost cg-summary-toggle no-print" data-kdn-bare data-tour="cg-kpis" aria-expanded={showSummary}
               onClick={() => setShowSummary(v => !v)}><BarChart3 size={16} />{showSummary ? "요약 접기" : "요약 보기"}</button>}
@@ -2184,7 +2200,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
               aoa:[["학번","이름",...ranking.columns.flatMap(col => [col.label+" · 평균등급",col.label+" · "+ranking.group])],
                 ...visibleRanking.ordered.map(row => [row.sid, row.name, ...ranking.columns.flatMap(col => [col.value(row) ?? "", col.ranks.get(row.sid) ?? ""])])]
             }] : []} fileName={() => `${currentGrade}학년_${view === "compare" ? "반비교" : allClasses ? "전체반" : `${classNo}반`}_${metricLabel}_${new Date().toISOString().slice(0, 10)}`} />
-          {(view === "class" || showRanks) && <button type="button" className="cg-ghost no-print" data-kdn-bare title={matrix ? "선택 학기와 성적 항목으로 전체 학생 인쇄" : undefined} onClick={() => {
+          {(view === "class" || showRanks) && <button type="button" className="cg-ghost no-print" data-kdn-bare title={matrix ? (studentQuery ? "검색 결과 인쇄" : "선택 학기와 성적 항목으로 전체 학생 인쇄") : undefined} onClick={() => {
             const title = `${currentGrade}학년 ${allClasses ? "전체 반" : `${classNo}반`} 성적`;
             if (showRanks) printClassDetail(classRankingSheet(graph ? {...ranking, ordered:selected} : visibleRanking), `${byRoom ? currentGrade+"학년 반 비교" : title} · ${metricLabel} · ${ranking.group}`);
             else if (matrix) printTermMatrix(cgRootRef.current?.querySelector(".v7-matrix table"), title);
@@ -2193,7 +2209,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
               const detail = isSubject ? classSubjectSheet(ordered, ranked, subjectName, semCols) : classExamSheet(source);
               printClassDetail(detail, `${title} · ${metricLabel}${isExam ? " · 참고 등급" : ""}`);
             } else printGradeComparison(ordered, ranked, currentGrade, title+" ·", { metric, group: metricLabel, keepOrder: true });
-          }} disabled={graph ? !selected.length : showRanks ? !visibleRanking.ordered.length : !rows.length}><Printer size={15} />{graph ? "선택 비교표 인쇄" : "인쇄·PDF"}</button>}
+          }} disabled={graph ? !selected.length : showRanks ? !visibleRanking.ordered.length : !ordered.length}><Printer size={15} />{graph ? "선택 비교표 인쇄" : "인쇄·PDF"}</button>}
         </div>
       </div>
       {!matrix && <div className="cg-tools-row">
@@ -2220,14 +2236,14 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
         {achievementInfo && <div className="cg-hist-split is-one"><ClassGradeHistogram metricLabel={metricLabel} bins={achievementInfo.letters.map((_, i) => [i, i + 1])} counts={achievementInfo.counts} total={achievementInfo.total} scale={5} avg={null}
           labels={achievementInfo.letters} title={`${metricLabel} 성취도 분포`} note={`${SEMESTER_LABELS[achievementInfo.lastKey] || achievementInfo.lastKey} 기준${achievementInfo.other ? ` · 그 외(P 등) ${achievementInfo.other}명` : ""}`} /></div>}
       </>}
-      {matrix && <ClassTermMatrix memory={memory} key={currentGrade+"-"+classNo} rows={rosterRows} allClasses={allClasses} scale={scale} onOpenStudent={onOpenStudent} filters={filters}/>}
+      {matrix && <ClassTermMatrix query={studentQuery} memory={memory} key={currentGrade+"-"+classNo} rows={rosterRows} allClasses={allClasses} scale={scale} onOpenStudent={onOpenStudent} filters={filters}/>}
       {view === "compare" && !hasSemesterStats && <div className="cg-foot">아직 올라온 학기 성적이 없어요. 아래 과목별 반 비교에서 선생님 ZONE에 저장한 정기시험을 볼 수 있어요.</div>}
       {view === "compare" && hasSemesterStats && showSummary && <ClassBandCompare metricLabel={metricLabel} classStats={sortedStats} sortKey={cmpSort} scale={scale} gradeMean={gradeMean} highlight={String(homeroomClass || (isAdmin ? "" : classNo))} onPick={isAdmin ? no => { setPickedClass(no); selectView("class"); } : null} />}
     </section>
-    {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="table" />}
-    {view === "class" && isExam && examPick && <ClassExamStudents exam={examPick} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} part="table" />}
+    {view === "class" && isExam && examAll && <ClassExamAll exam={examAll} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} query={studentQuery} part="table" />}
+    {view === "class" && isExam && examPick && <ClassExamStudents exam={examPick} rosterRows={rosterRows} allClasses={allClasses} classNo={classNo} tableSort={tableSort} onSort={setTableSort} onOpenStudent={onOpenStudent} query={studentQuery} part="table" />}
     {showRanks && <ClassTermTable ranking={visibleRanking} metricLabel={metricLabel} scrollRef={rankScroll}
-      chart={graph ? {context, selected, onPick:pick, grades:chartGrades, onGrades:setChartGrades, scale} : null}
+      chart={graph ? {context, selected, onPick:pickComparison, grades:chartGrades, onGrades:setChartGrades, scale} : null}
       onChart={openGraph} expanded={showSummary} search={query} setSearch={setSearch}
       setSort={setOrdering} lastSid={byRoom ? classNo : focused?.sid}
       onAnalyze={byRoom ? null : track} mobileTerm={mobileTerm} onMobileTerm={setMobileTerm}
@@ -2240,12 +2256,14 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
           if (!graph && !detail) memory.focusIds = { ...focusIds, [context]:sid };
           onOpenStudent(sid);
         })} />}
+    {view === "class" && !isExam && !matrix && !showRanks && !ordered.length && !!studentQuery &&
+      <div role="status" className="cg-foot cg-no-match">조건에 맞는 학생이 없습니다.</div>}
     {view === "class" && !isExam && !matrix && !showRanks && (!rows.length ? <EmptyBox text={isSubject && takersOnly && rosterRows.length ? `${allClasses ? "전체 반" : `${classNo}반`}에 ${subjectName} 수강자가 없습니다.` : `${classNo}반 학생 명단이 없습니다.`} /> : <section className="cg-card">
       <div className="cg-tablebar"><b>{metricLabel} 기준</b>{isSubject && <button type="button" data-kdn-bare className={`cg-takers${takersOnly ? " is-on" : ""}`} aria-pressed={takersOnly} onClick={() => setTakersOnly(value => !value)}>{takersOnly ? "✓ " : ""}수강자만 <small>{rosterRows.filter(row => val(row) != null).length}/{rosterRows.length}명</small></button>}<span>정렬</span><div className="cg-seg" role="group" aria-label="학급 성적 정렬">{[["rank", "순위순"], ["sid", "학번순"]].map(([key, label]) => <button key={key} type="button" aria-pressed={tableSort === key} className={tableSort === key ? "is-on" : ""} onClick={() => setTableSort(key)}>{label}</button>)}</div></div>
-      {mobileList ? <ClassRankList rows={ordered} ranked={ranked} val={val} delta={delta} isSubject={isSubject} onOpenStudent={onOpenStudent} /> : isSubject ? <div className="cg-table-wrap is-sticky"><table className="cg-table cg-sjt"><colgroup><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 170 }} />{semCols.map(key => <React.Fragment key={key}><col /><col /><col /><col /></React.Fragment>)}</colgroup>
+      {mobileList ? <ClassRankList allClasses={allClasses} rows={ordered} ranked={ranked} val={val} delta={delta} isSubject={isSubject} lastSid={memory.lastSid} onOpenStudent={onOpenStudent} /> : isSubject ? <div className="cg-table-wrap is-sticky"><table className="cg-table cg-sjt"><colgroup><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 170 }} />{semCols.map(key => <React.Fragment key={key}><col /><col /><col /><col /></React.Fragment>)}</colgroup>
       <thead><tr className="h1"><th rowSpan={2}>순위</th><th rowSpan={2}>학번</th><th rowSpan={2}>이름</th>{semCols.map(key => { const [y, t] = key.split("-"); return <th key={key} colSpan={4} className="sem"><span>{y}학년 {t}학기</span><b>{subjectName}</b></th>; })}</tr>
       <tr className="h2">{semCols.map(key => ["원점수", "석차", "등급", "성취도"].map((label, col) => <th key={`${key}-${label}`} className={col ? "" : "gstart"}>{label}</th>))}</tr></thead>
-      <tbody>{ordered.map(row => { const rank = ranked.get(row.sid); return <tr key={row.sid}>
+      <tbody>{ordered.map(row => { const rank = ranked.get(row.sid); return <tr key={row.sid} data-selected={memory.lastSid === row.sid || undefined}>
         <td><span className={`cg-sj-rank${rank && rank <= 3 ? " top" : ""}`}>{rank || "-"}</span></td>
         <td className="cg-sj-dim">{row.sid}</td>
         <td className="cg-sj-name">{onOpenStudent ? <button type="button" data-kdn-bare onClick={() => onOpenStudent(row.sid)} >{row.name}</button> : <span>{row.name}</span>}</td>
@@ -2258,7 +2276,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, startAll = false, h
       </tr>; })}</tbody></table></div> : <div className="cg-table-wrap is-sticky"><table className="cg-table cg-semtable"><colgroup><col style={{ width: 70 }} /><col style={{ width: 84 }} /><col style={{ width: 130 }} /><col style={{ width: 110 }} />{showConverted && <col style={{ width: 92 }} />}<col style={{ width: 190 }} />{semCols.map(key => <col key={key} />)}</colgroup>
       <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c res" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c res" rowSpan={2}>9등급 환산</th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>추이 · 직전 대비</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
       <tr className="h2">{semCols.length ? semCols.map((key, index) => { const [y, t] = key.split("-"); return <th key={key} data-x-heads={JSON.stringify([`${y}학년 ${t}학기`, `${y}학년 ${t}학기 변화량(+ 상승)`])} className={`c cg-semhead y${y} t${t}${index && t === "1" ? " ybreak" : ""}`}><span>{y}학년 {t}학기</span></th>; }) : <th className="c" data-x-span={2}>-</th>}</tr></thead>
-      <tbody>{ordered.map(row => { const v = val(row); const rank = ranked.get(row.sid); return <tr key={row.sid}>
+      <tbody>{ordered.map(row => { const v = val(row); const rank = ranked.get(row.sid); return <tr key={row.sid} data-selected={memory.lastSid === row.sid || undefined}>
         <td className="c" data-x={rank || ""}>{rank ? <span className={`cg-rank${rank <= 3 ? " top" : ""}`}>{rank}<small>위</small></span> : "-"}</td>
         <td className="c cg-sj-dim">{row.sid}</td>
         <td className="c cg-sj-name">{onOpenStudent ? <button type="button" data-kdn-bare onClick={() => onOpenStudent(row.sid)}>{row.name}</button> : <span>{row.name}</span>}</td>
@@ -3661,8 +3679,9 @@ function printTermMatrix(source, title) {
 }
 
 // 한 반은 연속 목록으로 보고 전체 반만 나눈다. 인쇄·엑셀용으로 모든 행을 유지한다.
-function ClassTermMatrix({ memory, rows, allClasses, onOpenStudent, scale, filters }) {
-  const terms = SEMESTER_KEYS.filter((_,i)=>rows.some(r=>r.semesterSubjects?.[i]?.length));
+function ClassTermMatrix({ memory, rows:classRows, query, allClasses, onOpenStudent, scale, filters }) {
+  const rows = matchTermRows(classRows,query);
+  const terms = SEMESTER_KEYS.filter((_,i)=>classRows.some(r=>r.semesterSubjects?.[i]?.length));
   const [term,setTerm] = useClassChoice(memory, "matrixTerm", "");
   const [mode,setMode] = useClassChoice(memory, "matrixMode", "석차등급");
   const [page,setPage] = useClassChoice(memory, "matrixPage", 0);
@@ -3674,13 +3693,15 @@ function ClassTermMatrix({ memory, rows, allClasses, onOpenStudent, scale, filte
   const subjects = Array.from(new Set(list.flatMap(o=>[...o.items.keys()])));
   const pageSize = allClasses ? 10 : Math.max(1, rows.length);
   const pages = Math.max(1, Math.ceil(rows.length/pageSize));
-  const shown = Math.min(page,pages-1);
+  const [searchPage,setSearchPage] = useState({query:"",page:0});
+  const shown = Math.min(query ? (searchPage.query === query ? searchPage.page : 0) : page,pages-1);
+  const showPage = next => query ? setSearchPage({query,page:next}) : setPage(next);
   const scroll = useRef(null);
-  useClassTableScroll(scroll, memory, `matrix/${allClasses ? "all" : rows[0]?.classNumber}/${active}/${shown}`);
+  useClassTableScroll(scroll, memory, `matrix/${allClasses ? "all" : classRows[0]?.classNumber}/${active}/${shown}`);
   return <div className="v7-matrix" data-scale={scale} data-colored={colored}>
     <div className="v7-between">
       {filters}
-      <select aria-label="성적 학기" value={active} onChange={e=>{setTerm(e.target.value);setPage(0)}}>
+      <select aria-label="성적 학기" value={active} onChange={e=>{setTerm(e.target.value);showPage(0)}}>
         {terms.map(t=><option key={t} value={t}>{SEMESTER_LABELS[t]}</option>)}
       </select>
       <div className="v7-seg" role="group" aria-label="표시 성적">{["석차등급","원점수","성취도"].map(m=><button key={m} type="button" aria-pressed={m===mode} onClick={()=>setMode(m)}>{m}</button>)}</div>
@@ -3702,10 +3723,11 @@ function ClassTermMatrix({ memory, rows, allClasses, onOpenStudent, scale, filte
         <td>{gradeFixed(r.trend.find(t=>t.key===active)?.value)}</td><td>{gradeFixed(r.overall.primary)}</td>
       </tr>)}</tbody>
     </table></div>
+    {!rows.length && query && <div role="status" className="cg-foot cg-no-match">조건에 맞는 학생이 없습니다.</div>}
     <div className="v7-between"><span>{pages>1 && `${shown*pageSize+1} – ${Math.min((shown+1)*pageSize,rows.length)} / `}{rows.length}명 · 전체 {subjects.length}과목</span>
-      {pages>1 && <div className="v7-pages"><button type="button" aria-label="이전 페이지" disabled={shown===0} onClick={()=>setPage(shown-1)}>‹</button>
-        {Array.from({length:pages},(_,n)=>Math.abs(n-shown)<=2 && <button type="button" key={n} aria-current={shown===n?"page":undefined} onClick={()=>setPage(n)}>{n+1}</button>)}
-        <button type="button" aria-label="다음 페이지" disabled={shown===pages-1} onClick={()=>setPage(shown+1)}>›</button></div>}
+      {pages>1 && <div className="v7-pages"><button type="button" aria-label="이전 페이지" disabled={shown===0} onClick={()=>showPage(shown-1)}>‹</button>
+        {Array.from({length:pages},(_,n)=>Math.abs(n-shown)<=2 && <button type="button" key={n} aria-current={shown===n?"page":undefined} onClick={()=>showPage(n)}>{n+1}</button>)}
+        <button type="button" aria-label="다음 페이지" disabled={shown===pages-1} onClick={()=>showPage(shown+1)}>›</button></div>}
       {mode==="석차등급" && <label className="cg-color-toggle no-print"><input type="checkbox" checked={colored} onChange={e=>setColored(e.target.checked)} />모든 등급에 색 표시</label>}
     </div>
   </div>;

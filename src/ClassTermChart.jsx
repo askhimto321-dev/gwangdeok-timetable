@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { GradeTrendLine, TrendLegend, labelBelow } from "./GradeTrendLine.jsx";
+import { GradeTrendLine, TrendLegend, termLabelPosition } from "./GradeTrendLine.jsx";
 import { Check, Search, X } from "lucide-react";
 import { chartAxis, chartLimit, matchTermRows, termSeries } from "./classTermChart.js";
 
@@ -11,7 +11,14 @@ function SeriesLine({ values, y, miniature = false, label }) {
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
       <GradeTrendLine points={points} miniature={miniature} stroke="currentColor"/>
     </svg>
-    {points.map((p,i) => p && <i key={i} style={{left:p.x+"%",top:p.y+"%"}}>{label && <b style={labelBelow(points,i) ? {top:8,bottom:"auto"} : undefined}>{label(values[i])}</b>}</i>)}
+    {points.map((p,i) => {
+      if (!p) return null;
+      const position = label && termLabelPosition(points,i);
+      return <i key={i} style={{left:p.x+"%",top:p.y+"%"}}>
+        {position && <b data-below={position.below} data-side={position.side}
+          style={position.side ? {"--line-clearance":position.clearance+"cqw"} : undefined}>{label(p.value)}</b>}
+      </i>;
+    })}
   </div>;
 }
 
@@ -154,12 +161,12 @@ export function TermPlot({ terms, series, ids, grades, label, limit, byRoom, foc
   const active = term => term === focus;
   const format = value => grades ? value.toFixed(2) : rankLabel(value);
   return <>
-      {hasValues ? <div className="cg-plot" role="img" aria-label={"학기별 "+label+" 추이. 자세한 수치는 그래프 아래 표에서 확인할 수 있습니다."}>
+      {hasValues ? <div className="cg-plot" data-terms={terms.length} role="img" aria-label={"학기별 "+label+" 추이. 자세한 수치는 그래프 아래 표에서 확인할 수 있습니다."}>
         {axis.ticks.map(v => <div className="cg-tick" key={v} style={{top:axis.y(v)+"%"}}><span>{format(v)}</span></div>)}
         {terms.map((col,i) => <div className="cg-guide" key={col.term} data-active={active(col.term)}
             style={{left:xAt(i,terms.length)+"%"}}><span>{col.term}</span></div>)}
         {series.map((values,i) => <div key={ids[i]} data-series={i}>
-          <SeriesLine values={values} y={axis.y} label={single ? format : undefined}/>
+          <SeriesLine values={values} y={axis.y} label={single ? value => grades ? format(value) : <>{value}<span>위</span></> : undefined}/>
         </div>)}
         {terms.map((col,i) => <div key={col.term} className="cg-hit" aria-hidden="true"
           style={{left:(i ? xAt(i-0.5,terms.length) : 0)+"%", right:(i === terms.length-1 ? 0 : 100-xAt(i+0.5,terms.length))+"%"}}

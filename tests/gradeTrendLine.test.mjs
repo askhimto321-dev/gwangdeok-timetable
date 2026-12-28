@@ -7,12 +7,12 @@ const compiled = await build({
     contents: `
       import React from "react";
       import { renderToStaticMarkup as render } from "react-dom/server";
-      import { GradeTrendLine, TrendLegend, trendDirection, countTrendDirections, labelBelow } from "./src/GradeTrendLine.jsx";
+      import { GradeTrendLine, TrendLegend, trendDirection, countTrendDirections, labelBelow, termLabelPosition } from "./src/GradeTrendLine.jsx";
       import { TermSpark, TermPlot } from "./src/ClassTermChart.jsx";
       import SchoolGradeTrend from "./src/SchoolGradeTrend.jsx";
       import { CompareOverview } from "./src/gradeCompareVisuals.jsx";
       import { ReportTrend } from "./src/gradeInsights.jsx";
-      export { trendDirection, countTrendDirections, labelBelow };
+      export { trendDirection, countTrendDirections, labelBelow, termLabelPosition };
       export const legend = () => render(React.createElement(TrendLegend));
       export const line = values => render(React.createElement(GradeTrendLine, {
         points:values.map((value,i) => value == null ? null : {x:i,y:4,value}),
@@ -41,7 +41,7 @@ const compiled = await build({
   bundle:true, platform:"browser", write:false, format:"esm",
   define:{ "process.env.NODE_ENV":'"production"' },
 });
-const { trendDirection, countTrendDirections, labelBelow, line, spark, plot, compare, school, report, legend } = await import(
+const { trendDirection, countTrendDirections, labelBelow, termLabelPosition, line, spark, plot, compare, school, report, legend } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled.outputFiles[0].contents).toString("base64"));
 const segments = html => html.match(/<polyline[^>]*data-trend[^>]*>/g) ?? [];
 const directions = html => segments(html).map(element=>element.match(/data-trend="(\w+)"/)[1]);
@@ -102,4 +102,18 @@ test("직전 두 학기의 기록이 모두 있어야 변화 인원으로 센다
     [{key:"1-2", value:3}, {key:"2-1", value:from}, {key:"2-2", value:to}]);
   assert.deepEqual(countTrendDirections(rows, row => row, "2-1", "2-2"), { up:1, flat:1, down:1, missing:3 });
   assert.equal(countTrendDirections(rows, row => row, undefined, "1-2").missing, 6);
+});
+
+test("학생 분석은 오르막과 내리막의 중간값을 선에서 비켜 표시한다", () => {
+  const place = (values,i=1) => termLabelPosition(values.map((y,j)=>y==null?null:{x:j*25,y}),i);
+  assert.deepEqual(place([80,60,40]), {below:false,side:"left",clearance:2.5});
+  assert.deepEqual(place([40,60,80]), {below:true,side:"left",clearance:2.5});
+  assert.equal(place([40,60,90]).side, "right");
+  assert.equal(place([70,60,20]).side, "right");
+  assert.deepEqual(place([51,50,49]), {below:false});
+  assert.deepEqual(place([20,100,35]), {below:true});
+  assert.deepEqual(place([null,50,40]), {below:true});
+  assert.deepEqual(place([42,79,57,31],0), {below:false});
+  assert.deepEqual(place([42,79,57,31],3), {below:false});
+  assert.deepEqual(place([238,238,238]), {below:false});
 });
