@@ -31,8 +31,9 @@
     & table.ln-cuts-table tbody td:last-child>span {border-radius:5px!important; padding:3px 7px!important}
     & table.ln-navi-list {font-variant-numeric:tabular-nums}
     & .kdn-rcard-head small, & .kdn-rcard-foot small {white-space:normal!important; overflow-wrap:anywhere; word-break:keep-all; line-height:1.4}
-    & .kdn-rcard-foot {gap:6px;flex-wrap:wrap}
-    & .kdn-rcard-foot small {order:-1;flex:1 0 100%}
+    & .kdn-rcard-foot {gap:6px;grid-template-columns:minmax(0,1fr) auto auto}
+    & .kdn-rcard-foot small {order:-1;grid-column:1/-1}
+    & .kdn-rcard-foot>span {justify-self:start}
     & .kdn-rcard-foot button {padding-inline:8px!important}
     & .kdn-rcard-scale .z {min-width:3px; background:#407eae}
     & .kdn-rcard-scale .me {background:#cc4f17; box-shadow:0 0 0 1px #fff}
