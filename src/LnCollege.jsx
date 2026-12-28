@@ -198,6 +198,17 @@ function MajorMinimum({ result, grades, round, children }) {
   </section>;
 }
 
+// 화면 확대나 접힌 메뉴에 따라 달라지는 상단 고정 영역의 실제 높이.
+function collegeTopInset(inset=0) {
+  for (const bar of document.querySelectorAll(".kdn-top-nav, .kdn-work-bar")) {
+    const style=getComputedStyle(bar);
+    if (style.position!=="sticky" && style.position!=="fixed") continue;
+    const box=bar.getBoundingClientRect();
+    if (box.height && box.top<=inset+8) inset=Math.max(inset,box.bottom+8);
+  }
+  return inset;
+}
+
 export function CollegeMajor({university,department,region,representativeKind,fields=[],tracks=[],grades,round,progress,loading,caption,cutoffBasis,onBack,onMore,children,inline=false,docked=false}) {
   const paper=useRef(null);
   const [index,setIndex]=useState(0);
@@ -228,12 +239,7 @@ export function CollegeMajor({university,department,region,representativeKind,fi
     const frame=requestAnimationFrame(()=>{
       const top=panel.getBoundingClientRect().top;
       let inset=(parseFloat(getComputedStyle(panel).scrollMarginTop) || 0)*(panel.currentCSSZoom || 1);
-      for (const bar of document.querySelectorAll(".kdn-top-nav, .kdn-work-bar")) {
-        const style=getComputedStyle(bar);
-        if (style.position!=="sticky" && style.position!=="fixed") continue;
-        const box=bar.getBoundingClientRect();
-        if (box.height && box.top<=inset+8) inset=Math.max(inset,box.bottom+8);
-      }
+      inset=collegeTopInset(inset);
       if (top<inset || top>window.innerHeight*0.5 || panel.clientWidth<600) window.scrollBy({top:top-inset,behavior:"instant"});
     });
     return ()=>cancelAnimationFrame(frame);
@@ -360,6 +366,22 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
   const [folded,setFolded]=useState(false);
   const [picked,setPicked]=useState(null);
   const dockId=useId();
+  const listRef=useRef(null);
+  useLayoutEffect(()=>{
+    const list=listRef.current;
+    if (!canDock || folded || !list) return;
+    const measure=()=>{
+      const rect=list.getBoundingClientRect();
+      const inset=collegeTopInset(8);
+      // 목록이 창보다 길면 전체 페이지와 함께 내려가 마지막 행까지 접근할 수 있다.
+      const fits=rect.height+inset+12<=window.innerHeight;
+      list.style.setProperty("--co-list-top",fits ? inset/(list.currentCSSZoom || 1)+"px" : "auto");
+    };
+    const observer=new ResizeObserver(measure);
+    observer.observe(list);
+    window.addEventListener("resize",measure);
+    return ()=>{observer.disconnect();window.removeEventListener("resize",measure);};
+  },[canDock,folded,!!compare.grid]);
   if (!rows.length && !statusTabs) return null;
   const filters=[["","전체"],["satisfied","충족"],["unsatisfied","미충족"],["no-minimum","최저 없음"],["other","확인 필요"]];
   const {searched,filtered,bucket}=filterCollegeRows(rows,statusFor,{query,filter});
@@ -383,7 +405,17 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
   // 페이지·검색 범위를 벗어난 대학의 상세가 남지 않도록 현재 목록에서만 선택한다.
   const current=docked && (visible.find(row=>details(row).key===picked) || visible[0]);
   const currentKey=current ? details(current).key : null;
-  const openDock=key=>{setPicked(key);setFolded(false);};
+  const openDock=key=>{
+    setPicked(key);
+    setFolded(false);
+    // 아래쪽 행에서 전형을 바꿀 때에만 가려진 상세 제목을 다시 보여 준다.
+    requestAnimationFrame(()=>{
+      const panel=root.current?.querySelector(".co-dock");
+      if (!panel) return;
+      const offset=panel.getBoundingClientRect().top-collegeTopInset(8);
+      if (offset<0) window.scrollBy({top:offset,behavior:"instant"});
+    });
+  };
   const closeDock=()=>{
     root.current?.querySelector('.co-row[data-expanded="true"] .co-open')?.focus({preventScroll:true});
     setFolded(true);
@@ -429,7 +461,7 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
         closeDock();
       }
     }}>
-      <div className="co-left">
+      <div className="co-left" ref={listRef}>
         {filtered.length ? <CollegeRows key={JSON.stringify([index,query,filter])} rows={visible}
           details={details} compare={compare} renderMajor={renderMajor} caption={caption} counseling={counseling} admission={admission}
           dock={canDock?{id:dockId,currentKey,open:openDock,close:closeDock}:null}

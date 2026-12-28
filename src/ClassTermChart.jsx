@@ -44,9 +44,10 @@ export function RankChange({ terms, row, onChart }) {
   const { values, direction, endpoints, description } = rankSummary(terms,row);
   const limit = Math.max(...terms.map(col => col.ranks.size));
   return <button type="button" data-kdn-bare className="cg-rank-rise" data-direction={direction}
-    title={description+" · 추이 비교"} aria-label={row.name+" 순위 그래프 보기, "+description} onClick={() => onChart(row.sid)}>
+    title={endpoints+" · "+description+" · 추이 비교"} aria-label={row.name+" 순위 그래프 보기, "+description} onClick={() => onChart(row.sid)}>
     <TermSpark values={values} limit={limit}/>
-    <span>{endpoints}</span>
+    <small>{terms[0].term} → {terms.at(-1).term}</small>
+    <span aria-hidden="true"><b>{rankLabel(values[0])}</b> → <b>{rankLabel(values.at(-1))}</b></span>
   </button>;
 }
 

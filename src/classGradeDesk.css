@@ -45,14 +45,34 @@
     & .v7-pages button:disabled {opacity:.45; cursor:default}
     & .v7-pages button:is([aria-current="page"],:enabled:hover) {background:var(--desk-active)!important; color:var(--desk-accent)!important; font-weight:750}
     & .v7-matrix {display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:10px 14px; min-width:0}
-    & .v7-scroll {
-      min-width:0; max-width:100%; max-height:max(310px,100dvh - 330px); overflow:auto;
-      scroll-padding-top:68px; border-bottom:1px solid var(--desk-line);
+    & .cg-card:has(.v7-matrix) {overflow:clip}
+    & .v7-matrix .v7-scroll {
+      min-width:0;max-width:100%;overflow:visible;border-bottom:1px solid var(--desk-line);
+    }
+    & .v7-matrix .v7-scroll::before {content:none!important}
+    & .cg-subject-pages {
+      display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+      & :is(button,select) {
+        display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:34px;
+        font:inherit;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;
+        padding:5px 9px;border-radius:7px;cursor:pointer;
+        background:var(--desk-paper);color:var(--desk-ink);border:1px solid var(--desk-line);
+        &:focus-visible {outline:2px solid var(--desk-accent);outline-offset:2px}
+      }
+      & button {flex:none}
+      & button:disabled {cursor:default;opacity:.48}
+      & button:enabled:hover {background:var(--desk-active);color:var(--desk-accent)}
+      & select {min-width:0;max-width:min(48%,420px);text-overflow:ellipsis;background:var(--desk-soft)}
+    }
+    @media (max-width:760px) {
+      & .cg-subject-pages button {min-width:40px;min-height:40px}
+      & .cg-subject-pages button span {display:none}
+      & .cg-subject-pages select {flex:1;max-width:none;min-height:40px}
     }
     & .v7-matrix table.v7-grid {
       --grid-line:color-mix(in srgb,var(--desk-line) 88%,var(--desk-muted));
       --grid-divider:color-mix(in srgb,var(--desk-line) 65%,var(--desk-muted));
-      width:100%!important; min-width:calc(336px + 76px * var(--subject-count))!important;
+      width:100%!important; min-width:0!important;
       table-layout:fixed!important; border-collapse:separate!important; border-spacing:0!important;
       border:solid var(--grid-line)!important; border-width:1px 0 0 1px!important;
       & tr>:is(td,th) {
@@ -64,7 +84,7 @@
         color:var(--desk-ink)!important; background:var(--desk-paper)!important;
       }
       & tr>th {
-        position:sticky; top:0; z-index:2; font-size:14px!important; font-weight:700; text-wrap:balance;
+        position:sticky; top:var(--cg-sticky-top,0px); z-index:2; font-size:14px!important; font-weight:700; text-wrap:balance;
         word-break:keep-all!important; padding-inline:2px!important;
         background:var(--desk-soft)!important; border-bottom-color:var(--grid-divider)!important;
       }
@@ -91,6 +111,30 @@
       & tbody tr[data-selected="true"] td {background:var(--desk-active)!important; border-bottom-color:var(--desk-accent)!important}
       & tbody tr[data-selected="true"] td:first-child {color:var(--desk-accent);font-weight:750}
     }
+    & .v7-matrix table.v7-grid[data-compact] {
+      & tr>[data-offpage] {display:none!important}
+      & tr[hidden] {display:none!important}
+    }
+    /* 좁은 화면에서도 학생 식별 열과 두 내신 값은 모든 과목 묶음에 남긴다. */
+    & .v7-matrix table.v7-grid[data-compact=true] {
+      &, & :is(thead,tbody) {display:block}
+      & thead {position:sticky;top:var(--cg-sticky-top,0px);z-index:2}
+      & tr {
+        display:grid;grid-template-columns:clamp(82px,33%,98px) repeat(var(--subject-count),minmax(0,1fr)) clamp(62px,25%,74px);
+        grid-template-rows:auto auto;
+      }
+      & tr>:is(th,td) {
+        display:flex;align-items:center;justify-content:center;width:auto!important;min-width:0;
+        height:auto;min-height:31px;position:static;padding:3px!important;
+      }
+      & tr>:first-child {grid-column:1;grid-row:1;border-bottom:0!important}
+      & tr>:nth-child(2) {grid-column:1;grid-row:2}
+      & tr>:nth-child(n+3):nth-last-child(n+3) {grid-row:1/3}
+      & tr>:nth-last-child(2) {grid-column:-2;grid-row:1}
+      & tr>:last-child {grid-column:-2;grid-row:2}
+      & .cg-student {min-width:0;gap:1px}
+      & button.cg-report-link {flex-basis:23px}
+    }
     & .v7-matrix span[data-score] {
       display:inline-block; min-width:30px; border-radius:6px; line-height:26px;
       &[data-score="2"] {color:var(--v7-fg); font-weight:750}
@@ -106,7 +150,6 @@
     @media (min-width:1001px) and (max-width:1250px) {
       & .v7-matrix .cg-subject-pick {max-width:146px}
       & .v7-matrix table.v7-grid {
-        min-width:calc(292px + 55px * var(--subject-count))!important;
         & th:nth-child(2) {width:104px}
         & tr>th:nth-last-child(-n+2) {width:62px}
       }
@@ -250,7 +293,7 @@
   }
 }
 
-/* 누적·학기별 평균과 순위는 같은 행에 두고, 가로 이동 중에도 학번과 이름을 남긴다. */
+/* 표 안에서 따로 스크롤하지 않고 상단 탐색 메뉴 아래에 열 제목을 고정한다. */
 @media screen {
   .cg.cg-desk .cg-card.cg-period {
     --period-paper:var(--desk-paper,var(--kdn-surface,#fff));
@@ -261,7 +304,8 @@
     --period-link:var(--desk-link,#165da7);
     --period-mark:var(--desk-accent,#007565);
     --period-muted:var(--desk-muted,#496070);
-    --period-id:74px; --period-name:102px; --period-pair:135px; --period-rise:138px;
+    --period-id:70px; --period-name:84px; --period-rise:clamp(210px,18cqw,268px);
+    overflow:clip;
     --period-divider:color-mix(in srgb,var(--period-line) 66%,var(--period-muted));
     --period-stripe:color-mix(in srgb,var(--period-soft) 52%,var(--period-paper));
     --period-active:var(--desk-active,#daf3ec);
@@ -279,14 +323,24 @@
       }
       & .cg-seg>button {min-height:30px; font-size:14px; padding:4px 10px}
     }
-    & .cg-period-scroll {
-      overflow:auto; max-height:max(210px,var(--term-space,60dvh)); isolation:isolate;
-      scroll-padding:68px 0 0 calc(var(--period-id) + var(--period-name));
-      @media(max-width:760px) {max-height:65dvh}
+    & .cg-period-scroll {isolation:isolate}
+    & .cg-rank-pages {
+      display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
+      color:var(--period-muted);font-size:14px;font-weight:600;padding:7px 12px;border-bottom:1px solid var(--period-line);
+      & div {display:flex;align-items:center;gap:4px}
+      & :is(select,button) {
+        min-height:34px;cursor:pointer;color:var(--period-ink);font:inherit;background:var(--period-paper);
+        border:1px solid var(--period-line);border-radius:7px;padding:4px 8px;
+      }
+      & button:disabled {opacity:.48;cursor:default}
+      & button:enabled:hover {background:var(--period-active);color:var(--period-mark)}
+      @container term-card (max-width:480px) {
+        & div {order:1;width:100%;justify-content:center}
+        & :is(select,button) {min-height:40px}
+      }
     }
-    & .cg-period-scroll:focus-visible {outline:2px solid var(--period-mark); outline-offset:-2px}
     & .cg-rankings {
-      width:100%; min-width:calc(var(--period-id) + var(--period-name) + var(--term-count) * var(--period-pair) + var(--period-rise));
+      width:100%; min-width:0;
       &[data-rise=false] {--period-rise:0px}
       table-layout:fixed; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums;
       & tr>:is(th,td) {
@@ -300,7 +354,7 @@
       & tr>:is(td,th)[data-year-start=true] {border-left-color:var(--period-divider)}
       & tr>:nth-child(2) {border-right:1px solid var(--period-divider)}
       & tr>:is(td,th):nth-child(3) {border-left:0}
-      & thead tr>th {position:sticky; top:0; z-index:2; background:var(--period-soft); font-weight:700; border-bottom-color:var(--period-divider)}
+      & thead tr>th {position:sticky; top:var(--cg-sticky-top,0px); z-index:2; background:var(--period-soft); font-weight:700; border-bottom-color:var(--period-divider)}
       & .cg-col-title {display:flex; justify-content:center; align-items:center; gap:4px; flex-wrap:wrap}
       & .cg-col-title button {white-space:nowrap;letter-spacing:-.02em}
       & .cg-delta-head {width:var(--period-rise);white-space:nowrap}
@@ -342,14 +396,14 @@
     }
     & .cg-foot {padding:10px 15px; color:var(--period-muted); font-size:13px; line-height:1.6; word-break:keep-all}
     @container term-card (max-width:1020px) {
-      & .cg-rankings {--period-id:64px; --period-name:88px; --period-pair:114px; --period-rise:108px}
+      & .cg-rankings {--period-id:65px;--period-name:78px;--period-rise:190px}
       & .cg-rankings .cg-col-title {gap:2px;font-size:13px}
       & .cg-rankings td button.cg-rank-rise {gap:4px}
       & .cg-rankings .cg-mini-line {width:40px}
       & .cg-period-bar {gap:7px}
     }
     @container term-card (max-width:829px) {
-      & .cg-rankings {--period-id:60px; --period-name:80px; --period-pair:103px; --period-rise:78px}
+      & .cg-rankings {--period-id:60px; --period-name:76px; --period-rise:138px}
       & .cg-rankings .cg-col-title {gap:0}
       & .cg-rankings .cg-col-title small {display:block;width:100%}
       & .cg-rankings .cg-pair-head {font-size:13px}
@@ -530,7 +584,7 @@
   }
 }
 
-/* 반별 성적 A·B. 머리글과 행은 한 스크롤 영역에서 같은 열 너비를 사용한다. */
+/* 반별 성적 A·B. 순위 변화의 첫 학기와 끝 학기 숫자를 각각 정렬한다. */
 @media screen {
   html:root body #root .cg.cg-desk {
     & .cg-rank-mode button b {
@@ -542,10 +596,16 @@
       &:is([data-kd-ui=dark] *) {--period-fall:#ffb29e}
       & .cg-mobile-sem, & .cg-mini-id {display:none}
       & .cg-rankings {
-        --period-id:70px;--period-name:84px;--period-rise:164px;
-        & td button.cg-rank-rise {gap:8px;padding-inline:3px;font-variant-numeric:tabular-nums}
-        & td button.cg-rank-rise span {min-width:0;white-space:nowrap;text-align:center;flex-shrink:0}
-        & .cg-mini-line {width:42px}
+        & td button.cg-rank-rise {gap:12px;padding-inline:6px;justify-content:center;font-size:14px;font-variant-numeric:tabular-nums}
+        & td button.cg-rank-rise small {display:none}
+        & td button.cg-rank-rise span {
+          display:grid;grid-template-columns:2.95em auto 2.95em;align-items:center;gap:5px;
+          white-space:nowrap;flex-shrink:0;text-align:center;
+          & b:first-child {text-align:right;font-weight:600;color:var(--period-muted)}
+          & b:last-child {text-align:left;font-weight:760}
+        }
+        & .cg-mini-line {width:clamp(52px,6cqw,90px);height:20px}
+        & tbody tr[hidden] {display:none}
         & .cg-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
         & td .cg-pair {font-feature-settings:"tnum";font-kerning:none}
         & .cg-pair>:is(b,span) {justify-self:center;text-align:center}
@@ -693,7 +753,8 @@
       & .cg-graph-data td small {font-size:12px}
       & .cg-graph-data .cg-remove {flex:none}
       @container term-card (max-width:1020px){
-        & .cg-rankings {--period-id:65px;--period-name:78px;--period-rise:149px}
+        & .cg-rankings td button.cg-rank-rise {gap:6px;padding-inline:2px;font-size:13px}
+        & .cg-rankings .cg-mini-line {width:48px}
         & .cg-focus-intro,& .cg-focus-body {padding-inline:16px}
         & .cg-focus-identity h4 {font-size:20px}
         & .cg-focus-metrics > div {padding-inline:9px}
@@ -703,8 +764,9 @@
         & .cg-focus-metrics span {font-size:13px}
       }
       @container term-card (max-width:850px){
-        & .cg-rankings {--period-rise:112px}
-        & .cg-rankings td button.cg-rank-rise {flex-direction:column;gap:3px;font-size:12px}
+        & .cg-rankings {--period-rise:132px}
+        & .cg-rankings td button.cg-rank-rise {flex-direction:column;gap:5px;font-size:13px}
+        & .cg-rankings .cg-mini-line {height:14px;width:74px}
         & .cg-focus-values div {flex-direction:column}
         & .cg-graph-data tr>*:first-child {width:105px}
       }
@@ -730,6 +792,20 @@
         & .cg-more-pick summary {min-height:28px}
         & .cg-pick-list button {min-height:42px}
       }
+      /* 여섯 학기 또는 좁은 창에서는 등급과 순위를 위아래로 놓는다. */
+      @container term-card (max-width:1200px) {
+        & .cg-rankings:is([data-terms="5"],[data-terms="6"]) .cg-pair {grid-template-columns:1fr;gap:2px}
+      }
+      @container term-card (max-width:930px) {
+        & .cg-rankings .cg-pair {grid-template-columns:1fr;gap:2px}
+      }
+      @container term-card (max-width:770px) {
+        & .cg-period-bar label.cg-mobile-sem {display:flex}
+        & .cg-rankings[data-compact=true] {
+          & tr>[data-shown=false] {display:none}
+          & .cg-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+        }
+      }
       @container term-card (max-width:620px) {
         & .cg-period-bar label.cg-mobile-sem {display:flex;font-size:13px}
         & .cg-period-bar .cg-term-sort {font-size:13px}
@@ -742,7 +818,8 @@
         & .cg-period-bar label {max-width:100%}
         & .cg-rankings[data-compact=true] {
           min-width:0;width:100%;--period-name:75px;--period-id:0px;
-          & tr>:first-child,& tr>[data-shown=false],& tr>:last-child:is([data-x-parts="[]"],.cg-delta-head) {display:none}
+          &[data-rooms=false] tr>:first-child, &[data-rooms=true] tr>:nth-child(2) {display:none}
+          &[data-rooms=true] tr>:first-child {width:var(--period-name)}
           & tr>:nth-child(2) {left:0}
           & .cg-mini-id {display:block;font-size:12px;font-weight:530;color:var(--period-muted)}
           & .cg-col-title button {font-size:13px;letter-spacing:-.04em}
@@ -750,6 +827,20 @@
           & .cg-pair-head {font-size:12px}
           & tr>:is(th,td) {padding-inline:1px}
           & td .cg-pair b {font-size:13px;min-width:0;white-space:nowrap}
+        }
+      }
+      @container term-card (max-width:480px) {
+        & .cg-rankings[data-compact=true][data-rise=true] {
+          &, & thead, & tbody {display:block}
+          & thead {position:sticky;top:var(--cg-sticky-top,0px);z-index:3}
+          & tr:not([hidden]) {display:grid;grid-template-columns:var(--period-name) repeat(2,minmax(0,1fr))}
+          & tr>:is(th,td) {position:static;width:auto;align-content:center;min-width:0}
+          & .cg-delta-head {display:none}
+          & td:not(:last-child) {border-bottom:0;padding-bottom:1px}
+          & td:last-child {grid-column:1/-1;border-left:0;padding:0 4px 3px}
+          & td button.cg-rank-rise {flex-direction:row;justify-content:space-evenly;gap:7px;min-height:30px}
+          & td button.cg-rank-rise small {display:block;color:var(--period-muted);font-size:12px;font-weight:560}
+          & .cg-mini-line {width:20cqw;height:15px}
         }
       }
       @container term-card (max-width:365px) {
@@ -776,6 +867,7 @@
         & .cg-rankings[data-compact=true] {--period-name:69px}
         & .cg-rankings td:nth-child(2) button {font-size:14px}
         & .cg-rankings .cg-pair-head {letter-spacing:-.055em}
+        & .cg-rankings[data-compact=true] td .cg-pair b {padding-inline:1px!important}
         & .cg-period-bar strong small {display:block;margin-left:0}
       }
     }
@@ -808,9 +900,6 @@ html:root body :is(.kd-trend-key[data-single],.cg-mini-line,.cg-focus-body,.v7-c
 }
 @container term-card (max-width:930px) {
   html:root body .cg-period .cg-focus-body .kd-trend-key {order:4;flex-basis:100%}
-}
-@container term-card (max-width:620px) {
-  html:root body .cg-period:has(.cg-rankings[data-compact=true]) .cg-foot > .kd-trend-key {display:none}
 }
 
 /* 학생 고르기가 열려도 비교 그래프와 성적표는 오른쪽 본문에 둔다. */

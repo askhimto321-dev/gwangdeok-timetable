@@ -23,6 +23,7 @@ import SupportPlanButton, { useSupportPlanCount } from "./SupportPlanButton.jsx"
 import DetailHero from "./DetailHero.jsx";
 import "./collegeWorkspace.css";
 import "./classGradeDesk.css";
+import { matrixSubjectWindow } from "./classMatrixSubjects.js";
 import "./admissionDesk.css";
 import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./LnCollege.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
@@ -1802,7 +1803,7 @@ function ClassBandCompare({ metricLabel = "전교과",  classStats = [], scale, 
 }
 
 const CLASS_GRADES_TOUR = [
-  { target: "cg-view", title: "반 성적 · 반 비교 · 추이와 순위", body: "반 성적에서 학기별 등급·원점수·성취도를 보고, 반끼리 비교하거나 학생별 추이와 순위를 확인합니다." },
+  { target: "cg-view", title: "추이·순위와 반 성적", body: "기본 화면은 학기별 순위와 평균등급을 보여 줍니다. 반 성적에서 과목별 등급·원점수·성취도를, 반 비교에서 학급별 차이를 확인하세요." },
   { target: "cg-rank-mode", title: "학기별 순위와 그래프", body: "A 성적표와 B 학생 분석에서 추이 비교를 열면 최대 4명의 순위와 평균등급을 비교할 수 있어요. 반 비교에서는 최대 4개 반을 고를 수 있어요." },
   { target: "cg-metric", title: "교과 조합", body: "전교과, 국수영사과 같은 교과 조합을 바꾸면 순위·분포·표가 그 기준으로 바뀝니다." },
   { target: "cg-pick", title: "과목별 · 정기시험 보기", body: "과목 하나만 골라 보거나, 학기말 성적 전이라면 ‘1차 정기시험 › 전 과목 보기’로 선생님들이 저장한 시험 점수와 참고 등급을 한 표로 볼 수 있어요." },
@@ -1813,7 +1814,7 @@ const CLASS_GRADES_TOUR = [
 function useClassTableScroll(ref, memory, key, slot = "scroll") {
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !key) return;
     if (memory[slot]?.key === key) {
       el.scrollLeft = memory[slot].left;
       el.scrollTop = memory[slot].top;
@@ -2060,7 +2061,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
     const frame = window.requestAnimationFrame(() => {
       // 리포트에서 돌아왔을 때 위쪽 메뉴가 반 선택을 가리지 않도록 한다.
       const desk = cgRootRef.current;
-      const top = desk?.querySelector(".cg-period") && window.innerWidth > 760 && !showSummary
+      const top = desk?.querySelector(".cg-period .cg-focus-body") && window.innerWidth > 760 && !showSummary
         ? Math.max(0, Math.min(memory.returnY, window.scrollY + desk.getBoundingClientRect().top - (parseFloat(desk.style.getPropertyValue("--cg-sticky-top")) || 0) - 6))
         : memory.returnY;
       window.scrollTo?.({ top, behavior: "auto" });
@@ -2098,7 +2099,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
     if ((tab === "class" && canMatrix) || (tab === "trend" && (isSubject || isExam))) setMetric("overall");
     setShowSummary(false);
   };
-  const [trendRanks, setTrendRanks] = useClassChoice(memory, "trendRanks", "student");
+  const [trendRanks, setTrendRanks] = useClassChoice(memory, "trendRanks", "table");
   const [compareRanks, setCompareRanks] = useClassChoice(memory, "compareRanks", "table");
   const [schoolRanks, setSchoolRanks] = useClassChoice(memory, "schoolRanks", true);
   const [studentSort, setStudentSort] = useClassChoice(memory, "studentSort", "rank");
@@ -2111,7 +2112,8 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
   const setRankView = byRoom ? setCompareRanks : setTrendRanks;
   const yearWide = allClasses || (isAdmin && schoolRanks);
   const rankSort = byRoom ? roomSort : studentSort;
-  const [studentView, setStudentView] = useClassChoice(memory, "studentView", "student");
+  const [studentView, setStudentView] = useClassChoice(memory, "studentView", "table");
+  const [rankPage, setRankPage] = useClassChoice(memory, "rankPage", {});
   const [focusIds, setFocusIds] = useClassChoice(memory, "focusIds", {});
   const [detailGrades, setDetailGrades] = useClassChoice(memory, "detailGrades", false);
   const [mobileTerm, setMobileTerm] = useClassChoice(memory, "mobileTerm", "");
@@ -2161,8 +2163,8 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
     setRankView("graph");
   };
   const rankScroll = useRef(null);
-  useClassTableScroll(rankScroll, memory, showRanks && !graph ? [view,classNo,metric,yearWide,rankSort,query].join("/") : "",
-    detail ? "studentListScroll" : byRoom ? "roomListScroll" : "studentTableScroll");
+  useClassTableScroll(rankScroll, memory, detail ? [view,classNo,metric,yearWide,rankSort,query].join("/") : "",
+    "studentListScroll");
   const track = id => {
     if (id !== focusIds[context]) delete memory.studentListScroll;
     choose(id);
@@ -2186,7 +2188,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
         <div><h3 title="숫자가 낮을수록 상위"><ToolMark tool="classGrades"/><UsersRound size={21} />{currentGrade}학년 {view === "compare" ? "반별 비교" : `${allClasses ? "전체 반" : `${classNo}반`} 성적`}</h3></div>
         <div className="cg-hero-tools">
           <div className="cg-seg" role="tablist" aria-label="학급 성적 보기" data-tour="cg-view">
-            {[["class", isAdmin ? "반 성적" : "우리 반"], ["compare", "반 비교"], ...(canMatrix ? [["trend", "추이·순위"]] : [])].map(([key, label]) =>
+            {[...(canMatrix ? [["trend", "추이·순위"]] : []), ["class", isAdmin ? "반 성적" : "우리 반"], ["compare", "반 비교"]].map(([key, label]) =>
               <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={activeTab === key ? "is-on" : ""} onClick={() => selectView(key)}>{label}</button>)}
           </div>
           {isAdmin && view === "class" && <select data-tour="cg-class" value={classNo} onChange={event => { if (studentQuery) clearClassQuery?.(); setPickedClass(event.target.value); }} aria-label="반 선택"><option value="all">전체 반</option>{classes.map(value => <option key={value} value={value}>{value}반</option>)}</select>}
@@ -2245,6 +2247,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
     {showRanks && <ClassTermTable ranking={visibleRanking} metricLabel={metricLabel} scrollRef={rankScroll}
       chart={graph ? {context, selected, onPick:pickComparison, grades:chartGrades, onGrades:setChartGrades, scale} : null}
       onChart={openGraph} expanded={showSummary} search={query} setSearch={setSearch}
+      pageState={rankPage} onPage={setRankPage} pageKey={JSON.stringify([context,metric,yearWide,rankSort,query])}
       setSort={setOrdering} lastSid={byRoom ? classNo : focused?.sid}
       onAnalyze={byRoom ? null : track} mobileTerm={mobileTerm} onMobileTerm={setMobileTerm}
       student={detail ? { focused, choose, scale, grades:detailGrades, onGrades:setDetailGrades,
@@ -3697,7 +3700,25 @@ function ClassTermMatrix({ memory, rows:classRows, query, allClasses, onOpenStud
   const shown = Math.min(query ? (searchPage.query === query ? searchPage.page : 0) : page,pages-1);
   const showPage = next => query ? setSearchPage({query,page:next}) : setPage(next);
   const scroll = useRef(null);
-  useClassTableScroll(scroll, memory, `matrix/${allClasses ? "all" : classRows[0]?.classNumber}/${active}/${shown}`);
+  const [width,setWidth] = useState(0);
+  const [anchor,setAnchor] = useClassChoice(memory,"matrixSubject",null);
+  useLayoutEffect(()=>{
+    const el=scroll.current;
+    const measure=()=>setWidth(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver==="undefined") {
+      window.addEventListener("resize",measure);
+      return ()=>window.removeEventListener("resize",measure);
+    }
+    const observer=new ResizeObserver(measure);
+    observer.observe(el);
+    return ()=>observer.disconnect();
+  },[shown]);
+  const position = anchor?.term===active ? subjects.indexOf(anchor.name) : 0;
+  const group = matrixSubjectWindow(width,subjects.length,position);
+  const moveGroup = n => setAnchor({term:active,name:subjects[n*group.size]});
+  // 인쇄와 엑셀은 셀 전체를 읽는다. 비활성 묶음은 화면에서만 제외한다.
+  const offPage = col => (col<group.start || col>=group.end) || undefined;
   return <div className="v7-matrix" data-scale={scale} data-colored={colored}>
     <div className="v7-between">
       {filters}
@@ -3706,8 +3727,23 @@ function ClassTermMatrix({ memory, rows:classRows, query, allClasses, onOpenStud
       </select>
       <div className="v7-seg" role="group" aria-label="표시 성적">{["석차등급","원점수","성취도"].map(m=><button key={m} type="button" aria-pressed={m===mode} onClick={()=>setMode(m)}>{m}</button>)}</div>
     </div>
-    <div className="v7-scroll" ref={scroll} key={shown}><table className="v7-grid" style={{"--subject-count":subjects.length}} aria-label={SEMESTER_LABELS[active]+" "+mode}>
-      <thead><tr>{["학번","이름",...subjects,"학기 내신","누적 내신"].map((n,i)=><th key={i} scope="col" title={n}>{n}</th>)}</tr></thead>
+    {group.pages>1 && <div className="cg-subject-pages no-print" role="group" aria-label="과목 묶음 이동">
+      <button type="button" data-kdn-bare disabled={group.page===0} onClick={()=>moveGroup(group.page-1)} aria-label="이전 과목">
+        <ChevronLeft size={16} aria-hidden="true"/><span>이전 과목</span>
+      </button>
+      <select aria-label="표시할 과목 묶음" value={group.page} onChange={e=>moveGroup(Number(e.target.value))}>
+        {Array.from({length:group.pages},(_,n)=>{
+          const first=n*group.size, end=Math.min(subjects.length,first+group.size);
+          if (group.compact && end===first+1) return <option key={n} value={n}>{end}/{subjects.length} · {subjects[first]}</option>;
+          return <option key={n} value={n}>{end===first+1 ? end : `${first+1}–${end}`} / {subjects.length}과목 · {subjects[first]}{end>first+1 && ` ~ ${subjects[end-1]}`}</option>;
+        })}
+      </select>
+      <button type="button" data-kdn-bare disabled={group.page===group.pages-1} onClick={()=>moveGroup(group.page+1)} aria-label="다음 과목">
+        <span>다음 과목</span><ChevronRight size={16} aria-hidden="true"/>
+      </button>
+    </div>}
+    <div className="v7-scroll" ref={scroll} key={shown}><table className="v7-grid" data-compact={group.compact} style={{"--subject-count":Math.max(1,group.end-group.start)}} aria-label={SEMESTER_LABELS[active]+" "+mode}>
+      <thead><tr>{["학번","이름",...subjects,"학기 내신","누적 내신"].map((n,i)=><th key={i} scope="col" data-offpage={i>=2 && i<subjects.length+2 ? offPage(i-2) : undefined} title={n}>{n}</th>)}</tr></thead>
       <tbody>{list.map(({r,items},i)=><tr key={r.sid} hidden={Math.floor(i/pageSize)!==shown}
         data-selected={selected===r.sid} onClick={()=>setSelected(selected===r.sid?null:r.sid)}>
         <td>{r.sid}</td><td><div className="cg-student">
@@ -3715,10 +3751,10 @@ function ClassTermMatrix({ memory, rows:classRows, query, allClasses, onOpenStud
           {onOpenStudent && <button type="button" className="cg-report-link" aria-label={r.sid+" "+(r.name || "이름 없음")+" 성적 리포트 열기"} title="성적 리포트 열기"
             onClick={e=>{e.stopPropagation();onOpenStudent(r.sid)}}><ExternalLink size={15} aria-hidden="true" /></button>}
         </div></td>
-        {subjects.map(name=>{
+        {subjects.map((name,col)=>{
           const s=items.get(name);
           const v=!s?null:mode==="석차등급"?getSubjectGrade(s):mode==="원점수"?formatRawScore(s):s.achievement;
-          return <td key={name}><span data-score={mode==="석차등급"?v:undefined}>{v ?? "–"}</span></td>;
+          return <td key={name} data-offpage={offPage(col)}><span data-score={mode==="석차등급"?v:undefined}>{v ?? "–"}</span></td>;
         })}
         <td>{gradeFixed(r.trend.find(t=>t.key===active)?.value)}</td><td>{gradeFixed(r.overall.primary)}</td>
       </tr>)}</tbody>

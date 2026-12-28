@@ -37,10 +37,10 @@ export function classRankingSheet({ columns, ordered, byRoom, group }) {
 }
 
 // 표가 화면 밖으로 밀려 상단 메뉴 뒤로 필터가 숨지 않게, 실제 필터 높이와 배율을 반영한다.
-function useTermViewport(scrollRef, chart, expanded, mode) {
+function useTermViewport(scrollRef, inactive, expanded, mode) {
   useLayoutEffect(() => {
     const el = scrollRef?.current;
-    if (!el || chart || expanded || typeof ResizeObserver === "undefined") return;
+    if (!el || inactive || expanded || typeof ResizeObserver === "undefined") return;
     const desk = el.closest(".cg-desk");
     const card = el.closest(".cg-period");
     if (!desk || !card) return;
@@ -62,17 +62,30 @@ function useTermViewport(scrollRef, chart, expanded, mode) {
       window.removeEventListener("resize",update);
       el.style.removeProperty("--term-space");
     };
-  },[scrollRef,chart,expanded,mode]);
+  },[scrollRef,inactive,expanded,mode]);
 }
 
 export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpen, lastSid, onScope,
-    chart, onChart, search = "", setSearch, expanded, student, onAnalyze, chartLayout, mobileTerm, onMobileTerm }) {
-  useTermViewport(scrollRef, Boolean(chart), expanded, student ? Boolean(student.focused) : null);
+    pageState = {}, onPage, pageKey, chart, onChart, search = "", setSearch, expanded, student, onAnalyze, chartLayout, mobileTerm, onMobileTerm }) {
+  useTermViewport(scrollRef, !student, expanded, Boolean(student?.focused));
   const { columns, ordered, key, group, byRoom, descending } = ranking;
   const terms = chartTerms(columns);
   const showDelta = terms.length > 1 && onChart;
   const unit = byRoom ? "개 반" : "명";
   const numberLabel = byRoom ? "반 번호" : "학번";
+  // 화면에서만 행을 나눈다. 검색·순위·엑셀·인쇄는 모든 일치 행을 사용한다.
+  const pageSize = !byRoom && onPage ? (pageState.size ?? 10) : 0;
+  const pages = pageSize ? Math.ceil(ordered.length / pageSize) : 1;
+  const page = pageState.key === pageKey ? Math.max(0, Math.min(pageState.index || 0, pages - 1)) : 0;
+  const first = page * pageSize;
+  const showPage = (index, size = pageSize) => {
+    onPage({key:pageKey,index,size});
+    const table = scrollRef?.current;
+    const desk = table?.closest(".cg-desk");
+    const top = parseFloat(desk?.style.getPropertyValue("--cg-sticky-top")) || 0;
+    if (desk && desk.getBoundingClientRect().top < top)
+      window.scrollBy({ top:desk.getBoundingClientRect().top - top - 6, behavior:"instant" });
+  };
   const active = columns.find(col => col.term === key);
   const visibleTerm = columns.find(col => col.term === mobileTerm)?.term || terms.at(-1)?.term;
   const direction = descending ? "descending" : "ascending";
@@ -84,14 +97,14 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
   return <section className="cg-card cg-period">
     <div className="cg-period-bar">
       <strong>{metricLabel} · {chart ? (byRoom ? "학급별 추이" : "학생별 추이") : group}
-        {!chart && <small>{ordered.length}{unit} 표시 · 누적 {columns[0].ranks.size}{unit} 기준</small>}
+        {!chart && <small>{ordered.length}{unit} {pages > 1 && !student ? "조회" : "표시"} · 누적 {columns[0].ranks.size}{unit} 기준</small>}
       </strong>
       {!chart && setSearch && <TermSearch byRoom={byRoom} value={search} onChange={setSearch}/>}
       {onScope && <div className="cg-seg" role="group" aria-label="순위 범위">
         {["반 순위","학년 순위"].map((name,i) => <button type="button" key={name} aria-pressed={group===name}
           className={group===name ? "is-on" : ""} onClick={() => onScope(i===1)}>{name}</button>)}
       </div>}
-      {!chart && !student && !byRoom && terms.length > 1 && <label className="cg-mobile-sem">비교 학기
+      {!chart && !student && terms.length > 1 && <label className="cg-mobile-sem">비교 학기
         <select value={visibleTerm} aria-label="비교 학기" onChange={e => {
           onMobileTerm(e.target.value);
           if (key.includes("-")) setSort(e.target.value + (descending ? ":desc" : ""));
@@ -108,8 +121,8 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
     : student ? <ClassTermFocus ranking={ranking} terms={terms} scrollRef={scrollRef} onOpen={onOpen}
         onSort={() => toggle(active?.term || "rank")} metricLabel={metricLabel} {...student} />
     : <>
-    <div className="cg-period-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={group+" 비교표"}>
-      <table className="cg-rankings" data-compact={!byRoom && Boolean(terms.length)} aria-label={metricLabel+" 학기별 "+group} style={{"--term-count":columns.length}} data-rise={Boolean(showDelta)}>
+    <div className="cg-period-scroll" ref={scrollRef} role="region" aria-label={group+" 비교표"}>
+      <table className="cg-rankings" data-compact={Boolean(terms.length)} data-terms={terms.length} data-rooms={byRoom} aria-label={metricLabel+" 학기별 "+group} data-rise={Boolean(showDelta)}>
         <thead><tr>
           <th scope="col" aria-sort={key === "sid" ? direction : undefined} data-x={numberLabel}>
             {ordering("sid", byRoom ? "학급" : "학번")}
@@ -122,12 +135,12 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
           </th>)}
           {showDelta && <th scope="col" className="cg-delta-head" data-x-heads="[]">순위 변화<small>{terms[0].term} → {terms.at(-1).term}</small></th>}
         </tr></thead>
-        <tbody>{ordered.map(row => {
+        <tbody>{ordered.map((row, index) => {
           const open = onAnalyze || onOpen;
           const link = open ? <button type="button" data-kdn-bare title={byRoom ? "학생별 순위 보기" : onAnalyze ? "B 학생 분석 열기" : "성적 리포트 열기"}
             onClick={() => open(row.sid)}>{row.name}</button> : row.name;
-          return <tr key={row.sid} data-current={row.sid === lastSid}>
-            <td>{byRoom ? link : onOpen ? <button type="button" data-kdn-bare title="성적 리포트 열기" onClick={() => onOpen(row.sid)}>{row.sid}</button> : row.sid}</td>
+          return <tr key={row.sid} hidden={Boolean(pageSize && (index < first || index >= first + pageSize))} data-current={row.sid === lastSid}>
+            <td data-x={byRoom ? row.name : row.sid}>{byRoom ? <>{link}<small className="cg-mini-id">{row.count}명</small></> : onOpen ? <button type="button" data-kdn-bare title="성적 리포트 열기" onClick={() => onOpen(row.sid)}>{row.sid}</button> : row.sid}</td>
             <td data-x={byRoom ? row.count : row.name}>{byRoom ? row.count + "명" : <>{link}<small className="cg-mini-id">{row.sid}</small></>}</td>
             {columns.map(col => {
               const rank = col.ranks.get(row.sid);
@@ -145,6 +158,19 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
       </table>
       {!ordered.length && <div className="cg-foot cg-no-match" role="status">조건에 맞는 {byRoom ? "학급" : "학생"}이 없습니다.</div>}
     </div>
+    {!byRoom && onPage && ordered.length > 10 && <nav className="cg-rank-pages no-print" aria-label="순위표 페이지">
+      <span aria-live="polite">{first+1}–{pageSize ? Math.min(first + pageSize,ordered.length) : ordered.length} / {ordered.length}명</span>
+      {pages > 1 && <div>
+        <button type="button" disabled={!page} onClick={()=>showPage(page-1)}>이전</button>
+        <select aria-label="순위표 페이지 이동" value={page} onChange={e=>showPage(Number(e.target.value))}>
+          {Array.from({length:pages},(_,n)=><option key={n} value={n}>{n+1} / {pages}</option>)}
+        </select>
+        <button type="button" disabled={page===pages-1} onClick={()=>showPage(page+1)}>다음</button>
+      </div>}
+      <select aria-label="페이지당 학생 수" value={pageSize} onChange={e=>showPage(0,Number(e.target.value))}>
+        <option value={10}>10명씩</option><option value={20}>20명씩</option><option value={0}>전체 보기</option>
+      </select>
+    </nav>}
     </>}
     <div className="cg-foot">{showDelta && !student && !chart && ordered.length > 0 && <TrendLegend single/>}{byRoom ? "현재 반별 학생 평균등급의 평균" : "현재 학급 편성 기준"} · 평균등급이 낮을수록 상위 · 동점은 공동 순위 · 미등록 학기 제외{!chart && !student && onAnalyze && " · 이름을 누르면 B 학생 분석이 열립니다."}</div>
   </section>;

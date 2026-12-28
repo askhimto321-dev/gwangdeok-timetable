@@ -109,3 +109,24 @@ test("두 보기의 추이 비교는 선택한 사람만 값 표에 남기고 �
     assert.doesNotMatch(html.split("<tbody>")[1],/예시A/);
   }
 });
+
+test("순위표의 쪽을 바꿔도 학년 순위와 전체 출력 행은 유지되고 다른 조건의 쪽 번호는 사용하지 않는다", () => {
+  const rows = Array.from({length:23}, (_, i) => student("R"+i, 1, 1+i/10, 1+i/10, 4-i/10));
+  const ranking = makeClassRanking({...opts, rows, allRows:rows, sort:"rank", yearWide:true});
+  const renderPage = (size,index,pageKey="all") => render(ranking,{
+    onPage:()=>{}, onChart:()=>{}, pageKey, pageState:{key:"all",size,index}
+  });
+  const visibleRows = html => [...html.matchAll(/<tr([^>]*)>(.*?)<\/tr>/g)]
+    .filter(([,attrs,body])=>!attrs.includes("hidden") && body.startsWith("<td"))
+    .map(([, ,body])=>body.match(/data-x="(R\d+)"/)[1]);
+  const last = renderPage(10,2);
+  assert.deepEqual(visibleRows(last),["R20","R21","R22"]);
+  assert.deepEqual(visibleRows(renderPage(10,5)),visibleRows(last));
+  assert.match(last,/21–23 \/ 23명/);
+  assert.match(last,/23명 중 23위/);
+  assert.equal(visibleRows(renderPage(10,2,"filtered"))[0],"R0");
+  assert.equal(visibleRows(renderPage(20,0)).length,20);
+  assert.equal(visibleRows(renderPage(0,0)).length,23);
+  assert.equal(classRankingSheet(ranking).rows.length,23);
+  assert.equal((last.match(/data-x-parts="\[/g)||[]).length,23*4);
+});
