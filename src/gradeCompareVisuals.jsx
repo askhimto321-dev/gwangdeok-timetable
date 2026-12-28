@@ -64,7 +64,7 @@ export function CompareOverview({ rows = [], ranked, group = "전과목", colors
           <span className="rk">{ranked.get(row.sid) || "-"}</span>
           <span className="nm"><i style={{ background: color }} />{row.name}<small>{row.classNumber}반 {row.number}번</small></span>
           <span className="tr"><i style={{ width: `${ratio * 100}%`, background: color }} /></span>
-          <span className="vl"><b>{fmt(value)}</b>{row.overall?.converted != null && <small>9환산 {fmt(row.overall.converted)}</small>}</span>
+          <span className="vl"><b>{fmt(value)}</b>{row.overall?.converted != null && <small>{row.overall.statistical ? "통계 Beta" : "기존 환산"} {fmt(row.overall.converted)}</small>}</span>
         </div>;
       })}</div>
     </section>
@@ -110,7 +110,7 @@ export function printGradeComparison(rows = [], ranked = new Map(), currentGrade
       `<polyline points="${coordinates}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${dash}"/>`).join("") +
       points.map(({ x, y }) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${c}"/>`).join("");
  }).join("")}</svg>` : "";
-  const cell = value => (value ? `<b>${fmt(value.primary)}</b>${value.converted != null ? `<br><small>9환산 ${fmt(value.converted)}</small>` : ""}` : "-");
+  const cell = value => (value ? `<b>${fmt(value.primary)}</b>${value.converted != null ? `<br><small>${value.statistical ? "통계 Beta" : "기존 환산"} ${fmt(value.converted)}</small>` : ""}` : "-");
   const ordered = keepOrder ? rows : rows.slice().sort((a, b) => (ranked.get(a.sid) || Infinity) - (ranked.get(b.sid) || Infinity));
   const body = ordered.map(row => `<tr><td class="c">${ranked.get(row.sid) || "-"}</td><td><span class="dot" style="background:${colors[rows.indexOf(row) % colors.length]}"></span><b>${esc(row.name)}</b><br><small>${esc(row.sid)} · ${esc(row.classNumber)}반 ${esc(row.number)}번</small></td><td class="c">${cell(row.overall)}</td><td class="c">${cell(row.coreAll)}</td><td class="c">${cell(row.coreScience)}</td><td class="c">${cell(row.coreSocial)}</td><td>${row.trend.map(it => `<span class="chip"><small>${esc(it.key)}</small> <b>${fmt(it.value)}</b></span>`).join(" ")}</td></tr>`).join("");
   const css = `@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{margin:0;font:9.5pt/1.4 Pretendard,"Malgun Gothic",sans-serif;color:#1f2430;-webkit-print-color-adjust:exact;print-color-adjust:exact}

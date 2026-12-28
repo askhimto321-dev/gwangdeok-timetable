@@ -3,24 +3,30 @@ import { conversionDetails } from "./susiNaviData.js";
 import { validGrade } from "./admissionMetrics.js";
 
 export const CONVERSION_GROUPS = ["전교과", "국수영사과", "국수영과", "국수영사"];
-const KEY = "kd_susi_navi_conversion_pref_v1";
+const KEY = "kd_susi_navi_conversion_pref_v2";
+const OLD_KEY = "kd_susi_navi_conversion_pref_v1";
+export const DEFAULT_CONVERSION_METHOD = "statistical";
 
 function normalize(value) {
   return {
-    method: value?.method === "legacy" ? "legacy" : "statistical",
+    method: value?.method === "legacy" ? "legacy" : DEFAULT_CONVERSION_METHOD,
     group: CONVERSION_GROUPS.includes(value?.group) ? value.group : "전교과",
   };
 }
 
-function readPreference() {
+// v1에는 사용자가 고르지 않은 기존 환산도 자동 저장됐다. v2는 직접 선택할 때만 쓴다.
+export function readPreference() {
   try {
-    return normalize(JSON.parse(window.localStorage.getItem(KEY)));
+    const saved = window.localStorage.getItem(KEY);
+    if (saved != null) return normalize(JSON.parse(saved));
+    const previous = JSON.parse(window.localStorage.getItem(OLD_KEY));
+    return normalize(previous?.method === "statistical" ? previous : null);
   } catch {
     return normalize(null);
   }
 }
 
-// 요약, 관심 대학, 지원 카드와 NAVI에서 선택만 공유한다. 개별 학생의 모의 입력은 제외한다.
+// 성적 비교, 상담, NAVI와 대입 결과에서 환산 설정만 공유한다. 개별 학생의 모의 입력은 제외한다.
 let current = readPreference();
 const listeners = new Set();
 function notify(next) {
@@ -70,4 +76,16 @@ export function counselGrade(data, student, preference) {
   const raw = counselRawGrade(student, preference);
   const result = conversionDetails(data, method, group, raw);
   return { method, group, raw, value:result?.value ?? null, range:result?.range || "" };
+}
+
+// 비교용 9등급만 바꾼다. 원등급, 순위와 학기별 추이는 원자료를 유지한다.
+export function statisticalComparisonRow(row, data, metrics) {
+  if (row.gradeSystem !== 5) return row;
+  const convert = (group, raw) => conversionDetails(data, "statistical", group, raw)?.value ?? null;
+  const result = { ...row, latestConverted:convert("전교과", row.latestPrimary) };
+  for (const [key, group] of metrics) {
+    const item = row[key];
+    result[key] = { ...item, converted:convert(group, item.primary), statistical:true };
+  }
+  return result;
 }

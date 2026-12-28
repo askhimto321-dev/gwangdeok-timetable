@@ -32,6 +32,7 @@ import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./Ln
 import { extractPdfFilesFromZip } from "./zipReader.js";
 import { PRINT_CATEGORIES, resolveMinimumMode, reportMinimumRules, DEFAULT_REPORT_METHOD, hasReportMockGrades, initialReportOptions, filterReportSubjects, hasReportTable,
   reportBetaMissing, statisticalReportGroups } from "./studentReportPrint.js";
+import { selectConversion, useConversionPreference, statisticalComparisonRow } from "./counselConversion.js";
 import { loadSusiNaviBetaData } from "./susiNaviData.js";
 import MinimumCatalogAdmin from './MinimumCatalogAdmin.jsx';
 import minimumCatalogSeed from './minimumCatalogSeed.json';
@@ -1437,6 +1438,22 @@ html[data-kd-ui="dark"] .cg-pn{--cg-series-class:#ffbb88;--cg-series-year:#bdd1e
 `;
 // 교과 조합 4개. 개별 과목(공통국어1·문학 등)은 'subj:과목명' 지표로 따로 고릅니다.
 const CLASS_METRICS = [["overall", "전교과"], ["coreAll", "국수영사과"], ["coreSocial", "국수영사"], ["coreScience", "국수영과"]];
+
+function useComparisonRows(source) {
+  const { method } = useConversionPreference();
+  const enabled = source.some(row => row.gradeSystem === 5 && row.overall.primary != null);
+  const statistical = method === "statistical";
+  const {data, status} = useReportBetaData(enabled && statistical);
+  const rows = useMemo(() => enabled && statistical
+    ? source.map(row => statisticalComparisonRow(row, data, CLASS_METRICS)) : source, [source, enabled, statistical, data]);
+  const picker = enabled && <select className="cg-conversion-picker no-print" aria-label="비교표 9등급 환산" title="통계 Beta는 교과 조합별 평균과 해당 조합의 통계표로 환산합니다."
+    value={method} onChange={event => selectConversion(event.target.value)}>
+    <option value="statistical">{!statistical || data ? "통계 Beta" : status === "empty" || status === "error" ? "통계 Beta · 미연결" : "통계 Beta · 로딩 중"}</option>
+    <option value="legacy">기존 환산</option>
+  </select>;
+  return { rows, picker, statistical };
+}
+
 const SUBJECT_METRIC = "subj:";
 const EXAM_METRIC = "exam:";
 const subjectGradesOf = (row, name) => SEMESTER_KEYS.map((key, index) => {
@@ -1776,11 +1793,13 @@ function changeParts(trend = []) {
   return [fmt2(prev.value), fmt2(last.value), Number((prev.value - last.value).toFixed(2))];
 }
 // 휴대폰 세로 반별 성적: 순위 · 학생 · 누적 · 직전 대비 변화만 한 줄로. 학기별 표는 가로 화면에서.
-function ClassRankList({ rows, ranked, val, delta, isSubject, allClasses, lastSid, onOpenStudent }) {
+function ClassRankList({ rows, ranked, val, delta, isSubject, allClasses, lastSid, onOpenStudent, convertedMetric }) {
   return <div className="kdm-rank">
     <div className="kdm-rank-hd"><span>순위</span><span>학생</span><span>누적</span><span>변화</span></div>
     {rows.map(row => { const v = val(row); const rank = ranked.get(row.sid); const d = delta(row);
-      const body = <><span className={`r${rank && rank <= 3 ? " top" : ""}`}>{rank || "-"}</span><span className="nm"><b>{row.name}</b><small>{!allClasses && row.number ? `${row.number}번` : row.sid}</small></span><b className="v">{v == null ? (isSubject ? "미수강" : "-") : v.toFixed(2)}</b><em className={d == null ? "" : d > 0.004 ? "up" : d < -0.004 ? "down" : ""}>{d == null ? "–" : Math.abs(d) <= 0.004 ? "–" : `${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}`}</em></>;
+      const body = <><span className={`r${rank && rank <= 3 ? " top" : ""}`}>{rank || "-"}</span><span className="nm"><b>{row.name}</b><small>{!allClasses && row.number ? `${row.number}번` : row.sid}</small></span><b className="v">{v == null ? (isSubject ? "미수강" : "-") : v.toFixed(2)}
+        {convertedMetric && row.gradeSystem === 5 && <small className="cg-mobile-converted">환산 {row[convertedMetric].converted?.toFixed(2) ?? "–"}</small>}
+      </b><em className={d == null ? "" : d > 0.004 ? "up" : d < -0.004 ? "down" : ""}>{d == null ? "–" : Math.abs(d) <= 0.004 ? "–" : `${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}`}</em></>;
       return onOpenStudent ? <button key={row.sid} type="button" data-kdn-bare data-selected={lastSid === row.sid || undefined} onClick={() => onOpenStudent(row.sid)}>{body}</button> : <div key={row.sid}>{body}</div>; })}
     <p className="kdm-hint">줄을 누르면 그 학생 성적으로 · 학기별 표는 휴대폰을 가로로 돌려서 봐요</p>
   </div>;
@@ -1875,9 +1894,10 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, onPrintRoom, classQ
   const [takersOnly, setTakersOnly] = useClassChoice(memory, "takersOnly", true);
   const isSubject = metric.startsWith(SUBJECT_METRIC);
   // 학년 전체 학생 행을 한 번 만들어 '우리 반'과 '반 비교'가 같이 씁니다.
-  const allRows = useMemo(() => Object.entries(roster || {})
+  const originalRows = useMemo(() => Object.entries(roster || {})
     .map(([sid, info]) => { const row = buildStudentComparisonRow(String(sid), info, gdb); return row ? { ...row, classNumber: String(info?.class || row.classNumber || ""), number: info?.number ?? row.number } : null; })
     .filter(Boolean), [roster, gdb]);
+  const { rows:allRows, picker:comparisonPicker, statistical:statisticalComparison } = useComparisonRows(originalRows);
   // 학기말 성적(NEIS)이 이미 올라온 학년-학기는 그 학기 정기시험(선생님 ZONE)을 따로 보여 주지 않습니다.
   const loadedSemesters = useMemo(() => new Set(SEMESTER_KEYS.filter((key, index) => allRows.some(row => row.semesterSubjects?.[index]?.length))), [allRows]);
   // 정기시험 과목 보기: 선생님 ZONE 학교 공동본의 지필 원점수(학기 성적이 오기 전 2-2 중간고사 등)
@@ -1993,7 +2013,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, onPrintRoom, classQ
   const ordered = matchTermRows(rows,studentQuery).slice().sort((a, b) => tableSort === "sid" ? String(a.sid).localeCompare(String(b.sid)) : tableSort === "number" ? ((Number(a.classNumber) || 0) - (Number(b.classNumber) || 0)) * (allClasses ? 1 : 0) || (Number(a.number) || 99) - (Number(b.number) || 99) : (ranked.get(a.sid) || 999) - (ranked.get(b.sid) || 999));
   // 학기 열: 이 반 학생들에게 실제로 값이 있는(또는 과목 보기에서 열린) 학기만 머리글로 한 번 보여줍니다.
   // 5등급 학생의 9등급 환산값은 별도 칸으로(머리글에만 '9등급 환산'). 과목 보기 표에는 없습니다.
-  const showConverted = !isSubject && rows.some(row => row?.[metric]?.converted != null);
+  const showConverted = !isSubject && rows.some(row => row.gradeSystem === 5 && row?.[metric]?.primary != null);
   const semCols = SEMESTER_KEYS.filter(key => rows.some(row => stepsOf(row).some(item => item.key === key)));
   const semCells = row => {
     const steps = new Map(stepsOf(row).map(item => [item.key, item]));
@@ -2280,8 +2300,8 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, onPrintRoom, classQ
     {view === "class" && !isExam && !matrix && !showRanks && !ordered.length && !!studentQuery &&
       <div role="status" className="cg-foot cg-no-match">조건에 맞는 학생이 없습니다.</div>}
     {view === "class" && !isExam && !matrix && !showRanks && (!rows.length ? <EmptyBox text={isSubject && takersOnly && rosterRows.length ? `${allClasses ? "전체 반" : `${classNo}반`}에 ${subjectName} 수강자가 없습니다.` : `${classNo}반 학생 명단이 없습니다.`} /> : <section className="cg-card">
-      <div className="cg-tablebar"><b>{metricLabel} 기준</b>{isSubject && <button type="button" data-kdn-bare className={`cg-takers${takersOnly ? " is-on" : ""}`} aria-pressed={takersOnly} onClick={() => setTakersOnly(value => !value)}>{takersOnly ? "✓ " : ""}수강자만 <small>{rosterRows.filter(row => val(row) != null).length}/{rosterRows.length}명</small></button>}<span>정렬</span><div className="cg-seg" role="group" aria-label="학급 성적 정렬">{[["rank", "순위순"], ["sid", "학번순"]].map(([key, label]) => <button key={key} type="button" aria-pressed={tableSort === key} className={tableSort === key ? "is-on" : ""} onClick={() => setTableSort(key)}>{label}</button>)}</div></div>
-      {mobileList ? <ClassRankList allClasses={allClasses} rows={ordered} ranked={ranked} val={val} delta={delta} isSubject={isSubject} lastSid={memory.lastSid} onOpenStudent={onOpenStudent} /> : isSubject ? <div className="cg-table-wrap is-sticky"><table className="cg-table cg-sjt"><colgroup><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 170 }} />{semCols.map(key => <React.Fragment key={key}><col /><col /><col /><col /></React.Fragment>)}</colgroup>
+      <div className="cg-tablebar"><b>{metricLabel} 기준</b>{showConverted && comparisonPicker}{isSubject && <button type="button" data-kdn-bare className={`cg-takers${takersOnly ? " is-on" : ""}`} aria-pressed={takersOnly} onClick={() => setTakersOnly(value => !value)}>{takersOnly ? "✓ " : ""}수강자만 <small>{rosterRows.filter(row => val(row) != null).length}/{rosterRows.length}명</small></button>}<span>정렬</span><div className="cg-seg" role="group" aria-label="학급 성적 정렬">{[["rank", "순위순"], ["sid", "학번순"]].map(([key, label]) => <button key={key} type="button" aria-pressed={tableSort === key} className={tableSort === key ? "is-on" : ""} onClick={() => setTableSort(key)}>{label}</button>)}</div></div>
+      {mobileList ? <ClassRankList convertedMetric={showConverted ? metric : null} allClasses={allClasses} rows={ordered} ranked={ranked} val={val} delta={delta} isSubject={isSubject} lastSid={memory.lastSid} onOpenStudent={onOpenStudent} /> : isSubject ? <div className="cg-table-wrap is-sticky"><table className="cg-table cg-sjt"><colgroup><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 170 }} />{semCols.map(key => <React.Fragment key={key}><col /><col /><col /><col /></React.Fragment>)}</colgroup>
       <thead><tr className="h1"><th rowSpan={2}>순위</th><th rowSpan={2}>학번</th><th rowSpan={2}>이름</th>{semCols.map(key => { const [y, t] = key.split("-"); return <th key={key} colSpan={4} className="sem"><span>{y}학년 {t}학기</span><b>{subjectName}</b></th>; })}</tr>
       <tr className="h2">{semCols.map(key => ["원점수", "석차", "등급", "성취도"].map((label, col) => <th key={`${key}-${label}`} className={col ? "" : "gstart"}>{label}</th>))}</tr></thead>
       <tbody>{ordered.map(row => { const rank = ranked.get(row.sid); return <tr key={row.sid} data-selected={memory.lastSid === row.sid || undefined}>
@@ -2295,7 +2315,7 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, onPrintRoom, classQ
           <td>{ach ? <span className={`cg-ach a-${ach.charAt(0)}`}>{ach}</span> : "-"}</td>
         </React.Fragment>; })}
       </tr>; })}</tbody></table></div> : <div className="cg-table-wrap is-sticky"><table className="cg-table cg-semtable"><colgroup><col style={{ width: 70 }} /><col style={{ width: 84 }} /><col style={{ width: 130 }} /><col style={{ width: 110 }} />{showConverted && <col style={{ width: 92 }} />}<col style={{ width: 190 }} />{semCols.map(key => <col key={key} />)}</colgroup>
-      <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c res" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c res" rowSpan={2}>9등급 환산</th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>추이 · 직전 대비</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
+      <thead><tr className="h1"><th className="c" rowSpan={2}>순위</th><th className="c" rowSpan={2}>학번</th><th className="c" rowSpan={2}>이름</th><th className="c res" rowSpan={2}>{metricLabel} 누적</th>{showConverted && <th className="c res" rowSpan={2}>9등급 환산<br/><small>{statisticalComparison ? "통계 Beta" : "기존 환산"}</small></th>}<th className="c" rowSpan={2} data-x-heads='["직전 학기","최근 학기","직전 대비 변화량(+ 상승)"]'>추이 · 직전 대비</th><th className="c grp" colSpan={Math.max(1, semCols.length)} data-x-span={Math.max(1, semCols.length) * 2}>학기별 {metricLabel} {isSubject ? "등급" : "평균"}</th></tr>
       <tr className="h2">{semCols.length ? semCols.map((key, index) => { const [y, t] = key.split("-"); return <th key={key} data-x-heads={JSON.stringify([`${y}학년 ${t}학기`, `${y}학년 ${t}학기 변화량(+ 상승)`])} className={`c cg-semhead y${y} t${t}${index && t === "1" ? " ybreak" : ""}`}><span>{y}학년 {t}학기</span></th>; }) : <th className="c" data-x-span={2}>-</th>}</tr></thead>
       <tbody>{ordered.map(row => { const v = val(row); const rank = ranked.get(row.sid); return <tr key={row.sid} data-selected={memory.lastSid === row.sid || undefined}>
         <td className="c" data-x={rank || ""}>{rank ? <span className={`cg-rank${rank <= 3 ? " top" : ""}`}>{rank}<small>위</small></span> : "-"}</td>
@@ -2438,7 +2458,8 @@ function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
       item.sid.includes(q) || String(item.name || "").toLowerCase().includes(q) || `${item.class}반${item.number}번`.includes(compact)
     )).slice(0, 8);
   }, [query, rosterEntries, selectedSids]);
-  const rows = useMemo(() => selectedSids.map(sid => buildStudentComparisonRow(sid, rosterBySid.get(sid), gdb)).filter(Boolean), [selectedSids, rosterBySid, gdb]);
+  const originalRows = useMemo(() => selectedSids.map(sid => buildStudentComparisonRow(sid, rosterBySid.get(sid), gdb)).filter(Boolean), [selectedSids, rosterBySid, gdb]);
+  const { rows, picker:comparisonPicker, statistical } = useComparisonRows(originalRows);
   const ranked = useMemo(() => buildTermRanks(rows).cumulative, [rows]);
   const addStudent = sid => {
     const value = String(sid || "").trim();
@@ -2448,7 +2469,7 @@ function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
   };
   const gradeBox = value => {
     if (!value) return <span style={{color:"#a0a9b6"}}>-</span>;
-    return <div style={{display:"grid",gap:2,justifyItems:"center"}}><b style={{fontSize:13,color:"#284f7d"}}>{value.primary ?? "-"}</b>{value.converted != null && <small style={{fontSize:13,color:"#7a6a91",fontWeight:850}}>9환산 {value.converted}</small>}</div>;
+    return <div style={{display:"grid",gap:2,justifyItems:"center"}}><b style={{fontSize:13,color:"#284f7d"}}>{value.primary ?? "-"}</b>{value.converted != null && <small style={{fontSize:13,color:"#7a6a91",fontWeight:850}}>{statistical ? "통계" : "기존"} {value.converted}</small>}</div>;
   };
   const [scope,setScope] = useState("overall");
   const [tableView,setTableView] = useState(false);
@@ -2473,7 +2494,9 @@ function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
     </section>
     {modern && (picking || rows.length===0) && <ClassStudentPicker label="비교할 학생" roster={roster} homeClass={homeClass} picked={selectedSids}
       onPick={sid=>selectedSids.includes(sid)?setSelectedSids(prev=>prev.filter(id=>id!==sid)):addStudent(sid)}/>}
+    {!modern && rows.length>0 && comparisonPicker && <div>{comparisonPicker}</div>}
     {modern && rows.length>0 && <div className="v7-compare-options v7-between">
+      {comparisonPicker}
       {!tableView && <div className="v7-seg">
         <button type="button" aria-pressed={scope==="overall"} onClick={()=>setScope("overall")}>전 과목</button>
         <button type="button" title="국어·영어·수학·사회·과학" aria-pressed={scope==="coreAll"} onClick={()=>setScope("coreAll")}>주요 교과</button>
@@ -2487,8 +2510,8 @@ function StudentGradeComparison({ gdb, roster, currentGrade, homeClass = "" }) {
       colors={modern ? REPORT_TONES : COMPARE_COLORS} compact={modern}
       group={scope==="overall" ? "전과목" : "주요 교과"}/>}
     {rows.length===0 ? !modern && <EmptyBox text="1명 미리보기 · 2~8명 비교"/> : (!modern || tableView) && <section style={{...card,padding:0,overflow:"hidden",borderTop:"4px solid #315f95"}}>
-      <div style={{padding:"13px 15px",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",borderBottom:"1px solid #e3e8ee",background:"#f8fafc"}}><div><b style={{fontSize:13.5,color:"#263f5d"}}>선택 학생 누적 내신 비교</b><div style={{fontSize:13,color:"#7b8796",marginTop:3}}>5등급제 학생은 원등급과 기존 9등급 환산을 함께 표시합니다. 숫자가 낮을수록 상위입니다.</div></div><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:13,fontWeight:900,color:"#526a83"}}>{currentGrade}학년 · {rows.length}명</span><button type="button" className="no-print" onClick={()=>printGradeComparison(rows,ranked,currentGrade)} style={{display:"inline-flex",alignItems:"center",gap:5,minHeight:34,padding:"0 12px",borderRadius:9,border:"1px solid #cbd5e1",background:"#fff",color:"#253b55",fontSize:13,fontWeight:850,cursor:"pointer"}}><Printer size={14}/>인쇄·PDF</button></div></div>
-      <div style={{overflowX:"auto"}}><table className="kd-work-table" style={{...table.base,minWidth:930,tableLayout:"fixed"}}><colgroup><col style={{width:150}}/><col style={{width:108}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:126}}/><col/></colgroup><thead><tr><th style={table.th}>학생</th><th style={table.th}>전과목 누적</th><th style={table.th}>국·영·수·사·과</th><th style={table.th}>국·영·수·과</th><th style={table.th}>국·영·수·사</th><th style={table.th}>최근 학기</th><th style={table.th}>학기별 전과목 평균</th></tr></thead><tbody>{rows.map(row=>{const rank=ranked.get(row.sid);return <tr key={row.sid}><td style={{...table.td,textAlign:"left"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{rank&&<span style={{display:"grid",placeItems:"center",width:25,height:25,borderRadius:8,background:rank===1?"#315f95":"#eef3f9",color:rank===1?"#fff":"#4f6780",fontSize:13,fontWeight:950}}>{rank}</span>}<div><b style={{display:"flex",alignItems:"center",gap:5,fontSize:13,color:"#253b55"}}><i aria-hidden="true" style={{width:8,height:8,borderRadius:99,background:(modern?REPORT_TONES:COMPARE_COLORS)[rows.indexOf(row)%COMPARE_COLORS.length]}}/>{row.name}</b><small style={{display:"block",marginTop:2,fontSize:13,color:"#7d8996"}}>{row.sid} · {row.classNumber}반 {row.number}번</small></div></div></td><td style={table.td}>{gradeBox(row.overall)}</td><td style={table.td}>{gradeBox(row.coreAll)}</td><td style={table.td}>{gradeBox(row.coreScience)}</td><td style={table.td}>{gradeBox(row.coreSocial)}</td><td style={table.td}><div style={{display:"grid",gap:2,justifyItems:"center"}}><small style={{fontSize:9,color:"#7b8997",fontWeight:850}}>{row.latestKey?SEMESTER_LABELS[row.latestKey]:"자료 없음"}</small><b style={{fontSize:13,color:"#354f6e"}}>{row.latestPrimary??"-"}</b>{row.latestConverted!=null&&<small style={{fontSize:9,color:"#7a6a91"}}>9환산 {row.latestConverted}</small>}</div></td><td style={{...table.td,textAlign:"left"}}><SemesterChips trend={row.trend}/></td></tr>})}</tbody></table></div>
+      <div style={{padding:"13px 15px",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",borderBottom:"1px solid #e3e8ee",background:"#f8fafc"}}><div><b style={{fontSize:13.5,color:"#263f5d"}}>선택 학생 누적 내신 비교</b><div style={{fontSize:13,color:"#7b8796",marginTop:3}}>5등급제 학생은 원등급과 {statistical ? "통계 Beta" : "기존 방식"} 9등급 환산값을 함께 표시합니다. 순위는 원등급 기준입니다.</div></div><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:13,fontWeight:900,color:"#526a83"}}>{currentGrade}학년 · {rows.length}명</span><button type="button" className="no-print" onClick={()=>printGradeComparison(rows,ranked,currentGrade)} style={{display:"inline-flex",alignItems:"center",gap:5,minHeight:34,padding:"0 12px",borderRadius:9,border:"1px solid #cbd5e1",background:"#fff",color:"#253b55",fontSize:13,fontWeight:850,cursor:"pointer"}}><Printer size={14}/>인쇄·PDF</button></div></div>
+      <div style={{overflowX:"auto"}}><table className="kd-work-table" style={{...table.base,minWidth:930,tableLayout:"fixed"}}><colgroup><col style={{width:150}}/><col style={{width:108}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:118}}/><col style={{width:126}}/><col/></colgroup><thead><tr><th style={table.th}>학생</th><th style={table.th}>전과목 누적</th><th style={table.th}>국·영·수·사·과</th><th style={table.th}>국·영·수·과</th><th style={table.th}>국·영·수·사</th><th style={table.th}>최근 학기</th><th style={table.th}>학기별 전과목 평균</th></tr></thead><tbody>{rows.map(row=>{const rank=ranked.get(row.sid);return <tr key={row.sid}><td style={{...table.td,textAlign:"left"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{rank&&<span style={{display:"grid",placeItems:"center",width:25,height:25,borderRadius:8,background:rank===1?"#315f95":"#eef3f9",color:rank===1?"#fff":"#4f6780",fontSize:13,fontWeight:950}}>{rank}</span>}<div><b style={{display:"flex",alignItems:"center",gap:5,fontSize:13,color:"#253b55"}}><i aria-hidden="true" style={{width:8,height:8,borderRadius:99,background:(modern?REPORT_TONES:COMPARE_COLORS)[rows.indexOf(row)%COMPARE_COLORS.length]}}/>{row.name}</b><small style={{display:"block",marginTop:2,fontSize:13,color:"#7d8996"}}>{row.sid} · {row.classNumber}반 {row.number}번</small></div></div></td><td style={table.td}>{gradeBox(row.overall)}</td><td style={table.td}>{gradeBox(row.coreAll)}</td><td style={table.td}>{gradeBox(row.coreScience)}</td><td style={table.td}>{gradeBox(row.coreSocial)}</td><td style={table.td}><div style={{display:"grid",gap:2,justifyItems:"center"}}><small style={{fontSize:9,color:"#7b8997",fontWeight:850}}>{row.latestKey?SEMESTER_LABELS[row.latestKey]:"자료 없음"}</small><b style={{fontSize:13,color:"#354f6e"}}>{row.latestPrimary??"-"}</b>{row.latestConverted!=null&&<small style={{fontSize:9,color:"#7a6a91"}}>{statistical ? "통계" : "기존"} {row.latestConverted}</small>}</div></td><td style={{...table.td,textAlign:"left"}}><SemesterChips trend={row.trend}/></td></tr>})}</tbody></table></div>
     </section>}
   </div>;
 }
@@ -3246,9 +3269,9 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
   html,body {width:100%!important;height:auto!important;margin:0!important;padding:0!important;background:#fff!important}
   body.print-student-grade-report #root {display:none!important}
   html:root body.print-student-grade-report>.student-grade-print-sheet-clone {
-    --ink:#233746;--muted:#4d6573;--line:#d0dce0;--rule:#97adb6;--head:#f2f7f8;
+    --ink:#233746;--muted:#4d6573;--line:#bdcdd2;--rule:#879fa8;--frame:#758e98;--head:#eef5f6;
     --accent:#09685f;--text:7.4pt;--term:var(--text);--mock:var(--text);--sub:6.9pt;
-    --head-size:8.3pt;--pad:.54mm;--gap:3mm;--radius:1.8mm;
+    --head-size:8.3pt;--pad:.54mm;--gap:3mm;--radius:1.3mm;--edge:.75pt;--inner:calc(var(--radius) - var(--edge));
     display:flex!important;flex-direction:column;position:relative!important;width:100%!important;
     min-height:199mm;margin:0!important;padding:2mm 3.5mm 0!important;box-sizing:border-box;
     color-scheme:light;background:#fff;color:var(--ink);
@@ -3276,10 +3299,10 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     & .report-summary>div {
       display:flex;align-items:center;justify-content:space-between;gap:2mm;
       padding:1.2mm 2.8mm;background:#f0f8f6;border-radius:var(--radius);
-      border:.75pt solid #b5ceca;
+      border:var(--edge) solid #88afa8;
     }
     & .report-summary>div:not([data-mock-summary]) {display:block}
-    & .report-summary>div[data-mock-summary] {background:#f5f8fb;border-color:#c3d1dc}
+    & .report-summary>div[data-mock-summary] {background:#f5f8fb;border-color:#99afbf}
     & .report-summary small {display:block;color:#3d5664;font-size:var(--sub);font-weight:560}
     & .report-summary b {display:block;font-size:1.62em;font-weight:710;line-height:1.08;color:var(--accent);margin-top:.65mm}
     & [data-mock-summary] b {color:#235073}
@@ -3289,10 +3312,17 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     & .report-section-title {display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:2.9mm 0 1.45mm;font-size:1.24em;font-weight:710;break-after:avoid}
     & .report-section-title span {font-size:var(--sub);font-weight:450;color:var(--muted)}
     & .semester-grid {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;gap:var(--gap)}
-    & :is(.semester-card,.report-lower-grid>*) {border:.55pt solid var(--line);border-top-color:#99b2bc;border-radius:var(--radius);min-width:0;break-inside:avoid}
+    /* 셀 배경이나 병합된 테두리가 외곽선을 부분적으로 가리지 않게 한 겹으로 그린다. */
+    & :is(.semester-card,.report-lower-grid>*) {
+      position:relative;min-width:0;break-inside:avoid;padding:var(--edge);border-radius:var(--radius);
+    }
+    & :is(.semester-card,.report-lower-grid>*)::after {
+      content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+      border:var(--edge) solid var(--frame);border-radius:inherit;
+    }
     & :is(.semester-head,.report-category-head,.report-trend-head) {
       display:flex;justify-content:space-between;align-items:center;gap:.7mm;padding:1.35mm 2mm;background:var(--head);
-      border-radius:var(--radius) var(--radius) 0 0;
+      border-radius:var(--inner) var(--inner) 0 0;border-bottom:var(--edge) solid #a1b6be;
       font-size:var(--head-size);font-weight:675;color:var(--ink);
     }
     & :is(.semester-head,.report-trend-head) b {font-weight:680;white-space:nowrap}
@@ -3307,16 +3337,18 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     & table thead th {font-weight:610!important;color:var(--muted)!important;border-bottom-color:var(--rule)!important}
     & table tbody tr:nth-child(even) td {background:#fafcfd!important}
     & table tbody tr:last-child td {border-bottom:0!important}
-    & table tbody tr:last-child td:first-child {border-bottom-left-radius:var(--radius)}
-    & table tbody tr:last-child td:last-child {border-bottom-right-radius:var(--radius)}
+    & table tbody tr:last-child td:first-child {border-bottom-left-radius:var(--inner)}
+    & table tbody tr:last-child td:last-child {border-bottom-right-radius:var(--inner)}
     /* 얇은 칸 구분과 주요 열 경계를 구별해 흑백 인쇄에서도 값을 짚어 읽을 수 있게 한다. */
     & table tr>*+* {border-left:.5pt solid var(--line)!important}
     & .semester-card tr>:is(:nth-child(2),:nth-child(5),:last-child),
     & .report-category-card .category-average,
     & .mock-table :is(tbody tr,thead tr:first-child)>:nth-child(2) {border-left-color:var(--rule)!important}
-    & .report-category-card .category-average+* {border-left:1.5pt solid #718c94!important}
+    /* 회차는 두 줄 병합이므로 두 번째 머리행의 첫 과목에도 왼쪽 선이 필요하다. */
+    & .mock-table thead tr:nth-child(2)>th:first-child {border-left:var(--edge) solid var(--rule)!important}
+    & .report-category-card .category-average+* {border-left:1.5pt solid #5c7480!important}
     & .report-category-card [data-new-year] {border-left-color:#839ca5!important}
-    & tr[data-new-year]>* {border-top:.75pt solid #8198a2!important}
+    & tr[data-new-year]>* {border-top:var(--edge) solid #8198a2!important}
     & .semester-card {font-size:var(--term);display:grid;grid-template-rows:auto minmax(min-content,1fr)}
     & .semester-head {font-size:1.1em}
     & .semester-head span {font-size:.94em}
@@ -3453,13 +3485,13 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
       & .semester-card :is(th,td) {line-height:1.12}
       & :is(.report-category-head,.report-trend-head) {padding-block:.75mm}
     }
-    &[data-lower-count="4"]:has(.semester-card tr:nth-child(15)):has(.pm-table tr:nth-child(13)) {
+    &[data-lower-count="4"]:has(.semester-card tr:nth-child(15)) {
       --pad:.08mm;--mock:calc(var(--text)*.88);
       & .semester-card :is(th,td) {line-height:1.06}
       & .report-lower-grid {row-gap:1mm}
       & .rp-chart {min-height:15mm}
     }
-    &[data-lower-count="4"]:has(.semester-card tr:nth-child(17)):has(.pm-table tr:nth-child(13)) {
+    &[data-lower-count="4"]:has(.semester-card tr:nth-child(17)) {
       & .report-kicker,& .report-title {display:inline-block;margin:0 1em .4mm 0;font-size:1.15em}
       & .report-meta {line-height:1.12}
       & .report-header {padding-bottom:.8mm}
@@ -3574,7 +3606,7 @@ function StudentGradePrintCategoryTable({ semesterKeys, groups, gradeSystem, ent
 function StudentGradePrintSheet({
   sid, studentName, grade, classNumber, number, entryYear, gradeSystem,
   semesterRecords, displaySemesterKeys, mockData, availableMockKeys, groups,
-  grade9Method = "legacy", betaGroup = "전교과", excludeArts = false, minimumMode = "auto",
+  grade9Method = DEFAULT_REPORT_METHOD, betaGroup = "전교과", excludeArts = true, minimumMode = "auto",
 }) {
   const overall5 = groups?.["전과목"]?.avg5 ?? null;
   const overall9 = groups?.["전과목"]?.avg9 ?? (gradeSystem === 9 ? groups?.["전과목"]?.avg5 : null);
@@ -6219,7 +6251,7 @@ function AverageComparison({ groups, displaySemesterKeys, latest, entryYear, gra
   </>;
 }
 
-function GradeScaleSelector({ value, onChange, method = "legacy", onMethodChange, betaGroup = "전교과", onBetaGroupChange, betaStatus = "idle", defaultPending = false, partial, onRetry }) {
+function GradeScaleSelector({ value, onChange, method = DEFAULT_REPORT_METHOD, onMethodChange, betaGroup = "전교과", onBetaGroupChange, betaStatus = "idle", defaultPending = false, partial, onRetry }) {
   const betaActive = value === 9 && method === "statistical";
   const failed = ["empty","error"].includes(betaStatus);
   const betaMessage = partial
