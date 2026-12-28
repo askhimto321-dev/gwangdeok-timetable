@@ -30,7 +30,7 @@ import { matrixSubjectWindow } from "./classMatrixSubjects.js";
 import "./admissionDesk.css";
 import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./LnCollege.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
-import { PRINT_CATEGORIES, DEFAULT_REPORT_METHOD, hasReportMockGrades, initialReportOptions, filterReportSubjects, hasReportTable,
+import { PRINT_CATEGORIES, resolveMinimumMode, reportMinimumRules, DEFAULT_REPORT_METHOD, hasReportMockGrades, initialReportOptions, filterReportSubjects, hasReportTable,
   reportBetaMissing, statisticalReportGroups } from "./studentReportPrint.js";
 import { loadSusiNaviBetaData } from "./susiNaviData.js";
 import MinimumCatalogAdmin from './MinimumCatalogAdmin.jsx';
@@ -42,7 +42,7 @@ import counselingCss from './counseling.css?raw';
 import supportDecisionCss from './supportDecision.css?raw';
 import themeCss from './theme.css?raw';
 import CounselingAdmissionFacts from './CounselingAdmissionFacts.jsx';
-import {buildCounselingFactIndex,buildSupportRouteResolver,counselingFactsForFavorite,loadRecommendedSubjectData,studentNaviGrade,recommendationForUnit,recommendationProgress,buildRecommendationEstimateIndexes,estimateRecommendationForUnit} from './SusiNaviBeta.jsx';
+import {buildCounselingFactIndex,buildSupportRouteResolver,counselingFactsForFavorite,loadRecommendedSubjectData,useStudentNaviGrade,recommendationForUnit,recommendationProgress,buildRecommendationEstimateIndexes,estimateRecommendationForUnit} from './SusiNaviBeta.jsx';
 import { CutStrip, supportBandFor } from './naviVisuals.jsx';
 import { GradeInsights, GradeHeatmap, ReportTrend, heatLevel } from './gradeInsights.jsx';
 import GradeSimulator, { GradeSimPresetChips } from './GradeSimulator.jsx';
@@ -672,7 +672,7 @@ export default function GradesSection({
     const subjectLists = semesterRecords.map(record => record?.subjects || null);
     const gradeSystem = Number(entryYear) >= 2025 ? 5 : 9;
     const groups = computeAllGroupAverages(subjectLists, gradeSystem);
-    const latestMockKey = MOCK_MONTH_KEYS.slice().reverse().find(key => cohortRecord(gdb.mockData, entryYear, key)?.students?.[sid]) || null;
+    const latestMockKey = MOCK_MONTH_KEYS.slice().reverse().find(key => hasReportMockGrades(cohortRecord(gdb.mockData, entryYear, key)?.students?.[sid])) || null;
     const latestMockGrades = latestMockKey ? cohortRecord(gdb.mockData, entryYear, latestMockKey)?.students?.[sid] || null : null;
     const latestMockSums = latestMockGrades ? computeMockExamSums(latestMockGrades) : null;
     // 3순위(모평 선택·시뮬레이션): 최신 모평뿐 아니라 학생이 응시한 모든 회차를 시간순으로 넘겨,
@@ -680,7 +680,7 @@ export default function GradesSection({
     // 통째로 사용하고(=한 회차 내 값만 사용), 서로 다른 회차의 과목별 최고 등급을 섞어 쓰지 않습니다.
     const availableMockExams = MOCK_MONTH_KEYS.map(key => {
       const grades = cohortRecord(gdb.mockData, entryYear, key)?.students?.[sid] || null;
-      if (!grades) return null;
+      if (!hasReportMockGrades(grades)) return null;
       return { key, label: mockCalendarLabel(key, entryYear), grades, sums: computeMockExamSums(grades) };
     }).filter(Boolean);
     const gradedSubjects = subjectLists.flatMap((list, semesterIndex) => (list || []).map(subject => ({
@@ -704,6 +704,7 @@ export default function GradesSection({
       name: studentInfo?.name || latest?.name || metaRecord?.name || "",
       gradeSystem,
       grade5: gradeSystem === 5 ? groups?.전과목?.avg5 : null,
+      grade9: gradeSystem === 9 ? groups?.전과목?.avg9 ?? null : null,
       grade5ByGroup: gradeSystem === 5 ? {
         전교과: groups?.전과목?.avg5 ?? null,
         국수영사과: groups?.국영수사과?.avg5 ?? null,
@@ -3260,7 +3261,7 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     &[data-paper="B4"] {min-height:236mm;padding:2.5mm 4mm 0!important;--text:8.6pt;--sub:8pt;--head-size:9.5pt;--pad:.69mm}
     & .report-header {
       display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:3mm;line-height:1.24;
-      padding:0 0 .35mm;
+      padding:0 0 1.5mm;border-bottom:.75pt solid #2c5261;
     }
     & .report-kicker {font-size:var(--sub);font-weight:650;letter-spacing:.025em;color:var(--accent)}
     & .report-title {margin:.6mm 0 .75mm;font-size:1.88em;font-weight:740;letter-spacing:-.025em}
@@ -3270,15 +3271,16 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     & .report-meta {text-align:right;font-size:var(--sub);line-height:1.48;color:var(--muted)}
     & .report-summary {
       display:grid;grid-template-columns:.85fr 1.05fr repeat(3,1.15fr);
-      margin-top:2mm;gap:1.7mm;
+      margin-top:1.65mm;gap:1.7mm;
     }
     & .report-summary>div {
       display:flex;align-items:center;justify-content:space-between;gap:2mm;
-      padding:1.6mm 2.8mm;background:#ecf6f3;border-radius:var(--radius);
+      padding:1.2mm 2.8mm;background:#f0f8f6;border-radius:var(--radius);
+      border:.75pt solid #b5ceca;
     }
     & .report-summary>div:not([data-mock-summary]) {display:block}
-    & .report-summary>div[data-mock-summary] {background:#f2f6fa}
-    & .report-summary small {display:block;color:var(--muted);font-size:var(--sub);font-weight:520}
+    & .report-summary>div[data-mock-summary] {background:#f5f8fb;border-color:#c3d1dc}
+    & .report-summary small {display:block;color:#3d5664;font-size:var(--sub);font-weight:560}
     & .report-summary b {display:block;font-size:1.62em;font-weight:710;line-height:1.08;color:var(--accent);margin-top:.65mm}
     & [data-mock-summary] b {color:#235073}
     & [data-mock-summary]>span {display:grid;grid-template-columns:auto 1fr;column-gap:1.4mm;align-items:baseline}
@@ -3287,7 +3289,7 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     & .report-section-title {display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:2.9mm 0 1.45mm;font-size:1.24em;font-weight:710;break-after:avoid}
     & .report-section-title span {font-size:var(--sub);font-weight:450;color:var(--muted)}
     & .semester-grid {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;gap:var(--gap)}
-    & :is(.semester-card,.report-lower-grid>*) {border:.55pt solid var(--line);border-radius:var(--radius);min-width:0;break-inside:avoid}
+    & :is(.semester-card,.report-lower-grid>*) {border:.55pt solid var(--line);border-top-color:#99b2bc;border-radius:var(--radius);min-width:0;break-inside:avoid}
     & :is(.semester-head,.report-category-head,.report-trend-head) {
       display:flex;justify-content:space-between;align-items:center;gap:.7mm;padding:1.35mm 2mm;background:var(--head);
       border-radius:var(--radius) var(--radius) 0 0;
@@ -3368,6 +3370,9 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     &[data-lower-count="3"][data-print-mock="true"] .report-lower-grid {
       grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.24fr);
     }
+    &[data-lower-count="3"][data-print-mock="true"][data-print-mock-chart="true"] .report-lower-grid {
+      grid-template-columns:minmax(0,1fr) minmax(0,1.24fr) minmax(0,1fr);
+    }
     &[data-lower-count="3"] .report-trend-head {flex-wrap:wrap}
     &[data-lower-count="3"] .report-trend-head span {text-align:left}
     &[data-lower-count="3"] .report-category-card table {font-size:calc(var(--text)*.94)}
@@ -3438,8 +3443,7 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     }
     &[data-lower-count="4"]:has(.semester-card tr:nth-child(11)):has(.pm-table tr:nth-child(8)) {
       --pad:.17mm;
-      padding-top:0!important;
-      & .report-summary>div {padding-block:.7mm}
+      & .report-summary>div {padding-block:.4mm}
       & .report-summary b {font-size:1.26em;margin-top:.1mm}
       & .report-summary small {font-size:.91em}
       & .report-header {padding-bottom:1mm}
@@ -3458,7 +3462,8 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     &[data-lower-count="4"]:has(.semester-card tr:nth-child(17)):has(.pm-table tr:nth-child(13)) {
       & .report-kicker,& .report-title {display:inline-block;margin:0 1em .4mm 0;font-size:1.15em}
       & .report-meta {line-height:1.12}
-      & .report-header,& .report-footer {padding-block:.35mm}
+      & .report-header {padding-bottom:.8mm}
+      & .report-footer {padding-block:.35mm}
       & .report-section-title {margin-block:.75mm}
       & .semester-card :is(th,td) {padding-block:0;line-height:1.02}
     }
@@ -3524,21 +3529,16 @@ function MockSumSummary({ rows, rule, latest }) {
   </div>;
 }
 
-const PRINT_MINIMUM_RULES = [
-  { key: "sum2", label: "2합", limits: [4, 5, 6, 7] },
-  { key: "sum3", label: "3합", limits: [6, 7, 9] },
-  { key: "sum4", label: "4합", limits: [8, 10, 12] },
-];
-function StudentGradePrintMockTrend({ mockRows = [], latest }) {
+function StudentGradePrintMockTrend({ mockRows = [], latest, rules, mode }) {
   return rawColors(() => <article className="mock-trend-card">
-    <div className="report-trend-head"><b>수능최저 충족표</b><span>● 충족　· 미충족　– 산출 불가</span></div>
+    <div className="report-trend-head"><b>수능최저 충족표 · 기준 {mode === "advanced" ? "A" : "B"}</b><span>● 충족　· 미충족　– 산출 불가</span></div>
     {mockRows.length ? <table className="pm-table"><thead>
-      <tr><th rowSpan={2}>회차</th>{PRINT_MINIMUM_RULES.map(rule => <th key={rule.key} colSpan={rule.limits.length} className="grp">{rule.label} 이내</th>)}</tr>
-      <tr>{PRINT_MINIMUM_RULES.flatMap(rule => rule.limits.map(limit => <th key={`${rule.key}${limit}`} className={limit === rule.limits[0] ? "grp-start" : ""}>{limit}</th>))}</tr>
+      <tr><th rowSpan={2}>회차</th>{rules.map(rule => <th key={rule.key} colSpan={rule.limits.length} className="grp">{rule.label} 이내</th>)}</tr>
+      <tr>{rules.flatMap(rule => rule.limits.map(limit => <th key={`${rule.key}${limit}`} className={limit === rule.limits[0] ? "grp-start" : ""}>{limit}</th>))}</tr>
     </thead><tbody>{mockRows.map(row => {
       const [g, m] = row.key.split("-");
-      if (row.absent) return <tr key={row.key} data-new-year={row.newYear || undefined} data-latest={row === latest || undefined}><td className="pm-round">{`${g}학년 ${m}월`}</td><td colSpan={PRINT_MINIMUM_RULES.reduce((n, rule) => n + rule.limits.length, 0)} style={{ color: "#9a493c", fontWeight: 700 }}>미응시</td></tr>;
-      return <tr key={row.key} data-new-year={row.newYear || undefined} data-latest={row === latest || undefined}><td className="pm-round">{`${g}학년 ${m}월`}</td>{PRINT_MINIMUM_RULES.flatMap(rule => {
+      if (row.absent) return <tr key={row.key} data-new-year={row.newYear || undefined} data-latest={row === latest || undefined}><td className="pm-round">{`${g}학년 ${m}월`}</td><td colSpan={rules.reduce((n, rule) => n + rule.limits.length, 0)} style={{ color: "#9a493c", fontWeight: 700 }}>미응시</td></tr>;
+      return <tr key={row.key} data-new-year={row.newYear || undefined} data-latest={row === latest || undefined}><td className="pm-round">{`${g}학년 ${m}월`}</td>{rules.flatMap(rule => {
         const value = row.sums?.[rule.key];
         return rule.limits.map(limit => {
           const mark = minimumMark(value, limit);
@@ -3574,10 +3574,12 @@ function StudentGradePrintCategoryTable({ semesterKeys, groups, gradeSystem, ent
 function StudentGradePrintSheet({
   sid, studentName, grade, classNumber, number, entryYear, gradeSystem,
   semesterRecords, displaySemesterKeys, mockData, availableMockKeys, groups,
-  grade9Method = "legacy", betaGroup = "전교과", excludeArts = false,
+  grade9Method = "legacy", betaGroup = "전교과", excludeArts = false, minimumMode = "auto",
 }) {
   const overall5 = groups?.["전과목"]?.avg5 ?? null;
   const overall9 = groups?.["전과목"]?.avg9 ?? (gradeSystem === 9 ? groups?.["전과목"]?.avg5 : null);
+  const mode = resolveMinimumMode(minimumMode, overall9);
+  const rules = reportMinimumRules(mode);
   const latestSemesterIndex = (displaySemesterKeys || []).map(key => SEMESTER_KEYS.indexOf(key)).filter(index => (semesterRecords?.[index]?.subjects || []).length).pop();
   const latestSemesterAverage9 = latestSemesterIndex == null ? null : (groups?.["전과목"]?.perSemester9?.[latestSemesterIndex] ?? groups?.["전과목"]?.perSemester5?.[latestSemesterIndex] ?? null);
   const mockRows = (availableMockKeys || []).map((key, i, keys) => {
@@ -3615,7 +3617,7 @@ function StudentGradePrintSheet({
     <div className="report-summary">
       <div><small>내신 평균 · {gradeSystem}등급</small><b>{formatReportAverage(gradeSystem === 5 ? overall5 : overall9)}</b></div>
       <div><small>{gradeSystem === 5 ? `내신 평균 · ${grade9Method === "statistical" ? "통계 Beta 9등급" : "기존 9등급 환산"}` : "최근 학기 평균 · 9등급"}</small><b>{formatReportAverage(gradeSystem === 5 ? overall9 : latestSemesterAverage9)}</b></div>
-      {PRINT_MINIMUM_RULES.map(rule => <MockSumSummary key={rule.key} rows={mockRows} rule={rule} latest={latestMock} />)}
+      {rules.map(rule => <MockSumSummary key={rule.key} rows={mockRows} rule={rule} latest={latestMock} />)}
     </div>
     <div className="report-section-title">학기별 내신 성적 <span>과목 · 학점 · 원점수 · 성취도 · 석차등급 · 석차</span></div>
     {displaySemesterKeys?.length ? <div className="semester-grid">
@@ -3634,24 +3636,23 @@ function StudentGradePrintSheet({
     <div className="report-lower-grid">
       <StudentGradePrintCategoryTable semesterKeys={displaySemesterKeys || []} groups={groups} gradeSystem={gradeSystem} entryYear={entryYear} />
       <StudentGradePrintTrend semesterKeys={displaySemesterKeys || []} groups={groups} gradeSystem={gradeSystem} />
-      <StudentGradePrintMockTrend mockRows={mockRows} latest={latestMock} />
       <div className="mock-table">
         <div className="report-trend-head"><b>모의고사 등급</b><span>2·3합은 한국사 제외 상위 영역 · 4합은 국수영 + 탐구 상위 1개</span></div>
         {mockRows.length ? <table>
           <colgroup>
             <col style={{width:"17%"}}/>
-            {MOCK_SUBJECTS.map(subject => <col key={subject} style={{width:"9.25%"}}/>)}
-            {PRINT_MINIMUM_RULES.map(rule => <col key={rule.key}/>)}
+            {MOCK_SUBJECTS.map(subject => <col key={subject} style={{width:subject.startsWith("통합") ? "11.25%" : subject === "한국사" ? "9%" : "8%"}}/>)}
+            {rules.map(rule => <col key={rule.key}/>)}
           </colgroup>
           <thead>
             <tr>
               <th rowSpan={2} scope="col">회차</th>
               <th colSpan={MOCK_SUBJECTS.length} scope="colgroup">과목별 등급</th>
-              <th colSpan={PRINT_MINIMUM_RULES.length} scope="colgroup" className="sum-start">영역 등급 합</th>
+              <th colSpan={rules.length} scope="colgroup" className="sum-start">영역 등급 합</th>
             </tr>
             <tr>
               {MOCK_SUBJECTS.map(subject => <th key={subject} scope="col">{subject}</th>)}
-              {PRINT_MINIMUM_RULES.map((rule,i) => <th key={rule.key} scope="col" className={i === 0 ? "sum-start" : "sum-next"}>{rule.label}</th>)}
+              {rules.map((rule,i) => <th key={rule.key} scope="col" className={i === 0 ? "sum-start" : "sum-next"}>{rule.label}</th>)}
             </tr>
           </thead>
           <tbody>{mockRows.map(({key,result,sums,absent,newYear}) =>
@@ -3659,13 +3660,14 @@ function StudentGradePrintSheet({
               <td className="mock-round" title={mockCalendarLabel(key,entryYear)}>{MOCK_MONTH_LABELS[key]}</td>
               {absent ? <td colSpan={MOCK_SUBJECTS.length} style={{color:"#9a493c",fontWeight:700}}>미응시</td>
                 : MOCK_SUBJECTS.map(subject => <td key={subject} data-grade={result?.[subject]}>{result?.[subject] ?? "-"}</td>)}
-              {PRINT_MINIMUM_RULES.map(rule => <td key={rule.key} className="sum-cell">{sums[rule.key] ?? "-"}</td>)}
+              {rules.map(rule => <td key={rule.key} className="sum-cell">{sums[rule.key] ?? "-"}</td>)}
             </tr>
           )}</tbody>
         </table> : <div className="pt-empty">등록된 모의고사 성적 없음</div>}
       </div>
+      <StudentGradePrintMockTrend mockRows={mockRows} latest={latestMock} rules={rules} mode={mode} />
     </div>
-    <footer className="report-footer"><span>본 자료는 학생 상담을 위한 참고 자료입니다.</span><span>{sid} {studentName} · 광덕고등학교 성적·시간표 시스템</span></footer>
+    <footer className="report-footer"><span>상담용 참고 자료입니다. 대학별 수능최저는 해당 전형의 모집요강에서 확인하세요.</span><span>{sid} {studentName} · 광덕고등학교 성적·시간표 시스템</span></footer>
   </section>);
 }
 
@@ -4082,11 +4084,41 @@ function useReportBetaData(enabled, initialData) {
   return { ...state, retry:() => { setState({status:"loading"}); setAttempt(value=>value+1); } };
 }
 
+function ReportMinimumPicker({ pages, mode, onChange, single }) {
+  const count = pages.filter(p => resolveMinimumMode(mode, p.groups.전과목.avg9) === "advanced").length;
+  const missing = pages.filter(p => p.groups.전과목.avg9 == null).length;
+  return <div className="rp-minimum">
+    <div className="grade-print-settings">
+      <div role="group" aria-label="수능최저 충족표 기준">
+        <b>수능최저 충족표</b>
+        <div>{[["auto","학생별 자동"],["advanced","기준 A"],["standard","기준 B"]].map(([key, label]) =>
+          <button key={key} type="button" aria-pressed={mode === key} onClick={() => onChange(key)}>{label}</button>)}</div>
+      </div>
+    </div>
+    <div role="status">
+      {mode === "auto" ? <>
+        인쇄할 전교과 9등급 평균이 3.00 미만이면 A, 3.00 이상이면 B를 적용합니다.
+        {missing > 0 && " 내신이 없으면 B를 적용합니다."}
+        {single && pages[0] && <b> {formatReportAverage(pages[0].groups.전과목.avg9)} → 기준 {count ? "A" : "B"}</b>}
+      </> : `선택한 기준 ${mode === "advanced" ? "A" : "B"}를 인쇄 대상 전체에 적용합니다.`}
+    </div>
+    {["advanced","standard"].map((key,i) => {
+      const n = i ? pages.length - count : count;
+      return <div className="rp-limits" data-active={n > 0} key={key}>
+        <b>기준 {i ? "B" : "A"}</b>
+        {reportMinimumRules(key).map(rule => <span key={rule.key}>{rule.label} <b>{rule.limits.join("·")}</b></span>)}
+        {!single && <b>{n}명</b>}
+      </div>;
+    })}
+    <small>각 숫자는 해당 등급 합의 상한입니다. 대학별 전형 판정은 별도로 확인하세요.</small>
+  </div>;
+}
+
 function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initialRoom,
   initialGroup = "전교과", betaData, onClose }) {
   const [room, setRoom] = useState(initialRoom || "");
   const [gradePrintOptions, setGradePrintOptions] = useState(() => initialReportOptions(initialGroup));
-  const { excludeArts, grade9Method, betaGroup, paper, category } = gradePrintOptions;
+  const { excludeArts, grade9Method, betaGroup, paper, category, minimumMode } = gradePrintOptions;
   const update = changes => setGradePrintOptions(prev => ({...prev, ...changes}));
   const sheets = useRef(null);
   const modal = useRef(null);
@@ -4169,7 +4201,7 @@ function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initia
             내신 표·평균·추이에서 체육·예술을 제외합니다.{single && ` 제외 과목 ${profiles[0].removed || 0}건`}
           </div>}
           {supportsConversion && <div className="grade-print-conversion-box">
-            <div><b>9등급 환산 기준</b><span>평균과 추이에만 적용합니다. 과목별 등급과 석차는 원자료를 유지합니다.</span></div>
+            <div><b>9등급 환산 기준</b><span>평균·추이와 충족표 자동 선택에 적용합니다. 과목별 등급과 석차는 그대로입니다.</span></div>
             <div className="grade-print-conversion-options" role="group" aria-label="9등급 환산 기준">
               <button type="button" aria-pressed={!statistical} className={!statistical ? "is-active" : ""}
                 onClick={()=>update({grade9Method:"legacy"})}><b>기존 9등급 환산</b><small>5등급 평균 × 2 − 1</small></button>
@@ -4189,6 +4221,8 @@ function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initia
             </div>}
           </div>}
 
+          {gradePrintOptions.mockChart && !unavailable && <ReportMinimumPicker pages={included}
+            single={single} mode={minimumMode} onChange={value => update({minimumMode:value})} />}
             <label><input type="checkbox" checked disabled/><span><b>학기별 내신 성적</b><span>등록된 학기만 표시하며 빈 학기는 제외합니다.</span></span></label>
             <label><input type="checkbox" checked={gradePrintOptions.category} onChange={event=>update({category:event.target.checked})}/><span><b>교과별 평균 등급</b><span>국어·영어·수학·사회·과학의 학기별 평균을 표로 표시합니다.</span></span></label>
             <label><input type="checkbox" checked={gradePrintOptions.trend} onChange={event=>update({trend:event.target.checked})}/><span><b>내신 평균 등급 추이</b><span>학기별 평균을 꺾은선으로 비교합니다. 상승은 실선, 하락은 파선으로 표시합니다.</span></span></label>
@@ -4208,7 +4242,7 @@ function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initia
       <div ref={sheets} hidden>
         {!blocked && included.map(profile=><StudentGradePrintSheet key={profile.sid} {...profile}
           displaySemesterKeys={profile.availableSemesters} mockData={gdb.mockData}
-          grade9Method={grade9Method} betaGroup={betaGroup} excludeArts={excludeArts} />)}
+          grade9Method={grade9Method} betaGroup={betaGroup} excludeArts={excludeArts} minimumMode={minimumMode} />)}
       </div>
     </dialog>
   </>;
@@ -6381,12 +6415,11 @@ function NewCounselHeader({ canSwitchStudent, collegeView, sid, gdb, student, st
   const planItems = useSupportPlanItems(sid);
   const identity = studentViewIdentityMeta({ sid, gdb, studentInfo });
   // 요약 카드의 '9등급 환산'은 NAVI와 같은 환산 방식(기존/통계 기반)과 자료를 씁니다.
-  const [naviData, setNaviData] = useState(null);
-  useEffect(() => { let active = true; loadSusiNaviBetaData().then(value => { if (active) setNaviData(value || null); }).catch(() => {}); return () => { active = false; }; }, []);
-  const naviGrade = useMemo(() => student ? studentNaviGrade(naviData, student) : null, [naviData, student]);
+  const {data:naviData, status} = useReportBetaData(!!student && student.gradeSystem !== 9);
+  const naviGrade = useStudentNaviGrade(naviData, student);
   // 요약 카드 한 줄 + (관심대학·상담 단계에서는) 지원 구성 6칸 한 줄을 위아래로 붙여 둡니다.
   return <div className={collegeView ? "no-print cw-summary" : "no-print"} style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-    <CounselStudentSummary canSwitchStudent={canSwitchStudent} compact={collegeView} student={student} identity={identity} favoriteCount={favoriteCount} planCount={planItems?.length} onOpenPlan={onOpenPlan} naviGrade={naviGrade} />
+    <CounselStudentSummary canSwitchStudent={canSwitchStudent} compact={collegeView} student={student} identity={identity} favoriteCount={favoriteCount} planCount={planItems?.length} onOpenPlan={onOpenPlan} naviGrade={naviGrade} tableStatus={status} />
     <GradeSimPresetChips sid={student?.sid} />
     {showPlan && <SupportPlanSlots items={planItems} onOpen={onOpenPlan} />}
   </div>;
@@ -7143,7 +7176,7 @@ function StudentFavoritesView({ sid, gdb, studentInfo, selectedStudent, favorite
   const factIndexes=useMemo(()=>buildCounselingFactIndex(favoriteNaviData,recommendedData),[favoriteNaviData,recommendedData]);
   const factStudent=useMemo(()=>selectedStudent?.sid===String(sid)?selectedStudent:{sid:String(sid),admissionYear:Number(identity.entryYear)+3,subjects:[],minimumCatalogRows:normalizeMinimumCatalog(gdb.minimumCatalog?.rows||minimumCatalogSeed),minimumRows:[]},[selectedStudent,sid,identity.entryYear,gdb.minimumCatalog]);
   // 새 UI 카드의 '학생 ↔ 컷' 막대에 쓰는 학생 환산 내신(NAVI 화면과 같은 환산 방식·컷 기준).
-  const naviGrade=useMemo(()=>studentNaviGrade(favoriteNaviData,factStudent),[favoriteNaviData,factStudent]);
+  const naviGrade=useStudentNaviGrade(favoriteNaviData, factStudent);
   const favoriteFacts=useMemo(()=>new Map(favorites.map(item=>[item.id,counselingFactsForFavorite({favorite:item,data:favoriteNaviData||{},student:factStudent,recommendedData,indexes:factIndexes})])),[favorites,factIndexes,favoriteNaviData,factStudent,recommendedData]);
   useEffect(() => {
     if (!favorites.length) return;
@@ -7457,7 +7490,7 @@ function CounselPlanPrintSummary({ sid, student, studentLabel, onCount }) {
   const planItems = useSupportPlanItems(sid);
   const [naviData, setNaviData] = useState(null);
   useEffect(() => { let active = true; loadSusiNaviBetaData().then(value => { if (active) setNaviData(value || null); }).catch(() => {}); return () => { active = false; }; }, []);
-  const grade = useMemo(() => studentNaviGrade(naviData, student || { sid: String(sid) }), [naviData, student, sid]);
+  const grade = useStudentNaviGrade(naviData, student);
   const rows = useMemo(() => (planItems || []).map((item, index) => {
     const cuts = naviData ? cutsForFavorite(item,favoriteNaviCutRows(
       naviData, item.university, item.region, item.department, favoriteAdmissionSelection(item).type

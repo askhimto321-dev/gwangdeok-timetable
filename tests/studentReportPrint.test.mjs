@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { computeAllGroupAverages } from "../src/gradeEngine.js";
 import { defaultReportSections, reportPrintTargets } from "../src/studentReportRoster.js";
-import { DEFAULT_REPORT_METHOD, hasReportMockGrades, initialReportOptions, filterReportSubjects, hasReportTable, isReportArtPE,
+import { reportMinimumRules, resolveMinimumMode, DEFAULT_REPORT_METHOD, hasReportMockGrades, initialReportOptions, filterReportSubjects, hasReportTable, isReportArtPE,
   reportBetaMissing, statisticalReportGroups } from "../src/studentReportPrint.js";
 
 const keys = ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"];
@@ -95,7 +95,7 @@ test("개인·반 인쇄를 다시 열면 예체능 제외·통계 Beta와 모�
   first.grade9Method = "legacy";
   const next = initialReportOptions();
   assert.deepEqual(next, {
-    ...defaultReportSections, grade9Method:"statistical", betaGroup:"전교과", paper:"A4", excludeArts:true,
+    ...defaultReportSections, grade9Method:"statistical", betaGroup:"전교과", paper:"A4", excludeArts:true, minimumMode:"auto",
   });
   assert.equal(next.trend,true);
 });
@@ -106,4 +106,22 @@ test("최근 등급 요약은 빈 회차와 원점수만 있는 회차를 건너
   }
   assert.equal(hasReportMockGrades({국어:"2", 한국사:1}),true);
   assert.equal(hasReportMockGrades({통합사회:9}),true);
+});
+
+test("충족표 자동 기준은 인쇄할 전교과 9등급 평균 3.00에서 나뉜다", () => {
+  for (const value of [1, 1.99, 2, 2.99]) assert.equal(resolveMinimumMode("auto",value),"advanced");
+  for (const value of [3, 3.01, 9, null, undefined, NaN, 0]) assert.equal(resolveMinimumMode("auto",value),"standard");
+  for (const mode of ["advanced","standard"]) {
+    for (const value of [2.99, 3, null]) assert.equal(resolveMinimumMode(mode,value),mode);
+  }
+  assert.deepEqual(reportMinimumRules("advanced").map(x=>x.limits), [[4,5,6],[6,7,8],[8,9,10]]);
+  assert.deepEqual(reportMinimumRules("standard").map(x=>x.limits), [[6,7,8,9,10],[9,10,11],[11,12]]);
+});
+
+test("5등급 평균이 같아도 선택한 환산 결과로 기준을 정한다", () => {
+  const source = computeAllGroupAverages([[gradeRow("공통수학1","수학",2)]],5);
+  const converted = statisticalReportGroups(source,{conversions:[[2,0,"",2.99]]},"전교과");
+  assert.equal(resolveMinimumMode("auto",source.전과목.avg9),"standard");
+  assert.equal(resolveMinimumMode("auto",converted.전과목.avg9),"advanced");
+  assert.equal(converted.전과목.avg5, 2);
 });

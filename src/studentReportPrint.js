@@ -8,7 +8,24 @@ export const PRINT_CATEGORIES = ["국어", "영어", "수학", "사회", "과학
 export const DEFAULT_REPORT_METHOD = "statistical";
 
 export function initialReportOptions(betaGroup = "전교과") {
-  return { ...defaultReportSections, grade9Method:DEFAULT_REPORT_METHOD, betaGroup, paper:"A4", excludeArts:true };
+  return { ...defaultReportSections, grade9Method:DEFAULT_REPORT_METHOD, betaGroup, paper:"A4", excludeArts:true, minimumMode:"auto" };
+}
+
+// 상담용 비교선이다. 전형별 수능최저 판정에는 사용하지 않는다.
+const minimumRules = {
+  advanced: [[4,5,6], [6,7,8], [8,9,10]],
+  standard: [[6,7,8,9,10], [9,10,11], [11,12]],
+};
+
+export function resolveMinimumMode(mode, average9) {
+  if (mode === "advanced" || mode === "standard") return mode;
+  return Number.isFinite(average9) && average9 >= 1 && average9 < 3 ? "advanced" : "standard";
+}
+
+export function reportMinimumRules(mode) {
+  return minimumRules[mode].map((limits, index) => ({
+    key: `sum${index + 2}`, label: `${index + 2}합`, limits,
+  }));
 }
 
 // 빈 회차의 학생 항목이나 원점수만 있는 회차는 인쇄용 등급 요약을 덮지 않는다.
