@@ -5963,7 +5963,7 @@ function minimumExtraTags(reason) {
   }).filter(Boolean);
 }
 
-function AdmissionMajor({row,subjects,grades,round,selected,onFavorite,...navigation}) {
+function AdmissionMajor({row,cuts,subjects,grades,round,selected,onFavorite,...navigation}) {
   const [data,setData]=useState(undefined);
   useEffect(()=>{
     let active=true;
@@ -5982,7 +5982,8 @@ function AdmissionMajor({row,subjects,grades,round,selected,onFavorite,...naviga
     tracks={[{track:row.track||row.admissionType,evaluation:row.evaluation}]} grades={grades} round={round}
     progress={progress} loading={data===undefined} fields={[
       ["계열",row.admissionField || row.field || row._fieldTags?.join(" · ")],
-      ["반영 교과",row.reflection],["최저 반영 과목",row.evaluation?.subjectsText || row.requiredSubjects]
+      ["반영 교과",row.reflection],["최저 반영 과목",row.evaluation?.subjectsText || row.requiredSubjects],
+      ...["50% 컷","70% 컷"].map(label=>[label,cuts?.[label]==="–" ? "" : cuts?.[label]])
     ]}>
     {onFavorite && <button type="button" aria-pressed={selected} onClick={onFavorite}><Star size={15} fill={selected?"currentColor":"none"}/>{selected?"관심 해제":"관심 대학"}</button>}
   </CollegeMajor>;
@@ -6017,6 +6018,7 @@ function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], 
   // 상담 D안처럼: 왼쪽 대학 목록에서 고르면 오른쪽에 그 대학의 전형 행만 크게 보여 줍니다(페이지 나눔 없음).
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(() => new Set());
+  const cutsOf = useAdmissionCuts();
   const groups = useMemo(() => {
     const map = new Map();
     // 같은 대학의 같은 전형·모집단위·판정·조건이 여러 자료에서 겹쳐 들어오면 한 줄만 보여 줍니다.
@@ -6046,9 +6048,9 @@ function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], 
   </div>;
   return <div className="kdn-minb">
     <CollegeTable caption="대학 탐색" rows={rows} admission statusTabs={statusTabs}
-      renderMajor={(row,navigation)=><AdmissionMajor {...navigation} row={row} subjects={subjects} grades={mockGrades} round={round}
+      renderMajor={(row,navigation)=><AdmissionMajor {...navigation} row={row} cuts={collegeRecord(row,row.evaluation,cutsOf(row)).fields} subjects={subjects} grades={mockGrades} round={round}
         selected={favoriteActive(collegeFavorite(row))} onFavorite={onToggleFavorite ? ()=>onToggleFavorite(collegeFavorite(row)) : null}/>}
-      details={row=>collegeRecord(row,row.evaluation)}
+      details={row=>collegeRecord(row,row.evaluation,cutsOf(row),true)}
       onSelect={row=>setPicked(row.university || "대학 미지정")}
       isFavorite={row=>favoriteActive(collegeFavorite(row))}
       onFavorite={onToggleFavorite ? (row=>onToggleFavorite(collegeFavorite(row))) : null} />
@@ -6124,20 +6126,59 @@ function AdmissionMinimumBoard({ round, subjects, mockGrades = null, rows = [], 
 function collegeFavorite(row) {
   return {source:"admission", favoriteKind:"전형", university:row.university, department:row.department, admissionType:row.track, region:row.region, field:(row._fieldTags || []).join(", "), label:`${row.university} ${row.department || row.track || ""}`};
 }
-function collegeRecord(row, evaluation, cuts) {
+function collegeRecord(row, evaluation, cuts, withReflection=!cuts) {
   const result=evaluation || {};
   const status=result.status;
+  const bounds=key=>{
+    const values=(cuts || []).map(cut=>cut[key]).filter(value=>value!=null);
+    return values.length ? [Math.min(...values),Math.max(...values)] : null;
+  };
   const range=key=>{
-    const values=cuts.map(cut=>cut[key]).filter(value=>value!=null);
-    if (!values.length) return "–";
-    const a=Math.min(...values), b=Math.max(...values);
+    const found=bounds(key);
+    if (!found) return "–";
+    const [a,b]=found;
     return a===b ? fmt2(a) : fmt2(a)+"–"+fmt2(b);
   };
   const fields={"모집단위":row.department||"전체","전형":row.track||row.admissionType||"–","지역":row.region||"–",
-    ...(cuts ? {"50% 컷":range("cut50"),"70% 컷":range("cut70")} : {"반영 과목":row.reflection||row.requiredSubjects||"–"}),
+    ...(cuts && {"50% 컷":range("cut50"),"70% 컷":range("cut70")}),
+    ...(withReflection && {"반영 과목":row.reflection||row.requiredSubjects||"–"}),
     "수능 최저":status==="no-minimum" ? "없음" : (result.count && result.threshold!=null ? admissionMinimumText(result) : result.ruleText||"확인 필요"),
     "모의 판정":status ? admissionStatusMeta(status).label : "확인 필요"};
-  return {key:[row.university,row.region,row.department,row.track,row.id,row._index].join("|"),university:row.university,department:row.department||"",status,fields};
+  return {key:[row.university,row.region,row.department,row.track,row.id,row._index].join("|"),university:row.university,department:row.department||"",status,fields,
+    cuts:cuts && {"50% 컷":bounds("cut50"),"70% 컷":bounds("cut70")}};
+}
+
+// 대학 탐색 목록의 등급컷. 관심 대학과 같은 연결 규칙(대학·캠퍼스·모집단위·전형)을 쓰고,
+// 대학별로 묶어 기억해 두어 목록 전체를 정렬해도 느려지지 않는다. 자료는 읽기만 한다.
+function useAdmissionCuts() {
+  const [data,setData]=useState(null);
+  useEffect(()=>{
+    let active=true;
+    loadSusiNaviBetaData().then(value=>{if(active)setData(value||null);}).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
+  return useMemo(()=>{
+    const groups=new Map(), found=new Map();
+    (data?.records || []).forEach(record=>{
+      const key=universityKey(record?.[3]);
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(record);
+    });
+    return row=>{
+      const key=[row.university,row.region,row.department,row.track].join("|");
+      if (found.has(key)) return found.get(key);
+      const records=groups.get(universityKey(row.university)) || [];
+      const unit=normalizeAdmissionLookupKey(row.department).match(/^(전체|전체모집단위|전모집단위|전계열|공통|인문|자연|예체능)?(?:계열)?$/);
+      // 모집단위를 나누지 않은 전형은 그 대학(또는 계열) 모집단위 전체의 범위를 보여 준다.
+      const matched=unit
+        ? records.filter(record=>!/인문|자연|예체능/.test(unit[1]||"") || record?.[6]===unit[1])
+          .flatMap(record=>favoriteNaviCutRows({records:[record]},row.university,row.region,record?.[5] || record?.[4] || ""))
+        : favoriteNaviCutRows({records},row.university,row.region,row.department);
+      const cuts=cutsForFavorite(collegeFavorite(row),matched);
+      found.set(key,cuts);
+      return cuts;
+    };
+  },[data]);
 }
 
 function admissionStatusMeta(status) {

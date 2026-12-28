@@ -2746,7 +2746,9 @@ export default function App() {
                 />
               : <div style={styles.warnBanner}><AlertTriangle size={14} /> {grade}학년 학생 시간표 조회 권한이 없습니다.</div>)}
             {tab === "teacherWeek" && (teacherWeekOwner && canViewStudentTimetableTools
-              ? <LnTeacherWeek key={scopeKey+":"+teacherWeekOwner} tables={timetables} grade={grade} semester={semester} names={abbrevMap} owner={teacherWeekOwner} plannerOwner={canSeeTeacherZone && !loggedInStudent ? plannerOwnerOf({loggedInTeacher,loggedInDepartment,loggedInMonitor,loggedInAdmin}) : ""} onPlanner={canSeeTeacherZone ? zoneGo("planner") : null}/>
+              ? <LnTeacherWeek key={scopeKey+":"+teacherWeekOwner} tables={timetables} grade={grade}
+                  others={teacherTimetableAccessList.filter(g=>g!==String(grade)).map(g=>({ grade:g, tables:db.timetables[g+"-"+semester] || {}, names:abbrevForSemester(abbrevMaps[g] || {}, semester) }))}
+                  semester={semester} names={abbrevMap} owner={teacherWeekOwner} plannerOwner={canSeeTeacherZone && !loggedInStudent ? plannerOwnerOf({loggedInTeacher,loggedInDepartment,loggedInMonitor,loggedInAdmin}) : ""} onPlanner={canSeeTeacherZone ? zoneGo("planner") : null}/>
               : <div style={styles.warnBanner}>이 학년의 교사 시간표를 조회할 수 없습니다.</div>)}
             {tab === "classPrint" && (canViewStudentTimetableTools
               ? <ClassPrintView initialRoom={homeClass?.scopeKey === scopeKey ? homeClass.room : null} grade={grade} semester={semester} tables={timetables} names={abbrevMap} key={scopeKey} selectedSid={staffWorkspaceEnabled ? selectedStudentSid : undefined} onSelectStudent={staffWorkspaceEnabled ? updateSelectedStudentSid : undefined} onClearStudent={staffWorkspaceEnabled ? () => updateSelectedStudentQuery("") : undefined} roster={roster} build={buildPersonalTimetable} hasAnyData={hasAnyData} onLogout={(loggedInAdmin || loggedInTeacher || loggedInDepartment || loggedInMonitor) ? null : () => { setClassAuthed(false); saveSession({ classViewId: null }); }} />

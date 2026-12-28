@@ -10,7 +10,10 @@
       }
       & button:is(:hover,:focus-visible) {border-color:var(--kdn-accent);color:var(--kdn-accent)}
     }
-    & .kdn-gr-detail .tg-exam-links {justify-content:flex-end;padding:6px 0}
+    & .kdn-gr-detail-head .tg-exam-links {
+      flex:none!important;flex-flow:row nowrap;gap:6px;margin-right:4px;padding-right:12px;border-right:1px solid var(--desk-line,var(--kdn-line));
+      & button[data-kdn-bare] {min-height:34px;font-size:14px}
+    }
     & .tg-review-scroll .tg-exam-links {flex-wrap:nowrap}
     & .tg-review-scroll table:has(.tg-exam-links) {min-width:545px}
     & .tg-review-scroll table :is(td,th):nth-child(3) {width:90px}

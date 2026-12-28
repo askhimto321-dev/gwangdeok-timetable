@@ -75,6 +75,7 @@
       & td.tg-difference[data-sign="1"] {color:var(--kdn-accent-text)!important}
       & td.student-name-cell b {white-space:normal!important;overflow-wrap:anywhere}
       & td.tg-written-status {white-space:normal!important;word-break:keep-all}
+      & td.tg-written-status .kgr-ok {vertical-align:middle}
       & td.tg-written-status :is(.enrollment-status-badge,.kdn-recog) {
         max-width:100%;margin:0;padding:2px 3px;border-radius:4px;
         white-space:normal;word-break:keep-all;text-wrap:balance;line-height:1.35;font-size:12px;

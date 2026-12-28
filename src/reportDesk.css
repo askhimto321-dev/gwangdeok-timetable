@@ -5,13 +5,14 @@
     --rp-head:#e8f1ef;--rp-tint:#e6f4ef;--rp-hover:#f1f8f5;
     --rp-result:#fae8d6;--rp-result-cell:#fffaf4;--rp-result-ink:#7a3d0c;
     --rp-up:#00664f;--rp-down:#9a4409;
-    --g1:#00664f;--g1i:#fff;--g2:#c9e8dc;--g2i:#00493a;--g3:#e7edf1;--g3i:#2c4456;--g4:#fbe2bd;--g4i:#733a05;--g5:#f5d0bf;--g5i:#852d10;
+    /* 등급마다 다른 색. 성적 산출의 등급컷 색과 같은 값이라 화면을 옮겨도 뜻이 그대로다. */
+    --g1:#d6eee3;--g1i:#00573a;--g2:#d8ecf5;--g2i:#00567a;--g3:#e6e4f8;--g3i:#3a31a6;--g4:#f6e0ef;--g4i:#86226c;--g5:#fae6d0;--g5i:#7c3f00;
     &:is([data-kd-ui="dark"] *) {
       --rp-key:#7ce1c5;--rp-on:#10251f;--rp-paper:#20262c;--rp-ink:#edf2f5;--rp-muted:#b4c2cc;--rp-line:#465058;--rp-edge:#5d6972;
       --rp-head:#2b3439;--rp-tint:#22403b;--rp-hover:#29363a;
       --rp-result:#46382a;--rp-result-cell:#2a2724;--rp-result-ink:#ffd2a6;
       --rp-up:#7ce1c5;--rp-down:#ffbd8c;
-      --g1:#7ce1c5;--g1i:#10251f;--g2:#265049;--g2i:#baf1e2;--g3:#3a454d;--g3i:#e0e9ee;--g4:#54401f;--g4i:#ffdca4;--g5:#5d3528;--g5i:#ffcab6;
+      --g1:#1f4636;--g1i:#8fe6bb;--g2:#1c4356;--g2i:#93dcff;--g3:#373666;--g3i:#cfcdff;--g4:#532f49;--g4i:#ffbde6;--g5:#553a20;--g5i:#ffcb98;
     }
 
     /* 1층: 페이지 탭. 고른 칸은 테두리까지 가득 찬다. */
