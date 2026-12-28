@@ -205,11 +205,21 @@
     & .kdrp .kdrp-comparison table.kdrp-table {
       & thead th {height:32px}
       & thead th[scope=colgroup] {font-size:15px!important;color:var(--rp-ink)!important;font-weight:740;border-bottom-color:var(--rp-line)!important}
+      & tbody td[data-year-hidden] {padding-inline:1px!important;white-space:nowrap}
       & :is(thead tr:first-child,tbody tr)>:last-child {width:96px;font-size:16.5px!important;font-weight:800;background:var(--rp-result-cell)!important;color:var(--rp-ink)!important}
       & thead tr:first-child>:last-child {background:var(--rp-result)!important;color:var(--rp-result-ink)!important;font-size:15px!important;font-weight:760}
       & td[data-best] {
         &>b {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;background:var(--rp-key);color:var(--rp-on);font-weight:820}
         & svg {fill:currentColor}
+      }
+      /* 한 학년만 보이는 좁은 표에서는 두 학기 숫자가 한 줄에 들어갈 공간을 먼저 확보한다. */
+      @container report (max-width:340px) {
+        & :is(thead tr:first-child,tbody tr)>:first-child {width:32%;word-break:keep-all;font-size:13px!important}
+        & :is(thead tr:first-child,tbody tr)>:last-child {width:29%;font-size:14px!important}
+        & thead tr:first-child>:last-child {font-size:13px!important}
+        & tr>:is(th,td) {padding-inline:2px!important}
+        & tr>[data-year-hidden], & td {white-space:nowrap;font-size:14px!important}
+        & td[data-best]>b {gap:2px;padding-inline:3px}
       }
     }
 
