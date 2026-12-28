@@ -30,7 +30,9 @@ import { matrixSubjectWindow } from "./classMatrixSubjects.js";
 import "./admissionDesk.css";
 import { CollegeTable, CollegeFold, CollegeMajor, filterCollegeRows } from "./LnCollege.jsx";
 import { extractPdfFilesFromZip } from "./zipReader.js";
-import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
+import { PRINT_CATEGORIES, DEFAULT_REPORT_METHOD, filterReportSubjects, hasReportTable,
+  reportBetaMissing, statisticalReportGroups } from "./studentReportPrint.js";
+import { loadSusiNaviBetaData } from "./susiNaviData.js";
 import MinimumCatalogAdmin from './MinimumCatalogAdmin.jsx';
 import minimumCatalogSeed from './minimumCatalogSeed.json';
 import { normalizeMinimumCatalog } from './minimumCatalog.js';
@@ -131,21 +133,6 @@ let susiNaviViewPromise;
 const loadSusiNaviView = () => susiNaviViewPromise || (susiNaviViewPromise = import("./SusiNaviBeta.jsx").catch(error => { susiNaviViewPromise = null; throw error; }));
 const preloadSusiNaviView = () => { loadSusiNaviView().catch(() => {}); };
 const SusiNaviBetaView = React.lazy(() => loadSusiNaviView());
-
-function statisticalGradeValue(betaData, grade5, group) {
-  return conversionDetails(betaData, "statistical", group, grade5)?.value ?? null;
-}
-
-function statisticalReportGroups(groups, betaData, group) {
-  return Object.fromEntries(Object.entries(groups || {}).map(([name, values]) => {
-    const perSemester5 = values?.perSemester5 || [];
-    return [name, {
-      ...values,
-      perSemester9: perSemester5.map(value => value == null ? null : statisticalGradeValue(betaData, value, group)),
-      avg9: values?.avg5 == null ? null : statisticalGradeValue(betaData, values.avg5, group),
-    }];
-  }));
-}
 
 const CATEGORY_META = {
   국어: { short: "국어", label: "국어", color: "#315a9b", background: "#eef3ff", row: "#f8faff" },
@@ -3168,6 +3155,14 @@ function prepareStudentSheet(source, options, paper) {
     mockChart: options.mockChart !== false,
     mock: options.mock !== false,
   };
+  if (!clone.querySelector(".semester-card")) {
+    normalized.category = normalized.trend = false;
+    clone.querySelectorAll(".report-summary>div:not([data-mock-summary]),.report-lower-title span").forEach(item=>item.remove());
+    clone.querySelector(".report-summary").style.gridTemplateColumns = "repeat(3,minmax(0,1fr))";
+    clone.querySelector(".report-title").textContent = "모의고사 성적";
+    clone.querySelector(".report-section-title")?.remove();
+    clone.querySelector(".report-meta .rp-grade-info")?.remove();
+  }
   clone.dataset.printCategory = String(normalized.category);
   clone.dataset.printTrend = String(normalized.trend);
   clone.dataset.printMockChart = String(normalized.mockChart);
@@ -3270,6 +3265,8 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
     & .report-kicker {font-size:var(--sub);font-weight:650;letter-spacing:.025em;color:var(--accent)}
     & .report-title {margin:.6mm 0 .75mm;font-size:1.88em;font-weight:740;letter-spacing:-.025em}
     & .report-student {font-size:1.12em;font-weight:550}
+    & .rp-excluded {margin-left:2mm;border-left:1px solid var(--rule);padding-left:2mm;font-weight:650;color:var(--accent)}
+    &[data-semester-count="6"] .semester-head {flex-direction:column;align-items:flex-start;gap:.35mm}
     & .report-meta {text-align:right;font-size:var(--sub);line-height:1.48;color:var(--muted)}
     & .report-summary {
       display:grid;grid-template-columns:.85fr 1.05fr repeat(3,1.15fr);
@@ -3532,8 +3529,12 @@ function StudentGradePrintMockTrend({ mockRows = [], entryYear }) {
   </article>);
 }
 
+function formatReportAverage(value) {
+  return value == null || value === "" || !Number.isFinite(Number(value)) ? "–" : Number(value).toFixed(2);
+}
+
 function StudentGradePrintCategoryTable({ semesterKeys, groups, gradeSystem, entryYear }) {
-  const categories = ["국어", "영어", "수학", "사회", "과학"];
+  const categories = PRINT_CATEGORIES;
   const field = "perSemester9";
   return rawColors(() => <article className="report-category-card">
     <div className="report-category-head">교과별 평균 등급{gradeSystem === 5 ? " · 9등급 환산" : ""}</div>
@@ -3541,7 +3542,7 @@ function StudentGradePrintCategoryTable({ semesterKeys, groups, gradeSystem, ent
       const values = semesterKeys.map(key=>groups?.[category]?.[field]?.[SEMESTER_KEYS.indexOf(key)] ?? null);
       // 전체 평균은 리포트의 동일한 환산 기준을 쓴다. 특히 통계 환산은 학기 평균들의 평균과 다를 수 있다.
       const average = groups?.[category]?.avg9 ?? null;
-      return <tr key={category}><td><b>{category}</b></td><td className="category-average">{average == null ? "–" : Number(average).toFixed(2)}</td>{values.map((value,index)=><td key={semesterKeys[index]}>{value ?? "-"}</td>)}</tr>;
+      return <tr key={category}><td><b>{category}</b></td><td className="category-average">{formatReportAverage(average)}</td>{values.map((value,index)=><td key={semesterKeys[index]}>{formatReportAverage(value)}</td>)}</tr>;
     })}</tbody></table>
   </article>);
 }
@@ -3549,7 +3550,7 @@ function StudentGradePrintCategoryTable({ semesterKeys, groups, gradeSystem, ent
 function StudentGradePrintSheet({
   sid, studentName, grade, classNumber, number, entryYear, gradeSystem,
   semesterRecords, displaySemesterKeys, mockData, availableMockKeys, groups,
-  grade9Method = "legacy", betaGroup = "전교과", betaReady = true,
+  grade9Method = "legacy", betaGroup = "전교과", excludeArts = false,
 }) {
   const overall5 = groups?.["전과목"]?.avg5 ?? null;
   const overall9 = groups?.["전과목"]?.avg9 ?? (gradeSystem === 9 ? groups?.["전과목"]?.avg5 : null);
@@ -3568,7 +3569,7 @@ function StudentGradePrintSheet({
     ? (grade9Method === "statistical" ? `통계 Beta 9등급 · ${betaGroup}` : "기존 환산 9등급")
     : "9등급제";
   const grade9Note = gradeSystem === 5 && grade9Method === "statistical"
-    ? (betaReady ? "평균과 추이는 통계 Beta 환산 기준입니다." : "통계 Beta 자료를 불러오지 못해 기존 환산값으로 표시했습니다.")
+    ? "통계 Beta는 5등급 평균을 기준으로 한 9등급 추정값입니다."
     : gradeSystem === 5 ? "9등급 환산은 2×원등급−1을 적용했습니다." : "9등급제 원등급을 적용했습니다.";
   // 과목별로는 9등급 환산 대신 석차(동석차 포함)와 수강자수를 보여 줍니다.
   const rankText = subject => {
@@ -3583,13 +3584,13 @@ function StudentGradePrintSheet({
       <div>
         <div className="report-kicker">광덕고등학교 학생 성적 상담표</div>
         <div className="report-title">학기별 내신 및 모의고사 성적</div>
-        <div className="report-student">{sid} {studentName} · {location || "학급 정보 미등록"} · {entryYear}학년도 입학생 · {gradeSystem}등급제</div>
+        <div className="report-student">{sid} {studentName} · {location || "학급 정보 미등록"} · {entryYear}학년도 입학생 · {gradeSystem}등급제{excludeArts && <b className="rp-excluded">예체능 제외</b>}</div>
       </div>
-      <div className="report-meta">출력일 {printedAt}<br/>9등급 평균 기준: <b>{grade9Label}</b><br/>과목별 등급은 {gradeSystem}등급제 석차등급, 석차는 석차(동석차)/수강자수입니다.</div>
+      <div className="report-meta">출력일 {printedAt}<span className="rp-grade-info"><br/>평균 기준　<b>{grade9Label}</b><br/>과목별 등급은 원등급 · 석차(동석차) / 수강자 수</span></div>
     </header>
     <div className="report-summary">
-      <div><small>{gradeSystem === 5 ? "전과목 평균 · 5등급" : "전과목 평균 · 9등급"}</small><b>{gradeSystem === 5 ? (overall5 ?? "-") : (overall9 ?? "-")}</b></div>
-      <div><small>{gradeSystem === 5 ? `전과목 평균 · ${grade9Method === "statistical" ? "통계 Beta 9등급" : "기존 9등급 환산"}` : "최근 학기 평균 · 9등급"}</small><b>{gradeSystem === 5 ? (overall9 ?? "-") : (latestSemesterAverage9 ?? "-")}</b></div>
+      <div><small>{gradeSystem === 5 ? "전과목 평균 · 5등급" : "전과목 평균 · 9등급"}</small><b>{formatReportAverage(gradeSystem === 5 ? overall5 : overall9)}</b></div>
+      <div><small>{gradeSystem === 5 ? `전과목 평균 · ${grade9Method === "statistical" ? "통계 Beta 9등급" : "기존 9등급 환산"}` : "최근 학기 평균 · 9등급"}</small><b>{formatReportAverage(gradeSystem === 5 ? overall9 : latestSemesterAverage9)}</b></div>
       {PRINT_MINIMUM_RULES.map(rule => <MockSumSummary key={rule.key} rows={mockRows} rule={rule} latest={latestSums} />)}
     </div>
     <div className="report-section-title">학기별 내신 성적 <span>과목 · 학점 · 원점수 · 성취도 · 석차등급 · 석차</span></div>
@@ -3600,11 +3601,11 @@ function StudentGradePrintSheet({
         const avg5 = groups?.["전과목"]?.perSemester5?.[index] ?? null;
         const avg9 = groups?.["전과목"]?.perSemester9?.[index] ?? null;
         return <article className="semester-card" key={key}>
-          <div className="semester-head"><b>{semesterCalendarLabel(key, entryYear)}</b><span>{gradeSystem === 5 ? `평균 ${avg5 ?? "-"} / 환산 ${avg9 ?? "-"}` : `평균 ${avg9 ?? avg5 ?? "-"}`}</span></div>
+          <div className="semester-head"><b>{semesterCalendarLabel(key, entryYear)}</b><span>{gradeSystem === 5 ? `평균 ${formatReportAverage(avg5)} / 환산 ${formatReportAverage(avg9)}` : `평균 ${formatReportAverage(avg9 ?? avg5)}`}</span></div>
           {subjects.length ? <table><colgroup><col style={{width:"34%"}}/><col style={{width:"9%"}}/><col style={{width:"13%"}}/><col style={{width:"12%"}}/><col style={{width:"10%"}}/><col style={{width:"22%"}}/></colgroup><thead><tr><th>과목</th><th>학점</th><th>{compactTerms ? "점수" : "원점수"}</th><th>{compactTerms ? "성취" : "성취도"}</th><th>등급</th><th>석차/수강자</th></tr></thead><tbody>{subjects.map((subject, subjectIndex) => <tr key={`${key}-${subject.subject}-${subjectIndex}`}><td className="subject">{subject.subject}</td><td>{subject.credit ?? "-"}</td><td>{formatRawScore(subject)}</td><td>{subject.achievement ?? "-"}</td><td><b>{getSubjectGrade(subject) ?? "-"}</b></td><td>{rankText(subject)}</td></tr>)}</tbody></table> : <div className="empty-semester">등록된 성적 없음</div>}
         </article>;
       })}
-    </div> : <div className="pt-empty">등록된 내신 성적이 없습니다.</div>}
+    </div> : <div className="pt-empty">{excludeArts ? "선택한 교과에 등록된 내신 성적이 없습니다." : "등록된 내신 성적이 없습니다."}</div>}
     <div className="report-section-title report-lower-title">교과별 평균·성적 추이·모의고사 <span>{grade9Note}</span></div>
     <div className="report-lower-grid">
       <StudentGradePrintCategoryTable semesterKeys={displaySemesterKeys || []} groups={groups} gradeSystem={gradeSystem} entryYear={entryYear} />
@@ -4013,34 +4014,57 @@ function studentReportProfile(sid, studentInfo, gdb) {
     availableSemesters, availableMockKeys, hasMock, groups:computeAllGroupAverages(subjectLists, gradeSystem) };
 }
 
+function useReportBetaData(enabled, initialData) {
+  const [state, setState] = useState(() => hasReportTable(initialData)
+    ? { status:"ready", data:initialData } : { status:"idle" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!enabled || state.data) return;
+    let active = true;
+    setState({status:"loading"});
+    loadSusiNaviBetaData(attempt > 0).then(data => {
+      if (active) setState(hasReportTable(data) ? {status:"ready", data} : {status:"empty"});
+    }).catch(() => { if (active) setState({status:"error"}); });
+    return () => { active = false; };
+  }, [enabled, state.data, attempt]);
+  return { ...state, retry:() => { setState({status:"loading"}); setAttempt(value=>value+1); } };
+}
+
 function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initialRoom,
-  initialMethod = "legacy", initialGroup = "전교과", betaData, onClose }) {
+  initialGroup = "전교과", betaData, onClose }) {
   const [room, setRoom] = useState(initialRoom || "");
   const [gradePrintOptions, setGradePrintOptions] = useState({
-    ...defaultReportSections, grade9Method:initialMethod, betaGroup:initialGroup, paper:"A4",
+    ...defaultReportSections, grade9Method:DEFAULT_REPORT_METHOD, betaGroup:initialGroup, paper:"A4", excludeArts:false,
   });
-  const [reportBetaData, setReportBetaData] = useState(betaData);
-  const [reportBetaStatus, setReportBetaStatus] = useState(betaData?.conversions?.length ? "ready" : "idle");
+  const { excludeArts, grade9Method, betaGroup, paper, category } = gradePrintOptions;
+  const update = changes => setGradePrintOptions(prev => ({...prev, ...changes}));
   const sheets = useRef(null);
   const modal = useRef(null);
-  const group = rooms.find(item=>item.room===room);
-  const profiles = useMemo(() => single ? [single] : (group?.students || []).map(({sid}) =>
+  const group = rooms.find(item => item.room === room);
+  const rosterProfiles = useMemo(() => single ? [single] : (group?.students || []).map(({sid}) =>
     studentReportProfile(sid,roster[sid],gdb)), [single,group,roster,gdb]);
-  const {included,excluded} = reportPrintTargets(profiles,gradePrintOptions);
-  const supportsConversion = profiles.some(p=>p.gradeSystem===5);
-  const statistical = supportsConversion && gradePrintOptions.grade9Method==="statistical";
-  const loading = statistical && ["idle","loading"].includes(reportBetaStatus);
-  useEffect(()=>{
-    if (!statistical || reportBetaData) return;
-    let active = true;
-    setReportBetaStatus("loading");
-    loadSusiNaviBetaData().then(data=>{
-      if (!active) return;
-      setReportBetaData(data);
-      setReportBetaStatus(data?.conversions?.length ? "ready" : "empty");
-    }).catch(()=>{ if (active) setReportBetaStatus("error"); });
-    return ()=>{active=false;};
-  },[statistical,reportBetaData]);
+  const profiles = useMemo(() => excludeArts
+    ? rosterProfiles.map(profile => filterReportSubjects(profile, SEMESTER_KEYS))
+    : rosterProfiles, [rosterProfiles,excludeArts]);
+  const supportsConversion = profiles.some(p => p.gradeSystem === 5 && p.availableSemesters.length);
+  const statistical = supportsConversion && grade9Method === "statistical";
+  const needsTable = statistical && profiles.some(p => p.gradeSystem===5 && p.groups["전과목"].avg5 != null);
+  const beta = useReportBetaData(needsTable, betaData);
+  const pages = useMemo(() => profiles.map(profile => {
+    if (!statistical || profile.gradeSystem !== 5 || !beta.data) return profile;
+    return {...profile, groups: statisticalReportGroups(profile.groups, beta.data, betaGroup)};
+  }), [profiles,statistical,beta.data,betaGroup]);
+  const {included,excluded} = reportPrintTargets(pages, gradePrintOptions);
+  const printedGroups = category ? ["전과목", ...PRINT_CATEGORIES] : ["전과목"];
+  const partial = needsTable && beta.data && included.some(p => p.gradeSystem === 5 && reportBetaMissing(p.groups, printedGroups));
+  const pending = needsTable && !beta.data && ["idle","loading"].includes(beta.status);
+  const unavailable = needsTable && (!beta.data || partial);
+  const blocked = !included.length || unavailable;
+  const betaMessage = pending ? "통계 변환표를 불러오는 중입니다."
+    : partial ? "이 기준에서 일부 평균을 환산할 수 없습니다. 다른 기준이나 기존 환산을 선택하세요."
+    : beta.status === "error" ? "통계 변환표를 불러오지 못했습니다. 다시 시도하거나 기존 환산을 선택하세요."
+    : "사용 가능한 통계 변환표가 없습니다. 다시 불러오거나 기존 환산을 선택하세요.";
+
   useLayoutEffect(()=>{
     const previous=document.activeElement;
     const el=modal.current;
@@ -4051,7 +4075,7 @@ function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initia
     };
   },[]);
   const print = () => {
-    if (!included.length || loading) return;
+    if (blocked) return;
     printStudentGradeReport(sheets.current,gradePrintOptions);
     onClose();
   };
@@ -4077,46 +4101,68 @@ function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initia
               {!!excluded.length && " 선택한 항목에 성적이 없어 제외된 학생은 "+excluded.map(p=>p.number+"번").join(", ")+"입니다."}</small>}
           </div>}
           {single && !included.length && <p role="status">선택한 항목에 등록된 성적이 없습니다.</p>}
-          {supportsConversion && <div className="grade-print-conversion-box">
-              <div><b>인쇄용 9등급 환산 방식</b><span>전과목 평균·교과별 평균·내신 추이 그래프에 적용됩니다. 과목별 등급과 석차는 원자료대로 표시합니다.</span></div>
-              <div className="grade-print-conversion-options">
-                <button type="button" className={gradePrintOptions.grade9Method === "legacy" ? "is-active" : ""} onClick={() => setGradePrintOptions(prev => ({ ...prev, grade9Method: "legacy" }))}><b>기존 9등급 환산</b><small>2×5등급−1</small></button>
-                <button type="button" className={gradePrintOptions.grade9Method === "statistical" ? "is-active beta" : ""} onClick={() => setGradePrintOptions(prev => ({ ...prev, grade9Method: "statistical" }))}><b>통계 Beta 9등급</b><small>일반고 통계 기반 추정</small></button>
+          <div className="grade-print-settings">
+            <div className="grade-print-scope" role="group" aria-label="내신 교과 범위">
+              <b>내신 교과</b>
+              <div>
+                <button type="button" aria-pressed={!excludeArts} onClick={()=>update({excludeArts:false})}>전체 교과</button>
+                <button type="button" aria-pressed={excludeArts} onClick={()=>update({excludeArts:true})}>예체능 제외</button>
               </div>
-              {gradePrintOptions.grade9Method === "statistical" && <div className="grade-print-beta-row"><label><span>교과 조합</span><select value={gradePrintOptions.betaGroup} onChange={event => setGradePrintOptions(prev => ({ ...prev, betaGroup: event.target.value }))}>{REPORT_BETA_GROUPS.map(group => <option key={group}>{group}</option>)}</select></label><small className={["empty","error"].includes(reportBetaStatus) ? "warning" : ""}>{reportBetaStatus === "loading" ? "통계 변환표를 불러오는 중입니다." : reportBetaStatus === "empty" ? "통계 변환표가 없어 실제 인쇄 시 기존 환산으로 대체됩니다." : reportBetaStatus === "error" ? "변환표를 불러오지 못해 실제 인쇄 시 기존 환산으로 대체됩니다." : "53,149명 일반고 자료를 이용한 통계적 추정값입니다."}</small></div>}
+            </div>
+            <div className="grade-print-paper-row" role="group" aria-label="인쇄 용지">
+              <b>용지</b>
+              <div>{["A4","B4"].map(size => <button key={size} type="button" className={paper===size ? "is-active" : ""}
+                aria-pressed={paper===size} onClick={()=>update({paper:size})}>{size}</button>)}</div>
+            </div>
+          </div>
+          {excludeArts && <div className="grade-print-scope-note" role="status">
+            내신 표·평균·추이에서 체육·예술을 제외합니다.{single && ` 제외 과목 ${profiles[0].removed || 0}건`}
+          </div>}
+          {supportsConversion && <div className="grade-print-conversion-box">
+            <div><b>9등급 환산 기준</b><span>평균과 추이에만 적용합니다. 과목별 등급과 석차는 원자료를 유지합니다.</span></div>
+            <div className="grade-print-conversion-options" role="group" aria-label="9등급 환산 기준">
+              <button type="button" aria-pressed={!statistical} className={!statistical ? "is-active" : ""}
+                onClick={()=>update({grade9Method:"legacy"})}><b>기존 9등급 환산</b><small>5등급 평균 × 2 − 1</small></button>
+              <button type="button" aria-pressed={statistical} className={statistical ? "is-active beta" : ""}
+                onClick={()=>update({grade9Method:"statistical"})}><b>통계 Beta 9등급</b><small>일반고 통계 기반 추정</small></button>
+            </div>
+            {statistical && <div className="grade-print-beta-row">
+              <label><span>통계표 기준 교과</span>
+                <select value={betaGroup} onChange={e=>update({betaGroup:e.target.value})}>
+                  {REPORT_BETA_GROUPS.map(key=><option key={key}>{key}</option>)}
+                </select>
+              </label>
+              <small role="status" className={unavailable && !pending ? "warning" : ""}>
+                {unavailable ? betaMessage : "환산에 사용할 통계표를 고릅니다. 인쇄할 과목은 위에서 선택하세요."}
+                {unavailable && !pending && <button type="button" onClick={beta.retry}>다시 불러오기</button>}
+              </small>
             </div>}
-            <div className="grade-print-paper-row"><span><b>인쇄 용지</b><small>B4를 선택하면 더 넓은 용지에 맞춰 글자와 표 여백을 확대합니다.</small></span><div><button type="button" className={gradePrintOptions.paper !== "B4" ? "is-active" : ""} onClick={()=>setGradePrintOptions(prev=>({...prev,paper:"A4"}))}>A4</button><button type="button" className={gradePrintOptions.paper === "B4" ? "is-active" : ""} onClick={()=>setGradePrintOptions(prev=>({...prev,paper:"B4"}))}>B4</button></div></div>
+          </div>}
+
             <label><input type="checkbox" checked disabled/><span><b>학기별 내신 성적</b><span>등록된 학기만 표시하며 빈 학기는 제외합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.category} onChange={event=>setGradePrintOptions(prev=>({...prev,category:event.target.checked}))}/><span><b>교과별 평균 등급</b><span>국어·영어·수학·사회·과학의 학기별 평균을 표로 표시합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.trend} onChange={event=>setGradePrintOptions(prev=>({...prev,trend:event.target.checked}))}/><span><b>전과목 평균 등급 추이</b><span>학기별 평균을 꺾은선으로 비교합니다. 상승은 실선, 하락은 파선으로 표시합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.mockChart} onChange={event=>setGradePrintOptions(prev=>({...prev,mockChart:event.target.checked}))}/><span><b>수능최저 충족표와 추이</b><span>모의고사 2합·3합·4합의 변화와 회차별 기준 충족 여부를 표시합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.mock} onChange={event=>setGradePrintOptions(prev=>({...prev,mock:event.target.checked}))}/><span><b>모의고사 성적표</b><span>과목별 등급과 2합·3합·4합을 함께 표시합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.category} onChange={event=>update({category:event.target.checked})}/><span><b>교과별 평균 등급</b><span>국어·영어·수학·사회·과학의 학기별 평균을 표로 표시합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.trend} onChange={event=>update({trend:event.target.checked})}/><span><b>전과목 평균 등급 추이</b><span>학기별 평균을 꺾은선으로 비교합니다. 상승은 실선, 하락은 파선으로 표시합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.mockChart} onChange={event=>update({mockChart:event.target.checked})}/><span><b>수능최저 충족표와 추이</b><span>모의고사 2합·3합·4합의 변화와 회차별 기준 충족 여부를 표시합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.mock} onChange={event=>update({mock:event.target.checked})}/><span><b>모의고사 성적표</b><span>과목별 등급과 2합·3합·4합을 함께 표시합니다.</span></span></label>
         </div>
         <div className="grade-print-option-actions">
-          <button type="button" onClick={()=>setGradePrintOptions(prev=>({...prev,...defaultReportSections}))}>전체 선택</button>
+          <button type="button" onClick={()=>update(defaultReportSections)}>전체 선택</button>
           <div>
             <button type="button" onClick={onClose}>취소</button>
-            <button type="button" className="primary" disabled={!included.length || loading} onClick={print}>
+            <button type="button" className="primary" disabled={blocked} onClick={print}>
               <Printer size={14}/>{!single && group ? included.length+"명 인쇄·PDF" : "인쇄·PDF"}
             </button>
           </div>
         </div>
       </section>
       <div ref={sheets} hidden>
-        {included.map(profile=><ReportPrintPage key={profile.sid} profile={profile} mockData={gdb.mockData}
-          statistical={statistical} betaData={reportBetaData} betaGroup={gradePrintOptions.betaGroup} />)}
+        {!blocked && included.map(profile=><StudentGradePrintSheet key={profile.sid} {...profile}
+          displaySemesterKeys={profile.availableSemesters} mockData={gdb.mockData}
+          grade9Method={grade9Method} betaGroup={betaGroup} excludeArts={excludeArts} />)}
       </div>
     </dialog>
   </>;
 }
-
-const ReportPrintPage = React.memo(function ReportPrintPage({ profile, mockData, statistical, betaData, betaGroup }) {
-  const convert = statistical && profile.gradeSystem === 5 && !!betaData?.conversions?.length;
-  const groups = convert ? statisticalReportGroups(profile.groups,betaData,betaGroup) : profile.groups;
-  return <StudentGradePrintSheet {...profile} displaySemesterKeys={profile.availableSemesters}
-    groups={groups} mockData={mockData} grade9Method={convert ? "statistical" : "legacy"} betaGroup={betaGroup}/>;
-});
-
 
 function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null, reportLocation }) {
   const { mockData, admissionRows } = gdb;
@@ -4136,27 +4182,18 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null, repor
   }, [enrolledBySid, sid]);
   const scopedAdmissionRows = useMemo(() => admissionItemsForGrade(admissionRows || [], inferredGrade), [admissionRows, inferredGrade]);
   const [requestedGradeScale, setRequestedGradeScale] = useState(null);
-  const [grade9Method, setGrade9Method] = useState("legacy");
+  const [grade9Method, setGrade9Method] = useState(DEFAULT_REPORT_METHOD);
   const [reportBetaGroup, setReportBetaGroup] = useState("전교과");
-  const [reportBetaData, setReportBetaData] = useState(null);
-  const [reportBetaStatus, setReportBetaStatus] = useState("idle");
-  const displayGradeScale = gradeSystem === 9 ? 9 : (requestedGradeScale === 9 ? 9 : 5);
-  const statisticalReportMode = gradeSystem === 5 && displayGradeScale === 9 && grade9Method === "statistical";
-
-  useEffect(() => {
-    if (!statisticalReportMode || reportBetaData) return;
-    let active = true;
-    setReportBetaStatus("loading");
-    loadSusiNaviBetaData().then(value => {
-      if (!active) return;
-      setReportBetaData(value);
-      setReportBetaStatus(value?.conversions?.length ? "ready" : "empty");
-    }).catch(() => {
-      if (active) setReportBetaStatus("error");
-    });
-    return () => { active = false; };
-  }, [statisticalReportMode, reportBetaData]);
-
+  const [reportPage, setReportPage] = useState(() => reportLocation?.current || "school");
+  const paged = isNewUi() && showGradesForPaging(mode);
+  const pageOn = key => !paged || reportPage === key;
+  const wantsBeta = gradeSystem === 5 && grade9Method === "statistical" && requestedGradeScale !== 5;
+  const { data:reportBetaData, status:reportBetaStatus, retry:retryReportBeta } = useReportBetaData(
+    wantsBeta && hasAnyGrades && (pageOn("average") || pageOn("report"))
+  );
+  // 통계표를 불러올 때까지 실제로 표시하는 원등급과 선택 표시를 일치시킨다.
+  const statisticalReportMode = wantsBeta && !!reportBetaData;
+  const displayGradeScale = gradeSystem === 9 || statisticalReportMode || (!wantsBeta && requestedGradeScale === 9) ? 9 : 5;
   const displayGroups = useMemo(() => (
     statisticalReportMode
       ? statisticalReportGroups(groups, reportBetaData, reportBetaGroup)
@@ -4215,9 +4252,6 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null, repor
   const [trendTab, setTrendTab] = useState(() => (isNewUi() ? "insight" : "category"));
   // 새 UI: 성적 리포트를 한 화면에 길게 늘어놓지 않고 페이지(내신 → 평균 → 모의고사 → 리포트)로 나눠 봅니다.
   const REPORT_PAGES = [["school", "내신 성적", "학기별 과목 성적", BookOpen], ["average", "교과·계열 평균", "교과·조합 평균", BarChart3], ["mock", "모의고사", "회차별 등급·최저합", ClipboardCheck], ["report", "성적 리포트", "인사이트·시뮬레이터", TrendingUp]];
-  const [reportPage, setReportPage] = useState(() => reportLocation?.current || "school");
-  const paged = isNewUi() && showGradesForPaging(mode);
-  const pageOn = key => !paged || reportPage === key;
   const reportPageIndex = REPORT_PAGES.findIndex(([key]) => key === reportPage);
   const reportPagerRef = useRef(null);
   const goReportPage = key => {
@@ -4258,7 +4292,8 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null, repor
   const scaleSelector = gradeSystem === 5 && (
     <GradeScaleSelector value={displayGradeScale} onChange={setRequestedGradeScale}
       method={grade9Method} onMethodChange={setGrade9Method} betaGroup={reportBetaGroup}
-      onBetaGroupChange={setReportBetaGroup} betaStatus={reportBetaStatus} />
+      onBetaGroupChange={setReportBetaGroup} betaStatus={reportBetaStatus} defaultPending={wantsBeta && !reportBetaData}
+      partial={statisticalReportMode && reportBetaMissing(displayGroups)} onRetry={retryReportBeta} />
   );
   const visibleTrend = !hasAnyGrades && trendTab !== "sim" ? "mock" : trendTab;
   const reportViews = [
@@ -4298,7 +4333,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null, repor
         {REPORT_PAGES.map(([key, label, note, Icon]) => <button key={key} type="button" data-kdn-bare role="tab" title={note} tabIndex={reportPage === key ? 0 : -1} aria-selected={reportPage === key} onClick={() => goReportPage(key)}><Icon size={18} aria-hidden="true" /><b>{label}</b></button>)}
       </div>}
       {showGradePrintOptions && <GradeReportPrintDialog gdb={gdb} single={profile}
-        initialMethod={statisticalReportMode ? "statistical" : "legacy"} initialGroup={reportBetaGroup}
+        initialGroup={reportBetaGroup}
         betaData={reportBetaData} onClose={()=>setShowGradePrintOptions(false)} />}
 
       {!hasAnyData && (
@@ -6100,15 +6135,12 @@ function AverageComparison({ groups, displaySemesterKeys, latest, entryYear, gra
   </>;
 }
 
-function GradeScaleSelector({ value, onChange, method = "legacy", onMethodChange, betaGroup = "전교과", onBetaGroupChange, betaStatus = "idle" }) {
+function GradeScaleSelector({ value, onChange, method = "legacy", onMethodChange, betaGroup = "전교과", onBetaGroupChange, betaStatus = "idle", defaultPending = false, partial, onRetry }) {
   const betaActive = value === 9 && method === "statistical";
-  const betaMessage = betaStatus === "loading"
-    ? "수시NAVI 통계 변환표를 불러오는 중입니다."
-    : betaStatus === "empty"
-      ? "관리자에 반영된 수시NAVI 통계 변환표가 없어 값을 표시할 수 없습니다."
-      : betaStatus === "error"
-        ? "통계 변환표를 불러오지 못했습니다. 기존 환산을 사용하거나 다시 접속해주세요."
-        : "53,149명 일반고 통계 기반 추정값이며 대학별 공식 환산등급은 아닙니다.";
+  const failed = ["empty","error"].includes(betaStatus);
+  const betaMessage = partial
+    ? "통계표에 환산값이 없는 평균은 –로 표시합니다. 다른 기준 교과를 선택해 보세요."
+    : "일반고 통계 기반 추정값이며 대학별 공식 환산등급은 아닙니다.";
   return (
     <div className="kdrp-scale">
       <div className="kdrp-scale-line">
@@ -6118,12 +6150,14 @@ function GradeScaleSelector({ value, onChange, method = "legacy", onMethodChange
           <button type="button" data-kdn-bare aria-pressed={value === 9 && method === "legacy"} title="원등급 × 2 − 1"
             onClick={() => { onChange(9); onMethodChange?.("legacy"); }}>기존 9등급 환산</button>
           <button type="button" data-kdn-bare aria-pressed={betaActive}
-            onClick={() => { onChange(9); onMethodChange?.("statistical"); }}>통계 Beta 9등급</button>
+            onClick={() => { onChange(9); onMethodChange?.("statistical"); if (failed) onRetry?.(); }}>통계 Beta 9등급</button>
         </div>
         {value === 9 && <span>과목별 성적표는 기존 환산 유지 (원등급 × 2 − 1)</span>}
       </div>
+      {defaultPending && <span role="status">{failed
+        ? "통계표를 불러올 수 없어 5등급 원등급을 표시합니다. 통계 Beta를 누르면 다시 시도합니다." : "통계 변환표를 불러오는 중입니다."}</span>}
       {betaActive && <div className="kdrp-beta">
-        <label>통계 교과 조합
+        <label>통계표 기준 교과
           <select value={betaGroup} onChange={event => onBetaGroupChange?.(event.target.value)}>
             {REPORT_BETA_GROUPS.map(group => <option key={group}>{group}</option>)}
           </select>
