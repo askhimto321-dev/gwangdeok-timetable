@@ -1,4 +1,6 @@
 import ToolMark from "./ToolMark.jsx";
+import ReportClassNav from "./ReportClassNav.jsx";
+import { reportRooms, defaultReportSections, reportPrintTargets, minimumMark } from "./studentReportRoster.js";
 import { newConsultationId, addConsultation, removeConsultation, changeFavorite } from "./admissionEdits.js";
 import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
@@ -639,6 +641,16 @@ export default function GradesSection({
     && !!lookupSid && !!roster?.[lookupSid] && (tab === "lookup" || tab === "consultation");
   const [linkedMetric, linkedLabel] = CLASS_METRICS.find(([key]) => classReportSid === lookupSid && key === classMetric) || CLASS_METRICS[0];
   const rankAccess = !!showLinkedGrades && canClassGrades;
+  const canBrowseReports = !loggedInStudent && canClassGrades && teacherHasGradeAccess;
+  const rooms = useMemo(() => canBrowseReports ? reportRooms(roster, currentGrade) : [], [canBrowseReports, roster, currentGrade]);
+  const [printRoom, setPrintRoom] = useState(null);
+  const changeReportStudent = id => {
+    if (!canBrowseReports || !rooms.some(group=>group.students.some(row=>row.sid === id))) return;
+    if (classReportSid && classReportSid === lookupSid) setClassReportSid(id);
+    if (!controlledLookup) setLookupQuery(id);
+    setLookupSid(id);
+  };
+  useEffect(() => {setPrintRoom(null);}, [tab,currentGrade,staffKey,canBrowseReports]);
   const linkedRows = useMemo(() => rankAccess ? Object.entries(roster).map(([sid, info]) =>
     buildStudentComparisonRow(String(sid), info, gdb)).filter(Boolean) : [], [rankAccess, roster, gdb]);
   const openedExam = useRef(null);
@@ -744,8 +756,15 @@ export default function GradesSection({
     setReturnToConsultation(Boolean(view?.returnToConsultation));
   }, [loggedInStudent]);
   useLayoutEffect(() => {
+    // 반별 성적에서 걸어 둔 검색은 리포트 안의 학생 이동과 독립적으로 복원한다.
+    if (tab === "classGrades" && currentGradesViewRef.current.tab !== tab
+        && classReportSid && classReportSid === lookupSid && classQuery && lookupQuery !== classQuery) {
+      if (roster?.[classQuery]) setLookupSid(classQuery);
+      if (!controlledLookup || !roster?.[classQuery]) setLookupQuery(classQuery);
+    }
     currentGradesViewRef.current = { tab, linkedUniversity, linkedDepartment, linkedAdmissionType, returnToConsultation };
-  }, [tab, linkedUniversity, linkedDepartment, linkedAdmissionType, returnToConsultation]);
+  }, [tab, linkedUniversity, linkedDepartment, linkedAdmissionType, returnToConsultation,
+      classReportSid, lookupSid, classQuery, lookupQuery, roster, controlledLookup]);
   // 바로가기 요청보다 먼저 이력의 시작점을 만든다. 첫 진입 시 반별 성적이 조회 탭으로 덮이지 않도록 한다.
   useLayoutEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -900,6 +919,12 @@ export default function GradesSection({
             if (gradesHistoryDepthRef.current > 0 && window.history.state?.kdGradesView?.fromClass) window.history.back();
             else navigateGradeTab("classGrades", { replace: true });
           }}><ChevronLeft size={16} aria-hidden="true" />반별 성적으로 돌아가기</button>}
+        {tab === "lookup" && canBrowseReports && (lookupSid || !isNewUi()) && <ReportClassNav
+          rooms={rooms} grade={currentGrade} homeClass={staffHomeClass} sid={String(lookupSid)}
+          onPick={changeReportStudent} onPrint={setPrintRoom} />}
+        {canBrowseReports && printRoom !== null && rooms.length > 0 && (tab === "lookup" || tab === "classGrades") &&
+          <div className="ln-report"><GradeReportPrintDialog gdb={gdb} rooms={rooms} grade={currentGrade}
+            roster={roster} initialRoom={printRoom} onClose={()=>setPrintRoom(null)} /></div>}
         {isNewUi() && activeStudentSid && !["gradeCompare", "mockAnalysis", "classGrades"].includes(tab) && <NewCounselHeader canSwitchStudent={tab==="consultation" && !loggedInStudent} collegeView={["consultation","lookupAdmission","admission","susiNaviBeta","admissionCases"].includes(tab)} sid={activeStudentSid} gdb={gdb} student={susiNaviStudent} studentInfo={loggedInStudent || roster?.[activeStudentSid]} favoriteCount={activeFlowFavoriteCount} showPlan={tab === "consultation"} onOpenPlan={() => tab === "consultation" ? setConsultRequest({sid:String(activeStudentSid),target:"board"}) : openSusiNaviWorkspace(false)} />}
         {showLinkedGrades && <GradeLinkPanel key={lookupSid} sid={lookupSid} rows={linkedRows} metric={linkedMetric}
           label={linkedLabel} exam={examContext}
@@ -1026,7 +1051,7 @@ export default function GradesSection({
           /></React.Suspense>
         </div>}
         {tab === "classGrades" && canClassGrades && (
-          <ClassGradeOverview classQuery={classQuery} clearClassQuery={clearClassQuery} startAll={isGradeHead} viewMemory={classViews} preset={requestedGradePreset} presetNonce={requestedGradeTabNonce} examWorkspaces={examWorkspaces} gdb={gdb} roster={roster} currentGrade={currentGrade} homeroomClass={staffHomeClass || ""} isAdmin /* 학급담임도 관리자처럼 학년 전체 반을 고를 수 있음(처음엔 자기 반) */ onOpenStudent={(sid,metric) => {
+          <ClassGradeOverview onPrintRoom={rooms.length ? setPrintRoom : null} classQuery={classQuery} clearClassQuery={clearClassQuery} startAll={isGradeHead} viewMemory={classViews} preset={requestedGradePreset} presetNonce={requestedGradeTabNonce} examWorkspaces={examWorkspaces} gdb={gdb} roster={roster} currentGrade={currentGrade} homeroomClass={staffHomeClass || ""} isAdmin /* 학급담임도 관리자처럼 학년 전체 반을 고를 수 있음(처음엔 자기 반) */ onOpenStudent={(sid,metric) => {
             setClassReportSid(sid);
             setClassMetric(metric || "overall");
             setLookupSid(sid);
@@ -1846,7 +1871,7 @@ export function ClassGradeOverview({ viewMemory, ...props }) {
   return <ClassGradeView key={scope} memory={memory} {...props} />;
 }
 
-function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", clearClassQuery, startAll = false, homeroomClass = "", isAdmin = false, onOpenStudent: openStudent, onCounsel, examWorkspaces = null, preset = "", presetNonce = 0 }) {
+function ClassGradeView({ memory, gdb, roster, currentGrade, onPrintRoom, classQuery = "", clearClassQuery, startAll = false, homeroomClass = "", isAdmin = false, onOpenStudent: openStudent, onCounsel, examWorkspaces = null, preset = "", presetNonce = 0 }) {
   const [tourToken, setTourToken] = useState(0);
   const mobileList = useIsMobile() && isNewUi();
   const [semesterBreakdown, setSemesterBreakdown] = useClassChoice(memory, "semesterBreakdown", true);
@@ -2196,6 +2221,10 @@ function ClassGradeView({ memory, gdb, roster, currentGrade, classQuery = "", cl
             <button type="button" className="cg-ghost cg-summary-toggle no-print" data-kdn-bare data-tour="cg-kpis" aria-expanded={showSummary}
               onClick={() => setShowSummary(v => !v)}><BarChart3 size={16} />{showSummary ? "요약 접기" : "요약 보기"}</button>}
           <TourButton onClick={() => setTourToken(Date.now())} />
+          {onPrintRoom && <button type="button" className="cg-ghost no-print" data-kdn-bare
+            title="선택한 반의 학생별 성적 상담표를 번호순으로 인쇄합니다."
+            onClick={()=>onPrintRoom(view === "class" && !allClasses ? String(classNo) : "")}>
+            <Printer size={15} aria-hidden="true"/>반 인쇄</button>}
           <XlsxButton className="cg-ghost no-print" getRoot={() => cgRootRef.current}
             summaries={detail && visibleRanking.ordered.length ? [{
               title:metricLabel+" · "+ranking.group,
@@ -3128,12 +3157,7 @@ const MOCK_CHART_CSS = `
 const analysisCard = { background: "#fff", border: "1px solid #e2ded3", borderRadius: 12, padding: 14, display: "flex", alignItems: "center", gap: 10, color: "#3d5c3a" };
 
 
-function printStudentGradeReport(options = {}) {
-  if (typeof document === "undefined") return;
-  const source = document.querySelector(".student-grade-print-sheet");
-  if (!source) return;
-  const className = "print-student-grade-report";
-  const paper = String(options.paper || "A4").toUpperCase() === "B4" ? "B4" : "A4";
+function prepareStudentSheet(source, options, paper) {
   const clone = source.cloneNode(true);
   clone.classList.add("student-grade-print-sheet-clone");
   clone.removeAttribute("aria-hidden");
@@ -3161,23 +3185,48 @@ function printStudentGradeReport(options = {}) {
   clone.dataset.lowerCount = String([normalized.category, normalized.trend, normalized.mockChart, normalized.mock].filter(Boolean).length);
   const mockRows = clone.querySelectorAll(".mock-table tbody tr").length || 1;
   clone.style.setProperty("--mock-row-count", String(mockRows));
-  document.body.appendChild(clone);
-  document.body.classList.add(className);
+  return clone;
+}
+
+function printStudentGradeReport(container, options) {
+  const sources = container?.querySelectorAll(".student-grade-print-sheet");
+  if (!sources?.length || document.body.classList.contains("print-student-grade-report")) return;
+  const paper = options.paper === "B4" ? "B4" : "A4";
+  const sheets = Array.from(sources, source => prepareStudentSheet(source, options, paper));
+  const pageStyle = document.createElement("style");
+  pageStyle.id = "student-grade-dynamic-page";
+  pageStyle.textContent = STUDENT_GRADE_PRINT_PAPER_CSS + `
+    @page {size:${paper} landscape;margin:${paper === "B4" ? "5mm" : "3.5mm"}}
+    @media screen {body>.student-grade-print-sheet-clone{display:none!important}}
+    @media print {
+      body.print-student-grade-report>.student-grade-print-sheet-clone + .student-grade-print-sheet-clone {
+        page-break-before:always;break-before:page;
+      }
+    }`;
+  document.body.classList.add("print-student-grade-report");
   document.body.classList.toggle("print-grade-paper-b4", paper === "B4");
-  let pageStyle = document.getElementById("student-grade-dynamic-page");
-  if (!pageStyle) { pageStyle = document.createElement("style"); pageStyle.id = "student-grade-dynamic-page"; document.body.appendChild(pageStyle); }
-  pageStyle.textContent = `@page{size:${paper} landscape;margin:${paper === "B4" ? "5mm" : "3.5mm"}}`;
-  let cleaned = false;
+  document.body.append(pageStyle, ...sheets);
+  let timer;
   const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    document.body.classList.remove(className, "print-grade-paper-b4");
-    pageStyle?.remove();
-    clone.remove();
+    window.clearTimeout(timer);
+    window.removeEventListener("afterprint",cleanup);
+    window.removeEventListener("pagehide",cleanup);
+    document.body.classList.remove("print-student-grade-report", "print-grade-paper-b4");
+    pageStyle.remove();
+    sheets.forEach(sheet => sheet.remove());
   };
-  window.addEventListener("afterprint", cleanup, { once: true });
-  window.setTimeout(() => window.print(), 80);
-  window.setTimeout(cleanup, 5000);
+  window.addEventListener("afterprint",cleanup,{once:true});
+  window.addEventListener("pagehide",cleanup,{once:true});
+  timer = window.setTimeout(cleanup, 60000);
+  window.requestAnimationFrame(async () => {
+    try {
+      await document.fonts?.ready;
+      if (pageStyle.isConnected) window.print();
+    } catch {
+      cleanup();
+      window.alert("인쇄 창을 열 수 없습니다. 다시 시도해 주세요.");
+    }
+  });
 }
 
 const STUDENT_GRADE_PRINT_CSS = `
@@ -3196,99 +3245,166 @@ const STUDENT_GRADE_PRINT_CSS = `
 // 인쇄 양식 자체의 색: 다크 모드에서도 흰 종이에 맞는 원래 색으로 인쇄되도록 변환하지 않고 그립니다(rawColors).
 const STUDENT_GRADE_PRINT_PAPER_CSS = `
 @media print {
-  @page{size:A4 landscape;margin:3.5mm}
-  html,body{width:100%!important;height:auto!important;margin:0!important;padding:0!important;background:#fff!important}
-  body.print-student-grade-report #root{display:none!important}
-  body.print-student-grade-report>.student-grade-print-sheet-clone,
-  body.print-student-grade-report>.student-grade-print-sheet-clone *{visibility:visible!important}
-  body.print-student-grade-report>.student-grade-print-sheet-clone{
-    display:block!important;position:relative!important;width:100%!important;height:auto!important;margin:0!important;padding:0!important;
-    color:#24364c;background:#fff;font-family:"KDRound","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;
+  @page {size:A4 landscape;margin:3.5mm}
+  html,body {width:100%!important;height:auto!important;margin:0!important;padding:0!important;background:#fff!important}
+  body.print-student-grade-report #root {display:none!important}
+  html:root body.print-student-grade-report>.student-grade-print-sheet-clone {
+    --ink:#17293b;--muted:#364b60;--line:#bfcbd4;--rule:#536479;--head:#e8eff4;
+    --text:7.8pt;--term:var(--text);--mock:var(--text);--sub:7.2pt;--head-size:8.3pt;--pad:.52mm;
+    display:flex!important;flex-direction:column;position:relative!important;width:100%!important;
+    min-height:199mm;margin:0!important;padding:0 .5mm!important;box-sizing:border-box;
+    color-scheme:light;background:#fff;color:var(--ink);
+    font:500 var(--text)/1.2 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif!important;
+    font-variant-numeric:tabular-nums!important;letter-spacing:-.01em;
     -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+    &, & * {visibility:visible!important;box-sizing:border-box}
+    & * {font-family:inherit!important}
+    &>* {flex:none}
+    &[data-paper="B4"] {min-height:236mm;padding:1.5mm 2mm!important;--text:9pt;--sub:8.35pt;--head-size:9.5pt;--pad:.66mm}
+    & .report-header {
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:3mm;
+      padding:0 0 1.7mm;border-bottom:1.6pt solid var(--ink);line-height:1.22;
+    }
+    & .report-kicker {font-size:var(--sub);font-weight:700;letter-spacing:.02em;color:var(--muted)}
+    & .report-title {margin:.45mm 0 .7mm;font-size:1.76em;font-weight:750;letter-spacing:-.025em}
+    & .report-student {font-size:1.14em;font-weight:700}
+    & .report-meta {text-align:right;font-size:var(--sub);line-height:1.43;color:var(--muted)}
+    & .report-summary {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:1.7mm;background:#f2f6f9;border:1px solid var(--line)}
+    & .report-summary>div {display:flex;justify-content:space-between;align-items:center;gap:1mm;padding:1.6mm 2mm}
+    & .report-summary>div+div {border-left:1px solid var(--line)}
+    & .report-summary small {font-size:var(--sub);font-weight:600}
+    & .report-summary b {font-size:1.49em;font-weight:750;line-height:1;color:#183854}
+    & .report-section-title {display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:2.2mm 0 1.15mm;font-size:1.17em;font-weight:750;break-after:avoid}
+    & .report-section-title span {font-size:var(--sub);font-weight:500;color:var(--muted)}
+    & .semester-grid {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:start;gap:1.5mm}
+    & :is(.semester-card,.report-lower-grid>*) {border:1px solid var(--line);border-top:1pt solid var(--rule);min-width:0;break-inside:avoid}
+    & :is(.semester-head,.report-category-head,.report-trend-head) {
+      display:flex;justify-content:space-between;align-items:center;gap:.8mm;padding:1.1mm 1.5mm;background:var(--head);
+      font-size:var(--head-size);font-weight:750;color:var(--ink);border-bottom:1px solid var(--line);
+    }
+    & :is(.semester-head,.report-trend-head) b {font-weight:750;white-space:nowrap}
+    & :is(.semester-head,.report-trend-head) span {text-align:right;font-size:var(--sub);font-weight:600;color:var(--muted)}
+    & table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:inherit;background:#fff}
+    & table :is(th,td) {
+      text-align:center;vertical-align:middle;white-space:nowrap;line-height:1.18;letter-spacing:-.015em;
+      border:1px solid var(--line)!important;padding:var(--pad) .2mm;font-size:inherit!important;font-weight:500;
+      color:var(--ink)!important;background:white!important;
+    }
+    & table thead th {font-weight:700!important;background:#f1f5f8!important;border-bottom-color:#8a9aaa!important}
+    & table tbody tr:nth-child(even) td {background:#f8fafb!important}
+    & table tr>:last-child {border-right:0!important}
+    & table tbody tr:last-child td {border-bottom:0!important}
+    & .semester-card {font-size:var(--term)}
+    & .semester-head {font-size:1.09em}
+    & .semester-head span {font-size:.95em}
+    & .semester-card td.subject {text-align:left;font-weight:600;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;padding-inline:.65mm}
+    & .semester-card td:last-child {white-space:normal;overflow-wrap:anywhere;font-size:.97em!important}
+    & .semester-card th {font-size:.95em!important}
+    & .semester-card td:nth-child(5) b {font-weight:750}
+    & .semester-card col:nth-child(1) {width:31%!important}
+    & .semester-card col:nth-child(6) {width:25%!important}
+    &[data-semester-count="4"] {--term:calc(var(--text)*.95)}
+    &[data-semester-count="5"] {--term:calc(var(--text)*.87)}
+    &[data-semester-count="6"] {--term:calc(var(--text)*.81)}
+    &:is([data-semester-count="5"],[data-semester-count="6"]) .semester-head {padding:1mm;flex-wrap:wrap}
+    &:is([data-semester-count="5"],[data-semester-count="6"]) .semester-card th {font-size:.91em!important}
+    &:is([data-semester-count="5"],[data-semester-count="6"]) .semester-card {
+      & td:last-child {letter-spacing:-.025em;word-spacing:-.15em;padding-inline:.09mm}
+      & td.subject {padding-inline:.32mm;word-break:normal}
+    }
+    &[data-semester-count="6"] .semester-card {
+      & col:nth-child(1) {width:27%!important}
+      & col:nth-child(3) {width:14%!important}
+      & col:nth-child(5) {width:9%!important}
+      & col:nth-child(6) {width:29%!important}
+      & td, & th {padding-inline:.09mm}
+    }
+    /* 한 학기에 과목이 많아도 표를 자르지 않고 행 여백부터 줄인다. */
+    &:has(.semester-card tr:nth-child(12)) {--pad:.31mm}
+    &:has(.semester-card tr:nth-child(15)) {--pad:.18mm}
+    & .report-lower-grid {
+      flex:1 0 auto;display:grid;gap:1.8mm;grid-template-columns:repeat(2,minmax(0,1fr));
+      align-items:stretch;align-content:stretch;
+    }
+    & .report-lower-grid>* {display:grid;grid-template-rows:auto minmax(min-content,1fr);min-width:0}
+    &[data-lower-count="0"] :is(.report-lower-grid,.report-lower-title),
+    &[data-print-category="false"] .report-category-card, &[data-print-trend="false"] .report-trend-card,
+    &[data-print-mock-chart="false"] .mock-trend-card, &[data-print-mock="false"] .mock-table {display:none!important}
+    /* 표를 빼면 남은 항목과 과목 행에 여백을 나눠 준다. */
+    &:not([data-lower-count="4"]) .semester-grid {
+      flex:1 0 auto;align-items:stretch;
+      & .semester-card {display:grid;grid-template-rows:auto minmax(min-content,1fr)}
+    }
+    &[data-lower-count="1"] .report-lower-grid {grid-template-columns:minmax(0,1fr)}
+    &[data-lower-count="3"] .report-lower-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+    &[data-lower-count="3"][data-print-mock="true"] .report-lower-grid {
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.24fr);
+    }
+    &[data-lower-count="3"] .report-trend-head {flex-wrap:wrap}
+    &[data-lower-count="3"] .report-trend-head span {text-align:left}
+    &[data-lower-count="3"] .report-category-card table {font-size:calc(var(--text)*.94)}
+    &[data-lower-count="3"] .report-category-card th {white-space:normal;word-break:keep-all}
+    & .report-category-card .category-average {width:15%;font-weight:750;background:#e7eef3!important;border-right:1px solid var(--rule)!important}
+    & .pt-rows {display:grid;align-items:center;grid-auto-rows:1fr;gap:.7mm;padding:1.15mm 2mm}
+    & .pt-row {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) 20mm 12mm;gap:1.5mm;white-space:nowrap}
+    & .pt-sem {color:var(--muted);font-weight:600}
+    & .pt-track {height:3mm;background:#e8edf1;border-radius:.6mm}
+    & .pt-bar {display:block;height:100%;background:#8ca4b6;border-radius:inherit}
+    & .is-latest .pt-bar {background:#38566b}
+    & .pt-val,& .pt-chg {text-align:right;font-weight:700}
+    & .pt-val small {font-size:.95em;color:var(--muted)}
+    & .pt-chg.up {color:#045c4a}
+    & .pt-chg.down {color:#99321f}
+    & .pt-empty,& .empty-semester {display:grid;place-items:center;padding:2.5mm;color:var(--muted)}
+    /* 화면 공통 .pm-table의 글씨·테두리 규칙을 인쇄 범위에서만 대체한다. */
+    & :is(.mock-table table,.pm-table) {font-size:var(--mock)!important}
+    & :is(.mock-table table,.pm-table) :is(th,td) {padding:.31mm .16mm;line-height:1.12}
+    & .pm-table thead tr:first-child th:first-child {width:17%}
+    & .pm-table :is(.grp,.grp-start),& .mock-table thead th:nth-child(8),& .mock-table td:not(.sum-cell)+.sum-cell {
+      border-left:1.5pt solid #415263!important;
+    }
+    & .pm-table th.grp,& .mock-table thead th:nth-child(n+8),& .mock-table td.sum-cell {
+      background:#dfe8ef!important;font-weight:750!important;color:var(--ink)!important;
+    }
+    & .pm-table td.ok {font-size:.9em!important;color:#132333!important}
+    & .pm-table td.no {color:#7a8a96!important}
+    & .mock-table td:is([data-grade="1"],[data-grade="2"]) {font-weight:750}
+    &:has(.pm-table tbody tr:nth-child(11),.mock-table tbody tr:nth-child(11)) {--mock:calc(var(--text)*.94)}
+    &:has(.pm-table tbody tr:nth-child(11),.mock-table tbody tr:nth-child(11)) :is(.mock-table table,.pm-table) :is(th,td) {padding-block:.14mm}
+    &:has(.pm-table tbody tr:nth-child(13),.mock-table tbody tr:nth-child(13)) {
+      --mock:calc(var(--text)*.92);
+      & :is(.pm-table,.mock-table table) :is(th,td) {padding-block:.04mm;line-height:1.06}
+      & .report-category-card :is(th,td) {padding-block:.15mm;line-height:1.1}
+      & .pt-rows {gap:.32mm;padding-block:.7mm}
+      & .pt-track {height:2.4mm}
+    }
+    &[data-lower-count="4"]:has(.semester-card tr:nth-child(12)):has(.pm-table tr:nth-child(13)) {
+      --pad:.17mm;
+      & .report-header {padding-bottom:1mm}
+      & .report-title {margin-top:.22mm}
+      & .report-section-title {margin:1.3mm 0 .65mm}
+      & .report-summary {margin-top:1mm}
+      & .report-summary>div {padding-block:.95mm}
+      & .semester-card :is(th,td) {line-height:1.12}
+      & :is(.report-category-head,.report-trend-head) {padding-block:.75mm}
+    }
+    &[data-lower-count="4"]:has(.semester-card tr:nth-child(15)):has(.pm-table tr:nth-child(13)) {
+      --pad:.08mm;--mock:calc(var(--text)*.88);
+      & .semester-card :is(th,td) {line-height:1.06}
+      & .report-lower-grid {row-gap:1mm}
+      & .pt-rows {padding-block:.3mm;gap:.2mm}
+    }
+    &[data-lower-count="4"]:has(.semester-card tr:nth-child(17)):has(.pm-table tr:nth-child(13)) {
+      & .report-kicker,& .report-title {display:inline-block;margin:0 1em .4mm 0;font-size:1.15em}
+      & .report-meta {line-height:1.12}
+      & .report-header,& .report-footer {padding-block:.35mm}
+      & .report-section-title {margin-block:.75mm}
+      & .semester-card :is(th,td) {padding-block:0;line-height:1.02}
+    }
+    & .report-footer {display:flex;justify-content:space-between;gap:5mm;margin-top:auto;padding-top:1.4mm;font-size:var(--sub);color:var(--muted)}
   }
-  .student-grade-print-sheet-clone *{box-sizing:border-box}
-  .student-grade-print-sheet-clone .report-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8mm;align-items:end;padding:0 0 2.5mm;border-bottom:1.5px solid #3568a3}
-  .student-grade-print-sheet-clone .report-kicker{font-size:8px;font-weight:900;color:#58708e;letter-spacing:.08em}
-  .student-grade-print-sheet-clone .report-title{margin-top:1mm;font-size:18px;line-height:1.05;font-weight:950;letter-spacing:-.04em;color:#203b5c}
-  .student-grade-print-sheet-clone .report-student{margin-top:1.5mm;font-size:9.2px;font-weight:850;color:#3e536d}
-  .student-grade-print-sheet-clone .report-meta{text-align:right;font-size:7.2px;line-height:1.4;color:#65758a;font-weight:750}.student-grade-print-sheet-clone .report-meta b{color:#2e527d;font-weight:950}
-  .student-grade-print-sheet-clone .report-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.8mm;margin-top:2.2mm}
-  .student-grade-print-sheet-clone .report-summary>div{border:1px solid #cfdbe9;border-radius:2mm;background:#f5f9fd;padding:2.2mm 2.5mm;min-height:13mm}
-  .student-grade-print-sheet-clone .report-summary small{display:block;font-size:6.8px;color:#6f8093;font-weight:850;white-space:nowrap}
-  .student-grade-print-sheet-clone .report-summary b{display:block;margin-top:.8mm;font-size:13px;line-height:1;font-weight:950;color:#244a75}
-  .student-grade-print-sheet-clone .report-section-title{display:flex;align-items:center;justify-content:space-between;gap:4mm;margin:2.8mm 0 1.5mm;font-size:8.8px;font-weight:950;color:#263d59}
-  .student-grade-print-sheet-clone .report-section-title span{font-size:6.5px;color:#7b8999;font-weight:750}
-  .student-grade-print-sheet-clone .semester-grid{display:grid;gap:1.8mm}
-  .student-grade-print-sheet-clone[data-semester-count="1"] .semester-grid{grid-template-columns:minmax(0,1fr)}
-  .student-grade-print-sheet-clone[data-semester-count="2"] .semester-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .student-grade-print-sheet-clone[data-semester-count="3"] .semester-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .student-grade-print-sheet-clone[data-semester-count="4"] .semester-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .student-grade-print-sheet-clone[data-semester-count="5"] .semester-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .student-grade-print-sheet-clone .semester-card{border:1px solid #cfd9e5;border-radius:1.7mm;overflow:hidden;break-inside:avoid;background:#fff}
-  .student-grade-print-sheet-clone .semester-head{display:flex;align-items:center;justify-content:space-between;gap:1.4mm;padding:1.35mm 1.7mm;background:#edf4fb;border-bottom:1px solid #cbd8e6}
-  .student-grade-print-sheet-clone .semester-head b{font-size:7.8px;color:#234d7c}
-  .student-grade-print-sheet-clone .semester-head span{font-size:6.1px;color:#64778d;font-weight:850;white-space:nowrap}
-  /* 다크 화면의 공통 표 색을 종이의 흰 바탕에 적용하지 않는다. */
-  body.print-student-grade-report>.student-grade-print-sheet-clone {
-    --kdn-ink:#20354c; --kdn-ink-soft:#304861; --kdn-muted:#405972;
-    --kdn-surface:#fff; --kdn-surface-2:#edf4fb; color-scheme:light;
-  }
-  html:root body.print-student-grade-report>.student-grade-print-sheet-clone table thead th{color:#304861!important;background:#edf4fb!important}
-  html:root body.print-student-grade-report>.student-grade-print-sheet-clone .semester-card td{color:#20354c!important}
-  .student-grade-print-sheet-clone table{width:100%;border-collapse:collapse;table-layout:fixed}
-  .student-grade-print-sheet-clone th{background:#f7f9fc;color:#51647a;font-size:6px;line-height:1.12;font-weight:900;padding:1.05mm .65mm;border-right:1px solid #dde4ec;border-bottom:1px solid #d6dfe9;text-align:center}
-  .student-grade-print-sheet-clone td{font-size:6.1px;line-height:1.12;font-weight:720;padding:.92mm .65mm;border-right:1px solid #e3e8ee;border-bottom:1px solid #e3e8ee;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .student-grade-print-sheet-clone td.subject{text-align:left;font-weight:880;color:#273c56;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-  .student-grade-print-sheet-clone th:last-child,.student-grade-print-sheet-clone td:last-child{border-right:0}
-  .student-grade-print-sheet-clone .report-lower-grid{display:grid;gap:1.8mm;align-items:stretch;min-height:0;overflow:hidden}.student-grade-print-sheet-clone[data-lower-count="4"] .report-lower-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.28fr);grid-template-rows:repeat(2,minmax(0,1fr));height:64mm}.student-grade-print-sheet-clone[data-lower-count="3"] .report-lower-grid{grid-template-columns:minmax(0,.82fr) minmax(0,1fr) minmax(0,1.45fr);grid-template-rows:minmax(0,1fr);height:38mm}.student-grade-print-sheet-clone[data-lower-count="2"] .report-lower-grid{grid-template-columns:minmax(0,.88fr) minmax(0,1.32fr);grid-template-rows:minmax(0,1fr);height:42mm}.student-grade-print-sheet-clone[data-lower-count="1"] .report-lower-grid{grid-template-columns:minmax(0,1fr);height:45mm}.student-grade-print-sheet-clone[data-lower-count="0"] .report-lower-grid,.student-grade-print-sheet-clone[data-lower-count="0"] .report-lower-title{display:none!important}
-  .student-grade-print-sheet-clone .report-trend-card,.student-grade-print-sheet-clone .mock-trend-card,.student-grade-print-sheet-clone .mock-table,.student-grade-print-sheet-clone .report-category-card{border:1px solid #cfd9e5;border-radius:1.7mm;overflow:hidden;background:#fff;break-inside:avoid;height:100%}
-  .student-grade-print-sheet-clone .report-trend-head{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding:1.2mm 1.7mm;background:#f4f7fb;border-bottom:1px solid #d8e1eb}
-  .student-grade-print-sheet-clone .report-trend-head b{font-size:7.4px;color:#2c4c70}.student-grade-print-sheet-clone .report-trend-head span{font-size:5.9px;color:#78899b;font-weight:800}
-  .student-grade-print-sheet-clone .report-trend-chart,.student-grade-print-sheet-clone .mock-trend-chart{display:block;width:100%;height:calc(100% - 7mm);min-height:0;padding:.2mm .8mm .4mm;overflow:visible}
-  .student-grade-print-sheet-clone .report-category-head{padding:1.2mm 1.7mm;background:#f4f7fb;border-bottom:1px solid #d8e1eb;font-size:7.4px;font-weight:950;color:#2c4c70}.student-grade-print-sheet-clone .report-category-card table{height:calc(100% - 7mm)}.student-grade-print-sheet-clone .report-category-card th{font-size:6px;padding:1mm .5mm;background:#eef3fa}.student-grade-print-sheet-clone .report-category-card td{font-size:7.2px;padding:1mm .5mm}.student-grade-print-sheet-clone .report-category-card .category-average{width:15%;font-weight:850;color:#234e77;background:#eef5fa;white-space:nowrap;font-variant-numeric:tabular-nums}.student-grade-print-sheet-clone .report-category-card th.category-average{background:#dcebf7}.student-grade-print-sheet-clone .mock-table th{font-size:6.2px;padding:1.15mm .65mm;background:#eef3fa}
-  .student-grade-print-sheet-clone .pt-rows{display:grid;grid-auto-rows:minmax(0,1fr);align-content:center;gap:1mm;height:calc(100% - 7mm);padding:1.4mm 2.4mm;overflow:hidden}
-  .student-grade-print-sheet-clone .pt-row{display:grid;grid-template-columns:16mm minmax(0,1fr) 15mm 10mm;gap:1.8mm;align-items:center;min-height:0;max-height:6mm}
-  .student-grade-print-sheet-clone .pt-sem{font-size:6.6px;font-weight:900;color:#4a5f77;white-space:nowrap}
-  .student-grade-print-sheet-clone .pt-track{display:block;height:min(100%,3.8mm);min-height:2.4mm;border-radius:1mm;background:#eef2f7;overflow:hidden}
-  .student-grade-print-sheet-clone .pt-bar{display:block;height:100%;border-radius:1mm;background:#9db6d3}
-  .student-grade-print-sheet-clone .pt-row.is-latest .pt-bar{background:#315f92}.student-grade-print-sheet-clone .pt-row.is-latest .pt-sem{color:#203b5c}
-  .student-grade-print-sheet-clone .pt-val{font-size:7.6px;font-weight:950;color:#203b5c;white-space:nowrap;text-align:right}.student-grade-print-sheet-clone .pt-val small{font-size:6.2px;color:#6b7c90;font-weight:850}
-  .student-grade-print-sheet-clone .pt-chg{font-size:6.4px;font-weight:950;color:#7b8999;text-align:right;white-space:nowrap}.student-grade-print-sheet-clone .pt-chg.up{color:#15803d}.student-grade-print-sheet-clone .pt-chg.down{color:#b91c1c}
-  .student-grade-print-sheet-clone .pt-empty{display:grid;place-items:center;height:calc(100% - 7mm);font-size:7.5px;color:#91a0b0;font-weight:800}
-  .student-grade-print-sheet-clone .pm-table{height:calc(100% - 7mm)}
-  .student-grade-print-sheet-clone .pm-table th{font-size:6px;padding:.7mm .3mm;background:#f4f7fb}.student-grade-print-sheet-clone .pm-table th.grp{color:#2c4c70;background:#eaf1f9}
-  .student-grade-print-sheet-clone .pm-table td{font-size:7.2px;padding:.5mm .3mm;font-weight:950}
-  .student-grade-print-sheet-clone .pm-table td.pm-round{font-size:6.3px;font-weight:880;color:#273c56;white-space:nowrap;overflow:visible}
-  .student-grade-print-sheet-clone .pm-table td.ok{background:#e6f4ea;color:#15803d}.student-grade-print-sheet-clone .pm-table td.no{color:#b6c0cc}
-  .student-grade-print-sheet-clone .pm-table .grp-start{border-left:1.2px solid #b9c7d8}
-  .student-grade-print-sheet-clone .mock-table table{height:calc(100% - 7mm)}.student-grade-print-sheet-clone .mock-table thead{height:7mm}.student-grade-print-sheet-clone .mock-table tbody tr{height:calc((100% - 7mm)/var(--mock-row-count,6))}.student-grade-print-sheet-clone .mock-table td{font-size:7.2px;padding:.55mm .55mm;vertical-align:middle}
-  .student-grade-print-sheet-clone .sum-cell{font-weight:950;color:#315f92;background:#f4f8fd}
-.student-grade-print-sheet-clone[data-print-category="false"] .report-category-card{display:none!important}.student-grade-print-sheet-clone[data-print-trend="false"] .report-trend-card{display:none!important}.student-grade-print-sheet-clone[data-print-mock-chart="false"] .mock-trend-card{display:none!important}.student-grade-print-sheet-clone[data-print-mock="false"] .mock-table{display:none!important}
-  body.print-student-grade-report>.student-grade-print-sheet-clone{height:198mm!important;max-height:198mm!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0 .6mm!important;box-sizing:border-box!important}
-  .student-grade-print-sheet-clone[data-semester-count="1"] .report-lower-grid,.student-grade-print-sheet-clone[data-semester-count="2"] .report-lower-grid,.student-grade-print-sheet-clone[data-semester-count="3"] .report-lower-grid{flex:1 1 auto!important;max-height:118mm}
-  /* 학기 표가 짧으면 아래 그래프·표 칸이 남은 종이를 채워 빈 공간 없이 인쇄됩니다. */
-  .student-grade-print-sheet-clone .report-lower-grid{flex:1 1 auto}.student-grade-print-sheet-clone .report-footer{margin-top:auto!important}
-  .student-grade-print-sheet-clone[data-lower-count="4"] .report-lower-grid{max-height:112mm!important}.student-grade-print-sheet-clone[data-lower-count="3"] .report-lower-grid{max-height:62mm!important}
-  .student-grade-print-sheet-clone[data-lower-count="2"] .report-lower-grid{max-height:68mm!important}.student-grade-print-sheet-clone[data-lower-count="1"] .report-lower-grid{max-height:72mm!important}
-  .student-grade-print-sheet-clone[data-semester-count="4"] .report-lower-grid{height:58mm}.student-grade-print-sheet-clone[data-semester-count="5"] .report-lower-grid{height:52mm}
-  .student-grade-print-sheet-clone[data-lower-count="4"] .report-category-card{grid-column:1;grid-row:1}.student-grade-print-sheet-clone[data-lower-count="4"] .report-trend-card{grid-column:2;grid-row:1}.student-grade-print-sheet-clone[data-lower-count="4"] .mock-trend-card{grid-column:1;grid-row:2}.student-grade-print-sheet-clone[data-lower-count="4"] .mock-table{grid-column:2;grid-row:2}
-  .student-grade-print-sheet-clone .report-footer{display:flex;justify-content:space-between;gap:8mm;margin-top:2mm;padding-top:1.4mm;border-top:1px solid #dbe2ea;font-size:6px;color:#7d8997;font-weight:700}
-  .student-grade-print-sheet-clone[data-semester-count="5"] .semester-head{padding:1.05mm 1.4mm}
-  .student-grade-print-sheet-clone[data-semester-count="5"] th{font-size:5.4px;padding:.78mm .5mm}
-  .student-grade-print-sheet-clone[data-semester-count="5"] td{font-size:5.5px;padding:.68mm .5mm}
-  .student-grade-print-sheet-clone[data-semester-count="5"] .report-trend-chart,.student-grade-print-sheet-clone[data-semester-count="5"] .mock-trend-chart{height:calc(100% - 7mm)}
-  body.print-student-grade-report>.student-grade-print-sheet-clone[data-paper="B4"]{height:236mm!important;max-height:236mm!important;padding:2mm 3mm!important}
-  .student-grade-print-sheet-clone[data-paper="B4"] .report-title{font-size:21px!important}
-  .student-grade-print-sheet-clone[data-paper="B4"] .report-student{font-size:10.2px!important}
-  .student-grade-print-sheet-clone[data-paper="B4"] .report-summary b{font-size:14.5px!important}
-  .student-grade-print-sheet-clone[data-paper="B4"] .semester-head b{font-size:8.5px!important}
-  .student-grade-print-sheet-clone[data-paper="B4"] th{font-size:6.6px!important;padding:1.2mm .75mm!important}
-  .student-grade-print-sheet-clone[data-paper="B4"] td{font-size:6.7px!important;padding:1.05mm .75mm!important}
-  .student-grade-print-sheet-clone[data-paper="B4"][data-lower-count="4"] .report-lower-grid{height:78mm!important}
-  .student-grade-print-sheet-clone[data-paper="B4"][data-lower-count="3"] .report-lower-grid{height:49mm!important}
-  .student-grade-print-sheet-clone[data-paper="B4"][data-lower-count="2"] .report-lower-grid{height:53mm!important}
-  .student-grade-print-sheet-clone[data-paper="B4"][data-lower-count="1"] .report-lower-grid{height:56mm!important}
 }
+
 `
 
 
@@ -3312,7 +3428,7 @@ function StudentGradePrintTrend({ semesterKeys = [], groups, gradeSystem, entryY
           <span className="pt-sem">{semesterCalendarLabel(row.key, entryYear).replace(/^\d{4}년\s*/, "")}</span>
           <span className="pt-track"><i className="pt-bar" style={{ width: `${ratio(row.v9, 9) * 100}%` }} /></span>
           <b className="pt-val">{row.v5 != null ? <>{row.v5}<small> / {row.v9 ?? "-"}</small></> : (row.v9 ?? "-")}</b>
-          <span className={`pt-chg${change > 0 ? " up" : change < 0 ? " down" : ""}`}>{change == null || Math.abs(change) < 0.01 ? (index ? "유지" : "") : `${change > 0 ? "▲" : "▼"}${Math.abs(change).toFixed(2)}`}</span>
+          <span className={`pt-chg${change > 0 ? " up" : change < 0 ? " down" : ""}`}>{change == null ? "" : Math.abs(change) < 0.01 ? "유지" : `${change > 0 ? "▲" : "▼"}${Math.abs(change).toFixed(2)}`}</span>
         </div>;
       })}
       {!rows.some(row => row.v9 != null) && <div className="pt-empty">등록된 등급 평균 없음</div>}
@@ -3328,7 +3444,7 @@ const PRINT_MINIMUM_RULES = [
 ];
 function StudentGradePrintMockTrend({ mockRows = [], entryYear }) {
   return rawColors(() => <article className="mock-trend-card">
-    <div className="report-trend-head"><b>수능최저 충족표</b><span>● 충족 · 자주 쓰이는 최저 기준</span></div>
+    <div className="report-trend-head"><b>수능최저 충족표</b><span>● 충족　· 미충족　– 산출 불가</span></div>
     {mockRows.length ? <table className="pm-table"><thead>
       <tr><th rowSpan={2}>회차</th>{PRINT_MINIMUM_RULES.map(rule => <th key={rule.key} colSpan={rule.limits.length} className="grp">{rule.label} 이내</th>)}</tr>
       <tr>{PRINT_MINIMUM_RULES.flatMap(rule => rule.limits.map(limit => <th key={`${rule.key}${limit}`} className={limit === rule.limits[0] ? "grp-start" : ""}>{limit}</th>))}</tr>
@@ -3336,10 +3452,10 @@ function StudentGradePrintMockTrend({ mockRows = [], entryYear }) {
       const [g, m] = row.key.split("-");
       if (row.absent) return <tr key={row.key}><td className="pm-round">{`${g}학년 ${m}월`}</td><td colSpan={PRINT_MINIMUM_RULES.reduce((n, rule) => n + rule.limits.length, 0)} style={{ color: "#9a493c", fontWeight: 700 }}>미응시</td></tr>;
       return <tr key={row.key}><td className="pm-round">{`${g}학년 ${m}월`}</td>{PRINT_MINIMUM_RULES.flatMap(rule => {
-        const value = Number(row.sums?.[rule.key]);
+        const value = row.sums?.[rule.key];
         return rule.limits.map(limit => {
-          const ok = Number.isFinite(value) && value <= limit;
-          return <td key={`${rule.key}${limit}`} className={`${ok ? "ok" : "no"}${limit === rule.limits[0] ? " grp-start" : ""}`}>{Number.isFinite(value) ? (ok ? "●" : "·") : "-"}</td>;
+          const mark = minimumMark(value, limit);
+          return <td key={`${rule.key}${limit}`} className={`${mark === "●" ? "ok" : "no"}${limit === rule.limits[0] ? " grp-start" : ""}`}>{mark}</td>;
         });
       })}</tr>;
     })}</tbody></table> : <div className="pt-empty">등록된 모의고사 성적 없음</div>}
@@ -3384,7 +3500,7 @@ function StudentGradePrintSheet({
     : "9등급제";
   const grade9Note = gradeSystem === 5 && grade9Method === "statistical"
     ? (betaReady ? "평균·교과별 표·추이 그래프는 통계 Beta 환산을 적용했습니다." : "통계 Beta 자료를 불러오지 못해 기존 환산값으로 표시했습니다.")
-    : "평균·교과별 표·추이 그래프는 기존 2n-1 환산을 적용했습니다.";
+    : gradeSystem === 5 ? "9등급 환산은 2×원등급−1을 적용했습니다." : "9등급제 원등급을 적용했습니다.";
   // 과목별로는 9등급 환산 대신 석차(동석차 포함)와 수강자수를 보여 줍니다.
   const rankText = subject => {
     const rank = subject?.rank == null || subject.rank === "" ? null : String(subject.rank).trim();
@@ -3392,8 +3508,8 @@ function StudentGradePrintSheet({
     if (!rank) return "-";
     return size ? `${rank} / ${size}` : rank;
   };
-  return rawColors(() => <section className="student-grade-print-sheet" data-semester-count={Math.max(1, Math.min(5, (displaySemesterKeys || []).length))} aria-hidden="true">
-    <style>{STUDENT_GRADE_PRINT_PAPER_CSS}</style>
+  return rawColors(() => <section className="student-grade-print-sheet" data-semester-count={Math.max(1, (displaySemesterKeys || []).length)}
+    data-max-subjects={Math.max(0,...(semesterRecords || []).map(row=>row?.subjects?.length || 0))} data-mock-count={mockRows.length} aria-hidden="true">
     <header className="report-header">
       <div>
         <div className="report-kicker">광덕고등학교 학생 성적 상담표</div>
@@ -3410,8 +3526,8 @@ function StudentGradePrintSheet({
       <div data-mock-summary=""><small>최근 모의고사 · 4합</small><b>{latestSums.sum4 ?? "-"}</b></div>
     </div>
     <div className="report-section-title">학기별 내신 성적 <span>과목 · 학점 · 원점수 · 성취도 · 석차등급 · 석차</span></div>
-    <div className="semester-grid">
-      {(displaySemesterKeys || []).map(key => {
+    {displaySemesterKeys?.length ? <div className="semester-grid">
+      {displaySemesterKeys.map(key => {
         const index = SEMESTER_KEYS.indexOf(key);
         const subjects = semesterRecords?.[index]?.subjects || [];
         const avg5 = groups?.["전과목"]?.perSemester5?.[index] ?? null;
@@ -3421,15 +3537,15 @@ function StudentGradePrintSheet({
           {subjects.length ? <table><colgroup><col style={{width:"34%"}}/><col style={{width:"9%"}}/><col style={{width:"13%"}}/><col style={{width:"12%"}}/><col style={{width:"10%"}}/><col style={{width:"22%"}}/></colgroup><thead><tr><th>과목</th><th>학점</th><th>원점수</th><th>성취도</th><th>등급</th><th>석차/수강자</th></tr></thead><tbody>{subjects.map((subject, subjectIndex) => <tr key={`${key}-${subject.subject}-${subjectIndex}`}><td className="subject">{subject.subject}</td><td>{subject.credit ?? "-"}</td><td>{formatRawScore(subject)}</td><td>{subject.achievement ?? "-"}</td><td><b>{getSubjectGrade(subject) ?? "-"}</b></td><td>{rankText(subject)}</td></tr>)}</tbody></table> : <div className="empty-semester">등록된 성적 없음</div>}
         </article>;
       })}
-    </div>
+    </div> : <div className="pt-empty">등록된 내신 성적이 없습니다.</div>}
     <div className="report-section-title report-lower-title">교과별 평균·성적 추이·모의고사 <span>{grade9Note}</span></div>
     <div className="report-lower-grid">
       <StudentGradePrintCategoryTable semesterKeys={displaySemesterKeys || []} groups={groups} gradeSystem={gradeSystem} entryYear={entryYear} />
       <StudentGradePrintTrend semesterKeys={displaySemesterKeys || []} groups={groups} gradeSystem={gradeSystem} entryYear={entryYear} grade9Label={grade9Label} />
       <StudentGradePrintMockTrend mockRows={mockRows} entryYear={entryYear} />
-      <div className="mock-table"><div className="report-trend-head"><b>모의고사 등급</b><span>과목별 등급 · 2·3·4합은 가장 좋은 조합</span></div><table><colgroup><col style={{width:"16%"}}/>{MOCK_SUBJECTS.map(subject => <col key={subject} style={{width:"9.5%"}}/>)}<col style={{width:"9.3%"}}/><col style={{width:"9.3%"}}/><col style={{width:"9.3%"}}/></colgroup><thead><tr><th>회차</th>{MOCK_SUBJECTS.map(subject => <th key={subject}>{subject}</th>)}<th>2합</th><th>3합</th><th>4합</th></tr></thead><tbody>{mockRows.length ? mockRows.map(({key,result,sums,absent}) => <tr key={key}><td className="mock-round" title={mockCalendarLabel(key,entryYear)}>{(() => { const [g, m] = key.split("-"); return `${g}학년 ${m}월`; })()}</td>{absent ? <td colSpan={MOCK_SUBJECTS.length} style={{color:"#9a493c",fontWeight:700}}>미응시</td> : MOCK_SUBJECTS.map(subject => <td key={subject}>{result?.[subject] ?? "-"}</td>)}<td className="sum-cell">{sums.sum2 ?? "-"}</td><td className="sum-cell">{sums.sum3 ?? "-"}</td><td className="sum-cell">{sums.sum4 ?? "-"}</td></tr>) : <tr><td colSpan={10}>등록된 모의고사 성적 없음</td></tr>}</tbody></table></div>
+      <div className="mock-table"><div className="report-trend-head"><b>모의고사 등급</b><span>과목별 등급 · 2·3·4합은 가장 좋은 조합</span></div><table><colgroup><col style={{width:"16%"}}/>{MOCK_SUBJECTS.map(subject => <col key={subject} style={{width:"9.5%"}}/>)}<col style={{width:"9.3%"}}/><col style={{width:"9.3%"}}/><col style={{width:"9.3%"}}/></colgroup><thead><tr><th>회차</th>{MOCK_SUBJECTS.map(subject => <th key={subject}>{subject}</th>)}<th>2합</th><th>3합</th><th>4합</th></tr></thead><tbody>{mockRows.length ? mockRows.map(({key,result,sums,absent}) => <tr key={key}><td className="mock-round" title={mockCalendarLabel(key,entryYear)}>{(() => { const [g, m] = key.split("-"); return `${g}학년 ${m}월`; })()}</td>{absent ? <td colSpan={MOCK_SUBJECTS.length} style={{color:"#9a493c",fontWeight:700}}>미응시</td> : MOCK_SUBJECTS.map(subject => <td key={subject} data-grade={result?.[subject]}>{result?.[subject] ?? "-"}</td>)}<td className="sum-cell">{sums.sum2 ?? "-"}</td><td className="sum-cell">{sums.sum3 ?? "-"}</td><td className="sum-cell">{sums.sum4 ?? "-"}</td></tr>) : <tr><td colSpan={10}>등록된 모의고사 성적 없음</td></tr>}</tbody></table></div>
     </div>
-    <footer className="report-footer"><span>본 자료는 학생 상담을 위한 참고 자료입니다.</span><span>광덕고등학교 성적·시간표 시스템</span></footer>
+    <footer className="report-footer"><span>본 자료는 학생 상담을 위한 참고 자료입니다.</span><span>{sid} {studentName} · 광덕고등학교 성적·시간표 시스템</span></footer>
   </section>);
 }
 
@@ -3791,8 +3907,8 @@ function HomeroomAccounts({ students, homeroomClass, onGrades }) {
 }
 
 
-function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
-  const { semesterData, mockData, admissionRows, studentAccounts, cohortSettings } = gdb;
+function studentReportProfile(sid, studentInfo, gdb) {
+  const { semesterData = {}, mockData, studentAccounts, cohortSettings } = gdb;
 
   const legacySemesterRecords = WORK_YEAR > FIRST_YEAR ? [] : SEMESTER_KEYS.map(key => semesterData[key]?.students?.[sid] || null);
   const legacyLatestSemesterRecord = legacySemesterRecords.slice().reverse().find(Boolean) || null;
@@ -3801,6 +3917,145 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
     : studentAccounts?.[sid];
   const initialEntryYear = inferEntryYear({ studentInfo, metaRecord, sid, latestSemesterRecord: legacyLatestSemesterRecord, cohortSettings });
   const semesterRecords = SEMESTER_KEYS.map(key => semesterStudentRecord(semesterData, initialEntryYear, key, sid));
+  const latestSemesterRecord = semesterRecords.slice().reverse().find(Boolean) || legacyLatestSemesterRecord;
+
+  const inferredGrade = asNumber(studentInfo?.grade)
+    ?? asNumber(String(sid || "").charAt(0))
+    ?? asNumber(latestSemesterRecord?.grade ?? metaRecord?.grade)
+    ?? 1;
+  const inferredClass = studentInfo?.class ?? latestSemesterRecord?.class ?? metaRecord?.class ?? asNumber(String(sid || "").slice(1, 3));
+  const inferredNumber = studentInfo?.number ?? latestSemesterRecord?.number ?? metaRecord?.number ?? asNumber(String(sid || "").slice(3, 5));
+  const studentName = studentInfo?.name ?? latestSemesterRecord?.name ?? metaRecord?.name ?? "";
+  const entryYear = initialEntryYear;
+  const gradeSystem = entryYear >= 2025 ? 5 : 9;
+
+  const subjectLists = SEMESTER_KEYS.map((key, index) => semesterRecords[index]?.subjects || null);
+  const hasAnyGrades = subjectLists.some(subjects => subjects?.length);
+  const displaySemesterKeys = SEMESTER_KEYS.filter(key => Number(key.split("-")[0]) <= inferredGrade);
+  const availableSemesters = displaySemesterKeys.filter(key => {
+    const index = SEMESTER_KEYS.indexOf(key);
+    return subjectLists[index] && subjectLists[index].length;
+  });
+  const availableMockKeys = MOCK_MONTH_KEYS.filter(key => Object.keys(cohortRecord(mockData, entryYear, key)?.students || {}).length > 0);
+  const hasMock = availableMockKeys.some(key => {
+    const values = cohortRecord(mockData,entryYear,key)?.students?.[sid];
+    return MOCK_SUBJECTS.some(subject=>asNumber(values?.[subject]) > 0);
+  });
+  return { sid, studentName, grade:inferredGrade, classNumber:inferredClass, number:inferredNumber,
+    entryYear, gradeSystem, semesterRecords, subjectLists, hasAnyGrades, displaySemesterKeys,
+    availableSemesters, availableMockKeys, hasMock, groups:computeAllGroupAverages(subjectLists, gradeSystem) };
+}
+
+function GradeReportPrintDialog({ gdb, single, rooms = [], grade, roster, initialRoom,
+  initialMethod = "legacy", initialGroup = "전교과", betaData, onClose }) {
+  const [room, setRoom] = useState(initialRoom || "");
+  const [gradePrintOptions, setGradePrintOptions] = useState({
+    ...defaultReportSections, grade9Method:initialMethod, betaGroup:initialGroup, paper:"A4",
+  });
+  const [reportBetaData, setReportBetaData] = useState(betaData);
+  const [reportBetaStatus, setReportBetaStatus] = useState(betaData?.conversions?.length ? "ready" : "idle");
+  const sheets = useRef(null);
+  const modal = useRef(null);
+  const group = rooms.find(item=>item.room===room);
+  const profiles = useMemo(() => single ? [single] : (group?.students || []).map(({sid}) =>
+    studentReportProfile(sid,roster[sid],gdb)), [single,group,roster,gdb]);
+  const {included,excluded} = reportPrintTargets(profiles,gradePrintOptions);
+  const supportsConversion = profiles.some(p=>p.gradeSystem===5);
+  const statistical = supportsConversion && gradePrintOptions.grade9Method==="statistical";
+  const loading = statistical && ["idle","loading"].includes(reportBetaStatus);
+  useEffect(()=>{
+    if (!statistical || reportBetaData) return;
+    let active = true;
+    setReportBetaStatus("loading");
+    loadSusiNaviBetaData().then(data=>{
+      if (!active) return;
+      setReportBetaData(data);
+      setReportBetaStatus(data?.conversions?.length ? "ready" : "empty");
+    }).catch(()=>{ if (active) setReportBetaStatus("error"); });
+    return ()=>{active=false;};
+  },[statistical,reportBetaData]);
+  useLayoutEffect(()=>{
+    const previous=document.activeElement;
+    const el=modal.current;
+    el.showModal();
+    return ()=>{
+      el.close();
+      previous?.focus?.({preventScroll:true});
+    };
+  },[]);
+  const print = () => {
+    if (!included.length || loading) return;
+    printStudentGradeReport(sheets.current,gradePrintOptions);
+    onClose();
+  };
+  return <>
+    <style>{STUDENT_GRADE_PRINT_CSS}</style>
+    <dialog ref={modal} className="grade-print-option-overlay no-print" aria-label={single ? "성적표 인쇄 설정" : "반 인쇄 설정"}
+      onCancel={onClose} onMouseDown={event=>{if(event.target===event.currentTarget)onClose()}}>
+      <section className="grade-print-option-modal">
+        <div className="grade-print-option-head">
+          <div><b>{single ? "성적표 인쇄 설정" : "반 인쇄 · 학생별 성적 상담표"}</b>
+            <span>{single ? "인쇄할 항목과 용지를 선택하세요." : "선택한 반을 번호순으로 인쇄하며 학생마다 새 쪽에서 시작합니다."}</span>
+          </div>
+          <button type="button" aria-label="인쇄 설정 닫기" onClick={onClose}><X size={16}/></button>
+        </div>
+        <div className="grade-print-option-body">
+          {!single && <div className="grade-print-room">
+            <select aria-label="인쇄할 학급" value={group?.room || ""} onChange={e=>setRoom(e.target.value)}>
+              <option value="" disabled>인쇄할 반 선택</option>
+              {rooms.map(r=><option value={r.room} key={r.room}>{grade}학년 {r.room}반</option>)}
+            </select>
+            <strong role="status">{group ? `${profiles.length}명 중 ${included.length}명 인쇄` : "한 반을 선택하세요"}</strong>
+            {group && <small>학생 검색과 현재 페이지에 관계없이 반 전체가 대상입니다.
+              {!!excluded.length && " 선택한 항목에 성적이 없어 제외된 학생은 "+excluded.map(p=>p.number+"번").join(", ")+"입니다."}</small>}
+          </div>}
+          {single && !included.length && <p role="status">선택한 항목에 등록된 성적이 없습니다.</p>}
+          {supportsConversion && <div className="grade-print-conversion-box">
+              <div><b>인쇄용 9등급 환산 방식</b><span>전과목 평균·교과별 평균·내신 추이 그래프에 적용됩니다. 과목별 등급과 석차는 원자료대로 표시합니다.</span></div>
+              <div className="grade-print-conversion-options">
+                <button type="button" className={gradePrintOptions.grade9Method === "legacy" ? "is-active" : ""} onClick={() => setGradePrintOptions(prev => ({ ...prev, grade9Method: "legacy" }))}><b>기존 9등급 환산</b><small>2×5등급−1</small></button>
+                <button type="button" className={gradePrintOptions.grade9Method === "statistical" ? "is-active beta" : ""} onClick={() => setGradePrintOptions(prev => ({ ...prev, grade9Method: "statistical" }))}><b>통계 Beta 9등급</b><small>일반고 통계 기반 추정</small></button>
+              </div>
+              {gradePrintOptions.grade9Method === "statistical" && <div className="grade-print-beta-row"><label><span>교과 조합</span><select value={gradePrintOptions.betaGroup} onChange={event => setGradePrintOptions(prev => ({ ...prev, betaGroup: event.target.value }))}>{REPORT_BETA_GROUPS.map(group => <option key={group}>{group}</option>)}</select></label><small className={["empty","error"].includes(reportBetaStatus) ? "warning" : ""}>{reportBetaStatus === "loading" ? "통계 변환표를 불러오는 중입니다." : reportBetaStatus === "empty" ? "통계 변환표가 없어 실제 인쇄 시 기존 환산으로 대체됩니다." : reportBetaStatus === "error" ? "변환표를 불러오지 못해 실제 인쇄 시 기존 환산으로 대체됩니다." : "53,149명 일반고 자료를 이용한 통계적 추정값입니다."}</small></div>}
+            </div>}
+            <div className="grade-print-paper-row"><span><b>인쇄 용지</b><small>B4를 선택하면 더 넓은 용지에 맞춰 글자와 표 여백을 확대합니다.</small></span><div><button type="button" className={gradePrintOptions.paper !== "B4" ? "is-active" : ""} onClick={()=>setGradePrintOptions(prev=>({...prev,paper:"A4"}))}>A4</button><button type="button" className={gradePrintOptions.paper === "B4" ? "is-active" : ""} onClick={()=>setGradePrintOptions(prev=>({...prev,paper:"B4"}))}>B4</button></div></div>
+            <label><input type="checkbox" checked disabled/><span><b>학기별 내신 성적</b><span>등록된 학기만 표시하며 빈 학기는 제외합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.category} onChange={event=>setGradePrintOptions(prev=>({...prev,category:event.target.checked}))}/><span><b>교과별 평균 등급</b><span>국어·영어·수학·사회·과학의 학기별 평균을 표로 표시합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.trend} onChange={event=>setGradePrintOptions(prev=>({...prev,trend:event.target.checked}))}/><span><b>전과목 평균 등급 추이</b><span>학기별 평균등급을 막대그래프로 비교합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.mockChart} onChange={event=>setGradePrintOptions(prev=>({...prev,mockChart:event.target.checked}))}/><span><b>수능최저 충족표</b><span>모의고사별로 2합·3합·4합 기준 충족 여부를 표시합니다.</span></span></label>
+            <label><input type="checkbox" checked={gradePrintOptions.mock} onChange={event=>setGradePrintOptions(prev=>({...prev,mock:event.target.checked}))}/><span><b>모의고사 성적표</b><span>과목별 등급과 2합·3합·4합을 함께 표시합니다.</span></span></label>
+        </div>
+        <div className="grade-print-option-actions">
+          <button type="button" onClick={()=>setGradePrintOptions(prev=>({...prev,...defaultReportSections}))}>전체 선택</button>
+          <div>
+            <button type="button" onClick={onClose}>취소</button>
+            <button type="button" className="primary" disabled={!included.length || loading} onClick={print}>
+              <Printer size={14}/>{!single && group ? included.length+"명 인쇄·PDF" : "인쇄·PDF"}
+            </button>
+          </div>
+        </div>
+      </section>
+      <div ref={sheets} hidden>
+        {included.map(profile=><ReportPrintPage key={profile.sid} profile={profile} mockData={gdb.mockData}
+          statistical={statistical} betaData={reportBetaData} betaGroup={gradePrintOptions.betaGroup} />)}
+      </div>
+    </dialog>
+  </>;
+}
+
+const ReportPrintPage = React.memo(function ReportPrintPage({ profile, mockData, statistical, betaData, betaGroup }) {
+  const convert = statistical && profile.gradeSystem === 5 && !!betaData?.conversions?.length;
+  const groups = convert ? statisticalReportGroups(profile.groups,betaData,betaGroup) : profile.groups;
+  return <StudentGradePrintSheet {...profile} displaySemesterKeys={profile.availableSemesters}
+    groups={groups} mockData={mockData} grade9Method={convert ? "statistical" : "legacy"} betaGroup={betaGroup}/>;
+});
+
+
+function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null, reportLocation }) {
+  const { mockData, admissionRows } = gdb;
+  const profile = useMemo(() => studentReportProfile(sid, studentInfo, gdb), [sid, studentInfo, gdb]);
+  const { grade:inferredGrade, classNumber:inferredClass, number:inferredNumber, studentName, entryYear,
+    gradeSystem, subjectLists, hasAnyGrades, groups, displaySemesterKeys, availableSemesters, availableMockKeys } = profile;
   const enrolledBySid = React.useContext(EnrolledSubjectsContext);
   // 시간표 수강 과목을 학기별로 묶어 성적 시뮬레이터에 넘깁니다(성적이 아직 없는 학기만 자동 채움).
   const plannedBySemester = useMemo(() => {
@@ -3812,28 +4067,13 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
     });
     return out;
   }, [enrolledBySid, sid]);
-  const latestSemesterRecord = semesterRecords.slice().reverse().find(Boolean) || legacyLatestSemesterRecord;
-
-  const inferredGrade = asNumber(studentInfo?.grade)
-    ?? asNumber(String(sid || "").charAt(0))
-    ?? asNumber(latestSemesterRecord?.grade ?? metaRecord?.grade)
-    ?? 1;
-  const inferredClass = studentInfo?.class ?? latestSemesterRecord?.class ?? metaRecord?.class ?? asNumber(String(sid || "").slice(1, 3));
-  const inferredNumber = studentInfo?.number ?? latestSemesterRecord?.number ?? metaRecord?.number ?? asNumber(String(sid || "").slice(3, 5));
-  const studentName = studentInfo?.name ?? latestSemesterRecord?.name ?? metaRecord?.name ?? "";
   const scopedAdmissionRows = useMemo(() => admissionItemsForGrade(admissionRows || [], inferredGrade), [admissionRows, inferredGrade]);
-  const entryYear = initialEntryYear;
-  const gradeSystem = entryYear >= 2025 ? 5 : 9;
-
-  const subjectLists = SEMESTER_KEYS.map((key, index) => semesterRecords[index]?.subjects || null);
-  const hasAnyGrades = subjectLists.some(subjects => subjects?.length);
   const [requestedGradeScale, setRequestedGradeScale] = useState(null);
   const [grade9Method, setGrade9Method] = useState("legacy");
   const [reportBetaGroup, setReportBetaGroup] = useState("전교과");
   const [reportBetaData, setReportBetaData] = useState(null);
   const [reportBetaStatus, setReportBetaStatus] = useState("idle");
   const displayGradeScale = gradeSystem === 9 ? 9 : (requestedGradeScale === 9 ? 9 : 5);
-  const groups = useMemo(() => computeAllGroupAverages(subjectLists, gradeSystem), [semesterData, sid, gradeSystem]); // eslint-disable-line
   const statisticalReportMode = gradeSystem === 5 && displayGradeScale === 9 && grade9Method === "statistical";
 
   useEffect(() => {
@@ -3861,44 +4101,7 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
       ? `통계 Beta 9등급 · ${reportBetaGroup}`
       : gradeSystem === 9 ? "9등급제 원등급" : "기존 환산 9등급";
 
-  const displaySemesterKeys = SEMESTER_KEYS.filter(key => Number(key.split("-")[0]) <= inferredGrade);
-  const availableSemesters = displaySemesterKeys.filter(key => {
-    const index = SEMESTER_KEYS.indexOf(key);
-    return subjectLists[index] && subjectLists[index].length;
-  });
   const [showGradePrintOptions, setShowGradePrintOptions] = useState(false);
-  const [gradePrintOptions, setGradePrintOptions] = useState({ category: true, trend: true, mockChart: true, mock: true, grade9Method: "legacy", betaGroup: "전교과", paper: "A4" });
-  useEffect(() => {
-    setGradePrintOptions(prev => ({
-      category: availableSemesters.length <= 3,
-      trend: true,
-      mockChart: availableSemesters.length <= 3,
-      mock: true,
-      grade9Method: statisticalReportMode ? "statistical" : "legacy",
-      betaGroup: reportBetaGroup,
-      paper: prev?.paper === "B4" ? "B4" : "A4",
-    }));
-  }, [sid, availableSemesters.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const printStatisticalMode = gradeSystem === 5 && gradePrintOptions.grade9Method === "statistical";
-  useEffect(() => {
-    if (!printStatisticalMode || reportBetaData) return;
-    let active = true;
-    setReportBetaStatus("loading");
-    loadSusiNaviBetaData().then(value => {
-      if (!active) return;
-      setReportBetaData(value);
-      setReportBetaStatus(value?.conversions?.length ? "ready" : "empty");
-    }).catch(() => {
-      if (active) setReportBetaStatus("error");
-    });
-    return () => { active = false; };
-  }, [printStatisticalMode, reportBetaData]);
-  const printGroups = useMemo(() => (
-    printStatisticalMode && reportBetaData?.conversions?.length
-      ? statisticalReportGroups(groups, reportBetaData, gradePrintOptions.betaGroup)
-      : groups
-  ), [groups, printStatisticalMode, reportBetaData, gradePrintOptions.betaGroup]);
-
   const [selSemKey, setSelSemKey] = useState(null);
   // 휴대폰 세로 화면: 내신은 과목 카드, 모의고사는 과목 칸으로(가로로 돌리면 PC 표)
   const isMobile = useIsMobile() && isNewUi();
@@ -3912,7 +4115,6 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   const activeSemSubjects = activeSemKey ? subjectLists[SEMESTER_KEYS.indexOf(activeSemKey)] : null;
 
   // 이 학년(입학연도)에 올라온 회차는 모두 보여 주고, 점수가 없는 회차는 '미응시'로 표시합니다.
-  const availableMockKeys = MOCK_MONTH_KEYS.filter(key => Object.keys(cohortRecord(mockData, entryYear, key)?.students || {}).length > 0);
   const mockTaken = key => !!cohortRecord(mockData, entryYear, key)?.students?.[sid];
   const [selMockKey, setSelMockKey] = useState(null);
   const activeMockKey = selMockKey && availableMockKeys.includes(selMockKey)
@@ -3946,12 +4148,13 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
   const [trendTab, setTrendTab] = useState(() => (isNewUi() ? "insight" : "category"));
   // 새 UI: 성적 리포트를 한 화면에 길게 늘어놓지 않고 페이지(내신 → 평균 → 모의고사 → 리포트)로 나눠 봅니다.
   const REPORT_PAGES = [["school", "내신 성적", "학기별 과목 성적", BookOpen], ["average", "교과·계열 평균", "교과·조합 평균", BarChart3], ["mock", "모의고사", "회차별 등급·최저합", ClipboardCheck], ["report", "성적 리포트", "인사이트·시뮬레이터", TrendingUp]];
-  const [reportPage, setReportPage] = useState("school");
+  const [reportPage, setReportPage] = useState(() => reportLocation?.current || "school");
   const paged = isNewUi() && showGradesForPaging(mode);
   const pageOn = key => !paged || reportPage === key;
   const reportPageIndex = REPORT_PAGES.findIndex(([key]) => key === reportPage);
   const reportPagerRef = useRef(null);
   const goReportPage = key => {
+    if (reportLocation) reportLocation.current = key;
     setReportPage(key);
     if (v7Report) setDetail(false);
     if (typeof window === "undefined") return;
@@ -4006,24 +4209,6 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
 
   return (
     <div className="ln-report">
-      <style>{STUDENT_GRADE_PRINT_CSS}</style>
-      <StudentGradePrintSheet
-        sid={sid}
-        studentName={studentName}
-        grade={inferredGrade}
-        classNumber={inferredClass}
-        number={inferredNumber}
-        entryYear={entryYear}
-        gradeSystem={gradeSystem}
-        semesterRecords={semesterRecords}
-        displaySemesterKeys={availableSemesters.slice(0, 5)}
-        mockData={mockData}
-        availableMockKeys={availableMockKeys}
-        groups={printGroups}
-        grade9Method={printStatisticalMode && reportBetaData?.conversions?.length ? "statistical" : "legacy"}
-        betaGroup={gradePrintOptions.betaGroup}
-        betaReady={!printStatisticalMode || Boolean(reportBetaData?.conversions?.length)}
-      />
       {!isNewUi() && <StudentIdentityBanner
         sid={sid}
         name={studentName}
@@ -4045,28 +4230,9 @@ function StudentGradeReport({ sid, gdb, mode = "both", studentInfo = null }) {
       {paged && hasAnyData && <div ref={reportPagerRef} className="rp-pages no-print" role="tablist" aria-label="성적 리포트 페이지" onKeyDown={onReportKey}>
         {REPORT_PAGES.map(([key, label, note, Icon]) => <button key={key} type="button" data-kdn-bare role="tab" title={note} tabIndex={reportPage === key ? 0 : -1} aria-selected={reportPage === key} onClick={() => goReportPage(key)}><Icon size={18} aria-hidden="true" /><b>{label}</b></button>)}
       </div>}
-      {showGradePrintOptions && <div className="grade-print-option-overlay no-print" onMouseDown={event=>{if(event.target===event.currentTarget)setShowGradePrintOptions(false)}}>
-        <section className="grade-print-option-modal">
-          <div className="grade-print-option-head"><div><b>성적표 인쇄 설정</b><span>9등급 환산 방식과 인쇄 항목을 선택하면 A4 한 페이지에 맞춰 자동 배치합니다.</span></div><button type="button" onClick={()=>setShowGradePrintOptions(false)}><X size={16}/></button></div>
-          <div className="grade-print-option-body">
-            {gradeSystem === 5 && <div className="grade-print-conversion-box">
-              <div><b>인쇄용 9등급 환산 방식</b><span>전과목 평균·교과별 평균·내신 추이 그래프에 적용됩니다. 과목별 상세 행은 기존 2n-1 환산을 유지합니다.</span></div>
-              <div className="grade-print-conversion-options">
-                <button type="button" className={gradePrintOptions.grade9Method === "legacy" ? "is-active" : ""} onClick={() => setGradePrintOptions(prev => ({ ...prev, grade9Method: "legacy" }))}><b>기존 9등급 환산</b><small>2×5등급−1</small></button>
-                <button type="button" className={gradePrintOptions.grade9Method === "statistical" ? "is-active beta" : ""} onClick={() => setGradePrintOptions(prev => ({ ...prev, grade9Method: "statistical" }))}><b>통계 Beta 9등급</b><small>일반고 통계 기반 추정</small></button>
-              </div>
-              {gradePrintOptions.grade9Method === "statistical" && <div className="grade-print-beta-row"><label><span>교과 조합</span><select value={gradePrintOptions.betaGroup} onChange={event => setGradePrintOptions(prev => ({ ...prev, betaGroup: event.target.value }))}>{REPORT_BETA_GROUPS.map(group => <option key={group}>{group}</option>)}</select></label><small className={["empty","error"].includes(reportBetaStatus) ? "warning" : ""}>{reportBetaStatus === "loading" ? "통계 변환표를 불러오는 중입니다." : reportBetaStatus === "empty" ? "통계 변환표가 없어 실제 인쇄 시 기존 환산으로 대체됩니다." : reportBetaStatus === "error" ? "변환표를 불러오지 못해 실제 인쇄 시 기존 환산으로 대체됩니다." : "53,149명 일반고 자료를 이용한 통계적 추정값입니다."}</small></div>}
-            </div>}
-            <div className="grade-print-paper-row"><span><b>인쇄 용지</b><small>B4를 선택하면 더 넓은 용지에 맞춰 글자와 표 여백을 확대합니다.</small></span><div><button type="button" className={gradePrintOptions.paper !== "B4" ? "is-active" : ""} onClick={()=>setGradePrintOptions(prev=>({...prev,paper:"A4"}))}>A4</button><button type="button" className={gradePrintOptions.paper === "B4" ? "is-active" : ""} onClick={()=>setGradePrintOptions(prev=>({...prev,paper:"B4"}))}>B4</button></div></div>
-            <label><input type="checkbox" checked disabled/><span><b>학기별 내신 성적</b><span>등록된 학기만 표시하며 빈 학기는 제외합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.category} onChange={event=>setGradePrintOptions(prev=>({...prev,category:event.target.checked}))}/><span><b>교과별 평균 등급</b><span>국어·영어·수학·사회·과학의 학기별 평균을 표로 표시합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.trend} onChange={event=>setGradePrintOptions(prev=>({...prev,trend:event.target.checked}))}/><span><b>전과목 평균 등급 추이</b><span>등록된 학기의 평균 등급 변화를 선 그래프로 표시합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.mockChart} onChange={event=>setGradePrintOptions(prev=>({...prev,mockChart:event.target.checked}))}/><span><b>모의고사 최저합 그래프</b><span>회차별 2합·3합·4합의 변화를 그래프로 표시합니다.</span></span></label>
-            <label><input type="checkbox" checked={gradePrintOptions.mock} onChange={event=>setGradePrintOptions(prev=>({...prev,mock:event.target.checked}))}/><span><b>모의고사 성적표</b><span>표와 최저합 그래프를 모두 끄면 상단 모의고사 요약도 제외됩니다.</span></span></label>
-          </div>
-          <div className="grade-print-option-actions"><button type="button" onClick={()=>setGradePrintOptions(prev=>({...prev,category:availableSemesters.length<=3,trend:true,mockChart:availableSemesters.length<=3,mock:true}))}>자동 맞춤</button><div><button type="button" onClick={()=>setShowGradePrintOptions(false)}>취소</button><button type="button" className="primary" onClick={()=>{setShowGradePrintOptions(false);printStudentGradeReport(gradePrintOptions)}}><Printer size={14}/>인쇄·PDF</button></div></div>
-        </section>
-      </div>}
+      {showGradePrintOptions && <GradeReportPrintDialog gdb={gdb} single={profile}
+        initialMethod={statisticalReportMode ? "statistical" : "legacy"} initialGroup={reportBetaGroup}
+        betaData={reportBetaData} onClose={()=>setShowGradePrintOptions(false)} />}
 
       {!hasAnyData && (
         <EmptyBox text="아직 등록된 성적 데이터가 없습니다. 관리자가 원본 데이터를 업로드하면 여기에 표시됩니다." />
@@ -5973,6 +6139,8 @@ function StudentLookup({
   const [localQuery, setLocalQuery] = useState("");
   const [localSid, setLocalSid] = useState(null);
   const [view, setView] = useState(initialView);
+  // 학생별 분석·시뮬레이션은 새로 열고 교사가 보고 있던 페이지 위치만 이어 간다.
+  const reportLocation = useRef("school");
 
   const controlledSid = selectedSid !== undefined;
   const controlledQuery = sharedQuery !== undefined;
@@ -6048,7 +6216,7 @@ function StudentLookup({
             </div>
           )}
           {view === "grades"
-            ? <StudentGradeReport key={`${sid}-grades`} sid={sid} gdb={gdb} mode="grades" studentInfo={roster?.[sid]} />
+            ? <StudentGradeReport key={`${sid}-grades`} reportLocation={reportLocation} sid={sid} gdb={gdb} mode="grades" studentInfo={roster?.[sid]} />
              : <StudentAdmissionView key={`${sid}-admission`} sid={sid} gdb={gdb} studentInfo={roster?.[sid]} favorites={favorites} onToggleFavorite={onToggleFavorite} focusUniversity={focusUniversity} onOpenCases={onOpenCases} onBackToConsultation={onBackToConsultation} onClearFocus={onClearFocus} />}
         </div>
       )}

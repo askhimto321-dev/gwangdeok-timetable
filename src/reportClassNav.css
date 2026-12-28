@@ -1,0 +1,67 @@
+@media screen {
+  html:root body .report-class-nav {
+    --rc-paper:var(--work-surface,#fff);--rc-border:var(--work-edge,#c4d2d8);
+    --rc-ink:var(--work-ink,#132c3c);--rc-key:var(--work-active,#006959);--rc-tint:var(--work-selected,#dcf3ed);
+    &:is([data-kd-ui=dark] *) {--rc-paper:#20262c;--rc-border:#485662;--rc-ink:#edf2f5;--rc-key:#88e4ca;--rc-tint:#22403b}
+    display:flex;align-items:center;flex-wrap:wrap;gap:7px 16px;
+    margin:0 0 10px;padding:9px 12px;border:1px solid var(--rc-border);border-radius:10px;
+    background:var(--rc-paper);color:var(--rc-ink);font-size:14px;font-weight:600;
+    font-variant-numeric:tabular-nums;container:report-nav / inline-size;
+    & div, & button {display:flex;align-items:center;gap:5px;min-width:0}
+    & :is(select,button) {
+      min-width:0;min-height:35px;font:inherit;color:inherit;cursor:pointer;
+      border:1px solid var(--rc-border);background:var(--rc-paper);border-radius:7px;padding:5px 9px;
+    }
+    & button {justify-content:center;white-space:nowrap;flex:none}
+    & select {text-overflow:ellipsis}
+    & button:disabled {opacity:.45;cursor:default}
+    & :is(button:enabled:hover,button.rc-print) {color:var(--rc-key);border-color:var(--rc-key);font-weight:720}
+    & button.rc-print {margin-left:auto;background:var(--rc-tint)}
+    & .rc-room>svg {color:var(--rc-key)}
+    & .rc-students>span {margin-left:4px;white-space:nowrap;font-weight:600;font-size:13px}
+    & .rc-students select {max-width:240px;color:var(--rc-key);font-weight:720}
+    @container report-nav (max-width:760px) {
+      & .rc-students {order:3;flex:1 1 100%}
+      & .rc-students select {flex:1;max-width:none}
+      & .rc-room {flex:1}
+      & :is(select,button) {min-height:40px;padding-inline:7px}
+    }
+    @container report-nav (max-width:480px) {
+      & .rc-room>svg,& .rc-students button span {display:none}
+      & .rc-students button {min-width:38px}
+      & .rc-students {gap:3px}
+      & .rc-students>span {font-size:12px}
+    }
+    @container report-nav (max-width:345px) {
+      & .rc-room button,& .rc-students>span {display:none}
+      & .rc-room select {width:100%}
+      & .rc-print {padding-inline:6px}
+    }
+  }
+  html:root body .grade-print-option-modal {
+    & .grade-print-room {
+      display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;
+      border-bottom:1px solid var(--work-edge,#c4d2d8);padding:0 0 10px;
+      & select {min-height:36px;max-width:100%;font:inherit;font-weight:650;border:1px solid var(--work-edge,#b2c4cc);border-radius:7px;padding:4px 9px;color:inherit;background:var(--work-surface,#fff)}
+      & strong {font-weight:750}
+      & small {flex:1 1 100%;line-height:1.5;font-size:13px}
+    }
+    & .grade-print-option-actions button.primary:disabled {opacity:.55;cursor:default}
+    & .grade-print-option-actions button.primary {white-space:nowrap}
+  }
+}
+@media screen {
+  #root dialog.grade-print-option-overlay {
+    /* 글자 크기 설정으로 #root가 확대돼도 인쇄 버튼까지 화면 안에 둔다. */
+    --report-dialog-height:calc(100dvh / var(--nav-zoom,1));
+    box-sizing:border-box;width:100%;max-width:none;height:var(--report-dialog-height);max-height:var(--report-dialog-height);
+    margin:0;border:none;outline:none;color:inherit;overscroll-behavior:contain;
+    &::backdrop {background:transparent}
+    & .grade-print-option-modal {max-width:100%;max-height:calc(var(--report-dialog-height) - 24px)!important;display:flex;flex-direction:column}
+    & .grade-print-option-head b {font-size:16px}
+    & .grade-print-option-head span {font-size:12px}
+    & .grade-print-option-body {min-height:0;overflow-y:auto}
+    & .grade-print-option-body > label {font-size:14px}
+    & .grade-print-option-actions button {min-height:36px}
+  }
+}
