@@ -89,7 +89,8 @@ export function PlanCalendar({project,data,month,onMonth,rows,layout,current,onS
         const slot=rows[index];
         const at=layout[index]?.at;
         const blocked=blockedDate(date,data.events,data.rules,project);
-        const holiday=blocked.match(/^(.+)에는 활동할 수 없습니다\.$/)?.[1] || (blocked ? "휴업일" : "");
+        const holiday=blocked.match(/^(.+?)(?: 날)?에는 활동할 수 없습니다\.$/)?.[1] || (blocked ? "휴업일" : "");
+        const weekend=holiday==="일요일" || holiday==="토요일";
         const number=slot ? (at+1)+"회" : "";
         const error=rowErrors[at]?.length || writing.some(v=>v.index===at && v.code!=="blank");
         const blank=slot && !slot.content?.trim();
