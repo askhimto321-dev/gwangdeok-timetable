@@ -1,3 +1,4 @@
+import { CONVERSION_GROUPS, selectConversion } from "./counselConversion.js";
 // 새 UI 상담 화면 상단: 학생 요약 카드와 수시 지원 구성 6칸 패널.
 // 값은 Grades.jsx가 이미 계산한 상담용 학생 정보(susiNaviStudent)와 지원 구성 저장소를 그대로 씁니다.
 import React from "react";
@@ -66,20 +67,22 @@ export function CounselStudentSummary(props) {
 }
 
 // 시안 B: 진한 리포트 머리 + 9등급 눈금 위 학생 위치 + 아래 한 줄 지표. 색은 uiMode.js의 .kdn-sumb 규칙이 정합니다.
-function CounselSummaryReport({ student, canSwitchStudent, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade, compact = false }) {
+function CounselSummaryReport({ student, canSwitchStudent, identity, favoriteCount = 0, planCount, onOpenPlan, naviGrade, tableStatus, compact = false }) {
   const collapsible = compact || getUiMode() === "light-new";
   const [expanded, setExpanded] = React.useState(false);
   const groups = student.grade5ByGroup || {};
   const isFiveScale = student.gradeSystem !== 9;
-  const total = groups.전교과 ?? student.grade5;
+  const total = isFiveScale ? groups.전교과 ?? student.grade5 : student.grade9;
   const grade9 = isFiveScale ? naviGrade?.value : total;
-  const range = isFiveScale ? parseRange(naviGrade?.range) : null;
-  const legacy = isFiveScale && naviGrade?.method === "statistical" && naviGrade?.raw != null ? 2 * naviGrade.raw - 1 : null;
+  const range = isFiveScale && grade9 != null ? parseRange(naviGrade?.range) : null;
+  const legacy = isFiveScale && naviGrade?.method === "statistical" && grade9 != null && total != null ? 2 * total - 1 : null;
   const pos = v => `${Math.min(100, Math.max(0, ((Number(v) - 1) / 8) * 100))}%`;
   const ok = v => v != null && Number.isFinite(Number(v));
   const classLine = [identity?.grade && `${identity.grade}학년`, identity?.classNumber && `${identity.classNumber}반`, identity?.number && `${identity.number}번`].filter(Boolean).join(" ");
   const mock = student.latestMockSums;
-  const methodText = !isFiveScale ? "9등급제 성적" : naviGrade?.method === "statistical" ? `통계 기반 Beta · ${naviGrade.group || "전교과"}` : "기존 환산 2×내신−1";
+  const statistical = naviGrade?.method === "statistical";
+  const group = naviGrade?.group || "전교과";
+  const unavailable = naviGrade?.raw == null ? "성적 없음" : tableStatus === "loading" ? "불러오는 중" : "환산표 미연결";
   return (
     <section className="kdn-sumb" aria-label="학생 요약" data-compact={collapsible && !expanded || undefined}>
       {collapsible && <div className="ln-summary-line no-print">
@@ -91,7 +94,17 @@ function CounselSummaryReport({ student, canSwitchStudent, identity, favoriteCou
           }}><Search size={14}/>학생 변경</button>}
         </b>
         <span>전교과 <strong>{fmt(total)}</strong> <small>{isFiveScale ? "5등급제" : "9등급제"}</small></span>
-        {isFiveScale && <span title={methodText}>9등급 환산 <strong>{ok(grade9) ? fmt(grade9) : "–"}</strong></span>}
+        {isFiveScale && !expanded && <span className="cw-convert-compact">
+          <label>9등급 환산 <select aria-label="9등급 환산 기준" value={statistical ? group : "legacy"} onChange={event => {
+            const key = event.target.value;
+            if (key === "legacy") selectConversion("legacy");
+            else selectConversion("statistical", key);
+          }}>
+            <option value="legacy">기존 환산</option>
+            {CONVERSION_GROUPS.map(key => <option key={key} value={key}>통계 Beta · {key}</option>)}
+          </select></label>
+          <strong aria-live="polite">{ok(grade9) ? fmt(grade9) : unavailable}</strong>
+        </span>}
         <span className="ln-extra">3합 <strong>{mock?.sum3 ?? "–"}</strong></span>
         <span className="ln-extra">관심 대학 <strong>{favoriteCount}</strong></span>
         {onOpenPlan && <button type="button" data-kdn-bare onClick={onOpenPlan}>수시 지원 {planCount ?? 0}/{PLAN_LIMIT}</button>}
@@ -108,21 +121,33 @@ function CounselSummaryReport({ student, canSwitchStudent, identity, favoriteCou
         <div className="kdn-sumb-actions">{onOpenPlan && <button type="button" className="kdn-sumb-cta" onClick={onOpenPlan}>수시 지원 구성 열기</button>}</div>
       </div>
       <div className="kdn-sumb-scale">
-        <div className="kdn-sumb-scale-head"><span>9등급으로 바꾼 위치 · {methodText}</span></div>
+        <div className="kdn-sumb-scale-head cw-convert">
+          {isFiveScale ? <>
+            <b>9등급 환산</b>
+            <div role="group" aria-label="9등급 환산 방식">
+              <button type="button" data-kdn-bare aria-pressed={!statistical} onClick={() => selectConversion("legacy")}>기존 환산</button>
+              <button type="button" data-kdn-bare aria-pressed={statistical} onClick={() => selectConversion("statistical")}>통계 Beta</button>
+            </div>
+            {statistical ? <>
+              <select aria-label="통계 환산 교과 조합" value={group} onChange={event => selectConversion("statistical", event.target.value)}>
+                {CONVERSION_GROUPS.map(key => <option key={key}>{key}</option>)}
+              </select>
+              {ok(naviGrade.raw) && <span>내신 {fmt(naviGrade.raw)}</span>}
+            </> : <span>전교과 내신 × 2 − 1</span>}
+          </> : <b>9등급제 원등급</b>}
+        </div>
         {/* 눈금(다시): 1~9를 8칸 둥근 띠로, 지금 값은 동그라미 + 말풍선, 예상 범위는 주황 테두리 띠, 기존 환산은 속 빈 원. 숫자는 띠 아래에만 */}
-        <div className="kdn-gauge" role="img" aria-label={`9등급 환산 ${ok(grade9) ? fmt(grade9) : "없음"}${range ? `, 예상 ${range[0].toFixed(2)}에서 ${range[1].toFixed(2)}` : ""}${ok(legacy) ? `, 기존 환산 ${fmt(legacy)}` : ""}`}>
+        <div className="kdn-gauge" role="img" aria-label={`${isFiveScale ? "9등급 환산" : "9등급제 원등급"} ${ok(grade9) ? fmt(grade9) : "없음"}${range ? `, 예상 ${range[0].toFixed(2)}에서 ${range[1].toFixed(2)}` : ""}${ok(legacy) ? `, 기존 환산 ${fmt(legacy)}` : ""}`}>
           <div className="trk" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className={ok(grade9) && Number(grade9) >= i + 1 && Number(grade9) < i + 2 ? "in" : ""} />)}</div>
           {range && <i className="rng" style={{ left: pos(range[0]), width: `calc(${pos(range[1])} - ${pos(range[0])})` }} aria-hidden="true" />}
           {ok(legacy) && <i className="old" style={{ left: pos(legacy) }} aria-hidden="true" />}
           {ok(grade9) && <><i className="knob" style={{ left: pos(grade9) }} aria-hidden="true" /><b className={`bub${Number(grade9) < 1.4 ? " is-start" : Number(grade9) > 8.6 ? " is-end" : ""}`} style={{ left: pos(grade9) }} aria-hidden="true">{fmt(grade9)}</b></>}
           <div className="nums" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <span key={i} className={ok(grade9) && Math.floor(Number(grade9)) === i + 1 ? "in" : ""} style={{ left: pos(i + 1) }}>{i + 1}</span>)}</div>
         </div>
-        <div className="kdn-gauge-key">{ok(grade9) && <span><i className="k-now" />지금 {fmt(grade9)}</span>}{range && <span><i className="k-rng" />예상 범위 {range[0].toFixed(2)}~{range[1].toFixed(2)}</span>}{ok(legacy) && <span><i className="k-old" />기존 환산 {fmt(legacy)}</span>}</div>
+        <div className="kdn-gauge-key" aria-live="polite">{!ok(grade9) && <span>{statistical ? group : "전교과"} · {unavailable}</span>}{ok(grade9) && <span><i className="k-now" />지금 {fmt(grade9)}</span>}{range && <span><i className="k-rng" />예상 범위 {range[0].toFixed(2)}~{range[1].toFixed(2)}</span>}{ok(legacy) && <span><i className="k-old" />기존 환산(전교과) {fmt(legacy)}</span>}</div>
       </div>
       <div className="kdn-sumb-stats">
         <div><span>전교과 내신</span><b>{fmt(total)}<small>{isFiveScale ? " 5등급제" : " 등급"}</small></b></div>
-        {/* 9등급 환산은 위 눈금에 큰 숫자로 이미 보이므로 여기서는 뺍니다(눈금에 값이 없을 때만 표시). */}
-        {isFiveScale && !ok(grade9) && <div><span>9등급 환산</span><b>-</b></div>}
         <div><span>최근 모의고사 3합</span><b>{mock?.sum3 ?? "-"}</b></div>
         <div><span>관심 대학</span><b>{favoriteCount}<small> 곳</small></b></div>
         <div><span>수시 지원 구성</span><b className="is-accent">{planCount == null ? "-" : planCount}<small> / {PLAN_LIMIT}</small></b></div>

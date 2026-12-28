@@ -8,7 +8,7 @@ import { printElement } from "./tableExport.js";
 import { minimumDisplay, minimumYearLabel } from "./naviMinimum.js";
 import { favoriteAdmissionSelection, cutsForFavorite } from "./favoriteAdmission.js";
 import { supportBandFor } from "./naviVisuals.jsx";
-import { counselingFactsForFavorite, buildCounselingFactIndex, studentNaviGrade } from "./SusiNaviBeta.jsx";
+import { counselingFactsForFavorite, buildCounselingFactIndex, useStudentNaviGrade } from "./SusiNaviBeta.jsx";
 
 // Only interpret the two inline styles offered by the editor. All saved text remains React text.
 export function NoteBody({ note }) {
@@ -126,7 +126,7 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
   const printRef=useRef(null);
   const [openReason,setOpenReason]=useState(null);
   const reasonId=React.useId();
-  const grade=useMemo(()=>studentNaviGrade(data,student || {sid}),[data,student,sid]);
+  const grade=useStudentNaviGrade(data, student);
   const indexes=useMemo(()=>buildCounselingFactIndex(data,null),[data]);
   const cards=useMemo(()=>{
     return items.map(item=>{
@@ -161,7 +161,7 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
         </div>
       </div>
       <div className="ln-plan-meta">
-        <span>9등급 환산 <b>{displayGrade(grade.value)}</b></span>
+        <span>{grade.method === "native" ? "9등급제 원등급" : grade.method === "statistical" ? `통계 Beta · ${grade.group}` : "기존 환산"} <b>{displayGrade(grade.value)}</b></span>
         <span>2026 공개 {basis}</span>
         <span>{student?.latestMockLabel ? student.latestMockLabel+" 모의고사 기준" : "모의고사 미등록"}</span>
       </div>

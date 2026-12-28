@@ -111,3 +111,28 @@
   }
   html[data-kd-ui="dark"] #root dialog.grade-print-option-overlay .grade-print-beta-row .warning {color:#fbd595}
 }
+
+@media screen {
+  #root dialog.grade-print-option-overlay .rp-minimum {
+    display:grid; gap:6px; padding:10px 12px;
+    border:1px solid var(--work-edge,#c6d4db); border-radius:10px;
+    font-size:13px; font-variant-numeric:tabular-nums; line-height:1.5;
+    & .grade-print-settings>div {width:100%}
+    & small {font-size:12px}
+    & .rp-limits {
+      display:grid; grid-template-columns:52px 1.22fr 1fr 1fr 38px; gap:4px;
+      align-items:center; padding:5px 8px; border-radius:5px;
+      & > span {white-space:nowrap}
+      & > b:last-child {text-align:right}
+    }
+    & .rp-limits[data-active="true"] {
+      background:var(--work-selected,#dcf3ee); color:var(--work-active,#006757);
+    }
+    @container report-print (max-width:534px) {
+      padding:8px; font-size:12px;
+      & .rp-limits {grid-template-columns:1fr 1fr; gap:2px 6px}
+      & .rp-limits > b:last-child {grid-area:1/2}
+      & .rp-limits > span:nth-child(2) {grid-column:1/-1}
+    }
+  }
+}

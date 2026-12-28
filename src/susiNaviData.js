@@ -8,12 +8,13 @@ let betaCache = null;
 let betaCachePromise = null;
 
 function nearestConversion(conversions, target) {
-  if (!conversions?.length) return null;
+  if (!Array.isArray(conversions) || !conversions.length) return null;
   let low = 0;
   let high = conversions.length - 1;
   while (low <= high) {
     const mid = Math.floor((low + high) / 2);
-    const value = conversions[mid][0];
+    const value = validGrade(conversions[mid]?.[0]);
+    if (value == null || value > 5) return null;
     if (value === target) return conversions[mid];
     if (value < target) low = mid + 1;
     else high = mid - 1;

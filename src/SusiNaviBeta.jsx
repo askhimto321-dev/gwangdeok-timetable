@@ -1,3 +1,4 @@
+import { CONVERSION_GROUPS, useConversionPreference, selectConversion, counselRawGrade, counselGrade } from "./counselConversion.js";
 import ToolMark from "./ToolMark.jsx";
 import LoadState from "./LoadState.jsx";
 import StartPanel from "./StartPanel.jsx";
@@ -58,7 +59,6 @@ export { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 const STORAGE_KEY = "kd_susi_navi_beta_v1";
 const SCHEMA_VERSION = 1;
 const PAGE_SIZE = 12;
-const CONVERSION_GROUPS = ["전교과", "국수영사과", "국수영과", "국수영사"];
 
 // 대학 상세와 지원 구성 중 선택한 인쇄 양식 하나만 별도 프레임에서 인쇄합니다.
 function triggerSectionPrint(targetClass) {
@@ -100,7 +100,6 @@ function triggerSectionPrint(targetClass) {
   window.setTimeout(()=>frame.remove(),300000);
 }
 const textCache = new Map(), compactCache = new Map();
-const CONVERSION_PREF_KEY = "kd_susi_navi_conversion_pref_v1";
 const CUTOFF_PREF_KEY = "kd_susi_navi_cutoff_pref_v1";
 const CONNECTION_PAGE_SIZE = 12;
 const RECOMMENDED_SUBJECT_STORAGE_KEY = "kd_2028_recommended_subjects_v1";
@@ -380,22 +379,11 @@ function unique(values) {
 }
 function conversionMethodLabel(method, group, short = false) {
   if (method === "statistical") return short ? "통계 Beta" : `통계 기반 Beta · ${group}`;
+  if (method === "native") return "9등급제 원등급";
   if (method === "manual") return "직접 입력";
   return "기존 환산";
 }
 
-function readConversionPreference() {
-  if (typeof window === "undefined") return { method: "legacy", group: "전교과" };
-  try {
-    const value = JSON.parse(window.localStorage.getItem(CONVERSION_PREF_KEY) || "null");
-    return {
-      method: value?.method === "statistical" ? "statistical" : "legacy",
-      group: CONVERSION_GROUPS.includes(value?.group) ? value.group : "전교과",
-    };
-  } catch {
-    return { method: "legacy", group: "전교과" };
-  }
-}
 function readCutoffPreference() {
   if (typeof window === "undefined") return "70";
   try {
@@ -412,17 +400,21 @@ function readCutoffPreference() {
 // 4단계 "검색 조건"은 기존 대학·모집단위 검색 화면(searchStep 2)으로 넘어갑니다.
 function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, grade5, setGrade5, method, setMethod, group, setGroup, conversion, manualGrade9, setManualGrade9, onNext }) {
   const [step, setStep] = useState(1);
-  const legacy = conversionDetails(data, "legacy", group, grade5)?.value ?? null;
-  const stat = conversionDetails(data, "statistical", group, grade5);
+  // 선택하지 않은 방식의 비교값도 전환 직후와 동일한 교과 평균을 사용한다.
+  const inputFor = target => !selectedStudent?.sid || method === target
+    ? grade5 : counselRawGrade(selectedStudent, { method:target, group });
+  const legacy = conversionDetails(data, "legacy", group, inputFor("legacy"))?.value ?? null;
+  const stat = conversionDetails(data, "statistical", group, inputFor("statistical"));
   const fmt2 = value => (value == null || value === "" || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(2));
   const range = (() => { const m = String(conversion?.range || "").match(/(\d+(?:\.\d+)?)\s*[-~–]\s*(\d+(?:\.\d+)?)/); return m ? [Number(m[1]), Number(m[2])] : null; })();
   const pos = v => `${Math.min(100, Math.max(0, ((Number(v) - 1) / 8) * 100))}%`;
   const diff = stat?.value != null && legacy != null ? Number(stat.value) - Number(legacy) : null;
   const exams = selectedStudent?.availableMockExams || [];
   const groups = selectedStudent?.grade5ByGroup || {};
+  const native = selectedStudent?.gradeSystem === 9;
   const steps = [
     [1, "학생 · 회차", selectedStudent?.sid ? `${selectedStudent.sid} ${selectedStudent.name || ""} · ${effectiveStudent?.latestMockLabel || "모의고사 없음"}` : "학생 미선택 · 직접 입력"],
-    [2, "내신 입력", grade5 ? `5등급제 ${method === "statistical" ? group : "전교과"} ${fmt2(grade5)}` : "입력 전"],
+    [2, native ? "내신 확인" : "내신 입력", native ? `9등급제 ${fmt2(selectedStudent.grade9)}` : grade5 ? `5등급제 ${method === "statistical" ? group : "전교과"} ${fmt2(grade5)}` : "입력 전"],
     [3, "환산 방식", `${conversionMethodLabel(method, group)} · ${fmt2(conversion?.value)}`],
     [4, "검색 조건", "지역 · 계열 · 전형"],
   ];
@@ -433,8 +425,8 @@ function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, g
   </button>;
   const question = {
     1: ["누구의 성적으로 판정할까요?", "학생을 고르면 내신과 모의고사가 자동으로 들어옵니다. 수능최저는 고른 회차 성적만으로 판정합니다."],
-    2: ["5등급제 내신을 확인하세요.", "성적표에서 불러온 값입니다. 직접 고치거나, 성적 시뮬레이터에서 저장한 프리셋을 눌러 예상 내신으로 바꿔 볼 수 있습니다."],
-    3: ["어떤 방식으로 9등급을 환산할까요?", `내신 ${fmt2(grade5)}(5등급제)을 대학 컷과 비교할 9등급 값으로 바꿉니다.`],
+    2: native ? ["9등급제 내신을 확인하세요.", "등록된 전교과 원등급 평균입니다."] : ["5등급제 내신을 확인하세요.", "성적표에서 불러온 값입니다. 직접 고치거나, 성적 시뮬레이터에서 저장한 프리셋을 눌러 예상 내신으로 바꿔 볼 수 있습니다."],
+    3: native ? ["어떤 값으로 비교할까요?", "원등급을 사용하거나 비교할 값을 직접 입력하세요."] : ["어떤 방식으로 9등급을 환산할까요?", `내신 ${fmt2(grade5)}(5등급제)을 대학 컷과 비교할 9등급 값으로 바꿉니다.`],
   }[step];
   return <div className="kdn-wiz">
     <nav className="kdn-wiz-steps" aria-label="기준 설정 단계">
@@ -456,17 +448,19 @@ function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, g
             <div className="kdn-wiz-rounds">{exams.map((exam, index) => <button key={exam.key} type="button" data-kdn-bare aria-pressed={effectiveStudent?.latestMockKey === exam.key} className={effectiveStudent?.latestMockKey === exam.key ? "is-on" : ""} onClick={() => onPickMock(exam.key)}><b>{exam.label}</b>{index === exams.length - 1 && <small>최근</small>}</button>)}</div>
           </div>}
         </>}
-        {step === 2 && <>
+        {step === 2 && native && <div className="kdn-calc-field">9등급제 전교과 평균 {fmt2(selectedStudent.grade9)} · 환산 없이 원등급을 사용합니다.</div>}
+        {step === 2 && !native && <>
           <label className="kdn-calc-field is-grade"><span>5등급제 {method === "statistical" ? group : "전교과"} 내신</span><input type="number" min="1" max="5" step="0.01" value={grade5} onChange={event => setGrade5(event.target.value)} placeholder="예: 1.40" /></label>
           <GradeSimPresetChips sid={selectedStudent?.sid} group={method === "statistical" ? group : "전교과"} activeValue={grade5} onPick={(preset, value) => { if (value != null) setGrade5(Number(value).toFixed(2)); }} />
           {Object.keys(groups).length > 0 && <div className="kdn-calc-field"><span>교과 조합별 내신 (누르면 그 조합으로 통계 환산)</span>
-            <div className="kdn-wiz-rounds">{CONVERSION_GROUPS.filter(key => groups[key] != null).map(key => <button key={key} type="button" data-kdn-bare aria-pressed={method === "statistical" && group === key} className={method === "statistical" && group === key ? "is-on" : ""} onClick={() => { setGroup(key); setMethod("statistical"); }}><b>{key}</b><small>{fmt2(groups[key])}</small></button>)}</div>
+            <div className="kdn-wiz-rounds">{CONVERSION_GROUPS.filter(key => groups[key] != null).map(key => <button key={key} type="button" data-kdn-bare aria-pressed={method === "statistical" && group === key} className={method === "statistical" && group === key ? "is-on" : ""} onClick={() => setGroup(key)}><b>{key}</b><small>{fmt2(groups[key])}</small></button>)}</div>
           </div>}
         </>}
         {step === 3 && <>
-          <div className="kdn-calc-choices is-three">
-            {choice("legacy", "기존 환산", "2 × 내신 − 1 · 모든 대학 공통 참고값", fmt2(legacy))}
-            {choice("statistical", "통계 기반", `일반고 53,149명 자료로 추정${stat?.range ? ` · ${stat.range}` : ""}`, fmt2(stat?.value))}
+          <div className={native ? "kdn-calc-choices" : "kdn-calc-choices is-three"}>
+            {native && choice("native", "9등급제 원등급", "전교과 평균", fmt2(selectedStudent.grade9))}
+            {!native && choice("legacy", "기존 환산", "2 × 내신 − 1 · 모든 대학 공통 참고값", fmt2(legacy))}
+            {!native && choice("statistical", "통계 기반", `일반고 53,149명 자료로 추정${stat?.range ? ` · ${stat.range}` : ""}`, fmt2(stat?.value))}
             <div className={method === "manual" ? "kdn-calc-choice is-on" : "kdn-calc-choice"} onClick={() => setMethod("manual")} role="button" tabIndex={0} aria-pressed={method === "manual"} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") setMethod("manual"); }}>
               <span className="kdn-wiz-radio" aria-hidden="true" />
               <b>직접 입력</b><span>대학별 환산 결과를 알고 있을 때</span>
@@ -483,31 +477,30 @@ function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, g
       </footer>
     </section>
     <section className="kdn-calc-result" aria-live="polite">
-      <span className="kdn-calc-eyebrow">9등급 환산 결과</span>
+      <span className="kdn-calc-eyebrow">{native ? "9등급 비교 기준" : "9등급 환산 결과"}</span>
       <div className="kdn-calc-big"><b>{fmt2(conversion?.value)}</b><span>등급</span></div>
-      <span className="kdn-calc-sub">{method === "statistical" ? <>통계 기반 Beta · {group}{range && <> · <b>예상 범위 {range[0].toFixed(2)} – {range[1].toFixed(2)}</b></>}</> : method === "manual" ? "직접 입력한 9등급 값" : "기존 환산 · 계산식 2 × 내신 − 1"}</span>
+      <span className="kdn-calc-sub">{method === "statistical" ? <>통계 기반 Beta · {group}{range && <> · <b>예상 범위 {range[0].toFixed(2)} – {range[1].toFixed(2)}</b></>}</> : method === "manual" ? "직접 입력한 9등급 값" : native ? "전교과 원등급 평균" : "기존 환산 · 계산식 2 × 내신 − 1"}</span>
       <div className="kdn-calc-scale" aria-hidden="true">
         <span className="track" />
         {range && <span className="band" style={{ left: pos(range[0]), width: `calc(${pos(range[1])} - ${pos(range[0])})` }} />}
-        {method !== "legacy" && legacy != null && <span className="ghost" style={{ left: pos(legacy) }} />}
+        {method !== "legacy" && conversion?.value != null && legacy != null && <span className="ghost" style={{ left: pos(legacy) }} />}
         {conversion?.value != null && <span className="mark" style={{ left: pos(conversion.value) }} />}
       </div>
       <div className="kdn-calc-axis"><span>1등급</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9등급</span></div>
-      <div className="kdn-calc-compare">
-        <div><span>기존 환산{method !== "legacy" ? " (회색 선)" : ""}</span><b>{fmt2(legacy)}</b></div>
+      {!native && <div className="kdn-calc-compare">
+        <div><span>기존 환산 · 전교과{method !== "legacy" && conversion?.value != null && legacy != null ? " (회색 선)" : ""}</span><b>{fmt2(legacy)}</b></div>
         <div className="is-accent"><span>통계 기반 · {group}</span><b>{fmt2(stat?.value)}{diff != null && <small> {diff >= 0 ? "+" : ""}{diff.toFixed(2)}</small>}</b></div>
-      </div>
+      </div>}
       <p>대학별 공식 환산등급이 아닌 참고값입니다. 지원 전 대학별 모집요강을 확인하세요.</p>
       <button type="button" className="kdn-calc-next" onClick={onNext}>이 기준으로 대학 검색 →</button>
     </section>
   </div>;
 }
 
-export function studentNaviGrade(data, student) {
-  const { method, group } = readConversionPreference();
-  const raw = method === "statistical" ? (student?.grade5ByGroup?.[group] ?? student?.grade5) : student?.grade5;
-  const conversion = raw == null || raw === "" ? null : conversionDetails(data, method, group, raw);
-  return { value: conversion?.value ?? null, range: conversion?.range || "", raw: raw == null || raw === "" ? null : Number(raw), cutoffBasis: readCutoffPreference(), method, group };
+export function useStudentNaviGrade(data, student) {
+  const preference = useConversionPreference();
+  const cutoffBasis = readCutoffPreference();
+  return useMemo(() => ({ ...counselGrade(data, student, preference), cutoffBasis }), [data, student, preference, cutoffBasis]);
 }
 
 function sameUniversityCampus(left, leftRegion = "", right, rightRegion = "") {
@@ -2536,15 +2529,22 @@ export default function SusiNaviBetaView({
     const target = rowFavoriteItem(row);
     return favorites.some(item => naviFavoriteMatches(item, target));
   };
-  const conversionPreference = useMemo(() => readConversionPreference(), []);
+  const conversionPreference = useConversionPreference();
   const restoredViewState = useMemo(() => readNaviViewState(selectedStudent?.sid), []);
   const restoredSupportFilters = Array.isArray(restoredViewState?.supportFilters)
     ? restoredViewState.supportFilters.filter(label => SUPPORT_META[label])
     : (restoredViewState?.supportFilter && restoredViewState.supportFilter !== "전체" && SUPPORT_META[restoredViewState.supportFilter] ? [restoredViewState.supportFilter] : []);
   const [grade5, setGrade5] = useState("");
   const deferredGrade5 = useDeferredValue(grade5);
-  const [conversionMethod, setConversionMethod] = useState(["legacy", "statistical"].includes(restoredViewState?.conversionMethod) ? restoredViewState.conversionMethod : conversionPreference.method);
-  const [conversionGroup, setConversionGroup] = useState(CONVERSION_GROUPS.includes(restoredViewState?.conversionGroup) ? restoredViewState.conversionGroup : conversionPreference.group);
+  const [manualFor, setManualFor] = useState(null);
+  const nativeStudent = selectedStudent?.gradeSystem === 9;
+  const conversionMethod = manualFor === conversionPreference ? "manual" : nativeStudent ? "native" : conversionPreference.method;
+  const conversionGroup = nativeStudent ? "전교과" : conversionPreference.group;
+  const setConversionMethod = next => {
+    setManualFor(next === "manual" ? conversionPreference : null);
+    if (!nativeStudent && next !== "manual") selectConversion(next);
+  };
+  const setConversionGroup = group => selectConversion("statistical", group);
   const [query, setQuery] = useState(restoredViewState?.query || "");
   const deferredQuery = useDeferredValue(query);
   const [regionFilters, setRegionFilters] = useState(() => Array.isArray(restoredViewState?.regionFilters)
@@ -2621,6 +2621,7 @@ export default function SusiNaviBetaView({
   const [favoriteOnly, setFavoriteOnly] = useState(Boolean(restoredViewState?.favoriteOnly));
   const [searchStep, setSearchStep] = useState(1);
   const [manualGrade9, setManualGrade9] = useState("");
+  useEffect(() => { setManualGrade9(""); setManualFor(null); }, [selectedStudent?.sid]);
   const [viewTab, setViewTab] = useState(["search", "results", "connection", "workspace"].includes(restoredViewState?.viewTab) ? restoredViewState.viewTab : isNewUi() ? "results" : "search");
   const [connectionFocus, setConnectionFocus] = useState(restoredViewState?.connectionFocus || null);
   const [page, setPage] = useState(Math.max(1, Number(restoredViewState?.page || 1)));
@@ -2810,11 +2811,7 @@ export default function SusiNaviBetaView({
   }, [focusUniversity, focusDepartment]);
 
   useEffect(() => {
-    const groupValue = conversionMethod === "statistical"
-      ? selectedStudent?.grade5ByGroup?.[conversionGroup]
-      : selectedStudent?.grade5;
-    const fallbackValue = selectedStudent?.grade5;
-    const value = Number(groupValue ?? fallbackValue);
+    const value = counselRawGrade(selectedStudent, { method:conversionMethod, group:conversionGroup });
     if (Number.isFinite(value) && value >= 1 && value <= 5) {
       setGrade5(value.toFixed(2));
     } else if (selectedStudent?.sid) {
@@ -2861,8 +2858,6 @@ export default function SusiNaviBetaView({
       supportFilters,
       resultSort,
       cutoffBasis,
-      conversionMethod,
-      conversionGroup,
       connectionMode,
       connectionRange,
       connectionUniversity,
@@ -2883,17 +2878,21 @@ export default function SusiNaviBetaView({
     return () => window.clearTimeout(timer);
   }, [
     selectedStudent?.sid, viewTab, query, regionFilters, fieldFilters, admissionFilters, minimumFilters,
-    supportFilters, resultSort, cutoffBasis, conversionMethod, conversionGroup, connectionMode,
+    supportFilters, resultSort, cutoffBasis, connectionMode,
     connectionRange, connectionUniversity, favoriteOnly, connectionFocus, focusUniversity, focusDepartment, page,
   ]);
 
   // 직접 입력: 대학별 환산 결과를 이미 알고 있을 때 9등급 값을 그대로 판정에 씁니다.
   const conversion = useMemo(() => {
+    if (conversionMethod === "native") {
+      const value = validGrade(selectedStudent?.grade9);
+      return value == null ? null : { input:value, value, range:"", cumulative:"", sourceGrade:value };
+    }
     if (conversionMethod !== "manual") return conversionDetails(data, conversionMethod, conversionGroup, deferredGrade5);
     const value = Number(manualGrade9);
     if (manualGrade9 === "" || !Number.isFinite(value) || value < 1 || value > 9) return null;
     return { input: Number(deferredGrade5) || null, value: Math.round(value * 100) / 100, range: "", cumulative: "", sourceGrade: null, manual: true };
-  }, [data, conversionMethod, conversionGroup, deferredGrade5, manualGrade9]);
+  }, [data, conversionMethod, conversionGroup, deferredGrade5, manualGrade9, selectedStudent?.grade9]);
   const studentSubjects = useMemo(() => uniqueStudentSubjects(selectedStudent?.subjects || []), [selectedStudent?.subjects]);
   // 3순위(모평 선택·시뮬레이션): 선택한 회차가 있으면 그 회차 성적으로, 없으면 기존처럼 최신 회차로
   // 최저를 판정합니다. sid·내신·minimumRows 등 다른 필드는 그대로 두고 모의고사 관련 필드만 바꿔치기하므로,
@@ -3308,8 +3307,10 @@ export default function SusiNaviBetaView({
             <div style={ui.sectionHeading}><div className="kdn-step-badge" style={ui.step}>1</div><div><b style={ui.sectionTitle}>5·9등급 환산 기준</b><span style={ui.sectionSub}>현재 방식과 통계 기반 방식을 비교해서 사용할 수 있습니다.</span></div></div>
             {selectedStudent?.sid && <div className="susi-beta-student-auto" style={ui.studentAutoBar}>
               <div style={ui.studentAutoIdentity}><span>선택 학생 자동 반영</span><b>{selectedStudent.sid} {selectedStudent.name || "학생"}</b></div>
+              {nativeStudent ? <div style={ui.studentAutoGrade}><small>9등급제 전교과 평균</small><b>{selectedStudent.grade9?.toFixed(2) ?? "자료 없음"}</b></div> : <>
               <div style={ui.studentAutoGrade}><small>5등급제 {conversionMethod === "statistical" ? conversionGroup : "전교과"} 내신</small><b>{grade5 ? Number(grade5).toFixed(2) : "자료 없음"}</b></div>
               <p>{grade5 ? `학생 성적표의 등록 학기 ${conversionMethod === "statistical" ? conversionGroup : "전교과"} 평균을 불러왔습니다. 아래 입력값은 필요할 때 직접 수정할 수 있습니다.` : "선택 학생에게 해당 5등급제 내신 자료가 없어 수동 입력을 사용합니다."}</p>
+              </>}
             </div>}
             {/* 3순위(모평 선택·시뮬레이션): 수능최저 판정에 쓸 모의고사 회차를 직접 고를 수 있습니다.
                 회차마다 그 회차 성적만 통째로 사용하고, 서로 다른 회차의 과목별 최고 등급을 섞어 쓰지 않습니다. */}
@@ -3332,7 +3333,7 @@ export default function SusiNaviBetaView({
                 <p style={{ margin: 0, fontSize: 10.5, lineHeight: 1.5, color: "#6d7889" }}>여러 회차 중 하나를 고르면 아래 대학 상세 결과의 수능최저 판정이 그 회차 성적만으로 다시 계산됩니다.</p>
               </div>
             )}
-            <div className="susi-beta-converter-grid" style={ui.converterGrid}>
+            {!nativeStudent && <div className="susi-beta-converter-grid" style={ui.converterGrid}>
               <label style={ui.fieldLabel}><span>5등급제 내신</span><input type="number" min="1" max="5" step="0.01" value={grade5} onChange={event => setGrade5(event.target.value)} style={ui.input} /></label>
               <div style={ui.methodBox}><span style={ui.labelText}>환산 방식</span><div style={ui.segmented}>
                 <button type="button" onClick={() => setConversionMethod("legacy")} style={{ ...ui.segmentBtn, ...(conversionMethod === "legacy" ? ui.segmentActive : {}) }}>기존 환산</button>
@@ -3344,7 +3345,7 @@ export default function SusiNaviBetaView({
                 <b style={ui.conversionValue}>{conversion?.value != null ? Number(conversion.value).toFixed(2) : "-"}</b>
                 <small style={ui.conversionHelp}>{conversionMethod === "statistical" ? `예상 범위 ${conversion?.range || "-"}` : "계산식 2×내신−1"}</small>
               </div>
-            </div>
+            </div>}
             {conversionMethod === "statistical" && <div style={ui.statDisclaimer}>53,149명 일반고 학생 자료를 활용한 통계적 추정값입니다. 대학별 공식 환산등급이 아니며, 예상 범위와 함께 참고해야 합니다.</div>}
             {/* 2순위 핵심 발견: 대학별 실제 반영교과·학년별 비율·진로선택 처리 방식을 계산하는 엔진은
                 아직 없습니다. "기존 환산"도 모든 대학에 똑같이 적용하는 공통 참고값이라는 점을
@@ -3383,11 +3384,11 @@ export default function SusiNaviBetaView({
                     <span>{admissionFilters.length === 1 && admissionFilters[0] === "정시" ? <em>정시만 선택 중 · 지원구간 필터는 수시 교과·종합 전형에만 적용됩니다.</em> : conversion?.value == null ? <em>학생 환산등급을 입력하면 지원구간 필터를 사용할 수 있습니다.</em> : <><em>합격자 {cutoffBasis}%컷</em> 기준 · 여러 구간을 동시에 선택하면 합집합으로 조회합니다.</>}</span>
                   </b>
                 </div>
-                <div style={ui.globalConversionControls} aria-label="검색 전체 환산 방식">
+                {!nativeStudent && <div style={ui.globalConversionControls} aria-label="검색 전체 환산 방식">
                   <button type="button" onClick={() => setConversionMethod("legacy")} style={{ ...ui.globalConversionBtn, ...(conversionMethod === "legacy" ? ui.globalConversionActive : {}) }}>기존 환산</button>
                   <button type="button" onClick={() => setConversionMethod("statistical")} style={{ ...ui.globalConversionBtn, ...(conversionMethod === "statistical" ? ui.globalConversionActive : {}) }}>통계 기반 Beta</button>
                   {conversionMethod === "statistical" && <select value={conversionGroup} onChange={event => setConversionGroup(event.target.value)} style={ui.globalConversionSelect}>{CONVERSION_GROUPS.map(value => <option key={value}>{value}</option>)}</select>}
-                </div>
+                </div>}
               </div>
               <div style={ui.supportFilterControls}>
                 <div style={ui.cutoffBasisToggle} aria-label="지원 구간 비교 기준">
@@ -3485,7 +3486,7 @@ export default function SusiNaviBetaView({
                 <div className="susi-beta-current-grade" style={ui.currentGradeHero}>
                   <span style={ui.currentGradeLabel}>현재 학생 내신</span>
                   <b style={ui.currentGradeValue}>{conversion?.value != null ? Number(conversion.value).toFixed(2) : "-"}</b>
-                  <small style={ui.currentGradeHelp}>9등급 환산 · 원등급 {grade5 || "-"} · {conversionMethodLabel(conversionMethod, conversionGroup)} · {cutoffBasis}%컷 판정</small>
+                  <small style={ui.currentGradeHelp}>{!nativeStudent && <>9등급 환산 · 원등급 {grade5 || "-"} · </>}{conversionMethodLabel(conversionMethod, conversionGroup)} · {cutoffBasis}%컷 판정</small>
                 </div>
               </div>
               <div className="susi-beta-result-description" style={ui.resultContextOneLine}>현재 검색·필터 조건에 맞는 2027 모집단위입니다. 자료 출처는 아래 <strong>‘자료 기준 안내’</strong>에서 확인할 수 있습니다.</div>
@@ -3810,7 +3811,7 @@ function SupportConnectionExplorer({
   };
 
   if (isNewUi()) {
-    const methodLabel = conversionMethod === "statistical" ? `통계 Beta · ${conversionGroup}` : conversionMethod === "manual" ? "직접 입력" : "기존 2×내신−1 · 전교과";
+    const methodLabel = conversionMethod === "statistical" ? `통계 Beta · ${conversionGroup}` : conversionMethod === "manual" ? "직접 입력" : conversionMethod === "native" ? "9등급제 원등급" : "기존 2×내신−1 · 전교과";
     const emptyText = mode === "grade" && !gradeReady ? "5등급 내신을 입력하거나 학생을 선택하면 성적대 연결 결과가 표시됩니다." : mode === "university" && !university ? "기준 대학을 고르면 비슷한 대학이 표시됩니다." : connectionBandFilters.length ? "선택한 지원구간에 맞는 후보가 없습니다. 지원구간 선택을 줄여 보세요." : "조건에 맞는 후보가 없습니다. 허용할 컷 차이를 넓혀 보세요.";
     const openCases = item => onOpenCases?.(item.university, item.integratedScope ? "" : (item.originalDepartment || item.department), item.admissionType || "");
     return <section className="kdn-conn">
@@ -3945,7 +3946,7 @@ function SupportConnectionExplorer({
     <div style={ui.connectionControls}>
       {mode === "grade" ? <div className="susi-beta-connection-criteria" style={ui.connectionCriterion}>
         <div style={ui.connectionCriteriaHeading}><b>현재 적용 중인 비교 기준</b><span>환산 방식과 교과 조합을 확인한 뒤, 학생 등급과 선택 컷을 기준으로 후보를 계산합니다.</span></div>
-        <div style={{ ...ui.criterionItem, ...ui.criterionMethod }}><small style={ui.criterionLabel}>환산 방식</small><b style={ui.criterionValue}>{conversionMethod === "statistical" ? "통계 기반 Beta" : conversionMethod === "manual" ? "직접 입력" : "기존 2×내신−1"}</b></div>
+        <div style={{ ...ui.criterionItem, ...ui.criterionMethod }}><small style={ui.criterionLabel}>환산 방식</small><b style={ui.criterionValue}>{conversionMethod === "statistical" ? "통계 기반 Beta" : conversionMethod === "manual" ? "직접 입력" : conversionMethod === "native" ? "9등급제 원등급" : "기존 2×내신−1"}</b></div>
         <div style={{ ...ui.criterionItem, ...ui.criterionGroup }}><small style={ui.criterionLabel}>교과 조합</small><b style={ui.criterionValue}>{conversionMethod === "statistical" ? conversionGroup : conversionMethod === "manual" ? "-" : "전교과"}</b></div>
         <div style={{ ...ui.criterionItem, ...ui.criterionGrade }}><small style={ui.criterionLabel}>학생 9등급 환산</small><b style={ui.criterionValueStrong}>{gradeReady ? Number(convertedGrade).toFixed(2) : "입력 필요"}</b></div>
         <div style={{ ...ui.criterionItem, ...ui.criterionCut }}><small style={ui.criterionLabel}>지원 컷 기준</small><b style={ui.criterionValueStrong}>{cutoffBasis}%컷</b></div>
