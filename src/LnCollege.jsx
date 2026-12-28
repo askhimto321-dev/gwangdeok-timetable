@@ -1,6 +1,7 @@
 import React, { useId, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronRight, ChevronLeft, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp, Search, X, PanelLeft, PanelRightOpen, PanelRightClose, List } from "lucide-react";
 import "./collegeOverview.css";
+import "./lnMajorOverview.css";
 import { AdmissionStatusIcon } from "./AdmissionStatusIcon.jsx";
 
 const isLight = () => typeof document !== "undefined" && document.documentElement.dataset.kdTheme === "light-new";
@@ -140,10 +141,10 @@ function MajorCourses({ progress, loading }) {
   ] : [{label:"과목명",count:subjects.length}];
   return <section className="ln-major-courses">
     <div className="ln-major-heading">
-      <h3>핵심·권장과목</h3>
-      <span>{source}</span>
+      <h3>핵심·권장과목 <small className="ln-screen-only">총 {subjects.length}과목</small></h3>
+      <span className="ln-course-source" data-estimated={sameField || !!progress.estimated}>{source}</span>
     </div>
-    <table className="ln-course-table" aria-label="과목 구분별 이수·수강 대조">
+    <table className="ln-course-table" data-checkable={canCheck} aria-label="과목 구분별 이수·수강 대조">
       <thead><tr><th scope="col">구분</th>
         {columns.map(({label,state,count,Icon})=><th key={label} scope="col" data-state={state}>
           <span>{Icon && <Icon size={16} aria-hidden="true"/>}{label} <b>{count}과목</b></span>
@@ -151,7 +152,7 @@ function MajorCourses({ progress, loading }) {
       </tr></thead>
       <tbody>{groups.map(([label,list])=><tr key={label}>
         <th scope="row">{label.replace(/^(동일 대학·계열|여러 대학) 공통 /,"")} <small>{list.length}과목</small></th>
-        {columns.map(({label,state,include})=><td key={label} data-state={state}>
+        {columns.map(({label,state,include})=><td key={label} data-heading={label} data-state={state}>
           <CourseNames names={include ? list.filter(include) : list}/>
         </td>)}
       </tr>)}</tbody>
@@ -162,7 +163,7 @@ function MajorCourses({ progress, loading }) {
   </section>;
 }
 
-function MajorMinimum({ result, grades, round }) {
+function MajorMinimum({ result, grades, round, children }) {
   const { status, count, studentSum, ruleType, ruleText, threshold, reason, selectedSubjects=[] }=result || {};
   const hasGrades=gradeLabels.some(key=>grades?.[key]!=null && grades[key]!=="");
   const reflected=new Set((selectedSubjects || []).flatMap(subject=>/평균/.test(subject.name) ? ["통합사회","통합과학"] : [subject.name]));
@@ -173,26 +174,28 @@ function MajorMinimum({ result, grades, round }) {
   const numericRule=/^\d+(?:\.\d+)?$/.test(String(ruleText??"").trim());
   const note=numericRule ? (hasRule && Number(ruleText)===Number(threshold) ? "" : "원문 기준 "+ruleText)
     : ruleText || reason || "전형별 수능 최저 기준을 확인하세요.";
+  const repeatsRule=hasRule && !each && String(ruleText || "").replace(/\s/g,"")===count+"합"+threshold;
   return <section className="ln-major-test">
     <div className="ln-major-heading"><h3>수능 최저 모의 판정</h3>
       <span>{!!reflected.size && <span className="ln-reflected">● 반영 영역 </span>}{round}</span>
     </div>
+    {children}
     <div className="ln-major-min" role="status">
-      <b data-status={status}><AdmissionStatusIcon status={status}/>{statusText[status] || "확인 필요"}</b>
+      <b data-status={status || "pending"}><AdmissionStatusIcon status={status}/>{statusText[status] || "확인 필요"}</b>
       {hasRule && <span>대학 기준 <strong>{each?`${count}개 각 ${threshold}등급`:`${count}합 ${threshold}`} 이내</strong></span>}
       {showSum && <span>학생 성적 <strong>{count}합 {studentSum}</strong></span>}
     </div>
-    {status!=="no-minimum" && note && <p>{note}</p>}
+    {status!=="no-minimum" && !repeatsRule && note && <p>{note}</p>}
     {hasGrades ? <dl className="ln-mock-tests">{gradeLabels.map(label=>
       <div key={label} data-counted={reflected.has(label)}>
         <dt>{reflected.has(label) && <span aria-label="판정 반영">● </span>}{label}</dt>
         <dd>{grades[label]==null || grades[label]==="" ? "–" : grades[label]+"등급"}</dd>
       </div>
-    )}</dl> : <p>연결된 모의고사 성적이 없습니다.</p>}
+    )}</dl> : <p className="ln-mock-missing">연결된 모의고사 성적이 없습니다.</p>}
   </section>;
 }
 
-export function CollegeMajor({university,department,region,fields=[],tracks=[],grades,round,progress,loading,caption,onBack,onMore,children,inline=false,docked=false}) {
+export function CollegeMajor({university,department,region,fields=[],tracks=[],grades,round,progress,loading,caption,cutoffBasis,onBack,onMore,children,inline=false,docked=false}) {
   const paper=useRef(null);
   const [index,setIndex]=useState(0);
   const current=tracks[index] || tracks[0];
@@ -202,40 +205,63 @@ export function CollegeMajor({university,department,region,fields=[],tracks=[],g
   const trackName=current?.track || (tracks.length>1 ? "전형 "+(index+1) : "전형 정보");
   const data=fields.filter(([,value])=>value!=null && value!=="");
   const cuts=data.filter(([label])=>label.includes("컷"));
-  const facts=data.filter(([label,value])=>!label.includes("컷") && !(value===current?.track && (label==="대표 전형" || (docked && label==="전형 구분"))));
+  // NAVI의 대표 컷과 최저 적용 전형은 다를 수 있다. 최저 전형을 바꿔도 컷의 주체는 유지한다.
+  const representative=cutoffBasis && data.find(([label])=>label==="대표 전형")?.[1];
+  const facts=data.filter(([label,value])=>!label.includes("컷") &&
+    !(label==="대표 전형" && (representative || value===current?.track)) &&
+    !(docked && label==="전형 구분" && value===current?.track));
+  const trackPicker=<>
+    {tracks.length>1 && <select className="ln-screen-only" aria-label="최저 기준 전형 선택" value={tracks[index]?index:0} onChange={event=>setIndex(Number(event.target.value))}>
+      {tracks.map((entry,i)=><option key={i} value={i}>{entry.track || "전형 "+(i+1)}</option>)}
+    </select>}
+    {(current?.track || tracks.length>1) && <strong className={tracks.length>1?"ln-on-paper":"ln-track-name"}>{trackName}</strong>}
+  </>;
   useEffect(()=>{
     const root=paper.current;
     if (!root || inline || docked) return;
     root.focus({preventScroll:true});
-    if(root.getBoundingClientRect().top>window.innerHeight*0.5)root.parentElement.scrollIntoView({block:"start",behavior:"instant"});
+    // 목록의 아래쪽에서 상세로 전환해도 상단 고정 메뉴 뒤에 뒤로가기와 제목이 숨지 않게 한다.
+    const panel=root.parentElement;
+    const frame=requestAnimationFrame(()=>{
+      const top=panel.getBoundingClientRect().top;
+      let inset=(parseFloat(getComputedStyle(panel).scrollMarginTop) || 0)*(panel.currentCSSZoom || 1);
+      for (const bar of document.querySelectorAll(".kdn-top-nav, .kdn-work-bar")) {
+        const style=getComputedStyle(bar);
+        if (style.position!=="sticky" && style.position!=="fixed") continue;
+        const box=bar.getBoundingClientRect();
+        if (box.height && box.top<=inset+8) inset=Math.max(inset,box.bottom+8);
+      }
+      if (top<inset || top>window.innerHeight*0.5 || panel.clientWidth<600) window.scrollBy({top:top-inset,behavior:"instant"});
+    });
+    return ()=>cancelAnimationFrame(frame);
   },[inline,docked]);
-  return <section className={docked?"co-major-wrap no-print":"ln-major-wrap no-print"}>
+  return <section className={docked?"co-major-wrap no-print":"ln-major-wrap no-print"} data-major-view={docked?"docked":inline?"inline":"full"}>
     <div className={inline?"ln-major-top ln-inline-actions":"ln-major-top"}>
       {docked ? <strong><Landmark size={17} aria-hidden="true"/>대학 상세정보</strong>
         : inline ? <strong><Landmark size={18} aria-hidden="true"/>{title}</strong>
         : <button type="button" data-back onClick={onBack}><ArrowLeft size={14} aria-hidden="true"/>{caption} 목록</button>}
       {onMore && <button type="button" onClick={onMore}>전체 전형·근거</button>}
       {inline && children}
-      <SheetButton source={paper} title="모집단위 상세" subtitle={round || "대학·전형 상담 자료"}>{docked?"인쇄·PDF":"이 모집단위 인쇄·PDF"}</SheetButton>
+      <SheetButton source={paper} title="모집단위 상세" subtitle={round || "대학·전형 상담 자료"}><span>{!docked && <span className="ln-print-subject">이 모집단위 </span>}인쇄·PDF</span></SheetButton>
       {docked && <button type="button" onClick={onBack} aria-label="대학 상세 닫기" title="대학 상세 닫기 (Esc)"><X size={17}/></button>}
     </div>
     <article className="ln-major" tabIndex={-1} ref={paper}>
       <div className={inline?"ln-major-title ln-on-paper":"ln-major-title"}>
-        <Landmark size={27}/>
-        <h2><small>{title}</small>{university}　{department||"전체 모집단위"}</h2>
+        <Landmark size={25} aria-hidden="true"/>
+        <h2><small>{title}</small><span>{university}</span> <span>{department||"전체 모집단위"}</span></h2>
         {!inline && !!children && <div className="ln-screen-only">{children}</div>}
       </div>
       <div className="ln-major-body">
         <section className="ln-major-track">
-          <div className="ln-major-heading"><h3>전형 정보</h3>{year && <span>{year}</span>}</div>
-          {tracks.length>1 && <select className="ln-screen-only" aria-label="최저 기준 전형 선택" value={tracks[index]?index:0} onChange={event=>setIndex(Number(event.target.value))}>
-            {tracks.map((entry,i)=><option key={i} value={i}>{entry.track || "전형 "+(i+1)}</option>)}
-          </select>}
-          {(current?.track || tracks.length>1) && <strong className={tracks.length>1?"ln-on-paper":"ln-track-name"}>{trackName}</strong>}
+          <div className="ln-major-heading"><h3>{representative ? "대표 전형" : "전형 정보"}</h3>{year && <span>{year}</span>}</div>
+          {representative ? <strong className="ln-track-name">{representative}</strong> : trackPicker}
           {!!facts.length && <dl className="ln-major-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-          {!!cuts.length && <dl className="ln-major-cuts">{cuts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+          {!!cuts.length && <dl className="ln-major-cuts">{cuts.map(([label,value])=><div key={label} data-basis={!!cutoffBasis && label.includes(cutoffBasis+"%")}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
         </section>
-        <MajorMinimum result={result} grades={grades} round={round}/>
+        <MajorMinimum result={result} grades={grades} round={round}>
+          {representative && (tracks.length>1 || (current?.track && current.track!==representative)) &&
+            <div className="ln-minimum-track"><span>최저 기준 전형</span>{trackPicker}</div>}
+        </MajorMinimum>
         <MajorCourses progress={progress} loading={loading}/>
       </div>
     </article>
