@@ -9,7 +9,7 @@ import * as audit from "../src/naviCutAudit.js";
 import * as metrics from "../src/admissionMetrics.js";
 
 const source = await readFile(new URL("../src/SusiNaviBeta.jsx", import.meta.url), "utf8");
-const { code } = await transform(source + "\nexport { naviFavoriteTarget, cutForRow, linkedSupportResults, minimumEvaluationSummary, minimumSummaryLabel }", { loader:"jsx",format:"cjs" });
+const { code } = await transform(source + "\nexport { naviFavoriteTarget, cutForRow, linkedSupportResults, minimumEvaluationSummary, minimumSummaryLabel, naviListContext }", { loader:"jsx",format:"cjs" });
 const module = { exports:{} };
 const imports = { "./uiMode.js":{isNewUi:()=>false}, "./universityIdentity.js":identity, "./favoriteAdmission.js":admission, "./naviCutAudit.js":audit, "./admissionMetrics.js":metrics };
 runInNewContext(code, { module, require:key=>imports[key] || {} });
@@ -78,4 +78,16 @@ test("NAVI 수능최저 자료 미연결과 요강상 미적용은 서로 다른
   assert.equal(label("no-minimum","no-minimum"), "최저 없음");
   assert.equal(label("manual"), "");
   assert.equal(label("no-minimum","unsatisfied"), "");
+});
+
+test("NAVI 목록은 현재 페이지에 공통인 미연결 상태만 묶어 표시한다", () => {
+  const { naviListContext } = module.exports;
+  const empty = [{ minimumEvaluations:[] }, { minimumEvaluations:[null] }];
+  assert.equal(naviListContext(empty, null).hasMinimum, false);
+  for (const grade of [null, "", 0, 10]) assert.equal(naviListContext(empty,grade).hasGrade, false);
+  for (const grade of [1, 3.74, 9]) assert.equal(naviListContext(empty,grade).hasGrade, true);
+  for (const status of ["no-minimum", "manual", "unavailable", "satisfied", "unsatisfied"]) {
+    const items = [...empty, { minimumEvaluations:[{status}] }];
+    assert.equal(naviListContext(items, null).hasMinimum, true);
+  }
 });

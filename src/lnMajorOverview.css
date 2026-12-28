@@ -1,0 +1,119 @@
+/* 모집단위 상세는 본문 폭을 기준으로 접는다. 인쇄는 SheetButton의 별도 표를 유지한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app :is(.ln-major-wrap,.co-major-wrap)[data-major-view] {
+    --major-text:var(--ar-ink); --major-note:var(--ar-sub); --major-bg:var(--ar-paper); --major-line:var(--ar-line);
+    --major-muted:var(--ar-alt); --major-ok:var(--ar-good); --major-ok-bg:var(--ar-mint);
+    --major-check:var(--ar-wait); --major-check-bg:var(--ar-sand);
+    & .ln-major-body>section {gap:10px}
+    & .ln-major-heading {align-items:center}
+    & .ln-major-heading h3 {font-size:17px!important}
+    & .ln-major-heading h3 small {margin-left:5px;color:var(--major-note);font-weight:600;font-size:14px;white-space:nowrap}
+    & .ln-major-heading>span, & .ln-major-body :is(p,dt) {font-size:14px!important;line-height:1.5!important}
+    & .ln-major-title h2 span:first-of-type {color:var(--major-ok);margin-right:5px}
+    & .ln-major-title h2 small {margin-bottom:2px;font-size:14px!important}
+    & .ln-major-track select {max-width:100%;text-overflow:ellipsis}
+    & .ln-major-track .ln-track-name {display:block;text-align:left;color:var(--ar-rule);font-weight:720;line-height:1.4}
+    & .ln-major-track .ln-major-facts>div {grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:8px 12px}
+    & .ln-major-track .ln-major-cuts {
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));
+      &>div {padding:7px 4px}
+      & dd {font-size:20px;font-weight:760;line-height:1.35}
+      & [data-basis="true"] {background:var(--ar-blue);box-shadow:inset 0 3px var(--ar-rule)}
+      & [data-basis="true"] :is(dt,dd) {color:var(--ar-rule)}
+    }
+    & .ln-minimum-track {
+      display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;line-height:1.45;
+      & > span {color:var(--ar-sub);font-size:14px}
+      & strong {color:var(--ar-ink);overflow-wrap:anywhere}
+      & select {max-width:100%;min-width:0;min-height:36px;background:var(--ar-paper);
+        color:var(--ar-ink);border:1px solid var(--ar-line);border-radius:6px;font:inherit;padding-inline:6px}
+    }
+    & .ln-major-min {gap:6px 18px}
+    & .ln-major-min>b {display:inline-flex;align-items:center;gap:5px}
+    & .ln-major-min>span {flex-wrap:wrap;font-size:14px;gap:2px 6px}
+    & .ln-major-min strong {color:var(--ar-rule);font-size:18px}
+    & .ln-major-test p:not(.ln-mock-missing) {color:var(--major-text)!important}
+    & .ln-major-test p.ln-mock-missing {padding-top:8px;border-top:1px solid var(--major-line);color:var(--major-note)!important}
+    & .ln-major-test .ln-mock-tests dt {text-wrap:balance}
+    & .ln-course-source[data-estimated="true"] {
+      padding:3px 9px;border-radius:5px;color:var(--ar-wait)!important;
+      background:var(--ar-sand);font-weight:650
+    }
+    /* 연결된 성적이 없는 경우 구분과 과목명으로만 제시한다. 미확인으로 분류하지 않는다. */
+    & .ln-course-table {
+      & thead th:first-child {width:138px}
+      & tr>:is(td,th) {padding:10px 12px!important;overflow-wrap:anywhere}
+      & tbody th small {display:block}
+      & td ul {flex-flow:row wrap;justify-content:flex-start;gap:6px}
+      & td ul li {
+        padding:4px 9px!important;background:var(--ar-head);color:var(--ar-heading);
+        border:none;border-radius:5px;font-size:14px;font-weight:620;line-height:1.5;
+        text-align:left;word-break:keep-all
+      }
+      & td[data-state=checked] li {color:var(--ar-good);background:var(--ar-mint)}
+      & td[data-state=unknown] li {color:var(--ar-wait);background:var(--ar-sand)}
+      &[data-checkable=false] thead {display:none}
+      &[data-checkable=false] tbody th {width:138px}
+    }
+    &[data-major-view=full] {
+      scroll-margin-top:calc(var(--kdr-top,68px) + 62px);
+      @media (max-width:800px) {scroll-margin-top:calc(var(--kdr-top,68px) + 12px)}
+      & .ln-major-top {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+      & .ln-major-top button[data-back] {color:var(--major-ok)!important;background:var(--major-ok-bg)!important}
+      & :is(.ln-major-top,.ln-major-title) button {font-size:14px!important;white-space:normal!important;min-width:0}
+      & .ln-major-title {border-radius:10px 10px 0 0;background:var(--ar-alt);padding:11px 16px}
+      & .ln-major-title h2 {font-size:22px!important;line-height:1.35!important}
+      & .ln-major-body {
+        margin-top:0;gap:0;background:var(--major-bg);border:1px solid var(--major-line);
+        border-top:none;border-radius:0 0 10px 10px
+      }
+      & .ln-major-body>section {border:0;padding:15px 18px;gap:9px}
+      & .ln-major-body .ln-major-courses {border-top:1px solid var(--major-line);border-radius:0 0 10px 10px}
+      & .ln-major-body .ln-major-test {border-radius:0;border-left:1px solid var(--major-line)}
+      @container major (min-width:1150px) {
+        & .ln-major-body {grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+        & .ln-major-track:has(.ln-major-cuts) {
+          display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,46%);gap:6px 18px;align-content:start;
+          & .ln-major-heading {grid-column:1/-1;margin-bottom:4px}
+          & .ln-major-cuts {grid-column:2;grid-row:2/4;margin:0;align-self:center}
+          & .ln-major-facts {grid-column:1;display:flex;flex-direction:column}
+          & .ln-major-facts>div {display:flex;flex-wrap:wrap;gap:2px 8px}
+          & .ln-major-facts dd {text-align:left}
+        }
+      }
+      @container major (max-width:800px) {
+        & .ln-major-body>section {padding:12px}
+        & .ln-major-body .ln-major-test {border-left:none;border-top:1px solid var(--major-line)}
+        & .ln-major-title h2 {font-size:19px!important}
+      }
+      @container major (max-width:580px) {
+        & .ln-major-top .ln-sheet-print {margin-left:0}
+        & .ln-major-top .ln-print-subject {display:none}
+        & .ln-major-top button[type=button] {min-height:42px!important;padding-inline:6px!important;gap:4px}
+        & .ln-major-title {padding:12px}
+        & .ln-major-title h2 span {display:block}
+        & .ln-major-top button,& .ln-major-title button {padding-inline:8px!important;min-height:42px}
+      }
+    }
+    @container major (max-width:610px) {
+      & .ln-course-table {
+        display:block;box-sizing:border-box;
+        & tbody,& tbody tr {display:block}
+        & tr>:is(th,td) {display:block;padding:8px!important;width:auto!important;text-align:left!important}
+        & tbody th {border-top:1px solid var(--major-line)!important}
+        & tbody th small {display:inline;margin-left:4px}
+        & tbody td {border-top:none!important}
+        & tbody td[data-state]::before {content:attr(data-heading);display:block;font-weight:700;margin-bottom:6px}
+        & tbody td[data-state=checked]::before {color:var(--ar-good)}
+        & tbody td[data-state=unknown]::before {color:var(--ar-wait)}
+        & tbody td:has(.ln-none)::before {display:inline;margin-right:6px}
+        & thead {display:block}
+        & thead tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+        & thead th:first-child {display:none}
+        & thead th>span {display:flex}
+        & thead th b {width:auto}
+        & thead th svg {margin:0}
+      }
+    }
+  }
+}
