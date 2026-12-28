@@ -3792,7 +3792,7 @@ function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, 
         <button type="button" key={t.key} aria-label={semesterCalendarLabel(t.key,entryYear)} aria-pressed={selected===t.key} onClick={()=>onSelect(t.key)}>{SEMESTER_LABELS[t.key]}</button>)}</div></div>
       <div className="v7-between"><span>{semesterCalendarLabel(selected,entryYear)}</span><b>{subjects.length}과목 · {subjects.reduce((sum,s)=>sum+(asNumber(s.credit)||0),0)}학점</b></div>
       <div className="v7-scroll"><table className="v7-grid"><thead><tr>{heads.map(h=><th key={h} data-result={h==="석차등급"||undefined}>{h}</th>)}</tr></thead>
-        <tbody>{subjects.map((s,i)=><tr key={i}><td><b>{s.subject}</b></td><td>{s.credit ?? "–"}</td><td>{formatRawScore(s)}</td>{hasAverage && <td>{Number.isFinite(s.subjectAverage)?s.subjectAverage.toFixed(1):"–"}</td>}<td>{s.achievement ?? "–"}</td><td>{s.rank || "–"}</td><td>{s.classSize || "–"}</td><td><GradeMark value={getSubjectGrade(s)} scale={scale}/></td></tr>)}</tbody></table></div>
+        <tbody>{subjects.map((s,i)=><tr key={i}><td><b>{s.subject}</b></td><td>{s.credit ?? "–"}</td><td>{formatRawScore(s)}</td>{hasAverage && <td>{Number.isFinite(s.subjectAverage)?s.subjectAverage.toFixed(1):"–"}</td>}<td>{s.achievement ?? "–"}</td><td>{s.rank || "–"}</td><td>{s.classSize || "–"}</td><td><GradeScale value={getSubjectGrade(s)} scale={scale}/></td></tr>)}</tbody></table></div>
       <div className="v7-between"><span><GraduationCap size={16}/> {Number(entryYear)+3}학년도 대입</span><div className="v7-actions">
         <button type="button" onClick={onExam}><BarChart3 size={15}/> 모의고사 분석</button>
         <button type="button" onClick={onDetail}>상세 성적</button>
@@ -3805,6 +3805,14 @@ function ReportSnapshot({ name, sid, grade, classNumber, scale, overall, terms, 
 function GradeMark({ value, scale }) {
   const grade = asNumber(value);
   return <b className="rp-grade" data-level={heatLevel(grade, Number(scale))}>{grade ?? "–"}</b>;
+}
+
+// 교과 성적 표의 석차등급 눈금. 칸 너비는 모두 같고, 받은 등급 칸만 그 등급 색으로 채운다.
+function GradeScale({ value, scale }) {
+  const grade = asNumber(value), last = Number(scale) === 9 ? 9 : 5;
+  if (grade == null) return <span className="rp-scale-none">–</span>;
+  return <span className="rp-scale" role="img" aria-label={`${grade}등급`} data-level={heatLevel(grade, last)}>
+    {Array.from({ length: last }, (_, i) => <i key={i} data-on={i + 1 === Math.round(grade) || undefined}>{i + 1 === Math.round(grade) ? grade : null}</i>)}</span>;
 }
 
 function GradeChange({ from, to }) {
