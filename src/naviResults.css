@@ -362,6 +362,12 @@
             & .nv-track-line {
               display:flex;align-items:center;justify-content:center;gap:2px 7px;flex-wrap:wrap;
               & > div {min-width:0;line-height:1.3;text-align:left}
+              /* 전형 종류와 이름을 옆 칸의 교과·종합처럼 선으로 나누고, 저마다 가운데에 둔다. */
+              &.has-title {
+                display:grid;grid-template-columns:82px minmax(0,1fr);gap:0;
+                & > .nv-type-badge {justify-self:center}
+                & > div {margin-block:-1px;padding:0 8px 0 10px;border-left:1px solid var(--ar-line);text-align:center}
+              }
               & b {font-weight:670;display:block}
               & :is(small,em) {display:block;font-style:normal;font-weight:580!important;color:var(--ar-sub)!important;margin-top:1px!important;font-size:var(--ar-tag)!important}
             }
@@ -440,7 +446,11 @@
             & .nv-compact-type {display:inline-flex;grid-area:1/2/3/3;text-decoration:none!important}
             & .nv-compact-type .nv-type-badge {color:var(--nv-fg)!important;font-size:var(--ar-tag)!important;text-decoration:none!important}
           }
-          & > tbody > tr.kdn-nrt-row > td.ln-track .nv-track-line.has-title .nv-type-badge {display:none!important}
+          & > tbody > tr.kdn-nrt-row > td.ln-track .nv-track-line.has-title {
+            grid-template-columns:minmax(0,1fr);
+            & > .nv-type-badge {display:none!important}
+            & > div {padding:0;border:0}
+          }
           & > tbody > tr.kdn-nrt-row > td.ln-track .nv-track-line > div {text-align:center}
           & tbody tr.kdn-nrt-row > td:not(.ln-cut-original) {padding-block:4px!important}
           & .nv-counts {display:flex;flex-wrap:wrap;gap:2px 6px;justify-content:center;font-size:13px}
