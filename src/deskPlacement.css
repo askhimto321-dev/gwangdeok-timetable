@@ -229,3 +229,42 @@
     &>tbody>tr:last-child>td {border-bottom:0!important}
   }
 }
+/* 업무 탭은 하는 일이 같은 것끼리 한 상자로 묶고, 숫자는 이름 옆 배지로 붙인다. 고른 탭의 초록 밑줄은 tabKinds.css를 따른다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .kpl {
+    & .kpl-head .t {align-items:center}
+    & .kpl-head .kpl-grade-tabs {margin:0!important}
+    @container placement (min-width:921px) {
+      & .kpl-nav .kpl-work-tabs:not(#_) {
+        display:flex;gap:0;background:none;border:0;border-radius:0;
+        &>button[role=tab] {
+          flex:1 1 auto;min-height:46px;padding:4px 9px;
+          background:var(--desk-paper)!important;border:1px solid var(--desk-line)!important;border-left-color:var(--pl-rule)!important;
+          border-right-width:0!important;
+          &:is(:first-child,[data-lead]) {
+            border-left-color:var(--desk-line)!important;border-start-start-radius:9px!important;border-end-start-radius:9px!important;
+          }
+          &[data-lead] {margin-left:10px}
+          &:is(:last-child,:has(+[data-lead])) {
+            border-right-width:1px!important;border-start-end-radius:9px!important;border-end-end-radius:9px!important;
+          }
+          &[data-wait]:not([aria-selected=true]) b {color:var(--desk-muted);font-weight:600}
+          & span {padding:1px 7px;border-radius:6px;background:var(--desk-soft);white-space:nowrap}
+          & span[data-tone=change] {background:color-mix(in srgb,var(--pl-changed) 10%,var(--desk-paper))}
+          & span[data-tone=warn] {background:var(--pl-warn-bg)}
+          & span[data-tone=ok] {background:color-mix(in srgb,var(--pl-accent) 11%,var(--desk-paper))}
+        }
+      }
+    }
+    @container placement (min-width:1121px) {
+      & .kpl-nav .kpl-work-tabs:not(#_,[data-dense])>button[role=tab] {flex-direction:row;gap:8px}
+      & .kpl-nav .kpl-work-tabs b {white-space:nowrap}
+    }
+    /* 올리기 전에는 어떤 파일을 올리는지만 단추 옆에 짧게 둔다. */
+    &:has(.kpl-before-import) .kpl-head {
+      flex-wrap:nowrap;
+      & .acts {order:3;margin-left:0}
+      & .kpl-file {order:2;flex:0 1 auto;padding:0;border:0;background:none;color:var(--desk-muted);font-size:14px;text-align:right}
+    }
+  }
+}

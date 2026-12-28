@@ -45,25 +45,27 @@ function movePlacementTab(event) {
   tabs[index].click();
 }
 
-function PlacementWorkTabs({ current, onSelect, pairs, enrolled, placement, classes, changed, timetable, same, unknown }) {
+function PlacementWorkTabs({ current, onSelect, pairs, enrolled, placement, changed, timetable, same, unknown }) {
   const latest = placement?.versions?.[0];
   const missed = latest && [...(latest.moveReq || []), ...(latest.subjReq || [])].filter(x => !x.ok).length;
   const edited = placement && Object.values(placement.students).filter(x => x.sj0 && subjectDiff(x).length).length;
+  // 분리희망 → 새 반 → 점검 → 학적 순으로 묶는다. lead는 묶음의 첫 탭이고, 볼 숫자가 있을 때만 옆에 적는다.
   const items = [
-    ["sep", ClipboardList, "분리희망 입력", `${pairs}쌍`],
-    ["roster", Users, "반별 명단", placement && `${classes}개 반`],
-    placement && ["stats", BarChart3, "반별 현황", "그래프"],
-    ["moves", ArrowLeftRight, "이동 결과", placement && `${changed}명 이동`, changed && "change"],
-    placement && ["sj", BookOpen, "선택과목", edited ? `${edited}명 변경` : "보기·변경", edited && "change"],
+    ["sep", ClipboardList, "분리희망 입력", pairs ? `${pairs}쌍` : ""],
+    ["check", ShieldCheck, "분리희망 확인", placement && (same ? `미반영 ${same}쌍` : unknown ? `확인 필요 ${unknown}쌍` : pairs ? "모두 반영" : ""), (same || unknown) ? "warn" : pairs && "ok"],
+    ["roster", Users, "반별 명단", "", "", true],
+    placement && ["stats", BarChart3, "반별 현황"],
+    ["moves", ArrowLeftRight, "이동 결과", placement && changed ? `${changed}명` : "", changed && "change"],
+    placement && ["sj", BookOpen, "선택과목", edited ? `변경 ${edited}명` : "", edited && "change", true],
     placement?.rooms && ["tt", CalendarCheck, "시간표 검증", timetable ? `${timetable}개 반 점검` : "모두 가능", timetable ? "warn" : "ok"],
     latest && ["ver", GitCompare, "파일 비교", missed ? `미반영 ${missed}건` : "모두 반영", missed ? "warn" : "ok"],
-    ["check", ShieldCheck, "분리희망 확인", placement && (same ? `미반영 ${same}쌍` : unknown ? `${unknown}쌍 확인 필요` : pairs ? "모두 반영" : "등록 없음"), (same || unknown) ? "warn" : pairs && "ok"],
-    ["enroll", UserX, "학적 변동", enrolled ? `${enrolled}명 제외` : "없음", enrolled && "change"],
+    ["enroll", UserX, "학적 변동", enrolled ? `제외 ${enrolled}명` : "", enrolled && "change", true],
   ].filter(Boolean);
   const entry = items.some(([key]) => key === current) ? current : items[0][0];
   return <div className={`kpl-nav${placement ? "" : " kpl-before-import"}`}>
-    <div className="kpl-work-tabs" role="tablist" aria-label="반편성 업무" onKeyDown={movePlacementTab}>
-      {items.map(([key, Icon, label, detail, state]) => <button key={key} type="button" role="tab" data-kdn-bare
+    <div className="kpl-work-tabs" data-dense={items.filter(item => item[3]).length > 3 || undefined} role="tablist" aria-label="반편성 업무" onKeyDown={movePlacementTab}>
+      {items.map(([key, Icon, label, detail, state, lead]) => <button key={key} type="button" role="tab" data-kdn-bare
+        data-lead={lead || undefined} data-wait={(!placement && ["check", "roster", "moves"].includes(key)) || undefined}
         aria-selected={current === key} tabIndex={entry === key ? 0 : -1} onClick={() => onSelect(key)}>
         <b><Icon aria-hidden="true" size={16} />{label}</b>
         {detail && <span data-tone={state || undefined}>
@@ -598,7 +600,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
       <div className="ft"><button type="button" className="kpl-btn" onClick={() => { setAlertSeen(v => ({ ...v, [groupAlert.sig]: true })); setGroupAlert(null); }}>이 반은 그만 알리기</button><button type="button" className="kpl-btn pri" onClick={() => setGroupAlert(null)}>확인</button></div>
     </div></div>}
     <PlacementWorkTabs current={curView} pairs={pairs.length} enrolled={enrollN} placement={placement}
-      classes={classes.length} changed={changedIds.length} timetable={ttBadN} same={count("same")} unknown={count("unknown")}
+      changed={changedIds.length} timetable={ttBadN} same={count("same")} unknown={count("unknown")}
       onSelect={key => { setView(key); if (key === "roster" && !allView) openClassAlert(curTab); }} />
 
     {curView === "sep" && separation}
@@ -866,7 +868,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
           <td><b>{nameOf(p.a)}</b> <small>{oldLabel(p.a)} → {p.ca ? `${p.ca}반` : "?"}</small></td>
           <td><b>{nameOf(p.b)}</b> <small>{oldLabel(p.b)} → {p.cb ? `${p.cb}반` : "?"}</small></td>
           <td><span className={`st ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span></td></tr>)}</tbody></table></ReviewScroll>}
-      {!checked.length && <p className="kpl-nil">입력된 분리희망이 없어요. 분리희망학생 탭에서 입력해요.</p>}
+      {!checked.length && <p className="kpl-nil">입력된 분리희망이 없어요. ‘분리희망 입력’ 탭에서 입력해요.</p>}
     </>}
 
     {curView === "moves" && <>
