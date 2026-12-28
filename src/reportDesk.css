@@ -130,6 +130,7 @@
       & td:first-child>div>span:last-child {font-size:13px!important;font-weight:640!important}
       & .rp-grade {font-size:16px}
     }
+    & .ln-mock-sum {grid-template-columns:repeat(3,minmax(0,1fr))!important; &>div {min-width:0; padding-inline:5px!important}}
     & .ln-mock-sum>div {border-color:var(--rp-line)!important;background:var(--rp-hover)!important;border-radius:8px!important;
       &>div {color:var(--rp-ink)!important;font-size:14px!important}
       &>div:nth-child(2) {color:var(--rp-key)!important;font-size:28px!important}
@@ -297,14 +298,26 @@
     /* 앞뒤 이동 */
     & .kdn-step-next button {display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;font-size:15px}
 
+    & .kdrp:has(>.rp-views) {container:report-menu / inline-size}
+    @container report-menu (max-width:735px) {
+      & .rp-views {
+        /* 휴대폰에서도 가로로 밀지 않고 다섯 분석 메뉴를 찾을 수 있게 한다. */
+        display:grid; grid-template-columns:repeat(12,minmax(0,1fr));
+        &>button {grid-column:span 6; min-width:0; padding:6px 2px; min-height:44px; font-size:14px; line-height:1.35}
+        &>button:nth-child(-n+3) {grid-column:span 4; border-bottom:1px solid var(--rp-line)}
+        &>button:nth-child(3), &>button:last-child {border-right:0}
+        &>button[aria-pressed=true] {margin-bottom:0}
+        @container report-menu (max-width:443px) {
+          &>button:nth-child(1) {grid-column:span 3}
+          &>button:nth-child(3) {grid-column:span 5}
+          &>button svg {display:none}
+        }
+      }
+    }
     @media (max-width:760px) {
       & .rp-pages {
         &>button {flex-direction:column;gap:3px;min-height:56px;padding:6px 2px}
         & b {font-size:14px!important;line-height:1.25;text-align:center}
-      }
-      & .rp-views {
-        overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;
-        &>button {flex:none;padding-inline:13px;min-height:44px}
       }
       & .rp-seg {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
       & .kdrp .kdrp-comparison .kdrp-table th:first-child {width:112px}

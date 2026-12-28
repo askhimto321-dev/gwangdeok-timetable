@@ -263,3 +263,53 @@
     }
   }
 }
+
+/* 데스크톱 전용 서식이 빠지는 폭에서도 반별 비교의 제목과 수치를 같은 열에 둔다. */
+@media screen and (max-width:1000px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .teacher-grade-analyzer {
+    & .tg-table-scroll td.student-name-cell button.tg-student-link {
+      background:transparent!important;border:0!important;box-shadow:none!important;color:var(--gd-teal)!important;
+      text-decoration:underline;text-underline-offset:3px;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+      &:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+    }
+    & .kdn-gr-cls-head .tg-class-order {
+      display:flex;align-items:center;gap:6px;margin-inline-start:auto;font-size:14px;
+      & select {min-height:36px;padding:4px 7px;color:var(--kdn-ink);background:var(--kdn-surface);border:1px solid var(--kdn-line);border-radius:7px;font:inherit}
+    }
+    & .tg-class-tracker {
+      gap:12px 22px;padding:12px;
+      & header {justify-content:flex-start;gap:8px;border:0;padding:0;min-height:32px}
+      & header strong {display:flex;align-items:center;gap:6px}
+      & header em {font-style:normal;font-weight:650;color:var(--gd-teal)}
+      & header button {margin-inline-start:auto;display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--gd-edge)}
+      & .tg-class-stats {
+        display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:10px 0 0;text-align:center;
+        & > div+div {border-inline-start:1px solid var(--gd-edge)}
+        & dt {line-height:1.5;white-space:nowrap}
+        & dd {margin:0;font-size:16px;line-height:1.5;font-weight:700;color:var(--gd-text)}
+        & [data-main] dd {color:var(--gd-teal)}
+      }
+      & .tg-class-grades {
+        display:grid;grid-template-columns:minmax(0,1fr);gap:6px;
+        & header span {font-weight:650;color:var(--gd-meta)}
+        & [role=img] {display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:6px 3px}
+        & [role=img] > span {display:grid;text-align:center;gap:3px}
+        & [role=img] b {margin:0;justify-self:stretch;background:var(--fill);color:var(--on);border-radius:5px;font-size:14px;padding:3px 0}
+        & [role=img] small {font-size:13px;font-weight:600;color:var(--gd-meta)}
+      }
+    }
+    & .kdn-gr-cls-chart :is(.kdn-gr-cls-colhead,.kdn-gr-cls-row) > .lbl {
+      display:grid;grid-template-columns:30px minmax(37px,1fr) 40px;gap:0;place-items:center;text-align:center;
+    }
+    & .kdn-gr-cls-chart .kdn-gr-cls-colhead > span {text-align:center}
+    @container classes (min-width:691px) {
+      & .kdn-gr-cls-chart :is(.kdn-gr-cls-colhead,.kdn-gr-cls-row) {grid-template-columns:114px minmax(86px,1fr) 64px minmax(270px,48%)}
+    }
+    @media (max-width:540px) {
+      & .kdn-rs-head .kdn-rs-looks[role=group] {
+        display:grid!important;grid-template-columns:1fr 1.35fr 1.35fr .9fr .9fr 1fr;
+        & > button[aria-pressed] {justify-content:center!important;min-height:36px!important;padding-inline:0!important;min-width:0}
+      }
+    }
+  }
+}

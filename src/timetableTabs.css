@@ -150,3 +150,19 @@
     & b {overflow-wrap:anywhere;word-break:normal}
   }
 }
+
+/* 좁은 다크 화면에서도 4개 조회 탭과 현재 교시·시작·종료 시간을 온전히 표시한다. */
+@media screen {
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec="timetable"] {
+    @media (max-width:760px) {
+      & .ln-tt-body {width:100%!important;max-width:100%!important;margin-inline:0!important;padding:12px 10px 36px!important}
+      & .kdr-tt-bar .kdr-legacy-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+      & .student-timetable-card {padding:10px!important}
+      & .kdn-ttb-layout .kdn-ttb-side {grid-template-columns:minmax(0,1fr)}
+    }
+    @media (max-width:1000px) {
+      & .kdn-ttb-side .kdn-ttl-x .stats>div {padding-inline:2px}
+      & .kdn-ttb-side .kdn-ttl-x .stats b {font-size:16px;font-variant-numeric:tabular-nums}
+    }
+  }
+}

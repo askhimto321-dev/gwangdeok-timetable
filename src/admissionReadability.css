@@ -224,3 +224,62 @@
     }
   }
 }
+
+/* 대입 결과 대시보드의 대학 요약표만 4~5열로 맞춘다. */
+@media screen {
+  .kdn-app .admission-case-ui .kdn-ch-card:has(.kdn-ch-head) {
+    container-type:inline-size;
+    & .kdn-ch-head {flex-wrap:wrap;gap:6px}
+    & .kdn-ch-head h4 {flex:1 1 16em;word-break:keep-all;overflow-wrap:anywhere}
+    & .kdn-ch-head button {white-space:nowrap;min-height:36px}
+    & table.kdn-case-table.kdn-gst {
+      width:100%;min-width:0!important;
+      & th, & td {font-variant-numeric:tabular-nums;vertical-align:middle}
+      & tr>:first-child {white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;text-align:left}
+      & tr>:last-child {text-align:right}
+      @container (max-width:590px) {
+        table-layout:fixed;
+        & tr>:is(th,td) {padding:8px 2px!important;text-align:center!important;font-size:13px!important}
+        & th {white-space:normal!important;word-break:keep-all;line-height:1.35}
+        & tr>:first-child {width:26%}
+        & tr>:nth-last-child(3) {width:21%}
+        & .kdn-ch-band {padding:2px 3px!important;font-size:12px!important}
+        & .kdn-ch-rate {display:block;width:85%;height:5px;margin:0 auto 3px}
+      }
+    }
+  }
+}
+
+/* 대학 탐색 내신 반영표는 열을 압축하지 않고 표 안에서만 이동한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-grades-content .ln-admission-main:has(>.admission-rule-scroll) {
+    min-width:0!important;max-width:100%;box-sizing:border-box;
+    & > .no-print:has([aria-label="계열 선택"]) {
+      & input {width:100%!important;min-width:0!important;flex:1}
+      & .kd-chip-row {min-width:0!important;max-width:100%;flex-wrap:wrap!important}
+      & [aria-label="계열 선택"] {min-width:0!important;flex-wrap:wrap!important}
+      & span {font-size:13px!important}
+      @media (max-width:760px) {
+        & > div {display:flex!important;flex-wrap:wrap!important;max-width:100%}
+        & > div > div {max-width:100%;min-width:0!important;flex-wrap:wrap!important}
+        & > div > div:has(>input) {width:100%!important}
+        & .kd-chip-row button {min-height:36px!important;font-size:13px!important}
+        @media (max-width:400px) {
+          & [aria-label="계열 선택"] .kd-chip-row button {flex:1 1 calc(33% - 4px);justify-content:center}
+        }
+      }
+    }
+    & > .admission-rule-scroll {
+      min-width:0!important;max-width:100%;overflow-x:auto!important;
+      & > table[data-view] {
+        min-width:1060px!important;
+        &[data-view="full"] {min-width:1220px!important}
+        @media (max-width:760px) {
+          & :is(th,td,td span,td button) {font-size:13px!important}
+        }
+        & tr > :is(th,td):is(:nth-child(3),:nth-child(4)) {padding-inline:2px!important}
+        & td:nth-child(3)>span {padding-inline:3px!important;gap:2px!important}
+      }
+    }
+  }
+}

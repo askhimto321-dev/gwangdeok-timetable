@@ -704,3 +704,25 @@
     }
   }
 }
+
+/* 휴대폰에서 단계별로 탭이 재배치되거나 마지막 글자만 줄바꿈되지 않도록 한다. */
+@media screen and (max-width:480px) {
+  html:root[data-kd-ui="dark"] body .kdn-app .nv-main .susi-beta-hero .kd-support-plan-entry-actions > div {
+    display:flex!important;flex-wrap:wrap;min-width:0!important;gap:4px!important;
+    & > * {padding-inline:6px!important}
+  }
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-grades-root .ln-grades-content .nv-main:has(.susi-beta-view-tabs) .susi-beta-view-toolbar {
+    min-width:0!important;max-width:100%;box-sizing:border-box;grid-template-columns:minmax(0,1fr)!important;
+    & > .susi-beta-view-actions {grid-column:1!important;justify-self:end}
+    & > .susi-beta-view-tabs.ac-steps[role=tablist]:first-child {
+      display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.45fr)!important;
+      gap:3px!important;min-width:0!important;width:100%;max-width:100%;
+      & button[role=tab] {
+        display:flex!important;justify-content:center!important;align-items:center!important;
+        min-width:0!important;min-height:44px!important;padding:4px 0!important;
+        & > span, & > small {display:none!important}
+        & > b {font-size:13px!important;line-height:1.4;text-align:center;white-space:normal!important;word-break:keep-all!important;text-wrap:balance}
+      }
+    }
+  }
+}

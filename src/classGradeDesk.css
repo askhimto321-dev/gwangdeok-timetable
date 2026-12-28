@@ -156,8 +156,25 @@
     }
     @media (max-width:760px) {
       & .cg-summary-toggle {margin-left:0}
+      & .cg-hero-tools {
+        width:100%; gap:6px!important;
+        & > .cg-seg {flex:1 1 calc(100% - 100px); flex-wrap:nowrap}
+        & > .cg-seg:not(:has(+select)) {flex-basis:100%}
+        & > .cg-seg > button {flex:auto; min-height:36px!important; padding-inline:4px!important; white-space:nowrap}
+        & > select {flex:0 1 auto; min-height:38px!important}
+        & > button {flex:1 1 auto; justify-content:center; min-height:38px!important; padding-inline:6px!important; white-space:nowrap}
+      }
       & .cg-criteria {width:100%}
-      & .cg-criteria select.cg-subject-pick {max-width:100%}
+      & .cg-criteria select.cg-subject-pick {max-width:100%!important; width:100%!important; min-height:38px!important}
+      @media (max-width:510px) {
+        & .cg-hero-tools > button svg {display:none}
+        & .cg-hero-tools > button {flex:1 1 auto; padding-inline:3px!important}
+        & .cg-hero-tools > select {padding-inline:4px!important}
+      }
+      @media (max-width:380px) {
+        & .cg-hero-tools > button {flex-basis:28%}
+        & .cg-hero-tools:not(:has(>button:nth-of-type(5))) > button {flex-basis:38%}
+      }
       & .v7-matrix {padding:8px}
       & .v7-matrix table.v7-grid th:nth-child(2) {width:100px}
     }
@@ -288,7 +305,11 @@
       & .cg-rank-mode button, & .cg-tools-row .cg-metric button {flex:1 0 auto;padding-inline:5px!important}
     }
     @media(max-width:440px) {
-      & .cg-tools-row .cg-seg.cg-metric {display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))}
+      & .cg-tools-row .cg-seg.cg-metric {display:grid!important; grid-template-columns:1fr 1.35fr 1.1fr 1.1fr}
+      & .cg-tools-row .cg-seg.cg-metric button {padding-inline:1px!important; min-height:36px}
+      @media(max-width:360px) {
+        & .cg-tools-row .cg-seg.cg-metric {grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
     }
   }
 }

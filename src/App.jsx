@@ -3329,10 +3329,10 @@ function StaffStudentWorkspaceBar({
   };
   if (newUi) {
     const selected = selectedSid ? studentBySid.get(String(selectedSid)) : null;
-    // 넓은 화면: 학생 화면 탭은 왼쪽 메뉴로(위쪽 줄에는 학년·검색·고른 학생만). 폰에서는 위쪽 탭 그대로.
+    // 넓은 화면: 학생 화면 탭은 왼쪽 메뉴로(위쪽 줄에는 학년·검색·고른 학생만). 폰에서는 같은 권한 목록으로 상단 선택 메뉴를 만든다.
     const viewIcon = { grades: <FileText size={18} />, timetable: <ClockIcon size={18} />, admission: <Compass size={18} />, consultation: <Star size={18} />, susiNaviBeta: <Sparkles size={18} />, admissionCases: <Trophy size={18} /> };
     const toolIcon = { gradeCompare: <Users size={18} />, mockAnalysis: <BarChart3 size={18} />, classGrades: <Layers size={18} />, class: <KeyRound size={18} /> };
-    const gradesRail = hideViewTabs ? null : <WorkRail compact={getUiMode() === "light-new"} label="성적·진학 메뉴" groups={[
+    const gradesRail = hideViewTabs ? null : <WorkRail compact label="성적·진학 메뉴" groups={[
       ...STUDENT_WORKSPACE_GROUPS.map(group => ({ label: group.label, items: group.views.map(key => ({ key, label: labelFor(key), icon: viewIcon[key], active: !activeTool && activeView === key, external: key === "timetable" ? "시간표 메뉴" : undefined, onClick: () => onViewChange(key), onHover: key === "susiNaviBeta" ? preloadSusiNaviSafely : key === "admissionCases" ? () => prefetchWork("admissionCases") : undefined })) })),
       { label: "교사용 분석", items: teacherTools.map(tool => ({ key: tool.key, label: tool.label, icon: toolIcon[tool.key] || <BarChart3 size={18} />, active: activeTool === tool.key, onClick: () => onTool?.(tool.key) })) },
     ]} />;

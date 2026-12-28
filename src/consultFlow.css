@@ -193,3 +193,13 @@
     }
   }
 }
+
+@media screen {
+  html:root[data-kd-ui="dark"] body .kdn-app .kd-consultation-ui[data-ln-layout="workbench"] .ln-consult-nav .ac-desk-tools {
+    &,& > div {display:contents!important}
+    & > button {display:none!important}
+  }
+  .kdn-app .kd-consultation-ui label:has(>input[type=file][multiple]) + span {
+    font-size:13px!important;line-height:1.5;overflow-wrap:anywhere;
+  }
+}
