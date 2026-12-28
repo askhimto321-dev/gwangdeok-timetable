@@ -136,3 +136,88 @@
     }
   }
 }
+
+/* 학번을 입력하기 전에도 현재 학기의 성적 리포트와 반 인쇄를 같은 명단에서 연다. */
+@media screen {
+  html:root body .report-class-nav {
+    & .rc-actions {margin-left:auto}
+    @container report-nav (max-width:420px) {
+      & .rc-actions {gap:4px}
+      & .rc-actions button {padding-inline:6px}
+    }
+  }
+  html:root body .kdn-app .kdn-gs .gs-reports {
+    container:gs-room / inline-size;
+    min-width:0;
+    & .gs-report-bar {
+      display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;width:100%;min-width:0;
+      font-size:14px;font-weight:650;color:var(--kdn-ink);
+      --gs-key:#006858;--gs-fill:#fff;
+      &:is([data-kd-ui=dark] *) {--gs-key:#8ce5ce;--gs-fill:#123932}
+    }
+    & .gs-report-bar :is(b,.gs-room,.gs-actions,button) {
+      display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;
+    }
+    & .gs-report-bar b svg {color:var(--gs-key)}
+    & .gs-report-bar .meta {white-space:nowrap;color:var(--kdn-muted);font-variant-numeric:tabular-nums}
+    & .gs-report-bar :is(select,button) {
+      min-width:0;min-height:36px;margin:0;padding:6px 10px;
+      font:inherit;line-height:1.35;border-radius:7px;border:1px solid var(--kdn-line);
+      cursor:pointer;color:var(--kdn-ink);background-color:var(--kdn-surface);justify-content:center;
+    }
+    & .gs-actions {margin-left:auto}
+    & .gs-report-bar :is(select,button):hover {border-color:var(--gs-key)}
+    & .gs-report-bar :is(select,button):focus-visible {outline:2px solid var(--gs-key);outline-offset:2px}
+    & .gs-report-bar button.gs-open {color:var(--gs-fill);background:var(--gs-key);border-color:var(--gs-key);font-weight:750}
+    & .gs-report-bar button.gs-open:hover {background:color-mix(in srgb,var(--gs-key) 92%,#000)}
+    @container gs-room (max-width:675px) {
+      & .gs-report-bar {gap:8px 12px}
+      & .gs-room {margin-left:auto}
+      & .gs-report-bar :is(select,button) {min-height:40px}
+      & .gs-actions {width:100%;margin:0}
+      & .gs-actions button {flex:1 0 auto}
+      & .gs-actions .gs-open {flex-grow:2}
+    }
+    @container gs-room (max-width:395px) {
+      & .gs-report-bar > b {width:100%}
+      & .gs-room {width:100%;margin:0}
+      & .gs-room select {flex:1}
+      & .gs-report-bar :is(button,select) {padding-inline:6px;font-size:13px;gap:4px}
+      & .gs-actions {flex-wrap:wrap}
+    }
+  }
+  @media (max-width:919px) {
+    html:root body .kdn-app .kdn-gs .gs-reports {grid-row:1}
+  }
+}
+@media screen and (min-width:920px) and (max-width:980px) {
+  html:root[data-kd-ui=dark] body .kdn-app .kdn-gs .gs-reports {grid-row:1}
+}
+@media screen {
+  html:root[data-kd-ui=dark] body .kdn-app .gs-reports {
+    & .stack {flex-wrap:wrap;gap:5px;margin:0;flex-basis:100%}
+    & .stack button {
+      margin:0;width:auto;height:auto;max-width:100%;padding:6px 8px;font-size:0;border-radius:7px;
+      background:#203a36;color:#baf1df;box-shadow:inset 0 0 0 1px #41615d;transform:none;
+    }
+    & .stack button::after {content:attr(title);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+    & .kdn-gs-roster {
+      grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:1px;
+      border:1px solid var(--kdn-line);border-radius:9px;overflow:hidden;background:var(--kdn-line);
+    }
+    & .kdn-gs-roster button {
+      grid-template-columns:36px minmax(0,1fr);align-items:center;justify-items:start;gap:8px;min-height:46px;
+      background:var(--kdn-surface);border-radius:0;text-align:left;padding:6px 9px;
+    }
+    & .kdn-gs-roster i {display:none}
+    & .kdn-gs-roster b {grid-area:1/2;white-space:normal;overflow-wrap:anywhere}
+    & .kdn-gs-roster small {grid-area:1/1;background:var(--kdn-surface-2);padding:4px;border-radius:5px;text-align:center;justify-self:stretch}
+    & .kdn-gs-roster .is-seen small, & :is(.kdn-gs-roster,.stack) button:hover {background:#22403b;color:#a4f3dc}
+    & :is(.kdn-gs-roster,.stack) button:focus-visible {outline:2px solid #8ce5ce;outline-offset:-2px}
+    @container gs-room (max-width:380px) {
+      & .kdn-gs-roster {grid-template-columns:repeat(2,minmax(0,1fr))}
+      & .kdn-gs-roster button {padding-inline:5px;gap:4px}
+      & .kdn-gs-roster small {padding-inline:0}
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { WorkSummary } from "./workSummary.js";
+import { reportStudentAddress, permittedReportRosters } from "./studentReportRoster.js";
 import ToolMark from "./ToolMark.jsx";
 import { NoticeCenter, NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import { volunteerMenus } from "./commandPalette.js";
@@ -1831,19 +1832,26 @@ export default function App() {
 
   // 검색·최근 학생·정확한 학번으로 바로 여는 경로에 같은 담당 학년을 적용한다.
   const headScope = !loggedInAdmin && staffRoleOf(loggedInTeacher) === "gradeHead" ? gradeHeadGrade(loggedInTeacher) : null;
-  const workspaceRosters = useMemo(() => {
-    if (headScope === null) return db.roster;
-    return Object.fromEntries(Object.entries(db.roster || {}).filter(([key]) => headScope && key.split("-")[0] === headScope));
-  }, [db.roster, headScope]);
+  const workspaceAllowedGrades = useMemo(() => {
+    if (loggedInAdmin) return GRADES;
+    if (headScope !== null) return headScope ? [headScope] : [];
+    if (section === "grades" || (!section && !isNewUi())) return staffGradeAccessList;
+    if (section === "timetable") return staffTimetableAccessList;
+    return Array.from(new Set([...staffGradeAccessList, ...staffTimetableAccessList]));
+  }, [loggedInAdmin, headScope, section, staffGradeAccessList, staffTimetableAccessList]);
+  const workspaceRosters = useMemo(() => permittedReportRosters(db.roster, workspaceAllowedGrades),
+    [db.roster, workspaceAllowedGrades]);
   useEffect(() => {
-    if (headScope !== null && selectedStudentSid && String(selectedStudentSid)[0] !== headScope) {
+    if ((loggedInTeacher || loggedInDepartment) && selectedStudentSid
+        && !workspaceAllowedGrades.includes(String(selectedStudentSid)[0])) {
       setSelectedStudentSid(null);
       setSelectedStudentQuery("");
+      saveSession({ selectedStudentSid: null, selectedStudentQuery: "" });
     }
-  }, [headScope, selectedStudentSid]);
+  }, [workspaceAllowedGrades, loggedInTeacher, loggedInDepartment, selectedStudentSid]);
   const updateSelectedStudentSid = useCallback((sid) => {
     const value = sid ? String(sid).trim() : null;
-    if (value && headScope !== null && value[0] !== headScope) return;
+    if (value && !workspaceAllowedGrades.includes(value[0])) return;
     workspaceScrollPositionsRef.current = {};
     workspaceScrollRestoreTokenRef.current += 1;
     setSelectedStudentSid(value);
@@ -1855,7 +1863,7 @@ export default function App() {
     } else {
       saveSession({ selectedStudentSid: null });
     }
-  }, [headScope]);
+  }, [workspaceAllowedGrades]);
 
   const allStudentSidSet = useMemo(() => {
     const set = new Set();
@@ -2203,7 +2211,6 @@ export default function App() {
     ...(staffHomeClass ? [{ key: "class", label: "담임반 계정" }] : []),
   ];
   const openTeacherTool = (key, preset = "") => { setTeacherTool(key); setGradeTabRequest(current => ({ tab: key, nonce: current.nonce + 1, preset })); switchSection("grades"); };
-  const workspaceAllowedGrades = loggedInAdmin ? GRADES : Array.from(new Set([...(staffGradeAccessList || []), ...(staffTimetableAccessList || [])]));
   const changeStudentWorkspaceView = (view, originStudent = null) => {
     if (!STUDENT_WORKSPACE_VIEW_KEYS.includes(view) || !mayLeaveStaff(staffGuard)) return;
     if (originStudent) {
@@ -2416,6 +2423,13 @@ export default function App() {
     ...(activeSection === "grades" && !teacherTool && staffWorkspaceEnabled && trailStudent ? [{ key: "student", label: trailStudent, onClick: () => changeStudentWorkspaceView("grades") }, { key: "view", label: (STUDENT_WORKSPACE_VIEWS.find(([view]) => view === shownWorkspaceView) || [, "성적 리포트"])[1] }] : []),
   ];
   const staffViewer = loggedInTeacher || (loggedInDepartment ? {...loggedInDepartment, accountType:"department"} : null);
+  const renderGradeStart = isNewUi() && staffWorkspaceEnabled && activeSection === "grades" && !teacherTool
+    && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView))
+    ? report => <WorkspaceEmptyState allRosters={workspaceRosters} tools={teacherTools} onOpenTool={openTeacherTool}
+        onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} grade={grade} report={report}
+        homeroom={staffHomeClass ? {grade:teacherRoleGrade(loggedInTeacher) || grade, cls:staffHomeClass} : null}
+        onSelect={sid => { setClassLookup(null); updateSelectedStudentSid(String(sid)); }} />
+    : null;
   const dashboardProps = {
     schoolDay: {
       setHomeSlot, recentWork, pinOwner:overlayUserKey, actions:paletteMenus.filter(item => staffWorkspaceEnabled || !item.key.startsWith("view-")),
@@ -2569,7 +2583,13 @@ export default function App() {
         allRosters={workspaceRosters}
         allowedGrades={workspaceAllowedGrades}
         grade={grade}
-        onGradeChange={setGrade}
+        onGradeChange={next => {
+          if (activeSection === "grades" && String(grade) !== String(next)) {
+            setClassLookup(null);
+            updateSelectedStudentQuery("");
+          }
+          setGrade(next);
+        }}
         selectedSid={selectedStudentSid}
         query={selectedStudentQuery}
         onQueryChange={value => { if (teacherTool !== "classGrades") setClassLookup(null); updateSelectedStudentQuery(value); }}
@@ -2584,19 +2604,20 @@ export default function App() {
         onTool={openTeacherTool}
         hideViewTabs={activeSection === "timetable"}
       />}
-      {isNewUi() && staffWorkspaceEnabled && !selectedStudentSid && activeSection === "grades" && !teacherTool && (!studentWorkspaceView || ["grades", "admission"].includes(studentWorkspaceView)) && <WorkspaceEmptyState allRosters={workspaceRosters} tools={teacherTools} onOpenTool={key => openTeacherTool(key)} onOpenView={changeStudentWorkspaceView} pendingView={studentWorkspaceView} homeroom={staffHomeClass ? { grade: teacherRoleGrade(loggedInTeacher) || grade, cls: staffHomeClass } : null} onSelect={sid => { updateSelectedStudentQuery(String(sid)); updateSelectedStudentSid(String(sid)); }} />}
       {staffWorkspaceEnabled && activeSection !== "home" && activeSection !== "admin" && activeSection !== "teacherZone" && activeSection !== "minimumAchievement" && <div className="ln-grades-root" style={{ display: activeSection === "grades" ? "block" : "none" }}>
         <DeferredPanel label="성적·진학">{!gdb ? gradeWait : <GradesSection
           loggedInAdmin={loggedInAdmin} loggedInTeacher={loggedInTeacher || (loggedInDepartment ? { ...loggedInDepartment, accountType: "department" } : null)} loggedInStudent={loggedInStudent}
           roster={roster} accounts={accounts} showToast={showToast} onLogout={globalLogout}
           gdb={gdb} examWorkspaces={db.teacherGradeWorkspaces} currentGrade={grade} teacherGradeAccess={staffGradeAccessList}
+          renderGradeStart={renderGradeStart}
+          reportScope={scopeKey}
           selectedStudentSid={selectedStudentSid}
           onSelectedStudentSidChange={updateSelectedStudentSid}
           selectedStudentQuery={selectedStudentQuery}
           onSelectedStudentQueryChange={updateSelectedStudentQuery}
           requestedStudentView={studentWorkspaceView}
           requestedStudentViewNonce={workspaceViewNonce}
-          requestedGradeTab={gradeTabRequest.tab}
+          requestedGradeTab={teacherTool ? gradeTabRequest.tab : ""}
           requestedGradeTabNonce={gradeTabRequest.nonce}
           requestedGradePreset={gradeTabRequest.preset}
           onWorkspaceViewChange={syncStudentWorkspaceView}
@@ -3204,8 +3225,8 @@ function StaffStudentWorkspaceBar({
         if (!map.has(sid)) map.set(sid, { ...student, sid, grade: scopeGrade });
       });
     });
-    return Array.from(map.values());
-  }, [allRosters, allowedGradeKey]);
+    return Array.from(map.values()).sort((a,b) => Number(b.grade === String(grade)) - Number(a.grade === String(grade)));
+  }, [allRosters, allowedGradeKey, grade]);
   const studentBySid = useMemo(() => new Map(mergedStudents.map(student => [String(student.sid), student])), [mergedStudents]);
   const [draftQuery, setDraftQuery] = useState(() => String(query || ""));
   const [queryEditing, setQueryEditing] = useState(false);
@@ -3222,6 +3243,8 @@ function StaffStudentWorkspaceBar({
   const matches = useMemo(() => {
     const q = String(draftQuery || "").trim().toLowerCase();
     if (!q || selectedSid === q) return [];
+    const address = reportStudentAddress(q, grade);
+    if (address) return mergedStudents.filter(st => st.sid === address);
     const compact = q.replace(/\s/g, "");
     return mergedStudents.filter(student => (
       String(student.sid).includes(q)
@@ -3229,7 +3252,7 @@ function StaffStudentWorkspaceBar({
       || (/^\d+반/.test(compact) ? `${student.class}반${student.number}번`.startsWith(compact)
         : `${student.class}반${student.number}번`.includes(compact))
     )).slice(0, 8);
-  }, [mergedStudents, draftQuery, selectedSid]);
+  }, [mergedStudents, draftQuery, selectedSid, grade]);
   const labelFor = view => STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view;
   const newUi = isNewUi();
   const searchInputRef = useRef(null);
@@ -3421,7 +3444,26 @@ const GS_TINTS = [["#fde2e4", "#9d174d"], ["#dcefe6", "#166534"], ["#dfe7fd", "#
 const gsInitial = name => String(name || "").replace(/^[^\p{L}]+/u, "").charAt(0) || "?";
 const gsTint = name => { let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.codePointAt(0)) >>> 0; const [bg, fg] = GS_TINTS[h % GS_TINTS.length]; return { "--g": bg, "--gi": fg }; };
 const COUNSEL_VIEWS = STUDENT_WORKSPACE_GROUPS.find(group => group.label === "진학 상담")?.views || [];
-function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = [], onOpenTool, onOpenView, pendingView = "grades" }) {
+function ReportStartBar({report, onSelect}) {
+  const {rooms, grade, current, home, onRoom, onPrint} = report;
+  return <div className="gs-report-bar">
+    <b><FileText size={18} aria-hidden="true"/>성적 리포트</b>
+    {current && <>
+      <div className="gs-room">
+        <select aria-label="리포트 학급" value={current.room} onChange={event => onRoom(event.target.value)}>
+          {rooms.map(group => <option key={group.room} value={group.room}>{grade}학년 {group.room}반{group === home ? " · 우리 반" : ""}</option>)}
+        </select>
+        {home && home !== current && <button type="button" data-kdn-bare onClick={() => onRoom(home.room)}>우리 반</button>}
+        <span className="meta" aria-live="polite">{current.students.length}명</span>
+      </div>
+      <div className="gs-actions">
+        <button type="button" data-kdn-bare className="gs-open" onClick={() => onSelect(current.students[0].sid)}>첫 학생부터 보기<ArrowRight size={15} aria-hidden="true"/></button>
+        <button type="button" data-kdn-bare onClick={() => onPrint(current.room)}><Printer size={15} aria-hidden="true"/>반 인쇄</button>
+      </div>
+    </>}
+  </div>;
+}
+function WorkspaceEmptyState({ allRosters, onSelect, grade, report, homeroom = null, tools = [], onOpenTool, onOpenView, pendingView = "grades" }) {
   const [q, setQ] = useState("");
   const inputRef = useRef(null);
   const waitLabel = pendingView && pendingView !== "grades" ? STUDENT_WORKSPACE_VIEWS.find(([key]) => key === pendingView)?.[1] : "";
@@ -3432,20 +3474,22 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
     return [...map.values()];
   }, [allRosters]);
   const recent = useMemo(() => readRecentStudents().map(sid => everyone.find(st => st.sid === sid)).filter(Boolean).slice(0, 6), [everyone]);
-  // 담임이면 우리 반 학생을 바로 고를 수 있게(번호순)
+  // 성적 리포트는 반 인쇄와 같은 현재 학기 명단을 쓴다. 다른 보기는 기존 학생 찾기를 유지한다.
   const classmates = useMemo(() => {
+    if (report) return report.current?.students || [];
     if (!homeroom?.cls) return [];
     const scope = Object.entries(allRosters || {}).filter(([key]) => key.startsWith(`${homeroom.grade}-`)).map(([, value]) => value || {});
     const merged = Object.assign({}, ...scope);
     return Object.entries(merged).map(([sid, info]) => ({ sid, ...(info || {}) })).filter(st => String(Number(st.class)) === String(Number(homeroom.cls)) && st.name).sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
-  }, [allRosters, homeroom?.grade, homeroom?.cls]);
+  }, [report, allRosters, homeroom?.grade, homeroom?.cls]);
   const term = q.trim();
   const matches = useMemo(() => {
     if (!term) return [];
-    const m = term.match(/^(\d)?-?(\d{1,2})-(\d{1,2})$/);
-    return everyone.filter(st => m ? (Number(st.class) === Number(m[2]) && Number(st.number) === Number(m[3]) && (!m[1] || String(st.grade || st.sid.charAt(0)) === m[1])) : (String(st.name).includes(term) || st.sid.startsWith(term)))
-      .sort((a, b) => a.sid.localeCompare(b.sid)).slice(0, 8);
-  }, [term, everyone]);
+    const address = reportStudentAddress(term, grade);
+    if (address) return everyone.filter(st => st.sid === address);
+    return everyone.filter(st => String(st.name).includes(term) || st.sid.startsWith(term))
+      .sort((a, b) => Number(b.sid[0] === String(grade)) - Number(a.sid[0] === String(grade)) || a.sid.localeCompare(b.sid)).slice(0, 8);
+  }, [term, everyone, grade]);
   const pick = sid => { setQ(""); onSelect(sid); };
   return <section className="no-print kdn-gs">
     <div className="kdn-gs-hero">
@@ -3457,7 +3501,7 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
         <div className="kdn-gs-find" role="combobox" aria-expanded={matches.length > 0} aria-haspopup="listbox">
           <Search size={20} aria-hidden="true" />
           <input ref={inputRef} value={q} autoComplete="off" onChange={event => { setQ(event.target.value); setHi(0); }} placeholder={waitLabel ? `${waitLabel}: 학생 이름 · 학번 · 반-번호` : "학생 이름 · 학번 · 반-번호"} aria-label="학생 찾기"
-            onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); setHi(i => Math.min(i + 1, matches.length - 1)); } else if (event.key === "ArrowUp") { event.preventDefault(); setHi(i => Math.max(i - 1, 0)); } else if (event.key === "Enter" && matches[hi]) pick(matches[hi].sid); else if (event.key === "Escape") setQ(""); }} />
+            onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); setHi(i => Math.min(i + 1, matches.length - 1)); } else if (event.key === "ArrowUp") { event.preventDefault(); setHi(i => Math.max(i - 1, 0)); } else if (event.key === "Enter" && !event.nativeEvent.isComposing && matches[hi]) pick(matches[hi].sid); else if (event.key === "Escape") setQ(""); }} />
           <kbd title="어디서든 / 키로 위쪽 검색창">/</kbd>
           {term && <div className="kdn-gs-list" role="listbox">{matches.length ? matches.map((st, i) => <button key={st.sid} type="button" role="option" aria-selected={i === hi} data-kdn-bare onMouseEnter={() => setHi(i)} onClick={() => pick(st.sid)}><b>{st.name}</b><span>{st.class}반 {st.number}번</span><em>{st.sid}</em></button>) : <p>찾는 학생이 없어요</p>}</div>}
         </div>
@@ -3468,10 +3512,24 @@ function WorkspaceEmptyState({ allRosters, onSelect, homeroom = null, tools = []
         {tools.length > 0 && <div className="grp" role="group" aria-label="교사용 분석"><h5>교사용 분석</h5><ul>{tools.map(tool => { const [tone, Icon] = TOOL_LOOK[tool.key] || ["n", BarChart3]; return <li key={tool.key}><button type="button" data-kdn-bare className={`t-${tone}`} onClick={() => onOpenTool?.(tool.key)}><i><Icon size={17} aria-hidden="true" /></i><span>{tool.label}</span><ChevronRight className="ch" size={16} aria-hidden="true" /></button></li>; })}</ul></div>}
         {onOpenView && <div className="grp" role="group" aria-label="진학 상담"><h5>진학 상담</h5><ul>{COUNSEL_VIEWS.map(view => { const [tone, Icon] = TOOL_LOOK[view] || ["v", Compass]; const label = STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view; return <li key={view}><button type="button" data-kdn-bare className={`t-${tone}${pendingView === view ? " is-on" : ""}`} onClick={() => { onOpenView(view); if (view === "admission") requestAnimationFrame(() => inputRef.current?.focus()); }}><i><Icon size={17} aria-hidden="true" /></i><span>{label}</span><ChevronRight className="ch" size={16} aria-hidden="true" /></button></li>; })}</ul></div>}
       </nav>
-      <section className="cls" aria-label={classmates.length ? "우리 반" : "최근 학생"}>
-        <header><b>{classmates.length ? "우리 반" : "최근에 연 학생"}</b>{classmates.length > 0 && <span className="meta">{homeroom.grade}학년 {Number(homeroom.cls)}반 {classmates.length}명</span>}
-          {classmates.length > 0 && recent.length > 0 && <span className="stack" aria-label="최근에 연 학생"><small>최근</small>{recent.slice(0, 5).map(st => <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.name} (${st.class ? `${st.class}반 ${st.number || ""}번` : st.sid})`} style={gsTint(st.name)}>{gsInitial(st.name)}</button>)}</span>}</header>
-        {(classmates.length ? classmates : recent).length > 0 ? <div className="kdn-gs-roster">{(classmates.length ? classmates : recent).map(st => { const seen = recent.some(x => x.sid === st.sid); return <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.sid} 성적 리포트 열기`} className={seen ? "is-seen" : ""}><i style={gsTint(st.name)}>{gsInitial(st.name)}</i><b>{st.name}</b><small>{classmates.length ? `${st.number}번` : st.class ? `${st.class}반 ${st.number || ""}번` : st.sid}</small></button>; })}</div>
+      <section className={report ? "cls gs-reports" : "cls"} aria-label={report ? "성적 리포트" : classmates.length ? "우리 반" : "최근 학생"}>
+        <header>
+          {report ? <ReportStartBar report={report} onSelect={onSelect} /> : <>
+            <b>{classmates.length ? "우리 반" : "최근에 연 학생"}</b>
+            {classmates.length > 0 && <span className="meta">{homeroom.grade}학년 {Number(homeroom.cls)}반 {classmates.length}명</span>}
+          </>}
+          {classmates.length > 0 && recent.length > 0 && <span className="stack" aria-label="최근에 연 학생">
+            <small>최근</small>
+            {recent.slice(0, 5).map(st => {
+              const where = st.class ? `${st.sid[0]}학년 ${st.class}반 ${st.number || Number(st.sid.slice(-2))}번` : st.sid;
+              const label = `${st.name} (${where})`;
+              return <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)}
+                title={label} aria-label={label} style={gsTint(st.name)}>{gsInitial(st.name)}</button>;
+            })}
+          </span>}
+        </header>
+        {report && !report.current ? <p className="none">{report.grade}학년의 이번 학기 명단이 없습니다.</p>
+          : (classmates.length ? classmates : recent).length > 0 ? <div className="kdn-gs-roster">{(classmates.length ? classmates : recent).map(st => { const seen = recent.some(x => x.sid === st.sid); return <button key={st.sid} type="button" data-kdn-bare onClick={() => onSelect(st.sid)} title={`${st.sid} ${waitLabel || "성적 리포트"} 열기`} className={seen ? "is-seen" : ""}><i style={gsTint(st.name)}>{gsInitial(st.name)}</i><b>{st.name}</b><small>{classmates.length ? `${st.number}번` : st.class ? `${st.class}반 ${st.number || ""}번` : st.sid}</small></button>; })}</div>
           : <p className="none">위 검색창에 이름이나 학번을 넣으면 그 학생 화면이 열려요</p>}
       </section>
     </div>

@@ -1,3 +1,9 @@
+// 학년 선택, 검색, 최근 학생을 같은 범위로 제한한다. 권한이 비어 있으면 명단도 비운다.
+export function permittedReportRosters(rosters, allowedGrades) {
+  const allowed = new Set((allowedGrades || []).map(String));
+  return Object.fromEntries(Object.entries(rosters || {}).filter(([key]) => allowed.has(key.split("-")[0])));
+}
+
 // 현재 학년·학기의 명렬표가 유일한 대상 목록이다. 성적이 없는 학생도 순서대로 조회할 수 있다.
 export function reportRooms(roster, grade) {
   const grouped = new Map();
@@ -13,6 +19,22 @@ export function reportRooms(roster, grade) {
   return [...grouped].sort(([a],[b]) => a-b).map(([room, students]) => ({
     room: String(room), students:students.sort((a,b) => a.number-b.number || a.sid.localeCompare(b.sid))
   }));
+}
+
+// 학기별로 기억한 반이 현재 명단에서 사라지면 담임반, 그다음 번호가 빠른 반을 보여 준다.
+export function reportStartRoom(rooms, homeClass, selected) {
+  const home = rooms.find(group => Number(group.room) === Number(homeClass));
+  const current = rooms.find(group => group.room === selected) || home || rooms[0];
+  return {home, current};
+}
+
+// 10-23은 10반 23번이다. 학년을 붙일 때는 2-10-23 또는 210-23처럼 구분한다.
+export function reportStudentAddress(query, currentGrade) {
+  const text = String(query || "").replace(/\s/g, "");
+  const parts = text.match(/^(?:([123])-)?(\d{1,2})-(\d{1,2})$/) || text.match(/^([123])(\d{2})-(\d{1,2})$/);
+  if (!parts || !Number(parts[2]) || !Number(parts[3])) return null;
+  const grade = parts[1] || String(currentGrade);
+  return grade + parts[2].padStart(2,"0") + parts[3].padStart(2,"0");
 }
 
 export const defaultReportSections = { category:true, trend:true, mockChart:true, mock:true };
