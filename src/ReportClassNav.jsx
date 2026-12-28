@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronLeft, ChevronRight, Printer, UsersRound } from "lucide-react";
 import "./reportClassNav.css";
 
-export default function ReportClassNav({ rooms, grade, homeClass, sid, onPick, onPrint }) {
+export default function ReportClassNav({ rooms, grade, homeClass, sid, onPick, onPrint, onRoster }) {
   const current = rooms.find(group => group.students.some(row => row.sid === sid));
   const home = rooms.find(group => Number(group.room) === Number(homeClass));
   const students = current?.students || [];
@@ -33,6 +33,9 @@ export default function ReportClassNav({ rooms, grade, homeClass, sid, onPick, o
       </button>
       <span aria-live="polite" aria-atomic="true">{pos+1} / {students.length}명</span>
     </div>}
-    <button type="button" className="rc-print" onClick={()=>onPrint(current?.room || "")}><Printer size={16} aria-hidden="true"/>반 인쇄</button>
+    <div className="rc-actions">
+      {onRoster && <button type="button" className="rc-roster" onClick={onRoster}>반 명단</button>}
+      <button type="button" className="rc-print" onClick={()=>onPrint(current?.room || "")}><Printer size={16} aria-hidden="true"/>반 인쇄</button>
+    </div>
   </nav>;
 }

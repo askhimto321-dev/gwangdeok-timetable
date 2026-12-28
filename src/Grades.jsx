@@ -1,7 +1,7 @@
 import ToolMark from "./ToolMark.jsx";
 import { reportTrendPoints } from "./studentReportTrend.js";
 import ReportClassNav from "./ReportClassNav.jsx";
-import { reportRooms, defaultReportSections, reportPrintTargets, minimumMark } from "./studentReportRoster.js";
+import { reportRooms, reportStartRoom, defaultReportSections, reportPrintTargets, minimumMark } from "./studentReportRoster.js";
 import { newConsultationId, addConsultation, removeConsultation, changeFavorite } from "./admissionEdits.js";
 import LoadState from "./LoadState.jsx";
 import { currentStudentAccount, currentStudentAccounts, placeStudent } from "./studentAccountYear.js";
@@ -574,6 +574,7 @@ export default function GradesSection({
   onSelectedStudentQueryChange,
   requestedStudentView,
   requestedStudentViewNonce = 0,
+  renderGradeStart, reportScope,
   requestedGradeTab = "",
   requestedGradeTabNonce = 0,
   requestedGradePreset = "",
@@ -595,7 +596,11 @@ export default function GradesSection({
   const headGrade = isGradeHead ? gradeHeadGrade(loggedInTeacher) : "";
   const staffHomeClass = isGradeHead ? "" : loggedInTeacher?.homeroomClass;
   const chosenSid = controlledLookup ? selectedStudentSid : localLookupSid;
-  const lookupSid = isGradeHead && String(chosenSid || "")[0] !== headGrade ? null : chosenSid;
+  const teacherHasGradeAccess = !!loggedInAdmin || !loggedInTeacher || (isGradeHead
+    ? !!headGrade && headGrade === String(currentGrade)
+    : (teacherGradeAccess || []).map(String).includes(String(currentGrade)));
+  // 복원된 선택이나 다른 화면에서 넘어온 학번도 현재 조회 가능한 학년에서만 표시한다.
+  const lookupSid = teacherHasGradeAccess && String(chosenSid || "")[0] === String(currentGrade) ? chosenSid : null;
   // 학생을 바꾸면 상담 화면이 다시 생성됩니다. 초안은 계정별로 이 화면의 메모리에만 둡니다.
   const staffKey = loggedInAdmin ? "admin" : String(loggedInTeacher?.id || loggedInTeacher?.name || "");
   const consultationDrafts = useMemo(() => new Map(), [staffKey]);
@@ -620,9 +625,6 @@ export default function GradesSection({
   // NAVI·대입결과·학년비교는 숨겨진 상태에서도 학생 변경 때 대량 계산을 반복하므로
   // 다른 탭으로 이동하면 해제합니다. NAVI 검색 상태는 sessionStorage에서 복원됩니다.
   const keepTabMounted = key => tab === key || (!['susiNaviBeta', 'admissionCases', 'gradeCompare'].includes(key) && visitedTabs.includes(key));
-  const teacherHasGradeAccess = !!loggedInAdmin || !loggedInTeacher || (isGradeHead
-    ? !!headGrade && headGrade === String(currentGrade)
-    : (teacherGradeAccess || []).map(String).includes(String(currentGrade)));
   // 기능 권한(staffPermissions): 관리자는 전부, 교직원은 역할 기본값 + 관리자가 계정별로 켜고 끈 값
   const staffFeature = key => featureAllowed(loggedInTeacher, key, { admin: !!loggedInAdmin });
   const canClassGrades = !!loggedInAdmin || (!!loggedInTeacher && staffFeature("classGrades") && (teacherHasGradeAccess || !!staffHomeClass));
@@ -633,6 +635,18 @@ export default function GradesSection({
   const canBrowseReports = !loggedInStudent && canClassGrades && teacherHasGradeAccess;
   const rooms = useMemo(() => canBrowseReports ? reportRooms(roster, currentGrade) : [], [canBrowseReports, roster, currentGrade]);
   const [printRoom, setPrintRoom] = useState(null);
+  // 다른 계정이나 학기에는 선택한 반을 이어 쓰지 않는다.
+  const homeGrade = loggedInTeacher?.roleGrade || loggedInTeacher?.homeroomGrade;
+  const reportHome = !homeGrade || String(homeGrade) === String(currentGrade) ? staffHomeClass : "";
+  const [roomChoice, setRoomChoice] = useState(null);
+  const scope = reportScope || currentGrade;
+  const selectedRoom = roomChoice?.scope === scope && roomChoice?.owner === classViews ? roomChoice.room : "";
+  const rememberRoom = useCallback(room => setRoomChoice({scope, owner:classViews, room}), [scope, classViews]);
+  useEffect(() => {
+    if (tab !== "lookup" || !lookupSid || !canBrowseReports) return;
+    const viewed = rooms.find(group => group.students.some(row => row.sid === lookupSid));
+    if (viewed && viewed.room !== selectedRoom) rememberRoom(viewed.room);
+  }, [tab, lookupSid, rooms, canBrowseReports, selectedRoom, rememberRoom]);
   const changeReportStudent = id => {
     if (!canBrowseReports || !rooms.some(group=>group.students.some(row=>row.sid === id))) return;
     if (classReportSid && classReportSid === lookupSid) setClassReportSid(id);
@@ -887,6 +901,10 @@ export default function GradesSection({
   return (
     <EnrolledSubjectsContext.Provider value={enrolledSubjectsByStudent}><div>
       <style>{GRADES_UI_CSS}</style>
+      {!lookupSid && renderGradeStart?.(tab === "lookup" && canBrowseReports ? {
+        rooms, grade:currentGrade, ...reportStartRoom(rooms, reportHome, selectedRoom),
+        onRoom:rememberRoom, onPrint:setPrintRoom,
+      } : null)}
       <div className="kd-legacy-section-header" style={{ padding: "16px 20px", borderBottom: "1px solid #e6e1d3", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
           <div style={{ fontWeight: 700, fontSize: 16 }}>성적</div>
@@ -910,7 +928,8 @@ export default function GradesSection({
             else navigateGradeTab("classGrades", { replace: true });
           }}><ChevronLeft size={16} aria-hidden="true" />반별 성적으로 돌아가기</button>}
         {tab === "lookup" && canBrowseReports && (lookupSid || !isNewUi()) && <ReportClassNav
-          rooms={rooms} grade={currentGrade} homeClass={staffHomeClass} sid={String(lookupSid)}
+          rooms={rooms} grade={currentGrade} homeClass={reportHome} sid={String(lookupSid)}
+          onRoster={renderGradeStart ? () => { setLookupQuery(""); setLookupSid(null); } : undefined}
           onPick={changeReportStudent} onPrint={setPrintRoom} />}
         {canBrowseReports && printRoom !== null && rooms.length > 0 && (tab === "lookup" || tab === "classGrades") &&
           <div className="ln-report"><GradeReportPrintDialog gdb={gdb} rooms={rooms} grade={currentGrade}
