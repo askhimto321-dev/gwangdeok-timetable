@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from "react";
+import { TrendLegend } from "./GradeTrendLine.jsx";
 import { ClassTermChart, RankChange, TermSearch } from "./ClassTermChart.jsx";
 import { ClassTermFocus } from "./ClassTermFocus.jsx";
 import { chartTerms } from "./classTermChart.js";
@@ -145,6 +146,6 @@ export function ClassTermTable({ ranking, metricLabel, setSort, scrollRef, onOpe
       {!ordered.length && <div className="cg-foot cg-no-match" role="status">조건에 맞는 {byRoom ? "학급" : "학생"}이 없습니다.</div>}
     </div>
     </>}
-    <div className="cg-foot">{byRoom ? "현재 반별 학생 평균등급의 평균" : "현재 학급 편성 기준"} · 평균등급이 낮을수록 상위 · 동점은 공동 순위 · 미등록 학기 제외{!chart && !student && onAnalyze && " · 이름을 누르면 B 학생 분석이 열립니다."}</div>
+    <div className="cg-foot">{showDelta && !student && !chart && ordered.length > 0 && <TrendLegend single/>}{byRoom ? "현재 반별 학생 평균등급의 평균" : "현재 학급 편성 기준"} · 평균등급이 낮을수록 상위 · 동점은 공동 순위 · 미등록 학기 제외{!chart && !student && onAnalyze && " · 이름을 누르면 B 학생 분석이 열립니다."}</div>
   </section>;
 }

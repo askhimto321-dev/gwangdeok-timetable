@@ -1,16 +1,17 @@
 import React, { useState } from "react";
+import { GradeTrendLine, TrendLegend, labelBelow } from "./GradeTrendLine.jsx";
 import { Check, Search, X } from "lucide-react";
 import { chartAxis, chartLimit, matchTermRows, termSeries } from "./classTermChart.js";
 
 const xAt = (i, n) => n < 2 ? 50 : 100 * i / (n - 1);
 function SeriesLine({ values, y, miniature = false, label }) {
-  const points = values.map((v, i) => v == null ? null : [xAt(i,values.length), y(v)]);
-  const d = points.map((p,i) => p ? (points[i-1] ? "L" : "M") + p.join(",") : "").join(" ");
+  const points = values.map((value, i) => Number.isFinite(value)
+    ? { x:xAt(i,values.length), y:y(value), value } : null);
   return <div className={miniature ? "cg-mini-line" : "cg-curve"} aria-hidden="true">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-      <path d={d} stroke="currentColor" fill="none" vectorEffect="non-scaling-stroke" />
+      <GradeTrendLine points={points} miniature={miniature} stroke="currentColor"/>
     </svg>
-    {points.map((p,i) => p && <i key={i} style={{left:p[0]+"%",top:p[1]+"%"}}>{label && <b>{label(values[i])}</b>}</i>)}
+    {points.map((p,i) => p && <i key={i} style={{left:p.x+"%",top:p.y+"%"}}>{label && <b style={labelBelow(points,i) ? {top:8,bottom:"auto"} : undefined}>{label(values[i])}</b>}</i>)}
   </div>;
 }
 
@@ -119,7 +120,8 @@ export function ClassTermChart({ ranking, terms, selected, onPick, grades, onGra
           {[group,"평균등급"].map((item,i) => <button type="button" key={item} aria-pressed={grades === Boolean(i)}
             className={grades === Boolean(i) ? "is-on" : ""} onClick={() => onGrades(Boolean(i))}>{item}</button>)}
         </div>
-        <span>{terms.length === 1 ? "성적이 있는 학기가 하나입니다." : "위로 갈수록 상위 · 성적이 없는 학기는 선이 끊겨요."}</span>
+        {terms.length > 1 && selected.length > 0 && <TrendLegend/>}
+        <span>{terms.length === 1 ? "성적이 있는 학기가 하나입니다." : "위쪽이 상위 · 미등록 학기는 선을 잇지 않습니다."}</span>
       </div>
       <TermPlot {...{ terms, series, ids, grades, label, limit, byRoom, focus, setFocus }}/>
       {selected.length > 0 && <div className="cg-data-scroll">

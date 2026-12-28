@@ -473,9 +473,9 @@
     }
     & [data-series="1"] .cg-curve i {border-radius:2px}
     & [data-series="2"] .cg-curve i {border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
-    & [data-series="3"] .cg-curve path {stroke-dasharray:6 4}
+    & [data-series="3"] .cg-curve i {width:13px;height:12px;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);border:none}
     & .cg-mini-line svg {stroke-width:1.6}
-    & .cg-mini-line i {width:4px;height:4px;border:0}
+    & .cg-mini-line i {width:4px;height:4px;border:0;background:var(--period-muted)}
     & .cg-data-scroll {overflow:auto;border-radius:8px;border:1px solid var(--period-line)}
     & .cg-graph-data {
       width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;
@@ -671,6 +671,9 @@
         display:flex;flex-wrap:wrap;align-items:center;padding:12px 16px 0;gap:10px 16px;
         & label {display:flex;align-items:center;gap:8px;min-width:0}
         & label i {height:10px;width:10px;background:var(--curve);border-radius:50%}
+        & [data-series="1"] i {border-radius:2px}
+        & [data-series="2"] i {border-radius:1px;transform:rotate(45deg)}
+        & [data-series="3"] i {border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
         & select {min-width:156px;flex:1 1 auto;color:var(--period-ink);min-height:38px;font:inherit;
           border-radius:8px;border:1px solid var(--period-line);padding-inline:8px;background:var(--period-paper)}
         & button {color:var(--period-link);font-weight:640}
@@ -765,5 +768,57 @@
       & .cg-rank-mode:has(>button:nth-child(4)) {display:grid!important;grid-template-columns:1fr 1fr}
       & .cg-rank-mode button {min-height:40px}
     }
+  }
+}
+
+/* 순위·평균등급은 낮은 값이 상위다. 선 모양은 방향, 여러 명을 비교할 때 색과 점 모양은 대상을 뜻한다. */
+html:root body .kd-trend-key {
+  display:inline-flex;align-items:center;justify-content:flex-start;gap:4px 12px;max-width:100%;flex-wrap:wrap;
+  font-size:13px;font-weight:650;line-height:1.45;color:var(--period-muted,var(--kdn-ink-soft,#486172));
+  & > span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font:inherit}
+  & svg {flex:none;width:24px;height:10px;display:block;overflow:visible}
+}
+html:root body .cg-period .cg-foot > .kd-trend-key {margin-inline-end:16px;vertical-align:middle}
+html:root body .cg-period .cg-focus-body .kd-trend-key {order:2}
+html:root body .cg-period .cg-focus-body .cg-seg {order:3}
+html:root body .cg-pn .kd-trend-key {align-self:center;margin-top:3px}
+html:root body .kdrp-trend .kd-trend-key {margin-top:7px}
+html:root[data-kd-ui="dark"] body .kd-trend-key {color:#c2d2e2}
+html:root body :is(.kd-trend-key[data-single],.cg-mini-line,.cg-focus-body,.v7-chart,.kdrp-plot,.cg-spark) {
+  --line-up:#00725e;--line-down:#b14028;--line-flat:#556a7a;
+  &:is([data-kd-ui="dark"] *) {--line-up:#79e1c6;--line-down:#ffad95;--line-flat:#c0ccda}
+  & [data-trend="up"] {stroke:var(--line-up)}
+  & [data-trend="down"] {stroke:var(--line-down)}
+  & [data-trend="flat"] {stroke:var(--line-flat)}
+}
+@container term-card (max-width:930px) {
+  html:root body .cg-period .cg-focus-body .kd-trend-key {order:4;flex-basis:100%}
+}
+@container term-card (max-width:620px) {
+  html:root body .cg-period:has(.cg-rankings[data-compact=true]) .cg-foot > .kd-trend-key {display:none}
+}
+
+/* 학생 고르기가 열려도 비교 그래프와 성적표는 오른쪽 본문에 둔다. */
+@media screen and (min-width:980px) {
+  html:root[data-kd-theme="light-new"] .kdn-app .ln-compare[data-panel]:has(.kd-pick-toggle[aria-expanded=true]) {
+    grid-template-rows:auto auto auto;
+    & > section:first-child {grid-row:1 / 4}
+    & > :not(:first-child) {grid-column:2}
+  }
+}
+html:root[data-kd-ui="dark"] .kdn-app .ln-compare .kdn-cmp {
+  --cmp-series-0:#ffa27a;--cmp-series-1:#82b4ff;--cmp-series-2:#7de2a4;--cmp-series-3:#d1a3ff;
+  --cmp-series-4:#64d8ed;--cmp-series-5:#ffce65;--cmp-series-6:#ff91c3;--cmp-series-7:#c8d6e2;
+}
+html:root body .kdn-app .ln-compare .kdn-cmp-card {container:compare-panel / inline-size}
+@container compare-panel (max-width:365px) {
+  html:root body .kdn-app .ln-compare .kdn-cmp-card {
+    & .kdn-cmp-head {flex-wrap:wrap;gap:4px 12px;word-break:keep-all}
+    & .kdn-cmp-bars .kdn-cmp-bar {grid-template-columns:20px minmax(0,1fr) auto;gap:4px 8px;padding-block:6px}
+    & .kdn-cmp-bars .kdn-cmp-bar .nm {display:grid;grid-template-columns:10px 1fr;gap:1px 5px;white-space:normal;overflow-wrap:anywhere}
+    & .kdn-cmp-bars .kdn-cmp-bar .nm small {display:block;grid-column:2}
+    & .kdn-cmp-bars .kdn-cmp-bar .tr {grid-row:2;grid-column:2/-1;height:7px}
+    & .kdn-cmp-bars .kdn-cmp-bar .vl {flex-direction:column;align-items:end;gap:2px}
+    & .kdn-cmp-legend {gap:6px 12px}
   }
 }

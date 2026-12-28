@@ -23,7 +23,7 @@ html:root body .kdn-app .kho.ho-work {
   & :is(h1,h2,h3) { margin:0; color:var(--ink); letter-spacing:-.025em; line-height:1.4; }
   & button:not(:disabled) { cursor:pointer; }
   & button:focus-visible, & select:focus-visible { outline:3px solid var(--blue)!important; outline-offset:2px; z-index:2; }
-  & :is(.ho-modes,.ho-sections,.ho-months,.ho-items,.ho-overview,.ho-failed,.ho-none) button {
+  & :is(.ho-sections,.ho-months,.ho-items,.ho-overview,.ho-failed,.ho-none) button {
     display:inline-flex; gap:6px; align-items:center; justify-content:center; padding:0 10px;
     font:inherit; font-size:14px; font-weight:650; border:0; border-radius:6px; background:transparent; color:var(--quiet);
     box-shadow:none; margin:0;
@@ -38,13 +38,15 @@ html:root body .kdn-app .kho.ho-work {
     display:flex!important; align-items:center; flex-wrap:wrap; min-height:0; box-shadow:none;
   }
   & .kho-top h1 { font-size:22px; font-weight:800; margin-right:4px; }
+  & .ho-list-group {
+    display:inline-flex; align-items:center; gap:8px; white-space:nowrap;
+    color:var(--quiet); font-size:14px; font-weight:650;
+  }
   & .ho-dept { min-width:122px; max-width:190px!important; }
-  & :is(.ho-modes,.ho-actions,.ho-sections,.ho-limits,.ho-label,.ho-info,.ho-progress,.ho-tools) {display:flex; align-items:center; gap:6px; min-width:0;}
-  & .ho-modes { background:var(--soft); border-radius:9px; padding:3px; gap:2px; }
-  & .ho-modes button { min-height:33px; padding-inline:12px; }
+  & :is(.ho-actions,.ho-sections,.ho-limits,.ho-label,.ho-info,.ho-progress,.ho-tools) {display:flex; align-items:center; gap:6px; min-width:0;}
   & .ho-actions { margin-left:auto; }
-  & :is(.ho-modes,.ho-actions,.ho-months,.ho-overview,.acts) button:enabled:hover { background:var(--soft); color:var(--accent); }
-  & :is(.ho-modes,.ho-months,.ho-actions) button[aria-pressed=true], & .acts .kho-pri {
+  & :is(.ho-actions,.ho-months,.ho-overview,.acts) button:enabled:hover { background:var(--soft); color:var(--accent); }
+  & :is(.ho-months,.ho-actions) button[aria-pressed=true], & .acts .kho-pri {
     background:var(--accent)!important; color:var(--inverse)!important; border-color:var(--accent)!important; font-weight:750;
   }
   & .kho-body { grid-template-columns:clamp(300px,29%,425px) minmax(0,1fr)!important; gap:14px!important; }
@@ -96,7 +98,14 @@ html:root body .kdn-app .kho.ho-work {
   & .kho-main { border:0; padding:0; min-width:0; }
   & .kho-task { grid-template-columns:minmax(0,1fr); gap:0!important; padding:0 20px 16px; }
   & .kho-head, & .kho-card { min-width:0; padding:16px 0; gap:8px; background:transparent; border:none; box-shadow:none; border-radius:0; }
-  & .kho-head .row { flex-wrap:wrap; align-items:center; }
+  & .kho-head .row { flex-wrap:wrap; align-items:center; min-width:0; }
+  & .kho-head .acts { flex-wrap:wrap; flex-shrink:1; min-width:0; max-width:100%; }
+  @media (min-width:961px) and (max-width:1140px) {
+    & .kho-body.has-sel:not([data-wide]) .kho-head .acts {
+      gap:4px;
+      & :is(.kho-ghost,.kho-pri) { padding-inline:6px; }
+    }
+  }
   & .ho-title { flex:1 1 240px; min-width:0; display:grid; gap:4px; }
   & .ho-title span, & .ho-progress, & .kho-head .meta { font-size:13px; font-weight:550; color:var(--quiet); margin:0; }
   & .ho-title h2 { font-size:21px; font-weight:800; }
@@ -210,23 +219,19 @@ html:root body .kdn-app .kho.ho-work {
     & .ho-months > span { display:none; }
     & .ho-sections button { padding:0 5px; }
     & .kho-task { padding-inline:14px; }
-    & .ho-modes button { padding-inline:9px; }
   }
   @media (max-width:960px) {
     & .kho-body, & .kho-body.ho-manage { grid-template-columns:minmax(0,1fr)!important; }
-    & .kho-body.has-sel :is(.ho-index,.ho-months) { display:none; }
+    & .kho-body.has-sel :is(.ho-index,.ho-months), & .ho-list-group[data-has-detail] { display:none; }
     & .ho-index, & .kho-list { position:static; max-height:none; }
     & .ho-placeholder { display:none; }
     & .ho-notes > div { grid-template-columns:minmax(0,1fr); }
     & .ho-sections { flex-wrap:wrap; }
     & .ho-tools { gap:10px; }
-    & .kho-head .acts { flex-wrap:wrap; flex-shrink:1; }
   }
   @media (max-width:560px) {
     & .kho-top { gap:7px!important; }
     & .kho-top h1 { font-size:19px; margin:0; }
-    & .ho-modes { order:1; width:100%; }
-    & .ho-modes button { flex:1; min-height:36px; padding-inline:4px; white-space:nowrap; }
     & .ho-actions:empty { display:none; }
     & .kho-top .ho-actions .kho-ghost { padding-inline:7px; }
     & .kho-task { padding-inline:12px; }
