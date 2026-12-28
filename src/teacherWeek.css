@@ -1,0 +1,108 @@
+/* 교사 시간표. 기본은 늘 쓰던 표이고, '과목색' 보기에서는 반을 크게 두고 과목마다 색을 준다. 인쇄물은 두 보기가 같다. */
+@media screen {
+  /* 수업 고르기. 두 보기 모두 글자는 칸 가운데, 화살표는 오른쪽 끝. 다른 학년 수업이 있는 칸은 점선으로 알린다. */
+  html:root[data-kd-ui] body .kdn-app .ln-teacher-week .kdz-week .ln-week-pick>span {
+    position:relative;box-sizing:border-box;justify-content:center;padding:5px 24px;text-align:center;
+    &>svg {position:absolute;right:7px;top:50%;translate:0 -50%}
+    &[data-other] {border-style:dashed;background:transparent}
+  }
+  html:root[data-kd-ui] body .kdn-app .ln-teacher-week>header {
+    gap:8px 12px;
+    &>h1 {margin-right:0!important}
+    &>.ln-class-switch {margin:0 auto 0 0}
+  }
+
+  html:root[data-kd-ui] body .kdn-app .ln-teacher-week[data-look=color] {
+    --tw-ink:#10283c;--tw-sub:#455b6c;--tw-line:#cfdbe3;--tw-paper:#fff;--tw-soft:#f3f7f9;--tw-key:#00644f;--tw-on:#fff;--tw-mint:#e3f4ed;
+    --t1:#e1edfc;--t1i:#174a8c;--t2:#ebe6fc;--t2i:#47339c;--t3:#fdebd8;--t3i:#7f3e00;--t4:#d9f2f0;--t4i:#0b5753;--t5:#fbe4ef;--t5i:#8a2262;
+    &:is([data-kd-ui="dark"] *) {
+      --tw-ink:#edf2f5;--tw-sub:#b9c6cf;--tw-line:#465058;--tw-paper:#20262c;--tw-soft:#29313a;--tw-key:#7ce1c5;--tw-on:#10251f;--tw-mint:#22403b;
+      --t1:#1f3752;--t1i:#bcdaff;--t2:#36305a;--t2i:#d6ceff;--t3:#4a341e;--t3i:#ffd2a5;--t4:#173f3d;--t4i:#a0e9e1;--t5:#4b2a3e;--t5i:#ffc6e2;
+    }
+    & [data-tone="1"] {--t:var(--t1);--ti:var(--t1i)}
+    & [data-tone="2"] {--t:var(--t2);--ti:var(--t2i)}
+    & [data-tone="3"] {--t:var(--t3);--ti:var(--t3i)}
+    & [data-tone="4"] {--t:var(--t4);--ti:var(--t4i)}
+    & [data-tone="5"] {--t:var(--t5);--ti:var(--t5i)}
+    & [data-tone="6"] {--t:#e6ecf0;--ti:#2f4656}
+    &:is([data-kd-ui="dark"] *) [data-tone="6"] {--t:#37424b;--ti:#dbe4ea}
+
+    &>header {margin-bottom:12px;&>.ln-class-switch {margin-right:4px}&:not(:has(.tw-key))>.ln-class-switch {margin-right:auto}}
+    &>p {margin:0 0 10px;&:empty {display:none}}
+    &:has(>p:not(:empty)) {--tw-top:296px}
+    &:is([data-kd-ui="dark"] *) {
+      --tw-top:314px;&:has(>p:not(:empty)) {--tw-top:348px}
+      & .kdz-week table :is(th,td).is-today {background:color-mix(in srgb,var(--tw-mint) 55%,var(--tw-paper));color:var(--tw-key)}
+      & .kdz-week tbody th b::after {content:"교시"}
+      & .kdz-week thead th:first-child {width:70px}
+    }
+    & .tw-key {
+      display:flex;flex:1 1 0;flex-wrap:wrap;gap:6px;min-width:0;list-style:none;margin:0;padding:0;
+      & li {display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0 11px;border-radius:7px;background:var(--t);color:var(--ti);font-size:15px;font-weight:700;& b {font-weight:560;font-variant-numeric:tabular-nums}}
+    }
+
+    & .kdz-week table {
+      & thead th {height:38px;font-size:15px!important}
+      & tbody :is(td,th) {height:clamp(52px,calc((100dvh - var(--tw-top,262px))/7),88px)!important;padding:4px!important}
+      & tbody th b {font-size:16px;font-weight:750}
+      & tbody th small {font-size:14px}
+      & td .none {visibility:hidden}
+      /* 지금 수업은 칸 전체가 아니라 수업 블록만 채운다. */
+      & tbody tr>td.is-now:not(:first-child):not(:has(.none)) {background:color-mix(in srgb,var(--tw-mint) 60%,var(--tw-paper))!important;box-shadow:none!important;outline:0}
+    }
+    & .tw-lesson {
+      display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;height:100%;min-height:44px;margin:0!important;padding:3px 6px;
+      border-radius:8px;background:var(--t);color:var(--ti);
+      & .s {font-size:14px!important;font-weight:620;line-height:1.3!important;color:inherit}
+      &>b {font-size:21px;font-weight:800;line-height:1.15;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+      &+& {margin-top:4px!important}
+      &:is(td:has(.tw-lesson+.tw-lesson)>*) {height:auto}
+      &[data-state=done] {background:var(--tw-soft);color:var(--tw-sub)}
+      &[data-state=next] {box-shadow:inset 0 0 0 2px var(--tw-key)}
+      &[data-state=now] {background:var(--tw-key);color:var(--tw-on)}
+    }
+    & .kdz-week .ln-week-pick {
+      height:100%;
+      &>span {
+        height:100%;min-height:42px;font-size:15px;
+        &>svg {color:var(--tw-sub)}
+        &:not([data-tone]) {color:var(--tw-sub)}
+        &[data-tone] {background:var(--t);border-color:color-mix(in srgb,var(--ti) 38%,var(--t));color:var(--ti);font-weight:700;&>svg {color:inherit}}
+        &[data-other] {border-style:dashed;background:transparent}
+      }
+    }
+
+    & .ln-class-week {
+      grid-template-columns:minmax(0,1fr) clamp(268px,21vw,320px);
+      &>.kdz-week {padding:12px}
+      &>aside {
+        color:var(--tw-ink);
+        &>h3 {margin:0 0 4px;font-size:17px}
+      }
+    }
+    & .tw-next {
+      margin:-16px -16px 16px;padding:15px 16px;border-bottom:1px solid var(--tw-line);border-radius:11px 11px 0 0;background:var(--tw-mint);color:var(--tw-ink);
+      & h3 {margin:0;font-size:15px;font-weight:700;color:var(--tw-key)}
+      & p {display:flex;align-items:baseline;flex-wrap:wrap;margin:4px 0 3px;font-size:18px;font-weight:750;line-height:1.3;& b {font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}& span {margin-left:11px;font-size:18px;overflow-wrap:anywhere}}
+      & small {display:inline-flex;align-items:center;font-size:15px;color:var(--tw-sub);font-variant-numeric:tabular-nums;& i {width:1px;height:12px;margin:0 9px;background:currentColor;opacity:.45}}
+      &[data-live] {background:var(--tw-key);color:var(--tw-on);& :is(h3,small) {color:inherit}}
+    }
+    & .tw-today {
+      list-style:none;margin:0 0 18px;padding:0;
+      & li {
+        display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:baseline;gap:9px;padding:9px 0;border-bottom:1px solid var(--tw-line);font-size:15px;color:var(--tw-ink);
+        & span {color:var(--tw-sub);font-variant-numeric:tabular-nums}
+        & b {font-size:16px;font-weight:780}
+        & em {font-style:normal;overflow-wrap:anywhere}
+        & time {color:var(--tw-sub);font-variant-numeric:tabular-nums}
+        &[data-state=done] {& :is(b,em) {color:var(--tw-sub);font-weight:560}}
+        &:is([data-state=next],[data-state=now]) :is(span,b) {color:var(--tw-key);font-weight:780}
+      }
+    }
+    & .tw-none {display:block;margin:0 0 18px;font-size:15px;color:var(--tw-sub)}
+    & aside .ln-week-memo {margin-bottom:10px;& h3 {font-size:17px}& p {margin:4px 0 0}}
+  }
+}
+@media print {
+  .ln-teacher-week .tw-lesson {margin:0!important;font-size:inherit!important;font-weight:inherit!important;&>b {display:block;margin-top:4px;font-size:13px;font-weight:500}}
+}
