@@ -31,7 +31,8 @@
     & table.ln-cuts-table tbody td:last-child>span {border-radius:5px!important; padding:3px 7px!important}
     & table.ln-navi-list {font-variant-numeric:tabular-nums}
     & .kdn-rcard-head small, & .kdn-rcard-foot small {white-space:normal!important; overflow-wrap:anywhere; word-break:keep-all; line-height:1.4}
-    & .kdn-rcard-foot {gap:6px}
+    & .kdn-rcard-foot {gap:6px;flex-wrap:wrap}
+    & .kdn-rcard-foot small {order:-1;flex:1 0 100%}
     & .kdn-rcard-foot button {padding-inline:8px!important}
     & .kdn-rcard-scale .z {min-width:3px; background:#407eae}
     & .kdn-rcard-scale .me {background:#cc4f17; box-shadow:0 0 0 1px #fff}
@@ -326,10 +327,11 @@
         padding:7px 12px;color:var(--ar-sub);font-size:14px;line-height:1.5;
         border-bottom:1px solid var(--ar-line);word-break:keep-all;
         & b {color:var(--ar-heading);margin-right:5px;font-weight:680}
+        &.is-foot {border-bottom:0}
       }
       & table.ln-navi-list {
         width:100%;font-variant-numeric:tabular-nums;line-height:1.4;
-        & .ln-cut-original {display:none!important}
+        & .ln-cut-original, & .nv-paper {display:none!important}
         & .nv-counts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;text-align:center}
         & .nv-counts > span+span {border-left:1px solid var(--ar-line)}
         & .nv-counts > [data-zero], & .nv-unlinked {color:var(--ar-sub)!important;font-weight:500}
@@ -364,9 +366,9 @@
               & > div {min-width:0;line-height:1.3;text-align:left}
               /* 전형 종류와 이름을 옆 칸의 교과·종합처럼 선으로 나누고, 저마다 가운데에 둔다. */
               &.has-title {
-                display:grid;grid-template-columns:82px minmax(0,1fr);gap:0;
+                display:grid;grid-template-columns:72px minmax(0,1fr);gap:0;
                 & > .nv-type-badge {justify-self:center}
-                & > div {margin-block:-1px;padding:0 8px 0 10px;border-left:1px solid var(--ar-line);text-align:center}
+                & > div {margin-block:-1px;padding:0 4px 0 8px;border-left:1px solid var(--ar-line);text-align:center}
               }
               & b {font-weight:670;display:block}
               & :is(small,em) {display:block;font-style:normal;font-weight:580!important;color:var(--ar-sub)!important;margin-top:1px!important;font-size:var(--ar-tag)!important}
@@ -401,16 +403,18 @@
             color:var(--ar-heading)!important;background:var(--ar-head)!important;font-size:14px!important;
             font-weight:680!important;line-height:1.35!important;padding:8px 3px!important;
             text-align:center!important;word-break:keep-all;white-space:normal!important;
-            &:nth-child(1), &:nth-child(2) {width:46px!important}
+            &:nth-child(1), &:nth-child(2) {width:42px!important}
             &:nth-child(3) {width:auto!important;text-align:left!important;padding-left:14px!important}
-            &:nth-child(4) {width:9%!important}
-            &:nth-child(5) {width:9%!important}
-            &:nth-child(6) {width:15%!important}
+            &:nth-child(4) {width:7.4%!important}
+            &:nth-child(5) {width:6.4%!important}
+            &:nth-child(6) {width:16%!important}
             &.ln-cut {width:6.5%!important;white-space:nowrap!important}
+            &.ln-cut-original {width:6.8%!important}
             &.ln-cut[data-basis] {background:var(--ar-blue)!important;color:var(--ar-rule)!important;box-shadow:inset 0 -3px var(--ar-rule)}
-            &:nth-child(10), &:nth-child(11) {width:9.5%!important}
-            &:nth-child(12) {width:10%!important}
-            &:last-child {width:78px!important}
+            &:nth-child(10) {width:9.2%!important}
+            &:nth-child(11) {width:8.4%!important}
+            &:nth-child(12) {width:8%!important}
+            &:last-child {width:72px!important}
           }
           & thead tr th,& tbody tr.kdn-nrt-row > td {
             border:0!important;border-right:1px solid color-mix(in srgb,var(--ar-line) 64%,transparent)!important;
@@ -428,14 +432,56 @@
           & tbody tr.kdn-nrt-row>td:nth-child(4) {color:var(--ar-sub)!important}
           & tbody tr.kdn-nrt-row>td:last-child, & thead tr th:last-child {border-right:0!important}
         }
-        &:is([data-no-grade],[data-no-minimum]) table.ln-navi-list thead tr th:nth-child(6) {width:18%!important}
+        &:is([data-no-grade],[data-no-minimum]) table.ln-navi-list thead tr th:nth-child(6) {width:17%!important}
+        /* 부족·여유는 제 칸에 둔다. 대표 전형 칸은 종류와 이름만 남겨 한 줄로 읽힌다. */
+        &:not([data-no-grade]) table.ln-navi-list {
+          & th.ln-cut-original, & tbody tr.kdn-nrt-row > td.ln-cut-original {display:table-cell!important}
+          & tbody tr.kdn-nrt-row > td.ln-cut-original {
+            background:var(--nv-bg)!important;padding:4px!important;vertical-align:middle;text-align:center!important;
+            color:var(--ar-sub)!important;font-size:14px!important;font-weight:650;white-space:nowrap;
+            & .nv-gap[data-side="1"] {color:var(--ar-bad)}
+            & .nv-gap[data-side="-1"] {color:var(--ar-good)}
+          }
+          & tbody tr.kdn-nrt-row > td.ln-track .nv-track-line.has-title :is(small,em) {display:none!important}
+        }
         &[data-no-grade][data-no-minimum] table.ln-navi-list thead tr th.ln-cut {width:9%!important}
       }
       @container navilist (min-width:960px) and (max-width:1310px) {
         & .nv-local-label {display:block}
-        & table.ln-navi-list thead tr th:nth-child(12) {width:9%!important}
+        & table.ln-navi-list thead tr th:nth-child(12) {width:7%!important}
         & table.ln-navi-list thead tr th:is(:nth-child(1),:nth-child(2)) {width:40px!important}
         & table.ln-navi-list thead tr th:last-child {width:68px!important}
+      }
+      /* 자리가 넉넉하면 대학과 모집단위도 나란히 두어 한 학과를 한 줄로 읽는다. */
+      @container navilist (min-width:1200px) {
+        &[data-no-minimum] table.ln-navi-list {
+          & .nv-unit-head, & tbody tr.kdn-nrt-row > td:nth-child(3) button.ln-unit-link {
+            display:grid!important;grid-template-columns:88px minmax(0,1fr);column-gap:10px;align-items:center;
+          }
+          & .nv-unit-head {
+            & i {display:none}
+            & > span:last-child {padding:2px 0 2px 10px;border-left:1px solid var(--ar-line)}
+          }
+          & thead tr th:nth-child(3) {padding-left:13px!important}
+          & tbody tr.kdn-nrt-row > td:nth-child(3) button.ln-unit-link > span:not(.nv-compact-type) {
+            display:block;padding-block:2px;padding-left:10px;border-left:1px solid var(--ar-line);
+          }
+        }
+      }
+      @container navilist (min-width:1400px) {
+        & table.ln-navi-list {
+          & .nv-unit-head, & tbody tr.kdn-nrt-row > td:nth-child(3) button.ln-unit-link {
+            display:grid!important;grid-template-columns:88px minmax(0,1fr);column-gap:10px;align-items:center;
+          }
+          & .nv-unit-head {
+            & i {display:none}
+            & > span:last-child {padding:2px 0 2px 10px;border-left:1px solid var(--ar-line)}
+          }
+          & thead tr th:nth-child(3) {padding-left:13px!important}
+          & tbody tr.kdn-nrt-row > td:nth-child(3) button.ln-unit-link > span:not(.nv-compact-type) {
+            display:block;padding-block:2px;padding-left:10px;border-left:1px solid var(--ar-line);
+          }
+        }
       }
       @container navilist (max-width:959px) {
         background:none!important;border-radius:0!important;
@@ -480,6 +526,29 @@
   }
 }
 
+/* 넓은 화면은 학생 띠, 제목과 단계, 본문을 세 덩어리로 나눈다. 본문만 흰 판에 담는다. */
+@media screen and (min-width:1100px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .nv-main {
+    margin-top:11px;
+    & .susi-beta-view-toolbar {margin-bottom:8px}
+    & .susi-beta-view-actions {grid-template-columns:auto!important}
+    & .susi-beta-hero + .ln-college-fold {
+      & .ln-fold-full {display:none!important}
+      & .ln-fold-small {display:inline!important}
+    }
+    & .susi-beta-hero .kd-support-plan-entry-actions > div {
+      gap:0!important;
+      & > * {border:0!important;background:none!important;color:var(--ar-sub)!important;font-size:14px!important;font-weight:600!important;padding:0 12px!important}
+      & > *+* {border-left:1px solid var(--ar-line)!important;border-radius:0!important}
+    }
+    & .ln-navi-results:not(:has(.ln-major-wrap)) {
+      box-sizing:border-box;padding:12px!important;gap:10px!important;
+      background:var(--ar-paper)!important;border:1px solid var(--ar-line)!important;border-radius:12px!important;
+      & > div:has(> .kdn-view-switch) {gap:10px!important}
+      & .nv-list-shell {margin-inline:-12px;max-width:none!important;border-width:1px 0!important;border-radius:0!important}
+    }
+  }
+}
 
 @media screen {
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .nv-main:has(.ln-navi-results) {
