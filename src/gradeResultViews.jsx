@@ -53,6 +53,11 @@ function StudentDistribution({ allRows, scoreOf, selected, maxScore, sorted, onS
   </>;
 }
 
+// 다섯 자리 학번에는 반·번호가 들어 있어, 이름 대신 학번을 보일 때는 반·번호를 다시 적지 않는다.
+const sidHasSeat = row => /^\d{5}$/.test(String(row?.sid || ""))
+  && Number(String(row.sid).slice(1, 3)) === Number(row.classNumber)
+  && Number(String(row.sid).slice(3)) === Number(row.number);
+
 export function ResultListDetail({ studentLinks, allRows = [], overview, onName, initialSid = "", onSelect, onBack, rows = [], scoreOf, maxScore = 100, written = [], areas = [], combined = false, total = 0, onEdit, cutoffs = [], order = "rank" }) {
   // 석차순이면 등급별로 묶고, 학번·반번호순이면 위 도구 줄에서 정한 순서(rows) 그대로 반별로 묶어요.
   const byRank = order === "rank";
@@ -101,10 +106,11 @@ export function ResultListDetail({ studentLinks, allRows = [], overview, onName,
   const segTotal = segs.reduce((t, item) => t + item.count, 0) || total || 1;
   const pos = selected?.rank && total ? Math.min(100, ((selected.rank - 0.5) / Math.max(1, total)) * 100) : null;
   let lastGrade = null;
-  return <div className="kdn-gr-split kgl">
+  const named = sorted.some(row => row.name);
+  return <div className="kdn-gr-split kgl" data-names={named ? undefined : "none"}>
     <div className="kdn-gr-list" ref={listRef} role="listbox" aria-label={`학생 목록 ${sorted.length}명 (위·아래 화살표로 이동)`} onKeyDown={onKey}>
       <div className="kdn-gr-list-head" aria-hidden="true">
-        <span>{byRank ? "석차" : "번호"}</span><b>이름</b><span>점수</span><span>등급</span>
+        <span>{byRank ? "석차" : "번호"}</span><b>{named ? "이름" : "학번"}</b><span>점수</span><span>등급</span>
       </div>
       {sorted.map(row => { const g = Number(row.grade) || 0; const key = byRank ? g : Number(row.classNumber) || 0; const head = key !== lastGrade; lastGrade = key; const cnt = head ? sorted.filter(item => (byRank ? Number(item.grade) || 0 : Number(item.classNumber) || 0) === key).length : 0;
         return <React.Fragment key={row.sid}>
@@ -112,7 +118,7 @@ export function ResultListDetail({ studentLinks, allRows = [], overview, onName,
             : <div className="kgl-gh is-cls" style={{ "--gc": "#64748b" }}><i aria-hidden="true" />{key ? `${key}반` : "반 없음"}<em>{cnt}명</em></div>)}
           <button type="button" data-kdn-bare role="option" tabIndex={row === selected ? 0 : -1} data-sid={row.sid} aria-selected={row === selected} className={row === selected ? "is-on" : ""} style={{ "--gc": g ? gradeColor(g, system) : "#9aa3b3" }} onClick={() => setSelectedSid(row.sid)}>
             <span className="no" title={byRank ? "석차" : "번호"}>{byRank ? row.rank || "-" : row.number || "-"}</span>
-            <span className="who"><b title={row.name || row.sid}>{row.name || row.sid}</b><small>{row.classNumber ? `${row.classNumber}반 ${row.number || ""}번` : row.sid}</small></span>
+            <span className="who"><b title={row.name || row.sid}>{row.name || row.sid}</b>{!row.name && (sidHasSeat(row) || !row.classNumber) ? null : <small>{row.classNumber ? `${row.classNumber}반 ${row.number || ""}번` : row.sid}</small>}</span>
             <span className="sc">{fmt(scoreOf(row), combined ? 2 : 1)}</span>
             {row.grade ? <span className="gr" style={{ background: gradeColor(row.grade, system), color: gradeInk(row.grade, system) }}>{row.grade}</span> : <span className="gr is-none">-</span>}
           </button>
@@ -121,16 +127,17 @@ export function ResultListDetail({ studentLinks, allRows = [], overview, onName,
     {selected && <section className="kdn-gr-detail" style={{ "--gc": selected.grade ? gradeColor(selected.grade, system) : "#9aa3b3" }}>
       <div className="kdn-gr-detail-head">
         <div className="tg-detail-identity">
-          {!selected.name && onName?.ids.has(selected.sid)
+          <b>{selected.name || selected.sid}</b>
+          {(selected.name || !sidHasSeat(selected)) && <small>{selected.classNumber || "-"}반 {selected.number || "-"}번{selected.name && <span>학번 {selected.sid}</span>}</small>}
+          {!selected.name && (onName?.ids.has(selected.sid)
             ? <NameEntryButton row={selected} open={onName.open}/>
-            : <b>{selected.name || "이름 미연결"}</b>}
-          <small>{selected.classNumber || "-"}반 {selected.number || "-"}번<span>학번 {selected.sid}</span></small>
+            : <small>이름 미연결</small>)}
           {selected.excluded && <strong>{selected.enrollmentStatus === "withdrawn" ? "자퇴" : "전출"} · 산출 제외</strong>}
         </div>
+        {studentLinks?.(selected)}
         {onBack && <button type="button" className="tg-return-sheet" data-kdn-bare onClick={() => onBack(selected.sid)}><ArrowLeft size={15} aria-hidden="true"/>성적표</button>}
         {onEdit && <button type="button" className="tg-detail-edit" data-kdn-bare onClick={() => onEdit(selected)}><PencilLine size={14} aria-hidden="true"/>성적 수정</button>}
       </div>
-      {studentLinks?.(selected)}
       <dl className="tg-detail-metrics" aria-label="학생 성적 요약">
         <div className={combined ? "is-result" : "is-exam"}>
           <dt>{combined ? "환산 점수" : "점수"}</dt>

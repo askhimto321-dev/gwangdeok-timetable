@@ -149,6 +149,11 @@
         & .sc {font-size:16px}
       }
       & .kdn-gr-list .kgl-gh {font-size:14px;font-weight:650}
+      /* 이름이 하나도 없으면 학번 칸을 머리글과 같은 가운데에 둔다. */
+      &[data-names=none] {
+        & .kdn-gr-list-head b {text-align:center}
+        & .kdn-gr-list>button .who {justify-content:center}
+      }
       & .kdn-gr-list>button.is-on {background:var(--desk-active)!important;box-shadow:inset 4px 0 var(--desk-accent)!important}
       & .kdn-gr-detail {
         & .kdn-gr-detail-head {
@@ -156,6 +161,7 @@
           padding-block:10px;
           & button.tg-detail-edit {background:var(--desk-accent)!important;color:var(--desk-on)!important}
         }
+        & .kdn-gr-detail-head .tg-detail-identity {align-items:center}
         & .tg-detail-identity small {font-size:15px;font-weight:550}
         & .tg-detail-metrics {
           padding-block:16px;
@@ -166,6 +172,7 @@
         & .kdn-gr-part, & .kdn-gr-part>b {font-size:16px}
         & .kdn-gr-part small, & .kdn-gr-pos .axis, & .kgl-track>span em {font-size:14px}
         @container score-detail (min-width:720px) {
+          & .tg-detail-metrics>div {flex:1 1 0!important}
           & .tg-detail-metrics dd {font-size:28px}
           & .tg-detail-metrics dd :is(small,span) {font-size:15px}
         }
@@ -175,8 +182,8 @@
         & .tg-detail-summary {
           margin:0!important;
           & dl {border:0;border-top:1px solid var(--desk-line);border-radius:0 0 9px 9px;background:var(--desk-soft);
-            padding:12px 16px;gap:8px 0;align-items:stretch;justify-content:space-between}
-          & dl>div {flex-direction:column;gap:4px;align-items:flex-start;padding-inline:12px;flex:auto;white-space:nowrap}
+            padding:12px 18px;gap:8px 0;align-items:stretch;justify-content:space-between}
+          & dl>div {flex-direction:column;gap:4px;align-items:flex-start;padding-inline:16px;flex:1 1 0;white-space:nowrap}
           & dl>div:first-child {padding-left:0}
           & dl>div:last-child {padding-right:0}
           & dt {font-size:14px;font-weight:570}

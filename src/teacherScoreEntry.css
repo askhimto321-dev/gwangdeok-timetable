@@ -279,7 +279,6 @@
     }
     /* 이름이 없는 학생의 상세 머리. 연한 바탕이므로 글자를 진하게 하고 반·번호와 같은 높이에 둔다. */
     & .kdn-gr-detail-head button.tg-add-name {align-self:center;width:fit-content!important;color:var(--kdn-accent-text)!important}
-    & .kdn-gr-detail-head .tg-detail-identity:has(>.tg-add-name) {align-items:center}
     & .student-name-cell button.tg-add-name {
       padding:2px 4px!important;min-height:25px!important;font-size:13px!important;gap:3px;
       background:var(--kdn-accent-soft,#def5ed)!important;color:var(--kdn-accent-text,#07594d)!important;
