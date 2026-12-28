@@ -202,7 +202,7 @@
       & col.c-d {width:clamp(94px,11cqi,108px)!important}
       & col.c-a {width:clamp(90px,11cqi,104px)!important}
       & col.c-h {width:clamp(47px,6.2cqi,72px)!important}
-      & col.c-s {width:clamp(80px,10cqi,102px)!important}
+      & col.c-s {width:clamp(80px,calc(30cqi - 151px),118px)!important}
       & col.c-view {width:clamp(56px,6.5cqi,62px)!important}
       &>thead>tr>th, &>tbody>tr:not(.kvt-detail)>td {
         height:36px;font-size:14px!important;border:1px solid var(--vd-grid)!important;
