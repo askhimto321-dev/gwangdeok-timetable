@@ -108,9 +108,6 @@
         &>thead>tr>th:nth-child(3) {width:18%}
         &>thead>tr>th:nth-child(4) {width:14%}
         &>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:9%;background:var(--co-grade-bg)!important;color:var(--co-grade)!important}
-        &[data-kind=admission]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {background:var(--co-info-bg)!important;color:var(--co-info)!important}
-        &[data-kind=admission]>thead>tr>th:nth-child(5) {width:7%}
-        &[data-kind=admission]>thead>tr>th:nth-child(6) {width:14%}
         &>thead>tr>th:is(:nth-child(7),:nth-child(8)) {background:var(--co-active)!important;color:var(--co-good)!important}
         &>thead>tr>th:nth-child(8) {width:11%}
         &>thead>tr>th:nth-child(9) {width:92px}
@@ -151,7 +148,8 @@
           &:is([data-expanded=true],:has(input:checked))>td {background:var(--co-active)!important}
           &[data-expanded=true] .co-expand svg {transform:rotate(180deg)}
         }
-        &[data-kind=favorites]>tbody>tr.co-row>td:is(:nth-child(5),:nth-child(6)) {font-weight:700!important;font-size:15px!important}
+        &>tbody>tr.co-row>td:is(:nth-child(5),:nth-child(6)) {font-weight:700!important;font-size:15px!important}
+        &>tbody>tr.co-row .co-reflection {display:block!important;margin-top:2px;font-size:13px;font-weight:500;color:var(--co-muted)}
         &>tbody>tr>td.co-detail {
           border:1px solid var(--co-edge)!important;background:var(--co-subtle)!important;padding:14px!important;
           text-align:start!important;white-space:normal!important;font-size:14px!important;
@@ -281,6 +279,21 @@
   }
 }
 
+/* 등급컷 머리글은 정렬 단추. 고른 기준은 칠로 알린다. 대학 탐색·관심 대학·NAVI 표가 함께 쓴다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app table:is(.co-table,.ln-navi-list) th>button.co-sort[data-kdn-bare] {
+    display:inline-flex!important;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:100%;min-width:0!important;min-height:30px!important;
+    margin:0!important;padding:0 2px!important;border:0!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;
+    color:inherit!important;font:inherit!important;line-height:1.3!important;white-space:nowrap!important;cursor:pointer;
+    & svg {flex:none;opacity:.55}
+    &:focus-visible {outline:2px solid currentColor!important;outline-offset:-1px!important}
+    @media (hover:hover) {&:hover {background:color-mix(in srgb,currentColor 14%,transparent)!important}}
+    &:is([data-sorted]>*) {background:var(--co-sort,#33568a)!important;color:var(--co-sort-ink,#fff)!important;& svg {opacity:1}}
+    &:is([data-kd-ui="dark"] *) {--co-sort:#a9cdf6;--co-sort-ink:#10202e}
+    &:is(.co-table *) {--co-sort:var(--ar-purple);--co-sort-ink:var(--ar-paper)}
+  }
+}
+
 /* 공백 없는 긴 모집단위는 한두 글자만 다음 줄로 밀리지 않게 한다. */
 @media screen and (min-width:1001px) {
   html:root body .kdn-app .co-overview.ln-college table.co-table>tbody>tr.co-row>td:nth-child(3),
@@ -294,7 +307,8 @@
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-college.co-overview {
     & .co-results, & .co-left {min-width:0}
     & .co-left {display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-content:start}
-    & .co-secondary {display:none}
+    & .co-secondary:not([data-region]) {display:none}
+    & .co-secondary[data-region] {display:block;font-size:13px;font-weight:500;margin-top:2px;color:var(--co-muted)}
     & .co-toolbar button.co-dock-toggle[aria-expanded=true] {
       color:var(--co-good)!important;background:var(--co-active)!important;border-color:var(--co-edge)!important;
     }
@@ -349,9 +363,8 @@
         &>thead>tr>th:nth-child(3) {width:21%}
         &>thead>tr>th:nth-child(8) {width:17%}
         &>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:12%}
-        &[data-kind=admission]>thead>tr>th:nth-child(6) {width:17%}
         &>tbody>tr.co-row>td[data-control] {padding:0!important}
-        &[data-kind=favorites]>tbody>tr.co-row>td:is(:nth-child(5),:nth-child(6)) {
+        &>tbody>tr.co-row>td:is(:nth-child(5),:nth-child(6)) {
           font-size:14px!important;letter-spacing:-.02em;padding-inline:2px!important
         }
         &>tbody>tr.co-row>td button.co-open svg {display:none}
@@ -362,7 +375,6 @@
         &>tbody>tr.co-row[data-expanded=true]>td button.co-open {color:var(--co-good)!important}
         &>tbody>tr.co-row .co-secondary {display:block;font-size:13px;font-weight:500;margin-top:2px;color:var(--co-muted)}
         &>thead>tr>th:nth-child(4),&>tbody>tr>td:nth-child(4),
-        &[data-kind=admission]>thead>tr>th:nth-child(5),&[data-kind=admission]>tbody>tr>td:nth-child(5),
         &[data-kind=favorites]>thead>tr>th:nth-child(9),&[data-kind=favorites]>tbody>tr>td:nth-child(9) {display:none}
       }
     }
@@ -442,7 +454,7 @@
         }
         &>thead>tr>th:nth-child(7) {background:var(--ar-blue)!important;color:var(--ar-rule)!important}
         &>thead>tr>th:nth-child(8) {background:var(--ar-mint)!important;color:var(--ar-good)!important}
-        &[data-kind=favorites]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {
+        &>thead>tr>th:is(:nth-child(5),:nth-child(6)) {
           color:var(--ar-purple)!important;background:color-mix(in srgb,var(--ar-head) 38%,var(--ar-lilac))!important;
         }
         &>thead>tr>th:is(:nth-child(2),:nth-child(3)),&>tbody>tr.co-row>td:is(:nth-child(2),:nth-child(3)) {
@@ -477,8 +489,7 @@
         &>thead>tr>th:nth-child(7) {width:13%}
         &>thead>tr>th:nth-child(2) {width:17%}
         &>thead>tr>th:nth-child(3) {width:auto}
-        &[data-kind=favorites]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:13%}
-        &[data-kind=admission]>thead>tr>th:nth-child(6) {width:20%}
+        &>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:13%}
       }
     }
     @container college-overview (max-width:1000px) {
@@ -487,7 +498,7 @@
       & .co-results[data-docked=true] .co-grid table.co-table[data-kind] {
         &>thead>tr>th:nth-child(8) {width:100px}
         &>thead>tr>th:nth-child(7) {width:74px}
-        &[data-kind=favorites]>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:78px}
+        &>thead>tr>th:is(:nth-child(5),:nth-child(6)) {width:84px}
         &>tbody>tr.co-row>td:nth-child(8) {padding-inline:2px!important}
         &>tbody>tr.co-row>td .co-state {padding-inline:4px;gap:3px}
       }

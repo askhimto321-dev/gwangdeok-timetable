@@ -1,6 +1,6 @@
 import { NaviTypeBadge } from "./NaviBadges.jsx";
 import React, { useId, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp, Search, X, PanelLeft, PanelRightOpen, PanelRightClose, List } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp, Search, X, PanelLeft, PanelRightOpen, PanelRightClose, List, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import "./collegeOverview.css";
 import "./lnMajorOverview.css";
 import { AdmissionStatusIcon } from "./AdmissionStatusIcon.jsx";
@@ -348,10 +348,31 @@ export function filterCollegeRows(rows, statusFor, {query="",filter=""}={}) {
   const filtered=statusFor && filter ? searched.filter(row=>bucket(row)===filter) : searched;
   return {searched,filtered,bucket};
 }
+// 등급컷 머리글을 누를 때마다 낮은순 → 높은순 → 원래 순서로 돌아간다. 컷이 없는 줄은 늘 맨 뒤에 둔다.
+export const nextCutSort=(sort,key)=>sort?.key!==key ? {key,down:false} : sort.down ? null : {key,down:true};
+export function sortByCut(rows,sort,cutsOf) {
+  if (!sort) return rows;
+  const value=row=>{
+    const bounds=cutsOf(row)?.[sort.key];
+    return bounds ? bounds[sort.down?1:0] : null;
+  };
+  return rows.map((row,index)=>({row,index,at:value(row)})).sort((a,b)=>
+    (a.at==null)-(b.at==null) || (a.at==null ? 0 : sort.down ? b.at-a.at : a.at-b.at) || a.index-b.index
+  ).map(entry=>entry.row);
+}
+export function CutSortHead({label,name=label,sort,onSort,...props}) {
+  const on=sort?.key===name;
+  const Icon=on ? sort.down?ArrowDown:ArrowUp : ArrowUpDown;
+  return <th scope="col" {...props} data-sorted={on||undefined} aria-sort={on ? sort.down?"descending":"ascending" : "none"}>
+    <button type="button" className="co-sort" data-kdn-bare onClick={()=>onSort(nextCutSort(sort,name))}
+      title={on ? sort.down?"원래 순서로":"높은 등급컷부터" : "낮은 등급컷부터"}>{label}<Icon size={15} strokeWidth={2.4} aria-hidden="true"/></button>
+  </th>;
+}
 export function CollegeTable({rows, admission=false, renderMajor, details, onSelect, onFavorite, isFavorite, caption, statusFor, scope, onScopeChange, statusTabs}) {
   const [detail,setDetail] = useState(false);
   const [page,setPage] = useState(0);
   const [localScope,setLocalScope] = useState({});
+  const [sort,setSort] = useState(null);
   const {query="",filter=""}=scope ?? localScope;
   const setScope=onScopeChange ?? setLocalScope;
   // NAVI 컷과 판정 데이터가 늦게 연결되어도 비교·인쇄에는 최신 값을 사용한다.
@@ -384,7 +405,8 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
   },[canDock,folded,!!compare.grid]);
   if (!rows.length && !statusTabs) return null;
   const filters=[["","전체"],["satisfied","충족"],["unsatisfied","미충족"],["no-minimum","최저 없음"],["other","확인 필요"]];
-  const {searched,filtered,bucket}=filterCollegeRows(rows,statusFor,{query,filter});
+  const {searched,filtered:matched,bucket}=filterCollegeRows(rows,statusFor,{query,filter});
+  const filtered=sortByCut(matched,sort,row=>details(row).cuts);
   const counts={"":searched.length};
   if (statusFor) for (const row of searched) {
     const id=bucket(row);
@@ -462,7 +484,7 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
       }
     }}>
       <div className="co-left" ref={listRef}>
-        {filtered.length ? <CollegeRows key={JSON.stringify([index,query,filter])} rows={visible}
+        {filtered.length ? <CollegeRows key={JSON.stringify([index,query,filter,sort])} rows={visible} sort={sort} onSort={next=>{setSort(next);setPage(0);setPicked(null);}}
           details={details} compare={compare} renderMajor={renderMajor} caption={caption} counseling={counseling} admission={admission}
           dock={canDock?{id:dockId,currentKey,open:openDock,close:closeDock}:null}
           onSelect={onSelect} onFavorite={onFavorite} isFavorite={isFavorite} setDetail={setDetail}/>
@@ -485,11 +507,11 @@ export function CollegeTable({rows, admission=false, renderMajor, details, onSel
 }
 
 // 한 행의 비교·관심 저장은 상세 열기와 독립적이다. 인쇄는 기존 상담 카드와 전형표를 사용한다.
-function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admission,onSelect,onFavorite,isFavorite,setDetail,dock}) {
+function CollegeRows({rows,sort,onSort,details,compare,renderMajor,caption,counseling,admission,onSelect,onFavorite,isFavorite,setDetail,dock}) {
   const [active,setActive]=useState(null);
   const panel=useId();
   const trigger=useRef(null);
-  const metrics=admission?["지역","반영 과목"]:["50% 컷","70% 컷"];
+  const metrics=["50% 컷","70% 컷"];
   const columns=["전형",...metrics,"수능 최저","모의 판정"];
   useLayoutEffect(()=>{
     const button=trigger.current;
@@ -503,7 +525,7 @@ function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admiss
     <table className="co-table" data-kind={admission?"admission":"favorites"} aria-label={caption+" 표"}>
       <thead><tr>
         <th scope="col" title="전형 2~3건을 고르면 비교할 수 있습니다">비교</th><th scope="col">대학</th><th scope="col">모집단위</th>
-        {columns.map(label=><th scope="col" key={label}>{label}</th>)}
+        {columns.map(label=>metrics.includes(label) ? <CutSortHead key={label} label={label} sort={sort} onSort={onSort}/> : <th scope="col" key={label}>{label}</th>)}
         {counseling && <th scope="col">상세</th>}{onFavorite && <th scope="col">관심</th>}
       </tr></thead>
       <tbody>{rows.map(row=>{
@@ -530,16 +552,17 @@ function CollegeRows({rows,details,compare,renderMajor,caption,counseling,admiss
             <td><button type="button" className="co-open" data-kdn-bare data-campus={campus && campus[1].length>8 ? true : undefined} aria-expanded={counseling || dock?open:undefined}
               aria-controls={open?(dock?.id || panel):undefined} aria-label={title+(open?" 상세 접기":" 상세 보기")}>
               <span>{campus ? <>{campus[1]}<wbr/><span className="ar-campus">{campus[2]}</span></> : row.university}</span>{!counseling && <ChevronRight size={15} aria-hidden="true"/>}
-            </button>{dock && admission && row.region && <small className="co-secondary">{row.region}</small>}</td>
+            </button>{admission && row.region && <small className="co-secondary" data-region>{row.region}</small>}</td>
             <td><span className="co-department">{specialty ? <>{specialty[1]}<wbr/><span className="co-specialty">{specialty[2]}</span></> : department}</span>
               {dock && item.fields["전형"]!=="–" && <small className="co-secondary">{item.fields["전형"]}</small>}</td>
             {columns.map(label=>{
-              const value=label==="지역" ? row.region : item.fields[label];
+              const value=item.fields[label];
               const empty=value==null || value==="" || value==="–" || value==="-";
-              return <td key={label} className="co-value" data-cut={!admission && metrics.includes(label) ? (String(value).includes("–") ? "range" : "single") : undefined} data-minimum={label==="수능 최저" && /[0-9]/.test(value) ? "rule" : undefined}>
+              return <td key={label} className="co-value" data-cut={metrics.includes(label) ? (String(value).includes("–") ? "range" : "single") : undefined} data-minimum={label==="수능 최저" && /[0-9]/.test(value) ? "rule" : undefined}>
                 <small aria-hidden="true">{label}</small>
                 {empty ? <span className="co-missing" aria-label="자료 없음">–</span>
                   : label==="모의 판정" ? <span className="co-state" data-status={item.status} title={value}><AdmissionStatusIcon status={item.status}/><span>{resultLabel}</span></span> : value}
+                {admission && label==="전형" && item.fields["반영 과목"]!=="–" && <small className="co-reflection">{item.fields["반영 과목"]}</small>}
               </td>;
             })}
             {counseling && <td className="co-expand"><span>{open?"접기":"상세 보기"}<ChevronDown size={15} aria-hidden="true"/></span></td>}

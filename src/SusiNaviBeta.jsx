@@ -35,7 +35,7 @@ import { isNewUi } from "./uiMode.js";
 import "./naviResults.css";
 import { NaviBandBadge, NaviTypeBadge } from "./NaviBadges.jsx";
 import "./naviConnection.css";
-import { CollegeFold, CollegeMajor, useCollegeCompare, useLightCollege } from "./LnCollege.jsx";
+import { CollegeFold, CollegeMajor, CutSortHead, useCollegeCompare, useLightCollege } from "./LnCollege.jsx";
 import MinimumCalcStrip from "./MinimumCalcStrip.jsx";
 import { mergeDuplicateTracks } from "./trackDedupe.js";
 import { loadSupportPlan, loadCompareTray, mutateWorkspaceList, subscribeSupportPlanChanges } from "./supportPlanStore.js";
@@ -1750,10 +1750,25 @@ const ADMISSION_TYPE_CHIP_META = {
   talent: { color: "#1c7a63", background: "#e8f7f1", borderColor: "#b7e2d1" },
   other: { color: "#5c6577", background: "#f0f2f6", borderColor: "#d4d9e2" },
 };
+// 표에서는 화면에 보이는 대표 전형의 컷으로, 다른 보기에서는 기존처럼 가장 낮은 컷으로 견준다.
+const CUT_SORT_PATTERN = /^cut(50|70)(Down)?$/;
+function sortNaviByCut(rows, id, shownCut) {
+  const match = id.match(CUT_SORT_PATTERN);
+  if (!match) return rows;
+  const [, basis, down] = match;
+  const at = new Map(rows.map(entry => [entry, shownCut ? shownCut(entry, basis) : cutForRow(entry, basis)]));
+  const missing = value => value == null || !Number.isFinite(value);
+  return rows.sort((a, b) => {
+    const x = at.get(a), y = at.get(b);
+    return missing(x) - missing(y) || (missing(x) ? 0 : down ? y - x : x - y) || a.row[3].localeCompare(b.row[3], "ko");
+  });
+}
 const RESULT_SORT_LABELS = {
   default: "기본 정렬",
   cut50: "50%컷 낮은순",
+  cut50Down: "50%컷 높은순",
   cut70: "70%컷 낮은순",
+  cut70Down: "70%컷 높은순",
   supportUp: "상향 → 하향",
   supportDown: "하향 → 상향",
 };
@@ -3079,13 +3094,15 @@ export default function SusiNaviBetaView({
       return Math.min(...labels.map(label => supportOrder[label] ?? 9));
     };
     const sorted = [...matches];
-    if (resultSort === "cut50") sorted.sort((a, b) => cutForRow(a, "50") - cutForRow(b, "50") || a.row[3].localeCompare(b.row[3], "ko"));
-    if (resultSort === "cut70") sorted.sort((a, b) => cutForRow(a, "70") - cutForRow(b, "70") || a.row[3].localeCompare(b.row[3], "ko"));
+    sortNaviByCut(sorted, resultSort, isNewUi() && resultLayout === "list" && ((entry, basis) => {
+      const track = rowPrimaryTrack(entry.row, conversion?.value, cutoffBasis) || rowPrimaryTrack(entry.row, conversion?.value, cutoffBasis === "70" ? "50" : "70");
+      return basis === "50" ? track?.cut50 : track?.cut70;
+    }));
     if (resultSort === "supportUp") sorted.sort((a, b) => supportRank(a) - supportRank(b) || cutForRow(a, cutoffBasis) - cutForRow(b, cutoffBasis));
     if (resultSort === "supportDown") sorted.sort((a, b) => supportRank(b) - supportRank(a) || cutForRow(a, cutoffBasis) - cutForRow(b, cutoffBasis));
     sorted.bandCounts = bandCounts;
     return sorted;
-  }, [enriched, connectionFocus, connectionFocusDepartmentMatched, deferredQuery, regionFilters, fieldFilters, admissionFilters, minimumFilters, supportFilters, cutoffBasis, favoriteOnly, favorites, conversion?.value, resultSort]);
+  }, [enriched, connectionFocus, connectionFocusDepartmentMatched, deferredQuery, regionFilters, fieldFilters, admissionFilters, minimumFilters, supportFilters, cutoffBasis, favoriteOnly, favorites, conversion?.value, resultSort, resultLayout]);
 
   const connectionEntryCacheRef = useRef({ source: null, cutoffBasis: "", conversionGroup: "", entries: [] });
   const connectionEntries = useMemo(() => {
@@ -3508,7 +3525,7 @@ export default function SusiNaviBetaView({
               <MultiFilterSelect compact label="계열" values={fieldFilters} onChange={setFieldFilters} options={fields}/>
               <MultiFilterSelect compact label="전형" values={admissionFilters} onChange={setAdmissionFilters} options={["교과", "종합", "정시"]}/>
               <MultiFilterSelect compact label="수능최저" values={minimumFilters} onChange={setMinimumFilters} options={["있음", "없음"]}/>
-              <label className="susi-beta-sort-control" style={ui.resultSortControl}><span>정렬</span><b>{RESULT_SORT_LABELS[resultSort] || "기본 정렬"}</b><ChevronDown size={14}/><select aria-label="대학 상세 결과 정렬" value={resultSort} onChange={event => setResultSort(event.target.value)} style={ui.resultSortNative}><option value="default">기본 정렬</option><option value="cut50">50%컷 낮은순</option><option value="cut70">70%컷 낮은순</option><option value="supportUp">상향 → 하향</option><option value="supportDown">하향 → 상향</option></select></label>
+              <label className="susi-beta-sort-control" style={ui.resultSortControl}><span>정렬</span><b>{RESULT_SORT_LABELS[resultSort] || "기본 정렬"}</b><ChevronDown size={14}/><select aria-label="대학 상세 결과 정렬" value={resultSort} onChange={event => setResultSort(event.target.value)} style={ui.resultSortNative}><option value="default">기본 정렬</option><option value="cut50">50%컷 낮은순</option><option value="cut50Down">50%컷 높은순</option><option value="cut70">70%컷 낮은순</option><option value="cut70Down">70%컷 높은순</option><option value="supportUp">상향 → 하향</option><option value="supportDown">하향 → 상향</option></select></label>
             </div>
             {isNewUi() ? <SupportBandTiles counts={filtered.bandCounts} active={supportFilters} disabled={supportFilterDisabled} onToggle={label => setSupportFilters(current => current.includes(label) ? current.filter(value => value !== label) : [...current, label])} onReset={() => setSupportFilters([])} /> : <div style={ui.resultSupportQuick}><span>지원 구간</span>{Object.entries(SUPPORT_META).map(([label, meta]) => {
               const active = supportFilters.includes(label);
@@ -3566,7 +3583,7 @@ export default function SusiNaviBetaView({
               isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
               : isNewUi() && resultLayout === "grid" && visibleResultRows.length ? <NaviResultGrid rows={visibleResultRows} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis} onOpenCases={onOpenCases} onOpenCard={openCardFor} mockGrades={effectiveStudent?.latestMockGrades || null}
               isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
-              : isNewUi() && resultLayout === "list" && visibleResultRows.length ? <NaviListing compare={listingCompare} round={effectiveStudent?.latestMockLabel} initialOpenKey={returnedKeyRef.current} rows={visibleResultRows} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis} onOpenCases={onOpenCases} onOpenCard={openCardFor} mockGrades={effectiveStudent?.latestMockGrades || null}
+              : isNewUi() && resultLayout === "list" && visibleResultRows.length ? <NaviListing compare={listingCompare} resultSort={resultSort} onSort={setResultSort} round={effectiveStudent?.latestMockLabel} initialOpenKey={returnedKeyRef.current} rows={visibleResultRows} convertedGrade={conversion?.value} cutoffBasis={cutoffBasis} onOpenCases={onOpenCases} onOpenCard={openCardFor} mockGrades={effectiveStudent?.latestMockGrades || null}
               isFavorite={isRowFavorite} favoriteEnabled={Boolean(selectedStudent?.sid && onToggleFavorite)} onToggleFavorite={onToggleFavorite} />
               : (visibleResultRows.length ? visibleResultRows.map(({ row, minimums, minimumEvaluations, minimumHistories, minimumImprovements, courseRules, changes2028, schedules, caseStats, recommendation, recommendationProgress, schoolTrend }, index) => <ResultCard
               key={`${universityIdentityKey(row[3], row[1])}-${unitIdentityKey(row[5])}-${compactText(row[6] || "공통")}`}
@@ -4169,11 +4186,13 @@ function naviListContext(rows, convertedGrade) {
   };
 }
 
-function NaviListing({ compare, round, initialOpenKey = "", rows = [], convertedGrade, cutoffBasis = "70", isFavorite, favoriteEnabled, onToggleFavorite, onOpenCases, onOpenCard, mockGrades = null }) {
+function NaviListing({ compare, resultSort = "default", onSort, round, initialOpenKey = "", rows = [], convertedGrade, cutoffBasis = "70", isFavorite, favoriteEnabled, onToggleFavorite, onOpenCases, onOpenCard, mockGrades = null }) {
   const [openKey, setOpenKey] = useState(initialOpenKey || "");
   const order = ["상향", "소신", "적정", "안정", "하향"];
   const modern = isNewUi();
   const [majorKey,setMajorKey]=useState("");
+  const sortMatch=resultSort.match(CUT_SORT_PATTERN);
+  const sortState=sortMatch && {key:sortMatch[1],down:!!sortMatch[2]};
   const entry=modern && majorKey && rows.find(item=>naviListingKey(item.row)===majorKey);
   const { hasGrade, hasMinimum } = naviListContext(rows, convertedGrade);
   const returnRow = useRef(null);
@@ -4228,7 +4247,10 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
         <th style={{ padding: "12px 10px", fontWeight: 700, textAlign: "center" }}>{modern ? <span className="nv-counts"><span>교과</span><span>종합</span></span> : "교과 · 종합"}</th>
         {modern && <>
           <th className="no-print ln-track" scope="col">대표 전형</th>
-          {["50","70"].map(basis=><th key={basis} className="no-print ln-cut" scope="col" data-basis={basis===cutoffBasis || undefined}>{basis}% 컷</th>)}
+          {["50","70"].map(basis=>onSort
+            ? <CutSortHead key={basis} label={basis+"% 컷"} name={basis} className="no-print ln-cut" data-basis={basis===cutoffBasis || undefined}
+              sort={sortState} onSort={next=>onSort(next ? "cut"+next.key+(next.down?"Down":"") : "default")}/>
+            : <th key={basis} className="no-print ln-cut" scope="col" data-basis={basis===cutoffBasis || undefined}>{basis}% 컷</th>)}
         </>}
         <th className={modern ? "ln-cut-original" : undefined} style={{ padding: "12px 10px", fontWeight: 700 }}>가장 가까운 전형 컷 ({cutoffBasis}%)</th>
         <th style={{ padding: "12px 10px", fontWeight: 700 }} className="nv-band-col">지원 구간</th>
@@ -4240,7 +4262,7 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
         const [, region, , university, , unit2027, field, teaching = [], holistic = []] = row;
         // 페이지 중간에서도 대학을 알 수 있도록 대학명은 유지하고 경계선으로 묶음을 구분합니다.
         const prevUniversity = rowIndex > 0 ? rows[rowIndex - 1]?.row?.[3] : null;
-        const newGroup = prevUniversity !== university;
+        const newGroup = !sortState && prevUniversity !== university;
         const primary = rowPrimaryTrack(row, convertedGrade, cutoffBasis);
         // Only display the other published cut when the chosen basis is missing.
         // The fallback never changes sorting, the support band or the grade difference.
