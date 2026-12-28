@@ -551,7 +551,7 @@ function FoldField({ fold, label, text, tag, color, limit, check, ok, metaLine, 
   </div>;
 }
 
-function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly = false, meta, hint = "", color = "#ea580c", tag = "", share = null, ok = [], onOk = null, writing = false, openEntry = null }) {
+function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly = false, meta, hint = "", color = "#ea580c", tag = "", share = null, ok = [], onOk = null, writing = false, openEntry = null, note = null }) {
   const locked = useContext(ReadOnlyContext) || readOnly;
   const fixed = autoFixRecordText(text);
   const metaLine = meta?.at && <small>{meta.by ? `${meta.by} · ` : ""}{new Date(meta.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>;
@@ -582,8 +582,10 @@ function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly =
       {!writing && fixButton}
       {share ? <span className="krw-part" title="이 활동 바이트 (한도는 총합본 기준)"><b>{neisBytes(text).toLocaleString()}</b> byte{share.total ? <span>{` · 합계의 ${Math.round((neisBytes(text) / share.total) * 100)}%`}</span> : null}</span> : <ByteMeter text={text} limit={limit} />}</div>
     {input}
-    {writing && (metaLine || fixButton) && <div className="krw-field-foot">{metaLine}{fixButton}</div>}
-    {check && <IssueList text={text} ok={ok} onToggle={locked ? null : onOk} />}
+    {writing ? <div className="krw-field-status">
+      {check && <IssueList text={text} ok={ok} onToggle={locked ? null : onOk} />}
+      {note}{fixButton}{metaLine}
+    </div> : check && <IssueList text={text} ok={ok} onToggle={locked ? null : onOk} />}
   </div>;
 }
 
@@ -1086,7 +1088,7 @@ function DupStudentNote({ dups, sid, onPick }) {
   const Tag = writingDesk ? "details" : "div";
   const Caption = Tag === "details" ? "summary" : "b";
   return <Tag className="krw-dupnote" role="alert">
-    <Caption><AlertTriangle size={15} /> {mine.every(item => item.similar) ? "유사 문장" : "중복·유사 문장"} {mine.length}건</Caption>
+    <Caption><AlertTriangle size={15} /> {mine.every(item => item.similar) ? "유사 문장" : "중복·유사 문장"} {mine.length}건{Tag === "details" && <ChevronDown className="krw-dup-more" size={15} />}</Caption>
     <ul>{mine.slice(0, 3).map((item, index) => <li key={index}>{myAreas(item).map(label => <span key={label} className="krw-dup-area">{label}</span>)}<q>{item.sentence}</q><span>{others(item).map(p => <button key={p.sid} type="button" data-kdn-bare onClick={() => onPick(p.sid, p.area)}>{p.label}</button>)}</span></li>)}{mine.length > 3 && <li className="more">외 {mine.length - 3}개 · {writingDesk ? "더보기에서 문장 비교" : "위쪽 ‘어떤 문장인지 보기’"}로 모두 확인</li>}</ul>
   </Tag>;
 }
@@ -2165,6 +2167,9 @@ function HomeroomWriter({ studentJump, owner, findHost, year, grade, classOption
     setView("student");
   }, [setView]);
   const current = students.find(s => s.sid === sid);
+  // 한 영역만 쓸 때는 중복 문장 안내를 글칸 아래 점검 줄에 함께 둔다.
+  const dupInField = compact && focus !== "all";
+  const dupNote = current && <DupStudentNote dups={dups} sid={current.sid} onPick={pickDup} />;
   const idx = shown.findIndex(s => s.sid === sid);
   const go = step => { const next = shown[idx + step]; if (next) pickStudent(next.sid); };
   const saveNow = useCallback(async () => { if (await rec.save()) showToast?.("저장했어요.", "success"); }, [rec, showToast]);
@@ -2249,11 +2254,11 @@ function HomeroomWriter({ studentJump, owner, findHost, year, grade, classOption
           {!compact && hopeField}
           {!compact &&
             <EventStrip items={eventsOf(current)} rec={rec} sid={current.sid} onFocus={area => { if (focus !== "all") setFocus(area); }} />}
-          <DupStudentNote dups={dups} sid={current.sid} onPick={pickDup} />
+          {!dupInField && dupNote}
           <WritingAreas panelId={panelId} student={current} rec={rec} focus={focus} setFocus={setFocus} eventsOf={eventsOf}
             limitOf={lim} check={check} ok={okOf(current.sid)} />
           <div ref={fieldsRef} role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${focus}`} className="krw-writing-fields">
-          {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}>{!compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}<Field writing={compact} fold={compact && focus === "all" && folds.field(key)} label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
+          {HOMEROOM_AREAS.filter(key => focus === "all" || focus === key).map(key => <React.Fragment key={key}>{!compact && <EventBox items={eventsOf(current, key)} rec={rec} sid={current.sid} area={key} />}<Field writing={compact} fold={compact && focus === "all" && folds.field(key)} label={RECORD_AREAS[key].label} color={AREA_COLOR[key]} text={rec.textOf(current.sid, key)} limit={lim(key)} check={check} ok={okOf(current.sid)} onOk={toggleOk(current.sid)} rows={focus === "all" ? (key === "career" ? 8 : 6) : 12} note={dupInField && dupNote} meta={rec.metaOf(current.sid, key)} onChange={value => rec.edit(`s|${current.sid}|${key}`, value)} />
             </React.Fragment>)}
           </div>
           {compact && <StudentWorkflow students={students} shown={shown} sid={sid} index={idx} count={shown.length} onStep={go}
