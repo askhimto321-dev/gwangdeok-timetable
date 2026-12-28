@@ -1,3 +1,4 @@
+import { NaviTypeBadge } from "./NaviBadges.jsx";
 import React, { useId, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronRight, ChevronLeft, Star, ArrowLeft, Columns3, Printer, Landmark, CircleCheck, CircleHelp, Search, X, PanelLeft, PanelRightOpen, PanelRightClose, List } from "lucide-react";
 import "./collegeOverview.css";
@@ -172,7 +173,8 @@ function MajorMinimum({ result, grades, round, children }) {
   const showSum=count>0 && studentSum!=null && !each;
   // 일부 전형표는 원문에 등급 합 숫자만 둔다. 위에 표시한 기준을 단독 숫자로 반복하지 않는다.
   const numericRule=/^\d+(?:\.\d+)?$/.test(String(ruleText??"").trim());
-  const note=numericRule ? (hasRule && Number(ruleText)===Number(threshold) ? "" : "원문 기준 "+ruleText)
+  const planNote=result?.linkCode==="hannam-2028";
+  const note=planNote ? reason : numericRule ? (hasRule && Number(ruleText)===Number(threshold) ? "" : "원문 기준 "+ruleText)
     : ruleText || reason || "전형별 수능 최저 기준을 확인하세요.";
   const repeatsRule=hasRule && !each && String(ruleText || "").replace(/\s/g,"")===count+"합"+threshold;
   return <section className="ln-major-test">
@@ -181,11 +183,12 @@ function MajorMinimum({ result, grades, round, children }) {
     </div>
     {children}
     <div className="ln-major-min" role="status">
-      <b data-status={status || "pending"}><AdmissionStatusIcon status={status}/>{statusText[status] || "확인 필요"}</b>
+      <b data-status={status || "pending"}><AdmissionStatusIcon status={status}/>{planNote ? result.label : statusText[status] || "확인 필요"}</b>
       {hasRule && <span>대학 기준 <strong>{each?`${count}개 각 ${threshold}등급`:`${count}합 ${threshold}`} 이내</strong></span>}
       {showSum && <span>학생 성적 <strong>{count}합 {studentSum}</strong></span>}
     </div>
-    {status!=="no-minimum" && !repeatsRule && note && <p>{note}</p>}
+    {(planNote || status!=="no-minimum") && !repeatsRule && note && <p>{note}</p>}
+    {planNote && <p><a href={result.sourceUrl} target="_blank" rel="noopener noreferrer">{result.source}</a></p>}
     {hasGrades ? <dl className="ln-mock-tests">{gradeLabels.map(label=>
       <div key={label} data-counted={reflected.has(label)}>
         <dt>{reflected.has(label) && <span aria-label="판정 반영">● </span>}{label}</dt>
@@ -195,7 +198,7 @@ function MajorMinimum({ result, grades, round, children }) {
   </section>;
 }
 
-export function CollegeMajor({university,department,region,fields=[],tracks=[],grades,round,progress,loading,caption,cutoffBasis,onBack,onMore,children,inline=false,docked=false}) {
+export function CollegeMajor({university,department,region,representativeKind,fields=[],tracks=[],grades,round,progress,loading,caption,cutoffBasis,onBack,onMore,children,inline=false,docked=false}) {
   const paper=useRef(null);
   const [index,setIndex]=useState(0);
   const current=tracks[index] || tracks[0];
@@ -254,7 +257,7 @@ export function CollegeMajor({university,department,region,fields=[],tracks=[],g
       <div className="ln-major-body">
         <section className="ln-major-track">
           <div className="ln-major-heading"><h3>{representative ? "대표 전형" : "전형 정보"}</h3>{year && <span>{year}</span>}</div>
-          {representative ? <strong className="ln-track-name">{representative}</strong> : trackPicker}
+          {representative ? <strong className="ln-track-name">{representativeKind && <NaviTypeBadge kind={representativeKind}/>} {representative}</strong> : trackPicker}
           {!!facts.length && <dl className="ln-major-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
           {!!cuts.length && <dl className="ln-major-cuts">{cuts.map(([label,value])=><div key={label} data-basis={!!cutoffBasis && label.includes(cutoffBasis+"%")}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
         </section>

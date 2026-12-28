@@ -1,5 +1,12 @@
 /* 수시 지원 목록과 큰 카드의 공통 판정 패널 */
 @media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app :is(.pc-track,.pc-band-gap) {
+    display:inline-flex;align-items:center;vertical-align:middle;gap:4px 7px;flex-wrap:wrap;
+    max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;
+    font-size:13px;font-weight:600;line-height:1.4;color:var(--kdn-ink-soft);
+  }
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .pc-band-gap {justify-content:flex-end}
+
   html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app :is(.kdn-pv-detail,.kd-decision-card) :is(.pc-min,.pc-courses) {
     --pc-line:#c8d7df;--pc-bg:#fff;--pc-dim:#f2f6f8;--pc-note:#496174;
     --pc-ok:#00634f;--pc-ok-bg:#e1f3eb;--pc-check:#854709;--pc-check-bg:#fff1d8;
@@ -10,6 +17,7 @@
     color:var(--kdn-ink)!important;line-height:1.5;text-align:left;font-size:14px;
     white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
     & .pc-head,& .pc-meta,& .pc-verdict {display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;color:var(--pc-note);font-size:13px}
+    & .pc-head {border-bottom:1px solid var(--pc-line);padding-bottom:8px}
     & .pc-head h5 {font-size:16px!important;line-height:1.45!important;font-weight:760;margin:0;color:var(--kdn-ink)!important}
     & .pc-verdict {justify-content:start;gap:6px 14px}
     & .pc-verdict>b {font-size:13px;line-height:1.6;font-weight:720;padding:3px 8px;color:var(--pc-check);background:var(--pc-check-bg);border-radius:6px}
@@ -18,7 +26,12 @@
     & .pc-verdict>b[data-state=no-minimum] {color:var(--pc-note);background:var(--pc-dim)}
     & .pc-verdict strong {font-size:16px;color:var(--kdn-ink);margin-left:3px}
     & p,& ul {font-size:13px!important;color:var(--pc-note)!important;line-height:1.55!important;margin:0!important}
-    & ul {padding-left:16px}
+    & .pc-guidance {flex:1 1 210px;line-height:1.5}
+    & ul.pc-rules {padding:0;list-style:none;border:1px solid var(--pc-line);border-radius:7px}
+    & ul.pc-rules li {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:baseline;gap:9px;padding:7px 10px;color:var(--kdn-ink)}
+    & ul.pc-rules li+li {border-top:1px solid var(--pc-line)}
+    & ul.pc-rules b {font-weight:710}
+    & ul.pc-rules span:only-child {grid-column:1/-1}
     & .pc-mock {margin-top:2px}
     & .pc-meta {margin-bottom:6px}
     & .pc-meta b {color:var(--pc-ok)}
@@ -40,21 +53,34 @@
     & table th {font-weight:710!important;background:var(--pc-dim)!important}
     & table th:first-child {width:19%!important}
     & table th[data-state=unknown] {color:var(--pc-check)!important;background:var(--pc-check-bg)!important}
-    & table th b {white-space:nowrap}
-    & td span {display:inline-block;max-width:100%;padding:1px 7px;box-sizing:border-box}
-    & td span+span {border-left:1px solid var(--pc-line)}
+    & table td {text-align:left!important;padding:7px 8px!important;vertical-align:top!important}
+    & td span {display:inline-block;max-width:100%;margin:2px;padding:3px 7px;box-sizing:border-box;font-weight:610;border-radius:5px;background:var(--pc-dim)}
+    & td[data-state=yes] span {color:var(--pc-ok);background:var(--pc-ok-bg)}
+    & table th b {white-space:nowrap;display:block;font-size:14px;line-height:1.4}
+    @container pc (max-width:406px) {
+      & dl {grid-template-columns:repeat(3,minmax(0,1fr))}
+      & ul.pc-rules li {grid-template-columns:1fr;gap:2px}
+      & ul.pc-rules span {color:var(--pc-note)}
+    }
     @container pc (max-width:475px) {
       & .pc-verdict {gap:6px 9px}
       & .pc-verdict strong {font-size:15px;margin-left:0}
-      & dl {grid-template-columns:repeat(3,minmax(0,1fr))}
       & dl>div {padding-block:5px}
       & table th:first-child {width:23%!important}
-      & table th b {display:block}
-      & td span {display:block;border:0!important;padding:2px 0}
+      & table td {padding:5px!important}
+      & td span {padding:2px 4px}
+    }
+    @container pc (max-width:347px) {
+      & table[data-checkable=true] {
+        &, & :is(thead,tbody) {display:block}
+        & tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+        & th:first-child {width:auto!important;grid-column:1/-1}
+        & thead th:first-child {display:none}
+      }
     }
     @container pc (max-width:310px) {
       & .pc-verdict {gap:4px}
-      & .pc-verdict span {width:100%;display:flex;justify-content:space-between;align-items:baseline}
+      & .pc-verdict span:not(.pc-guidance) {width:100%;display:flex;justify-content:space-between;align-items:baseline}
       & .pc-head h5 {font-size:15px!important}
       & table :is(th,td) {padding:6px 2px!important}
     }

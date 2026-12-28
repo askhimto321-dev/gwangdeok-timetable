@@ -259,6 +259,20 @@
     & .kdrp .kdrp-heatmap {
       & .kdrp-table small {font-size:13px;color:var(--rp-muted);font-weight:560;margin-top:2px}
       & .kdrp-table th:first-child {width:132px}
+      & table.kdrp-table th.rp-category-avg {background:var(--rp-tint)!important;color:var(--rp-key)!important}
+      & table.kdrp-table tbody tr td.rp-category-avg {
+        background:color-mix(in srgb,var(--rp-tint) 54%,var(--rp-paper))!important;
+        font-weight:780;font-size:16px!important;color:var(--rp-ink)!important;letter-spacing:0;
+      }
+      & .rp-category-avg::before {color:var(--rp-muted)}
+      @container report (max-width:760px) {
+        & table.kdrp-table tbody tr>th:first-child {
+          position:static;width:auto!important;min-width:0;height:auto;min-height:42px;
+          background:var(--rp-head)!important;
+        }
+        & table.kdrp-table tbody tr td:not(.rp-category-avg) {height:auto;min-height:46px}
+        & table.kdrp-table tbody tr td>div>div {justify-content:space-between;gap:5px;font-size:14px}
+      }
       & .kdrp-table td>div>div {display:grid;grid-template-columns:minmax(0,9.5em) 36px;justify-content:center;gap:12px;font-size:15px}
       & b[data-level] {min-width:36px;padding:4px 6px;border-radius:6px;font-size:15px;font-weight:800;background:var(--g3);color:var(--g3i)}
       & b[data-level="0"] {background:none;color:var(--rp-ink);border:1px solid var(--rp-line)}

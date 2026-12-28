@@ -1,0 +1,29 @@
+/* 전형은 아이콘, 구간은 세로 색띠와 텍스트로 구분한다. */
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    & :is([data-nv-type],[data-nv-band]) {
+      --nv-fg:var(--ar-sub);--nv-bg:var(--ar-gray);
+    }
+    & [data-nv-type="academic"], & [data-nv-band="safe"] {--nv-fg:var(--ar-good);--nv-bg:var(--ar-mint)}
+    & [data-nv-type="general"] {--nv-fg:var(--ar-purple);--nv-bg:var(--ar-lilac)}
+    & [data-nv-band="up"] {--nv-fg:var(--ar-bad);--nv-bg:var(--ar-rose)}
+    & [data-nv-band="reach"] {--nv-fg:#8b4209;--nv-bg:#ffebd9}
+    & [data-nv-band="fit"] {--nv-fg:#685300;--nv-bg:#fff5c5}
+    & [data-nv-band="down"] {--nv-fg:var(--ar-rule);--nv-bg:var(--ar-blue)}
+    &:is([data-kd-ui="dark"] *) {
+      & [data-nv-band="reach"] {--nv-fg:#ffc292;--nv-bg:#4b301f}
+      & [data-nv-band="fit"] {--nv-fg:#ffe389;--nv-bg:#473e1d}
+    }
+    & span:is(.nv-type-badge,.nv-band-badge)[class] {
+      display:inline-flex!important;align-items:center;justify-content:center;gap:4px;flex:none;
+      padding:3px 7px!important;min-height:23px;white-space:nowrap;vertical-align:middle;
+      font-size:var(--ar-tag)!important;line-height:1.28!important;font-weight:750!important;
+      background:var(--nv-bg)!important;color:var(--nv-fg)!important;
+      border:0!important;border-radius:5px!important;box-shadow:none!important;
+      font-variant-numeric:tabular-nums;
+      & svg {flex:none;color:inherit!important}
+      &.nv-band-badge::before {content:"";width:3px;height:.93em;background:currentColor;border-radius:1px}
+      & .nv-band-count {color:inherit!important;font-weight:inherit!important;font-size:inherit!important;line-height:inherit}
+    }
+  }
+}

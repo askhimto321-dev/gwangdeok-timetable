@@ -142,7 +142,7 @@
     }
     & table:is(.ln-navi-list,.dn-navi-list) tbody tr.kdn-nrt-row {
       & td button.ln-unit-link>span {color:var(--ar-good)!important}
-      & td[data-cell-label="지원 구간"] span>span:not([data-band]) {color:var(--ar-sub)!important}
+      & td[data-cell-label="지원 구간"] span>span:not([data-band],.nv-band-badge,.nv-band-count) {color:var(--ar-sub)!important}
       & td[data-cell-label="광덕고 지원→합격"] span>span {color:var(--ar-sub)!important}
       & td [data-trend="accepted"],& td [data-trend="satisfied"] {color:var(--ar-good)!important}
       & td [data-trend="unsatisfied"] {color:var(--ar-bad)!important}

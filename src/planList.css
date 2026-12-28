@@ -108,6 +108,21 @@
         &:nth-child(5) {width:19%}
         &:nth-child(9) {width:90px}
       }
+      /* 오른쪽 끝의 컷 차이를 번호 열이 덮지 않도록 한다. 상세 패널 고정은 유지한다. */
+      @media (max-width:760px) {
+        & .kdn-pv-table>thead>tr>th:first-child,
+        & .kdn-pv-table>tbody>tr:not(.kdn-pv-detailrow)>td:first-child {position:static}
+      }
+      @container (max-width:334px) {
+        & .kdn-pv-table>thead>tr>th:nth-child(5) {width:auto}
+        & .kdn-pv-table>thead>tr>th:nth-child(6) {width:76px}
+        & .kdn-pv-table>thead>tr>th:nth-child(7) {width:74px}
+        & .kdn-pv-table>thead>tr>th:nth-child(8) {width:62px}
+        & .kdn-pv-table>thead>tr>th:nth-child(9) {width:68px}
+        & .kdn-pv-table>thead>tr>th:nth-child(n+6),
+        & .kdn-pv-table>tbody>tr:not(.kdn-pv-detailrow)>td:nth-child(n+6) {padding-inline:3px}
+        & .kdn-pv-table .kdn-pv-more {min-width:60px;padding-inline:4px}
+      }
       & .kdn-pv-table>tbody>tr:is(:hover,.is-open):not(.kdn-pv-detailrow)>td {background:var(--pl-soft)}
       & .kdn-pv-table .df {display:block;margin:4px 0 0}
       & .kdn-pv-table .d {margin-top:3px;font-size:13px}

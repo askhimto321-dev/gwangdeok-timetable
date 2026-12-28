@@ -3242,7 +3242,7 @@ const STUDENT_GRADE_PRINT_PAPER_CSS = `
   .student-grade-print-sheet-clone .report-trend-head{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding:1.2mm 1.7mm;background:#f4f7fb;border-bottom:1px solid #d8e1eb}
   .student-grade-print-sheet-clone .report-trend-head b{font-size:7.4px;color:#2c4c70}.student-grade-print-sheet-clone .report-trend-head span{font-size:5.9px;color:#78899b;font-weight:800}
   .student-grade-print-sheet-clone .report-trend-chart,.student-grade-print-sheet-clone .mock-trend-chart{display:block;width:100%;height:calc(100% - 7mm);min-height:0;padding:.2mm .8mm .4mm;overflow:visible}
-  .student-grade-print-sheet-clone .report-category-head{padding:1.2mm 1.7mm;background:#f4f7fb;border-bottom:1px solid #d8e1eb;font-size:7.4px;font-weight:950;color:#2c4c70}.student-grade-print-sheet-clone .report-category-card table{height:calc(100% - 7mm)}.student-grade-print-sheet-clone .report-category-card th{font-size:6px;padding:1mm .5mm;background:#eef3fa}.student-grade-print-sheet-clone .report-category-card td{font-size:7.2px;padding:1mm .5mm}.student-grade-print-sheet-clone .category-average{font-weight:950;color:#315f92;background:#f4f8fd}.student-grade-print-sheet-clone .mock-table th{font-size:6.2px;padding:1.15mm .65mm;background:#eef3fa}
+  .student-grade-print-sheet-clone .report-category-head{padding:1.2mm 1.7mm;background:#f4f7fb;border-bottom:1px solid #d8e1eb;font-size:7.4px;font-weight:950;color:#2c4c70}.student-grade-print-sheet-clone .report-category-card table{height:calc(100% - 7mm)}.student-grade-print-sheet-clone .report-category-card th{font-size:6px;padding:1mm .5mm;background:#eef3fa}.student-grade-print-sheet-clone .report-category-card td{font-size:7.2px;padding:1mm .5mm}.student-grade-print-sheet-clone .report-category-card .category-average{width:15%;font-weight:850;color:#234e77;background:#eef5fa;white-space:nowrap;font-variant-numeric:tabular-nums}.student-grade-print-sheet-clone .report-category-card th.category-average{background:#dcebf7}.student-grade-print-sheet-clone .mock-table th{font-size:6.2px;padding:1.15mm .65mm;background:#eef3fa}
   .student-grade-print-sheet-clone .pt-rows{display:grid;grid-auto-rows:minmax(0,1fr);align-content:center;gap:1mm;height:calc(100% - 7mm);padding:1.4mm 2.4mm;overflow:hidden}
   .student-grade-print-sheet-clone .pt-row{display:grid;grid-template-columns:16mm minmax(0,1fr) 15mm 10mm;gap:1.8mm;align-items:center;min-height:0;max-height:6mm}
   .student-grade-print-sheet-clone .pt-sem{font-size:6.6px;font-weight:900;color:#4a5f77;white-space:nowrap}
@@ -3348,11 +3348,11 @@ function StudentGradePrintCategoryTable({ semesterKeys, groups, gradeSystem, ent
   const field = "perSemester9";
   return rawColors(() => <article className="report-category-card">
     <div className="report-category-head">교과별 평균 등급{gradeSystem === 5 ? " · 9등급 환산" : ""}</div>
-    <table><thead><tr><th>교과</th>{semesterKeys.map(key=><th key={key}>{semesterCalendarLabel(key, entryYear).replace(/^\d{4}년\s*/, "")}</th>)}<th>평균</th></tr></thead><tbody>{categories.map(category=>{
+    <table><thead><tr><th scope="col">교과</th><th scope="col" className="category-average">평균등급</th>{semesterKeys.map(key=><th scope="col" key={key}>{semesterCalendarLabel(key, entryYear).replace(/^\d{4}년\s*/, "")}</th>)}</tr></thead><tbody>{categories.map(category=>{
       const values = semesterKeys.map(key=>groups?.[category]?.[field]?.[SEMESTER_KEYS.indexOf(key)] ?? null);
       // 전체 평균은 리포트의 동일한 환산 기준을 쓴다. 특히 통계 환산은 학기 평균들의 평균과 다를 수 있다.
       const average = groups?.[category]?.avg9 ?? null;
-      return <tr key={category}><td><b>{category}</b></td>{values.map((value,index)=><td key={semesterKeys[index]}>{value ?? "-"}</td>)}<td className="category-average">{average ?? "-"}</td></tr>;
+      return <tr key={category}><td><b>{category}</b></td><td className="category-average">{average == null ? "–" : Number(average).toFixed(2)}</td>{values.map((value,index)=><td key={semesterKeys[index]}>{value ?? "-"}</td>)}</tr>;
     })}</tbody></table>
   </article>);
 }
