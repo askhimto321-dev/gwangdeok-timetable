@@ -4,6 +4,8 @@ import { flushSync } from "react-dom";
 import { MOCK_MONTH_KEYS } from "./mockImport.js";
 import { Upload, FileSpreadsheet, Loader2, Save, Trash2, Search, GraduationCap, Database, AlertTriangle, CheckCircle2, Filter, RotateCcw, ChevronUp, ChevronDown, ArrowLeft, ChevronRight, Star, ExternalLink, Printer, X } from "lucide-react";
 import { computeAllGroupAverages, computeMockExamSums, grade5to9, parseAdmissionCaseRows, summarizeAdmissionCases } from "./gradeEngine.js";
+import { CONVERSION_GROUPS as CASE_CONVERSION_GROUPS, DEFAULT_CONVERSION_METHOD, selectConversion, useConversionPreference } from "./counselConversion.js";
+import { hasReportMockGrades } from "./studentReportPrint.js";
 import { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 
 import { median, percentile, supportBandValue } from "./admissionMetrics.js";
@@ -18,7 +20,6 @@ const SEMESTERS=["1-1","1-2","2-1","2-2","3-1","3-2"];
 const MOCKS=MOCK_MONTH_KEYS;
 const PAGE_SIZE=50;
 const COLORS={blue:"#315a9b",green:"#39724c",purple:"#6b4f91",red:"#9a3f3f",gold:"#8a641d",line:"#e2ded3",muted:"#777167"};
-const CASE_CONVERSION_GROUPS=["전교과","국수영사과","국수영과","국수영사"];
 const CASE_GROUP_KEYS={전교과:"전과목",국수영사과:"국영수사과",국수영과:"국영수과",국수영사:"국영수사"};
 function printAdmissionCaseSearch(printMode,onDone){
   if(typeof window==="undefined"||typeof document==="undefined")return;
@@ -754,7 +755,7 @@ function fmt(v,d=2){const x=num(v);return x==null?"-":Number(x.toFixed(d)).toStr
 function unique(values){return Array.from(new Set(values.filter(v=>v!=null&&String(v).trim()!=="")))}
 function record(data,entryYear,key){return data?.[`${entryYear}:${key}`]||data?.[key]||null}
 function entryYearForGrade(settings,grade){const year=Number(settings?.academicYear)||new Date().getFullYear();const hit=(settings?.cohorts||[]).find(x=>Number(x.currentGrade)===Number(grade)&&x.status!=="졸업");return Number(hit?.entryYear)||year-Number(grade)+1}
-function studentProfile(sid,roster,gdb,currentGrade,conversionMethod="legacy",conversionGroup="전교과",betaData=null){
+function studentProfile(sid,roster,gdb,currentGrade,conversionMethod=DEFAULT_CONVERSION_METHOD,conversionGroup="전교과",betaData=null){
   if(!sid)return null;
   const info=roster?.[sid]||{};
   const grade=Number(info.grade)||Number(String(sid).charAt(0))||Number(currentGrade)||1;
@@ -762,16 +763,15 @@ function studentProfile(sid,roster,gdb,currentGrade,conversionMethod="legacy",co
   const gradeSystem=entryYear>=2025?5:9;
   const subjectLists=SEMESTERS.map(k=>record(gdb.semesterData,entryYear,k)?.students?.[sid]?.subjects||null);
   const groups=computeAllGroupAverages(subjectLists,gradeSystem);
-  const groupKey=CASE_GROUP_KEYS[conversionGroup]||"전과목";
+  const groupKey=gradeSystem===9?"전과목":CASE_GROUP_KEYS[conversionGroup]||"전과목";
   const selectedGroup=groups?.[groupKey]||groups?.전과목;
   const average=gradeSystem===5?selectedGroup?.avg5:selectedGroup?.avg9;
   const legacyConverted=average==null?null:(gradeSystem===5?grade5to9(average):average);
   const statistical=gradeSystem===5&&conversionMethod==="statistical"&&average!=null?conversionDetails(betaData,"statistical",conversionGroup,average):null;
-  const statisticalReady=statistical?.value!=null;
-  const converted=gradeSystem===5?(statisticalReady?statistical.value:legacyConverted):average;
-  const conversionApplied=gradeSystem===5&&conversionMethod==="statistical"&&statisticalReady?"statistical":gradeSystem===5?"legacy":"original";
+  const conversionApplied=gradeSystem===9?"original":conversionMethod;
+  const converted=conversionApplied==="statistical" ? statistical?.value ?? null : legacyConverted;
   const conversionLabel=conversionApplied==="statistical"?`통계 Beta · ${conversionGroup}`:conversionApplied==="legacy"?`기존 환산 · ${conversionGroup}`:"9등급 원등급";
-  const latestMock=MOCKS.slice().reverse().find(k=>record(gdb.mockData,entryYear,k)?.students?.[sid]);
+  const latestMock=MOCKS.slice().reverse().find(k=>hasReportMockGrades(record(gdb.mockData,entryYear,k)?.students?.[sid]));
   const mock=latestMock?record(gdb.mockData,entryYear,latestMock)?.students?.[sid]||{}:{};
   let name=info.name||"";
   if(!name){for(const k of SEMESTERS.slice().reverse()){name=record(gdb.semesterData,entryYear,k)?.students?.[sid]?.name||"";if(name)break}}
@@ -1006,10 +1006,18 @@ function useStudentSearch({profile,query,onQuery,onSelect,roster}){
 
 // 새 UI: 학생 연동과 환산 기준을 한 장으로 합쳤습니다. 예전에는 두 상자를 반씩 나눠 놓아
 // 좁은 칸에서 환산 상자(최소 700px 넘는 4칸 그리드)가 카드 밖으로 밀려 나갔습니다.
+function caseConversionHint(profile, loading) {
+  if (loading) return "불러오는 중";
+  if (profile.average == null) return "성적 없음";
+  if (profile.conversionApplied !== "statistical") return "기존 환산값";
+  if (profile.converted == null) return "환산표 미연결";
+  return profile.conversionRange ? `예상 범위 ${profile.conversionRange}` : "통계 추정값";
+}
+
 function CaseStudentBar({profile,query,onQuery,onSelect,roster,method,onMethodChange,group,onGroupChange,status}){
   const{draft,hits,change,pick}=useStudentSearch({profile,query,onQuery,onSelect,roster});
-  const loading=method==="statistical"&&status==="loading";
-  const unavailable=method==="statistical"&&status==="missing";
+  const loading=method==="statistical"&&(status==="idle"||status==="loading");
+  const unavailable=method==="statistical"&&(status==="missing"||(status==="ready"&&profile?.average!=null&&profile?.converted==null));
   const failed=method==="statistical"&&status==="error";
   const search=<div className="kdn-csb-search"><Search size={16}/><input value={draft} onChange={e=>change(e.target.value)} placeholder="학번 또는 이름 검색" aria-label="학생 검색"/>{hits.length>0&&String(draft).trim()!==String(profile?.sid||"")&&<div className="kdn-csb-hits">{hits.map(([sid,info])=><button key={sid} type="button" data-kdn-bare onClick={()=>pick(sid)}><span>{sid}</span><b>{info?.name||"이름 미등록"}</b><small>선택 ›</small></button>)}</div>}</div>;
   if(!profile)return <section className="kdn-csb is-empty"><div className="kdn-csb-top">{search}<p>학생을 고르면 현재 성적과 과거 사례를 연결하고, 5등급제 학생은 비교 기준(환산 방식·교과 조합)을 여기서 정합니다.</p></div></section>;
@@ -1025,13 +1033,13 @@ function CaseStudentBar({profile,query,onQuery,onSelect,roster,method,onMethodCh
       <div className="kdn-csb-cell"><small>5등급 원내신</small><b>{fmt(profile.average)}</b><em>{group}</em></div>
       <span className="arr" aria-hidden="true">→</span>
       <div className="kdn-csb-pick">
-        <div className="kdn-csb-seg" role="group" aria-label="대입 사례 환산 방식"><button type="button" data-kdn-bare aria-pressed={method==="legacy"} onClick={()=>onMethodChange("legacy")}>기존 환산<small>2×내신−1</small></button><button type="button" data-kdn-bare aria-pressed={method==="statistical"} onClick={()=>onMethodChange("statistical")}><span>통계 버전<em>Beta</em></span><small>일반고 통계 추정</small></button></div>
+        <div className="kdn-csb-seg" role="group" aria-label="대입 사례 환산 방식"><button type="button" data-kdn-bare aria-pressed={method==="legacy"} onClick={()=>onMethodChange("legacy")}>기존 환산<small>2×내신−1</small></button><button type="button" data-kdn-bare aria-pressed={method==="statistical"} onClick={()=>onMethodChange("statistical")}><span>통계 Beta</span><small>일반고 통계 추정</small></button></div>
         <label className="kdn-csb-sel"><small>교과 조합</small><select value={group} onChange={event=>onGroupChange(event.target.value)}>{CASE_CONVERSION_GROUPS.map(value=><option key={value}>{value}</option>)}</select></label>
       </div>
       <span className="arr" aria-hidden="true">→</span>
-      <div className="kdn-csb-res"><small>사례 비교 9등급값</small><b>{loading?"…":fmt(profile.converted)}</b><em>{profile.conversionApplied==="statistical"?(profile.conversionRange?`예상 범위 ${profile.conversionRange}`:"통계 추정값"):(unavailable||failed?"Beta 자료 없음 · 기존 환산 적용":"기존 환산값")}</em></div>
+      <div className="kdn-csb-res"><small>사례 비교 9등급값</small><b>{loading?"…":fmt(profile.converted)}</b><em>{caseConversionHint(profile,loading)}</em></div>
     </div>}
-    {five&&<p className={`kdn-csb-note${unavailable||failed?" is-warning":""}`}>{loading?"수시NAVI Beta 통계 변환표를 불러오는 중입니다.":unavailable?"관리자에 반영된 통계 변환표가 없어 기존 환산값을 임시로 사용합니다.":failed?"통계 변환표를 불러오지 못해 기존 환산값을 임시로 사용합니다.":method==="statistical"?"통계 Beta는 대학별 공식 환산등급이 아닌 일반고 표본 기반 추정값입니다. 예상 범위와 함께 참고하세요.":"과거 사례는 9등급제 자료라, 5등급 내신은 위 값으로 바꿔 비교합니다. 대학별 공식 환산등급이 아닙니다."}</p>}
+    {five&&<p className={`kdn-csb-note${unavailable||failed?" is-warning":""}`}>{loading?"수시NAVI Beta 통계 변환표를 불러오는 중입니다.":unavailable?"이 조합의 통계 환산값이 없습니다. 다른 교과 조합이나 기존 환산을 선택하세요.":failed?"통계표를 불러오지 못했습니다. 기존 환산을 선택하거나 다시 시도하세요.":method==="statistical"?"통계 Beta는 대학별 공식 환산등급이 아닌 일반고 표본 기반 추정값입니다. 예상 범위와 함께 참고하세요.":"과거 사례는 9등급제 자료라, 5등급 내신은 위 값으로 바꿔 비교합니다. 대학별 공식 환산등급이 아닙니다."}</p>}
   </section>;
 }
 
@@ -1054,8 +1062,8 @@ function CaseConversionPanel({profile,method,onMethodChange,group,onGroupChange,
   if(profile.gradeSystem!==5)return <div className="admission-case-conversion is-original">
     <div className="admission-case-conversion-head"><div><small>대입 사례 비교 환산 기준</small><b>9등급제 원등급을 그대로 사용합니다.</b></div><span>현재 {fmt(profile.converted)}</span></div>
   </div>;
-  const loading=method==="statistical"&&status==="loading";
-  const unavailable=method==="statistical"&&status==="missing";
+  const loading=method==="statistical"&&(status==="idle"||status==="loading");
+  const unavailable=method==="statistical"&&(status==="missing"||(status==="ready"&&profile?.average!=null&&profile?.converted==null));
   const failed=method==="statistical"&&status==="error";
   return <section className="admission-case-conversion">
     <div className="admission-case-conversion-head"><div><small>2024–2026 광덕고 지원현황 비교 기준</small><b>5등급 내신을 어떤 9등급 값으로 비교할지 선택합니다.</b></div><span>현재 비교값 <strong>{fmt(profile.converted)}</strong></span></div>
@@ -1063,12 +1071,12 @@ function CaseConversionPanel({profile,method,onMethodChange,group,onGroupChange,
       <div className="admission-case-conversion-source"><small>5등급 원내신</small><b>{fmt(profile.average)}</b><span>{group}</span></div>
       <div className="admission-case-conversion-method" role="group" aria-label="대입 사례 환산 방식">
         <button type="button" aria-pressed={method==="legacy"} onClick={()=>onMethodChange("legacy")}><b>기존 환산</b><small>2×내신−1</small></button>
-        <button type="button" aria-pressed={method==="statistical"} onClick={()=>onMethodChange("statistical")}><b>통계 버전 <em>Beta</em></b><small>일반고 통계 추정</small></button>
+        <button type="button" aria-pressed={method==="statistical"} onClick={()=>onMethodChange("statistical")}><b>통계 Beta</b><small>일반고 통계 추정</small></button>
       </div>
       <label className="admission-case-conversion-group"><span>교과 조합</span><select value={group} onChange={event=>onGroupChange(event.target.value)}>{CASE_CONVERSION_GROUPS.map(value=><option key={value}>{value}</option>)}</select></label>
-      <div className="admission-case-conversion-result"><small>{profile.conversionLabel}</small><b>{loading?"불러오는 중":fmt(profile.converted)}</b><span>{profile.conversionApplied==="statistical"?(profile.conversionRange?`예상 범위 ${profile.conversionRange}`:"통계 추정값"):(unavailable||failed?"Beta 자료 없음 · 기존 환산 임시 적용":"기존 환산값")}</span></div>
+      <div className="admission-case-conversion-result"><small>{profile.conversionLabel}</small><b>{loading?"불러오는 중":fmt(profile.converted)}</b><span>{caseConversionHint(profile,loading)}</span></div>
     </div>
-    {method==="statistical"&&<p className={`admission-case-conversion-note ${unavailable||failed?"is-warning":""}`}>{loading?"수시NAVI Beta 통계 변환표를 불러오는 중입니다.":unavailable?"관리자에 반영된 통계 변환표가 없어 기존 환산값을 임시로 사용합니다.":failed?"통계 변환표를 불러오지 못해 기존 환산값을 임시로 사용합니다.":"통계 Beta는 대학별 공식 환산등급이 아닌 일반고 표본 기반 추정값입니다. 예상 범위와 함께 참고하세요."}</p>}
+    {method==="statistical"&&<p className={`admission-case-conversion-note ${unavailable||failed?"is-warning":""}`}>{loading?"수시NAVI Beta 통계 변환표를 불러오는 중입니다.":unavailable?"이 조합의 통계 환산값이 없습니다. 다른 교과 조합이나 기존 환산을 선택하세요.":failed?"통계표를 불러오지 못했습니다. 기존 환산을 선택하거나 다시 시도하세요.":"통계 Beta는 대학별 공식 환산등급이 아닌 일반고 표본 기반 추정값입니다. 예상 범위와 함께 참고하세요."}</p>}
   </section>;
 }
 
@@ -1275,7 +1283,7 @@ function StudentMatch({rows,profile,favorites=[],onToggleFavorite,onOpenAdmissio
   const hasHolistic=useMemo(()=>visibleSimilar.some(row=>String(row.admissionType||row.detailType||"").includes("종합")),[visibleSimilar]);
   useEffect(()=>{if(selectedUniversity)onSelectUniversity?.("")},[range,profile?.sid,(supportBands||[]).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   if(!profile)return <Empty title="학생을 먼저 선택하세요." text="학번을 연동하면 현재 성적과 가까운 과거 지원 사례를 보여줍니다." icon={<GraduationCap size={28}/>}/>;
-  if(profile.converted==null)return <Empty title="비교할 내신 성적이 없습니다." text="학생의 학기 성적을 먼저 업로드하세요." icon={<AlertTriangle size={28}/>}/>;
+  if(profile.converted==null)return <Empty title="비교할 등급이 없습니다." text={profile.average==null?"선택한 교과 조합의 내신을 확인하세요.":"통계 환산값을 확인하거나 기존 환산을 선택하세요."} icon={<AlertTriangle size={28}/>}/>;
 
   const accepted=visibleSimilar.filter(x=>x.finalResult==="합격").length;
   if(selectedUniversity){
@@ -2022,17 +2030,22 @@ export function AdmissionCaseAnalytics({onOpenData,gdb,roster={},currentGrade="2
   const query=selectedStudentQuery!==undefined?selectedStudentQuery:localQuery;
   const setSid=value=>selectedStudentSid!==undefined?onSelectedStudentSidChange?.(value):setLocalSid(value);
   const setQuery=value=>selectedStudentQuery!==undefined?onSelectedStudentQueryChange?.(value):setLocalQuery(value);
-  const[caseConversionMethod,setCaseConversionMethod]=useState("legacy");
-  const[caseConversionGroup,setCaseConversionGroup]=useState("전교과");
+  const {method:caseConversionMethod,group:statisticalGroup}=useConversionPreference();
+  // 사례 화면에서는 기존 계산식으로도 특정 교과 조합만 비교할 수 있다.
+  const [legacyGroup,setLegacyGroup]=useState("전교과");
+  const caseConversionGroup=caseConversionMethod==="statistical"?statisticalGroup:legacyGroup;
+  const setCaseConversionMethod=method=>selectConversion(method);
+  const setCaseConversionGroup=group=>caseConversionMethod==="statistical"?selectConversion("statistical",group):setLegacyGroup(group);
   const[caseBetaData,setCaseBetaData]=useState(null);
   const[caseBetaStatus,setCaseBetaStatus]=useState("idle");
+  const needsCaseBeta=!!sid&&caseConversionMethod==="statistical";
   useEffect(()=>{
-    if(caseConversionMethod!=="statistical")return;
+    if(!needsCaseBeta)return;
     let alive=true;
     setCaseBetaStatus("loading");
-    loadSusiNaviBetaData().then(data=>{if(!alive)return;setCaseBetaData(data||null);setCaseBetaStatus(data?.conversions?.length?"ready":"missing")}).catch(()=>{if(alive)setCaseBetaStatus("error")});
+    loadSusiNaviBetaData().then(data=>{if(!alive)return;setCaseBetaData(data||null);setCaseBetaStatus(data?.conversions?.length?"ready":"missing")}).catch(()=>{if(alive){setCaseBetaData(null);setCaseBetaStatus("error")}});
     return()=>{alive=false};
-  },[caseConversionMethod]);
+  },[needsCaseBeta]);
   const profile=useMemo(()=>studentProfile(sid,roster,gdb,currentGrade,caseConversionMethod,caseConversionGroup,caseBetaData),[sid,roster,gdb,currentGrade,caseConversionMethod,caseConversionGroup,caseBetaData]);
   const[filters,setFilters]=useState(emptyCaseFilters);
   const deferredFilters=useDeferredValue(filters);

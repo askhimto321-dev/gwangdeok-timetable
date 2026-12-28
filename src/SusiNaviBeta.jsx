@@ -2826,12 +2826,6 @@ export default function SusiNaviBetaView({
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(CONVERSION_PREF_KEY, JSON.stringify({ method: conversionMethod, group: conversionGroup }));
-    } catch { /* 브라우저 저장이 제한돼도 현재 화면과 학생별 세션은 유지합니다. */ }
-  }, [conversionMethod, conversionGroup]);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
       window.localStorage.setItem(CUTOFF_PREF_KEY, cutoffBasis);
     } catch { /* 저장소가 차단된 환경에서도 대학 검색을 계속할 수 있습니다. */ }
   }, [cutoffBasis]);
