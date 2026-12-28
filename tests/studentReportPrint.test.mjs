@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { computeAllGroupAverages } from "../src/gradeEngine.js";
 import { defaultReportSections, reportPrintTargets } from "../src/studentReportRoster.js";
-import { DEFAULT_REPORT_METHOD, filterReportSubjects, hasReportTable, isReportArtPE,
+import { DEFAULT_REPORT_METHOD, hasReportMockGrades, initialReportOptions, filterReportSubjects, hasReportTable, isReportArtPE,
   reportBetaMissing, statisticalReportGroups } from "../src/studentReportPrint.js";
 
 const keys = ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"];
@@ -85,4 +85,25 @@ test("통계표가 비었거나 잘못된 경우와 실제 인쇄하는 교과�
   assert.equal(reportBetaMissing(partial,["전과목","수학"]),true);
   assert.equal(reportBetaMissing(partial),true);
   assert.equal(partial.수학.avg9,null);
+});
+
+test("개인·반 인쇄를 다시 열면 예체능 제외·통계 Beta와 모든 인쇄 항목이 선택된다", () => {
+  const first = initialReportOptions("국수영과");
+  assert.equal(first.betaGroup, "국수영과");
+  first.excludeArts = false;
+  first.trend = false;
+  first.grade9Method = "legacy";
+  const next = initialReportOptions();
+  assert.deepEqual(next, {
+    ...defaultReportSections, grade9Method:"statistical", betaGroup:"전교과", paper:"A4", excludeArts:true,
+  });
+  assert.equal(next.trend,true);
+});
+
+test("최근 등급 요약은 빈 회차와 원점수만 있는 회차를 건너뛰고 부분 응시는 유지한다", () => {
+  for (const result of [null, {}, {국어:null}, {국어:"-"}, {_scores:{영어:88}}, {수학:0}, {수학:true}, {수학:10}]) {
+    assert.equal(hasReportMockGrades(result),false);
+  }
+  assert.equal(hasReportMockGrades({국어:"2", 한국사:1}),true);
+  assert.equal(hasReportMockGrades({통합사회:9}),true);
 });

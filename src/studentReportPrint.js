@@ -1,9 +1,24 @@
 import { subjectArea, officialSubjectName } from "./curriculum.js";
 import { computeAllGroupAverages } from "./gradeEngine.js";
+import { MOCK_SUBJECTS } from "./mockImport.js";
+import { defaultReportSections } from "./studentReportRoster.js";
 import { conversionDetails } from "./susiNaviData.js";
 
 export const PRINT_CATEGORIES = ["국어", "영어", "수학", "사회", "과학"];
 export const DEFAULT_REPORT_METHOD = "statistical";
+
+export function initialReportOptions(betaGroup = "전교과") {
+  return { ...defaultReportSections, grade9Method:DEFAULT_REPORT_METHOD, betaGroup, paper:"A4", excludeArts:true };
+}
+
+// 빈 회차의 학생 항목이나 원점수만 있는 회차는 인쇄용 등급 요약을 덮지 않는다.
+export function hasReportMockGrades(result) {
+  return MOCK_SUBJECTS.some(subject => {
+    const value = result?.[subject];
+    const grade = Number(value);
+    return typeof value !== "boolean" && Number.isInteger(grade) && grade >= 1 && grade <= 9;
+  });
+}
 
 // 예체능이 원본에서 기타로 정규화되거나 '스포츠 과학'이 과학으로 분류된 경우도 있다.
 export function isReportArtPE(subject, termKey, entryYear) {
