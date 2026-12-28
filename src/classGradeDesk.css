@@ -958,3 +958,22 @@ html:root body .kdn-app .ln-compare .kdn-cmp-card {container:compare-panel / inl
     & .kdm-rank > button[data-selected=true] {background:var(--desk-active)}
   }
 }
+
+@media screen {
+  .kdn-app .kdm-rank .v .cg-mobile-converted {
+    display:block; white-space:nowrap; font-size:11px; font-weight:600; color:var(--kdn-muted);
+  }
+  .kdn-app :is(.ln-compare,.cg-tablebar) select.cg-conversion-picker {
+    width:auto; max-width:100%; min-height:34px; margin:0; font-size:13px; font-weight:650;
+    border:1px solid var(--kdn-line,#a9bfc8); border-radius:7px; padding:4px 8px; cursor:pointer;
+    background-color:var(--kdn-surface,#fff); color:var(--kdn-ink,#203e4b);
+  }
+}
+
+@media screen and (max-width:520px) {
+  .kdn-app .cg .kdm-rank > :is(.kdm-rank-hd,button,div) {
+    grid-template-columns:30px minmax(0,1fr) 60px 50px;
+    gap:4px; padding-inline:8px;
+  }
+  .kdn-app .cg-tablebar:has(.cg-conversion-picker) > span {display:none}
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { counselGrade, counselRawGrade, CONVERSION_GROUPS, selectConversion } from "../src/counselConversion.js";
+import { counselGrade, counselRawGrade, CONVERSION_GROUPS, readPreference, statisticalComparisonRow, selectConversion } from "../src/counselConversion.js";
 
 const student = { gradeSystem:5, grade5:2, grade5ByGroup:{ 전교과:2, 국수영사과:2.5, 국수영과:3, 국수영사:4 } };
 const data = { conversions:[2, 2.5, 3, 4].map(n => [n, null, "", n + 1, "", n + 1.25, "", n + 1.5, "", n + 1.75]) };
@@ -48,4 +48,46 @@ test("저장값에는 환산 방식과 교과 조합만 남기고 저장이 불�
   } finally {
     delete globalThis.window;
   }
+});
+
+test("이전 자동 저장은 통계로 시작하고 이번에 직접 고른 기존 환산은 유지한다", () => {
+  const saved = new Map();
+  const previous = "kd_susi_navi_conversion_pref_v1";
+  const key = "kd_susi_navi_conversion_pref_v2";
+  globalThis.window = {localStorage:{getItem:k => saved.get(k) ?? null, setItem:(k,v) => saved.set(k,v)}};
+  try {
+    assert.deepEqual(readPreference(),stat("전교과"));
+    saved.set(previous, JSON.stringify({method:"legacy", group:"국수영과"}));
+    assert.deepEqual(readPreference(),stat("전교과"));
+    assert.equal(saved.has(key),false);
+    saved.set(previous, JSON.stringify(stat("국수영사과")));
+    assert.deepEqual(readPreference(),stat("국수영사과"));
+    selectConversion("legacy", "국수영과");
+    assert.deepEqual(readPreference(), {method:"legacy", group:"국수영과"});
+    assert.deepEqual(JSON.parse(saved.get(previous)),stat("국수영사과"));
+    saved.set(key,"{");
+    assert.deepEqual(readPreference(),stat("전교과"));
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test("성적 비교는 조합마다 대응하는 통계 열만 사용하고 원본과 순위 자료를 보존한다", () => {
+  const metrics = [["overall","전교과"],["coreAll","국수영사과"],["coreSocial","국수영사"],["coreScience","국수영과"]];
+  const source = {
+    gradeSystem:5, latestPrimary:2.5, latestConverted:4, trend:[{key:"1-1",value:2.5}],
+    ...Object.fromEntries(metrics.map(([key,group])=>[key,{primary:student.grade5ByGroup[group],converted:7}]))
+  };
+  const before = structuredClone(source);
+  const result = statisticalComparisonRow(source,data,metrics);
+  assert.deepEqual(metrics.map(([key])=>result[key].converted), [3,3.75,5.75,4.5]);
+  assert.equal(result.latestConverted,3.5);
+  assert.deepEqual(metrics.map(([key])=>result[key].primary), [2,2.5,4,3]);
+  assert.equal(result.trend,source.trend);
+  assert.deepEqual(source,before);
+  const missing = statisticalComparisonRow(source,null,metrics);
+  assert.equal(missing.latestConverted,null);
+  assert.ok(metrics.every(([key])=>missing[key].converted === null));
+  const native = {...source,gradeSystem:9};
+  assert.equal(statisticalComparisonRow(native,data,metrics),native);
 });
