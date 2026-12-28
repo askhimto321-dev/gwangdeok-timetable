@@ -1,5 +1,13 @@
 /* 최성보 작업 화면 전용. 인쇄, 계획서 양식과 문서 미리보기는 각 서식을 따른다. */
 @media screen {
+  @media (max-width:480px) {
+    .minimum-achievement .kpa .kpa-ups {grid-template-columns:minmax(0,1fr)}
+    .minimum-achievement .minimum-data-management .kmd-sum {
+      &>div {min-width:0;flex:1 0 45%;justify-content:center}
+      & .kmd-leg {display:grid;grid-template-columns:repeat(2,auto 1fr);width:100%;padding:6px}
+    }
+  }
+
   .kpa .kpa-dl-menu {
     max-height:min(70vh, 560px);
     overflow-y:auto;

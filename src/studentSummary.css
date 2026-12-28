@@ -1,0 +1,171 @@
+/* 메뉴 폭을 제외한 학생 요약의 실제 너비에 맞춘다. */
+.kdn-sumb-analysis {display:contents}
+.summary-exam em {font-style:normal}
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) .kdn-app .student-summary-wrap {
+    container:student-summary / inline-size;
+    min-width:0;
+    grid-template-columns:minmax(0,1fr);
+    & .kdn-sumb {
+      min-width:0;
+      font-variant-numeric:tabular-nums;
+      & :is(button,select):focus-visible {outline:2px solid white!important; outline-offset:2px}
+      & .ln-summary-line {
+        display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px;
+        padding:9px 14px; font-size:14px; line-height:1.4; color:#f0faf8;
+        & > b {min-width:0; overflow-wrap:anywhere; margin-right:auto; color:white; font-size:17px}
+        & > b span, & small {color:#d2e8e4; font-size:13px}
+        & > span {white-space:nowrap}
+        & strong {font-size:18px; color:#b9f8da; margin-left:4px}
+        & button[data-kdn-bare] {
+          display:inline-flex; align-items:center; justify-content:center; gap:5px;
+          background:#ffffff0d!important; color:white!important; border:1px solid #ffffff61!important;
+          margin:0; padding:6px 10px!important; min-height:36px; border-radius:7px!important;
+          font-size:14px!important; font-weight:650; white-space:nowrap; cursor:pointer;
+        }
+        & button[data-kdn-bare]:hover {background:#ffffff29!important}
+        & button[aria-expanded=true] svg {transform:rotate(180deg)}
+      }
+      &[data-compact] {
+        display:block!important; padding:0!important; min-height:0!important; border-radius:10px!important;
+        & > :not(.ln-summary-line) {display:none!important}
+      }
+      &:not([data-compact]) {
+        display:grid!important; grid-template-columns:minmax(0,1fr) auto!important;
+        align-items:center; padding:13px 18px!important; gap:10px 8px!important;
+        & .kdn-sumb-top {grid-area:1/1; display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:8px; min-width:0}
+        & .kdn-sumb-id {display:flex; flex-flow:row wrap!important; align-items:center; gap:6px 14px!important; min-width:0}
+        & .kdn-sumb-name {gap:4px 9px; min-width:0; overflow-wrap:anywhere}
+        & .kdn-sumb-actions {flex:none}
+        & .kdn-sumb-chips span {font-size:13px!important; line-height:1.4; padding:3px 7px; word-break:keep-all}
+        & .kdn-sumb-cta {min-height:36px!important; font-size:14px!important; padding:6px 12px!important; border-radius:7px!important}
+        & .ln-summary-line {grid-area:1/2; display:flex; padding:0; background:none!important}
+        & .ln-summary-line > :not([aria-expanded]) {display:none!important}
+      }
+      & .kdn-sumb-analysis {
+        display:grid; grid-column:1/-1; grid-template-columns:minmax(435px, .96fr) minmax(0,1.04fr);
+        gap:12px 24px; align-items:center; min-width:0;
+        padding-top:10px; border-top:1px solid #ffffff38;
+      }
+      & .kdn-sumb-scale {gap:3px!important; min-width:0}
+      & .cw-convert {font-size:14px!important; padding-bottom:4px}
+      & .kdn-gauge {margin:3px 15px 0; height:71px}
+      & .kdn-gauge .trk {top:32px; height:8px}
+      & .kdn-gauge .rng {top:28px; height:16px}
+      & .kdn-gauge .knob {top:26px; height:20px; width:20px; margin-left:-10px}
+      & .kdn-gauge .knob::after {inset:5px}
+      /* 환산 값이 같아도 기존 환산 표시가 원 안에 가려지지 않게 한다. */
+      & .kdn-gauge .old, & .kdn-gauge-key .k-old {
+        width:11px; height:8px; border:0; border-radius:0; background:#d6e7ff;
+        clip-path:polygon(50% 0,100% 100%,0 100%);
+      }
+      & .kdn-gauge .old {top:44px; margin-left:-5.5px; z-index:1}
+      & .kdn-gauge-key .k-old {vertical-align:0}
+      & .kdn-gauge .nums {top:53px}
+      & .kdn-gauge .nums span {color:#e8efef; font-size:13px; line-height:1.35}
+      & .kdn-gauge .bub {top:-2px; font-size:15px; line-height:1.25}
+      & .kdn-gauge-key {color:#ecf8f4; font-size:14px; gap:4px 14px; line-height:1.4}
+      & .kdn-gauge-key span {white-space:nowrap}
+      & .kdn-sumb-stats {
+        display:grid!important; grid-template-columns:1fr 1.2fr 1fr 1fr!important;
+        gap:0!important; border:1px solid #ffffff50; border-radius:10px; overflow:hidden; padding:0!important;
+        & > div {align-items:center; justify-content:center; gap:5px!important; padding:13px 3px!important; text-align:center; min-width:0; border-left:1px solid #ffffff40!important}
+        & > div:first-child {border-left:none!important}
+        & > div > span {font-size:14px!important; font-weight:580; line-height:1.4; word-break:keep-all}
+        & b {display:flex; align-items:baseline; gap:5px; font-size:22px!important; line-height:1.25; white-space:nowrap}
+        & b small {font-size:13px!important; font-weight:550; color:#d9e9e6!important}
+      }
+    }
+
+    @container student-summary (max-width:1080px) {
+      & .kdn-sumb .ln-summary-line .ln-extra {display:none}
+      & .kdn-sumb .kdn-sumb-analysis {grid-template-columns:minmax(410px, .96fr) minmax(0,1.04fr); column-gap:14px}
+      & .kdn-sumb .kdn-sumb-stats > div > span {font-size:13px!important}
+    }
+    @container student-summary (max-width:889px) {
+      & .kdn-sumb .kdn-sumb-analysis {grid-template-columns:minmax(0,1fr)}
+      & .kdn-sumb .kdn-sumb-stats > div {padding:8px 3px!important; gap:2px!important}
+      & .kdn-sumb .kdn-sumb-stats b {font-size:19px!important}
+      & .kdn-sumb .kdn-gauge-key {font-size:13px}
+      & .kdn-sumb .ln-summary-line > b {flex-basis:auto}
+      & .kdn-sumb .ln-summary-line {gap:7px 10px}
+    }
+    @container student-summary (max-width:789px) {
+      & .kdn-sumb[data-compact] .ln-summary-line {
+        display:grid; grid-template-columns:minmax(0,1fr) auto auto; padding:10px 12px;
+        & > b {grid-area:1/1/2/3; flex-wrap:wrap; align-items:center}
+        & .summary-total {grid-area:1/3; justify-self:end; font-size:13px}
+        & .cw-convert-compact {padding-left:0; border-left:0; font-size:13px; gap:6px}
+        & strong {font-size:16px; margin-left:3px}
+      }
+    }
+    @container student-summary (max-width:635px) {
+      & .kdn-sumb[data-compact] .ln-summary-line {
+        grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 8px;
+        & > b {grid-column:1; gap:4px 7px; font-size:16px}
+        & .summary-total {grid-column:2}
+        & .cw-convert-compact {grid-column:1/-1; justify-content:space-between; white-space:nowrap}
+        & .cw-convert-compact strong[data-unavailable] {flex-basis:100%; text-align:right}
+        & .cw-convert-compact label {flex:1; flex-wrap:nowrap; gap:6px; min-width:0}
+        & .cw-convert-compact select {flex:1; min-width:0; font-size:14px!important; min-height:38px; padding-inline:5px!important}
+        & button.ac-switch {margin-left:0!important; min-height:34px; padding:5px 8px!important; font-size:13px!important}
+      }
+      & .kdn-sumb:not([data-compact]) {
+        padding:12px!important; gap:8px!important;
+        & .kdn-sumb-top {display:contents}
+        & .kdn-sumb-id {display:contents}
+        & .kdn-sumb-name {grid-area:1/1}
+        & .kdn-sumb-chips {grid-area:2/1; gap:4px; min-width:0}
+        & .kdn-sumb-chips .summary-exam {order:1}
+        & .kdn-sumb-chips .summary-exam em, & .kdn-sumb-cta span {display:none}
+        & .kdn-sumb-actions {grid-area:2/2}
+        & .kdn-sumb-cta {padding-inline:5px!important; min-height:38px!important}
+        & .kdn-sumb-actions:empty {display:none}
+        & .kdn-sumb-cta {width:100%}
+      }
+      & .kdn-sumb .kdn-sumb-analysis {gap:8px; padding-top:8px}
+      & .kdn-sumb .ln-summary-line button[data-kdn-bare] {min-height:38px; padding:6px 9px!important}
+      & .kdn-sumb .kdn-gauge-key {column-gap:10px}
+    }
+    @container student-summary (max-width:465px) {
+      & .kdn-sumb .kdn-sumb-stats {
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        & > div:nth-child(odd) {border-left:none!important}
+        & > div:nth-child(n+3) {border-top:1px solid #ffffff40!important}
+      }
+      & .kdn-sumb .cw-convert {display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 10px}
+      & .kdn-sumb .cw-convert > b {white-space:nowrap}
+      & .kdn-sumb .cw-convert [role=group] button {flex:1; white-space:nowrap; padding-inline:5px!important}
+      & .kdn-sumb .cw-convert select {width:100%!important; padding-inline:5px!important}
+      & .kdn-sumb .cw-convert > span {text-align:right}
+      & .kdn-sumb .ln-summary-line > b {display:flex; align-items:center; flex-wrap:wrap}
+      & .kdn-sumb[data-compact] .ln-summary-line:has(.ac-switch) {
+        grid-template-columns:1fr auto;
+        & > b {gap:4px}
+        & .summary-total small {display:block; text-align:right}
+      }
+    }
+  }
+}
+
+/* 학생 메뉴는 교사용 상단 탐색기와 별도로 표시된다. */
+@media screen and (max-width:900px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-grades-content[data-student-view] {
+    width:100%!important; max-width:100%!important; box-sizing:border-box;
+    padding:12px 10px!important;
+    & .kd-counsel-flow > div:last-child {
+      grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:6px!important;
+      & button {
+        grid-template-columns:auto minmax(0,1fr)!important;
+        padding:7px!important; min-height:54px!important; gap:6px!important;
+      }
+      & em {display:none}
+      & button b {font-size:14px!important; line-height:1.4; word-break:keep-all}
+      & button small {font-size:13px!important; line-height:1.35; word-break:keep-all; color:inherit!important}
+    }
+    @media (max-width:360px) {
+      & .kd-counsel-flow > div:last-child button {grid-template-columns:minmax(0,1fr)!important; text-align:center!important}
+      & .kd-counsel-flow button > span:first-child {display:none!important}
+    }
+  }
+}

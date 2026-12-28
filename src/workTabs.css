@@ -125,3 +125,40 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body {
     & .kd-consult-side .add button {flex:none}
   }
 }
+
+/* 진학 도구가 늘어나도 휴대폰에서는 현재 탭과 학생 검색을 함께 보여 준다. */
+@media screen {
+  html:root[data-kd-ui="dark"] body .kdn-app[data-kd-sec="grades"] {
+    & .ln-work-menu {display:none}
+    @media (max-width:760px) {
+      & .ln-work-menu {
+        display:flex; align-items:center; justify-content:space-between; gap:6px; margin:8px 10px 0;
+        font-weight:700; font-size:14px; color:var(--kdn-ink); flex-wrap:wrap;
+        & select {
+          min-width:0; max-width:100%; min-height:40px; font:inherit; padding:6px 10px;
+          background:var(--work-selected); color:var(--work-active); border:1px solid var(--work-edge); border-radius:8px;
+          color-scheme:dark;
+        }
+      }
+      & .ln-work-menu ~ .kdn-work-bar .kdn-wtabs {display:none!important}
+      & .kdn-work-bar, & .kdn-work-bar > div {
+        width:100%!important; max-width:100%!important; margin-inline:0!important; box-sizing:border-box;
+      }
+      & .kdn-work-bar {padding-inline:0!important}
+      & .kdn-work-bar > div {
+        padding:8px 10px!important;
+        & > div:first-child:has(.kdn-grade-pick) {display:grid!important; grid-template-columns:auto minmax(0,1fr); gap:7px!important}
+        & .kdn-grade-pick {min-height:40px!important; gap:1px!important; padding:0 3px!important}
+        & .kdn-grade-pick > span, & kbd {display:none!important}
+        & .kdn-grade-pick button {padding-inline:6px!important; font-size:14px!important}
+        & .kdn-grade-pick + div {min-width:0!important; max-width:none!important; min-height:40px!important; padding-inline:7px!important; gap:4px!important}
+        & [role=listbox] {left:auto!important; right:0!important; min-width:min(320px,calc(100vw - 22px))!important; box-sizing:border-box}
+        & .kdn-current-student {grid-column:1/-1; min-width:0; min-height:40px!important; overflow-wrap:anywhere}
+        & .kdn-current-student small {white-space:nowrap}
+      }
+    }
+    @media (max-width:365px) {
+      & .kdn-work-bar > div .kdn-grade-pick button {padding-inline:4px!important}
+    }
+  }
+}

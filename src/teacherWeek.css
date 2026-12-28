@@ -6,6 +6,7 @@
     &>svg {position:absolute;right:7px;top:50%;translate:0 -50%}
     &[data-other] {border-style:dashed;background:transparent}
   }
+  html:root[data-kd-ui] body .kdn-app .ln-teacher-week {container:teacher-week / inline-size}
   html:root[data-kd-ui] body .kdn-app .ln-teacher-week>header {
     gap:8px 12px;
     &>h1 {margin-right:0!important}
@@ -80,6 +81,21 @@
         &>h3 {margin:0 0 4px;font-size:17px}
       }
     }
+    /* 메뉴를 펼쳐도 주간표의 다섯 요일을 먼저 확보한다. */
+    @container teacher-week (max-width:950px) {
+      & .ln-class-week {grid-template-columns:minmax(0,1fr)}
+      & .tw-key {flex-basis:100%;order:1}
+      &>header>.ln-class-switch {margin-right:auto}
+    }
+    @container teacher-week (max-width:600px) {
+      & .tw-key li {font-size:13px;padding:0 8px;gap:5px;overflow-wrap:anywhere}
+      & .tw-key b {white-space:nowrap}
+      & .tw-lesson {
+        height:auto;padding:4px 1px;
+        &>b {font-size:16px;white-space:nowrap}
+        & .s {font-size:13px!important}
+      }
+    }
     & .tw-next {
       margin:-16px -16px 16px;padding:15px 16px;border-bottom:1px solid var(--tw-line);border-radius:11px 11px 0 0;background:var(--tw-mint);color:var(--tw-ink);
       & h3 {margin:0;font-size:15px;font-weight:700;color:var(--tw-key)}
@@ -101,6 +117,24 @@
     }
     & .tw-none {display:block;margin:0 0 18px;font-size:15px;color:var(--tw-sub)}
     & aside .ln-week-memo {margin-bottom:10px;& h3 {font-size:17px}& p {margin:4px 0 0}}
+  }
+  @container teacher-week (max-width:600px) {
+    html:root[data-kd-ui] body .kdn-app .ln-teacher-week[data-look] {
+      &>header {display:grid;grid-template-columns:1.2fr 1fr;gap:6px}
+      &>header>h1 {width:auto;font-size:19px}
+      &>header>.ln-class-switch {justify-self:end;margin:0}
+      &>header>.tw-key {grid-column:1/-1}
+      &>header>h1 small {margin-left:4px;font-size:13px;white-space:nowrap}
+      &>header>button {justify-content:center;min-height:36px}
+      & .ln-class-week>.kdz-week {padding:4px}
+      & .kdz-week table:not(:has(select)) {min-width:0}
+      & .kdz-week table thead th:first-child {width:44px!important}
+      & .kdz-week table thead th, & .kdz-week table tbody th b {font-size:13px!important}
+      & .kdz-week table tbody th small {font-size:12px}
+      & .kdz-week table tbody th b {white-space:nowrap}
+      & .kdz-week table thead th, & .kdz-week table tbody :is(th,td) {padding:3px 1px!important}
+      & .kdz-week table:has(select) tr>th:first-child {position:sticky;left:0;z-index:1}
+    }
   }
 }
 @media print {
