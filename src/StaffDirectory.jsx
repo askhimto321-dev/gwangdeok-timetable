@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Download, Eye, FileSpreadsheet, KeyRound, Link2, Plus, RotateCcw, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { isHashedPw } from "./accountSecret.js";
 import { SocialLinkCard } from "./SocialLogin.jsx";
-import { featureAllowed, featureDefault, STAFF_FEATURES, staffRoleOf, toggleFeature } from "./staffPermissions.js";
+import { featureAllowed, featureDefault, fixedGradeFeature, STAFF_FEATURES, staffRoleOf, toggleFeature } from "./staffPermissions.js";
 import { accessGrades, adminDirectory, invalidStaffRow, roleLabels, staffLabels, staffRows, subjectNames } from "./staffDirectory.js";
 import "./staffDirectory.css";
 import "./adminWorkspace.css";
@@ -61,10 +61,11 @@ function TeacherFeatures({item, patch, tabs}) {
   const admin = Array.isArray(item.adminPermissions);
   return <>
     <h4>선생님 ZONE</h4>
+    {staffRoleOf(item)==="gradeHead" && <p>학년부장은 담당 학년의 모든 과목 성적을 산출·수정할 수 있습니다. 아래 권한은 자동으로 적용됩니다.</p>}
     <div className="staff-checks">{STAFF_FEATURES.map(f => {
       const checked=featureAllowed(item,f.key);
       return <label key={f.key} title={f.hint}>
-        <input type="checkbox" checked={checked} onChange={()=>patch(toggleFeature(item,f.key))}/>
+        <input type="checkbox" checked={checked} disabled={fixedGradeFeature(item,f.key)} onChange={()=>patch(toggleFeature(item,f.key))}/>
         {f.label}{checked!==featureDefault(staffRoleOf(item),f.key) && <small>개별</small>}
       </label>;
     })}</div>
@@ -307,6 +308,7 @@ export default function StaffDirectory({accounts,drafts,setters,addTeacher,updat
                   </select></label>}
                 {teacher && automatic && <div className="staff-grades">
                   <label>담당 학년<select value={item.roleGrade} onChange={e=>patch({roleGrade:e.target.value,homeroomClass:""})}>
+                    {!item.roleGrade && <option value="">학년 선택</option>}
                     {years.map(g=><option key={g} value={g}>{g}학년</option>)}
                   </select></label>
                   {role==="homeroom" && <label>담임반<select value={item.homeroomClass||""} onChange={e=>patch({homeroomClass:e.target.value})}>

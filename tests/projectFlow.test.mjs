@@ -191,6 +191,8 @@ test("임시 저장은 미완성 입력을 보존하되 금지된 일정과 초�
     {plan:[slot(),slot()]},{plan:Array(61).fill(slot())},{plan:[slot("2027-04-06",{content:"가".repeat(1501)})]},
     {purpose:"가".repeat(3001)},
   ]) denied(()=>act(draft,"savePlan",owner,patch));
+  assert.throws(()=>act(draft,"savePlan",owner,{plan:[slot("2027-04-10"),slot("2027-04-13"),slot("2027-04-18")]}),
+    /1회차 · 토요일에는.*3회차 · 일요일에는/);
   const saved=act(planned(),"saveReport",owner,{...report,reflection:""});
   assert.equal(saved.projects[0].status,"planned");
   assert.doesNotMatch(JSON.stringify(view(saved,student(0))),/운영 결과|개별 기록|가상 장소/);
@@ -240,4 +242,27 @@ test("프봉 계획서와 보고서의 봉사 영역을 단계별로 저장하�
   assert.doesNotMatch(JSON.stringify(view(resaved,student(0))),/planArea|reportArea/);
   const research=act(act(initial(),"apply",owner,{type:"research"}),"savePlan",owner,{...proposal,planArea:"캠페인활동"});
   assert.equal(research.projects[0].planArea,undefined);
+});
+
+test("담당교사는 검토 전 제출을 취소해 고치고, 보완 뒤 다시 낸 문서는 보완 상태로 돌아간다",()=>{
+  const sent=submitted();
+  for(const actor of [other,reviewer,student(0)]) denied(()=>act(sent,"cancelPlan",actor));
+  denied(()=>act(sent,"cancelReport"));
+  assert.equal(canAct(view(sent,owner).projects[0],"cancelPlan",owner),true);
+  const draft=act(sent,"cancelPlan").projects[0];
+  assert.equal(draft.status,"applied");
+  assert.equal(draft.purpose,proposal.purpose);
+  assert.equal(draft.history.at(-1).action,"cancelPlan");
+  denied(()=>act(planned(),"cancelPlan"));
+
+  const back=act(sent,"returnPlan",reviewer,{},"장소를 적어 주세요");
+  const again=act(act(back,"submitPlan",owner,proposal),"cancelPlan").projects[0];
+  assert.deepEqual([again.status,again.note],["planReturned","장소를 적어 주세요"]);
+
+  const reported=act(planned(),"submitReport",owner,report);
+  const open=act(reported,"cancelReport");
+  assert.equal(open.projects[0].status,"planned");
+  assert.equal(open.projects[0].result,report.result);
+  assert.equal(act(open,"submitReport",owner,report).projects[0].status,"reportSubmitted");
+  denied(()=>act(act(reported,"review",reviewer),"cancelReport"));
 });

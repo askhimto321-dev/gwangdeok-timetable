@@ -1,13 +1,13 @@
 import { normalizeProjectPhotos } from "./projectPhotos.js";
 import { serviceAreas } from "./serviceSources.js";
-import { memberRole } from "./projectMembers.js";
+import { memberRole, sidProblem } from "./projectMembers.js";
 import { contentIssues, defaultRules, isFiller, orderIssues, validateRules, validateSlots, slotMinutes } from "./projectRules.js";
 
 export const statusLabels={draft:"신청 초안",applied:"신청 완료",planSubmitted:"계획 검토 중",planned:"계획 승인",reportSubmitted:"보고서 검토 중",
   reviewed:"최종 확인 대기",approved:"확정",planReturned:"계획 보완",reportReturned:"보고서 보완",withdrawn:"철회"};
 export const typeLabels={service:"프로젝트 봉사활동",research:"학생주도성프로젝트"};
 export const actionLabels={apply:"신청 등록",savePlan:"계획 임시 저장",submitPlan:"계획 제출",returnPlan:"계획 보완 요청",acceptPlan:"계획 승인",
-  saveReport:"보고서 임시 저장",submitReport:"보고서 제출",review:"검토 완료",returnReport:"보고서 보완 요청",approve:"결과 확정",withdraw:"신청 철회",
+  saveReport:"보고서 임시 저장",submitReport:"보고서 제출",review:"검토 완료",returnReport:"보고서 보완 요청",cancelPlan:"계획 제출 취소",cancelReport:"보고서 제출 취소",approve:"결과 확정",withdraw:"신청 철회",
   saveCredits:"봉사시간 저장",saveRecord:"생기부 문구 저장"};
 export const blankSlot=()=>({date:"",start:"16:30",end:"17:30",place:"",content:"",absent:[]});
 export const blankProject=year=>({year,id:"",type:"service",title:"",members:[],teacherId:"",teacherName:"",
@@ -53,11 +53,20 @@ const moves={
   saveReport:[reports,"planned"],submitReport:[reports,"reportSubmitted"],
   review:[["reportSubmitted"],"reviewed"],returnReport:[["reportSubmitted","reviewed"],"reportReturned"],
   approve:[["reviewed"],"approved"],
+  // 검토를 시작하기 전에 담당교사가 되돌려 고친다. 돌아갈 상태는 beforeSubmit이 정한다.
+  cancelPlan:[["planSubmitted"],"applied"],cancelReport:[["reportSubmitted"],"planned"],
   // 봉사시간과 생기부 문구는 보고서와 따로 저장하며 진행 상태를 바꾸지 않는다.
   saveCredits:[["planned","reportReturned","reportSubmitted","reviewed","approved"],null],
   saveRecord:[["planned","reportReturned","reportSubmitted","reviewed","approved"],null],
   withdraw:[["draft","applied","planSubmitted","planReturned","planned","reportReturned"],"withdrawn"],
 };
+const cancels=["cancelPlan","cancelReport"];
+// 보완 요청을 받고 다시 제출한 문서는 보완 상태와 요청 내용으로 되돌린다.
+function beforeSubmit(p,op) {
+  const [from,returned]=op==="cancelPlan"?["returnPlan","planReturned"]:["returnReport","reportReturned"];
+  const last=p.history.findLast(r=>["returnPlan","acceptPlan","returnReport","review"].includes(r.action));
+  return last?.action===from ? {status:returned,note:last.note||""} : {status:moves[op][1],note:""};
+}
 export function canAct(p,op,actor) {
   if (!actor || actor.student || !Object.hasOwn(moves,op) || !moves[op][0].includes(p.status)) return false;
   if (!p.id && op!=="apply") return false;
@@ -65,7 +74,13 @@ export function canAct(p,op,actor) {
   // 심의를 마친 봉사시간은 실적에 들어가므로 검토 담당자만 고친다.
   if (op==="saveCredits" && p.status==="approved") return !!actor.reviewer;
   if (["review","acceptPlan","returnPlan","returnReport","approve"].includes(op)) return !!actor.reviewer;
+  if (cancels.includes(op)) return !!actor.teacher && p.teacherId===actor.id;
   return !!(actor.reviewer || (actor.teacher && (!p.id || p.teacherId===actor.id)));
+}
+// 어느 학생의 학번이 왜 틀렸는지 한 줄로 모은다.
+function sidErrors(members,roster) {
+  const wrong=members.map(m=>[m,sidProblem(m,roster)]).filter(([,why])=>why);
+  return wrong.length ? "학번 확인 · "+wrong.slice(0,3).map(([m,why])=>[m.sid,m.name].filter(Boolean).join(" ")+"("+why+")").join(", ")+(wrong.length>3 ? " 외 "+(wrong.length-3)+"명" : "") : "";
 }
 function applicationIssues(p,ctx,allowDraft=false) {
   const errors=[];
@@ -90,9 +105,8 @@ function applicationIssues(p,ctx,allowDraft=false) {
       norm(q.title)===norm(p.title) &&
       q.previousMembers?.some(a=>listed.some(b=>a.sid===b.sid))))
     errors.push("같은 유형과 명칭에 이미 등록한 2026학년도 학생이 있습니다.");
-  const roster=new Map(ctx.roster.map(s=>[s.sid,s.name]));
-  if (p.members.some(m=>!/^[123]\d{4}$/.test(m.sid) || !m.name || roster.get(m.sid)!==m.name))
-    errors.push("현재 명단과 학번·이름이 맞지 않는 학생이 있습니다. 신청 명단을 확인하세요.");
+  const wrong=sidErrors(p.members,ctx.roster);
+  if (wrong) errors.push(wrong);
   if (ctx.projects?.some(q=>q.id!==p.id && q.status!=="withdrawn" && q.type===p.type &&
       norm(q.title)===norm(p.title) && q.members.some(a=>p.members.some(b=>a.sid===b.sid))))
     errors.push("같은 유형과 명칭에 이미 신청한 학생이 있습니다. 중복 신청을 확인하세요.");
@@ -104,6 +118,9 @@ export function projectIssues(p,field,ctx) {
   const errors=applicationIssues(p,ctx,field==="apply");
   // 작성 중일 때만 보는 항목이다. 이미 제출하거나 승인한 문서의 검토와 출력을 새 기준으로 막지 않는다.
   const writing=(field==="actual" ? reports : plans).includes(p.status);
+  // 임시 저장은 막지 않도록 신청 등록과 제출에서만 본다.
+  const leaving=p.previousMembers?.length ? sidErrors(p.previousMembers) : "";
+  if (leaving) errors.push(leaving);
   if (writing && field!=="actual" && isFiller(p.title)) errors.push("프로젝트명을 구체적으로 적으세요.");
   if (field==="apply"){
     if(p.previousMembers?.length && !(ctx.prepare && ctx.actor?.admin))
@@ -252,13 +269,14 @@ export function applyProjectAction(state,ctx,body) {
   else if (["review","approve"].includes(op)) field="actual";
   const note=text(body.note,600);
   if (["returnPlan","returnReport","withdraw"].includes(op)) ensure(note,"보완 또는 철회 사유를 입력하세요.");
-  else if (moves[op][1]) {
+  else if (moves[op][1] && !cancels.includes(op)) {
     const issue=["savePlan","saveReport"].includes(op) ? applicationIssues(p,context,op==="savePlan")[0] : projectIssues(p,field,context)[0];
     ensure(!issue,issue);
     if (op==="savePlan" || op==="saveReport") {
-      const invalid=validateSlots(p,field,context).find(x=>!["empty","date","time"].includes(x.code) ||
+      const invalid=validateSlots(p,field,context).filter(x=>!["empty","date","time"].includes(x.code) ||
         (x.code==="date" && p[field][x.index]?.date) || (x.code==="time" && p[field][x.index]?.start && p[field][x.index]?.end));
-      ensure(!invalid,invalid?.message);
+      // 고칠 회차를 한 번에 알려 준다.
+      ensure(!invalid.length,"저장하지 못했습니다. "+[...new Set(invalid.map(x=>(x.index+1)+"회차 · "+x.message))].join(" "));
     }
   }
   // 미리 작성한 초안은 명단 대조를 통과한 신청과 구분한다. 계획 저장만으로는 신청이 완료되지 않는다.
@@ -267,9 +285,11 @@ export function applyProjectAction(state,ctx,body) {
     if (!p.members.length) status="draft";
     else if (p.status==="draft") status="applied";
   }
+  const back=cancels.includes(op) ? beforeSubmit(p,op) : null;
+  if (back) status=back.status;
   const record={action:op,by:actor.name,at:ctx.now,note};
   p.history=[...p.history,record];
-  Object.assign(p,{id:p.id||ctx.id,revision:p.revision+1,status,updatedAt:ctx.now,note:status===p.status?p.note:note});
+  Object.assign(p,{id:p.id||ctx.id,revision:p.revision+1,status,updatedAt:ctx.now,note:back?back.note:status===p.status?p.note:note});
   return {...state,savedId:p.id,projects:[p,...state.projects.filter(q=>q.id!==p.id)]};
 }
 
@@ -300,3 +320,4 @@ export function projectView(state,ctx) {
   return {...base,projects,conflicts,rules:visible,rulesRevision:state.rulesRevision,teachers:ctx.teachers,roster:ctx.roster,
     rosterExcluded:ctx.rosterExcluded||0,events:ctx.events,savedId:state.savedId||""};
 }
+export const inReview=p=>["planSubmitted","reportSubmitted","reviewed"].includes(p.status);

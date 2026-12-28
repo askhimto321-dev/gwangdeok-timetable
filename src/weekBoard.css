@@ -36,7 +36,7 @@
           max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere;
           word-break:keep-all;text-wrap:balance;line-height:1.3;
         }
-        & > b {font-size:clamp(15px,1.07vw,17px);font-weight:710;color:inherit}
+        & > b {font-size:var(--s17,15px);font-weight:710;color:inherit}
         & .mv {justify-content:center;max-width:100%;gap:2px 5px}
         & small, & .mv :is(.g,.rm) {font-size:14px;color:var(--desk-muted);font-weight:560}
         & .mv .rm {border:none;background:none;padding:0}

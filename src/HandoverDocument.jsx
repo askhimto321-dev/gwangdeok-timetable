@@ -139,7 +139,7 @@ export default function HandoverDocument({
           <div className="doc-edition">
             <span>{year || schoolYearOf()}학년도　/　{dept?.name}</span>
             <button className="doc-print" data-kdn-bare type="button" onClick={() => printDocument(article.current, base, showToast)}>
-              <Printer size={15} aria-hidden="true"/> 한 장 인쇄
+              <Printer size={15} aria-hidden="true"/> 인쇄·PDF
             </button>
           </div>
           <div className="doc-name"><h2>{heading} <span>업무 인계서</span></h2>{split && <strong>{split[2]}</strong>}</div>

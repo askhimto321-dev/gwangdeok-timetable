@@ -7,7 +7,7 @@
       gap:0; border:1px solid var(--desk-line); border-radius:9px; background:var(--desk-paper);
       & .step {border:0; padding:7px 10px; background:none}
       & .step + .step {border-radius:0; border-top:1px solid var(--desk-line)}
-      & select {min-height:36px; font-size:14px; font-weight:600}
+      & select {flex:0 1 340px!important; width:auto; min-height:36px; font-size:14px; font-weight:600}
     }
     & .krw-chk-steps, & .krw-chk-sum {
       & :is(.krw-btn,.krw-ai-chk) {font-size:14px; white-space:nowrap}
@@ -71,7 +71,7 @@
       & .krw-bar {padding:6px 10px}
       & .krw-btn {font-size:14px; min-height:34px}
       & .krw-evadmin-note {
-        padding:5px 10px; border-left:3px solid var(--desk-line); border-radius:0;
+        padding:2px 10px; border:0; border-radius:0;
         color:var(--desk-muted); background:none; font-size:14px; line-height:1.55; text-wrap:pretty;
       }
       & .krw-card {min-width:0; grid-template-columns:minmax(0,1fr); padding:10px 12px; border-radius:9px}

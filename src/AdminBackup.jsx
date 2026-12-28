@@ -143,6 +143,8 @@ function updatePick(picked, rows, checked) {
 }
 
 function SnapshotPicker({ list, snap, setSel, busy, restore }) {
+  const [guided, setGuided] = useState(false);
+  const [review, setReview] = useState(false);
   const [picked, setPicked] = useState(new Set());
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
@@ -155,7 +157,7 @@ function SnapshotPicker({ list, snap, setSel, busy, restore }) {
   const inView = visible.filter(row => picked.has(row.key)).length;
   const hidden = chosen.length - inView;
   const all = visible.length > 0 && inView === visible.length;
-  const disabled = !!busy;
+  const disabled = !!busy || review;
   const index = list.findIndex(item => item.id === snap.id);
   const grid = useRef(null);
   const bulk = useRef(null);
@@ -174,7 +176,9 @@ function SnapshotPicker({ list, snap, setSel, busy, restore }) {
   }
   function viewSelected() { setQuery(""); setGroup("선택한 자료"); }
   async function restorePicked() {
-    if (disabled || hidden || !chosen.length) return;
+    if (busy || hidden || !chosen.length) return;
+    if (guided && !review) { setReview(true); return; }
+    setReview(false);
     if (await restore(chosen)) choose(chosen,false);
   }
   function sortHeader(field, label) {
@@ -186,6 +190,17 @@ function SnapshotPicker({ list, snap, setSel, busy, restore }) {
     </th>;
   }
   return <div className="sr-picker">
+    <div className="sr-mode" role="group" aria-label="복원 보기 방식">
+      {["한 화면","단계별"].map((label,i)=><button key={label} type="button" data-kdn-bare
+        disabled={!!busy} aria-pressed={guided===!!i} onClick={()=>{setGuided(!!i);setReview(false);}}>{label}</button>)}
+      {guided && <strong>{review ? "2. 복원 시점과 선택 자료 확인" : "1. 복원할 자료 선택"}</strong>}
+    </div>
+    {review && <div className="sr-review" role="status">
+      <b>{snapLabel(snap)} · {chosen.length}개 자료</b>
+      <ul>{rows.filter(row=>picked.has(row.key)).map(row=><li key={row.key}>{row.label} · {snapshotSize(row.bytes)}</li>)}</ul>
+      <p>현재 자료를 먼저 파일로 내려받고 선택한 자료만 이 시점으로 되돌립니다.</p>
+      <button type="button" data-kdn-bare onClick={()=>setReview(false)}>선택 수정</button>
+    </div>}
     <div className="sr-actions">
       <div className="sr-time">
         <label htmlFor={prefix+"time"}>복원 시점</label>
@@ -195,11 +210,12 @@ function SnapshotPicker({ list, snap, setSel, busy, restore }) {
         <button data-kdn-bare type="button" aria-label="이전 시점" title="이전 시점" disabled={disabled || !list[index+1]} onClick={()=>changeTime(list[index+1].id)}><ChevronLeft size={17}/></button>
         <button data-kdn-bare type="button" aria-label="다음 시점" title="다음 시점" disabled={disabled || !list[index-1]} onClick={()=>changeTime(list[index-1].id)}><ChevronRight size={17}/></button>
       </div>
-      <div className="sr-chosen">
+      <div className="sr-chosen" data-picked={chosen.length > 0 ? "true" : undefined}>
+        <span className="sr-picked-time">복원 시점　{snapLabel(snap)}</span>
         <strong role="status">선택 {chosen.length}개</strong>
         <button data-kdn-bare type="button" className="sr-clear" disabled={disabled || !chosen.length} onClick={()=>choose(chosen,false)}>선택 해제</button>
-        <button data-kdn-bare type="button" className="sr-restore" disabled={disabled || !chosen.length || !!hidden} onClick={restorePicked}>
-          {busy === "restore" ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}선택 자료 복원
+        <button data-kdn-bare type="button" className="sr-restore" disabled={!!busy || !chosen.length || !!hidden} onClick={restorePicked}>
+          {busy === "restore" ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}{guided && !review ? "선택 자료 확인" : "선택 자료 복원"}
         </button>
       </div>
       {hidden > 0 && <div className="sr-hidden" role="status">
@@ -327,8 +343,22 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       showToast?.(`스냅샷 목록에 기록되었습니다. 복원 대상 ${restorableKeys(saved).length}개 ${out.cleanupWarning || ""}`, "info");
     } catch (error) { showToast?.(`스냅샷을 찍지 못했어요. (${error?.message || "오류"})`, "error"); } finally { setBusy(""); }
   };
+  const [unconfirmed,setUnconfirmed] = useState(null);
+  const verifyLatest = async () => {
+    if (!unconfirmed || busy) return;
+    setBusy("checking");
+    try {
+      await collectBackupData(restoreKeys(unconfirmed),readStorage);
+      if (!await load()) throw new Error();
+      setUnconfirmed(null);
+      onRestored();
+      showToast?.("현재 자료와 백업 목록을 다시 읽었습니다. 복원 여부는 해당 업무에서 확인하세요.", "info");
+    } catch {
+      showToast?.("최신 상태를 확인할 수 없습니다. 연결 상태를 확인한 뒤 다시 조회하세요.", "error");
+    } finally { setBusy(""); }
+  };
   const restore = async chosen => {
-    if (busy || !snap || !chosen.length) return;
+    if (busy || unconfirmed || !snap || !chosen.length) return;
     if (!window.confirm(`${snapLabel(snap)} 기준으로 자료 ${chosen.length}개를 되돌릴까요?\n되돌리기 전에 지금 자료를 파일로 먼저 내려받아 둬요.`)) return;
     const names = chosen.map(k => labelOf(storageScope(k.key).key));
     const scope = names.length <= 12 ? names.join("\n") : [...new Set(names.map(name => name.split(" · ")[0]))].join(", ");
@@ -346,6 +376,7 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
       showToast?.(`${count}개 자료를 ${snapLabel(snap)} 기준으로 함께 되돌렸습니다. 새로고침하면 반영됩니다.`,"success");
       return true;
     } catch (error) {
+      setUnconfirmed(chosen);
       showToast?.(`복원 완료를 확인할 수 없습니다. ${error?.message || ""} 재시도 전에 최신 상태를 확인하세요.`,"error");
     } finally { setBusy(""); }
   };
@@ -359,11 +390,15 @@ function SnapshotRestore({ showToast, busy, setBusy, onRestored }) {
         </button>
       </div>
     </div>
+    {unconfirmed && <div className="sr-review" role="alert">
+      <b>복원 결과 확인 필요</b><p>복원 요청을 반복하지 마세요. 최신 상태를 조회한 뒤 해당 업무의 내용을 확인하세요.</p>
+      <button data-kdn-bare type="button" disabled={!!busy} onClick={verifyLatest}>최신 상태 확인</button>
+    </div>}
     {listError ? <p className="sr-empty" role="alert">스냅샷 목록을 읽지 못했습니다. 저장 여부를 확인할 수 없습니다.</p>
       : !checkedAt || list == null ? <p className="sr-empty" role="status"><Loader2 size={16} className="spin" />스냅샷 목록을 읽는 중…</p>
       : <>
         <SnapshotStatus list={list} run={run} checkedAt={checkedAt} manual={manual} active={active} />
-        {snap ? <SnapshotPicker key={sel} list={list} snap={snap} setSel={setSel} busy={busy} restore={restore}/>
+        {snap ? <SnapshotPicker key={sel} list={list} snap={snap} setSel={setSel} busy={busy || (unconfirmed && "blocked")} restore={restore}/>
           : <p className="sr-empty" role="status">목록에 등록된 스냅샷이 없습니다.</p>}
       </>}
   </section>;

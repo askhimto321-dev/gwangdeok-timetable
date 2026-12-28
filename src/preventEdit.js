@@ -12,6 +12,23 @@ export function checkChange(before, current, desired, field) {
   return true;
 }
 
+// 하루 저장을 되돌린다. 그 사이 다른 화면에서 다시 고친 날은 덮어쓰지 않는다.
+export function undoDay(doc, before, after, iso) {
+  const next = { ...doc };
+  for (const [field, name] of [["absences", "출결"], ["dayTT", "시간표"]]) {
+    for (const sid of new Set([...Object.keys(before[field] || {}), ...Object.keys(after[field] || {})])) {
+      const old = before[field]?.[sid]?.[iso], saved = after[field]?.[sid]?.[iso];
+      if (same(old, saved)) continue;
+      if (!same(doc[field]?.[sid]?.[iso], saved)) throw new AttendanceConflict(`${sid} · ${iso} ${name}`);
+      const mine = { ...next[field]?.[sid] };
+      if (old === undefined) delete mine[iso];
+      else mine[iso] = old;
+      next[field] = { ...next[field], [sid]: mine };
+    }
+  }
+  return next;
+}
+
 const absenceValue = e => e ? [e.kind, e.periods || [], !!e.noPeriods, e.reason || ""] : null;
 export function changeAbsence(doc, opened, sid, iso, entry, by) {
   if (entry === undefined) return doc;

@@ -146,6 +146,8 @@
     & .kvr-t .c-reason{width:138px}
     & .kvr-t .c-img{width:230px}
     & .kvr-t td.do{padding:8px 3px;white-space:normal}
+    & .kvr-t td.do>*{vertical-align:middle}
+    & .kvr-bar .kvr-view{margin-left:0}
     & .kvr-t .kvr-pick{padding:0}
     & .kvr-pick input{display:block;width:17px;height:17px;min-height:17px;padding:0;cursor:pointer;margin:6px auto;accent-color:var(--work-active,#006956)}
     & .kvr-t .kvr-more{display:inline-block;vertical-align:middle}

@@ -122,16 +122,19 @@ html,body{height:auto!important;overflow:visible!important}
 .kd-print-doc.is-mode-two .kd-decision-card{font-size:9pt!important}
 .kd-print-doc.is-mode-two .kd-decision-card h4{font-size:12pt!important}
 .kd-print-doc.is-mode-two .kd-course-chips span{font-size:8pt!important}
-/* 수능최저 설명·원문 조건은 인쇄에서 줄 수를 제한합니다(전체 원문은 2장/1쪽 인쇄나 화면에서 확인). */
-.kd-print-doc .kd-decision-reason{font-size:7pt!important;line-height:1.3!important;margin-top:.5mm!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 긴 조건은 등급 영역의 여유 폭을 활용한다. 2장 인쇄는 전형별 원문을 줄이지 않는다. */
+.kd-print-doc.is-mode-six .kd-decision-primary:has(.kd-minimum-source-rule){grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
+.kd-print-doc.is-mode-six .kd-decision-primary:has(.kd-minimum-source-rule) .kd-decision-grade h5{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5mm 1.5mm}
+.kd-print-doc.is-mode-six .kd-decision-minimum .kd-mock-chips{gap:.6mm}
+.kd-print-doc.is-mode-six .kd-decision-minimum .kd-mock-chip{padding:.5mm .7mm!important}
+
+.kd-print-doc .kd-decision-reason{font-size:7pt!important;line-height:1.3!important;margin-top:.5mm!important;display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .kd-print-doc .kd-decision-rule{font-size:7.5pt!important}
 .kd-print-doc .kd-minimum-source-rule{margin-top:1mm!important;padding:1mm 1.3mm!important;border-radius:1.5mm!important}
 .kd-print-doc .kd-minimum-source-rule small{font-size:6.6pt!important;margin-bottom:.3mm!important}
-.kd-print-doc .kd-minimum-source-rule b{font-size:7.2pt!important;line-height:1.3!important;display:-webkit-box!important;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.kd-print-doc.is-mode-two .kd-decision-reason{-webkit-line-clamp:4}
-.kd-print-doc.is-mode-two .kd-minimum-source-rule b{-webkit-line-clamp:8}
-.kd-print-doc .kd-decision-card.is-fit-1 .kd-decision-reason{-webkit-line-clamp:1}
-.kd-print-doc .kd-decision-card.is-fit-2 .kd-minimum-source-rule b{-webkit-line-clamp:3}
+.kd-print-doc .kd-minimum-source-rule b{font-size:7.2pt!important;line-height:1.3!important;display:-webkit-box!important;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.kd-print-doc.is-mode-two .kd-decision-reason,.kd-print-doc.is-mode-two .kd-minimum-source-rule b{display:block!important;overflow:visible}
+.kd-print-doc.is-mode-two .kd-decision-rule{white-space:normal;overflow-wrap:anywhere}
 /* 넘치는 카드만 단계적으로 줄이기(fitPrintCards). 1단계: 수능최저 근거를 한 줄로 */
 .kd-print-doc .kd-decision-card.is-fit-1 .kd-minimum-grade-block{display:flex!important;align-items:center;gap:1mm;margin-top:.6mm!important;padding:0!important;border:0!important;background:none!important}
 .kd-print-doc .kd-decision-card.is-fit-1 .kd-minimum-grade-block>small{display:none!important}
@@ -216,5 +219,5 @@ export default function SupportPlanPrint(props) {
     el.srcdoc=printHtml(layout);
     document.body.appendChild(el);
   };
-  return <><div className="kd-plan-print-choice" role="group" aria-label="한 페이지에 인쇄할 카드 수"><button type="button" data-kdn-bare className="kd-plan-print-option" aria-pressed={layout==='six'} title="A4 한 쪽에 카드 6장" onClick={()=>setLayout('six')}><PageLayoutIcon count={6}/>6장</button><button type="button" data-kdn-bare className="kd-plan-print-option" aria-pressed={layout==='two'} title="A4 한 쪽에 카드 2장" onClick={()=>setLayout('two')}><PageLayoutIcon count={2}/>2장</button></div><button type="button" className="kd-plan-action is-print" disabled={props.disabled || busy || !props.items.filter(Boolean).length} onClick={print}><Printer size={15}/>{busy?'인쇄 준비 중…':'카드 인쇄·PDF 저장'}</button>{message && <small className="kd-plan-print-message" role="status">{message}</small>}</>;
+  return <><div className="kd-plan-print-choice" role="group" aria-label="한 페이지에 인쇄할 카드 수"><button type="button" data-kdn-bare className="kd-plan-print-option" aria-pressed={layout==='six'} title="A4 한 쪽에 카드 6장" onClick={()=>setLayout('six')}><PageLayoutIcon count={6}/>6장</button><button type="button" data-kdn-bare className="kd-plan-print-option" aria-pressed={layout==='two'} title="A4 한 쪽에 카드 2장" onClick={()=>setLayout('two')}><PageLayoutIcon count={2}/>2장</button></div><button type="button" className="kd-plan-action is-print" disabled={props.disabled || busy || !props.items.filter(Boolean).length} onClick={print}><Printer size={15}/>{busy?'인쇄 준비 중…':'카드 인쇄·PDF'}</button>{message && <small className="kd-plan-print-message" role="status">{message}</small>}</>;
 }

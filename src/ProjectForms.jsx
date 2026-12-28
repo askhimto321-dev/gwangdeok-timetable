@@ -6,6 +6,7 @@ import { serviceAreas } from "./serviceSources.js";
 import { PlanOverview, ReportOverview } from "./ProjectWriting.jsx";
 import ProjectWeekly from "./ProjectWeekly.jsx";
 import { isNewUi } from "./uiMode.js";
+import { useWorkSummary } from "./workSummary.js";
 import "./projectForms.css";
 import { AddSessions, PlanCalendar, ScheduleMode, SessionPicker } from "./ProjectPlanFlow.jsx";
 import ProjectPlanProof from "./ProjectPlanProof.jsx";
@@ -58,7 +59,7 @@ export default function ProjectForms({onReport,...props}) {
   return <SessionForms {...props}/>;
 }
 
-function SessionForms({data,project,field,onChange,readOnly=false,photoState,showSettings,autoFilled=false,stage}) {
+function SessionForms({data,project,field,onChange,readOnly=false,photoState,showSettings,autoFilled=false,realProject=false,stage,planWhole=false,setPlanWhole}) {
   const [attendance,setAttendance] = useState(null);
   const [copied,setCopied] = useState(null);
   const list = useRef(null);
@@ -126,6 +127,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
   const accepted = slots.filter((s,i)=>!rowErrors[i].length);
   const dates = accepted.map(s=>s.date).sort();
   const total = accepted.reduce((m,s)=>m+slotMinutes(s),0);
+  useWorkSummary("z-rec-project", realProject && accepted.length ? `${report?"실적":"계획"} ${accepted.length}회 · ${duration(total)}` : "");
   const last = slots.at(-1);
   const nextDate = validDate(last?.date) ? new Date(Date.parse(last.date)+7*86400000).toISOString().slice(0,10) : "";
   const missing = report && slots.some(s=>s.date) ? plan.filter(p=>p.date && !slots.some(s=>s.date===p.date)) : [];
@@ -223,9 +225,16 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
 
   return <div className="vp-stack vpf" data-plan-flow={guided || undefined} data-report={report} data-readonly={readOnly} data-service-report={serviceReport} data-part={report && research ? stage : undefined}>
 
-    {!report && <PlanOverview {...{project,readOnly,update,guided}} hidden={guided && stage!=="overview"}/>}
+    {guided && stage!=="proof" && setPlanWhole && <div className="vpf-mode-row">
+      <div role="group" aria-label="계획서 작성 방식">
+        <button type="button" data-kdn-bare aria-pressed={planWhole} onClick={()=>{if(!planWhole)setTable(true);setPlanWhole(true);}}>A　전체 양식</button>
+        <button type="button" data-kdn-bare aria-pressed={!planWhole} onClick={()=>setPlanWhole(false)}>B　항목별 작성</button>
+      </div>
+      <span>{year}학년도 · {accepted.length}회 · {duration(total)}</span>
+    </div>}
+    {!report && <PlanOverview {...{project,readOnly,update,guided}} single={guided && !planWhole} hidden={guided && !planWhole && stage!=="overview"}/>}
     {serviceReport && <ServiceReportHeader {...{project,dates,total}}/>}
-    <section className="vp-card" data-vp-sessions hidden={guided && stage!=="schedule" || report && research && stage!=="attendance"}>
+    <section className="vp-card" data-vp-sessions hidden={guided && !planWhole && stage!=="schedule" || report && research && stage!=="attendance"}>
       <div className="vp-head">
         <div className="vpf-caption">
           <h3><CalendarDays size={18}/>{serviceReport ? "활동 내용" : report ? "활동 날짜와 시간" : "회차별 활동 계획"}</h3>
@@ -255,7 +264,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
       </div>
       {!readOnly && <div className="vpf-rules-body" id={uid+"-checks"} hidden={!showRules}>
         <dl>
-          <dt>자동 대조</dt><dd>공휴일 · 수업 시간 · 회차 순서 · 빈칸 · 다른 프로젝트와 겹치는 시간</dd>
+          <dt>자동 대조</dt><dd>주말·공휴일 · 수업 시간 · 회차 순서 · 빈칸 · 다른 프로젝트와 겹치는 시간</dd>
           <dt>학교 일정</dt><dd>{data.events?.length?"등록한 휴교일과 휴업일":"미등록 · 휴교일과 휴업일을 따로 확인하세요."}</dd>
           <dt>등록한 제한 시간</dt><dd>{data.rules?.blocks?.length ? "전학공·교직원회의 · 보충 · 공동교육과정 · 조퇴·연가·출장 · 아침맞이·위원회" :
             "미등록 · 전학공·교직원회의, 보충, 공동교육과정, 조퇴·연가·출장, 아침맞이·위원회 시간을 직접 확인하세요."}</dd>
@@ -319,7 +328,7 @@ function SessionForms({data,project,field,onChange,readOnly=false,photoState,sho
                 <span className="vpf-mobile">{calendar && <CalendarDays size={15} aria-hidden="true"/>}날짜</span>
                 {serviceReport && readOnly ? <time dateTime={s.date}>{short(s.date)}</time> :
                   <input type="date" {...props("date","날짜")} min={year+"-03-01"} max={lastDate}/>}
-                {dayName(s.date) && <span className="vpf-day">{dayName(s.date)}</span>}
+                {dayName(s.date) && <span className="vpf-day" data-weekend={"토일".includes(dayName(s.date))}>{dayName(s.date)}</span>}
               </label>
               <label className="vpf-start"><span className="vpf-mobile">{calendar ? <><Clock size={15} aria-hidden="true"/>시간</> : "시작"}</span>
                 {serviceReport && readOnly ? <time>{s.start}</time> : <input type="time" {...props("start","시작")} />}</label>

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { practice } from "../src/projectClient.js";
 import { creditLimit, savedCredit, studentStats } from "../src/projectFlow.js";
 import { neisSid, projectLedger } from "../src/projectNeis.js";
+import { certificateDefaults, certificateHours } from "../src/serviceForms.js";
 import { forms, hoursIssue, projectStages, saveOp, stageDone, stageForm, stageGroups } from "../src/projectStages.js";
 
 function setup(){
@@ -50,6 +51,21 @@ test("참여한 시간을 넘는 값, 확정 뒤 담당교사의 수정, 학주�
   const research=find("research","approved");
   assert.throws(()=>run({op:"saveCredits",project:{...research,credits:{}}},"reviewer"));
   assert.ok(research.members.every(m=>studentStats(research,m.sid).volunteerMinutes===0));
+});
+
+test("확정된 확인서의 인정 시간은 관리자만 창에서 고치고, 저장한 값이 확정 기록과 확인서에 같이 쓰인다",()=>{
+  const {run,find}=setup();
+  const p=find("service","approved"), sid=p.members[0].sid;
+  const teacher={id:p.teacherId,teacher:true}, reviewer={...teacher,reviewer:true}, admin={...reviewer,admin:true};
+  assert.deepEqual([teacher,reviewer,admin,{student:true},undefined].map(a=>certificateHours(p,a)),
+    ["locked","tab","edit","locked","locked"]);
+  assert.equal(certificateHours({...p,status:"reviewed"},teacher),"free");
+  const credits={...certificateDefaults(p).options.minutes,[sid]:10};
+  run({op:"saveCredits",project:{...p,credits}},"reviewer");
+  const after=find("service","approved");
+  assert.equal(after.history.at(-1).action,"saveCredits");
+  assert.equal(certificateDefaults(after).options.minutes[sid],10);
+  assert.equal(studentStats(after,sid).volunteerMinutes,10);
 });
 
 test("학주프 생기부 문구는 따로 저장되고 학생 화면의 자료에는 들어가지 않는다",()=>{

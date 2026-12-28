@@ -1,0 +1,55 @@
+/* 고른 탭의 모양은 세 가지로 둔다. 큰 탭은 초록 밑줄, 작은 고르기는 진초록 칸, 순서가 있는 단계는 파랑. */
+@media screen and (min-width:1001px) {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app {
+    --tab-on:var(--tone-green);--pick-bg:#006653;--pick-ink:#fff;--step-on:var(--tone-blue);
+    &:is([data-kd-ui="dark"] *) {--pick-bg:#8fe0c8;--pick-ink:#10251f}
+    /* selectionControls.css의 고르기 칸도 같은 진초록 하나로 칠한다. */
+    --choice-key:var(--pick-bg);--choice-report:var(--pick-bg);--choice-on:var(--pick-ink);
+
+    & :is(.vph-tasks,.kvc-tabs:not(.is-sub),.ho-modes,.kpa-map-tabs,.kpa-bigtabs,.kpl-work-tabs,.krw-tabs,.kd-consult-modes,.ln-class-views,.vpd-tabs,.account-nav):not(#_) {
+      &>button {
+        background:transparent!important;box-shadow:none!important;border-radius:0!important;
+        &:is([aria-pressed=true],[aria-selected=true],.is-on,.on) {
+          color:var(--tab-on)!important;background:transparent!important;
+          border-color:transparent!important;box-shadow:inset 0 -3px var(--tab-on)!important;
+          & :is(b,svg) {color:inherit!important}
+        }
+        &:not(:disabled,[aria-pressed=true],[aria-selected=true],.is-on,.on):hover {color:var(--tab-on)!important;box-shadow:inset 0 -3px color-mix(in srgb,var(--tab-on) 28%,transparent)!important}
+      }
+    }
+    /* 봉사활동의 업무 고르기는 상자를 벗겨 다른 큰 탭과 같은 줄로 둔다. */
+    & .vph-tasks:not(#_) {padding:0;gap:2px;border:0!important;background:none!important}
+
+    & :is(.kh-switch,.cg-seg,.v7-seg,.kd-pick .cls,.kpl-grade-tabs,.kvc-tabs.is-sub,.kd-mode-seg,.kd-chip-row,.kdn-grade-pick,.kd-scope-row,.kpa-sem,
+      .kpa-utabs:not(.kpa-map-tabs),.kap-seg,.kcs-seg,.kcf-parts,.krw-gdseg,.krw-views,.krw-chk-view,.kdp-views,.kdp-period,.staff-switch,.staff-sections,.vp-perspective,.vp-flow-mode):not(#_)>button:is([aria-pressed=true],[aria-selected=true],.is-on,.on) {
+      color:var(--pick-ink)!important;background:var(--pick-bg)!important;border-color:var(--pick-bg)!important;box-shadow:none!important;
+      & :is(b,small,em:not(.warn),svg) {color:inherit!important}
+      &:is(.kd-chip-row *)>span {color:inherit!important}
+    }
+    & .teacher-composer-grid:not(#_) .kdn-kind[aria-pressed=true] {
+      color:var(--pick-ink)!important;background:var(--pick-bg)!important;border-color:var(--pick-bg)!important;box-shadow:none!important;
+      &::before {background:currentColor}
+    }
+
+    & :is(.kpa-steps,.kdn-search-steps,.kdn-calc-steps):not(#_)>button:is(.on,.is-active,[aria-selected=true],[aria-current=step]) {
+      color:var(--step-on)!important;border-color:transparent!important;box-shadow:inset 0 -3px var(--step-on)!important;
+      background:color-mix(in srgb,var(--step-on) 9%,var(--kdn-surface))!important;
+      &::after {display:none}
+      & b {color:inherit!important}
+      &>:is(i,span:first-child):not(:only-child) {color:var(--tone-on)!important;background:var(--step-on)!important;border-color:var(--step-on)!important}
+    }
+    & .vp:not(#_) .vp-steps button[aria-current] {
+      color:var(--step-on);box-shadow:inset 0 -3px var(--step-on);background:color-mix(in srgb,var(--step-on) 9%,var(--kdn-surface));
+      & .vp-index {color:var(--tone-on);background:var(--step-on)}
+    }
+    & .vp:not(#_) .vp-step-group:has([aria-current]) .vp-form-name {color:var(--step-on)}
+
+    /* 인쇄 단추는 어디서나 흰 바탕. 초록은 그 화면에서 가장 중요한 단추에만 쓴다(인쇄 창의 확인 단추는 그대로). */
+    & button:has(>.lucide-printer):not(#_):not([role=menuitem],[role=dialog] *,dialog *,.kvc-menu-body *,.kpa-dl-menu *) {
+      color:var(--kdn-ink)!important;background:var(--kdn-surface)!important;border:1px solid var(--kdn-control-line)!important;box-shadow:none!important;
+      & svg {color:inherit!important}
+      &:not(:disabled):hover {border-color:var(--tone-green)!important;color:var(--tone-green)!important}
+    }
+    & .kdn-ntc-foot:not(#_)>button {margin-left:auto}
+  }
+}

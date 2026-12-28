@@ -13,13 +13,9 @@ export const EMO_CAP = { 4: 4, 3: 4, 2: 3, 1: 1 };
 export const DEFAULT_EMO_TOPIC = "기업가정신프로그램";
 // 정서적 지원(SLAT 등)은 8시수까지: 4시수씩 두 프로그램(1~4시수 · 5~8시수)으로 이름을 따로 적을 수 있어요
 export const EMO_MAX = 8, EMO_BLOCK = 4;
-// 새 계획서의 운영시기는 차시별 날짜로 표시한다. 직접 적은 문구(빈 문자열 포함)는 항상 우선한다.
+// 양식에는 차시별 날짜 칸이 없다. 운영시기는 '운영시기' 칸에 적은 문구만 쓴다.
 export function programPeriod(plan, block = 0) {
-  const entered = block === 0 ? plan?.emoWhen : plan?.emoWhen2;
-  if (entered != null) return String(entered);
-  const rows = (plan?.rows || []).filter(r => r.method === "emo").slice(block * EMO_BLOCK, (block + 1) * EMO_BLOCK);
-  const dates = rows.map(r => r.date).filter(Boolean);
-  return [...new Set(dates)].map(day => String(day).replace(/^\d{4}-0?(\d+)-0?(\d+)$/, "$1월 $2일")).join(", ");
+  return String((block === 0 ? plan?.emoWhen : plan?.emoWhen2) ?? "");
 }
 export function emoWhenText(plan) {
   const a = programPeriod(plan).trim();
@@ -52,6 +48,17 @@ export function freshPlan(subject, credit = 4, teachers = "", mode = "mix") {
   return { subject, credit: c, teachers, mode, split, rows: buildRows(split), when: "학기 말(SLAT 포함), 방학 중" };
 }
 
+// 차시 표가 12줄이라 한 과목은 12시수까지 담는다.
+export const MAX_HOURS = 12;
+export const sumHours = split => ADD_METHODS.reduce((n, [key]) => n + (Number(split?.[key]) || 0), 0);
+// 시수 하나를 바꾼다. 학점 × 3은 최소 시수라 넘겨도 된다. 정서를 바꾸면 나머지를 최소 시수에 맞추되, 이미 넘긴 계획은 다른 칸을 그대로 둔다.
+export function changeSplit(credit, mode, split, key, value) {
+  const total = hoursOf(credit), others = sumHours({ ...split, [key]: 0 });
+  const v = Math.max(0, Math.min(key === "emo" ? EMO_MAX : MAX_HOURS, value)), kept = { ...split, [key]: Math.min(v, Math.max(0, MAX_HOURS - others)) };
+  if (key !== "emo" || (sumHours(split) > total && sumHours(kept) >= total)) return kept;
+  return v >= total ? { emo: v, task: 0, online: 0 } : splitFor(credit, mode, v);
+}
+
 export function hoursOf(credit) { return (CREDIT_TABLE[Number(credit)] || CREDIT_TABLE[4])[0]; }
 
 // 시수 나누기 기본값: 정서 = 상한, 남은 시수를 보충과제 · 온라인으로 반씩(보충과제 쪽이 하나 더)
@@ -66,26 +73,22 @@ export function buildRows(split, prev = []) {
   const out = [];
   const take = (method, n) => { const old = prev.filter(r => r.method === method); for (let i = 0; i < n; i += 1) out.push({ method, topic: old[i]?.topic ?? (method === "emo" ? (i < EMO_BLOCK ? DEFAULT_EMO_TOPIC : (old[EMO_BLOCK]?.topic ?? "")) : ""), link: old[i]?.link ?? "" }); };
   take("emo", Math.max(0, Number(split.emo) || 0)); take("task", Math.max(0, Number(split.task) || 0)); take("online", Math.max(0, Number(split.online) || 0));
-  // 일자와 담당 교사는 운영 순서에 귀속한다. 구성 변경 시에도 같은 차시에 남긴다.
-  return out.map((r,i)=>({
-    ...r,
-    ...(prev[i]?.date ? {date:prev[i].date} : {}),
-    ...(prev[i]?.teacher ? {teacher:prev[i].teacher} : {}),
-  }));
+  // 담당 교사는 운영 순서에 귀속한다. 구성 변경 시에도 같은 차시에 남긴다.
+  return out.map((r, i) => (prev[i]?.teacher ? { ...r, teacher: prev[i].teacher } : r));
 }
 
 // 현재 입력 중 변경 후 계획서에서 보이지 않을 차시를 미리 안내한다.
 export function hiddenPlanSlots(plan, split) {
   const remaining = Object.fromEntries(ADD_METHODS.map(([key]) => [key, Number(split[key] || 0)]));
   const total = Object.values(remaining).reduce((n, v) => n + v, 0);
-  return (plan.rows || []).flatMap(({ method, topic, link, date, teacher }, i) => {
+  return (plan.rows || []).flatMap(({ method, topic, link, teacher }, i) => {
     const hidesContent = --remaining[method] < 0 && (topic || link);
-    const hidesSchedule = i >= total && (date || teacher);
+    const hidesSchedule = i >= total && teacher;
     return hidesContent || hidesSchedule ? [i + 1] : [];
   });
 }
 
-// 화면에서 빠진 입력만 초안에 남긴다. 내용·링크는 같은 방법 내 순서, 날짜·담당은 차시 번호를 따른다.
+// 화면에서 빠진 입력만 초안에 남긴다. 내용·링크는 같은 방법 내 순서, 담당은 차시 번호를 따른다.
 // 별도로 저장하므로 자동 저장 후 다시 열어도 복원되고, 출력에는 현재 차시만 포함된다.
 export function reconfigurePlan(plan, split) {
   const inactive = { ...plan.inactive };
@@ -98,17 +101,17 @@ export function reconfigurePlan(plan, split) {
     };
   };
   const previous = ordinal();
-  (plan.rows || []).forEach(({ method, topic, link, date, teacher }, i) => {
+  (plan.rows || []).forEach(({ method, topic, link, teacher }, i) => {
     const key = previous(method);
     if (topic || link) inactive[key] = { topic: topic ?? "", link: link ?? "" };
     else delete inactive[key];
-    if (date || teacher) inactive["slot" + i] = { date: date ?? "", teacher: teacher ?? "" };
+    if (teacher) inactive["slot" + i] = { teacher };
     else delete inactive["slot" + i];
   });
   const current = ordinal();
   const rows = buildRows(split, plan.rows).map((row, i) => {
     const key = current(row.method), slot = "slot" + i;
-    const restored = { ...row, ...inactive[key], ...inactive[slot] };
+    const restored = { ...row, ...inactive[key], ...(inactive[slot]?.teacher ? { teacher: inactive[slot].teacher } : {}) };
     delete inactive[key];
     delete inactive[slot];
     return restored;
@@ -124,9 +127,10 @@ export function planHoursError(plan) {
   const counts = ADD_METHODS.map(([key]) => Number(split[key] ?? 0));
   if (counts.some(n => !Number.isInteger(n) || n < 0)) return "운영 방법별 시수를 0 이상의 정수로 입력해 주세요";
   const sum = counts.reduce((a, b) => a + b, 0);
-  if (sum !== total) return `시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3)가 되어야 해요`;
+  if (sum < total) return `시수 합계가 ${sum}시수예요. ${credit}학점은 ${total}시수(학점 × 3) 이상이어야 해요`;
+  if (sum > MAX_HOURS) return `시수 합계가 ${sum}시수예요. 양식에는 ${MAX_HOURS}시수까지 담을 수 있어요`;
   if (counts[0] > EMO_MAX) return `정서적 지원 프로그램은 ${EMO_MAX}시수까지 적을 수 있어요`;
-  if (plan.rows && (plan.rows.length !== total || ADD_METHODS.some(([key], i) =>
+  if (plan.rows && (plan.rows.length !== sum || ADD_METHODS.some(([key], i) =>
     plan.rows.filter(r => r.method === key).length !== counts[i]))) {
     return "운영 방법별 시수와 실제 차시가 다릅니다. 시수를 다시 나눠 주세요";
   }
@@ -134,6 +138,7 @@ export function planHoursError(plan) {
 }
 
 // 계획 점검: 맞지 않는 것만 짧게
+const emoCount = plan => (plan.rows || []).filter(r => r.method === "emo").length;
 export function checkPlan(plan) {
   const issues = [];
   if (!String(plan.subject || "").trim()) issues.push("과목명을 적어 주세요");
@@ -141,6 +146,7 @@ export function checkPlan(plan) {
   const hoursError = planHoursError(plan);
   if (hoursError) issues.push(hoursError);
   { const emoRows = (plan.rows || []).filter(r => r.method === "emo"); if (emoRows.length > EMO_BLOCK && !String(emoRows[EMO_BLOCK]?.topic || "").trim()) issues.push("정서적 지원 두 번째 프로그램(5~8시수) 이름을 적어 주세요"); }
+  if (emoCount(plan) > 0 && !emoWhenText(plan)) issues.push("정서적 지원 프로그램 운영시기를 적어 주세요");
   const rows = plan.rows || [];
   const noTopic = rows.map((r, i) => (r.method !== "emo" && !String(r.topic || "").trim() ? i + 1 : 0)).filter(Boolean);
   const noLink = rows.map((r, i) => (r.method === "online" && !isContentLink(r.link) ? i + 1 : 0)).filter(Boolean);
@@ -248,9 +254,8 @@ export function fillSection(xml, plan) {
     // 표 안 글씨체 맞추기: 양식 예시 칸마다 글자 모양(기울임·색 등)이 달라서, 머리줄·시수 칸과 같은 첫 줄 '시수' 칸 글자 모양 하나로 모두 채워요
     const baseChar = (() => { const r1 = tbl.slice(...rs[1]); const c1 = cellsOf(r1)[0]; return c1 ? (r1.slice(...c1).match(/<hp:run charPrIDRef="(\d+)"/) || [])[1] : null; })();
     for (let i = 1; i <= keep; i += 1) { const item = rows[i - 1]; let row = tbl.slice(...rs[i]); let c = cellsOf(row);
-      // 학교 양식의 열 구조는 유지하고 차시별 추가 정보가 있을 때만 학습 내용에 함께 적는다.
-      const schedule = [item.date, item.teacher].filter(Boolean).join(" · ");
-      const topic = [item.topic, schedule && `(${schedule})`].filter(Boolean).join(" ");
+      // 학교 양식의 열 구조는 유지하고 차시별 담당 교사를 적었을 때만 학습 내용에 함께 적는다.
+      const topic = [item.topic, item.teacher && `(${item.teacher})`].filter(Boolean).join(" ");
       const content = item.method === "online" ? [item.link, topic].filter(Boolean).join("\n") : topic;
       row = splice(row, c[2], setCellText(row.slice(...c[2]), content, null, baseChar)); c = cellsOf(row);
       row = splice(row, c[1], setCellText(row.slice(...c[1]), methodLabel(item.method), null, baseChar)); c = cellsOf(row);

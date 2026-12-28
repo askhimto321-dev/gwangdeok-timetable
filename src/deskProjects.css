@@ -77,6 +77,50 @@
       & .vp-panel .vp-perspective~.vp-steps[data-forms=true]~.vp-rail {display:none}
     }
     @container vp-path (max-width:1130px) {& .vp-panel .vp-path {gap:7px 10px}}
+    /* 작성 화면의 머리는 단계 한 줄, 프로젝트 이름과 문서 출력 한 줄로 끝낸다. */
+    & .vp-panel .vp-path[data-compact] {
+      gap:6px 12px;border-top:0;border-radius:10px 10px 0 0;
+      & .vp-steps {flex:0 1 auto}
+      & .vp-steps button {padding-inline:9px}
+      & .vp-actions {margin-left:auto;flex-wrap:nowrap;gap:2px}
+      & .vp-rail+.vp-actions {margin-left:0}
+      & .vp-actions .vp-btn {min-width:34px;padding-inline:8px}
+    }
+    @container vp-path (max-width:1180px) {
+      & .vp-panel .vp-path[data-compact] {
+        & .vp-rail {display:none}
+        & .vp-rail+.vp-actions {margin-left:auto}
+        & .vp-caption b:not(.vp-short) {display:none}
+        & .vp-caption .vp-short {display:inline}
+      }
+    }
+    /* 담당교사 고르기까지 한 줄에 놓이면 단계 이름을 짧은 이름으로 바꾼다. */
+    @container vp-path (max-width:1480px) {
+      & .vp-panel .vp-path[data-compact]:has(.vp-teacher-scope) {
+        & .vp-rail {display:none}
+        & .vp-rail+.vp-actions {margin-left:auto}
+        & .vp-caption b:not(.vp-short) {display:none}
+        & .vp-caption .vp-short {display:inline}
+      }
+    }
+    & .vp-sheet-top {position:relative;z-index:5}
+    & .vp-docs {
+      position:relative;
+      & .vp-docs-toggle {min-height:34px;border:1px solid var(--vp-line)!important;background:var(--vp-paper)!important;color:var(--vp-ink)!important}
+      & .vp-docs-toggle[aria-expanded=true]>svg:last-child {transform:rotate(180deg)}
+      & .vp-docs-panel:not([hidden]) {
+        position:absolute;top:calc(100% + 6px);right:0;z-index:14;display:grid;gap:8px;width:296px;padding:12px;
+        border:1px solid var(--vp-line);border-radius:10px;background:var(--vp-paper);box-shadow:0 10px 25px rgb(20 43 64 / .15);
+      }
+      & .vp-files[data-form] {display:grid;gap:8px;padding:0;background:none}
+      & .vp-files[data-form] .vp-output {display:grid;gap:8px}
+      & .vp-files h4 {align-items:flex-start;font-size:15px}
+      & .vp-files h4 svg {margin-top:2px}
+      & .vp-files .vp-formats {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}
+      & .vp-files .vp-formats .vp-btn.vp-btn {justify-content:flex-start;border:1px solid var(--vp-line)!important;border-radius:6px!important}
+      & .vp-files .vp-blank.vp-btn {justify-content:center;border:1px dashed var(--vp-muted);color:var(--vp-ink)}
+      & .vp-note {font-size:13px}
+    }
     & .vpd {padding:0}
     & .vpd .vpd-filters {padding:5px var(--vp-pad);margin:0;gap:6px;align-items:center}
     & .vpd .vpd-tabs {flex-wrap:wrap;gap:4px}

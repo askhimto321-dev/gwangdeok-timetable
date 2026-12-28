@@ -722,6 +722,8 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
     }
     & .tg-save-link,& .tg-actions-trigger {color:#00634f;padding:5px 8px;background:#e3f3ed;border:1px solid #aed4c8;border-radius:7px;cursor:pointer;font:inherit;font-size:13px;font-weight:660}
     & .tg-actions-trigger {display:none}
+    /* 저장 칸이 비율 표 바로 옆에 있는 넓은 화면에서는 이동 단추가 필요 없다. */
+    @media (min-width:1201px) {& .tg-save-link {display:none}}
     & .teacher-grade-result-table:not(.teacher-grade-minimum-table) thead th {white-space:nowrap!important}
     /* Two columns for the criteria, with the same aggregate chart as the forecast. */
     & :is(.kdn-cc,.tg-split,.tg-split-main,.tg-split-side,.kdn-cc-cols) {gap:9px!important}
@@ -771,8 +773,8 @@ html[data-kd-theme="light-new"] .kdn-app .kdr-page .kpa-cal .day small { white-s
       display:flex!important;gap:5px!important;align-items:center;flex-wrap:wrap;
       & input {flex:1 1 100px}
       & b {flex:1 1 70px}
-      & .tg-wp-links {padding:0!important;justify-content:center;background:none!important;border:none!important;gap:4px!important}
-      & button {padding:0 4px!important;font-size:13px!important;white-space:nowrap;height:30px!important;color:#215993!important;background:#eef5ff!important;border-color:#b4c8e0!important}
+      & .tg-wp-links {padding:0!important;justify-content:center;background:none!important;border:none!important;gap:8px!important}
+      & button {padding:0 6px!important;font-size:13px!important;white-space:nowrap;height:30px!important;color:#215993!important;background:#eef5ff!important;border-color:#b4c8e0!important}
     }
     & .tg-written-part .tg-empty-part {white-space:normal!important;word-break:keep-all}
     & .tg-split-plan>div {

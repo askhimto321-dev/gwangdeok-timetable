@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import LoadState from "./LoadState.jsx";
 import "./placementTabs.css";
 // 선생님 ZONE '반편성': 반편성 프로그램 결과(엑셀)를 올려 새 반 명단을 보고,
@@ -16,7 +17,7 @@ import PlacementSubjects from "./PlacementSubjects.jsx";
 import { subjectDiff } from "./classPlacement.js";
 import { courseCheck, courseIssueText, sectionMembers, mergePlacementFile, studentCourseCheck, placementVersionDiff, sameSubjects } from "./classPlacement.js";
 import { enrollmentKey, ENROLL_KINDS, withdrawnSet, hideWithdrawn, omitSids } from "./classPlacement.js";
-import { placementKey, placementReviewKey, parsePlacementFile, normalizePlacement, bySidOf, movableClasses, swapCandidates, applyMove, undoMove, classSummary, checkPairs, studentResults, STUDENT_FLAGS, CLASS_CHECKS } from "./classPlacement.js";
+import { placementKey, placementReviewKey, parsePlacementFile, normalizePlacement, bySidOf, movableClasses, swapCandidates, reviewClassMove, applyMove, undoMove, classSummary, checkPairs, studentResults, STUDENT_FLAGS, CLASS_CHECKS } from "./classPlacement.js";
 
 // 3학년 공통 과목(교육과정 편성표 기준). 음악·미술 감상과 비평은 앞 절반 반이 1학기 음악·2학기 미술, 뒤 절반 반은 반대로 엇갈려요.
 const COMMON_SUBJECTS = { 1: ["화법과 언어", "확률과 통계", "영어 독해와 작문", "스포츠 생활1"], 2: ["주제 탐구 독서", "수학과제 탐구", "실생활 영어 회화", "스포츠 생활2"] };
@@ -291,7 +292,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
   const clear = async () => { if (!window.confirm("올린 반편성 결과와 이동 기록을 지울까요? 선생님들이 남긴 검토 표시는 남아요.")) return; await writeStorage(placementKey(year, grade), null); setPlacement(null); };
   // 이동: 저장된 최신 자료 위에 적용(다른 선생님이 동시에 옮겨도 덮어쓰지 않게)
   const commit = async (fn, okMsg) => {
-    const result = await updateStorage(placementKey(year, grade), null, cur => { const base = normalizePlacement(cur, roster); return base ? fn(base) : cur; });
+    const result = await updateStorage(placementKey(year, grade), null, cur => { const base = normalizePlacement(cur, roster); if (!base) throw new Error("반편성 자료가 변경되었습니다."); return fn(base); });
     if (result?.ok === false) { showToast("저장하지 못했어요.", "error"); return false; }
     setPlacement(normalizePlacement(result?.value, roster)); if (okMsg) showToast(okMsg, "success"); return true;
   };
@@ -306,24 +307,32 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
   };
   const removeGroup = async id => { if (!window.confirm("이 조합 그룹을 지울까요?")) return; const ok = await saveReview(v => { v.groups = v.groups.filter(x => x.id !== id); return v; }); if (ok) setGroupEdit(null); };
   const doMove = async (sid, to, swap = "", mates = []) => {
-    const name = placement.students[sid]?.name || roster[sid]?.name || sid;
-    if (placement?.rooms) {
-      const nmx = id => placement.students[id]?.name || roster[id]?.name || id;
-      const probs = [[sid, to], ...mates.map(m => [m, to]), ...(swap ? [[swap, placement.students[sid]?.cls]] : [])].map(([id, c]) => { const k = courseCheck(placement, id, c); return k && !k.ok && Number(c) !== Number(placement.students[id]?.orig) ? `${nmx(id)} → ${c}반: ${k.issues.map(courseIssueText).join(", ")}` : ""; }).filter(Boolean);
-      if (probs.length && !window.confirm(`옮기면 들을 수 없는 과목이 생겨요.\n\n${probs.join("\n")}\n\n그래도 옮길까요?`)) return;
-    }
-    // 옮겨 갈 반에 같은 조합 그룹 학생이 있으면 먼저 물어봐요
-    const clashes = [];
+    const request = { sid, to, swap, mates };
+    const conditions = { pairs, together, combos: comboPairs };
     const nm = id => placement.students[id]?.name || roster[id]?.name || id;
-    (review.groups || []).forEach(g => {
-      if (g.members.includes(sid)) { const there = g.members.filter(m => m !== sid && m !== swap && Number(placement.students[m]?.cls) === Number(to)); if (there.length) clashes.push(`'${g.name}': ${nm(sid)} → ${to}반 (${there.map(nm).join(", ")} 있음)`); }
-      if (swap && g.members.includes(swap)) { const from = placement.students[sid]?.cls; const there = g.members.filter(m => m !== swap && m !== sid && Number(placement.students[m]?.cls) === Number(from)); if (there.length) clashes.push(`'${g.name}': ${nm(swap)} → ${from}반 (${there.map(nm).join(", ")} 있음)`); }
-    });
-    { const cls0 = id => Number(placement.students[id]?.cls); const after = id => (id === sid || mates.includes(id) ? Number(to) : id === swap ? cls0(sid) : cls0(id));
-      const broke = together.filter(p => [p.a, p.b].some(id => id === sid || id === swap || mates.includes(id)) && cls0(p.a) === cls0(p.b) && after(p.a) !== after(p.b));
-      if (broke.length && !window.confirm(`같은 반 희망 학생과 떨어지게 돼요.\n\n${broke.map(p => `${nm(p.a)} · ${nm(p.b)}`).join("\n")}\n\n그래도 옮길까요?`)) return; }
-    if (clashes.length && !window.confirm(`조합 우려 그룹 학생과 같은 반이 돼요.\n\n${clashes.join("\n")}\n\n그래도 옮길까요?`)) return;
-    const ok = await commit(p => mates.reduce((acc, m) => applyMove(acc, { sid: m, to, by: me.name }), applyMove(p, { sid, to, swap, by: me.name })), swap ? `${name} ↔ ${placement.students[swap]?.name || ""} 맞바꿨어요.` : mates.length ? `${name} 학생과 세트 ${mates.length}명을 ${to}반으로 함께 옮겼어요.` : `${name} 학생을 ${to}반으로 옮겼어요.`);
+    const summaryOf = p => {
+      const review = reviewClassMove(p, request, conditions);
+      if (!review) return "";
+      const lines = review.moves.map(m => `${nm(m.id)} (${m.id}) · ${m.from}반 → ${m.to}반`);
+      if (p.rooms) for (const move of review.moves) {
+        const k = courseCheck(p, move.id, move.to);
+        if (k && !k.ok && move.to !== Number(p.students[move.id].orig)) {
+          lines.push(`수강 불가 · ${nm(move.id)} · ${k.issues.map(courseIssueText).join(", ")}`);
+        }
+      }
+      for (const [title, list] of [["분리 희망", review.togetherAgainstWish], ["같은 반 희망", review.separated], ["조합 우려", review.combinations]]) {
+        for (const pair of list) lines.push(`${title} · ${nm(pair.a)} · ${nm(pair.b)} ${(pair.groups || []).join(", ")}`.trim());
+      }
+      return lines.join("\n");
+    };
+    const summary = summaryOf(placement);
+    if (!summary) return showToast("배정이 달라졌습니다. 이동 대상을 다시 확인해 주세요.", "error");
+    if (!window.confirm(`${summary}\n\n위 배정대로 ${swap ? "맞바꿀까요?" : "옮길까요?"}`)) return;
+    const ok = await commit(p => {
+      if (summaryOf(p) !== summary) throw new Error("배정 조건이 달라졌습니다. 다시 확인해 주세요.");
+      const first = applyMove(p, { sid, to, swap, by: me.name });
+      return mates.reduce((acc, m) => applyMove(acc, { sid: m, to, by: me.name }), first);
+    }, swap ? `${nm(sid)} ↔ ${nm(swap)} 맞바꿨어요.` : mates.length ? `${nm(sid)} 학생과 세트 ${mates.length}명을 ${to}반으로 함께 옮겼어요.` : `${nm(sid)} 학생을 ${to}반으로 옮겼어요.`);
     if (ok) { setMoveSid(""); setMoveTo(0); }
   };
   // 이동 기록 되돌리기는 그 학생(맞바꿈이면 두 학생)의 마지막 이동일 때만: 중간 기록을 되돌리면 반이 꼬여요
@@ -400,7 +409,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  const heading = <div className="t"><b>{year + 1}학년도 {nextGrade}학년 반편성</b>
+  const heading = <div className="t"><b><ToolMark tool="placement"/>반편성·분리희망</b><small>{year + 1}학년도 {nextGrade}학년</small>
     <PlacementGradeTabs grade={grade} options={gradeOptions} onChange={onGradeChange} focusTarget={gradeFocus} />
   </div>;
   if (placement === undefined) return <div className="kpl"><style>{CSS}</style><section className="kpl-head">{heading}</section><LoadState title="반편성 자료"/></div>;

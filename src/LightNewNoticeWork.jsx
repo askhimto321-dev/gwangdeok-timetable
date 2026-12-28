@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
 import "./publishedNotices.css";
-import { CalendarDays, ChevronLeft, ChevronRight, Eye, Megaphone, Paperclip, Pencil, Search, Trash2, X } from "lucide-react";
+import "./noticeCenter.css";
+import { schoolNoticeKind } from "./noticeOrder.js";
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Eye, Megaphone, Paperclip, Pencil, Search, Trash2, X } from "lucide-react";
 
 const pad = n => String(n).padStart(2, "0");
 const iso = date => [String(date.getFullYear()).padStart(4, "0"), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
@@ -99,19 +101,23 @@ export function PublishedNotices({ items, onDelete, renderAttachments, onCreate 
 
 // Static copy of the dialog layout. No modal, no dismissal and no read state.
 export function PopupDraftPreview({ audience, title, body }) {
+  const kind = schoolNoticeKind({ title, body });
   const target = audience === "staff" ? "교직원" : audience === "student" ? "학생" : "전체 이용자";
   return <aside className="ln-popup-preview no-print" aria-label="팝업 공지 미리보기">
     <h3><Eye size={16}/>{target} 화면 미리보기</h3>
-    <div className="ln-sheet" data-kind="school">
-      <div className="ln-dialog">
-        <header>
-          <div className="ln-kicker"><Megaphone size={17}/>학교 공지</div>
-          <X className="ln-mock-close" size={19} aria-hidden="true"/>
-          <h2>{title.trim() || "공지 제목"}</h2>
-          <p>{new Date().toLocaleDateString("ko-KR", { year:"numeric", month:"long", day:"numeric" })}</p>
-        </header>
-        <div className="ln-message"><p className="ln-letter">{body.trim() || "입력한 안내 내용이 여기에 표시됩니다."}</p></div>
-        <footer aria-hidden="true"><span>다시 보지 않음</span><strong>확인</strong></footer>
+    <div className="kd-inbox is-preview">
+      <div className="ki-window">
+        <div className="ki-head" aria-hidden="true"><Bell size={19}/><b>안내 모아보기</b><span>1건</span><X size={20}/></div>
+        <div className="ki-panel" data-type={kind}>
+          <div className="ki-title">
+            <i className="ki-mark" aria-hidden="true"><Megaphone size={24}/></i>
+            <h3>{title.trim() || "공지 제목"}</h3>
+            <p className="ki-tags"><span>{kind === "urgent" ? "긴급 공지" : "학교 공지"}</span><span>{new Date().toLocaleDateString("ko-KR", { year:"numeric", month:"long", day:"numeric" })}</span></p>
+          </div>
+          <div className="ki-body"><p className="ki-letter">{body.trim() || "입력한 안내 내용이 여기에 표시됩니다."}</p>
+            <div className="ki-actions" aria-hidden="true"><b>이 공지 다시 보지 않기</b></div></div>
+        </div>
+        <div className="ki-foot" aria-hidden="true"><span className="ki-hint">닫은 뒤 내 계정에서 다시 볼 수 있어요.</span><b className="ki-main">닫기</b></div>
       </div>
     </div>
   </aside>;

@@ -2,8 +2,9 @@ import { universityIdentityKey } from './universityIdentity.js';
 import Actions, { planUniversityLabel } from './PlanActions.jsx';
 import { ChevronDown, ChevronUp, Landmark, List } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import { gradeGapLabel, validGrade, SUPPORT_BAND_META, trackAccentKey } from './admissionMetrics.js';
+import { gradeGapLabel, validGrade, SUPPORT_BAND_META } from './admissionMetrics.js';
 import { minimumDisplay, shortSubjectName } from './naviMinimum.js';
+import { NaviTypeBadge, NaviBandBadge } from './NaviBadges.jsx';
 import { PlanMinimum, PlanCourses } from './SupportDecisionCard.jsx';
 
 // 새 UI 수시 지원 구성의 판정 카드 보기 3종(A 컴팩트 카드 · B 한 줄 표 · C 목록+상세).
@@ -50,10 +51,11 @@ export function planFacts(item, studentGrade, cutoffBasis) {
 }
 
 function Track({ stored }) {
-  return <span className={`kdn-pv-track is-${trackAccentKey(stored.admissionType)}`}>{stored.admissionType || '전형 확인'}{stored.track ? ` · ${stored.track}` : ''}</span>;
+  return <span className="pc-track"><NaviTypeBadge kind={stored.admissionType}/>{stored.track}</span>;
 }
 function Band({ facts, withDiff = true }) {
-  return <span className={`kdn-pv-band is-${facts.bandKey}`}>{facts.band || '판정 없음'}{withDiff && facts.diff != null ? ` ${gradeGapLabel(facts.diff)}` : ''}</span>;
+  const badge = facts.band ? <NaviBandBadge label={facts.band}/> : <span className="kdn-pv-band is-none">판정 없음</span>;
+  return withDiff && facts.diff != null ? <span className="pc-band-gap">{badge}<span>{gradeGapLabel(facts.diff)}</span></span> : badge;
 }
 function MinChip({ facts }) {
   return <span className={`kdn-pv-min is-${facts.min.tone}`}>{facts.min.text}</span>;
@@ -63,14 +65,14 @@ function PlanEvidence({ item, school, facts, studentGrade, cutoffBasis }) {
   const grade = school?.acceptedGrade;
   const compare = validGrade(studentGrade) != null && validGrade(grade?.avg) != null;
   return <section className="kdn-pv-dbox kdn-pv-evidence kpe">
-    <h5>출처·사례 근거 <span>담은 경로 · {item.stored.source || '미제공'}</span></h5>
+    <h5>공개 결과와 학교 사례 <span>담은 경로 · {item.stored.source || '미제공'}</span></h5>
     <div className="kpe-sources">
       <div>
         <table>
           <caption><b>NAVI 공개 결과</b><span>2026년</span></caption>
           <tbody>
-            <tr><th scope="row">전형</th><td>{[item.stored.admissionType, item.stored.track].filter(Boolean).join(' · ') || '미제공'}</td></tr>
-            <tr><th scope="row">{cutoffBasis}% 컷</th><td><strong>{fmt(facts.cut)}</strong></td></tr>
+            <tr><th scope="row">전형</th><td>{item.stored.admissionType || item.stored.track ? <Track stored={item.stored}/> : '미제공'}</td></tr>
+            <tr className="kpe-basis"><th scope="row">{cutoffBasis}% 컷 <em>기준</em></th><td><strong>{fmt(facts.cut)}</strong></td></tr>
             <tr><th scope="row">{facts.altLabel}% 컷</th><td>{fmt(facts.altCut)}</td></tr>
             <tr><th scope="row">통합 사례</th><td>{item.naviCaseCount != null ? `${item.naviCaseCount}건` : (item.comparisonEvidence?.naviReason || '미연결')}</td></tr>
           </tbody>
@@ -83,13 +85,13 @@ function PlanEvidence({ item, school, facts, studentGrade, cutoffBasis }) {
           <tbody>
             <tr><th scope="row">비교 범위</th><td>{school?.tier && <b>{school.tier} · </b>}{school?.label || '연결 자료 없음'}</td></tr>
             {school?.total > 0 && <tr><th scope="row">지원 / 합격</th><td>{school.total}건 / <strong>{school.accepted}건</strong></td></tr>}
-            {grade && <tr><th scope="row">합격자 전교과</th><td>평균 <strong>{fmt(grade.avg)}</strong><span>{fmt(grade.min)}~{fmt(grade.max)} · {grade.n}명</span></td></tr>}
-            {compare && <tr><th scope="row">내 환산등급</th><td>{fmt(studentGrade)}<span>합격자 평균 대비 {signed(Number(studentGrade) - grade.avg)}</span></td></tr>}
+            {grade && <tr><th scope="row">합격자 전교과</th><td>평균 <strong>{fmt(grade.avg)}</strong><span className="kpe-sub">{fmt(grade.min)}~{fmt(grade.max)} · {grade.n}명</span></td></tr>}
+            {compare && <tr><th scope="row">내 환산등급</th><td>{fmt(studentGrade)}<span className="kpe-sub">합격자 평균 대비 {signed(Number(studentGrade) - grade.avg)}</span></td></tr>}
             {school?.tier && school.tier !== 'A' && school.units?.length > 0 &&
               <tr><th scope="row">사례 모집단위</th><td>{school.units.join(', ')}</td></tr>}
           </tbody>
         </table>
-        <small>비교 범위가 A에 가까울수록 지원 전형과 유사합니다.</small>
+        {school?.tier && <small>비교 범위가 A에 가까울수록 지원 전형과 유사합니다.</small>}
       </div>
     </div>
     <div className="kpe-note">최종 판단은 실제 지원 연도의 모집요강을 우선하세요.</div>
@@ -203,11 +205,10 @@ function SplitView({ entries, studentGrade, cutoffBasis, student, busy, onRemove
   return <div className="kdn-pv-split">
     <div className="kdn-pv-list" ref={list} onKeyDown={move} role="listbox" aria-label="지원 구성 목록">{entries.map(({ item, index }) => {
       const f = planFacts(item, studentGrade, cutoffBasis), key = keyOf(item), on = active && keyOf(active.item) === key;
-      const route=[item.stored.admissionType,item.stored.track].filter(Boolean).join(" · ");
       return <button key={key} type="button" data-kdn-bare role="option" aria-selected={on} aria-controls={paneId} tabIndex={on?0:-1}
         className={`kdn-pv-item${on ? ' is-on' : ''}`} onClick={() => showDetail(key)}>
         <span className={`kdn-pv-no is-${f.bandKey}`}>{index + 1}</span>
-        <span className="t"><b>{planUniversityLabel(item.stored)}</b><small>{item.stored.department}<span className="pv-route">{route || '전형 확인'}</span></small></span>
+        <span className="t"><b>{planUniversityLabel(item.stored)}</b><small>{item.stored.department}<span className="pv-route"><Track stored={item.stored}/></span></small></span>
         <span className="r"><Band facts={f} withDiff={false} /><span className={`kdn-pv-min is-${f.min.tone}`}>{f.min.text.split(' · ')[0]}</span></span>
       </button>;
     })}</div>
@@ -232,7 +233,7 @@ function SplitView({ entries, studentGrade, cutoffBasis, student, busy, onRemove
         <div className="pc-cut"><dt>{cutoffBasis}% 컷 <em>기준</em></dt><dd>{fmt(facts.cut)}</dd></div>
         <div><dt>{facts.altLabel}% 컷</dt><dd>{fmt(facts.altCut)}</dd></div>
         <div className="pc-result" data-band={facts.bandKey}>
-          <dt>지원 구간</dt><dd><strong>{facts.band || '판정 없음'}</strong>
+          <dt>지원 구간</dt><dd><Band facts={facts} withDiff={false}/>
           {facts.diff!=null && <span>{gradeGapLabel(facts.diff)}</span>}</dd>
         </div>
       </dl>

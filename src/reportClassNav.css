@@ -1,0 +1,138 @@
+@media screen {
+  html:root body .report-class-nav {
+    --rc-paper:var(--work-surface,#fff);--rc-border:var(--work-edge,#c4d2d8);
+    --rc-ink:var(--work-ink,#132c3c);--rc-key:var(--work-active,#006959);--rc-tint:var(--work-selected,#dcf3ed);
+    &:is([data-kd-ui=dark] *) {--rc-paper:#20262c;--rc-border:#485662;--rc-ink:#edf2f5;--rc-key:#88e4ca;--rc-tint:#22403b}
+    display:flex;align-items:center;flex-wrap:wrap;gap:7px 16px;
+    margin:0 0 10px;padding:9px 12px;border:1px solid var(--rc-border);border-radius:10px;
+    background:var(--rc-paper);color:var(--rc-ink);font-size:14px;font-weight:600;
+    font-variant-numeric:tabular-nums;container:report-nav / inline-size;
+    & div, & button {display:flex;align-items:center;gap:5px;min-width:0}
+    & :is(select,button) {
+      min-width:0;min-height:35px;font:inherit;color:inherit;cursor:pointer;
+      border:1px solid var(--rc-border);background:var(--rc-paper);border-radius:7px;padding:5px 9px;
+    }
+    & button {justify-content:center;white-space:nowrap;flex:none}
+    & select {text-overflow:ellipsis}
+    & button:disabled {opacity:.45;cursor:default}
+    & :is(button:enabled:hover,button.rc-print) {color:var(--rc-key);border-color:var(--rc-key);font-weight:720}
+    & button.rc-print {margin-left:auto;background:var(--rc-tint)}
+    & .rc-room>svg {color:var(--rc-key)}
+    & .rc-students>span {margin-left:4px;white-space:nowrap;font-weight:600;font-size:13px}
+    & .rc-students select {max-width:240px;color:var(--rc-key);font-weight:720}
+    @container report-nav (max-width:760px) {
+      & .rc-students {order:3;flex:1 1 100%}
+      & .rc-students select {flex:1;max-width:none}
+      & .rc-room {flex:1}
+      & :is(select,button) {min-height:40px;padding-inline:7px}
+    }
+    @container report-nav (max-width:480px) {
+      & .rc-room>svg,& .rc-students button span {display:none}
+      & .rc-students button {min-width:38px}
+      & .rc-students {gap:3px}
+      & .rc-students>span {font-size:12px}
+    }
+    @container report-nav (max-width:345px) {
+      & .rc-room button,& .rc-students>span {display:none}
+      & .rc-room select {width:100%}
+      & .rc-print {padding-inline:6px}
+    }
+  }
+  html:root body .grade-print-option-modal {
+    & .grade-print-room {
+      display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;
+      border-bottom:1px solid var(--work-edge,#c4d2d8);padding:0 0 10px;
+      & select {min-height:36px;max-width:100%;font:inherit;font-weight:650;border:1px solid var(--work-edge,#b2c4cc);border-radius:7px;padding:4px 9px;color:inherit;background:var(--work-surface,#fff)}
+      & strong {font-weight:750}
+      & small {flex:1 1 100%;line-height:1.5;font-size:13px}
+    }
+    & .grade-print-option-actions button.primary:disabled {opacity:.55;cursor:default}
+    & .grade-print-option-actions button.primary {white-space:nowrap}
+  }
+}
+@media screen {
+  #root dialog.grade-print-option-overlay {
+    /* 글자 크기 설정으로 #root가 확대돼도 인쇄 버튼까지 화면 안에 둔다. */
+    --report-dialog-height:calc(100dvh / var(--nav-zoom,1));
+    box-sizing:border-box;width:100%;max-width:none;height:var(--report-dialog-height);max-height:var(--report-dialog-height);
+    margin:0;border:none;outline:none;color:inherit;overscroll-behavior:contain;
+    &::backdrop {background:transparent}
+    & .grade-print-option-modal {max-width:100%;max-height:calc(var(--report-dialog-height) - 24px)!important;display:flex;flex-direction:column}
+    & .grade-print-option-head b {font-size:16px}
+    & .grade-print-option-head span {font-size:12px}
+    & .grade-print-option-body {min-height:0;overflow-y:auto}
+    & .grade-print-option-body > label {font-size:14px}
+    & .grade-print-option-actions button {min-height:36px}
+  }
+}
+
+@media screen {
+  #root dialog.grade-print-option-overlay {
+    & .grade-print-option-modal {width:min(656px, 100%);container:report-print / inline-size}
+    & .grade-print-option-body {grid-template-columns: minmax(0,1fr);word-break:keep-all;overflow-wrap:anywhere}
+    & .grade-print-settings {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 15px}
+    & .grade-print-settings>div {
+      display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;
+      padding:0;background:none!important;border:0;font-size:13px;
+    }
+    & .grade-print-settings>div>div {display:flex;gap:4px;flex-wrap:wrap}
+    & .grade-print-settings button, & .grade-print-beta-row button {
+      padding:6px 10px;border:1px solid var(--work-edge,#c6d4db);background:var(--work-surface,#fff);
+      border-radius:7px;font-size:13px;font-weight:600;min-height:34px;color:inherit;cursor:pointer;
+    }
+    & .grade-print-settings button[aria-pressed="true"] {
+      background:var(--work-selected,#dcf3ee)!important;color:var(--work-active,#006757)!important;
+      border-color:var(--work-active,#006757)!important;font-weight:720;
+    }
+    & .grade-print-scope-note {font-size:12px;font-weight:550;line-height:1.5;color:var(--work-active,#006757)}
+    & .grade-print-conversion-box {padding:10px 12px;gap:8px}
+    & .grade-print-conversion-box>div:first-child>b, & .grade-print-conversion-options button b {font-size:13px}
+    & .grade-print-conversion-box>div:first-child>span, & .grade-print-conversion-options small,
+    & .grade-print-beta-row small, & .grade-print-beta-row label>span {font-size:12px!important;line-height:1.45}
+    & .grade-print-beta-row {align-items:center}
+    & .grade-print-beta-row select {font-size:13px;min-height:34px}
+    & .grade-print-beta-row .warning {color:var(--work-warning,#8f470c);font-weight:600}
+    & .grade-print-beta-row button {display:block;margin-top:5px}
+    & .grade-print-option-body>label {padding:8px 11px;align-items:center}
+    & .grade-print-option-body>label>span>b {font-size:13px}
+    & .grade-print-option-body>label>span>span {font-size:12px;line-height:1.45}
+    @container report-print (min-width:535px) {
+      & .grade-print-option-body {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      & .grade-print-option-body>* {grid-column:1/-1}
+      & .grade-print-option-body>label:has(input:enabled) {grid-column:auto}
+      & .grade-print-option-body>label:has(input:disabled)>span {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+      & .grade-print-beta-row {grid-template-columns:minmax(145px,.56fr) 1fr}
+    }
+    @container report-print (max-width:534px) {
+      & .grade-print-settings>div {width:100%}
+      & .grade-print-settings button {padding-inline:7px}
+      & .grade-print-option-body>label, & .grade-print-conversion-box {padding:8px}
+    }
+  }
+  html[data-kd-ui="dark"] #root dialog.grade-print-option-overlay .grade-print-beta-row .warning {color:#fbd595}
+}
+
+@media screen {
+  #root dialog.grade-print-option-overlay .rp-minimum {
+    display:grid; gap:6px; padding:10px 12px;
+    border:1px solid var(--work-edge,#c6d4db); border-radius:10px;
+    font-size:13px; font-variant-numeric:tabular-nums; line-height:1.5;
+    & .grade-print-settings>div {width:100%}
+    & small {font-size:12px}
+    & .rp-limits {
+      display:grid; grid-template-columns:52px 1.22fr 1fr 1fr 38px; gap:4px;
+      align-items:center; padding:5px 8px; border-radius:5px;
+      & > span {white-space:nowrap}
+      & > b:last-child {text-align:right}
+    }
+    & .rp-limits[data-active="true"] {
+      background:var(--work-selected,#dcf3ee); color:var(--work-active,#006757);
+    }
+    @container report-print (max-width:534px) {
+      padding:8px; font-size:12px;
+      & .rp-limits {grid-template-columns:1fr 1fr; gap:2px 6px}
+      & .rp-limits > b:last-child {grid-area:1/2}
+      & .rp-limits > span:nth-child(2) {grid-column:1/-1}
+    }
+  }
+}

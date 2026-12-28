@@ -23,6 +23,7 @@
 .vp .vp-cert .vpc-settings :is(input,select,textarea){min-height:35px;font-size:14px;padding:5px 9px;font-weight:500}
 .vp .vp-cert fieldset .vp-head{margin:0 0 8px}
 .vp .vp-cert h3 b{color:var(--vp-key)}
+.vp .vp-cert .vpc-hours{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-bottom:8px}
 .vp .vp-cert .vp-tablewrap{border:1px solid var(--vp-line);max-height:40dvh}
 .vp .vp-cert table{table-layout:fixed;min-width:470px;font-size:14px}
 .vp .vp-cert .vp-tablewrap :is(td,th){padding:6px 5px;white-space:normal;overflow-wrap:anywhere;font-size:14px}

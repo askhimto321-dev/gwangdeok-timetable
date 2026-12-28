@@ -87,7 +87,7 @@ export default function ProjectDesk({data,busy,open,filters,setFilters}){
         const run=()=>open(p,where);
         return <tr key={p.id} data-group={group} onClick={busy?undefined:run}>
           <td><span className={"vp-kind "+p.type}>{p.type==="service"?"프봉":"학주프"}</span></td>
-          <td><button type="button" data-kdn-bare disabled={busy} className="vpd-name" onClick={e=>{e.stopPropagation();open(p,"apply");}} title="신청 정보와 참여 명단 보기">{p.title}</button>
+          <td><button type="button" data-kdn-bare disabled={busy} className="vpd-name" onClick={e=>{e.stopPropagation();run();}} title={label}>{p.title}</button>
             {p.note && group==="fix" && <small title={p.note}>{p.note}</small>}</td>
           <td>{review?p.teacherName:members[0]?.name||"미지정"}</td>
           <td>{p.previousMembers?.length>0&&<small>2026 명단</small>}{members.length}명</td>

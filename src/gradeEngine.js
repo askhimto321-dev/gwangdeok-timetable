@@ -26,6 +26,10 @@ const CATEGORY_KEYWORDS = [
 
 export function inferCategory(subjectName) {
   const name = String(subjectName || "");
+  // 교과가 없는 일람표에서 ‘인문학과 윤리’가 ‘문학’에 걸리지 않도록 정식 과목명을 먼저 확인한다.
+  const compact = name.replace(/\s/g, "");
+  if (/^(세계사|도시의미래탐구|인문학과윤리)$/.test(compact)) return "사회";
+  if (/^(역학과에너지|물질과에너지|세포와물질대사)$/.test(compact)) return "과학";
   for (const [cat, re] of CATEGORY_KEYWORDS) {
     if (re.test(name)) return cat;
   }
@@ -73,6 +77,12 @@ export function inferSubjectType(subjectName, explicitType = "") {
     if (pattern.test(compact)) return type;
   }
   return "기타";
+}
+
+// 성적 산출의 과목 구분 기본값: 공통과목은 common, 선택과목은 elective, 알 수 없으면 빈 값
+export function defaultCourseType(subjectName) {
+  const type = inferSubjectType(subjectName || "");
+  return type === "공통과목" ? "common" : type === "기타" ? "" : "elective";
 }
 
 function toNumberOrNull(value) {
@@ -242,12 +252,13 @@ export const SUBJECT_GROUPS = {
   "기술가정/정보": /^기술가정\/정보$/,
   "제2외국어/한문": /^제2외국어\/한문$/,
   전과목: /국어|수학|영어|사회|한국사|과학|기술가정\/정보|제2외국어\/한문/,
-  국영수사과: /국어|수학|영어|사회|한국사|과학/,
-  국영수사: /국어|영어|수학|사회|한국사/,
-  국영수과: /국어|영어|수학|과학/,
-  국영수: /국어|영어|수학/,
-  국영사: /국어|영어|사회|한국사/,
-  국영과: /국어|영어|과학/,
+  // ‘제2외국어/한문’ 안의 ‘국어’는 독립된 국어 교과가 아니다.
+  국영수사과: /^(국어|수학|영어|사회|한국사|과학)$/,
+  국영수사: /^(국어|영어|수학|사회|한국사)$/,
+  국영수과: /^(국어|영어|수학|과학)$/,
+  국영수: /^(국어|영어|수학)$/,
+  국영사: /^(국어|영어|사회|한국사)$/,
+  국영과: /^(국어|영어|과학)$/,
   영수사: /영어|수학|사회|한국사/,
   영수과: /영어|수학|과학/,
 };
@@ -304,9 +315,11 @@ export function computeAllGroupAverages(semesterSubjectLists, gradeSystem = 5) {
       perSemester: sourcePerSemester,
       avg: sourceAverage,
       perSemester5,
-      avg5: Number(gradeSystem) === 5 ? average(perSemester5) : null,
+      avg5: Number(gradeSystem) === 5 ? sourceAverage : null,
       perSemester9,
-      avg9: average(perSemester9),
+      // NAVI·상담 요약과 같이 표시된 누적 5등급을 한 번 환산한다. 학기별 환산값의 재평균은 0.01 차이를 만든다.
+      avg9: Number(gradeSystem) === 5 && sourceAverage != null
+        ? Math.round(grade5to9(sourceAverage) * 100) / 100 : sourceAverage,
     };
   });
   return result;

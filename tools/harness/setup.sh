@@ -25,7 +25,8 @@ cat > harness.config.js <<'EOF'
 import base from "./vite.config.js";
 import { fileURLToPath } from "node:url";
 const mock = fileURLToPath(new URL("./hz/storageMock.js", import.meta.url));
-export default { ...base, root: "hz", server: { port: 5174, strictPort: true, fs: { allow: [".."] } }, plugins: [...base.plugins, { name: "mock-storage", enforce: "pre", resolveId(src, importer) { if (src === "./storage.js" && importer && importer.includes("/src/")) return mock; } }] };
+// 색 변환 런타임(@kdjsx)은 미리 묶지 않는다: 묶으면 예전 uiMode.js가 캐시에 남아 화면 색이 실제와 달라진다.
+export default { ...base, root: "hz", cacheDir: "hz/.vite", optimizeDeps: { exclude: ["@kdjsx/jsx-runtime", "@kdjsx/jsx-dev-runtime"] }, server: { port: 5174, strictPort: true, fs: { allow: [".."] } }, plugins: [...base.plugins, { name: "mock-storage", enforce: "pre", resolveId(src, importer) { if (src === "./storage.js" && importer && importer.includes("/src/")) return mock; } }] };
 EOF
 cat > hz/h.html <<'EOF'
 <!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#f4f3f0"><div id="root" style="padding:16px 20px"></div><script type="module" src="./h.jsx"></script></body></html>

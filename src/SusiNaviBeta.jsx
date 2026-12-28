@@ -1,4 +1,7 @@
+import { CONVERSION_GROUPS, useConversionPreference, selectConversion, counselRawGrade, counselGrade } from "./counselConversion.js";
+import ToolMark from "./ToolMark.jsx";
 import LoadState from "./LoadState.jsx";
+import StartPanel from "./StartPanel.jsx";
 import { localYearKey } from "./schoolYear.js";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -26,10 +29,12 @@ import {
 import { readStorage, writeStorage } from "./storage.js";
 import { evaluateAdmissionRequirement } from "./gradeEngine.js";
 import { gradeGapLabel, validGrade, supportBandValue, cutoffRange, SUPPORT_BAND_META, trackAccentKey, median } from "./admissionMetrics.js";
-import { CutStrip, SupportBandTiles, groupCutItems, BandPill, MarginBar, supportBandFor } from "./naviVisuals.jsx";
+import { CutStrip, SupportBandTiles, groupCutItems, MarginBar, supportBandFor } from "./naviVisuals.jsx";
 import { GradeSimPresetChips } from "./GradeSimulator.jsx";
 import { isNewUi } from "./uiMode.js";
 import "./naviResults.css";
+import { NaviBandBadge, NaviTypeBadge } from "./NaviBadges.jsx";
+import "./naviConnection.css";
 import { CollegeFold, CollegeMajor, useCollegeCompare, useLightCollege } from "./LnCollege.jsx";
 import MinimumCalcStrip from "./MinimumCalcStrip.jsx";
 import { mergeDuplicateTracks } from "./trackDedupe.js";
@@ -37,7 +42,7 @@ import { loadSupportPlan, loadCompareTray, mutateWorkspaceList, subscribeSupport
 import SupportPlanPresets from "./SupportPlanPresets.jsx";
 import SupportPlanButton from "./SupportPlanButton.jsx";
 import AdmissionComparison from "./AdmissionComparison.jsx";
-import { buildComparisonRows, minimumScopeRank, comparisonType, resolveMinimumLink } from "./admissionComparison.js";
+import { buildComparisonRows, minimumScopeRank, comparisonType, resolveMinimumLink, hannamMinimumSupplement } from "./admissionComparison.js";
 import {catalogRowsForTarget,resolveCatalogMinimum,minimumTrackKey} from './minimumCatalog.js';
 import {favoriteAdmissionSelection,favoriteTrackKey} from './favoriteAdmission.js';
 import SupportDecisionCard from "./SupportDecisionCard.jsx";
@@ -54,7 +59,6 @@ export { conversionDetails, loadSusiNaviBetaData } from "./susiNaviData.js";
 const STORAGE_KEY = "kd_susi_navi_beta_v1";
 const SCHEMA_VERSION = 1;
 const PAGE_SIZE = 12;
-const CONVERSION_GROUPS = ["전교과", "국수영사과", "국수영과", "국수영사"];
 
 // 대학 상세와 지원 구성 중 선택한 인쇄 양식 하나만 별도 프레임에서 인쇄합니다.
 function triggerSectionPrint(targetClass) {
@@ -72,6 +76,16 @@ function triggerSectionPrint(targetClass) {
     .susi-beta-print-sheet table{font-size:8.5pt;font-variant-numeric:tabular-nums}
     .susi-beta-print-sheet td{vertical-align:middle}.susi-beta-print-sheet tr:nth-child(even) td{background:#f7f9fb}
     .susi-beta-print-sheet th:nth-child(1){width:12%}.susi-beta-print-sheet th:nth-child(2){width:16%}.susi-beta-print-sheet th:nth-child(3){width:10%}.susi-beta-print-sheet th:nth-child(4),.susi-beta-print-sheet th:nth-child(5){width:16%}.susi-beta-print-sheet th:nth-child(6){width:10%}.susi-beta-print-sheet th:nth-child(7){width:20%}
+    .susi-beta-plan-print-sheet table{margin-top:3mm;font-size:9pt;line-height:1.45;font-variant-numeric:tabular-nums}
+    .susi-beta-plan-print-sheet :is(th,td){padding:2mm;vertical-align:middle}
+    .susi-beta-plan-print-sheet th:nth-child(1){width:4%}.susi-beta-plan-print-sheet th:nth-child(2){width:22%}
+    .susi-beta-plan-print-sheet th:nth-child(3){width:17%}.susi-beta-plan-print-sheet th:nth-child(4){width:12%}
+    .susi-beta-plan-print-sheet th:nth-child(5){width:10%}.susi-beta-plan-print-sheet th:nth-child(6){width:35%}
+    .susi-beta-plan-print-sheet :is(th,td):is(:first-child,:nth-child(4),:nth-child(5)){text-align:center}
+    .susi-beta-plan-print-sheet tr:nth-child(even) td{background:#f7f9fb}
+    .susi-beta-plan-print-sheet td:is(:nth-child(5),:nth-child(6)){color:#234b70;font-weight:700}
+    .susi-beta-plan-print-sheet td>span{display:block;margin-top:.8mm;color:#425467;font-size:8.5pt;font-weight:400}
+    .susi-beta-plan-print-sheet footer{margin-top:3mm;color:#425467;font-size:8pt}
     footer{margin-top:8px;color:#64748b;font-size:7pt}button{display:none!important}`;
   frame.onload=async()=>{
     try{
@@ -86,7 +100,6 @@ function triggerSectionPrint(targetClass) {
   window.setTimeout(()=>frame.remove(),300000);
 }
 const textCache = new Map(), compactCache = new Map();
-const CONVERSION_PREF_KEY = "kd_susi_navi_conversion_pref_v1";
 const CUTOFF_PREF_KEY = "kd_susi_navi_cutoff_pref_v1";
 const CONNECTION_PAGE_SIZE = 12;
 const RECOMMENDED_SUBJECT_STORAGE_KEY = "kd_2028_recommended_subjects_v1";
@@ -366,22 +379,11 @@ function unique(values) {
 }
 function conversionMethodLabel(method, group, short = false) {
   if (method === "statistical") return short ? "통계 Beta" : `통계 기반 Beta · ${group}`;
+  if (method === "native") return "9등급제 원등급";
   if (method === "manual") return "직접 입력";
   return "기존 환산";
 }
 
-function readConversionPreference() {
-  if (typeof window === "undefined") return { method: "legacy", group: "전교과" };
-  try {
-    const value = JSON.parse(window.localStorage.getItem(CONVERSION_PREF_KEY) || "null");
-    return {
-      method: value?.method === "statistical" ? "statistical" : "legacy",
-      group: CONVERSION_GROUPS.includes(value?.group) ? value.group : "전교과",
-    };
-  } catch {
-    return { method: "legacy", group: "전교과" };
-  }
-}
 function readCutoffPreference() {
   if (typeof window === "undefined") return "70";
   try {
@@ -398,17 +400,21 @@ function readCutoffPreference() {
 // 4단계 "검색 조건"은 기존 대학·모집단위 검색 화면(searchStep 2)으로 넘어갑니다.
 function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, grade5, setGrade5, method, setMethod, group, setGroup, conversion, manualGrade9, setManualGrade9, onNext }) {
   const [step, setStep] = useState(1);
-  const legacy = conversionDetails(data, "legacy", group, grade5)?.value ?? null;
-  const stat = conversionDetails(data, "statistical", group, grade5);
+  // 선택하지 않은 방식의 비교값도 전환 직후와 동일한 교과 평균을 사용한다.
+  const inputFor = target => !selectedStudent?.sid || method === target
+    ? grade5 : counselRawGrade(selectedStudent, { method:target, group });
+  const legacy = conversionDetails(data, "legacy", group, inputFor("legacy"))?.value ?? null;
+  const stat = conversionDetails(data, "statistical", group, inputFor("statistical"));
   const fmt2 = value => (value == null || value === "" || !Number.isFinite(Number(value)) ? "-" : Number(value).toFixed(2));
   const range = (() => { const m = String(conversion?.range || "").match(/(\d+(?:\.\d+)?)\s*[-~–]\s*(\d+(?:\.\d+)?)/); return m ? [Number(m[1]), Number(m[2])] : null; })();
   const pos = v => `${Math.min(100, Math.max(0, ((Number(v) - 1) / 8) * 100))}%`;
   const diff = stat?.value != null && legacy != null ? Number(stat.value) - Number(legacy) : null;
   const exams = selectedStudent?.availableMockExams || [];
   const groups = selectedStudent?.grade5ByGroup || {};
+  const native = selectedStudent?.gradeSystem === 9;
   const steps = [
     [1, "학생 · 회차", selectedStudent?.sid ? `${selectedStudent.sid} ${selectedStudent.name || ""} · ${effectiveStudent?.latestMockLabel || "모의고사 없음"}` : "학생 미선택 · 직접 입력"],
-    [2, "내신 입력", grade5 ? `5등급제 ${method === "statistical" ? group : "전교과"} ${fmt2(grade5)}` : "입력 전"],
+    [2, native ? "내신 확인" : "내신 입력", native ? `9등급제 ${fmt2(selectedStudent.grade9)}` : grade5 ? `5등급제 ${method === "statistical" ? group : "전교과"} ${fmt2(grade5)}` : "입력 전"],
     [3, "환산 방식", `${conversionMethodLabel(method, group)} · ${fmt2(conversion?.value)}`],
     [4, "검색 조건", "지역 · 계열 · 전형"],
   ];
@@ -419,8 +425,8 @@ function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, g
   </button>;
   const question = {
     1: ["누구의 성적으로 판정할까요?", "학생을 고르면 내신과 모의고사가 자동으로 들어옵니다. 수능최저는 고른 회차 성적만으로 판정합니다."],
-    2: ["5등급제 내신을 확인하세요.", "성적표에서 불러온 값입니다. 직접 고치거나, 성적 시뮬레이터에서 저장한 프리셋을 눌러 예상 내신으로 바꿔 볼 수 있습니다."],
-    3: ["어떤 방식으로 9등급을 환산할까요?", `내신 ${fmt2(grade5)}(5등급제)을 대학 컷과 비교할 9등급 값으로 바꿉니다.`],
+    2: native ? ["9등급제 내신을 확인하세요.", "등록된 전교과 원등급 평균입니다."] : ["5등급제 내신을 확인하세요.", "성적표에서 불러온 값입니다. 직접 고치거나, 성적 시뮬레이터에서 저장한 프리셋을 눌러 예상 내신으로 바꿔 볼 수 있습니다."],
+    3: native ? ["어떤 값으로 비교할까요?", "원등급을 사용하거나 비교할 값을 직접 입력하세요."] : ["어떤 방식으로 9등급을 환산할까요?", `내신 ${fmt2(grade5)}(5등급제)을 대학 컷과 비교할 9등급 값으로 바꿉니다.`],
   }[step];
   return <div className="kdn-wiz">
     <nav className="kdn-wiz-steps" aria-label="기준 설정 단계">
@@ -442,17 +448,19 @@ function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, g
             <div className="kdn-wiz-rounds">{exams.map((exam, index) => <button key={exam.key} type="button" data-kdn-bare aria-pressed={effectiveStudent?.latestMockKey === exam.key} className={effectiveStudent?.latestMockKey === exam.key ? "is-on" : ""} onClick={() => onPickMock(exam.key)}><b>{exam.label}</b>{index === exams.length - 1 && <small>최근</small>}</button>)}</div>
           </div>}
         </>}
-        {step === 2 && <>
+        {step === 2 && native && <div className="kdn-calc-field">9등급제 전교과 평균 {fmt2(selectedStudent.grade9)} · 환산 없이 원등급을 사용합니다.</div>}
+        {step === 2 && !native && <>
           <label className="kdn-calc-field is-grade"><span>5등급제 {method === "statistical" ? group : "전교과"} 내신</span><input type="number" min="1" max="5" step="0.01" value={grade5} onChange={event => setGrade5(event.target.value)} placeholder="예: 1.40" /></label>
           <GradeSimPresetChips sid={selectedStudent?.sid} group={method === "statistical" ? group : "전교과"} activeValue={grade5} onPick={(preset, value) => { if (value != null) setGrade5(Number(value).toFixed(2)); }} />
           {Object.keys(groups).length > 0 && <div className="kdn-calc-field"><span>교과 조합별 내신 (누르면 그 조합으로 통계 환산)</span>
-            <div className="kdn-wiz-rounds">{CONVERSION_GROUPS.filter(key => groups[key] != null).map(key => <button key={key} type="button" data-kdn-bare aria-pressed={method === "statistical" && group === key} className={method === "statistical" && group === key ? "is-on" : ""} onClick={() => { setGroup(key); setMethod("statistical"); }}><b>{key}</b><small>{fmt2(groups[key])}</small></button>)}</div>
+            <div className="kdn-wiz-rounds">{CONVERSION_GROUPS.filter(key => groups[key] != null).map(key => <button key={key} type="button" data-kdn-bare aria-pressed={method === "statistical" && group === key} className={method === "statistical" && group === key ? "is-on" : ""} onClick={() => setGroup(key)}><b>{key}</b><small>{fmt2(groups[key])}</small></button>)}</div>
           </div>}
         </>}
         {step === 3 && <>
-          <div className="kdn-calc-choices is-three">
-            {choice("legacy", "기존 환산", "2 × 내신 − 1 · 모든 대학 공통 참고값", fmt2(legacy))}
-            {choice("statistical", "통계 기반", `일반고 53,149명 자료로 추정${stat?.range ? ` · ${stat.range}` : ""}`, fmt2(stat?.value))}
+          <div className={native ? "kdn-calc-choices" : "kdn-calc-choices is-three"}>
+            {native && choice("native", "9등급제 원등급", "전교과 평균", fmt2(selectedStudent.grade9))}
+            {!native && choice("legacy", "기존 환산", "2 × 내신 − 1 · 모든 대학 공통 참고값", fmt2(legacy))}
+            {!native && choice("statistical", "통계 기반", `일반고 53,149명 자료로 추정${stat?.range ? ` · ${stat.range}` : ""}`, fmt2(stat?.value))}
             <div className={method === "manual" ? "kdn-calc-choice is-on" : "kdn-calc-choice"} onClick={() => setMethod("manual")} role="button" tabIndex={0} aria-pressed={method === "manual"} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") setMethod("manual"); }}>
               <span className="kdn-wiz-radio" aria-hidden="true" />
               <b>직접 입력</b><span>대학별 환산 결과를 알고 있을 때</span>
@@ -469,31 +477,30 @@ function NaviCalculator({ data, selectedStudent, effectiveStudent, onPickMock, g
       </footer>
     </section>
     <section className="kdn-calc-result" aria-live="polite">
-      <span className="kdn-calc-eyebrow">9등급 환산 결과</span>
+      <span className="kdn-calc-eyebrow">{native ? "9등급 비교 기준" : "9등급 환산 결과"}</span>
       <div className="kdn-calc-big"><b>{fmt2(conversion?.value)}</b><span>등급</span></div>
-      <span className="kdn-calc-sub">{method === "statistical" ? <>통계 기반 Beta · {group}{range && <> · <b>예상 범위 {range[0].toFixed(2)} – {range[1].toFixed(2)}</b></>}</> : method === "manual" ? "직접 입력한 9등급 값" : "기존 환산 · 계산식 2 × 내신 − 1"}</span>
+      <span className="kdn-calc-sub">{method === "statistical" ? <>통계 기반 Beta · {group}{range && <> · <b>예상 범위 {range[0].toFixed(2)} – {range[1].toFixed(2)}</b></>}</> : method === "manual" ? "직접 입력한 9등급 값" : native ? "전교과 원등급 평균" : "기존 환산 · 계산식 2 × 내신 − 1"}</span>
       <div className="kdn-calc-scale" aria-hidden="true">
         <span className="track" />
         {range && <span className="band" style={{ left: pos(range[0]), width: `calc(${pos(range[1])} - ${pos(range[0])})` }} />}
-        {method !== "legacy" && legacy != null && <span className="ghost" style={{ left: pos(legacy) }} />}
+        {method !== "legacy" && conversion?.value != null && legacy != null && <span className="ghost" style={{ left: pos(legacy) }} />}
         {conversion?.value != null && <span className="mark" style={{ left: pos(conversion.value) }} />}
       </div>
       <div className="kdn-calc-axis"><span>1등급</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9등급</span></div>
-      <div className="kdn-calc-compare">
-        <div><span>기존 환산{method !== "legacy" ? " (회색 선)" : ""}</span><b>{fmt2(legacy)}</b></div>
+      {!native && <div className="kdn-calc-compare">
+        <div><span>기존 환산 · 전교과{method !== "legacy" && conversion?.value != null && legacy != null ? " (회색 선)" : ""}</span><b>{fmt2(legacy)}</b></div>
         <div className="is-accent"><span>통계 기반 · {group}</span><b>{fmt2(stat?.value)}{diff != null && <small> {diff >= 0 ? "+" : ""}{diff.toFixed(2)}</small>}</b></div>
-      </div>
+      </div>}
       <p>대학별 공식 환산등급이 아닌 참고값입니다. 지원 전 대학별 모집요강을 확인하세요.</p>
       <button type="button" className="kdn-calc-next" onClick={onNext}>이 기준으로 대학 검색 →</button>
     </section>
   </div>;
 }
 
-export function studentNaviGrade(data, student) {
-  const { method, group } = readConversionPreference();
-  const raw = method === "statistical" ? (student?.grade5ByGroup?.[group] ?? student?.grade5) : student?.grade5;
-  const conversion = raw == null || raw === "" ? null : conversionDetails(data, method, group, raw);
-  return { value: conversion?.value ?? null, range: conversion?.range || "", raw: raw == null || raw === "" ? null : Number(raw), cutoffBasis: readCutoffPreference(), method, group };
+export function useStudentNaviGrade(data, student) {
+  const preference = useConversionPreference();
+  const cutoffBasis = readCutoffPreference();
+  return useMemo(() => ({ ...counselGrade(data, student, preference), cutoffBasis }), [data, student, preference, cutoffBasis]);
 }
 
 function sameUniversityCampus(left, leftRegion = "", right, rightRegion = "") {
@@ -2173,7 +2180,12 @@ function naviFavoriteTarget(favorites, target) {
   return matches.find(item => !item.admissionType && !item.track && !item.detailType) || null;
 }
 
-function EmptyData({ isAdmin }) {
+function EmptyData({ isAdmin, onOpenData, onPlan, planCount }) {
+  if (isNewUi()) return <StartPanel icon={Database} tone="violet" headline="수시NAVI 자료가 아직 없어요" text={onOpenData ? "" : "관리자가 교사용 파일을 반영하면 열려요."}
+    steps={["경기도교육청 교사용 파일 올리기", "대학·모집단위 검색", "수시 지원 구성에 6장까지 담기"]}>
+    {onOpenData && <button type="button" className="go" onClick={() => onOpenData("susiNaviBeta")}><Upload size={16} /> 자료 올리기</button>}
+    <button type="button" onClick={onPlan}>수시 지원 구성 {planCount}/6</button>
+  </StartPanel>;
   return (
     <div style={ui.empty}>
       <Database size={34} color="#8a91a2" />
@@ -2440,8 +2452,41 @@ function MiniStat({ label, value }) {
   return <div style={ui.miniStat}><span style={ui.miniStatLabel}>{label}</span><b style={ui.miniStatValue}>{Number(value || 0).toLocaleString()}</b></div>;
 }
 
+const EMPTY_NAVI_ROWS = [];
+
+// 학생별 판정은 공유하지 않는다. 긴 최저 판정 중에도 다음 학번을 받을 수 있게
+// 작업을 나누고, 현재 자료와 모의고사에 해당하는 완성본만 노출한다.
+function useNaviRows(records, enrichRow) {
+  const [completed, setCompleted] = useState(null);
+  const immediate = useMemo(() => records.length <= 120 ? records.map(enrichRow) : null, [records, enrichRow]);
+  useEffect(() => {
+    if (immediate) return;
+    const result = [];
+    let timer;
+    function next() {
+      try {
+        const until = performance.now() + 8;
+        do {
+          result.push(enrichRow(records[result.length]));
+        } while (result.length < records.length && performance.now() < until);
+        if (result.length < records.length) timer = setTimeout(next, 0);
+        else setCompleted({ records, enrichRow, result });
+      } catch (error) {
+        setCompleted({ records, enrichRow, error });
+      }
+    }
+    timer = setTimeout(next, 0);
+    return () => clearTimeout(timer);
+  }, [records, enrichRow, immediate]);
+  if (immediate) return immediate;
+  if (completed?.records !== records || completed.enrichRow !== enrichRow) return null;
+  if (completed.error) throw completed.error;
+  return completed.result;
+}
+
 export default function SusiNaviBetaView({
   isAdmin = false,
+  onOpenData,
   selectedStudent = null,
   favorites = [],
   onToggleFavorite: toggleFavorite,
@@ -2469,25 +2514,37 @@ export default function SusiNaviBetaView({
   activeSidRef.current = selectedStudent?.sid;
   const mutationBusyRef = useRef(false);
   const [workspaceMessage, setWorkspaceMessage] = useState("");
-  const onToggleFavorite = toggleFavorite && (item => {
+  const onToggleFavorite = toggleFavorite && (async item => {
     const target = naviFavoriteTarget(favorites, item);
     if (!target) return setWorkspaceMessage("이 학과에 여러 전형을 저장했습니다. 관심 대학에서 해제할 전형을 선택해 주세요.");
+    const sid = activeSidRef.current;
     setWorkspaceMessage("");
-    return toggleFavorite(target);
+    const saved = await Promise.resolve().then(() => toggleFavorite(target)).catch(() => false);
+    if (saved === false && sid === activeSidRef.current) {
+      setWorkspaceMessage(`${[target.university, target.department].filter(Boolean).join(" ")} 관심 대학 변경을 저장하지 못했습니다. 같은 별표를 다시 눌러 주세요.`);
+    }
+    return saved;
   });
   const isRowFavorite = row => {
     const target = rowFavoriteItem(row);
     return favorites.some(item => naviFavoriteMatches(item, target));
   };
-  const conversionPreference = useMemo(() => readConversionPreference(), []);
+  const conversionPreference = useConversionPreference();
   const restoredViewState = useMemo(() => readNaviViewState(selectedStudent?.sid), []);
   const restoredSupportFilters = Array.isArray(restoredViewState?.supportFilters)
     ? restoredViewState.supportFilters.filter(label => SUPPORT_META[label])
     : (restoredViewState?.supportFilter && restoredViewState.supportFilter !== "전체" && SUPPORT_META[restoredViewState.supportFilter] ? [restoredViewState.supportFilter] : []);
   const [grade5, setGrade5] = useState("");
   const deferredGrade5 = useDeferredValue(grade5);
-  const [conversionMethod, setConversionMethod] = useState(["legacy", "statistical"].includes(restoredViewState?.conversionMethod) ? restoredViewState.conversionMethod : conversionPreference.method);
-  const [conversionGroup, setConversionGroup] = useState(CONVERSION_GROUPS.includes(restoredViewState?.conversionGroup) ? restoredViewState.conversionGroup : conversionPreference.group);
+  const [manualFor, setManualFor] = useState(null);
+  const nativeStudent = selectedStudent?.gradeSystem === 9;
+  const conversionMethod = manualFor === conversionPreference ? "manual" : nativeStudent ? "native" : conversionPreference.method;
+  const conversionGroup = nativeStudent ? "전교과" : conversionPreference.group;
+  const setConversionMethod = next => {
+    setManualFor(next === "manual" ? conversionPreference : null);
+    if (!nativeStudent && next !== "manual") selectConversion(next);
+  };
+  const setConversionGroup = group => selectConversion("statistical", group);
   const [query, setQuery] = useState(restoredViewState?.query || "");
   const deferredQuery = useDeferredValue(query);
   const [regionFilters, setRegionFilters] = useState(() => Array.isArray(restoredViewState?.regionFilters)
@@ -2564,6 +2621,7 @@ export default function SusiNaviBetaView({
   const [favoriteOnly, setFavoriteOnly] = useState(Boolean(restoredViewState?.favoriteOnly));
   const [searchStep, setSearchStep] = useState(1);
   const [manualGrade9, setManualGrade9] = useState("");
+  useEffect(() => { setManualGrade9(""); setManualFor(null); }, [selectedStudent?.sid]);
   const [viewTab, setViewTab] = useState(["search", "results", "connection", "workspace"].includes(restoredViewState?.viewTab) ? restoredViewState.viewTab : isNewUi() ? "results" : "search");
   const [connectionFocus, setConnectionFocus] = useState(restoredViewState?.connectionFocus || null);
   const [page, setPage] = useState(Math.max(1, Number(restoredViewState?.page || 1)));
@@ -2753,11 +2811,7 @@ export default function SusiNaviBetaView({
   }, [focusUniversity, focusDepartment]);
 
   useEffect(() => {
-    const groupValue = conversionMethod === "statistical"
-      ? selectedStudent?.grade5ByGroup?.[conversionGroup]
-      : selectedStudent?.grade5;
-    const fallbackValue = selectedStudent?.grade5;
-    const value = Number(groupValue ?? fallbackValue);
+    const value = counselRawGrade(selectedStudent, { method:conversionMethod, group:conversionGroup });
     if (Number.isFinite(value) && value >= 1 && value <= 5) {
       setGrade5(value.toFixed(2));
     } else if (selectedStudent?.sid) {
@@ -2804,8 +2858,6 @@ export default function SusiNaviBetaView({
       supportFilters,
       resultSort,
       cutoffBasis,
-      conversionMethod,
-      conversionGroup,
       connectionMode,
       connectionRange,
       connectionUniversity,
@@ -2826,17 +2878,21 @@ export default function SusiNaviBetaView({
     return () => window.clearTimeout(timer);
   }, [
     selectedStudent?.sid, viewTab, query, regionFilters, fieldFilters, admissionFilters, minimumFilters,
-    supportFilters, resultSort, cutoffBasis, conversionMethod, conversionGroup, connectionMode,
+    supportFilters, resultSort, cutoffBasis, connectionMode,
     connectionRange, connectionUniversity, favoriteOnly, connectionFocus, focusUniversity, focusDepartment, page,
   ]);
 
   // 직접 입력: 대학별 환산 결과를 이미 알고 있을 때 9등급 값을 그대로 판정에 씁니다.
   const conversion = useMemo(() => {
+    if (conversionMethod === "native") {
+      const value = validGrade(selectedStudent?.grade9);
+      return value == null ? null : { input:value, value, range:"", cumulative:"", sourceGrade:value };
+    }
     if (conversionMethod !== "manual") return conversionDetails(data, conversionMethod, conversionGroup, deferredGrade5);
     const value = Number(manualGrade9);
     if (manualGrade9 === "" || !Number.isFinite(value) || value < 1 || value > 9) return null;
     return { input: Number(deferredGrade5) || null, value: Math.round(value * 100) / 100, range: "", cumulative: "", sourceGrade: null, manual: true };
-  }, [data, conversionMethod, conversionGroup, deferredGrade5, manualGrade9]);
+  }, [data, conversionMethod, conversionGroup, deferredGrade5, manualGrade9, selectedStudent?.grade9]);
   const studentSubjects = useMemo(() => uniqueStudentSubjects(selectedStudent?.subjects || []), [selectedStudent?.subjects]);
   // 3순위(모평 선택·시뮬레이션): 선택한 회차가 있으면 그 회차 성적으로, 없으면 기존처럼 최신 회차로
   // 최저를 판정합니다. sid·내신·minimumRows 등 다른 필드는 그대로 두고 모의고사 관련 필드만 바꿔치기하므로,
@@ -2891,7 +2947,7 @@ export default function SusiNaviBetaView({
     return value;
   }, [recommendedData, recommendationEstimateIndexes, recommendationCache]);
 
-  const enriched = useMemo(() => canonicalRecords.map(row => {
+  const enrichRow = useCallback(row => {
     const target={university:row[3],region:row[1],department:row[5],field:row[6]};
     const catalogRows=catalogRowsForTarget(effectiveStudent?.minimumCatalogRows||[],target,effectiveStudent?.admissionYear,universityIdentityKey);
     const minimums = indexedUniversityRows(minimumIndex, row[3], row[1]).filter(item => matchesUnit(item[5], row[5])).map(item=>{
@@ -2910,6 +2966,20 @@ export default function SusiNaviBetaView({
       const synthetic=['',value.campus?`${value.university}(${value.campus})`:value.university,value.admissionType,value.track,'',row[5],value.subjects,value.count,value.ruleText,null,value.note,`${value.source} ${value.page}쪽`];
       synthetic.catalogRule=value;synthetic.catalogTarget={...target,admissionType:value.admissionType,track:value.track};minimums.push(synthetic);
     }
+    // 공개 시행계획의 보완 안내는 원자료에 등록된 모집단위·전형에만 연결한다.
+    // 다른 전형이나 다른 학년도에 공통 최저 조건으로 전파하지 않는다.
+    if (!minimums.length && Number(effectiveStudent?.admissionYear) === 2028 && /^한남대(?:학교)?$/.test(compactText(target.university))) {
+      for (const [admissionType, items] of [["교과",row[7]],["종합",row[8]]]) {
+        for (const [track] of items || []) {
+          const info = hannamMinimumSupplement({target:{...target,admissionType,track},student:effectiveStudent,data});
+          if (!info) continue;
+          const display = [row[1],row[3],admissionType,track,row[6],row[5],"",null,info.minimum.ruleText,null,info.evaluation.reason,info.evaluation.source,2028];
+          display.catalogRule = info.minimum;
+          display.planNote = info.evaluation;
+          minimums.push(display);
+        }
+      }
+    }
     const courseRules = indexedUniversityRows(courseRuleIndex, row[3], row[1]).filter(item => matchesUnit(item[5], row[5]) || unitSimilar(item[5], row[5])).slice(0, 4);
     const changes2028 = indexedUniversityRows(changeIndex, row[3], row[1]).filter(item => !item[6] || /O|변경|신설/.test(item[6])).slice(0, 5);
     const schedules = indexedUniversityRows(scheduleIndex, row[3], row[1]).filter(item => !item[5] || matchesUnit(item[5], row[5]) || unitSimilar(item[5], row[5])).slice(0, 5);
@@ -2917,7 +2987,7 @@ export default function SusiNaviBetaView({
     const unit = { university: row[3], region: row[1], department: row[5], field: row[6] };
     // 같은 전형의 같은 최저가 NAVI 원본·카탈로그·다른 2026 모집단위에서 여러 번 들어오는 경우가 있어
     // (전형유형 · 전형명 · 학년도 · 조건 · 판정)이 같으면 한 줄만 남깁니다.
-    const minimumEvaluationsRaw = minimums.map(item => evaluateNaviMinimumSafe(item, effectiveStudent));
+    const minimumEvaluationsRaw = minimums.map(item => item.planNote || evaluateNaviMinimumSafe(item, effectiveStudent));
     // 같은 전형이 NAVI·최저 자료집·여러 2026 모집단위에서 다른 이름으로 겹쳐 들어오면 하나로 합칩니다
     // (같은 유형 · 같은 판정·조건 · 이름이 이어질 때만). 대표 이름은 더 자세한 쪽.
     const mergedMinimums = mergeDuplicateTracks(minimums.map((item, index) => ({ admissionType: comparisonType(item?.[2]), track: item?.[3] || item?.[2] || "", evaluation: minimumEvaluationsRaw[index], source: item })));
@@ -2936,7 +3006,11 @@ export default function SusiNaviBetaView({
       schedules,
       caseStats,
     };
-  }), [canonicalRecords, minimumIndex, courseRuleIndex, changeIndex, scheduleIndex, caseStatIndex, effectiveStudent?.sid, effectiveStudent?.latestMockKey, effectiveStudent?.latestMockGrades, effectiveStudent?.latestMockSums, effectiveStudent?.minimumRows, effectiveStudent?.minimumCatalogRows, effectiveStudent?.admissionYear]);
+  }, [data, minimumIndex, courseRuleIndex, changeIndex, scheduleIndex, caseStatIndex, effectiveStudent?.sid, effectiveStudent?.latestMockKey, effectiveStudent?.latestMockGrades, effectiveStudent?.latestMockSums, effectiveStudent?.minimumRows, effectiveStudent?.minimumCatalogRows, effectiveStudent?.admissionYear]);
+
+  const prepared = useNaviRows(canonicalRecords, enrichRow);
+  const preparing = prepared == null;
+  const enriched = prepared ?? EMPTY_NAVI_ROWS;
 
   const connectionFocusDepartmentMatched = useMemo(() => {
     if (!connectionFocus?.university || !connectionFocus?.department) return false;
@@ -3044,12 +3118,12 @@ export default function SusiNaviBetaView({
       || universityBaseKey(name) === universityBaseKey(connectionFocus.university)) || "";
   }, [detailUniversities, connectionFocus?.university]);
   useEffect(() => {
-    if (viewTab !== "connection" || !data || loading || !connectionUniversity) return;
+    if (viewTab !== "connection" || !data || loading || preparing || !connectionUniversity) return;
     const matched = connectionUniversities.find(name => universityIdentityKey(name) === universityIdentityKey(connectionUniversity)
       || universityBaseKey(name) === universityBaseKey(connectionUniversity));
     if (!matched) setConnectionUniversity("");
     else if (matched !== connectionUniversity) setConnectionUniversity(matched);
-  }, [viewTab, data, loading, connectionUniversities, connectionUniversity]);
+  }, [viewTab, data, loading, preparing, connectionUniversities, connectionUniversity]);
   const connectionResults = useMemo(() => (
     connectionMode === "university"
       ? linkedUniversityResults(connectionEntries, connectionUniversity, connectionRange)
@@ -3106,9 +3180,9 @@ export default function SusiNaviBetaView({
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => {
     if (previousCriteria.current !== resultCriteria) setPage(1);
-    else if (data && !loading) setPage(current => Math.min(current, pageCount));
+    else if (data && !loading && !preparing) setPage(current => Math.min(current, pageCount));
     previousCriteria.current = resultCriteria;
-  }, [resultCriteria, data, loading, pageCount]);
+  }, [resultCriteria, data, loading, preparing, pageCount]);
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const resultUpdating = query !== deferredQuery || grade5 !== deferredGrade5;
   const canPrintResult = !!data && !loading && !viewPending && !resultUpdating && visible.length > 0;
@@ -3170,7 +3244,7 @@ export default function SusiNaviBetaView({
   const listingCompare = useCollegeCompare(`${selectedStudent?.sid}:${cutoffBasis}:${conversion?.value}:${JSON.stringify(effectiveStudent?.latestMockGrades || null)}`);
 
 
-  if (loading || dataLoadError) return <LoadState title="수시 NAVI" error={!loading && dataLoadError} onRetry={()=>setDataReload(value=>value+1)}/>;
+  if (loading || dataLoadError || preparing) return <LoadState title="수시 NAVI" error={!loading && dataLoadError} onRetry={()=>setDataReload(value=>value+1)}/>;
 
   return (
     <section className="nv-main" style={ui.root} aria-busy={viewPending}>
@@ -3179,7 +3253,7 @@ export default function SusiNaviBetaView({
           가운데에 큰 빈 공간을 만들고 있었습니다. 왼쪽 블록에 flex:1을 줘서 남는 폭을 항상 채우게
           하고, 오른쪽 버튼·통계 묶음은 줄바꿈 없이 한 덩어리로 붙어 다니게 고정합니다. */}
       <div className="susi-beta-hero" style={ui.hero}>
-        <div style={ui.heroIntro}><div style={ui.heroEyebrow}><Sparkles size={14} /> 경기도교육청 교사용 자료 기반 · 독립 시험 운영</div><h2 style={ui.heroTitle}>2027 수시NAVI <span>Beta</span></h2><p style={ui.heroText}>경기도교육청 통합 자료를 기반으로 대학·모집단위, 전년도 입시결과와 NAVI 통합 사례를 조회합니다.</p></div>
+        <div style={ui.heroIntro}><div style={ui.heroEyebrow}><Sparkles size={14} /> 경기도교육청 교사용 자료 기반 · 독립 시험 운영</div><h2 style={ui.heroTitle}>{isNewUi() ? <><ToolMark tool="susiNaviBeta"/>NAVI 분석 <span>2027 Beta</span></> : <>2027 수시NAVI <span>Beta</span></>}</h2><p style={ui.heroText}>경기도교육청 통합 자료를 기반으로 대학·모집단위, 전년도 입시결과와 NAVI 통합 사례를 조회합니다.</p></div>
         <div className="kd-support-plan-entry-actions" style={ui.heroActions}><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={workspaceLoadError ? null : supportPlan.length}/>{data && <div style={ui.heroStats}><b>{(data.stats?.universities ?? detailUniversities.length).toLocaleString()}개 대학</b><span>{(data.stats?.records ?? enriched.length).toLocaleString()}개 모집단위</span><small>자료 기준 {data.source?.sourceDate || "확인 필요"}</small></div>}</div>
       </div>
       <CollegeFold graphite={isNewUi()} short="시험 운영 안내" label="시험 운영 · 2027 모집단위와 2026 입시결과를 연결한 참고자료입니다.">
@@ -3188,7 +3262,7 @@ export default function SusiNaviBetaView({
       {recommendationDisplayStatus === "loading" && <div style={ui.optionalLoadNotice}><Loader2 className="spin" size={13}/>대학별 권장과목은 백그라운드에서 추가 연결 중입니다. 대학 검색과 최저 판정은 바로 사용할 수 있습니다.</div>}
       {recommendationDisplayStatus === "error" && <div style={{...ui.optionalLoadNotice,...ui.optionalLoadError}}><AlertTriangle size={13}/>권장과목 추가자료만 불러오지 못했습니다. 다른 NAVI 기능은 정상적으로 사용할 수 있습니다.<button type="button" onClick={()=>setRecommendedReload(value=>value+1)}>권장과목 다시 연결</button></div>}
 
-      {!data && viewTab !== "workspace" ? <><SupportPlanButton onClick={() => navigateViewTab("workspace")} count={supportPlan.length}/><EmptyData isAdmin={isAdmin} /></> : <>
+      {!data && viewTab !== "workspace" ? <>{!isNewUi() && <SupportPlanButton onClick={() => navigateViewTab("workspace")} count={supportPlan.length}/>}<EmptyData isAdmin={isAdmin} onOpenData={onOpenData} onPlan={() => navigateViewTab("workspace")} planCount={supportPlan.length}/></> : <>
         <div className="susi-beta-view-toolbar" style={ui.viewToolbar}>
           <div className="susi-beta-view-tabs ac-steps" style={ui.viewTabs} role="tablist" aria-label="수시NAVI 화면 구분">
             <button type="button" role="tab" aria-selected={viewTab === "search"} onClick={() => navigateViewTab("search")} style={{ ...ui.viewTab, ...(viewTab === "search" ? ui.viewTabActive : {}) }}><span>1</span><b>기준 설정</b><small>환산·검색 조건</small></button>
@@ -3205,7 +3279,7 @@ export default function SusiNaviBetaView({
                 if (!canPrintResult) return;
                 triggerSectionPrint("kd-print-target-result");
                 if (viewTab !== "results") navigateViewTab("results", { replace: true });
-              }}><Printer size={16}/>현재 페이지 인쇄·PDF <small>최대 {PAGE_SIZE}개</small></button>
+              }}><Printer size={16}/>인쇄·PDF <small>최대 {PAGE_SIZE}개</small></button>
           </div>
         </div>
 
@@ -3233,8 +3307,10 @@ export default function SusiNaviBetaView({
             <div style={ui.sectionHeading}><div className="kdn-step-badge" style={ui.step}>1</div><div><b style={ui.sectionTitle}>5·9등급 환산 기준</b><span style={ui.sectionSub}>현재 방식과 통계 기반 방식을 비교해서 사용할 수 있습니다.</span></div></div>
             {selectedStudent?.sid && <div className="susi-beta-student-auto" style={ui.studentAutoBar}>
               <div style={ui.studentAutoIdentity}><span>선택 학생 자동 반영</span><b>{selectedStudent.sid} {selectedStudent.name || "학생"}</b></div>
+              {nativeStudent ? <div style={ui.studentAutoGrade}><small>9등급제 전교과 평균</small><b>{selectedStudent.grade9?.toFixed(2) ?? "자료 없음"}</b></div> : <>
               <div style={ui.studentAutoGrade}><small>5등급제 {conversionMethod === "statistical" ? conversionGroup : "전교과"} 내신</small><b>{grade5 ? Number(grade5).toFixed(2) : "자료 없음"}</b></div>
               <p>{grade5 ? `학생 성적표의 등록 학기 ${conversionMethod === "statistical" ? conversionGroup : "전교과"} 평균을 불러왔습니다. 아래 입력값은 필요할 때 직접 수정할 수 있습니다.` : "선택 학생에게 해당 5등급제 내신 자료가 없어 수동 입력을 사용합니다."}</p>
+              </>}
             </div>}
             {/* 3순위(모평 선택·시뮬레이션): 수능최저 판정에 쓸 모의고사 회차를 직접 고를 수 있습니다.
                 회차마다 그 회차 성적만 통째로 사용하고, 서로 다른 회차의 과목별 최고 등급을 섞어 쓰지 않습니다. */}
@@ -3257,7 +3333,7 @@ export default function SusiNaviBetaView({
                 <p style={{ margin: 0, fontSize: 10.5, lineHeight: 1.5, color: "#6d7889" }}>여러 회차 중 하나를 고르면 아래 대학 상세 결과의 수능최저 판정이 그 회차 성적만으로 다시 계산됩니다.</p>
               </div>
             )}
-            <div className="susi-beta-converter-grid" style={ui.converterGrid}>
+            {!nativeStudent && <div className="susi-beta-converter-grid" style={ui.converterGrid}>
               <label style={ui.fieldLabel}><span>5등급제 내신</span><input type="number" min="1" max="5" step="0.01" value={grade5} onChange={event => setGrade5(event.target.value)} style={ui.input} /></label>
               <div style={ui.methodBox}><span style={ui.labelText}>환산 방식</span><div style={ui.segmented}>
                 <button type="button" onClick={() => setConversionMethod("legacy")} style={{ ...ui.segmentBtn, ...(conversionMethod === "legacy" ? ui.segmentActive : {}) }}>기존 환산</button>
@@ -3269,7 +3345,7 @@ export default function SusiNaviBetaView({
                 <b style={ui.conversionValue}>{conversion?.value != null ? Number(conversion.value).toFixed(2) : "-"}</b>
                 <small style={ui.conversionHelp}>{conversionMethod === "statistical" ? `예상 범위 ${conversion?.range || "-"}` : "계산식 2×내신−1"}</small>
               </div>
-            </div>
+            </div>}
             {conversionMethod === "statistical" && <div style={ui.statDisclaimer}>53,149명 일반고 학생 자료를 활용한 통계적 추정값입니다. 대학별 공식 환산등급이 아니며, 예상 범위와 함께 참고해야 합니다.</div>}
             {/* 2순위 핵심 발견: 대학별 실제 반영교과·학년별 비율·진로선택 처리 방식을 계산하는 엔진은
                 아직 없습니다. "기존 환산"도 모든 대학에 똑같이 적용하는 공통 참고값이라는 점을
@@ -3308,11 +3384,11 @@ export default function SusiNaviBetaView({
                     <span>{admissionFilters.length === 1 && admissionFilters[0] === "정시" ? <em>정시만 선택 중 · 지원구간 필터는 수시 교과·종합 전형에만 적용됩니다.</em> : conversion?.value == null ? <em>학생 환산등급을 입력하면 지원구간 필터를 사용할 수 있습니다.</em> : <><em>합격자 {cutoffBasis}%컷</em> 기준 · 여러 구간을 동시에 선택하면 합집합으로 조회합니다.</>}</span>
                   </b>
                 </div>
-                <div style={ui.globalConversionControls} aria-label="검색 전체 환산 방식">
+                {!nativeStudent && <div style={ui.globalConversionControls} aria-label="검색 전체 환산 방식">
                   <button type="button" onClick={() => setConversionMethod("legacy")} style={{ ...ui.globalConversionBtn, ...(conversionMethod === "legacy" ? ui.globalConversionActive : {}) }}>기존 환산</button>
                   <button type="button" onClick={() => setConversionMethod("statistical")} style={{ ...ui.globalConversionBtn, ...(conversionMethod === "statistical" ? ui.globalConversionActive : {}) }}>통계 기반 Beta</button>
                   {conversionMethod === "statistical" && <select value={conversionGroup} onChange={event => setConversionGroup(event.target.value)} style={ui.globalConversionSelect}>{CONVERSION_GROUPS.map(value => <option key={value}>{value}</option>)}</select>}
-                </div>
+                </div>}
               </div>
               <div style={ui.supportFilterControls}>
                 <div style={ui.cutoffBasisToggle} aria-label="지원 구간 비교 기준">
@@ -3352,7 +3428,9 @@ export default function SusiNaviBetaView({
 
         {viewTab === "connection" && <div className="susi-beta-tab-panel" style={ui.tabPanel}>
           <div className="kdn-hide-new" style={ui.tabGuide}><b>대학 상세 다음 단계</b><span>대학 상세에서 확인한 모집단위를 바탕으로 <strong>내 성적대 전체 후보</strong> 또는 <strong>선택 대학과 비슷한 대학</strong>을 찾습니다. 실제 동일 학생의 복수지원 기록이 아니라 대학 공개 컷과 NAVI 통합 사례 통계를 연결한 탐색 결과입니다.</span></div>
-          {data?.caseStats?.length > 0 && <div style={ui.caseStatsGuide}><AlertTriangle size={14}/><span><b>‘NAVI 통합 지원사례 244건’은 해당 학과의 합격자 244명이 아닙니다.</b> 경기도교육청 원본은 여러 학교의 사례를 <strong>대학·전형·계열 단위</strong>로 통합하며, 일부 통계는 학과를 별도로 구분하지 않습니다. 대학 공개 모집단위 컷이 없는 경우에는 화면에 ‘계열 통합’으로 구분해 표시합니다.</span></div>}
+          {data?.caseStats?.length > 0 && <div style={ui.caseStatsGuide}><AlertTriangle size={14}/><span>
+            <b>NAVI 사례는 대학·전형·계열별 지원 건수입니다.</b> 광덕고 지원·합격 건수와 별도로 집계합니다.
+          </span></div>}
           <SupportConnectionExplorer
             mode={connectionMode}
             onModeChange={setConnectionMode}
@@ -3408,7 +3486,7 @@ export default function SusiNaviBetaView({
                 <div className="susi-beta-current-grade" style={ui.currentGradeHero}>
                   <span style={ui.currentGradeLabel}>현재 학생 내신</span>
                   <b style={ui.currentGradeValue}>{conversion?.value != null ? Number(conversion.value).toFixed(2) : "-"}</b>
-                  <small style={ui.currentGradeHelp}>9등급 환산 · 원등급 {grade5 || "-"} · {conversionMethodLabel(conversionMethod, conversionGroup)} · {cutoffBasis}%컷 판정</small>
+                  <small style={ui.currentGradeHelp}>{!nativeStudent && <>9등급 환산 · 원등급 {grade5 || "-"} · </>}{conversionMethodLabel(conversionMethod, conversionGroup)} · {cutoffBasis}%컷 판정</small>
                 </div>
               </div>
               <div className="susi-beta-result-description" style={ui.resultContextOneLine}>현재 검색·필터 조건에 맞는 2027 모집단위입니다. 자료 출처는 아래 <strong>‘자료 기준 안내’</strong>에서 확인할 수 있습니다.</div>
@@ -3733,12 +3811,12 @@ function SupportConnectionExplorer({
   };
 
   if (isNewUi()) {
-    const methodLabel = conversionMethod === "statistical" ? `통계 Beta · ${conversionGroup}` : conversionMethod === "manual" ? "직접 입력" : "기존 2×내신−1 · 전교과";
+    const methodLabel = conversionMethod === "statistical" ? `통계 Beta · ${conversionGroup}` : conversionMethod === "manual" ? "직접 입력" : conversionMethod === "native" ? "9등급제 원등급" : "기존 2×내신−1 · 전교과";
     const emptyText = mode === "grade" && !gradeReady ? "5등급 내신을 입력하거나 학생을 선택하면 성적대 연결 결과가 표시됩니다." : mode === "university" && !university ? "기준 대학을 고르면 비슷한 대학이 표시됩니다." : connectionBandFilters.length ? "선택한 지원구간에 맞는 후보가 없습니다. 지원구간 선택을 줄여 보세요." : "조건에 맞는 후보가 없습니다. 허용할 컷 차이를 넓혀 보세요.";
     const openCases = item => onOpenCases?.(item.university, item.integratedScope ? "" : (item.originalDepartment || item.department), item.admissionType || "");
     return <section className="kdn-conn">
       <header className="kdn-conn-head">
-        <div><b>지원 연결 탐색</b><span>학생 성적이나 기준 대학과 컷이 가까운 모집단위를 한 표에서 비교합니다.</span></div>
+        <b>지원 연결 탐색</b>
         <button type="button" className="kdn-conn-ghost" onClick={onBack}>‹ 대학 상세로</button>
       </header>
       <div className="kdn-conn-bar">
@@ -3754,19 +3832,25 @@ function SupportConnectionExplorer({
       </div>
       {mode === "grade" && <div className="kdn-conn-bands" aria-label="지원 구간 필터">
         <span className="lb">지원 구간</span>
-        {Object.entries(SUPPORT_META).map(([label, meta]) => {
-          const active = connectionBandFilters.includes(label);
-          return <button type="button" key={label} disabled={!gradeReady} aria-pressed={active} className={active ? "is-on" : ""} onClick={() => setConnectionBandFilters(current => current.includes(label) ? current.filter(value => value !== label) : [...current, label])} style={{ color: active ? "#fff" : meta.color, background: active ? meta.color : meta.background, borderColor: active ? meta.color : meta.border }}>{label}<em>{Number(rawBandCounts[label] || 0).toLocaleString()}</em></button>;
-        })}
-        {!!connectionBandFilters.length && <button type="button" className="kdn-conn-ghost" onClick={() => setConnectionBandFilters([])}>전체</button>}
+        <div className="nv-band-options" role="group" aria-label="지원 구간 다중 선택">
+          {Object.entries(SUPPORT_META).map(([label, meta]) => {
+            const active = connectionBandFilters.includes(label);
+            return <button type="button" data-kdn-bare key={label} data-nv-band={meta.key} disabled={!gradeReady}
+              aria-pressed={active} onClick={() => setConnectionBandFilters(current => current.includes(label) ? current.filter(value => value !== label) : [...current, label])}>
+              <span>{label}</span><b>{Number(rawBandCounts[label] || 0).toLocaleString()}</b>
+            </button>;
+          })}
+        </div>
+        {!!connectionBandFilters.length && <button type="button" className="kdn-conn-ghost" onClick={() => setConnectionBandFilters([])}>전체 보기</button>}
         <span className="kdn-conn-src">컷 출처 · 학과 공개 <b>{filteredOfficial.toLocaleString()}</b> · 계열 통합 <b>{filteredIntegrated.toLocaleString()}</b></span>
       </div>}
-      {!!total && <div className="kdn-conn-second">
+      {!!total && <div className="nv-candidate-tools">
+      <div className="kdn-conn-second">
         <span className="lb">2차 기준</span>
         <div className="kdn-conn-seg sm" role="group" aria-label="지원 연결 2차 기준">{[["none", "성적만"], ["field", "계열별"], ["region", "지역별"]].map(([value, label]) => <button key={value} type="button" aria-pressed={secondary === value} className={secondary === value ? "is-on" : ""} onClick={() => setSecondary(value)}>{label}</button>)}</div>
         {secondary !== "none" && <div className="chips">{secondaryCounts.slice(0, 14).map(({ value, count }) => { const on = secondaryPicks.includes(value); return <button key={value} type="button" data-kdn-bare className={on ? "is-on" : ""} aria-pressed={on} onClick={() => setSecondaryPicks(current => current.includes(value) ? current.filter(entry => entry !== value) : [...current, value])}>{value}<small>{count}</small></button>; })}{secondaryPicks.length > 0 && <button type="button" data-kdn-bare className="clear" onClick={() => setSecondaryPicks([])}>선택 해제</button>}</div>}
-      </div>}
-      {!!total && <div className="kdn-conn-tools">
+      </div>
+      <div className="kdn-conn-tools">
         <label className="kdn-conn-search"><Search size={16}/><input value={candidateQuery} onChange={event => { setCandidateQuery(event.target.value); setResultPage(1); }} placeholder="후보 안에서 대학·학과·전형 검색" />{candidateQuery && <button type="button" data-kdn-bare onClick={() => { setCandidateQuery(""); setResultPage(1); }} aria-label="검색어 지우기"><X size={14}/></button>}</label>
         <div className="kdn-conn-seg sm" role="group" aria-label="후보 표시 범위">
           <button type="button" aria-pressed={displayMode === "all"} className={displayMode === "all" ? "is-on" : ""} onClick={() => setMode("all")}>전체 {searchedResults.length.toLocaleString()}건</button>
@@ -3776,9 +3860,10 @@ function SupportConnectionExplorer({
           <button type="button" aria-pressed={connectionView === "table"} className={connectionView === "table" ? "is-on" : ""} onClick={() => setConnectionView("table")}>표</button>
           <button type="button" aria-pressed={connectionView === "card"} className={connectionView === "card" ? "is-on" : ""} onClick={() => setConnectionView("card")}>카드</button>
         </div>
+      </div>
       </div>}
-      {!results.length ? <div className="kdn-conn-empty">{emptyText}</div> : tableView ? <div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-conn-table">
-        <thead><tr><th/><th>대학 · 모집단위</th><th>전형</th><th className="n">기준 컷</th><th className="n">{mode === "grade" ? "학생과 차이" : "기준대와 차이"}</th><th className="c">판정</th><th className="n">NAVI 사례</th><th>광덕고 지원 → 합격</th><th className="c">지원 구성</th><th/></tr></thead>
+      {!results.length ? <div className="kdn-conn-empty">{emptyText}</div> : tableView ? <div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-conn-table nv-connection-list" aria-label="지원 연결 후보">
+        <thead><tr><th aria-label="관심"/><th>대학 · 모집단위</th><th>전형</th><th className="n">기준 컷</th><th className="n">{mode === "grade" ? "학생과 차이" : "기준대와 차이"}</th><th className="c">{mode === "grade" ? "지원 구간" : "비교 기준"}</th><th className="n">NAVI 사례</th><th>광덕고 지원 → 합격</th><th className="c">지원 구성</th><th aria-label="상세"/></tr></thead>
         <tbody>{renderedResults.map(({ item, trend }, rowIndex) => {
           const group = secondary !== "none" && displayMode === "all" ? secondaryOf(item) : "";
           const groupStart = group && (rowIndex === 0 || secondaryOf(renderedResults[rowIndex - 1].item) !== group);
@@ -3790,26 +3875,40 @@ function SupportConnectionExplorer({
           const saved = inPlan(item);
           return <React.Fragment key={`${mode}-${item.key}`}>{groupStart && <tr className="kdn-conn-grouprow"><td colSpan={10}><b>{group}</b><small>{groupCount}건</small></td></tr>}<tr className={selectedKey === item.key ? "is-selected" : ""} onClick={() => { setSelectedKey(item.key); onOpenUniversity?.(item); }}>
             <td className="fv"><button type="button" data-kdn-bare className={favorite ? "fav is-on" : "fav"} disabled={!favoriteEnabled} aria-label={favorite ? "즐겨찾기 해제" : "즐겨찾기 추가"} onClick={event => { event.stopPropagation(); onToggleFavorite?.(connectionFavoriteItem(item)); }}><Star size={15} fill={favorite ? "currentColor" : "none"}/></button></td>
-            <td><b className="u">{item.university}</b><span className="d">{item.department}</span><small className="m">{[item.field, item.track].filter(Boolean).join(" · ")}{item.minimumSummary?.unsatisfied > 0 && <em className="warn"> · 최저 미충족</em>}</small></td>
-            <td><span className="t">{item.admissionType}</span><small className={item.integratedScope ? "src int" : "src off"}>{item.integratedScope ? "계열 통합컷" : "학과 공개컷"}</small></td>
-            <td className="n"><b>{Number(item.referenceCut).toFixed(2)}</b></td>
-            <td className="n">{mode === "grade" && margin != null ? <b style={{ color: margin >= 0 ? "#15803d" : "#b91c1c" }}>{Math.abs(margin).toFixed(2)} {margin >= 0 ? "여유" : "부족"}</b> : <b>{Number.isFinite(diff) ? Math.abs(diff).toFixed(2) : "-"}</b>}</td>
-            <td className="c">{support ? <span className="admission-band-badge kdn-conn-band" style={{ color: support.color, background: support.background, borderColor: support.border }}>{support.label}</span> : <small className="m">{item.linkedTarget ? `${item.linkedTarget.university} 기준` : "유사"}</small>}</td>
-            <td className="n">{item.caseCount ? `${item.caseCount.toLocaleString()}건` : "-"}</td>
-            <td>{trend.total ? <button type="button" data-kdn-bare className="kdn-conn-school" onClick={event => { event.stopPropagation(); openCases(item); }} title="광덕고 대입 결과에서 사례 보기"><b>{trend.total}</b>→<b className="ok">{trend.accepted}</b><span className="rate"><i><em style={{ width: `${Math.min(100, Number(trend.rate || 0))}%` }}/></i></span><small>{trend.rate == null ? "-" : `${trend.rate}%`}</small></button> : <small className="m">사례 없음</small>}</td>
+            <td className="nv-unit">
+              <div><b className="u">{item.university}</b>{item.field && <small>{item.field}</small>}</div>
+              <span className="d">{item.department}</span>
+            </td>
+            <td className="nv-track">
+              <div><NaviTypeBadge kind={item.admissionType}/>{item.track && item.track !== item.admissionType && <b>{item.track}</b>}</div>
+            </td>
+            <td className="n nv-cut">
+              <b>{Number(item.referenceCut).toFixed(2)}</b>
+              <small>{item.integratedScope ? "계열 통합컷" : "학과 공개컷"}</small>
+            </td>
+            <td className="n nv-difference" data-caption={mode === "grade" ? "학생과 차이" : "기준대와 차이"}>
+              {margin != null ? <b data-gap={Math.sign(Math.round(-margin * 100))}>{gradeGapLabel(-margin)}</b> : <b>{Number.isFinite(diff) ? Math.abs(diff).toFixed(2) : "-"}</b>}
+            </td>
+            <td className="c nv-decision">
+              {support ? <NaviBandBadge label={support.label}/> : <small>{item.linkedTarget ? `${item.linkedTarget.university} 기준` : "유사"}</small>}
+              {item.minimumSummary?.unsatisfied > 0 && <strong className="nv-warning">최저 미충족</strong>}
+            </td>
+            <td className="n nv-navi-samples" data-caption="NAVI 사례">{item.caseCount ? `${item.caseCount.toLocaleString()}건` : "-"}</td>
+            <td className="nv-school-samples" data-caption="광덕고 지원 → 합격">{trend.total ? <button type="button" data-kdn-bare className="kdn-conn-school" onClick={event => { event.stopPropagation(); openCases(item); }} title="광덕고 대입 결과에서 사례 보기"><b>{trend.total}</b>→<b className="ok">{trend.accepted}</b><span className="rate"><i><em style={{ width: `${Math.min(100, Number(trend.rate || 0))}%` }}/></i></span><small>{trend.rate == null ? "-" : `${trend.rate}%`}</small></button> : <small className="m">사례 없음</small>}</td>
             <td className="c">{onAddSupportPlan && <button type="button" data-kdn-bare className={`kdn-conn-plan${saved ? " is-on" : ""}`} onClick={event => { event.stopPropagation(); saved ? onOpenWorkspace?.() : onAddSupportPlan(planItemOf(item)); }} title={saved ? "지원 구성 보기" : "수시 지원 구성에 담기"}>{saved ? "✓ 담김" : "+ 담기"}</button>}</td>
-            <td className="go"><ChevronRight size={17}/></td>
+            <td className="go"><button type="button" data-kdn-bare aria-label={`${item.university} ${item.department} 상세`}><ChevronRight size={17}/></button></td>
           </tr></React.Fragment>;
         })}</tbody>
       </table></div> : null}
-      {!!results.length && !tableView && <div style={ui.connectionGrid}>{renderedResults.map(({ item, trend }) => {
+      {!!results.length && !tableView && <div className="nv-connection-grid" style={ui.connectionGrid}>{renderedResults.map(({ item, trend }) => {
         const support = mode === "grade" ? supportBand(convertedGrade, item.referenceCut) : null;
         const favorite = favorites.some(value => favoriteMatchesConnection(value, item));
         const diff = Math.abs(Number(mode === "grade" ? item.difference : item.linkDifference));
         return <article key={`${mode}-${item.key}`} className="kdn-conn-card" onClick={() => onOpenUniversity?.(item)}>
-          <div className="top"><div><b>{item.university}</b><span>{item.department}</span><small>{item.admissionType} · {item.integratedScope ? "계열 통합컷" : "학과 공개컷"}</small></div><button type="button" data-kdn-bare className={favorite ? "fav is-on" : "fav"} disabled={!favoriteEnabled} onClick={event => { event.stopPropagation(); onToggleFavorite?.(connectionFavoriteItem(item)); }} aria-label="즐겨찾기"><Star size={15} fill={favorite ? "currentColor" : "none"}/></button></div>
-          <div className="nums"><span><small>기준 컷</small><b>{Number(item.referenceCut).toFixed(2)}</b></span><span><small>차이</small><b>{Number.isFinite(diff) ? diff.toFixed(2) : "-"}</b></span><span><small>광덕고</small><b>{trend.total ? `${trend.accepted}/${trend.total}` : "-"}</b></span></div>
-          <div className="foot">{onAddSupportPlan && <button type="button" data-kdn-bare className={`kdn-conn-plan${inPlan(item) ? " is-on" : ""}`} onClick={event => { event.stopPropagation(); inPlan(item) ? onOpenWorkspace?.() : onAddSupportPlan(planItemOf(item)); }}>{inPlan(item) ? "✓ 담김" : "+ 지원 구성"}</button>}{support ? <span className="admission-band-badge" style={{ color: support.color, background: support.background, borderColor: support.border }}>{support.label}</span> : <span/>}{trend.total > 0 && <button type="button" data-kdn-bare className="kdn-conn-link" onClick={event => { event.stopPropagation(); openCases(item); }}>광덕고 사례 ›</button>}</div>
+          <div className="top"><div><b>{item.university}</b><span>{item.department}</span><div className="nv-card-track"><NaviTypeBadge kind={item.admissionType}/>{item.track !== item.admissionType && item.track}</div></div><button type="button" data-kdn-bare className={favorite ? "fav is-on" : "fav"} disabled={!favoriteEnabled} onClick={event => { event.stopPropagation(); onToggleFavorite?.(connectionFavoriteItem(item)); }} aria-label="즐겨찾기"><Star size={15} fill={favorite ? "currentColor" : "none"}/></button></div>
+          {item.minimumSummary?.unsatisfied > 0 && <strong className="nv-warning">최저 미충족</strong>}
+          <div className="nums"><span><small>{item.integratedScope ? "계열 통합컷" : "학과 공개컷"}</small><b>{Number(item.referenceCut).toFixed(2)}</b></span><span><small>{support ? "학생과 차이" : "기준대와 차이"}</small><b>{support ? gradeGapLabel(support.diff) : Number.isFinite(diff) ? diff.toFixed(2) : "-"}</b></span><span><small>광덕고 지원 → 합격</small><b>{trend.total ? `${trend.total} → ${trend.accepted}` : "-"}</b></span></div>
+          <div className="foot">{onAddSupportPlan && <button type="button" data-kdn-bare className={`kdn-conn-plan${inPlan(item) ? " is-on" : ""}`} onClick={event => { event.stopPropagation(); inPlan(item) ? onOpenWorkspace?.() : onAddSupportPlan(planItemOf(item)); }}>{inPlan(item) ? "✓ 담김" : "+ 지원 구성"}</button>}{support ? <NaviBandBadge label={support.label}/> : <span/>}{trend.total > 0 && <button type="button" data-kdn-bare className="kdn-conn-link" onClick={event => { event.stopPropagation(); openCases(item); }}>광덕고 사례 ›</button>}</div>
         </article>;
       })}</div>}
       {displayMode === "all" && resultPageCount > 1 && <Pagination page={resultPage} pageCount={resultPageCount} onChange={setResultPage}/>}
@@ -3847,7 +3946,7 @@ function SupportConnectionExplorer({
     <div style={ui.connectionControls}>
       {mode === "grade" ? <div className="susi-beta-connection-criteria" style={ui.connectionCriterion}>
         <div style={ui.connectionCriteriaHeading}><b>현재 적용 중인 비교 기준</b><span>환산 방식과 교과 조합을 확인한 뒤, 학생 등급과 선택 컷을 기준으로 후보를 계산합니다.</span></div>
-        <div style={{ ...ui.criterionItem, ...ui.criterionMethod }}><small style={ui.criterionLabel}>환산 방식</small><b style={ui.criterionValue}>{conversionMethod === "statistical" ? "통계 기반 Beta" : conversionMethod === "manual" ? "직접 입력" : "기존 2×내신−1"}</b></div>
+        <div style={{ ...ui.criterionItem, ...ui.criterionMethod }}><small style={ui.criterionLabel}>환산 방식</small><b style={ui.criterionValue}>{conversionMethod === "statistical" ? "통계 기반 Beta" : conversionMethod === "manual" ? "직접 입력" : conversionMethod === "native" ? "9등급제 원등급" : "기존 2×내신−1"}</b></div>
         <div style={{ ...ui.criterionItem, ...ui.criterionGroup }}><small style={ui.criterionLabel}>교과 조합</small><b style={ui.criterionValue}>{conversionMethod === "statistical" ? conversionGroup : conversionMethod === "manual" ? "-" : "전교과"}</b></div>
         <div style={{ ...ui.criterionItem, ...ui.criterionGrade }}><small style={ui.criterionLabel}>학생 9등급 환산</small><b style={ui.criterionValueStrong}>{gradeReady ? Number(convertedGrade).toFixed(2) : "입력 필요"}</b></div>
         <div style={{ ...ui.criterionItem, ...ui.criterionCut }}><small style={ui.criterionLabel}>지원 컷 기준</small><b style={ui.criterionValueStrong}>{cutoffBasis}%컷</b></div>
@@ -4025,11 +4124,11 @@ function NaviRowDetail({ row, minimums = [], minimumEvaluations = [], minimumImp
         const open = openTrack === key;
         return <React.Fragment key={key}>
           <button type="button" data-kdn-bare className={`tr${open ? " is-open" : ""}`} aria-expanded={open} onClick={() => setOpenTrack(open ? "" : key)}>
-            <span className="nm"><i className={item.kind === "종합" ? "k hol" : "k tea"}>{item.kind}</i><span><b>{item.name || item.kind}</b>{item.count > 1 && <small>모집단위 {item.count}곳{item.range ? ` · ${item.range[0].toFixed(2)}~${item.range[1].toFixed(2)}` : ""} · 가운데값</small>}{item.inverted && <small className="warn">50%컷이 70%컷보다 낮게 공개됨 · 원자료 확인</small>}</span></span>
+            <span className="nm"><NaviTypeBadge kind={item.kind}/><span><b>{item.name || item.kind}</b>{item.count > 1 && <small>모집단위 {item.count}곳{item.range ? ` · ${item.range[0].toFixed(2)}~${item.range[1].toFixed(2)}` : ""} · 가운데값</small>}{item.inverted && <small className="warn">50%컷이 70%컷보다 낮게 공개됨 · 원자료 확인</small>}</span></span>
             <span className={`num${cutoffBasis === "50" ? " on" : ""}`}>{validGrade(item.cut50) == null ? "-" : Number(item.cut50).toFixed(2)}</span>
             <span className={`num${cutoffBasis !== "50" ? " on" : ""}`}>{validGrade(item.cut70) == null ? "-" : Number(item.cut70).toFixed(2)}</span>
             <span className="gap">{margin == null ? <em>-</em> : <><em className={margin >= 0 ? "up" : "down"}>{Math.abs(margin).toFixed(2)} {margin >= 0 ? "여유" : "부족"}</em><MarginBar margin={margin} /></>}</span>
-            <span className="band"><BandPill band={band} size="sm" /></span>
+            <span className="band">{band ? <NaviBandBadge label={band.label}/> : "–"}</span>
             <span className="mn">{minBadge(minimum?.evaluation)}<i className="chev" aria-hidden="true">{open ? "▴" : "▾"}</i></span>
           </button>
           {open && <div className="tr-open">{minimum ? calcOf(minimum.evaluation, minimum.improvement) : <small className="why">이 전형에 연결된 수능최저 자료가 없습니다.</small>}</div>}
@@ -4067,12 +4166,41 @@ export function NaviResultTable(props) {
   return <NaviListing {...props} compare={compare}/>;
 }
 
+// 현재 페이지에서 모든 모집단위에 공통된 빈 항목만 한 번 안내한다.
+// 수능 최저 미적용·미충족·판정 보류는 연결된 자료이므로 해당 행에 그대로 둔다.
+function naviListContext(rows, convertedGrade) {
+  return {
+    hasGrade:validGrade(convertedGrade) != null,
+    hasMinimum:rows.some(item => item.minimumEvaluations?.some(Boolean)),
+  };
+}
+
 function NaviListing({ compare, round, initialOpenKey = "", rows = [], convertedGrade, cutoffBasis = "70", isFavorite, favoriteEnabled, onToggleFavorite, onOpenCases, onOpenCard, mockGrades = null }) {
   const [openKey, setOpenKey] = useState(initialOpenKey || "");
   const order = ["상향", "소신", "적정", "안정", "하향"];
-  const light=useLightCollege();
+  const modern = isNewUi();
   const [majorKey,setMajorKey]=useState("");
-  const entry=light && majorKey && rows.find(item=>naviListingKey(item.row)===majorKey);
+  const entry=modern && majorKey && rows.find(item=>naviListingKey(item.row)===majorKey);
+  const { hasGrade, hasMinimum } = naviListContext(rows, convertedGrade);
+  const returnRow = useRef(null);
+  const openMajor = (key, event) => {
+    const row = event.currentTarget.closest("tr");
+    returnRow.current = { key, top:row.getBoundingClientRect().top, button:event.currentTarget.classList.contains("ln-unit-link") ? ".ln-unit-link" : ".nv-show-detail" };
+    setMajorKey(key);
+  };
+  const closeMajor = more => {
+    setOpenKey(more ? majorKey : "");
+    setMajorKey("");
+    const anchor = returnRow.current;
+    if (!anchor) return;
+    requestAnimationFrame(() => {
+      const row = document.querySelector(`[data-navi-row-key="${CSS.escape(anchor.key)}"]`);
+      if (!row) return;
+      row.querySelector(anchor.button)?.focus({ preventScroll:true });
+      const offset = more ? Math.min(anchor.top, window.innerHeight * .35) : anchor.top;
+      window.scrollBy({ top:row.getBoundingClientRect().top - offset, behavior:"instant" });
+    });
+  };
   if (entry) {
     const {row,minimums=[],minimumEvaluations=[],recommendationProgress}=entry;
     const primary=rowPrimaryTrack(row,convertedGrade,cutoffBasis)
@@ -4080,43 +4208,49 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
     const tracks=minimums.map((item,i)=>({track:item?.[3] || item?.[2],evaluation:minimumEvaluations[i]}));
     const activeTrack=tracks.find(item=>primary?.name && trackMatchKey(item.track)===trackMatchKey(primary.name));
     if(activeTrack) tracks.unshift(...tracks.splice(tracks.indexOf(activeTrack),1));
-    return <CollegeMajor university={row[3]} region={row[1]} department={row[5]} caption="NAVI"
-      tracks={tracks.length ? tracks : [{track:primary?.name}]} grades={mockGrades} round={round} progress={recommendationProgress}
+    return <CollegeMajor university={row[3]} region={row[1]} department={row[5]} caption="NAVI" cutoffBasis={cutoffBasis} representativeKind={primary?.kind}
+      tracks={tracks.length ? tracks : [{track:primary?.name, evaluation:{ status:"unlinked", reason:"모집요강에서 수능 최저 적용 여부를 확인하세요." }}]} grades={mockGrades} round={round} progress={recommendationProgress}
       fields={[["계열",row[6]],["대표 전형",primary?.name],["대표 50% 컷",primary?.cut50?.toFixed(2)],["대표 70% 컷",primary?.cut70?.toFixed(2)]]}
-      onBack={()=>{setMajorKey("");setOpenKey("");}}
-      onMore={()=>{setOpenKey(majorKey);setMajorKey("");}}>
+      onBack={()=>closeMajor(false)}
+      onMore={()=>closeMajor(true)}>
       {onOpenCard && <button type="button" onClick={()=>onOpenCard(row)}>상세 카드</button>}
       {onOpenCases && <button type="button" onClick={()=>onOpenCases(row[3],row[5],"")}>광덕고 사례</button>}
     </CollegeMajor>;
   }
-  return <>{light && compare.actions}
-    {light && compare.grid || <div style={{ overflowX: "auto", borderRadius: 18, border: "1px solid var(--kdn-line)", background: "var(--kdn-surface)" }}>
-    <table className={light ? "ln-navi-list" : "dn-navi-list"} style={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 14.5 }}>
+  return <>{modern && compare.actions}
+    {modern && compare.grid || <div className={modern ? "nv-list-shell" : undefined}
+      data-no-grade={!hasGrade || undefined} data-no-minimum={!hasMinimum || undefined}
+      style={{ overflowX: "auto", borderRadius: 18, border: "1px solid var(--kdn-line)", background: "var(--kdn-surface)" }}>
+    {modern && (!hasGrade || !hasMinimum) && <div className="nv-list-context no-print">
+      {!hasGrade && <span><b>지원 구간·컷 차이</b> 내신 설정 후 표시</span>}
+      {!hasMinimum && <span><b>수능 최저</b> 현재 페이지 자료 미연결</span>}
+    </div>}
+    <table className={modern ? "ln-navi-list" : "dn-navi-list"} style={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 14.5 }}>
       <thead><tr style={{ textAlign: "left", color: "var(--kdn-muted)", fontSize: 13 }}>
-        {light && <th className="no-print" scope="col">비교</th>}
+        {modern && <th className="no-print" scope="col">비교</th>}
         <th style={{ padding: "12px 8px 12px 16px", width: 44 }}>관심</th>
         <th style={{ padding: "12px 10px", fontWeight: 700 }}>대학 · 2027 모집단위</th>
         <th style={{ padding: "12px 10px", fontWeight: 700 }}>지역 · 계열</th>
-        <th style={{ padding: "12px 10px", fontWeight: 700, textAlign: "center" }}>교과 · 종합</th>
-        {light && <>
+        <th style={{ padding: "12px 10px", fontWeight: 700, textAlign: "center" }}>{modern ? <span className="nv-counts"><span>교과</span><span>종합</span></span> : "교과 · 종합"}</th>
+        {modern && <>
           <th className="no-print ln-track" scope="col">대표 전형</th>
           {["50","70"].map(basis=><th key={basis} className="no-print ln-cut" scope="col" data-basis={basis===cutoffBasis || undefined}>{basis}% 컷</th>)}
         </>}
-        <th className={light ? "ln-cut-original" : undefined} style={{ padding: "12px 10px", fontWeight: 700 }}>가장 가까운 전형 컷 ({cutoffBasis}%)</th>
-        <th style={{ padding: "12px 10px", fontWeight: 700 }}>지원 구간</th>
-        <th style={{ padding: "12px 10px", fontWeight: 700 }}>수능최저</th>
-        <th style={{ padding: "12px 10px", fontWeight: 700, whiteSpace: "nowrap" }}>광덕고 지원→합격</th>
-        <th style={{ padding: "12px 16px 12px 10px", width: 104 }}>{light && "상세"}</th>
+        <th className={modern ? "ln-cut-original" : undefined} style={{ padding: "12px 10px", fontWeight: 700 }}>가장 가까운 전형 컷 ({cutoffBasis}%)</th>
+        <th style={{ padding: "12px 10px", fontWeight: 700 }} className="nv-band-col">지원 구간</th>
+        <th style={{ padding: "12px 10px", fontWeight: 700 }} className="nv-min-col">수능 최저</th>
+        <th style={{ padding: "12px 10px", fontWeight: 700, whiteSpace: "nowrap" }}><span className="nv-local-label">광덕고</span> 지원→합격</th>
+        <th style={{ padding: "12px 16px 12px 10px", width: 104 }}>{modern && "상세"}</th>
       </tr></thead>
       <tbody>{rows.map(({ row, minimums, minimumEvaluations, minimumImprovements, schoolTrend }, rowIndex) => {
         const [, region, , university, , unit2027, field, teaching = [], holistic = []] = row;
-        // 같은 대학이 이어지면 대학명은 첫 줄에만 쓰고, 대학이 바뀌는 줄 위에 굵은 선을 그어 묶음을 구분합니다.
+        // 페이지 중간에서도 대학을 알 수 있도록 대학명은 유지하고 경계선으로 묶음을 구분합니다.
         const prevUniversity = rowIndex > 0 ? rows[rowIndex - 1]?.row?.[3] : null;
         const newGroup = prevUniversity !== university;
         const primary = rowPrimaryTrack(row, convertedGrade, cutoffBasis);
         // Only display the other published cut when the chosen basis is missing.
         // The fallback never changes sorting, the support band or the grade difference.
-        const shown = primary || (light && rowPrimaryTrack(row, convertedGrade, cutoffBasis==="70" ? "50" : "70"));
+        const shown = primary || (modern && rowPrimaryTrack(row, convertedGrade, cutoffBasis==="70" ? "50" : "70"));
         const key = `${universityIdentityKey(university, region)}-${unitIdentityKey(unit2027)}-${compactText(field || "공통")}`;
         const open = openKey === key;
         const counts = {};
@@ -4127,25 +4261,39 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
         const favorite = isFavorite?.(row);
         const favoriteItem = { source: "susiNaviBeta", university, universityKey: universityIdentityKey(university, region), campus: universityCampus(university, region), department: unit2027, admissionType: "", sourceLabel: "수시NAVI Beta", region, field, note: "2027 수시NAVI Beta 모집단위" };
         return <React.Fragment key={key}>
-          <tr className="kdn-nrt-row" data-navi-row-key={key} style={{ borderTop: newGroup ? "2px solid var(--kdn-control-line)" : "1px dashed var(--kdn-line)", background: open ? "var(--kdn-accent-soft)" : "transparent" }}>
-            {light && <td className="no-print" data-cell-label="비교">{compare.check({key,university,department:unit2027,fields:{
+          <tr className="kdn-nrt-row" data-start={newGroup || undefined} data-open={open || undefined} data-navi-row-key={key} style={{ borderTop: newGroup ? "2px solid var(--kdn-control-line)" : "1px dashed var(--kdn-line)", background: open ? "var(--kdn-accent-soft)" : "transparent" }}>
+            {modern && <td className="no-print" data-cell-label="비교">{compare.check({key,university,department:unit2027,fields:{
               "모집단위":unit2027,"지역":region,"계열":field,"대표 전형":shown?.name,
               "50% 컷":shown?.cut50?.toFixed(2),"70% 컷":shown?.cut70?.toFixed(2),
               "지원 구간":primary?.band?.label,"수능 최저":minimumLabel || `충족 ${minimum.satisfied} / ${minimum.total - minimum.noMinimum}개`
             }})}</td>}
             <td style={{ padding: "10px 8px 10px 16px" }}><button type="button" aria-label={favorite ? `${university} 관심 해제` : `${university} 관심 저장`} aria-pressed={!!favorite} disabled={!favoriteEnabled} onClick={() => onToggleFavorite?.(favoriteItem)} style={{ width: 36, height: 36, border: 0, borderRadius: 10, background: "transparent", color: favorite ? "#e0a000" : "var(--kdn-muted)", cursor: favoriteEnabled ? "pointer" : "default", opacity: favoriteEnabled ? 1 : .45 }}><Star size={17} fill={favorite ? "currentColor" : "none"} /></button></td>
-            <td style={{ padding: "10px" }}>{light ?
-              <button type="button" className="ln-unit-link" aria-label={`${university} ${unit2027} 모집단위 상세`} onClick={()=>setMajorKey(key)}>
+            <td style={{ padding: "10px" }}>{modern ?
+              <button type="button" className="ln-unit-link" aria-label={`${university} ${unit2027} 모집단위 상세`} onClick={event=>openMajor(key,event)}>
                 <b>{university}</b><span>{unit2027}</span>
+                {shown && <span className="nv-compact-type" aria-hidden="true"><NaviTypeBadge kind={shown.kind}/></span>}
               </button> :
               <span style={{ display: "grid", gap: 2 }}><b style={{ fontSize: 15.5, fontWeight: 800, color: "var(--kdn-ink)" }}>{university}</b><span style={{ color: "var(--kdn-ink)", fontWeight: 700, fontSize: 15 }}>{unit2027}</span></span>}</td>
             <td style={{ padding: "10px", color: "var(--kdn-ink-soft)" }}>{[region, field].filter(Boolean).join(" · ")}</td>
-            <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", fontSize: 13.5, color: "var(--kdn-ink-soft)" }}>교과 <b style={{ color: "var(--kdn-ink)" }}>{trackCount(teaching)}</b> · 종합 <b style={{ color: "var(--kdn-ink)" }}>{trackCount(holistic)}</b></td>
-            {light && <>
-              <td className="no-print ln-track" data-side={primary?.gap == null ? undefined : primary.gap < 0 ? "short" : "clear"}>
-                {shown ? <><b>{shown.name}</b>
-                  <small>{shown.kind} · {primary?.gap==null ? `${cutoffBasis}% 판정 불가` :
-                    `${Math.abs(primary.gap).toFixed(2)} ${primary.gap===0 ? "동일" : primary.gap>0 ? "여유" : "부족"}`}</small></> : "컷 없음"}
+            <td style={{ padding: "10px", textAlign: "center", whiteSpace: "nowrap", fontSize: 13.5, color: "var(--kdn-ink-soft)" }}>
+              {modern ? <span className="nv-counts">
+                {[["교과",teaching],["종합",holistic]].map(([type,items]) => {
+                  const count = trackCount(items);
+                  return <span key={type} data-zero={!count || undefined}><span className="nv-count-type">{type} </span>{count}</span>;
+                })}
+              </span> : <>교과 {trackCount(teaching)} · 종합 {trackCount(holistic)}</>}
+            </td>
+            {modern && <>
+              <td className="no-print ln-track" aria-label={shown ? [shown.kind,shown.name,!primary ? cutoffBasis+"% 컷 없음" : gradeGapLabel(primary.gap == null ? null : -primary.gap)].filter(Boolean).join(" ") : undefined} data-side={primary?.gap == null ? undefined : Math.sign(Math.round(-primary.gap * 100))}>
+                {shown ? <div className="nv-track-line has-title">
+                  <NaviTypeBadge kind={shown.kind}/>
+                  <div><b>{shown.name}</b>
+                    {!primary ? <small>{cutoffBasis}% 컷 없음</small> : primary.gap != null && <em>{gradeGapLabel(-primary.gap)}</em>}
+                  </div>
+                </div> : <div className="nv-track-line">
+                  {!!teaching.length !== !!holistic.length && <NaviTypeBadge kind={teaching.length ? "교과" : "종합"}/>}
+                  컷 없음
+                </div>}
               </td>
               {["50","70"].map(basis=>{
                 const cut=basis==="50" ? shown?.cut50 : shown?.cut70;
@@ -4154,13 +4302,13 @@ function NaviListing({ compare, round, initialOpenKey = "", rows = [], converted
                 </td>;
               })}
             </>}
-            <td className={light ? "ln-cut-original" : undefined} style={{ padding: "10px" }}>{primary ? <span style={{ display: "grid", gap: 1, justifyItems: "center", textAlign: "center" }}><span style={{ fontSize: 12.5, color: "var(--kdn-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 170 }}>{primary.kind} {primary.name}</span><span style={{ display: "inline-grid", gridTemplateColumns: "auto auto", alignItems: "baseline", gap: 8 }}><b style={{ fontSize: 16, fontWeight: 800, color: "var(--kdn-ink)", fontVariantNumeric: "tabular-nums" }}>{primary.cut.toFixed(2)}</b>{primary.gap != null && <span style={{ fontSize: 13.5, fontWeight: 800, color: primary.gap >= 0 ? "#15803d" : "#b91c1c", whiteSpace: "nowrap" }}>{Math.abs(primary.gap).toFixed(2)} {primary.gap >= 0 ? "여유" : "부족"}</span>}</span></span> : <span style={{ color: "var(--kdn-muted)" }}>컷 없음</span>}</td>
-            <td data-cell-label="지원 구간" style={{ padding: "10px" }}><span style={{ display: "flex", flexWrap: "wrap", gap: 5, justifyContent: "center" }}>{order.filter(label => counts[label]).map(label => { const meta = SUPPORT_META[label]; return <span key={label} data-band={label} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 999, border: `1px solid ${meta.border}`, background: meta.background, color: meta.color, fontSize: 12.5, fontWeight: 800 }}>{label} {counts[label]}</span>; })}{!Object.keys(counts).length && <span style={{ color: "var(--kdn-muted)" }}>{convertedGrade == null ? "학생 내신 없음" : "-"}</span>}</span></td>
-            <td data-cell-label="수능최저" style={{ padding: "10px", color: "var(--kdn-ink-soft)", fontWeight: 600 }}>{minimumLabel || <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>{minimum.satisfied > 0 && <span data-trend="satisfied" style={{ color: "#287348", fontWeight: 800 }}>충족 {minimum.satisfied}</span>}{minimum.unsatisfied > 0 && <span data-trend="unsatisfied" style={{ color: "#b05244", fontWeight: 800 }}>미충족 {minimum.unsatisfied}</span>}{minimum.noMinimum > 0 && <span>최저 없음 {minimum.noMinimum}</span>}{needsReview > 0 && <span>확인 {needsReview}</span>}</span>}</td>
+            <td className={modern ? "ln-cut-original" : undefined} style={{ padding: "10px" }}>{primary ? <span style={{ display: "grid", gap: 1, justifyItems: "center", textAlign: "center" }}><span style={{ fontSize: 12.5, color: "var(--kdn-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 170 }}>{primary.kind} {primary.name}</span><span style={{ display: "inline-grid", gridTemplateColumns: "auto auto", alignItems: "baseline", gap: 8 }}><b style={{ fontSize: 16, fontWeight: 800, color: "var(--kdn-ink)", fontVariantNumeric: "tabular-nums" }}>{primary.cut.toFixed(2)}</b>{primary.gap != null && <span style={{ fontSize: 13.5, fontWeight: 800, color: primary.gap >= 0 ? "#15803d" : "#b91c1c", whiteSpace: "nowrap" }}>{Math.abs(primary.gap).toFixed(2)} {primary.gap >= 0 ? "여유" : "부족"}</span>}</span></span> : <span style={{ color: "var(--kdn-muted)" }}>컷 없음</span>}</td>
+            <td className="nv-band-col" data-cell-label="지원 구간" style={{ padding: "10px" }}><span className={modern ? "nv-band-stack" : undefined} style={{ display: "flex", flexWrap: "wrap", gap: 5, justifyContent: "center" }}>{order.filter(label => counts[label]).map(label => { if (modern) return <NaviBandBadge key={label} label={label} count={counts[label]}/>; const meta = SUPPORT_META[label]; return <span key={label} data-band={label} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 999, border: `1px solid ${meta.border}`, background: meta.background, color: meta.color, fontSize: 12.5, fontWeight: 800 }}>{label} {counts[label]}</span>; })}{!Object.keys(counts).length && <span style={{ color: "var(--kdn-muted)" }}>{convertedGrade == null ? "학생 내신 없음" : "-"}</span>}</span></td>
+            <td className="nv-min-col" data-cell-label="수능최저" style={{ padding: "10px", color: "var(--kdn-ink-soft)", fontWeight: 600 }}>{modern && !minimum.total ? <span className="nv-unlinked" title={minimumLabel}>미연결</span> : minimumLabel || <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>{minimum.satisfied > 0 && <span data-trend="satisfied" style={{ color: "#287348", fontWeight: 800 }}>충족 {minimum.satisfied}</span>}{minimum.unsatisfied > 0 && <span data-trend="unsatisfied" style={{ color: "#b05244", fontWeight: 800 }}>미충족 {minimum.unsatisfied}</span>}{minimum.noMinimum > 0 && <span>최저 없음 {minimum.noMinimum}</span>}{needsReview > 0 && <span>확인 {needsReview}</span>}</span>}</td>
             <td data-cell-label="광덕고 지원→합격" style={{ padding: "10px", textAlign: "center" }}><SchoolTrendCell trend={schoolTrend} /></td>
-            <td style={{ padding: "10px 16px 10px 10px", textAlign: "right" }}><button type="button" aria-expanded={open} onClick={() => light && !open ? setMajorKey(key) : setOpenKey(open ? "" : key)} style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 36, padding: "0 10px", whiteSpace: "nowrap", borderRadius: 10, border: "1px solid var(--kdn-line)", background: "transparent", color: "var(--kdn-ink)", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>{open ? "접기" : "상세"}{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button></td>
+            <td style={{ padding: "10px 16px 10px 10px", textAlign: "right" }}><button type="button" className="nv-show-detail" aria-expanded={open} onClick={event => modern && !open ? openMajor(key,event) : setOpenKey(open ? "" : key)} style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 36, padding: "0 10px", whiteSpace: "nowrap", borderRadius: 10, border: "1px solid var(--kdn-line)", background: "transparent", color: "var(--kdn-ink)", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>{open ? "접기" : "상세"}{open ? <ChevronUp size={14} /> : modern ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button></td>
           </tr>
-          {open && <tr style={{ background: "var(--kdn-accent-soft)" }}><td colSpan={light ? 12 : 9} style={{ padding: "0 16px 16px" }}><NaviRowDetail row={row} minimums={minimums} minimumEvaluations={minimumEvaluations} minimumImprovements={minimumImprovements} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} mockGrades={mockGrades} schoolTrend={schoolTrend} onOpenCases={onOpenCases} onOpenCard={onOpenCard ? () => onOpenCard(row) : null} /></td></tr>}
+          {open && <tr style={{ background: "var(--kdn-accent-soft)" }}><td colSpan={modern ? 10 + Number(hasGrade) + Number(hasMinimum) : 9} style={{ padding: "0 16px 16px" }}><NaviRowDetail row={row} minimums={minimums} minimumEvaluations={minimumEvaluations} minimumImprovements={minimumImprovements} convertedGrade={convertedGrade} cutoffBasis={cutoffBasis} mockGrades={mockGrades} schoolTrend={schoolTrend} onOpenCases={onOpenCases} onOpenCard={onOpenCard ? () => onOpenCard(row) : null} /></td></tr>}
         </React.Fragment>;
       })}</tbody>
     </table>
@@ -4202,10 +4350,10 @@ export function NaviResultGrid({ rows = [], convertedGrade, cutoffBasis = "70", 
     const zone = track && track.cut50 != null && track.cut70 != null ? [Math.min(track.cut50, track.cut70), Math.max(track.cut50, track.cut70)] : null;
     return <React.Fragment key={key}><article data-navi-row-key={key.replace(/-\d+$/, "")} className={`kdn-rcard${openKey === key ? " is-open" : ""}`} style={{ "--band": band?.color || "#8a93a3", "--band-bg": band?.background || "var(--kdn-surface-2)" }}>
       <div className="kdn-rcard-head">
-        <div><small>{university}{track ? ` · ${track.kind} ${track.name}` : ""}</small><b>{unit2027}</b></div>
-        {band ? <span className="kdn-rcard-tag">{band.label}</span> : <span className="kdn-rcard-tag is-none">판정 전</span>}
+        <div><small>{university}{track && <> · <NaviTypeBadge kind={track.kind}/> {track.name}</>}</small><b>{unit2027}</b></div>
+        {band ? <NaviBandBadge label={band.label}/> : <span className="kdn-rcard-tag is-none">판정 전</span>}
       </div>
-      <div className="kdn-rcard-gap">{track?.gap != null ? <><b>{track.gap >= 0 ? "+" : "−"}{Math.abs(track.gap).toFixed(2)}</b><span>{cutoffBasis}% 컷 {track.cut.toFixed(2)}{track.gap >= 0 ? "보다 여유" : "보다 부족"}</span></> : <span>{track ? `${cutoffBasis}% 컷 ${track.cut.toFixed(2)}` : "입시결과 없음"}</span>}</div>
+      <div className="kdn-rcard-gap">{track?.gap != null ? Math.round(-track.gap * 100) === 0 ? <><b>컷과 동일</b><span>{cutoffBasis}% 컷 {track.cut.toFixed(2)}</span></> : <><b>{track.gap >= 0 ? "+" : "−"}{Math.abs(track.gap).toFixed(2)}</b><span>{cutoffBasis}% 컷 {track.cut.toFixed(2)}{track.gap >= 0 ? "보다 여유" : "보다 부족"}</span></> : <span>{track ? `${cutoffBasis}% 컷 ${track.cut.toFixed(2)}` : "입시결과 없음"}</span>}</div>
       <div className="kdn-rcard-scale" aria-hidden="true"><i className="t" />{zone && <i className="z" style={{ left: scalePos(zone[0]), width: `calc(${scalePos(zone[1])} - ${scalePos(zone[0])})` }} />}{grade != null && <i className="me" style={{ left: scalePos(grade) }} />}</div>
       <div className="kdn-rcard-axis" aria-hidden="true">{RESULT_TICKS.map(value => <span key={value}>{value}</span>)}</div>
       <div className="kdn-rcard-foot">
@@ -4346,12 +4494,12 @@ function NaviCardDetail({ row, minimums = [], minimumEvaluations = [], minimumIm
     {!entries.length ? <div className="kdn-ncd-empty">이 모집단위에 연결된 전형 자료가 없습니다.</div> : <div className="kdn-ncd-split">
       <ul className="kdn-ncd-list" aria-label="전형 목록">{entries.map(entry => <li key={entry.key}>
         <button type="button" data-kdn-bare className={entry.key === active?.key ? "is-on" : ""} onClick={() => setPickedKey(entry.key)}>
-          <span className="top"><i className={`k ${entry.kind === "종합" ? "hol" : entry.kind === "교과" ? "tea" : "etc"}`}>{entry.kind}</i><b>{entry.name}</b></span>
-          <span className="bot">{entry.regular ? <small>70% 백분위 {entry.regular[2] ?? "-"}</small> : entry.minimumOnly ? <small>컷 자료 없음</small> : <small>{cutoffBasis}%컷 {validGrade(entry.cut) == null ? "-" : Number(entry.cut).toFixed(2)}{entry.count > 1 ? ` · ${entry.count}곳 가운데값` : ""}</small>}{entry.band && <BandPill band={entry.band} size="sm" />}{minBadge(entry.minimum?.evaluation)}</span>
+          <span className="top"><NaviTypeBadge kind={entry.kind}/><b>{entry.name}</b></span>
+          <span className="bot">{entry.regular ? <small>70% 백분위 {entry.regular[2] ?? "-"}</small> : entry.minimumOnly ? <small>컷 자료 없음</small> : <small>{cutoffBasis}%컷 {validGrade(entry.cut) == null ? "-" : Number(entry.cut).toFixed(2)}{entry.count > 1 ? ` · ${entry.count}곳 가운데값` : ""}</small>}{entry.band && <NaviBandBadge label={entry.band.label}/>}{minBadge(entry.minimum?.evaluation)}</span>
         </button>
       </li>)}</ul>
       {active && <div className="kdn-ncd-pane">
-        <header><i className={`k ${active.kind === "종합" ? "hol" : active.kind === "교과" ? "tea" : "etc"}`}>{active.kind}</i><b>{active.name}</b>{active.band && <BandPill band={active.band} />}</header>
+        <header><NaviTypeBadge kind={active.kind}/><b>{active.name}</b>{active.band && <NaviBandBadge label={active.band.label}/>}</header>
         {active.regular ? <div className="kdn-ncd-grid">
           <span className="box"><small>70% 백분위</small><b>{active.regular[2] ?? "-"}</b></span>
           <span className="box wide"><small>영어·한국사</small><b className="sm">{active.regular[3] || "확인 필요"}</b></span>
@@ -4401,7 +4549,7 @@ function NaviCutTable({ tracks, student, basis, onMore }) {
         const gap = band ? -band.diff : null;
         return <tr key={i}>
           <th scope="row">
-            <span className="ln-track-name"><span data-kind={item.kind}>{item.kind}</span>{item.name || item.kind}</span>
+            <span className="ln-track-name"><NaviTypeBadge kind={item.kind}/>{item.name || item.kind}</span>
             {item.count > 1 && <small>모집단위 {item.count}곳 · 가운데값{item.range && ` (${basis}% 컷 ${fmt(item.range[0])}~${fmt(item.range[1])})`}</small>}
             {item.inverted && <small className="ln-inverted">50%·70% 컷 역전 · 원자료 확인</small>}
           </th>
@@ -4410,7 +4558,7 @@ function NaviCutTable({ tracks, student, basis, onMore }) {
           <td>{gap == null ? "–" : <span className="ln-track-gap" data-side={gap < 0 ? "short" : "clear"}>
             <MarginBar margin={gap}/><b>{Math.abs(gap).toFixed(2)} {gap === 0 ? "동일" : gap < 0 ? "부족" : "여유"}</b>
           </span>}</td>
-          <td>{band ? <BandPill band={band}/> : <span className="ln-no-band">{grade == null ? "내신 없음" : "컷 없음"}</span>}</td>
+          <td>{band ? <NaviBandBadge label={band.label}/> : <span className="ln-no-band">{grade == null ? "내신 없음" : "컷 없음"}</span>}</td>
         </tr>;
       })}</tbody>
     </table>
@@ -4455,7 +4603,7 @@ function ResultCard({ focused = false, mockGrades = null, row, minimums, minimum
       <div className={isNewUi() && !open ? "kdn-rc-top" : undefined} style={isNewUi() && !open ? undefined : { display: "contents" }}>
       <div className="kdn-rc-summary" style={ui.resultSummary}>
         <div style={ui.resultSummaryIdentity} className="ln-navi-identity">
-          {light ? <>
+          {isNewUi() ? <>
             <div className="nv-unit"><h3>{university}</h3><b>{unit2027}</b></div>
             <span>{[regionGroup,region,detailRegion,field].filter(Boolean).join(" · ")}</span>
             <span>교과 {trackCount(teaching || [])} · 종합 {trackCount(holistic || [])} · 수능최저 {minimums?.length || 0}건</span>
@@ -4476,7 +4624,7 @@ function ResultCard({ focused = false, mockGrades = null, row, minimums, minimum
         <div className="ln-navi-actions" style={ui.resultActions}>
           <button type="button" aria-label={`${university} ${unit2027} 즐겨찾기`} aria-pressed={!!favorite} title={favoriteEnabled ? (favorite ? "즐겨찾기 해제" : "즐겨찾기 추가") : "학생을 먼저 선택하세요"} disabled={!favoriteEnabled} onClick={() => onToggleFavorite?.(favoriteItem)} style={{ ...ui.favoriteBtn, ...(favorite ? ui.favoriteBtnActive : {}), ...(!favoriteEnabled ? ui.favoriteBtnDisabled : {}) }}><Star size={16} fill={favorite ? "currentColor" : "none"}/></button>
           <button type="button" onClick={() => compareActive ? onOpenWorkspace?.() : onAddCompare?.(compareItem)} style={{ ...ui.compareAddButton, ...(compareActive ? ui.compareAddButtonActive : {}) }}>{compareActive ? "대학 비교 보기" : "대학 비교에 담기"}</button>
-          <button type="button" onClick={onConnectUniversity} style={ui.resultConnectButton}><Network size={15}/>{light ? "비슷한 대학 찾기" : "이 대학과 비슷한 대학 찾기"}</button>
+          <button type="button" onClick={onConnectUniversity} style={ui.resultConnectButton}><Network size={15}/>{isNewUi() ? "비슷한 대학 찾기" : "이 대학과 비슷한 대학 찾기"}</button>
           <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} style={ui.resultToggle}>{open ? <ChevronUp size={16}/> : <ChevronDown size={16}/>} {open ? "상세 접기" : "상세 펼치기"}</button>
         </div>
       </div>
@@ -4713,7 +4861,12 @@ function PlanOverview({ presets, student, convertedGrade, cutoffBasis, planItems
     <div className="kdn-spw-slots">{slots.map((item, index) => {
       if (!item) return <div key={`empty-${index}`} className="kdn-spw-slot is-empty"><b>＋ {index + 1}번 비어 있음</b><small>대학 상세·광덕고 대입결과에서 담기</small></div>;
       const band = item.support?.label;
-      return <div key={supportPlanItemKey(item.stored)} className={`kdn-spw-slot is-${SUPPORT_META[band]?.key || "none"}`} title={`${item.stored.university} ${item.stored.department} · ${item.stored.admissionType || ""} ${item.stored.track || ""}`}><span className="no">{index + 1}</span><b>{item.stored.university}</b><small>{item.stored.department}{item.stored.admissionType ? ` · ${item.stored.admissionType}` : ""}</small><span className="band">{band || "판정 없음"}</span></div>;
+      return <div key={supportPlanItemKey(item.stored)} className={`kdn-spw-slot is-${SUPPORT_META[band]?.key || "none"}`} title={`${item.stored.university} ${item.stored.department} · ${item.stored.admissionType || ""} ${item.stored.track || ""}`}><span className="no">{index + 1}</span><b>{item.stored.university}</b><small>{item.stored.department}</small>
+        <div className="nv-slot-status">
+          {item.stored.admissionType && <NaviTypeBadge kind={item.stored.admissionType}/>}
+          <NaviBandBadge label={band}/>
+        </div>
+      </div>;
     })}</div>
     <div className="kdn-spw-stats">
       <div className="kdn-spw-stat is-balance"><small>지원 균형 (상향 → 하향)</small><div className="kdn-spw-meter">{judged ? PLAN_BAND_ORDER.filter(label => supportCounts[label]).map(label => <i key={label} className={`is-${SUPPORT_META[label].key}`} style={{ width: `${(supportCounts[label] / judged) * 100}%` }} />) : null}</div><div className="kdn-spw-legend">{PLAN_BAND_ORDER.map(label => <span key={label} className={`is-${SUPPORT_META[label].key}${supportCounts[label] ? "" : " is-zero"}`}>{label} {supportCounts[label] || 0}</span>)}</div></div>
@@ -4797,7 +4950,7 @@ function SupportDecisionWorkspace({
       </CollegeFold>;
   const focusButton = <button type="button" className="kd-plan-action is-focus" aria-pressed={planFocused} onClick={()=>{setPlanFocused(value=>!value);requestAnimationFrame(()=>goToSection(planSectionRef));}}><LayoutGrid size={15}/>{planFocused ? '전체 화면 복귀' : '모아보기'}</button>;
   const printButton = <SupportPlanPrint items={printItems} student={selectedStudent} studentGrade={convertedGrade} cutoffBasis={cutoffBasis} disabled={!printItems.some(Boolean)}/>;
-  const summaryPrintButton = <button type="button" className="kd-plan-action is-summary-print" title="전체 지원 구성 요약표 인쇄" disabled={!planItems.length} onClick={()=>triggerSectionPrint('kd-print-target-plan')}><Printer size={14}/>전체 요약표 인쇄</button>;
+  const summaryPrintButton = <button type="button" className="kd-plan-action is-summary-print" title="전체 지원 구성 요약표 인쇄" disabled={!planItems.length} onClick={()=>triggerSectionPrint('kd-print-target-plan')}><Printer size={14}/>요약표 인쇄·PDF</button>;
   return <div className={`susi-beta-tab-panel susi-beta-workspace${planFocused ? ' is-plan-focused' : ''}`} style={ui.tabPanel}>
     <div className="susi-beta-workspace-hero kdn-hide-new" style={ui.workspaceHero}>
       <div><span style={ui.workspaceEyebrow}>상담 전략 · Patch95</span><h3>전형 비교와 수시 지원 구성</h3><p>관심 대학의 전형별 근거를 비교하고, 상담할 지원 후보를 최대 6개로 정리하세요.</p></div>

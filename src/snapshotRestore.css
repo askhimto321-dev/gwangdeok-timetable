@@ -83,6 +83,7 @@ html[data-kd-ui="dark"] .kd-bk .snap-restore {
 .snap-restore .sr-time select {font-weight:700;padding-inline:8px}
 .snap-restore .sr-time button {width:40px;padding:0;flex:none}
 .snap-restore .sr-chosen strong {white-space:nowrap}
+.snap-restore .sr-picked-time {display:none}
 .snap-restore .sr-chosen .sr-clear {color:var(--sr-muted);padding-inline:4px;background:transparent;border-color:transparent}
 .snap-restore .sr-hidden button {min-height:32px;padding:4px 8px}
 .snap-restore .sr-filters {margin:0 0 12px}
@@ -150,4 +151,14 @@ html:root .kd-bk .snap-restore .sr-grid tbody tr[data-selected=true]>td {backgro
 @media (prefers-reduced-motion:no-preference) {
   .snap-restore button {transition:background-color .15s,color .15s,border-color .15s,transform .1s}
   .snap-restore button:enabled:active {transform:scale(.98)}
+}
+
+.snap-restore {
+  & .sr-mode {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-block:8px}
+  & .sr-mode button,& .sr-review button {background:var(--kdrs-white,Canvas);color:var(--kdrs-fg,CanvasText);font:inherit;font-weight:670;border:1px solid var(--kdrs-rule,currentColor);border-radius:8px;padding:5px 12px;min-height:38px}
+  & .sr-mode button[aria-pressed=true] {background:var(--kdrs-brand,Highlight);color:var(--kdrs-on,HighlightText)}
+  & .sr-review {padding:14px;border:1px solid var(--kdrs-rule,currentColor);border-radius:10px;background:var(--kdrs-soft,Canvas);color:var(--kdrs-ink,CanvasText);overflow-wrap:anywhere}
+  & .sr-review ul {max-height:180px;overflow:auto;padding-left:20px}
+  & .sr-review[role=alert] {border-inline-start:4px solid #cc870e}
+  @media(max-width:720px){ & .sr-mode button,& .sr-review button {min-height:44px} }
 }

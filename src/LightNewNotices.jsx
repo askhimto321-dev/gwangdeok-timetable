@@ -1,7 +1,8 @@
-import { NoticeItem } from "./NoticeCenter.jsx";
+import { NoticeFoot, NoticeItem } from "./NoticeCenter.jsx";
 import { schoolNoticeKind } from "./noticeOrder.js";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { BellRing, Check, CheckCheck, ChevronDown, Megaphone, NotebookPen, X } from "lucide-react";
+import { BellRing, BookOpen, Check, CheckCheck, ChevronDown, ClipboardList, FileSpreadsheet, GraduationCap, HandHeart, Megaphone, NotebookPen, PanelsTopLeft, ShieldCheck, X } from "lucide-react";
+import { patchItemParts } from "./patchNotes.js";
 
 function NoticeSheet({ label, title, subtitle, kind, children, footer, close }) {
   const ref = useRef(null);
@@ -40,24 +41,36 @@ export function SchoolNotice({ item, order, never }) {
   </NoticeItem>;
 }
 
+const familyIcons = { grades: FileSpreadsheet, minimum: ShieldCheck, volunteer: HandHeart, records: BookOpen, work: ClipboardList, career: GraduationCap, common: PanelsTopLeft };
+const shortDay = value => String(value || "").replace(/^\d{4}-(\d{2})-(\d{2})$/, (_, m, d) => Number(m) + "." + Number(d));
+
 export function Updates({ groups, days, count, close }) {
   const [area, setArea] = useState("");
-  const visible = groups.filter(group => !area || area === group.area);
+  const visible = groups.filter(group => !area || area === group.key);
+  const pick = (e, key) => { setArea(key); e.currentTarget.closest(".ki-body")?.scrollTo(0, 0); };
   return <NoticeItem kind="updates" title="새로 바뀐 점" detail={`${days.join(" · ")} · ${count}건`} listDetail={`${count}건`}>
-    {groups.length > 1 && <label className="ln-filter"><span>업무별 보기</span>
-      <select value={area} onChange={e => {setArea(e.target.value); e.currentTarget.closest(".ki-body")?.scrollTo(0,0);}}>
-        <option value="">전체 업무</option>
-        {groups.map(g => <option key={g.area} value={g.area}>{g.area} ({g.notes.length})</option>)}
-      </select></label>}
-    {visible.map(group => <section key={group.area} className="ln-release">
-      <h3>{group.area}<small>{group.notes.length}건</small></h3>
-      <div className="ki-notes">
-      {group.notes.map(note => <details key={note.id}><summary><span>{note.short}</span><ChevronDown size={17} aria-hidden="true"/></summary>
-        <ul>{note.items.map((item,i) => <li key={i}>{item.text}</li>)}</ul>
-      </details>)}
-      </div>
-    </section>)}
-    <div className="ki-actions"><button type="button" data-kdn-bare onClick={close}><Check size={16}/>업데이트 확인했어요</button></div>
+    {groups.length > 1 && <div className="ln-filter" role="group" aria-label="업무별 보기">
+      <button type="button" data-kdn-bare aria-pressed={!area} onClick={e => pick(e, "")}>전체 <em>{count}</em></button>
+      {groups.map(g => {
+        const Mark = familyIcons[g.key];
+        return <button key={g.key} type="button" data-kdn-bare data-family={g.key} aria-pressed={area === g.key} onClick={e => pick(e, g.key)}>
+          <Mark size={16} aria-hidden="true"/>{g.area} <em>{g.notes.length}</em></button>;
+      })}
+    </div>}
+    {visible.map(group => {
+      const Mark = familyIcons[group.key];
+      return <section key={group.key} className="ln-release" data-family={group.key}>
+        <h3><i aria-hidden="true"><Mark size={17}/></i>{group.area}<small>{group.notes.length}건</small></h3>
+        {group.notes.map(note => <details key={note.id}>
+          <summary><span>{note.short}</span><time dateTime={note.date}>{shortDay(note.date)}</time><ChevronDown size={18} aria-hidden="true"/></summary>
+          <ul>{note.items.map((item, i) => {
+            const part = patchItemParts(item.text);
+            return <li key={i}>{part.label && <b>{part.label}</b>}<span>{part.text}</span></li>;
+          })}</ul>
+        </details>)}
+      </section>;
+    })}
+    <NoticeFoot><button type="button" data-kdn-bare onClick={close}><Check size={16}/>업데이트 확인했어요</button></NoticeFoot>
   </NoticeItem>;
 }
 

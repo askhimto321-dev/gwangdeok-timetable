@@ -1,0 +1,130 @@
+/* 추가학습 계획서 › 출석부 날짜 */
+html .kpa .kap-main .kap-reco.kap-dates {
+  & .kap-dates-period { display:inline-flex; align-items:center; gap:5px; margin-inline-start:0; & i { font-style:normal } & input { width:138px } }
+  & button.kap-dates-b {
+    display:inline-flex; align-items:center; gap:5px; min-height:34px; margin:0; padding:4px 10px; font-size:14px; white-space:nowrap;
+    color:var(--kr-text)!important; background:var(--mf-page)!important; border:1px solid var(--kr-edge)!important; border-radius:7px;
+    &:not(:disabled):hover { background:var(--mf-soft)!important }
+    &:not(:disabled):active { transform:translateY(1px) }
+    &:disabled { opacity:.5; cursor:default }
+  }
+  & .kap-dates-save { display:inline-flex; gap:6px; margin-inline-start:auto }
+  & h3 {
+    display:flex; align-items:baseline; gap:10px; margin:8px 0 0; font-size:16px; line-height:1.4; color:var(--kr-text);
+    & em, & span { font-size:14px; font-style:normal; font-weight:600; color:var(--mf-muted) }
+    & em { color:var(--mf-warn) }
+  }
+  & .kap-dates-note { margin:0; font-size:14px; line-height:1.5; color:var(--mf-muted); word-break:keep-all }
+  & .kap-dates-none { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; padding:32px 12px; border:1px solid var(--kr-line); border-radius:8px; font-size:15px }
+  & .kap-dates-days { max-height:min(46dvh,420px) }
+  & .kap-dates-days table {
+    min-width:0;
+    & col.c-who { width:128px }
+    & th:first-child { position:sticky; left:0; z-index:1; font-weight:700 }
+    & thead th:first-child { z-index:3 }
+    & :is(th,td):not(:first-child) { min-width:42px; padding:0!important; height:36px }
+    & :is(th,td) button { display:grid; place-content:center; width:100%; min-height:36px; border-radius:0; color:inherit!important; font-weight:600;
+      &:hover { text-decoration:none; background:var(--kr-tint)!important }
+      &:focus-visible { outline:2px solid var(--mf-active); outline-offset:-2px }
+    }
+    & thead button { gap:1px; padding:4px 0!important; line-height:1.2; & b { font-size:14px } & span { font-size:13px; font-weight:500 } }
+    & thead th[data-off] { color:var(--mf-muted); & b { text-decoration:line-through } }
+    & td { border-color:color-mix(in srgb,var(--kr-edge) 45%,var(--mf-page))!important }
+    & td[data-state=used] { background:var(--mf-soft)!important; color:var(--mf-active); & button { font-weight:700 } }
+    & td[data-state=gone] { background:var(--kr-pink)!important; color:var(--kr-red) }
+    & td[data-state=off] { background:var(--kr-tint)!important; color:var(--mf-muted) }
+    & td[data-clash] { outline:2px dashed var(--mf-warn); outline-offset:-3px }
+  }
+  & .kap-reco-scroll.kap-dates-list { max-height:none!important }
+  & .kap-dates-list table {
+    min-width:0;
+    & col.c-who { width:120px }
+    & col.c-sum { width:52px }
+    & :is(th,td) { height:34px; padding:2px!important; border-color:color-mix(in srgb,var(--kr-edge) 45%,var(--mf-page))!important }
+    & tbody tr:last-child > * { border-bottom:1px solid var(--kr-edge)!important }
+    & tbody:last-child tr:last-child > * { border-bottom:0!important }
+    & th { font-size:14px!important; font-weight:700; & small { display:block; color:var(--mf-muted); font-size:13px; font-weight:500 } }
+    & th[scope=row] { position:sticky; left:0; z-index:1 }
+    & tr.hd + tr > * { background:var(--kr-tint)!important }
+    & tr.hd th { background:var(--mf-soft)!important; color:var(--mf-active); font-weight:600; & span { position:sticky; left:12px; display:inline-block } & b { margin-inline-end:6px; font-size:15px } }
+    & td.gap { background:var(--kr-tint)!important }
+    & td.sum { font-weight:700 }
+    & td:has(> :is(button,select)) { padding:0!important }
+    & td button { width:100%; min-height:34px; border-radius:0; color:inherit!important; font-weight:600; &:not(:disabled):hover { text-decoration:none; background:var(--kr-tint)!important } }
+    & td :is(button,select):focus-visible { outline:2px solid var(--mf-active); outline-offset:-2px }
+    & td[data-hour="0"] { background:var(--kr-pink)!important; color:var(--kr-red) }
+    & td[data-clash] { background:var(--mf-alert)!important; outline:2px dashed var(--mf-warn); outline-offset:-3px; & select { color:var(--mf-warn) } }
+    & select { appearance:none; width:100%; min-width:0; min-height:34px; padding:2px 0; border:0; background:transparent; color:var(--kr-text); font:inherit; font-size:15px; font-weight:700; text-align:center; text-align-last:center; cursor:pointer }
+    & option { background:var(--mf-page); color:var(--kr-text) }
+  }
+}
+@media screen and (max-width:760px) {
+  html .kpa .kap-main .kap-reco.kap-dates {
+    & .kap-reco-bar :is(input,select,button,button.kap-dates-b) { min-height:44px }
+    & .kap-dates-period { flex:1 1 100%; & input { flex:1; width:auto } }
+    & .kap-reco-bar > button.kap-dates-b { flex:1; justify-content:center }
+    & .kap-dates-save { flex:1 1 100%; & button { flex:1; justify-content:center } }
+    & .kap-dates-days table { width:max-content; min-width:100%; & col.c-who { width:108px } & col:not(.c-who) { width:46px } & :is(th,td):not(:first-child) { height:44px } & :is(th,td) button { min-height:44px } }
+    & .kap-dates-list table { width:max-content; min-width:100%; & col.c-who { width:108px } & col:not([class]) { width:48px } & tr.hd th { padding-inline-start:12px!important; text-align:left!important } & td :is(button,select) { min-height:44px } }
+  }
+}
+@media print { .kap-dates { display:none!important } }
+
+.kap-period-error, html .kpa .kap-main .kap-reco.kap-dates .kap-dates-note.is-error {
+  display:block; color:var(--mf-warn, #99420d); font-size:14px; font-weight:650;
+  line-height:1.5; overflow-wrap:anywhere;
+}
+@media screen and (max-width:760px) {
+  html .kpa .kap-main .kap-reco.kap-dates {
+    & .kap-dates-period { min-width:0; flex-wrap:wrap; & input { min-width:0; flex:1 1 110px; padding-inline:2px } }
+    & .kap-reco-bar > button.kap-dates-b { flex:1 1 max-content }
+    & h3 { flex-wrap:wrap; row-gap:3px }
+  }
+}
+
+/* 차시별 보기는 전체 양식의 실제 입력칸을 그대로 사용한다. */
+html .kpa .kap-main .kap-sessions[data-single] tr[hidden] {display:none!important}
+html .kpa .kap-main .kad-display,html .kpa .kap-main .kad-date-ref {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0;
+  line-height:1.45;color:var(--lr-ink,var(--kr-text));font-size:14px;
+  & [role=group] {display:inline-flex;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--lr-rule,var(--mf-edge));border-radius:9px}
+  & button,& select {font:inherit;font-weight:640;color:var(--lr-teal,var(--mf-active))!important;padding:5px 11px!important;min-height:35px;border:none;background:transparent!important;border-radius:6px;cursor:pointer}
+  & select {background:var(--lr-soft,var(--mf-page))!important;color:inherit!important}
+  & button[aria-pressed=true] {background:var(--lr-active,var(--mf-active))!important;color:var(--lr-on,white)!important}
+  & button:disabled {opacity:.5;cursor:default}
+  & button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+  & button:hover:enabled {text-decoration:underline;text-underline-offset:3px}
+}
+html .kpa .kap-main .kad-date-ref {padding:8px 12px;border-left:3px solid var(--mf-active);background:var(--lr-soft,var(--mf-soft))}
+html .kpa .kap-main .kap-dates dialog.kad-proposal[open] {
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px;margin:auto;box-sizing:border-box;
+  width:min(654px,96vw);max-width:96vw;max-height:86dvh;padding:20px;
+  border:1px solid var(--kr-edge);border-radius:14px;background:var(--mf-page);color:var(--kr-text);
+  box-shadow:0 15px 55px #10283833;
+  &::backdrop {background:#071c2b75}
+  & :is(h3,p){margin:0}
+  & p {font-size:14px;line-height:1.55}
+  & div {overflow:auto}
+  & table {width:100%;min-width:0;border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+  & th,& td {padding:8px 6px;height:auto;min-width:0;white-space:normal;text-align:center;border:none;border-bottom:1px solid var(--kr-edge);color:inherit}
+  & th small {display:block;font-size:.9em;font-weight:530;color:var(--mf-muted)}
+  & thead th {position:sticky;top:0;z-index:1;background:var(--mf-soft)}
+  & td[data-check=true] {color:var(--mf-warn);font-weight:700;background:var(--mf-alert)}
+  & footer {display:flex;gap:8px;justify-content:flex-end}
+  & footer button {min-height:42px}
+}
+@media(max-width:760px) {
+  html .kpa .kap-main .kad-display {
+    & button,& select {min-height:42px;padding-inline:8px!important}
+    & [role=group] {flex:1 0 auto;justify-content:center}
+    & [role=group] button {flex:1}
+    & [role=group] select {width:auto}
+  }
+  html .kpa .kap-main .kap-dates dialog.kad-proposal[open] {
+    padding:12px;
+    & table {font-size:13px;table-layout:auto!important}
+    & th:nth-child(3) {width:7em}
+    & th,& td {padding:8px 3px;overflow-wrap:anywhere}
+    & td:nth-child(3) {overflow-wrap:normal;word-break:normal}
+  }
+}

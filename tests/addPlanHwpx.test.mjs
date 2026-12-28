@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { defaultSplit, buildRows, hiddenPlanSlots, reconfigurePlan, splitFor, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
+import { defaultSplit, buildRows, hiddenPlanSlots, changeSplit, planHoursError, reconfigurePlan, splitFor, checkPlan, hoursOf, buildAddPlanHwpx, buildAddPlanHwpxMany, freshPlan, unzip, emoWhenText } from "../src/addPlanHwpx.js";
 
 const template = fs.readFileSync(new URL("../public/forms/addplan-template.hwpx", import.meta.url));
 const texts = xml => [...xml.matchAll(/<hp:t>(.*?)<\/hp:t>/gs)].map(m => m[1]);
@@ -114,7 +114,7 @@ test("정서적 지원 8시수: 두 프로그램 이름 · 점검 · 한글 안�
   const rows = buildRows({ emo: 8, task: 4, online: 0 });
   assert.equal(rows.filter(r => r.method === "emo").length, 8);
   assert.equal(rows[0].topic, "기업가정신프로그램"); assert.equal(rows[4].topic, "");
-  const plan = { subject: "경제", teachers: "가", credit: 4, split: { emo: 8, task: 4, online: 0 }, rows };
+  const plan = { subject: "경제", teachers: "가", credit: 4, emoWhen: "12월 31일", split: { emo: 8, task: 4, online: 0 }, rows };
   assert.ok(checkPlan(plan).some(t => t.includes("두 번째 프로그램")));
   const named = rows.map((r, i) => (r.method === "emo" && i >= 4 ? { ...r, topic: "또래상담" } : r.method === "task" ? { ...r, topic: "x" } : r));
   assert.ok(!checkPlan({ ...plan, rows: named }).some(t => t.includes("정서")));
@@ -133,7 +133,7 @@ test("정서 운영시기: 8시수면 두 시기를 함께 적어요", () => {
 test("방법을 바꾸면 숨길 차시를 알리고 저장·재진입 후에도 내용과 링크를 같은 순서로 되살린다", async () => {
   const before = freshPlan("수학", 4, "담당");
   before.rows = before.rows.map((r, i) => ({
-    ...r, date: `2026-12-${i+10}`, teacher: `담당${i+1}`,
+    ...r, teacher: `담당${i+1}`,
     ...(r.method === "online" && { topic: `강의${i+1}`, link: `https://example.org/lesson/${i+1}` }),
   }));
   const tasks = splitFor(4, "task");
@@ -141,7 +141,6 @@ test("방법을 바꾸면 숨길 차시를 알리고 저장·재진입 후에도
   const saved = JSON.parse(JSON.stringify({ ...before, ...reconfigurePlan(before, tasks) }));
   assert.equal(saved.rows[11].link, "");
   assert.equal(saved.rows[11].teacher, "담당12");
-  assert.equal(saved.rows[11].date, "2026-12-21");
   const files = await unzip(await buildAddPlanHwpx(template, saved));
   const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
   assert.doesNotMatch(xml, /example\.org|강의12/);
@@ -153,10 +152,9 @@ test("방법을 바꾸면 숨길 차시를 알리고 저장·재진입 후에도
   assert.equal(back.rows[11].link, "");
 });
 
-test("학점·시수를 줄였다가 늘려도 마지막 날짜·담당은 차시에, 과제는 방법 안의 순서에 남는다", () => {
+test("학점·시수를 줄였다가 늘려도 마지막 담당은 차시에, 과제는 방법 안의 순서에 남는다", () => {
   const p = freshPlan("수학", 4, "담당");
   p.rows[4].topic = "첫 과제";
-  p.rows[11].date = "2026-12-25";
   p.rows[11].teacher = "담당";
   const small = reconfigurePlan(p, splitFor(1, "task"));
   assert.equal(small.rows[1].topic, "첫 과제");
@@ -185,18 +183,41 @@ test("지운 운영시기는 빈칸으로 내보내며 양식 예시를 되살�
   assert.match(section(1), /여름 &amp; 겨울/);
 });
 
-test("새 계획서의 정서적 지원 운영시기는 차시별 날짜에서 가져오고 직접 입력한 문구를 우선한다", async () => {
+test("양식에 없는 차시별 날짜는 예전에 저장된 값이 있어도 파일에 쓰지 않는다", async () => {
   const plan = freshPlan("기하", 4);
+  plan.rows.forEach(r => { r.date = "2026-12-24"; });
+  plan.rows[4].teacher = "담당";
   assert.equal(emoWhenText(plan), "");
-  plan.rows[0].date = plan.rows[1].date = "2026-12-24";
-  plan.rows[2].date = plan.rows[3].date = "2027-01-04";
-  plan.rows[4].date = "2027-01-05";
-  assert.equal(emoWhenText(plan), "12월 24일, 1월 4일");
+  assert.ok(checkPlan(plan).some(t => t.includes("운영시기")));
   const files = await unzip(await buildAddPlanHwpx(template, plan));
   const xml = new TextDecoder().decode(files.find(f => f.name === "Contents/section0.xml").bytes);
-  assert.match(xml, /12월 24일, 1월 4일/);
-  assert.match(xml, /2027-01-05/);
-  assert.doesNotMatch(xml, /12월 31일/);
-  assert.equal(emoWhenText({...plan, emoWhen:"12월 31일(목) 1-4교시"}), "12월 31일(목) 1-4교시");
-  assert.equal(emoWhenText({...plan, emoWhen:""}), "");
+  assert.doesNotMatch(xml, /2026-12-24|12월 24일|12월 31일/);
+  assert.match(xml, /\(담당\)/);
+  assert.ok(reconfigurePlan(plan, splitFor(4, "task")).rows.every(r => !("date" in r)));
+  const filled = { ...plan, emoWhen: "12월 31일(목) 1-4교시" };
+  assert.equal(emoWhenText(filled), "12월 31일(목) 1-4교시");
+  assert.ok(!checkPlan(filled).some(t => t.includes("운영시기")));
+});
+
+test("학점 × 3은 최소 시수다: 넘겨도 되고, 모자라거나 양식의 12시수를 넘으면 막는다", async () => {
+  const of = (credit, split) => ({ subject: "가상 과목", credit, split, rows: buildRows(split) });
+  assert.equal(planHoursError(of(1, { emo: 3, task: 1, online: 0 })), "");
+  assert.match(planHoursError(of(1, { emo: 1, task: 1, online: 0 })), /3시수\(학점 × 3\) 이상/);
+  assert.equal(planHoursError(of(3, { emo: 4, task: 8, online: 0 })), "");
+  assert.match(planHoursError(of(4, { emo: 4, task: 9, online: 0 })), /12시수까지/);
+  assert.match(planHoursError({ ...of(1, { emo: 3, task: 1, online: 0 }), rows: buildRows({ emo: 3 }) }), /실제 차시가 다릅니다/);
+  const tpl = template;
+  const xml = new TextDecoder().decode((await unzip(await buildAddPlanHwpx(tpl.buffer.slice(tpl.byteOffset, tpl.byteOffset + tpl.length), of(1, { emo: 3, task: 1, online: 0 })))).find(f => f.name === "Contents/section0.xml").bytes);
+  assert.ok(xml.includes('rowCnt="5"'));
+});
+
+test("시수 바꾸기: 정서는 최소 시수에 맞춰 나머지를 나누고, 넘긴 계획은 다른 칸을 지키며 12시수에서 멈춘다", () => {
+  const exact = { emo: 1, task: 1, online: 1 };
+  assert.deepEqual(changeSplit(1, "mix", exact, "emo", 2), { emo: 2, task: 1, online: 0 });
+  assert.deepEqual(changeSplit(1, "mix", { emo: 3, task: 0, online: 0 }, "emo", 4), { emo: 4, task: 0, online: 0 });
+  assert.deepEqual(changeSplit(1, "mix", { emo: 3, task: 1, online: 0 }, "emo", 4), { emo: 4, task: 1, online: 0 });
+  assert.deepEqual(changeSplit(1, "mix", exact, "task", 2), { emo: 1, task: 2, online: 1 });
+  assert.deepEqual(changeSplit(4, "mix", { emo: 4, task: 4, online: 4 }, "emo", 5), { emo: 5, task: 4, online: 3 });
+  assert.deepEqual(changeSplit(4, "mix", { emo: 4, task: 4, online: 4 }, "task", 5), { emo: 4, task: 4, online: 4 });
+  assert.deepEqual(changeSplit(3, "mix", { emo: 4, task: 4, online: 4 }, "emo", 9), { emo: 4, task: 4, online: 4 });
 });

@@ -1,0 +1,60 @@
+/* 성적 산출: 결과 표와 요약을 한 화면 높이에 맞추고, 저장을 마친 단계는 한 줄로 접는다. */
+@media screen and (min-width:1001px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .teacher-grade-analyzer {
+    & .kgr.tg-results {
+      --fit:max(430px,calc(100dvh - var(--fit-top,248px) - 17px));
+      align-items:start;
+      &.kgr .kgr-main:not(#_) .tg-table-scroll {max-height:calc(var(--fit) - 50px)!important}
+      & .tg-summary:not([data-folded]) {max-height:var(--fit);overflow-y:auto;scrollbar-width:thin}
+    }
+    & .kdn-gate:has(.kdn-gate-head .is-ok) {
+      & .kdn-gate-head {display:none}
+      & ol.kdn-gate-steps {
+        display:flex!important;flex-wrap:wrap;gap:6px!important;margin:0!important;
+        & li {
+          flex:none;gap:5px!important;padding:3px 10px 3px 4px!important;border-radius:99px!important;
+          background:#e6f4ef;border-color:#bfe0d5;
+          & i {width:18px!important;height:18px!important;& svg {width:11px;height:11px}}
+          & b {font-size:13px;font-weight:650;white-space:nowrap}
+          & :is(small,button) {display:none!important}
+        }
+      }
+      & .kdn-step-next {margin:8px 0 0!important;padding-top:8px!important}
+    }
+  }
+  html:root[data-kd-ui="dark"] body .kdn-app .kdr-page .teacher-grade-analyzer .kdn-gate:has(.kdn-gate-head .is-ok) ol.kdn-gate-steps li {
+    background:#153e38;border-color:#2c5f56;
+  }
+}
+@media screen and (min-width:1001px) and (max-height:900px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .teacher-grade-analyzer:not(#_) .kgr.tg-results .tg-summary:not([data-folded]) {
+    gap:6px;padding-block:8px;
+    & .so-stat .so-key {padding-block:0 5px}
+    & .so-stat dl {padding-top:5px}
+    & .so-stat dd {line-height:1.25}
+    & .so-cuts {padding-top:5px}
+    & .so-cuts .so-heading {margin-bottom:3px}
+    & .so-cuts .so-cols {min-height:27px!important}
+    & .so-count {gap:2px}
+    & .so-distribution {padding-top:5px}
+    & .so-bin-head {min-height:20px;margin-block:0}
+    & .so-distribution .so-plot {height:clamp(46px,calc(100dvh - var(--fit-top,248px) - 470px),110px)!important;min-height:46px}
+  }
+}
+@media screen and (min-width:1001px) and (max-height:880px) {
+  /* 성취도 칸까지 있는 학기말 요약에서는 분포를 '분포' 탭에서 본다. */
+  html:root[data-kd-ui] body .kdn-app .kdr-page .teacher-grade-analyzer:not(#_) .tg-summary:has(.so-ach) .so-distribution {display:none}
+}
+@media screen and (min-width:1001px) and (max-height:900px) {
+  html:root[data-kd-ui] body .kdn-app .kdr-page .teacher-grade-analyzer:not(#_) {
+    & .kdn-cc-opts {padding-block:9px!important;gap:7px!important}
+    & .kdn-gate {padding:8px 10px!important}
+    & .kdn-step-next button {min-height:38px!important;height:38px!important}
+    & .kdn-fc2[data-preview] {
+      & .fc-main>header {min-height:32px;padding-block:5px!important}
+      & .fp-plot {padding-block:2px 4px}
+      & .fp-readout {min-height:26px;padding-block:3px}
+      & .fp-compact button {display:grid;grid-template-columns:auto auto;justify-content:center;gap:0 6px;padding-block:3px;min-height:44px;align-items:baseline;& strong {order:-1;grid-column:1/-1;font-size:15px}}
+    }
+  }
+}

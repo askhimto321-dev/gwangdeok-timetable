@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkNeisClasses, mergeVolunteerForm, setVolunteerReviewed, VolunteerConflict } from "../src/volunteerEdits.js";
+import { volunteerFileList, volunteerTabCounts, checkNeisClasses, mergeVolunteerForm, setVolunteerReviewed, VolunteerConflict } from "../src/volunteerEdits.js";
 
 const base = {
   id:"sheet", file:"sample.pdf", page:1, content:"교내 도서관 정리", start:"2026-10-27", place:"학교",
@@ -72,4 +72,14 @@ test("나이스는 대상 반만 대조하고 한 반이라도 바뀐 일괄 업
     assert.throws(()=>checkNeisClasses(before,actual,one),VolunteerConflict);
     assert.throws(()=>checkNeisClasses(before,actual,new Set(["2-2","2-1"])),VolunteerConflict);
   }
+});
+
+test("파일 하나에 확인서 여러 장을 올려도 확인할 줄과 실패한 쪽을 합산하지 않는다", () => {
+  const doc={pdfs:[{name:"원본.pdf",key:"pdf1"}],forms:[{file:"다른 이름.pdf",pdfKey:"pdf1"},{file:"원본.pdf"}]};
+  const pending=[{file:"원본.pdf"}];
+  assert.deepEqual(volunteerTabCounts(doc,pending,2,1),{review:"2줄 · 1쪽",forms:"3장",files:"1개"});
+  assert.equal(volunteerTabCounts(doc,pending,0,1).review,"1쪽");
+  assert.equal(volunteerTabCounts(doc,pending,2,0).review,"2줄");
+  assert.equal(volunteerFileList(doc,pending)[0].forms,2);
+  assert.equal(volunteerFileList(doc,pending)[0].pending,1);
 });

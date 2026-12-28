@@ -15,7 +15,7 @@ export function normalizeCalendarDate(value) {
     return iso(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
   }
   const text = String(value).trim();
-  let m = text.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  let m = text.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})(?!\d)/);
   if (m) return iso(+m[1], +m[2], +m[3]);
   m = text.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (m) return iso(+m[1], +m[2], +m[3]);
@@ -38,11 +38,16 @@ export function parseCalendarRows(rows = []) {
   rows.slice(headerIndex + 1).forEach((row, index) => {
     const label = String(row?.[c.label] ?? "").trim();
     const rawDate = row?.[c.date];
-    if (!label && (rawDate == null || rawDate === "")) return;
+    const rawEnd = c.end >= 0 ? row?.[c.end] : "";
+    if (![label, rawDate, rawEnd, row?.[c.kind]].some(v => String(v ?? "").trim())) return;
     const date = normalizeCalendarDate(rawDate);
     if (!date || !label) { errors.push(`${headerIndex + index + 2}행: 날짜 또는 일정이 비어 있거나 형식이 맞지 않습니다.`); return; }
-    const endDate = c.end >= 0 ? normalizeCalendarDate(row?.[c.end]) : "";
-    events.push({ id: `ev-${date}-${events.length}`, date, ...(endDate && endDate > date ? { endDate } : {}), label: label.slice(0, 30), ...(c.kind >= 0 && row?.[c.kind] ? { kind: String(row[c.kind]).trim() } : {}) });
+    const endDate = normalizeCalendarDate(rawEnd);
+    if (String(rawEnd ?? "").trim() && (!endDate || endDate < date)) {
+      errors.push(`${headerIndex + index + 2}행 종료일을 확인해 주세요. 시작일보다 빠르거나 없는 날짜입니다.`);
+      return;
+    }
+    events.push({ id: `ev-${date}-${events.length}`, date, ...(endDate ? { endDate } : {}), label: label.slice(0, 30), ...(c.kind >= 0 && row?.[c.kind] ? { kind: String(row[c.kind]).trim() } : {}) });
   });
   events.sort((a, b) => a.date.localeCompare(b.date));
   return { events, errors };
@@ -63,14 +68,42 @@ export function mergeCalendarDraft(current, incoming) {
   const key = row => row.date + "|" + String(row.label || "").trim();
   const fresh = new Set(incoming.map(key));
   const kept = current.filter(row => !row.date || !fresh.has(key(row)));
-  const known = new Map(current.map(row => [key(row), row.id]));
+  const known = new Map(current.map(row => [key(row), row]));
+  const replaced = current.filter(row => fresh.has(key(row)));
+  if (incoming.length !== fresh.size || replaced.length !== new Set(replaced.map(key)).size) {
+    throw new Error("날짜와 이름이 같은 일정이 여러 건입니다. 일정 이름을 구분해 주세요.");
+  }
   const used = new Set(kept.map(row => row.id));
   const next = incoming.map(row => {
-    const base = known.get(key(row)) || row.id;
+    const old = known.get(key(row));
+    const base = old?.id || row.id;
     let id = base;
     for (let suffix = 1; used.has(id); suffix++) id = base + "-" + suffix;
     used.add(id);
-    return { ...row, id };
+    // 파일의 빈 선택 칸으로 입력해 둔 기간과 구분을 지우지 않는다.
+    return { ...old, ...row, id };
   });
   return [...kept, ...next].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+}
+
+
+// 누락된 초안을 조용히 제외하면 해당 일정이 삭제된 것으로 저장될 수 있다.
+export function calendarRowIssue({date, label, endDate}) {
+  if (!date || normalizeCalendarDate(date) !== date) return "시작일을 확인해 주세요.";
+  if (!String(label || "").trim()) return "일정 이름을 입력해 주세요.";
+  if (endDate && (normalizeCalendarDate(endDate) !== endDate || endDate < date)) {
+    return "종료일을 확인해 주세요. 시작일보다 빠르거나 없는 날짜입니다.";
+  }
+  return "";
+}
+
+export function calendarChanges(current, next) {
+  const byId = new Map(next.map(item => [item.id, item]));
+  const describe = row => [row.label, row.date, row.endDate && row.endDate !== row.date ? " ~ " + row.endDate : "", row.kind].filter(Boolean).join(" ");
+  return current.flatMap(row => {
+    const after = byId.get(row.id);
+    if (!after) return [`${describe(row)} → 삭제`];
+    if (row.date === after.date && (row.endDate || row.date) === (after.endDate || after.date) && (row.kind || "") === (after.kind || "")) return [];
+    return [`${describe(row)} → ${describe(after)}`];
+  });
 }

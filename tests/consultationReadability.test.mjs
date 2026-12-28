@@ -119,7 +119,7 @@ const choice = {
 test("지원 구간과 컷 차이를 구분하고 기준 변경과 결측에 맞춰 표시한다",()=>{
   const seventy=plan([choice]);
   assert.match(seventy,/70% 컷 <em>기준/);
-  assert.match(seventy,/<strong>적정<\/strong><span>0.17 부족<\/span>/);
+  assert.match(seventy,/data-nv-band="fit">적정<\/span><span>0.17 부족<\/span>/);
   const fifty=plan([choice],"50");
   assert.match(fifty,/50% 컷 <em>기준/);
   assert.match(fifty,/0.22 부족/);

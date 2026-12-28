@@ -103,3 +103,30 @@ export function checkNeisClasses(before, latest, keys) {
     }
   }
 }
+
+// 탭과 파일 목록은 같은 원본 키를 써서 다시 읽은 확인서를 중복 집계하지 않는다.
+export function volunteerFileList(doc, pending = []) {
+  const names = new Map();
+  (doc.pdfs || []).forEach(p => names.set(p.name, { name: p.name, pdf: p, forms: 0, at: p.at, by: p.by }));
+  // 확인서는 붙은 원본 PDF(pdfKey)로 먼저 세고, 원본이 없으면 파일 이름으로(다시 읽은 확인서는 처음 올린 이름을 갖고 있을 수 있어요)
+  const byKey = new Map((doc.pdfs || []).map(p => [p.key, names.get(p.name)]));
+  doc.forms.forEach(f => {
+    const viaKey = f.pdfKey && byKey.get(f.pdfKey);
+    if (viaKey) { viaKey.forms++; return; }
+    if (!f.file) return; const it = names.get(f.file) || { name: f.file, pdf: null, forms: 0, at: f.savedAt, by: f.by }; it.forms++; if (!it.at) it.at = f.savedAt; names.set(f.file, it);
+  });
+  // 읽었지만 아직 '검토 끝, 저장'을 누르지 않은 확인서(같은 파일 이름 또는 원본 PDF)
+  pending.forEach(f => { const it = (f.pdfKey && byKey.get(f.pdfKey)) || names.get(f.file); if (it) it.pending = (it.pending || 0) + 1; });
+  return [...names.values()].filter(it => it.pdf || it.forms > 0).sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+
+// 확인할 학생 줄과 읽기 실패 쪽은 다른 단위다.
+export function volunteerTabCounts(doc, pending, rows, failedPages) {
+  const forms = doc.forms.length + pending.length;
+  const files = volunteerFileList(doc, pending).length;
+  return {
+    review: [rows && `${rows}줄`, failedPages && `${failedPages}쪽`].filter(Boolean).join(" · "),
+    forms: forms ? `${forms}장` : "",
+    files: files ? `${files}개` : "",
+  };
+}

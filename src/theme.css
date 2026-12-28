@@ -27,24 +27,18 @@
 @font-face{font-family:'NanumSquareRound';font-weight:800;font-style:normal;font-display:swap;
   src:url('https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/NanumSquareRoundEB.woff2') format('woff2');}
 
-/* 표에 쓰는 중간 굵기도 같은 파일에서 그린다. 작은 한글의 획이 뭉치지 않도록 상한을 둔다.
-   원본 서체와 라이선스는 public/fonts에 함께 둔다. */
-@font-face {
-  font-family:'Pretendard';
-  font-weight:100 750;
-  font-style:normal;
-  font-display:swap;
-  src:url('/fonts/PretendardVariable-1.3.9.woff2') format('woff2');
-}
+/* 굵기는 500·600·700·750 네 단계만 쓴다. 한 파일을 단계마다 등록해 두면 620·840처럼 제각각인 값도 브라우저가 가까운 단계로 그린다.
+   작은 한글의 획이 뭉치지 않도록 750을 상한으로 둔다. 원본 서체와 라이선스는 public/fonts에 함께 둔다. */
+@font-face {font-family:'Pretendard';font-weight:500;font-style:normal;font-display:swap;src:url('/fonts/PretendardVariable-1.3.9.woff2') format('woff2')}
+@font-face {font-family:'Pretendard';font-weight:600;font-style:normal;font-display:swap;src:url('/fonts/PretendardVariable-1.3.9.woff2') format('woff2')}
+@font-face {font-family:'Pretendard';font-weight:700;font-style:normal;font-display:swap;src:url('/fonts/PretendardVariable-1.3.9.woff2') format('woff2')}
+@font-face {font-family:'Pretendard';font-weight:750;font-style:normal;font-display:swap;src:url('/fonts/PretendardVariable-1.3.9.woff2') format('woff2')}
 
 /* 제목·업무 탭 전용. SUITE 원본과 라이선스를 public/fonts에 함께 제공한다. */
-@font-face {
-  font-family:"SUITE";
-  src:url('/fonts/SUITE-Variable.woff2') format('woff2');
-  font-style:normal;
-  font-weight:300 900;
-  font-display:swap;
-}
+@font-face {font-family:"SUITE";font-weight:500;font-style:normal;font-display:swap;src:url('/fonts/SUITE-Variable.woff2') format('woff2')}
+@font-face {font-family:"SUITE";font-weight:600;font-style:normal;font-display:swap;src:url('/fonts/SUITE-Variable.woff2') format('woff2')}
+@font-face {font-family:"SUITE";font-weight:700;font-style:normal;font-display:swap;src:url('/fonts/SUITE-Variable.woff2') format('woff2')}
+@font-face {font-family:"SUITE";font-weight:750;font-style:normal;font-display:swap;src:url('/fonts/SUITE-Variable.woff2') format('woff2')}
 
 /* 점수, 부호와 단위 기호만 Roboto Medium·Bold로 그린다. 한글·영문은 보기 설정을 따른다.
    Roboto 3.009 (500), 3.015 (700)의 숫자 서브셋. public/fonts/Roboto-LICENSE.txt */

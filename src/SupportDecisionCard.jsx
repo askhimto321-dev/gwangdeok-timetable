@@ -5,6 +5,7 @@ import { minimumDisplay, minimumYearLabel, studentMockChips, shortSubjectName } 
 import { recommendedCourseDisplayName } from './recommendationPresentation.js';
 import './supportDecision.css';
 import { isNewUi } from './uiMode.js';
+import { NaviTypeBadge, NaviBandBadge } from './NaviBadges.jsx';
 import MinimumCalcStrip from './MinimumCalcStrip.jsx';
 
 const fmt=value=>validGrade(value)==null?'—':Number(value).toFixed(2);
@@ -81,6 +82,13 @@ function MinimumFactsNew({ minimum, ev, student }) {
   </div>;
 }
 
+// 해당 전형의 원문을 따로 표시하는 경우에만 사유 끝에 붙은 동일한 조건을 덜어낸다.
+function minimumGuidance(reason, ruleText) {
+  if (!ruleText || typeof reason !== 'string') return reason;
+  if (reason === ruleText) return '';
+  return reason.endsWith(' ' + ruleText) ? reason.slice(0,-ruleText.length).trim() : reason;
+}
+
 export function MinimumFacts({ minimum, ev, student, printMode=false }) {
   if (isNewUi() && !printMode) return <MinimumFactsNew minimum={minimum} ev={ev} student={student} />;
   const hasEvidence = !!ev && !['unlinked','not-listed','source-pending'].includes(minimum.status);
@@ -89,10 +97,12 @@ export function MinimumFacts({ minimum, ev, student, printMode=false }) {
   const decided = hasEvidence && ev.studentSum != null && (minimum.status === 'satisfied' || minimum.status === 'unsatisfied');
   const chips = (!hasEvidence || isManual || needsScore) ? studentMockChips(student) : null;
   const hasDetail = !isManual || ev?.subjectsText || ev?.note || ev?.reason || ev?.source;
+  const topReason = ['manual','unlinked','not-listed','source-pending'].includes(minimum.status);
+  const guidance = printMode && isManual && hasEvidence ? minimumGuidance(minimum.reason,ev.ruleText) : minimum.reason;
   return <>
     <strong className="kd-decision-verdict">{minimum.label}</strong>
     {ev?.typeGrouped && <small className="kd-decision-reason">{ev.year}학년도 {ev.admissionType || '같은 유형'} 전형의 공통 기준 참고</small>}
-    {['manual','unlinked','not-listed','source-pending'].includes(minimum.status) && <small className="kd-decision-reason">{minimum.reason}</small>}
+    {topReason && guidance && <small className="kd-decision-reason">{guidance}</small>}
     {ev?.historyInSum && <span className="kd-history-policy">한국사 합산 허용 · 해당 전형 기준</span>}
     {ev?.historyMax != null && <span className="kd-history-policy">한국사 별도 {ev.historyMax}등급 이내 · 학생 {ev.historyGrade ?? '미입력'}{ev.historyInSum ? '' : ' · 합산 제외'}</span>}
     {decided ? <>
@@ -112,14 +122,13 @@ export function MinimumFacts({ minimum, ev, student, printMode=false }) {
     : chips ? <div className="kd-mock-chips">
       {student?.latestMockLabel && <span className="kd-mock-chips-label">{student.latestMockLabel}</span>}
       {chips.map(([label, value]) => <span key={label} className="kd-mock-chip">{label} {value}</span>)}
-    </div> : <small className="kd-decision-reason">{minimum.reason}</small>}
+    </div> : (!printMode || !topReason) && <small className="kd-decision-reason">{minimum.reason}</small>}
     {hasDetail && <details className="kd-decision-min-detail" open={printMode || undefined}><summary>자세히</summary>
-      {hasEvidence && <small className="kd-decision-reason">{minimum.reason}</small>}
+      {(!printMode || !topReason) && <small className="kd-decision-reason">{minimum.reason}</small>}
       {hasEvidence && ev.subjectsText && <small className="kd-decision-reason">반영 영역 {ev.subjectsText}</small>}
       {ev?.note && <small className="kd-decision-reason">비고: {ev.note}</small>}
       {!isManual && hasEvidence && <small className="kd-decision-reason">{ev.source || 'NAVI 수능최저 자료'}</small>}
       {!isManual && <small className="kd-decision-reason">{student?.latestMockLabel ? `${student.latestMockLabel} 기준 판정` : '판정 기준 모평 미선택'}</small>}
-      {!hasEvidence && <small className="kd-decision-reason">{minimum.reason}</small>}
     </details>}
   </>;
 }
@@ -139,6 +148,7 @@ export function PlanMinimum({ ev, student, minimum, className="kdn-pv-dbox" }) {
   const mine = !graded ? '' : each ? selected.map(x=>x.grade+'등급').join(' · ')
     : ev?.count && ev?.studentSum!=null ? `${ev.count}합 ${ev.studentSum}` : '';
   const options = !graded && status!=='no-minimum' && minimumRuleOptions(ev?.ruleText);
+  const guidance = options ? minimumGuidance(reason,ev.ruleText) : reason===ev?.ruleText ? '' : reason;
   const source = [ev?.subjectsText && '반영 영역 '+ev.subjectsText,ev?.note,ev?.source].filter(Boolean);
   if (graded && ev?.reason && ev.reason!==ev.ruleText) source.unshift(ev.reason);
   return <section className={`${className} pc-min`}>
@@ -147,10 +157,13 @@ export function PlanMinimum({ ev, student, minimum, className="kdn-pv-dbox" }) {
       <b data-state={status}>{options?'전형별 조건':label.replace(/^모평 기준 /,'')}</b>
       {rule && <span>대학 기준 <strong>{rule}</strong></span>}
       {mine && <span>학생 성적 <strong>{mine}</strong></span>}
+      {options && guidance && <span className="pc-guidance">{guidance}</span>}
     </div>
-    {options ? <ul>{options.map(({name,rule,none},i)=><li key={i}>{name && <b>{name} </b>}{none?'최저 없음':rule}</li>)}</ul>
+    {options ? <ul className="pc-rules">{options.map(({name,rule},i)=><li key={i}>
+      {name && <b>{name}</b>}<span>{/^(미적용|없음)$/.test(rule)?'최저 없음':rule}</span>
+    </li>)}</ul>
       : ev?.ruleText && status!=='no-minimum' && <p>{ev.ruleText}</p>}
-    {!graded && status!=='no-minimum' && reason!==ev?.ruleText && <p>{reason}</p>}
+    {!graded && !options && status!=='no-minimum' && guidance && <p>{guidance}</p>}
     {mock.size ? <div className="pc-mock">
       <div className="pc-meta"><span>{student?.latestMockLabel || '최근 모의고사'}</span>{!!counted.size && <b>● 반영 영역</b>}</div>
       <dl>{planAreas.map(name=>{
@@ -185,7 +198,7 @@ export function PlanCourses({progress,status,className="kdn-pv-dbox"}) {
   return <section className={`${className} pc-courses`}>
     <div className="pc-head"><h5>핵심·권장과목 이수 확인</h5>{!!count && <span>{source}</span>}</div>
     {!count ? <p role="status">{empty}</p> : <>
-      <table aria-label="핵심 및 권장과목 이수 대조">
+      <table data-checkable={canCheck} aria-label="핵심 및 권장과목 이수 대조">
         <thead><tr><th scope="col">구분</th>{columns.map(col=><th scope="col" data-state={col.state} key={col.title}>
           {col.state==='yes'?'✓ ':col.state==='unknown'?'○ ':''}{col.title} <b>{col.count}과목</b>
         </th>)}</tr></thead>
@@ -193,7 +206,7 @@ export function PlanCourses({progress,status,className="kdn-pv-dbox"}) {
           <th scope="row">{label.replace(/^(동일 대학·계열|여러 대학) 공통 /,'')}</th>
           {columns.map(col=>{
             const items=col.filter?names.filter(col.filter):names;
-            return <td key={col.title}>{items.length ? items.map(name=><span key={name}>{common.has(name)?'★ ':''}{recommendedCourseDisplayName(name)}</span>) : '—'}</td>;
+            return <td key={col.title} data-state={col.state}>{items.length ? items.map(name=><span key={name}>{common.has(name)?'★ ':''}{recommendedCourseDisplayName(name)}</span>) : '—'}</td>;
           })}
         </tr>)}</tbody>
       </table>
@@ -219,12 +232,12 @@ export default function SupportDecisionCard({item,index,studentGrade,cutoffBasis
   const minimum=minimumDisplay(ev,item.minimumStatus);
   const difference=validGrade(studentGrade)!=null && validGrade(cut)!=null ? Number(studentGrade)-Number(cut) : null;
   return <article className={`susi-beta-plan-card kd-decision-card is-band-${SUPPORT_BAND_META[item.support?.label]?.key || 'none'}`}>
-    <header><div><h4>{planUniversityLabel(item.stored)}</h4><p>{item.stored.department}</p><span className={trackChipClassName(item.stored.admissionType)}>{item.stored.admissionType || '전형 확인'} · {item.stored.track}</span></div><span className={`kd-decision-number is-${trackAccentKey(item.stored.admissionType)}`}>{index+1}</span></header>
+    <header><div><h4>{planUniversityLabel(item.stored)}</h4><p>{item.stored.department}</p>{printMode ? <span className={trackChipClassName(item.stored.admissionType)}>{item.stored.admissionType || '전형 확인'} · {item.stored.track}</span> : <span className="pc-track"><NaviTypeBadge kind={item.stored.admissionType}/>{item.stored.track}</span>}</div><span className={`kd-decision-number is-${trackAccentKey(item.stored.admissionType)}`}>{index+1}</span></header>
     <div className="kd-decision-primary">
       {/* 학생 등급과 컷을 각각 색이 다른 상자로 분리해, 두 숫자를 문장처럼 줄줄이 읽지 않고
           한눈에 비교할 수 있게 했습니다. 아래 참고 줄도 이미 위에서 보여준 컷을 다시 적지 않고
           '다른 쪽 컷' 하나만 보조로 붙입니다(예전에는 50%·70%를 위아래로 중복 표시했습니다). */}
-      <section className="kd-decision-grade"><h5>내신 컷 비교 <span>2026 공개 결과</span></h5><div className="kd-decision-numbers"><div className="kd-decision-num-box is-student"><small>내 환산등급</small><b>{fmt(studentGrade)}</b></div><span aria-hidden="true">↔</span><div className="kd-decision-num-box"><small>{cutoffBasis}%컷</small><b>{fmt(cut)}</b></div></div><div className="kd-decision-band-row">{item.support?.label ? <span className={supportBandClassName(item.support.label)}>{item.support.label}</span> : <span className={supportBandClassName()}>판정 자료 없음</span>}{difference!=null && <span className="kd-decision-diff">{gradeGapLabel(difference)}</span>}</div><small className="kd-decision-subref">{altIndex===1?'50':'70'}%컷 참고 {fmt(altCut)}</small></section>
+      <section className="kd-decision-grade"><h5>내신 컷 비교 <span>2026 공개 결과</span></h5><div className="kd-decision-numbers"><div className="kd-decision-num-box is-student"><small>내 환산등급</small><b>{fmt(studentGrade)}</b></div><span aria-hidden="true">↔</span><div className="kd-decision-num-box"><small>{cutoffBasis}%컷</small><b>{fmt(cut)}</b></div></div><div className="kd-decision-band-row">{!printMode && item.support?.label ? <NaviBandBadge label={item.support.label}/> : item.support?.label ? <span className={supportBandClassName(item.support.label)}>{item.support.label}</span> : <span className={supportBandClassName()}>판정 자료 없음</span>}{difference!=null && <span className="kd-decision-diff">{gradeGapLabel(difference)}</span>}</div><small className="kd-decision-subref">{altIndex===1?'50':'70'}%컷 참고 {fmt(altCut)}</small></section>
       {printMode ? <section className={`kd-decision-minimum is-${minimum.status}`}><h5>수능최저 <span className={`kd-minimum-year ${ev?.yearMismatch||(student?.admissionYear&&ev?.year&&Number(student.admissionYear)!==Number(ev.year))?'is-reference':'is-current'}`}>{minimumYearLabel(ev,student)}</span></h5><MinimumFacts minimum={minimum} ev={ev} student={student} printMode={printMode}/></section>
         : <PlanMinimum className="kd-decision-minimum" ev={ev} student={student} minimum={minimum}/>}
     </div>

@@ -2,18 +2,9 @@
 @media screen {
   html:root body .kdn-app .teacher-grade-analyzer {
     & .tg-table-scroll .teacher-grade-result-table {
-      & :is(.tg-tie-heading,.tg-tie-count,.tg-tie-count .kgr-tie,.tg-rank-value) {
+      & :is(.rank-cell .kgr-tie,.tg-rank-value) {
         white-space:nowrap!important;line-height:1.3;font-variant-numeric:tabular-nums;
       }
-      & td.tg-tie-count small.kgr-tie {
-        margin:0!important;display:inline-block;padding:2px 4px;border-radius:4px;
-        font-size:13px;color:var(--gd-teal);background:var(--gd-selected);font-weight:650;
-      }
-      &.is-written:has(.tg-tie-heading) {
-        & col.tg-rank-col {width:6%}
-        & col.tg-tie-col {width:8%}
-      }
-      & .tg-tie-count {padding-inline:1px!important}
     }
     & :is(.tg-detail-hist,.tg-peers,.tg-tie-review,.tg-class-tracker) {
       --kd-data-font:var(--sheet-text,Pretendard,sans-serif);

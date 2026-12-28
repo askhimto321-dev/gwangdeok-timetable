@@ -28,10 +28,32 @@ export function featureDefault(role, key) {
   return !!ROLE_DEFAULTS[role]?.[key];
 }
 
-// 관리자는 항상 허용. 계정에 저장한 값(true/false)이 있으면 그 값이 우선입니다.
+// 부장 권한은 명시적으로 지정한 한 학년에만 적용한다. 화면의 선택 학년이나 기본 학년으로 추정하지 않는다.
+export function gradeHeadGrade(account) {
+  if (staffRoleOf(account) !== "gradeHead") return "";
+  const grade = String(account.roleGrade || account.gradeHeadGrade || account.homeroomGrade || "").trim();
+  return ["1", "2", "3"].includes(grade) ? grade : "";
+}
+
+export function headsGrade(account, grade) {
+  const assigned = gradeHeadGrade(account);
+  return !!assigned && assigned === String(grade);
+}
+
+// 성적 산출에서 전 과목을 편집할 수 있어도 전교 관리자 역할은 부여하지 않는다.
+export function managesGradeSubjects(accessRole, account, grade) {
+  return accessRole === "admin" || (accessRole === "gradeHead" && headsGrade(account, grade));
+}
+
+// 학년부장으로 바꾸기 전의 개별 설정은 보존한다. 부장 재임 중에는 담당 학년의 성적 기능이 우선한다.
+export function fixedGradeFeature(account, key) {
+  return staffRoleOf(account) === "gradeHead" && ["classGrades", "gradeCompare", "mockAnalysis", "minimum"].includes(key);
+}
+
 export function featureAllowed(account, key, { admin = false } = {}) {
   if (admin) return true;
   if (!account) return false;
+  if (fixedGradeFeature(account, key)) return true;
   const stored = account.featureAccess?.[key];
   if (typeof stored === "boolean") return stored;
   return featureDefault(staffRoleOf(account), key);
@@ -40,6 +62,7 @@ export function featureAllowed(account, key, { admin = false } = {}) {
 // 관리자 화면에서 한 기능을 뒤집습니다. 결과가 역할 기본값과 같으면 저장값을 지워 '기본'으로 돌립니다.
 export function toggleFeature(account, key) {
   const role = staffRoleOf(account);
+  if (fixedGradeFeature(account, key)) return account;
   const next = !featureAllowed(account, key);
   const access = { ...(account?.featureAccess || {}) };
   if (next === featureDefault(role, key)) delete access[key];

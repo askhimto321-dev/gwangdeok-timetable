@@ -1,6 +1,6 @@
 import React, { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Users, ClipboardCheck, GraduationCap } from "lucide-react";
-import { COMPLETE_MINUTES, formatMinutes as duration, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
+import { COMPLETE_MINUTES, formatMinutes as duration, inReview, projectIssues, statusLabels, studentStats, typeLabels } from "./projectFlow.js";
 import { memberRole } from "./projectMembers.js";
 import { slotMinutes } from "./projectRules.js";
 import "./projectResults.css";
@@ -110,7 +110,7 @@ function ProjectList({list,onOpen,checks,reviewer,compact}) {
       const kind = p.type==="service"?"프봉":"학주프";
       const members = <button type="button" data-kdn-bare className="vp-btn small" aria-expanded={open} aria-label={p.title+" 참여 명단"}
         onClick={()=>setSelected(open?null:p.id)}>{p.members.length}명 <Arrow size={14}/></button>;
-      const status = <span className={"vp-badge"+(returned.includes(p.status)?" amber":"")}>{statusLabels[p.status]}</span>;
+      const status = <span className={"vp-badge"+(returned.includes(p.status) || inReview(p)?" amber":"")}>{statusLabels[p.status]}</span>;
       const check = alerts?.length ? <span className="vp-badge amber">확인 필요 {alerts.length}건</span>
         : alerts ? "등록 기준 통과" : returned.includes(p.status) ? "보완 중" : "제출 전";
       const document = <button type="button" data-kdn-bare className={"vp-btn small"+(review?" primary":"")} onClick={()=>onOpen(p,step)}>

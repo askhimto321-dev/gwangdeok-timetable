@@ -142,6 +142,10 @@
         & small{color:inherit!important}
       }
       & .kap-b {justify-content:center}
+      & .kap-tools-toggle {border:1px solid var(--mf-active);border-radius:8px;min-height:40px;&:hover {background:var(--mf-soft)}}
+      & .kap-side-tools {display:flex;gap:8px;flex-wrap:wrap;& > .kap-b {flex:1;white-space:nowrap;padding-inline:8px}}
+      & .kap-side-tools>.kd-more {flex:1 1 100%;& > button {width:100%;justify-content:center}}
+      & .kd-more-list {right:auto;left:0}
       & .ln-plan-check {font-size:13px;gap:4px;color:var(--mf-muted);display:grid}
       & .ln-plan-check span {display:flex;justify-content:space-between}
     }
@@ -166,7 +170,7 @@
       }
       & .kap-check button {cursor:pointer;color:var(--mf-active)}
       & .kap-bulk-tools :is(.kap-mk,.kap-reset) {display:flex;gap:6px;flex-wrap:wrap}
-      & .kap-bulk-tools .kap-reset {width:100%}
+      & .kap-bulk-tools .kap-reset {display:none}
       & .kap-session-foot {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mf-muted)}
       & .kap-session-foot span {margin-right:auto}
       & .kap-sessions.kap-tw {max-height:none;overflow:visible}
@@ -175,7 +179,7 @@
         & :is(td,th){padding:4px 6px!important}
         & td {height:44px}
         & :is(.kap-in,.kap-tag){font-size:14px}
-        & th:nth-child(4) {background:var(--mf-soft)!important;color:var(--mf-active)!important}
+        & th:nth-child(3) {background:var(--mf-soft)!important;color:var(--mf-active)!important}
         & td:has([aria-invalid=true]) {background:var(--mf-alert)}
         & input, & textarea {scroll-margin:130px 0 155px}
         & textarea:focus {height:65px}
@@ -196,13 +200,12 @@
           &::before {display:none}
           &:first-child {grid-area:1/1;color:var(--mf-active)!important;justify-content:start}
           &:first-child::after {content:"차시"}
-          &:nth-child(2){grid-area:4/1/5/3}
-          &:nth-child(3){grid-area:1/2/2/4;text-align:left;color:var(--mf-muted)}
-          &:nth-child(4){grid-area:2/1/3/4;min-height:34px}
-          &:nth-child(5){grid-area:3/1/4/4}
-          &:last-child {grid-area:4/3/5/4}
+          &:nth-child(2){grid-area:1/2/2/4;text-align:left;color:var(--mf-muted)}
+          &:nth-child(3){grid-area:2/1/3/4;min-height:34px}
+          &:nth-child(4){grid-area:3/1/4/4}
+          &:last-child {grid-area:4/1/5/4}
           &:has(.kap-na){display:none}
-          & :is(.kap-in,.ln-date,.mono) {flex:1;min-width:0;width:0;max-width:100%}
+          & :is(.kap-in,.mono) {flex:1;min-width:0;width:0;max-width:100%}
         }
       }
     }
@@ -217,6 +220,7 @@
       & .kap-side, & .kap-current, & .kap-credit {display:none}
       & .kap-main .kap-choose {display:block!important;min-width:0;flex:1;max-width:240px;min-height:38px;padding-inline:5px;border-radius:7px;font-size:14px}
       & .kap-main button.kap-tools-mobile {display:inline-flex!important}
+      & .kap-main .kap-bulk-tools .kap-reset {display:flex;width:100%}
       & .kap-main button.kap-b {padding-inline:7px!important}
     }
     @media(min-width:761px) and (max-width:900px) {
@@ -251,7 +255,6 @@
         & .kap-title .sp, & .kap-review strong {display:none}
         & .kap-title .kap-choose {width:100%;max-width:none}
         & .kap-title .kap-batch-open {padding-inline:6px!important;margin:0;font-size:13px}
-        & .kap-title .kap-files-toggle svg {display:none}
         & .kap-title .kap-tools-mobile, & .kap-title .kap-settings {justify-content:center}
         & .kap-title .kap-primary {
           position:fixed;z-index:40;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom,0px));
@@ -259,7 +262,7 @@
           padding:8px;background:var(--mf-page);border:1px solid var(--mf-edge);border-radius:12px;
           box-shadow:0 3px 14px #172f4021;
         }
-        & .kap-primary .kap-save {font-size:12px;min-width:0;line-height:1.25;overflow-wrap:anywhere}
+        & .kap-primary .kap-save {font-size:13px;min-width:0;line-height:1.25;overflow-wrap:anywhere}
         & .kap-title .kap-primary button {white-space:nowrap;font-size:14px!important;height:39px;justify-content:center}
         & .kap-title .kap-save-b {flex:1;min-width:0}
         & .kap-title .kap-mobile-name {display:inline-block!important;overflow:hidden;text-overflow:ellipsis}

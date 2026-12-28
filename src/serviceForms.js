@@ -22,6 +22,13 @@ export function certificateAvailable(p) {
     && !!p.actual?.length && !!p.members?.length && !p.previousMembers?.length;
 }
 
+// 확인서 창에서 인정 시간을 다루는 방법.
+// free: 심의 전이라 이 문서에만 적용 · edit: 확정 기록까지 함께 고침 · tab: 봉사시간 탭에서 고침 · locked: 읽기만
+export function certificateHours(p,actor) {
+  if(p.status!=="approved")return "free";
+  if(!actor?.reviewer || actor.student)return "locked";
+  return actor.admin ? "edit" : "tab";
+}
 export function certificateDefaults(p) {
   const slots=ordered(p);
   const source=serviceDefaults(p);

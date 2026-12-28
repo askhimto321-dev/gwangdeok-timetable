@@ -56,6 +56,21 @@
         &.is-drag {box-shadow:inset 0 0 0 3px var(--reg-green);background:var(--reg-mint)}
       }
     }
+    & .tg-register-labels+.tg-register-row b {color:#1e40af;background:#eaf0fd}
+    & .tg-log {display:grid;gap:8px;margin-top:16px;
+      & p {display:flex;align-items:flex-start;gap:9px;margin:0;padding:9px 8px 9px 12px;border:1px solid var(--reg-edge);border-radius:9px;font-size:14px;line-height:1.55;color:var(--reg-ink)}
+      & p>svg {flex:none;margin-top:3px}
+      & p>b {flex:none;font-weight:700}
+      & p>span {flex:1;min-width:0;overflow-wrap:anywhere}
+      & p[data-tone=ok]>svg {color:var(--reg-green)}
+      & p[data-tone=warn] {background:var(--reg-amber);border-color:#f0cf98;color:var(--reg-warn)}
+      & p[data-tone=error] {background:#fdeceb;border-color:#efb5b1;color:#a1231c}
+      & .chips {display:flex;flex-wrap:wrap;gap:6px}
+      & .chips em {padding:1px 9px;border-radius:6px;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;background:#eaf0fd;color:#1e40af}
+      & .chips em[data-kind=p] {background:var(--reg-mint);color:var(--reg-green)}
+      & p>button {flex:none;display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:6px;background:none;color:inherit;cursor:pointer}
+      & p>button:hover {background:rgb(16 40 60/.08)}
+    }
     & .tg-register-planned {margin:12px 0 0;color:var(--reg-ink)}
     & .tg-register-next {
       margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:7px 22px;

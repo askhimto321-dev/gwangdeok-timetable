@@ -34,14 +34,14 @@ export function ProjectSteps({project,step,go,waiting,busy,stage,split=false,dat
   </nav>;
 }
 
-export function ProjectHeading({year,mode,scope,children}){
+export function ProjectHeading({year,mode,scope,real=mode==="prepare",children}){
   return <div className="vp-heading">
     <div className="vp-name">
       <ClipboardCheck size={23} aria-hidden="true"/>
       <h2>{scope || "프봉·학주프"}</h2>
       {mode!=="practice" && <span>{year}학년도</span>}
     </div>
-    {mode==="prepare" && <strong className="vp-real">관리자 · 실제 저장</strong>}
+    {real && <strong className="vp-real">관리자 · 실제 저장</strong>}
     {children}
   </div>;
 }

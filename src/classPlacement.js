@@ -405,6 +405,29 @@ export function swapCandidates(placement, sid, to) {
   return Object.entries(placement.students).filter(([id, x]) => Number(x.cls) === Number(to) && id !== sid && (!x.can || x.can.includes(Number(s.cls))))
     .map(([id, x]) => ({ sid: id, ...x })).sort((a, b) => (a.gender === s.gender ? 0 : 1) - (b.gender === s.gender ? 0 : 1) || a.sid.localeCompare(b.sid));
 }
+// 맞바꾸면 빠져나갈 학생을 빼고 함께 들어오는 학생까지 한 번에 검사한다.
+export function reviewClassMove(placement, { sid, to, swap = "", mates = [] }, { pairs = [], together = [], combos = [] } = {}) {
+  const students = placement.students;
+  const from = Number(students[sid]?.cls);
+  const target = Number(to);
+  const moves = [sid, ...mates].map(id => ({ id, from, to: target }));
+  if (swap) moves.push({ id: swap, from: target, to: from });
+  const destinations = new Map(moves.map(m => [m.id, m.to]));
+  if (!from || !target || from === target || destinations.size !== moves.length
+      || moves.some(m => Number(students[m.id]?.cls) !== m.from)) return null;
+
+  const before = id => Number(students[id]?.cls);
+  const after = id => destinations.get(id) ?? before(id);
+  const relevant = ({ a, b }) => (destinations.has(a) || destinations.has(b)) && before(a) && before(b);
+  const joined = pair => relevant(pair) && after(pair.a) === after(pair.b);
+  return {
+    moves,
+    separated: together.filter(pair => relevant(pair) && before(pair.a) === before(pair.b) && !joined(pair)),
+    togetherAgainstWish: pairs.filter(joined),
+    combinations: combos.filter(joined),
+  };
+}
+
 // 이동 적용(맞바꾸기면 두 학생 모두). 기록은 moves에 쌓여요.
 export function applyMove(placement, { sid, to, swap = "", by = "", at = new Date().toISOString(), swapOb = false }) {
   const students = { ...placement.students }; const s = students[sid]; if (!s) return placement;

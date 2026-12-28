@@ -27,12 +27,19 @@ export function NoticeItem({ kind, id = kind, order = 0, title, detail = "", lis
   return target && activeId === id ? createPortal(children, target) : null;
 }
 
+// 본문이 길어도 늘 보이도록 창 아래 단추 줄에 놓는 단추.
+export function NoticeFoot({ children }) {
+  const { foot } = useContext(NoticeContext);
+  return foot ? createPortal(children, foot) : null;
+}
+
 export function NoticeCenter({ children, classic }) {
   const [entries, setEntries] = useState([]);
   const [selected, setSelected] = useState("");
   const [closed, setClosed] = useState(false);
   const [requested, setRequested] = useState(false);
   const [target, setTarget] = useState(null);
+  const [foot, setFoot] = useState(null);
   const [scrolled, setScrolled] = useState(false);
   const dialog = useRef(null);
   const list = useRef(null);
@@ -105,7 +112,7 @@ export function NoticeCenter({ children, classic }) {
     if (dialog.current && !dialog.current.contains(document.activeElement)) closeButton.current?.focus();
   }, [show, current?.id]);
   const [category, Icon] = current ? categories[current.kind] : ["", Bell];
-  return <NoticeContext.Provider value={{ register, close, activeId: show ? current?.id : null, target }}>
+  return <NoticeContext.Provider value={{ register, close, activeId: show ? current?.id : null, target, foot }}>
     {children}
     {show && <dialog ref={dialog} className="kd-inbox no-print" role="dialog" aria-modal="true" aria-label="안내 모아보기"
       onClick={e => { if (e.target === e.currentTarget) close(); }}
@@ -124,9 +131,9 @@ export function NoticeCenter({ children, classic }) {
               return <button key={entry.id} type="button" data-kdn-bare role="tab" aria-selected={current === entry}
                 tabIndex={current === entry ? 0 : -1} aria-controls="ki-panel" title={entry.title}
                 onClick={() => pick(entry)} data-type={entry.kind}>
-                <span><Mark size={15} aria-hidden="true"/>{name}</span>
-                {entry.listDetail && <small>{entry.listDetail}</small>}
+                <i className="ki-mark" aria-hidden="true"><Mark size={18}/></i>
                 <b>{entry.title}</b>
+                <span><em>{name}</em>{entry.listDetail && <small>{entry.listDetail}</small>}</span>
               </button>;
             })}
           </div>}
@@ -134,15 +141,18 @@ export function NoticeCenter({ children, classic }) {
             <select value={current.id} onChange={e => setSelected(e.target.value)}>{entries.map(entry =>
               <option value={entry.id} key={entry.id}>{categories[entry.kind][0]} · {entry.title}</option>)}</select>
           </label>}
-          <div id="ki-panel" className="ki-body" data-topic={current?.kind} tabIndex={0} ref={body}
-            role={many ? "tabpanel" : "article"} aria-labelledby="ki-title"
-            onScroll={e => setScrolled(e.currentTarget.scrollTop > Math.min(260, e.currentTarget.clientHeight / 2))}>
+          <div className="ki-panel" data-type={current?.kind}>
             <div className="ki-title" aria-live="polite" aria-atomic="true">
-              {current && <div data-type={current.kind}><Icon size={16} aria-hidden="true"/>{category}
-                {current.detail && <span>{current.detail}</span>}</div>}
+              <i className="ki-mark" aria-hidden="true"><Icon size={24}/></i>
               <h3 id="ki-title">{current?.title || "새 안내가 없습니다."}</h3>
+              {current && <p className="ki-tags"><span>{category}</span>
+                {String(current.detail || "").split(" · ").filter(Boolean).map(text => <span key={text}>{text}</span>)}</p>}
             </div>
-            <div className="ki-message" ref={setTarget}/>
+            <div id="ki-panel" className="ki-body" data-topic={current?.kind} tabIndex={0} ref={body}
+              role={many ? "tabpanel" : "article"} aria-labelledby="ki-title"
+              onScroll={e => setScrolled(e.currentTarget.scrollTop > Math.min(260, e.currentTarget.clientHeight / 2))}>
+              <div className="ki-message" ref={setTarget}/>
+            </div>
           </div>
         </div>
         <footer className="ki-foot">
@@ -153,6 +163,7 @@ export function NoticeCenter({ children, classic }) {
           </div>}
           {scrolled ? <button type="button" data-kdn-bare className="ki-top" onClick={backToTop}><ArrowUp size={16} aria-hidden="true"/>맨 위로</button>
             : <span className="ki-hint">{classic ? "상단의 종 아이콘으로 다시 볼 수 있어요." : "닫은 뒤 내 계정에서 다시 볼 수 있어요."}</span>}
+          <div className="ki-foot-more" ref={setFoot}/>
           <button className="ki-main" type="button" data-kdn-bare onClick={close}>{many ? "모두 닫기" : "닫기"}</button>
         </footer>
       </div>

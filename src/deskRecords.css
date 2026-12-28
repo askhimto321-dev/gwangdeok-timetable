@@ -430,7 +430,7 @@
       & .krw-table-wrap {max-height:var(--hr-height)}
       & .krw-table-wrap .krw-grid {min-width:min(900px,100%)}
       & .krw-hr-area {
-        max-height:var(--rw-desk-height); overflow:auto; scrollbar-gutter:stable; padding:2px 5px 3px 2px;
+        max-height:var(--rw-desk-height); overflow:auto; scrollbar-gutter:auto; scrollbar-width:thin; padding:1px 1px 3px;
         & .krw-field.krw-hr-entry {
           grid-template-columns:clamp(203px,17%,238px) minmax(0,1fr);
           content-visibility:auto; contain-intrinsic-block-size:auto 155px;

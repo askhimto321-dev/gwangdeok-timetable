@@ -1,5 +1,5 @@
 import React,{useId,useState} from "react";
-import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardCheck, History, CircleAlert, CircleCheck, CircleDashed, ChevronRight, ListChecks } from "lucide-react";
 import { actionLabels, reportMembers } from "./projectFlow.js";
 import { projectMembers } from "./projectMembers.js";
 import { isFiller } from "./projectRules.js";
@@ -76,6 +76,8 @@ export function taskFor(issue,p,step){
   const school=text.startsWith("신청 화면에서 2027") || text.startsWith("신청 탭에서 참여");
   if(school)return {title:"참여 학생",desc:p.previousMembers?.length?"2027학번 확인 필요":"2027 명단 등록 필요",
     button:p.previousMembers?.length?"2027 명단 전환":"학생 등록",application:true};
+  if(text.startsWith("학번 확인 · "))return {title:"학번 확인",desc:text.slice(8),button:"명단 고치기",
+    selector:'[data-vp-guide="members"]',application:step!=="apply"};
   const vagueName=text.startsWith("프로젝트명을"),name=vagueName || text.startsWith("프로젝트 유형");
   const teacher=text.startsWith("담당교사");
   const action=name?"프로젝트명":teacher?"담당교사":"참여 학생";
@@ -101,8 +103,16 @@ export function focusTask(root,selector){
   }else focusField(root,selector);
 }
 
-function focusField(root,selector){
+function focusField(root,selector,reveal=true){
   const match=root?.querySelector(selector);
+  // 항목별 계획서도 점검에서 선택한 칸과 해당 예시를 함께 연다.
+  const part=reveal && match?.dataset.vpField;
+  const tab=part && root.querySelector('[data-vp-part="'+part+'"][aria-pressed="false"]');
+  if(tab && !tab.matches(":disabled")) {
+    tab.click();
+    requestAnimationFrame(()=>focusField(root,selector,false));
+    return;
+  }
   const target=match?.disabled?match.closest("label"):match;
   if(!target)return;
   const fields=Array.from(target.querySelectorAll('input:not([type=checkbox],[type=hidden],[hidden],:disabled),textarea:enabled,select:enabled'));
@@ -138,7 +148,7 @@ export function ProjectProgress({project:p,step,busy,groups}){
   }
   const count=rows.filter(([,done])=>done).length;
   return <div className="vp-progress">
-    <div className="vp-head"><h3>{apply?"신청서":report?"보고서":"계획서"} 입력 현황</h3>
+    <div className="vp-head"><h3><ListChecks size={16} aria-hidden="true"/>{apply?"신청서":report?"보고서":"계획서"} 입력 현황</h3>
       <b>{count} / {rows.length}</b>
     </div>
     <progress value={count} max={rows.length} aria-label="작성한 항목 수"/>
@@ -161,7 +171,7 @@ export function ProjectChecklist({groups,reviewing,project,step,goApply,dirty,bu
     </div>
     <ul id={id}>{(all?groups:groups.slice(0,3)).map(issue=>{
       const {title,desc,selector,application,button}=taskFor(issue,project,step);
-      const link=application && dirty && canReturn?"임시 저장 후 신청서로":
+      const link=application && dirty && canReturn?"저장 후 신청서로":
         application && !rosterReady && project.status==="draft"?"신청 명단 보기":reviewing && !application?"위치 확인":button;
       return <li key={issue.key}>
         <button type="button" data-kdn-bare disabled={busy}

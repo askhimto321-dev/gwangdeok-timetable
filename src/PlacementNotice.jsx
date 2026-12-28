@@ -60,7 +60,7 @@ export default function PlacementNotice({ userKey = "", grades = ["2"], onOpen }
           <b>이동 {info.moves}건</b>
         </div>
         {rows.length > 0 && <div className="kp-distribution" role="group" aria-label="반별 인원">
-          {rows.map(row => <table key={row[0][0]}>
+          {rows.map(row => <table key={row[0][0]} style={{ width: `${row.length / rows[0].length * 100}%` }}>
             <thead><tr>{row.map(([cls]) => <th scope="col" key={cls}>{cls}반</th>)}</tr></thead>
             <tbody><tr>{row.map(([cls, count]) => <td key={cls}>{count}</td>)}</tr></tbody>
           </table>)}

@@ -75,7 +75,7 @@
     & .ln-class-week {display:grid;grid-template-columns:minmax(0,1fr) 23%;gap:14px}
     & .ln-class-week :is(aside,.kdz-week) {min-width:0;padding:16px;background:var(--kdn-surface);border:1px solid var(--work-edge);border-radius:12px}
     & .ln-class-week h3 {margin:0 0 14px;font-size:17px;line-height:1.35}
-    & .ln-class-week aside>div {border-top:1px solid var(--work-edge);display:grid;gap:5px;font-size:14px;line-height:1.42;padding:10px 0;overflow-wrap:anywhere}
+    & .ln-class-week aside>div {border-top:1px solid var(--work-edge);display:grid;gap:3px;font-size:14px;line-height:1.42;padding:8px 0;overflow-wrap:anywhere}
     & .ln-class-week aside strong {color:var(--work-active)}
     & .ln-class-week .kdz-week-tw {overflow-x:auto}
     & .ln-class-week table {border-collapse:collapse;table-layout:fixed;width:100%}

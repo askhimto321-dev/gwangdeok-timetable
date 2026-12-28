@@ -62,7 +62,7 @@
   }
   /* 구간·결과에 사용되는 주황색과 탐색 중인 탭의 강조색을 구분한다. */
   html:root[data-kd-ui="dark"] body .kdn-app {
-    & :is(.susi-beta-view-tabs,.kdn-report-pages)>button[aria-selected=true] {
+    & .susi-beta-view-tabs>button[aria-selected=true] {
       color:var(--kdn-accent)!important;background:var(--kdn-accent-soft)!important;border-color:transparent!important;
       & b {color:var(--kdn-accent)!important}
       & small {color:var(--kdn-ink-soft)!important}

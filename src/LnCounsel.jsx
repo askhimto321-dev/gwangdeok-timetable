@@ -1,13 +1,14 @@
 import React, { useMemo, useRef, useState } from "react";
-import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Bookmark, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Bookmark, Printer, Save, Loader2, ChevronLeft, ChevronRight, ChevronDown, Search, X } from "lucide-react";
 import "./lnCounsel.css";
+import { NaviBandBadge, NaviTypeBadge } from "./NaviBadges.jsx";
 import { AdmissionStatusIcon } from "./AdmissionStatusIcon.jsx";
 import { gradeGapLabel, validGrade } from "./admissionMetrics.js";
 import { printElement } from "./tableExport.js";
 import { minimumDisplay, minimumYearLabel } from "./naviMinimum.js";
 import { favoriteAdmissionSelection, cutsForFavorite } from "./favoriteAdmission.js";
 import { supportBandFor } from "./naviVisuals.jsx";
-import { counselingFactsForFavorite, buildCounselingFactIndex, studentNaviGrade } from "./SusiNaviBeta.jsx";
+import { counselingFactsForFavorite, buildCounselingFactIndex, useStudentNaviGrade } from "./SusiNaviBeta.jsx";
 
 // Only interpret the two inline styles offered by the editor. All saved text remains React text.
 export function NoteBody({ note }) {
@@ -23,7 +24,7 @@ function Roster({ roster, sid, onSelect, records, disabled }) {
   const current = Math.max(0,Math.min(Math.ceil(rows.length/8)-1,page ?? Math.floor(rows.findIndex(([id])=>id===sid)/8)));
   return <aside className="v7-roster">
     <label><Search size={16}/><input type="search" value={query} placeholder="이름 또는 학번" aria-label="상담 학생 검색" onChange={e=>{setQuery(e.target.value);setPage(0)}}/></label>
-    <div className="v7-between"><b>학생 목록</b><small>{rows.length}명</small></div>
+    <div className="v7-between"><b>상담 중 · {sid} {roster?.[sid]?.name}</b><small>검색 결과 {rows.length}명</small></div>
     <div className="v7-roster-list">{rows.slice(current*8,current*8+8).map(([id,info])=>{
       const recent=(records?.[id]||[]).map(n=>n.date).filter(Boolean).sort().pop();
       return <button type="button" data-kdn-bare key={id} onClick={()=>onSelect(id)} aria-pressed={sid===id} disabled={disabled}>
@@ -36,7 +37,7 @@ function Roster({ roster, sid, onSelect, records, disabled }) {
 }
 
 export function CounselDesk({ compact = false, sid, identity, roster, onSelect, records, notes, surveyCard, count, onCards,
-  date, setDate, text, setText, onSave, saving, attachments, onHistory, pending, meta, setMeta }) {
+  date, setDate, text, setText, onSave, saving, failed, saved, attachments, onHistory, pending, meta, setMeta }) {
   const ref=useRef(null);
   function format(action) {
     const area=ref.current;
@@ -51,22 +52,31 @@ export function CounselDesk({ compact = false, sid, identity, roster, onSelect, 
     if (sid!==id && (!pending || window.confirm("학생을 바꿀까요? 작성 중인 내용은 이 화면에서만 임시로 유지됩니다."))) onSelect(id);
   }
   const [showRoster,setShowRoster]=useState(false);
-  return <section className={`v7-notes${compact ? " ln-side-notes no-print" : " ac-notes"}`} data-tour="cs-notes">
+  const [focus,setFocus]=useState(false);
+  const [more,setMore]=useState(false);
+  const folded=focus && !more;
+  return <section data-writing={focus} data-folded={folded} className={`v7-notes${compact ? " ln-side-notes no-print" : " ac-notes"}`} data-tour="cs-notes">
     <fieldset disabled={saving} className="v7-compose no-print" aria-label="상담 기록 작성">
       <div className="v7-between"><div><h4>{compact ? identity.name : "새 상담 기록"}</h4>
+        {!compact && <div className="v7-seg" role="group" aria-label="상담 기록 화면">
+          <button type="button" data-kdn-bare aria-pressed={!focus} onClick={()=>setFocus(false)}>A 이력과 기록</button>
+          <button type="button" data-kdn-bare aria-pressed={focus} onClick={()=>{setFocus(true);setMore(false)}}>B 작성 중심</button>
+        </div>}
+        {focus && <button type="button" data-kdn-bare aria-expanded={more} onClick={()=>setMore(!more)}>{date} · {meta.kind} · {meta.topic} {more?"접기":"변경"}</button>}
+        {focus && <button type="button" data-kdn-bare onClick={()=>onHistory()}>이전 기록 {notes.length}건</button>}
         {!compact && roster && <button type="button" data-kdn-bare aria-expanded={showRoster} onClick={()=>setShowRoster(!showRoster)}><Search size={14}/> 학생 목록</button>}
-      </div><input type="date" aria-label="상담일" value={date} onChange={e=>setDate(e.target.value)}/></div>
+      </div>{!folded && <input type="date" aria-label="상담일" value={date} onChange={e=>setDate(e.target.value)}/>}</div>
       {!compact && roster && showRoster && <Roster sid={sid} roster={roster} records={records} onSelect={choose} disabled={saving}/>}
-      <div className="v7-between"><div className="v7-seg">{["학생 상담","학부모 상담","기타"].map(kind=><button type="button" data-kdn-bare key={kind} aria-label={kind} aria-pressed={meta.kind===kind} onClick={()=>setMeta({...meta,kind})}>{kind}</button>)}</div>
-      <select value={meta.topic} onChange={e=>setMeta({...meta,topic:e.target.value})} aria-label="상담 주제">{["수시 지원","진로 탐색","교과 선택","모의고사","학습 상담","기타"].map(t=><option key={t}>{t}</option>)}</select></div>
+      {!folded && <div className="v7-between"><div className="v7-seg">{["학생 상담","학부모 상담","기타"].map(kind=><button type="button" data-kdn-bare key={kind} aria-label={kind} aria-pressed={meta.kind===kind} onClick={()=>setMeta({...meta,kind})}>{kind}</button>)}</div>
+      <select value={meta.topic} onChange={e=>setMeta({...meta,topic:e.target.value})} aria-label="상담 주제">{["수시 지원","진로 탐색","교과 선택","모의고사","학습 상담","기타"].map(t=><option key={t}>{t}</option>)}</select></div>}
       <div className="v7-editor"><div className="v7-between"><div>{[Bold,Italic,List,ListOrdered].map((Icon,i)=><button type="button" key={i} data-kdn-bare title={["굵게","기울임","글머리표","번호 매기기"][i]} onClick={()=>format(i)}><Icon size={16}/></button>)}</div><small>상담 기록</small></div>
       <textarea ref={ref} value={text} onChange={e=>setText(e.target.value)} placeholder="상담 내용과 다음에 확인할 사항" aria-label="상담 내용"/>
       {attachments}</div>
       <div className="v7-between"><label htmlFor="v7-next">다음 상담</label><input type="date" id="v7-next" aria-label="다음 상담" min={date} value={meta.nextDate} onChange={e=>setMeta({...meta,nextDate:e.target.value})}/></div>
-      <div className="v7-between"><small role="status">{saving ? "상담 내용을 저장하고 있습니다." : meta.nextDate && meta.nextDate<date ? "다음 상담일을 확인하세요." : pending ? "저장 전" : "저장된 기록 "+notes.length+"건"}</small>
-      <div><button type="button" data-kdn-bare className="v7-save" disabled={saving || !pending || !!(meta.nextDate && meta.nextDate<date)} onClick={onSave}>{saving ? <Loader2 aria-hidden="true" className="v7-saving" size={15}/> : <Save size={15}/>}{saving?"저장 중":"기록 저장"}</button></div></div>
+      <div className="v7-between"><small role="status">{saving ? "상담 내용을 저장하고 있습니다." : meta.nextDate && meta.nextDate<date ? "다음 상담일을 확인하세요." : failed ? "저장 실패" : pending ? "저장 전" : saved ? "상담 기록 저장 완료" : "저장된 기록 "+notes.length+"건"}</small>
+      <div><button type="button" data-kdn-bare className="v7-save" disabled={saving || !pending || !!(meta.nextDate && meta.nextDate<date)} onClick={onSave}>{saving ? <Loader2 aria-hidden="true" className="v7-saving" size={15}/> : <Save size={15}/>}{saving?"저장 중":failed?"다시 저장":"기록 저장"}</button></div></div>
     </fieldset>
-    {!compact && <div className="v7-history">
+    {!compact && !focus && <div className="v7-history">
       {surveyCard || <aside className="no-print"><h4>사전 설문</h4><small>아직 제출한 설문이 없습니다.</small></aside>}
       <aside className="no-print"><h4>이전 기록 <small>{notes.length}건</small></h4>{notes.slice(0,3).map((note,index)=><button type="button" data-kdn-bare key={note.id+":"+index} onClick={()=>onHistory(index)}><div className="v7-between"><b>{note.topic || note.kind || "상담 기록"}</b><small>{note.date?.slice(5).replace("-",".")}</small></div><span>{note.text ? <NoteBody note={note}/> : "첨부 파일"}</span></button>)}
       {notes.length===0?<p>아직 저장한 기록이 없습니다.</p>:<button type="button" data-kdn-bare onClick={()=>onHistory()}>전체 기록 보기 ›</button>}</aside>
@@ -77,6 +87,14 @@ export function CounselDesk({ compact = false, sid, identity, roster, onSelect, 
 
 function displayGrade(value) {
   return validGrade(value)?.toFixed(2) ?? "—";
+}
+
+function ChoiceTrack({type, track}) {
+  const name = track && track !== type ? track : "";
+  return <span className="ln-route">
+    {type && <small><NaviTypeBadge kind={type}/></small>}
+    {(name || !type) && <span>{name || "전형 미지정"}</span>}
+  </span>;
 }
 
 function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
@@ -91,8 +109,11 @@ function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
       {matches.map(({item,i,type,track})=>{
         const detail=[item.department,type,track].filter(Boolean).join(" · ");
         return <button type="button" data-kdn-bare key={i} disabled={locked || full} aria-label={item.university+" "+detail+" 담기"} onClick={()=>onPick(i,item)}>
-          <span><b>{item.university}</b><small>{detail}</small></span>
-          {busy==="add-"+i ? <Loader2 className="v7-saving" size={16}/> : <Plus size={17}/>}
+          <span className="ln-candidate-info">
+            <span><b>{item.university}</b> {item.department}</span>
+            <ChoiceTrack type={type} track={track}/>
+          </span>
+          <span className="ln-pick">{busy==="add-"+i ? <Loader2 className="v7-saving" size={16}/> : <Plus size={15}/>}담기</span>
         </button>;
       })}
       {!matches.length && <p>{query ? "일치하는 후보가 없습니다." : "담을 수 있는 관심 학과가 없습니다. 수시 NAVI에서 모집단위를 찾아보세요."}</p>}
@@ -103,7 +124,9 @@ function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
 
 export function CounselCards({ items, student, identity, sid, data, state, cutRows, onRemove, busy, onOpen, onNotes, onAdd, error, pool, onPick }) {
   const printRef=useRef(null);
-  const grade=useMemo(()=>studentNaviGrade(data,student || {sid}),[data,student,sid]);
+  const [openReason,setOpenReason]=useState(null);
+  const reasonId=React.useId();
+  const grade=useStudentNaviGrade(data, student);
   const indexes=useMemo(()=>buildCounselingFactIndex(data,null),[data]);
   const cards=useMemo(()=>{
     return items.map(item=>{
@@ -114,27 +137,31 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
       const facts=counselingFactsForFavorite({favorite:item,student:student || {},data:data || {},indexes});
       const ev=facts.minimums.length===1 ? facts.minimums[0].evaluation : null;
       const minimum=minimumDisplay(ev);
-      return {item,type,track:track===type?"":track,cut,band,ev,minimum};
+      const reason = facts.needsDepartment ? "모집단위를 선택하면 전형별 최저 기준을 확인할 수 있습니다."
+        : facts.minimums.length>1 ? "여러 전형의 기준이 있습니다. NAVI에서 세부 전형을 확인하세요."
+        : minimum.reason;
+      return {item,type,track:track===type?"":track,cut,band,ev,minimum,reason};
     });
   },[data,indexes,student,items,grade.value,grade.cutoffBasis,cutRows]);
   const locked=!!busy || state!=="ready";
   const count=cards.length;
   const basis=grade.cutoffBasis+"% 컷";
-  return <section className="v7-cards ln-plan no-print">
+  return <section className="v7-cards ln-plan no-print" data-compact={count>=5}>
     <div className="ln-plan-sheet" ref={printRef}>
       <div className="ln-plan-title">
         <div>
           <div className="ln-plan-who">{student?.admissionYear && <span>{student.admissionYear}학년도</span>}{identity.name} · {sid}</div>
-          <h4>수시지원 카드 <span aria-live="polite">{count} / 6</span></h4>
+          <h4>수시지원 카드 <span aria-live="polite">{count} / 6</span>
+            <span className="ln-capacity no-print" aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i} data-filled={i<count}/>)}</span>
+          </h4>
         </div>
-        <div className="ln-capacity" aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i} data-filled={i<count}/>)}</div>
         <div className="ln-plan-actions no-print">
           <button data-kdn-bare type="button" onClick={onNotes}><NotebookPen size={16}/>상담 기록</button>
-          <button data-kdn-bare type="button" disabled={!count||locked} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={16}/>한 장 인쇄·PDF</button>
+          <button data-kdn-bare type="button" disabled={!count||locked} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={16}/>인쇄·PDF</button>
         </div>
       </div>
       <div className="ln-plan-meta">
-        <span>9등급 환산 <b>{displayGrade(grade.value)}</b></span>
+        <span>{grade.method === "native" ? "9등급제 원등급" : grade.method === "statistical" ? `통계 Beta · ${grade.group}` : "기존 환산"} <b>{displayGrade(grade.value)}</b></span>
         <span>2026 공개 {basis}</span>
         <span>{student?.latestMockLabel ? student.latestMockLabel+" 모의고사 기준" : "모의고사 미등록"}</span>
       </div>
@@ -144,26 +171,43 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
         <colgroup><col/><col/><col/><col/><col/><col/><col className="no-print"/></colgroup>
         <thead><tr><th scope="col">순번</th><th scope="col">대학 · 모집단위</th><th scope="col">전형</th>
           <th scope="col">{basis}</th><th scope="col">지원 구간</th><th scope="col">수능 최저</th><th scope="col" className="no-print">빼기</th></tr></thead>
-        <tbody>{cards.map(({item,type,track,cut,band,ev,minimum},i)=>{
+        <tbody>{cards.map(({item,type,track,cut,band,ev,minimum,reason},i)=>{
           const label=[item.university,item.department,type,track].filter(Boolean).join(" ");
           const year=minimumYearLabel(ev,student);
           const sameYear=ev?.year && year===student?.admissionYear+"학년도 기준";
-          return <tr key={label+i}>
+          const key=JSON.stringify([sid,item.region,label,i]);
+          const expanded=openReason===key;
+          const sourceUrl=ev?.linkCode==="hannam-2028" && /^https:\/\/ibsi\.hannam\.ac\.kr\//.test(ev.sourceUrl) ? ev.sourceUrl : null;
+          const statusLabel=ev?.label || minimum.label;
+          const explain=!!sourceUrl || (["manual","unlinked","not-listed","source-pending","unavailable"].includes(minimum.status) && !!reason);
+          const verdict=<span title={reason} data-state={minimum.status}>
+            <AdmissionStatusIcon status={minimum.status}/><span>{statusLabel}</span>
+            {explain && <ChevronDown className="no-print" size={14} aria-hidden="true"/>}
+          </span>;
+          return <React.Fragment key={key}><tr>
             <td>{String(i+1).padStart(2,"0")}</td>
             <th scope="row"><button type="button" data-kdn-bare className="ln-choice-link" title="수시 NAVI에서 상세 보기" onClick={()=>onOpen(item.university,item.department)} aria-label={label+" NAVI에서 상세 보기"}>
               <b>{item.university} <span className="no-print cs-navi">NAVI <ArrowUpRight size={13}/></span></b>
               <span>{item.department||"학과 미선택"}</span>
             </button></th>
-            <td>{type && <small>{type}</small>}<span>{track || (!type && "전형 미지정")}</span></td>
+            <td><ChoiceTrack type={type} track={track}/></td>
             <td data-label={basis}>{displayGrade(cut)}</td>
-            <td><b data-band={band?.label}>{band?.label || (validGrade(cut) ? "환산 필요" : "컷 미연결")}</b>
-              {band && <small>{gradeGapLabel(band.diff)}</small>}</td>
-            <td><span title={minimum.reason} data-state={minimum.status}>
-              <AdmissionStatusIcon status={minimum.status}/><span>{minimum.label}</span></span>{ev?.year && !sameYear && <small>{year}</small>}</td>
+            <td><span className="ln-band-gap"><b>{band ? <NaviBandBadge label={band.label}/> : validGrade(cut) ? "환산 필요" : "컷 미연결"}</b>
+              {band && <small data-gap={Math.sign(Math.round(band.diff*100))}>{gradeGapLabel(band.diff)}</small>}</span></td>
+            <td>{explain ? <button type="button" data-kdn-bare className="ln-reason" aria-expanded={expanded}
+              aria-controls={expanded ? reasonId : undefined} aria-label={label+" "+statusLabel+" 사유"}
+              onClick={()=>setOpenReason(expanded ? null : key)}>{verdict}</button> : verdict}
+              {ev?.year && !sameYear && <small>{year}</small>}</td>
             <td className="no-print"><button data-kdn-bare type="button" aria-label={label+" 빼기"} disabled={locked}
               onClick={()=>{if(window.confirm(label+" 지원안을 뺄까요?"))onRemove(i,item);}}>
               {busy==="rm-"+i ? <Loader2 className="v7-saving" size={15}/> : <X size={16}/>}</button></td>
-          </tr>;
+          </tr>
+          {explain && expanded && <tr className="ln-reason-row no-print">
+            <td colSpan={7} id={reasonId}><strong>수능 최저 안내</strong> {reason}
+              {sourceUrl && <> <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{ev.source || "입학처 원문"} <ArrowUpRight size={14}/></a></>}
+            </td>
+          </tr>}
+          </React.Fragment>;
         })}</tbody>
       </table> : state==="ready" && <div className="ln-plan-empty">
         <b>첫 지원 대학을 선택해 주세요.</b><span>관심 대학에서 담거나 수시 NAVI에서 모집단위를 찾아 추가할 수 있습니다.</span>

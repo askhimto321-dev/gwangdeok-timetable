@@ -1,4 +1,5 @@
 import test from "node:test";
+import { sidProblem } from "../src/projectMembers.js";
 import assert from "node:assert/strict";
 import { applyProjectAction, blankProject, projectIssues } from "../src/projectFlow.js";
 import { contentIssues, defaultRules, isFiller, orderIssues, slotNotices, validateSlots } from "../src/projectRules.js";
@@ -103,4 +104,19 @@ test("계획서는 한 쪽을 넘으면 회차 사이에서 나누고 서명란�
     const session=measure(sheets[0]).grid.at(-2).cells;
     assert.ok(session.every(c=>c.content.every(p=>p.align==="center")));
   }
+});
+
+test("학번이 틀린 학생과 까닭을 함께 알려 준다",()=>{
+  const roster=[{sid:"10101",name:"예시학생"},{sid:"20105",name:"예시둘"}];
+  for (const [member,why] of [[{sid:"10101",name:"예시학생"},""],[{sid:"10199",name:"예시학생"},"명단 학번 10101"],
+      [{sid:"20105",name:"예시학생"},"명단 이름 예시둘"],[{sid:"10133",name:"다른이"},"명단에 없음"],
+      [{sid:"40101",name:"예시학생"},"학번 형식 오류"],[{sid:"10100",name:"예시학생"},"학번 형식 오류"]])
+    assert.equal(sidProblem(member,roster),why);
+  assert.equal(sidProblem({sid:"20301",name:"예시학생"}),"");
+  assert.equal(sidProblem({sid:"30301",name:"예시학생"}),"2026학년도 3학년 · 졸업");
+});
+
+test("같은 낱말만 되풀이한 글은 빈 내용으로 보고 실제 활동 내용은 통과시킨다",()=>{
+  for (const text of ["저쩌고 저쩌고","어쩌고저쩌고","활동 활동 활동","테스트테스트"]) assert.equal(isFiller(text),true,text);
+  for (const text of ["토의","자료 조사 및 자료 정리","도서관","3층 303호","발표 자료 만들기"]) assert.equal(isFiller(text),false,text);
 });

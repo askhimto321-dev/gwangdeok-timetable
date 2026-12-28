@@ -7,6 +7,20 @@
       font-family:var(--kd-title-font)!important;font-size:22px!important;font-weight:800!important;
     }
     & .vp-task-slot {order:1;min-width:0;margin-left:6px}
+    & .vp-task-slot:not(:empty) {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+    & .vph-extra:empty {display:none}
+    /* 좁은 창에서는 그림과 ‘가상 자료’ 표시를 빼 마감 알림까지 한 줄에 둔다. */
+    @media (max-width:1440px) {
+      & :is(.vph-tasks button svg,.vph-who .vp-practice b) {display:none}
+    }
+    & .vph-who {
+      display:flex;align-items:center;gap:8px;padding:0;background:none;border:0;box-shadow:none;font-size:14px;font-weight:600;color:var(--desk-muted);
+      & .vp-practice {display:flex;gap:7px;padding:0;background:none}
+      & :is(.vp-practice b,.vp-real) {margin:0;padding:3px 8px;border-radius:6px;font-size:13px;font-weight:700;white-space:nowrap}
+      & .vp-practice b {color:var(--tone-violet);background:color-mix(in srgb,var(--tone-violet) 10%,var(--desk-paper))}
+      & .vp-real {color:var(--tone-amber);background:color-mix(in srgb,var(--tone-amber) 11%,var(--desk-paper));border:0}
+      & select {width:auto;min-height:32px;padding:4px 8px;border:1px solid var(--desk-line);border-radius:6px;background:var(--desk-paper);color:var(--desk-ink);font-size:14px;font-weight:600}
+    }
     & .vph-tasks {
       display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:3px;
       background:var(--desk-paper);border:1px solid var(--desk-line);border-radius:9px;
@@ -73,11 +87,11 @@
       & .kvc-tabs button[role=tab] em.t-warn {
         background:var(--vd-caution)!important;color:var(--desk-warn)!important;border-color:currentColor;
       }
-      @container volunteer (max-width:1160px) {
+      @container volunteer (max-width:1200px) {
         & .kvc-tabs button[role=tab] {padding-inline:6px!important}
         & .kvc-acts .kvc-menu>button {gap:4px;padding-inline:7px}
       }
-      @container volunteer (max-width:1080px) {
+      @container volunteer (max-width:1165px) {
         grid-template-columns:minmax(0,1fr) auto;
         grid-template-areas:"tabs actions";
         &:has(.vd-scope) {grid-template-areas:"tabs actions" "scope scope"}
@@ -203,7 +217,7 @@
       &>tbody>tr.kvt-row>td {height:44px;font-weight:540;vertical-align:middle}
       &>thead>tr.sub>th.kv-date {color:var(--desk-ink)!important;background:var(--desk-soft)!important}
       &>tbody>tr.kvt-row>td.d {font-size:15px!important;line-height:1.35;font-weight:580;white-space:normal;overflow-wrap:anywhere}
-      &>tbody>tr.kvt-row>td.c {padding-inline:9px!important;overflow-wrap:anywhere;font-size:15px!important;font-weight:660;text-align:left!important}
+      &>tbody>tr.kvt-row>td.c {padding-inline:9px!important;overflow-wrap:anywhere;font-size:15px!important;font-weight:660;text-align:center!important}
       &>tbody>tr.kvt-row>td.n {font-weight:700;font-size:15px!important}
       &>tbody>tr.kvt-row>td.n.k-f:not(.is-diff) {color:var(--desk-link)!important}
       &>tbody>tr.kvt-row>td.n.k-n:not(.is-diff) {color:var(--desk-accent)!important}
@@ -268,7 +282,7 @@
       & .kvc-compact-ledger th {font-weight:700}
       & .kvc-compact-ledger td {font-size:15px;font-weight:660;font-variant-numeric:tabular-nums}
       & .kvc-compact-ledger td.d {font-size:14px!important;font-weight:580;text-align:center!important}
-      & .kvc-compact-ledger td.kv-activity {text-align:left!important;padding-inline:12px;line-height:1.45}
+      & .kvc-compact-ledger td.kv-activity {text-align:center!important;padding-inline:8px;line-height:1.45}
       & .kvc-compact-ledger td.k-f {color:var(--desk-link)!important}
       & .kvc-compact-ledger td.k-n {color:var(--desk-accent)!important}
       & .kvc-compact-ledger strong[data-issue=false] {display:inline-block;margin:0 6px 0 0;vertical-align:middle}

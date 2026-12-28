@@ -1,3 +1,4 @@
+import ToolMark from "./ToolMark.jsx";
 import { markAssigned, saveAssignment, cancelAssignment } from "./plannerEdit.js";
 import { NoticeItem, useCloseNotices } from "./NoticeCenter.jsx";
 import LoadState from "./LoadState.jsx";
@@ -215,7 +216,8 @@ function TodayTasks({ slot, homeSlot, items, upcoming, pending, onToggle, onOpen
   const summary = pending ? `${pending}건 남음` : items.length ? "모두 끝냄" : "일정 없음";
   const show = () => { setOpen(true); dialog.current.showModal(); };
   const active = items.filter(item=>!item.done);
-  const first = active.length ? active : items;
+  const [onlyLeft, filterLeft] = React.useState(false);
+  const first = onlyLeft ? active : [...active, ...items.filter(item=>item.done)];
   const close = () => dialog.current.close();
   const toggle = async item => {
     try { setError((await onToggle(item)) === false); }
@@ -223,19 +225,26 @@ function TodayTasks({ slot, homeSlot, items, upcoming, pending, onToggle, onOpen
   };
   return <>
     {homeSlot && createPortal(<section className="ln-dock-today">
-      <button type="button" data-kdn-bare className="ln-dock-heading" aria-label={`오늘 할 일 전체 보기 · ${summary}`} onClick={show} aria-haspopup="dialog" aria-expanded={open}>
-        <CalendarDays size={16}/>오늘 할 일<small>{pending || (items.length ? "완료" : "0")}</small><ChevronRight size={14}/>
+      <button type="button" data-kdn-bare className="ln-dock-heading" aria-label={`오늘 할 일 전체 보기 · ${summary} · ${items.length}건 중 ${items.length-pending}건 완료`} onClick={show} aria-haspopup="dialog" aria-expanded={open}>
+        <span className="lh-today-title"><b>오늘 할 일</b><small>{summary}</small></span>
+        {items.length > 0 && <span className="lh-ring" aria-hidden="true" style={{"--lh-ratio":(items.length-pending)/items.length*100+"%"}}><b>{items.length-pending} / {items.length}</b></span>}
+        <ChevronRight size={16}/>
       </button>
-      {!items.length && <button type="button" data-kdn-bare className="ln-dock-empty" onClick={onOpen}>내 일정 열기</button>}
+      {!first.length && <p className="lh-clear"><Check size={19}/>{items.length ? "오늘 할 일을 모두 마쳤습니다." : "오늘 등록된 할 일이 없습니다."}</p>}
       {first.slice(0,5).map(item=><button type="button" key={item.occKey} data-kdn-bare className="ln-dock-check" onClick={()=>toggle(item)}
         aria-pressed={item.done} title={item.title+(item.done ? " · 완료 취소" : " · 완료로 표시")}>
-        <i>{item.done && <Check size={13}/>}</i><span>{item.overdue && <em>기한 지남 </em>}{item.title}</span>
+        <i>{item.done && <Check size={14}/>}</i><span>{item.title}</span>
+        {!item.done && (item.overdue ? <em>기한 지남</em> : item.time ? <time>{item.time}</time> : null)}
       </button>)}
+      {first.length > 5 && <button className="lh-rest" type="button" data-kdn-bare onClick={show}>전체 할 일 보기 · {first.length-5}건 더 있음 <ChevronRight size={14}/></button>}
       {error && !open && <div role="alert">저장하지 못했습니다. 다시 시도해 주세요.</div>}
-      {upcoming.length>0 && <div className="ln-dock-soon"><strong>다음 7일</strong>
+      {upcoming.length>0 && <details className="lh-upcoming"><summary>다음 7일 · {upcoming.length}건 미리보기</summary>
         {upcoming.map(item=><button type="button" key={item.occKey} data-kdn-bare onClick={()=>onOpen(item.date)}><b>{item.date.slice(5).replace("-",".")}</b><span>{item.title}</span></button>)}
-      </div>}
-      {items.length>0 && <button className="ln-dock-more" type="button" data-kdn-bare onClick={onOpen}>내 일정 열기 <ChevronRight size={14}/></button>}
+      </details>}
+      <div className="lh-meter">
+        {items.length>0 && <button type="button" data-kdn-bare role="switch" aria-checked={onlyLeft} onClick={()=>filterLeft(x=>!x)}><i/>남은 일만</button>}
+        <button type="button" data-kdn-bare className="lh-planner" onClick={onOpen}><CalendarDays size={16}/>내 일정 <ChevronRight size={14}/></button>
+      </div>
     </section>,homeSlot)}
     {createPortal(<button type="button" data-kdn-bare className="kdp-today-trigger" aria-haspopup="dialog"
       aria-label={`오늘 할 일 ${summary}`} title={`오늘 할 일 · ${summary}`} aria-expanded={open}
@@ -477,11 +486,11 @@ export default function TeacherPlanner({ owner, ownerName = "", calendar, showTo
     {all != null && <PlannerPrint view={view === "sent" && !canAssign ? "month" : view} period={period} periodName={periodName} dates={periodDates}
       byDate={byDate} school={school} cells={cells} agenda={agenda} sent={sent} nameOf={nameOf} />}
     <section className="kdp-head">
-      <div className="t"><b>내 일정</b><small>나만 보는 일정이에요. 링크·파일도 붙일 수 있어요(학생 개인정보는 적지 마세요).</small></div>
+      <div className="t"><b><ToolMark tool="planner"/>내 일정</b><small>나만 보는 일정이에요. 링크·파일도 붙일 수 있어요(학생 개인정보는 적지 마세요).</small></div>
       <div className="acts">
         {perm === "default" && <button type="button" className="kdp-btn" onClick={askPermission}><Bell size={15} />브라우저 알림 켜기</button>}
         {perm === "granted" && <span className="kdp-perm"><BellRing size={14} />브라우저 알림 켜짐</span>}
-        <button type="button" className="kdp-btn kdp-print" disabled={all == null} onClick={() => window.print()} title="보고 있는 기간의 일정 인쇄 또는 PDF 저장"><Printer size={15}/>인쇄 · PDF</button>
+        <button type="button" className="kdp-btn kdp-print" disabled={all == null} onClick={() => window.print()} title="보고 있는 기간의 일정 인쇄 또는 PDF 저장"><Printer size={15}/>인쇄·PDF</button>
         <button type="button" className="kdp-btn" onClick={exportIcs} title="휴대폰·구글·아웃룩 캘린더로 가져갈 수 있는 .ics 파일"><Download size={15} />캘린더 파일(.ics)</button>
         {canAssign && <button type="button" className="kdp-btn" onClick={() => newItem(selected, true)}><Send size={15} />일정 보내기</button>}
         <button type="button" className="kdp-btn pri" onClick={() => newItem()}><Plus size={15} />일정 추가</button>

@@ -1,3 +1,5 @@
+import { useWorkSummary } from "./workSummary.js";
+import ToolMark from "./ToolMark.jsx";
 import { createTaskEditor, taskFields } from "./handoverEdit.js";
 import LoadState from "./LoadState.jsx";
 // 선생님 ZONE '업무 인수인계': 부서별 업무분장(담당 → 세부 업무)에서 업무를 골라
@@ -13,10 +15,11 @@ import "./handoverWorkspace.css";
 import HandoverViews, { loadMode, ViewSwitch } from "./HandoverViews.jsx";
 import HandoverStepForm from "./HandoverStepForm.jsx";
 import HandoverDocument from "./HandoverDocument.jsx";
+import StartPanel from "./StartPanel.jsx";
 import { isNewUi } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarDays, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, CheckCircle2, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho } from "./handover.js";
 import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, deptMembers } from "./handover.js";
@@ -176,18 +179,27 @@ export default function Handover({ actor = null, accounts = null, canManage = fa
   };
   return <div className="kho ho-work"><style>{CSS}</style>
     <header className="kho-top">
-      <h1>업무 인수인계</h1>
+      <h1><ToolMark tool="handover"/>업무 인수인계</h1>
       <select aria-label="부서 선택" className="ho-dept" disabled={!dept} value={mineOnly && allDepts ? "" : dept?.id || ""}
         onChange={e => { resetView(); setAllDepts(!e.target.value); if (e.target.value) setDeptId(e.target.value); }}>
         {mineOnly && <option value="">전체 부서</option>}
         {!dept && <option value="">등록된 부서 없음</option>}
         {data.depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
       </select>
-      <div className="ho-modes" role="group" aria-label="업무 보기">
-        {[["month","월별 일정", CalendarDays],["role","담당자별", Users],...(isTeacher ? [["mine","내 업무", CheckCircle2]] : [])].map(([key,label,Icon]) =>
-          <button key={key} type="button" data-kdn-bare aria-pressed={!manage && !assignOpen && layout === key}
-            onClick={() => { if (manage || assignOpen || key !== layout) changeView(key); }}><Icon size={16}/>{label}</button>)}
-      </div>
+      {!folded && <label className="ho-list-group" data-has-detail={canFold || undefined}>
+        업무 목록
+        <select aria-label="업무 목록 분류" aria-controls={listId} value={manage || assignOpen ? "" : layout}
+          onChange={e => {
+            changeView(e.target.value);
+            // 월별 목록이 첫 업무를 자동으로 열어도 방금 고른 목록을 유지한다.
+            setListFolded(false);
+          }}>
+          {(manage || assignOpen) && <option value="" disabled>목록 선택</option>}
+          <option value="month">월별 일정</option>
+          <option value="role">담당자별</option>
+          {isTeacher && <option value="mine">내 업무</option>}
+        </select>
+      </label>}
       {folded && listButton}
       <div className="ho-actions">
         {canManage && <button type="button" data-kdn-bare className="kho-ghost" disabled={!dept} aria-pressed={assignOpen} onClick={() => changeView(assignOpen ? layout : "assign")}><UserCog size={15} /> 담당자 배정</button>}
@@ -347,7 +359,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
     return () => media.removeEventListener("change", resize);
   }, []);
   const [compactNotes, setCompactNotes] = React.useState(desktop);
-  const [mode, setMode] = React.useState(loadMode); // A 목록, C 실행표, D 한 장 인계서(인쇄 메뉴에서 연다)
+  const [mode, setMode] = React.useState(loadMode); // A 월별, B 담당자별, C 실행표, D 한 장 인계서
   const [current, select] = React.useState("");
   const [editId, setEditId] = React.useState("");
   const [documentEdit, setDocumentEdit] = React.useState(false);
@@ -515,6 +527,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
       pane.style.removeProperty("--kh-bar-height");
     };
   }, [sheet, tab]);
+  useWorkSummary("z-handover", task ? `최근 업무 · ${task.steps.filter(s=>doneNow(s)).length}/${task.steps.length}단계 완료` : "");
   if (!task) return <div className="kho-task"><LoadState title="업무 내용" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry} compact/></div>;
   const brief = [["summary", "업무 요약", "무엇을, 누구와, 언제 하는 업무인지", Info], ["must", "주의 사항", "놓치면 안 되는 점, 연락처", AlertTriangle], ["changes", "변경·제안", "예: 평가회 영상 대신 팜플렛 제작", FilePenLine]];
   const filledBrief = brief.filter(([k]) => task[k].trim());
@@ -677,12 +690,13 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
         onFiles={()=>{setDocumentEdit(false);setTab("files");}}/>}
       {tab === "timeline" && !documentView && <>
         {task.steps.length === 0 && <div className="kho-empty">
-          {!canEdit && <p>등록된 업무 단계가 없습니다.</p>}
-          {canEdit && <div className="row">
+          <StartPanel icon={ClipboardList} tone="amber" headline="아직 적은 단계가 없어요" steps={canEdit ? stepTemplate(duty.text).map(s => s.title).slice(0, 6) : []}>
+          {canEdit && <>
             <button type="button" data-kdn-bare className="kho-pri" onClick={sheet ? addSingle : () => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: [newStep()] })); }}><Plus size={14} /> 첫 단계 추가</button>
             <button type="button" data-kdn-bare className="kho-ghost" onClick={() => setPasteOpen(true)}><ClipboardPaste size={14} /> 시트 붙여넣기</button>
-            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시 사용</button>
-          </div>}
+            <button type="button" data-kdn-bare className="kho-ghost" onClick={() => { clearFilters(); setEditing(true); edit(t => ({ ...t, steps: stepTemplate(duty.text) })); }}><Wand2 size={14} /> 예시로 채우기</button>
+          </>}
+          </StartPanel>
         </div>}
         {sheet ? (task.steps.length > 0 && <HandoverViews
           {...{task,visibleSteps,mode,filters,setFilters,people,duty,canEdit,editStep,onAddToPlanner,whoLabel,

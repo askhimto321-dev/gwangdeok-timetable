@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from "react";
-import { FileDown, FileInput, FileText, Printer, X } from "lucide-react";
+import { FileDown, FileInput, FileText, Printer, Save, X } from "lucide-react";
 import { certificateDefaults } from "./serviceForms.js";
 import { serviceAreas, serviceSource } from "./serviceSources.js";
 import { formatMinutes } from "./projectFlow.js";
@@ -8,7 +8,14 @@ import "./projectCertificate.css";
 
 const formats=[["hwp","HWP 다운로드",FileDown],["hwpx","HWPX 다운로드",FileDown],["pdf","PDF 다운로드",FileText],["print","인쇄",Printer]];
 
-export default function ProjectCertificate({project,format,onOutput,close}) {
+const hoursNote={
+  free:"여기서 고친 시간은 이 확인서에만 적용됩니다. 계속 쓸 시간은 봉사시간 탭에서 저장하세요.",
+  edit:"저장하면 확정 기록과 학생 실적에도 반영됩니다.",
+  tab:"확정된 시간은 봉사시간 탭에서 고칩니다.",
+  locked:"확정된 시간은 관리자나 검토 담당자가 고칩니다.",
+};
+
+export default function ProjectCertificate({project,format,onOutput,close,hours="free",saveHours}) {
   const modal=useRef(null);
   const [{participants,options,plan}]=useState(()=>certificateDefaults(project));
   const [values,setValues]=useState(()=>Object.fromEntries(participants.map(m=>[m.sid,asTime(options.minutes[m.sid])])));
@@ -16,7 +23,7 @@ export default function ProjectCertificate({project,format,onOutput,close}) {
   const imported=useRef(options);
   const [sources]=useState(()=>[["plan","계획서"],["actual","보고서"]].map(([field,label])=>
     ({label,details:serviceSource(project,field)})));
-  const [running,setRunning]=useState(false);
+  const [running,setRunning]=useState("");
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
   useLayoutEffect(()=>{
@@ -30,7 +37,9 @@ export default function ProjectCertificate({project,format,onOutput,close}) {
   const count=participants.filter(m=>!invalid(m) && minutes[m.sid]>0).length;
   const bad=participants.find(invalid);
   const last=project.actual.map(s=>s.date).sort().at(-1);
-  const reason=bad ? bad.sid+" 학생의 인정 시간을 확인하세요." : !count ? "인정 시간이 있는 학생이 없습니다." :
+  const recorded=certificateDefaults(project).options.minutes;
+  const unsaved=hours==="edit" && participants.some(m=>minutes[m.sid]!==recorded[m.sid]);
+  const reason=bad ? bad.sid+" 학생의 인정 시간을 확인하세요." : unsaved ? "고친 인정 시간을 먼저 저장하세요." : !count ? "인정 시간이 있는 학생이 없습니다." :
     !form.area ? "봉사 영역을 선택하세요." : !form.date || form.date<last ? "마지막 활동일 당일이나 그 이후를 선택하세요." :
     !form.place.trim() || !form.content.trim() ? "장소와 활동 내용을 입력하세요." : "";
   const field=key=>({value:form[key],onChange:e=>setForm({...form,[key]:e.target.value})});
@@ -47,23 +56,35 @@ export default function ProjectCertificate({project,format,onOutput,close}) {
   }
   async function run(kind){
     if(reason || running)return;
-    setRunning(true);setError("");setMessage("");
+    setRunning("문서를 만드는 중입니다.");setError("");setMessage("");
     try {
       await onOutput(kind,{...form,minutes});
       if(kind!=="print")setMessage("확인서 "+kind.toUpperCase()+" 파일을 만들었습니다.");
     } catch(e){setError(e.message||"확인서를 만들지 못했습니다.");}
-    finally{setRunning(false);}
+    finally{setRunning("");}
   }
+  async function save(){
+    if(bad || !unsaved || running)return;
+    setRunning("인정 시간을 저장하는 중입니다.");setError("");setMessage("");
+    try {
+      await saveHours(minutes);
+      setMessage("인정 시간을 저장했습니다.");
+    } catch(e){setError(e.message||"인정 시간을 저장하지 못했습니다.");}
+    finally{setRunning("");}
+  }
+  const leave=()=>{
+    if(!running && (!unsaved || window.confirm("저장하지 않은 인정 시간이 있습니다. 저장하지 않고 닫을까요?")))close();
+  };
   const review=project.status!=="approved";
   return <dialog className="vp-cert" aria-label="봉사활동 실시 확인서" ref={modal}
-    onCancel={e=>{e.preventDefault();if(!running)close();}}
+    onCancel={e=>{e.preventDefault();leave();}}
     onChange={()=>{setError("");setMessage("");}}>
     <header className="vp-head">
       <div><h2>봉사활동 실시 확인서</h2><span className="vp-badge">{review?"심의 전 · 검토용":"확정"}</span>
         {project.preview && <span className="vp-badge amber">연습용</span>}</div>
-      <button type="button" className="vp-btn small plain" data-kdn-bare onClick={close} disabled={running} aria-label="확인서 닫기"><X size={19}/></button>
+      <button type="button" className="vp-btn small plain" data-kdn-bare onClick={leave} disabled={!!running} aria-label="확인서 닫기"><X size={19}/></button>
     </header>
-    <fieldset disabled={running}>
+    <fieldset disabled={!!running}>
       <div className="vpc-meta"><strong>{project.title}</strong><span>{project.teacherName} 선생님</span>
         {!!plan && <span>계획 {formatMinutes(plan)}</span>}</div>
       <div className="vpc-import" role="group" aria-label="확인서에 불러올 문서">
@@ -80,16 +101,18 @@ export default function ProjectCertificate({project,format,onOutput,close}) {
         <label>활동 장소<textarea rows={2} {...field("place")} required/></label>
         <label className="vpc-content">활동 내용<textarea rows={2} {...field("content")} required/></label>
       </div>
-      <h3>학생별 인정 시간 <b>{count}명</b></h3>
-      <HoursEditor rows={participants} values={values} setValues={next=>{setValues(next);setError("");setMessage("");}}>
+      <div className="vpc-hours"><h3>학생별 인정 시간 <b>{count}명</b></h3>
+        {hours==="edit" && <button type="button" className="vp-btn small primary" data-kdn-bare disabled={!unsaved||!!bad} onClick={save}>
+          <Save size={15} aria-hidden="true"/>인정 시간 저장</button>}</div>
+      <HoursEditor rows={participants} values={values} readOnly={hours==="tab"||hours==="locked"} setValues={next=>{setValues(next);setError("");setMessage("");}}>
         {capped>0 && <p className="vp-warn">계획 시간을 넘긴 {capped}명은 최대 {formatMinutes(plan)}까지 인정됩니다.</p>}
       </HoursEditor>
-      <p className="vp-note">여기서 고친 시간은 이 확인서에만 적용됩니다. 계속 쓸 시간은 봉사시간 탭에서 저장하세요.</p>
+      <p className="vp-note">{hoursNote[hours]}</p>
     </fieldset>
     <footer className="vp-actions">
-      <span role={error?"alert":"status"}>{running?"문서를 만드는 중입니다.":error||reason||message}</span>
+      <span role={error?"alert":"status"}>{running||error||reason||message}</span>
       {formats.map(([key,label,Icon])=><button type="button" key={key} data-kdn-bare
-        className={"vp-btn"+(key===format?" primary":"")} disabled={!!reason||running} onClick={()=>run(key)}>
+        className={"vp-btn"+(key===format?" primary":"")} disabled={!!reason||!!running} onClick={()=>run(key)}>
         <Icon size={16}/>{label}</button>)}
     </footer>
   </dialog>;

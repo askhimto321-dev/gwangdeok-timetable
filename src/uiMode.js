@@ -1,3 +1,4 @@
+import { convertHasSheet } from "./hasFlags.js";
 import { isPrintOnly, mapScreenBlocks } from "./printStyles.js";
 
 /* 화면 모드(라이트(NEW) / 다크) 선택과 색 변환 엔진.
@@ -481,7 +482,7 @@ export function mapElementProps(type, props, mode = ACTIVE_MODE) {
     const base = type === "button" && !props["data-kdn-bare"] && !/^(menuitem|option)/.test(props.role || "") ? withControlBorder(props.style) : props.style;
     const mapped = mapStyleObject(base, mode);
     // 실제 HTML 요소에만 적용합니다. 컴포넌트에 전달되는 수치 props와 인쇄 양식은 그대로 둡니다.
-    const size = typeof type === "string" ? tableFontSize(mapped.fontSize) : mapped.fontSize;
+    const size = typeof type === "string" ? steppedFontSize(mapped.fontSize, strongText(mapped.fontWeight, type)) : mapped.fontSize;
     set("style", size === mapped.fontSize ? mapped : { ...mapped, fontSize: size });
   }
   if (typeof type === "string") {
@@ -511,8 +512,43 @@ export function tableFontSize(value) {
   const px = pxOf(value);
   return px != null && px >= 8 && px < 14 ? `var(--kd-cell-size, ${px}px)` : value;
 }
+// PC 업무 화면의 글자 크기는 13·14·15·17·20·22·30 일곱 단계로 모읍니다. --s 변수는 넓은 화면에서만 정해 두어(dataType.css)
+// 휴대폰과 인쇄물은 원래 크기를 그대로 씁니다. 시계처럼 34px보다 큰 숫자는 바꾸지 않습니다.
+const TYPE_STEPS = [[13.3, 13], [14.3, 14], [15.8, 15], [18.6, 17], [20.9, 20], [26, 22], [34, 30]];
+export function typeStep(px, strong = false) {
+  if (!(px >= 13) || px > 34) return null;
+  if (px > 15.8 && px <= 16.3 && !strong) return 15;
+  return TYPE_STEPS.find(([max]) => px <= max)?.[1] ?? null;
+}
+// 표 안의 하한(--kd-cell-size)은 그대로 두고 그 안쪽 크기만 단계에 맞춥니다.
+export function steppedFontSize(value, strong = false) {
+  const sized = tableFontSize(value);
+  if (typeof sized === "number") {
+    const step = typeStep(sized, strong);
+    return step && step !== sized ? `var(--s${step}, ${sized}px)` : sized;
+  }
+  if (typeof sized !== "string" || sized.includes("--s")) return sized;
+  return sized.replace(/(\d+(?:\.\d+)?)px/, (all, n) => {
+    const step = typeStep(Number(n), strong);
+    return step && step !== Number(n) ? `var(--s${step}, ${all})` : all;
+  });
+}
+const strongText = (weight, selector = "") => {
+  const w = weight === "bold" ? 700 : Number(weight);
+  return w ? w >= 650 : /(^|[\s>+~,(])(h[1-6]|b|strong)(?![\w-])[^\s>+~]*$/.test(selector.trim());
+};
 function tableFontRules(css) {
-  return css.replace(/(\bfont-size\s*:\s*)(\d+(?:\.\d+)?px)\b/g, (_, prop, value) => prop + tableFontSize(value));
+  return css.replace(/([\s;{]font(?:-size\s*:\s*|\s*:\s*[\w\s]*?\s*))(\d+(?:\.\d+)?px)\b/g, (all, prop, value, at) => {
+    // 같은 묶음 안의 굵기와 선택자를 보고 제목인지 본문인지 가립니다.
+    const open = css.lastIndexOf("{", at);
+    const end = css.slice(at).search(/[{}]/);
+    const from = Math.max(open, css.lastIndexOf("}", at));
+    const selector = open < 0 ? "" : css.slice(Math.max(css.lastIndexOf("}", open), css.lastIndexOf("{", open - 1), css.lastIndexOf(";", open), css.lastIndexOf("*/", open)) + 1, open);
+    const short = !prop.includes("-size");
+    if (PRINT_SELECTOR.test(selector)) return short ? all : prop + tableFontSize(value);
+    const weight = short ? prop.match(/\b(bold|\d{3})\b/)?.[1] : css.slice(from, end < 0 ? css.length : at + end).match(/font-weight\s*:\s*(\w+)/)?.[1];
+    return prop + steppedFontSize(value, strongText(weight, selector));
+  });
 }
 // 공통 새 UI CSS 안의 11~12.5px 글자도 13px로(인쇄·용지 규칙은 그대로)
 // 규칙 하나: 16px 미만 글자에 800 이상 굵기 → 700, 음수 자간 → normal (인쇄용 규칙은 그대로)
@@ -551,27 +587,28 @@ function mapRules(rules, mode) {
       if (next !== value) style.setProperty(name, next, style.getPropertyPriority(name));
     }
     if (!printish && mode !== "classic") crispSmallText(style);
-    applyCellSize(style);
+    applyCellSize(style, rule.selectorText, printish);
     // CSS 중첩 선택자에는 색이나 굵기를 재적용하지 않고 표 안의 작은 글씨만 처리합니다.
     if (rule.cssRules?.length) mapNestedCellSizes(rule.cssRules);
   }
 }
-function applyCellSize(style) {
+function applyCellSize(style, selector = "", printish = PRINT_SELECTOR.test(selector)) {
   const size = style.getPropertyValue("font-size");
-  const next = tableFontSize(size);
+  const next = printish ? tableFontSize(size) : steppedFontSize(size, strongText(style.getPropertyValue("font-weight"), selector));
   if (size !== next) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));
 }
 function mapNestedCellSizes(rules) {
   for (const rule of rules) {
     if (isPrintOnly(rule.media?.mediaText) || rule.type === 6) continue;
-    if (rule.style) applyCellSize(rule.style);
+    if (rule.style) applyCellSize(rule.style, rule.selectorText);
     if (rule.cssRules?.length) mapNestedCellSizes(rule.cssRules);
   }
 }
 function mapSheet(sheet, mode) {
   if (!sheet || processedSheets.has(sheet) || isPrintOnly(sheet.media?.mediaText)) return;
-  if (sheet.ownerNode?.id === "kd-ui-mode-base") { processedSheets.add(sheet); return; }
+  if (sheet.ownerNode?.id === "kd-ui-mode-base") { processedSheets.add(sheet); convertHasSheet(sheet); return; }
   try { mapRules(sheet.cssRules, mode); processedSheets.add(sheet); } catch { /* 다른 출처(CDN 폰트) 시트는 읽을 수 없음 */ }
+  convertHasSheet(sheet);
 }
 
 const BASE_CSS = {
@@ -755,7 +792,7 @@ const SHARED_NEW_CSS = `
   .kdn-nav-clock{display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:var(--kdn-muted);white-space:nowrap;line-height:1}
   .kdn-nav-clock-sem{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:5px;background:var(--kdn-accent);color:var(--kdn-accent-ink);font-size:11px;font-weight:800}
   .kdn-nav-clock-date{font-weight:600;color:var(--kdn-ink-soft);font-variant-numeric:tabular-nums}
-  .kdn-nav-clock-date small{font-weight:500;color:var(--kdn-muted);font-size:11px}
+  .kdn-nav-clock-date small{font-weight:500;color:var(--kdn-muted);font-size:13px}
   .kdn-nav-clock-time{font-family:var(--kdn-num-font);font-weight:700;font-size:12.5px;color:var(--kdn-ink);font-variant-numeric:tabular-nums}
   .kdn-nav-clock-time i{font-style:normal;color:var(--kdn-accent);animation:kdn-blink 1s steps(1) infinite}
   .kdn-nav-clock-period{font-size:11px;font-weight:800;color:var(--kdn-accent-text)}
@@ -2234,7 +2271,6 @@ const SHARED_NEW_CSS = `
   .kdn-cc-sec h4{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:16px;color:var(--kdn-ink)}
   .kdn-cc-sec .dot{width:10px;height:10px;border-radius:3px;background:#2563eb}.kdn-cc-sec.is-p .dot{background:#e2531a}
   .kdn-cc-sec .sum{margin-left:auto;font-size:21px;color:#2563eb;font-variant-numeric:tabular-nums}.kdn-cc-sec.is-p .sum{color:var(--kdn-accent-text)}
-  .kdn-cc-file{padding:2px 9px;border-radius:7px;border:0;background:var(--kdn-surface-2);color:var(--kdn-ink-soft);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
   .kdn-cc-row{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--kdn-surface-2)}
   .kdn-cc-row>div{min-width:0}
   .kdn-cc-row b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--kdn-ink)}
@@ -3072,13 +3108,6 @@ const SHARED_NEW_CSS = `
     /* 진학 상담: 화면 구성 줄을 작게 */
     .kdn-case-layout-switch>span{display:none}
     .kdn-case-layout-switch{width:100%;overflow-x:auto}
-    /* 성적 리포트 4단계 버튼: 한 줄 알약으로 */
-    .kdn-substeps.kdn-report-pages{display:flex!important;margin:12px 0 14px!important;flex-wrap:nowrap!important;gap:6px!important;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px!important;grid-template-columns:none!important}
-    .kdn-report-pages::-webkit-scrollbar{display:none}
-    .kdn-substeps.kdn-report-pages>button{flex:none!important;display:inline-flex!important;align-items:center;gap:6px;min-height:40px!important;padding:0 14px!important;border-radius:99px!important;width:auto!important}
-    .kdn-substeps.kdn-report-pages>button small{display:none!important}
-    .kdn-substeps.kdn-report-pages>button>span{width:20px!important;height:20px!important;min-width:0!important;font-size:11px!important}
-    .kdn-substeps.kdn-report-pages>button b{font-size:13px!important;white-space:nowrap}
     /* 모의고사 등급 분포: 과목 고르기 + 1~9등급 막대 */
     .kdm-mkdist{display:flex;flex-direction:column;gap:12px}
     .kdm-mkdist-subj{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
@@ -3168,7 +3197,7 @@ const SHARED_NEW_CSS = `
   .kdn-recdl li.is-next span{color:var(--kdn-ink-soft)!important}.kdn-recdl li.is-next b{color:var(--kdn-ink)!important}.kdn-recdl li.is-next i{color:#d97706!important}
   [data-kd-ui="dark"] .kdn-recdl li.is-next i{color:#fbbf24!important}
   /* 작은 글씨 최소 크기(설명·칩): 너무 작아 읽기 어려운 글씨를 12px 아래로 내려가지 않게 */
-  [data-kd-ui] small{font-size:max(12px,.86em)}
+  [data-kd-ui] small{font-size:var(--s13,max(12px,.86em))}
   /* 휴대폰: 아래 탭바가 있으면 위쪽 메뉴 줄은 숨겨요(같은 메뉴가 두 번 나오지 않게, 머리글을 낮게) */
   @media (max-width:760px){body:has(.kdn-tabbar) .kdn-nav-tabs{display:none!important}body:has(.kdn-tabbar) .kdn-nav-inner{padding-bottom:10px!important}.kdn-nav-actions .kd-as-btn{font-size:0!important;gap:0!important;padding:0 10px!important}.kdn-nav-actions .kd-as-btn svg{width:16px;height:16px}body:has(.kdn-tabbar) .kdn-nav-inner{flex-wrap:nowrap!important;justify-content:space-between}.kdn-nav-actions .kdn-nav-label,.kdn-nav-actions .kdn-mode-short{display:none!important}.kdn-nav-actions button{padding-left:9px!important;padding-right:9px!important}.kdn-nav-actions svg.lucide-chevron-down{display:none}}
   .kdn-recdl button{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border:0;border-radius:12px;background:#ff7a3d;color:#1b1006;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
@@ -4076,7 +4105,7 @@ const SHARED_NEW_CSS = `
 @media (prefers-reduced-motion: reduce){.kdb-rail .fill{transition:none;transform:none}.kdb-find{transition:none}}
 
   /* 글자 하한: 크기를 정하지 않은 <small>(브라우저 기본 '조금 작게' ≈ 12px)도 13px 이상. 클래스로 크기를 정한 곳은 그대로(:where로 우선순위 0) */
-  :where(.kdn-app) small:where(:not(#print-area *, .class-print-root *, .print-only *)){font-size:max(13px,.8em)}
+  :where(.kdn-app) small:where(:not(#print-area *, .class-print-root *, .print-only *)){font-size:var(--s13,max(13px,.8em))}
   /* 입력 칸 이름 옆 '선택' 같은 짧은 보조말: 같은 줄에 */
   .kdn-app .kd-opt{display:inline;margin-left:6px;font-size:13px;font-weight:700;color:var(--kdn-muted)}
   /* 상담: 왼쪽 메뉴가 있는 넓은 화면에서는 '대학 탐색·NAVI·광덕고 사례' 바로가기 줄이 메뉴와 겹쳐서 숨겨요(수시 지원 구성은 위쪽 학생 카드에 있어요) */
@@ -6215,7 +6244,7 @@ const SHARED_NEW_CSS = `
   /* 반영비율 띠: 지필은 파랑 단계, 수행은 초록 단계 */
   .kdn-app .teacher-grade-analyzer .kdn-cc-bar{height:34px!important;border-radius:9px!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-bar i{font-size:13px!important;font-weight:700!important}
-  .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n0{background:#2457c5!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n1{background:#3b74e0!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n2{background:#86a9ef!important;color:#10295e!important}
+  .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n0{background:#2457c5!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n1{background:#3a6fd8!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-w.n2{background:#86a9ef!important;color:#10295e!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n0{background:#13804f!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n1{background:#2e9d68!important}.kdn-app .teacher-grade-analyzer .kdn-cc-bar .is-p.n2{background:#8fd0ad!important;color:#0b3d25!important}
   /* 지필·수행 두 표 */
   .kdn-app .teacher-grade-analyzer .kdn-cc-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important}
@@ -6223,8 +6252,6 @@ const SHARED_NEW_CSS = `
   .kdn-app .teacher-grade-analyzer .kdn-cc-sec h4{font-size:17px!important;font-weight:700!important;gap:10px!important;margin:0 0 12px!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-sec .dot{background:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .dot{background:var(--tg-p)!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-sec .sum{font-size:20px!important;font-weight:700!important;color:var(--tg-w)!important}.kdn-app .teacher-grade-analyzer .kdn-cc-sec.is-p .sum{color:var(--tg-p)!important}
-  .kdn-app .teacher-grade-analyzer .kdn-cc-file{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px!important;border:1px solid var(--kdn-line)!important;font-size:13px!important;font-weight:700!important}
-  .kdn-app .teacher-grade-analyzer .kdn-cc-file:hover:not(:disabled){border-color:#dc2626!important;color:#b42318!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-row{grid-template-columns:minmax(7.5em,1fr) 80px 96px 112px 44px!important;min-height:48px}
   .kdn-app .teacher-grade-analyzer .kdn-cc-row>*{min-height:48px!important}
   .kdn-app .teacher-grade-analyzer .kdn-cc-row b{font-size:15px!important;font-weight:700!important}
@@ -6532,11 +6559,12 @@ export function applyUiModeToDocument(selection = ACTIVE_MODE, lightNewCss = "",
     }
   }).observe(document.head, { childList: true });
   // 화면 안에서 붙는 <style>(각 화면이 직접 넣는 CSS)도 글자 하한(13px)만 맞춰요. 색은 건드리지 않아요.
-  const floorStyle = el => { if (el?.sheet && !isPrintOnly(el.media) && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } } };
+  const floorStyle = el => { if (el?.sheet && !isPrintOnly(el.media) && !floored.has(el.sheet)) { floored.add(el.sheet); try { floorRules(el.sheet.cssRules); } catch { /* 읽을 수 없는 시트 */ } convertHasSheet(el.sheet); } };
   Array.from(document.body?.getElementsByTagName("style") || []).forEach(floorStyle);
   if (document.body) new MutationObserver(records => {
     for (const record of records) for (const node of record.addedNodes) {
       if (node.nodeName === "STYLE") floorStyle(node);
+      else if (record.target.nodeName === "STYLE") floorStyle(record.target);
       else if (node.nodeType === 1 && node.getElementsByTagName) Array.from(node.getElementsByTagName("style")).forEach(floorStyle);
     }
   }).observe(document.body, { childList: true, subtree: true });
@@ -6553,7 +6581,7 @@ function floorRules(rules) {
     const printish = PRINT_SELECTOR.test(rule.selectorText || "");
     const size = printish ? value : screenFontFloor(value);
     if (!printish) crispSmallText(style);
-    const next = tableFontSize(size);
+    const next = printish ? tableFontSize(size) : steppedFontSize(size, strongText(style.getPropertyValue("font-weight"), rule.selectorText));
     if (next && next !== value) style.setProperty("font-size", next, style.getPropertyPriority("font-size"));
   }
 }

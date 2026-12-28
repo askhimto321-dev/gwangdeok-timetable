@@ -153,7 +153,7 @@ export default function StudentAccountDesk({ students, scopeKey, roster, guard, 
         </button>}
       </h3>
       <div>
-        <button type="button" onClick={print} disabled={!matches.length} aria-label="명단 인쇄"><Printer size={15}/><span><span className="stu-wide">명단 </span>인쇄</span></button>
+        <button type="button" onClick={print} disabled={!matches.length} aria-label="명단 인쇄"><Printer size={15}/><span>인쇄<span className="stu-wide">·PDF</span></span></button>
         <button type="button" disabled={locked} onClick={onTemplate} aria-label="양식 다운로드"><Download size={15}/><span>양식<span className="stu-wide"> 다운로드</span></span></button>
         <input ref={input} type="file" hidden accept=".xlsx,.xls" onChange={e=>{
           const file=e.target.files[0]; e.target.value="";

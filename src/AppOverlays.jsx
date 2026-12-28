@@ -331,8 +331,32 @@ export function MobileTabBar({ items = [] }) {
 // 모바일 '더보기' 창: 아래 탭에 없는 메뉴를 묶음별로 보여 주는 아래에서 올라오는 창.
 // sections: [{ title, grid?: true, items: [{ key, label, run, badge? }] }], footer: [{ key, label, run, danger? }]
 export function MobileMoreSheet({ open, onClose, profile = null, sections = [], footer = [] }) {
+  const sheet = useRef(null);
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) return;
+    const origin = document.activeElement;
+    const dialog = sheet.current;
+    const buttons = () => Array.from(dialog.querySelectorAll("button:not(:disabled)")).filter(b => b.getClientRects().length);
+    buttons()[0]?.focus({ preventScroll: true });
+    const contain = event => {
+      if (event.key !== "Tab") return;
+      const items = buttons();
+      const first = items[0], last = items.at(-1);
+      if (!dialog.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    };
+    document.addEventListener("keydown", contain);
+    return () => {
+      document.removeEventListener("keydown", contain);
+      if (origin?.isConnected && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+        origin.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
     const onKey = event => { if (event.key === "Escape") onClose?.(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -340,7 +364,7 @@ export function MobileMoreSheet({ open, onClose, profile = null, sections = [], 
   if (!open) return null;
   const pick = item => { onClose?.(); item.run?.(); };
   return <div className="kdn-more-overlay no-print" onMouseDown={event => { if (event.target === event.currentTarget) onClose?.(); }}>
-    <section className="kdn-more" role="dialog" aria-label="더보기">
+    <section ref={sheet} className="kdn-more" role="dialog" aria-modal="true" aria-label="더보기">
       <span className="grab" aria-hidden="true" />
       <div className="kdn-more-head"><b>더보기</b><button type="button" data-kdn-bare aria-label="닫기" onClick={onClose}><X size={16} /></button></div>
       {profile && <div className="kdn-more-profile"><span aria-hidden="true">{String(profile.name || "?").charAt(0)}</span><div><b>{profile.name}</b>{profile.role && <small>{profile.role}</small>}</div></div>}

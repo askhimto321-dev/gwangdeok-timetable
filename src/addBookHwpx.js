@@ -176,7 +176,7 @@ export function fillSumSection(xml, summary, fieldOffset = 0) {
 // subjects: [{ year, sem, subject, books: [출석부...], sum: 총괄표 }] · part: "book"(출석부만) | "sum"(총괄표만) | "both"
 export async function buildAddBookHwpx(templateBuf, subjects, part = "both") {
   const files = await unzip(templateBuf);
-  const dec = new TextDecoder(), enc = new TextEncoder();
+  const dec = new TextDecoder();
   const s0 = dec.decode(files.find(f => f.name === "Contents/section0.xml").bytes), s1 = dec.decode(files.find(f => f.name === "Contents/section1.xml").bytes);
   const title = part === "book" ? "예방지도 출석부" : part === "sum" ? "예방지도 참여시수 총괄표" : "예방지도 출석부 · 참여시수 총괄표";
   let fieldOffset = 0;
@@ -188,8 +188,26 @@ export async function buildAddBookHwpx(templateBuf, subjects, part = "both") {
       fieldOffset += x.sum.rows?.length || 0;
     }
     return pages;
-  })
-    .map((xml, k) => xml.replace(/<hp:tbl id="(\d+)"/g, (m, id) => `<hp:tbl id="${(Number(id) + k * 97) % 2147483000}"`));
+  });
+  return packSections(files, secs, { title, preview: subjects.map(x => `${x.subject} ${title}`).join("\n"), header: bookHeader });
+}
+
+function bookHeader(xml) {
+  let header = blackText(xml);
+  // 학교 출석부 양식의 모든 문자권에 맑은 고딕(1)이 있다. 크기와 굵기는 셀마다 유지한다.
+  const faces = header.match(/<hh:fontface\b[\s\S]*?<\/hh:fontface>/g) || [];
+  if (faces.length === 7 && faces.every(f => /<hh:font id="1" face="맑은 고딕"/.test(f))) {
+    header = header.replace(/<hh:fontRef\b[^>]*\/>/g, ref => ref.replace(/="3"/g, '="1"'));
+  }
+  // 출석부와 총괄표의 머리글 배경을 학교 인쇄 양식의 회색으로 맞춘다.
+  return header.replace(/<hh:borderFill id="30"[\s\S]*?<\/hh:borderFill>/,
+    style => style.replace(/faceColor="#[\da-f]+"/i, 'faceColor="#E8E8E8"'));
+}
+
+// 채운 구역들을 한글 파일 하나로 묶는다(출석부·총괄표 양식 공용). 표 번호는 구역마다 겹치지 않게 바꾼다.
+export function packSections(files, sections, { title, preview, header }) {
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  const secs = sections.map((xml, k) => xml.replace(/<hp:tbl id="(\d+)"/g, (m, id) => `<hp:tbl id="${(Number(id) + k * 97) % 2147483000}"`));
   const out = files.filter(f => !/^Contents\/section\d+\.xml$/.test(f.name) && f.name !== "Preview/PrvImage.png").map(f => {
     if (f.name === "Contents/content.hpf") { let c = dec.decode(f.bytes);
       c = c.replace(/<opf:title>[^<]*<\/opf:title>/, `<opf:title>${title}</opf:title>`);
@@ -198,16 +216,7 @@ export async function buildAddBookHwpx(templateBuf, subjects, part = "both") {
         .replace(/(<opf:itemref idref="header"[^>]*\/>)/, `$1${secs.map((_, k) => `<opf:itemref idref="section${k}" linear="yes"/>`).join("")}`);
       return { name: f.name, bytes: enc.encode(c) }; }
     if (f.name === "Contents/header.xml") {
-      let header = blackText(dec.decode(f.bytes)).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`);
-      // 학교 출석부 양식의 모든 문자권에 맑은 고딕(1)이 있다. 크기와 굵기는 셀마다 유지한다.
-      const faces = header.match(/<hh:fontface\b[\s\S]*?<\/hh:fontface>/g) || [];
-      if (faces.length === 7 && faces.every(f => /<hh:font id="1" face="맑은 고딕"/.test(f))) {
-        header = header.replace(/<hh:fontRef\b[^>]*\/>/g, ref => ref.replace(/="3"/g, '="1"'));
-      }
-      // 출석부와 총괄표의 머리글 배경을 학교 인쇄 양식의 회색으로 맞춘다.
-      header = header.replace(/<hh:borderFill id="30"[\s\S]*?<\/hh:borderFill>/,
-        style => style.replace(/faceColor="#[\da-f]+"/i, 'faceColor="#E8E8E8"'));
-      return { name: f.name, bytes: enc.encode(header) };
+      return { name: f.name, bytes: enc.encode(header(dec.decode(f.bytes)).replace(/secCnt="\d+"/, `secCnt="${secs.length}"`)) };
     }
     if (f.name === "META-INF/container.rdf") {
       // 한 과목만 받거나 여러 교사의 출석부를 묶을 때 실제 구역 수에 맞춰 참조도 갱신한다.
@@ -218,7 +227,7 @@ export async function buildAddBookHwpx(templateBuf, subjects, part = "both") {
       });
       return { name: f.name, bytes: enc.encode(rdf) };
     }
-    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(subjects.map(x => `${x.subject} ${title}`).join("\n")) };
+    if (f.name === "Preview/PrvText.txt") return { name: f.name, bytes: enc.encode(preview) };
     return f;
   });
   secs.forEach((x, k) => out.push({ name: `Contents/section${k}.xml`, bytes: enc.encode(x) }));
