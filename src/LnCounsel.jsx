@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
-import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Bookmark, Printer, Save, Loader2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Bold, Italic, List, ListOrdered, ArrowUpRight, Plus, NotebookPen, Bookmark, Printer, Save, Loader2, ChevronLeft, ChevronRight, ChevronDown, Search, X } from "lucide-react";
 import "./lnCounsel.css";
+import { NaviBandBadge, NaviTypeBadge } from "./NaviBadges.jsx";
 import { AdmissionStatusIcon } from "./AdmissionStatusIcon.jsx";
 import { gradeGapLabel, validGrade } from "./admissionMetrics.js";
 import { printElement } from "./tableExport.js";
@@ -88,6 +89,14 @@ function displayGrade(value) {
   return validGrade(value)?.toFixed(2) ?? "—";
 }
 
+function ChoiceTrack({type, track}) {
+  const name = track && track !== type ? track : "";
+  return <span className="ln-route">
+    {type && <small><NaviTypeBadge kind={type}/></small>}
+    {(name || !type) && <span>{name || "전형 미지정"}</span>}
+  </span>;
+}
+
 function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
   const [query, setQuery] = useState("");
   const matches = pool.map((item,i)=>({item,i,...favoriteAdmissionSelection(item)}))
@@ -100,8 +109,11 @@ function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
       {matches.map(({item,i,type,track})=>{
         const detail=[item.department,type,track].filter(Boolean).join(" · ");
         return <button type="button" data-kdn-bare key={i} disabled={locked || full} aria-label={item.university+" "+detail+" 담기"} onClick={()=>onPick(i,item)}>
-          <span><b>{item.university}</b><small>{detail}</small></span>
-          {busy==="add-"+i ? <Loader2 className="v7-saving" size={16}/> : <Plus size={17}/>}
+          <span className="ln-candidate-info">
+            <span><b>{item.university}</b> {item.department}</span>
+            <ChoiceTrack type={type} track={track}/>
+          </span>
+          <span className="ln-pick">{busy==="add-"+i ? <Loader2 className="v7-saving" size={16}/> : <Plus size={15}/>}담기</span>
         </button>;
       })}
       {!matches.length && <p>{query ? "일치하는 후보가 없습니다." : "담을 수 있는 관심 학과가 없습니다. 수시 NAVI에서 모집단위를 찾아보세요."}</p>}
@@ -112,6 +124,8 @@ function PlanPool({ pool, full, locked, busy, onPick, onAdd }) {
 
 export function CounselCards({ items, student, identity, sid, data, state, cutRows, onRemove, busy, onOpen, onNotes, onAdd, error, pool, onPick }) {
   const printRef=useRef(null);
+  const [openReason,setOpenReason]=useState(null);
+  const reasonId=React.useId();
   const grade=useMemo(()=>studentNaviGrade(data,student || {sid}),[data,student,sid]);
   const indexes=useMemo(()=>buildCounselingFactIndex(data,null),[data]);
   const cards=useMemo(()=>{
@@ -123,20 +137,24 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
       const facts=counselingFactsForFavorite({favorite:item,student:student || {},data:data || {},indexes});
       const ev=facts.minimums.length===1 ? facts.minimums[0].evaluation : null;
       const minimum=minimumDisplay(ev);
-      return {item,type,track:track===type?"":track,cut,band,ev,minimum};
+      const reason = facts.needsDepartment ? "모집단위를 선택하면 전형별 최저 기준을 확인할 수 있습니다."
+        : facts.minimums.length>1 ? "여러 전형의 기준이 있습니다. NAVI에서 세부 전형을 확인하세요."
+        : minimum.reason;
+      return {item,type,track:track===type?"":track,cut,band,ev,minimum,reason};
     });
   },[data,indexes,student,items,grade.value,grade.cutoffBasis,cutRows]);
   const locked=!!busy || state!=="ready";
   const count=cards.length;
   const basis=grade.cutoffBasis+"% 컷";
-  return <section className="v7-cards ln-plan no-print">
+  return <section className="v7-cards ln-plan no-print" data-compact={count>=5}>
     <div className="ln-plan-sheet" ref={printRef}>
       <div className="ln-plan-title">
         <div>
           <div className="ln-plan-who">{student?.admissionYear && <span>{student.admissionYear}학년도</span>}{identity.name} · {sid}</div>
-          <h4>수시지원 카드 <span aria-live="polite">{count} / 6</span></h4>
+          <h4>수시지원 카드 <span aria-live="polite">{count} / 6</span>
+            <span className="ln-capacity no-print" aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i} data-filled={i<count}/>)}</span>
+          </h4>
         </div>
-        <div className="ln-capacity" aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i} data-filled={i<count}/>)}</div>
         <div className="ln-plan-actions no-print">
           <button data-kdn-bare type="button" onClick={onNotes}><NotebookPen size={16}/>상담 기록</button>
           <button data-kdn-bare type="button" disabled={!count||locked} onClick={()=>printElement(printRef.current,{title:"수시지원 카드",landscape:true})}><Printer size={16}/>인쇄·PDF</button>
@@ -153,26 +171,43 @@ export function CounselCards({ items, student, identity, sid, data, state, cutRo
         <colgroup><col/><col/><col/><col/><col/><col/><col className="no-print"/></colgroup>
         <thead><tr><th scope="col">순번</th><th scope="col">대학 · 모집단위</th><th scope="col">전형</th>
           <th scope="col">{basis}</th><th scope="col">지원 구간</th><th scope="col">수능 최저</th><th scope="col" className="no-print">빼기</th></tr></thead>
-        <tbody>{cards.map(({item,type,track,cut,band,ev,minimum},i)=>{
+        <tbody>{cards.map(({item,type,track,cut,band,ev,minimum,reason},i)=>{
           const label=[item.university,item.department,type,track].filter(Boolean).join(" ");
           const year=minimumYearLabel(ev,student);
           const sameYear=ev?.year && year===student?.admissionYear+"학년도 기준";
-          return <tr key={label+i}>
+          const key=JSON.stringify([sid,item.region,label,i]);
+          const expanded=openReason===key;
+          const sourceUrl=ev?.linkCode==="hannam-2028" && /^https:\/\/ibsi\.hannam\.ac\.kr\//.test(ev.sourceUrl) ? ev.sourceUrl : null;
+          const statusLabel=ev?.label || minimum.label;
+          const explain=!!sourceUrl || (["manual","unlinked","not-listed","source-pending","unavailable"].includes(minimum.status) && !!reason);
+          const verdict=<span title={reason} data-state={minimum.status}>
+            <AdmissionStatusIcon status={minimum.status}/><span>{statusLabel}</span>
+            {explain && <ChevronDown className="no-print" size={14} aria-hidden="true"/>}
+          </span>;
+          return <React.Fragment key={key}><tr>
             <td>{String(i+1).padStart(2,"0")}</td>
             <th scope="row"><button type="button" data-kdn-bare className="ln-choice-link" title="수시 NAVI에서 상세 보기" onClick={()=>onOpen(item.university,item.department)} aria-label={label+" NAVI에서 상세 보기"}>
               <b>{item.university} <span className="no-print cs-navi">NAVI <ArrowUpRight size={13}/></span></b>
               <span>{item.department||"학과 미선택"}</span>
             </button></th>
-            <td>{type && <small>{type}</small>}<span>{track || (!type && "전형 미지정")}</span></td>
+            <td><ChoiceTrack type={type} track={track}/></td>
             <td data-label={basis}>{displayGrade(cut)}</td>
-            <td><b data-band={band?.label}>{band?.label || (validGrade(cut) ? "환산 필요" : "컷 미연결")}</b>
-              {band && <small>{gradeGapLabel(band.diff)}</small>}</td>
-            <td><span title={minimum.reason} data-state={minimum.status}>
-              <AdmissionStatusIcon status={minimum.status}/><span>{minimum.label}</span></span>{ev?.year && !sameYear && <small>{year}</small>}</td>
+            <td><span className="ln-band-gap"><b>{band ? <NaviBandBadge label={band.label}/> : validGrade(cut) ? "환산 필요" : "컷 미연결"}</b>
+              {band && <small data-gap={Math.sign(Math.round(band.diff*100))}>{gradeGapLabel(band.diff)}</small>}</span></td>
+            <td>{explain ? <button type="button" data-kdn-bare className="ln-reason" aria-expanded={expanded}
+              aria-controls={expanded ? reasonId : undefined} aria-label={label+" "+statusLabel+" 사유"}
+              onClick={()=>setOpenReason(expanded ? null : key)}>{verdict}</button> : verdict}
+              {ev?.year && !sameYear && <small>{year}</small>}</td>
             <td className="no-print"><button data-kdn-bare type="button" aria-label={label+" 빼기"} disabled={locked}
               onClick={()=>{if(window.confirm(label+" 지원안을 뺄까요?"))onRemove(i,item);}}>
               {busy==="rm-"+i ? <Loader2 className="v7-saving" size={15}/> : <X size={16}/>}</button></td>
-          </tr>;
+          </tr>
+          {explain && expanded && <tr className="ln-reason-row no-print">
+            <td colSpan={7} id={reasonId}><strong>수능 최저 안내</strong> {reason}
+              {sourceUrl && <> <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{ev.source || "입학처 원문"} <ArrowUpRight size={14}/></a></>}
+            </td>
+          </tr>}
+          </React.Fragment>;
         })}</tbody>
       </table> : state==="ready" && <div className="ln-plan-empty">
         <b>첫 지원 대학을 선택해 주세요.</b><span>관심 대학에서 담거나 수시 NAVI에서 모집단위를 찾아 추가할 수 있습니다.</span>

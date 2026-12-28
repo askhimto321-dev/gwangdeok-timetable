@@ -145,6 +145,7 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-
   }
   & .kdrp-heatmap {
     & .kdrp-table td {padding:6px 9px!important}
+    & .rp-category-avg {width:94px;white-space:nowrap;font-variant-numeric:tabular-nums}
     & td small {display:none}
     & td>div>div {display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;font-size:13px}
     & td>div>div+div {margin-top:6px}
@@ -168,10 +169,14 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .ln-
     & .kdrp-heatmap .kdrp-table {
       display:block;
       & thead {display:none}
-      & :is(tbody,tr) {display:block;width:100%}
-      & th:first-child {width:100%;background:var(--soft)!important;display:flex;align-items:center;justify-content:space-between;padding-inline:8px!important}
-      & tbody tr td {display:grid;grid-template-columns:minmax(80px,1fr) 2fr;align-items:center;gap:4px 10px;height:auto}
-      & td>small {display:block;grid-column:1;grid-row:1}
+      & tbody {display:block;width:100%}
+      & tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto}
+      & tbody tr>th:first-child {width:auto;display:flex;align-items:center;padding-inline:10px!important;text-align:left;word-break:keep-all}
+      & tbody tr td.rp-category-avg {width:118px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:6px}
+      & tbody tr td.rp-category-avg::before {content:"평균등급";font-weight:550;font-size:13px}
+      & tbody tr td:not(.rp-category-avg) {grid-column:1/-1;display:grid;grid-template-columns:minmax(88px,1fr) 2fr;align-items:center;gap:4px 10px;height:auto;border-right:0!important}
+      & td>small {display:block;grid-column:1;grid-row:1;text-align:left}
+      & td>small span {display:block;font-size:12px}
       & td>div {grid-column:2;min-width:0}
       & tbody tr:last-child>td:not(:last-child) {border-bottom:1px solid var(--edge)!important}
     }

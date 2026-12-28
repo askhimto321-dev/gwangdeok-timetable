@@ -151,12 +151,14 @@ export function GradeHeatmap({ subjectLists = [], semesterKeys = [], allKeys = [
     <table className="kdrp-table" aria-label="교과별 학기별 등급">
       <thead><tr>
         <th scope="col">교과</th>
-        {labels.map((label, index) => <th scope="col" key={label}>{label}<small>평균 {fmt(overall[index])}</small></th>)}
+        <th scope="col" className="rp-category-avg" title="교과별 학점 가중평균">평균등급</th>
+        {labels.map((label, index) => <th scope="col" key={label}>{label}<small>전과목 평균 {fmt(overall[index])}</small></th>)}
       </tr></thead>
       <tbody>{grid.map(([category, cells]) => <tr key={category}>
-        <th scope="row">{category}<small>평균 {fmt(catAvg(cells))}</small></th>
+        <th scope="row">{category}</th>
+        <td className="rp-category-avg">{fmt(catAvg(cells))}</td>
         {cells.map((items, index) => <td key={index}>
-          <small>{labels[index]} · 평균 {fmt(overall[index])}</small>
+          <small>{labels[index]}<span>전과목 평균 {fmt(overall[index])}</span></small>
           <div>{items.length ? items.map((item,i) => <div key={i}
             title={`${item.name} · ${item.credit}단위${item.grade != null ? ` · ${item.grade}등급` : ""}${item.achievement ? ` · 성취도 ${item.achievement}` : ""}`}>
             <span>{item.name}</span><b data-level={heatLevel(item.grade, scale)}>{item.grade ?? (item.achievement || "–")}</b>

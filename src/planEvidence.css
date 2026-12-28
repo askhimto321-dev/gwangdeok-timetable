@@ -41,10 +41,13 @@
       & tr>th[scope=row] {text-align:left!important;width:98px!important;color:var(--kdn-muted)!important;font-weight:550!important}
       & td :is(strong,b) {font-weight:800;color:var(--source)!important}
       & td strong {font-size:15px}
-      & td span {display:block;color:var(--kdn-muted);font-weight:500}
+      & td .kpe-sub {display:block;color:var(--kdn-muted);font-weight:500}
+      & td .pc-track {justify-content:flex-end}
+      & .kpe-basis>:is(th,td) {background:color-mix(in srgb,var(--source) 5%,var(--kdn-surface))!important}
+      & .kpe-basis em {font-size:12px;font-weight:700;font-style:normal;color:var(--source)}
       & small {display:block;margin-top:7px;color:var(--kdn-muted);font-size:13px;line-height:1.45;word-break:keep-all}
     }
-    & .kpe-note {font-size:13px;font-weight:650;line-height:1.45;color:var(--kdn-ink-soft);word-break:keep-all}
+    & .kpe-note {border-top:1px solid var(--kpe-line);padding-top:9px;font-size:13px;font-weight:650;line-height:1.45;color:var(--kdn-ink-soft);word-break:keep-all}
     @container plan-evidence (max-width:570px) {
       & .kpe-sources {grid-template-columns:minmax(0,1fr)}
     }

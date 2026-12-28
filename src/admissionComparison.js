@@ -1,5 +1,7 @@
 import { finiteNumber, validGrade, supportBandValue, admissionEligibilityInfo } from './admissionMetrics.js';
 import {resolveCatalogMinimum} from './minimumCatalog.js';
+import {hannamMinimumSupplement} from './hannamMinimumSupplement.js';
+export {hannamMinimumSupplement};
 
 const text = value => String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
 const key = value => text(value).replace(/\s+/g, '').toLowerCase();
@@ -46,6 +48,29 @@ export function minimumScopeRank(source, department, field) {
   if(['인문','자연','예체능','인문계열','자연계열','예체능계열'].includes(key(source)) && key(source).replace(/계열$/,'')===key(field).replace(/계열$/,''))return 1;
   return comparisonUnitMatches(source,department)?0:-1;
 }
+// ‘일반’과 ‘일반전형’은 상담 카드에서 같은 이름으로 보인다. 여기서도
+// 모집단위와 전형유형이 확정되고 후보가 하나뿐인 경우에만 별칭을 허용한다.
+function generalTrackAlias(target, byCampus, student) {
+  const track = key(target.track);
+  const typeKey = value => key(value).replace(/^학생부/, '').replace(/전형$/, '');
+  const type = typeKey(target.admissionType);
+  const university = name => key(name).replace(/대학교$/, '대');
+  const campus = value => key(value) === '단일' ? '' : key(value);
+  if (!['일반', '일반전형'].includes(track) || !['교과', '종합'].includes(type)
+    || !key(target.department) || /^(전체|전체모집단위|전모집단위|전계열|공통|인문|자연|예체능)(계열)?$|[,;|]/.test(key(target.department))) return null;
+  const candidates = byCampus.filter(row => ['일반', '일반전형'].includes(comparisonTrackKey(row.track))
+    && minimumScopeRank(row.department, target.department, target.field) >= 0);
+  if (candidates.length !== 1) return null;
+  const row = candidates[0];
+  if (key(row.track) !== (track === '일반' ? '일반전형' : '일반') || key(row.department) !== key(target.department)
+    || typeKey(row.type) !== type || university(row.university) !== university(target.university)
+    || (row.stored && row.year && student?.admissionYear && row.year !== Number(student.admissionYear))
+    || (row.region && target.region && key(row.region) !== key(target.region))
+    || campus(row.raw.campus) !== campus(target.campus)
+    || key(row.raw.season || '수시') !== key(target.season || '수시')) return null;
+  return row;
+}
+
 // Match minimum requirements independently of NAVI cutoff availability.
 export function resolveMinimumLink({target, data = {}, student, identity, evaluateMinimum, ambiguousType = false}) {
   // NAVI cutoffs describe 2026 results, but the minimum card uses the uploaded
@@ -83,6 +108,10 @@ export function resolveMinimumLink({target, data = {}, student, identity, evalua
     ruleText:matches.map(x => text(Array.isArray(x.raw) ? x.raw[8] : x.raw.requiredSum)).join(' / '),
     reason:`같은 적용 범위의 최저 자료가 ${matches.length}개입니다. 중복 또는 별도 조건인지 확인하세요.`}};
   if(catalog)return catalog;
+  const alias = generalTrackAlias(target, byCampus, student);
+  if (alias) return {minimum:alias.raw, evaluation:evaluateMinimum(alias.raw)};
+  const supplement = hannamMinimumSupplement({target, student, data});
+  if (supplement) return supplement;
   const [linkCode, reason] = !all.length ? ['no_data','등록된 최저 자료 없음 · 대학 지원 진단 또는 NAVI 자료를 확인하세요.']
     : !byCampus.length ? ['campus','대학·캠퍼스 불일치 · 대학명과 지역 표기를 확인하세요.']
     : !byTrack.length ? ['track',`전형 불일치 · ${target.admissionType || ''} ${target.track || ''}의 전형명·유형을 확인하세요.`]

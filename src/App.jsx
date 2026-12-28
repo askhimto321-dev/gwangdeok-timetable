@@ -3209,10 +3209,14 @@ function StaffStudentWorkspaceBar({
   const studentBySid = useMemo(() => new Map(mergedStudents.map(student => [String(student.sid), student])), [mergedStudents]);
   const [draftQuery, setDraftQuery] = useState(() => String(query || ""));
   const [queryEditing, setQueryEditing] = useState(false);
+  const previousSearch = useRef({ query, selectedSid });
   useEffect(() => {
+    const previous = previousSearch.current;
+    previousSearch.current = { query, selectedSid };
+    // 자동 완성을 고른 뒤 입력칸에 남아 있는 포커스로 바로 다시 검색할 수 있다.
+    // 편집 시작만으로 기존 학번이 새 입력을 덮지 않게 외부 변경만 동기화한다.
+    if (query === previous.query && selectedSid === previous.selectedSid) return;
     const external = String(query || "");
-    // 백스페이스로 수정 중일 때 부모에 남아 있는 직전 학번이 입력창을 다시 덮어쓰지 않도록 합니다.
-    // 외부에서 학생을 새로 선택했거나 입력이 끝난 시점에만 부모 검색값을 동기화합니다.
     if (!queryEditing || (selectedSid && external === String(selectedSid))) setDraftQuery(external);
   }, [query, selectedSid, queryEditing]);
   const matches = useMemo(() => {
@@ -3248,14 +3252,23 @@ function StaffStudentWorkspaceBar({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [newUi]);
-  // 명단 선택으로 검색어가 바뀌는 경우에는 이전 학번을 다시 선택하지 않는다.
+  // 입력과 자동 완성은 바로 그리고, 결과 표 갱신은 마지막 입력에 대해서만 실행한다.
+  const pendingSearch = useRef(null);
+  const cancelSearch = useCallback(() => {
+    if (pendingSearch.current) clearTimeout(pendingSearch.current.timer);
+    pendingSearch.current = null;
+  }, []);
+  React.useLayoutEffect(() => cancelSearch, [cancelSearch, grade, activeTool, activeView, selectedSid, query, allowedGradeKey, allRosters]);
+
   const pickStudent = sid => {
+    cancelSearch();
     setDraftQuery(String(sid));
     setQueryEditing(false);
     onClassSearch?.(sid,sid);
     onSelect?.(String(sid));
   };
   const clearStudent = () => {
+    cancelSearch();
     setDraftQuery("");
     setQueryEditing(false);
     onClassSearch?.("");
@@ -3263,20 +3276,31 @@ function StaffStudentWorkspaceBar({
     onSelect?.(null);
   };
   const editQuery = event => {
+    cancelSearch();
     const value = event.target.value;
     const sid = value.trim();
     setQueryEditing(true);
     setDraftQuery(value);
-    const exact = !event.nativeEvent.isComposing && /^\d{5}$/.test(sid) && studentBySid.has(sid);
-    onClassSearch?.(value,exact ? sid : null);
-    if (onClassSearch && !sid) onQueryChange?.("");
-    if (exact && sid !== String(selectedSid)) {
-      onSelect?.(sid);
-    }
+    if (event.nativeEvent.isComposing) return;
+    const exact = /^\d{5}$/.test(sid) && studentBySid.has(sid);
+    if (!exact && !onClassSearch) return;
+    const apply = () => {
+      pendingSearch.current = null;
+      onClassSearch?.(value, exact ? sid : null);
+      if (onClassSearch && !sid) onQueryChange?.("");
+      if (exact && sid !== String(selectedSid)) onSelect?.(sid);
+    };
+    // 다섯 자리를 완성하면 다음 프레임에, 부분 검색은 잠시 멈췄을 때 반영한다.
+    pendingSearch.current = { timer: setTimeout(apply, exact ? 32 : 150), apply, exact };
   };
-  const finishQuery = () => {
+  const finishQuery = event => {
+    const pending = pendingSearch.current;
+    cancelSearch();
     setQueryEditing(false);
-    if (draftQuery !== String(query || "")) onQueryChange?.(draftQuery);
+    // 탭 이동 직전까지 입력한 검색어는 한 번만 반영한다.
+    pending?.apply();
+    const value = event.currentTarget.value;
+    if (!pending?.exact && value !== String(query || "")) onQueryChange?.(value);
   };
   if (newUi) {
     const selected = selectedSid ? studentBySid.get(String(selectedSid)) : null;
@@ -3298,7 +3322,7 @@ function StaffStudentWorkspaceBar({
           </div>}
           <div style={newBar.search}>
             <Search size={18} color="currentColor" />
-            <input id="kdn-student-search" ref={searchInputRef} value={draftQuery} onFocus={() => setQueryEditing(true)} onChange={editQuery} onBlur={finishQuery}
+            <input id="kdn-student-search" ref={searchInputRef} value={draftQuery} onFocus={() => setQueryEditing(true)} onChange={editQuery} onCompositionEnd={editQuery} onBlur={finishQuery}
               onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && matches[0]) { event.preventDefault(); pickStudent(matches[0].sid); } if (event.key === "Escape") event.currentTarget.blur(); }}
               placeholder="이름·학번 검색" title="이름, 학번, 반과 번호(예: 4반 5번)로 찾을 수 있어요" aria-label="학생 검색" style={newBar.input} />
             {draftQuery ? <button type="button" aria-label="검색어 지우기" onMouseDown={event => event.preventDefault()} onClick={clearStudent} style={newBar.clear}><X size={15} /></button>
@@ -3344,7 +3368,7 @@ function StaffStudentWorkspaceBar({
       <div className="kd-workspace-top-row" style={styles.workspaceBarTopRow}>
         <div className="kdn-search-wrap" style={styles.workspaceSearchWrap}>
           <Search size={16} color="#788397" />
-          <input value={draftQuery} onFocus={() => setQueryEditing(true)} onChange={editQuery} onBlur={finishQuery} placeholder="학생 학번·이름 통합 검색" style={styles.workspaceSearchInput} />
+          <input value={draftQuery} onFocus={() => setQueryEditing(true)} onChange={editQuery} onCompositionEnd={editQuery} onBlur={finishQuery} placeholder="학생 학번·이름 통합 검색" style={styles.workspaceSearchInput} />
           {draftQuery && <button type="button" onMouseDown={event => event.preventDefault()} onClick={clearStudent} style={styles.workspaceClearBtn}><X size={14} /></button>}
           {matches.length > 0 && <div style={styles.workspaceMatches}>{matches.map(student => <button key={student.sid} type="button" onMouseDown={event => event.preventDefault()} onClick={() => pickStudent(student.sid)} style={styles.workspaceMatchItem}><b>{student.name}</b><span>{student.grade}학년 {student.class}반 {student.number}번 · {student.sid}</span></button>)}</div>}
         </div>

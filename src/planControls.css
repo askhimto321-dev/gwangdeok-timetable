@@ -90,3 +90,21 @@ html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .sus
     & > div {flex-wrap:wrap!important;justify-content:flex-start;max-width:100%;row-gap:5px!important}
   }
 }
+
+@media screen {
+  html:root:is([data-kd-theme="light-new"],[data-kd-ui="dark"]) body .kdn-app .susi-beta-workspace .nv-plan-overview {
+    & .kdn-spw-slots {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+    & .kdn-spw-slot {
+      grid-template-columns:minmax(0,1fr);gap:4px;padding:10px;border-radius:8px;
+      border-color:var(--ar-line)!important;background:var(--ar-paper)!important;
+      &:not(.is-empty) {grid-template-rows:auto 1fr auto}
+      & :is(b,small) {white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4;overflow:visible}
+      & small {font-size:var(--ar-tag)!important;color:var(--ar-sub)!important}
+      & .no {color:var(--ar-sub)!important}
+      & .nv-slot-status {display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:3px}
+    }
+    @media (max-width:1300px) {& .kdn-spw-slots {grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media (max-width:660px) {& .kdn-spw-slots {grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:390px) {& .kdn-spw-slot {padding:7px;& .nv-slot-status span {padding-inline:4px!important}}}
+  }
+}
