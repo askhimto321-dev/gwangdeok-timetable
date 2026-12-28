@@ -54,7 +54,7 @@ test("2027학년도 공휴일·대체공휴일·주말과 학사일정의 연속
   }
   assert.equal(blockedDate("2027-03-06"),"토요일에는 활동할 수 없습니다.");
   assert.equal(blockedDate("2027-03-08"),"");
-  for(const event of [{label:"재량 휴업일"},{kind:"임시 공휴일"},{kind:"휴교"},{kind:"closed"}]){
+  for(const event of [{label:"재량 휴업일"},{label:"미등교일"},{kind:"임시 공휴일"},{kind:"휴교"},{kind:"closed"}]){
     const events=[{date:day,endDate:"2027-03-04",...event}];
     for(const date of [day,"2027-03-03","2027-03-04"]){
       assert.ok(blockedDate(date,events));
@@ -116,4 +116,12 @@ test("훼손된 학교 설정이나 빈 제한 일정을 정상으로 처리하�
   for(const rules of [null,{},rulesFor(null),rulesFor(block,block),{...defaultRules(),lunch:["14:00","12:00"]},
       {...defaultRules(),week:{1:[]}},{...defaultRules(),reviewerIds:["a","a"]}])
     assert.deepEqual(codes({},{rules}),["rules"]);
+});
+
+test("따라체험·어울림한마당·동아리발표회 날은 하루 종일 막는다",()=>{
+  for(const label of ["2학년 따라체험","어울림 한마당","동아리 발표회"]){
+    const events=[{date:day,label}];
+    assert.match(blockedDate(day,events),/날에는 활동할 수 없습니다\.$/);
+    assert.deepEqual(codes({plan:[slot("18:00","19:00",day)]},{events}),["event"]);
+  }
 });
