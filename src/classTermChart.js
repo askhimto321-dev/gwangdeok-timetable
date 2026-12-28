@@ -20,8 +20,23 @@ export function selectedTermRows(ranking, ids) {
 }
 
 export function matchTermRows(rows, search) {
-  const q = search.replace(/\s/g, "").toLowerCase();
-  return q ? rows.filter(row => (row.sid + " " + row.name).replace(/\s/g, "").toLowerCase().includes(q)) : rows;
+  const q = String(search ?? "").replace(/\s/g, "").toLowerCase();
+  if (!q) return rows;
+  return rows.filter(row => {
+    const room = row.classNumber && row.number != null ? row.classNumber + "반" + row.number + "번" : "";
+    const student = String(row.sid ?? "") + " " + String(row.name ?? "");
+    return student.replace(/\s/g, "").toLowerCase().includes(q)
+      || (/^\d+반/.test(q) ? room.startsWith(q) : room.includes(q));
+  });
+}
+
+// 검색으로 다른 반을 잠시 보더라도 기존에 고른 반과 전체 반 선택을 덮어쓰지 않는다.
+export function classSearchScope(rows, picked, query) {
+  if (!query || picked === "all") return picked;
+  const matches = matchTermRows(rows,query);
+  if (!matches.length || matches.some(row => String(row.classNumber) === picked)) return picked;
+  const rooms = new Set(matches.map(row => String(row.classNumber)));
+  return rooms.size === 1 ? String(matches[0].classNumber) : "all";
 }
 
 export function termSeries(terms, row, grades) {

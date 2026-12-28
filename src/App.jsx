@@ -2064,6 +2064,13 @@ export default function App() {
   const classViews = useMemo(() => ({ staff: new Map(), admin: new Map() }), [
     loggedInAdmin?.id, !!loggedInAdmin, loggedInTeacher?.id ?? loggedInTeacher?.name, loggedInDepartment?.id ?? loggedInDepartment?.name,
   ]);
+  // 상단에서 직접 찾은 학생만 반별 성적에 적용한다. 리포트를 열 때의 학생 선택과 구분한다.
+  const [classLookup, setClassLookup] = useState(null);
+  useEffect(() => { setClassLookup(null); }, [classViews]);
+  const searchClass = (text, sid) => {
+    const query = String(text || "").trim();
+    setClassLookup(query ? { owner:classViews, grade:sid ? String(sid)[0] : String(grade), query } : null);
+  };
   const recentWork = useMemo(() => new Map(), [classViews, grade, semester, viewedTeacher?.id]);
   const syncClassTool = useCallback(tab => {
     if (tab === "classGrades") workspaceScrollRestoreTokenRef.current += 1;
@@ -2565,8 +2572,9 @@ export default function App() {
         onGradeChange={setGrade}
         selectedSid={selectedStudentSid}
         query={selectedStudentQuery}
-        onQueryChange={updateSelectedStudentQuery}
-        onSelect={updateSelectedStudentSid}
+        onQueryChange={value => { if (teacherTool !== "classGrades") setClassLookup(null); updateSelectedStudentQuery(value); }}
+        onSelect={sid => { if (teacherTool !== "classGrades") setClassLookup(null); updateSelectedStudentSid(sid); }}
+        onClassSearch={teacherTool === "classGrades" && activeSection === "grades" ? searchClass : undefined}
         activeView={shownWorkspaceView}
         onViewChange={changeStudentWorkspaceView}
         openTabs={studentWorkspaceTabs}
@@ -2595,6 +2603,8 @@ export default function App() {
           examContext={staffToolAccess && linkedExam?.sid === selectedStudentSid ? linkedExam : null}
           canOpenRecord={canOpenRecord} onOpenRecord={openStudentRecord}
           viewMemory={classViews.staff} onStudentTabChange={syncClassTool}
+          classQuery={classLookup?.owner === classViews && classLookup.grade === String(grade) ? classLookup.query : ""}
+          clearClassQuery={() => { setClassLookup(null); updateSelectedStudentQuery(""); }}
           onGradeChange={setGrade}
           enrolledSubjectsByStudent={enrolledSubjectsByStudent}
           persistGrades={persistGrades} onOpenAdminData={openAdminData}
@@ -3173,6 +3183,7 @@ function StaffStudentWorkspaceBar({
   query,
   onQueryChange,
   onSelect,
+  onClassSearch,
   activeView,
   onViewChange,
   openTabs = ["grades"],
@@ -3210,8 +3221,9 @@ function StaffStudentWorkspaceBar({
     const compact = q.replace(/\s/g, "");
     return mergedStudents.filter(student => (
       String(student.sid).includes(q)
-      || String(student.name || "").toLowerCase().includes(q)
-      || `${student.class}반${student.number}번`.includes(compact)
+      || String(student.name || "").replace(/\s/g, "").toLowerCase().includes(compact)
+      || (/^\d+반/.test(compact) ? `${student.class}반${student.number}번`.startsWith(compact)
+        : `${student.class}반${student.number}번`.includes(compact))
     )).slice(0, 8);
   }, [mergedStudents, draftQuery, selectedSid]);
   const labelFor = view => STUDENT_WORKSPACE_VIEWS.find(([key]) => key === view)?.[1] || view;
@@ -3237,13 +3249,28 @@ function StaffStudentWorkspaceBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [newUi]);
   // 명단 선택으로 검색어가 바뀌는 경우에는 이전 학번을 다시 선택하지 않는다.
-  const pickStudent = sid => { setDraftQuery(String(sid)); setQueryEditing(false); onSelect?.(String(sid)); };
+  const pickStudent = sid => {
+    setDraftQuery(String(sid));
+    setQueryEditing(false);
+    onClassSearch?.(sid,sid);
+    onSelect?.(String(sid));
+  };
+  const clearStudent = () => {
+    setDraftQuery("");
+    setQueryEditing(false);
+    onClassSearch?.("");
+    onQueryChange?.("");
+    onSelect?.(null);
+  };
   const editQuery = event => {
     const value = event.target.value;
     const sid = value.trim();
     setQueryEditing(true);
     setDraftQuery(value);
-    if (!event.nativeEvent.isComposing && /^\d{5}$/.test(sid) && sid !== String(selectedSid) && studentBySid.has(sid)) {
+    const exact = !event.nativeEvent.isComposing && /^\d{5}$/.test(sid) && studentBySid.has(sid);
+    onClassSearch?.(value,exact ? sid : null);
+    if (onClassSearch && !sid) onQueryChange?.("");
+    if (exact && sid !== String(selectedSid)) {
       onSelect?.(sid);
     }
   };
@@ -3272,23 +3299,23 @@ function StaffStudentWorkspaceBar({
           <div style={newBar.search}>
             <Search size={18} color="currentColor" />
             <input id="kdn-student-search" ref={searchInputRef} value={draftQuery} onFocus={() => setQueryEditing(true)} onChange={editQuery} onBlur={finishQuery}
-              onKeyDown={event => { if (event.key === "Enter" && matches[0]) { event.preventDefault(); pickStudent(matches[0].sid); } if (event.key === "Escape") event.currentTarget.blur(); }}
+              onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && matches[0]) { event.preventDefault(); pickStudent(matches[0].sid); } if (event.key === "Escape") event.currentTarget.blur(); }}
               placeholder="이름·학번 검색" title="이름, 학번, 반과 번호(예: 4반 5번)로 찾을 수 있어요" aria-label="학생 검색" style={newBar.input} />
-            {draftQuery ? <button type="button" aria-label="검색어 지우기" onMouseDown={event => event.preventDefault()} onClick={() => { setDraftQuery(""); setQueryEditing(false); onQueryChange?.(""); onSelect?.(null); }} style={newBar.clear}><X size={15} /></button>
+            {draftQuery ? <button type="button" aria-label="검색어 지우기" onMouseDown={event => event.preventDefault()} onClick={clearStudent} style={newBar.clear}><X size={15} /></button>
               : <kbd style={newBar.kbd} title="어디서든 / 키를 누르면 검색창으로 이동">/</kbd>}
             {hideViewTabs && queryEditing && draftQuery.trim() && draftQuery.trim() !== selectedSid && !matches.length &&
               <div role="status" style={{ ...newBar.matches, padding:12 }}>일치하는 학생이 없습니다.</div>}
-            {matches.length > 0 && <div role="listbox" style={newBar.matches}>{matches.map((student, index) => <button key={student.sid} type="button" role="option" aria-selected={index === 0} onMouseDown={event => event.preventDefault()} onClick={() => pickStudent(student.sid)} style={{ ...newBar.match, ...(index === 0 ? newBar.matchFirst : {}) }}>
+            {matches.length > 0 && (!onClassSearch || queryEditing) && <div role="listbox" style={newBar.matches}>{matches.map((student, index) => <button key={student.sid} type="button" role="option" aria-selected={index === 0} onMouseDown={event => event.preventDefault()} onClick={() => pickStudent(student.sid)} style={{ ...newBar.match, ...(index === 0 ? newBar.matchFirst : {}) }}>
               <b style={newBar.matchName}>{student.name || "이름 없음"}</b><span style={newBar.matchMeta}>{student.sid} · {student.class}반 {student.number}번</span>{index === 0 && <small style={newBar.matchHint}>Enter</small>}
             </button>)}</div>}
           </div>
           {/* 현재 학생: 검색칸 옆의 한 줄 알약(아바타 · 이름 · 학번 · 학년반번호 · ✕). 아래 요약 카드가 자세한 정보를 보여 줍니다. */}
-          {selected ? <div className="kdn-current-student" style={newBar.selected} title="현재 학생">
+          {selected && (!onClassSearch || draftQuery.trim() === String(selected.sid)) ? <div className="kdn-current-student" style={newBar.selected} title="현재 학생">
             <span style={newBar.selectedAvatar} aria-hidden="true">{String(selected.name || "?").charAt(0)}</span>
             <b style={newBar.selectedName}>{selected.name}</b>
             <span style={newBar.selectedSid}>{selected.sid}</span>
             <small className="kdn-current-meta" style={newBar.selectedMeta}>{selected.grade || String(selected.sid || "").charAt(0)}학년 {selected.class}반 {selected.number}번</small>
-            <button type="button" data-kdn-bare aria-label="학생 선택 해제" title="학생 선택 해제" onClick={() => { setDraftQuery(""); setQueryEditing(false); onQueryChange?.(""); onSelect?.(null); }} style={newBar.selectedClear}><X size={14} /></button>
+            <button type="button" data-kdn-bare aria-label="학생 선택 해제" title="학생 선택 해제" onClick={clearStudent} style={newBar.selectedClear}><X size={14} /></button>
           </div> : null}
         </div>
         {!hideViewTabs && <div role="tablist" aria-label="학생 화면" className="kdn-wtabs" style={newBar.tabs}>
@@ -3318,7 +3345,7 @@ function StaffStudentWorkspaceBar({
         <div className="kdn-search-wrap" style={styles.workspaceSearchWrap}>
           <Search size={16} color="#788397" />
           <input value={draftQuery} onFocus={() => setQueryEditing(true)} onChange={editQuery} onBlur={finishQuery} placeholder="학생 학번·이름 통합 검색" style={styles.workspaceSearchInput} />
-          {draftQuery && <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => { setDraftQuery(""); setQueryEditing(false); onQueryChange?.(""); onSelect?.(null); }} style={styles.workspaceClearBtn}><X size={14} /></button>}
+          {draftQuery && <button type="button" onMouseDown={event => event.preventDefault()} onClick={clearStudent} style={styles.workspaceClearBtn}><X size={14} /></button>}
           {matches.length > 0 && <div style={styles.workspaceMatches}>{matches.map(student => <button key={student.sid} type="button" onMouseDown={event => event.preventDefault()} onClick={() => pickStudent(student.sid)} style={styles.workspaceMatchItem}><b>{student.name}</b><span>{student.grade}학년 {student.class}반 {student.number}번 · {student.sid}</span></button>)}</div>}
         </div>
         <div className="kd-workspace-openers kdn-openers" style={styles.workspaceOpeners}>

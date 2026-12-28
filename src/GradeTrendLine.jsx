@@ -22,11 +22,28 @@ export function countTrendDirections(rows, stepsOf, fromKey, toKey) {
 }
 
 // 좁은 화면에서 V자 아래쪽 숫자가 양쪽 선을 가리지 않도록, 축과 남은 간격이 충분할 때만 아래에 둔다.
-export function labelBelow(points, i) {
+export function labelBelow(points, i, maxY = 65) {
   const y = points[i]?.y;
-  if (!Number.isFinite(y) || y > 65) return false;
+  if (!Number.isFinite(y) || y > maxY) return false;
   const neighbors = [points[i-1]?.y, points[i+1]?.y].filter(Number.isFinite);
   return neighbors.some(n => n < y) && neighbors.every(n => n <= y);
+}
+
+// 학생 분석은 위아래에 한 줄씩 여유가 있다. 연속 상승·하락 구간에서는 완만한 선 쪽에
+// 숫자를 놓고, 그 선의 기울기에 맞춰 좌우로 필요한 만큼만 옮긴다.
+export function termLabelPosition(points, i) {
+  const prev = points[i-1], point = points[i], next = points[i+1];
+  const incoming = point?.y - prev?.y, outgoing = next?.y - point?.y;
+  if (!(incoming * outgoing > 0)) return { below:labelBelow(points,i,100) };
+
+  const near = Math.abs(incoming) < Math.abs(outgoing) ? prev : next;
+  const below = near.y > point.y;
+  // 이웃 숫자가 같은 높이에 붙어 있을 때는 각자 학기 칸 가운데를 지킨다.
+  if (Math.max(Math.abs(incoming), Math.abs(outgoing)) < 15) return { below };
+  const dx = near.x - point.x;
+  // 그래프 높이의 2% 지점(최대 4.5px)에서 선과 점 중심 사이의 가로 거리를 구한다.
+  const clearance = 2 * Math.abs(dx / (near.y - point.y));
+  return { below, side:dx > 0 ? "left" : "right", clearance };
 }
 
 const lines = {
