@@ -1,13 +1,18 @@
 import React from "react";
-import { Check, ChevronDown, RotateCcw, X } from "lucide-react";
+import { ChevronDown, Layers, ListChecks, RotateCcw, Tag, Users, X } from "lucide-react";
 import { ROSTER_GROUPS } from "./placementRosterFilters.js";
 import "./placementRosterFilters.css";
+
+const GROUP_ICONS = { mark: Tag, check: ListChecks, old: Layers, gender: Users };
 
 export default function PlacementRosterFilters({ view, classes, query, onTo, onToggle, onReset, selectClass, hasConditions }) {
   const [open, setOpen] = React.useState("");
   const panel = React.useId();
   const toggles = React.useRef(null);
   const { base, to, list, picked, counts, choices, wide } = view;
+  const groups = ROSTER_GROUPS.map(([key, label]) => ({
+    key, label, Icon: GROUP_ICONS[key], selected: picked.filter(f => f.group === key),
+  }));
   const active = !!(picked.length || to);
   const one = query && base.length === 1 ? base[0][1] : null;
   const close = () => {
@@ -28,29 +33,40 @@ export default function PlacementRosterFilters({ view, classes, query, onTo, onT
         </select>
       </label>
       <div className="kpl-filter-groups" ref={toggles}>
-        {ROSTER_GROUPS.map(([group, label]) => {
-          const n = picked.filter(f => f.group === group).length;
+        {groups.map(({ key: group, label, Icon, selected }) => {
+          const n = selected.length;
           return <button key={group} type="button" data-kdn-bare aria-expanded={open === group}
             aria-controls={open === group ? panel : undefined} data-active={!!n || undefined}
             onClick={() => setOpen(open === group ? "" : group)}>
-            {label}{n ? <b>{n}</b> : null}<ChevronDown size={14} aria-hidden="true"/>
+            <Icon className="kpl-filter-icon" size={16} aria-hidden="true"/>
+            <span>{label}</span>
+            {n > 0 && <b aria-label={n + "개 선택"}>{n}</b>}
+            <ChevronDown className="kpl-filter-caret" size={15} aria-hidden="true"/>
           </button>;
         })}
       </div>
       {active && <button type="button" className="kpl-reset" data-kdn-bare
         onClick={() => { onReset(); setOpen(""); }}><RotateCcw size={14} aria-hidden="true"/>필터 초기화</button>}
     </div>
-    {open && <div className="kpl-filter-choices" id={panel} role="group" aria-label="학생 필터">
-      {choices(open).map(f => <button type="button" data-kdn-bare key={f.key} aria-pressed={f.active}
-        disabled={!f.n && !f.active} onClick={() => onToggle(f.key)}>
-        {f.active && <Check size={14} aria-hidden="true"/>}{open === "old" ? f.label.replace(/^구반 /, "") : f.label}
-        <b>{f.n}</b>
-      </button>)}
-      <button className="kpl-filter-close" data-kdn-bare type="button" aria-label="필터 접기" onClick={close}><X size={16}/></button>
+    {open && <div className="kpl-filter-choices" id={panel} role="group" data-group={open}
+      aria-label={groups.find(g => g.key === open).label + " 조건"}>
+      <div className="kpl-choice-list">
+        {choices(open).map(f => <button type="button" data-kdn-bare key={f.key} aria-pressed={f.active}
+          disabled={!f.n && !f.active} onClick={() => onToggle(f.key)}>
+          <span>{open === "old" ? f.label.replace(/^구반 /, "") : f.label}</span>
+          <b aria-label={f.n + "명"}>{f.n}</b>
+        </button>)}
+      </div>
+      <button className="kpl-filter-close" data-kdn-bare type="button" aria-label="필터 접기" onClick={close}><X size={17}/></button>
     </div>}
     {picked.length > 0 && <div className="kpl-picked" aria-label="선택한 조건">
-      {picked.map(f => <button key={f.key} type="button" data-kdn-bare aria-label={f.label + " 해제"}
-        onClick={() => onToggle(f.key)}>{f.label}<X size={13} aria-hidden="true"/></button>)}
+      {groups.map(({ key, label, selected }) => selected.length > 0 && (
+        <div key={key} className="kpl-picked-group" role="group" aria-label={label}>
+          <span>{label}</span>
+          {selected.map(f => <button key={f.key} type="button" data-kdn-bare aria-label={f.label + " 해제"}
+            onClick={() => onToggle(f.key)}>{key === "old" ? f.label.replace(/^구반 /, "") : f.label}<X size={13} aria-hidden="true"/></button>)}
+        </div>
+      ))}
       {picked.length > 1 && <small>같은 항목은 하나 이상, 다른 항목은 모두 일치</small>}
       {wide && list.length > 1 && <details>
         <summary>반별 인원</summary>

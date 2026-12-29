@@ -16,8 +16,18 @@
 .kpl .kpl-side2 .tiles button.tile[aria-pressed=true] {background:var(--kdn-surface-2,#e6f4f1)}
 @media screen and (max-width:1000px) {
   .kpl .kpl-list-count .kpl-summary-toggle {display:none!important}
+  html[data-kd-ui] .kpl .kpl-class-tabs button .kpl-training-n {
+    align-self:center;padding:2px 4px;font-weight:630;
+    &:not([data-planned]) {background:none!important;color:var(--pl-sub)!important;font-weight:500}
+    &[data-peak] {box-shadow:inset 0 0 0 1px var(--kt-fg);font-weight:740}
+  }
   .kpl .kpl-context {display:grid;gap:8px}
-  .kpl .kpl-grade-tabs {flex-wrap:wrap}
+  .kpl .kpl-grade-tabs {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    padding:3px;background:var(--kt-paper);border:1px solid var(--kt-line);border-radius:8px;
+    & button {min-height:38px;gap:4px;padding-inline:7px;white-space:nowrap;font-weight:600}
+    & button[aria-selected=true] {color:var(--kt-on);background:var(--kt-fill)}
+  }
 }
 
 /* 파일 세부 정보와 반별 상세는 필요할 때만 펼친다. */
@@ -49,9 +59,10 @@
       & .kpl-head .acts button.kpl-btn {padding-inline:6px!important;font-size:13px!important}
     }
     & .kpl-grade-tabs {
-      padding:2px;border:1px solid var(--desk-line);border-radius:8px;background:var(--desk-paper);
-      & button {font-size:14px!important;color:var(--desk-muted)!important;min-height:29px;font-weight:730!important}
-      & button[aria-selected=true], & button:hover {background:var(--desk-active)!important;color:var(--desk-accent)!important}
+      padding:3px;border:1px solid var(--desk-line);border-radius:8px;background:var(--desk-paper);
+      & button {font-size:14px!important;color:var(--desk-muted)!important;min-height:34px;padding-inline:12px;font-weight:620!important}
+      & button:hover {background:var(--desk-active)!important;color:var(--desk-accent)!important}
+      & button[aria-selected=true] {font-weight:700!important}
     }
     /* 업무와 반 선택의 강조를 구분한다. */
     & .kpl-nav {
@@ -59,10 +70,11 @@
       --pl-surface:var(--desk-paper);--pl-tint:var(--desk-active);--pl-fill:var(--desk-accent);
       --pl-accent:var(--desk-accent);--pl-on-fill:var(--desk-on);
       & .kpl-work-tabs {
-        background:var(--desk-paper);border-block:1px solid var(--desk-line);
+        /* 각 탭 사이는 한 줄, 업무 묶음 사이는 조금 더 선명한 경계로 구분한다. */
+        background:var(--desk-line);border-color:var(--desk-line);
         & button[role=tab] {
-          min-height:43px;padding:4px;gap:2px;
-          & b {font-family:var(--kd-data-font);font-weight:600!important;font-size:15px!important;line-height:1.35;color:var(--desk-ink)}
+          min-height:49px;padding:8px 6px;gap:4px;
+          & b {font-family:var(--kd-data-font);font-weight:610!important;font-size:15px!important;line-height:1.4;color:var(--desk-ink)}
           & b svg {display:none}
           & span {gap:3px;font-family:var(--kd-data-font);font-size:13px!important;font-weight:530!important;line-height:1.35}
           & span[data-tone=ok] {color:var(--desk-muted)!important}
@@ -72,16 +84,19 @@
           &:hover b {color:var(--desk-accent)}
         }
         @container placement (min-width:880px) {
-          display:flex;align-items:stretch;
+          display:flex;align-items:stretch;flex-wrap:nowrap;
           & button[role=tab] {
             flex:1 1 auto;position:relative;
-            &[data-lead]::before {position:absolute;content:"";left:0;width:1px;height:20px;background:var(--desk-line)}
+            &[data-lead]::before {
+              position:absolute;content:"";left:-1px;top:0;bottom:0;width:2px;
+              background:color-mix(in srgb,var(--desk-muted) 30%,var(--desk-line))
+            }
           }
         }
-        @container placement (min-width:1230px) {
+        @container placement (min-width:1250px) {
           & button[role=tab] {
-            flex-direction:row;gap:7px;
-            & span:not([data-tone=ok]) {white-space:nowrap}
+            flex-direction:row;gap:8px;
+            & span {white-space:nowrap}
             & span[data-tone=warn] {padding:2px 6px;background:var(--pl-warn-bg);border-radius:5px}
             & span[data-tone=change] {font-weight:640!important}
           }
@@ -92,34 +107,36 @@
       }
       &.kpl-roster-bar:not([data-expanded]) {align-items:center}
       & .kpl-class-tabs {
-        border-radius:8px;background:var(--pl-rule);
+        border-radius:8px;background:var(--desk-line);
         & button[role=tab] {
-          gap:0;align-items:stretch;padding-block:3px;background:var(--desk-paper);
-          & b {min-height:38px;background:transparent;color:var(--desk-ink);
-            font-size:15px!important;font-weight:650!important;line-height:1.3}
-          & b>span {font-family:var(--kd-data-font);font-size:13px!important;font-weight:510;color:var(--desk-muted)}
+          gap:2px;align-items:stretch;padding-block:6px;background:var(--desk-paper);
+          & b {min-height:39px;gap:1px;background:transparent;color:var(--desk-ink);
+            font-size:15px!important;font-weight:660!important;line-height:1.35}
+          & b>span {font-family:var(--kd-data-font);font-size:13px!important;font-weight:520;color:var(--desk-muted)}
           & .kpl-training-n {
             font-size:13px!important;color:var(--desk-muted)!important;background:none!important;
-            font-weight:520;padding:1px 4px;border-radius:4px;align-self:center
+            font-weight:540;padding:1px 5px;border-radius:4px;align-self:center
           }
           &:not([aria-selected=true]):hover {background:var(--desk-active)}
-          & .kpl-training-n[data-peak] {color:var(--kt-fg)!important;background:var(--kt-bg)!important;font-weight:740}
+          & .kpl-training-n[data-planned] {
+            color:var(--kt-fg)!important;background:var(--kt-bg)!important;font-weight:640;
+            &[data-peak] {font-weight:740;box-shadow:inset 0 0 0 1px var(--kt-fg)}
+          }
           &[aria-selected=true] {
             background:var(--desk-accent)!important;
-            & b, & b>span, & small, & .kpl-class-moves, & .kpl-training-n {color:var(--desk-on)!important}
+            & b, & b>span, & small, & .kpl-class-moves, & .kpl-training-n:not([data-planned]) {color:var(--desk-on)!important}
             & b {font-weight:760!important}
-            & .kpl-training-n[data-peak] {color:var(--kt-fg)!important;background:var(--kt-bg)!important}
           }
         }
-        @container placement (min-width:1270px) {
-          & button[role=tab] b {flex-direction:row;gap:5px;min-height:24px;padding-inline:2px;flex-wrap:wrap}
+        @container placement (min-width:1220px) {
+          & button[role=tab] b {flex-direction:row;gap:6px;min-height:24px;padding-inline:2px;flex-wrap:wrap}
           & button[role=tab]:has(.kpl-class-alert) b {padding-right:11px}
           & button[role=tab]:not(:has(.kpl-training-n)) b {min-height:36px}
         }
       }
-      & .kpl-class-more {height:43px;padding-inline:8px;font-size:13px;line-height:1.3}
+      & .kpl-class-more {height:48px;padding-inline:10px;font-size:13px;line-height:1.3}
       & .kpl-class-more b {font-weight:640!important;font-size:13px!important}
-      & .kpl-find {height:42px;margin:0;flex-basis:clamp(193px,17cqi,268px)}
+      & .kpl-find {height:46px;margin:0;flex-basis:clamp(193px,17cqi,268px)}
     }
     & .kpl-split2 {
       display:grid;grid-template-columns:clamp(212px,16vw,242px) minmax(0,1fr)!important;
@@ -173,9 +190,9 @@
       & .kpl-list-count {gap:8px;font-family:var(--kd-title-font);color:var(--desk-ink)}
       & .kpl-list-count>b {display:inline-flex;align-items:baseline;gap:6px;font-size:16px;font-weight:700}
       & .kpl-list-count>b span {color:var(--desk-accent)}
-      & .kpl-summary-toggle {min-height:33px;padding:5px 8px;background:var(--desk-paper);border-color:var(--desk-line)}
+      & .kpl-summary-toggle {min-height:37px;padding:6px 9px;background:var(--desk-paper);border-color:var(--desk-line)}
       & .kpl-summary-toggle:is(:hover,:focus-visible) {background:var(--desk-active)}
-      & .tools2>.tb {min-height:34px!important;font-size:14px!important;padding:4px 9px!important;border-radius:7px!important;font-weight:600!important;height:34px}
+      & .tools2>.tb {min-height:37px!important;font-size:14px!important;padding:6px 11px!important;border-radius:7px!important;font-weight:600!important;height:auto}
       & .tools2>.tb em {font-size:13px;font-weight:690;color:var(--kt-fg);background:var(--kt-bg);border-radius:5px}
       & .kpl-context:empty {display:none}
       & .tools2 .tb.act {color:var(--desk-accent)!important;background:var(--desk-active)!important;border-color:var(--desk-accent)!important}
@@ -226,7 +243,7 @@
       font-size:14px!important;font-weight:620!important;letter-spacing:-.01em;
       height:44px!important;white-space:normal!important;word-break:keep-all;
       border-bottom-color:var(--desk-line)!important;
-      &:nth-last-child(12) {width:5%}
+      &:nth-last-child(12) {width:max(48px,5%)}
       &:nth-last-child(11) {width:8.5%}
       &:nth-last-child(10) {width:auto}
       &:nth-last-child(9) {width:8%}
@@ -245,6 +262,7 @@
     }
     &>tbody>tr:not(.sub)>td {
       height:38px!important;font-size:15px!important;font-variant-numeric:tabular-nums;
+      & .go-cls {justify-content:center;padding-inline:3px;min-width:32px;max-width:100%;white-space:nowrap;border-radius:6px}
       &.no {color:var(--desk-muted)!important;font-weight:500!important}
       &.nm {
         & .nl, & .tags {justify-content:center;flex-wrap:wrap;gap:5px!important}
