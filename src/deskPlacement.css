@@ -86,7 +86,7 @@
     }
     & .kpl-split2 {
       display:grid;grid-template-columns:clamp(212px,16vw,242px) minmax(0,1fr)!important;
-      align-items:stretch;gap:10px!important;min-width:0;
+      align-items:start;gap:10px!important;min-width:0;
       --pl-room:clamp(434px,calc(100dvh - 229px),1100px);
       &.searching, &[data-folded] {grid-template-columns:minmax(0,1fr)!important}
       &[data-folded] .kpl-side2 {display:none!important}
@@ -129,7 +129,7 @@
       & .kpl-list-count>b span {color:var(--desk-accent)}
       & .kpl-summary-toggle {min-height:33px;padding:5px 8px;background:var(--desk-paper);border-color:var(--desk-line)}
       & .kpl-summary-toggle:is(:hover,:focus-visible) {background:var(--desk-active)}
-      & .tools2>:is(.tb,.tsel) {min-height:34px!important;font-size:14px!important;padding:4px 9px!important;border-radius:7px!important}
+      & .tools2>.tb {min-height:34px!important;font-size:14px!important;padding:4px 9px!important;border-radius:7px!important}
       & .tools2 .tb.act {color:var(--desk-accent)!important;background:var(--desk-active)!important;border-color:var(--desk-accent)!important}
       & .kpl-context {
         display:flex;align-items:flex-start;gap:6px 12px;flex-wrap:wrap;flex:none;
@@ -145,9 +145,9 @@
           &[open] summary::after {transform:rotate(225deg)}
         }
       }
-      &>.scroll {min-height:236px;max-height:none!important;overflow:auto;scrollbar-width:thin;margin:0;border-radius:9px!important;border:1px solid var(--desk-line)!important}
-      &:has(.kpl-filter,.kpl-mvlog[open],.kpl-dist) {max-height:none}
-      &:has(.kpl-filter,.kpl-mvlog[open],.kpl-dist)>.scroll {max-height:var(--pl-room)!important}
+      &>.scroll {min-height:0;max-height:none!important;overflow:auto;scrollbar-width:thin;margin:0;border-radius:9px!important;border:1px solid var(--desk-line)!important}
+      &:has(.kpl-filter-choices,.kpl-mvlog[open],.kpl-picked details[open]) {max-height:none}
+      &:has(.kpl-filter-choices,.kpl-mvlog[open],.kpl-picked details[open])>.scroll {max-height:var(--pl-room)!important}
     }
   }
 }
@@ -158,7 +158,7 @@
   html[data-kd-ui="dark"] .kpl[data-roster] {--flag-red:#ffa8af;--flag-purple:#c7acff}
   html:root[data-kd-ui] body .kdn-app .kdr-page .kpl[data-roster] .kpl-tbl table.kpl-grid {
     border-spacing:0;border-collapse:separate!important;border:0!important;
-    table-layout:fixed;width:100%;min-width:776px!important;
+    table-layout:fixed;width:100%;min-width:760px!important;
     --flag-green:var(--desk-accent);--flag-blue:var(--desk-link);--flag-orange:var(--desk-warn);
     & :is(th.fh,button.ck) {
       &.t-good {--mark:var(--flag-green)}
