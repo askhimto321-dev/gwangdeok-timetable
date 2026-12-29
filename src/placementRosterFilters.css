@@ -26,10 +26,10 @@ html[data-kd-ui] .kpl[data-roster] .kpl-tbl {
       align-items:center;
       justify-content:center;
       gap:5px;
-      min-height:34px;
+      min-height:40px;
       padding:5px 9px;
       font:inherit;
-      font-weight:660;
+      font-weight:600;
       color:var(--rf-ink);
       background:var(--rf-panel);
       border:1px solid var(--rf-line);
@@ -39,37 +39,64 @@ html[data-kd-ui] .kpl[data-roster] .kpl-tbl {
     }
     & button:enabled:hover {color:var(--rf-color);background:var(--rf-tint);border-color:var(--rf-color)}
     & :is(select,button):focus-visible {outline:2px solid var(--rf-color);outline-offset:2px}
-    & button:disabled {background:var(--rf-soft);color:var(--rf-muted);opacity:.75;cursor:default}
+    & button:disabled {background:var(--rf-soft);color:var(--rf-muted);opacity:1;cursor:default}
     & button b {font-size:13px;color:var(--rf-muted);font-weight:680}
   }
-  & .kpl-criteria {container:rosterfilters / inline-size}
-  & :is(.kpl-filter-bar,.kpl-filter-groups,.kpl-filter-choices,.kpl-picked,.kpl-possible,.kpl-no-results,.kpl-destination) {
+  & .kpl-criteria {container:rosterfilters / inline-size;font-family:var(--kd-data-font,inherit)}
+  & :is(.kpl-filter-bar,.kpl-picked,.kpl-picked-group,.kpl-possible,.kpl-no-results,.kpl-destination) {
     display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   }
-  & .kpl-filter-bar {padding:6px 8px;gap:6px 12px}
+  & .kpl-filter-bar {padding:8px 10px;gap:8px 14px}
   & .kpl-destination {
-    font-weight:750;color:var(--rf-color);
-    & select {min-width:118px;width:auto;max-width:none;padding-block:4px;font-weight:700}
+    font-weight:660;color:var(--rf-color);gap:10px;
+    & select {min-width:126px;width:auto;max-width:none;padding-block:5px;font-weight:600}
     &[data-active] select {border-color:var(--rf-color);color:var(--rf-color);background:var(--rf-tint)}
     & option {background:var(--rf-panel);color:var(--rf-ink)}
     & option:disabled {color:var(--rf-muted)}
   }
   & .kpl-filter-groups {
-    border-left:1px solid var(--rf-line);padding-left:12px;
-    & button {border-color:transparent}
-    & button[data-active], & button[aria-expanded=true] {background:var(--rf-tint);color:var(--rf-color)}
-    & button[data-active] b {color:inherit}
-    & button[aria-expanded=true] svg {transform:rotate(180deg)}
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
+    flex:1 1 0;max-width:min(662px,100% - 365px);border-left:1px solid var(--rf-line);padding-left:14px;
+    & button {gap:7px;padding:7px 11px}
+    & .kpl-filter-icon, & .kpl-filter-caret {color:var(--rf-muted);flex:none}
+    & button span {margin-right:auto}
+    & button[data-active] {border-color:var(--rf-color);color:var(--rf-color)}
+    & button[data-active] b {
+      display:grid;place-items:center;min-width:19px;height:19px;padding-inline:3px;
+      background:var(--rf-color);color:var(--rf-on);border-radius:5px;line-height:1;
+    }
+    & button[aria-expanded=true] {
+      background:var(--rf-tint);color:var(--rf-color);border-color:var(--rf-color);
+      & svg {color:inherit}
+      & .kpl-filter-caret {transform:rotate(180deg)}
+    }
   }
-  & .kpl-filter-bar .kpl-reset {margin-left:auto;color:var(--rf-muted);border-color:transparent;padding-inline:5px}
+  & .kpl-filter-bar .kpl-reset {margin-left:auto;color:var(--rf-muted);padding-inline:9px}
   & :is(.kpl-filter-choices,.kpl-picked,.kpl-possible) {border-top:1px solid var(--rf-line);padding:8px 10px}
   & .kpl-filter-choices {
-    & button[aria-pressed=true] {border-color:var(--rf-color);color:var(--rf-on);background:var(--rf-color)}
-    & button[aria-pressed=true] b {color:inherit}
-    & .kpl-filter-close {margin-left:auto;border-color:transparent;color:var(--rf-muted);padding:5px}
+    background:var(--rf-soft);border-radius:0 0 9px 9px;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;
+    --choice-size:154px;
+    &[data-group=check] {--choice-size:151px}
+    &[data-group=old] {--choice-size:94px}
+    & .kpl-choice-list {display:grid;grid-auto-rows:1fr;grid-template-columns:repeat(auto-fill,minmax(var(--choice-size),1fr));gap:6px}
+    & button[aria-pressed] {
+      min-height:38px;padding:6px 9px;justify-content:space-between;text-align:left;
+      & span {white-space:normal;word-break:keep-all;text-wrap:balance}
+      & b {min-width:25px;text-align:right;border-left:1px solid var(--rf-line);padding-left:6px}
+    }
+    & button[aria-pressed=true] {
+      border-color:var(--rf-color);color:var(--rf-on);background:var(--rf-color);
+      & b {color:inherit;border-color:color-mix(in srgb,currentColor 45%,transparent)}
+    }
+    & .kpl-filter-close {min-width:38px;min-height:38px;color:var(--rf-muted);padding:5px}
   }
   & .kpl-picked {
-    &>button {min-height:29px;padding:3px 7px;color:var(--rf-color);background:var(--rf-tint);border-color:transparent}
+    gap:6px 14px;
+    & .kpl-picked-group {
+      &>span {font-size:13px;color:var(--rf-muted);font-weight:600}
+      &>button {min-height:32px;padding:4px 8px;color:var(--rf-color);background:var(--rf-tint);border-color:transparent}
+    }
     & small {color:var(--rf-muted);font-size:13px}
     & summary {font-weight:680;color:var(--rf-color);cursor:pointer}
     & details {margin-left:auto}
@@ -85,27 +112,64 @@ html[data-kd-ui="dark"] .kpl[data-roster] .kpl-tbl {
   --rf-ink:#eef5f4;--rf-muted:#bdc9ca;--rf-line:#495759;--rf-panel:#202528;
   --rf-soft:#2a3135;--rf-tint:#34462e;--rf-color:#c0e89c;--rf-on:#13220f;
 }
-@container rosterfilters (max-width:740px) {
-  html[data-kd-ui] .kpl[data-roster] .kpl-filter-bar {
-    & .kpl-filter-groups {
-      order:3;flex:1 0 100%;padding:5px 0 0;border:0;border-top:1px solid var(--rf-line);
-      display:grid;grid-template-columns:1.35fr 1.35fr 1fr 1fr;gap:2px;
-      & button {gap:3px;padding-inline:2px}
+/* 첫 조건은 이름이 길고, 선택 뒤에도 각 필터의 위치를 유지한다. */
+@container rosterfilters (min-width:1010px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-filter-choices[data-group=mark] .kpl-choice-list:has(:nth-child(7)) {
+    grid-template-columns:1.26fr repeat(6,minmax(0,1fr));
+  }
+}
+@container rosterfilters (min-width:710px) and (max-width:1009px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-filter-choices {
+    & .kpl-choice-list:has(:nth-child(6)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+    & .kpl-choice-list:has(:nth-child(7)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+    &[data-group=old] .kpl-choice-list {grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+}
+@container rosterfilters (max-width:1010px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-filter-groups {
+    & button {gap:4px;padding-inline:7px}
+    & .kpl-filter-icon {display:none}
+  }
+}
+@container rosterfilters (max-width:830px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-filter-bar .kpl-filter-groups {
+    order:3;flex:1 0 100%;max-width:none;padding:0;border:0;
+    & .kpl-filter-icon {display:block}
+  }
+}
+@container rosterfilters (max-width:600px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-criteria {
+    & .kpl-filter-bar, & .kpl-filter-choices {padding:7px;gap:6px}
+    & .kpl-filter-bar .kpl-filter-groups {
+      grid-template-columns:1.35fr 1.35fr 1fr 1fr;gap:5px;
+      & button {gap:4px;padding-inline:3px;}
+      & button span {margin-right:0}
+      & .kpl-filter-icon {display:none}
     }
+    & .kpl-filter-choices:not([data-group=old]) .kpl-choice-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .kpl-filter-choices[data-group=old] {--choice-size:84px}
+    & .kpl-filter-choices button[aria-pressed] {padding-inline:7px}
+    & .kpl-picked-group>button {min-height:36px}
   }
 }
 @container rosterfilters (max-width:410px) {
-  html[data-kd-ui] .kpl[data-roster] .kpl-criteria {
-    & .kpl-filter-bar {padding-inline:5px;gap:4px}
-    & .kpl-filter-groups button svg {width:12px}
-    & .kpl-filter-groups button {font-size:13px}
-    & .kpl-filter-bar .kpl-reset {font-size:13px;padding:3px}
-    & .kpl-destination {gap:4px}
-    & .kpl-destination select {min-width:103px;padding-inline:4px}
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-criteria {
+    & .kpl-filter-bar, & .kpl-filter-choices {padding-inline:5px;gap:5px}
+    & .kpl-filter-bar .kpl-filter-groups {gap:4px}
+    & .kpl-filter-bar .kpl-filter-groups button {font-size:13px;gap:2px;padding-inline:2px}
+    & .kpl-filter-groups button[data-active] .kpl-filter-caret {display:none}
+    & .kpl-filter-groups .kpl-filter-caret {width:12px}
+    & .kpl-filter-bar .kpl-reset {font-size:13px;padding:4px}
+    & .kpl-destination {gap:5px}
+    & .kpl-destination select {min-width:99px;padding-inline:4px}
+    & .kpl-filter-choices button[aria-pressed] {font-size:13px;padding-inline:5px;gap:3px}
+    & .kpl-filter-choices button b {min-width:21px;padding-left:4px}
   }
 }
-@container rosterfilters (max-width:350px) {
-  html[data-kd-ui] .kpl[data-roster] .kpl-filter-groups button svg {display:none}
+@container rosterfilters (max-width:336px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-tbl .kpl-criteria .kpl-filter-bar .kpl-filter-groups {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
 }
 @media (max-width:1000px) {
   html[data-kd-ui] .kpl[data-roster] .kpl-split2 .kpl-tbl {
@@ -113,7 +177,7 @@ html[data-kd-ui="dark"] .kpl[data-roster] .kpl-tbl {
     & .tools2 {gap:5px}
     & .tools2 .tb {min-height:36px;height:auto;padding:5px 7px;font-size:13px}
     & .tools2 .kpl-list-count {flex-basis:100%}
-    & .kpl-filter-choices button {min-height:38px}
+    & .kpl-filter-choices button {min-height:42px}
   }
 }
 @media (max-width:460px) {

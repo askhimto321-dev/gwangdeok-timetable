@@ -6,7 +6,7 @@
     /* selectionControls.css의 고르기 칸도 같은 진초록 하나로 칠한다. */
     --choice-key:var(--pick-bg);--choice-report:var(--pick-bg);--choice-on:var(--pick-ink);
 
-    & :is(.vph-tasks,.kvc-tabs:not(.is-sub),.ho-modes,.kpa-map-tabs,.kpa-bigtabs,.kpl-work-tabs,.krw-tabs,.kd-consult-modes,.ln-class-views,.vpd-tabs,.account-nav):not(#_) {
+    & :is(.vph-tasks,.kvc-tabs:not(.is-sub),.ho-modes,.kpa-map-tabs,.kpa-bigtabs,.krw-tabs,.kd-consult-modes,.ln-class-views,.vpd-tabs,.account-nav):not(#_) {
       &>button {
         background:transparent!important;box-shadow:none!important;border-radius:0!important;
         &:is([aria-pressed=true],[aria-selected=true],.is-on,.on) {

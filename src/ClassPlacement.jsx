@@ -114,7 +114,7 @@ function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind, o
         return <button key={cls} type="button" data-kdn-bare role="tab" aria-label={info} title={info}
           aria-selected={selected === cls} tabIndex={selected === cls || (!selected && all) ? 0 : -1} onClick={() => onSelect(cls)}>
           <b>{label}<span>{n}명</span></b>
-          {row.planned != null && <span className="kpl-training-n" data-peak={hasPeak && !all && row.planned === peak || undefined}>위탁 {row.planned}</span>}
+          {row.planned != null && <span className="kpl-training-n" data-planned={row.planned > 0 || undefined} data-peak={hasPeak && !all && row.planned === peak || undefined}>위탁 {row.planned}</span>}
           {expanded && <small>{gender}</small>}
           {expanded && !!changed && <span className="kpl-class-moves">
             {all ? <span data-tone="change">이동 {changed}명</span> : <>
