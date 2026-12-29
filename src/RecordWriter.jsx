@@ -7,6 +7,7 @@ import LoadState from "./LoadState.jsx";
 // 저장 전 글은 이 브라우저에도 바로 보관해 새로고침·끊김에도 남게 합니다. 서버는 덮어쓸 때 이전 본을 자동 백업합니다.
 import { createPortal } from "react-dom";
 import { getUiMode, rawColors } from "./uiMode.js";
+import { activityReview, issueSig } from "./recordReview.js";
 import recordWritingCss from "./recordWriting.css?inline";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 // 조회 전용(부서 공용 계정): 글을 보기만 하고 저장하지 않습니다.
@@ -308,13 +309,13 @@ function ByteMeter({ text, limit, detail = false }) {
 
 // 점검 '인정': 선생님이 맞다고 본 항목(예: 광고 용어 4P)은 학생마다 기억해 두고, 주의 표시·개수에서 빼요.
 // 저장: 반 생기부 자료 's|학번|ok' = ["종류|걸린 글", ...]
-const issueSig = item => `${item.kind}|${item.match}`;
 const parseOk = raw => { try { const v = JSON.parse(raw || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const activeIssues = (text, ok = []) => checkRecordText(text).filter(item => !ok.includes(issueSig(item)));
-function IssueList({ text, ok = [], onToggle = null }) {
+function IssueList({ text, ok = [], onToggle = null, covered }) {
   const all = useMemo(() => checkRecordText(text), [text]);
   const merged = [];
-  all.forEach(item => { const found = merged.find(x => x.kind === item.kind && x.match === item.match); if (found) found.count += 1; else merged.push({ ...item, count: 1 }); });
+  if (covered && all.length && all.every(item => covered.has(issueSig(item)))) return null;
+  all.filter(item => !covered?.has(issueSig(item))).forEach(item => { const found = merged.find(x => x.kind === item.kind && x.match === item.match); if (found) found.count += 1; else merged.push({ ...item, count: 1 }); });
   const active = merged.filter(item => !ok.includes(issueSig(item)));
   const accepted = merged.filter(item => ok.includes(issueSig(item)));
   if (!merged.length) return text ? <p className="krw-ok"><Check size={13} /> 기재요령 점검 통과</p> : null;
@@ -551,7 +552,7 @@ function FoldField({ fold, label, text, tag, color, limit, check, ok, metaLine, 
   </div>;
 }
 
-function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly = false, meta, hint = "", color = "#ea580c", tag = "", share = null, ok = [], onOk = null, writing = false, openEntry = null, note = null }) {
+function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly = false, meta, hint = "", color = "#ea580c", tag = "", share = null, ok = [], onOk = null, writing = false, openEntry = null, note = null, covered }) {
   const locked = useContext(ReadOnlyContext) || readOnly;
   const fixed = autoFixRecordText(text);
   const metaLine = meta?.at && <small>{meta.by ? `${meta.by} · ` : ""}{new Date(meta.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>;
@@ -573,8 +574,8 @@ function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly =
     </div>
   </article>;
   if (fold) return <FoldField {...{ fold, label, text, tag, color, limit, check, ok, metaLine, fixButton }}>
+    {check && <IssueList text={text} ok={ok} covered={covered} onToggle={locked ? null : onOk} />}
     {input}
-    {check && <IssueList text={text} ok={ok} onToggle={locked ? null : onOk} />}
   </FoldField>;
   return <div className="krw-field" style={{ "--c": color }}>
     <div className="krw-field-hd">{tag && <span className="krw-chip">{tag}</span>}<b>{label}</b>{!writing && metaLine}
@@ -2416,6 +2417,71 @@ function ActivityManager({ host, activities, onChange, sources = [], onImport, o
   </div>;
 }
 
+// textarea의 선택 범위에는 화면 좌표가 없어, 같은 줄바꿈 폭으로 해당 줄만 측정한다.
+// 입력값과 실행 취소 내역은 유지하고, 이동 버튼을 눌렀을 때만 측정한다.
+function revealIssue(input, offset, length, list) {
+  const mirror = document.createElement("div");
+  const style = getComputedStyle(input);
+  mirror.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0;box-sizing:border-box;white-space:pre-wrap;border:0;margin:0";
+  for (const key of ["font", "lineHeight", "letterSpacing", "wordSpacing", "padding", "wordBreak", "overflowWrap", "tabSize", "textIndent"]) {
+    mirror.style[key] = style[key];
+  }
+  mirror.style.width = input.clientWidth + "px";
+  mirror.textContent = input.value;
+  document.body.appendChild(mirror);
+  let y;
+  try {
+    const range = document.createRange();
+    range.setStart(mirror.firstChild, Math.min(offset, input.value.length));
+    range.collapse(true);
+    const line = range.getBoundingClientRect();
+    y = line.top - mirror.getBoundingClientRect().top + line.height / 2;
+  } finally {
+    mirror.remove();
+  }
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(offset, offset + length);
+  input.scrollTop = y - input.clientHeight / 2;
+  if (list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY === "auto") {
+    const lineTop = input.getBoundingClientRect().top + y - input.scrollTop;
+    list.scrollTop += lineTop - list.getBoundingClientRect().top - list.clientHeight / 2;
+    list.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } else {
+    input.scrollIntoView({ block: "center", inline: "nearest" });
+  }
+}
+
+// 점검은 활동 목록의 스크롤 밖에 두고 한 번에 한 종류씩 보여 준다.
+function ActivityReview({ rows, onToggle, onLocate }) {
+  const [selected, setSelected] = useState(null);
+  if (!rows.length) return null;
+  const position = Math.max(0, rows.findIndex(row => row.key === selected));
+  const row = rows[position];
+  const tone = row.accepted ? "ok" : row.level;
+  const step = delta => setSelected(rows[(position + delta + rows.length) % rows.length].key);
+  return <section className="krw-review" data-tone={tone} aria-label="과세특 점검">
+    <div className="krw-review-text" aria-live="polite" aria-atomic="true">
+      <b>{row.accepted ? "인정함" : row.level === "block" ? "기재 불가" : "고치기 권장"}</b>
+      {row.activity != null && <button type="button" data-kdn-bare className="krw-locate"
+        aria-label={`활동 ${row.activity + 1} 점검 위치로 이동`} onClick={() => onLocate(row)}>
+        활동 {row.activity + 1}<ChevronRight size={14} aria-hidden="true"/>
+      </button>}
+      <strong>{row.kind}</strong><code title={row.match}>{row.match}</code>{row.count > 1 && <em>×{row.count}</em>}
+      <span>{row.accepted ? "이 학생의 점검에서 제외한 표현입니다." : row.fix}</span>
+    </div>
+    <div className="krw-review-actions">
+      {rows.length > 1 && <>
+        <button type="button" data-kdn-bare aria-label="이전 점검 항목" onClick={() => step(-1)}><ChevronLeft size={16}/></button>
+        <span>{position + 1} / {rows.length}</span>
+        <button type="button" data-kdn-bare aria-label="다음 점검 항목" onClick={() => step(1)}><ChevronRight size={16}/></button>
+      </>}
+      {onToggle && <button type="button" data-kdn-bare key={row.key + tone} className={`krw-okbtn${row.accepted ? " undo" : ""}`}
+        title="이 학생의 같은 표현에 적용합니다" onClick={() => { setSelected(null); onToggle(row.sig, !row.accepted); }}>
+        {row.accepted ? "인정 취소" : "인정"}</button>}
+    </div>
+  </section>;
+}
+
 // 합계·점검과 복사는 펼친 항목에 관계없이 같은 총합본을 사용한다.
 function SubjectEntries({ acts, texts, folds, limit, rec, sid, check, ok, onOk, showToast, jumpTo }) {
   const locked = useContext(ReadOnlyContext);
@@ -2454,7 +2520,20 @@ function SubjectEntries({ acts, texts, folds, limit, rec, sid, check, ok, onOk, 
       timer.current = window.setTimeout(() => setCopied(false), 1500);
     } catch { showToast?.("복사하지 못했어요.", "error"); }
   };
-  const issues = check && activeIssues(total, ok).length > 0;
+  const diagnostics = useMemo(() => check ? checkRecordText(total) : [], [check, total]);
+  const rows = activityReview(acts, texts, diagnostics, ok);
+  const covered = new Set(rows.map(row => row.sig));
+  const locate = row => {
+    const field = fields[row.activity];
+    if (!field.open) field.toggle();
+    requestAnimationFrame(() => {
+      const input = list.current?.children[row.activity]?.querySelector("textarea");
+      if (!input) return;
+      const offset = row.offset;
+      const length = input.value.startsWith(row.match, offset) ? row.match.length : 0;
+      revealIssue(input, offset, length, list.current);
+    });
+  };
   return <>
     <div className="krw-merge" data-tour="rw-total">
       <TotalBudget acts={acts} texts={texts} limit={limit} compact />
@@ -2464,21 +2543,21 @@ function SubjectEntries({ acts, texts, folds, limit, rec, sid, check, ok, onOk, 
         </button>}
         <button type="button" data-kdn-bare className="krw-preview-toggle" aria-expanded={preview} aria-controls={previewId}
           onClick={() => setPreview(v => !v)}>
-          {issues && <AlertTriangle size={15} aria-label="점검 필요" />}
           총합본 {preview ? "닫기" : "보기"}<ChevronDown size={14} />
         </button>
         <button type="button" data-kdn-bare className="krw-copy" disabled={!total} onClick={copy}>
           {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "복사됨" : "나이스용 복사"}
         </button>
       </div>
+      {check && <ActivityReview rows={rows} onLocate={locate} onToggle={locked ? null : onOk} />}
       <div className="krw-combined" id={previewId} hidden={!preview}>
         <div><b>과세특 총합본</b><span>{charCount(total)}자 · {bytes.toLocaleString()} B</span></div>
+        {preview && rows.length > 1 && <IssueList text={total} ok={ok} onToggle={locked ? null : onOk} />}
         <div className="krw-total-tx">{total || "아직 작성한 활동이 없습니다."}</div>
-        {check && <IssueList text={total} ok={ok} onToggle={locked ? null : onOk} />}
       </div>
     </div>
     <div className="krw-activity-list" ref={list}>
-      {acts.map((act, i) => <Field writing fold={fields[i]} key={act.id} tag={`활동 ${i + 1}`} label={act.name}
+      {acts.map((act, i) => <Field writing covered={covered} fold={fields[i]} key={act.id} tag={`활동 ${i + 1}`} label={act.name}
         color={actColor(acts, act.id)} text={texts[act.id]} limit={limit} check={check} ok={ok} onOk={onOk}
         rows={4} meta={rec.metaOf(sid, act.id)} onChange={value => rec.edit(`s|${sid}|${act.id}`, value)} />)}
     </div>

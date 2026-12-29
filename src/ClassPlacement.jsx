@@ -9,7 +9,7 @@ import { filterPlacementRoster } from "./placementRosterFilters.js";
 // 보기·검토 표시·이동: 반편성 탭을 볼 수 있는 교직원(이동은 기록되고 되돌릴 수 있음) / 파일 올리기·지우기: 관리자·부서·학년부장
 import React from "react";
 import { getUiMode } from "./uiMode.js";
-import { PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronUp, UserX, AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
+import { Lock, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronUp, UserX, AlertTriangle, GitCompare, BarChart3, BookOpen, CalendarCheck, ClipboardList, ShieldCheck, Check, Printer, Tag, ArrowLeftRight, Users, Plus, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2, MessageSquare, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { readStorage, updateStorage, writeStorage } from "./storage.js";
 import { schoolYearOf } from "./curriculum.js";
 import { localYearKey } from "./schoolYear.js";
@@ -88,6 +88,8 @@ function PlacementWorkTabs({ current, onSelect, pairs, enrolled, placement, chan
 function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind, onSearchEnter }) {
   const [expanded, setExpanded] = React.useState(false);
   const tabsId = React.useId();
+  const peak = Math.max(0, ...rows.filter(r => r.cls !== "all").map(r => r.planned || 0));
+  const hasPeak = peak > 1 && rows.some(r => r.cls !== "all" && r.planned < peak);
   const labelFor = ({ cls, n, m, f, inn, out, miss, blocked, planned }) => [
     cls === "all" ? "전체" : `${cls}반`, planned != null && `위탁 예정 ${planned}명`, `${n}명`, m || f ? `남 ${m} 여 ${f}` : "성별 미등록",
     cls === "all" ? `이동 ${changed}명` : inOutText(inn, out),
@@ -112,7 +114,7 @@ function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind, o
         return <button key={cls} type="button" data-kdn-bare role="tab" aria-label={info} title={info}
           aria-selected={selected === cls} tabIndex={selected === cls || (!selected && all) ? 0 : -1} onClick={() => onSelect(cls)}>
           <b>{label}<span>{n}명</span></b>
-          {row.planned != null && <span className="kpl-training-n">위탁 {row.planned}</span>}
+          {row.planned != null && <span className="kpl-training-n" data-peak={hasPeak && !all && row.planned === peak || undefined}>위탁 {row.planned}</span>}
           {expanded && <small>{gender}</small>}
           {expanded && !!changed && <span className="kpl-class-moves">
             {all ? <span data-tone="change">이동 {changed}명</span> : <>
@@ -473,7 +475,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
       {placement && <button type="button" className="kpl-btn" onClick={() => setPrintOpen(true)}><Printer size={15} /> 인쇄·PDF</button>}
       {placement && <button type="button" className="kpl-btn" onClick={downloadXlsx}><Download size={15} /> 결과 엑셀</button>}
       {canManage && <button type="button" className="kpl-btn pri" disabled={busy} onClick={() => input.current?.click()}>{busy ? <Loader2 size={15} className="spin" /> : <Upload size={15} />} {placement ? "다시 올리기" : "반편성 결과 올리기"}</button>}
-      {canManage && placement && <button type="button" className="kpl-btn" onClick={clear} title="결과 지우기"><Trash2 size={14} /></button>}
+      {canManage && placement && <button type="button" className="kpl-btn" onClick={clear} aria-label="결과 지우기" title="결과 지우기"><Trash2 size={14} /></button>}
       <input ref={input} type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden onChange={e => { const f = e.target.files?.[0]; if (!f) return; e.target.value = ""; readFile(f); }} />
     </div>
     <small id={fileId} className="kpl-file" hidden={!!placement && !showFile}>{placement ? `${placement.fileName || "반편성 결과"} · ${fmt(placement.at)} ${placement.by} 반영 · 학생 ${Object.keys(placement.students).length}명${placement.moves?.length ? ` · 이동 ${placement.moves.length}건` : ""}` : canManage ? "반편성 결과 엑셀 · 학생배정현황 시트" : "반편성 결과 등록 대기"}</small>
@@ -781,7 +783,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
                 <tr className={`${missSet.has(sid) ? "miss" : ""}${moved ? " moved" : ""}${courseBad.has(sid) ? " nocourse" : ""}${moveSid === sid || openSid === sid ? " active" : ""}`}>
                   {wide && <td className="c"><button type="button" data-kdn-bare className="go-cls" onClick={() => goClass(s.cls)} title={`${s.cls}반 명단으로`}>{s.cls}반</button></td>}
                   <td className="c no">{oldLabel(sid)}</td>
-                  <td className="nm"><div className="nl"><button type="button" data-kdn-bare className={`nmb${openSid === sid && openKind === "sep" ? " on" : ""}`} onClick={() => { openPanel(sid, "sep"); setMoveSid(""); }} title="눌러서 분리희망·조합 상대 보기">{s.name || roster[sid]?.name || sid}</button>{g && <i className={`g ${/남/.test(g) ? "m" : "f"}`}>{g}</i>}{marked.has(sid) && <span className="kpl-training-tag">위탁 예정</span>}</div>{(() => { const fixed = canMove && !targets.length; const ap = apartSet.has(sid); return (courseBad.has(sid) || moved || moveInfo.has(sid) || fixed || setNo[sid]) && <div className="tags">{setNo[sid] ? <span className={`tset${ap ? " apart" : ""}`} style={{ "--sc": ["#22c55e", "#06b6d4", "#a855f7", "#f59e0b", "#ec4899", "#3b82f6"][(setNo[sid] - 1) % 6] }} title={`같은 반 희망: ${togetherOf(sid).map(t => `${nameOf(t.other)}(${placement.students[t.other]?.cls || "?"}반)`).join(", ")}`}><i className="dot" />🔗 세트 {setNo[sid]}{ap ? " · 떨어짐" : ""}</span> : null}{fixed && <span className="fixed" title="원반 과목·시간표 규칙상 옮길 수 있는 다른 반이 없어요">🔒 {s.cls}반 고정</span>}{courseBad.has(sid) && <button type="button" data-kdn-bare className="cbad" onClick={() => { openPanel(sid, "sep"); setMoveSid(""); }} title={courseBad.get(sid).map(courseIssueText).join("\n")}><AlertTriangle size={11} /> 수강 불가 {courseBad.get(sid).length}</button>}{(() => { const mi = moveInfo.get(sid); if (!moved && !mi) return null;
+                  <td className="nm"><div className="nl"><button type="button" data-kdn-bare className={`nmb${openSid === sid && openKind === "sep" ? " on" : ""}`} onClick={() => { openPanel(sid, "sep"); setMoveSid(""); }} title="눌러서 분리희망·조합 상대 보기">{s.name || roster[sid]?.name || sid}</button>{g && <i className={`g ${/남/.test(g) ? "m" : "f"}`}>{g}</i>}{marked.has(sid) && <span className="kpl-training-tag">위탁 예정</span>}</div>{(() => { const fixed = canMove && !targets.length; const ap = apartSet.has(sid); return (courseBad.has(sid) || moved || moveInfo.has(sid) || fixed || setNo[sid]) && <div className="tags">{setNo[sid] ? <span className={`tset${ap ? " apart" : ""}`} style={{ "--sc": ["#22c55e", "#06b6d4", "#a855f7", "#f59e0b", "#ec4899", "#3b82f6"][(setNo[sid] - 1) % 6] }} title={`같은 반 희망: ${togetherOf(sid).map(t => `${nameOf(t.other)}(${placement.students[t.other]?.cls || "?"}반)`).join(", ")}`}><i className="dot" />🔗 세트 {setNo[sid]}{ap ? " · 떨어짐" : ""}</span> : null}{fixed && <span className="fixed" title="원반 과목·시간표 규칙상 옮길 수 있는 다른 반이 없어요"><Lock size={12} aria-hidden="true" />{s.cls}반 고정</span>}{courseBad.has(sid) && <button type="button" data-kdn-bare className="cbad" onClick={() => { openPanel(sid, "sep"); setMoveSid(""); }} title={courseBad.get(sid).map(courseIssueText).join("\n")}><AlertTriangle size={11} /> 수강 불가 {courseBad.get(sid).length}</button>}{(() => { const mi = moveInfo.get(sid); if (!moved && !mi) return null;
                     if (!moved) { const pth = pathOf(sid); return <span className="mvbadge back" title={`이동 기록: ${pth.map(c => `${c}반`).join(" → ")}`}><RotateCcw size={11} />{pth.slice(1, -1).map(c => `${c}반`).join("·")} 다녀옴 · 초기 반</span>; } const from = mi && Number(mi.to) === Number(s.cls) ? mi.from : s.orig;
                     return <span className={`mvbadge${mi?.partner ? " sw" : ""}`} title={mi ? `${mi.from}반 → ${mi.to}반${mi.partner ? ` · 맞바꾼 학생: ${nameOf(mi.partner)}` : ""} · ${mi.by || ""} ${fmt(mi.at)}` : ""}><ArrowLeftRight size={11} />{from}반에서 옴{mi?.partner ? <> · 맞바꾼 학생 <b>{nameOf(mi.partner)}</b></> : ""}</span>; })()}</div>; })()}</td>
                   <td className="c">{r ? <button type="button" data-kdn-bare className={`st ${STATUS[r.status].tone}`} onClick={() => { openPanel(sid, "sep"); setMoveSid(""); }} title={r.items.map(i => `${nameOf(i.other)}(${i.level}) ${STATUS[i.status].label}`).join("\n")}>{r.status === "same" ? "미반영" : r.status === "ok" ? "반영" : "확인"} {r.items.length}</button> : <span className="dash">-</span>}</td>
