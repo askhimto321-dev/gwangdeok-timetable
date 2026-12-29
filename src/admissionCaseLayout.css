@@ -1,0 +1,246 @@
+/* 광덕고 대입 결과. 좌측 메뉴와 조건 패널에 따라 실제 결과 영역의 폭이 달라진다. */
+@media screen {
+  html:root[data-kd-ui] body #root .kdn-app .admission-case-ui {
+    min-width:0;
+    overflow-wrap:anywhere;
+    & :is(.kdn-case-a-main,.kdn-case-b-step,.kdn-uni,.kdn-uni-panel,.kdn-uni-card,.kdn-ov,
+          .admission-current-support,.admission-case-search-root,.ac-student-detail,.kdn-cbar) {
+      min-width:0;grid-template-columns:minmax(0,1fr)
+    }
+    & :is(.kdn-case-a-main,.kdn-case-b-step,.kdn-case-b-main,.kdn-uni-panel,.kdn-uni-card,
+          .admission-case-search-root,.admission-section-heading,.admission-holistic-notice)>* {min-width:0}
+    & :is(.admission-section-heading,.ac-uni-heading,.ac-uni-heading>div) {flex-wrap:wrap;min-width:0;max-width:100%}
+    & .ac-uni-heading {margin-bottom:0!important;gap:10px!important}
+    & :is(.ac-uni-heading,.ac-student-detail) :is(h3,b) {word-break:keep-all;overflow-wrap:anywhere}
+    & .admission-holistic-notice svg {flex:none}
+    & .kdn-case-strip>span,& .kdn-cbar-quick .grp,& .kdn-cbar-quick .seg {min-width:0;flex-wrap:wrap}
+    & .kdn-case-layout-switch>div {max-width:100%}
+    & .kdn-view-switch {padding:3px 4px 3px 9px;align-items:center}
+    & .kdn-view-switch button {min-height:33px;font-size:14px}
+    &.kdn-case-layout-c,& .kdn-case-c-hero,& .kdn-case-c-more-body,& .kdn-cq {
+      grid-template-columns:minmax(0,1fr);
+      &>* {min-width:0}
+    }
+    & .kdn-case-c-results {grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+    & .kdn-case-c-results>div,& .kdn-cq-others>button {min-width:0}
+    & :is(.kdn-case-c-chips,.kdn-case-c-results,.kdn-cq-others) button {
+      min-width:0;max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;height:auto
+    }
+    & .kdn-case-c-results button {flex-wrap:wrap;gap:4px 10px}
+    & .kdn-case-c-results button span {white-space:normal}
+    & .kdn-cq-head>* {min-width:0;flex-wrap:wrap;max-width:100%}
+    & .kdn-cq-others {grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+    & .ac-steps button[role=tab] small {font-size:13px!important;line-height:1.4}
+    & .kdn-ch-card .kdn-ch-band {max-width:100%;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+    & .ac-pages {flex-wrap:wrap;gap:6px!important}
+    & .ac-pages button {padding-inline:10px!important;min-width:0!important}
+    & .kdn-cs-top .admission-search-shell {flex-wrap:wrap}
+    & .kdn-cs-top .admission-search-shell input {flex:1 1 150px}
+    @media (max-width:740px) {
+      & :is(.admission-comparison-summary,.admission-detail-metrics) {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      & .admission-detail-metrics>div {padding:7px 4px}
+      & .admission-detail-metrics>div:first-child {grid-column:1/-1}
+      & .admission-detail-compare>div {padding-inline:4px}
+      & .kdn-uni-sort {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+      & .kdn-uni-sort button {min-height:36px}
+    }
+    @media (max-width:540px) {
+      & .kdn-cs-top .admission-search-count {flex:1 0 100%;justify-content:start}
+      & .ac-student-detail,& .kdn-case-c-hero,& .kdn-cq {padding:12px!important}
+      & .kdn-case-c-search {padding-inline:10px;height:44px}
+      & .kdn-case-c-search input {font-size:15px}
+      & .kdn-case-c-copy h2 {font-size:19px;word-break:keep-all}
+      & .ac-steps[role=tablist]:has(>button:nth-child(3)):not(:has(>button:nth-child(4))) {
+        grid-template-columns:minmax(0,1fr)!important;gap:4px!important;
+        & button[role=tab] {
+          display:grid!important;grid-template-columns:22px auto minmax(0,1fr);text-align:left;
+          padding:7px 6px!important;gap:6px!important;min-height:39px!important;
+          &>span {width:22px!important;height:22px!important;grid-column:1;grid-row:1}
+          &>b {font-size:14px!important;grid-column:2;grid-row:1;line-height:1.35}
+          &>small {grid-column:3;grid-row:1;text-align:right;white-space:normal;overflow-wrap:anywhere}
+        }
+      }
+      & .admission-detail-compare>div {padding-inline:3px}
+    }
+    & .ac-match-cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))!important}
+    & .admission-university-card {min-width:0;white-space:normal;height:auto}
+    & .admission-university-card>div:first-child {flex-wrap:wrap}
+    & :is(.admission-stat-strip,.admission-detail-compare,.admission-detail-metrics,.admission-comparison-summary) {
+      & small {font-size:13px!important;line-height:1.4;word-break:keep-all}
+      & b {font-variant-numeric:tabular-nums;white-space:normal}
+    }
+    & .ln-case-distribution {
+      & svg {height:auto;display:block}
+      & aside button>span {min-width:0;text-align:left}
+      & aside button :is(b,small) {word-break:keep-all;overflow-wrap:anywhere}
+      & :is(small,em) {font-size:13px!important}
+    }
+    & .kdn-uni-two {grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+    & .kdn-uni-card {container:case-chart / inline-size}
+    & .admission-type-performance-shell {grid-template-columns:minmax(0,1fr);gap:10px}
+    & .admission-type-performance-list {min-width:0;grid-template-columns:minmax(0,1fr)}
+    & .admission-type-performance-row {grid-template-columns:minmax(70px,1fr) minmax(52px,1.6fr) 78px 62px}
+    & :is(.admission-type-performance-label,.admission-type-performance-counts span,.admission-type-performance-counts b,
+          .admission-type-performance-rate small,.admission-type-summary small) {font-size:13px!important;font-weight:600}
+    & .admission-type-performance-rate b {font-size:15px}
+    & .admission-type-summary {
+      grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:none;background:none;
+      &>div {padding:8px 10px}
+      & b {overflow:visible;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-size:15px}
+    }
+    @container case-chart (min-width:540px) {
+      & .admission-type-summary {grid-template-columns:repeat(4,minmax(0,1fr))}
+    }
+    @container case-chart (max-width:365px) {
+      & .admission-type-performance-row {grid-template-columns:minmax(0,1fr) auto}
+      & .admission-type-performance-bars {grid-column:1/-1;grid-row:3}
+      & .admission-type-performance-counts {grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:4px 12px}
+      & .admission-type-performance-rate {grid-column:2;grid-row:1}
+    }
+    & .kdn-gband {container:case-bands / inline-size;min-width:0}
+    & .kdn-gband-legend {flex-wrap:wrap}
+    & .kdn-gband-row {
+      & .tr span,& :is(.rt,.ct) small {font-size:13px}
+      & .lb {word-break:keep-all;overflow-wrap:anywhere}
+    }
+    @container case-bands (max-width:455px) {
+      & .kdn-gband-row {
+        grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;padding:10px 0;
+        &.no-cut {grid-template-columns:minmax(0,1fr) auto}
+        & .tr {grid-row:2;grid-column:1/-1}
+        & .ct small {max-width:72px;white-space:normal;text-align:right}
+      }
+    }
+    /* 연결 학생, 모의 합계, 필터는 같이 놓을 자리가 없으면 줄을 분리한다. */
+    & .kdn-csb {container:case-student / inline-size;min-width:0}
+    @container case-student (max-width:860px) {
+      & .kdn-csb .kdn-csb-top {grid-template-columns:minmax(0,1fr) auto;gap:10px}
+      & .kdn-csb-top :is(.kdn-csb-search,.kdn-csb-res) {grid-column:1/-1}
+    }
+    @container case-student (max-width:605px) {
+      & .kdn-csb .kdn-csb-top {grid-template-columns:minmax(0,1fr);padding:10px}
+      & .kdn-csb-top>* {min-width:0;max-width:100%}
+      & .kdn-csb-mock {
+        display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px;
+        &>span {min-width:0;padding:5px 2px}
+        & .lbl small {white-space:nowrap;font-size:13px}
+      }
+      & .kdn-csb-flow {grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+      & .kdn-csb-flow>* {grid-column:1!important;grid-row:auto!important;min-width:0;max-width:100%}
+      & .kdn-csb-flow .arr {display:none}
+    }
+    & .kdn-cbar-chips {flex-basis:80px}
+    & :is(.kdn-cbar-quick,.kdn-cbar-top,.kdn-cbar-quick .seg)>* {min-width:0;max-width:100%}
+    & .kdn-case-table-wrap,& .ac-detail-wrap {container:case-list / inline-size;min-width:0;max-width:100%}
+    & :is(.kdn-case-table,.admission-detail-table) {
+      & th,& td {font-variant-numeric:tabular-nums;vertical-align:middle;line-height:1.4}
+      & :is(.uni,.uni b,.admission-department-link) {min-width:0;max-width:100%;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
+      & .uni .fav {flex-shrink:0}
+      & .rate small {white-space:nowrap;font-size:13px}
+      & .admission-row-actions button {min-height:32px;line-height:1.35}
+      & .admission-row-actions .kd-support-plan-button {height:auto!important;max-width:100%;white-space:normal!important}
+    }
+    & :is(.kdn-uni-table,.ac-match,.ac-stats) :is(td,th):first-child {text-align:left!important;white-space:normal!important;word-break:keep-all}
+    & .kdn-cs-table.is-compact {
+      & td:is(.ud,.tp,.ac-major),& td:is(.ud,.tp) :is(.u,.t,.m,.d) {
+        white-space:normal!important;overflow:visible!important;text-overflow:clip!important;word-break:keep-all!important;overflow-wrap:anywhere
+      }
+      & td:is(.ud,.tp) :is(.m,.d) {display:block!important;margin:2px 0 0!important;font-size:13px!important}
+      & .act .kdn-cs-btn {min-height:32px;font-size:13px}
+    }
+    @container case-list (min-width:820px) {
+      & table:is(.kdn-uni-table,.ac-stats,.ac-quick,.ac-match,.ac-units,.ac-similar,.kdn-cs-table.is-compact) {
+        min-width:0!important;
+        & th {white-space:normal!important;word-break:keep-all}
+      }
+    }
+    @container case-list (min-width:820px) and (max-width:960px) {
+      & table.kdn-cs-table.is-compact {
+        & col:nth-last-child(4) {width:110px!important}
+        & col:nth-last-child(3) {width:96px!important}
+        & col:nth-last-child(2) {width:90px!important}
+        & col:last-child {width:116px!important}
+        & td.rs .reg {display:block!important;margin:3px 0 0!important}
+        & :is(th,td) {padding-inline:4px!important}
+      }
+      & table:is(.ac-match,.ac-units,.ac-similar) :is(th,td) {padding-inline:4px!important}
+    }
+    @container case-list (max-width:1060px) {
+      & .kdn-case-table .rate i {width:42px}
+    }
+    @container case-list (min-width:620px) and (width < 820px) {
+      & table:is(.ac-quick,.ac-match,.kdn-cs-table.is-compact,.ac-units,.ac-similar,.kdn-uni-table,.ac-stats) tbody {
+        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+        & tr:nth-child(odd) {border-right:1px solid var(--kdn-line)}
+      }
+    }
+    /* 테이블 본문 순서를 그대로 유지하고 칸이 좁을 때 숫자 바로 위에 열 이름을 표시한다. */
+    @container case-list (width < 820px) {
+      & table:is(.ac-quick,.ac-match,.kdn-cs-table.is-compact,.ac-units,.ac-similar,.kdn-uni-table,.ac-stats) {
+        display:block!important;table-layout:auto;width:100%!important;min-width:0!important;
+        & colgroup {display:none}
+        & thead {position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+        & tbody {display:block;width:100%}
+        & tbody tr {
+          display:grid!important;position:relative;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
+          gap:8px 4px;padding:12px 10px;border-bottom:1px solid var(--kdn-line);height:auto!important;
+          &:last-child {border-bottom:0}
+          & td {
+            display:block!important;position:static!important;height:auto!important;min-width:0!important;
+            width:auto!important;max-width:none!important;border:0!important;box-shadow:none!important;
+            padding:0!important;text-align:center!important;background:transparent!important;
+            font-size:14px!important;line-height:1.45!important;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere
+          }
+          & td[data-label]::before {display:block;content:attr(data-label);font-size:13px;line-height:1.4;color:var(--kdn-muted);font-weight:550;margin-bottom:3px}
+          & td.go {position:absolute!important;top:15px;right:8px}
+          & .rate i {display:none}
+          & .rate small {font-size:14px}
+        }
+        &:is(.ac-match,.kdn-uni-table,.ac-stats) tbody tr>td:first-child {
+          grid-column:1/-1;text-align:left!important;padding:0 22px 7px 0!important;border-bottom:1px solid var(--kdn-line)!important
+        }
+        &.ac-match tbody tr>td:nth-child(9) {grid-column:span 2}
+        &.ac-stats tbody tr>td:last-child:nth-child(8) {grid-column:1/-1}
+        &.ac-units tbody tr>td:is(:first-child,:nth-child(2),:last-child) {grid-column:1/-1;text-align:left!important}
+        &.ac-units .admission-department-link {font-size:15px!important;text-align:left}
+        &.ac-quick tbody tr {
+          grid-template-columns:repeat(2,minmax(0,1fr));
+          & td:not([data-label]) {grid-column:1/-1;text-align:left!important}
+        }
+        &.ac-similar tbody tr {
+          grid-template-columns:repeat(4,minmax(0,1fr));
+          & td:nth-child(2) {grid-column:span 3;text-align:right!important}
+          & td:nth-child(3),& td:nth-child(4) {grid-column:1/-1;text-align:left!important}
+          & td:nth-child(n+5) {grid-column:span 2}
+        }
+      }
+      & table.kdn-cs-table.is-compact tbody tr {
+        grid-template-columns:34px minmax(0,1fr) minmax(110px,1fr);
+        grid-template-areas:"fav uni uni" "unit unit unit" "type type type" "grade grade points" "result result act";
+        gap:6px;
+        & td.fv {grid-area:fav}
+        & td.ud .u {font-size:16px!important}
+        & td.rs small.reg {margin:0}
+        & td.ud {grid-area:uni;text-align:left!important}
+        & td.ac-major {grid-area:unit;text-align:left!important}
+        & td.tp {grid-area:type;text-align:left!important}
+        & td.tp .m {margin-left:0!important}
+        & td.rs {grid-area:result;text-align:left!important}
+        & td.act {grid-area:act;text-align:right!important}
+        & td.gr {grid-area:grade;text-align:left!important}
+        & td.sub2 {grid-area:points;text-align:right!important}
+        & td.gr::before,& td.sub2::before {display:block;font-size:13px;font-weight:550;color:var(--kdn-muted);margin:0 0 3px}
+        & td.gr::before {content:"전교과 · 구간"}
+        & td.sub2::before {content:"환산 / 수능"}
+        & td:is(.act,.rs) {display:flex!important;flex-wrap:wrap;align-items:center;gap:4px}
+        & td.act {justify-content:flex-end}
+        & .act button {margin:0!important}
+      }
+    }
+  }
+
+  html:root[data-kd-ui="dark"] body #root .kdn-app .admission-case-ui .ac-steps button[role=tab][aria-selected=true] {
+    background:var(--kdn-accent-soft)!important;border-color:var(--kdn-accent)!important;
+    &>b,&>small {color:var(--kdn-ink)!important;opacity:1}
+  }
+}
