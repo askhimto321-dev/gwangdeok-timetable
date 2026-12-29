@@ -1009,6 +1009,52 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
         & .krw-copy:enabled:hover {background:color-mix(in srgb,var(--rw-solid) 85%,var(--rw-ink));color:var(--rw-inverse)}
         & .krw-copy:disabled {cursor:default;color:var(--rw-dim);background:var(--rw-hover);opacity:1}
       }
+      & .krw-review {
+        --review-accent:var(--rw-warn);--review-bg:var(--rw-alert);
+        &[data-tone=block] {--review-accent:var(--rw-error);--review-bg:var(--rw-stop)}
+        &[data-tone=ok] {--review-accent:var(--rw-accent);--review-bg:var(--rw-pale)}
+        grid-column:1/-1;min-width:0;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;
+        color:var(--rw-ink);background:var(--review-bg);border-radius:7px;padding:5px 10px;
+        font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;
+        & button {
+          display:inline-flex;justify-content:center;align-items:center;min-height:30px;min-width:30px;
+          margin:0;padding:3px;border:1px solid transparent;border-radius:6px;cursor:pointer;
+          font:inherit;font-weight:660;background:transparent;color:var(--review-accent);
+          &:hover {background:var(--rw-paper);border-color:currentColor}
+          &:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+        }
+        & .krw-review-text {
+          flex:1 1 440px;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;
+          word-break:keep-all;overflow-wrap:anywhere;
+          & b {color:var(--review-accent);font-weight:760}
+          & code {
+            background:var(--rw-paper);padding:1px 5px;border-radius:4px;font:inherit;font-weight:700;min-width:0;
+            max-width:min(24ch,38%);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+          }
+          & em {font-style:normal;font-weight:650}
+          & span {flex:1 1 180px;min-width:0}
+          & button {text-decoration:underline;text-underline-offset:3px}
+        }
+        & .krw-review-actions {
+          display:flex;align-items:center;gap:4px;margin-left:auto;
+          & span {font-size:13px;font-weight:650}
+          & .krw-okbtn {background:var(--rw-paper);border-color:var(--rw-edge);color:var(--rw-accent);padding:4px 12px;margin-left:4px}
+          & .krw-okbtn:hover {border-color:currentColor}
+        }
+        @container record-pane (max-width:640px) {
+          display:grid;grid-template-columns:minmax(0,1fr);padding:7px 9px;gap:4px;
+          & .krw-review-text {gap:3px 6px}
+          & .krw-review-text span {flex-basis:100%}
+          & .krw-review-actions {width:100%;gap:3px}
+          & .krw-review-actions button {min-height:36px;min-width:36px}
+          & .krw-review-actions .krw-okbtn {margin-left:auto}
+        }
+      }
+      @media (max-width:760px) and (max-height:730px) {
+        & .krw-review {order:-1;padding-block:3px;gap:2px}
+        & .krw-review .krw-review-text {gap:1px 6px}
+        & .krw-review .krw-review-text code {max-width:21%}
+      }
       & .krw-combined {
         grid-column:1/-1;padding:14px 16px;border-radius:8px;background:var(--rw-soft);color:var(--rw-ink);
         &>div:first-child {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px;font-size:15px}
@@ -1321,5 +1367,16 @@ html:root[data-kd-ui] body .kdn-app .kdr-page .krw.krw-writing[data-record-tab] 
       padding:9px;font-size:15px;font-weight:680;margin-top:8px}
     & > button:enabled {background:#006956;color:white}
     & > button:disabled {opacity:.65;cursor:default}
+  }
+}
+
+/* 작은 화면에서는 첫 방문 안내를 위쪽에 놓아 점검 설명과 인정 버튼을 가리지 않는다. */
+@media screen and (max-width:760px) and (max-height:830px) {
+  body:has(.krw-writing .krw-review) > .kd-tour-invite:not([data-bar]) {
+    position:absolute;top:calc(71px + env(safe-area-inset-top));bottom:auto;left:8px;right:8px;
+    max-width:none;padding:1px 3px 1px 8px;gap:3px;border-radius:7px;
+    & span {font-size:13px;overflow:hidden;text-overflow:ellipsis}
+    & > svg {display:none}
+    & button {padding:0 7px;height:32px;font-size:13px;border-radius:5px}
   }
 }
