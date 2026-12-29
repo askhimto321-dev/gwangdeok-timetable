@@ -1,3 +1,4 @@
+import { homeroomPrintStyle, layoutHomeroomPrint } from "./homeroomPrint.js";
 import { useWorkSummary } from "./workSummary.js";
 import ToolMark from "./ToolMark.jsx";
 import { DONE_FIELD, applyPending, loadRecordBooks, recordCompletion, recordConflicts, recordValue, remainingDrafts, studentForFilter } from "./recordEdit.js";
@@ -342,7 +343,7 @@ const esc = value => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;
 // 점검용 인쇄: 학생마다 한 줄(표), 확인 칸 · 번호·이름 · 글 · 바이트. 빈 칸은 '미작성' 한 줄, 점검 결과는 걸릴 때만.
 // blocks: [{ group, no, name, sub, complete?, parts: [{ label, text, bytes, limit, issues, lines?: [{ tag, text }] }] }]
 // 인쇄: 첫 장은 반 전체 요약표, 이어서 학생마다 한 장(영역별 글 · 바이트 막대 · 점검 내용 · 확인란)
-function printRecords({ title, subtitle, blocks }) {
+function printRecords({ title, subtitle, blocks, homeroom = false }) {
   const win = window.open("", "_blank");
   if (!win) return false;
   const has = part => !!String(part.text || "").trim();
@@ -407,8 +408,17 @@ function printRecords({ title, subtitle, blocks }) {
   ul.iss li.h{list-style:none;margin-left:-14px;font-weight:800}ul.iss{margin:8px 0 0;padding:6px 10px 6px 24px;border-radius:6px;background:#fdf3f1;border:1px solid #dfaaa4;font-size:8.5pt;color:#912018}ul.iss li{margin:1px 0}
   .memo{flex:1;min-height:22mm;border:1px dashed #c9c5bd;border-radius:10px;padding:6px 12px;font-size:8.5pt;color:#9aa0ab}
   @media screen{body{background:#e9e7e2}.page{width:210mm;min-height:297mm;margin:10mm auto;padding:13mm;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.12)}}
-  </style></head><body>${summary}${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  ${homeroom ? homeroomPrintStyle : ""}
+  </style></head><body>${summary}${pages}${homeroom ? "" : "<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>"}</body></html>`);
   win.document.close();
+  if (homeroom) {
+    const doc = win.document;
+    doc.fonts.ready.then(() => {
+      if (win.closed) return;
+      layoutHomeroomPrint(doc);
+      win.print();
+    });
+  }
   return true;
 }
 async function exportXlsx(fileName, sheets) {
@@ -2182,7 +2192,7 @@ function HomeroomWriter({ studentJump, owner, findHost, year, grade, classOption
     const list = scope === "student" ? (current ? [current] : []) : students;
     if (!list.length) return showToast?.("출력할 학생이 없어요.", "error");
     const title = `${grade}학년 ${cls}반 학급담임 생기부`;
-    if (kind === "print") { if (!printRecords({ title, subtitle: `${year}학년도 · ${scope === "student" ? `${current.number}번 ${current.name}` : `${list.length}명`}`, blocks: blocksFor(list) })) showToast?.("인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.", "error"); return; }
+    if (kind === "print") { if (!printRecords({ title, homeroom: true, subtitle: `${year}학년도 · ${scope === "student" ? `${current.number}번 ${current.name}` : `${list.length}명`}`, blocks: blocksFor(list) })) showToast?.("인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.", "error"); return; }
     exportXlsx(`${title}_${scope === "student" ? `${current.number}번` : "반전체"}.xlsx`, [{ name: `${cls}반`, header: ["번호", "학번", "이름", ...HOMEROOM_AREAS.flatMap(key => [RECORD_AREAS[key].label, "바이트"])], widths: [6, 9, 10, ...HOMEROOM_AREAS.flatMap(() => [60, 8])],
       rows: list.map(s => [s.number, s.sid, s.name, ...HOMEROOM_AREAS.flatMap(key => { const text = rec.textOf(s.sid, key); return [text, neisBytes(text)]; })]) }]);
   };
