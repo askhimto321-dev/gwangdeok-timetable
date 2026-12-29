@@ -1,6 +1,8 @@
 import ToolMark from "./ToolMark.jsx";
 import LoadState from "./LoadState.jsx";
 import "./placementTabs.css";
+import PlacementRosterFilters from "./PlacementRosterFilters.jsx";
+import { filterPlacementRoster } from "./placementRosterFilters.js";
 // 선생님 ZONE '반편성': 반편성 프로그램 결과(엑셀)를 올려 새 반 명단을 보고,
 // ① 배정가능학급(원반 과목 기준) 안에서 학생을 옮기거나 맞바꾸고 ② 분리희망이 반영됐는지 확인하고
 // ③ 선생님들이 학생·반에 검토 표시를 남기고 ④ 이동 결과를 한눈에 보고 엑셀로 받아요.
@@ -83,7 +85,7 @@ function PlacementWorkTabs({ current, onSelect, pairs, enrolled, placement, chan
   </div>;
 }
 
-function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind }) {
+function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind, onSearchEnter }) {
   const [expanded, setExpanded] = React.useState(false);
   const tabsId = React.useId();
   const labelFor = ({ cls, n, m, f, inn, out, miss, blocked, planned }) => [
@@ -132,6 +134,11 @@ function PlacementClassTabs({ rows, selected, onSelect, changed, find, onFind })
     </button>
     <label className="kpl-find"><Search size={15} />
       <input type="search" value={find} onChange={e => onFind(e.target.value)}
+        onKeyDown={e => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing || !find.trim()) return;
+          if (window.matchMedia("(max-width: 1000px)").matches) e.currentTarget.blur();
+          onSearchEnter();
+        }}
         placeholder="이름·구학번·구반-번호" aria-label="전체 반에서 이름·구학번·구반-번호 검색" />
     </label>
   </div>;
@@ -229,8 +236,6 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
   const [toFilter, setToFilter] = React.useState(0);
   const [printOpen, setPrintOpen] = React.useState(false);
   const [ttSel, setTtSel] = React.useState(0);
-  const [fOpen, setFOpenRaw] = React.useState(() => { try { return localStorage.getItem("kd_kpl_fopen_v1") === "1"; } catch { return false; } });
-  const setFOpen = f => setFOpenRaw(v => { const n = typeof f === "function" ? f(v) : f; try { localStorage.setItem("kd_kpl_fopen_v1", n ? "1" : "0"); } catch { /* 저장 못 해도 그대로 */ } return n; });
   const [printOpt, setPrintOpt] = React.useState({ scope: "all", overview: true, roster: true, memos: true }); // 이 반으로 옮길 수 있는 학생만
   const input = React.useRef(null);
   const me = { id: String(actor?.id || actor?.name || "me"), name: String(actor?.name || "선생님") };
@@ -553,7 +558,14 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
   const secMem = placement?.rooms ? sectionMembers(placement) : null;
   const cc = (id, c) => courseCheck(placement, id, c, secMem);
   // 옮길 수 있는 반 = 배정가능학급(원반 과목) 안에서, 시간표 규칙상 수강 불가 과목이 생기지 않는 반(원래 반은 늘 가능)
-  const movableOk = id => { const x = placement?.students?.[id]; return movableClasses(placement, id).filter(c => !placement?.rooms || Number(c) === Number(x?.orig) || cc(id, c)?.ok !== false); };
+  const movementOptions = new Map();
+  const movableOk = id => {
+    if (!movementOptions.has(id)) {
+      const origin = Number(placement?.students?.[id]?.orig);
+      movementOptions.set(id, movableClasses(placement, id).filter(c => !placement?.rooms || c === origin || cc(id, c)?.ok !== false));
+    }
+    return movementOptions.get(id);
+  };
   const courseBad = new Map(); if (placement?.rooms) Object.entries(placement.students).forEach(([id, x]) => { const moved = Number(x.cls) !== Number(x.orig); if (!moved && !x.sj0) return; const k = moved ? cc(id, x.cls) : studentCourseCheck(placement, id); if (k && !k.ok) courseBad.set(id, k.issues); });
   // 시간표 검증: 반마다 학기별로 학생 모두가 그룹(A~E · F~I)마다 한 과목씩 들을 수 있는지
   const ttCheck = placement?.rooms ? summary.map(x => {
@@ -660,29 +672,19 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
       // 구반 필터: 지금 반(구반) 학생을 새 반과 상관없이 모아 봐요(담임이 우리 반 학생 생활지도 표시할 때).
       const oldOf = sid => Number(String(sid).slice(1, 3));
       const oldClasses = Array.from(new Set(Object.keys(placement.students).map(oldOf))).filter(Boolean).sort((a, b) => a - b);
-      const oldPicked = rowFilter.filter(k => /^o\d+$/.test(k) && oldClasses.includes(Number(k.slice(1))));
-      const oldOn = oldPicked.length > 0;
-      const wide = !!q || allView || oldOn; // 검색·전체 보기·구반 필터: 모든 반 학생을 한 표로
-      const base = Object.entries(placement.students).filter(([sid, s]) => (q ? String(nameOf(sid)).includes(q) || (/^\d{5}$/.test(q) && sid === q) || oldLabel(sid).includes(q) : allView || oldOn || Number(s.cls) === curTab));
       const markedAny = sid => SCREEN_FLAGS.some(f => (review.students[sid]?.marks?.[f.key] || []).length > 0);
       const FILTERS = [{ key: "marked", group: "mark", label: "표시한 학생 전체", tone: "mute", test: ([sid]) => markedAny(sid) }, ...SCREEN_FLAGS.map(f => ({ key: f.key, group: "mark", label: f.label, tone: f.tone, test: ([sid]) => (review.students[sid]?.marks?.[f.key] || []).length > 0 })),
         { key: "miss", group: "check", label: "분리희망 미반영", tone: "bad", test: ([sid]) => missSet.has(sid) }, ...(together.length ? [{ key: "apart", group: "check", label: "같은 반 희망 떨어짐", tone: "warn", test: ([sid]) => apartSet.has(sid) }] : []), { key: "comboSame", group: "check", label: "조합 우려 같은 반", tone: "warn", test: ([sid]) => comboSame(sid).length > 0 || groupSame(sid) },
         ...(placement.rooms ? [{ key: "course", group: "check", label: "수강 불가 과목", tone: "bad", test: ([sid]) => courseBad.has(sid) }, { key: "nomove", group: "check", label: "이동 불가 학생", tone: "bad", test: ([sid, x]) => !movableOk(sid).some(c => Number(c) !== Number(x.cls)) }] : []), { key: "moved", group: "check", label: "받은 학생", tone: "info", test: ([, x]) => Number(x.cls) !== Number(x.orig) }, { key: "memo", group: "check", label: "메모 있음", tone: "info", test: ([sid]) => (review.students[sid]?.memos || []).length > 0 },
         ...oldClasses.map(c => ({ key: `o${c}`, group: "old", label: `구반 ${c}반`, tone: "mute", test: ([sid]) => oldOf(sid) === c })),
         { key: "m", group: "gender", label: "남학생", tone: "mute", test: ([sid]) => /남/.test(genderOf(sid)) }, { key: "f", group: "gender", label: "여학생", tone: "mute", test: ([sid]) => /여/.test(genderOf(sid)) }];
-      const FGROUPS = [["old", "구반"], ["mark", "학생 표시"], ["check", "배정 점검"], ["gender", "성별"]];
-      const picked = FILTERS.filter(f => rowFilter.includes(f.key));
-      // 묶음마다: 고른 것 중 하나라도 맞으면 통과. except: 그 묶음은 빼고(칩 옆 숫자 = 다른 조건과 함께 골랐을 때 인원)
-      const passes = (e, except = "") => FGROUPS.every(([g]) => { if (g === except) return true; const fs = picked.filter(f => f.group === g); return !fs.length || fs.some(f => f.test(e)); });
-      const activeF = picked.length ? { label: picked.map(f => f.label).join(" · ") } : null;
-      const canGo = (sid, c) => movableOk(sid).includes(Number(c));
-      const toF = allView && !q ? toFilter || 0 : toFilter && toFilter !== curTab && !wide ? toFilter : 0;
-      // '옮길 반'까지 건 학생(필터 칩 숫자도 이 학생들 기준)
-      const inTo = ([sid, x]) => !toF || (canGo(sid, toF) && Number(x.cls) !== toF);
-      const baseTo = base.filter(inTo);
-      // 구반을 고르면 새 반 제한이 풀리므로 구반 인원도 같은 범위에서 센다.
-      const oldCandidates = wide ? baseTo : Object.entries(placement.students);
-      const list = baseTo.filter(e => passes(e)).sort((a, b) => (oldOn && !allView && !q ? a[0].localeCompare(b[0]) : 0) || (wide ? a[1].cls - b[1].cls : 0) || (a[1].no || 99) - (b[1].no || 99) || a[0].localeCompare(b[0]));
+      const rosterView = filterPlacementRoster({
+        students: placement.students, classes, current: curTab, all: allView, query: q, filters: FILTERS,
+        selected: rowFilter, destination: toFilter, nameOf, oldLabel, movable: movableOk,
+      });
+      const { wide, oldOn, base, picked, to: toF, list } = rosterView;
+      const resetFilters = () => { setRowFilter([]); setToFilter(0); setOpenSid(""); setMoveSid(""); };
+      const selectDestination = c => { setToFilter(c); setOpenSid(""); setMoveSid(""); };
       const sm = summary.find(s => s.cls === curTab) || {};
       const cls = review.classes[curTab] || {};
       const flagCount = key => base.filter(([sid]) => (review.students[sid]?.marks?.[key] || []).length).length;
@@ -702,17 +704,17 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
         { ...total, cls: "all", miss: totalMiss, blocked: courseBad.size, planned: marked.size || null },
         ...summary.map(s => ({ ...s, ...counts.get(s.cls), planned: marked.size ? training.counts[s.cls] || 0 : null })),
       ];
-      const goClass = c => { setTab(Number(c)); setFind(""); setOpenSid(""); setMoveSid(""); openClassAlert(Number(c)); };
+      const goClass = c => { if (Number(c) === toF) setToFilter(0); setTab(Number(c)); setFind(""); setOpenSid(""); setMoveSid(""); openClassAlert(Number(c)); };
       const chooseClass = c => {
         if (oldOn) setRowFilter(v => v.filter(k => !/^o\d+$/.test(k)));
-        if (c === "all") { setTab("all"); setFind(""); setOpenSid(""); setMoveSid(""); setToFilter(0); }
+        if (c === "all") { setTab("all"); setFind(""); setOpenSid(""); setMoveSid(""); }
         else goClass(c);
       };
       const mPct = sm.n ? Math.round((sm.m / sm.n) * 100) : 0;
       const Stat = ({ icon = "", label, n, unit = "", tone = "", hint = "" }) => <div className={`st-row ${tone}`} title={hint}><i className={`ic-${icon}`} /><span>{label}</span><b>{n}<small>{unit}</small></b></div>;
       return <>
         {placement.kind === "program" && !placement.rooms && <div className="kpl-noinfo"><AlertTriangle size={16} /><div><b>수강 확인 정보가 없어요</b><small>이 반편성은 과목·강의실 배정 정보가 들어오기 전에 올린 거예요. {canManage ? "같은 반편성 파일을 '다시 올리기'로 올리고 확인 창에서 '확인'을 누르면 이동 기록은 그대로 두고 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요." : "관리자·부장님이 같은 파일을 다시 올리면 원반 과목·수강 불가 과목·이동 불가 반이 표시돼요."}</small></div>{canManage && <button type="button" data-kdn-bare className="kpl-btn pri" onClick={() => input.current?.click()}><Upload size={14} /> 같은 파일 다시 올리기</button>}</div>}
-        <PlacementClassTabs rows={classRows} changed={changedIds.length} onSelect={chooseClass} find={find} onFind={setFind}
+        <PlacementClassTabs rows={classRows} changed={changedIds.length} onSelect={chooseClass} find={find} onFind={setFind} onSearchEnter={revealRoster}
           selected={q || oldOn ? null : allView ? "all" : curTab} />
         <div className={`kpl-split2${wide ? " searching" : ""}`} data-folded={!wide && summaryHidden || undefined}>
           {!wide && <aside id={summaryId} className="kpl-side2" aria-label="반 요약">
@@ -759,16 +761,12 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
               </div>
               <button type="button" data-kdn-bare className="tb" aria-label="위탁 예정 명단 관리" aria-haspopup="dialog"
                 onClick={() => setTrainingOpen(true)}><ClipboardList size={15} />위탁 예정{marked.size > 0 && <em>{marked.size}</em>}</button>
-              <button type="button" data-kdn-bare className={`tb${fOpen ? " open" : ""}${picked.length ? " act" : ""}`} onClick={() => setFOpen(v => !v)} aria-expanded={fOpen}>상세 필터{picked.length ? <em>{picked.length}</em> : null}<span className="car">{fOpen ? "▴" : "▾"}</span></button>
-              {(!wide || (allView && !q)) && (placement.kind === "program" || Object.values(placement.students).some(x => x.can)) && <label className={`tsel${toF ? " act" : ""}`}><span>{allView ? "옮길 반" : `${curTab}반 →`}</span><select value={toF || 0} onChange={e => { setToFilter(Number(e.target.value)); setOpenSid(""); }}>
-                <option value={0}>{allView ? "전체" : "옮길 반 전체"}</option>
-                {(allView ? classes : classes.filter(c => c !== curTab)).map(c => { const fb = base.filter(e => passes(e)); const n = allView ? fb.filter(([sid, x]) => Number(x.cls) !== c && canGo(sid, c)).length : fb.filter(([sid]) => canGo(sid, c)).length; return <option key={c} value={c} disabled={!n && toF !== c}>{allView ? `${c}반으로 갈 수 있는 학생 (${n}명)` : `${c}반 (${n}명 가능)`}</option>; })}
-              </select></label>}
-              {Number(homeroomClass) > 0 && oldClasses.includes(Number(homeroomClass)) && (() => { const k = `o${Number(homeroomClass)}`; const on = rowFilter.includes(k); return <button type="button" data-kdn-bare className={`tb mine${on ? " act" : ""}`} aria-pressed={on} onClick={() => toggleFilter(k)} title="지금 우리 반(구반) 학생을 새 반과 상관없이 모아 봐요">{on ? <Check size={14} /> : <Users size={14} />} 우리 반(구반 {Number(homeroomClass)}반)</button>; })()}
+              {Number(homeroomClass) > 0 && oldClasses.includes(Number(homeroomClass)) && (() => { const k = `o${Number(homeroomClass)}`; const on = rowFilter.includes(k); return <button type="button" data-kdn-bare className={`tb mine${on ? " act" : ""}`} aria-pressed={on} onClick={() => toggleFilter(k)} title="지금 우리 반(구반) 학생을 새 반과 상관없이 모아 봐요">{on ? <Check size={14} /> : <Users size={14} />} 우리 반 · 구반 {Number(homeroomClass)}반</button>; })()}
               <button type="button" data-kdn-bare className="tb grp" onClick={() => setGroupEdit({ name: "", memo: "", members: [] })}><Users size={14} /> 조합 그룹</button></div>
-            {(picked.length > 0 || !!toF) && <div className="achips">{picked.map(f => <button key={f.key} type="button" data-kdn-bare className={`t-${f.tone}`} onClick={() => toggleFilter(f.key)}>{f.label}<X size={11} /></button>)}{toF ? <button type="button" data-kdn-bare className="t-info" onClick={() => setToFilter(0)}>{allView ? `${toF}반으로 갈 수 있음` : `${curTab}반 → ${toF}반 가능`}<X size={11} /></button> : null}<button type="button" data-kdn-bare className="clr" onClick={() => { setRowFilter([]); setToFilter(0); }}>모두 지우기</button></div>}
+            <PlacementRosterFilters view={rosterView} classes={classes} query={q} hasConditions={!!placement.rooms}
+              onTo={selectDestination} onToggle={toggleFilter} onReset={resetFilters} selectClass={chooseClass} />
             <div className="kpl-context">
-            {(() => { const related = (review.groups || []).filter(g => wide || g.members.some(m => Number(placement.students[m]?.cls) === curTab)); return related.length > 0 && <div className="kpl-groups"><small>조합 그룹</small>{related.map(g => { const here = g.members.filter(m => Number(placement.students[m]?.cls) === curTab); return <button key={g.id} type="button" data-kdn-bare className={here.length >= 2 ? "hot" : ""} onClick={() => setGroupEdit({ ...g })} title={g.members.map(m => `${nameOf(m)}(${placement.students[m]?.cls || "?"}반)`).join("\n")}><Users size={13} /><b>{g.name}</b><span>{here.length >= 2 ? `이 반에 ${here.length}명` : `${g.members.length}명`}</span></button>; })}</div>; })()}
+            {(() => { const related = (review.groups || []).filter(g => g.members.some(m => list.some(([sid]) => sid === m))); return related.length > 0 && <div className="kpl-groups"><small>조합 그룹</small>{related.map(g => { const here = g.members.filter(m => Number(placement.students[m]?.cls) === curTab); return <button key={g.id} type="button" data-kdn-bare className={here.length >= 2 ? "hot" : ""} onClick={() => setGroupEdit({ ...g })} title={g.members.map(m => `${nameOf(m)}(${placement.students[m]?.cls || "?"}반)`).join("\n")}><Users size={13} /><b>{g.name}</b><span>{here.length >= 2 ? `이 반에 ${here.length}명` : `${g.members.length}명`}</span></button>; })}</div>; })()}
             {!wide && (() => { const mv = (placement.moves || []).filter(m => Number(m.from) === curTab || Number(m.to) === curTab).slice().reverse(); return mv.length > 0 && <details className="kpl-mvlog">
               <summary><ArrowLeftRight size={14} /><b>{curTab}반 이동 기록 {mv.length}건</b><small>{inOutText(sm.inn, sm.out) || "초기 엑셀과 같아요(갔다가 돌아온 이동만 있어요)"}</small></summary>
               <ul>{mv.map(m => { const outMe = Number(m.from) === curTab; const a = outMe ? m.sid : m.swap; const b = outMe ? m.swap : m.sid; return <li key={m.id}>
@@ -777,12 +775,7 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
                 <small>{m.by} · {fmt(m.at)}</small></li>; })}</ul>
             </details>; })()}
             </div>
-            {fOpen && <div className="kpl-filter multi" role="group" aria-label="학생 필터">
-              <div className="fhd"><small>같은 줄은 하나라도, 다른 줄끼리는 모두 맞는 학생</small></div>
-              {FGROUPS.map(([g, gl]) => <div key={g} className="frow"><small>{gl}</small>{FILTERS.filter(f => f.group === g).map(f => { const on = rowFilter.includes(f.key); const n = (g === "old" ? oldCandidates : baseTo).filter(e => passes(e, g) && f.test(e)).length; return <button key={f.key} type="button" data-kdn-bare aria-pressed={on} disabled={!n && !on} className={`t-${f.tone}${on ? " on" : ""}`} onClick={() => toggleFilter(f.key)}>{on && <Check size={12} />}{f.label} <b>{n}</b></button>; })}</div>)}
-            </div>}
-            {fOpen && wide && activeF && <div className="kpl-dist" aria-label="반별 인원"><small>반별</small>{classes.map(c => { const n = list.filter(([, x]) => Number(x.cls) === c).length; return <button key={c} type="button" data-kdn-bare className={n ? "has" : ""} onClick={() => chooseClass(c)} title={`${c}반 명단으로`}>{c}반 <b>{n}</b></button>; })}</div>}
-            <div className="scroll"><table className="kpl-grid">
+            {list.length > 0 ? <div className="scroll"><table className="kpl-grid">
               <thead><tr>{wide && <th className="c">새 반</th>}<th className="c">구반·번호</th><th>이름</th><th className="c">분리희망</th>{SCREEN_FLAGS.map(f => <th key={f.key} className={`c fh t-${f.tone}`} title={f.hint}>{f.label}<small>{list.filter(([sid]) => (review.students[sid]?.marks?.[f.key] || []).length).length}</small></th>)}<th className="c">메모</th><th className="c">이동</th></tr></thead>
               <tbody>{list.map(([sid, s]) => { const item = review.students[sid] || {}; const memoN = (item.memos || []).length; const r = resultOf(sid); const moved = Number(s.cls) !== Number(s.orig); const targets = movableOk(sid); const g = genderOf(sid); const cs = combosOf(sid); const same = comboSame(sid); return <React.Fragment key={sid}>
                 <tr className={`${missSet.has(sid) ? "miss" : ""}${moved ? " moved" : ""}${courseBad.has(sid) ? " nocourse" : ""}${moveSid === sid || openSid === sid ? " active" : ""}`}>
@@ -835,7 +828,12 @@ export default function ClassPlacement({ grade = "2", gradeOptions = [], gradeFo
                 {moveSid === sid && <tr className="sub"><td colSpan={cols}><MovePanel training={training} course={placement.rooms ? cc : null} setMates={setNo[sid] ? Object.keys(setNo).filter(id => id !== sid && setNo[id] === setNo[sid] && Number(placement.students[id]?.cls) === Number(s.cls)) : []} setNum={setNo[sid] || 0} canGoTo={(id, c) => movableOk(id).includes(Number(c))} placement={placement} sid={sid} to={moveTo} setTo={setMoveTo} summary={summary} nameOf={nameOf} genderOf={genderOf} missSet={missSet} pairs={[...checked, ...comboPairs]} flagsOf={x => SCREEN_FLAGS.filter(f => (review.students[x]?.marks?.[f.key] || []).length)} onMove={doMove} onClose={() => setMoveSid("")} /></td></tr>}
               </React.Fragment>; })}</tbody>
             </table></div>
-            {!list.length && <p className="kpl-nil">{toF ? (allView ? `${toF}반으로 옮길 수 있는 학생이 없어요.` : `${curTab}반에서 ${toF}반으로 옮길 수 있는 학생이 없어요.`) : activeF ? "고른 필터에 맞는 학생이 없어요."  : "찾는 학생이 없어요."}</p>}
+            : <div className="kpl-no-results" role="status">
+              {q && !base.length ? "검색한 학생이 없습니다." : toF ? `선택한 조건에서 ${toF}반으로 옮길 수 있는 학생이 없습니다.` : picked.length ? "선택한 조건에 맞는 학생이 없습니다." : "배정된 학생이 없습니다."}
+              {q && !base.length ? <button data-kdn-bare type="button" onClick={() => setFind("")}>검색어 지우기</button>
+                : toF ? <button data-kdn-bare type="button" onClick={() => selectDestination(0)}>이동할 반 해제</button>
+                : picked.length > 0 && <button data-kdn-bare type="button" onClick={resetFilters}>조건 해제</button>}
+            </div>}
           </section>
         </div>
       </>;
@@ -1460,30 +1458,14 @@ const CSS = `
 .kpl-slist .panel{border-top:1px solid var(--kdn-line,#eef2f7)!important}
 /* 필터 */
 .kpl .fl.t-mv.on,.kpl-legend .fl.t-mv{border-color:#7c3aed;color:#6d28d9;background:#f5f3ff}.kpl .fl.mine.t-mv{background:#7c3aed;color:#fff}
-.kpl-filter button.t-mv{color:#6d28d9;border-color:#ddd6fe}.kpl-filter button.t-mv.on{background:#7c3aed}
 .kpl-grid th.fh.t-mv{color:#6d28d9}.kpl-grid .ck.on.t-mv{border-color:#7c3aed;background:#ede9fe;color:#6d28d9}.kpl-grid .ck.mine.t-mv{background:#7c3aed;color:#fff}
 .kpl-students article.t-mv{border-left-color:#7c3aed}
 
-.kpl-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:var(--kdn-surface,#fff);border:1px solid var(--kdn-line,#e5e9f0)}
 .kpl-modal .box.prn{display:grid;gap:12px;width:min(460px,100%)}.kpl-modal .box.prn .t{display:flex;align-items:center;gap:8px;font-size:17px}
 .kpl-modal .box.prn .opt{display:grid;gap:6px}.kpl-modal .box.prn .opt>small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b)}
 .kpl-modal .box.prn .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:11px;background:var(--kdn-surface-2,#eef2f7)}.kpl-modal .box.prn .seg button{min-height:36px;border-radius:9px;border:0;background:transparent;font:inherit;font-weight:700;color:var(--kdn-muted,#64748b);cursor:pointer}.kpl-modal .box.prn .seg button.on{background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);box-shadow:0 1px 3px rgba(15,23,42,.12)}
 .kpl-modal .box.prn .cks{display:grid;gap:6px}.kpl-modal .box.prn .cks label{display:flex;align-items:center;gap:8px;font-size:14px}.kpl-modal .box.prn .cks input{width:16px;height:16px;accent-color:#2563eb}
 .kpl-modal .box.prn p{margin:0;font-size:13px;color:var(--kdn-muted,#64748b)}.kpl-modal .box.prn .ft{display:flex;justify-content:flex-end;gap:8px}
-.kpl-filter.multi{display:grid;gap:6px;padding:10px 12px}
-.kpl-filter.multi .fhd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.kpl-filter.multi .fhd b{font-size:14px}.kpl-filter.multi .fhd small{font-size:12px;color:var(--kdn-muted,#64748b)}
-.kpl-filter.multi .fhd .cnt{margin-left:auto;padding:2px 10px;border-radius:99px;background:#2563eb;color:#fff;font-size:12.5px;font-weight:800}.kpl-filter.multi .fhd .cnt.mute{background:var(--kdn-surface-2,#eef2f7);color:var(--kdn-ink-soft,#334155)}
-.kpl-filter.multi .fhd .reset{height:28px;padding:0 10px;font-size:12.5px;font-weight:800;color:#b91c1c;border-color:#fecaca}
-.kpl-filter.multi .frow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:6px;border-top:1px dashed var(--kdn-line,#e5e9f0)}
-.kpl-filter.multi .frow>small{flex:0 0 64px;font-size:12px;font-weight:800;color:var(--kdn-muted,#64748b)}
-@media (max-width:560px){.kpl-filter.multi .frow>small{flex-basis:100%}}
-.kpl-filter>small{font-size:12px;font-weight:800;color:var(--kdn-muted,#64748b);margin-right:2px}
-.kpl-filter button{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:99px;border:1px solid var(--kdn-line,#d5dbe3);background:var(--kdn-surface,#fff);color:var(--kdn-ink-soft,#334155);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-.kpl-filter button b{font-size:11.5px;font-weight:800;color:var(--kdn-muted,#64748b)}
-.kpl-filter button:disabled{opacity:.4;cursor:default}
-.kpl-filter button.t-good{color:#15803d;border-color:#bbf7d0}.kpl-filter button.t-warn{color:#b45309;border-color:#fde68a}.kpl-filter button.t-info{color:#1d4ed8;border-color:#bfdbfe}.kpl-filter button.t-bad{color:#b91c1c;border-color:#fecaca}
-.kpl-filter button.on{color:#fff!important;border-color:transparent}.kpl-filter button.on b{color:#fff}
-.kpl-filter button.all.on,.kpl-filter button.t-mute.on{background:var(--kdn-ink,#111827)}.kpl-filter button.t-good.on{background:#16a34a}.kpl-filter button.t-warn.on{background:#d97706}.kpl-filter button.t-info.on{background:#2563eb}.kpl-filter button.t-bad.on{background:#dc2626}
 
 /* 조합 우려 상대 */
 .kpl .fl.hot{border-color:#dc2626!important;background:#fef2f2!important;color:#b91c1c!important}
@@ -1748,32 +1730,18 @@ const CSS = `
 .kpl-modal .box.alert p{margin:0;font-size:13.5px;color:var(--kdn-ink-soft,#334155)}
 .kpl-modal .box.alert .ft{justify-self:stretch;display:flex;justify-content:flex-end;gap:8px}
 
-.kpl-filter.kpl-to{background:color-mix(in srgb,#2563eb 4%,var(--kdn-surface,#fff));border-color:#dbeafe}
-.kpl-filter.kpl-to>small{color:#1d4ed8}
-.kpl-filter.kpl-to button i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--kdn-muted,#64748b);margin-left:1px}
-.kpl-filter.kpl-to button.on i{color:#dbeafe}
-.kpl-filter.kpl-to>small em{font-style:normal;font-weight:600;color:var(--kdn-muted,#64748b);margin-left:6px}
 
 .kpl-split2.searching{grid-template-columns:1fr!important}
 .kpl-dist{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.kpl-dist small{font-size:12.5px;font-weight:800;color:var(--kdn-muted,#64748b);margin-right:2px}
 .kpl-dist button{height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--kdn-line,#e2e8f0);background:var(--kdn-surface,#fff);color:var(--kdn-muted,#64748b);font:inherit;font-size:12.5px;cursor:pointer}
 .kpl-dist button b{margin-left:3px;font-variant-numeric:tabular-nums}.kpl-dist button.has{color:var(--kdn-ink,#111827);border-color:#93c5fd}.kpl-dist button.has b{color:#1d4ed8}
 .kpl-grid .go-cls{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:99px;border:0;background:#2563eb;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
-.kpl-filter.kpl-to button{min-width:52px;justify-content:center;font-size:13.5px;font-weight:800}
 
 /* ── 리디자인(차분하게) ── */
 .tools2{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tools2 .tb{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);color:var(--kdn-ink,#111827);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 .tools2 .tb em{font-style:normal;min-width:18px;padding:0 6px;border-radius:99px;background:#2563eb;color:#fff;font-size:11.5px;text-align:center}.tools2 .tb .car{font-size:10px;color:var(--kdn-muted,#9ca3af)}
 .tools2 .tb.open,.tools2 .tb.act{border-color:#93c5fd;background:#eff6ff}.tools2 .tb.grp{color:#92400e}
-.tools2 .tsel{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 4px 0 12px;border-radius:10px;border:1px solid var(--kdn-line,#d1d5db);background:var(--kdn-surface,#fff);font-size:13px;font-weight:700;color:var(--kdn-muted,#6b7280)}
-.tools2 .tsel select{height:32px;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:800;color:var(--kdn-ink,#111827);cursor:pointer;max-width:220px}.tools2 .tsel.act{border-color:#93c5fd;background:#eff6ff}
-.achips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.achips .res{font-size:13px;font-weight:800;color:#1d4ed8;margin-right:2px}
-.achips button{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:99px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-.achips button.t-bad{border-color:#fecaca;background:#fef2f2;color:#b91c1c}.achips button.t-warn{border-color:#fde68a;background:#fffbeb;color:#b45309}.achips button.t-good{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}.achips button.t-mv{border-color:#ddd6fe;background:#f5f3ff;color:#6d28d9}.achips button.t-mute{border-color:#e5e7eb;background:#f9fafb;color:#374151}
-.achips .clr{border:0!important;background:transparent!important;color:var(--kdn-muted,#6b7280)!important;text-decoration:underline}
-.kpl-filter.multi{padding:8px 12px!important;border-radius:12px!important;box-shadow:0 4px 14px rgba(15,23,42,.06)}.kpl-filter.multi .fhd small{font-size:12px}
-.kpl-filter.multi .frow{border-top:1px solid var(--kdn-line,#f1f3f6)!important}
 .kpl-mvlog{border:1px solid #e9d5ff!important;border-radius:10px!important;background:#faf5ff!important}.kpl-mvlog summary{padding:8px 12px!important}.kpl-mvlog summary b{font-size:13.5px!important}
 .kpl-groups{gap:6px!important}
 /* 옆 현황: 목록형 */

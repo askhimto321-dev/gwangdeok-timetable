@@ -1,0 +1,121 @@
+/* 반 선택과 학생 명단 사이의 공통 조건. 반별·전체·검색 결과에서 위치를 유지한다. */
+html[data-kd-ui] .kpl[data-roster] .kpl-tbl {
+  --rf-ink:var(--desk-ink,#163344);
+  --rf-muted:var(--desk-muted,#526977);
+  --rf-line:var(--desk-line,#c6d6dd);
+  --rf-panel:var(--desk-paper,#fff);
+  --rf-soft:var(--desk-soft,#f1f6f8);
+  --rf-tint:#e2f5ef;
+  --rf-color:#00634f;
+  --rf-on:#fff;
+  min-width:0;
+  align-content:start;
+  & .kpl-list-count {flex-wrap:wrap}
+  & .kpl-criteria, & .kpl-no-results {
+    flex:none;
+    background:var(--rf-panel);
+    border:1px solid var(--rf-line);
+    border-radius:9px;
+    color:var(--rf-ink);
+    font-size:14px;
+    line-height:1.35;
+    font-variant-numeric:tabular-nums;
+    min-width:0;
+    & button, & select {
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:5px;
+      min-height:34px;
+      padding:5px 9px;
+      font:inherit;
+      font-weight:660;
+      color:var(--rf-ink);
+      background:var(--rf-panel);
+      border:1px solid var(--rf-line);
+      border-radius:6px;
+      white-space:nowrap;
+      cursor:pointer;
+    }
+    & button:enabled:hover {color:var(--rf-color);background:var(--rf-tint);border-color:var(--rf-color)}
+    & :is(select,button):focus-visible {outline:2px solid var(--rf-color);outline-offset:2px}
+    & button:disabled {background:var(--rf-soft);color:var(--rf-muted);opacity:.75;cursor:default}
+    & button b {font-size:13px;color:var(--rf-muted);font-weight:680}
+  }
+  & .kpl-criteria {container:rosterfilters / inline-size}
+  & :is(.kpl-filter-bar,.kpl-filter-groups,.kpl-filter-choices,.kpl-picked,.kpl-possible,.kpl-no-results,.kpl-destination) {
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  }
+  & .kpl-filter-bar {padding:6px 8px;gap:6px 12px}
+  & .kpl-destination {
+    font-weight:750;color:var(--rf-color);
+    & select {min-width:118px;width:auto;max-width:none;padding-block:4px;font-weight:700}
+    &[data-active] select {border-color:var(--rf-color);color:var(--rf-color);background:var(--rf-tint)}
+    & option {background:var(--rf-panel);color:var(--rf-ink)}
+    & option:disabled {color:var(--rf-muted)}
+  }
+  & .kpl-filter-groups {
+    border-left:1px solid var(--rf-line);padding-left:12px;
+    & button {border-color:transparent}
+    & button[data-active], & button[aria-expanded=true] {background:var(--rf-tint);color:var(--rf-color)}
+    & button[data-active] b {color:inherit}
+    & button[aria-expanded=true] svg {transform:rotate(180deg)}
+  }
+  & .kpl-filter-bar .kpl-reset {margin-left:auto;color:var(--rf-muted);border-color:transparent;padding-inline:5px}
+  & :is(.kpl-filter-choices,.kpl-picked,.kpl-possible) {border-top:1px solid var(--rf-line);padding:8px 10px}
+  & .kpl-filter-choices {
+    & button[aria-pressed=true] {border-color:var(--rf-color);color:var(--rf-on);background:var(--rf-color)}
+    & button[aria-pressed=true] b {color:inherit}
+    & .kpl-filter-close {margin-left:auto;border-color:transparent;color:var(--rf-muted);padding:5px}
+  }
+  & .kpl-picked {
+    &>button {min-height:29px;padding:3px 7px;color:var(--rf-color);background:var(--rf-tint);border-color:transparent}
+    & small {color:var(--rf-muted);font-size:13px}
+    & summary {font-weight:680;color:var(--rf-color);cursor:pointer}
+    & details {margin-left:auto}
+    & details[open] {flex-basis:100%}
+    & .kpl-dist {margin-top:7px}
+  }
+  & .kpl-possible {color:var(--rf-ink);word-break:keep-all;gap:6px 12px;font-weight:630}
+  & .kpl-possible b {color:var(--rf-color)}
+  & .kpl-no-results {padding:16px;justify-content:center;gap:8px 14px;text-align:center;word-break:keep-all}
+  & .kpl-no-results button {color:var(--rf-color)}
+}
+html[data-kd-ui="dark"] .kpl[data-roster] .kpl-tbl {
+  --rf-ink:#eef5f4;--rf-muted:#bdc9ca;--rf-line:#495759;--rf-panel:#202528;
+  --rf-soft:#2a3135;--rf-tint:#34462e;--rf-color:#c0e89c;--rf-on:#13220f;
+}
+@container rosterfilters (max-width:740px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-filter-bar {
+    & .kpl-filter-groups {
+      order:3;flex:1 0 100%;padding:5px 0 0;border:0;border-top:1px solid var(--rf-line);
+      display:grid;grid-template-columns:1.35fr 1.35fr 1fr 1fr;gap:2px;
+      & button {gap:3px;padding-inline:2px}
+    }
+  }
+}
+@container rosterfilters (max-width:410px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-criteria {
+    & .kpl-filter-bar {padding-inline:5px;gap:4px}
+    & .kpl-filter-groups button svg {width:12px}
+    & .kpl-filter-groups button {font-size:13px}
+    & .kpl-filter-bar .kpl-reset {font-size:13px;padding:3px}
+    & .kpl-destination {gap:4px}
+    & .kpl-destination select {min-width:103px;padding-inline:4px}
+  }
+}
+@container rosterfilters (max-width:350px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-filter-groups button svg {display:none}
+}
+@media (max-width:1000px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-split2 .kpl-tbl {
+    order:-1;grid-template-columns:minmax(0,1fr);scroll-margin-top:76px;
+    & .tools2 {gap:5px}
+    & .tools2 .tb {min-height:36px;height:auto;padding:5px 7px;font-size:13px}
+    & .tools2 .kpl-list-count {flex-basis:100%}
+    & .kpl-filter-choices button {min-height:38px}
+  }
+}
+@media (max-width:460px) {
+  html[data-kd-ui] .kpl[data-roster] .kpl-split2 .tools2 .tb>svg {display:none}
+}
