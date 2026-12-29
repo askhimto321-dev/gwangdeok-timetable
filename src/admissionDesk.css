@@ -144,43 +144,14 @@
       }
       & .ac-tools {
         display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-        & .admission-search-shell {grid-column:1/-1;grid-row:1;margin-right:99px!important}
-        & .admission-search-shell input {font-size:13px!important}
-        & .admission-search-count {font-size:12px}
+        & .admission-search-shell {grid-column:1/-1;grid-row:1}
+        & .admission-search-count {grid-column:1;grid-row:2;justify-self:start;font-size:13px}
         & .ac-paper {grid-column:1/-1}
         & .ac-options {
-          display:flex;align-items:center;justify-self:end;gap:4px;grid-column:2;grid-row:1;
+          display:flex;align-items:center;justify-self:end;gap:4px;grid-column:2;grid-row:2;
           background:#ebf5f2;color:#006956;border:0;min-height:36px;cursor:pointer;font:inherit;font-size:14px;font-weight:680;border-radius:6px;padding:6px 8px;
           &[aria-expanded=false]~:is(select,.ac-paper) {display:none!important}
           &[aria-expanded=true] svg {transform:rotate(180deg)}
-        }
-      }
-      & .admission-case-ui .kdn-case-table-wrap:has(.ac-results) {overflow:visible!important;border:0!important}
-      & .admission-case-ui .ac-results.kdn-cs-table.is-compact {
-        &, & tbody {display:block!important;width:100%!important;min-width:0!important}
-        & colgroup {display:none}
-        & thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
-        & tbody tr {
-          display:grid!important;grid-template-columns:35px minmax(0,1.1fr) minmax(0,1fr);
-          grid-template-areas:'fav uni result' 'fav unit result' 'type type grade' 'act act points';
-          align-items:center;padding:9px 6px;gap:1px 6px;border-bottom:1px solid #b8cdd4;background:white!important;
-          & td {
-            height:auto!important;width:auto!important;min-width:0!important;max-width:none!important;text-align:left!important;
-            padding:2px 0!important;position:static!important;border:0!important;background:transparent!important;
-            &.fv {grid-area:fav;text-align:center!important}
-            &.ud {grid-area:uni}
-            &.ud .u {font-size:16px!important;white-space:normal!important}
-            &.ac-major {grid-area:unit}
-            &.tp {grid-area:type}
-            &.tp .m {display:inline-block!important;margin-left:4px!important}
-            &.rs {grid-area:result;text-align:right!important}
-            &.gr {grid-area:grade;text-align:right!important}
-            &.sub2 {grid-area:points;text-align:right!important}
-            &.gr::before,&.sub2::before {font-size:12px;color:#536d78;margin-right:4px}
-            &.gr::before {content:"전교과"}
-            &.sub2::before {content:"환산 / 수능"}
-            &.act {grid-area:act}
-          }
         }
       }
       & .kd-consultation-ui[data-ln-layout="workbench"] .ac-notes .v7-compose {padding:12px;gap:10px}

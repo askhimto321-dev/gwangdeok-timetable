@@ -15,6 +15,7 @@ import StartPanel from "./StartPanel.jsx";
 import { useLightCollege } from "./LnCollege.jsx";
 import "./supportDecision.css";
 import "./admissionDesk.css";
+import "./admissionCaseLayout.css";
 
 const SEMESTERS=["1-1","1-2","2-1","2-2","3-1","3-2"];
 const MOCKS=MOCK_MONTH_KEYS;
@@ -988,7 +989,7 @@ function SearchBox({value,onChange,placeholder,count}){return <div className="ad
 function RateBand({rate,total,compact=false}){
   const meta=acceptanceRateMeta(rate);
   return <div style={{display:"grid",gap:compact?2:4,justifyItems:"center"}} title={`지원 ${total||0}건 중 합격 사례 비율`}>
-    <span className="admission-rate-label" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:compact?"4px 7px":"5px 9px",borderRadius:999,border:`1px solid ${meta.border}`,background:meta.background,color:meta.color,fontWeight:900,fontSize:compact?10:12,whiteSpace:"nowrap"}}>합격 {fmt(rate,1)}%</span>
+    <span className="admission-rate-label" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:compact?"4px 7px":"5px 9px",borderRadius:999,border:`1px solid ${meta.border}`,background:meta.background,color:meta.color,fontWeight:900,fontSize:compact?10:12,whiteSpace:"nowrap"}}>{!compact&&"합격 "}{fmt(rate,1)}%</span>
     {!compact&&<div className="admission-rate-meter" style={{width:92}}><span style={{width:`${Math.max(0,Math.min(100,Number(rate)||0))}%`,background:meta.color}}/></div>}
   </div>;
 }
@@ -1301,7 +1302,7 @@ function StudentMatch({rows,profile,favorites=[],onToggleFavorite,onOpenAdmissio
     const holistic=selectedAll.some(row=>String(row.admissionType||row.detailType||"").includes("종합"));
     return <div style={{display:"grid",gap:16}}>
       <button type="button" onClick={()=>onBackUniversity?.()} style={styles.backButton}><ArrowLeft size={15}/>대학 목록으로</button>
-      <section style={styles.universityDetailPage}>
+      <section className="ac-student-detail" style={styles.universityDetailPage}>
         <div style={styles.detailHero}>
           <div style={{display:"grid",gap:6}}>
             <span style={styles.detailEyebrow}>학생 맞춤 대학 상세</span>
@@ -1325,12 +1326,12 @@ function StudentMatch({rows,profile,favorites=[],onToggleFavorite,onOpenAdmissio
       </section>
       {isNewUi()&&<StepTabs value={detailPage} onChange={setDetailPage} items={[["units","모집단위·전형별 결과",`${detailRows.length}개 모집단위·전형`],["similar","학생 유사 사례",`${selectedSimilar.length}건`]]}/>}
       {(!isNewUi()||detailPage==="units")&&<Section title="모집단위·전형별 결과" description="해당 대학의 모집단위와 전형을 지원 사례 수와 합격자 전교과 50%컷으로 비교합니다.">
-        <Table style={{tableLayout:"fixed"}} className="admission-detail-table"><colgroup><col style={{width:"20%"}}/><col style={{width:"21%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"10%"}}/><col style={{width:"7%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr><th>모집단위</th><th>전형</th><th>지원</th><th>최초합</th><th>충원합</th><th>불합격</th><th>합격률</th><th>전교과<br/>50%컷</th><th>상담 연계</th></tr></thead><tbody>{detailRows.map(row=><tr key={`${row.department}|${row.type}`}><td><button type="button" className="admission-department-link" onClick={()=>onOpenDepartmentCases?.(selectedUniversity,row.department,"")} title="이 모집단위의 전체 사례 조회">{row.department}</button></td><td style={{textAlign:"left",color:"#566171"}}>{row.type}</td><td><b style={{color:COLORS.blue}}>{row.total}</b></td><td style={{color:COLORS.blue,fontWeight:800}}>{row.first}</td><td style={{color:COLORS.purple,fontWeight:800}}>{row.waitlist}</td><td style={{color:COLORS.red,fontWeight:800}}>{row.rejected}</td><td><RateBand rate={row.rate} total={row.total} compact/></td><td>{fmt(row.median)}</td><td><div className="admission-row-actions">{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi(selectedUniversity,row.department)}>NAVI</button>}{onAddSupportPlan&&<SupportPlanButton compact onClick={()=>onAddSupportPlan(supportPlanFromCase(row.sample||{department:row.department,detailType:row.type},selectedUniversity))}>수시지원 추가</SupportPlanButton>}</div></td></tr>)}</tbody></Table>
+        <Table style={{tableLayout:"fixed"}} wrapClassName="ac-detail-wrap" className="admission-detail-table ac-units"><colgroup><col style={{width:"20%"}}/><col style={{width:"21%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"10%"}}/><col style={{width:"7%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr><th>모집단위</th><th>전형</th><th>지원</th><th>최초합</th><th>충원합</th><th>불합격</th><th>합격률</th><th>전교과<br/>50%컷</th><th>상담 연계</th></tr></thead><tbody>{detailRows.map(row=><tr key={`${row.department}|${row.type}`}><td><button type="button" className="admission-department-link" onClick={()=>onOpenDepartmentCases?.(selectedUniversity,row.department,"")} title="이 모집단위의 전체 사례 조회">{row.department}</button></td><td style={{textAlign:"left",color:"#566171"}}>{row.type}</td><td data-label="지원"><b style={{color:COLORS.blue}}>{row.total}</b></td><td data-label="최초합" style={{color:COLORS.blue,fontWeight:800}}>{row.first}</td><td data-label="충원합" style={{color:COLORS.purple,fontWeight:800}}>{row.waitlist}</td><td data-label="불합격" style={{color:COLORS.red,fontWeight:800}}>{row.rejected}</td><td data-label="합격률"><RateBand rate={row.rate} total={row.total} compact/></td><td data-label="전교과 50%컷">{fmt(row.median)}</td><td><div className="admission-row-actions">{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi(selectedUniversity,row.department)}>NAVI</button>}{onAddSupportPlan&&<SupportPlanButton compact onClick={()=>onAddSupportPlan(supportPlanFromCase(row.sample||{department:row.department,detailType:row.type},selectedUniversity))}>수시지원 추가</SupportPlanButton>}</div></td></tr>)}</tbody></Table>
       </Section>}
       {(!isNewUi()||detailPage==="similar")&&<Section title={`학생 유사 사례 ${selectedSimilar.length}건`} description={`현재 9등급 환산 ${fmt(profile.converted)}에서 ±${autoSimilar.rangeUsed.toFixed(1)} 범위의 사례입니다.`} aside={<div className="admission-current-university"><small>현재 조회 대학</small><b>{selectedUniversity}</b></div>}>
         {/* 8번 요청: 선택한 범위(±{range})에 사례가 부족해 자동으로 넓혔다면 그 사실을 분명히 표시합니다. */}
         {autoSimilar.widened&&<div className="admission-holistic-notice" style={{marginBottom:10}}><AlertTriangle size={15}/><span>선택한 ±{range.toFixed(1)} 범위에는 사례가 너무 적어 <b>±{autoSimilar.rangeUsed.toFixed(1)}까지 자동으로 넓혔습니다.</b> 범위를 넓혀 나온 결과이니 그 점을 감안해서 참고하세요.</span></div>}
-        {selectedSimilar.length?<Table style={{tableLayout:"fixed"}} className="admission-detail-table"><colgroup><col style={{width:"6%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"20%"}}/><col style={{width:"9%"}}/><col style={{width:"9%"}}/><col style={{width:"14%"}}/><col style={{width:"13%"}}/></colgroup><thead><tr><th>관심</th><th>연도</th><th>모집단위</th><th>전형</th><th>전교과</th><th>대학 환산</th><th>최종 결과</th><th>등록 여부</th></tr></thead><tbody>{selectedSimilar.slice(0,40).map(row=>{const registration=registrationDisplay(row);const favoriteItem={source:"case",favoriteKind:"학과",university:selectedUniversity,department:row.department,admissionType:row.detailType||row.admissionType,label:`${selectedUniversity} ${row.department}`};return <tr key={row.caseId}><td>{onToggleFavorite&&<button type="button" className={`admission-favorite-button ${isFavorite(favorites,favoriteItem)?"is-active":""}`} onClick={()=>onToggleFavorite(favoriteItem)} title="이 유사 사례를 상담·관심 대학에 저장" aria-label="유사 사례 즐겨찾기"><Star size={13} fill="currentColor"/></button>}</td><td style={{color:"#7b8491",whiteSpace:"nowrap",wordBreak:"keep-all"}}>{caseYearLabel(row)}</td><td style={{textAlign:"left",fontWeight:800}}>{row.department}</td><td style={{textAlign:"left"}}>{row.detailType||row.admissionType}</td><td>{fmt(row.overallGrade)}</td><td>{fmt(row.universityGrade)}</td><td><span style={{...styles.badge,...resultStyle(row.finalResultDetail)}}>{row.finalResultDetail}</span></td><td><span style={{...styles.registrationBadge,color:registration.color,background:registration.background}}>{registration.label}</span></td></tr>})}</tbody></Table>:<Empty title="현재 범위의 유사 사례가 없습니다." text="대학 전체 지원 결과는 위 표에서 확인할 수 있습니다."/>}
+        {selectedSimilar.length?<Table style={{tableLayout:"fixed"}} wrapClassName="ac-detail-wrap" className="admission-detail-table ac-similar"><colgroup><col style={{width:"6%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"20%"}}/><col style={{width:"9%"}}/><col style={{width:"9%"}}/><col style={{width:"14%"}}/><col style={{width:"13%"}}/></colgroup><thead><tr><th>관심</th><th>연도</th><th>모집단위</th><th>전형</th><th>전교과</th><th>대학 환산</th><th>최종 결과</th><th>등록 여부</th></tr></thead><tbody>{selectedSimilar.slice(0,40).map(row=>{const registration=registrationDisplay(row);const favoriteItem={source:"case",favoriteKind:"학과",university:selectedUniversity,department:row.department,admissionType:row.detailType||row.admissionType,label:`${selectedUniversity} ${row.department}`};return <tr key={row.caseId}><td>{onToggleFavorite&&<button type="button" className={`admission-favorite-button ${isFavorite(favorites,favoriteItem)?"is-active":""}`} onClick={()=>onToggleFavorite(favoriteItem)} title="이 유사 사례를 상담·관심 대학에 저장" aria-label="유사 사례 즐겨찾기"><Star size={13} fill="currentColor"/></button>}</td><td style={{color:"#7b8491",whiteSpace:"nowrap",wordBreak:"keep-all"}}>{caseYearLabel(row)}</td><td style={{textAlign:"left",fontWeight:800}}>{row.department}</td><td style={{textAlign:"left"}}>{row.detailType||row.admissionType}</td><td data-label="전교과">{fmt(row.overallGrade)}</td><td data-label="대학 환산">{fmt(row.universityGrade)}</td><td data-label="최종 결과"><span style={{...styles.badge,...resultStyle(row.finalResultDetail)}}>{row.finalResultDetail}</span></td><td data-label="등록 여부"><span style={{...styles.registrationBadge,color:registration.color,background:registration.background}}>{registration.label}</span></td></tr>})}</tbody></Table>:<Empty title="현재 범위의 유사 사례가 없습니다." text="대학 전체 지원 결과는 위 표에서 확인할 수 있습니다."/>}
       </Section>}
     </div>;
   }
@@ -1358,7 +1359,7 @@ function StudentMatch({rows,profile,favorites=[],onToggleFavorite,onOpenAdmissio
     {showList&&quickFilters}
     {showList&&<Section className="admission-current-support" aside={isNewUi()?<div className="kdn-view-switch" role="group" aria-label="대학별 지원 사례 보기"><span>보기</span>{[["table","표"],["card","카드"]].map(([key,label])=><button key={key} type="button" data-kdn-bare className={caseView===key?"is-on":""} aria-pressed={caseView===key} onClick={()=>setCaseView(key)}>{label}</button>)}</div>:null} title="현재 성적 기준 대학별 지원 사례" description={<>지원 구간은 합격 사례 비율이 아닙니다.<br/><strong>학생의 9등급 환산 내신과 합격자 전교과 50%컷의 차이</strong>로 산출합니다.</>}>
       {hasHolistic&&<div className="admission-holistic-notice" style={{marginBottom:12}}><AlertTriangle size={15}/><span><b>학생부종합 전형</b>은 서류·활동·과목 선택 등을 종합 평가하므로 50%컷과 지원 구간을 참고용으로만 활용하세요.</span></div>}
-      {stats.length&&isNewUi()&&caseView==="table"?<CaseUniversityTable stats={stats} profile={profile} favorites={favorites} onToggleFavorite={onToggleFavorite} onSelect={label=>onSelectUniversity?.(label)}/>:stats.length?<div style={styles.caseCards}>{stats.map(stat=>{
+      {stats.length&&isNewUi()&&caseView==="table"?<CaseUniversityTable stats={stats} profile={profile} favorites={favorites} onToggleFavorite={onToggleFavorite} onSelect={label=>onSelectUniversity?.(label)}/>:stats.length?<div className="ac-match-cards" style={styles.caseCards}>{stats.map(stat=>{
         const sample=caseSufficiency(stat.total),difference=gradeDifference(profile.converted,stat.median),rate=stat.total?stat.accepted/stat.total*100:0,fit=applicationBand(profile.converted,stat.median);
         return <button type="button" className="admission-university-card" key={stat.label} style={styles.caseCard} onClick={()=>onSelectUniversity?.(stat.label)}>
           <div style={styles.caseCardHead}><div style={{display:"grid",gap:4}}><b style={{fontSize:15.5,color:"#222b36"}}>{stat.label}</b><span style={{fontSize:10.5,color:"#7b8491"}}>클릭하여 상세 보기</span></div><div style={{display:"flex",gap:6,alignItems:"center"}}>{onToggleFavorite&&<span role="button" tabIndex={0} className={`admission-favorite-button ${isFavorite(favorites,{source:"case",university:stat.label})?"is-active":""}`} onClick={event=>{event.stopPropagation();onToggleFavorite({source:"case",favoriteKind:"대학",university:stat.label,label:`${stat.label} 광덕고 사례`})}} onKeyDown={event=>{if(event.key==="Enter"){event.stopPropagation();onToggleFavorite({source:"case",favoriteKind:"대학",university:stat.label,label:`${stat.label} 광덕고 사례`})}}} title="관심 대학에 저장"><Star size={14} fill="currentColor"/></span>}<span className={`admission-sample-badge is-${sample.level}`} title={sample.detail}>{sample.label}</span></div></div>
@@ -1378,20 +1379,20 @@ function StepTabs({value,onChange,items,blocked=[]}){
 
 // 대학별 지원 사례 표(새 UI 기본 보기): 한 줄에 판정·50%컷 차이·사례 수·합격률을 모아 비교하고, 줄을 누르면 대학 상세로.
 function CaseUniversityTable({stats=[],profile,favorites=[],onToggleFavorite,onSelect}){
-  return <div className="kdn-case-table-wrap"><table className="kdn-case-table">
+  return <div className="kdn-case-table-wrap"><table className="kdn-case-table ac-match">
     <thead><tr><th>대학</th><th>지원 구간</th><th className="n">합격자 50%컷</th><th>내 성적 대비</th><th className="n">유사 지원</th><th className="n">합격</th><th className="n">불합격</th><th>합격 비율</th><th>표본</th><th/></tr></thead>
     <tbody>{stats.map(stat=>{
       const sample=caseSufficiency(stat.total),difference=gradeDifference(profile.converted,stat.median),rate=stat.total?stat.accepted/stat.total*100:0,fit=applicationBand(profile.converted,stat.median);
       const fav=isFavorite(favorites,{source:"case",university:stat.label});
       return <tr key={stat.label} onClick={()=>onSelect(stat.label)}>
         <td><span className="uni">{onToggleFavorite&&<button type="button" data-kdn-bare className={fav?"fav is-on":"fav"} aria-label={fav?`${stat.label} 관심 해제`:`${stat.label} 관심 저장`} onClick={event=>{event.stopPropagation();onToggleFavorite({source:"case",favoriteKind:"대학",university:stat.label,label:`${stat.label} 광덕고 사례`})}}><Star size={15} fill={fav?"currentColor":"none"}/></button>}<b>{stat.label}</b></span></td>
-        <td><span className="admission-band-badge" title={fit.detail} style={{color:fit.color,background:fit.background,borderColor:fit.border}}>{fit.label}</span></td>
-        <td className="n"><b>{fmt(stat.median)}</b></td>
-        <td><b style={{color:difference.color}} title={difference.detail}>{difference.label}</b></td>
-        <td className="n">{stat.total}</td>
-        <td className="n ok">{stat.accepted}</td>
-        <td className="n no">{stat.rejected}</td>
-        <td><span className="rate"><i><em style={{width:`${Math.min(100,rate)}%`}}/></i><small>{fmt(rate,1)}%</small></span></td>
+        <td data-label="지원 구간"><span className="admission-band-badge" title={fit.detail} style={{color:fit.color,background:fit.background,borderColor:fit.border}}>{fit.label}</span></td>
+        <td data-label="합격자 50%컷" className="n"><b>{fmt(stat.median)}</b></td>
+        <td data-label="내 성적 대비"><b style={{color:difference.color}} title={difference.detail}>{difference.label}</b></td>
+        <td data-label="유사 지원" className="n">{stat.total}</td>
+        <td data-label="합격" className="n ok">{stat.accepted}</td>
+        <td data-label="불합격" className="n no">{stat.rejected}</td>
+        <td data-label="합격 비율"><span className="rate"><i><em style={{width:`${Math.min(100,rate)}%`}}/></i><small>{fmt(rate,1)}%</small></span></td>
         <td><span className={`admission-sample-badge is-${sample.level}`} title={sample.detail}>{sample.label}</span></td>
         <td className="go"><ChevronRight size={17}/></td>
       </tr>;
@@ -1454,8 +1455,8 @@ function GradeBandChart({grades=[]}){
 }
 function GroupStatTable({rows=[],label="구분"}){
   const showCut=label!=="등급대";
-  return <div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-gst"><thead><tr><th>{label}</th><th className="n">지원</th><th className="n">최초합</th><th className="n">충원합</th><th className="n">합격</th><th className="n">불합격</th><th className="n">합격률</th>{showCut&&<th className="n">합격자 50%컷</th>}</tr></thead>
-    <tbody>{rows.map(row=><tr key={row.label}><td><b>{row.label}</b></td><td className="n">{row.total.toLocaleString()}</td><td className="n ok">{row.first}</td><td className="n wl">{row.waitlist}</td><td className="n"><b>{row.accepted}</b></td><td className="n ng">{row.rejected}</td><td className="n"><span className={`kdn-rate ${row.rate>=50?"hi":row.rate>=30?"mid":"lo"}`}>{row.rate==null?"-":`${fmt(row.rate,1)}%`}</span></td>{showCut&&<td className="n">{fmt(row.median)}</td>}</tr>)}</tbody></table></div>;
+  return <div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-gst ac-stats"><thead><tr><th>{label}</th><th className="n">지원</th><th className="n">최초합</th><th className="n">충원합</th><th className="n">합격</th><th className="n">불합격</th><th className="n">합격률</th>{showCut&&<th className="n">합격자 50%컷</th>}</tr></thead>
+    <tbody>{rows.map(row=><tr key={row.label}><td><b>{row.label}</b></td><td data-label="지원" className="n">{row.total.toLocaleString()}</td><td data-label="최초합" className="n ok">{row.first}</td><td data-label="충원합" className="n wl">{row.waitlist}</td><td data-label="합격" className="n"><b>{row.accepted}</b></td><td data-label="불합격" className="n ng">{row.rejected}</td><td data-label="합격률" className="n"><span className={`kdn-rate ${row.rate>=50?"hi":row.rate>=30?"mid":"lo"}`}>{row.rate==null?"-":`${fmt(row.rate,1)}%`}</span></td>{showCut&&<td data-label="합격자 50%컷" className="n">{fmt(row.median)}</td>}</tr>)}</tbody></table></div>;
 }
 function Overview({rows}){
   const types=useMemo(()=>groupStats(rows,x=>x.admissionType).slice(0,10),[rows]);
@@ -1522,10 +1523,10 @@ function UniversityAnalysis({rows,focusUniversity="",selectedUniversity="",onSel
   const unitMax=newUi?Math.max(1,Math.ceil(unitFiltered.length/UNIT_PAGE_SIZE)):1;
   const unitRows=newUi?unitFiltered.slice((unitPage-1)*UNIT_PAGE_SIZE,unitPage*UNIT_PAGE_SIZE):unitFiltered;
   const universityHead=<div style={styles.universityHead}>{null}</div>;
-  const header=<div style={styles.universityHead}><div style={{display:"grid",gap:4}}><b style={{fontSize:20,color:"#202a35"}}>{selected}</b><span style={{fontSize:12,color:"#737b87"}}>광덕고 2024~2026 통합 지원 사례</span></div><div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className={`admission-sample-badge is-${caseSufficiency(selectedRows.length).level}`} title={caseSufficiency(selectedRows.length).detail}>{caseSufficiency(selectedRows.length).label}</span><RateBand rate={selectedRate} total={selectedRows.length}/>{onOpenSusiNavi&&<button type="button" className="admission-link-button is-navi" onClick={()=>onOpenSusiNavi(selected,"")}>NAVI 분석 <ExternalLink size={11}/></button>}{onOpenSupportPlan&&<SupportPlanButton onClick={onOpenSupportPlan}/>}</div></div>;
+  const header=<div className="ac-uni-heading" style={styles.universityHead}><div style={{display:"grid",gap:4}}><b style={{fontSize:20,color:"#202a35"}}>{selected}</b><span style={{fontSize:12,color:"#737b87"}}>광덕고 2024~2026 통합 지원 사례</span></div><div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className={`admission-sample-badge is-${caseSufficiency(selectedRows.length).level}`} title={caseSufficiency(selectedRows.length).detail}>{caseSufficiency(selectedRows.length).label}</span><RateBand rate={selectedRate} total={selectedRows.length}/>{onOpenSusiNavi&&<button type="button" className="admission-link-button is-navi" onClick={()=>onOpenSusiNavi(selected,"")}>NAVI 분석 <ExternalLink size={11}/></button>}{onOpenSupportPlan&&<SupportPlanButton onClick={onOpenSupportPlan}/>}</div></div>;
   const statStrip=<div className="admission-stat-strip"><div><small>지원 사례</small><b style={{color:COLORS.blue}}>{selectedRows.length}건</b></div><div><small>합격 사례</small><b style={{color:COLORS.green}}>{selectedAccepted}건</b></div><div><small>합격자 전교과 50%컷</small><b>{fmt(median(acceptedGrades))}</b></div><div><small>합격자 전교과 25~75%</small><b>{fmt(percentile(acceptedGrades,.25))} ~ {fmt(percentile(acceptedGrades,.75))}</b></div></div>;
   const holisticNotice=holistic&&<div className="admission-holistic-notice" style={{marginTop:12}}><AlertTriangle size={15}/><span><b>학생부종합 참고</b> · 학생부종합은 서류·활동·과목 선택 등을 종합 평가하므로 커트라인은 참고용으로만 활용하세요.</span></div>;
-  const unitTable=<>{newUi&&<div className="kdn-uni-toolbar"><span className="kdn-uni-search"><Search size={16}/><input value={unitQuery} onChange={e=>setUnitQuery(e.target.value)} placeholder="모집단위·전형 이름으로 좁히기"/></span><small>{unitFiltered.length}개 모집단위·전형</small><MiniPager page={unitPage} max={unitMax} onChange={setUnitPage}/></div>}<div style={{marginTop:12}}><Table style={{tableLayout:"fixed"}} className="admission-detail-table"><colgroup><col style={{width:"20%"}}/><col style={{width:"21%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"10%"}}/><col style={{width:"7%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr><th>모집단위</th><th>전형</th><th>지원</th><th>최초합</th><th>충원합</th><th>불합격</th><th>합격률</th><th>전교과<br/>50%컷</th><th>상담 연계</th></tr></thead><tbody>{unitRows.map(row=><tr key={`${row.department}|${row.type}`}><td><button type="button" className="admission-department-link" onClick={()=>onOpenDepartmentCases?.(selected,row.department,"")} title="이 모집단위의 전체 사례 조회">{row.department}</button></td><td style={{textAlign:"left",color:"#566171"}}>{row.type}</td><td><b style={{color:COLORS.blue}}>{row.total}</b></td><td style={{color:COLORS.blue,fontWeight:800}}>{row.first}</td><td style={{color:COLORS.purple,fontWeight:800}}>{row.waitlist}</td><td style={{color:COLORS.red,fontWeight:800}}>{row.rejected}</td><td><RateBand rate={row.rate} total={row.total} compact/></td><td>{fmt(row.median)}</td><td><div className="admission-row-actions">{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi(selected,row.department)}>NAVI</button>}{onAddSupportPlan&&<SupportPlanButton compact onClick={()=>onAddSupportPlan(supportPlanFromCase(row.sample||{department:row.department,detailType:row.type},selected))}>수시지원 추가</SupportPlanButton>}</div></td></tr>)}</tbody></Table></div>{newUi&&<MiniPager page={unitPage} max={unitMax} onChange={setUnitPage}/>}</>;
+  const unitTable=<>{newUi&&<div className="kdn-uni-toolbar"><span className="kdn-uni-search"><Search size={16}/><input value={unitQuery} onChange={e=>setUnitQuery(e.target.value)} placeholder="모집단위·전형 이름으로 좁히기"/></span><small>{unitFiltered.length}개 모집단위·전형</small><MiniPager page={unitPage} max={unitMax} onChange={setUnitPage}/></div>}<div style={{marginTop:12}}><Table style={{tableLayout:"fixed"}} wrapClassName="ac-detail-wrap" className="admission-detail-table ac-units"><colgroup><col style={{width:"20%"}}/><col style={{width:"21%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"7%"}}/><col style={{width:"10%"}}/><col style={{width:"7%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr><th>모집단위</th><th>전형</th><th>지원</th><th>최초합</th><th>충원합</th><th>불합격</th><th>합격률</th><th>전교과<br/>50%컷</th><th>상담 연계</th></tr></thead><tbody>{unitRows.map(row=><tr key={`${row.department}|${row.type}`}><td><button type="button" className="admission-department-link" onClick={()=>onOpenDepartmentCases?.(selected,row.department,"")} title="이 모집단위의 전체 사례 조회">{row.department}</button></td><td style={{textAlign:"left",color:"#566171"}}>{row.type}</td><td data-label="지원"><b style={{color:COLORS.blue}}>{row.total}</b></td><td data-label="최초합" style={{color:COLORS.blue,fontWeight:800}}>{row.first}</td><td data-label="충원합" style={{color:COLORS.purple,fontWeight:800}}>{row.waitlist}</td><td data-label="불합격" style={{color:COLORS.red,fontWeight:800}}>{row.rejected}</td><td data-label="합격률"><RateBand rate={row.rate} total={row.total} compact/></td><td data-label="전교과 50%컷">{fmt(row.median)}</td><td><div className="admission-row-actions">{onOpenSusiNavi&&<button type="button" onClick={()=>onOpenSusiNavi(selected,row.department)}>NAVI</button>}{onAddSupportPlan&&<SupportPlanButton compact onClick={()=>onAddSupportPlan(supportPlanFromCase(row.sample||{department:row.department,detailType:row.type},selected))}>수시지원 추가</SupportPlanButton>}</div></td></tr>)}</tbody></Table></div>{newUi&&<MiniPager page={unitPage} max={unitMax} onChange={setUnitPage}/>}</>;
   if(!newUi){
     return <div style={{display:"grid",gap:12}}>
       <div style={styles.universitySearchPanel}>
@@ -1561,9 +1562,9 @@ function UniversityAnalysis({rows,focusUniversity="",selectedUniversity="",onSel
         <thead><tr><th>대학</th><th className="n">지원</th><th className="n">최초합</th><th className="n">충원합</th><th className="n">불합격</th><th>합격 비율</th><th className="n">합격자 50%컷</th><th/></tr></thead>
         <tbody>{listVisible.map(stat=><tr key={stat.label} className={stat.label===selected?"is-selected":""} onClick={()=>setSelected(stat.label)}>
           <td><span className="uni"><b>{stat.label}</b>{stat.label===selected&&<small className="kdn-uni-chip">선택됨</small>}</span></td>
-          <td className="n"><b>{stat.total}</b></td><td className="n ok">{stat.first}</td><td className="n">{stat.waitlist}</td><td className="n no">{stat.rejected}</td>
-          <td><span className="rate"><i><em style={{width:`${Math.min(100,stat.rate||0)}%`}}/></i><small>{fmt(stat.rate,1)}%</small></span></td>
-          <td className="n"><b>{fmt(stat.median)}</b></td>
+          <td data-label="지원" className="n"><b>{stat.total}</b></td><td data-label="최초합" className="n ok">{stat.first}</td><td data-label="충원합" className="n">{stat.waitlist}</td><td data-label="불합격" className="n no">{stat.rejected}</td>
+          <td data-label="합격 비율"><span className="rate"><i><em style={{width:`${Math.min(100,stat.rate||0)}%`}}/></i><small>{fmt(stat.rate,1)}%</small></span></td>
+          <td data-label="합격자 50%컷" className="n"><b>{fmt(stat.median)}</b></td>
           <td className="go"><ChevronRight size={17}/></td>
         </tr>)}</tbody>
       </table></div>:<Empty title="검색 결과가 없습니다." text="대학명을 다시 입력하거나 검색어를 지워보세요."/>}
@@ -1743,15 +1744,16 @@ function CaseSearch({rows,comparisonRows=[],desk=false,profile,favorites=[],onTo
   };
   const inputRef=useRef(null);
   const clearQuery=()=>{setQuery("");inputRef.current?.focus()};
+  const searchCount=<span className="admission-search-count" role="status">{pending?"검색 중…":`검색 결과 ${sorted.length.toLocaleString()}건`}</span>;
   const searchInput=<div className="admission-search-shell">
     <Search size={17} aria-hidden="true"/>
-    <input ref={inputRef} aria-label="대입 사례 검색" value={query} onChange={event=>setQuery(event.target.value)} placeholder={focusUniversity?"연결된 사례에서 추가 검색":desk?"대학·학과·전형 검색":"예: 건국대 경영 · 대학/학과/전형 통합 검색"}/>
+    <input ref={inputRef} aria-label="대입 사례 검색" value={query} onChange={event=>setQuery(event.target.value)} placeholder={focusUniversity?"연결된 사례에서 추가 검색":"대학·학과·전형 검색"}/>
     {query&&<button type="button" data-kdn-bare className="case-query-clear" aria-label="검색어 지우기" onClick={clearQuery}><X size={16}/></button>}
-    <span className="admission-search-count" role="status">{pending?"검색 중…":`검색 결과 ${sorted.length.toLocaleString()}건`}</span>
+    {!desk&&searchCount}
   </div>;
   return <div className="admission-case-search-root admission-case-print-root">
     {desk && <div className="ac-tools no-print">
-      {searchInput}
+      {searchInput}{searchCount}
       <button type="button" data-kdn-bare className="ac-options" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>
         설정·인쇄 <ChevronDown size={14}/>
       </button>
@@ -1821,7 +1823,7 @@ function CaseSearch({rows,comparisonRows=[],desk=false,profile,favorites=[],onTo
       {!isNewUi()&&<div className="screen-only"><Table className="admission-case-search-table" wrapStyle={{overflowX:"auto",width:"100%",margin:0}}><colgroup><col style={{width:"10%"}}/><col style={{width:"13%"}}/><col style={{width:"12%"}}/><col style={{width:"9%"}}/><col style={{width:"17%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"9%"}}/><col style={{width:"6%"}}/></colgroup><thead><tr><th>상담 연계</th><th>대학</th><th>모집단위</th><th>지역·계열</th><th>전형</th><th className="grade-overall">전교과·구간</th><th className="grade-university">대학 환산</th><th className="grade-csat">수능 평균</th><th>최종 결과</th><th>등록</th></tr></thead><tbody>{renderRows(visible)}</tbody></Table></div>}
       {printing&&printOrientation.includes("landscape")&&<div className="print-only print-landscape-only"><Table className="admission-case-search-table" wrapStyle={{overflow:"visible",width:"100%",margin:0,borderRadius:0}}><colgroup><col style={{width:"15%"}}/><col style={{width:"14%"}}/><col style={{width:"10%"}}/><col style={{width:"20%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"8%"}}/><col style={{width:"10%"}}/><col style={{width:"7%"}}/></colgroup><thead><tr><th>대학</th><th>모집단위</th><th>지역·계열</th><th>전형</th><th className="grade-overall">전교과·구간</th><th className="grade-university">대학 환산</th><th className="grade-csat">수능 평균</th><th>최종 결과</th><th>등록</th></tr></thead><tbody>{renderRows(sorted,true)}</tbody></Table></div>}
       {printing&&!printOrientation.includes("landscape")&&<div className="print-only print-portrait-only"><Table className="admission-case-search-table admission-case-portrait-table" wrapStyle={{overflow:"visible",width:"100%",margin:0,borderRadius:0}}><colgroup><col style={{width:"24%"}}/><col style={{width:"11%"}}/><col style={{width:"25%"}}/><col style={{width:"13%"}}/><col style={{width:"13%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr><th>대학·모집단위</th><th>지역·계열</th><th>전형</th><th>내신·구간</th><th>환산·수능</th><th>결과·등록</th></tr></thead><tbody>{renderPortraitRows(sorted)}</tbody></Table></div>}
-      {max>1&&<div className="no-print" style={styles.pagination}><button style={styles.pageButton} disabled={page<=1} onClick={()=>setPage(value=>value-1)}><ArrowLeft size={14}/>이전</button><span style={styles.pageStatus}><b>{page}</b><em>/</em>{max}</span><button style={styles.pageButton} disabled={page>=max} onClick={()=>setPage(value=>value+1)}>다음<ChevronRight size={14}/></button></div>}
+      {max>1&&<div className="ac-pages no-print" style={styles.pagination}><button style={styles.pageButton} disabled={page<=1} onClick={()=>setPage(value=>value-1)}><ArrowLeft size={14}/>이전</button><span style={styles.pageStatus}><b>{page}</b><em>/</em>{max}</span><button style={styles.pageButton} disabled={page>=max} onClick={()=>setPage(value=>value+1)}>다음<ChevronRight size={14}/></button></div>}
     </>}
   </div>;
 }
@@ -1879,24 +1881,36 @@ function CaseDistribution({rows, profile, onUniversity}){
   const totals=new Map();
   points.forEach(p=>totals.set(p.outcome,(totals.get(p.outcome)||0)+p.count));
   const outcomes=Object.keys(caseOutcomeColors).filter(label=>totals.has(label));
-  const left=periods.some(label=>label.length>4)?118:58;
+  // 고정 viewBox를 휴대폰 폭에 맞춰 축소하면 축 글자까지 작아져, 실제 그릴 수 있는 폭으로 좌표를 정한다.
+  const plot=useRef(null);
+  const [width,setWidth]=useState(580);
+  useEffect(()=>{
+    if(!plot.current || typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(([entry])=>{
+      if(entry.contentRect.width>0)setWidth(Math.max(220,Math.min(580,Math.floor(entry.contentRect.width))));
+    });
+    observer.observe(plot.current);
+    return()=>observer.disconnect();
+  },[]);
+  const left=periods.some(label=>label.length>4)?Math.min(118,width*0.32):48;
+  const right=width-16;
   const y=period=>40+(periods.indexOf(period)+0.5)*158/periods.length;
-  const x=value=>left+(value-1)*(554-left)/8;
+  const x=value=>left+(value-1)*(right-left)/8;
   const spacing=Math.min(22,158/(periods.length*Math.max(1,outcomes.length)));
   return <section className="ln-case-distribution no-print">
-    <div><header><b>지원자 분포</b>
+    <div ref={plot}><header><b>지원자 분포</b>
       {outcomes.map(label=><span key={label} style={{color:caseOutcomeColors[label]}}>● {label} {totals.get(label)}건</span>)}
       {!!points.length && <small>점 크기 · 사례 수</small>}
     </header>
       {!points.length ? <p>전교과 내신 등급이 있는 사례가 없습니다.</p> :
-      <svg viewBox="0 0 580 248" role="img" aria-label="자료 기간별 전교과 내신과 합격 결과 분포">
+      <svg viewBox={`0 0 ${width} 252`} role="img" aria-label="자료 기간별 전교과 내신과 합격 결과 분포">
         {Array.from({length:9},(_,i)=><g key={i}><path d={`M${x(i+1)} 38v163`} stroke="#d8e4ed"/><text x={x(i+1)} y="223" textAnchor="middle">{i+1}</text></g>)}
-        {periods.map(period=><g key={period}><path d={`M${left-4} ${y(period)}H563`} stroke="#d8e4ed"/>
-          <text x="4" y={y(period)+5} fontSize="14" textLength={period.length>12 ? left-16 : undefined} lengthAdjust="spacingAndGlyphs">{period}</text></g>)}
+        {periods.map(period=><g key={period}><path d={`M${left-4} ${y(period)}H${right+5}`} stroke="#d8e4ed"/>
+          <text x="4" y={y(period)+5} fontSize="13" textLength={period.length*10>left-10 ? left-10 : undefined} lengthAdjust="spacingAndGlyphs">{period}</text></g>)}
         {points.map(p=><circle key={p.key} cx={x(p.grade)} cy={y(p.period)+(outcomes.indexOf(p.outcome)-(outcomes.length-1)/2)*spacing} r={Math.min(8,spacing/2,2+Math.sqrt(p.count))} fill={caseOutcomeColors[p.outcome]} fillOpacity=".85">
           <title>{p.period} · {p.grade}등급 · {p.outcome} {p.count}건</title></circle>)}
         {profile?.converted!=null && <g><line x1={x(profile.converted)} x2={x(profile.converted)} y1="30" y2="202" stroke="#d17a17" strokeWidth="2" strokeDasharray="4 4"/>
-          <text x={Math.min(533,Math.max(64,x(profile.converted)))} y="19" textAnchor="middle" fill="#965107">내 환산 {fmt(profile.converted)}</text></g>}
+          <text x={Math.min(width-52,Math.max(52,x(profile.converted)))} y="19" textAnchor="middle" fill="#965107">내 환산 {fmt(profile.converted)}</text></g>}
         <text x={x(5)} y="246" textAnchor="middle">전교과 내신 등급</text>
       </svg>}
     </div>
@@ -1961,8 +1975,8 @@ function CaseQuickPanel({rows=[],selection,profile,onPick,onOpenFull}){
   return <section className="kdn-cq">
     <div className="kdn-cq-head"><div><h3>{selection.university}{selection.department?` · ${selection.department}`:""}</h3><small>지원 {scoped.length} · 합격 {accepted.length} · 합격자 50%컷 {fmt(cut)}</small></div>
       <div className="kdn-seg" role="group" aria-label="보기">{[["cases","사례"],["summary","요약"],["others",selection.department?"같은 대학 다른 학과":"모집단위"]].map(([key,label])=><button key={key} type="button" data-kdn-bare aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}</div></div>
-    {view==="cases"&&<><div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-gst"><thead><tr><th>연도</th>{!selection.department&&<th>모집단위</th>}<th>전형</th><th className="n">전교과</th><th className="n">대학 환산</th><th>결과</th><th>등록</th></tr></thead>
-      <tbody>{sorted.slice((page-1)*10,page*10).map(row=><tr key={row.caseId}><td>{caseYearLabel(row)}</td>{!selection.department&&<td><b>{row.department}</b></td>}<td>{row.detailType||row.admissionType}</td><td className="n"><b>{fmt(row.overallGrade)}</b></td><td className="n">{fmt(row.universityGrade)}</td><td><span style={{...styles.badge,...resultStyle(row.finalResultDetail)}}>{row.finalResultDetail}</span></td><td>{registrationDisplay(row).label}</td></tr>)}</tbody></table></div>
+    {view==="cases"&&<><div className="kdn-case-table-wrap"><table className="kdn-case-table kdn-gst ac-quick"><thead><tr><th>연도</th>{!selection.department&&<th>모집단위</th>}<th>전형</th><th className="n">전교과</th><th className="n">대학 환산</th><th>결과</th><th>등록</th></tr></thead>
+      <tbody>{sorted.slice((page-1)*10,page*10).map(row=><tr key={row.caseId}><td>{caseYearLabel(row)}</td>{!selection.department&&<td><b>{row.department}</b></td>}<td>{row.detailType||row.admissionType}</td><td data-label="전교과" className="n"><b>{fmt(row.overallGrade)}</b></td><td data-label="대학 환산" className="n">{fmt(row.universityGrade)}</td><td data-label="결과"><span style={{...styles.badge,...resultStyle(row.finalResultDetail)}}>{row.finalResultDetail}</span></td><td data-label="등록">{registrationDisplay(row).label}</td></tr>)}</tbody></table></div>
       {max>1&&<div className="kdn-cq-pager"><button type="button" data-kdn-bare disabled={page<=1} onClick={()=>setPage(page-1)}>‹</button><span>{page} / {max}</span><button type="button" data-kdn-bare disabled={page>=max} onClick={()=>setPage(page+1)}>›</button></div>}</>}
     {view==="summary"&&<GroupStatTable rows={groupStats(scoped,row=>row.detailType||row.admissionType)} label="전형"/>}
     {view==="others"&&<div className="kdn-cq-others">{groupStats(uniRows,row=>row.department).map(item=><button key={item.label} type="button" data-kdn-bare className={item.label===selection.department?"is-on":""} onClick={()=>onPick(selection.university,item.label)}><b>{item.label}</b><span>지원 {item.total} · 합격 {item.accepted} · 50%컷 {fmt(item.median)}</span></button>)}</div>}
