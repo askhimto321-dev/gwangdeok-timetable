@@ -1,7 +1,50 @@
 /* 동아리 명단의 폭은 왼쪽 메뉴를 제외한 실제 작업 영역을 따른다. */
 @media screen {
   html:root[data-kd-ui] body .kdr-page .krw .kcf {
+    & .kcf-parts button {font-size:14px;line-height:1.4;min-height:38px}
+    & .kcf-parts em, & .kcf-cls button small {font-size:13px}
+    & .kcf-parts button:focus-visible, & .kcf-t td.club button:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+    & .kcf-search {min-height:38px}
+    & .kcf-search input[type=search] {min-width:0;width:100%;padding:0;height:100%;border:0;background:transparent;font-size:14px}
+    & .kcf-kpi {flex-wrap:wrap}
+    & .kcf-kpi div {padding:5px 10px}
+    & .kcf-kpi dd {font-size:15px;font-weight:700}
+    & .kcf-t.kcf-mem td.n {font-weight:500}
+    & .kcf-advisor :is(svg,span) {color:var(--kdn-ink-soft,#526979)}
+    & .kcf-clubs .is-miss :is(svg,span) {color:inherit}
+    & .kcf-mh .krw-btn {margin-left:auto;flex:none;min-height:36px}
+    & .kcf-t :is(td,th) {font-variant-numeric:tabular-nums;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+    & .kcf-t td.club button {font-weight:700;color:var(--kdn-accent-text,#006853);white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+    & .kcf-t td.teach:not(.is-miss) {font-weight:500;color:var(--kdn-ink-soft,#425b6b)}
+    & .kcf-t .nm {font-weight:600}
+    & .kcf-club td.teach input {height:36px;text-align:center}
+    & .kcf-gbar {min-width:min(260px,100%)}
+    & .kcf-gbar .lg {flex-wrap:wrap;gap:4px 12px}
+    & .kcf-bygrade {grid-template-columns:repeat(3,minmax(0,1fr))}
+    & .kcf-md.is-club .kcf-main {container:club-detail / inline-size}
+    & .kcf-data {container:club-admin / inline-size}
+    @container club-detail (max-width:740px) {
+      & .kcf-t.kcf-mem :is(col.c-gc,col.c-num) {width:44px}
+      & .kcf-mem :is(th,td) {padding:6px 3px}
+      & .kcf-facts {gap:8px}
+      & .kcf-facts dl {flex:auto}
+    }
+    @container club-detail (max-width:560px) {
+      & .kcf-bygrade {grid-template-columns:minmax(0,1fr);gap:16px}
+      & .kcf-t.kcf-mem :is(col.c-gc,col.c-num) {width:22%}
+      & .kcf-facts dl {display:grid;grid-template-columns:minmax(0,1fr)}
+      & .kcf-facts dl div+div {border-left:0;border-top:1px solid var(--kdn-line)}
+      & .kcf-facts dt {width:80px;padding:6px}
+      & .kcf-facts dd {padding:7px 10px;font-size:14px}
+      & .kcf-gbar .lg {justify-content:space-between}
+    }
     & .kcf-classview { container-type:inline-size; min-width:0; }
+    & .kcf-md {container:club-browser / inline-size}
+    @container club-browser (max-width:790px) {
+      & .kcf-md.is-club > :is(.kcf-rail,.kcf-main,.kcf-none) {grid-column:1/-1}
+      & .kcf-rail {position:static}
+      & .kcf-clubs {max-height:240px}
+    }
     & .kcf-classbar {
       display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 10px;
       & .kcf-search { grid-area:1/2; width:min(100%,240px); min-width:0; }
@@ -39,9 +82,37 @@
       }
       & .kcf-mh { flex-wrap:wrap; overflow-wrap:anywhere; }
       & .kcf-mh h3 span { white-space:nowrap; }
-      & .kcf-club { min-width:480px; }
       & .kcf-club col.c-teach2 { width:162px; }
       & .kcf-club col.c-place { width:88px; }
+    }
+    @container club-admin (max-width:740px) {
+      & .kcf-steps {grid-template-columns:minmax(0,1fr)}
+      & .kcf-step {padding:10px}
+      & .kcf-step dl div {grid-template-columns:78px minmax(0,1fr)}
+      & .kcf-step .acts .krw-btn {min-height:36px;font-size:13px}
+    }
+    /* 좁은 화면은 동아리마다 항목명을 반복해 입력 칸과 장소를 한 번에 확인한다. */
+    @container club-admin (max-width:580px) {
+      & .kcf-wrap {border-radius:0}
+      & .kcf-club {
+        display:block;width:100%;min-width:0;
+        & colgroup {display:none}
+        & thead {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+        & thead th {position:static;padding:0;white-space:nowrap}
+        & tbody {display:grid;gap:10px}
+        & tr {display:grid;grid-template-columns:minmax(0,1fr) auto;border:1px solid var(--kdn-line);border-radius:8px;overflow:hidden}
+        & td {display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;border:0;border-top:1px solid var(--kdn-line);padding:7px;font-size:14px;height:auto}
+        & td:is(.club,.teach) {grid-column:1/-1;display:grid;grid-template-columns:58px minmax(0,1fr)}
+        & td.club {border-top:0}
+        & td.n {border-left:1px solid var(--kdn-line);white-space:nowrap}
+        & .kcf-key {display:block;font-size:13px;font-weight:600;color:var(--kdn-ink-soft);white-space:nowrap}
+      }
+    }
+    @media (max-width:390px) {
+      & .kcf-parts button {gap:4px;padding-inline:4px;font-size:13px}
+      & .kcf-parts button svg {display:none}
+      & .kcf-kpi {width:100%;gap:5px}
+      & .kcf-kpi div {flex:auto;justify-content:center;padding:5px;gap:4px}
     }
     @media (max-width:540px) {
       & .kcf-main { padding-inline:6px; }
@@ -62,5 +133,30 @@
     & tr { display:grid; grid-template-columns:82px minmax(0,1fr); }
     & :is(th,td) { width:auto; min-width:0; align-content:center; }
     & :is(input,select) { min-width:0; max-width:100%; }
+  }
+}
+
+/* 생기부 각 메뉴가 작은 화면과 두 테마에서 같은 높이와 정렬을 사용한다. */
+@media screen {
+  html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw[data-record-tab] {
+    & .krw-head.is-top .krw-tabs[role=tablist] button[role=tab] {
+      justify-content:center;justify-items:center;align-items:center;text-align:center;
+      & b {line-height:1.4}
+      @media (max-width:1000px) {
+        min-height:38px;
+        & b {font-size:14px}
+      }
+    }
+    & :is(.krw-field,.krw-chk-card) button.krw-mini {min-height:32px!important}
+    & .kvt-row td.s button.kvt-st.is-btn {min-height:32px}
+    @media (max-width:1000px) {
+      & .krw-event-count .krw-evdot {font-size:13px!important;height:auto;min-height:18px}
+    }
+    @media (max-width:760px) {
+      & .krw-head.is-top .krw-tabs[role=tablist] {gap:5px}
+      & .krw-evadmin .krw-evf-tbl.is-wide :is(th,td) {padding-inline:4px;font-variant-numeric:tabular-nums}
+      & .krw-evadmin .krw-evf-tbl.is-wide td:first-child {min-width:82px;overflow-wrap:anywhere}
+      & .kvc-bar>.kvc-tabs[role=tablist] button[role=tab] {height:auto;min-height:38px;line-height:1.35}
+    }
   }
 }
