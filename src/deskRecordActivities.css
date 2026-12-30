@@ -9,8 +9,19 @@
     & .kcf-kpi {flex-wrap:wrap}
     & .kcf-kpi div {padding:5px 10px}
     & .kcf-kpi dd {font-size:15px;font-weight:700}
-    & .kcf-t.kcf-mem td.n {font-weight:500}
-    & .kcf-advisor :is(svg,span) {color:var(--kdn-ink-soft,#526979)}
+    & .is-club .kcf-main {gap:14px;padding:16px}
+    & .is-club .kcf-search {min-height:42px}
+    & .is-club .kcf-search input[type=search] {font-size:15px}
+    & .kcf-t.kcf-mem {
+      & :is(col.c-gc,col.c-num) {width:22%}
+      & :is(th,td) {padding:7px 5px;height:38px;line-height:1.45;vertical-align:middle;text-align:center}
+      & th {font-size:15px;font-weight:650}
+      & td.n {font-size:15px;font-weight:500}
+      & td.nm {font-size:16px;font-weight:650}
+    }
+    & .kcf-advisor :is(svg,span) {color:var(--kdn-ink-soft,#455968)}
+    & .kcf-advisor .kcf-advisor-name {font-weight:500}
+    & .kcf-clubs button[aria-selected=true]:not(.is-miss) .kcf-advisor :is(svg,span) {color:inherit}
     & .kcf-clubs .is-miss :is(svg,span) {color:inherit}
     & .kcf-mh .krw-btn {margin-left:auto;flex:none;min-height:36px}
     & .kcf-t :is(td,th) {font-variant-numeric:tabular-nums;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
@@ -18,25 +29,26 @@
     & .kcf-t td.teach:not(.is-miss) {font-weight:500;color:var(--kdn-ink-soft,#425b6b)}
     & .kcf-t .nm {font-weight:600}
     & .kcf-club td.teach input {height:36px;text-align:center}
-    & .kcf-gbar {min-width:min(260px,100%)}
-    & .kcf-gbar .lg {flex-wrap:wrap;gap:4px 12px}
-    & .kcf-bygrade {grid-template-columns:repeat(3,minmax(0,1fr))}
     & .kcf-md.is-club .kcf-main {container:club-detail / inline-size}
     & .kcf-data {container:club-admin / inline-size}
     @container club-detail (max-width:740px) {
-      & .kcf-t.kcf-mem :is(col.c-gc,col.c-num) {width:44px}
-      & .kcf-mem :is(th,td) {padding:6px 3px}
-      & .kcf-facts {gap:8px}
-      & .kcf-facts dl {flex:auto}
+      & .kcf-bygrade {gap:10px}
+      & .kcf-t.kcf-mem :is(th,td) {padding:6px 3px}
+      & .kcf-bygrade h4 {gap:8px}
+      & .kcf-facts dl div {grid-template-columns:76px minmax(0,1fr)}
     }
-    @container club-detail (max-width:560px) {
+    @container club-detail (min-width:516px) and (max-width:640px) {
+      & .kcf-t.kcf-mem :is(col.c-gc,col.c-num) {width:43px}
+    }
+    @container club-detail (width < 516px) {
       & .kcf-bygrade {grid-template-columns:minmax(0,1fr);gap:16px}
-      & .kcf-t.kcf-mem :is(col.c-gc,col.c-num) {width:22%}
-      & .kcf-facts dl {display:grid;grid-template-columns:minmax(0,1fr)}
+    }
+    @container club-detail (max-width:590px) {
+      & .kcf-facts dl {grid-template-columns:minmax(0,1fr)}
       & .kcf-facts dl div+div {border-left:0;border-top:1px solid var(--kdn-line)}
-      & .kcf-facts dt {width:80px;padding:6px}
-      & .kcf-facts dd {padding:7px 10px;font-size:14px}
-      & .kcf-gbar .lg {justify-content:space-between}
+      & .kcf-facts dt {padding:6px}
+      & .kcf-facts dd {padding:7px 10px;font-size:15px}
+      & .kcf-mh h3 {font-size:18px;gap:8px}
     }
     & .kcf-classview { container-type:inline-size; min-width:0; }
     & .kcf-md {container:club-browser / inline-size}
@@ -44,6 +56,9 @@
       & .kcf-md.is-club > :is(.kcf-rail,.kcf-main,.kcf-none) {grid-column:1/-1}
       & .kcf-rail {position:static}
       & .kcf-clubs {max-height:240px}
+      & .is-club .kcf-main {padding:10px;gap:12px}
+      & .kcf-clubs b {font-size:16px}
+      & .kcf-clubs button {padding:9px}
     }
     & .kcf-classbar {
       display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 10px;
