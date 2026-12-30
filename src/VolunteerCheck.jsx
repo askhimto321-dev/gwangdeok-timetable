@@ -1,7 +1,7 @@
 import { rosterIndex, checkWithRoster, reviewCandidates } from "./volunteerRoster.js";
 import { relatedForms } from "./volunteerRelated.js";
 import { matchStoredPdf, pdfSource, pdfViewer, relinkVerifiedCopy, unusedPdfName } from "./volunteerPdfSource.js";
-import { findSavedForm, planReread, applyRereadPlan, protectedForm, carryChecks } from "./volunteerReread.js";
+import { findSavedForm, planReread, applyRereadPlan, needsRereadReview, carryChecks } from "./volunteerReread.js";
 import RereadDialog from "./VolunteerRereadDialog.jsx";
 import LoadState from "./LoadState.jsx";
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
@@ -17,7 +17,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ListChecks, Columns2, AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import StartPanel from "./StartPanel.jsx";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, verifyVolunteerPdfCopy, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, storedScanRow, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, periodWarning, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, storedScanRow, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
@@ -501,7 +501,9 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       const first=comparison.forms.find(f=>f.items.some(e=>selected.has(e.id)));
       reviewPosition.current=null;
       setReviewFocus(v=>({id:first?.saved.id || "",n:v.n+1,kind:first?"recheck":"all"}));
-      showToast(!result.reopened ? "학생 기록과 확인 상태를 유지하고 원본과 사진을 갱신했습니다." : `재인식 ${result.reopened}줄을 다시 확인 목록에 넣었습니다. 선택하지 않은 값과 오류 메모는 유지했습니다.`);
+      const dates=result.addedEnds ? `활동 기간 ${result.addedEnds}건을 반영했습니다.` : "";
+      const rows=result.reopened ? `재인식 ${result.reopened}줄을 다시 확인 목록에 넣었습니다. 선택하지 않은 값과 오류 메모는 유지했습니다.` : "";
+      showToast([dates,rows].filter(Boolean).join(" ") || "학생 기록과 확인 상태를 유지하고 원본과 사진을 갱신했습니다.");
     }
     setComparisonBusy(false);
     if (!ok) return message || "저장하지 못했습니다. 네트워크와 수정 권한을 확인해 주세요.";
@@ -594,7 +596,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       if (complete.length!==merged.length) showToast("읽지 못한 쪽이 있는 파일의 기존 확인서는 변경하지 않았습니다.");
       if (!complete.length) return;
       const plan=planReread(complete);
-      if (plan.blocked.length || complete.some(({saved,rec})=>protectedForm(saved) || !saved.pdfKey || saved.pdfKey!==rec.pdfKey)) {
+      if (needsRereadReview(plan)) {
         setComparison({...plan,year});
         return;
       }
@@ -1189,10 +1191,11 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   </div></ImageRevision.Provider></PdfContext.Provider>;
 }
 
-// 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
+// 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간·여백으로 뺀 줄(맞는지 확인 전)
 const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.recheck || row.rosterPending || row.suggestions?.length || row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
 const autoOut = row => row.struck && (row.recheck || row.autoStruck) && !row.checked && !isFillerName(row.name);
 function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPosition, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
+  const dateCount = pending.filter(f => periodWarning(f)).length;
   const warnCount = pending.reduce((n, f) => n + f.rows.filter(r => needsCheck(r) || autoOut(r)).length, 0);
   return <div className="kvc-forms">
     {progress && <div className="kvc-progress" role="status">
@@ -1203,7 +1206,8 @@ function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPositi
     </div>}
     {pending.length > 0 && <div className="kvc-review-h">
       <b>방금 읽은 확인서 {pending.length}장</b>
-      {warnCount > 0 ? <span className="kvc-chip is-warn">확인할 줄 {warnCount}개</span> : <span className="kvc-chip is-ok">확인 대기 없음</span>}
+      {warnCount > 0 ? <span className="kvc-chip is-warn">확인할 줄 {warnCount}개</span> : !dateCount && <span className="kvc-chip is-ok">확인 대기 없음</span>}
+      {dateCount > 0 && <span className="kvc-chip is-warn">활동 기간 확인 {dateCount}장</span>}
       <span className="sp" />
       <button type="button" data-kdn-bare className="kvc-btn" disabled={busy} onClick={onDiscard}>버리기</button>
       <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy} onClick={onSave}><Check size={15} /> 검토 끝, 저장</button>
@@ -1228,7 +1232,7 @@ function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPositi
 
 // 수정사항 모아 인쇄: 확인한 줄(고친 값·처리·확인한 사람)과 오류 메모를 확인서마다 원본 쪽 그림과 함께. 새 창에서 인쇄 · PDF로 저장
 const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const doneLabel = r => r.struck ? (r.autoStruck === "제외" ? "제외함" : r.autoStruck === "0시간" ? "0시간으로 뺌" : "빗금 · 제외 맞음") : "인식값 확인";
+const doneLabel = r => r.struck ? (r.autoStruck === "제외" ? "제외함" : r.autoStruck === "0시간" ? "0시간으로 뺌" : r.autoStruck === "여백" ? "이하 여백 · 제외 확인" : "빗금 · 제외 맞음") : "인식값 확인";
 const PRINT_BASE = `*{box-sizing:border-box}body{margin:0;padding:16px;font:13px/1.5 "Pretendard","Noto Sans KR",sans-serif;color:#17181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;align-items:baseline;gap:12px;padding:0 0 8px;border-bottom:2px solid #17181d;margin-bottom:10px}.top h1{margin:0;font-size:18px}.top span{color:#5b606b}
 .bar{display:flex;gap:8px;padding:10px 0}.bar button{font:inherit;font-weight:700;padding:6px 14px;border:1px solid #c9c6bf;border-radius:8px;background:#fff;cursor:pointer}
@@ -1431,6 +1435,7 @@ const KIND = [["all", "모든 사유"], ["recheck", "다시 확인"], ["roster",
 const identityFields = ["grade", "cls", "no", "name"];
 const reviewStudent = row => `${row.grade || "?"}학년 ${row.cls || "?"}반 ${row.no || "?"}번 ${row.name || "이름 미상"}`;
 function reviewReason(row) {
+  if (autoOut(row) && row.autoStruck === "여백") return "이하 여백 · 자동 제외";
   if (autoOut(row)) return row.autoStruck === "0시간" ? "0시간 · 자동 제외" : row.autoStruck === "제외" ? "제외" : "빗금 · 자동 제외";
   const fields = [...new Set((row.warn || []).map(k => FIELD_LABEL[k]).filter(Boolean))];
   const reason = row.inferred ? "명렬 대조" : fields.length ? fields.join("·") : "";
@@ -1967,7 +1972,7 @@ const issueOpen = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && !
 const issueDone = f => !!(f.issue && (f.issue.text || f.issue.tags?.length) && f.issue.done);
 const isReviewed = f => !!f.reviewed;
 // 자동 확인: 인식 확인 줄·자동 제외 줄·조치 전 메모가 하나도 없는 확인서(읽은 그대로 맞아요)
-const autoOk = f => !f.reviewed && !issueOpen(f) && !f.rows.some(r => needsCheck(r) || autoOut(r)) && f.rows.some(r => !r.struck && !isFillerName(r.name));
+const autoOk = f => !periodWarning(f) && !f.reviewed && !issueOpen(f) && !f.rows.some(r => needsCheck(r) || autoOut(r)) && f.rows.some(r => !r.struck && !isFillerName(r.name));
 const hasMemo = f => issueOpen(f) || issueDone(f);
 const ORDER = { file: (a, b) => String(a.file || "").localeCompare(String(b.file || ""), "ko") || (a.page || 0) - (b.page || 0), date: (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.content || "").localeCompare(String(b.content || ""), "ko"), name: (a, b) => String(a.content || "").localeCompare(String(b.content || ""), "ko") || String(a.start).localeCompare(String(b.start)) };
 function FormList({ dirtyRef, compared, onReview, year, doc, pending, failed, by, canEdit, focusId, onPatch, onRemove, onAddBlank, rosterName }) {
@@ -2209,7 +2214,8 @@ function FormItem({ form, on, withFile, onPick, mismatch }) {
   const classes = [...new Set(active.map(r => r.cls).filter(Boolean))].sort((a, b) => a - b);
   const warn = form.rows.filter(r => needsCheck(r) || autoOut(r)).length;
   const cls = classes.length > 3 ? `${classes[0]}~${classes[classes.length - 1]}반` : classes.map(c => `${c}반`).join(" ");
-  const st = warn ? <span className="kvc-chip is-warn">확인 {warn}</span>
+  const st = periodWarning(form) ? <span className="kvc-chip is-warn">기간 확인</span>
+    : warn ? <span className="kvc-chip is-warn">확인 {warn}</span>
     : issueOpen(form) ? <span className="kvc-chip is-memo">오류 메모</span>
     : form.reviewed ? <span className="kvc-chip is-ok"><Check size={12} strokeWidth={2.8} /> 인식 확인</span>
     : autoOk(form) ? <span className="kvc-chip is-auto"><Check size={12} strokeWidth={2.8} /> 자동 확인</span> : null;
@@ -2304,6 +2310,7 @@ function FormCard({ onDirty = null, onReview = null, year, form, isPending = fal
       {canEdit && <button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(form.id, isPending)} aria-label="이 확인서 지우기" title="지우기"><Trash2 size={15} /></button>}
       </div>}
     </header>
+    {periodWarning(form) && <p className="kvc-issue" role="status"><AlertTriangle size={16} aria-hidden="true" />{periodWarning(form)}</p>}
     <IssueNote issue={issue} editing={noteEdit} canEdit={canEdit} onEdit={() => setNoteEdit(true)} onClose={() => setNoteEdit(false)} onSave={saveIssue} />
     <div className="kvc-card-b">
       <div className={`kvc-head2${form.preview || form.hasImg ? " has-img" : ""}`}>{form.preview ? <img className="kvc-preview" src={form.preview} alt="확인서 머리 부분 원본" /> : form.hasImg ? <OrigImg year={year} formId={form.id} head alt="확인서 머리 부분 원본" /> : null}

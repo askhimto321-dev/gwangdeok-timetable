@@ -269,7 +269,7 @@ export function struckRow(g, w, xs, y0, y1) {
 
 // 참여자 명단 표 칸 너비 비율(순서·학년·반·번호·성명·인정시간 ×2)
 const COL_TEMPLATE = [93, 98, 97, 96, 165, 110, 95, 94, 95, 94, 174, 110];
-function pickColumns(xs) {
+function pickColumns(xs, { templateOnly = false } = {}) {
   if (xs.length < 13) return null;
   const total = COL_TEMPLATE.reduce((a, b) => a + b, 0);
   const cum = [0]; COL_TEMPLATE.forEach(v => cum.push(cum[cum.length - 1] + v / total));
@@ -281,7 +281,7 @@ function pickColumns(xs) {
     for (let k = 0; k <= 12; k++) { const want = xs[i] + span * cum[k]; let near = xs[0]; xs.forEach(x => { if (Math.abs(x - want) < Math.abs(near - want)) near = x; }); const d = Math.abs(near - want); err += d; worst = Math.max(worst, d); picked.push(near); }
     if (worst < span * 0.02 && err < bestErr && new Set(picked).size === 13) { bestErr = err; best = picked; }
   }
-  if (best) return best;
+  if (best || templateOnly) return best;
   // 틀과 칸 너비가 다른 양식(예: 학년·번호 칸이 좁고 인정시간 칸이 넓음): 이어진 세로선 13개로 12칸, 칸마다 너무 좁거나 넓지 않고,
   // 양쪽 '성명' 칸(5·11번째)이 그 쪽 번호 칸들보다 넓을 때만. 가장 넓은 묶음으로
   for (let i = 0; i + 12 < xs.length; i++) {
@@ -315,7 +315,7 @@ export function locateForm(g, w, h, opts = {}) {
   if (H.length < 11) return null;
   const bottom = H[H.length - 2];
   // 칸선은 표 아래쪽(늘 명단 줄)에서 찾고, 아래에서 위로 칸선이 지나가는 줄을 따라 올라가 명단 머리줄을 찾아요
-  const colsIn = (y0, y1, minFrac) => pickColumns(findV(g, w, h, { y0, y1, minFrac, dark }).filter(x => x > edge && x < w - edge));
+  const colsIn = (y0, y1, minFrac, opts) => pickColumns(findV(g, w, h, { y0, y1, minFrac, dark }).filter(x => x > edge && x < w - edge), opts);
   // 표가 쪽 끝까지 이어지면 마지막 선이 표 아랫선이에요. 칸선이 군데군데 흐리면 기준을 낮춰 다시
   const V = colsIn(H[H.length - 5], bottom, 0.8) || colsIn(H[H.length - 4], H[H.length - 1], 0.8) || colsIn(H[H.length - 5], bottom, 0.55) || colsIn(H[H.length - 4], H[H.length - 1], 0.55);
   if (!V) return null;
@@ -324,7 +324,9 @@ export function locateForm(g, w, h, opts = {}) {
   // head: 칸선이 있는 첫 줄(머리줄)의 윗선. 그 위 한 줄은 '참여자 명단' 제목, 그 위 7줄이 머리칸
   if (head < 8) return null;
   // 스캔이 살짝 휘면 위아래 칸선 위치가 몇 px 달라요: 명단 전체로 칸선을 다시 잡아요
-  const V2 = pickColumns(findV(g, w, h, { y0: H[head], y1: bottom, minFrac: 0.7, dark }).filter(x => x > edge && x < w - edge));
+  // 가운데 선이 흐리면 아래쪽 이름의 획이 칸선으로 잡혀 오른쪽 명단이 한 칸씩 밀릴 수 있어요.
+  // 약한 선을 다시 찾을 때는 양식에 맞는 13개 선을 모두 확인한 경우만 채택해요.
+  const V2 = colsIn(H[head], bottom, 0.7) || colsIn(H[head], bottom, 0.55, { templateOnly: true });
   if (V2) { V.splice(0, 13, ...V2); head = H.length - 2; while (head > 0 && rowHasColumns(g, w, V, H[head - 1], H[head], dark)) head--; if (head < 8) return null; }
   const rows = []; for (let r = head + 1; r < H.length - 1; r++) { if (!rowHasColumns(g, w, V, H[r], H[r + 1], dark)) break; rows.push([H[r], H[r + 1]]); }
   // '참여자 명단' 제목 줄은 음영 경계로 선이 하나 더 잡힐 때가 있어요: 제목 높이(약 60px)가 찰 때까지 위로
@@ -382,17 +384,50 @@ const FIELD_ROWS = ["kind", "who", "period", "org", "area", "place", "content"];
 
 const num = text => { const m = String(text || "").replace(/[Oo]/g, "0").replace(/[lI|]/g, "1").match(/\d+/); return m ? Number(m[0]) : null; };
 
-// 2026년 4월 1일 ~ 2026년 7월 21일 → { start: "2026-04-01", end: "2026-07-21" }
+export function validDay(value) {
+  if (typeof value !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+const periodDivider = /[~∼～〜]|부터/;
+
+// 기간 표시 앞에서 날짜를 못 읽어도 뒤의 종료일을 시작일로 옮기지 않는다.
 export function parsePeriod(text) {
-  const t = String(text || "").replace(/\s+/g, " ");
-  const found = []; let year = (t.match(/20\d\d/) || [])[0] || "";
-  // "2026년 4월 1일", "11월 30일"(앞 연도 이어 쓰기), "2026.4.1" 모두
-  for (const m of t.matchAll(/(?:(20\d\d)\s*[년.\-/]\s*)?(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/g)) {
-    if (m[1]) year = m[1]; if (!year) continue;
-    const mo = Number(m[2]), d = Number(m[3]); if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
-    found.push(`${year}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+  const t = cleanText(text).replace(/(\d)\s*윌(?=\s*\d)/g, "$1월");
+  const parts = t.split(periodDivider);
+  const found = [];
+  let year = (parts[0].match(/20\d\d/) || [])[0] || "";
+  for (const part of parts.slice(0, 2)) {
+    const before = found.length;
+    for (const m of part.matchAll(/(?<!\d)(?:(20\d\d)\s*[년.\-/]\s*)?(\d{1,2})\s*[월.\-/]\s*(\d{1,2})(?!\d)\s*일?/g)) {
+      if (m[1]) year = m[1];
+      const date = year + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+      found.push(validDay(date) ? date : "");
+      if (parts.length > 1) break;
+    }
+    if (found.length === before) found.push("");
   }
   return { start: found[0] || "", end: found[1] && found[1] !== found[0] ? found[1] : "" };
+}
+
+// 같은 칸의 다른 해상도에서 기간을 온전히 읽었고, 이미 읽은 날짜와 모순되지 않을 때만 보완한다.
+export function periodText(primary, alternate) {
+  const first = cleanText(primary);
+  const second = cleanText(alternate);
+  if (!second) return first;
+  const a = parsePeriod(first), b = parsePeriod(second);
+  if (a.start && a.end || !b.start || !b.end || b.end < b.start) return first;
+  if (!periodDivider.test(first) && (first.match(/20\d\d/g) || []).length < 2) return first;
+  if (a.start && a.start !== b.start || a.end && a.end !== b.end) return first;
+  return second;
+}
+
+export function periodWarning({ start, end }) {
+  if (!validDay(start)) return "시작일을 원본과 대조해 주세요.";
+  if (end && !validDay(end)) return "종료일을 원본과 대조해 주세요.";
+  if (end && end < start) return "종료일이 시작일보다 빠릅니다. 원본의 연도를 확인해 주세요.";
+  return "";
 }
 
 // 인적사항 "광덕고등학교 1학년 1반 ..." → 학년
@@ -418,6 +453,11 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
     const box = { g, w, x0: left + 8, y0: top + 6, x1: V[12] - 6, y1: bottom - 6 };
     // 글이 길어 칸 안에 두 줄로 적힌 경우: 한 줄씩 읽어 이어 붙여요(한 줄 읽기로 두 줄을 읽으면 글자가 깨져요)
     const bands = textBands(g, w, box.x0, box.y0, box.x1, box.y1);
+    if (key === "period") {
+      const lines = bands.length >= 2 ? bands.map(([y0, y1]) => ({...box, y0, y1})) : [box];
+      return Promise.all(lines.map(line => ocr(line, "period"))).then(list => [key,
+        periodText(list.map(r => r.text).join(" "), list.map(r => r.alts?.[0] || r.text).join(" "))]);
+    }
     if (bands.length >= 2) return Promise.all(bands.map(([a, b]) => ocr({ ...box, y0: a, y1: b }, "text"))).then(list => [key, cleanText(list.map(r => cleanText(r.text)).join(" "))]);
     return ocr(box, "text").then(res => [key, cleanText(res.text)]);
   });
@@ -459,7 +499,7 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
       }
       if (has[3]) {
         const { x0, x1 } = cell(4);
-        nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "name").then(res => {
+        nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "name").then(async res => {
           const first = cleanName(res.text);
           const names = [...new Set([first, ...(res.alts || []).map(cleanName)].filter(Boolean))];
           // 두 번 읽은 이름이 맨 앞 글자만 차이 나면 긴 쪽을 우선하되 짧은 이름도 남겨요.
@@ -467,6 +507,18 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
           out.conf.name = out.name === first && first ? Math.round(res.conf || 0) : 40;
           const alts = names.filter(a => a !== out.name);
           if (alts.length) out.nameAlts = alts;
+          // '이 하 여 백'이 네 칸에 나뉘면 숫자 판독이 가짜 학번·시간을 만들 수 있다.
+          // 네 글자를 각각 확인한다. 재인식 때 이전 줄과 대조할 수 있게 원본 위치를 남긴다.
+          const from = !has[0] && has.slice(1).every(Boolean) ? 2
+            : !has[4] && has.slice(0, 4).every(Boolean) ? 1 : 0;
+          if (from && out.name.length <= 1 && !isFillerName(out.name)) {
+            const letters = await Promise.all([..."이하여백"].map(async (letter, i) => {
+              if (from + i === 4) return names.includes(letter);
+              const r = await ocr({ g, w, ...cell(from + i), y0: ya, y1: yb }, "name");
+              return [r.text, ...(r.alts || [])].some(t => cleanName(t) === letter);
+            }));
+            if (letters.every(Boolean)) { out.struck = true; out.autoStruck = "여백"; }
+          }
         }));
       } else { out.name = ""; out.conf.name = 0; }
       rows.push(out);
@@ -483,11 +535,13 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
 
 // 학년은 확인서에 한 학년만 있을 때가 많아요: 비거나 이상한 칸을 다수값으로 메우고 표시
 export function tidyRows(rows, formGrade) {
-  const gradeVotes = {}; rows.forEach(r => { if (r.grade >= 1 && r.grade <= 3) gradeVotes[r.grade] = (gradeVotes[r.grade] || 0) + 1; });
+  const students = rows.filter(r => r.autoStruck !== "여백");
+  const gradeVotes = {}; students.forEach(r => { if (r.grade >= 1 && r.grade <= 3) gradeVotes[r.grade] = (gradeVotes[r.grade] || 0) + 1; });
   const topGrade = Number(Object.entries(gradeVotes).sort((a, b) => b[1] - a[1])[0]?.[0]) || formGrade || null;
-  const hourVotes = {}; rows.forEach(r => { if (r.hours > 0 && r.hours <= 80) hourVotes[r.hours] = (hourVotes[r.hours] || 0) + 1; });
+  const hourVotes = {}; students.forEach(r => { if (r.hours > 0 && r.hours <= 80) hourVotes[r.hours] = (hourVotes[r.hours] || 0) + 1; });
   const topHours = Number(Object.entries(hourVotes).sort((a, b) => b[1] - a[1])[0]?.[0]) || null;
   return rows.map(r => {
+    if (r.autoStruck === "여백") return { grade:null, cls:null, no:null, name:"", hours:0, struck:true, autoStruck:"여백", warn:[], box:r.box };
     const warn = [];
     let grade = r.grade;
     if (!(grade >= 1 && grade <= 3)) { grade = topGrade; warn.push("grade"); }
@@ -744,6 +798,8 @@ export function matchPerson(row, people) {
   if (at && (row.nameAlts || []).includes(at.name)) return { status: "ok", person: at };
   // 읽은 반의 명단을 모르면(그 반 명단·나이스 엑셀 없음) 다른 반 학생으로 옮기지 않아요(같은 이름·비슷한 이름의 다른 학생일 수 있어요)
   if (!inGrade.some(p => Number(p.cls) === Number(row.cls))) return { status: "unknown", person: null };
+  // 일부 학생만 있는 명렬에서는 원래 학번의 부재가 오인식의 근거가 될 수 없다.
+  if (!at && Number(row.no) > 0) return { status: "unknown", person: null };
   const uniq = list => { const m = new Map(); list.forEach(p => m.set(`${p.cls}-${p.no}`, p)); return [...m.values()]; };
   const exact = uniq(inGrade.filter(p => p.name === row.name));
   if (longer.length) {
@@ -755,20 +811,32 @@ export function matchPerson(row, people) {
   if (at && nameDiff(at.name, row.name) <= 1) return { status: "renamed", person: at };
   const near = uniq(inGrade.filter(p => nameDiff(p.name, row.name) <= 1));
   const sameClass = near.filter(p => Number(p.cls) === Number(row.cls));
-  if (sameClass.length === 1) return { status: "fuzzy", person: sameClass[0] };
-  if (near.length === 1) return { status: "fuzzy", person: near[0] };
+  // 비슷한 이름만으로 다른 학생에게 시간을 옮기지 않는다. 같은 반에서 두 자리 번호를
+  // 한 자리로 읽었거나 숫자 판독의 다른 후보가 일치하는 경우에만 보정한다.
+  if (at && sameClass.length === 1) {
+    const p = sameClass[0];
+    if ((+row.no > 0 && +row.no < 10 && +p.no > 9 && +p.no % 10 === +row.no) ||
+        row.noAlts?.some(n => +n === +p.no)) return { status: "fuzzy", person: p };
+  }
   return { status: "unknown", person: at || null };
 }
 
 // 명단(학교 명단 + 나이스 엑셀 이름)으로 반·번호·이름 바로잡기(예: 11번을 1번으로, 이름 한 글자를 잘못 읽음).
 // 반·번호를 옮긴 줄은 moved에 확인서에서 읽은 자리를 남겨 '학번 다름'으로 보여 줘요
 export function fixByRoster(forms, people) {
+  // 같은 활동을 이미 가진 자리에 다시 옮기면 누가기록 중복 제거로 다른 학생의 줄이 사라진다.
+  const activitySeat = (f, r) => JSON.stringify([norm(f.content), f.start, f.end || "", studentKey(r.grade, r.cls, r.no)]);
+  const occupied = new Set();
+  for (const form of forms || []) for (const r of form.rows || []) {
+    if (!r.struck && r.no && !isFillerName(r.name)) occupied.add(activitySeat(form, r));
+  }
   return (forms || []).map(form => ({ ...form, rows: (form.rows || []).map(row => {
     // 직접 수정·확인한 값과 다시 읽어 대조 중인 후보는 원장을 만들 때 다시 바꾸지 않아요.
     if (row.struck || row.checked || row.edited || row.recheck || row.inferred || row.suggestions || row.rosterPending || !row.name || !row.grade) return row;
     const { status, person } = matchPerson(row, people);
     if (status === "ok") { const fixed = person.name !== row.name ? { ...row, name: person.name } : row; return fixed.warn?.length ? { ...fixed, warn: fixed.warn.filter(k => !["name", "cls", "no", "grade"].includes(k)) } : fixed; } // 명단과 꼭 맞으면 학번·이름 확인 표시는 필요 없어요
     if (!person || status === "unknown") return row;
+    if ((status === "moved" || status === "fuzzy") && occupied.has(activitySeat(form, person))) return row;
     const out = { ...row, name: person.name };
     if (person.name !== row.name) out.readName = row.name;
     if (Number(person.cls) !== Number(row.cls) || Number(person.no) !== Number(row.no)) { out.cls = Number(person.cls); out.no = Number(person.no); out.moved = `${row.cls}반 ${row.no}번`; }
@@ -837,7 +905,7 @@ export function storedScanRow({crop,box,conf,suggestions,...row}) {
 }
 
 // 다시 읽은 쪽을 저장된 확인서에 합치기: 선생님이 고치거나(edited) 확인한(checked) 줄은 그대로,
-// 나머지 줄과(확인서를 손대지 않았으면) 활동명·날짜·장소는 새로 읽은 값으로. 반환: { form, rowMap } (rowMap: 새 줄 번호 → 새로 읽은 줄 번호)
+// 나머지 줄과(확인서를 손대지 않았으면) 활동명·장소는 새로 읽은 값으로. 반환: { form, rowMap } (새 줄 번호 → 판독 줄 번호)
 export function mergeReread(saved, rec) {
   const key = r => `${r.grade}-${r.cls}-${r.no}`;
   const keep = (saved.rows || []).filter(r => r.checked || r.edited);
@@ -849,7 +917,9 @@ export function mergeReread(saved, rec) {
     rowMap[rows.length - 1] = ni;
   });
   keep.forEach((r, i) => { if (!used.has(i)) rows.push(r); });
-  const head = saved.edited ? {} : { content: rec.content || saved.content, start: rec.start || saved.start, end: rec.end ?? saved.end, place: rec.place || saved.place };
+  // 빈 종료일 보완은 재인식 비교에서 직접 선택한다. 자동 병합은 기존 기간을 지킨다.
+  const head = saved.edited ? {} : { content: rec.content || saved.content,
+    ...(!saved.start && !saved.end && !rec.end && rec.start ? { start: rec.start } : {}), place: rec.place || saved.place };
   return { form: { ...saved, ...head, rows, rereadAt: Date.now() }, rowMap };
 }
 
