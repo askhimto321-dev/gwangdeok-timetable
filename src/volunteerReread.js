@@ -5,7 +5,7 @@ const address = r => r.grade && r.cls && r.no ? studentKey(+r.grade,+r.cls,+r.no
 const sameStudent = (a,b) => !!address(a) && address(a)===address(b) && !!a.name && a.name===b.name;
 const sameValues = (a,b) => ["grade","cls","no","hours"].every(k => String(a[k]??"")===String(b[k]??"")) &&
   a.name===b.name && !!a.struck===!!b.struck && (a.autoStruck||"")===(b.autoStruck||"");
-const samePage = (a,b) => a.page===b.page && (a.pdfKey && b.pdfKey ? a.pdfKey===b.pdfKey : a.file && a.file===b.file);
+const samePage = (a,b) => Number(a.page)>0 && Number(a.page)===Number(b.page) && (a.pdfKey && b.pdfKey ? a.pdfKey===b.pdfKey : a.file && a.file===b.file);
 
 // 원본 키·쪽을 먼저 대조한다. 비슷한 활동이 여러 개라면 임의로 첫 번째 장을 고르지 않는다.
 export function findSavedForm(forms, rec, stored=false, sourceName="") {
@@ -17,7 +17,7 @@ export function findSavedForm(forms, rec, stored=false, sourceName="") {
     if (f.pdfKey && f.pdfKey===rec.pdfKey) return false;
     if (!mine.size || (f.start||"")!==(rec.start||"") || similar(f.content,rec.content)<0.8) return false;
     // 같은 이름으로 다시 스캔한 PDF도 날짜·활동과 같은 위치의 학생 이름이 맞아야 비교를 제안한다.
-    if (sourceName && f.file===sourceName && f.page===rec.page && rec.start && rec.content &&
+    if (sourceName && f.file===sourceName && Number(f.page)===Number(rec.page) && rec.start && rec.content &&
         f.rows.length===rec.rows.length && rec.rows.every((r,i)=>{
           const old=f.rows[i];
           if (sameStudent(old,r)) return true;
@@ -63,7 +63,10 @@ export function planReread(matches) {
         initial:changed && !manual && sameSource && !!address(next) && !!next.name && next.hours>0 && !next.suggestions?.length };
     });
     entries.push(...items);
-    forms.push({ saved,rec,items });
+    const refreshable=!!rec.pdfKey && (sameSource ||
+      (saved.start && saved.start===rec.start && similar(saved.content,rec.content)>=0.8 &&
+       items.every(({old,next})=>sameStudent(old,next))));
+    forms.push({saved,rec,items,refreshable});
   }
   return { forms, blocked, entries:entries.filter(e=>e.canSelect) };
 }
@@ -74,7 +77,10 @@ function reopen(next, old) {
   return { ...values, ...(old.edited && sameValues(old,next) ? {edited:true} : {}), recheck:true, checked:false };
 }
 
-export function applyRereadPlan(current, plan, selected, now) {
+export function applyRereadPlan(current, plan, selected, now, sourceOnly=false) {
+  if (sourceOnly && (selected.size || !plan.forms.length || plan.forms.some(f=>!f.refreshable))) {
+    throw new VolunteerConflict("원본과 명단을 확인한 후 다시 연결하세요.");
+  }
   const byId=new Map(current.forms.map(f=>[f.id,f]));
   const changes=new Map(), images=[];
   let reopened=0;
@@ -83,8 +89,14 @@ export function applyRereadPlan(current, plan, selected, now) {
     if (!sameVolunteerData(saved,old)) throw new VolunteerConflict("재인식 중 확인서가 수정 또는 삭제됐습니다. 최신 원본으로 다시 읽어 주세요.");
     if (rec.pdfKey && !(current.pdfs||[]).some(p=>p.key===rec.pdfKey)) throw new VolunteerConflict("원본 PDF가 변경됐습니다. 파일 목록을 확인하세요.");
     const chosen=items.filter(item=>item.canSelect && selected.has(item.id));
-    if (!chosen.length && (plan.entries.length || !samePage(saved,rec))) continue;
-    const rows=old.rows.slice();
+    if (!sourceOnly && !chosen.length && (plan.entries.length || !samePage(saved,rec))) continue;
+    // 행을 다시 확인하지 않더라도 원본 쪽 위치는 새로 생성하는 행 사진과 항상 일치해야 한다.
+    const rows=old.rows.map((row,i)=>{
+      const offset=rec.rows[i].pageOffset || 0;
+      if ((row.pageOffset || 0)===offset) return row;
+      const {pageOffset,...rest}=row;
+      return offset ? {...rest,pageOffset:offset} : rest;
+    });
     for (const item of chosen) {
       rows[item.i]=reopen(item.next,item.old);
       reopened++;
@@ -97,7 +109,7 @@ export function applyRereadPlan(current, plan, selected, now) {
     const hasImg=!!rec.preview || !!Object.keys(crops).length;
     if (hasImg) images.push([old.id,{preview:rec.preview||"",rows:crops}]);
     const next={...old,rows,hasImg:hasImg||!!old.hasImg,rereadAt:now};
-    if (rec.pdfKey || !old.pdfKey) Object.assign(next,{file:rec.file || old.file, page:rec.page || old.page || 1, pdfKey:rec.pdfKey || ""});
+    if (rec.pdfKey || !old.pdfKey) Object.assign(next,{file:rec.file || old.file, page:Number(rec.page || old.page || 1), pdfKey:rec.pdfKey || ""});
     if (chosen.length) delete next.reviewed;
     changes.set(old.id,next);
   }

@@ -128,14 +128,23 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
     const rec = formRecord(held.read, { file: held.file, page: held.page });
     rec.preview = held.preview;
     rec.pdfKey = held.pdfKey || "";
-    rec.rows = rec.rows.map((row, k) => ({ ...row, crop: rows[k]?.crop || "" }));
+    rec.rows = rec.rows.map((row, k) => ({
+      ...row, crop: rows[k]?.crop || "",
+      ...(rows[k]?.pageOffset ? { pageOffset: rows[k].pageOffset } : {}),
+    }));
     if (held.lastPage > held.page) rec.pages = held.lastPage - held.page + 1;
     held = null; onForm?.(rec);
   };
   const take = res => {
     if (res.fail) { flush(); failed.push(res.fail); return; }
     if (res.cont) {
-      if (held && held.file === res.file && held.lastPage === res.page - 1 && res.read.rows.length) { held.read.rows.push(...res.read.rows); held.lastPage = res.page; return; }
+      if (held && held.file === res.file && held.lastPage === res.page - 1 && res.read.rows.length) {
+        // 명단이 이어진 쪽의 학생은 시작 쪽이 아닌 실제 원본 쪽을 열 수 있게 해요.
+        const pageOffset = res.page - held.page;
+        for (const row of res.read.rows) held.read.rows.push({ ...row, pageOffset });
+        held.lastPage = res.page;
+        return;
+      }
       flush(); failed.push({ file: res.file, page: res.page, thumb: res.thumb, error: "앞 쪽 확인서에 이어지는 명단으로 보이지만 앞 쪽을 읽지 못했어요" }); return;
     }
     flush(); held = { ...res, lastPage: res.page };
@@ -158,23 +167,42 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
   return { failed };
 }
 
-// 저장된 확인서 PDF에서 몇 쪽만 그림으로(수정사항 인쇄용). pages: 1부터 세는 쪽 번호 → { 쪽: dataURL }
+// 저장된 확인서 PDF에서 몇 쪽만 그림으로(미리보기·인쇄 공용). 반환: { 1부터 세는 쪽 번호: dataURL }
 export async function renderPdfPages(blob, pages, width = 1100) {
+  // 저장본의 문자열 쪽 번호도 pdf.js에는 정수로 건네고, 잘못된 번호나 중복은 건너뛰어요.
+  const numbers = new Set();
+  for (const value of pages ?? []) {
+    const n = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : value;
+    if (Number.isSafeInteger(n) && n >= 1) numbers.add(n);
+  }
+  if (!numbers.size) return {};
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const workerUrl = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+  const task = pdfjs.getDocument({ data: await blob.arrayBuffer() });
   const out = {};
   try {
-    for (const n of [...new Set(pages)]) {
-      if (!(n >= 1 && n <= doc.numPages)) continue;
-      const page = await doc.getPage(n); const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: width / base.width });
-      const canvas = document.createElement("canvas"); canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
-      const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport }).promise; page.cleanup();
-      out[n] = canvas.toDataURL("image/jpeg", 0.8);
+    const doc = await task.promise;
+    for (const n of numbers) {
+      if (n > doc.numPages) continue;
+      const page = await doc.getPage(n);
+      const canvas = document.createElement("canvas");
+      try {
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: width / base.width });
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        const url = canvas.toDataURL("image/jpeg", 0.8);
+        if (url !== "data:,") out[n] = url;
+      } finally {
+        canvas.width = canvas.height = 0;
+        page.cleanup();
+      }
     }
-  } finally { doc.destroy(); }
+  } finally { await task.destroy(); }
   return out;
 }

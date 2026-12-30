@@ -527,7 +527,9 @@ export function formRecord(read, { file = "", page = 0 } = {}) {
 export const isFillerName = name => { const v = String(name || "").replace(/[\s\-·.]/g, ""); return !!v && /^[이하여백빈칸벽빽맥]+$/.test(v) && /[백칸벽빽맥]/.test(v); };
 
 // 학생 키: 학년-반-번호
-export const studentKey = (grade, cls, no) => `${grade}-${cls}-${no}`;
+// 예전 확인서에 저장된 04반·03번과 엑셀의 4반·3번을 같은 학번으로 대조한다.
+const seatPart = n => typeof n==="string" && /^\d+$/.test(n.trim()) ? Number(n) : n;
+export const studentKey = (grade, cls, no) => `${seatPart(grade)}-${seatPart(cls)}-${seatPart(no)}`;
 
 // 확인서들 → 학생별 누가기록(나이스 화면 순서)
 // 영역구분: 반 전체가 받는 교육(봉사활동 사전교육·소양교육 등)만 '자율·자치활동', 나머지는 해당없음(빈칸).
@@ -553,7 +555,7 @@ export function buildLedger(forms, { classSize } = {}) {
   (forms || []).forEach(form => { const area = areaFor(form, classSize); (form.rows || []).forEach((row, rowIndex) => {
     if (row.struck || !row.grade || !row.cls || !row.no || isFillerName(row.name)) return;
     const key = studentKey(row.grade, row.cls, row.no);
-    if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
+    if (!map.has(key)) map.set(key, { key, grade: seatPart(row.grade), cls: seatPart(row.cls), no: seatPart(row.no), names: {}, items: [] });
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
     const flags = row.checked ? [] : [...new Set([...(row.warn || []).filter(k => k !== "seq"), ...(row.moved || row.movedFrom ? ["id"] : []), ...(row.readName ? ["name"] : []), ...(row.recheck ? ["recheck"] : [])])];
@@ -654,14 +656,14 @@ export function similar(a, b) {
 
 // 확인서(기준) ↔ 나이스 대조: 학생마다 줄별로 다른 점을 모두 모아요
 // issues: start(시작일) end(종료일) area(영역) content(활동명) hours(시간) name(이름) id(학번) missing(나이스에 없음) extra(확인서 없음)
-export const ISSUE_LABEL = { start: "시작일 불일치", end: "종료일 불일치", area: "영역 불일치", content: "활동명 불일치", hours: "시간 불일치", name: "이름 불일치", id: "학번 불일치", missing: "나이스에 없음", extra: "확인서 없음" };
+export const ISSUE_LABEL = { start: "시작일 불일치", end: "종료일 불일치", area: "영역 불일치", content: "활동명 불일치", hours: "시간 불일치", name: "이름 불일치", id: "학번 불일치", missing: "나이스에 없음", extra: "확인서 미연결" };
 export const ISSUE_ORDER = ["missing", "extra", "id", "name", "start", "end", "area", "content", "hours"];
 const sameText = (a, b) => norm(a) === norm(b);
 const sameArea = (a, b) => norm(a).replace(/활동$/, "") === norm(b).replace(/활동$/, "");
 export function compareWithNeis(ledger, neisRows) {
   const byStudent = new Map();
   (neisRows || []).forEach(r => { const k = studentKey(r.grade, r.cls, r.no); if (!byStudent.has(k)) byStudent.set(k, []); byStudent.get(k).push(r); });
-  const neisClasses = new Set((neisRows || []).map(r => `${r.grade}-${r.cls}`));
+  const neisClasses = new Set((neisRows || []).map(r => `${seatPart(r.grade)}-${seatPart(r.cls)}`));
   const keys = new Set([...ledger.map(s => s.key), ...byStudent.keys()]);
   const result = [];
   keys.forEach(key => {
@@ -672,7 +674,7 @@ export function compareWithNeis(ledger, neisRows) {
     const lines = [];
     const first0 = s || neisList[0];
     // 나이스 엑셀을 올리지 않은 반은 대조하지 않아요
-    if (!neisClasses.has(`${first0.grade}-${first0.cls}`)) {
+    if (!neisClasses.has(`${seatPart(first0.grade)}-${seatPart(first0.cls)}`)) {
       result.push({ key, grade: first0.grade, cls: first0.cls, no: first0.no, name: s?.name || "", formName: s?.name || "", formNames: [], neisName: "", noNeis: true, notInNeis: false, studentIssues: [], counts: {}, lines: (s?.items || []).map(item => ({ status: "", issues: [], form: item, neis: null })), formTotal: s?.total || 0, neisTotal: 0, problems: 0 });
       return;
     }

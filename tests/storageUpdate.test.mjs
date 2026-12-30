@@ -49,7 +49,7 @@ const out = await build({ entryPoints: ["src/storage.js"], bundle: true, write: 
   b.onLoad({ filter: /.*/, namespace: "fake" }, a => ({ contents: FAKE[a.path] }));
 } }] });
 const storageBundle = `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`;
-const { readStorage, updateStorage, updateStorageGroup, writeStorage, listBackups, listBackupKeys, listSnapshots, readBackup, restoreBackup, restoreSnapshotKey, saveVolunteerPdf, readVolunteerPdf } = await import(storageBundle);
+const { readStorage, updateStorage, updateStorageGroup, writeStorage, listBackups, listBackupKeys, listSnapshots, readBackup, restoreBackup, restoreSnapshotKey, saveVolunteerPdf, readVolunteerPdf, verifyVolunteerPdfCopy } = await import(storageBundle);
 
 const big = (tag, kb) => tag + "가".repeat(Math.round(kb * 1024 / 3));
 const chunksOf = key => [...docs.keys()].filter(id => id.startsWith(`${key}__chunk__`));
@@ -997,4 +997,19 @@ test("이름 표시 전용으로 재조회해도 처음 명단을 못 읽은 화
   const result = await updateStorage(key, {}, () => ({}), { requireLoaded:true });
   assert.equal(result.ok, false);
   assert.match(result.error, /불러오지 못한/);
+});
+
+test("봉사 PDF를 다시 올릴 때 저장된 전체 파일과 동일한 복구본만 인정한다",async()=>{
+  const file=new File(["example-1"],"sample.pdf",{type:"application/pdf"});
+  const other=new File(["example-2"],"sample.pdf",{type:"application/pdf"});
+  const key=await saveVolunteerPdf(file);
+  docs.delete(chunksOf(key)[0]);
+  await assert.rejects(()=>readVolunteerPdf(key),/누락/);
+  assert.equal(await verifyVolunteerPdfCopy(key,file),true);
+  assert.equal(await verifyVolunteerPdfCopy(key,other),false);
+  assert.equal(await verifyVolunteerPdfCopy("other_key",file),false);
+  delete docs.get(key).data.sha256;
+  assert.equal(await verifyVolunteerPdfCopy(key,file),false);
+  docs.delete(key);
+  assert.equal(await verifyVolunteerPdfCopy(key,file),false);
 });

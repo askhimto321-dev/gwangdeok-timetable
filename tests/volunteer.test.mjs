@@ -467,3 +467,12 @@ test("봉사 기간 표시에서 실제 기간과 연도가 바뀌는 활동은 
   assert.equal(shortPeriod("2026-08-13", "2026-12-31"), "8.13 ~ 12.31");
   assert.equal(shortPeriod("2026-12-28", "2027-01-05"), "26.12.28 ~ 27.1.5");
 });
+
+test("학번이 두 자리 문자로 저장된 확인서도 숫자형 나이스 학번과 한 번만 대조한다",()=>{
+  const ledger=buildLedger([{id:"one",content:"가상 봉사",start:"2026-03-01",rows:[{grade:"01",cls:"04",no:"03",name:"가상학생",hours:1}]}]);
+  const neis=[{grade:1,cls:4,no:3,name:"가상학생",start:"2026-03-01",content:"가상 봉사",hours:1}];
+  const result=compareWithNeis(ledger,neis);
+  assert.equal(result.length,1);
+  assert.equal(result[0].lines[0].status,"ok");
+  assert.equal(result[0].formTotal,1);
+});

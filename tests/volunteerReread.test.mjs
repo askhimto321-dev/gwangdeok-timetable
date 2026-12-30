@@ -159,3 +159,22 @@ test("다시 스캔해 원본 키가 바뀐 동명 파일은 같은 날짜·활�
   assert.equal(findSavedForm([saved],{...rec,start:"2026-01-02"},false,source.file),null);
   assert.equal(findSavedForm([saved],{...rec,rows:[...rec.rows].reverse()},false,source.file),null);
 });
+
+test("원본만 갱신하면 확인·메모·수기 시간을 유지하고 이어지는 명단의 원본 쪽과 사진을 갱신한다",()=>{
+  const saved=form([row(1,checked),row(2,{...checked,hours:7,edited:true})],
+    {pages:2,page:"01",reviewed:{at:2},issue:{text:"기존 메모"}});
+  const rec=scan([row(1,{crop:"first"}),row(2,{pageOffset:1,crop:"second"})],{pages:2});
+  assert.equal(findSavedForm([saved],rec,true),saved);
+  const plan=planReread([{saved,rec}]);
+  const result=applyRereadPlan(doc(saved),plan,new Set(),31,true);
+  const next=result.doc.forms[0];
+  assert.equal(result.reopened,0);
+  assert.equal(next.page,1);
+  assert.equal(next.rows[0],saved.rows[0]);
+  assert.deepEqual(next.rows[1],{...saved.rows[1],pageOffset:1});
+  assert.deepEqual(next.reviewed,saved.reviewed);
+  assert.deepEqual(next.issue,saved.issue);
+  assert.equal(result.images[0][1].rows[1],"second");
+  const foreign=planReread([{saved,rec:{...rec,pdfKey:"other",rows:[row(3),row(2)]}}]);
+  assert.throws(()=>applyRereadPlan(doc(saved),foreign,new Set(),32,true),VolunteerConflict);
+});
