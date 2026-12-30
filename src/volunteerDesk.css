@@ -1,0 +1,194 @@
+/* 봉사활동의 업무 전환은 한 줄에, 조회 조건과 내보내기는 아래 도구 모음에 둔다. */
+@media print {
+  .vp-worknav, .vp-workspace .vph-extra, .vp-workspace .vd-expand {display:none!important}
+}
+@media screen {
+  html body #root .krw .vp-workspace {
+    --v-paper:var(--rw-panel,var(--kdn-surface));
+    --v-border:var(--rw-edge,var(--kdn-line));
+    --v-ink:var(--rw-ink,var(--kdn-ink));
+    --v-muted:var(--rw-muted,var(--kdn-ink-soft));
+    --v-active:var(--rw-accent,var(--kdn-accent-text));
+    --v-tint:color-mix(in srgb,var(--v-active) 10%,var(--v-paper));
+    --v-fill:var(--rw-bg,var(--kdn-surface-2));
+    --v-card:1px solid var(--v-border);
+    min-width:0;
+    & .vp-worknav {
+      display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+      margin:0 0 14px;color:var(--v-ink);min-width:0;align-items:stretch;
+      & strong {align-self:center;font-size:20px;line-height:1.3;letter-spacing:-.035em;padding-right:18px;margin-right:8px;border-right:var(--v-card)}
+      & .vp-checknav {display:contents}
+      & button {
+        cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+        white-space:nowrap;font:inherit;font-size:15px!important;font-weight:600!important;min-height:42px;
+        border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;
+        color:var(--v-muted)!important;background:transparent!important;padding:5px 11px 2px!important;
+        & em, & small {line-height:1.5;font-size:13px;font-weight:600;font-style:normal;padding:1px 6px;border-radius:5px;background:var(--v-paper);border:var(--v-card)}
+        & em.t-warn, & small {background:var(--rw-sand);color:var(--rw-amber)}
+        &:is([aria-selected=true],[aria-pressed=true]) {border-color:var(--v-active)!important;color:var(--v-active)!important;font-weight:720!important}
+        &:hover {background:var(--v-tint)!important;color:var(--v-active)!important}
+      }
+      @media (max-width:1100px){
+        & strong {display:none}
+        & button {font-size:14px!important;padding-inline:7px!important}
+      }
+      @media (max-width:760px) {
+        display:flex;flex-wrap:wrap;gap:4px;
+        & button {flex:1 1 22%;white-space:normal;word-break:keep-all;line-height:1.3;border:var(--v-card)!important;border-radius:7px!important;
+          padding:5px!important;font-size:14px!important;background:var(--v-paper)!important;flex-wrap:wrap;gap:2px 4px;
+          &:is([aria-selected=true],[aria-pressed=true]) {background:var(--v-tint)!important;border-color:var(--v-active)!important}
+          & em {font-size:12px;padding:1px 4px}
+        }
+      }
+    }
+    & .vph-extra:not(:empty) {margin-bottom:10px}
+    & .vph-who {
+      display:flex;gap:10px;align-items:center;color:var(--v-muted);
+      & .vp-practice {display:flex;align-items:center;gap:10px;padding:0;background:transparent!important}
+      & .vp-real, & .vp-practice b {padding:5px 10px;border-radius:7px}
+      & .vp-real {background:var(--rw-sand)!important;color:var(--rw-amber)!important;font-size:14px}
+      & .vp-practice b {color:var(--v-active)!important;background:var(--v-tint)!important}
+      & select {font:inherit;font-size:14px;padding:6px 9px;background:var(--v-paper);color:var(--v-ink);border:var(--v-card);border-radius:7px}
+    }
+    & .kvc {
+      gap:14px;
+      & .kvc-bar:not(:has(.vp-entry)) {
+        display:flex!important;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+        padding:10px 14px!important;gap:8px 12px;border:var(--v-card)!important;
+        border-radius:12px!important;background:var(--v-paper)!important;
+        & .vd-viewname {font-size:16px;font-weight:700;color:var(--v-ink)}
+        & .vd-scope {order:1;margin:0}
+        & .kvc-acts {order:2;margin-left:auto;width:auto}
+        & .sp {display:none}
+        & .vd-scope :is(button,select) {min-height:36px}
+      }
+      &[data-view=students] .vd-viewname {display:none}
+      &:not([data-desk]) .kvc-bar {
+        & .vd-scope {display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+        & .vd-scope :is(select,button) {font:inherit;display:flex;align-items:center;justify-content:center;min-width:32px;font-size:14px;border-radius:7px;background:var(--v-paper)!important;color:var(--v-ink)!important;border:var(--v-card)!important;padding-inline:5px}
+        & .vd-scope select[aria-label="봉사활동 반"] {max-width:38vw;flex:1}
+        & .vd-scope .vd-classes {gap:4px}
+        & .kvc-menu-body {min-width:min(226px,83vw);background:var(--v-paper)!important}
+        & .kvc-menu-body>span {font-weight:670;word-break:keep-all;overflow-wrap:anywhere;color:var(--v-muted)}
+        & .kvc-output {display:grid!important;gap:6px;width:100%!important}
+        & .kvc-output button {width:100%!important}
+        & .kvc-menu[data-output] .kvc-menu-body {right:0;left:auto}
+      }
+      & .kvc-main {
+        gap:16px;grid-template-columns:clamp(270px,22%,325px) minmax(0,1fr)!important;
+        & :is(.kvc-side,.kvc-sheet) {min-width:0;background:var(--v-paper)!important;border:var(--v-card)!important;border-radius:13px;padding:16px;gap:12px}
+        & .kvc-side {display:grid;align-content:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:12px}
+        & .kvc-roster-title {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+        & .kvc-roster-title strong {font-size:16px!important}
+        & .vd-expand {display:none}
+        & .vd-filters {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px;background:var(--v-fill)!important;padding:3px;border-radius:8px;border:var(--v-card)}
+        & .vd-filters button {
+          flex:auto;min-height:34px;white-space:nowrap;cursor:pointer;font:inherit;
+          font-weight:620;font-size:13px!important;padding:4px 3px!important;border:0!important;
+          border-radius:6px!important;color:var(--v-muted)!important;background:transparent!important;
+          &[aria-pressed=true] {background:var(--kdn-accent,#006956)!important;color:var(--kdn-accent-ink,white)!important}
+        }
+        & .kvc-side :is(.kvc-search,.kvc-only) {min-width:0;max-width:100%;grid-row:2;grid-column:auto;padding-inline:7px}
+        & .kvc-side :is(.kvc-search input,.kvc-only select) {min-width:0;font-size:14px!important}
+        & .kvl-box {grid-column:1/-1;border:0!important}
+        & .kvl {max-height:clamp(208px,calc(100dvh - 437px),720px)}
+        & :is(.kvl-h,.kvl button) {grid-template-columns:30px minmax(0,1fr) 53px repeat(2,37px)!important;border-color:var(--v-border)!important}
+        & .kvl-h>* {border:0!important;font-size:13px!important;min-height:32px;color:var(--v-muted)!important;background:var(--v-fill)!important;padding:0}
+        & .kvl button {min-height:42px;border:0!important;border-bottom:1px solid var(--v-border)!important;border-radius:0!important}
+        & .kvl button span {border:0!important;font-size:14px!important}
+        & .kvl button[aria-current=true] {background:var(--v-tint)!important;box-shadow:inset 3px 0 var(--v-active)!important}
+        & .kvl button .nm {font-weight:650!important;font-size:15px!important;text-align:left;word-break:normal;overflow-wrap:anywhere}
+        & .kvl button .sd i {font-size:12px!important;border-radius:5px;padding:3px 4px;background:var(--v-fill)!important}
+        & .kvc-sheet-h {flex-wrap:wrap}
+        & .kvc-match>header {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        & .kvc-match>header>select {flex:1 1 200px;max-width:100%;min-width:0}
+        & .kvc-match .kvt-d>.cmp {border:0!important;padding:0!important}
+        & .kvc-match .kvt-d>.cmp>header b {font-size:16px!important}
+        & .kvc-match .kvt-d .kvt-cmp :is(th,td) {height:41px;font-size:14px;line-height:1.45;border-color:var(--v-border)!important}
+        & .kvc-match .kvt-d .kvt-cmp th {color:var(--v-muted)!important;background:var(--v-fill)!important}
+        & .kvc-match .kvt-d .kvt-cmp tbody th {background:var(--v-paper)!important;color:var(--v-ink)!important}
+        & .kvc-match .kvt-d .ph {background:var(--v-fill)!important;border-color:var(--v-border)!important}
+        & .kvc-match .kvt-d .ph .kv-cert-title {padding:12px 12px 3px;color:var(--v-ink)!important}
+      }
+      & :is(.kvr,.kvf,.kvc-listbar) {background:var(--v-paper)!important;border:var(--v-card)!important;border-radius:12px;padding:16px;gap:12px;min-width:0}
+      & .kvc-fnav .kvc-fi.is-on {background:var(--v-tint)!important;box-shadow:inset 3px 0 var(--v-active)!important}
+      & .kvc-forms {grid-template-columns:minmax(0,1fr);gap:12px}
+      & .kvf {grid-template-columns:minmax(0,1fr)}
+      & .kvf .kvf-sum {min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin:0 0 12px;padding:0;color:var(--v-muted)}
+      & .kvf-sum b {color:var(--v-ink);font-weight:700}
+      & .vd-find {margin-left:auto;max-width:100%;min-width:0}
+      & .vd-mobile-grade {display:none}
+      & .kvn-t col.c-do {width:150px}
+      & .kvf .kvt :is(th,td) {height:44px;border-color:var(--v-border)!important}
+      & .kvf .kvt th {background:var(--v-fill)!important;color:var(--v-muted)!important}
+      & .kvf .kvt td.fn span {white-space:normal;overflow-wrap:anywhere}
+      & .kvf .kvf-acts {flex-wrap:wrap}
+      @container volunteer (max-width:960px) {
+        & .kvc-main {grid-template-columns:minmax(0,1fr)!important;gap:10px}
+        & .kvc-main .kvc-side {position:static}
+        & .kvc-main .kvc-side[data-open=false]>:not(.kvc-roster-title) {display:none!important}
+        & .kvc-main .kvc-side .vd-expand {display:inline-flex;align-items:center;gap:4px;margin-left:0!important}
+        & .kvc-main .kvl {max-height:200px}
+        & .kvc-main .kvc-side :is(.kvl-h,.kvl button) {grid-template-columns:34px minmax(0,1fr) 58px repeat(2,42px)!important}
+        & .kvc-table-wrap .kvc-rows, & .kvc-rows tbody {display:grid;grid-template-columns:minmax(0,1fr);min-width:0!important;gap:8px}
+        & .kvc-rows thead {display:none}
+        & .kvc-rows tbody tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;padding:8px;gap:6px;border-bottom:var(--v-card)}
+        & .kvc-rows tbody td {display:block;width:auto!important;padding:2px!important;border:0!important;min-width:0}
+        & .kvc-rows tbody td::before {display:block;font-size:13px;font-weight:600;color:var(--v-muted);padding-bottom:3px}
+        & .kvc-rows tbody td:nth-last-child(7)::before {content:"학년"}
+        & .kvc-rows tbody td:nth-last-child(6)::before {content:"반"}
+        & .kvc-rows tbody td:nth-last-child(5)::before {content:"번호"}
+        & .kvc-rows tbody td:nth-last-child(4)::before {content:"이름"}
+        & .kvc-rows tbody td:nth-last-child(3)::before {content:"시간"}
+        & .kvc-rows tbody td:nth-last-child(2)::before {content:"제외"}
+        & .kvc-rows tbody td:is(.img,:last-child) {grid-column:1/-1}
+        & .kvc-rows tbody td input:not([type=checkbox]) {max-width:100%;min-width:0;min-height:36px;border:var(--v-card);border-radius:6px}
+        & .kvf .kvt-wrap {min-width:0;max-width:100%;max-height:none;overflow:visible;border:0!important}
+        & .kvf :is(.kvt,.kvt tbody) {display:grid;gap:8px;min-width:0!important;grid-template-columns:minmax(0,1fr)}
+        & .kvf .kvt :is(thead,colgroup,th.g) {display:none!important}
+        & .kvf .kvt tr {display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px;border:var(--v-card);border-radius:10px}
+        & .kvf .kvt tr td {height:auto!important;min-height:0!important;display:block!important;position:static!important;width:auto!important;max-width:100%;padding:0!important;border:0!important;text-align:left!important;background:transparent!important}
+        & .kvf .kvt tr td.fn {flex-basis:100%;order:-1;font-weight:680}
+        & .kvf .kvt tr td.do {flex-basis:100%}
+        & .kvf .kvf-acts {justify-content:flex-start}
+        & .vd-mobile-grade {display:inline}
+      }
+      @container volunteer (max-width:680px) {
+        & :is(.kvr,.kvf,.kvc-listbar,.kvc-main .kvc-sheet,.kvc-main .kvc-side) {padding:10px}
+        & .kvc-bar:not(:has(.vp-entry)) {padding:8px!important}
+        & .kvc-bar .kvc-acts {width:100%;margin:0}
+        & .vd-viewname {display:none}
+        & .vd-find {flex:1 0 100%;margin:0}
+        & .kvc-main .kvc-match>header>select {flex-basis:100%}
+        & .kvc-main .kvc-match .kvt-d .kvt-cmp :is(th,td) {font-size:13px!important}
+      }
+    }
+    & dialog.vr-dialog[open] {
+      & .vr-head-status {width:13%}
+      & .vr-roster {display:inline-block;font-weight:650;font-size:13px;background:var(--v-tint);color:var(--v-active);padding:4px 7px;border-radius:6px}
+      & .vr-roster[data-check=true] {color:var(--rw-amber);background:var(--rw-sand)}
+      @media (max-width:760px) {
+        & td.vr-status {grid-column:1/-1}
+      }
+    }
+    @media (max-width:960px) {
+      & .vpd-scroll {overflow:visible;max-height:none!important}
+      & .vpd-scroll :is(table,tbody) {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0!important}
+      & .vpd-scroll thead {display:none}
+      & .vpd-scroll tr {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:14px;border:var(--v-card);border-radius:10px}
+      & .vpd-scroll tr td {width:auto!important;height:auto!important;min-width:0;padding:0!important;border:0!important;text-align:left!important;white-space:normal;overflow-wrap:anywhere}
+      & .vpd-scroll tr td:first-child {grid-area:1 / 2;text-align:right!important}
+      & .vpd-scroll tr td:nth-child(3)::before {content:"담당 · ";color:var(--v-muted)}
+      & .vpd[aria-label="내 프로젝트 목록"] td:nth-child(3)::before {content:"대표 · "}
+      & .vpd-scroll tr td:nth-child(4) {text-align:right!important}
+      & .vpd-scroll tr td:nth-child(5) {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+      & .vpd-scroll tr td:last-child {justify-self:end}
+      & .vpd-scroll .vp-index-open {width:auto!important}
+      & .vpd-scroll .vpd-name {white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto!important}
+    }
+    & .vpd-scroll table :is(th,td) {border-color:var(--v-border)!important}
+    & .vpd-scroll table th {background:var(--v-fill)!important;color:var(--v-muted)!important}
+    & .vpd-scroll .vpd-name {text-align:left!important;justify-content:flex-start;color:var(--v-ink)!important;font-weight:680!important}
+    & .vp-index-open {padding:6px 12px!important;min-height:36px;border-radius:8px!important;border:var(--v-card)!important;background:var(--v-paper)!important}
+  }
+}

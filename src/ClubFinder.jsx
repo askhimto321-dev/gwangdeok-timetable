@@ -4,11 +4,76 @@ import LoadState from "./LoadState.jsx";
 // 학교 전체가 같이 쓰는 자료라 저장소 한 곳(kd_club_v1:연도)에 두고, 저장은 updateStorage로 최신 값에 고쳐 넣어요.
 import { localYearKey } from "./schoolYear.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Download, FileSpreadsheet, LayoutGrid, Link2, Loader2, RefreshCw, Save, Search, Upload, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Download, FileSpreadsheet, Link2, Loader2, MapPin, RefreshCw, Save, Search, Upload, UserRound, Users, X, Table2, BookOpen, Music, FlaskConical, Landmark, Palette, Trophy, Leaf, Code2, Orbit } from "lucide-react";
 import { readStorage, updateStorage } from "./storage.js";
 import { parseClubStudents, parseClubList, clubTable, sheetCsvUrl, parseCsv } from "./clubFinder.js";
 
 import { emptyClub as EMPTY, loadClub, saveClub } from "./clubStorage.js";
+import "./clubFinder.css";
+
+function Campus(){
+ return <svg className="cf-campus" aria-hidden="true" viewBox="0 0 410 160" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+ <path d="M0 149Q60 66 135 95T270 86T410 56V160H0" fill="currentColor" opacity=".09" stroke="none"/>
+ <circle cx="344" cy="38" r="25" fill="#e8b84a" opacity=".34" stroke="none"/>
+ <path d="M86 48q7-14 15 0q7-14 15 0M112 29q5-9 10 0q5-9 10 0M245 34h40q-2-7-11-6q-8-17-19 0q-7-1-10 6Z"/>
+ <g fill="var(--cf-sky)"><path d="M72 160V79l128-22 153 24v79M71 79h286v6H71Z"/><path d="M178 160V42h54v118m-60-118 33-19 33 19Z"/><circle cx="205" cy="60" r="10"/></g>
+ <path d="M205 53v7l6 3M205 23V4l18 5-18 5M183 160v-37h44v37M198 160v-36m14 36v-36M76 120h102m54 0h116M76 145h102m54 0h116"/>
+ {Array.from({length:16},(_,i)=><g key={i} transform={'translate('+(i%8<4?82+24*(i%8):243+24*(i%4))+' '+(i<8?94:126)+')'}><path d="M0 0h16v14H0z" fill="currentColor" opacity=".18"/><path d="M0 0h16v14H0zM8 0v14"/></g>)}
+ {[[42,155,1],[347,155,.65],[377,155,1.25],[69,155,.6]].map(([x,y,z],i)=><g key={i} transform={'translate('+x+' '+y+')scale('+z+')'}><path d="M-19-33Q-22-46-12-54Q-7-72 4-68Q13-68 17-48Q28-32 14-23Q-3-12-19-33Z" fill="var(--cf-sky)"/><path d="M0 4V-49m0 19 11-11M0-35l-10-9"/></g>)}
+ </svg>
+}
+
+const clean = text => String(text ?? "").replace(/\s/g, "").toLowerCase();
+const matches = (q, ...values) => values.some(value => clean(value).includes(clean(q)));
+const sid = s => s.grade && s.cls && s.no ? s.grade + String(s.cls).padStart(2, "0") + String(s.no).padStart(2, "0") : "";
+const roomNumber = s => [s.cls && s.cls+"반", s.no && String(s.no).padStart(2, "0")+"번"].filter(Boolean).join(" ") || "–";
+const groupOf = s => [1,2,3].includes(Number(s.grade)) ? Number(s.grade) : -1;
+const groupName = n => n === -1 ? "학년 미확인" : n+"학년";
+
+function ClubIcon({ club }) {
+  const icon = [[/독서|도서|글쓰기/, BookOpen], [/음악|노래|밴드/, Music], [/과학|물리|화학|생명/, FlaskConical],
+    [/건축|역사/, Landmark], [/그림|미술|디자인/, Palette], [/스포츠|축구|농구|배구|풋살/, Trophy],
+    [/기후|환경|생태/, Leaf], [/코딩|프로그래밍|컴퓨터/, Code2]];
+  const Mark = icon.find(([test]) => test.test(club.name))?.[1] || Orbit;
+  return <Mark size={17} aria-hidden="true" />;
+}
+
+function Teacher({ club }) {
+  if (!club?.teacher) return <span className="cf-warn"><AlertTriangle size={15} /> 미확인</span>;
+  return <span className="cf-teachers">
+    {club.teacher.split(/[,，]/).map((name,i) => name.trim() && <span key={i}><UserRound size={14} />{name.trim()}</span>)}
+    {club.fixed && <small title="직접 입력한 지도교사">직접</small>}
+  </span>;
+}
+
+function SearchField({ value, set, label }) {
+  return <label className="cf-search">
+    <Search size={17} aria-hidden="true" />
+    <input type="search" value={value} aria-label={label} placeholder={label} onChange={e => set(e.target.value)} />
+  </label>;
+}
+
+function Choices({ label, options, value, set }) {
+  return <div className="cf-options" role="group" aria-label={label}>
+    {options.map(([key,title]) => <button key={key} type="button" data-kdn-bare aria-pressed={key === value} onClick={() => set(key)}>{title}</button>)}
+  </div>;
+}
+
+function StudentInfo({ student:s, club, close, open }) {
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  return <dialog ref={dialog} className="cf-info" aria-label="학생 동아리 정보" onClose={close}>
+    <div className="cf-row"><h3>{s.name}</h3><button type="button" data-kdn-bare className="cf-btn" aria-label="닫기" onClick={() => dialog.current.close()}><X size={17} /></button></div>
+    <p>{groupName(groupOf(s))} {roomNumber(s)} {sid(s) && " · "+sid(s)}</p>
+    <h3>{s.club || "동아리 미배정"}</h3>
+    {club && <>
+      <p className="cf-row">지도교사 <Teacher club={club} /></p>
+      <p><MapPin size={16} /> {s.place || club.place || "장소 미확인"}</p>
+      <button type="button" data-kdn-bare className="cf-btn" onClick={() => { dialog.current.close(); open(s.club); }}>동아리 명단 이동 <ChevronRight size={16}/></button>
+    </>}
+  </dialog>;
+}
+
 // 고른 화면·학년·반은 이 브라우저에 기억해요(저장 뒤 화면이 다시 그려져도 그대로)
 const UI_KEY = localYearKey("kd_club_ui_v1");
 const readUi = () => { try { return JSON.parse(localStorage.getItem(UI_KEY) || "{}") || {}; } catch { return {}; } };
@@ -28,11 +93,18 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState("");
   const ui0 = useMemo(readUi, []);
-  const [view, setViewRaw] = useState({ students: "class", clubs: "club" }[ui0.view] || ui0.view || "class");
+  const [view, setViewRaw] = useState({ students: "class", clubs: "club" }[ui0.view] || ui0.view || "club");
   const [pickClub, setPickClubRaw] = useState(ui0.club || "");
   const setPickClub = v => { setPickClubRaw(v); writeUi({ club: v }); };
   const [clubQ, setClubQ] = useState("");
-  const [fixAll, setFixAll] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const [railOpen, setRailOpen] = useState(false);
+  const [byTeacher, setByTeacher] = useState(false);
+  const [student, setStudent] = useState(null);
+  const [memberQ, setMemberQ] = useState("");
+  const [memberGrade, setMemberGrade] = useState(0);
+  const [fixFilter, setFixFilter] = useState("missing");
   const [grade, setGradeRaw] = useState(String(ui0.grade || defaultGrade || ""));
   const [cls, setClsRaw] = useState(String(ui0.cls || defaultCls || ""));
   const setView = v => { setViewRaw(v); writeUi({ view: v }); };
@@ -45,7 +117,7 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
 
   useEffect(() => {
     let alive = true;
-    setLoadFailed(false); setLoadedYear(null); setFixDraft({}); setDoc(EMPTY); setUrl("");
+    setLoadFailed(false); setLoadedYear(null); setStudent(null); setFixDraft({}); setDoc(EMPTY); setUrl("");
     loadClub(readStorage,year).then(v => { if (!alive) return; setDoc(v); setUrl(v.clubsSrc?.url || ""); setLoadedYear(year); })
       .catch(() => { if (alive) { setLoadFailed(true); } });
     return () => { alive = false; };
@@ -114,13 +186,14 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
   const q = query.trim();
   const order = (a, b) => a.grade - b.grade || a.cls - b.cls || a.no - b.no;
   const shown = useMemo(() => doc.students.filter(s => {
-    if (q) { const c = byClub.get(s.club); return s.name.includes(q) || s.club.includes(q) || (c?.teacher || "").includes(q) || `${s.grade}${String(s.cls).padStart(2, "0")}${String(s.no).padStart(2, "0")}` === q; }
+    if (q) { const c = byClub.get(s.club); return matches(q, s.name, s.club, c?.teacher, sid(s)); }
     return String(s.grade) === grade && (cls === "all" || String(s.cls) === cls);
   }).sort(order), [doc.students, q, grade, cls, byClub]);
   const missing = table.filter(c => !c.teacher);
   const oneClass = !q && cls !== "all";
   const cq = clubQ.trim();
-  const clubShown = cq ? clubList.filter(c => c.name.includes(cq) || (c.teacher || "").includes(cq) || (c.place || "").includes(cq)) : clubList;
+  const clubShown = clubList.filter(c => matches(cq, c.name, c.teacher, c.place));
+  if (byTeacher && !compare) clubShown.sort((a,b) => Number(!a.teacher)-Number(!b.teacher) || a.teacher.localeCompare(b.teacher, "ko"));
   // 검색 중에는 보이는 목록과 오른쪽 명단·엑셀의 대상이 항상 같아야 한다.
   const club = clubShown.find(c => c.name === pickClub) || clubShown[0];
   const activeName = club?.name;
@@ -133,7 +206,7 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
     const box = list.getBoundingClientRect(), row = option.getBoundingClientRect();
     if (row.top < box.top) list.scrollTop += row.top - box.top;
     else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
-  }, [activeName, view, cq, loadedYear]);
+  }, [activeName, view, cq, loadedYear, compare, byTeacher, railOpen]);
   const moveClub = event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const options = [...event.currentTarget.querySelectorAll('[role="option"]')];
@@ -156,320 +229,218 @@ export default function ClubFinder({ year, by = "", canEdit = true, showToast = 
       XLSX.utils.book_append_sheet(wb, ws, "동아리"); XLSX.writeFile(wb, `동아리_${scope.replace(/[\\/:*?"<>|]/g, "")}.xlsx`);
     } catch { showToast("엑셀을 만들지 못했어요."); } finally { setBusy(""); }
   };
-  const goClub = name => { setPickClub(name); setClubQ(""); setView("club"); };
+  useEffect(() => { setMemberQ(""); setMemberGrade(0); }, [activeName]);
+  const goClub = name => {
+    setPickClub(name); setClubQ(""); setCompare(false); setRailOpen(false);
+    setMemberQ(""); setMemberGrade(0); setView("club");
+  };
 
   if (loadFailed || loadedYear !== year) return <LoadState title="동아리 명단" error={loadFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry}/>;
-  const fmt = t => { if (!t) return ""; const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()}`; };
   const hasData = doc.students.length > 0;
-  const split = (list, max, per0 = 12) => { const n = Math.min(max, Math.max(1, Math.ceil(list.length / per0))); const per = Math.ceil(list.length / n); return Array.from({ length: n }, (_, k) => list.slice(k * per, (k + 1) * per)).filter(x => x.length); };
-  const fixRows = (fixAll ? clubList : clubList.filter(c => !c.teacher || c.fixed || fixDraft[c.name] !== undefined)).slice().sort((a, b) => (a.teacher ? 1 : 0) - (b.teacher ? 1 : 0));
-  const tabView = !hasData ? "data" : view;
+  const tabView = hasData ? view : "data";
+  const nameButton = s => <button type="button" data-kdn-bare className="cf-name" onClick={() => setStudent(s)}>{s.name}</button>;
+  const download = (rows, scope) => <button type="button" data-kdn-bare className="cf-btn" disabled={!rows.length || !!busy} onClick={() => exportXlsx(rows, scope)}>
+    {busy === "export" ? <Loader2 size={16} className="spin" /> : <Download size={16} />} 엑셀로 저장
+  </button>;
+  const status = <button type="button" data-kdn-bare className="cf-link" onClick={() => { setFixFilter(missing.length ? "missing" : "all"); setView("data"); }}>
+    {missing.length ? <><AlertTriangle size={16} /> 지도교사 미확인 {missing.length}개</> : <><Check size={16} /> 지도교사 연결 완료</>} <ChevronRight size={16}/>
+  </button>;
+  const findClub = <SearchField value={clubQ} set={setClubQ} label="동아리·지도교사·장소" />;
+  const noResults = <p className="cf-empty" role="status">{cq ? "검색 조건에 맞는 동아리가 없습니다." : "등록된 동아리가 없습니다."}</p>;
+  const groups = members.some(s => groupOf(s) < 0) ? [1,2,3,-1] : [1,2,3];
+  const filtered = members.filter(s => (!memberGrade || groupOf(s) === memberGrade) && matches(memberQ, s.name, sid(s), roomNumber(s)));
+  const fixRows = clubList.filter(c => fixFilter === "all" || (fixFilter === "manual" ? c.fixed : !c.teacher))
+    .sort((a, b) => Number(!!a.teacher) - Number(!!b.teacher));
+  const source = src => src && [src.file || "구글 시트", src.at && new Date(src.at).toLocaleDateString("ko-KR"), src.by].filter(Boolean).join(" · ");
 
   return <div className="kcf">
-    <style>{CSS}</style>
-    <div className="kcf-bar">
-      <div className="kcf-parts" role="tablist" aria-label="동아리 보기">
-        <button type="button" data-kdn-bare role="tab" aria-selected={tabView === "class"} disabled={!hasData} onClick={() => setView("class")}><LayoutGrid size={14} /> 반별</button>
-        <button type="button" data-kdn-bare role="tab" aria-selected={tabView === "club"} disabled={!hasData} onClick={() => setView("club")}><Users size={14} /> 동아리별</button>
-        <button type="button" data-kdn-bare role="tab" aria-selected={tabView === "data"} onClick={() => setView("data")}><FileSpreadsheet size={14} /> 데이터 관리{(missing.length > 0 || !hasData) && <em className="warn" title={hasData ? "지도교사를 못 찾은 동아리" : "불러온 자료가 없어요"}>{hasData ? missing.length : "!"}</em>}</button>
+    <div className="cf-row cf-top">
+      <div className="cf-view" role="group" aria-label="동아리 보기">
+        {[["club","동아리별"], ["class","반별"], ["data","데이터 관리"]].map(([key,label]) =>
+          <button key={key} type="button" data-kdn-bare aria-pressed={tabView === key} disabled={!hasData && key !== "data"} onClick={() => setView(key)}>{label}</button>)}
       </div>
-      {hasData && <dl className="kcf-kpi">
-        <div><dt>학생</dt><dd>{doc.students.length}</dd></div>
-        <div><dt>동아리</dt><dd>{table.length}</dd></div>
-        <div className={missing.length ? "warn" : "ok"}><dt>지도교사 미확인</dt><dd>{missing.length}</dd></div>
-      </dl>}
+      {hasData && <small className="cf-totals">학생 {doc.students.length}명 · 동아리 {table.length}개</small>}
+      {tabView === "club" && <Choices label="명단 형식" value={compare} set={v => {setCompare(v);setExpanded(true);}} options={[[false,<><Users size={16}/> 명단</>],[true,<><Table2 size={16}/> 편성표</>]]}/>}
     </div>
-    <input ref={stuRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={e => { uploadStudents(e.target.files?.[0]); e.target.value = ""; }} />
-    <input ref={listRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={e => { uploadList(e.target.files?.[0]); e.target.value = ""; }} />
 
-    {tabView === "class" && <section className="kcf-classview">
-      <div className="kcf-classbar">
-        <div className="kcf-seg" role="radiogroup" aria-label="학년">{grades.map(g => <button key={g} type="button" data-kdn-bare role="radio" aria-checked={!q && String(g) === grade} onClick={() => { setGrade(String(g)); setQuery(""); }}>{g}학년</button>)}</div>
-        <div className="kcf-cls" role="radiogroup" aria-label="반">
-          {classCount.map(([c, n]) => <button key={c} type="button" data-kdn-bare role="radio" aria-checked={!q && String(c) === cls} onClick={() => { setCls(String(c)); setQuery(""); }}><b>{c}반</b><small>{n}명</small></button>)}
-          <button type="button" data-kdn-bare role="radio" className="all" aria-checked={!q && cls === "all"} onClick={() => { setCls("all"); setQuery(""); }}><b>전체</b><small>{classCount.reduce((t, [, n]) => t + n, 0)}명</small></button>
+    {tabView === "club" && !compare && <div className="cf-layout">
+      <aside className="cf-card cf-rail" aria-label="동아리 고르기">
+        <button type="button" data-kdn-bare className="cf-mobile" aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}>
+          <Search size={16}/> 동아리·지도교사 찾기 {railOpen ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
+        </button>
+        <div className="cf-chooser">
+          <div className="cf-toolbar">
+            <div className="cf-row"><h3>동아리 찾기</h3><small>{cq ? "검색 " : "전체 "}{clubShown.length}개</small></div>
+            {findClub}
+            <Choices label="동아리 정렬" value={byTeacher} set={setByTeacher} options={[[false,"동아리순"],[true,"지도교사순"]]} />
+          </div>
+          <ul className="cf-list" role="listbox" aria-label="동아리" ref={clubOptions} onKeyDown={moveClub}>
+            {clubShown.map(c => <li key={c.name} role="presentation">
+              <button type="button" data-kdn-bare role="option" aria-label={c.name+" · 지도교사 "+(c.teacher || "미확인")+" · "+c.count[0]+"명"}
+                aria-selected={c.name === activeName} tabIndex={c.name === activeName ? 0 : -1}
+                onClick={() => { setPickClub(c.name); setRailOpen(false); }}>
+                <span className="cf-art">{byTeacher ? <UserRound size={17}/> : <ClubIcon club={c} />}</span>
+                <span>{byTeacher ? <>{c.teacher || "미확인"}<small>{c.name}</small></> : c.name}</span>
+                <small>{!c.teacher && <AlertTriangle className="cf-warn" size={14} aria-label="지도교사 미확인"/>} {c.count[0]}명</small>
+              </button>
+            </li>)}
+          </ul>
+          {status}
         </div>
-        <div className="kcf-search"><Search size={15} aria-hidden="true" /><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="이름·학번·동아리·교사" aria-label="학생 찾기" /></div>
-      </div>
-      <div className="kcf-main">
-        <header className="kcf-mh">
-          <h3>{q ? <>‘{q}’ 찾기</> : cls === "all" ? `${grade}학년 전체` : `${grade}학년 ${cls}반`}<span>{shown.length}명</span></h3>
-          <button type="button" data-kdn-bare className="krw-btn" disabled={!shown.length || !!busy} onClick={() => exportXlsx(shown, q ? `찾기 ${q}` : cls === "all" ? `${grade}학년` : `${grade}-${cls}`)}>{busy === "export" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} 엑셀로 저장</button>
-        </header>
-        {shown.length ? <div className="kcf-cols" style={{ "--n": shown.length > 3 ? 2 : 1 }}>
-          {split(shown, shown.length > 3 ? 2 : 1, 1).map((part, k) => <table key={k} className="kcf-t kcf-stu">
-            <colgroup>{!oneClass && <col className="c-gc" />}<col className="c-num" /><col className="c-name" /><col /><col className="c-teach" /></colgroup>
-            <thead><tr>{!oneClass && <th>반</th>}<th>번호</th><th>이름</th><th className="h-club">동아리</th><th className="h-teach">지도교사</th></tr></thead>
-            <tbody>{part.map((s, i) => { const c = byClub.get(s.club); return <tr key={`${s.grade}-${s.cls}-${s.no}-${i}`}>
-              {!oneClass && <td className="n">{s.grade}-{s.cls}</td>}<td className="n">{s.no}</td><td className="nm">{s.name}</td>
-              <td className="club" title={s.place || c?.place || ""}>{s.club ? <button type="button" data-kdn-bare onClick={() => goClub(s.club)} title={`${s.club} 명단 보기`}>{s.club}</button> : <span className="mu">–</span>}</td>
-              <td className={`teach${c && !c.teacher ? " is-miss" : ""}`} title={c?.teacher || ""}>{c?.teacher || (s.club ? "미확인" : "")}</td>
-            </tr>; })}</tbody>
-          </table>)}
-        </div> : <p className="kcf-none">찾는 학생이 없어요.</p>}
-      </div>
-    </section>}
-
-    {tabView === "club" && <section className="kcf-md is-club">
-      <aside className="kcf-rail" aria-label="동아리 고르기">
-        <div className="kcf-search"><Search size={15} aria-hidden="true" /><input type="search" value={clubQ} onChange={e => setClubQ(e.target.value)} placeholder="동아리 · 지도교사 · 장소" aria-label="동아리 찾기" /></div>
-        <ul className="kcf-clubs" role="listbox" aria-label="동아리" ref={clubOptions} onKeyDown={moveClub}>
-          {clubShown.map(c => <li key={c.name} role="presentation"><button type="button" data-kdn-bare role="option" aria-label={`${c.name} · 지도교사 ${c.teacher || "미확인"} · ${c.count[0]}명`} aria-selected={c.name === activeName} tabIndex={c.name === activeName ? 0 : -1} className={!c.teacher ? "is-miss" : ""} onClick={() => setPickClub(c.name)}>
-            <b>{c.name}</b>
-            <small className="kcf-advisor" title={c.teacher ? "지도교사 " + c.teacher : "지도교사 미확인"}>
-              {c.teacher ? <UserRound size={16} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
-              <span className="kcf-advisor-name">{c.teacher || "지도교사 미확인"}</span>
-            </small>
-            <em>{c.count[0]}명</em>
-          </button></li>)}
-        </ul>
       </aside>
-      {!club && <p className="kcf-none" role="status">{cq ? "검색 조건에 맞는 동아리가 없습니다." : "등록된 동아리가 없습니다."}</p>}
-      {club && <div className="kcf-main">
-        <header className="kcf-mh">
-          <h3><strong>{club.name}</strong><span>{members.length}명</span></h3>
-          <button type="button" data-kdn-bare className="krw-btn" disabled={!members.length || !!busy} onClick={() => exportXlsx(members, club.name)}>{busy === "export" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} 엑셀로 저장</button>
+      {!club ? noResults : <section className="cf-card cf-main">
+        <header className="cf-banner">
+          <Campus />
+          <div className="cf-row"><h2>{club.name}</h2><span className="cf-count">{members.length}명</span></div>
+          <div className="cf-row cf-facts">
+            <span>지도교사</span>
+            {!club.teacher && canEdit ? <button type="button" data-kdn-bare className="cf-link" onClick={() => {setFixFilter("missing");setView("data");}}>지도교사 입력</button> : <Teacher club={club} />}
+            <span className="cf-place"><MapPin size={17}/>{club.place || "장소 미확인"}</span>
+          </div>
         </header>
-        <div className="kcf-facts">
-          <dl>
-            <div className="t"><dt>지도교사</dt><dd className={!club.teacher ? "is-miss" : ""}>{club.teacher || (!canEdit ? "미확인" : <button type="button" data-kdn-bare className="kcf-link" onClick={() => setView("data")}>지도교사 입력</button>)}{club.fixed && <small className="kcf-own" title="선생님이 직접 적은 지도교사">직접</small>}</dd></div>
-            <div><dt>장소</dt><dd>{club.place || "–"}</dd></div>
-          </dl>
+        <div className="cf-row cf-tools">
+          <Choices label="명단 학년" value={memberGrade} set={setMemberGrade} options={[[0,"전체"], ...groups.map(n => [n, groupName(n)])]} />
+          <SearchField value={memberQ} set={setMemberQ} label="이름·학번 찾기" />
+          {download(filtered, club.name)}
         </div>
-        <div className="kcf-bygrade">
-          {[1, 2, 3].map(g => { const list = members.filter(s => Number(s.grade) === g); return <section key={g} className={`g${g}`}>
-            <h4>
-              {g}학년
-              <span className="kcf-share" aria-hidden="true">
-                <i style={{width:`${100 * list.length / (members.length || 1)}%`}} />
-              </span>
-              <span>{list.length}명</span>
-            </h4>
-            {list.length ? <table className="kcf-t kcf-mem" aria-label={g+"학년 동아리 명단"}>
-              <colgroup><col className="c-gc" /><col className="c-num" /><col /></colgroup>
-              <thead><tr><th scope="col">반</th><th scope="col">번호</th><th scope="col">이름</th></tr></thead>
-              <tbody>{list.map((s, i) => <tr key={`${s.cls}-${s.no}-${i}`}><td className="n">{s.cls}반</td><td className="n">{s.no}</td><td className="nm">{s.name}</td></tr>)}</tbody>
-            </table> : <p className="kcf-none">없음</p>}
-          </section>; })}
+        <div className="cf-roster">
+          {groups.map(g => {
+            const rows = filtered.filter(s => groupOf(s) === g);
+            if (!rows.length) return null;
+            return <section key={g} className="cf-band" data-year={g}>
+              <h4>{groupName(g)}<small>{rows.length}명</small><span aria-hidden="true"><i style={{width: (rows.length / members.length * 100)+"%"}}/></span></h4>
+              <div className="cf-people">{rows.map((s,i) => <div key={i}><small>{roomNumber(s)}</small>{nameButton(s)}</div>)}</div>
+            </section>;
+          })}
+          {!filtered.length && <p className="cf-empty">조건에 맞는 학생이 없습니다.</p>}
         </div>
-      </div>}
+      </section>}
+    </div>}
+
+    {tabView === "club" && compare && <section className="cf-card cf-fill">
+      <div className="cf-row"><h3>동아리 편성표 <small>{clubShown.length}개</small></h3>{status}{findClub}</div>
+      {clubShown.length ? <table className="cf-compare cf-adapt">
+        <colgroup><col style={{width:"26%"}}/><col style={{width:"21%"}}/><col style={{width:"15%"}}/>{[1,2,3].map(n => <col key={n} style={{width:"7%"}}/>)}<col/><col style={{width:"9%"}}/></colgroup>
+        <thead><tr>{["동아리","지도교사","장소","1학년","2학년","3학년","합계","명단"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+        <tbody>{clubShown.map(c => {
+          const selected = activeName === c.name && expanded;
+          const toggle = () => {setPickClub(c.name);setExpanded(!selected);};
+          return <React.Fragment key={c.name}>
+            <tr className={selected ? "cf-picked" : ""}>
+              <td data-label="동아리"><button type="button" data-kdn-bare className="cf-link" onClick={toggle} aria-expanded={selected}><ClubIcon club={c}/>{c.name}</button></td>
+              <td data-label="지도교사"><Teacher club={c}/></td>
+              <td data-label="장소">{c.place || "–"}</td>
+              {[1,2,3].map(n => <td key={n} data-label={groupName(n)}>{c.count[n]}</td>)}
+              <td data-label="합계"><strong>{c.count[0]}명</strong></td>
+              <td data-label="명단"><button type="button" data-kdn-bare className="cf-btn" aria-expanded={selected} onClick={toggle}>{selected ? <><ChevronUp size={15}/> 접기</> : <><ChevronDown size={15}/> 보기</>}</button></td>
+            </tr>
+            {selected && <tr><td colSpan={8} className="cf-details">
+              <div className="cf-breakdown">
+                {groups.map(g => {
+                  const rows = members.filter(s => groupOf(s) === g);
+                  return <section key={g} data-year={g}>
+                    <h4>{groupName(g)}　{rows.length}명</h4>
+                    {rows.length ? <table>
+                      <thead><tr><th>반</th><th>번호</th><th style={{width:"52%"}}>이름</th></tr></thead>
+                      <tbody>{rows.map((s,i) => <tr key={i}><td>{s.cls ? s.cls+"반" : "–"}</td><td>{s.no || "–"}</td><td>{nameButton(s)}</td></tr>)}</tbody>
+                    </table> : <p className="cf-empty">없음</p>}
+                  </section>;
+                })}
+              </div>
+              {download(members,c.name)}
+            </td></tr>}
+          </React.Fragment>;
+        })}</tbody>
+      </table> : noResults}
     </section>}
 
-    {tabView === "data" && <section className="kcf-data">
-      <div className="kcf-steps">
-        <article className={`kcf-step${doc.studentsSrc ? " is-done" : ""}`}>
-          <header><span className="no">{doc.studentsSrc ? <Check size={14} strokeWidth={3} /> : 1}</span><b>학생 신청 결과</b></header>
-          <dl>
-            <div><dt>파일</dt><dd title={doc.studentsSrc?.file || ""}>{doc.studentsSrc ? doc.studentsSrc.file.replace(/\.(xlsx?|csv)$/i, "") : <span className="mu">반별 시트(학년·반·번호·이름·동아리) 엑셀</span>}</dd></div>
-            <div><dt>학생</dt><dd className="n">{doc.studentsSrc ? `${doc.studentsSrc.count}명` : "–"}</dd></div>
-            <div><dt>불러온 날</dt><dd>{doc.studentsSrc ? `${fmt(doc.studentsSrc.at)}${doc.studentsSrc.by ? ` · ${doc.studentsSrc.by}` : ""}` : "–"}</dd></div>
-          </dl>
-          {canEdit && <div className="acts"><button type="button" data-kdn-bare className={`krw-btn${doc.studentsSrc ? "" : " pri"}`} disabled={!!busy} onClick={() => stuRef.current?.click()}>{busy === "students" ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {doc.studentsSrc ? "엑셀 다시 올리기" : "엑셀 올리기"}</button></div>}
-        </article>
-        <article className={`kcf-step${doc.clubsSrc ? " is-done" : ""}`}>
-          <header><span className="no">{doc.clubsSrc ? <Check size={14} strokeWidth={3} /> : 2}</span><b>동아리 목록 · 지도교사</b></header>
-          <dl>
-            <div><dt>주소</dt><dd>{canEdit ? <div className="url"><Link2 size={15} aria-hidden="true" /><input value={url} onChange={e => setUrl(e.target.value)} placeholder="구글 시트 주소 붙여넣기" aria-label="동아리 목록 구글 시트 주소" /></div> : doc.clubsSrc ? (doc.clubsSrc.file || "구글 시트") : <span className="mu">없음</span>}</dd></div>
-            <div><dt>동아리</dt><dd className="n">{doc.clubsSrc ? `${doc.clubsSrc.count}개` : "–"}{doc.clubsSrc?.file && <span className="mu"> · 엑셀 {doc.clubsSrc.file}</span>}</dd></div>
-            <div><dt>불러온 날</dt><dd>{doc.clubsSrc ? `${fmt(doc.clubsSrc.at)}${doc.clubsSrc.by ? ` · ${doc.clubsSrc.by}` : ""}` : "–"}</dd></div>
-          </dl>
-          {canEdit && <div className="acts"><button type="button" data-kdn-bare className="krw-btn" disabled={!!busy || !url.trim()} onClick={fetchList}>{busy === "clubs" ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />} 시트 불러오기</button><button type="button" data-kdn-bare className="krw-btn" disabled={!!busy} onClick={() => listRef.current?.click()}><Upload size={14} /> 엑셀로 올리기</button></div>}
-        </article>
+    {tabView === "class" && <section className="cf-card cf-fill">
+      <div className="cf-row">
+        <select aria-label="학년" value={grade} onChange={e => {setGrade(e.target.value);setQuery("");}}>
+          {grades.map(g => <option key={g} value={g}>{g}학년</option>)}
+        </select>
+        <Choices label="반" value={!q && cls} set={v => {setCls(v);setQuery("");}}
+          options={[...classCount.map(([c,n]) => [String(c),<>{c}반 <small>{n}명</small></>]),["all","전체"]]} />
+        <small>{q ? "전교 검색 " : ""}{shown.length}명</small>
+        <SearchField value={query} set={setQuery} label="이름·학번·동아리·교사" />
+        {download(shown, q ? "찾기 "+q : cls === "all" ? grade+"학년" : grade+"-"+cls)}
       </div>
-      {hasData && <article className={`kcf-step is-wide${missing.length ? "" : " is-done"}`}>
-        <header><span className="no">{missing.length ? 3 : <Check size={14} strokeWidth={3} />}</span><b>지도교사 맞추기</b>
-          {missing.length > 0 && <span className="kcf-note"><AlertTriangle size={15} aria-hidden="true" /> 목록에서 못 찾은 동아리 {missing.length}개</span>}
-          <span className="sp" />
-          <label className="kcf-chk"><input type="checkbox" checked={fixAll} onChange={e => setFixAll(e.target.checked)} /> 전체 동아리 {table.length}개</label>
-          {canEdit && <button type="button" data-kdn-bare className={`krw-btn kcf-save${dirty.length ? " is-dirty" : ""}`} disabled={!dirty.length || !!busy} onClick={saveFixes}>{busy === "fix" ? <Loader2 size={14} className="spin" /> : <Save size={14} />} {dirty.length ? `저장 ${dirty.length}` : "저장됨"}</button>}
-        </header>
-        {fixRows.length ? <div className="kcf-wrap"><table className="kcf-t kcf-club">
-          <colgroup><col /><col className="c-teach2" /><col className="c-place" /><col className="c-num" /></colgroup>
-          <thead><tr><th className="h-club">동아리</th><th className="h-teach">지도교사</th><th>장소</th><th>인원</th></tr></thead>
-          <tbody>{fixRows.map(c => { const val = fixDraft[c.name] ?? (c.fixed ? c.teacher : ""); const changed = fixDraft[c.name] !== undefined && String(fixDraft[c.name]).trim() !== String(doc.fix?.[c.name] || "").trim(); return <tr key={c.name} className={!c.teacher ? "is-miss" : ""}>
-            <td className="club"><span className="kcf-key" aria-hidden="true">동아리</span><button type="button" data-kdn-bare onClick={() => goClub(c.name)} title={c.listName && c.listName !== c.name ? `목록 이름: ${c.listName}` : "이 동아리 명단 보기"}>{c.name}</button></td>
-            <td className="teach"><span className="kcf-key" aria-hidden="true">지도교사</span>{canEdit ? <div className={`fix${changed ? " is-changed" : ""}`}><input value={val} onChange={e => setFixDraft(d => ({ ...d, [c.name]: e.target.value }))} onKeyDown={e => { if (e.key === "Enter") saveFixes(); if (e.key === "Escape") setFixDraft(d => { const { [c.name]: _gone, ...rest } = d; return rest; }); }} aria-label={`${c.name} 지도교사`} placeholder={c.teacher && !c.fixed ? c.teacher : "지도교사 적기"} />{c.fixed && <small className="kcf-own" title="선생님이 직접 적은 지도교사">직접</small>}</div> : (c.teacher || <span className="miss">미확인</span>)}</td>
-            <td><span className="kcf-key" aria-hidden="true">장소</span>{c.place || "–"}</td><td className="n"><span className="kcf-key" aria-hidden="true">인원</span>{c.count[0]}</td>
-          </tr>; })}</tbody>
-        </table></div> : <p className="kcf-none">못 찾은 지도교사가 없어요.</p>}
-      </article>}
+      {shown.length ? <div className="cf-class-grid">
+        {[shown.slice(0,Math.ceil(shown.length/2)),shown.slice(Math.ceil(shown.length/2))].map((rows,k) => !!rows.length && <table key={k} className="cf-class">
+          <colgroup><col style={{width:oneClass ? "12%" : "19%"}}/><col style={{width:"20%"}}/><col/><col style={{width:"28%"}}/></colgroup>
+          <thead><tr><th>{oneClass ? "번호" : "반·번호"}</th><th>이름</th><th>동아리</th><th>지도교사</th></tr></thead>
+          <tbody>{rows.map((s,i) => {
+            const c = byClub.get(s.club);
+            return <tr key={i}>
+              <td>{oneClass ? s.no || "–" : (s.grade || "–")+"-"+(s.cls || "–")+" "+(s.no || "–")+"번"}</td>
+              <td>{nameButton(s)}</td>
+              <td title={s.place || c?.place || ""}>{s.club ? <button type="button" data-kdn-bare className="cf-link" onClick={() => goClub(s.club)} title={s.club+" 명단 보기"}>{s.club}</button> : "–"}</td>
+              <td>{c ? <Teacher club={c}/> : "–"}</td>
+            </tr>;
+          })}</tbody>
+        </table>)}
+      </div> : <p className="cf-empty">찾는 학생이 없습니다.</p>}
     </section>}
+
+    {tabView === "data" && <>
+      <div className="cf-sources">
+        <section className="cf-card cf-file">
+          <FileSpreadsheet size={24}/>
+          <div><h3>학생 신청 결과</h3><small>{doc.studentsSrc ? source(doc.studentsSrc)+" · "+doc.studentsSrc.count+"명" : "학년·반·번호·이름·동아리가 있는 반별 시트 엑셀"}</small></div>
+          {canEdit && <>
+            <input ref={stuRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={e => { uploadStudents(e.target.files?.[0]); e.target.value = ""; }} />
+            <button type="button" data-kdn-bare className="cf-btn" disabled={!!busy} onClick={() => stuRef.current?.click()}>{busy === "students" ? <Loader2 size={16} className="spin"/> : <Upload size={16}/>} {doc.studentsSrc ? "엑셀 다시 올리기" : "엑셀 올리기"}</button>
+          </>}
+        </section>
+        <section className="cf-card cf-file">
+          <FileSpreadsheet size={24}/>
+          <div><h3>동아리 목록 및 지도교사</h3><small>{doc.clubsSrc ? source(doc.clubsSrc)+" · "+doc.clubsSrc.count+"개" : "동아리 이름·지도교사 목록 엑셀 또는 구글 시트"}</small></div>
+          {canEdit && <>
+            <input ref={listRef} type="file" hidden accept=".xlsx,.xls,.csv" onChange={e => { uploadList(e.target.files?.[0]); e.target.value = ""; }} />
+            <button type="button" data-kdn-bare className="cf-btn" disabled={!!busy} onClick={() => listRef.current?.click()}><Upload size={16}/> 엑셀로 올리기</button>
+            <details>
+              <summary>구글 시트에서 불러오기</summary>
+              <div className="cf-row">
+                <label className="cf-search"><Link2 size={16}/><input value={url} onChange={e => setUrl(e.target.value)} placeholder="구글 시트 주소 붙여넣기" aria-label="동아리 목록 구글 시트 주소"/></label>
+                <button type="button" data-kdn-bare className="cf-btn" disabled={!!busy || !url.trim()} onClick={fetchList}>{busy === "clubs" ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16}/>} 시트 불러오기</button>
+              </div>
+            </details>
+          </>}
+        </section>
+      </div>
+
+      {hasData && <section className="cf-card cf-fill">
+        <div className="cf-row">
+          <h3>지도교사 연결</h3>
+          <Choices label="교사 연결 상태" value={fixFilter} set={setFixFilter} options={[["missing","미확인 "+missing.length],["manual","직접 입력 "+table.filter(c => c.fixed).length],["all","전체 "+table.length]]} />
+          {canEdit && <button type="button" data-kdn-bare className={"cf-btn"+(dirty.length ? " cf-save" : "")} disabled={!dirty.length || !!busy} onClick={saveFixes}>
+            {busy === "fix" ? <Loader2 size={16} className="spin"/> : <Save size={16}/>} {dirty.length ? dirty.length+"건 저장" : "저장됨"}
+          </button>}
+        </div>
+        {fixRows.length ? <table className="cf-adapt">
+          <colgroup><col/><col style={{width:"34%"}}/><col style={{width:"22%"}}/><col style={{width:"12%"}}/></colgroup>
+          <thead><tr><th>동아리</th><th>지도교사</th><th>활동 장소</th><th>인원</th></tr></thead>
+          <tbody>{fixRows.map(c => {
+            const val = fixDraft[c.name] ?? (c.fixed ? c.teacher : "");
+            const changed = dirty.some(([name]) => name === c.name);
+            return <tr key={c.name}>
+              <td data-label="동아리"><button type="button" data-kdn-bare className="cf-link" onClick={() => goClub(c.name)} title={c.listName && c.listName !== c.name ? "목록 이름 "+c.listName : "이 동아리 명단 보기"}>{c.name}</button></td>
+              <td data-label="지도교사">{canEdit ? <label className="cf-edit">
+                <input value={val} disabled={!!busy} className={changed ? "cf-changed" : ""} onChange={e => setFixDraft(d => ({ ...d, [c.name]: e.target.value }))}
+                  onKeyDown={e => {
+                    if (e.nativeEvent.isComposing) return;
+                    if (e.key === "Enter") saveFixes();
+                    if (e.key === "Escape") setFixDraft(d => { const { [c.name]: _gone, ...rest } = d; return rest; });
+                  }}
+                  aria-label={c.name+" 지도교사"} placeholder={c.teacher && !c.fixed ? c.teacher : "지도교사 입력"}/>
+                {c.fixed && <small>직접</small>}
+              </label> : <Teacher club={c} />}</td>
+              <td data-label="장소">{c.place || "–"}</td><td data-label="인원">{c.count[0]}명</td>
+            </tr>;
+          })}</tbody>
+        </table> : <p className="cf-empty">{fixFilter === "missing" ? "모든 동아리에 지도교사가 연결되었습니다." : "해당하는 동아리가 없습니다."}</p>}
+      </section>}
+    </>}
+    {student && <StudentInfo student={student} club={byClub.get(student.club)} close={() => setStudent(null)} open={goClub}/>}
   </div>;
 }
-
-const CSS = `
-.kcf{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:12px;font-variant-numeric:tabular-nums}
-.kcf .mu{color:var(--kdn-muted,#8a8f99);font-weight:500}
-.kcf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
-.kcf-parts{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:12px;background:var(--kdn-surface-2,#f3f2ef)}
-.kcf-parts button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--kdn-ink-soft,#5b606b);font:inherit;font-size:14.5px;font-weight:800;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
-.kcf-parts button:hover:not([aria-selected="true"]):not(:disabled){background:color-mix(in srgb,var(--kdn-ink,#17181d) 6%,transparent);color:var(--kdn-ink,#17181d)}.kcf-parts button:active:not(:disabled){transform:scale(.97)}
-.kcf-parts button:disabled{opacity:.45;cursor:default}
-.kcf-parts button[aria-selected="true"]{background:#17181d;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
-.kcf-parts em{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;font-style:normal;font-size:12px;font-weight:800}.kcf-parts em.warn{background:#fff1d6;color:#94560a}
-.kcf-parts button[aria-selected="true"] em.warn{background:#f59e0b;color:#1f1300}
-.kcf-kpi{display:flex;gap:6px;margin:0}
-.kcf-kpi div{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:10px;background:var(--kdn-surface,#fff)}
-.kcf-kpi dt{font-size:13px;color:var(--kdn-ink-soft,#5b606b)}.kcf-kpi dd{margin:0;font-size:17px;font-weight:800}
-.kcf-kpi .warn{border-color:#f0c98a;background:#fffaf0}.kcf-kpi .warn dd{color:#b45309}.kcf-kpi .ok dd{color:#15803d}
-.kcf-md{display:grid;grid-template-columns:232px minmax(0,1fr);gap:12px;align-items:start}
-.kcf-md.is-club{grid-template-columns:clamp(276px,24%,356px) minmax(0,1fr);gap:16px}
-.kcf-md>*{min-width:0}.kcf-search input{width:100%}
-.kcf-rail{grid-template-columns:minmax(0,1fr);position:sticky;top:76px;display:grid;gap:10px;padding:12px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kcf-main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start;min-width:0;padding:12px 14px 14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kcf-mh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
-.kcf-mh h3{display:flex;align-items:baseline;gap:8px;min-width:0;line-height:1.4;overflow-wrap:anywhere;word-break:keep-all;margin:0 auto 0 0;font-size:18px;font-weight:800;color:var(--kdn-ink,#17181d)}.kcf-mh h3 strong{font-weight:inherit}.kcf-mh h3 span{white-space:nowrap;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#5b606b)}
-.kcf-search{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:1px solid var(--kdn-line,#e2dfd8);border-radius:10px;background:var(--kdn-surface,#fff)}
-.kcf-search svg{flex:none;color:var(--kdn-muted,#8a8f99)}.kcf-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--kdn-ink,#17181d);font:inherit;font-size:14px}
-.kcf-search:focus-within{border-color:#0f766e;box-shadow:0 0 0 3px color-mix(in srgb,#0f766e 18%,transparent)}
-.kcf-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:11px;background:var(--kdn-surface-2,#f3f2ef);border:1px solid var(--kdn-line,#e7e5e0)}
-.kcf-seg button{height:32px;border:0;border-radius:8px;background:transparent;color:var(--kdn-ink-soft,#5b606b);font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
-.kcf-seg button:hover{color:var(--kdn-ink,#17181d)}.kcf-seg button:active{transform:scale(.97)}
-.kcf-seg button[aria-selected="true"],.kcf-seg button[aria-checked="true"]{background:var(--kdn-surface,#fff);color:#115e59;box-shadow:0 1px 2px rgba(15,23,42,.12)}
-.kcf-clsgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.kcf-clsgrid button{display:grid;justify-items:center;gap:0;padding:6px 0;border:1px solid var(--kdn-line,#e2dfd8);border-radius:9px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#17181d);font:inherit;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s}
-.kcf-clsgrid button b{font-size:14px;font-weight:800}.kcf-clsgrid button small{font-size:13px;color:var(--kdn-muted,#8a8f99)}
-.kcf-clsgrid button:hover{background:var(--kdn-surface-2,#f6f5f2)}.kcf-clsgrid button:active{transform:scale(.97)}
-.kcf-clsgrid button.all{grid-column:1/-1;grid-auto-flow:column;gap:6px;justify-content:center;align-items:baseline}
-.kcf-clsgrid button[aria-selected="true"]{background:#0f766e;border-color:#0f766e;color:#fff}.kcf-clsgrid button[aria-selected="true"] small{color:#ccefe9}
-.kcf-clubs{grid-template-columns:minmax(0,1fr);list-style:none;margin:0 -4px;padding:0 4px;display:grid;max-height:min(64vh,640px);overflow:auto;overscroll-behavior:contain}
-.kcf-clubs li+li{border-top:1px solid var(--kdn-line,#eceae5)}
-.kcf-clubs button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n c" "t t";align-items:center;gap:5px 10px;width:100%;padding:11px 10px;border:0;border-radius:10px;background:transparent;color:var(--kdn-ink,#17181d);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
-.kcf-clubs b{grid-area:n;font-size:17px;font-weight:730;line-height:1.45;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere}
-.kcf-clubs .kcf-advisor{grid-area:t;display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:6px;font-size:15px;font-weight:500;line-height:1.45;color:var(--kdn-ink-soft,#455969);word-break:keep-all;overflow-wrap:anywhere}
-.kcf-advisor svg{align-self:start;margin-top:3px}
-.kcf-clubs button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
-.kcf-clubs:empty{display:none}
-.kcf-key{display:none}
-.kcf-clubs .is-miss small{color:#984509;font-weight:650}
-.kcf-clubs em{grid-area:c;min-width:46px;padding:2px 6px;border-radius:6px;align-self:start;line-height:1.45;font-style:normal;font-size:14px;font-weight:620;text-align:center;color:var(--kdn-ink-soft,#5b606b);font-variant-numeric:tabular-nums}
-.kcf-clubs button:hover{background:var(--kdn-surface-2,#f6f5f2)}
-.kcf-clubs button:active{transform:scale(.995)}
-.kcf-clubs button[aria-selected="true"]{background:color-mix(in srgb,#0f766e 10%,var(--kdn-surface,#fff));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#0f766e 50%,transparent)}
-.kcf-clubs button[aria-selected="true"] b{color:#115e59}.kcf-clubs button[aria-selected="true"] em{background:#006653;color:#fff;font-weight:700}
-.kcf-clubs li:has(button[aria-selected="true"])+li,.kcf-clubs li:has(button[aria-selected="true"]){border-top-color:transparent}
-.kcf-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
-.kcf-t th,.kcf-t td{border:1px solid var(--kdn-line,#e7e5e0);padding:7px 8px;text-align:center;vertical-align:middle}
-.kcf-t thead th{background:var(--kdn-surface-2,#f6f5f2);font-size:13px;font-weight:800;color:var(--kdn-ink-soft,#5b606b)}
-.kcf-t thead th.h-club{background:color-mix(in srgb,#0f766e 10%,var(--kdn-surface,#fff));color:#115e59}
-.kcf-t thead th.h-teach{background:color-mix(in srgb,#ea580c 10%,var(--kdn-surface,#fff));color:#9a3412}
-.kcf-t col.c-num{width:52px}.kcf-t col.c-gc{width:56px}.kcf-t col.c-name{width:84px}.kcf-t col.c-teach{width:124px}.kcf-t col.c-teach2{width:260px}.kcf-t col.c-place{width:140px}
-.kcf-t td.nm{font-weight:700}
-.kcf-t td.club{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kcf-t td.club button{border:0;background:transparent;padding:2px 4px;border-radius:6px;color:#115e59;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,#0f766e 35%,transparent);text-underline-offset:3px;transition:background-color .15s}
-.kcf-t td.club button:hover{background:#ecfaf8;text-decoration-color:currentColor}
-.kcf-t td.teach{font-weight:700;color:var(--kdn-ink,#17181d)}
-.kcf-t td.teach.is-miss,.kcf-t .miss{color:#b45309;font-weight:800}
-.kcf-t td.sum{font-weight:800}
-.kcf-cols{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:12px;align-items:start}
-@media (max-width:1180px){.kcf-cols{grid-template-columns:1fr}}
-.kcf-classview{display:grid;gap:12px}
-.kcf-classbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 12px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kcf-classbar .kcf-seg{display:inline-grid}.kcf-classbar .kcf-seg button{padding:0 12px}
-.kcf-classbar .kcf-search{margin-left:auto;width:240px}
-.kcf-cls{display:flex;flex-wrap:wrap;gap:6px}
-.kcf-cls button{display:grid;justify-items:center;align-content:center;gap:1px;min-width:60px;height:46px;padding:0 10px;border:1px solid var(--kdn-line,#e2dfd8);border-radius:10px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#17181d);font:inherit;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s}
-.kcf-cls button b{font-size:14.5px;font-weight:800}.kcf-cls button small{font-size:12.5px;font-weight:700;color:var(--kdn-muted,#8a8f99)}
-.kcf-cls button:hover:not([aria-checked="true"]){background:var(--kdn-surface-2,#f6f5f2)}.kcf-cls button:active{transform:scale(.97)}
-.kcf-cls button.all{border-style:dashed}
-.kcf-cls button[aria-checked="true"]{background:#0f766e;border-color:#0f766e;border-style:solid;color:#fff}.kcf-cls button[aria-checked="true"] small{color:#ccefe9}
-.kcf-md .kcf-mh h3{font-size:20px;line-height:1.4;gap:12px;align-items:center;letter-spacing:-.015em}
-.kcf-md .kcf-mh h3 span{font-size:16px;color:var(--kdn-accent-text,#006653);font-weight:700}
-.kcf-facts dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:0;border:1px solid var(--kdn-line);border-radius:8px;overflow:hidden}
-.kcf-facts dl div{display:grid;grid-template-columns:88px minmax(0,1fr);min-width:0}
-.kcf-facts dl div+div{border-left:1px solid var(--kdn-line)}
-.kcf-facts dt,.kcf-facts dd{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;margin:0;line-height:1.45;text-align:center}
-.kcf-facts dt{font-size:14px;color:var(--kdn-ink-soft);border-right:1px solid var(--kdn-line);background:var(--kdn-surface-2);font-weight:650;white-space:nowrap}
-.kcf-facts dd{font-size:16px;font-weight:600;overflow-wrap:anywhere;word-break:keep-all;flex-wrap:wrap}
-.kcf-facts dd.is-miss{color:#b45309}
-.kcf-bygrade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
-.kcf-bygrade section{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:8px}
-.kcf-bygrade h4{display:flex;align-items:center;gap:12px;font-size:16px;line-height:1.45;font-weight:700;margin:4px 0 0;padding:0 2px}
-.kcf-bygrade h4 span{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
-.kcf-bygrade h4 span:last-child{min-width:2.25em;text-align:right}
-.kcf-share{flex:1;display:block;height:6px;border-radius:4px;overflow:hidden;background:var(--kdn-surface-2,#e9eff3)}
-.kcf-share i{display:block;height:100%;border-radius:inherit}
-.kcf-bygrade .g1 i{background:#407acc}
-.kcf-bygrade .g2 i{background:#158275}
-.kcf-bygrade .g3 i{background:#cc791b}
-.kcf-bygrade .g1 thead th{background:color-mix(in srgb,#2563eb 8%,var(--kdn-surface,#fff));color:#1e40af}
-.kcf-bygrade .g2 thead th{background:color-mix(in srgb,#0f766e 9%,var(--kdn-surface,#fff));color:#115e59}
-.kcf-bygrade .g3 thead th{background:color-mix(in srgb,#d97706 10%,var(--kdn-surface,#fff));color:#92400e}
-.kcf-bygrade .kcf-none{padding:16px;border:1px dashed var(--kdn-line,#e2dfd8);border-radius:10px}
-.kcf-mem td.nm{text-align:center}
-
-.kcf-link{border:0;background:transparent;padding:0;color:#b45309;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.kcf-own{margin-left:6px;font-size:13px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--kdn-surface-2,#f3f2ef);color:var(--kdn-ink-soft,#5b606b)}
-.kcf-data{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.kcf-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-@media (max-width:980px){.kcf-steps{grid-template-columns:1fr}}
-.kcf-step{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:10px;align-content:start;padding:14px;border:1px solid var(--kdn-line,#e7e5e0);border-radius:14px;background:var(--kdn-surface,#fff)}
-.kcf-step>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
-.kcf-step>header b{font-size:16px;font-weight:800}.kcf-step>header .sp{flex:1}
-.kcf-step .no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:99px;background:#17181d;color:#fff;font-size:13px;font-weight:800}
-.kcf-step.is-done .no{background:#15803d}
-.kcf-steps .acts .krw-btn.pri{background:var(--kdn-accent,#006d59)!important;border-color:var(--kdn-accent,#006d59)!important;color:var(--kdn-accent-ink,#fff)!important}.kcf-steps .kcf-step:first-child .no{background:#1d4ed8}.kcf-steps .kcf-step:first-child dt{background:color-mix(in srgb,#1d4ed8 8%,var(--kdn-surface,#fff));color:#1e40af}.kcf-steps .kcf-step+.kcf-step .no{background:#0f766e}
-[data-kd-ui="dark"] .kcf-steps .kcf-step:first-child dt{background:#1c2a47!important;color:#c3d5ff!important}
-.kcf-step dl{display:grid;margin:0;border:1px solid var(--kdn-line,#e7e5e0);border-radius:10px;overflow:hidden}
-.kcf-step dl div{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center}
-.kcf-step dl div+div{border-top:1px solid var(--kdn-line,#e7e5e0)}
-.kcf-step dt{align-self:stretch;display:grid;place-items:center;padding:8px;background:color-mix(in srgb,#0f766e 7%,var(--kdn-surface,#fff));color:#115e59;font-size:13px;font-weight:800;border-right:1px solid var(--kdn-line,#e7e5e0)}
-.kcf-step dd{margin:0;padding:8px 10px;font-size:14px;font-weight:550;overflow-wrap:anywhere;word-break:keep-all;line-height:1.5}
-.kcf-step .url{display:flex;align-items:center;gap:6px}.kcf-step .url svg{flex:none;color:var(--kdn-muted,#8a8f99)}
-.kcf-step .url input{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--kdn-line,#e2dfd8);border-radius:8px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#17181d);font:inherit;font-size:14px;font-weight:500}
-.kcf-step .acts{display:flex;flex-wrap:wrap;gap:6px}
-.kcf-chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--kdn-ink-soft,#5b606b);cursor:pointer}
-.kcf-save.is-dirty{background:#0f766e!important;border-color:#0f766e!important;color:#fff!important}
-.kcf-wrap{overflow:auto;max-height:60vh;border-radius:10px}
-.kcf-club thead th{position:sticky;top:0;z-index:1}
-.kcf-club tr.is-miss td{background:#fffaf0}
-.kcf-club td.teach .fix{display:flex;align-items:center;gap:6px}
-.kcf-club td.teach .fix input{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--kdn-line,#e2dfd8);border-radius:8px;background:var(--kdn-surface,#fff);color:var(--kdn-ink,#17181d);font:inherit;font-size:14px}
-.kcf-club tr.is-miss td.teach .fix input{border-color:#f0c98a}
-.kcf-club td.teach .fix.is-changed input{border-color:#0f766e;background:#ecfaf8}
-.kcf-note{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:700;color:#92400e}
-.kcf-none{margin:0;padding:24px;text-align:center;color:var(--kdn-muted,#8a8f99)}
-.kcf-empty{display:grid;justify-items:center;gap:6px;padding:36px 18px;border-radius:16px;border:1.5px dashed var(--kdn-line,#e2dfd8);color:var(--kdn-muted,#8a8f99);text-align:center}
-@media (max-width:860px){.kcf-md,.kcf-md.is-club{grid-template-columns:1fr}.kcf-rail{position:static}.kcf-clubs{max-height:240px}}
-@media (prefers-reduced-motion:reduce){.kcf-parts button,.kcf-seg button,.kcf-clsgrid button,.kcf-clubs button{transition:none}}
-[data-kd-ui="dark"] .kcf-parts{background:#1b1d22!important;border-color:#30333b!important}
-[data-kd-ui="dark"] .kcf .kcf-parts button[role="tab"][aria-selected="true"]{background:#ece9e2!important;color:#17181d!important;box-shadow:none!important}
-[data-kd-ui="dark"] .kcf-seg button[aria-selected="true"],.kcf-seg button[aria-checked="true"]{background:#2b2e35!important;color:#9fe3da!important}
-[data-kd-ui="dark"] .kcf-cls button[aria-checked="true"]{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
-[data-kd-ui="dark"] .kcf-cls button[aria-checked="true"] small{color:#0b3b36!important}
-[data-kd-ui="dark"] .kcf-seg button[aria-checked="true"]{background:#2b2e35!important;color:#9fe3da!important}
-[data-kd-ui="dark"] .kcf-bygrade .g1 i{background:#8abaff!important}
-[data-kd-ui="dark"] .kcf-bygrade .g2 i{background:#66cbbb!important}
-[data-kd-ui="dark"] .kcf-bygrade .g3 i{background:#ffc076!important}
-[data-kd-ui="dark"] .kcf-share{background:#41484c!important}
-[data-kd-ui="dark"] .kcf-facts dd.is-miss{color:#f5c77e!important}
-[data-kd-ui="dark"] .kcf-bygrade .g1 thead th{background:#172338!important;color:#93c5fd!important}[data-kd-ui="dark"] .kcf-bygrade .g2 thead th{background:#183330!important;color:#9fe3da!important}[data-kd-ui="dark"] .kcf-bygrade .g3 thead th{background:#33260f!important;color:#fcd38d!important}
-[data-kd-ui="dark"] .kcf-clsgrid button[aria-selected="true"]{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
-[data-kd-ui="dark"] .kcf-clsgrid button[aria-selected="true"] small{color:#0b3b36!important}
-[data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"]{background:#183330!important}[data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"] em{background:#91e1d5!important;color:#113833!important}
-[data-kd-ui="dark"] .kcf-clubs button[aria-selected="true"] b,[data-kd-ui="dark"] .kcf-t td.club button{color:#7dd3c8!important}
-[data-kd-ui="dark"] .kcf-t thead th.h-club,[data-kd-ui="dark"] .kcf-step dt{background:#183330!important;color:#9fe3da!important}
-[data-kd-ui="dark"] .kcf-t thead th.h-teach{background:#3a2516!important;color:#fdba8c!important}
-[data-kd-ui="dark"] .kcf-club tr.is-miss td,[data-kd-ui="dark"] .kcf-kpi .warn{background:#2b2418!important}
-[data-kd-ui="dark"] .kcf-t td.teach.is-miss,[data-kd-ui="dark"] .kcf-t .miss,[data-kd-ui="dark"] .kcf-kpi .warn dd,[data-kd-ui="dark"] .kcf-note,[data-kd-ui="dark"] .kcf-clubs .is-miss small,[data-kd-ui="dark"] .kcf-link{color:#f5c77e!important}
-[data-kd-ui="dark"] .kcf-step .no{background:#ece9e2!important;color:#17181d!important}[data-kd-ui="dark"] .kcf-step.is-done .no{background:#22c55e!important;color:#052e16!important}
-[data-kd-ui="dark"] .kcf-save.is-dirty{background:#14b8a6!important;border-color:#14b8a6!important;color:#04201d!important}
-[data-kd-ui="dark"] .kcf-club td.teach .fix.is-changed input{background:#183330!important;border-color:#2c8a80!important}
-@media screen and (min-width:1001px) {
-  html:root[data-kd-ui] body .kdr-page .kcf {
-    & .kcf-cls button[aria-checked=true] small {color:inherit!important;opacity:1}
-    & .kcf-cls button small {font-size:13px}
-    & .kcf-clubs :is(b,small) {white-space:normal;overflow-wrap:anywhere}
-    & .kcf-t {
-      & :is(th,td) {height:36px; font-size:14px; line-height:1.4; vertical-align:middle}
-      & td.n {font-weight:600; font-variant-numeric:tabular-nums}
-      & col.c-name {width:106px}
-      & col.c-teach {width:138px}
-      & td.nm {font-weight:600; font-size:15px}
-      & td:is(.nm,.teach,.club), & td.club button {
-        overflow-wrap:anywhere; white-space:normal; word-break:keep-all; text-wrap:balance; max-width:100%;
-      }
-    }
-  }
-}
-`;

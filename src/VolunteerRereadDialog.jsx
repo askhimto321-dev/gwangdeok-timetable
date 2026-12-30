@@ -12,7 +12,15 @@ function Values({row, before}) {
   </span>;
 }
 
-export default function RereadDialog({plan, busy, onApply, onCancel}) {
+function RosterStatus({old,next,rosterName}) {
+  const name=rosterName(next.grade,next.cls,next.no);
+  const match=name && name.replace(/\s/g,"")===String(next.name||"").replace(/\s/g,"");
+  const reason=old.struck?"제외 이력":next.struck?"제외 표시":next.inferred || next.suggestions?.length?"명렬 후보 확인":
+    !name?"명렬 미연결":!match?"이름 확인 필요":"";
+  return <span className="vr-roster" data-check={!!reason}>{reason || "번호·이름 일치"}</span>;
+}
+
+export default function RereadDialog({plan, busy, onApply, onCancel, rosterName}) {
   const dialog=useRef(null);
   const {entries,blocked,endDates=[]}=plan;
   const hasChoices=entries.length>0 || endDates.length>0;
@@ -120,7 +128,7 @@ export default function RereadDialog({plan, busy, onApply, onCancel}) {
       </div>
     </div>}
     {!!entries.length && <div className="vr-scroll" key={page+"-"+filter+"-"+search}>
-      <table><thead><tr><th scope="col">선택</th><th scope="col">확인서 원본</th><th scope="col">기존 값 유지</th><th scope="col">인식값으로 변경</th></tr></thead>
+      <table><thead><tr><th scope="col">선택</th><th scope="col">확인서 원본</th><th scope="col">기존 값 유지</th><th scope="col">인식값으로 변경</th><th scope="col" className="vr-head-status">명렬 대조</th></tr></thead>
         <tbody>{shown.map(item=>{
           const {id,old,next,label,i}=item;
           const useNext=selected.has(id);
@@ -143,6 +151,7 @@ export default function RereadDialog({plan, busy, onApply, onCancel}) {
                 <small>{next.inferred || (next.suggestions?.length?"명렬 후보 확인 필요":item.changed?"":"기존 값과 같음")}</small>
               </span>
             </label></td>
+            <td className="vr-status"><RosterStatus old={old} next={next} rosterName={rosterName}/></td>
           </tr>;
         })}</tbody>
       </table>
