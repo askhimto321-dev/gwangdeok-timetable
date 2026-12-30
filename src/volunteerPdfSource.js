@@ -95,7 +95,7 @@ export function pdfViewer(read,render) {
     if (pages.size>6) pages.delete(pages.keys().next().value);
     return job;
   }
-  return {page,remember};
+  return {page,remember,source};
 }
 
 // 복구 파일의 본문을 검증한 다음에만 호출한다. 원본 목록을 읽은 뒤 다른 사람이 교체했으면 중단한다.

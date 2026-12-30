@@ -33,12 +33,16 @@ export function relatedForms(forms, neis, matchedIds = new Set()) {
     const activity = similarity >= 0.75;
     const clue = date && activity ? "같은 시작일·유사 활동" : date ? "같은 시작일" : "유사 활동";
     const score = (date ? 4 : 0) + (activity ? 4 : 0) + similarity;
-    let best = null, inClass = false;
+    let best = null, inClass = false, otherExcluded = false;
     for (const [rowIndex, row] of (form.rows || []).entries()) {
       if (+row.grade !== +neis.grade || +row.cls !== +neis.cls || isFillerName(row.name)) continue;
       inClass = true;
       const number = positive(neis.no) && +row.no === +neis.no;
       const sameName = !!name && clean(row.name) === name;
+      if (row.struck && number && name && !sameName) {
+        otherExcluded = true;
+        continue;
+      }
       const unknownDate=!form.start && number && sameName;
       if (!(number || sameName) || !(date || activity || unknownDate)) continue;
       const reason = number ? (sameName ? "학번·이름 일치" : "학번 일치 · 이름 확인 필요")
@@ -50,8 +54,10 @@ export function relatedForms(forms, neis, matchedIds = new Set()) {
     }
     if (best) results.push(best);
     else if (inClass && date && activity) {
-      const rowIndex = CLASS_WIDE_RE.test(form.content) && !(form.pages > 1) ? excludedPosition(form.rows, neis) : null;
-      results.push({form, rowIndex, rank:score, reason:rowIndex == null
+      const rowIndex = !otherExcluded && CLASS_WIDE_RE.test(form.content) && !(form.pages > 1) ? excludedPosition(form.rows, neis) : null;
+      results.push({form, rowIndex, rank:score, reason:otherExcluded
+        ? "번호만 같은 제외 행이 있어 이름과 원본을 다시 확인해야 합니다."
+        : rowIndex == null
         ? "같은 반 · 같은 시작일·유사 활동 · 해당 학생 줄 미확인"
         : "앞뒤 번호로 추정한 제외된 줄 · 원본에서 번호 확인 필요"});
     }
