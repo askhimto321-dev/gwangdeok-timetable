@@ -2,6 +2,8 @@
 // 이미지 처리(격자·기울기)는 순수 함수라 브라우저·테스트에서 같이 써요.
 // 글자 읽기(ocr)는 밖에서 넣어 줘요: ocr({ g, w, x0, y0, x1, y1 }, "digit" | "text") → { text, conf }
 
+import { spellingOnly, isSpellingAccepted } from "./volunteerSpelling.js";
+
 export const DARK = 150;
 const LINE_DARK = 200; // 흐리게 스캔된 표 선도 잡게 글자보다 넉넉히
 
@@ -613,7 +615,7 @@ export function buildLedger(forms, { classSize } = {}) {
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
     const flags = row.checked ? [] : [...new Set([...(row.warn || []).filter(k => k !== "seq"), ...(row.moved || row.movedFrom ? ["id"] : []), ...(row.readName ? ["name"] : []), ...(row.recheck ? ["recheck"] : [])])];
-    s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", readName: row.readName || "", moved: row.moved || row.movedFrom || "", flags, checked: !!row.checked, hasImg: !!form.hasImg });
+    s.items.push({ formId: form.id, rowIndex, ...(row.acceptedSpelling ? {acceptedSpelling:row.acceptedSpelling} : {}), start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", readName: row.readName || "", moved: row.moved || row.movedFrom || "", flags, checked: !!row.checked, hasImg: !!form.hasImg });
   }); });
   return [...map.values()].map(s => {
     // 같은 활동(내용·시작·종료가 같음)이 확인서 두 장에 겹쳐 나오면 한 줄로(시간은 한 번만), 겹친 수를 남겨요
@@ -735,7 +737,7 @@ export function compareWithNeis(ledger, neisRows) {
     // 확인서 줄 × 나이스 줄 점수를 모두 구해 높은 짝부터 맺어요(같은 활동이 1·2학기에 따로 있어도 날짜·시간으로 바른 짝)
     const items = s?.items || [];
     const pairs = [];
-    items.forEach((item, ii) => neis.forEach((r, ri) => { let score = similar(item.content, r.content); if (r.start === item.start) score += 0.3; if ((r.end || "") === (item.end || "")) score += 0.1; if (Number(r.hours) === Number(item.hours)) score += 0.05; if (score >= 0.8) pairs.push([score, ii, ri]); }));
+    items.forEach((item, ii) => neis.forEach((r, ri) => { let score = spellingOnly(item.content,r.content) ? 1 : similar(item.content, r.content); if (r.start === item.start) score += 0.3; if ((r.end || "") === (item.end || "")) score += 0.1; if (Number(r.hours) === Number(item.hours)) score += 0.05; if (score >= 0.8) pairs.push([score, ii, ri]); }));
     pairs.sort((a, b) => b[0] - a[0]);
     const matchOf = new Map(); const usedItem = new Set();
     pairs.forEach(([, ii, ri]) => { if (usedItem.has(ii) || neis[ri].used) return; usedItem.add(ii); neis[ri].used = true; matchOf.set(ii, neis[ri]); });
@@ -748,9 +750,10 @@ export function compareWithNeis(ledger, neisRows) {
         if (best.start !== item.start) issues.push("start");
         if ((best.end || "") !== (item.end || "")) issues.push("end");
         if (!sameArea(best.area, item.area)) issues.push("area");
-        if (!sameText(best.content, item.content)) issues.push("content");
+        const spellingAccepted=isSpellingAccepted(item,best);
+        if (!spellingAccepted && !sameText(best.content, item.content)) issues.push("content");
         if (Number(best.hours) !== Number(item.hours)) issues.push("hours");
-        lines.push({ status: issues[0] ? ISSUE_ORDER.find(k => issues.includes(k)) : "ok", issues, form: item, neis: best });
+        lines.push({ status: issues[0] ? ISSUE_ORDER.find(k => issues.includes(k)) : "ok", issues, form: item, neis: best, ...(spellingAccepted ? {spellingAccepted:true} : {}) });
       } else lines.push({ status: "missing", issues: ["missing", ...issues], form: item, neis: null });
     });
     neis.filter(r => !r.used).forEach(r => lines.push({ status: "extra", issues: ["extra"], form: null, neis: r }));
@@ -908,7 +911,7 @@ export function storedScanRow({crop,box,conf,suggestions,...row}) {
 // 나머지 줄과(확인서를 손대지 않았으면) 활동명·장소는 새로 읽은 값으로. 반환: { form, rowMap } (새 줄 번호 → 판독 줄 번호)
 export function mergeReread(saved, rec) {
   const key = r => `${r.grade}-${r.cls}-${r.no}`;
-  const keep = (saved.rows || []).filter(r => r.checked || r.edited);
+  const keep = (saved.rows || []).filter(r => r.checked || r.edited || r.acceptedSpelling);
   const used = new Set();
   const rows = []; const rowMap = {};
   (rec.rows || []).forEach((nr, ni) => {

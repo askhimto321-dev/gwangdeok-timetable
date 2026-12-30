@@ -112,9 +112,6 @@
     & .kv-related-info {gap:3px;background:var(--rw-soft,var(--kdn-surface-2))}
     & .kvt-detail .kv-related .ph {position:relative;min-width:0;margin:0}
     & .kvt-detail .kv-related .kv-cert-title {display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:13px}
-    & .kvt-detail .kv-related .kvc-preview figure {margin:0;overflow:auto;max-width:100%;height:330px}
-    & .kvt-detail .kv-related .kvc-preview figure>img {display:block;margin:auto;max-width:none!important;width:auto}
-    & .kvt-detail .kv-related .kvc-zoom {display:flex;justify-content:center}
   }
 }
 
@@ -137,5 +134,65 @@
     & .kv-link button {min-height:38px;font-size:14px}
     & .kv-link button.is-main {background:var(--kdn-accent,#006956)!important;color:var(--kdn-accent-ink,white)!important}
     & .kv-link [role=alert] {font-weight:700;color:var(--rw-warn,#86420a)}
+  }
+}
+
+@media screen {
+  html:root body #root .kdn-app .kvc {
+    & .kvc-match {container:certificate / inline-size}
+    @container certificate (min-width:750px) {
+      & .kvc-match .kvt-d:has(.kvc-preview) {grid-template-columns:minmax(0,1.1fr) minmax(356px,1fr)}
+    }
+    @container certificate (max-width:749px) {
+      & .kvc-match .kvt-d {grid-template-columns:minmax(0,1fr)}
+    }
+    & .kvt-d .ph:has(.kvc-preview) {
+      min-width:0;grid-template-columns:minmax(0,1fr);padding:0;gap:0;
+      background:var(--rw-paper,var(--kdn-surface));border:1px solid var(--rw-line,var(--kdn-line));border-radius:10px;
+      & .kv-cert-title {
+        display:flex;gap:6px;align-items:center;min-height:0;padding:10px 12px 2px;
+        font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:normal;
+      }
+      & .kv-cert-title svg {flex:none}
+    }
+    & .ph>.kvc-preview {
+      min-width:0;border:0;
+      & .kvc-zoom {position:static;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px;padding:8px}
+      & .kvc-zoom button {
+        display:inline-flex;gap:5px;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:5px 8px;
+        font:inherit;font-weight:650;font-size:14px;line-height:1.4;white-space:nowrap;cursor:pointer;
+        color:var(--rw-ink,var(--kdn-ink));background:var(--rw-paper,var(--kdn-surface));
+        border:1px solid var(--rw-edge,var(--kdn-line));border-radius:7px;
+      }
+      & .kvc-zoom button:nth-child(2) {min-width:62px;font-variant-numeric:tabular-nums}
+      & .kvc-zoom button:disabled {opacity:.45;cursor:default}
+      & .kvc-zoom button:last-child {margin-inline-start:auto;color:var(--rw-accent,var(--kdn-accent-text))}
+      & .kvc-zoom .kv-page-open {background:var(--rw-pale,var(--kdn-accent-soft));border-color:currentColor}
+      & .kvc-zoom button:hover:not(:disabled) {background:var(--rw-hover,var(--kdn-surface-2))}
+      & .kv-page-scroll {
+        display:block;overflow:auto;min-width:0;max-width:100%;height:clamp(360px,calc(100dvh - 390px),790px);
+        background:var(--rw-soft,var(--kdn-surface-2));margin:0;padding:0;
+        border-top:1px solid var(--rw-line,var(--kdn-line));border-radius:0 0 9px 9px;
+        & img {display:block;margin:auto;max-width:none!important;max-height:none;height:auto;box-shadow:none}
+      }
+      & .kv-page-scroll:focus-visible {outline:2px solid var(--rw-accent,var(--kdn-accent-text));outline-offset:-2px}
+      & .kv-page-dialog[open] {
+        display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+        margin:auto;padding:0;width:min(96vw,1320px);max-width:96vw;height:96dvh;max-height:96dvh;overflow:hidden;
+        color:var(--rw-ink,var(--kdn-ink));background:var(--rw-paper,var(--kdn-surface));
+        border:1px solid var(--rw-line,var(--kdn-line));border-radius:12px;
+        &::backdrop {background:rgb(8 24 35/.64)}
+        & strong {align-self:center;padding:8px 14px;white-space:normal;overflow-wrap:anywhere;font-size:15px}
+        & .kv-page-scroll {grid-column:1/-1;min-height:0;height:100%;overscroll-behavior:contain}
+      }
+      @media (max-width:640px) {
+        & .kv-page-dialog[open] {
+          grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
+          & strong {font-size:14px;padding:9px 10px 0}
+        }
+        & .kvc-zoom button {min-width:34px;padding-inline:6px}
+        & .kv-page-scroll {height:clamp(260px,42dvh,440px)}
+      }
+    }
   }
 }

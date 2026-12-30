@@ -1,0 +1,13 @@
+@media screen {
+  html:root body #root .kvc .kvt-d .kv-spelling {
+    background:var(--kdn-accent-soft,#e4f4ef);color:var(--kdn-accent-text,#005f50);
+    display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;border-radius:8px;
+    font-weight:650;font-size:14px;line-height:1.5;text-align:left;word-break:keep-all;
+    & span {margin-right:auto}
+    & .kvt-btn {min-height:36px;font-size:14px;padding:6px 9px}
+    @media(max-width:620px) {
+      & span {width:100%}
+      & .kvt-btn {flex:auto}
+    }
+  }
+}
