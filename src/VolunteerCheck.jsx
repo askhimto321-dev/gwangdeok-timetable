@@ -1,3 +1,5 @@
+import { canReviewSpelling, spellingGroup, setSpellingReview } from "./volunteerSpelling.js";
+import "./volunteerSpelling.css";
 import { rosterIndex, checkWithRoster, reviewCandidates } from "./volunteerRoster.js";
 import VolunteerLink from "./VolunteerLink.jsx";
 import { linkVolunteerRow } from "./volunteerLink.js";
@@ -16,7 +18,7 @@ import { volunteerTabCounts, volunteerFileList, VolunteerConflict, checkNeisClas
 import VolunteerSummary from "./VolunteerSummary.jsx";
 import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ListChecks, Columns2, AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, ListChecks, Columns2, AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Maximize2, Minus, Pencil, Plus, Printer, RotateCcw, Search, StickyNote, Trash2, Upload, X } from "lucide-react";
 import StartPanel from "./StartPanel.jsx";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, verifyVolunteerPdfCopy, updateStorage, writeStorage } from "./storage.js";
 import { areaFor, periodWarning, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, storedScanRow, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
@@ -601,7 +603,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       if (!complete.length) return;
       const plan=planReread(complete);
       if (needsRereadReview(plan)) {
-        setComparison({...plan,year});
+        setComparison({...plan,year,freshCount:fresh.length});
         return;
       }
       const imgsOf = new Map();
@@ -885,6 +887,42 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       showToast("확인서에 "+hours+"시간을 연결했습니다. 나이스 원본은 그대로입니다.");
     } finally { setPosting(false); }
   };
+  const spellingControls = line => {
+    if (!canReviewSpelling(line)) return null;
+    const group=spellingGroup(compared,line);
+    const accepted=!!line.spellingAccepted;
+    const review=async lines=>{
+      if (!canEdit || busy || posting || loadFailed || comparison) return;
+      if (lines.length>1) {
+        const classes=new Set(lines.map(l=>l.neis.grade+"-"+l.neis.cls));
+        if (!window.confirm(line.form.content+" · "+shortPeriod(line.form.start,line.form.end)+
+          "\n"+line.neis.grade+"학년 "+classes.size+"개 반의 같은 표기 차이 "+lines.length+"건을 "+(accepted?"인정 취소":"인정")+"할까요?"+
+          "\n활동명 원문은 그대로 두고 시간·기간 등 다른 항목은 계속 대조합니다.")) return;
+      }
+      setPosting(true);
+      try {
+        const at=Date.now();
+        const ok=await save(cur=>setSpellingReview(cur,doc,lines,!accepted,by,at));
+        if (ok) {
+          setIssueFilter("");
+          setPickKey(picked.key);
+          setLineChoice(picked.key+"|"+lineKey(line));
+          showToast("활동명 표기 차이 "+lines.length+"건을 "+(accepted?"인정 취소했습니다.":"인정했습니다."));
+        }
+      } finally {setPosting(false);}
+    };
+    const disabled=busy || posting || loadFailed || !!comparison;
+    return <div className="kv-spelling">
+      <span>{accepted?"표기 차이 인정됨 · 원문 유지":"가운데점·띄어쓰기 차이"}</span>
+      {canEdit && <>
+        <button type="button" data-kdn-bare className="kvt-btn" disabled={disabled} onClick={()=>review([line])}
+          title="이 학생의 활동명만 처리합니다">{accepted?"인정 취소":"표기 차이 인정"}</button>
+        {group.length>1 && <button type="button" data-kdn-bare className="kvt-btn" disabled={disabled} onClick={()=>review(group)}>
+          같은 표기 차이 {group.length}건 {accepted?"인정 취소":"인정"}
+        </button>}
+      </>}
+    </div>;
+  };
   const compareDetail = line => {
     if (!line) return <p className="kvc-empty">이 학생의 봉사활동 기록이 없습니다.</p>;
     const f = line.form, n = line.neis;
@@ -906,7 +944,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         if (ok !== false) setNotes(prev => prev[draftKey] === note ? { ...prev, [draftKey]:"" } : prev);
       } finally { setPosting(false); }
     };
-    return <LineDetail key={draftKey} featured student={picked} year={year} line={line} f={f} n={n} src={src} flag={!!f.flags?.length}
+    return <LineDetail key={draftKey} featured student={picked} year={year} line={line} f={f} n={n} spelling={spellingControls(line)} src={src} flag={!!f.flags?.length}
       neisKs={line.issues} canEdit={canEdit} onAdopt={k => adoptNeis(line,k)} onHours={v => setHours(f.formId,f.rowIndex,v)}
       onChecked={() => setChecked(f.formId,f.rowIndex)} onUnchecked={() => setChecked(f.formId,f.rowIndex,false)} onEdit={() => editForm(f.formId)}
       rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{formId:f.formId,rowIndex:f.rowIndex,name:pickedRoster}])}>
@@ -1085,7 +1123,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           {!shown.length && <p className="kvc-note">{desk ? "표시할 학생이 없습니다" : "학생이 없어요."}</p>}
         </aside>
         <section className="kvc-sheet" ref={sheetRef} onKeyDown={event => {
-          if (!compareMode || event.key !== "Escape" || event.defaultPrevented || event.target.closest("input,select,textarea,[role=dialog],[contenteditable]")) return;
+          if (!compareMode || event.key !== "Escape" || event.defaultPrevented || event.target.closest("input,select,textarea,dialog,[role=dialog],[contenteditable]")) return;
           event.preventDefault();
           returnToLedger();
         }}>
@@ -1175,7 +1213,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                 const RS = nvRow ? 2 : undefined;
                 const tone = neisKs.some(k => k !== "extra") ? "bad" : neisKs.includes("extra") || line.status === "extra" ? "info" : flag || off ? "warn" : "ok";
                 const label = !f && n ? (related.get(line)?.length ? "후보 "+related.get(line).length+"장" : "미연결") :
-                  neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : "";
+                  neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : line.spellingAccepted ? "표기 인정" : "";
                 const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
                 const canOpen = !!(f || n);
                 return <React.Fragment key={i}>
@@ -1199,7 +1237,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                   </tr>
                   {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}>{has("start") && <td className="d c1">{nv("start")}</td>}{has("end") && <td className="d">{nv("end")}</td>}{has("area") && <td className="a">{nv("area")}</td>}{has("content") && <td className="c">{nv("content")}</td>}</tr>}
                   {open && !f && <tr className="kvt-detail"><td colSpan={ledgerColumns}>{compareDetail(line)}</td></tr>}
-                  {open && f && <tr className="kvt-detail"><td colSpan={ledgerColumns}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? pdfSource(fm,doc.pdfs,f.rowIndex) : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
+                  {open && f && <tr className="kvt-detail"><td colSpan={ledgerColumns}><LineDetail year={year} line={line} f={f} n={n} spelling={spellingControls(line)} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? pdfSource(fm,doc.pdfs,f.rowIndex) : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={ledgerColumns} className="none">기록이 없어요.</td></tr>}
               </tbody>
@@ -1897,7 +1935,7 @@ function VolunteerPrint({ year,view,picked,lines,forms,neis,compared,todo }) {
   </RecordWorkspacePrint>;
 }
 
-function LineDetail({ featured = false, student, children, year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
+function LineDetail({ featured = false, student, children, spelling, year, line, f, n, flag, neisKs, canEdit, onAdopt, onHours, onChecked, onUnchecked, onEdit, onMemo = null, rosterNm = "", onRosterName, src = null }) {
   const modern = isNewUi();
   const rosterDiff = !!(rosterNm && f.name && !sameName(f.name, rosterNm));
   const marks = [...new Set([...(line.issues.includes("hours") || f.flags.includes("hours") ? ["hours"] : []), ...(f.flags.includes("id") || line.issues.includes("id") || f.flags.some(k => ["grade", "cls", "no"].includes(k)) ? ["id"] : []), ...(f.flags.includes("name") || line.issues.includes("name") ? ["name"] : [])])];
@@ -1912,7 +1950,7 @@ function LineDetail({ featured = false, student, children, year, line, f, n, fla
     if (line.issues.includes("start")) add("start", "시작일", neisDot(f.start), neisDot(n.start));
     if (line.issues.includes("end")) add("end", "종료일", neisDot(f.end) || "(없음)", neisDot(n.end) || "(없음)");
     if (line.issues.includes("area")) add("area", "영역", f.area || "해당없음", n.area || "해당없음");
-    if (line.issues.includes("content")) add("content", "활동명", f.content, n.content);
+    if (line.issues.includes("content") || spelling) add("content", "활동명", f.content, n.content, line.issues.includes("content"));
   }
   const why = [];
   if (featured && n && neisKs.includes("name")) why.push(`확인서 이름은 '${f.name}', 나이스 이름은 '${n.name}'입니다.`);
@@ -1948,8 +1986,9 @@ function LineDetail({ featured = false, student, children, year, line, f, n, fla
       {why.length > 0 && <ul className="why">{why.map((w, k) => <li key={k}>{w}</li>)}</ul>}
       <table className="kvt-cmp"><thead><tr><th>항목</th><th>확인서</th><th>나이스</th><th>{featured && "대조"}</th></tr></thead><tbody>
         <tr className={line.issues.includes("hours") ? "is-diff" : ""}><th>인정 시간</th><td>{canEdit ? <HoursInput value={f.hours} onCommit={onHours} /> : f.hours}</td><td>{n ? n.hours : "–"}</td><td>{featured && !n && "–"}{featured && n && !line.issues.includes("hours") && <Check size={15} aria-label="일치"/>}{canEdit && line.issues.includes("hours") && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt("hours")} aria-label="확인서 인정 시간을 나이스 값으로 적용" title="확인서 인정 시간을 나이스 값으로 변경">{featured ? "값 적용" : "나이스 값으로"}</button>}</td></tr>
-        {rows.map(r => <tr key={r.k} className={r.adopt ? "is-diff" : ""}><th>{r.label}</th><td>{r.k === "content" && r.adopt ? <Marked text={r.a} other={r.b} /> : r.a}</td><td>{r.k === "content" && r.adopt ? <Marked text={r.b} other={r.a} /> : r.b}</td><td>{canEdit && r.adopt && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt(r.k)} aria-label={`${r.label}에 나이스 값 적용`} title="같은 활동 확인서 모두에 나이스 값을 적용해요">{featured ? "값 적용" : "나이스 값으로"}</button>}{modern && n && !r.adopt && <Check size={15} aria-label="일치" />}{featured && !n && "–"}</td></tr>)}
+        {rows.map(r => <tr key={r.k} className={r.adopt ? "is-diff" : ""}><th>{r.label}</th><td>{r.k === "content" && r.adopt ? <Marked text={r.a} other={r.b} /> : r.a}</td><td>{r.k === "content" && r.adopt ? <Marked text={r.b} other={r.a} /> : r.b}</td><td>{canEdit && r.adopt && !(r.k==="content" && spelling) && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => onAdopt(r.k)} aria-label={`${r.label}에 나이스 값 적용`} title="같은 활동 확인서 모두에 나이스 값을 적용해요">{featured ? "값 적용" : "나이스 값으로"}</button>}{modern && n && !r.adopt && <Check size={15} aria-label="일치" />}{r.k==="content" && spelling && r.adopt && <span>표기 차이</span>}{featured && !n && "–"}</td></tr>)}
       </tbody></table>
+      {spelling}
       {children}
       <div className="acts">
         {rosterDiff && canEdit && onRosterName && <button type="button" data-kdn-bare className="kvt-btn is-pri" onClick={onRosterName}><Check size={15} /> 전산 이름 '{rosterNm}'으로</button>}
@@ -2135,12 +2174,60 @@ function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
   </div>;
 }
 
+// 100%는 창 너비 기준. 확대 전 보고 있던 부분이 가운데에 남도록 한다.
+function PageView({src,alt,action}) {
+  const [zoom,setZoom]=useState(100);
+  const frame=useRef(null);
+  const center=useRef(null);
+  function changeZoom(value) {
+    const el=frame.current;
+    if (value===zoom) return;
+    center.current=[(el.scrollLeft+el.clientWidth/2)/el.scrollWidth,(el.scrollTop+el.clientHeight/2)/el.scrollHeight];
+    setZoom(value);
+  }
+  React.useLayoutEffect(()=>{
+    const el=frame.current;
+    if (!center.current) return;
+    const [x,y]=center.current;
+    el.scrollLeft=x*el.scrollWidth-el.clientWidth/2;
+    el.scrollTop=y*el.scrollHeight-el.clientHeight/2;
+  },[zoom]);
+  return <>
+    <div className="kvc-zoom">
+      <button type="button" data-kdn-bare aria-label="축소" disabled={zoom<=50} onClick={()=>changeZoom(zoom-25)}><Minus size={17}/></button>
+      <button type="button" data-kdn-bare title="너비 맞춤" aria-label={"너비 맞춤 · 현재 "+zoom+"%"} onClick={()=>changeZoom(100)}>{zoom}%</button>
+      <button type="button" data-kdn-bare aria-label="확대" disabled={zoom>=300} onClick={()=>changeZoom(zoom+25)}><Plus size={17}/></button>
+      {action}
+    </div>
+    <figure ref={frame} tabIndex={0} className="kv-page-scroll" aria-label={alt}>
+      <img style={{width:zoom+"%"}} src={src} alt={alt}/>
+    </figure>
+  </>;
+}
+
+function CertificatePage({src,alt}) {
+  const modal=useRef(null);
+  const opener=useRef(null);
+  const [expanded,setExpanded]=useState(false);
+  React.useLayoutEffect(()=>{
+    if (expanded) modal.current.showModal();
+  },[expanded]);
+  return <>
+    <PageView src={src} alt={alt} action={<button ref={opener} type="button" data-kdn-bare
+      className="kv-page-open" aria-haspopup="dialog" onClick={()=>setExpanded(true)}><Maximize2 size={16}/>크게 보기</button>}/>
+    {expanded && <dialog ref={modal} aria-label="확인서 원본 크게 보기" className="kv-page-dialog"
+      onClose={()=>{setExpanded(false);opener.current?.focus({preventScroll:true});}}>
+      <strong>{alt}</strong>
+      <PageView src={src} alt={alt} action={<button type="button" data-kdn-bare onClick={()=>modal.current.close()}><X size={17}/>닫기</button>}/>
+    </dialog>}
+  </>;
+}
+
 // 확인서 원본 한 쪽 전체: 저장된 PDF에서 그 쪽만 그려 보여요(통과·확인 완료한 확인서도)
 // PDF가 열리지 않을 때도 저장된 머리글과 이 학생의 명단 줄을 볼 수 있다.
 function FullPage({pdfKey,page,file,featured=false,fallback=null}) {
   const {viewer,upload,revision}=React.useContext(PdfContext);
   const [show,setShow]=useState(featured);
-  const [zoom,setZoom]=useState(100);
   const [attempt,retry]=React.useReducer(n=>n+1,0);
   const [state,setState]=useState(null);
   const key=JSON.stringify([pdfKey,page,revision,attempt]);
@@ -2148,7 +2235,6 @@ function FullPage({pdfKey,page,file,featured=false,fallback=null}) {
   useEffect(()=>{
     if (!show || !pdfKey || !page) return;
     let alive=true;
-    setZoom(100);
     viewer.page(pdfKey,page).then(src=>{
       if (alive) setState({key,src});
     },e=>{
@@ -2172,19 +2258,14 @@ function FullPage({pdfKey,page,file,featured=false,fallback=null}) {
     </div>
     {fallback}
   </div> : <p className="kvc-fullpage-none" role="status"><Loader2 size={14} className="spin"/> 원본을 불러오는 중입니다.</p>;
-  const image=current?.src && <img key={key} style={featured ? {height:zoom+"%"} : undefined} src={current.src} alt={file+" "+page+"쪽 원본"}/>;
+  const alt=file+" "+page+"쪽 원본";
   if (featured) return <div className="kvc-preview">
-    {image && <div className="kvc-zoom">
-      <button type="button" data-kdn-bare aria-label="축소" disabled={zoom<=75} onClick={()=>setZoom(zoom-25)}>−</button>
-      <button type="button" data-kdn-bare aria-label="크기 초기화" onClick={()=>setZoom(100)}>{zoom}%</button>
-      <button type="button" data-kdn-bare aria-label="확대" disabled={zoom>=250} onClick={()=>setZoom(zoom+25)}>+</button>
-    </div>}
-    <figure key={key}>{image || status}</figure>
+    {current?.src ? <CertificatePage key={key} src={current.src} alt={alt}/> : status}
   </div>;
   if (!pdfKey || !page) return status;
   return <div className="kvc-fullpage">
     <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={show} onClick={()=>{if(!show)retry();setShow(!show);}}><FileText size={15}/> {show ? "원본 쪽 접기" : `원본 쪽 전체 보기 · ${page}쪽`}</button>
-    {show && (image ? <figure><figcaption>{file} · {page}쪽</figcaption>{image}</figure> : status)}
+    {show && (current?.src ? <figure><figcaption>{file} · {page}쪽</figcaption><img src={current.src} alt={alt}/></figure> : status)}
   </div>;
 }
 

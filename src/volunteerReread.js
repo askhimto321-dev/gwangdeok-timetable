@@ -32,8 +32,19 @@ export function findSavedForm(forms, rec, stored=false, sourceName="") {
   return related[0] || null;
 }
 
-export const protectedRow = row => !!(row.edited || row.checked || row.struck || row.memoed || row.recheck);
+export const protectedRow = row => !!(row.edited || row.checked || row.struck || row.memoed || row.acceptedSpelling || row.recheck);
 export const protectedForm = form => form.reviewed || form.edited || form.issue || form.rows.some(protectedRow);
+
+// 학생 행의 선택과 기간 보완은 독립적이다. 필터 바깥에서 고른 값도 유지한다.
+export function setRereadChoice(selected, scope, useNext) {
+  const result=new Set(selected);
+  for (const {id} of scope) {
+    if (!Number.isInteger(id)) continue;
+    if (useNext) result.add(id);
+    else result.delete(id);
+  }
+  return result;
+}
 
 const samePdfPage = (saved,rec) => !!saved.pdfKey && !!rec.pdfKey && samePage(saved,rec);
 // 새 판독에서 여백·취소선이 발견된 경우를 포함해 학생 값이 달라지면 비교 후 저장한다.
@@ -70,7 +81,7 @@ export function planReread(matches) {
     }
     const items=rec.rows.map((next,i)=>{
       const old=saved.rows[i], changed=!sameValues(old,next);
-      const manual=!!(old.edited || old.struck || next.struck || next.edited);
+      const manual=!!(old.edited || old.struck || old.acceptedSpelling || next.struck || next.edited);
       const canSelect=changed || !sameSource || protectedRow(old) || !!saved.reviewed || !!old.warn?.length || !!next.warn?.length || !!next.fixed;
       return { id:entries.length+i, label, i, old, next, changed, manual, canSelect,
         initial:changed && !manual && sameSource && !!address(next) && !!next.name && next.hours>0 && !next.suggestions?.length };
@@ -94,7 +105,9 @@ export function planReread(matches) {
 function reopen(next, old) {
   const { checkedAt, checkedBy, memoed, checked, ...values }=storedScanRow(next);
   // 오류 메모 본문은 확인서에 남긴다. 이전 확인 시각과 처리 결과는 새 인식값을 확인한 근거가 아니다.
-  return { ...values, ...(old.edited && sameValues(old,next) ? {edited:true} : {}), recheck:true, checked:false };
+  return { ...values, ...(old.edited && sameValues(old,next) ? {edited:true} : {}),
+    ...(old.acceptedSpelling && sameStudent(old,next) ? {acceptedSpelling:old.acceptedSpelling} : {}),
+    recheck:true, checked:false };
 }
 
 export function applyRereadPlan(current, plan, selected, now, sourceOnly=false) {
@@ -151,6 +164,8 @@ export function applyRereadPlan(current, plan, selected, now, sourceOnly=false) 
 // 수정본은 이름도 동일한 경우에만 이전 확인 정보를 이어받는다.
 export function carryChecks(saved, rows) {
   return rows.map((r,i)=>{
+    const old=saved.rows[i];
+    if (old?.acceptedSpelling && sameStudent(old,r)) r={...r,acceptedSpelling:old.acceptedSpelling};
     if (r.checked) return r;
     const matches=saved.rows.filter(o=>o.checked && sameStudent(o,r) && sameValues(o,r));
     if (matches.length===1 && rows.filter(o=>sameStudent(o,r)).length===1) {
