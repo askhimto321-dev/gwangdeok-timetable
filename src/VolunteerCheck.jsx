@@ -1,6 +1,7 @@
 import { canReviewSpelling, spellingGroup, setSpellingReview } from "./volunteerSpelling.js";
 import "./volunteerSpelling.css";
 import { rosterIndex, checkWithRoster, reviewCandidates } from "./volunteerRoster.js";
+import { createPortal } from "react-dom";
 import VolunteerLink from "./VolunteerLink.jsx";
 import { linkVolunteerRow } from "./volunteerLink.js";
 import { relatedForms } from "./volunteerRelated.js";
@@ -176,7 +177,9 @@ async function exportCheck(fileName, rows) {
   window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export default function VolunteerCheck({ entry, year, rosterFor, by = "", showToast = () => {}, canEdit = true, defaultGrade = "1" }) {
+export const checkViews = [["students", "학생별 대조"], ["todo", "확인 대기"], ["all", "확인서 목록"], ["files", "확인서 파일"], ["neis", "나이스 엑셀"]];
+
+export default function VolunteerCheck({ navSlot, active = true, initialView = "students", onEnter, year, rosterFor, by = "", showToast = () => {}, canEdit = true, defaultGrade = "1" }) {
   const viewer=useMemo(()=>pdfViewer(readVolunteerPdf,async (...args)=>{
     const {renderPdfPages}=await import("./volunteerScan.js");
     return renderPdfPages(...args);
@@ -185,7 +188,9 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reload, setReload] = useState(0);
-  const [shownView, setView] = useState("students");
+  const [shownView, setView] = useState(initialView);
+  const [showRoster, setShowRoster] = useState(false);
+  const [showClasses,setShowClasses] = useState(false);
   const unsavedForm = useRef(false);
   const [pending, setPending] = useState([]); // 방금 읽은 확인서(검토 뒤 저장)
   const [progress, setProgress] = useState(null);
@@ -202,7 +207,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     return () => desktop.removeEventListener("change", update);
   }, [desktop, modern]);
   const [summary, setSummary] = useState(false);
-  const [compareMode,setCompareMode] = useState(false);
+  const [compareMode,setCompareMode] = useState(modern);
   const listRef = useRef(null);
   const activitySelect = useRef(null);
   const sheetRef = useRef(null);
@@ -868,7 +873,18 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const counts = volunteerTabCounts(doc, pending, todo.length, failed.length);
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const neisTitle = neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요";
-  const TABS = [["students", "학생별", null], ["todo", "확인 대기", counts.review, "warn"], ["all", "확인서 목록", counts.forms, "plain"], ["files", "확인서 파일", counts.files, "plain"], ["neis", "나이스 엑셀", neisClasses, "plain"]];
+  const totals = { todo:counts.review, all:counts.forms, files:counts.files, neis:neisClasses };
+  const viewName = checkViews.find(([k])=>k===shownView)?.[1];
+  const navigate = key => {
+    if (key !== shownView && shownView === "all" && unsavedForm.current && !window.confirm("저장하지 않은 확인서 수정 내용이 있습니다. 변경을 취소하고 이동할까요?")) return;
+    if (!active) onEnter?.();
+    if (key !== shownView) setView(key);
+  };
+  const navigation = checkViews.map(([key,label])=>
+    <button key={key} type="button" data-kdn-bare role="tab" title={key === "neis" ? neisTitle : key === "todo" ? "확인할 인식 결과와 읽지 못한 쪽" : undefined}
+      aria-selected={active && shownView === key} onClick={()=>navigate(key)}>{label}
+      {!!totals[key] && loaded && !loadFailed && <em className={key==="todo"?"t-warn":""}>{totals[key]}{key==="neis"?"개 반":""}</em>}
+    </button>);
   const linkStudent = async (neis,student,form,choice,hours,offset) => {
     if (!canEdit || busy || posting || comparison || loadFailed) return "현재 변경 사항을 저장할 수 없습니다.";
     setPosting(true);
@@ -964,13 +980,13 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const hasResults = (compared || ledger).some(s => String(s.grade) === grade && (s.lines || s.items)?.length);
   const gradePrint = (
         <div className="kvc-output" role="group" aria-label={`${grade}학년 결과 출력`}>
-          {!desk && <strong>{grade}학년<span> 결과</span></strong>}
+          {!modern && <strong>{grade}학년<span> 결과</span></strong>}
           <button type="button" data-kdn-bare className="kvc-btn kvc-print" onClick={printCheck} disabled={!hasResults}
             aria-label={`${grade}학년 결과 인쇄 · PDF`} title="학년 전체 점검 결과를 인쇄하거나 PDF로 저장">
-            <Printer size={16} aria-hidden="true"/>{desk ? "학년 결과 인쇄·PDF" : "인쇄·PDF"}</button>
+            <Printer size={16} aria-hidden="true"/>{modern ? "학년 결과 인쇄·PDF" : "인쇄·PDF"}</button>
           <button type="button" data-kdn-bare className="kvc-btn" onClick={downloadCheck} disabled={!hasResults}
             aria-label={`${grade}학년 결과 엑셀`} title="학년 전체 점검 결과를 엑셀로 다운로드">
-            <FileSpreadsheet size={16} aria-hidden="true"/>{desk ? "학년 결과 엑셀" : "엑셀"}</button>
+            <FileSpreadsheet size={16} aria-hidden="true"/>{modern ? "학년 결과 엑셀" : "엑셀"}</button>
         </div>
   );
   const studentPrint = <>
@@ -981,7 +997,6 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const goClass = value => {
     setCls(String(value));
     changeScope();
-    setCompareMode(false);
   };
   const emptyLedger = <div className="vd-empty">
     <FileText size={28} aria-hidden="true"/>
@@ -996,10 +1011,10 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
 
   return <PdfContext.Provider value={{viewer,revision:imageRevision,upload:canEdit && !busy && !loadFailed && !comparison ? ()=>fileRef.current?.click() : null}}>
     <ImageRevision.Provider value={imageRevision}>
-    {!desk && entry}
-    <div className="kvc" data-desk={desk || undefined}>
+    {navSlot && createPortal(navigation, navSlot)}
+    <div className="kvc" data-desk={desk || undefined} data-view={shownView}>
     <style>{CSS}</style>
-    {comparison && comparison.year===year && <RereadDialog plan={comparison} busy={comparisonBusy} onCancel={()=>setComparison(null)} onApply={applyComparison}/>}
+    {comparison && comparison.year===year && <RereadDialog plan={comparison} rosterName={rosterName} busy={comparisonBusy} onCancel={()=>setComparison(null)} onApply={applyComparison}/>}
     {modern && loaded && !loadFailed && summary && shownView === "students" ?
       <VolunteerSummary year={year} grade={grade} cls={cls} students={classStudents} hasNeis={neisClassSet.has(`${grade}-${cls}`)}
         onClose={() => setSummary(false)} onPick={key => {
@@ -1011,18 +1026,8 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         }}/> :
       modern && loaded && !loadFailed && <VolunteerPrint year={year} view={shownView} picked={picked} lines={lineItems} forms={doc.forms} neis={doc.neis} compared={two} todo={todo}/>}
     <div className="kvc-bar">
-      {desk && entry}
-      <div className="kvc-tabs" role="tablist" aria-label="봉사활동 보기">
-        {TABS.map(([k, label, n, tone]) => <button key={k} type="button" data-kdn-bare role="tab" title={k === "neis" ? neisTitle : k === "todo" ? "확인할 인식 결과와 읽지 못한 쪽" : undefined} aria-selected={shownView === k} onClick={event => {
-            if (shownView === k) return;
-            if (shownView === "all" && unsavedForm.current && !window.confirm("저장하지 않은 확인서 수정 내용이 있습니다. 변경을 취소하고 이동할까요?")) return;
-            setView(k);
-            if (window.matchMedia("(max-width:760px)").matches) {
-              const bar=event.currentTarget.closest(".kvc-bar");
-              requestAnimationFrame(()=>bar?.scrollIntoView({block:"start"}));
-            }
-          }}>{desk && k === "students" ? "학생별 대조" : label}{n != null && (!desk || !!n) && loaded && !loadFailed && <em className={n ? `t-${tone}` : ""}>{k === "neis" ? (n ? `${n}개 반` : "없음") : n || (k === "todo" ? "0줄" : k === "all" ? "0장" : "0개")}</em>}</button>)}
-      </div>
+      {!navSlot && <div role="tablist" className="vp-checknav" aria-label="봉사활동 보기">{navigation}</div>}
+      <strong className="vd-viewname">{viewName}</strong>
       <span className="sp" />
       <div className="kvc-acts">
         {canEdit && <VolunteerMenu title={<><Upload size={15}/>자료 올리기</>}>
@@ -1033,7 +1038,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={guideOpen} onClick={()=>setGuideOpen(v=>!v)}>
             <HelpCircle size={15}/>나이스 엑셀 받는 곳</button>
         </VolunteerMenu>}
-        {desk ? <VolunteerMenu output title={<><Printer size={16}/>인쇄·PDF·엑셀</>}>
+        {modern ? <VolunteerMenu output title={<><Printer size={16}/>인쇄·PDF·엑셀</>}>
           {shownView === "students" && <>
             <span>{grade}학년 {cls ? cls+"반" : ""} {picked ? "· "+picked.no+"번 "+(pickedCmp?.neisName || picked.name) : ""}</span>
             {studentPrint}
@@ -1044,7 +1049,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           {gradePrint}
         </VolunteerMenu> : gradePrint}
       </div>
-      {desk && shownView === "students" && !loadFailed && <div className="vd-scope">
+      {modern && shownView === "students" && !loadFailed && <div className="vd-scope">
         <select value={grade} aria-label="봉사활동 학년" onChange={e => {setGrade(e.target.value);goClass("");}}>
           {["1","2","3"].map(g => <option key={g} value={g}>{g}학년</option>)}
         </select>
@@ -1054,13 +1059,14 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         </select>
         <button type="button" data-kdn-bare aria-label="이전 반" disabled={classIndex <= 0} onClick={()=>goClass(classStats[classIndex-1].c)}><ChevronLeft size={16}/></button>
         <button type="button" data-kdn-bare aria-label="다음 반" disabled={classIndex < 0 || classIndex >= classStats.length-1} onClick={()=>goClass(classStats[classIndex+1].c)}><ChevronRight size={16}/></button>
+        {!desk && <button className="vd-classes" data-kdn-bare type="button" aria-expanded={showClasses} onClick={()=>setShowClasses(value=>!value)}>반별 현황<ChevronDown size={14}/></button>}
       </div>}
       <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg" multiple hidden onChange={e => { startScan(e.target.files); e.target.value = ""; }} />
       <input ref={fixRef} type="file" accept=".pdf" hidden onChange={e => { const t = fixTargetRef.current; const f = e.target.files?.[0]; e.target.value = ""; if (!t || !f) return; if (pending.length) { showToast("검토 중인 확인서를 먼저 저장하거나 버려 주세요."); return; } showToast(`'${t.name}' 수정본을 읽어요. 검토한 뒤 '검토 끝, 저장'을 누르면 바꿔요.`); startScan([f], { fixFor: { name: t.name, key: t.pdf?.key || "" } }); }} />
       <input ref={neisRef} type="file" accept=".xlsx,.xls" multiple hidden onChange={e => { uploadNeis([...e.target.files]); e.target.value = ""; }} />
     </div>
     {guideOpen && <NeisGuide onClose={() => setGuideOpen(false)} />}
-    {!desk && shownView === "students" && !loadFailed && <div className="kvc-classbar" data-few={modern && classStats.length <= 4 ? "" : undefined}>
+    {!desk && (!modern || showClasses) && shownView === "students" && !loadFailed && <div className="kvc-classbar" data-few={modern && classStats.length <= 4 ? "" : undefined}>
       <div className="kvc-grade" role="radiogroup" aria-label="학년" onKeyDown={modern ? stepRadio : undefined}>
         {["1", "2", "3"].map(g => <button key={g} type="button" data-kdn-bare role="radio" aria-checked={grade === g}
           tabIndex={modern && grade !== g ? -1 : 0} onClick={() => { setGrade(g); changeScope(); }}>{g}학년</button>)}
@@ -1096,11 +1102,18 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     {!loaded || loadFailed ? <LoadState title="봉사활동 대조 자료"
       error={loaded && loadFailed && "저장된 자료는 그대로입니다. 연결을 확인하고 다시 불러오세요."} onRetry={()=>setReload(n=>n+1)}/>
       : shownView === "students" ? <div className="kvc-main">
-        <aside className="kvc-side">
+        <aside className="kvc-side" data-open={showRoster || !picked}>
           {modern && <div className="kvc-roster-title"><strong>{cls ? grade+"학년 "+cls+"반" : grade+"학년"}</strong>
             <span>{shown.length === classStudents.length ? shown.length : shown.length+" / "+classStudents.length}명</span>
             <button type="button" data-kdn-bare aria-haspopup="dialog" disabled={!classStudents.length} onClick={() => setSummary(true)}>학급 요약</button>
+            <button type="button" data-kdn-bare className="vd-expand" aria-expanded={showRoster || !picked} disabled={!picked} onClick={()=>setShowRoster(v=>!v)}>
+              {showRoster || !picked ? "명단 접기" : "명단 검색"}<ChevronDown size={15}/>
+            </button>
           </div>}
+          {modern && compared && <div className="kvc-compare-tabs vd-filters" role="group" aria-label="대조 결과">
+                  {[["","전체",classStudents.length],["any","불일치",classProblems],["match","일치",classStudents.filter(matches).length]].map(([key,label,total]) =>
+                    <button type="button" key={key} data-kdn-bare aria-pressed={issueFilter === key} disabled={!total && key!==""} onClick={() => { setQuery("");setIssueFilter(key);setShowRoster(true); }}>{label} {total || 0}명</button>)}
+                </div>}
           <label className="kvc-search"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="이름 · 번호" aria-label="학생 찾기" /></label>
           <label className={`kvc-only${issueFilter ? " is-on" : ""}`}><AlertTriangle size={13} /><select value={issueFilter} onChange={e => setIssueFilter(e.target.value)} aria-label="점검 상태 필터">
             <option value="">{desk ? "전체 학생" : "전체 학생 ("+classStudents.length+")"}</option>
@@ -1112,7 +1125,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           <div className="kvl-box"><div className="kvl-h"><button type="button" data-kdn-bare aria-pressed={stuOrder === "no"} onClick={() => setStuOrder("no")} title="번호순">번호</button><button type="button" data-kdn-bare aria-pressed={stuOrder === "name"} onClick={() => setStuOrder("name")} title="이름 가나다순">이름</button><span>점검</span>{modern ? <><span className="k-f" title="확인서 누계 시간">확인서</span><span className="k-n" title="나이스 누계 시간">나이스</span></> : <span>시간</span>}</div>
           <ol className="kvl" ref={listRef}>{(!modern && stuOrder === "name" ? shown.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "ko") || a.no - b.no) : shown).map(s => { const st = s.problems > 0 ? "bad" : s.flags > 0 ? "warn" : s.count ? ((modern ? s.neisHours != null : s.problems === 0) ? "ok" : "none") : "empty";
             const tip = s.problems > 0 ? ISSUE_ORDER.filter(k => s.counts[k]).map(k => `${ISSUE_LABEL[k]} ${s.counts[k]}`).join(" · ") : s.flags > 0 ? `인식 확인 줄 ${s.flags}` : st === "ok" ? "나이스와 같아요" : st === "empty" ? "확인서 기록 없음" : "나이스 엑셀 없음";
-            return <li key={s.key}><button type="button" data-kdn-bare aria-current={picked?.key === s.key} onClick={() => setPickKey(s.key)} title={`${s.name} · ${tip}`}>
+            return <li key={s.key}><button type="button" data-kdn-bare aria-current={picked?.key === s.key} onClick={() => {setPickKey(s.key);setShowRoster(false);}} title={`${s.name} · ${tip}`}>
               <span className="no">{s.no}</span><span className="nm">{s.name || "-"}</span>
               <span className={`sd s-${st}`}>{st === "bad" ? <i>불일치 {s.problems}</i> : st === "warn" ? <i>확인 {s.flags}</i> : st === "ok" ? <Check size={13} strokeWidth={2.8} aria-label="일치" /> : st === "empty" ? "–" : ""}</span>
               {modern ? <>
@@ -1132,7 +1145,6 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
               <button data-kdn-bare type="button" aria-pressed={!compareMode} onClick={() => { if(compareMode) returnToLedger(); }}><ListChecks size={18} aria-hidden="true"/>학생별 모아보기</button>
               <button data-kdn-bare type="button" aria-pressed={compareMode} disabled={!chosen} onClick={() => { if(!compareMode) openActivity(chosen); }}><Columns2 size={17} aria-hidden="true"/>확인서 대조</button>
             </div>
-            {compareMode && <button data-kdn-bare type="button" className="kv-ledger-back" onClick={returnToLedger}><ArrowLeft size={16}/>모아보기로 돌아가기</button>}
           </div>}
           {desk && !picked ? query || issueFilter ? <div className="vd-empty">
             <strong>조건에 맞는 학생이 없습니다</strong>
@@ -1153,10 +1165,6 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
             </header>
             {ready && compareMode ? <section className="kvc-match" aria-label="활동별 확인서 대조">
               <header>
-                <div className="kvc-compare-tabs" role="group" aria-label="대조 결과">
-                  {[["","전체",classStudents.length],["any","불일치",classProblems],["match","일치",classStudents.filter(matches).length]].map(([key,label,total]) =>
-                    <button type="button" key={key} data-kdn-bare aria-pressed={issueFilter === key} disabled={!total} onClick={() => { setQuery("");setIssueFilter(key); }}>{label} {total || 0}명</button>)}
-                </div>
                 {(query || !["","match","any"].includes(issueFilter)) && <button type="button" data-kdn-bare className="kvt-btn" onClick={() => { setQuery("");setIssueFilter(""); }}>검색 조건 해제</button>}
                 <div className="kvc-compare-picker">
                   <button type="button" data-kdn-bare className="kvt-btn" aria-label="이전 학생" disabled={studentIndex <= 0} onClick={() => setPickKey(shown[studentIndex-1].key)}><ChevronLeft size={15}/></button>
@@ -1247,7 +1255,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           </>}
         </section>
       </div>
-      : <FormsView unsavedForm={unsavedForm} compared={compared} rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onFixFile={it => { fixTargetRef.current = it; fixRef.current?.click(); }} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
+      : <FormsView unsavedForm={unsavedForm} compared={compared} rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onFixFile={it => { fixTargetRef.current = it; fixRef.current?.click(); }} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onCompare={it=>{setGrade(String(it.grade));goClass(it.cls);setCompareMode(true);setView("students");}} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
         focusId={focusForm} onOpenForm={editForm} reviewFocus={reviewFocus} reviewPosition={reviewPosition} onReview={reviewForm} onMemoRows={memoRows} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
   </div></ImageRevision.Provider></PdfContext.Provider>;
@@ -1256,7 +1264,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
 // 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간·여백으로 뺀 줄(맞는지 확인 전)
 const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.recheck || row.rosterPending || row.suggestions?.length || row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
 const autoOut = row => row.struck && (row.recheck || row.autoStruck) && !row.checked && !isFillerName(row.name);
-function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPosition, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
+function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPosition, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onCompare, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
   const dateCount = pending.filter(f => periodWarning(f)).length;
   const warnCount = pending.reduce((n, f) => n + f.rows.filter(r => needsCheck(r) || autoOut(r)).length, 0);
   return <div className="kvc-forms">
@@ -1282,7 +1290,7 @@ function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPositi
         <small>{(doc.pdfs || []).length ? "이미 확인한 줄도 다시 읽습니다. 원본과 비교해 선택한 줄만 다시 확인합니다." : `사진이 없는 확인서 ${doc.forms.filter(f => !f.hasImg).length}장 · 같은 PDF를 한 번 올리면 원본이 저장되고 사진·다시 읽기가 돼요. 고친 내용은 그대로예요.`}</small></div>
       {(doc.pdfs || []).length ? <button type="button" data-kdn-bare className="kvt-btn" onClick={onReread}>저장된 PDF로 다시 읽기</button> : <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}>PDF 올리기</button>}
     </div>}
-    {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
+    {shownMode === "neis" && <NeisFiles onCompare={onCompare} neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
     {shownMode === "files" && <SavedFiles blank={!pending.length && !doc.forms.length && !busy} doc={doc} pending={pending} canEdit={canEdit} busy={busy} onRereadOne={onRereadOne} onRemoveFile={onRemoveFile} onFixFile={onFixFile} />}
     {shownMode === "all" && <FormList dirtyRef={unsavedForm} compared={compared} onReview={onReview} rosterName={rosterName} year={year} doc={doc} pending={pending} failed={failed} by={by} canEdit={canEdit} focusId={focusId} onPatch={onPatch} onRemove={onRemove} onAddBlank={onAddBlank} />}
     {!pending.length && !doc.forms.length && !busy && shownMode !== "neis" && !(shownMode === "todo" && failed.length) && <StartPanel icon={FileText} tone="green" headline="올린 확인서가 없어요" text="봉사활동 실시 확인서 PDF의 원본과 읽은 내용, 명단·머리글 그림을 저장해요.">
@@ -1786,7 +1794,9 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
 
 function SavedFiles({ blank, doc, pending = [], canEdit, busy, onRereadOne, onRemoveFile, onFixFile }) {
   const [opening, setOpening] = useState("");
+  const [query,setQuery] = useState("");
   const list = volunteerFileList(doc, pending);
+  const shown = list.filter(it=>it.name.toLowerCase().includes(query.trim().toLowerCase()));
   const open = async p => {
     setOpening(p.key);
     try { const blob = await readVolunteerPdf(p.key); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = p.name; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 4000); }
@@ -1797,11 +1807,13 @@ function SavedFiles({ blank, doc, pending = [], canEdit, busy, onRereadOne, onRe
   if (!list.length) return blank ? null : <div className="kvc-empty"><FileText size={20} /><b>올린 확인서 파일이 없어요.</b></div>;
   const totalForms = list.reduce((t, it) => t + it.forms, 0), withPdf = list.filter(it => it.pdf).length;
   return <div className="kvf">
-    <p className="kvf-sum"><span>파일 <b>{list.length}</b>개</span><span>확인서 <b>{totalForms}</b>장</span><span className={withPdf < list.length ? "is-warn" : ""} title="원본이 저장된 파일만 열기·다시 읽기·원본 사진이 돼요">원본 저장 <b>{withPdf}</b>/{list.length}</span></p>
+    <div className="kvf-sum"><span>파일 <b>{list.length}</b>개</span><span>확인서 <b>{totalForms}</b>장</span><span className={withPdf < list.length ? "is-warn" : ""} title="원본이 저장된 파일만 열기·다시 읽기·원본 사진이 돼요">원본 저장 <b>{withPdf}</b>/{list.length}</span>
+      <FileSearchBox query={query} setQuery={setQuery} label="파일명 검색"/>
+    </div>
     <div className="kvt-wrap"><table className="kvt kvf-t">
     <colgroup><col /><col className="c-n" /><col className="c-st" /><col className="c-dt" /><col className="c-do" /></colgroup>
     <thead><tr><th>파일 이름</th><th>확인서</th><th>원본</th><th>올린 날</th><th>관리</th></tr></thead>
-    <tbody>{list.map(it => <tr key={it.name}>
+    <tbody>{!shown.length && <tr><td colSpan={5}>검색 결과가 없습니다.</td></tr>}{shown.map(it => <tr key={it.name}>
       <td className="fn"><div className="in"><FileText size={16} aria-hidden="true" /><span title={it.name}>{it.name.replace(/\.pdf$/i, "")}</span></div></td>
       <td className="n">{it.forms}<small>장</small>{it.pending > 0 && <span className="kvt-st t-warn kvf-pend" title="읽었지만 아직 저장하지 않았어요. 확인 대기 위의 '검토 끝, 저장'을 누르면 확인서에 들어가요.">저장 전 {it.pending}</span>}</td>
       <td>{it.pdf ? <span className="kvt-st t-ok" title={it.pdf.size ? `${(it.pdf.size / 1048576).toFixed(1)}MB` : undefined}><Check size={13} strokeWidth={2.8} /> 저장됨</span> : <span className="kvt-st t-mute" title="원본 저장 기능 전에 올린 파일이에요. 같은 PDF를 한 번 다시 올리면 저장돼요.">없음</span>}</td>
@@ -1815,7 +1827,12 @@ function SavedFiles({ blank, doc, pending = [], canEdit, busy, onRereadOne, onRe
 }
 
 // 나이스 누가기록 엑셀(반별): 반마다 학생·줄 수, 파일 이름, 올린 날·사람, 지우기
-function NeisFiles({ neis, canEdit, onRemove, onUpload }) {
+function FileSearchBox({ query, setQuery, label }) {
+  return <label className="kvc-search vd-find"><Search size={16}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={label} aria-label={label}/></label>;
+}
+
+function NeisFiles({ neis, canEdit, onRemove, onUpload, onCompare }) {
+  const [query,setQuery] = useState("");
   const groups = new Map();
   (neis?.rows || []).forEach(r => { const k = `${r.grade}-${r.cls}`; const g = groups.get(k) || { key: k, grade: Number(r.grade), cls: Number(r.cls), rows: 0, students: new Set() }; g.rows++; g.students.add(r.no); groups.set(k, g); });
   const list = [...groups.values()].sort((a, b) => a.grade - b.grade || a.cls - b.cls).map(g => ({ ...g, meta: neis?.classes?.[g.key] || { at: neis?.at, by: neis?.by, file: "" } }));
@@ -1823,21 +1840,27 @@ function NeisFiles({ neis, canEdit, onRemove, onUpload }) {
   if (!list.length) return <StartPanel icon={FileSpreadsheet} tone="blue" headline="올린 나이스 엑셀이 없어요" text="반별 누가기록을 올리면 확인서와 시간을 대조해요.">
     {canEdit && <button type="button" data-kdn-bare className="go" onClick={onUpload}><Upload size={16} aria-hidden="true" />나이스 엑셀 올리기</button>}
   </StartPanel>;
-  const grades = [...new Set(list.map(it => it.grade))];
+  const shown = list.filter(it=>[it.key, it.meta.file, it.grade+"학년 "+it.cls+"반"].some(v=>String(v||"").toLowerCase().includes(query.trim().toLowerCase())));
+  const grades = [...new Set(shown.map(it => it.grade))];
   const totalStu = list.reduce((t, it) => t + it.students.size, 0), totalRows = list.reduce((t, it) => t + it.rows, 0);
   return <div className="kvf kvn">
-    <p className="kvf-sum"><span>반 <b>{list.length}</b>개</span><span>학생 <b>{totalStu}</b>명</span><span>기록 <b>{totalRows}</b>줄</span></p>
+    <div className="kvf-sum"><span>반 <b>{list.length}</b>개</span><span>학생 <b>{totalStu}</b>명</span><span>기록 <b>{totalRows}</b>줄</span>
+      <FileSearchBox query={query} setQuery={setQuery} label="학년·반·파일명 검색"/>
+    </div>
     <div className="kvt-wrap"><table className="kvt kvn-t">
-    <colgroup><col className="c-g" /><col className="c-c" /><col className="c-n" /><col className="c-n" /><col /><col className="c-dt" />{canEdit && <col className="c-do" />}</colgroup>
-    <thead><tr><th>학년</th><th>반</th><th>학생</th><th>기록</th><th>파일 이름</th><th>올린 날</th>{canEdit && <th>지우기</th>}</tr></thead>
-    {grades.map(g => { const cs = list.filter(it => it.grade === g); return <tbody key={g}>{cs.map((it, i) => <tr key={it.key}>
+    <colgroup><col className="c-g" /><col className="c-c" /><col className="c-n" /><col className="c-n" /><col /><col className="c-dt" /><col className="c-do" /></colgroup>
+    <thead><tr><th>학년</th><th>반</th><th>학생</th><th>기록</th><th>파일 이름</th><th>올린 날</th><th>관리</th></tr></thead>
+    {!shown.length && <tbody><tr><td colSpan={7}>검색 결과가 없습니다.</td></tr></tbody>}
+    {grades.map(g => { const cs = shown.filter(it => it.grade === g); return <tbody key={g}>{cs.map((it, i) => <tr key={it.key}>
       {i === 0 && <th scope="rowgroup" rowSpan={cs.length} className="g" title={`${g}학년 ${cs.length}개 반 · 학생 ${cs.reduce((t, x) => t + x.students.size, 0)}명`}>{g}학년<small>{cs.length}개 반</small></th>}
-      <td className="c"><b>{it.cls}반</b></td>
+      <td className="c"><b><span className="vd-mobile-grade">{it.grade}학년 </span>{it.cls}반</b></td>
       <td className="n">{it.students.size}<small>명</small></td>
       <td className="n">{it.rows}<small>줄</small></td>
       <td className="fn"><div className="in"><FileSpreadsheet size={16} aria-hidden="true" />{it.meta.file ? <span title={it.meta.file}>{it.meta.file.replace(/\.xlsx?$/i, "")}</span> : <span className="none" title="파일 이름을 남기기 전에 올린 반이에요">파일 이름 없음</span>}</div></td>
       <td className="dt">{fmt(it.meta.at)}{it.meta.by && <small>{it.meta.by}</small>}</td>
-      {canEdit && <td className="do"><button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(it.key)} aria-label={`${it.grade}학년 ${it.cls}반 나이스 누가기록 지우기`} title="이 반 나이스 누가기록 지우기"><Trash2 size={15} /></button></td>}
+      <td className="do"><div className="kvf-acts">
+        <button type="button" data-kdn-bare className="kvt-btn sm" aria-label={it.grade+"학년 "+it.cls+"반 대조 열기"} onClick={()=>onCompare(it)}>대조 열기<ChevronRight size={14}/></button>
+        {canEdit && <button type="button" data-kdn-bare className="kvc-icon" onClick={() => onRemove(it.key)} aria-label={`${it.grade}학년 ${it.cls}반 나이스 누가기록 지우기`} title="이 반 나이스 누가기록 지우기"><Trash2 size={15} /></button>}</div></td>
     </tr>)}</tbody>; })}
     </table></div></div>;
 }
@@ -1979,7 +2002,7 @@ function LineDetail({ featured = false, student, children, spelling, year, line,
       </>}
     </figure>
     <div className="cmp">
-      {featured && <header><b>{student.cls}반 {student.no}번 {student.name || f.name}</b>
+      {featured && <header><b>확인서와 나이스 대조</b>
         <span className={"kvc-chip " + (line.issues.length || flag ? "is-warn" : n ? "is-ok" : "")}>
           {line.issues.length ? "불일치 "+line.issues.length+"건" : flag ? "인식 확인" : n ? "일치" : "나이스 미등록"}
         </span></header>}

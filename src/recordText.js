@@ -241,7 +241,7 @@ export function splitSentences(text = "") {
   });
   return out;
 }
-const normSentence = text => String(text || "").replace(/[\s.,'"!?·()\-~…‘’“”]/g, "");
+export const normSentence = text => String(text || "").replace(/[\s.,'"!?·()\-~…‘’“”]/g, "");
 const bigrams = text => { const set = new Set(); for (let i = 0; i < text.length - 1; i += 1) set.add(text.slice(i, i + 2)); return set; };
 function similarity(x, y) {
   if (!x.size || !y.size) return 0;
