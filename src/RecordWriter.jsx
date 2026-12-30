@@ -312,19 +312,19 @@ function ByteMeter({ text, limit, detail = false }) {
 // 저장: 반 생기부 자료 's|학번|ok' = ["종류|걸린 글", ...]
 const parseOk = raw => { try { const v = JSON.parse(raw || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const activeIssues = (text, ok = []) => checkRecordText(text).filter(item => !ok.includes(issueSig(item)));
-function IssueList({ text, ok = [], onToggle = null, covered }) {
-  const all = useMemo(() => checkRecordText(text), [text]);
+function IssueList({ text, ok = [], onToggle = null, covered, findings = null, showPass = true }) {
+  const all = useMemo(() => findings ?? checkRecordText(text), [text, findings]);
   const merged = [];
   if (covered && all.length && all.every(item => covered.has(issueSig(item)))) return null;
   all.filter(item => !covered?.has(issueSig(item))).forEach(item => { const found = merged.find(x => x.kind === item.kind && x.match === item.match); if (found) found.count += 1; else merged.push({ ...item, count: 1 }); });
   const active = merged.filter(item => !ok.includes(issueSig(item)));
   const accepted = merged.filter(item => ok.includes(issueSig(item)));
-  if (!merged.length) return text ? <p className="krw-ok"><Check size={13} /> 기재요령 점검 통과</p> : null;
+  if (!merged.length && (!text || !showPass)) return null;
   return <>
     {active.length ? <ul className="krw-issues">{active.map((item, index) => <li key={index} className={item.level === "block" ? "is-block" : "is-warn"}>
       <b>{item.level === "block" ? "기재 불가" : "고치기 권장"}</b><span className="k">{item.kind}</span><code>{item.match}</code>{item.count > 1 && <em>×{item.count}</em>}<small>{item.fix}</small>
       {onToggle && <button type="button" data-kdn-bare className="krw-okbtn" title="이 학생에게는 맞는 표현이라 점검에서 빼요(예: 전문 용어). 언제든 취소할 수 있어요." onClick={() => onToggle(issueSig(item), true)}>인정</button>}
-    </li>)}</ul> : <p className="krw-ok"><Check size={13} /> 기재요령 점검 통과{accepted.length ? ` (인정 ${accepted.length}개)` : ""}</p>}
+    </li>)}</ul> : showPass && <p className="krw-ok"><Check size={13} /> 기재요령 점검 통과{accepted.length ? ` (인정 ${accepted.length}개)` : ""}</p>}
     {accepted.length > 0 && <ul className="krw-issues is-ok">{accepted.map((item, index) => <li key={index}>
       <b>인정함</b><span className="k">{item.kind}</span><code>{item.match}</code><small>선생님이 맞다고 확인한 표현이에요</small>
       {onToggle && <button type="button" data-kdn-bare className="krw-okbtn undo" onClick={() => onToggle(issueSig(item), false)}>취소</button>}
@@ -535,11 +535,14 @@ function useFieldFolds(scope, sid) {
   return { field, change, expanded };
 }
 
-function FoldField({ fold, label, text, tag, color, limit, check, ok, metaLine, fixButton, children }) {
+function FoldField({ fold, label, text, tag, color, limit, check, ok, covered, onToggle, metaLine, fixButton, children }) {
   const id = React.useId();
   const bytes = neisBytes(tag ? text.trim() : text);
   const hasText = !!text.trim();
-  const warn = check && hasText && activeIssues(text, ok).length > 0;
+  // 제목과 상세가 같은 점검 결과를 사용한다. 총합본에 표시한 경고는 본문에 중복하지 않는다.
+  const findings = useMemo(() => check && hasText ? checkRecordText(text) : [], [check, hasText, text]);
+  const warn = findings.some(item => !ok.includes(issueSig(item)));
+  const accepted = !warn && findings.length ? new Set(findings.map(issueSig)).size : 0;
   return <div className="krw-field krw-fold" data-open={fold.open} style={{ "--c": color }}>
     <button type="button" data-kdn-bare className="krw-fold-toggle" aria-controls={id} aria-expanded={fold.open}
       onClick={fold.toggle}>
@@ -547,11 +550,16 @@ function FoldField({ fold, label, text, tag, color, limit, check, ok, metaLine, 
       {tag && <span className="krw-fold-num">{tag}</span>}
       <strong>{label}</strong>
       <span className="krw-fold-meta" data-filled={hasText}>
-        {warn && <span className="krw-fold-alert"><AlertTriangle size={14} /> 점검</span>}
-        {hasText ? <span className={bytes > limit ? "over" : ""}>{bytes.toLocaleString()}{!tag && " / " + limit.toLocaleString()} B</span> : "미작성"}
+        {check && hasText && (warn
+          ? <span className="krw-fold-alert"><AlertTriangle size={15} aria-hidden="true" />점검 필요</span>
+          : <span className="krw-fold-pass" title={accepted ? "기재요령 점검 통과 · 인정 " + accepted + "건" : "기재요령 점검 통과"}>
+              <Check size={15} aria-hidden="true" />{accepted ? "인정 " + accepted + "건" : "점검 통과"}
+            </span>)}
+        {hasText ? <span className={bytes > limit ? "krw-fold-bytes over" : "krw-fold-bytes"}>{bytes.toLocaleString()}{!tag && " / " + limit.toLocaleString()} B</span> : "미작성"}
       </span>
     </button>
     <div className="krw-fold-body" id={id} hidden={!fold.open} onFocus={fold.pin}>
+      {!!findings.length && <IssueList text={text} ok={ok} covered={covered} onToggle={onToggle} findings={findings} showPass={false} />}
       {children}
       {(hasText || fixButton) && <div className="krw-fold-foot">
         {hasText && metaLine}
@@ -583,8 +591,8 @@ function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly =
       </div>
     </div>
   </article>;
-  if (fold) return <FoldField {...{ fold, label, text, tag, color, limit, check, ok, metaLine, fixButton }}>
-    {check && <IssueList text={text} ok={ok} covered={covered} onToggle={locked ? null : onOk} />}
+  if (fold) return <FoldField {...{ fold, label, text, tag, color, limit, check, ok, covered, metaLine, fixButton }}
+    onToggle={locked ? null : onOk}>
     {input}
   </FoldField>;
   return <div className="krw-field" style={{ "--c": color }}>

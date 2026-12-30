@@ -1080,7 +1080,13 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
           font-size:13px;color:var(--rw-dim);font-weight:570;white-space:nowrap}
         & .krw-fold-meta[data-filled=true] {color:var(--rw-ink);font-size:14px;font-weight:700}
         & .krw-fold-meta .over {color:var(--rw-error)}
-        & .krw-fold-alert {display:inline-flex;align-items:center;gap:4px;color:var(--rw-warn);font-size:13px}
+        & :is(.krw-fold-pass,.krw-fold-alert) {
+          display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:620;line-height:1.5;
+        }
+        & .krw-fold-pass {color:var(--rw-accent)}
+        & .krw-fold-alert {color:var(--rw-warn)}
+        & .krw-fold-bytes {font-variant-numeric:tabular-nums;text-align:right}
+        & .krw-fold-bytes:not(:first-child) {min-width:70px;padding-left:12px;border-left:1px solid var(--rw-edge);margin-left:4px}
       }
       &[data-open=true] {
         border-color:var(--rw-edge);background:var(--rw-paper);
@@ -1109,7 +1115,6 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
         & .krw-mini {margin-left:auto;color:var(--rw-accent);border:0;min-height:30px;font-size:13px;background:transparent}
         & .krw-mini:hover {background:var(--rw-pale)}
       }
-      & .krw-fold-body .krw-ok {font-size:13px;margin:2px 0 8px;color:var(--rw-accent)}
       & .krw-issues {margin:6px 0;overflow-wrap:anywhere}
     }
   }
@@ -1132,7 +1137,9 @@ html:root[data-kd-ui] body .kdn-app[data-kd-sec] .kdr-page .krw.krw-writing[data
         & .krw-fold-toggle {padding:9px 8px;gap:6px;min-height:44px}
         & .krw-fold-toggle strong {font-size:15px}
         & .krw-fold-toggle .krw-fold-num {gap:4px}
-        & .krw-fold-toggle .krw-fold-meta {font-size:13px;flex-direction:column;gap:0}
+        & .krw-fold-toggle .krw-fold-meta {font-size:13px;flex-direction:column;align-items:flex-end;gap:2px}
+        & .krw-fold-toggle :is(.krw-fold-pass,.krw-fold-alert) {font-size:13px;gap:3px}
+        & .krw-fold-toggle .krw-fold-bytes:not(:first-child) {min-width:0;padding-left:0;margin-left:0;border:0}
         & .krw-fold-body {padding:0 10px}
         & .krw-fold-body textarea {min-height:142px;line-height:1.7;padding:10px 0}
       }
