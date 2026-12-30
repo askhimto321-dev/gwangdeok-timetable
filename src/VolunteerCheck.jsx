@@ -1,8 +1,13 @@
+import { rosterIndex, checkWithRoster, reviewCandidates } from "./volunteerRoster.js";
+import { matchStoredPdf, unusedPdfName } from "./volunteerPdfSource.js";
+import { findSavedForm, planReread, applyRereadPlan, protectedForm, carryChecks } from "./volunteerReread.js";
+import RereadDialog from "./VolunteerRereadDialog.jsx";
 import LoadState from "./LoadState.jsx";
 // 생기부 › 봉사활동: 봉사활동 실시 확인서(스캔 PDF)를 올려 학생별 누가기록을 나이스 화면처럼 보고,
 // 나이스 '봉사활동 누가기록' 엑셀과 대조해 점검 결과를 엑셀로 받아요.
 import { isNewUi } from "./uiMode.js";
 import "./volunteerNavigation.css";
+import "./volunteerReview.css";
 import { ledgerDates, neisDot, shortPeriod, volunteerPeriod } from "./volunteerPeriod.js";
 import { volunteerTabCounts, volunteerFileList, VolunteerConflict, checkNeisClasses, mergeVolunteerForm, sameVolunteerData, setVolunteerReviewed } from "./volunteerEdits.js";
 import VolunteerSummary from "./VolunteerSummary.jsx";
@@ -11,12 +16,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ListChecks, Columns2, AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import StartPanel from "./StartPanel.jsx";
 import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
-import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, matchPerson, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
+import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, storedScanRow, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
 const imgKey = (year, formId) => `kd_volunteer_img_v1:${year}:${formId}`;
 const imgCache = new Map();
+const ImageRevision = React.createContext(0);
 const loadImgs = (year, formId) => {
   const key=imgKey(year,formId);
   if(!imgCache.has(key)){
@@ -34,7 +40,8 @@ function RowShot({ src, alt = "확인서 명단 줄", children = null }) {
   return <span className="kvc-rowshot"><img src={src} alt={alt} style={{ width: `${100 / (1 - SEQ)}%`, marginLeft: `${-100 * SEQ / (1 - SEQ)}%` }} />{children}</span>;
 }
 function OrigImg({ year, formId, rowIndex = null, head = false, alt = "확인서 원본", children = null }) {
-  const key=JSON.stringify([year,formId,rowIndex,head]);
+  const revision=React.useContext(ImageRevision);
+  const key=JSON.stringify([year,formId,rowIndex,head,revision]);
   const [image,setImage]=useState(null);
   const [attempt,retry]=React.useReducer(n=>n+1,0);
   useEffect(() => {
@@ -119,7 +126,7 @@ const FIELD_LABEL = { grade: "학년", cls: "반", no: "번호", name: "이름",
 function selectionKey({ isPending, form, i, row }) {
   return JSON.stringify([isPending, form.id, form.start, form.end, form.content, form.file, form.page, i,
     row.grade, row.cls, row.no, row.name, row.hours, row.struck, row.autoStruck, row.warn,
-    row.readName, row.movedFrom, row.moved, row.fixed, row.checked, row.checkedAt]);
+    row.readName, row.movedFrom, row.moved, row.fixed, row.checked, row.checkedAt, row.recheck, row.inferred, row.suggestions, row.rosterPending, row.edited, form.rereadAt]);
 }
 function matchesSelection(form, expected) {
   return expected.every(it => form.rows[it.i] &&
@@ -130,24 +137,12 @@ function matchesSelection(form, expected) {
 function applyRosterName(row, name) {
   const warn = (row.warn || []).filter(key => key !== "name");
   const readName = row.readName || (sameName(row.name, name) ? "" : row.name);
-  const next = { ...row, name, readName, warn, checked: warn.length === 0 };
+  const next = { ...row, name, readName, warn, checked: warn.length === 0 && !row.recheck && !row.rosterPending && !row.inferred };
   if (!next.checked) {
     delete next.checkedAt;
     delete next.checkedBy;
   }
   return next;
-}
-
-// 명단(학교 명단 + 나이스 이름)으로 읽은 줄 맞춰 보기: 이름이 꼭 같거나 한 글자만 다르면 그 학생의 반·번호·이름으로 고쳐요
-function checkWithRoster(rows, people) {
-  return rows.map(row => {
-    if (row.struck || !row.grade) return row;
-    const { status, person } = matchPerson(row, people);
-    if (status === "unknown") return person || people.some(p => Number(p.grade) === Number(row.grade)) ? { ...row, rosterName: person?.name || "", warn: [...new Set([...row.warn, "name"])] } : row;
-    const clean = row.warn.filter(k => !["cls", "no", "grade", "name"].includes(k));
-    const moved = Number(person.cls) !== Number(row.cls) || Number(person.no) !== Number(row.no);
-    return { ...row, cls: Number(person.cls), no: Number(person.no), name: person.name, rosterName: person.name, readName: person.name !== row.name ? row.name : "", fixed: status !== "ok", movedFrom: moved ? `${row.cls}반 ${row.no}번` : "", warn: clean };
-  });
 }
 
 const UNREGISTERED = "나이스 미등록";
@@ -218,7 +213,16 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   useEffect(() => () => { abortRef.current?.abort(); import("./volunteerScan.js").then(m => m.closeScanner()).catch(() => {}); }, []);
 
   // 원본 그림은 확인서마다 따로(6개씩 나눠 저장). 실패해도 기록은 이미 저장됐어요
-  const saveImages = async list => { for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(([id, v]) => { imgCache.set(imgKey(year, id), Promise.resolve(v)); return writeStorage(imgKey(year, id), v).catch(() => null); })); };
+  const [imageRevision,refreshImages]=React.useReducer(n=>n+1,0);
+  const saveImages = async list => {
+    if (!list.length) return;
+    for (const [id,v] of list) imgCache.set(imgKey(year,id),Promise.resolve(v));
+    // 재인식 전후에 확인서 ID가 같아도 새 원본 줄을 표시한다.
+    refreshImages();
+    for (let i=0; i<list.length; i+=6) {
+      await Promise.all(list.slice(i,i+6).map(([id,v])=>writeStorage(imgKey(year,id),v).catch(()=>null)));
+    }
+  };
   // 이 창의 저장 응답이 순서가 바뀌어 더 최근 입력을 덮지 않도록 직렬로 보낸다.
   // 비교 기준은 요청을 만든 시점의 값 그대로 유지한다.
   const writeQueue = useRef(Promise.resolve());
@@ -260,13 +264,9 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     (doc.neis?.rows || []).forEach(r => out.push({ grade: r.grade, cls: r.cls, no: r.no, name: r.name }));
     return out;
   }, [rosterFor, doc.neis]);
+  const roster = useMemo(()=>rosterIndex(people),[people]);
   // 전산 명단 이름(학교 명단 → 없으면 나이스 엑셀): 학년·반·번호로 찾아요. 나이스 파일 없이도 잘못 읽은 이름을 고칠 수 있게
-  const rosterName = useMemo(() => {
-    const m = new Map();
-    ["1", "2", "3"].forEach(g => Object.values(rosterFor(g) || {}).forEach(s => { if (s?.name && s.class && s.number) m.set(`${g}-${Number(s.class)}-${Number(s.number)}`, s.name); }));
-    (doc.neis?.rows || []).forEach(r => { const k = `${r.grade}-${r.cls}-${r.no}`; if (!m.has(k) && r.name) m.set(k, r.name); });
-    return (g, c, n) => m.get(`${Number(g)}-${Number(c)}-${Number(n)}`) || "";
-  }, [rosterFor, doc.neis]);
+  const rosterName = useMemo(()=>(g,c,n)=>roster.seats.get(studentKey(+g,+c,+n))?.name || "",[roster]);
   // 학생별 대조에서 선택한 행만 수정한다.
   const adoptRosterNames = list => {
     const byForm = new Map();
@@ -467,55 +467,112 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   };
   const classIssue = k => classStudents.filter(s => (s.counts[k] || 0) > 0).length;
 
-  // 확인서 읽기. 이미 저장된 확인서(같은 파일·쪽, 또는 같은 활동·날짜·학생)는 새로 넣지 않고 다시 읽은 값으로 정리해요:
-  // 선생님이 고치거나 확인한 줄은 그대로, 나머지 줄은 새로 읽은 값으로, 사진도 새로. PDF 원본도 저장해 나중에 다시 읽을 수 있어요
+  // 이미 확인한 행도 다시 판독한다. 사진·기록은 비교 화면에서 선택한 뒤에만 갱신한다.
+  const [comparison,setComparison] = useState(null);
+  const [comparisonBusy,setComparisonBusy] = useState(false);
+  const applyComparison = async selected => {
+    if (comparisonBusy || !comparison || comparison.year!==year) return;
+    setComparisonBusy(true);
+    let result, message;
+    const now=Date.now();
+    const ok=await save(cur=>{
+      result=applyRereadPlan(cur,comparison,selected,now);
+      return result.doc;
+    },error=>{ message=error.message; });
+    if (ok) {
+      await saveImages(result.images);
+      if (comparison.pendingIds) setPending(cur=>cur.filter(f=>!comparison.pendingIds.has(f.id)));
+      setComparison(null);
+      setView("todo");
+      const first=comparison.forms.find(f=>f.items.some(e=>selected.has(e.id)));
+      reviewPosition.current=null;
+      setReviewFocus(v=>({id:first?.saved.id || "",n:v.n+1,kind:first?"recheck":"all"}));
+      showToast(`재인식 ${result.reopened}줄을 다시 확인 목록에 넣었습니다. 선택하지 않은 값과 오류 메모는 유지했습니다.`);
+    }
+    setComparisonBusy(false);
+    if (!ok) return message || "저장하지 못했습니다. 네트워크와 수정 권한을 확인해 주세요.";
+  };
   const startScan = async (files, { fromStored = false, fixFor = null } = {}) => {
-    if (!files?.length) return;
+    if (!files?.length || !loaded || loadFailed || !canEdit || abortRef.current || comparison) return;
+    if (unsavedForm.current || pending.some(f=>f.fixFor)) { showToast("검토 중인 수정 내용을 먼저 저장하거나 취소하세요."); return; }
     const list = [...files].filter(f => /\.(pdf|png|jpe?g)$/i.test(f.name));
     if (!list.length) { showToast("PDF나 사진 파일을 올려 주세요."); return; }
+    if (!fromStored && new Set(list.map(f=>f.name)).size!==list.length) { showToast("이름이 같은 파일은 한 번에 하나씩 올려 주세요."); return; }
     reviewPosition.current = null;
-    setReviewFocus({ id: "", n: 0 });
+    setReviewFocus(v=>({id:"",n:v.n+1}));
     setView("todo"); setFailed([]); setProgress({ done: 0, total: 0, phase: "준비" });
     const ctrl = new AbortController(); abortRef.current = ctrl;
-    // PDF 원본 저장(이미 저장한 같은 이름·크기 파일은 건너뜀)
-    const pdfKeyOf = {};
-    if (!fromStored && !loadFailed) {
-      const have = docRef.current.pdfs || [];
-      const added = [];
-      for (const file of list.filter(f => /\.pdf$/i.test(f.name))) {
-        const old = have.find(p => p.name === file.name && p.size === file.size);
-        if (old) { pdfKeyOf[file.name] = old.key; continue; }
-        try { const key = await saveVolunteerPdf(file); pdfKeyOf[file.name] = key; added.push({ key, name: file.name, size: file.size, at: Date.now(), by }); } catch { /* 원본 저장은 실패해도 읽기는 계속 */ }
-      }
-      if (added.length) await save(cur => ({ ...cur, pdfs: [...(cur.pdfs || []), ...added] }));
-    } else list.forEach(f => { if (f.kdKey) pdfKeyOf[f.name] = f.kdKey; });
-    const merged = []; // [{ id, rec }] 저장된 확인서에 합칠 쪽(합치기는 저장하는 순간의 최신 확인서에)
+    const before=docRef.current;
     if (fixFor) fixScanRef.current = { done: false };
     try {
-      const { scanFiles } = await import("./volunteerScan.js");
-      const res = await scanFiles(list, { signal: ctrl.signal, onProgress: p => setProgress(p), onForm: rec => {
-        const rows = checkWithRoster(rec.rows, people);
-        // 수정본으로 읽을 때는 저장된 확인서에 합치지 않고 모두 검토로 보내요(저장할 때 그 파일의 확인서와 짝지어 바꿔요)
-        if (fixFor) { setPending(cur => [...cur, { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "", fixFor }]); return; }
-        const saved = findSavedForm([...docRef.current.forms.filter(f => !merged.some(m => m.id === f.id))], { ...rec, rows });
-        if (saved) {
-          merged.push({ id: saved.id, rec: { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "" } });
-          return;
+      const aliases=new Map();
+      if (!fromStored) {
+        const have=before.pdfs || [], added=[];
+        for (const [i,file] of list.entries()) {
+          if (!/\.pdf$/i.test(file.name)) continue;
+          const old=await matchStoredPdf(file,have,readVolunteerPdf);
+          if (ctrl.signal.aborted) return;
+          const name=old?.name || unusedPdfName(file.name,[...have,...added]);
+          if (name!==file.name) aliases.set(name,file.name);
+          const source=name===file.name ? file : new File([file],name,{type:"application/pdf"});
+          list[i]=source;
+          if (old) {
+            source.kdKey=old.key;
+            // 동일한 원본은 별도 수정본으로 교체하거나 오류 메모를 닫지 않는다.
+            if (fixFor?.key===old.key) fixFor=null;
+            continue;
+          }
+          try {
+            const key=await saveVolunteerPdf(source);
+            source.kdKey=key;
+            added.push({key,name,size:file.size,at:Date.now(),by,...(name===file.name?{}:{sourceName:file.name})});
+          } catch { showToast("원본 PDF는 저장하지 못해 인식 결과와 사진만 읽습니다."); }
         }
-        setPending(cur => [...cur, { ...rec, rows, pdfKey: pdfKeyOf[rec.file] || "" }]);
-      } });
-      if (merged.length) {
-        const imgsOf = new Map();
-        const changes = new Map(merged.map(m => [m.id, { build: cur => { const { form, imgs } = applyReread(cur, m.rec); if (imgs) imgsOf.set(m.id, imgs); return form; } }]));
-        const ok = await save(cur => ({ ...cur, forms: applyFormChanges(cur.forms, changes) }));
-        if (ok) await saveImages([...imgsOf]);
-        if (ok) showToast(`저장된 확인서 ${merged.length}장을 다시 읽어 정리했어요(사진 붙임). 고치거나 확인한 줄은 그대로예요.`);
+        if (added.length && !await save(cur=>({...cur,pdfs:[...(cur.pdfs||[]),...added]}))) return;
       }
-      if (fixFor) fixScanRef.current = { done: true, stopped: !!res.stopped, failed: res.failed || [] };
+      if (list.some(file=>file.kdKey && pending.some(f=>f.pdfKey===file.kdKey))) {
+        showToast("이 파일에서 읽은 줄을 검토 중입니다. 먼저 저장하거나 검토를 취소해 주세요.");
+        return;
+      }
+      const { scanFiles } = await import("./volunteerScan.js");
+      const merged=[], fresh=[];
+      const res=await scanFiles(list,{signal:ctrl.signal,onProgress:setProgress,onForm:rec=>{
+        const rows=checkWithRoster(rec.rows,roster);
+        const page={...rec,rows,pdfKey:rec.pdfKey || ""};
+        if (fixFor) { fresh.push({...page,fixFor}); return; }
+        const saved=findSavedForm(before.forms,page,fromStored,aliases.get(page.file));
+        if (saved) merged.push({saved,rec:page});
+        else fresh.push(page);
+      }});
+      if (fixFor) fixScanRef.current={done:true,stopped:!!res.stopped,failed:res.failed || []};
       setFailed(res.failed || []);
-      if (res.stopped) showToast("읽기를 멈췄어요. 읽은 것까지는 아래에 있어요.");
-    } catch (error) { showToast(`글자 읽기 도구를 불러오지 못했어요: ${String(error?.message || error).slice(0, 80)}`); }
-    setProgress(null); abortRef.current = null;
+      const failed=new Set((res.failed||[]).map(it=>it.file));
+      const complete=merged.filter(({rec})=>!failed.has(rec.file));
+      if (res.stopped || ctrl.signal.aborted) {
+        showToast("읽기를 멈췄습니다. 저장된 확인서는 변경하지 않았습니다.");
+        return;
+      }
+      if (fresh.length) setPending(cur=>[...cur,...fresh]);
+      if (complete.length!==merged.length) showToast("읽지 못한 쪽이 있는 파일의 기존 확인서는 변경하지 않았습니다.");
+      if (!complete.length) return;
+      const plan=planReread(complete);
+      if (plan.blocked.length || complete.some(({saved,rec})=>protectedForm(saved) || !saved.pdfKey || saved.pdfKey!==rec.pdfKey)) {
+        setComparison({...plan,year});
+        return;
+      }
+      const imgsOf = new Map();
+      const changes = new Map(complete.map(({saved,rec})=>[saved.id,{ build:cur=>{
+        const {form,imgs}=applyReread(cur,rec);
+        if (imgs) imgsOf.set(cur.id,imgs);
+        return form;
+      }}]));
+      const ok=await save(cur=>{
+        if (complete.some(({saved})=>!sameVolunteerData(saved,cur.forms.find(f=>f.id===saved.id)))) throw new VolunteerConflict();
+        return {...cur,forms:applyFormChanges(cur.forms,changes)};
+      });
+      if (ok) { await saveImages([...imgsOf]); showToast(`확인서 ${complete.length}장을 다시 읽었습니다.`); }
+    } catch (error) { showToast(`확인서를 읽지 못했습니다. ${String(error?.message || error).slice(0,100)}`); }
+    finally { setProgress(null); abortRef.current=null; }
   };
   // 저장된 PDF로 다시 읽기(올렸던 파일을 다시 고를 필요 없이)
   const rereadStored = async only => {
@@ -526,22 +583,30 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     for (const p of pdfs) { try { const blob = await readVolunteerPdf(p.key); const file = new File([blob], p.name, { type: "application/pdf" }); file.kdKey = p.key; files.push(file); } catch { /* 못 읽은 파일은 건너뜀 */ } }
     setProgress(null);
     if (!files.length) { showToast("저장된 PDF를 불러오지 못했어요."); return; }
-    startScan(files, { fromStored: true });
+    if (files.length!==pdfs.length) showToast("원본을 불러오지 못한 파일은 제외했습니다.");
+    await startScan(files, { fromStored: true });
   };
 
   const savePending = async () => {
     const sig = f => `${String(f.content).replace(/\s/g, "")}|${f.start}|${f.end}|${f.rows.filter(r => !r.struck).map(r => studentKey(r.grade, r.cls, r.no)).sort().join(",")}`;
-    // 이미 저장된 확인서와 같은 것(같은 내용·날짜·학생)은 새로 넣지 않고 그 확인서에 이어 붙여요: 원본 PDF · 사진 · 파일 이름,
-    // 손대지 않은 줄은 새로 읽은 값으로(고치거나 확인한 줄은 그대로)
-    const existingOf = p => doc.forms.find(o => sig(o) === sig(p) || (p.file && o.file === p.file && o.page === p.page));
-    const fresh = [], linked = [], images = [], linkedImgs = new Map();
-    const bare = ({ preview, fixFor, ...form }) => ({ ...form, rows: form.rows.map(({ crop, box, conf, ...row }) => row) });
+    // 검토 중 기존 자료와 새로 연결된 경우에도 같은 비교 화면을 거친다.
+    const existingOf = p => doc.forms.find(o=>p.pdfKey && p.pdfKey===o.pdfKey && p.page===o.page) ||
+      doc.forms.find(o=>sig(o)===sig(p) || ((!p.pdfKey || !o.pdfKey) && p.file && o.file===p.file && o.page===p.page));
+    const matches=pending.filter(p=>!p.fixFor).map(rec=>({saved:existingOf(rec),rec})).filter(m=>m.saved);
+    if (matches.length) {
+      try {
+        const plan=planReread(matches);
+        setComparison({...plan,year,pendingIds:new Set(plan.forms.map(m=>m.rec.id))});
+      } catch(error) { showToast(error.message); }
+      return;
+    }
+    const fresh = [], images = [];
     // 수정본으로 읽은 것(파일 하나)은 따로: 그 파일의 확인서와 짝지어 바꾸고, 오류 메모는 '조치 완료'로 닫아요
     const fixPend = pending.filter(p => p.fixFor); const target = fixPend[0]?.fixFor || null;
     let fixPlan = null, fixForms = [], keepOld = false;
     if (target) {
       const owns = f => (target.key && f.pdfKey === target.key) || (!f.pdfKey && f.file === target.name);
-      fixForms = fixPend.map(({ preview, fixFor, ...p }) => ({ ...p, rows: p.rows.map(({ crop, box, conf, ...row }) => row) }));
+      fixForms = fixPend.map(({ preview, fixFor, ...p }) => ({ ...p, rows: p.rows.map(storedScanRow) }));
       fixPlan = planFileFix(doc.forms.filter(owns), fixForms);
       const unread = unreadReason(fixScanRef.current);
       keepOld = !!unread && fixPlan.dropOld.length > 0;
@@ -550,16 +615,11 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         ? `\n· ${unread} 짝을 못 찾은 기존 확인서 ${fixPlan.dropOld.length}장은 지우지 않고 남겨요\n${dropNames}`
         : `\n· 수정본에 없는 기존 확인서 ${fixPlan.dropOld.length}장은 지워요\n${dropNames}`;
       const memoN = [...fixPlan.pairs.values()].filter(issueOpen).length;
-      if (!window.confirm(`'${target.name}'을(를) 수정본 '${fixPend[0].file || ""}'(으)로 바꿀까요?\n\n· 바꾸는 확인서 ${fixPlan.pairs.size}장${memoN ? `(오류 메모 ${memoN}개는 조치 완료로 닫아요)` : ""}\n· 수정본에만 있는 확인서 ${fixPlan.addOnly.length}장은 새로 넣어요${dropText}\n\n맞음 확인한 줄은 학생·시간이 같으면 그대로 둬요.`)) return;
+      if (!window.confirm(`'${target.name}'을(를) 수정본 '${fixPend[0].file || ""}'(으)로 바꿀까요?\n\n· 바꾸는 확인서 ${fixPlan.pairs.size}장${memoN ? `(오류 메모 ${memoN}개는 조치 완료로 닫아요)` : ""}\n· 수정본에만 있는 확인서 ${fixPlan.addOnly.length}장은 새로 넣어요${dropText}\n\n맞음 확인한 줄은 학번·이름·시간·제외 여부가 같으면 그대로 둬요.`)) return;
     }
     pending.filter(p => !p.fixFor).forEach(p => {
-      const old = existingOf(p);
-      if (old) {
-        linked.push([old.id, { build: cur => { const { form, imgs } = applyReread(cur, p); if (imgs) linkedImgs.set(old.id, imgs); return form; }, lost: { ...bare(p), savedAt: Date.now(), by } }]);
-        return;
-      }
       const { preview, ...form } = p;
-      fresh.push({ ...form, hasImg: !!(preview || form.rows.some(r => r.crop)), rows: form.rows.map(({ crop, box, conf, ...row }) => row), savedAt: Date.now(), by });
+      fresh.push({ ...form, hasImg: !!(preview || form.rows.some(r => r.crop)), rows: form.rows.map(storedScanRow), savedAt: Date.now(), by });
       if (preview || p.rows.some(r => r.crop)) images.push([p.id, { preview: preview || "", rows: Object.fromEntries(p.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
     });
     // 수정본: 조치 전 메모가 있는 확인서와 같은 활동·같은 학생인 새 확인서는 그 확인서를 바꾸고 메모를 '조치 완료'로 닫아요
@@ -569,7 +629,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     const replaced = new Map([...fixOf].map(([nid, o]) => { const nf = fresh.find(f => f.id === nid); const build = cur => ({ ...nf, id: o.id, issue: { ...(cur.issue || o.issue), done: true, doneAt: now, doneBy: by || "", fixFile: nf.file || "" }, reviewed: null }); return [o.id, { build, lost: build(o) }]; }));
     images.forEach(im => { const o = fixOf.get(im[0]); if (o) im[0] = o.id; });
     const freshLeft = fresh.filter(f => !fixOf.has(f.id));
-    const changes = new Map([...linked, ...replaced]);
+    const changes = new Map(replaced);
     const dropIds = new Set();
     if (fixPlan) {
       const fixFile = fixPend[0].file || "";
@@ -578,9 +638,9 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         const id = old ? old.id : p.id;
         if (p.preview || p.rows.some(r => r.crop)) images.push([id, { preview: p.preview || "", rows: Object.fromEntries(p.rows.map((r, i) => [i, r.crop || ""]).filter(([, v]) => v)) }]);
         if (!old) { freshLeft.push({ ...nf, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: now, by, fixedFrom: target.name }); return; }
-        // 맞음 확인한 줄은 같은 학생·같은 시간이면 확인 그대로
+        // 맞음 확인한 줄은 학번·이름·시간·제외 여부가 모두 같으면 확인 그대로
         const build = old => {
-        const rows = nf.rows.map(r => { const o = old.rows.find(x => x.checked && studentKey(x.grade, x.cls, x.no) === studentKey(r.grade, r.cls, r.no) && Number(x.hours) === Number(r.hours) && !!x.struck === !!r.struck); return o ? { ...r, checked: true, checkedAt: o.checkedAt, checkedBy: o.checkedBy } : r; });
+          const rows = carryChecks(old,nf.rows);
         const issue = old.issue && (old.issue.text || old.issue.tags?.length) ? (old.issue.done ? old.issue : { ...old.issue, done: true, doneAt: now, doneBy: by || "", fixFile }) : undefined;
         return { ...nf, id: old.id, rows, hasImg: !!(p.preview || p.rows.some(r => r.crop)), savedAt: old.savedAt || now, by: old.by || by, fixedAt: now, fixedBy: by || "", fixedFrom: target.name, ...(issue ? { issue } : {}) };
         };
@@ -593,26 +653,33 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       const swapping = new Set([...dropIds, ...replaced.keys(), ...(fixPlan ? [...fixPlan.pairs.values()].map(o => o.id) : [])]);
       if (swapping.size) {
         const before = new Map(doc.forms.map(f => [f.id, f]));
-        if (cur.forms.some(f => swapping.has(f.id) && !sameVolunteerData(before.get(f.id), f))) throw new VolunteerConflict();
+        const latest = new Map(cur.forms.map(f=>[f.id,f]));
+        if ([...swapping].some(id=>!sameVolunteerData(before.get(id),latest.get(id)))) throw new VolunteerConflict();
       }
+      if (freshLeft.some(f=>!f.fixedFrom && f.pdfKey && (cur.forms.some(o=>o.pdfKey===f.pdfKey && o.page===f.page) ||
+        !(cur.pdfs||[]).some(pdf=>pdf.key===f.pdfKey)))) throw new VolunteerConflict("원본이 바뀌었거나 이미 저장된 확인서입니다. 다시 확인해 주세요.");
       const have = new Set(cur.forms.map(sig)); return { ...cur,
       forms: [...applyFormChanges(cur.forms.filter(f => !dropIds.has(f.id)), changes), ...freshLeft.filter(f => !have.has(sig(f)))],
       // 바꾼 파일은 목록에서 빼요(원본은 백업처럼 남겨 둬요). 남긴 확인서가 있거나 이름·크기가 같아 같은 파일로 저장된 수정본이면 그대로 둬요
       pdfs: target && !keepOld && !(target.key && fixPend.some(p => p.pdfKey === target.key)) ? (cur.pdfs || []).filter(p => !(target.key && p.key === target.key) && !(!target.key && p.name === target.name)) : cur.pdfs }; });
-    if (ok) await saveImages([...images, ...linkedImgs]);
+    if (ok) await saveImages(images);
     if (ok && fixPlan) { dropIds.forEach(id => { imgCache.delete(imgKey(year, id)); writeStorage(imgKey(year, id), null).catch(() => null); }); showToast(`'${target.name}'을(를) 수정본으로 바꿨어요. 확인서 ${fixPlan.pairs.size}장 바꿈${fixPlan.addOnly.length ? ` · ${fixPlan.addOnly.length}장 새로` : ""}${fixPlan.dropOld.length ? ` · ${fixPlan.dropOld.length}장 ${keepOld ? "남김" : "지움"}` : ""}.`); setPending([]); setView("files"); return; }
-    if (ok) { showToast(`확인서 ${freshLeft.length}장을 새로 저장했어요.${replaced.size ? ` 수정본 ${replaced.size}장으로 바꾸고 메모를 조치 완료로 닫았어요.` : ""}${linked.length ? ` 이미 있던 ${linked.length}장에는 원본 PDF·사진을 이어 붙였어요.` : ""}`); setPending([]);
+    if (ok) { showToast(`확인서 ${freshLeft.length}장을 새로 저장했어요.${replaced.size ? ` 수정본 ${replaced.size}장으로 바꾸고 메모를 조치 완료로 닫았어요.` : ""}`); setPending([]);
       showUploaded(buildLedger(fixByRoster(pending, people), { classSize })[0]);
     }
   };
 
   // 선생님이 고친 확인서·줄은 표시(edited)해 두고, 다시 읽어도 그대로 둬요
-  const markEdits = (before, after) => ({ ...after, edited: after.edited || ["content", "start", "end", "place", "areaMode"].some(k => before[k] !== after[k]),
-    rows: (after.rows || []).map((r, i) => { const b = before.rows?.[i]; return b && r !== b && ["grade", "cls", "no", "name", "hours", "struck"].some(k => b[k] !== r[k]) ? { ...r, edited: true } : r; }) });
+  const markEdits = (before, after) => {
+    const next = { ...after, edited: after.edited || ["content", "start", "end", "place", "areaMode"].some(k => before[k] !== after[k]),
+      rows: (after.rows || []).map((r, i) => { const b = before.rows?.[i]; return !b || r !== b && ["grade", "cls", "no", "name", "hours", "struck"].some(k => b[k] !== r[k]) ? { ...r, edited: true } : r; }) };
+    if (next.rows.some(r=>r.recheck && !r.checked)) delete next.reviewed;
+    return next;
+  };
   // 확인함을 누른 줄에 언제·누가 확인했는지 남겨요(확인한 줄 목록에서 볼 수 있게). 확인을 풀면 지워요
   const stampChecks = (before, after) => ({ ...after, rows: (after.rows || []).map((r, i) => { const b = before.rows?.[i]; if (!b || r === b) return r;
     if (r.checked && !b.checked) return { ...r, checkedAt: Date.now(), checkedBy: by || "" };
-    if (!r.checked && b.checked) { const { checkedAt, checkedBy, ...rest } = r; return rest; }
+    if (!r.checked && b.checked) { const { checkedAt, checkedBy, memoed, ...rest } = r; return {...rest,recheck:true}; }
     return r; }) });
   // 나이스와 불일치가 인식 오류가 아니라 확인서 자체의 잘못일 때: 그 내용을 확인서 오류 메모에 한 줄로 더해요
   const memoFromLine = async (line, who, neisName = "", note = "") => {
@@ -645,7 +712,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   };
   const patchForm = (id, fn, isPending, expected = [], onConflict) => {
     if (isPending) {
-      setPending(cur => cur.map(f => f.id === id && matchesSelection(f, expected) ? stampChecks(f, fn(f)) : f));
+      setPending(cur => cur.map(f => f.id === id && matchesSelection(f, expected) ? markEdits(f, stampChecks(f, fn(f))) : f));
       return;
     }
     return save(cur => {
@@ -744,10 +811,11 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     printResult(`${year}학년도 ${grade}학년 봉사활동 점검`, rows, !!compared);
   };
 
-  const busy = !!progress;
+  const busy = !!progress || comparisonBusy;
   // 확인할 것: 애매하게 읽었거나 명단대로 고친 줄 · 자동 제외된 줄
+  const candidates = useMemo(()=>reviewCandidates([...pending,...doc.forms],roster),[pending,doc.forms,roster]);
   const todo = [];
-  [...pending.map(f => [f, true]), ...doc.forms.map(f => [f, false])].forEach(([form, isPending]) => form.rows.forEach((row, i) => { if (needsCheck(row) || autoOut(row)) todo.push({ form, isPending, row, i }); }));
+  [...pending.map(f => [f, true]), ...doc.forms.map(f => [f, false])].forEach(([form, isPending]) => form.rows.forEach((row, i) => { if (needsCheck(row) || autoOut(row)) todo.push({ form, isPending, row, i, suggestions:candidates.get(row) }); }));
   // 확인한 줄: 저장된 확인서에서 '확인함'(또는 '제외 맞음')을 누른 줄
   const done = [];
   doc.forms.forEach(form => form.rows.forEach((row, i) => { if (row.checked && !isFillerName(row.name)) done.push({ form, isPending: false, row, i }); }));
@@ -823,10 +891,11 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     </div>}
   </div>;
 
-  return <>
+  return <ImageRevision.Provider value={imageRevision}>
     {!desk && entry}
     <div className="kvc" data-desk={desk || undefined}>
     <style>{CSS}</style>
+    {comparison && comparison.year===year && <RereadDialog plan={comparison} busy={comparisonBusy} onCancel={()=>setComparison(null)} onApply={applyComparison}/>}
     {modern && loaded && !loadFailed && summary && shownView === "students" ?
       <VolunteerSummary year={year} grade={grade} cls={cls} students={classStudents} hasNeis={neisClassSet.has(`${grade}-${cls}`)}
         onClose={() => setSummary(false)} onPick={key => {
@@ -1075,23 +1144,16 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       : <FormsView unsavedForm={unsavedForm} compared={compared} rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onFixFile={it => { fixTargetRef.current = it; fixRef.current?.click(); }} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
         focusId={focusForm} onOpenForm={editForm} reviewFocus={reviewFocus} reviewPosition={reviewPosition} onReview={reviewForm} onMemoRows={memoRows} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
-  </div></>;
-}
-
-// 다시 올린 PDF의 쪽이 이미 저장된 확인서인지: 같은 파일·쪽이거나, 활동명 비슷·시작일 같음·학생 70% 이상 같음
-function findSavedForm(forms, rec) {
-  const keyOf = r => `${r.grade}-${r.cls}-${r.no}`;
-  const mine = new Set(rec.rows.filter(r => !r.struck && r.no).map(keyOf));
-  return (forms || []).find(f => (rec.file && f.file === rec.file && f.page === rec.page) || ((f.start || "") === (rec.start || "") && similar(f.content, rec.content) >= 0.8 && (() => { const theirs = f.rows.filter(r => !r.struck && r.no).map(keyOf); if (!theirs.length || !mine.size) return false; return theirs.filter(k => mine.has(k)).length / Math.max(theirs.length, mine.size) >= 0.7; })())) || null;
+  </div></ImageRevision.Provider>;
 }
 
 // 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
-const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
-const autoOut = row => row.struck && row.autoStruck && !row.checked && !isFillerName(row.name);
+const needsCheck = row => !row.struck && !row.checked && !isFillerName(row.name) && !!(row.recheck || row.rosterPending || row.suggestions?.length || row.warn?.length || row.fixed || row.movedFrom || row.readName || row.moved);
+const autoOut = row => row.struck && (row.recheck || row.autoStruck) && !row.checked && !isFillerName(row.name);
 function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPosition, onReview, onMemoRows, rosterName = () => "", mode: shownMode, by = "", todo, done = [], onReread, onRereadOne, onRemoveFile, onRemoveNeis, onUploadNeis, year, doc, pending, progress, pct, failed, busy, canEdit, onStop, onSave, onDiscard, onPatch, onRemove, onUpload, onAddBlank, focusId = "", onOpenForm }) {
   const warnCount = pending.reduce((n, f) => n + f.rows.filter(r => needsCheck(r) || autoOut(r)).length, 0);
   return <div className="kvc-forms">
-    {busy && <div className="kvc-progress" role="status">
+    {progress && <div className="kvc-progress" role="status">
       <Loader2 size={16} className="spin" />
       <div className="t"><b>확인서 읽는 중 {progress.done}/{progress.total || "?"}장</b><small>{progress.file ? `${progress.file} · ${progress.page}쪽` : "글자 읽기 도구 준비 중(처음 한 번 몇 초 걸려요)"}</small></div>
       <div className="bar"><i style={{ width: `${pct}%` }} /></div>
@@ -1105,11 +1167,11 @@ function FormsView({ unsavedForm, compared, onFixFile, reviewFocus, reviewPositi
       <button type="button" data-kdn-bare className="kvc-btn is-main" disabled={busy} onClick={onSave}><Check size={15} /> 검토 끝, 저장</button>
     </div>}
     {failed.length > 0 && shownMode === "todo" && <FailedPages failed={failed} canEdit={canEdit} onAddBlank={onAddBlank} />}
-    {shownMode === "todo" && <ReviewBoard year={year} items={todo} done={done} forms={doc.forms} canEdit={canEdit} onPatch={onPatch} rosterName={rosterName} onOpenForm={onOpenForm} focus={reviewFocus} position={reviewPosition} onMemoRows={onMemoRows}
+    {shownMode === "todo" && <ReviewBoard key={reviewFocus.n} year={year} items={todo} done={done} forms={doc.forms} canEdit={canEdit} onPatch={onPatch} rosterName={rosterName} onOpenForm={onOpenForm} focus={reviewFocus} position={reviewPosition} onMemoRows={onMemoRows}
       busy={busy} failed={failed.length} pending={pending.length} />}
     {!busy && canEdit && shownMode !== "neis" && ((doc.pdfs || []).length > 0 || doc.forms.some(f => !f.hasImg)) && <div className="kvr-reread">
       <div><b>{(doc.pdfs || []).length ? `저장된 확인서 PDF ${(doc.pdfs || []).length}개` : "확인서 PDF 원본이 아직 저장되지 않았어요"}</b>
-        <small>{(doc.pdfs || []).length ? "수정하거나 확인한 줄은 유지하고 나머지 줄만 다시 읽습니다." : `사진이 없는 확인서 ${doc.forms.filter(f => !f.hasImg).length}장 · 같은 PDF를 한 번 올리면 원본이 저장되고 사진·다시 읽기가 돼요. 고친 내용은 그대로예요.`}</small></div>
+        <small>{(doc.pdfs || []).length ? "이미 확인한 줄도 다시 읽습니다. 원본과 비교해 선택한 줄만 다시 확인합니다." : `사진이 없는 확인서 ${doc.forms.filter(f => !f.hasImg).length}장 · 같은 PDF를 한 번 올리면 원본이 저장되고 사진·다시 읽기가 돼요. 고친 내용은 그대로예요.`}</small></div>
       {(doc.pdfs || []).length ? <button type="button" data-kdn-bare className="kvt-btn" onClick={onReread}>저장된 PDF로 다시 읽기</button> : <button type="button" data-kdn-bare className="kvt-btn" onClick={onUpload}>PDF 올리기</button>}
     </div>}
     {shownMode === "neis" && <NeisFiles neis={doc.neis} canEdit={canEdit} onRemove={onRemoveNeis} onUpload={onUploadNeis} />}
@@ -1323,11 +1385,15 @@ td{white-space:nowrap}td.fx{font-size:12px;color:#1f5fae;white-space:normal}td.o
 }
 
 // 색상 외에도 확인할 칸과 처리 범위를 명시한다. 인식값 확인은 봉사 심의와 별개다.
-const KIND = [["all", "모든 사유"], ["roster", "명단 기준 수정"], ["digit", "학번·시간 확인"], ["name", "이름 확인"], ["out", "자동 제외"]];
+const KIND = [["all", "모든 사유"], ["recheck", "다시 확인"], ["roster", "명단 기준 수정"], ["digit", "학번·시간 확인"], ["name", "이름 확인"], ["out", "자동 제외"]];
+const identityFields = ["grade", "cls", "no", "name"];
+const reviewStudent = row => `${row.grade || "?"}학년 ${row.cls || "?"}반 ${row.no || "?"}번 ${row.name || "이름 미상"}`;
 function reviewReason(row) {
   if (autoOut(row)) return row.autoStruck === "0시간" ? "0시간 · 자동 제외" : row.autoStruck === "제외" ? "제외" : "빗금 · 자동 제외";
   const fields = [...new Set((row.warn || []).map(k => FIELD_LABEL[k]).filter(Boolean))];
-  return fields.length ? fields.join("·")+" 확인 필요" : "명단 기준 수정";
+  const reason = row.inferred ? "명렬 대조" : fields.length ? fields.join("·") : "";
+  if (row.recheck) return reason ? reason+" · 다시 확인" : "다시 확인";
+  return reason ? reason+" 확인 필요" : "명단 기준 수정";
 }
 function reviewAction(row) {
   if (row.warn?.length === 1 && row.warn[0] === "hours" && row.hours != null) return row.hours+"시간으로 확인";
@@ -1335,27 +1401,33 @@ function reviewAction(row) {
 }
 
 const stampOf = r => r.checkedAt ? `${new Date(r.checkedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })} ${new Date(r.checkedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}${r.checkedBy ? ` · ${r.checkedBy}` : ""}` : "";
-const kindOf = r => autoOut(r) ? "out" : (r.warn || []).some(k => ["grade", "cls", "no", "hours"].includes(k)) ? "digit" : (r.warn || []).includes("name") ? "name" : "roster";
-// 서버에 저장된 줄은 글자마다 요청하지 않고 입력을 마칠 때 한 번만 비교한다.
-// 검토 전 자료는 기존처럼 화면의 임시 명단에 바로 반영한다.
-function ReviewInput({ item, field, disabled, numeric, onEdit }) {
+const kindOf = r => r.recheck ? "recheck" : autoOut(r) ? "out" : (r.warn || []).some(k => ["grade", "cls", "no", "hours"].includes(k)) ? "digit" : (r.warn || []).includes("name") ? "name" : "roster";
+// 임시 명단도 한 칸을 다 쓴 후 반영한다. 앞자리만 쓴 시점에 행이 사라지지 않도록 한다.
+function ReviewInput({ item, field, disabled, numeric, onEdit, unsaved }) {
   const [input, setInput] = useState(null);
   const cancel = useRef(false);
+  const token = useRef({});
+  // 저장 실패 후 화면에 남은 입력값 대신 이전 저장값을 확인해 버리지 않게 한다.
+  useEffect(()=>()=>{
+    unsaved.current.delete(token.current);
+  },[unsaved]);
   const parse = value => !numeric ? value : value === "" ? null : field === "hours" ? Number(value) : Number(value) || null;
   const commit = async () => {
-    if (!input || cancel.current) { cancel.current = false; setInput(null); return; }
+    if (!input || cancel.current) { cancel.current = false; unsaved.current.delete(token.current); setInput(null); return; }
     const value = parse(input.text);
-    if (numeric && value !== null && !Number.isFinite(value)) { setInput(null); return; }
-    const ok = value === input.base.row[field] || await onEdit(input.base, field, value);
+    if (numeric && value !== null && !Number.isFinite(value)) { setInput({...input,failed:true}); return; }
+    const ok = value === input.base.row[field] || (await onEdit(input.base, field, value)) !== false;
+    if (ok && unsaved.current.get(token.current) === input.text) unsaved.current.delete(token.current);
     setInput(cur => cur !== input ? cur : ok ? null : { ...cur, failed: true });
   };
   return <>
-    <input inputMode={numeric ? "numeric" : undefined} disabled={disabled}
+    <input inputMode={numeric ? (field === "hours" ? "decimal" : "numeric") : undefined} disabled={disabled}
+      onFocus={e=>e.currentTarget.select()}
       value={input?.text ?? item.row[field] ?? ""} aria-label={FIELD_LABEL[field]} aria-invalid={input?.failed || undefined}
       onChange={e => {
-        const text = numeric ? e.target.value.replace(/[^\d.]/g, "") : e.target.value;
-        if (item.isPending) onEdit(item, field, parse(text));
-        else setInput(prev => ({ base: prev?.base || item, text }));
+        const text = numeric ? e.target.value.replace(field === "hours" ? /[^\d.]/g : /\D/g, "") : e.target.value;
+        unsaved.current.set(token.current,text);
+        setInput(prev => ({ base: prev?.base || item, text }));
       }} onBlur={commit} onKeyDown={e => {
         if (e.nativeEvent.isComposing || !["Escape", "Enter"].includes(e.key)) return;
         e.preventDefault(); cancel.current = e.key === "Escape"; e.currentTarget.blur();
@@ -1368,7 +1440,7 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
   // 원본을 열거나 탭을 바꾸기 전의 분류와 확인서를 학년도별로 이어 본다.
   const previous = position.current?.year === year ? position.current : null;
   const requested = !!focus?.id && focus.n !== previous?.request && focus.id !== previous?.id;
-  const [kindPick, setKind] = useState(() => !requested && previous ? previous.kind : "all");
+  const [kindPick, setKind] = useState(() => !requested && previous ? previous.kind : focus?.kind || "all");
   // 한 장씩: 확인서 하나의 줄만 보여 주고 이전·다음으로 넘겨요(세로로 길게 늘어지지 않게)
   const [step, setStep] = useState(() => { if (requested) return true; try { return localStorage.getItem("kd_vol_review_view") !== "all"; } catch { return true; } });
   const setStepView = v => { setStep(v); try { localStorage.setItem("kd_vol_review_view", v ? "step" : "all"); } catch { /* 화면만 바뀜 */ } };
@@ -1396,8 +1468,19 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
   const selectable = canEdit && !history;
   const cols = 6 + Number(withImg) + Number(selectable) + Number(!history);
   const [selection,setSelection] = useState(new Set());
+  const [expanded,setExpanded] = useState(null);
+  const unsaved = useRef(new Map());
+  const ready = () => {
+    if (!unsaved.current.size) return true;
+    window.alert("저장되지 않은 입력이 있습니다. 저장 상태를 확인한 뒤 다시 시도하세요.");
+    return false;
+  };
+  const toggle = (it, panel) => {
+    const key = selectionKey(it);
+    setExpanded(prev=>prev?.key === key && prev.panel === panel ? null : { key, panel });
+  };
   // 값이 바뀌거나 화면에서 사라진 행은 일괄 처리하지 않는다.
-  useEffect(()=>setSelection(new Set()),[kind,stepOn,cur,focus?.n]);
+  useEffect(()=>{ setSelection(new Set()); setExpanded(null); },[kind,stepOn,cur,focus?.n]);
   const displayed = shown.flatMap(group=>group.items);
   const selected = selectable ? displayed.filter(it=>selection.has(selectionKey(it))) : [];
   const chosen = new Set(selected.map(selectionKey));
@@ -1408,11 +1491,40 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
   };
   const excluded = selected.filter(it=>autoOut(it.row));
   const setRow = (it, patch) => onPatch(it.form.id, f => ({ ...f, rows: f.rows.map((r, j) => j === it.i ? { ...r, ...patch } : r) }), it.isPending, [it]);
-  const edit = (it, k, v) => {
-    const patch = { [k]: v, ...(k === "hours" && v === 0 ? { struck: true, autoStruck: "0시간" } : {}), warn: (it.row.warn || []).filter(x => x !== k) };
-    if (it.isPending) return setRow(it, patch);
-    const draft = { ...it.form, rows: it.form.rows.map((r, i) => i === it.i ? { ...r, ...patch } : r) };
-    return onPatch(it.form.id, latest => mergeVolunteerForm(it.form, draft, latest), false);
+  // 수기 수정과 명렬 후보 적용은 확인과 분리한다. 수정 후에도 원본을 대조할 수 있게 남겨 둔다.
+  const correction = (row, values) => {
+    const next = { ...row, ...values, checked:false, recheck:true,
+      warn:(row.warn || []).filter(k=>!Object.hasOwn(values,k)) };
+    delete next.checkedAt;
+    delete next.checkedBy;
+    if (identityFields.some(k=>Object.hasOwn(values,k))) {
+      delete next.suggestions;
+      delete next.rosterPending;
+      delete next.inferred;
+      next.rosterName = rosterName(next.grade,next.cls,next.no) || "";
+      if (row.name && !sameName(row.name,next.name)) next.readName = row.readName || row.name;
+      if (row.cls !== next.cls || row.no !== next.no) next.movedFrom = row.movedFrom || row.moved || `${row.cls ?? "?"}반 ${row.no ?? "?"}번`;
+    }
+    if (values.hours === 0) Object.assign(next,{ struck:true, autoStruck:"0시간" });
+    return next;
+  };
+  const correctRow = (it,values) => onPatch(it.form.id, f=>({ ...f,
+    rows:f.rows.map((row,i)=>i === it.i ? correction(row,values) : row)
+  }),it.isPending,[it]);
+  const edit = (it,k,v) => correctRow(it,{[k]:v});
+  const applyCandidate = (it,person) => {
+    if (!ready()) return;
+    const sameSeat = (row) => +row.grade === +person.grade && +row.cls === +person.cls && +row.no === +person.no;
+    if (it.form.rows.some((row,i)=>i !== it.i && !row.struck && sameSeat(row)) &&
+        !window.confirm("같은 확인서의 다른 줄에도 이 학번이 있습니다. 원본을 확인하고 이 후보를 적용하시겠습니까?")) return;
+    correctRow(it,person);
+    setExpanded(null);
+  };
+  const reopen = async it => {
+    const ok = await setRow(it,{checked:false,recheck:true});
+    if (ok === false) return;
+    setWantId(it.form.id);
+    setKind("recheck");
   };
   const changeSelected = (items, changeRow) => {
     const byForm = new Map();
@@ -1428,18 +1540,38 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
         group.has(j) ? changeRow(r, group.get(j)) : r) }), isPending, expected);
     });
   };
-  // 확인을 풀면 원래 경고로 복귀하도록 checked로만 대기/완료를 구분한다.
-  const confirmRows = (items, onlyOut = false) =>
-    changeSelected(items.filter(it => !!autoOut(it.row) === onlyOut), row => ({ ...row, checked: true }));
   const rnOf = it => { const r = it.row; if (r.struck || !r.grade || !r.cls || !r.no) return ""; const rn = rosterName(r.grade, r.cls, r.no); return rn && !sameName(rn, r.name) ? rn : ""; };
-  const toRoster = items => changeSelected(items.filter(rnOf), (row, it) => applyRosterName(row, rnOf(it)));
+  const candidatesOf = it => it.suggestions || it.row.suggestions || [];
+  const uncertain = it => !!(it.row.recheck || it.row.inferred || candidatesOf(it).length || rnOf(it) ||
+    identityFields.some(k=>!it.row[k] || it.row.warn?.includes(k)));
+  const confirmRows = (items, onlyOut = false) => {
+    if (!ready()) return;
+    const rows = items.filter(it => !!autoOut(it.row) === onlyOut);
+    const doubtful = rows.filter(uncertain);
+    if (doubtful.length) {
+      const target = rows.length === 1 ? reviewStudent(rows[0].row) :
+        `선택한 ${rows.length}건 중 ${doubtful.length}건은 원본과 대조가 필요합니다.`;
+      const action = onlyOut ? "제외 처리" : "확인 처리";
+      if (!window.confirm(`${target}\n원본과 대조하셨나요? 현재 값으로 ${rows.length}건을 ${action}합니다.`)) return;
+    }
+    changeSelected(rows, row => ({ ...row, checked:true }));
+  };
+  const toRoster = items => {
+    if (!ready()) return;
+    const targets = items.filter(rnOf);
+    if (targets.some(it=>it.row.warn?.some(k=>["grade","cls","no"].includes(k)) || candidatesOf(it).length) &&
+        !window.confirm("학번이 다르면 다른 학생의 이름이 들어갈 수 있습니다. 원본의 학년·반·번호를 확인하셨나요?")) return;
+    changeSelected(targets, (row,it)=>correction(row,{name:rnOf(it)}));
+  };
   const cell = (it, k, numeric = true) => { const r = it.row; const warn = !r.checked && (r.warn || []).includes(k);
-    const fixed = (k === "name" && r.readName) || (["cls", "no"].includes(k) && (r.movedFrom || r.moved));
-    const before = k === "name" ? r.readName : (r.movedFrom || r.moved || "").match(k === "cls" ? /(\d+)반/ : /(\d+)번/)?.[1];
-    return <td className={`in${warn ? " is-warn" : fixed && before ? " is-fixed" : ""}`} title={warn ? FIELD_LABEL[k]+" 확인 필요" : fixed && before ? `명단대로 고침 · 읽은 값 ${before}` : undefined}>
-      <ReviewInput item={it} field={k} disabled={!canEdit} numeric={numeric} onEdit={edit} />
-      {fixed && before && <small>{before}</small>}
-      {k === "name" && canEdit && kind !== "done" && rnOf(it) && <button type="button" data-kdn-bare className="kvc-rn" onClick={() => toRoster([it])} title="전산 명단과 이름을 맞춥니다. 다른 경고는 그대로 남습니다.">전산명 {rnOf(it)}</button>}
+    const moved = r.movedFrom || r.moved || "";
+    const before = k==="name" ? r.readName : k==="cls" ? moved.match(/(\d+)반/)?.[1] :
+      k==="no" ? moved.match(/(\d+)번/)?.[1] : null;
+    const fixed = before && String(before) !== String(r[k]);
+    return <td className={`in${warn ? " is-warn" : fixed ? " is-fixed" : ""}`} title={warn ? FIELD_LABEL[k]+" 확인 필요" : fixed ? `처음 읽은 값 ${before}` : undefined}>
+      <ReviewInput item={it} field={k} disabled={!canEdit || history} numeric={numeric} onEdit={edit} unsaved={unsaved} />
+      {fixed && <small>{before}</small>}
+      {k === "name" && selectable && !r.struck && !candidatesOf(it).length && rnOf(it) && <button type="button" data-kdn-bare className="kvc-rn" onClick={() => toRoster([it])} title="전산 명단과 이름을 맞춥니다. 다른 경고는 그대로 남습니다.">전산명 {rnOf(it)}</button>}
     </td>; };
   if (!items.length && (busy || (!forms.length && !pending))) return null;
   const reviewStatus = failed ? "읽지 못한 쪽을 확인하세요." : pending ? "검토한 확인서를 저장하세요." :
@@ -1464,6 +1596,7 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
       {kind === "done" && fixCount > 0 && <button type="button" data-kdn-bare className="kvt-btn" disabled={printing} onClick={doPrint} title="확인한 줄(고친 점·처리·확인한 사람)과 그 확인서의 오류 메모를 확인서 원본과 함께 모아 인쇄 · PDF로 저장">{printing ? <Loader2 size={15} className="spin" /> : <Printer size={15} />} 확인 내역 PDF <em className="kvt-n">{fixCount}장</em></button>}
       {kind !== "done" && groups.length > 1 && <div className="kvc-order kvr-view" role="radiogroup" aria-label="보기"><button type="button" data-kdn-bare role="radio" aria-checked={stepOn} onClick={() => setStepView(true)}>한 장씩</button><button type="button" data-kdn-bare role="radio" aria-checked={!stepOn} onClick={() => setStepView(false)}>모두</button></div>}
     </div>
+    {selectable && <p className="kvr-hint">원본과 다르면 칸을 눌러 수정하세요.{displayed.some(it=>candidatesOf(it).length>0) && " 명렬 후보를 적용한 뒤에도 원본 대조가 필요합니다."}</p>}
     {selected.length>0 && <div className="kvr-selected">
       <strong>{selected.length}건 선택</strong>
       {selected.length>excluded.length && <button type="button" data-kdn-bare className="kvt-btn" onClick={()=>confirmRows(selected)}>인식값 확인 {selected.length-excluded.length}건</button>}
@@ -1493,27 +1626,49 @@ function ReviewBoard({ year, items, busy, failed, pending, done = [], forms = []
           {canEdit && kind !== "done" && !g.isPending && onMemoRows && !!picked.length && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={() => onMemoRows(g.form.id, picked)} title="인식 오류가 아니라 확인서가 실제로 잘못 적힌 줄이면, 이 줄들을 확인서 목록의 오류 메모로 넘기고 확인한 것으로 해요"><StickyNote size={13} /> 선택 {picked.length}건 메모로</button>}
         </th></tr>
         {g.items.map(it => { const r = it.row; const out = autoOut(r);
-          return <tr key={it.i} className={out ? "is-out" : ""}>
+          const panel = expanded?.key === selectionKey(it) ? expanded.panel : "";
+          const suggestions = selectable && !out ? candidatesOf(it) : [];
+          const only = suggestions.length===1 && suggestions[0].cls===+r.cls ? suggestions[0] : null;
+          const basis = [r.inferred, r.movedFrom || r.moved, r.readName].filter(Boolean).join(" · ");
+          return <React.Fragment key={it.i}><tr className={out ? "is-out" : ""}>
             {selectable && <td className="kvr-pick"><input type="checkbox" aria-label={(r.name || (it.i+1)+"번 행")+" 선택"}
               checked={chosen.has(selectionKey(it))} onChange={e=>selectRows([it],e.target.checked)}/></td>}
             {withImg && <td className="img">{it.isPending ? (r.crop ? <RowShot src={r.crop} /> : null) : g.form.hasImg ? <OrigImg year={year} formId={g.form.id} rowIndex={it.i} alt="확인서 원본 줄" /> : null}</td>}
             {cell(it, "grade")}{cell(it, "cls")}{cell(it, "no")}{cell(it, "name", false)}{cell(it, "hours")}
-            {!history && <td className="kvr-why"><span className={"kvt-st "+(out?"t-mute":r.warn?.length?"t-warn":"t-info")}>{reviewReason(r)}</span></td>}
-            <td className="do">{kind === "done" ? <><span className="kvt-st t-ok" title={r.checkedAt ? "확인한 때 · 확인한 사람" : "확인한 때가 남기 전(이 기능 전)에 확인한 줄"}><Check size={12} strokeWidth={2.8} /> {r.struck ? (r.autoStruck === "제외" ? "제외함" : "제외 맞음") : r.memoed ? "메모로 넘김" : "인식값 확인"}{stampOf(r) ? ` · ${stampOf(r)}` : ""}</span>{canEdit && <button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => setRow(it, { checked: false })}>확인 풀기</button>}</> : canEdit && (out ? <>
-                <button type="button" data-kdn-bare className="kvt-btn sm" onClick={()=>setRow(it,{checked:true})}>제외 확인</button>
-                <button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={()=>setRow(it,{struck:false,autoStruck:"",checked:true,hours:r.hours||null})}>다시 포함</button>
+            {!history && <td className="kvr-why" title={basis || undefined}>
+              <span className={"kvt-st "+(out?"t-mute":r.warn?.length || r.recheck?"t-warn":"t-info")}>{reviewReason(r)}</span>
+              {!!suggestions.length && <button type="button" data-kdn-bare className="kvt-btn sm kvr-candidates"
+                aria-expanded={panel === "candidate"} onClick={()=>toggle(it,"candidate")}
+                title={only ? "명렬 후보 · "+only.reason : "명렬 후보 보기"}>
+                {only ? "후보 "+only.no+"번 "+only.name : "명렬 후보 "+suggestions.length}<ChevronDown size={14}/>
+              </button>}
+            </td>}
+            <td className="do">{kind === "done" ? <><span className="kvt-st t-ok" title={r.checkedAt ? "확인한 때 · 확인한 사람" : "확인한 때가 남기 전(이 기능 전)에 확인한 줄"}><Check size={12} strokeWidth={2.8} /> {r.struck ? (r.autoStruck === "제외" ? "제외함" : "제외 맞음") : r.memoed ? "메모로 넘김" : "인식값 확인"}{stampOf(r) ? ` · ${stampOf(r)}` : ""}</span>{canEdit && <button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={() => reopen(it)} title="확인 대기로 돌려보내 원본과 다시 비교합니다."><Pencil size={13}/>확인 풀고 수정</button>}</> : canEdit && (out ? <>
+                <button type="button" data-kdn-bare className="kvt-btn sm" onClick={()=>confirmRows([it],true)}>제외 확인</button>
+                <button type="button" data-kdn-bare className="kvt-btn sm ghost" onClick={()=>ready() && setRow(it,{struck:false,autoStruck:"",checked:false,recheck:true,hours:r.hours||null})}>다시 포함</button>
               </> : <>
-                <button type="button" data-kdn-bare className="kvt-btn sm kvr-accept" onClick={()=>setRow(it,{checked:true})}
-                  title="표시된 인식값으로 이 행을 확인합니다."><Check size={14}/>{reviewAction(r)}</button>
+                <button type="button" data-kdn-bare className="kvt-btn sm kvr-accept" data-check={uncertain(it) || undefined} onClick={()=>confirmRows([it])}
+                  title="원본과 대조한 후 현재 값으로 확인합니다.">{uncertain(it) ? "원본과 일치" : <><Check size={14}/>{reviewAction(r)}</>}</button>
                 {!it.isPending && onMemoRows && <button type="button" data-kdn-bare className="kvt-btn sm" onClick={()=>onMemoRows(it.form.id,[it])}
                   title="확인서의 오류 메모로 옮기고 확인 처리합니다."><StickyNote size={14}/>메모</button>}
-                <details className="kvr-more">
-                  <summary className="kvt-btn sm">기타<ChevronDown size={14}/></summary>
-                  <button type="button" data-kdn-bare className="kvt-btn sm is-danger" onClick={()=>setRow(it,{struck:true,autoStruck:"제외",checked:true})}>시간 유지 · 제외</button>
-                  <button type="button" data-kdn-bare className="kvt-btn sm is-danger" onClick={()=>setRow(it,{hours:0,struck:true,autoStruck:"0시간",checked:true})}>0시간으로 제외</button>
-                </details>
+                <button type="button" data-kdn-bare className="kvt-btn sm" aria-expanded={panel === "exclude"}
+                  onClick={()=>toggle(it,"exclude")}>제외<ChevronDown size={14}/></button>
               </>)}</td>
-          </tr>; })}
+          </tr>
+          {selectable && panel && <tr className="kvr-extra"><td colSpan={cols}>
+            <div role="group" aria-label={panel === "candidate" ? "명렬 후보 선택" : "제외 방식 선택"}>
+              {panel === "candidate" ? suggestions.map(({grade,cls,no,name,reason})=>
+                <button type="button" data-kdn-bare className="kvt-btn" key={studentKey(grade,cls,no)}
+                  onClick={()=>applyCandidate(it,{grade,cls,no,name})}>
+                  <b>{reviewStudent({grade,cls,no,name})}</b>{reason && <small>{reason}</small>}
+                </button>) : <>
+                <button type="button" data-kdn-bare className="kvt-btn is-danger" onClick={()=>setRow(it,{struck:true,autoStruck:"제외",checked:true})}>시간 유지 · 제외</button>
+                <button type="button" data-kdn-bare className="kvt-btn is-danger" onClick={()=>setRow(it,{hours:0,struck:true,autoStruck:"0시간",checked:true})}>0시간으로 제외</button>
+              </>}
+              <button type="button" data-kdn-bare className="kvt-btn ghost" onClick={()=>setExpanded(null)}>닫기</button>
+            </div>
+          </td></tr>}
+          </React.Fragment>; })}
       </tbody>;})}
     </table></div>
     </>}
@@ -1543,7 +1698,7 @@ function SavedFiles({ blank, doc, pending = [], canEdit, busy, onRereadOne, onRe
       <td>{it.pdf ? <span className="kvt-st t-ok" title={it.pdf.size ? `${(it.pdf.size / 1048576).toFixed(1)}MB` : undefined}><Check size={13} strokeWidth={2.8} /> 저장됨</span> : <span className="kvt-st t-mute" title="원본 저장 기능 전에 올린 파일이에요. 같은 PDF를 한 번 다시 올리면 저장돼요.">없음</span>}</td>
       <td className="dt">{fmtDate(it.at) || "–"}{it.by && <small>{it.by}</small>}</td>
       <td className="do"><div className="kvf-acts">{it.pdf && <><button type="button" data-kdn-bare className="kvt-btn sm" disabled={opening === it.pdf.key} onClick={() => open(it.pdf)} title="원본 PDF 내려받기">{opening === it.pdf.key ? <Loader2 size={13} className="spin" /> : <Download size={13} />} 열기</button>
-        {canEdit && <button type="button" data-kdn-bare className="kvt-btn sm" disabled={busy} onClick={() => onRereadOne(it.pdf)} title="이 파일만 다시 읽기(고치거나 확인한 줄은 그대로)"><RotateCcw size={13} /> 다시 읽기</button>}</>}
+        {canEdit && <button type="button" data-kdn-bare className="kvt-btn sm" disabled={busy} onClick={() => onRereadOne(it.pdf)} title="확인한 줄도 다시 읽고 원본과 비교합니다."><RotateCcw size={13} /> 다시 읽기</button>}</>}
         {canEdit && onFixFile && <button type="button" data-kdn-bare className="kvt-btn sm" disabled={busy} onClick={() => onFixFile(it)} title="고쳐 받은 확인서 PDF로 이 파일을 바꿔요. 이 파일 확인서의 오류 메모는 조치 완료로 닫혀요"><FilePen size={13} /> 수정본 올리기</button>}
         {canEdit && <button type="button" data-kdn-bare className="kvc-icon" disabled={busy} onClick={() => onRemoveFile(it)} aria-label={`${it.name} 지우기`} title="파일과 그 확인서 지우기"><Trash2 size={15} /></button>}</div></td>
     </tr>)}</tbody>
@@ -1694,7 +1849,8 @@ function LineDetail({ featured = false, student, children, year, line, f, n, fla
   if (f.moved) why.push(`확인서에는 ${f.moved}으로 적혀(읽혀) 있었는데 명단 이름과 맞춰 이 학생으로 넣었어요.`);
   if (f.readName) why.push(`확인서 이름 칸을 '${f.readName}'(으)로 읽었는데, 이 반·번호 명단은 '${f.name}'(이)라 명단 이름으로 맞췄어요. 사진과 다르면 '확인서 고치기'로 바꿔 주세요.`);
   if (rosterDiff) why.push(`확인서 이름이 '${f.name}'인데 전산 명단(이 반·번호)은 '${rosterNm}'이에요. 사진을 보고 맞으면 전산 이름으로 고쳐 주세요.`);
-  if (flag && !f.moved && !f.readName) why.push(`스캔에서 ${f.flags.map(k => FLAG_SHORT[k] || k).join("·")} 글자가 애매하게 읽혔어요.`);
+  if (flag && f.flags.includes("recheck")) why.push("다시 확인할 줄입니다. 원본과 대조해 주세요.");
+  else if (flag && !f.moved && !f.readName) why.push(`스캔에서 ${f.flags.map(k => FLAG_SHORT[k] || k).join("·")} 글자가 애매하게 읽혔어요.`);
   return <div className="kvt-d">
     <figure className="ph">
       {modern && <figcaption className="kv-cert-title"><FileText size={15}/>{src?.file || "봉사활동 확인서"}{src?.page ? " · "+src.page+"쪽" : ""}</figcaption>}
@@ -2060,7 +2216,7 @@ function FormCard({ onDirty = null, onReview = null, year, form, isPending = fal
           <td className={!row.checked && row.warn?.includes("hours") ? "is-warn" : ""}><input inputMode="numeric" disabled={ro} value={row.hours ?? ""} onChange={e => { const t = e.target.value.replace(/[^\d.]/g, ""); const v = t === "" ? null : Number(t); setRow(i, { hours: v, ...(v === 0 ? { struck: true, autoStruck: "0시간" } : {}) }); }} aria-label="시간" /></td>
           <td><input type="checkbox" disabled={ro} checked={!!row.struck} onChange={e => setRow(i, { struck: e.target.checked })} aria-label="제외(실적에서 빼기)" title="줄 그어 지웠거나 실적에서 뺄 학생" />{row.autoStruck && row.struck && <small className="fix">자동</small>}</td>
           <td>{row.checked ? <button type="button" data-kdn-bare className="kvc-ok is-on" disabled={ro} onClick={() => setRow(i, { checked: false })} title="인식값 확인 취소"><Check size={12} /> 확인 완료</button>
-            : (row.warn?.length || row.fixed || row.movedFrom || row.readName) && !row.struck ? <button type="button" data-kdn-bare className="kvc-ok" disabled={ro} onClick={() => change(f => ({ ...f, rows: f.rows.map((r, j) => j === i ? { ...r, checked: true } : r) }))} title="표시된 인식값으로 이 행을 확인합니다.">{reviewAction(row)}</button> : null}</td>
+            : needsCheck(row) ? <button type="button" data-kdn-bare className="kvc-ok" disabled={ro} onClick={() => change(f => ({ ...f, rows: f.rows.map((r, j) => j === i ? { ...r, checked: true } : r) }))} title="표시된 인식값으로 이 행을 확인합니다.">{reviewAction(row)}</button> : null}</td>
         </tr>)}</tbody>
       </table></div>
       {canEdit && offRows.length > 1 && <button type="button" data-kdn-bare className="kvc-link" onClick={() => toRoster(offRows.map(([, i]) => i))}>이름이 전산 명단과 다른 {offRows.length}줄 모두 전산 이름으로</button>}

@@ -117,7 +117,7 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
       // 저장해 두고 오류 난 줄 옆에 보여 줄 원본 조각(회색, 작게)
       read.rows.forEach(row => { row.crop = row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.55, 0.6) : ""; });
       if (layout.continuation) return { cont: true, read, file: file.name, page: i + 1, thumb: thumb() };
-      return { read, file: file.name, page: i + 1, preview: previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] }, 0.5, 0.6) };
+      return { read, file: file.name, pdfKey: file.kdKey || "", page: i + 1, preview: previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] }, 0.5, 0.6) };
     } catch (error) { return { fail: { file: file.name, page: i + 1, error: String(error?.message || error) } }; }
   };
   // 앞 쪽 확인서는 다음 쪽이 이어지는 명단인지 볼 때까지 잡아 둬요
@@ -127,6 +127,7 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
     const rows = held.read.rows;
     const rec = formRecord(held.read, { file: held.file, page: held.page });
     rec.preview = held.preview;
+    rec.pdfKey = held.pdfKey || "";
     rec.rows = rec.rows.map((row, k) => ({ ...row, crop: rows[k]?.crop || "" }));
     if (held.lastPage > held.page) rec.pages = held.lastPage - held.page + 1;
     held = null; onForm?.(rec);
