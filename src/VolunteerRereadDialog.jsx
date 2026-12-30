@@ -36,6 +36,12 @@ export default function RereadDialog({plan, busy, onApply, onCancel}) {
     setSelected(next);
     setError("");
   };
+  const canRefresh=plan.forms.length>0 && !plan.pendingIds && plan.forms.every(f=>f.refreshable);
+  const refresh=async()=>{
+    if (!window.confirm(`비교한 확인서 ${plan.forms.length}장의 원본 연결과 사진만 갱신할까요? 선택한 줄의 값과 기존 확인 상태는 변경하지 않습니다.`)) return;
+    const msg=await onApply(new Set(),true);
+    if (msg) setError(msg);
+  };
   const apply=async()=>{
     const manual=entries.filter(e=>selected.has(e.id) && e.manual && e.changed);
     if (manual.length && !window.confirm(`직접 수정했거나 제외 상태인 ${manual.length}줄도 새 인식값으로 바뀝니다. 원본과 대조하셨나요?`)) return;
@@ -79,6 +85,7 @@ export default function RereadDialog({plan, busy, onApply, onCancel}) {
     <footer>
       {selected.size>0 && <button type="button" data-kdn-bare disabled={busy} onClick={()=>toggle(entries,false)}>전체 해제</button>}
       <button type="button" data-kdn-bare disabled={busy} onClick={onCancel}>기존 값 유지</button>
+      {canRefresh && !!entries.length && <button type="button" data-kdn-bare disabled={busy} onClick={refresh}>원본만 갱신</button>}
       {plan.forms.length>0 && <button type="button" data-kdn-bare className="vr-apply" disabled={busy || (!selected.size && !!entries.length)} onClick={apply}>
         {busy?"저장 중…":entries.length ? `선택 ${selected.size}줄 다시 확인` : "원본 갱신"}
       </button>}

@@ -916,6 +916,14 @@ export async function saveVolunteerPdf(file) {
   await writeBinaryAttachment(dataKey, file, { contentType: "application/pdf", fileName: file.name || "" }, { concurrency: 2 });
   return dataKey;
 }
+// 일부 조각을 읽지 못해도 저장 시 기록한 전체 파일의 검증값으로 동일한 재업로드인지 확인할 수 있다.
+export async function verifyVolunteerPdfCopy(dataKey,file) {
+  if (!String(dataKey || "").startsWith("kd_volunteer_pdf_") || !file?.size || file.size>30*1024*1024) return false;
+  await ensureStorageIdentity();
+  const manifest=await readManifest(dataKey);
+  if (!manifest?.binary || !manifest.sha256 || manifest.byteLength!==file.size) return false;
+  return manifest.sha256===await sha256Hex(new Uint8Array(await file.arrayBuffer()));
+}
 export async function readVolunteerPdf(dataKey) {
   await ensureStorageIdentity();
   return readBinaryAttachment(dataKey);

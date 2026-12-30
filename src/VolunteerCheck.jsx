@@ -1,5 +1,6 @@
 import { rosterIndex, checkWithRoster, reviewCandidates } from "./volunteerRoster.js";
-import { matchStoredPdf, unusedPdfName } from "./volunteerPdfSource.js";
+import { relatedForms } from "./volunteerRelated.js";
+import { matchStoredPdf, pdfSource, pdfViewer, relinkVerifiedCopy, unusedPdfName } from "./volunteerPdfSource.js";
 import { findSavedForm, planReread, applyRereadPlan, protectedForm, carryChecks } from "./volunteerReread.js";
 import RereadDialog from "./VolunteerRereadDialog.jsx";
 import LoadState from "./LoadState.jsx";
@@ -15,18 +16,22 @@ import RecordWorkspacePrint from "./RecordWorkspacePrint.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ListChecks, Columns2, AlertTriangle, Check, HelpCircle, ChevronLeft, ChevronRight, CircleSlash, Download, FilePen, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Printer, RotateCcw, Search, StickyNote, Trash2, Upload } from "lucide-react";
 import StartPanel from "./StartPanel.jsx";
-import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, updateStorage, writeStorage } from "./storage.js";
+import { readStorage, deleteVolunteerPdf, readVolunteerPdf, saveVolunteerPdf, verifyVolunteerPdfCopy, updateStorage, writeStorage } from "./storage.js";
 import { areaFor, findCorrections, unreadReason, isFillerName, applyReread, applyFormChanges, planFileFix, sameActivityForms, similar, buildLedger, compareWithNeis, fixByRoster, storedScanRow, studentKey, ISSUE_LABEL, ISSUE_ORDER } from "./volunteerOcr.js";
 
 const storageKey = year => `kd_volunteer_v1:${year}`;
 // 확인서 원본 조각(머리칸·학생 줄 그림)은 확인서마다 따로 저장해요(기록 저장을 가볍게, 필요할 때만 읽기)
 const imgKey = (year, formId) => `kd_volunteer_img_v1:${year}:${formId}`;
 const imgCache = new Map();
+const PdfContext=React.createContext(null);
 const ImageRevision = React.createContext(0);
 const loadImgs = (year, formId) => {
   const key=imgKey(year,formId);
   if(!imgCache.has(key)){
-    const pending=readStorage(key, null, {throwOnError:true}).catch(error=>{
+    const pending=readStorage(key, null, {throwOnError:true}).then(value=>{
+      if (!value && imgCache.get(key)===pending) imgCache.delete(key);
+      return value;
+    }).catch(error=>{
       if(imgCache.get(key)===pending) imgCache.delete(key);
       throw error;
     });
@@ -168,6 +173,10 @@ async function exportCheck(fileName, rows) {
 }
 
 export default function VolunteerCheck({ entry, year, rosterFor, by = "", showToast = () => {}, canEdit = true, defaultGrade = "1" }) {
+  const viewer=useMemo(()=>pdfViewer(readVolunteerPdf,async (...args)=>{
+    const {renderPdfPages}=await import("./volunteerScan.js");
+    return renderPdfPages(...args);
+  }),[year]);
   const [doc, setDoc] = useState(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -394,6 +403,11 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const ledgerColumns = (two ? 8 : 6) + Number(modern) + Number(hasArea);
   const classProblems = compared ? classStudents.filter(s => s.problems > 0).length : null;
   const lineItems = pickedCmp?.lines || (pickedLedger?.items || []).map(form => ({ form, issues:[] }));
+  const related=useMemo(()=>{
+    const lines=pickedCmp?.lines || [];
+    const matched=new Set(lines.filter(l=>l.form && l.neis).map(l=>l.form.formId));
+    return new Map(lines.filter(l=>!l.form && l.neis).map(l=>[l,relatedForms(doc.forms,l.neis,matched)]));
+  },[pickedCmp,doc.forms]);
   const lineKey = l => l.form ? l.form.formId+"-"+l.form.rowIndex : "neis-"+lineItems.indexOf(l);
   const selectedLine = lineItems.find(l => lineChoice === picked?.key+"|"+lineKey(l));
   const chosen = selectedLine || lineItems.find(l => l.issues.length || l.form?.flags?.length) || lineItems[0];
@@ -470,13 +484,13 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   // 이미 확인한 행도 다시 판독한다. 사진·기록은 비교 화면에서 선택한 뒤에만 갱신한다.
   const [comparison,setComparison] = useState(null);
   const [comparisonBusy,setComparisonBusy] = useState(false);
-  const applyComparison = async selected => {
+  const applyComparison = async (selected,sourceOnly=false) => {
     if (comparisonBusy || !comparison || comparison.year!==year) return;
     setComparisonBusy(true);
     let result, message;
     const now=Date.now();
     const ok=await save(cur=>{
-      result=applyRereadPlan(cur,comparison,selected,now);
+      result=applyRereadPlan(cur,comparison,selected,now,sourceOnly);
       return result.doc;
     },error=>{ message=error.message; });
     if (ok) {
@@ -487,7 +501,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       const first=comparison.forms.find(f=>f.items.some(e=>selected.has(e.id)));
       reviewPosition.current=null;
       setReviewFocus(v=>({id:first?.saved.id || "",n:v.n+1,kind:first?"recheck":"all"}));
-      showToast(`재인식 ${result.reopened}줄을 다시 확인 목록에 넣었습니다. 선택하지 않은 값과 오류 메모는 유지했습니다.`);
+      showToast(!result.reopened ? "학생 기록과 확인 상태를 유지하고 원본과 사진을 갱신했습니다." : `재인식 ${result.reopened}줄을 다시 확인 목록에 넣었습니다. 선택하지 않은 값과 오류 메모는 유지했습니다.`);
     }
     setComparisonBusy(false);
     if (!ok) return message || "저장하지 못했습니다. 네트워크와 수정 권한을 확인해 주세요.";
@@ -502,7 +516,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     setReviewFocus(v=>({id:"",n:v.n+1}));
     setView("todo"); setFailed([]); setProgress({ done: 0, total: 0, phase: "준비" });
     const ctrl = new AbortController(); abortRef.current = ctrl;
-    const before=docRef.current;
+    let before=docRef.current;
     if (fixFor) fixScanRef.current = { done: false };
     try {
       const aliases=new Map();
@@ -510,7 +524,29 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         const have=before.pdfs || [], added=[];
         for (const [i,file] of list.entries()) {
           if (!/\.pdf$/i.test(file.name)) continue;
-          const old=await matchStoredPdf(file,have,readVolunteerPdf);
+          let old;
+          try { old=await matchStoredPdf(file,have,readVolunteerPdf); }
+          catch (error) {
+            if (!error.sources?.length || ctrl.signal.aborted) throw error;
+            // 파일명·용량만으로는 기존 확인서의 연결을 덮어쓰지 않는다.
+            const possible=error.sources[0];
+            if (error.sources.length===1 && await verifyVolunteerPdfCopy(possible.key,file)) {
+              if (!window.confirm("저장된 PDF를 읽지 못했지만 올린 파일의 검증값이 원본과 같습니다. 학생 기록을 그대로 두고 PDF 연결을 복구한 뒤 다시 읽을까요?")) return;
+              const key=await saveVolunteerPdf(file);
+              const copy={key,at:Date.now(),by,size:file.size};
+              if (!await matchStoredPdf(file,[{...possible,...copy}],readVolunteerPdf)) throw new Error("복구본을 확인하지 못했습니다.");
+              if (ctrl.signal.aborted) return;
+              const ok=await save(cur=>{
+                try { return relinkVerifiedCopy(cur,possible,copy); }
+                catch(e) { throw new VolunteerConflict(e.message); }
+              });
+              if (!ok) return;
+              before=relinkVerifiedCopy(before,possible,copy);
+              old={...possible,...copy};
+              if (fixFor?.key===possible.key) fixFor=null;
+              showToast("원본 PDF 연결을 복구했습니다. 기존 확인서와 학생 기록은 유지했습니다.");
+            } else if (!window.confirm("같은 이름의 저장 PDF를 읽지 못해 동일한 파일인지 확인할 수 없습니다. 기존 원본을 유지하고 새 파일로 따로 읽어 비교할까요?")) return;
+          }
           if (ctrl.signal.aborted) return;
           const name=old?.name || unusedPdfName(file.name,[...have,...added]);
           if (name!==file.name) aliases.set(name,file.name);
@@ -518,6 +554,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           list[i]=source;
           if (old) {
             source.kdKey=old.key;
+            viewer.remember(old.key,source);
             // 동일한 원본은 별도 수정본으로 교체하거나 오류 메모를 닫지 않는다.
             if (fixFor?.key===old.key) fixFor=null;
             continue;
@@ -525,6 +562,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
           try {
             const key=await saveVolunteerPdf(source);
             source.kdKey=key;
+            viewer.remember(key,source);
             added.push({key,name,size:file.size,at:Date.now(),by,...(name===file.name?{}:{sourceName:file.name})});
           } catch { showToast("원본 PDF는 저장하지 못해 인식 결과와 사진만 읽습니다."); }
         }
@@ -580,7 +618,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     if (!pdfs.length) { showToast("저장된 PDF가 없어요. 확인서 PDF를 한 번 올리면 그때부터 저장돼요."); return; }
     setProgress({ done: 0, total: 0, phase: "준비" });
     const files = [];
-    for (const p of pdfs) { try { const blob = await readVolunteerPdf(p.key); const file = new File([blob], p.name, { type: "application/pdf" }); file.kdKey = p.key; files.push(file); } catch { /* 못 읽은 파일은 건너뜀 */ } }
+    for (const p of pdfs) { try { const blob = await readVolunteerPdf(p.key); viewer.remember(p.key,blob); const file = new File([blob], p.name, { type: "application/pdf" }); file.kdKey = p.key; files.push(file); } catch { /* 못 읽은 파일은 건너뜀 */ } }
     setProgress(null);
     if (!files.length) { showToast("저장된 PDF를 불러오지 못했어요."); return; }
     if (files.length!==pdfs.length) showToast("원본을 불러오지 못한 파일은 제외했습니다.");
@@ -590,8 +628,8 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const savePending = async () => {
     const sig = f => `${String(f.content).replace(/\s/g, "")}|${f.start}|${f.end}|${f.rows.filter(r => !r.struck).map(r => studentKey(r.grade, r.cls, r.no)).sort().join(",")}`;
     // 검토 중 기존 자료와 새로 연결된 경우에도 같은 비교 화면을 거친다.
-    const existingOf = p => doc.forms.find(o=>p.pdfKey && p.pdfKey===o.pdfKey && p.page===o.page) ||
-      doc.forms.find(o=>sig(o)===sig(p) || ((!p.pdfKey || !o.pdfKey) && p.file && o.file===p.file && o.page===p.page));
+    const existingOf = p => doc.forms.find(o=>p.pdfKey && p.pdfKey===o.pdfKey && Number(p.page)===Number(o.page)) ||
+      doc.forms.find(o=>sig(o)===sig(p) || ((!p.pdfKey || !o.pdfKey) && p.file && o.file===p.file && Number(o.page)===Number(p.page)));
     const matches=pending.filter(p=>!p.fixFor).map(rec=>({saved:existingOf(rec),rec})).filter(m=>m.saved);
     if (matches.length) {
       try {
@@ -656,7 +694,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
         const latest = new Map(cur.forms.map(f=>[f.id,f]));
         if ([...swapping].some(id=>!sameVolunteerData(before.get(id),latest.get(id)))) throw new VolunteerConflict();
       }
-      if (freshLeft.some(f=>!f.fixedFrom && f.pdfKey && (cur.forms.some(o=>o.pdfKey===f.pdfKey && o.page===f.page) ||
+      if (freshLeft.some(f=>!f.fixedFrom && f.pdfKey && (cur.forms.some(o=>o.pdfKey===f.pdfKey && Number(o.page)===Number(f.page)) ||
         !(cur.pdfs||[]).some(pdf=>pdf.key===f.pdfKey)))) throw new VolunteerConflict("원본이 바뀌었거나 이미 저장된 확인서입니다. 다시 확인해 주세요.");
       const have = new Set(cur.forms.map(sig)); return { ...cur,
       forms: [...applyFormChanges(cur.forms.filter(f => !dropIds.has(f.id)), changes), ...freshLeft.filter(f => !have.has(sig(f)))],
@@ -826,9 +864,10 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const compareDetail = line => {
     if (!line) return <p className="kvc-empty">이 학생의 봉사활동 기록이 없습니다.</p>;
     const f = line.form, n = line.neis;
-    if (!f) return <div className="kvc-empty"><b>나이스에만 있는 기록입니다.</b><span>{shortPeriod(n.start,n.end)} · {n.content} · {n.hours}시간</span><span>확인서 파일을 확인해 주세요.</span></div>;
+    if (!f) return <RelatedEvidence key={picked.key+lineKey(line)} year={year} neis={n}
+      matches={related.get(line) || []} pdfs={doc.pdfs} onOpen={editForm} onFiles={()=>setView("files")}/>;
     const form = doc.forms.find(x => x.id === f.formId);
-    const src = form ? { pdfKey: form.pdfKey || doc.pdfs?.find(p => p.name === form.file)?.key || "", page:form.page, file:form.file } : null;
+    const src = form ? pdfSource(form,doc.pdfs,f.rowIndex) : null;
     const draftKey = picked.key+"|"+lineKey(line);
     const who = `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`;
     const note = notes[draftKey] || "";
@@ -891,7 +930,8 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
     </div>}
   </div>;
 
-  return <ImageRevision.Provider value={imageRevision}>
+  return <PdfContext.Provider value={{viewer,revision:imageRevision,upload:canEdit && !busy && !loadFailed && !comparison ? ()=>fileRef.current?.click() : null}}>
+    <ImageRevision.Provider value={imageRevision}>
     {!desk && entry}
     <div className="kvc" data-desk={desk || undefined}>
     <style>{CSS}</style>
@@ -1098,8 +1138,8 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                 const neisKs = compared && line.status && line.status !== "ok" ? ISSUE_ORDER.filter(k => line.issues.includes(k) && !(flag && (k === "id" || k === "name"))) : [];
                 const off = nameOff(f);
                 const problem = flag || neisKs.length > 0 || off;
-                const key = f ? `${f.formId}|${f.rowIndex}` : `n${i}`;
-                const open = !!f && !!origToggle[key];
+                const key = f ? `${f.formId}|${f.rowIndex}` : `${picked.key}|n${i}`;
+                const open = !!origToggle[key];
                 const acc = all.slice(0, i + 1).reduce((sum, l) => sum + (l.form ? Number(l.form.hours) || 0 : 0), 0);
                 const accN = all.slice(0, i + 1).reduce((sum, l) => sum + (l.neis ? Number(l.neis.hours) || 0 : 0), 0);
                 const nv = k => { if (!has(k)) return null; const v = k === "start" || k === "end" ? neisDot(n[k]) : n[k]; return v ? <span className="nv-v"><em>나이스</em>{v}</span> : <span className="nv-v is-blank" title="나이스 엑셀의 이 칸이 비어 있어요"><em>나이스</em><b>안 적힘</b></span>; };
@@ -1108,9 +1148,10 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                 const rs = k => nvRow && !has(k) ? 2 : undefined;
                 const RS = nvRow ? 2 : undefined;
                 const tone = neisKs.some(k => k !== "extra") ? "bad" : neisKs.includes("extra") || line.status === "extra" ? "info" : flag || off ? "warn" : "ok";
-                const label = neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : line.status === "extra" ? "확인서 없음" : "";
+                const label = !f && n ? (related.get(line)?.length ? "후보 "+related.get(line).length+"장" : "미연결") :
+                  neisKs.length ? ISSUE_LABEL[neisKs[0]] : flag ? "읽기 확인" : off ? "이름 불일치" : "";
                 const toggle = () => setOrigToggle(t => ({ ...t, [key]: !open }));
-                const canOpen = !!f; // 확인한 줄·일치한 줄도 펼쳐서 확인서를 다시 볼 수 있게
+                const canOpen = !!(f || n);
                 return <React.Fragment key={i}>
                   <tr className={`kvt-row is-${problem ? tone : line.status === "extra" ? "info" : "plain"}${open ? " is-open" : ""}`}>
                     <LedgerDateCells line={line} desk={desk} rows={RS}/>
@@ -1131,7 +1172,8 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
                     {modern && <td rowSpan={RS}><button type="button" className="kvc-open" data-kdn-bare data-current={line === selectedLine} onClick={() => openActivity(line)} aria-label={`${i+1}번째 활동 대조 · ${src.content || "활동명 없음"}`}>대조<ChevronRight size={13}/></button></td>}
                   </tr>
                   {nvRow && <tr className={`kvt-nv${open ? " is-open" : ""}`}>{has("start") && <td className="d c1">{nv("start")}</td>}{has("end") && <td className="d">{nv("end")}</td>}{has("area") && <td className="a">{nv("area")}</td>}{has("content") && <td className="c">{nv("content")}</td>}</tr>}
-                  {open && <tr className="kvt-detail"><td colSpan={ledgerColumns}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? { pdfKey: fm.pdfKey || (doc.pdfs || []).find(p => p.name === fm.file)?.key || "", page: fm.page, file: fm.file } : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
+                  {open && !f && <tr className="kvt-detail"><td colSpan={ledgerColumns}>{compareDetail(line)}</td></tr>}
+                  {open && f && <tr className="kvt-detail"><td colSpan={ledgerColumns}><LineDetail year={year} line={line} f={f} n={n} src={(() => { const fm = doc.forms.find(x => x.id === f.formId); return fm ? pdfSource(fm,doc.pdfs,f.rowIndex) : null; })()} flag={flag} neisKs={neisKs} canEdit={canEdit} onAdopt={k => adoptNeis(line, k)} onHours={v => setHours(f.formId, f.rowIndex, v)} onChecked={() => setChecked(f.formId, f.rowIndex)} onUnchecked={() => setChecked(f.formId, f.rowIndex, false)} onEdit={() => editForm(f.formId)} onMemo={neisKs.length ? () => memoFromLine(line, `${picked.grade}-${picked.cls}-${picked.no} ${pickedCmp?.neisName || picked.name}`, pickedCmp?.neisName) : null} rosterNm={pickedRoster} onRosterName={() => adoptRosterNames([{ formId: f.formId, rowIndex: f.rowIndex, name: pickedRoster }])} /></td></tr>}
                 </React.Fragment>; })}
                 {!(pickedCmp ? pickedCmp.lines.length : pickedLedger?.items.length) && <tr><td colSpan={ledgerColumns} className="none">기록이 없어요.</td></tr>}
               </tbody>
@@ -1144,7 +1186,7 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
       : <FormsView unsavedForm={unsavedForm} compared={compared} rosterName={rosterName} mode={shownView} todo={todo} done={done} onReread={rereadStored} onRereadOne={p => rereadStored([p])} onFixFile={it => { fixTargetRef.current = it; fixRef.current?.click(); }} by={by} onRemoveFile={removeFile} onRemoveNeis={removeNeisClass} onUploadNeis={() => neisRef.current?.click()} year={year} doc={doc} pending={pending} progress={progress} pct={pct} failed={failed} busy={busy} canEdit={canEdit}
         onAddBlank={src => setPending(cur => [{ id: `manual-${Date.now().toString(36)}`, file: src?.file || "", page: src?.page || 0, preview: src?.thumb || "", content: "", start: "", end: "", place: "광덕고등학교", areaMode: "auto", rows: Array.from({ length: 5 }, () => ({ grade: Number(grade) || null, cls: null, no: null, name: "", hours: null, struck: false, warn: [] })) }, ...cur])}
         focusId={focusForm} onOpenForm={editForm} reviewFocus={reviewFocus} reviewPosition={reviewPosition} onReview={reviewForm} onMemoRows={memoRows} onStop={() => abortRef.current?.abort()} onSave={savePending} onDiscard={() => setPending([])} onPatch={patchForm} onRemove={removeForm} onUpload={() => fileRef.current?.click()} />}
-  </div></ImageRevision.Provider>;
+  </div></ImageRevision.Provider></PdfContext.Provider>;
 }
 
 // 인식 확인 줄: 애매하게 읽었거나 명단대로 고친 줄(확인함 전) · 자동 제외: 빗금·0시간으로 뺀 줄(맞는지 확인 전)
@@ -1253,7 +1295,7 @@ async function printClassForms({ year, forms, pdfs = [], grade, cls }) {
   const list = (forms || []).filter(f => mine(f).length).sort(ORDER.date);
   const title = `${g}학년 ${c}반 봉사활동 확인서`;
   const win = openPrintWindow(title, "확인서 원본을 불러오는 중…"); if (!win) return;
-  const keyOf = f => f.pdfKey || pdfs.find(p => p.name === f.file)?.key || "";
+  const keyOf = f => pdfSource(f,pdfs).pdfKey;
   const pages = {};
   try {
     const byPdf = new Map(); list.forEach(f => { const k = keyOf(f); if (k && f.page) { if (!byPdf.has(k)) byPdf.set(k, []); byPdf.get(k).push(f.page); } });
@@ -1265,7 +1307,7 @@ async function printClassForms({ year, forms, pdfs = [], grade, cls }) {
   const sections = [];
   for (const [i, f] of list.entries()) {
     const imgs = await loadImgs(year, f.id).catch(() => null);
-    const full = pages[`${keyOf(f)}#${f.page}`];
+    const full = pages[`${keyOf(f)}#${Number(f.page)}`];
     const orig = full ? `<img class="pg" src="${full}" alt="확인서 원본">` : imgs?.preview ? `<img class="pg head" src="${imgs.preview}" alt="확인서 머리 부분"><p class="note">원본 PDF가 저장되지 않아 머리 부분만 보여요.</p>` : `<p class="note">원본 그림이 없어요.</p>`;
     const rows = mine(f);
     sections.push(`<section class="one"><header><span class="no">${i + 1} / ${list.length}</span><h2>${esc(f.content || "활동명을 읽지 못했어요")}</h2><p>${esc(volunteerPeriod(f.start, f.end))}${f.place ? ` · ${esc(f.place)}` : ""}</p></header>`
@@ -1315,7 +1357,7 @@ async function printCorrections({ year, forms, done, title = "봉사 확인서 �
   const sections = [];
   for (const f of list) {
     const imgs = await loadImgs(year, f.id).catch(() => null);
-    const full = f.pdfKey && pages[`${f.pdfKey}#${f.page}`];
+    const full = f.pdfKey && pages[`${f.pdfKey}#${Number(f.page)}`];
     const orig = full ? `<img class="pg" src="${full}" alt="확인서 원본">` : imgs?.preview ? `<img class="pg head" src="${imgs.preview}" alt="확인서 머리 부분"><p class="note">원본 PDF가 저장되지 않아 머리 부분만 보여요.</p>` : `<p class="note">원본 그림이 없어요.</p>`;
     const memo = hasMemo(f) ? `<div class="memo${f.issue.done ? " done" : ""}"><b>확인서 오류 메모${f.issue.done ? " · 조치 완료" : ""}</b>${(f.issue.tags || []).length ? `<p class="tags">${f.issue.tags.map(t => `<i>${esc(t)}</i>`).join("")}</p>` : ""}${f.issue.text ? `<p>${esc(f.issue.text)}</p>` : ""}</div>` : "";
     const items = (rowsBy.get(f.id) || []).sort((a, b) => a.i - b.i);
@@ -1854,7 +1896,8 @@ function LineDetail({ featured = false, student, children, year, line, f, n, fla
   return <div className="kvt-d">
     <figure className="ph">
       {modern && <figcaption className="kv-cert-title"><FileText size={15}/>{src?.file || "봉사활동 확인서"}{src?.page ? " · "+src.page+"쪽" : ""}</figcaption>}
-      {featured && src?.pdfKey && src.page ? <FullPage {...src} featured /> : <>
+      {featured && src ? <FullPage {...src} featured fallback={f.hasImg &&
+        <SavedEvidence year={year} formId={f.formId} rowIndex={f.rowIndex}/>}/> : <>
       {modern && !f.hasImg && <dl className="kv-cert">
         <dt>확인서 기록</dt><dd>{f.name}</dd><dt>활동 기간</dt><dd>{shortPeriod(f.start,f.end)}</dd>
         <dt>활동 내용</dt><dd>{f.content || "–"}</dd><dt>인정 시간</dt><dd>{f.hours}시간</dd>
@@ -2023,7 +2066,7 @@ function FormList({ dirtyRef, compared, onReview, year, doc, pending, failed, by
           <button data-kdn-bare type="button" disabled={!current} onClick={() => choose(visible[current-1]?.id)} aria-label="이전 확인서"><ChevronLeft size={16}/>이전</button>
           <button data-kdn-bare type="button" disabled={current+1 === visible.length} onClick={() => choose(visible[current+1]?.id)} aria-label="다음 확인서">다음<ChevronRight size={16}/></button>
         </div>
-        <FormCard key={sel.id} year={year} form={sel} isPending={selectedPending} by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} onReview={selectedPending ? undefined : onReview} onDirty={reportDirty} pdfKey={sel.pdfKey || doc.pdfs?.find(p => p.name === sel.file)?.key || ""} />
+        <FormCard key={sel.id} year={year} form={sel} isPending={selectedPending} by={by} canEdit={canEdit} onPatch={onPatch} onRemove={onRemove} rosterName={rosterName} onReview={selectedPending ? undefined : onReview} onDirty={reportDirty} pdfKey={pdfSource(sel,doc.pdfs).pdfKey} />
       </div>
     </div> : both.length > 0 && <div className="kvc-empty"><StickyNote size={20} /><b>{EMPTY_MSG[qq ? "all" : filter]}</b></div>}
   </>;
@@ -2064,33 +2107,102 @@ function IssueNote({ issue, editing, canEdit, onEdit, onSave, onClose }) {
 }
 
 // 확인서 원본 한 쪽 전체: 저장된 PDF에서 그 쪽만 그려 보여요(통과·확인 완료한 확인서도)
-const pageCache = new Map();
-function FullPage({ pdfKey, page, file, featured = false }) {
-  const [show, setShow] = useState(featured);
-  const [zoom,setZoom] = useState(100);
-  const [state, setState] = useState({ src: "", err: "" });
-  useEffect(() => {
-    if (!show || state.src || state.err) return;
-    const k = `${pdfKey}#${page}`;
-    if (!pageCache.has(k)) pageCache.set(k, (async () => { const { renderPdfPages } = await import("./volunteerScan.js"); const blob = await readVolunteerPdf(pdfKey); const got = await renderPdfPages(blob, [page], 1300); return got[page] || ""; })().catch(() => { pageCache.delete(k); return ""; }));
-    let alive = true;
-    pageCache.get(k).then(src => { if (alive) setState(src ? { src, err: "" } : { src: "", err: "원본 PDF를 열지 못했어요. 확인서 파일 탭에서 다시 올려 주세요." }); });
-    return () => { alive = false; };
-  }, [show, pdfKey, page, state.src, state.err]);
-  if (!pdfKey || !page) return <p className="kvc-fullpage-none">원본 PDF가 저장되지 않아 쪽 전체는 볼 수 없어요.</p>;
-  if (featured) return <div className="kvc-preview">
-    <div className="kvc-zoom">
-      <button type="button" data-kdn-bare aria-label="축소" disabled={zoom <= 75} onClick={() => setZoom(zoom - 25)}>−</button>
-      <button type="button" data-kdn-bare aria-label="크기 초기화" onClick={() => setZoom(100)}>{zoom}%</button>
-      <button type="button" data-kdn-bare aria-label="확대" disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}>+</button>
+// PDF가 열리지 않을 때도 저장된 머리글과 이 학생의 명단 줄을 볼 수 있다.
+function FullPage({pdfKey,page,file,featured=false,fallback=null}) {
+  const {viewer,upload,revision}=React.useContext(PdfContext);
+  const [show,setShow]=useState(featured);
+  const [zoom,setZoom]=useState(100);
+  const [attempt,retry]=React.useReducer(n=>n+1,0);
+  const [state,setState]=useState(null);
+  const key=JSON.stringify([pdfKey,page,revision,attempt]);
+  const current=state?.key===key ? state : null;
+  useEffect(()=>{
+    if (!show || !pdfKey || !page) return;
+    let alive=true;
+    setZoom(100);
+    viewer.page(pdfKey,page).then(src=>{
+      if (alive) setState({key,src});
+    },e=>{
+      if (alive) setState({key,error:e.message});
+    });
+    return ()=>{alive=false;};
+  },[show,viewer,pdfKey,page,key]);
+
+  const problem=!pdfKey ? "link" : !page ? "page" : current?.error;
+  const message={
+    link:"연결된 PDF 원본이 없습니다.",
+    page:"원본에서 해당 쪽을 찾지 못했습니다.",
+    read:"저장된 PDF를 불러오지 못했습니다.",
+    render:"PDF 미리보기를 만들지 못했습니다.",
+  }[problem];
+  const status=message ? <div className="kv-pdf-status" role="status">
+    <b>{message}</b>
+    <div className="kv-pdf-actions">
+      {!!pdfKey && !!page && <button type="button" className="kvt-btn" data-kdn-bare onClick={retry}>원본 다시 열기</button>}
+      {upload && <button type="button" className="kvt-btn" data-kdn-bare onClick={upload}>PDF 다시 올리기</button>}
     </div>
-    <figure>{state.src ? <img style={{height:zoom+"%"}} src={state.src} alt={file+" "+page+"쪽 원본"}/> : state.err || "원본 확인서를 불러오는 중입니다."}</figure>
+    {fallback}
+  </div> : <p className="kvc-fullpage-none" role="status"><Loader2 size={14} className="spin"/> 원본을 불러오는 중입니다.</p>;
+  const image=current?.src && <img key={key} style={featured ? {height:zoom+"%"} : undefined} src={current.src} alt={file+" "+page+"쪽 원본"}/>;
+  if (featured) return <div className="kvc-preview">
+    {image && <div className="kvc-zoom">
+      <button type="button" data-kdn-bare aria-label="축소" disabled={zoom<=75} onClick={()=>setZoom(zoom-25)}>−</button>
+      <button type="button" data-kdn-bare aria-label="크기 초기화" onClick={()=>setZoom(100)}>{zoom}%</button>
+      <button type="button" data-kdn-bare aria-label="확대" disabled={zoom>=250} onClick={()=>setZoom(zoom+25)}>+</button>
+    </div>}
+    <figure key={key}>{image || status}</figure>
   </div>;
+  if (!pdfKey || !page) return status;
   return <div className="kvc-fullpage">
-    <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={show} onClick={() => setShow(v => !v)}><FileText size={15} /> {show ? "원본 쪽 접기" : `원본 쪽 전체 보기 · ${page}쪽`}</button>
-    {show && (state.src ? <figure><figcaption>{file} · {page}쪽</figcaption><img src={state.src} alt={`${file} ${page}쪽 원본`} /></figure> : state.err ? <p className="kvc-fullpage-none">{state.err}</p> : <p className="kvc-fullpage-none"><Loader2 size={14} className="spin" /> 원본 쪽을 그리는 중…</p>)}
+    <button type="button" data-kdn-bare className="kvc-btn" aria-expanded={show} onClick={()=>{if(!show)retry();setShow(!show);}}><FileText size={15}/> {show ? "원본 쪽 접기" : `원본 쪽 전체 보기 · ${page}쪽`}</button>
+    {show && (image ? <figure><figcaption>{file} · {page}쪽</figcaption>{image}</figure> : status)}
   </div>;
 }
+
+function SavedEvidence({year,formId,rowIndex}) {
+  return <div className="kv-evidence">
+    <span>저장된 확인서 사진</span>
+    <OrigImg year={year} formId={formId} head alt="확인서 기간과 활동명"/>
+    {rowIndex!=null && <OrigImg year={year} formId={formId} rowIndex={rowIndex} alt="확인서 학생 명단 줄"/>}
+  </div>;
+}
+
+// 나이스 기록과 같은 반에 있는 확인서만 제시한다. 원본을 열어도 학생이나 시간을 연결하지 않는다.
+function RelatedEvidence({year,neis,matches,pdfs,onOpen,onFiles}) {
+  const [choice,choose]=useState("");
+  const selected=matches.find(m=>m.form.id===choice) || matches[0];
+  const {form,rowIndex,reason}=selected || {};
+  const src=form && pdfSource(form,pdfs,rowIndex);
+  return <div className="kvt-d kv-related">
+    {form && <figure className="ph">
+      <figcaption className="kv-cert-title"><FileText size={15}/>{src.file || "관련 확인서"}{src.page ? " · "+src.page+"쪽" : ""}</figcaption>
+      <FullPage {...src} featured fallback={form.hasImg && <SavedEvidence year={year} formId={form.id} rowIndex={rowIndex}/>}/>
+    </figure>}
+    <div className="cmp">
+      <header><b>나이스 기록</b><span className="kvt-st t-info">확인서 미연결</span></header>
+      <div className="kv-related-info">
+        <b>{neis.content} · {neis.hours}시간</b>
+        <span>{shortPeriod(neis.start,neis.end)}{neis.area && " · "+neis.area}</span>
+      </div>
+      {form ? <>
+        <label>관련 확인서 {matches.length}장
+          <select aria-label="관련 확인서 선택" value={form.id} onChange={e=>choose(e.target.value)}>
+            {matches.map(({form:f,rowIndex:i})=><option key={f.id} value={f.id}>
+              {shortPeriod(f.start,f.end)} · {f.content || "활동명 미인식"} · {f.file} {pdfSource(f,pdfs,i).page || "–"}쪽
+            </option>)}
+          </select>
+        </label>
+        <p>{reason}</p>
+        <p>원본에서 이 학생의 이름과 번호, 제외 표시를 확인하세요. 후보를 열어도 인정 시간은 바뀌지 않습니다.</p>
+      </> : <p>저장된 같은 반 확인서에서 이 활동의 후보를 찾지 못했습니다. 올린 파일과 확인 대기 목록을 확인하세요.</p>}
+      <div className="kv-pdf-actions">
+        {form && <button type="button" data-kdn-bare className="kvt-btn" onClick={()=>onOpen(form.id)}>확인서 명단 열기</button>}
+        <button type="button" data-kdn-bare className="kvt-btn" onClick={onFiles}>확인서 파일 보기</button>
+      </div>
+    </div>
+  </div>;
+}
+
 // 나눈 화면 왼쪽 한 줄: 쪽 · 활동명(기간·반·인원) · 상태
 function FormItem({ form, on, withFile, onPick, mismatch }) {
   const active = form.rows.filter(r => !r.struck && !isFillerName(r.name));
