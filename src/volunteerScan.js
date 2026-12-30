@@ -47,8 +47,8 @@ function textCanvas(cell) {
 
 function makeOcr(workers) {
   return async (cell, mode) => {
-    if (mode === "name") {
-      // 이름: 2배·원래 크기 두 번 읽어, 다르면 둘 다 넘겨요(명단과 꼭 맞는 쪽을 고르게)
+    if (mode === "name" || mode === "period") {
+      // 이름과 기간은 확대본에서 첫 글자나 날짜 한 자리가 사라질 수 있어 원래 크기도 같이 읽어요.
       const [big, small] = await Promise.all([workers.scheduler.addJob("recognize", textCanvas(cell)), workers.scheduler.addJob("recognize", cropCanvas(cell))]);
       return { text: big.data.text, conf: big.data.confidence, alts: [small.data.text] };
     }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { VolunteerConflict } from "../src/volunteerEdits.js";
-import { applyRereadPlan, carryChecks, findSavedForm, planReread, protectedForm } from "../src/volunteerReread.js";
+import { applyRereadPlan, carryChecks, findSavedForm, planReread, needsRereadReview, protectedForm } from "../src/volunteerReread.js";
 
 const row = (no, changes = {}) => ({grade:1, cls:1, no, name:`가상학생${no}`, hours:4, ...changes});
 const checked = {checked:true, checkedAt:10, checkedBy:"담당자"};
@@ -177,4 +177,106 @@ test("원본만 갱신하면 확인·메모·수기 시간을 유지하고 이�
   assert.equal(result.images[0][1].rows[1],"second");
   const foreign=planReread([{saved,rec:{...rec,pdfKey:"other",rows:[row(3),row(2)]}}]);
   assert.throws(()=>applyRereadPlan(doc(saved),foreign,new Set(),32,true),VolunteerConflict);
+});
+
+test("기존 확인이 없는 동일 원본도 종료일만 새로 읽히면 한 번만 제안하고 선택 전에는 아무것도 바꾸지 않는다",()=>{
+  const saved=form([row(1),row(2)],{start:"2028-02-27"});
+  const rec=scan(saved.rows,{start:saved.start,end:"2028-02-29",preview:"원본 사진"});
+  const plan=planReread([{saved,rec}]);
+  assert.ok(!protectedForm(saved));
+  assert.equal(plan.entries.length,0);
+  assert.equal(plan.endDates.length,1);
+  const kept=applyRereadPlan(doc(saved),plan,initial(plan),20);
+  assert.deepEqual(kept.doc,doc(saved));
+  assert.deepEqual(kept.images,[]);
+  const result=applyRereadPlan(doc(saved),plan,new Set([plan.endDates[0].id]),20);
+  assert.deepEqual(result.doc,doc({...saved,end:rec.end,edited:true}));
+  assert.equal(result.addedEnds,1);
+  assert.equal(result.reopened,0);
+  assert.deepEqual(result.images,[]);
+});
+
+test("기간만 선택하면 기존 수기 시수·취소선·오류 메모·확인 상태와 원본 연결이 유지된다",()=>{
+  const saved=form([row(1,{...checked,edited:true,hours:7}),row(2,{struck:true}),row(3,{memoed:true}),row(4)],
+    {end:"",issue:{text:"시간 재확인"},reviewed:{at:10}});
+  const rec=scan([row(1),row(2),row(3),row(4,{hours:6})],{end:"2026-02-02",preview:"원본",page:3});
+  const plan=planReread([{saved,rec}]);
+  const selected=new Set([plan.endDates[0].id]);
+  const result=applyRereadPlan(doc(saved),plan,selected,20);
+  assert.deepEqual(result.doc,doc({...saved,end:rec.end,edited:true}));
+  assert.deepEqual(result.images,[]);
+  const refreshed=applyRereadPlan(doc(saved),plan,new Set(),20,true);
+  assert.deepEqual(refreshed.doc,doc({...saved,page:3,rereadAt:20}));
+  assert.equal(refreshed.addedEnds,0);
+  assert.throws(()=>applyRereadPlan(doc(saved),plan,selected,20,true),VolunteerConflict);
+});
+
+test("기존 종료일이나 다른 시작일, 잘못된 기간, 행 누락이 있으면 기간을 제안하지 않는다",()=>{
+  for (const [old,update] of [
+    [{end:"2026-01-04"},{}],[{start:"2026-01-02"},{}],[{start:""}, {start:""}],
+    [{start:"2026-02-30"},{start:"2026-02-30",end:"2026-03-01"}],
+    [{},{end:""}],[{},{end:"2026-02-29"}],[{},{end:"2025-12-31"}],[{},{end:source.start}],[{},{rows:[]}],
+  ]) {
+    const saved=form([row(1)],old);
+    const rec=scan([row(1)],{end:"2026-01-03",...update});
+    const plan=planReread([{saved,rec}]);
+    assert.equal(plan.endDates.length,0);
+    assert.equal(applyRereadPlan(doc(saved),plan,all(plan),20).doc.forms[0].end,saved.end);
+  }
+});
+
+test("종료일이 시작일에 들어간 경우 같은 PDF 같은 쪽에서만 두 날짜를 함께 제안하고 원본만 갱신하면 유지한다",()=>{
+  const saved=form([row(1,checked)],{start:"2026-01-05",end:""});
+  const rec=scan([row(1,{hours:6})],{end:saved.start});
+  for (const other of [{page:2},{page:0},{pdfKey:"other"},{pdfKey:""}]) {
+    assert.equal(planReread([{saved,rec:{...rec,...other}}]).endDates.length,0);
+  }
+  assert.equal(planReread([{saved:{...saved,pdfKey:""},rec}]).endDates.length,0);
+  const plan=planReread([{saved,rec}]);
+  const [item]=plan.endDates;
+  assert.deepEqual([item.oldStart,item.start,item.end],[saved.start,rec.start,rec.end]);
+  assert.equal(initial(plan).size,0);
+  const kept=applyRereadPlan(doc(saved),plan,new Set(),20,true);
+  assert.deepEqual(kept.doc,doc({...saved,rereadAt:20}));
+  const selected=new Set([item.id]);
+  const updated=applyRereadPlan(doc(saved),plan,selected,20);
+  assert.deepEqual(updated.doc,doc({...saved,start:rec.start,end:rec.end,edited:true}));
+  assert.throws(()=>applyRereadPlan(doc({...saved,end:"2026-01-06"}),plan,selected,20),VolunteerConflict);
+  rec.start="2026-01-02";
+  assert.throws(()=>applyRereadPlan(doc(saved),plan,selected,20),VolunteerConflict);
+});
+
+test("학생 일괄 선택으로 기간을 변경하지 않으며 개별 기간과 학생 줄을 함께 선택할 수 있다",()=>{
+  const saved=form([row(1)]);
+  const rec=scan([row(1,{hours:6})],{end:"2026-01-05"});
+  const other=form([row(2)],{id:"second",page:2});
+  const plan=planReread([{saved,rec},{saved:other,rec:scan([row(2)],{page:2,end:"2026-01-07"})}]);
+  assert.equal(initial(plan).size,0);
+  const current=doc(saved,other);
+  const selected=all(plan);
+  const rowsOnly=applyRereadPlan(current,plan,selected,20);
+  assert.equal(rowsOnly.addedEnds,0);
+  assert.equal(rowsOnly.doc.forms[0].end,undefined);
+  selected.add(plan.endDates[0].id);
+  const result=applyRereadPlan(current,plan,selected,20);
+  assert.equal(result.addedEnds,1);
+  assert.equal(result.reopened,1);
+  assert.equal(result.doc.forms[0].end,rec.end);
+  assert.equal(result.doc.forms[0].rows[0].hours,6);
+  assert.deepEqual(result.doc.forms[1],other);
+});
+
+test("확인 전인 동일 원본도 새 여백은 개별 선택으로만 제외하고 동일한 줄은 그대로 둔다",()=>{
+  const saved=form([row(1),row(2)]);
+  const rec=scan([row(1),{grade:null,cls:null,no:null,name:"",hours:0,struck:true,autoStruck:"여백"}]);
+  const plan=planReread([{saved,rec}]);
+  assert.equal(needsRereadReview(planReread([{saved,rec:scan(saved.rows)}])),false);
+  assert.equal(needsRereadReview(plan),true);
+  assert.equal(initial(plan).size,0);
+  assert.equal(plan.entries[0].manual,true);
+  assert.deepEqual(applyRereadPlan(doc(saved),plan,initial(plan),20).doc,doc(saved));
+  const updated=applyRereadPlan(doc(saved),plan,all(plan),20).doc.forms[0];
+  assert.equal(updated.rows[1].struck,true);
+  assert.equal(updated.rows[1].autoStruck,"여백");
+  assert.deepEqual(updated.rows[0],saved.rows[0]);
 });
