@@ -117,3 +117,25 @@
     & .kvt-detail .kv-related .kvc-zoom {display:flex;justify-content:center}
   }
 }
+
+@media screen {
+  html:root body #root .kdn-app .kvc .kv-related {
+    & .cmp {gap:10px}
+    & .kv-link {
+      display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr);
+      padding:12px;border:1px solid var(--rw-line,var(--kdn-line));border-radius:10px;
+      background:var(--rw-soft,var(--kdn-surface-2));text-align:left;
+    }
+    & .kv-link-heading, & .kv-link-controls, & .kv-link-controls label {
+      display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between
+    }
+    & .kv-link-heading b {font-size:16px}
+    & .kv-link-match {display:grid;gap:6px;min-width:0}
+    & .kv-link-match img {display:block;width:100%;max-width:460px;height:auto;border:1px solid var(--rw-line,var(--kdn-line));background:white}
+    & .kv-link .kvc-rowshot {display:block;max-width:100%;overflow:hidden}
+    & .kv-link-controls input {box-sizing:border-box;width:68px;height:38px;font:inherit;text-align:center}
+    & .kv-link button {min-height:38px;font-size:14px}
+    & .kv-link button.is-main {background:var(--kdn-accent,#006956)!important;color:var(--kdn-accent-ink,white)!important}
+    & .kv-link [role=alert] {font-weight:700;color:var(--rw-warn,#86420a)}
+  }
+}

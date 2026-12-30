@@ -1,4 +1,6 @@
 import { rosterIndex, checkWithRoster, reviewCandidates } from "./volunteerRoster.js";
+import VolunteerLink from "./VolunteerLink.jsx";
+import { linkVolunteerRow } from "./volunteerLink.js";
 import { relatedForms } from "./volunteerRelated.js";
 import { matchStoredPdf, pdfSource, pdfViewer, relinkVerifiedCopy, unusedPdfName } from "./volunteerPdfSource.js";
 import { findSavedForm, planReread, applyRereadPlan, needsRereadReview, carryChecks } from "./volunteerReread.js";
@@ -406,8 +408,10 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const related=useMemo(()=>{
     const lines=pickedCmp?.lines || [];
     const matched=new Set(lines.filter(l=>l.form && l.neis).map(l=>l.form.formId));
-    return new Map(lines.filter(l=>!l.form && l.neis).map(l=>[l,relatedForms(doc.forms,l.neis,matched)]));
-  },[pickedCmp,doc.forms]);
+    return new Map(lines.filter(l=>!l.form && l.neis).map(l=>[l,relatedForms(doc.forms,{
+      ...l.neis, name:l.neis.name || pickedCmp.neisName || pickedRoster,
+    },matched)]));
+  },[pickedCmp,doc.forms,pickedRoster]);
   const lineKey = l => l.form ? l.form.formId+"-"+l.form.rowIndex : "neis-"+lineItems.indexOf(l);
   const selectedLine = lineItems.find(l => lineChoice === picked?.key+"|"+lineKey(l));
   const chosen = selectedLine || lineItems.find(l => l.issues.length || l.form?.flags?.length) || lineItems[0];
@@ -863,10 +867,30 @@ export default function VolunteerCheck({ entry, year, rosterFor, by = "", showTo
   const neisClasses = doc.neis?.rows?.length ? new Set(doc.neis.rows.map(r => `${r.grade}-${r.cls}`)).size : 0;
   const neisTitle = neisClasses ? `나이스 엑셀 ${new Date(doc.neis.at).toLocaleString("ko-KR")} 기준` : "나이스 엑셀을 올리면 확인서와 줄마다 대조해요";
   const TABS = [["students", "학생별", null], ["todo", "확인 대기", counts.review, "warn"], ["all", "확인서 목록", counts.forms, "plain"], ["files", "확인서 파일", counts.files, "plain"], ["neis", "나이스 엑셀", neisClasses, "plain"]];
+  const linkStudent = async (neis,student,form,choice,hours,offset) => {
+    if (!canEdit || busy || posting || comparison || loadFailed) return "현재 변경 사항을 저장할 수 없습니다.";
+    setPosting(true);
+    const now=Date.now();
+    let index, failure;
+    try {
+      const ok=await save(cur=>{
+        const result=linkVolunteerRow(cur,{before:doc,form,neis,student,people,roster,choice,hours,offset,by,now});
+        index=result.index;
+        return result.doc;
+      },error=>{failure=error.message;});
+      if (!ok) return failure || "저장되지 않았습니다. 다시 확인하세요.";
+      setIssueFilter("");
+      setPickKey(picked.key);
+      setLineChoice(picked.key+"|"+form.id+"-"+index);
+      showToast("확인서에 "+hours+"시간을 연결했습니다. 나이스 원본은 그대로입니다.");
+    } finally { setPosting(false); }
+  };
   const compareDetail = line => {
     if (!line) return <p className="kvc-empty">이 학생의 봉사활동 기록이 없습니다.</p>;
     const f = line.form, n = line.neis;
     if (!f) return <RelatedEvidence key={picked.key+lineKey(line)} year={year} neis={n}
+      student={{...n,name:n.name || pickedCmp?.neisName || pickedRoster}} canEdit={canEdit}
+      disabled={busy || posting || !!comparison || loadFailed} roster={roster} onLink={linkStudent}
       matches={related.get(line) || []} pdfs={doc.pdfs} onOpen={editForm} onFiles={()=>setView("files")}/>;
     const form = doc.forms.find(x => x.id === f.formId);
     const src = form ? pdfSource(form,doc.pdfs,f.rowIndex) : null;
@@ -2172,16 +2196,20 @@ function SavedEvidence({year,formId,rowIndex}) {
   </div>;
 }
 
-// 나이스 기록과 같은 반에 있는 확인서만 제시한다. 원본을 열어도 학생이나 시간을 연결하지 않는다.
-function RelatedEvidence({year,neis,matches,pdfs,onOpen,onFiles}) {
+// 원본 열람과 재판독은 미리보기 전용이다. 확인한 한 줄만 별도로 저장한다.
+function RelatedEvidence({year,neis,matches,pdfs,onOpen,onFiles,student,canEdit,disabled,roster,onLink}) {
+  const {viewer,revision}=React.useContext(PdfContext);
   const [choice,choose]=useState("");
   const selected=matches.find(m=>m.form.id===choice) || matches[0];
   const {form,rowIndex,reason}=selected || {};
+  const [pageChoice,setPageChoice]=useState(null);
   const src=form && pdfSource(form,pdfs,rowIndex);
+  const otherPage=src?.page && pageChoice?.id===form.id && pageChoice.page!==src.page;
+  if (otherPage) src.page=pageChoice.page;
   return <div className="kvt-d kv-related">
     {form && <figure className="ph">
       <figcaption className="kv-cert-title"><FileText size={15}/>{src.file || "관련 확인서"}{src.page ? " · "+src.page+"쪽" : ""}</figcaption>
-      <FullPage {...src} featured fallback={form.hasImg && <SavedEvidence year={year} formId={form.id} rowIndex={rowIndex}/>}/>
+      <FullPage {...src} featured fallback={!otherPage && form.hasImg && <SavedEvidence year={year} formId={form.id} rowIndex={rowIndex}/>}/>
     </figure>}
     <div className="cmp">
       <header><b>나이스 기록</b><span className="kvt-st t-info">확인서 미연결</span></header>
@@ -2197,8 +2225,16 @@ function RelatedEvidence({year,neis,matches,pdfs,onOpen,onFiles}) {
             </option>)}
           </select>
         </label>
+        {form.pages>1 && src.page>0 && <label>원본 쪽<select aria-label="찾아볼 원본 쪽" value={src.page}
+          onChange={e=>setPageChoice({id:form.id,page:Number(e.target.value)})}>
+          {Array.from({length:form.pages},(_,i)=>Number(form.page)+i).map(p=><option key={p} value={p}>{p}쪽</option>)}
+        </select></label>}
         <p>{reason}</p>
-        <p>원본에서 이 학생의 이름과 번호, 제외 표시를 확인하세요. 후보를 열어도 인정 시간은 바뀌지 않습니다.</p>
+        {canEdit ? <VolunteerLink key={JSON.stringify([form.id,src.pdfKey,src.page,revision,student.name,neis.start,neis.content])}
+          form={form} student={student} roster={roster} src={src} viewer={viewer} disabled={disabled}
+          renderStored={i=><OrigImg year={year} formId={form.id} rowIndex={i} alt="저장된 명단 줄"/>}
+          onLink={(...args)=>onLink(neis,student,...args)} />
+          : <p>원본에서 학생의 이름과 번호, 제외 표시를 확인하세요.</p>}
       </> : <p>저장된 같은 반 확인서에서 이 활동의 후보를 찾지 못했습니다. 올린 파일과 확인 대기 목록을 확인하세요.</p>}
       <div className="kv-pdf-actions">
         {form && <button type="button" data-kdn-bare className="kvt-btn" onClick={()=>onOpen(form.id)}>확인서 명단 열기</button>}

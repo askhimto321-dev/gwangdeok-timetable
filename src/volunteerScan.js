@@ -74,15 +74,25 @@ async function pagesOf(file) {
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const workerUrl = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+    let doc;
+    try { doc = await task.promise; }
+    catch (error) { await task.destroy(); throw error; }
     return { count: doc.numPages, render: async i => {
-      const page = await doc.getPage(i + 1); const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: TARGET_W / base.width });
-      const canvas = document.createElement("canvas"); canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
-      const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport }).promise; page.cleanup();
-      return canvas;
-    }, close: () => doc.destroy() };
+      const page = await doc.getPage(i + 1);
+      const canvas = document.createElement("canvas");
+      try {
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: TARGET_W / base.width });
+        canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        return canvas;
+      } catch (error) {
+        canvas.width = canvas.height = 0;
+        throw error;
+      } finally { page.cleanup(); }
+    }, close: () => task.destroy() };
   }
   const bitmap = await createImageBitmap(file);
   return { count: 1, render: async () => {
@@ -90,6 +100,52 @@ async function pagesOf(file) {
     canvas.width = TARGET_W; canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height); return canvas;
   }, close: () => bitmap.close?.() };
+}
+
+async function processPage(file, doc, i, ocr) {
+  try {
+    const canvas = await doc.render(i);
+    const w = canvas.width, h = canvas.height;
+    let g;
+    try { g = toGray(canvas.getContext("2d").getImageData(0, 0, w, h)); }
+    finally { canvas.width = canvas.height = 0; }
+    g = rotate(g, w, h, findSkew(g, w, h));
+    const thumb = () => previewUrl(g, w, { x0: 0, x1: w, y0: 0, y1: h }, 0.42);
+    const layout = locateFormRetry(g, w, h) || locateContinuationRetry(g, w, h);
+    if (!layout) return { fail: { file: file.name, page: i + 1, thumb: thumb() } };
+    const read = await readForm(g, w, h, layout, ocr, { digits });
+    // 저장해 두고 오류 난 줄 옆에 보여 줄 원본 조각(회색, 작게)
+    read.rows.forEach(row => { row.crop = row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.55, 0.6) : ""; });
+    if (layout.continuation) return { cont: true, read, file: file.name, page: i + 1, thumb: thumb() };
+    return { read, file: file.name, pdfKey: file.kdKey || "", page: i + 1, preview: previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] }, 0.5, 0.6) };
+  } catch (error) { return { fail: { file: file.name, page: i + 1, error: String(error?.message || error) } }; }
+}
+
+function scannedRecord(result) {
+  const rows = result.read.rows;
+  const rec = formRecord(result.read, { file: result.file, page: result.page });
+  rec.preview = result.preview;
+  rec.pdfKey = result.pdfKey || "";
+  rec.rows = rec.rows.map((row, k) => ({
+    ...row, crop: rows[k]?.crop || "",
+    ...(rows[k]?.pageOffset ? { pageOffset: rows[k].pageOffset } : {}),
+  }));
+  if (result.lastPage > result.page) rec.pages = result.lastPage - result.page + 1;
+  return rec;
+}
+
+// 저장본 한 쪽만 대조할 때는 앞뒤 쪽을 판독하거나 자동으로 명단을 합치지 않는다.
+export async function scanVolunteerPage(blob, page) {
+  if (!Number.isSafeInteger(page) || page < 1) throw new RangeError("원본 쪽 번호를 확인하세요.");
+  const doc = await pagesOf(blob);
+  try {
+    if (page > doc.count) throw new RangeError("원본 PDF에 해당 쪽이 없습니다.");
+    const result = await processPage(blob, doc, page - 1, makeOcr(await getWorkers()));
+    if (result.fail) throw new Error("이 쪽의 확인서 명단을 읽지 못했습니다.");
+    const rec = scannedRecord(result);
+    // 이어지는 명단에는 별도 활동명과 기간이 없으므로 머리칸을 사용하지 않는다.
+    return result.cont ? { rows: rec.rows, page, continuation: true } : rec;
+  } finally { await doc.close(); }
 }
 
 // files: File[] → 확인서 기록 목록. onProgress({ file, page, pages, done, total, phase })
@@ -103,36 +159,11 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
   let done = 0;
   // 한 장의 글자를 일꾼들이 읽는 동안 다음 장 그림을 미리 준비해요(최대 2장 동시). 결과는 올린 순서대로 내보내요
   // 머리칸 없이 명단만 이어지는 쪽(명단이 길어 두 장이 된 확인서)은 바로 앞 쪽 확인서에 줄을 이어 붙여요
-  const processPage = async (file, doc, i) => {
-    try {
-      const canvas = await doc.render(i);
-      const w = canvas.width, h = canvas.height;
-      let g = toGray(canvas.getContext("2d").getImageData(0, 0, w, h));
-      canvas.width = canvas.height = 0;
-      g = rotate(g, w, h, findSkew(g, w, h));
-      const thumb = () => previewUrl(g, w, { x0: 0, x1: w, y0: 0, y1: h }, 0.42);
-      const layout = locateFormRetry(g, w, h) || locateContinuationRetry(g, w, h);
-      if (!layout) return { fail: { file: file.name, page: i + 1, thumb: thumb() } };
-      const read = await readForm(g, w, h, layout, ocr, { digits });
-      // 저장해 두고 오류 난 줄 옆에 보여 줄 원본 조각(회색, 작게)
-      read.rows.forEach(row => { row.crop = row.box ? previewUrl(g, w, { x0: row.box.x0, x1: row.box.x1, y0: row.box.y0, y1: row.box.y1 }, 0.55, 0.6) : ""; });
-      if (layout.continuation) return { cont: true, read, file: file.name, page: i + 1, thumb: thumb() };
-      return { read, file: file.name, pdfKey: file.kdKey || "", page: i + 1, preview: previewUrl(g, w, { x0: layout.V[0], x1: layout.V[12], y0: layout.fields[0][0], y1: layout.fields[6][1] }, 0.5, 0.6) };
-    } catch (error) { return { fail: { file: file.name, page: i + 1, error: String(error?.message || error) } }; }
-  };
   // 앞 쪽 확인서는 다음 쪽이 이어지는 명단인지 볼 때까지 잡아 둬요
   let held = null;
   const flush = () => {
     if (!held) return;
-    const rows = held.read.rows;
-    const rec = formRecord(held.read, { file: held.file, page: held.page });
-    rec.preview = held.preview;
-    rec.pdfKey = held.pdfKey || "";
-    rec.rows = rec.rows.map((row, k) => ({
-      ...row, crop: rows[k]?.crop || "",
-      ...(rows[k]?.pageOffset ? { pageOffset: rows[k].pageOffset } : {}),
-    }));
-    if (held.lastPage > held.page) rec.pages = held.lastPage - held.page + 1;
+    const rec = scannedRecord(held);
     held = null; onForm?.(rec);
   };
   const take = res => {
@@ -154,7 +185,7 @@ export async function scanFiles(files, { onProgress, onForm, signal } = {}) {
     for (let i = 0; i < doc.count; i++) {
       if (signal?.aborted) { await Promise.allSettled(inflight); await emit; flush(); opened.forEach(o => o.doc.close?.()); return { failed, stopped: true }; }
       onProgress?.({ file: file.name, page: i + 1, pages: doc.count, done, total });
-      const job = processPage(file, doc, i);
+      const job = processPage(file, doc, i, ocr);
       emit = emit.then(() => job).then(res => { done++; take(res); onProgress?.({ file: file.name, page: i + 1, pages: doc.count, done, total }); });
       const tracked = job.finally(() => { const k = inflight.indexOf(tracked); if (k >= 0) inflight.splice(k, 1); });
       inflight.push(tracked);
